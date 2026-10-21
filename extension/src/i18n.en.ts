@@ -234,4 +234,13 @@ export const EN: Record<string, string> = {
   'L6：把一颗编译域源码（根相对 .v/.sv/.vh）编译并把电路推上画布面板；缺省 path＝活动编辑器。与命令面板/编辑器标题按钮同颗执行体（ensurePanel 懒建面板 + 闭包编译 + 推送）。幂等（重推覆盖），返回 {via}。': 'L6: compile one compile-domain source (root-relative .v/.sv/.vh) and push the circuit to the canvas panel; omit path = active editor. Same execution body as the command-palette / editor-title button (lazy panel + closure compile + push). Idempotent (re-push overwrites); returns {via}.',
   '根相对 .v/.sv/.vh；省略＝当前活动文本编辑器': 'root-relative .v/.sv/.vh; omit = current active text editor',
   '编译并查看电路': 'Compile & view circuit',
+  // ===== R161 agent 面注册元数据（host.agentConfig/host.agentRun） =====
+  '配置 agent 后端': 'Configure the agent backend',
+  'agent 后端；mock＝内置演示（免依赖），aider＝开源免费模型，claude＝Anthropic': 'agent backend; mock = bundled demo (no deps), aider = open-source free models, claude = Anthropic',
+  '后端配置：model（aider 用，可填本地 Ollama 端点）/ apiKey（claude 用）/ command（覆盖默认命令）': 'backend config: model (aider; a local Ollama endpoint works) / apiKey (claude) / command (override the default)',
+  '跑一轮 agent': 'Run one agent turn',
+  '本轮会话 id（SPA 生成，用于回传事件配对）': 'session id for this turn (SPA-generated, used to pair streamed events)',
+  '用户给 agent 的指令': 'the user instruction for the agent',
+  '未知 agent 后端：{backend}': 'Unknown agent backend: {backend}',
+  '启动 agent 失败：{reason}': 'Failed to start agent: {reason}',
 };

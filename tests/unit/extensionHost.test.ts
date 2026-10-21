@@ -122,7 +122,7 @@ describe('装载前提（manifest）', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/package.json'), 'utf8'));
 
   it('在未信任的工作区里也要被激活（⛔ 让"打开文件夹就只看得到 Welcome"这一族回来）', () => {
-    expect(manifest.capabilities?.untrustedWorkspaces?.supported).toBe(true);
+    expect(manifest.capabilities?.untrustedWorkspaces?.supported).toBe('restrictedUntrustedWorkspaces');   // R161 agent 入册后：受限横幅+描述可见；⛔ true＝"全可信放行"旧形状
     // ⚠ 声明了 supported 就得给 description：VS Code 在受限模式里会把这句话显示给用户，
     //    没写等于让用户在⛔ 知道为什么放行的地方点了放行
     // i18n 起 manifest 串走 %key% → 断言必须经 nls 解析（裸 %key% 长度只有十几个字符，台架先红）。
@@ -3318,6 +3318,20 @@ describe('R160 API 深度战役证人（2026-10-19 真管道 400+ 枪揪出的�
     expect(meta2.bindings['alt.v::adder']).toBe('adder.v');                     // 前一笔⛔ 被顶（链式合并）
     const cs = await call('compile.compileAndShow', { path: 'top.v' }, AGENT_MCP);
     expect(cs.via).toBe('path');                                                // 真身执行体（stub 面板在场，推送无炸）
+  });
+
+  it('R161 产品形态安全闸：host.agentRun/agentConfig 未信任工作区＝NOT_APPROVED（spawn 之前拦，声明⛔ 替代执行闸）', async () => {
+    await boot({ folders: ['D:/w7'], seed: { 'D:/w7/top.v': 'module top; endmodule' } });
+    const RPC_CALLER = { surface: 'rpc' as const, subject: 'ui', interactive: false };
+    (vscode.state as any).workspace = { trusted: false };
+    for (const t of ['host.agentConfig', 'host.agentRun']) {
+      const err = await call(t, t === 'host.agentRun' ? { sessionId: 'x', prompt: 'hi' } : { backend: 'mock' }, RPC_CALLER).catch((e: any) => e);
+      expect(err.code, t + ' 未信任必被拦').toBe('NOT_APPROVED');
+    expect(String(err.hint)).toContain('Workspace Trust');
+    }
+    (vscode.state as any).workspace = { trusted: true };
+    const back = await call('host.agentConfig', { backend: 'mock' }, RPC_CALLER);   // 面板真路径＝rpc 投影（ui 调用会被面闸弹，那是对的）
+    expect(back === null || back === undefined, '受信任放行（dispatch 返回 null 形状）').toBe(true);
   });
 });
 

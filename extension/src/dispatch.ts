@@ -10,6 +10,7 @@ import * as vscode from 'vscode';
 import type { FsLike } from './projectStore';
 import { getAllBindings, setDocBindings, ensureDirsMeta, setBindingInDir } from './sandboxFiles';
 import { executeTool, getTool, registerTool, ToolError, type ToolSchema } from './toolRegistry';
+import { runAgent, setAgentConfig, type AgentConfig, type AgentBackend } from './agentRuntime';
 
 /** Problems 面板接管：webview 编译后经 publishProblems 落到这里。
  *  ⚠ **惰性创建**：extensionHost.test 的 vscode 桩没有 createDiagnosticCollection/
@@ -97,6 +98,11 @@ export function broadcastBindingsChanged(): void {
   for (const w of sinks) void w.postMessage({ vvh: 'push', op: 'bindingsChanged' });
 }
 
+/** agent 子进程流式事件 → 活画布（ChatPanel 经 onAgentEvent 收）。一条事件一个 push。 */
+export function broadcastAgentEvent(event: unknown): void {
+  for (const w of sinks) void w.postMessage({ vvh: 'push', op: 'agent', event });
+}
+
 /* ============ 六颗能力 ============ */
 
 /** 相对名消毒（⛔ `..`/绝对路径逃逸/Windows 非法字符），返回 '/' 分隔的干净相对名 */
@@ -121,6 +127,7 @@ function sanitizeRelName(raw: unknown, fallback: string): string {
 export const RPC_METHODS = [
   'getConfig', 'saveExportFile', 'publishProblems', 'appendOutput', 'copyToSandbox',
   'importLegacyData', 'getAllBindings', 'setDocBindings', 'jumpToSource',
+  'agentConfig', 'agentRun',
 ] as const;
 export type RpcMethod = typeof RPC_METHODS[number];
 
@@ -334,6 +341,33 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       return null;
     }
 
+    // agent：配置后端（mock/aider/claude）+ 跑一轮（spawn 子进程、流式事件经 push 回传，不阻塞 RPC）
+    case 'agentConfig': {
+      // 信任闸（R161 产品形态安全闭环）：agent＝spawn 外部 CLI，未信任文件夹⛔ 跑得——
+      //   manifest 的 restrictedUntrustedWorkspaces 只是给人看的横幅，这一闸才是挡事的（声明与执行两权分立，同 fs.delete 的 HITL 思路）。
+      if (!vscode.workspace.isTrusted) {
+        throw new ToolError('NOT_APPROVED', '[API_NOT_APPROVED] agent：当前工作区不受信任，外部进程不予启动', '', '先对该文件夹执行『Manage Workspace Trust』；画布浏览/编译（Yosys WASM）不受此闸影响');
+      }
+      const b = String(args.backend || 'mock');
+      const backend: AgentBackend = b === 'aider' || b === 'claude' ? b : 'mock';
+      setAgentConfig(backend, (args.config || {}) as AgentConfig);
+      return null;
+    }
+    case 'agentRun': {
+      // 信任闸（R161 产品形态安全闭环）：agent＝spawn 外部 CLI，未信任文件夹⛔ 跑得——
+      //   manifest 的 restrictedUntrustedWorkspaces 只是给人看的横幅，这一闸才是挡事的（声明与执行两权分立，同 fs.delete 的 HITL 思路）。
+      if (!vscode.workspace.isTrusted) {
+        throw new ToolError('NOT_APPROVED', '[API_NOT_APPROVED] agent：当前工作区不受信任，外部进程不予启动', '', '先对该文件夹执行『Manage Workspace Trust』；画布浏览/编译（Yosys WASM）不受此闸影响');
+      }
+      const cwd = projectRoot(context).fsPath;
+      const extensionPath = context.extensionPath;
+      void runAgent(
+        { sessionId: String(args.sessionId || ''), prompt: String(args.prompt || ''), cwd, extensionPath },
+        broadcastAgentEvent,
+      );
+      return { accepted: true };
+    }
+
     default:
       // 走到这里＝名册上有这颗而 switch 漏了一体（迁移时的真 bug 形状）。喊得响过"静默返回 undefined"。
       throw new Error(`[API_NOT_REGISTERED] ${method} 在 RPC_METHODS 名册上而 dispatchCore ⛔ 这一体（名册与实现漂移）`);
@@ -441,6 +475,27 @@ const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema }> = {
       type: 'object',
       properties: { file: { type: 'string', description: '根相对路径' }, line: { type: 'number', description: '0-based（编辑器口径）' } },
       required: ['file'],
+    },
+  },
+  agentConfig: {
+    title: '配置 agent 后端',
+    schema: {
+      type: 'object',
+      properties: {
+        backend: { type: 'string', enum: ['mock', 'aider', 'claude'], description: 'agent 后端；mock＝内置演示（免依赖），aider＝开源免费模型，claude＝Anthropic' },
+        config: { type: 'object', description: '后端配置：model（aider 用，可填本地 Ollama 端点）/ apiKey（claude 用）/ command（覆盖默认命令）' },
+      },
+    },
+  },
+  agentRun: {
+    title: '跑一轮 agent',
+    schema: {
+      type: 'object',
+      properties: {
+        sessionId: { type: 'string', description: '本轮会话 id（SPA 生成，用于回传事件配对）' },
+        prompt: { type: 'string', description: '用户给 agent 的指令' },
+      },
+      required: ['sessionId', 'prompt'],
     },
   },
 };

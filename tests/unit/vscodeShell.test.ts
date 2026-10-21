@@ -250,7 +250,8 @@ describe('RPC 方法名表对账（前端 ↔ Extension Host）', () => {
   // 前端 `rpc('newMethod')` 发出去，宿主落进 `default:` 抛"不认识的调用"，症状是"这个功能按了没反应"。
   // 这颗闸门读的是两份**源码文本**（⛔ 运行时探测），因为它判的就是"两张表是否同一张"。
   // 片 5：宿主那张表搬家了——extension.ts 只留装载，case 表在 dispatch.ts（Panel 与 custom editor 共用）。
-  const client = fs.readFileSync(path.join(ROOT, 'src/lib/host/vscodeHost.ts'), 'utf8');
+  const client = fs.readFileSync(path.join(ROOT, 'src/lib/host/vscodeHost.ts'), 'utf8')
+    + fs.readFileSync(path.join(ROOT, 'src/lib/host/agentHost.ts'), 'utf8');   // R161：agent 两颗的调用点住 agentHost——锁源漏读＝对账失明
   const host = fs.readFileSync(path.join(ROOT, 'extension/src/dispatch.ts'), 'utf8');
   // ⚠ 正则要吃下嵌套泛型（`rpc<Record<string, string>>('getDocBindings'…`）——`[^>]*` 在内层 `>` 处断掉；
   //   惰性取到第一颗 `('` 为止（⛔ 用 `.*?`：`import('./x')` 形状会误抽出 'x' 当方法名）。

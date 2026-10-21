@@ -1,7 +1,7 @@
 {
   "name": "verilog-visualizer-vscode",
   "displayName": "Verilog Visualizer",
-  "description": "VS Code host shell for Verilog visualization and a digital-circuit sandbox (digitaljs simulation)",
+  "description": "%vv.description%",
   "version": "0.0.2",
   "publisher": "AH233",
   "license": "MIT",
@@ -23,8 +23,8 @@
   ],
   "capabilities": {
     "untrustedWorkspaces": {
-      "supported": "limited",
-      "description": "只读浏览、电路渲染与 Verilog 综合在不受信任工作区可用；写入或改动工作区文件（新建/重命名/删除/保存 .djs）需要受信任的工作区。"
+      "supported": "restrictedUntrustedWorkspaces",
+      "description": "%vv.untrusted%"
     }
   },
   "contributes": {

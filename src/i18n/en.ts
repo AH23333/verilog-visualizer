@@ -598,6 +598,13 @@ export const EN: Record<string, string> = {
   '定位「{name}」': 'Locate "{name}"',
   '操作提示': 'Hints',
   '状态机转移表 — {label}': 'State machine transition table — {label}',
+  // ===== R161 产品形态 AI 面板（ChatPanel/CanvasApp） =====
+  'AI 助手': 'AI Assistant',
+  '你': 'You',
+  '运行中…': 'Running\u2026',
+  '问点什么，或让它改代码…': 'Ask something \u2014 or let it edit the code\u2026',
+  '发送': 'Send',
+  '编辑文件 {path}': 'Edited file {path}',
   '编辑': 'Edit',
   '绑定子电路实例': 'Bind subcircuit instance',
   '绑定': 'Bind',

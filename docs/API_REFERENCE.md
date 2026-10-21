@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **45** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关
+> apiVersion `0.1.0` · 生成工具数 **47** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -37,6 +37,8 @@
 | `fs.move` | Move | file-write | file-write | ui/mcp | — | `verilogViz.moveTo` | 0.2.0 |
 | `fs.rename` | Rename | file-write | file-write | ui/mcp | — | `verilogViz.renameFile` | 0.2.0 |
 | `fs.revealInOS` | Reveal in file explorer | read | none | ui | — | `verilogViz.revealInOS` | 0.2.0 |
+| `host.agentConfig` | Configure the agent backend | config-write | none | rpc | — | `agentConfig` | 0.5.0 |
+| `host.agentRun` | Run one agent turn | process | process | rpc | — | `agentRun` | 0.5.0 |
 | `host.appendOutput` | Write output panel | read | none | rpc | — | `appendOutput` | 0.1.0 |
 | `host.copyToSandbox` | Compile graph to sandbox | file-write | file-write | rpc/mcp | — | `copyToSandbox` | 0.1.0 |
 | `host.getAllBindings` | Read binding chain | read | none | rpc | — | `getAllBindings` | 0.1.0 |
@@ -542,6 +544,55 @@ Calls the workbench revealFileInOS to locate the file/folder (idempotent).
 }
 ```
 
+### `host.agentConfig` — Configure the agent backend
+
+Configure the agent backend
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "backend": {
+      "type": "string",
+      "enum": [
+        "mock",
+        "aider",
+        "claude"
+      ],
+      "description": "agent backend; mock = bundled demo (no deps), aider = open-source free models, claude = Anthropic"
+    },
+    "config": {
+      "type": "object",
+      "description": "backend config: model (aider; a local Ollama endpoint works) / apiKey (claude) / command (override the default)"
+    }
+  }
+}
+```
+
+### `host.agentRun` — Run one agent turn
+
+Run one agent turn
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "sessionId": {
+      "type": "string",
+      "description": "session id for this turn (SPA-generated, used to pair streamed events)"
+    },
+    "prompt": {
+      "type": "string",
+      "description": "the user instruction for the agent"
+    }
+  },
+  "required": [
+    "sessionId",
+    "prompt"
+  ]
+}
+```
+
 ### `host.appendOutput` — Write output panel
 
 Write output panel
@@ -1018,7 +1069,7 @@ Depth D2: one shot answering whether this API is usable right now, which gate is
 
 ## 尚未收编（第二批挂账）
 
-- webview RPC：待迁 **0** 颗（契约 rpc 面在册 9 颗已全部走 `executeTool`；名册正本＝`dispatch.ts` 那颗 `RPC_METHODS`，对账锁拿它与契约 rpc 投影双向钉）。
+- webview RPC：待迁 **0** 颗（契约 rpc 面在册 11 颗已全部走 `executeTool`；名册正本＝`dispatch.ts` 那颗 `RPC_METHODS`，对账锁拿它与契约 rpc 投影双向钉）。
 - 契约上账、非 rpc 面且⛔ registry handler：**0** 颗（（无））——这几颗现在由命令面板直调 Extension Host 里的实现，绕开 executeTool。
 - 反向（registry 有 handler 而契约⛔ 上账）：**0** 颗（（无））。
 - OS 拖入的字节流写盘（拖拽 writeDropped 内联中）。

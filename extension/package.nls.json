@@ -1,6 +1,6 @@
 {
   "vv.description": "VS Code host shell for Verilog visualization and a digital-circuit sandbox (digitaljs simulation)",
-  "vv.untrusted": "This extension starts no child processes and runs no executables from the workspace: Yosys/DigitalJS are WASM bundled with the extension; workspace content is only read as text and rendered as a diagram. Without this declaration the host would not activate the extension in a never-trusted folder (symptom: a Welcome (Restricted Mode) page only, no error, nothing in the log).",
+  "vv.untrusted": "Browsing, circuit rendering and Verilog synthesis stay available in untrusted folders: Yosys/DigitalJS are WASM bundled with the extension and workspace content is read as text. Agent features (the AI panel spawns mock/aider/claude subprocesses) and writing into the workspace require the folder to be trusted — until then the AI panel is held at the trust gate.",
   "vv.container.code": "Code Compile",
   "vv.container.sandbox": "Sandbox",
   "vv.view.codeFiles": "Files",
