@@ -7,6 +7,57 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R166：名册上最后两颗**哑巴写面**交回"动了哪颗文件"，桌面导出把落点上屏（2026-10-21，同夜第四段）
+
+> 这一批问的是：宿主**做完一件事之后**，它把结果说给调用方了吗？把名册 16 颗逐颗过了一遍，
+> 写面里只剩两颗没答——`saveExportFile` 回 `true|false`（丢了落到哪）、`setDocBindings` 回 `null`
+> （丢了写的是哪张表）；而 `copyToSandbox`/`importLegacyData` 早就在回落盘名。
+> 后果不是报错而是**说错话**：桌面壳⛔ 系统另存对话框、直接落工程根，按完"导出"屏幕上一个字都不出现；
+> 三种下落（没电路／用户取消／宿主写盘失败）全折成一颗 `false`，于是用户在对话框里按了取消，
+> 被告知的是"画布上没有电路可导出"。
+
+### Fixed
+- **两壳都交回落点**：扩展壳 `dispatch.ts` 用 `verilogDomain.rootRel`（工程根以内＝根相对名，
+  工程外＝绝对路径，那颗裁量是既有的）；Rust `save_export` 回 `final_name`、`set_doc_bindings`
+  回 `doc_table_rel()` 拼出的表名。⚠ 桌面那句是**唯一**说得出"文件去哪了"的地方（§4#2 上半颗）。
+- **Rust 写表那颗真事故**：旧形状 `root.join(sanitize_rel(doc_name,""))` 在 `docName` 为空时
+  `join("")` 之后 `.parent()` 折到工程根的**上一层** ⇒ 在用户仓库外面造一份绑定表。
+  现在由纯函数 `doc_table_rel()` 裁：无名文档＝`None` ⇒ 回 `''` 且一颗字节不动（与扩展壳同一裁量）。
+- **三种下落分开说**：`exportUtils.ExportOutcome`＝`{savedAs}` | `{notSaved:'noCircuit'|'cancelled'|'failed', why?}`。
+  上一版 `saveExport` 的 `catch { return false }` 把宿主那句带机读码的失败串整个吞掉＝"点了没反应"那一族；
+  现在宿主的话跟着 `why` 上屏。桌面壳措辞写明"已导出到**工程目录**：…"。
+- **收成一颗主人**（两处散写各三处）：Rust 绑定表名 `META_FILE`（原 3 处字面量清零，cargo 一臂钉"字面量只许出现一次"）；
+  前端壳探测 `isDesktopShell()`（`Home.tsx`/`CanvasApp.tsx`/`HomeLink.tsx` 原来各写 `(window as any).__TAURI__`）。
+  ⚠ 后者必要而非常识：Tauri 垫片注入的就是 `acquireVsCodeApi`，`hostId()` 在桌面壳里答 `'vscode'` 是设计如此 ⇒
+  "两壳共用一张脸"能成对，**要按壳换一句话**的时候只有这颗认得。
+
+### Test
+- 漂移闸 **⑬**（`tests/unit/tauriMirror.test.ts`）：两壳回值形状同源＋表名/壳探测各一颗主人。
+  变异台架 `.tmpbuild/bench_r166.cjs` **M0+M1~M4 全 PASS、BAD=0**（每臂跑完按字节还原＋sha 核对）。
+- `tests/unit/exportOutcome.test.ts`（**新档 4 臂**）：那颗映射第一次有单元档——回落点⇒`savedAs`、
+  回 false⇒`cancelled`、拒单⇒`failed` 且 `why` 带着 `[API_*]`、没电路⇒**⛔ 发宿主消息**（`sent` 空）。
+- `r12-export` 新增 **[F4]**：宿主回的落点**逐字**出现在屏幕提示里（现读 `SVG 已导出：C:/tmp/r12-fake.svg`）；
+  cargo **+2 臂**（`doc_table_rel` 六形＋唯一主人尺）；`extensionHost.test` 另存为臂补工程根以内/以外两档，
+  写表臂从"形状归 dispatch 随便"翻成钉 `'.verilogviz.json'`，并新增无名文档臂（回 `''` ＋ 盘上没多出根表）；
+  假宿主 `saveExportFile` 现在**真写进那张内存盘**（成对：屏幕报的名＝盘上有的那颗）。
+- 读数：`cargo test` **13 passed / 0 failed**（原 11）·`pnpm test` **373 passed / 0 failed**（16 档）·
+  `pnpm build` **0**（第一跑 2＝`sandboxExport.ts` 用了 `ExportOutcome` 而⛔ import——vitest 全绿而 tsc 红＝
+  esbuild 只剥类型，这颗只有真编那一档量得到）·`pnpm ext:check` **0**·`r12-export` **29 pass / 0 fail**·
+  `pnpm api:doc` **1 passed 且 `docs/API_REFERENCE.md` 零变化**（＝下面那颗发现的反证）。
+
+### Found（登记而未动，§4#19/#20/#21）
+- **#19** 桌面壳 `set_doc_bindings` **整段替换** `bindings`（`protocol.rs:545`），扩展壳是 v0.4"只覆写本文档条目"；
+  读侧 `get_all_bindings` 各层值**照原文**合并、⛔ 折成根相对 ⇒ 跨层绑定在桌面解不到。
+  ⚠ §3.2 那份表原来把这两颗写成"两个壳一致"＝**假陈述，本批已就地改口**（一次放置在桌面壳里把折叠视图拍回目录＝R158 污染主源复活）。
+- **#20** `set_doc_bindings` 函数尾注释写着"直接 emit 一条 push 让活画布重读"，而那颗函数体里⛔ `app.emit`
+  （该文件其余四处 emit 都在信封/文档通道上）⇒ 桌面活画布看不见自己刚写的表，刷新才有。
+- **#21** `docs/API_REFERENCE.md` ⛔ 渲染任何一颗工具的**回值形状**（只有 `title`＋请求 schema）：
+  我把两条落点契约写进 `description`，`api:doc` 报"零漂移"——R164/R165/R166 三批改的回包形状在这份对外参考里一句查不到。
+- 仪器自坏两颗（记进口径）：台架用 `execFileSync('pnpm', …)` 拿 `rc=-1`（本机 spawn 看不见 `.cmd`），
+  **四臂"没红"其实是"没跑到"**；改 `execSync` 后又栽在判红谓词——vitest 摘要行数字前塞 ANSI
+  （现读 `Tests <esc>12 passed`）⇒ 裸串正则数不到那颗数。补 **M0 起跑件**（⛔ 变异地必须"跑到而且全绿"）。
+
+---
 ## [未发布 Unreleased] — R165：两壳**拒单形状**同源（`[API_*]` 前缀 + 信封 `code` + 前端真接）＋闭包引擎第一次有单元档（2026-10-21，同夜第三段）
 
 > 接着 R164 的深度检查往下问一句：**"同一件失败"在两颗壳里长得一样吗？** 现读答案＝不一样。
