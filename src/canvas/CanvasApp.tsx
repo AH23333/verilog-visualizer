@@ -15,6 +15,7 @@ import type { ContextMenuItem } from '../components/ContextMenu';
 import SandboxExpandModal from '../components/SandboxExpandModal';
 import InputPanel from '../components/InputPanel';
 import WaveformPanel from '../components/WaveformPanel';
+import ChatPanel from './ChatPanel';
 import CanvasToolbar from './CanvasToolbar';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { useHostCompile, type CompileJob } from './useHostCompile';
@@ -49,6 +50,7 @@ export default function CanvasApp() {
   const [debugTick, setDebugTick] = useState(0);
   const [waveOpen, setWaveOpen] = useState(false);
   const [inputsOpen, setInputsOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [waveEpoch, setWaveEpoch] = useState(0);
   const waveGetChannels = useCallback(() => canvasRef.current?.getWaveChannels() ?? [], []);
   const waveGetSample = useCallback(() => canvasRef.current?.getWaveSample() ?? null, []);
@@ -412,6 +414,21 @@ export default function CanvasApp() {
           />
         </div>
       )}
+
+      {/* AI 对话入口（最小闭环）：画布右上的浮动按钮 + 右侧面板 */}
+      {!chatOpen && (
+        <button
+          onClick={() => setChatOpen(true)}
+          title={t('AI 助手')}
+          style={{
+            position: 'absolute', top: 60, right: 8, zIndex: 46,
+            width: 36, height: 36, borderRadius: '50%', cursor: 'pointer',
+            background: 'var(--vscode-button-background, #0e639c)',
+            color: 'var(--vscode-button-foreground, #fff)', border: 'none', fontSize: 13, fontWeight: 700,
+          }}
+        >AI</button>
+      )}
+      {chatOpen && <ChatPanel onClose={() => setChatOpen(false)} />}
 
       {/* R40 子部件「快捷查看展开图」：只读预览，可逐层钻取（App.tsx L1613-1620 形状） */}
       {previewSub && (

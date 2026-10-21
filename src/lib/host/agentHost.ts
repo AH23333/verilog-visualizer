@@ -1,0 +1,120 @@
+/**
+ * Agent 宿主抽象：把"跑一个现成 coding agent 子进程、流式回传事件"这件事从具体宿主抽出来——
+ * 与 `ProjectHost` 同源（见 host.ts 文件头那套约束）。
+ *
+ * 当前两种实现：
+ *  · `vscodeAgentHost`  经现有 RPC（vvh:'req' method:'agentRun'/'agentConfig'）让 Extension Host 用
+ *                       child_process spawn；流式事件经 push（vvh:'push' op:'agent'）回传，本文件统一收口。
+ *  · `browserAgentHost` 浏览器里没有 agent 运行时 → 一律 reject（和 browserHost 同口径）。
+ *
+ * 未来 Tauri 壳只要加 `tauriAgentHost`（经 invoke 调 Rust 起的 agent），getAgentHost 加一个分支即可。
+ */
+import type { HostId } from './host';
+import { HostUnsupported } from './host';
+import { rpc } from './vscodeHost';
+
+export type AgentBackend = 'mock' | 'aider' | 'claude';
+
+export interface AgentConfig {
+  /** Aider: 模型名或本地端点（如 http://localhost:11434）；Claude: Anthropic key */
+  model?: string;
+  apiKey?: string;
+  /** 覆盖默认命令（高级）；不填按 backend 取默认 */
+  command?: string;
+}
+
+export type AgentEventType =
+  | 'text'        // 一段自由文本（流式增量）
+  | 'tool_use'    // 将要调用某工具（如 shell / file_edit）
+  | 'shell'       // 一次 shell 命令的执行结果
+  | 'file_edit'   // 改动了一个项目文件
+  | 'error'       // 运行出错
+  | 'done';       // 本轮结束
+
+export interface AgentEvent {
+  sessionId: string;
+  type: AgentEventType;
+  text?: string;        // text
+  tool?: string;        // tool_use
+  command?: string;     // shell
+  stdout?: string;      // shell
+  stderr?: string;      // shell
+  exitCode?: number;    // shell
+  path?: string;        // file_edit 相对路径
+  content?: string;     // file_edit 内容（或片段）
+  message?: string;     // error
+}
+
+export interface AgentHandlers {
+  onEvent?: (e: AgentEvent) => void;
+}
+
+export interface AgentHost {
+  readonly id: HostId;
+  configure(backend: AgentBackend, config: AgentConfig): Promise<void>;
+  /** 跑一轮 agent：spawn 子进程、把 prompt 喂进去、流式事件经 onEvent 回传，结束后 Promise resolve。 */
+  run(prompt: string, handlers?: AgentHandlers): Promise<void>;
+}
+
+// ── SPA 侧事件订阅：统一收口 push op:'agent' ──
+type Sub = (e: AgentEvent) => void;
+const subs = new Set<Sub>();
+let installed = false;
+function ensureInstalled(): void {
+  if (installed || typeof window === 'undefined') return;
+  installed = true;
+  window.addEventListener('message', (ev: MessageEvent) => {
+    const d = ev.data as { vvh?: string; op?: string; event?: AgentEvent } | undefined;
+    if (!d || d.vvh !== 'push' || d.op !== 'agent' || !d.event) return;
+    for (const s of subs) s(d.event);
+  });
+}
+/** 返回取消订阅函数 */
+export function onAgentEvent(cb: Sub): () => void {
+  ensureInstalled();
+  subs.add(cb);
+  return () => { subs.delete(cb); };
+}
+
+let seq = 0;
+function newSessionId(): string {
+  seq += 1;
+  return `s${Date.now().toString(36)}${seq}`;
+}
+
+// ── VS Code 实现 ──
+const vscodeAgentHost: AgentHost = {
+  id: 'vscode',
+  async configure(backend, config) {
+    await rpc<void>('agentConfig', { backend, config });
+  },
+  run(prompt, handlers) {
+    const sessionId = newSessionId();
+    return new Promise<void>((resolve, reject) => {
+      const off = onAgentEvent((e) => {
+        if (e.sessionId !== sessionId) return;
+        handlers?.onEvent?.(e);
+        if (e.type === 'done') { off(); resolve(); }
+        else if (e.type === 'error') { off(); reject(new Error(e.message || 'agent error')); }
+      });
+      rpc<void>('agentRun', { sessionId, prompt }).catch((err) => { off(); reject(err instanceof Error ? err : new Error(String(err))); });
+    });
+  },
+};
+
+// ── 浏览器实现 ──
+const browserAgentHost: AgentHost = {
+  id: 'browser',
+  configure() { return Promise.reject(new HostUnsupported('configure', 'browser')); },
+  run() { return Promise.reject(new HostUnsupported('run', 'browser')); },
+};
+
+let cached: { id: HostId; host: AgentHost } | null = null;
+export async function getAgentHost(): Promise<AgentHost> {
+  const id: HostId =
+    (typeof window !== 'undefined' && typeof (window as any).acquireVsCodeApi === 'function') ? 'vscode' : 'browser';
+  if (cached && cached.id === id) return cached.host;
+  const host: AgentHost = id === 'vscode' ? vscodeAgentHost : browserAgentHost;
+  cached = { id, host };
+  return host;
+}
