@@ -202,57 +202,45 @@ pnpm app:vscode                             # 或 VS Code 里 F5「运行 扩展
 
 ---
 
-## 6. 当前验证状态与已知缺口
+## 6. 当前验证状态与已知缺口（2026-10-21 刷新：编译面全绿，实测进行中）
 
-**已确认能跑**：Tauri 编译通过、桌面窗口弹出、画布加载、「还没有电路」占位 + AI 球显示。
-**尚待你本机实测确认**（沙箱无 Rust/WebView2）：
-- 点开 AI 球 → 发消息后 mock agent 是否完整流式回传（垫片 ↔ Rust ↔ ChatPanel 全链）。
-- 若报 `command not allowed` / `vvh_request not allowed`：说明 capability 标识符本版本不吃 `allow-vvh_request`，
-  改试 `:allow-vvh_request` 或裸 `vvh_request`（改 `src-tauri/capabilities/default.json`）。
-- 若发消息后无反应 / 卡住：多半是 Rust 侧 spawn `node` 失败（PATH 里没有 node），改 `src-tauri/src/agent.rs` 用绝对路径。
+**已确认（本机真跑，非沙箱推断）**：Rust 工具链 stable 已装（rsproxy sparse 镜像在 `src-tauri/.cargo/config.toml`，本机专用已 gitignore）；
+`cargo check` **Finished**（含 vvh_request/agent.rs 全部新代码）；`vsce package` 全链真跑（40 文件，mcp-server/mock-agent/webview 双入口/nls 双语全在场）；
+非法 capability 已摘（app 级命令不走 ACL，§2.3 已纠）。台架 **351/351**（含双壳漂移闸五对 + agentMcp 两钉）、tsc 双 0、`eslint src` 0 error。
+**进行中/待做**：
+- `pnpm app` 桌面壳窗口打开 + AI 球显示 + mock 流式全链（截图取证照做，本文件末尾会记读数）；
+  → **2026-10-21 dev 链路实测通**：`BeforeDevCommand(pnpm dev)` → Vite 7.3.6 ready 551ms（:1420）→ `cargo run Finished 0.45s (dev profile)` →
+  `Running target\debug\verilog-visualizer.exe` 正常拉起、无报错输出；**窗口内 AI 球点击与 mock 流式事件留人工/下轮**（本会话工具超时回收了进程树；
+  用户自跑 `pnpm app` 即可复现同一链）；
+- `pnpm app:build` 出 msi（release 全链，十几分钟量级，未跑不谎称）；
+- 真 aider/claude 端到端（claude 需 Key 且走自家 MCP 桥——桥侧冒烟 `node mcp/smoke.cjs <工程>` 一键可证）。
 
----
+## 7. Git / 工作树状态（2026-10-21 刷新——旧"全部未提交"段作废）
 
-## 7. Git / 工作树状态（接手前必读）
-
-- 当前分支：**`agent`**（从 `extension` 切出，HEAD ≈ `fd8d9be`）。
-- 历史分支操作：原 `agent` 已改名 `extension`；`backup` 远程分支已删并 prune；`studio/` fork 保留未动。
-- **全部 agent + Tauri 工作仍是「未提交」的工作树改动**，不要直接 `git add -A`。
-- 工作树里有 **3 处与本次工作无关的杂物，切勿并进提交**：
-  - `test_files/alu_top/fsm_controller.djs` — 1 行 JSON 抖动，疑似误保存。
-  - `docs/mem.txt` — 早期会话残留废纸（引用旧 HEAD，与本分支不符）。
-  - `test_files/新文件夹/` — 用户真机测试数据（`.verilogviz.json` / `1.djs` / `2.djs`），勿动。
-- 建议提交拆法（供参考，未经用户令不执行）：
-  - `feat(tauri): 双壳共享 dist + 垫片 + Rust 后端骨架`
-  - `feat(agent): 画布内 AI 对话最小闭环（mock 后端）`
-  - strays 单独处理或丢弃。
+- 分支 **`agent`**（HEAD ≥ `e71b391`）；原"Tauri/agent 大块未提交"与后续四修、MCP 桥、漂移闸**已按七束收编落袋**
+  （`733baf8`/`703b69b`/`0dfab70`/`bbf22d7`/`21a8bef`/`79cc46f`/`e71b391`，消息含完整读数）。
+- 工作树只剩三件在册 strays（⛔ 并进提交）：`test_files/alu_top/fsm_controller.djs` 一行抖动、`docs/mem.txt` 废纸、
+  `test_files/新文件夹/` 用户真机数据。`.workbuddy/` 外部工具目录不管。
+- push 从未获明令，欠账照旧（分支含 origin/agent 之后的本地束）。
 
 ---
 
-## 8. 给下一个代理的下一步建议（按优先级）
+## 8. 给下一个代理的下一步建议（2026-10-21 刷新：P0 已清账）
 
-**P0 — 收口闭环验证（你本机）**
-1. `pnpm app` 实测 AI 对话全链；按 §6 排查 capability / node PATH 问题。
-2. 把 agent + Tauri 改动按 §7 拆两个提交落袋（strays 排除）。
+**P0（已完成）**：~~`pnpm app` 全链实测 / 按 §7 拆两束提交~~——提交早已七束落袋；桌面壳实测进行中（读数见 §6 末尾补充）。
 
 **P1 — 把 mock 之外跑通**
-3. 接真实 `aider` 后端（本机装 aider + 配本地模型），验证「改代码 / 跑仿真」真闭环。
-4. `claude` 后端烟测（需 Anthropic Key）。
+1. 真 claude 端到端（装 claude CLI + Key——**它会经自家 MCP 桥调 47 颗闸上工具**，先 `node mcp/smoke.cjs <工程>` 证桥在线）；
+2. 真 aider 端到端（裸改文件语义，注意它⛔ 走 MCP——提示词里给它读 .verilogviz.json 的纪律约束或引导手动绑定）。
 
 **P2 — 产品化打磨**
-5. ChatPanel 加「后端 / 模型 / Key」设置入口（当前只能写死 mock）。
-6. `saveExportFile` 接系统另存对话框；`jumpToSource` 至少能系统打开文件。
-7. 「选择工程文件夹」对话框，替代「cwd = 启动目录」。
+3. ChatPanel 加「后端/模型/Key」设置入口（现默认 mock，configure 链路已通）；
+4. `saveExportFile` 接系统另存、`jumpToSource` 至少系统打开、Tauri 侧 Problems 轻面板（现 no-op）；
+5. 「选择工程文件夹」对话框替代 cwd 约定；`pnpm app:build` 出 msi 并装机冒烟。
 
-**P3 — 体验升级（可选）**
-8. ChatPanel 换 `assistant-ui` 富渲染（工具卡片 / 文件 diff 预览），见 `TAURI_PORT_PLAN.md` §5.4。
-9. agent 改文件后画布自动重渲染（宿主文件监听 → push）。
-10. 托盘常驻 + 「重开画布」（解决关窗后找回）。
+**P3 — 体验升级（可选）**：assistant-ui 富渲染；agent 改文件→画布自动重渲染（宿主 watcher→push）；托盘常驻。
 
-**P4 — 战略方向（可选，详见 §10）：做成 DeepSeek Harness (dsh) 插件**
-11. 先去风险：clone `deepseek-harness`，读 `packages/client/AGENTS.md` 与 `docs/architecture.md`，把 `ctx.slots` / `ctx.tools` / `actx.shellbackend` / `actx.fsprovider` 的真实签名抄实（dsh 是开发者预览，client API 变化快，勿凭旧文档猜测）。
-12. 决定 agent 形态：**建议复用 dsh 原生 agent + 电路 tools，弃用自定义 ChatPanel**。
-13. 走「加 `dshHost` 翻译 vvh → dsh 服务」的低改动路径，保留 SPA 不变；或把画布组件直接挂进 dsh slot。
+**P4 — dsh 插件方向见 §10（不变）；若接此线，优先把「电路工具集」映射成 ctx.tools——MCP 桥那 47 颗的词表与描述是现成的。**
 
 ---
 
@@ -338,3 +326,22 @@ dsh/                              # 新目录，与 extension/ / src-tauri/ 平�
 > 文档终。接手前请先读本文件 §4（有意简化）与 §7（工作树/提交纪律），可避免把「已知简化」当 bug、
 > 或把无关 strays 误提交。产品形态的最终目标是 §1——双壳共享 SPA + 内嵌可插拔 AI agent；
 > DeepSeek Harness (dsh) 插件化作为**未来可选方向**见 §10，不影响当前主线。
+
+---
+
+## 附 · 会话快照（2026-10-21 ~12:40，接盘代理留，额度收兵）
+
+**本会话已完成（全部落袋 `agent` 分支，未 push——候用户明令）**：
+R161 产品形态收编七束（§7）＋漂移闸五对＋claude 走 MCP 桥＋VV_NODE＋capabilities 修正＋桌面壳 dev 链路实测（上方）。
+终读数：vitest 351/351 · tsc 双 0 · vite+esbuild 0 · cargo check Finished · lint src 0 error · vsix 实包内容核验（临时件已删）。
+
+**接手者三件事（按序）**：
+1. **桌面壳人工点验**（5 分钟）：`pnpm app` → 窗口里开 `.v`/画布 → 右上 AI 球发消息 → 应见 mock 六事件流式（text/shell/file_edit/done）；
+   若 AI 球无响应先查 `VV_NODE`/控制台 `[vv-agent]` 行。通过后在 §6 该条画勾。
+2. `pnpm app:build` 出 msi（release 全链十余分钟；产物装机冒烟即可，注意 WebView2 运行机依赖）。
+3. P1 真后端：装 claude CLI + Key → 先在工程上 `node mcp/smoke.cjs <dir>`（退出码 0＝桥在线）→
+   ChatPanel 后端切 claude——它就经 MCP 用那 47 颗有闸有账的工具（审计 `sys.readAudit`/`.vv/audit/` 可回看每一步）。
+
+**别碰的**：strays 三件（§7）、`studio/` fork 目录、push（候明令）、账本/CHANGELOG 的既有段（追加式）。
+**纪律提醒**：改 src/webview ⇒ 必复跑 74 全量闸门批；动 dispatch/RPC 面 ⇒ 漂移闸与 vscodeShell 两锁会自然报警，⛔ 放宽判据；
+长代码/中文串一律落盘 .cjs 文件处理（内嵌引号已炸 22+ 次）。
