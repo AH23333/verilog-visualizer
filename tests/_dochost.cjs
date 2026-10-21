@@ -54,7 +54,7 @@ async function installFakeHost(page, seed) {
       Object.keys(mem).forEach((k) => delete mem[k]);
       Object.assign(mem, fs);
     };
-    const hist = { reqs: [], reads: [], edits: [], problems: [], outputs: [], docMessages: [], unknown: [] };
+    const hist = { reqs: [], reads: [], exports: [], tables: [], edits: [], problems: [], outputs: [], docMessages: [], unknown: [] };
     window.__vvHost = { files: readFs(), docName: s.docName, hist, get lastEdit() { return hist.edits.length ? hist.edits[hist.edits.length - 1] : null; } };
     // 出向通道按**壳**分岔：VS Code 那侧是直接 window message；桌面壳那侧必须走垫片注册的
     // `listen('vvh-message')`（`index.html`/`doc.html` 里那段真代码），否则我测的是我自己写的形状。
@@ -91,7 +91,17 @@ async function installFakeHost(page, seed) {
             return reply(m.id, written);
           }
           if (m.method === 'getAllBindings') return reply(m.id, s.bindings || {});
-          if (m.method === 'setDocBindings') return reply(m.id, null);
+          // R166：回**写的是哪张表**（根相对；无名文档＝`''`，与两壳同一裁量）。
+          // ⚠ 这一份表名算法是**闸门侧的抄件**（正本＝`sandboxFiles.metaPathOf` ／ Rust `doc_table_rel`），
+          //   抄件漂了这颗档会红——⛔ 让闸门静默答出一颗别的路径去骗过画布。
+          if (m.method === 'setDocBindings') {
+            const rel = String(args.docName || '').replace(/\\/g, '/').replace(/^\/+/, '');
+            const cut = rel.lastIndexOf('/');
+            const dir = cut > 0 ? rel.slice(0, cut) : '';
+            const table = rel ? `${dir ? dir + '/' : ''}.verilogviz.json` : '';
+            hist.tables.push(table);
+            return reply(m.id, table);
+          }
           // R164 桌面编译通路两颗：假宿主按**同一张文件表**答（真宿主读盘，这里读 localStorage 那张表）。
           // ⚠ 编译域扩展名这一份是**闸门侧的抄件**（产品那侧的主人＝`shared/verilogDomain.ts`，
           //   双壳同数由 `tauriMirror` 闸⑩钉）；抄件漂了这颗档会红，⛔ 让它静默少列一颗源。
@@ -111,7 +121,22 @@ async function installFakeHost(page, seed) {
             return reply(m.id, { name: n, content: fs[n] });
           }
           if (m.method === 'getConfig') return reply(m.id, s.config || CFG);
-          if (m.method === 'saveExportFile') return reply(m.id, true);
+          if (m.method === 'saveExportFile') {
+            // 桌面壳语义照抄（R166）：⛔ 弹对话框、直接落工程根，回**落点根相对名**。
+            // 真写进假 fs ⇒ 闸门能対账"屏幕报出的那颗名，盘上确有那颗"（⛔ 只比字符串相等）。
+            const n = String(args.defaultName || 'export.bin');
+            let text = '';
+            try {
+              const bin = atob(String(args.base64 || ''));
+              text = new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+            } catch { return reply(m.id, null, '[API_BAD_ARGS] saveExportFile 的 base64 解不开'); }
+            const fs2 = readFs();
+            fs2[n] = text;
+            writeFs(fs2);
+            window.__vvHost.files = fs2;
+            hist.exports.push(n);
+            return reply(m.id, n);
+          }
           if (m.method === 'publishProblems') { hist.problems.push(args.items || []); return reply(m.id, null); }
           if (m.method === 'appendOutput') { hist.outputs.push(String(args.text || '')); return reply(m.id, null); }
           if (m.method === 'jumpToSource') return reply(m.id, null);

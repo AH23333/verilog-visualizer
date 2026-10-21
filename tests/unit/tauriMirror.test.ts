@@ -210,4 +210,46 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(client).toContain('err.hint = d.hint');
     expect(client).toContain('err.traceId = d.trace');
   });
+
+  // ⑬ R166 两颗**写面回吐落点**双壳同源（§4#2 上半颗）。坏形状的样子＝一边回路径、一边回 true/null：
+  //    桌面壳不弹系统另存对话框，"文件到哪儿去了"这句话只能长在返回值上；一边哑巴 ⇒ 那句恒空。
+  //    顺带钉两件事：绑定表名只许一颗主人（改名＝桌面壳在同一份工程里读出一张空表），
+  //    以及"这是不是桌面壳"只许一颗探测（那句话的措辞按壳分岔，散写三处迟早分家）。
+  it('两颗写面在两壳都交回落点（⛔ true／null 哑巴）；表名与壳探测各一颗主人', () => {
+    const files = read('extension/src/sandboxFiles.ts');
+    const iface = read('src/lib/host/host.ts');
+    // 接口声明＝这句话的射程
+    expect(iface, '另存为声明 Promise<boolean> ⇒ 落点在服务端就被丢了').toContain('saveExportFile(bytes: Uint8Array, defaultName: string, mime: string): Promise<string | false>');
+    expect(iface, '写表声明回 void ⇒ 画布问"写到哪张表"没人答得出').toContain('setDocBindings(docName: string, bindings: Record<string, string>): Promise<string>');
+    // TS 半颗：两处 return 都交路径，⛔ 回 true
+    expect(dispatch, '另存为回 true＝把刚落盘的名字丢了').not.toMatch(/writeFile\(target, bytes\);\s*\n\s*return true;/);
+    expect(dispatch).toContain('return rootRel(projectRoot(context), target);');
+    expect(dispatch).toContain('const table = await setDocBindings(');
+    expect(dispatch).toContain('return table;');
+    // Rust 半颗：同两臂（按**函数体**问，⛔ 拿全文的 `Ok(Value::Null)` 当反件——那头还有别的 no-op 臂。
+    // 收口取 `\n}`＝顶格那颗：内部块都缩进 4 格，用 `\n {4}\}` 会在 `else { … }` 那格就截断——本批第一跑实测）
+    const rsSave = /fn save_export[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
+    const rsSet = /fn set_doc_bindings[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
+    expect(rsSave, 'Rust 另存为那颗函数体抽取失配（形状变了要同步改本闸）').not.toBe('');
+    expect(rsSet, 'Rust 写表那颗函数体抽取失配').not.toBe('');
+    expect(rsSave).toContain('Ok(json!(final_name))');
+    expect(rsSet).toContain('Ok(json!(table_rel))');
+    expect(rsSave, 'Rust 另存为回 true ⇒ 桌面壳那句话永远空').not.toContain('json!(true)');
+    expect(rsSet, 'Rust 写表回 Null ⇒ 表名丢了').not.toContain('Ok(Value::Null)');
+    expect(rsSet, '无名文档那臂⛔ 落表（旧形状 join("") 之后 parent() 折到工程根上一层）').toContain('doc_table_rel');
+    // 表名一颗主人：TS 正本 ↔ Rust 常量逐字相等
+    const tsMeta = /export const META_FILE = '([^']+)'/.exec(files)?.[1];
+    const rsMeta = /const META_FILE: &str = "([^"]+)"/.exec(proto)?.[1];
+    expect(tsMeta, 'TS 侧表名抽取失配（正本形状变了要同步改本闸）').toBeTruthy();
+    expect(rsMeta, 'Rust 侧表名抽取失配').toBeTruthy();
+    expect(rsMeta, '两壳的绑定表名分岔').toBe(tsMeta);
+    // 壳探测一颗主人（⛔ 三处各写 `__TAURI__`）
+    const desktop = read('src/lib/host/desktop.ts');
+    expect(desktop).toContain('export function isDesktopShell()');
+    for (const p of ['src/app/Home.tsx', 'src/canvas/CanvasApp.tsx', 'src/components/HomeLink.tsx']) {
+      const src = read(p);
+      expect(src, `${p} 还在自己摸 window.__TAURI__（措辞分家从这里长出来）`).not.toMatch(/window as any\)\.__TAURI__/);
+      expect(src).toContain('isDesktopShell');
+    }
+  });
 });

@@ -23,10 +23,10 @@ import { useHostCompile, type CompileJob } from './useHostCompile';
 import { settingsStore } from '../store/settingsStore';
 import { buildViewJson } from '../lib/verilog';
 import { getHost, hostFire, type HostConfig } from '../lib/host/host';
-import { srcParam } from '../lib/host/desktop';
+import { srcParam, isDesktopShell } from '../lib/host/desktop';
 import { compileSourceViaBridge } from '../lib/bridgeCompile';
 import { notifyReady } from '../lib/host/vscodeHost';
-import { exportSVG, exportCircuitJSON, exportNetlistVerilog } from '../lib/exportUtils';
+import { exportSVG, exportCircuitJSON, exportNetlistVerilog, type ExportOutcome } from '../lib/exportUtils';
 import { collectToFiles, stripBoundInlineJson, setBindingPolicy } from '../lib/gateSystem';
 import { collectLegacyItems, markLegacyMigrated, dismissLegacyMigration } from './legacyMigration';
 import { useVscodeTheme } from '../hooks/useVscodeTheme';
@@ -150,23 +150,33 @@ export default function CanvasApp() {
   }, [selfSrc, runCompileJob, flash]);
   useEffect(() => { if (selfSrc) void runSelfCompile(); }, [selfSrc]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ---- 导出（落盘统一走 host.saveExportFile；取消是正常下落，exportUtils 内已兜）----
+  // ---- 导出（落盘统一走 host.saveExportFile；取消是正常下落，⛔ 报成错）----
+  // 宿主交回**落点**（R166）：桌面壳不弹对话框、直接落工程根，那句"已导出：<名>"是这一侧
+  // 唯一说得出"文件到哪儿去了"的地方（PRODUCT_FORM §4#2 的下半颗＝原生另存/一键开目录，仍开放）。
   const entryBase = entryName.replace(/\.(v|sv|vh)$/i, '') || 'circuit';
+  const reportExport = useCallback((r: ExportOutcome) => {
+    if ('savedAs' in r) {
+      flash(isDesktopShell()
+        ? t('已导出到工程目录：{path}', { path: r.savedAs })
+        : t('已导出：{path}', { path: r.savedAs }));
+      return;
+    }
+    if (r.notSaved === 'noCircuit') flash(t('画布上没有电路可导出。'));
+    else if (r.notSaved === 'cancelled') flash(t('导出已取消（没有写文件）。'));
+    else flash(t('导出失败：') + String(r.why || '').slice(0, 140));
+  }, [flash]);
   const doExportSvg = useCallback(() => {
-    exportSVG(canvasContainerRef.current, entryBase).then((ok) => {
-      if (!ok) flash(t('画布上没有电路可导出。'));
-    });
-  }, [entryBase, flash]);
+    void exportSVG(canvasContainerRef.current, entryBase).then(reportExport);
+  }, [entryBase, reportExport]);
   const doExportJson = useCallback(() => {
-    exportCircuitJSON(circuitJson, entryBase).then((ok) => {
-      if (!ok) flash(t('画布上没有电路可导出。'));
-    });
-  }, [circuitJson, entryBase, flash]);
+    void exportCircuitJSON(circuitJson, entryBase).then(reportExport);
+  }, [circuitJson, entryBase, reportExport]);
   const doExportNetlist = useCallback(() => {
-    exportNetlistVerilog(netlistVerilog, entryBase).then((ok) => {
-      if (!ok) flash(t('这份编译没有产出综合网表，无法导出。'));
+    void exportNetlistVerilog(netlistVerilog, entryBase).then((r) => {
+      if ('notSaved' in r && r.notSaved === 'noCircuit') { flash(t('这份编译没有产出综合网表，无法导出。')); return; }
+      reportExport(r);
     });
-  }, [netlistVerilog, entryBase, flash]);
+  }, [netlistVerilog, entryBase, reportExport]);
 
   // ---- 复制到沙盒（B2）：主电路 + 全部子部件递归固化成 `folder/*.djs` 一批落工作区，
   //      子模块实例按 celltype 名绑定（同文件夹解析）——语义照抄旧 handleCopyToSandbox ----
@@ -365,7 +375,7 @@ export default function CanvasApp() {
                 ? t('yosys 综合中，稍候画布会自动出现电路。')
                 // 那颗「编译并查看电路」长在 VS Code 的 .v 编辑器标题栏——桌面壳⛔ 那颗按钮，
                 // 指过去就是让用户找一颗不存在的东西（R164 现读：桌面空画布上原话就是这么写的）。
-                : (window as any).__TAURI__
+                : isDesktopShell()
                   ? t('从首页选一份 Verilog 源码（或点左上角『‹ 首页』回去换一份），电路会显示在这里。')
                   : t('在 .v 编辑器标题栏点『编译并查看电路』（Ctrl+F5），电路会显示在这里。')}
             </div>

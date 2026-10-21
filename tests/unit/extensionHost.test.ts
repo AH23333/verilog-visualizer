@@ -686,7 +686,7 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(res.error).toMatch(/API_NOT_REGISTERED|不认识的调用/);   // 协议④后由契约闸先拦（更前更早拒），语义不变：⛔ 挂着等超时
   });
 
-  it('另存为：取消＝false（⛔ 报错），确认＝按 base64 解出的字节写到用户选的那个位置', async () => {
+  it('另存为：取消＝false（⛔ 报错），确认＝回**落点**并按 base64 解出的字节写到用户选的那个位置', async () => {
     await boot({ folders: ['D:/p'] });
     const panel = vscode.state.panels[0];
     const b64 = Buffer.from(new TextEncoder().encode('<svg/>')).toString('base64');
@@ -695,10 +695,17 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(cancel.data).toBe(false);                   // 用户按取消 ⇒ false ⇒ 前端显示"导出已取消"
 
     // 对话框结果宿主每次现读 ⇒ ⛔ 重新 activate，也 ⛔ 整台机器重设（那会连内存盘一起清）
-    vscode.state.saveDialogResult = vscode.Uri.file('D:/out/a.svg');
-    const ok = await rpc(panel, 'saveExportFile', { base64: b64, defaultName: 'a.svg' });
-    expect(ok.data).toBe(true);
-    expect(new TextDecoder().decode(vscode.state.files.get('/d:/out/a.svg')!)).toBe('<svg/>');
+    // R166 改的就是这颗回值：⛔ 再回 `true`——写面要说它动了哪颗文件（桌面壳不弹对话框，画布那句落点是唯一线索）
+    vscode.state.saveDialogResult = vscode.Uri.file('D:/p/out/a.svg');
+    const inside = await rpc(panel, 'saveExportFile', { base64: b64, defaultName: 'a.svg' });
+    expect(inside.data).toBe('out/a.svg');              // 工程根以内＝根相对（与名册上其余路径同一口径）
+    expect(new TextDecoder().decode(vscode.state.files.get('/d:/p/out/a.svg')!)).toBe('<svg/>');
+
+    vscode.state.saveDialogResult = vscode.Uri.file('D:/out2/a.svg');
+    const outside = await rpc(panel, 'saveExportFile', { base64: b64, defaultName: 'a.svg' });
+    // 存到工程外⇒ 根相对拼不出来，按 `verilogDomain.rootRel` 的既有裁量交回绝对路径（⛔ 交回 null／一颗假相对名）
+    expect(String(outside.data).replace(/\\/g, '/').toLowerCase()).toBe('d:/out2/a.svg');
+    expect(new TextDecoder().decode(vscode.state.files.get('/d:/out2/a.svg')!)).toBe('<svg/>');
   });
 });
 
@@ -1275,7 +1282,8 @@ describe('R137 目录级显式绑定（`.verilogviz.json` 在盘可见、仿 set
       'D:/p/sub/.verilogviz.json': JSON.stringify({ bindings: { 'other.djs::z': 'z.djs', g: 'shared/g.djs', 'top.djs::old': 'gone.djs' } }),
     } });
     const panel = vscode.state.panels[0];
-    await rpc(panel, 'setDocBindings', { docName: 'sub/top.djs', bindings: { a: 'shared/x.djs', b: 'sub/y.djs' } });
+    const wrote = await rpc(panel, 'setDocBindings', { docName: 'sub/top.djs', bindings: { a: 'shared/x.djs', b: 'sub/y.djs' } });
+    expect(wrote.data).toBe('sub/.verilogviz.json');   // R166：回**写的是哪张表**（⛔ 回 null 让用户猜目录）
     // R158/协议 v0.4：⛔ 整表替换——只覆写**本档被重写的实例**条目（前缀键、宿主段相对本层）；
     // 别档键、全局裸键、本档未涉及的旧条目（`top.djs::old`）一颗不碰
     expect(readMetaFile('D:/p/sub/.verilogviz.json').bindings).toEqual({
@@ -1287,6 +1295,14 @@ describe('R137 目录级显式绑定（`.verilogviz.json` 在盘可见、仿 set
       'sub/other.djs::z': 'sub/z.djs', g: 'sub/shared/g.djs', 'sub/top.djs::old': 'sub/gone.djs',
       'sub/top.djs::a': 'shared/x.djs', 'sub/top.djs::b': 'sub/y.djs',
     });                                                    // `../` 折回根相对
+  });
+
+  it('setDocBindings 无名文档：回 `\'\'` 且在工程里一颗字节不动（旧形状在这里静默建根表）', async () => {
+    await boot({ folders: ['D:/p'] });
+    const panel = vscode.state.panels[0];
+    const wrote = await rpc(panel, 'setDocBindings', { docName: '', bindings: { a: 'x.djs' } });
+    expect(wrote.data).toBe('');                            // 回值说"什么都没写"（⛔ 回 null 让人猜）
+    expect(vscode.state.files.has(vscode.Uri.file('D:/p/.verilogviz.json').path.toLowerCase())).toBe(false);
   });
 
   it('normalizePartName：剥双 `.djs` 扩展 ⇒ 单尾；⛔ 给 .v/.gate 部件强加 `.djs` 尾（"绑了没反应"真根源）', async () => {
@@ -3312,7 +3328,10 @@ describe('R160 API 深度战役证人（2026-10-19 真管道 400+ 枪揪出的�
     const meta = JSON.parse(new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/w6/.verilogviz.json').path.toLowerCase())!));
     expect(meta.bindings['alt.v::adder']).toBe('adder.v');                      // 前缀键＝写全配置同一形状
     const sb = await call('host.setDocBindings', { docName: 'top.v', bindings: { adder: 'adder.v' } }, AGENT_MCP);
-    expect(sb === null || typeof sb === 'object', '执行无抛（返回值形状归 dispatch）').toBe(true);
+    // R166：这颗⛔ 再回 null（"执行无抛、形状归 dispatch"是当初躲掉这一维的写法）——写面交回**那张表的名字**，
+    // 而且必须正是笔下一颗真被改写的文件（成对：说的＝动的）。
+    expect(typeof sb, 'setDocBindings 回值形状＝根相对表名（string）').toBe('string');
+    expect(sb).toBe('.verilogviz.json');
     const meta2 = JSON.parse(new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/w6/.verilogviz.json').path.toLowerCase())!));
     expect(meta2.bindings['top.v::adder']).toBe('adder.v');
     expect(meta2.bindings['alt.v::adder']).toBe('adder.v');                     // 前一笔⛔ 被顶（链式合并）

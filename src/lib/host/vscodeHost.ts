@@ -103,9 +103,9 @@ export const vscodeHost: ProjectHost = {
   id: 'vscode',
 
   getConfig: () => rpc<HostConfig>('getConfig'),
-  // 5 分钟：等用户在"另存为"对话框里操作（取消＝data:false，不是错误）
+  // 5 分钟：等用户在"另存为"对话框里操作（取消＝data:false 而不是错误；确认＝data:"落点路径"）
   saveExportFile: async (bytes, defaultName, mime) =>
-    rpc<boolean>('saveExportFile', { base64: bytesToBase64(bytes), defaultName, mime }, 300000),
+    rpc<string | false>('saveExportFile', { base64: bytesToBase64(bytes), defaultName, mime }, 300000),
 
   // 片 4（R135）：Problems/Output 的 workbench 接管——Extension Host 侧落
   // DiagnosticCollection / OutputChannel（dispatch 的 publishProblems/appendOutput 分支）。
@@ -120,7 +120,7 @@ export const vscodeHost: ProjectHost = {
 
   // 片 5-B3 → R137：绑定关系按目录链解析（doc=文档相对路径；不传＝项目根表兼容旧调用）
   getAllBindings: (doc) => rpc<Record<string, string>>('getAllBindings', doc ? { doc } : {}),
-  setDocBindings: (docName, bindings) => rpc<void>('setDocBindings', { docName, bindings }),
+  setDocBindings: (docName, bindings) => rpc<string>('setDocBindings', { docName, bindings }),
 
   // 片 5：画布双击器件 → 宿主开文本编辑器并滚到那一行
   jumpToSource: (file, line) => rpc<void>('jumpToSource', { file, line }),

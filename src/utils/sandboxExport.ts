@@ -6,7 +6,7 @@
 // 落盘走 exportUtils.saveExport（宿主"另存为"对话框 / 浏览器回退 <a download>），
 // 与编译模式共用同一条导出通道（B4：消除双轨）。
 
-import { saveExport, buildStandaloneSvg } from '../lib/exportUtils';
+import { saveExport, buildStandaloneSvg, type ExportOutcome } from '../lib/exportUtils';
 
 function getSvgEl(paper: any): SVGElement | null {
   if (!paper) return null;
@@ -29,9 +29,9 @@ export function buildSvgString(paper: any, fit = true): string {
   return buildStandaloneSvg(svgEl as SVGSVGElement, box);
 }
 
-export async function exportSvg(paper: any, filename = 'circuit.svg'): Promise<boolean> {
+export async function exportSvg(paper: any, filename = 'circuit.svg'): Promise<ExportOutcome> {
   const svgString = buildSvgString(paper, true);
-  if (!svgString) return false;
+  if (!svgString) return { notSaved: 'noCircuit' };
   return saveExport(new TextEncoder().encode(svgString), filename, 'image/svg+xml;charset=utf-8');
 }
 

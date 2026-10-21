@@ -3,8 +3,19 @@
 import { getHost } from './host/host';
 
 /**
+ * 一次导出落盘的下落。⛔ 折成一颗 bool：这三条下落的**下一步动作不同**
+ *  （没电路＝先编译；取消＝什么都不用做；失败＝看原因），
+ *  而上一版把三族压成 `false` 后只剩一句「画布上没有电路可导出」——
+ *  用户在对话框里按了取消被告知"没有电路"，宿主写盘抛错也被告知"没有电路"（= 本项目登记的"点了没反应"族）。
+ */
+export type ExportOutcome =
+  | { savedAs: string }
+  | { notSaved: 'noCircuit' | 'cancelled' | 'failed'; why?: string };
+
+/**
  * 统一导出落盘 —— 单一真源（⛔ 再留"原生对话框"与"<a download>"两套轨）：
- *  - VS Code Webview（主宿主）：经 Extension Host 的"另存为"，弹系统对话框；用户取消返回 false。
+ *  - VS Code Webview（主宿主）：经 Extension Host 的"另存为"，弹系统对话框；用户取消＝`cancelled`。
+ *  - 桌面壳（Tauri）：**当前不弹对话框**，直接落工程根 ⇒ 交回落点名由调用方上屏（PRODUCT_FORM §4#2）。
  *  - 浏览器（dev / 无头 QC）：回退 `<a download>`，让 r12/audit3/r26/r37 等下载类闸门仍可判。
  * 宿主选择与探测全在 `lib/host/host.ts`（⛔ 让探测长回某个具体文件里）。
  */
@@ -12,11 +23,13 @@ export async function saveExport(
   bytes: Uint8Array,
   defaultName: string,
   mime = 'application/octet-stream',
-): Promise<boolean> {
+): Promise<ExportOutcome> {
   try {
-    return await (await getHost()).saveExportFile(bytes, defaultName, mime);
-  } catch {
-    return false;
+    const r = await (await getHost()).saveExportFile(bytes, defaultName, mime);
+    return r === false ? { notSaved: 'cancelled' } : { savedAs: r };
+  } catch (e) {
+    // 宿主那句带机读前缀的失败串（R165）交给用户，而不是当"没电路"糊过去
+    return { notSaved: 'failed', why: String((e as Error)?.message || e).slice(0, 140) };
   }
 }
 
@@ -149,20 +162,20 @@ export function buildStandaloneSvg(svgEl: SVGSVGElement, box?: { x: number, y: n
 
 /**
  * Export the DigitalJS circuit as SVG（走 buildStandaloneSvg；⛔ 自己再拼一份）。
- * 找不到电路图那棵 svg 时返回 false，由调用方给"画布上没有电路"的反馈（不静默产出废文件）。
+ * 画布上没有电路图时回 `noCircuit` 并⛔ 惊动宿主（不静默产出废文件），由调用方给"先编译"的反馈。
  */
-export async function exportSVG(canvasContainer: HTMLElement | null, fileName: string): Promise<boolean> {
-  if (!canvasContainer) return false;
+export async function exportSVG(canvasContainer: HTMLElement | null, fileName: string): Promise<ExportOutcome> {
+  if (!canvasContainer) return { notSaved: 'noCircuit' };
   const svg = pickPaperSvg(canvasContainer);
-  if (!svg) return false;
+  if (!svg) return { notSaved: 'noCircuit' };
   return saveExport(new TextEncoder().encode(buildStandaloneSvg(svg)), `${fileName}_circuit.svg`, 'image/svg+xml;charset=utf-8');
 }
 
 /**
  * Export circuit JSON data
  */
-export async function exportCircuitJSON(circuitJson: Record<string, unknown> | null, fileName: string): Promise<boolean> {
-  if (!circuitJson) return false;
+export async function exportCircuitJSON(circuitJson: Record<string, unknown> | null, fileName: string): Promise<ExportOutcome> {
+  if (!circuitJson) return { notSaved: 'noCircuit' };
   const jsonStr = JSON.stringify(circuitJson, null, 2);
   return saveExport(new TextEncoder().encode(jsonStr), `${fileName}_circuit.json`, 'application/json');
 }
@@ -170,8 +183,8 @@ export async function exportCircuitJSON(circuitJson: Record<string, unknown> | n
 /**
  * Export Verilog source code
  */
-export async function exportVerilogCode(code: string, fileName: string): Promise<boolean> {
-  if (!code) return false;
+export async function exportVerilogCode(code: string, fileName: string): Promise<ExportOutcome> {
+  if (!code) return { notSaved: 'noCircuit' };
   const baseName = fileName.replace(/\.(v|sv|vh)$/, '');
   return saveExport(new TextEncoder().encode(code), `${baseName}.v`, 'text/plain;charset=utf-8');
 }
@@ -179,8 +192,8 @@ export async function exportVerilogCode(code: string, fileName: string): Promise
 /**
  * Export the synthesized gate-level netlist produced by Yosys `write_verilog`
  */
-export async function exportNetlistVerilog(netlist: string | null | undefined, fileName: string): Promise<boolean> {
-  if (!netlist) return false;
+export async function exportNetlistVerilog(netlist: string | null | undefined, fileName: string): Promise<ExportOutcome> {
+  if (!netlist) return { notSaved: 'noCircuit' };
   const baseName = fileName.replace(/\.(v|sv|vh)$/, '');
   return saveExport(new TextEncoder().encode(netlist), `${baseName}_netlist.v`, 'text/plain;charset=utf-8');
 }

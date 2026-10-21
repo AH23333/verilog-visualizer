@@ -41,7 +41,9 @@ export const browserHost: ProjectHost = {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    return true;
+    // 交回**我们递给浏览器的那颗名**（R166 口径：写面说它动了什么）。⚠ 浏览器自己的下载目录
+    // 与重名后缀（`foo (1).svg`）JS 读不到 ⇒ 这一档的落点只有名、没有目录；宿主档位才有全路径。
+    return defaultName;
   },
 
   /* browser 档无 workbench UI 可挂——no-op（调用方 hostFire 吞掉，无副作用） */

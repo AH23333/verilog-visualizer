@@ -46,3 +46,13 @@ export function srcParam(): string | null {
   if (!m) return null;
   try { return decodeURIComponent(m[1]); } catch { return null; }
 }
+
+/**
+ * 这是不是**桌面壳**那一扇窗。⚠ ⛔ 用 `hostId()` 分：Tauri 侧的垫片注入的正是
+ * `acquireVsCodeApi`，两壳在统一调用层里同属 'vscode' 档（协议一致＝故意的），
+ * 于是"两壳共用一张脸"的时候能成对，**要按壳换一句话**的时候只有这颗认得。
+ * 上一批这句话在 3 处各写一遍 `(window as any).__TAURI__`（R166 收成一颗主人）。
+ */
+export function isDesktopShell(): boolean {
+  return !!(window as any).__TAURI__;
+}

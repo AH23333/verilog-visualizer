@@ -214,6 +214,10 @@ const SANDBOX_EXT: [&str; 1] = ["djs"];
 const LEGACY_PART_EXT: &str = "gate";
 const SOURCE_READ_CAP_BYTES: u64 = 2 * 1024 * 1024;
 const SCAN_DEPTH: u8 = 9;
+/// 目录级绑定表的名字。R166 之前这是三处各写各的字面量（`copyToSandbox`/`getAllBindings`/
+/// `setDocBindings`）——名字变了只会让桌面壳在同一份工程里读出一张空表。
+/// 正本＝扩展壳 `sandboxFiles.META_FILE`，由漂移闸⑬钉两边逐字相等。
+const META_FILE: &str = ".verilogviz.json";
 
 /// 末段扩展名（小写，无扩展回空串）——与 `shared/verilogDomain.ts::extOf` 同口径（按 '/' 切末段）。
 fn ext_of(rel: &str) -> String {
@@ -343,6 +347,22 @@ fn sanitize_rel(raw: &str, fallback: &str) -> String {
     }
 }
 
+/// 一颗文档名 → 它那张绑定表的**根相对路径**（纯函数，`cargo test` ⛔ 起窗直接打）。
+/// `None`＝无名文档（新建未保存的档）：⛔ 写表。上一版这里是真事故——`root.join("")` 之后
+/// `.parent()` 折到工程根的**上一层**，于是桌面壳在用户的仓库外面造了一份绑定表。
+/// 扩展壳同一条裁量在 `sandboxFiles.setDocBindings` 首行（回 `''`）。
+fn doc_table_rel(doc_name: &str) -> Option<String> {
+    let rel = sanitize_rel(doc_name, "");
+    if rel.is_empty() {
+        return None;
+    }
+    let dir = match rel.rfind('/') {
+        Some(i) => &rel[..i],
+        None => "",
+    };
+    Some(if dir.is_empty() { META_FILE.to_string() } else { format!("{dir}/{META_FILE}") })
+}
+
 fn read_json(path: &Path) -> Option<Value> {
     let mut f = fs::File::open(path).ok()?;
     let mut s = String::new();
@@ -395,8 +415,10 @@ fn save_export(_app: &AppHandle, state: &State<AppState>, args: Value) -> Result
     let final_name = unique_name(&root, &safe);
     let path = root.join(&final_name);
     fs::write(&path, bytes).map_err(|e| errf("HANDLER_ERROR", format!("写入失败: {e}")))?;
-    // Tauri 首版不弹系统另存对话框：直接落到工程目录，返回 true（等价于「已保存」）。
-    Ok(json!(true))
+    // Tauri 首版不弹系统另存对话框：直接落到工程根。⚠ 正因为不弹，**这颗必须报出名字**——
+    // 否则"导出"按下去屏幕上一个字都不出现，用户只能自己去翻目录（§4#2 的下半颗＝
+    // 原生另存/一键开目录，还开放；上半颗＝把落点说出口，R166 收掉）。
+    Ok(json!(final_name))
 }
 
 fn copy_to_sandbox(state: &State<AppState>, args: Value) -> Result<Value, String> {
@@ -437,10 +459,10 @@ fn import_legacy(state: &State<AppState>, args: Value) -> Result<Value, String> 
         }
         fs::write(&path, content).map_err(|e| errf("HANDLER_ERROR", format!("导入失败: {e}")))?;
         written.push(final_name.clone());
-        // role=='part'：在本目录写 .verilogviz.json 的 bindings（裸键＝全局实现身份），与扩展壳语义一致。
+        // role=='part'：在本目录写绑定表（`META_FILE`）的 bindings（裸键＝全局实现身份），与扩展壳语义一致。
         if it.get("role").and_then(|v| v.as_str()) == Some("part") {
             let dir = path.parent().unwrap_or(&root);
-            let binding_path = dir.join(".verilogviz.json");
+            let binding_path = dir.join(META_FILE);
             let mut obj = read_json(&binding_path).unwrap_or(json!({}));
             if !obj.is_object() {
                 obj = json!({});
@@ -489,7 +511,7 @@ fn get_all_bindings(state: &State<AppState>, args: Value) -> Result<Value, Strin
     // 从最远（root）向最近合并，近层覆盖
     let mut merged: serde_json::Map<String, Value> = serde_json::Map::new();
     for dir in dirs.iter().rev() {
-        let bp = dir.join(".verilogviz.json");
+        let bp = dir.join(META_FILE);
         if let Some(v) = read_json(&bp) {
             if let Some(b) = v.get("bindings").and_then(|b| b.as_object()) {
                 for (k, val) in b {
@@ -501,21 +523,28 @@ fn get_all_bindings(state: &State<AppState>, args: Value) -> Result<Value, Strin
     Ok(Value::Object(merged))
 }
 
+/// 写一份文档的绑定表，回**那张表的根相对路径**（`''`＝无名文档：一颗字节不动，见 `doc_table_rel`）。
+/// ⚠ 在册分岔（R166 现读登记）：这里仍是**整段替换** `bindings`，而扩展壳 v0.4 的
+/// `sandboxFiles.setDocBindings` 只覆写**本文档**的条目（别档前缀键不落本表、手编条目一颗不碰）
+/// 且值相对本层；桌面读侧 `get_all_bindings` 也照原文合并（⛔ 把每层值折成根相对，跨层解不到）。
+/// 补齐要把读写两头一起搬（与 TS 成对判据），另案。
+/// 另：函数尾⛔ 广播 `bindingsChanged`——旧注释写着"直接 emit 一条 push"而现读**没有那颗 emit**
+/// ⇒ 桌面活画布看不见自己刚写的表（刷新才有）。同 §4 的"注释说的比代码做的多"那族。
 fn set_doc_bindings(state: &State<AppState>, args: Value) -> Result<Value, String> {
     let root = project_root(state);
     let doc_name = args.get("docName").and_then(|v| v.as_str()).unwrap_or("");
+    let Some(table_rel) = doc_table_rel(doc_name) else {
+        return Ok(json!(""));
+    };
     let bindings = args.get("bindings").cloned().unwrap_or(json!({}));
-    let p = root.join(sanitize_rel(doc_name, ""));
-    let dir = p.parent().unwrap_or(&root);
-    let binding_path = dir.join(".verilogviz.json");
+    let binding_path = root.join(&table_rel);
     let mut obj = read_json(&binding_path).unwrap_or(json!({}));
     if !obj.is_object() {
         obj = json!({});
     }
     obj["bindings"] = bindings;
     write_json(&binding_path, &obj);
-    // 广播绑定变化（Tauri 当前单窗口，直接 emit 一条 push 让活画布重读）
-    Ok(Value::Null)
+    Ok(json!(table_rel))
 }
 
 fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value) -> Result<Value, String> {
@@ -635,7 +664,8 @@ mod envelope_tests {
     }
 
     #[test]
-    fn real_fixture_scan_separates_the_two_domains() {        let files = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("test_files");
+    fn real_fixture_scan_separates_the_two_domains() {
+        let files = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("test_files");
         if !files.is_dir() {
             // 夹具挪走＝这条臂⛔ 再量任何东西，但它必须**喊**（静默 skip＝闸门瞎了而屏上全绿）
             panic!("真夹具目录缺席：{}（listSources/scan_docs 这臂失去被测对象，改路径要同步改这里）", files.display());
@@ -673,5 +703,36 @@ mod envelope_tests {
         // 反件：无前缀 ⇒ 信封里那颗键⛔ 出现（缺键是事实，造假一颗"UNKNOWN"就是第二真源）
         let bare = failure_envelope("req10", "没前缀的旧串");
         assert!(bare.get("code").is_none(), "无前缀却补了码＝凭空造出一颗分得出");
+    }
+
+    /// R166：写面要交回**落点**。绑定表那一格的历史坏形状是"回 null 而谁也不知道写了哪张表"，
+    /// 以及无名文档时 `root.join("").parent()` 折到工程根上一层＝在用户仓库外造文件。
+    #[test]
+    fn doc_table_points_at_its_own_layer_and_refuses_nameless_docs() {
+        // 期望值全部由 `META_FILE` 拼出来（⛔ 在本档正文再打一遍字面量：
+        // 下面那颗"唯一主人"尺会把它们数进去——本批第一跑就是这么红的）
+        assert_eq!(doc_table_rel("top.djs").as_deref(), Some(META_FILE));
+        assert_eq!(doc_table_rel("sub/top.djs"), Some(format!("sub/{META_FILE}")));
+        assert_eq!(doc_table_rel("a/b/c/top.v"), Some(format!("a/b/c/{META_FILE}")));
+        // 无名/纯斜杠/整条被消毒空的 ⇒ None（调用方据此一颗字节不动；旧形状在这里写父目录）
+        assert_eq!(doc_table_rel(""), None);
+        assert_eq!(doc_table_rel("/"), None);
+        assert_eq!(doc_table_rel("../../"), None);
+        // 越界交回⛔ 越界：`..` 段被 sanitize_rel 摘掉，表名仍锁在工程内
+        assert_eq!(doc_table_rel("../../etc/passwd.djs"), Some(format!("etc/{META_FILE}")));
+    }
+
+    /// 表名只许有一颗主人：`META_FILE` 之外再出现一份字面量＝桌面壳改名后在同一份工程里读出一张空表
+    /// （正本＝扩展壳 `sandboxFiles.META_FILE`，两壳逐字相等由漂移闸⑬钉）。
+    #[test]
+    fn meta_file_name_has_exactly_one_owner_in_the_rust_shell() {
+        let needle = format!("\"{META_FILE}\"");
+        let hits = include_str!("protocol.rs")
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("//"))
+            .filter(|l| l.contains(&needle))
+            .collect::<Vec<_>>();
+        assert_eq!(hits.len(), 1, "绑定表字面量出现 {} 次（第二真源）：{:?}", hits.len(), hits);
+        assert!(hits[0].contains("const META_FILE"), "唯一那颗必须是常量定义，而⛔ 散在调用点");
     }
 }

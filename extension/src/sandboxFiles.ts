@@ -212,11 +212,12 @@ export function resolveLayerValue(dir: string, value: string): string {
 
 /** 画布 RPC（兼容旧形状）：**只覆写本文档的条目**（R158/协议 §5 v0.4——⛔ 整表替换）。
  *  入站 map＝画布手里的折叠视图（裸键＋根相对前缀键）：别档前缀键⛔ 落本层表（修前画布
- *  一次放置把整张折叠表原样拍回目录＝两域内容互拍的污染主源）；本档条目一律产前缀键。 */
-export async function setDocBindings(context: vscode.ExtensionContext, docName: string, bindings: Record<string, string>): Promise<void> {
+ *  一次放置把整张折叠表原样拍回目录＝两域内容互拍的污染主源）；本档条目一律产前缀键。
+ *  回值（R166）＝那张表的根相对路径（`metaPathOf` 一颗主人）；无名文档没资格写表 ⇒ 回 `''` 且一颗字节不动。 */
+export async function setDocBindings(context: vscode.ExtensionContext, docName: string, bindings: Record<string, string>): Promise<string> {
   const root = projectRoot(context);
   const docRel = docName ? (pathRel(root, vscode.Uri.joinPath(root, docName)) || docName) : '';
-  if (!docRel) return;                                       // ⛔ 无名文档＝没资格写表（旧形状里这颗静默建根表是事故）
+  if (!docRel) return '';                            // ⛔ 无名文档＝没资格写表（旧形状里这颗静默建根表是事故）
   const dir = docRel.includes('/') ? docRel.slice(0, docRel.lastIndexOf('/')) : '';
   const base = relFrom(dir, docRel);                         // 宿主段（相对本层）
   const meta = (await readMetaAt(context, dir)) || { circuits: [], bindings: {} };
@@ -242,6 +243,7 @@ export async function setDocBindings(context: vscode.ExtensionContext, docName: 
   }
   meta.bindings = next;
   await writeMeta(context, meta, dir);
+  return metaPathOf(dir);
 }
 
 /**

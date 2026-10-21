@@ -6,9 +6,10 @@
  * VS Code 壳与浏览器 dev 下 `window.__TAURI__` 不存在 ⇒ 渲染为空，画面零变化。
  */
 import { t } from '../i18n';
+import { isDesktopShell } from '../lib/host/desktop';
 
 export default function HomeLink() {
-  if (!(window as any).__TAURI__) return null;
+  if (!isDesktopShell()) return null;
   return (
     <a
       href="app.html"

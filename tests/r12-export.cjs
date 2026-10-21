@@ -226,6 +226,12 @@ function netlistLooksOk(p) { const b = fs.readFileSync(p, 'utf8'); return /modul
         ? ok('[F2] 宿主载荷 = 自包含 SVG（base64）+ .svg 文件名', `${nm} / ${txt.length}B`)
         : bad('[F2] 载荷异常', JSON.stringify({ nm, head: txt.slice(0, 30) }));
     } else bad('[F2] 载荷异常', 'args.base64 不是字符串（字节没走 base64？）');
+    // R166 [F4]：宿主交回的**落点**要上屏。修前那颗回 true ⇒ 屏幕上说不出"文件到哪儿去了"，
+    // 桌面壳（不弹对话框、直接落工程根）按完按钮只能自己去翻目录＝§4#2 登记的那半颗。
+    const toastTxt = await page.evaluate(() => (document.querySelector('[data-sandbox-toast]') || {}).textContent || '');
+    toastTxt.includes('C:/tmp/r12-fake.svg')
+      ? ok('[F4] 落点那句话上屏（宿主回的路径逐字出现在提示里）', toastTxt.slice(0, 60))
+      : bad('[F4] 落点没上屏', JSON.stringify(toastTxt.slice(0, 80)));
     hostDownloads === 0 ? ok('[F3] 宿主路径不再产生 <a download>') : bad('[F3] 仍走浏览器下载', `n=${hostDownloads}`);
     await page.evaluate(() => { delete window.acquireVsCodeApi; });
 

@@ -200,7 +200,10 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
     }
 
     case 'saveExportFile': {
-      // 与 Rust 那颗同语义：取消＝返回 false（⛔ 报错，前端把 false 显示成"导出已取消"）
+      // 与 Rust 那颗同语义：取消＝回 false（⛔ 报错，前端把 false 显示成"导出已取消"）；
+      // 落盘成功＝回**落点**（R166）。工程根以内给根相对名（与名册上其余路径同一口径），
+      // 存到工程外按 `verilogDomain.rootRel` 的既有裁量回绝对路径——⛔ 回 true：
+      // 桌面壳这颗不弹对话框，一句"落到哪"是画布唯一能说出文件去向的地方（§4#2）。
       const target = await vscode.window.showSaveDialog({
         defaultUri: vscode.Uri.joinPath(projectRoot(context), args.defaultName),
         filters: filtersFor(args.defaultName),
@@ -208,7 +211,7 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       if (!target) return false;
       const bytes = Uint8Array.from(Buffer.from(String(args.base64 || ''), 'base64'));
       await vscode.workspace.fs.writeFile(target, bytes);
-      return true;
+      return rootRel(projectRoot(context), target);
     }
 
     // Problems/Output 的 workbench 接管（片 4）
@@ -329,10 +332,13 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
     // 绑定关系（R137 目录级）：带 doc → 该文档目录链合并（仿 .vscode 层级设置）；
     // 不带 → 项目根表（兼容旧调用）。单条 setBinding 不走 RPC——树右键在 Extension Host 内直调。
     case 'getAllBindings': return getAllBindings(context, typeof args.doc === 'string' && args.doc ? String(args.doc) : undefined);
-    case 'setDocBindings':
-      await setDocBindings(context, String(args.docName || ''), (args.bindings || {}) as Record<string, string>);
+    case 'setDocBindings': {
+      // 回**写的是哪张表**（根相对，`metaPathOf` 一颗主人；`''`＝无名文档，一颗字节没动）。
+      // ⛔ 回 null：绑定这张表长在磁盘上，用户看不到路径就只能猜（§4#17 的桌面缺口另案）。
+      const table = await setDocBindings(context, String(args.docName || ''), (args.bindings || {}) as Record<string, string>);
       broadcastBindingsChanged();
-      return null;
+      return table;
+    }
 
     // R161/R162 桌面壳文件桥 mirror（名册三颗；vscode 壳 openDoc/newDoc＝转既有 custom editor 命令，一把主人。
     // ⚠ 这两颗在 vscode 壳里几乎不会被调——`listDocs/openDoc/newDoc` 的调用点在 `src/lib/host/desktop.ts`，

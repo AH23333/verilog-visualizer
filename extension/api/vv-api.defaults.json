@@ -93,7 +93,7 @@
       ],
       "ref": "saveExportFile",
       "since": "0.1.0",
-      "description": "用户已选目标路径才抵达＝审批隐含在原生保存弹窗"
+      "description": "用户已选目标路径才抵达＝审批隐含在原生保存弹窗；回值＝落点（工程根以内相对名／工程外绝对路径），用户按取消＝false"
     },
     "host.setDocBindings": {
       "perm": "config-write",
@@ -104,7 +104,7 @@
       ],
       "ref": "setDocBindings",
       "since": "0.1.0",
-      "description": "绑定链写+撞名/改名随迁；watcher 广播回灌＝同权即时生效"
+      "description": "绑定链写+撞名/改名随迁；watcher 广播回灌＝同权即时生效；回值＝那张表的根相对路径（无名文档⛔ 写表＝空串）"
     },
     "compile.auditBindings": {
       "perm": "read",

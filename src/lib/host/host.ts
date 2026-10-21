@@ -59,9 +59,11 @@ export interface ProjectHost {
   /* Settings UI → 画布：启动拉一次全量；后续由宿主推送 configChanged（settingsStore patch） */
   getConfig(): Promise<HostConfig>;
 
-  /* "另存为"式导出：用户取消返回 false（⛔ 抛错——取消是正常下落）。
+  /* "另存为"式导出。**交回落点**（根相对；用户存到工程外＝绝对路径），用户在对话框里按取消才回 `false`
+     （⛔ 报错——取消是正常下落）。R166 前这颗回 `true`：桌面壳不弹对话框、直接落工程根，
+     于是"导出"按下去屏幕上一个字都不出现，用户只能自己去翻目录（PRODUCT_FORM §4#2）。
      mime 是给调用方语义用的（文件类型与某些浏览器的另存行为靠它）。 */
-  saveExportFile(bytes: Uint8Array, defaultName: string, mime: string): Promise<boolean>;
+  saveExportFile(bytes: Uint8Array, defaultName: string, mime: string): Promise<string | false>;
 
   /* Problems/Output 的 workbench 接管（片 4）：vscode 档落 DiagnosticCollection / OutputChannel。 */
   publishProblems(items: ProblemItem[]): Promise<void>;
@@ -82,7 +84,10 @@ export interface ProjectHost {
      （仿 .vscode/settings.json 层级：文档目录 → … → 项目根逐级合并，近层覆盖；值相对本层目录）。
      getAllBindings(doc)：带文档名走链合并（webview 画布用）；不带＝项目根表（兼容）。 */
   getAllBindings(doc?: string): Promise<Record<string, string>>;
-  setDocBindings(docName: string, bindings: Record<string, string>): Promise<void>;
+  /** 写一份文档的绑定表。**交回那张表的根相对路径**（`sub/.verilogviz.json`；工程根＝`.verilogviz.json`），
+   *  无名文档（`docName` 为空）没资格写表 ⇒ 回 `''` 且一颗字节不动（R158 事故：静默建根表）。
+   *  与 `copyToSandbox`/`importLegacyData` 同一口径：写面要说它动了哪颗文件（⛔ 回 void/true）。 */
+  setDocBindings(docName: string, bindings: Record<string, string>): Promise<string>;
 
   /* 画布双击器件 → 跳回源码行 */
   jumpToSource(file: string, line: number): Promise<void>;

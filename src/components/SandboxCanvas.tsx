@@ -2483,9 +2483,13 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     if (!paperRef.current) return;
     clearSelectionForExport();
     const name = activeFile ? activeFile.name.replace(/\.djs$/i, '') : t('电路');
-    exportSvg(paperRef.current, `${name}.svg`).catch((e) => {
-      console.error('SVG 导出失败', e);
-      showToast(t('SVG 导出失败：') + String(e?.message || e).slice(0, 60));
+    // ⛔ `.catch` 当出口：saveExport 现在把宿主失败折成 notSaved:'failed' 交回来（抛＝漏一种下落），
+    // 而上一版三种下落共用一句「导出失败」——用户按了取消也被告知失败。
+    void exportSvg(paperRef.current, `${name}.svg`).then((r) => {
+      if ('savedAs' in r) showToast(t('SVG 已导出：{path}', { path: r.savedAs }));
+      else if (r.notSaved === 'cancelled') showToast(t('导出已取消（没有写文件）。'));
+      else if (r.notSaved === 'noCircuit') showToast(t('画布尚未就绪，没有可导出的图形。'));
+      else showToast(t('SVG 导出失败：') + String(r.why || '').slice(0, 60));
     });
   };
 

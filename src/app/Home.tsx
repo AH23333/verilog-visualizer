@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
-import { bridgeListDocs, bridgeListSources, bridgeNewDoc, type DocsList, type SourcesList } from '../lib/host/desktop';
+import { bridgeListDocs, bridgeListSources, bridgeNewDoc, isDesktopShell, type DocsList, type SourcesList } from '../lib/host/desktop';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
-
-const isTauri = () => !!(window as any).__TAURI__;
 function q(rel: string) { return 'doc.html?open=' + encodeURIComponent(rel); }
 function srcQ(rel: string) { return 'index.html?src=' + encodeURIComponent(rel); }
 
@@ -27,7 +25,7 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
-    if (!isTauri()) { setDocs([]); setSources([]); return; }
+    if (!isDesktopShell()) { setDocs([]); setSources([]); return; }
     let live = true;
     const poll = setInterval(() => {
       if (!getVsCodeApiOrNull()) return;                       // 垫片等 __TAURI__ 装好
