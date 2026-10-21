@@ -650,4 +650,5 @@ export const EN: Record<string, string> = {
   '[BINDING_UNRESOLVED_RECORD] 模块「{inst}」按记录取「{ov}」，但文件不存在（recorded → {ov}）': '[BINDING_UNRESOLVED_RECORD] module "{inst}" record points to "{ov}" but the file does not exist (recorded → {ov})',
   '[UNRESOLVED_REF] 模块「{inst}」按记录取部件「{ov}」，但文件不存在或不是合法电路 json（recorded → {ov}）': '[UNRESOLVED_REF] module "{inst}" record points to part "{ov}" but the file does not exist or is not valid circuit json (recorded → {ov})',
   '[SCHEMA_INVALID] 模块「{inst}」绑定为「{ov}」：不支持的绑定目标（只认编译域 .v/.sv/.vh 定义或 .djs/.gate 部件）': '[SCHEMA_INVALID] module "{inst}" is bound to "{ov}": unsupported binding target (only compile-domain .v/.sv/.vh definitions or .djs/.gate parts)',
+  '[ENTRY_UNREADABLE] 入口文件读不到：{file}（可能刚被改名或删掉；重新选一次源）': '[ENTRY_UNREADABLE] cannot read the entry file: {file} (it may have just been renamed or deleted; pick the source again)',
 };

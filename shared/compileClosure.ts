@@ -84,11 +84,12 @@ export async function buildClosure(entryRel: string, deps: ClosureDeps): Promise
   const queue: Array<{ name: string; content: string; ownerRel: string }> = [{ name: entry, content: '', ownerRel: entry }];
   seen.add(entry.toLowerCase());
   let entryText = '';
+  let entryRead = false;         // 入口那颗到底读成功没有——空文件＝读成功而正文为空，⛔ 报成"读不到"
   while (queue.length) {
     const item = queue.shift()!;
     let content = item.content;
     if (!content) {
-      try { content = await readText(item.name); } catch { continue; }
+      try { content = await readText(item.name); if (item.name === entry) entryRead = true; } catch { continue; }
     }
     files.set(item.name.toLowerCase(), { name: item.name, content });
     if (!entryText) entryText = content;
@@ -151,6 +152,13 @@ export async function buildClosure(entryRel: string, deps: ClosureDeps): Promise
         anchors.push(anchorOf(inst));
       }
     }
+  }
+  // 入口读不到＝今天会**静默交出一张空单**（队列第一项 `catch { continue }` 直接跳过 ⇒ files 空、
+  // 屏幕上是"编译了一条⛔ 存在的电路"那种误导）。两颗壳同病：VS Code 侧靠 F5 重按，桌面侧是首页那颗卡
+  // 点下去什么也不发生。⇒ 明确喊一颗，锚点给入口（行号给不出＝null，⛔ 冒充第 1 行）。
+  if (!entryRead) {
+    bindingErrors.push(t('[ENTRY_UNREADABLE] 入口文件读不到：{file}（可能刚被改名或删掉；重新选一次源）', { file: entry }));
+    anchors.push({ file: entry, line: null });
   }
   const topModule = deps.topModuleFromConfig || parseVerilogModules(entryText)[0] || stripVerilogExt(deps.entryBase);
   return {

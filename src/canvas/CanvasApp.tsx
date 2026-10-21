@@ -141,7 +141,11 @@ export default function CanvasApp() {
       const cfg = await getHost().then((h) => h.getConfig()).catch(() => cfgRef.current);
       runCompileJob(await compileSourceViaBridge(selfSrc, cfg));
     } catch (e) {
-      flash(t('这份源码没能编译：') + String((e as Error)?.message || e).slice(0, 160));
+      // 宿主拒单的机读码/hint 现在挂得出（R165 把 `code`/`hint`/`traceId` 接进 Error）：
+      // 光喊"编译不了"是把下一步推给用户猜，hint 说的是"打哪颗、带什么形状"。
+      const he = e as Error & { hint?: string };
+      const why = [String(he?.message || e).slice(0, 160), he?.hint ? String(he.hint).slice(0, 90) : ''].filter(Boolean).join(' — ');
+      flash(t('这份源码没能编译：') + why);
     }
   }, [selfSrc, runCompileJob, flash]);
   useEffect(() => { if (selfSrc) void runSelfCompile(); }, [selfSrc]);   // eslint-disable-line react-hooks/exhaustive-deps

@@ -28,12 +28,46 @@ use crate::AppState;
 ///   到这里取 `method` 取不到 ⇒ 落 `未知方法: ` ⇒ **桌面壳里每次编辑都被丢掉，而且没人报错**
 ///   （回包 id="" 对不上任何 rpc 等待者，前端也听不见）。产品后果＝桌面壳⛔ 能存真文件，
 ///   于是上一批只好把用户推向 localStorage「独立模式」——那份东西工程目录与 agent 都看不见。
+/// 失败串的**唯一构造处**（R165 两壳报错形状对齐）。
+/// 为什么要有这颗：`dispatch.ts` 每条抛串都带机读前缀（`[API_BAD_ARGS] …`，词表正本 `toolRegistry.ts`），
+/// 而 Rust 这边此前逐颗写裸中文（现读 grep `API_` **0** 命中）⇒ 同一次失败在两壳给出两种线索，
+/// 按码分流的调用方（画布、更是要在最坏情况下自查的 agent）在桌面壳永远分不出来。
+/// 前缀由构造保证 ⇒ ⛔ 有人在正文里手打 `[API_`（漂移闸⑫问的是"每条 Err 都走这颗"＋"码集⊆TS 词表"）。
+fn errf(code: &str, msg: impl Into<String>) -> String {
+    format!("[API_{}] {}", code, msg.into())
+}
+
+/// 从失败串首折出机读码（没有前缀＝`None`，⛔ 猜一颗）。
+fn err_code(msg: &str) -> Option<&str> {
+    let rest = msg.strip_prefix("[API_")?;
+    let end = rest.find(']')?;
+    (!rest[..end].is_empty()).then(|| &rest[..end])
+}
+
+/// 失败信封的唯一形状：`error` 给人读（带前缀），`code` 给机器读（从同一颗串折出来，⛔ 两个主人）。
+fn failure_envelope(id: &str, err: &str) -> Value {
+    let mut m: serde_json::Map<String, Value> = serde_json::Map::new();
+    m.insert("vvh".into(), json!("res"));
+    m.insert("id".into(), json!(id));
+    m.insert("ok".into(), json!(false));
+    m.insert("error".into(), json!(err));
+    if let Some(c) = err_code(err) {
+        m.insert("code".into(), json!(c));
+    }
+    Value::Object(m)
+}
+
+/// 名册上没有这颗方法（TS 侧同一维＝`executeTool` 的 `not-registered` + `[API_NOT_REGISTERED]`）。
+fn unknown_method(method: &str) -> String {
+    errf("NOT_REGISTERED", format!("未知方法: {method}"))
+}
+
 #[tauri::command]
 pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
     let parsed: Value = match serde_json::from_str::<Value>(&msg) {
         Ok(v) => v,
         Err(_) => {
-            let _ = app.emit("vvh-message", json!({ "vvh": "res", "id": Value::Null, "ok": false, "error": "bad json" }));
+            let _ = app.emit("vvh-message", failure_envelope("", &errf("BAD_ARGS", "信封不是合法 json")));
             return;
         }
     };
@@ -43,10 +77,9 @@ pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
             let id = parsed.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
             let method = parsed.get("method").and_then(|v| v.as_str()).unwrap_or("").to_string();
             let args = parsed.get("args").cloned().unwrap_or(Value::Null);
-            let result = dispatch(&app, &state, &method, args);
-            let envelope = match result {
+            let envelope = match dispatch(&app, &state, &method, args) {
                 Ok(data) => json!({ "vvh": "res", "id": id, "ok": true, "data": data }),
-                Err(e) => json!({ "vvh": "res", "id": id, "ok": false, "error": e }),
+                Err(e) => failure_envelope(&id, &e),
             };
             let _ = app.emit("vvh-message", envelope);
         }
@@ -204,29 +237,32 @@ fn is_bridge_readable(rel: &str) -> bool {
 fn read_source(state: &State<AppState>, args: Value) -> Result<Value, String> {
     let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
     if raw.is_empty() {
-        return Err("readSource 缺 path".to_string());
+        return Err(errf("BAD_ARGS", "readSource 缺 path"));
     }
     let rel = sanitize_rel(raw, "");
     if !is_bridge_readable(&rel) {
-        return Err(format!(
-            "readSource 只认编译域 .{}/.{} 与部件 .{}、.djs（收到 {rel}）",
-            VERILOG_EXT.join("/"),
-            SANDBOX_EXT.join("/"),
-            LEGACY_PART_EXT
+        return Err(errf(
+            "BAD_ARGS",
+            format!(
+                "readSource 只认编译域 .{}/.{} 与部件 .{}、.djs（收到 {rel}）",
+                VERILOG_EXT.join("/"),
+                SANDBOX_EXT.join("/"),
+                LEGACY_PART_EXT
+            ),
         ));
     }
     let path = project_root(state).join(&rel);
-    let meta = fs::metadata(&path).map_err(|e| format!("源码不存在: {rel}（{e}）"))?;
+    let meta = fs::metadata(&path).map_err(|e| errf("NOT_FOUND", format!("源码不存在: {rel}（{e}）")))?;
     if !meta.is_file() {
-        return Err(format!("{rel} 不是普通文件"));
+        return Err(errf("BAD_REQUEST", format!("{rel} 不是普通文件")));
     }
     if meta.len() > SOURCE_READ_CAP_BYTES {
-        return Err(format!(
-            "源码 {rel} 有 {} 字节，超过宿主文件桥上限 {SOURCE_READ_CAP_BYTES} 字节",
-            meta.len()
+        return Err(errf(
+            "TOO_LARGE",
+            format!("源码 {rel} 有 {} 字节，超过宿主文件桥上限 {SOURCE_READ_CAP_BYTES} 字节", meta.len()),
         ));
     }
-    let content = fs::read_to_string(&path).map_err(|e| format!("读 {rel} 失败: {e}"))?;
+    let content = fs::read_to_string(&path).map_err(|e| errf("HANDLER_ERROR", format!("读 {rel} 失败: {e}")))?;
     Ok(json!({ "name": rel, "content": content }))
 }
 
@@ -236,12 +272,12 @@ fn read_source(state: &State<AppState>, args: Value) -> Result<Value, String> {
 fn open_doc(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
     let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
     if raw.is_empty() {
-        return Err("openDoc 缺 path".to_string());
+        return Err(errf("BAD_ARGS", "openDoc 缺 path"));
     }
     let rel = sanitize_rel(raw, "");
     let path = project_root(state).join(&rel);
     if !path.is_file() {
-        return Err(format!("文档不存在: {rel}"));
+        return Err(errf("NOT_FOUND", format!("文档不存在: {rel}")));
     }
     set_current_doc(state, &rel);
     send_init(app, state, &rel);
@@ -261,7 +297,7 @@ fn new_doc(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Valu
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
-    fs::write(&path, r#"{"cells":[]}"#).map_err(|e| format!("建文档失败 {final_name}: {e}"))?;
+    fs::write(&path, r#"{"cells":[]}"#).map_err(|e| errf("HANDLER_ERROR", format!("建文档失败 {final_name}: {e}")))?;
     set_current_doc(state, &final_name);
     send_init(app, state, &final_name);
     Ok(json!({ "opened": final_name }))
@@ -353,12 +389,12 @@ fn get_config() -> Value {
 fn save_export(_app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
     let default_name = args.get("defaultName").and_then(|v| v.as_str()).unwrap_or("export.bin");
     let b64 = args.get("base64").and_then(|v| v.as_str()).unwrap_or("");
-    let bytes = B64.decode(b64).map_err(|e| format!("base64 解码失败: {e}"))?;
+    let bytes = B64.decode(b64).map_err(|e| errf("BAD_ARGS", format!("base64 解码失败: {e}")))?;
     let root = project_root(state);
     let safe = sanitize_rel(default_name, "export.bin");
     let final_name = unique_name(&root, &safe);
     let path = root.join(&final_name);
-    fs::write(&path, bytes).map_err(|e| format!("写入失败: {e}"))?;
+    fs::write(&path, bytes).map_err(|e| errf("HANDLER_ERROR", format!("写入失败: {e}")))?;
     // Tauri 首版不弹系统另存对话框：直接落到工程目录，返回 true（等价于「已保存」）。
     Ok(json!(true))
 }
@@ -379,7 +415,7 @@ fn copy_to_sandbox(state: &State<AppState>, args: Value) -> Result<Value, String
         if let Some(parent) = path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        fs::write(&path, content).map_err(|e| format!("写入沙盒失败: {e}"))?;
+        fs::write(&path, content).map_err(|e| errf("HANDLER_ERROR", format!("写入沙盒失败: {e}")))?;
         written.push(final_name.clone());
     }
     Ok(json!(written))
@@ -399,7 +435,7 @@ fn import_legacy(state: &State<AppState>, args: Value) -> Result<Value, String> 
         if let Some(parent) = path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        fs::write(&path, content).map_err(|e| format!("导入失败: {e}"))?;
+        fs::write(&path, content).map_err(|e| errf("HANDLER_ERROR", format!("导入失败: {e}")))?;
         written.push(final_name.clone());
         // role=='part'：在本目录写 .verilogviz.json 的 bindings（裸键＝全局实现身份），与扩展壳语义一致。
         if it.get("role").and_then(|v| v.as_str()) == Some("part") {
@@ -512,7 +548,7 @@ fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value)
             agent::run(app.clone(), cwd, args);
             Ok(json!({ "accepted": true }))
         }
-        _ => Err(format!("未知方法: {method}")),
+        _ => Err(unknown_method(method)),
     }
 }
 
@@ -599,8 +635,7 @@ mod envelope_tests {
     }
 
     #[test]
-    fn real_fixture_scan_separates_the_two_domains() {
-        let files = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("test_files");
+    fn real_fixture_scan_separates_the_two_domains() {        let files = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("test_files");
         if !files.is_dir() {
             // 夹具挪走＝这条臂⛔ 再量任何东西，但它必须**喊**（静默 skip＝闸门瞎了而屏上全绿）
             panic!("真夹具目录缺席：{}（listSources/scan_docs 这臂失去被测对象，改路径要同步改这里）", files.display());
@@ -612,5 +647,31 @@ mod envelope_tests {
         assert!(docs.iter().all(|d| d.ends_with(".djs")), "文档清单混进了非 .djs：{docs:?}");
         assert!(sources.iter().all(|s| VERILOG_EXT.iter().any(|e| s.ends_with(&format!(".{e}")))), "源码清单混进了域界外文件：{sources:?}");
         assert!(!sources.iter().any(|s| s.ends_with(".djs")), "把电路文档当 Verilog 源码列出来＝桌面首页会出现点进⛔ 出图的卡");
+    }
+
+    // ── R165 两壳报错形状：机读码要在**串首**，而信封里再给一份同源的码 ─────────────
+    // 由来＝§4#18 现读：TS 侧每条抛串带 `[API_*]`（词表正本 toolRegistry.ts），Rust 侧 grep `API_` 0 命中
+    // ⇒ 同一次失败两壳两种线索，按码分流的一方（画布／要自查的 agent）在桌面壳永远分不出来。
+    #[test]
+    fn failure_strings_carry_a_machine_readable_code() {
+        assert_eq!(errf("BAD_ARGS", "readSource 缺 path"), "[API_BAD_ARGS] readSource 缺 path");
+        assert_eq!(err_code(&errf("TOO_LARGE", "正文太大")).as_deref(), Some("TOO_LARGE"));
+        assert_eq!(unknown_method("nope"), "[API_NOT_REGISTERED] 未知方法: nope");
+        // 反件：没前缀的旧串要如实交回 None（⛔ 猜一颗码＝把"分不出"当"分得出"）
+        assert_eq!(err_code("文档不存在: a.djs"), None);
+        assert_eq!(err_code("[API_] 空码位"), None);
+    }
+
+    #[test]
+    fn failure_envelope_emits_error_and_code_from_the_same_string() {
+        let e = errf("NOT_FOUND", "源码不存在: a.v（os error 2）");
+        let env = failure_envelope("req9", &e);
+        assert_eq!(env["ok"], json!(false));
+        assert_eq!(env["id"], json!("req9"));
+        assert_eq!(env["error"], json!(e), "正文要原样给人读（前缀就在串首）");
+        assert_eq!(env["code"], json!("NOT_FOUND"));
+        // 反件：无前缀 ⇒ 信封里那颗键⛔ 出现（缺键是事实，造假一颗"UNKNOWN"就是第二真源）
+        let bare = failure_envelope("req10", "没前缀的旧串");
+        assert!(bare.get("code").is_none(), "无前缀却补了码＝凭空造出一颗分得出");
     }
 }

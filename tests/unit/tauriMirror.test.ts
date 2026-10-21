@@ -182,4 +182,32 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(tsCap, 'TS 侧字节帽抽取失败＝闸瞎').toBeGreaterThan(0);
     expect(rsCap, `文件桥字节帽双壳分岔：TS=${tsCap} Rust=${rsCap}`).toBe(tsCap);
   });
+
+  // ⑫ R165 两壳**报错形状**同源（§4#18）。这族坏法的形状：TS 侧每条抛串带 `[API_*]` 机读前缀、
+  //    信封另发 `code`/`hint`/`trace`；Rust 侧当时逐颗写裸中文 ⇒ 同一件失败两壳两种线索，
+  //    按码分流的一方（画布、要在最坏情况下自查的 agent）在桌面壳永远分不出来。
+  //    这颗闸问三件事：前缀由构造保证（每颗 Err 都走 errf）、码集⊆TS 词表、前端真把键挂回 Error。
+  it('两壳失败串都带同一套机读码（Rust 每颗 Err 走 errf；码集⊆TS 词表；前端接回 Error）', () => {
+    const registry = read('extension/src/toolRegistry.ts');
+    const codeBlock = /readonly code:([\s\S]*?)message: string/.exec(registry)?.[1] ?? '';
+    const tsCodes = [...codeBlock.matchAll(/'([A-Z_]+)'/g)].map((m) => m[1]);
+    expect(tsCodes.length, 'TS 码词表抽取失配（constructor 形状变了要同步改本闸）').toBeGreaterThanOrEqual(9);
+    expect(proto, 'Rust 侧⛔ 那颗前缀构造处（有人在正文里手打 [API_ ＝第二真源）').toContain('fn errf(');
+    expect(proto).toContain('fn err_code(');
+    expect(proto, '失败信封⛔ 发 code ⇒ 桌面壳调用方还是分不出来').toContain('fn failure_envelope(');
+    expect(proto).toContain('m.insert("code".into()');
+    // 逐颗 Err 站点都要走 errf（禁项式：只打在"构造失败串"这一形上，⛔ 扫到别的 `Err(`——那是 match 的 Err 分支）
+    const rawReturns = [...proto.matchAll(/return Err\((?!errf\(|unknown_method\()/g)];
+    expect(rawReturns, `Rust 有 ${rawReturns.length} 处 return Err ⛔ 走 errf（前缀会漏）`).toEqual([]);
+    const rawMapErr = [...proto.matchAll(/\.map_err\(\|e\| (?!errf\()/g)];
+    expect(rawMapErr, `Rust 有 ${rawMapErr.length} 处 map_err ⛔ 走 errf`).toEqual([]);
+    const rsCodes = [...proto.matchAll(/errf\("([A-Z_]+)"/g)].map((m) => m[1]);
+    expect(new Set(rsCodes).size, 'Rust 侧一颗码都没有＝上面两条禁项式全空跑').toBeGreaterThanOrEqual(4);
+    expect(rsCodes.filter((c) => !tsCodes.includes(c)), 'Rust 用了 TS 词表外的码（两壳词表分岔）').toEqual([]);
+    // 前端半颗：信封里的三键要挂回 Error（修前只 new Error(d.error) ⇒ 三颗字面躺着没人接）
+    const client = read('src/lib/host/vscodeHost.ts');
+    expect(client).toContain('err.code = d.code');
+    expect(client).toContain('err.hint = d.hint');
+    expect(client).toContain('err.traceId = d.trace');
+  });
 });

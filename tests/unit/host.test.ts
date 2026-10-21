@@ -145,6 +145,28 @@ describe('vscodeHost：Webview RPC 的形状', () => {
     await expect(p).rejects.toThrow('没有权限');
   });
 
+  it('R165：宿主拒单的机读那一维要交回调用方（code/hint/traceId；message⛔ 变＝向后兼容）', async () => {
+    const { vscodeHost } = await load();
+    const p = vscodeHost.getAllBindings('a/x.djs');
+    win.__fire('message', {
+      vvh: 'res', id: sent[0].id, ok: false,
+      error: '[API_NOT_APPROVED] agent：当前工作区不受信任', code: 'NOT_APPROVED',
+      hint: '先对该文件夹执行『Manage Workspace Trust』', trace: 't-42',
+    });
+    const e: any = await p.catch((x) => x);
+    expect(e).toBeInstanceOf(Error);
+    expect(e.message).toBe('[API_NOT_APPROVED] agent：当前工作区不受信任');   // 老调用方读 .message：逐字不变
+    expect(e.code).toBe('NOT_APPROVED');                                       // 按码分流的那一格（修前恒 undefined）
+    expect(e.hint).toBe('先对该文件夹执行『Manage Workspace Trust』');
+    expect(e.traceId).toBe('t-42');                                           // 信封里那颗叫 `trace`，挂到 Error 上叫 traceId
+    // 反件：宿主没发这三键 ⇒⛔ 凭空造值（"没有码"与"码是 UNKNOWN"是两件事）
+    const p2 = vscodeHost.getAllBindings();
+    win.__fire('message', { vvh: 'res', id: sent[1].id, ok: false, error: '旧宿主没发 code' });
+    const e2: any = await p2.catch((x) => x);
+    expect(e2.code).toBeUndefined();
+    expect(e2.traceId).toBeUndefined();
+  });
+
   it('没人应答会超时 reject（⛔ 让调用方永远挂着）', async () => {
     vi.useFakeTimers();
     try {

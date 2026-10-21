@@ -48,16 +48,29 @@ export function getVsCodeApiOrNull(): VsCodeApi | null {
 let seq = 0;
 const pending = new Map<string, { resolve: (v: any) => void, reject: (e: any) => void, timer: ReturnType<typeof setTimeout> }>();
 
+/** 宿主拒单交回的Error：除正文外还要带上**机读那一维**（R165，§4#18 的前端半颗）。
+ *  修前这里只 `new Error(d.error)` ⇒ 扩展壳发了 `code`/`hint`/`trace` 而⛔ 一位听众（现读：`src/` 里无消费点），
+ *  画布与 agent 只剩现象，分不出"被闸拦下"与"文件没了"——§9.5"最坏情况下 agent 自查"就靠这一维。
+ *  ⚠ message⛔ 变（老调用方 `.message`/`String(e)` 的读数逐字同一颗），新键只在有值时挂。 */
+export type HostRejected = Error & { code?: string, hint?: string, traceId?: string };
+function hostReject(d: { error?: string, code?: string, hint?: string, trace?: string }): HostRejected {
+  const err = new Error(d.error || 'Extension Host 返回失败') as HostRejected;
+  if (d.code) err.code = d.code;
+  if (d.hint) err.hint = d.hint;
+  if (d.trace) err.traceId = d.trace;
+  return err;
+}
+
 /** 收到 Extension Host 的应答：按 id 认领，认领不到的忽略（可能是上一批会话的尾巴） */
 function onMessage(ev: MessageEvent) {
-  const d = ev.data as { vvh?: string, id?: string, ok?: boolean, data?: any, error?: string } | undefined;
+  const d = ev.data as { vvh?: string, id?: string, ok?: boolean, data?: any, error?: string, code?: string, hint?: string, trace?: string } | undefined;
   if (!d || d.vvh !== 'res' || !d.id) return;
   const wait = pending.get(d.id);
   if (!wait) return;
   pending.delete(d.id);
   clearTimeout(wait.timer);
   if (d.ok) wait.resolve(d.data);
-  else wait.reject(new Error(d.error || 'Extension Host 返回失败'));
+  else wait.reject(hostReject(d));
 }
 if (typeof window !== 'undefined') window.addEventListener('message', onMessage);
 
