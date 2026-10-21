@@ -24,14 +24,17 @@
     ],
     "security": {
       "csp": null,
-      "capabilities": ["default"]
+      "capabilities": [
+        "default"
+      ]
     }
   },
   "bundle": {
     "active": true,
     "targets": "all",
     "resources": {
-      "../extension/scripts/mock-agent.mjs": "scripts/mock-agent.mjs"
+      "../extension/scripts/mock-agent.mjs": "scripts/mock-agent.mjs",
+      "../mcp/mcp-server.cjs": "mcp/mcp-server.cjs"
     },
     "icon": [
       "icons/32x32.png",

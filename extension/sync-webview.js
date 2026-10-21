@@ -11,3 +11,10 @@ if (!fs.existsSync(path.join(src, 'index.html'))) {
 fs.rmSync(dst, { recursive: true, force: true });
 fs.cpSync(src, dst, { recursive: true });
 console.log('已同步 dist → extension/webview');
+// R161 批次七（agent 走 MCP 桥）：claude 后端的 --mcp-config 指向随扩展分发的 mcp-server——
+// 它是纯 node 标准库自含件（net/os/path/crypto），拷一份进 extension/ 才进得了 vsix。
+const mcpSrc = path.resolve(__dirname, '..', 'mcp', 'mcp-server.cjs');
+const mcpDst = path.join(__dirname, 'mcp');
+fs.mkdirSync(mcpDst, { recursive: true });
+fs.copyFileSync(mcpSrc, path.join(mcpDst, 'mcp-server.cjs'));
+console.log('已同步 mcp/mcp-server.cjs → extension/mcp/');

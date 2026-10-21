@@ -7,6 +7,8 @@
  */
 import { t } from './i18n';   // R161 差闸抓出：这两颗 error 会上 ChatPanel——可见面
 import { spawn, type ChildProcess } from 'child_process';
+import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 
 export type AgentEventType = 'text' | 'tool_use' | 'shell' | 'file_edit' | 'error' | 'done';
@@ -29,6 +31,27 @@ export interface AgentConfig { model?: string; apiKey?: string; command?: string
 
 interface RunOpts { sessionId: string; prompt: string; cwd: string; extensionPath: string; }
 
+/**
+ * R161·agent 走统一调用层（用户令"都听你的"采纳 R3）：claude 原生支持 MCP——生成一份 mcp 配置
+ * 指向**随扩展分发的** mcp-server（连本机活编辑器的桥），claude 由此面对 47 颗有闸有账的工具：
+ * 权限面闸/授权档案/HITL/审计账/绑定表纪律全复用，⛔ 让模型绕过纪律裸改工程文件。
+ * --strict-mcp-config 只认这一份，⛔ 顺带加载用户全局 mcp 污染环境。
+ * mcp-server 不在场（旧包/未同步）＝回退无桥——console 是开发面不上屏（可见面上屏串归差闸管）。
+ */
+export function buildClaudeMcpArgs(cwd: string, serverPath: string, tmpDir: string = os.tmpdir()): string[] {
+  if (!fs.existsSync(serverPath)) {
+    console.warn(`[vv-agent] mcp-server 不在场（${serverPath}），claude 将以无桥裸模式运行`);
+    return [];
+  }
+  const file = path.join(tmpDir, `vv-claude-mcp-${process.pid}.json`);
+  fs.writeFileSync(file, JSON.stringify({
+    mcpServers: {
+      'verilog-visualizer': { command: process.env.VV_NODE || 'node', args: [serverPath, '--project', cwd] },
+    },
+  }, null, 2));
+  return ['--mcp-config', file, '--strict-mcp-config'];
+}
+
 let current: { backend: AgentBackend; config: AgentConfig } = { backend: 'mock', config: {} };
 export function setAgentConfig(backend: AgentBackend, config: AgentConfig): void { current = { backend, config }; }
 
@@ -48,7 +71,11 @@ export function runAgent(opts: RunOpts, onEvent: (e: AgentEvent) => void): void 
     args = [...modelFlag, '--yes-always', '--no-auto-commits', '--message', opts.prompt];
   } else if (backend === 'claude') {
     cmd = config.command || 'claude';
-    args = ['-p', opts.prompt, '--output-format', 'stream-json', '--permission-mode', 'bypassPermissions'];
+    // 桥默认可用（server 在场就挂闸上账），env 可 VV_DISABLE_MCP=1 摘桥对比行为
+    const mcpArgs = process.env.VV_DISABLE_MCP ? []
+      : buildClaudeMcpArgs(opts.cwd, path.join(opts.extensionPath, 'mcp', 'mcp-server.cjs'));
+    args = ['-p', opts.prompt, '--output-format', 'stream-json', '--permission-mode', 'bypassPermissions',
+      ...mcpArgs];
     if (config.apiKey) (process.env as Record<string, string>).ANTHROPIC_API_KEY = config.apiKey;
   } else {
     emit({ type: 'error', message: t('未知 agent 后端：{backend}', { backend }) });

@@ -63,6 +63,54 @@ fn mock_script(app: &AppHandle) -> PathBuf {
         .join("mock-agent.mjs")
 }
 
+/// node 解析：打包壳的 PATH 不可赌（扩展侧 mock 用 process.execPath 天然免疫，rust 侧没有等价物）——
+/// VV_NODE 环境变量绝对路径优先，退 PATH 里的 node；两处都缺由 spawn 失败文案喊出来。
+fn node_bin() -> String {
+    std::env::var("VV_NODE").unwrap_or_else(|_| "node".to_string())
+}
+
+/// claude 默认可用（R161·agent 走统一调用层）：spawn mcp 子进程——先取打包 resource 的
+/// `mcp/mcp-server.cjs`，dev 态退仓库 `../mcp/mcp-server.cjs`；两处都没有＝无桥裸跑（console 留痕，不上屏）。
+fn mcp_server_path(app: &AppHandle) -> Option<PathBuf> {
+    if let Ok(dir) = app.path().resource_dir() {
+        let p = dir.join("mcp").join("mcp-server.cjs");
+        if p.exists() {
+            return Some(p);
+        }
+    }
+    let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../mcp/mcp-server.cjs");
+    if dev.exists() {
+        return Some(dev);
+    }
+    None
+}
+
+fn claude_mcp_args(app: &AppHandle, cwd: &PathBuf) -> Vec<String> {
+    if std::env::var("VV_DISABLE_MCP").is_ok() {
+        return Vec::new();
+    }
+    let server = match mcp_server_path(app) {
+        Some(p) => p,
+        None => {
+            eprintln!("[vv-agent] mcp-server 不在场，claude 以无桥裸模式运行");
+            return Vec::new();
+        }
+    };
+    let cfg = json!({
+        "mcpServers": {
+            "verilog-visualizer": {
+                "command": node_bin(),
+                "args": [server.to_string_lossy(), "--project", cwd.to_string_lossy()]
+            }
+        }
+    });
+    let file = std::env::temp_dir().join(format!("vv-claude-mcp-{}.json", std::process::id()));
+    if std::fs::write(&file, cfg.to_string()).is_err() {
+        return Vec::new();
+    }
+    vec!["--mcp-config".to_string(), file.to_string_lossy().to_string(), "--strict-mcp-config".to_string()]
+}
+
 /// 跑一轮 agent：spawn 子进程、流式解析 NDJSON、逐事件 emit。不阻塞调用方（detach 一个线程）。
 pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     let session_id = args.get("sessionId").and_then(|v| v.as_str()).unwrap_or("").to_string();
@@ -78,7 +126,7 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
         AgentBackend::Mock => {
             let script = mock_script(&app).to_string_lossy().to_string();
             (
-                "node".to_string(),
+                node_bin(),
                 vec![script, prompt.clone(), cwd.to_string_lossy().to_string()],
                 None,
             )
@@ -96,7 +144,7 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             (cfg.command.clone().unwrap_or_else(|| "aider".to_string()), a, None)
         }
         AgentBackend::Claude => {
-            let a = vec![
+            let mut a = vec![
                 "-p".to_string(),
                 prompt.clone(),
                 "--output-format".to_string(),
@@ -104,6 +152,8 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 "--permission-mode".to_string(),
                 "bypassPermissions".to_string(),
             ];
+            // R161：默认接自家 mcp 桥（47 颗有闸有账的工具）；VV_DISABLE_MCP=1 摘桥对比
+            a.extend(claude_mcp_args(&app, &cwd));
             (
                 cfg.command.clone().unwrap_or_else(|| "claude".to_string()),
                 a,
@@ -178,7 +228,7 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             Err(e) => {
                 let _ = app.emit(
                     "vvh-message",
-                    json!({ "vvh": "push", "op": "agent", "event": { "sessionId": session_id, "type": "error", "message": format!("启动 agent 失败: {e}") } }),
+                    json!({ "vvh": "push", "op": "agent", "event": { "sessionId": session_id, "type": "error", "message": format!("启动 agent 失败: {e}——请确认 PATH 里有 node/aider/claude（或用 VV_NODE 指定 node 绝对路径、config.command 覆盖命令）") } }),
                 );
             }
         }
