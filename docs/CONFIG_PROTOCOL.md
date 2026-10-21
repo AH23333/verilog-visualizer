@@ -370,6 +370,13 @@ UI 手动执行也算一次调用：`{ traceId, ts, tool, subject, args(redact �
 - **`traceId` 由执行器发号并回给调用方**（`ToolError.traceId`；RPC 回包带同串的 `trace`）：一次调用一个号，
   ⛔ 在落账侧现算——异步落账与同步抛错两路各取随机数＝调用方手里那串在账上查无此行。
   最坏情况下 agent 拿到的只有"被拒"两个字，凭这串能查到账上是哪道闸、什么实参形状、看的哪份契约（`configHash`）。
+- **R165：拒单的"机读那一维"两壳同源**（§4#18 收口）。正本＝串首前缀 `[API_<CODE>] 正文`：
+  扩展壳由 `ToolError.code` 生成（`dispatchAndReply` 另发 `code`/`hint`/`trace` 三键），
+  桌面壳由 `protocol.rs::errf()` 构造、`failure_envelope()` 从**同一颗串**折出 `code` 一起 emit
+  （⇒ ⛔ 两个主人：信封里那颗码是正文前缀的派生物，无前缀就⛔ 出现这一键，⛔ 造一颗 "UNKNOWN" 冒充分得出）。
+  前端 `vscodeHost` 的 reject 把 `code`/`hint`/`traceId` 挂回 Error（`message` 逐字不变＝向后兼容）。
+  证人＝`cargo test` 两臂 + `host.test` 一臂（含"没发键⇒键缺"反件）+ 漂移闸⑫（每条 `Err` 都走 `errf`、Rust 码集 ⊆ TS 词表）。
+  ⚠ 桌面壳仍⛔ `hint`/`trace`——那两颗依赖账本，在册 R163-A。
 
 
 

@@ -7,6 +7,50 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R165：两壳**拒单形状**同源（`[API_*]` 前缀 + 信封 `code` + 前端真接）＋闭包引擎第一次有单元档（2026-10-21，同夜第三段）
+
+> 接着 R164 的深度检查往下问一句：**"同一件失败"在两颗壳里长得一样吗？** 现读答案＝不一样。
+> TS 侧每条抛串带机读前缀（`dispatch.ts` 里 `[API_*]` 命中 8 处），Rust 侧 `grep API_` **0 命中**、
+> 信封还少三键 ⇒ §4#18 登记。这族坏的后果正落在本项目最看重的那个人身上：
+> agent 在最坏情况下拿到的只有"被拒"，凭码与 `traceId` 才分得清"被哪道闸拦、实参什么形状"。
+
+### Fixed
+- **Rust 侧失败串现在由一颗纯函数构造**：`protocol.rs::errf(code, msg)` 造 `[API_CODE] 正文`，
+  `failure_envelope()` 从**同一颗串首**折出 `code` 一起 emit（⛔ 两个主人：码是前缀的派生物；
+  无前缀 ⇒ 那一键就⛔ 出现，⛔ 造一颗 `"UNKNOWN"` 冒充分得出——`cargo test` 有这一形反件）。
+  14 处站点（7 颗 `return Err` ＋ 7 颗 `map_err`）全部走它：`BAD_ARGS`/`NOT_FOUND`/`TOO_LARGE`/`BAD_REQUEST`/`HANDLER_ERROR`/`NOT_REGISTERED`（"未知方法"那颗现在与 TS 的 `not-registered` 同维）。
+- **前端终于接住那三键**（`src/lib/host/vscodeHost.ts`）：修前 `onMessage` 只 `new Error(d.error)` ⇒
+  扩展壳发了 `code`/`hint`/`trace` 而⛔ 一位听众（现读 `src/` 无消费点）。现在挂回 Error 的
+  `code`/`hint`/`traceId`，`message` 逐字不变（老调用方 `.message` 的读数不动＝向后兼容）。
+  画布那条告示顺带把 `hint` 念出来（"下一步打哪颗"不必让用户猜）。
+- **入口读不到 ⇒ 引擎不再交空单**（`shared/compileClosure.ts`）：队列首项 `catch { continue }` 会把
+  "入口 .v 不存在"吞成一张空编译单，屏幕上只剩"还没有电路"（两颗壳同病）。现在明确报
+  `[ENTRY_UNREADABLE] 入口文件读不到：{file}…` 并锚在入口文件（行号给不出＝`null`，⛔ 冒充第 1 行）；
+  反向臂钉住"文件在而正文为空"⛔ 被报成读不到（**读成功与读失败是两件事**）。
+
+### Added
+- **`tests/unit/compileClosure.test.ts`（9 格）＝那颗引擎第一次有单元级证人**。它自 R164 起是两颗壳共用的
+  主路径发动机，此前只有浏览器档（`r164-desktop-compile-gate`，量接线与屏幕）与文本闸（⑨，量名字在不在场），
+  语义判断（谁进闭包／缺绑定怎么报／顶层名按哪颗／环怎么守／每层用哪个目录的表）⛔ 一档问过。
+  夹具＝多层＋跨目录＋同名多实例＋总线＋入口带 BOM，`bindingsFor` 的假身自己做目录链合并（照宿主语义，
+  ⛔ 让"每层各用各表"判空）。两条现读形状如实写进断言与注释：校验读按"哪颗文件例化了它"各来一次
+  （被两颗文件例化的那颗读 3 次），去重只发生在**入队**那一维。
+- **漂移闸⑫**（`tests/unit/tauriMirror.test.ts`）：Rust 码集 ⊆ TS 词表 ＋ 每颗 `Err`/`map_err` 都走 `errf`
+  ＋ 前端三键挂回 Error；配「Rust 侧至少 4 颗码」的正件（⛔ 让两条禁项式空跑变绿）。
+
+### 读数（R165 收尾）
+- **全量闸门批（`node tests/run-all.cjs`，75 格，跑批期间 src 全程冻结）＝GREEN 73 / RED 2 / ENVRED 0 / NOVERDICT 0**
+  （`FULLBATCH_RC=0`，正本 `.tmpbuild/gates/r165_full_batch.log`）。两颗红＝`r7-p1a-wire`／`r12-export`，同一签名
+  `ensurePalette: 侧栏入口等不到一颗 button[data-gate] — {"sidebar":true,"gates":0}`，**两颗单跑立刻绿**
+  （5 PASS／28 PASS，`SOLO_RC=0`）⇒ 判成跑批时序族；上一批同签名的 `r20-verify` 这次绿（R164 那批它是红的）。
+  ⛔ 把"每次都单跑判绿"当结案：已另立任务（把"当时能观察到的"补进 `ensurePalette` 的失败路径，下次红要能直接定案）。
+
+### 在册未修（本批⛔ 声称已解决）
+- 桌面壳仍⛔ `hint`/`trace` 两键——它们依赖账本（`traceId` 由执行器发号、`hint` 是闸的补救动作），归 **R163-A**。
+- §4#17（桌面壳⛔ 绑定录入入口，`BINDING_MISSING` 那句指的 UI 只长在 VS Code 的树上）与
+  §4#4（轻量 Problems 面板）照旧开放——R165 只把"拦下的那句话"送到屏上，⛔ 送进一颗能点开的面板。
+
+---
 ## [未发布 Unreleased] — R164：桌面壳的编译通路（选一份 `.v` 就出图）＋ 启动页缺的那颗垫片（2026-10-21，同夜续）
 
 > 承接着手时的两句实话（`PRODUCT_FORM` §4#12）：桌面壳的 `index.html` 画布只等 `{vvh:'push',op:'compile'}`，
