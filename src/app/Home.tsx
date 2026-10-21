@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
-import { bridgeListDocs, bridgeNewDoc, type DocsList } from '../lib/host/desktop';
+import { bridgeListDocs, bridgeListSources, bridgeNewDoc, type DocsList, type SourcesList } from '../lib/host/desktop';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 
 const isTauri = () => !!(window as any).__TAURI__;
 function q(rel: string) { return 'doc.html?open=' + encodeURIComponent(rel); }
+function srcQ(rel: string) { return 'index.html?src=' + encodeURIComponent(rel); }
 
 /**
- * 首页路线（R162 改判）：**工程里的真文件是默认路径**，本地草稿降级并说清代价。
+ * 首页路线（R162 改判 + R164 补编译那半颗）：**工程里的真文件是默认路径**，本地草稿降级并说清代价。
  *
  * 上一版把「沙盒工作台·独立」（`#sb`＝绕过宿主桥，画布存 webview localStorage）标成推荐，
  * 理由是"联集模式下桌面壳是残缺画布"。那颗残缺是真缺陷（文档编辑发 `{vvh:'doc',op:'edit'}`
@@ -15,18 +16,24 @@ function q(rel: string) { return 'doc.html?open=' + encodeURIComponent(rel); }
  * 而绕过它的方式不该是"把用户送去一份 agent 与工程目录都看不见的存储"。
  * 桥补好后：文档卡＝开真 `.djs`；工程里没有文档时给一颗「新建电路文档」（落真文件）；
  * 独立卡留着（浏览器 dev / 快速试验有用），但写明**不写进工程目录**。
+ *
+ * ⚠ 「编译画布」这颗空卡是 R162 留的账：桌面壳当时⛔ 编译通路（宿主那颗 `push/compile`
+ * 只有 VS Code 的编译面板会发）。R164 起了 `listSources`/`readSource` 两颗原语＋画布自取源之后，
+ * 选源码出图这条路才真的存在——所以这一节排在文档前面，而那颗空卡的说明改成实话（⛔ 再叫"联集"）。
  */
 export default function Home() {
   const [docs, setDocs] = useState<string[] | null>(null);
+  const [sources, setSources] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
-    if (!isTauri()) { setDocs([]); return; }
+    if (!isTauri()) { setDocs([]); setSources([]); return; }
     let live = true;
     const poll = setInterval(() => {
       if (!getVsCodeApiOrNull()) return;                       // 垫片等 __TAURI__ 装好
       clearInterval(poll);
       bridgeListDocs().then((r: DocsList) => { if (live) setDocs(r.docs); }).catch(() => { if (live) setDocs([]); });
+      bridgeListSources().then((r: SourcesList) => { if (live) setSources(r.sources); }).catch(() => { if (live) setSources([]); });
     }, 120);
     const kill = setTimeout(() => clearInterval(poll), 4000);  // 桥不亮＝回静态卡（桌面壳旧版/异常）
     return () => { live = false; clearInterval(poll); clearTimeout(kill); };
@@ -48,6 +55,16 @@ export default function Home() {
     <div className="home">
       <h1>Verilog Visualizer</h1>
       <div className="sub">{t('数字电路画布 · 仿真 · 沙盒工作台')}</div>
+      {sources && (
+        <>
+          <h2 className="sec">{t('Verilog 工程')}</h2>
+          {sources.length === 0 ? (
+            <p className="d">{t('工程目录里还没有 Verilog 源码（.v/.sv/.vh）。放一份进来再回首页，就能选它出图；只想随手画电路就用下面的草稿。')}</p>
+          ) : (
+            <div className="grid">{sources.slice(0, 12).map((s) => card(srcQ(s), s, t('读入这份源码并编译出电路'), true))}</div>
+          )}
+        </>
+      )}
       {docs && (
         <>
           <h2 className="sec">{t('工程文档')}</h2>
@@ -69,10 +86,10 @@ export default function Home() {
       )}
       <h2 className="sec">{t('工作台')}</h2>
       <div className="grid">
-        {card('index.html', t('编译画布 · 联集'), t('宿主通道在线：AI agent 与另存可用；电路文档请走上方卡片'))}
+        {card('index.html', t('空白编译画布'), t('不带源码进场：电路视图是空的，AI agent 与另存通道在线'))}
         {card('doc.html#sb', t('本地草稿（独立模式）'), t('不连宿主桥：草稿只存在应用本地，不会写进工程目录，agent 与版本管理看不到它'))}
       </div>
-      <footer>{t('文档由宿主通道打开并保存到工程目录；独立模式的草稿不写工程文件。')}</footer>
+      <footer>{t('文档与源码都来自工程目录；独立模式的草稿不写工程文件。')}</footer>
     </div>
   );
 }

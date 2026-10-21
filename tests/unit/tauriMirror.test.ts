@@ -24,6 +24,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   const agentHost = read('src/lib/host/agentHost.ts');
   const indexHtml = read('index.html');
   const docHtml = read('doc.html');
+  const appHtml = read('app.html');
 
   // ① 方法集等式：dispatch 的 RPC_METHODS ↔ protocol.rs 的 match "x" => 臂
   const roster = [...(dispatch.match(/export const RPC_METHODS = \[([\s\S]*?)\] as const;/)?.[1] ?? '').matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1]);
@@ -43,9 +44,11 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(proto).toContain('"vvh": "res"');
     expect(rsAgent).toContain('"vvh": "push"');
     expect(rsAgent).toContain('"op": "agent"');
-    for (const html of [indexHtml, docHtml]) {
-      expect(html, '垫片缺 vvh_request 桥').toContain(`invoke('vvh_request'`);
-      expect(html, '垫片缺 vvh-message 监听').toContain(`listen('vvh-message'`);
+    // 三颗入口逐颗问（R164 补上 app.html：那颗垫片缺席时，首页两节工程卡在桌面壳里从不出现——
+    // 两壳同源只覆盖画布／文档两颗，启动页这颗⛔ 桥＝R162 那批"看起来做完了"的整节 UI 实际⛔ 跑过）
+    for (const [who, html] of [['index.html', indexHtml], ['doc.html', docHtml], ['app.html', appHtml]] as Array<[string, string]>) {
+      expect(html, `${who} 垫片缺 vvh_request 桥`).toContain(`invoke('vvh_request'`);
+      expect(html, `${who} 垫片缺 vvh-message 监听`).toContain(`listen('vvh-message'`);
     }
   });
 
@@ -131,5 +134,52 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // 两颗壳都点到同一件后果（不写字面等式，写"同不可缺"：两侧正文里都得出现账本路径）
     expect(ts).toContain('.vv/audit');
     expect(rs).toContain('.vv/audit');
+  });
+
+  // ⑨ R164 桌面编译通路的**四根接线**都要在场。这颗闸管的族＝"共享只做了一半"：
+  //    引擎搬进 `shared/` 只解决"判断⛔ 三份"，而桌面壳要真出图还得 fs 原语（Rust 两臂）、
+  //    画布接线（buildClosure 吃 RPC）与入口（首页选源卡）——少任何一根，症状都是"点了没反应"，
+  //    而且每少一根都能在其余三根的见证下"看起来做完了"（R161/R162 那一族的形状）。
+  it('桌面编译通路四根接线齐全（Rust 臂 / 画布引擎接线 / 入口选源 / 前端调用点）', () => {
+    expect(proto, 'Rust⛔ listSources 臂＝桌面首页列不出源码').toContain('"listSources" =>');
+    expect(proto, 'Rust⛔ readSource 臂＝画布拿不到正文，闭包一颗也建不起来').toContain('"readSource" =>');
+    const glue = read('src/lib/bridgeCompile.ts');
+    expect(glue, '画布接线没吃那颗共享引擎＝桌面自算闭包会漂出第二份实现').toContain('buildClosure(');
+    expect(glue).toContain('bridgeReadSource');
+    expect(glue, '绑定表要接宿主那颗（R152 权威语义的一半）').toContain('getAllBindings');
+    const canvas = read('src/canvas/CanvasApp.tsx');
+    expect(canvas, '画布⛔ 认 ?src=＝首页那张卡点进去还是空画布').toContain('srcParam()');
+    expect(canvas).toContain('compileSourceViaBridge(');
+    expect(read('src/app/Home.tsx'), '首页⛔ 列源码卡＝编译通路没有入口').toContain('bridgeListSources');
+    const bridge = read('src/lib/host/desktop.ts');
+    expect(bridge).toContain(`'listSources'`);
+    expect(bridge).toContain(`'readSource'`);
+  });
+
+  // ⑩ 域界与字节帽**双壳同数**（R164 新登记的"第二真源"风险）。
+  //    `shared/verilogDomain.ts` 是域界主人，Rust 侧⛔ 吃 TS（没有共享编译器）只能各写一份——
+  //    这份"没办法"必须由闸门看着：只在 TS 里加一颗 `.svh`，桌面壳就会列不出它（画布⛔ 报错、
+  //    屏幕上什么都没发生），正是 X8 那一族在桌面壳里的复活。
+  it('域界扩展名与文件桥字节帽双壳同数（Rust 那份抄⛔ 走样）', () => {
+    const domain = read('shared/verilogDomain.ts');
+    const nums = (expr: string): number => expr.trim().split('*').reduce((a, b) => a * Number(b.trim()), 1);
+    const grab = (text: string, re: RegExp, quote: RegExp, label: string): string[] => {
+      const body = re.exec(text)?.[1];
+      expect(body, `${label} 抽取失配（改写法要同步改本闸，⛔ 让"两边都抽不到"当绿）`).toBeTruthy();
+      return [...(body as string).matchAll(new RegExp(quote.source, 'g'))].map((m) => m[1]).sort();
+    };
+    const tsVerilog = grab(domain, /export const VERILOG_EXT = \[([^\]]*)\]/, /'([a-z]+)'/, 'TS VERILOG_EXT');
+    const tsSandbox = grab(domain, /export const SANDBOX_EXT = \[([^\]]*)\]/, /'([a-z]+)'/, 'TS SANDBOX_EXT');
+    const rsVerilog = grab(proto, /const VERILOG_EXT: \[[^\]]*\] = \[([^\]]*)\];/, /"([a-z]+)"/, 'Rust VERILOG_EXT');
+    const rsSandbox = grab(proto, /const SANDBOX_EXT: \[[^\]]*\] = \[([^\]]*)\];/, /"([a-z]+)"/, 'Rust SANDBOX_EXT');
+    expect(rsVerilog, `编译域双壳分岔：TS=${tsVerilog} Rust=${rsVerilog}`).toEqual(tsVerilog);
+    expect(rsSandbox, `沙盒域双壳分岔：TS=${tsSandbox} Rust=${rsSandbox}`).toEqual(tsSandbox);
+    // 旧版部件档那一颗是单字符串（`.gate`）——Rust 的 `is_bridge_readable` 与 TS 的 `isBindingTargetValue` 都得认它
+    expect(domain).toContain(`export const LEGACY_PART_EXT = 'gate'`);
+    expect(proto).toContain(`const LEGACY_PART_EXT: &str = "gate"`);
+    const tsCap = nums(/export const SOURCE_READ_CAP_BYTES = ([^;]+);/.exec(domain)?.[1] ?? '');
+    const rsCap = nums(/const SOURCE_READ_CAP_BYTES: u64 = ([^;]+);/.exec(proto)?.[1] ?? '');
+    expect(tsCap, 'TS 侧字节帽抽取失败＝闸瞎').toBeGreaterThan(0);
+    expect(rsCap, `文件桥字节帽双壳分岔：TS=${tsCap} Rust=${rsCap}`).toBe(tsCap);
   });
 });

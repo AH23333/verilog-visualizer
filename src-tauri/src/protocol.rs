@@ -52,6 +52,9 @@ pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
         }
         // 认不出的信封 kinds 要留痕（静默丢弃＝下一族"改了没反应"从这里长出来）
         Route::Other(kind) => eprintln!("[vv-host] 丢下不认识的信封: vvh={kind:?}"),
+        // 画布 ready 握手：桌面壳此刻**没有**挂起的编译单要冲（源由画布自取，见 `listSources`/`readSource`），
+        // 所以这一支什么都不做——与上面那句"不认识"分开写，宿主日志里只剩真异常。
+        Route::Handshake => {}
     }
 }
 
@@ -62,12 +65,18 @@ pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
 pub enum Route {
     Rpc,
     Doc,
+    /// 画布挂载完那句 `{vvh:'push',op:'ready'}`（"装载好了，把挂起的编译单推过来"）。
+    /// 它借了推送的方向名——`push` 本来是宿主→webview 的单向通道，VS Code 侧 `extension.ts` 认得。
+    /// 桌面壳⛔ 挂起的单可冲（画布自取源），但这是**认得的词**：走 `Other` 会每开一次画布
+    /// 就在宿主日志留一句"丢下不认识的信封"，把已知握手记成未知＝真机取证时分不出哪条才是坏消息。
+    Handshake,
     Other(String),
 }
 pub fn route(msg: &Value) -> Route {
     match msg.get("vvh").and_then(|v| v.as_str()).unwrap_or("") {
         "req" => Route::Rpc,
         "doc" => Route::Doc,
+        "push" => Route::Handshake,
         other => Route::Other(other.to_string()),
     }
 }
@@ -126,14 +135,20 @@ fn project_root(state: &State<AppState>) -> PathBuf {
 }
 
 /// 工程 .djs 文档盘点（跳过隐藏/node_modules/dist/target，≤200 收口，`/` 分隔相对名）。
-fn scan_docs(root: &Path, prefix: String, depth: u8) -> Vec<String> {
+fn scan_docs(root: &Path) -> Vec<String> { scan_by_exts(root, &["djs"]) }
+
+/// 编译域源码清单（`listSources` 的数据源＝桌面画布"选一颗 .v 出图"的第一颗原语）。
+fn list_sources(root: &Path) -> Vec<String> { scan_by_exts(root, &VERILOG_EXT) }
+
+/// 按扩展名族递归盘点工程文件（文档与源码共用这一颗遍历：跳过规则、深度、收口颗数⛔ 两套）。
+fn scan_by_exts(root: &Path, exts: &[&str]) -> Vec<String> {
     let mut out = Vec::new();
-    scan_docs_in(root, &prefix, depth, &mut out);
+    scan_in(root, "", SCAN_DEPTH, exts, &mut out);
     out.sort();
     out.truncate(200);
     out
 }
-fn scan_docs_in(dir: &Path, prefix: &str, depth: u8, out: &mut Vec<String>) {
+fn scan_in(dir: &Path, prefix: &str, depth: u8, exts: &[&str], out: &mut Vec<String>) {
     if depth == 0 || out.len() >= 200 {
         return;
     }
@@ -150,13 +165,71 @@ fn scan_docs_in(dir: &Path, prefix: &str, depth: u8, out: &mut Vec<String>) {
         let rel = format!("{prefix}{name}");
         if ty.is_dir() {
             if !name.starts_with('.') && name != "node_modules" && name != "dist" && name != "target" {
-                scan_docs_in(&e.path(), &format!("{rel}/"), depth - 1, out);
+                scan_in(&e.path(), &format!("{rel}/"), depth - 1, exts, out);
             }
-        } else if name.ends_with(".djs") {
+        } else if exts.iter().any(|x| name.to_lowercase().ends_with(&format!(".{x}"))) {
             out.push(rel);
         }
     }
 }
+
+/// 域界（R164 桌面编译通路）。⚠ 这三行**是第二份**：`shared/verilogDomain.ts` 才是那颗主人，
+/// Rust⛔ 吃 TS（没有共享编译器），所以由**漂移闸⑩**逐字钉住两边集合相等＋帽同数。
+/// 改域界只改 TS 那一行 ⇒ 桌面壳当场红（而不是"桌面壳少认一颗 .svh"这种装机才发现的分岔）。
+const VERILOG_EXT: [&str; 3] = ["v", "sv", "vh"];
+const SANDBOX_EXT: [&str; 1] = ["djs"];
+const LEGACY_PART_EXT: &str = "gate";
+const SOURCE_READ_CAP_BYTES: u64 = 2 * 1024 * 1024;
+const SCAN_DEPTH: u8 = 9;
+
+/// 末段扩展名（小写，无扩展回空串）——与 `shared/verilogDomain.ts::extOf` 同口径（按 '/' 切末段）。
+fn ext_of(rel: &str) -> String {
+    let base = rel.rsplit('/').next().unwrap_or(rel);
+    match base.rfind('.') {
+        Some(i) => base[i + 1..].to_lowercase(),
+        None => String::new(),
+    }
+}
+
+/// 这颗相对名是不是**文件桥的射程**（编译域 ∪ 沙盒域 ∪ 旧 `.gate` 部件）＝TS 侧 `isBindingTargetValue`。
+/// 闭包引擎会顺着绑定值读 `.djs` 部件，所以⛔ 只认编译域；但也⛔ 当成"工程内任意文件"的读通道
+/// （`.env`、备份、日志不是电路语言的一部分，读进 webview 当源码没有任何正当用途）。
+fn is_bridge_readable(rel: &str) -> bool {
+    let e = ext_of(rel);
+    VERILOG_EXT.contains(&e.as_str()) || SANDBOX_EXT.contains(&e.as_str()) || e == LEGACY_PART_EXT
+}
+
+/// `readSource`：桌面画布自取源码正文（闭包引擎的 `readText` 接的就是这一颗）。
+/// 三道边界逐颗过：消毒（⛔ `..` 逃逸）→ 域界（⛔ 读工程内无关文件）→ 字节帽（⛔ 把大档灌进 JSON 通道冻住画布）。
+fn read_source(state: &State<AppState>, args: Value) -> Result<Value, String> {
+    let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
+    if raw.is_empty() {
+        return Err("readSource 缺 path".to_string());
+    }
+    let rel = sanitize_rel(raw, "");
+    if !is_bridge_readable(&rel) {
+        return Err(format!(
+            "readSource 只认编译域 .{}/.{} 与部件 .{}、.djs（收到 {rel}）",
+            VERILOG_EXT.join("/"),
+            SANDBOX_EXT.join("/"),
+            LEGACY_PART_EXT
+        ));
+    }
+    let path = project_root(state).join(&rel);
+    let meta = fs::metadata(&path).map_err(|e| format!("源码不存在: {rel}（{e}）"))?;
+    if !meta.is_file() {
+        return Err(format!("{rel} 不是普通文件"));
+    }
+    if meta.len() > SOURCE_READ_CAP_BYTES {
+        return Err(format!(
+            "源码 {rel} 有 {} 字节，超过宿主文件桥上限 {SOURCE_READ_CAP_BYTES} 字节",
+            meta.len()
+        ));
+    }
+    let content = fs::read_to_string(&path).map_err(|e| format!("读 {rel} 失败: {e}"))?;
+    Ok(json!({ "name": rel, "content": content }))
+}
+
 
 /// openDoc：消毒→登记为"当前文档"→以 customEditors 同款 `{vvh:'doc',op:'init'}` 信封 emit（⛔ 新消息方言， DocApp 零改动）。
 /// 文件缺失＝明确报错（⛔ 静默开空白页）。
@@ -204,7 +277,7 @@ fn send_init(app: &AppHandle, state: &State<AppState>, rel: &str) {
     let root = project_root(state);
     let content = fs::read_to_string(root.join(rel)).unwrap_or_else(|_| r#"{"cells":[]}"#.to_string());
     let mut siblings: Vec<Value> = Vec::new();
-    for name in scan_docs(&root, String::new(), 9) {
+    for name in scan_docs(&root) {
         if name == rel || siblings.len() >= 40 {
             continue;
         }
@@ -421,8 +494,12 @@ fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value)
         "getAllBindings" => get_all_bindings(state, args),
         "setDocBindings" => set_doc_bindings(state, args),
         // 跳回源码行：桌面壳用系统默认编辑器打开（首版简单处理：no-op，调用方忽略）。
-        // R161 桌面壳文件桥：home 列文档 + 点开自取（vscodeShell/漂移闸①锁两颗双壳同步在账）。
-        "listDocs" => Ok(json!({ "docs": scan_docs(&project_root(state), String::new(), 9) })),
+        // R161/R162 桌面壳文件桥：home 列文档 + 点开自取（vscodeShell/漂移闸①锁两颗双壳同步在账）。
+        // R164 补两颗源码原语：桌面画布自己算闭包（引擎在 `shared/compileClosure.ts`，fs 由这两颗接进来），
+        // 否则"独立桌面上编译 Verilog"这件事⛔ 发生过——`{vvh:'push',op:'compile'}` 只有 VS Code 面板会发。
+        "listDocs" => Ok(json!({ "docs": scan_docs(&project_root(state)) })),
+        "listSources" => Ok(json!({ "sources": list_sources(&project_root(state)) })),
+        "readSource" => read_source(state, args),
         "openDoc" => open_doc(app, state, args),
         "newDoc" => new_doc(app, state, args),
         "jumpToSource" => Ok(Value::Null),
@@ -469,6 +546,13 @@ mod envelope_tests {
     }
 
     #[test]
+    fn canvas_ready_handshake_is_a_known_envelope_kind() {
+        // 画布挂载完那句 push/ready（notifyReady）：认得 ⇒ 走 Handshake 支，⛔ 每次开画布都在
+        // 宿主日志留一行"丢下不认识的信封"——那条噪音会把真异常顶出取证视野。
+        assert_eq!(route(&json!({ "vvh": "push", "op": "ready" })), Route::Handshake);
+    }
+
+    #[test]
     fn ready_asks_for_init_and_a_stray_op_is_not_edit() {
         assert!(matches!(doc_act(&json!({ "vvh": "doc", "op": "ready" })), DocAct::Ready));
         assert!(matches!(
@@ -478,5 +562,55 @@ mod envelope_tests {
         // edit 缺 content＝Edit("")：写盘会落一份空档。这条把"字段漏了"与"文档本来为空"混在一起，
         // 靠调用方那句 eprintln 上屏；此处只钉它⛔ 漂进 Ready／Other 那一支。
         assert!(matches!(doc_act(&json!({ "vvh": "doc", "op": "edit" })), DocAct::Edit("")));
+    }
+
+    // ── R164 桌面编译通路的三颗纯函数／真夹具臂 ─────────────────────────────
+    // `readSource`/`listSources` 的三道边界（消毒·域界·帽）里有两道是纯判断，⛔ 起窗就能证。
+    // 第三臂直接扫仓里的 `test_files/`（真夹具，18 颗 .v 与 7 颗 .djs 并存）——
+    // 域界扫错一族（把 .djs 当源码列出来）在这臂上会当场红，⛔ 等真机点验才发现。
+
+    #[test]
+    fn source_bridge_only_admits_circuit_language_files() {
+        assert!(is_bridge_readable("top.v"));
+        assert!(is_bridge_readable("lib/adder.sv"), "域界加一颗扩展名时两边要一起改（闸⑩）");
+        assert!(is_bridge_readable("lib/hdr.vh"));
+        assert!(is_bridge_readable("parts/cell.djs"), "闭包顺着绑定值还要读部件档");
+        assert!(is_bridge_readable("old/part.gate"));
+        // 反件：工程里的其他文件没有正当用途走这条通道（`.env` 的末段扩展名是 "env"）
+        assert!(!is_bridge_readable(".env"));
+        assert!(!is_bridge_readable("docs/notes.txt"));
+        assert!(!is_bridge_readable("noext"));
+    }
+
+    #[test]
+    fn extension_is_asked_of_the_last_segment_only() {
+        // 路径里带点的目录（`v1.2/lib.v`）曾经是能读反的一族：按整条路径找 '.' 会交出 "2/v1" 这种名字
+        assert_eq!(ext_of("v1.2/lib.v"), "v");
+        assert_eq!(ext_of("a/b/c.SV"), "sv");
+        assert_eq!(ext_of("noext"), "");
+        assert_eq!(ext_of(".env"), "env");
+    }
+
+    #[test]
+    fn escaping_path_is_clamped_back_inside_the_project() {
+        assert_eq!(sanitize_rel("../../etc/passwd.v", ""), "etc/passwd.v");
+        assert_eq!(sanitize_rel("..\\a\\b.v", ""), "a/b.v");
+        assert_eq!(sanitize_rel("/", ""), "");
+    }
+
+    #[test]
+    fn real_fixture_scan_separates_the_two_domains() {
+        let files = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("test_files");
+        if !files.is_dir() {
+            // 夹具挪走＝这条臂⛔ 再量任何东西，但它必须**喊**（静默 skip＝闸门瞎了而屏上全绿）
+            panic!("真夹具目录缺席：{}（listSources/scan_docs 这臂失去被测对象，改路径要同步改这里）", files.display());
+        }
+        let sources = list_sources(&files);
+        let docs = scan_docs(&files);
+        assert!(sources.contains(&"examples/alu_top.v".to_string()), "清单里该有 alu_top.v，实收：{sources:?}");
+        assert!(docs.contains(&"alu_top/adder.djs".to_string()), "文档清单里该有 adder.djs，实收：{docs:?}");
+        assert!(docs.iter().all(|d| d.ends_with(".djs")), "文档清单混进了非 .djs：{docs:?}");
+        assert!(sources.iter().all(|s| VERILOG_EXT.iter().any(|e| s.ends_with(&format!(".{e}")))), "源码清单混进了域界外文件：{sources:?}");
+        assert!(!sources.iter().any(|s| s.ends_with(".djs")), "把电路文档当 Verilog 源码列出来＝桌面首页会出现点进⛔ 出图的卡");
     }
 }

@@ -579,6 +579,28 @@
       "idempotent": false,
       "since": "0.5.1",
       "description": "L4 桌面壳文件桥：在工程根新建一份 .djs（空画布种子，重名自动 (n)）并打开——桌面用户唯一一条「从工程里起步」的路"
+    },
+    "host.listSources": {
+      "perm": "read",
+      "sideEffects": "none",
+      "surfaces": [
+        "rpc"
+      ],
+      "ref": "listSources",
+      "idempotent": true,
+      "since": "0.5.1",
+      "description": "L4 桌面壳文件桥：列工程编译域源码（.v/.sv/.vh，域界主人＝shared/verilogDomain）——桌面首页「Verilog 工程」卡与画布自取源的数据源"
+    },
+    "host.readSource": {
+      "perm": "read",
+      "sideEffects": "none",
+      "surfaces": [
+        "rpc"
+      ],
+      "ref": "readSource",
+      "idempotent": true,
+      "since": "0.5.1",
+      "description": "L4 桌面壳文件桥：读一份源码/部件正文（闭包引擎 buildClosure 的 readText 接口）。射程＝编译域 ∪ .djs/.gate 部件；越界 BAD_ARGS、缺档 NOT_FOUND、超 2 MiB 帽 TOO_LARGE"
     }
   }
 }

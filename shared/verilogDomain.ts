@@ -17,6 +17,15 @@ export const SANDBOX_EXT = ['djs'];
 /** 旧版部件档（R37 起只读，但绑定表里的旧值⛔ 判废 ⇒ 谓词仍认它） */
 export const LEGACY_PART_EXT = 'gate';
 
+/**
+ * 宿主文件桥单颗文件的字节帽（R164 `readSource`）。
+ * 为什么要有数而不是"能读多少算多少"：这条通道把正文当 **JSON 字符串**送进 webview，
+ * 一顶大帽（误指的日志/备份/二进制）会当场冻住整颗画布，而画布⛔ 报得出发生了什么。
+ * 2 MiB 对 Verilog 源码是宽裕的（本仓最大的 .v 远在此下），超了就是"指错了档"，喊出来比吞下去好。
+ * ⚠ Rust 侧 `src-tauri/src/protocol.rs::SOURCE_READ_CAP_BYTES` 必须是同一个数——漂移闸⑩钉。
+ */
+export const SOURCE_READ_CAP_BYTES = 2 * 1024 * 1024;
+
 /** '/' 分隔相对名（或已归一的分隔符路径）→ 末段名字 */
 export const baseName = (rel: string) => {
   const i = rel.lastIndexOf('/');

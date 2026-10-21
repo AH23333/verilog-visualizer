@@ -27,7 +27,8 @@ const DEFAULT_CONFIG = {
  * `docName` 由测试给：真宿主知道自己在开哪颗文档（是它建的 webview），`ready` 握手⛔ 带这个名字。
  */
 async function installFakeHost(page, seed) {
-  if (!seed || !seed.seedId || !seed.docName) throw new Error('installFakeHost 要 seedId + docName');
+  // R164：`docName` 只有 doc 通道要（编译画布那颗档⛔ 文档可开）⇒ 收成 seedId 必填、docName 可省
+  if (!seed || !seed.seedId) throw new Error('installFakeHost 要 seedId（doc 入口另需 docName）');
   await page.addInitScript((s) => {
     const KEY = 'vv-fake-fs';
     const MARK = 'vv-fake-fs-seed';
@@ -53,11 +54,18 @@ async function installFakeHost(page, seed) {
       Object.keys(mem).forEach((k) => delete mem[k]);
       Object.assign(mem, fs);
     };
-    const hist = { reqs: [], edits: [], problems: [], outputs: [], docMessages: [], unknown: [] };
+    const hist = { reqs: [], reads: [], edits: [], problems: [], outputs: [], docMessages: [], unknown: [] };
     window.__vvHost = { files: readFs(), docName: s.docName, hist, get lastEdit() { return hist.edits.length ? hist.edits[hist.edits.length - 1] : null; } };
-    const reply = (id, data, err) => setTimeout(() => window.dispatchEvent(new MessageEvent('message', {
-      data: err ? { vvh: 'res', id, ok: false, error: err } : { vvh: 'res', id, ok: true, data },
-    })), 0);
+    // 出向通道按**壳**分岔：VS Code 那侧是直接 window message；桌面壳那侧必须走垫片注册的
+    // `listen('vvh-message')`（`index.html`/`doc.html` 里那段真代码），否则我测的是我自己写的形状。
+    const subs = [];
+    const emit = (payload) => {
+      if (s.tauri) { for (const cb of subs) cb({ payload }); return; }
+      window.dispatchEvent(new MessageEvent('message', { data: payload }));
+    };
+    const reply = (id, data, err) => setTimeout(() => emit(
+      err ? { vvh: 'res', id, ok: false, error: err } : { vvh: 'res', id, ok: true, data },
+    ), 0);
     // 落盘名算法照抄宿主：无扩展名补 `.djs`（dispatch 的 copyToSandbox / importLegacyData 分支）
     const withDjs = (n) => (/\.[A-Za-z0-9]+$/.test(n) ? n : `${n}.djs`);
     const siblings = (fs, exclude) => Object.entries(fs)
@@ -66,11 +74,9 @@ async function installFakeHost(page, seed) {
     const sendDoc = (op) => {
       const fs = readFs();
       window.__vvHost.files = fs;
-      window.dispatchEvent(new MessageEvent('message', {
-        data: { vvh: 'doc', op, docName: s.docName, content: fs[s.docName] ?? '', siblings: siblings(fs, s.docName) },
-      }));
+      emit({ vvh: 'doc', op, docName: s.docName, content: fs[s.docName] ?? '', siblings: siblings(fs, s.docName) });
     };
-    window.acquireVsCodeApi = () => ({
+    const api = {
       postMessage: (m) => {
         if (!m || typeof m !== 'object') return;
         if (m.vvh === 'req' && m.id) {
@@ -84,8 +90,26 @@ async function installFakeHost(page, seed) {
             writeFs(fs); window.__vvHost.files = fs;
             return reply(m.id, written);
           }
-          if (m.method === 'getAllBindings') return reply(m.id, {});
+          if (m.method === 'getAllBindings') return reply(m.id, s.bindings || {});
           if (m.method === 'setDocBindings') return reply(m.id, null);
+          // R164 桌面编译通路两颗：假宿主按**同一张文件表**答（真宿主读盘，这里读 localStorage 那张表）。
+          // ⚠ 编译域扩展名这一份是**闸门侧的抄件**（产品那侧的主人＝`shared/verilogDomain.ts`，
+          //   双壳同数由 `tauriMirror` 闸⑩钉）；抄件漂了这颗档会红，⛔ 让它静默少列一颗源。
+          if (m.method === 'listSources') {
+            const fs = readFs();
+            return reply(m.id, { sources: Object.keys(fs).filter((n) => /\.(v|sv|vh)$/i.test(n)).sort() });
+          }
+          if (m.method === 'listDocs') {
+            const fs = readFs();
+            return reply(m.id, { docs: Object.keys(fs).filter((n) => n.endsWith('.djs')).sort() });
+          }
+          if (m.method === 'readSource') {
+            const n = String(args.path || '');
+            hist.reads.push(n);
+            const fs = readFs();
+            if (!(n in fs)) return reply(m.id, null, `[API_NOT_FOUND] 源码不存在: ${n}`);
+            return reply(m.id, { name: n, content: fs[n] });
+          }
           if (m.method === 'getConfig') return reply(m.id, s.config || CFG);
           if (m.method === 'saveExportFile') return reply(m.id, true);
           if (m.method === 'publishProblems') { hist.problems.push(args.items || []); return reply(m.id, null); }
@@ -105,14 +129,24 @@ async function installFakeHost(page, seed) {
             return;
           }
           if (m.op === 'completeBindings') {
-            window.dispatchEvent(new MessageEvent('message', { data: { vvh: 'doc', op: 'bindingsWritten' } }));
+            emit({ vvh: 'doc', op: 'bindingsWritten' });
           }
         }
       },
       getState: () => window.__vvState,
       setState: (v) => { window.__vvState = v; },
-    });
-  }, Object.assign({ config: DEFAULT_CONFIG }, seed));
+    };
+    window.acquireVsCodeApi = () => api;                  // VS Code 那侧：SPA 直接 acquire 这颗
+    if (s.tauri) {
+      // 桌面壳形状：⛔ 把 `api` 直接塞给 SPA，而是让 `index.html`/`doc.html` 里那段**真垫片**跑起来
+      // （出向 `core.invoke('vvh_request', {msg: JSON.stringify(...)})`，入向 `event.listen('vvh-message')`）。
+      // 于是这颗闸门量的是装机那份桥——"两壳同源"里最容易只测一半的那一半。
+      window.__TAURI__ = {
+        core: { invoke: (cmd, a) => { if (cmd === 'vvh_request' && a && a.msg) { try { api.postMessage(JSON.parse(a.msg)); } catch { /* 坏 JSON＝真宿主那句 bad json，闸门里⛔ 有这一形 */ } } return Promise.resolve(); } },
+        event: { listen: (name, cb) => { if (name === 'vvh-message') subs.push(cb); return Promise.resolve(); } },
+      };
+    }
+  }, Object.assign({ config: DEFAULT_CONFIG, docName: '' }, seed));
 }
 
 /** 开 doc 入口并等文档编辑器把画布挂出来（`data-sandbox-sidebar`／`data-sandbox-wrapper` 是 SandboxCanvas 的锚点）。 */
@@ -143,8 +177,11 @@ async function fakeHostReadout(page) {
       lastEdit: h.lastEdit,
       reqs: h.hist.reqs.slice(),
       unknown: h.hist.unknown.slice(),
+      reads: h.hist.reads.slice(),
       edits: h.hist.edits.length,
       problems: h.hist.problems.length,
+      // R164：判据要读的是**上送的问题正文**（颗数只能证明"上过一次"，⛔ 证明上的是哪一句）
+      problemItems: h.hist.problems.reduce((a, b) => a.concat(b), []),
       outputs: h.hist.outputs.length,
       docMessages: h.hist.docMessages.slice(),
     };

@@ -23,6 +23,8 @@ import { useHostCompile, type CompileJob } from './useHostCompile';
 import { settingsStore } from '../store/settingsStore';
 import { buildViewJson } from '../lib/verilog';
 import { getHost, hostFire, type HostConfig } from '../lib/host/host';
+import { srcParam } from '../lib/host/desktop';
+import { compileSourceViaBridge } from '../lib/bridgeCompile';
 import { notifyReady } from '../lib/host/vscodeHost';
 import { exportSVG, exportCircuitJSON, exportNetlistVerilog } from '../lib/exportUtils';
 import { collectToFiles, stripBoundInlineJson, setBindingPolicy } from '../lib/gateSystem';
@@ -119,8 +121,30 @@ export default function CanvasApp() {
     setEntryName(job.entryName || 'circuit');
     setPreviewSub(null);
     setSimPaused(false);
+    // R164（桌面壳那颗 Problems/Output 是 no-op ⇒ 拦单的话会整句蒸发）：编译被绑定拦下时，
+    // 画布那条告示也必须说同一件事。⚠ 只加这一颗出口，Problems 面板那半照旧在（VS Code 壳⛔ 变）。
+    const blocked = (job.bindingErrors || [])[0];
+    if (blocked) flash(t('编译被拦下：') + String(blocked).slice(0, 220));
     void compile(job, cfgRef.current?.compile?.topModule);
-  }, [compile]);
+  }, [compile, flash]);
+
+  // ---- R164 桌面壳自取源编译：URL 带 `?src=` ⇒ 画布自己算闭包 ----
+  // `{vvh:'push',op:'compile'}` 只有 VS Code 的编译面板会发（那颗按钮长在 .v 编辑器标题栏），
+  // 桌面壳⛔ 那颗按钮 ⇒ 独立桌面上"编译 Verilog"从没发生过。引擎与 VS Code 侧是同一颗
+  // （`shared/compileClosure.ts`），fs 换成宿主文件桥两颗 RPC；`?src=` 缺席＝这条支路整条不走，
+  // 所以 VS Code 壳（宿主推单）与浏览器宿主（`#sb`，⛔ 桥）两条码⛔ 受影响。
+  const selfSrc = srcParam();
+  const runSelfCompile = useCallback(async () => {
+    if (!selfSrc) return;
+    try {
+      // 顶层名现拉一次配置：开机那次 getConfig 可能还没回来，⛔ 拿 cfgRef 的 null 当"用户没指定"
+      const cfg = await getHost().then((h) => h.getConfig()).catch(() => cfgRef.current);
+      runCompileJob(await compileSourceViaBridge(selfSrc, cfg));
+    } catch (e) {
+      flash(t('这份源码没能编译：') + String((e as Error)?.message || e).slice(0, 160));
+    }
+  }, [selfSrc, runCompileJob, flash]);
+  useEffect(() => { if (selfSrc) void runSelfCompile(); }, [selfSrc]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- 导出（落盘统一走 host.saveExportFile；取消是正常下落，exportUtils 内已兜）----
   const entryBase = entryName.replace(/\.(v|sv|vh)$/i, '') || 'circuit';
@@ -335,7 +359,11 @@ export default function CanvasApp() {
             <div className="text-sm max-w-[420px] text-center leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
               {compiling
                 ? t('yosys 综合中，稍候画布会自动出现电路。')
-                : t('在 .v 编辑器标题栏点『编译并查看电路』（Ctrl+F5），电路会显示在这里。')}
+                // 那颗「编译并查看电路」长在 VS Code 的 .v 编辑器标题栏——桌面壳⛔ 那颗按钮，
+                // 指过去就是让用户找一颗不存在的东西（R164 现读：桌面空画布上原话就是这么写的）。
+                : (window as any).__TAURI__
+                  ? t('从首页选一份 Verilog 源码（或点左上角『‹ 首页』回去换一份），电路会显示在这里。')
+                  : t('在 .v 编辑器标题栏点『编译并查看电路』（Ctrl+F5），电路会显示在这里。')}
             </div>
           </div>
         )}
@@ -355,6 +383,8 @@ export default function CanvasApp() {
           onToggleWave={() => setWaveOpen((v) => !v)}
           onToggleInputs={() => setInputsOpen((v) => !v)}
           onCopyToSandbox={handleCopyToSandbox}
+          onRecompile={selfSrc ? runSelfCompile : undefined}
+          sourceName={selfSrc ?? undefined}
           onExportSvg={doExportSvg}
           onExportJson={doExportJson}
           onExportNetlist={doExportNetlist}

@@ -1,0 +1,214 @@
+// R164 新增闸门：**桌面壳的编译通路**（选一份 .v ⇒ 出图）在浏览器里用假宿主跑通整条产品路径。
+//
+// 为什么要有这颗：`shared/compileClosure.ts` 把闭包引擎搬成两颗壳共用的主人之后，桌面壳还缺
+// 两颗 fs 原语（`listSources`/`readSource`）与画布那根接线。只补"引擎搬家"看起来像做完了，
+// 而用户那句"选一份 Verilog 看电路"在独立桌面上此前⛔ 发生过一次（PRODUCT_FORM §4#12）。
+// 真机那侧要点 `pnpm app` 才能验（已登记 §6 点验单），但**协议与判断**这两层能在浏览器里真判：
+// `tests/_dochost.cjs` 那颗假宿主按 `dispatch.ts`/`protocol.rs` 的同一条线协议说话，
+// 文件表＝仓里**真夹具**（alu 家族 7 颗源、5 层例化）。测的是 CanvasApp + 引擎 + yosys-wasm 本体。
+//
+//  [1] 首页（app.html）在假宿主下列出那颗 .v 卡（`listSources` 的调用点真把卡铺出来了）
+//  [2] 点卡 ⇒ 地址交接口对（index.html?src=…）⇒ 画布真出图（走 DOM，⛔ 调内部 API）
+//  [3] 闭包**跨文件**读全 7 颗源（reads 集合等式）＋一颗都没落进"宿主不认识的调用"
+//  [4] 屏幕上说得出这张图来自哪颗文件（源名 chip 逐字）
+//  [5] 「重新编译」那颗就地按钮点得响：这一按**重新读了整轮闭包**（宿主侧新增 reads ≥ 文件数），
+//      判据⛔ 停在"画布上还有图"——那叠图可能是上一轮留下的（桌面用户⛔ 刷新/重开应用）
+//  [6] 成对判据：同一批源经**宿主推送**那条老路（pushCompile）出的电路与自取源这条新路**逐颗相等**
+//  [7] 反向臂：绑定表为空 ⇒ 同一条新路⛔ 出图，而那句话**既上送宿主、又上屏画布**（桌面壳的 Problems 是 no-op，⛔ 只剩屏幕那半）
+//  [8] 全程无 pageerror、无 4xx/5xx 资源（唯一豁免＝浏览器隐式 /favicon.ico，豁免条件写在档里）
+const { spawn } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const ROOT = path.resolve(__dirname, '..');
+const PW = require(path.join(ROOT, 'node_modules/playwright-core'));
+const UI = require('./_ui.cjs');
+const DH = require('./_dochost.cjs');
+const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const PORT = 1568;
+const APP_URL = `http://localhost:${PORT}/app.html`;
+const CANVAS_URL = `http://localhost:${PORT}/index.html`;
+try { process.on('exit', () => UI.reapViteByPort(PORT)); } catch { }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const ENTRY = 'examples/alu_top.v';
+/** 真夹具：alu_top → alu_core → {adder → full_adder, multiplier → adder}，alu_top → fsm_controller → counter（5 层、跨文件、同名多实例）。
+ *  `counter` 取**行为级**那颗（test_counter_behavioral.v）：结构级那颗（test_counter.v）自己又例化 `dff`，
+ *  而本仓⛔ 一颗定义 `module dff` 的 .v ⇒ 拿它当叶子会让这颗档多出一格"缺绑定"，那是夹具的债而⛔ 产品的。
+ *  （[7] 那一臂才是要故意缺绑定的地方，缺什么由判据自己点名。） */
+const FIXTURE = {
+  'examples/alu_top.v': 'alu_top.v',
+  'examples/alu_core.v': 'alu_core.v',
+  'examples/fsm_controller.v': 'fsm_controller.v',
+  'examples/multiplier.v': 'multiplier.v',
+  'examples/adder.v': 'adder.v',
+  'examples/full_adder.v': 'full_adder.v',
+  'examples/test_counter_behavioral.v': 'test_counter_behavioral.v',
+};
+const BINDINGS = {
+  alu_core: 'examples/alu_core.v',
+  fsm_controller: 'examples/fsm_controller.v',
+  multiplier: 'examples/multiplier.v',
+  adder: 'examples/adder.v',
+  full_adder: 'examples/full_adder.v',
+  counter: 'examples/test_counter_behavioral.v',
+};
+const rd = (name) => fs.readFileSync(path.join(ROOT, 'test_files', 'examples', name), 'utf8');
+const seedFiles = () => Object.fromEntries(Object.entries(FIXTURE).map(([rel, name]) => [rel, rd(name)]));
+const uniq = (a) => [...new Set(a)].sort();
+
+let pass = 0, fail = 0;
+const ok = (n, d) => { pass++; console.log(`  PASS  ${n}${d ? ' — ' + d : ''}`); };
+const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}`); };
+
+(async () => {
+  let server, browser, fatal = null;
+  const perr = [];
+  const net = [];      // 4xx/5xx 一律记账：那颗"画布没出图"如果根因是 yosys 引擎⛔ 载进来，红名必须说得出这一句
+  try {
+    for (const rel of Object.keys(FIXTURE)) {
+      if (!fs.existsSync(path.join(ROOT, 'test_files', rel))) { fatal = `真夹具缺席：test_files/${rel}（搬动 .v 要同步改这颗档的表）`; break; }
+    }
+    if (!fatal) {
+      server = spawn(process.execPath, [path.join(ROOT, 'node_modules/vite/bin/vite.js'), '--port', String(PORT), '--strictPort'], { windowsHide: true, cwd: ROOT, stdio: 'pipe' });
+      const dl = Date.now() + 40000; while (Date.now() < dl) { try { const r = await fetch(APP_URL); if (r.ok) break; } catch { } await sleep(500); }
+      browser = await PW.chromium.launch({ executablePath: EDGE, headless: true });
+      const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      page.on('pageerror', (e) => perr.push(String(e).slice(0, 180)));
+      page.on('console', (m) => { if (m.type() === 'error') perr.push('[console] ' + (m.text() || '').slice(0, 120) + ' @' + String((m.location() || {}).url || '?').replace(/^https?:\/\/[^/]+/, '').slice(0, 80)); });
+      page.on('response', (r) => { if (r.status() >= 400) net.push(r.status() + ' ' + r.url().replace(/^https?:\/\/[^/]+/, '')); });
+      await DH.installFakeHost(page, { seedId: 'r164' + Date.now(), tauri: true, files: seedFiles(), bindings: BINDINGS });
+
+      // ── [1] 首页把 .v 铺成卡（那颗卡的**身份**由 href 里的源码名决定，⛔ 拿标题文案当身份——
+      //    标题里还跟着那颗「推荐」徽标的文字，比文案就会把自家尺判成产品坏）──
+      await UI.boot(page, APP_URL, { marker: 'a.card' });
+      // 失败时要把"哪半颗没到"一起报出来：桥装没装／垫片走的是哪份／宿主答没答／页面渲染了哪几节（⛔ 让下一轮靠猜）
+      const diag1 = await page.evaluate(() => ({
+        tauri: !!(window).__TAURI__, shim: !!(window).__TAURI__ && String(window.acquireVsCodeApi).indexOf('invoke') >= 0,
+        reqs: (window.__vvHost && window.__vvHost.hist.reqs.slice()) || [], unknown: (window.__vvHost && window.__vvHost.hist.unknown.slice()) || [],
+        secs: [...document.querySelectorAll('h2.sec')].map((n) => n.textContent),
+      }));
+      const hrefWant = `index.html?src=${encodeURIComponent(ENTRY)}`;
+      const cardHref = await page.evaluate((w) => {
+        const a = [...document.querySelectorAll('a.card')].find((x) => String(x.getAttribute('href') || '') === w);
+        return a ? String(a.querySelector('.t')?.textContent || '').trim() : null;
+      }, hrefWant);
+      cardHref
+        ? ok('[1] 首页列出工程源码卡（身份＝href 带那颗根相对名）', `${hrefWant} → ${cardHref}`)
+        : bad('[1] 首页没把 .v 铺成卡', JSON.stringify({ hrefWant, diag: diag1 }).slice(0, 460));
+
+      // ── [2] 点那颗卡：交接口对，且画布真出图 ──
+      await page.evaluate((w) => {
+        const a = [...document.querySelectorAll('a.card')].find((x) => String(x.getAttribute('href') || '') === w);
+        if (a) a.click();
+      }, hrefWant);
+      try {
+        // 挂载标记⛔ 用 `[data-canvas-toolbar]`：那颗工具条只在有电路时渲染（CanvasApp 的 `hasCircuit`），
+        // 拿它当"画布挂出来了"就会把"还没出图"读成"没挂载"。用桌面壳那颗回首页角标（HomeLink，只认 `a[href="app.html"]`）。
+        await page.waitForFunction((sel) => !!document.querySelector(sel), 'a[href="app.html"]', { timeout: 30000 });
+      } catch (e) {
+        // 报出"点完之后屏幕在哪"——停在 app.html＝那颗 click 没导航；到了 index.html 而⛔ 工具条＝挂载炸
+        const where = await page.evaluate(() => ({ href: location.href, root: ((document.querySelector('#root') || {}).textContent || '').slice(0, 160), cards: document.querySelectorAll('a.card').length }));
+        bad('[2a] 点了卡而画布没挂出来', JSON.stringify(where).slice(0, 320));
+        throw e;
+      }
+      const landed = String(await page.evaluate(() => location.href));
+      (/index\.html\?src=examples%2Falu_top\.v$/i.test(landed) || /index\.html\?src=examples\/alu_top\.v$/i.test(landed))
+        ? ok('[2a] 点卡后地址交接口对（?src= 带根相对名）', landed.split('/').pop())
+        : bad('[2a] 点卡没把源码名交给画布', landed);
+      const c1 = await UI.waitCompiled(page, { minCells: 1 });
+      c1.status === 'compiled'
+        ? ok('[2b] 桌面自取源这条路出图了（此前⛔ 发生过一次）', `器件 ${c1.cells} 颗`)
+        : bad('[2b] 选了源码而画布没出图', JSON.stringify(c1));
+
+      // ── [3][4] 读的是**假宿主发出去的字节**：闭包跨文件读了哪几颗 ──
+      const ro1 = await DH.fakeHostReadout(page);
+      const wantReads = uniq(Object.keys(FIXTURE));
+      const gotReads = uniq(ro1.reads);
+      (JSON.stringify(gotReads) === JSON.stringify(wantReads))
+        ? ok('[3a] 闭包把 5 层依赖全读齐（跨文件、同名多实例只读一次）', `${gotReads.length} 颗`)
+        : bad('[3a] 闭包读的文件集与预期不符', `want=${wantReads.join(',')} got=${gotReads.join(',')}`);
+      const strays = ro1.unknown.filter((m) => m === 'listSources' || m === 'readSource');
+      strays.length === 0
+        ? ok('[3b] 两颗新原语宿主都认得（⛔ 一条落进"不认识的调用"）', `reqs ${ro1.reqs.length} 次`)
+        : bad('[3b] 新原语有一颗没人实现', JSON.stringify(strays) + ' / unknown=' + JSON.stringify(ro1.unknown));
+      (ro1.problemItems.length === 0 && ro1.problems >= 0)
+        ? ok('[3c] 绑定全解到 ⇒ 编译⛔ 被拦（Problems 一条没上）', `problems ${ro1.problemItems.length} 条`)
+        : bad('[3c] 全绑定的夹具却被拦下', JSON.stringify(ro1.problemItems).slice(0, 240));
+      const chip = await page.evaluate(() => (document.querySelector('[data-testid="source-name"]') || {}).textContent || '');
+      chip.trim() === ENTRY
+        ? ok('[4] 屏幕上说得出这张图来自哪颗文件', chip.trim())
+        : bad('[4] 源名 chip 没上屏或字不对', JSON.stringify(chip));
+
+      // ── [5] 就地「重新编译」：桌面壳⛔ 有宿主推单，这颗按钮是用户改完源码的唯一重编入口 ──
+      let c2 = { status: 'no-button', cells: -1 };
+      const hasBtn = await page.evaluate(() => !!document.querySelector('[data-testid="source-recompile"]'));
+      if (!hasBtn) bad('[5] 桌面支路没给就地重编按钮（只能刷新/重开＝把程序的活推给用户）', '按钮缺席');
+      else {
+        // ⚠ 判据⛔ 停在"画布上还有图"：那一叠图是上一轮留下的，按下去什么都没发生也照样绿（名册 480 那一族）。
+        // 钉的是**这一按真的重新读了一遍**：宿主侧 reads 至少再多出闭包那一轮的文件数。
+        const before = ro1.reads.length;
+        await page.click('[data-testid="source-recompile"]');
+        let rounds = -1;
+        for (let i = 0; i < 60; i++) {
+          const r = await DH.fakeHostReadout(page);
+          rounds = r.reads.length - before;
+          if (rounds >= Object.keys(FIXTURE).length) break;
+          await sleep(500);
+        }
+        c2 = await UI.waitCompiled(page, { minCells: 1 });
+        const ro2 = await DH.fakeHostReadout(page);
+        (rounds >= Object.keys(FIXTURE).length && c2.status === 'compiled' && ro2.reads.length > before)
+          ? ok('[5] 「重新编译」点得响：这一按重新读了整轮闭包并仍出图', `新增 reads ${rounds} 颗 / 器件 ${c2.cells} 颗`)
+          : bad('[5] 按了重新编译而宿主那边没多出新一轮读', JSON.stringify({ rounds, reads: ro2.reads.length, before, status: c2.status, cells: c2.cells }));
+      }
+
+      // ── [6] 成对判据：同一批源，老那条"宿主推单"的路与新路逐颗相等 ──
+      const pushed = { files: Object.entries(FIXTURE).map(([rel, name]) => ({ name: rel, content: rd(name) })), topModule: 'alu_top', entryName: ENTRY };
+      await UI.pushCompile(page, pushed);
+      const c3 = await UI.waitCompiled(page, { minCells: 1 });
+      (c3.status === 'compiled' && c3.cells === c2.cells)
+        ? ok('[6] 两条入口给的电路逐颗相等（新路⛔ 少带一颗文件/一段正文）', `两条都是 ${c3.cells} 颗`)
+        : bad('[6] 自取源那条路与宿主推单那条路出的图不等', JSON.stringify({ self: c2.cells, push: c3.cells, pushStatus: c3.status }));
+
+      // ── [7] 反向臂：绑定表空 ⇒ 同一条新路必须拦下并说清缺哪颗 ──
+      const page2 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      page2.on('pageerror', (e) => perr.push('[p2] ' + String(e).slice(0, 180)));
+      page2.on('console', (m) => { if (m.type() === 'error') perr.push('[p2 console] ' + (m.text() || '').slice(0, 120) + ' @' + String((m.location() || {}).url || '?').replace(/^https?:\/\/[^/]+/, '').slice(0, 80)); });
+      page2.on('response', (r) => { if (r.status() >= 400) net.push('p2 ' + r.status() + ' ' + r.url().replace(/^https?:\/\/[^/]+/, '')); });
+      await DH.installFakeHost(page2, {
+        seedId: 'r164neg' + Date.now(),
+        tauri: true,
+        files: { 'examples/top_neg.v': rd('test_top.v') },       // 例化了 sub_module，而这张表里没录
+        bindings: {},
+      });
+      await page2.goto(`${CANVAS_URL}?src=examples%2Ftop_neg.v`, { waitUntil: 'domcontentloaded' });
+      await page2.waitForFunction((sel) => !!document.querySelector(sel), 'a[href="app.html"]', { timeout: 30000 });
+      const neg = await UI.waitCompiled(page2, { minCells: 1, tries: 12, napMs: 500 });
+      const roNeg = await DH.fakeHostReadout(page2);
+      const first = (roNeg.problemItems[0] || {}).message || '';
+      // 桌面壳那颗 publishProblems 是 no-op（Rust 侧没 workbench 接管）⇒ 拦单的话**只**活在画布告示上。
+      // 两样都要：宿主收到过这句（上送形状对）＋屏幕上同一句看得见（用户⛔ 被留在"为什么没图"里）。
+      (neg.cells === 0 && /BINDING_MISSING/.test(first) && /sub_module/.test(first) && /BINDING_MISSING/.test(neg.notice || ''))
+        ? ok('[7] 未录入绑定 ⇒ 新路同老路一样拦下（画布清台 + 那句话同时上送与上屏）', `${first.slice(0, 60)} / 屏上：${String(neg.notice).slice(0, 60)}`)
+        : bad('[7] 缺绑定的夹具没被拦下，或那句话没上屏', JSON.stringify({ cells: neg.cells, notice: String(neg.notice).slice(0, 120), items: roNeg.problemItems.length, first: first.slice(0, 100) }));
+
+      // 豁免（自带声明的硬规则）：浏览器**隐式**去要 /favicon.ico，dev 服务器上没那颗文件＝404。
+      // 桌面壳的窗口图标由 `src-tauri/icons` 定，与这条页面请求无关 ⇒ 只免这一形，其余 4xx/error 照旧红。
+      const isImplicitFavicon = (s) => /404[\s\S]*@\/favicon\.ico/.test(s);
+      const realErr = perr.filter((s) => !isImplicitFavicon(s));
+      const exempt = perr.length - realErr.length;
+      realErr.length === 0 && net.length === 0
+        ? ok('[8] 全程无 pageerror、无 4xx/5xx 资源', `真错 0 条（豁免隐式 favicon 请求 ${exempt} 条）`)
+        : bad('[8] 屏幕之外还有东西坏了', JSON.stringify({ perr: realErr.slice(0, 4), http: net.slice(0, 6) }).slice(0, 460));
+    }
+  } catch (e) {
+    // 炸也要把屏幕上当前的话带回来：⛔ 只报"闸门自身炸"（那一族＝红名对了、归责错了）
+    bad('[运行] 闸门自身炸', String(e).slice(0, 200) + ' | pageerror=' + JSON.stringify(perr).slice(0, 320) + ' | http=' + JSON.stringify(net).slice(0, 240));
+  } finally {
+    try { if (browser) await browser.close(); } catch { }
+    try { if (server) server.kill(); } catch { }
+  }
+  if (fatal) bad('[前提] ' + fatal);
+  console.log(`\n== r164-desktop-compile: PASS ${pass} / FAIL ${fail} ==`);
+  process.exit(fail ? 1 : 0);
+})();

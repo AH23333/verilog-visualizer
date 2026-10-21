@@ -4,6 +4,38 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Verilog Visualizer · 启动 Start</title>
+    <!-- Tauri 垫片：与 index.html／doc.html 同款（⚠ 这颗入口此前**没有**它）。
+         为什么必须补：首页那两节工程卡（`listDocs`／R164 的 `listSources`）走的是同一条 vvh RPC 线，
+         而 `Home.tsx` 的桥探测读 `window.acquireVsCodeApi`——app.html ⛔ 垫片 ⇒ 桌面壳里那颗探测
+         永远拿不到桥 ⇒ 4 秒超时后只剩两张静态卡，"工程文档／Verilog 工程"整节从不出现（R164 现读，
+         闸门 [1] 抓到；R162 那批的 §6 真机点验一直⛔ 跑，所以这条从没上过屏）。
+         ⚠ 这里⛔ 收成一份共享脚本：webview 侧 CSP 只认带 nonce 的内联脚本（R137 那批验过），
+         三个入口各留一份是**有意的**，同不同源由 `tauriMirror` 闸②逐字钉（入口名册含本文件）。 -->
+    <script>
+      (function () {
+        function init() {
+          if (location.hash.indexOf('sb') >= 0) return;   // #sb 独立模式（见 index.html 同款注释）
+          var tauri = window.__TAURI__;
+          if (!tauri || !tauri.core || !tauri.event) { setTimeout(init, 50); return; }
+          var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var cls = dark ? 'vscode-dark' : 'vscode-light';
+          document.documentElement.classList.add(cls);
+          document.body.classList.add(cls);
+          window.acquireVsCodeApi = function () {
+            return {
+              postMessage: function (msg) { tauri.core.invoke('vvh_request', { msg: JSON.stringify(msg) }); },
+              getState: function () { return {}; },
+              setState: function () {},
+            };
+          };
+          tauri.event.listen('vvh-message', function (e) {
+            window.dispatchEvent(new MessageEvent('message', { data: e.payload }));
+          });
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+        else init();
+      })();
+    </script>
     <style>
       :root { color-scheme: light dark; --bg: #1e1e1e; --fg: #ddd; --card: #262626; --line: #3a3a3a; --muted: #8a8a8a; --accent: #4b8cff; }
       @media (prefers-color-scheme: light) { :root { --bg: #fafafa; --fg: #1e1e1e; --card: #ffffff; --line: #ddd; --muted: #666; } }

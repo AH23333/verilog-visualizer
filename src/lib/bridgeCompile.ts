@@ -1,0 +1,32 @@
+/**
+ * 宿主文件桥 → 编译闭包引擎的接线（R164 桌面壳编译通路）。
+ *
+ * 为什么画布要自己算闭包：`shared/compileClosure.ts` 那颗引擎已经是两颗壳共用的主人，
+ * 而桌面壳⛔ 有 VS Code 编辑器标题栏的「编译并查看电路」按钮去推 `{vvh:'push',op:'compile'}`
+ * ⇒ 独立桌面上"编译 Verilog"这件事从没发生过。补法⛔ 是在 Rust 里再写一遍闭包/绑定/`.djs` 转换
+ * （第三份实现＝"两壳同源只覆盖一半"那一族），而是把引擎的 fs 与 i18n 接到画布已有的通道上：
+ * `readText`＝`readSource` RPC，`bindingsFor`＝既有 `getAllBindings`，`t`＝前端字典。
+ *
+ * 于是 VS Code 壳照旧由宿主算好推单（那条路有 watch、有 Problems 锚点，⛔ 动），
+ * 桌面壳走这颗文件；两边吃的是**同一份**判断，差别只在 fs 由谁递。
+ */
+import { buildClosure, type ClosureDeps, type CompileJob } from '../../shared/compileClosure';
+import { baseName, stripVerilogExt } from '../../shared/verilogDomain';
+import { t } from '../i18n';
+import { bridgeReadSource } from './host/desktop';
+import { getHost, type HostConfig } from './host/host';
+
+/**
+ * 以 `srcRel`（根相对源码名）为入口算出编译单。
+ * 绑定的权威语义、`.djs` 部件转换、诊断锚点都在引擎里，这里只负责把宿主能力递进去。
+ */
+export async function compileSourceViaBridge(srcRel: string, cfg?: HostConfig | null): Promise<CompileJob> {
+  const deps: ClosureDeps = {
+    readText: async (rel) => (await bridgeReadSource(rel)).content,
+    bindingsFor: async (doc) => (await getHost()).getAllBindings(doc),
+    topModuleFromConfig: cfg?.compile?.topModule || undefined,
+    entryBase: stripVerilogExt(baseName(srcRel)),
+    t,
+  };
+  return buildClosure(srcRel, deps);
+}

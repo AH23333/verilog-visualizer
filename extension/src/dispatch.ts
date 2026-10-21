@@ -11,6 +11,7 @@ import type { FsLike } from './projectStore';
 import { getAllBindings, setDocBindings, ensureDirsMeta, setBindingInDir } from './sandboxFiles';
 import { executeTool, getTool, registerTool, ToolError, type ToolSchema } from './toolRegistry';
 import { uniqueName } from './naming';
+import { findVerilogUris, rootRel, isBindingTargetValue, SOURCE_READ_CAP_BYTES } from './verilogDomain';
 import { runAgent, setAgentConfig, type AgentConfig, type AgentBackend } from './agentRuntime';
 
 /** Problems 面板接管：webview 编译后经 publishProblems 落到这里。
@@ -130,6 +131,7 @@ export const RPC_METHODS = [
   'importLegacyData', 'getAllBindings', 'setDocBindings', 'jumpToSource',
   'agentConfig', 'agentRun',
   'listDocs', 'openDoc', 'newDoc',
+  'listSources', 'readSource',
 ] as const;
 export type RpcMethod = typeof RPC_METHODS[number];
 
@@ -372,6 +374,36 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       return { opened: [...segs, finalName].join('/') };
     }
 
+    // R164 桌面编译通路的第二对（第一对＝listDocs/openDoc/newDoc 那颗文档桥）。
+    // 为什么画布要自己拿源码：闭包引擎已搬进 `shared/compileClosure.ts`（两颗壳同一份判断），
+    // 而桌面壳⛔ 有 Yosys 面板那颗"编译并查看"按钮可推 `{vvh:'push',op:'compile'}`——
+    // 现读证据：`src-tauri/` 里 grep `compile` 只有配置键 ⇒ 独立桌面上"编译 Verilog"从没发生过。
+    // 引擎在页面里跑（yosys-wasm 本来就在页面），宿主只欠两颗 fs 原语。⛔ 在 Rust 再写一遍闭包。
+    case 'listSources': {
+      const root = projectRoot(context);
+      const uris = await findVerilogUris();                       // 域界那颗主人（.v/.sv/.vh），⛔ 这里再列扩展名
+      return { sources: uris.map((u) => rootRel(root, u)).sort((a, b) => a.localeCompare(b)) };
+    }
+    case 'readSource': {
+      const root = projectRoot(context);
+      const rel = sanitizeRelName(String((args as any).path || ''), '');
+      if (!rel) throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] readSource 缺 path', '', 'args.path＝根相对源码名，如 "examples/alu_top.v"');
+      // 域界＝编译域 ∪ 部件（闭包顺着绑定值还要读 `.djs`/`.gate`）。⛔ 当成"工程内任意文件"的读通道。
+      if (!isBindingTargetValue(rel)) {
+        throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] readSource 收到 ${rel}：不在编译域（.v/.sv/.vh）或部件（.djs/.gate）里`, '', '只读电路语言的源文件');
+      }
+      const uri = vscode.Uri.joinPath(root, ...rel.split('/'));
+      let size = 0;
+      try { size = (await then(vscode.workspace.fs.stat(uri))).size; }
+      catch { throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] 源码不存在: ${rel}`, '', '文件可能在上一轮请求后被改名或删掉；重新选一次源'); }
+      // 帽：正文当 JSON 字符串进 webview，一顶大档会冻住画布而画布报不出原因（数字与 Rust 同一颗，闸⑩钉）
+      if (size > SOURCE_READ_CAP_BYTES) {
+        throw new ToolError('TOO_LARGE', `[API_TOO_LARGE] ${rel} 有 ${size} 字节，超过宿主文件桥上限 ${SOURCE_READ_CAP_BYTES} 字节`, '', '这颗大概⛔ 是电路源码；确认是不是指错了文件');
+      }
+      const bytes = await then(vscode.workspace.fs.readFile(uri));
+      return { name: rel, content: new TextDecoder().decode(bytes) };
+    }
+
     // 画布双击器件 → 跳回源码行（旧 UI 的"点画布找代码"反向通道）
     case 'jumpToSource': {
       const uri = vscode.Uri.joinPath(projectRoot(context), String(args.file || ''));
@@ -532,6 +564,15 @@ const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema }> = {
   listDocs: { title: '列工程 .djs 文档', schema: { type: 'object', properties: {} } },
   openDoc: { title: '打开一份 .djs（桌面壳文件桥）', schema: { type: 'object', properties: { path: { type: 'string', description: '根相对 .djs 路径' } }, required: ['path'] } },
   newDoc: { title: '新建一份 .djs 并打开（桌面壳文件桥）', schema: { type: 'object', properties: { name: { type: 'string', description: '根相对档名，缺扩展名自动补 .djs' } }, required: ['name'] } },
+  listSources: { title: '列工程 Verilog 源码', schema: { type: 'object', properties: {} } },
+  readSource: {
+    title: '读一份源码正文（桌面编译通路）',
+    schema: {
+      type: 'object',
+      properties: { path: { type: 'string', description: '根相对路径；射程＝编译域 .v/.sv/.vh ∪ 部件 .djs/.gate，单颗有字节帽' } },
+      required: ['path'],
+    },
+  },
   agentRun: {
 
     title: '跑一轮 agent',

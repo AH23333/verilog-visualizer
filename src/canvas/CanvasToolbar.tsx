@@ -4,7 +4,7 @@
 // 样式照旧全部走 CSS 变量（与旧 TabBar leftSlot 同一套令牌）。
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
-import { Play, Pause, StepForward, AudioWaveform, SlidersHorizontal, Copy, Download, ChevronDown } from 'lucide-react';
+import { Play, Pause, StepForward, AudioWaveform, SlidersHorizontal, Copy, Download, ChevronDown, RefreshCw } from 'lucide-react';
 
 const MIN_SPEED_MS = 5, MAX_SPEED_MS = 200;
 
@@ -23,12 +23,17 @@ interface Props {
   onExportSvg: () => void;
   onExportJson: () => void;
   onExportNetlist: () => void;
+  /** R164 桌面壳自取源那一支才给（宿主⛔ 推 compile 的壳里，重编只能由画布发起）；不给＝这颗按钮不出现 */
+  onRecompile?: () => void;
+  /** 正在编译哪份源码（上屏给用户确认"这张图来自哪颗文件"） */
+  sourceName?: string;
 }
 
 export default function CanvasToolbar({
   simPaused, speedMs, debugTick, onTogglePause, onStepOnce, onSpeedChange,
   waveOpen, inputsOpen, onToggleWave, onToggleInputs,
   onCopyToSandbox, onExportSvg, onExportJson, onExportNetlist,
+  onRecompile, sourceName,
 }: Props) {
   const [exportOpen, setExportOpen] = useState(false);
   const exportBoxRef = useRef<HTMLDivElement>(null);
@@ -54,6 +59,36 @@ export default function CanvasToolbar({
       }}
       data-canvas-toolbar=""
     >
+      {/* R164：桌面壳里画布是自取源的（?src= 那份 .v），改完源码只能由画布重新读一遍——
+          ⛔ 让用户"刷新窗口/重开应用"（那是把程序的活推给用户做），就地给一颗按钮。 */}
+      {onRecompile && (
+        <>
+          <button
+            onClick={onRecompile}
+            data-testid="source-recompile"
+            title={t('重新读取并编译这份源码（在别的编辑器里改完就按这颗）')}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 5,
+              padding: '4px 10px', border: '1px solid var(--accent)',
+              borderRadius: 'var(--radius-sm)', cursor: 'pointer',
+              background: 'var(--vscode-button-background, var(--accent))',
+              color: 'var(--vscode-button-foreground, #fff)',
+              fontSize: 'var(--fs-sm)', fontWeight: 600,
+            }}
+          ><RefreshCw size={13} /> {t('重新编译')}</button>
+          {sourceName && (
+            <span
+              data-testid="source-name"
+              title={sourceName}
+              style={{
+                maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                fontSize: 'var(--fs-xs)', color: 'var(--text-secondary)',
+              }}
+            >{sourceName}</span>
+          )}
+          <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
+        </>
+      )}
       {/* R103：运行/暂停合并——运行时显示「暂停」，暂停时显示「继续/运行」，单态按钮 */}
       <button
         onClick={onTogglePause}
