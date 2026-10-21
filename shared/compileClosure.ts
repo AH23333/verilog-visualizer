@@ -1,0 +1,161 @@
+// ============================================================================
+// 编译依赖闭包引擎（R164 从 `extension/src/compilePanel.ts` 逐字搬出）——**两颗壳共用的一颗主人**。
+//
+// 为什么必须搬出来（产品口径，不是审美）：这张闭包是"写 Verilog → 看到电路"这条主路径的发动机，
+// 而它原先住在扩展宿主里 ⇒ **桌面壳（Tauri）拿不到它**。桌面壳的 `index.html` 画布至今只能等
+// `{vvh:'push',op:'compile'}`，而那颗推送只有 VS Code 的编译面板会发（现读：`src-tauri/` 里
+// grep `compile` 只有配置键一处）⇒ 独立桌面上"编译 Verilog"这件事⛔ 发生过。
+// 若在 Rust 里再写一遍闭包/绑定/`.djs` 转换＝第三份实现，正是本项目反复登记的"两壳同源只覆盖一半"那一族。
+//
+// 所以：判断逻辑在这颗文件里只有一份；**每颗壳接自己的 fs 与 i18n**（`ClosureDeps`），
+// 域界/解析器/`.djs→Verilog` 转换器同吃 `shared/` 的兄弟模块。⛔ 在这里依赖 vscode/node API。
+//
+// 语义正本（逐条对应下面代码，勿在此另立规矩）：
+//  · R152 用户裁决「绑定即权威」：**所有被例化的模块都必须显式绑定**，⛔ 同名自动兜底；
+//    录了 ⇒ 按表取（缺失/不含该模块 ⇒ `bindingErrors`）；没录 ⇒ `bindingErrors`（编译拦下）。
+//  · R145 多层精控：`宿主文档::实例名` 前缀键只约束那一层，回落裸键。
+//  · R160 问题H：绑定值**引用到**的文件即便解析失败也记进 `bindingRefs`——否则闭包收缩，
+//    用户修好那颗文件也等不来自动重编译＝错误永远挂账直到手动 F5。
+//  · 每层按其**文档所在目录**的绑定链解析（`bindingsFor`）：跨目录部件各用各层的表。
+// ============================================================================
+import { parseVerilogModules, parseVerilogInstances, parseVerilogInstancesWithLines } from './verilogParseLite';
+import { djsToVerilog } from './djsVerilog';
+import { isVerilogPath, stripVerilogExt } from './verilogDomain';
+
+/** 推给画布的编译单：files 全量给（yosys 要看依赖闭包），topModule 定根 */
+export interface CompileJob {
+  files: Array<{ name: string; content: string }>;
+  topModule: string;
+  entryName: string;
+  /** R152：绑定解析失败清单（未录入 / 录入的文件缺失或不含该模块 / `.djs` 部件转换失败）——编译拦下并红字告知 */
+  bindingErrors?: string[];
+  /** 诊断锚点（与 bindingErrors **逐条等长平行**）：缺失绑定的部件在宿主源文件里的 1-based 行号
+   *  ——报错要落在出事的地方（用户裁决）。给不出行＝缺条目。 */
+  bindingAnchors?: Array<{ file: string; line: number | null }>;
+  /** R160（问题H）：绑定值引用到的文件（含解析失败的）——自动重编译的"在射程内"判定吃它。 */
+  bindingRefs?: string[];
+}
+
+/** 宿主接进来的四件事：读文件、查该层绑定表、顶层名覆盖、上屏文案的字典。 */
+export interface ClosureDeps {
+  /** 读工程内相对名的正文；读不到＝抛（引擎折成 bindingErrors，⛔ 静默跳过一颗引用） */
+  readText(rel: string): Promise<string>;
+  /** 那颗文档所在目录链合并后的绑定表（近层覆盖；目录级语义见 `sandboxFiles.bindingsForFile`） */
+  bindingsFor(ownerRel: string): Promise<Record<string, string>>;
+  /** `verilogViz.compile.topModule`：用户显式指定的顶层（无则按入口第一颗 module／入口名兜底） */
+  topModuleFromConfig?: string;
+  /** 入口文件去域扩展名后的兜底顶层名（扩展壳＝`stripVerilogExt(basename(entry))`） */
+  entryBase: string;
+  /** 各自 i18n 字典（中文原文即键）；两颗壳各有一份，⛔ 在这里 import 某一侧的 i18n */
+  t(key: string, params?: Record<string, string | number>): string;
+}
+
+/** `a/./b`、`a/../b`、反斜杠 → 干净的 '/' 分隔相对名（⛔ 靠 path/vscode Uri，桌面壳也要能用）。 */
+export function normalizeRel(p: string): string {
+  const out: string[] = [];
+  for (const seg of String(p || '').replace(/\\/g, '/').split('/')) {
+    if (!seg || seg === '.') continue;
+    if (seg === '..') { if (out.length && out[out.length - 1] !== '..') out.pop(); else out.push('..'); continue; }
+    out.push(seg);
+  }
+  return out.join('/');
+}
+
+/**
+ * 从入口文件出发做依赖闭包：例化了谁就把谁的**定义文件**拉进来，直到闭包（环守卫＝visited 集）。
+ * 真实文件与 `.djs` 合成文件在同一个队列里同构处理（都带 name/content/ownerRel）。
+ */
+export async function buildClosure(entryRel: string, deps: ClosureDeps): Promise<CompileJob> {
+  const { readText, bindingsFor, t } = deps;
+  const entry = normalizeRel(entryRel);
+  const bindingErrors: string[] = [];
+  const files = new Map<string, { name: string; content: string }>();
+  const seen = new Set<string>();                       // 真实文件与合成文件（名）统一去重
+  const synthSeen = new Set<string>();
+  const bindCache = new Map<string, Record<string, string>>();
+  const anchors: Array<{ file: string; line: number | null }> = [];   // 与 bindingErrors 逐条平行
+  const bindingRefs = new Set<string>();                // R160：引用即记账（解析失败也记）
+  const bindingsForCached = async (ownerRel: string): Promise<Record<string, string>> => {
+    const dir = ownerRel.includes('/') ? ownerRel.slice(0, ownerRel.lastIndexOf('/')) : '';
+    if (!bindCache.has(dir)) bindCache.set(dir, await bindingsFor(dir ? `${dir}/_` : '_'));
+    return bindCache.get(dir)!;
+  };
+
+  const queue: Array<{ name: string; content: string; ownerRel: string }> = [{ name: entry, content: '', ownerRel: entry }];
+  seen.add(entry.toLowerCase());
+  let entryText = '';
+  while (queue.length) {
+    const item = queue.shift()!;
+    let content = item.content;
+    if (!content) {
+      try { content = await readText(item.name); } catch { continue; }
+    }
+    files.set(item.name.toLowerCase(), { name: item.name, content });
+    if (!entryText) entryText = content;
+    const ovs = await bindingsForCached(item.ownerRel);
+    // 实例行锚点：每错误条目都要有对应锚（⛔ 平行数组断位）——文件级错误也给真实行，点击落例化处
+    const instLine = new Map(parseVerilogInstancesWithLines(content).map((r) => [r.name, r.line]));
+    const anchorOf = (name: string): { file: string; line: number | null } =>
+      ({ file: item.name, line: instLine.get(name) ?? null });
+    for (const inst of parseVerilogInstances(content)) {
+      // R145 多层精控：`宿主文档::实例名` 前缀键只约束那一层；无命中回落裸键。⛔ 无同名兜底。
+      const ov = ovs[`${item.name}::${inst}`] ?? ovs[`${item.ownerRel}::${inst}`] ?? ovs[inst];
+      if (!ov) {
+        bindingErrors.push(t('[BINDING_MISSING] 模块「{inst}」（在 {file}）未录入绑定配置：右键「写全绑定配置」或用「部件绑定」弹窗录制', { inst, file: item.name }));
+        anchors.push(anchorOf(inst));
+        continue;
+      }
+      if (isVerilogPath(ov)) {
+        const defRel = normalizeRel(ov);
+        bindingRefs.add(defRel.toLowerCase());
+        let defText = '';
+        let defMods: string[] = [];
+        try {
+          defText = await readText(defRel);
+          defMods = parseVerilogModules(defText);
+        } catch {
+          bindingErrors.push(t('[BINDING_UNRESOLVED_RECORD] 模块「{inst}」按记录取「{ov}」，但文件不存在（recorded → {ov}）', { inst, ov }));
+          anchors.push(anchorOf(inst));
+          continue;
+        }
+        if (!defMods.includes(inst)) {
+          bindingErrors.push(t('[BINDING_UNRESOLVED_RECORD] 模块「{inst}」按记录取「{ov}」，但该文件里没有它（recorded → {ov}；该文件内定义的是：{defs}{more}）', { inst, ov, defs: defMods.slice(0, 4).join('、') || t('无'), more: defMods.length > 4 ? '…' : '' }));
+          anchors.push(anchorOf(inst));
+          continue;
+        }
+        const key = defRel.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        queue.push({ name: defRel, content: '', ownerRel: defRel });
+        void defText;                                     // 正文下一轮由队列自己读（此处只判"含不含那颗 module"）
+      } else if (/\.(djs|gate)$/i.test(ov)) {
+        // M2：`.djs/.gate` 部件 → 转 Verilog module 注入闭包；子部件按部件所在目录递归。
+        bindingRefs.add(normalizeRel(ov).toLowerCase());
+        const partRel = normalizeRel(ov);
+        const genName = partRel.replace(/\.(djs|gate)$/i, '') + `.${inst}.v`;
+        if (synthSeen.has(genName.toLowerCase())) continue;
+        synthSeen.add(genName.toLowerCase());
+        let cells: unknown;
+        try {
+          cells = (JSON.parse(await readText(partRel)) || {}).cells;
+        } catch {
+          bindingErrors.push(t('[UNRESOLVED_REF] 模块「{inst}」按记录取部件「{ov}」，但文件不存在或不是合法电路 json（recorded → {ov}）', { inst, ov }));
+          anchors.push(anchorOf(inst));
+          continue;
+        }
+        const conv = djsToVerilog(cells as never, inst);
+        if (conv.errors.length) { bindingErrors.push(...conv.errors.map((e) => `（${ov}）${e}`)); anchors.push(...conv.errors.map(() => anchorOf(inst))); continue; }
+        queue.push({ name: genName, content: conv.verilog, ownerRel: partRel });
+      } else {
+        bindingErrors.push(t('[SCHEMA_INVALID] 模块「{inst}」绑定为「{ov}」：不支持的绑定目标（只认编译域 .v/.sv/.vh 定义或 .djs/.gate 部件）', { inst, ov }));
+        anchors.push(anchorOf(inst));
+      }
+    }
+  }
+  const topModule = deps.topModuleFromConfig || parseVerilogModules(entryText)[0] || stripVerilogExt(deps.entryBase);
+  return {
+    files: [...files.values()], topModule, entryName: entry,
+    ...(bindingErrors.length ? { bindingErrors, bindingAnchors: anchors } : {}),
+    bindingRefs: [...bindingRefs],
+  };
+}

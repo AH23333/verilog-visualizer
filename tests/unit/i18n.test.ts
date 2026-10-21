@@ -56,6 +56,17 @@ function collectTLiterals(rootDir: string): Map<string, string[]> {
   return found;
 }
 
+/**
+ * 双吃目录（R164）：`shared/` 里的代码**两颗壳都跑**（编译闭包引擎既被扩展宿主用、也被桌面壳 webview 用），
+ * ⇒ 它里面的 `t('…')` 使用点必须同时算进两颗字典的账。
+ * ⚠ ⛔ 把 `shared/` 从扫描里漏掉：那会把引擎文案判成"表里有、没人用"的孤儿键（本闸第一次跑就是这么红的）。
+ */
+function collectTLiteralsAll(dirs: string[]): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const d of dirs) for (const [k, v] of collectTLiterals(d)) out.set(k, (out.get(k) || []).concat(v));
+  return out;
+}
+
 describe('i18n 内核：locale 归一（I18N_DESIGN §一）', () => {
   it('zh 系归 zh-CN；en*/ja/未知归 en；两侧同一把尺', () => {
     for (const norm of [normalizeLocale, extNormalize]) {
@@ -122,7 +133,7 @@ describe('i18n 内核：t() 插值与缺译回落', () => {
 
 describe('i18n 完备性闸：源码 t(…) 字面量 ↔ 英文表双向对齐', () => {
   it('前端：每个使用点都有英文项；英文表无孤儿键', () => {
-    const used = collectTLiterals(join(REPO, 'src'));
+    const used = collectTLiteralsAll([join(REPO, 'src'), join(REPO, 'shared')]);
     const missing = [...used.keys()].filter((k) => !(k in WEB_EN));
     expect(missing, `缺英文项（按 I18N_DESIGN §二必须补进 src/i18n/en.ts）：\n${missing.map((k) => `  ${k}  ← ${used.get(k)!.join(', ')}`).join('\n')}`).toEqual([]);
     const vocabMissing = [...SHARED_VOCAB].filter((k) => !(k in WEB_EN));
@@ -157,7 +168,7 @@ describe('i18n 完备性闸：源码 t(…) 字面量 ↔ 英文表双向对齐'
     const missing = [...meta].filter((k) => !(k in EXT_EN));
     expect(missing, `注册表元数据缺英文项（I18N_DESIGN §二 B 方案：数据存中文、渲染层 t(动态)）：\n${missing.join('\n')}`).toEqual([]);
     // 字面量使用点（t('…') 直译）照旧双向
-    const usedLit = collectTLiterals(join(REPO, 'extension', 'src'));
+    const usedLit = collectTLiteralsAll([join(REPO, 'extension', 'src'), join(REPO, 'shared')]);
     const missingLit = [...usedLit.keys()].filter((k) => !(k in EXT_EN));
     expect(missingLit, `字面量缺英文项：\n${missingLit.join('\n')}`).toEqual([]);
     // 孤儿：EN 表里有、字面量没用且不是注册表元数据＝漂移

@@ -635,4 +635,11 @@ export const EN: Record<string, string> = {
   '文档由宿主通道打开并保存到工程目录；独立模式的草稿不写工程文件。': 'Documents open and save through the host bridge into your project folder; standalone drafts are not written to project files.',
   '回到启动首页（工程文档列表）': 'Back to the start page (project documents)',
   '首页': 'Home',
+  // ↓ 编译闭包引擎（`shared/compileClosure.ts`）的文案：那颗引擎两颗壳都跑，
+  //   所以两侧字典都得全（i18n 完备闸自 R164 起把 `shared/` 同时算进两颗的使用点）。
+  '[BINDING_MISSING] 模块「{inst}」（在 {file}）未录入绑定配置：右键「写全绑定配置」或用「部件绑定」弹窗录制': '[BINDING_MISSING] module "{inst}" (in {file}) is not recorded in the binding config: right-click "Write all bindings" or record via the "Part binding" dialog',
+  '[BINDING_UNRESOLVED_RECORD] 模块「{inst}」按记录取「{ov}」，但该文件里没有它（recorded → {ov}；该文件内定义的是：{defs}{more}）': '[BINDING_UNRESOLVED_RECORD] module "{inst}" record points to "{ov}" but the file does not define it (recorded → {ov}; the file defines: {defs}{more})',
+  '[BINDING_UNRESOLVED_RECORD] 模块「{inst}」按记录取「{ov}」，但文件不存在（recorded → {ov}）': '[BINDING_UNRESOLVED_RECORD] module "{inst}" record points to "{ov}" but the file does not exist (recorded → {ov})',
+  '[UNRESOLVED_REF] 模块「{inst}」按记录取部件「{ov}」，但文件不存在或不是合法电路 json（recorded → {ov}）': '[UNRESOLVED_REF] module "{inst}" record points to part "{ov}" but the file does not exist or is not valid circuit json (recorded → {ov})',
+  '[SCHEMA_INVALID] 模块「{inst}」绑定为「{ov}」：不支持的绑定目标（只认编译域 .v/.sv/.vh 定义或 .djs/.gate 部件）': '[SCHEMA_INVALID] module "{inst}" is bound to "{ov}": unsupported binding target (only compile-domain .v/.sv/.vh definitions or .djs/.gate parts)',
 };

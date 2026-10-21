@@ -31,13 +31,11 @@ export interface FsLike {
 }
 
 /**
- * 两颗表的域界。⚠ 这是"哪些扩展算哪个域"的**唯一一处**声明：编译侧的扫描/watcher/门槛全都
- * 经 `verilogDomain.ts` 问这两行要答案（各写死一份只含 `.v` 的 glob＝`.sv`/`.vh` 在『模块』
- * 『层次结构』两块板里隐身，验收表 X8 那一族的根）。
+ * 两颗表的域界。⚠ 声明处已上移到 `shared/verilogDomain.ts`（R164：编译闭包引擎也要吃同一套判据，
+ * 而引擎⛔ 依赖 vscode），这里只做 re-export——"哪些扩展算哪个域"仍然只有一处能决定。
  */
-export const VERILOG_EXT = ['v', 'sv', 'vh'];
-/** 沙盒电路文档的扩展名（片 4-C1 起 `.djs` 是工作区里的真文档，运行时主人就是盘上那份） */
-export const SANDBOX_EXT = ['djs'];
+export { VERILOG_EXT, SANDBOX_EXT, extOf } from '../../shared/verilogDomain';
+import { extOf, VERILOG_EXT, SANDBOX_EXT } from '../../shared/verilogDomain';
 export const CONFIG_FILE = 'verilog-viz.config.json';
 
 /**
@@ -63,16 +61,7 @@ const parentOf = (rel: string) => {
   const i = rel.lastIndexOf('/');
   return i < 0 ? '' : rel.slice(0, i);
 };
-const baseName = (rel: string) => {
-  const i = rel.lastIndexOf('/');
-  return i < 0 ? rel : rel.slice(i + 1);
-};
-/** 名字（'/' 分隔的相对名 **或** 已归一分隔符的 fsPath）→ 小写扩展名，无扩展回空串 */
-export const extOf = (rel: string) => {
-  const b = baseName(rel);
-  const i = b.lastIndexOf('.');
-  return i < 0 ? '' : b.slice(i + 1).toLowerCase();
-};
+// baseName / extOf：见文件头那颗 shared/verilogDomain（R164 起域界与名字工具只有一份）
 
 export class ProjectStore {
   constructor(private fs: FsLike, private root: string) { }
