@@ -68,7 +68,7 @@ const bytesToBase64 = (bytes: Uint8Array): string => {
   return btoa(bin);
 };
 
-async function rpc<T>(method: string, args?: unknown, timeoutMs = 20000): Promise<T> {
+export async function rpc<T>(method: string, args?: unknown, timeoutMs = 20000): Promise<T> {
   const id = `req${++seq}`;
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
