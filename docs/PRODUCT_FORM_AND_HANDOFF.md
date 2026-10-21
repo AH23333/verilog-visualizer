@@ -377,3 +377,34 @@ R161 产品形态收编七束（§7）＋漂移闸五对＋claude 走 MCP 桥＋
 **别碰的**：strays 三件（§7）、`studio/` fork 目录、push（候明令）、账本/CHANGELOG 的既有段（追加式）。
 **纪律提醒**：改 src/webview ⇒ 必复跑 74 全量闸门批；动 dispatch/RPC 面 ⇒ 漂移闸与 vscodeShell 两锁会自然报警，⛔ 放宽判据；
 长代码/中文串一律落盘 .cjs 文件处理（内嵌引号已炸 22+ 次）。
+
+---
+
+## 附 · 会话快照（2026-10-21 ~15:48，R162/R163 接盘代理留）
+
+**接手时状态**：工作树里有一整束**未提交的桌面桥在飞文件**（`app.html`/`src/app/`/`src/lib/host/desktop.ts`/
+`vite.config.ts`/`tauri.conf.json`/两颗 html 的 `#sb`/`vscodeShell` 第三源）。⛔ 丢下它们不管——它们是我这批改动的依赖，
+一起入仓才能保证 HEAD 可构建。
+
+**本会话已完成（一束提交 `b7fe10b`，分支 `agent`，未 push 现读 **9**）**：
+R162 桌面壳文档通道闭环（`vvh` 分道 + `open_doc` 状态 + `edit` 写盘 + 写失败回 `revert` + `newDoc` 双壳 + 首页路线改判 + 「‹ 首页」角标）；
+R163-B 桥缺席/裸 CLI 的**真话上屏**（两壳）+ 漂移闸 ⑥⑦⑧ + cargo `envelope_tests` 4 臂 + i18n 入口闸改名册自取。
+终读数：vitest 354/354 · cargo test 4/4 · cargo check Finished · tsc+vite ✓ · ext:check rc=0 ·
+api:doc 50 颗零漂移 · **全量闸门 74 格 GREEN 71 / RED 3**（r12/r13/r23，跑批后逐颗单跑 28/0、15/0、12/0 ⇒ 时序族，⛔ 记成产品红）。
+
+**本会话把三句"看起来已完成"的话改回实话**（这是本批最该读的一段）：
+① §4#8 的"claude 面对 47 颗有闸有账的工具"＝把 registry 总数当桥射程（现读 mcp 面 **37**）；
+② R161 束 C 的"双壳两侧同源实现"只覆盖 spawn/NDJSON，**闸与账桌面壳按构造就没有**（§4#14）；
+③ "两壳 agent 有闸有账"在 `bypassPermissions` 且无 `--allowedTools` 下⛔ 成立（§4#13＝X26）。
+
+**接手者三件事（按序）**：
+1. **§6 的 R162 四条点验**（唯一没跑的验收面；起窗与鼠标会打断用户，先做第 0 道核对）；
+2. **X26**＝claude 工具面收窄 + 漂移闸⑨（需一台装了 claude 的机器，先 `--help` 认旗标再双向验）；
+3. **R163-A**＝桌面壳侧闸与账实体（Rust：required-args/surfaces + 同形状 JSONL 账 + Rust 起 MCP server，⛔ 依赖 Node）——
+   做完 §4#14/#15 才能翻成"已解决"，`Home.tsx` 那行壳身份提示（#15）顺手一起给。
+
+**⛔ 再犯的三颗坑（本会话现场踩过）**：
+- 交接文档写了纪律行（"改 src/webview ⇒ 必复跑 74 批"）⛔ 等于被执行过——R161 七束都没复跑，我这轮是**补测量**；
+- 全量跑批期间⛔ 编辑 src（闸门逐格起 Vite 读现树；本批全程冻结 src，只动 docs/Rust/extension，红名册才敢这样归因）；
+- 新写的判据/文案先问"我的尺认不认这个形状"：`Route` 缺 `Debug` 被 `cargo test` 当场拦、
+  `t(cond ? 'A' : 'B')` 被 i18n 完备闸判成孤儿键（那句英文文案其实不会生效）。
