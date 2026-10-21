@@ -6,7 +6,7 @@
 // ref/requiresApproval）一一对齐——apiDoc.test 钉死孤儿，docs/API_REFERENCE.md 生成防漂移。
 // ============================================================================
 import * as vscode from 'vscode';
-import { registerTool, argUri } from './toolRegistry';
+import { registerTool, argUri, ToolError } from './toolRegistry';
 import { broadcastBindingsChanged, projectRoot } from './dispatch';
 import {
   moveToFile, renameEntry, deleteEntry, importFromUris, duplicateFile, duplicateFolder,
@@ -26,10 +26,16 @@ export function registerFilesystemTools(): void {
     id: 'fs.rename', title: '重命名', description: '重命名文件或目录；绑定值/`宿主::`前缀键/根表 circuits 随迁（G1）。输入经单段消毒（`../` 无法逃出工作区）。名字无效/与现名相同/目标被占用 ⇒ 报错（⛔ 静默 ok:false）。',
     schema: { type: 'object', properties: { uri: { type: 'string', description: '目标文件/目录（根相对或 fsPath/file: uri）' }, newName: { type: 'string', description: '新名字（单段）' } }, required: ['uri', 'newName'] },
     handler: async (ctx, a) => {
-      const ok = await renameEntry(ctx, argUri(a.uri, projectRoot(ctx)), String(a.newName ?? ''));
-      if (!ok) throw new Error('重命名未执行：名字无效（消毒后为空/与现名相同）或目标被占用（详情见错误告示）');
+      const target = await renameEntry(ctx, argUri(a.uri, projectRoot(ctx)), String(a.newName ?? ''));
+      // ⚠ 这两种下落**就是**实参问题（重名/无效名），⛔ 裸抛——执行器会把裸抛折成
+      //   `[API_HANDLER_ERROR]`＋hint"这颗工具内部炸了（不是你的实参问题）"（toolRegistry.ts:192-195），
+      //   那句话会把 agent 推向"查工具内部/原样重试"，而真因是目标名被占用（R168）。
+      if (!target) {
+        throw new ToolError('BAD_REQUEST', '[API_BAD_REQUEST] fs.rename 没执行：新名消毒后为空、与现名相同，或目标已存在', '',
+          '换一个名字（或先 fs.delete 那颗占用的——fs.rename ⛔ 覆盖已存在的文件）');
+      }
       broadcastBindingsChanged();
-      return { ok: true };
+      return { ok: true, ...uriOut(target) };
     },
   });
 
@@ -38,7 +44,10 @@ export function registerFilesystemTools(): void {
     schema: { type: 'object', properties: { src: { type: 'string', description: '源文件/目录' }, destDir: { type: 'string', description: '目标目录' } }, required: ['src', 'destDir'] },
     handler: async (ctx, a) => {
       const target = await moveToFile(ctx, argUri(a.src, projectRoot(ctx)), argUri(a.destDir, projectRoot(ctx)));
-      if (!target) throw new Error('移动失败（目标占用/自环/原地）；详情见错误告示');
+      if (!target) {
+        throw new ToolError('BAD_REQUEST', '[API_BAD_REQUEST] fs.move 没执行：目标已占用、目录移进自己子树，或原地移动', '',
+          '换个目标目录，或先看 fs.delete／重名让位（(n) 由本工具自动加，⛔ 覆盖别人的文件）');
+      }
       broadcastBindingsChanged();
       return uriOut(target);
     },
@@ -57,13 +66,19 @@ export function registerFilesystemTools(): void {
   registerTool({
     id: 'fs.duplicateFile', title: '创建文件副本', description: '同目录 (n) 序号复制；副本角色不随（默认 circuit）。',
     schema: { type: 'object', properties: { uri: { type: 'string' } }, required: ['uri'] },
-    handler: async (ctx, a) => { await duplicateFile(ctx, argUri(a.uri, projectRoot(ctx))); return { ok: true }; },
+    handler: async (ctx, a) => {
+      const copy = await duplicateFile(ctx, argUri(a.uri, projectRoot(ctx)));
+      return { ok: true, ...uriOut(copy) };       // R168：副本名带 (n)，只有这里知道最终名
+    },
   });
 
   registerTool({
     id: 'fs.duplicateFolder', title: '复制文件夹', description: '递归复制 `x`→`x 副本 (n)`；副本含 .djs 时自动配绑定表。',
     schema: { type: 'object', properties: { uri: { type: 'string' } }, required: ['uri'] },
-    handler: async (ctx, a) => { await duplicateFolder(ctx, argUri(a.uri, projectRoot(ctx))); return { ok: true }; },
+    handler: async (ctx, a) => {
+      const copy = await duplicateFolder(ctx, argUri(a.uri, projectRoot(ctx)));
+      return { ok: true, ...uriOut(copy) };       // R168：`x 副本 (n)` 这颗名只有实现里知道
+    },
   });
 
   registerTool({

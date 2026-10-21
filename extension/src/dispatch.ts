@@ -359,9 +359,19 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       return { docs };
     }
     case 'openDoc': {
+      // R168（§4#19 那一族的另一半＝入向校验两壳相反）：缺 path 与"那颗不在盘上"必须**机读拒单**，
+      // 像 Rust `open_doc`（`protocol.rs:279`/`:284`）那样。旧形状把空串消毒成 `''` 之后
+      // `joinPath(root)` 交出**工程根目录**去开 custom editor，还回一句 `{opened:''}`＝报成功而什么都没开。
+      const rawPath = String((args as any).path || '');
+      if (!rawPath) {
+        throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] openDoc 缺 path', '', 'args.path＝工程根相对的文档名，如 "sub/top.djs"');
+      }
       const root = projectRoot(context);
-      const rel = sanitizeRelName(String((args as any).path || ''), '');
+      const rel = sanitizeRelName(rawPath, '');
       const uri = vscode.Uri.joinPath(root, ...rel.split('/'));
+      try { await then(vscode.workspace.fs.stat(uri)); } catch {
+        throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] 文档不存在: ${rel}`, '', '那张卡可能已过期——文件被改名或删掉了，回首页重列一次');
+      }
       await vscode.commands.executeCommand('verilogViz.openDoc', uri);   // customEditors 收到后照常推 init（桌面壳的对应实现见 protocol.rs open_doc）
       return { opened: rel };
     }

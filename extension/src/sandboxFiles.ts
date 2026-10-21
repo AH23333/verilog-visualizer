@@ -264,12 +264,15 @@ export async function openDoc(uri: vscode.Uri): Promise<void> {
 
 /** fs.rename 工具的 headless 机械体（统一调用层批次一）：消毒 + performRename。返回 ok（失败已当面告示）。
  *  （原 renameFile 弹框壳已上移 extension.ts 命令层——UI+executeTool 薄壳纪律。） */
-export async function renameEntry(context: vscode.ExtensionContext, uri: vscode.Uri, newName: string): Promise<boolean> {
+/** 改名成功＝交回**那颗新文件/目录的 Uri**（R168：写面说它动了哪颗；⛔ 回 true——
+ *  调用方拿到 (n) 让位后的真名才能接着操作它）。没执行＝`null`（原因归调用方那句 BAD_REQUEST）。 */
+export async function renameEntry(context: vscode.ExtensionContext, uri: vscode.Uri, newName: string): Promise<vscode.Uri | null> {
   const name = uri.path.split('/').pop() || uri.fsPath;
   // G7：输入框直连盘上路径，裸收 `../` 能把文件改名出工作区——单段消毒
   const clean = sanitizeNameInput(newName, { single: true });
-  if (!clean || clean === name) return false;
-  return performRename(context, uri, vscode.Uri.joinPath(vscode.Uri.joinPath(uri, '..'), clean));
+  if (!clean || clean === name) return null;
+  const target = vscode.Uri.joinPath(vscode.Uri.joinPath(uri, '..'), clean);
+  return (await performRename(context, uri, target)) ? target : null;
 }
 
 /** renameFile/moveToFile 共源：盘上搬家 → 按对象形态迁绑定（文件＝精确身份；目录＝前缀族群 G1）。 */
@@ -372,24 +375,30 @@ export async function deleteEntry(context: vscode.ExtensionContext, uri: vscode.
   else await migrateFileRef(context, deletedFull, null);        // G1：跨表精确身份清（审查 #12）
 }
 
-export async function duplicateFile(context: vscode.ExtensionContext, uri: vscode.Uri): Promise<void> {
+/** 复制一颗文件，交回**副本的 Uri**（R168：`(n)` 让位后的真名只有这里知道，⛔ 让调用方再扫一遍盘猜）。 */
+export async function duplicateFile(context: vscode.ExtensionContext, uri: vscode.Uri): Promise<vscode.Uri> {
   const dir = vscode.Uri.joinPath(uri, '..');
   const name = uri.path.split('/').pop() || 'copy.djs';
   const target = await uniqueName(dir, name);
-  await then(vscode.workspace.fs.copy(uri, vscode.Uri.joinPath(dir, target), { overwrite: false }));
+  const copy = vscode.Uri.joinPath(dir, target);
+  await then(vscode.workspace.fs.copy(uri, copy, { overwrite: false }));
   void context; // role 不随副本（新副本默认 circuit）
+  return copy;
 }
 
-/** 复制文件夹（旧 UI「复制文件夹」的原生落点）：`x` → `x 副本 (n)`，fs.copy 递归（X9：出名单一算法 uniqueFolderName）。 */
-export async function duplicateFolder(context: vscode.ExtensionContext, uri: vscode.Uri): Promise<void> {
+/** 复制文件夹（旧 UI「复制文件夹」的原生落点）：`x` → `x 副本 (n)`，fs.copy 递归（X9：出名单一算法 uniqueFolderName）。
+ *  R168：交回**副本目录的 Uri**（那颗 `(n)` 由 `uniqueFolderName` 定，调用方⛔ 自己拼名字）。 */
+export async function duplicateFolder(context: vscode.ExtensionContext, uri: vscode.Uri): Promise<vscode.Uri> {
   const dir = vscode.Uri.joinPath(uri, '..');
   const name = uri.path.split('/').filter(Boolean).pop() || 'folder';
   const candidate = await uniqueFolderName(dir, name);
-  await then(vscode.workspace.fs.copy(uri, vscode.Uri.joinPath(dir, candidate), { overwrite: false }));
+  const copy = vscode.Uri.joinPath(dir, candidate);
+  await then(vscode.workspace.fs.copy(uri, copy, { overwrite: false }));
   // 副本里有 .djs（部件目录）才配得上「目录有部件就有表」——真扫一层，⛔ 空目录也建表
   const root = projectRoot(context);
-  const targetRel = `${pathRel(root, vscode.Uri.joinPath(dir, candidate))}`;
-  if (await hasDjsUnder(vscode.Uri.joinPath(dir, candidate))) await ensureDirMeta(context, targetRel);
+  const targetRel = `${pathRel(root, copy)}`;
+  if (await hasDjsUnder(copy)) await ensureDirMeta(context, targetRel);
+  return copy;
 }
 
 /**

@@ -1594,6 +1594,40 @@ describe('R144 质检轮：记录即权威 + 自动兜底显形 + 右键/新建�
     expect(vscode.state.files.has(vscode.Uri.file('D:/p/parts 副本/.verilogviz.json').path.toLowerCase())).toBe(true);
   });
 
+  it('R168：fs.duplicateFile/duplicateFolder 交回**副本的最终名**（(n) 由实现定，调用方⛔ 再猜）', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/parts/a.djs': '{"cells":[]}', 'D:/p/parts/a 副本.djs': '{"cells":[]}' } });
+    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const f: any = await executeTool(ctx(PROD) as never, CALLER_UI, 'fs.duplicateFile', { uri: 'D:/p/parts/a.djs' });
+    expect(f.ok).toBe(true);
+    // 文件副本的让位算法＝`x (n).djs`（"副本"字样只在目录那一族，X9 的 `uniqueFolderName`），
+    // 这颗期望是本臂现读纠正的：⛔ 凭措辞猜名字——正因为猜不到，回值才必须带最终名。
+    const nf = String(f.uri).replace(/\\/g, '/');
+    expect(nf).toBe('D:/p/parts/a (2).djs');
+    expect(vscode.state.files.has(vscode.Uri.file(nf).path.toLowerCase()), '回的那颗就是盘上真在的那颗').toBe(true);
+    const d: any = await executeTool(ctx(PROD) as never, CALLER_UI, 'fs.duplicateFolder', { uri: 'D:/p/parts' });
+    expect(String(d.uri).replace(/\\/g, '/')).toBe('D:/p/parts 副本');
+    expect(vscode.state.files.has(vscode.Uri.file('D:/p/parts 副本/a.djs').path.toLowerCase())).toBe(true);
+  });
+
+  it('R168：openDoc 三形机读拒单（缺键＝注册表闸拦，空串＝实现体拦，不在盘上＝NOT_FOUND）', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/sub/top.djs': '{"cells":[]}' } });
+    const panel = vscode.state.panels[0];
+    const noKey = await rpc(panel, 'openDoc', {});
+    expect(noKey.ok).toBe(false);
+    expect(noKey.code).toBe('BAD_ARGS');                       // 这一形是**注册表**按 schema `required` 拦的
+    const empty = await rpc(panel, 'openDoc', { path: '' });
+    expect(empty.ok).toBe(false);
+    expect(empty.code, '空串过了注册表（required 只看键在不在），这一格归实现体').toBe('BAD_ARGS');
+    expect(vscode.state.editors.length ?? 0, '空串⛔ 被拿去开工程根目录').toBe(0);
+    const gone = await rpc(panel, 'openDoc', { path: 'sub/gone.djs' });
+    expect(gone.ok).toBe(false);
+    expect(gone.code).toBe('NOT_FOUND');
+    expect(String(gone.error)).toMatch(/文档不存在/);
+    const alive = await rpc(panel, 'openDoc', { path: 'sub/top.djs' });
+    expect(alive.ok).toBe(true);
+    expect(alive.data).toEqual({ opened: 'sub/top.djs' });              // 反向臂：正常名照旧开（⛔ 把守卫做成死门）
+  });
+
   it('X19（R153 裁决）：复制只有 Verilog 源码的目录 ⇒ 副本里⛔ 凭空多出配置表（含子层）', async () => {
     await boot({ folders: ['D:/p'], seed: {
       'D:/p/rtl/dec.v': 'module dec; endmodule',
@@ -2444,10 +2478,21 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect(vscode.state.infoMessages.some((m: string) => m.includes('已导入 1 个文件') && m.includes('1 个非本域文件已跳过'))).toBe(true);
   });
 
-  it('自检·fs.rename 失败语义：同名/无效名=显式报错（verdict=error），⛔ 静默 ok:false 骗 agent', async () => {
+  it('自检·fs.rename 失败语义：同名/无效名＝带因的 BAD_REQUEST（⛔ 静默 ok:false，也⛔ 折成"工具内部炸了"）', async () => {
     await boot({ folders: ['D:/p'], seed: { 'D:/p/fsm.djs': '{"cells":[]}' } });
     const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
-    await expect(executeTool(ctx(PROD) as never, CALLER_UI, 'fs.rename', { uri: 'D:/p/fsm.djs', newName: 'fsm.djs' })).rejects.toThrow(/重命名未执行/);
+    const e: any = await executeTool(ctx(PROD) as never, CALLER_UI, 'fs.rename', { uri: 'D:/p/fsm.djs', newName: 'fsm.djs' }).catch((x) => x);
+    expect(e).toBeInstanceOf(Error);
+    expect(String(e.message)).toMatch(/\[API_BAD_REQUEST\] fs\.rename 没执行/);
+    // 这一维是本批的靶子：裸抛会被执行器折成 HANDLER_ERROR＋hint"不是你的实参问题"，
+    // 而重名/无效名**恰恰是**实参问题 ⇒ agent 按那句会去查工具内部或原样重试。
+    expect(e.code, '归因码必须是 BAD_REQUEST（⛔ 让 HANDLER_ERROR 顶缸）').toBe('BAD_REQUEST');
+    expect(e.hint, '拒单要自带下一步（换名/先让开），⛔ 只报"失败了"').toBeTruthy();
+    // 成功那一支（R168：写面交回落点）＝改名后的那颗 Uri，⛔ 只回一句 ok:true
+    const out: any = await executeTool(ctx(PROD) as never, CALLER_UI, 'fs.rename', { uri: 'D:/p/fsm.djs', newName: 'fsm2.djs' });
+    expect(out.ok).toBe(true);
+    expect(String(out.uri).replace(/\\/g, '/').toLowerCase()).toBe('d:/p/fsm2.djs');
+    expect(vscode.state.files.has(vscode.Uri.file('D:/p/fsm2.djs').path.toLowerCase())).toBe(true);   // 说的＝动的
   });
 
   it('headless 全链：agent 形状的字符串实参走 fs.move——绑定随迁 + bindingsChanged 广播', async () => {
