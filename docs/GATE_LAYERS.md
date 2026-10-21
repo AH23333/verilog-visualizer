@@ -406,3 +406,15 @@ Rust 函数体抽取第一版用 `\n {4}\}` 收口，被 `else { … }` 那一�
 vitest **373/373**（16 档）·`cargo test` **13/13**·`pnpm build`／`ext:check` rc=0（build 第一跑 2＝少 import 那颗类型错）。
 ⚠ `pnpm api:doc` 报"零漂移"而 `docs/API_REFERENCE.md` 确实⛔ 变——这次改的是**回值**，
 而生成本⛔ 渲染回值（§4#21）。这颗闸门的"绿"在此处只证明"请求侧没漂"，⛔ 证明"文档说全了"。
+
+**收口读数与一颗尺坏补记**：全量跑批 75 格＝**GREEN 74 / RED 1 / ENVRED 0 / NOVERDICT 0**，
+那颗红 `r123-cycle-gate`＝`FATAL page.waitForFunction: Timeout 20000ms exceeded`（`pass=0 fail=0 exit=1`＝整档⛔ 出判定），
+**单跑立刻 6 PASS／rc=0** ⇒ 时序族第三颗样本（正本 `.tmpbuild/gates/r166_full_batch.log`＋`.tmpbuild/r123_solo1.txt`）。
+现读定位：那颗 20 秒等待⛔ 在 r123 自己里，住在共用 harness `_ui.cjs:83`/`:129`，两行等的都是 `window.__sandboxPaper`
+（`newSandboxFile` 之后画布重挂）＝与任务 #80 同一颗等待；现场要求并进 #82，⛔ 把超时改大糊过去。
+上一批跑批里红的 `r7`/`r12` 这一轮**都在跑批里绿**（`r12-export` 29/29，含本批新增 [F4]）。
+
+等跑批期间复查 ⑫ 还抓到**那颗尺自己漏了一形**：Rust 码抽取原写 `errf\("`（只认单行），
+而 `errf(\n  "TOO_LARGE",` 这种换行写法（rustfmt 风格，本仓合法）整颗漏掉 ⇒ "Rust 码集 ⊆ TS 词表"那一格
+对 TOO_LARGE **恒不提问**（＝名册 480/483 那族：一把尺静默停止匹配时交回空集，而空集过一切子式检查）。
+已改成 `errf\(\s*"`，并补一颗正件"TOO_LARGE 必须在抽到的集合里"＋下限从 4 抬到 5，改后 12/12 绿。

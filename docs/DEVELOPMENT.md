@@ -91,8 +91,11 @@ grep -rn "@tauri-apps\|__TAURI" src/ extension/ tests/   # 现读（2026-10-21�
   ⚠ 实现体**⛔ 在 `extension.ts`**（那颗文件今天只装载）——加一颗 RPC 要六处一起齐：
   `dispatch.ts` 的 `RPC_METHODS` 名册 ＋ `dispatchCore` 的 `case` ＋ `RPC_SCHEMAS`（标题/schema，CJK 标题还要进 `i18n.en.ts`）
   ＋ 契约 `extension/api/vv-api.defaults.json` ＋ 前端调用点（`src/lib/host/*.ts`）＋ **Rust 那颗镜像臂**（`src-tauri/src/protocol.rs`）。
-  前三者与前端各有闸门对账（`vscodeShell.test` 三向锁、`tauriMirror` 闸①/⑨/⑩），只改一边当场红；
+  前三者与前端各有闸门对账（`vscodeShell.test` 三向锁、`tauriMirror` 闸①/⑨/⑩/⑫/⑬），只改一边当场红；
   文档那半颗由 `pnpm api:doc` 生成（`docs/API_REFERENCE.md` 是产物，⛔ 手写）。
+  ⚠ **回值也要定形**（R166 那一课）：写面交回"动了哪颗文件"（落点／表名）而⛔ `true`/`null`——
+  一句"成了"对用户没有下一步，取消／失败／没内容这三族被折成一颗 bool 时，界面上那句话必然说错。
+  两颗壳的回值形状由闸⑬对账（TS `rootRel`/`metaPathOf` ↔ Rust `final_name`/`doc_table_rel`）。
 - ⛔ 在 UI 代码里再写运行时探测或宿主 SDK：探测必须收在一处且**每次调用现读**
   （`r12-export` 的 [F] 三格靠"点击前注入 `acquireVsCodeApi` 桩"验导出走宿主另存为，加载期求值＝假绿灯）。
 - VS Code 那档的消息是 JSON 序列化的：二进制走 base64；一问一答按 id 配对，⛔ 拿"最后一条回复"当结果。

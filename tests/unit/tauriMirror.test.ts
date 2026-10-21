@@ -201,8 +201,13 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(rawReturns, `Rust 有 ${rawReturns.length} 处 return Err ⛔ 走 errf（前缀会漏）`).toEqual([]);
     const rawMapErr = [...proto.matchAll(/\.map_err\(\|e\| (?!errf\()/g)];
     expect(rawMapErr, `Rust 有 ${rawMapErr.length} 处 map_err ⛔ 走 errf`).toEqual([]);
-    const rsCodes = [...proto.matchAll(/errf\("([A-Z_]+)"/g)].map((m) => m[1]);
-    expect(new Set(rsCodes).size, 'Rust 侧一颗码都没有＝上面两条禁项式全空跑').toBeGreaterThanOrEqual(4);
+    // ⚠ 抽码要⛔ 只认单行形状：`errf(\n  "TOO_LARGE",` 那种把参数换行的写法本仓合法（rustfmt 风格），
+    //   旧尺 `errf\("` 会整颗漏掉它 ⇒ "码集⊆TS 词表"那一格对 TOO_LARGE 恒不提问（R166 复查现读）。
+    const rsCodes = [...proto.matchAll(/errf\(\s*"([A-Z_]+)"/g)].map((m) => m[1]);
+    const rsCodeSet = new Set(rsCodes);
+    expect(rsCodeSet.size, 'Rust 侧一颗码都没有＝上面两条禁项式全空跑').toBeGreaterThanOrEqual(5);
+    // 正件（防"抽不到当绿"）：TOO_LARGE 只活在跨行那一形里，它必须在册
+    expect([...rsCodeSet].sort(), 'Rust 侧码集读数').toContain('TOO_LARGE');
     expect(rsCodes.filter((c) => !tsCodes.includes(c)), 'Rust 用了 TS 词表外的码（两壳词表分岔）').toEqual([]);
     // 前端半颗：信封里的三键要挂回 Error（修前只 new Error(d.error) ⇒ 三颗字面躺着没人接）
     const client = read('src/lib/host/vscodeHost.ts');
