@@ -196,8 +196,8 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | 16 | ⚠ **启动页 `app.html` 此前⛔ Tauri 垫片**（R164 造选源卡时闸门 [1] 当场抓到，已修） | 三颗入口里只有 `index.html`/`doc.html` 内联了垫片，而 `Home.tsx` 用 `getVsCodeApiOrNull()` 探桥 ⇒ 真桌面壳里那颗探测永远拿不到桥，4 秒超时后**只剩两张静态卡**：R162 那批交付的「工程文档」区与本轮的「Verilog 工程」区**在用户屏幕上从不出现**。§6 第 1 条点验当时一直⛔ 跑，所以这条从没上过屏（漂移闸②的入口名册也⛔ 含 `app.html`＝闸的射程漏了那颗入口） | ✅ 本批修：`app.html` 补同款内联垫片（⛔ 改成 `public/*.js` 外联——webview 的 CSP 只认带 nonce 的内联脚本，R137 验过）；闸②名册加第三颗入口，红名直接报哪一颗文件。**入册的教训**：说"两壳同源"要问到**每一颗入口**，⛔ 只问画布与文档两颗 |
 | 17 | ⚠ **桌面壳里⛔ 绑定录入入口**（R164 造选源卡时现读，登记而未动） | 编译被 `BINDING_MISSING` 拦下时引擎那句话让用户「右键『写全绑定配置』或用『部件绑定』弹窗录制」——两颗 UI 都长在 VS Code 的树右键/命令上（现读：`src/` 里 grep `写全绑定配置`／`PartBindingDialog` **零命中**，只有 `i18n` 词条与 `setBindingPolicy` 在），桌面壳⛔ 那两块板 ⇒ 桌面用户当场走进一条死路，只能手编 `<目录>/.verilogviz.json` | 下一刀＝给桌面壳一颗**就地**绑定入口（画布工具条或首页「工程配置」页，走既有 `setDocBindings` RPC——通道已在，缺的是脸）。⚠ 与"桌面壳⛔ `.v` 编辑器"是两颗不同的缺口：那颗是**改源码**，这颗是**改绑定** |
 | 18 | ⚠ **两颗壳的 RPC 报错形状不同**（R164 现读登记，**R165 已修**；第二半颗＝`vscodeHost.onMessage` 只 `new Error(d.error)`，那三键扩展壳发了而⛔ 一位听众——"通道存在"⛔ 等于"通道被接"） | TS 侧抛出串带机读前缀（现读 `dispatch.ts` 里 `[API_*]` **8** 处），回包还另带三键 `code`/`hint`/`trace`（`dispatchAndReply`，R160 四-4 错误契约 v2）；Rust 侧逐颗都⛔ 前缀（现读 `protocol.rs`：grep `API_` **0** 命中——`Err("readSource 缺 path")`、`Err(format!("文档不存在: {rel}"))`、`Err(format!("未知方法: {method}"))`…），且信封只回 `{ok:false, error}` ⇒ ⛔ `code`/`hint`/`trace` 三键。**后果**＝调用方按前缀/机读码分流时，桌面壳里"永远分不出来"，同一次失败在两颗壳给出两种线索（agent 在最坏情况下调试就靠这一维） | ✅ **R165 已做**＝Rust 每颗 `Err`/`map_err` 走 `errf()`，`failure_envelope()` 从**同一颗串首**折出 `code`（无前缀⇒那一键⛔ 出现，⛔ 造一颗 `"UNKNOWN"` 冒充分得出）；前端把 `code`/`hint`/`traceId` 挂回 Error（`message` 逐字不变＝向后兼容）；证人＝漂移闸⑫＋cargo 两臂＋host 一臂。⚠ 仍欠的两半颗：桌面壳⛔ `hint`/`trace`（依赖账本＝R163-A）；"话送到哪一屏"＝§4#4/#17 照旧开放。原计划＝Rust 逐颗补同一套 `[API_*]` 前缀＋信封补 `code`，并补一颗漂移闸，问法："两壳的错误串都要能被同一把前缀尺分出码"。⚠ 与 §4#14 是两颗：那颗讲**有没有账**，这颗讲**报错的形状** |
-| 19 | ⚠ **桌面壳的绑定语义与扩展壳分岔**（R166 现读发现；§3.2 上一版把 `getAllBindings`/`setDocBindings` 都写成"两个壳一致"＝**假陈述，本批已就地改口**） | 写侧：Rust `set_doc_bindings` 拿 `obj["bindings"] = bindings` **整段替换**本层表（现读 `protocol.rs:545`，函数体 `:533-548`），而扩展壳 `sandboxFiles.setDocBindings` 是 v0.4 口径＝只覆写**本文档**条目、别档前缀键不落本表、手编条目一颗不碰、值按本层相对化 ⇒ 桌面壳里**一次放置**就把折叠视图（含别档前缀键）原样拍回目录＝R158 登记过的那个污染主源在桌面壳复活。读侧：Rust `get_all_bindings` 把各层值**照原文**合并（⛔ 按层折成根相对），跨层写法（`../parts/x.djs`）在桌面解不到 | 修法＝把扩展壳那三把尺（`normalizePartName`/`relFrom`/`resolveLayerValue`）搬进 `shared/verilogDomain.ts` 或新 `shared/bindingsLayer.ts`，两壳共吃一份——⛔ 在 Rust 里抄第四份（本项目反复登记的那一族）。成对判据＝同一笔放置＋同一份跨层表，两壳读回的 map **逐颗相等**（照 `r164-desktop-compile-gate` [6] 那条写法）。本批⛔ 动（先与 R167 一起设计）。**⚠ 后果已用本仓真夹具量过**（`.tmpbuild/scan419b.cjs`，非假想）：`test_files/alu_top/.verilogviz.json` 10 条住 **6 颗宿主档**、`test_files/examples/.verilogviz.json` 12 条住 **5 颗** ⇒ 桌面壳一次放置顶掉的是**同一份工程里 5～9 条别档绑定**（正是 r164 那颗闸门天天读的那两棵树）；本仓现有表里含 `../` 的值＝0 颗（那颗读侧分岔⛔ 在现夹具上打响，但 `../` 由扩展壳自己的 `relFrom` 产生：在 VS Code 里绑一颗别目录的部件就写得出） |
-| 20 | ⚠ **桌面壳写完绑定表⛔ 广播**（R166 现读发现：函数尾注释写着"直接 emit 一条 push 让活画布重读"，而那颗 `emit` 在代码里不存在） | `protocol.rs` 的 `set_doc_bindings`（`:533-548`）只有 `read_json`→`obj[...]`→`write_json` 三步，那颗函数体里⛔ `app.emit`（现读：该文件另有四处 emit＝`:70`/`:84`/`:159`/`:328`，全在信封与文档通道上，写表这一路没接），而扩展壳对应位置是 `broadcastBindingsChanged()`（`dispatch.ts:339`）。⇒ 桌面用户改完绑定，**已经打开的那颗画布看不见**，要刷新才有；注释比代码多说了一句＝下一个人会照着注释以为做过了 | 补 `app.emit("vvh-message", {vvh:'push',op:'bindingsChanged'})` 一行＋把那句注释改成"未做"（或补完再留）；与 §4#4（桌面⛔ Problems 脸）同一批设计更省。⚠ 本批只修了那颗**函数名写错的表**（`doc_table_rel`），广播照旧开放 |
+| 19 | ✅ **桌面壳的绑定语义与扩展壳分岔＝R167b 已解决**（R166 现读发现；§3.2 上一版把 `getAllBindings`/`setDocBindings` 都写成"两个壳一致"＝**假陈述，R166 改口、R167b 补齐**） | 写侧：Rust `set_doc_bindings` 拿 `obj["bindings"] = bindings` **整段替换**本层表（现读 `protocol.rs:545`，函数体 `:533-548`），而扩展壳 `sandboxFiles.setDocBindings` 是 v0.4 口径＝只覆写**本文档**条目、别档前缀键不落本表、手编条目一颗不碰、值按本层相对化 ⇒ 桌面壳里**一次放置**就把折叠视图（含别档前缀键）原样拍回目录＝R158 登记过的那个污染主源在桌面壳复活。读侧：Rust `get_all_bindings` 把各层值**照原文**合并（⛔ 按层折成根相对），跨层写法（`../parts/x.djs`）在桌面解不到 | 修法＝把扩展壳那三把尺（`normalizePartName`/`relFrom`/`resolveLayerValue`）搬进 `shared/verilogDomain.ts` 或新 `shared/bindingsLayer.ts`，两壳共吃一份——⛔ 在 Rust 里抄第四份（本项目反复登记的那一族）。成对判据＝同一笔放置＋同一份跨层表，两壳读回的 map **逐颗相等**（照 `r164-desktop-compile-gate` [6] 那条写法）。本批⛔ 动（先与 R167 一起设计）。**⚠ 后果已用本仓真夹具量过**（`.tmpbuild/scan419b.cjs`，非假想）：`test_files/alu_top/.verilogviz.json` 10 条住 **6 颗宿主档**、`test_files/examples/.verilogviz.json` 12 条住 **5 颗** ⇒ 桌面壳一次放置顶掉的是**同一份工程里 5～9 条别档绑定**（正是 r164 那颗闸门天天读的那两棵树）；本仓现有表里含 `../` 的值＝0 颗（那颗读侧分岔⛔ 在现夹具上打响，但 `../` 由扩展壳自己的 `relFrom` 产生：在 VS Code 里绑一颗别目录的部件就写得出）。**✅ R167b 已照此落地**＝四把尺搬进 `shared/bindingsLayer.ts`（`sandboxFiles` 改 re-export，私有实现清零）＋新立 `docLayerWrite`/`layerFold`，Rust 写镜像（`doc_layer_write`/`layer_fold`）且读写两头都改吃它；成对判据＝同一份 `shared/bindingsFixtures.json`（normalize 4＋write 4＋fold 4 案）由 vitest 与 `cargo test` 各吃一遍，另加漂移闸⑭ 钉"这套规则⛔ 再长出第二份"。变异台架 M1/M2＝Rust 一边变则 cargo 红，M6＝TS 一边变则 vitest 红（`BAD=0`，逐臂 sha 还原核对）。⚠ 一处假宿主边界要说明：`tests/_dochost.cjs` 的 `setDocBindings` **只回表名、⛔ 复刻合并规则**（那会是在注入脚本里写第三份实现）——它因此量不到"合并算错"这一族，判这一族的只有上面那对夹具。 |
+| 20 | ✅ **桌面壳写完绑定表⛔ 广播＝R167b 已解决**（R166 现读发现：函数尾注释写着"直接 emit 一条 push 让活画布重读"，而那颗 `emit` 在代码里不存在） | `protocol.rs` 的 `set_doc_bindings`（`:533-548`）只有 `read_json`→`obj[...]`→`write_json` 三步，那颗函数体里⛔ `app.emit`（现读：该文件另有四处 emit＝`:70`/`:84`/`:159`/`:328`，全在信封与文档通道上，写表这一路没接），而扩展壳对应位置是 `broadcastBindingsChanged()`（`dispatch.ts:339`）。⇒ 桌面用户改完绑定，**已经打开的那颗画布看不见**，要刷新才有；注释比代码多说了一句＝下一个人会照着注释以为做过了 | 补 `app.emit("vvh-message", {vvh:'push',op:'bindingsChanged'})` 一行＋把那句注释改成"未做"（或补完再留）；与 §4#4（桌面⛔ Problems 脸）同一批设计更省。⚠ 本批只修了那颗**函数名写错的表**（`doc_table_rel`），广播照旧开放。**✅ R167b 补完**＝`set_doc_bindings(app, …)` 写完 `emit("vvh-message", {vvh:'push',op:'bindingsChanged'})`，与扩展壳 `dispatch.ts:339` 的 `broadcastBindingsChanged()` 同一句话；漂移闸⑭ 钉那句 emit 在场（M4 变异＝把 op 换成 configChanged 当场红）。⚠ 仍未做的那半颗＝桌面⛔ 绑定**录入**入口（§4#17），广播只是让"已经在手编表的人"不必再刷新。 |
 | 21 | ⚠ **`docs/API_REFERENCE.md` 里⛔ 任何一颗工具的回值形状**（R166 撞上的：我把两颗描述写进契约 `description`，`pnpm api:doc` 却报"零漂移"） | 生成器只渲染 `title` ＋**请求** schema（属性描述会进，回值那一栏根本没有）。所以 R164/R165/R166 三批改的"回包形状"（`code`/`hint`/`trace`、落点名）在这份对外参考里一句都查不到——而它正是"给下一个代理看的接口文档" | 下一刀（文档腿，⛔ 动产品码）＝契约每颗补 `returns` 字段（或从 `dispatch.ts` 的泛型实参抽），生成器多渲染一列；改完 `api:doc` 会当场把这次那两条落点契约印出来 |
 
 ---
@@ -266,6 +266,15 @@ pnpm app:vscode                             # 或 VS Code 里 F5「运行 扩展
   4. 把那颗改成只读或塞满磁盘再按一次 → 屏幕上要说的是**失败**（带 `[API_HANDLER_ERROR]` 那句 why），⛔ 再报成"画布上没有电路"；
   5. 失败面预告：文件在而屏幕上没那句 ⇒ 看 `save_export` 的返回（Rust 那份必须是 `json!(final_name)` 而⛔ `json!(true)`，漂移闸⑬钉着）；
      三样都对而用户仍找不到文件＝§4#2 下半颗（原生另存／一键开目录）照旧开放，⛔ 把这格算成已验证。
+- **R167b 绑定表两壳同判据点验＝§6 新增第 7 条**（夹具成对判据已在 cargo/vitest 两侧量过，缺的是真窗与真盘）：
+  1. 在**含多档 `.djs` 的目录**里（本仓可直接用 `test_files/alu_top`）`pnpm app` → 开其中一份文档；
+  2. 先 `cat <目录>/.verilogviz.json` 记下**别档前缀键的颗数**（本仓那棵树现读是 10 条住 6 颗宿主档）；
+  3. 在画布里放一颗部件并绑定 → **同一张表里别档条目一颗不少**（只有本文档那几条被改写，值按本层相对／跨层写 `../`）；
+  4. 不用刷新、不用重开：那颗画布**当场**认这份新绑定（＝`bindingsChanged` 广播在场；旧形状要刷新才亮）；
+  5. 再开**另一档**文档 → 它的绑定没被上一步顶掉（R167b 之前这一条必失败＝一次放置拍掉 5~9 条）；
+  6. 失败面预告：第 3 步别档少了 ⇒ Rust 又回到整段替换（漂移闸⑭ 会先红，先看它）；
+     第 4 步没反应而盘上表是对的 ⇒ 看 `emit` 那句在不在（`"op": "bindingsChanged"`）；
+     ⛔ 拿假宿主闸门的绿当"合并也验过"——`_dochost` 只回表名、⛔ 复刻合并规则（§4#19 尾巴）。
 
 ## 7. Git / 工作树状态（2026-10-21 刷新——旧"全部未提交"段作废）
 
@@ -488,7 +497,7 @@ Rust 侧每颗 `Err`/`map_err` 现在走 `errf()` 造 `[API_CODE] 正文`、`fai
 做完 §4#14/#15 与 #18 的欠半颗才齐）；③ **X26**＋漂移闸⑪；④ §4#17（桌面壳的绑定录入入口——R164 让桌面能选源编译之后，
 这颗缺口的代价从"看不见"变成"编译被拦下却无处可录"）；⑤ 任务 #80/#82 两颗档侧 race。
 
-## 8d. R166 会话快照（同夜第五段，2026-10-21 11:08–11:36 UTC）
+## 8d. R166 会话快照（同夜第四段，2026-10-21 11:08–11:36 UTC）
 
 **做了什么**：把 16 颗 RPC 按"做完之后它交回什么"重新过了一遍 ⇒ 名册上只剩两颗**哑巴写面**：
 `saveExportFile` 回 `true|false`（丢了落到哪）、`setDocBindings` 回 `null`（丢了写的是哪张表），
@@ -520,4 +529,31 @@ Rust 侧每颗 `Err`/`map_err` 现在走 `errf()` 造 `[API_CODE] 正文`、`fai
 搬进 `shared/`，两壳共吃一份＋补 `bindingsChanged` 广播；成对判据＝同一笔放置两壳写出/读回的表逐颗相等）；
 ② §4#2 下半颗（原生另存＝新 crate；一键开目录＝`std::process::Command` 起 `explorer`，要先设计"只许工程根以内"那道闸）；
 ③ §4#21（契约补 `returns` ＋ 生成器多渲染一列）；④ §6 点验单与任务 #80/#82 两颗档侧 race。
+
+## 8e. R167b 会话快照（同夜第五段，2026-10-21 13:19–13:47 UTC）
+
+**做了什么**：把 R166 现读到的 §4#19/#20 两颗补齐。绑定表那套规则原本只住在 `extension/src/sandboxFiles.ts`，
+Rust 只能各写一份，而那一份写成了整段替换（写侧）＋原文照并（读侧）。本批把四把尺搬进 `shared/bindingsLayer.ts`
+（`sandboxFiles` 改 re-export）＋新立 `docLayerWrite`/`layerFold`，Rust 写镜像并让 `set_doc_bindings`/`get_all_bindings`
+两头都吃它，顺带补上写完表的 `bindingsChanged` 广播（§4#20）。
+**判据只许一份**这句话，这次不是靠文档说的：`shared/bindingsFixtures.json`（normalize 4＋write 4＋fold 4 案）
+由 vitest 与 `cargo test` **各吃同一份文件**，再加漂移闸⑭ 问"这套规则有没有又长出第二份"。
+
+**本批最该记的两课**：
+① ⚠ **`export { x } from '…'` 只对外转交、⛔ 在本地绑名字**——搬完四把尺后 `sandboxFiles` 内部四处调用点当场炸 79 格
+  （`ReferenceError: dirChain is not defined`）。"改完看起来一样"⛔ 等于"模块内也接上了"，re-export 必须配一句 import。
+② ⚠ **我的夹具期望三处写错，而实现是对的**（入站前缀键的宿主段是**根相对** `docRel`；折叠视图里键与值都折回根相对）。
+  红起来先问"成品缺数还是清单多数"，⛔ 为了让臂绿去放宽实现——那等于把 R158 修过的污染主源重新写回去。
+  台架侧同样两处自坏：`cargo test` 在仓库根跑（⛔ `Cargo.toml`）拿 rc=101 被读成"没红"；变异锚点拿 Rust 串去命中 TS 行。
+
+**终读数**：`cargo test` **15/15**（+2 臂：夹具成对＋互逆尺）・vitest **380/380**（17 档，+7 格）・
+`pnpm ext:check` **0**・`pnpm build` **0**・变异台架 `.tmpbuild/bench_r167.cjs` **M0a/b/c + M1~M6，BAD=0**（逐臂 sha 还原核对）。
+HEAD `eb698fd`（代码腿）＋本批（文档腿）。⛔ 跑全量 75 格——本批改的判据住在 `shared/`，吃它的两颗都是单元/ cargo 档，
+浏览器闸门里只有"放置部件写表"那条路真会走（r55/r60 族），留到 R167 批次收尾各跑一次。
+
+**接手者下一刀**：① **#84（R167a）桌面两颗咽点接上屏**（`DocApp.tsx:61` 的 `.catch(() => {})`、`Home.tsx:33-34` 把列目录失败念成"工程里没有 .v"，而那颗组件自己就有 `err` 出口）；
+② **#89 openDoc 缺实参两壳相反**（TS 把工程根当文档去开还回 `{opened:''}`）；③ **#90 fs 三颗哑巴写面＋两颗裸抛改带因**；
+④ **#86 工程清单两套遍历规则**；⑤ **#91 MCP 桥两颗副本各吃一壳**；⑥ **#88 桌面文档通道缺两句**（假宿主比真宿主更能说）；
+⑦ **#87 实现体拿不到调用方身份**（agent 能在用户脸上弹一颗 30 秒超时的原生模态）；⑧ §4#17 桌面绑定录入入口；
+⑨ §6 真机点验（现 7 条：第 6 条＝R166 落点，第 7 条＝本批放置不顶别档）＋任务 #80/#82 两颗档侧 race。
 

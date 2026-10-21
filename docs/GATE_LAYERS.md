@@ -418,3 +418,24 @@ vitest **373/373**（16 档）·`cargo test` **13/13**·`pnpm build`／`ext:chec
 而 `errf(\n  "TOO_LARGE",` 这种换行写法（rustfmt 风格，本仓合法）整颗漏掉 ⇒ "Rust 码集 ⊆ TS 词表"那一格
 对 TOO_LARGE **恒不提问**（＝名册 480/483 那族：一把尺静默停止匹配时交回空集，而空集过一切子式检查）。
 已改成 `errf\(\s*"`，并补一颗正件"TOO_LARGE 必须在抽到的集合里"＋下限从 4 抬到 5，改后 12/12 绿。
+
+### ⑤-补10 R167b：成对判据第一次跨语言（`shared/bindingsFixtures.json` 被 vitest 与 cargo 各吃一遍）
+第⑤层以前的档都只判**一颗壳**（vitest 判扩展壳、cargo 判桌面壳），于是"两壳一致"这句永远靠文档说——
+本批把它变成一把尺：**同一份 JSON 夹具**（normalize 4＋write 4＋fold 4 案，一案一输入一期望）
+由 `tests/unit/bindingsLayer.test.ts` 与 `protocol.rs::bindings_fixtures_are_the_same_table_on_both_shells` 各自读、各自比。
+一边改了规则，另一边必红；这就是台架 M1/M2（改 Rust）红在 cargo、M6（改 TS）红在 vitest 各自证明的那件事。
+
+三处要留在档里的形状错（都是本批当场响的，⛔ 只写在对话里）：
+① `export { x } from '…'` 只对外转交、⛔ 在本地绑名字 ⇒ 搬完四把尺后 `sandboxFiles` 内部四处调用点当场炸 79 格
+   （`ReferenceError: dirChain is not defined`）。re-export 那行下面必须再来一行 import。
+② 夹具的期望由我先手写，三处写错了（入站前缀键的宿主段＝**根相对** `docRel`；折叠视图里键与值**都**折回根相对）。
+   实现是 faithful 的 ⇒ 红起来先问"成品缺数还是清单多数"，⛔ 为了让臂绿去放宽实现（那等于把 R158 修掉的污染主源写回去）。
+③ 台架自坏两处：`cargo test` 在仓库根跑（⛔ `Cargo.toml`）拿 rc=101，被读成"这一臂没红"；
+   变异锚点我拿 Rust 那串（`!host.is_empty()`）去命中 TS 那行（`if (host && …)`）＝命中 0 次。
+   ⇒ 新增一条口径：**跨语言台架每条臂的命令要带它自己的 cwd**，锚点要先在目标文件里数一次（本批 M0a/b/c 三颗起跑件就是为这个）。
+
+配套：漂移闸⑭（`tauriMirror`，问"这套规则⛔ 再长出第二份"：两半壳都点名同一份夹具＋`sandboxFiles` 只许 re-export＋
+Rust 接 `doc_layer_write`/`layer_fold`＋`bindingsChanged` emit 在场＋整段替换老形状⛔ 回来）。
+读数：cargo **15/15**・vitest **380/380**（17 档，+7 格）・`ext:check`／`build` rc=0・台架 `M0a/b/c + M1~M6 BAD=0`。
+⚠ 一颗已知盲区：假宿主 `tests/_dochost.cjs` 的 `setDocBindings` 只回表名、⛔ 复刻合并规则（复刻＝在注入脚本里写第三份实现），
+所以 doc 那一层闸门的绿**只**证明"页面接得住"，判"合并算得对不对"的只有上面那对夹具。

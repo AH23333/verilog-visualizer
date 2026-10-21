@@ -7,6 +7,48 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R167b：绑定表判据搬进 `shared/` 一份主人，桌面壳读写两头补齐（2026-10-21，同夜第五段）
+
+> R166 深查时撞上的第一颗（§4#19/#20）。这一批问的是：**同一张 `.verilogviz.json`，两壳写出来、读回来是同一张吗？**
+> 文档写着"两个壳一致"，而现读＝写侧 Rust 整段替换、读侧各层值照原文合并。
+> 后果不是抽象的"行为分岔"而是**可数的**：本仓真夹具里 `test_files/alu_top/.verilogviz.json` 10 条住 **6 颗宿主档**、
+> `examples/.verilogviz.json` 12 条住 **5 颗** ⇒ 在桌面放一颗部件＝顶掉同一份工程里 5~9 条别档绑定。
+
+### Fixed
+- **判据搬进 `shared/bindingsLayer.ts`**（⛔ 依赖 vscode）：`normalizePartName`/`relFrom`/`resolveLayerValue`/`dirChain`
+  四把尺从 `extension/src/sandboxFiles.ts` 搬过去，那边改成 re-export（私有实现清零）；
+  新立两颗纯函数＝`docLayerWrite`（v0.4 写侧：只覆写本文档条目、别档前缀键不落本表、手编条目一颗不碰、值按本层相对）
+  与 `layerFold`（读侧：键与值都按**那一层目录**折回根相对）。
+- **Rust 那侧写镜像并两头接上**：`doc_layer_write`/`layer_fold`/`normalize_part_name`/`rel_from`/`resolve_layer_value`，
+  `set_doc_bindings` 与 `get_all_bindings` 都改吃它 ⇒ 桌面壳从此⛔ 拍整张表，跨层值（`../shared/x.djs`）也解得开。
+- **§4#20**：写完绑定表真的 `emit("vvh-message", {vvh:'push',op:'bindingsChanged'})`——
+  旧注释写着"直接 emit 一条 push 让活画布重读"而那颗 emit 不存在（＝注释比代码多说一句，下一个人会照着注释以为做过了）。
+- 搬的过程里被抓的三处（都写进注释与本文，⛔ 只在对话里说过）：
+  ① `export { x } from '…'` **只对外转交、⛔ 在本地绑名字** ⇒ 文件内部四处调用点当场炸 79 格（`dirChain is not defined`）；
+  ② 我把夹具三处期望写错了（入站前缀键的宿主段＝**根相对** `docRel`；折叠视图的键与值**都**折回根相对），
+  实现是 faithful 的 ⇒ 先问"成品缺数还是清单多数"，⛔ 放宽实现迁就我的期望；
+  ③ 台架自己坏两处：`cargo test` 在仓库根跑（⛔ `Cargo.toml`）拿 rc=101，被读成"这一臂没红"；
+  变异锚点我拿 Rust 那串去命中 TS 那行（命中 0 次＝站点没定准，台架当场拒绝执行）。
+
+### Test
+- **成对判据（本批的核心形状）**：`shared/bindingsFixtures.json` 一案一输入一期望，
+  vitest（`tests/unit/bindingsLayer.test.ts` 6 格）与 `cargo test`（`bindings_fixtures_are_the_same_table_on_both_shells`）
+  **各吃同一份文件** ⇒ 一边改规则、另一边必红。三族颗数各有下限断言（normalize/write/fold 各 ≥4），⛔ 空族当绿。
+- 新格 `relFrom ↔ resolveLayerValue 互逆`（写时按层相对、读时按层折回＝同一把尺的两半）与
+  `docLayerWrite 反件`（别档前缀键与裸键⛔ 被本档放置改写）。
+- **漂移闸⑭**（`tauriMirror`）：两半壳都点名同一份夹具、`sandboxFiles` 只许 re-export（禁项按 `function 名字(` 那一形打，
+  ⛔ 扫到调用点）、Rust 接 `doc_layer_write`/`layer_fold`、那句 emit 在场、整段替换的老形状⛔ 回来。
+- 变异台架 `.tmpbuild/bench_r167.cjs`：**M0a/M0b/M0c 起跑件 + M1~M6 全 PASS、BAD=0**
+  （M1/M2 打 Rust 判据⇒cargo 红；M6 打 TS 判据⇒vitest 红；M3/M4/M5 打闸⑭；每臂按字节还原＋sha 核对）。
+- 读数：`cargo test` **15/15**（+2 臂）・vitest **380/380**（17 档，+7 格）・`pnpm ext:check` **0**・`pnpm build` **0**・
+  `pnpm api:doc` 无需重跑（本批⛔ 改契约与回值，只改两壳共同的实现判据）。
+
+### 还欠着的
+- §4#17 桌面⛔ 绑定**录入**入口——本批把"写完表活画布看得见"补齐了，但"在哪儿点着写"仍只有 VS Code 那两块板。
+- 假宿主 `tests/_dochost.cjs` 的 `setDocBindings` 只回表名、⛔ 复刻合并规则（复刻＝在注入脚本里写第三份实现）；
+  ⇒ 它量不到"合并算错"这一族，判这一族的只有上面那对夹具。这句同步写进 §4#19 尾巴，⛔ 下一个人把 doc 闸门的绿读成"合并也验过"。
+
+---
 ## [未发布 Unreleased] — R166：名册上最后两颗**哑巴写面**交回"动了哪颗文件"，桌面导出把落点上屏（2026-10-21，同夜第四段）
 
 > 这一批问的是：宿主**做完一件事之后**，它把结果说给调用方了吗？把名册 16 颗逐颗过了一遍，
