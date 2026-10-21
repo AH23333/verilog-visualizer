@@ -363,6 +363,132 @@ fn doc_table_rel(doc_name: &str) -> Option<String> {
     Some(if dir.is_empty() { META_FILE.to_string() } else { format!("{dir}/{META_FILE}") })
 }
 
+/* ── 绑定表判据（R167b）：`shared/bindingsLayer.ts` 的 Rust 镜像 ─────────────────────────
+ * 为什么要抄这一份：TS⛔ 在 Rust 里跑（没有共享编译器），所以规则只能各写一遍——
+ * 但**判据只许有一份**：两壳吃同一份 `shared/bindingsFixtures.json`（下面 `bindings_fixture_parity` 那臂），
+ * 改一边不改另一边，cargo 当场红。§4#19 登记的原罪就是"文档写着两个壳一致而⛔ 问过任何一把尺"。
+ * 语义（协议 §5 v0.4）：表里的 value 与前缀键的宿主段都**相对那张表所在目录**；交回调用方才折成根相对。
+ */
+const KEY_SEP: &str = "::";
+
+/// map 里取值 → 字符串（照 TS `String(v || '')`：null／缺字段＝空串，别的标量＝它的字面文本）。
+fn str_of(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Null => String::new(),
+        other => other.to_string().trim_matches('"').to_string(),
+    }
+}
+
+fn split_binding_key(key: &str) -> (&str, &str) {
+    match key.rfind(KEY_SEP) {
+        Some(i) => (&key[..i], &key[i + KEY_SEP.len()..]),
+        None => ("", key),
+    }
+}
+
+fn join_binding_key(host: &str, inst: &str) -> String {
+    if host.is_empty() { inst.to_string() } else { format!("{host}{KEY_SEP}{inst}") }
+}
+
+/// 尾部连续的 `.djs`（不分大小写）折成一条——照 TS `/(\.djs)+$/i`。
+fn collapse_djs_tail(s: &str) -> String {
+    let mut hits = 0usize;
+    let mut cur = s.to_lowercase();
+    while cur.ends_with(".djs") {
+        hits += 1;
+        cur.truncate(cur.len() - 4);
+    }
+    if hits == 0 { return s.to_string(); }
+    // 被剥掉的尾是 ASCII `.djs` ⇒ 这个下标必落在字符边界上
+    format!("{}\u{2e}djs", &s[..s.len() - 4 * hits])
+}
+
+/// 有扩展名＝最后一个 `.` 之后全是 ASCII 字母数字（⛔ 认 `_`，照 TS `/\\.[a-z0-9]+$/i`）。
+fn has_ext(s: &str) -> bool {
+    match s.rfind('.') {
+        Some(i) => {
+            let tail = &s[i + 1..];
+            !tail.is_empty() && tail.chars().all(|c| c.is_ascii_alphanumeric())
+        }
+        None => false,
+    }
+}
+
+/// 部件名归一：`a.djs.djs`→`a.djs`、`adder.v`→原样（强套 `.djs` 尾＝"绑了没反应"真根源）、
+/// `plain`→`plain.djs`、空串原样交回（调用方据此判这颗没值）。
+fn normalize_part_name(part: &str) -> String {
+    let segs: Vec<&str> = part.split('/').filter(|s| !s.is_empty()).collect();
+    if segs.is_empty() { return part.to_string(); }
+    let last = collapse_djs_tail(segs[segs.len() - 1]);
+    let last = if has_ext(&last) { last } else { format!("{last}.djs") };
+    let out = segs[..segs.len() - 1].join("/");
+    if out.is_empty() { last } else { format!("{out}/{last}") }
+}
+
+/// 本层目录 + 可能含 `../` 的相对值 → 根相对（`.` 丢、`..` 回退）。
+fn resolve_layer_value(dir: &str, value: &str) -> String {
+    let mut out: Vec<&str> = Vec::new();
+    let head = format!("{dir}/");                     // ⚔ 借位要落在 let 上：内联 `format!` 的临时值在 for 之前就没了
+    for s in head.split('/').chain(value.split('/')).filter(|s| !s.is_empty()) {
+        if s == "." { continue; }
+        if s == ".." { out.pop(); } else { out.push(s); }
+    }
+    out.join("/")
+}
+
+/// 根相对 → 相对 `dir` 那一层（`../sub/x.djs` 形态；与 `resolve_layer_value` 是同一把尺的两半）。
+fn rel_from(dir: &str, root_rel: &str) -> String {
+    let dsegs: Vec<&str> = dir.split('/').filter(|s| !s.is_empty()).collect();
+    let fsegs: Vec<&str> = root_rel.split('/').filter(|s| !s.is_empty()).collect();
+    let mut i = 0usize;
+    while i < dsegs.len() && i + 1 < fsegs.len() && dsegs[i] == fsegs[i] { i += 1; }
+    let ups = dsegs.len() - i;
+    let mut parts: Vec<String> = vec!["..".to_string(); ups];
+    parts.extend(fsegs[i..].iter().map(|s| s.to_string()));
+    parts.join("/")
+}
+
+/// 写侧判据（v0.4）：**只覆写本文档的条目**。入站＝画布的折叠视图（裸键＋`docRel::实例`）。
+/// 别档前缀键⛔ 落本表；值先归一再按本层相对；空值＝忽略这一条（删走别的路）。
+fn doc_layer_write(existing: &serde_json::Map<String, Value>, doc_rel: &str, incoming: &serde_json::Map<String, Value>) -> serde_json::Map<String, Value> {
+    let dir = match doc_rel.rfind('/') { Some(i) => &doc_rel[..i], None => "" };
+    let base = rel_from(dir, doc_rel);
+    let mut wanted: Vec<(String, String)> = Vec::new();        // 实例名 → 根相对部件名（保序，形状照 JS Map）
+    for (k, v) in incoming {
+        if k.is_empty() { continue; }
+        let full = normalize_part_name(&str_of(v));
+        if full.is_empty() { continue; }
+        let (host, inst) = split_binding_key(k);
+        if !host.is_empty() && host != doc_rel { continue; }   // 折叠视图里的过路客（别档条目）
+        if let Some(pos) = wanted.iter().position(|(i, _)| i == inst) { wanted[pos].1 = full.clone(); }
+        else { wanted.push((inst.to_string(), full)); }
+    }
+    let mut next = serde_json::Map::new();
+    for (k, v) in existing {
+        let (host, inst) = split_binding_key(k);
+        if host == base && wanted.iter().any(|(i, _)| i == inst) { continue; }   // 只顶被重写的本档条目
+        next.insert(k.clone(), Value::String(str_of(v)));
+    }
+    for (inst, full) in wanted {
+        let prefix = format!("{dir}/");
+        let value = if !dir.is_empty() && full.starts_with(&prefix) { full[prefix.len()..].to_string() } else { rel_from(dir, &full) };
+        next.insert(join_binding_key(&base, &inst), Value::String(value));
+    }
+    next
+}
+
+/// 读侧判据：把**某一层**表折进累计视图（键与值都回根相对；本层写空值＝取消远层那条）。
+fn layer_fold(merged: &mut serde_json::Map<String, Value>, dir: &str, layer: &serde_json::Map<String, Value>) {
+    for (k, v) in layer {
+        let val = normalize_part_name(&str_of(v));
+        let (host, inst) = split_binding_key(k);
+        let out_key = if host.is_empty() { k.clone() } else { join_binding_key(&resolve_layer_value(dir, &normalize_part_name(host)), inst) };
+        if val.is_empty() { merged.remove(&out_key); continue; }
+        merged.insert(out_key, Value::String(resolve_layer_value(dir, &val)));
+    }
+}
+
 fn read_json(path: &Path) -> Option<Value> {
     let mut f = fs::File::open(path).ok()?;
     let mut s = String::new();
@@ -487,6 +613,8 @@ fn import_legacy(state: &State<AppState>, args: Value) -> Result<Value, String> 
 }
 
 /// 绑定关系（R137 目录级）：从文档所在目录向上走到工程根，逐层合并 bindings（近层覆盖）。
+/// R167b：合并这一步交回判据层 `layer_fold`（键与值都按**那一层目录**折成根相对）——
+/// 旧形状照原文 insert ⇒ 跨层值（`../shared/x.djs`）在桌面解不到，而扩展壳折得出（§4#19 读侧那半颗）。
 fn get_all_bindings(state: &State<AppState>, args: Value) -> Result<Value, String> {
     let root = project_root(state);
     let doc = args.get("doc").and_then(|v| v.as_str()).unwrap_or("");
@@ -508,15 +636,13 @@ fn get_all_bindings(state: &State<AppState>, args: Value) -> Result<Value, Strin
         cur = d.parent().map(|p| p.to_path_buf()).filter(|p| p.starts_with(&root));
     }
 
-    // 从最远（root）向最近合并，近层覆盖
+    // 从最远（root）向最近折，近层覆盖
     let mut merged: serde_json::Map<String, Value> = serde_json::Map::new();
     for dir in dirs.iter().rev() {
-        let bp = dir.join(META_FILE);
-        if let Some(v) = read_json(&bp) {
+        let rel = dir.strip_prefix(&root).map(|p| p.to_string_lossy().replace('\\', "/")).unwrap_or_default();
+        if let Some(v) = read_json(&dir.join(META_FILE)) {
             if let Some(b) = v.get("bindings").and_then(|b| b.as_object()) {
-                for (k, val) in b {
-                    merged.insert(k.clone(), val.clone());
-                }
+                layer_fold(&mut merged, &rel, b);
             }
         }
     }
@@ -524,26 +650,28 @@ fn get_all_bindings(state: &State<AppState>, args: Value) -> Result<Value, Strin
 }
 
 /// 写一份文档的绑定表，回**那张表的根相对路径**（`''`＝无名文档：一颗字节不动，见 `doc_table_rel`）。
-/// ⚠ 在册分岔（R166 现读登记）：这里仍是**整段替换** `bindings`，而扩展壳 v0.4 的
-/// `sandboxFiles.setDocBindings` 只覆写**本文档**的条目（别档前缀键不落本表、手编条目一颗不碰）
-/// 且值相对本层；桌面读侧 `get_all_bindings` 也照原文合并（⛔ 把每层值折成根相对，跨层解不到）。
-/// 补齐要把读写两头一起搬（与 TS 成对判据），另案。
-/// 另：函数尾⛔ 广播 `bindingsChanged`——旧注释写着"直接 emit 一条 push"而现读**没有那颗 emit**
-/// ⇒ 桌面活画布看不见自己刚写的表（刷新才有）。同 §4 的"注释说的比代码做的多"那族。
-fn set_doc_bindings(state: &State<AppState>, args: Value) -> Result<Value, String> {
+/// R167b：合并判据交回 `doc_layer_write`（v0.4＝只覆写本文档条目，别档前缀键与手编条目一颗不碰），
+/// 与扩展壳吃**同一份** `shared/bindingsFixtures.json` 成对判（旧形状整段替换＝一次放置顶掉同表 5~9 条别档绑定）。
+/// 写完广播 `bindingsChanged`（§4#20）：扩展壳同位置是 `broadcastBindingsChanged()`，
+/// 桌面壳此前⛔ emit ⇒ 活画布看不见自己刚写的表，要刷新才亮。
+fn set_doc_bindings(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
     let root = project_root(state);
     let doc_name = args.get("docName").and_then(|v| v.as_str()).unwrap_or("");
     let Some(table_rel) = doc_table_rel(doc_name) else {
         return Ok(json!(""));
     };
+    let doc_rel = sanitize_rel(doc_name, "");
     let bindings = args.get("bindings").cloned().unwrap_or(json!({}));
     let binding_path = root.join(&table_rel);
     let mut obj = read_json(&binding_path).unwrap_or(json!({}));
     if !obj.is_object() {
         obj = json!({});
     }
-    obj["bindings"] = bindings;
+    let existing = obj.get("bindings").and_then(|b| b.as_object()).cloned().unwrap_or_default();
+    let incoming = bindings.as_object().cloned().unwrap_or_default();
+    obj["bindings"] = Value::Object(doc_layer_write(&existing, &doc_rel, &incoming));
     write_json(&binding_path, &obj);
+    let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "bindingsChanged" }));
     Ok(json!(table_rel))
 }
 
@@ -557,7 +685,7 @@ fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value)
         "copyToSandbox" => copy_to_sandbox(state, args),
         "importLegacyData" => import_legacy(state, args),
         "getAllBindings" => get_all_bindings(state, args),
-        "setDocBindings" => set_doc_bindings(state, args),
+        "setDocBindings" => set_doc_bindings(app, state, args),
         // 跳回源码行：桌面壳用系统默认编辑器打开（首版简单处理：no-op，调用方忽略）。
         // R161/R162 桌面壳文件桥：home 列文档 + 点开自取（vscodeShell/漂移闸①锁两颗双壳同步在账）。
         // R164 补两颗源码原语：桌面画布自己算闭包（引擎在 `shared/compileClosure.ts`，fs 由这两颗接进来），
@@ -734,5 +862,55 @@ mod envelope_tests {
             .collect::<Vec<_>>();
         assert_eq!(hits.len(), 1, "绑定表字面量出现 {} 次（第二真源）：{:?}", hits.len(), hits);
         assert!(hits[0].contains("const META_FILE"), "唯一那颗必须是常量定义，而⛔ 散在调用点");
+    }
+
+    /// R167b 的**成对判据**：Rust 判据层吃 `shared/bindingsFixtures.json`，vitest 那半颗吃同一份文件
+    /// （`tests/unit/bindingsLayer.test.ts`）。两壳吐同一张表这件事从此⛔ 靠文档里那句"两个壳一致"。
+    /// 夹具缺席／族内一颗都没有＝panic（⛔ 静默 skip＝这道闸瞎了而屏上全绿）。
+    #[test]
+    fn bindings_fixtures_are_the_same_table_on_both_shells() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/bindingsFixtures.json");
+        let raw = fs::read_to_string(&path).unwrap_or_else(|e| panic!("夹具读不到：{}（{e}）", path.display()));
+        let fx: Value = serde_json::from_str(&raw).expect("bindingsFixtures.json ⛔ 是合法 json");
+        let as_map = |v: &Value| -> std::collections::BTreeMap<String, String> {
+            v.as_object().map(|m| m.iter().map(|(k, x)| (k.clone(), str_of(x))).collect()).unwrap_or_default()
+        };
+
+        let nz = fx.get("normalize").and_then(|v| v.as_array()).expect("夹具缺 normalize 族");
+        assert!(nz.len() >= 4, "normalize 族只有 {} 颗（尺静默空跑）", nz.len());
+        for c in nz {
+            let i = c.get("in").and_then(|v| v.as_str()).unwrap();
+            assert_eq!(normalize_part_name(i), c.get("out").and_then(|v| v.as_str()).unwrap(), "normalize 收到 {i:?}");
+        }
+
+        let ws = fx.get("write").and_then(|v| v.as_array()).expect("夹具缺 write 族");
+        assert!(ws.len() >= 4, "write 族只有 {} 颗", ws.len());
+        for c in ws {
+            let got = doc_layer_write(
+                &c["existing"].as_object().cloned().unwrap_or_default(),
+                c["docRel"].as_str().unwrap(),
+                &c["incoming"].as_object().cloned().unwrap_or_default(),
+            );
+            assert_eq!(as_map(&Value::Object(got)), as_map(&c["expected"]), "write 案 {:?}", c["name"]);
+        }
+
+        let folds = fx.get("fold").and_then(|v| v.as_array()).expect("夹具缺 fold 族");
+        assert!(folds.len() >= 4, "fold 族只有 {} 颗", folds.len());
+        for c in folds {
+            let mut merged = c["seed"].as_object().cloned().unwrap_or_default();
+            layer_fold(&mut merged, c["dir"].as_str().unwrap(), &c["layer"].as_object().cloned().unwrap_or_default());
+            assert_eq!(as_map(&Value::Object(merged)), as_map(&c["expected"]), "fold 案 {:?}", c["name"]);
+        }
+    }
+
+    /// 两颗纯尺必须互逆（写时按层相对、读时按层折回；一端改了另一端没跟＝同一张表读不出原名）。
+    #[test]
+    fn rel_from_and_resolve_layer_value_are_inverses() {
+        for (dir, root_rel) in [("alu_top", "shared/mux.djs"), ("", "parts/q.djs"), ("a/b/c", "a/x.djs")] {
+            let layer_value = rel_from(dir, root_rel);
+            assert_eq!(resolve_layer_value(dir, &layer_value), root_rel, "dir={dir} value={layer_value}");
+        }
+        assert_eq!(normalize_part_name("adder.v"), "adder.v", "⛔ 给 .v 部件强加 .djs 尾＝绑了没反应");
+        assert_eq!(normalize_part_name("a.DJS.djs"), "a.djs", "尾族大小写不敏感（照 TS 的 /i）");
     }
 }

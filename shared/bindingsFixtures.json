@@ -1,0 +1,87 @@
+{
+  "_why": "R167b 的成对判据正本：TS（`shared/bindingsLayer.ts`）与 Rust（`src-tauri/src/protocol.rs` 的镜像）吃**同一份**输入，必须吐出同一张表。⛔ 拿这份文件当「文档」——它由 vitest 与 cargo test 各读一遍，改一边不改另一边当场红。",
+  "_convention": "docRel/dir/expected 的 value 与 `宿主::实例` 前缀键里的宿主段：写进表的是**相对那一层目录**，读回给调用方才折成根相对。",
+  "normalize": [
+    { "in": "adder.v", "out": "adder.v", "note": "已有别的扩展 ⇒ 原样保留（强套 .djs 尾＝resolvePartRef 永久解不到）" },
+    { "in": "fsm.djs.djs", "out": "fsm.djs", "note": "剥重复 .djs 只留一条（test_files 里实证的写入侧残留）" },
+    { "in": "plain", "out": "plain.djs", "note": "无扩展 ⇒ 补沙盒主形" },
+    { "in": "", "out": "", "note": "空串原样交回（调用方据此判这颗没值）" }
+  ],
+  "write": [
+    {
+      "name": "多档同住一张表：只覆写本文档条目，别档与裸键一颗不碰",
+      "docRel": "alu_top/fsm_controller.djs",
+      "existing": {
+        "fsm_controller.djs::a": "a.djs",
+        "alu_core.djs::b": "b.djs",
+        "counter": "parts/counter.djs"
+      },
+      "incoming": {
+        "alu_top/fsm_controller.djs::a": "alu_top/a2.djs",
+        "alu_core.djs::b": "alu_top/b.djs",
+        "mux": "shared/mux.djs"
+      },
+      "expected": {
+        "fsm_controller.djs::a": "a2.djs",
+        "alu_core.djs::b": "b.djs",
+        "counter": "parts/counter.djs",
+        "fsm_controller.djs::mux": "../shared/mux.djs"
+      },
+      "note": "入站＝画布的折叠视图（根相对宿主段）。这一形就是 §4#19：Rust 旧形状整段替换会把 alu_core.djs::b 与裸键 counter 一起顶掉。"
+    },
+    {
+      "name": "工程根文档：值按根相对写（根层不需要 ../）",
+      "docRel": "top.djs",
+      "existing": { "other.djs::x": "p.djs" },
+      "incoming": { "inst": "parts/q.djs" },
+      "expected": { "other.djs::x": "p.djs", "top.djs::inst": "parts/q.djs" }
+    },
+    {
+      "name": "写入的部件名先归一（三形一起递）",
+      "docRel": "top.djs",
+      "existing": {},
+      "incoming": { "g": "adder.v", "h": "fsm.djs.djs", "i": "plain" },
+      "expected": { "top.djs::g": "adder.v", "top.djs::h": "fsm.djs", "top.djs::i": "plain.djs" }
+    },
+    {
+      "name": "空值＝忽略这一条（⛔ 当「点名要删」，删走 setBindingInDir(null)）",
+      "docRel": "alu_top/fsm_controller.djs",
+      "existing": { "fsm_controller.djs::a": "keep.djs" },
+      "incoming": { "a": "", "b": "x.djs" },
+      "expected": { "fsm_controller.djs::a": "keep.djs", "fsm_controller.djs::b": "../x.djs" },
+      "note": "入站值＝根相对（`x.djs` 住在根），本层表在 alu_top ⇒ 落成 `../x.djs`；空值那条既⛔ 新增也⛔ 顶掉 keep.djs"
+    }
+  ],
+  "fold": [
+    {
+      "name": "跨层值与前缀键的宿主段都按那一层目录折回根相对",
+      "dir": "alu_top",
+      "seed": {},
+      "layer": { "b": "../shared/x.djs", "h.djs::i": "g.djs" },
+      "expected": { "b": "shared/x.djs", "alu_top/h.djs::i": "alu_top/g.djs" },
+      "note": "折叠视图的键与值**都**是根相对：宿主段 `h.djs` 住在 alu_top 那层 ⇒ 折成 `alu_top/h.djs::i`（R145；webview 按 raw.host＝根相对名匹配前缀）"
+    },
+    {
+      "name": "别层宿主段带 ../ 时也跟着折（折叠视图的键必须成根相对，webview 按它匹配前缀）",
+      "dir": "sub",
+      "seed": {},
+      "layer": { "../other/h.djs::i": "p.djs" },
+      "expected": { "other/h.djs::i": "sub/p.djs" },
+      "note": "宿主段带 `../` 时也跟着折；值同样按**那一层**折（p.djs 住在 sub 里 ⇒ sub/p.djs）"
+    },
+    {
+      "name": "本层写空值＝取消远层那一条（覆盖语义的另一半）",
+      "dir": "",
+      "seed": { "z": "root/z.djs" },
+      "layer": { "z": "" },
+      "expected": {}
+    },
+    {
+      "name": "近层覆盖远层（同键后写的那层赢）",
+      "dir": "alu_top",
+      "seed": { "counter": "root/counter.djs" },
+      "layer": { "counter": "local.djs" },
+      "expected": { "counter": "alu_top/local.djs" }
+    }
+  ]
+}

@@ -82,25 +82,12 @@ async function writeMeta(context: vscode.ExtensionContext, meta: VvMeta, dirRel 
  *  - **已有别的扩展（.v/.gate/.json）⇒ 原样保留**⛔ 再套 `.djs` 尾巴
  *    （`.v` 闭包部件被归成 `adder.v.djs`＝resolvePartRef 永久解不到＝"绑了没反应"）。
  */
-export function normalizePartName(part: string): string {
-  const segs = String(part || '').split('/').filter(Boolean);
-  if (!segs.length) return part;
-  let last = segs[segs.length - 1].replace(/(\.djs)+$/i, '.djs');
-  if (!/\.[a-z0-9]+$/i.test(last)) last = `${last}.djs`;
-  segs[segs.length - 1] = last;
-  return segs.join('/');
-}
+import { docLayerWrite, layerFold, normalizePartName, relFrom, resolveLayerValue, dirChain } from '../../shared/bindingsLayer';
 
-/** 目录链（文档目录 → … → 根），如 'a/b/x.djs' ⇒ ['a/b', 'a', ''] */
-export function dirChain(relName: string): string[] {
-
-  const dir = relName.includes('/') ? relName.slice(0, relName.lastIndexOf('/')) : '';
-  const out: string[] = [];
-  let cur = dir;
-  while (cur) { out.push(cur); const cut = cur.lastIndexOf('/'); cur = cut >= 0 ? cur.slice(0, cut) : ''; }
-  out.push('');
-  return out;
-}
+/** R167b：这四把尺搬到 `shared/bindingsLayer.ts`（两壳共用的判据层，⛔ 依赖 vscode）。
+ *  这里只 re-export——旧的调用点（bindingPanel / customEditors / 单测）⛔ 改字，
+ *  而"同一把规则两份实现"这件事从源头断掉。 */
+export { normalizePartName, resolveLayerValue, relFrom, dirChain } from '../../shared/bindingsLayer';
 
 /**
  * 某文档视角的生效绑定（链合并 + 值解析回根相对）：
@@ -108,18 +95,12 @@ export function dirChain(relName: string): string[] {
  */
 export async function bindingsForFile(context: vscode.ExtensionContext, docRel: string): Promise<Record<string, string>> {
   const chain = dirChain(docRel);
-  const merged: Record<string, string> = {};
+  let merged: Record<string, string> = {};
   for (const dir of [...chain].reverse()) {          // 根 → 文档目录（近层覆盖）
     const meta = await readMetaAt(context, dir);
     if (!meta) continue;
-    for (const [k, v] of Object.entries(meta.bindings)) {
-      const val = normalizePartName(String(v || ''));
-      // R145 多层精控：`宿主文档::实例名` 前缀键——宿主写的是相对本层的，输出折回**根相对**
-      // （webview gateSystem 按 raw.host／activeCtxDoc＝根相对名匹配前缀）。裸键语义不变。
-      const outKey = k.includes('::') ? `${resolveLayerValue(dir, normalizePartName(k.slice(0, k.lastIndexOf('::'))))}${k.slice(k.lastIndexOf('::'))}` : k;
-      if (!val) { delete merged[outKey]; continue; }
-      merged[outKey] = resolveLayerValue(dir, val);        // 本层目录 + 可能含 ../ 的相对值 → 根相对
-    }
+    // 折这一层的尺住 `shared/bindingsLayer.layerFold`（值与前缀键的宿主段都按**那一层目录**回根相对）
+    merged = layerFold(merged, dir, meta.bindings || {});
   }
   return merged;
 }
@@ -186,30 +167,6 @@ export async function setBindingInDir(context: vscode.ExtensionContext, dirRel: 
   await writeMeta(context, meta, dir);
 }
 
-/** 同目录表内相对化：'../sub/x.djs' 形态（部件不在文档目录时用相对跳转；链解析侧按层目录回根相对）。
- *  2026-10-18 导出：绑定面板深层行写回也要同一把尺（前缀键的宿主段必须按**表层目录**相对）。 */
-export function relFrom(dir: string, rootRel: string): string {
-  const dsegs = dir.split('/').filter(Boolean);
-  const fsegs = rootRel.split('/').filter(Boolean);
-  let i = 0;
-  while (i < dsegs.length && i < fsegs.length - 1 && dsegs[i] === fsegs[i]) i++;
-  const ups = dsegs.length - i;
-  return [...Array(ups).fill('..'), ...fsegs.slice(i)].join('/');
-}
-
-/** 链解析把各层 value（含 ../）折算成根相对路径 */
-/** 本层目录 + 可能含 ../ 的相对值 → 根相对（R160 批次四转导出给 bindings.explain 镜像同一把尺） */
-export function resolveLayerValue(dir: string, value: string): string {
-  const segs = (dir ? `${dir}/` : '').split('/').concat(value.split('/')).filter(Boolean);
-  const out: string[] = [];
-  for (const s of segs) {
-    if (s === '.') continue;
-    else if (s === '..') out.pop();
-    else out.push(s);
-  }
-  return out.join('/');
-}
-
 /** 画布 RPC（兼容旧形状）：**只覆写本文档的条目**（R158/协议 §5 v0.4——⛔ 整表替换）。
  *  入站 map＝画布手里的折叠视图（裸键＋根相对前缀键）：别档前缀键⛔ 落本层表（修前画布
  *  一次放置把整张折叠表原样拍回目录＝两域内容互拍的污染主源）；本档条目一律产前缀键。
@@ -219,29 +176,10 @@ export async function setDocBindings(context: vscode.ExtensionContext, docName: 
   const docRel = docName ? (pathRel(root, vscode.Uri.joinPath(root, docName)) || docName) : '';
   if (!docRel) return '';                            // ⛔ 无名文档＝没资格写表（旧形状里这颗静默建根表是事故）
   const dir = docRel.includes('/') ? docRel.slice(0, docRel.lastIndexOf('/')) : '';
-  const base = relFrom(dir, docRel);                         // 宿主段（相对本层）
   const meta = (await readMetaAt(context, dir)) || { circuits: [], bindings: {} };
-  const incoming = new Map<string, string>();                // 实例名 → 值（根相对，待相对化）
-  for (const [k, v] of Object.entries(bindings || {})) {
-    if (!k) continue;
-    const full = normalizePartName(String(v || ''));
-    if (!full) continue;
-    if (k.includes('::')) {
-      if (k.slice(0, k.lastIndexOf('::')) !== docRel) continue;   // 别档的前缀键＝折叠视图的过路客，⛔ 进本表
-      incoming.set(k.slice(k.lastIndexOf('::') + 2), full);
-    } else incoming.set(k, full);                            // 裸入站＝本档现生效绑定 → 固化成前缀键
-  }
-  const next: Record<string, string> = {};
-  for (const [k, v] of Object.entries(meta.bindings || {})) {
-    const host = k.includes('::') ? k.slice(0, k.lastIndexOf('::')) : '';
-    const inst = k.includes('::') ? k.slice(k.lastIndexOf('::') + 2) : k;
-    if (host === base && incoming.has(inst)) continue;       // 只顶被重写的本档条目
-    next[k] = String(v);
-  }
-  for (const [inst, full] of incoming) {
-    next[`${base}::${inst}`] = dir && full.startsWith(`${dir}/`) ? full.slice(dir.length + 1) : relFrom(dir, full);
-  }
-  meta.bindings = next;
+  // 判据住 `shared/bindingsLayer.docLayerWrite`（R167b）：桌面壳那份 Rust 写的是**同一颗函数**的镜像，
+  // 两边由 `shared/bindingsFixtures.json` 成对判（⛔ 在这里再抄一份规则＝第四把尺）。
+  meta.bindings = docLayerWrite(meta.bindings || {}, docRel, bindings || {});
   await writeMeta(context, meta, dir);
   return metaPathOf(dir);
 }

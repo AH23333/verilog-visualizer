@@ -257,4 +257,33 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
       expect(src).toContain('isDesktopShell');
     }
   });
+
+  // ⑭ R167b 绑定表判据的"一份主人"（§4#19/#20 的修法形状本身也要钉住）。
+  //    这一颗问的不是"两边算得对不对"（那归 `shared/bindingsFixtures.json` 那对成对判据：
+  //    vitest 与 cargo 各吃同一份文件），而问**这套规则有没有又长出第二份**：
+  //    搬进 `shared/` 之后扩展壳⛔ 留私有实现，桌面壳的 Rust 镜像⛔ 改吃不到夹具。
+  it('绑定判据只有一份主人，且两壳都吃同一份夹具（⛔ 再长出第三份实现）', () => {
+    const files = read('extension/src/sandboxFiles.ts');
+    const layer = read('shared/bindingsLayer.ts');
+    const witness = read('tests/unit/bindingsLayer.test.ts');
+    const fx = JSON.parse(read('shared/bindingsFixtures.json'));
+    // 夹具三族都得有内容（空族＝两把尺同时空跑，比⛔ 没有还糟）
+    expect(Array.isArray(fx.normalize) && fx.normalize.length, 'normalize 族空').toBeGreaterThanOrEqual(4);
+    expect(Array.isArray(fx.write) && fx.write.length, 'write 族空').toBeGreaterThanOrEqual(4);
+    expect(Array.isArray(fx.fold) && fx.fold.length, 'fold 族空').toBeGreaterThanOrEqual(4);
+    // 两颗消费者都点名同一份夹具（少一边＝那一边的成对判据静默消失）
+    expect(proto, 'Rust 臂⛔ 吃夹具（那半壳又变成没人对的镜像）').toContain('bindingsFixtures.json');
+    expect(witness, 'TS 臂⛔ 吃夹具').toContain('bindingsFixtures.json');
+    // 扩展壳只许 re-export（禁项按"函数声明"这一形打，⛔ 扫到调用点）
+    expect(files).toContain('export { normalizePartName, resolveLayerValue, relFrom, dirChain }');
+    for (const name of ['normalizePartName', 'resolveLayerValue', 'relFrom', 'dirChain']) {
+      expect(files, `sandboxFiles 里又出现一份 ${name} 的私有实现（第二真源）`).not.toMatch(new RegExp(`function ${name}\\(`));
+      expect(layer, `判据层⛔ 定义 ${name}`).toContain(`function ${name}`);
+    }
+    // Rust 两头都接到判据（写＝doc_layer_write，读＝layer_fold），并真的广播 bindingsChanged（§4#20）
+    expect(proto).toContain('doc_layer_write(&existing');
+    expect(proto).toContain('layer_fold(&mut merged, &rel, b)');
+    expect(proto, '写完绑定表⛔ 广播 ⇒ 桌面活画布看不见自己刚写的表（§4#20）').toContain('"op": "bindingsChanged"');
+    expect(proto, 'Rust 整段替换的老形状回来（obj["bindings"] = bindings）').not.toContain('obj["bindings"] = bindings;');
+  });
 });

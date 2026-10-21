@@ -133,8 +133,8 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | `appendOutput` | 输出通道 | Tauri 下 no-op |
 | `copyToSandbox` | 画布 → 沙盒 `.djs` | 两个壳一致 |
 | `importLegacyData` | 旧 localStorage → 真文件 | 两个壳一致 |
-| `getAllBindings` | 目录级绑定合并 | ⚠ **两壳不一致**（R166 现读，登记＝§4#19）：Rust 那份把各层值**照原文**合并，⛔ 折成根相对 ⇒ 跨层绑定（`../parts/x.djs`）在桌面壳解不到 |
-| `setDocBindings` | 写绑定表 | R166 起回值＝**那张表的根相对路径**（`metaPathOf`／`doc_table_rel` 各一颗主人；无名文档回 `''` 且⛔ 动盘）。⚠ 语义仍**两壳不一致**＝§4#19（Rust 整段替换 bindings，扩展壳 v0.4 只覆写本文档条目） |
+| `getAllBindings` | 目录级绑定合并 | ✅ **R167b 起两壳同一份判据**（`shared/bindingsLayer.layerFold` ↔ Rust `layer_fold`，各层值与前缀键宿主段都按那一层目录折回根相对；成对判据＝`shared/bindingsFixtures.json`） |
+| `setDocBindings` | 写绑定表 | R166 起回值＝**那张表的根相对路径**（`metaPathOf`／`doc_table_rel` 各一颗主人；无名文档回 `''` 且⛔ 动盘）。✅ **R167b：写侧也翻成 v0.4 同一份判据**（`docLayerWrite` ↔ `doc_layer_write`：只覆写本文档条目、别档前缀键不落本表、手编条目一颗不碰、值按本层相对）＋写完广播 `bindingsChanged`（§4#20） |
 | `jumpToSource` | 跳源码行 | Tauri 下 no-op |
 | `agentConfig` | 选后端 + 填配置 | 本文件新增 |
 | `agentRun` | 跑一轮 agent | 本文件新增，`cwd` = 工程目录 |

@@ -1,0 +1,135 @@
+// ============================================================================
+// 目录级绑定表的**判据层**（R167b＝§4#19/#20 的那把刀）：纯字符串进、纯字符串出，⛔ 依赖 vscode。
+//
+// 为什么要单独一颗文件：这套规则原本只住在 `extension/src/sandboxFiles.ts` 里，
+// 而桌面壳（Rust）也要写同一张 `.verilogviz.json`。Rust⛔ 吃 TS（没有共享编译器），
+// 于是它只能自己再写一份——现读到的形状是**两份不一样的规则**：
+//  · 写侧：扩展壳只覆写**本文档**的条目（v0.4，协议 §5），Rust 拿 `obj["bindings"] = incoming` 整段替换
+//    ⇒ 本仓真夹具里 `test_files/alu_top/.verilogviz.json` 10 条住 6 颗宿主档，桌面一次放置顶掉 5 条别档；
+//  · 读侧：扩展壳把各层值按**那一层目录**折回根相对（`resolveLayerValue`），Rust 照原文合并
+//    ⇒ 跨层写法（`../shared/x.djs`）在桌面解不到。
+// 搬进这里之后，TS 侧⛔ 再各写一份（`sandboxFiles` 改为 re-export＋调用这两颗纯函数），
+// Rust 侧照本文件写镜像，两壳由**同一份 `shared/bindingsFixtures.json`** 成对判（vitest 与 cargo 各吃一次）。
+//
+// ⚠ 一颗约定要先说死：表里的 value 与 `宿主::实例` 前缀键里的宿主段，**都相对"那张表所在目录"**书写；
+//   只有交回调用方（webview / agent）的那份才是根相对。两侧混一次就得到一张"看起来对、解不开"的表。
+// ============================================================================
+
+export type BindingMap = Record<string, string>;
+
+/** 分隔符与前缀键的接缝（`::` 是协议 §5 的正本形状，⛔ 在这里换字）。 */
+const PREFIX_SEP = '::';
+
+/**
+ * 部件文件路径归一（R137）：
+ *  - `fsm_controller.djs.djs`（test_files/.verilogviz.json 实证的写入侧残留）⇒ 剥重复 `.djs` 只留一条；
+ *  - 无任何扩展 ⇒ 补 `.djs`（沙盒部件主形）；
+ *  - **已有别的扩展（.v/.gate/.json）⇒ 原样保留**⛔ 再套 `.djs` 尾
+ *    （`.v` 闭包部件被归成 `adder.v.djs`＝resolvePartRef 永久解不到＝"绑了没反应"）。
+ * 空串/纯斜杠原样交回（调用方据此判"这颗没值"）。
+ */
+export function normalizePartName(part: string): string {
+  const segs = String(part || '').split('/').filter(Boolean);
+  if (!segs.length) return part;
+  let last = segs[segs.length - 1].replace(/(\.djs)+$/i, '.djs');
+  if (!/\.[a-z0-9]+$/i.test(last)) last = `${last}.djs`;
+  segs[segs.length - 1] = last;
+  return segs.join('/');
+}
+
+/** 本层目录 + 可能含 `../` 的相对值 → **根相对**（读侧折算的唯一一把尺）。 */
+export function resolveLayerValue(dir: string, value: string): string {
+  const segs = (dir ? `${dir}/` : '').split('/').concat(value.split('/')).filter(Boolean);
+  const out: string[] = [];
+  for (const s of segs) {
+    if (s === '.') continue;
+    else if (s === '..') out.pop();
+    else out.push(s);
+  }
+  return out.join('/');
+}
+
+/** 根相对 → 相对 `dir` 那一层（`../sub/x.djs` 形态；链解析侧按层回折，两端必须是同一把尺）。 */
+export function relFrom(dir: string, rootRelPath: string): string {
+  const dsegs = dir.split('/').filter(Boolean);
+  const fsegs = rootRelPath.split('/').filter(Boolean);
+  let i = 0;
+  while (i < dsegs.length && i < fsegs.length - 1 && dsegs[i] === fsegs[i]) i++;
+  const ups = dsegs.length - i;
+  return [...Array(ups).fill('..'), ...fsegs.slice(i)].join('/');
+}
+
+/** 目录链（文档目录 → … → 根），如 `'a/b/x.djs'` ⇒ `['a/b','a','']`。读侧从根往本层覆盖。 */
+export function dirChain(relName: string): string[] {
+  const dir = relName.includes('/') ? relName.slice(0, relName.lastIndexOf('/')) : '';
+  const out: string[] = [];
+  let cur = dir;
+  while (cur) {
+    out.push(cur);
+    const cut = cur.lastIndexOf('/');
+    cur = cut >= 0 ? cur.slice(0, cut) : '';
+  }
+  out.push('');
+  return out;
+}
+
+/** 一颗前缀键拆成 `[宿主段, 实例名]`；裸键的宿主段是 `''`（＝对整棵子树生效的全局项）。 */
+export function splitBindingKey(key: string): [string, string] {
+  const cut = key.lastIndexOf(PREFIX_SEP);
+  return cut < 0 ? ['', key] : [key.slice(0, cut), key.slice(cut + PREFIX_SEP.length)];
+}
+
+/** 宿主段＋实例名拼回键（裸宿主段＝裸键）。 */
+export function joinBindingKey(host: string, inst: string): string {
+  return host ? `${host}${PREFIX_SEP}${inst}` : inst;
+}
+
+/**
+ * 写一侧的判据（v0.4／协议 §5）：**只覆写本文档的条目**，别的颗一颗不碰。
+ * 入站 map＝画布手里的**折叠视图**（根相对宿主段的前缀键＋裸键），因此必须裁：
+ *  - 别档前缀键⛔ 落本表（修前画布一次放置把整张折叠表原样拍回目录＝两域内容互拍的污染主源）；
+ *  - 本档条目一律落成 `本层宿主::实例`，值按本层相对（`../` 跨层照写）；
+ *  - 值为空＝**忽略这一条**（⛔ 当"点名要删"）：删一颗绑定走 `setBindingInDir(null)` 那条明确的路，
+ *    折叠视图里夹带的空值只是画布当下解不出实现，拿它删表＝把"暂时不知道"写成"用户不要了"（与扩展壳既有行为逐字一致）；
+ *  - 未被本档涉及的条目（含裸键与别档前缀键）原样留着。
+ * `docRel`＝那颗文档的**根相对**名；空串＝无名文档，调用方⛔ 走到这里（写表没资格）。
+ */
+export function docLayerWrite(existing: BindingMap, docRel: string, incoming: BindingMap): BindingMap {
+  const dir = docRel.includes('/') ? docRel.slice(0, docRel.lastIndexOf('/')) : '';
+  const base = relFrom(dir, docRel);                       // 宿主段＝文档相对本层
+  const next: BindingMap = {};
+  const wanted = new Map<string, string>();                // 实例名 → 根相对部件名
+  for (const [k, v] of Object.entries(incoming || {})) {
+    if (!k) continue;
+    const full = normalizePartName(String(v || ''));
+    if (!full) continue;                                   // 空值＝忽略（⛔ 删，⛔ 写空串）
+    const [host] = splitBindingKey(k);
+    if (host && host !== docRel) continue;                 // 折叠视图里的过路客（别档条目）
+    wanted.set(splitBindingKey(k)[1], full);
+  }
+  for (const [k, v] of Object.entries(existing || {})) {
+    const [host, inst] = splitBindingKey(k);
+    if (host === base && wanted.has(inst)) continue;       // 只顶被重写的本档条目
+    next[k] = String(v);
+  }
+  for (const [inst, full] of wanted) {
+    next[joinBindingKey(base, inst)] = dir && full.startsWith(`${dir}/`) ? full.slice(dir.length + 1) : relFrom(dir, full);
+  }
+  return next;
+}
+
+/**
+ * 读一侧的判据：把**某一层**表的内容折成根相对视图（近层覆盖由调用方按链顺序叠）。
+ * 与 `docLayerWrite` 是同一把尺的两半：写时按层相对，读时按层折回。
+ */
+export function layerFold(merged: BindingMap, dir: string, layer: BindingMap): BindingMap {
+  const out: BindingMap = { ...merged };
+  for (const [k, v] of Object.entries(layer || {})) {
+    const val = normalizePartName(String(v || ''));
+    const [host, inst] = splitBindingKey(k);
+    const outKey = host ? joinBindingKey(resolveLayerValue(dir, normalizePartName(host)), inst) : k;
+    if (!val) { delete out[outKey]; continue; }            // 本层写空值＝在点名取消远层那条
+    out[outKey] = resolveLayerValue(dir, val);
+  }
+  return out;
+}
