@@ -99,8 +99,10 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 - `src-tauri/src/protocol.rs`：Rust 端线协议，镜像 `dispatch.ts` 的 11 个 RPC（文件读写用 `std::fs`）。
 - `src-tauri/src/agent.rs`：Rust 端 agent 运行时，`std::process::Command` spawn mock/aider/claude，
   NDJSON 流式解析 + `done` 去重，事件经 `vvh-message` 回传（逻辑同 `agentRuntime.ts`）。
-- `src-tauri/capabilities/default.json`：**关键缺失补丁**——给 `main` 窗口授权 `allow-vvh_request`
-  （Tauri v2 默认拒绝未授权自定义命令，否则运行时 invoke 会被拒）。
+- `src-tauri/capabilities/default.json`：**只留 `core:default`**。首版多挂了一枚 `allow-vvh_request`，
+  cargo build 当场红（Tauri v2 权限标识符只吃小写 ASCII/连字符，下划线+不存在的插件名双违规）——
+  实证：**app 级自定义命令（generate_handler!）本就不走 capability ACL**，任何能 postMessage 的 webview 都能 invoke，
+  ⛔ 需要也⛔ 能给 capability 白名单化；要收紧面得走自定义协议层守卫。（2026-10-21 真编译揪破的口误，原文"关键缺失补丁"作废。）
 - `src-tauri/icons/`：占位图标（`icon.ico` 须为**经典 BMP-DIB 格式**，不是 PNG 塞 ICO）。
 
 ### 2.4 启动脚本（`package.json`）
@@ -163,8 +165,12 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | 5 | Agent「后端选择 / Key 配置」UI | 当前 `getAgentHost().configure` 已存在但 **ChatPanel 没暴露设置入口**，默认 mock | 在 ChatPanel 加后端/模型/Key 输入；或读宿主设置 |
 | 6 | ChatPanel 渲染 | 最小版（纯文本气泡，无 assistant-ui、无工具卡片/diff 预览） | 可按 `TAURI_PORT_PLAN.md` §5.4 升级为 `assistant-ui` 富渲染 |
 | 7 | agent 改动 → 画布刷新 | 未接；agent 经 OS 直接改文件，画布不自动重渲染 | 宿主文件监听 → 推 `push` 让画布重读（可选增强） |
-| 8 | 真实 aider / claude 后端 | 仅 mock 实测过；aider/claude 命令已拼好但未端到端验证 | 需本机装好 `aider` / `claude` 并配置 |
-| 9 | `node` 可执行路径 | mock 用 `process.execPath`（扩展侧）/ `"node"`（Rust 侧）→ 依赖 PATH 里有 node | Rust 侧可改绝对路径或注入 PATH，确保桌面 App 也找得到 |
+| 8 | 真实 aider / claude 后端 | 仅 mock 实测过；**claude 现默认可用自家 MCP 桥**（`--mcp-config` 指向随扩展分发的 mcp-server——claude 面对的是统一调用层 47 颗有闸有账的工具，⛔ 裸改工程文件；VV_DISABLE_MCP=1 可摘桥对比，server 不在场自动回退无桥）。aider 仍是裸 CLI 直改文件（无 MCP 客户端可接）。双壳两侧同源实现（agentRuntime.ts ↔ agent.rs）。 | 端到端验证需装好 claude 并配 Key |
+| 9 | `node` 可执行路径 | ~~Rust 侧写死 "node"~~ 已修：两壳共用 **VV_NODE** 环境变量优先（TS 侧 mcp 配置同款），spawn 失败文案直接喊出"PATH 里的 node / VV_NODE 覆盖"。扩展侧 mock 一直用 process.execPath 免疫。 | 桌面壳打包分发前给终端用户一句 VV_NODE 说明即可 |
+
+> **新增常驻闸（R161）**：`tests/unit/tauriMirror.test.ts` 双壳漂移闸——Rust 方法表↔dispatch 名册双向等式、
+> 信封词表（vvh_request/vvh-message/"vvh"/push op agent）三文本在场、AgentBackend 三向同源、
+> Rust get_config 顶层键覆盖 SPA 必备面。**给宿主加 RPC 而忘补 Rust，从"桌面壳静默失灵"变"CI 当场红"。**
 | 10 | `studio/` Code-OSS fork | 已废止，与本方案无关，保留未删 | 不要碰、不要基于它开发 |
 
 ---

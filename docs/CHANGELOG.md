@@ -6,6 +6,20 @@
 
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
+## [未发布 Unreleased] — R161 产品形态收编：双壳 Tauri + agent 闭环入仓 + 质检四修（2026-10-21，用户令「全权推进」）
+
+> 原代理 Tauri/agent 大块未提交工作按 §7 拆法收编落袋（`733baf8`/`703b69b`/`0dfab70`/`bbf22d7`），
+> 随后漂移闸与 MCP 桥三束（`21a8bef`/`79cc46f`/本束）。接盘质检发现四事、当场修三事（束 C）：
+> ① agent 零信任守卫缺失（dispatch 两颗上 isTrusted 硬闸）②manifest `untrusted:'limited'` 无效枚举+nls 双孤儿
+> （归正 restrictedUntrustedWorkspaces/%key%）③对账锁盲了 agentHost 两颗 rpc 与 Rust 半边
+> （锁源并读 + 契约两行 + 漂移闸五对上线）④agentRuntime/ChatPanel 上屏直出（差闸包壳补表）。
+> Claude 后端自此**默认走自家 MCP 桥**（47 颗有闸有账的工具＝统一调用层；VV_DISABLE_MCP 可对照，无 server 自动回退）。
+> 真编译轮把桌面壳修到 cargo check Finished：非法 capability 标识摘除（app 级命令不走 ACL，纠 PRODUCT_FORM 口误）。
+> vsix 全链真跑：40 文件含 mcp-server/mock-agent/webview 双入口/nls 双语。验证：vitest 351/351 · tsc 双 0 ·
+> 双构建 0 · cargo check 0 · lint 0 error。strays 三件照旧不并进。
+
+---
+
 ## [未发布 Unreleased] — R161 批次七·开道件：MCP 接入冒烟自检 + 外部接入指南（2026-10-20，交接线收口）
 
 > 前代理中断遗留 `mcp/smoke.cjs`（未跟踪，引用的 `docs/MCP_CONNECT.md` 未落）。本线先对批次六终态**全量复测背书**，再补齐开道件收口。
