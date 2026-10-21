@@ -14,6 +14,11 @@ export default defineConfig(async ({ command }) => ({
   server: {
     port: 1420,
     strictPort: true,
+    // 排除 Cargo 构建产物目录：cargo 在 `pnpm app` 里持续写 src-tauri/target，
+    // Windows 下链接器会锁 .exe，Vite 的 chokidar 去 watch 会 EBUSY 崩溃拖垮整个 tauri dev。
+    watch: {
+      ignored: ["**/src-tauri/**"],
+    },
   },
   build: {
     rollupOptions: {

@@ -62,5 +62,9 @@ FEASIBILITY_REPORT.md
 vscode-ext/node_modules/
 vscode-ext/out/
 
+# Tauri 桌面壳 Rust 构建产物
+src-tauri/target/
+src-tauri/gen/
+
 # 产品自己写进夹具目录的配置表（真机验收遗物，⛔ 进版本库）
 test_files/**/.verilogviz.json

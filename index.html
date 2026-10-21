@@ -5,6 +5,32 @@
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Verilog Visualizer</title>
+    <!-- Tauri 垫片：在 Tauri 壳里伪造成 acquireVsCodeApi，让现有 SPA 零改动复用 VS Code webview 线协议。
+         非 Tauri（VS Code 扩展 / 浏览器）下 window.__TAURI__ 不存在，垫片静默不生效，原行为不变。 -->
+    <script>
+      (function () {
+        function init() {
+          var tauri = window.__TAURI__;
+          if (!tauri || !tauri.core || !tauri.event) { setTimeout(init, 50); return; }
+          var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var cls = dark ? 'vscode-dark' : 'vscode-light';
+          document.documentElement.classList.add(cls);
+          document.body.classList.add(cls);
+          window.acquireVsCodeApi = function () {
+            return {
+              postMessage: function (msg) { tauri.core.invoke('vvh_request', { msg: JSON.stringify(msg) }); },
+              getState: function () { return {}; },
+              setState: function () {},
+            };
+          };
+          tauri.event.listen('vvh-message', function (e) {
+            window.dispatchEvent(new MessageEvent('message', { data: e.payload }));
+          });
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+        else init();
+      })();
+    </script>
     <script src="/digitaljs.js"></script>
     <script src="/yosys/yosys.browser.js"></script>
   </head>

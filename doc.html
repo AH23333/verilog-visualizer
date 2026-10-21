@@ -5,6 +5,31 @@
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Circuit Document</title>
+    <!-- Tauri 垫片：与 index.html 同源，使 .djs custom editor 入口在 Tauri 壳里也能用 VS Code webview 线协议。 -->
+    <script>
+      (function () {
+        function init() {
+          var tauri = window.__TAURI__;
+          if (!tauri || !tauri.core || !tauri.event) { setTimeout(init, 50); return; }
+          var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var cls = dark ? 'vscode-dark' : 'vscode-light';
+          document.documentElement.classList.add(cls);
+          document.body.classList.add(cls);
+          window.acquireVsCodeApi = function () {
+            return {
+              postMessage: function (msg) { tauri.core.invoke('vvh_request', { msg: JSON.stringify(msg) }); },
+              getState: function () { return {}; },
+              setState: function () {},
+            };
+          };
+          tauri.event.listen('vvh-message', function (e) {
+            window.dispatchEvent(new MessageEvent('message', { data: e.payload }));
+          });
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+        else init();
+      })();
+    </script>
     <script src="/digitaljs.js"></script>
   </head>
   <body>

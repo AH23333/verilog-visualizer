@@ -5,7 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "app": "pnpm build && pnpm -C extension build && D:\\vv-studio\\vscode\\scripts\\code.bat \"--extensionDevelopmentPath=%CD%\\extension\" \"--user-data-dir=D:\\vv-studio\\profile\"",
+    "app": "tauri dev",
+    "app:build": "tauri build",
+    "app:vscode": "pnpm build && pnpm -C extension build && D:\\vv-studio\\vscode\\scripts\\code.bat \"--extensionDevelopmentPath=%CD%\\extension\" \"--user-data-dir=D:\\vv-studio\\profile\"",
+    "tauri": "tauri",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "lint": "eslint src",
@@ -21,6 +24,7 @@
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.3.3",
+    "@tauri-apps/api": "^2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "digitaljs": "^0.14.2",
@@ -34,6 +38,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.3.3",
+    "@tauri-apps/cli": "^2",
     "@types/node": "^26.1.2",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",

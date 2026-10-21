@@ -1,0 +1,9 @@
+{
+  "identifier": "default",
+  "description": "Default capability for the main window (allows the vvh_request IPC command + core defaults)",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "allow-vvh_request"
+  ]
+}

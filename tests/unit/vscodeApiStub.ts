@@ -302,6 +302,7 @@ export interface Disposable { dispose(): any }
 export interface ExtensionContext {
   subscriptions: Array<Disposable>;
   extensionUri: Uri;
+  extensionPath: string;
   globalStorageUri: Uri;
   extensionMode: number;
 }
@@ -371,6 +372,8 @@ export interface FakeMachine {
   dirs: Set<string>;
   treeViews: Array<{ id: string; showCollapseAll: boolean }>;
   workspaceFolders: Array<{ uri: Uri, name: string, index: number }> | undefined;
+  /** agent 信任闸测试口：trusted=false ⇒ host.agentRun/agentConfig 拒。 */
+  workspace: { trusted?: boolean };
   appRoot: string;
   panels: Array<PanelWithLedger>;
   infoMessages: string[];
@@ -431,7 +434,7 @@ export interface FakeMachine {
 }
 
 export const state: FakeMachine = {
-  files: new Map(), dirs: new Set(), treeViews: [], workspaceFolders: undefined, appRoot: '', panels: [],
+  files: new Map(), dirs: new Set(), treeViews: [], workspace: {}, workspaceFolders: undefined, appRoot: '', panels: [],
   infoMessages: [], errorMessages: [], clipboard: '', commands: new Map(),
   serializerViewTypes: [], saveDialogResult: undefined, openDialogResult: undefined,
   treeProviders: {}, webviewViews: {}, watchers: [], diagnostics: new Map(), outputText: '',
@@ -489,6 +492,8 @@ function markParents(k: string) {
 
 export const workspace = {
   get workspaceFolders() { return state.workspaceFolders; },
+  /** 真宿主公开面（1.57+）：agent 信任闸读它；测试经 state.workspace.trusted 配置。 */
+  get isTrusted() { return state.workspace.trusted !== false; },
   /** 每一颗都回 Thenable；失败走 rejection 通道（⛔ 回 `{ error }` 那种假形状） */
   fs: {
     readFile: (u: Uri): ThenableLike<Uint8Array> => {
