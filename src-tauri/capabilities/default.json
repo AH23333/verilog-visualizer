@@ -1,9 +1,10 @@
 {
   "identifier": "default",
-  "description": "Default capability for the main window (allows the vvh_request IPC command + core defaults)",
-  "windows": ["main"],
+  "description": "Default capability for the main window (core defaults; the app-level vvh_request command is not ACL-gated in Tauri v2 - see PROOF below)",
+  "windows": [
+    "main"
+  ],
   "permissions": [
-    "core:default",
-    "allow-vvh_request"
+    "core:default"
   ]
 }
