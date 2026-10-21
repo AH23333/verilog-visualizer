@@ -315,6 +315,40 @@ r92 [1][2][3][4] ／ r83 [2b][4b][6][7][7b] ／ r115 [setup][1][3][4][6][7] ／ 
 另外本批只单跑过这五颗，`_ui.cjs` 的 `ensurePalette`/`sandboxPref` 是**共用夹具**，
 下一批必须重跑吃这两颗 helper 的全部档（r14-coords/r18/r92 还拿着 `data-sandbox-settings` 那把死锚，`?.click()` 空转中）。
 
+### ⑤-补6 R164 桌面编译通路与假宿主的第三形状（2026-10-21）
+新增常驻档 `tests/r164-desktop-compile-gate.cjs`（11 格，`run-all` 名册 **74 → 75**，端口 1568）。
+它量的正是本项目"看起来做完了"那一族的解药：引擎搬进 `shared/` 之后，桌面壳还欠 fs 原语、画布接线与入口三根线，
+少任何一根，症状都是"点了没反应"，而其余三根的见证下都能"看起来做完了"（漂移闸⑨钉的就是这四根一起在场）。
+判据形状（每格都可复用的问法）：
+- **屏幕身份⛔ 拿文案**：首页那颗卡最初按 `.t` 文字比，红在"卡面逐字 `examples/alu_top.v推荐`"——「推荐」徽标长在同一个 `<b>` 里。
+  改成比 `href="index.html?src=<encodeURIComponent(rel)>"`（那颗交接契约本身就是判据）＝身份由控件的**动作目标**给。
+- **挂载标记要选常驻的那颗**：`[data-canvas-toolbar]` 只在 `hasCircuit` 时渲染 ⇒ 拿它当"画布挂出来了"会把"还没出图"读成"没挂载"。
+  桌面壳改用 `a[href="app.html"]`（HomeLink，只认桌面形状）。
+- **⛔ 停在"画布上还有图"**：`waitCompiled` 一进门就满足（图是上一轮留的），按「重新编译」那一格会**假绿**。
+  判据改钉"这一按重新读了整轮闭包"（宿主侧新增 reads ≥ 夹具文件数）。
+- **成对判据**：同一批源，新路（画布自取闭包）与老路（宿主 `push op:'compile'`）出的器件数**逐颗相等**（两条都是 58）。
+- **反件与正件同码**：绑定表清空 ⇒ 同一颗新路必须画布清台，且那句 `[BINDING_MISSING]` **既上送宿主、又上屏画布**
+  （桌面壳的 `publishProblems` 是 no-op ⇒ 只钉上送就等于没判）。
+- **豁免要自带声明**：`[8]` 唯一免的是浏览器**隐式**去要 `/favicon.ico` 的那条形（`isImplicitFavicon` 逐条筛，
+  其余 4xx/pageerror 照旧红），PASS 行里把"豁免 N 条"念出来。
+共用夹具 `tests/_dochost.cjs` 本批改了三处，都影响别档：① 出向通道按壳分岔（`seed.tauri` ⇒ 走 `index.html`/`doc.html` 里
+那段**真垫片**的 `event.listen`，VS Code 形状照旧直发 window message）；② 新增 `listSources`/`readSource`/`listDocs` 三臂；
+③ `hist.reads`/`problemItems` 两列读数。⇒ 复跑吃它的五颗：`r137(12)`/`r154(7)`/`qc-paused(10)`/`qc-preview(3)`/`qc-realuser(6)`
+＝ **GREEN 5 格 · RED 0 · ENVRED 0**（正本 `.tmpbuild/gates/r164_final_harnessgates.log`）。
+⚠ 记两桩自坏：假宿主的编译域扩展名那份是**抄件**（产品主人＝`shared/verilogDomain.ts`，闸⑩钉双壳同数，⛔ 顺带钉这颗抄件）；
+`[5]` 第一版在 `else` 块里写 `const c2 = …`，把外层那颗盖掉，`[6]` 于是拿到 `-1`——**同一颗名字在一格里出现两次声明**，
+判据自己不响，只有下一格读数变负数才露出来（下一档写读数依赖的变量时，先在文件里数一遍这颗名字被声明了几次）。
+
+### ⑤-补7 R164 之后的全量跑批（名册 75 格，2026-10-21 08:45–09:36 UTC，正本 `.tmpbuild/gates/r164_full_batch.log`）
+**GREEN 69 / RED 6 / ENVRED 0 / NOVERDICT 0**（`FULLBATCH_RC=0`；跑批期间 src 全程冻结，只动 docs）。
+六颗红逐颗单跑判完＝**全部跑批时序族，本批⛔ 一颗产品回归**：
+`r18`／`r20`／`r26`／`r27`／`r37` 五颗单跑立刻绿（`SOLO_RC=0`）；`r11-sim-control` 第一次单跑仍崩在 `[B]`（`SOLO_RC=2`）、
+**第二次单跑 16 pass / 0 fail**——三次样本崩点会挪（跑批 `[A]` → 单跑一 `[B]` → 单跑二 不崩）
+⇒ 归责成那颗档自己的 race：`newSandboxFile` 之后⛔ 等画布重新挂上就去读 `window.__sandboxPaper.model`。
+⚠ 问法入册：**"崩点会挪"本身就⛔ 是确定性回归的形状**——这一条能把"我改坏了"与"机器今天挤"分开创实，
+配合另一半证据（`git show --stat 4ca2ad6`／`6f3cfdf` 两步的文件集⛔ 含沙盒侧一颗）才敢这样定案。
+上一批（R162）纪律行写的是 74 格 ⇒ 本批名册 **75**（新增 `r164-desktop-compile-gate`，纪律行已按现读改口）。
+
 ## ⑥ 挂账
 
 

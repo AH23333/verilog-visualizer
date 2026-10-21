@@ -7,6 +7,7 @@
 
 | 象限 Quadrant | 文档 Doc | 读者 |
 |---------------|----------|------|
+| ⭐ **准绳** | [PRODUCT_FORM_AND_HANDOFF.md](./PRODUCT_FORM_AND_HANDOFF.md) **今天的产品形态＝一份 `dist/` 两颗壳**（Tauri 桌面壳＋VS Code 扩展壳）；§3 线协议名册、§4 在册未修名册、§6 真机点验单、§7/§8 工作树与会话快照 | 所有接手者（先读这颗） |
 |  教程 Tutorial | [GETTING_STARTED.md](./GETTING_STARTED.md) 入门指南 | 新用户（双语） |
 | 🔧 指南 How-to | [USER_GUIDE.md](../docs/USER_GUIDE.md) 用户指南 | 使用者（双语） |
 | 🔧 指南 How-to | [DEVELOPMENT.md](./DEVELOPMENT.md) 开发与测试 | 贡献者（双语） |
@@ -17,8 +18,8 @@
 | 🧪 参考 Reference | [GATE_LAYERS.md](./GATE_LAYERS.md) 闸门分层与跑批读数 ｜ [FILESYSTEM_CHECKLIST.md](./FILESYSTEM_CHECKLIST.md) 两模式文件系统点验单 ｜ [REAL_HOST_E2E.md](./REAL_HOST_E2E.md) 真宿主 E2E 台架 | 开发/质检 |
 | 📖 参考 Reference | [SANDBOX_DEV.md](./SANDBOX_DEV.md) 沙盒实现细节与探针教训 | 沙盒开发者 |
 | 📖 参考 Reference | [FEATURES_BEYOND_PLAN.md](./FEATURES_BEYOND_PLAN.md) 超越 OpenCircuits 特性对照 | 产品 |
-| 🔧 指南 How-to | [MIGRATION_VSCODE.md](./MIGRATION_VSCODE.md) VS Code 套壳迁移台账（含真机点验单） | 贡献者 |
-| 🏗 架构 Reference | [../studio/README.md](../studio/README.md) 自带 Code - OSS 分支出独立二进制（目标形态与分期） | 架构 |
+| 🗂 台账（历史） | [MIGRATION_VSCODE.md](./MIGRATION_VSCODE.md) VS Code 套壳迁移台账（R136–R141 读数照留；"扩展壳⛔ 是终点"那句已被三次定形取代，看它卷首 banner） | 贡献者 |
+| ⛔ **废止路线** | [../studio/README.md](../studio/README.md) 自带 Code - OSS 分支出独立二进制——**已废止**（`PRODUCT_FORM` §4#10：那份 fork 留着但⛔ 再基于它开发；日常起扩展壳用 `pnpm app:vscode`） | 考古 |
 | 📜 解释 Explanation | [CHANGELOG.md](./CHANGELOG.md) 变更日志 | 所有人 |
 | 📜 解释 Explanation | [AGENT_ARCH_DECISION.md](./AGENT_ARCH_DECISION.md) Agent 集成架构决策（ADR） | 架构 |
 | ⚖️ 合规 Legal | [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) 第三方许可声明 | 法务/发布 |

@@ -11,22 +11,25 @@
 
 ```bash
 pnpm install
-pnpm app            # ← 日常就这一条：pnpm build + 编扩展 + 基座官方 code.bat（官方 flag --extensionDevelopmentPath 直载仓库里的扩展）
-                    #   它是一条 npm script（npm 官方组合机制），⛔ 自写 .mjs 包装；基座那次性的 npm ci/electron/compile 由 code.bat 的 preLaunch 自理
+pnpm app            # ← 桌面壳：官方 `tauri dev`（Vite 起前端，再把 dist/ 装进我们自己的窗口；工程目录＝当前目录）
+pnpm app:vscode     # ← 扩展壳：pnpm build + 编扩展 + 基座官方 code.bat（官方 flag --extensionDevelopmentPath 直载仓库里的扩展）
+                    #   两条都是 npm script（npm 官方组合机制），⛔ 自写 .mjs 包装；基座那次性的 npm ci/electron/compile 由 code.bat 的 preLaunch 自理
+pnpm app:build      # 桌面壳安装包＝官方 `tauri build`（⚠ 本批⛔ 跑过＝UNVERIFIED）
 pnpm dev            # Vite dev server → http://localhost:1420（浏览器预览，⛔ 宿主能力）
-pnpm build          # tsc && vite build（base:'./'）—— 提交前必过；壳与跑 dist 的闸门都读它
+pnpm build          # tsc && vite build（base:'./'）—— 提交前必过；两颗壳与跑 dist 的闸门都读它
 pnpm -C extension check   # VS Code 壳：tsc + esbuild（产 extension/dist/extension.cjs）
 pnpm test           # vitest lib 层单测 + 壳的无头判据（tests/unit/**）
 pnpm ext:package    # 出 .vsix（vsce 已装为 devDependency；`code --install-extension <vsix>` 即装即用）
-pnpm studio:brand   # 只做第 3 步：把品牌合进 Code - OSS 基座，并把本扩展装成它的**内置扩展**（见 studio/README.md）
+pnpm studio:brand   # ⚠ 只服务已废止的 fork 路线（§4#10）：把品牌合进 Code - OSS 基座并装成它的**内置扩展**
 ```
 
-> **交付形态＝自带 Code - OSS 源码分支、出独立二进制**（`studio/`，用户 2026-10-13 裁定）：
-> workbench 本身就是 UI，我们的东西住进它的原生位置。`pnpm dev` 与 `extension/` 那套**继续用**，
-> 但降级为**开发用入口**（在用户自己的 VS Code 里挂载本扩展），⛔ 当交付物。
-> Tauri 那条线已于 R138 整条删除（`src-tauri/`、`tauriHost`、自绘标题栏、三个 `@tauri-apps` 包都不在仓里）；
-> 要找回那一版走 git，⛔ 走"两条宿主并排维护"。
-> 前端⛔ 直连宿主：全部经 `src/lib/host/`（见下一节）。迁移台账＝`MIGRATION_VSCODE.md`，基座台账＝`studio/README.md`。
+> **交付形态＝一份 `dist/` 两颗壳**（2026-10-21 三次定形，准绳＝`PRODUCT_FORM_AND_HANDOFF.md`）：
+> **桌面壳**（`src-tauri/`，Tauri）与**扩展壳**（`extension/`，挂进任意一份 VS Code／我们的基座）。
+> 两壳共用同一条 `vvh` 线协议，Rust 端是 TS 端的手写镜像 ⇒ 常驻漂移闸 `tests/unit/tauriMirror.test.ts` 十对逐字对账。
+> ⚠ 本节此前写的是 2026-10-13 那次定形："交付形态＝自带 Code - OSS 源码分支出独立二进制"＋"Tauri 那条线已于 R138 整条删除"
+> ＋"⛔ 两条宿主并排维护"——**三句与今天的仓相反**（`src-tauri/` 在仓里且是今天的桌面壳，`studio/` 那份 fork 已废止、留着但⛔ 再基于它开发）。
+> `pnpm dev` 仍是**开发用入口**（⛔ 交付物）。前端⛔ 直连宿主：全部经 `src/lib/host/`（见下一节）。
+> 迁移台账＝`MIGRATION_VSCODE.md`，双壳与产品形态台账＝`PRODUCT_FORM_AND_HANDOFF.md`。
 
 TypeScript `strict` 全开（含 noUnusedLocals/noUnusedParameters）；**0 错误是最低门槛**。
 
@@ -77,13 +80,19 @@ pnpm test                 # = vitest run，命中 tests/unit/**.test.ts
 `ProjectHost` 一份接口 + 两档实现（`vscodeHost` / `browserHost`），按运行时标记现读挑档。
 
 ```bash
-grep -rn "@tauri-apps\|__TAURI" src/ extension/ tests/   # 期望：0 行（R138 起 Tauri 整条已删）
+grep -rn "@tauri-apps\|__TAURI" src/ extension/ tests/   # 现读（2026-10-21）＝12 行 / 9 颗文件 ⇒ 桌面壳在场
 ```
+⛔ 再把它当"期望 0 行"的尺——那一行写的"R138 起 Tauri 整条已删"是上一版留下的文档债（本批清掉）。
+今天该盯的正件＝**三颗入口**（`index.html`/`doc.html`/`app.html`）都内联着那颗垫片，由 `tests/unit/tauriMirror.test.ts`
+闸②逐颗问（§4#16 那颗坏——启动页⛔ 垫片——正是因为名册少列了一颗入口才漏掉）。
 
 - 新增宿主能力＝**两档一起补**（浏览器那档若"这宿主根本没有"，就 reject，⛔ 返回空结果骗过调用方），
   并给 `tests/unit/host.test.ts` 加一颗：resolve 臂 + reject 臂 + 超时/配对臂都算证人，⛔ 只测能跑通的那条；
-  还要在 `extension/src/extension.ts` 的 `dispatch()` 补一颗 `case`——
-  **两张方法名表有闸门对账**（`tests/unit/vscodeShell.test.ts`），只改一边当场红。
+  ⚠ 实现体**⛔ 在 `extension.ts`**（那颗文件今天只装载）——加一颗 RPC 要六处一起齐：
+  `dispatch.ts` 的 `RPC_METHODS` 名册 ＋ `dispatchCore` 的 `case` ＋ `RPC_SCHEMAS`（标题/schema，CJK 标题还要进 `i18n.en.ts`）
+  ＋ 契约 `extension/api/vv-api.defaults.json` ＋ 前端调用点（`src/lib/host/*.ts`）＋ **Rust 那颗镜像臂**（`src-tauri/src/protocol.rs`）。
+  前三者与前端各有闸门对账（`vscodeShell.test` 三向锁、`tauriMirror` 闸①/⑨/⑩），只改一边当场红；
+  文档那半颗由 `pnpm api:doc` 生成（`docs/API_REFERENCE.md` 是产物，⛔ 手写）。
 - ⛔ 在 UI 代码里再写运行时探测或宿主 SDK：探测必须收在一处且**每次调用现读**
   （`r12-export` 的 [F] 三格靠"点击前注入 `acquireVsCodeApi` 桩"验导出走宿主另存为，加载期求值＝假绿灯）。
 - VS Code 那档的消息是 JSON 序列化的：二进制走 base64；一问一答按 id 配对，⛔ 拿"最后一条回复"当结果。

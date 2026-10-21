@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **50** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关
+> apiVersion `0.1.0` · 生成工具数 **52** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -46,9 +46,11 @@
 | `host.importLegacyData` | One-time legacy data migration | file-write | file-write | rpc/mcp | **HITL** | `importLegacyData` | 0.1.0 |
 | `host.jumpToSource` | Jump to source line | read | none | rpc | — | `jumpToSource` | 0.1.0 |
 | `host.listDocs` | List project .djs documents | read | none | rpc | — | `listDocs` | 0.5.0 |
+| `host.listSources` | List project Verilog sources | read | none | rpc | — | `listSources` | 0.5.1 |
 | `host.newDoc` | Create and open a .djs document (desktop-shell file bridge) | file-write | file-write | rpc | — | `newDoc` | 0.5.1 |
 | `host.openDoc` | Open a .djs document (desktop-shell file bridge) | read | none | rpc | — | `openDoc` | 0.5.0 |
 | `host.publishProblems` | Publish Problems | read | none | rpc | — | `publishProblems` | 0.1.0 |
+| `host.readSource` | Read a source body (desktop compile path) | read | none | rpc | — | `readSource` | 0.5.1 |
 | `host.saveExportFile` | Host save-as | file-write | file-write | rpc/mcp | — | `saveExportFile` | 0.1.0 |
 | `host.setDocBindings` | Write one document's binding table | config-write | config-write | rpc/mcp | — | `setDocBindings` | 0.1.0 |
 | `project.doctor` | Project semantic checkup (kernel aggregation) | read | none | ui/mcp | — | `project.doctor` | 0.4.0 |
@@ -745,6 +747,17 @@ List project .djs documents
 }
 ```
 
+### `host.listSources` — List project Verilog sources
+
+List project Verilog sources
+
+```json
+{
+  "type": "object",
+  "properties": {}
+}
+```
+
 ### `host.newDoc` — Create and open a .djs document (desktop-shell file bridge)
 
 Create and open a .djs document (desktop-shell file bridge)
@@ -822,6 +835,25 @@ Publish Problems
       }
     }
   }
+}
+```
+
+### `host.readSource` — Read a source body (desktop compile path)
+
+Read a source body (desktop compile path)
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "root-relative path; scope = compile domain .v/.sv/.vh ∪ parts .djs/.gate, byte-capped per file"
+    }
+  },
+  "required": [
+    "path"
+  ]
 }
 ```
 
@@ -1121,7 +1153,7 @@ Depth D2: one shot answering whether this API is usable right now, which gate is
 
 ## 尚未收编（第二批挂账）
 
-- webview RPC：待迁 **0** 颗（契约 rpc 面在册 14 颗已全部走 `executeTool`；名册正本＝`dispatch.ts` 那颗 `RPC_METHODS`，对账锁拿它与契约 rpc 投影双向钉）。
+- webview RPC：待迁 **0** 颗（契约 rpc 面在册 16 颗已全部走 `executeTool`；名册正本＝`dispatch.ts` 那颗 `RPC_METHODS`，对账锁拿它与契约 rpc 投影双向钉）。
 - 契约上账、非 rpc 面且⛔ registry handler：**0** 颗（（无））——这几颗现在由命令面板直调 Extension Host 里的实现，绕开 executeTool。
 - 反向（registry 有 handler 而契约⛔ 上账）：**0** 颗（（无））。
 - OS 拖入的字节流写盘（拖拽 writeDropped 内联中）。

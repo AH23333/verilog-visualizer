@@ -17,36 +17,40 @@
 
 ---
 
-## 宿主 / Host（2026-10-13 二次定形）
+## 宿主 / Host（2026-10-21 三次定形：双壳并立，准绳＝[PRODUCT_FORM_AND_HANDOFF](./docs/PRODUCT_FORM_AND_HANDOFF.md)）
 
-**目标形态＝自带 VS Code 源码分支、出独立二进制**（Cursor / Windsurf 同族做法），且**⛔ 是"在壳里打开一个网页"**：
-要做的是把三块东西**移植到宿主已有的原语上**——**绑定系统 → 壳的文件系统**、**模块／层次结构两个板块 → 原生 Outline 与 TreeView**、
-**沙盒系统 → `.djs` 成为工作区里的真文档**；搬完那颗装整套 SPA 的面板就退役。工单与实测前置见 [studio/README.md](./studio/README.md)（§0b/§3）。
+**今天的产品形态＝一份 `dist/` 两颗壳**（⚠ 本节先前写的是 2026-10-13 的"自带 VS Code 源码分支出独立二进制"那条路线，
+**该路线已废止**，见 `PRODUCT_FORM` §4#10：`studio/` 那份 Code-OSS fork 留着但⛔ 再基于它开发）：
+
+- **桌面壳（Tauri，`src-tauri/`）** — 独立应用，工程目录＝启动时所在目录。日常一条 `pnpm app`（内容就是官方 `tauri dev`），
+  出安装包 `pnpm app:build`（`tauri build`，⚠ 本轮⛔ 跑过＝UNVERIFIED）。
+- **扩展壳（VS Code，`extension/`）** — 原生 Explorer／Outline／TreeView／custom editor 那套宿主能力都在这颗壳里成立，
+  日常 `pnpm app:vscode`（`pnpm build` + 编扩展 + 基座官方 `code.bat --extensionDevelopmentPath`），
+  或 `pnpm ext:package` 出 `.vsix` 装进任意一份 VS Code。
+
+两壳吃**同一份线协议**（`vvh` 信封：RPC ⇄ res，加一条 `{vvh:'doc'}` 文档通道），
+Rust 端是 TS 端的手写镜像 ⇒ 由常驻漂移闸 [`tests/unit/tauriMirror.test.ts`](./tests/unit/tauriMirror.test.ts) 十对逐字对账
+（名册等式／信封词表／文档通道／`newDoc` 种子／域界与字节帽…；只覆盖"画布与文档两颗入口"那一版已扩到**三颗入口**，见 §4#16）。
 
 **版本线**（同日裁定）：`main` ＝ **无 agent 功能**那份，已推到 `819563d`（R135）；往后的提交都走**新分支 `agent`**（本地，⛔ 未推；他令分支名⛔ 带中文 ⇒ 口径名「agent版」落到 ref 上叫 `agent`）。
 
 诚实版进度：
-- ✅ **我们自己的二进制跑得起来**：基座官方启动脚本 `scripts/code.bat --user-data-dir=<独立目录> <工程文件夹>`
-  已在 2026-10-13 真跑通（窗口标题 `Verilog Visualizer - demo - Verilog Visualizer Dev`）。
-  ⚠ 删掉的是**自写的启动程序**（R138–R140 那两颗 `pnpm studio:run` / `pnpm app:check` 的 .mjs 包装，
-  按用户令在 R141 整颗删除；找回走 git）。⚠ 今天仍在的 `pnpm app` **是 package.json 里的一条 npm script**，
-  内容＝`pnpm build` + `pnpm -C extension build` + 基座官方 `scripts\code.bat --extensionDevelopmentPath`，
-  也就是"官方框架自己的生命周期命令"，⛔ 第三种自造 CLI——这条界线是 9214fc7 当时定的，本行把两边都说清，
-  ⛔ 再出现"pnpm app 已删除"那种过时表述（上一版这句在这里躺了几批，与 package.json 相反）。
-- ✅ **Tauri 那条线整条已拆**（`src-tauri/`、Rust 后端 14 颗命令、`tauriHost`、自绘标题栏 `WindowControls.tsx`；
-  要找回那一版走 git，账本卷四十三末尾有提交号）。
+- ✅ **两颗壳都跑得起来（各自有真机读数）**：桌面壳 dev 链 2026-10-21 实测通
+  （`pnpm dev` → Vite ready :1420 → `cargo run Finished` → `target\debug\verilog-visualizer.exe` 拉起、无报错输出）；
+  扩展壳走基座官方启动脚本，2026-10-13 真跑通（窗口标题 `Verilog Visualizer - demo - Verilog Visualizer Dev`）。
+- ✅ **桌面壳里"选一份 `.v` 就出图"这条主路径已在**（R164：`listSources`/`readSource` 两颗原语＋画布自取源＋首页选源卡），
+  浏览器侧假宿主 11 格全绿；**真机那一半还欠**（`PRODUCT_FORM` §6 点验单第 5 条）。
 - ✅ **宿主中立层已跑通**：官方 flag `--extensionDevelopmentPath` 能把本扩展挂到任意一份 VS Code / 我们自己的二进制上。
-  ⚠ 那是**开发用入口，⛔ 产品本身**，而且此刻界面仍是我们自绘的那套（还没换成 workbench 原生）——
-  这一点上一批我写成"唯一宿主＝扩展壳"，方向报错了。
+  ⚠ 那是**开发用入口，⛔ 产品本身**。
 - ⬜ **基座已就位并跑通过一次**（仓库外 `D:\vv-studio\vscode`，Code - OSS 1.143.0）：`pnpm studio:brand` 把品牌
   合进基座 `product.json` 并把我们的扩展装成它的内置扩展；基座 `npm install` + `compile-client` + `electron`
   本轮真跑通，起的是**我们自己的二进制**（`.build/electron/Verilog Visualizer.exe`，239,129,088 字节），
   内置扩展在里头激活并自动把画布弹出来（含在**未信任的工作区**里——那颗坑见 `studio/README.md` §1c）。
-- ⬜ **片 3a 已落**：项目根＝**打开的那个文件夹**（⛔ 文件夹时退回旧家），原生 Explorer 从此看得见工程文件；
-  工程配置留在应用级（⛔ 往用户仓库里扔配置文件）；并给 Extension Host 建起一面无头网
-  （`tests/unit/vscodeApiStub.ts` + `tests/unit/extensionHost.test.ts` 25 格，vitest 97/97）。
-  ⬜ **下一刀＝片 4-C1**：`.djs` 注册成 `customEditors`、正文进宿主文件系统（绑定系统那板依赖它）。
-- 前端⛔ 直连宿主 API：文件/配置/另存为/剪贴板全部从 `src/lib/host/` 进出，按运行时探测 `vscodeHost` / `browserHost`。
+  ⚠ 这条是**扩展壳的一种载体**，⛔ 再当产品形态。
+- ✅ **片 3a/4-C1/4-A/5 已落**：项目根＝打开的那个文件夹；`.djs` 成工作区真文档（customEditors）；绑定系统搬到壳的文件系统；
+  旧 React 全功能 UI 退役（文件管理归原生 Explorer、配置归 `contributes.configuration`）。
+- 前端⛔ 直连宿主 API：配置/另存为/Problems/沙盒落盘全部从 `src/lib/host/` 进出，按运行时探测 `vscodeHost` / `browserHost`
+  （桌面壳复用 `vscodeHost` 那颗——垫片把 `acquireVsCodeApi` 伪装出来）。
 
 ## 简介
 
@@ -82,34 +86,39 @@ The two modes interoperate: one click copies a compiled circuit (constructor-tim
 
 ## 快速开始 / Quick Start
 
-**一条命令**：
+**两颗壳各一条命令**（⚠ 现读 `package.json`，本节此前把 `pnpm app` 的内容写成了扩展壳那条——那是 R141 之前的形状）：
 
 ```bash
 pnpm install         # 只有本仓库这一次（pnpm 是包管理器，⛔ 混用 npm/yarn 会生成第二把锁）
-pnpm app             # ← 编前端 + 编扩展 + 用基座官方脚本起我们自己的二进制，画布自己弹出来
+pnpm app             # ← 桌面壳：官方 `tauri dev`（先起 Vite，再把 dist/ 装进我们自己的窗口，工程目录＝当前目录）
+pnpm app:vscode      # ← 扩展壳：pnpm build + 编扩展 + 基座官方 code.bat --extensionDevelopmentPath
 ```
 
-`pnpm app` 就是一条 npm script（npm 官方的组合机制，⛔ 我们自写的 `.mjs` 包装），内容全是官方命令：
+两条都是 **npm script**（npm 官方的组合机制，⛔ 我们自写的 `.mjs` 包装），里面每一颗命令都是官方框架命令：
 
 ```
-pnpm build && pnpm -C extension build && <基座>\scripts\code.bat "--extensionDevelopmentPath=%CD%\extension" "--user-data-dir=<与基座同级的 profile>"
+app          = tauri dev
+app:vscode   = pnpm build && pnpm -C extension build && <基座>\scripts\code.bat "--extensionDevelopmentPath=%CD%\extension" "--user-data-dir=<与基座同级的 profile>"
 ```
 
-- `<基座>` 默认 `D:\vv-studio\vscode`（⚠ 路径⛔ 含空格；换位置就改 `package.json` 里这一行）。
+- 桌面壳要多装一次性的东西：Rust 工具链（本机用 rsproxy 镜像，配置在 `src-tauri/.cargo/config.toml`，已 gitignore）。
+  首次 `cargo build` 编译依赖是十几分钟量级；`pnpm app:build` 出安装包（⚠ 本轮⛔ 跑过＝UNVERIFIED）。
+- 扩展壳要那份基座代码：`<基座>` 默认 `D:\vv-studio\vscode`（⚠ 路径⛔ 含空格；换位置就改 `package.json` 里这一行）。
   拉它只要一次：`git clone --depth 1 --filter=blob:none https://github.com/microsoft/vscode.git D:\vv-studio\vscode`
 - **基座那"一次性的一大堆"不用你敲**：官方 `code.bat` 自己会跑 `build/lib/preLaunch.ts`
   ⇒ 缺 `node_modules` 就 `npm ci`、缺 Electron 就 `npm run electron`、缺 `out/` 就 `npm run compile`，
   还会把基座需要的内置扩展拉下来（首次几十分钟，之后直接就开）。
-- 要打开某个工程：那条命令后面补一个位置参数即可（`scripts\code.bat … "…profile" D:\我的工程目录`），
-  或者起来之后 `File → Open Folder`。跑起来只用官方命令这件事没变，变的只是把它们串成一条 npm script。
+- 要打开某个工程：桌面壳在工程目录里跑 `pnpm app`（工程根＝当前目录）；扩展壳在那条命令后面补一个位置参数
+  （`scripts\code.bat … "…profile" D:\我的工程目录`），或起来之后 `File → Open Folder`。
 
 **别的入口**
 
 ```bash
 pnpm dev                 # 纯浏览器预览 → http://localhost:1420（⛔ 宿主落盘，导出退化为 <a download>）
 pnpm -C extension check  # tsc + esbuild（改 extension/src/** 后先看它）
-node tests/run-all.cjs   # 全量回归闸门（headless Edge）
-# 打包安装物＝官方 gulp 目标：cd <基座> && npm run gulp vscode-win32-x64-min（⚠ 本轮⛔ 跑过＝UNVERIFIED，归片 5）
+node tests/run-all.cjs   # 全量回归闸门（headless Edge，名册现读 75 格）
+# ⛔ 再用基座那条 gulp 打包线（`npm run gulp vscode-win32-x64-min`）——它属于已废止的 fork 路线（§4#10）；
+#    桌面安装包＝`pnpm app:build`（官方 tauri build），扩展壳安装物＝`pnpm ext:package` 出 .vsix。
 ```
 
 ## 文档 / Documentation

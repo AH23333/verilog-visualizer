@@ -7,7 +7,88 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R164：桌面壳的编译通路（选一份 `.v` 就出图）＋ 启动页缺的那颗垫片（2026-10-21，同夜续）
+
+> 承接着手时的两句实话（`PRODUCT_FORM` §4#12）：桌面壳的 `index.html` 画布只等 `{vvh:'push',op:'compile'}`，
+> 而全仓只有 VS Code 的编译面板会发那颗推送 ⇒ **独立桌面上"编译 Verilog"从没发生过**。
+> 第一步（`4ca2ad6`）把闭包引擎搬进 `shared/compileClosure.ts`；本批是第二步：补 fs 原语、把画布接上、把入口铺出来。
+> 造入口的过程中闸门 [1] 当场抓到第三件事：**启动页 `app.html` 压根⛔ Tauri 垫片**——R162 那批交付的整节 UI 在真壳里从不出现。
+
+### Added
+- **两颗宿主文件桥原语**（`listSources` / `readSource`，双壳同名）：`src-tauri/src/protocol.rs` 用 `std::fs`
+  （消毒 → 域界 → 2 MiB 帽三道边界逐颗过，越界 `BAD_ARGS`、缺档 `NOT_FOUND`、超帽 `TOO_LARGE`；扫盘遍历从
+  `scan_docs` 一颗收成按扩展名族的 `scan_by_exts`，文档与源码共用同一套跳过规则）；`extension/src/dispatch.ts`
+  走 `workspace.fs` ＋ `findVerilogUris()`（域界那颗主人，⛔ 这里再列一遍扩展名）。名册 14 颗 → **16 颗**。
+- **画布自取源**（`src/lib/bridgeCompile.ts` + `CanvasApp` 认 `?src=`）：桌面壳里画布吃**同一份**共享引擎，
+  fs 接 `readSource`、绑定接既有 `getAllBindings`、文案接前端字典；VS Code 壳（宿主推单）与浏览器宿主（`#sb`）两条码⛔ 受影响。
+- **就地「重新编译」按钮 + 源名上屏**（`CanvasToolbar`，只在自取源那一支出现）：桌面用户改完 `.v` 有一按就重读整轮闭包的入口，
+  ⛔ "刷新窗口/重开应用"（那是在把程序的活推给用户做）。
+- **首页「Verilog 工程」选源卡**（`src/app/Home.tsx`）：`.v` 卡排在文档卡之前，点卡＝`index.html?src=<根相对名>`；
+  工程里没有源码时给实话文案，那颗"编译画布·联集"空卡改名为「空白编译画布」并写明"不带源码进场：电路视图是空的"。
+- **Rust 侧纯函数证人**（`cargo test`，⛔ 起窗）：`route`/`doc_act` 四臂之外新增五臂——域界谓词（含 `.env`/`notes.txt` 反件）、
+  扩展名按末段问（`v1.2/lib.v` 那一族）、`sanitize_rel` 的 `..` 逃逸被折回工程内、`push/ready` 认得（⛔ 每开一次画布在宿主日志留一句"丢下不认识的信封"）、
+  以及**扫仓里真夹具 `test_files/`** 那一臂（`listSources` 交出 7 颗 `.v` 且一颗 `.djs`⛔ 混进来）。
+- **漂移闸⑨⑩**（`tests/unit/tauriMirror.test.ts`）：⑨ 桌面编译通路四根接线齐全（Rust 两臂／画布接线／首页入口／前端调用点）；
+  ⑩ 域界扩展名与文件桥字节帽**双壳同数**（抽取失败即红，⛔ "两边都抽不到 ⇒ 相等 ⇒ 绿"）。
+  ⚠ X26 原本预定的"claude 旗标向量等式"那颗编号被占用，已在两处文档改记为**闸⑪**。
+- **`tests/r164-desktop-compile-gate.cjs`**（11 格，进 `run-all` 名册＝名册 74 → 75）：假宿主按同一条线协议说话，
+  文件表＝alu 家族 7 颗真源（5 层例化、同名多实例、跨文件），从首页点卡一路量到画布出图。
+
+### Fixed
+- **`app.html` ⛔ Tauri 垫片**（§4#16）：三颗入口只有画布与文档内联过垫片，而 `Home.tsx` 用 `getVsCodeApiOrNull()` 探桥
+  ⇒ 真桌面壳里那颗探测永远拿不到桥，4 秒超时后只剩两张静态卡——R162 的「工程文档」区与本批的「Verilog 工程」区
+  **在用户屏幕上从不出现**（`§6` 第 1 条点验一直⛔ 跑，所以从没上过屏）。修法＝补同款内联垫片（⛔ 改外联：webview 的 CSP
+  只认带 nonce 的内联脚本，R137 验过），并把闸②的入口名册扩到第三颗文件、红名直接报是哪一颗。
+- **桌面壳编译被拦下时那句话蒸发**（§4#4 的连带后果）：`publishProblems` 在 Tauri 是 no-op ⇒ 绑定缺失的报错只活在 no-op 通道里，
+  用户看到"还没有电路"而⛔ 一句原因。现在首条 `bindingErrors` 同时贴到画布告示（闸门 [7] 钉"上送＝上屏"两颗都要）。
+- **桌面空画布指着不存在的按钮**：占位文案原是"在 .v 编辑器标题栏点『编译并查看电路』（Ctrl+F5）"——那颗按钮长在 VS Code 里。
+  现在按壳分流：桌面壳指回首页选源，VS Code 壳原文照旧。
+- **`_dochost.cjs` 假宿主补三颗能力**（`listSources`/`readSource`/`listDocs`）＋**出向通道按壳分岔**（`seed.tauri` 为真时
+  交回 `index.html`/`doc.html` 里那段**真垫片**的 `event.listen`，⛔ 我另写一份像样的替身）＋`hist.reads`/`problemItems` 两列读数。
+
+### Docs（"以产品为唯一目标"那半颗：文档⛔ 等于运行真值）
+- **三颗入口的启动说明与"交付形态"整段与 `package.json` 相反**（README／`GETTING_STARTED.md` §0／`DEVELOPMENT.md`）：
+  它们写着"`pnpm app` ＝ 编前端+编扩展+基座 `code.bat`"＋"Tauri 那条线已于 R138 整条删除"＋"交付形态＝自带 Code-OSS 分支出独立二进制"。
+  现读 `package.json`：`app`＝`tauri dev`、`app:build`＝`tauri build`、`app:vscode` 才是基座那条 ⇒ 三句全部改口，
+  fork 路线按 §4#10 标成**废止**（`docs/README.md` 索引里那颗"目标形态"行也改成 ⛔ 废止路线）。
+- `docs/README.md` 索引补上 ⭐ **准绳行**＝`PRODUCT_FORM_AND_HANDOFF.md`（此前它⛔ 在索引里，接手者按索引找不到准绳）。
+- `MIGRATION_VSCODE.md` 卷首 banner 补"三次定形"一句（台账历史读数照留，⛔ 拿 §8 那句"Tauri 已删"当现状）。
+- `DEVELOPMENT.md` 两处死尺/死指针：`grep "@tauri-apps\|__TAURI" src/ extension/ tests/` 的期望从"0 行"改成现读 **12 行 / 9 颗文件**
+  并把正件交回漂移闸②；"新增 RPC 还要去 `extension.ts` 的 `dispatch()` 补一颗 case"改成**六处一起齐**的真名单册。
+- `PRODUCT_FORM`：§3.2 名册 14→**16 颗**并补两行、§2.2/§2.3 两颗计数同步、§4#4/#12 改口、**新登 §4#16**（`app.html` ⛔ 垫片，已修）
+  与 **§4#17**（桌面壳⛔ 绑定录入入口）与 **§4#18**（两壳报错形状不同：TS `[API_*]` 现读 8 处 ↔ Rust `grep API_` **0** 命中，且信封缺 `code`）、
+  §6 点验单加第 5 条（桌面编译通路，五条都要亲眼看到＋失败面预告）、§8b R164 会话快照、纪律行的名册颗数改成现读 **75**。
+- ⚠ X26 那颗预定编号被本批两颗新闸占用 ⇒ 四处文档统一改记**闸⑪**（⛔ 让下一位按"⑨"去补一颗已存在的闸）。
+
+### 读数（本批真跑，正本都落在 `.tmpbuild/gates/`）- `cargo test` **9 passed / 0 failed**（`route`/`doc_act` 四臂 + 本批五臂；正本 `cargo_r164b.log`，`CARGO_RC=0`）。
+- vitest **356 passed / 0 failed**（14 颗文件，含漂移闸⑨⑩）；`pnpm ext:check` rc=0（tsc + esbuild）；`pnpm build` ✓ built 7.31s（dist 三入口）。
+- `pnpm api:doc` 复跑两遍零漂移：契约工具表 **50 → 52 颗**（`host.listSources`/`host.readSource`，read/none/rpc）；
+  ⚠ 本批第一跑那颗 api:doc 闸连红两次，归责现读：生成器锁 `en` 渲染（`apiDoc.ts` 的 `tIn/tSchemaIn`），
+  而我先落码后补 `i18n.en.ts` 的两颗新词条 ⇒ 那份"漂移"是**我改完词条之前**的旧正文，第二跑绿＝同数复称。
+- 新档 `r164-desktop-compile-gate` **11 格全绿**（`GATE_RC=0`）：读到的关键数——闭包读齐 7 颗源、画布 **58** 颗器件、
+  与宿主推单那条老路**两条都是 58 颗**、按「重新编译」后宿主新增 reads **14** 颗、缺绑定那一臂屏上与上送逐字同源。
+- `_dochost.cjs` 被本批改过 ⇒ 吃它的五颗老档一起复跑：`r137-webview-csp-gate 12`／`r154-dochost-persist-gate 7`／
+  `qc-paused 10`／`qc-preview 3`／`qc-realuser 6` ＝ **GREEN 5 格 · RED 0 · ENVRED 0**（`r164_final_harnessgates.log`）。
+- ⚠ 闸门第一跑抓到的是**产品坏**，可红名先指向我自己的尺：`[1]`"首页没铺卡"那一格，归责读的是三颗现读数
+  （`location.href` 已导航／`window.__TAURI__` 在场／`hist.reqs` 里 `listDocs`+`listSources` 都发出去了而回包没人接）
+  才落到"`app.html` ⛔ 垫片"。⇒ ⛔ 一上来把红名写成"产品坏了"，也⛔ 顺手写成"闸门坏了"：**先量，再归责**。
+- **全量闸门批（`node tests/run-all.cjs`，名册 75 格，跑批期间 src 全程冻结）＝GREEN 69 / RED 6 / ENVRED 0 / NOVERDICT 0**
+  （`FULLBATCH_RC=0`，正本 `.tmpbuild/gates/r164_full_batch.log`）。红名册六颗：`r11-sim-control`、`r18-verify`、`r20-verify`、
+  `r26-verify`、`r27-verify`、`r37-verify`——逐颗单跑判据见下一条（⛔ 拿跑批红名直接归因给本批改动）。
+- **六颗红逐颗单跑判完＝全是跑批时序族，本批⛔ 一颗产品回归**：`r18`/`r20`/`r26`/`r27`/`r37` 五颗单跑立刻绿
+  （正本 `.tmpbuild/gates/<名>_solo.log`，`SOLO_RC=0`）；`r11-sim-control` 第一颗单跑仍在 `[B]` 崩（`SOLO_RC=2`），
+  **第二颗单跑 16 pass / 0 fail（`R11_SOLO2_RC=0`）**，且三次样本崩点会挪（跑批＝`[A]` 的 `after` 读数、
+  单跑一＝`[B]` 的 `linksB` 读数、单跑二＝不崩）⇒ 判成**那颗档自己的 race**（`newSandboxFile` 之后⛔ 等画布重新挂上），
+  而⛔ 判成本批改坏——两问都查过：R164 两步的文件集（`git show --stat 4ca2ad6`／`6f3cfdf`）⛔ 含沙盒侧一颗，
+  且崩点会挪这件事本身就⛔ 是确定性回归的形状。⇒ 登记任务：`r11` 的 `[B]` 起手要等 `window.__sandboxPaper` 在场。
+- ⚠ 本批最该记的一颗**是自家尺坏**：`[5]`「重新编译」那一格第一版判据是"画布上还有图"，而那一叠图是上一轮留的  ——按下去什么都没发生也照样绿。改钉"这一按宿主侧新增 reads ≥ 夹具文件数"之后才量到新增 14 颗（正本 `r164_gate10.log`）。
+- ⚠ 另三颗仪器课（逐条都响过）：屏幕身份⛔ 拿文案比（那颗卡的标题里跟着「推荐」徽标的字）；
+  挂载标记⛔ 用条件渲染的那颗（`[data-canvas-toolbar]` 只在有电路时存在，把它当"挂出来了"会把"还没出图"读成"没挂载"）；
+  `else` 块里 `const c2 = …` 把外层那颗盖掉，只有下一格读数变 `-1` 才露脸。
+
+---
 ## [未发布 Unreleased] — R163：agent 面的"有闸有账"按现读收回（桥缺席必须上屏）（2026-10-21，同夜续）
+
 
 > R162 收完文档通道后继续做 API 层深度检查，撞到两件事：① claude 一路带着 `bypassPermissions` 且没有工具面收窄；
 > ② **桌面壳里那根桥按构造连不上**。第 ② 件决定本批：既然闸与账此刻只在 VS Code 壳成立，
@@ -30,7 +111,7 @@
 ### 在册未修（本批⛔ 声称已解决）
 - **X26**：两颗壳都用 `--permission-mode bypassPermissions` 起 claude 且无 `--allowedTools`
   （`agentRuntime.ts:77` ↔ `agent.rs:152`）⇒ 原生 Write/Edit/Bash 全开，桥在场合也照样能绕过统一调用层裸改文件。
-  修法＝收窄工具面让"唯一写路径＝统一调用层"成真 + 漂移闸⑨（两壳 claude 旗标向量等式）。
+  修法＝收窄工具面让"唯一写路径＝统一调用层"成真 + 漂移闸⑪（两壳 claude 旗标向量等式；R164 起⑨⑩已被桌面编译通路两颗占用）。
   ⛔ 本轮盲改的原因：这台机 `claude` 未装（`where claude` 空手），旗标拼错有两种**静默**坏法（全禁＝agent 面死／全放＝假安全），
   须在有 claude 的机器上先认旗标、再双向验。
 - **R163-A**：桌面壳侧的闸与账实体（Rust 实现 required-args/surfaces 检查＋同形状 JSONL 账，MCP server 用 Rust 起，⛔ 依赖 Node）。
@@ -80,7 +161,7 @@
   （`extension/src/agentRuntime.ts:77`、`src-tauri/src/agent.rs:152`）且**没有** `--allowedTools`/`--disallowedTools`
   ⇒ claude 的原生 Write/Edit/Bash 全开，可以绕开 MCP 桥直接改盘上任何文件，而那条路**不进 `executeTool`＝无闸无账**。
   R161 束 C 与 PRODUCT_FORM §4#8 写的"claude 面对的是有闸有账的工具，⛔ 裸改工程文件"因此是**被高估的安全声明**：
-  信任闸只管"跑不跑"，管不到"跑起来之后能碰什么"。修法＝收窄工具面让"唯一写路径＝统一调用层"成真，并补漂移闸⑨（两壳旗标向量等式）。
+  信任闸只管"跑不跑"，管不到"跑起来之后能碰什么"。修法＝收窄工具面让"唯一写路径＝统一调用层"成真，并补漂移闸⑪（两壳旗标向量等式；⑨⑩已占用）。
   ⛔ 本轮盲改的理由：这台机 `claude` 未装（`where claude` 空手），旗标拼错有两种**静默**坏法（全禁＝agent 面死掉／全放＝假安全），
   必须到有 claude 的机器上先认旗标、再双向验（原生写应被拒、桥内工具应在 `.vv/audit/` 留笔）。
 - **§4#8 那颗"47 颗"是射程错位**：桥面（`surfaces∋mcp`）现读 **37** 颗，契约总数 **50** 颗（`pnpm api:doc` 现读）——

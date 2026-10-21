@@ -1,18 +1,31 @@
+> ⚠ **本节以下（§1 起）的操作步骤写于 2026-10-13 那次定形之前**，当时还是"旧 React 全功能 UI"（顶部菜单 文件 → 示例…、
+> 自建 PROBLEMS 面板、工具栏那颗「示例」）。片 5「全面原生」之后那些入口已随旧 UI 退役：文件管理归宿主原生 Explorer／
+> 我们那两颗树、配置归 `contributes.configuration`、编译入口在扩展壳＝`.v` 编辑器标题栏那颗「编译并查看电路」、
+> 在桌面壳＝首页选源卡（R164 新）。⇒ 逐步点验单见 [`PRODUCT_FORM_AND_HANDOFF.md`](./PRODUCT_FORM_AND_HANDOFF.md) §6，
+> ⛔ 把下面每一步当已验证事实照做（照做撞上"界面上没那颗东西"就是文档的债，已在册）。
+
 ### 0. Install
 
-The product form is **our own fork of the VS Code sources, shipped as a standalone binary** (the Cursor /
-Windsurf pattern, decided by the user on 2026-10-13). Day to day it is **one command** (the Tauri line was
-fully removed in R138 — `MIGRATION_VSCODE.md` §8):
+The product form is **one `dist/`, two shells** — a standalone **Tauri desktop app** and a **VS Code extension**
+(⚠ the previous paragraph of this section claimed the deliverable was "our own fork of the VS Code sources" and that
+"the Tauri line was fully removed in R138". Both are wrong as of 2026-10-21: the fork route is retired
+(`PRODUCT_FORM` §4#10) and `src-tauri/` is today's desktop shell. 现读 `package.json` 为准):
 
 ```bash
 pnpm install         # once for this repo
-pnpm app             # ← one command: build web + build extension + launch OUR OWN binary via the base's official script
+pnpm app             # ← desktop shell: the official `tauri dev` (Vite first, then dist/ into our own window;
+                     #   the project folder = the directory you launch it from)
+pnpm app:vscode      # ← extension shell: pnpm build + build the extension + the base's official code.bat
+                     #   with --extensionDevelopmentPath
 ```
 
-`pnpm app` is an **npm script** (npm's own official composition mechanism — ⛔ a hand-written `.mjs` wrapper),
-and every command inside it is official: `pnpm build` → `pnpm -C extension build` →
-`<base>\scripts\code.bat --extensionDevelopmentPath=<repo>\extension --user-data-dir=<profile next to the base>`.
-The one-time heavy lifting is also official: `code.bat` runs `build/lib/preLaunch.ts`, which does `npm ci`,
+`pnpm app` and `pnpm app:vscode` are **npm scripts** (npm's own composition mechanism — ⛔ a hand-written `.mjs`
+wrapper; the ones deleted in R141 were exactly that kind). Every command inside them is a framework-official one:
+`tauri dev` / `tauri build` for the desktop shell, and `pnpm build` → `pnpm -C extension build` →
+`<base>\scripts\code.bat --extensionDevelopmentPath=…` for the extension shell. The desktop shell's one-time
+prerequisite is a Rust toolchain (this machine uses the rsproxy mirror, configured in `src-tauri/.cargo/config.toml`,
+gitignored); the first `cargo build` is a tens-of-minutes dependency compile. For the extension shell, the base's
+heavy lifting is also official: `code.bat` runs `build/lib/preLaunch.ts`, which does `npm ci`,
 `npm run electron` and `npm run compile` when those are missing (first run takes tens of minutes). The only
 prerequisite is the checkout itself:
 

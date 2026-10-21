@@ -6,8 +6,11 @@
 
 ## 0. 一句话进度
 > ⚠ **2026-10-13 R139 方向纠正**：本文件记的"VS Code 扩展壳"两段（调用层、Extension Host 与 CSP 判据）都继续有效，
-> 但它⛔ 是终点。用户裁定的形态是**自带 VS Code 源码分支、出独立二进制**（整体 UI＝workbench，⛔ 我们自绘一套假的），
-> 分期与实测前置在 **[studio/README.md](../studio/README.md)**；本文件里的"回退方案／点验单"以那份为准。
+> 但它⛔ 是终点。当时裁定的形态是**自带 VS Code 源码分支、出独立二进制**（`studio/`）。
+> ⚠ **2026-10-21 三次定形（作废上面那句"终点"）**：fork 路线已废止（`PRODUCT_FORM` §4#10），
+> 今天的形态＝**一份 `dist/` 两颗壳**（Tauri 桌面壳 `src-tauri/` ＋ VS Code 扩展壳 `extension/`）。
+> ⇒ 本文件是**迁移执行台账**（历史读数照留），当前准绳与在册未修＝**[PRODUCT_FORM_AND_HANDOFF.md](./PRODUCT_FORM_AND_HANDOFF.md)**；
+> 读 §8／§5B 里"Tauri 整条已删"那句时记住它只讲到 R138 那一刻，`src-tauri/` 在 R160 之后已是今天的桌面壳。
 
 
 前端调用层已中立化（`src/lib/host/`，提交 `4ef5860`）⇒ 换宿主不再需要挨处改 UI；
