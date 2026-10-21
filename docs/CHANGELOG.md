@@ -7,6 +7,38 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R168：`fs` 三颗哑巴写面交回最终名＋两颗裸抛改带因＋`openDoc` 机读拒单（2026-10-21，同夜第七段）
+
+> R166 那条量法（"写面要说它动了哪颗文件"）接着往下走，这次量的是**工具层**那 36 颗非 RPC 工具。
+> ⚠ 先现读再动手：`fs.move`/`fs.createFile`/`fs.createFolder`/`fs.copyPath`/`fs.import` **早就是诚实形状**
+> （`uriOut(...)`／`{written,skipped}`），所以本批⛔ 动它们——只补真哑的三颗。
+
+### Fixed
+- `fs.rename` → `{ ok:true, uri }`；`renameEntry` 的返回从 `Promise<boolean>` 改成 `Promise<Uri | null>`
+  （`null` 仍 falsy ⇒ 老调用点逐字不改，与 R166 同一手法）。改名要过消毒与 `(n)` 让位，**最终名只有实现里知道**。
+- `fs.duplicateFile` / `fs.duplicateFolder` → 同样交回副本 Uri。两颗命名算法不同（文件＝`a (2).djs`，
+  目录＝`x 副本 (n)`，X9），这颗证人第一跑就是按"副本"措辞猜错了实际名 ⇒ 恰好证明这一维必须回吐而⛔ 让调用方拼。
+- `fs.rename` / `fs.move` 两颗裸抛改 `ToolError('BAD_REQUEST', …, hint)`：执行器把裸抛统一折成
+  `[API_HANDLER_ERROR]` ＋ hint「这颗工具内部炸了（**不是你的实参问题**）」（`toolRegistry.ts:192-195`），
+  而"重名/无效名/自环"恰恰**就是**实参问题 ⇒ agent 按那句会去查工具内部或原样重试，方向被指错。
+  ⚠ 与 §4#18（R165 两壳报错形状）是两颗：那颗讲"有没有码"，这两颗讲"码与 hint 说的是不是真因"。
+- `dispatch.ts` 的 `openDoc` 补上与 Rust 同一条尺：缺 path＝`BAD_ARGS`、不在盘上＝`NOT_FOUND`。
+  旧形状 `sanitizeRelName('','')` 之后 `joinPath(root)` 交出**工程根目录**去开 custom editor，还回 `{opened:''}`
+  ＝报成功而什么都没开（Rust `protocol.rs:279`/`:284` 一直是机读拒单 ⇒ 两颗壳对同一次坏调用给出相反答案）。
+
+### Test
+- `自检·fs.rename 失败语义` 那颗从"抛个错就行"升级成钉 `code === 'BAD_REQUEST'` ＋ hint 在场 ＋ 成功臂钉回的 `uri`
+  ＋ 盘上确有那颗（成对：说的＝动的）；新增 `R168：fs.duplicateFile/duplicateFolder`、`R168：openDoc 三形机读拒单`。
+- ⚠ 读出来的**分层**（本批最该记的一课）：`{}` 这种缺键是**注册表**按 `RPC_SCHEMAS.required` 先拦的，
+  `{path:''}` 才落到实现体那道 `if (!rawPath)`。我第一版拿 `{}` 去验实现体的守卫，
+  变异台架 M2 把守卫拆掉**整套仍绿** ⇒ 那颗证人当时量的是注册表而⛔ 我以为在量实现体。
+  改成两形各钉一层之后 M2 才红在该红的那一格。
+- 读数：vitest **382/382**（17 档）・`pnpm build` **0**・`pnpm ext:check` **0**・
+  变异台架 `.tmpbuild/bench_r168.cjs` **M0 + M1~M3，BAD=0**（逐臂"红在哪一格"＋字节还原 sha 核对）。
+- 全量 75 格：本批改的是 Extension Host 侧工具与 `dispatch`，浏览器闸门吃的是 `dist/`（已 rebuild）⇒
+  留到 R167/R168 批次收尾各跑一次（⛔ 把"没跑"写成"没风险"）。
+
+---
 ## [未发布 Unreleased] — R167a：桌面两颗"咽点"接上屏（清单读不出来⛔ 再念成"工程里没有文件"）（2026-10-21，同夜第六段）
 
 > R166 深查回值那一维时顺手发现的第①颗（任务 #84）。这一族是"点了没反应"的**另一半**：
