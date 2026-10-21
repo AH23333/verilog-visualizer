@@ -241,6 +241,12 @@ export const EN: Record<string, string> = {
   '跑一轮 agent': 'Run one agent turn',
   '本轮会话 id（SPA 生成，用于回传事件配对）': 'session id for this turn (SPA-generated, used to pair streamed events)',
   '用户给 agent 的指令': 'the user instruction for the agent',
+  '列工程 .djs 文档': 'List project .djs documents',
+  '打开一份 .djs（桌面壳文件桥）': 'Open a .djs document (desktop-shell file bridge)',
+  '新建一份 .djs 并打开（桌面壳文件桥）': 'Create and open a .djs document (desktop-shell file bridge)',
+  '根相对档名，缺扩展名自动补 .djs': 'root-relative file name; .djs appended when missing',
+  '根相对 .djs 路径': 'root-relative .djs path',
   '未知 agent 后端：{backend}': 'Unknown agent backend: {backend}',
-  '启动 agent 失败：{reason}': 'Failed to start agent: {reason}',
+  '已按 VV_DISABLE_MCP 摘掉统一调用层桥：本轮 agent 走原生工具，改动不进门禁、不落 .vv/audit。': 'The unified call-layer bridge was detached via VV_DISABLE_MCP: this turn uses the agent\'s native tools, so changes bypass the gates and never land in .vv/audit.',
+  '统一调用层桥不在场（mcp-server 未随包）：本轮 agent 走原生工具，改动不进门禁、不落 .vv/audit。': 'The unified call-layer bridge is absent (mcp-server not bundled): this turn uses the agent\'s native tools, so changes bypass the gates and never land in .vv/audit.',  '启动 agent 失败：{reason}': 'Failed to start agent: {reason}',
 };

@@ -9,6 +9,7 @@
     <script>
       (function () {
         function init() {
+          if (location.hash.indexOf('sb') >= 0) return;   // #sb 独立模式（见 index.html 同款注释）
           var tauri = window.__TAURI__;
           if (!tauri || !tauri.core || !tauri.event) { setTimeout(init, 50); return; }
           var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;

@@ -17,6 +17,10 @@ use std::sync::Mutex;
  */
 struct AppState {
     project_dir: Mutex<PathBuf>,
+    /// 桌面壳单窗口：此刻由 `doc.html` 编辑的那份文档的根相对名（`/` 分隔）。
+    /// `openDoc`/`newDoc` 写它，`{vvh:'doc',op:'edit'}` 靠它才知道该落到哪颗文件——
+    /// ⛔ 让"编辑"这条线没有主人（R161 的坏形状：doc 信封被当成未知 RPC 丢掉，改完即丢）。
+    open_doc: Mutex<Option<String>>,
 }
 
 fn main() {
@@ -25,6 +29,7 @@ fn main() {
     tauri::Builder::default()
         .manage(AppState {
             project_dir: Mutex::new(project_dir),
+            open_doc: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![protocol::vvh_request])
         .run(tauri::generate_context!())

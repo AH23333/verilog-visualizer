@@ -14,6 +14,8 @@ import { useVscodeTheme } from '../hooks/useVscodeTheme';
 import { setPartFileSource, clearAutoHits, setBindingPolicy } from '../lib/gateSystem';
 import { getHost, hostFire } from '../lib/host/host';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
+import { bridgeOpenDoc, openParam } from '../lib/host/desktop';
+import HomeLink from '../components/HomeLink';
 import { sandboxStore, type SandboxFile } from '../store/sandboxStore';
 import { settingsStore } from '../store/settingsStore';
 
@@ -48,8 +50,17 @@ function makePartSource(siblings: Sibling[], binds: Map<string, string>) {
 }
 
 export default function DocApp() {
+  // R161 桌面壳自取道：custom editor 的 init 由宿主推；桌面壳没有宿主推，
+  // home 的 ?open= 交接口在此兑现——带参就 rpc('openDoc')，Rust 读盘后以同款 init 信封回装（vscode 壳 URL ⛔ 带这参，零互扰）。
   const theme = useVscodeTheme();
   const [doc, setDoc] = useState<DocPayload | null>(null);
+  useEffect(() => {
+    const p = openParam();
+    if (!p || getVsCodeApiOrNull() == null) return;
+    let dead = false;
+    const t = setTimeout(() => { if (!dead) bridgeOpenDoc(p).catch(() => {}); }, 400);   // 400ms 让真宿主 init 先位（VS Code 场景双保险）
+    return () => { dead = true; clearTimeout(t); };
+  }, []);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // 会话内「celltype → 部件文件名」绑定（SandboxCanvas doc 模式「部件绑定」对话框
   // 确认后经 doc.onBind 逐条交来；init 时从宿主 .verilogviz.json bindings 段载入）。
@@ -182,7 +193,9 @@ export default function DocApp() {
   }
 
   return (
-    <SandboxCanvas
+    <>
+      <HomeLink />
+      <SandboxCanvas
       theme={theme}
       gatesEpoch={gatesEpoch}
       doc={{
@@ -190,6 +203,7 @@ export default function DocApp() {
         initialBindings: doc.initialBindings, onCommit: handleCommit, onBind: handleBind,
         onFixBindings: handleFixBindings,
       }}
-    />
+      />
+    </>
   );
 }

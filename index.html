@@ -10,6 +10,10 @@
     <script>
       (function () {
         function init() {
+          // #sb（standalone）＝桌面壳独立模式：不伪装 acquireVsCodeApi，SPA 走 browser 宿主原生全功能
+          // （编辑/编译/沙盒文件/localStorage/下载导出都在）；联集模式（无 hash）保留 vvh RPC 通道（agent/另存），
+          // 文件树类宿主 UI 由宿主提供——桌面壳在联集模式下是残缺画布，这正是首页分两模式卡的原因。
+          if (location.hash.indexOf('sb') >= 0) return;
           var tauri = window.__TAURI__;
           if (!tauri || !tauri.core || !tauri.event) { setTimeout(init, 50); return; }
           var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;

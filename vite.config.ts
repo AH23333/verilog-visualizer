@@ -25,6 +25,7 @@ export default defineConfig(async ({ command }) => ({
       input: {
         main: "index.html",
         doc: "doc.html",
+        app: "app.html",
       },
     },
   },

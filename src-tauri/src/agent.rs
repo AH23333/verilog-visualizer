@@ -122,6 +122,13 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
         command: None,
     });
 
+    // 桌面壳的 agent 面**当下没有闸与账**（PRODUCT_FORM §4#14，现读证据：MCP 桥那根命名管道只有
+    // 扩展宿主会 `net.createServer`，src-tauri 里 grep pipe 零命中 ⇒ mcp-server 一起来就连不上并退出，
+    // claude 带着 --strict-mcp-config 面对的是一份死 server＝只剩原生工具，而原生工具又是
+    // bypassPermissions（§4#13））。Rust 侧闸账（A 案）还没落地之前，先把这句话上屏——
+    // ⛔ 让产品继续说"两壳同源、agent 有闸有账"，那是一句假安全。
+    let raw_cli = matches!(cfg.backend, AgentBackend::Claude | AgentBackend::Aider);
+
     let (cmd, cmd_args, api_key_env): (String, Vec<String>, Option<String>) = match cfg.backend {
         AgentBackend::Mock => {
             let script = mock_script(&app).to_string_lossy().to_string();
@@ -163,6 +170,14 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     };
 
     thread::spawn(move || {
+        if raw_cli {
+            // 一句上屏的真话（ChatPanel 现成渲染 `text` 事件，SPA 零改动）
+            let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
+                "sessionId": session_id.clone(),
+                "type": "text",
+                "text": "⚠ 桌面壳里 agent 走裸 CLI：统一调用层那 37 颗有闸有账的工具此刻连不上（桥要工程开在 VS Code 基座里），所以接下来它的改动不进门禁、也不落 .vv/audit。要闸与账请用 VS Code 壳。"
+            }}));
+        }
         let mut command = Command::new(&cmd);
         command
             .args(&cmd_args)

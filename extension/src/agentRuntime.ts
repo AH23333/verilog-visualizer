@@ -42,8 +42,7 @@ export function buildClaudeMcpArgs(cwd: string, serverPath: string, tmpDir: stri
   if (!fs.existsSync(serverPath)) {
     console.warn(`[vv-agent] mcp-server 不在场（${serverPath}），claude 将以无桥裸模式运行`);
     return [];
-  }
-  const file = path.join(tmpDir, `vv-claude-mcp-${process.pid}.json`);
+  }  const file = path.join(tmpDir, `vv-claude-mcp-${process.pid}.json`);
   fs.writeFileSync(file, JSON.stringify({
     mcpServers: {
       'verilog-visualizer': { command: process.env.VV_NODE || 'node', args: [serverPath, '--project', cwd] },
@@ -74,6 +73,19 @@ export function runAgent(opts: RunOpts, onEvent: (e: AgentEvent) => void): void 
     // 桥默认可用（server 在场就挂闸上账），env 可 VV_DISABLE_MCP=1 摘桥对比行为
     const mcpArgs = process.env.VV_DISABLE_MCP ? []
       : buildClaudeMcpArgs(opts.cwd, path.join(opts.extensionPath, 'mcp', 'mcp-server.cjs'));
+    // 摘桥/桥不在场＝claude 只剩原生工具（无闸无账）。这一句**必须上屏**：
+    // 旧行为只在 console 留痕（`buildClaudeMcpArgs` 那句 warn），用户与面板都看不见，
+    // 于是"agent 走的是有闸有账的统一调用层"这句话在桥缺席时就成了假安全（PRODUCT_FORM §4#13/#14 同族）。
+    if (!mcpArgs.length) {
+      // ⚠ 两颗 `t('字面量')` 各写一次：i18n 完备闸扫的是 `t('…')` 的字面量使用点，
+      //   把三元塞进 `t(cond ? 'A' : 'B')` 里，两颗键就都成了"表里有、没人用"的孤儿（当场红给我看过）。
+      emit({
+        type: 'text',
+        text: process.env.VV_DISABLE_MCP
+          ? t('已按 VV_DISABLE_MCP 摘掉统一调用层桥：本轮 agent 走原生工具，改动不进门禁、不落 .vv/audit。')
+          : t('统一调用层桥不在场（mcp-server 未随包）：本轮 agent 走原生工具，改动不进门禁、不落 .vv/audit。'),
+      });
+    }
     args = ['-p', opts.prompt, '--output-format', 'stream-json', '--permission-mode', 'bypassPermissions',
       ...mcpArgs];
     if (config.apiKey) (process.env as Record<string, string>).ANTHROPIC_API_KEY = config.apiKey;

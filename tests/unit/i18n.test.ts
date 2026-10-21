@@ -2,7 +2,7 @@
 //  ① locale 归一 ② 插值与缺译回落 ③ 字典完备性（扫源码 t('…') 字面量 ↔ 英文表，双向无孤儿）
 //  ④ manifest %key% ↔ package.nls.json/zh-cn 三向对账 ⑤ html.ts locale 注入 ⑥ 英文面无 CJK。
 import { describe, it, expect } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { normalizeLocale, t, setLocaleForTest, initLocale, getLocale, SHARED_VOCAB } from '../../src/i18n';
 import { EN as WEB_EN } from '../../src/i18n/en';
@@ -79,9 +79,16 @@ describe('i18n 内核：locale 归一（I18N_DESIGN §一）', () => {
     expect(initLocale()).toBe('zh-CN');
   });
 
-  it('三入口都挂了 initLocale（漏挂＝那颗入口永远读不到宿主语言，meta 注入形同虚设）', () => {
-    for (const rel of ['src/canvas/main.tsx', 'src/doc/main.tsx', 'src/gates/main.tsx']) {
-      expect(readFileSync(join(REPO, rel), 'utf8')).toContain('initLocale()');
+  it('每颗入口都挂了 initLocale（漏挂＝那颗入口永远读不到宿主语言，meta 注入形同虚设）', () => {
+    // ⚠ 名册⛔ 再手写：上一版写死三颗（canvas/doc/gates），桌面壳第四颗 `src/app/main.tsx` 一冒出来就成了漏网——
+    //   首页整页只有 t() 用中文键，英文用户看到的就是**整片中文**。这里直接扫 `src/*/main.tsx`，新入口自动进闸。
+    const entries = readdirSync(join(REPO, 'src'), { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => join(REPO, 'src', d.name, 'main.tsx'))
+      .filter((p) => existsSync(p));
+    expect(entries.length).toBeGreaterThanOrEqual(4);
+    for (const p of entries) {
+      expect(readFileSync(p, 'utf8'), `${p} 没挂 initLocale`).toContain('initLocale()');
     }
   });
 

@@ -6,6 +6,104 @@
 
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
+---
+## [未发布 Unreleased] — R163：agent 面的"有闸有账"按现读收回（桥缺席必须上屏）（2026-10-21，同夜续）
+
+> R162 收完文档通道后继续做 API 层深度检查，撞到两件事：① claude 一路带着 `bypassPermissions` 且没有工具面收窄；
+> ② **桌面壳里那根桥按构造连不上**。第 ② 件决定本批：既然闸与账此刻只在 VS Code 壳成立，
+> 产品就⛔ 再说"两壳同源、agent 有闸有账"——先把真话上屏（B 案），Rust 侧闸账（A 案）另批做。
+
+### Fixed
+- **桥缺席＝静默假安全**（`extension/src/agentRuntime.ts`）：`VV_DISABLE_MCP=1` 或 `mcp-server` 未随包时，
+  `buildClaudeMcpArgs` 只在 **console** 留一句 warn，面板与用户什么都看不见 ⇒ 屏幕上仍是"agent 在干活"，
+  而那轮改动其实走的是 claude 原生工具（不进门禁、不落 `.vv/audit/`）。现在两种缺席各发一条 `text` 事件上屏（文案见 `extension/src/i18n.en.ts`）。
+- **桌面壳的 agent 面按构造就没有闸与账**（`src-tauri/src/agent.rs`，PRODUCT_FORM §4#14 现读登记）：
+  桥的传输层是扩展宿主起的命名管道（`net.createServer` 只在 `extension/src/mcpBridge.ts:107`；
+  `src-tauri/src/*.rs` 里 grep `pipe` 除去 `Stdio::piped` **零命中**）⇒ 桌面壳里 `mcp-server.cjs` 一起来就连不上并退出，
+  claude 带 `--strict-mcp-config` 面对的是一份死 server＝只剩原生工具。现在 `backend ∈ {claude, aider}` 的**每一轮起手**
+  都先 emit 一句"桌面壳里 agent 走裸 CLI，改动不进门禁、不落 .vv/audit；要闸与账请用 VS Code 壳"（ChatPanel 现成渲染 `text`，SPA 零改动）。
+
+### Added
+- **漂移闸⑧**（`tests/unit/tauriMirror.test.ts`）：两颗壳都必须把"无闸无账"这句话发到**面板**（⛔ 只写 console），
+  且两侧正文都点到同一件后果（`.vv/audit`）。这颗管的是"话与实现齐不齐"——§4 的声明一旦被码悄悄摘掉，闸就红。
+
+### 在册未修（本批⛔ 声称已解决）
+- **X26**：两颗壳都用 `--permission-mode bypassPermissions` 起 claude 且无 `--allowedTools`
+  （`agentRuntime.ts:77` ↔ `agent.rs:152`）⇒ 原生 Write/Edit/Bash 全开，桥在场合也照样能绕过统一调用层裸改文件。
+  修法＝收窄工具面让"唯一写路径＝统一调用层"成真 + 漂移闸⑨（两壳 claude 旗标向量等式）。
+  ⛔ 本轮盲改的原因：这台机 `claude` 未装（`where claude` 空手），旗标拼错有两种**静默**坏法（全禁＝agent 面死／全放＝假安全），
+  须在有 claude 的机器上先认旗标、再双向验。
+- **R163-A**：桌面壳侧的闸与账实体（Rust 实现 required-args/surfaces 检查＋同形状 JSONL 账，MCP server 用 Rust 起，⛔ 依赖 Node）。
+
+---
+## [未发布 Unreleased] — R162：桌面壳文档通道闭环（编辑不再静默丢）＋ 首页路线改判（2026-10-21，用户令「以产品为唯一目标」）
+
+> 交接文档 §4 把"桌面壳联集模式下是残缺画布，所以首页推荐独立模式"列为**有意简化**。
+> 本轮按产品口径重查那一格，发现残缺不是设计而是缺陷：Rust 那半从未吃过文档通道，
+> 于是 `.djs` 的编辑全部被丢掉——"推荐独立模式"实际上是拿 localStorage 岛盖住一条坏掉的真文件路径。
+
+### Fixed
+- **桌面壳里每一次文档编辑都被静默丢掉**（`src-tauri/src/protocol.rs`）。坏形状：`vvh_request` 只取
+  `{id, method, args}`，把**任何**信封都当 RPC 派 ⇒ DocApp 每 300ms debounce 发的 `{vvh:'doc',op:'edit'}`
+  取不到 `method` ⇒ 落 `_ => Err("未知方法: ")`；而回包 `id=""` 对不上任何 rpc 等待者 ⇒ **屏上一个错都不报**。
+  后果＝用户在桌面壳里编辑真 `.djs`，画布看着改好了、盘上永远是旧内容，`listDocs/openDoc` 那两颗新 RPC
+  因此只能当"只读查看器"用。
+  现在按 `vvh` 字段分道：`req`＝RPC 表（原样），`doc`＝文档通道（`ready`→推 `init`；`edit`→写盘；
+  **写失败回 `op:'revert'` 交磁盘真值**，⛔ 让画布揣着一份存不下的内容），认不出的信封 kinds 在 stderr 留痕。
+  ⛔ 新增消息方言：词汇与扩展壳 `customEditors.ts` 逐字同一套（`ready/init/edit/revert`），SPA 一个字不改。
+- **"当前在编辑哪颗文件"有主人**（`src-tauri/src/main.rs` 的 `AppState.open_doc`）：`edit` 不带路径
+  （协议如此），桌面壳必须有状态才知道往哪写；`openDoc`/`newDoc` 各登记一次，窗口 reload 后靠 `ready` 重装。
+
+### Added
+- **`newDoc`（第三颗桌面桥 RPC，两壳同名实现）**：工程里没有 `.djs` 时，桌面用户唯一一条**从工程里起步**的路——
+  落一份空画布种子 `{"cells":[]}` 到工程根（重名走既有 `(n)` 口径：TS 侧 `naming.uniqueName`，Rust 侧 `unique_name`），
+  当场打开。契约 `host.newDoc`＝`perm: file-write / sideEffects: file-write / surfaces: rpc`（生成表 49 → **50** 颗）。
+- **桌面壳单窗口的「‹ 首页」角标**（`src/components/HomeLink.tsx`，挂在 `DocApp` 与 `CanvasApp`）：
+  桌面壳只有一扇窗，首页卡片是**导航同一扇窗**过去的——没有这颗角标，进了画布就出不去，只能杀进程。
+  `window.__TAURI__` 不在场＝渲染为空，VS Code 壳与浏览器 dev 画面零变化。
+- **漂移闸两臂**（`tests/unit/tauriMirror.test.ts` ⑥⑦）：
+  ⑥ 文档通道双壳同源（Rust 必须**按 vvh 分道**且吃 `ready`/`edit`、发 `init`/`revert`；TS 侧同词表在场）——
+  名册等式（①）拦不住这一族，因为两颗 RPC 都"在账"，坏的是信封分道那一层；
+  ⑦ `newDoc` 双壳同种子（`{"cells":[]}` 逐字相同＋缺扩展名补 `.djs` 的口径两侧各钉一行）。
+- **i18n 入口闸改名册自取**（`tests/unit/i18n.test.ts`）：原来手写三颗（canvas/doc/gates），
+  桌面壳第四颗 `src/app/main.tsx` 一冒出来就漏挂 `initLocale()` ⇒ **英文用户在启动首页看到整片中文**。
+  现在扫 `src/*/main.tsx` 逐颗要求在场（⛔ 再靠人记得加一行）。
+
+### Changed
+- **首页路线改判（产品口径）**：文档卡（真 `.djs`）为默认路径并补「新建电路文档」；
+  上一版的「推荐」章从 `doc.html#sb`（本地草稿）摘掉，并把那颗的名字与说明改成实话——
+  「本地草稿（独立模式）／不连宿主桥：草稿只存在应用本地，不会写进工程目录，agent 与版本管理看不到它」。
+  ⚠ 这不是审美改动：旧文案写着"本地全功能存储模式（绕过宿主桥）"，把一条**数据不进工程**的路标成推荐。
+
+### Found（本轮深度检查发现，⛔ 本轮未修——登记在册）
+- **X26：claude 那一路的"有闸有账"当下⛔ 成立**。两颗壳都以 `--permission-mode bypassPermissions` 起 claude
+  （`extension/src/agentRuntime.ts:77`、`src-tauri/src/agent.rs:152`）且**没有** `--allowedTools`/`--disallowedTools`
+  ⇒ claude 的原生 Write/Edit/Bash 全开，可以绕开 MCP 桥直接改盘上任何文件，而那条路**不进 `executeTool`＝无闸无账**。
+  R161 束 C 与 PRODUCT_FORM §4#8 写的"claude 面对的是有闸有账的工具，⛔ 裸改工程文件"因此是**被高估的安全声明**：
+  信任闸只管"跑不跑"，管不到"跑起来之后能碰什么"。修法＝收窄工具面让"唯一写路径＝统一调用层"成真，并补漂移闸⑨（两壳旗标向量等式）。
+  ⛔ 本轮盲改的理由：这台机 `claude` 未装（`where claude` 空手），旗标拼错有两种**静默**坏法（全禁＝agent 面死掉／全放＝假安全），
+  必须到有 claude 的机器上先认旗标、再双向验（原生写应被拒、桥内工具应在 `.vv/audit/` 留笔）。
+- **§4#8 那颗"47 颗"是射程错位**：桥面（`surfaces∋mcp`）现读 **37** 颗，契约总数 **50** 颗（`pnpm api:doc` 现读）——
+  47 是当时 registry 总数，被当成"MCP 客户端能用的颗数"写了出去。已就地更正（与"旗名字比射程大"同族）。
+
+### Readings（本批权威读数）
+- `pnpm test` **354 passed / 0 failed**（14 档；R161 收尾是 351，本批 +3＝漂移闸三臂 ⑥⑦⑧）。
+- `pnpm build`（tsc + vite）**✓ built in 8.56s**，`dist/` 三入口齐（main/doc/app）；`pnpm ext:check` **rc=0**；
+  `cargo check` **Finished dev profile**（本轮 Rust 半边真编译过）；`cargo test` **4 passed / 0 failed**（`envelope_tests` 四臂：⛔ 起窗就能证分道）；
+  `pnpm api:doc` 生成表 **50** 颗、第二跑零漂移。
+- **全量闸门批（`node tests/run-all.cjs`，74 格；跑批期间 src 冻结纪律执行）＝GREEN 71 / RED 3 / ENVRED 0 / NOVERDICT 0**。
+  三颗红＝`r12-export`（批内 `expandAllGroups` 撞"导航打断 evaluate"）、`r13-custom-gate`、`r23-verify`（批内读不到 `__sandboxPaper`）；
+  **跑批一结束立刻逐颗单跑：28/0、15/0、12/0 全绿** ⇒ 属 ⑤-补3／⑤-补4 在册的"跑批时序"那一族（这台机器当时用户在用：Edge 播放中／PyCharm 编辑 notebook）。
+  ⛔ 把这三颗记成产品红，也⛔ 记成"已判绿"——它们的批内读数欠一次空闲复跑。
+- ⚠ **本批最该记的一条＝两颗自家闸当场抓到我写坏**：① `cargo test` 红在 `Route` 缺 `Debug`（`assert_eq!` 要它）——
+  写完测试没编译就想往下走；② i18n 完备闸红在"英文表孤儿键"：我把三元塞进 `t(cond ? 'A' : 'B')`，
+  两颗键在使用点扫描里都不成立 ⇒ 那句"桥缺席"的英文文案当场不会生效。
+  ⇒ 同一族问法再来一次：**新写的判据/文案先问"我的尺认不认这个形状"**，⛔ 靠"看起来写完了"推进。
+- ⛔ **未跑的一半（登记未验证，⛔ 进发布说明）**：`pnpm app` 桌面壳里"开档→编辑→盘上文件真的变了"这一格
+  只有真机能判。本轮起窗被**第 0 道核对**拦下——14:51 用户机器上有活动窗口（Edge 播放中／PyCharm 编辑 notebook／QQMusic），
+  自动化的鼠标键盘接管与新建窗口会打断他。点验单（四条，两分钟）已写进 PRODUCT_FORM §6。
+
+---
 ## [未发布 Unreleased] — R161 产品形态收编：双壳 Tauri + agent 闭环入仓 + 质检四修（2026-10-21，用户令「全权推进」）
 
 > 原代理 Tauri/agent 大块未提交工作按 §7 拆法收编落袋（`733baf8`/`703b69b`/`0dfab70`/`bbf22d7`），

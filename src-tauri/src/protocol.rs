@@ -21,6 +21,13 @@ use crate::AppState;
 
 /// 命令名＝`vvh_request`：前端垫片 `tauri.core.invoke('vvh_request', { msg: JSON.stringify(envelope) })`。
 /// 回包不靠 invoke 的 return（前端忽略），而是 emit `vvh-message` 事件 → 垫片转成 window message。
+///
+/// ⚠ 信封**按 `vvh` 字段分道**，⛔ 一律当 RPC 派：
+///   `req` = 请求/响应（下面 `dispatch` 的方法表）；`doc` = 文档通道（`ready`/`edit`，custom editor 那侧的同款方言）。
+///   R161 的坏形状就是把这两种混成一种：DocApp 每 300ms  debounce 发一颗 `{vvh:'doc',op:'edit'}`，
+///   到这里取 `method` 取不到 ⇒ 落 `未知方法: ` ⇒ **桌面壳里每次编辑都被丢掉，而且没人报错**
+///   （回包 id="" 对不上任何 rpc 等待者，前端也听不见）。产品后果＝桌面壳⛔ 能存真文件，
+///   于是上一批只好把用户推向 localStorage「独立模式」——那份东西工程目录与 agent 都看不见。
 #[tauri::command]
 pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
     let parsed: Value = match serde_json::from_str::<Value>(&msg) {
@@ -30,20 +37,185 @@ pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
             return;
         }
     };
-    let id = parsed.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
-    let method = parsed.get("method").and_then(|v| v.as_str()).unwrap_or("").to_string();
-    let args = parsed.get("args").cloned().unwrap_or(Value::Null);
+    match route(&parsed) {
+        Route::Doc => doc_channel(&app, &state, &parsed),
+        Route::Rpc => {
+            let id = parsed.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let method = parsed.get("method").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let args = parsed.get("args").cloned().unwrap_or(Value::Null);
+            let result = dispatch(&app, &state, &method, args);
+            let envelope = match result {
+                Ok(data) => json!({ "vvh": "res", "id": id, "ok": true, "data": data }),
+                Err(e) => json!({ "vvh": "res", "id": id, "ok": false, "error": e }),
+            };
+            let _ = app.emit("vvh-message", envelope);
+        }
+        // 认不出的信封 kinds 要留痕（静默丢弃＝下一族"改了没反应"从这里长出来）
+        Route::Other(kind) => eprintln!("[vv-host] 丢下不认识的信封: vvh={kind:?}"),
+    }
+}
 
-    let result = dispatch(&app, &state, &method, args);
-    let envelope = match result {
-        Ok(data) => json!({ "vvh": "res", "id": id, "ok": true, "data": data }),
-        Err(e) => json!({ "vvh": "res", "id": id, "ok": false, "error": e }),
-    };
-    let _ = app.emit("vvh-message", envelope);
+/// 信封分道。⚠ 这颗函数存在的全部理由＝R161 的坏形状：当时**没有分道**，任何信封都当 RPC 解，
+/// 于是 `{vvh:'doc',op:'edit'}` 取不到 `method` ⇒ 落「未知方法」黑洞 ⇒ 桌面壳编辑静默丢。
+/// 分道本身是纯函数，下面的 `#[cfg(test)]` 三臂直接打它（⛔ 起窗也能证）。
+#[derive(Debug, PartialEq)]
+pub enum Route {
+    Rpc,
+    Doc,
+    Other(String),
+}
+pub fn route(msg: &Value) -> Route {
+    match msg.get("vvh").and_then(|v| v.as_str()).unwrap_or("") {
+        "req" => Route::Rpc,
+        "doc" => Route::Doc,
+        other => Route::Other(other.to_string()),
+    }
+}
+
+/// 文档信封的入向 op（纯函数）：`Edit` 带正文；`Ready`＝请宿主补推 init；其余交回原 op 名。
+pub enum DocAct<'a> {
+    Ready,
+    Edit(&'a str),
+    Other(&'a str),
+}
+
+pub fn doc_act(msg: &Value) -> DocAct<'_> {
+    match msg.get("op").and_then(|v| v.as_str()).unwrap_or("") {
+        "ready" => DocAct::Ready,
+        "edit" => DocAct::Edit(msg.get("content").and_then(|v| v.as_str()).unwrap_or("")),
+        other => DocAct::Other(other),
+    }
+}
+
+/// 文档通道（`{vvh:'doc', ...}`），词汇与扩展壳 `customEditors.ts` 逐字同一套：
+/// `ready`→宿主推 `init`；`edit`→写盘；写失败→回 `revert`（交磁盘真值，⛔ 让画布揣着一份存不下的内容）。
+/// ⛔ 新增 op：DocApp 那侧一个字都不用改。
+fn doc_channel(app: &AppHandle, state: &State<AppState>, msg: &Value) {
+    match doc_act(msg) {
+        DocAct::Ready => {
+            let cur = state.open_doc.lock().unwrap().clone();
+            if let Some(rel) = cur {
+                send_init(app, state, &rel);
+            }
+        }
+        DocAct::Edit(content) => {
+            let rel = match state.open_doc.lock().unwrap().clone() {
+                Some(r) => r,
+                None => {
+                    eprintln!("[vv-host] doc edit 到来时⛔ 打开的文档（不该发生：没有 init 就没有画布）");
+                    return;
+                }
+            };
+            let path = project_root(state).join(&rel);
+            if let Some(parent) = path.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            if let Err(e) = fs::write(&path, content) {
+                // 回一份磁盘真值：画布据此重铺，用户看到的⛔ 是自己那份"其实没存进去"的假象
+                eprintln!("[vv-host] 文档写入失败 {rel}: {e}");
+                let back = fs::read_to_string(&path).unwrap_or_else(|_| r#"{"cells":[]}"#.to_string());
+                let _ = app.emit("vvh-message", json!({ "vvh": "doc", "op": "revert", "content": back }));
+            }
+        }
+        DocAct::Other(op) => eprintln!("[vv-host] doc 通道收到⛔ 认识的 op: {op}"),
+    }
 }
 
 fn project_root(state: &State<AppState>) -> PathBuf {
     state.project_dir.lock().unwrap().clone()
+}
+
+/// 工程 .djs 文档盘点（跳过隐藏/node_modules/dist/target，≤200 收口，`/` 分隔相对名）。
+fn scan_docs(root: &Path, prefix: String, depth: u8) -> Vec<String> {
+    let mut out = Vec::new();
+    scan_docs_in(root, &prefix, depth, &mut out);
+    out.sort();
+    out.truncate(200);
+    out
+}
+fn scan_docs_in(dir: &Path, prefix: &str, depth: u8, out: &mut Vec<String>) {
+    if depth == 0 || out.len() >= 200 {
+        return;
+    }
+    let rd = match fs::read_dir(dir) {
+        Ok(r) => r,
+        Err(_) => return,
+    };
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        let ty = match e.file_type() {
+            Ok(t) => t,
+            Err(_) => continue,
+        };
+        let rel = format!("{prefix}{name}");
+        if ty.is_dir() {
+            if !name.starts_with('.') && name != "node_modules" && name != "dist" && name != "target" {
+                scan_docs_in(&e.path(), &format!("{rel}/"), depth - 1, out);
+            }
+        } else if name.ends_with(".djs") {
+            out.push(rel);
+        }
+    }
+}
+
+/// openDoc：消毒→登记为"当前文档"→以 customEditors 同款 `{vvh:'doc',op:'init'}` 信封 emit（⛔ 新消息方言， DocApp 零改动）。
+/// 文件缺失＝明确报错（⛔ 静默开空白页）。
+fn open_doc(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+    let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
+    if raw.is_empty() {
+        return Err("openDoc 缺 path".to_string());
+    }
+    let rel = sanitize_rel(raw, "");
+    let path = project_root(state).join(&rel);
+    if !path.is_file() {
+        return Err(format!("文档不存在: {rel}"));
+    }
+    set_current_doc(state, &rel);
+    send_init(app, state, &rel);
+    Ok(json!({ "opened": rel }))
+}
+
+/// newDoc（R162 产品闭环）：工程里一颗 `.djs` 都没有时，桌面用户也必须能起一份**真文件**并当场编辑——
+/// 上一版只能把用户推向 localStorage「独立模式」，那份草稿⛔ 进不了工程目录，agent 与版本管理都看不见它。
+/// 名字消毒 + 补 `.djs` + 重名 `(n)` 递增（与 `copyToSandbox` 同一条 `unique_name`），正文＝空画布种子。
+fn new_doc(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+    let raw = args.get("name").and_then(|v| v.as_str()).unwrap_or("circuit");
+    let named = if raw.to_lowercase().ends_with(".djs") { raw.to_string() } else { format!("{raw}.djs") };
+    let rel = sanitize_rel(&named, "circuit.djs");
+    let root = project_root(state);
+    let final_name = unique_name(&root, &rel);
+    let path = root.join(&final_name);
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    fs::write(&path, r#"{"cells":[]}"#).map_err(|e| format!("建文档失败 {final_name}: {e}"))?;
+    set_current_doc(state, &final_name);
+    send_init(app, state, &final_name);
+    Ok(json!({ "opened": final_name }))
+}
+
+/// 把"此刻在编辑哪颗文档"交给状态（`doc edit` 靠它落盘；换文档/换窗口 reload 都走这条）。
+fn set_current_doc(state: &State<AppState>, rel: &str) {
+    *state.open_doc.lock().unwrap() = Some(rel.to_string());
+}
+
+/// 读盘并以 `{vvh:'doc',op:'init'}` 交回编辑器。siblings＝同仓其余 .djs 全文（部件解析真源；≤40 颗防失控）。
+fn send_init(app: &AppHandle, state: &State<AppState>, rel: &str) {
+    let root = project_root(state);
+    let content = fs::read_to_string(root.join(rel)).unwrap_or_else(|_| r#"{"cells":[]}"#.to_string());
+    let mut siblings: Vec<Value> = Vec::new();
+    for name in scan_docs(&root, String::new(), 9) {
+        if name == rel || siblings.len() >= 40 {
+            continue;
+        }
+        if let Ok(s) = fs::read_to_string(root.join(&name)) {
+            siblings.push(json!({ "name": name, "content": s }));
+        }
+    }
+    let _ = app.emit(
+        "vvh-message",
+        json!({ "vvh": "doc", "op": "init", "docName": rel, "content": content, "siblings": siblings }),
+    );
 }
 
 /// 相对名消毒：⛔ `..`/绝对路径逃逸/Windows 非法字符，返回 `/` 分隔的干净相对名（与扩展壳 `sanitizeRelName` 同口径）。
@@ -249,6 +421,10 @@ fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value)
         "getAllBindings" => get_all_bindings(state, args),
         "setDocBindings" => set_doc_bindings(state, args),
         // 跳回源码行：桌面壳用系统默认编辑器打开（首版简单处理：no-op，调用方忽略）。
+        // R161 桌面壳文件桥：home 列文档 + 点开自取（vscodeShell/漂移闸①锁两颗双壳同步在账）。
+        "listDocs" => Ok(json!({ "docs": scan_docs(&project_root(state), String::new(), 9) })),
+        "openDoc" => open_doc(app, state, args),
+        "newDoc" => new_doc(app, state, args),
         "jumpToSource" => Ok(Value::Null),
         "agentConfig" => {
             agent::set_config(args);
@@ -260,5 +436,47 @@ fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value)
             Ok(json!({ "accepted": true }))
         }
         _ => Err(format!("未知方法: {method}")),
+    }
+}
+
+#[cfg(test)]
+mod envelope_tests {
+    use super::*;
+
+    // 四臂只打 `route`/`doc_act` 这两颗纯函数 ⇒ `cargo test` ⛔ 起窗、⛔ webview：
+    // R161 那颗坏形状（doc 信封被当 RPC 丢）在这里就是一条会红的断言，⛔ 等真机点验才发现。
+    #[test]
+    fn rpc_envelope_goes_to_the_method_table() {
+        let m = json!({ "vvh": "req", "id": "1", "method": "getConfig", "args": {} });
+        assert_eq!(route(&m), Route::Rpc);
+    }
+
+    #[test]
+    fn doc_envelope_never_reaches_the_rpc_table() {
+        // 这颗＝R161 的坏形状：DocApp 的 edit 信封取⛔ 到 method ⇒ 当时落「未知方法」黑洞 ⇒ 编辑静默丢
+        let m = json!({ "vvh": "doc", "op": "edit", "content": "{\"cells\":[]}" });
+        assert_eq!(route(&m), Route::Doc);
+        match doc_act(&m) {
+            DocAct::Edit(c) => assert_eq!(c, "{\"cells\":[]}"),
+            _ => panic!("doc edit 应交回正文；交不回＝写盘拿到空串，屏幕改了而档⛔ 变"),
+        }
+    }
+
+    #[test]
+    fn unknown_envelope_is_not_silently_treated_as_rpc() {
+        let m = json!({ "vvh": "nope", "method": "getConfig" });
+        assert_eq!(route(&m), Route::Other("nope".to_string()));
+    }
+
+    #[test]
+    fn ready_asks_for_init_and_a_stray_op_is_not_edit() {
+        assert!(matches!(doc_act(&json!({ "vvh": "doc", "op": "ready" })), DocAct::Ready));
+        assert!(matches!(
+            doc_act(&json!({ "vvh": "doc", "op": "revert", "content": "x" })),
+            DocAct::Other("revert")
+        ));
+        // edit 缺 content＝Edit("")：写盘会落一份空档。这条把"字段漏了"与"文档本来为空"混在一起，
+        // 靠调用方那句 eprintln 上屏；此处只钉它⛔ 漂进 Ready／Other 那一支。
+        assert!(matches!(doc_act(&json!({ "vvh": "doc", "op": "edit" })), DocAct::Edit("")));
     }
 }

@@ -10,6 +10,7 @@ import * as vscode from 'vscode';
 import type { FsLike } from './projectStore';
 import { getAllBindings, setDocBindings, ensureDirsMeta, setBindingInDir } from './sandboxFiles';
 import { executeTool, getTool, registerTool, ToolError, type ToolSchema } from './toolRegistry';
+import { uniqueName } from './naming';
 import { runAgent, setAgentConfig, type AgentConfig, type AgentBackend } from './agentRuntime';
 
 /** Problems 面板接管：webview 编译后经 publishProblems 落到这里。
@@ -128,6 +129,7 @@ export const RPC_METHODS = [
   'getConfig', 'saveExportFile', 'publishProblems', 'appendOutput', 'copyToSandbox',
   'importLegacyData', 'getAllBindings', 'setDocBindings', 'jumpToSource',
   'agentConfig', 'agentRun',
+  'listDocs', 'openDoc', 'newDoc',
 ] as const;
 export type RpcMethod = typeof RPC_METHODS[number];
 
@@ -330,6 +332,46 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       broadcastBindingsChanged();
       return null;
 
+    // R161/R162 桌面壳文件桥 mirror（名册三颗；vscode 壳 openDoc/newDoc＝转既有 custom editor 命令，一把主人。
+    // ⚠ 这两颗在 vscode 壳里几乎不会被调——`listDocs/openDoc/newDoc` 的调用点在 `src/lib/host/desktop.ts`，
+    //   而那颗只有桌面首页在用；这里实现它们是为了**两张名册必须是同一张**（漂移闸①），⛔ 让 rpc 面按壳分岔。
+    case 'listDocs': {
+      const root = projectRoot(context);
+      const docs: string[] = [];
+      const walk = async (dir: vscode.Uri, prefix: string, depth: number): Promise<void> => {
+        if (depth < 0 || docs.length >= 200) return;
+        let entries: Array<[string, number]> = [];   // FileType 枚举值（readDirectory 元组第二项）
+        try { entries = await then(vscode.workspace.fs.readDirectory(dir)); } catch { return; }
+        for (const [name, ty] of entries) {
+          if (ty === vscode.FileType.Directory) { if (!name.startsWith('.') && name !== 'node_modules' && name !== 'dist' && name !== 'target') await walk(vscode.Uri.joinPath(dir, name), prefix + name + '/', depth - 1); }
+          else if (/\.djs$/i.test(name)) docs.push(prefix + name);
+        }
+      };
+      await walk(root, '', 9);
+      return { docs };
+    }
+    case 'openDoc': {
+      const root = projectRoot(context);
+      const rel = sanitizeRelName(String((args as any).path || ''), '');
+      const uri = vscode.Uri.joinPath(root, ...rel.split('/'));
+      await vscode.commands.executeCommand('verilogViz.openDoc', uri);   // customEditors 收到后照常推 init（桌面壳的对应实现见 protocol.rs open_doc）
+      return { opened: rel };
+    }
+    case 'newDoc': {
+      const root = projectRoot(context);
+      const raw = String((args as any).name || 'circuit');
+      const named = /\.djs$/i.test(raw) ? raw : `${raw}.djs`;
+      const segs = sanitizeRelName(named, 'circuit.djs').split('/');
+      const base = segs.pop()!;
+      // 去重口径与 examples/importFiles 同一颗（naming.ts），⛔ 在这里再写一份 `(n)` 循环
+      const dir = segs.length ? vscode.Uri.joinPath(root, ...segs) : root;
+      const finalName = await uniqueName(dir, base);
+      const uri = vscode.Uri.joinPath(dir, finalName);
+      await then(vscode.workspace.fs.writeFile(uri, Buffer.from('{"cells":[]}', 'utf8')));
+      await vscode.commands.executeCommand('verilogViz.openDoc', uri);
+      return { opened: [...segs, finalName].join('/') };
+    }
+
     // 画布双击器件 → 跳回源码行（旧 UI 的"点画布找代码"反向通道）
     case 'jumpToSource': {
       const uri = vscode.Uri.joinPath(projectRoot(context), String(args.file || ''));
@@ -487,7 +529,11 @@ const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema }> = {
       },
     },
   },
+  listDocs: { title: '列工程 .djs 文档', schema: { type: 'object', properties: {} } },
+  openDoc: { title: '打开一份 .djs（桌面壳文件桥）', schema: { type: 'object', properties: { path: { type: 'string', description: '根相对 .djs 路径' } }, required: ['path'] } },
+  newDoc: { title: '新建一份 .djs 并打开（桌面壳文件桥）', schema: { type: 'object', properties: { name: { type: 'string', description: '根相对档名，缺扩展名自动补 .djs' } }, required: ['name'] } },
   agentRun: {
+
     title: '跑一轮 agent',
     schema: {
       type: 'object',

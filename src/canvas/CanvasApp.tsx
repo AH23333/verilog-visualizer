@@ -16,6 +16,7 @@ import SandboxExpandModal from '../components/SandboxExpandModal';
 import InputPanel from '../components/InputPanel';
 import WaveformPanel from '../components/WaveformPanel';
 import ChatPanel from './ChatPanel';
+import HomeLink from '../components/HomeLink';
 import CanvasToolbar from './CanvasToolbar';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { useHostCompile, type CompileJob } from './useHostCompile';
@@ -302,6 +303,7 @@ export default function CanvasApp() {
       style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}
       onContextMenu={(e) => e.preventDefault()}
     >
+      <HomeLink />
       {/* 画布本体 / 空态 */}
       <div style={{ position: 'absolute', inset: 0 }}>
         {hasCircuit ? (

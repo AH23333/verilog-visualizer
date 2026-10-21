@@ -546,6 +546,39 @@
       "ref": "agentRun",
       "since": "0.5.0",
       "description": "跑一轮 agent（宿主后端 spawn 子进程、NDJSON 流式回传）；未信任工作区被信任闸拦（NOT_APPROVED）。仅面板与原生 RPC，⛔ mcp 面"
+    },
+    "host.listDocs": {
+      "perm": "read",
+      "sideEffects": "none",
+      "surfaces": [
+        "rpc"
+      ],
+      "ref": "listDocs",
+      "idempotent": true,
+      "since": "0.5.0",
+      "description": "L4 桌面壳文件桥：列工程 .djs 文档（home 卡片数据源）"
+    },
+    "host.openDoc": {
+      "perm": "read",
+      "sideEffects": "none",
+      "surfaces": [
+        "rpc"
+      ],
+      "ref": "openDoc",
+      "idempotent": false,
+      "since": "0.5.0",
+      "description": "L4 桌面壳文件桥：按根相对路径打开 .djs（Rust 端读盘推 init，vscode 端转 custom editor 命令——两壳一把语义）"
+    },
+    "host.newDoc": {
+      "perm": "file-write",
+      "sideEffects": "file-write",
+      "surfaces": [
+        "rpc"
+      ],
+      "ref": "newDoc",
+      "idempotent": false,
+      "since": "0.5.1",
+      "description": "L4 桌面壳文件桥：在工程根新建一份 .djs（空画布种子，重名自动 (n)）并打开——桌面用户唯一一条「从工程里起步」的路"
     }
   }
 }

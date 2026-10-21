@@ -86,4 +86,50 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // 扩展侧同一颗（vsix 由 sync-webview 拷贝，目标路径名同步钉住）
     expect(read('extension/sync-webview.js')).toContain(`path.join(mcpDst, 'mcp-server.cjs')`);
   });
+
+  // ⑥ R162 文档通道双壳同源。这颗闸的由来＝R161 的实坏：Rust 的 `vvh_request` 只按 RPC 解信封，
+  //    DocApp 每 300ms debounce 发的 `{vvh:'doc',op:'edit'}` 因此落到 `未知方法: ` ⇒
+  //    **桌面壳里编辑全部丢掉、且回包 id="" 没人认领 ⇒ 屏上一个错都不报**。
+  //    名册等式（①）拦不住这一族：两颗都"在账"，坏的是**信封按 vvh 分道**这一层。
+  it('文档通道（ready/init/edit/revert）双壳同源，且 Rust 真的按 vvh 分道', () => {
+    const custom = read('extension/src/customEditors.ts');
+    // Rust：分道（route 把 doc 交出去，⛔ 进 RPC 方法表）+ 两条入向 op + 两条出向 op
+    expect(proto).toContain('"doc" => Route::Doc');
+    expect(proto).toContain('Route::Doc => doc_channel');
+    expect(proto).toContain('"ready" => DocAct::Ready');
+    expect(proto, 'Rust doc 通道⛔ 吃 edit（＝编辑不落盘，R161 那个坏形状回来）').toContain('"edit" => DocAct::Edit');
+    expect(proto).toContain('"op": "init"');
+    expect(proto).toContain('"op": "revert"');
+    // 分道那颗纯函数要有会红的 Rust 侧证人（`cargo test`），⛔ 只靠这颗文本闸活着
+    expect(proto).toContain('mod envelope_tests');
+    // TS：同一套词汇（⛔ 一侧新加一条 op 而另一侧不认＝桌面壳静默半边）
+    expect(custom).toContain("msg.op === 'ready'");
+    expect(custom).toContain("msg.op === 'edit'");
+    expect(custom).toContain(`op: 'init'`);
+    expect(custom).toContain(`op: 'revert'`);
+  });
+
+  // ⑦ `newDoc` 是两份实现（TS 走 workspace.fs，Rust 走 std::fs）——种子正文与补扩展名这两条口径
+  //    必须逐字相同，否则"桌面新建的文档在 vscode 壳里打不开"这类分岔只能靠人肉发现。
+  it('newDoc 双壳同种子（空画布正文逐字相同＋缺扩展名补 .djs 的口径相同）', () => {
+    expect(proto).toContain('r#"{"cells":[]}"#');   // Rust 侧字面量带 r#""# 前缀，逐字钉
+    expect(dispatch).toContain(`'{"cells":[]}'`);
+    expect(proto).toMatch(/format!\("\{raw\}\.djs"\)/);
+    expect(dispatch).toMatch(/`\$\{raw\}\.djs`/);
+  });
+
+  // ⑧ 无桥/裸 CLI 那一刻必须**上屏**（两壳都要）。这颗闸管的是"话与实现齐不齐"：
+  //    统一调用层的闸与账只在桥在场时成立；桥缺席而屏上仍显示"agent 正在干活"＝假安全。
+  //    旧实现只在 console 留一句 warn（用户与面板都看不见），桌面壳当时更是按构造连不上桥（§4#14）。
+  it('桥缺席＝两壳都把"无闸无账"这句话发到面板（⛔ 只写 console）', () => {
+    const ts = read('extension/src/agentRuntime.ts');
+    expect(ts).toContain('if (!mcpArgs.length) {');
+    expect(ts.slice(ts.indexOf('if (!mcpArgs.length) {'), ts.indexOf('if (!mcpArgs.length) {') + 700)).toContain("type: 'text'");
+    const rs = read('src-tauri/src/agent.rs');
+    expect(rs).toContain('if raw_cli {');
+    expect(rs.slice(rs.indexOf('if raw_cli {'), rs.indexOf('if raw_cli {') + 900)).toContain('"vvh": "push"');
+    // 两颗壳都点到同一件后果（不写字面等式，写"同不可缺"：两侧正文里都得出现账本路径）
+    expect(ts).toContain('.vv/audit');
+    expect(rs).toContain('.vv/audit');
+  });
 });

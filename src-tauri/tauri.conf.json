@@ -16,6 +16,7 @@
         "title": "Verilog Visualizer",
         "width": 1280,
         "height": 800,
+        "url": "app.html",
         "minWidth": 800,
         "minHeight": 600,
         "resizable": true,

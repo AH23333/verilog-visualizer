@@ -84,8 +84,8 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 - `index.html` / `doc.html`：注入 Tauri 垫片（见 §3.3）。
 
 ### 2.2 VS Code 扩展壳（`extension/`，既有 + 本次新增）
-- `extension/src/dispatch.ts`：宿主侧 RPC 分发，**已实现 11 个方法**（见 §3.2）。
-  本次新增 `agentConfig` / `agentRun` 两个 RPC，并新增 `broadcastAgentEvent()`。
+- `extension/src/dispatch.ts`：宿主侧 RPC 分发，**已实现 14 个方法**（见 §3.2；R161 补 `listDocs`/`openDoc`，R162 补 `newDoc`）。
+  新增 `agentConfig` / `agentRun` 两个 RPC，并新增 `broadcastAgentEvent()`。
 - `extension/src/agentRuntime.ts`：宿主后端 agent 运行时（Node `child_process.spawn` mock/aider/claude，
   逐行解析 NDJSON，带 `doneReceived` 防双 done）。
 - `extension/scripts/mock-agent.mjs`：**注意路径**——已从仓库根 `scripts/` 移到 `extension/scripts/`
@@ -95,8 +95,9 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 ### 2.3 Tauri 桌面壳（`src-tauri/`，本次全新）
 - `src-tauri/tauri.conf.json`：`withGlobalTauri:true`、窗口 1280×800、资源拷 `mock-agent.mjs`、
   `frontendDist: ../dist`（与扩展壳共享同一份构建产物）；`app.security.capabilities: ["default"]`。
-- `src-tauri/src/main.rs`：入口 + `AppState { project_dir: Mutex<PathBuf> }`（工程目录，**默认 = 进程 cwd**）。
-- `src-tauri/src/protocol.rs`：Rust 端线协议，镜像 `dispatch.ts` 的 11 个 RPC（文件读写用 `std::fs`）。
+- `src-tauri/src/protocol.rs`：Rust 端线协议，镜像 `dispatch.ts` 的 14 颗 RPC（文件读写用 `std::fs`）；
+  **并按 `vvh` 字段分道**——`req` 走 RPC 表，`doc` 走文档通道（`ready`/`edit`，见 §3.5）。
+- `src-tauri/src/main.rs`：`AppState` 除工程目录外还持 `open_doc`（此刻在编辑哪颗文件）。
 - `src-tauri/src/agent.rs`：Rust 端 agent 运行时，`std::process::Command` spawn mock/aider/claude，
   NDJSON 流式解析 + `done` 去重，事件经 `vvh-message` 回传（逻辑同 `agentRuntime.ts`）。
 - `src-tauri/capabilities/default.json`：**只留 `core:default`**。首版多挂了一枚 `allow-vvh_request`，
@@ -123,7 +124,7 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 - 前端 → 宿主：`{ vvh: 'req', id: string, method: string, args: any }`（经 `postMessage` 或 `tauri.core.invoke('vvh_request', {msg})`）
 - 宿主 → 前端：`{ vvh: 'res', id, ok: boolean, data? | error? }`（经 `webview.postMessage` 或 `app.emit('vvh-message')`）
 
-### 3.2 RPC 方法清单（11 个，两个壳同名实现）
+### 3.2 RPC 方法清单（14 个，两个壳同名实现；漂移闸①锁等式）
 | method | 作用 | 备注 |
 |---|---|---|
 | `getConfig` | 拉全量设置 | Tauri 无设置 UI，回硬编码默认 |
@@ -137,6 +138,19 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | `jumpToSource` | 跳源码行 | Tauri 下 no-op |
 | `agentConfig` | 选后端 + 填配置 | 本文件新增 |
 | `agentRun` | 跑一轮 agent | 本文件新增，`cwd` = 工程目录 |
+| `listDocs` | 盘工程根下的 `.djs`（首页卡片数据源） | R161；两壳同名（Rust `scan_docs`，TS 走 `workspace.fs`） |
+| `openDoc` | 按根相对名打开一份 `.djs` | R161；vscode 侧转 `verilogViz.openDoc` 命令，桌面侧读盘推 `init` |
+| `newDoc` | 工程里没有 `.djs` 时新建一份真文件并打开 | R162；种子正文两壳逐字相同 `{"cells":[]}`，重名走既有 `(n)` 口径 |
+
+### 3.5 文档通道（`vvh:'doc'`，与 RPC 同一根管子、**不同信封**）
+- webview → 宿主：`{vvh:'doc', op:'ready'}`（挂载完握手）／`{vvh:'doc', op:'edit', content:<全量序列化串>}`（SandboxCanvas commit，300ms debounce）。
+- 宿主 → webview：`{vvh:'doc', op:'init', docName, content, siblings}`／`{vvh:'doc', op:'revert', content}`。
+- ⚠ **信封必须按 `vvh` 字段分道**。R161 的 Rust 端只解 RPC，于是 `edit` 落进「未知方法」黑洞：
+  桌面壳里编辑全部丢掉、回包 `id=""` 没人认领 ⇒ **屏幕上连一个错都不报**。R162 修好并加了漂移闸⑥（专锁这一层，
+  名册等式①拦不住它——两颗 RPC 都"在账"，坏的是分道）。
+- 桌面壳的"当前在编辑哪颗文件"是宿主状态（`AppState.open_doc`，由 `openDoc`/`newDoc` 登记）——
+  与 VS Code 侧"文档就是 custom editor 的载体"同一语义。写盘失败 ⇒ 回 `revert` 交磁盘真值，⛔ 让画布留着存不下的内容。
+- 正本：`extension/src/customEditors.ts` ↔ `src-tauri/src/protocol.rs`（`doc_channel`）。
 
 ### 3.3 推送（宿主 → 前端，单向广播）
 - 信封：`{ vvh: 'push', op: string, ... }`
@@ -165,13 +179,18 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | 5 | Agent「后端选择 / Key 配置」UI | 当前 `getAgentHost().configure` 已存在但 **ChatPanel 没暴露设置入口**，默认 mock | 在 ChatPanel 加后端/模型/Key 输入；或读宿主设置 |
 | 6 | ChatPanel 渲染 | 最小版（纯文本气泡，无 assistant-ui、无工具卡片/diff 预览） | 可按 `TAURI_PORT_PLAN.md` §5.4 升级为 `assistant-ui` 富渲染 |
 | 7 | agent 改动 → 画布刷新 | 未接；agent 经 OS 直接改文件，画布不自动重渲染 | 宿主文件监听 → 推 `push` 让画布重读（可选增强） |
-| 8 | 真实 aider / claude 后端 | 仅 mock 实测过；**claude 现默认可用自家 MCP 桥**（`--mcp-config` 指向随扩展分发的 mcp-server——claude 面对的是统一调用层 47 颗有闸有账的工具，⛔ 裸改工程文件；VV_DISABLE_MCP=1 可摘桥对比，server 不在场自动回退无桥）。aider 仍是裸 CLI 直改文件（无 MCP 客户端可接）。双壳两侧同源实现（agentRuntime.ts ↔ agent.rs）。 | 端到端验证需装好 claude 并配 Key |
+| 8 | 真实 aider / claude 后端 | 仅 mock 实测过；**claude 现默认可用自家 MCP 桥（＝只在 VS Code 壳成立；桌面壳那根桥按构造连不上，见 §4#14）**（`--mcp-config` 指向随扩展分发的 mcp-server；VV_DISABLE_MCP=1 可摘桥对比，server 不在场自动回退无桥——回退时现在会把真话发到面板，⛔ 只写 console）。aider 仍是裸 CLI 直改文件（无 MCP 客户端可接）。双壳两侧同源实现只覆盖 **spawn/NDJSON 那一半**，⛔ 覆盖闸与账（§4#14）。⚠ 射程现读：桥面暴露的是 `surfaces∋mcp` 那 **37 颗**（契约总数 50，`pnpm api:doc` 现读）——上一版写"47 颗"是把**注册表总数**当成**桥的射程**。 | 端到端验证需装好 claude 并配 Key |
+| 13 | ⚠ **claude 那一路的"有闸有账"目前⛔ 成立**（R162 深度检查发现，未修） | 两颗壳都拿 `--permission-mode bypassPermissions` 起 claude（`extension/src/agentRuntime.ts:77`、`src-tauri/src/agent.rs:152`），且**没有** `--allowedTools`/`--disallowedTools` ⇒ claude 的**原生 Write/Edit/Bash 全开**：它可以绕开 MCP 桥直接改盘上任一文件，而那条路**不进闸、不进账**。所以 §4#8 与 R161 束 C 的说法"claude 面对的是有闸有账的工具，⛔ 裸改工程文件"**当下是被高估的安全声明**（信任闸管"跑不跑"，管不到"跑起来之后能碰什么"）。 | 修法＝给 claude 收窄工具面（`--allowedTools 'mcp__verilog-visualizer__*'` 一类），把"唯一写路径＝统一调用层"变成真约束；⚠ 本轮⛔ 盲改：这台机 `claude` 未安装，旗标拼错会**静默把 agent 面变成全禁或全放**，须在有 claude 的机器上先 `--help` 认旗标、再拿一条"让它改一个文件"的 prompt 双向验（原生 Write 应被拒、桥内工具应进 `.vv/audit/`）。修完补漂移闸⑨（两壳 claude 旗标向量等式）。 |
+| 14 | ⚠ **桌面壳的 agent 面按构造就没有"闸与账"这条路**（R162 深度检查发现，未修；与 #13 是两颗——#13 讲权限旗标，这颗讲通道在不在） | 桥的传输层是**扩展宿主起的命名管道**：`net.createServer` 只出现在 `extension/src/mcpBridge.ts:107`，管道名 `\\\\.\\pipe\\vv-mcp-<工程哈希>`；而 `src-tauri/src/*.rs` 里 grep `pipe`（除去 `Stdio::piped`）**零命中**（现读）。⇒ 桌面壳 `agentRun backend=claude` 时 `mcp-server.cjs` 一起来就连不上并退出（它自己那句"该工程没在基座里开"），claude 带着 `--strict-mcp-config` 面对的是一份**死掉的 server**＝只剩原生工具，再叠 #13 的 `bypassPermissions` ⇒ 桌面壳里的 agent 改动**不进步骤闸、不落 `.vv/audit/`**。R161 束 C 那句"双壳两侧同源实现"只覆盖 spawn/NDJSON 那半边，⛔ 覆盖到闸与账。 | 三条路（择一后再动码）：A＝桌面壳自带 Rust 侧工具服务（自己实现 required-args/surfaces 检查＋同形状 JSONL 账，MCP server 用 Rust 起，⛔ 依赖 Node）；B＝桌面壳明确把 agent 面标成"裸 CLI·无账"并上屏（真话优先，⛔ 留假安全）；C＝桌面壳先禁 claude 后端只留 mock，等 A 落地再开。本轮判断＝**先 B 后 A**（B 一小时级、当场摘掉假安全；A 是产品正解，要先设计 Rust 侧闸与账的形状）。修完补一颗漂移闸：⛔ 再让文档说"两壳同源安全"，除非闸与账两侧都有实体实现。 |
+| 15 | ⚠ **界面上说不出"我在哪颗壳、闸账在不在场"**（R162 深度检查登记，未修） | 换壳靠假 `acquireVsCodeApi` 垫片 ⇒ `getHost()` 在桌面壳里也答 `'vscode'`（设计如此，SPA 才零改动）。后果：给 agent 的 D0–D3 自我诊断（`sys.listTools`/`describeTool`/`selfCheck`/`readAudit`）**住在扩展宿主里**，桌面壳一颗都调不到（现读：`src-tauri` 里⛔ registry/audit 实现），画布上也没有一处写着"当前＝桌面壳·闸账缺席"。⇒ agent 出事时，接手的人或下一个代理在桌面上**问不出深度**，只能翻 stderr——这正是"最坏情况下 agent 调用调试"该被覆盖而没覆盖的那一格。 | 判别能力已经有了（`window.__TAURI__`，`src/components/HomeLink.tsx` 就在用它），缺的是**把话说出来的那一格**：桌面壳起手在画布角落挂一行壳身份＋"闸账在场/缺席"（可与 #14 的 B 案文案合并）；A 案落地后这行自动翻成"在场"。 |
 | 9 | `node` 可执行路径 | ~~Rust 侧写死 "node"~~ 已修：两壳共用 **VV_NODE** 环境变量优先（TS 侧 mcp 配置同款），spawn 失败文案直接喊出"PATH 里的 node / VV_NODE 覆盖"。扩展侧 mock 一直用 process.execPath 免疫。 | 桌面壳打包分发前给终端用户一句 VV_NODE 说明即可 |
 
 > **新增常驻闸（R161）**：`tests/unit/tauriMirror.test.ts` 双壳漂移闸——Rust 方法表↔dispatch 名册双向等式、
 > 信封词表（vvh_request/vvh-message/"vvh"/push op agent）三文本在场、AgentBackend 三向同源、
 > Rust get_config 顶层键覆盖 SPA 必备面。**给宿主加 RPC 而忘补 Rust，从"桌面壳静默失灵"变"CI 当场红"。**
 | 10 | `studio/` Code-OSS fork | 已废止，与本方案无关，保留未删 | 不要碰、不要基于它开发 |
+| 11 | **桌面壳"独立模式"曾被标成推荐**（R161 文案） | ⚠ **R162 已改判**：那条推荐盖的是"文档编辑在桌面壳里不落盘"这颗真缺陷（§3.5）。现在通道修好、首页默认走真 `.djs`（并给「新建电路文档」），本地草稿卡降级并写明"不写进工程目录，agent 与版本管理看不到它" | 独立卡留着是给浏览器 dev / 快速试验用的；⛔ 再把它当主路径，也⛔ 反过来删掉它（那条路在 `pnpm dev` 里确实有用） |
+| 12 | 桌面壳的**编译画布**（`index.html`） | 联集模式下没有工程 `.v` 的来源：宿主侧只有文档桥（`listDocs`/`openDoc`/`newDoc` 只认 `.djs`），编译单靠 `push op:'compile'` 送达，而桌面壳⛔ 那颗面板 ⇒ 首页那颗卡现在只能说"agent 与另存通道在线" | 下一刀＝`listSources` + 桌面侧选源→推编译单（与 `compilePanel.flushPendingCompile` 同语义），⛔ 用独立模式糊过去 |
 
 ---
 
@@ -207,6 +226,9 @@ pnpm app:vscode                             # 或 VS Code 里 F5「运行 扩展
 **已确认（本机真跑，非沙箱推断）**：Rust 工具链 stable 已装（rsproxy sparse 镜像在 `src-tauri/.cargo/config.toml`，本机专用已 gitignore）；
 `cargo check` **Finished**（含 vvh_request/agent.rs 全部新代码）；`vsce package` 全链真跑（40 文件，mcp-server/mock-agent/webview 双入口/nls 双语全在场）；
 非法 capability 已摘（app 级命令不走 ACL，§2.3 已纠）。台架 **351/351**（含双壳漂移闸五对 + agentMcp 两钉）、tsc 双 0、`eslint src` 0 error。
+**R162 追加（同日晚些）**：台架 **353/353**（漂移闸 ⑥文档通道同源／⑦newDoc 同种子 上线）、`cargo check` Finished、
+`pnpm build` ✓（dist 三入口 main/doc/app）、`ext:check` rc=0、`api:doc` 生成表 **50** 颗（+`host.newDoc`，file-write/file-write/rpc）。
+⚠ R161 那句"画布加载、AI 按钮出现"里，**桌面壳文档编辑落盘**当时⛔ 成立（§3.5 那条黑洞），本批才修好；点验单见下面 §6 末条。
 **进行中/待做**：
 - `pnpm app` 桌面壳窗口打开 + AI 球显示 + mock 流式全链（截图取证照做，本文件末尾会记读数）；
   → **2026-10-21 dev 链路实测通**：`BeforeDevCommand(pnpm dev)` → Vite 7.3.6 ready 551ms（:1420）→ `cargo run Finished 0.45s (dev profile)` →
@@ -214,6 +236,13 @@ pnpm app:vscode                             # 或 VS Code 里 F5「运行 扩展
   用户自跑 `pnpm app` 即可复现同一链）；
 - `pnpm app:build` 出 msi（release 全链，十几分钟量级，未跑不谎称）；
 - 真 aider/claude 端到端（claude 需 Key 且走自家 MCP 桥——桥侧冒烟 `node mcp/smoke.cjs <工程>` 一键可证）。
+- **R162 桌面壳文档通道点验＝本批唯一没跑的一半**（2026-10-21 14:51 被**第 0 道核对**拦下：用户机器上有活动窗口
+  （Edge 播放中／PyCharm 编辑 notebook／QQMusic），自动起窗＋接管鼠标会打断他 ⇒ ⛔ 这格算已验证）。两分钟四条，都要亲眼看到：
+  1. 在含 `.v` 的目录里 `pnpm app` → 窗口落在启动首页；「工程文档」区列出 `.djs` 卡（目录为空时给「新建电路文档」）；
+  2. 点一颗卡 → 画布装上该文档，左上角有「‹ 首页」；
+  3. 拖一颗门进去，等约一秒，**回终端 `cat` 那颗 `.djs`**：正文里应出现新增器件（＝`doc edit` 真写盘）；
+  4. 按「‹ 首页」→ 再点同一颗卡 → 那颗门还在（＝读的是盘上文件，⛔ 同页内存）。
+  失败面预告：第 3 步盘上没变而屏上变了 ⇒ Rust `doc_channel` 的 `open_doc` 没登记上，先看 stderr 的 `[vv-host]` 行。
 
 ## 7. Git / 工作树状态（2026-10-21 刷新——旧"全部未提交"段作废）
 
@@ -253,7 +282,10 @@ pnpm app:vscode                             # 或 VS Code 里 F5「运行 扩展
 | `src/lib/host/agentHost.ts` | `AgentHost` 抽象 + `onAgentEvent` 订阅 |
 | `src/canvas/ChatPanel.tsx` | 最小对话面板（仅渲染） |
 | `src/canvas/CanvasApp.tsx` | AI 按钮 + 面板挂载 |
-| `index.html` / `doc.html` | Tauri 垫片（注入假 `acquireVsCodeApi`） |
+| `index.html` / `doc.html` | Tauri 垫片（注入假 `acquireVsCodeApi`）；两颗都认 `#sb`＝不伪装、走 browser 宿主（本地草稿） |
+| `app.html` / `src/app/Home.tsx` | **桌面壳启动首页**（`tauri.conf.json` 的 `window.url`）：工程文档卡＋新建＋三张工作台卡 |
+| `src/lib/host/desktop.ts` | 桌面桥调用点名册（`listDocs`/`openDoc`/`newDoc`）——vscodeShell 对账锁的第三源 |
+| `src/components/HomeLink.tsx` | 桌面壳单窗口的「‹ 首页」角标（非 Tauri 渲染为空） |
 | `extension/src/dispatch.ts` | 扩展壳 RPC 分发（11 方法 + agent 广播） |
 | `extension/src/agentRuntime.ts` | 扩展壳 agent 运行时（mock/aider/claude） |
 | `extension/scripts/mock-agent.mjs` | 演示 agent（NDJSON 流） |
