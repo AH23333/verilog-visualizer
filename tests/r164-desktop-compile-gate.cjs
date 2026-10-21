@@ -16,6 +16,9 @@
 //  [6] 成对判据：同一批源经**宿主推送**那条老路（pushCompile）出的电路与自取源这条新路**逐颗相等**
 //  [7] 反向臂：绑定表为空 ⇒ 同一条新路⛔ 出图，而那句话**既上送宿主、又上屏画布**（桌面壳的 Problems 是 no-op，⛔ 只剩屏幕那半）
 //  [8] 全程无 pageerror、无 4xx/5xx 资源（唯一豁免＝浏览器隐式 /favicon.ico，豁免条件写在档里）
+//  [9] R167a：`listSources`/`listDocs` 被宿主拒 ⇒ 首页说"清单没能读出来"，⛔ 顶成"工程里没有源码"
+// [10] R167a：`openDoc` 被宿主拒（那颗档不在盘上）⇒ 画布那句"正在载入…"换成真话，且「‹ 首页」出路在场
+//      （两颗都是"宿主那句话被咽掉"那一族：桌面壳只有一扇窗，⛔ 把用户关在一颗永远转圈的加载页里）
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -191,6 +194,44 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
       (neg.cells === 0 && /BINDING_MISSING/.test(first) && /sub_module/.test(first) && /BINDING_MISSING/.test(neg.notice || ''))
         ? ok('[7] 未录入绑定 ⇒ 新路同老路一样拦下（画布清台 + 那句话同时上送与上屏）', `${first.slice(0, 60)} / 屏上：${String(neg.notice).slice(0, 60)}`)
         : bad('[7] 缺绑定的夹具没被拦下，或那句话没上屏', JSON.stringify({ cells: neg.cells, notice: String(neg.notice).slice(0, 120), items: roNeg.problemItems.length, first: first.slice(0, 100) }));
+
+      // ── [9] R167a：列清单被宿主拒了 ⇒ 屏幕上要说"没读出来"，⛔ 念成"工程里没有 .v" ──
+      // 这两句话是**不同的事实**：一句让用户去找文件（他没做错什么），一句让他去看桥/盘。
+      // 上一版 `.catch(() => setSources([]))` 把宿主那句带 `[API_*]` 的话咽掉 ⇒ 永远念第二句。
+      const pageH = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      pageH.on('pageerror', (e) => perr.push('[pH] ' + String(e).slice(0, 180)));
+      await DH.installFakeHost(pageH, {
+        seedId: 'r167afail' + Date.now(), tauri: true,
+        files: { 'examples/top_x.v': rd('test_top.v') },
+        failSources: '[API_HANDLER_ERROR] listSources 扫不动：模拟盘错',
+        failDocs: '[API_HANDLER_ERROR] listDocs 扫不动：模拟盘错',
+      });
+      await UI.boot(pageH, APP_URL, { marker: 'a.card' });
+      const homeTxt = await pageH.evaluate(() => {
+        const one = (sel) => (document.querySelector(sel) || {}).textContent || '';
+        return { srcErr: one('[data-home-list-error]'), emptySaid: /还没有 Verilog 源码/.test(document.body.textContent || '') };
+      });
+      (/listSources/.test(homeTxt.srcErr) && !homeTxt.emptySaid)
+        ? ok('[9] 清单读不出来时屏幕上说的是这句话（⛔ 顶成"工程里没有源码"）', homeTxt.srcErr.slice(0, 70))
+        : bad('[9] 列清单失败被念成"没有文件"或那句话没上屏', JSON.stringify(homeTxt).slice(0, 300));
+
+      // ── [10] R167a：openDoc 被宿主拒 ⇒ 画布那句"正在载入…"必须换成真话，且出得去 ──
+      // 桌面壳只有一扇窗：吞掉这一发就是把用户关在一颗永远转圈的加载页里（⛔ 让他 F5）。
+      const pageD = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      pageD.on('pageerror', (e) => perr.push('[pD] ' + String(e).slice(0, 180)));
+      await DH.installFakeHost(pageD, {
+        seedId: 'r167adoc' + Date.now(), tauri: true,
+        files: { 'sub/alive.djs': '{"cells":[]}' },   // ⛔ 预置 docName：宿主此刻没开着任何档（照 Rust 的 `open_doc=None`）
+      });
+      await pageD.goto(`${DH.DOC_URL(PORT)}?open=sub%2Fgone.djs`, { waitUntil: 'domcontentloaded' });
+      const docShown = await pageD.waitForFunction(() => {
+        const e = document.querySelector('[data-doc-open-error]');
+        return e ? (e.textContent || '') : null;
+      }, null, { timeout: 20000 }).then((h) => h.jsonValue()).catch(() => null);
+      const homeLink = await pageD.locator('a[href="app.html"]').count();
+      (docShown && /文档不存在/.test(String(docShown)) && homeLink > 0)
+        ? ok('[10] 开档被拒那句话上屏，且给得出「‹ 首页」这条路', `${String(docShown).slice(0, 60)} / 出口 ${homeLink} 颗`)
+        : bad('[10] 开档失败没上屏或没有出路', JSON.stringify({ docShown: String(docShown).slice(0, 120), homeLink }).slice(0, 300));
 
       // 豁免（自带声明的硬规则）：浏览器**隐式**去要 /favicon.ico，dev 服务器上没那颗文件＝404。
       // 桌面壳的窗口图标由 `src-tauri/icons` 定，与这条页面请求无关 ⇒ 只免这一形，其余 4xx/error 照旧红。

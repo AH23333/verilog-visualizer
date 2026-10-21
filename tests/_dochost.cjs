@@ -106,12 +106,26 @@ async function installFakeHost(page, seed) {
           // ⚠ 编译域扩展名这一份是**闸门侧的抄件**（产品那侧的主人＝`shared/verilogDomain.ts`，
           //   双壳同数由 `tauriMirror` 闸⑩钉）；抄件漂了这颗档会红，⛔ 让它静默少列一颗源。
           if (m.method === 'listSources') {
+            if (s.failSources) return reply(m.id, null, s.failSources);
             const fs = readFs();
             return reply(m.id, { sources: Object.keys(fs).filter((n) => /\.(v|sv|vh)$/i.test(n)).sort() });
           }
           if (m.method === 'listDocs') {
+            if (s.failDocs) return reply(m.id, null, s.failDocs);
             const fs = readFs();
             return reply(m.id, { docs: Object.keys(fs).filter((n) => n.endsWith('.djs')).sort() });
+          }
+          // openDoc（R167a 补上这颗臂）：照 Rust `open_doc` 的形状答——在盘上⇒{opened} 并推 init，
+          // 不在⇒[API_NOT_FOUND]；`s.failOpen` 让闸门能演"宿主拒了这一发"（此前假宿主压根不认识 openDoc，
+          // 那条路只能靠 `?open=` 之外的 init 走，页面把失败咽没咽都量不到）。
+          if (m.method === 'openDoc') {
+            const rel = String(args.path || '');
+            if (s.failOpen) return reply(m.id, null, s.failOpen);
+            const fs = readFs();
+            if (!(rel in fs)) return reply(m.id, null, `[API_NOT_FOUND] 文档不存在: ${rel}`);
+            s.docName = rel;
+            reply(m.id, { opened: rel });
+            return sendDoc('init');
           }
           if (m.method === 'readSource') {
             const n = String(args.path || '');
@@ -145,7 +159,9 @@ async function installFakeHost(page, seed) {
         }
         if (m.vvh === 'doc') {
           hist.docMessages.push(m.op);
-          if (m.op === 'ready') return sendDoc('init');
+          // ready＝"把当前档推给我"。Rust 那侧只在**真开着**一颗档时推 init（`state.open_doc` 为空就什么都不发），
+          // 假宿主⛔ 无条件推——否则"开档被拒"那一形会被一份凭空来的 init 盖掉（R167a 加那颗臂时实测）。
+          if (m.op === 'ready') { if (s.docName) return sendDoc('init'); return; }
           if (m.op === 'edit') {
             const fs = readFs();
             fs[s.docName] = String(m.content ?? '');

@@ -54,11 +54,16 @@ export default function DocApp() {
   // home 的 ?open= 交接口在此兑现——带参就 rpc('openDoc')，Rust 读盘后以同款 init 信封回装（vscode 壳 URL ⛔ 带这参，零互扰）。
   const theme = useVscodeTheme();
   const [doc, setDoc] = useState<DocPayload | null>(null);
+  // R167a：宿主拒了这一发 openDoc 也要有句话。上一版 `.catch(() => {})` 把它咽掉 ⇒
+  // 用户从首页点了颗卡进来，屏幕上永远写着"正在载入电路文档…"（点了没反应那一族）。
+  const [openErr, setOpenErr] = useState<string | null>(null);
   useEffect(() => {
     const p = openParam();
     if (!p || getVsCodeApiOrNull() == null) return;
     let dead = false;
-    const t = setTimeout(() => { if (!dead) bridgeOpenDoc(p).catch(() => {}); }, 400);   // 400ms 让真宿主 init 先位（VS Code 场景双保险）
+    const t = setTimeout(() => {
+      if (!dead) bridgeOpenDoc(p).catch((e) => { if (!dead) setOpenErr(String((e as Error)?.message || e).slice(0, 180)); });
+    }, 400);   // 400ms 让真宿主 init 先位（VS Code 场景双保险）
     return () => { dead = true; clearTimeout(t); };
   }, []);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -187,7 +192,14 @@ export default function DocApp() {
         width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
         color: 'var(--text-muted)', fontSize: 'var(--fs-sm)', background: 'var(--canvas-bg)',
       }}>
-        {t('正在载入电路文档…')}
+        {openErr
+          ? <div style={{ maxWidth: 460, textAlign: 'center', lineHeight: 1.7 }} data-doc-open-error>
+              <div>{t('这份文档没能打开：')}{openErr}</div>
+              <div style={{ marginTop: 8 }}>{t('它可能刚被改名或删掉——回首页挑一份还在的。')}</div>
+            </div>
+          : t('正在载入电路文档…')}
+        {/* 载入失败那一支也要出得去：桌面壳只有一扇窗，⛔ 留用户对着"正在载入"重新加载 */}
+        <HomeLink />
       </div>
     );
   }

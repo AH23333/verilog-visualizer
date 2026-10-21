@@ -3,6 +3,8 @@ import { t } from '../i18n';
 import { bridgeListDocs, bridgeListSources, bridgeNewDoc, isDesktopShell, type DocsList, type SourcesList } from '../lib/host/desktop';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 function q(rel: string) { return 'doc.html?open=' + encodeURIComponent(rel); }
+/** 宿主那句带 `[API_*]` 的失败串原样上屏（裁一下长度：首页那一行⛔ 把布局撑破）。 */
+const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
 function srcQ(rel: string) { return 'index.html?src=' + encodeURIComponent(rel); }
 
 /**
@@ -24,14 +26,21 @@ export default function Home() {
   const [sources, setSources] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // R167a：两节各一颗失败原因（⛔ 共用一颗 err：那样"清单没读到"会顶掉"新建失败"，读者分不出是哪件事）
+  const [srcErr, setSrcErr] = useState<string | null>(null);
+  const [docsErr, setDocsErr] = useState<string | null>(null);
   useEffect(() => {
     if (!isDesktopShell()) { setDocs([]); setSources([]); return; }
     let live = true;
     const poll = setInterval(() => {
       if (!getVsCodeApiOrNull()) return;                       // 垫片等 __TAURI__ 装好
       clearInterval(poll);
-      bridgeListDocs().then((r: DocsList) => { if (live) setDocs(r.docs); }).catch(() => { if (live) setDocs([]); });
-      bridgeListSources().then((r: SourcesList) => { if (live) setSources(r.sources); }).catch(() => { if (live) setSources([]); });
+      bridgeListDocs().then((r: DocsList) => { if (live) setDocs(r.docs); })
+        // R167a：列目录失败⛔ 念成"工程里没有 .djs"（那两句是**不同的事实**，用户看完会去找文件，
+        // 而真因是桥/盘那一头拒了）。宿主那句带 `[API_*]` 的话原样上屏。
+        .catch((e) => { if (live) { setDocs([]); setDocsErr(why(e)); } });
+      bridgeListSources().then((r: SourcesList) => { if (live) setSources(r.sources); })
+        .catch((e) => { if (live) { setSources([]); setSrcErr(why(e)); } });
     }, 120);
     const kill = setTimeout(() => clearInterval(poll), 4000);  // 桥不亮＝回静态卡（桌面壳旧版/异常）
     return () => { live = false; clearInterval(poll); clearTimeout(kill); };
@@ -56,7 +65,9 @@ export default function Home() {
       {sources && (
         <>
           <h2 className="sec">{t('Verilog 工程')}</h2>
-          {sources.length === 0 ? (
+          {srcErr ? (
+            <p className="d" data-home-list-error>{t('Verilog 清单没能读出来：')}{srcErr}</p>
+          ) : sources.length === 0 ? (
             <p className="d">{t('工程目录里还没有 Verilog 源码（.v/.sv/.vh）。放一份进来再回首页，就能选它出图；只想随手画电路就用下面的草稿。')}</p>
           ) : (
             <div className="grid">{sources.slice(0, 12).map((s) => card(srcQ(s), s, t('读入这份源码并编译出电路'), true))}</div>
@@ -68,7 +79,9 @@ export default function Home() {
           <h2 className="sec">{t('工程文档')}</h2>
           {docs.length === 0 ? (
             <p className="d">
-              {t('工程目录里还没有电路文档。')}
+              {docsErr
+                ? <span data-home-list-error>{t('工程文档清单没能读出来：')}{docsErr}</span>
+                : t('工程目录里还没有电路文档。')}
               <button className="plain" onClick={createDoc} disabled={busy}>{t('新建电路文档')}</button>
               {err && <span className="d"> {t('失败：')}{err}</span>}
             </p>
