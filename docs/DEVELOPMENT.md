@@ -152,6 +152,16 @@ scripts\code.bat --user-data-dir=D:\vv-studio\profile D:\我的工程   # 起我
   漏哪一处都有尺红：漂移闸⑥ 钉两壳四条出向＋三条入向逐字在场，**闸⑮ 钉假宿主的出向名册与 Rust 逐颗双向相等**
   （多一句＝闸门替真宿主吹牛；少一句＝画布那段反应从来没被演过——两半颗实坏都登记在 §4 那两行）。
 
+- **改工具的错误串＝三处一起扫**（R170 真机一跑教的）：`toolsFs/toolsDomain/dispatch` 里那句抛语改了，
+  vitest 的断言会红，但 `extension/src/test-real/realSuite.ts` 里那些正则**只有 `pnpm test:real` 走得到**——
+  R168 改了 `fs.move 没执行` 而真机档还钉着 `/移动失败|子目录/`，隔了两批才响。⇒ 判据一律钉**机读码**（`[API_BAD_REQUEST]`）
+  而⛔ 钉中文措辞；⛔ 锚 `^`（`assert.rejects` 比的是 `String(error)`，带 `Error: ` 前缀）；⛔ 钉临时目录的名字或本地化字面串。
+- **`pnpm test:real` 的现场落在仓内 `.tmpbuild/real-e2e/`**（D: 那块盘，`.gitignore` 里）：仪器造的东西⛔ 丢 `%TEMP%`(C:)——
+  红一次之后现场要翻得到（工作区/结果 JSON/宿主日志都留在那儿，日志用稳定名 `vv-real-host-out.log` 每跑覆盖）。
+- 加一颗**会挂人的弹窗**（对话框／选单／输入框）之前先回答"没有人在屏幕前时它会不会永远不回"：
+  实现体里每一颗 `vscode.window.show*` 都要归进 `extensionHost.test` 那颗归类尺的两堆之一
+  （"会挂人"那堆前面要有字面 `if (!caller.interactive)`；`if (false && …)` 骗不过去）。agent 那一发的非模态落点＝照桌面壳同形。
+
 ### 提交规范
 
 - 格式：`type(scope): 摘要`（feat/fix/test/docs/refactor/chore + 中文摘要可）；

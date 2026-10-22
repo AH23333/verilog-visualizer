@@ -486,3 +486,21 @@ Rust 接 `doc_layer_write`/`layer_fold`＋`bindingsChanged` emit 在场＋整段
   `.gitignore` 才发现 `extension/mcp/` 一直是生成物、`sync-webview.js` 一直在拷它——**同步步存在，缺的是"开发态那条路不跑它"**。
   通用问法：把上一批的登记当现场读一遍再动手；那颗登记的**后果**（两壳可能跑不同版本）是真的，**机理**写错了，
   照原机理去修（删根那颗、改四份文档）就会打扰已配好 MCP 路径的用户。
+
+### ⑤-补14 R170：真宿主档一跑就交出三颗死锚点（vitest 那 391 颗一颗都量不到）
+`pnpm test:real` 拉起本机源码构建的真 VS Code 跑 `extension/src/test-real/realSuite.ts`。这批为了 #87 跑了它，
+收到三颗红——**全是证人过期，没有一颗是产品**：
+1. `pendingHandlers` 还钉"≥3 颗挂账"，而真宿主报 0（批次六收尾后契约挂账全落地）。同一颗问题在 vitest 那半颗
+   （`extensionHost.test.ts` 的 `toEqual([])`）答案相反 ⇒ **一句话有两档证人时，两档要同批改口径**（名册 443~446"同一格两种读法"的新脸）。
+2. `sys.getStatus` 那句 `includes('vv-real-e2e')` 钉的是**临时目录的名字**。本批把仪器现场从 `%TEMP%`(C:) 挪进仓内
+   `.tmpbuild/real-e2e/`(D:) ⇒ 改名即红。修法⛔ 把名字改回去，而是改成与 `VV_REAL_WORKSPACE` **逐字相等**（更强的判据，且从此随便改名）。
+3. 卡标题钉死中文 `'旧档一次性搬运'`，实收英文（真宿主 `vscode.env.language`＝en）⇒ **本地化字面串⛔ 当判据**；
+   同一步里 `fs.move 自环拒` 的正则还留着 R168 我自己换掉的旧措辞（`/移动失败|子目录/` → 现为 `[API_BAD_REQUEST] fs.move 没执行`）
+   ⇒ **改工具错误串的批次要连真机档一起扫**，那颗只有真机走得到，vitest 拦不住。
+- ⚠ 三颗是**串在一颗 step 里被前一颗挡住**的：修完第 1 颗才看见第 2、3。⇒ "这档今天绿"⛔ 等于"每一格今天被跑到过"，
+  结案要按"这一格今天响过没有"问；写档时能一格一 step 就别把多格串进同一颗断言链。
+- 自己踩到的第二条：`assert.rejects(fn, /^\[API_BAD_REQUEST\] …/)` 恒不匹配——Node 拿正则比的是 `String(error)`，
+  带 `Error: ` 前缀 ⇒ 锚 `^` 等于造一颗永远响不了的尺。这条与本仓"判红谓词⛔ 按'那一行出没出现'写"同源：**先现读被比的那串长什么样**。
+- 本批新证人的形状（可复用）：`extensionHost.test` 那颗**弹窗归类尺**扫三处实现体（`dispatch`/`toolsFs`/`toolsDomain`），
+  每颗 `vscode.window.show*` 必须归"会挂人"或"不挂人"两堆之一（没归类＝红），"会挂人"那堆前面 25 行内要有字面 `if (!caller.interactive)`
+  （`if (false && …)` 这种死守卫骗不过去＝台架 M1 验过）；再加**颗数门槛＋种类名册**两把尺，防射程静默缩水。

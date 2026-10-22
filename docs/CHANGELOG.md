@@ -7,6 +7,62 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R170：agent 那一发不再在用户脸上弹对话框（`saveExportFile` 按调用方分岔）（2026-10-22，同夜续段）
+
+> 收任务 #87（R166 深查登记的第④颗）。这颗的形状与前面几批不同：**不是回值缺、不是话没上屏，而是"谁在问"这件事根本没传进实现体**。
+> 现读三处才确认它真会响：`host.saveExportFile` 挂在 **mcp 面**（`vv-api.defaults.json`：`surfaces:["rpc","mcp"]`）、
+> 桥侧对非审批工具只等 **30s**（`mcp-server.cjs` 的分档）、而 `dispatchCore` 拿不到 caller ⇒ agent 一发＝用户屏幕上多一颗原生保存对话框，
+> agent 那边拿到的是"超时"。**契约里那句话当时还写着"用户已选目标路径才抵达＝审批隐含在原生保存弹窗"**——它把"只有人会打这颗"当成前提，而 mcp 面已经开着。
+
+### Fixed
+- `dispatch.ts`：`dispatchCore` 收第 4 颗实参 `caller`（`registerRpcTools` 把执行器那侧已有的第三参传下去——
+  `toolRegistry` 早就 `handler(context, args, caller)` 了，是 RPC 这一路自己把身份丢了）。
+- `host.saveExportFile` 两条下落：**交互**（画布＝人）照旧弹原生对话框，取消＝`false`；
+  **非交互**（mcp/cli＝agent）⛔ 弹窗——`sanitizeRelName` 消毒 → 落工程根 → `naming.uniqueName` 让位 → 回根相对名，
+  与桌面壳 `save_export` 同一条下落（于是"两壳同一语义"这句话在这颗上第一次真的成立）。
+- `dispatch()` 的 caller 从 `interactive:false` 改成 **true**：那句话此前是**假账**——webview 的每一发都长在人手点上。
+  ⚠ 安全性现读：审批豁免 `isOwnUi` 还要同时满足 `surface==='ui'`（`toolRegistry.ts:168`），
+  全仓 `interactive` 的读者只有那两处豁免判断与诊断回显 ⇒ 翻这一颗⛔ 放开任何审批（改完 206/206 逐颗同绿也是这一维的旁证）。
+- 契约 `host.saveExportFile.description` 重写为两条下落（这颗描述经 `sys.describeTool` 直达 agent，是它唯一的说明书）。
+
+### Test
+- `extensionHost.test.ts` ＋2 格（204→**206**）：
+  行为臂＝agent 那一发**零弹窗**＋落点名 `r167d.svg`＋同名第二发让位成 `r167d (2).svg`（第一颗字节不动）＋`../evil.svg` 被消毒留在工程根内
+  ＋对照臂＝交互那一发**弹且只弹一次**（⛔ 把功能顺手改掉也算红）；
+  归类尺＝扫 `dispatch.ts`/`toolsFs.ts`/`toolsDomain.ts`（agent 打得到的三处实现体）里每一颗 `vscode.window.show*`，
+  要么归"会挂人"一堆（前面 25 行内必须有字面 `if (!caller.interactive)`）、要么归"不挂人"一堆，**没归类的种类当场红**；
+  颗数门槛（现读 2 颗）与种类名册（`showSaveDialog`＋`showTextDocument`）都钉住 ⇒ 文件改名/射程缩水⛔ 静默。
+  ⚠ 这颗尺第一跑就是红的，并把我一句想当然否掉：我以为 `showTextDocument` 长在 `openDoc`，现读它在 **`jumpToSource`**（`dispatch.ts:445`）。
+- 桩补 `saveDialogCalls` 流水（同 `writeCalls` 那一手：没有流水，"弹了几次弹窗"这一维就量不到）。
+- 台架 `node .tmpbuild/bench_r170.cjs` → **C0 起跑件（206 passed）＋M1~M4，BAD=0**：
+  M1 把分流改成死守卫 ⇒ **两颗都红**（行为臂＋归类尺——字面 `if (!caller.interactive)` 这一形是故意的，`if (false && …)` 骗不过去）；
+  M2 把 `interactive:true` 改回 false ⇒ 红在老档「另存为：取消＝false」（webview 那条路），⚠⛔ 拿我新写的对照臂当它的证人（那颗自带 caller，量不到这颗粒律）；
+  M3 把 `showTextDocument` 改名 ⇒ 红在"没归类"；M4 让非交互落点回 `true` ⇒ 红在"要回落点名"。
+- 读数：`pnpm test` **391/391**（17 档）・`pnpm ext:check` **rc=0**・`pnpm build` **rc=0**・`pnpm api:doc` 第一跑就 rc=0——
+  ⚠ 顺带证实 §4#21：生成器只渲染 `title`（那颗在 `docs/API_REFERENCE.md:860` 只写着 "Host save-as"），
+  契约 `description` 与回值形状都⛔ 进表 ⇒ 改了描述而"零漂移"是**真的零漂移**（那张表本来就没这一栏），⛔ 把这次的绿当成"文档同步过了"。
+
+### 真宿主一轮（`pnpm test:real`）——这颗档平时没人跑，一跑就交出三颗死锚点
+`pnpm test:real` 拉起本机源码构建的真 VS Code 跑 `extension/src/test-real/realSuite.ts`。**收口读数：14 步全绿、rc=0**，
+但那是修完三颗之后的数——三颗全是**证人过期**而⛔ 产品回归（vitest 那 391 颗量不到它们，因为这档只有真机走得到）：
+1. `pendingHandlers` 那句还写着"≥3 颗挂账"，而批次六收尾后真宿主报的是 **0 颗** ⇒ 同一颗问题在两档证人上答案相反
+   （vitest 那半颗 `extensionHost.test.ts` 早就钉 `toEqual([])`）。改成同样钉 0 颗＝新挂账一冒头就红一次，要人签字。
+2. `sys.getStatus` 那句 `includes('vv-real-e2e')` 钉的是**临时目录的名字**；本批把仪器现场从 `%TEMP%`（C:）挪进仓内
+   `.tmpbuild/real-e2e/`（D:，红一次后现场还翻得到）⇒ 改名即红。**名字形状⛔ 当判据**：改成与 `VV_REAL_WORKSPACE` 逐字相等（更强）。
+3. 卡标题钉死中文 `'旧档一次性搬运'`，而真宿主语言是 en（实收 `One-time legacy data migration`）⇒ 本地化字面串⛔ 钉；
+   改成"这颗卡的两种已知形都认"。`fs.move 自环拒` 那句更直接是**上一批我自己改的措辞**：R168 把它换成
+   `[API_BAD_REQUEST] fs.move 没执行：…`，真机档里的 `/移动失败|子目录/` 从没跟着改 ⇒ 改措辞的批次要连真机档一起扫（登记进 #74 名册）。
+- ⚠ 三颗是**串在一颗 step 里被前一颗挡住的**：修好第 1 颗才看见第 2、3 颗（一颗红会藏下一颗红）⇒
+  "跑一跑就绿"的档⛔ 等于里面每格都被跑到过；判断要按"这一格今天响过没有"问。
+- 顺带：修第 2 颗时踩到自己写的 `^\[API_BAD_REQUEST\]` —— `assert.rejects` 拿正则比的是 `String(error)`，带 `Error: ` 前缀 ⇒
+  锚 `^` 恒假＝一颗永远响不了的尺。改不锚并把这条写进注释。
+
+### 登记（这颗的邻族，本轮现读过的）
+- 桌面壳⛔ 原生对话框一说：Rust 那侧 `save_export` 一直是非模态写工程根 ⇒ 这维无对应缺陷；两壳非交互下落在本批之后同形。
+- `host.importLegacyData`（mcp 面＋`requiresApproval:true`）＝**按设计**要等人点审批，桥给它 600s 窗口，⛔ 混进"要修"那一堆。
+- §4#21 再添一条实证：`title` 一路是英文短语（"Host save-as"）而契约 `description` 才是中文正解 ⇒ 对外参考表现在对 agent 没用，改生成器的刀口更清楚了。
+
+---
 ## [未发布 Unreleased] — R169：桌面文档通道补齐两句＋「写全配置」活了＋桥镜像归到构建里（2026-10-22，跨夜第八段）
 
 > 收的是 R166/R167 深查期间登记的四笔（#88 桌面文档通道、#91 MCP 桥、#90 尾巴、§4#19/#20 的写侧邻族），

@@ -128,7 +128,7 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | method | 作用 | 备注 |
 |---|---|---|
 | `getConfig` | 拉全量设置 | Tauri 无设置 UI，回硬编码默认 |
-| `saveExportFile` | 导出字节落盘 | Tauri 首版直接落工程目录（**不弹系统另存对话框**，见 §4#2）。R166 起回值＝**落点**（根相对名；vscode 侧存到工程外按 `rootRel` 回绝对路径），用户按取消＝`false` |
+| `saveExportFile` | 导出字节落盘 | Tauri 首版直接落工程目录（**不弹系统另存对话框**，见 §4#2）。R166 起回值＝**落点**（根相对名；vscode 侧存到工程外按 `rootRel` 回绝对路径），用户按取消＝`false`。**R170 补的两条下落**：vscode 侧也按调用方分岔——交互（画布＝人）弹原生对话框；非交互（mcp/cli＝agent）⛔ 弹窗，消毒后落工程根＋`(n)` 让位并回落点名 ⇒ 与桌面壳同形 |
 | `publishProblems` | 编译问题推送 | Tauri 下 no-op |
 | `appendOutput` | 输出通道 | Tauri 下 no-op |
 | `copyToSandbox` | 画布 → 沙盒 `.djs` | 两个壳一致 |
@@ -181,7 +181,7 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | # | 项 | 当前状态 | 建议 |
 |---|---|---|---|
 | 1 | 工程目录来源 | Tauri 下固定 = 运行 `pnpm app` 的 **cwd** | 后续加「选择文件夹」对话框（`tauri::api::dialog`） |
-| 2 | `saveExportFile` | 直接落工程目录，**不弹系统另存为**。⚠ 上一版建议那句「接 `tauri::api::dialog::save`」是 **Tauri v1 的 API**（本壳 `src-tauri/Cargo.toml` 现读只有 `tauri = "2"`＋`serde`/`serde_json`/`base64` 四颗依赖；v2 把对话框挪进 `tauri-plugin-dialog`，接它＝新增 crate＋改 capabilities ACL） | ✅ **上半颗 R166 已做**＝两颗壳都交回**落点**，桌面画布/沙盒那句写明「已导出到工程目录：<名>」（证人＝r12 [F4] 逐字上屏＋漂移闸⑬）。⚠ 仍开放的下半颗＝原生另存对话框（付新依赖）＋一键开目录（`std::process::Command` 起 `explorer` 即可，⛔ 新 crate，但要先设计"只许开工程根以内"那道闸）；⛔ 把"请自己去目录里找"当交付 |
+| 2 | `saveExportFile` | 直接落工程目录，**不弹系统另存为**。⚠ 上一版建议那句「接 `tauri::api::dialog::save`」是 **Tauri v1 的 API**（本壳 `src-tauri/Cargo.toml` 现读只有 `tauri = "2"`＋`serde`/`serde_json`/`base64` 四颗依赖；v2 把对话框挪进 `tauri-plugin-dialog`，接它＝新增 crate＋改 capabilities ACL） | ✅ **上半颗 R166 已做**＝两颗壳都交回**落点**，桌面画布/沙盒那句写明「已导出到工程目录：<名>」（证人＝r12 [F4] 逐字上屏＋漂移闸⑬）。⚠ 仍开放的下半颗＝原生另存对话框（付新依赖）＋一键开目录（`std::process::Command` 起 `explorer` 即可，⛔ 新 crate，但要先设计"只许开工程根以内"那道闸）；⛔ 把"请自己去目录里找"当交付。⚠ **R170 关掉的是另一颗**：vscode 壳那颗对话框此前对**任何**调用方都弹（含 mcp 面的 agent）＝agent 一发在用户脸上弹模态、桥侧 30s 超时而弹窗留在屏幕上；现在它只归交互调用方，agent 那一发与桌面壳同形（非模态落工程根） |
 | 3 | `jumpToSource` | Tauri 下 no-op | 调系统默认编辑器打开即可，或保持 no-op |
 | 4 | `publishProblems` / `appendOutput` | Tauri 下 no-op（无 workbench）。⚠ R164 现读的连带后果：**编译被绑定拦下时，那句话只活在 no-op 通道里**——桌面用户看到的是"还没有电路"而⛔ 一句原因 | VS Code 壳照旧；桌面壳那半颗已由 R164 补上（`runCompileJob` 把首条 `bindingErrors` 同时贴到画布告示，闸门 [7] 钉"上送＝上屏"两颗都要）。轻量 Problems 面板仍开放 |
 | 5 | Agent「后端选择 / Key 配置」UI | 当前 `getAgentHost().configure` 已存在但 **ChatPanel 没暴露设置入口**，默认 mock | 在 ChatPanel 加后端/模型/Key 输入；或读宿主设置 |
@@ -615,5 +615,28 @@ HEAD `eb698fd`（代码腿）＋本批（文档腿）。⛔ 跑全量 75 格—�
 ⑤ **§4#21**：`docs/API_REFERENCE.md` 里⛔ 任何一颗工具的回值形状（生成器只渲染请求 schema）——文档腿，⛔ 动产品码；
 ⑥ §4#17 桌面绑定录入入口（画布工具条或首页「工程配置」，通道已在，缺的是脸）；
 ⑦ 任务 **#82**（跑批时序族，现四种签名）——①② 那两件"红名带现场"要先做，⛔ 把超时改大；#80/#74/#76 照旧。
+
+---
+
+## 8g. R170 会话快照（同一夜第十段，2026-10-22 02:10–02:28 UTC）
+
+**这一批只干一件事**：把 #87（"实现体拿不到调用方身份"）收掉——`host.saveExportFile` 挂在 mcp 面，
+而 `dispatchCore` 拿不到 caller ⇒ agent 一发就在用户脸上弹原生保存对话框，桥侧非审批工具只等 30s。
+现在 caller 一路传到实现体：**交互＝弹对话框（照旧）／非交互＝消毒→工程根→`(n)` 让位→回落点名**（与桌面壳同形）。
+顺带把 `dispatch()` 那句假账（webview 也标 `interactive:false`）改对——现读证明这一改⛔ 动到审批豁免（`isOwnUi` 还要 `surface==='ui'`）。
+
+**读数（逐颗带命令原文）**：`pnpm test` **391/391（17 档）** · `pnpm ext:check` **rc=0** · `pnpm build` **rc=0** ·
+`node .tmpbuild/bench_r170.cjs` **C0 起跑件（206 passed）＋M1~M4 BAD=0** · **`pnpm test:real` 14 步全绿 rc=0**（本轮修完三颗死锚点之后）。
+
+**⚠ 真机那一跑最值钱的地方：它交出来的三颗红全在证人身上，而 vitest 那 391 颗一颗都量不到**
+（`test-real` 这档只有真机走得到）。三颗＝① 挂账颗数还钉"≥3"（真宿主报 0，vitest 那半颗早钉 `[]`＝同问两答）；
+② `includes('vv-real-e2e')` 钉的是**临时目录的名字**（本批把仪器现场挪进仓内 `.tmpbuild/real-e2e/` 后当场红；
+改成与 `VV_REAL_WORKSPACE` 逐字相等＝更强也更能改名）；③ 卡标题钉死中文而真宿主语言是 en ＋ `fs.move` 那句正则
+还留着 **R168 我自己改掉的旧措辞**。⇒ 入册两句：**名字形状与本地化字面串都⛔ 当判据**；
+**一颗红会藏下一颗红**（修完第 1 颗才看得见第 2、3 颗），所以"这档今天全绿"要问"每一格今天响过没有"。
+
+**接手者下一刀**：R169 §8f 那份清单照旧有效，只改两处——② #87 ✅ 已做（本批）；
+新增 ⑧ **把 `test:real` 排进每批改到 `dispatch`/工具错误串时的验证里**（这批它一次抓出三颗死锚点，⛔ 再当"有空再说"的一档）；
+⑨ **`vscode.env.language` 这一维**：真宿主档现在认两种标题形，但其余档里还有⛔ 被语言环境跑过的字面串（现读只扫了这一档）。
 
 
