@@ -1,0 +1,680 @@
+//! 桌面壳的 MCP 桥服务端（R163-B 第二刀＝§4#14 通道本体）。
+//!
+//! 形状逐字对齐扩展壳 `extension/src/mcpBridge.ts`：Windows 命名管道上的 NDJSON，
+//! 一枪一回 `{"id","tool","args"}` → `{"id","ok":true,"result"}` | `{"id","ok":false,"code","message","traceId","hint"?}`；
+//! 一切异常折成 ok:false（连接活到下一枪）。`mcp/mcp-server.cjs`（claude spawn 的 stdio↔管道桥）
+//! 零判断——它只吃 `sys.listTools` 现读并过滤 `surfaces∋mcp`，所以**注册表说什么，agent 就看到什么**。
+//!
+//! 管道名＝工程根规范化（`\`→`/`、去尾 `/`、lowercase）后的 SHA-1 前 12 hex——
+//! 与 `mcpBridge.pipeNameFor`/`mcp-server.cjs` 三处各算一遍必须逐字同算法（cargo 测试钉 node 现算期望值）。
+//!
+//! 身份由传输层钉死（卷六十二纪律）：这条线上 subject="agent"、channel="mcp"（与扩展壳 CALLER_AGENT 同维，
+//! R154 定案：subject 永远是身份，channel 才是入口——两壳账本并读靠这两颗）。
+//!
+//! ## 注册表 v1＝只读三颗——写面颗数＝0 是有意的诚实
+//! 桌面壳没有弹窗原语，requiresApproval 的颗在这条线上**没人可批**；桥上放行写面＝绕过审批
+//! ＝§4#13/#14 要杀的假安全。写面进"HITL 上屏确认"那一刀（届时连同 GATE_LAYERS:604 预告的
+//! "两壳写面同册对账"一起兑现）；在那之前，tauriMirror 第六把尺钉死**注册表出现任何
+//! sideEffects≠none 的颗＝当场红**——放宽必须与那把尺一起改，⛔ 悄悄放行。
+
+use crate::audit;
+use serde_json::{json, Value};
+use std::path::Path;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// 单行请求的硬帽（与 mcpBridge 同数：agent 塞 50MB 的 args 不是想伺候的调用方）。
+const MAX_LINE: usize = 1024 * 1024;
+
+// ────────────────────────────── SHA-1（手写）──────────────────────────────
+// 离线构建⛔ 赌新 crate；先例＝audit.rs 手写 civil_from_days。
+// 测试向量：FIPS 180-1 标准两颗＋node crypto 现算的规范化路径三案。
+pub fn sha1_hex(data: &[u8]) -> String {
+    let (mut h0, mut h1, mut h2, mut h3, mut h4): (u32, u32, u32, u32, u32) =
+        (0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0);
+    let ml = (data.len() as u64) * 8;
+    let mut msg = data.to_vec();
+    msg.push(0x80);
+    while msg.len() % 64 != 56 {
+        msg.push(0);
+    }
+    msg.extend_from_slice(&ml.to_be_bytes());
+    for chunk in msg.chunks(64) {
+        let mut w = [0u32; 80];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes(chunk[i * 4..i * 4 + 4].try_into().unwrap());
+        }
+        for i in 16..80 {
+            w[i] = (w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1);
+        }
+        let (mut a, mut b, mut c, mut d, mut e) = (h0, h1, h2, h3, h4);
+        for i in 0..80 {
+            let (f, k) = match i {
+                0..=19 => ((b & c) | ((!b) & d), 0x5a827999u32),
+                20..=39 => (b ^ c ^ d, 0x6ed9eba1),
+                40..=59 => ((b & c) | (b & d) | (c & d), 0x8f1bbcdc),
+                _ => (b ^ c ^ d, 0xca62c1d6),
+            };
+            let tmp = a
+                .rotate_left(5)
+                .wrapping_add(f)
+                .wrapping_add(e)
+                .wrapping_add(k)
+                .wrapping_add(w[i]);
+            e = d;
+            d = c;
+            c = b.rotate_left(30);
+            b = a;
+            a = tmp;
+        }
+        h0 = h0.wrapping_add(a);
+        h1 = h1.wrapping_add(b);
+        h2 = h2.wrapping_add(c);
+        h3 = h3.wrapping_add(d);
+        h4 = h4.wrapping_add(e);
+    }
+    format!("{:08x}{:08x}{:08x}{:08x}{:08x}", h0, h1, h2, h3, h4)
+}
+
+/// 工程根 → 管道名。规范化三步与 `mcpBridge.pipeNameFor`/`mcp-server.cjs` 逐字同：
+/// `\`→`/`、去尾 `/`（多颗）、lowercase；sha1 取前 12 hex。
+pub fn pipe_name_for(root_fs_path: &str) -> String {
+    let norm = root_fs_path.replace('\\', "/");
+    let norm = norm.trim_end_matches('/').to_lowercase();
+    let h = &sha1_hex(norm.as_bytes())[..12];
+    if cfg!(windows) {
+        format!(r"\\.\pipe\vv-mcp-{}", h)
+    } else {
+        // posix 落 tmp 的 unix socket——std 的 UnixListener 虽能连但 mcp-server.cjs 吃的是
+        // `\\.\pipe\` 形状的命名管道，两壳⛔ 各听一种管子。桌面壳 posix 构建＝桥不起（ensure 喊真话），
+        // 这条路径进 §6 真机点验单，⛔ 假装支持。
+        format!("{}/vv-mcp-{}.sock", std::env::temp_dir().display(), h)
+    }
+}
+
+// ────────────────────────────── 注册表（真相＝这张表）──────────────────────────────
+
+struct DesktopTool {
+    id: &'static str,
+    title: &'static str,
+    description: &'static str,
+    required: &'static [&'static str],
+    returns: &'static str,
+    schema: fn() -> Value,
+}
+
+fn schema_empty() -> Value {
+    json!({ "type": "object", "properties": {} })
+}
+fn schema_read_audit() -> Value {
+    json!({
+        "type": "object",
+        "properties": { "limit": { "type": "number", "description": "尾 N 行（默认 50，帽 500）" } }
+    })
+}
+fn schema_bindings_get() -> Value {
+    json!({
+        "type": "object",
+        "properties": { "doc": { "type": "string", "description": "根相对文档路径＝走目录链合并（近层覆盖）；不给＝工程根表原文" } }
+    })
+}
+
+/// 注册表 v1：三颗只读，每颗都有桌面真实现（⛔ 挂扩展壳有而桌面没有的名字＝假同名牌子）。
+/// id/字段形状与扩展壳同名颗对齐（`mcp-server.cjs` 的 tools/list 过滤就吃这些字段）。
+static DESKTOP_TOOLS: &[DesktopTool] = &[
+    DesktopTool {
+        id: "sys.listTools",
+        title: "列桌面注册表",
+        description: "现读本桌面壳 MCP 桥活着的工具清单（注册表真相＝mcpserver.rs 那张表；写面在 HITL 上屏那刀之前恒为 0 颗）。",
+        required: &[],
+        returns: "tools:array",
+        schema: schema_empty,
+    },
+    DesktopTool {
+        id: "sys.readAudit",
+        title: "读当日调用账",
+        description: "读 .vv/audit/trace-<当日>.jsonl 的尾部——agent 自查刚才那几枪的 verdict/traceId（与扩展壳同名颗同语义，账本同一本格式）。",
+        required: &[],
+        returns: "lines:array, file:string",
+        schema: schema_read_audit,
+    },
+    DesktopTool {
+        id: "bindings.get",
+        title: "读绑定链",
+        description: "目录级绑定链合并（近层覆盖；不给 doc＝工程根表原文）。折叠规则＝桌面 protocol::bindings_chain，与 RPC getAllBindings 同一颗主人。",
+        required: &[],
+        returns: "bindings:object",
+        schema: schema_bindings_get,
+    },
+];
+
+/// 注册表现读颗数（posture 那句上屏话用它——⛔ 把数字写死在文案里，颗数一改文案就变谎话）。
+pub fn registry_len() -> usize {
+    DESKTOP_TOOLS.len()
+}
+
+fn tools_list_json() -> Value {
+    let tools: Vec<Value> = DESKTOP_TOOLS
+        .iter()
+        .map(|t| {
+            json!({
+                "id": t.id, "title": t.title, "description": t.description,
+                "schema": (t.schema)(), "surfaces": ["mcp"],
+                "perm": "read", "sideEffects": "none", "requiresApproval": false,
+                "returns": t.returns,
+            })
+        })
+        .collect();
+    json!({ "tools": tools })
+}
+
+// ────────────────────────────── 协议纯函数（判全在这，socket 层只收发）──────────────────────────────
+
+/// 一行请求文本 → 一行回包文本。⛔ 抛：一切异常折成 ok:false（连接要活到下一枪）。
+/// 每枪都上账（含被拒——§9.5「每次调用必进账」两壳同纪）。
+pub fn handle_line(root: &Path, line: &str) -> String {
+    let t0 = std::time::Instant::now();
+    let trace = audit::trace_id();
+    let req: Value = match serde_json::from_str(line) {
+        Ok(v) => v,
+        Err(e) => {
+            return json!({
+                "id": Value::Null, "ok": false, "code": "BAD_REQUEST",
+                "message": format!("请求不是合法的一枪 JSON（id/tool/args 三键）：{e}"),
+                "hint": "协议一行一枪：{\"id\":<任意 JSON>,\"tool\":\"<sys.listTools 的名字>\",\"args\":{…}}（≤1MB/行；mcp/mcp-server.cjs 是参考实现）"
+            }).to_string();
+        }
+    };
+    let id = req.get("id").cloned().unwrap_or(Value::Null);
+    let tool = req.get("tool").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let args = req.get("args").cloned().unwrap_or(Value::Null);
+    let args = if args.is_object() { args } else { json!({}) };
+    if tool.is_empty() {
+        let msg = "[API_BAD_REQUEST] 请求缺 tool 字段（那一枪没人知道你要打哪颗）".to_string();
+        audit::log(root, "(无 tool)", "denied", t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+        return json!({ "id": id, "ok": false, "code": "BAD_REQUEST", "message": msg, "traceId": trace }).to_string();
+    }
+    let dt = match DESKTOP_TOOLS.iter().find(|t| t.id == tool) {
+        Some(t) => t,
+        None => {
+            let msg = format!("[API_NOT_REGISTERED] {tool}：桌面注册表（只读 {} 颗）没有这颗——sys.listTools 现读在册名单", DESKTOP_TOOLS.len());
+            audit::log(root, &tool, "not-registered", t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+            return json!({ "id": id, "ok": false, "code": "NOT_REGISTERED", "message": msg, "traceId": trace,
+                "hint": "桌面壳的桥此刻只服务只读注册表；写面要等 HITL 上屏那一刀（PRODUCT_FORM §4#14）" }).to_string();
+        }
+    };
+    let missing: Vec<&str> = dt.required.iter().copied().filter(|k| args.get(*k).is_none()).collect();
+    if !missing.is_empty() {
+        let msg = format!("[API_BAD_ARGS] {tool} 缺必填实参：{missing:?}");
+        audit::log(root, &tool, "denied", t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+        return json!({ "id": id, "ok": false, "code": "BAD_ARGS", "message": msg, "traceId": trace }).to_string();
+    }
+    let outcome: Result<Value, (String, String)> = match tool.as_str() {
+        "sys.listTools" => Ok(tools_list_json()),
+        "sys.readAudit" => Ok(read_audit(root, &args)),
+        "bindings.get" => Ok(Value::Object(crate::protocol::bindings_chain(
+            root,
+            args.get("doc").and_then(|v| v.as_str()).unwrap_or(""),
+        ))),
+        _ => Err(("HANDLER_ERROR".into(), "在册而⛔ 分发臂（注册表与 match 分家）".into())),
+    };
+    match outcome {
+        Ok(result) => {
+            audit::log(root, &tool, "auto", t0.elapsed().as_micros(), &trace, &args, None, "agent", "mcp");
+            json!({ "id": id, "ok": true, "result": result }).to_string()
+        }
+        Err((code, message)) => {
+            audit::log(root, &tool, "error", t0.elapsed().as_micros(), &trace, &args, Some(&message), "agent", "mcp");
+            json!({ "id": id, "ok": false, "code": code, "message": message, "traceId": trace }).to_string()
+        }
+    }
+}
+
+/// 读当日账尾 N 行（解析成 JSON 交回；解析不了的行原样折成 {raw:…}——账⛔ 静默吞行）。
+fn read_audit(root: &Path, args: &Value) -> Value {
+    let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(50).clamp(1, 500) as usize;
+    let day = audit::today();
+    let path = root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"));
+    let raw = std::fs::read_to_string(&path).unwrap_or_default();
+    let mut all: Vec<&str> = raw.lines().filter(|l| !l.trim().is_empty()).collect();
+    if all.len() > limit {
+        let cut = all.len() - limit;
+        all.drain(0..cut);
+    }
+    let lines: Vec<Value> = all.into_iter().map(|l| serde_json::from_str(l).unwrap_or_else(|_| json!({ "raw": l }))).collect();
+    json!({ "lines": lines, "file": format!(".vv/audit/trace-{day}.jsonl") })
+}
+
+// ────────────────────────────── 管道服务（windows；posix＝喊真话不起）──────────────────────────────
+//
+//  为什么是手写 kernel32 FFI：std 的 named_pipe 在本工具链不存在（rustc 1.99 探针实锤：
+//  `std::os::windows::named_pipe` 解析失败——它从未稳定，别信口头记忆）；windows-sys 0.61 虽在
+//  依赖树里，但它的 typed-param 签名（PIPE_ACCESS_FLAGS 等）是编译期猜谜。手写 FFI 的每一颗
+//  签名对着 MSDN 可控——与手写 SHA-1/civil_from_days 同族先例（离线⛔ 赌新依赖）。
+
+static STARTED: AtomicBool = AtomicBool::new(false);
+static LISTENING: AtomicBool = AtomicBool::new(false);
+
+/// 桥的活体读数（sys.getStatus 那族以后可接；测试也读这颗判"起了没"）。
+pub fn bridge_listening() -> bool {
+    LISTENING.load(Ordering::Relaxed)
+}
+
+/// 起桥（agentRun 臂调；幂等——项目根在进程生命周期内不变＝main.rs 启动时定的）。
+/// 双开让位：扩展壳已在同一根管上服务＝探活命中就不起（一个工程一根管子，agent 连谁都是同一份闸与账）。
+pub fn ensure(root: PathBuf) {
+    if STARTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    if !cfg!(windows) {
+        eprintln!("[vv-mcp] 桌面桥的命名管道服务⛔ 跨平台实现（posix 构建＝桥缺席，§6 点验单在册）");
+        return;
+    }
+    std::thread::spawn(move || serve_loop(root));
+}
+
+#[cfg(windows)]
+mod win_pipe {
+    //! kernel32 命名管道的最小 FFI 封装。**byte 流模式**——探针实锤（.tmpbuild/np-probe3）：
+    //! duplex＋PIPE_READMODE_MESSAGE 在 CreateNamedPipeW 当场 87（Windows 要 PIPE_SERVER_END 才允许），
+    //! 而扩展壳那颗是 Node net 建的＝本就 byte 模式，mcp-server.cjs 连的也是 byte——
+    //! 两壳同一根管的同一传输形状，分帧归应用层（\n 切行，与 mcpBridge 的缓冲循环同形）。
+    use std::io;
+    use std::ptr;
+
+    type HANDLE = isize;
+    const INVALID_HANDLE_VALUE: HANDLE = -1;
+    const PIPE_ACCESS_DUPLEX: u32 = 0x0000_0003;
+    const PIPE_TYPE_BYTE: u32 = 0x0000_0000;
+    const PIPE_READMODE_BYTE: u32 = 0x0000_0000;
+    const PIPE_WAIT: u32 = 0x0000_0000;
+    const PIPE_UNLIMITED_INSTANCES: u32 = 255;
+    const GENERIC_READ: u32 = 0x8000_0000;
+    const GENERIC_WRITE: u32 = 0x4000_0000;
+    const OPEN_EXISTING: u32 = 3;
+    const ERROR_PIPE_CONNECTED: u32 = 535;
+    const ERROR_PIPE_BUSY: u32 = 231;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateNamedPipeW(lpname: *const u16, dwopenmode: u32, dwpipemode: u32, nmaxinstances: u32, noutbuffer: u32, ninbuffer: u32, ndefaulttimeout: u32, lpsecurityattributes: *const core::ffi::c_void) -> HANDLE;
+        fn ConnectNamedPipe(handle: HANDLE, overlapped: *const core::ffi::c_void) -> i32;
+        fn CreateFileW(lpfilename: *const u16, desiredaccess: u32, sharemode: u32, securityattributes: *const core::ffi::c_void, creationdisposition: u32, flagsandattributes: u32, templatefile: HANDLE) -> HANDLE;
+        fn ReadFile(handle: HANDLE, buffer: *mut u8, nbytes: u32, read: *mut u32, overlapped: *const core::ffi::c_void) -> i32;
+        fn WriteFile(handle: HANDLE, buffer: *const u8, nbytes: u32, written: *mut u32, overlapped: *const core::ffi::c_void) -> i32;
+        fn CloseHandle(handle: HANDLE) -> i32;
+        fn GetLastError() -> u32;
+    }
+
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    /// 管道把手（服务端实例或客户端连接）；Drop 关把手＝退场。
+    pub struct Pipe(HANDLE);
+    impl Drop for Pipe {
+        fn drop(&mut self) {
+            unsafe { CloseHandle(self.0) };
+        }
+    }
+
+    /// 探活（双开让位）：客户端开管成功＝有服务；BUSY＝有服务但实例满，也算。
+    pub fn probe_alive(pipe: &str) -> bool {
+        let w = wide(pipe);
+        let h = unsafe { CreateFileW(w.as_ptr(), GENERIC_READ | GENERIC_WRITE, 0, ptr::null(), OPEN_EXISTING, 0, INVALID_HANDLE_VALUE) };
+        if h != INVALID_HANDLE_VALUE {
+            unsafe { CloseHandle(h) };
+            true
+        } else {
+            (unsafe { GetLastError() }) == ERROR_PIPE_BUSY
+        }
+    }
+
+    /// 建一个服务端实例（不等客——交给 wait_connect；serve_loop 靠这两步做双缓冲）。
+    pub fn create_instance(pipe: &str, buf: u32) -> io::Result<Pipe> {
+        let w = wide(pipe);
+        let h = unsafe {
+            CreateNamedPipeW(
+                w.as_ptr(),
+                PIPE_ACCESS_DUPLEX,
+                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
+                PIPE_UNLIMITED_INSTANCES,
+                buf,
+                buf,
+                0,
+                ptr::null(),
+            )
+        };
+        if h == INVALID_HANDLE_VALUE {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(Pipe(h))
+    }
+
+    impl Pipe {
+        /// 这个实例等客上门（同步阻塞；ERROR_PIPE_CONNECTED＝客先到也算就绪）。
+        pub fn wait_connect(&self) -> io::Result<()> {
+            let ok = unsafe { ConnectNamedPipe(self.0, ptr::null()) };
+            if ok == 0 {
+                let e = unsafe { GetLastError() };
+                if e != ERROR_PIPE_CONNECTED {
+                    return Err(io::Error::from_raw_os_error(e as i32));
+                }
+            }
+            Ok(())
+        }
+    }
+
+    /// create+wait 一步式（测试用；serve_loop 走双缓冲不用这颗）。
+    pub fn accept_instance(pipe: &str, buf: u32) -> io::Result<Pipe> {
+        let p = create_instance(pipe, buf)?;
+        match p.wait_connect() {
+            Ok(()) => Ok(p),
+            Err(e) => Err(e),
+        }
+    }
+
+    impl Pipe {
+        /// 读一段（byte 流：可能半行/多行——\n 分帧归调用方）。Err＝客走或断流。
+        pub fn read_message(&self, buf: &mut [u8]) -> io::Result<usize> {
+            let mut n: u32 = 0;
+            let ok = unsafe { ReadFile(self.0, buf.as_mut_ptr(), buf.len() as u32, &mut n, ptr::null()) };
+            if ok == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(n as usize)
+        }
+        /// 回一枪（回包＋换行一次写）。byte 流下客户端按 \n 收帧（mcp-server.cjs 的 indexOf('\n') 同形）。
+        pub fn write_message(&self, data: &[u8]) -> io::Result<()> {
+            let mut w: u32 = 0;
+            let ok = unsafe { WriteFile(self.0, data.as_ptr(), data.len() as u32, &mut w, ptr::null()) };
+            if ok == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(())
+        }
+    }
+
+    /// 客户端（测试往返用；形状＝mcp-server.cjs 的 callPipe：连上→写一枪→读一回→断）。
+    pub struct Client(Pipe);
+    impl Client {
+        pub fn connect(pipe: &str) -> io::Result<Client> {
+            let w = wide(pipe);
+            let h = unsafe { CreateFileW(w.as_ptr(), GENERIC_READ | GENERIC_WRITE, 0, ptr::null(), OPEN_EXISTING, 0, INVALID_HANDLE_VALUE) };
+            if h == INVALID_HANDLE_VALUE {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(Client(Pipe(h)))
+        }
+        pub fn write_message(&self, data: &[u8]) -> io::Result<()> {
+            self.0.write_message(data)
+        }
+        pub fn read_message(&self, buf: &mut [u8]) -> io::Result<usize> {
+            self.0.read_message(buf)
+        }
+    }
+}
+
+#[cfg(windows)]
+fn serve_loop(root: PathBuf) {
+    let pipe = pipe_name_for(&root.to_string_lossy());
+    if win_pipe::probe_alive(&pipe) {
+        eprintln!("[vv-mcp] 管道已有活服务（扩展壳在服务这个工程？），桌面桥让位: {pipe}");
+        return;
+    }
+    // 双缓冲：交接当前连接**之前**先备好下一实例——管上任何时刻都有等待者。
+    // mcp-server.cjs 是一连接一枪（callPipe 每发新建），背靠背两枪之间若撞上"旧实例已交、新实例未建"
+    // 的空窗，客户端吃到的是 231（全忙）——它没有重试逻辑，⛔ 拿交接窗口赌运气。
+    let mut next = loop {
+        match win_pipe::create_instance(&pipe, (MAX_LINE + 64) as u32) {
+            Ok(p) => break p,
+            Err(e) => {
+                eprintln!("[vv-mcp] 建管失败（1s 后重试）: {e}");
+                std::thread::sleep(std::time::Duration::from_secs(1));
+            }
+        }
+    };
+    loop {
+        if next.wait_connect().is_err() {
+            next = loop {
+                match win_pipe::create_instance(&pipe, (MAX_LINE + 64) as u32) {
+                    Ok(p) => break p,
+                    Err(_) => std::thread::sleep(std::time::Duration::from_millis(500)),
+                }
+            };
+            continue;
+        }
+        LISTENING.store(true, Ordering::Relaxed);
+        let fresh = loop {
+            match win_pipe::create_instance(&pipe, (MAX_LINE + 64) as u32) {
+                Ok(p) => break p,
+                Err(e) => {
+                    eprintln!("[vv-mcp] 预建下一实例失败（500ms 重试）: {e}");
+                    std::thread::sleep(std::time::Duration::from_millis(500));
+                }
+            }
+        };
+        // 先把新实例放进 next，换出已连接的旧实例——交接完成时管上已有等待者。
+        let accepted = std::mem::replace(&mut next, fresh);
+        let r = root.clone();
+        std::thread::spawn(move || serve_conn(accepted, r));
+    }
+}
+
+#[cfg(windows)]
+fn serve_conn(conn: win_pipe::Pipe, root: PathBuf) {
+    // byte 流＋\n 分帧——缓冲/溢出掐线的形状与 mcpBridge.ts 的 data 回调逐句同形。
+    let mut buf = vec![0u8; 65536];
+    let mut pending: String = String::new();
+    loop {
+        let n = match conn.read_message(&mut buf) {
+            Ok(0) | Err(_) => return, // 客走/断流＝这实例退场（Drop 关把手；下一实例由 serve_loop 备好）
+            Ok(n) => n,
+        };
+        pending.push_str(&String::from_utf8_lossy(&buf[..n]));
+        if pending.len() > MAX_LINE * 2 {
+            return; // 没有换行的巨物＝流弹，掐线（扩展壳同判）
+        }
+        while let Some(pos) = pending.find('\n') {
+            let line = pending[..pos].trim().to_string();
+            pending.drain(..pos + 1);
+            if line.is_empty() {
+                continue;
+            }
+            let reply = if line.len() > MAX_LINE {
+                json!({ "id": Value::Null, "ok": false, "code": "BAD_REQUEST", "message": format!("单行超 {MAX_LINE}B 帽") }).to_string()
+            } else {
+                handle_line(&root, &line)
+            };
+            if conn.write_message(format!("{reply}\n").as_bytes()).is_err() {
+                return; // 回包送不出去＝客已走（mcp-server.cjs 一连接一枪，回包即断＝常态）
+            }
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn serve_loop(_root: PathBuf) {}
+
+// ────────────────────────────── 测试 ──────────────────────────────
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sha1_matches_fips_vectors() {
+        assert_eq!(sha1_hex(b""), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
+        assert_eq!(sha1_hex(b"abc"), "a9993e364706816aba3e25717850c26c9cd0d89d");
+    }
+
+    #[test]
+    fn pipe_name_matches_the_node_side_algorithm() {
+        // 期望值＝node crypto 对同一规范化串现算（.tmpbuild/pipe-expected.cjs），三案含大小写与尾斜杠——
+        // 规范化分家＝两壳各听各的管，agent 永远连不上（这颗钉是通道本体的地基）。
+        for (input, expect12) in [
+            ("D:\\p", "71f005e23f1c"),
+            ("d:/P/", "71f005e23f1c"),
+            ("D:\\Visual Studio Code\\Something\\verilog-visualizer\\test_files\\alu_top", "85d95c81ddaf"),
+        ] {
+            let name = pipe_name_for(input);
+            assert!(name.contains(expect12), "{input} → {name}（期望含 {expect12}）");
+            if cfg!(windows) {
+                assert!(name.starts_with(r"\\.\pipe\vv-mcp-"), "管形漂了: {name}");
+            }
+        }
+    }
+
+    #[test]
+    fn handle_line_serves_the_registry_contract() {
+        let root = std::env::temp_dir();
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"sys.listTools"}"#)).unwrap();
+        assert_eq!(out["ok"], json!(true));
+        let tools = out["result"]["tools"].as_array().unwrap();
+        assert_eq!(tools.len(), DESKTOP_TOOLS.len());
+        for t in tools {
+            assert!(t["surfaces"].as_array().unwrap().contains(&json!("mcp")), "mcp-server.cjs 的过滤吃这颗，缺＝白列");
+            assert_eq!(t["sideEffects"], json!("none"), "注册表 v1 只读——写面混进来＝假安全（HITL 未落地）");
+            assert_eq!(t["requiresApproval"], json!(false));
+            for k in ["id", "title", "description", "schema", "perm", "returns"] {
+                assert!(t.get(k).is_some(), "tools/list 那颗 {k} 缺席＝agent 看到的是哑牌");
+            }
+        }
+    }
+
+    #[test]
+    fn handle_line_refuses_without_lying() {
+        let root = std::env::temp_dir();
+        let bad: Value = serde_json::from_str(&handle_line(&root, "not json")).unwrap();
+        assert_eq!(bad["ok"], json!(false));
+        assert_eq!(bad["code"], json!("BAD_REQUEST"));
+        assert!(bad.get("hint").is_some(), "协议错不说怎么修＝让调用方猜");
+        let ghost: Value = serde_json::from_str(&handle_line(&root, r#"{"id":2,"tool":"fs.delete","args":{}}"#)).unwrap();
+        assert_eq!(ghost["ok"], json!(false));
+        assert_eq!(ghost["code"], json!("NOT_REGISTERED"));
+        assert!(ghost["message"].as_str().unwrap().contains("[API_NOT_REGISTERED]"), "两壳同码壳⛔ 掉（§4#18）");
+        assert_eq!(ghost["traceId"].as_str().unwrap().len(), 8, "人手里那串＝账上那行");
+    }
+
+    #[test]
+    fn bindings_get_reads_the_same_chain_as_rpc() {
+        let root = std::env::temp_dir().join(format!("vv-mcp-{}", audit::trace_id()));
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        std::fs::write(root.join(".verilogviz.json"), r#"{"bindings":{"top.v::a1":"adder.v"}}"#).unwrap();
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":3,"tool":"bindings.get","args":{}}"#)).unwrap();
+        assert_eq!(out["ok"], json!(true));
+        assert_eq!(out["result"]["top.v::a1"], json!("adder.v"));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn read_audit_sees_the_previous_shot() {
+        let root = std::env::temp_dir().join(format!("vv-mcp-a-{}", audit::trace_id()));
+        // 时序钉：readAudit 那行账在**回包之后**落（ms 要含执行时长），所以它读到的是上一枪——
+        // 先打 listTools，readAudit 的尾行就该是它（每枪必进账含读面；agent 自查形状＝这发）。
+        handle_line(&root, r#"{"id":3,"tool":"sys.listTools"}"#);
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":4,"tool":"sys.readAudit","args":{"limit":5}}"#)).unwrap();
+        assert_eq!(out["ok"], json!(true));
+        assert!(!out["result"]["lines"].as_array().unwrap().is_empty(), "打过枪账是空的＝账没接上");
+        let last = out["result"]["lines"].as_array().unwrap().last().unwrap();
+        assert_eq!(last["tool"], json!("sys.listTools"));
+        assert_eq!(last["subject"], json!("agent"));
+        assert_eq!(last["channel"], json!("mcp"));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn real_pipe_roundtrip_one_shot_one_reply() {
+        // 真管往返（FFI 层＋协议层一次量到）：起服线程→客户端连管→写一枪→读一回→形状逐键对。
+        let pipe = format!(r"\\.\pipe\vv-mcp-test-{}", audit::trace_id());
+        let root = std::env::temp_dir();
+        let (r, p) = (root.clone(), pipe.clone());
+        let srv = std::thread::spawn(move || {
+            let conn = win_pipe::accept_instance(&p, 8192).expect("建测试管失败");
+            let mut acc: Vec<u8> = Vec::new();
+            let mut tmp = [0u8; 8192];
+            loop {
+                let n = conn.read_message(&mut tmp).unwrap();
+                if n == 0 { break; }
+                acc.extend_from_slice(&tmp[..n]);
+                if acc.contains(&b'\n') { break; }
+            }
+            let line = String::from_utf8_lossy(&acc).trim().to_string();
+            let reply = handle_line(&r, &line);
+            conn.write_message(format!("{reply}\n").as_bytes()).unwrap();
+        });
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let client = win_pipe::Client::connect(&pipe).expect("客户端连不上自己刚建的管");
+        client.write_message(b"{\"id\":7,\"tool\":\"sys.listTools\"}\n").unwrap();
+        // byte 流收帧：循环读到 \n 为止（一次 read 可能半行——与 mcp-server.cjs 的缓冲同形）
+        let mut acc: Vec<u8> = Vec::new();
+        let mut tmp = [0u8; 4096];
+        loop {
+            let n = client.read_message(&mut tmp).unwrap();
+            if n == 0 { break; }
+            acc.extend_from_slice(&tmp[..n]);
+            if acc.contains(&b'\n') { break; }
+        }
+        let out: Value = serde_json::from_slice(&acc).unwrap();
+        assert_eq!(out["ok"], json!(true));
+        assert_eq!(out["id"], json!(7));
+        srv.join().unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn ensure_brings_the_bridge_up_for_real() {
+        // 整桥活体（ensure→serve_loop→真管 Client→回包→账落盘）——product 路径一次走通：
+        // agentRun 臂接的就是这颗 ensure，这臂绿＝claude 连上的形状与测试连上的形状是同一份代码。
+        // STARTED 全进程幂等：这颗⛔ 与别的 ensure 测试并存（现读只此一臂），temp root 自造管名⛔ 撞真工程。
+        let root = std::env::temp_dir().join(format!("vv-mcp-e-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        ensure(root.clone());
+        let pipe = pipe_name_for(&root.to_string_lossy());
+        let mut alive = false;
+        for _ in 0..50 {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            if win_pipe::probe_alive(&pipe) {
+                alive = true;
+                break;
+            }
+        }
+        assert!(alive, "ensure 后 5s 桥没活（serve_loop 没起/管名分家/探活失灵）");
+        // 探活那发的客户端句柄被测试线程持着＝实例挂起占用（Windows 句柄未关实例不释放）——
+        // 正式连要等实例腾出，231（全忙）重试。生产路径无此竞态（mcp-server.cjs 探活归扩展壳、连桥归自己）。
+        let mut client = None;
+        for _ in 0..80 {
+            match win_pipe::Client::connect(&pipe) {
+                Ok(c) => {
+                    client = Some(c);
+                    break;
+                }
+                Err(_) => std::thread::sleep(std::time::Duration::from_millis(100)),
+            }
+        }
+        let client = client.expect("活桥连不上（8s 内实例没腾出来）");
+        client.write_message(b"{\"id\":9,\"tool\":\"sys.readAudit\"}\n").unwrap();
+        let mut acc: Vec<u8> = Vec::new();
+        let mut tmp = [0u8; 8192];
+        loop {
+            let n = client.read_message(&mut tmp).unwrap();
+            if n == 0 {
+                break;
+            }
+            acc.extend_from_slice(&tmp[..n]);
+            if acc.contains(&b'\n') {
+                break;
+            }
+        }
+        let out: Value = serde_json::from_slice(&acc).unwrap();
+        assert_eq!(out["ok"], json!(true), "真桥回包不是成功形: {out}");
+        drop(client);
+        // 那一枪的账落在 temp root 的账本里（subject=agent＝传输层钉死，⛔ 冒名 desktop/ui）
+        let day = audit::today();
+        let ledger = std::fs::read_to_string(root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"))).expect("打过枪账本没开＝log 没接上");
+        assert!(ledger.contains(r#""tool":"sys.readAudit""#), "账里没这枪");
+        assert!(ledger.contains(r#""subject":"agent""#) && ledger.contains(r#""channel":"mcp""#), "身份两颗分家（R154 定案）");
+        std::fs::remove_dir_all(&root).ok();
+    }
+}

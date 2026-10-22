@@ -47,6 +47,11 @@ fn now_iso() -> (String, String) {
     )
 }
 
+/// 当日日期串（UTC）——sys.readAudit 那类"读今天这本账"的工具要知道档名。
+pub fn today() -> String {
+    now_iso().1
+}
+
 /// argsDigest：⛔ 记原值（整段正文可能大且涉密）——只记键名＋形状（与扩展壳同底线）。
 /// 形状词表是 Rust 侧自己的（`str:3`/`arr`/`num`…）——两壳只钉**字段名**同一套（上方模块头），串形不钉。
 fn vshape(v: &Value) -> &'static str {
@@ -80,11 +85,13 @@ pub fn digest_of(args: &Value) -> String {
 }
 
 /// 落一行账。写失败只 stderr 留痕——账本⛔ 能把主通道炸掉（扩展壳同款底线）。
-pub fn log(root: &Path, tool: &str, verdict: &str, ms: u128, trace: &str, args: &Value, note: Option<&str>) {
+/// `subject`/`channel` 两颗随通道变（R163-B）：RPC/Doc 线＝desktop/ui，MCP 桥线＝agent/mcp——
+/// 与扩展壳 R154 定案同维（subject 永远是身份，channel 才是入口；两壳账本并读靠这两颗）。
+pub fn log(root: &Path, tool: &str, verdict: &str, ms: u128, trace: &str, args: &Value, note: Option<&str>, subject: &str, channel: &str) {
     let (ts, day) = now_iso();
     let line = json!({
         "ts": ts, "traceId": trace, "tool": tool, "ref": tool,
-        "subject": "desktop", "channel": "ui", "verdict": verdict,
+        "subject": subject, "channel": channel, "verdict": verdict,
         "ms": ms as f64 / 1000.0, "argsDigest": digest_of(args),
         "configHash": "", "note": note.unwrap_or(""),
     });
@@ -110,7 +117,7 @@ mod tests {
     fn audit_line_has_the_same_field_names_as_the_extension_shell() {
         let root = std::env::temp_dir().join(format!("vv-audit-test-{}", trace_id()));
         let args = json!({ "path": "a.v", "content": "module a; endmodule" });
-        log(&root, "writeTextFile", "approved", 1_500, "deadbeef", &args, Some("t"));
+        log(&root, "writeTextFile", "approved", 1_500, "deadbeef", &args, Some("t"), "desktop", "ui");
         let day = now_iso().1;
         let raw = fs::read_to_string(root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"))).expect("账行没落盘");
         let line: Value = serde_json::from_str(raw.lines().last().unwrap()).unwrap();

@@ -90,7 +90,7 @@ pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
                 },
             };
             let note = envelope.get("error").and_then(|v| v.as_str()).map(|s| s.chars().take(180).collect::<String>()).unwrap_or_default();
-            log(&project_root(&state), &method, verdict, t0.elapsed().as_micros(), &trace, &args, if note.is_empty() { None } else { Some(&note) });
+            log(&project_root(&state), &method, verdict, t0.elapsed().as_micros(), &trace, &args, if note.is_empty() { None } else { Some(&note) }, "desktop", "ui");
             let mut envelope = envelope;
             if let Some(m) = envelope.as_object_mut() { m.insert("trace".into(), json!(trace)); }  // 人手里那串＝账上那行（§6 桌面侧收编）
             let _ = app.emit("vvh-message", envelope);
@@ -178,16 +178,16 @@ fn doc_channel(app: &AppHandle, state: &State<AppState>, msg: &Value) {
                 eprintln!("[vv-host] 文档写入失败 {rel}: {e}");
                 let back = fs::read_to_string(&path).unwrap_or_else(|_| r#"{"cells":[]}"#.to_string());
                 let _ = app.emit("vvh-message", json!({ "vvh": "doc", "op": "revert", "content": back, "reason": "writeFailed", "why": e.to_string(), "trace": trace }));
-                log(&project_root(state), "doc:edit", "error", t0.elapsed().as_micros(), &trace, &json!({ "bytes": content.len() }), Some(&e.to_string()));
+                log(&project_root(state), "doc:edit", "error", t0.elapsed().as_micros(), &trace, &json!({ "bytes": content.len() }), Some(&e.to_string()), "desktop", "ui");
             } else {
-                log(&project_root(state), "doc:edit", "auto", t0.elapsed().as_micros(), &trace, &json!({ "bytes": content.len() }), None);
+                log(&project_root(state), "doc:edit", "auto", t0.elapsed().as_micros(), &trace, &json!({ "bytes": content.len() }), None, "desktop", "ui");
             }
         }
         DocAct::CompleteBindings => {
             let t0 = std::time::Instant::now();
             let trace = trace_id();
             complete_bindings(app, state, msg);
-            log(&project_root(state), "doc:completeBindings", "auto", t0.elapsed().as_micros(), &trace, &json!({ "op": "completeBindings" }), None);
+            log(&project_root(state), "doc:completeBindings", "auto", t0.elapsed().as_micros(), &trace, &json!({ "op": "completeBindings" }), None, "desktop", "ui");
         }
         DocAct::Other(op) => eprintln!("[vv-host] doc 通道收到⛔ 认识的 op: {op}"),
     }
@@ -813,18 +813,17 @@ fn set_binding_in_dir(root: &Path, dir_rel: &str, key: &str, part_root_rel: &str
 /// 绑定关系（R137 目录级）：从文档所在目录向上走到工程根，逐层合并 bindings（近层覆盖）。
 /// R167b：合并这一步交回判据层 `layer_fold`（键与值都按**那一层目录**折成根相对）——
 /// 旧形状照原文 insert ⇒ 跨层值（`../shared/x.djs`）在桌面解不到，而扩展壳折得出（§4#19 读侧那半颗）。
-fn bindings_chain(state: &State<AppState>, doc: &str) -> serde_json::Map<String, Value> {
-    let root = project_root(state);
+pub(crate) fn bindings_chain(root: &Path, doc: &str) -> serde_json::Map<String, Value> {
     let start_dir = if doc.is_empty() {
-        root.clone()
+        root.to_path_buf()
     } else {
         // R192：读面⛔ 拒成 Err（这颗交回的是 Map，调用方是画布的绑定折叠），但**照旧不许改写**：
         // 坏形状就当"没有这一层"，退回从工程根折，并留一行真话在 stderr——静默换成别的档才是事故。
         match api_rel(doc) {
-            Ok(rel) => root.join(rel).parent().map(|p| p.to_path_buf()).unwrap_or(root.clone()),
+            Ok(rel) => root.join(rel).parent().map(|p| p.to_path_buf()).unwrap_or_else(|| root.to_path_buf()),
             Err(e) => {
                 eprintln!("[vv-host] bindings_chain ⛔ 改写路径，按工程根折叠：{e}");
-                root.clone()
+                root.to_path_buf()
             }
         }
     };
@@ -855,7 +854,7 @@ fn bindings_chain(state: &State<AppState>, doc: &str) -> serde_json::Map<String,
 
 fn get_all_bindings(state: &State<AppState>, args: Value) -> Result<Value, String> {
     let doc = args.get("doc").and_then(|v| v.as_str()).unwrap_or("");
-    Ok(Value::Object(bindings_chain(state, doc)))
+    Ok(Value::Object(bindings_chain(&project_root(state), doc)))
 }
 
 /// 「写全配置」的落表计划（`shared/bindingsLayer.completePlan` 的镜像；两壳吃同一份 fixtures 成对判）。
@@ -957,7 +956,7 @@ fn complete_bindings(app: &AppHandle, state: &State<AppState>, msg: &Value) {
         .collect::<std::collections::HashSet<String>>()
         .into_iter()
         .map(|ctx| {
-            let keys = bindings_chain(state, &ctx).keys().cloned().collect::<Vec<String>>();
+            let keys = bindings_chain(&project_root(state), &ctx).keys().cloned().collect::<Vec<String>>();
             (ctx, keys)
         })
         .collect();
@@ -1088,6 +1087,7 @@ fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value)
         }
         "agentRun" => {
             let cwd = project_root(state);
+            crate::mcpserver::ensure(cwd.clone()); // R163-B：桥先于 agent 起（幂等；扩展壳同工程在服务＝探活让位）
             agent::run(app.clone(), cwd, args);
             Ok(json!({ "accepted": true }))
         }

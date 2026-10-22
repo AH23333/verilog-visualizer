@@ -2,6 +2,7 @@
 
 mod agent;
 mod audit;
+mod mcpserver;
 mod protocol;
 
 use std::path::PathBuf;

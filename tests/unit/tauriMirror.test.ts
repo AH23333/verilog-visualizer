@@ -89,6 +89,23 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(proto, 'doc:completeBindings 没上账').toContain('"doc:completeBindings"');
   });
 
+  // ①-e（R163-B）：桌面桥注册表与扩展壳同名同册，且**零写面**钉死——写面混进来＝HITL 未落地的假安全。
+  it('R163-B 桌面桥注册表同名同册＋零写面＋byte 流形（Node 管道兼容）', () => {
+    const rs = read('src-tauri/src/mcpserver.rs');
+    const ids = [...rs.matchAll(/id: "([a-z]+\.[A-Za-z]+)"/g)].map((m) => m[1]);
+    expect(ids.length, '注册表抽不到＝这把尺瞎').toBeGreaterThanOrEqual(3);
+    const api = JSON.parse(read('extension/api/vv-api.defaults.json'));
+    const mcpIds: string[] = Object.entries(api.tools as Record<string, { surfaces?: string[] }>)
+      .filter(([, t]) => (t.surfaces || []).includes('mcp')).map(([id]) => id);
+    expect(ids.filter((i) => !mcpIds.includes(i)), '桌面注册表挂了扩展壳 mcp 面没在册的名字＝假同名牌子').toEqual([]);
+    expect(rs, '桌面回包 sideEffects 出现非 none＝写面混进桥（HITL 未落地＝假安全，放宽必须连同这条注释与 GATE_LAYERS:604 一起改）').toContain('"sideEffects": "none"');
+    expect((rs.match(/requiresApproval: true/g) || []).length, '桌面注册表出现 requiresApproval:true＝这条线上没人能批').toBe(0);
+    expect(rs, 'FFI 服务层失踪（桥回假状）').toContain('CreateNamedPipeW');
+    expect(rs, '消息模式⛔ 复活（Node 管道＝byte 流，mcp-server.cjs 连不上消息管；87 探针实锤在册）').not.toContain('PIPE_TYPE_MESSAGE');
+    expect(rs, 'SHA-1 手写失踪（管名对账的地基）').toContain('fn sha1_hex');
+    expect(rs, '身份两颗⛔ 硬编码回 ui（MCP 线＝agent/mcp，R154 分维）').toContain('"agent", "mcp"');
+  });
+
   // ② 信封字面量：命令名/事件名/包裹键三份文本必须都认得
   it('信封词表双壳在场（vvh_request / vvh-message / "vvh" / "res" / push op agent）', () => {
     expect(proto).toContain('fn vvh_request');

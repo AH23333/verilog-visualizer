@@ -224,16 +224,17 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     } else if posture.gated {
         Some(if posture.unknown {
             format!(
-                "⚠ permissionMode「{}」⛔ 在 Claude Code 认得的档位名单里（现读：{}）；本轮按 {} 起。已收窄原生写面（Edit／Write／NotebookEdit／Bash 一律拒绝）：桌面壳此刻连不上统一调用层那 37 颗有闸有账的工具，所以这一轮 agent 只能读、⛔ 改得了文件。",
+                "⚠ permissionMode「{}」⛔ 在 Claude Code 认得的档位名单里（现读：{}）；本轮按 {} 起。已收窄原生写面（Edit／Write／NotebookEdit／Bash 一律拒绝）：本轮 agent 经桌面桥只读（注册表现读 {} 颗，见 sys.listTools），写面两路都关着——桥上写要等 HITL 上屏那一刀。",
                 posture.requested,
                 PERMISSION_MODES.join(" / "),
-                posture.mode
+                posture.mode,
+                crate::mcpserver::registry_len()
             )
         } else {
-            "⚠ 桌面壳里 agent 走裸 CLI：统一调用层那 37 颗有闸有账的工具此刻连不上（桥要工程开在 VS Code 基座里）。本轮已收窄原生写面（Edit／Write／NotebookEdit／Bash 一律拒绝）＝这一轮它只能读、⛔ 改得了文件；要它改文件请在 VS Code 壳里跑，或明确设 permissionMode=\"bypassPermissions\"（放开那一句也照样喊出来）。".to_string()
+            format!("⚠ 桌面壳自带桥已就位（R163-B）：agent 经注册表 {} 颗只读工具看着这个工程（sys.listTools 现读清单；每枪进 .vv/audit 账，subject=agent）。写面此刻两路都关着——桥上写要等 HITL 上屏那一刀，原生写面本轮已收窄（Edit／Write／NotebookEdit／Bash 一律拒绝）。要它改文件：在 VS Code 壳里跑（那边 HITL 弹窗活着），或明确设 permissionMode=\"bypassPermissions\"（放开那一句也照样喊出来）。", crate::mcpserver::registry_len()).to_string()
         })
     } else {
-        Some("⚠ 本轮 agent 放开在跑（claude＝bypassPermissions，aider＝--yes-always）：原生工具不做任何安全确认，而桌面壳此刻连不上统一调用层＝改动既不进门禁、也⛔ 进 .vv/audit 那本账。".to_string())
+        Some("⚠ 本轮 agent 放开在跑（claude＝bypassPermissions，aider＝--yes-always）：原生工具不做任何安全确认——它若用原生 Write/Bash 改文件，既不过桥的闸、也⛔ 进 .vv/audit 那本账（桥上的只读注册表照有账，但它⛔ 必经）。".to_string())
     };
 
     thread::spawn(move || {
