@@ -658,6 +658,23 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(checkGrant('cli:unknown-proc', 'host.getConfig')).toBe(true);           // cli 没绑＝同 ui 没话
   });
 
+  it('协议⑨闸③臂⑤b（R181）：白名单里的野名字与错拼 subject＝当场点名（⛔ 静默收下＝用户以为给了 agent 而其实一条没给）', async () => {
+    await boot({ folders: ['D:/g6'], seed: {
+      'D:/g6/.vv/api.grants.json': JSON.stringify({
+        subjects: { ui: 'builder', mcp: 'builder' },                 // 后者⛔ 是任何端点身份的形状（缺 `:<serverId>`）
+        profiles: { builder: ['host.getConfig', 'fs.renames', 'sys.pinng'] },   // 后两颗契约里查无＝永不命中
+      }),
+    } });
+    await needPanel();
+    await new Promise((r) => setTimeout(r, 5));
+    const notes = vscode.state.warnMessages.filter((m: string) => m.includes('契约无此登记') || m.includes('不像任何端点身份')).join(' | ');
+    expect(notes, `告警没点名那两颗野名字（现有告警：${vscode.state.warnMessages.join(' | ')}）`).toContain('fs.renames');
+    expect(notes).toContain('sys.pinng');
+    expect(notes).toContain('mcp');
+    // 紧告警宽运行：档案里有死条目⛔ 让整颗闸失效或砖死——合法那颗照旧放行
+    expect((await rpc(vscode.state.panels[0], 'getConfig', {})).ok).toBe(true);
+  });
+
   it('协议⑨闸③臂⑤：档案解析失败＝紧告警宽运行（收窄器坏了⛔ 砖死全 UI）', async () => {
     await boot({ folders: ['D:/g5'], seed: { 'D:/g5/.vv/api.grants.json': '{ not-json' } });
     await needPanel();

@@ -1,0 +1,162 @@
+// R175／R181：三颗 schema 与"真账＋运行期"必须说同一句话。
+// 这颗文件存在的理由是一个很具体的事故：`extension/package.json` 的 jsonValidation 把
+// `**/.vv/api.json` 与 `**/.vv/api.grants.json` 交给 schema 验——**编辑器里那句红线就是产品对用户说的话**。
+// 而现读这两颗 schema 的工具 id 词表还停在过期五域（带着⛔ 存在的单数 `circuit`），
+// 于是给 agent 档案写 `fs.rename`／`sys.ping` 逐颗吃红波浪线；那颗 grants 文件的语义是「文件缺席＝不自设这道闸」
+// ⇒ 最省事的出路是删掉整份 grants＝闸③ 从此不存在（fail-open）。一行过期 pattern 替用户做了安全决定。
+// ⚠ 射程（⛔ 读成"装了 ajv 真验过"）：本机⛔ ajv（现读 node_modules 里没有），这里做的是**按解析出来的词表对账**——
+//   三颗 schema 的 id 域、字段名、固有属性清单，与契约真身／运行期常量逐颗相等。
+//   它⛔ 证明"任何档都验得住"，它证明的是"这几份说明书⛔ 互相说反话"（那类漂移正是本批的事故形状）。
+// @vitest-environment node
+import { describe, it, expect } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+const api = JSON.parse(read('extension/api/vv-api.defaults.json'));
+const defaultsSchema = JSON.parse(read('extension/schemas/vv-api.schema.json'));
+const overlaySchema = JSON.parse(read('extension/schemas/vv-api-overlay.schema.json'));
+const grantsSchema = JSON.parse(read('extension/schemas/vv-grants.schema.json'));
+
+/** 从 `^(a|b|c)\.[a-z]…` 这类 pattern 里取出那组名字（⛔ 手写第二份名单）。 */
+function alts(pattern: string): string[] {
+  const m = /\^\(([^)]*)\)/.exec(pattern);
+  return m ? m[1].split('|').sort() : [];
+}
+
+const realPrefixes = [...new Set(Object.keys(api.tools).map((id) => id.split('.')[0]))].sort();
+const realFields = [...new Set(Object.values(api.tools).flatMap((t) => Object.keys(t)))].sort();
+
+describe('① 工具 id 词表：三颗 schema == 契约真前缀（四向相等，⛔ 让某一颗自己漂）', () => {
+  it('defaults／overlay／grants 三颗的域表逐颗等于契约现读的那组', () => {
+    const got = {
+      defaults: alts(defaultsSchema.properties.tools.propertyNames.pattern),
+      overlay: alts(overlaySchema.properties.tools.propertyNames.pattern),
+      grants: alts(grantsSchema.properties.profiles.additionalProperties.items.pattern),
+    };
+    expect(got, `契约真前缀现读 ${realPrefixes.join('/')}；三颗 schema：${JSON.stringify(got)}`)
+      .toEqual({ defaults: realPrefixes, overlay: realPrefixes, grants: realPrefixes });
+    // 颗数门槛：⛔ 让"正则失配⇒三边都取到空数组⇒相等⇒绿"
+    expect(realPrefixes.length).toBeGreaterThanOrEqual(8);
+    expect(got.defaults.length).toBe(realPrefixes.length);
+  });
+  it('现读那一组里⛔ 有单数 `circuit`（旧稿的形状，命中即说明词表又被抄回过期那份）', () => {
+    expect(realPrefixes).not.toContain('circuit');
+    expect(realPrefixes).toContain('circuits');
+  });
+});
+
+describe('② 字段词表：schema 的 properties 键集 == propertyNames == 契约实际用掉的字段', () => {
+  it('defaults 那颗 schema 自己内部一致，且契约真字段⛔ 超出它声明的那组（缺 description／returns 就是上一版的红法）', () => {
+    const entry = defaultsSchema.properties.tools.additionalProperties;
+    const propsKeys = Object.keys(entry.properties).sort();
+    const nameKeys = alts(entry.propertyNames.pattern);
+    // ⚠ ⛔ 写成 `expect({propsKeys, nameKeys}).toEqual({ nameKeys, nameKeys })`：对象字面量里同名键⛔ 报错，
+    //   后一颗静默吃掉前一颗 ⇒ 对照件少一个属性，永远红（我第一跑就是这么红的，而两份名单其实逐颗相同）。
+    expect(nameKeys, 'schema 自己两份名单不一致＝上一版那颗 description 在词表里而⛔ 在 properties 里').toEqual(propsKeys);
+    // 契约用掉的每颗都必须在 schema 里有定义（正向）；反向⛔ 要求相等——`timeoutMs`/`maxConcurrent`
+    // 是**声明了而现在没人用**的合法旋钮（现读两颗），把它们当错误＝把说明书管得比账还窄（410 那一族）。
+    expect(realFields.filter((f) => !propsKeys.includes(f)), `schema 没定义而契约在用：${realFields.filter((f) => !propsKeys.includes(f))}`).toEqual([]);
+    const declaredUnused = propsKeys.filter((f) => !realFields.includes(f)).sort();
+    expect(declaredUnused, `现读＝两颗旋钮⛔ 有实例；多一颗＝又添一份⛔ 有人念的说明`).toEqual(['maxConcurrent', 'timeoutMs']);
+    expect(realFields).toContain('returns');            // R173②：这颗字段三处都要在场（账／schema／运行时类型）
+    expect(realFields.length).toBeGreaterThanOrEqual(9);
+  });
+  it('overlay 那颗只许写"运行期真合并的四颗"，且⛔ 与它自己禁的那批有交集', () => {
+    const oentry = overlaySchema.properties.tools.additionalProperties;
+    const allowed = alts(oentry.propertyNames.pattern);
+    const forbidden: string[] = oentry.not.anyOf.map((x: any) => x.required[0]).sort();
+    // 运行期真合并的那四颗（现读 apiSurface.ts 的合并块，逐颗名对上去）
+    const src = read('extension/src/apiSurface.ts');
+    const merge = src.slice(src.indexOf('const tools: Record<string, ApiToolDef>'), src.indexOf('const sg ='));
+    for (const k of ['surfaces', 'requiresApproval', 'timeoutMs', 'maxConcurrent']) {
+      expect(merge, `运行期合并块里查无 ${k}——这颗尺的名单要先改`).toContain(k);
+      expect(allowed).toContain(k);
+    }
+    expect(allowed).toEqual(['maxConcurrent', 'requiresApproval', 'surfaces', 'timeoutMs']);
+    expect(forbidden.filter((k) => allowed.includes(k))).toEqual([]);
+    // 编辑器红线 == 运行期那句"整份拒绝"：INTRINSIC 现读四颗
+    const im = /const INTRINSIC = \[([^\]]*)\]/.exec(src);
+    const intrinsic = (im ? im[1].split(',').map((s) => s.trim().replace(/^['"]/, '').replace(/['"]$/, '')) : []).sort();
+    expect(intrinsic, `apiSurface.ts 里没读到 INTRINSIC 那行（形状变了要跟着改这颗尺）`).toEqual(forbidden);
+    expect(intrinsic).toContain('returns');
+  });
+});
+
+describe('③ 测试里种过的"合法收窄形状"必须被 overlay 那颗认成合法（这就是 R175 的原始症状）', () => {
+  const LEGAL: Array<Record<string, unknown>> = [
+    { surfaces: [] },                                   // extensionHost：把一颗 rpc 工具裁到零面
+    { surfaces: ['rpc'] },
+    { requiresApproval: true },
+    { timeoutMs: 1000 },
+    { maxConcurrent: 1 },
+  ];
+  const ILLEGAL: Array<Record<string, unknown>> = [
+    { perm: 'file-write' },                             // 固有属性（运行期＝整份拒）
+    { returns: 'docs:string[]' },                       // R173② 起同为固有属性
+    { sideEffects: 'none' },
+    { surface: ['rpc'] },                               // 拼错字段（少个 s）：运行期以前一声不响
+    { surfaces: ['browser'] },                          // ⛔ 存在的端点名
+  ];
+  it('五格合法形状⛔ 被编辑器判非法（上一版就是这格：required 四颗必填把合法补丁说成残缺）', () => {
+    expect(overlaySchema.properties.tools.additionalProperties.required ?? []).toEqual([]);
+    const allowed = alts(overlaySchema.properties.tools.additionalProperties.propertyNames.pattern);
+    for (const shape of LEGAL) {
+      expect(Object.keys(shape).filter((k) => !allowed.includes(k)), `${JSON.stringify(shape)} 该合法`).toEqual([]);
+    }
+    expect(overlaySchema.properties.tools.additionalProperties.properties.surfaces.items.enum)
+      .toEqual(['ui', 'rpc', 'mcp', 'cli']);                 // 合法形状里的端点名全部落在这四颗里
+    // 顶层"至少动一张表"⛔ 把只关总开关的档说成残缺（现读 extensionHost 就种过 {surfacesGlobal:{rpc:false,mcp:true}}）
+    const onlyGlobal = { surfacesGlobal: { rpc: false } };
+    const anyOf: Array<{ required?: string[] }> = overlaySchema.anyOf;
+    // ⚠ ⛔ 拿 `Object.keys(数组)` 当"取数组元素"（那交回的是下标 `['0']`，我第一跑就栽在这）
+    expect(anyOf.map((b) => (b.required ?? []).join())).toContain('surfacesGlobal');
+    expect(Object.keys(onlyGlobal).every((k) => Object.keys(overlaySchema.properties).includes(k))).toBe(true);
+  });
+  it('五格非法形状每格都该有一颗理由（⛔ 理由＝编辑器放过去而运行期要拒＝两张皮）；三格固有属性／一格野字段名／一格野端点名', () => {
+    const forbidden: string[] = overlaySchema.properties.tools.additionalProperties.not.anyOf.map((x: any) => x.required[0]);
+    const allowed = alts(overlaySchema.properties.tools.additionalProperties.propertyNames.pattern);
+    const enumFaces: string[] = overlaySchema.properties.tools.additionalProperties.properties.surfaces.items.enum;
+    const why = (s: Record<string, unknown>): string[] => {
+      const k = Object.keys(s);
+      const out: string[] = [];
+      if (k.some((x) => forbidden.includes(x))) out.push('固有属性');
+      if (k.some((x) => !allowed.includes(x))) out.push('野字段名');
+      const faces = (s.surfaces ?? s.surface) as unknown;
+      if (Array.isArray(faces) && faces.some((f) => !enumFaces.includes(String(f)))) out.push('野端点名');
+      return out;
+    };
+    expect(LEGAL.map(why), '合法形状不该有任何理由').toEqual([[], [], [], [], []]);
+    // 三颗固有属性**同时**是"不在许可名单里"那颗（两道门套在一起＝两份理由，⛔ 只报一种就漏说另一句）
+    expect(ILLEGAL.map(why)).toEqual([
+      ['固有属性', '野字段名'], ['固有属性', '野字段名'], ['固有属性', '野字段名'],
+      ['野字段名'], ['野端点名'],
+    ]);
+    // ⛔ 存在的端点名⛔ 只在那颗 enum 里管得住：`surface`（少个 s）走的是 propertyNames 那一道
+    expect(allowed).not.toContain('surface');
+    expect(enumFaces).toEqual(['ui', 'rpc', 'mcp', 'cli']);
+  });
+  it('jsonValidation 的三颗 fileMatch 各指各的 schema（⛔ 再让 `.vv/api.json` 指回产品全账那颗）', () => {
+    const manifest = JSON.parse(read('extension/package.json'));
+    const map: Record<string, string> = Object.fromEntries(
+      (manifest.contributes.jsonValidation ?? []).map((x: any) => [x.fileMatch, x.url]));
+    expect(map['**/.vv/api.json']).toBe('./schemas/vv-api-overlay.schema.json');
+    expect(map['**/.vv/api.grants.json']).toBe('./schemas/vv-grants.schema.json');
+    expect(map['**/.verilogviz.json']).toBe('./schemas/vv-bind.schema.json');
+  });
+});
+
+describe('④ 授权闸③说实话（R181）：白名单里野名字与错拼 subject⛔ 静默收下', () => {
+  // 这一档跑不了纯函数（载入要 vscode 桩），落点在 extensionHost.test.ts 的"协议⑤授权族"里，
+  // 这里只钉"那颗文件⛔ 是第二份真相"：notes 的出口与 sys.selfCheck 的读者都在场。
+  it('apiGrants 的告警经 grantsSnapshot→sys.selfCheck→findings 一路到调用方（现读三处读者）', () => {
+    const grants = read('extension/src/apiGrants.ts');
+    expect(grants).toContain('loadApiContract');
+    expect(grants).toMatch(/契约无此登记/);
+    const domain = read('extension/src/toolsDomain.ts');
+    expect(domain).toContain('grants.notes');
+    const surface = read('extension/src/apiSurface.ts');
+    expect(surface).toContain('INTRINSIC');
+  });
+});
