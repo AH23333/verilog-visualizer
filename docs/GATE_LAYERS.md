@@ -504,3 +504,25 @@ Rust 接 `doc_layer_write`/`layer_fold`＋`bindingsChanged` emit 在场＋整段
 - 本批新证人的形状（可复用）：`extensionHost.test` 那颗**弹窗归类尺**扫三处实现体（`dispatch`/`toolsFs`/`toolsDomain`），
   每颗 `vscode.window.show*` 必须归"会挂人"或"不挂人"两堆之一（没归类＝红），"会挂人"那堆前面 25 行内要有字面 `if (!caller.interactive)`
   （`if (false && …)` 这种死守卫骗不过去＝台架 M1 验过）；再加**颗数门槛＋种类名册**两把尺，防射程静默缩水。
+
+### ⑤-补15 R171：三族夹具＋漂移闸⑯ 立起来，两颗仪器自己被抓现行（402/402·cargo 18·M0~M7 BAD=0）
+`shared/scanFixtures.json` 的 accept/order/**tree** 三族由 vitest 与 `cargo test` 各读一遍；tree 族在 Rust 侧**铺真盘**再走
+（现场＝仓库 `.tmpbuild/rust-scan-tree-<pid>`，⛔ 系统盘），在 TS 侧铺进假盘并按**插入序**吐条目。
+本批台架交出来的东西大半是**仪器自己的**：
+1. **假宿主抹大小写**——`vscodeApiStub.key()` 整串 `toLowerCase()`，`readDirectory` 把 `A.v` 交回成 `a.v`、
+   `sub/Counter.v` 交回成 `sub/counter.v`。tree 族第一跑就红在这里（红得像是产品排错序，其实是桩在撒谎）。
+   改桩＝只折盘符后**全量 402 颗一颗没红**——这一句要说出来：动的是仪器⛔ 是产品，且它⛔ 影响过任何一颗既有证人。
+2. **一颗臂量不到它声称的那一维**（同一格两次）：M3（摘掉遍历排序）第一跑**绿**——帽是"进一颗目录时才判"的，
+   一颗平铺目录里 250 颗全被收进 out，末尾再排再截 ⇒ 摆放序怎么换都是同一批。换成**三颗目录 × 150** 才有牙齿；
+   随后 M7（把帽塞回走树＝本批要修的自家回归）第一跑也是绿，同一颗原因，同一个修法。
+   ⇒ 写"顺序/截断"那族判据前先问：**这颗帽在哪一步生效，我的输入跨得过它吗**。
+3. **禁项尺抓到写它的人**：漂移闸⑯ 用 `not.toMatch(/findFiles\(/)` 扫整份 `verilogDomain.ts`，红在我新写那句
+   "旧形状是 `workspace.findFiles(...)`"上（同族第三犯）。处置⛔ 放宽那把尺，而是**同一颗禁项只留一处主人**：
+   TS 那一头归 `projectScan.test.ts`（它按非注释行扫），闸⑯ 只管 Rust 那一头。
+4. **块注释里的 `*/`**：文档注释里写 `'**/*.v'` 会把注释当场关掉，tsc 交回一串 TS1109/TS1127"未终止的字符串"——
+   比静默改语义便宜（语法期就炸），但同样是**引用禁项字面串要放行注释里**。
+5. **判红谓词按输出格式写**：`test result: FAILED. (\d+) failed` 抓不到 cargo 真形（`17 passed; 1 failed`，颗数在第二个数位），
+   vitest 汇总行带 ANSI 色码 ⇒ 六臂里五臂被记成 `BENCH-BROKEN`。本台架把"`rc≠0` 而红名 0 颗"专门归成一档＝**先怀疑台架**，
+   再怀疑产品。同档另一颗：win 上 `subprocess.run(list, shell=True)` 只认第一颗 token ⇒ 参数全丢，改 `pnpm.cmd`＋`shell=False`。
+6. **needle 现读现抄**：M5 我凭记忆写的那条 old/new 一模一样（"改坏"＝没改）。靠 `mutate()` 里"needle 必须恰好出现 1 次"
+   那颗守卫兜住——**可重入/唯一性守卫自己要有正件**（名册 479 那条同一形状）。

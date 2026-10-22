@@ -206,10 +206,13 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | 20 | ✅ **桌面壳写完绑定表⛔ 广播＝R167b 已解决**（R166 现读发现：函数尾注释写着"直接 emit 一条 push 让活画布重读"，而那颗 `emit` 在代码里不存在） | `protocol.rs` 的 `set_doc_bindings`（`:533-548`）只有 `read_json`→`obj[...]`→`write_json` 三步，那颗函数体里⛔ `app.emit`（现读：该文件另有四处 emit＝`:70`/`:84`/`:159`/`:328`，全在信封与文档通道上，写表这一路没接），而扩展壳对应位置是 `broadcastBindingsChanged()`（`dispatch.ts:339`）。⇒ 桌面用户改完绑定，**已经打开的那颗画布看不见**，要刷新才有；注释比代码多说了一句＝下一个人会照着注释以为做过了 | 补 `app.emit("vvh-message", {vvh:'push',op:'bindingsChanged'})` 一行＋把那句注释改成"未做"（或补完再留）；与 §4#4（桌面⛔ Problems 脸）同一批设计更省。⚠ 本批只修了那颗**函数名写错的表**（`doc_table_rel`），广播照旧开放。**✅ R167b 补完**＝`set_doc_bindings(app, …)` 写完 `emit("vvh-message", {vvh:'push',op:'bindingsChanged'})`，与扩展壳 `dispatch.ts:339` 的 `broadcastBindingsChanged()` 同一句话；漂移闸⑭ 钉那句 emit 在场（M4 变异＝把 op 换成 configChanged 当场红）。⚠ 仍未做的那半颗＝桌面⛔ 绑定**录入**入口（§4#17），广播只是让"已经在手编表的人"不必再刷新。 |
 | 21 | ⚠ **`docs/API_REFERENCE.md` 里⛔ 任何一颗工具的回值形状**（R166 撞上的：我把两颗描述写进契约 `description`，`pnpm api:doc` 却报"零漂移"） | 生成器只渲染 `title` ＋**请求** schema（属性描述会进，回值那一栏根本没有）。所以 R164/R165/R166 三批改的"回包形状"（`code`/`hint`/`trace`、落点名）在这份对外参考里一句都查不到——而它正是"给下一个代理看的接口文档" | 下一刀（文档腿，⛔ 动产品码）＝契约每颗补 `returns` 字段（或从 `dispatch.ts` 的泛型实参抽），生成器多渲染一列；改完 `api:doc` 会当场把这次那两条落点契约印出来 |
 | 22 | ✅ **桌面壳的「写全配置」是颗哑按钮＝R169 已解决**（R166/R167e 现读登记） | 画布提示条那颗按钮交的是 `{vvh:'doc',op:'completeBindings',docName,hits}`，扩展壳在 `customEditors` 的 message 分支里接（→ `completeFromHits` → 回 `bindingsWritten` → 画布 `clearAutoHits`＝条自灭）；Rust 的 `doc_act` 只列 `ready`/`edit`，这句落 `Other` ⇒ **桌面用户按下去一个字都不出现**（画布的账也不销）。当时假宿主已经会回 `bindingsWritten`，所以闸门一片绿——"假宿主比真宿主更能说"那一族 | ✅ R169＝Rust 补 `DocAct::CompleteBindings` + `complete_bindings()`：判据搬进 `shared/bindingsLayer.completePlan`（跳过已录入／同名同宿主只记一条／一律前缀键／键与值按本层相对化），Rust 写镜像，**同一份 `shared/bindingsFixtures.json` 的 `complete` 族（5 案）由 vitest 与 `cargo test` 各吃一遍**；落表走一次读改写的批量颗（`putBindingsInDir`/`put_bindings_in_dir`，此前逐条 `setBindingInDir`＝N 次落盘＝N 次 watcher 刷部件清单）；写完发 `bindingsWritten{written}` + 广播 `bindingsChanged`。证人＝cargo 两臂＋夹具成对判＋漂移闸⑥/⑮（台架 M3/M4/M8 各自打得红） |
-| 23 | ⚠ **部件源（siblings）的候选集与颗数两壳仍分岔**（R169 现读登记，故意⛔ 一起改） | Rust `siblings_of`＝`scan_docs`（跳隐藏/`node_modules`/`dist`/`target`，深度 9，200 收口）再取前 `SIBLINGS_CAP=40` 颗；扩展壳 `siblingsOf`＝`ProjectStore.listSandboxTree()` 且**按绑定值放开跨目录候选**（R145：绑定可以指 `alt/impl.djs`、`../shared/x.djs`，候选集缺了它们＝越层记录永远撞不上），**没颗数帽** | 后果：工程里 `.djs` 多于 40 颗、或部件住在扫描规则跳过的目录（如 `dist/`）时，桌面壳那颗画布的部件清单会缺颗——现象＝"绑了没反应"，而扩展壳没这问题。合的口径要问"选哪几颗"这一维（照 R145 那条尺），⛔ 只把 40 对齐就当同源。下一刀＝与 §4 那行"工程清单两壳两套遍历规则"（`listDocs`/`listSources` vs `findByExts`）一起并成一颗主人 |
+| 23 | ⚠ **部件源（siblings）的候选集与颗数两壳仍分岔**（R169 现读登记，故意⛔ 一起改） | Rust `siblings_of`＝`scan_docs`（跳隐藏/`node_modules`/`dist`/`target`，深度 9，200 收口）再取前 `SIBLINGS_CAP=40` 颗；扩展壳 `siblingsOf`＝`ProjectStore.listSandboxTree()` 且**按绑定值放开跨目录候选**（R145：绑定可以指 `alt/impl.djs`、`../shared/x.djs`，候选集缺了它们＝越层记录永远撞不上），**没颗数帽** | 后果：工程里 `.djs` 多于 40 颗、或部件住在扫描规则跳过的目录（如 `dist/`）时，桌面壳那颗画布的部件清单会缺颗——现象＝"绑了没反应"，而扩展壳没这问题。合的口径要问"选哪几颗"这一维（照 R145 那条尺），⛔ 只把 40 对齐就当同源。**R171 已把"排除集/深度/排序"这半颗并成一颗主人**（`shared/projectScan.ts`＋`shared/scanFixtures.json` 成对判＋漂移闸⑯），剩下的正是这一行：**候选集口径（按绑定值放开跨目录）与颗数帽 40** 仍两壳分岔，且扩展壳那一头还吃 §4#27 的第三套跳过规则。 |
 | 24 | ⚠ **打开文档时"目录有部件就建表"只在扩展壳**（R169 裁量登记） | 扩展壳 `siblingsOf` 顺手 `ensureDirsMeta([docRel])`（载档路径写 `<目录>/.verilogviz.json`）；Rust `send_init` ⛔ 这一步。同样地 `importLegacyData` 落盘后扩展壳调 `ensureDirsMeta`，Rust 侧⛔ | 裁量＝**装载路径⛔ 往用户的仓库塞配置文件**（与 X19「复制只有 Verilog 源码的目录，副本里凭空多出空表」同一条尺，Rust 那一侧才是符合产品裁量的形状）。真需要表的时刻是"有绑定要落到这一层"，那时写表的那颗自己会建。⚠ 因此两壳在"打开文档后目录里多了什么文件"上仍不等：**扩展壳会多一颗空表，桌面壳不会**。要把这条统一，方向是给扩展壳也摘掉那步（⛔ 反过来给 Rust 补写），改动前先确认绑定面板/树不依赖"表一定在场" |
 | 25 | ✅ **MCP 桥那颗文件的"第二真源"疑点＝R169 定性并补闸**（R166/R167h 登记时的措辞是错的，先更正） | 登记时写的是"两颗逐字相同的副本、⛔ 同步步⛔ 闸"。现读推翻前半：`extension/mcp/` 在 `.gitignore` 里，那颗镜像一直由 `extension/sync-webview.js` 生成（正本＝仓库根 `mcp/mcp-server.cjs`，桌面壳 `tauri.conf.json` 的 resources 也直接打正本）。**真缺陷在别处**：旧版只有 `ext:package` 走 `webview:sync`，而 `pnpm app:vscode`/`ext:build`/`test:real` ⛔ 跑——`agentRuntime.ts` 取的正是那颗镜像 ⇒ 改了正本、开发态 F5 起的还是**上一版那颗桥**（沙盒产物树没随 build 更新那一族） | ✅ R169＝同步步收成一颗主人 `extension/sync-mcp.js`（内容相同不落盘，⛔ 每次构建碰 mtime），`esbuild.js`（`ext:build`/`ext:check`/`app:vscode` 都走它）与 `sync-webview.js` 都调它；正本文件头写明"镜像＝生成物，⛔ 手改"。证人＝`mcpBridge.test` 三臂（两颗 sha256 必须相等・同一步一颗主人且两条入口都跑・消费点路径），台架 M5/M6/M7 各自打得红。**没删根那颗**：四份文档与用户自己的 MCP 客户端配置都写着 `node mcp/mcp-server.cjs`，删它＝让已配好的人静默连不上 |
 | 26 | ✅ **宿主 `revert` 在"盘上正文＝上次 init 那份"时不重绘画布＝R169 已修**（写 `[6b]` 那颗臂时当场撞上，不是推测） | 画布改过之后 DocApp 的 `doc.content` 仍停在 init 那份（commit ⛔ 回写 React 状态，否则每敲一次键盘都触发重载＝画布被自己的输入重置），于是宿主写失败后回推磁盘真值时 `initialJson` 与状态里那颗**逐字相等** ⇒ SandboxCanvas 的 `[doc?.name, doc?.initialJson]` effect ⛔ 跑，屏幕留着没存进去的那版。第一跑读数：`点前 0 → 点后 1`，而那时新增的提示句已经在屏幕上说"画布已回到磁盘上的那一份"＝**一句假话挂在真缺陷上** | ✅ 修＝doc 载荷带 `revertToken`（宿主每推一次 revert 换一颗数，init ⛔ 换），进 SandboxCanvas 那颗 effect 的依赖。证人＝`r154-dochost-persist-gate` [6]/[6b]/[6c]（屏上那句含宿主交回的 `why`／盘上 12B 没动且画布 `0 → 0`／「知道了」点得掉），落地前 [6b] 自己红过一次 |
+| 27 | ⚠ **第三套跳过规则还在：`ProjectStore.shouldSkipDir`**（R171 收口 #86 时现读登记，故意⛔ 一起改） | `extension/src/projectStore.ts:48` ＝ `name === 'node_modules' \|\| name.startsWith('.')`，**不跳 `dist`/`target`，也没深度没帽**。它喂的是文件树（`trees.ts`）、绑定面板、`customEditors.siblingsOf`、MCP 的 `fs.listProject`/`fs.listSandbox`——而 R171 之后 `listDocs`/`listSources`/模块树吃的是 `shared/projectScan` 那一套 ⇒ 两颗分岔同时在场：**两壳之间**（§4#23 的部件候选那族，桌面 `siblings_of` 走 `scan_docs`＝跳 `dist/`，扩展 `siblingsOf` 走 `listSandboxTree`＝不跳）与**同壳之内**（VS Code 里 `dist/gen.v` 从模块树消失，却还挂在文件树上） | 合的方向⛔ 唯一：`shouldSkipDir` 接 `isExcludedDirName` 那一颗主人是最省的写法，但那会把 `dist/` 从**文件树**上一起摘掉——文件树是"工程里有什么"的脸，用户可能就是要点进 `dist/` 里那份生成的 `.v` 出图。**这一半是 UI 取舍，归用户裁**（问他一句"文件树里还想不想看见 dist/target"），⛔ 由代理替产品定。裁定后要一并处理 `#23` 那颗帽（40 颗候选）与"绑定值指向被跳目录"那条 R145 尺 |
+| 28 | ⚠ **列表帽咬下去时⛔ 一句上屏**（R171 裁量后留下的那半颗） | `capRels` 在 `listDocs`/`listSources` 上截 200 颗（桌面壳一直如此，本批把 VS Code 也接到同一颗主人）。工程里第 201 颗 `.djs`/`.v` **在首页那张卡上不存在**，而屏幕上不会说"只列了前 200 颗"——用户读到的是"工程里没有更多了"。本批把帽从走树里搬出来正是为了⛔ 让**编译闭包**吃这种截断（那条路静默少一截＝编译结果错），列表这一头的静默还留着 | 修法＝列表返回带 `truncated`（或 `total`），首页在帽真咬到时说一句「另有 N 颗未列出」；两壳同一份判断（`shared/projectScan` 已在那颗主人上）。⚠ 这条与 §4#23/#24 同族：**"清单少了"与"清单空"在用户脸上是同一张脸**（r164 [9] 那臂量过桌面侧的后者） |
+| 29 | ✅ **契约那句 `description` 没有读者＝R171b 已接上**（R171 本批现读，顺带推翻 R170 自己写的一句陈述） | 三处渲染点（`toolsDomain.ts:775` 的 `sys.listTools`、`:880` 的 `describeTool` card、`apiDoc.ts:44`）**一律读 registry 那颗** `tool.description`，而 `registerRpcTools` 写的是 `description: meta.title`＝把**标题当说明**交出去。契约里的 `description` 只在审批文案里出现（`toolRegistry.ts:171`），而 `perm:read`/`sideEffects:none` 的工具永不进审批 ⇒ R166/R170 往契约里写的"两条下落""回值形状"那些话**一句都没到过 agent 或文档面前**。行为级证据两颗：只改契约 description ⇒ `pnpm api:doc` 报**零漂移**、`API_REFERENCE.md` 一字未动；把 registry 那颗接到契约 ⇒ 同一把闸当场漂移并重生 **12 行**（12 进 12 出） | ✅ 修＝`registerRpcTools` 登记时取契约那颗（`loadApiContract().tools[host.<method>]?.description || meta.title`），一处修三张脸同时拿到（`sys.listTools`／`sys.describeTool`／`apiDoc`）；随包补 `i18n.en.ts` 12 条英文（完备性闸 first-run 就红，⛔ 放宽）。证人＝`extensionHost.test.ts` 新增那格（与契约档逐颗相等＋⛔ 等于标题＋颗数门槛），台架 M8＝把它退回标题当场红。⚠ **同时更正 R170 账本里那句"这颗描述经 `sys.describeTool` 直达 agent，是它唯一的说明书"**——当时⛔ 成立，是我把"契约里有这句"误写成"agent 读得到"；教训入册：**写"谁读得到"要指到那一行取值代码**（`t(tool.description)` 与 `ct.description` 是两颗不同的东西） |
 
 ---
 
@@ -300,6 +303,19 @@ pnpm app:vscode                             # 或 VS Code 里 F5「运行 扩展
      第 2 步没刷而 `listDocs` 里那颗在 ⇒ 看写面尾部有没有 `push_siblings`（`copyToSandbox`/`importLegacyData`/另存 `.djs` 三处都该有）。
   5. ⚠ 这一条只验"说得出的那半颗"：桌面壳**没有**绑定录入弹窗（§4#17 仍开放）⇒ 手编 `.verilogviz.json` 之后再点「写全配置」，
      要看的是**用户手写那几条一颗不少**（跳过判定按各宿主自己的链查）。
+
+- **R171 工程清单两壳同规则点验＝§6 新增第 9 条**（成对判据＋真宿主 harness 已量过判据那一半，缺的是屏幕那一半）：
+  1. **同两份清单**：在工程里放 `dist/gen.v`、`部件/alu.v`，桌面首页「Verilog 工程」卡与 VS Code 模块树/编译面板给同一批
+     （`dist/` 那颗⛔ 出现、中文目录那颗原样）。本批已用 `pnpm test:real` 在真宿主里量到 `listSources` ＝ `["top.v","部件/alu.v"]`
+     （NTFS 交回的中文目录名原样、无 `\`）——**这一跑没验的是那两张脸**（首页那张卡与 VS Code 那块板），只验了 RPC 交回的数。
+  2. **同壳内那处分岔（§4#27）**：同一份工程在 VS Code 里看**文件树**与**模块树**——`dist/` 现在只从模块树消失，
+     文件树照旧看得见（`ProjectStore.shouldSkipDir` 是第三套跳过规则）。这不是"修坏了"，是本批登记后⛔ 一起改的那半颗；
+     请他裁的是**文件树里还想不想看见 `dist/`**（那是 UI 取舍）。
+  3. **帽会静默（§4#28）**：>200 颗 `.djs` 的工程在首页只列前 200 颗，屏幕上⛔ 没有"另有 N 颗未列出"。
+     要点验的是"用户读到的是'工程里没有更多了'"这句话有多真——若他判断这一档不值得留提示，就把那条划掉，⛔ 留成僵尸点验。
+  4. **`findFiles` 那笔旧欠账改为"不必再测"**：R170 在 `shared/projectScan.ts` 头里登记过"`findFiles` 会吃用户的
+     `files.exclude`/`search.exclude`，本仓没量过"。现读该产品路径 `.findFiles(` 命中 **0 颗** ⇒ 这条耦合已经不在射程内，
+     ⛔ 再拿它当"两壳同一份清单"的未知数。要顺手复查的是**改一次 `search.exclude` 后清单不动**（一次点击的量，⛔ 靠文档说）。
 
 ## 7. Git / 工作树状态（2026-10-21 刷新——旧"全部未提交"段作废）
 
@@ -640,5 +656,65 @@ HEAD `eb698fd`（代码腿）＋本批（文档腿）。⛔ 跑全量 75 格—�
 **接手者下一刀**：R169 §8f 那份清单照旧有效，只改两处——② #87 ✅ 已做（本批）；
 新增 ⑧ **把 `test:real` 排进每批改到 `dispatch`/工具错误串时的验证里**（这批它一次抓出三颗死锚点，⛔ 再当"有空再说"的一档）；
 ⑨ **`vscode.env.language` 这一维**：真宿主档现在认两种标题形，但其余档里还有⛔ 被语言环境跑过的字面串（现读只扫了这一档）。
+
+## 8h. R171 会话快照（同一夜第十一段，2026-10-22 02:38–03:10 UTC）
+
+**这一批干的是 #86**：同一棵工程在两颗壳交出两份文件清单——VS Code 那半颗吃 `workspace.findFiles('**/*.v','**/node_modules/**')`
+（排除集只有 `node_modules`，深度/帽/顺序全由宿主决定，还吃用户的 `files.exclude`），桌面那半颗吃 Rust `scan_by_exts`
+（跳 `.*`/`node_modules`/`dist`/`target`，深度 9，截 200，字节序）。后果不是"看着不一样"：模块树/层次树/编译闭包的数据源
+就是那一串 Uri ⇒ `dist/` 里那份生成的 `.v` 在 VS Code 里被当源码列出来、在桌面壳里查无此件。
+修法沿用 R167b/R169 那条已经立起来的路：**判据进 `shared/`，两壳各留一份 IO，成对判据吃同一份夹具**。
+新增 `shared/projectScan.ts`（`SCAN_EXCLUDE_DIRS`/`SCAN_DEPTH`/`SCAN_CAP` + `scanAcceptRel`/`sortRels`/`capRels`/`compareUtf8Bytes`）
+与 `shared/scanFixtures.json`（accept 14・order 2・tree 4 案，由 vitest 与 `cargo test` 各读一遍）；
+扩展壳 `verilogDomain.walkProjectRels` 自己走树（`findByExts`/`findFiles` 在产品路径上清零，现读 `.findFiles(` 命中 0 颗），
+`listDocs`/`listSources` 改吃它；Rust 侧 `scan_rels`＋`scan_accept_rel` 写镜像。漂移闸**⑯** 数三颗旋钮（按**解析出来的值**比，
+⛔ 拿"两边都含某个字符串"当相等）＋查两边都真吃了那份夹具。
+
+**本批自己抓到的两颗，都在交货之前**：
+① **帽的位置**——照搬桌面壳的"遍历途中截 200"会让 VS Code 的模块树在 >200 颗源码的工程里**静默少一截**（旧形状没帽），
+而屏幕上不会有一句"只列了前 200 颗"。改成**走树交全量、`capRels` 只咬列表**（首页／`listDocs`／`listSources`）。
+台架 M7（把帽塞回走树）就是这一格的负件：第一跑用**一颗平铺目录 250 颗**做夹具⇒ 早退永不触发、臂⛔ 响；
+换成三颗目录×150 才红。**同一格第二次犯**：M3 第一跑也是绿，因为"进目录才判帽"这件事决定了——
+**帽生效点决定哪把尺能量到遍历顺序**，量"顺序"的臂必须让输入跨过那颗帽。
+② **假宿主自己撒过谎**——`vscodeApiStub.key()` 旧形状整串 `toLowerCase()`，于是 `readDirectory` 交回的名字被抹平
+（`A.v`→`a.v`、`sub/Counter.v`→`sub/counter.v`），tree 族第一跑就红在这里。真宿主 `Uri.file` 只归盘符、
+`readDirectory` 回盘上原名 ⇒ 桩改成只折盘符，**全量 402 颗一颗没被这一改弄红**（这条要说明：改的是仪器，不是产品）。
+⚠ 遗留读数：这一维**没被真机以外的任何一把尺量过**，桩的其余大小写行为仍可能骗人。
+
+**读数（逐颗带命令原文，批次收尾现读）**：`pnpm ext:check` **rc=0** · `pnpm test` **403/403（18 档）** ·
+`cargo test --offline` **18 passed; 0 failed** · `node .tmpbuild/r171-bench.py` **M0 正件＋M1~M8，arms=9 / BAD=0** ·
+`pnpm test:real` **14 步全绿 rc=0**（新增那一步的量到：真宿主在播了 `dist/gen.v`＋`部件/alu.v` 的工程里交出
+`["top.v","部件/alu.v"]`，中文名原样、产物目录没混进来）· `pnpm api:doc` **第一跑当场漂移并重生 12 行（12 进 12 出），第二跑零漂移**。
+
+**R171b（同一批的第三刀，起因＝"我想看看契约那句话到底走到谁面前"）**：把两条清单规则写进契约 `description` 之后
+`pnpm api:doc` 报**零漂移**、`API_REFERENCE.md` 一字未动 ⇒ 现读三处渲染点（`toolsDomain.ts:775`／`:880`、`apiDoc.ts:44`）
+**都读 registry 那颗** `tool.description`，而 `registerRpcTools` 交的是 `meta.title`＝**标题当说明**。
+结论：R166/R170 往契约 description 里写的"两条下落""回值形状"**一位读者都没有**（契约那颗只出现在审批文案里，
+`read`/`none` 的工具永不审批）——**R170 账本那句"这颗描述经 `sys.describeTool` 直达 agent，是它唯一的说明书"是假陈述，已在两处就地更正**。
+修＝登记时取契约那颗（一处修，`sys.listTools`／`sys.describeTool`／`API_REFERENCE.md` 三张脸同时拿到）；
+随包必陪的一档＝`i18n.en.ts` 补 12 条英文（完备性闸 first-run 就报出缺哪 12 颗，⛔ 放宽）。
+证人＝`extensionHost.test.ts` 新增那格（206→**208**：与契约档**逐颗相等**＋⛔ 等于标题＋两颗门槛）＋台架 **M8**（把它退回标题当场红）。
+⇒ 教训入册两句：**写"谁读得到"要指到那一行取值代码**（`t(tool.description)` 与 `ct.description` 是两颗不同的东西）；
+**"我改了契约"与"agent 看得见"中间那段线路要有读数**——这次是"查漂移"那把闸顺手当"查有没有读者"的尺用的。
+
+**仪器课入册（本批七颗，全有读数）**：① 块注释里写 `'**/*.v'` ⇒ 那颗 `*/` 把注释关掉，tsc 交回一串
+TS1109/TS1127"未终止的字符串"——**引用禁项的字面串要放到行注释里**（同族第三犯，这次是 TS 语法期就炸，比静默改语义便宜）；
+② 禁项尺抓到**我自己刚写的注释**（漂移闸⑯ 用 `not.toMatch(/findFiles\(/)` 扫整档，红在我那句"旧形状是 findFiles…"上）
+⇒ 同一颗尺要么先抹注释，要么把那条禁项交给**已经在抹注释的那一颗**（本批交给 `projectScan.test.ts`，⛔ 两处各写一遍）；
+③ **判红谓词按输出格式写**：`test result: FAILED. (\d+) failed` 抓不到 cargo 的真形（`17 passed; 1 failed`，颗数在第二个数位），
+vitest 汇总行带 ANSI 色码 ⇒ 六臂里五臂被记成 `BENCH-BROKEN`——**"rc≠0 而红名 0 颗"要先怀疑台架**；
+④ win 上 `subprocess.run(list, shell=True)` 只认第一颗 token ⇒ 参数全丢；改 `pnpm.cmd` + `shell=False`；
+⑤ 我把台架的错归责成产品一次：新证人第一跑用 `surface:'mcp'` 打 `host.listDocs`（那颗在契约名册上只开 `rpc` 面），
+红的是我的 caller，⛔ 是产品——**读数出来之前别写"失败原因"**（这条本仓已入册，我又犯一次）；
+⑥ 变异臂的 needle 要**现读现抄**：M5 那条我凭记忆写的 old/new 一模一样（改坏＝没改），靠 `mutate()` 里
+"needle 必须恰好出现 1 次"那颗守卫才没变成静默空跑；
+⑦ **台架的打印⛔ 走 CJK**（GBK 控制台把臂名打成火星文，正本只能看 `report.json`）——屏上只留 ASCII，读数进 UTF-8 档。
+
+**仍未闭的两半颗（入 §4 新行 #27/#28）**：
+`extension/src/projectStore.ts:48` 的 `shouldSkipDir`（只跳 `node_modules`＋点开头）是**第三套跳过规则**，
+它喂的是文件树／绑定面板／`siblingsOf`／`listProject`·`listSandbox` 那一路 ⇒ §4#23 的"部件候选两壳分岔"还在，
+且本批之后多了一条**同壳内**分岔（模块树跳 `dist/`，文件树不跳）；另一颗＝列表帽真咬下去时⛔ 上屏说"只列了前 N 颗"。
+**接手者下一刀**＝把 `shouldSkipDir` 接到 `isExcludedDirName` 那一颗主人上，先与他确认"文件树里还想不想看见 `dist/`"
+（那是 UI 取舍，⛔ 纯技术裁量）。
 
 

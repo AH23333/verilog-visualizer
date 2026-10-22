@@ -7,6 +7,58 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R171：同一棵工程终于只有一份清单（`shared/projectScan`＋夹具成对判＋漂移闸⑯）（2026-10-22，同夜续段）
+
+> 收任务 #86（§4#23 的那半颗）。形状＝**两颗壳吃两份遍历规则**：VS Code 那半颗把"哪些文件算数"整个交给
+> `workspace.findFiles('**/*.v','**/node_modules/**')`（排除集只有 `node_modules`，深度/帽/顺序都由宿主决定，
+> 还吃用户自己的 `files.exclude`），桌面那半颗吃 Rust `scan_by_exts`（跳 `.*`/`node_modules`/`dist`/`target`，深度 9，
+> 截 200，字节序）。而模块树/层次树/编译闭包的数据源就是那一串 ⇒ `dist/` 里那份生成的 `.v` 在 VS Code 里被当源码列出来、
+> 在桌面壳里查无此件——"两壳同一份清单"这句话此前⛔ 有任何一把尺量过。
+
+### Added
+- `shared/projectScan.ts`＝盘点判据的**唯一主人**（`SCAN_EXCLUDE_DIRS`/`SCAN_DEPTH`/`SCAN_CAP` +
+  `isExcludedDirName`/`scanAcceptRel`/`sortRels`/`capRels`/`compareUtf8Bytes`）。排序口径钉成 **UTF-8 字节序**
+  （＝Rust `String::sort`；`localeCompare` 会按语言环境折大小写，两壳在同一份工程里给出两份顺序）。
+- `shared/scanFixtures.json`＝成对判据正本（accept 14・order 2・tree 4 案），由 vitest（`tests/unit/projectScan.test.ts`）
+  与 `cargo test`（`scan_rules_have_one_owner_across_shells`，tree 族铺真盘再走）**各读同一份文件**。
+- 漂移闸 **⑯**：三颗旋钮按**解析出来的值**比（⛔ 拿"两边都含某个字符串"当相等）＋两颗消费者都点名同一份夹具＋
+  Rust 侧禁项（就地手写排除集／帽用字面量）。
+
+### Changed
+- `extension/src/verilogDomain.ts`：`findByExts`/`findFiles` 整条删除，改自己走树（`walkProjectRels`）；
+  走树只吃第一颗工作区文件夹（旧形状 `findFiles` 扫**全部**根，第二棵根的名字会以绝对名混进清单，而桌面壳只有一棵 `project_dir`）。
+  `findVerilogUris`/`findSandboxUris` 交回**全量·排序后**的清单。
+- `extension/src/dispatch.ts`：`listDocs`/`listSources` 改吃 `walkProjectRels` ＋ `capRels`（列表帽）。
+- `src-tauri/src/protocol.rs`：`scan_by_exts` → `scan_rels`（全量·排序）+ `capped`（列表层截 200），
+  跳过判定改吃 `scan_accept_rel`＝TS 那头的镜像；`scan_in` 里那三行手写 `!=` 与 `ends_with(".v")` 一并摘掉。
+- ⚠ **帽的位置是本批改掉的一颗自家回归**：照搬"遍历途中截 200"会让 VS Code 的模块树在 >200 颗源码的工程里
+  **静默少一截**（旧形状没帽），而屏幕上不会有一句"只列了前 200 颗"。现在走树交全量，帽只咬首页那张卡。
+- `tests/unit/vscodeApiStub.ts`：内存盘的键改成**只折盘符**（旧形状整串 `toLowerCase()` ⇒ `readDirectory` 交出
+  `A.v`→`a.v` 这种被抹平的名字，tree 族第一跑就是被它骗红的）。真宿主 `Uri.file` 只归盘符、`readDirectory` 回盘上原名。
+  ⚠ 这一改⛔ 动产品，且全量 402 颗一颗没被它弄红。
+
+### Test
+- `tests/unit/projectScan.test.ts` 新档 9 格：夹具三族・`localeCompare` 反件・"倒着铺 ⇒ 同一份清单"・
+  三颗目录×150 跨帽那格（走树 450 全量／列表 200 且批次＝排序后前 200）・第二颗工作区根⛔ 混进・产品路径⛔ 再叫 `findFiles`。
+- `extensionHost.test.ts` ＋1 格（206→**207**）：走**真 RPC 通道**打 `listDocs`/`listSources`，夹具取真实规模
+  （多层＋中文目录＋`.sv`/`.vh`＋`dist`/`node_modules`/点目录诱饵＋深度边界两颗）。
+  ⚠ 这两颗在契约名册上只开 `rpc` 面——第一跑我用 mcp caller 打，红的是台架的 caller⛔ 是产品（读数出来前别写"失败原因"）。
+- `cargo test` 17→**18**；`pnpm test` **402/402（18 档）** · `pnpm ext:check` **rc=0** ·
+  `node .tmpbuild/r171-bench.py` **M0 正件＋M1~M7／arms=8 BAD=0** · `pnpm test:real` **14 步全绿 rc=0**
+  （真宿主在播了 `dist/gen.v`＋`部件/alu.v` 的工程里交出 `["top.v","部件/alu.v"]`）。
+
+### Fixed（R171b：顺带抓到"契约 description 没有读者"，并更正 R170 的一句假陈述）
+- 现读三处渲染点（`toolsDomain.ts:775` 的 `sys.listTools`、`:880` 的 `describeTool` card、`apiDoc.ts:44`）**一律读
+  registry 那颗 `tool.description`**，而 `registerRpcTools` 写的是 `description: meta.title` ⇒ 往契约 `description`
+  里写的说明**一位读者都没有**（契约那颗只出现在审批文案里，而 read/none 的工具永不审批）。
+  ⚠ **更正**：R170 的 CHANGELOG/账本写"契约那句经 `sys.describeTool` 直达 agent，是它唯一的说明书"——这句按源码⛔ 成立。
+  本批的行为级证据：先只改契约那两条 description，`pnpm api:doc` 报**零漂移**、`docs/API_REFERENCE.md` 一字未动＝没人读；
+  把 description 接到契约那颗之后，同一把闸当场漂移并重新生成 **12 行**（12 进 12 出）＝这句话从此真的上文档、也上 `sys.listTools`。
+- 随包必陪的一档：`extension/src/i18n.en.ts` 补 12 条英文（i18n 完备性闸 first-run 就红，报出缺哪 12 颗）。
+  证人＝`extensionHost.test.ts` 新增一格（207→**208**）：`sys.listTools` 交回的 `host.*` description 与契约档**逐颗相等**＋
+  ⛔ 等于标题＋颗数门槛（≥9 颗登记、≥8 颗有契约说明），`describeTool` 那张卡同一把尺；台架 **M8** 把它退回标题当场红。
+
+---
 ## [未发布 Unreleased] — R170：agent 那一发不再在用户脸上弹对话框（`saveExportFile` 按调用方分岔）（2026-10-22，同夜续段）
 
 > 收任务 #87（R166 深查登记的第④颗）。这颗的形状与前面几批不同：**不是回值缺、不是话没上屏，而是"谁在问"这件事根本没传进实现体**。
@@ -24,6 +76,8 @@
   ⚠ 安全性现读：审批豁免 `isOwnUi` 还要同时满足 `surface==='ui'`（`toolRegistry.ts:168`），
   全仓 `interactive` 的读者只有那两处豁免判断与诊断回显 ⇒ 翻这一颗⛔ 放开任何审批（改完 206/206 逐颗同绿也是这一维的旁证）。
 - 契约 `host.saveExportFile.description` 重写为两条下落（这颗描述经 `sys.describeTool` 直达 agent，是它唯一的说明书）。
+  ⚠ **R171b 更正**：后半句当时⛔ 成立——三处渲染点读的都是 registry 那颗 description，而 `host.*` 的 registry 描述＝标题，
+  所以那句"两条下落"在 R170 那一跑**没有任何读者**（现读证据：只改契约 ⇒ `api:doc` 零漂移）。R171b 已接上并补齐 12 条英文。
 
 ### Test
 - `extensionHost.test.ts` ＋2 格（204→**206**）：
