@@ -625,6 +625,8 @@ HEAD `eb698fd`（代码腿）＋本批（文档腿）。⛔ 跑全量 75 格—�
 现在 caller 一路传到实现体：**交互＝弹对话框（照旧）／非交互＝消毒→工程根→`(n)` 让位→回落点名**（与桌面壳同形）。
 顺带把 `dispatch()` 那句假账（webview 也标 `interactive:false`）改对——现读证明这一改⛔ 动到审批豁免（`isOwnUi` 还要 `surface==='ui'`）。
 
+**三束落袋**：实现 `ff0de44` · 闸门 `23ca94d` · 文档腿＝本条所在那一束（分支 `agent`；⛔ push＝未获明令，ahead 以 `git rev-list --count origin/agent..HEAD` 现读为准，⛔ 在账本里自指那颗数）。
+
 **读数（逐颗带命令原文）**：`pnpm test` **391/391（17 档）** · `pnpm ext:check` **rc=0** · `pnpm build` **rc=0** ·
 `node .tmpbuild/bench_r170.cjs` **C0 起跑件（206 passed）＋M1~M4 BAD=0** · **`pnpm test:real` 14 步全绿 rc=0**（本轮修完三颗死锚点之后）。
 
