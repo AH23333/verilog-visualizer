@@ -1,0 +1,270 @@
+// R173②：契约 `returns`（成功回值形状）的三颗证人。
+// 这颗字段是人写的（写时逐颗读过 handler 的 return 现场），所以它的风险⛔"缺不缺"，而是**漂**：
+// 一句过期的形状比没有形状更坏——调用方会照着它写代码。于是三把尺对着三个方向：
+//   ① 完备＋可解析：52 颗全要有，且每一串都解析得动（解析不动＝那格⛔ 有尺，当场点名）。
+//   ② 同名异型：顶层键名在两颗工具里归成不同族＝调用方顺着两条线写代码必错其一（现读名单见下）。
+//   ③ 真回包对账：假宿主里**真打一枪**，把回包的顶层键名集与声明对（声明里没的⛔ 许多出来，
+//      声明里必带的⛔ 许缺席）。这一颗才是"⛔ 第二份谎"的闸门：handler 改形状而忘了改契约＝当场红。
+// ③ 的射程（⛔ 读成"回值全形验过"）：只比顶层键名＋声明成字面串的枚举；嵌套体内部⛔ 在这一档
+//   （要验那一层得逐层摆夹具），写面与要活画布的格子走 ③ 的排除名单（名单必与在册颗数对账，
+//   ⛔ 让某颗工具既⛔ 被测也⛔ 在名单上＝悄悄掉出射程）。
+// @vitest-environment node
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import {
+  splitBranches, parseBranch, keySets, familyOf, familyOfValue, enumLiterals,
+} from '../../shared/returnsShape';
+
+const ROOT = path.resolve(__dirname, '..', '..');
+type Stub = typeof import('./vscodeApiStub');
+
+let vscode: Stub;
+beforeEach(async () => {
+  vi.resetModules();
+  vscode = await import('vscode') as unknown as Stub;
+  vscode.resetMachine();
+});
+
+const contract = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/api/vv-api.defaults.json'), 'utf8')) as
+  { tools: Record<string, { returns?: string }> };
+const IDS = Object.keys(contract.tools);
+
+describe('① 契约 returns：52 颗全要有，且每一串解析得动', () => {
+  it('颗数闸（⛔ 让"读不到字段"被读成"没有字段要查"）', () => {
+    expect(IDS.length).toBeGreaterThanOrEqual(50);              // 真身现读 52；掉一半＝取数那侧坏了
+    const missing = IDS.filter((id) => typeof contract.tools[id].returns !== 'string' || !contract.tools[id].returns!.trim());
+    expect(missing, `缺 returns 的工具：${missing.join(', ')}`).toEqual([]);
+  });
+
+  it('每一串每个分支都解析得动（解析不动＝那格没有尺）', () => {
+    const bad: string[] = [];
+    const branchCount: Record<string, number> = {};
+    for (const id of IDS) {
+      const brs = splitBranches(contract.tools[id].returns!);
+      branchCount[id] = brs.length;
+      if (!brs.length) { bad.push(`${id}（切出 0 个分支）`); continue; }
+      for (const b of brs) {
+        const p = parseBranch(b);
+        if (!p) bad.push(`${id}（分支认不动：${b.slice(0, 60)}…）`);
+        else if (p.bare === null && !p.keys.length) bad.push(`${id}（分支有串而 0 颗键：${b.slice(0, 60)}…）`);
+      }
+    }
+    expect(bad, `解析不动的声明：${bad.join(' | ')}`).toEqual([]);
+    // 分支数也要有读数：现读全表只有两颗用 ` | ` 分下落（res.parseFile 3 格・compile.hierarchy 2 格），
+    // 门槛钉 ≥2 且点这两颗的名——若那把尺聋了（全表只剩 1 个分支）这里必响，⛔ 靠 ②③ 兜。
+    const multi = Object.entries(branchCount).filter(([, n]) => n > 1).map(([id]) => id).sort();
+    expect(multi.length).toBeGreaterThanOrEqual(2);
+    expect(multi).toEqual(expect.arrayContaining(['compile.hierarchy', 'res.parseFile']));
+  });
+
+  it('语法纪律：` | `＝分支、`|`＝类型联合（串里出现"裸 | 紧贴键名"＝写错了一栏的意思）', () => {
+    const offenders = IDS.filter((id) => /\+\s|\|\s*\+?\s*\|/.test(contract.tools[id].returns!));
+    expect(offenders, `语法可疑（连写竖线／+ 后带空格）：${offenders.join(', ')}`).toEqual([]);
+  });
+});
+
+describe('② 同名异型对账（一颗顶层键名在多颗工具里归成不同族）', () => {
+  // 现读名单＝这三颗是**已知历史形状**，各自的原因写在旁边；⛔ 新增同名异型＝这里必响。
+  // ⚠ 这一格是"钉死现况＋拒绝劣化"，⛔ 是"统一形状"的通行证：统一＝改回包＝破调用方，本轮⛔ 做。
+  const KNOWN = ['files', 'hits', 'written'];
+
+  const famsOfKey = () => {
+    const map: Record<string, Record<string, string[]>> = {};
+    for (const id of IDS) {
+      for (const b of splitBranches(contract.tools[id].returns!)) {
+        const p = parseBranch(b);
+        if (!p || p.bare !== null) continue;
+        for (const k of p.keys) {
+          const f = familyOf(k.type);
+          if (f === 'other') continue;                       // 认不出＝未判定，⛔ 拿它下结论
+          (map[k.name] ??= {})[f] = [...(map[k.name]?.[f] ?? []), id];
+        }
+      }
+    }
+    return map;
+  };
+
+  it('碰撞名单逐颗等于 KNOWN（多一颗＝新同名异型，少一颗＝现况已修好要销账）', () => {
+    const map = famsOfKey();
+    const collide = Object.entries(map).filter(([, f]) => Object.keys(f).length > 1).map(([k]) => k).sort();
+    expect(collide, `同名异型：${collide.join('/')}；明细 ${collide.map((k) => `${k}＝${Object.entries(map[k]).map(([f, ids]) => `${f}:${ids.join(',')}`).join(' ')}`).join(' ; ')}`)
+      .toEqual([...KNOWN].sort());
+  });
+
+  it('KNOWN 里每一颗现在**确实**还异型（⛔ 让过期名单把闸养瞎）', () => {
+    const map = famsOfKey();
+    expect(KNOWN.filter((k) => Object.keys(map[k] ?? {}).length < 2)).toEqual([]);
+  });
+});
+
+describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () => {
+  const ctx = (mode: number) => ({
+    subscriptions: [] as any[],
+    extensionUri: vscode.Uri.file('D:/vv-studio/vscode/extensions/verilog-visualizer'),
+    globalStorageUri: vscode.Uri.file('C:/Users/x/AppData/Roaming/VV/User/globalStorage/local.verilog-visualizer-vscode'),
+    extensionMode: mode,
+  });
+
+  async function bootSeeded() {
+    process.env.VV_MCP = 'off';
+    const ext = await import('../../extension/src/extension');
+    const { __resetAuditForTest } = await import('../../extension/src/apiAudit');
+    __resetAuditForTest();
+    vscode.resetMachine({
+      appRoot: 'D:/vv-studio/vscode',
+      workspaceFolders: [{ uri: vscode.Uri.file('D:/p'), name: 'p', index: 0 }],
+    });
+    vscode.seedText('D:/p/top.v', 'module top; adder a1(); endmodule\n');
+    vscode.seedText('D:/p/adder.v', 'module adder; endmodule\n');
+    vscode.seedText('D:/p/demo/x.djs', '{"cells":[]}');
+    vscode.seedText('D:/p/.verilogviz.json', JSON.stringify({ circuits: ['demo/x.djs'], bindings: { 'top.v::a1': 'adder.v' } }));
+    ext.activate(ctx(1) as any);
+    await new Promise((r) => setTimeout(r, 0));
+    return ext;
+  }
+
+  /** 只读、零 UI 依赖的格子（写面与需要活画布的格子在下面的排除名单里逐颗记名）。 */
+  const CALLS: Array<[string, Record<string, unknown>]> = [
+    ['sys.ping', {}], ['sys.getStatus', {}], ['sys.listTools', {}], ['sys.selfCheck', {}],
+    ['sys.readAudit', {}], ['sys.ctxSnapshot', {}], ['sys.describeTool', { tool: 'host.listSources' }],
+    ['host.listDocs', {}], ['host.listSources', {}], ['host.getAllBindings', {}], ['host.getConfig', {}],
+    ['host.readSource', { path: 'top.v' }],
+    ['bindings.get', {}], ['bindings.audit', { doc: 'top.v' }],
+    ['bindings.explain', { doc: 'top.v', instance: 'a1' }],
+    ['circuits.list', {}],
+    ['compile.auditBindings', { doc: 'top.v' }], ['compile.hierarchy', { entry: 'top.v' }],
+    ['compile.closure', { uri: 'D:/p/top.v' }],
+    ['project.doctor', {}],
+    ['res.listProject', {}], ['res.listSandbox', {}], ['res.readBindingTables', {}],
+    ['res.parseFile', { path: 'top.v' }], ['res.readProjectFile', { path: 'top.v' }],
+    ['fs.copyPath', { uri: 'D:/p/top.v' }],
+  ];
+
+  /** ⛔ 被测的格子——每颗都要说得出为什么（名单＋测到的名单必须覆盖全表，见下面那颗对账格）。 */
+  const EXCLUDED: Record<string, string> = {
+    'host.appendOutput': '写 OutputChannel，回 null——真打一枪只多一条桩上噪声，形状由 ① 钉',
+    'host.publishProblems': '写 DiagnosticCollection，回 null（同上）',
+    'host.jumpToSource': '回 null，但要真编辑器窗口才有意意义（桩里 openTextDocument 那一跳归真机）',
+    'host.saveExportFile': '写面（落盘）＋交互式分支归 R167d 那批格子',
+    'host.setDocBindings': '写面（落表）',
+    'host.copyToSandbox': '写面（落盘 .djs）',
+    'host.importLegacyData': '写面（迁移落盘）',
+    'host.newDoc': '写面（建新档）',
+    'host.openDoc': '要活画布宿主（doc 通道归 _dochost 那批格子）',
+    'host.agentConfig': '写面（落 agent 配置）＋信任区拒单那一档另测',
+    'host.agentRun': '回 accepted 但把 agent 真跑起来（fire-and-forget），⛔ 在台架里跑',
+    'bindings.set': '写面（落表）',
+    'bindings.complete': '写面（批量落表）',
+    'bindings.materialize': '写面（固化进表）',
+    'circuits.toggle': '写面（改角色）',
+    'compile.compileAndShow': '要推面板＋跑 yosys-wasm，归 run-all 闸门那批',
+    'compile.completeBindings': '写面（批量落表）',
+    'fs.rename': '写面', 'fs.move': '写面', 'fs.delete': '写面',
+    'fs.duplicateFile': '写面（R168 落点名已单独钉）', 'fs.duplicateFolder': '写面（同上）',
+    'fs.import': '写面（复制入库）', 'fs.createFile': '写面', 'fs.createFolder': '写面',
+    'fs.revealInOS': '回 ok:true 但要真 OS 命令（归真机点验）',
+  };
+
+  it('测到的＋排除的＝在册全部（⛔ 让一颗工具既⛔ 被测也⛔ 在名单上＝悄悄掉出射程）', () => {
+    const tested = CALLS.map(([id]) => id);
+    const out = tested.filter((id) => !contract.tools[id]).map((id) => `名单里这颗契约没有:${id}`);
+    const dup = tested.filter((id, i) => tested.indexOf(id) !== i).map((id) => `重复测:${id}`);
+    const uncovered = IDS.filter((id) => !tested.includes(id) && !EXCLUDED[id]).map((id) => `既没测也没登记:${id}`);
+    const ghost = Object.keys(EXCLUDED).filter((id) => !contract.tools[id]).map((id) => `排除名单里的幽灵:${id}`);
+    expect([...out, ...dup, ...uncovered, ...ghost], [...out, ...dup, ...uncovered, ...ghost].join(' | ')).toEqual([]);
+    expect(tested.length).toBeGreaterThanOrEqual(20);           // 颗数读数：⛔ 让 CALLS 被删空还全绿
+  });
+
+  /** ⚠ 每一颗按**它自己开着的端点**打（R171 那颗教训第二次踩：`host.*` 只在 rpc 面，我拿 CALLER_UI 打＝
+   *  五颗被 SURFACE_DENIED，红的⛔ 是产品而是我的 caller）。subject 一律 'ui'＝档案闸不在这一跑的射程（grants 缺席＝放行）。 */
+  const callerFor = (id: string) => {
+    const s = ((contract.tools[id] as unknown as { surfaces?: string[] }).surfaces) ?? [];
+    const surface = s.includes('ui') ? 'ui' : s.includes('rpc') ? 'rpc' : 'mcp';
+    return { surface: surface as 'ui' | 'rpc' | 'mcp', subject: 'ui', interactive: true };
+  };
+
+  it('每一枪的真回包必须落进声明的某一格（键名集＋枚举字面串）', async () => {
+    await bootSeeded();
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const fails: string[] = [];
+    const done: string[] = [];
+    for (const [id, args] of CALLS) {
+      const declared = contract.tools[id].returns!;
+      let result: unknown;
+      try {
+        result = await executeTool(ctx(1) as never, callerFor(id), id, args);
+      } catch (e) {
+        fails.push(`${id} 这一枪没打成：${(e as Error).message.slice(0, 120)}`);
+        continue;
+      }
+      const branches = splitBranches(declared).map(parseBranch);
+      if (branches.some((b) => !b)) { fails.push(`${id} 声明解析不动`); continue; }
+      const ok = branches.some((b) => {
+        const brr = b!;
+        if (brr.bare !== null) {
+          const want = familyOf(brr.bare);
+          const got = familyOfValue(result);
+          return want === 'other' || want === got;
+        }
+        if (result === null || result === undefined || typeof result !== 'object' || Array.isArray(result)) return false;
+        const actual = Object.keys(result as object);
+        const { all, required } = keySets(brr);
+        if (!actual.every((k) => all.has(k))) return false;
+        if (![...required].every((k) => actual.includes(k))) return false;
+        return brr.keys.every((k) => {
+          const lits = enumLiterals(k.type);
+          if (!lits) return true;
+          const v = (result as Record<string, unknown>)[k.name];
+          return v === undefined || lits.includes(String(v));
+        });
+      });
+      if (!ok) {
+        const actual = result && typeof result === 'object' && !Array.isArray(result)
+          ? Object.keys(result as object).sort().join(',')
+          : `${Array.isArray(result) ? 'array' : typeof result}`;
+        fails.push(`${id} 真回包落不进声明：实际顶层键[${actual}] ↔ 声明 ${declared.slice(0, 110)}`);
+      } else { done.push(id); }
+    }
+    expect(fails, fails.join('\n')).toEqual([]);
+    expect(done.length).toBe(CALLS.length);
+  });
+});
+
+describe('④ 读者：契约那栏真有人念（R171b 的教训——写进账⛔ 等于有读者）', () => {
+  it('sys.listTools 的行里与 sys.describeTool 的契约卡里都带 returns；API_REFERENCE 每颗都印回值段', async () => {
+    process.env.VV_MCP = 'off';
+    vscode.resetMachine({ appRoot: 'D:/vv-studio/vscode', workspaceFolders: [{ uri: vscode.Uri.file('D:/p'), name: 'p', index: 0 }] });
+    const ext = await import('../../extension/src/extension');
+    ext.activate({
+      subscriptions: [] as any[],
+      extensionUri: vscode.Uri.file('D:/vv-studio/vscode/extensions/verilog-visualizer'),
+      globalStorageUri: vscode.Uri.file('C:/Users/x/AppData/Roaming/VV/User/globalStorage/local.verilog-visualizer-vscode'),
+      extensionMode: 1,
+    } as any);
+    await new Promise((r) => setTimeout(r, 0));
+    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const ctx = {
+      subscriptions: [] as any[],
+      extensionUri: vscode.Uri.file('D:/vv-studio/vscode/extensions/verilog-visualizer'),
+      globalStorageUri: vscode.Uri.file('C:/Users/x/AppData/Roaming/VV/User/globalStorage/local.verilog-visualizer-vscode'),
+      extensionMode: 1,
+    };
+    const list: any = await executeTool(ctx as never, CALLER_UI, 'sys.listTools', {});
+    const rowsWithout = (list.tools as any[]).filter((r) => typeof r.returns !== 'string' || !r.returns).map((r) => r.id);
+    expect(list.tools.length).toBeGreaterThan(30);
+    expect(rowsWithout, `listTools 行里缺 returns：${rowsWithout.join(',')}`).toEqual([]);
+    const card: any = await executeTool(ctx as never, CALLER_UI, 'sys.describeTool', { tool: 'host.listSources' });
+    expect(card.contract.returns).toContain('sources:string[]');
+
+    const { renderApiReference } = await import('../../extension/src/apiDoc');
+    const doc = renderApiReference();
+    // 只数**那一栏的标签行**（行首 `成功回值（` ），⛔ 数裸词——卷首那句说明里也提到这颗词，
+    // 第一跑就被它顶成 53（名册 483「禁项尺的说明正文⛔ 能引用那颗禁项」的同一族）。
+    const perTool = (doc.match(/^成功回值（`returns`/gm) ?? []).length;
+    expect(perTool).toBe(IDS.length);
+    // 那一栏的正文形＝```ts 里那颗声明串本体（⛔ 带反引号包裹——我第一版拿 `...` 当针，红了才发现生成物是围栏不是行内码）。
+    expect(doc).toContain('sources:string[], total:number, truncated:boolean');
+    expect((doc.match(/```ts/g) ?? []).length).toBe(IDS.length);
+  });
+});

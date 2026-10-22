@@ -537,7 +537,7 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(okCfg.ok).toBe(true);                                    // 没被动过的工具照常用
   });
 
-  it('协议⑤工程覆盖臂②：固有属性（perm/ref/sideEffects）越权＝整份拒并 warn，默认账一颗不动', async () => {
+  it('协议⑤工程覆盖臂②：固有属性（现读四颗 perm/ref/sideEffects/returns）越权＝整份拒并 warn，默认账一颗不动', async () => {
     await boot({ folders: ['D:/w'], seed: {
       'D:/w/.vv/api.json': JSON.stringify({ tools: { 'host.getConfig': { perm: 'file-write' } } }),
     } });
@@ -548,6 +548,19 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     // 越权文件里的其他合法条目也随整份拒绝作废（不做半采纳——两张皮比全拒更难查）
     const other = await rpc(vscode.state.panels[0], 'copyToSandbox', { files: [{ name: 'a', content: '{}' }] });
     expect(other.ok).toBe(true);                                    // copyToSandbox 未被越权文件合法裁剪 ⇒ 默认面保留
+  });
+
+  it('协议⑤工程覆盖臂②b（R173②）：`returns` 同进固有属性——工程档改写"这颗交回什么"＝整份拒并点名那颗', async () => {
+    await boot({ folders: ['D:/w2'], seed: {
+      // 一句"越权＋一句合法收窄"混在同一颗条目里：判的就是"⛔ 半采纳"（整份拒才只有一张皮）
+      'D:/w2/.vv/api.json': JSON.stringify({ tools: { 'host.listDocs': { returns: 'docs:string[]', surfaces: ['rpc'] } } }),
+    } });
+    await needPanel();
+    const warn = vscode.state.warnMessages.find((m: string) => m.includes('固有属性'));
+    expect(warn, '工程层写了 returns 而运行期⛔ 响亮拒绝（静默忽略＝用户以为改写成功了）').toContain('returns');
+    const r = await rpc(vscode.state.panels[0], 'listDocs', {});
+    expect(r.ok).toBe(true);                                    // 沿用默认账：listDocs 的 rpc 面照开
+    expect(r.data.docs).toBeInstanceOf(Array);                  // 回的还是那颗结构（total/truncated 由 ⑯ 那把尺钉）
   });
 
   it('协议⑤工程覆盖臂③：合法关门 surfacesGlobal.rpc=false＝整条 RPC 面 DENIED；且只能关不能开', async () => {
