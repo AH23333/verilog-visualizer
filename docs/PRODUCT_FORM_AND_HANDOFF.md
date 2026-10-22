@@ -190,7 +190,7 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | 7 | agent 改动 → 画布刷新 | 未接；agent 经 OS 直接改文件，画布不自动重渲染 | 宿主文件监听 → 推 `push` 让画布重读（可选增强） |
 | 8 | 真实 aider / claude 后端 | 仅 mock 实测过；**claude 现默认可用自家 MCP 桥（＝只在 VS Code 壳成立；桌面壳那根桥按构造连不上，见 §4#14）**（`--mcp-config` 指向随扩展分发的 mcp-server；VV_DISABLE_MCP=1 可摘桥对比，server 不在场自动回退无桥——回退时现在会把真话发到面板，⛔ 只写 console）。aider 仍是裸 CLI 直改文件（无 MCP 客户端可接）。双壳两侧同源实现只覆盖 **spawn/NDJSON 那一半**，⛔ 覆盖闸与账（§4#14）。⚠ 射程现读：桥面暴露的是 `surfaces∋mcp` 那 **37 颗**（契约总数 50，`pnpm api:doc` 现读）——上一版写"47 颗"是把**注册表总数**当成**桥的射程**。 | 端到端验证需装好 claude 并配 Key |
 | 13 | ✅（R188 半颗已收，剩真机双向验挂在 §6 第 10 条）**claude 那一路的"有闸有账"目前⛔ 成立**（R162 深度检查发现） | 两颗壳都拿 `--permission-mode bypassPermissions` 起 claude（`extension/src/agentRuntime.ts:77`、`src-tauri/src/agent.rs:152`），且**没有** `--allowedTools`/`--disallowedTools` ⇒ claude 的**原生 Write/Edit/Bash 全开**：它可以绕开 MCP 桥直接改盘上任一文件，而那条路**不进闸、不进账**。所以 §4#8 与 R161 束 C 的说法"claude 面对的是有闸有账的工具，⛔ 裸改工程文件"**当下是被高估的安全声明**（信任闸管"跑不跑"，管不到"跑起来之后能碰什么"）。 | 修法＝给 claude 收窄工具面（`--allowedTools 'mcp__verilog-visualizer__*'` 一类），把"唯一写路径＝统一调用层"变成真约束；⚠ 本轮⛔ 盲改：这台机 `claude` 未安装，旗标拼错会**静默把 agent 面变成全禁或全放**，须在有 claude 的机器上先 `--help` 认旗标、再拿一条"让它改一个文件"的 prompt 双向验（原生 Write 应被拒、桥内工具应进 `.vv/audit/`）。修完补漂移闸⑪（两壳 claude 旗标向量等式；R164 起⑨⑩已被桌面编译通路两颗占用）。 **✅ R188（本批）**＝默认档改成 `default`（官方 docs 现读：`-p` 无头里没人能答允的调用一律被拒），且 `agentPosture()` 一处于有闸就交 `--disallowedTools Edit MultiEdit Write NotebookEdit Bash`——**一颗一个 token**（现读 cli-reference 的用法行 `--disallowedTools "Edit" "*"`；拼成逗号一坨＝那是一颗⛔ 命中的名字＝看起来收窄了而⛔ 收窄，fail-open）。放开只剩显式 `permissionMode:"bypassPermissions"` 一条路，且那一轮①屏幕上喊出来②账上落一行 `agent.posture`（`backend/mode/gated/nativeTools`）；屏幕上那句与账上那行**由同一颗 `agentPosture()` 算**（⛔ 两处各算一次＝两句话对不上）。名单外的拼错回落 `default` 并把用户写的原文照实说出来（默默收下拼错＝那道闸其实不存在；把它变成"整轮起不来"又是更坏的形状）。Rust 侧同一份两份名单＋那句按姿态现算（漂移闸⑪那一族改钉 `posture_line` 派生＋一颗反件：Rust⛔ 再硬编 `"bypassPermissions".to_string()`）。证人＝`agentMcp.test.ts` R188 六格（两壳＋RPC 名册三份名单逐颗相等、argv token 形状、aider/mock 如实）＋`extensionHost.test.ts` 自检·R188（假宿主真调用，两种姿态各落一行）＋台架 **M27–M30** 四臂。⚠ **本批没量到的那一半**＝本机 `claude` ⛔ 安装（现读 `claude: command not found`）：旗标拼法已按官方文档逐字核对，但**真实 CLI 会不会照这些名字拒工具**得在一台装了 claude 的机器上双向验（让它改一个文件：原生 Write 应被拒、桥内那颗应进 `.vv/audit/`）＝§6 第 10 条，登记 UNVERIFIED，⛔ 进发布说明。 |
-| 14 | ⚠ **桌面壳的 agent 面按构造就没有"闸与账"这条路**（R162 深度检查发现；**R163-A 第一刀**落了 Rpc/Doc 支路的闸与账；**R163-B 第二刀桥已起**——`src-tauri/src/mcpserver.rs` 真命名管道＋只读注册表三颗＋subject=agent 上账，claude 在桌面壳面对的是活服务；**仍欠半颗**：桥上写面（HITL 上屏那刀，零写面钉在册）＋claude 真机点验（§6 第 10 条，本机⛔ 装）。与 #13 是两颗——#13 讲权限旗标，这颗讲通道在不在） | 桥的传输层是**扩展宿主起的命名管道**：`net.createServer` 只出现在 `extension/src/mcpBridge.ts:107`，管道名 `\\\\.\\pipe\\vv-mcp-<工程哈希>`；而 `src-tauri/src/*.rs` 里 grep `pipe`（除去 `Stdio::piped`）**零命中**（现读）。⇒ 桌面壳 `agentRun backend=claude` 时 `mcp-server.cjs` 一起来就连不上并退出（它自己那句"该工程没在基座里开"），claude 带着 `--strict-mcp-config` 面对的是一份**死掉的 server**＝只剩原生工具，再叠 #13 的 `bypassPermissions` ⇒ 桌面壳里的 agent 改动**不进步骤闸、不落 `.vv/audit/`**。R161 束 C 那句"双壳两侧同源实现"只覆盖 spawn/NDJSON 那半边，⛔ 覆盖到闸与账。 | 三条路（择一后再动码）：A＝桌面壳自带 Rust 侧工具服务（自己实现 required-args/surfaces 检查＋同形状 JSONL 账，MCP server 用 Rust 起，⛔ 依赖 Node）；B＝桌面壳明确把 agent 面标成"裸 CLI·无账"并上屏（真话优先，⛔ 留假安全）；C＝桌面壳先禁 claude 后端只留 mock，等 A 落地再开。本轮判断＝**先 B 后 A**（B 一小时级、当场摘掉假安全；A 是产品正解，要先设计 Rust 侧闸与账的形状）。修完补一颗漂移闸：⛔ 再让文档说"两壳同源安全"，除非闸与账两侧都有实体实现。 |
+| 14 | ✅ **桌面壳的 agent 面"闸与账"这条路已通**（R162 深度检查发现；**R163-A** Rpc/Doc 支路的闸与账；**R163-B** 桥起（真命名管道＋subject=agent 上账）；**R163-C** 桥上写面＋HITL 上屏审批——注册表 8 颗（读 5 写 3 审批颗逐名钉⊆扩展壳四名单），人不在场 540s 超时＝拒（fail-closed），两壳写面同册对账由 tauriMirror 第六把尺兑现。⚠ 剩半颗：claude 真机点验（§6 第 10 条，本机⛔ 装——emit 接线与审批链的真机形状归那台机器）。与 #13 是两颗——#13 讲权限旗标，这颗讲通道在不在） | 桥的传输层是**扩展宿主起的命名管道**：`net.createServer` 只出现在 `extension/src/mcpBridge.ts:107`，管道名 `\\\\.\\pipe\\vv-mcp-<工程哈希>`；而 `src-tauri/src/*.rs` 里 grep `pipe`（除去 `Stdio::piped`）**零命中**（现读）。⇒ 桌面壳 `agentRun backend=claude` 时 `mcp-server.cjs` 一起来就连不上并退出（它自己那句"该工程没在基座里开"），claude 带着 `--strict-mcp-config` 面对的是一份**死掉的 server**＝只剩原生工具，再叠 #13 的 `bypassPermissions` ⇒ 桌面壳里的 agent 改动**不进步骤闸、不落 `.vv/audit/`**。R161 束 C 那句"双壳两侧同源实现"只覆盖 spawn/NDJSON 那半边，⛔ 覆盖到闸与账。 | 三条路（择一后再动码）：A＝桌面壳自带 Rust 侧工具服务（自己实现 required-args/surfaces 检查＋同形状 JSONL 账，MCP server 用 Rust 起，⛔ 依赖 Node）；B＝桌面壳明确把 agent 面标成"裸 CLI·无账"并上屏（真话优先，⛔ 留假安全）；C＝桌面壳先禁 claude 后端只留 mock，等 A 落地再开。本轮判断＝**先 B 后 A**（B 一小时级、当场摘掉假安全；A 是产品正解，要先设计 Rust 侧闸与账的形状）。修完补一颗漂移闸：⛔ 再让文档说"两壳同源安全"，除非闸与账两侧都有实体实现。 |
 | 15 | ⚠ **界面上说不出"我在哪颗壳、闸账在不在场"**（R162 深度检查登记，未修） | 换壳靠假 `acquireVsCodeApi` 垫片 ⇒ `getHost()` 在桌面壳里也答 `'vscode'`（设计如此，SPA 才零改动）。后果：给 agent 的 D0–D3 自我诊断（`sys.listTools`/`describeTool`/`selfCheck`/`readAudit`）**住在扩展宿主里**，桌面壳一颗都调不到（现读：`src-tauri` 里⛔ registry/audit 实现），画布上也没有一处写着"当前＝桌面壳·闸账缺席"。⇒ agent 出事时，接手的人或下一个代理在桌面上**问不出深度**，只能翻 stderr——这正是"最坏情况下 agent 调用调试"该被覆盖而没覆盖的那一格。 | 判别能力已经有了（`window.__TAURI__`，`src/components/HomeLink.tsx` 就在用它），缺的是**把话说出来的那一格**：桌面壳起手在画布角落挂一行壳身份＋"闸账在场/缺席"（可与 #14 的 B 案文案合并）；A 案落地后这行自动翻成"在场"。 |
 | 9 | `node` 可执行路径 | ~~Rust 侧写死 "node"~~ 已修：两壳共用 **VV_NODE** 环境变量优先（TS 侧 mcp 配置同款），spawn 失败文案直接喊出"PATH 里的 node / VV_NODE 覆盖"。扩展侧 mock 一直用 process.execPath 免疫。 | 桌面壳打包分发前给终端用户一句 VV_NODE 说明即可 |
 
@@ -1053,7 +1053,7 @@ R177／R178／R181／R182／R184／R180、#94、§6 真机点验 9 条全数欠�
 
 **下一刀建议顺序（更新）**：**HITL 上屏确认那刀**（桌面注册表写面＋GATE_LAYERS:604"两壳写面同册"对账＋翻 §4#13/#14/#15 三颗）→ #112 剩两件（九码表"读不了"颗、ProjectStore 两颗死方法）→ #102（R179）→ #110（R189 姿态常驻指示——现在数据源多一颗：桥活体 bridge_listening()）→ #101 → 余账 #103/#105/#108/#92/#94；§6 第 10 条要装了 claude 的机器。
 
-## 8S. R163-C 会话快照（HITL 上屏确认刀，2026-10-22 深夜开工——**设计定稿·实现未动码**，本段随做随更，中断可续）
+## 8S. R163-C 会话快照（HITL 上屏确认刀，2026-10-22 深夜开工——**收官**，读数见段尾）
 
 **目标**＝给桌面桥补上"人点头"那一环：agent 经桥打 requiresApproval 写面时，桌面壳把请求**上屏**（全局浮卡），人按允许/拒绝，结果回给桥线程——翻 §4#13/#14 的最后一颗（"桌面 agent 面绕过审批"），兑现 GATE_LAYERS:604 的"两壳写面同册对账"。
 
@@ -1065,16 +1065,18 @@ R177／R178／R181／R182／R184／R180、#94、§6 真机点验 9 条全数欠�
 - **SPA 审批浮卡＝approvalClient.ts（新）**：订阅 push op=approval（与 agentHost 的 message 监听同法）→ DOM 注入式全局浮卡（工具名+detail+允许/拒绝两颗钮，样式随 ConfirmDialog 一族）→ 点击 → rpc(agentApproval,{approvalId,approved}) → 卡收。**只桌面装**（isDesktopShell() 守卫，扩展壳审批=VS Code 原生 modal）；装点在 desktop.ts 初始化段——**全窗可见**（agent 跑时 ChatPanel 关了也收得到；真没人看见＝超时拒，fail-closed 兜底）。
 
 **落点清单**（按序；每步完更新本段状态）：
-1. ☐ approval.rs 新（PENDING/request/resolve + timeout 注入测试口）；main.rs mod。
-2. ☐ mcpserver.rs：BridgeHost trait + TauriHost + handle_line 审批支 + 注册表五颗写面（requiresApproval 字段进表）+ ensure(root,app) 签名变。
-3. ☐ protocol.rs：agentApproval 臂（第 18）+ agentRun 臂 ensure 传 app。
-4. ☐ dispatch.ts（扩展壳）：名册+case+schema；apiRequired.json：methods 18+required；契约 host.agentApproval 行；desktop.ts：bridgeAgentApproval+回执；i18n 补键。
-5. ☐ approvalClient.ts + desktop.ts 装卡 + agent.rs posture_line 改口（写面已通审批）。
-6. ☐ 证人：cargo（FakeHost 审批三路+PENDING resolve 真管+写面真盘）；vitest（fixture 18 颗+第六把尺**改写**：零写面钉→写面⊆MCP_WRITE 册+审批颗⊆四名单+agentApproval 双壳接线在场）；extensionHost（扩展壳 agentApproval 真话格）；**桌面 Playwright 活验新档**（r163c-desktop-approval-gate：假 agent 连管打写面→屏上卡出现→点允许→落盘+账 approved；再打→点拒绝→NOT_APPROVED+不落盘）。
-7. ☐ 三件套全量（vitest/cargo/tsc 双/build）＋按需 75 批（本刀动 SPA 源→**必跑全量**）＋截图证据审计（用户可见 UI：卡的两态+两窗）。
-8. ☐ 落账：#13/#14 翻牌、GATE_LAYERS:604 对账行兑现、CHANGELOG、8S 终稿；两束提交。
+1. ☑ approval.rs：request_blocking（notify 闭包拆 emit，台架可测）＋resolve＋超时收尸 fail-closed；mod 注册。三臂绿。
+2. ☑ mcpserver.rs：BridgeHost trait＋TauriHost（写面五颗调 protocol 同一实现体）＋注册表 3→8 颗（审批三颗逐名钉）＋handle_line 审批支（NOT_APPROVED 带 hint）＋ensure(root,app)/ensure_with(factory) 双入口。cargo 37/37。
+3. ☑ protocol.rs：agentApproval 第 18 臂＋写面 helper 翻 pub(crate)＋ensure 传 app。
+4. ☑ TS 侧：名册 18＋case 真话臂＋schema＋fixture 18 颗＋契约行（perm=read 词表合规）＋desktop 桥＋EXCLUDED＋extensionHost 真话格＋i18n 四键（shell's 断串当场被 tsc 抓）。vitest 450/450。
+5. ☑ SPA：approvalClient.ts（纯 DOM 浮卡，堆叠，按即收）＋desktop.ts 模块尾自装（import 即有卡）。
+6. ☑ 证人改写：第六把尺"零写面"→"写面⊆拍板册＋审批⊆四名单＋切片法"（首版跨条目误吃 sys.listTools＝假红实录，切片修）；cargo 注册表臂改 8 颗钉。
+7. ☑ r163c-desktop-approval-gate（假宿主真协议 7 判据全绿；首跑三红全是闸自己的错——[5] 把上节残留卡计进本轮、favicon 的 console 404 没走豁免口径，修闸不放宽）＋注册进 run-all 名册（现读 70 颗）。
+8. ☑ 全量批 76 格＝**75 GREEN＋0 RED＋1 ENVRED**（r21-verify page.goto 超时，单复跑 6/0 绿坐实抖动）；审批卡两态截图取证（待决双卡堆叠→点允许卡收对家不受牵连）；#14 翻牌、GATE_LAYERS:604 兑现行、CHANGELOG、两束提交。
 
 **在途风险预告**：① emit 审批请求要 AppHandle——ensure 签名变会波及 agentRun 臂与 ensure 活桥测试（FakeHost 路径不依赖 ensure，分开）；② 双开让位＝扩展壳在服务时桌面桥不起，审批只在桌面壳自己的桥上出现；③ Playwright 活验档要连真命名管道（node 假 agent 脚本走 mcp-server.cjs 的 callPipe 同形，或直连 net.connect(管名)）——管名算法现成（pipeNameFor 可 require）。
 
 **基线读数**（开工前）：HEAD dde64d5・vitest 449/449・cargo 32/32・75 批上轮三零（含 1 颗复跑定性的环境抖动）。
+
+**收官读数**：vitest 全量 **450/450（20 份档）**・`cargo test --offline` **37/37**（approval 三臂＋注册表 8 颗钉＋审批两臂等 6 新臂）・`ext:check` rc=0・主 tsc 零・`pnpm build` rc=0・**Playwright 76 格＝75 GREEN＋0 RED＋1 ENVRED（r21 单复跑 6/0 坐实抖动）**・r163c 批内 7/7・审批卡两态截图（.tmpbuild/shot-approval-*.png）。**踩坑再记两笔**：`_dochost` 增量四针一次绿；i18n 英文句里 shell**'**s 的撇号撕断单引号键串（tsc 当场抓——message-as-key 的键面⛔ 裸撇号，改"the same-named arm on the vscode side"）。
 

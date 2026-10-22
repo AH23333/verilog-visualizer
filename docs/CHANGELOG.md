@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R163-C（HITL 上屏确认刀，时序接 R163-B）：桌面桥的写面通了"人点头"那一环——审批浮卡上屏、540s 超时按拒算、两壳写面同册从空真变实钉（2026-10-22）
+
+- **审批通路**：新 `approval.rs`——桥线程 `request_blocking` 挂 oneshot→emit 全窗→等回执，**超时/断流＝拒**（fail-closed：没人看见＝没人批准）；540s 帽 < mcp-server.cjs 的 600s 审批档（人这边必须先出结论，⛔ 弹窗挂着而回包已丢）。
+- **第 18 颗 RPC `agentApproval`**：桌面臂从 PENDING 摘 tx 结算（摘不到＝NOT_FOUND 真话）；扩展壳同名臂恒 NOT_FOUND（那边 HITL 走 VS Code 原生弹窗——名册双壳等式的语义腿，extensionHost 真话格钉）。
+- **注册表 3→8 颗**：写面五颗全调 protocol 同一实现体（`BridgeHost` trait 抽象——生产 TauriHost／台架 FakeHost，审批三路 cargo 可测）；审批三颗逐名钉 ⊆ 扩展壳 requiresApproval 四名单（fs.delete 桌面⛔ 实现＝⛔ 入册凑数）；`ensure_with` 双入口让活桥测试⛔ 造 AppHandle。
+- **SPA 审批浮卡** `approvalClient.ts`：纯 DOM 注入（全窗可见——挂 React 树＝挂在可能不存在的树上）；desktop.ts 模块尾自装（import 即有卡，⛔ 靠调用方记性）；堆叠、去重、按即收、迟到点击吞回执⛔ 炸。
+- **证人**：r163c-desktop-approval-gate 7 判据（假宿主真协议，注册进 run-all＝76 格批）＋cargo 审批臂＋第六把尺改写（零写面钉→写面⊆MCP_WRITE 册＋审批⊆四名单＋18 颗双壳接线）＋审批卡两态截图取证。首跑三红全是闸自己的账（残留卡计数/撇号撕串/favicon 豁免），修闸不放宽。
+- 读数：vitest 450/450・cargo 37/37・ext:check/主 tsc/build 全绿・**Playwright 76 格 75G+0R+1ENVRED（r21 单复跑坐实）**。§4#14 翻牌 ✅，剩半颗＝claude 真机（§6 第 10 条）。
+
+---
+
 ## [未发布 Unreleased] — R163-B（#78 第二刀，时序接 R163-A）：桌面壳的 MCP 桥活了——claude 在桌面壳经真命名管道看着工程（只读注册表，写面等 HITL）（2026-10-22）
 
 - **mcpserver.rs（新）**：手写 SHA-1 管名（与 mcpBridge/mcp-server.cjs 三处逐字同算法，node 现算期望值对账钉）；注册表 v1＝只读三颗（sys.listTools/sys.readAudit/bindings.get——id 与扩展壳同名同义，⛔ 假同名片）；handle_line 纯函数四路（协议错带 hint、未知带 NOT_REGISTERED 码壳、每枪上账 subject=agent/channel=mcp、traceId 回包）；ensure 幂等起桥（agentRun 臂接线——agent 不用＝零监听面）；双开探活让位。
