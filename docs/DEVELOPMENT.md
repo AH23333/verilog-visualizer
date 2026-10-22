@@ -140,6 +140,18 @@ scripts\code.bat --user-data-dir=D:\vv-studio\profile D:\我的工程   # 起我
   所以在 `pnpm-workspace.yaml` 里**明确写成 false**（⛔ 留 `set this to true or false` 那种占位文本：
   pnpm 会当成已配置，于是要么静默跳过、要么每条命令都报错，esbuild 那颗已经踩过一次）。
 
+- **生成物与正本要分得开，而且同步步要挂在"每条构建路"上**（R169）。MCP 桥的正本＝仓库根
+  `mcp/mcp-server.cjs`（唯一入库那颗），`extension/mcp/mcp-server.cjs` 是 `extension/sync-mcp.js` 生成的镜像
+  （`.gitignore` 里）。旧版只有 `ext:package` 经 `sync-webview.js` 才拷镜像，而 `pnpm app:vscode` / `ext:build` /
+  `test:real` ⛔ 跑——`agentRuntime.ts` 取的正是那颗镜像 ⇒ 改了正本、开发态 F5 起的还是**上一版那颗桥**，
+  我量到的行为不是刚写的那份（与"沙盒产物树没随 build 更新"同族）。现在 `esbuild.js` 每次构建都调
+  `syncMcp()`（内容相同不落盘，⛔ 碰 mtime）。⇒ **手改镜像＝下次构建被盖掉**；漂移由 `mcpBridge.test` 那颗 sha 相等尺管。
+  通用问法：**凡"构建时复制过去的那一颗"，都要问"开发态那条路跑不跑复制"**。
+- 文档通道（`{vvh:'doc'}`）加句子＝**四处一起改**（R169 定形）：扩展壳 `customEditors.ts` 的发/收、
+  Rust `protocol.rs` 的 `doc_act`+`doc_channel`+出向 emit、`src/doc/DocApp.tsx` 的消费者、假宿主 `tests/_dochost.cjs`。
+  漏哪一处都有尺红：漂移闸⑥ 钉两壳四条出向＋三条入向逐字在场，**闸⑮ 钉假宿主的出向名册与 Rust 逐颗双向相等**
+  （多一句＝闸门替真宿主吹牛；少一句＝画布那段反应从来没被演过——两半颗实坏都登记在 §4 那两行）。
+
 ### 提交规范
 
 - 格式：`type(scope): 摘要`（feat/fix/test/docs/refactor/chore + 中文摘要可）；

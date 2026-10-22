@@ -7,6 +7,81 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R169：桌面文档通道补齐两句＋「写全配置」活了＋桥镜像归到构建里（2026-10-22，跨夜第八段）
+
+> 收的是 R166/R167 深查期间登记的四笔（#88 桌面文档通道、#91 MCP 桥、#90 尾巴、§4#19/#20 的写侧邻族），
+> 外加一颗**新撞出来的真缺陷**（§4#26：宿主 `revert` 拉不动画布重绘）。
+> ⚠ 先更正一句登记：#91 当时写的是"MCP 桥有两颗逐字相同的副本、⛔ 同步步"。现读 `.gitignore`＋`sync-webview.js` 后
+> 机理是错的——那颗镜像一直是生成物、同步步一直在跑；**真的那一半是"开发态那条路不跑它"**（见下）。
+
+### Added
+- **Rust 文档通道补两句出向 + 一颗入向**（`src-tauri/src/protocol.rs`）：
+  `doc_act` 认 `completeBindings`（画布提示条「写全配置」交回的实解真相），落表走 `complete_plan` → `put_bindings_in_dir`；
+  写完发 `bindingsWritten{written}` ＋广播 `bindingsChanged`（此前这句 op 落 `Other`，只在 stderr 留一行 ⇒
+  **桌面用户按下去屏幕上什么都不出现、表也一个字不动**，而假宿主早就会展这句）。
+  `siblings_of`/`push_siblings` 收成一颗主人（`send_init` 与三颗写面共用）：`copyToSandbox`、`importLegacyData`、
+  另存成 `.djs` 之后向活画布推最新部件源——对应扩展壳 R160 的 `refreshAllDocSiblings`。
+  桌面壳是单文档（`open_doc` 一颗槽），当前档不在自己的 siblings 里 ⇒ **编辑当前档⛔ 推**（推了也没别人的份）。
+- `revert` 信封带 `reason:'writeFailed'` ＋ `why`（宿主写盘失败那一形），`DocApp` 据此上屏一条**不自动消失**的告示＋「知道了」按钮；
+  用户自己点 Revert 那颗不带 reason ⇒ ⛔ 谎称"没写进去"。i18n 两条新键。
+- 名册尺⑮（`tests/unit/tauriMirror.test.ts`）＝**假宿主出向 op 集合 ⇔ Rust 实际会发的集合，两个方向逐颗相等**，并各带抽取颗数门槛。
+- `extension/sync-mcp.js`＝MCP 桥镜像的唯一同步步（内容相同不落盘），`esbuild.js`（`ext:build`/`ext:check`/`app:vscode`/`test:real` 都走它）
+  与 `sync-webview.js` 都调它；正本 `mcp/mcp-server.cjs` 文件头写明"镜像＝生成物，⛔ 手改"。
+
+### Fixed
+- **§4#26（本批新撞出，先红后修）**：`revert` 拉不动画布重绘。DocApp 的 `doc.content` 停在 init 那份（commit ⛔ 回写状态，
+  否则每敲一次键盘都触发重载），写失败后宿主回推磁盘真值 ⇒ `initialJson` 逐字相等 ⇒ SandboxCanvas 的 effect ⛔ 跑，
+  屏幕留着**没存进去的那版**。修＝doc 载荷带 `revertToken`（宿主每推 revert 换一颗数）进依赖数组。
+  ⚠ 顺序要说清：我**先**写了屏幕上那句"画布已回到磁盘上的那一份"，`r154` [6b] 第一跑（`点前 0 → 点后 1`）才证明它当时是假话。
+- **写侧值不相对化那一族的最后一颗**：`completeFromHits` 的判断整体搬进 `shared/bindingsLayer.completePlan`
+  （跳过已录入／同名同宿主只记一条／一律前缀键／**键与值都按本层目录相对化**），Rust 写镜像，两壳吃同一份夹具；
+  `layerValue`（同层剥前缀、跨层写 `../`）也收成一颗主人（此前 `docLayerWrite` 与 `setBindingInDir` 各写一遍同一表达式）。
+- **一次「写全配置」从 N 次落盘收成 1 次**：新原语 `putBindingsInDir`（TS/Rust 各一颗，一次读改写）。
+  逐条 `setBindingInDir`＝N 次 writeFile＝N 次工作区 watcher＝部件清单被刷 N 遍，中途崩还留半张表。
+- Rust `import_legacy` 落表口径与扩展壳对齐：只对 `.djs` 落表（`.v` 侧 role/bindings 一律忽略，旧 Rust 无条件落）、
+  旧档 `partBindings` 产**前缀键**（⛔ 裸键＝把单文档旧关系升成目录链全局规则）、指向同批没搬来的 key ⇒ 跳过并在 stderr 点名（⛔ 造悬空绑定）；
+  值的相对化走同一颗 `layer_value`（旧形状把根相对名原样塞进目录层表 ⇒ 读侧折成 `sub/sub/x.djs`）。
+- `get_all_bindings` 拆成 `bindings_chain`（纯 IO＋判据）与薄壳；`set_doc_bindings` 拆出 `write_doc_table`
+  （对话框与「写全配置」两路共用同一颗表名主人）。
+
+### Test
+- `shared/bindingsFixtures.json` 新增 `complete` 族 **5 案**（同层/跨层值、前缀键命中跳过、裸键命中跳过、空 `file` 整条跳过、同名多宿主各记一条）
+  ＋`bindingsLayer.test.ts` 两臂（夹具逐案＋"已录入只看那颗宿主自己的链"）；`cargo test` 的夹具臂扩到四族（**17 臂全绿**）。
+- `r154-dochost-persist-gate` 7→**10 格**：[6] 那句上屏且含宿主 `why`／[6b] 盘上 12B 没动＋画布折回磁盘那颗（`0 → 0`）／[6c] 「知道了」点得掉。
+- `mcpBridge.test.ts` 新增三臂：两颗镜像在场就必须 sha256 逐字相等・同步步一颗主人且两条入口都跑（禁 inline 抄件回来）・两壳取桥路径各钉一处。
+- 漂移闸⑥ 扩射程（三条入向＋四条出向，且每颗出向都问"画布接不接得住"）；闸⑤/⑬ 因本批重构**打红自己两次**，
+  按"对新形状问同一个问题"改写（⛔ 删断言、⛔ 放宽成子串）；闸⑭ 补 `complete` 族在场＋`sandboxFiles` 里第二份去重实现（`byName`）禁项。
+- `extensionHost.test.ts` 新增一格：一次「写全配置」只落一次盘（钉 `writeCalls` 里那颗 `.verilogviz.json` 计数＝1）。
+  配套：`vscodeApiStub` 补 `writeCalls` 流水（此前桩只记 `deleteCalls`，"写了几次盘"这一维量不到）。
+- 假宿主 `tests/_dochost.cjs`：`setDocBindings`/`completeBindings` 之后广播 `bindingsChanged`（真宿主两壳都发）、
+  `copyToSandbox`/`importLegacyData`/另存 `.djs` 之后推 `siblings`、`edit` 新增 `failWrite` 那一形（回 `revert`＋`reason`）；
+  ⚠ `bindingsWritten` **故意不带 `written` 颗数**——假宿主算不出真宿主会落几条，编一颗数进闸门＝骗证人。
+- 读数：vitest **389/389**（17 档）・`cargo test` **17/17**・`pnpm build` **0**・`pnpm ext:check` **0**・`r154` **10/0**・
+  变异台架 `.tmpbuild/bench_r169.cjs` **C1~C4 起跑件＋M1~M9，BAD=0**（逐臂"红在哪一格"＋字节还原 sha 核对；
+  M4 这一臂把"跨语言成对判据"反向验了一次：改坏夹具里一颗期望，**vitest 与 cargo 两跑都红**）。
+- 全量闸门 `node tests/run-all.cjs` **75 格＝GREEN 71／RED 4／ENVRED 0／NOVERDICT 0**，四颗红**逐颗单跑立刻清红**（读数记在任务 #82 那一族，本批新增两种形状）：
+  `r12-export`（批内 `{"sidebar":true,"gates":0}` → 单跑 29/0，含 [F4]）、`r18-verify`（批内读空 `__sandboxPaper` → 单跑 11/0）、
+  `r22-verify`（同族 → 单跑 4/0）、`r32-verify`（**断言红**：批内标签读到 `{文件,文件,层次结构}`，单跑读到 `{文件,部件,层次结构}` 14/0）
+  ⇒ 这一族不只拖成超时，还能把"界面还没换"读成**产品说假话**＝假阳性断言，比 FATAL 更坏。⚠ 修方向仍是"红名带现场＋等到条件"，⛔ 把超时改大（#82 已补这一维）。
+  两颗本批新档在**批内**就是绿的：`r154-dochost-persist-gate` 10/0、`r164-desktop-compile-gate` 13/0（假宿主新增的 emits 没把老档打红）。
+
+### 登记的三笔新开放项（§4#23/#24/#25 尾巴）
+- 桌面 `siblings_of` 有 `SIBLINGS_CAP=40` 颗帽且候选＝`scan_docs` 那一套遍历；扩展壳 `siblingsOf` **无帽**且按绑定值放开跨目录（R145）。
+  ⇒ 工程里 `.djs` 多于 40 颗、或部件住在被跳过的目录时，桌面那颗画布部件清单缺颗（现象＝"绑了没反应"）。合的是**选哪几颗**那一维。
+- "打开文档就建表"（`ensureDirsMeta`）只在扩展壳，桌面⛔。裁量＝**装载路径⛔ 往用户仓库塞配置文件**（与 X19 同一条尺），
+  所以统一的方向是给扩展壳摘掉那一步，⛔ 反过来给 Rust 补写；动之前要确认绑定面板/树不依赖"表一定在场"。
+- 桌面 `import_legacy` 没接 `ensureDirsMeta`（同上裁量，登记而未动）。
+
+### ⚠ 仪器课三条（本批自伤/自证，全写进 GATE_LAYERS ⑤-补13）
+- 名册尺⑮ 第一跑**瞎了而屏上全绿**：我用 `proto.split('#[cfg(test)]')[0]` 切正文，而 `protocol.rs` 第 96 行**注释里就写着这五个字符**
+  ⇒ 切出 3955 字符、抽出 0 颗、两把空 Set 相等。是"抽取颗数≥门槛"那颗断言把它打红的（数东西的尺要配 >0 断言，再次兑现）。
+- 中文 `-t` 过滤器经 `execSync` 递得过去这件事是**单跑量过**的（`1 passed | 203 skipped`），⛔ 凭"以前 GBK 吃过亏"就改写法；
+  同时把"全 skipped 而 rc=0＝空跑"写成台架会判 FAIL 的形状，让它下次响。
+- 屏幕上那句"画布已回到磁盘上的那一份"在证人写出来之前是**没有尺的话**。新文案与旧行为对不上这一族，
+  正解是先让臂红一次再落文案——本批靠 [6b] 那一跑做到了。
+
+---
+
 ## [未发布 Unreleased] — R168：`fs` 三颗哑巴写面交回最终名＋两颗裸抛改带因＋`openDoc` 机读拒单（2026-10-21，同夜第七段）
 
 > R166 那条量法（"写面要说它动了哪颗文件"）接着往下走，这次量的是**工具层**那 36 颗非 RPC 工具。
