@@ -212,6 +212,11 @@ scripts\code.bat --user-data-dir=D:\vv-studio\profile D:\我的工程   # 起我
 - 注释写「为什么」与实测读数（本项目最有价值的资产是踩坑注释，新代码保持同样标准）。
 - 无 ESLint/Prettier 现状为**已知欠账**（账本 S1）：新文件保持与邻文件一致的引号/缩进，
   不引入第三种风格；引入 linter 需连存量告警治理一起立项。
+- **写进 `docs/` 的字段名／工具 id／端点名要能与真账逐颗对账，并配一把能红的尺**（R176②）：
+  `docs/CONFIG_PROTOCOL.md` §9.1 曾整段教 `ioSchema`/`uiCommand`/`headless` 与 `circuit.open`/`bindings.writeAll`
+  这类⛔ 存在的东西，而代码那边一声不响——文档是很多人唯一读的那份，它教错比代码漏警更早伤人。
+  现在这一档由 `tests/unit/contractSchemas.test.ts` ⑤ 守着（示例里的键 ⊆ 两份真账词表・示例点名的 id 全在册・§9.2 那句域名单 == 契约现读八域），
+  台架 M25/M26 各打红一颗。⚠ 尺的射程＝代码块里的**键**与点名的 **id**；正文散文⛔ 管（它要能逐字写"旧稿那颗⛔ 存在"）。
 
 ## English
 
@@ -226,6 +231,12 @@ scripts\code.bat --user-data-dir=D:\vv-studio\profile D:\我的工程   # 起我
    regression. Probe for readings before touching anything; never loosen a gate to pass.
 5. **Mutation benches** (`rNN-mutate.cjs`) prove gates actually go red when the feature breaks.
 6. Shared fixtures live in `tests/_ui.cjs`; reuse, don't fork.
+7. **Docs that name fields or tool ids are checked, not trusted.** `docs/CONFIG_PROTOCOL.md` §9.1
+   once taught `ioSchema`/`uiCommand`/`headless` and ids like `circuit.open` that exist nowhere —
+   and the runtime said nothing. A prose doc is the only thing many people read, so a wrong example
+   bites before a missing warning does. `contractSchemas.test.ts` ⑤ now reconciles the JSON keys and
+   ids in those examples against the two real ledgers (bench arms M25/M26 prove it can go red).
+   Scope: keys inside fenced examples + ids named in that section; prose may still quote a dead name.
 
 ### Commits & ledger
 

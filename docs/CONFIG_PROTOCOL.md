@@ -252,64 +252,57 @@
 
 |---|---|
 
-| `extension/src/dispatch.ts`（RPC 方法表） | `api.json` 工具 id 的 `rpc` 面投影 |
+| `extension/src/dispatch.ts`（RPC 方法表） | 产品账工具 id 的 `rpc` 面投影（现读 16 颗） |
 
-| `contributes.commands` + trees/webview/context 菜单 | 同注册表的 `ui` 面投影（`uiCommand` 字段锚定，⛔ 行为分叉） |
+| `contributes.commands` + trees/webview/context 菜单 | 同注册表的 `ui` 面投影（`ref` 字段锚定命令 id，⛔ 行为分叉） |
 
-| 阶段三 MCP server（若走 §10） | 同注册表 `mcp:true` 子集的 `mcp` 面投影 |
+| MCP server（已落地：`extension/mcp/mcp-server.cjs` ＋桌面壳 `mcp/` 那颗镜像） | 同注册表 `surfaces` 含 `mcp` 的子集（现读 37 颗） |
 
-| Headless CLI/脚本（编译、审计等 Node 可跑项） | 同注册表 `headless:true` 子集 |
+| Headless CLI/脚本（编译、审计等 Node 可跑项） | 同注册表 `surfaces` 含 `cli` 的子集（现读 7 颗＝`sys.*`），另受 `surfacesGlobal.cli` 总开关（现读默认 false） |
 
 
 
-### 9.1 `.vv/api.json`（kind:"api"，✅ 提交，阶段二生成）
+### 9.1 两份档：产品账 `vv-api.defaults.json` 与工程收窄 `.vv/api.json`（kind:"api"，✅ 提交）
 
 
 
 ```jsonc
-
+// ① 产品账：extension/api/vv-api.defaults.json（验它的是 extension/schemas/vv-api.schema.json）
+// 现读（2026-10-22）：schemaVersion 0.3.1／apiVersion 0.1.0／sources "builtin"／tools 52 颗
+//                     surfacesGlobal {ui:true, rpc:true, mcp:true, cli:false}
+// 条目必填四颗 perm／sideEffects／surfaces／ref；另七颗可选 requiresApproval／returns／description／timeoutMs／maxConcurrent／idempotent／since
 {
-
-  "schemaVersion": "0.3.0", "kind": "api", "$schema": "./schemas/vv-api.schema.json",
-
-  "apiVersion": "0.1.0",
-
+  "schemaVersion": "0.3.1", "apiVersion": "0.1.0", "sources": "builtin",
+  "surfacesGlobal": { "ui": true, "rpc": true, "mcp": true, "cli": false },
   "tools": {
-
-    "circuit.open":        { "since": "0.1.0", "perm": "read",  "sideEffects": "none",
-
-                             "ioSchema": "schemas/api/circuit-open.json", "uiCommand": "verilogViz.openDoc",
-
-                             "surfaces": ["ui", "rpc", "mcp", "cli"] },
-
-    "circuit.compile":     { "since": "0.1.0", "perm": "process", "sideEffects": "process",
-
-                             "timeoutMs": 300000, "maxConcurrent": 1, "uiCommand": "verilogViz.compileAndShow",
-
-                             "surfaces": ["ui", "rpc", "mcp", "cli"] },
-
-    "bindings.audit":      { "since": "0.1.0", "perm": "read", "sideEffects": "none",
-
-                             "uiCommand": "verilogViz.auditBindings", "surfaces": ["ui", "rpc", "mcp"] },
-
-    "bindings.writeAll":   { "since": "0.1.0", "perm": "config-write", "sideEffects": "config-write",
-
-                             "requiresApproval": true, "uiCommand": "verilogViz.completeBindings", "surfaces": ["ui", "rpc"] },
-
-    "project.copyToSandbox":{ "perm": "file-write", "sideEffects": "file-write", "requiresApproval": true,
-
-                             "surfaces": ["ui", "rpc"] }        // 高影响写：mcp/cli 对外默认关，审批通道验证后才开
-
-  },
-
-  "surfaces": { "ui": true, "rpc": true, "mcp": false, "cli": false },
-
-  "audit": { "enabled": true, "dir": ".vv/audit", "jsonl": true, "traceId": true, "storeArgs": "full" }
-  // 审计与 agent 引擎无关（§9.5 跨阶段不变量）：落 .vv/audit/，⛔ 塞进 .vv/agent/（后者为分支 B 专属）
-
+    "fs.delete": { "perm": "file-write", "sideEffects": "file-write", "surfaces": ["ui", "mcp"],
+                   "ref": "verilogViz.deleteFile", "requiresApproval": true, "since": "0.2.0",
+                   "returns": "ok:true" },
+    "compile.compileAndShow": { "perm": "process", "sideEffects": "process", "surfaces": ["ui", "mcp"],
+                                "ref": "compile.compileAndShow", "idempotent": false, "since": "0.1.0",
+                                "returns": "via:'activeEditor'|'path'" }
+  }
 }
-
 ```
+
+```jsonc
+// ② 工程收窄档：.vv/api.json（验它的是 extension/schemas/vv-api-overlay.schema.json）
+// 只许写四颗，且只会收紧：surfaces 与默认账取交集（⛔ 扩面）、requiresApproval 只加严、timeoutMs/maxConcurrent 取 min、surfacesGlobal 只关不开
+{
+  "kind": "api", "schemaVersion": "0.3.1",
+  "surfacesGlobal": { "mcp": false },                                  // 闸①：整台端点关掉（部分写合法）
+  "tools": {
+    "fs.delete":              { "surfaces": ["ui"] },                   // 出厂 ["ui","mcp"] ∩ ["ui"] ＝ ui
+    "host.importLegacyData":  { "surfaces": ["rpc"] },                  // 出厂 ["rpc","mcp"] ∩ ["rpc"] ＝ rpc
+    "compile.compileAndShow": { "timeoutMs": 120000, "maxConcurrent": 1 }
+  }
+}
+```
+
+- **固有属性四颗（`perm`／`ref`／`sideEffects`／`returns`）归产品，⛔ 出现在工程档**：运行期整份拒绝并 warn（`apiSurface.ts` 的 `INTRINSIC`），schema 里也先让编辑器红（overlay 那颗 `not/anyOf`）。
+- 工程档里写**第五颗⛔ 认识的字段**（`surface` 少个 s、`timeouts`，或旧稿教的 `ioSchema`）：R176 之后逐颗点名「忽略（⛔ 整份拒绝）」，经 `sys.selfCheck.override.rejects` 到调用方——⛔ 再让用户带着"我已经裁好面了"的错觉跑一天。
+- 旧稿那三颗字段在代码里⛔ 存在，各自的后继：`ioSchema` → `returns`（R173② 落定，回值形状进契约并由 26 枪真回包对着比）、`uiCommand` → `ref`、`headless` → `surfaces` 里的 `cli` ∧ `surfacesGlobal.cli`。
+- 审计⛔ 在这一档配置（产品账顶层现读⛔ `audit` 字段）：账落 `.vv/audit/trace-YYYY-MM-DD.jsonl`，工程未 `initProject`（无 `.vv/`）＝通道静默。
 
 
 
@@ -317,11 +310,13 @@
 
 
 
-- id 语法 `<domain>.<verb>`；domain 词表封闭 `{circuit, project, bindings, compile}` 增词走协议 minor 评审（防同义漂移：remove/delete/destroy）。
+- id 语法 `<domain>.<verb>`；domain 词表封闭 `{bindings, circuits, compile, fs, host, project, res, sys}`（八域＝2026-10-22 现读，52 颗 id 全落在这八颗前缀里）。⚠ 旧稿那份 `{circuit, project, bindings, compile}` 带着⛔ 存在的单数 `circuit` 且缺四域（`fs`/`res`/`sys`/`circuits`），照它写收窄的人一律吃编辑器红——已作废。增词走协议 minor 评审（防同义漂移：remove/delete/destroy）；这颗词表与三颗 schema 的 pattern 由 `tests/unit/contractSchemas.test.ts` ① 档四向对账钉住，漂了当场红。
 
-- 每工具必须回答：`perm`（枚举 `read | file-write | config-write | process | net`，**与 sideEffects 同词表**——读面 `read`+`none`/`read`+`process` 等，⛔ 两套粒度并存；v0.3.1 勘误：旧稿混用 `read/write/fs-write`，纪律章自身违例，作废）、`sideEffects`（`none|file-write|config-write|process`）、`requiresApproval`、`timeoutMs/maxConcurrent`（可调）、`ioSchema`（输入输出 JSON Schema 一份，MCP 导出零转换）。
+- 每工具**必答四颗**（＝`vv-api.schema.json` 的 `required` 现读）：`perm`（枚举 `read | file-write | config-write | process | net`，**与 sideEffects 同词表**——读面 `read`+`none`/`read`+`process` 等，⛔ 两套粒度并存；v0.3.1 勘误：旧稿混用 `read/write/fs-write`，纪律章自身违例，作废）、`sideEffects`（`none|file-write|config-write|process`）、`surfaces`、`ref`（锚回命令面板／dispatch 那颗 id，＝旧稿 `uiCommand` 槽的真身）。另七颗可选：`requiresApproval`、`timeoutMs`/`maxConcurrent`（工程档可调，⛔ 放宽）、`idempotent`、`since`、`description`、`returns`。
 
 - **读操作必须 `sideEffects:none` 如实**；写操作 `idempotent`（可重放标志）默认 false。
+
+- `returns` 那一栏只说两件事：顶层键名＋枚举字面串。文法 `` | ``＝分下落、`|`＝并集、`?`＝可选、`+`＝条件键、裸写＝整值类型。主人在 `shared/returnsShape.ts`（射程就这一句：⛔ 装整份 JSON Schema），四颗读者共用同一份口径（`sys.listTools`／`sys.describeTool`／MCP 广告描述／`docs/API_REFERENCE.md`），52 颗声明由 `tests/unit/contractReturns.test.ts` 三档钉：①完备＋可解析 ②同名异型白名单 ③**26 枪真回包落进声明的某一格**。失败⛔ 在这一栏表达：一律抛 `ToolError`——R177 之后连"名字消毒后为空"那种**调用方实参错**也带因说清，⛔ 再被执行器折成"工具内部炸了"（`HANDLER_ERROR`）。
 
 
 
@@ -331,7 +326,7 @@
 
 - `since:<ver>` 记录工具加入版本；删除/语义变更=**major** bump + `removed:{ id:"x", replacedBy:"y", since:"0.2.0" }`；端点与 consumer 校验 min 版本（`API_INCOMPATIBLE` 码）。
 
-- 与 `schemaVersion` 正交的硬证场景：graph 文件形状不动（schema 不变）但 `bindings.writeAll` 行为扩展（apiVersion minor）→ graph 声明 `"requiresApi": ">=0.1.0"` 即可，⛔ 互绑。
+- 与 `schemaVersion` 正交的硬证场景：graph 文件形状不动（schema 不变）但 `bindings.complete` 行为扩展（apiVersion minor）→ graph 声明 `"requiresApi": ">=0.1.0"` 即可，⛔ 互绑。
 
 
 
@@ -384,7 +379,7 @@ UI 手动执行也算一次调用：`{ traceId, ts, tool, subject, args(redact �
 
 
 
-写矩阵（§12.2）约束的「谁能写哪张表」与 API 层的 `perm/sideEffects` 表**同源生成**（同一注册表投影，⛔ 两处各列一份）：`.verilogviz.json` 写方三轨（绑定对话框/固化/写全）= `bindings.*` 工具族的实现体（§9.1 的 `bindings.writeAll` 即写全/固化；单条对话框＝同族 `bindings.writeOne`，按需在注册表补录）——工具 id 域词表封闭 `{circuit, project, bindings, compile}`（§9.2），⛔ 另起 `config.*` 域。
+写矩阵（§12.2）约束的「谁能写哪张表」与 API 层的 `perm/sideEffects` 表**同源生成**（同一注册表投影，⛔ 两处各列一份）：`.verilogviz.json` 写方三轨（绑定对话框/固化/写全）= `bindings.*` 工具族的实现体（现读三颗各管一件事：`bindings.complete`＝写全（audit+写全，已录入不覆）、`bindings.materialize`＝固化自动同名命中、`bindings.set`＝直写目录层单条，`part:null`＝删；旧稿这两颗 id `bindings.writeAll`／`bindings.writeOne` ⛔ 在册，那颗"按需补录"从没发生）——工具 id 域词表封闭 `{bindings, circuits, compile, fs, host, project, res, sys}`（§9.2 现读八域），⛔ 另起 `config.*` 域。
 
 
 

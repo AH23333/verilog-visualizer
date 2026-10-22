@@ -7,6 +7,48 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R176＋R177＋R184：报错的归责、悄悄少掉的账，与那份教错的说明书（2026-10-22）
+
+> 三颗账同一批，因为它们其实是同一件事：**程序知道自己没做／不知道用户写错了，却不说**。
+> R177 把调用方的实参错报成"工具内部炸了"；R184 让审计账本少了行还报 `ready`；R176 让工程配置里一颗⛔ 认识的字段一声不响——而那份教它写错的，是 `docs/CONFIG_PROTOCOL.md` 自己。
+
+### Fixed
+- **R177・归责倒挂**：`fs.createFile` 的两张 `kind`（sandbox／verilog）与 `fs.createFolder` 这三处在"名字消毒后为空"时裸抛 `new Error`，
+  执行器把它折成 `[API_HANDLER_ERROR]`＝**把调用方的实参错报成工具内部炸了**，agent 收到"实现体抛异常"后什么都做不了。
+  现三颗各抛 `ToolError('BAD_REQUEST', '[API_BAD_REQUEST] …没执行：<为什么>', '', '换一个含有效段的名字…')`——四参里那颗 `hint` 才是出口。
+  证人＝假宿主里三颗各打一枪（`extensionHost.test.ts` 自检·R177），台架 **M23**＝退回裸抛当场红。
+- **R184・审计日档三张丢账脸**：
+  ①**滚动静默**——日档超 500 行裁最旧的行，屏幕上不留痕迹；现每滚一次落一条 `audit.roll` 标记行（写明"本次丢弃最旧 N 行"），
+  `sys.readAudit` 与 `denials` 各自把它排除在统计之外而 `total` 照实带它（一条标记行也是一行账）。
+  ②**写失败丢整批还说自检好**——落盘失败后那批行直接从内存消失，`sys.selfCheck` 照旧 `verdict:'ready'`；
+  现写失败**回灌缓冲**（缓冲帽 2000 行，超出才真丢并计 `lost`），`audit` 读数多两颗 `lost`/`lastError`，
+  并新增 finding「审计丢账 N 行…」把 `verdict` 拉成 `attention`。证人＝假宿主旋钮 `failWrites`（臂②：先红在 `pending>0`＋`lastError`，再证两行回灌落盘）。
+  ③**并发 flush 互相覆盖**——写成 promise 链（`writing`），一次只有一颗在落盘。⚠ 这一半在假宿主里**量不到**（桩的 `writeFile` 同步完成），登记 UNVERIFIED，⛔ 进发布说明。
+- **R184・顺带照出的第二颗（同一把尺抓到）**：`sys.selfCheck` 的"当日 verdict 统计"戴的是 **agent 那颗 200 行帽**，而同一份回包里 `total` 报全量
+  ⇒ 521 行的档，统计只数到 200，两颗数永远对不上且⛔ 说为什么。现拆成 `readAuditFile()`（统计用，不戴帽）与 `readAuditDay()`（交回 agent 用，戴帽）——日档自身帽 500，所以"整档都在"这一档是有界的。
+- **R176①・工程 `.vv/api.json` 里⛔ 认识的字段不再一声不响**：合并时对顶层与条目两级逐颗点名「忽略（⛔ 整份拒绝）」，
+  进 `override.rejects` → `sys.selfCheck` → `findings`；姿态照 `apiGrants.ts:11` 那句「紧告警宽运行」，那一条调用照常走。证人＝自检·R176，台架 **M24**＝关掉告警当场红。
+- **R176②・`docs/CONFIG_PROTOCOL.md` §9 整段按现读重写**：§9.1 旧稿教的 `ioSchema`/`uiCommand`/`headless` 三颗字段与
+  `circuit.open`/`bindings.writeAll`/`project.copyToSandbox` 三颗 id **在代码里⛔ 存在**，而 §9.2 的域词表还停在过期四域。
+  现在两片示例分别给"产品全账"与"工程收窄档"，字段名／工具 id／版本串／面名颗数全部取自现读（52 颗工具、八域、`surfacesGlobal{ui,rpc,mcp:true,cli:false}`），
+  旧那三颗字段各写明后继（`ioSchema`→`returns`、`uiCommand`→`ref`、`headless`→`surfaces` 里的 `cli`）。
+
+### Added
+- **一把防漂的尺**（不是只把今天改对）：`tests/unit/contractSchemas.test.ts` 新增 **⑤**（五格）——§9.1 示例抽得出键・示例里每一颗键名 ⊆ 两份真账词表・
+  示例点名的每一颗 id 都在 52 颗里・三颗⛔ 存在的旧字段⛔ 再以"键"的形状回示例・§9.2 那句域名单 == 契约现读八域。台架 **M25/M26** 各打红一颗（27 臂 BAD=0）。
+  ⚠ 射程：只认代码块里的**键**与该节点名的 **id**，正文散文⛔ 管——它要能逐字写"旧稿那颗⛔ 存在"（名册 485 那一格：禁项尺的说明⛔ 能引用禁项逐字，本轮预先避开）。
+- `docs/DEVELOPMENT.md` 红线加一条（中英各一份）：**写进 `docs/` 的字段名／工具 id 要能与真账逐颗对账并配一把能红的尺**。
+- `vv-api-overlay.schema.json` 里那颗重复的 `description` 键改成 `$comment`：同一棵对象里两颗同名键，JSON 解析取**后**那颗
+  ⇒ 文件头那句真正要紧的说明（"这颗档⛔ 是产品全账"）被静默丢掉。与 R181 抓到的「重复键静默丢字段」同一形状，本批现读确认改后两半都在。
+- 假宿主桩新旋钮 `failWrites: string[]`（按 uri 子串让 `writeFile` 失败）——R184 那张脸只有它能演。
+
+### 收口读数
+`pnpm ext:check` rc=0・全量 **vitest 433/433（20 份档）**・`pnpm api:doc` rc=0（`sys.selfCheck` 那句 `returns` 加了 `lost`/`lastError` ⇒ 生成档 **1 进 1 出**，同一把闸当场自 heal）・
+台架 **arms=27 BAD=0**（正件 M0 九把尺逐颗 `rc=0`：`cargo/scan/mirror/host/returns/intri/schemas/grantsj` 全绿・`gate` = `PASS 15 / FAIL 0`——上一批那颗 Playwright flake 本轮未复现，仍未修的那半颗在任务 #108）・
+新增四臂逐颗实读：`M23 host=red(1)`（红名＝自检·R177 那格）・`M24 host=red(1)`（红名＝自检·R184 那一族的 R176 格）・`M25 schemas=red(2)`・`M26 schemas=red(1)`。
+盘上残体核对：变异过的那几颗文件（`src/app/Home.tsx`／`docs/CONFIG_PROTOCOL.md`／两颗 schema／`extension/src/*`）sha 逐颗等改前，`git status` 里⛔ 任何一颗留着变异形状。
+
+---
 ## [未发布 Unreleased] — R175＋R181：两颗管授权的 schema 在说反话，一场打字错误能废掉整道闸（2026-10-22）
 
 > 入口是 §8k 那句"另一半天"：补 `returns` 时撞见 `vv-api.schema.json` 自己两份名单不一致（`description` 在字段词表里而⛔ 在 `properties` 里），
