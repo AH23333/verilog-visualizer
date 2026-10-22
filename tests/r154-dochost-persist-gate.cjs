@@ -13,7 +13,8 @@
 //  [3] DocApp 把**全量序列化串**经 `{vvh:'doc',op:'edit'}` 交给宿主，且落盘正文里找得到那颗 And
 //  [4] 同 seedId 刷新（＝磁盘⛔ 重铺）⇒ 那颗还长回画布上：持久化闭环
 //  [5] 反向臂：换 seedId 重铺磁盘 ⇒ 那颗**必须消失**——没有这一格，[4] 可能只是同页内存没清干净
-//  [6] 全程无 pageerror
+//  [6] 宿主写盘失败那一形（R169）：那句「没能写进文件」必须上屏（带宿主交回的原因），盘上字节不动，画布折回磁盘真值
+//  [7] 全程无 pageerror（两颗页都算）
 const { spawn } = require('child_process');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
@@ -110,9 +111,39 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
       ? ok('[5] 反向臂：盘上正文换回空档后画布跟着变空（证明 [4] 读的是磁盘，⛔ 同页内存）', `elements=${fresh.elements}`)
       : bad('[5] 盘已换空而画布还摆着那颗＝[4] 读的⛔ 是磁盘', JSON.stringify({ fresh, 正文: String((roFresh && roFresh.files[DOC]) || '').slice(0, 60) }));
 
+    // [6] 宿主写盘失败那一形（R169）：桌面壳 `fs::write` 报错时回 `{vvh:'doc',op:'revert',reason:'writeFailed',why}`。
+    // 只判"画布回到磁盘那份"⛔ 够——用户视角是"我画的自己消失了"；这句必须上屏，而且⛔ 只有这一形才报
+    // （用户自己点 Revert 那颗不带 reason＝⛔ 谎称"没写进去"）。另开一颗页装 failWrite：
+    // `addInitScript` 是累加的，同一颗页再装一次会把上一盘的磁盘状态盖掉（见 [5] 的教训）。
+    const page2 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page2.on('pageerror', (e) => perr.push('[p2] ' + String(e).slice(0, 180)));
+    page2.on('console', (m) => { if (m.type() === 'error') perr.push('[p2 console] ' + (m.text() || '').slice(0, 140)); });
+    const WHY = '磁盘满了（ENOSPC）';
+    await DH.installFakeHost(page2, { seedId: 'r154fw' + Date.now(), docName: DOC, files: { [DOC]: EMPTY }, failWrite: WHY });
+    await DH.bootDoc(page2, PORT);
+    const b2 = await page2.evaluate(() => (window.__sandboxPaper ? window.__sandboxPaper.model.getElements().length : -1));
+    await UI.clickGate(page2, 'And');
+    await sleep(2200);                              // commit debounce(300ms) + 宿主回 revert + 画布重铺
+    const failed = await page2.evaluate(() => ({
+      bar: (document.querySelector('[data-doc-save-error]') || {}).textContent || '',
+      elements: window.__sandboxPaper ? window.__sandboxPaper.model.getElements().length : -1,
+    }));
+    const ro2 = await DH.fakeHostReadout(page2);
+    const disk2 = String((ro2 && ro2.files[DOC]) || '');
+    (failed.bar.includes('没能写进文件') && failed.bar.includes(WHY))
+      ? ok('[6] 写盘失败那句上了屏（含宿主交回的原始原因）', `屏上：${failed.bar.slice(0, 60)}`)
+      : bad('[6] 写失败被咽了＝画布默默回到旧内容，用户不知道自己丢了东西', JSON.stringify({ bar: failed.bar.slice(0, 80), b2 }));
+    (disk2 === EMPTY && b2 >= 0 && failed.elements === b2)
+      ? ok('[6b] 盘上字节没动、画布折回磁盘那一颗（回退的是真值，⛔ 停在没存进去的那版）', `盘 ${disk2.length}B / 画布 ${b2} → ${failed.elements}`)
+      : bad('[6b] 写失败那一形没折回磁盘真值', JSON.stringify({ 盘上: disk2.slice(0, 60), 点前: b2, 点后: failed.elements }));
+    await page2.click('[data-doc-save-error] button');
+    await sleep(300);
+    const dismissed = await page2.evaluate(() => !!document.querySelector('[data-doc-save-error]'));
+    !dismissed ? ok('[6c] 「知道了」点得掉（那句不自动消失，也⛔ 永远赖在屏上）') : bad('[6c] 确认按钮没关掉那条提示');
+
     perr.length === 0
-      ? ok('[6] 全程无页面异常')
-      : bad('[6] 存在页面异常', JSON.stringify(perr.slice(0, 4)));
+      ? ok('[7] 全程无页面异常（两颗页都算）')
+      : bad('[7] 存在页面异常', JSON.stringify(perr.slice(0, 4)));
   } catch (e) { console.log('FATAL', e); fatal = true; } finally {
     try { browser && await browser.close(); } catch { }
     try { server && server.kill(); } catch { }

@@ -1892,6 +1892,19 @@ describe('R146/R147 绑定完整性（配置不齐＝可见、可一键写全、
     expect(meta.bindings.mux).toBeUndefined();
   });
 
+  it('R169：一次「写全配置」只落一次盘（旧形状＝逐条读改写，N 条＝N 次落盘＝N 次 watcher 刷部件清单，中途崩还留半张表）', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/main.djs': '{"cells":[]}' } });
+    const { completeFromHits } = await import('../../extension/src/sandboxFiles');
+    const n = await completeFromHits({ extensions: {} } as any, 'main.djs', [
+      { ctx: 'main.djs', name: 'adder', file: 'root_adder.djs' },
+      { ctx: 'sub/ctrl.djs', name: 'adder', file: 'sub/adder.djs' },
+      { ctx: 'main.djs', name: 'mux', file: 'lib/mux.djs' },
+    ]);
+    expect(n.length, '三条都该落表').toBe(3);
+    const writes = vscode.state.writeCalls.filter((w) => w.path.toLowerCase().includes('.verilogviz.json'));
+    expect(writes.length, `落盘次数＝${writes.length}（批量那颗没跑起来＝又回到逐条写）`).toBe(1);
+  });
+
   it('R152 默认绑定权威：未录入实例 ⇒ 红字 + 同名兜底断供（无须 policy）', async () => {
     await boot({ folders: ['D:/p'], seed: {
       'D:/p/top.v': 'module top; adder a1(); endmodule',

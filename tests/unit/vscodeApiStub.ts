@@ -429,6 +429,8 @@ export interface FakeMachine {
   warnMessages: string[];
   /** X1 钉子：workspace.fs.delete 的参数流水账（recursive/useTrash 必须对） */
   deleteCalls: Array<{ path: string; recursive?: boolean; useTrash?: boolean }>;
+  /** 落盘流水（R169）：判"一次动作写了几次盘"用——`seedText` 自己也算一次，断言侧要先清或只数目标文件。 */
+  writeCalls: Array<{ path: string; bytes: number }>;
   /** 片 5：活动 Tab（compilePanel 的退路判别用） */
   activeTab: { input: any } | undefined;
 }
@@ -440,7 +442,7 @@ export const state: FakeMachine = {
   treeProviders: {}, webviewViews: {}, watchers: [], diagnostics: new Map(), outputText: '',
   editors: [], openWithCalls: [], activeEditor: undefined, workspaceFolderListeners: [], activeEditorListeners: [],
   configValues: {}, configListeners: [], saveListeners: [], renameListeners: [], deleteFileListeners: [], customEditorProviders: {},
-  quickPickResult: undefined, quickPickQueue: [], quickPicks: [], inputBoxResult: undefined, modalChoice: undefined, warnMessages: [], deleteCalls: [], activeTab: undefined,
+  quickPickResult: undefined, quickPickQueue: [], quickPicks: [], inputBoxResult: undefined, modalChoice: undefined, warnMessages: [], deleteCalls: [], writeCalls: [], activeTab: undefined,
 };
 
 export function resetMachine(patch: Partial<FakeMachine> = {}) {
@@ -478,6 +480,7 @@ export function resetMachine(patch: Partial<FakeMachine> = {}) {
   state.modalChoice = undefined;
   state.warnMessages = [];
   state.deleteCalls = [];
+  state.writeCalls = [];
   state.activeTab = undefined;
   Object.assign(state, patch);
 }
@@ -502,6 +505,7 @@ export const workspace = {
     },
     writeFile: (u: Uri, d: Uint8Array): ThenableLike<void> => {
       state.files.set(key(u), d); markParents(key(u));
+      state.writeCalls.push({ path: key(u), bytes: d.byteLength });
       return settled(undefined);
     },
     createDirectory: (u: Uri): ThenableLike<void> => { state.dirs.add(key(u)); return settled(undefined); },

@@ -6,14 +6,16 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  docLayerWrite, layerFold, normalizePartName, splitBindingKey, joinBindingKey, dirChain, resolveLayerValue, relFrom,
+  completePlan, docLayerWrite, layerFold, normalizePartName, splitBindingKey, joinBindingKey, dirChain, resolveLayerValue, relFrom,
 } from '../../shared/bindingsLayer';
 
 type Map_ = Record<string, string>;
+interface Hit { ctx: string; name: string; file: string }
 interface Fixture {
   normalize: Array<{ in: string, out: string }>;
   write: Array<{ name: string, docRel: string, existing: Map_, incoming: Map_, expected: Map_ }>;
   fold: Array<{ name: string, dir: string, seed: Map_, layer: Map_, expected: Map_ }>;
+  complete: Array<{ name: string, docRel: string, hits: Hit[], recorded: Array<{ ctx: string, keys: string[] }>, expected: Array<{ key: string, value: string }> }>;
 }
 
 const FIXTURE_PATH = join(__dirname, '..', '..', 'shared', 'bindingsFixtures.json');
@@ -47,6 +49,28 @@ describe('读侧判据 layerFold（各层按那一层目录折回根相对）', 
     for (const c of fx.fold) {
       expect(layerFold(c.seed, c.dir, c.layer), c.name).toEqual(c.expected);
     }
+  });
+});
+
+describe('「写全配置」落表计划 completePlan（R169：桌面壳 `complete_bindings` 吃同一份夹具）', () => {
+  // 夹具里的 `recorded`＝那颗宿主自己的折叠视图键集（2026-10-20 分岔修的口径：只查入口文档链＝深层表里
+  // 已录的前缀键看不见 ⇒ 用户手写的那条被顶掉）。
+  const recorder = (list: Array<{ ctx: string; keys: string[] }>) => {
+    const m = new Map(list.map((r) => [r.ctx, r.keys]));
+    return (ctx: string, inst: string) => {
+      const keys = m.get(ctx) || [];
+      return keys.includes(`${ctx}::${inst}`) || keys.includes(inst);
+    };
+  };
+  it('夹具逐案吐同一份计划（颗数与顺序都算：JS Map 的插入序就是落表序）', () => {
+    expect(fx.complete.length, 'complete 族一颗都没有＝这格空跑').toBeGreaterThanOrEqual(5);
+    for (const c of fx.complete) {
+      expect(completePlan(c.docRel, c.hits, recorder(c.recorded)), c.name).toEqual(c.expected);
+    }
+  });
+  it('「已录入」只看那颗宿主自己的链（入口档已录⛔ 替深层宿主挡掉一条）', () => {
+    const plan = completePlan('top.djs', [{ ctx: 'sub/c.djs', name: 'u1', file: 'x.djs' }], recorder([{ ctx: 'top.djs', keys: ['u1'] }]));
+    expect(plan, '深层宿主那条与入口档的裸键无关').toEqual([{ key: 'sub/c.djs::u1', value: 'x.djs' }]);
   });
 });
 

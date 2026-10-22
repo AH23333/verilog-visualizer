@@ -83,5 +83,60 @@
       "layer": { "counter": "local.djs" },
       "expected": { "counter": "alu_top/local.djs" }
     }
+  ],
+  "complete": [
+    {
+      "name": "同层与跨层各一条：键的宿主段与值都相对本层（dir=sub）",
+      "docRel": "sub/top.djs",
+      "hits": [
+        { "ctx": "sub/top.djs", "name": "u1", "file": "parts/adder.djs" },
+        { "ctx": "sub/child.djs", "name": "c1", "file": "sub/x.djs" }
+      ],
+      "recorded": [],
+      "expected": [
+        { "key": "top.djs::u1", "value": "../parts/adder.djs" },
+        { "key": "child.djs::c1", "value": "x.djs" }
+      ],
+      "note": "部件住在工程根以外的层 ⇒ 值必须带 `../`；写侧不折（R167b §4#19 的写侧那半颗同族）"
+    },
+    {
+      "name": "已录入（前缀键命中）⇒ ⛔ 覆写用户手写的那条",
+      "docRel": "top.djs",
+      "hits": [{ "ctx": "top.djs", "name": "adder", "file": "root_adder.djs" }],
+      "recorded": [{ "ctx": "top.djs", "keys": ["top.djs::adder"] }],
+      "expected": []
+    },
+    {
+      "name": "已录入（裸键命中）同样跳过；ctx=''＝本文档（画布顶层实例不带宿主段）",
+      "docRel": "top.djs",
+      "hits": [{ "ctx": "", "name": "mux", "file": "lib/mux.djs" }],
+      "recorded": [{ "ctx": "top.djs", "keys": ["mux"] }],
+      "expected": []
+    },
+    {
+      "name": "命中⛔ 带部件文件 ⇒ 整条跳过（空值进表＝读侧把远层那条删掉）",
+      "docRel": "sub/top.djs",
+      "hits": [
+        { "ctx": "sub/top.djs", "name": "u1", "file": "" },
+        { "ctx": "sub/top.djs", "name": "u2", "file": "sub/ok.djs" }
+      ],
+      "recorded": [],
+      "expected": [{ "key": "top.djs::u2", "value": "ok.djs" }],
+      "note": "hits 是 agent 能直接喂的实参（compile.completeBindings）＝外部边界，⛔ 让一颗空串变成删除指令"
+    },
+    {
+      "name": "同名多命中：同宿主只记第一条，不同宿主各记一条；部件名先归一",
+      "docRel": "top.djs",
+      "hits": [
+        { "ctx": "top.djs", "name": "u1", "file": "a.djs" },
+        { "ctx": "top.djs", "name": "u1", "file": "b.djs" },
+        { "ctx": "sub/child.djs", "name": "u1", "file": "c.djs.djs" }
+      ],
+      "recorded": [],
+      "expected": [
+        { "key": "top.djs::u1", "value": "a.djs" },
+        { "key": "sub/child.djs::u1", "value": "c.djs" }
+      ]
+    }
   ]
 }

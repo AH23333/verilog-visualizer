@@ -86,30 +86,36 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // 运行期取名的两段（join 链）必须与 conf 目标一致——脚本改名两头必有一头当场红
     expect(read('src-tauri/src/agent.rs')).toMatch(/join\("scripts"\)\.join\("mock-agent\.mjs"\)/);
     expect(rsAgent).toMatch(/join\("mcp"\)\.join\("mcp-server\.cjs"\)/);
-    // 扩展侧同一颗（vsix 由 sync-webview 拷贝，目标路径名同步钉住）
-    expect(read('extension/sync-webview.js')).toContain(`path.join(mcpDst, 'mcp-server.cjs')`);
+    // 扩展侧同一颗（vsix 由同步步拷贝，目标路径名同步钉住）
+    expect(read('extension/sync-webview.js'), '打包同步行踪不明（同步步改名要先改这里）').toContain("require('./sync-mcp')");
+    expect(read('extension/sync-mcp.js'), '同步步⛔ 再产出那颗镜像').toContain(`'mcp-server.cjs'`);
   });
 
   // ⑥ R162 文档通道双壳同源。这颗闸的由来＝R161 的实坏：Rust 的 `vvh_request` 只按 RPC 解信封，
   //    DocApp 每 300ms debounce 发的 `{vvh:'doc',op:'edit'}` 因此落到 `未知方法: ` ⇒
   //    **桌面壳里编辑全部丢掉、且回包 id="" 没人认领 ⇒ 屏上一个错都不报**。
   //    名册等式（①）拦不住这一族：两颗都"在账"，坏的是**信封按 vvh 分道**这一层。
-  it('文档通道（ready/init/edit/revert）双壳同源，且 Rust 真的按 vvh 分道', () => {
+  it('文档通道双壳同源：入向三颗（ready/edit/completeBindings）＋出向四颗（init/revert/siblings/bindingsWritten）', () => {
     const custom = read('extension/src/customEditors.ts');
-    // Rust：分道（route 把 doc 交出去，⛔ 进 RPC 方法表）+ 两条入向 op + 两条出向 op
+    const docApp = read('src/doc/DocApp.tsx');
+    // Rust：分道（route 把 doc 交出去，⛔ 进 RPC 方法表）+ 三条入向 op + 四条出向 op
     expect(proto).toContain('"doc" => Route::Doc');
     expect(proto).toContain('Route::Doc => doc_channel');
     expect(proto).toContain('"ready" => DocAct::Ready');
     expect(proto, 'Rust doc 通道⛔ 吃 edit（＝编辑不落盘，R161 那个坏形状回来）').toContain('"edit" => DocAct::Edit');
-    expect(proto).toContain('"op": "init"');
-    expect(proto).toContain('"op": "revert"');
+    expect(proto, 'Rust doc 通道⛔ 吃 completeBindings（＝桌面那颗「写全配置」是哑按钮，R167e）').toContain('"completeBindings" => DocAct::CompleteBindings');
+    for (const op of ['init', 'revert', 'siblings', 'bindingsWritten']) {
+      expect(proto, `Rust 出向⛔ 发 ${op}（扩展壳会发＝两壳射程不等）`).toContain(`"op": "${op}"`);
+      expect(custom, `扩展壳⛔ 发 ${op}（漂移的另一半：只补桌面壳也红）`).toContain(`op: '${op}'`);
+      // 画布那一头也得认这句——宿主会发、消费者⛔ 接＝消息在半路没人领（R161 的 id="" 黑洞同族）
+      expect(docApp, `DocApp ⛔ 接 ${op}`).toContain(`'${op}'`);
+    }
     // 分道那颗纯函数要有会红的 Rust 侧证人（`cargo test`），⛔ 只靠这颗文本闸活着
     expect(proto).toContain('mod envelope_tests');
     // TS：同一套词汇（⛔ 一侧新加一条 op 而另一侧不认＝桌面壳静默半边）
     expect(custom).toContain("msg.op === 'ready'");
     expect(custom).toContain("msg.op === 'edit'");
-    expect(custom).toContain(`op: 'init'`);
-    expect(custom).toContain(`op: 'revert'`);
+    expect(custom, '扩展壳⛔ 认 completeBindings（画布那颗按钮交上来的东西没人落表）').toContain("msg.op === 'completeBindings'");
   });
 
   // ⑦ `newDoc` 是两份实现（TS 走 workspace.fs，Rust 走 std::fs）——种子正文与补扩展名这两条口径
@@ -235,13 +241,19 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // 收口取 `\n}`＝顶格那颗：内部块都缩进 4 格，用 `\n {4}\}` 会在 `else { … }` 那格就截断——本批第一跑实测）
     const rsSave = /fn save_export[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
     const rsSet = /fn set_doc_bindings[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
+    const rsTable = /fn write_doc_table[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
     expect(rsSave, 'Rust 另存为那颗函数体抽取失配（形状变了要同步改本闸）').not.toBe('');
     expect(rsSet, 'Rust 写表那颗函数体抽取失配').not.toBe('');
     expect(rsSave).toContain('Ok(json!(final_name))');
-    expect(rsSet).toContain('Ok(json!(table_rel))');
+    // R169：表名的主人从 set_doc_bindings 搬进两路共用的 `write_doc_table`（画布对话框与
+    // 「写全配置」都交回同一张表名）——这句按**新形状**问，⛔ 让旧字面串把这条腿判死。
+    expect(rsSet).toContain('write_doc_table(app, state, doc_name, &incoming)');
+    expect(rsTable, 'Rust 落表那颗函数体抽取失配').not.toBe('');
+    expect(rsTable).toContain('Ok(table_rel)');
     expect(rsSave, 'Rust 另存为回 true ⇒ 桌面壳那句话永远空').not.toContain('json!(true)');
     expect(rsSet, 'Rust 写表回 Null ⇒ 表名丢了').not.toContain('Ok(Value::Null)');
-    expect(rsSet, '无名文档那臂⛔ 落表（旧形状 join("") 之后 parent() 折到工程根上一层）').toContain('doc_table_rel');
+    expect(rsTable, 'Rust 落表回 Null ⇒ 表名丢了').not.toContain('Ok(Value::Null)');
+    expect(rsTable, '无名文档那臂⛔ 落表（旧形状 join("") 之后 parent() 折到工程根上一层）').toContain('doc_table_rel');
     // 表名一颗主人：TS 正本 ↔ Rust 常量逐字相等
     const tsMeta = /export const META_FILE = '([^']+)'/.exec(files)?.[1];
     const rsMeta = /const META_FILE: &str = "([^"]+)"/.exec(proto)?.[1];
@@ -285,5 +297,39 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(proto).toContain('layer_fold(&mut merged, &rel, b)');
     expect(proto, '写完绑定表⛔ 广播 ⇒ 桌面活画布看不见自己刚写的表（§4#20）').toContain('"op": "bindingsChanged"');
     expect(proto, 'Rust 整段替换的老形状回来（obj["bindings"] = bindings）').not.toContain('obj["bindings"] = bindings;');
+    // R169 第四族：「写全配置」的落表计划也住判据层，扩展壳只许调 completePlan（⛔ 再留一份 byName 去重）
+    expect(Array.isArray(fx.complete) && fx.complete.length, 'complete 族空').toBeGreaterThanOrEqual(5);
+    expect(layer, '判据层⛔ 定义 completePlan').toContain('export function completePlan');
+    expect(files, 'sandboxFiles 没吃 completePlan＝落表判断又长回宿主里').toContain('completePlan(docRel, pairs');
+    expect(files, 'sandboxFiles 里回来了第二份去重实现（byName）').not.toContain('byName');
+    expect(proto, 'Rust⛔ 接 complete_plan（桌面那颗按钮又是哑的）').toContain('complete_plan(&doc_rel');
+  });
+
+  // ⑮ R167e 的通用问法升格成尺：**假宿主每多一件能力＝闸门多一处量不到真宿主的缺；每少一件＝画布那段反应从来没被演过**。
+  //    R167a 那次（假宿主收到 ready 就无条件推 init）把"开档被拒"凭空盖掉，r164 [10] 臂第一跑就是假绿；
+  //    R169 现读到的另一半：假宿主会回 bindingsWritten，而真宿主（Rust）连这颗 op⛔ 认识。
+  //    所以这里判**两个方向**：假⊆真（⛔ 让闸门替真宿主吹牛）＋真⊆假（画布对每句出向推送的反应都得有地方演）。
+  it('假宿主的出向名册 ⇔ 真宿主（Rust protocol.rs）逐颗相等，两个方向都判', () => {
+    const fake = read('tests/_dochost.cjs');
+    // 只扫非测试部分：protocol.rs 的测试模块里那些 json! 是**入向**信封样例，把它们当"会发的句子"
+    // 就要求假宿主去发 edit/ready ⇒ 这把尺第一次跑就红给自己看。
+    // ⚠ 分割标记⛔ 用 `#[cfg(test)]`：文件第 96 行那句注释里就有这五个字符（本批第一跑实测：切出 3955 字符、
+    //   抽出 0 颗、两把 Set 空着相等＝假绿）。按**模块名**切，并要求抽到的颗数≥门槛——0 颗必须响。
+    const cut = proto.indexOf('mod envelope_tests');
+    expect(cut, 'protocol.rs 的测试模块标记不见了（本闸的切法要跟着改）').toBeGreaterThan(0);
+    const rust = proto.slice(0, cut);
+    const pair = (kind: string, op: string) => `${kind}/${op}`;
+    const emittedByFake = new Set<string>();
+    for (const m of fake.matchAll(/emit\(\{\s*vvh:\s*'(\w+)',\s*op:\s*'([\w-]+)'/g)) emittedByFake.add(pair(m[1], m[2]));
+    for (const m of fake.matchAll(/sendDoc\('([\w-]+)'\)/g)) emittedByFake.add(pair('doc', m[1]));
+    const emittedByRust = new Set<string>();
+    for (const m of rust.matchAll(/json!\(\{\s*"vvh":\s*"(\w+)",\s*"op":\s*"([\w-]+)"/g)) emittedByRust.add(pair(m[1], m[2]));
+    // 抽取颗数闸门（⛔ 两把 Set 都空着相等＝假绿）
+    expect(emittedByFake.size, '假宿主出向 op 抽取颗数＝0（正则失配＝这把尺瞎了）').toBeGreaterThanOrEqual(3);
+    expect(emittedByRust.size, 'Rust 出向 op 抽取颗数＝0（protocol.rs 信封形状变了）').toBeGreaterThanOrEqual(4);
+    // 只判 doc/push 两支：res 信封（回包）由 RPC 名册尺①管，⛔ 在这里重复一遍
+    const outbound = (s: Set<string>) => [...s].filter((k) => k.startsWith('doc/') || k.startsWith('push/')).sort();
+    expect(outbound(emittedByFake).filter((o) => !outbound(emittedByRust).includes(o)), '假宿主会发而真宿主发不出（闸门在骗自己）').toEqual([]);
+    expect(outbound(emittedByRust).filter((o) => !outbound(emittedByFake).includes(o)), '真宿主会发而假宿主从不演（画布那段反应没证人）').toEqual([]);
   });
 });

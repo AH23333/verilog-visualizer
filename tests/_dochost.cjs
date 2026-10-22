@@ -54,7 +54,7 @@ async function installFakeHost(page, seed) {
       Object.keys(mem).forEach((k) => delete mem[k]);
       Object.assign(mem, fs);
     };
-    const hist = { reqs: [], reads: [], exports: [], tables: [], edits: [], problems: [], outputs: [], docMessages: [], unknown: [] };
+    const hist = { reqs: [], reads: [], exports: [], tables: [], completes: [], edits: [], problems: [], outputs: [], docMessages: [], unknown: [] };
     window.__vvHost = { files: readFs(), docName: s.docName, hist, get lastEdit() { return hist.edits.length ? hist.edits[hist.edits.length - 1] : null; } };
     // 出向通道按**壳**分岔：VS Code 那侧是直接 window message；桌面壳那侧必须走垫片注册的
     // `listen('vvh-message')`（`index.html`/`doc.html` 里那段真代码），否则我测的是我自己写的形状。
@@ -76,6 +76,10 @@ async function installFakeHost(page, seed) {
       window.__vvHost.files = fs;
       emit({ vvh: 'doc', op, docName: s.docName, content: fs[s.docName] ?? '', siblings: siblings(fs, s.docName) });
     };
+    // 出向名册与真宿主对齐（R169 名册尺⑮：假⇔真两颗方向都判）。
+    // ⚠ 假宿主每多一件能力＝闸门多一处量不到真宿主的缺；少一件＝画布那段反应从来没被演过。
+    const pushBindingsChanged = () => emit({ vvh: 'push', op: 'bindingsChanged' });
+    const pushSiblings = () => { if (s.docName) emit({ vvh: 'doc', op: 'siblings', docName: s.docName, siblings: siblings(readFs(), s.docName) }); };
     const api = {
       postMessage: (m) => {
         if (!m || typeof m !== 'object') return;
@@ -88,6 +92,8 @@ async function installFakeHost(page, seed) {
               const n = withDjs(String(f.name)); fs[n] = String(f.content ?? ''); return n;
             });
             writeFs(fs); window.__vvHost.files = fs;
+            // 部件集合变了 ⇒ 真宿主（两壳）都会推 siblings（R160 那条活路）；假宿主⛔ 推＝画布"新部件不出现"这一族在闸门里量不到
+            if (written.some((n) => n.toLowerCase().endsWith('.djs'))) pushSiblings();
             return reply(m.id, written);
           }
           if (m.method === 'getAllBindings') return reply(m.id, s.bindings || {});
@@ -100,6 +106,7 @@ async function installFakeHost(page, seed) {
             const dir = cut > 0 ? rel.slice(0, cut) : '';
             const table = rel ? `${dir ? dir + '/' : ''}.verilogviz.json` : '';
             hist.tables.push(table);
+            pushBindingsChanged();          // 两壳真宿主写完都广播（§4#20）；假宿主此前⛔ 发＝画布那条重挂从来没被演过
             return reply(m.id, table);
           }
           // R164 桌面编译通路两颗：假宿主按**同一张文件表**答（真宿主读盘，这里读 localStorage 那张表）。
@@ -149,6 +156,7 @@ async function installFakeHost(page, seed) {
             writeFs(fs2);
             window.__vvHost.files = fs2;
             hist.exports.push(n);
+            if (n.toLowerCase().endsWith('.djs')) pushSiblings();     // 另存成一颗部件＝别的画布该看见（Rust save_export 同臂）
             return reply(m.id, n);
           }
           if (m.method === 'publishProblems') { hist.problems.push(args.items || []); return reply(m.id, null); }
@@ -163,6 +171,14 @@ async function installFakeHost(page, seed) {
           // 假宿主⛔ 无条件推——否则"开档被拒"那一形会被一份凭空来的 init 盖掉（R167a 加那颗臂时实测）。
           if (m.op === 'ready') { if (s.docName) return sendDoc('init'); return; }
           if (m.op === 'edit') {
+            if (s.failWrite) {
+              // 落盘失败那一形（Rust：fs::write 报错 ⇒ 回一份磁盘真值 ＋ reason=writeFailed）。
+              // 画布拿到真值重铺，用户改的那半没了——⚠ 必须有一句上屏，否则用户视角是"我画的东西自己消失了"。
+              const disk = readFs()[s.docName] ?? '';
+              emit({ vvh: 'doc', op: 'revert', docName: s.docName, content: disk, reason: 'writeFailed', why: String(s.failWrite) });
+              hist.edits.push('REFUSED:' + String(m.content ?? ''));
+              return;
+            }
             const fs = readFs();
             fs[s.docName] = String(m.content ?? '');
             writeFs(fs); window.__vvHost.files = fs;
@@ -170,7 +186,11 @@ async function installFakeHost(page, seed) {
             return;
           }
           if (m.op === 'completeBindings') {
-            emit({ vvh: 'doc', op: 'bindingsWritten' });
+            // 落表判据归 `shared/bindingsLayer.completePlan`（vitest＋cargo 各吃一份夹具＝成对判）。
+            // 假宿主⛔ 再抄一遍那颗判据（抄＝第三真源），只记账＋照真宿主回两句：写全配置成功。
+            hist.completes.push(Array.isArray(m.hits) ? m.hits.length : 0);
+            pushBindingsChanged();
+            emit({ vvh: 'doc', op: 'bindingsWritten', docName: s.docName });   // ⛔ 带 written 颗数：假宿主算不出真宿主会落几条，报一颗编的数＝骗闸门
           }
         }
       },
@@ -220,6 +240,7 @@ async function fakeHostReadout(page) {
       unknown: h.hist.unknown.slice(),
       reads: h.hist.reads.slice(),
       edits: h.hist.edits.length,
+      completes: h.hist.completes.slice(),
       problems: h.hist.problems.length,
       // R164：判据要读的是**上送的问题正文**（颗数只能证明"上过一次"，⛔ 证明上的是哪一句）
       problemItems: h.hist.problems.reduce((a, b) => a.concat(b), []),

@@ -5,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import * as crypto from 'node:crypto';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 type Stub = typeof import('./vscodeApiStub');
@@ -53,6 +54,33 @@ describe('MCP 桥·管道名算法双源锁', () => {
     expect(pipeNameFor('D:/p')).not.toBe(pipeNameFor('D:/pp'));
     expect(pipeNameFor('D:/p')).toMatch(process.platform === 'win32'
       ? /^\\\\\.\\pipe\\vv-mcp-[0-9a-f]{12}$/ : /vv-mcp-[0-9a-f]{12}\.sock$/);
+  });
+});
+
+describe('MCP 桥·镜像件（正本一颗，extension/mcp 是构建产物）', () => {
+  const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  const sha256 = (p: string) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+  const MASTER = path.join(ROOT, 'mcp/mcp-server.cjs');
+  const MIRROR = path.join(ROOT, 'extension/mcp/mcp-server.cjs');
+
+  // R167h 的归责更正：这里**不是**"两份逐字相同的副本各吃一颗"——镜像由 sync-mcp.js 生成且在 .gitignore 里，
+  // 真缺陷＝旧版只有 `ext:package` 才同步，而 `pnpm app:vscode`/`ext:build`（开发态 F5 走的那条）⛔ 跑：
+  // 改了正本、开发态 agent 起的还是上一版那颗桥（沙盒产物树没随 build 更新那一族）。
+  it('镜像在场就必须与正本逐字节相等（⛔ 只比大小——漂一个字符没人知道）', () => {
+    expect(fs.existsSync(MASTER), '正本 mcp/mcp-server.cjs 不在场').toBe(true);
+    if (!fs.existsSync(MIRROR)) return;               // 全新克隆没构建过＝没有镜像，合法（生成物⛔ 入库）
+    expect(sha256(MIRROR), 'extension/mcp 那份与正本不同：要么手改了镜像，要么构建没同步').toBe(sha256(MASTER));
+  });
+  it('同步步一颗主人，两条入口都跑它（esbuild 构建 / sync-webview 打包）', () => {
+    expect(read('extension/esbuild.js'), '扩展构建没同步桥镜像＝开发态起旧桥').toContain("require('./sync-mcp').syncMcp()");
+    expect(read('extension/sync-webview.js')).toContain("require('./sync-mcp')");
+    // 禁项：inline 抄件回来＝第二份同步算法（它自己就是那颗漂移源）
+    expect(read('extension/sync-webview.js'), 'sync-webview 里⛔ 再自己拷桥').not.toContain('mcpSrc');
+    expect(read('.gitignore'), '镜像必须登记为生成物，否则它看着像源码').toContain('extension/mcp/');
+  });
+  it('两壳各自的取桥路径仍指到那颗生成物/正本（消费点改名要当场红）', () => {
+    expect(read('extension/src/agentRuntime.ts')).toContain(`path.join(opts.extensionPath, 'mcp', 'mcp-server.cjs')`);
+    expect(read('src-tauri/src/agent.rs')).toMatch(/join\("mcp"\)\.join\("mcp-server\.cjs"\)/);
   });
 });
 
