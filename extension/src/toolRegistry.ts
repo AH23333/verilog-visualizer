@@ -47,6 +47,10 @@ export interface ToolDef {
   title: string;
   description: string;
   schema: ToolSchema;
+  /** HITL 弹窗上那句"这次到底在动哪一颗"（R190）。⛔ 必填：只有**会让用户看不见后果**的那几颗写面需要——
+   *  弹窗只念 description 时，用户点的是"要不要允许 fs.writeTextFile"，而他真正该看的是**哪个文件、多大一段**。
+   *  返回值⛔ 进审计（那本账另有 `argsDigest` 那颗主人），只用于屏幕上那一格确认。 */
+  approvalDetail?: (args: Record<string, unknown>) => string;
   handler: (context: vscode.ExtensionContext, args: Record<string, unknown>, caller: ToolCaller) => Promise<unknown>;
 }
 
@@ -167,8 +171,10 @@ export async function executeTool(
   // 传输层纪律（批次二：MCP/LangGraph 接线时 subject/surface 由传输固化，业务代码⛔ 自造身份）。
   const isOwnUi = caller.surface === 'ui' && caller.subject === 'ui' && caller.interactive === true;
   if (ct.requiresApproval && !isOwnUi) {
+    // 先说"这次动的是哪一颗"，再说"这类工具是什么"——只念 description 的那版让用户点对一颗看不见目标的允许票。
+    const detail = def.approvalDetail?.(args) ?? '';
     const pick = await vscode.window.showWarningMessage(
-      `API 工具「${id}」要求确认后执行（调用方 ${caller.subject}）。${ct.description ?? def.description}`,
+      `API 工具「${id}」要求确认后执行（调用方 ${caller.subject}）。${detail ? `▸ ${detail}\n` : ''}${ct.description ?? def.description}`,
       { modal: true } as any, '允许');
     if (pick !== '允许') {
       return fail('NOT_APPROVED', 'denied', `[API_NOT_APPROVED] ${id}：用户未批准`, 'HITL 拒',

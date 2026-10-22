@@ -273,4 +273,9 @@ export const EN: Record<string, string> = {
   '⚠ 本轮 agent 以 bypassPermissions 运行：原生工具不做任何安全确认，改动绕开统一调用层的四道闸，也⛔ 进 .vv/audit 那本账。': 'WARNING: this agent turn runs with bypassPermissions — native tools perform no safety confirmation, changes bypass the four gates of the unified call layer, and they never enter the .vv/audit ledger.',
   '后端配置：model（aider 用，可填本地 Ollama 端点）/ apiKey（claude 用）/ command（覆盖默认命令）/ permissionMode（claude 用，见那颗 enum；缺省＝default，原生写面被摘掉）': 'Backend settings: model (aider; a local Ollama endpoint works) / apiKey (claude) / command (overrides the default) / permissionMode (claude; see its enum — default when unset, which disallows native write tools).',
   'claude 的许可档。⚠ `bypassPermissions`＝官方说法"skips all safety checks"：原生工具不做任何确认，绕开这里的四道闸与 .vv/audit 账——面板会喊出来，账上也记一行 `agent.posture`': 'Claude permission mode. WARNING: bypassPermissions means "skips all safety checks" per the official docs — native tools confirm nothing, bypassing the four gates and the .vv/audit ledger here. The panel says it out loud and a line goes into the ledger as agent.posture.',
+  '写正文': 'Write text',
+  '把整段 UTF-8 正文写进 Verilog 源码或说明文本（覆写式，帽 256KB）；目标已存在要显式 overwrite；.djs／绑定表／.vv/* 一律拒。': 'Write a whole UTF-8 body into a Verilog source or note file (overwrite style, capped at 256KB); an existing target requires an explicit overwrite; .djs / binding tables / .vv/* are always refused.',
+  '目标文件（根相对或 fsPath/file: uri，且必须在当前工程内）': 'target file (root-relative, fsPath or file: uri) — must live inside the current project',
+  '整段新正文（覆写式；这颗工具⛔ diff／补丁语义）': 'the full new body (overwrite; this tool has no diff/patch semantics)',
+  '目标已在盘上时必须显式给 true＝承认会盖掉现有内容': 'must be explicitly true when the target is already on disk = acknowledging the existing content gets replaced',
 };

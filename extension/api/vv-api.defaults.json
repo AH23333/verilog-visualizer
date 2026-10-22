@@ -270,6 +270,18 @@
       "since": "0.2.0",
       "description": "段级消毒+递归建目录"
     },
+    "fs.writeTextFile": {
+      "perm": "file-write",
+      "sideEffects": "file-write",
+      "surfaces": [
+        "ui",
+        "mcp"
+      ],
+      "ref": "fs.writeTextFile",
+      "requiresApproval": true,
+      "returns": "uri:string, bytes:number, created:boolean, replacedBytes:number|null",
+      "since": "0.5.0"
+    },
     "bindings.get": {
       "perm": "read",
       "sideEffects": "none",

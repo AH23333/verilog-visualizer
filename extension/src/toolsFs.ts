@@ -8,6 +8,8 @@
 import * as vscode from 'vscode';
 import { registerTool, argUri, ToolError } from './toolRegistry';
 import { broadcastBindingsChanged, projectRoot } from './dispatch';
+import { rootRel } from './verilogDomain';
+import { isExcludedDirName } from '../../shared/projectScan';
 import {
   moveToFile, renameEntry, deleteEntry, importFromUris, duplicateFile, duplicateFolder,
 } from './sandboxFiles';
@@ -16,6 +18,11 @@ import { createVerilogFile, createSandboxFile, createFolder } from './examples';
 let registered = false;
 
 const uriOut = (u: vscode.Uri): { uri: string } => ({ uri: u.fsPath.replace(/\\/g, '/') });
+
+/** `fs.writeTextFile` 的射程：Verilog 源码＋说明文本（R190）。结构化那份真相⛔ 从这里写——见那颗工具里的注释。 */
+const SOURCE_WRITE_EXT = ['v', 'sv', 'vh', 'svh', 'md', 'txt'];
+/** 正文帽＝与读那一族同一档（现读 `res.parseFile` 用 256KB），写这一侧⛔ 更大＝一次调用把整盘内存搬进文件。 */
+const TEXT_WRITE_CAP = 256 * 1024;
 
 /** 上账入口（activate 调一次；重复调用幂等跳过）。 */
 export function registerFilesystemTools(): void {
@@ -148,6 +155,74 @@ export function registerFilesystemTools(): void {
     handler: async (ctx, a) => {
       const dir = a.dir ? argUri(a.dir, projectRoot(ctx)) : projectRoot(ctx);
       return uriOut(await createFolder(ctx, dir, String(a.name ?? '')));
+    },
+  });
+
+  // R190・agent 唯一的一条"写正文"路。为什么必须有这颗：R188 把 spawn 出去的 agent 收成有闸默认
+  // （原生 Edit/Write/Bash 一律拒），而这一族 52 颗里⛔ 任何一颗能把一段正文写进已有的源码文件——
+  // 结果"让 agent 帮我改 .v"这条主用途无路可走。fail-closed 的方向是对的，但产品⛔ 能只有闸门没有门。
+  // 射程＝Verilog 源码与说明文本。结构化产物各有自己的主人（`.djs` 归编辑器保存、`.verilogviz.json` 归
+  // `bindings.set`／`bindings.complete`、`.vv/*` 归配置层），从这颗工具写下去就是绕开那些主人的纪律 ⇒ 拒。
+  registerTool({
+    id: 'fs.writeTextFile', title: '写正文',
+    description: '把整段 UTF-8 正文写进 Verilog 源码或说明文本（覆写式，帽 256KB）；目标已存在要显式 overwrite；.djs／绑定表／.vv/* 一律拒。',
+    schema: {
+      type: 'object',
+      properties: {
+        uri: { type: 'string', description: '目标文件（根相对或 fsPath/file: uri，且必须在当前工程内）' },
+        content: { type: 'string', description: '整段新正文（覆写式；这颗工具⛔ diff／补丁语义）' },
+        overwrite: { type: 'boolean', description: '目标已在盘上时必须显式给 true＝承认会盖掉现有内容' },
+      },
+      required: ['uri', 'content'],
+    },
+    // HITL 那一格先说"动哪一颗、多大一段"：只念 description 的版本让用户点对一颗看不见目标的允许票。
+    approvalDetail: (a) => `写入 ${String(a.uri ?? '(⛔ 带 uri)')}，${new TextEncoder().encode(String(a.content ?? '')).length} 字节${a.overwrite === true ? '（目标已在盘上＝会覆盖）' : ''}`,
+    handler: async (ctx, a) => {
+      const root = projectRoot(ctx);
+      const target = argUri(a.uri, root);
+      const rel = rootRel(root, target);
+      const segs = rel.split('/');
+      const base = segs[segs.length - 1] ?? '';
+      // 根外＝绝对形状（`rootRel` 对根外的 Uri 折回绝对路径，见那颗函数文件头）
+      if (rel.startsWith('..') || rel.startsWith('/') || /^[a-zA-Z]:/.test(rel)) {
+        throw new ToolError('BAD_REQUEST',
+          `[API_BAD_REQUEST] fs.writeTextFile 没写：目标在工程外（${rel}）`, '',
+          '这颗工具只写当前工程内的文件；要改工程外的文件，先把那个文件夹开成工作区');
+      }
+      const badDir = segs.slice(0, -1).find((s) => isExcludedDirName(s));
+      if (badDir) {
+        throw new ToolError('BAD_REQUEST',
+          `[API_BAD_REQUEST] fs.writeTextFile 没写：目标在被跳过的目录「${badDir}/」里（构建产物与依赖目录⛔ 归本工具改）`, '',
+          '写工程源码树内的路径，如 top.v、tb/counter.v');
+      }
+      const ext = (base.match(/\.([A-Za-z0-9]+)$/) ?? ['', ''])[1].toLowerCase();
+      if (!SOURCE_WRITE_EXT.includes(ext)) {
+        throw new ToolError('BAD_REQUEST',
+          `[API_BAD_REQUEST] fs.writeTextFile 没写：.${ext || '(无后缀)'}⛔ 在这颗工具的射程里（只写 ${SOURCE_WRITE_EXT.join('/')}）`, '',
+          '画布文档（.djs）请用编辑器保存那颗；绑定表（.verilogviz.json）请用 bindings.set 或 bindings.complete；工程配置（.vv/*）归配置层');
+      }
+      const bytes = new TextEncoder().encode(String(a.content ?? ''));
+      if (bytes.byteLength > TEXT_WRITE_CAP) {
+        throw new ToolError('TOO_LARGE',
+          `[API_TOO_LARGE] fs.writeTextFile 没写：正文 ${bytes.byteLength} 字节超帽 ${TEXT_WRITE_CAP}`, '',
+          '分段写，或先 res.readProjectFile 读回来改；整颗大文件不属于这颗工具的用法');
+      }
+      let onDisk: number | null = null;
+      try { onDisk = (await vscode.workspace.fs.stat(target)).size; } catch { onDisk = null; }
+      if (onDisk !== null && a.overwrite !== true) {
+        throw new ToolError('BAD_REQUEST',
+          `[API_BAD_REQUEST] fs.writeTextFile 没写：${rel} 已在盘上（${onDisk} 字节）而这次没带 overwrite:true`, '',
+          '承认会盖掉现有内容就带 overwrite:true；只想新建就换一个还没被占用的名字');
+      }
+      // 父目录不在＝NOT_FOUND（⛔ 顺手建目录——那颗主人是 fs.createFolder；路径打错就在这里喊住，⛔ 悄悄长出一棵树）
+      const parent = vscode.Uri.joinPath(root, ...segs.slice(0, -1));
+      try { await vscode.workspace.fs.stat(parent); } catch {
+        throw new ToolError('NOT_FOUND',
+          `[API_NOT_FOUND] fs.writeTextFile 没写：父目录不在（${segs.slice(0, -1).join('/') || rel}）`, '',
+          '先用 fs.createFolder 建那一层目录，或把文件写到已存在的目录里');
+      }
+      await vscode.workspace.fs.writeFile(target, bytes);
+      return { ...uriOut(target), bytes: bytes.byteLength, created: onDisk === null, replacedBytes: onDisk };
     },
   });
 }
