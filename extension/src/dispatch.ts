@@ -15,7 +15,8 @@ import { uniqueName } from './naming';
 import { rootRel, isBindingTargetValue, SOURCE_READ_CAP_BYTES, walkProjectRels } from './verilogDomain';
 import { VERILOG_EXT, SANDBOX_EXT } from '../../shared/verilogDomain';
 import { capInfo } from '../../shared/projectScan';
-import { runAgent, setAgentConfig, type AgentConfig, type AgentBackend } from './agentRuntime';
+import { runAgent, setAgentConfig, getAgentState, agentPosture, type AgentConfig, type AgentBackend } from './agentRuntime';
+import { auditToolCall } from './apiAudit';
 
 /** Problems 面板接管：webview 编译后经 publishProblems 落到这里。
  *  ⚠ **惰性创建**：extensionHost.test 的 vscode 桩没有 createDiagnosticCollection/
@@ -464,6 +465,16 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       }
       const cwd = projectRoot(context).fsPath;
       const extensionPath = context.extensionPath;
+      // R188（§4#13）：这一轮 agent 被给了多大面，**必须进账**。`host.agentRun` 那行只说"跑了一次"，
+      // 而"这一次它手上的原生写面是摘掉的还是 bypassPermissions 全开"才是排障与安全复盘要看的那一句。
+      // 用与 agentRuntime 拼 argv 时同一颗 `agentPosture()`——⛔ 两处各算一次＝屏幕上说的与账上记的对不上。
+      const p = agentPosture(getAgentState().backend, getAgentState().config);
+      auditToolCall(context, {
+        tool: 'host.agentRun', ref: 'agent.posture', subject: caller.subject, channel: caller.surface,
+        verdict: 'auto', ms: 0, args: {},
+        note: `backend=${p.backend} mode=${p.mode} gated=${p.gated} nativeTools=${p.nativeTools}`
+          + (p.unknown ? ` permissionMode⛔ 认识(${p.requested})` : ''),
+      });
       void runAgent(
         { sessionId: String(args.sessionId || ''), prompt: String(args.prompt || ''), cwd, extensionPath },
         broadcastAgentEvent,
@@ -586,7 +597,19 @@ const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema }> = {
       type: 'object',
       properties: {
         backend: { type: 'string', enum: ['mock', 'aider', 'claude'], description: 'agent 后端；mock＝内置演示（免依赖），aider＝开源免费模型，claude＝Anthropic' },
-        config: { type: 'object', description: '后端配置：model（aider 用，可填本地 Ollama 端点）/ apiKey（claude 用）/ command（覆盖默认命令）' },
+        config: {
+          type: 'object',
+          description: '后端配置：model（aider 用，可填本地 Ollama 端点）/ apiKey（claude 用）/ command（覆盖默认命令）/ permissionMode（claude 用，见那颗 enum；缺省＝default，原生写面被摘掉）',
+          properties: {
+            model: { type: 'string' },
+            apiKey: { type: 'string' },
+            command: { type: 'string' },
+            // 名单由 `agentRuntime.PERMISSION_MODES` 那一份说了算（2026-10-22 现读官方 docs/en/permission-modes），
+            // ⛔ 在这里另抄一份＝两份真相；对账归 `tests/unit/agentMcp.test.ts` 的 R188 那一档（两壳＋这颗 enum 三份逐颗相等），
+            // 而这两句 description 的英文项由 i18n 完备闸钉（漏翻当场红——本轮就是被它抓出来的）。
+            permissionMode: { type: 'string', enum: ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'], description: 'claude 的许可档。⚠ `bypassPermissions`＝官方说法"skips all safety checks"：原生工具不做任何确认，绕开这里的四道闸与 .vv/audit 账——面板会喊出来，账上也记一行 `agent.posture`' },
+          },
+        },
       },
     },
   },

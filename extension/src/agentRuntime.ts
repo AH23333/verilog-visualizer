@@ -27,7 +27,39 @@ export interface AgentEvent {
 }
 
 export type AgentBackend = 'mock' | 'aider' | 'claude';
-export interface AgentConfig { model?: string; apiKey?: string; command?: string; }
+export interface AgentConfig { model?: string; apiKey?: string; command?: string; permissionMode?: string; }
+
+/** `--permission-mode` 认得的档位（2026-10-22 现读官方 docs/en/permission-modes 那一页的名单）。
+ *  ⚠ 这份名单**随 CLI 版本漂**（现读 GitHub anthropics/claude-code#54080：不同版本 `--permission-mode` 的 choice 集不同）
+ *  ⇒ ⛔ 在这里"猜应该还有哪一档"；名单外的字符串一律回落 `default` 并上屏说一句。
+ *  把一颗拼错变成"整轮 agent 起不来"是更坏的形状（用户只会认为产品坏了），而默默收下拼错＝那道闸不存在。 */
+export const PERMISSION_MODES = ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'] as const;
+
+/** 有闸姿态下摘掉的原生工具面。⚠ `--disallowedTools` 收的是**空格分隔的一串 token**（现读 docs/en/cli-reference 的用法行
+ *  `--disallowedTools "Edit" "*"`），⛔ 拼成 `'Edit,Write'` 一坨交出去——那会被当成**一颗**⛔ 存在的工具名，
+ *  一条都不命中＝看起来收窄了而⛔ 收窄（fail-open，正是 §4#13 那句话里"无工具面收窄"的另一副脸）。 */
+export const NATIVE_WRITE_TOOLS = ['Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'Bash'];
+
+export interface AgentPosture {
+  backend: AgentBackend;
+  mode: string;           // 真交给 CLI 的那一档（仅 claude 有意义）
+  requested: string;      // 配置里那颗原文（⛔ 认识时也留着，那句话要说得出用户写了什么）
+  unknown: boolean;       // 档位⛔ 在名单里 ⇒ 已回落
+  nativeTools: boolean;   // 这一路 agent 手上有没有原生读写面（mock＝无）
+  gated: boolean;         // true＝本轮摘原生写面，写只能走统一调用层（有闸有账）
+}
+
+/** 这一轮 agent 到底被给了多大面——**唯一的一份判据**（`dispatch.ts` 落账那句与这里拼 argv 用的是同一颗函数，
+ *  ⛔ 两处各算一次＝屏幕上说的与账上记的对不上）。 */
+export function agentPosture(backend: AgentBackend, config: AgentConfig): AgentPosture {
+  const requested = String(config.permissionMode ?? 'default');
+  const known = (PERMISSION_MODES as readonly string[]).includes(requested);
+  const mode = known ? requested : 'default';
+  if (backend === 'claude') return { backend, mode, requested, unknown: !known, nativeTools: true, gated: mode !== 'bypassPermissions' };
+  // aider 那颗 `--yes-always` 就是"改动全部自动同意"，且它⛔ 接我们的桥 ⇒ 天生无闸（gated:false 如实）
+  if (backend === 'aider') return { backend, mode: '--yes-always', requested, unknown: !known, nativeTools: true, gated: false };
+  return { backend, mode: 'n/a', requested, unknown: false, nativeTools: false, gated: true };
+}
 
 interface RunOpts { sessionId: string; prompt: string; cwd: string; extensionPath: string; }
 
@@ -54,17 +86,32 @@ export function buildClaudeMcpArgs(cwd: string, serverPath: string, tmpDir: stri
 let current: { backend: AgentBackend; config: AgentConfig } = { backend: 'mock', config: {} };
 export function setAgentConfig(backend: AgentBackend, config: AgentConfig): void { current = { backend, config }; }
 
+/** 当前后端与配置（`dispatch.ts` 在 agentRun 落账那句要用它算同一份 posture——⛔ 让账上记的与 argv 里拼的是两副判断）。 */
+export function getAgentState(): { backend: AgentBackend; config: AgentConfig } { return current; }
+
+/** claude 那一路的 argv（收成一颗纯函数＝证人能直接问"交出去的是哪几颗 token"，⛔ 必真起一颗外部进程才看得见）。
+ *  ⚠ `--disallowedTools` 后面**一颗工具名一个 token**（官方用法行 `--disallowedTools "Edit" "*"`）：
+ *  把五颗拼成 `'Edit,MultiEdit,…'` 一坨交出去，那会被当成一颗⛔ 存在的工具名＝一条都不命中＝看起来收窄了而⛔ 收窄。 */
+export function claudeArgs(prompt: string, posture: AgentPosture, mcpArgs: string[]): string[] {
+  const a = ['-p', prompt, '--output-format', 'stream-json', '--permission-mode', posture.mode];
+  if (posture.gated) a.push('--disallowedTools', ...NATIVE_WRITE_TOOLS);
+  return [...a, ...mcpArgs];
+}
+
 export function runAgent(opts: RunOpts, onEvent: (e: AgentEvent) => void): void {
   const backend = current.backend;
   const config = current.config;
   const emit = (e: Partial<AgentEvent>) => onEvent({ sessionId: opts.sessionId, ...e } as AgentEvent);
 
+  const posture = agentPosture(backend, config);
   let cmd: string;
   let args: string[];
   if (backend === 'mock') {
     cmd = config.command || process.execPath;
     args = [path.join(opts.extensionPath, 'scripts', 'mock-agent.mjs'), opts.prompt, opts.cwd];
   } else if (backend === 'aider') {
+    // R188（§4#13）：这一路⛔ 我们的闸，也说给用户听——旧行为是安静地 spawn 一颗"改动全自动接受"的进程。
+    emit({ type: 'text', text: t('aider 后端本轮走 --yes-always：文件改动自动接受，⛔ 经统一调用层的四道闸，也不落 .vv/audit 账。') });
     cmd = config.command || 'aider';
     const modelFlag = config.model ? ['--model', config.model] : [];
     args = [...modelFlag, '--yes-always', '--no-auto-commits', '--message', opts.prompt];
@@ -81,13 +128,26 @@ export function runAgent(opts: RunOpts, onEvent: (e: AgentEvent) => void): void 
       //   把三元塞进 `t(cond ? 'A' : 'B')` 里，两颗键就都成了"表里有、没人用"的孤儿（当场红给我看过）。
       emit({
         type: 'text',
-        text: process.env.VV_DISABLE_MCP
-          ? t('已按 VV_DISABLE_MCP 摘掉统一调用层桥：本轮 agent 走原生工具，改动不进门禁、不落 .vv/audit。')
-          : t('统一调用层桥不在场（mcp-server 未随包）：本轮 agent 走原生工具，改动不进门禁、不落 .vv/audit。'),
+        text: posture.gated
+          ? t('统一调用层桥不在场（mcp-server 未随包），且本轮已收窄原生写面：这一轮 agent 只能读，⛔ 改得了文件。')
+          : process.env.VV_DISABLE_MCP
+            ? t('已按 VV_DISABLE_MCP 摘掉统一调用层桥：本轮 agent 走原生工具，改动不进门禁、不落 .vv/audit。')
+            : t('统一调用层桥不在场（mcp-server 未随包）：本轮 agent 走原生工具，改动不进门禁、不落 .vv/audit。'),
       });
     }
-    args = ['-p', opts.prompt, '--output-format', 'stream-json', '--permission-mode', 'bypassPermissions',
-      ...mcpArgs];
+    // R188（§4#13 那颗安全账）：默认档位＝`default`。⛔ 再一路 `bypassPermissions`——那一档按官方说法
+    // "skips all safety checks"，而 -p（无头）里没人能答允：等于把这四道闸与账整个绕过去，账上还看不出来。
+    // 有闸姿态额外摘掉原生写面：写只能经 MCP 桥发，才吃得到闸与账（`--disallowedTools` 一颗一个 token）。
+    if (posture.unknown) {
+      emit({ type: 'text', text: t('permissionMode:{requested} ⛔ 在 Claude Code 认得的档位名单里（现读：{list}）；本轮按 {mode} 起。', { requested: posture.requested, list: PERMISSION_MODES.join(' / '), mode: posture.mode }) });
+    }
+    emit({
+      type: 'text',
+      text: posture.gated
+        ? t('本轮已收窄 agent 的原生写面（Edit／Write／NotebookEdit／Bash 一律拒绝）：要改文件请走统一调用层＝有闸有账。')
+        : t('⚠ 本轮 agent 以 bypassPermissions 运行：原生工具不做任何安全确认，改动绕开统一调用层的四道闸，也⛔ 进 .vv/audit 那本账。'),
+    });
+    args = claudeArgs(opts.prompt, posture, mcpArgs);
     if (config.apiKey) (process.env as Record<string, string>).ANTHROPIC_API_KEY = config.apiKey;
   } else {
     emit({ type: 'error', message: t('未知 agent 后端：{backend}', { backend }) });

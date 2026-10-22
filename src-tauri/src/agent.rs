@@ -29,11 +29,45 @@ pub struct AgentConfig {
     pub model: Option<String>,
     pub api_key: Option<String>,
     pub command: Option<String>,
+    pub permission_mode: Option<String>,
 }
 
 static CURRENT: Mutex<Option<AgentConfig>> = Mutex::new(None);
 
-/// 前端 `agentConfig`：选后端 + 填配置（model / apiKey / command 覆盖）。
+/// `--permission-mode` 认得的档位（与 `extension/src/agentRuntime.ts` 的 `PERMISSION_MODES` **同一份**，
+/// 由 `tauriMirror.test.ts` 那把跨语言尺逐颗钉相等；2026-10-22 现读官方 docs/en/permission-modes）。
+pub const PERMISSION_MODES: [&str; 6] = ["default", "acceptEdits", "plan", "auto", "dontAsk", "bypassPermissions"];
+
+/// 有闸姿态摘掉的原生工具面（同上，与 TS 那颗 `NATIVE_WRITE_TOOLS` 逐颗相等）。
+/// ⚠ `--disallowedTools` 收空格分隔的一串 token：拼成 `'Edit,Write'` 一坨＝一颗⛔ 存在的名字，一条都不命中＝fail-open。
+pub const NATIVE_WRITE_TOOLS: [&str; 5] = ["Edit", "MultiEdit", "Write", "NotebookEdit", "Bash"];
+
+pub struct Posture {
+    pub mode: String,
+    pub requested: String,
+    pub unknown: bool,
+    pub gated: bool,
+}
+
+/// 这一轮 agent 被给了多大面（桌面壳侧的那一份；与扩展壳同一判据）。
+/// 名单外的档位回落 `default` 并如实说一句——⛔ 默默收下拼错＝那道闸其实不存在，
+/// 而把拼错变成"整轮起不来"又是更坏的形状。
+pub fn agent_posture(backend: &AgentBackend, cfg: &AgentConfig) -> Posture {
+    let requested = cfg.permission_mode.clone().unwrap_or_else(|| "default".to_string());
+    let known = PERMISSION_MODES.contains(&requested.as_str());
+    let mode = if known { requested.clone() } else { "default".to_string() };
+    match backend {
+        AgentBackend::Claude => {
+            let gated = mode != "bypassPermissions";   // 先算再交出 `mode`（结构体字段初始化里移动后再比＝E0382）
+            Posture { mode, requested, unknown: !known, gated }
+        }
+        // aider 的 `--yes-always` 就是"改动全部自动同意"，且它⛔ 接我们的桥
+        AgentBackend::Aider => Posture { mode: "--yes-always".to_string(), requested, unknown: !known, gated: false },
+        AgentBackend::Mock => Posture { mode: "n/a".to_string(), requested, unknown: false, gated: true },
+    }
+}
+
+/// 前端 `agentConfig`：选后端 + 填配置（model / apiKey / command / permissionMode 覆盖）。
 pub fn set_config(args: Value) {
     let backend = match args.get("backend").and_then(|v| v.as_str()) {
         Some("aider") => AgentBackend::Aider,
@@ -44,7 +78,8 @@ pub fn set_config(args: Value) {
     let model = cfg.get("model").and_then(|v| v.as_str()).map(|s| s.to_string());
     let api_key = cfg.get("apiKey").and_then(|v| v.as_str()).map(|s| s.to_string());
     let command = cfg.get("command").and_then(|v| v.as_str()).map(|s| s.to_string());
-    *CURRENT.lock().unwrap() = Some(AgentConfig { backend, model, api_key, command });
+    let permission_mode = cfg.get("permissionMode").and_then(|v| v.as_str()).map(|s| s.to_string());
+    *CURRENT.lock().unwrap() = Some(AgentConfig { backend, model, api_key, command, permission_mode });
 }
 
 /// mock 脚本路径：优先取打包资源目录里的 `scripts/mock-agent.mjs`（tauri.conf.json 的 bundle.resources 拷进来）；
@@ -120,6 +155,7 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
         model: None,
         api_key: None,
         command: None,
+        permission_mode: None,
     });
 
     // 桌面壳的 agent 面**当下没有闸与账**（PRODUCT_FORM §4#14，现读证据：MCP 桥那根命名管道只有
@@ -127,6 +163,10 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     // claude 带着 --strict-mcp-config 面对的是一份死 server＝只剩原生工具，而原生工具又是
     // bypassPermissions（§4#13））。Rust 侧闸账（A 案）还没落地之前，先把这句话上屏——
     // ⛔ 让产品继续说"两壳同源、agent 有闸有账"，那是一句假安全。
+    // R188（§4#13 那颗安全账）：正因这里⛔ 有闸可挂，默认档位⛔ 再是 `bypassPermissions`——
+    // 有闸姿态直接把原生写面摘掉（这一轮它只能读），要放开得由用户明确写 `permissionMode:"bypassPermissions"`，
+    // 那句放开照样上屏（下面 raw_cli 那一格按 posture 说真话）。
+    let posture = agent_posture(&cfg.backend, &cfg);
     let raw_cli = matches!(cfg.backend, AgentBackend::Claude | AgentBackend::Aider);
 
     let (cmd, cmd_args, api_key_env): (String, Vec<String>, Option<String>) = match cfg.backend {
@@ -157,8 +197,15 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 "--output-format".to_string(),
                 "stream-json".to_string(),
                 "--permission-mode".to_string(),
-                "bypassPermissions".to_string(),
+                posture.mode.clone(),
             ];
+            // 有闸姿态＝摘原生写面（一颗一个 token，`--disallowedTools` 收空格分隔的表）
+            if posture.gated {
+                a.push("--disallowedTools".to_string());
+                for tool in NATIVE_WRITE_TOOLS {
+                    a.push(tool.to_string());
+                }
+            }
             // R161：默认接自家 mcp 桥（47 颗有闸有账的工具）；VV_DISABLE_MCP=1 摘桥对比
             a.extend(claude_mcp_args(&app, &cwd));
             (
@@ -169,13 +216,32 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
         }
     };
 
+    // 一句上屏的真话（ChatPanel 现成渲染 `text` 事件，SPA 零改动）——**按姿态说**，⛔ 三档共用一句旧文案。
+    // 旧那句说"改动不进门禁、也不落 .vv/audit"，而 R188 之后有闸姿态下它根本改不了文件：
+    // 屏幕上留一句过期但"听起来更危险"的话，与留一句假安全一样是错的那一面。
+    let posture_line: Option<String> = if !raw_cli {
+        None
+    } else if posture.gated {
+        Some(if posture.unknown {
+            format!(
+                "⚠ permissionMode「{}」⛔ 在 Claude Code 认得的档位名单里（现读：{}）；本轮按 {} 起。已收窄原生写面（Edit／Write／NotebookEdit／Bash 一律拒绝）：桌面壳此刻连不上统一调用层那 37 颗有闸有账的工具，所以这一轮 agent 只能读、⛔ 改得了文件。",
+                posture.requested,
+                PERMISSION_MODES.join(" / "),
+                posture.mode
+            )
+        } else {
+            "⚠ 桌面壳里 agent 走裸 CLI：统一调用层那 37 颗有闸有账的工具此刻连不上（桥要工程开在 VS Code 基座里）。本轮已收窄原生写面（Edit／Write／NotebookEdit／Bash 一律拒绝）＝这一轮它只能读、⛔ 改得了文件；要它改文件请在 VS Code 壳里跑，或明确设 permissionMode=\"bypassPermissions\"（放开那一句也照样喊出来）。".to_string()
+        })
+    } else {
+        Some("⚠ 本轮 agent 放开在跑（claude＝bypassPermissions，aider＝--yes-always）：原生工具不做任何安全确认，而桌面壳此刻连不上统一调用层＝改动既不进门禁、也⛔ 进 .vv/audit 那本账。".to_string())
+    };
+
     thread::spawn(move || {
-        if raw_cli {
-            // 一句上屏的真话（ChatPanel 现成渲染 `text` 事件，SPA 零改动）
+        if let Some(line) = posture_line {
             let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
                 "sessionId": session_id.clone(),
                 "type": "text",
-                "text": "⚠ 桌面壳里 agent 走裸 CLI：统一调用层那 37 颗有闸有账的工具此刻连不上（桥要工程开在 VS Code 基座里），所以接下来它的改动不进门禁、也不落 .vv/audit。要闸与账请用 VS Code 壳。"
+                "text": line,
             }}));
         }
         let mut command = Command::new(&cmd);

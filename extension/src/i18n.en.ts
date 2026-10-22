@@ -252,7 +252,6 @@ export const EN: Record<string, string> = {
   // ===== R161 agent 面注册元数据（host.agentConfig/host.agentRun） =====
   '配置 agent 后端': 'Configure the agent backend',
   'agent 后端；mock＝内置演示（免依赖），aider＝开源免费模型，claude＝Anthropic': 'agent backend; mock = bundled demo (no deps), aider = open-source free models, claude = Anthropic',
-  '后端配置：model（aider 用，可填本地 Ollama 端点）/ apiKey（claude 用）/ command（覆盖默认命令）': 'backend config: model (aider; a local Ollama endpoint works) / apiKey (claude) / command (override the default)',
   '跑一轮 agent': 'Run one agent turn',
   '本轮会话 id（SPA 生成，用于回传事件配对）': 'session id for this turn (SPA-generated, used to pair streamed events)',
   '用户给 agent 的指令': 'the user instruction for the agent',
@@ -267,4 +266,11 @@ export const EN: Record<string, string> = {
   '未知 agent 后端：{backend}': 'Unknown agent backend: {backend}',
   '已按 VV_DISABLE_MCP 摘掉统一调用层桥：本轮 agent 走原生工具，改动不进门禁、不落 .vv/audit。': 'The unified call-layer bridge was detached via VV_DISABLE_MCP: this turn uses the agent\'s native tools, so changes bypass the gates and never land in .vv/audit.',
   '统一调用层桥不在场（mcp-server 未随包）：本轮 agent 走原生工具，改动不进门禁、不落 .vv/audit。': 'The unified call-layer bridge is absent (mcp-server not bundled): this turn uses the agent\'s native tools, so changes bypass the gates and never land in .vv/audit.',  '启动 agent 失败：{reason}': 'Failed to start agent: {reason}',
+  'aider 后端本轮走 --yes-always：文件改动自动接受，⛔ 经统一调用层的四道闸，也不落 .vv/audit 账。': 'The aider backend runs with --yes-always this turn: file changes are auto-accepted, go through none of the four gates, and never land in .vv/audit.',
+  '统一调用层桥不在场（mcp-server 未随包），且本轮已收窄原生写面：这一轮 agent 只能读，⛔ 改得了文件。': 'The unified call-layer bridge is absent (mcp-server not bundled) and native write tools are disallowed this turn: the agent can only read, it cannot change any file.',
+  'permissionMode:{requested} ⛔ 在 Claude Code 认得的档位名单里（现读：{list}）；本轮按 {mode} 起。': 'permissionMode "{requested}" is not in the Claude Code mode list (read today: {list}); this turn starts as {mode}.',
+  '本轮已收窄 agent 的原生写面（Edit／Write／NotebookEdit／Bash 一律拒绝）：要改文件请走统一调用层＝有闸有账。': 'Native write tools (Edit/Write/NotebookEdit/Bash) are disallowed this turn: to change files, go through the unified call layer — that is the path with gates and an audit ledger.',
+  '⚠ 本轮 agent 以 bypassPermissions 运行：原生工具不做任何安全确认，改动绕开统一调用层的四道闸，也⛔ 进 .vv/audit 那本账。': 'WARNING: this agent turn runs with bypassPermissions — native tools perform no safety confirmation, changes bypass the four gates of the unified call layer, and they never enter the .vv/audit ledger.',
+  '后端配置：model（aider 用，可填本地 Ollama 端点）/ apiKey（claude 用）/ command（覆盖默认命令）/ permissionMode（claude 用，见那颗 enum；缺省＝default，原生写面被摘掉）': 'Backend settings: model (aider; a local Ollama endpoint works) / apiKey (claude) / command (overrides the default) / permissionMode (claude; see its enum — default when unset, which disallows native write tools).',
+  'claude 的许可档。⚠ `bypassPermissions`＝官方说法"skips all safety checks"：原生工具不做任何确认，绕开这里的四道闸与 .vv/audit 账——面板会喊出来，账上也记一行 `agent.posture`': 'Claude permission mode. WARNING: bypassPermissions means "skips all safety checks" per the official docs — native tools confirm nothing, bypassing the four gates and the .vv/audit ledger here. The panel says it out loud and a line goes into the ledger as agent.posture.',
 };
