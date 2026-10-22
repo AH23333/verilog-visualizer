@@ -69,6 +69,19 @@ export async function run(): Promise<void> {
     assert.equal(st.projectRoot.replace(/\\/g, '/').toLowerCase(), seeded, `工程根≠播种的那颗（宿主说：${st.projectRoot}）`);
   });
 
+  await step('R171 listSources / listDocs：真宿主的清单＝同一套遍历规则（排除集·字节序·中文目录名）', async () => {
+    const RPC = { surface: 'rpc', subject: 'ui', interactive: false } as const;
+    // 这一格只有真宿主走得到：假盘的名字是**我拼的**，而这里的名字是 VS Code 的 fs  provider 从 NTFS 交回来的
+    // （大小写、`/` 分隔、中文段都归它决定）。旧形状把这套判断交给 findFiles ⇒ 排除集/顺序都由宿主裁。
+    const src = (await executeTool(ctx, RPC, 'host.listSources', {}) as any).sources as string[];
+    const docs = (await executeTool(ctx, RPC, 'host.listDocs', {}) as any).docs as string[];
+    assert.deepEqual(src, ['top.v', '部件/alu.v'], `源码清单不对（dist/ 那颗产物又混进来了？${JSON.stringify(src)}）`);
+    assert.ok(docs.includes('parts/counter.djs') && docs.includes('子目录/echo.djs'), `文档清单缺颗：${JSON.stringify(docs)}`);
+    assert.ok(!docs.some((d) => d.includes('node_modules/')), `依赖树里的 .djs 被当部件列出来：${JSON.stringify(docs)}`);
+    assert.ok(docs.every((d) => d.endsWith('.djs')), `文档清单混进非 .djs：${JSON.stringify(docs)}`);
+    assert.ok(!src.some((s) => s.includes('\\')), `清单里出现反斜杠（真宿主的 fs 交回的是 OS 分隔符）：${JSON.stringify(src)}`);
+  });
+
   await step('host.getAllBindings：RPC 那颗在真宿主也走 executeTool（含幽灵 method 进账＋traceId 对得上）', async () => {
     const RPC = { surface: 'rpc', subject: 'ui', interactive: false } as const;
     const out = await executeTool(ctx, RPC, 'host.getAllBindings', {}) as any;

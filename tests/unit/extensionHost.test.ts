@@ -740,6 +740,59 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(vscode.state.saveDialogCalls.length, '人那一发⛔ 被顺手改成不落对话框（那是把功能改掉）').toBe(1);
   });
 
+  it('R171：listDocs / listSources 交出的清单由 shared 那颗主人决定（排除集·深度·字节序）', async () => {
+    // 走**真 RPC 通道**（webview → dispatch → dispatchCore）：这两颗在契约名册上只开 rpc 面（现读
+    // `docs/API_REFERENCE.md` 的 surfaces 列＝rpc），所以证人从面板那一头发，⛔ 用 mcp  caller 打（会被面闸拦下）。
+    // 旧形状：dispatch 里另写了一份**不排序**的递归 ⇒ 首页列表在两壳两种顺序（桌面壳排序后截 200）。
+    // 夹具取真实规模：多层＋中文目录＋总线命名＋构建产物树＋深度边界两颗（玩具夹具三颗文件全绿＝没测）。
+    await boot({ folders: ['D:/p'], seed: {
+      'D:/p/main.djs': '{"cells":[]}',
+      'D:/p/alu_top/fsm_controller.djs': '{"cells":[]}',
+      'D:/p/部件库/counter.djs': '{"cells":[]}',
+      'D:/p/dist/build/打包产物.djs': '{"cells":[]}',            // 旧形状（findFiles 只排 node_modules）会把它当部件列出来
+      'D:/p/node_modules/pkg/x.djs': '{"cells":[]}',
+      'D:/p/.cache/tmp.djs': '{"cells":[]}',
+      'D:/p/top.v': 'module top; endmodule',
+      'D:/p/alu_top/ALU_4bit.sv': 'module alu; endmodule',       // .sv 家族（X8 那族坏形状的老家）
+      'D:/p/bus/BusRegroup.vh': '`define BUS 1',
+      'D:/p/控制/alu.v': 'module alu; endmodule',
+      'D:/p/dist/gen/top.v': 'module gen; endmodule',
+      'D:/p/target/fb/x.v': 'module fb; endmodule',
+      'D:/p/a/b/c/d/e/f/g/h/i.v': 'module deep9; endmodule',     // 第 9 层＝SCAN_DEPTH，进
+      'D:/p/a/b/c/d/e/f/g/h/i/j.v': 'module deep10; endmodule',  // 第 10 层，跳
+    } });
+    const panel = vscode.state.panels[0];
+
+    const docs = await rpc(panel, 'listDocs', {});
+    expect(docs.data, '文档清单：产物/依赖/点目录里的那三颗又混进来了').toEqual({ docs: ['alu_top/fsm_controller.djs', 'main.djs', '部件库/counter.djs'] });
+    const sources = await rpc(panel, 'listSources', {});
+    expect(sources.data, '源码清单：字节序或深度帽变了（与桌面壳两份顺序＝首页两壳各排各的）').toEqual({
+      sources: ['a/b/c/d/e/f/g/h/i.v', 'alu_top/ALU_4bit.sv', 'bus/BusRegroup.vh', 'top.v', '控制/alu.v'],
+    });
+    expect((docs.data as any).docs.every((d: string) => d.endsWith('.djs')), '把非文档混进部件清单').toBe(true);
+  });
+
+  it('R171b：契约那句 description 真的走到 agent 面前（host.* 那九颗此前把标题当说明）', async () => {
+    // 现读的坏形状：`registerRpcTools` 写 `description: meta.title`，而 `sys.listTools`/`sys.describeTool` 的 card/
+    // `apiDoc` 三处**一律读 registry 那颗** ⇒ 往契约 description 里写的"两条下落""帽的口径"没有一位读者
+    // （契约 description 只出现在审批文案里，而 read/none 的工具永不审批）。R166/R170 那两次写契约说明＝白写，本批更正。
+    await boot({ folders: ['D:/p'] });
+    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const contract = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/api/vv-api.defaults.json'), 'utf8')).tools as Record<string, { description?: string }>;
+    const list: any = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.listTools', {});
+    const host = list.tools.filter((t: any) => String(t.id).startsWith('host.'));
+    expect(host.length, 'host.* 一颗都没登记＝这条装载线断了').toBeGreaterThanOrEqual(9);
+    const compared = host.filter((t: any) => contract[t.id]?.description);
+    expect(compared.length, '契约里带 description 的 host.* 少于 8 颗＝这份对照空跑').toBeGreaterThanOrEqual(8);
+    for (const t of compared) {
+      expect(t.description, `${t.id} 交回 agent 的那句⛔ 是契约那颗（写了两遍而读的是标题）`).toBe(contract[t.id]!.description);
+      expect(t.description, `${t.id} 的说明⛔ 等于标题（标题是给 UI 看的那一颗短词）`).not.toBe(t.title);
+    }
+    // describeTool 那张卡同一颗尺（agent 问"这颗干什么"走的是这一路）
+    const card: any = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.describeTool', { tool: 'host.listSources' });
+    expect(card.card.description).toBe(contract['host.listSources']!.description);
+  });
+
   it('R167d：agent 打得到的每一层里，"会等人回答"的弹窗都必须归 caller.interactive 看守', async () => {
     // 射程＝mcp/cli 面真能进到的三处实现体（现读：`toolsFs`/`toolsDomain` 里 window.show* 零颗，两颗都在 dispatch）。
     // 逐档报颗数＝换文件/改名这把尺不会静默缩射程（名册 485：数东西的尺要配 >0 断言）。

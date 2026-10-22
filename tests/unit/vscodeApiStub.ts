@@ -488,7 +488,11 @@ export function resetMachine(patch: Partial<FakeMachine> = {}) {
   Object.assign(state, patch);
 }
 
-  const key = (u: Uri) => foldRel(u.path.toLowerCase().replace(/\/+$/, ''));
+/** 内存盘的键：只折**盘符**大小写（win 上 `d:/p` 与 `D:/p` 是同一颗根），路径本体照真宿主**保留大小写**。
+ *  ⚠ 旧形状整串 `toLowerCase()` ⇒ `readDirectory` 交出 `A.v`→`a.v` 这种被抹平的名字，
+ *  于是"清单里的大小写/字节序"这类判据在假宿主里根本判不了（R171 的 tree 族当场抓到）。
+ *  真宿主：`Uri.file` 只归一盘符，`readDirectory` 回的是盘上原名的字形。 */
+const key = (u: Uri) => foldRel(u.path.replace(/(^|\/)([A-Za-z]):/, (_m, lead, d) => `${lead}${d.toLowerCase()}:`).replace(/\/+$/, ''));
 
 /** 写盘时把父目录全登记上（真宿主的 createDirectory 是递归的；ProjectStore 也自己补，两处都对才长得起来） */
 function markParents(k: string) {

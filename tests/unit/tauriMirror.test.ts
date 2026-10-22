@@ -332,4 +332,46 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(outbound(emittedByFake).filter((o) => !outbound(emittedByRust).includes(o)), '假宿主会发而真宿主发不出（闸门在骗自己）').toEqual([]);
     expect(outbound(emittedByRust).filter((o) => !outbound(emittedByFake).includes(o)), '真宿主会发而假宿主从不演（画布那段反应没证人）').toEqual([]);
   });
+
+  // ⑯ R171（任务 #86）"同一棵工程 ⇒ 同一份清单"的漂移尺。
+  //    成对判据（`shared/scanFixtures.json`）量的是**算得对不对**；这一颗量的是**旋钮有没有又分岔**：
+  //    三颗数（排除集／深度／帽）在两壳各写一份字面量，改一边不改另一边 ⇒ 夹具那对判据只在一边红，
+  //    另一边带着旧规则继续装机。所以这里按**解析出来的值**比，⛔ 拿"两边都含某个字符串"当相等。
+  it('盘点三颗旋钮两壳同值，且两壳都真吃同一份夹具（⛔ 第二套遍历规则）', () => {
+    const scan = read('shared/projectScan.ts');
+
+    const grab = (src: string, re: RegExp, label: string): RegExpExecArray => {
+      const m = re.exec(src);
+      expect(m, `解析不到${label}（那一侧的形状变了，本闸的抽取要跟着改）`).not.toBeNull();
+      return m!;
+    };
+    const tsEx = grab(scan, /export const SCAN_EXCLUDE_DIRS[^=]*= \[([^\]]*)\]/, 'TS 的 SCAN_EXCLUDE_DIRS')
+      [1].split(',').map((s) => s.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean).sort();
+    const rsM = grab(proto, /const SCAN_EXCLUDE_DIRS: \[&str; (\d+)\] = \[([^\]]*)\];/, 'Rust 的 SCAN_EXCLUDE_DIRS');
+    const rsEx = rsM[2].split(',').map((s) => s.trim().replace(/^["]|["]$/g, '')).filter(Boolean).sort();
+    expect(tsEx.length, 'TS 排除集解析出 0 颗＝尺瞎了').toBeGreaterThanOrEqual(3);
+    expect(Number(rsM[1]), 'Rust 数组声明的颗数与实际颗数不符（写镜像时漏了一颗／多了一颗）').toBe(rsEx.length);
+    expect(rsEx, '两壳排除集分岔（同一棵工程两份清单）').toEqual(tsEx);
+
+    for (const [label, re, want] of [
+      ['SCAN_DEPTH', /export const SCAN_DEPTH = (\d+)/, /const SCAN_DEPTH: u8 = (\d+);/],
+      ['SCAN_CAP', /export const SCAN_CAP = (\d+)/, /const SCAN_CAP: usize = (\d+);/],
+    ] as const) {
+      const tsN = Number(grab(scan, re, `TS 的 ${label}`)[1]);
+      const rsN = Number(grab(proto, want, `Rust 的 ${label}`)[1]);
+      expect(rsN, `${label} 两壳不同数（TS=${tsN} / Rust=${rsN}）`).toBe(tsN);
+      expect(tsN, `${label} 解析成 NaN／0＝这颗旋钮不可能这么小`).toBeGreaterThan(0);
+    }
+
+    // 两壳都**真的**吃那份夹具：少一边＝那一边的成对判据静默消失（⑭ 同一条问法）
+    expect(proto, 'Rust 臂⛔ 吃 scanFixtures.json（那半壳又变成没人对的镜像）').toContain('scanFixtures.json');
+    expect(read('tests/unit/projectScan.test.ts'), 'TS 臂⛔ 吃 scanFixtures.json').toContain('scanFixtures.json');
+
+    // 禁项：遍历规则⛔ 在 Rust 里就地手写一份（R171 的坏形状）。
+    // ⚠ TS 那一头的"⛔ 再叫 findFiles"归 `tests/unit/projectScan.test.ts` 的主人尺（它按**非注释行**扫），
+    //   本闸⛔ 重复一遍——同一颗尺两处，改形状时只改得动一处。
+    expect(proto, 'Rust 的 scan_in 里回来了就地手写的排除集').not.toContain('name != "node_modules"');
+    expect(proto, 'Rust 的帽⛔ 用字面量（SCAN_CAP 才是那颗主人）').not.toMatch(/(truncate|len\(\) >=) 200/);
+    expect(proto, 'Rust⛔ 走判据层（scan_accept_rel 才是那颗主人）').toContain('scan_accept_rel(&rel, exts)');
+  });
 });

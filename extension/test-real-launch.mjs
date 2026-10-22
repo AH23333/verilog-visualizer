@@ -38,6 +38,12 @@ const seed = {
   'fsm.djs': '{"cells":[]}',
   'parts/counter.djs': '{"cells":[]}',
   'gates/.keep': '',
+  // R171（任务 #86）走树那一格的现场：产物树/依赖树各埋一颗诱饵，中文目录名当真实规模输入
+  'top.v': 'module top; endmodule',
+  'dist/gen.v': 'module gen; endmodule',
+  '部件/alu.v': 'module alu; endmodule',
+  '子目录/echo.djs': '{"cells":[]}',
+  'node_modules/pkg/x.djs': '{"cells":[]}',
   '.verilogviz.json': JSON.stringify({ circuits: ['parts/counter.djs'], bindings: { main: 'main.djs', fsm: 'fsm.djs' } }),
   '.vv/project.json': '{"kind":"project"}',
 };
