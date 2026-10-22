@@ -153,6 +153,7 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     'host.newDoc': '写面（建新档）',
     'host.openDoc': '要活画布宿主（doc 通道归 _dochost 那批格子）',
     'host.agentConfig': '写面（落 agent 配置）＋信任区拒单那一档另测',
+    'fs.writeTextFile': '写面（落盘正文）：HITL／射程／帽与回包四颗键由 extensionHost 的 R190 那格真打（盘上读回逐字相等）',
     'host.agentRun': '回 accepted 但把 agent 真跑起来（fire-and-forget），⛔ 在台架里跑',
     'bindings.set': '写面（落表）',
     'bindings.complete': '写面（批量落表）',

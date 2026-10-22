@@ -192,7 +192,7 @@ describe('⑤ 说明书⛔ 是第二份真相（R176②）：`docs/CONFIG_PROTOC
     const ghost = keys.filter((k) => !vocab.has(k));
     expect(ghost, `§9.1 示例里这些键⛔ 是任何一份真账的字段：${ghost.join(', ')}`).toEqual([]);
   });
-  it('示例点名的每一颗工具 id 都在 52 颗真账里（旧稿那三颗野 id 就是被这一格抓住的）', () => {
+  it('示例点名的每一颗工具 id 都在契约真账里（旧稿那三颗野 id 就是被这一格抓住的；颗数⛔ 写进名字，那数字会先烂）', () => {
     const ids = [...new Set(
       [...region.matchAll(/\b(bindings|circuits|compile|fs|host|project|res|sys)\.[a-z][A-Za-z]+\b/g)].map((m) => m[0]),
     )].sort();

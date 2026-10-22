@@ -337,14 +337,16 @@ describe('RPC 方法名表对账（前端 ↔ Extension Host）', () => {
       重复surfaces: tools.filter(({ t }) => new Set(t.surfaces).size !== t.surfaces.length).map(({ id }) => id),
     }).toEqual({ perm: [], sideEffects: [], 空surfaces: [], 重复surfaces: [] });
     // ⑤ 批次三第一档纪律（agent 线＝只读）→ 2026-10-19 用户拍板「写面全部放开」改写：
-    //    mcp 面的副作用工具必须**逐颗等于拍板名单**（14 颗——多一颗少一颗都是契约漂移，
-    //    ⛔ 顺着 surfaces 数组悄悄多挂一颗）。surfacesGlobal.mcp 的开闸事实源同颗锁可见。
+    //    mcp 面的副作用工具必须**逐颗等于下面那份拍板名单**（多一颗少一颗都是契约漂移，
+    //    ⛔ 顺着 surfaces 数组悄悄多挂一颗）。颗数⛔ 写在这里——那份名单本身就是事实源，写死数字只会像"14 颗"那样先烂掉。
+    //    R190 新增 `fs.writeTextFile`＝agent 唯一的写正文路（R188 把原生写面摘掉之后，没有这颗主用途就无路）；
+    //    它比同名单里其余几颗更严：契约里 `requiresApproval:true`，每一发都要人当场点头（弹窗还会说出是哪颗文件）。
     expect(api.surfacesGlobal.mcp).toBe(true);
     const MCP_WRITE = ['bindings.complete', 'bindings.materialize', 'bindings.set', 'circuits.toggle',
       'compile.compileAndShow', 'compile.completeBindings',
       'fs.createFile', 'fs.createFolder',
-      'fs.delete', 'fs.duplicateFile', 'fs.duplicateFolder', 'fs.import', 'fs.move', 'fs.rename',
-      'host.copyToSandbox', 'host.importLegacyData', 'host.saveExportFile', 'host.setDocBindings'];   // 2026-10-19 批次六「写面全部放开」12→18（逐颗＝拍板册，多一颗少一颗都红）
+      'fs.delete', 'fs.duplicateFile', 'fs.duplicateFolder', 'fs.import', 'fs.move', 'fs.rename', 'fs.writeTextFile',
+      'host.copyToSandbox', 'host.importLegacyData', 'host.saveExportFile', 'host.setDocBindings'];   // 2026-10-19 批次六「写面全部放开」那份拍板册（旧注释写的 12→18 是当时的颗数；R190 加 fs.writeTextFile ＝现读 19 颗）
     expect(tools.filter(({ t }) => t.surfaces.includes('mcp') && t.sideEffects !== 'none')
       .map(({ id }) => id).sort()).toEqual(MCP_WRITE);
   });

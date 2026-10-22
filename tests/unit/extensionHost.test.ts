@@ -2790,6 +2790,66 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect(new TextDecoder().decode(vscode.state.files.get(key)!)).toMatch(/mode=bypassPermissions gated=false/);
   });
 
+  it('自检·R190：fs.writeTextFile＝agent 唯一的写正文路（HITL 要看得见目标，五张拒单脸各有下一句）', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule\n', 'D:/p/.vv/keep.txt': 'x' } });
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { flushAudit } = await import('../../extension/src/apiAudit');
+    const c = ctx(PROD) as never;
+    // mcp  caller＝自家 UI 之外的那一把钥匙（`isOwnUi` 三条件缺一不豁免）⇒ `requiresApproval` 这一路真出弹窗
+    const MCP = { surface: 'mcp', subject: 'mcp:probe', interactive: false } as const;
+    const body = 'module gen; endmodule\n';
+    const grab = (args: Record<string, unknown>) =>
+      executeTool(c, MCP, 'fs.writeTextFile', args).then((r: any) => ({ ok: r }), (e: any) => ({ err: e }));
+    const diskText = (p: string) => {
+      const b = vscode.state.files.get(vscode.Uri.file(p).path.toLowerCase());
+      return b === undefined ? null : new TextDecoder().decode(b);
+    };
+
+    // ①人没点头＝不写，而弹窗那句话里必须有目标与字节数（只念 description 的版本＝让用户签一颗看不见对象的允许票）
+    const denied = await grab({ uri: 'gen.v', content: body });
+    expect(denied.err?.code, '人没点头却写成功了＝这道 HITL 是装饰').toBe('NOT_APPROVED');
+    const modal = vscode.state.warnMessages.join('\n');
+    expect(modal).toMatch(/gen\.v/);
+    expect(modal, '弹窗不说多大一段＝用户无法判断这颗票在允许什么').toContain('字节');
+    expect(diskText('D:/p/gen.v'), '拒单却落了盘').toBeNull();
+
+    // ②点头之后：盘上逐字相等＋回包吐落点（R166 那条纪律）
+    vscode.state.modalChoice = '允许';
+    const made: any = (await grab({ uri: 'gen.v', content: body })).ok;
+    expect(made).toMatchObject({ bytes: Buffer.byteLength(body), created: true, replacedBytes: null });
+    expect(String(made.uri)).toContain('gen.v');
+    expect(diskText('D:/p/gen.v')).toBe(body);
+
+    // ③已在盘上而没带 overwrite＝BAD_REQUEST（⛔ 静默盖掉用户的手改），且那颗没被动过
+    const again = await grab({ uri: 'gen.v', content: 'x\n' });
+    expect(again.err?.code, '不带 overwrite 就盖人文件＝把用户的改动当空气').toBe('BAD_REQUEST');
+    expect(diskText('D:/p/gen.v')).toBe(body);
+    const over: any = (await grab({ uri: 'gen.v', content: 'y\n', overwrite: true })).ok;
+    expect(over).toMatchObject({ created: false, replacedBytes: Buffer.byteLength(body), bytes: 2 });
+    expect(diskText('D:/p/gen.v')).toBe('y\n');
+
+    // ④五张射程脸：结构化文档／被跳过的目录／工程外／父目录不在／超帽（每张都得是带因的拒，⛔ 裸抛）
+    for (const [args, code] of [
+      [{ uri: 'scene.djs', content: '{"cells":[]}' }, 'BAD_REQUEST'],
+      [{ uri: 'dist/gen.v', content: 'z\n' }, 'BAD_REQUEST'],
+      [{ uri: 'D:/other/gen.v', content: 'z\n' }, 'BAD_REQUEST'],
+      [{ uri: 'nope/gen.v', content: 'z\n' }, 'NOT_FOUND'],
+      [{ uri: 'big.v', content: 'a'.repeat(256 * 1024 + 1) }, 'TOO_LARGE'],
+    ] as const) {
+      const r = await grab({ ...args });
+      expect(r.err?.code, `${JSON.stringify(args)} 那张脸报了 ${r.err?.code ?? '成功'}`).toBe(code);
+      expect(String(r.err?.message)).toContain('[API_');   // 两壳同一句报错形状（R165）
+      expect(String(r.err?.hint ?? ''), '拒单必须自带下一步').toBeTruthy();
+    }
+
+    // ⑤写了就要有账，且这一路的 verdict＝approved（人点过头，⛔ 记成 auto）
+    await flushAudit(c);
+    const key = [...vscode.state.files.keys()].find((k) => k.includes('trace-'))!;
+    const text = new TextDecoder().decode(vscode.state.files.get(key)!);
+    expect(text).toContain('fs.writeTextFile');
+    expect(text, 'HITL 放行却记成 auto＝账上分不清哪颗是人批准过的').toContain('"approved"');
+  });
+
   it('headless 全链：agent 形状的字符串实参走 fs.move——绑定随迁 + bindingsChanged 广播', async () => {
     await boot({ folders: ['D:/p'], seed: {
       'D:/p/.verilogviz.json': JSON.stringify({ bindings: { fsm: 'fsm.djs' } }),
