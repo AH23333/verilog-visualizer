@@ -42,6 +42,12 @@ export function bridgeListSources(): Promise<SourcesList> {
 export function bridgeReadSource(path: string): Promise<SourceBody> {
   return rpc<SourceBody>('readSource', { path });
 }
+/** `writeTextFile` 回包（命名 interface——泛型实参⛔ 带分号会被「前端调用表」那把尺的抽取截断，先例＝SourceBody 注）。 */
+export interface WriteReceipt { path: string, bytes: number, created: boolean, replacedBytes: number | null }
+/** 把整段正文写进工程内一档（桌面桥）：六道拒单与扩展壳 fs.writeTextFile 同一实现体（R163-A）。 */
+export function bridgeWriteTextFile(path: string, content: string, overwrite?: boolean): Promise<WriteReceipt> {
+  return rpc<WriteReceipt>('writeTextFile', { path, content, ...(overwrite === undefined ? {} : { overwrite }) });
+}
 /** ?src=<relpath> 参数（home→index.html 的交接口：这颗画布该编译工程里的哪份源码）；无则 null。 */
 export function srcParam(): string | null {
   const m = /[?&]src=([^&]+)/.exec(location.search);

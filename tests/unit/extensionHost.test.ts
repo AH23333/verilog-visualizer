@@ -1604,6 +1604,26 @@ describe('R137 目录级显式绑定（`.verilogviz.json` 在盘可见、仿 set
     expect(raw).not.toContain('xxxxxx');                                                  // 电路内容零字符落地（脱敏红线）
   });
 
+  it('R163-A host.writeTextFile 真打（桥的写面走闸走账；拒单不落盘、成功落盘逐字读回）', async () => {
+    await boot({ folders: ['D:/wt'], seed: { 'D:/wt/.vv/project.json': '{"kind":"project"}' } });
+    await new Promise((r) => setTimeout(r, 5));
+    const p = vscode.state.panels[0];
+    const miss = await rpc(p, 'writeTextFile', { content: 'x' });                          // 缺 path＝必填在册（fixture 同颗），执行器检查先拦
+    expect(miss.ok).toBe(false);
+    expect(String(miss.error)).toContain('path');
+    const big = await rpc(p, 'writeTextFile', { path: 'a.djs', content: '{"cells":[]}' }); // ⛔ 射程：结构化那份走自己的保存路
+    expect(big.ok).toBe(false);
+    expect(JSON.stringify([...vscode.state.files.keys()]).includes('a.djs')).toBe(false);   // 拒单不落盘
+    const ok = await rpc(p, 'writeTextFile', { path: 'top.v', content: 'module top; endmodule\n' });
+    expect(ok.ok).toBe(true);
+    const got = vscode.state.files.get(vscode.Uri.file('D:/wt/top.v').path.toLowerCase());
+    expect(got && new TextDecoder().decode(got)).toBe('module top; endmodule\n');          // 盘上读回逐字（写面真打＝读回为准）
+    await vscode.commands.executeCommand('verilogViz.auditFlush');
+    const day = new Date().toISOString().slice(0, 10);
+    const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/wt/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
+    expect(raw).toContain('host.writeTextFile');                                           // §9.5：成功与拒单都进账
+  });
+
   it('审计臂④configHash 随契约热更新走：合同重合流后同方法记账的 hash 必换（⛔ 冻结旧 hash 骗账本）', async () => {
     const { loadProjectApiOverride } = await import('../../extension/src/apiSurface');
     await boot({ folders: ['D:/e'], seed: { 'D:/e/.vv/project.json': '{"kind":"project"}' } });
@@ -2804,8 +2824,8 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     // mcp  caller＝自家 UI 之外的那一把钥匙（`isOwnUi` 三条件缺一不豁免）⇒ `requiresApproval` 这一路真出弹窗
     const MCP = { surface: 'mcp', subject: 'mcp:probe', interactive: false } as const;
     const body = 'module gen; endmodule\n';
-    const grab = (args: Record<string, unknown>) =>
-      executeTool(c, MCP, 'fs.writeTextFile', args).then((r: any) => ({ ok: r }), (e: any) => ({ err: e }));
+    const grab = (args: Record<string, unknown>): Promise<{ ok?: unknown; err?: any }> =>
+      executeTool(c, MCP, 'fs.writeTextFile', args).then((r) => ({ ok: r }), (e) => ({ err: e }));
     const diskText = (p: string) => {
       const b = vscode.state.files.get(vscode.Uri.file(p).path.toLowerCase());
       return b === undefined ? null : new TextDecoder().decode(b);
@@ -2860,8 +2880,8 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule\n', 'D:/p/.vv/keep.txt': 'x' } });
     const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
     const c = ctx(PROD) as never;
-    const grab = (id: string, args: Record<string, unknown>) =>
-      executeTool(c, CALLER_UI, id, args).then((r: any) => ({ ok: r }), (e: any) => ({ err: e }));
+    const grab = (id: string, args: Record<string, unknown>): Promise<{ ok?: unknown; err?: any }> =>
+      executeTool(c, CALLER_UI, id, args).then((r) => ({ ok: r }), (e) => ({ err: e }));
 
     // `argUri()` 是每一颗带 uri/path/dir 实参的工具都要过的 helper——它以前裸抛，
     // 于是"你少递了颗路径"在执行器里被折成"工具内部炸了"（R177 那一族的最后一颗，也是射程最宽的一颗）。

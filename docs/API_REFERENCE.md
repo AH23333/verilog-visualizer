@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **53** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关
+> apiVersion `0.1.0` · 生成工具数 **54** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -55,6 +55,7 @@
 | `host.readSource` | Read a source body (desktop compile path) | read | none | rpc | — | `readSource` | 0.5.1 |
 | `host.saveExportFile` | Host save-as | file-write | file-write | rpc/mcp | — | `saveExportFile` | 0.1.0 |
 | `host.setDocBindings` | Write one document's binding table | config-write | config-write | rpc/mcp | — | `setDocBindings` | 0.1.0 |
+| `host.writeTextFile` | Write a text body (desktop bridge) | file-write | file-write | rpc | — | `writeTextFile` | 0.5.2 |
 | `project.doctor` | Project semantic checkup (kernel aggregation) | read | none | ui/mcp | — | `project.doctor` | 0.4.0 |
 | `res.listProject` | List compile-domain files | read | none | ui/mcp | — | `res.listProject` | 0.2.0 |
 | `res.listSandbox` | List sandbox-domain files | read | none | ui/mcp | — | `res.listSandbox` | 0.2.0 |
@@ -1198,6 +1199,40 @@ Writes the binding chain plus name-collision/rename migration; the watcher broad
 string
 ```
 
+### `host.writeTextFile` — Write a text body (desktop bridge)
+
+L4 desktop file bridge: write a whole text body into a file inside the project (vscode side calls `toolsFs.writeSourceText` — the same implementation as the agent-side tool, the six refusals live in exactly one place; the desktop Rust mirror is protocol.rs write_text_at, kept equal by three tauriMirror pins). Range = .v/.sv/.vh/.svh/.md/.txt; .djs / binding tables / .vv have their own save paths and are never written from here. requiresApproval = false: a canvas save is already a human act, a second prompt would be double-confirmation; the agent-side approval sits on fs.writeTextFile (its real refusal witnesses are the extHost 3766 five-shot cell)
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Root-relative target name inside the project; .djs/.verilogviz.json/.vv are out of range — canvases and binding tables each have their own save paths"
+    },
+    "content": {
+      "type": "string",
+      "description": "the full new body (overwrite; this tool has no diff/patch semantics)"
+    },
+    "overwrite": {
+      "type": "boolean",
+      "description": "must be explicitly true when the target is already on disk = acknowledging the existing content gets replaced"
+    }
+  },
+  "required": [
+    "path",
+    "content"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+path:string, bytes:number, created:boolean, replacedBytes:number|null
+```
+
 ### `project.doctor` — Project semantic checkup (kernel aggregation)
 
 L5: one shot answering how broken this project is, where, and which tool fixes each — the aggregation layer is not a third ruler: missing = collectInstanceHits verbatim; unresolved = each layer's table values verified on-site through readMetaAt+resolveLayerValue (same endpoint criteria as explain); tables = every .verilogviz.json on disk parsed and shape-checked; closure = closureOf (defaults to the latest compile job's entry); probe = D1 gate pre-run (no execution). Verdicts sorted error→warn→info; info level collapsed by default, deep:true expands it (ruling §8.3). Host budget 60, 128KB cap (truncated+total). Idempotent read-only.
@@ -1524,7 +1559,7 @@ apiVersion:string, schemaVersion:string|null, surfacesGlobal:Record<string,boole
 
 ## 尚未收编（第二批挂账）
 
-- webview RPC：待迁 **0** 颗（契约 rpc 面在册 16 颗已全部走 `executeTool`；名册正本＝`dispatch.ts` 那颗 `RPC_METHODS`，对账锁拿它与契约 rpc 投影双向钉）。
+- webview RPC：待迁 **0** 颗（契约 rpc 面在册 17 颗已全部走 `executeTool`；名册正本＝`dispatch.ts` 那颗 `RPC_METHODS`，对账锁拿它与契约 rpc 投影双向钉）。
 - 契约上账、非 rpc 面且⛔ registry handler：**0** 颗（（无））——这几颗现在由命令面板直调 Extension Host 里的实现，绕开 executeTool。
 - 反向（registry 有 handler 而契约⛔ 上账）：**0** 颗（（无））。
 - OS 拖入的字节流写盘（拖拽 writeDropped 内联中）。

@@ -17,6 +17,9 @@ use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Emitter, State};
 
 use crate::agent;
+use crate::audit::{log, trace_id};
+use std::collections::HashMap;
+use std::sync::OnceLock;
 use crate::AppState;
 
 /// 命令名＝`vvh_request`：前端垫片 `tauri.core.invoke('vvh_request', { msg: JSON.stringify(envelope) })`。
@@ -74,13 +77,22 @@ pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
     match route(&parsed) {
         Route::Doc => doc_channel(&app, &state, &parsed),
         Route::Rpc => {
-            let id = parsed.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let id = parsed.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string(); // audit-r163a：Rpc 支路有闸有账
             let method = parsed.get("method").and_then(|v| v.as_str()).unwrap_or("").to_string();
             let args = parsed.get("args").cloned().unwrap_or(Value::Null);
-            let envelope = match dispatch(&app, &state, &method, args) {
-                Ok(data) => json!({ "vvh": "res", "id": id, "ok": true, "data": data }),
-                Err(e) => failure_envelope(&id, &e),
+            let t0 = std::time::Instant::now();
+            let trace = trace_id();
+            let (verdict, envelope) = match check_required(&method, &args) {
+                Err(e) => ("denied", failure_envelope(&id, &e)),
+                Ok(()) => match dispatch(&app, &state, &method, args.clone()) {
+                    Ok(data) => ("auto", json!({ "vvh": "res", "id": id, "ok": true, "data": data })),
+                    Err(e) => (match err_code(&e) { Some("NOT_REGISTERED") => "not-registered", _ => "error" }, failure_envelope(&id, &e)),
+                },
             };
+            let note = envelope.get("error").and_then(|v| v.as_str()).map(|s| s.chars().take(180).collect::<String>()).unwrap_or_default();
+            log(&project_root(&state), &method, verdict, t0.elapsed().as_micros(), &trace, &args, if note.is_empty() { None } else { Some(&note) });
+            let mut envelope = envelope;
+            if let Some(m) = envelope.as_object_mut() { m.insert("trace".into(), json!(trace)); }  // 人手里那串＝账上那行（§6 桌面侧收编）
             let _ = app.emit("vvh-message", envelope);
         }
         // 认不出的信封 kinds 要留痕（静默丢弃＝下一族"改了没反应"从这里长出来）
@@ -146,6 +158,8 @@ fn doc_channel(app: &AppHandle, state: &State<AppState>, msg: &Value) {
             }
         }
         DocAct::Edit(content) => {
+            let t0 = std::time::Instant::now();
+            let trace = trace_id();
             let rel = match current_doc(state) {
                 Some(r) => r,
                 None => {
@@ -157,15 +171,24 @@ fn doc_channel(app: &AppHandle, state: &State<AppState>, msg: &Value) {
             if let Some(parent) = path.parent() {
                 let _ = fs::create_dir_all(parent);
             }
-            if let Err(e) = fs::write(&path, content) {
+            let w = fs::write(&path, content);
+            if let Err(e) = w {
                 // 回一份磁盘真值：画布据此重铺，用户看到的⛔ 是自己那份"其实没存进去"的假象。
                 // `reason` 带"为什么回退"——画布据此把这句话上屏（不带＝用户视角是"我改的东西自己消失了"）。
                 eprintln!("[vv-host] 文档写入失败 {rel}: {e}");
                 let back = fs::read_to_string(&path).unwrap_or_else(|_| r#"{"cells":[]}"#.to_string());
-                let _ = app.emit("vvh-message", json!({ "vvh": "doc", "op": "revert", "content": back, "reason": "writeFailed", "why": e.to_string() }));
+                let _ = app.emit("vvh-message", json!({ "vvh": "doc", "op": "revert", "content": back, "reason": "writeFailed", "why": e.to_string(), "trace": trace }));
+                log(&project_root(state), "doc:edit", "error", t0.elapsed().as_micros(), &trace, &json!({ "bytes": content.len() }), Some(&e.to_string()));
+            } else {
+                log(&project_root(state), "doc:edit", "auto", t0.elapsed().as_micros(), &trace, &json!({ "bytes": content.len() }), None);
             }
         }
-        DocAct::CompleteBindings => complete_bindings(app, state, msg),
+        DocAct::CompleteBindings => {
+            let t0 = std::time::Instant::now();
+            let trace = trace_id();
+            complete_bindings(app, state, msg);
+            log(&project_root(state), "doc:completeBindings", "auto", t0.elapsed().as_micros(), &trace, &json!({ "op": "completeBindings" }), None);
+        }
         DocAct::Other(op) => eprintln!("[vv-host] doc 通道收到⛔ 认识的 op: {op}"),
     }
 }
@@ -951,6 +974,85 @@ fn complete_bindings(app: &AppHandle, state: &State<AppState>, msg: &Value) {
     let _ = app.emit("vvh-message", json!({ "vvh": "doc", "op": "bindingsWritten", "docName": doc_rel, "written": plan.len() }));
 }
 
+// ── R163-A 桌面壳的闸与账 ──────────────────────────────────────────────
+// 必填名册只吃一份册（`shared/apiRequired.json`⚠ 相对 src-tauri 两层）——TS 侧的正本
+// 是 `dispatch.ts` 的 RPC_SCHEMAS[m].schema.required，对账归 tauriMirror（与 pathFixtures 同法的成对判据）。
+const API_REQUIRED_FIXTURE: &str = include_str!("../../shared/apiRequired.json");
+static REQUIRED_TABLE: OnceLock<HashMap<String, Vec<String>>> = OnceLock::new();
+fn required_table() -> &'static HashMap<String, Vec<String>> {
+    REQUIRED_TABLE.get_or_init(|| {
+        let v: Value = serde_json::from_str(API_REQUIRED_FIXTURE)
+            .expect("shared/apiRequired.json ⛔ 合法 json（桌面必填闸当场失明）");
+        let mut m: HashMap<String, Vec<String>> = HashMap::new();
+        if let Some(obj) = v.get("required").and_then(|r| r.as_object()) {
+            for (k, arr) in obj {
+                let keys: Vec<String> = arr.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+                if !keys.is_empty() { m.insert(k.clone(), keys); }
+            }
+        }
+        m
+    })
+}
+/// 缺必填＝当场拒＋账上一行 denied——不拖进实现体里撞 nil（TS 侧此前也没这道闸，桌面壳先补上立规矩）。
+fn check_required(method: &str, args: &Value) -> Result<(), String> {
+    let need = match required_table().get(method) {
+        Some(n) => n,
+        None => return Ok(()),
+    };
+    let missing: Vec<&str> = need.iter().filter(|k| args.get(k.as_str()).is_none()).map(|s| s.as_str()).collect();
+    if missing.is_empty() { Ok(()) } else { Err(errf("BAD_ARGS", format!("{method} 缺必填实参：{missing:?}（在册必填＝ shared/apiRequired.json）"))) }
+}
+
+// 写正文的桌面镜像：与扩展壳 `fs.writeTextFile`（toolsFs）同一套六道拒单。
+// 射程／跳目录／帽＝正本的字面量抄本（SOURCE_WRITE_EXT ← toolsFs·SCAN_EXCLUDE_DIRS ← projectScan·帽同读 256KB），
+// 同值由 tauriMirror 三颗钉各管一头——改正本不改这里＝vitest 红，⛔ 靠这里悄悄放宽。
+const SOURCE_WRITE_EXT: [&str; 6] = ["v", "sv", "vh", "svh", "md", "txt"];
+const TEXT_WRITE_CAP: u64 = 256 * 1024;
+// 跳目录名册与"点开头"⛔ 再抄一份——上面 266 行的 SCAN_EXCLUDE_DIRS/is_excluded_dir_name 就是那颗主人（R186 登过册的同款"第二真源"陷阱）。
+
+/// 落一笔正文（六拒＝工程外/跳目录/射程/帽/覆写承认/父目录）。rel 必须已过 api_rel。
+fn write_text_at(root: &Path, rel: &str, content: &str, overwrite: bool, label: &str) -> Result<Value, String> {
+    let segs: Vec<&str> = rel.split('/').collect();
+    let (head, base) = segs.split_at(segs.len() - 1);
+    let base = base.first().copied().unwrap_or("");
+    if let Some(d) = head.iter().find(|s| is_excluded_dir_name(s)) {
+        return Err(errf("BAD_REQUEST", format!("{label} 没写：目标在被跳过的目录「{d}/」里（构建产物与依赖目录⛔ 归本工具改）")));
+    }
+    let ext = base.rsplit_once('.').map(|(_, e)| e.to_lowercase()).unwrap_or_default();
+    if !SOURCE_WRITE_EXT.contains(&ext.as_str()) {
+        return Err(errf("BAD_REQUEST", format!("{label} 没写：.{}⛔ 在这颗工具的射程里（只写 {}）", if ext.is_empty() { "(无后缀)" } else { &ext }, SOURCE_WRITE_EXT.join("/"))));
+    }
+    let bytes = content.as_bytes();
+    if bytes.len() as u64 > TEXT_WRITE_CAP {
+        return Err(errf("TOO_LARGE", format!("{label} 没写：正文 {} 字节超帽 {}", bytes.len(), TEXT_WRITE_CAP)));
+    }
+    let path = root.join(rel);
+    let on_disk = fs::metadata(&path).ok().map(|m| m.len());
+    if let Some(size) = on_disk {
+        if !overwrite {
+            return Err(errf("BAD_REQUEST", format!("{label} 没写：{rel} 已在盘上（{size} 字节）而这次没带 overwrite:true")));
+        }
+    }
+    if let Some(parent) = path.parent() {
+        if !parent.exists() {
+            return Err(errf("NOT_FOUND", format!("{label} 没写：父目录不在（{}）", parent.display())));
+        }
+    }
+    fs::write(&path, content).map_err(|e| errf("HANDLER_ERROR", format!("{label} 写盘失败：{e}"))) ?;
+    Ok(json!({ "path": rel, "bytes": bytes.len(), "created": on_disk.is_none(), "replacedBytes": on_disk }))
+}
+
+fn write_text_file(state: &State<AppState>, args: Value) -> Result<Value, String> {
+    let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
+    if raw.is_empty() {
+        return Err(errf("BAD_ARGS", "writeTextFile 的 path ⛔ 是空串（必填空串也算在场，形状在这里验）"));
+    }
+    let rel = api_rel(raw)?;
+    let content = args.get("content").and_then(|v| v.as_str()).ok_or_else(|| errf("BAD_ARGS", "writeTextFile 的 content ⛔ 不是字符串"))?;
+    let overwrite = args.get("overwrite").and_then(|v| v.as_bool()).unwrap_or(false);
+    write_text_at(&project_root(state), &rel, content, overwrite, "writeTextFile")
+}
+
 fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value) -> Result<Value, String> {
     match method {
         "getConfig" => Ok(get_config()),
@@ -989,6 +1091,7 @@ fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value)
             agent::run(app.clone(), cwd, args);
             Ok(json!({ "accepted": true }))
         }
+        "writeTextFile" => write_text_file(state, args),
         _ => Err(unknown_method(method)),
     }
 }
@@ -1367,5 +1470,52 @@ mod envelope_tests {
         }
         assert_eq!(normalize_part_name("adder.v"), "adder.v", "⛔ 给 .v 部件强加 .djs 尾＝绑了没反应");
         assert_eq!(normalize_part_name("a.DJS.djs"), "a.djs", "尾族大小写不敏感（照 TS 的 /i）");
+    }
+}
+
+#[cfg(test)]
+mod write_tests {
+    use super::*;
+
+    #[test]
+    fn required_fixture_methods_match_the_dispatch_roster() {
+        let v: Value = serde_json::from_str(API_REQUIRED_FIXTURE).expect("fixture ⛔ 合法 json");
+        let fix: Vec<String> = v.get("methods").and_then(|m| m.as_array()).expect("fixture 缺 methods 表").iter().filter_map(|x| x.as_str().map(String::from)).collect();
+        let block = include_str!("protocol.rs");
+        let block = &block[block.find("fn dispatch(").expect("dispatch 本体")..];
+        for m in &fix {
+            assert!(block.contains(&format!(r#""{m}" =>"#)), "fixture 有 {m} 而 Rust match ⛔ 这颗臂（名册分家）");
+        }
+    }
+
+    #[test]
+    fn gate_denies_missing_required_arg() {
+        let e = check_required("newDoc", &json!({})).expect_err("缺 name 必须当场拒");
+        assert!(e.starts_with("[API_BAD_ARGS]"), "拒单⛔ 带机读码: {e}");
+        assert!(e.contains("name"), "缺的实参名要说出口: {e}");
+        assert!(check_required("newDoc", &json!({ "name": "x" })).is_ok());
+        assert!(check_required("getConfig", &Value::Null).is_ok(), "无必填颗⛔ 被误伤");
+    }
+
+    #[test]
+    fn write_text_at_refuses_and_writes_like_the_extension_tool() {
+        let root = std::env::temp_dir().join(format!("vv-wt-{}-{}", std::process::id(), trace_id()));
+        fs::create_dir_all(&root).unwrap();
+        let body = "module top; endmodule\n";
+        let ok = write_text_at(&root, "top.v", body, false, "writeTextFile").expect("正常写应过");
+        assert_eq!(ok["bytes"].as_u64().unwrap() as usize, body.len());
+        assert_eq!(fs::read_to_string(root.join("top.v")).unwrap(), body);
+        assert_eq!(ok["created"], json!(true));
+        let again = write_text_at(&root, "top.v", "x", false, "writeTextFile").expect_err("已在盘上不带 overwrite＝拒");
+        assert!(again.contains("overwrite"), "{again}");
+        assert!(write_text_at(&root, "top.v", "x", true, "writeTextFile").unwrap()["created"] == json!(false), "覆写成功＝created 翻假");
+        let ext = write_text_at(&root, "a.djs", "{}", true, "writeTextFile").expect_err("画布⛔ 射程");
+        assert!(ext.starts_with("[API_BAD_REQUEST]") && ext.contains("射程"), "{ext}");
+        assert!(write_text_at(&root, "node_modules/x.v", "x", false, "writeTextFile").expect_err("依赖目录要拒").contains("跳过"));
+        assert!(write_text_at(&root, ".gitly/x.v", "x", false, "writeTextFile").expect_err("点开头目录要拒").contains("跳过"));
+        assert!(write_text_at(&root, "sub/gone.v", "x", false, "writeTextFile").expect_err("父目录不在要喊住").starts_with("[API_NOT_FOUND]"));
+        let big = "x".repeat((TEXT_WRITE_CAP + 1) as usize);
+        assert!(write_text_at(&root, "big.v", &big, false, "writeTextFile").expect_err("超帽要拒").starts_with("[API_TOO_LARGE]"));
+        fs::remove_dir_all(&root).ok();
     }
 }

@@ -26,7 +26,7 @@ function alts(pattern: string): string[] {
 }
 
 const realPrefixes = [...new Set(Object.keys(api.tools).map((id) => id.split('.')[0]))].sort();
-const realFields = [...new Set(Object.values(api.tools).flatMap((t) => Object.keys(t)))].sort();
+const realFields = [...new Set(Object.values(api.tools).flatMap((t) => Object.keys(t as object)))].sort();
 
 describe('① 工具 id 词表：三颗 schema == 契约真前缀（四向相等，⛔ 让某一颗自己漂）', () => {
   it('defaults／overlay／grants 三颗的域表逐颗等于契约现读的那组', () => {

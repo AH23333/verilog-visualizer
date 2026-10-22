@@ -11,6 +11,7 @@ import type { FsLike } from './projectStore';
 import { getAllBindings, setDocBindings, ensureDirsMeta, setBindingInDir } from './sandboxFiles';
 import { executeTool, getTool, registerTool, ToolError, type ToolCaller, type ToolSchema } from './toolRegistry';
 import { loadApiContract } from './apiSurface';
+import { writeSourceText } from './toolsFs';
 import { uniqueName } from './naming';
 import { rootRel, isBindingTargetValue, SOURCE_READ_CAP_BYTES, walkProjectRels } from './verilogDomain';
 import { VERILOG_EXT, SANDBOX_EXT } from '../../shared/verilogDomain';
@@ -135,7 +136,7 @@ export const RPC_METHODS = [
   'importLegacyData', 'getAllBindings', 'setDocBindings', 'jumpToSource',
   'agentConfig', 'agentRun',
   'listDocs', 'openDoc', 'newDoc',
-  'listSources', 'readSource',
+  'listSources', 'readSource', 'writeTextFile',
 ] as const;
 export type RpcMethod = typeof RPC_METHODS[number];
 
@@ -434,6 +435,15 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       return { name: rel, content: new TextDecoder().decode(bytes) };
     }
 
+    // R163-A 桌面桥·写正文：实体＝`toolsFs.writeSourceText`（与 agent 面那颗**同一实现体**——六道拒单
+    // 与字节写只长在一处，两壳分家＝本项目反复登记的那族病）。参数名走桌面口径：path＝根相对。
+    case 'writeTextFile': {
+      const root = projectRoot(context);
+      const rel = String((args as any).path ?? '');
+      const r = await writeSourceText(root, rel, String((args as any).content ?? ''), (args as any).overwrite === true);
+      return { path: rel.replace(/\\/g, '/'), bytes: r.bytes, created: r.created, replacedBytes: r.replacedBytes };
+    }
+
     // 画布双击器件 → 跳回源码行（旧 UI 的"点画布找代码"反向通道）
     case 'jumpToSource': {
       const uri = vscode.Uri.joinPath(projectRoot(context), String(args.file || ''));
@@ -611,6 +621,18 @@ const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema }> = {
           },
         },
       },
+    },
+  },
+  writeTextFile: {
+    title: '写正文（桌面桥）',
+    schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: '根相对目标名（工程内；.djs/.verilogviz.json/.vv/⛔ 射程——画布与绑定表有各自的保存路）' },
+        content: { type: 'string', description: '整段新正文（覆写式；这颗工具⛔ diff／补丁语义）' },
+        overwrite: { type: 'boolean', description: '目标已在盘上时必须显式给 true＝承认会盖掉现有内容' },
+      },
+      required: ['path', 'content'],
     },
   },
   listDocs: { title: '列工程 .djs 文档', schema: { type: 'object', properties: {} } },

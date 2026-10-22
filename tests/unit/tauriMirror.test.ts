@@ -36,6 +36,59 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(roster.filter((m) => !rustArms.includes(m)), 'Rust 漏填的 RPC').toEqual([]);
   });
 
+  // ①-b（R163-A）：必填闸的共享真相——apiRequired.json ↔ dispatch RPC_SCHEMAS.required 逐颗相等（缺＝桌面闸看假册）。
+  const reqFixtures = JSON.parse(read('shared/apiRequired.json'));
+  it('fixture 必填表 ↔ RPC_SCHEMAS.required 逐颗相等（R163-A；名册颗数同钉）', () => {
+    expect(roster.length, '名册颗数（R163：17＝新桌面桥写正文）').toBe(17);
+    expect([...reqFixtures.methods].sort(), 'fixture 名册 vs dispatch 名册分家').toEqual([...roster].sort());
+    const seg = dispatch.slice(dispatch.indexOf('const RPC_SCHEMAS'), dispatch.indexOf('export function registerRpcTools'));
+    expect(seg.length, 'RPC_SCHEMAS 抽不到＝这把尺瞎').toBeGreaterThan(200);
+    for (const m of roster as Array<(typeof roster)[number]>) {
+      // 条目切片＝按本层两颗 `  name: {` 定界（一行式条目同样吃到下一颗为止），颗内才找 required——跨颗误吃⛔
+      const entryStart = seg.indexOf('\n  ' + m + ': {');
+      expect(entryStart, 'RPC_SCHEMAS 抽不到 ' + m + '（闸瞎）').toBeGreaterThanOrEqual(0);
+      const nextEntry = seg.slice(entryStart + 1).search(/\n  \w+: \{/);
+      const entryBody = nextEntry < 0 ? seg.slice(entryStart) : seg.slice(entryStart, entryStart + 1 + nextEntry);
+      const reqRe = /required: \[([\s\S]*?)\]/.exec(entryBody);
+      const tsReq = reqRe ? reqRe[1].split(',').map((s) => s.trim().replace(/'/g, '')).filter(Boolean).sort() : [];
+      const fixReq = [...((reqFixtures.required as Record<string, string[]>)[m] ?? [])].sort();
+      expect(tsReq, m + '：schema 必填与册分家（fix=' + fixReq + ' ts=' + tsReq + '）').toEqual(fixReq);
+    }
+  });
+
+  // ①-c（R163-A）：写正文的桌面镜像——射程/跳目录/帽三颗与 TS 正本同值（pathFixtures 同法成对判；Rust 抄⛔ 走样）。
+  it('R163-A 写正文镜像三颗同值（SOURCE_WRITE_EXT·SCAN_EXCLUDE_DIRS·TEXT_WRITE_CAP）', () => {
+    const toolsFsSrc = read('extension/src/toolsFs.ts');
+    let mres = /export const SOURCE_WRITE_EXT = \[([^\]]*)\]/.exec(toolsFsSrc);
+    expect(mres !== null, 'toolsFs 射程抽不到＝闸瞎').toBe(true);
+    const tsExts = mres![1].split(',').map((s) => s.trim().replace(/'/g, '')).filter(Boolean).sort();
+    const rsExts = /const SOURCE_WRITE_EXT: \[[^\]]*\] = \[([^\]]*)\]/.exec(proto);
+    expect(rsExts, 'Rust ⛔ 射程镜像').not.toBe(null);
+    expect(rsExts![1].split(',').map((s) => s.trim().replace(/"/g, '')).filter(Boolean).sort(), 'Rust 射程分家').toEqual(tsExts);
+    const ps = read('shared/projectScan.ts');
+    mres = /export const SCAN_EXCLUDE_DIRS[^=]*= \[([^\]]*)\]/.exec(ps);
+    expect(mres !== null, 'projectScan 跳目录正本抽不到').toBe(true);
+    const tsSkip = mres![1].split(',').map((s) => s.trim().replace(/'/g, '')).filter(Boolean).sort();
+    const rsSkip = /const SCAN_EXCLUDE_DIRS: \[[^\]]*\] = \[([^\]]*)\]/.exec(proto);
+    expect(rsSkip, 'Rust ⛔ SCAN_EXCLUDE_DIRS 镜像').not.toBe(null);
+    expect(rsSkip![1].split(',').map((s) => s.trim().replace(/"/g, '')).filter(Boolean).sort(), 'Rust 跳目录分家').toEqual(tsSkip);
+    let cap = /const TEXT_WRITE_CAP = (\d+) \* (\d+)/.exec(toolsFsSrc);
+    expect(cap !== null, 'toolsFs 帽抽不到').toBe(true);
+    const tsCap = Number(cap![1]) * Number(cap![2]);
+    const rsCap = /const TEXT_WRITE_CAP: u64 = (\d+) \* (\d+)/.exec(proto);
+    expect(rsCap, 'Rust ⛔ TEXT_WRITE_CAP 镜像').not.toBe(null);
+    expect(Number(rsCap![1]) * Number(rsCap![2]), 'Rust 写帽分家').toBe(tsCap);
+  });
+
+  // ①-d（R163-A）：Rpc/Doc 支路的闸账接线在场（trace/log/check_required 缺席＝桌面无闸无账，静默失灵）。
+  it('R163-A 桌面 Rpc/Doc 接线在场（无闸无账＝静默失灵）', () => {
+    expect(proto, 'Rust ⛔ check_required 闸').toContain('fn check_required');
+    expect(proto, 'Rpc 支路没接账').toContain('log(&project_root(&state)');
+    expect(proto, '信封没带 trace（人手里那串对不上账）').toContain('m.insert("trace".into()');
+    expect(proto, 'doc:edit 没上账').toContain('"doc:edit"');
+    expect(proto, 'doc:completeBindings 没上账').toContain('"doc:completeBindings"');
+  });
+
   // ② 信封字面量：命令名/事件名/包裹键三份文本必须都认得
   it('信封词表双壳在场（vvh_request / vvh-message / "vvh" / "res" / push op agent）', () => {
     expect(proto).toContain('fn vvh_request');

@@ -1,0 +1,16 @@
+{
+  "_说明": "R163-A：桌面壳必填闸的共享真相（16 颗实参必填名册，与 dispatch RPC_SCHEMAS 的 required 逐颗成对——tauriMirror 钉）。射程/跳目录/字节帽⛔ 进这份册（它们的正本在 toolsFs 与 shared/projectScan，Rust 抄字面量、照原例子由 tauriMirror 同值钉）。",
+  "methods": [
+    "getConfig", "saveExportFile", "publishProblems", "appendOutput", "copyToSandbox",
+    "importLegacyData", "getAllBindings", "setDocBindings", "jumpToSource",
+    "agentConfig", "agentRun", "listDocs", "openDoc", "newDoc",
+    "listSources", "readSource", "writeTextFile"
+  ],
+  "required": {
+    "getConfig": [], "saveExportFile": ["base64", "defaultName"], "publishProblems": [], "appendOutput": [],
+    "copyToSandbox": [], "importLegacyData": [], "getAllBindings": [], "setDocBindings": [],
+    "jumpToSource": ["file"], "agentConfig": [], "agentRun": ["sessionId", "prompt"],
+    "listDocs": [], "openDoc": ["path"], "newDoc": ["name"], "listSources": [], "readSource": ["path"],
+    "writeTextFile": ["path", "content"]
+  }
+}

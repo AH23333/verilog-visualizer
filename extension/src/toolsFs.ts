@@ -19,8 +19,9 @@ let registered = false;
 
 const uriOut = (u: vscode.Uri): { uri: string } => ({ uri: u.fsPath.replace(/\\/g, '/') });
 
-/** `fs.writeTextFile` 的射程：Verilog 源码＋说明文本（R190）。结构化那份真相⛔ 从这里写——见那颗工具里的注释。 */
-const SOURCE_WRITE_EXT = ['v', 'sv', 'vh', 'svh', 'md', 'txt'];
+/** `fs.writeTextFile` 的射程：Verilog 源码＋说明文本（R190）。结构化那份真相⛔ 从这里写——见那颗工具里的注释。
+ *  R163-A 导出＝桌面桥 `host.writeTextFile`（dispatch）共用这一颗主人，⛔ 两处各写一份。 */
+export const SOURCE_WRITE_EXT = ['v', 'sv', 'vh', 'svh', 'md', 'txt'];
 /** 正文帽＝与读那一族同一档（现读 `res.parseFile` 用 256KB），写这一侧⛔ 更大＝一次调用把整盘内存搬进文件。 */
 const TEXT_WRITE_CAP = 256 * 1024;
 
@@ -181,7 +182,20 @@ export function registerFilesystemTools(): void {
       const root = projectRoot(ctx);
       const target = argUri(a.uri, root);
       const rel = rootRel(root, target);
+      const res = await writeSourceText(root, rel, String(a.content ?? ''), a.overwrite === true);
+      return { ...uriOut(target), bytes: res.bytes, created: res.created, replacedBytes: res.replacedBytes };
+    },
+  });
+}
+
+/**
+ * R163-A 出口：`fs.writeTextFile` 实体（六道拒单与落笔全在这）——桌面桥 `host.writeTextFile`
+ * （dispatch.ts）调同一颗，⛔ 出现第二套射程判断＝两壳分家的开始（vscodeShell 名册锁与 extensionHost
+ * 的 R190 真打格各钉一头）。rel＝rootRel 折出的根相对名（根外的折回绝对形状，第一道拦下）。
+ */
+export async function writeSourceText(root: vscode.Uri, rel: string, content: string, overwrite: boolean): Promise<{ bytes: number; created: boolean; replacedBytes: number | null }> {
       const segs = rel.split('/');
+      const target = vscode.Uri.joinPath(root, ...segs);
       const base = segs[segs.length - 1] ?? '';
       // 根外＝绝对形状（`rootRel` 对根外的 Uri 折回绝对路径，见那颗函数文件头）
       if (rel.startsWith('..') || rel.startsWith('/') || /^[a-zA-Z]:/.test(rel)) {
@@ -201,7 +215,7 @@ export function registerFilesystemTools(): void {
           `[API_BAD_REQUEST] fs.writeTextFile 没写：.${ext || '(无后缀)'}⛔ 在这颗工具的射程里（只写 ${SOURCE_WRITE_EXT.join('/')}）`, '',
           '画布文档（.djs）请用编辑器保存那颗；绑定表（.verilogviz.json）请用 bindings.set 或 bindings.complete；工程配置（.vv/*）归配置层');
       }
-      const bytes = new TextEncoder().encode(String(a.content ?? ''));
+      const bytes = new TextEncoder().encode(content);
       if (bytes.byteLength > TEXT_WRITE_CAP) {
         throw new ToolError('TOO_LARGE',
           `[API_TOO_LARGE] fs.writeTextFile 没写：正文 ${bytes.byteLength} 字节超帽 ${TEXT_WRITE_CAP}`, '',
@@ -209,7 +223,7 @@ export function registerFilesystemTools(): void {
       }
       let onDisk: number | null = null;
       try { onDisk = (await vscode.workspace.fs.stat(target)).size; } catch { onDisk = null; }
-      if (onDisk !== null && a.overwrite !== true) {
+      if (onDisk !== null && !overwrite) {
         throw new ToolError('BAD_REQUEST',
           `[API_BAD_REQUEST] fs.writeTextFile 没写：${rel} 已在盘上（${onDisk} 字节）而这次没带 overwrite:true`, '',
           '承认会盖掉现有内容就带 overwrite:true；只想新建就换一个还没被占用的名字');
@@ -222,7 +236,5 @@ export function registerFilesystemTools(): void {
           '先用 fs.createFolder 建那一层目录，或把文件写到已存在的目录里');
       }
       await vscode.workspace.fs.writeFile(target, bytes);
-      return { ...uriOut(target), bytes: bytes.byteLength, created: onDisk === null, replacedBytes: onDisk };
-    },
-  });
+      return { bytes: bytes.byteLength, created: onDisk === null, replacedBytes: onDisk };
 }

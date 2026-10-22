@@ -606,6 +606,19 @@
       "since": "0.5.0",
       "description": "跑一轮 agent（宿主后端 spawn 子进程、NDJSON 流式回传）；未信任工作区被信任闸拦（NOT_APPROVED）。仅面板与原生 RPC，⛔ mcp 面"
     },
+    "host.writeTextFile": {
+      "perm": "file-write",
+      "sideEffects": "file-write",
+      "surfaces": [
+        "rpc"
+      ],
+      "ref": "writeTextFile",
+      "requiresApproval": false,
+      "returns": "path:string, bytes:number, created:boolean, replacedBytes:number|null",
+      "idempotent": false,
+      "since": "0.5.2",
+      "description": "L4 桌面壳文件桥：把整段正文写进工程内一档（vscode 端调 `toolsFs.writeSourceText`——与 agent 面那颗同一实现体，六道拒单只长在一处；桌面端 Rust 镜像＝protocol.rs write_text_at，tauriMirror 三颗钉同值）。射程＝.v/.sv/.vh/.svh/.md/.txt；.djs/绑定表/.vv 有各自的保存路⛔ 从这里写。requiresApproval＝false：画布按保存＝人手动，再弹＝二次确认；agent 面（写正文走 fs.writeTextFile）的 HITL 在那颗上（真拒单证人＝extHost 3766 五连枪）"
+    },
     "host.listDocs": {
       "perm": "read",
       "sideEffects": "none",
