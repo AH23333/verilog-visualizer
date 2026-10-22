@@ -7,6 +7,67 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R172：桌面首页终于说得出"共几份"，第 13 份文档也能打开了（2026-10-22，同夜续段）
+
+> 收任务 #95（R171 登记的那半颗）。登记时写的是"宿主截到 200 颗而屏幕上不说"——**现读更正：真正咬人的是更早的一颗**：
+> `src/app/Home.tsx` 自己 `slice(0, 12)` 只画 12 张卡，而桌面壳打开 `.djs` 的**唯一入口**就是这张卡 ⇒
+> 工程里第 13 份文档在用户屏幕上等于不存在，且⛔ 说一句"共 15 份"。两颗帽（宿主的 200 与页面的 12）都是静默的。
+
+### Added
+- `shared/projectScan.capInfo`：帽交回**结构** `{items, total, truncated}`（`total` 是帽前那颗数）。
+  `shared/scanFixtures.json` 新增 `cap` 族 5 案由 vitest 与 `cargo test` 成对判，边界那颗钉的是
+  "正好 `SCAN_CAP` 颗⛔ 算截断"（`>` 写成 `>=`＝页面会说"工程很大"的一句假话）。
+- `src/app/Home.tsx` 三句真话＋一颗入口：「共 {total} 份，这里列出 {shown} 份」／「展开其余 {n} 份」（点了铺满）／
+  「工程里的文件比这更多——宿主这次只读出前 {n} 份（清单帽）」。颗数一律读宿主那两颗键，⛔ 由卡片数自己算。
+- `src/i18n.en.ts` 三条英文项（完备性闸逐颗抓）。
+
+### Changed
+- 两颗列表的**回包形状**两壳同时改：`listDocs` → `{docs,total,truncated}`、`listSources` → `{sources,total,truncated}`
+  （Rust `scan_docs`/`list_sources` 交三元组，`cap_info` 一颗；TS `dispatchCore` 吃 `capInfo`）。
+  键名由**漂移闸⑯**新增的那档钉住——问法＝"那一颗 case 的体内有没有 `total` 与 `truncated` 这两颗键"，
+  ⛔ 钉整行字面量（自己刚重构过的形状⛔ 每次都逐字对得上）。
+- 契约/registry 那两句 description 补上回包三颗的形状（R171b 之后这句话才真的到得了 agent 与文档面前）。
+  ⚠ 随包必陪的一档＝**两份 i18n 表**：webview 侧 `src/i18n/en.ts` 三条新句，扩展侧 `extension/src/i18n.en.ts` 里那两条
+  description 的**键整颗换掉**（改契约描述＝改注册表元数据＝完备性闸的射程）。这颗红是**批次收尾那次全量 vitest** 抓到的，
+  我写作时只跑了新增证人那一档 ⇒ "定向全绿"⛔ 覆盖"改资产必陪的邻族"（名册 350/428 那一族的第四次）。
+
+### Test
+- `r164-desktop-compile-gate` 11→**13 格**：[11] 15 份文档⇒先 12 张卡且颗数在场⇒点展开后 15 张全在；
+  [12] 假宿主演截断⇒「共 4 份、只读出前 3 份」那句上屏。
+  ⚠ 两臂第一跑都红在**我自己的数法**上：`a.card` 把首页两张静态卡也数了进去（14/17），改成 `a.card[href*="open="]` 才是"工程文档"那一节。
+- `tests/unit/projectScan.test.ts` 新增 cap 族两格（夹具逐案＋"拿帽后那颗数冒充 total"的反件）；
+  `extensionHost.test.ts` 的 R171 那格加两颗键与键名数；`tauriMirror.test.ts` 闸⑯ 加两壳回包键那一档；
+  `cargo test` 的 `scan_rules_have_one_owner_across_shells` 加 cap 族与"total 必须是帽前那颗数"。
+- 真宿主那一步（`pnpm test:real`）现在逐颗读 `total`/`truncated` 两颗键的形状。
+
+---
+## [未发布 Unreleased] — R173①＋R174＋R183：一句指错路的提示、一颗放过中文的差闸、交接文档里六处过期数（2026-10-22，同夜续段）
+
+> 三颗都是 R172 收尾那趟深度检查里顺手挖出来的小颗，各自独立，一起收一起提交。
+
+### Changed
+- `shared/compileClosure.ts:104-106` 的 `[BINDING_MISSING]` 那句不再只教"右键「写全绑定配置」"——
+  那颗动作在**桌面壳里不存在**（没有编辑器右键菜单），agent 或桌面用户照着那句走会走进一格死路。
+  现改成两壳都在的那条路打头（工具条「部件绑定」弹窗），VS Code 才补一句"还可右键"。⛔ 提示的射程由"哪个壳"决定。
+- `src/components/SandboxSidebar.tsx:345`「…还有 {n} 处」补上 `t(…)`：这一句此前是**硬中文进英文界面**（DRC 折叠行）。
+- `extension/schemas/vv-api.schema.json`：工具 id 词表由过期五域（`circuit|project|bindings|compile|host`）改成现读八域，
+  并补上 `description`（此前它在字段词表里而⛔ 在 `properties` 里，配 `additionalProperties:false`＝全 52 颗真账条目拿去验都不合法）
+  与新增的 `returns` 一颗（语法与语义都写进那颗属性的 description，⛔ 另立一份说明书）。
+
+### Fixed
+- **i18n 差闸的一格射程洞（R174）**：`JSX_INLINE` 那条"屏幕上必须有英文"的判据⛔ 认带插值的 JSX 文本节点
+  （`>…还有 {n} 处<` 这种），所以全仓这类节点整颗漏网。探针现读＝**全仓就 1 颗**（正是 SandboxSidebar 那句），
+  已补已收紧；正则放宽的那一档把 `{}` 从排除字符里拿掉，注释里写明它防的是哪一种形状。
+
+### Docs
+- `docs/PRODUCT_FORM_AND_HANDOFF.md` 六处按现读更正（R183）：§8「MCP 桥调 47 颗」→**37 颗**（并补 cli 面登记 7 颗而总开关 `false`）；
+  §8 P2-4 那句"saveExportFile 接系统另存"→已做，真正的余项是桌面 `protocol.rs` 里三颗 `Ok(Value::Null)` 哑巴臂；
+  §9 索引「dispatch.ts = 11 方法」→**16 颗**，并补一行 MCP 桥"正本↔镜像两颗逐字相同、改一颗必陪一颗"的纪律（sha 现读同 `3c707c6a…`）；
+  §10.4 标题的"11 个 vvh RPC"标注成**先天不全**（缺桌面/文档通道那五颗）；§10.3 第 3 条「弃用自定义 ChatPanel」
+  改成"dsh 形态下⛔ 需要再嵌一层"，并写明 §1.2 的一等公民对话面板**⛔ 因这条而删**（接 dsh 线的唯一入口＝用户明令）；
+  §7 的 HEAD/束数留给收口那一跑填（⛔ 写一份会过期的地址）。
+
+---
 ## [未发布 Unreleased] — R171：同一棵工程终于只有一份清单（`shared/projectScan`＋夹具成对判＋漂移闸⑯）（2026-10-22，同夜续段）
 
 > 收任务 #86（§4#23 的那半颗）。形状＝**两颗壳吃两份遍历规则**：VS Code 那半颗把"哪些文件算数"整个交给

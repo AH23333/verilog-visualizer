@@ -200,7 +200,7 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | 11 | **桌面壳"独立模式"曾被标成推荐**（R161 文案） | ⚠ **R162 已改判**：那条推荐盖的是"文档编辑在桌面壳里不落盘"这颗真缺陷（§3.5）。现在通道修好、首页默认走真 `.djs`（并给「新建电路文档」），本地草稿卡降级并写明"不写进工程目录，agent 与版本管理看不到它" | 独立卡留着是给浏览器 dev / 快速试验用的；⛔ 再把它当主路径，也⛔ 反过来删掉它（那条路在 `pnpm dev` 里确实有用） |
 | 12 | 桌面壳的**编译画布**（`index.html`） | ✅ **R164 已解决（代码与闸门侧）**：闭包引擎搬进 `shared/compileClosure.ts`（两颗壳同一份判断，第一步 `4ca2ad6`）＋两颗 fs 原语 `listSources`/`readSource`（Rust 与 dispatch 各一体，名册/契约/漂移闸⑨⑩在册）＋画布自取源（`?src=` → `src/lib/bridgeCompile.ts`）＋首页「Verilog 工程」选源卡＋就地「重新编译」按钮。真机读数：`r164-desktop-compile-gate` **11 格全绿**（5 层 alu 家族 7 颗源全读齐、画布 58 颗器件、与宿主推单那条老路**逐颗相等**、缺绑定那一臂同时上送与上屏） | ⚠ 剩下一半＝真机那扇窗（§6 点验单第 5 条）：闸门量的是**同协议的假宿主**，`pnpm app` 里 Rust 那两颗原语与 `app.html` 新补的垫片还没被肉眼验过 |
 | 16 | ⚠ **启动页 `app.html` 此前⛔ Tauri 垫片**（R164 造选源卡时闸门 [1] 当场抓到，已修） | 三颗入口里只有 `index.html`/`doc.html` 内联了垫片，而 `Home.tsx` 用 `getVsCodeApiOrNull()` 探桥 ⇒ 真桌面壳里那颗探测永远拿不到桥，4 秒超时后**只剩两张静态卡**：R162 那批交付的「工程文档」区与本轮的「Verilog 工程」区**在用户屏幕上从不出现**。§6 第 1 条点验当时一直⛔ 跑，所以这条从没上过屏（漂移闸②的入口名册也⛔ 含 `app.html`＝闸的射程漏了那颗入口） | ✅ 本批修：`app.html` 补同款内联垫片（⛔ 改成 `public/*.js` 外联——webview 的 CSP 只认带 nonce 的内联脚本，R137 验过）；闸②名册加第三颗入口，红名直接报哪一颗文件。**入册的教训**：说"两壳同源"要问到**每一颗入口**，⛔ 只问画布与文档两颗 |
-| 17 | ⚠ **桌面壳里⛔ 绑定录入入口**（R164 造选源卡时现读，登记而未动） | 编译被 `BINDING_MISSING` 拦下时引擎那句话让用户「右键『写全绑定配置』或用『部件绑定』弹窗录制」——两颗 UI 都长在 VS Code 的树右键/命令上（现读：`src/` 里 grep `写全绑定配置`／`PartBindingDialog` **零命中**，只有 `i18n` 词条与 `setBindingPolicy` 在），桌面壳⛔ 那两块板 ⇒ 桌面用户当场走进一条死路，只能手编 `<目录>/.verilogviz.json` | 下一刀＝给桌面壳一颗**就地**绑定入口（画布工具条或首页「工程配置」页，走既有 `setDocBindings` RPC——通道已在，缺的是脸）。⚠ 与"桌面壳⛔ `.v` 编辑器"是两颗不同的缺口：那颗是**改源码**，这颗是**改绑定** |
+| 17 | ⚠ **桌面壳里⛔ 绑定录入入口**（R164 造选源卡时现读，登记而未动）——⛔ **这条登记⛔ 成立，见 #30**（R172 期间现读推翻） | 编译被 `BINDING_MISSING` 拦下时引擎那句话让用户「右键『写全绑定配置』或用『部件绑定』弹窗录制」——两颗 UI 都长在 VS Code 的树右键/命令上（现读：`src/` 里 grep `写全绑定配置`／`PartBindingDialog` **零命中**，只有 `i18n` 词条与 `setBindingPolicy` 在），桌面壳⛔ 那两块板 ⇒ 桌面用户当场走进一条死路，只能手编 `<目录>/.verilogviz.json` | 下一刀＝给桌面壳一颗**就地**绑定入口（画布工具条或首页「工程配置」页，走既有 `setDocBindings` RPC——通道已在，缺的是脸）。⚠ 与"桌面壳⛔ `.v` 编辑器"是两颗不同的缺口：那颗是**改源码**，这颗是**改绑定** |
 | 18 | ⚠ **两颗壳的 RPC 报错形状不同**（R164 现读登记，**R165 已修**；第二半颗＝`vscodeHost.onMessage` 只 `new Error(d.error)`，那三键扩展壳发了而⛔ 一位听众——"通道存在"⛔ 等于"通道被接"） | TS 侧抛出串带机读前缀（现读 `dispatch.ts` 里 `[API_*]` **8** 处），回包还另带三键 `code`/`hint`/`trace`（`dispatchAndReply`，R160 四-4 错误契约 v2）；Rust 侧逐颗都⛔ 前缀（现读 `protocol.rs`：grep `API_` **0** 命中——`Err("readSource 缺 path")`、`Err(format!("文档不存在: {rel}"))`、`Err(format!("未知方法: {method}"))`…），且信封只回 `{ok:false, error}` ⇒ ⛔ `code`/`hint`/`trace` 三键。**后果**＝调用方按前缀/机读码分流时，桌面壳里"永远分不出来"，同一次失败在两颗壳给出两种线索（agent 在最坏情况下调试就靠这一维） | ✅ **R165 已做**＝Rust 每颗 `Err`/`map_err` 走 `errf()`，`failure_envelope()` 从**同一颗串首**折出 `code`（无前缀⇒那一键⛔ 出现，⛔ 造一颗 `"UNKNOWN"` 冒充分得出）；前端把 `code`/`hint`/`traceId` 挂回 Error（`message` 逐字不变＝向后兼容）；证人＝漂移闸⑫＋cargo 两臂＋host 一臂。⚠ 仍欠的两半颗：桌面壳⛔ `hint`/`trace`（依赖账本＝R163-A）；"话送到哪一屏"＝§4#4/#17 照旧开放。原计划＝Rust 逐颗补同一套 `[API_*]` 前缀＋信封补 `code`，并补一颗漂移闸，问法："两壳的错误串都要能被同一把前缀尺分出码"。⚠ 与 §4#14 是两颗：那颗讲**有没有账**，这颗讲**报错的形状** |
 | 19 | ✅ **桌面壳的绑定语义与扩展壳分岔＝R167b 已解决**（R166 现读发现；§3.2 上一版把 `getAllBindings`/`setDocBindings` 都写成"两个壳一致"＝**假陈述，R166 改口、R167b 补齐**） | 写侧：Rust `set_doc_bindings` 拿 `obj["bindings"] = bindings` **整段替换**本层表（现读 `protocol.rs:545`，函数体 `:533-548`），而扩展壳 `sandboxFiles.setDocBindings` 是 v0.4 口径＝只覆写**本文档**条目、别档前缀键不落本表、手编条目一颗不碰、值按本层相对化 ⇒ 桌面壳里**一次放置**就把折叠视图（含别档前缀键）原样拍回目录＝R158 登记过的那个污染主源在桌面壳复活。读侧：Rust `get_all_bindings` 把各层值**照原文**合并（⛔ 按层折成根相对），跨层写法（`../parts/x.djs`）在桌面解不到 | 修法＝把扩展壳那三把尺（`normalizePartName`/`relFrom`/`resolveLayerValue`）搬进 `shared/verilogDomain.ts` 或新 `shared/bindingsLayer.ts`，两壳共吃一份——⛔ 在 Rust 里抄第四份（本项目反复登记的那一族）。成对判据＝同一笔放置＋同一份跨层表，两壳读回的 map **逐颗相等**（照 `r164-desktop-compile-gate` [6] 那条写法）。本批⛔ 动（先与 R167 一起设计）。**⚠ 后果已用本仓真夹具量过**（`.tmpbuild/scan419b.cjs`，非假想）：`test_files/alu_top/.verilogviz.json` 10 条住 **6 颗宿主档**、`test_files/examples/.verilogviz.json` 12 条住 **5 颗** ⇒ 桌面壳一次放置顶掉的是**同一份工程里 5～9 条别档绑定**（正是 r164 那颗闸门天天读的那两棵树）；本仓现有表里含 `../` 的值＝0 颗（那颗读侧分岔⛔ 在现夹具上打响，但 `../` 由扩展壳自己的 `relFrom` 产生：在 VS Code 里绑一颗别目录的部件就写得出）。**✅ R167b 已照此落地**＝四把尺搬进 `shared/bindingsLayer.ts`（`sandboxFiles` 改 re-export，私有实现清零）＋新立 `docLayerWrite`/`layerFold`，Rust 写镜像（`doc_layer_write`/`layer_fold`）且读写两头都改吃它；成对判据＝同一份 `shared/bindingsFixtures.json`（normalize 4＋write 4＋fold 4 案）由 vitest 与 `cargo test` 各吃一遍，另加漂移闸⑭ 钉"这套规则⛔ 再长出第二份"。变异台架 M1/M2＝Rust 一边变则 cargo 红，M6＝TS 一边变则 vitest 红（`BAD=0`，逐臂 sha 还原核对）。⚠ 一处假宿主边界要说明：`tests/_dochost.cjs` 的 `setDocBindings` **只回表名、⛔ 复刻合并规则**（那会是在注入脚本里写第三份实现）——它因此量不到"合并算错"这一族，判这一族的只有上面那对夹具。 |
 | 20 | ✅ **桌面壳写完绑定表⛔ 广播＝R167b 已解决**（R166 现读发现：函数尾注释写着"直接 emit 一条 push 让活画布重读"，而那颗 `emit` 在代码里不存在） | `protocol.rs` 的 `set_doc_bindings`（`:533-548`）只有 `read_json`→`obj[...]`→`write_json` 三步，那颗函数体里⛔ `app.emit`（现读：该文件另有四处 emit＝`:70`/`:84`/`:159`/`:328`，全在信封与文档通道上，写表这一路没接），而扩展壳对应位置是 `broadcastBindingsChanged()`（`dispatch.ts:339`）。⇒ 桌面用户改完绑定，**已经打开的那颗画布看不见**，要刷新才有；注释比代码多说了一句＝下一个人会照着注释以为做过了 | 补 `app.emit("vvh-message", {vvh:'push',op:'bindingsChanged'})` 一行＋把那句注释改成"未做"（或补完再留）；与 §4#4（桌面⛔ Problems 脸）同一批设计更省。⚠ 本批只修了那颗**函数名写错的表**（`doc_table_rel`），广播照旧开放。**✅ R167b 补完**＝`set_doc_bindings(app, …)` 写完 `emit("vvh-message", {vvh:'push',op:'bindingsChanged'})`，与扩展壳 `dispatch.ts:339` 的 `broadcastBindingsChanged()` 同一句话；漂移闸⑭ 钉那句 emit 在场（M4 变异＝把 op 换成 configChanged 当场红）。⚠ 仍未做的那半颗＝桌面⛔ 绑定**录入**入口（§4#17），广播只是让"已经在手编表的人"不必再刷新。 |
@@ -210,9 +210,10 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | 24 | ⚠ **打开文档时"目录有部件就建表"只在扩展壳**（R169 裁量登记） | 扩展壳 `siblingsOf` 顺手 `ensureDirsMeta([docRel])`（载档路径写 `<目录>/.verilogviz.json`）；Rust `send_init` ⛔ 这一步。同样地 `importLegacyData` 落盘后扩展壳调 `ensureDirsMeta`，Rust 侧⛔ | 裁量＝**装载路径⛔ 往用户的仓库塞配置文件**（与 X19「复制只有 Verilog 源码的目录，副本里凭空多出空表」同一条尺，Rust 那一侧才是符合产品裁量的形状）。真需要表的时刻是"有绑定要落到这一层"，那时写表的那颗自己会建。⚠ 因此两壳在"打开文档后目录里多了什么文件"上仍不等：**扩展壳会多一颗空表，桌面壳不会**。要把这条统一，方向是给扩展壳也摘掉那步（⛔ 反过来给 Rust 补写），改动前先确认绑定面板/树不依赖"表一定在场" |
 | 25 | ✅ **MCP 桥那颗文件的"第二真源"疑点＝R169 定性并补闸**（R166/R167h 登记时的措辞是错的，先更正） | 登记时写的是"两颗逐字相同的副本、⛔ 同步步⛔ 闸"。现读推翻前半：`extension/mcp/` 在 `.gitignore` 里，那颗镜像一直由 `extension/sync-webview.js` 生成（正本＝仓库根 `mcp/mcp-server.cjs`，桌面壳 `tauri.conf.json` 的 resources 也直接打正本）。**真缺陷在别处**：旧版只有 `ext:package` 走 `webview:sync`，而 `pnpm app:vscode`/`ext:build`/`test:real` ⛔ 跑——`agentRuntime.ts` 取的正是那颗镜像 ⇒ 改了正本、开发态 F5 起的还是**上一版那颗桥**（沙盒产物树没随 build 更新那一族） | ✅ R169＝同步步收成一颗主人 `extension/sync-mcp.js`（内容相同不落盘，⛔ 每次构建碰 mtime），`esbuild.js`（`ext:build`/`ext:check`/`app:vscode` 都走它）与 `sync-webview.js` 都调它；正本文件头写明"镜像＝生成物，⛔ 手改"。证人＝`mcpBridge.test` 三臂（两颗 sha256 必须相等・同一步一颗主人且两条入口都跑・消费点路径），台架 M5/M6/M7 各自打得红。**没删根那颗**：四份文档与用户自己的 MCP 客户端配置都写着 `node mcp/mcp-server.cjs`，删它＝让已配好的人静默连不上 |
 | 26 | ✅ **宿主 `revert` 在"盘上正文＝上次 init 那份"时不重绘画布＝R169 已修**（写 `[6b]` 那颗臂时当场撞上，不是推测） | 画布改过之后 DocApp 的 `doc.content` 仍停在 init 那份（commit ⛔ 回写 React 状态，否则每敲一次键盘都触发重载＝画布被自己的输入重置），于是宿主写失败后回推磁盘真值时 `initialJson` 与状态里那颗**逐字相等** ⇒ SandboxCanvas 的 `[doc?.name, doc?.initialJson]` effect ⛔ 跑，屏幕留着没存进去的那版。第一跑读数：`点前 0 → 点后 1`，而那时新增的提示句已经在屏幕上说"画布已回到磁盘上的那一份"＝**一句假话挂在真缺陷上** | ✅ 修＝doc 载荷带 `revertToken`（宿主每推一次 revert 换一颗数，init ⛔ 换），进 SandboxCanvas 那颗 effect 的依赖。证人＝`r154-dochost-persist-gate` [6]/[6b]/[6c]（屏上那句含宿主交回的 `why`／盘上 12B 没动且画布 `0 → 0`／「知道了」点得掉），落地前 [6b] 自己红过一次 |
-| 27 | ⚠ **第三套跳过规则还在：`ProjectStore.shouldSkipDir`**（R171 收口 #86 时现读登记，故意⛔ 一起改） | `extension/src/projectStore.ts:48` ＝ `name === 'node_modules' \|\| name.startsWith('.')`，**不跳 `dist`/`target`，也没深度没帽**。它喂的是文件树（`trees.ts`）、绑定面板、`customEditors.siblingsOf`、MCP 的 `fs.listProject`/`fs.listSandbox`——而 R171 之后 `listDocs`/`listSources`/模块树吃的是 `shared/projectScan` 那一套 ⇒ 两颗分岔同时在场：**两壳之间**（§4#23 的部件候选那族，桌面 `siblings_of` 走 `scan_docs`＝跳 `dist/`，扩展 `siblingsOf` 走 `listSandboxTree`＝不跳）与**同壳之内**（VS Code 里 `dist/gen.v` 从模块树消失，却还挂在文件树上） | 合的方向⛔ 唯一：`shouldSkipDir` 接 `isExcludedDirName` 那一颗主人是最省的写法，但那会把 `dist/` 从**文件树**上一起摘掉——文件树是"工程里有什么"的脸，用户可能就是要点进 `dist/` 里那份生成的 `.v` 出图。**这一半是 UI 取舍，归用户裁**（问他一句"文件树里还想不想看见 dist/target"），⛔ 由代理替产品定。裁定后要一并处理 `#23` 那颗帽（40 颗候选）与"绑定值指向被跳目录"那条 R145 尺 |
-| 28 | ⚠ **列表帽咬下去时⛔ 一句上屏**（R171 裁量后留下的那半颗） | `capRels` 在 `listDocs`/`listSources` 上截 200 颗（桌面壳一直如此，本批把 VS Code 也接到同一颗主人）。工程里第 201 颗 `.djs`/`.v` **在首页那张卡上不存在**，而屏幕上不会说"只列了前 200 颗"——用户读到的是"工程里没有更多了"。本批把帽从走树里搬出来正是为了⛔ 让**编译闭包**吃这种截断（那条路静默少一截＝编译结果错），列表这一头的静默还留着 | 修法＝列表返回带 `truncated`（或 `total`），首页在帽真咬到时说一句「另有 N 颗未列出」；两壳同一份判断（`shared/projectScan` 已在那颗主人上）。⚠ 这条与 §4#23/#24 同族：**"清单少了"与"清单空"在用户脸上是同一张脸**（r164 [9] 那臂量过桌面侧的后者） |
+| 27 | ⚠ **第三套跳过规则还在：`ProjectStore.shouldSkipDir`**（R171 收口 #86 时现读登记，故意⛔ 一起改） | `extension/src/projectStore.ts:48` ＝ `name === 'node_modules' \|\| name.startsWith('.')`，**不跳 `dist`/`target`，也没深度没帽**。它喂的是文件树（`trees.ts`）、绑定面板、`customEditors.siblingsOf`、MCP 的 `fs.listProject`/`fs.listSandbox`——而 R171 之后 `listDocs`/`listSources`/模块树吃的是 `shared/projectScan` 那一套 ⇒ 两颗分岔同时在场：**两壳之间**（§4#23 的部件候选那族，桌面 `siblings_of` 走 `scan_docs`＝跳 `dist/`，扩展 `siblingsOf` 走 `listSandboxTree`＝不跳）与**同壳之内**（VS Code 里 `dist/gen.v` 从模块树消失，却还挂在文件树上） | 合的方向⛔ 唯一：`shouldSkipDir` 接 `isExcludedDirName` 那一颗主人是最省的写法，但那会把 `dist/` 从**文件树**上一起摘掉——文件树是"工程里有什么"的脸，用户可能就是要点进 `dist/` 里那份生成的 `.v` 出图。**这一半是 UI 取舍，归用户裁**（问他一句"文件树里还想不想看见 dist/target"），⛔ 由代理替产品定。裁定后要一并处理 `#23` 那颗帽（40 颗候选）与"绑定值指向被跳目录"那条 R145 尺。**⚠ 一颗现读的数**：这一头的护栏是 `DEPTH = 16`（`projectStore.ts:141`）而那颗主人是 `SCAN_DEPTH = 9` ⇒ 同一棵工程，agent 问 `host.listSources` 得到"深到第 9 层"、问 `res.listProject` 得到"深到第 16 层"，两句 description 各自都诚实而**两棵数并存**＝"这颗工程有多深"没有唯一答案（合的时候这两颗数必须一起合，或各自说清自己为什么不同） |
+| 28 | ✅ **清单截断静默＝R172 已修（而且比登记的更糟）**（R171 裁量后登记，本批结案） | R171 当时记的是"第 201 颗 `.djs` 在首页那张卡上不存在而屏幕上不说"。**现读更正：真正咬人的是更早的一颗**——`src/app/Home.tsx` 自己 `slice(0, 12)` 只画 12 张卡，而桌面壳打开 `.djs` 的**唯一入口**就是这张卡（没有宿主资源管理器，§4#17 那颗绑定弹窗也⛔ ）⇒ 工程里第 13 份文档在用户屏幕上**等于不存在**，且⛔ 说一句"共 15 份"。两颗帽（宿主的 200 与页面的 12）都是静默的 | ✅ R172＝宿主回包交**结构**：`{docs,total,truncated}` / `{sources,total,truncated}`（`shared/projectScan.capInfo` 一颗判据，`cap` 族 5 案由 vitest 与 cargo 成对判，边界那颗钉"正好 `SCAN_CAP` 颗⛔ 算截断"）；页面加两句真话＋一颗展开按钮：「共 {total} 份，这里列出 {shown} 份」／「展开其余 {n} 份」／「宿主这次只读出前 {n} 份（清单帽）」，两颗键在两壳回包里由**漂移闸⑯**逐颗钉名。证人＝`r164-desktop-compile-gate` [11]（15 份→先 12 张卡且颗数在场→点后 15 张全在）＋ [12]（假宿主演截断→那句上屏）＋ `extensionHost` 那格数两颗键＋真宿主那一步读两颗键。⚠ 仍未做的一半＝**帽的真值表与页面那句之间的耦合只在假宿主上量过**（真 200 颗的仓库演不起），真机点验＝§6 第 9 条第 3 小条 |
 | 29 | ✅ **契约那句 `description` 没有读者＝R171b 已接上**（R171 本批现读，顺带推翻 R170 自己写的一句陈述） | 三处渲染点（`toolsDomain.ts:775` 的 `sys.listTools`、`:880` 的 `describeTool` card、`apiDoc.ts:44`）**一律读 registry 那颗** `tool.description`，而 `registerRpcTools` 写的是 `description: meta.title`＝把**标题当说明**交出去。契约里的 `description` 只在审批文案里出现（`toolRegistry.ts:171`），而 `perm:read`/`sideEffects:none` 的工具永不进审批 ⇒ R166/R170 往契约里写的"两条下落""回值形状"那些话**一句都没到过 agent 或文档面前**。行为级证据两颗：只改契约 description ⇒ `pnpm api:doc` 报**零漂移**、`API_REFERENCE.md` 一字未动；把 registry 那颗接到契约 ⇒ 同一把闸当场漂移并重生 **12 行**（12 进 12 出） | ✅ 修＝`registerRpcTools` 登记时取契约那颗（`loadApiContract().tools[host.<method>]?.description || meta.title`），一处修三张脸同时拿到（`sys.listTools`／`sys.describeTool`／`apiDoc`）；随包补 `i18n.en.ts` 12 条英文（完备性闸 first-run 就红，⛔ 放宽）。证人＝`extensionHost.test.ts` 新增那格（与契约档逐颗相等＋⛔ 等于标题＋颗数门槛），台架 M8＝把它退回标题当场红。⚠ **同时更正 R170 账本里那句"这颗描述经 `sys.describeTool` 直达 agent，是它唯一的说明书"**——当时⛔ 成立，是我把"契约里有这句"误写成"agent 读得到"；教训入册：**写"谁读得到"要指到那一行取值代码**（`t(tool.description)` 与 `ct.description` 是两颗不同的东西） |
+| 30 | ✅ **#17 的登记⛔ 成立＝桌面壳其实⛔ 走死路**（R172 期间顺手现读，2026-10-22） | #17 当初的现读方法是 grep `src/` 里的 `写全绑定配置` 与 `PartBindingDialog` 两颗**名字**，两颗都零命中 ⇒ 登记成"桌面壳⛔ 那两块板，用户只能手编 `.verilogviz.json`"。按源码重读：录入弹窗在共用那份 webview 里就叫 `SandboxFileBindingDialog.tsx`（组件名与 grep 的那颗差一个字），工具条那颗按钮在 `SandboxToolbar.tsx:142-145` 且注释明写"doc 模式也显示"，确认后走 `DocApp.tsx:87` 的 `host.setDocBindings` ⇒ Rust 那条写面 R167b 已接；闸门 `tests/r60-part-binding-gate.cjs` 量过这条锚点。⇒ **一句"某壳没这个入口"要先按消费者的名字而不是控件的名字找**（同一族＝"数调用点次数⛔ 等于数主人"） | 剩下的那一小颗才是真的：编译引擎 `shared/compileClosure.ts:105` 那句 `[BINDING_MISSING]…右键「写全绑定配置」或用「部件绑定」弹窗录制` 是**两壳同一句**，而"右键『写全绑定配置』"只有 VS Code 有（现读 `写全绑定` 在 `src/` 仅 `i18n/en.ts` 一条译文）⇒ 桌面用户照前半句找会找不到。修法＝那句改成两壳都成立的样子（R173 第一刀，⛔ 为它再写一颗 shell 参数） |
 
 ---
 
@@ -311,19 +312,23 @@ pnpm app:vscode                             # 或 VS Code 里 F5「运行 扩展
   2. **同壳内那处分岔（§4#27）**：同一份工程在 VS Code 里看**文件树**与**模块树**——`dist/` 现在只从模块树消失，
      文件树照旧看得见（`ProjectStore.shouldSkipDir` 是第三套跳过规则）。这不是"修坏了"，是本批登记后⛔ 一起改的那半颗；
      请他裁的是**文件树里还想不想看见 `dist/`**（那是 UI 取舍）。
-  3. **帽会静默（§4#28）**：>200 颗 `.djs` 的工程在首页只列前 200 颗，屏幕上⛔ 没有"另有 N 颗未列出"。
-     要点验的是"用户读到的是'工程里没有更多了'"这句话有多真——若他判断这一档不值得留提示，就把那条划掉，⛔ 留成僵尸点验。
+  3. **截断要说得出（R172 改了这颗）**：工程里 >12 份 `.djs` ⇒ 首页先画 12 张卡并写「共 {N} 份，这里列出 12 份」，
+     点「展开其余 {N-12} 份」后全出来（旧形状⛔ 说颗数＝第 13 份在桌面上打不开）；>200 颗时还要多一句
+     「宿主这次只读出前 200 份（清单帽）」。**这一格假宿主两臂（r164 [11]/[12]）已量过结构，真机上量的是措辞与那颗真 200**——
+     真 200 颗的仓库演不起，所以这条⛔ 能被闸门替代。
   4. **`findFiles` 那笔旧欠账改为"不必再测"**：R170 在 `shared/projectScan.ts` 头里登记过"`findFiles` 会吃用户的
      `files.exclude`/`search.exclude`，本仓没量过"。现读该产品路径 `.findFiles(` 命中 **0 颗** ⇒ 这条耦合已经不在射程内，
      ⛔ 再拿它当"两壳同一份清单"的未知数。要顺手复查的是**改一次 `search.exclude` 后清单不动**（一次点击的量，⛔ 靠文档说）。
 
 ## 7. Git / 工作树状态（2026-10-21 刷新——旧"全部未提交"段作废）
 
-- 分支 **`agent`**（HEAD ≥ `e71b391`）；原"Tauri/agent 大块未提交"与后续四修、MCP 桥、漂移闸**已按七束收编落袋**
+- 分支 **`agent`**；原"Tauri/agent 大块未提交"与后续四修、MCP 桥、漂移闸**已按七束收编落袋**
   （`733baf8`/`703b69b`/`0dfab70`/`bbf22d7`/`21a8bef`/`79cc46f`/`e71b391`，消息含完整读数）。
-- 工作树只剩三件在册 strays（⛔ 并进提交）：`test_files/alu_top/fsm_controller.djs` 一行抖动、`docs/mem.txt` 废纸、
-  `test_files/新文件夹/` 用户真机数据。`.workbuddy/` 外部工具目录不管。
-- push 从未获明令，欠账照旧（分支含 origin/agent 之后的本地束）。
+  ⚠ 那句话之后又落了 R136→R172 一整串束（每条束消息自带读数），**HEAD 与"未 push 几束"这颗数随每束变——⛔ 抄任何文档里的数字**，
+  自己现读：`git log --oneline -1`・`git rev-list --count origin/agent..HEAD`（2026-10-22 R172～R183 三束收口时现读 **37**）。
+- 工作树在册 strays（⛔ 并进提交）：`test_files/alu_top/fsm_controller.djs` 一行抖动（**本轮又抖了一次，且抖的是首颗 cell 的 id⇒已登记待判，任务 #103**）、
+  `docs/mem.txt` 废纸、`test_files/新文件夹/` **用户真机数据（⛔ 删）**。`.workbuddy/` 外部工具目录不管。
+- push 从未获明令，欠账照旧（授权一事一给，且只用指名 refspec）。
 
 ---
 
@@ -332,17 +337,21 @@ pnpm app:vscode                             # 或 VS Code 里 F5「运行 扩展
 **P0（已完成）**：~~`pnpm app` 全链实测 / 按 §7 拆两束提交~~——提交早已七束落袋；桌面壳实测进行中（读数见 §6 末尾补充）。
 
 **P1 — 把 mock 之外跑通**
-1. 真 claude 端到端（装 claude CLI + Key——**它会经自家 MCP 桥调 47 颗闸上工具**，先 `node mcp/smoke.cjs <工程>` 证桥在线）；
+1. 真 claude 端到端（装 claude CLI + Key——**它会经自家 MCP 桥调契约 `mcp` 面上的 37 颗闸上工具**（现读 `vv-api.defaults.json`：总账 52 颗＝rpc 面 16 / mcp 面 37 / cli 面 7 而 `surfacesGlobal.cli=false`＝那 7 颗登记着但总开关关着，⛔ 当成可用面），先 `node mcp/smoke.cjs <工程>` 证桥在线）；
 2. 真 aider 端到端（裸改文件语义，注意它⛔ 走 MCP——提示词里给它读 .verilogviz.json 的纪律约束或引导手动绑定）。
 
 **P2 — 产品化打磨**
 3. ChatPanel 加「后端/模型/Key」设置入口（现默认 mock，configure 链路已通）；
-4. `saveExportFile` 接系统另存、`jumpToSource` 至少系统打开、Tauri 侧 Problems 轻面板（现 no-op）；
+4. ~~`saveExportFile` 接系统另存~~ **已做**（R167d 交互式＝原生另存框，非交互＝消毒落工程根；桌面 `save_export` 也已有真身）。
+   剩下的是**同一张 switch 里三颗交回 `Ok(Value::Null)` 的哑巴臂**（现读 `src-tauri/src/protocol.rs`：`jumpToSource` / `publishProblems` / `appendOutput`）——
+   TS 侧三颗都有真身（开编辑器并 revealRange／填 DiagnosticCollection／写 OutputChannel），桌面侧**报成功而什么都没做**。
+   第一颗是能修的（工程根界内把那颗 `.v` 交给系统默认程序，⛔ 新 crate；越界就响亮地 Err）；
+   后两颗要先取"屏上有没有等价那一栏"的读数再判属"宿主侧冗余"还是"信息在桌面壳整颗消失"——⛔ 现在就把它们写成缺陷或写成豁免（账本：任务 #105）。
 5. 「选择工程文件夹」对话框替代 cwd 约定；`pnpm app:build` 出 msi 并装机冒烟。
 
 **P3 — 体验升级（可选）**：assistant-ui 富渲染；agent 改文件→画布自动重渲染（宿主 watcher→push）；托盘常驻。
 
-**P4 — dsh 插件方向见 §10（不变）；若接此线，优先把「电路工具集」映射成 ctx.tools——MCP 桥那 47 颗的词表与描述是现成的。**
+**P4 — dsh 插件方向见 §10（不变）；若接此线，优先把「电路工具集」映射成 ctx.tools——MCP 桥那份现读＝契约 `mcp` 面 37 颗，词表与描述由 `sys.listTools` 现供（`mcp/mcp-server.cjs:78-85` 就是拿它过滤 `surfaces` 含 mcp 的那几颗），⛔ 再抄第二份名单。**
 
 ---
 
@@ -359,7 +368,8 @@ pnpm app:vscode                             # 或 VS Code 里 F5「运行 扩展
 | `app.html` / `src/app/Home.tsx` | **桌面壳启动首页**（`tauri.conf.json` 的 `window.url`）：工程文档卡＋新建＋三张工作台卡 |
 | `src/lib/host/desktop.ts` | 桌面桥调用点名册（`listDocs`/`openDoc`/`newDoc`）——vscodeShell 对账锁的第三源 |
 | `src/components/HomeLink.tsx` | 桌面壳单窗口的「‹ 首页」角标（非 Tauri 渲染为空） |
-| `extension/src/dispatch.ts` | 扩展壳 RPC 分发（11 方法 + agent 广播） |
+| `extension/src/dispatch.ts` | 扩展壳 RPC 分发（**现读名册 16 颗**＝`RPC_METHODS`，与契约 rpc 面由 vscodeShell 双向钉；16 颗已全部经 `registerRpcTools` 收进 `executeTool`，闸与账同一条）＋ agent 广播 |
+| `mcp/mcp-server.cjs` ↔ `extension/mcp/mcp-server.cjs` | MCP 桥**正本与镜像两颗逐字相同**（现读 sha 同为 `3c707c6a…`；同步尺在 `tests/unit/mcpBridge.test.ts:63-70`）——改桥必改两颗，否则某一壳吃到旧的那份 |
 | `extension/src/agentRuntime.ts` | 扩展壳 agent 运行时（mock/aider/claude） |
 | `extension/scripts/mock-agent.mjs` | 演示 agent（NDJSON 流） |
 | `src-tauri/tauri.conf.json` | Tauri 配置（窗口/资源/capabilities） |
@@ -391,9 +401,13 @@ pnpm app:vscode                             # 或 VS Code 里 F5「运行 扩展
 2. **电路工具集**（向 dsh 原生 agent 暴露）：
    - `verilog_compile`（包装 `iverilog`）、`verilog_simulate`、`schematic_render`、`open_circuit`、可能的 `create_module` 脚手架。
    - 用 `ctx.tools.register(defineTool({ name, description, parameters, output, execute }))` 注册；`execute` 内调用 dsh 的 shell/fs 能力跑命令、读回产物。
-3. **弃用自定义 ChatPanel**：dsh 自带对话 UI 与 agent 循环，本项目 `src/canvas/ChatPanel.tsx` 在 dsh 形态下**不需要**——agent 对话由 dsh 提供，你只提供「电路工具」。这比现在更简单。
+3. **dsh 形态下 ChatPanel 归 dsh**（⚠ 这条**只**描述那个假想的第三形态，⛔ 读成"本项目该删掉对话面板"）：dsh 自带对话 UI 与 agent 循环，所以在 dsh 里挂的那份⛔ 需要再嵌一层我们的 `src/canvas/ChatPanel.tsx`。
+   而 §1.2 已把「AI 对话面板」定为本产品的一等公民，双壳（VS Code／Tauri 桌面）那一档**照旧要它**；§1.4 那句"互补而非替代"就是这条边界的准绳。
+   接此线的唯一入口＝用户明令，且第一动作是把 §10.6 那两颗"几天／1~2 周"的量级估**当未核对**看待（它写作时⛔ 读过 dsh 源码）。
 
-### 10.4 线协议如何映射（把 11 个 vvh RPC 落到 dsh 服务）
+### 10.4 线协议如何映射（把 vvh RPC 落到 dsh 服务——现读名册 16 颗，下表只列了 11 颗）
+⚠ 这张表**先天不全**：名册现读 16 颗，底下还缺 `listDocs` / `openDoc` / `newDoc` / `listSources` / `readSource`
+这五颗（桌面壳与文档通道那一批，R162/R164/R171 之后才长出来的），接此线前先按 §3.2 那颗名册重列一遍。
 | 现有 `vvh` RPC | dsh 落点 |
 |---|---|
 | `getConfig` | dsh 配置服务 / 插件 `config` |
@@ -716,5 +730,76 @@ vitest 汇总行带 ANSI 色码 ⇒ 六臂里五臂被记成 `BENCH-BROKEN`—�
 且本批之后多了一条**同壳内**分岔（模块树跳 `dist/`，文件树不跳）；另一颗＝列表帽真咬下去时⛔ 上屏说"只列了前 N 颗"。
 **接手者下一刀**＝把 `shouldSkipDir` 接到 `isExcludedDirName` 那一颗主人上，先与他确认"文件树里还想不想看见 `dist/`"
 （那是 UI 取舍，⛔ 纯技术裁量）。
+
+## 8i. R172 会话快照（同一夜第十二段，2026-10-22 03:24–03:45 UTC）
+
+**这一批干的是 #95，而真正的缺陷比登记的更靠前**。登记 §4#28 时我写的是"宿主截到 200 颗而屏幕上不说"；
+现读 `src/app/Home.tsx` 才发现首页自己 `slice(0, 12)` 只画 12 张卡，而**桌面壳打开 `.djs` 的唯一入口就是这张卡**
+（没有宿主资源管理器，§4#17 那颗绑定弹窗也⛔ ）⇒ 工程里第 13 份文档在用户屏幕上等于不存在，
+并且⛔ 有一句"共 15 份"。两颗帽（宿主的 200／页面的 12）都是静默的，这一批一起收：
+
+- 宿主回包交**结构**：`listDocs` → `{docs,total,truncated}`、`listSources` → `{sources,total,truncated}`；
+  判据住 `shared/projectScan.capInfo`（`total` 是**帽前**那颗数），`cap` 族 5 案由 vitest 与 `cargo test` 成对判，
+  边界那颗钉的是"正好 `SCAN_CAP` 颗⛔ 算截断"（`>` 写成 `>=`＝页面会说出"工程很大"的一句假话）。
+- 页面三句真话＋一颗入口：「共 {total} 份，这里列出 {shown} 份」／「展开其余 {n} 份」（点了铺满）／
+  「宿主这次只读出前 {n} 份（清单帽）」。颗数一律读那两颗键，⛔ 由卡片数自己算。
+- **漂移闸⑯** 加一档：那一颗 `case` 的体内必须有 `total` 与 `truncated` 两颗键（抽取体＋颗数门槛），
+  ⛔ 钉整行字面量——这一批我自己就重构过那行。
+- 契约与 registry 那两句 description 补上回包三颗的形状（R171b 之后这句话才真的到得了 agent 与文档面前）。
+
+**仪器课（本批三颗，全有读数）**：① 数 DOM 的尺要先问「这一节之外还有谁戴这个 class」——
+两臂第一跑红在我把首页两张静态卡一起数了进去（现读 14/17），产品那句其实已经对了；
+② 台架分类器的第二副脸：`FAIL 0` 被我这版读成 `BENCH-BROKEN`（颗数抓到 0＝绿），
+上一版栽在反方向（rc≠0 而红名空）——**"颗数==0"与"没抓到颗数"是两件事，要分两格**；
+③ ⛔ 为闸门把产品做成参数：真 200 颗演不起，所以截断那一格由假宿主演"那句结构在场"，
+而 200 那颗数的语义归夹具判——这条边界写进 §4#28 与 §6 第 9 条第 3 小条，⛔ 让闸门绿替真机说话。
+
+**读数**（批次收尾现读，命令原文一并给・2026-10-22 04:39–04:40 UTC）：
+`pnpm ext:check` rc=0・`pnpm build` ✓（4.33s）・`cargo test --offline` **18 passed; 0 failed**・
+`node tests/run-all.cjs` 本轮写入 **75** 份闸门 log（名册 75 颗全跑到）・
+`python .tmpbuild/r171-bench.py` → **arms=13 BAD=0**（M0 pristine 五把尺 cargo/scan/mirror/host/gate 全绿，M1～M12 各自红在该红的那把，M0 的 `gate=green(0)` 是 674 那课修完后的形状）・
+`pnpm test:real` 整链 rc=0，末行 `[real-e2e] ✅ 真机全绿`，日志尾部可见 5 颗 ✅——⚠ **总步数这颗数本轮数不出来**：我那条链把每步输出用 `tail` 削过（名册 456/457「那句柄没了要当一列读数收回来」的又一副脸），⛔ 拿旧跑的 14 步当本轮读数，下一轮把每步逐行落正本档再数。
+全量 vitest 两次：**11:46 那一跑 1 failed | 404 passed (405)**（那颗红＝扩展侧 i18n 缺英文项，即 676 那课），补键后 **12:39 复称 1 failed | 405 (406)**（＝api:doc 漂移闸按设计自愈一次＋当场红一次），**12:40 再复称 406 passed (406)** 全绿。
+
+**仍未闭**：#94（第三套跳过规则，等他一句话）；§4#23（部件候选集口径与那 40 颗帽）；§6 真机点验 9 条全数欠肉眼。
+
+---
+
+## 8j. R173①／R174／R183 会话快照（同夜第十三段，2026-10-22 03:59–04:30 UTC）
+
+**这批⛔ 是一颗新功能**：R172 收尾那趟深度检查顺手挖出来的三颗小颗，加一张"交接文档自己过期"的账。
+
+- **R173①**（`shared/compileClosure.ts:104-106`）：`[BINDING_MISSING]` 那句原先只教"右键「写全绑定配置」"——
+  那个动作在桌面壳⛔ 存在。改成两壳都在的路打头（工具条「部件绑定」弹窗），VS Code 才补一句"还可右键"。
+  **提示的射程由"哪个壳"决定**，这颗是 §4#17 归零之后剩下的最后半颗散文。
+- **R174**（`tests/unit/i18n.test.ts` 的 `JSX_INLINE`）：那把"屏幕上必须有英文"的差闸⛔ 认带插值的 JSX 文本节点。
+  先派只读探针打现场（⛔ 凭"应该有"改判据）⇒ **全仓就 1 颗**：`src/components/SandboxSidebar.tsx:345`
+  「…还有 {n} 处」硬中文进英文界面。已补 `t()`、已把 `{}` 从排除字符里拿掉，正则旁注释写明它防的是哪一类。
+- **R183**（本文件 §8/§9/§10）：六处过期数与路线按现读更正（47→**37**、§9"11 方法"→**16**、
+  §10.4 那张 vvh 表标注"先天不全，缺桌面/文档通道五颗"、§10.3「弃用 ChatPanel」改成只描述假想第三形态并写明
+  ⛔ 由此删掉 §1.2 的一等公民面板、MCP 桥"正本↔镜像逐字相同"的纪律入 §9）。
+  ⚠ §7 的 HEAD／束数一颗留到收口那一跑填——**写一份会过期的地址比不写更坏**。
+
+**深度检查这一段新登记的账**（全部现读源码拿到读数，逐颗带证据与射程）：
+#99 R175 两颗 schema 与真账漂移（其中 `vv-grants.schema.json:25` 那颗管的是**授权**，
+把合法的 `fs.*`／`sys.*` 白名单判成非法，而该文件的语义是"缺席＝不自设这道闸"⇒它替人选了"删掉整道闸"那条路）；
+#100 R177 `createFile`／`createFolder` 的"名字消毒后为空"裸抛被折成 `HANDLER_ERROR`（R168 只修了 rename/move 那头）；
+#101 R178 `collectInstanceHits` 的 300 节点预算耗尽零信号（最重的一档在**写面**：「写全绑定」只写了一半而回包不说）；
+#102 R179 HITL 审批弹窗念契约、`API_REFERENCE`／`sys.listTools` 念 registry，**33/33 颗颗不同文**，
+且弹窗那句整条硬中文（EN 表现读命中 0）；#103 R180 跑批把 `test_files/alu_top/fsm_controller.djs` 写脏（首颗 cell 的 id 变了）；
+#104 R181 授权档案里未知工具 id／错拼 subject 静默接受；#105 R182 桌面 `protocol.rs` 三颗 `Ok(Value::Null)` 哑巴臂；
+#106 R183（本条）；#107 R184 审计日档三张丢账脸（滚动静默／写失败丢整批而自检还说好／并发 flush 互相覆盖）。
+
+**下一颗已完成准备的**（只欠开盘）：R173② 契约 `returns`。52 颗形状已逐颗对着 `return` 现场读过并写进
+`.tmpbuild/r173-returns.json`，主人档 `shared/returnsShape.ts` 与新证人（①完备 ②同名异型 ③真回包对账 ④读者）在
+`.tmpbuild/contractReturns.test.ts.hold` 里等台架让盘。现读的两条硬数：**同名异型只有 `files`／`hits`／`written` 三颗**
+（`Record<>` 折进 object 之后），**只有 `res.parseFile`（3 格）与 `compile.hierarchy`（2 格）用 ` | ` 分下落**。
+⚠ 这批仪器课：我先用一把粗糙 python 尺数碰撞，报出 24 颗"冲突"——那把尺⛔ 把 `<>` 算进深度，
+于是把嵌套体里的键全拍平成顶层键；**改判据前先问"是成品缺数还是清单多数"**（名册 416 那一族的又一副脸）。
+真正抓到的两颗自坏都在那颗 `res.parseFile` 的括号上：一条缺 `}`，修的时候手打错成 `]`——
+**改完必须让同一把尺再走一遍**，⛔ 把"我改过了"当读数。
+
+**读数**（批次收尾现读・2026-10-22 04:39–04:40 UTC）：与 §8i 同一跑——`pnpm test` 复称 **406 passed (406)**（12:39 那一跑先红在 api:doc 漂移闸那一格，按设计自愈一次；这颗新增的第 406 号＝本段 R173① 那句提示的证人）；`pnpm ext:check` rc=0；`cargo test` 18/0；run-all 75 档；台架 **arms=13 BAD=0**；`pnpm test:real` rc=0＋末行"真机全绿"（步数这颗本轮数不出，见 §8i 那颗欠项）。
+⚠ 本段还有一颗**没进本轮全量**的：新写的 `tests/unit/contractReturns.test.ts` 临时停在 `.tmpbuild/contractReturns.test.ts.hold`——它按设计在契约补 `returns` 之前是红的，⛔ 让它污染 M0 正件那把尺（名册 410「期望红名重列⛔ 放宽」的另一副脸：不改期望、把尺挪开，并在这里登记它欠一轮跑）。
 
 

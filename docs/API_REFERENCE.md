@@ -738,7 +738,7 @@ Jump to source line
 
 ### `host.listDocs` — List project .djs documents
 
-L4 desktop file bridge: list project .djs documents (the home card data source). The listing rule has one owner for both shells in shared/projectScan — skips node_modules/dist/target/dot-directories, depth 9, UTF-8 byte order, list capped at 200, and only the first workspace folder is scanned
+L4 desktop file bridge: list project .djs documents (the home card data source). The reply carries three things: {docs,total,truncated} — total is the count before the cap and truncated says whether the cap bit; the home line "how many in total / how many listed" reads those two keys and never counts its own cards. The listing rule has one owner for both shells in shared/projectScan — skips node_modules/dist/target/dot-directories, depth 9, UTF-8 byte order, list capped at 200, and only the first workspace folder is scanned
 
 ```json
 {
@@ -749,7 +749,7 @@ L4 desktop file bridge: list project .djs documents (the home card data source).
 
 ### `host.listSources` — List project Verilog sources
 
-L4 desktop file bridge: list project compile-domain sources (.v/.sv/.vh, domain owner = shared/verilogDomain) — the data source for the home Verilog-project card and for the canvas fetching its own source. Same listing owner as listDocs (shared/projectScan: skips node_modules/dist/target/dot-directories, depth 9, byte order, list capped at 200): a generated .v under dist/ is not a source, both shells judge it the same way
+L4 desktop file bridge: list project compile-domain sources (.v/.sv/.vh, domain owner = shared/verilogDomain) — the data source for the home Verilog-project card and for the canvas fetching its own source. The reply carries three things: {sources,total,truncated} (total is the pre-cap count, truncated says whether the cap bit). Same listing owner as listDocs (shared/projectScan: skips node_modules/dist/target/dot-directories, depth 9, byte order, list capped at 200): a generated .v under dist/ is not a source, both shells judge it the same way
 
 ```json
 {
