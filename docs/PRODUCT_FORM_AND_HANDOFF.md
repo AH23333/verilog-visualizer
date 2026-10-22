@@ -1052,3 +1052,29 @@ R177／R178／R181／R182／R184／R180、#94、§6 真机点验 9 条全数欠�
 **读数**（批次收尾现读）：vitest 全量 **449/449（20 份档）**・`cargo test --offline` **32/32**（旧 24＋mcpserver 七臂：SHA-1 向量/管名 node 对账三案/注册表形状逐键/拒单不撒谎/bindings 同链/账时序/真管往返＋ensure 活桥往返）・`ext:check` rc=0・主 tsc 零・`pnpm build` rc=0・**Playwright 全量 75 档＝74 GREEN＋1 红**（r135-part-search-gate page.goto 30s 超时——**单复跑 8/0 绿 rc=0 定性环境抖动**：该档产品码本批⛔ 碰、SPA bundle 自上批全绿后未变）・**231 交接竞态当场修**（ensure 臂首跑抓住：测试探活句柄挂起实例未放→正式连吃 231；产品侧改双缓冲预建实例——管上任何时刻有等待者，mcp-server.cjs 背靠背两枪⛔ 撞空窗；测试侧 231 重试留作保险）。
 
 **下一刀建议顺序（更新）**：**HITL 上屏确认那刀**（桌面注册表写面＋GATE_LAYERS:604"两壳写面同册"对账＋翻 §4#13/#14/#15 三颗）→ #112 剩两件（九码表"读不了"颗、ProjectStore 两颗死方法）→ #102（R179）→ #110（R189 姿态常驻指示——现在数据源多一颗：桥活体 bridge_listening()）→ #101 → 余账 #103/#105/#108/#92/#94；§6 第 10 条要装了 claude 的机器。
+
+## 8S. R163-C 会话快照（HITL 上屏确认刀，2026-10-22 深夜开工——**设计定稿·实现未动码**，本段随做随更，中断可续）
+
+**目标**＝给桌面桥补上"人点头"那一环：agent 经桥打 requiresApproval 写面时，桌面壳把请求**上屏**（全局浮卡），人按允许/拒绝，结果回给桥线程——翻 §4#13/#14 的最后一颗（"桌面 agent 面绕过审批"），兑现 GATE_LAYERS:604 的"两壳写面同册对账"。
+
+**设计定稿**（侦察实锤后）：
+- **审批通路**：桥线程 handle_line 遇 requiresApproval → approval::request(app, tool, detail)：PENDING 表挂 oneshot（std mpsc tx）→ app.emit push {vvh:push,op:approval,event:{approvalId,tool,detail}}（全窗广播）→ recv_timeout **540s**（< mcp-server.cjs 的 600s 审批档——agent 侧先超时＝回包丢失，人这边必须先出结论）→ 超时/缺席＝**拒**（fail-closed，账上 denied+note=timeout，回包 NOT_APPROVED 说"没人批（超时/窗口没开）"）。
+- **回执 RPC＝名册第 18 颗 agentApproval**（args: approvalId+approved 双必填）：桌面 arm 从 PENDING 摘 tx 送真值（摘不到＝NOT_FOUND 真话"已答过/过期/id 错"）；**扩展壳同名臂**＝恒回 NOT_FOUND 带真话"本壳审批走原生弹窗，无在途"（名册双壳等式⛔ 单腿，vscodeShell/fixture/① 三锁自动吃 18）。
+- **注册表扩五颗写面**（全部有 Rust 真实现，⛔ 假同名牌子）：fs.writeTextFile（审批·真写 write_text_at）／host.copyToSandbox（审批·copy_to_sandbox）／host.setDocBindings（审批·write_doc_table）／host.saveExportFile（免批·save_export）／host.importLegacyData（免批·import_legacy）。**审批三颗 ⊆ 扩展壳 requiresApproval 四颗名单**（fs.delete 桌面⛔ 实现＝不入，⛔ 造假）；required 表逐颗对齐扩展壳（copyToSandbox/setDocBindings 无必填＝对齐 fixture 现读，⛔ 桌面自创加严）。
+- **handle_line 签名改造**：加 host: &mut dyn BridgeHost（两个能力：approval(tool,detail)->bool 与 dispatch_write(tool,args)->Result）——生产 TauriHost{app,root} 调真实现（State 经 app.state::<AppState>() 现取）；测试 FakeHost{答案脚本} 不依赖 tauri 运行时（审批三路/超时/写面真盘全可测）。读面三颗⛔ 过 host（root 直调，旧测试少改）。
+- **SPA 审批浮卡＝approvalClient.ts（新）**：订阅 push op=approval（与 agentHost 的 message 监听同法）→ DOM 注入式全局浮卡（工具名+detail+允许/拒绝两颗钮，样式随 ConfirmDialog 一族）→ 点击 → rpc(agentApproval,{approvalId,approved}) → 卡收。**只桌面装**（isDesktopShell() 守卫，扩展壳审批=VS Code 原生 modal）；装点在 desktop.ts 初始化段——**全窗可见**（agent 跑时 ChatPanel 关了也收得到；真没人看见＝超时拒，fail-closed 兜底）。
+
+**落点清单**（按序；每步完更新本段状态）：
+1. ☐ approval.rs 新（PENDING/request/resolve + timeout 注入测试口）；main.rs mod。
+2. ☐ mcpserver.rs：BridgeHost trait + TauriHost + handle_line 审批支 + 注册表五颗写面（requiresApproval 字段进表）+ ensure(root,app) 签名变。
+3. ☐ protocol.rs：agentApproval 臂（第 18）+ agentRun 臂 ensure 传 app。
+4. ☐ dispatch.ts（扩展壳）：名册+case+schema；apiRequired.json：methods 18+required；契约 host.agentApproval 行；desktop.ts：bridgeAgentApproval+回执；i18n 补键。
+5. ☐ approvalClient.ts + desktop.ts 装卡 + agent.rs posture_line 改口（写面已通审批）。
+6. ☐ 证人：cargo（FakeHost 审批三路+PENDING resolve 真管+写面真盘）；vitest（fixture 18 颗+第六把尺**改写**：零写面钉→写面⊆MCP_WRITE 册+审批颗⊆四名单+agentApproval 双壳接线在场）；extensionHost（扩展壳 agentApproval 真话格）；**桌面 Playwright 活验新档**（r163c-desktop-approval-gate：假 agent 连管打写面→屏上卡出现→点允许→落盘+账 approved；再打→点拒绝→NOT_APPROVED+不落盘）。
+7. ☐ 三件套全量（vitest/cargo/tsc 双/build）＋按需 75 批（本刀动 SPA 源→**必跑全量**）＋截图证据审计（用户可见 UI：卡的两态+两窗）。
+8. ☐ 落账：#13/#14 翻牌、GATE_LAYERS:604 对账行兑现、CHANGELOG、8S 终稿；两束提交。
+
+**在途风险预告**：① emit 审批请求要 AppHandle——ensure 签名变会波及 agentRun 臂与 ensure 活桥测试（FakeHost 路径不依赖 ensure，分开）；② 双开让位＝扩展壳在服务时桌面桥不起，审批只在桌面壳自己的桥上出现；③ Playwright 活验档要连真命名管道（node 假 agent 脚本走 mcp-server.cjs 的 callPipe 同形，或直连 net.connect(管名)）——管名算法现成（pipeNameFor 可 require）。
+
+**基线读数**（开工前）：HEAD dde64d5・vitest 449/449・cargo 32/32・75 批上轮三零（含 1 颗复跑定性的环境抖动）。
+
