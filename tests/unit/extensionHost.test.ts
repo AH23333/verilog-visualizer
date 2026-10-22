@@ -707,6 +707,67 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(String(outside.data).replace(/\\/g, '/').toLowerCase()).toBe('d:/out2/a.svg');
     expect(new TextDecoder().decode(vscode.state.files.get('/d:/out2/a.svg')!)).toBe('<svg/>');
   });
+
+  it('R167d：非交互调用方＝⛔ 一颗弹窗；落点照桌面壳走工程根＋(n) 让位＋消毒', async () => {
+    await boot({ folders: ['D:/p'] });
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const AGENT = { surface: 'mcp' as const, subject: 'mcp:agent', interactive: false };
+    const HUMAN = { surface: 'rpc' as const, subject: 'ui', interactive: true };
+    const b64 = Buffer.from(new TextEncoder().encode('<svg/>')).toString('base64');
+    const read = (p: string) => new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file(p).path.toLowerCase())!);
+
+    const first = await executeTool(ctx(PROD) as never, AGENT, 'host.saveExportFile', { base64: b64, defaultName: 'r167d.svg' });
+    expect(first, '非交互那一发要回落点名（⛔ true／undefined）').toBe('r167d.svg');
+    expect(read('D:/p/r167d.svg')).toBe('<svg/>');
+    expect(vscode.state.saveDialogCalls.length, 'agent 那一发不许在用户脸上弹原生对话框').toBe(0);
+
+    // 同名第二发＝让位而⛔ 静默覆盖上一发（`naming.uniqueName` 一颗主人，与桌面壳 `unique_name` 同形）
+    const second = await executeTool(ctx(PROD) as never, AGENT, 'host.saveExportFile', { base64: b64, defaultName: 'r167d.svg' });
+    expect(second).toBe('r167d (2).svg');
+    expect(read('D:/p/r167d (2).svg')).toBe('<svg/>');
+    expect(read('D:/p/r167d.svg'), '让位⛔ 动第一发的字节').toBe('<svg/>');
+
+    // 实参逃逸：`../evil.svg` 消毒后仍留在工程根内（Rust `save_export` 那条 `sanitize_rel` 的对应物）
+    const escape = await executeTool(ctx(PROD) as never, AGENT, 'host.saveExportFile', { base64: b64, defaultName: '../evil.svg' });
+    expect(String(escape)).toBe('evil.svg');
+    expect(vscode.state.files.has('/d:/evil.svg'), '⛔ 写到工程外').toBe(false);
+
+    // 对照臂：交互调用方（画布＝人坐在屏幕前）那颗弹窗照旧出，且只出一次
+    vscode.state.saveDialogCalls = [];
+    vscode.state.saveDialogResult = vscode.Uri.file('D:/p/h.svg');
+    const human = await executeTool(ctx(PROD) as never, HUMAN, 'host.saveExportFile', { base64: b64, defaultName: 'h.svg' });
+    expect(human).toBe('h.svg');
+    expect(vscode.state.saveDialogCalls.length, '人那一发⛔ 被顺手改成不落对话框（那是把功能改掉）').toBe(1);
+  });
+
+  it('R167d：agent 打得到的每一层里，"会等人回答"的弹窗都必须归 caller.interactive 看守', async () => {
+    // 射程＝mcp/cli 面真能进到的三处实现体（现读：`toolsFs`/`toolsDomain` 里 window.show* 零颗，两颗都在 dispatch）。
+    // 逐档报颗数＝换文件/改名这把尺不会静默缩射程（名册 485：数东西的尺要配 >0 断言）。
+    const FILES = ['extension/src/dispatch.ts', 'extension/src/toolsFs.ts', 'extension/src/toolsDomain.ts'];
+    const HANGS = ['showSaveDialog', 'showOpenDialog', 'showQuickPick', 'showInputBox', 'showWarningMessage'];
+    const NOHANG = ['showTextDocument', 'showInformationMessage', 'showErrorMessage'];
+    const offenders: string[] = [];
+    const kinds: string[] = [];
+    let sites = 0;
+    for (const rel of FILES) {
+      const lines = fs.readFileSync(path.join(ROOT, rel), 'utf8').split(/\r?\n/);
+      expect(lines.length > 20, `${rel} 读不到正文（这把尺的射程空了）`).toBe(true);
+      lines.forEach((l, i) => {
+        const name = /vscode\.window\.(show\w+)/.exec(l)?.[1];
+        if (!name) return;
+        sites++;
+        kinds.push(name);
+        if (!HANGS.includes(name) && !NOHANG.includes(name)) { offenders.push(`${rel}:${i + 1} ${name}＝没归类`); return; }
+        if (HANGS.includes(name) && !lines.slice(Math.max(0, i - 25), i).join('\n').includes('if (!caller.interactive)')) {
+          offenders.push(`${rel}:${i + 1} ${name}＝没被 caller.interactive 看守`);
+        }
+      });
+    }
+    expect(sites, '三档实现体里 window.show* 一颗都没有＝要么功能被删要么射程瞎了').toBeGreaterThanOrEqual(2);
+    // 归类的两堆要**恰好**盖住现读到的种类（新加一颗没归类 ⇒ 上面先红；把种类删了也要回这里改口径）
+    expect([...new Set(kinds)].sort(), 'dispatch 层的弹窗种类（现读：保存对话框＋开编辑器）').toEqual(['showSaveDialog', 'showTextDocument']);
+    expect(offenders, '这些会挂人的弹窗没看守＝agent 一发就在用户脸上弹模态，桥那头 30s 超时而弹窗留在屏幕上').toEqual([]);
+  });
 });
 
 describe('`.djs` custom editor（片 5-A2：沙盒真源从 localStorage 迁到工作区文件）', () => {

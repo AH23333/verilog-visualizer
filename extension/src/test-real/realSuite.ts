@@ -61,7 +61,12 @@ export async function run(): Promise<void> {
     // 35＝批次一 10 + 批次二 14 + 阶段三收编的 RPC 9 + 诊断新 2。这颗数⛔ 靠"存在"，它证明的是
     // **真宿主这一条装载线也登记了 `host.*` 那九颗**（漏登记时这里是 26，而 webview 侧照样能用⇒看不见）。
     assert.ok(st.registeredTools >= 35, `registeredTools=${st.registeredTools}`);
-    assert.ok(st.projectRoot.toLowerCase().includes('vv-real-e2e'), st.projectRoot);
+    // 判"工程根是不是我播种的那颗工作区"要拿**那颗路径本身**比（启动器经 `VV_REAL_WORKSPACE` 传进来）。
+    // 旧写法 `includes('vv-real-e2e')` 钉的是临时目录的**名字**——目录一改名（R170 把现场从 C: 挪进仓内 `.tmpbuild/`）
+    // 这颗就红，而且红得像是产品坏了：**名字形状⛔ 当判据**，R170 真机一跑亲口教的。
+    const seeded = String(process.env.VV_REAL_WORKSPACE || '').replace(/\\/g, '/').toLowerCase();
+    assert.ok(seeded.length > 0, '启动器没把播种目录交下来（VV_REAL_WORKSPACE 空）');
+    assert.equal(st.projectRoot.replace(/\\/g, '/').toLowerCase(), seeded, `工程根≠播种的那颗（宿主说：${st.projectRoot}）`);
   });
 
   await step('host.getAllBindings：RPC 那颗在真宿主也走 executeTool（含幽灵 method 进账＋traceId 对得上）', async () => {
@@ -94,7 +99,10 @@ export async function run(): Promise<void> {
     assert.equal(out.verdict, 'ready', `自检说：${JSON.stringify(out.findings)}`);
     assert.deepEqual(out.drift.registeredOffContract, [], 'registry 里有 handler 而契约没上账＝契约在说谎');
     assert.equal(out.audit.ready, true, '真宿主这份工程已开户，审计通道该说 ready');
-    assert.ok(out.drift.pendingHandlers.length >= 3, `挂账（命令直调、未收编）颗数=${out.drift.pendingHandlers.length}`);
+    // 这颗与 vitest 那半颗同问一件事（`extensionHost.test.ts` 的 `expect(s.drift.pendingHandlers).toEqual([])`）：
+    // 批次六收尾后契约挂账已全落地＝**0 颗是状态**，而这里一直留着"≥3 颗挂账"那句旧话（R170 真机一跑才响出来：
+    // 同一颗问题在两档证人上给了相反答案＝测试自己分岔，⛔ 产品回归）。留着这颗＝新挂账一冒头就红一次，要人签字。
+    assert.deepEqual(out.drift.pendingHandlers, [], `挂账（契约上账而 handler 未收编）又长出颗数：${out.drift.pendingHandlers.join(', ')}`);
     assert.deepEqual(out.probe.missingArgs, ['uri', 'newName'], '预演必须按同一把 schema.required 尺说缺哪颗实参');
     assert.equal(out.probe.verdict, 'blocked');
     const d = await executeTool(ctx, CALLER_UI, 'sys.describeTool', {
@@ -104,7 +112,11 @@ export async function run(): Promise<void> {
     //（dispatch 只认 `host.` 那九颗，加了也到不了）。这一格同时验 `asked` 那颗实参真的被用上。
     assert.equal(d.asked.surface, 'rpc');
     assert.equal(d.asked.surfaceFallback, false);
-    assert.equal(d.card.title, '旧档一次性搬运');
+    // 卡的标题是**本地化**的（跟着真宿主的 `vscode.env.language` 走；这台机器量到的是 en："One-time legacy data migration"）
+    // ⇒ ⛔ 钉某一种语言的字面串（那是把环境问题报成产品坏）。要钉的是"交回的是不是这颗卡的标题"：两种已知形都认。
+    // ⚠ 这颗与上一颗 `pendingHandlers` 是同一格教训：那颗红挡着，这一格从来没被真宿主跑到过（一颗红会藏下一颗红）。
+    assert.ok(['旧档一次性搬运', 'One-time legacy data migration'].includes(String(d.card.title)),
+      `卡标题不是这颗的两种已知形（换错卡或换了语言都不知道）：${String(d.card.title)}`);
     assert.equal(d.gates.requiresApproval, true, '这颗契约上写着要审批，D1 得说出来');
     assert.equal(d.gates.needsApproval, true, 'rpc 调用方非交互＝执行器要出 HITL 弹窗');
     assert.equal(d.gates.verdict, 'ready', `预演说：${JSON.stringify(d.gates.blockers)}`);
@@ -135,9 +147,14 @@ export async function run(): Promise<void> {
   });
 
   await step('fs.move：自环拒（真宿主错误链）', async () => {
+    // 钉**机读码＋那颗工具名**（R165/R168 的对外契约），⛔ 钉中文措辞：R168 把这句裸抛改成
+    // `[API_BAD_REQUEST] fs.move 没执行：…` 之后，旧的 `/移动失败|子目录/` 就在这档真宿主里红了——
+    // 而这档只有真机跑得到（vitest 那批不覆盖 `test-real`），所以一颗改措辞在提交时没人喊（R170 现读补账）。
     await assert.rejects(
       executeTool(ctx, CALLER_UI, 'fs.move', { src: jp('gates'), destDir: jp('gates/sub') }),
-      /移动失败|子目录/,
+      // ⛔ 用 `^` 锚：`assert.rejects` 拿正则比的是 `String(error)`，那串带 `Error: ` 前缀（现场读数原样：
+      //   'Error: [API_BAD_REQUEST] fs.move 没执行：…'）——锚了就是恒假的那颗"永远响不了的尺"。
+      /API_BAD_REQUEST\] fs\.move 没执行/,
     );
     assert.ok(fs.existsSync(jp('gates/fsm.djs')), '自环拒后目录原样');
   });

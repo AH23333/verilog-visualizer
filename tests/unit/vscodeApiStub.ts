@@ -431,6 +431,8 @@ export interface FakeMachine {
   deleteCalls: Array<{ path: string; recursive?: boolean; useTrash?: boolean }>;
   /** 落盘流水（R169）：判"一次动作写了几次盘"用——`seedText` 自己也算一次，断言侧要先清或只数目标文件。 */
   writeCalls: Array<{ path: string; bytes: number }>;
+  /** showSaveDialog 的出弹窗数与实参（R167d 的证人：agent 那一发必须量到"零颗弹窗"）。 */
+  saveDialogCalls: Array<any>;
   /** 片 5：活动 Tab（compilePanel 的退路判别用） */
   activeTab: { input: any } | undefined;
 }
@@ -442,7 +444,7 @@ export const state: FakeMachine = {
   treeProviders: {}, webviewViews: {}, watchers: [], diagnostics: new Map(), outputText: '',
   editors: [], openWithCalls: [], activeEditor: undefined, workspaceFolderListeners: [], activeEditorListeners: [],
   configValues: {}, configListeners: [], saveListeners: [], renameListeners: [], deleteFileListeners: [], customEditorProviders: {},
-  quickPickResult: undefined, quickPickQueue: [], quickPicks: [], inputBoxResult: undefined, modalChoice: undefined, warnMessages: [], deleteCalls: [], writeCalls: [], activeTab: undefined,
+  quickPickResult: undefined, quickPickQueue: [], quickPicks: [], inputBoxResult: undefined, modalChoice: undefined, warnMessages: [], deleteCalls: [], writeCalls: [], saveDialogCalls: [], activeTab: undefined,
 };
 
 export function resetMachine(patch: Partial<FakeMachine> = {}) {
@@ -481,6 +483,7 @@ export function resetMachine(patch: Partial<FakeMachine> = {}) {
   state.warnMessages = [];
   state.deleteCalls = [];
   state.writeCalls = [];
+  state.saveDialogCalls = [];
   state.activeTab = undefined;
   Object.assign(state, patch);
 }
@@ -768,7 +771,7 @@ export const window = {
     show: () => { },
     dispose: () => { },
   }),
-  showSaveDialog: (_o: any): Promise<Uri | undefined> => Promise.resolve(state.saveDialogResult),
+  showSaveDialog: (_o: any): Promise<Uri | undefined> => { state.saveDialogCalls.push(_o); return Promise.resolve(state.saveDialogResult); },
   /** R144 导入文件：state.openDialogResult 预设多选结果（undefined/空＝取消） */
   showOpenDialog: (_o?: any): Promise<Uri[] | undefined> => Promise.resolve(state.openDialogResult && state.openDialogResult.length ? state.openDialogResult : undefined),
   showInformationMessage: (m: string, ..._items: string[]) => { state.infoMessages.push(m); return Promise.resolve(undefined as any); },

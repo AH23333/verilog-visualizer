@@ -7,7 +7,6 @@
 import * as esbuild from 'esbuild';
 import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,7 +28,11 @@ esbuild.buildSync({
 });
 
 // 2) 临时工作区真盘播种
-const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-real-e2e-'));
+// ⚠ 仪器造的现场一律留在仓内 `.tmpbuild/`（＝D: 那块盘），⛔ 写 `%TEMP%`（C:）：
+//   红一次之后那颗工作区要还能翻出来看（掉在 C: 上既找不着、也活不过系统清理）。`.tmpbuild/` 已在 .gitignore。
+const scratch = path.join(here, '..', '.tmpbuild', 'real-e2e');
+fs.mkdirSync(scratch, { recursive: true });
+const ws = fs.mkdtempSync(path.join(scratch, 'ws-'));
 const seed = {
   'main.djs': '{"cells":[]}',
   'fsm.djs': '{"cells":[]}',
@@ -43,8 +46,8 @@ for (const [rel, text] of Object.entries(seed)) {
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, text);
 }
-const resultsPath = path.join(os.tmpdir(), `vv-real-results-${Date.now()}.json`);
-const profile = path.join(os.tmpdir(), `vv-real-profile-${Date.now()}`);
+const resultsPath = path.join(scratch, `vv-real-results-${Date.now()}.json`);
+const profile = path.join(scratch, `vv-real-profile-${Date.now()}`);
 
 // 3) 拉真机（⚠ 源码构建形状：**第一个位置参数必须 app 目录 `.`**（code.bat 同款 %CODE% . %*）；
 //    cwd=源码仓根；env 复刻 code.bat；`--disable-extension=<id>` 精确压掉内置旧副本防双载）
@@ -98,7 +101,7 @@ const done = new Promise((resolve) => {
 });
 
 const code = await done;
-fs.writeFileSync(path.join(os.tmpdir(), `vv-real-host-out-${Date.now()}.log`), out);
+fs.writeFileSync(path.join(scratch, 'vv-real-host-out.log'), out);   // 稳定名＝下一跑盖掉上一跑，现场始终在 D: 的 `.tmpbuild/real-e2e/` 里翻得到
 console.log(`[real-e2e] 宿主退出码：${code}`);
 
 // 4) 真值 = results JSON（宿主退出码只作参考）
