@@ -31,7 +31,7 @@ import { closureOf, scanDefs, lastJobInfo, getLastTextUri } from './compilePanel
 import { apiOverrideSnapshot, canSurface, loadApiContract } from './apiSurface';
 import { t, tSchema } from './i18n';   // i18n：运行时错误串直译；注册表元数据存中文、渲染层 t(动态)（I18N_DESIGN §二）
 import { checkGrant, grantsSnapshot } from './apiGrants';
-import { auditChannelState } from './apiAudit';
+import { auditChannelState, AUDIT_ROLL_REF } from './apiAudit';
 import { activationSnapshot } from './activationTrail';
 import { bridgeSnapshot } from './mcpBridge';
 import { openDocsSnapshot } from './customEditors';
@@ -40,7 +40,9 @@ import { hostState } from './hostState';
 
 let registered = false;
 
-const AUDIT_CAP = 200;   // readAudit 单次行数上限（⛔ 整账倒给 agent 撑上下文）
+const AUDIT_CAP = 200;   // readAudit 送进上下文那一档的行数上限（⛔ 整账倒给 agent）——
+                         // 它⛔ 顺手管到"当日统计"：自检走 readAuditFile 读整档（旧版共用这颗帽 ⇒ `byVerdict`
+                         // 只数最后 200 行而同一份回包的 `total` 是全量，两颗数永远对不上——R184 那颗证人逼出来的）。
 
 /** 日档读数的**唯一主人**（sys.readAudit / sys.describeTool / sys.selfCheck 三处共用一份口径）。
  *  ⚠ 文件名与 apiAudit.flushAudit 落盘那颗串逐字一致（`trace-YYYY-MM-DD.jsonl`，带连字符）——
@@ -48,6 +50,16 @@ const AUDIT_CAP = 200;   // readAudit 单次行数上限（⛔ 整账倒给 agen
  *  ⚠ 归一⛔ 只写在描述里：这颗是**对外实参**（系统边界），agent 照上一版 schema 交 `20261017`
  *    就会读成"查无此档"，而那句读数看起来完全像"今天没人调用过"——把调用方的笔误
  *    伪装成事实是最贵的一种错（同族：browserHost 返回空结果冒充"宿主没有"）。 */
+/** 整档读（⛔ 任何帽）：给"当日统计"这类内部读者用——agent 那颗 200 行帽是**送进上下文**的闸门，
+ *  ⛔ 顺手把统计也裁了（旧版就是：`byVerdict` 只数了最后 200 行，而同一个回包里 `total` 是全量，
+ *  两颗数永远对不上还⛔ 说为什么——R184 那颗证人逼出来的）。日档自身有帽（超 500 裁到 400），所以整档≤501 行。 */
+async function readAuditFile(ctx: vscode.ExtensionContext, date: string): Promise<{ exists: boolean; date: string; all: any[] }> {
+  const uri = vscode.Uri.joinPath(projectRoot(ctx), '.vv', 'audit', `trace-${date}.jsonl`);
+  let raw: string;
+  try { raw = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)); }
+  catch { return { exists: false, date, all: [] }; }
+  return { exists: true, date, all: raw.split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return { raw: l }; } }) };
+}
 async function readAuditDay(ctx: vscode.ExtensionContext, rawDate: unknown, rawLimit: unknown) {
   const input = String(rawDate ?? new Date().toISOString().slice(0, 10));
   const date = /^\d{8}$/.test(input) ? `${input.slice(0, 4)}-${input.slice(4, 6)}-${input.slice(6, 8)}` : input;
@@ -59,13 +71,8 @@ async function readAuditDay(ctx: vscode.ExtensionContext, rawDate: unknown, rawL
       '只收 YYYY-MM-DD 或 8 位纯数字（审计一日一档）；列有哪些日档＝sys.selfCheck 的 audit 段');
   }
   const limit = Math.min(Math.max(Number(rawLimit ?? 50), 1), AUDIT_CAP);
-  const uri = vscode.Uri.joinPath(projectRoot(ctx), '.vv', 'audit', `trace-${date}.jsonl`);
-  let raw: string;
-  try { raw = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)); }
-  catch { return { exists: false, date, total: 0, lines: [] as any[] }; }
-  const all = raw.split('\n').filter(Boolean);
-  const lines = all.slice(-limit).map((l) => { try { return JSON.parse(l); } catch { return { raw: l }; } });
-  return { exists: true, date, total: all.length, lines: lines as any[] };
+  const f = await readAuditFile(ctx, date);
+  return { exists: f.exists, date, total: f.all.length, lines: f.all.slice(-limit) };
 }
 
 /** 端点词表（与 toolRegistry.ToolSurface 同一份四值）。*/
@@ -916,10 +923,13 @@ registerTool({
       const override = apiOverrideSnapshot();
       const grants = grantsSnapshot();
       const ch = await auditChannelState(ctx);
-      const day = await readAuditDay(ctx, undefined, AUDIT_CAP);
+      const day = await readAuditFile(ctx, new Date().toISOString().slice(0, 10));   // 统计吃整档（⛔ 走 agent 那颗 200 行帽）
       const byVerdict: Record<string, number> = {};
-      for (const l of day.lines) if (l && typeof l.verdict === 'string') byVerdict[l.verdict] = (byVerdict[l.verdict] ?? 0) + 1;
-      const denials = day.lines.filter((l) => l && l.verdict && l.verdict !== 'auto' && l.verdict !== 'approved').slice(-5)
+      // R184：日档里那颗 `audit.roll` 是**记账行**（滚动标记），⛔ 混进"这次调用结果"的统计，
+      // 也⛔ 出现在"最近拒单"里——它既⛔ 一次调用，也不属于 verdict 那七值。
+      const calls = day.all.filter((l) => l && l.ref !== AUDIT_ROLL_REF);
+      for (const l of calls) if (l && typeof l.verdict === 'string') byVerdict[l.verdict] = (byVerdict[l.verdict] ?? 0) + 1;
+      const denials = calls.filter((l) => l && l.verdict && l.verdict !== 'auto' && l.verdict !== 'approved').slice(-5)
         .map((l) => ({ ts: l.ts, ref: l.ref, verdict: l.verdict, subject: l.subject, channel: l.channel, note: l.note, traceId: l.traceId }));
       const findings = [
         ...drift.registeredOffContract.map((i) => `registry 有 handler 而契约⛔ 上账：${i}（闸①会以 not-registered 拒这颗）`),
@@ -927,16 +937,17 @@ registerTool({
         ...grants.notes.map((n) => `授权档案 .vv/api.grants.json：${n}`),
         ...(!ch.ready ? ['审计通道未开户（工程⛔ `.vv/`）＝调用不留账，事后无从查证'] : []),
         ...(ch.pending ? [`审计缓冲中 ${ch.pending} 行未落盘（催一下：verilogViz.auditFlush）`] : []),
+        ...(ch.lost ? [`审计丢账 ${ch.lost} 行（最近一次：${ch.lastError ?? '日档滚动超帽，最旧的一些行已被裁掉'}）＝账上少了⛔ 等于没发生过`] : []),
       ];
       const probe = a.probe && typeof a.probe === 'object' ? a.probe as { tool?: string; args?: Record<string, unknown>; surface?: string; subject?: string } : undefined;
       return {
         apiVersion: c.apiVersion, schemaVersion: c.schemaVersion ?? null,
         surfacesGlobal: c.surfacesGlobal ?? {},
         contractTools: contractIds.length, registeredTools: ids.length,
-        drift, override, grants, audit: { ready: ch.ready, pending: ch.pending, date: day.date, exists: day.exists, total: day.total, byVerdict, denials },
+        drift, override, grants, audit: { ready: ch.ready, pending: ch.pending, date: day.date, exists: day.exists, total: day.all.length, byVerdict, denials, lost: ch.lost, lastError: ch.lastError },
         caller: { subject: caller.subject, surface: caller.surface, interactive: caller.interactive },
         // verdict 只由**真故障**决定：缓冲/未收编都只是状态，把它们混进"坏了"会让这颗永远响、永远没人看。
-        verdict: (drift.registeredOffContract.length || override.rejects.length || grants.notes.length || !ch.ready) ? 'attention' : 'ready',
+        verdict: (drift.registeredOffContract.length || override.rejects.length || grants.notes.length || !ch.ready || ch.lost > 0) ? 'attention' : 'ready',
         findings,
         ...(probe ? { probe: probeTool(String(probe.tool ?? ''), probe.args ?? {}, targetCaller(probe, caller).probe) } : {}),
       };

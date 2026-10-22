@@ -32,6 +32,10 @@ export interface ApiContract {
   tools: Record<string, ApiToolDef>;
 }
 const DEFAULTS = defaults as ApiContract;
+/** R176／R175：工程 `.vv/api.json` 每条目**可写**的字段＝下面这颗表（也正是在合并块里被读的那四颗）。
+ *  改这颗必同批改 `schemas/vv-api-overlay.schema.json` 那颗 `propertyNames`——两处由
+ *  `tests/unit/contractSchemas.test.ts` 逐颗钉相等（说明书与实现⛔ 各说各的＝本仓最常见的漂移形状）。 */
+export const OVERLAY_ENTRY_KEYS = ['surfaces', 'requiresApproval', 'timeoutMs', 'maxConcurrent'];
 /** 合并后的生效契约（工程覆盖载入前＝默认账）。
  *  ⚠ `loadProjectApiOverride` 每次载入**都从默认账重算**——⛔ 让上一个工程/上一次载入的收窄留在身上：
  *    句头注写的"文件不存在＝静默"只有在这个前提下才是真话（否则"这扇没上闸"读成"没闸"，
@@ -82,6 +86,16 @@ export async function loadProjectApiOverride(context: vscode.ExtensionContext): 
   // R173② 把 `returns` 收进这一组：它⛔ 是"这条线能不能打"的开关，而是"这颗工具交回什么"的**产品说法**——
   // 让工程层改它＝让某个仓库替所有调用方重写接口文档，而且改完运行时⛔ 任何地方看得出（闸②③照旧放行）。
   const INTRINSIC = ['perm', 'ref', 'sideEffects', 'returns'];
+  // R176：工程档**认得**的字段＝下面这两张表，一颗⛔ 多。此前合并块只读那四颗，写第五颗（`surface` 少个 s、
+  // `ioSchema`、或照 §9.1 那份过期示例写的任何名字）＝**一声不响地忽略**——"我以为把这颗裁到只剩 mcp 面了"
+  // 与"其实⛔ 裁过"两张脸同一颗数。姿态照 apiGrants 头注那句"紧告警宽运行"：逐颗点名，⛔ 整份拒绝。
+  // 与 schemas/vv-api-overlay.schema.json 那两份名单由 contractSchemas.test.ts 逐颗钉相等（三处同源）。
+  const OVERLAY_TOP_KEYS = ['$schema', 'kind', 'schemaVersion', 'apiVersion', 'sources', 'surfacesGlobal', 'tools'];
+  for (const k of Object.keys(proj)) {
+    if (!OVERLAY_TOP_KEYS.includes(k)) {
+      rejects.push(`忽略（⛔ 整份拒绝）：顶层字段「${k}」本层⛔ 认得，可写的只有 ${OVERLAY_TOP_KEYS.join('/')}`);
+    }
+  }
   for (const [id, t] of Object.entries((proj.tools || {}) as Record<string, any>)) {
     if (!DEFAULTS.tools[id]) { rejects.push(`未知工具 ${id}（默认账无此登记）：忽略该行`); continue; }
     const intr = INTRINSIC.filter((k) => t[k] !== undefined);
@@ -90,6 +104,8 @@ export async function loadProjectApiOverride(context: vscode.ExtensionContext): 
       lastOverride = { present: true, rejects: r };
       return r;
     }
+    const unknown = Object.keys(t).filter((k) => !OVERLAY_ENTRY_KEYS.includes(k));
+    if (unknown.length) rejects.push(`忽略（⛔ 整份拒绝）：${id} 的字段 ${unknown.join(', ')} 本层⛔ 认得，可写的只有 ${OVERLAY_ENTRY_KEYS.join('/')}`);
   }
   const tools: Record<string, ApiToolDef> = { ...DEFAULTS.tools };
   for (const [id, ov] of Object.entries((proj.tools || {}) as Record<string, Partial<ApiToolDef>>)) {

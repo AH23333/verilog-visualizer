@@ -8,7 +8,7 @@
     { "required": ["tools"] },
     { "required": ["surfacesGlobal"] }
   ],
-  "description": "两张表至少动一张：只关总开关（`surfacesGlobal`）与只裁单颗（`tools`）都是合法收窄——⛔ 把 `tools` 设成必填，那正是上一版「一颗 schema 描述两份文档」犯过的错（现读 `extensionHost.test.ts` 就种过只写 surfacesGlobal 的档）。",
+  "$comment": "两张表至少动一张：只关总开关（`surfacesGlobal`）与只裁单颗（`tools`）都是合法收窄——⛔ 把 `tools` 设成必填，那正是上一版「一颗 schema 描述两份文档」犯过的错（现读 `extensionHost.test.ts` 就种过只写 surfacesGlobal 的档）。⚠ 这颗原本写的是第二个 `description`：同一颗对象里两颗同名键，JSON 解析取**后**那颗⇒文件头那句真正要紧的说明（这颗档⛔ 是产品全账）被静默丢掉——与 R181 抓到的「重复键静默丢字段」同一形状，改成 $comment 后两边都留得住。",
   "properties": {
     "$schema": { "type": "string" },
     "kind": { "type": "string", "description": "协议域标记（`api`）；运行期⛔ 读它，留着给人和工具看" },

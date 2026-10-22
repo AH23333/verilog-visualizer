@@ -5,7 +5,7 @@ import { projectRoot } from './dispatch';
 import { ensureDirMeta } from './sandboxFiles';
 import { uniqueName, sanitizeNameInput } from './naming';
 import { rootRel } from './verilogDomain';
-import { executeTool, CALLER_UI } from './toolRegistry';
+import { executeTool, CALLER_UI, ToolError } from './toolRegistry';
 import { VERILOG_EXAMPLES } from '../../shared/examples';
 
 const then = <T>(t: { then(onOk: (v: T) => void, onErr?: (e: unknown) => void): void }): Promise<T> =>
@@ -35,7 +35,11 @@ export async function openExamples(context: vscode.ExtensionContext, compileAndS
 /** fs.createFile(kind=sandbox) 的 headless 机械体：消毒+ (n) 去重+空画布落盘+「目录有部件就有表」。返回终 uri。 */
 export async function createSandboxFile(context: vscode.ExtensionContext, dirUri: vscode.Uri, rawName: string): Promise<vscode.Uri> {
   const cleaned = sanitizeNameInput(rawName);
-  if (!cleaned) throw new Error('沙盒电路名为空（消毒后无有效段）');
+  // ⚠ R177：这颗⛔ 裸抛。执行器把裸抛折成 `[API_HANDLER_ERROR]`＋hint"这颗工具内部炸了（不是你的实参问题）……
+  //   反复重现＝报人类的工具缺陷"（toolRegistry.ts:192-195），而真因是调用方给的名字消毒后为空——
+  //   那句话会把 agent 推向"查工具内部/原样重试"这两件错事。同族 R168 已把 fs.rename／fs.move 改成 BAD_REQUEST，这三颗是漏的那一头。
+  if (!cleaned) throw new ToolError('BAD_REQUEST', '[API_BAD_REQUEST] fs.createFile(kind=sandbox) 没执行：电路名消毒后为空（只剩空格、标点或 `../`）', '',
+    '换一个含有效段的名字（后缀⛔ 用带，本工具自动补 `.djs`；(n) 去重由它负责）');
   const name = /\.djs$/i.test(cleaned) ? cleaned : `${cleaned}.djs`;
   const root = projectRoot(context);
   const finalName = await uniqueName(dirUri, name);       // (n) 去重对**目标目录**判定
@@ -48,7 +52,8 @@ export async function createSandboxFile(context: vscode.ExtensionContext, dirUri
 /** fs.createFile(kind=verilog) 的 headless 机械体：消毒+ (n) 去重+子目录创建+最小模板。返回终 uri。 */
 export async function createVerilogFile(_context: vscode.ExtensionContext, dirUri: vscode.Uri, rawName: string): Promise<vscode.Uri> {
   const cleaned = sanitizeNameInput(rawName);
-  if (!cleaned) throw new Error('Verilog 文件名为空（消毒后无有效段）');
+  if (!cleaned) throw new ToolError('BAD_REQUEST', '[API_BAD_REQUEST] fs.createFile(kind=verilog) 没执行：文件名消毒后为空（只剩空格、标点或 `../`）', '',
+    '换一个含有效段的名字（后缀⛔ 用带，本工具自动补 `.v`；子目录会一并 createDirectory）');
   const name = /\.v$/i.test(cleaned) ? cleaned : `${cleaned}.v`;
   const stem = name.replace(/\.v$/i, '').replace(/[\\/:*?"<>|]/g, '_');
   if (name.includes('/')) {
@@ -66,7 +71,8 @@ export async function createFolder(_context: vscode.ExtensionContext, dirUri: vs
   const parts = String(rawName ?? '').replace(/\\/g, '/').split('/').map((p) => p.trim())
     .filter((p) => p && p !== '.' && p !== '..')        // ⛔ 目录逃逸；段内非法字符消毒（与 dispatch 同款口径）
     .map((p) => p.replace(/[*?"<>|:]/g, '_'));
-  if (!parts.length) throw new Error('文件夹名为空（消毒后无有效段）');
+  if (!parts.length) throw new ToolError('BAD_REQUEST', '[API_BAD_REQUEST] fs.createFolder 没执行：文件夹名消毒后为空（每段都是空格、点或非法字符）', '',
+    '给至少一段有效名字（多段用 / 分隔；`..` 段会被丢掉＝⛔ 借目录名逃出工程根）');
   const uri = vscode.Uri.joinPath(dirUri, ...parts);
   await then(vscode.workspace.fs.createDirectory(uri));
   return uri;

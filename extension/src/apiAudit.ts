@@ -37,7 +37,10 @@ function vvReady(context: vscode.ExtensionContext): Promise<boolean> {
   if (!dirState) dirState = then(vscode.workspace.fs.stat(vscode.Uri.joinPath(projectRoot(context), '.vv'))).then(() => true, () => false);
   return dirState;
 }
-export function __resetAuditForTest(): void { dirState = undefined; pending = []; if (timer) clearTimeout(timer); timer = undefined; }
+export function __resetAuditForTest(): void {
+  dirState = undefined; pending = []; if (timer) clearTimeout(timer); timer = undefined;
+  lost = 0; lastError = null; writing = Promise.resolve(0);
+}
 
 function configHash(): string {
   const c = loadApiContract();
@@ -94,15 +97,33 @@ export function auditToolCall(context: vscode.ExtensionContext, p: { tool?: stri
   })();
 }
 
-/** 通道现状（`sys.selfCheck` 用）。⚠ "读不到账"有三张脸，⛔ 让调用方猜是哪一张：
- *  ① 工程没开户（`.vv/` 不在）② 行还在内存缓冲没落盘 ③ 日文件在但确实零行。
- *  `ready` 答①、`pending` 答②，③由读侧的 `exists/total` 答。 */
-export async function auditChannelState(context: vscode.ExtensionContext): Promise<{ ready: boolean; pending: number }> {
-  return { ready: await vvReady(context), pending: pending.length };
+/** 通道现状（`sys.selfCheck` 用）。⚠ "读不到账"有四张脸，⛔ 让调用方猜是哪一张：
+ *  ① 工程没开户（`.vv/` 不在）② 行还在内存缓冲没落盘 ③ 日文件在但确实零行 ④ **落盘失败/滚动丢了行**。
+ *  `ready` 答①、`pending` 答②，③由读侧的 `exists/total` 答，④由 `lost/lastError` 答（R184：旧版这里
+ *  只有三张脸，写失败丢整批之后自检照旧报"通道正常、缓冲空"＝把丢了说成没事）。 */
+export async function auditChannelState(context: vscode.ExtensionContext): Promise<{ ready: boolean; pending: number; lost: number; lastError: string | null }> {
+  return { ready: await vvReady(context), pending: pending.length, lost, lastError };
 }
 
-/** 落盘（日文件整写；测试收口与未来 deactivate 手动催）。返回本轮写出行数。 */
+/** 落盘（日文件整写；测试收口与未来 deactivate 手动催）。返回本轮写出行数。
+ *  R184 三处一起修（每一处都是"账丢了而没人说"）：
+ *  ①**一颗串行的写者**：日文件是"读全文→push→整写"（workspace.fs ⛔ append），而催落盘有两个触发源
+ *    （第 30 行那颗当场催＋5 秒那颗 setTimeout）。两把 in-flight 叠在一起＝A 读到旧全文、B 也读到旧全文、
+ *    B 先写、A 后写 ⇒ **B 那批被整写覆盖**，一行都不剩。
+ *  ②**写失败＝那批回到缓冲**（旧版先 `pending=[]` 再写，抛了就永久消失，而 `auditChannelState().pending`
+ *    那时已经是 0 ⇒ `sys.selfCheck` 报告"通道正常、缓冲空"＝丢完账还说好）。
+ *  ③**滚动要上账**：超 500 行旧版静默 `slice(-400)`（100 行凭空蒸发，读侧的 `total` 与"今天真调了几次"
+ *    两张脸同一颗数）。现在正文里留一行滚动标记，读者（selfCheck 的 verdict 统计与 denials）按 `ref` 跳过它。 */
+let writing: Promise<number> = Promise.resolve(0);
+let lost = 0;
+let lastError: string | null = null;
+export const AUDIT_ROLL_REF = 'audit.roll';
 export async function flushAudit(context: vscode.ExtensionContext): Promise<number> {
+  const next = writing.then(() => doFlush(context), () => doFlush(context));
+  writing = next.catch(() => 0);                        // 链上⛔ 留 rejected promise（否则下一次催落盘挂在一个没人接的 rejection 上）
+  return next;
+}
+async function doFlush(context: vscode.ExtensionContext): Promise<number> {
   if (timer) { clearTimeout(timer); timer = undefined; }
   const batch = pending; pending = [];
   if (!batch.length) return 0;
@@ -111,8 +132,34 @@ export async function flushAudit(context: vscode.ExtensionContext): Promise<numb
   let cap: string[] = [];
   try { cap = new TextDecoder().decode(await then(vscode.workspace.fs.readFile(file))).split('\n').filter(Boolean); } catch { /* 新日新文件 */ }
   cap.push(...batch);
-  if (cap.length > 500) cap = cap.slice(cap.length - 400);
-  await then(vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(projectRoot(context), '.vv', 'audit'))).catch(() => undefined);
-  await then(vscode.workspace.fs.writeFile(file, new TextEncoder().encode(cap.join('\n') + '\n')));
-  return batch.length;
+  if (cap.length > 500) {
+    const keep = 400;
+    const dropped = cap.length - keep;
+    cap = cap.slice(cap.length - keep);              // ⚠ 留"最后 keep 行"＝从**头部**切，⛔ 写成 slice(dropped)（那会只留 dropped 行，而标记里那句"丢弃最旧 N 行"当场变成第二颗谎——本批证人抓到的就是这一格）
+    lost += dropped;
+    const roll: AuditLine = {
+      ts: new Date().toISOString(), traceId: '', tool: null, ref: AUDIT_ROLL_REF, subject: 'audit', channel: 'audit',
+      verdict: 'auto', ms: 0, argsDigest: '', configHash: configHash(),
+      note: `日档帽 500：本次丢弃最旧 ${dropped} 行（累计 lost=${lost}）。本行＝滚动标记，⛔ 一次调用`,
+    };
+    cap.unshift(JSON.stringify(roll));
+  }
+  try {
+    await then(vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(projectRoot(context), '.vv', 'audit'))).catch(() => undefined);
+    await then(vscode.workspace.fs.writeFile(file, new TextEncoder().encode(cap.join('\n') + '\n')));
+    return batch.length;
+  } catch (e) {
+    // 那批⛔ 丢：回到缓冲等下一次催（盘满/只读/被外部程序占用都是暂时的）。
+    // ⚠ 这里⛔ 记 `lost`——行还在缓冲里就没丢，记了＝自检从此喊一颗假警报（只有下面那颗缓冲上限
+    //   真裁掉行、以及②的日档滚动才算丢）。留下 `lastError` 让"这一跑写不进去"看得见，且缓冲有顶：
+    //   超上限就从最旧一头裁掉并计入 lost（⛔ 无限堆＝把丢账换成炸扩展宿主）。
+    lastError = String(e instanceof Error ? e.message : e).slice(0, 200);
+    pending.unshift(...batch);
+    if (pending.length > 2000) {
+      const dropped = pending.length - 2000;
+      pending = pending.slice(dropped);
+      lost += dropped;
+    }
+    throw e;
+  }
 }
