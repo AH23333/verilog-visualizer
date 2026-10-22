@@ -9,7 +9,7 @@
 import * as vscode from 'vscode';
 import type { FsLike } from './projectStore';
 import { getAllBindings, setDocBindings, ensureDirsMeta, setBindingInDir } from './sandboxFiles';
-import { executeTool, getTool, registerTool, ToolError, type ToolSchema } from './toolRegistry';
+import { executeTool, getTool, registerTool, ToolError, type ToolCaller, type ToolSchema } from './toolRegistry';
 import { uniqueName } from './naming';
 import { findVerilogUris, rootRel, isBindingTargetValue, SOURCE_READ_CAP_BYTES } from './verilogDomain';
 import { runAgent, setAgentConfig, type AgentConfig, type AgentBackend } from './agentRuntime';
@@ -136,13 +136,18 @@ export const RPC_METHODS = [
 export type RpcMethod = typeof RPC_METHODS[number];
 
 /** webview → 宿主的一次调用。闸与审计都在 executeTool 里（`subject='ui'`＝本扩展画布这个身份，
- *  端点记在 `surface` 上、落账为 `channel`）。 */
+ *  端点记在 `surface` 上、落账为 `channel`）。
+ *  ⚠ `interactive:true`（R167d）＝**这句话以前是假的**：webview 的每一发都长在人手点上（按「导出」、
+ *  点卡开档），而执行器的审批豁免 `isOwnUi` 还要同时满足 `surface==='ui'`（`toolRegistry.ts` 闸③），
+ *  所以改成 true ⛔ 会放开任何审批——它只把"这里坐着一个能回答问题的人"这件事记对。
+ *  真正的分岔在实现体：`host.saveExportFile` 在 mcp 面也开着（agent 直调），旧形状不分人 ⇒
+ *  agent 一枪就在用户脸上弹一颗原生保存对话框，而桥那头 30s 就超时（`mcp-server.cjs` 的分档＝非审批 30s）。 */
 export async function dispatch(context: vscode.ExtensionContext, method: string, args: any): Promise<unknown> {
   // ⛔ 在本函数"先挡野 method"：那样抛的错⛔ 不进 executeTool 的账，§9.5「每次调用必进账，含被拒」
   // 当场破洞——agent 试一个不存在的名字，账上一片干净＝那件事没发生过（修前 dispatch 就是这么漏的，
   // 而它自己那句注释还写着"审计那行由 executeTool 记"：措辞与实现对不上，证人也没测到这一格）。
   // 查册交给执行器（registry ∧ 契约 双查）：`host.<method>` 不在册 ⇒ verdict=not-registered + [API_NOT_REGISTERED]。
-  return executeTool(context, { surface: 'rpc', subject: 'ui', interactive: false }, `host.${method}`, args ?? {});
+  return executeTool(context, { surface: 'rpc', subject: 'ui', interactive: true }, `host.${method}`, args ?? {});
 }
 
 /** webview 请求的回包唯一形状（Panel 与 custom editor 两条装载线共用；⛔ 各写一份）。
@@ -167,7 +172,7 @@ export async function dispatchAndReply(
   }
 }
 
-async function dispatchCore(context: vscode.ExtensionContext, method: string, args: any): Promise<unknown> {
+async function dispatchCore(context: vscode.ExtensionContext, method: string, args: any, caller: ToolCaller): Promise<unknown> {
   // 闸（surfaces/grants/HITL）与实参必填检查都⛔ 在这里——统一由 executeTool 过（见上面那段）。
   // 本函数只剩"按名字干活"；名字⛔ 在名册上时 executeTool 的 handler 查账也会挡下。
   switch (method) {
@@ -204,12 +209,25 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       // 落盘成功＝回**落点**（R166）。工程根以内给根相对名（与名册上其余路径同一口径），
       // 存到工程外按 `verilogDomain.rootRel` 的既有裁量回绝对路径——⛔ 回 true：
       // 桌面壳这颗不弹对话框，一句"落到哪"是画布唯一能说出文件去向的地方（§4#2）。
+      const bytes = Uint8Array.from(Buffer.from(String(args.base64 || ''), 'base64'));
+      if (!caller.interactive) {
+        // 非交互调用方（mcp/cli＝agent）＝**没有人在显示器前面**，⛔ 在这里等一个回答。
+        // 旧形状不分人：agent 一发 `host.saveExportFile` 就在用户脸上弹一颗原生保存对话框，
+        // 桥侧对非审批工具只等 30s（`mcp-server.cjs` 的分档）⇒ 超时的是 agent，留在屏幕上的是弹窗。
+        // 现在的下落逐颗照桌面壳：消毒 → 工程根 → `(n)` 让位（`naming.uniqueName` 一颗主人）→ 回根相对名。
+        const root = projectRoot(context);
+        const safe = sanitizeRelName(args.defaultName, 'export.bin');
+        const finalName = await uniqueName(root, safe);
+        const segs = finalName.split('/');
+        if (segs.length > 1) await then(vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(root, ...segs.slice(0, -1))));
+        await then(vscode.workspace.fs.writeFile(vscode.Uri.joinPath(root, ...segs), bytes));
+        return finalName;
+      }
       const target = await vscode.window.showSaveDialog({
         defaultUri: vscode.Uri.joinPath(projectRoot(context), args.defaultName),
         filters: filtersFor(args.defaultName),
       });
       if (!target) return false;
-      const bytes = Uint8Array.from(Buffer.from(String(args.base64 || ''), 'base64'));
       await vscode.workspace.fs.writeFile(target, bytes);
       return rootRel(projectRoot(context), target);
     }
@@ -614,7 +632,7 @@ export function registerRpcTools(): void {
     registerTool({
       id: `host.${method}`, title: meta.title, description: meta.title,
       schema: meta.schema,
-      handler: async (ctx, args) => dispatchCore(ctx, method, args),
+      handler: async (ctx, args, caller) => dispatchCore(ctx, method, args, caller),
     });
   }
 }

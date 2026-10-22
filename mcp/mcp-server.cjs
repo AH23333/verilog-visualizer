@@ -48,7 +48,11 @@ const PIPE = pipeNameFor(project);
 /** 向扩展打一发 NDJSON 请求并等回包（一连接一枪：简单、无队头纠缠）。
  *  ⚠ timeout 按工具分档：requiresApproval 工具＝HITL 弹窗等人手点，30s 硬超时＜人的反应，
  *  agent 打审批类工具必丢回包（2026-10-20 真宿主实锤：fs.delete 弹窗在、删除执行了、回包没了）
- *  ——这类给 10 分钟窗口；其余照旧 30s（真挂死仍要快断，⛔ 一律放宽掩盖故障）。 */
+ *  ——这类给 10 分钟窗口；其余照旧 30s（真挂死仍要快断，⛔ 一律放宽掩盖故障）。
+ *  ⚠ 这处分档的地基是「**只有 requiresApproval 的工具会等人**」。R167d 之前它是不成立的：
+ *  `host.saveExportFile` 不审批却在实现体里弹原生保存对话框 ⇒ agent 那一发既没人回答又只等 30s（弹窗留在用户屏幕上）。
+ *  现在实现体按 `caller.interactive` 分流（非交互＝落工程根＋`(n)` 让位并回落点名，与桌面壳同形），
+ *  地基由 `extensionHost.test` 那颗「会挂人的弹窗都要归 caller.interactive 看守」的尺钉住（新长一颗没归类的弹窗当场红）。 */
 function callPipe(tool, args, timeoutMs) {
   const ms = timeoutMs || 30000;
   return new Promise((resolve, reject) => {

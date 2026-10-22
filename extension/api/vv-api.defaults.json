@@ -93,7 +93,7 @@
       ],
       "ref": "saveExportFile",
       "since": "0.1.0",
-      "description": "用户已选目标路径才抵达＝审批隐含在原生保存弹窗；回值＝落点（工程根以内相对名／工程外绝对路径），用户按取消＝false"
+      "description": "两条下落按调用方分岔（R167d）：交互调用方（画布＝人坐在屏幕前）走原生保存对话框，用户取消＝回 false；非交互调用方（mcp/cli＝agent）⛔ 弹窗——消毒后落工程根、重名 (n) 让位，回根相对名，与桌面壳同一条下落。回值一律＝落点（工程根以内相对名／工程外绝对路径）"
     },
     "host.setDocBindings": {
       "perm": "config-write",
