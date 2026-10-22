@@ -7,6 +7,35 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R173②：契约第一次说出"这颗交回什么"，而且有人拿真回包对着它比（2026-10-22）
+
+> §4#21 那一刀（R166 撞上、R171b 半途推过）。此前 `ToolDef` 只有入参 schema，契约 52 颗里⛔ 一颗 `returns`：
+> R164/R165/R166/R172 四轮改的回包形状（`code`/`hint`/`trace`、落点名、`total`/`truncated`）在对外参考里一句都查不到，
+> 而它正是"给下一个代理看的接口文档"。**这颗字段的风险不是缺，是漂**——所以这一刀连着三件一起做：字段＋读者＋一把拿真回包比的尺。
+
+### Added
+- 契约 52 颗每颗补 `returns`（成功回值形状；失败⛔ 在这栏表达——执行器一律抛 `ToolError`）。
+  语法正本＝`shared/returnsShape.ts` 头注＋schema 那颗属性的 description（两处同源，⛔ 第三份说明书）。
+  52 句是逐颗读 `return` 现场写出来的（含 `fs.move`/`createFile` 只回 `{uri}` 而 `fs.rename`/`duplicate*` 回 `{ok,uri}` 这种不一致——
+  ⛔ 顺手统一形状＝破调用方，本轮**如实记进文档**并把"新增同名异型键"关进闸）。
+- `shared/returnsShape.ts`＝这颗字段唯一的读法（`splitBranches`/`parseBranch`/`keySets`/`familyOf`/`familyOfValue`/`enumLiterals`）。
+  ⚠ 射程写死在头注：只比**顶层键名集**＋声明成字面串的枚举；嵌套体内部⛔ 在这一档（要验那层得逐层摆夹具）＝登记未判定。
+- `tests/unit/contractReturns.test.ts` 四把尺：①52 颗全要有且每串解析得动（＋分支数读数）②同名异型对账
+  （现读碰撞名单＝`files`/`hits`/`written` 三颗，逐颗带原因钉死；多一颗红、少一颗也红＝过期名单养不瞎闸）
+  ③**真回包对账**：假宿主里真打 26 颗只读工具，拿回包顶层键名对着声明比（测过的＋逐颗写明理由的排除名单＝全表，
+  ⛔ 让一颗工具既⛔ 被测也⛔ 在名单上＝悄悄掉出射程）④读者在场（`sys.listTools` 行里、`sys.describeTool` 契约卡里、
+  `API_REFERENCE` 每颗一栏，三处都要有）。
+- `mcp/mcp-server.cjs`（＋镜像）把 `回值=` 拼进 `tools/list` 那颗 description——agent 是⛔ 猜形状的那一方，
+  这一头才是这颗字段最值钱的读者。
+
+### Changed
+- `apiSurface.ts`：`ApiToolDef.returns` 必填；**`returns` 进 INTRINSIC**（现读四颗 `perm/ref/sideEffects/returns`）——
+  工程 `.vv/api.json` 改写"这颗交回什么"＝整份拒绝并点名那颗（静默忽略更坏：用户以为自己改写成功了）。
+- `apiDoc.ts` 每颗详情多一栏"成功回值"（`docs/API_REFERENCE.md` 随之 **+313/−0**，纯新增；`^成功回值（\`returns\`` 现读 52 栏）。
+- `schemas/vv-api.schema.json`：补 `returns` 与 `description` 两颗属性、字段词表同步、
+  工具 id 词表由过期五域改成现读八域（这颗 schema 正被 VS Code 的 jsonValidation 当真闸用，见 R175/#99）。
+
+---
 ## [未发布 Unreleased] — R172：桌面首页终于说得出"共几份"，第 13 份文档也能打开了（2026-10-22，同夜续段）
 
 > 收任务 #95（R171 登记的那半颗）。登记时写的是"宿主截到 200 颗而屏幕上不说"——**现读更正：真正咬人的是更早的一颗**：

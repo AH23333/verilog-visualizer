@@ -9,6 +9,7 @@
 > **错误标签**：`[API_NOT_REGISTERED]` / `[API_SURFACE_DENIED]` / `[API_NOT_GRANTED]` / `[API_NOT_APPROVED]` / `[API_BAD_ARGS]`（机读 code = 去掉 `[API_]` 壳；拒单那行 `note` 必带这颗码）。
 > **调用号**：每次调用一颗 `traceId`——拒单时它同时在 `ToolError.traceId`、RPC 回包的 `trace` 与账本那一行上（同一串）。拿着"被拒"来查，⛔ 靠猜是哪一行。
 > **怎么取数（深度四档 D0–D3）**：`sys.listTools`（全表浅档）→ `sys.describeTool`（单颗深档＋闸前预演，⛔ 执行）→ `sys.selfCheck`（整套调用层现在能不能用、哪道闸在拦）→ `sys.readAudit`（账本原文）。轴与规程见 [CONFIG_PROTOCOL.md §9.7](./CONFIG_PROTOCOL.md)。
+> **回值那一栏（R173②）**：每颗详情里的 `returns` ＝契约那份**成功回值形状**（语法正本 `shared/returnsShape.ts`；` | ` 分互斥下落、`?` 可缺席、行首 `+` 是条件键）。它⛔ 是手抄：`tests/unit/contractReturns.test.ts` 在假宿主里真打只读那几十颗，拿真回包的顶层键名对着它比——形状漂了当场红。失败⛔ 在这一栏表达（一律抛 `ToolError`，见上面那颗错误标签与每颗的 `hint`）。
 
 ## 工具总表
 
@@ -88,6 +89,12 @@ Lists a document's subpart instances that are not recorded in the table and curr
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+hits:{ctx:string,name:string,file:string}[]
+```
+
 ### `bindings.complete` — Write complete bindings
 
 audit + one-click complete: writes auto-matched unrecorded instances into the document directory table using the top-level-same-origin = bare-key / deeper-level = prefixed strategy; recorded entries are never overwritten.
@@ -104,6 +111,12 @@ audit + one-click complete: writes auto-matched unrecorded instances into the do
     "doc"
   ]
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+written:string[], hits:number
 ```
 
 ### `bindings.explain` — Single-instance resolution trace
@@ -130,6 +143,12 @@ L4 main gun: why this instance resolves to that file (or why it does not). The l
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+doc:string, instance:string, verdict:'resolved'|'DOC_UNREADABLE'|'NO_SUCH_INSTANCE'|'BINDING_MISSING'|'BINDING_UNRESOLVED_RECORD'|'UNRESOLVED_REF'|'SCHEMA_INVALID', +hint:string, +instances:string[], +defines:string[], +hit:{layer:string,key:string,keyKind:'prefix'|'bare',raw:string,folded:string}, +tried:{layer:string,key:string,keyKind:string,hit:boolean,foldedKey?:string}[], +via:'recorded', +file:string, +cells:number, +role:'circuit'|'part', +warn:string
+```
+
 ### `bindings.get` — Read bindings
 
 For doc (root-relative .djs/.v path) = the merged effective bindings along that document's chain (near layers override far, values folded back to root-relative); without doc = the project-root table verbatim. Idempotent read-only.
@@ -144,6 +163,12 @@ For doc (root-relative .djs/.v path) = the merged effective bindings along that 
     }
   }
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+bindings:Record<string,string>
 ```
 
 ### `bindings.materialize` — Persist auto-bindings
@@ -162,6 +187,12 @@ Writes unrecorded-but-auto-same-name-matched resolutions into the document direc
     "doc"
   ]
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+done:string[]
 ```
 
 ### `bindings.set` — Write binding
@@ -194,6 +225,12 @@ Directly writes one binding into a directory layer's `.verilogviz.json` (part=nu
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, dir:string, file:string
+```
+
 ### `circuits.list` — Read circuits list
 
 The root table's explicit circuits list (the un-parts list); .djs files outside it are all parts. Idempotent read-only.
@@ -203,6 +240,12 @@ The root table's explicit circuits list (the un-parts list); .djs files outside 
   "type": "object",
   "properties": {}
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+circuits:string[]
 ```
 
 ### `circuits.toggle` — Toggle part role
@@ -221,6 +264,12 @@ In the list = currently a circuit → flip back to part; not in it → mark as c
     "uri"
   ]
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+isCircuit:boolean
 ```
 
 ### `compile.auditBindings` — Audit unregistered instances (read-only)
@@ -242,6 +291,12 @@ Read: list instances across the document’s layers that resolve via same-name f
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+doc:string, count:number, hits:{ctx:string,name:string,file:string}[]
+```
+
 ### `compile.closure` — Dependency closure
 
 Compile dependency closure of a .v entry (topological file list + top module). R152 binding authority: un-bound instances land in bindingErrors (use bindings.set to record). Idempotent read-only; no file contents (large).
@@ -261,6 +316,12 @@ Compile dependency closure of a .v entry (topological file list + top module). R
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+topModule:string, files:string[], bindingErrors:string[]
+```
+
 ### `compile.compileAndShow` — Compile & view circuit
 
 L6: compile one compile-domain source (root-relative .v/.sv/.vh) and push the circuit to the canvas panel; omit path = active editor. Same execution body as the command-palette / editor-title button (lazy panel + closure compile + push). Idempotent (re-push overwrites); returns {via}.
@@ -275,6 +336,12 @@ L6: compile one compile-domain source (root-relative .v/.sv/.vh) and push the ci
     }
   }
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+via:'activeEditor'|'path'
 ```
 
 ### `compile.completeBindings` — Bulk-write bindings (complete the table)
@@ -300,6 +367,12 @@ L6: same kernel as the banner’s "complete the table" (collectInstanceHits scan
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+doc:string, scanned:number, written:number
+```
+
 ### `compile.hierarchy` — Instance hierarchy (same owner as the tree)
 
 L4 (P3): entry (root-relative .v) as root, fully expanded into a flat table with depth (cap 4) — using the hierarchy tree's own drill-down owner (hierInstancesOf/buildHierDefIndex extracted from HierarchyTree, cycle guard on the same chain ruler); line = first current line of parseVerilogInstancesWithLines (same criteria, two shapes, one ruler). What the tree shows, the agent can ask. Budget 500 nodes + 64KB reply cap (truncated+total reported honestly). Idempotent read-only.
@@ -323,6 +396,12 @@ L4 (P3): entry (root-relative .v) as root, fully expanded into a flat table with
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+entry:string, root:string, depthCap:number, total:number, truncated:boolean, nodes:{chain:string,instance:string,module:string,defFile:string|null,line:number|null,depth:number}[], +note:string | entry:string, verdict:'BAD_EXT'|'NOT_FOUND', hint:string
+```
+
 ### `fs.copyPath` — Copy path
 
 Absolute path to the clipboard (idempotent, no side effects).
@@ -339,6 +418,12 @@ Absolute path to the clipboard (idempotent, no side effects).
     "uri"
   ]
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+path:string
 ```
 
 ### `fs.createFile` — Create file
@@ -372,6 +457,12 @@ kind=verilog: minimal compilable template; kind=sandbox: empty canvas `{"cells":
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+uri:string
+```
+
 ### `fs.createFolder` — Create folder
 
 Segment-level sanitization (.. escapes die) + recursive folder creation (may include subpaths).
@@ -394,6 +485,12 @@ Segment-level sanitization (.. escapes die) + recursive folder creation (may inc
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+uri:string
+```
+
 ### `fs.delete` — Delete
 
 Deletes a file/folder (to trash); bindings/circuits lists pointing at the deleted content are cleaned along (G1 both paths). requiresApproval: non-interactive callers (agents) need HITL approval.
@@ -411,6 +508,12 @@ Deletes a file/folder (to trash); bindings/circuits lists pointing at the delete
     "uri"
   ]
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true
 ```
 
 ### `fs.duplicateFile` — Duplicate file
@@ -431,6 +534,12 @@ Copies within the same folder with (n) numbering; the duplicate's role does not 
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, uri:string
+```
+
 ### `fs.duplicateFolder` — Copy folder
 
 Recursively copies `x` → `x 副本 (n)`; when the copy contains .djs a binding table is created automatically.
@@ -447,6 +556,12 @@ Recursively copies `x` → `x 副本 (n)`; when the copy contains .djs a binding
     "uri"
   ]
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, uri:string
 ```
 
 ### `fs.import` — Import files
@@ -483,6 +598,12 @@ Copies the given external files into the target folder: domain filter (exts) + (
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+written:string[], skipped:number
+```
+
 ### `fs.move` — Move
 
 Moves a file/folder into the target folder; (n) dedup, self-loop rejected, in-place no-op; binding records move along (G1).
@@ -505,6 +626,12 @@ Moves a file/folder into the target folder; (n) dedup, self-loop rejected, in-pl
     "destDir"
   ]
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+uri:string
 ```
 
 ### `fs.rename` — Rename
@@ -531,6 +658,12 @@ Renames a file or folder; binding values / host:: prefixed keys / root circuits 
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, uri:string
+```
+
 ### `fs.revealInOS` — Reveal in file explorer
 
 Calls the workbench revealFileInOS to locate the file/folder (idempotent).
@@ -547,6 +680,12 @@ Calls the workbench revealFileInOS to locate the file/folder (idempotent).
     "uri"
   ]
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true
 ```
 
 ### `host.agentConfig` — Configure the agent backend
@@ -574,6 +713,12 @@ Configure the agent backend (mock/aider/claude/custom command) — panel and RPC
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+null
+```
+
 ### `host.agentRun` — Run one agent turn
 
 Run one agent turn (host backend spawns a child process, streams NDJSON back); an untrusted workspace is blocked by the trust gate (NOT_APPROVED). Panel and native RPC only; not on mcp
@@ -598,6 +743,12 @@ Run one agent turn (host backend spawns a child process, streams NDJSON back); a
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+accepted:true
+```
+
 ### `host.appendOutput` — Write output panel
 
 webview to output-panel log line (a relay with no side effects)
@@ -612,6 +763,12 @@ webview to output-panel log line (a relay with no side effects)
     }
   }
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+null
 ```
 
 ### `host.copyToSandbox` — Compile graph to sandbox
@@ -643,6 +800,12 @@ Compile graph to sandbox .djs on disk (each sub-part bound explicitly, M5)
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+string[]
+```
+
 ### `host.getAllBindings` — Read binding chain
 
 Read binding chain
@@ -659,6 +822,12 @@ Read binding chain
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+Record<string,string>
+```
+
 ### `host.getConfig` — Read host config
 
 Read host config
@@ -668,6 +837,12 @@ Read host config
   "type": "object",
   "properties": {}
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, editorFontSize?:number
 ```
 
 ### `host.importLegacyData` — One-time legacy data migration
@@ -713,6 +888,12 @@ One-time migration of legacy localStorage entries (idempotent because existing f
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+string[]
+```
+
 ### `host.jumpToSource` — Jump to source line
 
 Jump to source line
@@ -736,6 +917,12 @@ Jump to source line
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+null
+```
+
 ### `host.listDocs` — List project .djs documents
 
 L4 desktop file bridge: list project .djs documents (the home card data source). The reply carries three things: {docs,total,truncated} — total is the count before the cap and truncated says whether the cap bit; the home line "how many in total / how many listed" reads those two keys and never counts its own cards. The listing rule has one owner for both shells in shared/projectScan — skips node_modules/dist/target/dot-directories, depth 9, UTF-8 byte order, list capped at 200, and only the first workspace folder is scanned
@@ -747,6 +934,12 @@ L4 desktop file bridge: list project .djs documents (the home card data source).
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+docs:string[], total:number, truncated:boolean
+```
+
 ### `host.listSources` — List project Verilog sources
 
 L4 desktop file bridge: list project compile-domain sources (.v/.sv/.vh, domain owner = shared/verilogDomain) — the data source for the home Verilog-project card and for the canvas fetching its own source. The reply carries three things: {sources,total,truncated} (total is the pre-cap count, truncated says whether the cap bit). Same listing owner as listDocs (shared/projectScan: skips node_modules/dist/target/dot-directories, depth 9, byte order, list capped at 200): a generated .v under dist/ is not a source, both shells judge it the same way
@@ -756,6 +949,12 @@ L4 desktop file bridge: list project compile-domain sources (.v/.sv/.vh, domain 
   "type": "object",
   "properties": {}
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+sources:string[], total:number, truncated:boolean
 ```
 
 ### `host.newDoc` — Create and open a .djs document (desktop-shell file bridge)
@@ -777,6 +976,12 @@ L4 desktop file bridge: create a new .djs in the project root (empty canvas seed
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+opened:string
+```
+
 ### `host.openDoc` — Open a .djs document (desktop-shell file bridge)
 
 L4 desktop file bridge: open a .djs by root-relative path (Rust reads the disk and pushes init, vscode routes to the custom editor command — one semantic in both shells)
@@ -794,6 +999,12 @@ L4 desktop file bridge: open a .djs by root-relative path (Rust reads the disk a
     "path"
   ]
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+opened:string
 ```
 
 ### `host.publishProblems` — Publish Problems
@@ -838,6 +1049,12 @@ Publish Problems
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+null
+```
+
 ### `host.readSource` — Read a source body (desktop compile path)
 
 L4 desktop file bridge: read one source/part body (the readText interface of the closure engine buildClosure). Range = compile domain plus .djs/.gate parts; escaping = BAD_ARGS, missing = NOT_FOUND, over the 2 MiB cap = TOO_LARGE
@@ -855,6 +1072,12 @@ L4 desktop file bridge: read one source/part body (the readText interface of the
     "path"
   ]
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+name:string, content:string
 ```
 
 ### `host.saveExportFile` — Host save-as
@@ -885,6 +1108,12 @@ Two outcomes branch by caller (R167d): an interactive caller (canvas = a person 
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+string|false
+```
+
 ### `host.setDocBindings` — Write one document's binding table
 
 Writes the binding chain plus name-collision/rename migration; the watcher broadcast makes it take effect immediately with the same authority; return value = the root-relative path of that table (an unnamed document must not write a table = empty string)
@@ -903,6 +1132,12 @@ Writes the binding chain plus name-collision/rename migration; the watcher broad
     }
   }
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+string
 ```
 
 ### `project.doctor` — Project semantic checkup (kernel aggregation)
@@ -929,6 +1164,12 @@ L5: one shot answering how broken this project is, where, and which tool fixes e
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+files:{scanned:number,parseErrors:{path:string,msg:string,line:number|null}[]}, bindings:{hosts:{doc:string,missing:string[],unresolved:{key:string,value:string,why:string}[]}[],truncated:boolean}, tables:{malformed:{path:string,why:string}[]}, closure:{entry:string|null,ok:boolean,bindingErrors:string[]}|null, probe:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}|null, verdicts:{id:string,sev:'error'|'warn'|'info',what:string,where:string,nextTool:string,nextArgs:string}[], infoSuppressed:number, total:number, +truncated:true, +note:string
+```
+
 ### `res.listProject` — List compile-domain files
 
 Project tree (compile-domain .v/.sv/.vh + all folders, skipping node_modules and dot-prefixed; depth guard 16). Idempotent read-only.
@@ -940,6 +1181,12 @@ Project tree (compile-domain .v/.sv/.vh + all folders, skipping node_modules and
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+files:{name:string,kb:number}[], folders:string[]
+```
+
 ### `res.listSandbox` — List sandbox-domain files
 
 The sandbox half of the project tree (.djs). Idempotent read-only.
@@ -949,6 +1196,12 @@ The sandbox half of the project tree (.djs). Idempotent read-only.
   "type": "object",
   "properties": {}
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+files:{name:string,kb:number}[], folders:string[]
 ```
 
 ### `res.parseFile` — Parser raw output, side by side
@@ -968,6 +1221,12 @@ L4 (P5): the same file bytes fed to two parsers — main column = the main-repo 
     "path"
   ]
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+path:string, kind:'verilog', bytes:number, parsers:{main:{modules:{name:string,ports:{name:string,direction:string,width:number,isSigned:boolean}[],instances:{name:string,module:string,line:number,connections:{port:string,expr:string}[]}[]}[],lite:{modules:string[],instances:string[],instancesWithLines:{name:string,line:number}[]}}}, divergence:{modules:{onlyMain:string[],onlyLite:string[]},instances:{onlyMain:string[],onlyLite:string[]},mainSelfDiff:string[]}, primitivesIgnored:{onlyInstancesTable:string[],onlyInstantiationsTable:string[],liteVsMainInstances:{onlyLite:string[],onlyMain:string[]},note:string}, +truncated:true, +capBytes:number | path:string, kind:'djs', bytes:number, parseError:string|null, cells:number, subcircuits:string[], inputs:string[], outputs:string[], +truncated:true, +capBytes:number | path:string, verdict:'NOT_FOUND'|'BAD_EXT', hint:string
 ```
 
 ### `res.readBindingTables` — Per-layer binding table verbatim
@@ -990,6 +1249,12 @@ L3: for doc (or dir) = the verbatim content of every `.verilogviz.json` layer fr
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+chain:{dir:string,path:string,exists:boolean,circuits?:string[],bindings?:Record<string,unknown>,extraKeys?:string[]}[], truncated:boolean
+```
+
 ### `res.readProjectFile` — Read project file
 
 Reads a text file under the project root (sanitizeRel rejects ../ and absolute traversal; over 2MB rejected). Idempotent read-only.
@@ -1009,6 +1274,12 @@ Reads a text file under the project root (sanitizeRel rejects ../ and absolute t
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+path:string, size:number, content:string
+```
+
 ### `sys.ctxSnapshot` — Host implicit-state snapshot (reported as-is)
 
 L2 what is on stage: active editor / last text uri / sandbox sticky file / compile Panel and latest compile job / live canvas list / visible tabs. Built for P3 (the implicit-context hijack family): agents must not guess who is on stage — every write operation's target still needs explicit args; this tool is for seeing only. Every field can be null, and null is also the truth.
@@ -1018,6 +1289,12 @@ L2 what is on stage: active editor / last text uri / sandbox sticky file / compi
   "type": "object",
   "properties": {}
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+activeEditor:{path:string|null,languageId:string}|null, lastTextUri:string|null, activeSandboxDoc:{name:string,role:'circuit'|'part'}|null, compilePanel:{open:boolean,lastJob:{entry:string,files:number,refs:number}|null}, openDocs:{name:string,dirty:boolean}[], visibleTabs:{label:string,kind:string,active:boolean}[]
 ```
 
 ### `sys.describeTool` — Single-tool deep card (with gate pre-run)
@@ -1057,6 +1334,12 @@ Depth D1: a tool's entire truth = registry card (title/description/parameter sch
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+tool:string, ref:string, asked:{surface:string,subject:string,askedSurface:string,surfaceFallback:boolean}, caller:{subject:string,surface:string,interactive:boolean}, card:{id:string,title:string,description:string,schema:object}|null, contract:{perm:string,sideEffects:string,surfaces:string[],ref:string,requiresApproval:boolean,since:string|null,returns:string}|null, gates:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}, recent:{ts:string,verdict:string,subject:string,channel:string,ms:number,note:string|null,traceId:string}[], auditDate:string, auditExists:boolean
+```
+
 ### `sys.getStatus` — Host status
 
 Contract version/surfaces/tool ledger size/project root + three live gauges (activation checkpoints / bridge state / openDocs live canvases / lastCompile latest compile job). Idempotent read-only.
@@ -1066,6 +1349,12 @@ Contract version/surfaces/tool ledger size/project root + three live gauges (act
   "type": "object",
   "properties": {}
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+apiVersion:string, surfacesGlobal:Record<string,boolean>, contractTools:number, registeredTools:number, projectRoot:string, activation:object, bridge:object, openDocs:{name:string,dirty:boolean}[], lastCompile:{entry:string,files:number,refs:number}|null
 ```
 
 ### `sys.listTools` — Tool discovery
@@ -1079,6 +1368,12 @@ discoverTools: every registered tool's id/title/description/parameter schema/con
 }
 ```
 
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,ref?:string,since?:string,returns?:string}[]
+```
+
 ### `sys.ping` — Liveness probe
 
 L0 sub-millisecond probe: is the extension alive, how far did activate get (checkpoint ledger — the half-alive illusion killer), is the MCP bridge listening, how long has it been up. Zero args, zero side effects — the agent's first shot.
@@ -1088,6 +1383,12 @@ L0 sub-millisecond probe: is the extension alive, how far did activate get (chec
   "type": "object",
   "properties": {}
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+alive:true, activation:{done:boolean,failedAfter:string|null,checkpoints:{stage:string,atMs:number,err?:string}[],uptimeMs:number}, bridge:{listening:boolean,pipe:string|null,conns:number,skipped:string|null}
 ```
 
 ### `sys.readAudit` — Read call audit
@@ -1108,6 +1409,12 @@ readLogs: reads the last N lines of `.vv/audit/trace-YYYY-MM-DD.jsonl` (hyphenat
     }
   }
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+exists:boolean, date:string, total:number, lines:object[]
 ```
 
 ### `sys.selfCheck` — Calling-layer self-check (the agent's first shot)
@@ -1149,6 +1456,12 @@ Depth D2: one shot answering whether this API is usable right now, which gate is
     }
   }
 }
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+apiVersion:string, schemaVersion:string|null, surfacesGlobal:Record<string,boolean>, contractTools:number, registeredTools:number, drift:{registeredOffContract:string[],pendingHandlers:string[]}, override:{present:boolean,rejects:string[],narrowed:boolean}, grants:{present:boolean,active:boolean,bound:Record<string,string[]>,notes:string[]}, audit:{ready:boolean,pending:number,date:string,exists:boolean,total:number,byVerdict:Record<string,number>,denials:{ts:string,ref:string,verdict:string,subject:string,channel:string,note:string|null,traceId:string}[]}, caller:{subject:string,surface:string,interactive:boolean}, verdict:'ready'|'attention', findings:string[], +probe:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}
 ```
 
 ## 尚未收编（第二批挂账）

@@ -204,7 +204,7 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | 18 | ⚠ **两颗壳的 RPC 报错形状不同**（R164 现读登记，**R165 已修**；第二半颗＝`vscodeHost.onMessage` 只 `new Error(d.error)`，那三键扩展壳发了而⛔ 一位听众——"通道存在"⛔ 等于"通道被接"） | TS 侧抛出串带机读前缀（现读 `dispatch.ts` 里 `[API_*]` **8** 处），回包还另带三键 `code`/`hint`/`trace`（`dispatchAndReply`，R160 四-4 错误契约 v2）；Rust 侧逐颗都⛔ 前缀（现读 `protocol.rs`：grep `API_` **0** 命中——`Err("readSource 缺 path")`、`Err(format!("文档不存在: {rel}"))`、`Err(format!("未知方法: {method}"))`…），且信封只回 `{ok:false, error}` ⇒ ⛔ `code`/`hint`/`trace` 三键。**后果**＝调用方按前缀/机读码分流时，桌面壳里"永远分不出来"，同一次失败在两颗壳给出两种线索（agent 在最坏情况下调试就靠这一维） | ✅ **R165 已做**＝Rust 每颗 `Err`/`map_err` 走 `errf()`，`failure_envelope()` 从**同一颗串首**折出 `code`（无前缀⇒那一键⛔ 出现，⛔ 造一颗 `"UNKNOWN"` 冒充分得出）；前端把 `code`/`hint`/`traceId` 挂回 Error（`message` 逐字不变＝向后兼容）；证人＝漂移闸⑫＋cargo 两臂＋host 一臂。⚠ 仍欠的两半颗：桌面壳⛔ `hint`/`trace`（依赖账本＝R163-A）；"话送到哪一屏"＝§4#4/#17 照旧开放。原计划＝Rust 逐颗补同一套 `[API_*]` 前缀＋信封补 `code`，并补一颗漂移闸，问法："两壳的错误串都要能被同一把前缀尺分出码"。⚠ 与 §4#14 是两颗：那颗讲**有没有账**，这颗讲**报错的形状** |
 | 19 | ✅ **桌面壳的绑定语义与扩展壳分岔＝R167b 已解决**（R166 现读发现；§3.2 上一版把 `getAllBindings`/`setDocBindings` 都写成"两个壳一致"＝**假陈述，R166 改口、R167b 补齐**） | 写侧：Rust `set_doc_bindings` 拿 `obj["bindings"] = bindings` **整段替换**本层表（现读 `protocol.rs:545`，函数体 `:533-548`），而扩展壳 `sandboxFiles.setDocBindings` 是 v0.4 口径＝只覆写**本文档**条目、别档前缀键不落本表、手编条目一颗不碰、值按本层相对化 ⇒ 桌面壳里**一次放置**就把折叠视图（含别档前缀键）原样拍回目录＝R158 登记过的那个污染主源在桌面壳复活。读侧：Rust `get_all_bindings` 把各层值**照原文**合并（⛔ 按层折成根相对），跨层写法（`../parts/x.djs`）在桌面解不到 | 修法＝把扩展壳那三把尺（`normalizePartName`/`relFrom`/`resolveLayerValue`）搬进 `shared/verilogDomain.ts` 或新 `shared/bindingsLayer.ts`，两壳共吃一份——⛔ 在 Rust 里抄第四份（本项目反复登记的那一族）。成对判据＝同一笔放置＋同一份跨层表，两壳读回的 map **逐颗相等**（照 `r164-desktop-compile-gate` [6] 那条写法）。本批⛔ 动（先与 R167 一起设计）。**⚠ 后果已用本仓真夹具量过**（`.tmpbuild/scan419b.cjs`，非假想）：`test_files/alu_top/.verilogviz.json` 10 条住 **6 颗宿主档**、`test_files/examples/.verilogviz.json` 12 条住 **5 颗** ⇒ 桌面壳一次放置顶掉的是**同一份工程里 5～9 条别档绑定**（正是 r164 那颗闸门天天读的那两棵树）；本仓现有表里含 `../` 的值＝0 颗（那颗读侧分岔⛔ 在现夹具上打响，但 `../` 由扩展壳自己的 `relFrom` 产生：在 VS Code 里绑一颗别目录的部件就写得出）。**✅ R167b 已照此落地**＝四把尺搬进 `shared/bindingsLayer.ts`（`sandboxFiles` 改 re-export，私有实现清零）＋新立 `docLayerWrite`/`layerFold`，Rust 写镜像（`doc_layer_write`/`layer_fold`）且读写两头都改吃它；成对判据＝同一份 `shared/bindingsFixtures.json`（normalize 4＋write 4＋fold 4 案）由 vitest 与 `cargo test` 各吃一遍，另加漂移闸⑭ 钉"这套规则⛔ 再长出第二份"。变异台架 M1/M2＝Rust 一边变则 cargo 红，M6＝TS 一边变则 vitest 红（`BAD=0`，逐臂 sha 还原核对）。⚠ 一处假宿主边界要说明：`tests/_dochost.cjs` 的 `setDocBindings` **只回表名、⛔ 复刻合并规则**（那会是在注入脚本里写第三份实现）——它因此量不到"合并算错"这一族，判这一族的只有上面那对夹具。 |
 | 20 | ✅ **桌面壳写完绑定表⛔ 广播＝R167b 已解决**（R166 现读发现：函数尾注释写着"直接 emit 一条 push 让活画布重读"，而那颗 `emit` 在代码里不存在） | `protocol.rs` 的 `set_doc_bindings`（`:533-548`）只有 `read_json`→`obj[...]`→`write_json` 三步，那颗函数体里⛔ `app.emit`（现读：该文件另有四处 emit＝`:70`/`:84`/`:159`/`:328`，全在信封与文档通道上，写表这一路没接），而扩展壳对应位置是 `broadcastBindingsChanged()`（`dispatch.ts:339`）。⇒ 桌面用户改完绑定，**已经打开的那颗画布看不见**，要刷新才有；注释比代码多说了一句＝下一个人会照着注释以为做过了 | 补 `app.emit("vvh-message", {vvh:'push',op:'bindingsChanged'})` 一行＋把那句注释改成"未做"（或补完再留）；与 §4#4（桌面⛔ Problems 脸）同一批设计更省。⚠ 本批只修了那颗**函数名写错的表**（`doc_table_rel`），广播照旧开放。**✅ R167b 补完**＝`set_doc_bindings(app, …)` 写完 `emit("vvh-message", {vvh:'push',op:'bindingsChanged'})`，与扩展壳 `dispatch.ts:339` 的 `broadcastBindingsChanged()` 同一句话；漂移闸⑭ 钉那句 emit 在场（M4 变异＝把 op 换成 configChanged 当场红）。⚠ 仍未做的那半颗＝桌面⛔ 绑定**录入**入口（§4#17），广播只是让"已经在手编表的人"不必再刷新。 |
-| 21 | ⚠ **`docs/API_REFERENCE.md` 里⛔ 任何一颗工具的回值形状**（R166 撞上的：我把两颗描述写进契约 `description`，`pnpm api:doc` 却报"零漂移"） | 生成器只渲染 `title` ＋**请求** schema（属性描述会进，回值那一栏根本没有）。所以 R164/R165/R166 三批改的"回包形状"（`code`/`hint`/`trace`、落点名）在这份对外参考里一句都查不到——而它正是"给下一个代理看的接口文档" | 下一刀（文档腿，⛔ 动产品码）＝契约每颗补 `returns` 字段（或从 `dispatch.ts` 的泛型实参抽），生成器多渲染一列；改完 `api:doc` 会当场把这次那两条落点契约印出来 |
+| 21 | ✅（R173② 已收）`docs/API_REFERENCE.md` 里⛔ 任何一颗工具的回值形状（R166 撞上的：我把两颗描述写进契约 `description`，`pnpm api:doc` 却报"零漂移"） | 生成器只渲染 `title` ＋**请求** schema（属性描述会进，回值那一栏根本没有）。所以 R164/R165/R166 三批改的"回包形状"（`code`/`hint`/`trace`、落点名）在这份对外参考里一句都查不到——而它正是"给下一个代理看的接口文档" | 已做（R173②・读数见 §8k）：契约 52 颗逐颗补 `returns`（人写，主人＝`shared/returnsShape.ts`，证人＝`contractReturns.test.ts` 四把尺，其中③那把在假宿主里真打 26 颗只读工具、拿真回包的顶层键名对着声明比），生成器每颗多渲染一栏，`sys.listTools`／`sys.describeTool`／MCP 桥三处都念它；`returns` 同进 INTRINSIC（工程 `.vv/api.json` 改写＝整份拒绝并点名那颗）。⚠ 两处**如实保留**：①fs 那族成功形状本来就参差（`rename`/`duplicate*` 回 `{ok,uri}` 而 `move`/`createFile` 只回 `{uri}`）——本轮⛔ 统一（改回包＝破调用方），只⛔ 再新增同名异型键，闸②把现况 `files`/`hits`/`written` 三颗钉成带理由的 allowlist；②`description` 仍是两颗家（契约 45 颗、与 registry 逐字相同＝0，见任务 #102／R179），那颗不在这刀的射程。 |
 | 22 | ✅ **桌面壳的「写全配置」是颗哑按钮＝R169 已解决**（R166/R167e 现读登记） | 画布提示条那颗按钮交的是 `{vvh:'doc',op:'completeBindings',docName,hits}`，扩展壳在 `customEditors` 的 message 分支里接（→ `completeFromHits` → 回 `bindingsWritten` → 画布 `clearAutoHits`＝条自灭）；Rust 的 `doc_act` 只列 `ready`/`edit`，这句落 `Other` ⇒ **桌面用户按下去一个字都不出现**（画布的账也不销）。当时假宿主已经会回 `bindingsWritten`，所以闸门一片绿——"假宿主比真宿主更能说"那一族 | ✅ R169＝Rust 补 `DocAct::CompleteBindings` + `complete_bindings()`：判据搬进 `shared/bindingsLayer.completePlan`（跳过已录入／同名同宿主只记一条／一律前缀键／键与值按本层相对化），Rust 写镜像，**同一份 `shared/bindingsFixtures.json` 的 `complete` 族（5 案）由 vitest 与 `cargo test` 各吃一遍**；落表走一次读改写的批量颗（`putBindingsInDir`/`put_bindings_in_dir`，此前逐条 `setBindingInDir`＝N 次落盘＝N 次 watcher 刷部件清单）；写完发 `bindingsWritten{written}` + 广播 `bindingsChanged`。证人＝cargo 两臂＋夹具成对判＋漂移闸⑥/⑮（台架 M3/M4/M8 各自打得红） |
 | 23 | ⚠ **部件源（siblings）的候选集与颗数两壳仍分岔**（R169 现读登记，故意⛔ 一起改） | Rust `siblings_of`＝`scan_docs`（跳隐藏/`node_modules`/`dist`/`target`，深度 9，200 收口）再取前 `SIBLINGS_CAP=40` 颗；扩展壳 `siblingsOf`＝`ProjectStore.listSandboxTree()` 且**按绑定值放开跨目录候选**（R145：绑定可以指 `alt/impl.djs`、`../shared/x.djs`，候选集缺了它们＝越层记录永远撞不上），**没颗数帽** | 后果：工程里 `.djs` 多于 40 颗、或部件住在扫描规则跳过的目录（如 `dist/`）时，桌面壳那颗画布的部件清单会缺颗——现象＝"绑了没反应"，而扩展壳没这问题。合的口径要问"选哪几颗"这一维（照 R145 那条尺），⛔ 只把 40 对齐就当同源。**R171 已把"排除集/深度/排序"这半颗并成一颗主人**（`shared/projectScan.ts`＋`shared/scanFixtures.json` 成对判＋漂移闸⑯），剩下的正是这一行：**候选集口径（按绑定值放开跨目录）与颗数帽 40** 仍两壳分岔，且扩展壳那一头还吃 §4#27 的第三套跳过规则。 |
 | 24 | ⚠ **打开文档时"目录有部件就建表"只在扩展壳**（R169 裁量登记） | 扩展壳 `siblingsOf` 顺手 `ensureDirsMeta([docRel])`（载档路径写 `<目录>/.verilogviz.json`）；Rust `send_init` ⛔ 这一步。同样地 `importLegacyData` 落盘后扩展壳调 `ensureDirsMeta`，Rust 侧⛔ | 裁量＝**装载路径⛔ 往用户的仓库塞配置文件**（与 X19「复制只有 Verilog 源码的目录，副本里凭空多出空表」同一条尺，Rust 那一侧才是符合产品裁量的形状）。真需要表的时刻是"有绑定要落到这一层"，那时写表的那颗自己会建。⚠ 因此两壳在"打开文档后目录里多了什么文件"上仍不等：**扩展壳会多一颗空表，桌面壳不会**。要把这条统一，方向是给扩展壳也摘掉那步（⛔ 反过来给 Rust 补写），改动前先确认绑定面板/树不依赖"表一定在场" |
@@ -800,6 +800,47 @@ vitest 汇总行带 ANSI 色码 ⇒ 六臂里五臂被记成 `BENCH-BROKEN`—�
 **改完必须让同一把尺再走一遍**，⛔ 把"我改过了"当读数。
 
 **读数**（批次收尾现读・2026-10-22 04:39–04:40 UTC）：与 §8i 同一跑——`pnpm test` 复称 **406 passed (406)**（12:39 那一跑先红在 api:doc 漂移闸那一格，按设计自愈一次；这颗新增的第 406 号＝本段 R173① 那句提示的证人）；`pnpm ext:check` rc=0；`cargo test` 18/0；run-all 75 档；台架 **arms=13 BAD=0**；`pnpm test:real` rc=0＋末行"真机全绿"（步数这颗本轮数不出，见 §8i 那颗欠项）。
-⚠ 本段还有一颗**没进本轮全量**的：新写的 `tests/unit/contractReturns.test.ts` 临时停在 `.tmpbuild/contractReturns.test.ts.hold`——它按设计在契约补 `returns` 之前是红的，⛔ 让它污染 M0 正件那把尺（名册 410「期望红名重列⛔ 放宽」的另一副脸：不改期望、把尺挪开，并在这里登记它欠一轮跑）。
+⚠ 本段当时还有一颗**没进本轮全量**的：新写的 `tests/unit/contractReturns.test.ts` 先停在 `.tmpbuild/contractReturns.test.ts.hold`——它按设计在契约补 `returns` 之前是红的，⛔ 让它污染 M0 正件那把尺（名册 410「期望红名重列⛔ 放宽」的另一副脸：不改期望、把尺挪开，并在这里登记它欠一轮跑）。**这颗欠项已在下一段 §8k 还清**（搬回原位、8 格全绿、六臂台架 BAD=0）。
+
+---
+
+## 8k. R173② 会话快照（同夜第十四段，2026-10-22 04:42–04:50 UTC）：契约第一次说得出"这颗交回什么"
+
+**这一刀的题眼⛔"补一颗字段"，而是"补一颗⛔ 会漂的字段"**。52 句形状只能人写（TS 的 `Promise<unknown>` 抽不出来），
+所以交付的不是 JSON 里那 52 行，而是"人写的那句与真回包之间的关系有人守着"这一件事。四把尺＋三处读者就是这么排出来的：
+
+- **主人** `shared/returnsShape.ts`：一颗语法（` | `＝互斥下落・`|`＝类型联合・`?`＝可缺席・行首 `+`＝条件键・无键名整串＝裸回值），
+  一份说明正本（schema 那颗属性的 description 引用它，⛔ 第三份说明书）。⚠ 头注把**射程**写死：
+  只比顶层键名集＋声明成字面串的枚举；嵌套体内部（`files:{name,kb}[]` 里那两颗）⛔ 在这一档＝登记未判定。
+- **①完备**：52 颗全要有且每串每分支解析得动；分支数另给一颗读数（现读＝全表只有 `res.parseFile` 3 格・`compile.hierarchy` 2 格）。
+- **②同名异型**：一颗顶层键名在两颗工具里归成不同族＝调用方顺着两条线写代码必错其一。现读碰撞＝`files`/`hits`/`written` 三颗，
+  钉成**带理由的 allowlist 且双向自查**（多一颗＝新增同名异型当场红；少一颗＝现况已修好要销账，⛔ 过期名单把闸养瞎）。
+- **③真回包对账**（这一把才是"⛔ 第二份谎"的闸门）：假宿主里真打 26 颗只读工具，把回包顶层键名对着声明比。
+  覆盖面⛔ 靠自觉：`测过的 + 逐颗写明理由的排除名单 == 全表`那一格先跑，⛔ 让一颗工具既⛔ 被测也⛔ 在名单上＝悄悄掉出射程。
+- **④读者**：`sys.listTools` 每行、`sys.describeTool` 契约卡、`API_REFERENCE` 每颗一栏、MCP 桥 `tools/list` 那句 `回值=` 都在＝
+  R171b 那一课的正 face（写进账⛔ 等于有人念）。
+- **`returns` 进 INTRINSIC**（四颗）：工程 `.vv/api.json` 改写"这颗交回什么"＝整份拒绝并点名那颗。
+  理由是产品层的：让某个仓库替所有调用方重写接口文档，改完运行时⛔ 任何地方看得出（闸②③照旧放行）＝最安静的一种谎。
+
+**本批三颗仪器课（全有读数，已入名册 677～685）**：
+① 我先拿一把粗糙 python 尺数碰撞，报出 **24 颗**"同名异型"——它⛔ 把 `<>` 算进深度，于是 `Record<string,string>`
+里的逗号被当顶层分隔、嵌套体的键全被拍平。真数＝**3 颗**，且 `Record<>` 与 `{}` 本属同族（折一档才不误报）。
+**清单多数的那一侧是尺自己造出来的**（416 的新脸）。
+② `res.parseFile` 那句我写漏一颗 `}`，用 Edit 补时又把它打成 `]`——症状（分支切不开）**一模一样**，
+差点宣布修好。口径＝修完"产生那条报错的同一把尺"必须重跑一遍并重新打印关键读数。
+③ ④ 那格第一跑红成 **53≠52**：我在卷首说明里写了"成功回值形状"五个字，被那把数栏目的尺一起数了进去
+（483「禁项尺的说明正文⛔ 能引用那颗禁项」的同一族）⇒ 针改成行首标签 `^成功回值（\`returns\``，⛔ 数裸词。
+
+**读数**（截至本段写作・命令原文）：`pnpm ext:check` rc=0（`returns` 设成必填之后 tsc 照过——真身只从 JSON 装配）；
+`pnpm test` 全量 **1 failed | 413 passed (414)**（那颗红＝api:doc 漂移闸按设计自愈一次），复称 **406→414** 全绿；
+`pnpm api:doc` 两跑绿，`docs/API_REFERENCE.md` **＋313／−0**（纯新增），`^成功回值（` 现读 **52** 栏；
+新证人 `contractReturns.test.ts` 自身 **8 格全绿**（③那格 26 枪真打）；`intri` 那把新尺选到 **4** 格（⛔ 死臂）。
+台架 **arms=19 BAD=0**（`python .tmpbuild/r171-bench.py` 04:47–04:50）：M0 正件这跑第一次把**七把尺**一起纳进来（cargo/scan/mirror/host/gate ＋ 新增 returns/intri，两颗都绿且 `intri` 现读选到 4 格＝⛔ 死臂），
+M13～M18 六臂各自红在该红的那把——M13 摘掉契约一颗 `returns`⇒returns=red(5)（①缺项／③那颗工具落不进声明／④读者三处一起响），
+M14 handler 多交一颗野键⇒red(1)，M15 声明改键名⇒red(1)，M16 新增同名异型⇒red(1)，M17 `returns` 掉出 INTRINSIC⇒intri=red(1)，
+M18 `sys.listTools` 行里丢 `returns`⇒red(1)。全部 restore-sha 相符（臂 OK 的前置就是还原对得上）。
+
+**仍未闭**：R179（`description` 两颗家＋HITL 弹窗整句硬中文）、R175（两颗 schema 与真账漂移，grants 那颗有安全后果）、
+R177／R178／R181／R182／R184／R180、#94、§6 真机点验 9 条全数欠肉眼。
 
 
