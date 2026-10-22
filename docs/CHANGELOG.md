@@ -7,6 +7,38 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R187：那颗最宽的漏斗——空路径与坏路径不能再报成"工具内部炸了"（2026-10-22）
+
+> R177 修的是三颗 `create*` 的裸抛；登记时以为"同族还剩三颗"。这一批逐颗打现场之后，先把**登记本身更正**：
+> 其中 `mcpBridge.ts:58` 那句裸抛**在 try 里**，当场就被折成 `ok:false` + `code:'BAD_REQUEST'` + hint 的回包——它⛔ 这一族的缺陷；
+> `projectStore.readFile/readConfig` 则**生产代码里零调用点**（只有测试在调）＝死表面（连同"前端靠这颗走默认值"那句假注释一起登记进 #112）。
+> 真的那两颗是：**`argUri()`**（每一颗带 `uri/path/dir` 实参的工具都要过的 helper）与 **`sanitizeRel()`**（API 面的路径规则主人）。
+
+### Fixed
+- **`argUri` 空实参**：原来 `throw new Error('uri 实参为空（工具调用缺必填路径）')` ⇒ 执行器只能兜底折成 `HANDLER_ERROR`。
+  实测这一格改前打的读数就是 `HANDLER_ERROR`（证人先红后绿，⛔ 凭记忆写"我觉得是 BAD_ARGS"）。现在抛 `BAD_ARGS` ＋ `[API_BAD_ARGS]` 码壳 ＋ hint 点出"去哪儿拿合法名字"（`res.listProject`／`host.listSources`）。
+- **`sanitizeRel` 三种坏形状各说一句**：空／绝对或带盘符／含 `..` 穿越——原来三颗英文裸抛（`Absolute paths are not allowed` 等），
+  被折成内部错；再经外层包装又折成**同一句泛话**（调用方拿到"路径不对"而⛔ 是"哪一项不对、该改成什么"）。原因现在只在主人那一处说。
+- **外层包装不再改写原因**：`toolsDomain.relOrBadArgs` 原来是"catch 一切 → 抛泛话"；现在直接交给主人（⛔ 两处各写一份原因＝会漂的那个地方）。
+- **`readConfig` 的"没写过绑定表"按 `NOT_FOUND` 说清**并指下一步（读表用 `bindings.get`，写表用 `bindings.set`／`bindings.complete`）；
+  那颗方法目前只被测试调用这一事实同时写进了证人格子（⛔ 再用假注释替产品说"前端靠它"）。
+- **注释与测试名里那两处假指针**：`对齐 Rust sanitize_path` / `Rust sanitize_path 的同一条规则`——那颗函数⛔ 存在（现读 `src-tauri` grep 零命中），
+  真名是 `sanitize_rel`（`protocol.rs:412`）且语义**不同**（丢段＋fallback）。差异本身是新账 **#112（R191）**，这一批只先把话说对。
+
+### Added
+- **一把禁项尺**（`extensionHost.test.ts` 禁项尺·R187）：扫 11 颗工具层文件的 `throw new Error(`，只放三颗带理由的豁免
+  （两颗启动期断言＝重复注册／名册漂移；一颗是**故意留的债**＝真 IO 失败在九码表里没有对应码，⛔ 现在硬贴一颗错的码）。
+  这把尺管的是"复活"：R177→R187→R190 一路收编，凭什么是下一颗就不会再裸抛？
+- 证人：自检·R187（三颗工具的空调用＋两种坏形状，逐颗钉 `BAD_ARGS`／码壳／`[API_` 前缀／hint 非空）、
+  `vscodeShell.test.ts` 那格路径判据从**文案**升级成**码＋原因**（钉的是机读那一维，改措辞⛔ 再让它漂过去）。
+- 台架第 13 把尺 `r187` 与两臂 **M35/M36**：把两颗守卫的码改回 `HANDLER_ERROR`，看证人响不响。
+
+### 收口读数
+`pnpm ext:check` rc=0・全量 **vitest 443/443（20 份档）**・`cargo test --offline` ⛔ 重跑（本批⛔ 碰 Rust）・台架见下（37 臂汇总，含 M0 正件十三把尺逐颗 `rc=0`）。
+本批两颗仪器自坏都记档：①一次 Edit 把 `old_string` 停在长注释中间，行尾留悬挂文字（同一形状第九次，规则已进记忆档）；
+②我先把替换写坏了一次（`it(` 头行残留＋一把 stub 尺），当场靠"跑一遍看编译/收集红不红"抓到——**⛔ 改完不跑就是没改**。
+
+---
 ## [未发布 Unreleased] — R190：补上那颗"写正文"的工具——安全默认不该把主用途一起堵死（2026-10-22）
 
 > R188 把 spawn 出去的 agent 收成有闸默认（原生 `Edit/Write/Bash` 一律拒），当场照出一件更根本的缺口：
