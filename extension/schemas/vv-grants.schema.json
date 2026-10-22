@@ -22,7 +22,7 @@
       "additionalProperties": {
         "type": "array",
         "uniqueItems": true,
-        "items": { "type": "string", "pattern": "^(circuit|project|bindings|compile|host)\\.[a-z][A-Za-z]*$", "description": "工具 id 域词表封闭（§9.2）；惯例：reviewer=只读集、builder=+写集" }
+        "items": { "type": "string", "pattern": "^(bindings|circuits|compile|fs|host|project|res|sys)\\.[a-z][A-Za-z]*$", "description": "工具 id 词表＝八域，与 `vv-api.defaults.json` 的真前缀由同一把尺钉相等（现读 52 颗／8 域）。⚠ 上一版这颗是过期五域（还带着⛔ 存在的单数 `circuit`）⇒ 给 agent 档案写 `fs.rename`／`sys.ping` 逐颗吃红波浪线，而这颗文件的语义是「文件缺席＝不自设这道闸」：编辑器把合法授权说成非法，最容易走的两条出路是删掉整份 grants（闸③从此不存在＝fail-open）或照词表改成永不命中的名字（白名单形同虚设）——两条都是这行过期 pattern 替用户选的。另注：白名单里的名字⛔ 在契约在册＝运行期也一声不响（那条永不命中），见任务 #104／R181。" }
       }
     }
   },

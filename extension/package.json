@@ -921,7 +921,7 @@
       },
       {
         "fileMatch": "**/.vv/api.json",
-        "url": "./schemas/vv-api.schema.json"
+        "url": "./schemas/vv-api-overlay.schema.json"
       },
       {
         "fileMatch": "**/.vv/api.grants.json",

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://verilog-visualizer.local/schemas/vv-api-overlay.schema.json",
+  "title": "Verilog Visualizer 统一 API 层·工程收窄档 `.vv/api.json`（CONFIG_PROTOCOL §9.1／§9.4）",
+  "description": "这颗档⛔ 是产品那份工具账（`extension/api/vv-api.defaults.json` 用 `vv-api.schema.json` 验，那颗要每颗条目写全 perm/sideEffects/surfaces/ref），而是工程层的一片**收窄补丁**：只允许写『这颗在哪些端点可用／要不要审批／超时与并发上限』四件事，且只会收紧不会放宽（surfaces 与默认账取交集、总开关只关不开、requiresApproval 只加严、timeoutMs/maxConcurrent 只降）。⚠ 上一版 `.vv/api.json` 指的产品全账那颗 schema＝每一条目都被要求写全四颗必填字段，而合法的收窄只写 `surfaces` ⇒ 编辑器把**合法配置判成非法**（同一颗 schema 描述两份文档，两份规则）。",
+  "type": "object",
+  "anyOf": [
+    { "required": ["tools"] },
+    { "required": ["surfacesGlobal"] }
+  ],
+  "description": "两张表至少动一张：只关总开关（`surfacesGlobal`）与只裁单颗（`tools`）都是合法收窄——⛔ 把 `tools` 设成必填，那正是上一版「一颗 schema 描述两份文档」犯过的错（现读 `extensionHost.test.ts` 就种过只写 surfacesGlobal 的档）。",
+  "properties": {
+    "$schema": { "type": "string" },
+    "kind": { "type": "string", "description": "协议域标记（`api`）；运行期⛔ 读它，留着给人和工具看" },
+    "schemaVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "apiVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$", "description": "只记账，⛔ 拿它开面" },
+    "sources": { "enum": ["builtin", "project"] },
+    "surfacesGlobal": {
+      "type": "object",
+      "properties": { "ui": { "type": "boolean" }, "rpc": { "type": "boolean" }, "mcp": { "type": "boolean" }, "cli": { "type": "boolean" } },
+      "additionalProperties": false,
+      "description": "闸①端点总开关：这里只许把 true 写成 false（合并语义＝只关不开，apiSurface.ts:102）"
+    },
+    "tools": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^(bindings|circuits|compile|fs|host|project|res|sys)\\.[a-z][A-Za-z]*$",
+        "description": "工具 id 词表＝八域（现读 `vscodeShell.test.ts` 的 NS 与 `vv-api.defaults.json` 的真前缀，两处由同一把尺钉相等）。⚠ 上一版这颗写的是过期五域（还带着⛔ 存在的单数 `circuit`），于是给 `fs.*`／`res.*`／`sys.*`／`circuits.*` 配收窄的人一律吃红波浪线。"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {
+          "pattern": "^(surfaces|requiresApproval|timeoutMs|maxConcurrent)$",
+          "description": "工程层可写的就这四颗（＝`apiSurface.ts:93-99` 真正合并的那四颗）。写第五颗：要么是被禁止的固有属性（见下 `not`），要么是拼错的字段（`surface` 少个 s／`timeouts`）——运行期以前对后者**一声不响**，那颗'我已经裁好面了'的错觉正是 R176 要收的账。"
+        },
+        "additionalProperties": false,
+        "properties": {
+          "surfaces": { "type": "array", "items": { "enum": ["ui", "rpc", "mcp", "cli"] }, "uniqueItems": true, "description": "与默认账取**交集**：写这里只裁面，⛔ 扩面（默认账没开的面在这儿写上也打不通）" },
+          "requiresApproval": { "type": "boolean", "description": "只许加严：默认账那颗为 true 时⛔ 关得掉（apiSurface.ts:96）" },
+          "timeoutMs": { "type": "integer", "minimum": 1, "description": "只许降（取 min）" },
+          "maxConcurrent": { "type": "integer", "minimum": 1, "description": "只许降（取 min）" }
+        },
+        "not": {
+          "description": "产品固有属性：这几颗说的是『这颗能干什么、交回什么』，归产品（`vv-api.defaults.json`）管。工程档里出现任一颗＝运行期整份拒绝并 warn（`apiSurface.ts` 那颗 `INTRINSIC`，现读四颗逐字相等：perm/ref/sideEffects/returns），这里让同一句话在编辑器里先红，⛔ 让人把整份配置打完了才被一句'沿用默认账'打回。",
+          "anyOf": [
+            { "required": ["perm"] },
+            { "required": ["ref"] },
+            { "required": ["sideEffects"] },
+            { "required": ["returns"] }
+          ]
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

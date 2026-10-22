@@ -13,6 +13,7 @@
 // ============================================================================
 import * as vscode from 'vscode';
 import { projectRoot } from './dispatch';
+import { loadApiContract } from './apiSurface';   // R181：白名单里的名字要对着契约查（这颗文件⛔ 认得工具账）
 
 export interface GrantsFile {
   schemaVersion?: string;
@@ -69,13 +70,22 @@ export async function loadProjectGrants(context: vscode.ExtensionContext): Promi
     return r;
   }
   const g: Record<string, string[]> = {};
+  // R181：白名单里每颗名字要问一句"契约认得它吗"。⛔ 拒绝整份（这颗文件的姿态是"紧告警宽运行"，:11 头注），
+  // 但⛔ 静默收下：`fs.renames` 这种打错的名字**永不命中**，操作者却以为那位 agent 拿到了它——
+  // 与 apiSurface.ts:80 对 `.vv/api.json` 未知工具 id 当场报「未知工具 X」是同一条纪律，此前这颗文件⛔ 有。
+  const known = loadApiContract().tools;
+  // subject 词表与 vv-grants.schema.json 那颗 propertyNames 同源（改一边必改另一边，漂移由 vscodeShell 的尺抓）
+  const SUBJ = /^(ui|mcp:[A-Za-z0-9_-]+|cli:[A-Za-z0-9_-]+)$/;
   for (const [subject, profile] of Object.entries(p.subjects)) {
+    if (!SUBJ.test(subject)) notes.push(`subjects 里的「${subject}」不像任何端点身份（词表＝ui / mcp:<serverId> / cli:<proc>）＝这条档案永远不会被任何调用方取到，那道自设的闸其实⛔ 生效`);
     if (typeof profile !== 'string' || !profile) { notes.push(`subjects["${subject}"] 绑定值不是 profile 名：该档案条目忽略`); continue; }
     const list = (p.profiles as Record<string, unknown>)[profile];
     if (list === undefined) { g[subject] = []; notes.push(`subjects["${subject}"] → 「${profile}」在 profiles 里查无此档案：白名单清空（fail-closed）`); continue; }
     if (!Array.isArray(list) || list.some((x) => typeof x !== 'string')) {
       notes.push(`profiles["${profile}"] 不是工具 id 数组：该调用方白名单清空（fail-closed）`); g[subject] = []; continue;
     }
+    const ghosts = list.filter((x) => !known[x]).map(String);
+    if (ghosts.length) notes.push(`profiles["${profile}"] 里 ${ghosts.length} 颗在契约无此登记（${ghosts.slice(0, 6).join(', ')}${ghosts.length > 6 ? ' …' : ''}）＝那几条永不命中；真名清单＝sys.listTools`);
     g[subject] = list.filter(String);
   }
   grants = g;
