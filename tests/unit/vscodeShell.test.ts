@@ -156,11 +156,26 @@ function memFs(seed: Record<string, string | null> = {}) {
 }
 
 describe('项目目录后端（与当年 Rust 后端那 14 颗命令逐条同语义）', () => {
-  it('绝对路径与 .. 一律拒（Rust sanitize_path 的同一条规则）', () => {
-    expect(() => sanitizeRel('/etc/passwd')).toThrow(/Absolute/);
-    expect(() => sanitizeRel('C:\\Windows\\x.v')).toThrow(/Absolute/);
-    expect(() => sanitizeRel('a/../../b.v')).toThrow(/Parent directory/);
-    expect(() => sanitizeRel('')).toThrow();
+  it('绝对路径与 .. 一律拒，且三种坏形状各说清是哪一种（R187：带码带因带下一步）', () => {
+    // 旧版这三颗抛的是英文裸 Error ⇒ 执行器折成 HANDLER_ERROR（"你递了颗坏路径"被说成"工具内部炸了"），
+    // 而外层包装把三种原因折成同一句泛话。现在原因只在 `sanitizeRel` 那一处说，这一档逐颗钉。
+    // ⚠ 那颗 Rust 对应物⛔ 叫 `sanitize_path`（现读 src-tauri 零命中）——真名 `sanitize_rel`（protocol.rs:412），
+    //   且语义**不同**：丢段＋fallback（输入框消毒那一族）。差异登记在任务 #112，这里⛔ 假装两壳同规则。
+    const why = (raw: string) => { try { sanitizeRel(raw); return null; } catch (e) { return e as any; } };
+    const cases: Array<[string, RegExp]> = [
+      ['/etc/passwd', /绝对路径或带盘符/],
+      ['C:\\Windows\\x.v', /绝对路径或带盘符/],
+      ['a/../../b.v', /穿越段/],
+      ['', /为空/],
+    ];
+    for (const [raw, re] of cases) {
+      const e = why(raw);
+      expect(e, `${JSON.stringify(raw)} 竟然过了这颗闸`).toBeTruthy();
+      expect(e.code, `${raw} 的码不是 BAD_ARGS（＝又被折成内部错）`).toBe('BAD_ARGS');
+      expect(String(e.message)).toContain('[API_BAD_ARGS]');
+      expect(String(e.message), `${raw} 那句没说清是哪一种坏形状`).toMatch(re);
+      expect(String(e.hint ?? ''), `${raw} 那颗拒单没带下一步`).toBeTruthy();
+    }
     expect(sanitizeRel('sub/dir/x.v')).toBe('sub/dir/x.v');
     expect(sanitizeRel('sub\\dir\\x.v')).toBe('sub/dir/x.v');   // Windows 分隔符归一
   });
@@ -234,7 +249,13 @@ describe('项目目录后端（与当年 Rust 后端那 14 颗命令逐条同语
   it('移动/复制文件夹带子树；配置缺失＝抛错（前端 projectConfigStore 靠这颗走默认值）', async () => {
     const fs3 = memFs({ 'g/a.v': 'A', 'g/h/b.v': 'B' });
     const store = new ProjectStore(fs3 as never, '@root');
-    await expect(store.readConfig()).rejects.toThrow(/Config file not found/);
+    // R187：这颗原来是裸抛英文（`Config file not found`），而"没写过绑定表"是**正常状态**——现在按 NOT_FOUND 说清并指下一步。
+    // ⚠ 本档标题原来那句"前端 projectConfigStore 靠这颗走默认值"现读**不成立**：`readConfig`/`readFile` 在生产代码里零调用点
+    //   （只有这两格测试在调）＝死表面，登记在任务 #112（要么接上要么摘掉，⛔ 让下一位误以为前端走这条路）。
+    const e: any = await store.readConfig().catch((x) => x);
+    expect(e.code, '配置缺失又被折成"工具内部炸了"').toBe('NOT_FOUND');
+    expect(String(e.message)).toContain('[API_NOT_FOUND]');
+    expect(String(e.hint ?? ''), '拒单要点出下一步（读表该用 bindings.get）').toContain('bindings.get');
     await store.saveConfig('{"theme":"dark"}');
     expect(JSON.parse(await store.readConfig()).theme).toBe('dark');
     await store.copyFolder('g', 'g2');

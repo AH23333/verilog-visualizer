@@ -2635,7 +2635,13 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
   it('自检·空 uri 实参当场拒（argUri 守卫；⛔ Uri.file(\'\') 双界形状不可靠）', async () => {
     await boot({ folders: ['D:/p'] });
     const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
-    await expect(executeTool(ctx(PROD) as never, CALLER_UI, 'fs.copyPath', { uri: '' })).rejects.toThrow(/uri 实参为空/);
+    const e: any = await executeTool(ctx(PROD) as never, CALLER_UI, 'fs.copyPath', { uri: '' }).catch((x) => x);
+    expect(e, '空实参竟然静默过了').toBeTruthy();
+    // R187：这一格原来只钉"抛了没有"。抛的是哪一码才是产品对用户说的那句话——
+    // 裸抛会被执行器折成 HANDLER_ERROR＝把"你少递了颗路径"说成"工具内部炸了"。
+    expect(e.code, '坏实参又被折成内部错').toBe('BAD_ARGS');
+    expect(String(e.message)).toMatch(/实参为空/);
+    expect(String(e.hint ?? ''), '拒单要点出去哪儿拿合法的名字').toContain('res.listProject');
   });
 
   it('闸①-b BAD_ARGS：缺必填实参（§15「schema+校验」最小实现，error verdict）', async () => {
@@ -2848,6 +2854,38 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     const text = new TextDecoder().decode(vscode.state.files.get(key)!);
     expect(text).toContain('fs.writeTextFile');
     expect(text, 'HITL 放行却记成 auto＝账上分不清哪颗是人批准过的').toContain('"approved"');
+  });
+
+  it('自检·R187：那颗最宽的漏斗——空 uri 与坏路径必须报成"你递的实参不对"（⛔ HANDLER_ERROR）', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule\n', 'D:/p/.vv/keep.txt': 'x' } });
+    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const c = ctx(PROD) as never;
+    const grab = (id: string, args: Record<string, unknown>) =>
+      executeTool(c, CALLER_UI, id, args).then((r: any) => ({ ok: r }), (e: any) => ({ err: e }));
+
+    // `argUri()` 是每一颗带 uri/path/dir 实参的工具都要过的 helper——它以前裸抛，
+    // 于是"你少递了颗路径"在执行器里被折成"工具内部炸了"（R177 那一族的最后一颗，也是射程最宽的一颗）。
+    for (const [id, args] of [
+      ['fs.rename', { uri: '  ', newName: 'x.v' }],
+      ['res.readProjectFile', { path: '' }],
+      ['fs.writeTextFile', { uri: '', content: 'x' }],
+    ] as const) {
+      const r = await grab(id, { ...args });
+      expect(r.err?.code, `${id} 的空实参被折成了 ${r.err?.code ?? '成功'}`).toBe('BAD_ARGS');
+      expect(String(r.err?.message)).toContain('[API_BAD_ARGS]');
+      expect(String(r.err?.hint ?? ''), '拒单不说下一步＝让调用方猜').toBeTruthy();
+      expect(String(r.err?.message), '那句裸抛文案⛔ 该再出现在 API 面上').not.toContain('uri 实参为空（工具调用缺必填路径）');
+    }
+    // 路径形状被拒时，说的是**哪一种**形状（空／绝对／穿越三种原因⛔ 折成一句泛泛的）
+    const three = [
+      ['res.readProjectFile', { path: 'a/../../b.v' }, /穿越|\.\./],
+      ['res.readProjectFile', { path: 'C:/Windows/x.v' }, /绝对|盘符/],
+    ] as const;
+    for (const [id, args, why] of three) {
+      const r = await grab(id, { ...args });
+      expect(r.err?.code, `${id} 的坏路径被折成了 ${r.err?.code ?? '成功'}`).toBe('BAD_ARGS');
+      expect(String(r.err?.message), '三种坏路径报同一句泛话＝调用方修不了').toMatch(why);
+    }
   });
 
   it('headless 全链：agent 形状的字符串实参走 fs.move——绑定随迁 + bindingsChanged 广播', async () => {
@@ -3566,16 +3604,46 @@ describe('R160 批次四 四-4：错误契约 v2 九码满表 + project.doctor �
     expect(tr.hint).toContain('res.listProject');
   });
 
-  it('HANDLER_ERROR 收编：handler 内 raw 抛（argUri 空参守卫）折码补号——traceId＝执行器号＝账上那行', async () => {
+  it('抛出的错误一律折码补号：traceId＝执行器号＝账上那一行（R187 后触发点是带因的 BAD_ARGS）', async () => {
     await boot({ folders: ['D:/h'], seed: { 'D:/h/.vv/project.json': '{"kind":"project"}' } });
     const err = await call('fs.copyPath', { uri: '' }).catch((e: any) => e);
-    expect(err.code).toBe('HANDLER_ERROR');
-    expect(String(err.message)).toContain('uri 实参为空');            // 原判据文本仍是子串（旧钉零波及）
+    // 旧版这一格钉的是 `HANDLER_ERROR`——因为 `argUri` 当时裸抛、执行器只能兜底折码。
+    // R187 把那颗归位成 BAD_ARGS 之后，这一格**判据不变的那一维**（号与账）照钉：拒单一律带 traceId，
+    // 且账上那一行的 traceId 就是调用方拿到的那一串。`HANDLER_ERROR` 那一码留着当兜底（见下一格的禁项尺）。
+    expect(err.code).toBe('BAD_ARGS');
+    expect(String(err.message)).toMatch(/实参为空/);
     expect(String(err.traceId)).toMatch(/^[0-9a-f]{8}$/);
-    expect(err.hint).toContain('sys.readAudit');
+    expect(String(err.hint ?? ''), '拒单不带下一步＝让调用方猜').toBeTruthy();
     await flushAudit();
     const lines = dayFile('D:/h');
     expect(lines.some((l: any) => l && l.traceId === err.traceId && l.verdict === 'error')).toBe(true);
+  });
+
+  it('禁项尺·R187：工具层⛔ 再有裸抛（raw 抛会被执行器折成"内部炸了"＝归责倒挂）', () => {
+    // 这一族的收编链：R177（三颗 create*）→ R187（`argUri` 与 `sanitizeRel`）→ R190（写正文那颗的五道规矩）。
+    // 裸抛的害⛔ 在"少一颗码"，在于**执行器只能替你猜**：猜出来的是 `HANDLER_ERROR`＝"工具内部炸了"，
+    // 而真相是"你递的实参不对"——调用方据此做的事完全两样（改实参 vs 重试/回报障）。
+    // 两颗豁免都是**启动期**断言（用户实参走不到，且那时⛔ 有"调用方"可告知）：
+    //   `toolRegistry.ts` 同 id 二次注册＝编程错误；`dispatch.ts` 名册上有这颗而 switch 漏了一体＝迁移期漂移。
+    // 第三颗豁免是**故意留的债**，⛔ 顺手糊一颗码：`projectStore.readFile` 包的是真 IO 失败（权限/占用），
+    //   而九码表里没有"读不了"这一颗——贴 `NOT_FOUND` 会说谎（文件在场）。登记在任务 #112（补码或摘掉那颗死方法）。
+    const files = ['toolRegistry.ts', 'dispatch.ts', 'toolsFs.ts', 'toolsDomain.ts', 'examples.ts',
+      'projectStore.ts', 'sandboxFiles.ts', 'agentRuntime.ts', 'apiSurface.ts', 'apiGrants.ts', 'apiAudit.ts'];
+    const exempt: Record<string, string[]> = {
+      'toolRegistry.ts': ['重复注册'],
+      'dispatch.ts': ['[API_NOT_REGISTERED]'],
+      'projectStore.ts': ['Failed to read file'],
+    };
+    const bare: string[] = [];
+    for (const f of files) {
+      const src = fs.readFileSync(path.join(ROOT, 'extension/src', f), 'utf8');
+      for (const line of src.split(/\r?\n/)) {
+        if (!line.includes('throw new Error(')) continue;
+        if ((exempt[f] ?? []).some((ok) => line.includes(ok))) continue;
+        bare.push(`${f}: ${line.trim().slice(0, 90)}`);
+      }
+    }
+    expect(bare, `这些裸抛会把"调用方实参错"报成"工具内部炸了"：\n${bare.join('\n')}`).toEqual([]);
   });
 
   it('BAD_ARGS 的 hint 点缺项与预演入口（九码表里的执行器面全覆盖）', async () => {
@@ -3650,7 +3718,8 @@ describe('R160 API 深度战役证人（2026-10-19 真管道 400+ 枪揪出的�
         expect(err.code, tool + ' ← ' + bad).toBe('BAD_ARGS');
         expect(String(err.traceId)).toMatch(/^[0-9a-f]{8}$/);
         expect(String(err.hint)).toContain('res.listProject');
-        expect(String(err.message)).toContain('实参被拒');                                // v2 口径自有中文码壳，⛔ 内核英文裸透传
+        expect(String(err.message)).toContain('[API_BAD_ARGS]');                          // v2 口径自有中文码壳，⛔ 内核英文裸透传
+        expect(String(err.message), 'R187：那句泛话（"实参被拒"）要长成"哪一种坏形状"').toMatch(/穿越段|绝对路径|实参为空/);
       }
     }
     const dir = await call('project.doctor', { dir: '../..' }).catch((e: any) => e);
