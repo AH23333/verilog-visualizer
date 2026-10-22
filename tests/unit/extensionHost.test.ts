@@ -764,11 +764,14 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     const panel = vscode.state.panels[0];
 
     const docs = await rpc(panel, 'listDocs', {});
-    expect(docs.data, '文档清单：产物/依赖/点目录里的那三颗又混进来了').toEqual({ docs: ['alu_top/fsm_controller.djs', 'main.djs', '部件库/counter.djs'] });
+    expect(docs.data, '文档清单：产物/依赖/点目录里的那三颗又混进来了').toEqual({ docs: ['alu_top/fsm_controller.djs', 'main.djs', '部件库/counter.djs'], total: 3, truncated: false });
     const sources = await rpc(panel, 'listSources', {});
     expect(sources.data, '源码清单：字节序或深度帽变了（与桌面壳两份顺序＝首页两壳各排各的）').toEqual({
-      sources: ['a/b/c/d/e/f/g/h/i.v', 'alu_top/ALU_4bit.sv', 'bus/BusRegroup.vh', 'top.v', '控制/alu.v'],
+      sources: ['a/b/c/d/e/f/g/h/i.v', 'alu_top/ALU_4bit.sv', 'bus/BusRegroup.vh', 'top.v', '控制/alu.v'], total: 5, truncated: false,
     });
+    // R172：首页那两句真话要有料可读——total/truncated 缺一颗，页面就只能"数自己画了几张卡"
+    expect(Object.keys(docs.data).sort(), 'listDocs 的回包键变了＝Home 与桌面壳两头都要跟着改').toEqual(['docs', 'total', 'truncated']);
+    expect(Object.keys(sources.data).sort(), 'listSources 同上').toEqual(['sources', 'total', 'truncated']);
     expect((docs.data as any).docs.every((d: string) => d.endsWith('.djs')), '把非文档混进部件清单').toBe(true);
   });
 
@@ -2029,6 +2032,23 @@ describe('R146/R147 绑定完整性（配置不齐＝可见、可一键写全、
     const job2 = [...vscode.state.panels[0].messageLog].reverse().find((m: any) => m.vvh === 'push' && m.op === 'compile');
     expect((job2?.files || []).map((f: any) => f.name)).not.toContain('adder.v');     // 未录＝断供
     expect(vscode.state.errorMessages.some((m: string) => m.includes('未录入绑定配置'))).toBe(true);
+  });
+
+  it('R173：[BINDING_MISSING] 那句先说两壳都在的路，"右键"那颗标清只有 VS Code 有', async () => {
+    // 这颗引擎（`shared/compileClosure.ts`）两颗壳共用 ⇒ 它指的那条路必须在**两边都点得到**。
+    // 旧句"右键「写全绑定配置」或用「部件绑定」弹窗录制"的前半只有 VS Code 的板上有
+    // （现读：`写全绑定` 在 `src/` 只剩一条译文），桌面用户照它找＝找不到东西（§4#30）。
+    await boot({ folders: ['D:/p'], seed: {
+      'D:/p/top.v': 'module top; adder a1(); endmodule',
+      'D:/p/adder.v': 'module adder; endmodule',
+      'D:/p/.verilogviz.json': JSON.stringify({ circuits: [], bindings: {} }),
+    } });
+    await vscode.commands.executeCommand('verilogViz.compileAndShow', vscode.Uri.file('D:/p/top.v'));
+    const msg = vscode.state.errorMessages.find((m: string) => m.includes('[BINDING_MISSING]')) || '';
+    expect(msg, '宿主没把这句交给画布（上一格的证人响还是这句改坏了？）').toContain('未录入绑定配置');
+    expect(msg.slice(0, msg.indexOf('：')), '补救话的第一条必须是两壳都在的那条路（弹窗在共用那份 webview 里）').not.toMatch(/右键/);
+    expect(msg, '「部件绑定」弹窗这条没点名＝桌面壳只剩一句"未录入"而没有出路').toContain('部件绑定');
+    expect(msg, '右键那颗还在而⛔ 标清归属＝又对桌面用户说谎（摘掉"VS Code"这半句，本格该红）').toMatch(/VS Code[^）]*右键/);
   });
 
   it('R152 默认绑定权威：录入后同名旧档让位、绑定文件入闭包（⛔ 红字）', async () => {

@@ -18,6 +18,10 @@
 //  [8] 全程无 pageerror、无 4xx/5xx 资源（唯一豁免＝浏览器隐式 /favicon.ico，豁免条件写在档里）
 //  [9] R167a：`listSources`/`listDocs` 被宿主拒 ⇒ 首页说"清单没能读出来"，⛔ 顶成"工程里没有源码"
 // [10] R167a：`openDoc` 被宿主拒（那颗档不在盘上）⇒ 画布那句"正在载入…"换成真话，且「‹ 首页」出路在场
+// [11] R172：工程里 15 份文档 ⇒ 首页先画 12 张卡**并把"共 15 份"说出来**，点「展开其余 3 份」后 15 张全在
+//      （桌面壳打开 .djs 的唯一入口就是这张卡——旧形状⛔ 说颗数，第 13 份在屏幕上等于不存在）
+// [12] R172：宿主交回 `truncated`（清单帽咬下去）⇒ 屏幕上必须说"共 4 份、只读出前 3 份"
+//      ⚠ 这里⛔ 用真帽（200 颗演不起，也⛔ 为此把帽做成产品参数）；那颗帽的真值表归 `shared/scanFixtures.json` 的 cap 族
 //      （两颗都是"宿主那句话被咽掉"那一族：桌面壳只有一扇窗，⛔ 把用户关在一颗永远转圈的加载页里）
 const { spawn } = require('child_process');
 const fs = require('fs');
@@ -232,6 +236,50 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
       (docShown && /文档不存在/.test(String(docShown)) && homeLink > 0)
         ? ok('[10] 开档被拒那句话上屏，且给得出「‹ 首页」这条路', `${String(docShown).slice(0, 60)} / 出口 ${homeLink} 颗`)
         : bad('[10] 开档失败没上屏或没有出路', JSON.stringify({ docShown: String(docShown).slice(0, 120), homeLink }).slice(0, 300));
+
+      // ── [11] R172：工程里 15 份文档 ⇒ 首页画 12 张卡**并说得出"共 15 份"**，点一下才全出来 ──
+      // 这颗判的是可达性：桌面壳打开 .djs 的唯一入口就是这张卡，旧形状⛔ 说颗数⇒第 13 份在屏幕上不存在。
+      const pageM = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      pageM.on('pageerror', (e) => perr.push('[pM] ' + String(e).slice(0, 180)));
+      const manyDocs = {};
+      for (let i = 0; i < 15; i++) manyDocs[`p/part${i}.djs`] = '{"cells":[]}';
+      await DH.installFakeHost(pageM, { seedId: 'r172many' + Date.now(), tauri: true, files: manyDocs });
+      await UI.boot(pageM, APP_URL, { marker: 'a.card' });
+      const DOC_CARD = 'a.card[href*="open="]';   // 只数"工程文档"那一节：首页另有两张静态卡也带 `a.card`（第一跑数进来了⇒14/17）
+      const before = await pageM.evaluate((sel) => ({
+        cards: document.querySelectorAll(sel).length,
+        count: (document.querySelector('[data-home-count]') || {}).textContent || '',
+        moreBtn: !!document.querySelector('[data-home-more] button'),
+      }), DOC_CARD);
+      const after = before.moreBtn
+        ? await pageM.evaluate((sel) => { document.querySelector('[data-home-more] button').click(); return new Promise((r) => setTimeout(() => r({
+            cards: document.querySelectorAll(sel).length,
+            count: (document.querySelector('[data-home-count]') || {}).textContent || '',
+            still: !!document.querySelector('[data-home-more]'),
+          }), 300)); }, DOC_CARD)
+        : { cards: -1, count: '', still: true };
+      (before.cards === 12 && /共 15 份/.test(before.count) && /这里列出 12 份/.test(before.count) && after.cards === 15 && !after.still)
+        ? ok('[11] 15 份文档：首页先列 12 张卡而**颗数说得出**，点「展开其余 3 份」后 15 张全在', `前 ${before.cards} 张／后 ${after.cards} 张`)
+        : bad('[11] 只显示前 12 份却没说共几份，或那颗展开按钮没把剩下的铺出来', JSON.stringify({ before, after }).slice(0, 320));
+
+      // ── [12] R172：宿主只读出前 N 份（清单帽）⇒ 屏幕上必须说这一句 ──
+      // ⚠ 这里⛔ 用真帽（200 颗空档演不起，也⛔ 为此把帽做成参数＝测试专用形状）；判的是"那句结构在场"，
+      //   颗数由假宿主交回的 total/truncated 决定——两颗键的语义由 `shared/scanFixtures.json` 的 cap 族成对判。
+      const pageC = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      pageC.on('pageerror', (e) => perr.push('[pC] ' + String(e).slice(0, 180)));
+      await DH.installFakeHost(pageC, {
+        seedId: 'r172cap' + Date.now(), tauri: true, capDocs: 3,
+        files: { 'p/a.djs': '{"cells":[]}', 'p/b.djs': '{"cells":[]}', 'p/c.djs': '{"cells":[]}', 'p/d.djs': '{"cells":[]}' },
+      });
+      await UI.boot(pageC, APP_URL, { marker: 'a.card' });
+      const capTxt = await pageC.evaluate((sel) => ({
+        cards: document.querySelectorAll(sel).length,
+        capSaid: (document.querySelector('[data-home-truncated]') || {}).textContent || '',
+        count: (document.querySelector('[data-home-count]') || {}).textContent || '',
+      }), 'a.card[href*="open="]');
+      (capTxt.cards === 3 && /只读出前 3 份/.test(capTxt.capSaid) && /共 4 份/.test(capTxt.count))
+        ? ok('[12] 清单帽咬下去时屏幕上说得出"共 4 份、只读出前 3 份"（⛔ 让用户以为工程里就三颗）', capTxt.capSaid.slice(0, 60))
+        : bad('[12] 截断没上屏或那颗数不对', JSON.stringify(capTxt).slice(0, 300));
 
       // 豁免（自带声明的硬规则）：浏览器**隐式**去要 /favicon.ico，dev 服务器上没那颗文件＝404。
       // 桌面壳的窗口图标由 `src-tauri/icons` 定，与这条页面请求无关 ⇒ 只免这一形，其余 4xx/error 照旧红。

@@ -7,13 +7,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { capRels, compareUtf8Bytes, isExcludedDirName, scanAcceptRel, sortRels, SCAN_CAP, SCAN_DEPTH, SCAN_EXCLUDE_DIRS } from '../../shared/projectScan';
+import { capInfo, capRels, compareUtf8Bytes, isExcludedDirName, scanAcceptRel, sortRels, SCAN_CAP, SCAN_DEPTH, SCAN_EXCLUDE_DIRS } from '../../shared/projectScan';
 
 type Stub = typeof import('./vscodeApiStub');
 
 interface Fixture {
   accept: Array<{ rel: string; exts: string[]; out: boolean; note: string }>;
   order: Array<{ name: string; input: string[]; expected: string[] }>;
+  cap: Array<{ name: string; n: number; expected: { count: number; total: number; truncated: boolean } }>;
   tree: Array<{ name: string; files: string[]; exts: string[]; expected: string[] }>;
 }
 
@@ -65,6 +66,26 @@ describe('收口排序（字节序＝Rust 的 sort()，⛔ localeCompare）', ()
     expect(compareUtf8Bytes('A.v', 'a.v'), '字节序里大写在前').toBeLessThan(0);
     const input = fx.order[0].input;
     expect([...input].sort((x, y) => x.localeCompare(y)), 'ICU 把 A/a 折在一起＝与桌面壳的序不同').not.toEqual(sortRels(input));
+  });
+});
+
+describe('列表帽交结构（R172：首页要说"共几份/只列出几份"就得有料可读）', () => {
+  it('夹具逐案同判（含"正好 SCAN_CAP 颗⛔ 算截断"那颗边界）', () => {
+    expect(fx.cap.length, 'cap 族一颗都没有＝下面那格空跑').toBeGreaterThanOrEqual(5);
+    for (const c of fx.cap) {
+      const rels = Array.from({ length: c.n }, (_, i) => `a${i}.v`);
+      const got = capInfo(rels);
+      expect([got.items.length, got.total, got.truncated], c.name).toEqual([c.expected.count, c.expected.total, c.expected.truncated]);
+      // `capRels` 与 `capInfo` 必须是同一颗帽（两处各写一份＝页面那句与列表那批会分岔）
+      expect(got.items, `${c.name}：items 与 capRels 不同批`).toEqual(capRels(rels));
+    }
+  });
+  it('反件：拿帽后那颗数冒充 total＝1000 颗的工程会说"共 200 份"', () => {
+    const rels = Array.from({ length: 1000 }, (_, i) => `a${i}.v`);
+    const got = capInfo(rels);
+    expect(got.total, 'total 必须是帽前那颗数').toBe(1000);
+    expect(got.truncated).toBe(true);
+    expect(got.items.length).toBe(SCAN_CAP);
   });
 });
 

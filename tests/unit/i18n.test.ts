@@ -238,7 +238,9 @@ describe('i18n 可见面直出差闸 v4（R161 质检 F2：治「该包的没包
     [/show(Information|Warning|Error|Success)Message\(\s*['"`][^'"`\n]*[\u4e00-\u9fa5]/, '宿主通知直出'],
     [/\bt\(\s*`/, 'template 键不可查表（动态拼键进不了 EN 表——必须改 {var} 插值静态键）'],
   ];
-  const JSX_INLINE = /(^|>)\s*[^<>{}*\n]*[\u4e00-\u9fa5][^<>{}*\n]*<\//;
+  // ⚠ R174 收紧：旧的字符类把 `{}` 也排除在外 ⇒ `<div …>…还有 {n} 处</div>` 这一形（文本节点里带插值）整族漏过，
+  //   全仓现读就那一颗（`SandboxSidebar.tsx:345`，已包 t()+进表）。标题写"文本节点全管"而射程漏一整形＝话⛔ 等于尺。
+  const JSX_INLINE = /(^|>)\s*[^<>*\n]*[\u4e00-\u9fa5][^<>*\n]*<\//;
   const scan = (dir: string, acc: string[]) => {
     for (const e of readdirSync(join(REPO, dir), { withFileTypes: true })) {
       const rel = dir + '/' + e.name;

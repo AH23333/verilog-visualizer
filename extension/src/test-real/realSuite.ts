@@ -75,6 +75,15 @@ export async function run(): Promise<void> {
     // （大小写、`/` 分隔、中文段都归它决定）。旧形状把这套判断交给 findFiles ⇒ 排除集/顺序都由宿主裁。
     const src = (await executeTool(ctx, RPC, 'host.listSources', {}) as any).sources as string[];
     const docs = (await executeTool(ctx, RPC, 'host.listDocs', {}) as any).docs as string[];
+    // R172：两颗键必须在真宿主的回包在场（首页那两句"共几份/只读出几份"读的就是它们；缺键＝页面上那句永远不响）。
+    const srcEnv = await executeTool(ctx, RPC, 'host.listSources', {}) as any;
+    const docEnv = await executeTool(ctx, RPC, 'host.listDocs', {}) as any;
+    for (const [name, env, list] of [['listSources', srcEnv, src], ['listDocs', docEnv, docs]] as const) {
+      assert.equal(typeof env.total, 'number', `${name} 没交 total＝首页说不出工程里有几颗`);
+      assert.equal(typeof env.truncated, 'boolean', `${name} 没交 truncated＝帽咬了而屏幕上看不出来`);
+      assert.ok(env.total >= list.length, `${name} 的 total(${env.total}) 比列表(${list.length}) 还短＝那颗数是编的`);
+      assert.equal(env.truncated, false, `${name}：播种这一棵小工程不该撞帽（撞了＝这颗臂的口径要跟着改）`);
+    }
     assert.deepEqual(src, ['top.v', '部件/alu.v'], `源码清单不对（dist/ 那颗产物又混进来了？${JSON.stringify(src)}）`);
     assert.ok(docs.includes('parts/counter.djs') && docs.includes('子目录/echo.djs'), `文档清单缺颗：${JSON.stringify(docs)}`);
     assert.ok(!docs.some((d) => d.includes('node_modules/')), `依赖树里的 .djs 被当部件列出来：${JSON.stringify(docs)}`);

@@ -373,5 +373,34 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(proto, 'Rust 的 scan_in 里回来了就地手写的排除集').not.toContain('name != "node_modules"');
     expect(proto, 'Rust 的帽⛔ 用字面量（SCAN_CAP 才是那颗主人）').not.toMatch(/(truncate|len\(\) >=) 200/);
     expect(proto, 'Rust⛔ 走判据层（scan_accept_rel 才是那颗主人）').toContain('scan_accept_rel(&rel, exts)');
+
+    // R172：两颗列表的**回包键**两壳同形（页面那句"共 {n} 份/只列出 {m} 份"要两边都有料可读）。
+    // ⚠ 两处坑都是本批台架逼出来的：① 抽取体里⛔ 留注释——我自己那句"页面拿不到 total/truncated…"
+    //   让"TS 丢了 total"那一臂恒绿（禁项尺吃到自己注释，同一族第三次）；
+    //   ② 切分标记⛔ 假设行尾是 `"`+`\n`——这档文件是 CRLF ⇒ 标记永不命中，抽取越进下一颗 arm 又假绿一次。
+    //   所以按**行**切：从那一颗 arm 的起始行往下，遇到下一颗 arm 的起始行就停，注释行一律先跳。
+    const armCodeOf = (src: string, startSub: string, armStartRe: RegExp, label: string): string => {
+      const lines = src.split(/\r?\n/);
+      const i = lines.findIndex((l) => l.includes(startSub));
+      expect(i, `${label} 的起始行找不到了（那一头改了写法，本闸的抽取要跟着改）`).toBeGreaterThan(-1);
+      const body = lines.slice(i + 1).filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l));
+      const stop = body.findIndex((l) => armStartRe.test(l));
+      const code = (stop >= 0 ? body.slice(0, stop) : body).join('\n');
+      expect(code.length, `${label} 抽出来是空的（抽取失配＝这把尺瞎了）`).toBeGreaterThan(20);
+      return code;
+    };
+    const dispSrc = read('extension/src/dispatch.ts');
+    for (const [m, key] of [['listDocs', 'docs'], ['listSources', 'sources']] as const) {
+      const tsBody = armCodeOf(dispSrc, `case '${m}':`, /^\s*case '/, `dispatch 的 ${m}`);
+      // 同一颗键在两侧**写法不同**：TS 是对象字面量的裸键（`total:`），Rust 是 json! 里的字符串键（`"total"`）。
+      // ⛔ 只问"体内有没有这颗词"——`let (items, total, truncated) = …` 那行也含这两个词，M10 就是这么假绿过一次。
+      expect(tsBody, `TS 侧 ${m} 没交 total＝首页那句"共几份"只能说谎`).toContain('total:');
+      expect(tsBody, `TS 侧 ${m} 没交 truncated＝帽咬了而屏幕上看不出来`).toContain('truncated:');
+      expect(tsBody, `TS 侧 ${m} 连列表那颗键都换了名`).toContain(`${key}:`);
+      const rsBody = armCodeOf(proto, `"${m}" =>`, /^\s*"[A-Za-z]+" =>/, `Rust 的 ${m}`);
+      expect(rsBody, `Rust 侧 ${m} 没交 total（两壳回包分岔＝Home 那一头读到的两颗键有一颗是 undefined）`).toContain('"total"');
+      expect(rsBody, `Rust 侧 ${m} 没交 truncated`).toContain('"truncated"');
+      expect(rsBody, `Rust 侧 ${m} 连列表那颗键都换了名`).toContain(`"${key}"`);
+    }
   });
 });
