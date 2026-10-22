@@ -556,7 +556,7 @@
       "ref": "listDocs",
       "idempotent": true,
       "since": "0.5.0",
-      "description": "L4 桌面壳文件桥：列工程 .djs 文档（home 卡片数据源）"
+      "description": "L4 桌面壳文件桥：列工程 .djs 文档（home 卡片数据源）。清单规则两壳同一颗主人 shared/projectScan：跳 node_modules/dist/target/点开头目录，深度 9，UTF-8 字节序，列表截 200，只看第一颗工作区根"
     },
     "host.openDoc": {
       "perm": "read",
@@ -589,7 +589,7 @@
       "ref": "listSources",
       "idempotent": true,
       "since": "0.5.1",
-      "description": "L4 桌面壳文件桥：列工程编译域源码（.v/.sv/.vh，域界主人＝shared/verilogDomain）——桌面首页「Verilog 工程」卡与画布自取源的数据源"
+      "description": "L4 桌面壳文件桥：列工程编译域源码（.v/.sv/.vh，域界主人＝shared/verilogDomain）——桌面首页「Verilog 工程」卡与画布自取源的数据源。清单规则与 listDocs 同一颗主人 shared/projectScan（跳 node_modules/dist/target/点开头目录，深度 9，字节序，列表截 200）：dist/ 里那份生成的 .v 不算源码，两壳同判"
     },
     "host.readSource": {
       "perm": "read",

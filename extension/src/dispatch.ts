@@ -10,8 +10,11 @@ import * as vscode from 'vscode';
 import type { FsLike } from './projectStore';
 import { getAllBindings, setDocBindings, ensureDirsMeta, setBindingInDir } from './sandboxFiles';
 import { executeTool, getTool, registerTool, ToolError, type ToolCaller, type ToolSchema } from './toolRegistry';
+import { loadApiContract } from './apiSurface';
 import { uniqueName } from './naming';
-import { findVerilogUris, rootRel, isBindingTargetValue, SOURCE_READ_CAP_BYTES } from './verilogDomain';
+import { rootRel, isBindingTargetValue, SOURCE_READ_CAP_BYTES, walkProjectRels } from './verilogDomain';
+import { VERILOG_EXT, SANDBOX_EXT } from '../../shared/verilogDomain';
+import { capRels } from '../../shared/projectScan';
 import { runAgent, setAgentConfig, type AgentConfig, type AgentBackend } from './agentRuntime';
 
 /** Problems 面板接管：webview 编译后经 publishProblems 落到这里。
@@ -362,19 +365,9 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
     // ⚠ 这两颗在 vscode 壳里几乎不会被调——`listDocs/openDoc/newDoc` 的调用点在 `src/lib/host/desktop.ts`，
     //   而那颗只有桌面首页在用；这里实现它们是为了**两张名册必须是同一张**（漂移闸①），⛔ 让 rpc 面按壳分岔。
     case 'listDocs': {
-      const root = projectRoot(context);
-      const docs: string[] = [];
-      const walk = async (dir: vscode.Uri, prefix: string, depth: number): Promise<void> => {
-        if (depth < 0 || docs.length >= 200) return;
-        let entries: Array<[string, number]> = [];   // FileType 枚举值（readDirectory 元组第二项）
-        try { entries = await then(vscode.workspace.fs.readDirectory(dir)); } catch { return; }
-        for (const [name, ty] of entries) {
-          if (ty === vscode.FileType.Directory) { if (!name.startsWith('.') && name !== 'node_modules' && name !== 'dist' && name !== 'target') await walk(vscode.Uri.joinPath(dir, name), prefix + name + '/', depth - 1); }
-          else if (/\.djs$/i.test(name)) docs.push(prefix + name);
-        }
-      };
-      await walk(root, '', 9);
-      return { docs };
+      // R171：走树那颗主人（`shared/projectScan` 的排除集/深度/字节序）＋列表帽（`capRels`）——
+      // 旧形状这里另写了一份**不排序**的递归，于是首页列表在两壳给出两种顺序（桌面壳排序后截 200）。
+      return { docs: capRels(await walkProjectRels(SANDBOX_EXT, projectRoot(context))) };
     }
     case 'openDoc': {
       // R168（§4#19 那一族的另一半＝入向校验两壳相反）：缺 path 与"那颗不在盘上"必须**机读拒单**，
@@ -414,9 +407,9 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
     // 现读证据：`src-tauri/` 里 grep `compile` 只有配置键 ⇒ 独立桌面上"编译 Verilog"从没发生过。
     // 引擎在页面里跑（yosys-wasm 本来就在页面），宿主只欠两颗 fs 原语。⛔ 在 Rust 再写一遍闭包。
     case 'listSources': {
-      const root = projectRoot(context);
-      const uris = await findVerilogUris();                       // 域界那颗主人（.v/.sv/.vh），⛔ 这里再列扩展名
-      return { sources: uris.map((u) => rootRel(root, u)).sort((a, b) => a.localeCompare(b)) };
+      // 域界那颗主人给扩展名族（.v/.sv/.vh），走树那颗主人给清单（R171：⛔ 在这里再列扩展名/再写一套遍历）；
+      // 帽只切**这份列表**（首页那张卡），模块树吃的 walkProjectRels 不截＝>200 颗的工程⛔ 静默少一截。
+      return { sources: capRels(await walkProjectRels(VERILOG_EXT, projectRoot(context))) };
     }
     case 'readSource': {
       const root = projectRoot(context);
@@ -629,8 +622,14 @@ export function registerRpcTools(): void {
   for (const method of RPC_METHODS) {
     if (getTool(`host.${method}`)) continue;
     const meta = RPC_SCHEMAS[method];
+    // description 取**契约那颗**（`vv-api.defaults.json`），没有才退回标题。
+    // ⚠ 旧形状这里写的是 `description: meta.title`＝把标题当说明，而 R166/R170 往契约 `description` 里写的
+    //   "两条下落""帽的口径"那些话**没有任何读者**（现读：`sys.listTools:775`、`describeTool` 的 card:880、
+    //   `apiDoc.ts:44` 三处一律读 registry 那颗 `tool.description`；契约 description 只在审批文案里出现＝
+    //   对 read/none 的工具永远不响）。改在登记这一头＝一处修，三张脸同时拿到说明书。
+    const desc = loadApiContract().tools[`host.${method}`]?.description || meta.title;
     registerTool({
-      id: `host.${method}`, title: meta.title, description: meta.title,
+      id: `host.${method}`, title: meta.title, description: desc,
       schema: meta.schema,
       handler: async (ctx, args, caller) => dispatchCore(ctx, method, args, caller),
     });

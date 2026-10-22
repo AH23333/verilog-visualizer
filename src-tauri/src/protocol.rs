@@ -174,22 +174,31 @@ fn project_root(state: &State<AppState>) -> PathBuf {
     state.project_dir.lock().unwrap().clone()
 }
 
-/// 工程 .djs 文档盘点（跳过隐藏/node_modules/dist/target，≤200 收口，`/` 分隔相对名）。
-fn scan_docs(root: &Path) -> Vec<String> { scan_by_exts(root, &["djs"]) }
+/// 工程 .djs 文档盘点（跳过隐藏/node_modules/dist/target，`/` 分隔相对名，列表层截帽）。
+fn scan_docs(root: &Path) -> Vec<String> { capped(scan_rels(root, &["djs"])) }
 
 /// 编译域源码清单（`listSources` 的数据源＝桌面画布"选一颗 .v 出图"的第一颗原语）。
-fn list_sources(root: &Path) -> Vec<String> { scan_by_exts(root, &VERILOG_EXT) }
+fn list_sources(root: &Path) -> Vec<String> { capped(scan_rels(root, &VERILOG_EXT)) }
 
-/// 按扩展名族递归盘点工程文件（文档与源码共用这一颗遍历：跳过规则、深度、收口颗数⛔ 两套）。
-fn scan_by_exts(root: &Path, exts: &[&str]) -> Vec<String> {
+/// 帽只咬在**给人看的那份列表**上。咬在走树里＝同一棵工程在两颗壳各列一批，而且>200 颗源码时
+/// 屏幕上一句"只列了前 200 颗"都不会有（扩展壳的模块树今天没帽，摘帽留列表这一刀的理由在此）。
+fn capped(mut list: Vec<String>) -> Vec<String> {
+    list.truncate(SCAN_CAP);
+    list
+}
+
+/// 按扩展名族递归盘点工程文件（文档与源码共用这一颗遍历：跳过规则、深度⛔ 两套）。
+/// R171（任务 #86）把"就地手写三行 `!=`"改成吃 `scan_accept_rel`＝`shared/projectScan.ts` 的**镜像**，
+/// 两壳由同一份 `shared/scanFixtures.json` 成对判（改一边不改另一边 ⇒ vitest 与 `cargo test` 各红一头）。
+/// 交回的是**全量·排序后**的清单（帽由 `capped` 在列表层切）。
+fn scan_rels(root: &Path, exts: &[&str]) -> Vec<String> {
     let mut out = Vec::new();
     scan_in(root, "", SCAN_DEPTH, exts, &mut out);
     out.sort();
-    out.truncate(200);
     out
 }
 fn scan_in(dir: &Path, prefix: &str, depth: u8, exts: &[&str], out: &mut Vec<String>) {
-    if depth == 0 || out.len() >= 200 {
+    if depth == 0 {
         return;
     }
     let rd = match fs::read_dir(dir) {
@@ -204,10 +213,10 @@ fn scan_in(dir: &Path, prefix: &str, depth: u8, exts: &[&str], out: &mut Vec<Str
         };
         let rel = format!("{prefix}{name}");
         if ty.is_dir() {
-            if !name.starts_with('.') && name != "node_modules" && name != "dist" && name != "target" {
+            if !is_excluded_dir_name(&name) {
                 scan_in(&e.path(), &format!("{rel}/"), depth - 1, exts, out);
             }
-        } else if exts.iter().any(|x| name.to_lowercase().ends_with(&format!(".{x}"))) {
+        } else if scan_accept_rel(&rel, exts) {
             out.push(rel);
         }
     }
@@ -221,6 +230,31 @@ const SANDBOX_EXT: [&str; 1] = ["djs"];
 const LEGACY_PART_EXT: &str = "gate";
 const SOURCE_READ_CAP_BYTES: u64 = 2 * 1024 * 1024;
 const SCAN_DEPTH: u8 = 9;
+/// 盘点帽（超大工程一次走树⛔ 把桌面壳拖长）。正本＝TS `shared/projectScan.SCAN_CAP`，由漂移闸钉两边同数。
+const SCAN_CAP: usize = 200;
+/// 跳过的目录名。正本＝TS `shared/projectScan.SCAN_EXCLUDE_DIRS`；点开头另判（`is_excluded_dir_name`）。
+/// ⚠ 大小写**不**折：win 上 `Dist\` 与 `dist\` 是两个名字，现读两壳同口径的裁量＝只认字面那三颗。
+const SCAN_EXCLUDE_DIRS: [&str; 3] = ["node_modules", "dist", "target"];
+
+/// 这颗目录名跳不跳（与 TS `isExcludedDirName` 同判）。
+fn is_excluded_dir_name(name: &str) -> bool {
+    name.starts_with('.') || SCAN_EXCLUDE_DIRS.contains(&name)
+}
+
+/// 一条**根相对名**（`/` 分隔）算不算这棵树的清单＝`shared/projectScan.scanAcceptRel` 的镜像：
+/// 扩展名族 ∧ 路径里每一段目录都没踩到排除集 ∧ 段数不越深度。⛔ 在这儿另写一套（R171 的根因就是两套并行）。
+fn scan_accept_rel(rel: &str, exts: &[&str]) -> bool {
+    let segs: Vec<&str> = rel.split('/').filter(|s| !s.is_empty()).collect();
+    let Some(base) = segs.last() else { return false };
+    let e = ext_of(base);
+    if !exts.contains(&e.as_str()) {
+        return false;
+    }
+    if segs.len() > SCAN_DEPTH as usize {
+        return false;
+    }
+    segs[..segs.len() - 1].iter().all(|d| !is_excluded_dir_name(d))
+}
 /// 目录级绑定表的名字。R166 之前这是三处各写各的字面量（`copyToSandbox`/`getAllBindings`/
 /// `setDocBindings`）——名字变了只会让桌面壳在同一份工程里读出一张空表。
 /// 正本＝扩展壳 `sandboxFiles.META_FILE`，由漂移闸⑬钉两边逐字相等。
@@ -1118,6 +1152,80 @@ mod envelope_tests {
             let got: Vec<Value> = plan.iter().map(|(k, v)| json!({ "key": k, "value": v })).collect();
             assert_eq!(got, *c["expected"].as_array().unwrap(), "complete 案 {:?}", c["name"]);
         }
+    }
+
+    /// R171（任务 #86）的成对判据：`shared/scanFixtures.json` 三族（accept／order／tree）Rust 这半颗各走一遍。
+    /// vitest 那半颗（`tests/unit/projectScan.test.ts`）吃**同一份文件**⇒ 改一边的遍历规则不改另一边，两档各红一头。
+    /// tree 族铺真盘（`.tmpbuild/`，⛔ 系统盘：仪器产物跟着 D: 那颗硬约束走）走完即清。
+    #[test]
+    fn scan_rules_have_one_owner_across_shells() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/scanFixtures.json");
+        let raw = fs::read_to_string(&path).expect("读不到 shared/scanFixtures.json（改路径要同步改这里）");
+        let fx: Value = serde_json::from_str(&raw).expect("scanFixtures.json ⛔ 是合法 json");
+
+        let acc = fx.get("accept").and_then(|v| v.as_array()).expect("夹具缺 accept 族");
+        assert!(acc.len() >= 14, "accept 族只有 {} 颗（尺静默空跑）", acc.len());
+        for c in acc {
+            let exts: Vec<&str> = c["exts"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+            let rel = c["rel"].as_str().unwrap();
+            assert_eq!(scan_accept_rel(rel, &exts), c["out"].as_bool().unwrap(), "accept 案 {rel:?}");
+        }
+
+        let ord = fx.get("order").and_then(|v| v.as_array()).expect("夹具缺 order 族");
+        assert!(ord.len() >= 2, "order 族只有 {} 颗（尺静默空跑）", ord.len());
+        for c in ord {
+            let mut got: Vec<String> = c["input"].as_array().unwrap().iter().map(str_of).collect();
+            got.sort();
+            got.truncate(SCAN_CAP);
+            assert_eq!(got, *c["expected"].as_array().unwrap(), "order 案 {:?}", c["name"]);
+        }
+
+        let tree = fx.get("tree").and_then(|v| v.as_array()).expect("夹具缺 tree 族");
+        assert!(tree.len() >= 4, "tree 族只有 {} 颗（尺静默空跑）", tree.len());
+        for c in tree {
+            let files: Vec<String> = c["files"].as_array().unwrap().iter().map(str_of).collect();
+            let exts: Vec<&str> = c["exts"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+            assert_eq!(scan_tree_on_disk(&files, &exts), c["expected"].as_array().unwrap().iter().map(str_of).collect::<Vec<String>>(), "tree 案 {:?}", c["name"]);
+        }
+
+        // 帽咬在**列表层**：走树交全量，列表截前 SCAN_CAP 颗（TS 侧同一格由 `capRels` 量）。
+        // ⚠ 树要**跨三颗目录**：平铺一颗目录时"进目录才判帽"那条早退永远不触发（M7 变异臂第一跑绿在这格），
+        //   量不出"帽不该咬走树"。这颗数只在 Rust 侧数得动（真盘），两边期望逐字相同⇒改 SCAN_CAP 两边一起改。
+        let dir = |d: &str| -> Vec<String> { (0..150).map(|i| format!("{d}/a{i:04}.v")).collect() };
+        let many: Vec<String> = [&dir("a")[..], &dir("b")[..], &dir("c")[..]].concat();
+        let full = scan_tree_on_disk(&many, &["v"]);
+        assert_eq!(full.len(), 450, "走树自己被帽咬了＝模块树会在大工程里静默少一截（读回 {} 颗）", full.len());
+        let list = capped(full.clone());
+        assert_eq!(list.len(), SCAN_CAP, "列表帽没生效＝首页一次交出整棵树的回执");
+        assert_eq!(list.first().unwrap(), "a/a0000.v");
+        assert_eq!(list[149], "a/a0149.v");
+        assert_eq!(list[150], "b/a0000.v", "第 151 颗该是 b 目录的头一颗（排序后才截）");
+        assert_eq!(list[SCAN_CAP - 1], "b/a0049.v");
+        assert!(!list.contains(&"c/a0000.v".to_string()), "截的不是排序后那一批：{list:?}");
+        let expect = [&dir("a")[..], &dir("b")[..SCAN_CAP - 150]].concat();
+        assert_eq!(list, expect, "截到的批次与 TS 侧那份不同（两边期望要逐字同文）");
+        let _ = fs::remove_dir_all(scan_sandbox());
+    }
+
+    fn scan_sandbox() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../.tmpbuild/rust-scan-tree-{}", std::process::id()))
+    }
+
+    /// 把一棵树铺到真盘再**全量**盘点（`files` 的摆放序不影响读数：走树交回的清单末尾统一排序）。
+    fn scan_tree_on_disk(files: &[String], exts: &[&str]) -> Vec<String> {
+        let root = scan_sandbox();
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        for f in files {
+            let p = root.join(f);
+            if let Some(dir) = p.parent() {
+                fs::create_dir_all(dir).unwrap();
+            }
+            fs::write(&p, "x").unwrap();
+        }
+        let out = scan_rels(&root, exts);
+        let _ = fs::remove_dir_all(&root);
+        out
     }
 
     // 「写全配置」那颗按钮在桌面壳的生死：op 认得＝走 `complete_bindings`（落表＋两句回执）；

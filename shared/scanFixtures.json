@@ -1,0 +1,58 @@
+{
+  "_why": "R171（任务 #86）的成对判据正本：TS（`shared/projectScan.ts`）与 Rust（`src-tauri/src/protocol.rs` 的镜像）吃**同一份**输入，必须给出同一份工程清单。⛔ 拿这份文件当「文档」——它由 vitest 与 `cargo test` 各读一遍，改一边不改另一边当场红。",
+  "_convention": "rel＝**根相对**名（`/` 分隔，⛔ 盘符/反斜杠）；exts 不带点；深度按段数算（工程根下的文件＝1 段）。",
+  "accept": [
+    { "rel": "lib/alu.sv", "exts": ["v", "sv", "vh"], "out": true, "note": "普通子目录源码" },
+    { "rel": "dist/gen.v", "exts": ["v", "sv", "vh"], "out": false, "note": "构建产物目录：VS Code 壳旧形状会把它当源码列出来" },
+    { "rel": "target/fb/top.sv", "exts": ["v", "sv", "vh"], "out": false, "note": "Rust 的 cargo 产物树" },
+    { "rel": "node_modules/pkg/a.v", "exts": ["v", "sv", "vh"], "out": false, "note": "依赖树" },
+    { "rel": ".venv/lib/x.v", "exts": ["v", "sv", "vh"], "out": false, "note": "点开头目录" },
+    { "rel": "sub/.generated/x.v", "exts": ["v", "sv", "vh"], "out": false, "note": "中间段点开头（不只判末段）" },
+    { "rel": "控制/alu.v", "exts": ["v", "sv", "vh"], "out": true, "note": "真实规模输入：中文目录名要两壳同判（字节序也在这族上最容易分岔）" },
+    { "rel": "Top.V", "exts": ["v", "sv", "vh"], "out": true, "note": "扩展名大小写不敏感（照 shared/verilogDomain 的口径）" },
+    { "rel": "Dist/top.v", "exts": ["v", "sv", "vh"], "out": true, "note": "目录名**不**折大小写＝现读两壳同口径的裁量（`Dist` 不等于 `dist`）；要改成折大小写，这条夹具与两壳一起改" },
+    { "rel": "docs/readme.md", "exts": ["v", "sv", "vh"], "out": false, "note": "扩展名不在族内" },
+    { "rel": "a/b/c/d/e/f/g/h/i.v", "exts": ["v", "sv", "vh"], "out": true, "note": "深度边界：9 段＝SCAN_DEPTH" },
+    { "rel": "a/b/c/d/e/f/g/h/i/j.v", "exts": ["v", "sv", "vh"], "out": false, "note": "第 10 段越界" },
+    { "rel": "parts/counter.djs", "exts": ["djs"], "out": true, "note": "沙盒域走同一把尺（⛔ 第二套遍历规则）" },
+    { "rel": "dist/parts/counter.djs", "exts": ["djs"], "out": false, "note": "沙盒域也一样：构建产物里的那颗不算部件" }
+  ],
+  "order": [
+    {
+      "name": "字节序（Rust 的 sort()）＝TS 这头唯一允许的序；localeCompare 会在这一格分岔",
+      "input": ["b.v", "A.v", "a.v", "_x.v", "中文.v", "sub/b.v", "sub/A.v"],
+      "expected": ["A.v", "_x.v", "a.v", "b.v", "sub/A.v", "sub/b.v", "中文.v"]
+    },
+    {
+      "name": "空清单与单颗（两壳⛔ 在边界上各自加戏）",
+      "input": [],
+      "expected": []
+    }
+  ],
+  "tree": [
+    {
+      "name": "同一棵工程树 ⇒ 同一份清单：产物/依赖/点目录全跳，剩下的按字节序（files 的摆放序＝文件系统返回序，故意打乱）",
+      "files": ["控制/alu.v", "sub/.generated/w.v", "b.v", "node_modules/pkg/a.v", "Top.V", "target/fb/top.sv", "sub/Counter.v", "dist.v", "docs/readme.md", "A.v", ".venv/lib/x.v", "dist/gen.v", "parts/counter.djs"],
+      "exts": ["v", "sv", "vh"],
+      "expected": ["A.v", "Top.V", "b.v", "dist.v", "sub/Counter.v", "控制/alu.v"]
+    },
+    {
+      "name": "沙盒域吃同一棵树、同一把尺（⛔ 第二套遍历规则）：构建产物里那颗 .djs⛔ 算部件",
+      "files": ["控制/alu.v", "sub/.generated/w.v", "b.v", "node_modules/pkg/a.v", "Top.V", "target/fb/top.sv", "sub/Counter.v", "dist.v", "docs/readme.md", "A.v", ".venv/lib/x.v", "dist/gen.v", "parts/counter.djs", "dist/parts/echo.djs"],
+      "exts": ["djs"],
+      "expected": ["parts/counter.djs"]
+    },
+    {
+      "name": "深度帽：第 9 层进、第 10 层跳（Rust 的 depth 倒数与 TS 的段数判定必须撞在同一格）",
+      "files": ["a/b/c/d/e/f/g/h/i.v", "a/b/c/d/e/f/g/h/i/j.v", "root.v"],
+      "exts": ["v", "sv", "vh"],
+      "expected": ["a/b/c/d/e/f/g/h/i.v", "root.v"]
+    },
+    {
+      "name": "带点的名字≠点开头的目录：目录段 `v.v`/`1.0` 照进，隐藏**文件**照进（跳的只有目录）",
+      "files": ["v.v/lib/alu.sv", ".cache.v", "sub/1.0/x.v"],
+      "exts": ["v", "sv", "vh"],
+      "expected": [".cache.v", "sub/1.0/x.v", "v.v/lib/alu.sv"]
+    }
+  ]
+}

@@ -551,7 +551,7 @@ Calls the workbench revealFileInOS to locate the file/folder (idempotent).
 
 ### `host.agentConfig` — Configure the agent backend
 
-Configure the agent backend
+Configure the agent backend (mock/aider/claude/custom command) — panel and RPC surfaces only; not on mcp (the strongest attack surface outside the trust gate stays closed)
 
 ```json
 {
@@ -576,7 +576,7 @@ Configure the agent backend
 
 ### `host.agentRun` — Run one agent turn
 
-Run one agent turn
+Run one agent turn (host backend spawns a child process, streams NDJSON back); an untrusted workspace is blocked by the trust gate (NOT_APPROVED). Panel and native RPC only; not on mcp
 
 ```json
 {
@@ -600,7 +600,7 @@ Run one agent turn
 
 ### `host.appendOutput` — Write output panel
 
-Write output panel
+webview to output-panel log line (a relay with no side effects)
 
 ```json
 {
@@ -616,7 +616,7 @@ Write output panel
 
 ### `host.copyToSandbox` — Compile graph to sandbox
 
-Compile graph to sandbox
+Compile graph to sandbox .djs on disk (each sub-part bound explicitly, M5)
 
 ```json
 {
@@ -672,7 +672,7 @@ Read host config
 
 ### `host.importLegacyData` — One-time legacy data migration
 
-One-time legacy data migration
+One-time migration of legacy localStorage entries (idempotent because existing files are never overwritten)
 
 ```json
 {
@@ -738,7 +738,7 @@ Jump to source line
 
 ### `host.listDocs` — List project .djs documents
 
-List project .djs documents
+L4 desktop file bridge: list project .djs documents (the home card data source). The listing rule has one owner for both shells in shared/projectScan — skips node_modules/dist/target/dot-directories, depth 9, UTF-8 byte order, list capped at 200, and only the first workspace folder is scanned
 
 ```json
 {
@@ -749,7 +749,7 @@ List project .djs documents
 
 ### `host.listSources` — List project Verilog sources
 
-List project Verilog sources
+L4 desktop file bridge: list project compile-domain sources (.v/.sv/.vh, domain owner = shared/verilogDomain) — the data source for the home Verilog-project card and for the canvas fetching its own source. Same listing owner as listDocs (shared/projectScan: skips node_modules/dist/target/dot-directories, depth 9, byte order, list capped at 200): a generated .v under dist/ is not a source, both shells judge it the same way
 
 ```json
 {
@@ -760,7 +760,7 @@ List project Verilog sources
 
 ### `host.newDoc` — Create and open a .djs document (desktop-shell file bridge)
 
-Create and open a .djs document (desktop-shell file bridge)
+L4 desktop file bridge: create a new .djs in the project root (empty canvas seed, duplicate names auto-suffixed (n)) and open it — the only from-the-project start path in the desktop shell
 
 ```json
 {
@@ -779,7 +779,7 @@ Create and open a .djs document (desktop-shell file bridge)
 
 ### `host.openDoc` — Open a .djs document (desktop-shell file bridge)
 
-Open a .djs document (desktop-shell file bridge)
+L4 desktop file bridge: open a .djs by root-relative path (Rust reads the disk and pushes init, vscode routes to the custom editor command — one semantic in both shells)
 
 ```json
 {
@@ -840,7 +840,7 @@ Publish Problems
 
 ### `host.readSource` — Read a source body (desktop compile path)
 
-Read a source body (desktop compile path)
+L4 desktop file bridge: read one source/part body (the readText interface of the closure engine buildClosure). Range = compile domain plus .djs/.gate parts; escaping = BAD_ARGS, missing = NOT_FOUND, over the 2 MiB cap = TOO_LARGE
 
 ```json
 {
@@ -859,7 +859,7 @@ Read a source body (desktop compile path)
 
 ### `host.saveExportFile` — Host save-as
 
-Host save-as
+Two outcomes branch by caller (R167d): an interactive caller (canvas = a person in front of the screen) gets the native save dialog, cancel = false; a non-interactive caller (mcp/cli = agent) gets no dialog — the name is sanitized, lands in the project root, yields to duplicates with (n), and returns a root-relative name, the same outcome as the desktop shell. The return value is always the landing spot (root-relative inside the project, absolute outside it)
 
 ```json
 {
@@ -887,7 +887,7 @@ Host save-as
 
 ### `host.setDocBindings` — Write one document's binding table
 
-Write one document's binding table
+Writes the binding chain plus name-collision/rename migration; the watcher broadcast makes it take effect immediately with the same authority; return value = the root-relative path of that table (an unnamed document must not write a table = empty string)
 
 ```json
 {
