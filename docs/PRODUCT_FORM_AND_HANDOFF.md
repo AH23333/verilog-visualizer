@@ -219,6 +219,7 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | 32 | ⚠ **`description` 还是两颗家**（R173② 期间现读，本批⛔ 动产品码） | 契约带 `description` 的 45 颗里，能同时读到 registry 散文的 **33 颗逐字相同＝0**；读者分工现读四处：`toolRegistry.ts:171` HITL 审批弹窗＝契约优先、`dispatch.ts:632` rpc 名册＝契约优先、`apiDoc.ts:44` 与 `toolsDomain.ts:775/:880`＝只念 registry。⇒ 同一颗工具在"要不要放行这个 agent"那一格念契约那句短 paraphrase，而对外参考与深档念另一句。第二颗缺陷就在 `toolRegistry.ts:171` 同一行：整条模板串⛔ 过 `t()`（现读 `i18n.en.ts` 里"要求确认后执行"命中＝0），而扩展只有两档 Locale（`'zh-CN' | 'en'`，ja／未知一律折成 en）⇒ 英文宿主在放行／拒绝那一格读到整句中文。 | 定：家＝registry（一处真源）。①弹窗改 `def.description ?? ct.description` 并把整句包进 `t()`（补 EN 键；i18n 差闸⛔ 扫这条模板串＝射程外，要另钉证人）；②删 33 颗非 rpc 工具的契约 `description`（⛔ 读者：删前已现读四处，只有 rpc 那 16 颗读契约）；③新尺：契约带 `description` 的工具⛔ 必在 rpc 面（双向红名）。⛔ 把两份散文改成同文＝留两份家。账本＝任务 #102。 |
 | 33 | ✅ **统一调用层⛔ 一颗"写正文"的工具＝agent 有闸之后主用途无路**（R188 收口时现读发现，同批补完） | 现读 52 颗（补完后 53）：`fs.createFile` 只会建空的、`fs.rename/move/delete/duplicate*/import` 搬的是已有文件、`res.readProjectFile`/`host.readSource` 只读——**没有一颗能把一段正文写进一个已有的 `.v`**。而 `vscode.workspace.fs.writeFile` 在产品里被调用的 10 处全在实现体内部（绑定表、画布文档、模板、导出、迁移），⛔ 任何一颗对外工具。⇒ R188 把原生写面摘掉之后，"让 agent 帮我改 .v" 这条主用途只能靠 `bypassPermissions`（＝绕开四道闸与账）才走得到——那正是这颗洞要堵的形状 | ✅ R190＝新增 `fs.writeTextFile{uri,content,overwrite?}`→`{uri,bytes,created,replacedBytes}`：射程只 Verilog 源码与说明文本（`.djs`/`.verilogviz.json`/`.vv/*` 各有主人⇒拒）、被跳过的目录用 `shared/projectScan.isExcludedDirName` 那颗主人判、工程外拒、**已在盘上不带 `overwrite:true`＝BAD_REQUEST**（⛔ 静默盖掉用户手改）、超 256KB＝`TOO_LARGE`；契约 `requiresApproval:true`，且 `ToolDef` 新那颗 `approvalDetail(args)` 让 HITL 弹窗第一次说出"哪颗文件、多少字节、会不会覆盖"。证人＝自检·R190（六张脸＋盘上逐字＋账上 `approved`）＋台架 M31–M34 各红一颗；拍板册 `MCP_WRITE` 加一颗（现读 19 颗，逐颗等式）。⚠ 桌面壳那一侧⛔ 这颗工具（Rust 侧闸账还没落地＝#78/#163-A），补在那一批里一起做。 |
 | 34 | ✅ **R177 同族还剩几颗**（#109 原登记的三颗里，只有两颗成立——先把登记本身更正） | 逐颗打现场：`mcpBridge.ts:58` 那句裸抛**在 try 里**，当场被折成 `ok:false`＋`code:'BAD_REQUEST'`＋hint 的回包 ⇒ ⛔ 这一族的缺陷；`projectStore.readFile/readConfig` 现读**生产代码零调用点**（只有 `vscodeShell.test.ts` 两格在调），而那一格标题写着"前端 projectConfigStore 靠这颗走默认值"＝把消费点归给一个不存在的消费者。真的两颗＝**`toolRegistry.argUri`**（每一颗带 `uri/path/dir` 实参的工具都要过）与 **`projectStore.sanitizeRel`**（API 面路径规则主人）。改前实测读数：`fs.copyPath {uri:''}` 回的是 `HANDLER_ERROR`＝"你少递了颗路径"被说成"工具内部炸了"。另两处假指针：`对齐 Rust sanitize_path` 与测试名里同一句——那颗函数⛔ 存在（现读 src-tauri grep 零命中），真名 `sanitize_rel`（`protocol.rs:412`）且语义不同（丢段＋fallback）。 | ✅ R187＝两颗都改抛带码带因的 `BAD_ARGS`（三种坏形状各一句：空／绝对或盘符／`..` 穿越），`toolsDomain.relOrBadArgs` 那层"catch 一切→泛话"的包装撤掉（原因只在主人那一处说，两处各写必漂）；`readConfig` 的"没写过绑定表"按 `NOT_FOUND` 说清并指下一步。证人＝自检·R187（三颗工具空调用＋两种坏形状，逐颗钉码／`[API_` 前缀／hint 非空）・"抛出的错误一律折码补号"那一格换了触发点（判据那一维＝traceId 与账上那行照钉）・`vscodeShell` 的路径格从**钉文案**升级成**钉码与原因**・新增一把**禁项尺**（扫 11 颗工具层文件的 `throw new Error(`，三颗带理由豁免）＋台架第 13 把尺 `r187` 与 M35/M36（把守卫的码改回 `HANDLER_ERROR`，两臂各 `r187=red(2)`／`red(1)`）。⚠ 三件顺手照出来的债留在 **#112（R191）**：两壳路径纪律分岔（拒单 vs 丢段改名）、九码表缺"读不了"那一颗（硬贴会撒谎）、`ProjectStore.readFile/readConfig` 是死表面。 |
+| 35 | ✅ **桌面壳收到坏路径＝悄悄改写成另一颗档再报成功**（#112① 的第一半，R192 收） | 现读旧行为：Rust 侧 API 面（`read_source` `:288`／`open_doc` `:323`／绑定表那颗 `doc_table_rel`）走的是**输入框那颗** `sanitize_rel`＝丢 `..` 段＋空名 fallback。于是 `open_doc("../secret/x.djs")` 会去开 `secret/x.djs`，`doc_table_rel("../../etc/passwd.djs")` 把绑定表写进工程里的 `etc/`——**用户从没要求过那一层，而回包说 `ok:true`**＝"报成功而做的不是那颗"那一族（R167f／R182 同族），比"两壳不等"严重。⚠ 更糟的一层：它自家 cargo 测试 `doc_table_points_at_its_own_layer_and_refuses_nameless_docs` 旧版**逐字把改写钉成期望**（`assert_eq!(doc_table_rel("../../etc/passwd.djs"), Some("etc/{META_FILE}"))`，`"/"` 与 `"../../"` 折成 `None`＝替用户决定"那就别写"），**判据在替这个改写背书**（下一批照着测试走＝稳稳把改写留下） | ✅ R192＝新增 `api_rel()`：四种坏形状逐颗拒并点名原因（空／`/` 开头／带盘符／含 `..` 段），接进 `read_source`／`open_doc`／`doc_table_rel`（签名 `Result<Option<String>, String>`）／`write_doc_table`（连同其内部那颗 `sanitize_rel`＝API 面⛔ 再出现第二种规则）／`bindings_chain`／`complete_bindings`。那颗背书改写的断言就地倒过来＝四颗坏形状逐颗 `is_err()` 并钉 `[API_BAD_ARGS]` 前缀（⛔ 删断言，也⛔ 留着再补一句"另一颗才对"）。⚠ 顺带更正我在 #112 里那句"旧测试把改写钉成期望"——它把**两棵**混成一颗说了：另一棵 `escaping_path_is_clamped_back_inside_the_project` 管的是**输入框**那一面（建议名，丢段＋fallback 本来就对），病在名字把射程说宽（读起来像"逃逸一律夹回"）⇒ 改名 `input_box_names_are_disinfected_into_the_project`＋注释写明⛔ 覆盖 API 实参。两处按消费方分开且都不改写：`bindings_chain`（交回 Map，消费者＝画布绑定折叠）拒单时退回工程根折＋留一行 stderr 真话，`complete_bindings` 拒单时直接收手（⛔ 猜一颗"看起来像的文档"再写表）。判据＝**同一张 `shared/pathFixtures.json`（12 案＝5 `ok`＋7 `refuse`）喂两壳**：vitest 打扩展壳 `sanitizeRel`、cargo 打桌面壳 `api_rel`（两颗门槛：case ≥8、refuse ≥5，防尺静默空跑）；台架两把新尺 `pathrust`／`shell`＋两臂 **M37／M38** 各拆自己那一头的 `..` 闸，实读 `pathrust=red(1)`／`shell=red(2)`＝成对判据的两半都响过一次。⚠ 仍未做的那半＝#112 剩下两件（九码表缺"读不了"那一颗、`ProjectStore.readFile/readConfig` 两颗死方法）；`new_doc`／导出／导入／迁移那四路**故意照旧走 `sanitize_rel`**（"给我建一颗能建的档"与"指名操作哪颗档"是两种问题，分工写在 `api_rel` 的注释里）。 |
 
 
 
@@ -982,5 +983,36 @@ R177／R178／R181／R182／R184／R180、#94、§6 真机点验 9 条全数欠�
 **债留在 #112（R191）**：①两壳路径纪律分岔的**后果已量准**——桌面壳的 API 面（`read_source`／`open_doc`，`protocol.rs:288`／`:323`）也走那颗丢段的 `sanitize_rel`，它自家 cargo 测试 `:1033` 就钉着 `"../../etc/passwd.v" → "etc/passwd.v"` ⇒ 同一颗 `a/../../b.v`：扩展壳 `BAD_ARGS` 拒并说清哪一种，桌面壳**悄悄改写成别的路径再报成功**＝"报成功而做的不是那颗"那一族（R167f／R182 同族），比"两壳不等"严重，判据要写成后果。②九码表缺"读不了"那一颗（真 IO 失败贴 `NOT_FOUND` 会说谎，现在被禁项尺带理由豁免着）。③`ProjectStore.readFile/readConfig` 两颗死方法（生产⛔ 调用点，测试拿它当验证 move/copy 后果的工具＝要么接上要么摘，留着就会有人再信那句假注释）。
 
 **下一刀建议顺序（更新）**：#78（R163-A 桌面侧闸账：顺路解决 #112 ①与那颗写正文工具的桌面镜像）→ #112（R191 三件债）→ #102（R179 description 一颗家）→ #110（R189 姿态常驻指示）→ #101（R178）→ #109 之外仍开的 #103／#105／#108／#92／#94；§6 第 10 条要一台装了 claude 的机器（⛔ 由我这边环境判）。
+
+## 8P. R192 会话快照（同夜第十九段，2026-10-22 本地・收尾读数 16:46–17:18）
+
+**入口＝#112① 那句登记**。R187 量准了后果（桌面壳对坏路径**丢段改写再报成功**），本批切它的**第一半**：把"改写"换成"拒"。
+另一半（`fs.writeTextFile` 的桌面镜像、Rust 侧闸与账）故意留给 #78 一起做＝那条一改就要动整条 MCP 通道，⛔ 在这刀里顺手。
+
+做了四件事：
+
+- **`api_rel()` 进桌面壳**（`protocol.rs:435`）：空／`/` 开头／带盘符／含 `..` 段四种坏形状逐颗 `Err([API_BAD_ARGS] …)`，hint 各指下一步。
+  接入 `read_source`／`open_doc`／`doc_table_rel`（签名改 `Result<Option<String>, String>`）／`write_doc_table`／`bindings_chain`／`complete_bindings`。
+  ⚠ 关键取舍：**⛔ 处处都回 Err**——`bindings_chain` 交回的是 Map（消费者＝画布绑定折叠）⇒ 坏形状按"没有这一层"退回工程根折＋一行 stderr 真话；
+  `complete_bindings` 拒单时直接收手。两路共同的底线是"⛔ 换成另一颗档"，而不是"形状必须统一成 Err"。
+- **`write_doc_table` 内部那颗 `sanitize_rel` 摘掉**：它在已通过 `api_rel` 的下游，留着＝同一颗名字在同一函数里被两种规则摸过一遍，
+  下一个读者会以为"改写也还在场"。现在 API 面只剩 `api_rel` 一颗规则主人。
+- **背书改写的断言倒过来**：`doc_table_points_at_its_own_layer_and_refuses_nameless_docs` 旧版逐字 `doc_table_rel("../../etc/passwd.djs") == Some("etc/{META_FILE}")`，
+  还有 `"/"`／`"../../"` 折成 `None`。现在四颗坏形状逐颗 `is_err()` 并钉 `[API_BAD_ARGS]` 前缀。
+- **成对判据落在一张表上**：`shared/pathFixtures.json`（12 案＝5 `ok`＋7 `refuse`）由 vitest 喂扩展壳 `sanitizeRel`、由 cargo 喂桌面壳 `api_rel`，
+  夹具自带两颗门槛（case ≥8／refuse ≥5）防"尺静默空跑"。台架两把新尺 `pathrust`／`shell` 进 M0 正件（第十五、十六把），两臂 M37／M38 各拆自己那一头的闸。
+
+**读数**（批次收尾现读）：`pnpm ext:check` rc=0・全量 **vitest 444/444（20 份档）**・`cargo test --offline` **19 passed / 0 failed**（两次跑：摘掉那颗 `sanitize_rel` 之前与之后各一次）・
+台架 **arms=39 BAD=0**，两臂实读 `M37 pathrust=red(1)`／`M38 shell=red(2)`。⚠ 本轮⛔ 跑 Playwright 全量（75 档）：本批碰的是 Rust 侧与两壳共用的路径规则，
+`gate` 那一把（`r164-desktop-compile-gate`）已在 M0 里绿过一颗，其余档留给批次收尾的统一一轮。
+
+**两颗仪器／账本自坏，都记**：①一次 Edit 的 `old_string` 停在台架某行长注释**中间**，把行首吞掉留下悬挂文字（同一族，规则在册：改整行必取该行全文当锚・改完重读那一行）；
+②我按压缩摘要里的名字往 CHANGELOG 写"旧测试改名 `input_box_names_are_refused_not_rewritten`"——**那颗名字⛔ 存在**，真形是两棵测试被我混成一颗说的（详见 §4#35 第三格）。
+⇒ 教训升半格：**摘要里的名字与引语一样不是证据**，凡写进文档的函数名／测试名都要 grep 一次现场；这次在发布前 grep 到了，账本里同时留下更正。
+
+**下一刀建议顺序（更新，取代 8O 末段那句）**：#78（R163-A 桌面侧闸账，顺路带 `fs.writeTextFile` 的桌面镜像——#112① 剩下的那半在这里）→
+#112 剩两件（九码表缺"读不了"那一颗、`ProjectStore.readFile/readConfig` 两颗死方法）→ #102（R179 description 一颗家）→ #110（R189 姿态常驻指示）→
+#101（R178）→ 仍开的 #103／#105／#108／#92／#94；§6 第 10 条要一台装了 claude 的机器（⛔ 由我这边环境判）。
+
 
 

@@ -7,6 +7,56 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R192：桌面壳收到坏路径不再"丢段改写再报成功"——一张表同时量两壳（2026-10-22）
+
+> 入口是 #112① 那句登记（R187 现读时量准的后果）。这一刀只切它的**第一半**：把桌面壳的"改写"换成"拒"，
+> 并把这条纪律交给同一张 `shared/pathFixtures.json` 喂两壳——因为这颗缺陷的形状正是"两壳各自实现、各自测试、各自都绿"。
+
+### Fixed
+- **桌面壳把坏路径悄悄改写后报成功**：Rust 侧 API 面（`read_source`／`open_doc`／绑定表那颗 `doc_table_rel`）走的是输入框那颗
+  `sanitize_rel`＝**丢掉 `..` 段＋空名 fallback**。现读旧行为：`open_doc("../secret/x.djs")` 会去开 `secret/x.djs`，
+  `doc_table_rel("../../etc/passwd.djs")` 会把绑定表写进工程里的 `etc/`——**用户从没要求过那一层，而回包说 `ok:true`**。
+  写面静默改写比读面更贵（下一颗 watcher 还会把那层当成部件目录）。新增 `api_rel()` 把四种坏形状逐颗拒掉并点名原因
+  （空／`/` 开头／带盘符／含 `..` 段），接进 `read_source`／`open_doc`／`doc_table_rel`（签名改 `Result<Option<String>, String>`）／
+  `write_doc_table`（它内部那颗 `sanitize_rel` 一并摘掉＝API 面⛔ 再出现第二种路径规则）／`bindings_chain`／`complete_bindings`。
+- ⚠ **两棵 Rust 测试各有各的病，本批分开治**（先更正我自己在 #112 里那句"旧测试把改写钉成期望"——它把两棵混成一颗说了）：
+  ①**真替改写背书的那棵**＝`doc_table_points_at_its_own_layer_and_refuses_nameless_docs`，旧版逐字写着
+  `assert_eq!(doc_table_rel("../../etc/passwd.djs"), Some("etc/{META_FILE}"))`，还把 `"/"` 与 `"../../"` 折成 `None`＝替用户决定"那就别写"。
+  就地倒过来：坏形状逐颗 `is_err()` 并钉 `[API_BAD_ARGS]` 前缀（四颗 `../x.djs`／`a/../../b.djs`／`C:/Windows/x.djs`／`/etc/passwd.djs`）。
+  ⛔ 删断言，也⛔ 留着它再补一句"另一颗才是对的"。②**另一棵不是缺陷，是名字把射程说宽了**：
+  `escaping_path_is_clamped_back_inside_the_project` 管的是**输入框那一面**（新建／另存的建议名，丢段＋fallback 本来就对），
+  而那颗名字读起来像"路径逃逸一律夹回工程内"＝下一批会照着它把 API 面也做成改写。改名 `input_box_names_are_disinfected_into_the_project`
+  ＋注释写明这条纪律⛔ 覆盖 API 实参（API 面由那颗夹具判）。
+- **两处"折中"按各自消费方分开处理，且都不改写**：`bindings_chain`（交回 Map，消费者是画布的绑定折叠）拒单时
+  **退回从工程根折**并留一行 stderr 真话；`complete_bindings` 拒单时**直接收手**（⛔ 猜一颗"看起来像的文档"然后写表）。
+  合的口径是"不许换成别的档"，⛔"处处都回 Err"——那两路的返回形状本来就接不住 Err。
+
+### Added
+- `shared/pathFixtures.json`（12 案＝5 颗 `ok` ＋ 7 颗 `refuse`）：同一颗输入打两壳。vitest 那半喂扩展壳
+  `projectStore.sanitizeRel`（`tests/unit/vscodeShell.test.ts`），cargo 那半喂桌面壳 `api_rel`（`api_rel_matches_shared_fixtures`）。
+  ⚠ 形状取舍：`ok` 比**归一后的逐字**，`refuse` 只比**该不该拒＋是不是带码拒**（两壳文案会各自漂，把措辞钉进这张表＝下一批改措辞必陪红）。
+  夹具自带两颗门槛：case 颗数 ≥8、`refuse` 族 ≥5（防"尺静默空跑"）。
+- 台架两把新尺 `pathrust`（cargo 那颗）／`shell`（vitest 整档）＋两臂 **M37／M38**：各把**自己那一头**的 `..` 那道闸拆掉。
+  ⚠ 为什么必须两臂而不是一臂：成对判据最容易骗人的地方＝其中一半根本没接上；两把尺各自响过一次，才叫"同一张表喂两边"。
+
+### 读数（批次收尾现读）
+`pnpm ext:check` rc=0・全量 **vitest 444/444（20 份档**，比上批 +1＝那颗成对判据的扩展壳那半）・
+`cargo test --offline` **19 passed / 0 failed**（+1＝`api_rel_matches_shared_fixtures`）・
+台架 **arms=39 BAD=0**：M0 正件**十五把尺**逐颗 `rc=0`（`pathrust`／`shell` 进正件），两臂实读
+`M37 pathrust=red(1)`／`M38 shell=red(2)`（拆掉 `..` 那道闸时，扩展壳一头连路径格一起响＝两把尺都读到颗数，⛔ 靠 rc≠0 猜）。
+
+### ⚠ 本批一颗仪器自坏（第五次同一形状，照实记）
+一次 Edit 的 `old_string` 停在 `# ⚠ R184 那两格⛔ 再补臂` 这行注释**中间**，把行首吞掉、留下悬挂文字
+（`expect={"shell": "red"}),：它们已经各自行使过一次职权——…`）。当场靠"改完重读那一行"抓到并补回整行。
+规则早已在册（名册／记忆档：改整行必取该行全文当锚），**这一次是我在写台架时又没取全行**＝同一颗第九次之后还会长回来，
+说明这条要靠"重读那一行"这一步兜住，⛔ 靠记性。
+
+补一颗**同一族的另一副脸**（就在给上面那句写账的时候又犯了一次）：我把新章节插在"文件头 ＋ `---` ＋ R187 那颗标题行"之后，
+`old_string` 取到了那颗标题，而 `new_string` 没把它带回来 ⇒ **R187 那颗 `## [未发布] — R187：…` 标题被静默删掉**，
+正文留在原地、读者以为那一段没有主。改完按"重读改动点前后各十行"抓到并补回。
+⇒ 规则补半句：**锚取到下一章节的标题时，那一行必须逐字出现在 `new_string` 里**；写"追加型"改动时删除行必须为 0（记忆档在册，这次是我没照它办）。
+
+---
 ## [未发布 Unreleased] — R187：那颗最宽的漏斗——空路径与坏路径不能再报成"工具内部炸了"（2026-10-22）
 
 > R177 修的是三颗 `create*` 的裸抛；登记时以为"同族还剩三颗"。这一批逐颗打现场之后，先把**登记本身更正**：
