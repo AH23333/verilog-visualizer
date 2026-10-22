@@ -215,6 +215,11 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | 29 | ✅ **契约那句 `description` 没有读者＝R171b 已接上**（R171 本批现读，顺带推翻 R170 自己写的一句陈述） | 三处渲染点（`toolsDomain.ts:775` 的 `sys.listTools`、`:880` 的 `describeTool` card、`apiDoc.ts:44`）**一律读 registry 那颗** `tool.description`，而 `registerRpcTools` 写的是 `description: meta.title`＝把**标题当说明**交出去。契约里的 `description` 只在审批文案里出现（`toolRegistry.ts:171`），而 `perm:read`/`sideEffects:none` 的工具永不进审批 ⇒ R166/R170 往契约里写的"两条下落""回值形状"那些话**一句都没到过 agent 或文档面前**。行为级证据两颗：只改契约 description ⇒ `pnpm api:doc` 报**零漂移**、`API_REFERENCE.md` 一字未动；把 registry 那颗接到契约 ⇒ 同一把闸当场漂移并重生 **12 行**（12 进 12 出） | ✅ 修＝`registerRpcTools` 登记时取契约那颗（`loadApiContract().tools[host.<method>]?.description || meta.title`），一处修三张脸同时拿到（`sys.listTools`／`sys.describeTool`／`apiDoc`）；随包补 `i18n.en.ts` 12 条英文（完备性闸 first-run 就红，⛔ 放宽）。证人＝`extensionHost.test.ts` 新增那格（与契约档逐颗相等＋⛔ 等于标题＋颗数门槛），台架 M8＝把它退回标题当场红。⚠ **同时更正 R170 账本里那句"这颗描述经 `sys.describeTool` 直达 agent，是它唯一的说明书"**——当时⛔ 成立，是我把"契约里有这句"误写成"agent 读得到"；教训入册：**写"谁读得到"要指到那一行取值代码**（`t(tool.description)` 与 `ct.description` 是两颗不同的东西） |
 | 30 | ✅ **#17 的登记⛔ 成立＝桌面壳其实⛔ 走死路**（R172 期间顺手现读，2026-10-22） | #17 当初的现读方法是 grep `src/` 里的 `写全绑定配置` 与 `PartBindingDialog` 两颗**名字**，两颗都零命中 ⇒ 登记成"桌面壳⛔ 那两块板，用户只能手编 `.verilogviz.json`"。按源码重读：录入弹窗在共用那份 webview 里就叫 `SandboxFileBindingDialog.tsx`（组件名与 grep 的那颗差一个字），工具条那颗按钮在 `SandboxToolbar.tsx:142-145` 且注释明写"doc 模式也显示"，确认后走 `DocApp.tsx:87` 的 `host.setDocBindings` ⇒ Rust 那条写面 R167b 已接；闸门 `tests/r60-part-binding-gate.cjs` 量过这条锚点。⇒ **一句"某壳没这个入口"要先按消费者的名字而不是控件的名字找**（同一族＝"数调用点次数⛔ 等于数主人"） | 剩下的那一小颗才是真的：编译引擎 `shared/compileClosure.ts:105` 那句 `[BINDING_MISSING]…右键「写全绑定配置」或用「部件绑定」弹窗录制` 是**两壳同一句**，而"右键『写全绑定配置』"只有 VS Code 有（现读 `写全绑定` 在 `src/` 仅 `i18n/en.ts` 一条译文）⇒ 桌面用户照前半句找会找不到。修法＝那句改成两壳都成立的样子（R173 第一刀，⛔ 为它再写一颗 shell 参数） |
 
+| 31 | ⚠ **工程 `.vv/api.json` 里⛔ 认识的字段的运行期姿态＝一声不响**（R175 期间顺手现读；编辑器那一半本批已收，这颗⛔ 修） | `extension/src/apiSurface.ts:89-99` 合并工程覆盖时只读 `surfaces/requiresApproval/timeoutMs/maxConcurrent` 四颗；写第五颗（`"surface"` 少个 s、`"timeouts"`、或干脆照 §9.1 那句过期示例写 `ioSchema`/`uiCommand`）⇒ 既不报错也不告警，条目按默认账原样留下。用户以为"我把这颗裁到只剩 mcp 面了"，实际⛔ 裁过。**这颗比 §4#29 更阴**：那份至少是散文没读者，这份是**一道自设的闸以为自己生效了**。而 `docs/CONFIG_PROTOCOL.md:281-297` 的示例正是这么教的（`ioSchema`/`uiCommand`/`headless` 三颗字段在代码里⛔ 存在，示例里那些 id `circuit.open`/`bindings.writeAll` 也⛔ 在册） | 下一刀＝R176（两颗一起做）：①运行期对未知字段**当场告警**（姿态照 `apiGrants.ts:11` 那句"紧告警宽运行"，⛔ 整份拒绝），经 `sys.selfCheck.override` 到调用方；②§9.1 那份示例整段按现读 52 颗 id 与真字段重写，`ioSchema` 那颗设计槽已 `✅` 被 `returns` 取代（登记在册）。先做②再做①⛔ 有意为之：文档是很多人唯一读的那份，它教错比代码漏警更早伤人。 |
+| 32 | ⚠ **`description` 还是两颗家**（R173② 期间现读，本批⛔ 动产品码） | 契约带 `description` 的 45 颗里，能同时读到 registry 散文的 **33 颗逐字相同＝0**；读者分工现读四处：`toolRegistry.ts:171` HITL 审批弹窗＝契约优先、`dispatch.ts:632` rpc 名册＝契约优先、`apiDoc.ts:44` 与 `toolsDomain.ts:775/:880`＝只念 registry。⇒ 同一颗工具在"要不要放行这个 agent"那一格念契约那句短 paraphrase，而对外参考与深档念另一句。第二颗缺陷就在 `toolRegistry.ts:171` 同一行：整条模板串⛔ 过 `t()`（现读 `i18n.en.ts` 里"要求确认后执行"命中＝0），而扩展只有两档 Locale（`'zh-CN' | 'en'`，ja／未知一律折成 en）⇒ 英文宿主在放行／拒绝那一格读到整句中文。 | 定：家＝registry（一处真源）。①弹窗改 `def.description ?? ct.description` 并把整句包进 `t()`（补 EN 键；i18n 差闸⛔ 扫这条模板串＝射程外，要另钉证人）；②删 33 颗非 rpc 工具的契约 `description`（⛔ 读者：删前已现读四处，只有 rpc 那 16 颗读契约）；③新尺：契约带 `description` 的工具⛔ 必在 rpc 面（双向红名）。⛔ 把两份散文改成同文＝留两份家。账本＝任务 #102。 |
+
+
+
 ---
 
 ## 5. 如何启动 / 验收
@@ -842,5 +847,49 @@ M18 `sys.listTools` 行里丢 `returns`⇒red(1)。全部 restore-sha 相符（�
 
 **仍未闭**：R179（`description` 两颗家＋HITL 弹窗整句硬中文）、R175（两颗 schema 与真账漂移，grants 那颗有安全后果）、
 R177／R178／R181／R182／R184／R180、#94、§6 真机点验 9 条全数欠肉眼。
+
+---
+
+## 8L. R175＋R181 会话快照（同夜第十五段，2026-10-22 05:51–05:05 UTC）：两颗管授权的 schema 说反话，一场打字错误能废掉整道闸
+
+**这批的入口是 §8k 那句"另一半天"**：R173② 补 `returns` 时我撞见 `vv-api.schema.json` 自己两份名单不一致（`description` 在词表里而⛔ 在 `properties` 里）——
+顺着摸下去才发现两颗 schema 都带着**同一份过期工具词表**，而其中一颗管的正是授权。
+
+- **抓到的最重的一格（安全后果，⛔ 视觉瑕疵）**：`extension/package.json` 的 jsonValidation 把
+  `**/.vv/api.grants.json` 交给 `vv-grants.schema.json` 验，而那颗白名单条目的 id pattern 是过期五域 ⇒
+  用户给 agent 档案写 `"builder": ["fs.rename","sys.ping"]` 逐颗吃红波浪线；而这颗文件的语义是**"文件缺席＝不自设这道闸"**
+  （头注与 description 逐字）。于是编辑器把合法授权说成非法，而最省事的两条出路都是把闸拆掉：
+  删掉整份 grants（fail-open，agent 拿到契约给它开的全部端点）或照词表改成永不命中的名字（白名单形同虚设）。
+  **两条出路都是那行过期 pattern 替用户做的决定。**
+- **schema 拆成两颗**（R175 的正解）：`vv-api.schema.json` 只描述产品全账（每条目必填四颗，八域词表，补 `description`/`returns`）；
+  新档 `vv-api-overlay.schema.json` 描述工程 `.vv/api.json`（⛔ 必填、条目只许 `surfaces/requiresApproval/timeoutMs/maxConcurrent` 四颗、
+  `additionalProperties:false`、并用 `not/anyOf` 把"工程⛔ 许改固有属性"写成**编辑器期的红线**＝与运行期 `INTRINSIC` 那句整份拒绝同一句话）；
+  `jsonValidation` 的 `.vv/api.json` 改指 overlay 那颗。
+- **R181**：`apiGrants.loadProjectGrants` 以前⛔ 问"白名单里这颗名字契约认不认得"，也不问 subject 像不像任何端点身份
+  ⇒ `fs.renames`／裸写 `mcp` 都是静默收下（用户以为给了，实际一条没给）。现改成逐颗点名进 `notes`，
+  走 `grantsSnapshot()→sys.selfCheck.grants.notes→findings→verdict:'attention'` 那条既有通道（⛔ 新通道）。
+  姿态照那颗文件头注的"紧告警宽运行"：告警而⛔ 因档案里有死条目就整颗失效。
+- **新证人 `tests/unit/contractSchemas.test.ts`（8 格）**：三颗 schema 的 id 词表 ↔ 契约真前缀四向相等（＋"⛔ 有单数 `circuit`"那颗反件）、
+  defaults 那颗自己两份名单相等＋契约真字段⊆声明（反向按现读把 `maxConcurrent`/`timeoutMs` 两颗"声明了而现在没人用"钉成 allowlist）、
+  overlay 的许可集∩禁项集==∅ 且那颗禁项清单与 `apiSurface.ts` 的 `INTRINSIC` **逐颗相等**、
+  五格合法形状⛔ 被编辑器判非法／五格非法形状每格都该有一颗理由、`jsonValidation` 三颗挂载逐颗指对。
+  ⚠ 射程：本机⛔ ajv（现读 node_modules 里没有），这颗尺做的是**按解析出来的词表对账**，它证"这几份说明书⛔ 互相说反话"，⛔ 证"任何档都验得住"。
+- **本段三颗仪器课（我自己的）**：① 新写的 overlay schema 第一版把 `tools` 设成必填——那正是我要修的病（只关总开关的合法档会被判非法），
+  自查时发现；② 三格断言红得⛔ 像产品问题，全是我的期望写错：对象字面量里**同名键写两遍**＝后一颗静默吃掉前一颗（`toEqual` 少一个对照件，永远红）、
+  `Object.keys(数组)` 交回下标而非元素、固有属性那三格**同时**吃两道门（两份理由）；③ 一处 Edit 把 `---`＋`## 5. 如何启动 / 验收` 那颗标题吞了
+  （累计第八次），这次是当场用"比 HEAD↔WORK 的 `^#{2,3}` 标题颗数＋差集＋numstat 删除列＝0"救回的——**这条已经有尺了**。
+
+**读数**：`pnpm ext:check` rc=0・全量 **vitest 424 passed (424)／20 份档**（424＝上一段 415＋新档 8 格＋授权臂⑤b 1 格）・
+`cargo test` 上一跑 18/0（这批⛔ 碰 Rust）・新档 `contractSchemas.test.ts` 自身 8/8。
+台架 23 臂（M0～M22，新增 M19～M22 四臂专打这一族）＝**BAD=1，而那唯一一颗红是 M0 正件里 Playwright 那把自己炸了**：
+正本 `.tmpbuild/r171-bench/M0-gate.log` 写 `Execution context was destroyed, most likely because of a navigation`，
+汇总行 `PASS 13 / FAIL 1`——13＋1＝14 ⛔ 等于这颗闸实际有的 15 格，即**三格在崩溃里静默消失**（与名册 466「恒不执行的臂＝静默全绿」同族的另一副脸：崩掉的臂不响亮）。
+当场复称 `node tests/r164-desktop-compile-gate.cjs` → **PASS 15 / FAIL 0** ⇒ 判为 runner flake（任务 #82/#80 那一族），⛔ 拿它当产品红，也⛔ 把它抹平：
+欠的两件已登记成新账（任务 #108）＝①闸门汇总要打印"应有几格"，让"少报了格数"本身成为一颗红；②崩溃路径⛔ 让未跑的格数静默通过。
+其余读数：`pnpm ext:check` rc=0・全量 **vitest 424 passed (424)／20 份档**（424＝上一段 415＋新档 8 格＋授权臂⑤b 1 格）・
+`cargo test` 上一跑 18/0（这批⛔ 碰 Rust）・新档 `contractSchemas.test.ts` 自身 8/8。
+
+**仍未闭**：R176（§4#31：未知字段的运行期告警＋§9.1 那份过期示例）、R179（§4#32）、R177／R178／R180／R182／R184、
+#77（agent 那一路绕闸，安全优先下一条）、#92（`app:vscode` 机器专属路径）、#94、§6 真机点验 9 条。
 
 

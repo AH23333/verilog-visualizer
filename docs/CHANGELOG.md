@@ -7,6 +7,40 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R175＋R181：两颗管授权的 schema 在说反话，一场打字错误能废掉整道闸（2026-10-22）
+
+> 入口是 §8k 那句"另一半天"：补 `returns` 时撞见 `vv-api.schema.json` 自己两份名单不一致（`description` 在字段词表里而⛔ 在 `properties` 里），
+> 顺下去发现两颗 schema 带着**同一份过期工具词表**，而其中一颗管的正是授权。
+
+### Fixed
+- **`vv-grants.schema.json` 的白名单 id 词表：过期五域 → 现读八域**。这颗文件由 `contributes.jsonValidation` 挂在
+  `**/.vv/api.grants.json` 上＝编辑器里那句红线就是产品对用户说的话；旧词表把 `fs.rename`／`sys.ping` 这类**合法授权**逐颗判非法，
+  而该文件的语义是「文件缺席＝不自设这道闸」⇒ 最省事的两条出路都是把闸拆掉（删掉整份 grants＝fail-open，
+  或照词表改成永不命中的名字＝白名单形同虚设）。⚠ 这⛔ 是视觉瑕疵：那行过期 pattern 替用户做了安全决定。
+- **`.vv/api.json` 的 jsonValidation 指错档**（R175）：产品全账那颗 schema 把 `tools` 每条目要求写全四颗必填字段，
+  而工程覆盖档的合法形就是只写 `surfaces`（或只写 `surfacesGlobal`）⇒ 合法配置被说成残缺。
+- **闸③授权档案里的野名字与错拼 subject 不再静默收下**（R181）：`fs.renames` 这种打错的名字**永不命中**，
+  操作者却以为那位 agent 拿到了它；裸写 `mcp`（缺 `:<serverId>`）同样静默不生效。现逐颗点名进 `notes`，
+  走既有通道 `grantsSnapshot → sys.selfCheck.grants.notes → findings → verdict:'attention'`。
+  姿态照那颗文件头注的「紧告警宽运行」：告警，但⛔ 因档案里有死条目就让整颗闸失效或砖死界面。
+
+### Added
+- `extension/schemas/vv-api-overlay.schema.json`＝工程收窄档那颗：⛔ 必填、条目只许运行期真合并的四颗
+  （`surfaces`/`requiresApproval`/`timeoutMs`/`maxConcurrent`）、`additionalProperties:false` 让拼错的字段（`surface` 少个 s）在编辑器里就红、
+  `not/anyOf` 把「工程⛔ 许改固有属性」写成编辑器期红线＝与运行期 `INTRINSIC` 那句整份拒绝**同一句话**。
+- `tests/unit/contractSchemas.test.ts`（8 格）：三颗 schema 的 id 词表 ↔ 契约真前缀**四向相等**（＋"⛔ 有单数 `circuit`"那颗反件）、
+  defaults 那颗自己两份名单相等＋契约真字段 ⊆ 声明（反向把现读 `maxConcurrent`/`timeoutMs` 两颗"声明了而现在没人用"钉成 allowlist）、
+  overlay 的许可集 ∩ 禁项集 == ∅ 且禁项清单与 `apiSurface.ts` 的 `INTRINSIC` 逐颗相等、五格合法形状⛔ 被判非法／五格非法形状每格都该有理由、
+  `jsonValidation` 三颗挂载逐颗指对。⚠ 射程写死在档头：本机⛔ ajv（现读 node_modules 没有），这颗尺做的是**按解析出来的词表对账**——
+  它证"这几份说明书⛔ 互相说反话"，⛔ 证"任何档都验得住"。
+
+### 读数与一颗台架事故
+`pnpm ext:check` rc=0・全量 **vitest 424/424（20 份档）**・台架 23 臂 **BAD=1**——那唯一一颗红是 **M0 正件里 Playwright 那把自己炸了**
+（正本写 `Execution context was destroyed`，汇总 `PASS 13 / FAIL 1` 而这颗闸实际有 15 格 ⇒ 三格在崩溃里静默消失）；
+当场复称 `node tests/r164-desktop-compile-gate.cjs` → **PASS 15 / FAIL 0** ⇒ 判为 runner flake（任务 #82/#80 那一族），
+⛔ 拿它当产品红，也⛔ 抹平：崩掉的臂不响亮这件事本身登记成新账（任务 #108）。读数详情见 `PRODUCT_FORM_AND_HANDOFF.md` §8L。
+
+---
 ## [未发布 Unreleased] — R173②：契约第一次说出"这颗交回什么"，而且有人拿真回包对着它比（2026-10-22）
 
 > §4#21 那一刀（R166 撞上、R171b 半途推过）。此前 `ToolDef` 只有入参 schema，契约 52 颗里⛔ 一颗 `returns`：
