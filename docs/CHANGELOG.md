@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R163-B（#78 第二刀，时序接 R163-A）：桌面壳的 MCP 桥活了——claude 在桌面壳经真命名管道看着工程（只读注册表，写面等 HITL）（2026-10-22）
+
+- **mcpserver.rs（新）**：手写 SHA-1 管名（与 mcpBridge/mcp-server.cjs 三处逐字同算法，node 现算期望值对账钉）；注册表 v1＝只读三颗（sys.listTools/sys.readAudit/bindings.get——id 与扩展壳同名同义，⛔ 假同名片）；handle_line 纯函数四路（协议错带 hint、未知带 NOT_REGISTERED 码壳、每枪上账 subject=agent/channel=mcp、traceId 回包）；ensure 幂等起桥（agentRun 臂接线——agent 不用＝零监听面）；双开探活让位。
+- **服务层＝手写 kernel32 FFI byte 流**：两个探针实锤改设计——std named_pipe 本工具链不存在（探针：解析失败，"1.70 稳定"是错的口头记忆）；PIPE_READMODE_MESSAGE 在 duplex 当场 87（逐位探针），而扩展壳是 Node net＝本就 byte——消息模式从一开始就是错形状。分帧归应用层（换行切行，流弹掐线与 mcpBridge 同形）。
+- **双缓冲交接**（ensure 臂首跑抓出 231 竞态）：预建下一实例再交连接——管上任何时刻有等待者，mcp-server.cjs 一连接一枪背靠背⛔ 撞空窗。
+- **posture_line 三句重写**：旧"连不上 37 颗"作废，新话现读 registry_len()（颗数⛔ 写死在文案里）；桥在场真话＋写面两路都关着的实话一起上屏。
+- **新证人**：tauriMirror 第六把尺（注册表 ⊆ 契约 mcp 面＋**零写面钉**＋byte 流形防复活＋身份两颗接线）＋cargo 七臂（含真管往返与 ensure 活桥整链）。
+- 读数：vitest 449/448→449・cargo 32/32・ext:check/主 tsc/build 全绿・**Playwright 75 档 74 GREEN＋1 环境抖动（r135-part-search 单复跑 8/0 定性）**。§4#14 改口"桥已活·欠半颗写面＋真机"。
+
+---
+
 ## [未发布 Unreleased] — R163-A（#78 第一刀，时序在 R192 后·编号沿用原计划）：桌面壳装上"闸与账"——缺实参当场拒、每笔调用进账、写正文两壳共用一颗实体（2026-10-22）
 
 - **必填闸**：桌面壳 `check_required` 吃 `shared/apiRequired.json`（`include_str!` 编译期进 Rust）；TS 侧真相仍＝`RPC_SCHEMAS[].required`，漂移闸①-b 逐颗对账＋名册颗数钉（17）。

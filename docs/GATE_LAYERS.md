@@ -602,6 +602,7 @@ mcp caller 真打一颗 `fs.writeTextFile`，然后按 `uri` 把内存盘的字�
 - 四臂 M31–M34＝四道关卡各关掉一次（HITL 不听契约／射程闸关掉／overwrite 守卫关掉／`approvalDetail` 摘掉），每臂 `write=red(1)`；M0 正件十二把尺逐颗 `rc=0`。
 - **两颗锁各自抓到过我自己一次**：`contractReturns` ③ 的"既没测也没登记＝掉出射程"在新工具落地当场红（⇒ 排除名单必须带理由）；`vscodeShell` 的 `MCP_WRITE` 逐颗等式在加工具当场红（⇒ 那份拍板册是"写面放开到哪一颗了"的唯一事实源）。
 - ⚠ 射程：这一档量的是**扩展壳**。桌面壳此刻⛔ 这颗工具（Rust 侧闸账未落地＝#78），那一批落地时要在这儿补一行"两壳写面同册"的对账，⛔ 让桌面那颗绕过 `MCP_WRITE` 那份等式。
+- **R163-B 现状（2026-10-22）**：桌面桥注册表 v1＝**只读三颗**（sys.listTools/sys.readAudit/bindings.get），写面颗数＝0——"两壳写面同册"对账当下是空真（桌面⛔ 写面可绕）。tauriMirror 第六把尺钉死零写面：桥注册表冒出 sideEffects≠none 或 requiresApproval:true＝当场红。**翻这条钉的唯一正当路径**＝HITL 上屏确认那刀（桌面弹窗原语＋MCP_WRITE 等式连同桌面颗一起对账），⛔ 顺手放宽。
 
 ### ⑤-补21 R187：一把"禁裸抛"的静态尺进第⑤层（443 全绿・台架 37 臂 BAD=0・十三把尺）
 
