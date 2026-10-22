@@ -290,7 +290,7 @@ fn read_source(state: &State<AppState>, args: Value) -> Result<Value, String> {
     if raw.is_empty() {
         return Err(errf("BAD_ARGS", "readSource 缺 path"));
     }
-    let rel = sanitize_rel(raw, "");
+    let rel = api_rel(raw)?;
     if !is_bridge_readable(&rel) {
         return Err(errf(
             "BAD_ARGS",
@@ -325,7 +325,7 @@ fn open_doc(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Val
     if raw.is_empty() {
         return Err(errf("BAD_ARGS", "openDoc 缺 path"));
     }
-    let rel = sanitize_rel(raw, "");
+    let rel = api_rel(raw)?;
     let path = project_root(state).join(&rel);
     if !path.is_file() {
         return Err(errf("NOT_FOUND", format!("文档不存在: {rel}")));
@@ -424,20 +424,44 @@ fn sanitize_rel(raw: &str, fallback: &str) -> String {
     }
 }
 
+/// **API 面实参**的路径判据（R192・#112① 的那半刀）：与扩展壳 `projectStore.sanitizeRel` **同一条规则**，
+/// 由 `shared/pathFixtures.json` 同一张表两壳各跑一遍钉住（成对判据——这颗缺陷的形状就是"两壳各自实现、各自测试、各自都绿"）。
+///
+/// 与 `sanitize_rel` 的分工是**故意的**，别合并：
+///  - `sanitize_rel`＝输入框里那颗**建议名**（新建／导入／另存），丢段＋`fallback`＋`unique_name` 是对的——用户要的是"给我建一颗能建的档"；
+///  - `api_rel`＝调用方指名要**读／写／开哪一颗**（`path`／`docName`／`doc`）。这里丢段＝拿一颗他没要求过的档去操作还回 `ok:true`
+///    （现读旧行为：`open_doc("../secret/x.djs")` 会去开 `secret/x.djs`；`doc_table_rel("../../etc/passwd.djs")`
+///    会把绑定表写进工程里的 `etc/`——那颗旧 cargo 测试还把这个改写钉成了期望，本批把它倒过来）。
+pub fn api_rel(raw: &str) -> Result<String, String> {
+    let rel = raw.replace('\\', "/");
+    if rel.is_empty() {
+        return Err(errf("BAD_ARGS", "路径实参为空（这颗工具要一颗档名）；合法名字问 res.listProject／res.listSandbox 那一族"));
+    }
+    if rel.starts_with('/') || (rel.len() > 1 && rel.as_bytes()[1] == b':' && (rel.as_bytes()[0] as char).is_ascii_alphabetic()) {
+        return Err(errf("BAD_ARGS", format!("路径实参是绝对路径或带盘符：{rel}；按工程根相对给（如 top.v、tb/counter.v）")));
+    }
+    if rel.split('/').any(|s| s == "..") {
+        return Err(errf("BAD_ARGS", format!("路径实参含 `..` 穿越段：{rel}；去掉 `..` 从工程根写完整相对路径（两壳同规则，桌面壳⛔ 悄悄改写）")));
+    }
+    Ok(rel)
+}
+
 /// 一颗文档名 → 它那张绑定表的**根相对路径**（纯函数，`cargo test` ⛔ 起窗直接打）。
-/// `None`＝无名文档（新建未保存的档）：⛔ 写表。上一版这里是真事故——`root.join("")` 之后
+/// `Ok(None)`＝无名文档（新建未保存的档）：⛔ 写表。上一版这里是真事故——`root.join("")` 之后
 /// `.parent()` 折到工程根的**上一层**，于是桌面壳在用户的仓库外面造了一份绑定表。
 /// 扩展壳同一条裁量在 `sandboxFiles.setDocBindings` 首行（回 `''`）。
-fn doc_table_rel(doc_name: &str) -> Option<String> {
-    let rel = sanitize_rel(doc_name, "");
-    if rel.is_empty() {
-        return None;
+/// R192：坏形状现在**回 Err**（旧版走 `sanitize_rel` 把 `../../etc/passwd.djs` 改写成 `etc/…`，
+/// 等于把绑定表写进用户从没点过的那一层——写面静默改写比读面更贵，那颗旧测试本批一起倒过来）。
+fn doc_table_rel(doc_name: &str) -> Result<Option<String>, String> {
+    if doc_name.trim().is_empty() {
+        return Ok(None);
     }
+    let rel = api_rel(doc_name)?;
     let dir = match rel.rfind('/') {
         Some(i) => &rel[..i],
         None => "",
     };
-    Some(if dir.is_empty() { META_FILE.to_string() } else { format!("{dir}/{META_FILE}") })
+    Ok(Some(if dir.is_empty() { META_FILE.to_string() } else { format!("{dir}/{META_FILE}") }))
 }
 
 /* ── 绑定表判据（R167b）：`shared/bindingsLayer.ts` 的 Rust 镜像 ─────────────────────────
@@ -771,8 +795,15 @@ fn bindings_chain(state: &State<AppState>, doc: &str) -> serde_json::Map<String,
     let start_dir = if doc.is_empty() {
         root.clone()
     } else {
-        let p = root.join(sanitize_rel(doc, ""));
-        p.parent().map(|p| p.to_path_buf()).unwrap_or(root.clone())
+        // R192：读面⛔ 拒成 Err（这颗交回的是 Map，调用方是画布的绑定折叠），但**照旧不许改写**：
+        // 坏形状就当"没有这一层"，退回从工程根折，并留一行真话在 stderr——静默换成别的档才是事故。
+        match api_rel(doc) {
+            Ok(rel) => root.join(rel).parent().map(|p| p.to_path_buf()).unwrap_or(root.clone()),
+            Err(e) => {
+                eprintln!("[vv-host] bindings_chain ⛔ 改写路径，按工程根折叠：{e}");
+                root.clone()
+            }
+        }
     };
 
     // 收集 start_dir → root（含）的目录链
@@ -843,10 +874,11 @@ fn complete_plan(doc_rel: &str, hits: &[Value], recorded: &dyn Fn(&str, &str) ->
 /// 把 bindings 落进**那颗文档所在目录**的表（v0.4 判据＝只覆写本文档条目），回表名；写完广播 `bindingsChanged`。
 /// 一颗主人：画布「部件绑定」对话框（`setDocBindings`）与提示条「写全配置」（`completeBindings`）都走这里。
 fn write_doc_table(app: &AppHandle, state: &State<AppState>, doc_name: &str, incoming: &serde_json::Map<String, Value>) -> Result<String, String> {
-    let Some(table_rel) = doc_table_rel(doc_name) else {
+    let Some(table_rel) = doc_table_rel(doc_name)? else {
         return Ok(String::new());         // 无名文档没资格写表（一颗字节不动，见 `doc_table_rel`）
     };
-    let doc_rel = sanitize_rel(doc_name, "");
+    // API 面⛔ 再走 `sanitize_rel`（那颗会把坏名改成别的档）；上面 `doc_table_rel` 已用 `api_rel` 拒过同一颗名字。
+    let doc_rel = api_rel(doc_name)?;
     let binding_path = project_root(state).join(&table_rel);
     let mut obj = read_json(&binding_path).unwrap_or(json!({}));
     if !obj.is_object() {
@@ -877,8 +909,16 @@ fn set_doc_bindings(app: &AppHandle, state: &State<AppState>, args: Value) -> Re
 /// 并广播 `bindingsChanged`（与 `broadcastBindingsChanged()` 同一颗）。
 /// 一条命中都不剩（全已录入）⇒ ⛔ 建表、⛔ 动盘（扩展壳同样不落 `setBindingInDir`），但两句回执照发＝条自灭。
 fn complete_bindings(app: &AppHandle, state: &State<AppState>, msg: &Value) {
-    let arg_doc = sanitize_rel(msg.get("docName").and_then(|v| v.as_str()).unwrap_or(""), "");
-    let doc_rel = if arg_doc.is_empty() { current_doc(state).unwrap_or_default() } else { arg_doc };
+    let raw_doc = msg.get("docName").and_then(|v| v.as_str()).unwrap_or("");
+    // R192：坏形状⛔ 再改写成"另一颗看起来像的文档"然后写表——那颗表会落在用户没点过的层里。
+    let doc_rel = if raw_doc.trim().is_empty() {
+        current_doc(state).unwrap_or_default()
+    } else {
+        match api_rel(raw_doc) {
+            Ok(rel) => rel,
+            Err(e) => { eprintln!("[vv-host] completeBindings 拒单（⛔ 猜一颗别的文档）：{e}"); return; }
+        }
+    };
     if doc_rel.is_empty() {
         eprintln!("[vv-host] doc completeBindings 到来时⛔ 打开的文档（没有画布就没人能交 hits）");
         return;
@@ -1028,11 +1068,39 @@ mod envelope_tests {
         assert_eq!(ext_of(".env"), "env");
     }
 
+    /// **输入框那一面**（新建／导入／另存的建议名）：丢段＋fallback 是对的，用户要的是"给我建一颗能建的档"。
+    /// ⚠ 这一格⛔ 再被读成"API 实参也这样"——那是 #112① 的旧形状；API 面的规则由下面那颗夹具判（`api_rel`）。
     #[test]
-    fn escaping_path_is_clamped_back_inside_the_project() {
+    fn input_box_names_are_disinfected_into_the_project() {
         assert_eq!(sanitize_rel("../../etc/passwd.v", ""), "etc/passwd.v");
         assert_eq!(sanitize_rel("..\\a\\b.v", ""), "a/b.v");
         assert_eq!(sanitize_rel("/", ""), "");
+    }
+
+    /// R192・两壳**同一条**路径纪律的成对判据：同一张 `shared/pathFixtures.json`，
+    /// vitest 那侧喂扩展壳 `projectStore.sanitizeRel`，这颗喂桌面壳 `api_rel`。
+    /// 为什么必须同一张表：这颗缺陷的形状就是"两壳各自实现、各自测自己的、两边都绿"（§4#19/#23 同族）。
+    #[test]
+    fn api_rel_matches_shared_fixtures() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/pathFixtures.json");
+        let raw = fs::read_to_string(&path).unwrap_or_else(|e| panic!("夹具读不到：{}（{e}）", path.display()));
+        let fx: Value = serde_json::from_str(&raw).expect("pathFixtures.json ⛔ 是合法 json");
+        let cases = fx.get("cases").and_then(|v| v.as_array()).expect("夹具缺 cases 族");
+        assert!(cases.len() >= 8, "夹具只有 {} 颗 case（尺静默空跑）" , cases.len());
+        let mut refused = 0;
+        for c in cases {
+            let i = c.get("in").and_then(|v| v.as_str()).expect("case ⛔ in");
+            match c.get("ok").and_then(|v| v.as_str()) {
+                Some(want) => assert_eq!(api_rel(i).as_deref(), Ok(want), "合法形状 {i:?} 被改成了别的：{:?}", api_rel(i)),
+                None => {
+                    assert!(c.get("refuse").is_some(), "case {i:?} 既没写 ok 也没写 refuse＝夹具自己坏了");
+                    refused += 1;
+                    let e = api_rel(i).unwrap_err();
+                    assert!(e.starts_with("[API_BAD_ARGS]"), "坏形状 {i:?} 交回的不是带码拒单：{e}");
+                }
+            }
+        }
+        assert!(refused >= 5, "夹具里 refuse 族只有 {refused} 颗＝坏形状覆盖面不够");
     }
 
     #[test]
@@ -1086,15 +1154,19 @@ mod envelope_tests {
     fn doc_table_points_at_its_own_layer_and_refuses_nameless_docs() {
         // 期望值全部由 `META_FILE` 拼出来（⛔ 在本档正文再打一遍字面量：
         // 下面那颗"唯一主人"尺会把它们数进去——本批第一跑就是这么红的）
-        assert_eq!(doc_table_rel("top.djs").as_deref(), Some(META_FILE));
-        assert_eq!(doc_table_rel("sub/top.djs"), Some(format!("sub/{META_FILE}")));
-        assert_eq!(doc_table_rel("a/b/c/top.v"), Some(format!("a/b/c/{META_FILE}")));
-        // 无名/纯斜杠/整条被消毒空的 ⇒ None（调用方据此一颗字节不动；旧形状在这里写父目录）
-        assert_eq!(doc_table_rel(""), None);
-        assert_eq!(doc_table_rel("/"), None);
-        assert_eq!(doc_table_rel("../../"), None);
-        // 越界交回⛔ 越界：`..` 段被 sanitize_rel 摘掉，表名仍锁在工程内
-        assert_eq!(doc_table_rel("../../etc/passwd.djs"), Some(format!("etc/{META_FILE}")));
+        assert_eq!(doc_table_rel("top.djs").unwrap().as_deref(), Some(META_FILE));
+        assert_eq!(doc_table_rel("sub/top.djs").unwrap(), Some(format!("sub/{META_FILE}")));
+        assert_eq!(doc_table_rel("a/b/c/top.v").unwrap(), Some(format!("a/b/c/{META_FILE}")));
+        // 无名＝Ok(None)（调用方据此一颗字节不动；旧形状在这里写父目录）
+        assert_eq!(doc_table_rel(""), Ok(None));
+        // R192：越界形状现在**回 Err**，⛔ 再"摘掉 `..` 然后写进另一层"。
+        // 旧的那颗测试把改写钉成了期望（`Some("etc/…")`）＝尺子在保护缺陷——本批把它倒过来。
+        // "/"⛔ 无名文档，是颗坏形状 ⇒ Err（旧版靠"消毒成空串"把它当成无名，等于替用户决定"那就别写"）
+        assert!(doc_table_rel("/").is_err());
+        for bad in ["../x.djs", "a/../../b.djs", "C:/Windows/x.djs", "/etc/passwd.djs"] {
+            let e = doc_table_rel(bad).unwrap_err();
+            assert!(e.starts_with("[API_BAD_ARGS]"), "{bad} 交回的不是带码拒单：{e}");
+        }
     }
 
     /// 表名只许有一颗主人：`META_FILE` 之外再出现一份字面量＝桌面壳改名后在同一份工程里读出一张空表

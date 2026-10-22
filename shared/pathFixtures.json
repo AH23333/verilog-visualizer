@@ -1,0 +1,18 @@
+{
+  "$comment": "R192·两壳**同一条**路径纪律的成对判据（`#112①` 的那半刀）。同一张表：vitest 喂扩展壳 `projectStore.sanitizeRel`，cargo 喂桌面壳 `api_rel`。期望只有两种：`ok`（归一后的样子，逐字等）或 `refuse`（扩展壳抛 `BAD_ARGS`／桌面壳回 `Err([API_BAD_ARGS] …)`）。⚠ 为什么用夹具而不用两壳各自的断言：这颗缺陷的形状就是'两壳各自实现、各自测试、各自都绿'——只有同一颗输入打两边，分岔才响。",
+  "rule": "反斜杠归一成正斜杠；空／以 / 开头／带盘符（X:）／含 `..` 段 ⇒ 拒（⛔ 丢段改写——改写＝拿用户没要求过的那颗档去读／写，还回 ok:true）",
+  "cases": [
+    { "in": "top.v", "ok": "top.v" },
+    { "in": "sub/dir/x.v", "ok": "sub/dir/x.v" },
+    { "in": "sub\\dir\\x.v", "ok": "sub/dir/x.v" },
+    { "in": "组/子/a.v", "ok": "组/子/a.v" },
+    { "in": "./a.v", "ok": "./a.v" },
+    { "in": "a/../../b.v", "refuse": true, "why": "含 .. 段（穿越）" },
+    { "in": "../../etc/passwd.v", "refuse": true, "why": "上一批那颗 Rust 测试钉的就是它被改写成 etc/passwd.v" },
+    { "in": "..\\a\\b.v", "refuse": true, "why": "反斜杠形照样要拒（归一后同一条判据）" },
+    { "in": "/etc/passwd", "refuse": true, "why": "绝对路径" },
+    { "in": "C:/Windows/x.v", "refuse": true, "why": "盘符（POSIX 归一后仍是 C:/…）" },
+    { "in": "C:\\Windows\\x.v", "refuse": true, "why": "盘符＋反斜杠" },
+    { "in": "", "refuse": true, "why": "空实参" }
+  ]
+}
