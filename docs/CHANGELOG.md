@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R163-A（#78 第一刀，时序在 R192 后·编号沿用原计划）：桌面壳装上"闸与账"——缺实参当场拒、每笔调用进账、写正文两壳共用一颗实体（2026-10-22）
+
+- **必填闸**：桌面壳 `check_required` 吃 `shared/apiRequired.json`（`include_str!` 编译期进 Rust）；TS 侧真相仍＝`RPC_SCHEMAS[].required`，漂移闸①-b 逐颗对账＋名册颗数钉（17）。
+- **账**：新 `src-tauri/src/audit.rs`——与扩展壳同目录同文件名同字段（`.vv/audit/trace-*.jsonl`），`subject="desktop"`；Rpc 支路 auto/denied/not-registered/error 四判词都上账，Doc 支路 `doc:edit`（含 revert 回退）与 `doc:completeBindings` 上账；手写 UTC 日期换算⛔ 拉 chrono。
+- **trace 键**（§4#18 欠的半颗）：桌面信封（成功与拒单）都带 `trace`＝账上那行。
+- **第 17 颗 `writeTextFile`**：toolsFs 的 `fs.writeTextFile` handler 拆薄——六道拒单搬进导出纯函数 `writeSourceText`，agent 面与桌面桥（dispatch case）**共用同一颗实体**；Rust 镜像 `write_text_at` 同六拒，漂移闸①-c 钉 射程/跳目录/帽 三颗同值（fixture⛔ 收纳程——正本是 toolsFs/projectScan，R186 的"第二真源"教训在案）。
+- **存量红顺手修**：主 tsc 一跑现形 R187/R190 埋的 17 处 `grab` 并集裸访问（vitest 不做类型判定）——返回型标注＋一处 cast；升半格纪律：批次收尾三件套必须含主 tsc。
+- 读数：vitest 448/448（20 档）・cargo 24/24・`ext:check` rc=0・主 tsc 清零・`pnpm build` rc=0・**Playwright 全量闸门批 75/75 三零一次过**（`r164-desktop-compile-gate` pass=15 GREEN）・桌面壳冒烟首页三段齐全。
+
+---
+
 ## [未发布 Unreleased] — R192：桌面壳收到坏路径不再"丢段改写再报成功"——一张表同时量两壳（2026-10-22）
 
 > 入口是 #112① 那句登记（R187 现读时量准的后果）。这一刀只切它的**第一半**：把桌面壳的"改写"换成"拒"，
