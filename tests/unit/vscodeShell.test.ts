@@ -180,6 +180,28 @@ describe('项目目录后端（与当年 Rust 后端那 14 颗命令逐条同语
     expect(sanitizeRel('sub\\dir\\x.v')).toBe('sub/dir/x.v');   // Windows 分隔符归一
   });
 
+  it('R192・两壳同一条路径纪律的成对判据（同一张夹具喂两边：这颗＝扩展壳，cargo 那颗＝桌面壳）', () => {
+    // 这颗缺陷的形状是"两壳各自实现、各自测自己的、两边都绿"（§4#19/#23 同族）：
+    // 桌面壳原来把 `a/../../b.v` **丢段改写成 `b.v` 再报成功**（它自家 cargo 测试还把这个改写钉成期望），
+    // 而扩展壳是拒。同一张表打两边，才是判据——各写一份断言＝下一次分岔照样静默。
+    const fx = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/pathFixtures.json'), 'utf8'));
+    const cases: Array<{ in: string, ok?: string, refuse?: boolean }> = fx.cases;
+    expect(Array.isArray(cases) && cases.length).toBeGreaterThanOrEqual(8);
+    let refused = 0;
+    for (const c of cases) {
+      if (c.ok !== undefined) {
+        expect(sanitizeRel(c.in), `合法形状 ${JSON.stringify(c.in)} 被改成了别的`).toBe(c.ok);
+        continue;
+      }
+      expect(c.refuse, `夹具里 ${JSON.stringify(c.in)} 既没写 ok 也没写 refuse＝夹具自己坏了`).toBe(true);
+      refused += 1;
+      let code = '';
+      try { sanitizeRel(c.in); } catch (e) { code = (e as any).code; }
+      expect(code, `坏形状 ${JSON.stringify(c.in)} 没抛带码的拒单（＝又会被执行器折成内部错）`).toBe('BAD_ARGS');
+    }
+    expect(refused, '夹具里 refuse 族太少＝坏形状覆盖面不够').toBeGreaterThanOrEqual(5);
+  });
+
   it('存盘会补父目录、读回来内容一致；删除不存在的文件不是错误', async () => {
     const store = new ProjectStore(memFs() as never, '@root');
     await store.saveFile('组/子/a.v', 'module a; endmodule');
