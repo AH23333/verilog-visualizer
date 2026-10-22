@@ -118,6 +118,10 @@ pub fn route(msg: &Value) -> Route {
 pub enum DocAct<'a> {
     Ready,
     Edit(&'a str),
+    /// 画布把实解真相交宿主落表（`{vvh:'doc',op:'completeBindings',docName,hits}`）＝提示条「写全配置」。
+    /// R169 之前这颗 op 落 `Other` ⇒ 桌面壳按下去一个字都不出现（而假宿主会回一句 `bindingsWritten`，
+    /// 闸门量不到真宿主的哑——名册尺⑮钉的就是这一族）。
+    CompleteBindings,
     Other(&'a str),
 }
 
@@ -125,23 +129,24 @@ pub fn doc_act(msg: &Value) -> DocAct<'_> {
     match msg.get("op").and_then(|v| v.as_str()).unwrap_or("") {
         "ready" => DocAct::Ready,
         "edit" => DocAct::Edit(msg.get("content").and_then(|v| v.as_str()).unwrap_or("")),
+        "completeBindings" => DocAct::CompleteBindings,
         other => DocAct::Other(other),
     }
 }
 
 /// 文档通道（`{vvh:'doc', ...}`），词汇与扩展壳 `customEditors.ts` 逐字同一套：
-/// `ready`→宿主推 `init`；`edit`→写盘；写失败→回 `revert`（交磁盘真值，⛔ 让画布揣着一份存不下的内容）。
-/// ⛔ 新增 op：DocApp 那侧一个字都不用改。
+/// `ready`→宿主推 `init`；`edit`→写盘，写失败→回 `revert`（交磁盘真值，⛔ 让画布揣着一份存不下的内容）；
+/// `completeBindings`→把画布实解真相落进该文档目录层的绑定表，回 `bindingsWritten`。
+/// 出向四颗＝`init`/`revert`/`siblings`/`bindingsWritten`（名册尺⑮与漂移闸⑥ 钉两壳同一套词）。
 fn doc_channel(app: &AppHandle, state: &State<AppState>, msg: &Value) {
     match doc_act(msg) {
         DocAct::Ready => {
-            let cur = state.open_doc.lock().unwrap().clone();
-            if let Some(rel) = cur {
+            if let Some(rel) = current_doc(state) {
                 send_init(app, state, &rel);
             }
         }
         DocAct::Edit(content) => {
-            let rel = match state.open_doc.lock().unwrap().clone() {
+            let rel = match current_doc(state) {
                 Some(r) => r,
                 None => {
                     eprintln!("[vv-host] doc edit 到来时⛔ 打开的文档（不该发生：没有 init 就没有画布）");
@@ -153,12 +158,14 @@ fn doc_channel(app: &AppHandle, state: &State<AppState>, msg: &Value) {
                 let _ = fs::create_dir_all(parent);
             }
             if let Err(e) = fs::write(&path, content) {
-                // 回一份磁盘真值：画布据此重铺，用户看到的⛔ 是自己那份"其实没存进去"的假象
+                // 回一份磁盘真值：画布据此重铺，用户看到的⛔ 是自己那份"其实没存进去"的假象。
+                // `reason` 带"为什么回退"——画布据此把这句话上屏（不带＝用户视角是"我改的东西自己消失了"）。
                 eprintln!("[vv-host] 文档写入失败 {rel}: {e}");
                 let back = fs::read_to_string(&path).unwrap_or_else(|_| r#"{"cells":[]}"#.to_string());
-                let _ = app.emit("vvh-message", json!({ "vvh": "doc", "op": "revert", "content": back }));
+                let _ = app.emit("vvh-message", json!({ "vvh": "doc", "op": "revert", "content": back, "reason": "writeFailed", "why": e.to_string() }));
             }
         }
+        DocAct::CompleteBindings => complete_bindings(app, state, msg),
         DocAct::Other(op) => eprintln!("[vv-host] doc 通道收到⛔ 认识的 op: {op}"),
     }
 }
@@ -312,22 +319,52 @@ fn set_current_doc(state: &State<AppState>, rel: &str) {
     *state.open_doc.lock().unwrap() = Some(rel.to_string());
 }
 
-/// 读盘并以 `{vvh:'doc',op:'init'}` 交回编辑器。siblings＝同仓其余 .djs 全文（部件解析真源；≤40 颗防失控）。
-fn send_init(app: &AppHandle, state: &State<AppState>, rel: &str) {
-    let root = project_root(state);
-    let content = fs::read_to_string(root.join(rel)).unwrap_or_else(|_| r#"{"cells":[]}"#.to_string());
-    let mut siblings: Vec<Value> = Vec::new();
-    for name in scan_docs(&root) {
-        if name == rel || siblings.len() >= 40 {
+/// 当前在编辑的那颗文档（根相对名）；`None`＝桌面壳里⛔ 开档。
+fn current_doc(state: &State<AppState>) -> Option<String> {
+    state.open_doc.lock().unwrap().clone()
+}
+
+/// 部件源帽（防失控：一颗工程的 .djs 全灌进 webview 会把画布冻住）。
+/// ⚠ 扩展壳的 `siblingsOf` 没这颗数（它按绑定值放开跨目录候选）——两壳颗数分岔登记在 §4#23，
+///   要合的是"选哪几颗"的判据，⛔ 在这里对齐就把 R145 那条"越层记录永远撞不上"改回去了。
+const SIBLINGS_CAP: usize = 40;
+
+/// 部件源清单（一颗主人，`send_init` 与 `push_siblings` 共用）：工程内其余 `.djs` 的全文，≤帽。
+fn siblings_of(root: &Path, rel: &str) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    for name in scan_docs(root) {
+        if name == rel || out.len() >= SIBLINGS_CAP {
             continue;
         }
         if let Ok(s) = fs::read_to_string(root.join(&name)) {
-            siblings.push(json!({ "name": name, "content": s }));
+            out.push(json!({ "name": name, "content": s }));
         }
     }
+    out
+}
+
+/// 向活画布推最新部件源（扩展壳 `refreshAllDocSiblings` 的同款语义）：宿主侧建/删/改名/写盘之后，
+/// 画布的部件清单⛔ 要重开文档才刷得动。桌面壳单文档（`open_doc` 一颗槽），当前档自己不在 siblings 里，
+/// 所以**编辑当前档不推**（推了也没有别人的份）；只有改动 `.djs` 集合的那几颗写面推。
+fn push_siblings(app: &AppHandle, state: &State<AppState>) {
+    let rel = match current_doc(state) {
+        Some(r) => r,
+        None => return,
+    };
+    let root = project_root(state);
     let _ = app.emit(
         "vvh-message",
-        json!({ "vvh": "doc", "op": "init", "docName": rel, "content": content, "siblings": siblings }),
+        json!({ "vvh": "doc", "op": "siblings", "docName": rel, "siblings": siblings_of(&root, &rel) }),
+    );
+}
+
+/// 读盘并以 `{vvh:'doc',op:'init'}` 交回编辑器。siblings＝同仓其余 .djs 全文（部件解析真源）。
+fn send_init(app: &AppHandle, state: &State<AppState>, rel: &str) {
+    let root = project_root(state);
+    let content = fs::read_to_string(root.join(rel)).unwrap_or_else(|_| r#"{"cells":[]}"#.to_string());
+    let _ = app.emit(
+        "vvh-message",
+        json!({ "vvh": "doc", "op": "init", "docName": rel, "content": content, "siblings": siblings_of(&root, rel) }),
     );
 }
 
@@ -532,7 +569,7 @@ fn get_config() -> Value {
     })
 }
 
-fn save_export(_app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+fn save_export(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
     let default_name = args.get("defaultName").and_then(|v| v.as_str()).unwrap_or("export.bin");
     let b64 = args.get("base64").and_then(|v| v.as_str()).unwrap_or("");
     let bytes = B64.decode(b64).map_err(|e| errf("BAD_ARGS", format!("base64 解码失败: {e}")))?;
@@ -544,10 +581,13 @@ fn save_export(_app: &AppHandle, state: &State<AppState>, args: Value) -> Result
     // Tauri 首版不弹系统另存对话框：直接落到工程根。⚠ 正因为不弹，**这颗必须报出名字**——
     // 否则"导出"按下去屏幕上一个字都不出现，用户只能自己去翻目录（§4#2 的下半颗＝
     // 原生另存/一键开目录，还开放；上半颗＝把落点说出口，R166 收掉）。
+    if final_name.to_lowercase().ends_with(".djs") {
+        push_siblings(app, state);      // 另存成一份部件＝别的画布的部件清单该看见它（R160 那条活路）
+    }
     Ok(json!(final_name))
 }
 
-fn copy_to_sandbox(state: &State<AppState>, args: Value) -> Result<Value, String> {
+fn copy_to_sandbox(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
     let root = project_root(state);
     let files = args.get("files").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     let mut written = Vec::new();
@@ -566,14 +606,16 @@ fn copy_to_sandbox(state: &State<AppState>, args: Value) -> Result<Value, String
         fs::write(&path, content).map_err(|e| errf("HANDLER_ERROR", format!("写入沙盒失败: {e}")))?;
         written.push(final_name.clone());
     }
+    push_siblings(app, state);       // 编译产出的新部件落盘 ⇒ 活画布的部件清单当场跟上了
     Ok(json!(written))
 }
 
-fn import_legacy(state: &State<AppState>, args: Value) -> Result<Value, String> {
+fn import_legacy(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
     let root = project_root(state);
     let items = args.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     let mut written = Vec::new();
-    for it in items {
+    let mut key_to_written: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    for it in &items {
         let raw_name = it.get("name").and_then(|v| v.as_str()).unwrap_or("legacy");
         let content = it.get("content").and_then(|v| v.as_str()).unwrap_or("");
         let base = sanitize_rel(raw_name, "legacy");
@@ -585,39 +627,107 @@ fn import_legacy(state: &State<AppState>, args: Value) -> Result<Value, String> 
         }
         fs::write(&path, content).map_err(|e| errf("HANDLER_ERROR", format!("导入失败: {e}")))?;
         written.push(final_name.clone());
-        // role=='part'：在本目录写绑定表（`META_FILE`）的 bindings（裸键＝全局实现身份），与扩展壳语义一致。
-        if it.get("role").and_then(|v| v.as_str()) == Some("part") {
-            let dir = path.parent().unwrap_or(&root);
-            let binding_path = dir.join(META_FILE);
-            let mut obj = read_json(&binding_path).unwrap_or(json!({}));
-            if !obj.is_object() {
-                obj = json!({});
-            }
-            let bare = final_name
-                .rsplit('/')
-                .next()
-                .unwrap_or(&final_name)
-                .trim_end_matches(".djs");
-            let bindings = match obj.get_mut("bindings").and_then(|b| b.as_object_mut()) {
-                Some(b) => b,
-                None => {
-                    obj["bindings"] = json!({});
-                    obj.get_mut("bindings").unwrap().as_object_mut().unwrap()
-                }
-            };
-            bindings.insert(bare.to_string(), Value::String(final_name.clone()));
-            write_json(&binding_path, &obj);
+        // 迁移批内的「key → 实际落盘名」字典：旧档的 partBindings 指向的是 key，⛔ 悬空绑定（下面第二趟用）。
+        let legacy_key = it.get("key").and_then(|v| v.as_str()).unwrap_or("");
+        if !legacy_key.is_empty() {
+            key_to_written.insert(legacy_key.to_string(), final_name);
         }
     }
+    // 落表口径逐颗照扩展壳 `dispatch.importLegacyData`：部件语义只存在于 `.djs` 那半颗（`.v` 侧的
+    // role/bindings 一律忽略）；部件身份留**裸键**（"我就是这个 celltype 的实现"＝全局身份），
+    // 旧档的 partBindings 产**前缀键**（宿主段相对本层）——裸键会把单文档旧关系升成目录链全局规则。
+    let mut dangling: Vec<String> = Vec::new();
+    for (i, it) in items.iter().enumerate() {
+        let mine = match written.get(i) { Some(n) if n.to_lowercase().ends_with(".djs") => n.clone(), _ => continue };
+        let dir_rel = dir_rel_of(&mine);
+        if it.get("role").and_then(|v| v.as_str()) == Some("part") {
+            let bare = mine.rsplit('/').next().unwrap_or(&mine).trim_end_matches(".djs").to_string();
+            set_binding_in_dir(&root, &dir_rel, &bare, &mine);
+        }
+        if let Some(obj) = it.get("bindings").and_then(|b| b.as_object()) {
+            let base = mine.rsplit('/').next().unwrap_or(&mine);
+            for (celltype, bound_key) in obj {
+                let target = match key_to_written.get(&str_of(bound_key)) {
+                    Some(t) => t.clone(),
+                    None => {
+                        dangling.push(format!("{mine} 的「{celltype}」"));
+                        continue;                     // ⛔ 落一条永远解不开的悬空绑定
+                    }
+                };
+                set_binding_in_dir(&root, &dir_rel, &format!("{base}{KEY_SEP}{celltype}"), &target);
+            }
+        }
+    }
+    if !dangling.is_empty() {
+        eprintln!("[vv-host] importLegacyData：{} 条旧绑定解不到同批落盘名（旧档里被绑的那颗没一起搬来），已跳过：{}", dangling.len(), dangling.join("、"));
+    }
+    push_siblings(app, state);
     Ok(json!(written))
+}
+
+/// 一颗根相对路径的**所在目录**（`a/b/x.djs`→`a/b`；根下的档→`''`）。
+fn dir_rel_of(rel: &str) -> String {
+    match rel.rfind('/') {
+        Some(i) => rel[..i].to_string(),
+        None => String::new(),
+    }
+}
+
+/// `dir` 层那张表的路径（根相对）。名字正本＝`META_FILE`，⛔ 在这里拼出第二种形状。
+fn meta_path(dir: &str) -> String {
+    if dir.is_empty() { META_FILE.to_string() } else { format!("{dir}/{META_FILE}") }
+}
+
+/// 根相对部件名 → 写进本层那张表的值（`shared/bindingsLayer.layerValue` 的镜像）。
+/// ⚠ 入参必须是**已归一**（`normalize_part_name` 走过）的根相对名——这里⛔ 再归一，两次归一是两种语义。
+fn layer_value(dir: &str, full_root_rel: &str) -> String {
+    let prefix = format!("{dir}/");
+    if !dir.is_empty() && full_root_rel.starts_with(&prefix) {
+        full_root_rel[prefix.len()..].to_string()
+    } else {
+        rel_from(dir, full_root_rel)
+    }
+}
+
+/// 批量落条目进某张目录层表（**一次**读改写；入参键/值已是本层形状＝`complete_plan` 的产出）。
+/// 表不在场＝建一张（用户裁决「目录里有部件就有表」）；其余条目一颗不碰。
+/// 为什么要有批量这颗：逐条读改写＝N 次落盘＝N 次 watcher 推送，一次「写全配置」能把部件清单刷 N 遍，
+/// 中途崩还留半张表（扩展壳 `putBindingsInDir` 同一颗裁量）。
+fn put_bindings_in_dir(root: &Path, dir_rel: &str, entries: &[(String, String)]) {
+    if entries.is_empty() {
+        return;
+    }
+    let table = root.join(meta_path(dir_rel));
+    let mut obj = read_json(&table).unwrap_or(json!({}));
+    if !obj.is_object() {
+        obj = json!({});
+    }
+    {
+        let bindings = match obj.get_mut("bindings").and_then(|b| b.as_object_mut()) {
+            Some(b) => b,
+            None => {
+                obj["bindings"] = json!({});
+                obj.get_mut("bindings").unwrap().as_object_mut().unwrap()
+            }
+        };
+        for (k, v) in entries {
+            bindings.insert(k.clone(), Value::String(v.clone()));
+        }
+    }
+    write_json(&table, &obj);
+}
+
+/// 往某张目录层表**合并一条**绑定：值交**根相对**名，内部按本层相对化（＝扩展壳 `setBindingInDir` 那颗）。
+fn set_binding_in_dir(root: &Path, dir_rel: &str, key: &str, part_root_rel: &str) {
+    let value = layer_value(dir_rel, &normalize_part_name(part_root_rel));
+    put_bindings_in_dir(root, dir_rel, &[(key.to_string(), value)]);
 }
 
 /// 绑定关系（R137 目录级）：从文档所在目录向上走到工程根，逐层合并 bindings（近层覆盖）。
 /// R167b：合并这一步交回判据层 `layer_fold`（键与值都按**那一层目录**折成根相对）——
 /// 旧形状照原文 insert ⇒ 跨层值（`../shared/x.djs`）在桌面解不到，而扩展壳折得出（§4#19 读侧那半颗）。
-fn get_all_bindings(state: &State<AppState>, args: Value) -> Result<Value, String> {
+fn bindings_chain(state: &State<AppState>, doc: &str) -> serde_json::Map<String, Value> {
     let root = project_root(state);
-    let doc = args.get("doc").and_then(|v| v.as_str()).unwrap_or("");
     let start_dir = if doc.is_empty() {
         root.clone()
     } else {
@@ -646,7 +756,67 @@ fn get_all_bindings(state: &State<AppState>, args: Value) -> Result<Value, Strin
             }
         }
     }
-    Ok(Value::Object(merged))
+    merged
+}
+
+fn get_all_bindings(state: &State<AppState>, args: Value) -> Result<Value, String> {
+    let doc = args.get("doc").and_then(|v| v.as_str()).unwrap_or("");
+    Ok(Value::Object(bindings_chain(state, doc)))
+}
+
+/// 「写全配置」的落表计划（`shared/bindingsLayer.completePlan` 的镜像；两壳吃同一份 fixtures 成对判）。
+/// `recorded(ctx, inst)`＝那颗宿主的折叠视图里已有这条 ⇒ ⛔ 覆写用户手写的那条。
+/// 产出＝**本层形状**的 (键,值)，直接进 `put_bindings_in_dir`。
+fn complete_plan(doc_rel: &str, hits: &[Value], recorded: &dyn Fn(&str, &str) -> bool) -> Vec<(String, String)> {
+    let dir = dir_rel_of(doc_rel);
+    let mut by_name: Vec<(String, Vec<(String, String)>)> = Vec::new();   // 实例名 → [(宿主, 本层值)]，保序（照 JS Map 插入序）
+    for h in hits {
+        let name = str_of(h.get("name").unwrap_or(&Value::Null));
+        let raw_ctx = str_of(h.get("ctx").unwrap_or(&Value::Null));
+        let ctx = if raw_ctx.is_empty() { doc_rel.to_string() } else { raw_ctx };
+        if recorded(&ctx, &name) {
+            continue;
+        }
+        let full = normalize_part_name(&str_of(h.get("file").unwrap_or(&Value::Null)));
+        if full.is_empty() {
+            continue;                     // ⛔ 带文件＝现在解不出，⛔ 写成空值（读侧空值＝取消远层那条）
+        }
+        let value = layer_value(&dir, &full);
+        match by_name.iter_mut().find(|(n, _)| *n == name) {
+            Some(entry) => {
+                if !entry.1.iter().any(|(c, _)| c == &ctx) {
+                    entry.1.push((ctx, value));
+                }
+            }
+            None => by_name.push((name.clone(), vec![(ctx, value)])),
+        }
+    }
+    let mut out: Vec<(String, String)> = Vec::new();
+    for (name, list) in by_name {
+        for (ctx, value) in list {
+            out.push((join_binding_key(&rel_from(&dir, &ctx), &name), value));
+        }
+    }
+    out
+}
+
+/// 把 bindings 落进**那颗文档所在目录**的表（v0.4 判据＝只覆写本文档条目），回表名；写完广播 `bindingsChanged`。
+/// 一颗主人：画布「部件绑定」对话框（`setDocBindings`）与提示条「写全配置」（`completeBindings`）都走这里。
+fn write_doc_table(app: &AppHandle, state: &State<AppState>, doc_name: &str, incoming: &serde_json::Map<String, Value>) -> Result<String, String> {
+    let Some(table_rel) = doc_table_rel(doc_name) else {
+        return Ok(String::new());         // 无名文档没资格写表（一颗字节不动，见 `doc_table_rel`）
+    };
+    let doc_rel = sanitize_rel(doc_name, "");
+    let binding_path = project_root(state).join(&table_rel);
+    let mut obj = read_json(&binding_path).unwrap_or(json!({}));
+    if !obj.is_object() {
+        obj = json!({});
+    }
+    let existing = obj.get("bindings").and_then(|b| b.as_object()).cloned().unwrap_or_default();
+    obj["bindings"] = Value::Object(doc_layer_write(&existing, &doc_rel, incoming));
+    write_json(&binding_path, &obj);
+    let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "bindingsChanged" }));
+    Ok(table_rel)
 }
 
 /// 写一份文档的绑定表，回**那张表的根相对路径**（`''`＝无名文档：一颗字节不动，见 `doc_table_rel`）。
@@ -655,24 +825,50 @@ fn get_all_bindings(state: &State<AppState>, args: Value) -> Result<Value, Strin
 /// 写完广播 `bindingsChanged`（§4#20）：扩展壳同位置是 `broadcastBindingsChanged()`，
 /// 桌面壳此前⛔ emit ⇒ 活画布看不见自己刚写的表，要刷新才亮。
 fn set_doc_bindings(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
-    let root = project_root(state);
     let doc_name = args.get("docName").and_then(|v| v.as_str()).unwrap_or("");
-    let Some(table_rel) = doc_table_rel(doc_name) else {
-        return Ok(json!(""));
-    };
-    let doc_rel = sanitize_rel(doc_name, "");
     let bindings = args.get("bindings").cloned().unwrap_or(json!({}));
-    let binding_path = root.join(&table_rel);
-    let mut obj = read_json(&binding_path).unwrap_or(json!({}));
-    if !obj.is_object() {
-        obj = json!({});
-    }
-    let existing = obj.get("bindings").and_then(|b| b.as_object()).cloned().unwrap_or_default();
     let incoming = bindings.as_object().cloned().unwrap_or_default();
-    obj["bindings"] = Value::Object(doc_layer_write(&existing, &doc_rel, &incoming));
-    write_json(&binding_path, &obj);
+    Ok(json!(write_doc_table(app, state, doc_name, &incoming)?))
+}
+
+/// 桌面壳的「写全配置」（扩展壳 `customEditors` 那条 `op:'completeBindings'` 的对应件）。
+/// 此前这颗 op 落 `doc_act` 的 `Other` ⇒ 桌面用户按下去一个字都不出现；现在逐颗照扩展壳：
+/// 计划交 `complete_plan`，落表走批量那颗，回执 `bindingsWritten`（DocApp 用它清 autoHits＝提示条自灭），
+/// 并广播 `bindingsChanged`（与 `broadcastBindingsChanged()` 同一颗）。
+/// 一条命中都不剩（全已录入）⇒ ⛔ 建表、⛔ 动盘（扩展壳同样不落 `setBindingInDir`），但两句回执照发＝条自灭。
+fn complete_bindings(app: &AppHandle, state: &State<AppState>, msg: &Value) {
+    let arg_doc = sanitize_rel(msg.get("docName").and_then(|v| v.as_str()).unwrap_or(""), "");
+    let doc_rel = if arg_doc.is_empty() { current_doc(state).unwrap_or_default() } else { arg_doc };
+    if doc_rel.is_empty() {
+        eprintln!("[vv-host] doc completeBindings 到来时⛔ 打开的文档（没有画布就没人能交 hits）");
+        return;
+    }
+    let hits: Vec<Value> = msg.get("hits").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    // 「已录入」判定按**各宿主文档自身目录链**查表（与编译内核、扩展壳 memoBindings 同一把尺）
+    let chains: std::collections::HashMap<String, Vec<String>> = hits
+        .iter()
+        .map(|h| {
+            let raw = str_of(h.get("ctx").unwrap_or(&Value::Null));
+            if raw.is_empty() { doc_rel.clone() } else { raw }
+        })
+        .collect::<std::collections::HashSet<String>>()
+        .into_iter()
+        .map(|ctx| {
+            let keys = bindings_chain(state, &ctx).keys().cloned().collect::<Vec<String>>();
+            (ctx, keys)
+        })
+        .collect();
+    let plan = complete_plan(&doc_rel, &hits, &|ctx, inst| {
+        let keys = chains.get(ctx).map(|v| v.as_slice()).unwrap_or_default();
+        let prefixed = format!("{ctx}{KEY_SEP}{inst}");
+        keys.iter().any(|k| k == &prefixed) || keys.iter().any(|k| k == inst)
+    });
+    if !plan.is_empty() {
+        // 全已录入时⛔ 建表、⛔ 动盘（扩展壳那条路一颗 `setBindingInDir` 都不调）
+        put_bindings_in_dir(&project_root(state), &dir_rel_of(&doc_rel), &plan);
+    }
     let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "bindingsChanged" }));
-    Ok(json!(table_rel))
+    let _ = app.emit("vvh-message", json!({ "vvh": "doc", "op": "bindingsWritten", "docName": doc_rel, "written": plan.len() }));
 }
 
 fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value) -> Result<Value, String> {
@@ -682,8 +878,8 @@ fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value)
         // Problems/Output 在桌面壳里暂无 workbench 接管：no-op。
         "publishProblems" => Ok(Value::Null),
         "appendOutput" => Ok(Value::Null),
-        "copyToSandbox" => copy_to_sandbox(state, args),
-        "importLegacyData" => import_legacy(state, args),
+        "copyToSandbox" => copy_to_sandbox(app, state, args),
+        "importLegacyData" => import_legacy(app, state, args),
         "getAllBindings" => get_all_bindings(state, args),
         "setDocBindings" => set_doc_bindings(app, state, args),
         // 跳回源码行：桌面壳用系统默认编辑器打开（首版简单处理：no-op，调用方忽略）。
@@ -901,6 +1097,52 @@ mod envelope_tests {
             layer_fold(&mut merged, c["dir"].as_str().unwrap(), &c["layer"].as_object().cloned().unwrap_or_default());
             assert_eq!(as_map(&Value::Object(merged)), as_map(&c["expected"]), "fold 案 {:?}", c["name"]);
         }
+
+        // R169：「写全配置」的落表计划——桌面壳那颗按钮此前⛔ 有实现（op 落 Other，按下去一个字都不出现），
+        // 现在它与扩展壳吃同一份夹具；颗数与**顺序**都算（JS Map 插入序＝落表序，Rust 侧靠 Vec 保序）。
+        let cps = fx.get("complete").and_then(|v| v.as_array()).expect("夹具缺 complete 族");
+        assert!(cps.len() >= 5, "complete 族只有 {} 颗（尺静默空跑）", cps.len());
+        for c in cps {
+            let mut recorded: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
+            for r in c["recorded"].as_array().unwrap_or(&vec![]).iter() {
+                recorded.insert(
+                    r["ctx"].as_str().unwrap_or("").to_string(),
+                    r["keys"].as_array().cloned().unwrap_or_default().iter().map(str_of).collect(),
+                );
+            }
+            let hits = c["hits"].as_array().cloned().unwrap_or_default();
+            let plan = complete_plan(c["docRel"].as_str().unwrap(), &hits, &|ctx, inst| {
+                let keys = recorded.get(ctx).map(|v| v.as_slice()).unwrap_or_default();
+                keys.iter().any(|k| k == &format!("{ctx}{KEY_SEP}{inst}")) || keys.iter().any(|k| k == inst)
+            });
+            let got: Vec<Value> = plan.iter().map(|(k, v)| json!({ "key": k, "value": v })).collect();
+            assert_eq!(got, *c["expected"].as_array().unwrap(), "complete 案 {:?}", c["name"]);
+        }
+    }
+
+    // 「写全配置」那颗按钮在桌面壳的生死：op 认得＝走 `complete_bindings`（落表＋两句回执）；
+    // 落进 Other 就是当年那颗哑按钮（假宿主会回 bindingsWritten，真宿主⛔ 动，闸门一片绿）。
+    #[test]
+    fn write_full_config_op_is_recognised_by_the_desktop_shell() {
+        assert!(matches!(
+            doc_act(&json!({ "vvh": "doc", "op": "completeBindings", "hits": [] })),
+            DocAct::CompleteBindings
+        ));
+        // 反向臂：改名字（比如漂成 kebab）必须落 Other，⛔ 让两颗不同的词共用一支
+        assert!(matches!(doc_act(&json!({ "vvh": "doc", "op": "complete-bindings" })), DocAct::Other("complete-bindings")));
+    }
+
+    /// 表路径与"本层相对化"这三颗小尺的形状（同一张表在两壳被拼成两种路径＝§4#19 同族）。
+    /// `meta_path` 只许由 `META_FILE` 拼，⛔ 出现第二种字面量。
+    #[test]
+    fn table_path_and_layer_value_have_one_shape() {
+        assert_eq!(dir_rel_of("a/b/x.djs"), "a/b");
+        assert_eq!(dir_rel_of("x.djs"), "", "根下的档＝根层（表叫 META_FILE 本身，⛔ 前面挂个 /）");
+        assert_eq!(meta_path(""), META_FILE);
+        assert_eq!(meta_path("alu_top"), format!("alu_top/{META_FILE}"));
+        assert_eq!(layer_value("sub", "parts/a.djs"), "../parts/a.djs", "跨层值必须带 ../（读侧按层折回）");
+        assert_eq!(layer_value("sub", "sub/x.djs"), "x.djs", "同层剥前缀");
+        assert_eq!(layer_value("", "parts/a.djs"), "parts/a.djs", "根层⛔ 挂 ../");
     }
 
     /// 两颗纯尺必须互逆（写时按层相对、读时按层折回；一端改了另一端没跟＝同一张表读不出原名）。

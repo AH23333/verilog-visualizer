@@ -19,7 +19,7 @@ import HomeLink from '../components/HomeLink';
 import { sandboxStore, type SandboxFile } from '../store/sandboxStore';
 import { settingsStore } from '../store/settingsStore';
 
-interface DocPayload { name: string; content: string; initialBindings?: Record<string, string> }
+interface DocPayload { name: string; content: string; initialBindings?: Record<string, string>; revertAt?: number }
 type Sibling = { name: string; content: string; role?: 'part' | 'circuit' };
 
 /** siblings → 伪 SandboxFile。role 来自宿主（.verilogviz.json 的 parts 名单，
@@ -57,6 +57,9 @@ export default function DocApp() {
   // R167a：宿主拒了这一发 openDoc 也要有句话。上一版 `.catch(() => {})` 把它咽掉 ⇒
   // 用户从首页点了颗卡进来，屏幕上永远写着"正在载入电路文档…"（点了没反应那一族）。
   const [openErr, setOpenErr] = useState<string | null>(null);
+  // R169：宿主写盘失败时回的那句 `revert`（`reason:'writeFailed'`）也得有一句话。
+  // 只回内容⛔ 说明＝用户视角是"我画的东西自己消失了"，而且画布会把它当成自己改的（桌面壳没有 Problems 面板可去）。
+  const [saveErr, setSaveErr] = useState<string | null>(null);
   useEffect(() => {
     const p = openParam();
     if (!p || getVsCodeApiOrNull() == null) return;
@@ -121,6 +124,7 @@ export default function DocApp() {
     const onMessage = (ev: MessageEvent) => {
       const d = ev.data as {
         vvh?: string; op?: string; docName?: string; content?: string; siblings?: Sibling[];
+        reason?: string; why?: string;
       } | undefined;
       if (!d) return;
       if (d.vvh === 'doc') {
@@ -139,7 +143,14 @@ export default function DocApp() {
           setPartFileSource(makePartSource(siblings, bindMapRef.current));
           const docName = d.docName || 'circuit.djs';
           docNameRef.current = docName;
-          setDoc({ name: docName, content: d.content ?? '' });
+          // revert 时另换一颗计数：`content` 常常与状态里那颗逐字相等（commit⛔ 回写状态），
+          // 只改 content 拉不动 SandboxCanvas 的重载 ⇒ 屏幕留着没存进去的那版（R169／r154 [6b]）。
+          setDoc((cur) => ({
+            name: docName, content: d.content ?? '',
+            revertAt: d.op === 'revert' ? (cur?.revertAt ?? 0) + 1 : undefined,
+          }));
+          // ⚠ 只有"宿主写盘失败后拿磁盘真值盖回来"这一形才说话；用户自己点 Revert 那句不带 reason＝⛔ 报"没存进去"
+          if (d.op === 'revert' && d.reason === 'writeFailed') setSaveErr(d.why || '');
           // R137：落盘的绑定关系**按本文档的目录链**载入会话表（⛔ await——init 的其余状态先走）
           if (d.op === 'init') {
             getHost().then((h) => h.getAllBindings(docName)).then((saved) => {
@@ -207,11 +218,23 @@ export default function DocApp() {
   return (
     <>
       <HomeLink />
+      {saveErr && (
+        <div data-doc-save-error style={{
+          position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 90,
+          display: 'flex', alignItems: 'center', gap: 10, maxWidth: '86%', padding: '6px 12px',
+          background: 'var(--danger-muted)', border: '1px solid var(--danger)', borderRadius: 6,
+          color: 'var(--danger)', fontSize: 'var(--fs-sm)', lineHeight: 1.5,
+        }}>
+          <span>{t('这一版没能写进文件，画布已回到磁盘上的那一份——你刚才改的没保住。')}{saveErr ? ` ${saveErr}` : ''}</span>
+          {/* 不自动消失：内容被盖掉这件事必须被看见；给一颗按钮＝就地确认，⛔ 让用户去翻日志或重开应用 */}
+          <button className="plain" onClick={() => setSaveErr(null)}>{t('知道了')}</button>
+        </div>
+      )}
       <SandboxCanvas
       theme={theme}
       gatesEpoch={gatesEpoch}
       doc={{
-        name: doc.name, initialJson: doc.content,
+        name: doc.name, initialJson: doc.content, revertToken: doc.revertAt,
         initialBindings: doc.initialBindings, onCommit: handleCommit, onBind: handleBind,
         onFixBindings: handleFixBindings,
       }}

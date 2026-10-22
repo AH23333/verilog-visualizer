@@ -2,6 +2,9 @@
 const esbuild = require('esbuild');
 const production = process.argv.includes('--production');
 const watch = process.argv.includes('--watch');
+// 每次构建先把 MCP 桥镜像重铺一份（正本在仓库根）——这颗⛔ 归 package 管：
+// 开发态 `pnpm app:vscode` 只跑 build，若镜像留在上一版，agent 起的桥与我看的是两颗文件。
+require('./sync-mcp').syncMcp();
 
 async function main() {
   const ctx = await esbuild.context({

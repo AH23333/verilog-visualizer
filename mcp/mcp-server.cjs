@@ -10,6 +10,11 @@
 //   （caller 固化 mcp/agent/非交互）。tools/list 的清单来自 sys.listTools 现读并过滤
 //   surfaces∋mcp（⛔ 在这里抄一份工具表——抄＝第二真源＝漂移）。
 // 协议形状与 mcpBridge.ts 逐字对齐：请求 {id,tool,args} → 回 {id,ok,result|code,message,traceId}。
+//
+// 正本身份：**这颗才入库**。`extension/mcp/mcp-server.cjs` 是 `extension/sync-mcp.js` 在每次扩展构建时
+//   生成的镜像（.gitignore 里），给 vsix 与 VS Code 壳的 agent 用；桌面壳⛔ 吃镜像——
+//   `tauri.conf.json` 的 bundle.resources 把**这颗**直接打进包（agent.rs 的 resource/dev 两支路都指它）。
+//   ⇒ 改动只许改这里：手改镜像＝下次构建被盖掉，且两壳跑的桥分岔（漂移闸钉两颗 sha 相等）。
 // ============================================================================
 'use strict';
 const net = require('net');

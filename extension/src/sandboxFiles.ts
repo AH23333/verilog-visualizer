@@ -82,7 +82,8 @@ async function writeMeta(context: vscode.ExtensionContext, meta: VvMeta, dirRel 
  *  - **已有别的扩展（.v/.gate/.json）⇒ 原样保留**⛔ 再套 `.djs` 尾巴
  *    （`.v` 闭包部件被归成 `adder.v.djs`＝resolvePartRef 永久解不到＝"绑了没反应"）。
  */
-import { docLayerWrite, layerFold, normalizePartName, relFrom, resolveLayerValue, dirChain } from '../../shared/bindingsLayer';
+import { completePlan, docLayerWrite, layerFold, layerValue, normalizePartName, relFrom, resolveLayerValue, dirChain, splitBindingKey } from '../../shared/bindingsLayer';
+import type { BindingHit } from '../../shared/bindingsLayer';
 
 /** R167b：这四把尺搬到 `shared/bindingsLayer.ts`（两壳共用的判据层，⛔ 依赖 vscode）。
  *  这里只 re-export——旧的调用点（bindingPanel / customEditors / 单测）⛔ 改字，
@@ -160,7 +161,7 @@ export async function setBindingInDir(context: vscode.ExtensionContext, dirRel: 
   const meta = (await readMetaAt(context, dir)) || { circuits: [], bindings: {} };
   if (partName) {
     const full = normalizePartName(partName);
-    meta.bindings[celltype] = dir && full.startsWith(`${dir}/`) ? full.slice(dir.length + 1) : relFrom(dir, full);
+    meta.bindings[celltype] = layerValue(dir, full);          // 同层剥前缀、跨层写 `../`（一颗主人＝shared `layerValue`）
   } else {
     delete meta.bindings[celltype];
   }
@@ -481,15 +482,25 @@ export async function materializeBindings(
 
 /* ================= R146 绑定完整性（配置不齐 ⇒ 可见、可一键写全、可按策略阻断） ================= */
 
-export type BindingHit = { ctx: string; name: string; file: string };
+export type { BindingHit } from '../../shared/bindingsLayer';
+
+/** 一次读改写把**本层形状**的条目落进某张表（`completePlan` 的产出直接进这里）。
+ *  与 `setBindingInDir` 的分工：那颗收"根相对值"并自己相对化（单条路），这颗收已相对化的键值（批量路）。
+ *  为什么批量要另开一颗：逐条 `setBindingInDir`＝N 次读改写＝N 次落盘＝N 次工作区 watcher，
+ *  一次「写全配置」能把部件清单刷 N 遍；中途崩还留半张表。 */
+async function putBindingsInDir(context: vscode.ExtensionContext, dirRel: string, entries: Array<{ key: string; value: string }>): Promise<void> {
+  const dir = dirRel.split('/').filter(Boolean).join('/');
+  const meta = (await readMetaAt(context, dir)) || { circuits: [], bindings: {} };
+  for (const e of entries) meta.bindings[e.key] = e.value;
+  await writeMeta(context, meta, dir);
+}
 
 /**
  * 「写全配置」的落表面：pairs＝(宿主文档, 实例名, 命中文件)（画布实解真相或宿主模拟）。
- * 裸/前缀规则（保守且语义精确）：
- *  - 顶层（ctx＝本文档或''）且该 celltype **各层命中同一文件** ⇒ 裸键（全局兜底一条足矣）；
- *  - 深层宿主（ctx≠本文档）⇒ 必前缀（裸键是整表级语义，会越权顶掉别层同名解析）；
- *  - 同 celltype 不同层命中不同文件 ⇒ 逐条前缀。
- * 入文档目录层表；键/值按层目录相对化（读侧 bindingsForFile 折回根相对）。
+ * 判据（跳过/去重/前缀键/按层相对化）住在 `shared/bindingsLayer.completePlan`——桌面壳（Rust）照那颗写镜像，
+ * 两壳吃同一份 `shared/bindingsFixtures.json` 成对判。这颗只留 IO：读各宿主的折叠视图 + 一次落表。
+ * 「已录入⛔ 覆写」按**各宿主文档自身目录链**查表（与编译内核 closureOf 同一把尺）；
+ * 旧版只查入口文档链＝深层表里已录的前缀键看不见 ⇒ 用户手写的那条被顶掉。
  */
 export async function completeFromHits(
   context: vscode.ExtensionContext,
@@ -497,28 +508,22 @@ export async function completeFromHits(
   pairs: BindingHit[],
 ): Promise<string[]> {
   const dir = docRel.includes('/') ? docRel.slice(0, docRel.lastIndexOf('/')) : '';
-  // 2026-10-20 分岔修：跳过判定按**各宿主文档自身目录链**查表（与编译内核 closureOf 同一把尺）。
-  // 旧版只查入口文档链＝深层表里已录的前缀键看不见 ⇒ "已录入⛔覆写"失守、审计误报缺失。
   const bindingsOf = memoBindings(context);
-  const byName = new Map<string, BindingHit[]>();
+  const chains = new Map<string, string[]>();
   for (const h of pairs) {
     const ctx = h.ctx === '' ? docRel : h.ctx;
-    const rec = await bindingsOf(ctx);
-    if (rec[`${ctx}::${h.name}`] || rec[h.name]) continue;   // 该宿主链上已精控/已录入 ⇒ ⛔ 覆写
-    const list = byName.get(h.name) || [];
-    if (!list.some((x) => x.ctx === ctx)) list.push({ ctx, name: h.name, file: h.file });
-    byName.set(h.name, list);
+    if (!chains.has(ctx)) chains.set(ctx, Object.keys(await bindingsOf(ctx)));
   }
-  const done: string[] = [];
-  // R158（协议 §5 v0.4）：机器写一律**前缀键**——修前"单一命中产裸键"＝把本档的解析写成
-  //   链上全局规则，编译/沙盒两域同名实例被无声顶替（用户实锤"两域配置串味"的写侧根因）。
-  for (const [name, hits] of byName) {
-    for (const h of hits) {
-      await setBindingInDir(context, dir, `${relFrom(dir, h.ctx)}::${name}`, h.file);
-      done.push(`${h.ctx}::${name} → ${h.file}`);
-    }
-  }
-  return done;
+  const plan = completePlan(docRel, pairs, (ctx, inst) => {
+    const keys = chains.get(ctx) || [];
+    return keys.includes(`${ctx}::${inst}`) || keys.includes(inst);   // 该宿主链上已精控/已录入
+  });
+  await putBindingsInDir(context, dir, plan);
+  // 交回的串保持**根相对**形状（调用方拿去上屏/记账；表里那颗是本层形状，⛔ 混用）
+  return plan.map((e) => {
+    const [host, inst] = splitBindingKey(e.key);
+    return `${resolveLayerValue(dir, host)}::${inst} → ${resolveLayerValue(dir, e.value)}`;
+  });
 }
 
 /** 宿主侧「实例树全层枚举」：按盘上内容模拟画布解析链（BFS，环/预算护栏），

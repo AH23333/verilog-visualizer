@@ -85,6 +85,49 @@ export function joinBindingKey(host: string, inst: string): string {
 }
 
 /**
+ * 根相对部件名 → 写进**本层那张表**的值（一颗主人；`docLayerWrite` 与 `setBindingInDir` 都吃它）。
+ * 同目录下的档剥掉目录前缀（读侧 `resolveLayerValue` 会把它拼回），跨层／跨目录走 `../` 形态。
+ * ⚠ 入参必须是**已归一**（`normalizePartName` 走过）的根相对名——这里⛔ 再归一，两次归一是两种语义。
+ */
+export function layerValue(dir: string, fullRootRel: string): string {
+  return dir && fullRootRel.startsWith(`${dir}/`) ? fullRootRel.slice(dir.length + 1) : relFrom(dir, fullRootRel);
+}
+
+/** 画布交回的一颗实解真相：`(宿主文档, 实例名, 命中的部件文件)`，三者都是根相对名（宿主/部件）或实例标签。 */
+export interface BindingHit { ctx: string; name: string; file: string; }
+
+/**
+ * 「写全配置」的落表计划（R169＝把 `completeFromHits` 的判断搬进判据层，桌面壳照本函数写镜像）。
+ * 规则（与协议 §5 v0.4 同一条尺）：
+ *  - `ctx` 为空＝本文档（画布顶层实例不带宿主段）；
+ *  - **该宿主链上已精控或已录入**（`recorded` 说"有"）⇒ ⛔ 覆写用户手写过的那条，跳过；
+ *  - 同一实例名在**同一宿主**里只记一次（多命中同宿主＝一条），不同宿主各记一条；
+ *  - 一律产 `宿主::实例` 前缀键（裸键＝整表级全局规则，会把编译/沙盒两域同名实例无声顶掉）；
+ *  - 键的宿主段与值都按**本层目录**相对化（读侧 `layerFold` 按层折回根相对）；
+ *  - 命中⛔ 带部件文件 ⇒ 跳过这一条：`file` 为空＝画布当下解不出，⛔ 写成空值落表（读侧的空值是"点名取消远层那条"）。
+ *    这颗不是防御性校验——`compile.completeBindings` 的 `hits` 是 agent 可以直接喂的实参（外部边界）。
+ * `docRel`＝本文档根相对名；`recorded(ctx, inst)` 由调用方按 ctx 的折叠视图回答（⛔ 在这里读盘）。
+ */
+export function completePlan(docRel: string, hits: BindingHit[], recorded: (ctx: string, inst: string) => boolean): Array<{ key: string; value: string }> {
+  const dir = docRel.includes('/') ? docRel.slice(0, docRel.lastIndexOf('/')) : '';
+  const byName = new Map<string, Array<{ ctx: string; value: string }>>();
+  for (const h of hits || []) {
+    const ctx = h.ctx === '' ? docRel : h.ctx;
+    if (recorded(ctx, h.name)) continue;
+    const full = normalizePartName(h.file);
+    if (!full) continue;                                   // 命中⛔ 带文件＝现在解不出，⛔ 写成空值（读侧空值＝取消远层那条）
+    const list = byName.get(h.name) || [];
+    if (!list.some((x) => x.ctx === ctx)) list.push({ ctx, value: layerValue(dir, full) });
+    byName.set(h.name, list);
+  }
+  const out: Array<{ key: string; value: string }> = [];
+  for (const [name, list] of byName) {
+    for (const x of list) out.push({ key: joinBindingKey(relFrom(dir, x.ctx), name), value: x.value });
+  }
+  return out;
+}
+
+/**
  * 写一侧的判据（v0.4／协议 §5）：**只覆写本文档的条目**，别的颗一颗不碰。
  * 入站 map＝画布手里的**折叠视图**（根相对宿主段的前缀键＋裸键），因此必须裁：
  *  - 别档前缀键⛔ 落本表（修前画布一次放置把整张折叠表原样拍回目录＝两域内容互拍的污染主源）；
@@ -113,7 +156,7 @@ export function docLayerWrite(existing: BindingMap, docRel: string, incoming: Bi
     next[k] = String(v);
   }
   for (const [inst, full] of wanted) {
-    next[joinBindingKey(base, inst)] = dir && full.startsWith(`${dir}/`) ? full.slice(dir.length + 1) : relFrom(dir, full);
+    next[joinBindingKey(base, inst)] = layerValue(dir, full);
   }
   return next;
 }

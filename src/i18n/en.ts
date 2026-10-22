@@ -624,6 +624,8 @@ export const EN: Record<string, string> = {
   '自动整理布局': 'Auto-layout',
   '暂无文件（右键空白处新建）': 'No files yet (right-click empty area to create)',
   '正在载入电路文档…': 'Loading circuit document…',
+  '这一版没能写进文件，画布已回到磁盘上的那一份——你刚才改的没保住。': 'This version could not be written to the file; the canvas fell back to what is on disk — your edits were lost.',
+  '知道了': 'Got it',
   '这份文档没能打开：': 'This document could not be opened: ',
   '它可能刚被改名或删掉——回首页挑一份还在的。': 'It may have just been renamed or deleted — go back to the start page and pick one that is still there.',
   'Verilog 清单没能读出来：': 'Could not read the Verilog list: ',

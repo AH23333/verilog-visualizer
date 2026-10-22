@@ -76,6 +76,11 @@ interface Props {
    */
   doc?: {
     name: string; initialJson: string; onCommit(json: string): void;
+    /** 宿主每推一次 `revert` 就换一颗数（R169）。为什么不能只看 `initialJson`：
+     *  画布自己改过之后 DocApp 的 `doc.content` 还停在 init 那份（commit⛔ 回写 React 状态，
+     *  否则每敲一次键盘都触发重载＝画布被自己的输入重置），于是"写失败 ⇒ 回磁盘真值"那一形里
+     *  `initialJson` 常常与状态里那颗**逐字相等** ⇒ effect⛔ 跑，屏幕留着没存进去的那版。 */
+    revertToken?: number;
     /**
      * doc 模式「部件绑定」确认后逐条回调「celltype → 部件文件名」。DocApp 暂存会话
      * Map（makePartSource 优先排头）并经 host.setDocBindings 落盘持久化（.verilogviz.json）。
@@ -144,7 +149,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     setResetNonce((n) => n + 1);
     refreshGates();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc?.name, doc?.initialJson]);
+  }, [doc?.name, doc?.initialJson, doc?.revertToken]);
   // M6 绑定通道（doc 模式）：initialBindings 变（init 载入/bindingsChanged 重读/写全回执）
   // 只刷伪 activeFile.partBindings——喂 setActivePartBindings 的 effect（deps 含 partBindings）随之更新。
   // ⛔ 走上面内容通道：那会 setResetNonce 把没动过的画布重置掉（吞选择/缩放）。
