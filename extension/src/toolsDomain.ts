@@ -330,15 +330,10 @@ export function registerDomainTools(): void {
 
   /* ============ R160 批次四 四-3：解析器输出并呈＋实例层次树（P5/P3——"解析器眼里长什么样"与"树显示的同一份数据"） ============ */
 
-  /** 深度战役（2026-10-19）归位修：res.* 路径族对 sanitizeRel 拒签（`..`/绝对/盘符）折 BAD_ARGS——
-   *  ⛔ 让宿主内核的 "Parent directory traversal is not allowed" 裸抛溜进 HANDLER_ERROR（把"你递了颗坏路径"
-   *  归责成"工具内部炸了"，正是 v2 要根除的形）。四-3/4-4 四颗 path 实参工具共用这把尺。 */
-  const relOrBadArgs = (s: string): string => {
-    try { return sanitizeRel(s); }
-    catch { throw new ToolError('BAD_ARGS',
-      '[API_BAD_ARGS] path/entry/dir 实参被拒（工程根之外的形状：.. / 绝对 / 盘符）', '',
-      '路径按工程根相对给（.. / 绝对 / 盘符开头都拒）——res.listProject / res.listSandbox 列在册名'); }
-  };
+  /** 深度战役（2026-10-19）归位修 → R187 归位到位：那颗主人 `sanitizeRel` 自己就抛带码带因的 `BAD_ARGS`
+   *  （三种坏形状各说一句为什么），这里⛔ 再包一层泛话——旧包装把三种原因折成同一句"实参被拒"，
+   *  调用方拿到的是"你的路径不对"而⛔ 是"哪一项不对、该改成什么"。包装留着只为一件事：⛔ 让任何漏网的原生错误溜进来。 */
+  const relOrBadArgs = (s: string): string => sanitizeRel(s);
 
 
   /** 回包帽 256KB（P9 纪律）：超限就逐个砍最长数组（折半），并标 truncated——列表总数⛔ 静默失真。 */

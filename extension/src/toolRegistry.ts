@@ -214,7 +214,10 @@ export async function executeTool(
 export function argUri(v: unknown, root?: vscode.Uri): vscode.Uri {
   if (v && typeof v === 'object' && 'fsPath' in (v as any)) return v as vscode.Uri;
   const s = String(v ?? '').trim();
-  if (!s) throw new Error('uri 实参为空（工具调用缺必填路径）');
+  // R187・这颗是**最宽的漏斗**：每一颗带 uri/path/dir 实参的工具都要过它。旧版裸抛 ⇒ 执行器把它折成
+  // `HANDLER_ERROR`＝"你少递了颗路径"被说成"工具内部炸了"（R177 同一形状，射程最大的那一颗）。
+  if (!s) throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] uri/path/dir 实参为空（这颗工具要一颗路径）', '',
+    '给根相对名（如 top.v、tb/counter.v）或 fsPath/file: 绝对形；在册的名字问 res.listProject／host.listSources');
   if (/^file:\/\//i.test(s)) {
     let p = s.replace(/^file:\/\//i, '');
     try { p = decodeURIComponent(p); } catch { /* 编码坏＝原样 */ }

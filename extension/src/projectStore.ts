@@ -36,6 +36,7 @@ export interface FsLike {
  */
 export { VERILOG_EXT, SANDBOX_EXT, extOf } from '../../shared/verilogDomain';
 import { extOf, VERILOG_EXT, SANDBOX_EXT } from '../../shared/verilogDomain';
+import { ToolError } from './toolRegistry';   // 这条 import 与 `toolRegistry → apiAudit → dispatch → 本档` 构成环；环上是惰性的（两边都只在函数体里读对方，模块体内⛔ 取值），esbuild 与 vitest 两侧本轮各验一次
 export const CONFIG_FILE = 'verilog-viz.config.json';
 
 /**
@@ -47,12 +48,21 @@ export const CONFIG_FILE = 'verilog-viz.config.json';
  */
 const shouldSkipDir = (name: string) => name === 'node_modules' || name.startsWith('.');
 
-/** 相对路径 → 分隔符归一；绝对路径或含 `..` 一律拒（对齐 Rust `sanitize_path`） */
+/** 相对路径 → 分隔符归一；三种坏形状各说一句为什么（R187）。
+ *  ⚠ 这颗是 **API 面的路径规则主人**：`res.*` 那族与任何走它的工具都吃这三条。旧版抛的是英文裸 Error，
+ *  于是①执行器把它折成 `HANDLER_ERROR`（把调用方的实参错报成"工具内部炸了"）②三种原因被外层包装折成一句泛话，
+ *  调用方修不了。原因只在这里说一次——外层⛔ 再各自补一份（那正是"两处各写一句"会漂的地方）。
+ *  ⚠ 与桌面壳那颗同名纪律**不是**同一份：Rust 侧 `sanitize_rel`（`src-tauri/src/protocol.rs:412`，注释里点的是扩展壳
+ *  `sanitizeRelName` 那颗**输入框消毒**）是"丢段＋fallback"，这颗是"拒并说清哪一种"。旧注释写的"对齐 Rust `sanitize_path`"
+ *  指的是那颗⛔ 存在的函数（现读 src-tauri 里 grep `sanitize_path` 零命中），已更正；两壳差异登记在任务 #112。 */
 export function sanitizeRel(name: string): string {
   const rel = String(name || '').replace(/\\/g, '/');
-  if (!rel) throw new Error('路径为空');
-  if (rel.startsWith('/') || /^[a-zA-Z]:/.test(rel)) throw new Error('Absolute paths are not allowed');
-  if (rel.split('/').some((seg) => seg === '..')) throw new Error('Parent directory traversal is not allowed');
+  if (!rel) throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] 路径实参为空（这颗工具要一颗档名）', '',
+    '给根相对名；在册的名字问 res.listProject／res.listSandbox');
+  if (rel.startsWith('/') || /^[a-zA-Z]:/.test(rel)) throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] 路径实参是绝对路径或带盘符：${rel}`, '',
+    '按工程根相对给（如 top.v、tb/counter.v）；在册的名字问 res.listProject／res.listSandbox，工程外的文件不在 API 面射程内');
+  if (rel.split('/').some((seg) => seg === '..')) throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] 路径实参含 \`..\` 穿越段：${rel}`, '',
+    '去掉 `..`，从工程根写完整相对路径（穿越一律拒，防写出工程外）；在册的名字问 res.listProject／res.listSandbox');
   return rel;
 }
 
@@ -176,7 +186,10 @@ export class ProjectStore {
 
   async readConfig(): Promise<string> {
     const abs = this.abs(CONFIG_FILE);
-    if (!(await this.fs.stat(abs))) throw new Error('Config file not found');
+    // R187：这颗原来是裸抛（英文），走得到它的都是工具/命令路径 ⇒ 会被折成"内部炸了"。
+    //   "工程里还没写过绑定表"是一种**正常状态**，该按 NOT_FOUND 说清并指下一步。
+    if (!(await this.fs.stat(abs))) throw new ToolError('NOT_FOUND', '[API_NOT_FOUND] 工程根下没有 .verilogviz.json（这颗工程还没写过绑定表）', '',
+      '读表用 bindings.get（空表也算成功），写表用 bindings.set 或 bindings.complete');
     return new TextDecoder().decode(await this.fs.readFile(abs));
   }
 
