@@ -707,7 +707,30 @@ Configure the agent backend (mock/aider/claude/custom command) — panel and RPC
     },
     "config": {
       "type": "object",
-      "description": "backend config: model (aider; a local Ollama endpoint works) / apiKey (claude) / command (override the default)"
+      "description": "Backend settings: model (aider; a local Ollama endpoint works) / apiKey (claude) / command (overrides the default) / permissionMode (claude; see its enum — default when unset, which disallows native write tools).",
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "apiKey": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "permissionMode": {
+          "type": "string",
+          "enum": [
+            "default",
+            "acceptEdits",
+            "plan",
+            "auto",
+            "dontAsk",
+            "bypassPermissions"
+          ],
+          "description": "Claude permission mode. WARNING: bypassPermissions means \"skips all safety checks\" per the official docs — native tools confirm nothing, bypassing the four gates and the .vv/audit ledger here. The panel says it out loud and a line goes into the ledger as agent.posture."
+        }
+      }
     }
   }
 }

@@ -578,3 +578,17 @@ Rust 接 `doc_layer_write`/`layer_fold`＋`bindingsChanged` emit 在场＋整段
 自检·R176（工程档未知字段逐颗点名"已忽略"而那颗调用照走）＋R184 两格（`failWrites` 旋钮演写失败回灌：`pending>0`→`lost==0`→`lastError` 在场→两行最终落盘；
 日档滚动演标记行：`byVerdict` 合计 400、`total` 401、`lost` 121、`denials` ⛔ 把标记行算成一次拒绝）。台架 **M23/M24** 各打红一颗，红名逐颗是这两格本身（正本在 `.tmpbuild/r171-bench/M23-host.log`）。
 ⛔ 未量的那半颗照实在账上（任务 #107）：R184 ③"并发 flush 互相覆盖"在假宿主里⛔ 摆得出来——桩的 `writeFile` 同步完成，这条臂走不到；登记 UNVERIFIED，⛔ 进发布说明。
+
+### ⑤-补19 R188：agent 的默认姿态进第⑤层——两壳＋RPC 名册三份名单逐颗相等（台架 31 臂 BAD=0・cargo 18/0）
+
+这一族加的不是"多一格断言"，而是把**外部 CLI 的旗标**纳入对账：产品自己 spawn 的 agent 一直是四道闸最大的洞（§4#13），
+而它只在**装了 claude 的机器**上才判得动——本机⛔ 装（现读 `claude: command not found`），所以这一刀把"能机检的那一维"全部机检掉，
+把"只有真机能判的那一维"精确挂进 §6 第 10 条（UNVERIFIED，⛔ 进发布说明）。
+
+- 新增两把尺：`posture`＝`vitest tests/unit/extensionHost.test.ts -t R188`（假宿主真打 `host.agentConfig`→`host.agentRun`，读日档里那行 `agent.posture`），
+  `agent`＝`vitest tests/unit/agentMcp.test.ts`（纯函数＋argv 的 token 形状＋**跨语言三份名单**：TS `PERMISSION_MODES`／Rust `PERMISSION_MODES`／RPC 名册那颗 `enum`）。
+- 四臂 M27–M30＝默认档回全开／不再摘原生写面／拼错不再回落／Rust 那颗旗标改名。**M28 的读法值得记**：`agent=red(1)` 而 `posture=green(None)`——
+  账上那句与 argv 那颗**本就是两维**，只盯账的那把尺对"argv 没摘面"是聋的（一颗缺陷两种下落只量到一种＝名册 480 那一族）。
+- M0 正件从九把尺加到**十一把**（本轮逐颗 `rc=0`）：两颗新尺都进正件，⛔ 让"新尺从没在改前跑过"混过去。
+- 本批另抓到三颗仪器自坏（`CALLER_UI` 打 rpc-only 那颗／漏 `sessionId`／假宿主 `ctx()` 缺 `extensionPath`）与两处锚点漂（i18n 那颗孤儿键、漂移闸⑪钉的是被改掉的旧形状）。
+  这几颗都不是产品缺陷，但**都是被闸抓出来的**——第⑤层的价值正在这里：改坏的那一行自己会说话。

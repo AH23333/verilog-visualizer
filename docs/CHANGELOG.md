@@ -7,6 +7,44 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R188：agent 那一路的默认姿态改成有闸——放开要显式选择、要上屏、要进账（2026-10-22）
+
+> §4#13 从 R162 起就挂着同一句话：两颗壳都拿 `--permission-mode bypassPermissions` 起 claude，且**没有**收窄工具面。
+> 那一档按官方说法 "skips all safety checks"，而 `-p`（无头）里没人能答允 ⇒ 我们这几批修的四道闸与 `.vv/audit` 账，
+> 在"产品自己 spawn 的那颗进程"面前形同虚设，而账上只看得出"跑了一次 agent"，看不出它当时有多大面。
+
+### Changed
+- **安全默认翻转**（`extension/src/agentRuntime.ts`＋`src-tauri/src/agent.rs`）：`--permission-mode` 由一路 `bypassPermissions` 改为 **`default`**，
+  并于有闸姿态交 `--disallowedTools Edit MultiEdit Write NotebookEdit Bash`——**一颗一个 token**（现读 cli-reference 的用法行 `--disallowedTools "Edit" "*"`；
+  拼成逗号一坨＝那是一颗⛔ 命中的工具名＝"看起来收窄了而⛔ 收窄"，正是这颗缺陷的另一副脸）。
+- **放开只剩一条显式的路**：`config.permissionMode:"bypassPermissions"`。那一轮 ①屏幕上喊（再⛔ 只是 console 留痕）②账上落一行 `agent.posture`
+  （`backend=… mode=… gated=… nativeTools=…`）。名单外的拼错**回落 `default` 并把用户写的原文照实说出来**——
+  默默收下拼错＝那道闸其实不存在，而把拼错变成"整轮起不来"又是更坏的形状。
+- **一句话只有一个主人**：屏幕上那句与账上那行由同一颗 `agentPosture()` 算（`dispatch.ts` 落账用的就是它），⛔ 两处各算一次。
+- 桌面壳那句裸 CLI 的话改成**按姿态现算**：默认档那一轮它只能说"已收窄原生写面＝这一轮只能读"，
+  而不是继续说"改动不进门禁也不落账"（那句只在旧的 bypass 下才对）。`aider` 那一路也如实报无闸（`--yes-always`＝改动全自动接受）。
+
+### Added
+- `tests/unit/agentMcp.test.ts` 新增 **R188 六格**：默认档・放开只认 `bypassPermissions`・拼错回落且说得出原文・
+  argv 的 token 形状（＋"放开那档⛔ 带这颗旗标"的反件）・aider/mock 如实・**两壳＋RPC 名册三份名单逐颗相等**・Rust⛔ 再硬编默认。
+- `tests/unit/extensionHost.test.ts` 自检·R188：假宿主真打 `host.agentConfig`→`host.agentRun`，两种姿态各在日档落一行（`gated=true`／`gated=false`）。
+- 台架新增两把尺（`posture`＝`-t R188`、`agent`＝`agentMcp.test.ts`）与四臂 **M27–M30**；M0 正件同时跑这十一把尺。
+- `host.agentConfig` 的 `config` 补上真形状（`model`/`apiKey`/`command`/`permissionMode`＋enum），对外参考与面板拿到的同一份。
+
+### 收口读数
+`pnpm ext:check` rc=0・`cargo test --offline` **18 passed / 0 failed**・`pnpm exec vitest run tests/unit/extensionHost.test.ts` **216 passed (216)**・
+`tests/unit/agentMcp.test.ts` **8 passed (8)**・`i18n.test.ts`＋`tauriMirror.test.ts` 两档 **2 passed**・台架 **arms=31 BAD=0**
+（`M27 posture=red(1) + agent=red(2)`・`M28 agent=red(1), posture=green(None)`・`M29 agent=red(1)`・`M30 agent=red(1)`；M0 十一把尺逐颗 `rc=0`）。
+本批三颗仪器自坏（都记进账本）：①新证人起手用 `CALLER_UI` 打 `host.agentConfig` ⇒ `[API_SURFACE_DENIED]`——**我的钥匙挑错**（那颗只在 rpc 面），同一族第三次踩；
+②那颗调用漏 `sessionId` ⇒ 执行器 `API_BAD_ARGS` 当场把"这是调用方的实参错"说给我听（闸是好的）；
+③假宿主 `ctx()` 一直⛔ `extensionPath`——第一次经由执行器走到 `runAgent` 才露脸（桩少了一颗真宿主恒有的字段＝这条路径从没被测过）。
+另：`pnpm test` 首跑 3 档红＝两颗是我的锚（i18n 那颗孤儿键＝旧描述串的英文项没了读者；漂移闸⑪那颗钉的是被我改掉的 `if raw_cli {` 形状），
+第三颗是 `api:doc` 差闸按设计"先自 heal 再当场红"（`host.agentConfig` 的 schema 变了 ⇒ 生成档 **+24 / −1**），复称两档绿。
+⚠ **两颗没量到的，照实登记**：①本机⛔ 装 `claude`（现读 `claude: command not found`）⇒ 旗标拼法已按官方文档逐字核对，但**真实 CLI 会不会照这些名字拒工具**＝§6 第 10 条，UNVERIFIED；
+②统一调用层上⛔ 任何一颗"把正文写进已有源码"的工具（现读 52 颗：能建／改名／删／读，⛔ 写正文那颗）⇒ 有闸默认之下 agent 读得到而写不了。
+这是本批**故意留下的窄**（fail-closed 比 fail-open 好），补那颗工具＝下一刀 **R190／任务 #111**，⛔ 进发布说明。
+
+---
 ## [未发布 Unreleased] — R176＋R177＋R184：报错的归责、悄悄少掉的账，与那份教错的说明书（2026-10-22）
 
 > 三颗账同一批，因为它们其实是同一件事：**程序知道自己没做／不知道用户写错了，却不说**。
