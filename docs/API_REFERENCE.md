@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **54** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关
+> apiVersion `0.1.0` · 生成工具数 **55** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -39,6 +39,7 @@
 | `fs.rename` | Rename | file-write | file-write | ui/mcp | — | `verilogViz.renameFile` | 0.2.0 |
 | `fs.revealInOS` | Reveal in file explorer | read | none | ui | — | `verilogViz.revealInOS` | 0.2.0 |
 | `fs.writeTextFile` | Write text | file-write | file-write | ui/mcp | **HITL** | `fs.writeTextFile` | 0.5.0 |
+| `host.agentApproval` | Approval receipt (desktop card) | read | none | rpc | — | `agentApproval` | 0.5.2 |
 | `host.agentConfig` | Configure the agent backend | config-write | none | rpc | — | `agentConfig` | 0.5.0 |
 | `host.agentRun` | Run one agent turn | process | process | rpc | — | `agentRun` | 0.5.0 |
 | `host.appendOutput` | Write output panel | read | none | rpc | — | `appendOutput` | 0.1.0 |
@@ -722,6 +723,36 @@ Write a whole UTF-8 body into a Verilog source or note file (overwrite style, ca
 
 ```ts
 uri:string, bytes:number, created:boolean, replacedBytes:number|null
+```
+
+### `host.agentApproval` — Approval receipt (desktop card)
+
+R163-C 18th method · approval receipt: a human verdict on the desktop approval card goes back to the bridge thread (finding the in-flight item = settle it; missing it = NOT_FOUND truth — already timed out / already answered / wrong id). The same-named arm on the vscode side always answers NOT_FOUND: over there HITL is the native VS Code modal, nothing is in flight on this line (the semantic leg of the two-shell roster equation)
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "approvalId": {
+      "type": "string",
+      "description": "The approvalId from the card event (same string as the ledger traceId)"
+    },
+    "approved": {
+      "type": "boolean",
+      "description": "true = allow this shot; false = refuse (both settle it)"
+    }
+  },
+  "required": [
+    "approvalId",
+    "approved"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+resolved:boolean
 ```
 
 ### `host.agentConfig` — Configure the agent backend
@@ -1559,7 +1590,7 @@ apiVersion:string, schemaVersion:string|null, surfacesGlobal:Record<string,boole
 
 ## 尚未收编（第二批挂账）
 
-- webview RPC：待迁 **0** 颗（契约 rpc 面在册 17 颗已全部走 `executeTool`；名册正本＝`dispatch.ts` 那颗 `RPC_METHODS`，对账锁拿它与契约 rpc 投影双向钉）。
+- webview RPC：待迁 **0** 颗（契约 rpc 面在册 18 颗已全部走 `executeTool`；名册正本＝`dispatch.ts` 那颗 `RPC_METHODS`，对账锁拿它与契约 rpc 投影双向钉）。
 - 契约上账、非 rpc 面且⛔ registry handler：**0** 颗（（无））——这几颗现在由命令面板直调 Extension Host 里的实现，绕开 executeTool。
 - 反向（registry 有 handler 而契约⛔ 上账）：**0** 颗（（无））。
 - OS 拖入的字节流写盘（拖拽 writeDropped 内联中）。

@@ -1604,6 +1604,15 @@ describe('R137 目录级显式绑定（`.verilogviz.json` 在盘可见、仿 set
     expect(raw).not.toContain('xxxxxx');                                                  // 电路内容零字符落地（脱敏红线）
   });
 
+  it('R163-C agentApproval 在扩展壳＝恒 NOT_FOUND 真话（本壳审批走原生弹窗，⛔ 假装结算成功）', async () => {
+    await boot({ folders: ['D:/aa'], seed: { 'D:/aa/.vv/project.json': '{"kind":"project"}' } });
+    await new Promise((r) => setTimeout(r, 5));
+    const r = await rpc(vscode.state.panels[0], 'agentApproval', { approvalId: 'deadbeef', approved: true });
+    expect(r.ok).toBe(false);
+    expect(String(r.error ?? JSON.stringify(r))).toContain('NOT_FOUND');
+    expect(String(r.error ?? '')).toContain('原生弹窗');            // 真话说"为什么这里没有在途"
+  });
+
   it('R163-A host.writeTextFile 真打（桥的写面走闸走账；拒单不落盘、成功落盘逐字读回）', async () => {
     await boot({ folders: ['D:/wt'], seed: { 'D:/wt/.vv/project.json': '{"kind":"project"}' } });
     await new Promise((r) => setTimeout(r, 5));

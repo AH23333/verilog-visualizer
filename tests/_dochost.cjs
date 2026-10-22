@@ -54,7 +54,7 @@ async function installFakeHost(page, seed) {
       Object.keys(mem).forEach((k) => delete mem[k]);
       Object.assign(mem, fs);
     };
-    const hist = { reqs: [], reads: [], exports: [], tables: [], completes: [], edits: [], problems: [], outputs: [], docMessages: [], unknown: [] };
+    const hist = { reqs: [], reads: [], exports: [], tables: [], completes: [], edits: [], problems: [], outputs: [], docMessages: [], unknown: [], approvals: [] };
     window.__vvHost = { files: readFs(), docName: s.docName, hist, get lastEdit() { return hist.edits.length ? hist.edits[hist.edits.length - 1] : null; } };
     // 出向通道按**壳**分岔：VS Code 那侧是直接 window message；桌面壳那侧必须走垫片注册的
     // `listen('vvh-message')`（`index.html`/`doc.html` 里那段真代码），否则我测的是我自己写的形状。
@@ -167,6 +167,13 @@ async function installFakeHost(page, seed) {
             if (n.toLowerCase().endsWith('.djs')) pushSiblings();     // 另存成一颗部件＝别的画布该看见（Rust save_export 同臂）
             return reply(m.id, n);
           }
+          if (m.method === 'agentApproval') {
+            // R163-C 第 18 颗：卡的回执进账（真壳从 PENDING 摘 tx；假壳只如实记——
+            // "摘不到＝NOT_FOUND"那一臂由 s.approvalMiss 演（迟到点击的形状））。
+            hist.approvals.push({ approvalId: String(args.approvalId || ''), approved: args.approved === true });
+            if (s.approvalMiss) return reply(m.id, null, '[API_NOT_FOUND] 那颗审批不在途（已答过/已超时/id 错）——浮卡自收，⛔ 重复结算');
+            return reply(m.id, { resolved: true });
+          }
           if (m.method === 'publishProblems') { hist.problems.push(args.items || []); return reply(m.id, null); }
           if (m.method === 'appendOutput') { hist.outputs.push(String(args.text || '')); return reply(m.id, null); }
           if (m.method === 'jumpToSource') return reply(m.id, null);
@@ -205,6 +212,8 @@ async function installFakeHost(page, seed) {
       getState: () => window.__vvState,
       setState: (v) => { window.__vvState = v; },
     };
+    // R163-C：审批事件推入口（真壳＝Rust approval::request 经 emit；这里由闸门脚本点名触发）
+    window.__vvHost.pushApproval = (ev) => emit({ vvh: 'push', op: 'approval', event: ev });
     window.acquireVsCodeApi = () => api;                  // VS Code 那侧：SPA 直接 acquire 这颗
     if (s.tauri) {
       // 桌面壳形状：⛔ 把 `api` 直接塞给 SPA，而是让 `index.html`/`doc.html` 里那段**真垫片**跑起来
@@ -254,6 +263,7 @@ async function fakeHostReadout(page) {
       problemItems: h.hist.problems.reduce((a, b) => a.concat(b), []),
       outputs: h.hist.outputs.length,
       docMessages: h.hist.docMessages.slice(),
+      approvals: (h.hist.approvals || []).slice(),
     };
   });
 }

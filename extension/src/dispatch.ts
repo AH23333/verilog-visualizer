@@ -136,7 +136,7 @@ export const RPC_METHODS = [
   'importLegacyData', 'getAllBindings', 'setDocBindings', 'jumpToSource',
   'agentConfig', 'agentRun',
   'listDocs', 'openDoc', 'newDoc',
-  'listSources', 'readSource', 'writeTextFile',
+  'listSources', 'readSource', 'writeTextFile', 'agentApproval',
 ] as const;
 export type RpcMethod = typeof RPC_METHODS[number];
 
@@ -444,6 +444,13 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       return { path: rel.replace(/\\/g, '/'), bytes: r.bytes, created: r.created, replacedBytes: r.replacedBytes };
     }
 
+    // R163-C 第 18 颗·审批回执：扩展壳的 HITL 是 VS Code 原生 modal（executeTool 第④闸），
+    // 这条线上**没有在途审批**——回执打过来必是拿错壳/迟到的点击，喊真话⛔ 假装结算成功。
+    case 'agentApproval':
+      throw new ToolError('NOT_FOUND',
+        '[API_NOT_FOUND] 本壳没有在途审批（扩展壳的 agent 审批走 VS Code 原生弹窗，不经在屏浮卡）', '',
+        '浮卡回执是桌面壳那一侧的通道（R163-C）；这里摘不到东西是正确行为');
+
     // 画布双击器件 → 跳回源码行（旧 UI 的"点画布找代码"反向通道）
     case 'jumpToSource': {
       const uri = vscode.Uri.joinPath(projectRoot(context), String(args.file || ''));
@@ -621,6 +628,17 @@ const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema }> = {
           },
         },
       },
+    },
+  },
+  agentApproval: {
+    title: '审批回执（桌面浮卡）',
+    schema: {
+      type: 'object',
+      properties: {
+        approvalId: { type: 'string', description: '浮卡事件里那颗 approvalId（＝账上 traceId 同串）' },
+        approved: { type: 'boolean', description: 'true＝允许这一枪；false＝摇头（两者都算结算）' },
+      },
+      required: ['approvalId', 'approved'],
     },
   },
   writeTextFile: {

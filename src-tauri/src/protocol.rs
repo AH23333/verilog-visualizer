@@ -36,7 +36,7 @@ use crate::AppState;
 /// 而 Rust 这边此前逐颗写裸中文（现读 grep `API_` **0** 命中）⇒ 同一次失败在两壳给出两种线索，
 /// 按码分流的调用方（画布、更是要在最坏情况下自查的 agent）在桌面壳永远分不出来。
 /// 前缀由构造保证 ⇒ ⛔ 有人在正文里手打 `[API_`（漂移闸⑫问的是"每条 Err 都走这颗"＋"码集⊆TS 词表"）。
-fn errf(code: &str, msg: impl Into<String>) -> String {
+pub(crate) fn errf(code: &str, msg: impl Into<String>) -> String {
     format!("[API_{}] {}", code, msg.into())
 }
 
@@ -656,7 +656,7 @@ fn get_config() -> Value {
     })
 }
 
-fn save_export(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+pub(crate) fn save_export(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
     let default_name = args.get("defaultName").and_then(|v| v.as_str()).unwrap_or("export.bin");
     let b64 = args.get("base64").and_then(|v| v.as_str()).unwrap_or("");
     let bytes = B64.decode(b64).map_err(|e| errf("BAD_ARGS", format!("base64 解码失败: {e}")))?;
@@ -674,7 +674,7 @@ fn save_export(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<
     Ok(json!(final_name))
 }
 
-fn copy_to_sandbox(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+pub(crate) fn copy_to_sandbox(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
     let root = project_root(state);
     let files = args.get("files").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     let mut written = Vec::new();
@@ -697,7 +697,7 @@ fn copy_to_sandbox(app: &AppHandle, state: &State<AppState>, args: Value) -> Res
     Ok(json!(written))
 }
 
-fn import_legacy(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+pub(crate) fn import_legacy(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
     let root = project_root(state);
     let items = args.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     let mut written = Vec::new();
@@ -918,7 +918,7 @@ fn write_doc_table(app: &AppHandle, state: &State<AppState>, doc_name: &str, inc
 /// 与扩展壳吃**同一份** `shared/bindingsFixtures.json` 成对判（旧形状整段替换＝一次放置顶掉同表 5~9 条别档绑定）。
 /// 写完广播 `bindingsChanged`（§4#20）：扩展壳同位置是 `broadcastBindingsChanged()`，
 /// 桌面壳此前⛔ emit ⇒ 活画布看不见自己刚写的表，要刷新才亮。
-fn set_doc_bindings(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+pub(crate) fn set_doc_bindings(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
     let doc_name = args.get("docName").and_then(|v| v.as_str()).unwrap_or("");
     let bindings = args.get("bindings").cloned().unwrap_or(json!({}));
     let incoming = bindings.as_object().cloned().unwrap_or_default();
@@ -1010,7 +1010,7 @@ const TEXT_WRITE_CAP: u64 = 256 * 1024;
 // 跳目录名册与"点开头"⛔ 再抄一份——上面 266 行的 SCAN_EXCLUDE_DIRS/is_excluded_dir_name 就是那颗主人（R186 登过册的同款"第二真源"陷阱）。
 
 /// 落一笔正文（六拒＝工程外/跳目录/射程/帽/覆写承认/父目录）。rel 必须已过 api_rel。
-fn write_text_at(root: &Path, rel: &str, content: &str, overwrite: bool, label: &str) -> Result<Value, String> {
+pub(crate) fn write_text_at(root: &Path, rel: &str, content: &str, overwrite: bool, label: &str) -> Result<Value, String> {
     let segs: Vec<&str> = rel.split('/').collect();
     let (head, base) = segs.split_at(segs.len() - 1);
     let base = base.first().copied().unwrap_or("");
@@ -1087,11 +1087,22 @@ fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value)
         }
         "agentRun" => {
             let cwd = project_root(state);
-            crate::mcpserver::ensure(cwd.clone()); // R163-B：桥先于 agent 起（幂等；扩展壳同工程在服务＝探活让位）
+            crate::mcpserver::ensure(cwd.clone(), app.clone()); // R163-B：桥先于 agent 起（幂等；扩展壳同工程在服务＝探活让位）。R163-C：带 app＝桥上 requiresApproval 能上屏
             agent::run(app.clone(), cwd, args);
             Ok(json!({ "accepted": true }))
         }
         "writeTextFile" => write_text_file(state, args),
+        // R163-C 第 18 颗：HITL 上屏确认的回执——前端审批卡按"允许/拒绝"打回这里。
+        // 摘得到＝结算；摘不到＝那颗已超时/已答过（NOT_FOUND 真话，卡自收）。
+        "agentApproval" => {
+            let id = args.get("approvalId").and_then(|v| v.as_str()).unwrap_or("");
+            let approved = args.get("approved").and_then(|v| v.as_bool()).unwrap_or(false);
+            if crate::approval::resolve(id, approved) {
+                Ok(json!({ "resolved": true }))
+            } else {
+                Err(errf("NOT_FOUND", "那颗审批不在途（已答过/已超时/id 错）——浮卡自收，⛔ 重复结算"))
+            }
+        }
         _ => Err(unknown_method(method)),
     }
 }

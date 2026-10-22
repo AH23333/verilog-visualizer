@@ -606,6 +606,18 @@
       "since": "0.5.0",
       "description": "跑一轮 agent（宿主后端 spawn 子进程、NDJSON 流式回传）；未信任工作区被信任闸拦（NOT_APPROVED）。仅面板与原生 RPC，⛔ mcp 面"
     },
+    "host.agentApproval": {
+      "perm": "read",
+      "sideEffects": "none",
+      "surfaces": [
+        "rpc"
+      ],
+      "ref": "agentApproval",
+      "returns": "resolved:boolean",
+      "idempotent": false,
+      "since": "0.5.2",
+      "description": "R163-C 第 18 颗·审批回执：桌面浮卡上人按允许/拒绝后把结论送回桥线程（摘到在途颗＝结算；摘不到＝NOT_FOUND 真话——已超时/已答过/id 错）。扩展壳同名臂恒 NOT_FOUND：那边 HITL 走 VS Code 原生弹窗，这条线上没有在途审批（名册双壳等式的语义腿）"
+    },
     "host.writeTextFile": {
       "perm": "file-write",
       "sideEffects": "file-write",

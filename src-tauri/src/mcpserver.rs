@@ -18,9 +18,11 @@
 //! sideEffects≠none 的颗＝当场红**——放宽必须与那把尺一起改，⛔ 悄悄放行。
 
 use crate::audit;
+use crate::protocol::errf;
 use serde_json::{json, Value};
 use std::path::Path;
 use std::path::PathBuf;
+use tauri::{AppHandle, Manager, State};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// 单行请求的硬帽（与 mcpBridge 同数：agent 塞 50MB 的 args 不是想伺候的调用方）。
@@ -100,7 +102,16 @@ struct DesktopTool {
     description: &'static str,
     required: &'static [&'static str],
     returns: &'static str,
+    perm: &'static str,
+    side_effects: &'static str,
+    /// R163-C：requiresApproval 的颗先过人的浮卡（approval::request），点了头才落实现体。
+    requires_approval: bool,
+    /// 审批卡上那句"这次动的是什么"（只读颗用不上＝空函数）。
+    detail: fn(&Value) -> String,
     schema: fn() -> Value,
+}
+fn no_detail(_: &Value) -> String {
+    String::new()
 }
 
 fn schema_empty() -> Value {
@@ -111,6 +122,31 @@ fn schema_read_audit() -> Value {
         "type": "object",
         "properties": { "limit": { "type": "number", "description": "尾 N 行（默认 50，帽 500）" } }
     })
+}
+fn schema_write_text() -> Value {
+    json!({ "type": "object", "properties": {
+        "uri": { "type": "string", "description": "目标文件（根相对或工程内 fsPath，且⛔ 工程外）" },
+        "content": { "type": "string", "description": "整段新正文（覆写式；这颗工具⛔ diff／补丁语义）" },
+        "overwrite": { "type": "boolean", "description": "目标已在盘上时必须显式给 true＝承认会盖掉现有内容" }
+    }, "required": ["uri", "content"] })
+}
+fn schema_copy_sandbox() -> Value {
+    json!({ "type": "object", "properties": { "files": { "type": "array", "description": "第 0 颗＝主电路；其余为子部件（逐颗落 <name>.djs 并写所在目录绑定表）" } } })
+}
+fn schema_set_bindings() -> Value {
+    json!({ "type": "object", "properties": {
+        "docName": { "type": "string", "description": "根相对文档路径；表落在它的目录层" },
+        "bindings": { "type": "object", "description": "celltype → 部件文件" }
+    } })
+}
+fn schema_save_export() -> Value {
+    json!({ "type": "object", "properties": {
+        "base64": { "type": "string", "description": "要写出去的字节（base64）" },
+        "defaultName": { "type": "string", "description": "默认文件名（决定落盘名；重名 (n) 让位）" }
+    }, "required": ["base64", "defaultName"] })
+}
+fn schema_import_legacy() -> Value {
+    json!({ "type": "object", "properties": { "items": { "type": "array", "description": "旧 localStorage 档条目（name/content，可带 key/role/bindings 身份三颗）" } } })
 }
 fn schema_bindings_get() -> Value {
     json!({
@@ -128,6 +164,10 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         description: "现读本桌面壳 MCP 桥活着的工具清单（注册表真相＝mcpserver.rs 那张表；写面在 HITL 上屏那刀之前恒为 0 颗）。",
         required: &[],
         returns: "tools:array",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        detail: no_detail,
         schema: schema_empty,
     },
     DesktopTool {
@@ -136,6 +176,10 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         description: "读 .vv/audit/trace-<当日>.jsonl 的尾部——agent 自查刚才那几枪的 verdict/traceId（与扩展壳同名颗同语义，账本同一本格式）。",
         required: &[],
         returns: "lines:array, file:string",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        detail: no_detail,
         schema: schema_read_audit,
     },
     DesktopTool {
@@ -144,9 +188,135 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         description: "目录级绑定链合并（近层覆盖；不给 doc＝工程根表原文）。折叠规则＝桌面 protocol::bindings_chain，与 RPC getAllBindings 同一颗主人。",
         required: &[],
         returns: "bindings:object",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        detail: no_detail,
         schema: schema_bindings_get,
     },
+    // ── R163-C 写面五颗：id/required/perm/sideEffects/requiresApproval 逐颗对齐扩展壳契约
+    //（tauriMirror 第六把尺对账）。三颗审批颗 ⊆ 扩展壳 requiresApproval 四颗名单——
+    // fs.delete 桌面⛔ 实现＝不入册，⛔ 为凑数造半颗。
+    DesktopTool {
+        id: "fs.writeTextFile",
+        title: "写正文",
+        description: "把整段 UTF-8 正文写进 Verilog 源码或说明文本（覆写式，帽 256KB）；目标已存在要显式 overwrite；.djs／绑定表／.vv/* 一律拒。实体＝protocol::write_text_at（与 RPC 桥那颗同一实现体）。",
+        required: &["uri", "content"],
+        returns: "uri:string, bytes:number, created:boolean, replacedBytes:number|null",
+        perm: "file-write",
+        side_effects: "file-write",
+        requires_approval: true,
+        detail: |a| format!("写入 {}（{} 字节）", a.get("uri").and_then(|v| v.as_str()).unwrap_or("(⛔ 带 uri)"), a.get("content").and_then(|v| v.as_str()).map(|s| s.len()).unwrap_or(0)),
+        schema: schema_write_text,
+    },
+    DesktopTool {
+        id: "host.copyToSandbox",
+        title: "编译图落沙盒",
+        description: "把画布编译图的第 0 颗＝主电路、其余＝子部件逐颗落 <name>.djs 并写所在目录绑定表。实体＝protocol::copy_to_sandbox。",
+        required: &[],
+        returns: "written:string[], skipped:number",
+        perm: "file-write",
+        side_effects: "file-write",
+        requires_approval: true,
+        detail: |a| format!("复制 {} 颗 .djs 进沙盒", a.get("files").and_then(|v| v.as_array()).map(|v| v.len()).unwrap_or(0)),
+        schema: schema_copy_sandbox,
+    },
+    DesktopTool {
+        id: "host.setDocBindings",
+        title: "写一份文档的绑定表",
+        description: "只覆写本文档的条目（v0.4 判据：别档前缀键不落本表、手编条目一颗不碰）。实体＝protocol::set_doc_bindings。",
+        required: &[],
+        returns: "string",
+        perm: "config-write",
+        side_effects: "file-write",
+        requires_approval: true,
+        detail: |a| format!("写「{}」的绑定表", a.get("docName").and_then(|v| v.as_str()).unwrap_or("(无名文档)")),
+        schema: schema_set_bindings,
+    },
+    DesktopTool {
+        id: "host.saveExportFile",
+        title: "宿主另存为",
+        description: "把 base64 字节落进工程（桌面壳＝直接落工程根，与扩展壳非交互档同形；(n) 让位，回落点名）。实体＝protocol::save_export。",
+        required: &["base64", "defaultName"],
+        returns: "string",
+        perm: "file-write",
+        side_effects: "file-write",
+        requires_approval: false,
+        detail: no_detail,
+        schema: schema_save_export,
+    },
+    DesktopTool {
+        id: "host.importLegacyData",
+        title: "旧档一次性搬运",
+        description: "旧 localStorage 档搬成真文件（可带身份三颗跟着落目录绑定表）。实体＝protocol::import_legacy。",
+        required: &[],
+        returns: "written:string[], skipped:number",
+        perm: "file-write",
+        side_effects: "file-write",
+        requires_approval: false,
+        detail: no_detail,
+        schema: schema_import_legacy,
+    },
 ];
+
+/// 桥的宿主面（R163-C）：审批要上屏（emit）、写面要落真实现（protocol 那几颗）——
+/// 两件都只有带着 AppHandle 的生产壳做得了；测试传 FakeHost（预置答案＋只量 write_text_at 真盘）。
+pub trait BridgeHost {
+    /// requiresApproval 的颗先问人：true＝允许，false＝拒绝/超时（fail-closed）。
+    fn approval(&mut self, tool: &str, detail: &str) -> bool;
+    /// 写面五颗的实体分发（读面三颗⛔ 过这颗——handle_line 直调 root 函数）。
+    fn write_tool(&mut self, tool: &str, args: &Value) -> Result<Value, String>;
+}
+
+/// 生产宿主：审批走 approval::request（全窗浮卡），写面调 protocol 的同一实现体。
+pub struct TauriHost {
+    pub app: AppHandle,
+    pub root: PathBuf,
+}
+impl BridgeHost for TauriHost {
+    fn approval(&mut self, tool: &str, detail: &str) -> bool {
+        crate::approval::request(&self.app, tool, detail)
+    }
+    fn write_tool(&mut self, tool: &str, args: &Value) -> Result<Value, String> {
+        let state: State<'_, crate::AppState> = self.app.state();
+        match tool {
+            "fs.writeTextFile" => {
+                let raw = args.get("uri").and_then(|v| v.as_str()).unwrap_or("");
+                let rel = root_rel_of(&self.root, raw)?;
+                let content = args.get("content").and_then(|v| v.as_str()).ok_or_else(|| errf("BAD_ARGS", "fs.writeTextFile 的 content ⛔ 不是字符串"))?;
+                crate::protocol::write_text_at(&self.root, &rel, content, args.get("overwrite").and_then(|v| v.as_bool()).unwrap_or(false), "fs.writeTextFile")
+            }
+            "host.copyToSandbox" => crate::protocol::copy_to_sandbox(&self.app, &state, args.clone()),
+            "host.setDocBindings" => crate::protocol::set_doc_bindings(&self.app, &state, args.clone()),
+            "host.saveExportFile" => crate::protocol::save_export(&self.app, &state, args.clone()),
+            "host.importLegacyData" => crate::protocol::import_legacy(&self.app, &state, args.clone()),
+            other => Err(errf("NOT_REGISTERED", format!("{other}：在册而⛔ 写面分发臂（注册表与 match 分家）"))),
+        }
+    }
+}
+
+/// agent 递的 uri＝根相对或工程内 fsPath 两形都收（扩展壳 argUri 同语义）：
+/// 工程根前缀（Windows 大小写不敏感）折成根相对，其余交给 api_rel 那把闸（绝对/穿越当场拒）。
+fn root_rel_of(root: &Path, raw: &str) -> Result<String, String> {
+    let norm = raw.replace('\\', "/");
+    let rootn = root.to_string_lossy().replace('\\', "/");
+    let rest: &str = if norm.len() > rootn.len() && norm[..rootn.len()].eq_ignore_ascii_case(&rootn) {
+        norm[rootn.len()..].trim_start_matches('/')
+    } else {
+        &norm
+    };
+    if rest.is_empty() {
+        return Err(errf("BAD_ARGS", "fs.writeTextFile 没写：目标是工程根本身（要写的是颗文件）"));
+    }
+    crate::protocol::api_rel(rest)
+}
+
+/// 从失败串首折机读码（与 protocol::err_code 同形——两壳/两模块各一份⛔ 值得共享，十行纯函数）。
+fn err_code(msg: &str) -> Option<&str> {
+    let rest = msg.strip_prefix("[API_")?;
+    let end = rest.find(']')?;
+    (!rest[..end].is_empty()).then(|| &rest[..end])
+}
 
 /// 注册表现读颗数（posture 那句上屏话用它——⛔ 把数字写死在文案里，颗数一改文案就变谎话）。
 pub fn registry_len() -> usize {
@@ -160,7 +330,7 @@ fn tools_list_json() -> Value {
             json!({
                 "id": t.id, "title": t.title, "description": t.description,
                 "schema": (t.schema)(), "surfaces": ["mcp"],
-                "perm": "read", "sideEffects": "none", "requiresApproval": false,
+                "perm": t.perm, "sideEffects": t.side_effects, "requiresApproval": t.requires_approval,
                 "returns": t.returns,
             })
         })
@@ -172,7 +342,7 @@ fn tools_list_json() -> Value {
 
 /// 一行请求文本 → 一行回包文本。⛔ 抛：一切异常折成 ok:false（连接要活到下一枪）。
 /// 每枪都上账（含被拒——§9.5「每次调用必进账」两壳同纪）。
-pub fn handle_line(root: &Path, line: &str) -> String {
+pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String {
     let t0 = std::time::Instant::now();
     let trace = audit::trace_id();
     let req: Value = match serde_json::from_str(line) {
@@ -209,6 +379,16 @@ pub fn handle_line(root: &Path, line: &str) -> String {
         audit::log(root, &tool, "denied", t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
         return json!({ "id": id, "ok": false, "code": "BAD_ARGS", "message": msg, "traceId": trace }).to_string();
     }
+    // 审批闸（R163-C）：requiresApproval 的颗先过人的浮卡——没人点头＝NOT_APPROVED（账 denied）。
+    if dt.requires_approval {
+        let detail = (dt.detail)(&args);
+        if !host.approval(&tool, &detail) {
+            let msg = format!("[API_NOT_APPROVED] {tool}：用户未批准（摇头，或 540s 内没人看见——浮卡超时按拒算）");
+            audit::log(root, &tool, "denied", t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+            return json!({ "id": id, "ok": false, "code": "NOT_APPROVED", "message": msg, "traceId": trace,
+                "hint": "人没点头＝这次意图已尽，⛔ 循环重试同一颗；请人类明示后由人自己落笔，或改走有 VS Code 弹窗的那颗壳" }).to_string();
+        }
+    }
     let outcome: Result<Value, (String, String)> = match tool.as_str() {
         "sys.listTools" => Ok(tools_list_json()),
         "sys.readAudit" => Ok(read_audit(root, &args)),
@@ -216,11 +396,15 @@ pub fn handle_line(root: &Path, line: &str) -> String {
             root,
             args.get("doc").and_then(|v| v.as_str()).unwrap_or(""),
         ))),
+        // 写面五颗：实体在 protocol 那几颗（与 RPC 桥同一实现体），经宿主分发（R163-C）。
+        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" => {
+            host.write_tool(&tool, &args).map_err(|e| (err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e))
+        }
         _ => Err(("HANDLER_ERROR".into(), "在册而⛔ 分发臂（注册表与 match 分家）".into())),
     };
     match outcome {
         Ok(result) => {
-            audit::log(root, &tool, "auto", t0.elapsed().as_micros(), &trace, &args, None, "agent", "mcp");
+            audit::log(root, &tool, if dt.requires_approval { "approved" } else { "auto" }, t0.elapsed().as_micros(), &trace, &args, None, "agent", "mcp");
             json!({ "id": id, "ok": true, "result": result }).to_string()
         }
         Err((code, message)) => {
@@ -262,7 +446,7 @@ pub fn bridge_listening() -> bool {
 
 /// 起桥（agentRun 臂调；幂等——项目根在进程生命周期内不变＝main.rs 启动时定的）。
 /// 双开让位：扩展壳已在同一根管上服务＝探活命中就不起（一个工程一根管子，agent 连谁都是同一份闸与账）。
-pub fn ensure(root: PathBuf) {
+pub fn ensure(root: PathBuf, app: AppHandle) {
     if STARTED.swap(true, Ordering::SeqCst) {
         return;
     }
@@ -270,8 +454,20 @@ pub fn ensure(root: PathBuf) {
         eprintln!("[vv-mcp] 桌面桥的命名管道服务⛔ 跨平台实现（posix 构建＝桥缺席，§6 点验单在册）");
         return;
     }
-    std::thread::spawn(move || serve_loop(root));
+    std::thread::spawn(move || serve_loop(root, app));
 }
+
+/// 泛化入口（测试口）：宿主由 factory 现造——生产走 TauriHost（ensure），
+/// 台架走 FakeHost（预置审批答案），⛔ 逼测试造 AppHandle（造不出来）。
+#[cfg(windows)]
+pub(crate) fn ensure_with(root: PathBuf, factory: fn(PathBuf) -> Box<dyn BridgeHost + Send>) {
+    if STARTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(move || serve_loop_generic(root, factory));
+}
+#[cfg(not(windows))]
+pub(crate) fn ensure_with(_root: PathBuf, _factory: fn(PathBuf) -> Box<dyn BridgeHost + Send>) {}
 
 #[cfg(windows)]
 mod win_pipe {
@@ -416,7 +612,12 @@ mod win_pipe {
 }
 
 #[cfg(windows)]
-fn serve_loop(root: PathBuf) {
+fn serve_loop(root: PathBuf, app: AppHandle) {
+    serve_loop_generic(root, move |r| Box::new(TauriHost { app: app.clone(), root: r }));
+}
+
+#[cfg(windows)]
+fn serve_loop_generic(root: PathBuf, make_host: impl Fn(PathBuf) -> Box<dyn BridgeHost + Send> + Send + 'static) {
     let pipe = pipe_name_for(&root.to_string_lossy());
     if win_pipe::probe_alive(&pipe) {
         eprintln!("[vv-mcp] 管道已有活服务（扩展壳在服务这个工程？），桌面桥让位: {pipe}");
@@ -456,13 +657,14 @@ fn serve_loop(root: PathBuf) {
         };
         // 先把新实例放进 next，换出已连接的旧实例——交接完成时管上已有等待者。
         let accepted = std::mem::replace(&mut next, fresh);
-        let r = root.clone();
-        std::thread::spawn(move || serve_conn(accepted, r));
+        let host = make_host(root.clone());
+        let rr = root.clone(); // move 闭包吞 root——每轮自己先拍一份
+        std::thread::spawn(move || serve_conn(accepted, host, rr));
     }
 }
 
 #[cfg(windows)]
-fn serve_conn(conn: win_pipe::Pipe, root: PathBuf) {
+fn serve_conn(conn: win_pipe::Pipe, mut host: Box<dyn BridgeHost + Send>, root: PathBuf) {
     // byte 流＋\n 分帧——缓冲/溢出掐线的形状与 mcpBridge.ts 的 data 回调逐句同形。
     let mut buf = vec![0u8; 65536];
     let mut pending: String = String::new();
@@ -484,7 +686,7 @@ fn serve_conn(conn: win_pipe::Pipe, root: PathBuf) {
             let reply = if line.len() > MAX_LINE {
                 json!({ "id": Value::Null, "ok": false, "code": "BAD_REQUEST", "message": format!("单行超 {MAX_LINE}B 帽") }).to_string()
             } else {
-                handle_line(&root, &line)
+                handle_line(&root, &line, host.as_mut())
             };
             if conn.write_message(format!("{reply}\n").as_bytes()).is_err() {
                 return; // 回包送不出去＝客已走（mcp-server.cjs 一连接一枪，回包即断＝常态）
@@ -494,13 +696,33 @@ fn serve_conn(conn: win_pipe::Pipe, root: PathBuf) {
 }
 
 #[cfg(not(windows))]
-fn serve_loop(_root: PathBuf) {}
+fn serve_loop(_root: PathBuf, _app: AppHandle) {}
 
 // ────────────────────────────── 测试 ──────────────────────────────
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 台架宿主：审批按预置答案答并留话柄（seen）；write_tool ⛔ 落盘——
+    /// "摇头不碰盘"由**盘上没文件**证（seen 记着问到过＝没走到实体），"点头真写盘"归生产 TauriHost
+    /// 的 Playwright 活验档（r163c）＋fake 的 seen 断言各量一头，⛔ 在 fake 里重演写盘。
+    struct FakeHost {
+        allow: bool,
+        seen: Vec<(String, String)>,
+    }
+    impl BridgeHost for FakeHost {
+        fn approval(&mut self, tool: &str, detail: &str) -> bool {
+            self.seen.push((tool.to_string(), detail.to_string()));
+            self.allow
+        }
+        fn write_tool(&mut self, tool: &str, _args: &Value) -> Result<Value, String> {
+            Err(errf("NOT_REGISTERED", format!("{tool}：FakeHost ⛔ 落盘（点头链归活验档）")))
+        }
+    }
+    fn fake(allow: bool) -> FakeHost {
+        FakeHost { allow, seen: Vec::new() }
+    }
 
     #[test]
     fn sha1_matches_fips_vectors() {
@@ -528,28 +750,33 @@ mod tests {
     #[test]
     fn handle_line_serves_the_registry_contract() {
         let root = std::env::temp_dir();
-        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"sys.listTools"}"#)).unwrap();
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"sys.listTools"}"#, &mut fake(true))).unwrap();
         assert_eq!(out["ok"], json!(true));
         let tools = out["result"]["tools"].as_array().unwrap();
         assert_eq!(tools.len(), DESKTOP_TOOLS.len());
         for t in tools {
             assert!(t["surfaces"].as_array().unwrap().contains(&json!("mcp")), "mcp-server.cjs 的过滤吃这颗，缺＝白列");
-            assert_eq!(t["sideEffects"], json!("none"), "注册表 v1 只读——写面混进来＝假安全（HITL 未落地）");
-            assert_eq!(t["requiresApproval"], json!(false));
-            for k in ["id", "title", "description", "schema", "perm", "returns"] {
+            // R163-C 起写面在册：sideEffects 只⛔ 出现词表外的值；审批旗与实体一致（requiresApproval:true ⇒ 有审批路径）
+            let se = t["sideEffects"].as_str().unwrap_or("?");
+            assert!(se == "none" || se == "file-write" || se == "config-write", "sideEffects 词表外: {se}");
+            for k in ["id", "title", "description", "schema", "perm", "sideEffects", "requiresApproval", "returns"] {
                 assert!(t.get(k).is_some(), "tools/list 那颗 {k} 缺席＝agent 看到的是哑牌");
             }
         }
+        // 名册颗数现读（八颗＝3 读＋5 写）＋审批三颗逐名钉（⛔ 名单漂＝与扩展壳四颗名单的交集钉在 vitest 第六把尺）
+        assert_eq!(tools.len(), 8, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）");
+        let ap: Vec<&str> = tools.iter().filter(|t| t["requiresApproval"] == json!(true)).map(|t| t["id"].as_str().unwrap()).collect();
+        assert_eq!(ap, vec!["fs.writeTextFile", "host.copyToSandbox", "host.setDocBindings"], "审批颗名单漂");
     }
 
     #[test]
     fn handle_line_refuses_without_lying() {
         let root = std::env::temp_dir();
-        let bad: Value = serde_json::from_str(&handle_line(&root, "not json")).unwrap();
+        let bad: Value = serde_json::from_str(&handle_line(&root, "not json", &mut fake(true))).unwrap();
         assert_eq!(bad["ok"], json!(false));
         assert_eq!(bad["code"], json!("BAD_REQUEST"));
         assert!(bad.get("hint").is_some(), "协议错不说怎么修＝让调用方猜");
-        let ghost: Value = serde_json::from_str(&handle_line(&root, r#"{"id":2,"tool":"fs.delete","args":{}}"#)).unwrap();
+        let ghost: Value = serde_json::from_str(&handle_line(&root, r#"{"id":2,"tool":"fs.delete","args":{}}"#, &mut fake(true))).unwrap();
         assert_eq!(ghost["ok"], json!(false));
         assert_eq!(ghost["code"], json!("NOT_REGISTERED"));
         assert!(ghost["message"].as_str().unwrap().contains("[API_NOT_REGISTERED]"), "两壳同码壳⛔ 掉（§4#18）");
@@ -561,7 +788,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("vv-mcp-{}", audit::trace_id()));
         std::fs::create_dir_all(root.join("sub")).unwrap();
         std::fs::write(root.join(".verilogviz.json"), r#"{"bindings":{"top.v::a1":"adder.v"}}"#).unwrap();
-        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":3,"tool":"bindings.get","args":{}}"#)).unwrap();
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":3,"tool":"bindings.get","args":{}}"#, &mut fake(true))).unwrap();
         assert_eq!(out["ok"], json!(true));
         assert_eq!(out["result"]["top.v::a1"], json!("adder.v"));
         std::fs::remove_dir_all(&root).ok();
@@ -572,14 +799,46 @@ mod tests {
         let root = std::env::temp_dir().join(format!("vv-mcp-a-{}", audit::trace_id()));
         // 时序钉：readAudit 那行账在**回包之后**落（ms 要含执行时长），所以它读到的是上一枪——
         // 先打 listTools，readAudit 的尾行就该是它（每枪必进账含读面；agent 自查形状＝这发）。
-        handle_line(&root, r#"{"id":3,"tool":"sys.listTools"}"#);
-        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":4,"tool":"sys.readAudit","args":{"limit":5}}"#)).unwrap();
+        handle_line(&root, r#"{"id":3,"tool":"sys.listTools"}"#, &mut fake(true));
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":4,"tool":"sys.readAudit","args":{"limit":5}}"#, &mut fake(true))).unwrap();
         assert_eq!(out["ok"], json!(true));
         assert!(!out["result"]["lines"].as_array().unwrap().is_empty(), "打过枪账是空的＝账没接上");
         let last = out["result"]["lines"].as_array().unwrap().last().unwrap();
         assert_eq!(last["tool"], json!("sys.listTools"));
         assert_eq!(last["subject"], json!("agent"));
         assert_eq!(last["channel"], json!("mcp"));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn approval_is_asked_before_the_tool_touches_anything() {
+        let root = std::env::temp_dir().join(format!("vv-ap-y-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let mut host = fake(true);
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":5,"tool":"fs.writeTextFile","args":{"uri":"top.v","content":"module top; endmodule\n"}}"#, &mut host)).unwrap();
+        assert_eq!(host.seen.len(), 1, "requiresApproval 的颗必须问过人才动手");
+        assert_eq!(host.seen[0].0, "fs.writeTextFile");
+        assert!(host.seen[0].1.contains("top.v") && host.seen[0].1.contains("字节"), "卡上那句要说动哪颗多大段: {}", host.seen[0].1);
+        // 点头后走到 write_tool——FakeHost 故意 NOT_REGISTERED（⛔ 落盘），证明"点头＝放行到实体"这一步成立
+        assert_eq!(out["ok"], json!(false));
+        assert_eq!(out["code"], json!("NOT_REGISTERED"), "点头后该被放行进实体分发（fake 的实体故意缺席）");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn approval_no_refuses_without_touching_disk() {
+        let root = std::env::temp_dir().join(format!("vv-ap-n-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let mut host = fake(false);
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":6,"tool":"host.copyToSandbox","args":{"files":[]}}"#, &mut host)).unwrap();
+        assert_eq!(out["ok"], json!(false));
+        assert_eq!(out["code"], json!("NOT_APPROVED"), "人摇头＝NOT_APPROVED（与扩展壳同码）");
+        assert!(out["hint"].as_str().unwrap_or("").len() > 10, "拒单要带下一步");
+        assert_eq!(host.seen.len(), 1);
+        // 摇头这行上账 verdict=denied；write_tool 没被走到（fake 走到了会 NOT_REGISTERED——回包码可辨）
+        let day = audit::today();
+        let raw = std::fs::read_to_string(root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"))).unwrap();
+        assert!(raw.contains(r#""verdict":"denied""#) && raw.contains("host.copyToSandbox"), "摇头这行没上账: {raw}");
         std::fs::remove_dir_all(&root).ok();
     }
 
@@ -601,7 +860,7 @@ mod tests {
                 if acc.contains(&b'\n') { break; }
             }
             let line = String::from_utf8_lossy(&acc).trim().to_string();
-            let reply = handle_line(&r, &line);
+            let reply = handle_line(&r, &line, &mut fake(true));
             conn.write_message(format!("{reply}\n").as_bytes()).unwrap();
         });
         std::thread::sleep(std::time::Duration::from_millis(200));
@@ -630,7 +889,7 @@ mod tests {
         // STARTED 全进程幂等：这颗⛔ 与别的 ensure 测试并存（现读只此一臂），temp root 自造管名⛔ 撞真工程。
         let root = std::env::temp_dir().join(format!("vv-mcp-e-{}", audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
-        ensure(root.clone());
+        ensure_with(root.clone(), |_| Box::new(fake(true)));
         let pipe = pipe_name_for(&root.to_string_lossy());
         let mut alive = false;
         for _ in 0..50 {

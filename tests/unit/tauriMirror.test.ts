@@ -39,7 +39,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // ①-b（R163-A）：必填闸的共享真相——apiRequired.json ↔ dispatch RPC_SCHEMAS.required 逐颗相等（缺＝桌面闸看假册）。
   const reqFixtures = JSON.parse(read('shared/apiRequired.json'));
   it('fixture 必填表 ↔ RPC_SCHEMAS.required 逐颗相等（R163-A；名册颗数同钉）', () => {
-    expect(roster.length, '名册颗数（R163：17＝新桌面桥写正文）').toBe(17);
+    expect(roster.length, '名册颗数（R163-A 17＝写正文；R163-C 18＝审批回执）').toBe(18);
     expect([...reqFixtures.methods].sort(), 'fixture 名册 vs dispatch 名册分家').toEqual([...roster].sort());
     const seg = dispatch.slice(dispatch.indexOf('const RPC_SCHEMAS'), dispatch.indexOf('export function registerRpcTools'));
     expect(seg.length, 'RPC_SCHEMAS 抽不到＝这把尺瞎').toBeGreaterThan(200);
@@ -89,17 +89,37 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(proto, 'doc:completeBindings 没上账').toContain('"doc:completeBindings"');
   });
 
-  // ①-e（R163-B）：桌面桥注册表与扩展壳同名同册，且**零写面**钉死——写面混进来＝HITL 未落地的假安全。
-  it('R163-B 桌面桥注册表同名同册＋零写面＋byte 流形（Node 管道兼容）', () => {
+  // ⏬1-e（R163-B 立·R163-C 改写）：桌面桥注册表与扩展壳同名同册——写面放开后钉的不再是"零写面"，
+  // 而是"写面 逃出拍板册＋审批颗⛔ 逃出四名单＋放行必经浮卡"三道（GATE_LAYERS:604 的"两壳写面同册"在此兑现）。
+  it('R163-B/C 桌面桥注册表同名同册＋写面⊆拍板册＋审批链接线（byte 流形防复活）', () => {
     const rs = read('src-tauri/src/mcpserver.rs');
     const ids = [...rs.matchAll(/id: "([a-z]+\.[A-Za-z]+)"/g)].map((m) => m[1]);
-    expect(ids.length, '注册表抽不到＝这把尺瞎').toBeGreaterThanOrEqual(3);
+    expect(ids.length, '注册表抽不到＝这把尺瞎').toBeGreaterThanOrEqual(8);
     const api = JSON.parse(read('extension/api/vv-api.defaults.json'));
     const mcpIds: string[] = Object.entries(api.tools as Record<string, { surfaces?: string[] }>)
       .filter(([, t]) => (t.surfaces || []).includes('mcp')).map(([id]) => id);
     expect(ids.filter((i) => !mcpIds.includes(i)), '桌面注册表挂了扩展壳 mcp 面没在册的名字＝假同名牌子').toEqual([]);
-    expect(rs, '桌面回包 sideEffects 出现非 none＝写面混进桥（HITL 未落地＝假安全，放宽必须连同这条注释与 GATE_LAYERS:604 一起改）').toContain('"sideEffects": "none"');
-    expect((rs.match(/requiresApproval: true/g) || []).length, '桌面注册表出现 requiresApproval:true＝这条线上没人能批').toBe(0);
+    // 桌面写面（side_effects 非 none 的颗）必须整颗在扩展壳 MCP_WRITE 拍板册里——⛔ 桌面自造第 20 颗写面
+    const MCP_WRITE = ['bindings.complete', 'bindings.materialize', 'bindings.set', 'circuits.toggle',
+      'compile.compileAndShow', 'compile.completeBindings',
+      'fs.createFile', 'fs.createFolder',
+      'fs.delete', 'fs.duplicateFile', 'fs.duplicateFolder', 'fs.import', 'fs.move', 'fs.rename', 'fs.writeTextFile',
+      'host.copyToSandbox', 'host.importLegacyData', 'host.saveExportFile', 'host.setDocBindings'];
+    // 条目切片（首版整档 matchAll 跨条目误吃——sys.listTools 的"最近 requires_approval:true"是邻条的，假红实录）
+    const entries = [...rs.matchAll(/id: "([a-z]+\.[A-Za-z]+)"([\s\S]*?)(?=\n    DesktopTool \{|\n\];)/g)];
+    expect(entries.length, '条目切片抽不到＝这把尺瞎').toBeGreaterThanOrEqual(8);
+    const seBad = entries.filter(([, , body]) => /side_effects: "(?!none)/.test(body)).map(([, id]) => id);
+    expect(seBad.filter((id) => !MCP_WRITE.includes(id)), '桌面写面逃出拍板册（两壳写面同册对账）').toEqual([]);
+    // 审批颗⛔ 逃出扩展壳 requiresApproval 四名单（名单外没人可批＝放行即绕审）
+    const apBad = entries.filter(([, , body]) => /requires_approval: true/.test(body)).map(([, id]) => id);
+    expect(apBad.filter((id) => !['fs.delete', 'host.setDocBindings', 'host.copyToSandbox', 'fs.writeTextFile'].includes(id)), '桌面出现⛔ 在四名单的审批颗').toEqual([]);
+    expect(apBad.sort(), '审批三颗名单漂（与 Rust 注册表臂的钉两头同词）').toEqual(['fs.writeTextFile', 'host.copyToSandbox', 'host.setDocBindings']);
+    // 审批链接线：放行前必过 host.approval（NOT_APPROVED 码在）＋回执第 18 颗双壳都接
+    expect(rs, '审批闸失踪（写面直接放行＝假安全）').toContain('API_NOT_APPROVED');
+    expect(rs, '审批放行 verdict=approved 失踪（与扩展壳账同词）').toContain('"approved"');
+    expect(proto, '桌面回执 RPC 臂失踪（agentApproval 第 18 颗）').toContain('"agentApproval" =>');
+    const host = read('extension/src/dispatch.ts');
+    expect(host, '扩展壳 agentApproval 臂失踪（名册等式①会红，这条钉语义真话）').toContain("case 'agentApproval'");
     expect(rs, 'FFI 服务层失踪（桥回假状）').toContain('CreateNamedPipeW');
     expect(rs, '消息模式⛔ 复活（Node 管道＝byte 流，mcp-server.cjs 连不上消息管；87 探针实锤在册）').not.toContain('PIPE_TYPE_MESSAGE');
     expect(rs, 'SHA-1 手写失踪（管名对账的地基）').toContain('fn sha1_hex');
