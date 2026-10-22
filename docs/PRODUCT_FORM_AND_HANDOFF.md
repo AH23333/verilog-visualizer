@@ -217,6 +217,7 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 
 | 31 | ✅ **工程 `.vv/api.json` 里⛔ 认识的字段的运行期姿态＝一声不响**（R175 期间顺手现读；R176 两半已收＝运行期逐颗点名＋`docs/CONFIG_PROTOCOL.md` §9 整段按现读重写，并配一把防漂的尺） | `extension/src/apiSurface.ts:89-99` 合并工程覆盖时只读 `surfaces/requiresApproval/timeoutMs/maxConcurrent` 四颗；写第五颗（`"surface"` 少个 s、`"timeouts"`、或干脆照 §9.1 那句过期示例写 `ioSchema`/`uiCommand`）⇒ 既不报错也不告警，条目按默认账原样留下。用户以为"我把这颗裁到只剩 mcp 面了"，实际⛔ 裁过。**这颗比 §4#29 更阴**：那份至少是散文没读者，这份是**一道自设的闸以为自己生效了**。而 `docs/CONFIG_PROTOCOL.md:281-297` 的示例正是这么教的（`ioSchema`/`uiCommand`/`headless` 三颗字段在代码里⛔ 存在，示例里那些 id `circuit.open`/`bindings.writeAll` 也⛔ 在册） | 下一刀＝R176（两颗一起做）：①运行期对未知字段**当场告警**（姿态照 `apiGrants.ts:11` 那句"紧告警宽运行"，⛔ 整份拒绝），经 `sys.selfCheck.override` 到调用方；②§9.1 那份示例整段按现读 52 颗 id 与真字段重写，`ioSchema` 那颗设计槽已 `✅` 被 `returns` 取代（登记在册）。先做②再做①⛔ 有意为之：文档是很多人唯一读的那份，它教错比代码漏警更早伤人。**✅ R176 两半同批落地**＝①运行期：`apiSurface.ts` 合并工程覆盖时对⛔ 认识的字段**逐颗点名**（顶层与条目两级各一份名单），进 `override.rejects` → `sys.selfCheck` → `findings`；姿态照 `apiGrants.ts:11` 那句"紧告警宽运行"——告警但⛔ 整份拒绝，那一条调用照常走。②文档：`docs/CONFIG_PROTOCOL.md` §9.1／§9.2／§9.4 按现读重写，两片示例分别给"产品全账"与"工程收窄档"（旧稿三颗字段 `ioSchema`/`uiCommand`/`headless` 与三颗野 id `circuit.open`/`bindings.writeAll`/`project.copyToSandbox` 逐颗写明后继；§9.4 那句"写方三轨"改成现读那三颗 `bindings.complete`/`bindings.materialize`/`bindings.set`）。③防漂的尺＝`contractSchemas.test.ts` ⑤（五格：抽得出键・示例键名 ⊆ 两份真账词表・示例点名的 id 全在 52 颗里・三颗⛔ 存在的旧字段⛔ 再以"键"的形状回来・§9.2 那句域名单 == 契约现读八域），台架 **M25/M26** 各打红一颗。⚠ ⑤的射程：只认 §9.1 那两片代码块里的**键**与该节点名的 **id**，正文散文⛔ 管（它要能逐字说"旧稿那颗⛔ 存在"，名册 485 那一格）。 |
 | 32 | ⚠ **`description` 还是两颗家**（R173② 期间现读，本批⛔ 动产品码） | 契约带 `description` 的 45 颗里，能同时读到 registry 散文的 **33 颗逐字相同＝0**；读者分工现读四处：`toolRegistry.ts:171` HITL 审批弹窗＝契约优先、`dispatch.ts:632` rpc 名册＝契约优先、`apiDoc.ts:44` 与 `toolsDomain.ts:775/:880`＝只念 registry。⇒ 同一颗工具在"要不要放行这个 agent"那一格念契约那句短 paraphrase，而对外参考与深档念另一句。第二颗缺陷就在 `toolRegistry.ts:171` 同一行：整条模板串⛔ 过 `t()`（现读 `i18n.en.ts` 里"要求确认后执行"命中＝0），而扩展只有两档 Locale（`'zh-CN' | 'en'`，ja／未知一律折成 en）⇒ 英文宿主在放行／拒绝那一格读到整句中文。 | 定：家＝registry（一处真源）。①弹窗改 `def.description ?? ct.description` 并把整句包进 `t()`（补 EN 键；i18n 差闸⛔ 扫这条模板串＝射程外，要另钉证人）；②删 33 颗非 rpc 工具的契约 `description`（⛔ 读者：删前已现读四处，只有 rpc 那 16 颗读契约）；③新尺：契约带 `description` 的工具⛔ 必在 rpc 面（双向红名）。⛔ 把两份散文改成同文＝留两份家。账本＝任务 #102。 |
+| 33 | ✅ **统一调用层⛔ 一颗"写正文"的工具＝agent 有闸之后主用途无路**（R188 收口时现读发现，同批补完） | 现读 52 颗（补完后 53）：`fs.createFile` 只会建空的、`fs.rename/move/delete/duplicate*/import` 搬的是已有文件、`res.readProjectFile`/`host.readSource` 只读——**没有一颗能把一段正文写进一个已有的 `.v`**。而 `vscode.workspace.fs.writeFile` 在产品里被调用的 10 处全在实现体内部（绑定表、画布文档、模板、导出、迁移），⛔ 任何一颗对外工具。⇒ R188 把原生写面摘掉之后，"让 agent 帮我改 .v" 这条主用途只能靠 `bypassPermissions`（＝绕开四道闸与账）才走得到——那正是这颗洞要堵的形状 | ✅ R190＝新增 `fs.writeTextFile{uri,content,overwrite?}`→`{uri,bytes,created,replacedBytes}`：射程只 Verilog 源码与说明文本（`.djs`/`.verilogviz.json`/`.vv/*` 各有主人⇒拒）、被跳过的目录用 `shared/projectScan.isExcludedDirName` 那颗主人判、工程外拒、**已在盘上不带 `overwrite:true`＝BAD_REQUEST**（⛔ 静默盖掉用户手改）、超 256KB＝`TOO_LARGE`；契约 `requiresApproval:true`，且 `ToolDef` 新那颗 `approvalDetail(args)` 让 HITL 弹窗第一次说出"哪颗文件、多少字节、会不会覆盖"。证人＝自检·R190（六张脸＋盘上逐字＋账上 `approved`）＋台架 M31–M34 各红一颗；拍板册 `MCP_WRITE` 加一颗（现读 19 颗，逐颗等式）。⚠ 桌面壳那一侧⛔ 这颗工具（Rust 侧闸账还没落地＝#78/#163-A），补在那一批里一起做。 |
 
 
 
@@ -936,5 +937,24 @@ R177／R178／R181／R182／R184／R180、#94、§6 真机点验 9 条全数欠�
 ⇒ 判据⛔ 是"把九颗都换成 `ToolError`"，而是**按"这话该谁说"分**：调用方的错给 `BAD_REQUEST`＋hint，宿主状态给 `NOT_FOUND`／IO 一族，程序自己的不一致⛔ 许装成用户能改的东西。
 
 **仍未闭**：R178／R179／R180／R182／R185／**R187（本段新增）**、#77（agent 绕闸，安全优先下一条）、#92（`app:vscode` 机器专属路径）、#94、§6 真机点验 9 条。
+
+## 8N. R190 会话快照（同夜第十七段，2026-10-22 14:04–14:44 本地）
+
+**入口＝R188 收口时的那句"故意留下的窄"**：把 agent 的原生写面摘掉之后现读一遍契约——53 颗里⛔ 一颗能写正文的，主用途（"帮我改这个 `.v`"）只剩 `bypassPermissions` 一条路，而那正是这颗洞。所以这一刀是 §4#13 的**另一半**：安全默认要有门，⛔ 只有闸。
+
+做了四件事：
+
+- **`fs.writeTextFile`**：`{uri,content,overwrite?}` → `{uri,bytes,created,replacedBytes}`。五道规矩各带因带下一句（射程／被跳过目录／工程外／`overwrite` 守卫／256KB 帽），结构化产物（`.djs`、`.verilogviz.json`、`.vv/*`）一律**拒并指回自己的主人**——那颗纪律比"能写但没说"重要得多。
+- **HITL 第一次说得出对象**：`ToolDef.approvalDetail(args)`（可选那颗），弹窗现在写"哪颗文件、多少字节、会不会覆盖"。旧版只念 description ⇒ 用户签的是一颗看不见对象的允许票。契约里这颗 `requiresApproval:true`。
+- **账与名册补齐**：`MCP_WRITE` 那份拍板册加一颗（现读 19 颗，逐颗等式）、`contractReturns` ③ 的排除名单给她一条带理由的登记、`api:doc` 再生成（**36 进 1 出**）。
+- **颗数从注释与测试名里清出去**：那份拍板册的"14 颗"早就烂了（实际 18）；`contractSchemas` ⑤ 的测试名里那句"52 颗"也一并改成"契约真账"——**名字里写颗数，那颗名字会先烂**。
+
+**读数**（批次收尾现读・2026-10-22 14:29–14:41 本地）：`pnpm ext:check` rc=0・全量 **vitest 441/441（20 份档）**・`cargo test --offline` 18/0（本批⛔ 碰 Rust）・台架 **arms=35 BAD=0**：M0 正件十二把尺逐颗 `rc=0`（新尺 `write` 进正件），四臂实读 `M31 write=red(1)`／`M32 write=red(1)`／`M33 write=red(1)`／`M34 write=red(1)`・现读账目 **53 颗工具／mcp 面 38 颗／带副作用 19 颗**。
+
+⚠ **本批一颗仪器自坏（记档）**：改 `vscodeShell.test.ts` 那份拍板册时把 `old_string` 停在一行长注释的**中间**，行尾留下一段悬挂文字（`那份拍板开」12→18…`）——靠"改完重读那一行"抓到。这是同一形状的第九次；规则该是结构性的：**改整行时必须逐行取全文做锚，⛔ 拿半句当锚**。
+
+⚠ **仍未量到的两半**（⛔ 算已验证）：①§6 第 10 条那三格（本机⛔ 装 claude，旗标的真实效果判不了）；②桌面壳那一侧⛔ 这颗工具——Rust 侧闸账没落地（#78／§4#14），要一起做，⛔ 单独补一颗能绕过闸的 Rust 写面。
+
+**下一刀建议顺序**：#77 剩下那半（§6 第 10 条，要一台装了 claude 的机器）→ #109（R187：`argUri`／`mcpBridge`／`projectStore` 那三颗同族裸抛）→ #78（R163-A 桌面侧闸账，顺手把这颗写正文工具带到桌面壳）→ #102（R179 description 一颗家）→ #110（R189 面板常驻姿态指示）→ #101（R178）→ #103／#105／#108／#92／#94。
 
 

@@ -256,7 +256,7 @@
 
 | `contributes.commands` + trees/webview/context 菜单 | 同注册表的 `ui` 面投影（`ref` 字段锚定命令 id，⛔ 行为分叉） |
 
-| MCP server（已落地：`extension/mcp/mcp-server.cjs` ＋桌面壳 `mcp/` 那颗镜像） | 同注册表 `surfaces` 含 `mcp` 的子集（现读 37 颗） |
+| MCP server（已落地：`extension/mcp/mcp-server.cjs` ＋桌面壳 `mcp/` 那颗镜像） | 同注册表 `surfaces` 含 `mcp` 的子集（现读 38 颗，其中副作用面 19 颗＝`vscodeShell.test.ts` 那份拍板册逐颗钉） |
 
 | Headless CLI/脚本（编译、审计等 Node 可跑项） | 同注册表 `surfaces` 含 `cli` 的子集（现读 7 颗＝`sys.*`），另受 `surfacesGlobal.cli` 总开关（现读默认 false） |
 
@@ -268,7 +268,7 @@
 
 ```jsonc
 // ① 产品账：extension/api/vv-api.defaults.json（验它的是 extension/schemas/vv-api.schema.json）
-// 现读（2026-10-22）：schemaVersion 0.3.1／apiVersion 0.1.0／sources "builtin"／tools 52 颗
+// 现读（2026-10-22）：schemaVersion 0.3.1／apiVersion 0.1.0／sources "builtin"／tools 53 颗
 //                     surfacesGlobal {ui:true, rpc:true, mcp:true, cli:false}
 // 条目必填四颗 perm／sideEffects／surfaces／ref；另七颗可选 requiresApproval／returns／description／timeoutMs／maxConcurrent／idempotent／since
 {
@@ -310,7 +310,7 @@
 
 
 
-- id 语法 `<domain>.<verb>`；domain 词表封闭 `{bindings, circuits, compile, fs, host, project, res, sys}`（八域＝2026-10-22 现读，52 颗 id 全落在这八颗前缀里）。⚠ 旧稿那份 `{circuit, project, bindings, compile}` 带着⛔ 存在的单数 `circuit` 且缺四域（`fs`/`res`/`sys`/`circuits`），照它写收窄的人一律吃编辑器红——已作废。增词走协议 minor 评审（防同义漂移：remove/delete/destroy）；这颗词表与三颗 schema 的 pattern 由 `tests/unit/contractSchemas.test.ts` ① 档四向对账钉住，漂了当场红。
+- id 语法 `<domain>.<verb>`；domain 词表封闭 `{bindings, circuits, compile, fs, host, project, res, sys}`（八域＝2026-10-22 现读，53 颗 id 全落在这八颗前缀里）。⚠ 旧稿那份 `{circuit, project, bindings, compile}` 带着⛔ 存在的单数 `circuit` 且缺四域（`fs`/`res`/`sys`/`circuits`），照它写收窄的人一律吃编辑器红——已作废。增词走协议 minor 评审（防同义漂移：remove/delete/destroy）；这颗词表与三颗 schema 的 pattern 由 `tests/unit/contractSchemas.test.ts` ① 档四向对账钉住，漂了当场红。
 
 - 每工具**必答四颗**（＝`vv-api.schema.json` 的 `required` 现读）：`perm`（枚举 `read | file-write | config-write | process | net`，**与 sideEffects 同词表**——读面 `read`+`none`/`read`+`process` 等，⛔ 两套粒度并存；v0.3.1 勘误：旧稿混用 `read/write/fs-write`，纪律章自身违例，作废）、`sideEffects`（`none|file-write|config-write|process`）、`surfaces`、`ref`（锚回命令面板／dispatch 那颗 id，＝旧稿 `uiCommand` 槽的真身）。另七颗可选：`requiresApproval`、`timeoutMs`/`maxConcurrent`（工程档可调，⛔ 放宽）、`idempotent`、`since`、`description`、`returns`。
 

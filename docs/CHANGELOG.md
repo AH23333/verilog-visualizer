@@ -7,6 +7,36 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R190：补上那颗"写正文"的工具——安全默认不该把主用途一起堵死（2026-10-22）
+
+> R188 把 spawn 出去的 agent 收成有闸默认（原生 `Edit/Write/Bash` 一律拒），当场照出一件更根本的缺口：
+> **统一调用层 53 颗工具里没有一颗能把一段正文写进已有的源码文件**（能建、能改名字、能删、能读——就是不能写正文）。
+> 于是"让 agent 帮我改 `.v`"这条主用途无路可走。fail-closed 的方向没错，但产品⛔ 能只有闸门没有门。
+
+### Added
+- **`fs.writeTextFile`**（`extension/src/toolsFs.ts`＋契约一颗新登记，`since 0.5.0`）：`{uri, content, overwrite?}` → `{uri, bytes, created, replacedBytes}`。
+  五道自己的规矩，每一道都带因带下一句（⛔ 裸抛，R177 那条纪律）：
+  ①**射程**只含 Verilog 源码与说明文本（`v/sv/vh/svh/md/txt`）——`.djs`、`.verilogviz.json`、`.vv/*` 各有自己的主人，从这颗工具写下去就是绕开那些主人的纪律，**拒**；
+  ②**被跳过的目录**（`node_modules`/`dist`/`target`/点开头，判据用 `shared/projectScan.isExcludedDirName` 那颗主人）⛔ 写；
+  ③**工程外**（`rootRel` 折回绝对形状那一支）⛔ 写；
+  ④**已在盘上而没带 `overwrite:true`＝BAD_REQUEST**，绝⛔ 静默盖掉用户的手改（覆盖成功才回 `replacedBytes`＝被盖掉那版的字节数）；
+  ⑤**正文帽 256KB**（与读那一族同档），超了＝`TOO_LARGE` 并说清该怎么办。
+- **HITL 弹窗第一次说得出目标**：`ToolDef` 多一颗可选 `approvalDetail(args)`，`fs.writeTextFile` 用它报"哪颗文件、多少字节、会不会覆盖"。
+  旧版那句只念 description ⇒ 用户点的是一颗⛔ 知道对象的允许票（契约里这颗 `requiresApproval:true`，每一发都过人的眼）。
+- 证人：`extensionHost.test.ts` 自检·R190（mcp caller 真打——拒单不落盘／弹窗含目标与字节／盘上逐字相等／`created`→`replacedBytes` 两拍／五张拒单脸各带 `[API_*]` 与 hint／账上 `verdict:"approved"`）；
+  `contractReturns.test.ts` ③ 的排除名单为她加了一条带理由的登记（写面⛔ 进那一族的只读枪阵）；`vscodeShell.test.ts` 那份 **`MCP_WRITE` 拍板册**加一颗（19 颗，逐颗等式）。
+- 台架第 **12** 把尺 `write`（`-t R190`）与四臂 **M31–M34**：HITL 不听契约／射程闸关掉／不带 overwrite 也照盖／弹窗看不见目标——各打红一颗。
+
+### Fixed
+- `vscodeShell.test.ts` 里那份拍板册的注释写着"14 颗"而实际 18 颗（更早一次拍板改写时没跟着数）——**颗数⛔ 再写进注释**，那份名单自己就是事实源。
+
+### 收口读数
+`pnpm ext:check` rc=0・全量 **vitest 441/441（20 份档）**・`cargo test --offline` 18/0（R190⛔ 碰 Rust）・
+`pnpm api:doc` 生成的对外参考 **36 进 1 出**（多一颗工具的整节，那颗差闸先自 heal 再当场红那一格照旧）・现读账目：契约 **53 颗**工具、`mcp` 面 **38** 颗、其中带副作用 **19** 颗。
+台架 **arms=35 BAD=0**：正件 M0 十二把尺逐颗 `rc=0`（新增 `write` 也在正件里），四臂实读 `M31 write=red(1)`・`M32 write=red(1)`・`M33 write=red(1)`・`M34 write=red(1)`。
+本批一颗仪器自坏：改 `vscodeShell.test.ts` 那份拍板册时把 `old_string` 停在长注释中间，行尾留下一段悬挂文字（`那份拍板开」12→18…`）——当场靠重读那一行抓到并修成一句完整注释（名册 694 那一格，第九次同类）。
+
+---
 ## [未发布 Unreleased] — R188：agent 那一路的默认姿态改成有闸——放开要显式选择、要上屏、要进账（2026-10-22）
 
 > §4#13 从 R162 起就挂着同一句话：两颗壳都拿 `--permission-mode bypassPermissions` 起 claude，且**没有**收窄工具面。

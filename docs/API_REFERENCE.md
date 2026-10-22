@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **52** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关
+> apiVersion `0.1.0` · 生成工具数 **53** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -38,6 +38,7 @@
 | `fs.move` | Move | file-write | file-write | ui/mcp | — | `verilogViz.moveTo` | 0.2.0 |
 | `fs.rename` | Rename | file-write | file-write | ui/mcp | — | `verilogViz.renameFile` | 0.2.0 |
 | `fs.revealInOS` | Reveal in file explorer | read | none | ui | — | `verilogViz.revealInOS` | 0.2.0 |
+| `fs.writeTextFile` | Write text | file-write | file-write | ui/mcp | **HITL** | `fs.writeTextFile` | 0.5.0 |
 | `host.agentConfig` | Configure the agent backend | config-write | none | rpc | — | `agentConfig` | 0.5.0 |
 | `host.agentRun` | Run one agent turn | process | process | rpc | — | `agentRun` | 0.5.0 |
 | `host.appendOutput` | Write output panel | read | none | rpc | — | `appendOutput` | 0.1.0 |
@@ -686,6 +687,40 @@ Calls the workbench revealFileInOS to locate the file/folder (idempotent).
 
 ```ts
 ok:true
+```
+
+### `fs.writeTextFile` — Write text
+
+Write a whole UTF-8 body into a Verilog source or note file (overwrite style, capped at 256KB); an existing target requires an explicit overwrite; .djs / binding tables / .vv/* are always refused.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "uri": {
+      "type": "string",
+      "description": "target file (root-relative, fsPath or file: uri) — must live inside the current project"
+    },
+    "content": {
+      "type": "string",
+      "description": "the full new body (overwrite; this tool has no diff/patch semantics)"
+    },
+    "overwrite": {
+      "type": "boolean",
+      "description": "must be explicitly true when the target is already on disk = acknowledging the existing content gets replaced"
+    }
+  },
+  "required": [
+    "uri",
+    "content"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+uri:string, bytes:number, created:boolean, replacedBytes:number|null
 ```
 
 ### `host.agentConfig` — Configure the agent backend
