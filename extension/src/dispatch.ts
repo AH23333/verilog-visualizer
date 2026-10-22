@@ -14,7 +14,7 @@ import { loadApiContract } from './apiSurface';
 import { uniqueName } from './naming';
 import { rootRel, isBindingTargetValue, SOURCE_READ_CAP_BYTES, walkProjectRels } from './verilogDomain';
 import { VERILOG_EXT, SANDBOX_EXT } from '../../shared/verilogDomain';
-import { capRels } from '../../shared/projectScan';
+import { capInfo } from '../../shared/projectScan';
 import { runAgent, setAgentConfig, type AgentConfig, type AgentBackend } from './agentRuntime';
 
 /** Problems 面板接管：webview 编译后经 publishProblems 落到这里。
@@ -365,9 +365,10 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
     // ⚠ 这两颗在 vscode 壳里几乎不会被调——`listDocs/openDoc/newDoc` 的调用点在 `src/lib/host/desktop.ts`，
     //   而那颗只有桌面首页在用；这里实现它们是为了**两张名册必须是同一张**（漂移闸①），⛔ 让 rpc 面按壳分岔。
     case 'listDocs': {
-      // R171：走树那颗主人（`shared/projectScan` 的排除集/深度/字节序）＋列表帽（`capRels`）——
-      // 旧形状这里另写了一份**不排序**的递归，于是首页列表在两壳给出两种顺序（桌面壳排序后截 200）。
-      return { docs: capRels(await walkProjectRels(SANDBOX_EXT, projectRoot(context))) };
+      // R171：走树那颗主人（`shared/projectScan` 的排除集/深度/字节序）；R172：帽交**结构**而⛔ 交一串——
+      // 只回列表＝"清单少了"与"清单空"同一张脸（页面拿不到 total/truncated 就说不出"共几份、只画了几份"）。
+      const info = capInfo(await walkProjectRels(SANDBOX_EXT, projectRoot(context)));
+      return { docs: info.items, total: info.total, truncated: info.truncated };
     }
     case 'openDoc': {
       // R168（§4#19 那一族的另一半＝入向校验两壳相反）：缺 path 与"那颗不在盘上"必须**机读拒单**，
@@ -409,7 +410,8 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
     case 'listSources': {
       // 域界那颗主人给扩展名族（.v/.sv/.vh），走树那颗主人给清单（R171：⛔ 在这里再列扩展名/再写一套遍历）；
       // 帽只切**这份列表**（首页那张卡），模块树吃的 walkProjectRels 不截＝>200 颗的工程⛔ 静默少一截。
-      return { sources: capRels(await walkProjectRels(VERILOG_EXT, projectRoot(context))) };
+      const info = capInfo(await walkProjectRels(VERILOG_EXT, projectRoot(context)));
+      return { sources: info.items, total: info.total, truncated: info.truncated };
     }
     case 'readSource': {
       const root = projectRoot(context);

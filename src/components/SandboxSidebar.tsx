@@ -342,7 +342,7 @@ function SandboxSidebar({
                 </div>
               ))}
               {drc.length > 4 && (
-                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>…还有 {drc.length - 4} 处</div>
+                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>{t('…还有 {n} 处', { n: drc.length - 4 })}</div>
               )}
             </div>
           )}

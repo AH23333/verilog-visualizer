@@ -4,7 +4,9 @@
  */
 import { rpc } from './vscodeHost';
 
-export interface DocsList { docs: string[] }
+/** R172：两颗列表都带"一共几颗/帽有没有咬下去"。⚠ 页面那句"共 {n} 份""只读出前 {m} 份"只许读这两颗键，
+ *  ⛔ 由卡片数自己算（卡片数＝首页画得下几颗，与工程里有几颗是两件事）。 */
+export interface DocsList { docs: string[], total: number, truncated: boolean }
 export function bridgeListDocs(): Promise<DocsList> {
   return rpc<DocsList>('listDocs', {});
 }
@@ -27,7 +29,7 @@ export function openParam(): string | null {
  * 「编译并查看电路」），桌面壳⛔ 那颗按钮 ⇒ 独立桌面上"编译 Verilog"⛔ 发生过（PRODUCT_FORM §4#12）。
  * 修法不是往 Rust 里再写一遍闭包/绑定/`.djs` 转换（第三份实现＝本项目反复登记的那一族），
  * 而是画布吃 `shared/compileClosure.ts` 那颗同一份引擎，把 fs 接到这两颗 RPC 上。 */
-export interface SourcesList { sources: string[] }
+export interface SourcesList { sources: string[], total: number, truncated: boolean }
 /** `readSource` 的回包形状。⚠ 这颗必须写成命名接口：泛型实参里的 `{ name: string; content: string }`
  *  带分号，而 vscodeShell 那颗「前端调用表」尺用的是 `rpc\b[^;]*?\('方法名'` ——分号会把抽取截断，
  *  于是宿主名册上多出一颗"没人调"的方法而闸门⛔ 看不见（本批第一跑就是这么红的）。 */

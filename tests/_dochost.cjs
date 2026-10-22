@@ -115,12 +115,20 @@ async function installFakeHost(page, seed) {
           if (m.method === 'listSources') {
             if (s.failSources) return reply(m.id, null, s.failSources);
             const fs = readFs();
-            return reply(m.id, { sources: Object.keys(fs).filter((n) => /\.(v|sv|vh)$/i.test(n)).sort() });
+            // R172：交回三颗（清单/一共几颗/帽咬没咬）。`s.capSources` 让闸门能演"宿主只读出前 N 份"
+            // 那一格——⛔ 用真帽当夹具（200 颗空档演不起），判的是那句结构而⛔ 那颗数。
+            const all = Object.keys(fs).filter((n) => /\.(v|sv|vh)$/i.test(n)).sort();
+            const capN = Number(s.capSources || 0);
+            const items = capN > 0 ? all.slice(0, capN) : all;
+            return reply(m.id, { sources: items, total: all.length, truncated: items.length < all.length });
           }
           if (m.method === 'listDocs') {
             if (s.failDocs) return reply(m.id, null, s.failDocs);
             const fs = readFs();
-            return reply(m.id, { docs: Object.keys(fs).filter((n) => n.endsWith('.djs')).sort() });
+            const all = Object.keys(fs).filter((n) => n.endsWith('.djs')).sort();
+            const capN = Number(s.capDocs || 0);
+            const items = capN > 0 ? all.slice(0, capN) : all;
+            return reply(m.id, { docs: items, total: all.length, truncated: items.length < all.length });
           }
           // openDoc（R167a 补上这颗臂）：照 Rust `open_doc` 的形状答——在盘上⇒{opened} 并推 init，
           // 不在⇒[API_NOT_FOUND]；`s.failOpen` 让闸门能演"宿主拒了这一发"（此前假宿主压根不认识 openDoc，

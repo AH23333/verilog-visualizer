@@ -102,7 +102,9 @@ export async function buildClosure(entryRel: string, deps: ClosureDeps): Promise
       // R145 多层精控：`宿主文档::实例名` 前缀键只约束那一层；无命中回落裸键。⛔ 无同名兜底。
       const ov = ovs[`${item.name}::${inst}`] ?? ovs[`${item.ownerRel}::${inst}`] ?? ovs[inst];
       if (!ov) {
-        bindingErrors.push(t('[BINDING_MISSING] 模块「{inst}」（在 {file}）未录入绑定配置：右键「写全绑定配置」或用「部件绑定」弹窗录制', { inst, file: item.name }));
+        // 这句两壳同一颗引擎说同一句 ⇒ 只能指**两壳都在**的那条路（工具条「部件绑定」弹窗）；
+        // 右键「写全绑定配置」只有 VS Code 的板上有（现读：`写全绑定` 在 `src/` 只剩一条译文），所以标清归属。
+        bindingErrors.push(t('[BINDING_MISSING] 模块「{inst}」（在 {file}）未录入绑定配置：用工具条「部件绑定」弹窗录入（VS Code 里还可右键「写全绑定配置」）', { inst, file: item.name }));
         anchors.push(anchorOf(inst));
         continue;
       }

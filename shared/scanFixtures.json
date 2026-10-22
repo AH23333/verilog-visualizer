@@ -29,6 +29,13 @@
       "expected": []
     }
   ],
+  "cap": [
+    { "name": "没咬：三颗照原样交回", "n": 3, "expected": { "count": 3, "total": 3, "truncated": false } },
+    { "name": "边界：正好 SCAN_CAP 颗不算截断（`>` 而⛔ `>=`，写反就是「工程很大」的一句假话）", "n": 200, "expected": { "count": 200, "total": 200, "truncated": false } },
+    { "name": "咬下去：201 颗只交 200，且必须说 total 与 truncated", "n": 201, "expected": { "count": 200, "total": 201, "truncated": true } },
+    { "name": "空清单：0 颗是一句真话（首页那句「还没有」要靠它，⛔ 与「读不到」混成一张脸）", "n": 0, "expected": { "count": 0, "total": 0, "truncated": false } },
+    { "name": "超大：1000 颗也只交 200，total 仍是 1000（页面说「只读出前 200 份」的那颗 200 由 items 决定，⛔ 由页面自己数卡）", "n": 1000, "expected": { "count": 200, "total": 1000, "truncated": true } }
+  ],
   "tree": [
     {
       "name": "同一棵工程树 ⇒ 同一份清单：产物/依赖/点目录全跳，剩下的按字节序（files 的摆放序＝文件系统返回序，故意打乱）",

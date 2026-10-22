@@ -72,8 +72,19 @@ export function sortRels(rels: string[]): string[] {
  * 列表帽：只切**给人看的那份清单**（首页／`listDocs`／`listSources`），⛔ 切走树本身。
  * 理由（本批现读到的自家回归）：`SCAN_CAP` 一旦生效在走树里，VS Code 的模块树/编译闭包就在一颗
  * >200 颗源码的工程里**静默少一截**（旧形状 `findFiles` 没帽），而屏幕上不会说"只列了前 200 颗"。
- * ⚠ 仍未做：帽真的咬下去时⛔ 有任何一句上屏＝`docs/PRODUCT_FORM_AND_HANDOFF.md` §4 那行"清单截断要说一句"。
  */
 export function capRels(rels: string[]): string[] {
   return rels.slice(0, SCAN_CAP);
+}
+
+/**
+ * 帽的**全部真相**（R172＝任务 #96/#95）：截到的那批 + 一共几颗 + 帽有没有咬下去。
+ * 为什么要单独一颗结构：只交列表＝"清单少了"与"清单空"在用户脸上是同一张脸（§4#23/#24 同族），
+ * 而首页此前连"工程里有 30 份、我只画了 12 份"都不说⇒第 13 份在桌面壳里⛔ 打不开（首页是唯一入口）。
+ * 两壳都交这一颗结构（`total`/`truncated` 两个键名由漂移闸⑯钉），话由**页面**说，判据住这里。
+ */
+export interface ScanList { items: string[]; total: number; truncated: boolean }
+export function capInfo(rels: string[]): ScanList {
+  const items = capRels(rels);
+  return { items, total: rels.length, truncated: rels.length > items.length };
 }

@@ -630,6 +630,10 @@ export const EN: Record<string, string> = {
   '它可能刚被改名或删掉——回首页挑一份还在的。': 'It may have just been renamed or deleted — go back to the start page and pick one that is still there.',
   'Verilog 清单没能读出来：': 'Could not read the Verilog list: ',
   '工程文档清单没能读出来：': 'Could not read the document list: ',
+  // R172：首页那两句"共几份/只读出几份"＋一颗展开按钮（颗数由宿主的 total/truncated 决定，⛔ 由卡片数算）
+  '展开其余 {n} 份': 'Show the other {n}',
+  '共 {total} 份，这里列出 {shown} 份': '{total} in total; {shown} listed here',
+  '工程里的文件比这更多——宿主这次只读出前 {n} 份（清单帽）。': 'The project holds more than this — the host returned only the first {n} entries (list cap).',
   '部件「{name}」没有可渲染的器件': 'Part "{name}" has no renderable components',
   '适应': 'Fit',
   '推荐': 'Recommended',
@@ -657,7 +661,9 @@ export const EN: Record<string, string> = {
   '首页': 'Home',
   // ↓ 编译闭包引擎（`shared/compileClosure.ts`）的文案：那颗引擎两颗壳都跑，
   //   所以两侧字典都得全（i18n 完备闸自 R164 起把 `shared/` 同时算进两颗的使用点）。
-  '[BINDING_MISSING] 模块「{inst}」（在 {file}）未录入绑定配置：右键「写全绑定配置」或用「部件绑定」弹窗录制': '[BINDING_MISSING] module "{inst}" (in {file}) is not recorded in the binding config: right-click "Write all bindings" or record via the "Part binding" dialog',
+  '[BINDING_MISSING] 模块「{inst}」（在 {file}）未录入绑定配置：用工具条「部件绑定」弹窗录入（VS Code 里还可右键「写全绑定配置」）': '[BINDING_MISSING] module "{inst}" (in {file}) is not recorded in the binding config: use the "Part binding" dialog on the toolbar (in VS Code you can also right-click "Write all bindings")',
+  // R174：差闸的 JSX 文本节点那条放过"带插值的那一形"（`…还有 {n} 处`），全仓扫出来就这一颗，补上并收紧尺
+  '…还有 {n} 处': '…and {n} more',
   '[BINDING_UNRESOLVED_RECORD] 模块「{inst}」按记录取「{ov}」，但该文件里没有它（recorded → {ov}；该文件内定义的是：{defs}{more}）': '[BINDING_UNRESOLVED_RECORD] module "{inst}" record points to "{ov}" but the file does not define it (recorded → {ov}; the file defines: {defs}{more})',
   '[BINDING_UNRESOLVED_RECORD] 模块「{inst}」按记录取「{ov}」，但文件不存在（recorded → {ov}）': '[BINDING_UNRESOLVED_RECORD] module "{inst}" record points to "{ov}" but the file does not exist (recorded → {ov})',
   '[UNRESOLVED_REF] 模块「{inst}」按记录取部件「{ov}」，但文件不存在或不是合法电路 json（recorded → {ov}）': '[UNRESOLVED_REF] module "{inst}" record points to part "{ov}" but the file does not exist or is not valid circuit json (recorded → {ov})',

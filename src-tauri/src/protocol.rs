@@ -174,17 +174,23 @@ fn project_root(state: &State<AppState>) -> PathBuf {
     state.project_dir.lock().unwrap().clone()
 }
 
-/// 工程 .djs 文档盘点（跳过隐藏/node_modules/dist/target，`/` 分隔相对名，列表层截帽）。
-fn scan_docs(root: &Path) -> Vec<String> { capped(scan_rels(root, &["djs"])) }
+/// 工程 .djs 文档盘点（跳过隐藏/node_modules/dist/target，`/` 分隔相对名）。
+/// R172：交回的是 `(清单, 一共几颗, 帽有没有咬下去)` 三颗——只交一串＝页面说不出"共几份、只画了几份"。
+fn scan_docs(root: &Path) -> (Vec<String>, usize, bool) { cap_info(scan_rels(root, &["djs"])) }
 
 /// 编译域源码清单（`listSources` 的数据源＝桌面画布"选一颗 .v 出图"的第一颗原语）。
-fn list_sources(root: &Path) -> Vec<String> { capped(scan_rels(root, &VERILOG_EXT)) }
+fn list_sources(root: &Path) -> (Vec<String>, usize, bool) { cap_info(scan_rels(root, &VERILOG_EXT)) }
 
 /// 帽只咬在**给人看的那份列表**上。咬在走树里＝同一棵工程在两颗壳各列一批，而且>200 颗源码时
 /// 屏幕上一句"只列了前 200 颗"都不会有（扩展壳的模块树今天没帽，摘帽留列表这一刀的理由在此）。
-fn capped(mut list: Vec<String>) -> Vec<String> {
-    list.truncate(SCAN_CAP);
-    list
+/// ⚠ `total` 是**帽前**那颗数（`scan_rels` 交的是全量，帽只在这一手咬），所以工程里有 1000 份时
+/// 页面能老实说出"共 1000 份，这次只读出前 200 份"——这颗数⛔ 由页面自己数卡数出来（数到的只会是 200）。
+fn cap_info(list: Vec<String>) -> (Vec<String>, usize, bool) {
+    let total = list.len();
+    let mut capped = list;
+    capped.truncate(SCAN_CAP);
+    let truncated = total > capped.len();
+    (capped, total, truncated)
 }
 
 /// 按扩展名族递归盘点工程文件（文档与源码共用这一颗遍历：跳过规则、深度⛔ 两套）。
@@ -366,7 +372,7 @@ const SIBLINGS_CAP: usize = 40;
 /// 部件源清单（一颗主人，`send_init` 与 `push_siblings` 共用）：工程内其余 `.djs` 的全文，≤帽。
 fn siblings_of(root: &Path, rel: &str) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
-    for name in scan_docs(root) {
+    for name in scan_docs(root).0 {
         if name == rel || out.len() >= SIBLINGS_CAP {
             continue;
         }
@@ -920,8 +926,16 @@ fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value)
         // R161/R162 桌面壳文件桥：home 列文档 + 点开自取（vscodeShell/漂移闸①锁两颗双壳同步在账）。
         // R164 补两颗源码原语：桌面画布自己算闭包（引擎在 `shared/compileClosure.ts`，fs 由这两颗接进来），
         // 否则"独立桌面上编译 Verilog"这件事⛔ 发生过——`{vvh:'push',op:'compile'}` 只有 VS Code 面板会发。
-        "listDocs" => Ok(json!({ "docs": scan_docs(&project_root(state)) })),
-        "listSources" => Ok(json!({ "sources": list_sources(&project_root(state)) })),
+        // R172：两颗列表都交 `(清单, 一共几颗, 帽有没有咬下去)` 三颗——键名与扩展壳逐字相同（漂移闸⑯钉），
+        // 首页那句"共 {n} 份／这次只读出前 {m} 份"靠这两颗键说话，⛔ 由页面自己数卡片。
+        "listDocs" => {
+            let (items, total, truncated) = scan_docs(&project_root(state));
+            Ok(json!({ "docs": items, "total": total, "truncated": truncated }))
+        }
+        "listSources" => {
+            let (items, total, truncated) = list_sources(&project_root(state));
+            Ok(json!({ "sources": items, "total": total, "truncated": truncated }))
+        }
         "readSource" => read_source(state, args),
         "openDoc" => open_doc(app, state, args),
         "newDoc" => new_doc(app, state, args),
@@ -1028,8 +1042,11 @@ mod envelope_tests {
             // 夹具挪走＝这条臂⛔ 再量任何东西，但它必须**喊**（静默 skip＝闸门瞎了而屏上全绿）
             panic!("真夹具目录缺席：{}（listSources/scan_docs 这臂失去被测对象，改路径要同步改这里）", files.display());
         }
-        let sources = list_sources(&files);
-        let docs = scan_docs(&files);
+        let (sources, src_total, src_truncated) = list_sources(&files);
+        let (docs, doc_total, doc_truncated) = scan_docs(&files);
+        // R172 顺手量到的一颗真数：本仓夹具⛔ 撞到帽（撞到了这两句就得跟着改口径）。
+        assert!(!src_truncated && !doc_truncated, "夹具撞到帽＝首页那句\"只读出前 N 份\"要在闸门里演，改这里同时改闸门");
+        assert!(src_total >= sources.len() && doc_total >= docs.len(), "total 比列表还短＝那颗数是编的");
         assert!(sources.contains(&"examples/alu_top.v".to_string()), "清单里该有 alu_top.v，实收：{sources:?}");
         assert!(docs.contains(&"alu_top/adder.djs".to_string()), "文档清单里该有 adder.djs，实收：{docs:?}");
         assert!(docs.iter().all(|d| d.ends_with(".djs")), "文档清单混进了非 .djs：{docs:?}");
@@ -1180,6 +1197,20 @@ mod envelope_tests {
             assert_eq!(got, *c["expected"].as_array().unwrap(), "order 案 {:?}", c["name"]);
         }
 
+        // R172：帽那一族（items/total/truncated）也进成对判据——页面那句"共几份、只读出几份"的真值表在这里，
+        // 边界那颗（恰好 SCAN_CAP 颗⛔ 算截断）是"工程很大"这句假话的唯一防线。TS 侧同一族由 projectScan.test.ts 吃。
+        let caps = fx.get("cap").and_then(|v| v.as_array()).expect("夹具缺 cap 族");
+        assert!(caps.len() >= 5, "cap 族只有 {} 颗（尺静默空跑）", caps.len());
+        for c in caps {
+            let n = c["n"].as_u64().unwrap() as usize;
+            let rels: Vec<String> = (0..n).map(|i| format!("a{i}.v")).collect();
+            let (items, total, truncated) = cap_info(rels);
+            let want = &c["expected"];
+            assert_eq!(items.len(), want["count"].as_u64().unwrap() as usize, "cap 案 {:?}", c["name"]);
+            assert_eq!(total, want["total"].as_u64().unwrap() as usize, "cap 案 {:?} 的 total", c["name"]);
+            assert_eq!(truncated, want["truncated"].as_bool().unwrap(), "cap 案 {:?} 的 truncated", c["name"]);
+        }
+
         let tree = fx.get("tree").and_then(|v| v.as_array()).expect("夹具缺 tree 族");
         assert!(tree.len() >= 4, "tree 族只有 {} 颗（尺静默空跑）", tree.len());
         for c in tree {
@@ -1188,14 +1219,16 @@ mod envelope_tests {
             assert_eq!(scan_tree_on_disk(&files, &exts), c["expected"].as_array().unwrap().iter().map(str_of).collect::<Vec<String>>(), "tree 案 {:?}", c["name"]);
         }
 
-        // 帽咬在**列表层**：走树交全量，列表截前 SCAN_CAP 颗（TS 侧同一格由 `capRels` 量）。
+        // 帽咬在**列表层**：走树交全量，列表截前 SCAN_CAP 颗（TS 侧同一格由 `capInfo` 量）。
         // ⚠ 树要**跨三颗目录**：平铺一颗目录时"进目录才判帽"那条早退永远不触发（M7 变异臂第一跑绿在这格），
         //   量不出"帽不该咬走树"。这颗数只在 Rust 侧数得动（真盘），两边期望逐字相同⇒改 SCAN_CAP 两边一起改。
         let dir = |d: &str| -> Vec<String> { (0..150).map(|i| format!("{d}/a{i:04}.v")).collect() };
         let many: Vec<String> = [&dir("a")[..], &dir("b")[..], &dir("c")[..]].concat();
         let full = scan_tree_on_disk(&many, &["v"]);
         assert_eq!(full.len(), 450, "走树自己被帽咬了＝模块树会在大工程里静默少一截（读回 {} 颗）", full.len());
-        let list = capped(full.clone());
+        let (list, total, truncated) = cap_info(full.clone());
+        assert_eq!(total, 450, "total 交的是帽后那颗数＝页面会说\"共 200 份\"而工程里有 450 份");
+        assert!(truncated, "450 颗撞帽还不算截断＝那句真话永远不会上屏");
         assert_eq!(list.len(), SCAN_CAP, "列表帽没生效＝首页一次交出整棵树的回执");
         assert_eq!(list.first().unwrap(), "a/a0000.v");
         assert_eq!(list[149], "a/a0149.v");

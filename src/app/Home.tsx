@@ -24,6 +24,12 @@ function srcQ(rel: string) { return 'index.html?src=' + encodeURIComponent(rel);
 export default function Home() {
   const [docs, setDocs] = useState<string[] | null>(null);
   const [sources, setSources] = useState<string[] | null>(null);
+  // R172：宿主交回的"一共几颗/帽有没有咬下去"。为什么要单独两颗数：首页此前只画 `slice(0, 12)` 而⛔ 说
+  // 工程里有几颗——桌面壳打开 .djs 的唯一入口就是这张卡，于是第 13 份文档**根本打不开**，屏幕上还一片"就这些"。
+  const [docsInfo, setDocsInfo] = useState<{ total: number, truncated: boolean } | null>(null);
+  const [srcInfo, setSrcInfo] = useState<{ total: number, truncated: boolean } | null>(null);
+  const [allDocs, setAllDocs] = useState(false);
+  const [allSrc, setAllSrc] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   // R167a：两节各一颗失败原因（⛔ 共用一颗 err：那样"清单没读到"会顶掉"新建失败"，读者分不出是哪件事）
@@ -35,12 +41,12 @@ export default function Home() {
     const poll = setInterval(() => {
       if (!getVsCodeApiOrNull()) return;                       // 垫片等 __TAURI__ 装好
       clearInterval(poll);
-      bridgeListDocs().then((r: DocsList) => { if (live) setDocs(r.docs); })
+      bridgeListDocs().then((r: DocsList) => { if (live) { setDocs(r.docs); setDocsInfo({ total: r.total, truncated: r.truncated }); } })
         // R167a：列目录失败⛔ 念成"工程里没有 .djs"（那两句是**不同的事实**，用户看完会去找文件，
         // 而真因是桥/盘那一头拒了）。宿主那句带 `[API_*]` 的话原样上屏。
-        .catch((e) => { if (live) { setDocs([]); setDocsErr(why(e)); } });
-      bridgeListSources().then((r: SourcesList) => { if (live) setSources(r.sources); })
-        .catch((e) => { if (live) { setSources([]); setSrcErr(why(e)); } });
+        .catch((e) => { if (live) { setDocs([]); setDocsInfo(null); setDocsErr(why(e)); } });
+      bridgeListSources().then((r: SourcesList) => { if (live) { setSources(r.sources); setSrcInfo({ total: r.total, truncated: r.truncated }); } })
+        .catch((e) => { if (live) { setSources([]); setSrcInfo(null); setSrcErr(why(e)); } });
     }, 120);
     const kill = setTimeout(() => clearInterval(poll), 4000);  // 桥不亮＝回静态卡（桌面壳旧版/异常）
     return () => { live = false; clearInterval(poll); clearTimeout(kill); };
@@ -51,6 +57,24 @@ export default function Home() {
       <span className="d">{desc}</span>
     </a>
   );
+  // R172：首页一节的脚注——颗数真话＋展开入口。两节（源码/文档）共用这一颗，⛔ 各写一套措辞。
+  // 判据来源＝宿主交回的 `total`/`truncated`（⛔ 由卡片数自己算：卡片数是"这里画得下几颗"而⛔"工程里有几颗"）。
+  const CARDS_MAX = 12;
+  const foot = (items: string[], info: { total: number, truncated: boolean } | null, expanded: boolean, setExpanded: (v: boolean) => void) => {
+    const total = info?.total ?? items.length;
+    const shown = expanded ? items.length : Math.min(items.length, CARDS_MAX);
+    return (
+      <>
+        {items.length > CARDS_MAX && !expanded && (
+          <p className="d" data-home-more>
+            <button className="plain" onClick={() => setExpanded(true)}>{t('展开其余 {n} 份', { n: items.length - CARDS_MAX })}</button>
+          </p>
+        )}
+        {total > shown && <p className="d" data-home-count>{t('共 {total} 份，这里列出 {shown} 份', { total, shown })}</p>}
+        {info?.truncated && <p className="d" data-home-truncated>{t('工程里的文件比这更多——宿主这次只读出前 {n} 份（清单帽）。', { n: items.length })}</p>}
+      </>
+    );
+  };
   // 新建＝宿主落一份真文件并把画布装上（成功后宿主推 init，本页导航到 doc.html 即接得住）
   const createDoc = async () => {
     if (busy) return;
@@ -70,8 +94,9 @@ export default function Home() {
           ) : sources.length === 0 ? (
             <p className="d">{t('工程目录里还没有 Verilog 源码（.v/.sv/.vh）。放一份进来再回首页，就能选它出图；只想随手画电路就用下面的草稿。')}</p>
           ) : (
-            <div className="grid">{sources.slice(0, 12).map((s) => card(srcQ(s), s, t('读入这份源码并编译出电路'), true))}</div>
+            <div className="grid">{(allSrc ? sources : sources.slice(0, CARDS_MAX)).map((s) => card(srcQ(s), s, t('读入这份源码并编译出电路'), true))}</div>
           )}
+          {sources.length > 0 && foot(sources, srcInfo, allSrc, setAllSrc)}
         </>
       )}
       {docs && (
@@ -87,7 +112,8 @@ export default function Home() {
             </p>
           ) : (
             <>
-              <div className="grid">{docs.slice(0, 12).map((d) => card(q(d), d, t('打开并编辑此电路文档'), true))}</div>
+              <div className="grid">{(allDocs ? docs : docs.slice(0, CARDS_MAX)).map((d) => card(q(d), d, t('打开并编辑此电路文档'), true))}</div>
+              {foot(docs, docsInfo, allDocs, setAllDocs)}
               <p className="d">
                 <button className="plain" onClick={createDoc} disabled={busy}>{t('新建电路文档')}</button>
               </p>
