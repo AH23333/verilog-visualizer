@@ -431,6 +431,8 @@ export interface FakeMachine {
   deleteCalls: Array<{ path: string; recursive?: boolean; useTrash?: boolean }>;
   /** 落盘流水（R169）：判"一次动作写了几次盘"用——`seedText` 自己也算一次，断言侧要先清或只数目标文件。 */
   writeCalls: Array<{ path: string; bytes: number }>;
+  /** R184 钉子：路径含这些片段的那一发 `writeFile` 当场抛（验"落盘失败时那批账⛔ 丢、自检要说得出丢了"）。 */
+  failWrites: string[];
   /** showSaveDialog 的出弹窗数与实参（R167d 的证人：agent 那一发必须量到"零颗弹窗"）。 */
   saveDialogCalls: Array<any>;
   /** 片 5：活动 Tab（compilePanel 的退路判别用） */
@@ -444,7 +446,7 @@ export const state: FakeMachine = {
   treeProviders: {}, webviewViews: {}, watchers: [], diagnostics: new Map(), outputText: '',
   editors: [], openWithCalls: [], activeEditor: undefined, workspaceFolderListeners: [], activeEditorListeners: [],
   configValues: {}, configListeners: [], saveListeners: [], renameListeners: [], deleteFileListeners: [], customEditorProviders: {},
-  quickPickResult: undefined, quickPickQueue: [], quickPicks: [], inputBoxResult: undefined, modalChoice: undefined, warnMessages: [], deleteCalls: [], writeCalls: [], saveDialogCalls: [], activeTab: undefined,
+  quickPickResult: undefined, quickPickQueue: [], quickPicks: [], inputBoxResult: undefined, modalChoice: undefined, warnMessages: [], deleteCalls: [], writeCalls: [], failWrites: [], saveDialogCalls: [], activeTab: undefined,
 };
 
 export function resetMachine(patch: Partial<FakeMachine> = {}) {
@@ -483,6 +485,7 @@ export function resetMachine(patch: Partial<FakeMachine> = {}) {
   state.warnMessages = [];
   state.deleteCalls = [];
   state.writeCalls = [];
+  state.failWrites = [];
   state.saveDialogCalls = [];
   state.activeTab = undefined;
   Object.assign(state, patch);
@@ -511,6 +514,8 @@ export const workspace = {
       return state.files.has(k) ? settled(state.files.get(k)!) : failed(new Error(`ENOENT ${u.path}`));
     },
     writeFile: (u: Uri, d: Uint8Array): ThenableLike<void> => {
+      // R184 钉子：路径命中 failWrites 里任一片段的那一发＝当场失败（真宿主对应盘满/只读/被占用）。
+      if (state.failWrites.some((frag) => key(u).includes(frag.toLowerCase()))) return failed(new Error(`stub: 写盘被挡 ${u.path}`));
       state.files.set(key(u), d); markParents(key(u));
       state.writeCalls.push({ path: key(u), bytes: d.byteLength });
       return settled(undefined);

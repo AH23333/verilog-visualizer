@@ -160,3 +160,56 @@ describe('④ 授权闸③说实话（R181）：白名单里野名字与错拼 s
     expect(surface).toContain('INTRINSIC');
   });
 });
+
+describe('⑤ 说明书⛔ 是第二份真相（R176②）：`docs/CONFIG_PROTOCOL.md` §9.1 的示例与真账逐颗对账', () => {
+  // 这颗档案的 §9.1 旧稿教的是 `ioSchema`／`uiCommand`／`headless` 三颗⛔ 存在的字段，加上
+  // `circuit.open`／`bindings.writeAll`／`project.copyToSandbox` 三颗⛔ 在册的 id——文档是很多人唯一读的那份，
+  // **它教错比代码漏警更早伤人**（§4#31 那句）。本批已把 §9.1／§9.2／§9.4 按现读重写；但只改今天⛔ 够：
+  // 词表一漂，下一版示例又会自己长回过期形状，所以这一档要配一把尺（改动自己看不见，得靠另一把尺）。
+  // ⚠ 射程：尺的是 §9.1 那两片 ```jsonc 示例的**键名**与该节点名的**工具 id**＋§9.2 那句词表；
+  //   ⛔ 管正文散文——正文允许逐字点名"旧稿那颗⛔ 存在"（那正是这一批要说的话，名册 485 那一格）。
+  const doc = read('docs/CONFIG_PROTOCOL.md');
+  const s91 = doc.indexOf('### 9.1');
+  const region = s91 < 0 ? '' : doc.slice(s91, doc.indexOf('### 9.2'));
+  const code = [...region.matchAll(/```jsonc\n([\s\S]*?)```/g)]
+    .map((m) => m[1])
+    .join('\n')
+    .replace(/\/\/[^\n]*/g, '');   // 抹行注释：那里面是人话⛔ 是会进档的键
+  const vocab = new Set<string>([
+    ...Object.keys(defaultsSchema.properties),
+    ...Object.keys(overlaySchema.properties),
+    ...Object.keys(defaultsSchema.properties.tools.additionalProperties.properties),
+    ...Object.keys(overlaySchema.properties.tools.additionalProperties.properties),
+    ...Object.keys(defaultsSchema.properties.surfacesGlobal.properties),
+  ]);
+  const keys = [...new Set([...code.matchAll(/"([A-Za-z][A-Za-z0-9]*)"\s*:/g)].map((m) => m[1]))].sort();
+
+  it('§9.1 示例抽得出键（切片或正则坏了必须先红，⛔ 让"一颗没抽到"过关）', () => {
+    expect(s91, '文档里找不到 `### 9.1` 那颗标题＝本节改了名，这把尺要跟着改').toBeGreaterThanOrEqual(0);
+    expect(keys.length, `§9.1 的 jsonc 代码块只抽到 ${keys.length} 颗键＝尺聋（现读应为 20 上下）`).toBeGreaterThanOrEqual(15);
+  });
+  it('示例里写出的每一颗字段名都在两份真账的词表里', () => {
+    const ghost = keys.filter((k) => !vocab.has(k));
+    expect(ghost, `§9.1 示例里这些键⛔ 是任何一份真账的字段：${ghost.join(', ')}`).toEqual([]);
+  });
+  it('示例点名的每一颗工具 id 都在 52 颗真账里（旧稿那三颗野 id 就是被这一格抓住的）', () => {
+    const ids = [...new Set(
+      [...region.matchAll(/\b(bindings|circuits|compile|fs|host|project|res|sys)\.[a-z][A-Za-z]+\b/g)].map((m) => m[0]),
+    )].sort();
+    expect(ids.length, '一颗 id 都没抽到＝尺聋').toBeGreaterThanOrEqual(3);
+    const ghost = ids.filter((i) => !api.tools[i]);
+    expect(ghost, `§9.1 点了⛔ 在册的 id：${ghost.join(', ')}`).toEqual([]);
+  });
+  it('三颗⛔ 存在的旧字段⛔ 再以"键"的形状回到示例', () => {
+    for (const dead of ['ioSchema', 'uiCommand', 'headless']) {
+      expect(code.includes(`"${dead}"`), `§9.1 示例又写回 "${dead}": ＝旧稿复活`).toBe(false);
+    }
+  });
+  it('§9.2 那句"id 词表封闭"的名单 == 契约现读八域（第五向：文档自己也要对）', () => {
+    const m = /domain 词表封闭 `\{([^}]*)\}`/.exec(doc.slice(doc.indexOf('## 9.'), doc.indexOf('## 10.')));
+    expect(m, '文档里那句"domain 词表封闭"没抓到＝那颗措辞漂了，本格要跟着改').not.toBeNull();
+    const listed = (m?.[1] ?? '').split(',').map((x) => x.trim()).filter(Boolean).sort();
+    expect(listed.length, '句子里的域名单是空＝尺聋').toBe(8);
+    expect(listed, `文档写的是 {${m?.[1]}}`).toEqual(realPrefixes);
+  });
+});

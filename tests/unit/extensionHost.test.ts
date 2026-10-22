@@ -2672,6 +2672,99 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect(vscode.state.files.has(vscode.Uri.file('D:/p/fsm2.djs').path.toLowerCase())).toBe(true);   // 说的＝动的
   });
 
+  it('自检·R177：三颗 create* 的"名字消毒后为空"＝带因 BAD_REQUEST（⛔ 让执行器折成"工具内部炸了"）', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule\n' } });
+    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const cases: Array<[string, Record<string, unknown>]> = [
+      ['fs.createFile', { dir: 'D:/p', name: '   ', kind: 'sandbox' }],      // 纯空格
+      ['fs.createFile', { dir: 'D:/p', name: '..', kind: 'verilog' }],        // 整段被消毒掉
+      ['fs.createFolder', { dir: 'D:/p', name: '../..' }],                     // 每段都是 `..`＝丢掉后一颗不剩
+    ];
+    for (const [id, args] of cases) {
+      const e: any = await executeTool(ctx(PROD) as never, CALLER_UI, id, args).catch((x) => x);
+      expect(e, `${id}(${JSON.stringify(args)}) 这一枪居然打成了——空名⛔ 该静默建出一颗怪档`).toBeInstanceOf(Error);
+      // 这一维是本批的靶子：裸抛被执行器折成 HANDLER_ERROR＋hint"不是你的实参问题"，
+      // 而"名字消毒后为空"**恰恰是**实参问题 ⇒ agent 按那句会去查工具内部或原样重试（R168 修了 rename/move 那一头）。
+      expect(e.code, `${id} 的归因码`).toBe('BAD_REQUEST');
+      expect(String(e.message)).toMatch(/\[API_BAD_REQUEST\]/);
+      expect(e.hint, '拒单要自带下一步（换个有效名），⛔ 只报"名为空"').toBeTruthy();
+    }
+    // 禁项尺：这颗文件⛔ 再出现裸抛（现读 0 颗；哪天添一颗，执行器就又有一次"把调用方的错报成工具的病"）
+    const src = fs.readFileSync(path.join(ROOT, 'extension/src/examples.ts'), 'utf8');
+    expect((src.match(/throw new Error\(/g) ?? []).length, 'examples.ts 里出现裸抛＝归责会倒挂').toBe(0);
+  });
+
+  it('自检·R176：工程 `.vv/api.json` 里⛔ 认得的字段＝逐颗点名"已忽略"（⛔ 静默收下＝用户以为裁好面了）', async () => {
+    await boot({ folders: ['D:/p'], seed: {
+      // 三颗都是"写了但没人读"：`surface`（少个 s）、`ioSchema`（§9.1 那份过期示例教的）、顶层 `unknownTop`
+      'D:/p/.vv/api.json': JSON.stringify({ unknownTop: 1, tools: { 'host.getConfig': { surface: ['mcp'], ioSchema: 'schemas/x.json' } } }),
+    } });
+    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const RPC = { surface: 'rpc' as const, subject: 'ui', interactive: true };
+    const sc: any = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.selfCheck', {});
+    const r = sc.override.rejects.join(' | ');
+    expect(sc.override.present, '覆盖档没被读到＝这三句告警是空话').toBe(true);
+    expect(r, `未知字段没被逐颗点名：${r}`).toContain('surface');
+    expect(r).toContain('ioSchema');
+    expect(r).toContain('unknownTop');
+    // "紧告警宽运行"那一半：忽略⛔ 改行为——getConfig 的 rpc 面照旧通（那两句拼错的字段一颗没生效）
+    expect(await executeTool(ctx(PROD) as never, RPC, 'host.getConfig', {})).toBeTruthy();
+  });
+
+  it('自检·R184②：写盘失败＝那批回到缓冲＋lastError 有读数，下一次催把它补上（⛔ 丢了还说"通道正常、缓冲空"）', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/.vv/keep.txt': 'x' } });
+    const { auditToolCall, flushAudit, auditChannelState } = await import('../../extension/src/apiAudit');
+    const c = ctx(PROD) as never;
+    auditToolCall(c, { ref: 'r184a', subject: 'ui', channel: 'rpc', verdict: 'auto', ms: 1, args: {} });
+    auditToolCall(c, { ref: 'r184b', subject: 'ui', channel: 'rpc', verdict: 'auto', ms: 1, args: {} });
+    await new Promise((r) => setTimeout(r, 0));                       // auditToolCall 是 fire-and-forget，先进一道微任务才入缓冲
+    vscode.state.failWrites = ['trace-'];                             // 桩上的钉子：这颗路径那一发当场抛
+    const e: any = await flushAudit(c).catch((x) => x);
+    expect(e, '写盘失败被吞了＝调用方连"这一跑没落盘"都不知道').toBeTruthy();
+    const st = await auditChannelState(c);
+    expect(st.pending, '那批行没回到缓冲（旧版先清缓冲再写＝永久消失）').toBeGreaterThan(0);
+    expect(st.lost, '行还在缓冲里就记 lost＝自检从此喊一颗假警报').toBe(0);
+    expect(String(st.lastError)).toContain('写盘被挡');
+    vscode.state.failWrites = [];
+    expect(await flushAudit(c)).toBeGreaterThan(0);                   // 自愈：下一次催把整批补上
+    const file = [...vscode.state.files.keys()].find((k) => k.includes('trace-'));
+    const text = new TextDecoder().decode(vscode.state.files.get(file!)!);
+    expect(text).toContain('r184a');
+    expect(text).toContain('r184b');
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    expect(await executeTool(ctx(PROD) as never, { surface: 'rpc', subject: 'ui', interactive: true }, 'host.getConfig', {}))
+      .toBeTruthy();                                                  // 主业照跑：账的事⛔ 反过来打断调用
+  });
+
+  it('自检·R184③：日档超帽时那颗滚动标记上账，且⛔ 混进 verdict 统计与"最近拒单"', async () => {
+    const day = new Date().toISOString().slice(0, 10);
+    const rows = Array.from({ length: 520 }, (_, i) => JSON.stringify({
+      ts: 'x', traceId: 't' + i, tool: 'sys.ping', ref: 'sys.ping', subject: 'ui', channel: 'rpc',
+      verdict: i % 2 ? 'auto' : 'approved', ms: 1, argsDigest: '', configHash: 'h',
+    }));
+    await boot({ folders: ['D:/p'], seed: { [`D:/p/.vv/audit/trace-${day}.jsonl`]: rows.join('\n') + '\n' } });
+    const { auditToolCall, flushAudit, auditChannelState, AUDIT_ROLL_REF } = await import('../../extension/src/apiAudit');
+    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    auditToolCall(ctx(PROD) as never, { ref: 'rollme', subject: 'ui', channel: 'rpc', verdict: 'auto', ms: 1, args: {} });
+    await new Promise((r) => setTimeout(r, 0));
+    await flushAudit(ctx(PROD) as never);
+    const key = [...vscode.state.files.keys()].find((k) => k.includes('trace-'))!;
+    const text = new TextDecoder().decode(vscode.state.files.get(key)!);
+    expect(text).toContain(AUDIT_ROLL_REF);                            // 丢了多少行，账上自己要说
+    expect(text).toMatch(/丢弃最旧 \d+ 行/);
+    expect((await auditChannelState(ctx(PROD) as never)).lost).toBeGreaterThan(0);
+    const sc: any = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.selfCheck', {});
+    expect(sc.audit.lost).toBeGreaterThan(0);
+    expect(String(sc.audit.lastError ?? '')).not.toContain('写盘被挡');  // 上一格的失败⛔ 串到这一格（每例独占账）
+    expect(sc.findings.join(' | ')).toMatch(/审计丢账 \d+ 行/);
+    expect(sc.verdict).toBe('attention');
+    // 那颗尺要能响：留下来的正文是 400 行（521−121），滚动标记⛔ 算一次调用 ⇒ 两颗统计量必须等于 400，
+    // 多一行就是记账行混进了"调用结果"（⛔ 写 `not.toContain(undefined)` 那种恒真空断言，Object.keys 只会给字符串）。
+    expect((sc.audit.byVerdict.auto ?? 0) + (sc.audit.byVerdict.approved ?? 0)).toBe(400);
+    expect(sc.audit.denials.map((d: any) => d.ref)).not.toContain(AUDIT_ROLL_REF);   // 记账行⛔ 算一次拒单
+    expect(sc.audit.total).toBe(401);                                                 // 读侧照实报"文件里有 401 行"，其中一行是标记
+  });
+
   it('headless 全链：agent 形状的字符串实参走 fs.move——绑定随迁 + bindingsChanged 广播', async () => {
     await boot({ folders: ['D:/p'], seed: {
       'D:/p/.verilogviz.json': JSON.stringify({ bindings: { fsm: 'fsm.djs' } }),
