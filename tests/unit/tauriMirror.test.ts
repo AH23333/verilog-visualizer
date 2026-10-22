@@ -135,8 +135,12 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(ts).toContain('if (!mcpArgs.length) {');
     expect(ts.slice(ts.indexOf('if (!mcpArgs.length) {'), ts.indexOf('if (!mcpArgs.length) {') + 700)).toContain("type: 'text'");
     const rs = read('src-tauri/src/agent.rs');
-    expect(rs).toContain('if raw_cli {');
-    expect(rs.slice(rs.indexOf('if raw_cli {'), rs.indexOf('if raw_cli {') + 900)).toContain('"vvh": "push"');
+    // R188 之后那句不再是"裸 CLI 一律无闸无账"，而是**按姿态现算**（默认档已摘原生写面＝它根本改不了文件）。
+    // 这颗闸管的那一维没换：面板上必须出现那句后果，且那句话必须由 posture 派生，⛔ 再是一句硬编常量。
+    expect(rs).toContain('let posture_line: Option<String> = if !raw_cli');
+    expect(rs).toContain('if let Some(line) = posture_line {');
+    expect(rs.slice(rs.indexOf('if let Some(line) = posture_line {'), rs.indexOf('if let Some(line) = posture_line {') + 900)).toContain('"vvh": "push"');
+    expect(rs, 'Rust 又把默认档位硬编回 bypassPermissions＝两壳的安全默认岔开').not.toContain('"bypassPermissions".to_string()');
     // 两颗壳都点到同一件后果（不写字面等式，写"同不可缺"：两侧正文里都得出现账本路径）
     expect(ts).toContain('.vv/audit');
     expect(rs).toContain('.vv/audit');

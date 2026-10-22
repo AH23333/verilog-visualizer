@@ -29,6 +29,7 @@ beforeEach(async () => {
 const ctx = (mode: number) => ({
   subscriptions: [] as any[],
   extensionUri: vscode.Uri.file(EXT_DIR),
+  extensionPath: EXT_DIR,   // 真宿主恒有这颗（R188 第一次经由 `host.agentRun` 走到它才露脸：旧桩⛔ 它＝runAgent 一进门就炸成 HANDLER_ERROR）
   globalStorageUri: vscode.Uri.file(GLOBAL_HOME),
   extensionMode: mode,
 });
@@ -2763,6 +2764,30 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect((sc.audit.byVerdict.auto ?? 0) + (sc.audit.byVerdict.approved ?? 0)).toBe(400);
     expect(sc.audit.denials.map((d: any) => d.ref)).not.toContain(AUDIT_ROLL_REF);   // 记账行⛔ 算一次拒单
     expect(sc.audit.total).toBe(401);                                                 // 读侧照实报"文件里有 401 行"，其中一行是标记
+  });
+
+  it('自检·R188：跑 agent 之前先把"这一轮它有多大面"记进日档（⛔ 只留下"跑了一次"那种读数）', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/.vv/keep.txt': 'x' } });
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { flushAudit } = await import('../../extension/src/apiAudit');
+    const c = ctx(PROD) as never;
+    // 这两颗是 **rpc 面专用**（契约里 `surfaces:["rpc"]`，⛔ mcp＝信任闸外的最强攻击面不对外开放），
+    // 所以 caller 得交 `surface:'rpc'` 而⛔ 用那颗 `CALLER_UI`（第三次于同一格踩到：先问"这颗对哪一面开"再挑钥匙）。
+    const RPC = { surface: 'rpc', subject: 'ui', interactive: true } as const;
+    // ⛔ 用 mock 后端（那会真起一颗 node）：这一格要证的只有"落账"那半颗，所以命令给一颗⛔ 存在的——
+    //   spawn 那一发自己 ENOENT，`runAgent` 会吐 error 事件而⛔ 抛给调用方；标记行在 spawn 之前就已入账。
+    await executeTool(c, RPC, 'host.agentConfig', { backend: 'claude', config: { command: 'vv-no-such-cli' } });
+    expect(await executeTool(c, RPC, 'host.agentRun', { sessionId: 's1', prompt: 'hi' })).toMatchObject({ accepted: true });
+    await flushAudit(c);
+    const key = [...vscode.state.files.keys()].find((k) => k.includes('trace-'))!;
+    const text = new TextDecoder().decode(vscode.state.files.get(key)!);
+    expect(text, '日档里⛔ agent.posture 那行＝跑完 agent 看不出来它当时有多大面').toContain('agent.posture');
+    expect(text, '默认姿态却记成"全开"＝那句话与安全默认相反').toMatch(/mode=default gated=true/);
+    // 放开那一档同样要说得出（同一颗 `agentPosture()`，⛔ 屏幕上说的与账上记的两处各算一次）
+    await executeTool(c, RPC, 'host.agentConfig', { backend: 'claude', config: { command: 'vv-no-such-cli', permissionMode: 'bypassPermissions' } });
+    await executeTool(c, RPC, 'host.agentRun', { sessionId: 's2', prompt: 'hi again' });
+    await flushAudit(c);
+    expect(new TextDecoder().decode(vscode.state.files.get(key)!)).toMatch(/mode=bypassPermissions gated=false/);
   });
 
   it('headless 全链：agent 形状的字符串实参走 fs.move——绑定随迁 + bindingsChanged 广播', async () => {
