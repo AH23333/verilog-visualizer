@@ -1034,35 +1034,21 @@ R177／R178／R181／R182／R184／R180、#94、§6 真机点验 9 条全数欠�
 
 **下一刀建议顺序（更新）**：**R163-A 第二刀**＝Rust 侧 MCP server（#14 通道本体——Windows 命名管道的 Rust 实现＋claude `--mcp-config` 指向它；GATE_LAYERS:604 预告的"两壳写面同册对账"补钉在那一刀做，⛔ 绕过 MCP_WRITE 等式）→ #112 剩两件（九码表缺"读不了"那颗、`ProjectStore.readFile/readConfig` 两颗死方法）→ #102（R179 description 一颗家）→ #110（R189 姿态常驻指示——桌面账本已有 `subject=desktop` 可作数据源）→ #101 → 仍开的 #103/#105/#108/#92/#94；§6 第 10 条要一台装了 claude 的机器。
 
-## 8R. R163-A 第二刀·在途快照（2026-10-22 本地 21:3x 开工——**设计定稿·实现未动码**，本段随做随更，中断可续）
+## 8R. R163-B 会话快照（第二刀实施段，2026-10-22 本地 21:2x–22:0x）：桌面壳 MCP 桥服务端落地——claude 在桌面壳面对的是活桥了（**在途·等 75 批读数回填**）
 
-**目标**＝#14 通道本体：桌面壳起 Rust 命名管道 MCP server，让 claude 的 `mcp-server.cjs` 连上活服务（今天它连不上就退＝死 server）。第一刀（闸＋账＋trace＋写镜像）已落 `d6e4851`/`6a7ed95`。
+**状态**：实现完成＋cargo 31/31＋vitest 449/449＋主 tsc 零＋ext:check rc=0＋pnpm build rc=0；**Playwright 75 全量批在跑**（日志 .tmpbuild/gate-r163b.log，通知器已挂）。批毕后收尾序：①补 ensure 活桥往返 cargo 臂（纯测试件，不动产品行为，⛔ 触发重跑 Playwright）→ ②本段回填读数 → ③§4#14 改口 → ④CHANGELOG 插条目 → ⑤两束提交（代码束/落账束）。**此刻中断的续法**：读 .tmpbuild/gate-r163b.log 尾部——三零则按上述序收尾；有红先逐颗读 .tmpbuild/gates/ 下原始输出定性（迁移半成品 vs 真回归），⛔ 顺手放宽。
 
-**侦察定稿的事实**（全部现读）：
-- `mcpBridge.ts` 协议：NDJSON 一枪一回 `{"id","tool","args"}` → `{"id","ok":true,"result"}` | `{"id","ok":false,"code","message","traceId","hint"?}`；caller 传输固化 `{surface:'mcp',subject:'agent',interactive:false}`；MAX_LINE 1MB；双开探活让位。
-- 管道名＝`pipeNameFor(rootFsPath)`：`\`→`/`、去尾 `/`、lowercase、**sha1 取 12 hex**、`\\.\pipe\vv-mcp-<h>`（posix 落 tmp `.sock`）。三处各算一遍必须逐字同算法（mcpBridge/mcp-server.cjs/Rust 第三处）。
-- `mcp-server.cjs` **零判断**：`tools/list` ← `sys.listTools` 现读并过滤 `surfaces∋mcp`；requiresApproval 颗给 10 分钟超时档。⇒ **Rust 必须服务 `sys.listTools` 且形状逐键对**（id/title/description/schema/surfaces/perm/sideEffects/requiresApproval/returns）。
-- `agent.rs::claude_mcp_args` 已经在传 `--mcp-config`＋`--strict-mcp-config` ⇒ **管道活了 claude 自动连上，agent.rs 的 spawn 形状⛔ 改**；只有 posture_line 那几句真话要按桥活体重写。
-- `project_dir` 只在 main.rs:28 启动时设＝current_dir，之后⛔ 变 ⇒ 桥根稳定；起桥时机＝agentRun 臂前 `ensure`（agent 不用＝零监听面，与扩展壳开关语义同形）。
-- 依赖盘点：cargo tree ⛔ sha1（离线⛔ 赌新依赖）⇒ **手写 SHA-1**（先例＝audit.rs 手写 civil_from_days；标准向量＋node 现算期望值双向对账）。rustc 1.99 ⇒ `std::os::windows::named_pipe` 稳定可用（⛔ 新 crate）。
-- 契约面核对（候选颗全部在册且 mcp 面开着）：`sys.listTools`/`sys.readAudit`/`bindings.get`/`res.readProjectFile`/`res.listProject`＝perm read·se none·appr false。
+**这一刀切了什么**（#14 通道本体）：
+- **src-tauri/src/mcpserver.rs（新，~560 行）**：手写 SHA-1（FIPS 向量两钉＋node crypto 现算管名三案对账——pipe_name_for 与 mcpBridge/mcp-server.cjs 逐字同算法）；**注册表 v1＝只读三颗**（sys.listTools / sys.readAudit / bindings.get——id/字段与扩展壳同名颗对齐，⛔ 假同名牌子）；handle_line 纯函数（判全在这：BAD_REQUEST/NOT_REGISTERED/BAD_ARGS/成功四路，每枪上账 subject="agent"、channel="mcp"，traceId 回包）；ensure(root) 幂等起桥（agentRun 臂接线，agent 不用＝零监听面）；双开探活让位（扩展壳在服务同一工程＝桌面桥不起）。
+- **服务层＝手写 kernel32 FFI、byte 流模式**——两个探针实锤改变了设计：① std::os::windows::named_pipe **在本工具链不存在**（rustc 1.99 探针：解析失败——它从未稳定，"1.70 稳定"是错的口头记忆）；② PIPE_READMODE_MESSAGE 在 duplex 下 CreateNamedPipeW 当场 87（.tmpbuild/np-probe3 逐位探针：type-msg-only OK、任何带 readmode-msg 的组合全 87）——而**扩展壳那颗是 Node net 建的＝本就 byte 模式**，消息模式从一开始就是错形状（mcp-server.cjs 连不上消息管）。分帧归应用层（换行符切行，缓冲/流弹掐线与 mcpBridge 逐句同形）。
+- **audit.rs**：log() 加 subject/channel 参数（MCP 线 agent/mcp；Rpc/Doc 调用点补 desktop/ui）＋today() 出口。**protocol.rs**：bindings_chain 下沉 &Path（mcpserver 复用同一颗折叠主人）＋agentRun 臂 ensure 接线。**agent.rs**：posture_line 三句重写——旧"连不上 37 颗"整段作废，新话现读 registry_len()（颗数⛔ 写死在文案里）。
+- **tauriMirror 第六把尺（①-e）**：桌面注册表 id ⊆ 契约 mcp 面在册（假同名片红）＋**零写面钉**（sideEffects 非 none / requiresApproval:true 混进桥＝红——写面必须与 HITL 上屏那刀＋GATE_LAYERS:604"两壳写面同册"同批放宽）＋byte 流形防复活（PIPE_TYPE_MESSAGE 字样回潮＝红）＋SHA-1/FFI/身份两颗接线在场。
+- **cargo 新臂 6 颗**：SHA-1 FIPS 向量／管名 node 对账三案／handle_line 注册表形状逐键（mcp-server.cjs 吃的字段缺一颗＝哑牌红）／拒单不撒谎（BAD_REQUEST 带 hint、NOT_REGISTERED 带码壳带 traceId）／bindings.get 与 RPC 同链真盘／**真管往返一发**（FFI＋协议＋byte 分帧合体：accept 线程↔Client 连管写读逐键对）。
 
-**设计裁决（本刀切多宽）**：
-- **桌面注册表 v1＝只读五颗**（上面那张表，全部有 Rust 真实现可复用：`bindings_chain`／`read_source`／`scan_rels`／账文件直读）。写面颗数＝0——**这是有意的诚实**：requiresApproval 的 HITL 桌面端没有弹窗原语，桥上放行写面＝绕过审批＝§4#13/#14 要杀的假安全。写面进"上屏确认"那一刀（下一刀候选），GATE_LAYERS:604 的"两壳写面同册对账"本刀以**零写面＋一把钉死的尺**兑现（桌面注册表出现任何 sideEffects≠none 的颗＝vitest 红，直到 HITL 落地那批连同 MCP_WRITE 等式一起翻）。
-- 新文件 `src-tauri/src/mcpserver.rs`：`sha1_hex`（手写）＋`pipe_name_for`＋静态 `DESKTOP_TOOLS` 注册表＋`handle_line(state,line)->String` **纯函数**（判全在这，socket 层只收发——照 mcpBridge 的可测形状）＋`ensure(root)` 起线程幂等。
-- 闸账复用：`handle_line` 走 `check_required`（注册表自带 required 表→进 `shared/apiRequired.json` 加 `tools` 段或独立段——**倾向独立段 `mcpTools`**，⛔ 与 RPC 名册混）＋`audit::log`（subject/channel 参数化：MCP 线记 `subject="agent",channel="mcp"`，第一刀的硬编码 desktop/ui 要改签名）。
-- 未知工具→`NOT_REGISTERED`、缺参→`BAD_ARGS`、超帽→掐线，全上账——与扩展壳同判词。
-- posture_line 三句按桥活体重写：桥活＝"已连上桌面注册表 5 颗（只读）；写面待 HITL 上屏那一刀"；桥死（被扩展壳占管/ensure 失败）＝旧句式。
+**踩坑记账（都改了，别再踩）**：① json! 宏调用里把 .to_string() 写进括号内＝解析灾难（rustc 报"expected :"在别处，假位报错）；② unsafe 块⛔ 直接当二元左操作数，要 (unsafe { f() }) == X 加括号；③ bindings_chain 的 root 从 &State 变 &Path 后 root.clone() 是**引用拷贝**不是 PathBuf（to_path_buf() 才是），if/else 两臂同改；④ readAudit 的**自己那行账在回包之后落**（ms 要含执行时长）——测试先打一枪再读账，别断言"读到我自己"；⑤ 测试期望的 hex 常量⛔ 凭记忆写——先跑 .tmpbuild/pipe-expected.cjs 现算再回填（本轮第一版就是编的，被自己的钉抓住）。
 
-**落点清单（下一位接手从这里开工，按序）**：
-1. `audit.rs`：`log()` 加 subject/channel 参数（Rpc/Doc 调用点补 "desktop"/"ui"）——先做，其余都依赖它。
-2. `mcpserver.rs` 新文件：SHA-1（测试向量：`sha1("abc")=a9993e364706816aba3e25717850c26c9cd0d89d`、`sha1("")=da39a3ee5e6b4b0d3255bfef95601890afd80709`）→ `pipe_name_for`（三案 node 现算期望值进 cargo 测试）→ 注册表→`handle_line`→`ensure`（`ServerOptions::new().first_pipe_instance(true)`，accept 循环每连接一条线程，`CreateNamedPipeW` 默认字节模式即可）。
-3. `protocol.rs` agentRun 臂：`mcpserver::ensure(&project_root(state))` 后再 `agent::run`。
-4. `agent.rs` posture_line 改写＋（可选）把"桥活没活"塞进 push 事件。
-5. `shared/apiRequired.json` 加 `mcpTools` 段（5 颗的 required 表）。
-6. 测试：cargo＝SHA-1 向量/pipe 名对账/handle_line 四路/listTools 形状逐键/真管道 client 往返一发（同机 `named_pipe::Client`）；vitest tauriMirror＝第六把尺（桌面注册表 id ⊆ 契约 mcp 面在册 ＋ **桌面注册表零写面钉**）。
-7. GATE_LAYERS:604 补行；§4#14 改"通道已活·注册表只读五颗·写面等 HITL 上屏"；§6 第 10 条 claude 真机仍 UNVERIFIED（本机⛔ 装）。
-8. 验证序：cargo test → vitest 全量 → ext:check → 主 tsc → pnpm build（碰 Rust⛔ 碰 SPA bundle ⇒ 75 批可免，r164 桌面编译档若动 posture_line 文案要复跑该档单格）。
-9. 两束提交（代码束/落账束），push 等用户明令。
+**§4#14 改口（批毕落）**：桌面壳 agent 面**通道已活**——claude 经桥看着工程（闸＝注册表在册＋必填对账；账＝.vv/audit 同本格式 subject=agent）；**仍欠半颗**：桥上写面（要 HITL 上屏确认那刀）＋claude 真机点验（§6 第 10 条，本机⛔ 装 claude＝UNVERIFIED 照挂）。
 
-**在途验证基线**（开工前现读）：vitest 448/448・cargo 24/24・75/75 三零（第一刀读数，HEAD `6a7ed95`）。
+**读数**（75 批毕回填）：<<待回填>>
+
+**下一刀建议顺序（更新）**：**HITL 上屏确认那刀**（桌面注册表写面＋GATE_LAYERS:604"两壳写面同册"对账＋翻 §4#13/#14/#15 三颗）→ #112 剩两件（九码表"读不了"颗、ProjectStore 两颗死方法）→ #102（R179）→ #110（R189 姿态常驻指示——现在数据源多一颗：桥活体 bridge_listening()）→ #101 → 余账 #103/#105/#108/#92/#94；§6 第 10 条要装了 claude 的机器。
