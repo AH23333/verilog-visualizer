@@ -774,7 +774,7 @@ registerTool({
           return {
             id: tool.id, title: t(tool.title), description: t(tool.description), schema: tSchema(tool.schema),   // i18n：元数据渲染层翻译（数据存中文）
             perm: ct?.perm, sideEffects: ct?.sideEffects, surfaces: ct?.surfaces,
-            requiresApproval: !!ct?.requiresApproval, ref: ct?.ref, since: ct?.since,
+            requiresApproval: !!ct?.requiresApproval, ref: ct?.ref, since: ct?.since, returns: ct?.returns,   // R173②：回值形状给到 agent（⛔ 只长在文档里＝没人念的账）
           };
         }),
       };
@@ -878,7 +878,7 @@ registerTool({
         asked: { surface: gates.surface, subject: gates.subject, askedSurface: tgt.askedSurface, surfaceFallback: tgt.surfaceFallback },
         caller: { subject: caller.subject, surface: caller.surface, interactive: caller.interactive },
         card: def ? { id: def.id, title: t(def.title), description: t(def.description), schema: tSchema(def.schema) } : null,   // i18n：元数据渲染层翻译
-        contract: ct ? { perm: ct.perm, sideEffects: ct.sideEffects, surfaces: ct.surfaces, ref: ct.ref, requiresApproval: !!ct.requiresApproval, since: ct.since ?? null } : null,
+        contract: ct ? { perm: ct.perm, sideEffects: ct.sideEffects, surfaces: ct.surfaces, ref: ct.ref, requiresApproval: !!ct.requiresApproval, since: ct.since ?? null, returns: ct.returns } : null,
         gates, recent,
         auditDate: day.date, auditExists: day.exists,
       };

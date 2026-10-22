@@ -19,6 +19,10 @@ export interface ApiToolDef {
   idempotent?: boolean;
   since?: string;
   description?: string;
+  /** R173②：成功回值形状（人写、由 `tests/unit/contractReturns.test.ts` 拿假宿主的**真回包**逐颗对账）。
+   *  语法正本＝`shared/returnsShape.ts` 头注＋`schemas/vv-api.schema.json` 那颗属性的 description（两处同源，⛔ 第三份说明书）。
+   *  ⚠ 固有属性：说"这颗工具交回什么"是产品的权力，工程覆盖层写它＝整份拒绝（见下面 INTRINSIC）。 */
+  returns: string;
 }
 export interface ApiContract {
   apiVersion: string;
@@ -74,8 +78,10 @@ export async function loadProjectApiOverride(context: vscode.ExtensionContext): 
     lastOverride = { present: true, rejects: r };
     return r;
   }
-  // 固有属性越权检测：工程文件里出现 perm/ref/sideEffects 任一 ⇒ 整份拒绝（下限不可谈）
-  const INTRINSIC = ['perm', 'ref', 'sideEffects'];
+  // 固有属性越权检测：工程文件里出现 perm/ref/sideEffects/returns 任一 ⇒ 整份拒绝（下限不可谈）。
+  // R173② 把 `returns` 收进这一组：它⛔ 是"这条线能不能打"的开关，而是"这颗工具交回什么"的**产品说法**——
+  // 让工程层改它＝让某个仓库替所有调用方重写接口文档，而且改完运行时⛔ 任何地方看得出（闸②③照旧放行）。
+  const INTRINSIC = ['perm', 'ref', 'sideEffects', 'returns'];
   for (const [id, t] of Object.entries((proj.tools || {}) as Record<string, any>)) {
     if (!DEFAULTS.tools[id]) { rejects.push(`未知工具 ${id}（默认账无此登记）：忽略该行`); continue; }
     const intr = INTRINSIC.filter((k) => t[k] !== undefined);

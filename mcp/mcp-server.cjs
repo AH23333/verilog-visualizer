@@ -82,7 +82,7 @@ async function fetchToolMeta() {
     const tools = r.result.tools || [];
     approvalSet = new Set(tools.filter((t) => t.requiresApproval).map((t) => t.id));
     toolCache = tools.filter((t) => (t.surfaces || []).includes('mcp'))
-      .map((t) => ({ name: t.id, title: t.title, description: `${t.description || ''}（perm=${t.perm}；sideEffects=${t.sideEffects}${t.requiresApproval ? '；须用户批准' : ''}）`, inputSchema: t.schema }));
+      .map((t) => ({ name: t.id, title: t.title, description: `${t.description || ''}（perm=${t.perm}；sideEffects=${t.sideEffects}${t.requiresApproval ? '；须用户批准' : ''}；回值=${t.returns || '未声明'}）`, inputSchema: t.schema }));
   }
   return toolCache;
 }

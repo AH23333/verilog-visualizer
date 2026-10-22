@@ -24,6 +24,7 @@ export function renderApiReference(): string {
   lines.push('> **错误标签**：`[API_NOT_REGISTERED]` / `[API_SURFACE_DENIED]` / `[API_NOT_GRANTED]` / `[API_NOT_APPROVED]` / `[API_BAD_ARGS]`（机读 code = 去掉 `[API_]` 壳；拒单那行 `note` 必带这颗码）。');
   lines.push('> **调用号**：每次调用一颗 `traceId`——拒单时它同时在 `ToolError.traceId`、RPC 回包的 `trace` 与账本那一行上（同一串）。拿着"被拒"来查，⛔ 靠猜是哪一行。');
   lines.push('> **怎么取数（深度四档 D0–D3）**：`sys.listTools`（全表浅档）→ `sys.describeTool`（单颗深档＋闸前预演，⛔ 执行）→ `sys.selfCheck`（整套调用层现在能不能用、哪道闸在拦）→ `sys.readAudit`（账本原文）。轴与规程见 [CONFIG_PROTOCOL.md §9.7](./CONFIG_PROTOCOL.md)。');
+  lines.push('> **回值那一栏（R173②）**：每颗详情里的 \`returns\` ＝契约那份**成功回值形状**（语法正本 `shared/returnsShape.ts`；` | ` 分互斥下落、`?` 可缺席、行首 `+` 是条件键）。它⛔ 是手抄：`tests/unit/contractReturns.test.ts` 在假宿主里真打只读那几十颗，拿真回包的顶层键名对着它比——形状漂了当场红。失败⛔ 在这一栏表达（一律抛 `ToolError`，见上面那颗错误标签与每颗的 `hint`）。');
   lines.push('');
   lines.push('## 工具总表');
   lines.push('');
@@ -46,6 +47,12 @@ export function renderApiReference(): string {
     lines.push('');
     lines.push('```json');
     lines.push(JSON.stringify(tSchemaIn('en', t.schema), null, 2));
+    lines.push('```');
+    lines.push('');
+    lines.push('成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：');
+    lines.push('');
+    lines.push('```ts');
+    lines.push(ct.returns ?? '⚠ 契约未声明这颗的回值——contractReturns 那颗完备性闸该响');
     lines.push('```');
   }
   lines.push('');

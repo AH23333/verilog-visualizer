@@ -12,7 +12,7 @@
     "tools": {
       "type": "object",
       "minProperties": 1,
-      "propertyNames": { "pattern": "^(circuit|project|bindings|compile|host)\\.[a-z][A-Za-z]*$" },
+      "propertyNames": { "pattern": "^(bindings|circuits|compile|fs|host|project|res|sys)\\.[a-z][A-Za-z]*$" },
       "additionalProperties": {
         "type": "object",
         "required": ["perm", "sideEffects", "surfaces", "ref"],
@@ -22,12 +22,14 @@
           "requiresApproval": { "type": "boolean", "description": "固有属性=下限：profile ⛔ 放宽（§9.4）" },
           "surfaces": { "type": "array", "items": { "enum": ["ui", "rpc", "mcp", "cli"] }, "uniqueItems": true, "description": "本工具开放的端点全集；空数组=内部封存（RPC 内部通道等前端过渡期登记）" },
           "ref": { "type": "string", "minLength": 1, "description": "实现锚：rpc method 名或 workbench command id" },
+          "returns": { "type": "string", "minLength": 1, "description": "R173②：成功回值形状（人写、由 tests/unit/contractReturns.test.ts 拿真回包逐颗对账）。语法：顶层逗号分隔 `键名:类型`；`?`＝可缺席；行首 `+`＝条件键；` | `（带空格）＝互斥下落，`|`（不带空格）＝类型联合；无键名的整串＝裸回值（null / string[] / Record<string,string> / string|false）。失败⛔ 在这一栏表达——执行器一律抛 ToolError（错误码与 hint 见 API_REFERENCE 卷首）。固有属性：工程 .vv/api.json 写这颗＝整份拒绝。" },
+          "description": { "type": "string", "minLength": 1, "description": "对外一句话（渲染进 docs/API_REFERENCE.md 与 sys.describeTool；与 registry 的 description 二选一，缺省用 registry 那颗）" },
           "timeoutMs": { "type": "integer", "minimum": 1 },
           "maxConcurrent": { "type": "integer", "minimum": 1 },
           "idempotent": { "type": "boolean" },
           "since": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" }
         },
-        "propertyNames": { "pattern": "^(perm|sideEffects|requiresApproval|surfaces|ref|timeoutMs|maxConcurrent|idempotent|since|description)$" },
+        "propertyNames": { "pattern": "^(perm|sideEffects|requiresApproval|surfaces|ref|returns|timeoutMs|maxConcurrent|idempotent|since|description)$" },
         "additionalProperties": false
       }
     },

@@ -1,0 +1,134 @@
+#!/usr/bin/env node
+// ============================================================================
+// MCP 活编辑器桥·客户端侧（批次三 A 案）：stdio 上的 MCP(JSON-RPC 2.0) ↔ 扩展命名管道(NDJSON)。
+// agent 配置示例（Claude/Trae 等 MCP 客户端）：
+//   command: node, args: ["<本仓绝对路径>/mcp/mcp-server.cjs", "--project", "<工程文件夹>"]
+// 前置：该工程正开在 Verilog Visualizer 基座里（桥不代办——探不到活服务就明确报错退出，
+//   ⛔ 静默空转；agent 拿到 stderr 就知道要先把编辑器开起来）。
+//
+// 纪律对齐（toolRegistry 头注）：本进程**零判断**——闸/账/HITL 全在扩展侧 executeTool
+//   （caller 固化 mcp/agent/非交互）。tools/list 的清单来自 sys.listTools 现读并过滤
+//   surfaces∋mcp（⛔ 在这里抄一份工具表——抄＝第二真源＝漂移）。
+// 协议形状与 mcpBridge.ts 逐字对齐：请求 {id,tool,args} → 回 {id,ok,result|code,message,traceId}。
+//
+// 正本身份：**这颗才入库**。`extension/mcp/mcp-server.cjs` 是 `extension/sync-mcp.js` 在每次扩展构建时
+//   生成的镜像（.gitignore 里），给 vsix 与 VS Code 壳的 agent 用；桌面壳⛔ 吃镜像——
+//   `tauri.conf.json` 的 bundle.resources 把**这颗**直接打进包（agent.rs 的 resource/dev 两支路都指它）。
+//   ⇒ 改动只许改这里：手改镜像＝下次构建被盖掉，且两壳跑的桥分岔（漂移闸钉两颗 sha 相等）。
+// ============================================================================
+'use strict';
+const net = require('net');
+const crypto = require('crypto');
+const os = require('os');
+const path = require('path');
+
+const PROTOCOL_VERSION = '2024-11-05';
+
+// 与 mcpBridge.pipeNameFor 逐字同算法（台架锁双向钉；改一处必改两处+跑锁）。
+// ⚠ 导出给台架 require——主循环守卫在下面（require ⛔ 带起服务）。
+function pipeNameFor(rootFsPath) {
+  const norm = rootFsPath.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  const h = crypto.createHash('sha1').update(norm).digest('hex').slice(0, 12);
+  return process.platform === 'win32' ? `\\\\.\\pipe\\vv-mcp-${h}` : path.join(os.tmpdir(), `vv-mcp-${h}.sock`);
+}
+module.exports = { pipeNameFor };
+if (require.main !== module) return;   // 被 require＝只取算法，⛔ 起服务/吃 stdin
+
+const argv = process.argv.slice(2);
+let project = null;
+for (let i = 0; i < argv.length; i++) {
+  if (argv[i] === '--project' && argv[i + 1]) project = path.resolve(argv[++i]);
+}
+if (!project) {
+  process.stderr.write('用法：node mcp-server.cjs --project <工程文件夹>（该工程须正开在 Verilog Visualizer 基座里）\n');
+  process.exit(2);
+}
+const PIPE = pipeNameFor(project);
+
+/** 向扩展打一发 NDJSON 请求并等回包（一连接一枪：简单、无队头纠缠）。
+ *  ⚠ timeout 按工具分档：requiresApproval 工具＝HITL 弹窗等人手点，30s 硬超时＜人的反应，
+ *  agent 打审批类工具必丢回包（2026-10-20 真宿主实锤：fs.delete 弹窗在、删除执行了、回包没了）
+ *  ——这类给 10 分钟窗口；其余照旧 30s（真挂死仍要快断，⛔ 一律放宽掩盖故障）。
+ *  ⚠ 这处分档的地基是「**只有 requiresApproval 的工具会等人**」。R167d 之前它是不成立的：
+ *  `host.saveExportFile` 不审批却在实现体里弹原生保存对话框 ⇒ agent 那一发既没人回答又只等 30s（弹窗留在用户屏幕上）。
+ *  现在实现体按 `caller.interactive` 分流（非交互＝落工程根＋`(n)` 让位并回落点名，与桌面壳同形），
+ *  地基由 `extensionHost.test` 那颗「会挂人的弹窗都要归 caller.interactive 看守」的尺钉住（新长一颗没归类的弹窗当场红）。 */
+function callPipe(tool, args, timeoutMs) {
+  const ms = timeoutMs || 30000;
+  return new Promise((resolve, reject) => {
+    const s = net.connect(PIPE);
+    let buf = '';
+    const req = JSON.stringify({ id: Date.now(), tool, args: args || {} }) + '\n';
+    s.setTimeout(ms);
+    s.once('error', (e) => reject(new Error(e.code === 'ENOENT' || e.code === 'ECONNREFUSED'
+      ? `连不上 ${PIPE}——该工程没在基座里开（或 mcp 开关关着）。把 ${project} 打开再试。` : String(e.message))));
+    s.once('timeout', () => { s.destroy(); reject(new Error(`${tool} 超时（${Math.round(ms / 1000)}s${ms > 30000 ? '——HITL 弹窗仍未有人点允许' : ''}）`)); });
+    s.once('connect', () => s.write(req));
+    s.on('data', (d) => {
+      buf += d.toString('utf8');
+      const nl = buf.indexOf('\n');
+      if (nl >= 0) { s.destroy(); try { resolve(JSON.parse(buf.slice(0, nl))); } catch (e) { reject(e); } }
+    });
+    s.on('close', () => { if (!buf) reject(new Error('管道无回包即断开')); });
+  });
+}
+
+let toolCache = null;
+let approvalSet = null;   // 契约 requiresApproval 的 id 集合（tools/call 分档超时的依据）
+async function fetchToolMeta() {
+  if (!toolCache) {
+    const r = await callPipe('sys.listTools', {});
+    if (!r.ok) throw new Error(`sys.listTools 被拒：${r.code} ${r.message}（traceId=${r.traceId}）`);
+    const tools = r.result.tools || [];
+    approvalSet = new Set(tools.filter((t) => t.requiresApproval).map((t) => t.id));
+    toolCache = tools.filter((t) => (t.surfaces || []).includes('mcp'))
+      .map((t) => ({ name: t.id, title: t.title, description: `${t.description || ''}（perm=${t.perm}；sideEffects=${t.sideEffects}${t.requiresApproval ? '；须用户批准' : ''}；回值=${t.returns || '未声明'}）`, inputSchema: t.schema }));
+  }
+  return toolCache;
+}
+
+// ---- MCP stdio：换行分隔 JSON-RPC 2.0（stdin 进、stdout 出；stderr 只放人读日志） ----
+function send(msg) { process.stdout.write(JSON.stringify(msg) + '\n'); }
+function reply(id, result) { send({ jsonrpc: '2.0', id, result }); }
+function replyErr(id, code, message) { send({ jsonrpc: '2.0', id, error: { code, message } }); }
+
+let stdinBuf = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', async (chunk) => {
+  stdinBuf += chunk;
+  let nl;
+  while ((nl = stdinBuf.indexOf('\n')) >= 0) {
+    const line = stdinBuf.slice(0, nl).trim();
+    stdinBuf = stdinBuf.slice(nl + 1);
+    if (!line) continue;
+    let msg;
+    try { msg = JSON.parse(line); } catch { continue; }
+    const { id, method, params } = msg;
+    try {
+      if (method === 'initialize') {
+        reply(id, { protocolVersion: PROTOCOL_VERSION, capabilities: { tools: {} }, serverInfo: { name: 'verilog-visualizer', version: '0.1.0' } });
+      } else if (method === 'notifications/initialized' || (method || '').startsWith('notifications/')) {
+        // 通知不回包（JSON-RPC：无 id）
+      } else if (method === 'ping') {
+        reply(id, {});
+      } else if (method === 'tools/list') {
+        reply(id, { tools: await fetchToolMeta() });
+      } else if (method === 'tools/call') {
+        const name = String(params && params.name);
+        let ms = 30000;
+        try { await fetchToolMeta(); if (approvalSet && approvalSet.has(name)) ms = 600000; }
+        catch { /* 清单拉不到＝退回默认超时，⛔ 因元数据失败挡死正调用 */ }
+        const r = await callPipe(name, (params && params.arguments) || {}, ms);
+        reply(id, r.ok
+          ? { content: [{ type: 'text', text: JSON.stringify(r.result, null, 2) }] }
+          : { content: [{ type: 'text', text: `[${r.code}] ${r.message}（traceId=${r.traceId || '-'}）` }], isError: true });
+      } else if (id !== undefined) {
+        replyErr(id, -32601, `方法不支持：${method}`);
+      }
+    } catch (e) {
+      if (id !== undefined) replyErr(id, -32603, String(e && e.message ? e.message : e));
+      process.stderr.write(`[vv-mcp] ${method} 失败：${e && e.message ? e.message : e}\n`);
+    }
+  }
+});
+process.stderr.write(`[vv-mcp] 桥起在 ${PIPE}（project=${project}）\n`);
