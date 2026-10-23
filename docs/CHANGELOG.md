@@ -7,6 +7,46 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R197（#78 的下游刀）：「要不要人点头」这颗决定原本有三份真源，其中一份在桌面壳是 fail-open（2026-10-23）
+
+> 目标那句"继续深度检查 API 层"打到这一颗：R163-A/B/C 把桌面桥接通之后，桌面上多了一张 `DESKTOP_TOOLS` 注册表，
+> 它带着 `perm`／`sideEffects`／`requiresApproval` 三颗**授权字段**——也就是**第二份决定 agent 能不能动手的书**。
+
+### Fixed
+- ⚠ **`host.importLegacyData` 是 fail-open**：契约（扩展壳执行器读的那份 `vv-api.defaults.json`）说这颗 `requiresApproval:true`
+  ＝每一发都要人点头（与 `fs.delete`／`fs.writeTextFile` 同档），而桌面注册表抄成了 `false` ⇒ **桌面壳的 agent 直接搬旧档落真文件，扩展壳同名那一颗会拦**。
+  同一道审批在两壳给出相反答案＝最坏的一种"两壳同源"。现已上闸。
+- **两颗抄严了**：`host.copyToSandbox`／`host.setDocBindings` 桌面＝`true` 而契约＝`false`。按现有产品口径这两颗与 `fs.createFile` 同档
+  （写新文件/新键＝放开，**销毁或整段盖掉用户内容**才要点头），故放开——⛔ 由我替产品收紧，也⛔ 让两壳各按各的抄本走。
+  要翻档现在只有一个地方：改契约一处，两壳同动。
+- **`host.setDocBindings` 的副作用标签** 桌面抄成 `file-write`，契约是 `config-write`（它写的是 `.verilogviz.json`）⇒ agent 在两壳看到的副作用种类不同。已改回。
+
+### Added
+- 两颗**互为 redundancy** 的对账尺：cargo `registry_authorization_matches_the_contract`（吃**编译进程序**的 `DESKTOP_TOOLS` 本体，
+  逐颗比 `perm`/`sideEffects`/`requiresApproval`/`surfaces∋mcp`，另加"对账颗数 ≥8"门槛）＋ vitest `tauriMirror` ①-e 改成**按字段对契约**
+  （旧版那里手抄了一份"四颗审批名单"＝第五份副本，而且它自己已经过期：漏 `host.importLegacyData`、多两颗契约里 false 的）。
+  ⚠ 为什么要两颗：vitest 那把靠**正则切片**读 Rust 源码，切片形状一改就静默少抓几颗（那颗门槛只拦到 8 颗以下）；cargo 那把读的是真值。
+- ⚠ **探针自己先坏一次**（照实记）：第一版 `r197-probe.cjs` 用固定收尾切条目，**最后一条被截断** ⇒ `host.importLegacyData` 那行根本没比对，
+  我差点据此写下"审批名单两边一致"。改用"按 `id:` 位置切片"后那颗 fail-open 才露出来。⇒ 归责顺序＝先问**我这把尺读得到那一行吗**，再问产品。
+
+### 读数
+`pnpm ext:check` rc=0・全量 **vitest 456/456（20 份档）**・`cargo test --offline` **39 passed / 0 failed**（+1＝那颗新对账格；
+两颗既有测试跟着档位改了取值：`approval_no_refuses_without_touching_disk` 原来拿 `host.copyToSandbox` 演摇头，那颗现在按契约放开＝问不到人，改用 `host.importLegacyData`）
+台架见下面那颗「台架」段。
+
+### 台架
+`python -u .tmpbuild/r171-bench.py` → **arms=45 BAD=0**（`judges=17`，`authrust` 进 M0 正件），三臂实读
+**M42 `authrust=red(1); mirror=red(1)`**／**M43 同**／**M44 同**＝桌面那侧抄漂与**契约那侧先动**两根轴都能抓，两把尺一起在岗。
+⚠ 这一跑起手时还顺带验了新加的**针预检**：跑前逐臂数一遍命中次数（本批 M33 那颗过期针就是这么被抓出来的，见 R196 段）。
+另：`judges=` 这一行是**台架自己报的**——本批发现我自己写的三处"N 把尺"各差一格（第十四／十五与十七与十八混了），
+已全部按现读 17 把更正，并把颗数改由仪器输出（自指的数⛔ 由作者数，名册 418 那一族第 N 次复发）。
+
+### 顺手照出来、本批⛔ 动的那半（登记＝§4#37／任务 #113）
+桌面注册表的 `returns` 与契约不同形四颗（`sys.readAudit`／`host.copyToSandbox`／`host.importLegacyData`／`host.saveExportFile`），
+其中两颗更像**契约过期**；而 `sys.listTools` 是**同名两义**——扩展壳交回全册 53 颗、桌面交回自家 8 颗，
+外部 MCP client 吃同一份 `mcp-server.cjs` 却无从知道拿到的是全集还是子集（§4#27"这颗工程有多深没有唯一答案"那一族的 API 版）。
+
+---
 ## [未发布 Unreleased] — R196（#101 结案刀）：300 宿主预算耗尽要说得出数——并把交接来的两颗"让尺闭嘴"的写法改回来说真话（2026-10-23）
 
 > 这一刀是**接手另一代理的在途工作**做完的：上一段代理（R196·在途交接，`a45f4cc`）留了一份"每步落袋"的清单与一树未提交的改动。
@@ -34,7 +74,7 @@
 `pnpm api:doc` 重生后 api 漂移格转绿（那一格是**先红后绿**：契约 `returns` 改了而生成物没跟着改＝它该做的事）。
 
 ### 台架（新一把尺 `budget` ＋三臂）
-`python -u .tmpbuild/r171-bench.py` → **arms=42 BAD=0**（M0 正件**十七把尺**逐颗 `rc=0`，新尺 `budget`＝`extensionHost -t R196` 进正件）；
+`python -u .tmpbuild/r171-bench.py` → **arms=42 BAD=0**（M0 正件**十六把尺**逐颗 `rc=0`，新尺 `budget`＝`extensionHost -t R196` 进正件）；
 三臂实读 **M39 `returns=red(1)`**／**M40 `returns=red(1)`**／**M41 `budget=red(1)`**。
 ⚠ **M39 第一版是颗打偏的针**（照实记）：它只把 EN 那句里**第二次**出现的 `unexpanded` 换掉，而第一处 `Returns {…}` 里那颗名字还在 ⇒ 尺不响，
 那一跑读数是 `arms=42 BAD=1（M39 want=red got=green）`。分清"尺聋"与"针偏"的办法＝把针挪到覆盖两处的整段上、单臂复称

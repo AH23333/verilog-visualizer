@@ -221,6 +221,8 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | 33 | ✅ **统一调用层⛔ 一颗"写正文"的工具＝agent 有闸之后主用途无路**（R188 收口时现读发现，同批补完） | 现读 52 颗（补完后 53）：`fs.createFile` 只会建空的、`fs.rename/move/delete/duplicate*/import` 搬的是已有文件、`res.readProjectFile`/`host.readSource` 只读——**没有一颗能把一段正文写进一个已有的 `.v`**。而 `vscode.workspace.fs.writeFile` 在产品里被调用的 10 处全在实现体内部（绑定表、画布文档、模板、导出、迁移），⛔ 任何一颗对外工具。⇒ R188 把原生写面摘掉之后，"让 agent 帮我改 .v" 这条主用途只能靠 `bypassPermissions`（＝绕开四道闸与账）才走得到——那正是这颗洞要堵的形状 | ✅ R190＝新增 `fs.writeTextFile{uri,content,overwrite?}`→`{uri,bytes,created,replacedBytes}`：射程只 Verilog 源码与说明文本（`.djs`/`.verilogviz.json`/`.vv/*` 各有主人⇒拒）、被跳过的目录用 `shared/projectScan.isExcludedDirName` 那颗主人判、工程外拒、**已在盘上不带 `overwrite:true`＝BAD_REQUEST**（⛔ 静默盖掉用户手改）、超 256KB＝`TOO_LARGE`；契约 `requiresApproval:true`，且 `ToolDef` 新那颗 `approvalDetail(args)` 让 HITL 弹窗第一次说出"哪颗文件、多少字节、会不会覆盖"。证人＝自检·R190（六张脸＋盘上逐字＋账上 `approved`）＋台架 M31–M34 各红一颗；拍板册 `MCP_WRITE` 加一颗（现读 19 颗，逐颗等式）。⚠ 桌面壳那一侧⛔ 这颗工具（Rust 侧闸账还没落地＝#78/#163-A），补在那一批里一起做。 |
 | 34 | ✅ **R177 同族还剩几颗**（#109 原登记的三颗里，只有两颗成立——先把登记本身更正） | 逐颗打现场：`mcpBridge.ts:58` 那句裸抛**在 try 里**，当场被折成 `ok:false`＋`code:'BAD_REQUEST'`＋hint 的回包 ⇒ ⛔ 这一族的缺陷；`projectStore.readFile/readConfig` 现读**生产代码零调用点**（只有 `vscodeShell.test.ts` 两格在调），而那一格标题写着"前端 projectConfigStore 靠这颗走默认值"＝把消费点归给一个不存在的消费者。真的两颗＝**`toolRegistry.argUri`**（每一颗带 `uri/path/dir` 实参的工具都要过）与 **`projectStore.sanitizeRel`**（API 面路径规则主人）。改前实测读数：`fs.copyPath {uri:''}` 回的是 `HANDLER_ERROR`＝"你少递了颗路径"被说成"工具内部炸了"。另两处假指针：`对齐 Rust sanitize_path` 与测试名里同一句——那颗函数⛔ 存在（现读 src-tauri grep 零命中），真名 `sanitize_rel`（`protocol.rs:412`）且语义不同（丢段＋fallback）。 | ✅ R187＝两颗都改抛带码带因的 `BAD_ARGS`（三种坏形状各一句：空／绝对或盘符／`..` 穿越），`toolsDomain.relOrBadArgs` 那层"catch 一切→泛话"的包装撤掉（原因只在主人那一处说，两处各写必漂）；`readConfig` 的"没写过绑定表"按 `NOT_FOUND` 说清并指下一步。证人＝自检·R187（三颗工具空调用＋两种坏形状，逐颗钉码／`[API_` 前缀／hint 非空）・"抛出的错误一律折码补号"那一格换了触发点（判据那一维＝traceId 与账上那行照钉）・`vscodeShell` 的路径格从**钉文案**升级成**钉码与原因**・新增一把**禁项尺**（扫 11 颗工具层文件的 `throw new Error(`，三颗带理由豁免）＋台架第 13 把尺 `r187` 与 M35/M36（把守卫的码改回 `HANDLER_ERROR`，两臂各 `r187=red(2)`／`red(1)`）。⚠ 三件顺手照出来的债留在 **#112（R191）**：两壳路径纪律分岔（拒单 vs 丢段改名）、九码表缺"读不了"那一颗（硬贴会撒谎）、`ProjectStore.readFile/readConfig` 是死表面。 |
 | 35 | ✅ **桌面壳收到坏路径＝悄悄改写成另一颗档再报成功**（#112① 的第一半，R192 收） | 现读旧行为：Rust 侧 API 面（`read_source` `:288`／`open_doc` `:323`／绑定表那颗 `doc_table_rel`）走的是**输入框那颗** `sanitize_rel`＝丢 `..` 段＋空名 fallback。于是 `open_doc("../secret/x.djs")` 会去开 `secret/x.djs`，`doc_table_rel("../../etc/passwd.djs")` 把绑定表写进工程里的 `etc/`——**用户从没要求过那一层，而回包说 `ok:true`**＝"报成功而做的不是那颗"那一族（R167f／R182 同族），比"两壳不等"严重。⚠ 更糟的一层：它自家 cargo 测试 `doc_table_points_at_its_own_layer_and_refuses_nameless_docs` 旧版**逐字把改写钉成期望**（`assert_eq!(doc_table_rel("../../etc/passwd.djs"), Some("etc/{META_FILE}"))`，`"/"` 与 `"../../"` 折成 `None`＝替用户决定"那就别写"），**判据在替这个改写背书**（下一批照着测试走＝稳稳把改写留下） | ✅ R192＝新增 `api_rel()`：四种坏形状逐颗拒并点名原因（空／`/` 开头／带盘符／含 `..` 段），接进 `read_source`／`open_doc`／`doc_table_rel`（签名 `Result<Option<String>, String>`）／`write_doc_table`（连同其内部那颗 `sanitize_rel`＝API 面⛔ 再出现第二种规则）／`bindings_chain`／`complete_bindings`。那颗背书改写的断言就地倒过来＝四颗坏形状逐颗 `is_err()` 并钉 `[API_BAD_ARGS]` 前缀（⛔ 删断言，也⛔ 留着再补一句"另一颗才对"）。⚠ 顺带更正我在 #112 里那句"旧测试把改写钉成期望"——它把**两棵**混成一颗说了：另一棵 `escaping_path_is_clamped_back_inside_the_project` 管的是**输入框**那一面（建议名，丢段＋fallback 本来就对），病在名字把射程说宽（读起来像"逃逸一律夹回"）⇒ 改名 `input_box_names_are_disinfected_into_the_project`＋注释写明⛔ 覆盖 API 实参。两处按消费方分开且都不改写：`bindings_chain`（交回 Map，消费者＝画布绑定折叠）拒单时退回工程根折＋留一行 stderr 真话，`complete_bindings` 拒单时直接收手（⛔ 猜一颗"看起来像的文档"再写表）。判据＝**同一张 `shared/pathFixtures.json`（12 案＝5 `ok`＋7 `refuse`）喂两壳**：vitest 打扩展壳 `sanitizeRel`、cargo 打桌面壳 `api_rel`（两颗门槛：case ≥8、refuse ≥5，防尺静默空跑）；台架两把新尺 `pathrust`／`shell`＋两臂 **M37／M38** 各拆自己那一头的 `..` 闸，实读 `pathrust=red(1)`／`shell=red(2)`＝成对判据的两半都响过一次。⚠ 仍未做的那半＝#112 剩下两件（九码表缺"读不了"那一颗、`ProjectStore.readFile/readConfig` 两颗死方法）；`new_doc`／导出／导入／迁移那四路**故意照旧走 `sanitize_rel`**（"给我建一颗能建的档"与"指名操作哪颗档"是两种问题，分工写在 `api_rel` 的注释里）。 |
+| 36 | ✅ **"要不要人点头"这颗决定有三份真源，其中一份是 fail-open**（R197 现读发现，同批收） | 桌面壳那张 `DESKTOP_TOOLS`（`mcpserver.rs`）把契约的授权字段**又抄了一遍**，而抄本没有对账尺兜着（旧的那把只比"名字在不在"＋一份**手抄的四颗审批名单**）。现读探针（`.tmpbuild/r197-probe.cjs`）量出四处分岔：`host.copyToSandbox`·审批 桌面=true／契约=false，`host.setDocBindings`·审批 同上，`host.setDocBindings`·sideEffects 桌面=file-write／契约=config-write，**`host.importLegacyData`·审批 桌面=false／契约=true＝最后一颗是 fail-open**——契约（＝扩展壳执行器读的那份）说要人点头，桌面桥直接放行，同一道审批在两壳给出相反答案。⚠ 那颗手抄名单本身也已经过期（漏 `host.importLegacyData`、多两颗契约里 false 的）＝**第五份副本** | ✅ R197＝档位收回**契约一处**：桌面那张表逐颗改成与契约同值（两颗放开、一颗上闸、标签改回 config-write），并加**两颗互为 redundancy** 的对账尺——cargo `registry_authorization_matches_the_contract`（吃编译进程序的 `DESKTOP_TOOLS` 本体）＋vitest `tauriMirror` ①-e（改成按字段对契约，⛔ 再手抄名单，且带"切片掉到 8 颗以下＝尺瞎"的门槛）。要翻任何一颗的档位，现在只需改 `vv-api.defaults.json` 一处，两壳同动，改错一边当场红。证人＝台架 **M42/M43/M44**（桌面审批旗／桌面标签／**契约那侧先动**三轴各打红，两把尺一起响）。⚠ 顺手照出来的**没修**的那半＝下面 #37 |
+| 37 | ⚠ **桌面注册表的 `returns` 与契约不同形，而 `sys.listTools` 是同名两义**（R197 现读登记，本批⛔ 动） | 同一支探针读出四颗形状分岔：`sys.readAudit` 契约＝`exists,date,total,lines` 而桌面＝`lines,file`；`host.copyToSandbox`/`host.importLegacyData` 契约＝`string[]` 而桌面＝`written:string[], skipped:number`（**这两颗更像"契约过期"**：扩展壳 R166 之后交回的到底是落点名数组还是对象，要现读 `toolsDomain` 的 `return` 现场再判谁对）；`host.saveExportFile` 契约＝`string|false` 而桌面＝`string`（桌面⛔ 对话框＝没有"用户取消"那一下，可能是**故意的**，但那句话得写在契约里）。⚠ 最深的一颗是 `sys.listTools`：**同一个 id 在两壳回答两个问题**——扩展壳交回契约全册（现读 53 颗），桌面交回自家注册表（8 颗），外部 MCP client 吃的是同一份 `mcp-server.cjs`，它无从知道"这次拿到的是全集还是子集"＝§4#27"这颗工程有多深没有唯一答案"那一族的 API 版 | 下一刀＝R198，按**两问分别定**：①形状——逐颗现读扩展壳 handler 的 `return` 现场，判"契约过期"还是"桌面另形"，过期就修契约（`returns` 那把尺③会拿真回包比顶层键），另形就写成分支（`a|b` 那颗语法本来管这个）；②`sys.listTools`——要么桌面那颗改名（如 `sys.listShellTools`，⛔ 再同名两义），要么在契约 `description`／`returns` 里明说"各壳交回本壳在册的那批"并让 `total`/`shell` 两颗键**真的在场**（让调用方数得出来）。判据＝把 `returns` 也纳进 #36 那两把对账尺（它们现在只查 perm/sideEffects/requiresApproval/surfaces）。 |
 
 
 
@@ -1001,7 +1003,7 @@ R177／R178／R181／R182／R184／R180、#94、§6 真机点验 9 条全数欠�
 - **背书改写的断言倒过来**：`doc_table_points_at_its_own_layer_and_refuses_nameless_docs` 旧版逐字 `doc_table_rel("../../etc/passwd.djs") == Some("etc/{META_FILE}")`，
   还有 `"/"`／`"../../"` 折成 `None`。现在四颗坏形状逐颗 `is_err()` 并钉 `[API_BAD_ARGS]` 前缀。
 - **成对判据落在一张表上**：`shared/pathFixtures.json`（12 案＝5 `ok`＋7 `refuse`）由 vitest 喂扩展壳 `sanitizeRel`、由 cargo 喂桌面壳 `api_rel`，
-  夹具自带两颗门槛（case ≥8／refuse ≥5）防"尺静默空跑"。台架两把新尺 `pathrust`／`shell` 进 M0 正件（第十五、十六把），两臂 M37／M38 各拆自己那一头的闸。
+  夹具自带两颗门槛（case ≥8／refuse ≥5）防"尺静默空跑"。台架两把新尺 `pathrust`／`shell` 进 M0 正件（第十四、十五把），两臂 M37／M38 各拆自己那一头的闸。
 
 **读数**（批次收尾现读）：`pnpm ext:check` rc=0・全量 **vitest 444/444（20 份档）**・`cargo test --offline` **19 passed / 0 failed**（两次跑：摘掉那颗 `sanitize_rel` 之前与之后各一次）・
 台架 **arms=39 BAD=0**，两臂实读 `M37 pathrust=red(1)`／`M38 shell=red(2)`。⚠ 本轮⛔ 跑 Playwright 全量（75 档）：本批碰的是 Rust 侧与两壳共用的路径规则，
@@ -1187,4 +1189,34 @@ R177／R178／R181／R182／R184／R180、#94、§6 真机点验 9 条全数欠�
 **中断续法**：看本清单 ☑/☐ ＋ `git log --oneline -3`——从第一个 ☐ 开工；已 ☑ 未提交的针用 git diff 现场核对（盘上实况⛔ 信本文）。
 
 **基线**：HEAD 9081051・vitest 454/454・cargo 38/38・终批 77 格三零（R195 收官态）。
+
+## 8X. R197 会话快照（同一夜续段，2026-10-23・本地 12:20–12:33）
+
+**这一刀的入口不是清单，是探针**。R196 收完，我按目标那句"继续深度检查 API 层"去读新落的三颗 Rust 文件
+（`audit.rs`／`approval.rs`／`mcpserver.rs`，＝#78 的实体，另一代理已把桌面桥接通）。读法＝先看它信什么，再看那份信有几处出处：
+`DESKTOP_TOOLS` 里 `perm`／`sideEffects`／`requiresApproval` 三颗字段＝**第二份"agent 能不能动手"的书**，
+而对账尺（tauriMirror ①-e）只比名字与成员、还配了一份手抄的"四颗审批名单"。
+
+**量出来的四处分岔与一颗 fail-open**（`.tmpbuild/r197-probe.cjs`，逐条写进 §4#36）：
+`host.importLegacyData` 契约＝`requiresApproval:true`、桌面＝`false` ⇒ 同一发调用在扩展壳要人点头、在桌面壳**直接放行**。
+另两颗（`host.copyToSandbox`／`host.setDocBindings`）方向相反＝桌面抄严了；一颗标签抄错（`setDocBindings` 的 `file-write` 应为 `config-write`）。
+而那份手抄名单自己就过期（漏 `importLegacyData`、多两颗 false）＝第五份副本。
+
+**裁定**：档位只由 `vv-api.defaults.json` 一处决定——⛔ 由我把产品收紧（那两颗写新文件/新键的颗，按现有口径与 `fs.createFile` 同档＝放开；
+只有**销毁或整段盖掉用户内容**的那几颗才要点头），也⛔ 两壳各按各的抄本走。要翻档就改契约一处，两壳同动，改错一边当场红。
+
+**两颗尺互为 redundancy**：cargo `registry_authorization_matches_the_contract` 吃**编译进程序**的表本体；vitest ①-e 改成按字段对契约。
+为什么必须两颗：vitest 那把靠正则切片读 Rust 源码——**切片形状一改就静默少抓**（只配了"<8 颗＝尺瞎"的门槛拦这一手）。
+⚠ 同一族我在探针上又撞一次：第一版探针按固定收尾切条目，**最后一条被截断** ⇒ `importLegacyData` 没进比对，我差点据此写下"两边一致"。
+⇒ 归责顺序＝**先问"我这把尺读得到那一行吗"，再问产品**。
+
+**读数**（本批收尾现读）：`pnpm ext:check` rc=0・全量 **vitest 456/456（20 份档）**・`cargo test --offline` **39 passed / 0 failed**・
+台架 **arms=45 BAD=0**（`judges=17`，三臂 M42/M43/M44 各 `authrust=red(1); mirror=red(1)`）・
+探针复称 **档位分岔 0 处**（桌面审批两颗＝`fs.writeTextFile`＋`host.importLegacyData`，与契约一致）。
+⚠ 一颗自己数的数：本批发现我给 R192／R196 写的三处"N 把尺"各差一格（应是第十四／十五、十六），已全部更正，并让**台架自己报** `judges=`。
+
+**下一刀建议顺序（更新，取代 8W 末段那句）**：**#113（R198：桌面注册表 `returns` 四颗分岔＋`sys.listTools` 同名两义，并把 `returns` 纳进 #36 那两把尺）**→
+补 R193／R194／R195 三批欠的变异臂（"有尺"⛔ 等于"尺验过能红"）→ #105（R182 桌面三颗 `Ok(Value::Null)` 哑巴臂）→ #108／#103／#92／#94；
+§6 真机点验（含第 10 条要一台装了 claude 的机器）照旧归他跑。
+
 
