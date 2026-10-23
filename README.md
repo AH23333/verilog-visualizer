@@ -110,6 +110,13 @@ app:vscode   = pnpm build && pnpm -C extension build && <基座>\scripts\code.ba
   还会把基座需要的内置扩展拉下来（首次几十分钟，之后直接就开）。
 - 要打开某个工程：桌面壳在工程目录里跑 `pnpm app`（工程根＝当前目录）；扩展壳在那条命令后面补一个位置参数
   （`scripts\code.bat … "…profile" D:\我的工程目录`），或起来之后 `File → Open Folder`。
+- **设置放哪儿（R199：两颗壳读同一份，桌面壳⛔ 再交回一份写死的默认值）**：那 15 颗 `verilogViz.*`（顶层模块、
+  yosys 选项、展平/优化、网格/走线/位宽/自动仿真/仿真速度/常量折叠、绑定策略、界面语言）的真源是
+  `extension/package.json` 的 `contributes.configuration`。扩展壳照旧问 `vscode.workspace.getConfiguration`（含用户级）；
+  **桌面壳读工程根的 `.vscode/settings.json`**（就是 VS Code「工作区设置」落盘的那颗文件，两边⛔ 两套键名）。
+  首页会把出处说出来：`设置来自 .vscode/settings.json`／`工程里没有那份文件，这轮用的都是默认值`／
+  `那份文件读不成（原因）`，并且**认不下的键逐颗点名**（类型不合／上下限外／名单外／拼错）。
+  ⚠ 桌面壳里"在界面上改设置"那颗面板还没做（登记＝任务 #120；今天改设置只有这一条文件路，所以那一句必须上屏）。
 
 **别的入口**
 

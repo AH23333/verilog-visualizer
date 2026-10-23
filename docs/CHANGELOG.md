@@ -7,6 +7,60 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R199（#116 第一半颗）：桌面壳那颗"配置"原来是一颗写死的字面量——折叠规则收成一份主人，出处与"哪几颗没认"上屏（2026-10-23）
+
+> 入口＝本轮深度检查 API 层时的现读：`getConfig` 在两壳写的不是同一件事。扩展壳问 `vscode.workspace.getConfiguration('verilogViz')`；
+> 桌面壳 `src-tauri/src/protocol.rs::get_config` 交回的是一颗 `json!` 常量，而 `api.json`／`verilogViz`／`settings.json` 三个词
+> 在 `src-tauri/src/*.rs` 里**零命中**＝这条线整条没接盘。缺陷不是"少个功能"而是**假权威**：14 颗开关照画，读的人以为那是他配过的。
+
+### Fixed
+- **桌面壳的设置真读盘了**：`get_config` 现在吃 `<工程根>/.vscode/settings.json` 的 `verilogViz` 段——就是 VS Code「工作区设置」
+  落盘的同一颗文件（⛔ 新造第二种格式，⛔ 两壳两套键名）。缺档＝`sourceKind:"defaults"`，语法坏＝`"unreadable"`＋原因，两句⛔ 糊成一句。
+- **越界与错类型的值有了取舍，且只有一份规则**：新主人 `shared/hostConfig.ts`（14 颗的类型／名单／上下限／默认值），
+  认不下的**逐颗点名**四码 `type`／`range`／`enum`／`unknown`——今天 `sandbox.gridSize: 999`、`defaultBits: "8"`、
+  拼错的 `gridSise` 都是照原样塞进渲染层或直接蒸发。Rust 侧 `fold_vv_settings` 是镜像，两壳吃同一张
+  `shared/hostConfigFixtures.json`（**20 案**）——`host_config_matches_shared_fixtures`（cargo）与 `hostConfig.test.ts`（vitest）各红一头。
+- **扩展壳也吃同一份折叠**（这颗⛔ 是"顺手统一"）：旧写法 `cfg.get<number>('sandbox.gridSize') ?? 16` 会把字符串 `"8"` 当数字交给画布；
+  现在原始值一律过 `foldVVSettings`，坏值回落默认并进 `ignored`。
+- ⚠ **还清一笔既有债（与本刀无关但被本刀照出）**：`tests/unit/extensionHost.test.ts` 里 R196 那颗证人的 `executeTool` 返回值当已知类型用，
+  root 的 `pnpm build`（`tsc && vite build`，**它连 tests/ 一起编**）自 R196 起就是红的——R196/R197/R198 三批收口只跑了
+  `ext:check`＋`vitest`＋跑批＋台架，⛔ 跑过 `pnpm build`。⇒ **收口序列自此补上 `pnpm build`**（见 GATE_LAYERS ⑤-补26）。
+
+### Added
+- **出处上屏**：`host.getConfig` 回包补四颗 `sourceKind`／`sourcePath`／`sourceError`／`ignored`（契约 `returns` 同批改，
+  `contractReturns` ③ 真打回包比键名）。桌面首页那一句念得出"设置来自 `.vscode/settings.json`；有 2 颗没认（带为什么）"
+  或"工程里没有那份文件，这轮用的都是默认值"——活验＝`tests/r164-desktop-compile-gate.cjs` 新增 **[13]/[14]** 两格（该档 15 格 → 17 格）。
+- **第三本账**：`VV_SPECS` 与 `extension/package.json` 的 `contributes.configuration` 逐颗对 type／enum／min／max／default，
+  并钉"说明书里没进表的键只许 `language` 一颗"（多一颗＝有新设置没接）。
+- **台架判据 19 把 → 22 把**（`hostcfg`／`hcfgc`／`hcfgg`），六臂 **M50–M55**：M50 改 TS 默认值⇒只 `hostcfg` 红、
+  M52 改 Rust 默认值⇒只 `hcfgc`+`hcfgg` 红（**成对方向也钉**：只有一边漂⛔ 能同时骗到两把尺）、M51 摘掉 unknown 点名、
+  M53 Rust 不再报越界、M54 桌面回包少 `sourceKind`⇒`hcfgg`+`mirror` 一起红、M55 扩展壳把 `sourceError` 改名⇒`returns` 红。
+- ⚠ **台架自己的一颗新形状（记进名册）**：`cargo` 那把判据是**按测试名筛**的（只筛 `scan_rules_have_one_owner_across_shells`），
+  我把三颗 Rust 臂的期望写成 `cargo=red` ⇒ 首跑读到**假绿**（"臂没红"⛔ 等于"尺没响"，名册 346/712 的近亲）。
+  ⇒ 每把新尺配自己的判据，⛔ 借别人的筛子当"我跑过了"。
+- ⚠ **顺手还清一格仪器环境债**（收口跑批照出的两颗 ENVRED）：`r33-verify` 把端口硬编成 1489，而本机 Windows 让 `vite` 在那颗端口上
+  `listen EACCES: permission denied` ⇒ 该格只能 ENVRED；更糟的是旧代码 `await waitForServer();` **把"服务器根本没起来"这个读数吞掉**，
+  报出来一句 `ERR_CONNECTION_REFUSED` 引导人去怀疑产品。现在：新增 `_ui.usablePort()`（探测**走与 vite 同一颗 API**——本机实测
+  `net.Server.listen(1489)` 成功而 `http.Server`/vite 同端口被拒，用 net 探＝拿自己的假设当判据）、探不到就退到 OS 临时口、
+  vite 显式 `--host 127.0.0.1` 且 URL 同写 `127.0.0.1`（⛔ 让 `localhost` 的名称解析参与成败），20s→60s 仍起不来则**当场 throw 说清这一格判不成**。
+  实读：修前 `r33-verify` 三次单跑全 ENVRED；修后 **8 pass / 0 fail**；另一颗 `qc-audit2` 单跑 GREEN（同类环境抖动，未复现）。
+  ⇒ 这一族仍在册（#82 跑批时序族／#108 崩掉的格数），本条只收掉"硬编端口＋吞掉 false"这两副脸。
+
+### 读数
+- `pnpm ext:check` rc=0・`pnpm build`（`tsc && vite build`，含 `tests/`）rc=0・`pnpm api:doc` 漂移闸＝**自愈一次后 rc=0**（那颗尺当场照出 `API_REFERENCE` 落后于本批新增的四颗来源键，见 §4#38）。
+- `pnpm test`＝**483 pass / 0 fail（21 份档）**（本批新档 `tests/unit/hostConfig.test.ts` 26 格；三把旧尺改指向新主人：`sandboxHostConfig` ④／`tauriMirror` ④／`vscodeShell` 的 `sent` 集合去重）。
+- `cargo test --offline`＝**44 passed / 0 failed**（新三格：`host_config_matches_shared_fixtures`／`get_config_reads_the_project_settings_file`／`get_config_says_where_its_values_came_from`）。
+- `node tests/run-all.cjs`＝**共 77 格：GREEN 76・RED 1・ENVRED 0・NOVERDICT 0**。那颗 RED 是 `r7-p1a-wire`，一行 FATAL 在 `ensurePalette: 侧栏入口等不到一颗 button[data-gate] — {"sidebar":true,"gates":0}`＝**已在册的 #82 跑批时序族**；归责三颗读数：同机更早两跑（`r198-runall`・`r199-runall2`）该格均 `GREEN pass=5`，**批毕单跑**（`.tmpbuild/r199-r7-solo.log`）`5 pass / 0 fail / 0 unverified`，`linkCount=1`、灯色 `rgb(252,124,104)→rgb(3,192,60)`、模型 `Lamp.in 0→1`、0 弹窗 0 TypeError ⇒ 判归环境时序，⛔ 算产品缺陷，也⛔ 记成通过。
+- 台架全量＝**arms=56・BAD=0・judges=22**（本批新臂 M50–M55 六颗打 `shared/hostConfig`／`fold_vv_settings`／`dispatch.getConfig` 那三处；新配的两颗 cargo 判据 `hcfgc`／`hcfgg` 就是"每把新尺配自己的筛子"那颗账落地）。⚠ 那颗数取在**端口修复之前**——`tests/_ui.cjs` 与 `tests/r33-verify.cjs` 既⛔ 在 FILES 也⛔ 在 CMDS，故台架射程⛔ 因那两档变，读数仍指同一件成品；提交后照例复称一次，复称那颗数落 R200 那节。
+
+### 开放（本批⛔ 做掉的两格，都已登记）
+- **#120** 桌面壳⛔ 一张能改设置的脸——今天只有"在工程根手写那份 JSON"这一条路。按在册纪律（"请手动"算缺陷・要就地给按钮）
+  这⛔ 是终点；README 那条已当场写明这一格（⛔ 把欠的写成做完了）。
+- **#116（剩下的那一半）** 工程 `.vv/api.json` 的"只收窄"层在桌面桥整条没接＝同一份工程两壳**安全档**不同；
+  顺带 `mcpserver.rs` 那句 NOT_REGISTERED 的 hint 还在说"桌面只服务只读注册表"（R163-C 之后 5 颗写面早已在册）。
+
+
+---
 ## [未发布 Unreleased] — R198（#113 结案刀）：`returns` 进两壳对账——三颗串在说实现没做的事，而 `sys.readAudit` 连 `date` 都吞了（2026-10-23）
 
 > 入口＝R197 那颗探针的余货：#36 把授权档位收回契约一处之后，同一支探针还报着四颗 `returns` 分岔。

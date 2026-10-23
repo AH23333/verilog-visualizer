@@ -702,5 +702,37 @@ cargo 那一格只验"键在场＋非空"，`contractReturns` ③ 只在扩展�
   旧数当年为真⇒⛔ 任何一把尺会响。修法＝`contractSchemas` 新格扫 `docs/*.md` 的 `全册 N 颗／tools N 颗` 逐颗对现读＋"命中 ≥2"防尺聋，臂 **M49** 验过能红。
   ⇒ 口径补一句：**凡是计数的措辞，出处只许是运行时读的那一颗数；从自家旧散文里读来的数字先当嫌疑人**（名册 722）。
 
+### ⑤-补26 R199：设置这件东西的"真源"原来有两本——桌面壳那本是一颗写死的字面量
+
+第⑤层这一刀问的是**"用户改的东西，宿主到底读不读"**。`getConfig` 这颗在两壳各自的写法：
+
+- 扩展壳现读 `vscode.workspace.getConfiguration('verilogViz')`，说明书＝`extension/package.json` 的
+  `contributes.configuration`（15 颗：语言＋compile 五＋sandbox 八＋bindings 一）。
+- 桌面壳交回的是一颗**写死的 `json!` 字面量**；`api.json`／`verilogViz`／`settings.json` 三个词在
+  `src-tauri/src/*.rs` 里**零命中**＝这条线整条没接盘。
+
+这不是"桌面少个功能"，而是**假权威**：那 14 颗开关照样画在界面上，读的人（画布、也⛔ 用户）以为那是他配过的值。
+顺带照出第二颗：类型写错或越界（`sandbox.gridSize: 999`）今天**两壳都⛔ 任何取舍**，直接进渲染层——
+VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<number>()`。
+
+- **取舍只许有一份**：新主人 `shared/hostConfig.ts`（14 颗的类型／名单／上下限／默认值＋"认不下的键逐颗点名"，
+  四种下落各一码 `type`／`range`／`enum`／`unknown`）。`ignored` 按 key 排序，两壳交回同一串顺序。
+- **成对判据那张表＝`shared/hostConfigFixtures.json`（20 案）**：vitest 吃 TS 的 `foldVVSettings`，
+  cargo 吃 Rust 的 `fold_vv_settings`（`host_config_matches_shared_fixtures`）。⚠ 这里踩到一颗**仪器自己的坑**：
+  台架的 `cargo` 判据是按**测试名筛**的（只筛 `scan_rules_have_one_owner_across_shells`），把新臂的期望写成
+  `cargo=red` 会读到**假绿**——M52/M53/M54 第一跑就是这样"绿"过去的。⇒ 每把新尺配自己的判据
+  （新增 `hcfgc`／`hcfgg`），⛔ 借别人的筛子当"跑过了"（名册 346 那颗"管道退出码⛔ 属于台架"的近亲）。
+- **表本体还要与说明书对账**（第三本账）：`VV_SPECS` 的 type／enum／min／max／default 与 `extension/package.json`
+  逐颗相等＋"说明书里没进表的键只许 `language` 一颗"（多一颗＝有新设置没接）。这颗是 R175 那族"schema 与真账漂移"的配置版。
+- **桌面读哪颗文件**：`<工程根>/.vscode/settings.json`——就是 VS Code「工作区设置」落盘的那一份，⛔ 新造第二种格式；
+  读不到＝`sourceKind:"defaults"`、语法坏＝`"unreadable"`＋原因，两句⛔ 糊成同一句。
+- **上屏那一半**：回包补四颗 `sourceKind`／`sourcePath`／`sourceError`／`ignored`（契约 `host.getConfig` 的 `returns` 同批改，
+  `contractReturns` ③ 真打回包比键名），首页把这句念出来。活验＝r164 桌面档新增 **[13]/[14]** 两格（15 格→17 格）。
+- **台架**：判据由 19 把增到 **22 把**（`hostcfg`＋`hcfgc`＋`hcfgg`），六臂 **M50–M55** 各红在该红的一维，其中
+  M50（TS 默认值漂走）期望 `hcfgc/hcfgg=green`、M52（Rust 默认值漂走）期望 `hostcfg=green`＝**成对方向也钉**，
+  只有一边动的变异⛔ 能同时骗到两把尺。
+- ⚠ **本批⛔ 做掉的那半颗**：桌面壳**没有一张能改设置的脸**——今天只有"在工程根放那份文件"这一条路，
+  按在册纪律（"请手动"算缺陷・要就地给按钮）这⛔ 是终点。登记＝**#120**；README 那条已当场写明这一格（⛔ 把欠的写成做完了）。
+
 
 
