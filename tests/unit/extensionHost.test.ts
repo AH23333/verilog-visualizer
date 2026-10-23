@@ -1604,6 +1604,21 @@ describe('R137 目录级显式绑定（`.verilogviz.json` 在盘可见、仿 set
     expect(raw).not.toContain('xxxxxx');                                                  // 电路内容零字符落地（脱敏红线）
   });
 
+  it('R195 host.status 真打（扩展壳报 vscode 档＋桥活体读数在形状里）', async () => {
+    await boot({ folders: ['D:/st'], seed: { 'D:/st/.vv/project.json': '{"kind":"project"}' } });
+    await new Promise((r) => setTimeout(r, 5));
+    const r = await rpc(vscode.state.panels[0], 'status', {});
+    expect(r.ok, 'status 该成功：' + JSON.stringify(r)).toBe(true);
+    expect(r.data.shell).toBe('vscode');
+    expect(r.data.gatesPresent).toBe(true);
+    expect(typeof r.data.bridgeListening).toBe('boolean');
+    expect(r.data.pendingApprovals).toBe(0);   // 扩展壳 HITL＝同步 modal，没有在途队列＝真零
+    await vscode.commands.executeCommand('verilogViz.auditFlush');
+    const day = new Date().toISOString().slice(0, 10);
+    const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/st/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
+    expect(raw).toContain('host.status');      // 每读必进账——角标⛔ 轮询的自家防线就在这行账上
+  });
+
   it('R163-C agentApproval 在扩展壳＝恒 NOT_FOUND 真话（本壳审批走原生弹窗，⛔ 假装结算成功）', async () => {
     await boot({ folders: ['D:/aa'], seed: { 'D:/aa/.vv/project.json': '{"kind":"project"}' } });
     await new Promise((r) => setTimeout(r, 5));

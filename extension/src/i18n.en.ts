@@ -222,6 +222,8 @@ export const EN: Record<string, string> = {
   '允许': 'Allow',
   '写正文（桌面桥）': 'Write a text body (desktop bridge)',
   '审批回执（桌面浮卡）': 'Approval receipt (desktop card)',
+  '读壳的姿态': "Read the shell's posture",
+  'R195 第 19 颗·姿态读数：壳身份＋闸账在场＋桥听没听＋在途审批颗数——桌面角标那句 `桌面壳 · 闸账在场 · …` 的数据源（§4#15 的“把话说出来的那一格”）。扩展壳同名臂报 vscode 档；⛔ 轮询消费（每读必进账）——刷新走事件触发：起手一次＋审批卡上下＋agent 一轮结束': 'R195 19th method · posture readout: which shell, are the gates and the ledger in place, is the bridge listening, how many approvals are in flight — the data source behind the desktop corner badge line (the square #15 said was missing). The same-named arm on the vscode side answers the vscode shape; do not poll it (every shot is booked) — refresh on events: once at boot, when an approval card appears or clears, and when an agent round ends',
   '浮卡事件里那颗 approvalId（＝账上 traceId 同串）': 'The approvalId from the card event (same string as the ledger traceId)',
   'true＝允许这一枪；false＝摇头（两者都算结算）': 'true = allow this shot; false = refuse (both settle it)',
   'R163-C 第 18 颗·审批回执：桌面浮卡上人按允许/拒绝后把结论送回桥线程（摘到在途颗＝结算；摘不到＝NOT_FOUND 真话——已超时/已答过/id 错）。扩展壳同名臂恒 NOT_FOUND：那边 HITL 走 VS Code 原生弹窗，这条线上没有在途审批（名册双壳等式的语义腿）': 'R163-C 18th method · approval receipt: a human verdict on the desktop approval card goes back to the bridge thread (finding the in-flight item = settle it; missing it = NOT_FOUND truth — already timed out / already answered / wrong id). The same-named arm on the vscode side always answers NOT_FOUND: over there HITL is the native VS Code modal, nothing is in flight on this line (the semantic leg of the two-shell roster equation)',

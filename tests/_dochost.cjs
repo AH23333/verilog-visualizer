@@ -174,6 +174,11 @@ async function installFakeHost(page, seed) {
             if (s.approvalMiss) return reply(m.id, null, '[API_NOT_FOUND] 那颗审批不在途（已答过/已超时/id 错）——浮卡自收，⛔ 重复结算');
             return reply(m.id, { resolved: true });
           }
+          if (m.method === 'status') {
+            if (s.failStatus) return reply(m.id, null, '[API_NOT_AVAILABLE] 这颗宿主暂时答不出姿态（活验档的失败态注入）');
+            // R195：姿态读数臂——默认报"桌面壳·桥未起"，s.status 可整颗翻（活验档演桥在听＋在途审批）
+            return reply(m.id, Object.assign({ shell: 'desktop', gatesPresent: true, bridgeListening: false, pendingApprovals: 0 }, s.status || {}));
+          }
           if (m.method === 'publishProblems') { hist.problems.push(args.items || []); return reply(m.id, null); }
           if (m.method === 'appendOutput') { hist.outputs.push(String(args.text || '')); return reply(m.id, null); }
           if (m.method === 'jumpToSource') return reply(m.id, null);

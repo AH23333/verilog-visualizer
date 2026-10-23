@@ -1041,6 +1041,16 @@ pub(crate) fn write_text_at(root: &Path, rel: &str, content: &str, overwrite: bo
     Ok(json!({ "path": rel, "bytes": bytes.len(), "created": on_disk.is_none(), "replacedBytes": on_disk }))
 }
 
+/// 姿态回包的纯体（颗数⛔ 写死在文案里那课的前车之鉴——这颗只说形状，读数全从参数来）。
+pub(crate) fn status_json(bridge_listening: bool, pending_approvals: usize) -> Value {
+    json!({
+        "shell": "desktop",
+        "gatesPresent": true,
+        "bridgeListening": bridge_listening,
+        "pendingApprovals": pending_approvals,
+    })
+}
+
 fn write_text_file(state: &State<AppState>, args: Value) -> Result<Value, String> {
     let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
     if raw.is_empty() {
@@ -1092,6 +1102,8 @@ fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value)
             Ok(json!({ "accepted": true }))
         }
         "writeTextFile" => write_text_file(state, args),
+        // R195 第 19 颗：姿态常驻指示的数据源——"在哪颗壳、闸账在不在场"说上屏（§4#15 的最后一格）。
+        "status" => Ok(status_json(crate::mcpserver::bridge_listening(), crate::approval::pending_count())),
         // R163-C 第 18 颗：HITL 上屏确认的回执——前端审批卡按"允许/拒绝"打回这里。
         // 摘得到＝结算；摘不到＝那颗已超时/已答过（NOT_FOUND 真话，卡自收）。
         "agentApproval" => {
@@ -1497,6 +1509,18 @@ mod write_tests {
         for m in &fix {
             assert!(block.contains(&format!(r#""{m}" =>"#)), "fixture 有 {m} 而 Rust match ⛔ 这颗臂（名册分家）");
         }
+    }
+
+    #[test]
+    fn status_says_the_posture_in_words_the_dock_reads() {
+        let v = status_json(false, 0);
+        assert_eq!(v["shell"], json!("desktop"));
+        assert_eq!(v["gatesPresent"], json!(true), "R163-A/B/C 之后这句是真话");
+        assert_eq!(v["bridgeListening"], json!(false));
+        assert_eq!(v["pendingApprovals"], json!(0));
+        let v2 = status_json(true, 2);
+        assert_eq!(v2["bridgeListening"], json!(true));
+        assert_eq!(v2["pendingApprovals"], json!(2), "在途审批颗数要数得出来（角标那句吃它）");
     }
 
     #[test]

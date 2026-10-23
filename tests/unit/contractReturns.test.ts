@@ -156,6 +156,7 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     'fs.writeTextFile': '写面（落盘正文）：HITL／射程／帽与回包四颗键由 extensionHost 的 R190 那格真打（盘上读回逐字相等）',
     'host.writeTextFile': '写面（落盘正文·桌面桥）：required/射程拒单与成功落盘由 extensionHost 的 R163-A 那格真打（拒不落盘＋盘上读回逐字＋进账）',
     'host.agentApproval': '回执颗：扩展壳恒 NOT_FOUND（真话形状）由 R163-C 那格真打；桌面在途链归 cargo approval 臂与活验档',
+    'host.status': '活体读数面（桥在听/在途审批颗数随运行变）——两次调用可合法不同＝⛔ 进幂等 CALLS 逐格；形状与文案归 cargo status_json 臂＋r195 角标活验档两头钉',
     'host.agentRun': '回 accepted 但把 agent 真跑起来（fire-and-forget），⛔ 在台架里跑',
     'bindings.set': '写面（落表）',
     'bindings.complete': '写面（批量落表）',

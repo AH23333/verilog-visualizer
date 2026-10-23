@@ -573,6 +573,18 @@
       "since": "0.5.0",
       "description": "跑一轮 agent（宿主后端 spawn 子进程、NDJSON 流式回传）；未信任工作区被信任闸拦（NOT_APPROVED）。仅面板与原生 RPC，⛔ mcp 面"
     },
+    "host.status": {
+      "perm": "read",
+      "sideEffects": "none",
+      "surfaces": [
+        "rpc"
+      ],
+      "ref": "status",
+      "returns": "shell:string, gatesPresent:boolean, bridgeListening:boolean, pendingApprovals:number",
+      "idempotent": true,
+      "since": "0.5.2",
+      "description": "R195 第 19 颗·姿态读数：壳身份＋闸账在场＋桥听没听＋在途审批颗数——桌面角标那句 `桌面壳 · 闸账在场 · …` 的数据源（§4#15 的“把话说出来的那一格”）。扩展壳同名臂报 vscode 档；⛔ 轮询消费（每读必进账）——刷新走事件触发：起手一次＋审批卡上下＋agent 一轮结束"
+    },
     "host.agentApproval": {
       "perm": "read",
       "sideEffects": "none",

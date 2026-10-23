@@ -4,6 +4,7 @@
  */
 import { rpc } from './vscodeHost';
 import { installApprovalDock } from './approvalClient';
+import { installStatusDock } from './statusDock';
 
 /** R172：两颗列表都带"一共几颗/帽有没有咬下去"。⚠ 页面那句"共 {n} 份""只读出前 {m} 份"只许读这两颗键，
  *  ⛔ 由卡片数自己算（卡片数＝首页画得下几颗，与工程里有几颗是两件事）。 */
@@ -45,6 +46,13 @@ export function bridgeReadSource(path: string): Promise<SourceBody> {
 }
 /** `writeTextFile` 回包（命名 interface——泛型实参⛔ 带分号会被「前端调用表」那把尺的抽取截断，先例＝SourceBody 注）。 */
 export interface WriteReceipt { path: string, bytes: number, created: boolean, replacedBytes: number | null }
+/** `status` 回包（命名 interface——泛型⛔ 带分号，先例＝SourceBody/WriteReceipt）。 */
+export interface ShellStatus { shell: string, gatesPresent: boolean, bridgeListening: boolean, pendingApprovals: number }
+/** 读壳的姿态（R195 第 19 颗）：角标那句的数据源。⛔ 轮询——每读进账；刷新由事件驱动。 */
+export function bridgeStatus(): Promise<ShellStatus> {
+  return rpc<ShellStatus>('status', {});
+}
+
 /** 审批回执（R163-C 第 18 颗）：浮卡上的人结论送回桥线程。摘不到在途颗＝NOT_FOUND 抛（卡自收）。 */
 export function bridgeAgentApproval(approvalId: string, approved: boolean): Promise<{ resolved: boolean }> {
   return rpc<{ resolved: boolean }>('agentApproval', { approvalId, approved });
@@ -74,3 +82,5 @@ export function isDesktopShell(): boolean {
 // R163-C：桌面壳审批浮卡——**模块加载即装**（import 这颗桥的窗＝要用宿主 RPC 的窗，审批该看得见）。
 // ⛔ 让调用方各自记得 install：漏一处＝那条线上 agent 的写面永远等不到人（fail-closed 超时拒，安全但没人知道为什么）。
 installApprovalDock();
+// R195：姿态角标同装（左下角一行小字——"我在哪颗壳、闸账在不在场"上屏，§4#15 收口）。
+installStatusDock();

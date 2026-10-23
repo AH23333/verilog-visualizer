@@ -136,7 +136,7 @@ export const RPC_METHODS = [
   'importLegacyData', 'getAllBindings', 'setDocBindings', 'jumpToSource',
   'agentConfig', 'agentRun',
   'listDocs', 'openDoc', 'newDoc',
-  'listSources', 'readSource', 'writeTextFile', 'agentApproval',
+  'listSources', 'readSource', 'writeTextFile', 'agentApproval', 'status',
 ] as const;
 export type RpcMethod = typeof RPC_METHODS[number];
 
@@ -451,6 +451,14 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
         '[API_NOT_FOUND] 本壳没有在途审批（扩展壳的 agent 审批走 VS Code 原生弹窗，不经在屏浮卡）', '',
         '浮卡回执是桌面壳那一侧的通道（R163-C）；这里摘不到东西是正确行为');
 
+    // R195 第 19 颗·姿态读数：角标那句"在哪颗壳、闸账在不在场"的数据源（§4#15 收口）。
+    // 动态 import 拿桥活体读数——mcpBridge→dispatch 已有一条边，这里⛔ 再加静态边成环。
+    case 'status': {
+      const { bridgeSnapshot } = await import('./mcpBridge');
+      const b = bridgeSnapshot();
+      return { shell: 'vscode', gatesPresent: true, bridgeListening: b.listening, pendingApprovals: 0 };
+    }
+
     // 画布双击器件 → 跳回源码行（旧 UI 的"点画布找代码"反向通道）
     case 'jumpToSource': {
       const uri = vscode.Uri.joinPath(projectRoot(context), String(args.file || ''));
@@ -629,6 +637,10 @@ const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema }> = {
         },
       },
     },
+  },
+  status: {
+    title: '读壳的姿态',
+    schema: { type: 'object', properties: {} },
   },
   agentApproval: {
     title: '审批回执（桌面浮卡）',

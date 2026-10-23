@@ -4,13 +4,13 @@
     "getConfig", "saveExportFile", "publishProblems", "appendOutput", "copyToSandbox",
     "importLegacyData", "getAllBindings", "setDocBindings", "jumpToSource",
     "agentConfig", "agentRun", "listDocs", "openDoc", "newDoc",
-    "listSources", "readSource", "writeTextFile", "agentApproval"
+    "listSources", "readSource", "writeTextFile", "agentApproval", "status"
   ],
   "required": {
     "getConfig": [], "saveExportFile": ["base64", "defaultName"], "publishProblems": [], "appendOutput": [],
     "copyToSandbox": [], "importLegacyData": [], "getAllBindings": [], "setDocBindings": [],
     "jumpToSource": ["file"], "agentConfig": [], "agentRun": ["sessionId", "prompt"],
     "listDocs": [], "openDoc": ["path"], "newDoc": ["name"], "listSources": [], "readSource": ["path"],
-    "writeTextFile": ["path", "content"], "agentApproval": ["approvalId", "approved"]
+    "writeTextFile": ["path", "content"], "agentApproval": ["approvalId", "approved"], "status": []
   }
 }
