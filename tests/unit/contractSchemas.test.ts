@@ -212,6 +212,23 @@ describe('⑤ 说明书⛔ 是第二份真相（R176②）：`docs/CONFIG_PROTOC
     expect(listed.length, '句子里的域名单是空＝尺聋').toBe(8);
     expect(listed, `文档写的是 {${m?.[1]}}`).toEqual(realPrefixes);
   });
+  it('文档里凡是「全册 N 颗／tools N 颗」的名册颗数 == 契约现读（R198 自打：三处散文抄了颗过期的 53）', () => {
+    // 这颗格子的理由是一个**我自己犯的**事故：R197／R198 我在 CHANGELOG／§8Y／⑤-补24 三处写"全册 53 颗"，
+    // 而契约现读 56 颗（fs.writeTextFile 等三颗是 R190 之后进的账）。名册颗数是**自指的数**，⛔ 从上一批散文里抄。
+    const live = Object.keys(api.tools).length;
+    const dir = path.join(ROOT, 'docs');
+    const stale: string[] = [];
+    let hits = 0;
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.md'))) {
+      const text = fs.readFileSync(path.join(dir, f), 'utf8');
+      for (const m of text.matchAll(/(?:全册|tools) (\d+) 颗/g)) {
+        hits += 1;
+        if (Number(m[1]) !== live) stale.push(`${f} 写的是 ${m[1]} 颗`);
+      }
+    }
+    expect(hits, '一颗都没命中＝尺聋（"全册 N 颗"那种说法漂了，要回来改这条正则）').toBeGreaterThanOrEqual(2);
+    expect(stale, `文档名册颗数与契约现读（${live} 颗）不同文：\n${stale.join('\n')}`).toEqual([]);
+  });
 });
 
 describe('⑤ 契约 description 只准 rpc 面持有（R194/#102：description 的家＝registry，契约留散文＝第二颗家）', () => {

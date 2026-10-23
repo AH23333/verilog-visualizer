@@ -28,7 +28,7 @@
   ⛔ 新造"允许不同"的口径、也⛔ 把分岔塞进豁免名单。名单只剩一颗（`host.saveExportFile` 的 `false` 那支＝对话框取消，桌面壳不弹框），
   且名单每颗**反向查"现在确实还分岔"**——`sys.listTools` 这一颗本批就这样销了账。
 - **`sys.listTools` 学会说清自己交了什么**：两壳都加 `total`＋`scope`（`"contract"`／`"desktop-registry"`）。
-  旧形状＝同一颗 id 在两壳回答两个问题（全册 53 颗 vs 本壳 8 颗），而外部 MCP client 吃的是同一份 `mcp-server.cjs`——
+  旧形状＝同一颗 id 在两壳回答两个问题（全册 56 颗 vs 本壳 8 颗），而外部 MCP client 吃的是同一份 `mcp-server.cjs`——
   数到 8 就写"这工程只有 8 颗工具"＝R172"帽咬了而那句不上屏"那一族的 API 版（§4#27 同族）。
 - **一条真通道证据**：cargo `node_byte_stream_client_can_roundtrip_the_real_pipe`——旧腿是 Rust 客户端连 Rust 服务端，
   而消费方是 Node 的**字节流**（当年就卡在这：`PIPE_READMODE_MESSAGE` 对 Node 客户端当场 error 87）。**首跑即绿**＝实测，⛔ 推断。
@@ -37,12 +37,17 @@
 `cargo test --offline` **41 passed / 0 failed**（+2 格）・`pnpm ext:check` rc=0・`pnpm test` **456 passed (456)／20 份档**（`api:doc` 漂移格这次没红＝生成物已随批重生）・
 `node tests/run-all.cjs` **77 格全绿：GREEN 77／RED 0／ENVRED 0／NOVERDICT 0・`RUNALL rc=0`**（起手那一轮 r95／r113／r117 三颗红，逐颗单跑 10/8/8 全绿＝判环境红，⛔ 改闸）・
 台架 `python -u .tmpbuild/r171-bench.py` **arms=49 BAD=0・judges=19**（数由仪器自己打印）：新四臂 M45→`pipenode`・M46→`authrust`+`mirror`・M47→`authrust`+`mirror`+`returns`・M48→`rauth` 各红在该红的那一维；台架跑毕 `git diff --numstat` 与跑前逐行相等＝盘上⛔ 留变异体。
-行尾三族尺：七颗改动文件 HEAD↔WORK 全为纯 LF（CRLF=0／CR=0 未动），⛔ 拿 `git diff` 当行尾尺。
+行尾三族尺：十一颗改动文件 HEAD↔WORK 全为纯 LF（CRLF=0／CR=0 未动），⛔ 拿 `git diff` 当行尾尺。
 
-### ⚠ 本批自己撞的一颗新形状（记进名册）
-往 §4 表追加处置时我在单元格里写了**裸竖线**（`` `string|false` ``、`` ` | ` ``）——markdown 表格照竖线切列，那一行从 4 列变 7 列＝读者看到一张错位的表。
-当场补了一把尺（`.tmpbuild/r198-colcheck.cjs`：数未转义竖线切出的列数，≠4 就红）抓到并全部改掉。
-⇒ 与 R174 那颗同一族：**自己往表里写字，必先过列数尺**（"以为写完了"⛔ 等于"表格还是表格"）。
+### ⚠ 本批自己撞的两颗新形状（记进名册）
+1. 往 §4 表追加处置时我在单元格里写了**裸竖线**（`` `string|false` ``、`` ` | ` ``）——markdown 表格照竖线切列，那一行从 4 列变 7 列＝读者看到一张错位的表。
+   当场补了一把尺（`.tmpbuild/r198-colcheck.cjs`：数未转义竖线切出的列数，≠4 就红）抓到并全部改掉。
+   ⇒ 与 R174 那颗同一族：**自己往表里写字，必先过列数尺**（"以为写完了"⛔ 等于"表格还是表格"）。
+2. **名册颗数是从上一批散文里抄的**：收口之后现读契约 `Object.keys(tools).length` ＝ **56** 颗，而我 R197／R198 三处散文（CHANGELOG 两处・§8Y・⑤-补24）在"全册"后面跟的是那颗过期的 **53**，`docs/CONFIG_PROTOCOL.md` 里 2026-10-22 那句 `tools` 现读同样停在 53（53 是 R188 那年对的数）。
+   ⚠ 这一颗⛔ 是"写文档时提一下旧数"那种无害写法：**只要 docs 里出现「全册／tools ＋数字＋颗」那个形状，读文档的尺就当一句主张收下**（我自己这段正文第一次落盘就被它当场抓红，实读 `1 failed`）。故正文改用"后面跟那颗过期的 53"这种分开写法。
+   这次不是手打错，而是**继承来的旧数当年为真⇒没有任何一把尺会响**（＝R174 那条"自指的数必须由仪器打印"的第二副脸）。
+   修法＝把这类数收进一把读文档的尺：`tests/unit/contractSchemas.test.ts` 新格扫 `docs/*.md` 的 `全册 N 颗／tools N 颗`，逐颗对契约现读，另钉"命中 ≥2 颗"防尺聋；台架加臂 **M49**（把那颗数改回 53⇒`schemas=red`），单臂复称 `arms=1 BAD=0`＝**真红过**。
+   同步读数：`pnpm test` **457 passed (457)／20 份档**・台架全量 **arms=50 BAD=0・judges=19**・四颗文档＋一颗测试档的行尾三族照旧纯 LF。
 
 ---
 ## [未发布 Unreleased] — R197（#78 的下游刀）：「要不要人点头」这颗决定原本有三份真源，其中一份在桌面壳是 fail-open（2026-10-23）
@@ -81,7 +86,7 @@
 
 ### 顺手照出来、本批⛔ 动的那半（登记＝§4#37／任务 #113）
 桌面注册表的 `returns` 与契约不同形四颗（`sys.readAudit`／`host.copyToSandbox`／`host.importLegacyData`／`host.saveExportFile`），
-其中两颗更像**契约过期**；而 `sys.listTools` 是**同名两义**——扩展壳交回全册 53 颗、桌面交回自家 8 颗，
+其中两颗更像**契约过期**；而 `sys.listTools` 是**同名两义**——扩展壳交回全册 56 颗、桌面交回自家 8 颗，
 外部 MCP client 吃同一份 `mcp-server.cjs` 却无从知道拿到的是全集还是子集（§4#27"这颗工程有多深没有唯一答案"那一族的 API 版）。
 
 ---

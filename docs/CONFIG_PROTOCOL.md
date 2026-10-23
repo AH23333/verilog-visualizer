@@ -268,7 +268,7 @@
 
 ```jsonc
 // ① 产品账：extension/api/vv-api.defaults.json（验它的是 extension/schemas/vv-api.schema.json）
-// 现读（2026-10-22）：schemaVersion 0.3.1／apiVersion 0.1.0／sources "builtin"／tools 53 颗
+// 现读（2026-10-23）：schemaVersion 0.3.1／apiVersion 0.1.0／sources "builtin"／tools 56 颗
 //                     surfacesGlobal {ui:true, rpc:true, mcp:true, cli:false}
 // 条目必填四颗 perm／sideEffects／surfaces／ref；另七颗可选 requiresApproval／returns／description／timeoutMs／maxConcurrent／idempotent／since
 {
