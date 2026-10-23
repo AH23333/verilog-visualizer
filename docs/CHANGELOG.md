@@ -7,6 +7,82 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R200（#116 后半＋#126＋#122）：工程那份 `.vv/api.json` 在桌面壳终于有人读了——两壳同一份折叠主人、同一张夹具（2026-10-23）
+
+> 入口＝R199 收口那一窗继续深挖 API 层的现读：`src-tauri/src/` 里 `api.json`／`grants`／`surface` **零命中**，
+> 而扩展壳那套"只收窄"合并只住 `extension/src/apiSurface.ts` 一份文件。后果＝**同一份工程目录，两壳安全档不同**：
+> 用户/工程在 VS Code 里把某颗工具的 rpc 面裁光、或把 `mcp` 整台关掉，到独立桌面上照打照写（#116）。
+> 顺带第二颗：桌面**用户面**（webview→RPC 那 19 颗）此前只跑必填闸一道（#126），第三颗：`narrowed` 那颗数
+> 其实说的是"文件在场"（#122）——三颗是同一条线上的三面，同批出刀才判得成"两壳同一答案"。
+
+### Added
+- **新主人 `shared/apiOverlay.ts`**：`OVERLAY_ENTRY_KEYS`／`OVERLAY_TOP_KEYS`／`INTRINSIC_KEYS`／`SURFACE_NAMES` 四张表
+  ＋`foldApiOverlay(defaults, rawText)`＋`surfaceOpen(contract, id, surface)` 一处一份。交回
+  `{contract, rejects, present, narrowed, closedSurfaces}`——`narrowed` 的口径改成**只数会被闸读到的字段**
+  （端点集／总开关／审批档），⛔ 是"对象身份变了"＝#122 结案：`{"apiVersion":"1.0.0"}` 这种什么都没改的档
+  从此⛔ 再让自检说"已收窄"。
+- **成对判据 `shared/apiOverlayFixtures.json`（19 案）**：vitest 吃 TS 的 `foldApiOverlay`，cargo 吃 Rust 的镜像
+  `fold_api_overlay`（`api_overlay_matches_shared_fixtures`）。案子里含：空档／只写 apiVersion（#122 的正件）／
+  关掉整台 mcp／试图把 `cli` 打开（⛔ 开得动）／裁一颗的端点集／试图扩面／审批只加严（写 false 折不动）／
+  两颗旋钮取 min 但⛔ 算收窄（#121 落地那批要同批翻期望，夹具里写明）／顶层野字段／未知工具／条目野字段／
+  `perm` 与 `returns` 越权＝整份拒绝／语法坏／混合三颗野东西点名。
+- **桌面镜像 `src-tauri/src/gates.rs`（新档）**：默认账⛔ 复制第二份——直接 `include_str!` 随包那颗
+  `extension/api/vv-api.defaults.json`。接进**两条线**：
+  ① MCP 桥（在册→**闸②端点**→必填→浮卡，#116 那一档补进中间）；② 桌面用户面 `protocol.rs::gate_rpc`
+  （闸②端点 → 闸③必填，硬序与扩展壳同一条，#126）。两壳同问法的拒单都是 `[API_SURFACE_DENIED]`＋`hint`＋账上一行。
+  ⚠ fail-open 只给"契约查无此 ref"那一格（桌面自己的一条线），⛔ 把"没登记"读成"这扇关着"——那会当场打死用户自己的应用。
+- **上屏**：桌面 `status` 交回 `override:{present,narrowed,rejects,closedSurfaces}`，角标那句分三档下落
+  （关掉哪台端点／裁窄了工具面／**在场但没改动生效字段**——最后一档就是 #122 的反面哨兵），活验＝`r195-status-dock-gate`
+  新增 [7]/[8] 两格。**扩展壳那颗 `status` 同步补 `override`**：同一颗方法在两壳交回不同键集＝§4 那条老纪律违例，
+  所以这颗⛔ 只加在桌面一侧；契约 `host.status`／`sys.selfCheck` 的 `returns` 两处同批改（`contractReturns` ③ 拿真回包比键名）。
+- 顺手把 #116 里那颗假话一起修：`mcpserver.rs` 的 NOT_REGISTERED `hint` 还在说"桌面只服务只读注册表；写面要等 HITL 上屏那一刀"
+  ——R163-C 之后 5 颗写面早已在册且真过浮卡。现在那句念现读的在册颗数。
+
+### Fixed
+- `extension/src/apiSurface.ts` 的合并块整段搬进主人，本文件只留"问 vscode 要原文＋模块级生效账"。
+  三把读旧形状的尺随之迁移（⛔ 放宽，改的是问法）：`contractSchemas` ② 的"运行期真合并那四颗"改吃新主人的合并块
+  并加钉"壳侧只剩转发"；同档 ④ 从"apiSurface 里有 INTRINSIC"升级成**三处同读**（主人・壳转发・Rust 镜像）；
+  `apiOverlay.test.ts` ③ 钉"壳侧转出的就是主人那颗数组"（数组同一颗，⛔ 第二份名单）。
+- ⚠ 记一笔跨语言分歧（写进夹具 `_orderNote`）：告警**先后顺序**只有 TS 侧钉——`serde_json::Map` 默认按键名字典序，
+  JS 按文本序。把它当两壳共用的判据＝每跑必假红，然后有人去开 `preserve_order` 添依赖。顺序那颗的读者只有扩展壳的
+  `sys.selfCheck.findings`，所以尺也只钉在那一侧（名册"判据要落在**谁消费它**那一维"）。
+
+### 读数
+读数（2026-10-23 收口一次跑齐，命令原文照列）：`pnpm ext:check` rc=0・`pnpm build` rc=0・`pnpm test` **489/489（22 份）**・
+`cargo test --offline` **52 passed / 0 failed**（本批新增两颗：`verdict_table_is_the_one_the_extension_logs`、
+`bridge_logs_bad_args_as_error_not_as_a_human_refusal`）・`pnpm api:doc` **连打两遍均 rc=0**（无漂移，⛔ 自愈那一趟）・
+`node tests/run-all.cjs` rc=0＝**77 格 GREEN 77／RED 0／ENVRED 0／NOVERDICT 0**・`node tests/r195-status-dock-gate.cjs` **7/7**・
+台架全量 `python .tmpbuild/r171-bench.py` **judges=31・arms=66・BAD=0**。
+⚠ 三条要说在前头：① 这批读数里 `pnpm test`／`ext:check`／`build`／`api:doc` 跑在 **19:12**、`cargo` 跑在 **19:02**（都在 #137 那颗
+`verdict_for` 落盘之后），跑批与台架跑在 19:27–19:23，**中间盘没动过**（收口前逐颗核过 16 档改动集＝预期形状，⛔ 变异体残留）；
+② 本机 19:06 起 `node.exe` 掉出 PATH，**那之前的 run-all／台架两跑作废**（36 格 `exit=ENOENT`＋台架 `rc=1/red=0` 崩在 M0），
+本段的数全部来自给命令 prepend `v22.20.0` 之后的重跑，⛔ 改过全局 nvm 状态；
+③ **束1 那句"台架新臂 M56–M63 各打两壳独立红"到这次才是真数**——之前两次台架都没跑到那几臂（一次环境、一次我的
+`RED_PAT` 缺 9 行崩在半路），当时写下那句话的依据只是"臂定义好了＋`py_compile` 过"。现在 `arms=66 BAD=0` 里含它们，
+且起手多了一把差集尺（`CMDS ⊖ RED_PAT`、`CMDS ⊖ M0 名册`）钉住"新尺没配红名表／没进正件"这两类静默少跑。
+
+### 开放（本批⛔ 做掉的，都已登记在册）
+- **#116 只剩 `.vv/api.grants.json` 那一半**：桌面用户面现在读 `.vv/api.json` 了，但**授权档案**（subject→白名单）
+  在 `src-tauri/src/` 照旧零命中——同一颗 fail-closed 白名单在桌面上还是⛔ 有人念。法同本批：折进 `shared/` 一颗主人＋成对夹具。
+- **#128 桌面 `configHash` 恒空串**：本批让桌面读到了那份档，那颗"这枪看的哪份契约"终于**有东西可折**了
+  （折进生效账的规范化文本＋那份档的原文），但 Rust 侧算摘要还欠一颗（sha2 已在本地 registry 缓存，⛔ 拿缓存当"一定成"）。
+- **同批深度检查 API 层又开 17 颗（#130～#146，明细＋裁决在任务名册与本档末段）**。要紧的按"桌面＝先发的唯一主形态"排成一张
+  **可发版清单**：**#142** 桌面⛔ 任何"打开／换工程目录"入口（工程根＝启动 cwd，`git grep project_dir` 全仓⛔ 一处写
+  ⇒ 从资源管理器双击起来的形态看不见用户自己的工程；⚠ 那一档**本机未实测**，点验单已写进那颗任务）→
+  **#141** 桌面编译失败⛔ 诊断出口（数据住 `useHostCompile.ts:34-35` 的 state、画布 `:47` 没取、唯一出口
+  `publishProblems`/`appendOutput` 在 `protocol.rs:1203-1205` 是 `Ok(Null)`）→ **#115＋#139** agent 后端四颗入口全为零
+  （UI／命令 31 颗／菜单／配置 15 颗各现读为 0）与桌面 `agentConfig`/`agentRun` ⛔ 扩展壳那道信任闸、`config.command`
+  原样当可执行文件 → **#120** 桌面⛔ 一张能改设置的脸 → **#134＋#140** `doc:edit` 缺正文折空串清空 `.djs`、文档通道两壳都⛔ 过闸
+  → **#117＋#128** 账本吞写错与 `configHash` 恒空 → **§4#2 下半颗**（原生另存，与 #142 共用 `tauri-plugin-dialog`）。
+  其余：**#130** 闸③ subject 词表与运行期身份零交集、**#135** 桌面⛔ 实参类型闸＋预演漏类型、**#137**（本批已修）、
+  **#143** 审批卡整句硬中文（i18n 差闸⛔ 管 `.rs` 与 DOM 写入位）、**#144** 那句"读到更高版本硬红"⛔ 实现且 0.x 下永不触发、
+  **#145** 两壳把 `gatesPresent`／`pendingApprovals` 写成字面量、**#146** 桌面桥⛔ `sys.describeTool`/`sys.selfCheck`、
+  以及仪器账三颗 **#132**（capability 档那句"see PROOF below"指向不存在的东西）／**#133**（队列漏登记在册开放项）／
+  **#136**／**#138**（`idempotent` 与三对跨语言帽零消费／零对账）。文档腿 **#124／#125／#127／#129** 照原队列排，
+  ⛔ 排在上面那张可发版清单之前。
+
+---
+
 ## [未发布 Unreleased] — R199（#116 第一半颗）：桌面壳那颗"配置"原来是一颗写死的字面量——折叠规则收成一份主人，出处与"哪几颗没认"上屏（2026-10-23）
 
 > 入口＝本轮深度检查 API 层时的现读：`getConfig` 在两壳写的不是同一件事。扩展壳问 `vscode.workspace.getConfiguration('verilogViz')`；

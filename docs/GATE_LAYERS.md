@@ -734,5 +734,51 @@ VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<
 - ⚠ **本批⛔ 做掉的那半颗**：桌面壳**没有一张能改设置的脸**——今天只有"在工程根放那份文件"这一条路，
   按在册纪律（"请手动"算缺陷・要就地给按钮）这⛔ 是终点。登记＝**#120**；README 那条已当场写明这一格（⛔ 把欠的写成做完了）。
 
+### ⑤-补27 R200：`.vv/api.json` 收成一份主人、桌面两条线各接一道闸——含"跨语言⛔ 共用的判据长什么样"
+
+第⑤层这一档补的是**成对判据的粒度**：两壳吃同一张夹具（`shared/apiOverlayFixtures.json` 19 案）已经是我仓的常规，
+这次新学到的是**那颗夹具里哪些格⛔ 能两壳共用**。
+
+- **顺序那颗⛔ 进成对判**：`serde_json::Map` 默认按键名字典序，JS 的 `Object.keys` 按文本序。于是"三条告警的先后"
+  只在 TS 侧钉（`apiOverlay.test.ts` ⑥），Rust 侧只比颗数与集合。写反了的下场＝每跑必假红，而第一个来"修"的人
+  会去开 `preserve_order`⇒ 给 `cargo test --offline` 添一颗⛔ 在缓存里的依赖（那是把官方命令弄坏，⛔ 是修尺）。
+  口径＝**判据要落在消费它的那一维**：顺序的读者只有扩展壳 `sys.selfCheck.findings` 那一段散文。
+- **一颗档里两份真源的另一种形状**：`apiSurface.ts` 此前既写"表"又写"折"，两件事挤在一颗文件里＝桌面镜像只能抄第二份。
+  搬完之后三把读旧形状的尺各改问法（⛔ 删要求）：`contractSchemas` ② 改吃主人的合并块并加钉"壳侧只剩转发"、
+  同档 ④ 从"apiSurface 里有 INTRINSIC"升级成三处同读（主人・壳・Rust 镜像）、`apiOverlay` ③ 钉"壳转出的就是主人那颗数组"
+  （数组同一颗，⛔ 第二份名单——名册 341 那一族的正向版）。
+- **fail-open 与 fail-closed 在同一颗闸里要分档写明**：桌面端点闸只放过"契约查无此 `ref`"那一格（桌面自己的一条线），
+  而"没读到那份档"＝静默走默认账。把两者混成一句"读不到就放行"，下一步就有人拿它去放宽在册工具的端点；
+  反过来把"没登记"读成"这扇关着"＝当场打死用户自己的应用。⇒ 两档各配一格证人（`rpc_surface_gate_follows_the_project_overlay`
+  里两行断言：没档⛔ 拦、有档裁那颗必拒**且别那颗照旧通**）。
+- **一颗新方法在两壳交回不同键集**＝§4 那条老纪律（同一颗工具两壳同形）自己咬到我身上：给桌面 `status` 加 `override` 的
+  那一刻，扩展壳那颗就成了少一颗键的下落。修法⛔ 是"文档里注明桌面多一颗"，而是**两壳同批补上**＋契约
+  `host.status`／`sys.selfCheck` 两处 `returns` 同改——兜住它的是 `contractReturns` ③（拿假宿主的**真回包**比键名），
+  这颗尺在 R198 立、R199 抓到 `sourceError`、这一批抓到我自己。**一把尺能反复抓住写它的人**＝这颗尺是真的。
+- 台架 M56–M63 八臂：TS 主人不做交集／Rust 镜像不做交集／`narrowed` 各自退回"文件在场"／摘桌面用户面那道闸／
+  摘桥那道闸／让桌面⛔ 再真读盘（改档名）／摘角标那句。**每臂都点名"另一壳那把尺照旧绿"**——成对判的价值就在各红一头，
+  ⛔ 用一颗全红蒙成"两边都响"（名册 722 那一族的反向用法）。
+
+### ⑤-补28 R200：账上那颗 `verdict` 也是跨语言契约——折成一支笔＝两壳对同一枪各说一件事（#137，本批我自己写坏又当场补的那半颗）
+
+- **坏在哪**：`src-tauri/src/protocol.rs` 的 Rpc 支路把 `gate_rpc` 交回的**所有**下落折成 `("denied", …)`，桥那条线的
+  "缺必填"也落 `denied`。而扩展壳一颗 `fail()` 表是五档分明：`NOT_REGISTERED→not-registered`／`BAD_ARGS→error`／
+  `SURFACE_DENIED→surface-denied`／`NOT_GRANTED→not-granted`／`NOT_APPROVED→denied`。**`denied` 在那套词里专指"人摇了头"**，
+  桌面却拿它当"闸拦了"的万用词 ⇒ `audit.rs:88` 卷首那句"两壳账本并读靠 subject/channel 两颗"只兑现了一半——并读的另一半就是这颗词。
+  束2 再往里加闸③（`not-granted`）的话，三档会并成一词，所以⛔ 等束2，本批收口前就地补。
+- **为什么这⛔ 是文案问题**：`sys.readAudit` 的 description 明写着给 agent 自查"刚才那几枪的 verdict/traceId"；
+  `NOT_APPROVED` 那句 hint 教它"人没点头＝⛔ 循环重试"，`SURFACE_DENIED` 那句教它"这是工程自己写的收窄＝⛔ 靠重试绕过"。
+  两句话的下一枪不同，而账上现在⛔ 分得出是哪一个。
+- **两颗新证人的形状**：`gates::verdict_table_is_the_one_the_extension_logs` 把"正本"读回来比——逐对现读
+  `toolRegistry.ts` 的 `fail('CODE','verdict')`、再比 `apiAudit.ts` 那七值名册、**并钉调用点整行字面量**（⛔ 只比表：
+  表对了而调用点折回字面量，就是本批那副脸）；`mcpserver::bridge_logs_bad_args_as_error…` 真打一枪（`fs.writeTextFile`
+  缺 `uri/content`）后**从日档读那颗 verdict**。台臂 M64/M65 各打红一头，`judges=31・arms=66・BAD=0`。
+- **顺带把这台仪器自己的两个洞堵上**：束1 挂的 7 把尺⛔ 配 `RED_PAT`（红名怎么数）⇒ 台架跑到那颗就 `KeyError` 崩在半路，
+  于是起手加两把差集尺——`CMDS ⊖ M0 正件名册`、`CMDS ⊖ RED_PAT`，非空⛔ 起跑。**"臂定义了"⛔ 等于"臂跑过了"**：
+  8AA 那句"新臂各打两壳独立红"从写下到真有读数隔了一整批，靠的只是 `py_compile` 过。
+- ⚠ 同一批的环境读数作废过一次：本机 `node.exe` 于 19:06 掉出 PATH（`D:\NVM\nvm\nodejs` 目录还在、里面⛔ 那颗 exe），
+  跑批 36 格 `exit=ENOENT`＋台架 pnpm `rc=1/red=0` 而 `red=0`＝**一把红名尺都没抓到，这种"红"⛔ 属于被测代码**；
+  绕法只给自己那条命令 prepend 版本目录，⛔ 跑 `nvm use` 改全局状态。收口数全部来自重跑（见 8AB）。
+
 
 
