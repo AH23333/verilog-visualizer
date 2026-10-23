@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R194（#102 结案刀）：`description` 归了一家（registry）——弹窗整句过 t()、33 颗非 rpc 契约描述整批摘除、两把新尺立闸（2026-10-23）
+
+- **弹窗归正**（toolRegistry）：读序翻成 `def.description ?? ct.description`（registry＝一家，契约只兜底）；整条骨架句与「允许」钮字都过 `t()`＋EN 补两键——旧病灶＝整条模板硬中文，英文宿主在放行/拒绝那一格读到整句中文（i18n 完备尺扫 `t('…')` 字面量，旧句不走 t()＝射程外裸奔，正是 #102 说的"要另钉证人"）。
+- **契约摘 33 颗非 rpc `description`**（行手术保文件形制——configHash 吃文件字节，⛔ 整档重排）：读者现读四处逐一对齐——弹窗（改读 registry）、dispatch rpc 名册（契约＝合法读者，14 颗 rpc 面保留）、apiDoc/sys.listTools/describeTool（本来只念 registry）。
+- **两把新尺**：contractSchemas⑤ 带 description ⇒ surfaces 必含 rpc（双向红名，"第二颗家"再长出来当场红）＋ i18n 弹窗防复活尺（审批块窗读 `t('API 工具` 与 `t('允许')` 形状、EN 项在场——尺窗首版只框 showWarningMessage 后 500 字符漏掉先定义的钮字，自纠扩到审批块）。
+- 读数：全量 vitest **453/453**（+3 新格）・`ext:check` rc=0・主 tsc 零・`pnpm build` ✓・cargo/Playwright ⛔ 跑（本刀⛔ 碰 Rust⛔ 碰 SPA 源，扩展侧文案与契约账）。
+
+---
+
 ## [未发布 Unreleased] — R193（#112 结案刀）：ProjectStore 三颗死方法摘除、九码表"读不了"债随宿主消解——顺手抓回 R163-C 的一处漏网红（2026-10-23）
 
 - **摘不接的裁决**：`ProjectStore.readFile/readConfig/saveConfig` 生产零调用（vscodeShell:274-276 的注释早已自证"死表面"）；生产读盘全部直写 `vscode.workspace.fs.readFile`。死代码＝"我以为这条通道通了"的来源——摘。saveConfig 是 #112 账没点名的第三颗，随双成对摘除并如实补记。
