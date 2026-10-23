@@ -51,13 +51,24 @@
 - `pnpm test`＝**483 pass / 0 fail（21 份档）**（本批新档 `tests/unit/hostConfig.test.ts` 26 格；三把旧尺改指向新主人：`sandboxHostConfig` ④／`tauriMirror` ④／`vscodeShell` 的 `sent` 集合去重）。
 - `cargo test --offline`＝**44 passed / 0 failed**（新三格：`host_config_matches_shared_fixtures`／`get_config_reads_the_project_settings_file`／`get_config_says_where_its_values_came_from`）。
 - `node tests/run-all.cjs`＝**共 77 格：GREEN 76・RED 1・ENVRED 0・NOVERDICT 0**。那颗 RED 是 `r7-p1a-wire`，一行 FATAL 在 `ensurePalette: 侧栏入口等不到一颗 button[data-gate] — {"sidebar":true,"gates":0}`＝**已在册的 #82 跑批时序族**；归责三颗读数：同机更早两跑（`r198-runall`・`r199-runall2`）该格均 `GREEN pass=5`，**批毕单跑**（`.tmpbuild/r199-r7-solo.log`）`5 pass / 0 fail / 0 unverified`，`linkCount=1`、灯色 `rgb(252,124,104)→rgb(3,192,60)`、模型 `Lamp.in 0→1`、0 弹窗 0 TypeError ⇒ 判归环境时序，⛔ 算产品缺陷，也⛔ 记成通过。
-- 台架全量＝**arms=56・BAD=0・judges=22**（本批新臂 M50–M55 六颗打 `shared/hostConfig`／`fold_vv_settings`／`dispatch.getConfig` 那三处；新配的两颗 cargo 判据 `hcfgc`／`hcfgg` 就是"每把新尺配自己的筛子"那颗账落地）。⚠ 那颗数取在**端口修复之前**——`tests/_ui.cjs` 与 `tests/r33-verify.cjs` 既⛔ 在 FILES 也⛔ 在 CMDS，故台架射程⛔ 因那两档变，读数仍指同一件成品；提交后照例复称一次，复称那颗数落 R200 那节。
+- 台架全量＝**arms=56・BAD=0・judges=22**（本批新臂 M50–M55 六颗打 `shared/hostConfig`／`fold_vv_settings`／`dispatch.getConfig` 那三处；新配的两颗 cargo 判据 `hcfgc`／`hcfgg` 就是"每把新尺配自己的筛子"那颗账落地）。⚠ 那颗数取在**端口修复之前**——`tests/_ui.cjs` 与 `tests/r33-verify.cjs` 既⛔ 在 FILES 也⛔ 在 CMDS，故台架射程⛔ 因那两档变，读数仍指同一件成品。**提交后复称一次**＝`arms=56・BAD=0・judges=22`（两个数与首称逐颗相等；复称完 `git status` 只剩那四颗在册杂项＝台架把它临时改过的档一颗都没留痕，那颗"改盘必还原"的守卫这跑是真过了一遍）。
 
 ### 开放（本批⛔ 做掉的两格，都已登记）
 - **#120** 桌面壳⛔ 一张能改设置的脸——今天只有"在工程根手写那份 JSON"这一条路。按在册纪律（"请手动"算缺陷・要就地给按钮）
   这⛔ 是终点；README 那条已当场写明这一格（⛔ 把欠的写成做完了）。
 - **#116（剩下的那一半）** 工程 `.vv/api.json` 的"只收窄"层在桌面桥整条没接＝同一份工程两壳**安全档**不同；
   顺带 `mcpserver.rs` 那句 NOT_REGISTERED 的 hint 还在说"桌面只服务只读注册表"（R163-C 之后 5 颗写面早已在册）。
+- **本批深度自检（同一颗 API 层，收口那一窗）另开九颗，全属 R200**——每颗都带 `file:line` 现读登记在任务册，这里留一句脸谱，⛔ 让这笔账只活在代理的会话里：
+  **#121** `timeoutMs`／`maxConcurrent` 折进生效契约后**全仓零消费点**（`apiSurface.ts:119-120` 是终点站），而 `CONFIG_PROTOCOL.md:290/297` 正教用户写它；agent 真等的那条线用 `mcp-server.cjs:118-119` 两颗手抄字面量 30000/600000＝#118 的第三颗。
+  **#122** `override.narrowed = merged !== DEFAULTS` ⇒ 一份合法但⛔ 改任何生效字段的档也说"已收窄"（`:125` 无条件重建对象）。
+  **#123** `mcpserver.rs` 同一颗工具的 `required` 写了两遍（交给表单的 schema `:134/:149` ↔ 闸吃的 `:210/:250`）而⛔ 尺——R197 那次只给 perm／sideEffects／requiresApproval／surfaces 四颗立了尺，`required` 是漏网那颗（现读漂移＝0，是"下次改实参名的人会坏"）。
+  **#124** agent 面文档只列 **5** 颗错误码而两壳实际交回 **9** 颗（正本＝生成器 `apiDoc.ts:24` 那句手打串；缺 `BAD_REQUEST`／`HANDLER_ERROR`／`NOT_FOUND`／`TOO_LARGE`）。
+  **#125** 四行"现读 16 颗"已过期（RPC 名册三颗正本都数到 **19**）；⚠ 同档另三行是**历史读数记录**，新尺必须先分"现状 vs 历史"⛔ 去改口记录。
+  **#126** 桌面**用户面**（webview→Rust RPC）只跑必填闸（`protocol.rs:84-95`），工程的端点／档案收窄对用户整格不生效；两颗⛔ 算缺陷已写明（无 HITL＝设计如此、审计在那条线在场）。
+  **#127** 「闸①–④」（运行期）与「第①–⑬层／漂移闸」（验证层）共用同一写法，而端点闸在 `CONFIG_PROTOCOL.md` 同一份档里既叫①也叫②、必填闸⛔ 号（#126 起稿时就被它绊过一次，那颗误标留档）。
+  **#128** 桌面每行账的 `configHash` 是写死的**空串**（`audit.rs:96`），而 `toolRegistry.ts:72`／`CONFIG_PROTOCOL.md:367` 说它答"这枪看的哪份契约"；`audit.rs:124` 那把尺只查**键在场**⇒恒空照过（名册 411/483 那族在账本字段上的新形状）。
+  **#129**（仪器账）`r164` 的 [13]/[14] 喂的是测试自己写的字面量 `config`⇒证到"上屏"而⛔ 证到"读盘→折叠"（那一环归 cargo 两颗 temp 工程根格＋vitest 20 案夹具）；分工要写进正文，并把假宿主接进 `foldVVSettings` 让那条链一次走完整。
+  ⚠ **同窗判过·不成立四颗**（写明防重审）：`fs.writeTextFile` 要 `uri` 而 `apiRequired.json` 要 `path`＝**两层各自的接口**（对账尺必须按 (层, id) 双键）；7 颗工具带 `cli` 面＝被 `surfacesGlobal.cli:false` 总闸关着（⛔ 说谎）；"19 颗 RPC 里有一颗屏幕调不到"＝**我那颗⛔ 认嵌套泛型的探针**造的假数（名册 730）；桌面 `argsDigest` ⛔ 漏原值（只落键名＋形状，档头已声明词表各自一份）。
 
 
 ---
