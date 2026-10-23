@@ -799,7 +799,7 @@ vitest 汇总行带 ANSI 色码 ⇒ 六臂里五臂被记成 `BENCH-BROKEN`—�
 #99 R175 两颗 schema 与真账漂移（其中 `vv-grants.schema.json:25` 那颗管的是**授权**，
 把合法的 `fs.*`／`sys.*` 白名单判成非法，而该文件的语义是"缺席＝不自设这道闸"⇒它替人选了"删掉整道闸"那条路）；
 #100 R177 `createFile`／`createFolder` 的"名字消毒后为空"裸抛被折成 `HANDLER_ERROR`（R168 只修了 rename/move 那头）；
-#101 R178 `collectInstanceHits` 的 300 节点预算耗尽零信号（最重的一档在**写面**：「写全绑定」只写了一半而回包不说）；
+#101 R178 `collectInstanceHits` 的 300 节点预算耗尽零信号（最重的一档在**写面**：「写全绑定」只写了一半而回包不说）——**R196 已收**：`collectInstanceHitsFull` 交 `{truncated:boolean, unexpanded:number}`，三颗工具回包都带（收口细节与那颗同名键的型别之争见 §8W／⑤-补23）；
 #102 R179 HITL 审批弹窗念契约、`API_REFERENCE`／`sys.listTools` 念 registry，**33/33 颗颗不同文**，
 且弹窗那句整条硬中文（EN 表现读命中 0）；#103 R180 跑批把 `test_files/alu_top/fsm_controller.djs` 写脏（首颗 cell 的 id 变了）；
 #104 R181 授权档案里未知工具 id／错拼 subject 静默接受；#105 R182 桌面 `protocol.rs` 三颗 `Ok(Value::Null)` 哑巴臂；
@@ -1148,10 +1148,41 @@ R177／R178／R181／R182／R184／R180、#94、§6 真机点验 9 条全数欠�
 - 证人：extensionHost 造 >300 宿主文档的 djs 树（内存假盘），打 auditBindings→truncated>0 且 hits≤300；completeBindings→回包 truncated 在场＋写面不说谎。
 
 **落点与状态**（每完成一步就更新＋提交）：
-1. ☐ sandboxFiles.ts：拆 Full＋truncated。
-2. ☐ toolsDomain：:528 写面与 :166/:512 读面改吃 Full；契约 returns/description 两行。
-3. ☐ i18n EN 同步＋extensionHost 新格（>300 截断真打）。
-4. ☐ 验证：ext:check＋全量 vitest＋主 tsc（⛔ 碰 SPA/Rust＝免 build/免跑批）；落账 #101 翻牌＋CHANGELOG；两束提交。
+1. ☑ sandboxFiles.ts：拆 Full＋truncated。（续做者注：**这颗的形状被改了**——`truncated` 收成布尔、颗数搬进新名 `unexpanded`，理由见下方「收口」第 2 条）
+2. ☑ toolsDomain：:528 写面与 :166/:512 读面改吃 Full；契约 returns/description 两行。
+3. ☑ i18n EN 同步＋extensionHost 新格（>300 截断真打）。⚠ 交接来的盘上这一格**只做到"键加了、英文那句没跟着改"**——i18n 完备尺放行（它查键在不在，⛔ 查这句有没有跟着改），已补一句新尺（见「收口」第 3 条）。
+4. ☑ 验证：ext:check＋全量 vitest＋cargo＋台架 42 臂；落账 #101 翻牌＋CHANGELOG；两束提交。
+
+## 8W 收口（续做者＝下一段代理，2026-10-23 12:00 本地）
+
+接手时盘上是"已 ☑ 未提交"的形状，按上面那颗「中断续法」逐条用 `git diff` 核对现场，**没有照本文当事实**。核出三处要改的：
+
+1. **那颗尺当场把交接来的形状判红**：`contractReturns` ②（同名异型对账）报 `truncated＝number:三颗新写面 / boolean:八颗既有`。
+   这颗缺陷⛔ "名单要不要加一颗"，而是**R196 新加的字段挤进了一个全家已经用惯的名字**：`truncated` 在产品里＝"这次清单被帽切过吗"（布尔，
+   `res.listDocs`／`host.listSources`／`parseFile`／`project.doctor` 八颗都是它），而新那一颗拿它当"还剩几颗没扫"。
+   裁定＝**名字归全家，颗数另起一名**：`truncated:boolean` ＋ `unexpanded:number`（＝队列里还有几颗宿主没展开）。
+   ⚠ 我⛔ 走的那条路＝把 `truncated` 塞进 ② 的 KNOWN 名单（那等于教后来者"撞到同名异型就登记成豁免"），也⛔ 走"把两边都改成 array"。
+2. **交接那一版还把 `hits:{ctx,name:string,file:string}[]` 降级成 `hits:array`**——现读 `git show HEAD` 才看清：这颗降级唯一的效果是让 ② 少报一颗（`hits` 不再"异型"）。
+   那是**把声明写模糊来让尺闭嘴**，正是本档反复记账的那一族（⛔ 放宽闸门让它过）。已逐颗还原成结构化形状，`hits` 照旧留在 KNOWN 豁免里（它真正的异型来自 `bindings.complete` 那侧 `hits:number`＝颗数，两颗意思不同≡有意的历史分岔，登记在册）。
+3. **新加一把尺：描述里"返回 {…}"点到过的每一颗字段名，英文那句必须也点到**（`contractReturns` ④ 新格）。
+   触发＝这次我自己撞的：zh 描述加了 `truncated`，EN 值还停在旧句子，完备尺⛔ 响——**"键在不在"与"这句有没有跟着改"是两颗问题**。
+   这一格带一颗门槛（族内颗数 ≥2，⛔ 让谓词失配静默全绿）＋台架 **M39** 把 EN 里那个名字换掉就红。
+
+**读数**（本批收尾现读）：`pnpm ext:check` rc=0・全量 **vitest 456/456（20 份档**，比 R195 基线 +2＝#101 那颗真打格＋这把 EN 同步格）・
+`cargo test --offline` **38 passed / 0 failed**（⛔ 碰 Rust，与基线同数）・`pnpm api:doc` 重生后 api 漂移格转绿・
+台架 **arms=42 BAD=0**（新一把尺 `budget`＝`extensionHost -t R196`；三臂 **M39 returns=red(1)**＝把 EN 那句里两处 `unexpanded` 一起抹掉／
+**M40 returns=red(1)**＝契约把 `truncated` 写回颗数／**M41 budget=red(1)**＝实现体把布尔写成颗数，逐臂见 `.tmpbuild/r196-bench3.log`）。
+⚠ **M39 第一版是颗打偏的针，照实记**：原写法只把 EN 那句里**第二次**出现的 `unexpanded` 换成别的词，而第一处 `Returns {…}` 里那颗名字还在，
+尺当然不响 ⇒ 那一跑读数 `arms=42 BAD=1（M39 want=red got=green）`。判"尺聋"还是"针偏"的办法＝把针挪到**覆盖两处**的整段上再单臂复称
+（`python -u .tmpbuild/r171-bench.py M39` → `returns=red(1)`）。⇒ 臂红过才算数，而**臂不红⛔ 等于尺聋**——先怀疑针指的是不是被测那一维。
+另给台架加了一颗**起手针预检**：本批第一跑是跑到 M33 才 assert 炸（R163 把 `fs.writeTextFile` 的守卫搬进 `writeSourceText`，那颗旧针过期），
+崩在中间＝前三十臂白跑而这轮**没有汇总**；预检先逐臂数一遍命中次数，不命中就退出且⛔ 不动任何文件。
+
+**下一刀建议顺序（更新，取代 8V 末段那句）**：**#105（R182 桌面壳三颗 `Ok(Value::Null)` 哑巴臂——"报成功而什么都没做"那一族，先分做／拒／冗余三档）**→
+#108（R185 闸门崩掉时少报的格数静默通过）→ #103（R180 跑批把夹具写脏）→ #92（R167i README 让用户改 `package.json`）→ #94（第三套跳过规则）→
+§6 真机点验（含第 10 条：那要一台装了 claude 的机器，⛔ 由我这边环境判）。⚠ 另记一笔债：**台架对 R193／R194／R195 三批的新尺⛔ 补过变异臂**（M0 那 16 把尺里没它们的格子）——
+尺能红这件事在那些批⛔ 是实测过的，接手者别把"有尺"当"尺验过"。
+
 
 **中断续法**：看本清单 ☑/☐ ＋ `git log --oneline -3`——从第一个 ☐ 开工；已 ☑ 未提交的针用 git diff 现场核对（盘上实况⛔ 信本文）。
 

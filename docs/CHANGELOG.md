@@ -7,6 +7,48 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R196（#101 结案刀）：300 宿主预算耗尽要说得出数——并把交接来的两颗"让尺闭嘴"的写法改回来说真话（2026-10-23）
+
+> 这一刀是**接手另一代理的在途工作**做完的：上一段代理（R196·在途交接，`a45f4cc`）留了一份"每步落袋"的清单与一树未提交的改动。
+> 按那颗清单里自己写的续法办：`git diff` 核对盘上实况，**⛔ 把交接文当事实**。
+
+### Added
+- `collectInstanceHitsFull(ctx, docRel, opts) -> {hits, truncated, unexpanded}`＝那颗 300 宿主预算的截断信号主人；
+  薄壳 `collectInstanceHits` 保持回 `BindingHit[]`（老消费者零改动）。读面 `compile.auditBindings`／`bindings.audit` 与
+  **写面** `compile.completeBindings` 三颗都把它交回调用方——旧形状是"扫到第 300 颗宿主就悄悄收手"，
+  于是「写全绑定」只写了一半而回包不说（#101 原文）。预喂 `hits` 那一支＝调用方自担完整，宿主不再扫＝`truncated:false`。
+- ⚠ **两颗信号、两个名字**（这一条是尺抓出来的裁定，⛔ 我的原意）：`truncated:boolean` ＋ `unexpanded:number`。
+  `truncated` 在产品里已经是"这次清单被帽切过吗"那颗布尔（`res.listDocs`／`host.listSources`／`parseFile`／`project.doctor` 等八颗同名同型），
+  交接那一版把颗数塞进同名键 ⇒ `contractReturns` ② 当场判红（`truncated＝number:三颗新 / boolean:八颗既有`）。
+  我⛔ 走的两条岔路＝把新名字登记进 ② 的豁免名单（那等于教后来者"撞到同名异型就豁免"）、或把两边都写成 `array`。
+- 新尺一把（`contractReturns` ④）：**描述里"返回 {…}"点到的每一颗字段名，英文那句必须也点到**，带一颗族内颗数门槛（≥2）。
+  触发＝交接那一版正是 zh 加了、EN 没加，而 i18n 完备尺放行（它只查键在不在）。⇒ "键有没有" 与 "这句有没有跟着改" 是两颗问题。
+
+### Fixed
+- **交接那一版还把 `hits:{ctx:string,name:string,file:string}[]` 降级成 `hits:array`**：现读 `git show HEAD` 才看清那颗降级唯一的效果
+  是让 ② 少报一颗。这是**把声明写模糊来让尺闭嘴**（本档反复记账的那一族：⛔ 放宽闸门让它过），已逐颗还原成结构化形状。
+  ⚠ `hits` 真正的异型来自 `bindings.complete` 那侧的 `hits:number`＝颗数，两颗意思不同，照旧留在 KNOWN 豁免里（登记而非静默）。
+
+### 读数
+`pnpm ext:check` rc=0・全量 **vitest 456/456（20 份档**，比 R195 基线 +2＝#101 那颗真打格＋EN 同步格）・`cargo test --offline` **38 passed / 0 failed**（⛔ 碰 Rust，与基线同数）・
+`pnpm api:doc` 重生后 api 漂移格转绿（那一格是**先红后绿**：契约 `returns` 改了而生成物没跟着改＝它该做的事）。
+
+### 台架（新一把尺 `budget` ＋三臂）
+`python -u .tmpbuild/r171-bench.py` → **arms=42 BAD=0**（M0 正件**十七把尺**逐颗 `rc=0`，新尺 `budget`＝`extensionHost -t R196` 进正件）；
+三臂实读 **M39 `returns=red(1)`**／**M40 `returns=red(1)`**／**M41 `budget=red(1)`**。
+⚠ **M39 第一版是颗打偏的针**（照实记）：它只把 EN 那句里**第二次**出现的 `unexpanded` 换掉，而第一处 `Returns {…}` 里那颗名字还在 ⇒ 尺不响，
+那一跑读数是 `arms=42 BAD=1（M39 want=red got=green）`。分清"尺聋"与"针偏"的办法＝把针挪到覆盖两处的整段上、单臂复称
+（`python -u .tmpbuild/r171-bench.py M39` → `returns=red(1)`），再跑全批取到上面那颗 BAD=0。
+⇒ **臂不红⛔ 等于尺聋**：先怀疑针指的是不是被测那一维。同批给台架加了一颗**起手针预检**（逐臂数命中次数，不命中就退出且⛔ 不动文件）——
+本批最初那一跑是跑到 M33 才 assert 炸的（R163 把 `fs.writeTextFile` 的守卫搬进 `writeSourceText`，那颗旧针早已过期），
+崩在中间＝前三十臂白跑而这一轮**没有汇总**。
+
+### ⚠ 本批照出来的一笔**流程债**（不是我改坏的，但记在我名下）
+接手时盘上有三颗新尺（R193/R194/R195 立的：契约颗数闸、弹窗防复活尺、`status` RPC 名册尺）**从未有过变异臂**——
+M0 的十五把尺里没它们的格子。⇒ 那些批"有尺"是事实，"尺验过能红"⛔ 是事实。这条已写进 §8W 的下一刀建议里，
+补臂排在 R197（本批只给我自己的新尺补了 M39/M40/M41）。
+
+---
 ## [未发布 Unreleased] — R195（#110 姿态常驻刀）：桌面壳左下角开口说话——"在哪颗壳、闸账在不在场、桥听没听、几个人欠着审批"（2026-10-23）
 
 - **第 19 颗 RPC `status`**：`{shell, gatesPresent, bridgeListening, pendingApprovals}`——桌面臂现读 `mcpserver::bridge_listening()`＋`approval::pending_count()`（拆 `status_json` 纯函数可测）；扩展臂动态 import 拿 `mcpBridge.bridgeSnapshot()`（mcpBridge→dispatch 已有边，⛔ 再加静态边成环）。
