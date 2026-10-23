@@ -1093,11 +1093,13 @@ R177／R178／R181／R182／R184／R180、#94、§6 真机点验 9 条全数欠�
 **裁决＝摘（不接）**：死代码＝"我以为这条通道通了"的来源（在册纪律）；"接上"要动 10+ 处生产读盘点超本刀边界且无收益。**九码表"读不了"那颗随之消解**：裸抛宿主没了＝债主没了，⛔ 为⛔ 存在的消费者发明一颗码（"提前发明无消费方字段"同族病）。R187 那句"硬贴一颗比裸抛更糟"的判断照旧成立——只是这颗不需要贴了。
 
 **落点清单**：
-1. ☐ projectStore.ts：摘 readFile/readConfig/saveConfig/CONFIG_FILE＋文件头注释第 3 条（"配置文件缺失＝抛错（前端 projectConfigStore 靠这颗抛错走默认值分支）"——该说法 vscodeShell:275 已自证不成立，随摘改口）。
-2. ☐ vscodeShell.test.ts：205-210 格读回改走 memFs 直读；271-288 格拆成"移动/复制带子树"纯格（readConfig/saveConfig 断言随摘除，copyFolder/moveFolder 读回用 fs 直读）。
-3. ☐ extensionHost.test.ts 禁裸抛格：exempt 表摘掉 projectStore 行（三豁免→二）、注释改口"债随宿主摘除消解（R193），九码表⛔ 新增码"。
-4. ☐ 验证：ext:check＋全量 vitest＋主 tsc＋`pnpm build`（SPA/扩展 bundle 外无行为变化；76 批⛔ 需——webview bundle 未动，projectStore 在扩展侧且零调用点）。
-5. ☐ 落账：#112 翻牌＋CHANGELOG＋8T 终稿；两束提交。
+1. ☑ projectStore.ts 五针：三方法＋CONFIG_FILE 同摘；文件头第 3 条改口；:55-57"两壳差异"注释同步 R192 现状（api_rel 拒形双壳同纪律、sanitize_rel 两职不混）。
+2. ☑ vscodeShell 两格改写（读回走 memFs 直读；271 格拆成"移动/复制带子树"纯格，新增两条真判据：复制原件在场、移动旧家没了）。
+3. ☑ 禁裸抛尺豁免 3→2（projectStore 行摘除，结案注释在册；九码表⛔ 新增码的裁决写进注释）。
+4. ☑ 验证全绿＋**抓出 R163-C 的一处漏网红**：出向名册尺的 Rust 抽取源没含 approval.rs（R163-C 的 _dochost 补丁落在全量 vitest 之后＝收官读数没覆盖最后改动，"假宿主会发 push/approval 而真宿主名册没有"红到本刀复跑才现形）。修：尺抽取源补 approval.rs（r163c 档与 76 批一直绿着——它们不跑 tauriMirror，这条缝正是"终验读数必须在全部改动之后"的现行注脚）。
+5. ☐ 落账：#112 结案＋CHANGELOG＋8T 终稿；两束提交。（本条随提交翻 ☑）
 
-**基线读数**（开工前）：HEAD f2471f0・vitest 450/450・cargo 37/37・Playwright 76 格三零（上轮 R163-C 收官）。
+**基线读数**（开工前）：HEAD f2471f0・vitest 450/450（⚠ 该读数实为 R163-C 中途读数，_dochost 补丁后未复跑——本刀揭穿，见落点 4）・cargo 37/37・Playwright 76 格三零。
+
+**收官读数**（全部改动之后复跑）：全量 vitest **450/450（20 份档）**・`ext:check` rc=0・主 tsc 零・`cargo test` **37/37**（⛔ 碰 Rust，复跑防波及）・`pnpm build` ✓（SPA ⛔ 碰，快跑确认）。**76 批⛔ 跑**：本刀改动全在扩展侧死代码摘除＋测试文件，webview bundle 与假宿主（_dochost）未动——Playwright 档不加载扩展 bundle，无覆盖对象。**#112 结案**：三件全清（①坏路径改写＝R192 收；②九码表"读不了"＝裁决⛔ 新增——债随宿主摘除消解，无消费者的码⛔ 发明；③死方法＝本刀摘三颗，saveConfig 为账没点名的第三颗，如实补记）。
 

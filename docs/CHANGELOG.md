@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R193（#112 结案刀）：ProjectStore 三颗死方法摘除、九码表"读不了"债随宿主消解——顺手抓回 R163-C 的一处漏网红（2026-10-23）
+
+- **摘不接的裁决**：`ProjectStore.readFile/readConfig/saveConfig` 生产零调用（vscodeShell:274-276 的注释早已自证"死表面"）；生产读盘全部直写 `vscode.workspace.fs.readFile`。死代码＝"我以为这条通道通了"的来源——摘。saveConfig 是 #112 账没点名的第三颗，随双成对摘除并如实补记。
+- **九码表"读不了"那颗⛔ 新增**：禁裸抛尺的第三颗豁免（`projectStore.readFile` 的英文裸抛）随宿主消失——没有消费者的码＝"提前发明无消费方字段"同族病。豁免表回到两颗，结案注释在册（extensionHost 禁裸抛格）。
+- **CONFIG_FILE 孤儿常量同摘**（三处用处＝定义＋两颗死方法）；工程配置正主是 `.vv/` 那一族，这颗留在册＝下一位又当"有条通道"。
+- **两处过期注释随修**：projectStore 文件头第 3 条（"前端 projectConfigStore 靠这颗抛错走默认值"不成立）＋ :55-57"两壳差异登记 #112"（R192 已收拢，现读 api_rel 双壳同纪律）。
+- **抓回 R163-C 的漏网红**：出向名册尺的 Rust 抽取源没含 approval.rs——R163-C 的收官 vitest 跑在 _dochost 补丁之前（终验读数没覆盖最后改动），"假宿主会发 push/approval 而真宿主名册没有"红到本刀全量复跑才现形。修：尺抽取源补 approval.rs。纪律升半格：**收官读数必须在全部代码改动之后跑**，凡在读数后又动了代码＝那个读数作废重跑。
+- 读数：全量 vitest **450/450**・`ext:check` rc=0・主 tsc 零・cargo **37/37**（⛔ 碰 Rust 防波及）・`pnpm build` ✓・76 批⛔ 跑（webview bundle 与假宿主未动，理由入 8T）。
+
+---
+
 ## [未发布 Unreleased] — R163-C（HITL 上屏确认刀，时序接 R163-B）：桌面桥的写面通了"人点头"那一环——审批浮卡上屏、540s 超时按拒算、两壳写面同册从空真变实钉（2026-10-22）
 
 - **审批通路**：新 `approval.rs`——桥线程 `request_blocking` 挂 oneshot→emit 全窗→等回执，**超时/断流＝拒**（fail-closed：没人看见＝没人批准）；540s 帽 < mcp-server.cjs 的 600s 审批档（人这边必须先出结论，⛔ 弹窗挂着而回包已丢）。
