@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R195（#110 姿态常驻刀）：桌面壳左下角开口说话——"在哪颗壳、闸账在不在场、桥听没听、几个人欠着审批"（2026-10-23）
+
+- **第 19 颗 RPC `status`**：`{shell, gatesPresent, bridgeListening, pendingApprovals}`——桌面臂现读 `mcpserver::bridge_listening()`＋`approval::pending_count()`（拆 `status_json` 纯函数可测）；扩展臂动态 import 拿 `mcpBridge.bridgeSnapshot()`（mcpBridge→dispatch 已有边，⛔ 再加静态边成环）。
+- **角标 `statusDock.ts`**：纯 DOM 左下角一行小字（approvalClient 同族——挂 React 树＝挂可能不存在的树上）；desktop.ts 模块尾自装；全部句子过 `t()`＋webview EN 11 键（R194 教训的正面执行）。
+- **三触发刷新⛔ 轮询**：起手一次＋approval 卡上下＋agent done/error——status 每读必进账（§9.5），定时轮询＝账本灌水；extensionHost 真打格把"这行账在场"钉成自家防线。读失败角标说"问不出"（⛔ 沉默＝回 #15 老病）。
+- **证人**：r195-status-dock 活验档 5 判据（注册进 run-all＝77 格批）＋cargo status_json 臂＋extensionHost 真打格＋截图两态。途中三笔仪器账：契约半角引号撕 JSON（tsc 抓）、status 挂错 contractReturns 的幂等 CALLS 格（活体读数两次可不同＝撤 CALLS 进 EXCLUDED 带理由）、活验档手 push 桩污染自家计数（撤——测计数⛔ 喂计数）。
+- §4#15 翻牌 ✅。读数：vitest 454/454・cargo 38/38・双 tsc/build 全绿・**Playwright 终批 77 格三零**（空格修后按 R193 纪律重跑）。
+
+---
+
 ## [未发布 Unreleased] — R194（#102 结案刀）：`description` 归了一家（registry）——弹窗整句过 t()、33 颗非 rpc 契约描述整批摘除、两把新尺立闸（2026-10-23）
 
 - **弹窗归正**（toolRegistry）：读序翻成 `def.description ?? ct.description`（registry＝一家，契约只兜底）；整条骨架句与「允许」钮字都过 `t()`＋EN 补两键——旧病灶＝整条模板硬中文，英文宿主在放行/拒绝那一格读到整句中文（i18n 完备尺扫 `t('…')` 字面量，旧句不走 t()＝射程外裸奔，正是 #102 说的"要另钉证人"）。
