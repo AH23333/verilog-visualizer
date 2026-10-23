@@ -411,7 +411,9 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     //   抽出 0 颗、两把 Set 空着相等＝假绿）。按**模块名**切，并要求抽到的颗数≥门槛——0 颗必须响。
     const cut = proto.indexOf('mod envelope_tests');
     expect(cut, 'protocol.rs 的测试模块标记不见了（本闸的切法要跟着改）').toBeGreaterThan(0);
-    const rust = proto.slice(0, cut);
+    // R193 修：审批那颗的 emit 正主在 approval.rs（R163-C 落地时本尺的抽取源没跟上＝假宿主
+    // push/approval 被本尺判"真宿主发不出"——r163c 档自己绿着，这红到 R193 全量复跑才现形）。
+    const rust = proto.slice(0, cut) + '\n' + read('src-tauri/src/approval.rs');
     const pair = (kind: string, op: string) => `${kind}/${op}`;
     const emittedByFake = new Set<string>();
     for (const m of fake.matchAll(/emit\(\{\s*vvh:\s*'(\w+)',\s*op:\s*'([\w-]+)'/g)) emittedByFake.add(pair(m[1], m[2]));

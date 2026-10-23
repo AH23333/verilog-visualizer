@@ -13,7 +13,9 @@
  *     `parseVerilogModules`），电路 JSON 混进去＝一片垃圾模块名；
  *     名字都是**相对项目根、用 '/' 分隔**（片 4-C1 起 `.djs` 的运行时主人就是盘上那份文档，
  *     localStorage 只剩"旧档迁移源"一个身份——见 `src/canvas/legacyMigration.ts`）；
- *  3. 配置文件缺失＝抛错（前端 `projectConfigStore` 靠这颗抛错走默认值分支），⛔ 返回空串。
+ *  3.（R193 更正）旧版这颗第 3 条写的是"配置文件缺失＝抛错（前端 projectConfigStore 靠这颗走默认值）"——
+ *     现读**不成立**：前端那份 store 自己读自己的盘，与本档无关；本档的 readConfig/saveConfig 生产零调用，
+ *     已连 readFile（第三颗禁裸抛豁免的宿主）一起摘除（#112 的裁决＝摘不接，账见 PRODUCT_FORM 8T）。
  */
 
 export interface FsLike {
@@ -37,7 +39,8 @@ export interface FsLike {
 export { VERILOG_EXT, SANDBOX_EXT, extOf } from '../../shared/verilogDomain';
 import { extOf, VERILOG_EXT, SANDBOX_EXT } from '../../shared/verilogDomain';
 import { ToolError } from './toolRegistry';   // 这条 import 与 `toolRegistry → apiAudit → dispatch → 本档` 构成环；环上是惰性的（两边都只在函数体里读对方，模块体内⛔ 取值），esbuild 与 vitest 两侧本轮各验一次
-export const CONFIG_FILE = 'verilog-viz.config.json';
+// CONFIG_FILE（'verilog-viz.config.json'）随 readConfig/saveConfig 两颗死方法同摘（R193/#112）——
+// 工程配置的正主是 .vv/ 那一族（CONFIG_PROTOCOL 三域定界），这颗孤儿常量留在册＝下一位又当"有条通道"。
 
 /**
  * 目录树扫描⛔ 进这两类目录：`node_modules`（依赖树里那颗 `.v` 是别人的东西）与**任何点开头目录**
@@ -52,9 +55,9 @@ const shouldSkipDir = (name: string) => name === 'node_modules' || name.startsWi
  *  ⚠ 这颗是 **API 面的路径规则主人**：`res.*` 那族与任何走它的工具都吃这三条。旧版抛的是英文裸 Error，
  *  于是①执行器把它折成 `HANDLER_ERROR`（把调用方的实参错报成"工具内部炸了"）②三种原因被外层包装折成一句泛话，
  *  调用方修不了。原因只在这里说一次——外层⛔ 再各自补一份（那正是"两处各写一句"会漂的地方）。
- *  ⚠ 与桌面壳那颗同名纪律**不是**同一份：Rust 侧 `sanitize_rel`（`src-tauri/src/protocol.rs:412`，注释里点的是扩展壳
- *  `sanitizeRelName` 那颗**输入框消毒**）是"丢段＋fallback"，这颗是"拒并说清哪一种"。旧注释写的"对齐 Rust `sanitize_path`"
- *  指的是那颗⛔ 存在的函数（现读 src-tauri 里 grep `sanitize_path` 零命中），已更正；两壳差异登记在任务 #112。 */
+ *  ⚠ 桌面壳的对应颗＝`api_rel`（R192 落地）：同为"拒并说清哪一种"，两壳吃同一份成对判据
+ *  （`shared/pathFixtures.json`，vitest↔cargo 各一把尺）——旧注释说的"丢段＋fallback 差异"已随 R192 消解。
+ *  Rust 侧另有一颗 `sanitize_rel` 管**输入框名字消毒**（对应扩展壳 `sanitizeRelName`），与这颗两职不混。 */
 export function sanitizeRel(name: string): string {
   const rel = String(name || '').replace(/\\/g, '/');
   if (!rel) throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] 路径实参为空（这颗工具要一颗档名）', '',
@@ -87,15 +90,6 @@ export class ProjectStore {
     const rel = sanitizeRel(name);
     await this.ensureParent(rel);
     await this.fs.writeFile(this.abs(rel), new TextEncoder().encode(content));
-  }
-
-  async readFile(name: string): Promise<string> {
-    const rel = sanitizeRel(name);
-    try {
-      return new TextDecoder().decode(await this.fs.readFile(this.abs(rel)));
-    } catch (e) {
-      throw new Error(`Failed to read file '${name}': ${e instanceof Error ? e.message : String(e)}`, { cause: e });
-    }
   }
 
   /** 不存在时静默成功（与 Rust `if path.exists()` 那支一致：删不在的文件不是错误） */
@@ -184,16 +178,4 @@ export class ProjectStore {
    */
   async listSandboxTree() { return this.collect(SANDBOX_EXT); }
 
-  async readConfig(): Promise<string> {
-    const abs = this.abs(CONFIG_FILE);
-    // R187：这颗原来是裸抛（英文），走得到它的都是工具/命令路径 ⇒ 会被折成"内部炸了"。
-    //   "工程里还没写过绑定表"是一种**正常状态**，该按 NOT_FOUND 说清并指下一步。
-    if (!(await this.fs.stat(abs))) throw new ToolError('NOT_FOUND', '[API_NOT_FOUND] 工程根下没有 .verilogviz.json（这颗工程还没写过绑定表）', '',
-      '读表用 bindings.get（空表也算成功），写表用 bindings.set 或 bindings.complete');
-    return new TextDecoder().decode(await this.fs.readFile(abs));
-  }
-
-  async saveConfig(content: string): Promise<void> {
-    await this.fs.writeFile(this.abs(CONFIG_FILE), new TextEncoder().encode(content));
-  }
 }

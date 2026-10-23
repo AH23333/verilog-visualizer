@@ -203,9 +203,11 @@ describe('项目目录后端（与当年 Rust 后端那 14 颗命令逐条同语
   });
 
   it('存盘会补父目录、读回来内容一致；删除不存在的文件不是错误', async () => {
-    const store = new ProjectStore(memFs() as never, '@root');
+    const f = memFs();
+    const store = new ProjectStore(f as never, '@root');
     await store.saveFile('组/子/a.v', 'module a; endmodule');
-    expect(await store.readFile('组/子/a.v')).toBe('module a; endmodule');
+    // 读回走 fs 直读（R193：store.readFile 那颗死方法已摘——API 面留册＝下一位误以为有条读通道）
+    expect(new TextDecoder().decode(await f.readFile('@root/组/子/a.v'))).toBe('module a; endmodule');
     await expect(store.deleteFile('没这个.v')).resolves.toBeUndefined();
   });
 
@@ -268,23 +270,16 @@ describe('项目目录后端（与当年 Rust 后端那 14 颗命令逐条同语
     expect(t2.folders).toEqual([]);
   });
 
-  it('移动/复制文件夹带子树；配置缺失＝抛错（前端 projectConfigStore 靠这颗走默认值）', async () => {
+  it('移动/复制文件夹带子树（R193：本档原挂的 readConfig/saveConfig 两颗死方法已摘——账见 #112/8T）', async () => {
     const fs3 = memFs({ 'g/a.v': 'A', 'g/h/b.v': 'B' });
     const store = new ProjectStore(fs3 as never, '@root');
-    // R187：这颗原来是裸抛英文（`Config file not found`），而"没写过绑定表"是**正常状态**——现在按 NOT_FOUND 说清并指下一步。
-    // ⚠ 本档标题原来那句"前端 projectConfigStore 靠这颗走默认值"现读**不成立**：`readConfig`/`readFile` 在生产代码里零调用点
-    //   （只有这两格测试在调）＝死表面，登记在任务 #112（要么接上要么摘掉，⛔ 让下一位误以为前端走这条路）。
-    const e: any = await store.readConfig().catch((x) => x);
-    expect(e.code, '配置缺失又被折成"工具内部炸了"').toBe('NOT_FOUND');
-    expect(String(e.message)).toContain('[API_NOT_FOUND]');
-    expect(String(e.hint ?? ''), '拒单要点出下一步（读表该用 bindings.get）').toContain('bindings.get');
-    await store.saveConfig('{"theme":"dark"}');
-    expect(JSON.parse(await store.readConfig()).theme).toBe('dark');
+    const rd = async (abs: string) => new TextDecoder().decode(await fs3.readFile(abs));
     await store.copyFolder('g', 'g2');
-    expect(await store.readFile('g2/h/b.v')).toBe('B');
+    expect(await rd('@root/g2/h/b.v')).toBe('B');
+    expect(await rd('@root/g/a.v')).toBe('A');                    // 复制＝原件在场
     await store.moveFolder('g', 'g3');
-    expect(await store.readFile('g3/a.v')).toBe('A');
-    await expect(store.readFile('g/a.v')).rejects.toThrow(/Failed to read file/);
+    expect(await rd('@root/g3/a.v')).toBe('A');
+    expect(await fs3.stat('@root/g/a.v')).toBeNull();             // 移动＝旧家没了
   });
 });
 

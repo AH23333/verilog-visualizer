@@ -3654,14 +3654,14 @@ describe('R160 批次四 四-4：错误契约 v2 九码满表 + project.doctor �
     // 而真相是"你递的实参不对"——调用方据此做的事完全两样（改实参 vs 重试/回报障）。
     // 两颗豁免都是**启动期**断言（用户实参走不到，且那时⛔ 有"调用方"可告知）：
     //   `toolRegistry.ts` 同 id 二次注册＝编程错误；`dispatch.ts` 名册上有这颗而 switch 漏了一体＝迁移期漂移。
-    // 第三颗豁免是**故意留的债**，⛔ 顺手糊一颗码：`projectStore.readFile` 包的是真 IO 失败（权限/占用），
-    //   而九码表里没有"读不了"这一颗——贴 `NOT_FOUND` 会说谎（文件在场）。登记在任务 #112（补码或摘掉那颗死方法）。
+    // 第三颗豁免（R187 留的"故意债"：projectStore.readFile 包真 IO 失败、九码表⛔"读不了"码）已随 R193 消解——
+    //   那颗是生产零调用的死方法，连 readConfig/saveConfig 一起摘了（#112 裁决＝摘不接）。九码表⛔ 新增码：
+    //   没有消费者的码＝"提前发明无消费方字段"同族病。豁免表回到两颗，这段注释就是它的结案记录。
     const files = ['toolRegistry.ts', 'dispatch.ts', 'toolsFs.ts', 'toolsDomain.ts', 'examples.ts',
       'projectStore.ts', 'sandboxFiles.ts', 'agentRuntime.ts', 'apiSurface.ts', 'apiGrants.ts', 'apiAudit.ts'];
     const exempt: Record<string, string[]> = {
       'toolRegistry.ts': ['重复注册'],
       'dispatch.ts': ['[API_NOT_REGISTERED]'],
-      'projectStore.ts': ['Failed to read file'],
     };
     const bare: string[] = [];
     for (const f of files) {
