@@ -19,7 +19,7 @@ import { broadcastBindingsChanged, projectRoot, vscodeFs } from './dispatch';
 import { ProjectStore, sanitizeRel } from './projectStore';
 import { rootRel, isVerilogPath } from './verilogDomain';
 import {
-  getAllBindings, setBindingInDir, collectInstanceHits, completeFromHits,
+  getAllBindings, setBindingInDir, collectInstanceHits, collectInstanceHitsFull, completeFromHits,
   materializeBindings, togglePartRole, getCircuitsSet, pathRel, META_FILE,
   readMetaAt, dirChain, metaPathOf, resolveLayerValue, normalizePartName, collectTableDirs,
   makeHierBindingResolver,
@@ -163,7 +163,11 @@ export function registerDomainTools(): void {
   registerTool({
     id: 'bindings.audit', title: '审计绑定完整性', description: '枚举文档子部件实例中「表里没录、正靠同名兜底」的条目（盘上内容模拟画布解析链，BFS 带预算）。幂等只读。',
     schema: { type: 'object', properties: { doc: { type: 'string', description: '根相对文档路径' } }, required: ['doc'] },
-    handler: async (ctx, a) => ({ hits: await collectInstanceHits(ctx, String(a.doc)) }),
+    handler: async (ctx, a) => {
+      // R196（#101）：预算耗尽旧版静默丢——truncated 上回包，"没扫完"要说得出数（unexpanded＝还剩几颗宿主没展开）
+      const r = await collectInstanceHitsFull(ctx, String(a.doc));
+      return { hits: r.hits, truncated: r.truncated, unexpanded: r.unexpanded };
+    },
   });
 
   registerTool({
@@ -505,30 +509,37 @@ export function registerDomainTools(): void {
   //   并把契约挂账的最后一颗 RPC 兼容面 pending 吃光（sys.selfCheck drift 从此归零）。
   registerTool({
     id: 'compile.auditBindings', title: '审计未录入实例（只读）',
-    description: '读：列该文档各层「同名兜底解析、未录入绑定配置」的实例（宿主按盘现算＝画布提示条同一把尺 collectInstanceHits）。返回 {doc, count, hits:[{ctx,name,file}]}。幂等只读。',
+    description: '读：列该文档各层「同名兜底解析、未录入绑定配置」的实例（宿主按盘现算＝画布提示条同一把尺 collectInstanceHits）。返回 {doc, count, hits:[{ctx,name,file}], truncated, unexpanded}（truncated＝300 宿主预算用完、还有没展开的——别把半份当全份；unexpanded＝还剩几颗宿主没展开）。幂等只读。',
     schema: { type: 'object', properties: { doc: { type: 'string', description: '根相对文档路径' } }, required: ['doc'] },
     handler: async (ctx, a) => {
       const docRel = relOrBadArgs(String(a.doc));
-      const hits = await collectInstanceHits(ctx, docRel);
-      return { doc: docRel, count: hits.length, hits };
+      const { hits, truncated, unexpanded } = await collectInstanceHitsFull(ctx, docRel);   // R196：截断说成信号
+      return { doc: docRel, count: hits.length, hits, truncated, unexpanded };
     },
   });
 
 registerTool({
     id: 'compile.completeBindings', title: '批量落绑定（写全配置）',
-    description: 'L6：与画布提示条「写全配置」同一颗内核（collectInstanceHits 现扫该文档各层未录入实例 → completeFromHits 把现解析按层目录落表；已录条目一颗不碰、值按层相对）。可带 hits（compile.auditBindings 的产出原样回喂＝精控重放）。返回 {doc, scanned, written}。广播 bindingsChanged 让活画布即时销账。',
+    description: 'L6：与画布提示条「写全配置」同一颗内核（collectInstanceHits 现扫该文档各层未录入实例 → completeFromHits 把现解析按层目录落表；已录条目一颗不碰、值按层相对）。可带 hits（compile.auditBindings 的产出原样回喂＝精控重放）。返回 {doc, scanned, written, truncated, unexpanded}（truncated＝预算耗尽只写了一半，回包不说谎——R196/#101；unexpanded＝还剩几颗宿主没展开）。广播 bindingsChanged 让活画布即时销账。',
     schema: { type: 'object', properties: {
       doc: { type: 'string', description: '根相对文档路径（.v/.sv/.vh/.djs）' },
       hits: { type: 'array', description: '可选：预取命中对 [{ctx,name,file}]（一般省略＝宿主现扫）' },
     }, required: ['doc'] },
     handler: async (ctx, a) => {
       const docRel = relOrBadArgs(String(a.doc));
-      const pairs = (Array.isArray(a.hits) && a.hits.length)
-        ? (a.hits as Array<{ ctx: string; name: string; file: string }>)
-        : await collectInstanceHits(ctx, docRel);
+      // R196 最重的一档：预喂 hits＝调用方自担完整；现扫时预算耗尽＝只写了一半，回包必须说（truncated＋颗数）
+      const prefetched = Array.isArray(a.hits) ? a.hits as Array<{ ctx: string, name: string, file: string }> : null;
+      let pairs: Array<{ ctx: string, name: string, file: string }>;
+      let unexpanded = 0;
+      if (prefetched && prefetched.length) {
+        pairs = prefetched;
+      } else {
+        const scan = await collectInstanceHitsFull(ctx, docRel);
+        pairs = scan.hits; unexpanded = scan.unexpanded;
+      }
       const written = await completeFromHits(ctx, docRel, pairs);
       broadcastBindingsChanged();
-      return { doc: docRel, scanned: pairs.length, written: written.length };
+      return { doc: docRel, scanned: pairs.length, written: written.length, truncated: unexpanded > 0, unexpanded };
     },
   });
 

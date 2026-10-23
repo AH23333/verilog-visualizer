@@ -271,4 +271,42 @@ describe('④ 读者：契约那栏真有人念（R171b 的教训——写进账
     expect(doc).toContain('sources:string[], total:number, truncated:boolean');
     expect((doc.match(/```ts/g) ?? []).length).toBe(IDS.length);
   });
+
+  it('R196・描述里"返回 {…}"点到的每一颗字段名，英文那句也必须点到（完备尺只查键在不在，⛔ 查这句有没有跟着改）', async () => {
+    // 这颗缺陷是 R196 当场自己造出来的：zh 的 description 加了 `truncated`，i18n 完备尺**放行**了
+    // （键在、值也在），而英文那一句还停在旧的 `{doc, count, hits}`＝英文读者照着一份过期形状写代码。
+    // 所以这一格管的不是"有没有译"，而是"**承诺过的字段名有没有一起译过去**"。
+    process.env.VV_MCP = 'off';
+    vscode.resetMachine({ appRoot: 'D:/vv-studio/vscode', workspaceFolders: [{ uri: vscode.Uri.file('D:/p'), name: 'p', index: 0 }] });
+    const ext = await import('../../extension/src/extension');
+    const arg = {
+      subscriptions: [] as any[],
+      extensionUri: vscode.Uri.file('D:/vv-studio/vscode/extensions/verilog-visualizer'),
+      globalStorageUri: vscode.Uri.file('C:/Users/x/AppData/Roaming/VV/User/globalStorage/local.verilog-visualizer-vscode'),
+      extensionMode: 1,
+    } as any;
+    ext.activate(arg);
+    await new Promise((r) => setTimeout(r, 0));
+    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const { EN } = await import('../../extension/src/i18n.en');
+    const list: any = await executeTool(arg as never, CALLER_UI, 'sys.listTools', {});
+    const rows = (list.tools as Array<{ id: string, description?: string, returns?: string }>);
+    const promiseRe = /返回 \{([^}]*)\}/;
+    const checked: string[] = [];
+    const fails: string[] = [];
+    for (const r of rows) {
+      const zh = String(r.description || '');
+      const m = promiseRe.exec(zh);
+      if (!m) continue;
+      checked.push(r.id);
+      const names = m[1].split(',').map((s) => s.trim().replace(/[:{].*$/, '').trim()).filter((s) => /^[a-zA-Z]\w*$/.test(s));
+      const en = EN[zh];
+      if (!en) { fails.push(`${r.id}：zh 描述里有"返回 {…}"而 EN 表查不到这句键（英文读者直接读到中文）`); continue; }
+      const absent = names.filter((n) => !new RegExp(`\\b${n}\\b`).test(en));
+      if (absent.length) fails.push(`${r.id}：EN 那句少了 ${absent.join(',')}（zh 已承诺 ${names.join(',')}）`);
+    }
+    // ⚠ 门槛：一把"扫不到就算过"的尺＝静默全绿（名册 485）。今天这一族⛔ 少于两颗，掉了说明谓词或渲染坏了。
+    expect(checked.length, `这一族只剩 ${checked.length} 颗（谓词失配？）`).toBeGreaterThanOrEqual(2);
+    expect(fails, fails.join('\n')).toEqual([]);
+  });
 });

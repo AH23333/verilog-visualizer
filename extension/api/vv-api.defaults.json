@@ -122,7 +122,7 @@
         "ui"
       ],
       "ref": "verilogViz.auditBindings",
-      "returns": "doc:string, count:number, hits:{ctx:string,name:string,file:string}[]",
+      "returns": "doc:string, count:number, hits:{ctx:string,name:string,file:string}[], truncated:boolean, unexpanded:number",
       "idempotent": true,
       "since": "0.1.0"
     },
@@ -134,7 +134,7 @@
         "mcp"
       ],
       "ref": "verilogViz.completeBindings",
-      "returns": "doc:string, scanned:number, written:number",
+      "returns": "doc:string, scanned:number, written:number, truncated:boolean, unexpanded:number",
       "since": "0.1.0"
     },
     "compile.compileAndShow": {
@@ -303,7 +303,7 @@
         "mcp"
       ],
       "ref": "bindings.audit",
-      "returns": "hits:{ctx:string,name:string,file:string}[]",
+      "returns": "hits:{ctx:string,name:string,file:string}[], truncated:boolean, unexpanded:number",
       "idempotent": true,
       "since": "0.2.0"
     },

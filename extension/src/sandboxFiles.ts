@@ -531,11 +531,25 @@ export async function completeFromHits(
  *  `.djs`：cells 逐层展开，打分复刻 gateSystem（同目录 part0→同目录1→根 part2→根3→其他）。
  *  opts.all（2026-10-18 绑定面板多层点名）：**已录入的深层实例也进账**（file=表值）——
  *  面板⛔ 只列"未配置"那半，用户要看的是全 picture；写全/审计调用⛔ 传，行为零变化。 */
+/** 薄壳：只要 hits 的消费者（面板点名/测试）用这颗；关心"有没有扫完"的（审计/写全）用 Full。 */
 export async function collectInstanceHits(
   context: vscode.ExtensionContext,
   docRel: string,
   opts?: { all?: boolean },
 ): Promise<BindingHit[]> {
+  return (await collectInstanceHitsFull(context, docRel, opts)).hits;
+}
+
+/** R196（#101）：300 宿主预算耗尽旧版是**静默丢弃**——最重的一档在写面：
+ *  「写全绑定」只写了一半而回包不说。这颗把截断说成两颗信号：
+ *  `truncated`＝本轮没扫完（布尔，**与 res.listDocs／parseFile 那八颗同名词同型**——本批第一版把它写成
+ *  剩余颗数，② 那把同名异型尺当场把它抓红：一颗 `truncated` 在回包词汇里同时是 number 和 boolean＝调用方
+ *  顺着一条线写代码必错其一）；`unexpanded`＝队列里还剩几颗宿主没展开（数只在需要时说，⛔ 挤进那颗布尔）。 */
+export async function collectInstanceHitsFull(
+  context: vscode.ExtensionContext,
+  docRel: string,
+  opts?: { all?: boolean },
+): Promise<{ hits: BindingHit[]; truncated: boolean; unexpanded: number }> {
   const all = !!opts?.all;
   const root = projectRoot(context);
   const dirOf = (p: string): string => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
@@ -545,6 +559,7 @@ export async function collectInstanceHits(
   const bindingsOf = memoBindings(context);
   const hits: BindingHit[] = [];
   let budget = 300;
+  let queueLeft = 0; // R196：djs 支 while 结束后 queue 的剩余（预算耗尽＝未展开宿主颗数）
   if (/\.djs$/i.test(docRel)) {
     const [uris, circuits] = await Promise.all([
       findSandboxUris(),
@@ -574,6 +589,7 @@ export async function collectInstanceHits(
     };
     const queue: string[] = [docRel];
     const visited = new Set<string>([docRel.toLowerCase()]);
+    // budget-- 旧版把"预算用完"与"队列空"混成同一个出口——这里分开：循环结束后 queue 剩多少＝截断多少
     while (queue.length && (budget--) > 0) {
       const doc = queue.shift()!;
       const recorded = await bindingsOf(doc);
@@ -587,6 +603,7 @@ export async function collectInstanceHits(
         }
       }
     }
+    queueLeft = queue.length;
   } else {
     const [{ scanDefs, closureOf }, { parseVerilogInstances }] = await Promise.all([import('./compilePanel'), import('./verilogParseLite')]);
     const [defs, job] = await Promise.all([scanDefs(), closureOf(context, vscode.Uri.joinPath(root, ...docRel.split('/')))]);
@@ -601,7 +618,8 @@ export async function collectInstanceHits(
       }
     }
   }
-  return hits;
+  // djs 支：预算耗尽时 queue 里剩的是没展开的宿主文档；verilog 支吃 closure 有限集，queueLeft 恒 0。
+  return { hits, truncated: queueLeft > 0, unexpanded: queueLeft };
 }
 
 /* ================= G1 引擎（2026-10-17 批次B）：全工作区表层的**前缀级**迁移/清空 ================= */

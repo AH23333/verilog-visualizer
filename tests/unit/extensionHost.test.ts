@@ -2067,6 +2067,28 @@ describe('R146/R147 绑定完整性（配置不齐＝可见、可一键写全、
     expect(hits.find((h: any) => h.name === 'adder')!.file).toBe('sub/adder.djs');
   });
 
+  it('R196 #101：300 宿主预算耗尽说 truncated＋unexpanded——写面「写全」只写了一半⛔ 不说', async () => {
+    const cells = Array.from({ length: 310 }, (_, k) => `{"type":"Subcircuit","celltype":"part${k}"}`).join(',');
+    const seed: Record<string, string> = { 'D:/p/main.djs': `{"cells":[${cells}]}` };
+    for (let k = 0; k < 310; k++) seed['D:/p/part' + k + '.djs'] = '{"cells":[]}';
+    await boot({ folders: ['D:/p'], seed });
+    const { collectInstanceHitsFull } = await import('../../extension/src/sandboxFiles');
+    const r = await collectInstanceHitsFull({ extensions: {} } as any, 'main.djs');
+    expect(r.hits.length, 'main 的 310 颗直接引用第 1 轮全进账').toBe(310);
+    // ⚠ 两颗信号分开（R196 收口时②那把同名异型尺逼出来的裁定）：`truncated` 全家＝布尔（与
+    //   res.listDocs／parseFile 那八颗同名同型），颗数住在新名字 `unexpanded` 里。
+    expect(r.truncated, '没扫完这件事说得出（布尔，⛔ 一颗名字两种型）').toBe(true);
+    expect(r.unexpanded, '还剩几颗宿主没展开要说得出数（310−299，旧版静默吞）').toBe(11);
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const ctx = { extensions: {} } as any;
+    const w = await executeTool(ctx, { surface: 'ui', subject: 'ui', interactive: true }, 'compile.completeBindings', { doc: 'main.djs' });
+    expect(w.truncated, '写面回包不说谎：这轮扫描没扫完').toBe(true);
+    expect(w.unexpanded, '写面也带那颗数').toBe(11);
+    const fed = await executeTool(ctx, { surface: 'ui', subject: 'ui', interactive: true }, 'compile.completeBindings', { doc: 'main.djs', hits: r.hits });
+    expect(fed.truncated, '预喂 hits＝调用方自担完整，宿主不再扫＝false').toBe(false);
+    expect(fed.unexpanded, '预喂那一轮宿主没扫＝颗数 0').toBe(0);
+  });
+
   it('写全规则（v0.4）：一律前缀键——⛔ 裸键（单一命中也不产：裸＝把本档解析升成链上全局规则）', async () => {
     await boot({ folders: ['D:/p'], seed: { 'D:/p/main.djs': '{"cells":[]}' } });
     const { completeFromHits } = await import('../../extension/src/sandboxFiles');

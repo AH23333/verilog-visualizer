@@ -96,7 +96,7 @@ Lists a document's subpart instances that are not recorded in the table and curr
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-hits:{ctx:string,name:string,file:string}[]
+hits:{ctx:string,name:string,file:string}[], truncated:boolean, unexpanded:number
 ```
 
 ### `bindings.complete` — Write complete bindings
@@ -278,7 +278,7 @@ isCircuit:boolean
 
 ### `compile.auditBindings` — Audit unregistered instances (read-only)
 
-Read: list instances across the document’s layers that resolve via same-name fallback and are not recorded in binding tables (host recomputes from disk — same ruler as the canvas banner, collectInstanceHits). Returns {doc, count, hits:[{ctx,name,file}]}. Idempotent, read-only.
+Read: list instances across the document’s layers that resolve via same-name fallback and are not recorded in binding tables (host recomputes from disk — same ruler as the canvas banner, collectInstanceHits). Returns {doc, count, hits:[{ctx,name,file}], truncated, unexpanded} (truncated = the 300-host budget ran out and more layers stay unexpanded — don’t take a half list for the whole one; unexpanded = how many hosts were left unscanned). Idempotent, read-only.
 
 ```json
 {
@@ -298,7 +298,7 @@ Read: list instances across the document’s layers that resolve via same-name f
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-doc:string, count:number, hits:{ctx:string,name:string,file:string}[]
+doc:string, count:number, hits:{ctx:string,name:string,file:string}[], truncated:boolean, unexpanded:number
 ```
 
 ### `compile.closure` — Dependency closure
@@ -350,7 +350,7 @@ via:'activeEditor'|'path'
 
 ### `compile.completeBindings` — Bulk-write bindings (complete the table)
 
-L6: same kernel as the banner’s "complete the table" (collectInstanceHits scans unrecorded instances per layer → completeFromHits writes current resolutions into each layer’s table; recorded entries untouched, values layer-relative). Optionally pass hits (replay of compile.auditBindings output for precise control). Returns {doc, scanned, written}. Broadcasts bindingsChanged so live canvases clear their banners.
+L6: same kernel as the banner’s "complete the table" (collectInstanceHits scans unrecorded instances per layer → completeFromHits writes current resolutions into each layer’s table; recorded entries untouched, values layer-relative). Optionally pass hits (replay of compile.auditBindings output for precise control). Returns {doc, scanned, written, truncated, unexpanded} (truncated = the scan ran out of budget, so only half got written — the reply doesn’t lie; R196/#101. unexpanded = how many hosts were left unscanned). Broadcasts bindingsChanged so live canvases clear their banners.
 
 ```json
 {
@@ -374,7 +374,7 @@ L6: same kernel as the banner’s "complete the table" (collectInstanceHits scan
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-doc:string, scanned:number, written:number
+doc:string, scanned:number, written:number, truncated:boolean, unexpanded:number
 ```
 
 ### `compile.hierarchy` — Instance hierarchy (same owner as the tree)
