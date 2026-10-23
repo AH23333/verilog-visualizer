@@ -72,7 +72,9 @@ async function readAuditDay(ctx: vscode.ExtensionContext, rawDate: unknown, rawL
   }
   const limit = Math.min(Math.max(Number(rawLimit ?? 50), 1), AUDIT_CAP);
   const f = await readAuditFile(ctx, date);
-  return { exists: f.exists, date, total: f.all.length, lines: f.all.slice(-limit) };
+  // R198·`file` 上回包＝两壳同名那颗交回**同一种形状**（桌面壳旧版是 `{lines,file}`、契约写 `{exists,date,total,lines}`，
+  //  而外部 MCP client 吃的可是同一份 mcp-server.cjs＝"同名两义"的 API 版）。`total`＝整档行数：⛔ 把尾 N 行读成"这一天只有 N 笔"。
+  return { exists: f.exists, date, total: f.all.length, lines: f.all.slice(-limit), file: `.vv/audit/trace-${date}.jsonl` };
 }
 
 /** 端点词表（与 toolRegistry.ToolSurface 同一份四值）。*/
@@ -779,17 +781,23 @@ registerTool({
     schema: { type: 'object', properties: {} },
     handler: async () => {
       const c = loadApiContract();
+      const rows = listTools().map((tool) => {
+        const ct = c.tools[tool.id];
+        return {
+          id: tool.id, title: t(tool.title), description: t(tool.description), schema: tSchema(tool.schema),   // i18n：元数据渲染层翻译（数据存中文）
+          perm: ct?.perm, sideEffects: ct?.sideEffects, surfaces: ct?.surfaces,
+          requiresApproval: !!ct?.requiresApproval, ref: ct?.ref, since: ct?.since, returns: ct?.returns,   // R173②：回值形状给到 agent（⛔ 只长在文档里＝没人念的账）
+        };
+      });
+      // R198（#113）：这颗工具名在两壳回答**两个问题**（扩展壳＝契约全册，桌面桥＝它那张注册表）。
+      // 旧版两壳都只交 `tools`，调用方拿到 8 颗会以为"这颗工程只有 8 颗工具"＝R172 那颗"帽咬了而那句不上屏"的 API 版。
+      // ⇒ 交回 `total` ＋ `scope` 两颗键，让"这是全册还是本壳子集"在回包里就说清。
       return {
         apiVersion: c.apiVersion,
         surfacesGlobal: c.surfacesGlobal ?? {},
-        tools: listTools().map((tool) => {
-          const ct = c.tools[tool.id];
-          return {
-            id: tool.id, title: t(tool.title), description: t(tool.description), schema: tSchema(tool.schema),   // i18n：元数据渲染层翻译（数据存中文）
-            perm: ct?.perm, sideEffects: ct?.sideEffects, surfaces: ct?.surfaces,
-            requiresApproval: !!ct?.requiresApproval, ref: ct?.ref, since: ct?.since, returns: ct?.returns,   // R173②：回值形状给到 agent（⛔ 只长在文档里＝没人念的账）
-          };
-        }),
+        tools: rows,
+        total: rows.length,
+        scope: 'contract',
       };
     },
   });

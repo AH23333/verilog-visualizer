@@ -113,12 +113,18 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // R197·审批档与副作用标签**逐颗对契约**（旧版这里手抄了一份"四颗名单"，那份抄本自己就过期了：
     // 漏 importLegacyData、多两颗契约里 false 的 ⇒ 桌面 registry 抄出三处分岔，其中一颗是 fail-open）。
     // ⇒ 档位只许契约一处定：要改哪颗要不要人点头，改 vv-api.defaults.json，两壳同动，这把尺负责抓"抄漂了"。
-    type CTA = { perm?: string, sideEffects?: string, requiresApproval?: boolean, surfaces?: string[] };
+    type CTA = { perm?: string, sideEffects?: string, requiresApproval?: boolean, surfaces?: string[], returns?: string };
     const ctApi = (api.tools ?? {}) as Record<string, CTA>;
+    // 有意分岔名单（与 cargo 那颗 `registry_authorization_matches_the_contract` 里的同一份，两颗尺各自也反向查过期）。
+    // R198 起 `returns` 按契约的 ` | ` **分支**比 ⇒ `sys.listTools` 从名单里销账（两壳各交一支，且都带 total＋scope 说清交了哪一支）。
+    // 只剩一颗真分岔：host.saveExportFile＝契约 `string|false` 那支 `false`＝"用户在保存对话框取消"，桌面壳不弹对话框＝那支永不出现。
+    const KNOWN_DIV = ['host.saveExportFile'];
+    const onBranch = (want: string, got: string) => want.split(' | ').includes(got);
     const fields = entries.map(([, id, body]) => ({
       id,
       perm: /perm:\s*"([^"]+)"/.exec(body)?.[1] ?? null,
       sideEffects: /side_effects:\s*"([^"]+)"/.exec(body)?.[1] ?? null,
+      returns: /returns:\s*"([^"]+)"/.exec(body)?.[1] ?? '',
       requiresApproval: /requires_approval:\s*true/.test(body),
     }));
     expect(fields.length, '条目切片掉到 8 颗以下＝这把尺瞎（不是"没问题"）').toBeGreaterThanOrEqual(8);
@@ -129,8 +135,13 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
       if ((ct.perm ?? 'read') !== (f.perm ?? 'read')) authBad.push(`${f.id}·perm 桌面=${f.perm} 契约=${ct.perm}`);
       if ((ct.sideEffects ?? 'none') !== (f.sideEffects ?? 'none')) authBad.push(`${f.id}·sideEffects 桌面=${f.sideEffects} 契约=${ct.sideEffects}`);
       if ((ct.requiresApproval === true) !== f.requiresApproval) authBad.push(`${f.id}·requiresApproval 桌面=${f.requiresApproval} 契约=${ct.requiresApproval === true}`);
+      const want = ct.returns ?? '';
+      if (want && !onBranch(want, f.returns) && !KNOWN_DIV.includes(f.id)) authBad.push(`${f.id}·returns 桌面=${f.returns} 契约=${want}`);
     }
-    expect(authBad, '桌面注册表的授权档抄漂（真源＝契约）：\n' + authBad.join('\n')).toEqual([]);
+    expect(authBad, '桌面注册表的授权档／回值形状抄漂（真源＝契约）：\n' + authBad.join('\n')).toEqual([]);
+    // 反向：名单里每一颗**现在确实还分岔**（⛔ 让过期名单把闸养瞎——修好了就得回来删这颗）
+    const still = KNOWN_DIV.filter((id) => !onBranch(ctApi[id]?.returns ?? '', fields.find((f) => f.id === id)?.returns ?? ''));
+    expect(still.sort(), '有意分岔名单里有颗已经不再分岔（该销账）').toEqual([...KNOWN_DIV].sort());
     // 反向也要相等：契约说要点头的颗，只要入了桌面册就必须真的会问人（⛔ 一颗 fail-open 就是一条绕审的路）
     const wantAp = Object.keys(ctApi).filter((id) => ctApi[id].requiresApproval === true && fields.some((f) => f.id === id)).sort();
     expect(fields.filter((f) => f.requiresApproval).map((f) => f.id).sort(), '桌面审批颗 ≠ 契约档位∩桌面名册')

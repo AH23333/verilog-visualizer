@@ -120,7 +120,10 @@ fn schema_empty() -> Value {
 fn schema_read_audit() -> Value {
     json!({
         "type": "object",
-        "properties": { "limit": { "type": "number", "description": "尾 N 行（默认 50，帽 500）" } }
+        "properties": {
+            "date": { "type": "string", "description": "YYYY-MM-DD（缺省今天）。与扩展壳同形：也收 8 位纯数字并归一；不合形状当场 BAD_ARGS（⛔ 拿 exists:true/false 探任意 .jsonl 的在场）" },
+            "limit": { "type": "number", "description": "尾 N 行（缺省 50，帽 200＝与契约/扩展壳那颗 AUDIT_CAP 同值）" }
+        }
     })
 }
 fn schema_write_text() -> Value {
@@ -163,7 +166,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         title: "列桌面注册表",
         description: "现读本桌面壳 MCP 桥活着的工具清单（注册表真相＝mcpserver.rs 那张表；写面在 HITL 上屏那刀之前恒为 0 颗）。",
         required: &[],
-        returns: "tools:array",
+        returns: "tools:array, total:number, scope:string",   // R198：＝契约那颗 `sys.listTools` 的**第二支**（第一支是扩展壳的全册形状）——两颗尺现在按分支比，⛔ 再拿"有意分岔"当豁免口径
         perm: "read",
         side_effects: "none",
         requires_approval: false,
@@ -172,10 +175,10 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
     },
     DesktopTool {
         id: "sys.readAudit",
-        title: "读当日调用账",
-        description: "读 .vv/audit/trace-<当日>.jsonl 的尾部——agent 自查刚才那几枪的 verdict/traceId（与扩展壳同名颗同语义，账本同一本格式）。",
+        title: "读调用审计",
+        description: "读 .vv/audit/trace-<指名那一天>.jsonl 的尾部（缺省今天，帽 200 行）——agent 自查刚才那几枪的 verdict/traceId。回值形状逐字等于契约那颗（`file` 是本档根相对名，`total`＝整档行数：⛔ 把送来的尾 N 行读成\"这一天只有 N 笔\"）。",
         required: &[],
-        returns: "lines:array, file:string",
+        returns: "exists:boolean, date:string, total:number, lines:object[], file:string",
         perm: "read",
         side_effects: "none",
         requires_approval: false,
@@ -187,7 +190,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         title: "读绑定链",
         description: "目录级绑定链合并（近层覆盖；不给 doc＝工程根表原文）。折叠规则＝桌面 protocol::bindings_chain，与 RPC getAllBindings 同一颗主人。",
         required: &[],
-        returns: "bindings:object",
+        returns: "bindings:Record<string,string>",   // R198：旧版这颗写 `bindings:object`＝比契约宽一格（agent 拿到的其实是"名字→文件"的映射，`object` 把这件事说糊了）
         perm: "read",
         side_effects: "none",
         requires_approval: false,
@@ -217,7 +220,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         title: "编译图落沙盒",
         description: "把画布编译图的第 0 颗＝主电路、其余＝子部件逐颗落 <name>.djs 并写所在目录绑定表。实体＝protocol::copy_to_sandbox。",
         required: &[],
-        returns: "written:string[], skipped:number",
+        returns: "string[]",   // R198：旧版这颗写的是 `written:string[], skipped:number`——实现体（protocol 那颗）交回的是**裸数组**，`skipped` 从未存在过（悬空计数只 eprintln）＝声明在说一件实现没做的事
         perm: "file-write",
         side_effects: "file-write",
         // R197：档位＝契约那颗 `requiresApproval` 的现读值（这张表⛔ 是第二份决定）。
@@ -257,7 +260,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         title: "旧档一次性搬运",
         description: "旧 localStorage 档搬成真文件（可带身份三颗跟着落目录绑定表）。实体＝protocol::import_legacy。",
         required: &[],
-        returns: "written:string[], skipped:number",
+        returns: "string[]",   // R198：旧版这颗写的是 `written:string[], skipped:number`——实现体（protocol 那颗）交回的是**裸数组**，`skipped` 从未存在过（悬空计数只 eprintln）＝声明在说一件实现没做的事
         perm: "file-write",
         side_effects: "file-write",
         // ⚠ R197 抓出的那颗 **fail-open**：契约 `requiresApproval:true`（与 fs.delete／fs.writeTextFile 同档＝
@@ -345,7 +348,11 @@ fn tools_list_json() -> Value {
             })
         })
         .collect();
-    json!({ "tools": tools })
+    // R198（#113）：这颗名字在两壳回答两个问题（扩展壳＝契约全册 53 颗，这里＝本壳桥在册那几颗）。
+    // 交回 `total` ＋ `scope` ＝让外部 MCP client 分得清"拿到的是全册还是子集"——
+    // 旧版只交 `tools`，agent 数到 8 颗就写"这颗工程只有 8 颗工具"（R172"帽咬了而那句不上屏"的 API 版）。
+    let total = tools.len();
+    json!({ "tools": tools, "total": total, "scope": "desktop-registry" })
 }
 
 // ────────────────────────────── 协议纯函数（判全在这，socket 层只收发）──────────────────────────────
@@ -401,7 +408,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
     }
     let outcome: Result<Value, (String, String)> = match tool.as_str() {
         "sys.listTools" => Ok(tools_list_json()),
-        "sys.readAudit" => Ok(read_audit(root, &args)),
+        "sys.readAudit" => read_audit(root, &args),
         "bindings.get" => Ok(Value::Object(crate::protocol::bindings_chain(
             root,
             args.get("doc").and_then(|v| v.as_str()).unwrap_or(""),
@@ -424,19 +431,40 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
     }
 }
 
-/// 读当日账尾 N 行（解析成 JSON 交回；解析不了的行原样折成 {raw:…}——账⛔ 静默吞行）。
-fn read_audit(root: &Path, args: &Value) -> Value {
-    let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(50).clamp(1, 500) as usize;
-    let day = audit::today();
+/// 读**指名那一天**的账尾 N 行（解析成 JSON 交回；解析不了的行原样折成 {raw:…}——账⛔ 静默吞行）。
+/// R198 三处对齐扩展壳那颗 `readAuditDay`：①`date` 旧版被**吞掉**（agent 传了日期却拿到今天的账，回包还说 ok＝
+/// "报成功而做的不是那颗"那一族，同 §4#37/#105）；②帽 500 与契约/扩展壳的 200 分家（一句 description 两本书）；
+/// ③回包形状 `lines,file` 而契约写 `exists,date,total,lines`——两壳同名两颗不同形状，外部 MCP client 吃的可是同一份 `mcp-server.cjs`。
+/// ⇒ 现在交回 `{exists,date,total,lines,file}` 五颗：`file` 两壳都有（那颗⛔ 在扩展壳回包里，本批补进契约），
+/// `total`＝整档行数（⛔ 让调用方把"送来的尾 N 行"读成"这一天只有 N 笔"）。
+fn read_audit(root: &Path, args: &Value) -> Result<Value, (String, String)> {
+    let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(50).clamp(1, 200) as usize;
+    let raw_date = args.get("date").and_then(|v| v.as_str()).unwrap_or("");
+    let day = if raw_date.is_empty() {
+        audit::today()
+    } else if raw_date.len() == 8 && raw_date.bytes().all(|b| b.is_ascii_digit()) {
+        // 8 位纯数字归一成带连字符（与扩展壳同形：落盘名就是这一颗串直接拼出来的）
+        format!("{}-{}-{}", &raw_date[0..4], &raw_date[4..6], &raw_date[6..8])
+    } else if raw_date.len() == 10
+        && raw_date.bytes().enumerate().all(|(i, b)| if i == 4 || i == 7 { b == b'-' } else { b.is_ascii_digit() })
+    {
+        raw_date.to_string()
+    } else {
+        return Err((
+            "BAD_ARGS".into(),
+            errf("BAD_ARGS", format!("date 实参不合日档形状：{}；只收 YYYY-MM-DD 或 8 位纯数字（审计一日一档）", raw_date)),
+        ));
+    };
+    let file = format!(".vv/audit/trace-{day}.jsonl");
     let path = root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"));
-    let raw = std::fs::read_to_string(&path).unwrap_or_default();
-    let mut all: Vec<&str> = raw.lines().filter(|l| !l.trim().is_empty()).collect();
-    if all.len() > limit {
-        let cut = all.len() - limit;
-        all.drain(0..cut);
-    }
-    let lines: Vec<Value> = all.into_iter().map(|l| serde_json::from_str(l).unwrap_or_else(|_| json!({ "raw": l }))).collect();
-    json!({ "lines": lines, "file": format!(".vv/audit/trace-{day}.jsonl") })
+    let raw = match std::fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(_) => return Ok(json!({ "exists": false, "date": day, "total": 0, "lines": [], "file": file })),
+    };
+    let all: Vec<Value> = raw.lines().filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(l).unwrap_or_else(|_| json!({ "raw": l }))).collect();
+    let total = all.len();
+    Ok(json!({ "exists": true, "date": day, "total": total, "lines": all.split_at(total.saturating_sub(limit)).1, "file": file }))
 }
 
 // ────────────────────────────── 管道服务（windows；posix＝喊真话不起）──────────────────────────────
@@ -773,6 +801,9 @@ mod tests {
                 assert!(t.get(k).is_some(), "tools/list 那颗 {k} 缺席＝agent 看到的是哑牌");
             }
         }
+        // R198·这颗名字在两壳回答两个问题（全册 vs 本壳注册表）⇒ 交回 `total`＋`scope`，让 agent 分得清拿到的是哪一份。
+        assert_eq!(out["result"]["total"], json!(DESKTOP_TOOLS.len()), "total 与注册表颗数分家＝那句真话变假话");
+        assert_eq!(out["result"]["scope"], json!("desktop-registry"), "scope 缺席＝子集被当成全册");
         // 名册颗数现读（八颗＝3 读＋5 写）。审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
         assert_eq!(tools.len(), 8, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）");
@@ -786,7 +817,11 @@ mod tests {
         serde_json::from_str(&raw).expect("vv-api.defaults.json ⛔ 是合法 json")
     }
 
-    /// R197·桌面注册表的**授权四字段**逐颗等于契约（perm／sideEffects／requiresApproval／surfaces∋mcp）。
+    /// R197·桌面注册表的**授权四字段**逐颗等于契约（perm／sideEffects／requiresApproval／surfaces∋mcp），
+    /// R198 再把 `returns` 也纳进来，并按契约的 ` | ` **分支**比（两颗写面那颗串旧版在说一件实现体从没做的事：`skipped` 从未存在过；
+    /// `sys.listTools` 两壳各交一支，从此靠分支对齐而不是靠豁免）。
+    /// ⚠ 只剩**一颗**有意分岔走下面那份带理由的名单，且名单每颗都反向查"现在确实还分岔"（⛔ 让过期名单把闸养瞎）：
+    ///   · `host.saveExportFile`＝契约 `string|false` 里 `false` 那支是"用户在保存对话框按了取消"，桌面壳不弹对话框＝那支永不出现。
     /// 为什么必须由 cargo 再跑一遍（vitest 那侧也有同款尺）：这张表住在 Rust，而 vitest 那把靠**正则切片**读它——
     /// 切片形状一改（多一个字段、换行缩进）那把尺就静默少抓几颗。这颗吃的是编译进程序的 `DESKTOP_TOOLS` 本体＝
     /// agent 真正看到的值（"声明式证据要问调用点在哪一行"那一族的路径版）。
@@ -794,6 +829,9 @@ mod tests {
     fn registry_authorization_matches_the_contract() {
         let c = contract_tools();
         let c = &c["tools"];
+        let known: std::collections::HashMap<&str, &str> = [
+            ("host.saveExportFile", "契约的 false 那支＝对话框取消；桌面壳不弹对话框＝那支永不出现"),
+        ].into_iter().collect();
         let mut checked = 0usize;
         let mut approved: Vec<&str> = Vec::new();
         for t in DESKTOP_TOOLS {
@@ -807,12 +845,25 @@ mod tests {
                 "{}·requiresApproval 分岔（桌面＝{}）——同一道审批⛔ 两壳相反答案", t.id, t.requires_approval);
             assert!(ct["surfaces"].as_array().map(|s| s.iter().any(|v| v == "mcp")).unwrap_or(false),
                 "{}：契约 mcp 面没它＝mcp-server.cjs 过滤后 agent 看不见这颗", t.id);
+            let want = ct["returns"].as_str().unwrap_or("");
+            // R198：契约那一栏用 ` | ` 分互斥下落（语法正本＝shared/returnsShape.ts）⇒ 桌面只要**等于其中一支**即为对齐，
+            //   `sys.listTools` 靠这条从"有意分岔名单"里销了账（两壳各交一支，各自都说得出自己交了哪一支）。
+            if !want.is_empty() && !want.split(" | ").any(|b| b == t.returns) {
+                assert!(known.contains_key(t.id),
+                    "{}·returns 分岔而⛔ 在有意分岔名单里（桌面＝{} / 契约＝{}）——要么对齐某一支，要么写清为什么两壳本来不同",
+                    t.id, t.returns, want);
+            }
             assert!(!t.returns.is_empty(), "{}：回值形状空牌（tools/list 交出去没人看得懂）", t.id);
             if t.requires_approval { approved.push(t.id); }
             checked += 1;
         }
         // ⚠ 门槛：一把"读不到就算过"的尺＝静默全绿（名册 485 那一族）
         assert!(checked >= 8, "对账只跑了 {checked} 颗＝这张表或这把尺坏了");
+        // 反向：名单里每一颗**现在确实还分岔**（⛔ 让过期名单把闸养瞎——同 contractReturns ② 那颗"少一颗＝已修好要销账"）
+        for (id, why) in known.iter() {
+            assert_ne!(c[*id]["returns"].as_str().unwrap_or(""), DESKTOP_TOOLS.iter().find(|t| t.id == *id).map(|t| t.returns).unwrap_or(""),
+                "{id} 的有意分岔已经不存在了（{why}）＝这颗名单该销账");
+        }
         // 契约 true ∩ 桌面在册 ＝ 桌面审批颗（反向也要相等：契约要点头的颗一旦入册就必须点头）
         let want: Vec<&str> = DESKTOP_TOOLS.iter().map(|t| t.id)
             .filter(|id| c[*id]["requiresApproval"].as_bool().unwrap_or(false)).collect();
@@ -857,6 +908,37 @@ mod tests {
         assert_eq!(last["tool"], json!("sys.listTools"));
         assert_eq!(last["subject"], json!("agent"));
         assert_eq!(last["channel"], json!("mcp"));
+        // R198·回值形状五颗逐键在场（这颗旧形是 `{lines,file}`＝与契约/扩展壳同名颗两种形状，
+        // 而外部 MCP client 吃的可是同一份 mcp-server.cjs——同名两义在这颗上收掉）
+        for k in ["exists", "date", "total", "lines", "file"] {
+            assert!(out["result"].get(k).is_some(), "sys.readAudit 缺 {k}＝两壳同名两义回来了");
+        }
+        assert_eq!(out["result"]["exists"], json!(true));
+        assert!(out["result"]["total"].as_u64().unwrap() >= 1, "total＝整档行数，打过枪不可能是 0");
+        assert_eq!(out["result"]["file"], json!(format!(".vv/audit/trace-{}.jsonl", audit::today())));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn read_audit_honours_the_date_it_is_given() {
+        // R198 抓的是**吞实参**那一族：旧版这颗连 `date` 都没读——agent 传 2020-01-02 却拿到**今天**的账，
+        // 回包还写 ok:true（＝与 §4#37／#105 同一族："报成功而做的不是那颗"）。现在指名哪天说哪天。
+        let root = std::env::temp_dir().join(format!("vv-mcp-d-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        handle_line(&root, r#"{"id":8,"tool":"sys.listTools"}"#, &mut fake(true));   // 今天先留一笔
+        let y: Value = serde_json::from_str(&handle_line(&root, r#"{"id":9,"tool":"sys.readAudit","args":{"date":"2020-01-02"}}"#, &mut fake(true))).unwrap();
+        assert_eq!(y["ok"], json!(true));
+        assert_eq!(y["result"]["date"], json!("2020-01-02"), "回包说的那天必须就是问的那天");
+        assert_eq!(y["result"]["exists"], json!(false), "那天没开过户＝如实说没有，⛔ 端今天的账冒充");
+        assert_eq!(y["result"]["lines"].as_array().unwrap().len(), 0);
+        // 8 位纯数字归一（与扩展壳那颗同形）
+        let n: Value = serde_json::from_str(&handle_line(&root, r#"{"id":10,"tool":"sys.readAudit","args":{"date":"20200102"}}"#, &mut fake(true))).unwrap();
+        assert_eq!(n["result"]["date"], json!("2020-01-02"), "8 位形状没归一＝两壳对同一发给两种答案");
+        // 自由文本＝当场 BAD_ARGS（旧版会拿它直拼文件名去探工程树内任意 .jsonl 的在场性）
+        let b: Value = serde_json::from_str(&handle_line(&root, r#"{"id":11,"tool":"sys.readAudit","args":{"date":"../../etc/passwd"}}"#, &mut fake(true))).unwrap();
+        assert_eq!(b["ok"], json!(false));
+        assert_eq!(b["code"], json!("BAD_ARGS"));
+        assert!(b["message"].as_str().unwrap_or("").contains("[API_BAD_ARGS]"), "拒单没带码壳：{}", b["message"]);
         std::fs::remove_dir_all(&root).ok();
     }
 
@@ -931,6 +1013,55 @@ mod tests {
         assert_eq!(out["ok"], json!(true));
         assert_eq!(out["id"], json!(7));
         srv.join().unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn node_byte_stream_client_can_roundtrip_the_real_pipe() {
+        // R198·把"桥活了"这句话的**射程**补正：`real_pipe_roundtrip_*` 用的是 **Rust 写的客户端**，
+        // 而真正的消费方是 `mcp/mcp-server.cjs`——Node 的 `net` 走的是**字节流**。这条通道当初就是卡在
+        // 服务端 pipe 模式上（`PIPE_READMODE_MESSAGE` 对 Node 客户端当场 error 87，实锤记在 :485 注释）。
+        // ⇒ 同语言往返⛔ 证得"另一语言那台客户端连得上"。这一发拿真 node 连真管、发真协议、读真回包。
+        let node = std::env::var("VV_NODE").unwrap_or_else(|_| "node".to_string());
+        let root = std::env::temp_dir().join(format!("vv-mcp-node-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let pipe = format!(r"\\.\pipe\vv-mcp-node-test-{}", audit::trace_id());
+        // 客户端脚本落盘（⛔ 走 shell 传 -e：那要过两层引号，且 CJK 会被控制台码页吃掉）
+        let script = r#"const net=require('net');
+const p=process.argv[2];const s=net.connect(p,()=>{s.write(JSON.stringify({id:42,tool:'sys.listTools'})+'\n');});
+let buf='';s.on('data',d=>{buf+=d;const i=buf.indexOf('\n');if(i>=0){
+ let j=null;try{j=JSON.parse(buf.slice(0,i));}catch(e){}
+ console.log(j&&j.ok===true&&j.id===42&&j.result&&Array.isArray(j.result.tools)?'NODE-CLIENT-OK':'NODE-CLIENT-BAD:'+buf.slice(0,160));
+ s.end();process.exit(0);}});
+s.on('error',e=>{console.log('NODE-CLIENT-ERR:'+e.code);process.exit(1);});
+setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
+"#;
+        let script_path = root.join("node-client.cjs");
+        std::fs::write(&script_path, script).unwrap();
+        let (r, p) = (root.clone(), pipe.clone());
+        let srv = std::thread::spawn(move || {
+            let conn = win_pipe::accept_instance(&p, 8192).expect("建测试管失败");
+            let mut acc: Vec<u8> = Vec::new();
+            let mut tmp = [0u8; 8192];
+            loop {
+                let n = conn.read_message(&mut tmp).unwrap();
+                if n == 0 { break; }
+                acc.extend_from_slice(&tmp[..n]);
+                if acc.contains(&b'\n') { break; }
+            }
+            let line = String::from_utf8_lossy(&acc).trim().to_string();
+            let reply = handle_line(&r, &line, &mut fake(true));
+            conn.write_message(format!("{reply}\n").as_bytes()).unwrap();
+        });
+        let out = std::process::Command::new(&node).arg(&script_path).arg(&pipe).output();
+        srv.join().unwrap();
+        let out = match out {
+            Ok(o) => o,
+            Err(e) => panic!("起不了 node（{node}：{e}）＝桌面桥的 Node 客户端腿没验，⛔ 把这格当过"),
+        };
+        let so = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        assert_eq!(so, "NODE-CLIENT-OK", "Node 字节流客户端走真管失败（stdout={so}，stderr={}）", String::from_utf8_lossy(&out.stderr));
+        std::fs::remove_dir_all(&root).ok();
     }
 
     #[cfg(windows)]

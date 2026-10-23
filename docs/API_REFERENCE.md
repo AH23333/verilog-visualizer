@@ -1513,7 +1513,7 @@ discoverTools: every registered tool's id/title/description/parameter schema/con
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,ref?:string,since?:string,returns?:string}[]
+apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,ref?:string,since?:string,returns?:string}[], total:number, scope:string | tools:array, total:number, scope:string
 ```
 
 ### `sys.ping` — Liveness probe
@@ -1556,7 +1556,7 @@ readLogs: reads the last N lines of `.vv/audit/trace-YYYY-MM-DD.jsonl` (hyphenat
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-exists:boolean, date:string, total:number, lines:object[]
+exists:boolean, date:string, total:number, lines:object[], file:string
 ```
 
 ### `sys.selfCheck` — Calling-layer self-check (the agent's first shot)
