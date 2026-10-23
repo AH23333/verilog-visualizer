@@ -16,6 +16,7 @@ import { uniqueName } from './naming';
 import { rootRel, isBindingTargetValue, SOURCE_READ_CAP_BYTES, walkProjectRels } from './verilogDomain';
 import { VERILOG_EXT, SANDBOX_EXT } from '../../shared/verilogDomain';
 import { capInfo } from '../../shared/projectScan';
+import { foldVVSettings, VV_SPECS } from '../../shared/hostConfig';
 import { runAgent, setAgentConfig, getAgentState, agentPosture, type AgentConfig, type AgentBackend } from './agentRuntime';
 import { auditToolCall } from './apiAudit';
 
@@ -182,30 +183,24 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
   // 本函数只剩"按名字干活"；名字⛔ 在名册上时 executeTool 的 handler 查账也会挡下。
   switch (method) {
     // Settings UI（contributes.configuration）→ 画布：一次拉全量。字体跟随原生 editor.fontSize。
+    // R199／#116：取舍（类型／名单／上下限／拼错的键）⛔ 由这里各写一套——原始值交给
+    // `shared/hostConfig.ts` 那份折叠主人，桌面壳读 `.vscode/settings.json` 后吃同一套规则。
+    // 交回的 `sourceKind`／`ignored` 是"这批值从哪来、哪几颗没认"的那两句（⛔ 让用户猜）。
     case 'getConfig': {
       const cfg = vscode.workspace.getConfiguration('verilogViz');
+      const raw: Record<string, unknown> = {};
+      for (const spec of VV_SPECS) {
+        const v = cfg.get<unknown>(spec.key);
+        if (v !== undefined) raw[spec.key] = v;
+      }
+      const { cfg: folded, ignored } = foldVVSettings(raw);
       return {
-        compile: {
-          topModule: cfg.get<string>('compile.topModule') || undefined,
-          yosysOptions: cfg.get<string>('compile.yosysOptions') || undefined,
-          noFlatten: cfg.get<boolean>('compile.noFlatten') ?? false,
-          noOpt: cfg.get<boolean>('compile.noOpt') ?? false,
-          autoRecompile: cfg.get<boolean>('compile.autoRecompile') ?? true,
-        },
-        sandbox: {
-          gridSize: cfg.get<number>('sandbox.gridSize') ?? 16,
-          showGrid: cfg.get<boolean>('sandbox.showGrid') ?? true,
-          snapToGrid: cfg.get<boolean>('sandbox.snapToGrid') ?? true,
-          wireStyle: cfg.get<'metro' | 'orthogonal' | 'straight'>('sandbox.wireStyle') ?? 'metro',
-          defaultBits: cfg.get<number>('sandbox.defaultBits') ?? 1,
-          autoStartSim: cfg.get<boolean>('sandbox.autoStartSim') ?? true,
-          simSpeedMs: cfg.get<number>('sandbox.simSpeedMs') ?? 10,
-          foldConstants: cfg.get<boolean>('sandbox.foldConstants') ?? true,
-        },
-        bindings: {
-          policy: cfg.get<string>('bindings.policy') === 'strict' ? 'strict' as const : 'auto' as const,
-        },
+        ...folded,
         editorFontSize: vscode.workspace.getConfiguration('editor').get<number>('fontSize'),
+        sourceKind: 'host-settings',
+        sourcePath: null as string | null,
+        sourceError: null as string | null,
+        ignored,
       };
     }
 

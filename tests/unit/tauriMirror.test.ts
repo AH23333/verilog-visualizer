@@ -8,6 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { VV_SPECS } from '../../shared/hostConfig';
 
 const REPO = join(__dirname, '..', '..');
 const read = (p: string): string => {
@@ -187,12 +188,22 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     void rust;
   });
 
-  // ④ getConfig 默认形状：桌面壳回包必须带 SPA 消费的顶层键（缺键＝设置系统整块 undefined，画布静默吃默认）
-  it('Rust get_config() 顶层键覆盖 SPA 消费的必备面（compile/sandbox）', () => {
+  // ④ getConfig 的键面：桌面回包必须带 SPA 消费的顶层键（缺键＝设置系统整块 undefined，画布静默吃默认）。
+  // R199／#116 把这颗格子的问法**收紧**了：旧版只在 Rust 函数体里数 `"compile"`／`"sandbox"` 两个字面量——
+  // 而那正是"写死的字面量冒充用户配置"的形态。现在问两件更硬的事：
+  //   a) `get_config` 走的是那颗折叠主人（⛔ 再自己拼一份默认值）＋交回出处四颗；
+  //   b) Rust 那张表的**键集**与 TS 的 `VV_SPECS` 逐颗相同（两壳各交一半键＝本批要灭的那族缺陷）。
+  it('Rust get_config() 走折叠主人、交回出处四颗，且表本体与 TS 的 VV_SPECS 同键集', () => {
     const fn = proto.slice(proto.indexOf('fn get_config'));
     const body = fn.slice(0, fn.indexOf('\n}') + 2);
-    expect(body).toContain('"compile"');
-    expect(body).toContain('"sandbox"');
+    expect(body, 'getConfig 又自己拼默认值了（那颗写死的字面量＝本批摘掉的债，⛔ 回来）').toContain('fold_vv_settings');
+    for (const k of ['sourceKind', 'sourcePath', 'sourceError', 'ignored', 'editorFontSize'])
+      expect(body, `回包缺 ${k} 这颗`).toContain(`"${k}"`);
+    const rustKeys = [...new Set([...proto.matchAll(/VVSpec \{ key: "([^"]+)"/g)].map((m) => m[1]))].sort();
+    expect(rustKeys.length, 'Rust 折叠表的键数⛔ 是零（尺聋）').toBeGreaterThanOrEqual(14);
+    expect(rustKeys, '两壳的折叠表键集分岔').toEqual(VV_SPECS.map((s) => s.key).sort());
+    const rustSects = [...new Set([...proto.matchAll(/sect: "([a-z]+)"/g)].map((m) => m[1]))].sort();
+    expect(rustSects, 'Rust 表的域名单').toEqual([...new Set(VV_SPECS.map((s) => s.section))].sort());
   });
 
   // ⑤ 资源引用在场性（本轮 cargo 教训升格常驻）：Rust 运行时按打包资源找的 mock/mcp 脚本，

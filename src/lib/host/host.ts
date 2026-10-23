@@ -38,6 +38,17 @@ export interface HostConfig {
   bindings?: { policy: 'auto' | 'strict' };
   /** 画布字号跟随原生 editor.fontSize（不给自选项） */
   editorFontSize?: number;
+  /**
+   * R199／#116：这批值的**出处**（两壳同一口径）。四档＝
+   * `project-file`（工程根那份 `.vscode/settings.json`）／`host-settings`（VS Code 设置，含用户级）／
+   * `defaults`（没那份文件）／`unreadable`（那份读不成，原因在 `sourceError`）。
+   * ⛔ 让桌面壳再交回一颗写死的字面量冒充"用户的配置"——那副脸是"改了没生效也没人 say"。
+   */
+  sourceKind?: 'project-file' | 'host-settings' | 'defaults' | 'unreadable';
+  sourcePath?: string | null;
+  sourceError?: string | null;
+  /** 没被认下的那几颗（类型不合／上下限外／名单外／拼错），界面据此说一句；⛔ 静默吞。 */
+  ignored?: Array<{ key: string; why: 'type' | 'range' | 'enum' | 'unknown' }>;
 }
 
 /** 宿主不支持某个能力时抛这一颗：调用方现有的 `.catch(console.warn)` 全部照旧生效。 */

@@ -1,11 +1,28 @@
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
-import { bridgeListDocs, bridgeListSources, bridgeNewDoc, isDesktopShell, type DocsList, type SourcesList } from '../lib/host/desktop';
+import { bridgeListDocs, bridgeListSources, bridgeNewDoc, bridgeConfigProvenance, isDesktopShell, type ConfigProvenance, type DocsList, type SourcesList } from '../lib/host/desktop';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 function q(rel: string) { return 'doc.html?open=' + encodeURIComponent(rel); }
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（裁一下长度：首页那一行⛔ 把布局撑破）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
 function srcQ(rel: string) { return 'index.html?src=' + encodeURIComponent(rel); }
+
+/**
+ * R199／#116：首页那一句"这批设置从哪来"。为什么必须有这句：桌面壳的 `getConfig` 过去交回的是一颗
+ * **写死的默认值**（⛔ 读盘），用户改了设置既没生效也看不出来——屏幕上那套开关是假权威。
+ * 现在宿主说得出出处（`sourceKind`）与没认的键（`ignored`），这一行把两者念给人。
+ */
+const SETTINGS_FILE = '.vscode/settings.json';
+function provenanceLine(c: ConfigProvenance): string {
+  const ignored = c.ignored ?? [];
+  if (c.sourceKind === 'unreadable')
+    return t('工程里那份 {p} 读不成，这轮用的都是默认值（{e}）', { p: SETTINGS_FILE, e: String(c.sourceError ?? '').slice(0, 80) });
+  if (c.sourceKind !== 'project-file')
+    return t('工程里没有 {p}，这轮设置用的都是默认值（要改就在工程根建那份文件，或用 VS Code 那壳改）', { p: SETTINGS_FILE });
+  if (ignored.length === 0) return t('设置来自 {p}', { p: SETTINGS_FILE });
+  const keys = ignored.slice(0, 3).map((i) => `${i.key}(${i.why})`).join(', ');
+  return t('设置来自 {p}；有 {n} 颗没认（{k}），那几颗用的仍是默认值', { p: SETTINGS_FILE, n: ignored.length, k: keys });
+}
 
 /**
  * 首页路线（R162 改判 + R164 补编译那半颗）：**工程里的真文件是默认路径**，本地草稿降级并说清代价。
@@ -35,6 +52,8 @@ export default function Home() {
   // R167a：两节各一颗失败原因（⛔ 共用一颗 err：那样"清单没读到"会顶掉"新建失败"，读者分不出是哪件事）
   const [srcErr, setSrcErr] = useState<string | null>(null);
   const [docsErr, setDocsErr] = useState<string | null>(null);
+  // R199／#116：设置出处那句（null＝还没读到/读不到，⛔ 用默认值冒充"用户的配置"那件事要说得出）
+  const [cfgLine, setCfgLine] = useState<string | null>(null);
   useEffect(() => {
     if (!isDesktopShell()) { setDocs([]); setSources([]); return; }
     let live = true;
@@ -47,6 +66,9 @@ export default function Home() {
         .catch((e) => { if (live) { setDocs([]); setDocsInfo(null); setDocsErr(why(e)); } });
       bridgeListSources().then((r: SourcesList) => { if (live) { setSources(r.sources); setSrcInfo({ total: r.total, truncated: r.truncated }); } })
         .catch((e) => { if (live) { setSources([]); setSrcInfo(null); setSrcErr(why(e)); } });
+      // R199／#116：这批设置从哪来、哪几颗没认——读不到这句也⛔ 拦下首页其余部分（尽力而为）。
+      bridgeConfigProvenance().then((c: ConfigProvenance) => { if (live) setCfgLine(provenanceLine(c)); })
+        .catch(() => { if (live) setCfgLine(t('没能问到设置的出处（宿主那头没答）。')); });
     }, 120);
     const kill = setTimeout(() => clearInterval(poll), 4000);  // 桥不亮＝回静态卡（桌面壳旧版/异常）
     return () => { live = false; clearInterval(poll); clearTimeout(kill); };
@@ -86,6 +108,8 @@ export default function Home() {
     <div className="home">
       <h1>Verilog Visualizer</h1>
       <div className="sub">{t('数字电路画布 · 仿真 · 沙盒工作台')}</div>
+      {/* R199／#116：设置的出处与"哪几颗没认"上屏（data 锚给假宿主活验档）。 */}
+      {cfgLine && <p className="d" data-home-config>{cfgLine}</p>}
       {sources && (
         <>
           <h2 className="sec">{t('Verilog 工程')}</h2>

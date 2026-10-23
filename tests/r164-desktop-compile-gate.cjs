@@ -281,6 +281,48 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
         ? ok('[12] 清单帽咬下去时屏幕上说得出"共 4 份、只读出前 3 份"（⛔ 让用户以为工程里就三颗）', capTxt.capSaid.slice(0, 60))
         : bad('[12] 截断没上屏或那颗数不对', JSON.stringify(capTxt).slice(0, 300));
 
+      // ── [13] R199／#116：桌面首页要说清"这批设置从哪来、哪几颗没认" ──
+      // 缺陷形状：桌面壳那颗 `getConfig` 交回的是一颗**写死的字面量**（⛔ 读盘），于是用户改了设置
+      // 既没生效也看不出来——屏幕上那 14 颗开关是假权威。现在宿主带 `sourceKind`／`ignored`，界面必须念出来。
+      const pageCfg = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      pageCfg.on('pageerror', (e) => perr.push('[pCfg] ' + String(e).slice(0, 180)));
+      await DH.installFakeHost(pageCfg, {
+        seedId: 'r199cfg' + Date.now(), tauri: true,
+        files: { 'examples/top_y.v': rd('test_top.v') },
+        config: {
+          compile: { noFlatten: false, noOpt: false, autoRecompile: true },
+          sandbox: { gridSize: 16, showGrid: true, snapToGrid: true, wireStyle: 'metro', defaultBits: 1, autoStartSim: true, simSpeedMs: 10, foldConstants: true },
+          bindings: { policy: 'auto' },
+          sourceKind: 'project-file', sourcePath: '.vscode/settings.json', sourceError: null,
+          ignored: [{ key: 'sandbox.gridSize', why: 'range' }, { key: 'bindings.gridSise', why: 'unknown' }],
+        },
+      });
+      await UI.boot(pageCfg, APP_URL, { marker: 'a.card' });
+      const cfgTxt = await pageCfg.evaluate(() => ({ line: (document.querySelector('[data-home-config]') || {}).textContent || '' }));
+      (/\.vscode\/settings\.json/.test(cfgTxt.line) && /2 颗没认/.test(cfgTxt.line) && /sandbox\.gridSize\(range\)/.test(cfgTxt.line))
+        ? ok('[13] 设置的出处与"有 2 颗没认（带为什么）"一起上屏（⛔ 让用户以为改了）', cfgTxt.line.slice(0, 96))
+        : bad('[13] 首页没说出设置出处或那颗忽略名单', JSON.stringify(cfgTxt).slice(0, 300));
+
+      // ── [14] 同一行在"工程里没那份文件"那一档必须说"用的是默认值" ──
+      // 两档下落⛔ 糊成同一句话：那句"设置来自 .vscode/settings.json"若在缺档时说出口，就是又一次假权威。
+      const pageCfg2 = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      pageCfg2.on('pageerror', (e) => perr.push('[pCfg2] ' + String(e).slice(0, 180)));
+      await DH.installFakeHost(pageCfg2, {
+        seedId: 'r199cfg2' + Date.now(), tauri: true,
+        files: { 'examples/top_z.v': rd('test_top.v') },
+        config: {
+          compile: { noFlatten: false, noOpt: false, autoRecompile: true },
+          sandbox: { gridSize: 16, showGrid: true, snapToGrid: true, wireStyle: 'metro', defaultBits: 1, autoStartSim: true, simSpeedMs: 10, foldConstants: true },
+          bindings: { policy: 'auto' },
+          sourceKind: 'defaults', sourcePath: null, sourceError: null, ignored: [],
+        },
+      });
+      await UI.boot(pageCfg2, APP_URL, { marker: 'a.card' });
+      const cfg2 = await pageCfg2.evaluate(() => ({ line: (document.querySelector('[data-home-config]') || {}).textContent || '' }));
+      (/默认值/.test(cfg2.line) && !/没认/.test(cfg2.line) && !perr.some((x) => /pCfg2/.test(x)))
+        ? ok('[14] 缺档那一档说得出"这轮用的都是默认值"（与 [13] 两档分得开）', cfg2.line.slice(0, 96))
+        : bad('[14] 缺档那一档没上屏，或那句话与"设置来自那份文件"混成一句', JSON.stringify(cfg2).slice(0, 300));
+
       // 豁免（自带声明的硬规则）：浏览器**隐式**去要 /favicon.ico，dev 服务器上没那颗文件＝404。
       // 桌面壳的窗口图标由 `src-tauri/icons` 定，与这条页面请求无关 ⇒ 只免这一形，其余 4xx/error 照旧红。
       const isImplicitFavicon = (s) => /404[\s\S]*@\/favicon\.ico/.test(s);

@@ -1,0 +1,26 @@
+{
+  "note": "R199／#116：`verilogViz.*` 折叠的成对判据。同一张表两壳各吃一遍——TS 那半颗吃 `shared/hostConfig.ts` 的 `foldVVSettings`，Rust 那半颗吃 `src-tauri/src/protocol.rs` 的镜像折叠。改一边不改另一边 ⇒ vitest 与 `cargo test` 各红一头。expect 里 `null` 表示那颗键⛔ 在场（交回的是「没说」）。ignored 按 key 排序后逐颗相等。",
+  "cases": [
+    { "name": "空原始值＝14 颗全默认（默认表本体在这里钉住）", "raw": {}, "expect": { "compile.topModule": null, "compile.yosysOptions": null, "compile.noFlatten": false, "compile.noOpt": false, "compile.autoRecompile": true, "sandbox.gridSize": 16, "sandbox.showGrid": true, "sandbox.snapToGrid": true, "sandbox.wireStyle": "metro", "sandbox.defaultBits": 1, "sandbox.autoStartSim": true, "sandbox.simSpeedMs": 10, "sandbox.foldConstants": true, "bindings.policy": "auto" }, "ignored": [] },
+    { "name": "顶层模块给了名字", "raw": { "compile.topModule": "counter" }, "expect": { "compile.topModule": "counter" }, "ignored": [] },
+    { "name": "带 `verilogViz.` 前缀的同一条键也认（`.vscode/settings.json` 的真实形状）", "raw": { "verilogViz.sandbox.gridSize": 32 }, "expect": { "sandbox.gridSize": 32 }, "ignored": [] },
+    { "name": "yosys 选项带空格照实收", "raw": { "compile.yosysOptions": "-D FOO=1 -q" }, "expect": { "compile.yosysOptions": "-D FOO=1 -q" }, "ignored": [] },
+    { "name": "布尔写成字符串＝type 不认", "raw": { "compile.noOpt": "true" }, "expect": { "compile.noOpt": false }, "ignored": [{ "key": "compile.noOpt", "why": "type" }] },
+    { "name": "数字写成字符串＝type 不认", "raw": { "sandbox.defaultBits": "8" }, "expect": { "sandbox.defaultBits": 1 }, "ignored": [{ "key": "sandbox.defaultBits", "why": "type" }] },
+    { "name": "网格越上限＝range 不认（今天这颗会直通到渲染层）", "raw": { "sandbox.gridSize": 200 }, "expect": { "sandbox.gridSize": 16 }, "ignored": [{ "key": "sandbox.gridSize", "why": "range" }] },
+    { "name": "网格 0＝range 不认", "raw": { "sandbox.gridSize": 0 }, "expect": { "sandbox.gridSize": 16 }, "ignored": [{ "key": "sandbox.gridSize", "why": "range" }] },
+    { "name": "仿真速度越下限＝range 不认", "raw": { "sandbox.simSpeedMs": 1 }, "expect": { "sandbox.simSpeedMs": 10 }, "ignored": [{ "key": "sandbox.simSpeedMs", "why": "range" }] },
+    { "name": "min 那一格恰在内", "raw": { "sandbox.gridSize": 4, "sandbox.simSpeedMs": 5 }, "expect": { "sandbox.gridSize": 4, "sandbox.simSpeedMs": 5 }, "ignored": [] },
+    { "name": "max 那一格恰在内", "raw": { "sandbox.gridSize": 64, "sandbox.simSpeedMs": 200 }, "expect": { "sandbox.gridSize": 64, "sandbox.simSpeedMs": 200 }, "ignored": [] },
+    { "name": "位宽名单外的数＝enum（⛔ 当 range 记）", "raw": { "sandbox.defaultBits": 3 }, "expect": { "sandbox.defaultBits": 1 }, "ignored": [{ "key": "sandbox.defaultBits", "why": "enum" }] },
+    { "name": "走线方式拼错＝enum 不认", "raw": { "sandbox.wireStyle": "curvy" }, "expect": { "sandbox.wireStyle": "metro" }, "ignored": [{ "key": "sandbox.wireStyle", "why": "enum" }] },
+    { "name": "绑定策略大小写不对＝enum 不认（`Auto`⛔ 等于 `auto`）", "raw": { "bindings.policy": "Auto" }, "expect": { "bindings.policy": "auto" }, "ignored": [{ "key": "bindings.policy", "why": "enum" }] },
+    { "name": "绑定策略照名单收", "raw": { "bindings.policy": "strict" }, "expect": { "bindings.policy": "strict" }, "ignored": [] },
+    { "name": "空串＝没说（⛔ 记成一颗忽略）", "raw": { "compile.topModule": "" }, "expect": { "compile.topModule": null }, "ignored": [] },
+    { "name": "null 视为缺席（与「没说」同下落）", "raw": { "sandbox.gridSize": null, "compile.noFlatten": null }, "expect": { "sandbox.gridSize": 16, "compile.noFlatten": false }, "ignored": [] },
+    { "name": "拼错的键要点名（用户以为改了，其实那颗从来没被读过）", "raw": { "sandbox.gridSise": 24, "compile.topmode": "x" }, "expect": { "sandbox.gridSize": 16, "compile.topModule": null }, "ignored": [{ "key": "compile.topmode", "why": "unknown" }, { "key": "sandbox.gridSise", "why": "unknown" }] },
+    { "name": "⛔ 属于这三域的键⛔ 归这张表管（`editor.fontSize` 那类照旧不理）", "raw": { "editor.fontSize": 14, "verilogViz.language": "en" }, "expect": { "sandbox.gridSize": 16 }, "ignored": [] },
+    { "name": "三颗一起坏＝每颗都点名（颗数⛔ 只报一颗）", "raw": { "sandbox.gridSize": 100, "compile.noOpt": "yes", "bindings.policy": "loose" }, "expect": { "sandbox.gridSize": 16, "compile.noOpt": false, "bindings.policy": "auto" }, "ignored": [{ "key": "bindings.policy", "why": "enum" }, { "key": "compile.noOpt", "why": "type" }, { "key": "sandbox.gridSize", "why": "range" }] },
+    { "name": "好的那颗照常生效（同档里坏的不牵连）", "raw": { "sandbox.showGrid": false, "sandbox.gridSize": 999 }, "expect": { "sandbox.showGrid": false, "sandbox.gridSize": 16 }, "ignored": [{ "key": "sandbox.gridSize", "why": "range" }] }
+  ]
+}

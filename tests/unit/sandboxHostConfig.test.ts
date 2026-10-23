@@ -14,6 +14,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { settingsStore } from '../../src/store/settingsStore';
+import { VV_SPECS } from '../../shared/hostConfig';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -97,10 +98,9 @@ describe('X25④：沙盒设置三张名册同名（manifest ⇔ 宿主读法 �
     .map((k) => k.slice('verilogViz.sandbox.'.length))
     .sort();
 
-  const dispatchSrc = read('extension/src/dispatch.ts');
-  const block = dispatchSrc.slice(dispatchSrc.indexOf('sandbox: {'));
-  const hostKeys = [...block.matchAll(/cfg\.get<[^>]*>\('sandbox\.([A-Za-z]+)'\)/g)]
-    .map((m) => m[1]).sort();
+  // R199／#116：宿主"读哪些键"这件事搬进了 `shared/hostConfig.ts`（两壳共用那颗折叠主人），
+  // 所以这里⛔ 再去 dispatch.ts 数正则——直接吃运行时那张表（比数正则强：表改了而这里对不上就红）。
+  const hostKeys = VV_SPECS.filter((s) => s.key.startsWith('sandbox.')).map((s) => s.key.split('.')[1]).sort();
 
   const storeKeys = Object.keys(settingsStore.getSandboxSettings()).sort();
 

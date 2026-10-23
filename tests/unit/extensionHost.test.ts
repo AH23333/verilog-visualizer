@@ -2081,10 +2081,13 @@ describe('R146/R147 绑定完整性（配置不齐＝可见、可一键写全、
     expect(r.unexpanded, '还剩几颗宿主没展开要说得出数（310−299，旧版静默吞）').toBe(11);
     const { executeTool } = await import('../../extension/src/toolRegistry');
     const ctx = { extensions: {} } as any;
-    const w = await executeTool(ctx, { surface: 'ui', subject: 'ui', interactive: true }, 'compile.completeBindings', { doc: 'main.djs' });
+    // ⚠ `as any`⛔ 是装饰：root 的 `pnpm build`（`tsc && vite build`）连 tests/ 一起编，而 `executeTool`
+    // 交回的是 `unknown`——本批 R199 跑 `pnpm build` 才照出来（R196 那批只跑了 ext:check＋vitest，
+    // 那颗 tsc 债因此在 HEAD 上躺了四批）。加casts的同时，真正的修是**收口序列里补 `pnpm build`**（见 GATE_LAYERS）。
+    const w = await executeTool(ctx, { surface: 'ui', subject: 'ui', interactive: true }, 'compile.completeBindings', { doc: 'main.djs' }) as any;
     expect(w.truncated, '写面回包不说谎：这轮扫描没扫完').toBe(true);
     expect(w.unexpanded, '写面也带那颗数').toBe(11);
-    const fed = await executeTool(ctx, { surface: 'ui', subject: 'ui', interactive: true }, 'compile.completeBindings', { doc: 'main.djs', hits: r.hits });
+    const fed = await executeTool(ctx, { surface: 'ui', subject: 'ui', interactive: true }, 'compile.completeBindings', { doc: 'main.djs', hits: r.hits }) as any;
     expect(fed.truncated, '预喂 hits＝调用方自担完整，宿主不再扫＝false').toBe(false);
     expect(fed.unexpanded, '预喂那一轮宿主没扫＝颗数 0').toBe(0);
   });

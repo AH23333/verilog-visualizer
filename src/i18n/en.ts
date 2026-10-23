@@ -634,6 +634,12 @@ export const EN: Record<string, string> = {
   '展开其余 {n} 份': 'Show the other {n}',
   '共 {total} 份，这里列出 {shown} 份': '{total} in total; {shown} listed here',
   '工程里的文件比这更多——宿主这次只读出前 {n} 份（清单帽）。': 'The project holds more than this — the host returned only the first {n} entries (list cap).',
+  // R199／#116：设置的出处与"哪几颗没认"（桌面首页那一句）
+  '工程里那份 {p} 读不成，这轮用的都是默认值（{e}）': 'The project’s {p} could not be parsed, so this session uses the built-in defaults ({e}).',
+  '工程里没有 {p}，这轮设置用的都是默认值（要改就在工程根建那份文件，或用 VS Code 那壳改）': 'There is no {p} in this project, so every setting is at its default (create that file in the project root, or edit settings in the VS Code shell).',
+  '设置来自 {p}': 'Settings come from {p}.',
+  '设置来自 {p}；有 {n} 颗没认（{k}），那几颗用的仍是默认值': 'Settings come from {p}; {n} keys were not accepted ({k}) and still use their defaults.',
+  '没能问到设置的出处（宿主那头没答）。': 'Could not ask the host where these settings come from.',
   '部件「{name}」没有可渲染的器件': 'Part "{name}" has no renderable components',
   '适应': 'Fit',
   '推荐': 'Recommended',

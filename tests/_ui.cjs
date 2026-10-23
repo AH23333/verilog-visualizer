@@ -547,6 +547,25 @@ function reapViteByPort(port) {
   return pids.length;
 }
 
+/**
+ * 挑一颗**这台机器真能用**的端口（R199：闸门们各硬编一颗端口，而 Windows 会因 Hyper-V/WinNAT/临时占用
+ * 让某些端口 `listen` 直接 `EACCES: permission denied`——vite 起不来 ⇒ 那一格只能算 ENVRED，
+ * 而这⛔ 是产品的问题、也⛔ 是"我电脑上能跑"的借口）。
+ * ⚠ 探测必须走**与被测同一颗 API**：本机实测 `net.Server.listen(1489)` 成功而 vite（`http.Server`）同一端口 EACCES，
+ * 用 net 探＝把自己的假设当判据（名册 262 那一族）。故这里用 `http.createServer`，且回读**真端口**（listen(0) 时）。
+ */
+async function usablePort(preferred, host = '127.0.0.1') {
+  const http = require('http');
+  const tryBind = (p) => new Promise((res) => {
+    const s = http.createServer();
+    s.once('error', () => res(0));
+    s.once('listening', () => { const got = s.address().port; s.close(() => res(got)); });
+    s.listen(p, host);
+  });
+  if (preferred) { const got = await tryBind(preferred); if (got === preferred) return got; }
+  return (await tryBind(0)) || preferred;
+}
+
 function freePort(p) {  const port = Number(p);
   if (!Number.isFinite(port)) return;
   try {
@@ -758,7 +777,7 @@ async function waitCompiled(page, { minCells = 1, tries = 90, napMs = 700 } = {}
   return { ...(await canvasReadout(page)), status: 'timeout' };
 }
 
-module.exports = { sleep, expandAllGroups, ensurePalette, boot, freePort, enterSandbox, newSandboxFile, backToSandbox,
+module.exports = { sleep, expandAllGroups, ensurePalette, boot, freePort, usablePort, enterSandbox, newSandboxFile, backToSandbox,
   cellRect, cellFill, cellBoxes, clickGate, waitForPorts, portPoints, dragWire, menuClick, menuSet, toastText,
   blankCanvasPoint, busDialog, ensureFreshDist, sandboxPref, readSandboxPref, setSandboxPref,
   isEnglishSentence, setMessageLiterals,

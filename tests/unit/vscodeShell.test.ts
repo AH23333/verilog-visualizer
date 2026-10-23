@@ -294,7 +294,10 @@ describe('RPC 方法名表对账（前端 ↔ Extension Host）', () => {
   const host = fs.readFileSync(path.join(ROOT, 'extension/src/dispatch.ts'), 'utf8');
   // ⚠ 正则要吃下嵌套泛型（`rpc<Record<string, string>>('getDocBindings'…`）——`[^>]*` 在内层 `>` 处断掉；
   //   惰性取到第一颗 `('` 为止（⛔ 用 `.*?`：`import('./x')` 形状会误抽出 'x' 当方法名）。
-  const sent = [...client.matchAll(/rpc\b[^;]*?\('([a-zA-Z]+)'/g)].map((m) => m[1]).sort();
+  // R199／#116：这张表比的是**集合**——同一颗方法可以有两个调用点（`getConfig` 现在＝vscodeHost 那颗宿主
+  // 实现＋桌面首页那句"配置从哪来"），旧版不去重⇒第二个调用点被读成"多出一颗没人认的方法"。
+  // ⛔ 靠"只许一个调用点"来维持等式：那是把巧合当判据。去重后仍双向比（下面三条），颗数门槛照旧。
+  const sent = [...new Set([...client.matchAll(/rpc\b[^;]*?\('([a-zA-Z]+)'/g)].map((m) => m[1]))].sort();
   // 阶段三第一刀后，rpc 面的身份清单正本＝dispatch.ts 那颗 `RPC_METHODS`（switch 还在，但闸与账
   // 归 executeTool，"扫 case 标签"那把尺读的已是内部实现）。名册⛔ 只给锁用：它同时是
   // `registerRpcTools` 的登记清单（运行时活着的用途）；`dispatch()` 那颗前置挡册已摘——挡在门外

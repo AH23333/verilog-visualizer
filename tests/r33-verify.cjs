@@ -11,15 +11,20 @@ const path = require('path');
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 const PLAYWRIGHT = require(path.join(PROJECT_ROOT, 'node_modules/playwright-core'));
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const PORT = 1489;
-try { process.on('exit', () => require('./_ui.cjs').reapViteByPort(1489)); } catch { }
+// R199：端口⛔ 再"硬编一颗就当作这台机器一定让 bind"——Windows 会把整段端口划给 Hyper-V/WinNAT 保留，
+// 首选那颗被划中时 vite 直接 `EACCES: permission denied`，这一格只能 ENVRED（本机 1489 就是这颗）。
+// 首选照旧（不改端口号这段历史），起不来就退到 OS 给的临时口；`waitForServer` 的返回值也⛔ 再吞。
+let PORT = 1489;
+try { process.on('exit', () => require('./_ui.cjs').reapViteByPort(PORT)); } catch { }
 const UI = require('./_ui.cjs');
-const URL = `http://localhost:${PORT}/gates.html`;  // vv-c5：入口＝夹具外壳（老 App 的活动栏随旧 React 单页一起退役了）
+let URL = `http://127.0.0.1:${PORT}/gates.html`;  // vv-c5：入口＝夹具外壳（老 App 的活动栏随旧 React 单页一起退役了）
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 let pass = 0, fail = 0;
 const ok = (n, d = '') => { pass++; console.log(`  PASS  ${n}${d ? ' — ' + d : ''}`); };
 const bad = (n, d = '') => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}`); };
-async function waitForServer(t = 20000) {
+// R199：20s 在**冷依赖预构建**那一档不够（本批改了 `src/` 里三颗被 gates.html 拉的档，vite 要重扫依赖）——
+// 等不到就 throw 是这格的职责，但"等不到"⛔ 等于"产品坏了"。抬到 60s，并把 vite 的输出留一手（下面 spawn 的 pipe）。
+async function waitForServer(t = 60000) {
   const d = Date.now() + t;
   while (Date.now() < d) { try { const r = await fetch(URL); if (r.ok) return true; } catch {} await sleep(500); }
   return false;
@@ -79,8 +84,9 @@ const expandAllGroups = async (page) => {
 (async () => {
   let server, browser;
   try {
-    server = spawn(process.execPath, [require('path').join(__dirname, '..', 'node_modules/vite/bin/vite.js'), '--port', String(PORT), '--strictPort'], { windowsHide: true, cwd: PROJECT_ROOT, stdio: 'pipe' });
-    await waitForServer();
+    PORT = await UI.usablePort(PORT); URL = `http://127.0.0.1:${PORT}/gates.html`;
+    server = spawn(process.execPath, [require('path').join(__dirname, '..', 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], { windowsHide: true, cwd: PROJECT_ROOT, stdio: 'pipe' });
+    if (!await waitForServer()) throw new Error(`vite 在端口 ${PORT} 上起不来（60s 内没人答）——这一格判不成，⛔ 算通过`);
     browser = await PLAYWRIGHT.chromium.launch({ executablePath: EDGE, headless: true });
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const errors = [];

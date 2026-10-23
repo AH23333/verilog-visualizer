@@ -647,13 +647,124 @@ fn unique_name(root: &Path, name: &str) -> String {
 }
 
 /// 默认配置（镜像扩展壳 `getConfig` 的默认值；Tauri 没有 contributes.configuration，回硬编码默认）。
-fn get_config() -> Value {
-    json!({
-        "compile": { "topModule": null, "yosysOptions": null, "noFlatten": false, "noOpt": false, "autoRecompile": true },
-        "sandbox": { "gridSize": 16, "showGrid": true, "snapToGrid": true, "wireStyle": "metro", "defaultBits": 1, "autoStartSim": true, "simSpeedMs": 10, "foldConstants": true },
-        "bindings": { "policy": "auto" },
-        "editorFontSize": null
-    })
+/// ── `verilogViz.*` 折叠的 Rust 镜像（R199／#116）───────────────────────────────
+/// 表本体＝`shared/hostConfig.ts`。这里再有一份的理由：Rust 侧⛔ 跑 TS，而⛔ 为此把 node 拉进桌面壳
+/// （R138 已经拆过一次那条依赖）。**两份实现由同一张 `shared/hostConfigFixtures.json` 成对判**
+/// （`host_config_matches_shared_fixtures` 那格逐案对；改一边不改另一边＝cargo 与 vitest 各红一头）。
+///
+/// 为什么要有这件事：`getConfig` 过去交回的是一颗**写死的字面量**——独立桌面上那 14 颗开关
+/// 既改不动也说不出来，屏幕照样画一套而永远是默认值＝假权威。
+enum VVKind {
+    Str { def: &'static str, en: &'static [&'static str], blank_unset: bool },
+    Bool { def: bool },
+    Num { def: f64, en: &'static [f64], min: Option<f64>, max: Option<f64> },
+}
+struct VVSpec { key: &'static str, sect: &'static str, field: &'static str, kind: VVKind }
+
+/// 14 颗（⛔ 含 `verilogViz.language`——那颗的读者是扩展壳自己的 i18n，⛔ 经 `getConfig` 上屏）。
+/// 名单／上下限／默认值与 `extension/package.json` 的 `contributes.configuration` 逐颗相等（vitest 那半颗尺钉）。
+const VV_SPECS: &[VVSpec] = &[
+    VVSpec { key: "compile.topModule", sect: "compile", field: "topModule", kind: VVKind::Str { def: "", en: &[], blank_unset: true } },
+    VVSpec { key: "compile.yosysOptions", sect: "compile", field: "yosysOptions", kind: VVKind::Str { def: "", en: &[], blank_unset: true } },
+    VVSpec { key: "compile.noFlatten", sect: "compile", field: "noFlatten", kind: VVKind::Bool { def: false } },
+    VVSpec { key: "compile.noOpt", sect: "compile", field: "noOpt", kind: VVKind::Bool { def: false } },
+    VVSpec { key: "compile.autoRecompile", sect: "compile", field: "autoRecompile", kind: VVKind::Bool { def: true } },
+    VVSpec { key: "sandbox.gridSize", sect: "sandbox", field: "gridSize", kind: VVKind::Num { def: 16.0, en: &[], min: Some(4.0), max: Some(64.0) } },
+    VVSpec { key: "sandbox.showGrid", sect: "sandbox", field: "showGrid", kind: VVKind::Bool { def: true } },
+    VVSpec { key: "sandbox.snapToGrid", sect: "sandbox", field: "snapToGrid", kind: VVKind::Bool { def: true } },
+    VVSpec { key: "sandbox.wireStyle", sect: "sandbox", field: "wireStyle", kind: VVKind::Str { def: "metro", en: &["metro", "orthogonal", "straight"], blank_unset: false } },
+    VVSpec { key: "sandbox.defaultBits", sect: "sandbox", field: "defaultBits", kind: VVKind::Num { def: 1.0, en: &[1.0, 2.0, 4.0, 8.0, 16.0], min: None, max: None } },
+    VVSpec { key: "sandbox.autoStartSim", sect: "sandbox", field: "autoStartSim", kind: VVKind::Bool { def: true } },
+    VVSpec { key: "sandbox.simSpeedMs", sect: "sandbox", field: "simSpeedMs", kind: VVKind::Num { def: 10.0, en: &[], min: Some(5.0), max: Some(200.0) } },
+    VVSpec { key: "sandbox.foldConstants", sect: "sandbox", field: "foldConstants", kind: VVKind::Bool { def: true } },
+    VVSpec { key: "bindings.policy", sect: "bindings", field: "policy", kind: VVKind::Str { def: "auto", en: &["auto", "strict"], blank_unset: false } },
+];
+
+fn vv_num(n: f64) -> Value {
+    if n.fract() == 0.0 { json!(n as i64) } else { json!(n) }
+}
+
+fn vv_default(kind: &VVKind) -> Value {
+    match kind {
+        VVKind::Str { def, blank_unset, .. } => if *blank_unset { Value::Null } else { json!(def) },
+        VVKind::Bool { def } => json!(def),
+        VVKind::Num { def, .. } => vv_num(*def),
+    }
+}
+
+/// 原始值 →（能用的值，没认的名单）。规则与 `shared/hostConfig.ts::foldVVSettings` 逐条同形：
+/// 类型不合＝`type`、名单外＝`enum`、上下限外＝`range`、拼错的键＝`unknown`；空串＝"没说"（⛔ 记忽略）。
+/// 交回的 `ignored` 按 key 排好序（两壳同一串顺序）。
+pub(crate) fn fold_vv_settings(raw: &Value) -> (Value, Vec<Value>) {
+    let mut out = serde_json::Map::new();
+    for s in VV_SPECS {
+        let sect = out.entry(s.sect).or_insert_with(|| Value::Object(Default::default()));
+        sect.as_object_mut().unwrap().insert(s.field.to_string(), vv_default(&s.kind));
+    }
+    let mut ignored: Vec<Value> = Vec::new();
+    let table = raw.as_object().cloned().unwrap_or_default();
+    for s in VV_SPECS {
+        let prefixed = format!("verilogViz.{}", s.key);
+        let v = match (table.get(s.key), table.get(&prefixed)) {
+            (Some(x), _) if !x.is_null() => Some(x),
+            (_, Some(x)) if !x.is_null() => Some(x),
+            _ => None,
+        };
+        let Some(v) = v else { continue };
+        let good: Option<Value> = match &s.kind {
+            VVKind::Bool { .. } => v.as_bool().map(|b| json!(b)).or_else(|| { ignored.push(json!({ "key": s.key, "why": "type" })); None }),
+            VVKind::Num { en, min, max, .. } => match v.as_f64() {
+                None => { ignored.push(json!({ "key": s.key, "why": "type" })); None }
+                Some(n) if !en.is_empty() && !en.contains(&n) => { ignored.push(json!({ "key": s.key, "why": "enum" })); None }
+                Some(n) if min.map(|m| n < m).unwrap_or(false) || max.map(|m| n > m).unwrap_or(false) =>
+                    { ignored.push(json!({ "key": s.key, "why": "range" })); None }
+                Some(n) => Some(vv_num(n)),
+            },
+            VVKind::Str { en, blank_unset, .. } => match v.as_str() {
+                None => { ignored.push(json!({ "key": s.key, "why": "type" })); None }
+                Some(x) if !en.is_empty() && !en.contains(&x) => { ignored.push(json!({ "key": s.key, "why": "enum" })); None }
+                Some("") if *blank_unset => Some(Value::Null),                       // 没说＝把那颗键摘掉（与 TS 同形）
+                Some(x) => Some(json!(x)),
+            },
+        };
+        let Some(val) = good else { continue };
+        let sect = out.entry(s.sect).or_insert_with(|| Value::Object(Default::default()));
+        let obj = sect.as_object_mut().unwrap();
+        if val.is_null() { obj.remove(s.field); } else { obj.insert(s.field.to_string(), val); }
+    }
+    // 拼错的键要点名（用户以为改了，其实那颗从来没被读过）；⛔ 属于这三域的键⛔ 归这张表管。
+    for k in table.keys() {
+        let rel = k.strip_prefix("verilogViz.").unwrap_or(k.as_str());
+        if VV_SPECS.iter().any(|s| s.key == rel) { continue }
+        let head = rel.split('.').next().unwrap_or("");
+        if !["compile", "sandbox", "bindings"].contains(&head) { continue }
+        ignored.push(json!({ "key": rel, "why": "unknown" }));
+    }
+    ignored.sort_by(|a, b| a["key"].as_str().unwrap_or("").cmp(b["key"].as_str().unwrap_or("")));
+    (Value::Object(out), ignored)
+}
+
+/// 桌面壳的 `getConfig`：真读 `<工程根>/.vscode/settings.json` 的 `verilogViz` 段（R199／#116）。
+/// 交回的三颗 `sourceKind`／`sourcePath`／`ignored` 说的是"这批值从哪来、有幾颗没认"——
+/// ⛔ 由界面猜，也⛔ 读不到时假装读到（旧版那颗写死的字面量就是这一格）。
+fn get_config(root: &Path) -> Value {
+    let rel = ".vscode/settings.json";
+    let file = root.join(".vscode").join("settings.json");
+    let (vv, kind, err) = match fs::read_to_string(&file) {
+        Err(_) => (json!({}), "defaults", Value::Null),
+        Ok(text) => match serde_json::from_str::<Value>(&text) {
+            Err(e) => (json!({}), "unreadable", json!(format!("{}", e))),
+            Ok(v) => (v.get("verilogViz").cloned().unwrap_or_else(|| json!({})), "project-file", Value::Null),
+        },
+    };
+    let (mut cfg, ignored) = fold_vv_settings(&vv);
+    let obj = cfg.as_object_mut().unwrap();
+    obj.insert("editorFontSize".into(), Value::Null);            // 桌面壳⛔ 有原生编辑器字号可跟
+    obj.insert("sourceKind".into(), json!(kind));
+    obj.insert("sourcePath".into(), if kind == "project-file" { json!(rel) } else { Value::Null });
+    obj.insert("sourceError".into(), err);
+    obj.insert("ignored".into(), json!(ignored));
+    cfg
 }
 
 pub(crate) fn save_export(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
@@ -1064,7 +1175,7 @@ fn write_text_file(state: &State<AppState>, args: Value) -> Result<Value, String
 
 fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value) -> Result<Value, String> {
     match method {
-        "getConfig" => Ok(get_config()),
+        "getConfig" => Ok(get_config(&project_root(state))),
         "saveExportFile" => save_export(app, state, args),
         // Problems/Output 在桌面壳里暂无 workbench 接管：no-op。
         "publishProblems" => Ok(Value::Null),
@@ -1201,6 +1312,81 @@ mod envelope_tests {
         assert_eq!(sanitize_rel("../../etc/passwd.v", ""), "etc/passwd.v");
         assert_eq!(sanitize_rel("..\\a\\b.v", ""), "a/b.v");
         assert_eq!(sanitize_rel("/", ""), "");
+    }
+
+    /// R199／#116・两壳**同一套**折叠规则的成对判据：同一张 `shared/hostConfigFixtures.json`，
+    /// vitest 那侧喂 `shared/hostConfig.ts::foldVVSettings`，这颗喂桌面壳的 `fold_vv_settings`。
+    /// 必须同一张表的理由与 pathFixtures 同族：桌面壳的 `getConfig` 过去交回的是一颗**写死的字面量**
+    /// （⛔ 读盘），用户改的设置既⛔ 生效也⛔ 说不出来＝屏幕上那套开关是假权威。
+    #[test]
+    fn host_config_matches_shared_fixtures() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/hostConfigFixtures.json");
+        let raw = fs::read_to_string(&path).expect("读不到 shared/hostConfigFixtures.json（改路径要同步改这里）");
+        let fx: Value = serde_json::from_str(&raw).expect("hostConfigFixtures.json ⛔ 是合法 json");
+        let cases = fx["cases"].as_array().expect("cases 要是数组");
+        assert!(cases.len() >= 15, "夹具档只剩 {} 案＝尺聋", cases.len());
+        let mut pinned = 0usize;
+        for c in cases {
+            let (got, ignored) = fold_vv_settings(&c["raw"]);
+            for (key, want) in c["expect"].as_object().expect("expect 要是对象") {
+                let mut cur = &got;
+                for seg in key.split('.') { cur = &cur[seg]; }
+                if want.is_null() {
+                    assert!(cur.is_null(), "{} 应「没说」而交回了 {:?}", key, cur);
+                } else if want.is_number() {
+                    assert_eq!(cur.as_f64(), want.as_f64(), "{}", key);
+                } else {
+                    assert_eq!(cur, want, "{}", key);
+                }
+                pinned += 1;
+            }
+            assert_eq!(json!(ignored), c["ignored"], "{} 的忽略名单", c["name"].as_str().unwrap_or(""));
+        }
+        assert!(pinned >= 20, "逐案共钉住 {} 颗键＝太少，这把尺⛔ 咬得动那张表", pinned);
+    }
+
+    /// R199／#116・`getConfig` 真读盘那一格：工程里那份 `.vscode/settings.json` 写的东西要生效，
+    /// 越界的要回落并把名字交出去，拼错的键也要点名（⛔ 让用户以为改了）。
+    #[test]
+    fn get_config_reads_the_project_settings_file() {
+        let root = std::env::temp_dir().join(format!("vv-cfg-{}-{}", std::process::id(), trace_id()));
+        fs::create_dir_all(root.join(".vscode")).unwrap();
+        fs::write(
+            root.join(".vscode").join("settings.json"),
+            r#"{"verilogViz":{"compile.topModule":"top_x","sandbox.gridSize":999,"sandbox.showGrid":false,"bindings.gridSise":2}}"#,
+        ).unwrap();
+        let cfg = get_config(&root);
+        assert_eq!(cfg["compile"]["topModule"], "top_x");
+        assert_eq!(cfg["sandbox"]["showGrid"], false);
+        assert_eq!(cfg["sandbox"]["gridSize"], 16, "越上限的 999 该回落默认（旧版连这颗都不读）");
+        assert_eq!(cfg["sourceKind"], "project-file");
+        assert_eq!(cfg["sourcePath"], ".vscode/settings.json");
+        let ig = cfg["ignored"].as_array().expect("ignored 要是数组");
+        assert_eq!(ig.len(), 2, "两颗没认的都要点名：{:?}", ig);
+        assert_eq!(ig[0]["key"], "bindings.gridSise");          // 排序后 b < s
+        assert_eq!(ig[0]["why"], "unknown");
+        assert_eq!(ig[1]["key"], "sandbox.gridSize");
+        assert_eq!(ig[1]["why"], "range");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R199／#116・读不到与读不成是两张脸，都得说：缺档＝"用默认"，语法坏＝"那份文件读不成"＋原因。
+    /// ⛔ 一律静默退回默认——那等于把"你没配"与"你配了而我没读进去"糊成同一句话。
+    #[test]
+    fn get_config_says_where_its_values_came_from() {
+        let root = std::env::temp_dir().join(format!("vv-cfg2-{}-{}", std::process::id(), trace_id()));
+        fs::create_dir_all(&root).unwrap();
+        let absent = get_config(&root);
+        assert_eq!(absent["sourceKind"], "defaults", "工程里没那份文件要如实说，⛔ 装作读到");
+        assert!(absent["sourcePath"].is_null(), "缺档⛔ 报一颗路径");
+        assert_eq!(absent["sandbox"]["gridSize"], 16);
+        fs::create_dir_all(root.join(".vscode")).unwrap();
+        fs::write(root.join(".vscode").join("settings.json"), "{ \"a\": 1, // VS Code 容注释而 serde 拒\n").unwrap();
+        let broken = get_config(&root);
+        assert_eq!(broken["sourceKind"], "unreadable");
+        assert!(!broken["sourceError"].is_null(), "读不成的那句原因要交出去");
+        assert_eq!(broken["sandbox"]["gridSize"], 16, "读不成时照旧交回一份能用的默认档（⛔ 炸掉主业）");
+        let _ = fs::remove_dir_all(&root);
     }
 
     /// R192・两壳**同一条**路径纪律的成对判据：同一张 `shared/pathFixtures.json`，

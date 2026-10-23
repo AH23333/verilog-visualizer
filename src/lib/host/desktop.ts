@@ -48,6 +48,20 @@ export function bridgeReadSource(path: string): Promise<SourceBody> {
 export interface WriteReceipt { path: string, bytes: number, created: boolean, replacedBytes: number | null }
 /** `status` 回包（命名 interface——泛型⛔ 带分号，先例＝SourceBody/WriteReceipt）。 */
 export interface ShellStatus { shell: string, gatesPresent: boolean, bridgeListening: boolean, pendingApprovals: number }
+/**
+ * R199／#116：`getConfig` 回包里"这批值从哪来、哪几颗没认"那四颗（桌面首页要说这句）。
+ * 命名 interface 的理由同 `SourceBody`（泛型实参带分号会截断「前端调用表」那把尺的抽取）。
+ * `sourceKind` 四档＝`project-file`（工程那份文件）／`host-settings`（vscode 设置）／`defaults`（没那份文件）／`unreadable`（读不成）。
+ */
+export interface ConfigProvenance {
+  sourceKind?: 'project-file' | 'host-settings' | 'defaults' | 'unreadable';
+  sourcePath?: string | null;
+  sourceError?: string | null;
+  ignored?: Array<{ key: string, why: 'type' | 'range' | 'enum' | 'unknown' }>;
+}
+export function bridgeConfigProvenance(): Promise<ConfigProvenance> {
+  return rpc<ConfigProvenance>('getConfig', {});
+}
 /** 读壳的姿态（R195 第 19 颗）：角标那句的数据源。⛔ 轮询——每读进账；刷新由事件驱动。 */
 export function bridgeStatus(): Promise<ShellStatus> {
   return rpc<ShellStatus>('status', {});
