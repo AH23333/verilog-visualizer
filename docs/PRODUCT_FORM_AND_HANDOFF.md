@@ -1110,3 +1110,23 @@ R177／R178／R181／R182／R184／R180、#94、§6 真机点验 9 条全数欠�
 **读数**：全量 vitest **453/453（20 份档，+3 新格）**・`ext:check` rc=0・主 tsc 零・`pnpm build` ✓・cargo/76 批免跑（⛔ 碰 Rust、⛔ 碰 SPA 源）。两束提交。
 
 **下一刀建议顺序（更新）**：#110（R189 姿态常驻指示——数据源三颗已备齐：`isDesktopShell()`/`bridge_listening()`/`approval.pending_count()`）→ #101（R178 collectInstanceHits 预算耗尽零信号）→ 仍开的 #103/#105/#108/#92/#94；§6 第 10 条 claude 真机照挂。
+
+## 8V. R195 会话快照（#110 姿态常驻指示刀，2026-10-23 开工——**设计定稿·施工中**，本段随做随更，中断可续）
+
+**目标**＝翻 §4#15：桌面壳起手在屏幕角落说得出"我在哪颗壳、闸账在不在场"。坑表定案原文："判别能力已经有了，缺的是把话说出来的那一格"——且 R163-A/B/C 已把桌面侧闸账做"在场"，这格今天才有真话可说。
+
+**设计定稿**：
+- **第 19 颗 RPC `status`**（名册等式走全流程：dispatch 名册/case/schema＋fixture＋protocol.rs 臂＋契约行＋desktop 桥＋contractReturns CALLS 行）：回 `{shell, bridgeListening, pendingApprovals, gatesPresent}`。桌面臂现读 `mcpserver::bridge_listening()`＋`approval::pending_count()`；扩展臂现读 `mcpBridge.bridgeSnapshot().listening`（那颗的活体读数早就在册）。
+- **角标 `statusDock.ts`（新，纯 DOM）**：与 approvalClient 同族——desktop.ts 模块尾自装（import 即有角标；扩展壳⛔ 装——#15 的病在桌面侧，扩展壳 getHost 本就如实）。左下角一行小字：`桌面壳 · 闸账在场 · 桥待 agent 起` / `…桥在听（在途审批 N）`。全部句子过 `t()`＋EN 进表（R194 教训：UI 文案⛔ 旁路 t()）。
+- **刷新三触发，零新协议**：起手读一次＋收 `push op=approval`（卡上/下＝pending 变）＋收 `push op=agent type=done`（agentRun 过＝桥起了）。⛔ 轮询——status 走 executeTool 每读必进账，定时轮询＝账本灌水（§9.5 铁律的自家防线）。
+- **i18n 完备尺覆盖**：t() 字面量自动进扫描；status 的 registry 元数据（title/schema desc）补 EN 键。
+
+**落点清单**：
+1. ☐ Rust：protocol.rs status 臂（拆纯函数 status_json(bridge,pending)->Value 可测）＋cargo 一臂。
+2. ☐ TS 名册：dispatch 四处＋fixture 19＋契约行＋desktop 桥＋contractReturns CALLS。
+3. ☐ statusDock.ts＋desktop.ts 自装＋i18n EN 键。
+4. ☐ 证人：extensionHost status 真打格；_dochost status 臂（假宿主形制）；新活验档 r195-status-dock（角标在场＋文案含壳身份＋approval 事件后刷新）；截图两态。
+5. ☐ 全量验证（动 SPA 源＝**76 批必跑**）＋落账（#15 翻牌）＋两束提交。
+
+**基线读数**（开工前）：HEAD 9bc6c8e・vitest 453/453・cargo 37/37・ext:check/主 tsc/build 全绿（R194 收官态）。
+
