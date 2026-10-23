@@ -1132,3 +1132,28 @@ R177／R178／R181／R182／R184／R180、#94、§6 真机点验 9 条全数欠�
 
 **收官读数**（全部改动含空格修之后）：全量 vitest **454/454（20 份档，+status 真打格+r195 两新格）**・`cargo test` **38/38**・`ext:check` rc=0・主 tsc 零・`pnpm build` ✓・**Playwright 终批 77 格＝77 GREEN＋0 RED＋0 ENVRED**（三零）（首批 77 格三零后动了 src 一行空格→按 R193 纪律重跑终批取此数）・r195 活验档批内 5/5＋单复跑 5/5・角标两态截图（.tmpbuild/shot-status-idle/live.png：`桌面壳 · 闸账在场 · 桥待 agent 起` / `…桥在听 · 在途审批 1`）。
 
+## 8W. R196 会话快照（#101 预算耗尽信号刀，2026-10-23・额度受限模式——**每步落袋，中断即续**）
+
+**目标**（R178 账原文）：`collectInstanceHits` 的 300 节点预算耗尽零信号——最重的一档在**写面**：「写全绑定」只写了一半而回包不说。
+
+**现场已核**：
+- `sandboxFiles.ts:534` djs 支 `while (queue.length && (budget--) > 0)`——耗尽＝队列剩余**静默丢弃**；verilog 支吃 closure 有限集不耗预算。返回 `BindingHit[]` 无截断信号。
+- 消费面：toolsDomain :166/:512（auditBindings 读面）、:528（**completeBindings 写面**＝最重档）、:595（doctor）、sandboxFiles:213、extensionHost:2065 测试。
+- 桌面侧 `complete_bindings` 走 doc 通道（画布内核），本刀⛔ 碰；账若另有桌面镜像债另登。
+
+**设计（最小面）**：
+- `collectInstanceHits` 保持返回 `BindingHit[]`（老消费者零改动）；**新增导出** `collectInstanceHitsFull(ctx, docRel, opts): Promise<{ hits; truncated: number }>`（truncated＝扫完时队列剩余颗数；原函数变薄壳）。
+- **写面** bindings.complete 回包 `{doc, scanned, written}` 加 `truncated`（>0 时话要说：只写了一半）；**读面** compile.auditBindings 回包加 `truncated`。契约 returns 两颗同步＋description 补一句（rpc 面合法读者）。
+- i18n：description 改动键同步（完备尺自动抓）。
+- 证人：extensionHost 造 >300 宿主文档的 djs 树（内存假盘），打 auditBindings→truncated>0 且 hits≤300；completeBindings→回包 truncated 在场＋写面不说谎。
+
+**落点与状态**（每完成一步就更新＋提交）：
+1. ☐ sandboxFiles.ts：拆 Full＋truncated。
+2. ☐ toolsDomain：:528 写面与 :166/:512 读面改吃 Full；契约 returns/description 两行。
+3. ☐ i18n EN 同步＋extensionHost 新格（>300 截断真打）。
+4. ☐ 验证：ext:check＋全量 vitest＋主 tsc（⛔ 碰 SPA/Rust＝免 build/免跑批）；落账 #101 翻牌＋CHANGELOG；两束提交。
+
+**中断续法**：看本清单 ☑/☐ ＋ `git log --oneline -3`——从第一个 ☐ 开工；已 ☑ 未提交的针用 git diff 现场核对（盘上实况⛔ 信本文）。
+
+**基线**：HEAD 9081051・vitest 454/454・cargo 38/38・终批 77 格三零（R195 收官态）。
+
