@@ -671,5 +671,32 @@ i18n 完备尺管"键在不在"，⛔ 管"这句有没有跟着改"——交接�
   **M44**（**契约那侧先动**）——三臂都期望 `authrust` 与 `mirror` **一起红**＝两把尺都在岗。
 - ⚠ 顺手照出来、本批⛔ 动的那半：`returns` 仍⛔ 纳进对账（四颗分岔）＋`sys.listTools` **同名两义**（全册 53 颗 vs 桌面 8 颗）＝登记 §4#37／任务 #113。
 
+### ⑤-补25 R198：把 `returns` 纳进那两把尺——三颗串在说实现没做的事，顺带抓到一颗吞实参（41/0・456 全绿・77 格三零・台架 49 臂）
+
+第⑤层这一刀问的不是"档位抄没抄对"，而是**"回值形状那句话有没有第二本书"**。R197 收的是 `perm`／`sideEffects`／`requiresApproval`
+三颗；`returns` 当时故意留下（＝上面那颗 ⚠）。现在它进账了，而进来之后照出的东西比预期重：**`returns` 从来没有跨壳对账**——
+cargo 那一格只验"键在场＋非空"，`contractReturns` ③ 只在扩展壳真打回包，于是桌面注册表里那句形状话⛔ 有任何东西比过。
+
+- **三颗串在说实现没做过的事**：`host.copyToSandbox`／`host.importLegacyData` 桌面声明带一颗 `skipped:number`，实现体交回的是**裸数组**
+  （那颗悬空计数只 `eprintln`）；`bindings.get` 桌面写 `bindings:object` 把契约的"名字→文件"抹平。三颗都按契约改回同串。
+- **最重的一颗是吞实参**：`sys.readAudit` 桌面那颗**整个没读 `date`**——传 `2020-01-02` 拿到**今天**的账，回包还写 `ok:true`。
+  ＝与 §4#37／#105"报成功而做的不是那颗"同族，只是这次吞的是一颗**具名实参**；那颗串还直拼文件名（自由文本＝可拿 `exists` 探工程树内
+  任意 `.jsonl` 的在场性），现在形状不合当场 `BAD_ARGS`、帽从 500 收到与契约同书的 200、回包五颗 `{exists,date,total,lines,file}`。
+- **比法⛔ 新造口径**：复用契约自己的分支语法（`shared/returnsShape.ts`：串里两侧带空格的竖线＝互斥下落），两壳各交一支即为对齐；
+  豁免名单只剩一颗（`host.saveExportFile` 的取消那支＝桌面不弹框），且名单每颗**反向查"现在确实还分岔"**——`sys.listTools` 这一颗本批就这样销了账。
+- **`sys.listTools` 学会说清自己交了什么**：两壳都加 `total`＋`scope`（`"contract"`／`"desktop-registry"`）。旧形状＝同一颗 id 回答两个问题，
+  而外部 MCP client 吃同一份 `mcp-server.cjs`，数到 8 就写"这工程只有 8 颗工具"＝R172 那族"帽咬了而那句不上屏"的 API 版。
+- **一条真通道证据**（R163-B 那句的射程修正）：新增 cargo 臂 `node_byte_stream_client_can_roundtrip_the_real_pipe`——旧腿是 Rust 客户端连 Rust
+  服务端，而消费方是 Node 的**字节流**（当年就卡在 `PIPE_READMODE_MESSAGE` 对 Node 当场 error 87）。同语言往返⛔ 证得"另一语言那台连得上"。
+  现在拿真 node 连真管发真协议，**首跑即绿**＝实测，⛔ 推断。
+- **台架**：尺由 17 把增到 **19 把**（`pipenode`＋`rauth`，数由仪器自报 `judges=19`），四臂 **M45**（服务端 pipe 模式改回 MESSAGE⇒只 `pipenode` 红）・
+  **M46**（桌面把 `returns` 写回更糊那格⇒`authrust`+`mirror` 一起红）・**M47**（契约少声明一颗 `file`⇒三把红含 `returns`）・**M48**（`readAudit`
+  又吞掉 `date`⇒只 `rauth` 红）。`arms=49 BAD=0`，跑毕 `git diff --numstat` 与跑前逐行相等＝盘上⛔ 留变异体。
+- **收官读数**：`cargo test --offline` **41/0**・`pnpm ext:check` rc=0・`pnpm test` **456/456（20 份档）**・`node tests/run-all.cjs` **77 格 GREEN 77／RED 0／
+  ENVRED 0／NOVERDICT 0**・行尾三族尺：七颗改动文件 HEAD↔WORK 全为纯 LF（CRLF=0／CR=0 未动）。
+- ⚠ **环境红那颗判法照旧**：起手一轮 r95／r113／r117 三格红，**逐颗单跑 10／8／8 全绿**⇒判"机器撑不住"，⛔ 动闸、⛔ 把红记进产品账。
+- ⚠ **本批新长的一颗形状**（名册 715 同族）：往 §4 表追加处置时在单元格里写了裸竖线，markdown 照竖线切列，那一行从 4 列变 7 列＝读者看到
+  一张错位的表。当场补了一把尺（`.tmpbuild/r198-colcheck.cjs`：数未转义竖线切出的列数，⛔ 4 就红）。**自己往表里写字，必先过列数尺。**
+
 
 

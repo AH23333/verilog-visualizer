@@ -1,6 +1,13 @@
 # Tauri 移植方案（最小改动 · 双壳共享 dist · 接入 Agent 对话窗）
 
-> 状态：方案文档（待评审）。已与用户确认两点：① 宿主接入用 **Webview API 垫片（改动最小）**；② 先写本文档再落地代码。
+> 状态：**方案已落地，且射程已被后续三十多轮超出**（2026-10-23 现读更正）。今天的事实与待决策准绳＝[`PRODUCT_FORM_AND_HANDOFF.md`](PRODUCT_FORM_AND_HANDOFF.md)，本文只当"当年为什么这么选"的档案留着，⛔ 再当路线图读。已与用户确认两点：① 宿主接入用 **Webview API 垫片（改动最小）**；② 先写本文档再落地代码。
+>
+> ⚠ **本文有四处与今天的产品不符**（每条都逐颗读过源码；要动这条线先读这四行）：
+>
+> 1. §5.2「用户首次使用在设置里选后端 + 填 Key / 本地端点」**从未实现**：`src/lib/host/agentHost.ts:88` 那颗 `configure()` 在 `src/` 里的调用点＝**0**，对话面板 `src/canvas/ChatPanel.tsx:31-46` 只发 `run`。⇒ 人改不了后端，只有 agent 自己（MCP 调 `host.agentConfig`）或测试能改。登记＝任务 #115。
+> 2. §5.2「默认推荐 **Aider**」与实现相反：两壳默认都是 **mock**（`extension/src/dispatch.ts:478` 的 `String(args.backend || 'mock')`・`src-tauri/src/agent.rs:154` 的 `AgentBackend::Mock`），后端也⛔ 双档而是**三档**（mock／aider／claude）。
+> 3. §5 起手那句「**不自写 agent 循环，不依赖 MCP**」已被推翻：claude 正是带着指向自家 `mcp/mcp-server.cjs` 的 `--mcp-config … --strict-mcp-config` 起的（`extension/src/agentRuntime.ts:83`・`src-tauri/src/agent.rs:146`）。**闸与账全靠这一颗依赖**（R163 整批的设计前提），摘掉它 agent 就面对裸工具面；本文其余"不依赖 MCP"的推理⛔ 成立。
+> 4. §0 决定「垫片下 `host.ts` 的 `HostId` 仍是 `'vscode' | 'browser'`」是**今天还在付的那笔债**：桌面壳被读成 'vscode' 档（垫片是故意的，`src/lib/host/desktop.ts:74` 自陈），于是凡"VS Code 才有那张脸"的能力都查不出来了——`publishProblems`／`appendOutput`／`jumpToSource` 在 Rust 侧回 `Ok(Value::Null)`（`src-tauri/src/protocol.rs:1070-1093`）而调用方⛔ 知道宿主没接住；`src/canvas/CanvasApp.tsx:47` 的解构里连 `problems`/`yosysLog` 都不取，所以独立桌面上编译失败时屏幕上⛔ 一句错误正文。登记＝任务 #105。要补的是**能力声明**那颗（宿主说自己接不接得住），⛔ 往 `HostId` 里加第三个字面量当分支。
 > 目标：让现有 Web SPA 同时跑在 **Tauri 桌面壳** 与 **VS Code 扩展壳** 中，共用同一份 `dist/`；并接入一套 Agent 对话窗。`.vsix` 打包路径保持不变。
 > **Agent 方案修订（2026-10-20）**：放弃"webview 内自写 agent 循环"，改为**宿主后端嵌入现成 coding agent 子进程、可插拔双后端**。
 

@@ -7,6 +7,44 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 
 ---
+## [未发布 Unreleased] — R198（#113 结案刀）：`returns` 进两壳对账——三颗串在说实现没做的事，而 `sys.readAudit` 连 `date` 都吞了（2026-10-23）
+
+> 入口＝R197 那颗探针的余货：#36 把授权档位收回契约一处之后，同一支探针还报着四颗 `returns` 分岔。
+> 查下去发现的不是四颗串，是**"串写错了没人知道"**——`returns` 从来没有跨壳对账（cargo 那格只验"键在场＋非空"，
+> `contractReturns` ③ 只在扩展壳真打回包）。
+
+### Fixed
+- **两颗串在说一件实现从没做过的事**：`host.copyToSandbox`／`host.importLegacyData` 桌面声明 `written:string[], skipped:number`，
+  实现体（`protocol.rs` 那两颗）交回的是**裸数组**，那颗 `skipped` 从未存在（悬空计数只 `eprintln`）⇒ 改成与契约同串 `string[]`。
+- **一颗把形状说糊**：`bindings.get` 桌面写 `bindings:object` 而契约是 `Record<string,string>`＝"名字→文件"这件事被抹平 ⇒ 改回契约那支。
+- **`sys.readAudit` 吞实参**：桌面那颗**整个没读 `date`**——agent 传 `2020-01-02` 拿到**今天**的账，回包还写 `ok:true`
+  （＝与 §4#37／#105"报成功而做的不是那颗"同一族，只是这次吞的是一颗具名实参）。顺带它的帽是 500 而契约与扩展壳都写 200＝一句两本书。
+  现在：认 `date`（含 8 位纯数字归一，形状不合当场 `BAD_ARGS`——那颗串直拼文件名，自由文本＝可拿 `exists` 探工程树内任意 `.jsonl` 的在场性）、
+  帽收 200、回包 `{exists,date,total,lines,file}` 五颗（`total`＝整档行数＝⛔ 把"送来的尾 N 行"读成"这天只有 N 笔"）；扩展壳那颗补上 `file`，契约同步。
+
+### Added
+- **`returns` 进那两把对账尺**（cargo `registry_authorization_matches_the_contract` ＋ vitest `tauriMirror` ①-e），
+  比法**复用契约自己的分支语法**（`shared/returnsShape.ts`：串里两侧带空格的竖线＝互斥下落）⇒ 两壳各交一支即为对齐，
+  ⛔ 新造"允许不同"的口径、也⛔ 把分岔塞进豁免名单。名单只剩一颗（`host.saveExportFile` 的 `false` 那支＝对话框取消，桌面壳不弹框），
+  且名单每颗**反向查"现在确实还分岔"**——`sys.listTools` 这一颗本批就这样销了账。
+- **`sys.listTools` 学会说清自己交了什么**：两壳都加 `total`＋`scope`（`"contract"`／`"desktop-registry"`）。
+  旧形状＝同一颗 id 在两壳回答两个问题（全册 53 颗 vs 本壳 8 颗），而外部 MCP client 吃的是同一份 `mcp-server.cjs`——
+  数到 8 就写"这工程只有 8 颗工具"＝R172"帽咬了而那句不上屏"那一族的 API 版（§4#27 同族）。
+- **一条真通道证据**：cargo `node_byte_stream_client_can_roundtrip_the_real_pipe`——旧腿是 Rust 客户端连 Rust 服务端，
+  而消费方是 Node 的**字节流**（当年就卡在这：`PIPE_READMODE_MESSAGE` 对 Node 客户端当场 error 87）。**首跑即绿**＝实测，⛔ 推断。
+
+### 读数
+`cargo test --offline` **41 passed / 0 failed**（+2 格）・`pnpm ext:check` rc=0・`pnpm test` **456 passed (456)／20 份档**（`api:doc` 漂移格这次没红＝生成物已随批重生）・
+`node tests/run-all.cjs` **77 格全绿：GREEN 77／RED 0／ENVRED 0／NOVERDICT 0・`RUNALL rc=0`**（起手那一轮 r95／r113／r117 三颗红，逐颗单跑 10/8/8 全绿＝判环境红，⛔ 改闸）・
+台架 `python -u .tmpbuild/r171-bench.py` **arms=49 BAD=0・judges=19**（数由仪器自己打印）：新四臂 M45→`pipenode`・M46→`authrust`+`mirror`・M47→`authrust`+`mirror`+`returns`・M48→`rauth` 各红在该红的那一维；台架跑毕 `git diff --numstat` 与跑前逐行相等＝盘上⛔ 留变异体。
+行尾三族尺：七颗改动文件 HEAD↔WORK 全为纯 LF（CRLF=0／CR=0 未动），⛔ 拿 `git diff` 当行尾尺。
+
+### ⚠ 本批自己撞的一颗新形状（记进名册）
+往 §4 表追加处置时我在单元格里写了**裸竖线**（`` `string|false` ``、`` ` | ` ``）——markdown 表格照竖线切列，那一行从 4 列变 7 列＝读者看到一张错位的表。
+当场补了一把尺（`.tmpbuild/r198-colcheck.cjs`：数未转义竖线切出的列数，≠4 就红）抓到并全部改掉。
+⇒ 与 R174 那颗同一族：**自己往表里写字，必先过列数尺**（"以为写完了"⛔ 等于"表格还是表格"）。
+
+---
 ## [未发布 Unreleased] — R197（#78 的下游刀）：「要不要人点头」这颗决定原本有三份真源，其中一份在桌面壳是 fail-open（2026-10-23）
 
 > 目标那句"继续深度检查 API 层"打到这一颗：R163-A/B/C 把桌面桥接通之后，桌面上多了一张 `DESKTOP_TOOLS` 注册表，
