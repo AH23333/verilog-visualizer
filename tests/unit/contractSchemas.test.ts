@@ -213,3 +213,16 @@ describe('⑤ 说明书⛔ 是第二份真相（R176②）：`docs/CONFIG_PROTOC
     expect(listed, `文档写的是 {${m?.[1]}}`).toEqual(realPrefixes);
   });
 });
+
+describe('⑤ 契约 description 只准 rpc 面持有（R194/#102：description 的家＝registry，契约留散文＝第二颗家）', () => {
+  it('带 description 的每颗工具 surfaces 必含 rpc（双向红名：非 rpc 带描述＝有人会在弹窗/账面外读到第二句）', () => {
+    const offenders = Object.entries(api.tools as Record<string, { description?: string, surfaces?: string[] }>)
+      .filter(([, tv]) => tv.description && !(tv.surfaces || []).includes('rpc'))
+      .map(([id]) => id);
+    expect(offenders, `这些非 rpc 工具在契约里私藏 description（家=registry，去 def.description 改）：\n${offenders.join('\n')}`).toEqual([]);
+  });
+  it('rpc 面读者 dispatch 的读法在场（契约 desc 唯一的读者＝host 名册那一处兜底）', () => {
+    const host = read('extension/src/dispatch.ts');
+    expect(host, 'dispatch 契约读点失踪（那契约 desc 无人读＝这些字符串该整批摘掉）').toContain('?.description || meta.title');
+  });
+});

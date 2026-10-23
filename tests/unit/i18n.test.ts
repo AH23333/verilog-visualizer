@@ -175,6 +175,19 @@ describe('i18n 完备性闸：源码 t(…) 字面量 ↔ 英文表双向对齐'
     const orphans = Object.keys(EXT_EN).filter((k) => !usedLit.has(k) && !meta.has(k));
     expect(orphans, `英文表孤儿键：\n${orphans.join('\n')}`).toEqual([]);
   });
+  it('R194 弹窗防复活：toolRegistry 的审批句走 t()（#102 旧病灶＝整条模板硬中文，英文宿主在放行/拒绝格读中文）', () => {
+    const src = readFileSync(join(REPO, 'extension/src/toolRegistry.ts'), 'utf8');
+    const i = src.indexOf('requiresApproval && !isOwnUi');
+    expect(i, '审批块锚失踪＝本尺的锚要跟着改（审批搬哪去了？）').toBeGreaterThan(0);
+    // 钮字 t('允许') 在 showWarningMessage 之前定义——窗从审批块起，⛔ 只框调用后 500 字符
+    const seg = src.slice(i, i + 900);
+    expect(seg, '弹窗句没走 t()（硬中文复活）').toContain("t('API 工具");
+    expect(seg, '钮字没走 t()（英文宿主读到中文「允许」）').toContain('t(\'允许\')');
+    // 骨架句与其 EN 项都在表（补键断链＝en 宿主读原文中文）
+    const en = readFileSync(join(REPO, 'extension/src/i18n.en.ts'), 'utf8');
+    expect(en, '弹窗骨架句缺 EN 项').toContain('API 工具「{id}」要求确认后执行（调用方 {subject}）。{line}{desc}');
+    expect(en, '「允许」钮缺 EN 项').toContain("'允许': 'Allow'");
+  });
   it('英文面无 CJK（翻译表里漏翻的半成品当场红；反引号字面量段豁免——代码/名字原文如 `x 副本 (n)`）', () => {
     const stripCode = (s: string) => s.replace(/`[^`]*`/g, '');
     const webBad = Object.entries(WEB_EN).filter(([, v]) => CJK.test(stripCode(v))).map(([k]) => k);

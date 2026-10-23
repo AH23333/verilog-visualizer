@@ -218,6 +218,8 @@ export const EN: Record<string, string> = {
   '编译图→沙盒 .djs 落盘（子部件逐条显式绑定，M5）': 'Compile graph to sandbox .djs on disk (each sub-part bound explicitly, M5)',
   'localStorage 旧档一次性搬运（幂等由文件不覆盖保证）': 'One-time migration of legacy localStorage entries (idempotent because existing files are never overwritten)',
   'L4 桌面壳文件桥：列工程 .djs 文档（home 卡片数据源）。回包三颗＝{docs,total,truncated}：total 是帽前那颗数，truncated 说帽有没有咬下去（首页那句「共几份／只列出几份」只读这两颗，⛔ 由卡片数自己算）。清单规则两壳同一颗主人 shared/projectScan：跳 node_modules/dist/target/点开头目录，深度 9，UTF-8 字节序，列表截 200，只看第一颗工作区根': 'L4 desktop file bridge: list project .djs documents (the home card data source). The reply carries three things: {docs,total,truncated} — total is the count before the cap and truncated says whether the cap bit; the home line "how many in total / how many listed" reads those two keys and never counts its own cards. The listing rule has one owner for both shells in shared/projectScan — skips node_modules/dist/target/dot-directories, depth 9, UTF-8 byte order, list capped at 200, and only the first workspace folder is scanned',
+  'API 工具「{id}」要求确认后执行（调用方 {subject}）。{line}{desc}': 'API tool "{id}" requires your approval before it runs (caller: {subject}). {line}{desc}',
+  '允许': 'Allow',
   '写正文（桌面桥）': 'Write a text body (desktop bridge)',
   '审批回执（桌面浮卡）': 'Approval receipt (desktop card)',
   '浮卡事件里那颗 approvalId（＝账上 traceId 同串）': 'The approvalId from the card event (same string as the ledger traceId)',

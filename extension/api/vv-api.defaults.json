@@ -158,8 +158,7 @@
       ],
       "ref": "verilogViz.renameFile",
       "returns": "ok:true, uri:string",
-      "since": "0.2.0",
-      "description": "重命名文件/目录；绑定随迁（G1）；输入消毒"
+      "since": "0.2.0"
     },
     "fs.move": {
       "perm": "file-write",
@@ -170,8 +169,7 @@
       ],
       "ref": "verilogViz.moveTo",
       "returns": "uri:string",
-      "since": "0.2.0",
-      "description": "移动文件/目录；(n) 去重、自环拒、绑定随迁"
+      "since": "0.2.0"
     },
     "fs.delete": {
       "perm": "file-write",
@@ -183,8 +181,7 @@
       "ref": "verilogViz.deleteFile",
       "returns": "ok:true",
       "requiresApproval": true,
-      "since": "0.2.0",
-      "description": "删除（回收站）；绑定/电路名单随清；非交互调用方须 HITL"
+      "since": "0.2.0"
     },
     "fs.duplicateFile": {
       "perm": "file-write",
@@ -195,8 +192,7 @@
       ],
       "ref": "verilogViz.duplicateFile",
       "returns": "ok:true, uri:string",
-      "since": "0.2.0",
-      "description": "(n) 副本；角色不随"
+      "since": "0.2.0"
     },
     "fs.duplicateFolder": {
       "perm": "file-write",
@@ -207,8 +203,7 @@
       ],
       "ref": "verilogViz.duplicateFolder",
       "returns": "ok:true, uri:string",
-      "since": "0.2.0",
-      "description": "递归复制 x→x 副本 (n)；含 .djs 自动配表"
+      "since": "0.2.0"
     },
     "fs.import": {
       "perm": "file-write",
@@ -219,8 +214,7 @@
       ],
       "ref": "verilogViz.importFiles",
       "returns": "written:string[], skipped:number",
-      "since": "0.2.0",
-      "description": "外部文件复制进目标目录：域过滤+(n)+落表；对话框在调用方"
+      "since": "0.2.0"
     },
     "fs.copyPath": {
       "perm": "read",
@@ -231,8 +225,7 @@
       "ref": "verilogViz.copyPath",
       "returns": "path:string",
       "idempotent": true,
-      "since": "0.2.0",
-      "description": "绝对路径进剪贴板"
+      "since": "0.2.0"
     },
     "fs.revealInOS": {
       "perm": "read",
@@ -243,8 +236,7 @@
       "ref": "verilogViz.revealInOS",
       "returns": "ok:true",
       "idempotent": true,
-      "since": "0.2.0",
-      "description": "工作台 revealFileInOS 定位"
+      "since": "0.2.0"
     },
     "fs.createFile": {
       "perm": "file-write",
@@ -255,8 +247,7 @@
       ],
       "ref": "verilogViz.newVerilogFile",
       "returns": "uri:string",
-      "since": "0.2.0",
-      "description": "新建 .v（模板）或 .djs（空画布+落表）；消毒+(n)；编辑器打开归调用方"
+      "since": "0.2.0"
     },
     "fs.createFolder": {
       "perm": "file-write",
@@ -267,8 +258,7 @@
       ],
       "ref": "verilogViz.newSandboxFolder",
       "returns": "uri:string",
-      "since": "0.2.0",
-      "description": "段级消毒+递归建目录"
+      "since": "0.2.0"
     },
     "fs.writeTextFile": {
       "perm": "file-write",
@@ -292,8 +282,7 @@
       "ref": "bindings.get",
       "returns": "bindings:Record<string,string>",
       "idempotent": true,
-      "since": "0.2.0",
-      "description": "链合并生效绑定（带 doc）或根表原文"
+      "since": "0.2.0"
     },
     "bindings.set": {
       "perm": "config-write",
@@ -304,8 +293,7 @@
       ],
       "ref": "bindings.set",
       "returns": "ok:true, dir:string, file:string",
-      "since": "0.2.0",
-      "description": "直写目录层表一条绑定（part=null=删）"
+      "since": "0.2.0"
     },
     "bindings.audit": {
       "perm": "read",
@@ -317,8 +305,7 @@
       "ref": "bindings.audit",
       "returns": "hits:{ctx:string,name:string,file:string}[]",
       "idempotent": true,
-      "since": "0.2.0",
-      "description": "枚举未录入、靠同名兜底的实例"
+      "since": "0.2.0"
     },
     "bindings.complete": {
       "perm": "config-write",
@@ -329,8 +316,7 @@
       ],
       "ref": "bindings.complete",
       "returns": "written:string[], hits:number",
-      "since": "0.2.0",
-      "description": "audit+写全（v0.4：一律前缀键）；已录入不覆"
+      "since": "0.2.0"
     },
     "bindings.materialize": {
       "perm": "config-write",
@@ -341,8 +327,7 @@
       ],
       "ref": "bindings.materialize",
       "returns": "done:string[]",
-      "since": "0.2.0",
-      "description": "固化自动同名命中且未录入的解析"
+      "since": "0.2.0"
     },
     "bindings.explain": {
       "perm": "read",
@@ -354,8 +339,7 @@
       "ref": "bindings.explain",
       "returns": "doc:string, instance:string, verdict:'resolved'|'DOC_UNREADABLE'|'NO_SUCH_INSTANCE'|'BINDING_MISSING'|'BINDING_UNRESOLVED_RECORD'|'UNRESOLVED_REF'|'SCHEMA_INVALID', +hint:string, +instances:string[], +defines:string[], +hit:{layer:string,key:string,keyKind:'prefix'|'bare',raw:string,folded:string}, +tried:{layer:string,key:string,keyKind:string,hit:boolean,foldedKey?:string}[], +via:'recorded', +file:string, +cells:number, +role:'circuit'|'part', +warn:string",
       "idempotent": true,
-      "since": "0.4.0",
-      "description": "L4 单实例解析轨迹（逐层试键+终点检查+verdict+hint）"
+      "since": "0.4.0"
     },
     "circuits.list": {
       "perm": "read",
@@ -367,8 +351,7 @@
       "ref": "circuits.list",
       "returns": "circuits:string[]",
       "idempotent": true,
-      "since": "0.2.0",
-      "description": "根表 circuits 显式名单"
+      "since": "0.2.0"
     },
     "circuits.toggle": {
       "perm": "config-write",
@@ -379,8 +362,7 @@
       ],
       "ref": "verilogViz.togglePartRole",
       "returns": "isCircuit:boolean",
-      "since": "0.2.0",
-      "description": "翻转部件/电路角色（显式取消语义）"
+      "since": "0.2.0"
     },
     "res.readProjectFile": {
       "perm": "read",
@@ -392,8 +374,7 @@
       "ref": "res.readProjectFile",
       "returns": "path:string, size:number, content:string",
       "idempotent": true,
-      "since": "0.2.0",
-      "description": "读工程根文本文件（穿越拒+2MB 帽）"
+      "since": "0.2.0"
     },
     "res.listProject": {
       "perm": "read",
@@ -405,8 +386,7 @@
       "ref": "res.listProject",
       "returns": "files:{name:string,kb:number}[], folders:string[]",
       "idempotent": true,
-      "since": "0.2.0",
-      "description": "编译域工程树"
+      "since": "0.2.0"
     },
     "res.listSandbox": {
       "perm": "read",
@@ -418,8 +398,7 @@
       "ref": "res.listSandbox",
       "returns": "files:{name:string,kb:number}[], folders:string[]",
       "idempotent": true,
-      "since": "0.2.0",
-      "description": "沙盒域工程树"
+      "since": "0.2.0"
     },
     "res.readBindingTables": {
       "perm": "read",
@@ -431,8 +410,7 @@
       "ref": "res.readBindingTables",
       "returns": "chain:{dir:string,path:string,exists:boolean,circuits?:string[],bindings?:Record<string,unknown>,extraKeys?:string[]}[], truncated:boolean",
       "idempotent": true,
-      "since": "0.4.0",
-      "description": "L3 链上逐层 .verilogviz.json 原文（含协议外键/truncated 帽）"
+      "since": "0.4.0"
     },
     "res.parseFile": {
       "perm": "read",
@@ -444,8 +422,7 @@
       "ref": "res.parseFile",
       "returns": "path:string, kind:'verilog', bytes:number, parsers:{main:{modules:{name:string,ports:{name:string,direction:string,width:number,isSigned:boolean}[],instances:{name:string,module:string,line:number,connections:{port:string,expr:string}[]}[]}[],lite:{modules:string[],instances:string[],instancesWithLines:{name:string,line:number}[]}}}, divergence:{modules:{onlyMain:string[],onlyLite:string[]},instances:{onlyMain:string[],onlyLite:string[]},mainSelfDiff:string[]}, primitivesIgnored:{onlyInstancesTable:string[],onlyInstantiationsTable:string[],liteVsMainInstances:{onlyLite:string[],onlyMain:string[]},note:string}, +truncated:true, +capBytes:number | path:string, kind:'djs', bytes:number, parseError:string|null, cells:number, subcircuits:string[], inputs:string[], outputs:string[], +truncated:true, +capBytes:number | path:string, verdict:'NOT_FOUND'|'BAD_EXT', hint:string",
       "idempotent": true,
-      "since": "0.4.0",
-      "description": "L4 解析器原样双栏（main/lite 并呈+差集+分岔表，帽 256KB）"
+      "since": "0.4.0"
     },
     "project.doctor": {
       "perm": "read",
@@ -457,8 +434,7 @@
       "ref": "project.doctor",
       "returns": "files:{scanned:number,parseErrors:{path:string,msg:string,line:number|null}[]}, bindings:{hosts:{doc:string,missing:string[],unresolved:{key:string,value:string,why:string}[]}[],truncated:boolean}, tables:{malformed:{path:string,why:string}[]}, closure:{entry:string|null,ok:boolean,bindingErrors:string[]}|null, probe:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}|null, verdicts:{id:string,sev:'error'|'warn'|'info',what:string,where:string,nextTool:string,nextArgs:string}[], infoSuppressed:number, total:number, +truncated:true, +note:string",
       "idempotent": true,
-      "since": "0.4.0",
-      "description": "L5 工程语义体检聚合（内核搬运 verdicts；info 默认关 deep 开；probe 预演）"
+      "since": "0.4.0"
     },
     "compile.hierarchy": {
       "perm": "read",
@@ -470,8 +446,7 @@
       "ref": "compile.hierarchy",
       "returns": "entry:string, root:string, depthCap:number, total:number, truncated:boolean, nodes:{chain:string,instance:string,module:string,defFile:string|null,line:number|null,depth:number}[], +note:string | entry:string, verdict:'BAD_EXT'|'NOT_FOUND', hint:string",
       "idempotent": true,
-      "since": "0.4.0",
-      "description": "L4 实例层次树（树主人 BFS 平表，depth 帽 4，与 HierarchyTree 同尺）"
+      "since": "0.4.0"
     },
     "compile.closure": {
       "perm": "read",
@@ -483,8 +458,7 @@
       "ref": "compile.closure",
       "returns": "topModule:string, files:string[], bindingErrors:string[]",
       "idempotent": true,
-      "since": "0.2.0",
-      "description": ".v 依赖闭包（拓扑文件名单+顶层模块）"
+      "since": "0.2.0"
     },
     "sys.ping": {
       "perm": "read",
@@ -497,8 +471,7 @@
       "ref": "sys.ping",
       "returns": "alive:true, activation:{done:boolean,failedAfter:string|null,checkpoints:{stage:string,atMs:number,err?:string}[],uptimeMs:number}, bridge:{listening:boolean,pipe:string|null,conns:number,skipped:string|null}",
       "idempotent": true,
-      "since": "0.4.0",
-      "description": "L0 活体探针：alive/激活检查点/桥态/uptime（半活假象终结者）"
+      "since": "0.4.0"
     },
     "sys.ctxSnapshot": {
       "perm": "read",
@@ -511,8 +484,7 @@
       "ref": "sys.ctxSnapshot",
       "returns": "activeEditor:{path:string|null,languageId:string}|null, lastTextUri:string|null, activeSandboxDoc:{name:string,role:'circuit'|'part'}|null, compilePanel:{open:boolean,lastJob:{entry:string,files:number,refs:number}|null}, openDocs:{name:string,dirty:boolean}[], visibleTabs:{label:string,kind:string,active:boolean}[]",
       "idempotent": true,
-      "since": "0.4.0",
-      "description": "L2 宿主隐式态如实快照（编辑器/粘滞/Panel/活画布/页签）"
+      "since": "0.4.0"
     },
     "sys.listTools": {
       "perm": "read",
@@ -525,8 +497,7 @@
       "ref": "sys.listTools",
       "returns": "apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,ref?:string,since?:string,returns?:string}[]",
       "idempotent": true,
-      "since": "0.2.0",
-      "description": "discoverTools：权威工具清单+schema"
+      "since": "0.2.0"
     },
     "sys.getStatus": {
       "perm": "read",
@@ -539,8 +510,7 @@
       "ref": "sys.getStatus",
       "returns": "apiVersion:string, surfacesGlobal:Record<string,boolean>, contractTools:number, registeredTools:number, projectRoot:string, activation:object, bridge:object, openDocs:{name:string,dirty:boolean}[], lastCompile:{entry:string,files:number,refs:number}|null",
       "idempotent": true,
-      "since": "0.2.0",
-      "description": "契约版本/调用面/工具账规模/工程根"
+      "since": "0.2.0"
     },
     "sys.readAudit": {
       "perm": "read",
@@ -553,8 +523,7 @@
       "ref": "sys.readAudit",
       "returns": "exists:boolean, date:string, total:number, lines:object[]",
       "idempotent": true,
-      "since": "0.2.0",
-      "description": "readLogs：审计 jsonl 最近 N 行"
+      "since": "0.2.0"
     },
     "sys.describeTool": {
       "perm": "read",
@@ -567,8 +536,7 @@
       "ref": "sys.describeTool",
       "returns": "tool:string, ref:string, asked:{surface:string,subject:string,askedSurface:string,surfaceFallback:boolean}, caller:{subject:string,surface:string,interactive:boolean}, card:{id:string,title:string,description:string,schema:object}|null, contract:{perm:string,sideEffects:string,surfaces:string[],ref:string,requiresApproval:boolean,since:string|null,returns:string}|null, gates:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}, recent:{ts:string,verdict:string,subject:string,channel:string,ms:number,note:string|null,traceId:string}[], auditDate:string, auditExists:boolean",
       "idempotent": true,
-      "since": "0.3.0",
-      "description": "L1 深度：单颗工具全档＋闸前预演（⛔ 执行 handler＝零副作用）"
+      "since": "0.3.0"
     },
     "sys.selfCheck": {
       "perm": "read",
@@ -581,8 +549,7 @@
       "ref": "sys.selfCheck",
       "returns": "apiVersion:string, schemaVersion:string|null, surfacesGlobal:Record<string,boolean>, contractTools:number, registeredTools:number, drift:{registeredOffContract:string[],pendingHandlers:string[]}, override:{present:boolean,rejects:string[],narrowed:boolean}, grants:{present:boolean,active:boolean,bound:Record<string,string[]>,notes:string[]}, audit:{ready:boolean,pending:number,date:string,exists:boolean,total:number,byVerdict:Record<string,number>,denials:{ts:string,ref:string,verdict:string,subject:string,channel:string,note:string|null,traceId:string}[],lost:number,lastError:string|null}, caller:{subject:string,surface:string,interactive:boolean}, verdict:'ready'|'attention', findings:string[], +probe:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}",
       "idempotent": true,
-      "since": "0.3.0",
-      "description": "L2 深度：整套调用层自检（契约/漂移/覆盖/档案/审计五张读数＋可选 probe）"
+      "since": "0.3.0"
     },
     "host.agentConfig": {
       "perm": "config-write",

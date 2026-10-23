@@ -20,6 +20,7 @@ import * as crypto from 'crypto';
 import { canSurface, loadApiContract } from './apiSurface';
 import { checkGrant } from './apiGrants';
 import { auditToolCall, type AuditVerdict } from './apiAudit';
+import { t } from './i18n';
 
 export type ToolSurface = 'ui' | 'rpc' | 'mcp' | 'cli';
 
@@ -172,11 +173,19 @@ export async function executeTool(
   const isOwnUi = caller.surface === 'ui' && caller.subject === 'ui' && caller.interactive === true;
   if (ct.requiresApproval && !isOwnUi) {
     // 先说"这次动的是哪一颗"，再说"这类工具是什么"——只念 description 的那版让用户点对一颗看不见目标的允许票。
+    // R194（#102）：description 的家＝registry（`def.description` 优先，契约那句只兜底）——旧读序
+    // `ct.description ?? def.description` 让同一颗工具在审批格与对外参考各念一句（33/33 不同文）；
+    // 整句＋钮字都过 t()——扩展只有 zh-CN/en 两档，旧版整条硬中文＝英文宿主在放行/拒绝那一格读中文。
     const detail = def.approvalDetail?.(args) ?? '';
+    const allow = t('允许');
     const pick = await vscode.window.showWarningMessage(
-      `API 工具「${id}」要求确认后执行（调用方 ${caller.subject}）。${detail ? `▸ ${detail}\n` : ''}${ct.description ?? def.description}`,
-      { modal: true } as any, '允许');
-    if (pick !== '允许') {
+      t('API 工具「{id}」要求确认后执行（调用方 {subject}）。{line}{desc}', {
+        id, subject: caller.subject,
+        line: detail ? `▸ ${detail}\n` : '',
+        desc: t(def.description ?? ct.description ?? ''),
+      }),
+      { modal: true } as any, allow);
+    if (pick !== allow) {
       return fail('NOT_APPROVED', 'denied', `[API_NOT_APPROVED] ${id}：用户未批准`, 'HITL 拒',
         '人没点头＝这次意图已尽，⛔ 循环重试；sys.readAudit {"limit":20} 回看这行（traceId=' + traceId + '），人工明示后再打');
     }
