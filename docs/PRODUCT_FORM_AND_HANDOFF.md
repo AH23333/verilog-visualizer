@@ -1080,3 +1080,24 @@ R177／R178／R181／R182／R184／R180、#94、§6 真机点验 9 条全数欠�
 
 **收官读数**：vitest 全量 **450/450（20 份档）**・`cargo test --offline` **37/37**（approval 三臂＋注册表 8 颗钉＋审批两臂等 6 新臂）・`ext:check` rc=0・主 tsc 零・`pnpm build` rc=0・**Playwright 76 格＝75 GREEN＋0 RED＋1 ENVRED（r21 单复跑 6/0 坐实抖动）**・r163c 批内 7/7・审批卡两态截图（.tmpbuild/shot-approval-*.png）。**踩坑再记两笔**：`_dochost` 增量四针一次绿；i18n 英文句里 shell**'**s 的撇号撕断单引号键串（tsc 当场抓——message-as-key 的键面⛔ 裸撇号，改"the same-named arm on the vscode side"）。
 
+## 8T. R193 会话快照（#112 剩两件刀，2026-10-23 开工——**设计定稿·施工中**，本段随做随更，中断可续）
+
+**目标**＝清 #112 的两笔登记债：①九码表缺"读不了"那一颗；②`ProjectStore.readFile/readConfig` 死方法。
+
+**侦察定稿（全部现读）**：
+- `store.readFile`（projectStore.ts:92-99）＝生产零调用＋**裸抛** `Failed to read file`（R187 禁裸抛尺的第三颗豁免就钉在它身上，extensionHost.test.ts:3651 格 exempt 表 `projectStore.ts: [Failed to read file]`）。
+- `store.readConfig`（:187-194）/`saveConfig`（:196-199）＝生产零调用（R187 已把 readConfig 收编成 ToolError NOT_FOUND，但消费者始终没来）；vscodeShell:274-276 的注释早已自证"死表面，登记在任务 #112（要么接上要么摘掉）"。**saveConfig 是账没点名的第三颗死方法**（与 readConfig 成对，摘就摘一双）。
+- 生产要"读工程文件"的地方全部直写 `vscode.workspace.fs.readFile`（toolsDomain/bindingPanel/sandboxFiles 等 10+ 处）——store.readFile 从未接上位。
+- `CONFIG_FILE` 常量三处用处＝定义＋readConfig＋saveConfig——摘完即孤儿，一起摘。
+
+**裁决＝摘（不接）**：死代码＝"我以为这条通道通了"的来源（在册纪律）；"接上"要动 10+ 处生产读盘点超本刀边界且无收益。**九码表"读不了"那颗随之消解**：裸抛宿主没了＝债主没了，⛔ 为⛔ 存在的消费者发明一颗码（"提前发明无消费方字段"同族病）。R187 那句"硬贴一颗比裸抛更糟"的判断照旧成立——只是这颗不需要贴了。
+
+**落点清单**：
+1. ☐ projectStore.ts：摘 readFile/readConfig/saveConfig/CONFIG_FILE＋文件头注释第 3 条（"配置文件缺失＝抛错（前端 projectConfigStore 靠这颗抛错走默认值分支）"——该说法 vscodeShell:275 已自证不成立，随摘改口）。
+2. ☐ vscodeShell.test.ts：205-210 格读回改走 memFs 直读；271-288 格拆成"移动/复制带子树"纯格（readConfig/saveConfig 断言随摘除，copyFolder/moveFolder 读回用 fs 直读）。
+3. ☐ extensionHost.test.ts 禁裸抛格：exempt 表摘掉 projectStore 行（三豁免→二）、注释改口"债随宿主摘除消解（R193），九码表⛔ 新增码"。
+4. ☐ 验证：ext:check＋全量 vitest＋主 tsc＋`pnpm build`（SPA/扩展 bundle 外无行为变化；76 批⛔ 需——webview bundle 未动，projectStore 在扩展侧且零调用点）。
+5. ☐ 落账：#112 翻牌＋CHANGELOG＋8T 终稿；两束提交。
+
+**基线读数**（开工前）：HEAD f2471f0・vitest 450/450・cargo 37/37・Playwright 76 格三零（上轮 R163-C 收官）。
+
