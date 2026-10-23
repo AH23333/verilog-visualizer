@@ -194,8 +194,11 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         detail: no_detail,
         schema: schema_bindings_get,
     },
-    // ── R163-C 写面五颗：id/required/perm/sideEffects/requiresApproval 逐颗对齐扩展壳契约
-    //（tauriMirror 第六把尺对账）。三颗审批颗 ⊆ 扩展壳 requiresApproval 四颗名单——
+    // ── R163-C 写面五颗：id/required/perm/sideEffects/requiresApproval 逐颗**抄自**扩展壳契约。
+    // ⚠ R197 的教训：这颗"抄"字第一次没有对账尺兜着——三颗字段抄漂了，其中
+    // `host.importLegacyData` 抄成 requires_approval:false＝**契约要人点头而桌面直接放行**（fail-open），
+    // 同一道审批在两壳给出相反答案。现在由两颗尺逐颗对账（cargo `registry_authorization_matches_the_contract`
+    // ＋vitest tauriMirror ①-e），**档位只许契约一处定**：要改哪颗要不要点头，改 `vv-api.defaults.json`，两壳同动。
     // fs.delete 桌面⛔ 实现＝不入册，⛔ 为凑数造半颗。
     DesktopTool {
         id: "fs.writeTextFile",
@@ -217,7 +220,9 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         returns: "written:string[], skipped:number",
         perm: "file-write",
         side_effects: "file-write",
-        requires_approval: true,
+        // R197：档位＝契约那颗 `requiresApproval` 的现读值（这张表⛔ 是第二份决定）。
+        // 这颗旧版写 true＝与扩展壳相反（同一颗工具在两壳一个要点头一个不用）。
+        requires_approval: false,
         detail: |a| format!("复制 {} 颗 .djs 进沙盒", a.get("files").and_then(|v| v.as_array()).map(|v| v.len()).unwrap_or(0)),
         schema: schema_copy_sandbox,
     },
@@ -228,8 +233,10 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         required: &[],
         returns: "string",
         perm: "config-write",
-        side_effects: "file-write",
-        requires_approval: true,
+        // R197：副作用标签也归契约（这颗写的是 `.verilogviz.json` 配置表＝config-write，
+        // 旧版抄成 file-write＝agent 在两壳看到的副作用种类不同）。审批档同颗归契约＝放开（与 fs.createFile 同档）。
+        side_effects: "config-write",
+        requires_approval: false,
         detail: |a| format!("写「{}」的绑定表", a.get("docName").and_then(|v| v.as_str()).unwrap_or("(无名文档)")),
         schema: schema_set_bindings,
     },
@@ -253,7 +260,10 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         returns: "written:string[], skipped:number",
         perm: "file-write",
         side_effects: "file-write",
-        requires_approval: false,
+        // ⚠ R197 抓出的那颗 **fail-open**：契约 `requiresApproval:true`（与 fs.delete／fs.writeTextFile 同档＝
+        // 会成批落真文件、可能盖掉用户手编内容），而桌面这张表旧版抄成 false ⇒ 桌面壳的 agent 直接搬旧档，
+        // 扩展壳同名那一颗却要人点头。同一道审批在两壳给出相反答案＝最坏的一种"两壳同源"。
+        requires_approval: true,
         detail: no_detail,
         schema: schema_import_legacy,
     },
@@ -763,10 +773,50 @@ mod tests {
                 assert!(t.get(k).is_some(), "tools/list 那颗 {k} 缺席＝agent 看到的是哑牌");
             }
         }
-        // 名册颗数现读（八颗＝3 读＋5 写）＋审批三颗逐名钉（⛔ 名单漂＝与扩展壳四颗名单的交集钉在 vitest 第六把尺）
+        // 名册颗数现读（八颗＝3 读＋5 写）。审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
+        // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
         assert_eq!(tools.len(), 8, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）");
-        let ap: Vec<&str> = tools.iter().filter(|t| t["requiresApproval"] == json!(true)).map(|t| t["id"].as_str().unwrap()).collect();
-        assert_eq!(ap, vec!["fs.writeTextFile", "host.copyToSandbox", "host.setDocBindings"], "审批颗名单漂");
+    }
+
+    /// 读契约正本（桌面壳运行时⛔ 带这份档，它是**开发期与对账期**的唯一档位真源）。
+    fn contract_tools() -> Value {
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../extension/api/vv-api.defaults.json");
+        let raw = std::fs::read_to_string(&p)
+            .unwrap_or_else(|e| panic!("契约档读不到：{}（{e}）", p.display()));
+        serde_json::from_str(&raw).expect("vv-api.defaults.json ⛔ 是合法 json")
+    }
+
+    /// R197·桌面注册表的**授权四字段**逐颗等于契约（perm／sideEffects／requiresApproval／surfaces∋mcp）。
+    /// 为什么必须由 cargo 再跑一遍（vitest 那侧也有同款尺）：这张表住在 Rust，而 vitest 那把靠**正则切片**读它——
+    /// 切片形状一改（多一个字段、换行缩进）那把尺就静默少抓几颗。这颗吃的是编译进程序的 `DESKTOP_TOOLS` 本体＝
+    /// agent 真正看到的值（"声明式证据要问调用点在哪一行"那一族的路径版）。
+    #[test]
+    fn registry_authorization_matches_the_contract() {
+        let c = contract_tools();
+        let c = &c["tools"];
+        let mut checked = 0usize;
+        let mut approved: Vec<&str> = Vec::new();
+        for t in DESKTOP_TOOLS {
+            let ct = &c[t.id];
+            assert!(ct.is_object(), "{}：桌面在册而契约查无此 id＝假同名牌子", t.id);
+            assert_eq!(ct["perm"].as_str().unwrap_or("read"), t.perm,
+                "{}·perm 分岔（桌面＝{}）——档位只许契约一处定", t.id, t.perm);
+            assert_eq!(ct["sideEffects"].as_str().unwrap_or("none"), t.side_effects,
+                "{}·sideEffects 分岔（桌面＝{}）——agent 在两壳看到的副作用种类必须同一句", t.id, t.side_effects);
+            assert_eq!(ct["requiresApproval"].as_bool().unwrap_or(false), t.requires_approval,
+                "{}·requiresApproval 分岔（桌面＝{}）——同一道审批⛔ 两壳相反答案", t.id, t.requires_approval);
+            assert!(ct["surfaces"].as_array().map(|s| s.iter().any(|v| v == "mcp")).unwrap_or(false),
+                "{}：契约 mcp 面没它＝mcp-server.cjs 过滤后 agent 看不见这颗", t.id);
+            assert!(!t.returns.is_empty(), "{}：回值形状空牌（tools/list 交出去没人看得懂）", t.id);
+            if t.requires_approval { approved.push(t.id); }
+            checked += 1;
+        }
+        // ⚠ 门槛：一把"读不到就算过"的尺＝静默全绿（名册 485 那一族）
+        assert!(checked >= 8, "对账只跑了 {checked} 颗＝这张表或这把尺坏了");
+        // 契约 true ∩ 桌面在册 ＝ 桌面审批颗（反向也要相等：契约要点头的颗一旦入册就必须点头）
+        let want: Vec<&str> = DESKTOP_TOOLS.iter().map(|t| t.id)
+            .filter(|id| c[*id]["requiresApproval"].as_bool().unwrap_or(false)).collect();
+        assert_eq!(approved, want, "桌面审批颗与契约档位不等（名单＝{:?} / 契约 {:?}）", approved, want);
     }
 
     #[test]
@@ -830,7 +880,9 @@ mod tests {
         let root = std::env::temp_dir().join(format!("vv-ap-n-{}", audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
         let mut host = fake(false);
-        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":6,"tool":"host.copyToSandbox","args":{"files":[]}}"#, &mut host)).unwrap();
+        // 用一颗**契约说要点头**的颗演摇头（R197：档位归契约，这颗跟着 importLegacyData 走；
+        // host.copyToSandbox 已按契约改成放开＝拿它演摇头永远等不到审批）
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":6,"tool":"host.importLegacyData","args":{}}"#, &mut host)).unwrap();
         assert_eq!(out["ok"], json!(false));
         assert_eq!(out["code"], json!("NOT_APPROVED"), "人摇头＝NOT_APPROVED（与扩展壳同码）");
         assert!(out["hint"].as_str().unwrap_or("").len() > 10, "拒单要带下一步");
@@ -838,7 +890,7 @@ mod tests {
         // 摇头这行上账 verdict=denied；write_tool 没被走到（fake 走到了会 NOT_REGISTERED——回包码可辨）
         let day = audit::today();
         let raw = std::fs::read_to_string(root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"))).unwrap();
-        assert!(raw.contains(r#""verdict":"denied""#) && raw.contains("host.copyToSandbox"), "摇头这行没上账: {raw}");
+        assert!(raw.contains(r#""verdict":"denied""#) && raw.contains("host.importLegacyData"), "摇头这行没上账: {raw}");
         std::fs::remove_dir_all(&root).ok();
     }
 

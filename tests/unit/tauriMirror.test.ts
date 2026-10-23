@@ -110,10 +110,31 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(entries.length, '条目切片抽不到＝这把尺瞎').toBeGreaterThanOrEqual(8);
     const seBad = entries.filter(([, , body]) => /side_effects: "(?!none)/.test(body)).map(([, id]) => id);
     expect(seBad.filter((id) => !MCP_WRITE.includes(id)), '桌面写面逃出拍板册（两壳写面同册对账）').toEqual([]);
-    // 审批颗⛔ 逃出扩展壳 requiresApproval 四名单（名单外没人可批＝放行即绕审）
-    const apBad = entries.filter(([, , body]) => /requires_approval: true/.test(body)).map(([, id]) => id);
-    expect(apBad.filter((id) => !['fs.delete', 'host.setDocBindings', 'host.copyToSandbox', 'fs.writeTextFile'].includes(id)), '桌面出现⛔ 在四名单的审批颗').toEqual([]);
-    expect(apBad.sort(), '审批三颗名单漂（与 Rust 注册表臂的钉两头同词）').toEqual(['fs.writeTextFile', 'host.copyToSandbox', 'host.setDocBindings']);
+    // R197·审批档与副作用标签**逐颗对契约**（旧版这里手抄了一份"四颗名单"，那份抄本自己就过期了：
+    // 漏 importLegacyData、多两颗契约里 false 的 ⇒ 桌面 registry 抄出三处分岔，其中一颗是 fail-open）。
+    // ⇒ 档位只许契约一处定：要改哪颗要不要人点头，改 vv-api.defaults.json，两壳同动，这把尺负责抓"抄漂了"。
+    type CTA = { perm?: string, sideEffects?: string, requiresApproval?: boolean, surfaces?: string[] };
+    const ctApi = (api.tools ?? {}) as Record<string, CTA>;
+    const fields = entries.map(([, id, body]) => ({
+      id,
+      perm: /perm:\s*"([^"]+)"/.exec(body)?.[1] ?? null,
+      sideEffects: /side_effects:\s*"([^"]+)"/.exec(body)?.[1] ?? null,
+      requiresApproval: /requires_approval:\s*true/.test(body),
+    }));
+    expect(fields.length, '条目切片掉到 8 颗以下＝这把尺瞎（不是"没问题"）').toBeGreaterThanOrEqual(8);
+    const authBad: string[] = [];
+    for (const f of fields) {
+      const ct = ctApi[f.id];
+      if (!ct) { authBad.push(`${f.id}：契约查无此 id`); continue; }
+      if ((ct.perm ?? 'read') !== (f.perm ?? 'read')) authBad.push(`${f.id}·perm 桌面=${f.perm} 契约=${ct.perm}`);
+      if ((ct.sideEffects ?? 'none') !== (f.sideEffects ?? 'none')) authBad.push(`${f.id}·sideEffects 桌面=${f.sideEffects} 契约=${ct.sideEffects}`);
+      if ((ct.requiresApproval === true) !== f.requiresApproval) authBad.push(`${f.id}·requiresApproval 桌面=${f.requiresApproval} 契约=${ct.requiresApproval === true}`);
+    }
+    expect(authBad, '桌面注册表的授权档抄漂（真源＝契约）：\n' + authBad.join('\n')).toEqual([]);
+    // 反向也要相等：契约说要点头的颗，只要入了桌面册就必须真的会问人（⛔ 一颗 fail-open 就是一条绕审的路）
+    const wantAp = Object.keys(ctApi).filter((id) => ctApi[id].requiresApproval === true && fields.some((f) => f.id === id)).sort();
+    expect(fields.filter((f) => f.requiresApproval).map((f) => f.id).sort(), '桌面审批颗 ≠ 契约档位∩桌面名册')
+      .toEqual(wantAp);
     // 审批链接线：放行前必过 host.approval（NOT_APPROVED 码在）＋回执第 18 颗双壳都接
     expect(rs, '审批闸失踪（写面直接放行＝假安全）').toContain('API_NOT_APPROVED');
     expect(rs, '审批放行 verdict=approved 失踪（与扩展壳账同词）').toContain('"approved"');
