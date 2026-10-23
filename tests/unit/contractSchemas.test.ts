@@ -67,19 +67,23 @@ describe('② 字段词表：schema 的 properties 键集 == propertyNames == �
     const oentry = overlaySchema.properties.tools.additionalProperties;
     const allowed = alts(oentry.propertyNames.pattern);
     const forbidden: string[] = oentry.not.anyOf.map((x: any) => x.required[0]).sort();
-    // 运行期真合并的那四颗（现读 apiSurface.ts 的合并块，逐颗名对上去）
-    const src = read('extension/src/apiSurface.ts');
-    const merge = src.slice(src.indexOf('const tools: Record<string, ApiToolDef>'), src.indexOf('const sg ='));
+    // 运行期真合并的那四颗（R200／#116：合并块的正本搬进 `shared/apiOverlay.ts`，这里跟着搬——
+    // ⛔ 放宽成"在两份里任找一份含名"：要找的就是**那颗被执行的合并**，顺带钉壳侧只做转发）
+    const owner = read('shared/apiOverlay.ts');
+    const merge = owner.slice(owner.indexOf('const tools: Record<string, VVApiToolDef>'), owner.indexOf('const surfacesGlobal ='));
+    expect(merge.length, '合并块切片为空＝主人那颗形状变了，先读代码再动这把尺').toBeGreaterThan(80);
+    const shell = read('extension/src/apiSurface.ts');
+    expect(shell, '扩展壳⛔ 再自己折一份（转发丢了＝两壳又要各写一套）').toContain('foldApiOverlay');
     for (const k of ['surfaces', 'requiresApproval', 'timeoutMs', 'maxConcurrent']) {
       expect(merge, `运行期合并块里查无 ${k}——这颗尺的名单要先改`).toContain(k);
       expect(allowed).toContain(k);
     }
     expect(allowed).toEqual(['maxConcurrent', 'requiresApproval', 'surfaces', 'timeoutMs']);
     expect(forbidden.filter((k) => allowed.includes(k))).toEqual([]);
-    // 编辑器红线 == 运行期那句"整份拒绝"：INTRINSIC 现读四颗
-    const im = /const INTRINSIC = \[([^\]]*)\]/.exec(src);
+    // 编辑器红线 == 运行期那句"整份拒绝"：INTRINSIC 现读四颗（正本住 `shared/apiOverlay.ts`，R200 搬的）
+    const im = /const INTRINSIC_KEYS = \[([^\]]*)\]/.exec(owner);
     const intrinsic = (im ? im[1].split(',').map((s) => s.trim().replace(/^['"]/, '').replace(/['"]$/, '')) : []).sort();
-    expect(intrinsic, `apiSurface.ts 里没读到 INTRINSIC 那行（形状变了要跟着改这颗尺）`).toEqual(forbidden);
+    expect(intrinsic, `shared/apiOverlay.ts 里没读到 INTRINSIC_KEYS 那行（形状变了要跟着改这颗尺）`).toEqual(forbidden);
     expect(intrinsic).toContain('returns');
   });
 });
@@ -156,8 +160,12 @@ describe('④ 授权闸③说实话（R181）：白名单里野名字与错拼 s
     expect(grants).toMatch(/契约无此登记/);
     const domain = read('extension/src/toolsDomain.ts');
     expect(domain).toContain('grants.notes');
-    const surface = read('extension/src/apiSurface.ts');
-    expect(surface).toContain('INTRINSIC');
+    const owner = read('shared/apiOverlay.ts');
+    expect(owner, '固有属性那张表⛔ 在主人身上（#116 之后合并只许有一份）').toContain('INTRINSIC_KEYS');
+    expect(read('extension/src/apiSurface.ts'), '扩展壳⛔ 再折一份').toContain('foldApiOverlay');
+    const rust = read('src-tauri/src/gates.rs');
+    expect(rust, '桌面镜像丢了"整份拒绝"这一档＝同一份工程两壳安全档又分家').toContain('INTRINSIC_KEYS');
+    expect(rust).toContain('SURFACE_NAMES');
   });
 });
 

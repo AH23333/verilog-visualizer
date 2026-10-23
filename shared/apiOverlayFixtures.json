@@ -1,0 +1,106 @@
+{
+  "_说明": "R200／#116：工程收窄档 `.vv/api.json` 的折叠成对判据（法同 hostConfigFixtures.json）。TS 侧 `shared/apiOverlay.ts::foldApiOverlay` 由 vitest `apiOverlay.test.ts` 吃；Rust 侧 `src-tauri/src/gates.rs::fold_api_overlay` 由 cargo `api_overlay_matches_shared_fixtures` 吃**同一张表**。⇒ 改一边不改另一边＝各红一头。",
+  "_defaultsNote": "两颗壳折的都是**同一份默认账**：TS 用 `extension/api/vv-api.defaults.json`（56 颗，apiVersion 0.1.0，surfacesGlobal 现读 {ui:true,rpc:true,mcp:true,cli:false}，requiresApproval:true 的三颗＝host.importLegacyData／fs.delete／fs.writeTextFile，timeoutMs/maxConcurrent 现读⛔ 实例）；桌面把那颗文件 include 进来（⛔ 第二份账——`DESKTOP_TOOLS.required` 那一族重复是真缺陷 #123）。",
+  "_narrowedNote": "`narrowed` 只数**会被闸读到的字段**（端点集／总开关／审批档）。`timeoutMs`／`maxConcurrent` 今天⛔ 消费点（#121），所以折进去也⛔ 算收窄；#121 落地那批要把它们加进 `effectiveShape` 并**同批翻转**下面 case 7／8 的期望（那两格就是留给那一刻的哨兵）。",
+  "cases": [
+    {
+      "name": "档⛔ 在场（缺席＝静默常态：生效账＝默认账）",
+      "overlayText": null,
+      "expect": { "present": false, "narrowed": false, "rejectCount": 0, "defaultsIntact": true }
+    },
+    {
+      "name": "空档 `{}`＝在场但⛔ 改任何生效字段（#122 那颗正件：旧写法在这里报 narrowed=true）",
+      "overlayText": "{}",
+      "expect": { "present": true, "narrowed": false, "rejectCount": 0, "defaultsIntact": true }
+    },
+    {
+      "name": "只写 apiVersion＝只记账⛔ 拿它开面⇒⛔ 算收窄",
+      "overlayText": "{\"apiVersion\":\"9.9.9\"}",
+      "expect": { "present": true, "narrowed": false, "rejectCount": 0, "apiVersion": "9.9.9" }
+    },
+    {
+      "name": "关掉 mcp 整台端点⇒narrowed=true 且 closedSurfaces 点名 mcp",
+      "overlayText": "{\"surfacesGlobal\":{\"mcp\":false}}",
+      "expect": { "present": true, "narrowed": true, "rejectCount": 0, "closedSurfaces": ["mcp"], "globalOf": { "mcp": false, "ui": true, "rpc": true } }
+    },
+    {
+      "name": "总开关只许关：试图把 cli 打开⇒折不动（默认账 cli 现读 false），narrowed=false",
+      "overlayText": "{\"surfacesGlobal\":{\"cli\":true}}",
+      "expect": { "present": true, "narrowed": false, "rejectCount": 0, "closedSurfaces": [], "globalOf": { "cli": false } }
+    },
+    {
+      "name": "裁掉一颗的 mcp 面（交集）⇒narrowed=true",
+      "overlayText": "{\"tools\":{\"host.copyToSandbox\":{\"surfaces\":[\"rpc\"]}}}",
+      "expect": { "present": true, "narrowed": true, "rejectCount": 0, "surfacesOf": { "host.copyToSandbox": "rpc" } }
+    },
+    {
+      "name": "timeoutMs 写小＝折进生效账，但今天⛔ 消费点⇒⛔ 算收窄（#121 落地那批必同批翻成 true）",
+      "overlayText": "{\"tools\":{\"host.copyToSandbox\":{\"timeoutMs\":5000}}}",
+      "expect": { "present": true, "narrowed": false, "rejectCount": 0, "timeoutOf": { "host.copyToSandbox": 5000 } }
+    },
+    {
+      "name": "maxConcurrent＝1 同上（两颗旋钮都⛔ 有读者；这颗格是那一刻的哨兵）",
+      "overlayText": "{\"tools\":{\"host.copyToSandbox\":{\"maxConcurrent\":1}}}",
+      "expect": { "present": true, "narrowed": false, "rejectCount": 0, "maxConcurrentOf": { "host.copyToSandbox": 1 } }
+    },
+    {
+      "name": "审批只许加严：给一颗本来⛔ 用点头的写上 true⇒narrowed=true",
+      "overlayText": "{\"tools\":{\"host.copyToSandbox\":{\"requiresApproval\":true}}}",
+      "expect": { "present": true, "narrowed": true, "rejectCount": 0, "approvalOf": { "host.copyToSandbox": true } }
+    },
+    {
+      "name": "审批⛔ 许放宽：把 fs.delete（默认 true）写成 false⇒保持 true，narrowed=false",
+      "overlayText": "{\"tools\":{\"fs.delete\":{\"requiresApproval\":false}}}",
+      "expect": { "present": true, "narrowed": false, "rejectCount": 0, "approvalOf": { "fs.delete": true } }
+    },
+    {
+      "name": "试图扩面（getConfig 默认只 rpc）＝与默认账取交集⇒折不动，narrowed=false",
+      "overlayText": "{\"tools\":{\"host.getConfig\":{\"surfaces\":[\"rpc\",\"mcp\",\"ui\"]}}}",
+      "expect": { "present": true, "narrowed": false, "rejectCount": 0, "surfacesOf": { "host.getConfig": "rpc" } }
+    },
+    {
+      "name": "顶层野字段（照过期示例写的 ioSchema）＝逐颗点名但⛔ 整份拒绝",
+      "overlayText": "{\"ioSchema\":{},\"surfacesGlobal\":{\"mcp\":false}}",
+      "expect": { "present": true, "narrowed": true, "rejectCount": 1, "rejectHas": ["ioSchema", "可写的只有"] }
+    },
+    {
+      "name": "未知工具 id＝忽略该行并点名（⛔ 静默收下）",
+      "overlayText": "{\"tools\":{\"circuit.open\":{\"surfaces\":[\"rpc\"]}}}",
+      "expect": { "present": true, "narrowed": false, "rejectCount": 1, "rejectHas": ["未知工具 circuit.open", "忽略该行"], "defaultsIntact": true }
+    },
+    {
+      "name": "条目野字段（surface 少个 s）＝点名那一颗，那条收窄⛔ 生效（『以为裁过了』那副脸）",
+      "overlayText": "{\"tools\":{\"host.copyToSandbox\":{\"surface\":[\"rpc\"]}}}",
+      "expect": { "present": true, "narrowed": false, "rejectCount": 1, "rejectHas": ["surface", "host.copyToSandbox"], "surfacesOf": { "host.copyToSandbox": "mcp,rpc" } }
+    },
+    {
+      "name": "条目改 perm＝固有属性越权⇒整份拒绝（同档里那颗合法收窄也⛔ 落地）",
+      "kind": "intrinsicRefusal",
+      "overlayText": "{\"tools\":{\"host.copyToSandbox\":{\"surfaces\":[\"rpc\"]},\"fs.delete\":{\"perm\":\"read\"}}}",
+      "expect": { "present": true, "narrowed": false, "rejectCount": 1, "rejectHas": ["固有属性", "perm", "fs.delete", "整份拒绝"], "surfacesOf": { "host.copyToSandbox": "mcp,rpc" }, "defaultsIntact": true }
+    },
+    {
+      "name": "条目改 returns＝同族（R173② 收进固有属性那颗）⇒整份拒绝并点名 returns",
+      "kind": "intrinsicRefusal",
+      "overlayText": "{\"tools\":{\"host.getConfig\":{\"returns\":\"nothing\"}}}",
+      "expect": { "present": true, "narrowed": false, "rejectCount": 1, "rejectHas": ["固有属性", "returns", "整份拒绝"], "defaultsIntact": true }
+    },
+    {
+      "name": "原文语法坏＝沿用默认账并说一句「解析失败」（⛔ 把它读成「这扇没上闸」）",
+      "overlayText": "{\"tools\": {",
+      "expect": { "present": true, "narrowed": false, "rejectCount": 1, "rejectHas": ["解析失败", "沿用默认账"], "defaultsIntact": true }
+    },
+    {
+      "name": "混合三份野（顶层＋未知工具＋条目野）：颗数与'每颗都在报错里点名'——两壳同判",
+      "_orderNote": "⚠ 告警的**先后顺序**只有 TS 侧钉（见 `apiOverlay.test.ts` ⑥）：`serde_json::Map` 默认按**键名字典序**走（要文本序得开 `preserve_order`＋indexmap，那会给 `cargo test --offline` 添一颗⛔ 在缓存里的依赖），而 JS 的 `Object.keys` 是**文本序**。⇒ 顺序这颗是**一壳的形状**（它进的是扩展壳 `sys.selfCheck.findings` 那段散文），⛔ 写进成对判里当两壳都欠。这一格就是那颗分歧的登记处。",
+      "overlayText": "{\"headless\":true,\"tools\":{\"no.such\":{\"surfaces\":[\"rpc\"]},\"host.copyToSandbox\":{\"timeouts\":60}}}",
+      "expect": { "present": true, "narrowed": false, "rejectCount": 3, "rejectHas": ["headless", "未知工具 no.such", "timeouts"] }
+    },
+    {
+      "name": "合法收窄＋一颗固有属性越权：越权那颗赢（整份拒绝），⛔ 让半份收窄留在身上",
+      "kind": "intrinsicRefusal",
+      "overlayText": "{\"surfacesGlobal\":{\"mcp\":false},\"tools\":{\"sys.listTools\":{\"perm\":\"net\"}}}",
+      "expect": { "present": true, "narrowed": false, "rejectCount": 1, "rejectHas": ["固有属性", "sys.listTools"], "globalOf": { "mcp": true }, "defaultsIntact": true }
+    }
+  ]
+}

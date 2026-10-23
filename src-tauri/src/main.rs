@@ -3,6 +3,7 @@
 mod agent;
 mod approval;
 mod audit;
+mod gates;
 mod mcpserver;
 mod protocol;
 

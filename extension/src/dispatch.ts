@@ -10,7 +10,7 @@ import * as vscode from 'vscode';
 import type { FsLike } from './projectStore';
 import { getAllBindings, setDocBindings, ensureDirsMeta, setBindingInDir } from './sandboxFiles';
 import { executeTool, getTool, registerTool, ToolError, type ToolCaller, type ToolSchema } from './toolRegistry';
-import { loadApiContract } from './apiSurface';
+import { apiOverrideSnapshot, loadApiContract } from './apiSurface';
 import { writeSourceText } from './toolsFs';
 import { uniqueName } from './naming';
 import { rootRel, isBindingTargetValue, SOURCE_READ_CAP_BYTES, walkProjectRels } from './verilogDomain';
@@ -451,7 +451,9 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
     case 'status': {
       const { bridgeSnapshot } = await import('./mcpBridge');
       const b = bridgeSnapshot();
-      return { shell: 'vscode', gatesPresent: true, bridgeListening: b.listening, pendingApprovals: 0 };
+      // R200/#116：那颗 `override` 两壳同一组键（桌面那颗住 `protocol::status_json`）——
+      // 同一颗方法在两壳交回不同键集＝§4 那条老纪律违例，所以这颗⛔ 只加在桌面一侧。
+      return { shell: 'vscode', gatesPresent: true, bridgeListening: b.listening, pendingApprovals: 0, override: apiOverrideSnapshot() };
     }
 
     // 画布双击器件 → 跳回源码行（旧 UI 的"点画布找代码"反向通道）

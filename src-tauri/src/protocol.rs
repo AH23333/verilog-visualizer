@@ -82,11 +82,17 @@ pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
             let args = parsed.get("args").cloned().unwrap_or(Value::Null);
             let t0 = std::time::Instant::now();
             let trace = trace_id();
-            let (verdict, envelope) = match check_required(&method, &args) {
-                Err(e) => ("denied", failure_envelope(&id, &e)),
+            // R200／#126：桌面用户面此前只跑必填闸一道。这里把工程 `.vv/api.json` 折进生效账，
+            // 先问闸②（这条端点在这份工程里开不开），再问闸③（实参齐不齐）——硬序与扩展壳同一条。
+            let contract = crate::gates::effective(&project_root(&state)).contract;
+            let (verdict, envelope) = match gate_rpc(&method, &args, &contract) {
+                // 闸②与闸③的下落⛔ 折成一支笔（R200／#137）：一颗字面量 "denied" 会把"这份工程把这条端点
+                //   关了"记成"刚才有人摇了头"——而"下一枪该不该重打"恰是由这两个下落分开决定的（扩展壳
+                //   那侧 SURFACE_DENIED→surface-denied、BAD_ARGS→error，词表正本＝apiAudit 那七值）。
+                Err(e) => (crate::gates::verdict_for(&err_code(&e).unwrap_or("BAD_ARGS")), failure_envelope(&id, &e)),
                 Ok(()) => match dispatch(&app, &state, &method, args.clone()) {
                     Ok(data) => ("auto", json!({ "vvh": "res", "id": id, "ok": true, "data": data })),
-                    Err(e) => (match err_code(&e) { Some("NOT_REGISTERED") => "not-registered", _ => "error" }, failure_envelope(&id, &e)),
+                    Err(e) => (crate::gates::verdict_for(&err_code(&e).unwrap_or("HANDLER_ERROR")), failure_envelope(&id, &e)),
                 },
             };
             let note = envelope.get("error").and_then(|v| v.as_str()).map(|s| s.chars().take(180).collect::<String>()).unwrap_or_default();
@@ -1113,6 +1119,22 @@ fn check_required(method: &str, args: &Value) -> Result<(), String> {
     if missing.is_empty() { Ok(()) } else { Err(errf("BAD_ARGS", format!("{method} 缺必填实参：{missing:?}（在册必填＝ shared/apiRequired.json）"))) }
 }
 
+/// 桌面**用户面**（webview→RPC）的两道闸（R200／#126）：闸②端点 → 闸③必填实参，硬序与扩展壳同一条
+/// （`shared/apiOverlay.ts` 是端点语义的正本，桌面这份镜像吃同一张 `shared/apiOverlayFixtures.json`）。
+/// ⚠ 射程：契约里查无此 `ref`＝那颗⛔ 在产品账上（桌面自己私有的一条线），端点闸**放过**、由闸③与
+///   dispatch 判——⛔ 把"契约没登记"读成"这扇关着"，那会当场打死用户自己的应用（fail-closed 用错了地方）。
+///   同样放过：`surfacesGlobal` 只关 rpc 以外端点的那些（`surface_open` 只看被问的那一台）。
+fn gate_rpc(method: &str, args: &Value, contract: &Value) -> Result<(), String> {
+    if let Some(id) = crate::gates::tool_id_by_ref(contract, method) {
+        if !crate::gates::surface_open(contract, &id, "rpc") {
+            return Err(errf("SURFACE_DENIED", format!(
+                "{method}（{id}）在这份工程里被裁掉了 rpc 端点：生效账＝<工程根>/.vv/api.json，要放开就改那份档"
+            )));
+        }
+    }
+    check_required(method, args)
+}
+
 // 写正文的桌面镜像：与扩展壳 `fs.writeTextFile`（toolsFs）同一套六道拒单。
 // 射程／跳目录／帽＝正本的字面量抄本（SOURCE_WRITE_EXT ← toolsFs·SCAN_EXCLUDE_DIRS ← projectScan·帽同读 256KB），
 // 同值由 tauriMirror 三颗钉各管一头——改正本不改这里＝vitest 红，⛔ 靠这里悄悄放宽。
@@ -1153,12 +1175,16 @@ pub(crate) fn write_text_at(root: &Path, rel: &str, content: &str, overwrite: bo
 }
 
 /// 姿态回包的纯体（颗数⛔ 写死在文案里那课的前车之鉴——这颗只说形状，读数全从参数来）。
-pub(crate) fn status_json(bridge_listening: bool, pending_approvals: usize) -> Value {
+pub(crate) fn status_json(root: &Path, bridge_listening: bool, pending_approvals: usize) -> Value {
+    let fold = crate::gates::effective(root);
     json!({
         "shell": "desktop",
         "gatesPresent": true,
         "bridgeListening": bridge_listening,
         "pendingApprovals": pending_approvals,
+        // R200／#116：这份工程自己写的收窄在桌面上⛔ 是"没人读"了——那颗读数要说得出动了没动、
+        // 关掉哪台端点、几颗没认（句子由界面层 `t()` 拼，这里只交数）。
+        "override": crate::gates::summary(&fold),
     })
 }
 
@@ -1214,7 +1240,7 @@ fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value)
         }
         "writeTextFile" => write_text_file(state, args),
         // R195 第 19 颗：姿态常驻指示的数据源——"在哪颗壳、闸账在不在场"说上屏（§4#15 的最后一格）。
-        "status" => Ok(status_json(crate::mcpserver::bridge_listening(), crate::approval::pending_count())),
+        "status" => Ok(status_json(&project_root(state), crate::mcpserver::bridge_listening(), crate::approval::pending_count())),
         // R163-C 第 18 颗：HITL 上屏确认的回执——前端审批卡按"允许/拒绝"打回这里。
         // 摘得到＝结算；摘不到＝那颗已超时/已答过（NOT_FOUND 真话，卡自收）。
         "agentApproval" => {
@@ -1699,14 +1725,49 @@ mod write_tests {
 
     #[test]
     fn status_says_the_posture_in_words_the_dock_reads() {
-        let v = status_json(false, 0);
+        // R200／#116：那颗读数现在多了一段"这份工程的 .vv/api.json 动了没动"。用两颗 temp 工程根
+        // 演两档下落（没那份档／有且真裁窄了），⛔ 用一颗假 root 糊过去——那正是 #122 那副脸的形状。
+        let root = std::env::temp_dir().join(format!("vv-st-{}-{}", std::process::id(), crate::audit::trace_id()));
+        let v = status_json(&root, false, 0);
         assert_eq!(v["shell"], json!("desktop"));
         assert_eq!(v["gatesPresent"], json!(true), "R163-A/B/C 之后这句是真话");
         assert_eq!(v["bridgeListening"], json!(false));
         assert_eq!(v["pendingApprovals"], json!(0));
-        let v2 = status_json(true, 2);
+        assert_eq!(v["override"]["present"], json!(false), "没那份档时 present 要说在场＝说谎");
+        assert_eq!(v["override"]["narrowed"], json!(false));
+        let v2 = status_json(&root, true, 2);
         assert_eq!(v2["bridgeListening"], json!(true));
         assert_eq!(v2["pendingApprovals"], json!(2), "在途审批颗数要数得出来（角标那句吃它）");
+
+        std::fs::create_dir_all(root.join(".vv")).unwrap();
+        std::fs::write(root.join(".vv").join("api.json"), r#"{"surfacesGlobal":{"mcp":false}}"#).unwrap();
+        let v3 = status_json(&root, false, 0);
+        assert_eq!(v3["override"]["present"], json!(true), "档在场要说得出在场（角标那句才有的说）");
+        assert_eq!(v3["override"]["narrowed"], json!(true), "关掉整台 mcp＝动了生效字段");
+        assert_eq!(v3["override"]["closedSurfaces"], json!(["mcp"]), "要说得出关掉了哪一台");
+        std::fs::write(root.join(".vv").join("api.json"), "{}").unwrap();
+        let v4 = status_json(&root, false, 0);
+        assert_eq!(v4["override"]["present"], json!(true));
+        assert_eq!(v4["override"]["narrowed"], json!(false), "#122：空档⛔ 叫收窄（角标那句必说「没改动」）");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// 桌面**用户面**的两道闸（#126）：工程关掉 rpc ⇒ 在册那颗当场 `SURFACE_DENIED`；
+    /// ⛔ 那份档＝默认账全通；契约里查无此 ref＝放过（⛔ 把"没登记"读成"关着"会打死用户自己的应用）。
+    #[test]
+    fn rpc_surface_gate_follows_the_project_overlay() {
+        let plain = crate::gates::fold_api_overlay(None);
+        assert!(gate_rpc("getConfig", &json!({}), &plain.contract).is_ok(), "没那份档时⛔ 拦用户");
+        assert!(gate_rpc("noSuchMethod", &json!({}), &plain.contract).is_ok(), "契约查无此 ref＝端点闸放过");
+        let closed = crate::gates::fold_api_overlay(Some(r#"{"surfacesGlobal":{"rpc":false}}"#));
+        let e = gate_rpc("getConfig", &json!({}), &closed.contract).expect_err("rpc 整台关掉后 getConfig 必拒");
+        assert!(e.contains("SURFACE_DENIED"), "那颗码要说出是端点闸挡的：{e}");
+        assert!(e.contains("[API_"), "两壳同形纪律：报错带 [API_*] 前缀：{e}");
+        let cut = crate::gates::fold_api_overlay(Some(r#"{"tools":{"host.copyToSandbox":{"surfaces":["mcp"]}}}"#));
+        let e2 = gate_rpc("copyToSandbox", &json!({ "files": [] }), &cut.contract)
+            .expect_err("只收窄：把 rpc 裁走（交集剩 mcp）⇒ 桌面用户面那颗必拒，这条若绿说明交集写反了");
+        assert!(e2.contains("SURFACE_DENIED"), "报错要说得出是端点闸挡的：{e2}");
+        assert!(gate_rpc("getConfig", &json!({}), &cut.contract).is_ok(), "只裁了一颗，别那颗照旧通（⛔ 一颗档砖死全应用）");
     }
 
     #[test]

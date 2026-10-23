@@ -87,6 +87,41 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     else bad('[4] 失败态没说真话', JSON.stringify(b3));
     await page3.close();
 
+    // ── [7][8] R200／#116：工程 `.vv/api.json` 那段读数要上角标，且三档下落⛔ 糊成一句 ──
+    // 缺陷形状：桌面对那份档零命中（#116），而 `narrowed` 旧口径＝"文件在场"（#122）——
+    // 于是"改了没生效的档"与"真裁窄了的档"在屏幕上同一句话。这里两档各验一句，反向那句⛔ 许说"收窄"。
+    const page4 = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    page4.on('pageerror', (e) => perr.push('p4:' + String(e).slice(0, 140)));
+    await DH.installFakeHost(page4, {
+      seedId: 'r200ov' + Date.now(), tauri: true, files: {},
+      status: {
+        shell: 'desktop', gatesPresent: true, bridgeListening: false, pendingApprovals: 0,
+        override: { present: true, narrowed: true, rejects: ['忽略（⛔ 整份拒绝）：顶层字段「ioSchema」', '未知工具 no.such（默认账无此登记）：忽略该行'], closedSurfaces: ['mcp'] },
+      },
+    });
+    await UI.boot(page4, APP_URL, { marker: 'a.card' });
+    await page4.waitForFunction(() => { const e = document.querySelector('[data-vv-status]'); return e && /关掉/.test(e.textContent || ''); }, { timeout: 5000 }).catch(() => { });
+    const b4 = await page4.evaluate(() => { const e = document.querySelector('[data-vv-status]'); return e ? e.textContent : null; });
+    if (b4 && b4.includes('工程关掉了端点 mcp') && b4.includes('2 颗没认')) ok('[7] 收窄与"几颗没认"都上了角标', JSON.stringify(b4));
+    else bad('[7] 那份档动了生效字段而角标没说出来', JSON.stringify(b4));
+    await page4.close();
+
+    const page5 = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    page5.on('pageerror', (e) => perr.push('p5:' + String(e).slice(0, 140)));
+    await DH.installFakeHost(page5, {
+      seedId: 'r200ov2' + Date.now(), tauri: true, files: {},
+      status: {
+        shell: 'desktop', gatesPresent: true, bridgeListening: false, pendingApprovals: 0,
+        override: { present: true, narrowed: false, rejects: [], closedSurfaces: [] },
+      },
+    });
+    await UI.boot(page5, APP_URL, { marker: 'a.card' });
+    await page5.waitForFunction(() => { const e = document.querySelector('[data-vv-status]'); return e && /桌面壳/.test(e.textContent || ''); }, { timeout: 5000 }).catch(() => { });
+    const b5 = await page5.evaluate(() => { const e = document.querySelector('[data-vv-status]'); return e ? e.textContent : null; });
+    if (b5 && b5.includes('没改动生效字段') && !/收窄|裁窄/.test(b5)) ok('[8] 在场但⛔ 改生效字段＝说"没改动"，⛔ 跟着 present 喊收窄', JSON.stringify(b5));
+    else bad('[8] 那份空档被读成了"已收窄"（#122 那副脸回到屏幕上了）', JSON.stringify(b5));
+    await page5.close();
+
     // ── [6] 全程干净 ──
     const net4xx = net.filter((x) => !x.includes('favicon'));
     if (perr.length === 0 && net4xx.length === 0) ok('[6] 全程无 pageerror、无 4xx/5xx');

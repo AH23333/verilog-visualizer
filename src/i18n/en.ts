@@ -686,4 +686,9 @@ export const EN: Record<string, string> = {
   'MCP 桥在听': 'MCP bridge listening',
   'MCP 桥未起': 'MCP bridge not up',
   '· 在途审批 {n}': '· {n} approval(s) in flight',
+  // R200／#116：工程 `.vv/api.json` 在桌面也真被读了，角标要说得出它动没动（三档下落⛔ 糊成一句）。
+  '工程关掉了端点 {list}': 'project overlay closed endpoint(s) {list}',
+  '工程裁窄了工具面': 'project overlay narrowed tool endpoints',
+  '工程那份档没改动生效字段': 'project overlay present but nothing enforced changed',
+  '那份档有 {n} 颗没认': '{n} entry/entries in that file unrecognised',
 };

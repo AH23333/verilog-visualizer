@@ -1,0 +1,104 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  foldApiOverlay, surfaceOpen, OVERLAY_ENTRY_KEYS, OVERLAY_TOP_KEYS, INTRINSIC_KEYS, SURFACE_NAMES,
+  type VVApiContract,
+} from '../../shared/apiOverlay';
+import { OVERLAY_ENTRY_KEYS as SHELL_ENTRY_KEYS } from '../../extension/src/apiSurface';
+
+const REPO = join(__dirname, '..', '..');
+const DEFAULTS = JSON.parse(readFileSync(join(REPO, 'extension/api/vv-api.defaults.json'), 'utf8')) as VVApiContract;
+const FIXTURES = JSON.parse(readFileSync(join(REPO, 'shared/apiOverlayFixtures.json'), 'utf8')) as {
+  cases: Array<Record<string, any>>;
+};
+
+/** 排序后的端点串（两壳比的是同一形状，⛔ 依赖 JSON 里的原始顺序）。 */
+const surf = (c: VVApiContract, id: string) => [...(c.tools[id]?.surfaces ?? [])].sort().join(',');
+/** 整份拒绝的正件：整张工具表要与默认账**逐字节相等**（⛔ 是"生效字段相等"——那半句由 narrowed 管）。 */
+function toolsIdentical(c: VVApiContract): boolean {
+  const canon = (t: Record<string, any>) => Object.keys(t).sort()
+    .map((k) => k + ':' + JSON.stringify(Object.entries(t[k]).sort(([a], [b]) => a.localeCompare(b)))).join('|');
+  return canon(c.tools) === canon(DEFAULTS.tools);
+}
+
+describe('R200／#116：`.vv/api.json` 折叠主人（shared/apiOverlay）——两壳成对判的 TS 那一半', () => {
+  it(`① 夹具逐案：一颗⛔ 少（现读 ${FIXTURES.cases.length} 案，下限 15）`, () => {
+    expect(FIXTURES.cases.length, '夹具瘦到 15 案以下＝这半刀退化成三言两语').toBeGreaterThanOrEqual(15);
+    for (const cs of FIXTURES.cases) {
+      const f = foldApiOverlay(DEFAULTS, cs.overlayText ?? null);
+      const e = cs.expect;
+      const who = cs.name as string;
+      if ('present' in e) expect(f.present, `${who}·present`).toBe(e.present);
+      if ('narrowed' in e) expect(f.narrowed, `${who}·narrowed`).toBe(e.narrowed);
+      if ('rejectCount' in e) expect(f.rejects.length, `${who}·rejectCount=${JSON.stringify(f.rejects)}`).toBe(e.rejectCount);
+      for (const s of (e.rejectHas ?? [])) {
+        expect(f.rejects.join('\n'), `${who}·报错要点名「${s}」`).toContain(s);
+      }
+      for (const [id, want] of Object.entries(e.surfacesOf ?? {})) expect(surf(f.contract, id), `${who}·${id} 的端点集`).toBe(want);
+      for (const [id, want] of Object.entries(e.approvalOf ?? {})) {
+        expect(f.contract.tools[id]?.requiresApproval === true, `${who}·${id} 要不要点头（只许加严）`).toBe(want);
+      }
+      for (const [id, want] of Object.entries(e.timeoutOf ?? {})) expect(f.contract.tools[id]?.timeoutMs, `${who}·${id}·timeoutMs`).toBe(want);
+      for (const [id, want] of Object.entries(e.maxConcurrentOf ?? {})) expect(f.contract.tools[id]?.maxConcurrent, `${who}·${id}·maxConcurrent`).toBe(want);
+      for (const [name, want] of Object.entries(e.globalOf ?? {})) {
+        expect(f.contract.surfacesGlobal?.[name] !== false, `${who}·总开关 ${name}`).toBe(want);
+      }
+      if ('apiVersion' in e) expect(f.contract.apiVersion, `${who}·apiVersion 只记账`).toBe(e.apiVersion);
+      if (e.defaultsIntact === true) expect(toolsIdentical(f.contract), `${who}·整份拒绝＝工具表一颗⛔ 动`).toBe(true);
+      if ('closedSurfaces' in e) expect([...f.closedSurfaces].sort(), `${who}·这份档关掉了哪几台端点`).toEqual([...e.closedSurfaces].sort());
+    }
+  });
+
+  it('② 夹具自己的形状：narrowed=true 与"固有属性越权"两族都⛔ 许空（空表＝尺瞎）', () => {
+    const narrow = FIXTURES.cases.filter((c) => c.expect?.narrowed === true);
+    // ⚑ 按 `kind` 数，⛔ 按报错子串数——"忽略（⛔ 整份拒绝）"那句野字段告警里也含"整份拒绝"四字，
+    //   拿它当谓词会把三族野字段格一起算成越权⇒那颗数会说谎（名册 422/486 那一族：判红谓词要按"那一行指的是谁"写）。
+    const refused = FIXTURES.cases.filter((c) => c.kind === 'intrinsicRefusal');
+    expect(narrow.length, '没有一格正件说"收窄真的起效了"＝narrowed 这半⛔ 被测过').toBeGreaterThanOrEqual(3);
+    expect(refused.length, '"固有属性越权⇒整份拒绝"那族至少三格（perm/returns/混合）').toBeGreaterThanOrEqual(3);
+    for (const c of refused) {
+      expect(c.expect.defaultsIntact, `${c.name}·越权那族必同时钉"默认账一颗⛔ 动"`).toBe(true);
+    }
+    const presentNotNarrowed = FIXTURES.cases.filter((c) => c.expect?.present === true && c.expect?.narrowed === false);
+    expect(presentNotNarrowed.length, '#122 那一族（在场但⛔ 收窄）至少三格').toBeGreaterThanOrEqual(3);
+  });
+
+  it('③ 壳侧⛔ 留第二份名单：apiSurface 转出的就是主人那颗数组', () => {
+    expect(SHELL_ENTRY_KEYS).toBe(OVERLAY_ENTRY_KEYS);
+    expect([...OVERLAY_ENTRY_KEYS].sort()).toEqual(['maxConcurrent', 'requiresApproval', 'surfaces', 'timeoutMs']);
+    expect([...OVERLAY_TOP_KEYS].sort()).toEqual(
+      ['$schema', 'apiVersion', 'kind', 'schemaVersion', 'sources', 'surfacesGlobal', 'tools']);
+    expect([...INTRINSIC_KEYS].sort()).toEqual(['perm', 'ref', 'returns', 'sideEffects']);
+    // 四颗可写字段⛔ 许同时出现在"固有属性"名单里（出现了就是自己跟自己打架：写它既合法又整份拒绝）
+    for (const k of OVERLAY_ENTRY_KEYS) expect(INTRINSIC_KEYS, `${k} 同属两张表`).not.toContain(k);
+  });
+
+  it('④ 闸②的三种问法：总开关 ∧ 工具端点 ∧ 查无此颗（⛔ 让野 id 走成"放行"）', () => {
+    expect(surfaceOpen(DEFAULTS, 'host.getConfig', 'rpc'), 'getConfig 在册只开 rpc').toBe(true);
+    expect(surfaceOpen(DEFAULTS, 'host.getConfig', 'mcp'), '它没开 mcp＝该拒').toBe(false);
+    expect(surfaceOpen(DEFAULTS, 'sys.listTools', 'cli'), 'cli 被 surfacesGlobal 总闸关着').toBe(false);
+    expect(surfaceOpen(DEFAULTS, 'no.such.tool', 'rpc'), '查无此颗⛔ 等于放行').toBe(false);
+    const closed = foldApiOverlay(DEFAULTS, '{"surfacesGlobal":{"rpc":false}}').contract;
+    expect(surfaceOpen(closed, 'host.getConfig', 'rpc'), '整台关掉后连在册颗也⛔ 通').toBe(false);
+    const cut = foldApiOverlay(DEFAULTS, '{"tools":{"host.copyToSandbox":{"surfaces":["rpc"]}}}').contract;
+    expect(surfaceOpen(cut, 'host.copyToSandbox', 'mcp'), '工程把 mcp 裁掉后桌面/桥那颗必拒').toBe(false);
+    expect(surfaceOpen(cut, 'host.copyToSandbox', 'rpc'), '留下的那颗照常通').toBe(true);
+    expect(SURFACE_NAMES.length, '端点词表颗数（新增一端点要同批改桌面那句）').toBe(4);
+  });
+
+  it('⑤ 生效账⛔ 就地改默认账（改一颗工具的端点集不能让随包那份账跟着变形）', () => {
+    const before = surf(DEFAULTS, 'host.copyToSandbox');
+    const folded = foldApiOverlay(DEFAULTS, '{"tools":{"host.copyToSandbox":{"surfaces":["rpc"]}}}').contract;
+    expect(surf(folded, 'host.copyToSandbox'), '折好的那份确实裁了').toBe('rpc');
+    expect(surf(DEFAULTS, 'host.copyToSandbox'), '默认账本体被写脏了').toBe(before);
+  });
+
+  it('⑥ 告警顺序＝扩展壳那一侧的形状（⛔ 进成对判：Rust 的 Map 按键名字典序走，见夹具 _orderNote）', () => {
+    const f = foldApiOverlay(DEFAULTS, '{"headless":true,"tools":{"no.such":{"surfaces":["rpc"]},"host.copyToSandbox":{"timeouts":60}}}');
+    expect(f.rejects.length, '三颗野东西＝三条点名').toBe(3);
+    expect(f.rejects[0], '第 0 条＝顶层字段').toContain('headless');
+    expect(f.rejects[1], '第 1 条＝未知工具（文本序里它在条目前面）').toContain('未知工具 no.such');
+    expect(f.rejects[2], '第 2 条＝条目野字段').toContain('timeouts');
+  });
+});

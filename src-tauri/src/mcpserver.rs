@@ -378,22 +378,32 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
     let args = if args.is_object() { args } else { json!({}) };
     if tool.is_empty() {
         let msg = "[API_BAD_REQUEST] 请求缺 tool 字段（那一枪没人知道你要打哪颗）".to_string();
-        audit::log(root, "(无 tool)", "denied", t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+        audit::log(root, "(无 tool)", crate::gates::verdict_for("BAD_REQUEST"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
         return json!({ "id": id, "ok": false, "code": "BAD_REQUEST", "message": msg, "traceId": trace }).to_string();
     }
     let dt = match DESKTOP_TOOLS.iter().find(|t| t.id == tool) {
         Some(t) => t,
         None => {
             let msg = format!("[API_NOT_REGISTERED] {tool}：桌面注册表（只读 {} 颗）没有这颗——sys.listTools 现读在册名单", DESKTOP_TOOLS.len());
-            audit::log(root, &tool, "not-registered", t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+            audit::log(root, &tool, crate::gates::verdict_for("NOT_REGISTERED"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
             return json!({ "id": id, "ok": false, "code": "NOT_REGISTERED", "message": msg, "traceId": trace,
-                "hint": "桌面壳的桥此刻只服务只读注册表；写面要等 HITL 上屏那一刀（PRODUCT_FORM §4#14）" }).to_string();
+                "hint": format!("可点名问 sys.listTools（scope=desktop-registry，现读 {} 颗）；写面五颗自 R163-C 起就在册并真过浮卡", DESKTOP_TOOLS.len()) }).to_string();
         }
     };
+    // 闸②端点（R200／#116 后半＋#126）：这份工程的 `.vv/api.json` 有权把 mcp 整台关掉、或把这颗裁掉。
+    // 此前桌面的桥⛔ 读那份档＝工程写下"只许走 mcp"或"关掉 mcp"都照打照写，与扩展壳给出相反答案。
+    let contract = crate::gates::effective(root).contract;
+    if !crate::gates::surface_open(&contract, &tool, "mcp") {
+        let msg = format!("[API_SURFACE_DENIED] {tool}：端点未对 mcp 开放（生效账＝<工程根>/.vv/api.json 折过的产品工具账）");
+        audit::log(root, &tool, crate::gates::verdict_for("SURFACE_DENIED"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+        return json!({ "id": id, "ok": false, "code": "SURFACE_DENIED", "message": msg, "traceId": trace,
+            "hint": "这是工程自己写的收窄，⛔ 靠重试绕过：要么由人在那份档里改回，要么换那颗有 VS Code 闸面的壳" }).to_string();
+    }
     let missing: Vec<&str> = dt.required.iter().copied().filter(|k| args.get(*k).is_none()).collect();
     if !missing.is_empty() {
         let msg = format!("[API_BAD_ARGS] {tool} 缺必填实参：{missing:?}");
-        audit::log(root, &tool, "denied", t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+        // 这颗⛔ 是"有人摇了头"：缺实参＝调用方的枪打歪，扩展壳同档落 error（R200／#137 那张表）。
+        audit::log(root, &tool, crate::gates::verdict_for("BAD_ARGS"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
         return json!({ "id": id, "ok": false, "code": "BAD_ARGS", "message": msg, "traceId": trace }).to_string();
     }
     // 审批闸（R163-C）：requiresApproval 的颗先过人的浮卡——没人点头＝NOT_APPROVED（账 denied）。
@@ -401,7 +411,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         let detail = (dt.detail)(&args);
         if !host.approval(&tool, &detail) {
             let msg = format!("[API_NOT_APPROVED] {tool}：用户未批准（摇头，或 540s 内没人看见——浮卡超时按拒算）");
-            audit::log(root, &tool, "denied", t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+            audit::log(root, &tool, crate::gates::verdict_for("NOT_APPROVED"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
             return json!({ "id": id, "ok": false, "code": "NOT_APPROVED", "message": msg, "traceId": trace,
                 "hint": "人没点头＝这次意图已尽，⛔ 循环重试同一颗；请人类明示后由人自己落笔，或改走有 VS Code 弹窗的那颗壳" }).to_string();
         }
@@ -425,7 +435,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
             json!({ "id": id, "ok": true, "result": result }).to_string()
         }
         Err((code, message)) => {
-            audit::log(root, &tool, "error", t0.elapsed().as_micros(), &trace, &args, Some(&message), "agent", "mcp");
+            audit::log(root, &tool, crate::gates::verdict_for(&code), t0.elapsed().as_micros(), &trace, &args, Some(&message), "agent", "mcp");
             json!({ "id": id, "ok": false, "code": code, "message": message, "traceId": trace }).to_string()
         }
     }
@@ -884,6 +894,24 @@ mod tests {
         assert_eq!(ghost["traceId"].as_str().unwrap().len(), 8, "人手里那串＝账上那行");
     }
 
+    /// R200／#137：缺必填那颗要落 `error`（调用方把枪打歪），⛔ 落 `denied`——那词在扩展壳专指
+    /// "人在浮卡上摇了头"（`toolRegistry.ts` 的 `fail('NOT_APPROVED','denied')`），拿它当万用词
+    /// 会让读账的一方（人也包括 `sys.readAudit` 那端的 agent）把"实参没带对"听成"用户拒绝了"，
+    /// 而这两句的下一枪完全不同：前者改实参重打，后者⛔ 重打。
+    #[test]
+    fn bridge_logs_bad_args_as_error_not_as_a_human_refusal() {
+        let root = std::env::temp_dir().join(format!("vv-mcp-va-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":9,"tool":"fs.writeTextFile","args":{}}"#, &mut fake(true))).unwrap();
+        assert_eq!(out["code"], json!("BAD_ARGS"), "缺 uri/content＝BAD_ARGS：{out}");
+        let day = audit::today();
+        let text = std::fs::read_to_string(root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"))).unwrap_or_default();
+        let line = text.lines().rev().find(|l| l.contains("fs.writeTextFile")).expect("那一枪要上账");
+        assert!(line.contains(r#""verdict":"error""#), "缺实参那颗要落 error，账上却是：{line}");
+        assert!(!line.contains(r#""verdict":"denied""#), "`denied` 专指人摇头，⛔ 当万用词：{line}");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
     #[test]
     fn bindings_get_reads_the_same_chain_as_rpc() {
         let root = std::env::temp_dir().join(format!("vv-mcp-{}", audit::trace_id()));
@@ -892,6 +920,33 @@ mod tests {
         let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":3,"tool":"bindings.get","args":{}}"#, &mut fake(true))).unwrap();
         assert_eq!(out["ok"], json!(true));
         assert_eq!(out["result"]["top.v::a1"], json!("adder.v"));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// R200／#116：工程 `.vv/api.json` 在桌面桥那条线上**真被读**——三档下落各一格，
+    /// 反向那档（没那份档＝在册那颗照打）必钉：⛔ 把"没档"读成"全关"会当场打死 agent 那条线。
+    #[test]
+    fn bridge_follows_the_project_overlay_surfaces() {
+        let root = std::env::temp_dir().join(format!("vv-mcp-ov-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let no_file: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"bindings.get","args":{}}"#, &mut fake(true))).unwrap();
+        assert_eq!(no_file["ok"], json!(true), "没那份档时桥照旧服务在册那颗（fail-open 的**这一档**是设计）");
+        std::fs::create_dir_all(root.join(".vv")).unwrap();
+        std::fs::write(root.join(".vv").join("api.json"), "{\"surfacesGlobal\":{\"mcp\":false}}").unwrap();
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":2,"tool":"bindings.get","args":{}}"#, &mut fake(true))).unwrap();
+        assert_eq!(out["ok"], json!(false), "工程关掉 mcp＝这颗必拒");
+        assert_eq!(out["code"], json!("SURFACE_DENIED"), "那颗码要说得出是端点闸挡的（⛔ 混进 NOT_REGISTERED）");
+        assert!(out["message"].as_str().unwrap_or("").contains("[API_SURFACE_DENIED]"), "两壳同形：带 [API_* 前缀");
+        assert!(out["hint"].is_string(), "拒单必带下一步（R165 那条纪律）");
+        let day = audit::today();
+        let text = std::fs::read_to_string(root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"))).unwrap_or_default();
+        assert!(text.contains("\"surface-denied\""), "端点闸那一挡要落账：{text}");
+        // 只裁一颗时别那颗照旧通（⛔ 一份档砖死全应用）
+        std::fs::write(root.join(".vv").join("api.json"), "{\"tools\":{\"bindings.get\":{\"surfaces\":[\"rpc\"]}}}").unwrap();
+        let cut: Value = serde_json::from_str(&handle_line(&root, r#"{"id":3,"tool":"bindings.get","args":{}}"#, &mut fake(true))).unwrap();
+        assert_eq!(cut["code"], json!("SURFACE_DENIED"), "把一颗裁到只剩 rpc＝桥那条线必拒");
+        let other: Value = serde_json::from_str(&handle_line(&root, r#"{"id":4,"tool":"sys.listTools"}"#, &mut fake(true))).unwrap();
+        assert_eq!(other["ok"], json!(true), "只裁一颗，别那颗照旧通");
         std::fs::remove_dir_all(&root).ok();
     }
 

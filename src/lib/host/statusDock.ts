@@ -26,7 +26,22 @@ function line(s: ShellStatus | null, failed: boolean): string {
         ? t('桥在听') + (s.pendingApprovals > 0 ? ' ' + t('· 在途审批 {n}', { n: s.pendingApprovals }) : '')
         : t('桥待 agent 起'))
     : (s.bridgeListening ? t('MCP 桥在听') : t('MCP 桥未起'));
-  return `${shell} · ${gates} · ${bridge}`;
+  // R200／#116：工程那份 `.vv/api.json` 现在在桌面也真被读了——角标要说得出它动没动。
+  // ⚠ 三档下落⛔ 糊成一句：没那份档＝一句⛔ 说；有档但⛔ 改生效字段＝"没改动"（⛔ 跟着 present 就说"已收窄"，那正是 #122）；
+  //   有野字段＝那颗数得上屏（"我以为裁过了"与"其实⛔ 裁过"必须分得开）。
+  const ov = s.override;
+  const parts: string[] = [shell, gates, bridge];
+  if (ov?.present) {
+    if (ov.narrowed) {
+      parts.push(ov.closedSurfaces.length
+        ? t('工程关掉了端点 {list}', { list: ov.closedSurfaces.join('/') })
+        : t('工程裁窄了工具面'));
+    } else {
+      parts.push(t('工程那份档没改动生效字段'));
+    }
+    if (ov.rejects.length) parts.push(t('那份档有 {n} 颗没认', { n: ov.rejects.length }));
+  }
+  return parts.join(' · ');
 }
 
 async function refresh(): Promise<void> {
