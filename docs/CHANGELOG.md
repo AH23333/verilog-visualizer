@@ -770,6 +770,16 @@ M0 的十五把尺里没它们的格子。⇒ 那些批"有尺"是事实，"尺�
 补臂排在 R197（本批只给我自己的新尺补了 M39/M40/M41）。
 
 ---
+## [未发布 Unreleased] — R201（#156 桌面 selfCheck 刀）：agent 进门第一枪在桌面上问得出了——外加从 R200 码束里抓回的两笔（空转按钮・0 字节画布）（2026-10-24）
+
+- **桌面桥注册表第 10 颗 `sys.selfCheck`（D2 补位）**：三段全用现成主人（`gates::effective`/grants/probe＋直读当日账全档 byVerdict＋denials 尾 5，R184 口径 `audit.roll` 记账行⛔ 混统计）；drift 桌面专属第二向＝契约 mcp 面−桌面在册的**子集差报数**（桌面天然是子集，报数⛔ 报警——"永远响的自检＝没人看的自检"）。可选 probe 复用 `gates::probe`（与 describeTool 同一把尺，⛔ 第二遍判序）。
+- **真行为三态钉死**（cargo）：无 .vv＝attention；打过几枪＝ready＋probe 如实报"这颗要点头"；**关整条 mcp 线连自检都被 SURFACE_DENIED＝闸一视同仁⛔ 开后门**；**关单颗＝生效账折得动、findings 点名到那颗**。分岔名单两枚眼睛同步（cargo known＋vitest KNOWN_DIV——只喂一边另一边当场红，本轮红的就是 vitest 那半，红得对）。
+- **#152 同刀结案**：真管臂 `real_pipe_answers_the_first_two_agent_shots`——agent 进门头两枪（listTools 看册・selfCheck 问闸）走真命名管道整链（FFI＋byte 分帧＋分发＋账）。
+- **抓回 R200 遗留两笔**：① `SandboxToolbar` 部件绑定按钮 onClick 被换成空转占位（主 tsc 从 unused setter 边线抓到，还原后 r84 台架五臂全咬住）；② `SandboxCanvas.tsx` 被打成 **0 字节**（本刀强杀中途台架的连带——finally⛔ 跑、备份链断；HEAD 检出还原 3620 行，r60 复跑 7/7）。**在册新规矩：杀台架进程后必须立刻 git status＋零字节扫描**；台架按用户拍板停跑，只在新尺落地当批单验所属那一颗。
+- 读数：cargo **81/81**・vitest **581/581**・主 tsc 零・`pnpm build` ✓・r60 单跑 7/7・r84 台架单跑五臂全咬住（77 批⛔ 整跑：本刀除按钮还原外⛔ 动 SPA 源，受影响两颗档单跑绿）。§8AS 的"下一刀 #156"翻牌 ✅。
+
+---
+
 ## [未发布 Unreleased] — R195（#110 姿态常驻刀）：桌面壳左下角开口说话——"在哪颗壳、闸账在不在场、桥听没听、几个人欠着审批"（2026-10-23）
 
 - **第 19 颗 RPC `status`**：`{shell, gatesPresent, bridgeListening, pendingApprovals}`——桌面臂现读 `mcpserver::bridge_listening()`＋`approval::pending_count()`（拆 `status_json` 纯函数可测）；扩展臂动态 import 拿 `mcpBridge.bridgeSnapshot()`（mcpBridge→dispatch 已有边，⛔ 再加静态边成环）。

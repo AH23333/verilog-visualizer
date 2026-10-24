@@ -1731,7 +1731,7 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 
 **下一刀（§8AW 末段口径照旧）**：#156（桌面 `sys.selfCheck`，可与 #152 同刀）→ #159（编译日志宿主侧留档）→ #155（第 20 颗 RPC＝就地改设置——`tauri-plugin-dialog` 那颗料可能就在这刀接上）→ 台架三笔账（本段 1–3）。真机欠项累计＝§8AQ 七格・§8AR 六格・§8AS 八格・§8AT 五格・§8AU 五格・§8AV 一格・§8AW 两格（归他）。
 
-## 8AY. R201 会话快照（#156 桌面 sys.selfCheck 刀，2026-10-24 开工——**设计定稿·施工中**，随做随更）
+## 8AY. R201 会话快照（#156 桌面 sys.selfCheck 刀，2026-10-24——**收官**，读数见段尾）
 
 **目标**（§8AS/8AW 口径）：桌面桥 D0/D1/D3 都在、独缺 **D2 `sys.selfCheck`**——agent 进门第一枪"这套 API 现在能不能用、哪道闸在拦"在桌面上问不出。#152（真管上问过 sys.listTools）同刀捎带。
 
@@ -1745,11 +1745,17 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 - 台架：按用户拍板⛔ 整架复称；新尺落地当批只单验所属那一颗。
 
 **落点清单**：
-1. ☐ mcpserver.rs：注册表第 10 颗＋`self_check(root,args)` 实现＋handle_line 分发臂。
-2. ☐ cargo：三态臂＋假账计数臂。
-3. ☐ r195 活验档扩臂（真管打 sys.selfCheck 一枪＝#152 结案证据）。
-4. ☐ 验证：cargo 全跑・vitest 全量（第六把尺吃颗数≥8 自动过，⛔ 动契约/名册/SPA ⇒ 免终批——mcpserver.rs 是 Rust，SPA bundle 未动）。
-5. ☐ 落账（#156/#152 翻牌）＋两束提交。
+1. ☑ mcpserver.rs：注册表第 10 颗 `sys.selfCheck`＋`self_check`（三段全用现成主人：gates::effective/grants_effective/probe＋直读当日账）＋分发臂。两把分岔名单同步长一颗（cargo known 表＋vitest KNOWN_DIV——名单两枚眼睛，只喂一边另一边当场红，本轮红的就是 vitest 那半）。
+2. ☑ cargo 三态臂：①无 .vv＝审计未开户响 attention；②打过几枪＝ready＋probe 如实报 fs.writeTextFile 要点头；③两幕真行为——**关掉整条 mcp 线连 selfCheck 都被 SURFACE_DENIED（自检⛔ 开后门）**、**只关单颗＝生效账折得动、drift 点名到那颗**。中途两笔断言改对：overlay 字段名 surfacesGlobal（我编的 surfaces 被折档正确忽略）、tools 单颗收窄是合法语义（⛔ 当"非法字段"断言）。
+3. ☑ #152 结案证据＝cargo 真管臂 `real_pipe_answers_the_first_two_agent_shots`（agent 进门头两枪 listTools＋selfCheck 走真命名管道整链）。
+4. ☑ 验证：cargo **81/81**・vitest **581/581**・主 tsc 零・build ✓（本刀⛔ 动契约/RPC 名册/SPA 源——除下述按钮还原——77 批免整跑，r60/r84 两颗受影响档单跑绿）。
+5. ☑ 落账＋两束提交。
+
+**本刀抓回的两笔 R200 遗留（都⛔ 出自本刀、都⛔ 被 R200 的终验网抓到过）**：
+- **部件绑定按钮空转**：`SandboxToolbar.tsx` 的 onClick 在 R200 码束里被换成 `/* 空转 */` 占位（setter 还在解构、对话框还挂着、右键菜单活得好好的，唯独顶部按钮按了没反应）。主 tsc 靠 noUnusedLocals 从"unused setter"这条边线抓到——已还原原接线（与 r84-mutate 的 from 锚逐字同串），r84 台架五臂复跑全咬住。⚠ 教训：R200 收口的"主 tsc 零"读数对**当时盘上那份**成立——行为回归（空转但类型完整）只有台架锚/活验能抓，**台架停跑的敞口这笔又演示了一遍**。
+- **SandboxCanvas.tsx 被打成 0 字节**：r60 起手 pageerror 现形（`does not provide an export named 'default'`→活动栏空）。归因：本刀**强杀中途的台架复称**——台架"备份→写变异→还原"的链条在 SIGKILL 下 finally⛔ 跑，且 r84 异常退出路径下备份链断。HEAD 有完整版（04807c7 内），`git checkout` 还原 3620 行、r60 复跑 **7/7** 全绿。⚠ 在册规矩加一条：**杀台架进程后必须立刻 git status＋零字节扫描**（本轮靠 r60 自己炸出来才没溜进提交）。
 
 **基线**：HEAD ea0378b・vitest 581/581・cargo 79/79・终批 77 格三零（R200 接盘轮实证）。
+
+**本刀途中抓回一笔 R200 码束混入的回归**（主 tsc 报的，非本刀引入）：`SandboxToolbar.tsx` 的「部件绑定」按钮 onClick 被换成了 `/* 空转 */` 占位——setter 还在解构、对话框还挂着、右键菜单那颗活得好好的，唯独顶部按钮按了没反应（＝"看得见而⛔ 通"最坏的一种；r84 台架锚也吃失配）。已还原原接线（`activeFile && setFileBindingId(activeFile.id)`，与 r84-mutate 的 from 锚逐字同串）。⚠ 这笔说明：R200 码束收口时的"主 tsc 零"读数**对当时那份盘成立、对盘上混入的行为回归无效**——tsc 只抓了 unused setter 这条边线，靠的是 noUnusedLocals 恰好覆盖；行为级回归（按钮空转但类型完整）只有 r84 那类台架锚或活验能抓，**台架停跑的敞口这笔又演示了一遍**。
 
