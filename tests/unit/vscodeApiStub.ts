@@ -40,6 +40,10 @@ export type TreeItemCollapsibleState = 0 | 1 | 2;
 export const TextEditorRevealType = { Auto: 0, AtTop: 1, InCenter: 2, InCenterIfOutsideViewport: 3 } as const;
 /** 与 vscode.DiagnosticSeverity 同值 */
 export const DiagnosticSeverity = { Error: 0, Warning: 1, Information: 2, Hint: 3 } as const;
+/** R200／#115 后半：`ConfigurationTarget` 也是真宿主的公开面（那颗「挑后端」的命令要选写到工程还是用户全局）。
+ *  ⚠ 这颗桩**暂时⛔ 记落点**（`update` 收下第三颗但不存）——"写进了哪一层"这一格目前只有类型层在场，
+ *  行为层归真机点验单（束12）；下一批要证它，就给 `state` 补一颗 `configTargets` 流水，⛔ 悄悄当已验。 */
+export const ConfigurationTarget = { Global: 0, Workspace: 1, WorkspaceFolder: 2 } as const;
 
 /** 真宿主的 `Thenable` 更宽（onRejected 可选、回值可为 Thenable）；收成一种形状是为了让桩自己过 strict。
  *  ⚠ 这里的 cast 只住桩；被测代码那条通道由 `then()` 助手与它自己的判据守着。 */
@@ -603,7 +607,8 @@ export const workspace = {
   /** 配置仓库：键＝`section.key` 全名；update() 存进去并 fire 一颗 affectsConfiguration=>true */
   getConfiguration: (section?: string) => ({
     get: <T>(key: string): T | undefined => state.configValues[`${section ?? ''}.${key}`] as T | undefined,
-    update: async (key: string, value: unknown) => {
+    update: async (key: string, value: unknown, _target?: unknown) => {
+      // ⚠ `_target` 收下而⛔ 记流水＝"写到工程还是用户全局"那一维目前没有行为层证人（束12 点验单）
       state.configValues[`${section ?? ''}.${key}`] = value;
       for (const fn of [...state.configListeners]) fn({ affectsConfiguration: () => true });
     },

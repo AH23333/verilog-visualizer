@@ -49,8 +49,27 @@ export interface WriteReceipt { path: string, bytes: number, created: boolean, r
 /** `status` 回包（命名 interface——泛型⛔ 带分号，先例＝SourceBody/WriteReceipt）。 */
 /** 工程 `.vv/api.json` 在桌面上折出来的那段读数（R200／#116）。`narrowed` 的口径＝**生效字段变了**，⛔ 等于"文件在场"。 */
 export interface OverlayReadout { present: boolean; narrowed: boolean; rejects: string[]; closedSurfaces: string[] }
+export interface GrantsReadout { present: boolean; active: boolean; boundSubjects: string[]; notes: string[] }
+/**
+ * 审计通道现状（R200／#117）：字段名与扩展壳 `apiAudit.ts::auditChannelState()` 逐字同套。
+ * ⚠ 两颗⛔ 同义，读的人要分得开：桌面一枪一行直写、⛔ 内存缓冲⇒`pending` 恒 0（同形⛔ 同语义）；
+ * `ready` 只答"账目录此刻在不在盘上"——扩展壳那颗答的是"工程开户没开户（⛔ 开户＝整条通道静默）"。
+ */
+export interface AuditReadout { ready: boolean; pending: number; lost: number; lastError: string | null }
+/**
+ * agent 后端读数（R200／#115）：`backend`＝现在真正在答的那颗（此前面板⛔ 从不知道，只会写"AI:"），
+ * `rows`＝名册与这台机器的可用性，来自**唯一真源** `shared/agentBackends.json`（两壳同一份）。
+ * ⚠ `row.label`/`row.why` 是名册里的**数据**（⛔ 由 `t()` 翻，与契约的 title 同一口径）；
+ *    `apiKeyPresent` 只说"填了没有"——密钥原值⛔ 上屏也⛔ 进账（与 `argsDigest` 同一条底线）。
+ */
+export interface AgentRowReadout { id: string; label: string; bin: string; envKey: string; available: boolean; why: string }
+export interface AgentReadout { backend: string; model: string | null; apiKeyPresent: boolean; rows: AgentRowReadout[] }
 
-export interface ShellStatus { shell: string, gatesPresent: boolean, bridgeListening: boolean, pendingApprovals: number, override?: OverlayReadout }
+export interface ShellStatus { shell: string, gatesPresent: boolean, bridgeListening: boolean, pendingApprovals: number, override?: OverlayReadout, grants?: GrantsReadout, audit?: AuditReadout, agent?: AgentReadout,
+  /** R200／#157：现在开的**哪颗目录**（桌面＝生效工程根・扩展壳＝工作区文件夹），两壳同键各报自己的真值。 */
+  projectRoot?: string,
+  /** 那颗目录是怎么被选中的：`launchedWith`／`lastProject`／`noProjectChosen`（桌面）或 `workspaceFolder`（扩展壳）；认不到的值界面照原文念出来。 */
+  projectRootSource?: string }
 /**
  * R199／#116：`getConfig` 回包里"这批值从哪来、哪几颗没认"那四颗（桌面首页要说这句）。
  * 命名 interface 的理由同 `SourceBody`（泛型实参带分号会截断「前端调用表」那把尺的抽取）。
@@ -61,6 +80,23 @@ export interface ConfigProvenance {
   sourcePath?: string | null;
   sourceError?: string | null;
   ignored?: Array<{ key: string, why: 'type' | 'range' | 'enum' | 'unknown' }>;
+  /**
+   * R200／#120 前半：同一颗 `getConfig` 回包里那些**当前值**也钉进类型（此前类型只写出处四颗，
+   * 值是靠 `HostConfig` 另一条路读的 ⇒ 那块只读面板一次问两颗出口会拼出两份真值）。
+   * 全用可选：⛔ 在这里补默认值（默认由宿主交，界面念"没读到"就完了——#116 那颗假权威的反面）。
+   */
+  compile?: Partial<{ topModule: string; yosysOptions: string; noFlatten: boolean; noOpt: boolean; autoRecompile: boolean }>;
+  sandbox?: Partial<{ gridSize: number; showGrid: boolean; snapToGrid: boolean; wireStyle: string; defaultBits: number; autoStartSim: boolean; simSpeedMs: number; foldConstants: boolean }>;
+  bindings?: { policy: string };
+  /** 束12 那颗新键：`verilogViz.agent.backend` 的当前值（名单主人＝`shared/agentBackends.json`） */
+  agent?: { backend: string };
+  editorFontSize?: number | null;
+  /**
+   * R200／#158：`verilogViz.language` 那颗键的**原始值**（两壳同键各报自己的事实・没写＝null）。
+   * ⚠ 这里⛔ 判断——取舍只许住 `shared/languageOwner.ts`（Rust 再写一份折法＝#147/#154 那族"两套真值"回来）。
+   * 桌面壳的前端在**渲染前**读它（`src/lib/host/locale.ts::bootLocale`）；扩展壳那条线走 `<meta name="vv-locale">`。
+   */
+  languageRaw?: string | null;
 }
 export function bridgeConfigProvenance(): Promise<ConfigProvenance> {
   return rpc<ConfigProvenance>('getConfig', {});

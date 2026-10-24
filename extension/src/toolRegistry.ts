@@ -56,6 +56,9 @@ export interface ToolDef {
 }
 
 const registry = new Map<string, ToolDef>();
+let pendingApprovals = 0;
+
+export function pendingApprovalCount(): number { return pendingApprovals; }
 
 /** 注册（幂等守护：同 id 二次注册＝编程错误，当场炸） */
 export function registerTool(def: ToolDef): void {
@@ -86,7 +89,10 @@ export const onToolExecuted = toolExecuted.event;
 /**
  * 统一执行入口。闸序与 dispatch 同一硬序（§9.4）：
  * ① 登记（registry∧契约 双查，孤儿任一＝not-registered）→ ② surfaces（全局开关∧工具面）
- * → ③ 档案 grants → ④ requiresApproval 且调用方非交互 ⇒ HITL 弹窗 → handler → 审计 auto/approved。
+ * → ③ 档案 grants → ②′ 实参（必填在场 ∧ 类型对得上，任一不合＝BAD_ARGS）
+ * → ④ requiresApproval 且调用方非交互 ⇒ HITL 弹窗 → handler → 审计 auto/approved。
+ * ⚠ ②′ 排在 ②③ **之后**是刻意的（R200 束2）：先说"你没资格打这颗"，再说"你这枪怎么打"——
+ *   顺序反过来＝同一颗调用在扩展壳收 BAD_ARGS、在桌面收 SURFACE_DENIED/NOT_GRANTED，两壳两张脸。
  * 审计七 verdict 与 dispatch 逐字同账；args 只落形状摘要（apiAudit.digestOf 同源）。
  */
 export async function executeTool(
@@ -129,6 +135,15 @@ export async function executeTool(
       `registry=${!!def} contract=${!!ct}`,
       '两颗账里没有这个名字——sys.listTools 拿真名清单；sys.describeTool {"tool":"…"} 可预演任意名字');
   }
+  // 先判调用资格再校验实参，确保两壳交回相同的首拒码。
+  if (!canSurface(id, caller.surface)) {
+    return fail('SURFACE_DENIED', 'surface-denied', `[API_SURFACE_DENIED] ${id}：端点未对 ${caller.surface} 开放（契约工具账）`, undefined,
+      `这颗在 ${caller.surface} 面没开是契约裁的——sys.describeTool {"tool":"${id}","surface":"${caller.surface}"} 看账面；开面＝人类侧契约/覆盖文件改动，⛔ 绕面硬打`);
+  }
+  if (!checkGrant(caller.subject, id)) {
+    return fail('NOT_GRANTED', 'not-granted', `[API_NOT_GRANTED] ${id}：调用方档案（${caller.subject}）未获授权（改 .vv/api.grants.json）`, undefined,
+      `授权档案归人类管理——sys.selfCheck 看 ${caller.subject} 档案在场与告警；⛔ agent 自批`);
+  }
   // §15 设计纪律「每接口 schema+校验」的最小实现：required 实参在场校验（完整 JSON Schema 校验挂账批次三）。
   const missing = (def.schema.required ?? []).filter((k) => args?.[k] === undefined);
   if (missing.length) {
@@ -158,14 +173,6 @@ export async function executeTool(
       `badType=${badTypes.join(',')}`,
       `类型逐字对上（字符串给字符串、数字给数字）；sys.describeTool {"tool":"${id}"} 看参数 schema 全形`);
   }
-  if (!canSurface(id, caller.surface)) {
-    return fail('SURFACE_DENIED', 'surface-denied', `[API_SURFACE_DENIED] ${id}：端点未对 ${caller.surface} 开放（契约工具账）`, undefined,
-      `这颗在 ${caller.surface} 面没开是契约裁的——sys.describeTool {"tool":"${id}","surface":"${caller.surface}"} 看账面；开面＝人类侧契约/覆盖文件改动，⛔ 绕面硬打`);
-  }
-  if (!checkGrant(caller.subject, id)) {
-    return fail('NOT_GRANTED', 'not-granted', `[API_NOT_GRANTED] ${id}：调用方档案（${caller.subject}）未获授权（改 .vv/api.grants.json）`, undefined,
-      `授权档案归人类管理——sys.selfCheck 看 ${caller.subject} 档案在场与告警；⛔ agent 自批`);
-  }
   let approved = false;
   // 审批豁免只给**扩展自己的 UI**（三条件全满足）——树命令的确认弹窗已在命令层出过，⛔ 二次弹。
   // 自检加固（卷六十二补记）：豁免⛔ 只看 caller 自报的 interactive——那可被伪造；三条件齐验 +
@@ -178,13 +185,22 @@ export async function executeTool(
     // 整句＋钮字都过 t()——扩展只有 zh-CN/en 两档，旧版整条硬中文＝英文宿主在放行/拒绝那一格读中文。
     const detail = def.approvalDetail?.(args) ?? '';
     const allow = t('允许');
-    const pick = await vscode.window.showWarningMessage(
-      t('API 工具「{id}」要求确认后执行（调用方 {subject}）。{line}{desc}', {
-        id, subject: caller.subject,
-        line: detail ? `▸ ${detail}\n` : '',
-        desc: t(def.description ?? ct.description ?? ''),
-      }),
-      { modal: true } as any, allow);
+    let pick: string | undefined;
+    pendingApprovals++;
+    try {
+      pick = await vscode.window.showWarningMessage(
+        t('API 工具「{id}」要求确认后执行（调用方 {subject}）。{line}{desc}', {
+          id, subject: caller.subject,
+          line: detail ? `▸ ${detail}\n` : '',
+          desc: t(def.description ?? ct.description ?? ''),
+        }),
+        { modal: true }, allow);
+    } catch (e) {
+      return fail('HANDLER_ERROR', 'error', `[API_HANDLER_ERROR] ${id}：审批弹窗失败`, String(e),
+        '审批未完成，本次调用未执行；请检查宿主错误日志');
+    } finally {
+      pendingApprovals--;
+    }
     if (pick !== allow) {
       return fail('NOT_APPROVED', 'denied', `[API_NOT_APPROVED] ${id}：用户未批准`, 'HITL 拒',
         '人没点头＝这次意图已尽，⛔ 循环重试；sys.readAudit {"limit":20} 回看这行（traceId=' + traceId + '），人工明示后再打');

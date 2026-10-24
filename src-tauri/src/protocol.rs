@@ -56,6 +56,10 @@ fn failure_envelope(id: &str, err: &str) -> Value {
     m.insert("error".into(), json!(err));
     if let Some(c) = err_code(err) {
         m.insert("code".into(), json!(c));
+        // #119：人面拒单必带"下一步"。客户端（`vscodeHost.ts::hostReject`）与屏幕（`CanvasApp.tsx:147`
+        // 那句 `— 下一步`）两环早就认这颗键了，桌面此前⛔ 发过＝那句在独立桌面上恒假。句子按 code 查表，
+        // ⛔ 在此现造第二套说明书（表的主人＝`gates::hint_for`，扩展壳每道闸自己那句更具体的照旧优先）。
+        m.insert("hint".into(), json!(crate::gates::hint_for(c)));
     }
     Value::Object(m)
 }
@@ -83,9 +87,12 @@ pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
             let t0 = std::time::Instant::now();
             let trace = trace_id();
             // R200／#126：桌面用户面此前只跑必填闸一道。这里把工程 `.vv/api.json` 折进生效账，
-            // 先问闸②（这条端点在这份工程里开不开），再问闸③（实参齐不齐）——硬序与扩展壳同一条。
-            let contract = crate::gates::effective(&project_root(&state)).contract;
-            let (verdict, envelope) = match gate_rpc(&method, &args, &contract) {
+            // 先问闸②（这条端点在这份工程里开不开），再问闸③（档案给不给这位调用方），最后闸③′必填——
+            // 硬序与扩展壳同一条（R200 束2／#116 最后一半：`.vv/api.grants.json` 桌面也真去读了）。
+            let root = project_root(&state);
+            let contract = crate::gates::effective(&root).contract;
+            let grants = crate::gates::grants_effective(&root, &contract);
+            let (verdict, envelope) = match gate_rpc(&method, &args, &contract, &grants) {
                 // 闸②与闸③的下落⛔ 折成一支笔（R200／#137）：一颗字面量 "denied" 会把"这份工程把这条端点
                 //   关了"记成"刚才有人摇了头"——而"下一枪该不该重打"恰是由这两个下落分开决定的（扩展壳
                 //   那侧 SURFACE_DENIED→surface-denied、BAD_ARGS→error，词表正本＝apiAudit 那七值）。
@@ -132,10 +139,12 @@ pub fn route(msg: &Value) -> Route {
     }
 }
 
-/// 文档信封的入向 op（纯函数）：`Edit` 带正文；`Ready`＝请宿主补推 init；其余交回原 op 名。
+/// 文档信封的入向 op（纯函数）：`Edit` 带正文——`Some("")` 是**合法的清空**，`None` 是"信封压根没带正文"
+/// （缺字段或类型不合）⇒ 那一形由 `doc_channel` 拒掉（#134：旧代码 `unwrap_or("")` 把两者折成同一颗，
+/// 于是一颗坏信封就把用户那份 `.djs` 清空，而账上记的是 `auto` 成功）。
 pub enum DocAct<'a> {
     Ready,
-    Edit(&'a str),
+    Edit(Option<&'a str>),
     /// 画布把实解真相交宿主落表（`{vvh:'doc',op:'completeBindings',docName,hits}`）＝提示条「写全配置」。
     /// R169 之前这颗 op 落 `Other` ⇒ 桌面壳按下去一个字都不出现（而假宿主会回一句 `bindingsWritten`，
     /// 闸门量不到真宿主的哑——名册尺⑮钉的就是这一族）。
@@ -146,7 +155,7 @@ pub enum DocAct<'a> {
 pub fn doc_act(msg: &Value) -> DocAct<'_> {
     match msg.get("op").and_then(|v| v.as_str()).unwrap_or("") {
         "ready" => DocAct::Ready,
-        "edit" => DocAct::Edit(msg.get("content").and_then(|v| v.as_str()).unwrap_or("")),
+        "edit" => DocAct::Edit(msg.get("content").and_then(|v| v.as_str())),
         "completeBindings" => DocAct::CompleteBindings,
         other => DocAct::Other(other),
     }
@@ -155,7 +164,37 @@ pub fn doc_act(msg: &Value) -> DocAct<'_> {
 /// 文档通道（`{vvh:'doc', ...}`），词汇与扩展壳 `customEditors.ts` 逐字同一套：
 /// `ready`→宿主推 `init`；`edit`→写盘，写失败→回 `revert`（交磁盘真值，⛔ 让画布揣着一份存不下的内容）；
 /// `completeBindings`→把画布实解真相落进该文档目录层的绑定表，回 `bindingsWritten`。
-/// 出向四颗＝`init`/`revert`/`siblings`/`bindingsWritten`（名册尺⑮与漂移闸⑥ 钉两壳同一套词）。
+/// 出向五颗＝`init`/`revert`/`siblings`/`bindingsWritten`/`editRefused`（名册尺⑮与漂移闸⑥ 钉两壳同一套词）。
+/// ⚠ `editRefused`（R200／#140）＝**策略拒**（闸②前半把这条线关了）：⛔ 动盘、⛔ 走 `revert`——
+/// 那一支的语义是"拿磁盘真值盖回画布"，用在策略拒上＝替用户把刚画的工作删了。
+/// ⚠ 这条线自 #140 起**过闸**：`doc:edit` 与 `doc:completeBindings` 落盘前先问 `gates::channel_open(contract,"doc")`。
+/// 闸②的前半（R200／#140）：文档通道那条**线**被工程关掉时，这一枪⛔ 动盘。
+///
+/// 三件事分开对待（本项目反复登记的那一族）：
+///  · ⛔ **revert**——revert 的语义是"拿磁盘真值盖回画布"，那是**写失败**那一支的修法；策略拒掉时用户画布上
+///    刚画的东西还在，盖一次＝替他把工作删了（数据丢失，比"没存上"重得多）。所以发的是 `editRefused`。
+///  · ⛔ **静默**——那句"哪份档哪颗键关掉了这条线"要上屏（画布按 `reason` 说话），并写进账：verdict 走
+///    `verdict_for("SURFACE_DENIED")`＝`surface-denied`，⛔ 再像旧版那样把这条线的下落记成写死的 `auto`。
+///  · ⛔ **就地给按钮**？这里⛔ 给：那条线是工程作者显式关的，产品替用户翻开它＝闸⛔ 兑现（登记＝#143 的
+///    "屏幕只说出出处，改由工程档做"，就地开关归 #155）。
+/// 交回 `true`＝这条线关着、那一枪已被这里拒掉，调用方⛔ 再往下写。
+fn doc_line_closed(app: &AppHandle, state: &State<AppState>, trace: &str, refused: &str, ms: u128, digest: &Value) -> bool {
+    let root = project_root(state);
+    let contract = crate::gates::effective(&root).contract;
+    if crate::gates::channel_open(&contract, "doc") {
+        return false;
+    }
+    let why = ".vv/api.json → surfacesGlobal.doc=false";
+    eprintln!("[vv-host] doc:{refused} 被闸②拒（这条线整台关掉）");
+    let _ = app.emit("vvh-message", json!({
+        "vvh": "doc", "op": "editRefused", "refused": refused, "reason": "surfaceDenied",
+        "why": why, "trace": trace
+    }));
+    let name = format!("doc:{refused}");
+    log(&root, name.as_str(), crate::gates::verdict_for("SURFACE_DENIED"), ms, trace, digest, Some(why), "desktop", "doc");
+    true
+}
+
 fn doc_channel(app: &AppHandle, state: &State<AppState>, msg: &Value) {
     match doc_act(msg) {
         DocAct::Ready => {
@@ -173,27 +212,48 @@ fn doc_channel(app: &AppHandle, state: &State<AppState>, msg: &Value) {
                     return;
                 }
             };
+            // 闸②前半问在**动盘之前**（#140：旧版这条线⛔ 过任何闸，工程关掉端点后画布照写）。
+            if doc_line_closed(app, state, &trace, "edit", t0.elapsed().as_micros(), &json!({ "reason": "surfaceDenied" })) {
+                return;
+            }
             let path = project_root(state).join(&rel);
+            let Some(content) = content else {
+                // #134：信封没带正文＝坏信封，⛔ 读成"用户把画布清空了"。旧形状把它折成空串继续写 ⇒
+                // 那份 .djs 被清空、账上却记 `auto` 成功。拒这一枪并把磁盘真值交回，画布与账都说得出为什么。
+                let why = "doc:edit 信封没带正文（content 缺或不是字符串），已保留盘上那份";
+                let back = fs::read_to_string(&path).unwrap_or_else(|_| r#"{"cells":[]}"#.to_string());
+                eprintln!("[vv-host] 拒写 {rel}: {why}");
+                let _ = app.emit("vvh-message", json!({ "vvh": "doc", "op": "revert", "content": back, "reason": "missingContent", "why": why, "trace": trace }));
+                log(&project_root(state), "doc:edit", crate::gates::verdict_for("BAD_ARGS"), t0.elapsed().as_micros(), &trace, &json!({ "reason": "missingContent" }), Some(why), "desktop", "doc");
+                return;
+            };
             if let Some(parent) = path.parent() {
                 let _ = fs::create_dir_all(parent);
             }
             let w = fs::write(&path, content);
+            // ⚠ 这四行账的 `channel` 一律记 `doc`（#140）：旧版记 `ui`＝"这条线是哪条"在账上答不出，
+            // 而 `sys.selfCheck` 的 denials 正拿那颗字段说事。verdict 也不再写死 `auto`——
+            // 能走到这里＝闸②前半刚放行过（`doc_line_closed` 交回 false），`auto` 此刻才是**derive 出来的**。
             if let Err(e) = w {
                 // 回一份磁盘真值：画布据此重铺，用户看到的⛔ 是自己那份"其实没存进去"的假象。
                 // `reason` 带"为什么回退"——画布据此把这句话上屏（不带＝用户视角是"我改的东西自己消失了"）。
                 eprintln!("[vv-host] 文档写入失败 {rel}: {e}");
                 let back = fs::read_to_string(&path).unwrap_or_else(|_| r#"{"cells":[]}"#.to_string());
                 let _ = app.emit("vvh-message", json!({ "vvh": "doc", "op": "revert", "content": back, "reason": "writeFailed", "why": e.to_string(), "trace": trace }));
-                log(&project_root(state), "doc:edit", "error", t0.elapsed().as_micros(), &trace, &json!({ "bytes": content.len() }), Some(&e.to_string()), "desktop", "ui");
+                log(&project_root(state), "doc:edit", "error", t0.elapsed().as_micros(), &trace, &json!({ "bytes": content.len() }), Some(&e.to_string()), "desktop", "doc");
             } else {
-                log(&project_root(state), "doc:edit", "auto", t0.elapsed().as_micros(), &trace, &json!({ "bytes": content.len() }), None, "desktop", "ui");
+                log(&project_root(state), "doc:edit", "auto", t0.elapsed().as_micros(), &trace, &json!({ "bytes": content.len() }), None, "desktop", "doc");
             }
         }
         DocAct::CompleteBindings => {
             let t0 = std::time::Instant::now();
             let trace = trace_id();
+            // 这条也是写面（落该文档目录层的绑定表），闸②前半同问（#140）。
+            if doc_line_closed(app, state, &trace, "completeBindings", t0.elapsed().as_micros(), &json!({ "reason": "surfaceDenied", "op": "completeBindings" })) {
+                return;
+            }
             complete_bindings(app, state, msg);
-            log(&project_root(state), "doc:completeBindings", "auto", t0.elapsed().as_micros(), &trace, &json!({ "op": "completeBindings" }), None, "desktop", "ui");
+            log(&project_root(state), "doc:completeBindings", "auto", t0.elapsed().as_micros(), &trace, &json!({ "op": "completeBindings" }), None, "desktop", "doc");
         }
         DocAct::Other(op) => eprintln!("[vv-host] doc 通道收到⛔ 认识的 op: {op}"),
     }
@@ -667,7 +727,9 @@ enum VVKind {
 }
 struct VVSpec { key: &'static str, sect: &'static str, field: &'static str, kind: VVKind }
 
-/// 14 颗（⛔ 含 `verilogViz.language`——那颗的读者是扩展壳自己的 i18n，⛔ 经 `getConfig` 上屏）。
+/// 14 颗（⛔ 含 `verilogViz.language`——⚠ 这句旧话"那颗的读者是扩展壳自己的 i18n"**已过期**：R200 束20 现读＝
+/// 那颗键此前两壳都⛔ 读者，现由 `shared/languageOwner.ts::resolveLanguage` 认（扩展壳已接，桌面仍欠注入点＝#158 下半）；
+/// 它照旧⛔ 经 `getConfig` 上屏——上屏要的是契约里那颗新键，那是 #155/#156 那一档）。
 /// 名单／上下限／默认值与 `extension/package.json` 的 `contributes.configuration` 逐颗相等（vitest 那半颗尺钉）。
 const VV_SPECS: &[VVSpec] = &[
     VVSpec { key: "compile.topModule", sect: "compile", field: "topModule", kind: VVKind::Str { def: "", en: &[], blank_unset: true } },
@@ -684,6 +746,8 @@ const VV_SPECS: &[VVSpec] = &[
     VVSpec { key: "sandbox.simSpeedMs", sect: "sandbox", field: "simSpeedMs", kind: VVKind::Num { def: 10.0, en: &[], min: Some(5.0), max: Some(200.0) } },
     VVSpec { key: "sandbox.foldConstants", sect: "sandbox", field: "foldConstants", kind: VVKind::Bool { def: true } },
     VVSpec { key: "bindings.policy", sect: "bindings", field: "policy", kind: VVKind::Str { def: "auto", en: &["auto", "strict"], blank_unset: false } },
+    // R200／#115 后半：桌面那颗"谁在答"也归这张表管（名单＝`shared/agentBackends.json` 的三颗 id，①-k 钉等式）。
+    VVSpec { key: "agent.backend", sect: "agent", field: "backend", kind: VVKind::Str { def: "mock", en: &["mock", "aider", "claude"], blank_unset: false } },
 ];
 
 fn vv_num(n: f64) -> Value {
@@ -709,11 +773,22 @@ pub(crate) fn fold_vv_settings(raw: &Value) -> (Value, Vec<Value>) {
     }
     let mut ignored: Vec<Value> = Vec::new();
     let table = raw.as_object().cloned().unwrap_or_default();
+    // 一颗键四种在场形状都要认（R200／#154，顺序与 `shared/hostConfig.ts` 逐条同形）：
+    //   ① `sandbox.gridSize`（调用方已剥到 `verilogViz` 里）② `verilogViz.sandbox.gridSize`（真 VS Code 写的平名）
+    //   ③ `verilogViz` → `sandbox` → `gridSize`（人手写的真嵌套）④ `verilogViz` → `sandbox.gridSize`（本仓历史形状）
+    // 桌面 `get_config` 现在交**整份** JSON（旧版先剥一层 ⇒ ②③ 那两种在桌面上整族读不到＝扩展生效而桌面回落默认）。
+    let sub: serde_json::Map<String, Value> = match table.get("verilogViz").and_then(|v| v.as_object()) {
+        Some(m) => m.clone(),
+        None => serde_json::Map::new(),
+    };
     for s in VV_SPECS {
         let prefixed = format!("verilogViz.{}", s.key);
-        let v = match (table.get(s.key), table.get(&prefixed)) {
-            (Some(x), _) if !x.is_null() => Some(x),
-            (_, Some(x)) if !x.is_null() => Some(x),
+        let deep = sub.get(s.sect).and_then(|o| o.as_object()).and_then(|o| o.get(s.field));
+        let v = match (table.get(s.key), table.get(&prefixed), sub.get(s.key), deep) {
+            (Some(x), _, _, _) if !x.is_null() => Some(x),
+            (_, Some(x), _, _) if !x.is_null() => Some(x),
+            (_, _, Some(x), _) if !x.is_null() => Some(x),
+            (_, _, _, Some(x)) if !x.is_null() => Some(x),
             _ => None,
         };
         let Some(v) = v else { continue };
@@ -738,29 +813,92 @@ pub(crate) fn fold_vv_settings(raw: &Value) -> (Value, Vec<Value>) {
         let obj = sect.as_object_mut().unwrap();
         if val.is_null() { obj.remove(s.field); } else { obj.insert(s.field.to_string(), val); }
     }
-    // 拼错的键要点名（用户以为改了，其实那颗从来没被读过）；⛔ 属于这三域的键⛔ 归这张表管。
-    for k in table.keys() {
-        let rel = k.strip_prefix("verilogViz.").unwrap_or(k.as_str());
+    // 拼错的键要点名（用户以为改了，其实那颗从来没被读过）；⛔ 属于这四域的键⛔ 归这张表管。
+    // ⚠ 两层都得扫（R200／#154）：交整份时打字错误住在 `verilogViz` 子对象里，只扫顶层＝那颗没认的键没人念。
+    //   域名那颗**容器**（光秃秃一颗 `sandbox`）⛔ 算"没认的键"——它是真嵌套那一种写法的壳；
+    //   declared 的窄：容器再往里那一层（`{"verilogViz":{"sandbox":{"gridSise":2}}}`）两壳都⛔ 点名（只认「域名.键名」这一层深度）。
+    let mut rels: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    for k in table.keys().chain(sub.keys()) {
+        if ["compile", "sandbox", "bindings", "agent"].contains(&k.as_str()) { continue }
+        rels.insert(k.strip_prefix("verilogViz.").unwrap_or(k.as_str()).to_string());
+    }
+    rels.remove("verilogViz");                                        // 那颗就是这张表的容器
+    for rel in rels {
         if VV_SPECS.iter().any(|s| s.key == rel) { continue }
         let head = rel.split('.').next().unwrap_or("");
-        if !["compile", "sandbox", "bindings"].contains(&head) { continue }
+        if !["compile", "sandbox", "bindings", "agent"].contains(&head) { continue }
         ignored.push(json!({ "key": rel, "why": "unknown" }));
     }
     ignored.sort_by(|a, b| a["key"].as_str().unwrap_or("").cmp(b["key"].as_str().unwrap_or("")));
     (Value::Object(out), ignored)
 }
 
+/// 把 JSONC 折成 serde 认得的 JSON：去 `//`／`/* */` 注释、去 `,` 紧跟 `}`／`]` 的尾逗号、去 BOM。
+/// 只给 `.vscode/settings.json` 用——那颗档的**格式主人是编辑器**，VS Code 天天写注释进去；
+/// 工程自己那两份（`.vv/api.json`／`.vv/api.grants.json`）规矩由本项设定＝严格 JSON（CONFIG_PROTOCOL §9.1）。
+/// 按状态机走而⛔ 正则替换：`"url": "http://x"` 里那两颗 `/` 一旦被当注释咬掉，交回的就不是用户写的那颗值。
+fn strip_jsonc(src: &str) -> String {
+    let mut out = String::with_capacity(src.len());
+    let mut chars = src.chars().peekable();
+    let (mut in_str, mut escaped) = (false, false);
+    while let Some(c) = chars.next() {
+        if in_str {
+            out.push(c);
+            if escaped { escaped = false; }
+            else if c == '\\' { escaped = true; }
+            else if c == '"' { in_str = false; }
+            continue;
+        }
+        match c {
+            '"' => { in_str = true; out.push(c); }
+            '/' => match chars.peek() {
+                Some('/') => {
+                    chars.next();
+                    while let Some(n) = chars.next() { if n == '\n' { out.push('\n'); break; } }   // 留换行＝报错行号对得上
+                }
+                Some('*') => {
+                    chars.next();
+                    let mut prev = '\0';
+                    let mut newlines = 0usize;
+                    while let Some(n) = chars.next() {
+                        if prev == '*' && n == '/' { break; }
+                        if n == '\n' { newlines += 1; }
+                        prev = n;
+                    }
+                    // 跨行的块注释要把**换行留在原处**：那句 `expected value at line N` 是用户去看哪一行的唯一线索，
+                    // 全折成一颗空格＝报错指着文件末尾说"这里坏了"（#141 那一族：诊断出口要说得出行号）。
+                    if newlines == 0 { out.push(' '); } else { for _ in 0..newlines { out.push('\n'); } }
+                }
+                _ => out.push(c),
+            },
+            '}' | ']' => {
+                let kept = out.trim_end();
+                if kept.ends_with(',') { out.truncate(kept.len() - 1); }
+                out.push(c);
+            }
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
 /// 桌面壳的 `getConfig`：真读 `<工程根>/.vscode/settings.json` 的 `verilogViz` 段（R199／#116）。
 /// 交回的三颗 `sourceKind`／`sourcePath`／`ignored` 说的是"这批值从哪来、有幾颗没认"——
 /// ⛔ 由界面猜，也⛔ 读不到时假装读到（旧版那颗写死的字面量就是这一格）。
-fn get_config(root: &Path) -> Value {
+/// `pub(crate)`（R200／#115 后半）：`agent::backend_from_project` 也问这一颗出口——⛔ 为那一个键再写一份 JSON 读法。
+pub(crate) fn get_config(root: &Path) -> Value {
     let rel = ".vscode/settings.json";
     let file = root.join(".vscode").join("settings.json");
     let (vv, kind, err) = match fs::read_to_string(&file) {
         Err(_) => (json!({}), "defaults", Value::Null),
-        Ok(text) => match serde_json::from_str::<Value>(&text) {
+        // R200／#147：这颗档按编辑器的规矩读（注释＋尾逗号＋BOM），⛔ 用严格 JSON 读它——
+        // 那样一句注释就让 15 颗设置整份折回默认，而扩展壳照生效＝同一工程两套真值，
+        // 屏幕上那句"读不成"也⛔ 能替用户解释为什么他改的东西没动。
+        Ok(text) => match serde_json::from_str::<Value>(&strip_jsonc(text.trim_start_matches('\u{feff}'))) {
             Err(e) => (json!({}), "unreadable", json!(format!("{}", e))),
-            Ok(v) => (v.get("verilogViz").cloned().unwrap_or_else(|| json!({})), "project-file", Value::Null),
+            // R200／#154：交**整份** JSON 给折叠主人（旧版在这里先剥一层 `verilogViz` ⇒ 真 VS Code 写的
+            // 整颗点分平名与人手写的真嵌套在桌面上**整族读不到**，而扩展壳照生效＝同一工程两套真值，#147 那一族）。
+            Ok(v) => (v, "project-file", Value::Null),
         },
     };
     let (mut cfg, ignored) = fold_vv_settings(&vv);
@@ -770,6 +908,15 @@ fn get_config(root: &Path) -> Value {
     obj.insert("sourcePath".into(), if kind == "project-file" { json!(rel) } else { Value::Null });
     obj.insert("sourceError".into(), err);
     obj.insert("ignored".into(), json!(ignored));
+    // R200／#158：那颗语言键的**原始值**照实交出——⛔ 在这里判断（取舍只许住 `shared/languageOwner.ts`：
+    // Rust 再写一份折法＝两壳同一句话两种实现，#147／#154 那一族"同一工程两套真值"就回来了）。
+    // 两种写法都认（真嵌套＋点分平名＝#154 现读过的形状）；⛔ 有那颗键＝Null（前端按"没说"走）。
+    obj.insert("languageRaw".into(), vv.get("verilogViz")
+        .and_then(|v| v.get("language"))
+        .or_else(|| vv.get("verilogViz.language"))
+        .and_then(|v| v.as_str())
+        .map(|s| json!(s))
+        .unwrap_or(Value::Null));
     cfg
 }
 
@@ -1124,11 +1271,20 @@ fn check_required(method: &str, args: &Value) -> Result<(), String> {
 /// ⚠ 射程：契约里查无此 `ref`＝那颗⛔ 在产品账上（桌面自己私有的一条线），端点闸**放过**、由闸③与
 ///   dispatch 判——⛔ 把"契约没登记"读成"这扇关着"，那会当场打死用户自己的应用（fail-closed 用错了地方）。
 ///   同样放过：`surfacesGlobal` 只关 rpc 以外端点的那些（`surface_open` 只看被问的那一台）。
-fn gate_rpc(method: &str, args: &Value, contract: &Value) -> Result<(), String> {
+fn gate_rpc(method: &str, args: &Value, contract: &Value, grants: &crate::gates::Grants) -> Result<(), String> {
     if let Some(id) = crate::gates::tool_id_by_ref(contract, method) {
         if !crate::gates::surface_open(contract, &id, "rpc") {
             return Err(errf("SURFACE_DENIED", format!(
                 "{method}（{id}）在这份工程里被裁掉了 rpc 端点：生效账＝<工程根>/.vv/api.json，要放开就改那份档"
+            )));
+        }
+        // 闸③档案（R200 束2／#116 最后一半）：`.vv/api.grants.json` 给"谁能打哪颗"划白名单。
+        // 硬序与扩展壳同一条——登记→端点→**档案**→必填→审批：先问端点再问档案，档案拒的枪⛔ 再查必填
+        // （拒单要说出真正拦它的那道闸，说下一道＝把用户支去补一颗本来没坏的实参）。
+        if !crate::gates::grant_allows(grants, crate::gates::SUBJECT_DESKTOP, &id) {
+            return Err(errf("NOT_GRANTED", format!(
+                "{method}（{id}）：调用方档案（{subject}）未获授权（改 <工程根>/.vv/api.grants.json）",
+                subject = crate::gates::SUBJECT_DESKTOP
             )));
         }
     }
@@ -1177,14 +1333,33 @@ pub(crate) fn write_text_at(root: &Path, rel: &str, content: &str, overwrite: bo
 /// 姿态回包的纯体（颗数⛔ 写死在文案里那课的前车之鉴——这颗只说形状，读数全从参数来）。
 pub(crate) fn status_json(root: &Path, bridge_listening: bool, pending_approvals: usize) -> Value {
     let fold = crate::gates::effective(root);
+    let grants = crate::gates::grants_effective(root, &fold.contract);
     json!({
         "shell": "desktop",
         "gatesPresent": true,
         "bridgeListening": bridge_listening,
         "pendingApprovals": pending_approvals,
+        // R200／#157：这句话此前**只活在窗口标题里**——首页与画布都答不出"现在开的到底是哪颗目录"，
+        // 而双击 `.exe` 那一档它其实是 exe 那颗目录（#172 那一族的最后一颗：看得见东西却说不出出处）。
+        // `projectRootSource` 说清它是怎么被选中的；扩展壳同名臂报 `workspaceFolder`（两壳同键、各报各的真值）。
+        "projectRoot": root.to_string_lossy(),
+        "projectRootSource": match crate::STARTUP_ROOT_SOURCE.get() {
+            Some(crate::RootSource::LaunchedWith) => "launchedWith",
+            Some(crate::RootSource::LastProject) => "lastProject",
+            Some(crate::RootSource::NoProjectChosen) => "noProjectChosen",
+            None => "unknown",
+        }.to_string(),
         // R200／#116：这份工程自己写的收窄在桌面上⛔ 是"没人读"了——那颗读数要说得出动了没动、
         // 关掉哪台端点、几颗没认（句子由界面层 `t()` 拼，这里只交数）。
         "override": crate::gates::summary(&fold),
+        // 束2／#116 最后一半：档案闸③的同形读数——⛔ 只活在拒单里，用户与 agent 都要能先问一句"这道闸现在在跑吗"。
+        "grants": crate::gates::grants_summary(&grants),
+        // R200／#117：审计通道现状（字段名与扩展壳 `auditChannelState()` 同一套）。丢账曾经只往 stderr 说话，
+        // 而 stderr 在发版形态下没有读者——这颗是"账上少了"唯一能被界面与 agent 问到的出口。
+        "audit": crate::audit::channel_state(root),
+        // R200／#115＋#115 后半：现在答你的是哪颗后端、这台机器跑得动哪几颗——那颗数走 `effective(root)`
+        // ＝本窗口按过的 > 工程 `.vscode/settings.json` 点名的 > 内置 mock，与真起的那颗进程问的同一颗出口。
+        "agent": crate::agent::readout(root),
     })
 }
 
@@ -1229,7 +1404,8 @@ fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value)
         "newDoc" => new_doc(app, state, args),
         "jumpToSource" => Ok(Value::Null),
         "agentConfig" => {
-            agent::set_config(args);
+            // R200／#139：那颗 setter 现在会拒单（线上给 `command`＝拒），所以这里⛔ 再吞掉 Err。
+            agent::set_config(args)?;
             Ok(Value::Null)
         }
         "agentRun" => {
@@ -1274,7 +1450,7 @@ mod envelope_tests {
         let m = json!({ "vvh": "doc", "op": "edit", "content": "{\"cells\":[]}" });
         assert_eq!(route(&m), Route::Doc);
         match doc_act(&m) {
-            DocAct::Edit(c) => assert_eq!(c, "{\"cells\":[]}"),
+            DocAct::Edit(Some(c)) => assert_eq!(c, "{\"cells\":[]}"),
             _ => panic!("doc edit 应交回正文；交不回＝写盘拿到空串，屏幕改了而档⛔ 变"),
         }
     }
@@ -1299,9 +1475,18 @@ mod envelope_tests {
             doc_act(&json!({ "vvh": "doc", "op": "revert", "content": "x" })),
             DocAct::Other("revert")
         ));
-        // edit 缺 content＝Edit("")：写盘会落一份空档。这条把"字段漏了"与"文档本来为空"混在一起，
-        // 靠调用方那句 eprintln 上屏；此处只钉它⛔ 漂进 Ready／Other 那一支。
-        assert!(matches!(doc_act(&json!({ "vvh": "doc", "op": "edit" })), DocAct::Edit("")));
+        // edit 缺 content＝`Edit(None)`＝坏信封（下面那颗测试钉它⛔ 等于"这份文档本来为空"）。
+        assert!(matches!(doc_act(&json!({ "vvh": "doc", "op": "edit" })), DocAct::Edit(None)));
+    }
+
+    #[test]
+    fn an_envelope_without_content_is_not_an_empty_document() {
+        // #134：旧形状 `unwrap_or("")` 把"没说正文"与"正文本来就是空"折成同一颗 ⇒ 一颗坏信封就把用户那份
+        // .djs 清空，而账上记的是 `auto` 成功（写坏了还说存好了）。两形必须分开：缺字段／类型不合 → `None`
+        // （`doc_channel` 拒写并交回磁盘真值），显式空串 → `Some("")`（用户真的清空了画布，照写）。
+        assert!(matches!(doc_act(&json!({ "vvh": "doc", "op": "edit" })), DocAct::Edit(None)), "缺正文该读成「没说正文」，⛔ 空文档");
+        assert!(matches!(doc_act(&json!({ "vvh": "doc", "op": "edit", "content": 42 })), DocAct::Edit(None)), "类型不合同属坏信封");
+        assert!(matches!(doc_act(&json!({ "vvh": "doc", "op": "edit", "content": "" })), DocAct::Edit(Some(""))), "显式空串是合法的清空，⛔ 被拒");
     }
 
     // ── R164 桌面编译通路的三颗纯函数／真夹具臂 ─────────────────────────────
@@ -1396,6 +1581,41 @@ mod envelope_tests {
         let _ = fs::remove_dir_all(&root);
     }
 
+    /// R200／#154：同一份 `.vscode/settings.json`，**编辑器可能落的三种形状**桌面都要认。
+    /// 为什么单独立一颗：`shared/hostConfigFixtures.json` 那 21+6 案喂的是折叠主人本身，
+    /// 而本批真正的缺陷住在**调用方**——旧 `get_config` 先 `v.get("verilogViz")` 剥一层，
+    /// 于是真 VS Code 写的整颗点分平名（②）与人手写的真嵌套（③）在桌面整族读不到，扩展壳却照生效。
+    #[test]
+    fn get_config_reads_every_shape_an_editor_writes() {
+        for (shape, body, want_key, want) in [
+            ("②整颗点分平名（真 VS Code 落的那种）", r#"{"verilogViz.sandbox.gridSize": 32}"#, "gridSize", json!(32)),
+            ("③真嵌套（人手写常见）", r#"{"verilogViz": {"sandbox": {"gridSize": 32}}}"#, "gridSize", json!(32)),
+            ("④子对象里点分相对名（本仓历史形状）", r#"{"verilogViz": {"sandbox.gridSize": 32}}"#, "gridSize", json!(32)),
+            ("①相对名（调用方已剥一层的老形状，⛔ 因放宽而丢）", r#"{"sandbox.gridSize": 32}"#, "gridSize", json!(32)),
+        ] {
+            let root = std::env::temp_dir().join(format!("vv-shape-{}-{}", std::process::id(), trace_id()));
+            fs::create_dir_all(root.join(".vscode")).unwrap();
+            fs::write(root.join(".vscode").join("settings.json"), body).unwrap();
+            let cfg = get_config(&root);
+            assert_eq!(cfg["sandbox"][want_key], want, "{} 那颗没生效：{}", shape, body);
+            assert_eq!(cfg["sourceKind"], "project-file", "{} 那份档在场却报了⛔ 在场", shape);
+            let _ = fs::remove_dir_all(&root);
+        }
+        // 平名那颗拼错也要点名（顶层扫描看得到它）——而 `verilogViz` 本身⛔ 算"没认的键"
+        let root = std::env::temp_dir().join(format!("vv-shape-unk-{}-{}", std::process::id(), trace_id()));
+        fs::create_dir_all(root.join(".vscode")).unwrap();
+        fs::write(root.join(".vscode").join("settings.json"), r#"{"verilogViz.bindings.gridSise": 2, "editor.fontSize": 14}"#).unwrap();
+        let ig = get_config(&root)["ignored"].clone();
+        assert!(
+            ig.as_array().map(|a| a.iter().any(|x| x["key"] == "bindings.gridSise" && x["why"] == "unknown")).unwrap_or(false),
+            "平名那族里的打字错误没被点名：{:?}",
+            ig
+        );
+        assert!(!ig.as_array().map(|a| a.iter().any(|x| x["key"] == "verilogViz")).unwrap_or(false), "`verilogViz` 是容器，⛔ 是颗没认的键");
+        assert!(!ig.as_array().map(|a| a.iter().any(|x| x["key"] == "editor.fontSize")).unwrap_or(false), "⛔ 属于这四域的键⛔ 归这张表管");
+        let _ = fs::remove_dir_all(&root);
+    }
+
     /// R199／#116・读不到与读不成是两张脸，都得说：缺档＝"用默认"，语法坏＝"那份文件读不成"＋原因。
     /// ⛔ 一律静默退回默认——那等于把"你没配"与"你配了而我没读进去"糊成同一句话。
     #[test]
@@ -1407,11 +1627,44 @@ mod envelope_tests {
         assert!(absent["sourcePath"].is_null(), "缺档⛔ 报一颗路径");
         assert_eq!(absent["sandbox"]["gridSize"], 16);
         fs::create_dir_all(root.join(".vscode")).unwrap();
-        fs::write(root.join(".vscode").join("settings.json"), "{ \"a\": 1, // VS Code 容注释而 serde 拒\n").unwrap();
+        // ⚠ 这颗夹具⛔ 再用"带注释"的那份当"读不成"（R200／#147 起注释是**合法**形状，那样红绿都证不了东西）：
+        // 现在喂的是真坏 JSON——括号没关，折不出任何值。
+        fs::write(root.join(".vscode").join("settings.json"), "{ \"verilogViz\": { \"sandbox.showGrid\": ").unwrap();
         let broken = get_config(&root);
         assert_eq!(broken["sourceKind"], "unreadable");
         assert!(!broken["sourceError"].is_null(), "读不成的那句原因要交出去");
         assert_eq!(broken["sandbox"]["gridSize"], 16, "读不成时照旧交回一份能用的默认档（⛔ 炸掉主业）");
+        // 跨行的块注释⛔ 能把报错的行号折掉：那句 `expected value at line N` 是用户去看哪一行的唯一线索。
+        // 这颗夹具里坏的东西在**原档第 4 行**（注释占 2~4 行），所以断言行号＝4；把注释整段折成一行空格会报 2。
+        fs::write(root.join(".vscode").join("settings.json"), "{\n/* 一\n   二\n   三 */ broken\n}\n").unwrap();
+        let shifted = get_config(&root);
+        assert_eq!(shifted["sourceKind"], "unreadable");
+        let msg = shifted["sourceError"].as_str().unwrap_or("").to_string();
+        assert!(msg.contains("line 4"), "报错要说中它自己的行号（跨行注释⛔ 把它前移）：实际那句 = {:?}", msg);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R200／#147：`.vscode/settings.json` 的格式主人是**编辑器**——VS Code 允许注释、尾逗号，还会带 BOM。
+    /// 这颗档此前用严格 JSON 读：一句注释就把 15 颗设置整份折回默认，而扩展壳照生效＝同一工程两套真值。
+    /// 三格各钉一头：注释／尾逗号／BOM 都要**生效**，`"http://…"` 里那两颗 `/` 必须**原样交回**（咬穿字符串的修法在这里会露脸）。
+    #[test]
+    fn settings_json_with_editor_comments_still_takes_effect() {
+        let root = std::env::temp_dir().join(format!("vv-cfg3-{}-{}", std::process::id(), trace_id()));
+        fs::create_dir_all(root.join(".vscode")).unwrap();
+        fs::write(
+            root.join(".vscode").join("settings.json"),
+            "\u{feff}// 我这台的默认（编辑器会留这行）\n{\n  \"verilogViz\": { /* 块注释 */\n    \"compile.topModule\": \"top_a\", // 行尾注释\n    \"sandbox.showGrid\": false\n  },\n  \"editor.tabSize\": 4,\n}\n",
+        ).unwrap();
+        let cfg = get_config(&root);
+        assert_eq!(cfg["sourceKind"], "project-file", "带注释的这份该读到，而不是折回默认：{:?}", cfg["sourceError"]);
+        assert_eq!(cfg["compile"]["topModule"], "top_a");
+        assert_eq!(cfg["sandbox"]["showGrid"], false);
+        // 正件：注释剥完还得是一颗能读的档；`//` 落在字符串里时⛔ 被当注释咬。
+        fs::write(
+            root.join(".vscode").join("settings.json"),
+            "{ \"verilogViz\": { \"compile.topModule\": \"a//b\" } }\n",
+        ).unwrap();
+        assert_eq!(get_config(&root)["compile"]["topModule"], "a//b", "字符串里的 `//` 是正文而⛔ 注释");
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -1481,6 +1734,14 @@ mod envelope_tests {
         assert_eq!(env["id"], json!("req9"));
         assert_eq!(env["error"], json!(e), "正文要原样给人读（前缀就在串首）");
         assert_eq!(env["code"], json!("NOT_FOUND"));
+        for code in ["NOT_REGISTERED", "SURFACE_DENIED", "NOT_GRANTED", "NOT_APPROVED", "BAD_ARGS",
+            "BAD_REQUEST", "NOT_FOUND", "TOO_LARGE", "IO_ERROR", "HANDLER_ERROR"] {
+            let response = failure_envelope("req-hint", &errf(code, "detail"));
+            let hint = response["hint"].as_str().expect("拒单必须带 hint");
+            assert!(!hint.is_empty(), "{code}: hint 不可为空");
+            assert!(!hint.contains("sys.selfCheck") && !hint.contains("sys.describeTool"),
+                "{code}: 不得指向桌面未实现的工具");
+        }
         // 反件：无前缀 ⇒ 信封里那颗键⛔ 出现（缺键是事实，造假一颗"UNKNOWN"就是第二真源）
         let bare = failure_envelope("req10", "没前缀的旧串");
         assert!(bare.get("code").is_none(), "无前缀却补了码＝凭空造出一颗分得出");
@@ -1730,11 +1991,17 @@ mod write_tests {
         let root = std::env::temp_dir().join(format!("vv-st-{}-{}", std::process::id(), crate::audit::trace_id()));
         let v = status_json(&root, false, 0);
         assert_eq!(v["shell"], json!("desktop"));
-        assert_eq!(v["gatesPresent"], json!(true), "R163-A/B/C 之后这句是真话");
+        assert_eq!(v["gatesPresent"], json!(true), "内置闸门能力不依赖工程档案是否存在");
         assert_eq!(v["bridgeListening"], json!(false));
         assert_eq!(v["pendingApprovals"], json!(0));
+        // R200／#157：那颗目录与"它是怎么被选中的"从这一跑起在姿态回包里（首页那行字的数据源）。
+        assert_eq!(v["projectRoot"], json!(root.to_string_lossy()), "回包说的那颗根⛔ 等于问的那颗");
+        assert_eq!(v["projectRootSource"], json!("unknown"), "cargo 侧没跑过 setup＝照实说不知道，⛔ 编一颗下落");
         assert_eq!(v["override"]["present"], json!(false), "没那份档时 present 要说在场＝说谎");
         assert_eq!(v["override"]["narrowed"], json!(false));
+        assert_eq!(v["grants"]["present"], json!(false), "束2：档案闸③也要在姿态里说得出自己");
+        assert_eq!(v["grants"]["active"], json!(false));
+        assert!(v["grants"]["boundSubjects"].as_array().unwrap().is_empty(), "没绑任何身份时交空表，⛔ 交 null／缺键");
         let v2 = status_json(&root, true, 2);
         assert_eq!(v2["bridgeListening"], json!(true));
         assert_eq!(v2["pendingApprovals"], json!(2), "在途审批颗数要数得出来（角标那句吃它）");
@@ -1749,25 +2016,108 @@ mod write_tests {
         let v4 = status_json(&root, false, 0);
         assert_eq!(v4["override"]["present"], json!(true));
         assert_eq!(v4["override"]["narrowed"], json!(false), "#122：空档⛔ 叫收窄（角标那句必说「没改动」）");
+        std::fs::write(
+            root.join(".vv").join("api.grants.json"),
+            r#"{"subjects":{"agent":"readonly"},"profiles":{"readonly":["sys.listTools"]}}"#,
+        )
+        .unwrap();
+        let v5 = status_json(&root, false, 0);
+        assert_eq!(v5["grants"]["present"], json!(true));
+        assert_eq!(v5["grants"]["active"], json!(true), "合法档案折成功＝这道闸真在跑");
+        assert_eq!(v5["grants"]["boundSubjects"], json!(["agent"]), "要数得出绑了哪几颗身份（名册与 TS 侧同键名）");
+        assert_eq!(v5["gatesPresent"], json!(true));
+        std::fs::write(root.join(".vv").join("api.grants.json"), "{ 不是 json").unwrap();
+        let v6 = status_json(&root, false, 0);
+        assert_eq!(v6["grants"]["active"], json!(false));
+        assert_eq!(v6["grants"]["notes"].as_array().unwrap().len(), 1);
+        assert_eq!(v6["gatesPresent"], json!(true), "配置告警不代表内置闸门缺席");
+        assert_eq!(v6["override"]["present"], json!(true), "⛔ 因为档案坏了就连带说端点档不在场（两道闸各说各的）");
+        // R200／#117：姿态里那颗审计现状的字段名与扩展壳 `auditChannelState()` 同套；`ready` 要随账目录走
+        // （恒 false＝那颗没接线，恒 true＝那颗没在问，两种都是假绿，故两档各打一次）。
+        let au = &v6["audit"];
+        for k in ["ready", "pending", "lost", "lastError"] {
+            assert!(au.get(k).is_some(), "审计现状缺 {k}＝丢账只在 stderr 说话（角标与 agent 都问不到）");
+        }
+        assert_eq!(au["ready"], json!(false), "这颗根下还没落过一行账而通道报在场");
+        assert_eq!(au["pending"], json!(0), "桌面⛔ 缓冲：这颗是「同形恒 0」，⛔ 是漏填");
+        assert!(au["lost"].is_number(), "lost ⛔ 是颗数（null／字符串都让角标那句没得拼）");
+        // R200／#117 那把链之后，同一颗 `status` 还得多带一段 `agent`：面板抬头那句"谁在答"没有它就只能猜
+        // （猜出来的就是此前那三批"AI 助手"——而两壳其实只能跑 mock）。四颗键名与扩展壳同套。
+        let ag = &v6["agent"];
+        for k in ["backend", "model", "apiKeyPresent", "rows"] {
+            assert!(ag.get(k).is_some(), "status.agent 缺 {k}＝面板那颗读数断在出口这一环");
+        }
+        assert!(!ag["backend"].as_str().unwrap_or("").is_empty(), "backend 交空串＝面板念不出谁在答，与⛔ 交它是同一种坏");
+        assert_eq!(ag["apiKeyPresent"].is_boolean(), true, "那颗只该交布尔（原值⛔ 上屏）");
+        assert_eq!(ag["rows"].as_array().map(|r| r.len()), Some(3), "rows ⛔ 是名册那三颗＝面板那颗下拉没东西可列");
+        crate::audit::log(&root, "status", "auto", 100, "beef0000", &json!({}), None, "desktop", "ui");
+        assert_eq!(status_json(&root, false, 0)["audit"]["ready"], json!(true), "落过一行账而通道还说没目录＝那颗尺聋了");
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// 桌面**用户面**的两道闸（#126）：工程关掉 rpc ⇒ 在册那颗当场 `SURFACE_DENIED`；
+    /// 桌面**用户面**的闸②（#126）：工程关掉 rpc ⇒ 在册那颗当场 `SURFACE_DENIED`；
     /// ⛔ 那份档＝默认账全通；契约里查无此 ref＝放过（⛔ 把"没登记"读成"关着"会打死用户自己的应用）。
     #[test]
     fn rpc_surface_gate_follows_the_project_overlay() {
         let plain = crate::gates::fold_api_overlay(None);
-        assert!(gate_rpc("getConfig", &json!({}), &plain.contract).is_ok(), "没那份档时⛔ 拦用户");
-        assert!(gate_rpc("noSuchMethod", &json!({}), &plain.contract).is_ok(), "契约查无此 ref＝端点闸放过");
+        let nog = crate::gates::fold_api_grants(&crate::gates::tool_ids_of(&plain.contract), None);
+        assert!(gate_rpc("getConfig", &json!({}), &plain.contract, &nog).is_ok(), "没那份档时⛔ 拦用户");
+        assert!(gate_rpc("noSuchMethod", &json!({}), &plain.contract, &nog).is_ok(), "契约查无此 ref＝端点闸放过");
         let closed = crate::gates::fold_api_overlay(Some(r#"{"surfacesGlobal":{"rpc":false}}"#));
-        let e = gate_rpc("getConfig", &json!({}), &closed.contract).expect_err("rpc 整台关掉后 getConfig 必拒");
+        let e = gate_rpc("getConfig", &json!({}), &closed.contract, &nog)
+            .expect_err("rpc 整台关掉后 getConfig 必拒");
         assert!(e.contains("SURFACE_DENIED"), "那颗码要说出是端点闸挡的：{e}");
         assert!(e.contains("[API_"), "两壳同形纪律：报错带 [API_*] 前缀：{e}");
         let cut = crate::gates::fold_api_overlay(Some(r#"{"tools":{"host.copyToSandbox":{"surfaces":["mcp"]}}}"#));
-        let e2 = gate_rpc("copyToSandbox", &json!({ "files": [] }), &cut.contract)
+        let e2 = gate_rpc("copyToSandbox", &json!({ "files": [] }), &cut.contract, &nog)
             .expect_err("只收窄：把 rpc 裁走（交集剩 mcp）⇒ 桌面用户面那颗必拒，这条若绿说明交集写反了");
         assert!(e2.contains("SURFACE_DENIED"), "报错要说得出是端点闸挡的：{e2}");
-        assert!(gate_rpc("getConfig", &json!({}), &cut.contract).is_ok(), "只裁了一颗，别那颗照旧通（⛔ 一颗档砖死全应用）");
+        assert!(gate_rpc("getConfig", &json!({}), &cut.contract, &nog).is_ok(), "只裁了一颗，别那颗照旧通（⛔ 一颗档砖死全应用）");
+    }
+
+    /// 桌面**用户面**的闸③（R200 束2／#116 最后一半）：`.vv/api.grants.json` 给 desktop 那颗调用方
+    /// 划白名单。三件事各钉一头：**绑了才管**（⛔ 绑定的身份照旧全通，与"没那份档"同下落）、
+    /// **fail-closed**（profile 名查无＝白名单清空，宁可不许也不放过）、**硬序**（闸③排在闸④必填**之前**：
+    /// 同一颗既没授权又缺实参的调用，拒单必须说真正拦它的那道闸——⛔ 把用户支去补一颗本来没坏的实参）。
+    #[test]
+    fn rpc_grants_gate_binds_the_desktop_subject_and_precedes_required_check() {
+        let plain = crate::gates::fold_api_overlay(None);
+        let ids = crate::gates::tool_ids_of(&plain.contract);
+        assert!(ids.contains(&"host.getConfig".to_string()), "夹具靠这颗在册 id，先证明它在账上");
+        let only_config = crate::gates::fold_api_grants(
+            &ids,
+            Some(r#"{"subjects":{"desktop":"readonly"},"profiles":{"readonly":["host.getConfig"]}}"#),
+        );
+        assert!(only_config.active, "那份档折完要说本闸在跑");
+        assert!(only_config.notes.is_empty(), "在册 id＋合法 subject＝⛔ 该有告警：{:?}", only_config.notes);
+        assert!(gate_rpc("getConfig", &json!({}), &plain.contract, &only_config).is_ok(), "白名单里那颗照旧通");
+        assert!(check_required("jumpToSource", &json!({})).unwrap_err().starts_with("[API_BAD_ARGS]"));
+        let e = gate_rpc("jumpToSource", &json!({}), &plain.contract, &only_config)
+            .expect_err("白名单外且缺实参时，先拒授权");
+        assert!(e.starts_with("[API_NOT_GRANTED]"), "授权检查必须先于必填检查：{e}");
+        assert!(e.contains("desktop"), "拒单须标明调用方身份：{e}");
+        // ⛔ 绑定的身份＝放过（把"档案里没写我"读成"关着"会打死没设档案的那一侧）。
+        let ui_only = crate::gates::fold_api_grants(
+            &ids,
+            Some(r#"{"subjects":{"ui":"denyall"},"profiles":{"denyall":[]}}"#),
+        );
+        assert!(gate_rpc("getConfig", &json!({}), &plain.contract, &ui_only).is_ok(), "只绑 ui 的档⛔ 管到 desktop");
+        // fail-closed：profile 名打错＝白名单清空（这条与 TS 主人同一张夹具，#130 的哨兵案）。
+        let ghost = crate::gates::fold_api_grants(
+            &ids,
+            Some(r#"{"subjects":{"desktop":"noSuchProfile"},"profiles":{"other":["host.getConfig"]}}"#),
+        );
+        let e3 = gate_rpc("getConfig", &json!({}), &plain.contract, &ghost)
+            .expect_err("绑定值查无此档案＝fail-closed，那颗必拒");
+        assert!(e3.starts_with("[API_NOT_GRANTED]"), "拒码要说得出是授权闸：{e3}");
+        assert!(ghost.notes.iter().any(|n| n.contains("fail-closed")), "告警要说清空的原因：{:?}", ghost.notes);
+        // #130 的哨兵：词表外的 subject（＝mcp）折出告警，但对 desktop **⛔ 产生任何约束**。
+        let wild = crate::gates::fold_api_grants(
+            &ids,
+            Some(r#"{"subjects":{"mcp":"tight"},"profiles":{"tight":[]}}"#),
+        );
+        assert!(gate_rpc("getConfig", &json!({}), &plain.contract, &wild).is_ok(), "野 subject 只该进告警，⛔ 该顺手关掉 desktop");
+        assert!(wild.notes.iter().any(|n| n.contains("词表")), "野 subject 要点名：{:?}", wild.notes);
     }
 
     #[test]

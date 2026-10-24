@@ -1,0 +1,171 @@
+{
+  "_说明": "授权闸③ `.vv/api.grants.json` 的**成对判据**：TS 侧 `tests/unit/apiGrants.test.ts` 与 Rust 侧 `src-tauri/src/gates.rs::grants_match_shared_fixtures` 吃这同一张表。语义主人＝`shared/apiGrants.ts`（#116 最后一半＋#130）。",
+  "_字段": "grantsText＝那份档的原文（null＝缺席）；toolIds＝这颗案子里当作『生效契约全册』的那组工具 id（真实规模：直接从 vv-api.defaults.json 里取的真名，⛔ 自编 foo.bar）；useRealContract＝true 时两壳各自去读自己那份生效契约（钉『两壳在册集相等』）；expect.present/active＝闸在不在跑；expect.bound＝subject→白名单（两边都按那份档的**文本序**收，所以逐颗直接比；subject 那一层的键序⛔ 比——serde 的 Map 按键名字典序、JS 按插入序，比了就是一个假红）；expect.noteCount＝告警颗数；expect.noteHas＝每串告警里必须出现的字面片段（⛔ 整串比：整串比会把『措辞改动』判成语义改动，两侧语言本来也不可能逐字相同）；expect.verdicts＝闸判定真值表（subject/tool/allowed）。",
+  "_反面哨兵是谁": "案 4／5 是 #130 那两颗反面哨兵：照旧文档与旧 schema 写的 `mcp:agent`（今天⛔ 任何生产者）与照真相写的 `agent`（真生效那颗）。旧代码对后者的告警句『永远不会被任何调用方取到』正是假话，对前者则一声不响——两种下落都⛔ 是用户以为的那个。案数⛔ 写在这份说明里（名册 418：自指的数一定漂），下限由 `tests/unit/apiGrants.test.ts` 现读数）。",
+  "cases": [
+    {
+      "name": "档缺席＝闸⛔ 在跑（阶段一常态，⛔ 当成『全关』也⛔ 当成『全放行且已审』）",
+      "grantsText": null,
+      "toolIds": ["host.getConfig"],
+      "expect": { "present": false, "active": false, "bound": {}, "noteCount": 0, "verdicts": [{ "subject": "ui", "tool": "host.getConfig", "allowed": true }] }
+    },
+    {
+      "name": "只给 subjects 不给 profiles＝形状不对（当作未设置，⛔ 砖死调用方）",
+      "grantsText": "{\"subjects\":{\"ui\":\"reviewer\"}}",
+      "toolIds": ["host.getConfig"],
+      "expect": { "present": true, "active": false, "bound": {}, "noteCount": 1, "noteHas": ["形状不对"] }
+    },
+    {
+      "name": "正件：ui 绑 builder＝在册那颗放行、档案外那颗拒",
+      "grantsText": "{\"subjects\":{\"ui\":\"builder\"},\"profiles\":{\"builder\":[\"host.getConfig\",\"host.getAllBindings\"]}}",
+      "toolIds": ["host.getConfig", "host.getAllBindings", "host.copyToSandbox"],
+      "expect": {
+        "present": true, "active": true, "bound": { "ui": ["host.getConfig", "host.getAllBindings"] }, "noteCount": 0,
+        "verdicts": [
+          { "subject": "ui", "tool": "host.getConfig", "allowed": true },
+          { "subject": "ui", "tool": "host.copyToSandbox", "allowed": false },
+          { "subject": "agent", "tool": "host.copyToSandbox", "allowed": true }
+        ]
+      }
+    },
+    {
+      "name": "#130 反面哨兵甲：照旧文档写 `mcp:agent`＝词表外 ⇒ 当场点名（旧代码在这里一声不响，而闸⛔ 会去查那条＝静默 fail-open）",
+      "grantsText": "{\"subjects\":{\"mcp:agent\":\"reviewer\"},\"profiles\":{\"reviewer\":[\"host.getConfig\"]}}",
+      "toolIds": ["host.getConfig", "host.copyToSandbox"],
+      "expect": {
+        "present": true, "active": true, "bound": { "mcp:agent": ["host.getConfig"] }, "noteCount": 1, "noteHas": ["⛔ 在调用方身份词表"],
+        "verdicts": [{ "subject": "agent", "tool": "host.copyToSandbox", "allowed": true }]
+      }
+    },
+    {
+      "name": "#130 反面哨兵乙：照真相写 `agent`＝词表内、无告警、且真拦得住桥那条线（旧代码在这里反而告警『永远不会被取到』＝那句是假话）",
+      "grantsText": "{\"subjects\":{\"agent\":\"reviewer\"},\"profiles\":{\"reviewer\":[\"sys.listTools\",\"sys.readAudit\"]}}",
+      "toolIds": ["sys.listTools", "sys.readAudit", "fs.writeTextFile"],
+      "expect": {
+        "present": true, "active": true, "bound": { "agent": ["sys.listTools", "sys.readAudit"] }, "noteCount": 0,
+        "verdicts": [
+          { "subject": "agent", "tool": "sys.readAudit", "allowed": true },
+          { "subject": "agent", "tool": "fs.writeTextFile", "allowed": false },
+          { "subject": "ui", "tool": "fs.writeTextFile", "allowed": true }
+        ]
+      }
+    },
+    {
+      "name": "桌面人面那颗身份（`desktop`）也在词表内——同一份档要能各绑一颗",
+      "grantsText": "{\"subjects\":{\"desktop\":\"reviewer\",\"ui\":\"builder\"},\"profiles\":{\"reviewer\":[\"host.getConfig\"],\"builder\":[\"host.getConfig\",\"host.saveExportFile\"]}}",
+      "toolIds": ["host.getConfig", "host.saveExportFile", "host.importLegacyData"],
+      "expect": {
+        "present": true, "active": true, "bound": { "desktop": ["host.getConfig"], "ui": ["host.getConfig", "host.saveExportFile"] }, "noteCount": 0,
+        "verdicts": [
+          { "subject": "desktop", "tool": "host.saveExportFile", "allowed": false },
+          { "subject": "ui", "tool": "host.saveExportFile", "allowed": true },
+          { "subject": "desktop", "tool": "host.getConfig", "allowed": true }
+        ]
+      }
+    },
+    {
+      "name": "绑了个查无此名的 profile＝fail-closed（白名单清空，⛔ 当『忘绑』放行）",
+      "grantsText": "{\"subjects\":{\"ui\":\"ghost\"},\"profiles\":{\"reviewer\":[\"host.getConfig\"]}}",
+      "toolIds": ["host.getConfig"],
+      "expect": { "present": true, "active": true, "bound": { "ui": [] }, "noteCount": 1, "noteHas": ["fail-closed"], "verdicts": [{ "subject": "ui", "tool": "host.getConfig", "allowed": false }] }
+    },
+    {
+      "name": "profiles 里那颗不是数组＝同样 fail-closed（只点名这一颗，⛔ 连累别颗）",
+      "grantsText": "{\"subjects\":{\"ui\":\"bad\",\"agent\":\"ok\"},\"profiles\":{\"bad\":\"host.getConfig\",\"ok\":[\"sys.listTools\"]}}",
+      "toolIds": ["sys.listTools", "fs.writeTextFile"],
+      "expect": {
+        "present": true, "active": true, "bound": { "ui": [], "agent": ["sys.listTools"] }, "noteCount": 1, "noteHas": ["不是工具 id 数组"],
+        "verdicts": [
+          { "subject": "ui", "tool": "sys.listTools", "allowed": false },
+          { "subject": "agent", "tool": "sys.listTools", "allowed": true }
+        ]
+      }
+    },
+    {
+      "name": "绑定值⛔ 是 profile 名（给了数组）＝该条目忽略＋点名，闸对它没话",
+      "grantsText": "{\"subjects\":{\"ui\":[\"reviewer\"]},\"profiles\":{\"reviewer\":[\"host.getConfig\"]}}",
+      "toolIds": ["host.getConfig"],
+      "expect": { "present": true, "active": true, "bound": {}, "noteCount": 1, "noteHas": ["不是 profile 名"], "verdicts": [{ "subject": "ui", "tool": "host.getConfig", "allowed": true }] }
+    },
+    {
+      "name": "R181 那颗：白名单里混进错拼 id＝点名『契约无此登记』，但整颗闸照跑（紧告警宽运行）",
+      "grantsText": "{\"subjects\":{\"ui\":\"builder\"},\"profiles\":{\"builder\":[\"host.getConfig\",\"fs.renames\",\"sys.pinng\"]}}",
+      "toolIds": ["host.getConfig", "fs.rename", "sys.ping"],
+      "expect": { "present": true, "active": true, "noteCount": 1, "noteHas": ["契约无此登记", "fs.renames", "sys.pinng"], "verdicts": [{ "subject": "ui", "tool": "host.getConfig", "allowed": true }] }
+    },
+    {
+      "name": "野 subject 与合法 subject 混在一张档里：只点那颗野名，合法那条照绑",
+      "grantsText": "{\"subjects\":{\"ui\":\"builder\",\"mcp\":\"builder\",\"CLI:x\":\"builder\"},\"profiles\":{\"builder\":[\"host.getConfig\"]}}",
+      "toolIds": ["host.getConfig", "host.saveExportFile"],
+      "expect": { "present": true, "active": true, "bound": { "ui": ["host.getConfig"], "mcp": ["host.getConfig"], "CLI:x": ["host.getConfig"] }, "noteCount": 2, "noteHas": ["「mcp」", "「CLI:x」"] }
+    },
+    {
+      "name": "解析失败＝当作未设置（收窄器自身坏了⛔ 砖死全 UI；闸①②照办）",
+      "grantsText": "{ not-json",
+      "toolIds": ["host.getConfig"],
+      "expect": { "present": true, "active": false, "bound": {}, "noteCount": 1, "noteHas": ["解析失败"], "verdicts": [{ "subject": "ui", "tool": "host.getConfig", "allowed": true }] }
+    },
+    {
+      "name": "真实规模：三颗 subject 各绑一档、白名单里既有在册名也有野名（一次跑齐 fail-closed／点名／放行三种下落）",
+      "grantsText": "{\"subjects\":{\"ui\":\"builder\",\"agent\":\"reviewer\",\"desktop\":\"builder\",\"ghost\":\"nope\"},\"profiles\":{\"builder\":[\"host.getConfig\",\"host.getAllBindings\",\"host.saveExportFile\",\"host.jumpToSource\",\"host.publishProblems\",\"host.appendOutput\",\"compile.hierarchy\",\"bindings.get\",\"fs.renames\"],\"reviewer\":[\"sys.listTools\",\"sys.readAudit\",\"sys.describeTool\",\"sys.selfCheck\",\"sys.getStatus\",\"host.getConfig\",\"host.getAllBindings\",\"compile.hierarchy\",\"bindings.get\"]}}",
+      "toolIds": ["host.getConfig", "host.getAllBindings", "host.saveExportFile", "host.jumpToSource", "host.publishProblems", "host.appendOutput", "compile.hierarchy", "bindings.get", "sys.listTools", "sys.readAudit", "sys.describeTool", "sys.selfCheck", "sys.getStatus", "fs.writeTextFile"],
+      "expect": {
+        "present": true, "active": true, "noteCount": 3, "noteHas": ["「ghost」", "fs.renames"],
+        "bound": {
+          "ui": ["host.getConfig", "host.getAllBindings", "host.saveExportFile", "host.jumpToSource", "host.publishProblems", "host.appendOutput", "compile.hierarchy", "bindings.get", "fs.renames"],
+          "agent": ["sys.listTools", "sys.readAudit", "sys.describeTool", "sys.selfCheck", "sys.getStatus", "host.getConfig", "host.getAllBindings", "compile.hierarchy", "bindings.get"],
+          "desktop": ["host.getConfig", "host.getAllBindings", "host.saveExportFile", "host.jumpToSource", "host.publishProblems", "host.appendOutput", "compile.hierarchy", "bindings.get", "fs.renames"],
+          "ghost": []
+        },
+        "verdicts": [
+          { "subject": "agent", "tool": "fs.writeTextFile", "allowed": false },
+          { "subject": "agent", "tool": "sys.describeTool", "allowed": true },
+          { "subject": "desktop", "tool": "compile.hierarchy", "allowed": true },
+          { "subject": "ghost", "tool": "host.getConfig", "allowed": false }
+        ]
+      }
+    },
+    {
+      "name": "对真账：白名单全用 vv-api.defaults.json 的真名 ⇒ 一颗野名都⛔ 点得出（两壳在册集相等，⛔ 各自数各自的）",
+      "grantsText": "{\"subjects\":{\"agent\":\"readsonly\"},\"profiles\":{\"readsonly\":[\"sys.listTools\",\"sys.readAudit\",\"bindings.get\",\"compile.hierarchy\",\"res.readBindingTables\"]}}",
+      "useRealContract": true,
+      "toolIds": [],
+      "expect": { "present": true, "active": true, "bound": { "agent": ["sys.listTools", "sys.readAudit", "bindings.get", "compile.hierarchy", "res.readBindingTables"] }, "noteCount": 0 }
+    },
+    {
+      "name": "UTF-8 BOM 不得停用拒绝名单",
+      "grantsText": "\ufeff{\"subjects\":{\"agent\":\"deny\"},\"profiles\":{\"deny\":[]}}",
+      "toolIds": ["bindings.get"],
+      "diskDeny": true,
+      "expect": { "present": true, "active": true, "bound": { "agent": [] }, "noteCount": 0, "verdicts": [{ "subject": "agent", "tool": "bindings.get", "allowed": false }] }
+    },
+    {
+      "name": "无关元数据中的大数不得停用拒绝名单",
+      "grantsText": "{\"subjects\":{\"agent\":\"deny\"},\"profiles\":{\"deny\":[]},\"meta\":{\"n\":1e400}}",
+      "toolIds": ["bindings.get"],
+      "diskDeny": true,
+      "expect": { "present": true, "active": true, "bound": { "agent": [] }, "noteCount": 0, "verdicts": [{ "subject": "agent", "tool": "bindings.get", "allowed": false }] }
+    },
+    {
+      "name": "profiles 空数组不能解除已有绑定",
+      "grantsText": "{\"subjects\":{\"agent\":\"deny\"},\"profiles\":[]}",
+      "toolIds": ["bindings.get"],
+      "diskDeny": true,
+      "expect": { "present": true, "active": true, "bound": { "agent": [] }, "noteCount": 1, "noteHas": ["fail-closed"], "verdicts": [{ "subject": "agent", "tool": "bindings.get", "allowed": false }] }
+    },
+    {
+      "name": "profiles 数组下标不得充当档案名",
+      "grantsText": "{\"subjects\":{\"agent\":\"0\"},\"profiles\":[[\"bindings.get\"]]}",
+      "toolIds": ["bindings.get"],
+      "diskDeny": true,
+      "expect": { "present": true, "active": true, "bound": { "agent": [] }, "noteCount": 1, "noteHas": ["fail-closed"], "verdicts": [{ "subject": "agent", "tool": "bindings.get", "allowed": false }] }
+    },
+    {
+      "name": "工具数组中的大数只清空该档白名单",
+      "grantsText": "{\"subjects\":{\"agent\":\"deny\"},\"profiles\":{\"deny\":[1e400]}}",
+      "toolIds": ["bindings.get"],
+      "diskDeny": true,
+      "expect": { "present": true, "active": true, "bound": { "agent": [] }, "noteCount": 1, "noteHas": ["不是工具 id 数组"], "verdicts": [{ "subject": "agent", "tool": "bindings.get", "allowed": false }] }
+    }
+  ]
+}

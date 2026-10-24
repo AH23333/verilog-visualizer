@@ -14,9 +14,9 @@
       "expect": { "present": true, "narrowed": false, "rejectCount": 0, "defaultsIntact": true }
     },
     {
-      "name": "只写 apiVersion＝只记账⛔ 拿它开面⇒⛔ 算收窄",
+      "name": "只写 apiVersion＝⛔ 拿它开面（narrowed 照假），但比内置新⇒**要点名**（R200／#144 改的这颗期望）",
       "overlayText": "{\"apiVersion\":\"9.9.9\"}",
-      "expect": { "present": true, "narrowed": false, "rejectCount": 0, "apiVersion": "9.9.9" }
+      "expect": { "present": true, "narrowed": false, "rejectCount": 1, "rejectHas": ["契约版本比本程序新"], "apiVersion": "9.9.9" }
     },
     {
       "name": "关掉 mcp 整台端点⇒narrowed=true 且 closedSurfaces 点名 mcp",
@@ -101,6 +101,22 @@
       "kind": "intrinsicRefusal",
       "overlayText": "{\"surfacesGlobal\":{\"mcp\":false},\"tools\":{\"sys.listTools\":{\"perm\":\"net\"}}}",
       "expect": { "present": true, "narrowed": false, "rejectCount": 1, "rejectHas": ["固有属性", "sys.listTools"], "globalOf": { "mcp": true }, "defaultsIntact": true }
+    },
+    {
+      "name": "R200／#140：关掉文档通道那颗端点（doc）——两壳都要认得这颗名字并说得出关掉了哪一台",
+      "_whyNote": "这颗案是 #140 的成对判：词表一漂（Rust 那张表少一颗 doc），closedSurfaces 就少一员、narrowed 也读成 false（生效字段没被数进去），cargo 当场红——⛔ 靠两壳各写一遍注释。",
+      "overlayText": "{\"surfacesGlobal\":{\"doc\":false}}",
+      "expect": { "present": true, "narrowed": true, "rejectCount": 0, "closedSurfaces": ["doc"], "globalOf": { "doc": false, "rpc": true, "ui": true } }
+    },
+    {
+      "name": "R200／#144：工程声称的契约版本比内置那棵新＝点名一句，而**收窄照生效**（⛔ 因为⛔ 认得就退回默认账——默认比工程档宽，退回＝把用户显式关掉的闸门重开）",
+      "overlayText": "{\"apiVersion\":\"0.9.0\",\"surfacesGlobal\":{\"rpc\":false}}",
+      "expect": { "present": true, "narrowed": true, "rejectCount": 1, "rejectHas": ["契约版本比本程序新", "0.9.0"], "closedSurfaces": ["rpc"] }
+    },
+    {
+      "name": "R200／#144 反向：版本不比内置新（0.0.1）＝⛔ 点名（那颗告警⛔ 能是常驻噪音，一响就得有事由）",
+      "overlayText": "{\"apiVersion\":\"0.0.1\",\"surfacesGlobal\":{\"rpc\":false}}",
+      "expect": { "present": true, "narrowed": true, "rejectCount": 0, "closedSurfaces": ["rpc"] }
     }
   ]
 }

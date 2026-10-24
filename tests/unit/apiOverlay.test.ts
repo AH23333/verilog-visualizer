@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  foldApiOverlay, surfaceOpen, OVERLAY_ENTRY_KEYS, OVERLAY_TOP_KEYS, INTRINSIC_KEYS, SURFACE_NAMES,
+  foldApiOverlay, surfaceOpen, channelOpen, OVERLAY_ENTRY_KEYS, OVERLAY_TOP_KEYS, INTRINSIC_KEYS, SURFACE_NAMES,
   type VVApiContract,
 } from '../../shared/apiOverlay';
 import { OVERLAY_ENTRY_KEYS as SHELL_ENTRY_KEYS } from '../../extension/src/apiSurface';
@@ -84,7 +84,24 @@ describe('R200／#116：`.vv/api.json` 折叠主人（shared/apiOverlay）——
     const cut = foldApiOverlay(DEFAULTS, '{"tools":{"host.copyToSandbox":{"surfaces":["rpc"]}}}').contract;
     expect(surfaceOpen(cut, 'host.copyToSandbox', 'mcp'), '工程把 mcp 裁掉后桌面/桥那颗必拒').toBe(false);
     expect(surfaceOpen(cut, 'host.copyToSandbox', 'rpc'), '留下的那颗照常通').toBe(true);
-    expect(SURFACE_NAMES.length, '端点词表颗数（新增一端点要同批改桌面那句）').toBe(4);
+    expect(SURFACE_NAMES.length, '端点词表颗数（新增一端点要同批改桌面那张表＋两份 schema＋默认账）').toBe(5);
+  });
+
+  // ⑦ R200／#140：闸②的**前半**——文档通道那条线（`doc`）。这颗尺要同时咬两件事：
+  //    a) 词表里有 `doc`（少了它，工程写 `surfacesGlobal:{doc:false}` 折不出"关掉了这一台"，两壳各自漂）；
+  //    b) 那条线的准入**只能**问 `channelOpen`——`surfaceOpen` 因"名册里⛔ 这颗 id"而恒假，
+  //       拿它加闸＝把"永远拒"写成"加了闸"（#135 那一族：判据⛔ 动真值，只是形状像）。
+  it('⑦ channelOpen＝闸②前半：文档通道那颗线关得掉、且⛔ 能用工具那颗问法问', () => {
+    expect(SURFACE_NAMES, '词表⛔ 带 doc＝那条线⛔ 关得掉（#140 的缺陷本体回到屏幕上）').toContain('doc');
+    expect(channelOpen(DEFAULTS, 'doc'), '默认账⛔ 带这颗＝首启即关（新词表⛔ 得改变任何一份现有工程的运行档）').toBe(true);
+    expect(channelOpen(DEFAULTS, 'cli'), 'cli 那颗总开关默认关着（照旧）').toBe(false);
+    expect(channelOpen(DEFAULTS, 'ghost'), '查无那颗线⛔ 算关——只有显式 false 才关').toBe(true);
+    const closed = foldApiOverlay(DEFAULTS, '{"surfacesGlobal":{"doc":false}}');
+    expect(channelOpen(closed.contract, 'doc'), '工程关掉这条线后闸②前半必答关').toBe(false);
+    expect([...closed.closedSurfaces], '要说得出关掉了哪一台（角标与自检都念这颗）').toEqual(['doc']);
+    expect(closed.narrowed, '关掉一条线＝生效字段变了，⛔ 读成"没收窄"（#122 那颗口径）').toBe(true);
+    expect(surfaceOpen(DEFAULTS, 'doc.edit', 'doc'), '名册里⛔ 住着 doc.edit 这颗 id——即使这条线开着，工具那颗问法也恒假').toBe(false);
+    expect(surfaceOpen(closed.contract, 'host.getConfig', 'rpc'), '关 doc⛔ 得顺手关掉别的线（正件：另一颗照旧通）').toBe(true);
   });
 
   it('⑤ 生效账⛔ 就地改默认账（改一颗工具的端点集不能让随包那份账跟着变形）', () => {

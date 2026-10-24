@@ -38,10 +38,10 @@ describe('① 折叠规则两壳同一张表（shared/hostConfigFixtures.json）
     });
   }
 
-  it('全默认那一格真的钉住了 14 颗（颗数少一颗＝有人往表里加键而没补夹具）', () => {
+  it('全默认那一格真的钉住了 15 颗（颗数少一颗＝有人往表里加键而没补夹具）', () => {
     const first = (fx.cases as any[])[0];
     expect(Object.keys(first.expect).length, '默认档钉住的键数').toBe(VV_SPECS.length);
-    expect(VV_SPECS.length, '表本体颗数').toBe(14);
+    expect(VV_SPECS.length, '表本体颗数').toBe(15);
     expect(Object.keys(foldVVSettings({})).sort(), '交回的是 cfg＋ignored 两颗').toEqual(['cfg', 'ignored']);
     expect(JSON.stringify(vvDefaults()), 'vvDefaults() 与 foldVVSettings({}) 交回同一份默认档').toBe(JSON.stringify(foldVVSettings({}).cfg));
   });

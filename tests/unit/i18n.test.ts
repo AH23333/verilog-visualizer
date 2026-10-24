@@ -99,7 +99,12 @@ describe('i18n 内核：locale 归一（I18N_DESIGN §一）', () => {
       .filter((p) => existsSync(p));
     expect(entries.length).toBeGreaterThanOrEqual(4);
     for (const p of entries) {
-      expect(readFileSync(p, 'utf8'), `${p} 没挂 initLocale`).toContain('initLocale()');
+      const t = readFileSync(p, 'utf8');
+      // R200／束22／#158：出厂那三颗入口现在挂的是 `bootLocale()`（渲染前**有界地**问一次宿主），
+      // 而那颗函数自己收尾 `initLocale()` ⇒ 两形都认；两颗都没的那颗入口照旧红（这一维⛔ 放宽）。
+      expect(t, `${p} 没挂语言进路（initLocale／bootLocale 两颗都⛔）`).toMatch(/(initLocale|bootLocale)\(\)/);
+      expect(readFileSync('src/lib/host/locale.ts', 'utf8'), 'bootLocale 收尾⛔ 调 initLocale＝那颗进路是空壳')
+        .toContain('initLocale();');
     }
   });
 

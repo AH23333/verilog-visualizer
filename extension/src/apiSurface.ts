@@ -11,7 +11,8 @@
 import * as vscode from 'vscode';
 import defaults from '../api/vv-api.defaults.json';
 import {
-  foldApiOverlay, surfaceOpen, OVERLAY_ENTRY_KEYS as SHARED_OVERLAY_ENTRY_KEYS,
+  foldApiOverlay, surfaceOpen, channelOpen as sharedChannelOpen,
+  OVERLAY_ENTRY_KEYS as SHARED_OVERLAY_ENTRY_KEYS,
   type VVApiContract, type VVApiToolDef,
 } from '../../shared/apiOverlay';
 
@@ -45,6 +46,15 @@ export function loadApiContract(): ApiContract { return merged; }
 /** 端点是否可调用此工具（闸②端点：总开关 ∧ 那颗工具自己的端点集；闸③档案见 `apiGrants.checkGrant`）。 */
 export function canSurface(toolId: string, surface: 'ui' | 'rpc' | 'mcp' | 'cli'): boolean {
   return surfaceOpen(merged, toolId, surface);
+}
+
+/**
+ * 闸②的**前一半**：那条线（端点总闸）此刻开没开。⛔ 带工具身份（R200／#140）。
+ * 文档通道 `{vvh:'doc'}`⛔ 是任何一颗 tool——拿 `canSurface('doc.edit','doc')` 问会因"查无此颗"恒假
+ * （`surfaceOpen` 第二行：⛔ 在册的 id＝拒），"加闸"就写成"永远拒"。`customEditors.ts` 的两颗写面问这颗。
+ */
+export function channelOpen(channel: 'ui' | 'rpc' | 'mcp' | 'cli' | 'doc'): boolean {
+  return sharedChannelOpen(merged, channel);
 }
 
 /** rpc method → tool id 反查（全表 ref 匹配；surfaces 开没开交给 canSurface 判——

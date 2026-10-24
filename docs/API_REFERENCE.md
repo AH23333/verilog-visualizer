@@ -1,10 +1,10 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **56** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关
+> apiVersion `0.1.0` · 生成工具数 **56** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
-> **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
+> **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填；扩展另查类型，桌面类型检查尚未补齐）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
 > **审计**：每次过闸一行 JSONL 落 `.vv/audit/trace-YYYY-MM-DD.jsonl`（那颗日期串由 `Date.toISOString().slice(0,10)` 出，带连字符——正本 `apiAudit.ts`，⛔ 信上一版文档的口头描述）。每行两颗身份槽：`subject`＝调用方**身份**（闸③ grants 按它放行），`channel`＝**端点**（闸② surfaces 按它放行；rpc/ui/mcp/cli）。verdict 7 值：auto/approved/denied/error/surface-denied/not-registered/not-granted；args 只记形状摘要（⛔ 值）。
 > **错误标签**：`[API_NOT_REGISTERED]` / `[API_SURFACE_DENIED]` / `[API_NOT_GRANTED]` / `[API_NOT_APPROVED]` / `[API_BAD_ARGS]`（机读 code = 去掉 `[API_]` 壳；拒单那行 `note` 必带这颗码）。
 > **调用号**：每次调用一颗 `traceId`——拒单时它同时在 `ToolError.traceId`、RPC 回包的 `trace` 与账本那一行上（同一串）。拿着"被拒"来查，⛔ 靠猜是哪一行。
@@ -758,7 +758,7 @@ resolved:boolean
 
 ### `host.agentConfig` — Configure the agent backend
 
-Configure the agent backend (mock/aider/claude/custom command) — panel and RPC surfaces only; not on mcp (the strongest attack surface outside the trust gate stays closed)
+Configure the agent backend (mock/aider/claude) — panel and RPC surfaces only; not on mcp (the strongest attack surface outside the trust gate stays closed). ⚠ `config.command` is no longer accepted (R200/#139): the executable comes from a fixed table; to point elsewhere set VV_AIDER_BIN / VV_CLAUDE_BIN in the host process environment (the desktop shell has no workspace-trust concept, so the equivalent is closing the "executable arrives over the wire" path)
 
 ```json
 {
@@ -812,7 +812,7 @@ null
 
 ### `host.agentRun` — Run one agent turn
 
-Run one agent turn (host backend spawns a child process, streams NDJSON back); an untrusted workspace is blocked by the trust gate (NOT_APPROVED). Panel and native RPC only; not on mcp
+Run one agent turn (host backend spawns a child process, streams NDJSON back). The gate equivalent differs per shell: the extension uses the workspace-trust gate (untrusted ⇒ NOT_APPROVED), while the desktop has no trust concept and is covered by "the executable never comes over the wire" (R200/#139). Panel and native RPC only; not on mcp
 
 ```json
 {
@@ -933,7 +933,7 @@ Read host config
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[]
+compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null
 ```
 
 ### `host.importLegacyData` — One-time legacy data migration
@@ -1233,7 +1233,7 @@ string
 
 ### `host.status` — Read the shell's posture
 
-R195 19th method · posture readout: which shell, are the gates and the ledger in place, is the bridge listening, how many approvals are in flight — the data source behind the desktop corner badge line (the square #15 said was missing). The same-named arm on the vscode side answers the vscode shape; do not poll it (every shot is booked) — refresh on events: once at boot, when an approval card appears or clears, and when an agent round ends
+R195 19th method · posture readout: which shell, are the gates and the ledger in place, is the bridge listening, how many approvals are in flight — the data source behind the desktop corner badge line (the square #15 said was missing). The same-named arm on the vscode side answers the vscode shape; do not poll it (every shot is booked) — refresh on events: once at boot, when an approval card appears or clears, and when an agent round ends. Since R200/#117 it also carries an `audit` block = audit-channel health (lines lost, and the last reason a write failed); note that the `ready`/`pending` pair is same-named but not synonymous across shells — the desktop writes one line per call with no buffer, so `pending` is always 0 and `ready` only says whether the ledger directory exists on disk. Since R200/#115 it also carries an `agent` block = which backend is answering right now plus which roster entries this machine can actually run (single source of the roster = `shared/agentBackends.json`, consumed by the panel header and its backend picker; `apiKeyPresent` only says whether one was filled in — the key value itself never reaches the screen nor the ledger)
 
 ```json
 {
@@ -1245,7 +1245,7 @@ R195 19th method · posture readout: which shell, are the gates and the ledger i
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-shell:string, gatesPresent:boolean, bridgeListening:boolean, pendingApprovals:number, override:{present:boolean,narrowed:boolean,rejects:string[],closedSurfaces:string[]}
+shell:string, projectRoot:string, projectRootSource:string,gatesPresent:boolean, bridgeListening:boolean, pendingApprovals:number, override:{present:boolean,narrowed:boolean,rejects:string[],closedSurfaces:string[]}, grants:{present:boolean,active:boolean,boundSubjects:string[],notes:string[]}, audit:{ready:boolean,pending:number,lost:number,lastError:string|null}, agent:{backend:string,model:string|null,apiKeyPresent:boolean,rows:{id:string,label:string,bin:string,envKey:string,available:boolean,why:string}[]}
 ```
 
 ### `host.writeTextFile` — Write a text body (desktop bridge)
@@ -1479,7 +1479,7 @@ Depth D1: a tool's entire truth = registry card (title/description/parameter sch
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-tool:string, ref:string, asked:{surface:string,subject:string,askedSurface:string,surfaceFallback:boolean}, caller:{subject:string,surface:string,interactive:boolean}, card:{id:string,title:string,description:string,schema:object}|null, contract:{perm:string,sideEffects:string,surfaces:string[],ref:string,requiresApproval:boolean,since:string|null,returns:string}|null, gates:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}, recent:{ts:string,verdict:string,subject:string,channel:string,ms:number,note:string|null,traceId:string}[], auditDate:string, auditExists:boolean
+tool:string, ref:string, asked:{surface:string,subject:string,askedSurface:string,surfaceFallback:boolean}, caller:{subject:string,surface:string,interactive:boolean}, card:{id:string,title:string,description:string,schema:object}|null, contract:{perm:string,sideEffects:string,surfaces:string[],ref:string,requiresApproval:boolean,idempotent:boolean,since:string|null,returns:string}|null, gates:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}, recent:{ts:string,verdict:string,subject:string,channel:string,ms:number,note:string|null,traceId:string}[], auditDate:string, auditExists:boolean
 ```
 
 ### `sys.getStatus` — Host status
@@ -1513,7 +1513,7 @@ discoverTools: every registered tool's id/title/description/parameter schema/con
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,ref?:string,since?:string,returns?:string}[], total:number, scope:string | tools:array, total:number, scope:string
+apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,ref?:string,since?:string,returns?:string}[], total:number, scope:string | apiVersion:string, surfacesGlobal:object, tools:array, total:number, scope:string
 ```
 
 ### `sys.ping` — Liveness probe

@@ -35,8 +35,8 @@
     },
     "surfacesGlobal": {
       "type": "object",
-      "properties": { "ui": { "type": "boolean" }, "rpc": { "type": "boolean" }, "mcp": { "type": "boolean" }, "cli": { "type": "boolean" } },
-      "description": "闸 1：端点总开关（默认全 true；工程 .vv/api.json 覆盖处）"
+      "properties": { "ui": { "type": "boolean" }, "rpc": { "type": "boolean" }, "mcp": { "type": "boolean" }, "cli": { "type": "boolean" }, "doc": { "type": "boolean" } },
+      "description": "闸 1：端点总开关（默认全 true；工程 .vv/api.json 覆盖处）。`doc`＝画布那条文档通道（`{vvh:'doc'}`，R200／#140），只在这一层出现"
     }
   },
   "additionalProperties": false

@@ -152,12 +152,11 @@ describe('③ 测试里种过的"合法收窄形状"必须被 overlay 那颗认�
 });
 
 describe('④ 授权闸③说实话（R181）：白名单里野名字与错拼 subject⛔ 静默收下', () => {
-  // 这一档跑不了纯函数（载入要 vscode 桩），落点在 extensionHost.test.ts 的"协议⑤授权族"里，
-  // 这里只钉"那颗文件⛔ 是第二份真相"：notes 的出口与 sys.selfCheck 的读者都在场。
   it('apiGrants 的告警经 grantsSnapshot→sys.selfCheck→findings 一路到调用方（现读三处读者）', () => {
     const grants = read('extension/src/apiGrants.ts');
     expect(grants).toContain('loadApiContract');
-    expect(grants).toMatch(/契约无此登记/);
+    expect(grants).toContain('foldApiGrants');
+    expect(read('shared/apiGrants.ts')).toMatch(/契约无此登记/);
     const domain = read('extension/src/toolsDomain.ts');
     expect(domain).toContain('grants.notes');
     const owner = read('shared/apiOverlay.ts');
@@ -201,8 +200,13 @@ describe('⑤ 说明书⛔ 是第二份真相（R176②）：`docs/CONFIG_PROTOC
     expect(ghost, `§9.1 示例里这些键⛔ 是任何一份真账的字段：${ghost.join(', ')}`).toEqual([]);
   });
   it('示例点名的每一颗工具 id 都在契约真账里（旧稿那三颗野 id 就是被这一格抓住的；颗数⛔ 写进名字，那数字会先烂）', () => {
+    // 射程＝**示例**而⛔ 整节散文（本档文件头那句"⛔ 管正文散文"到这里曾经没兑现：
+    // 2026-10-24 我在 §9.1 写了一句"`.vv/api.json`／`.vv/api.grants.json`／`.vv/project.json` 都按严格 JSON 读"，
+    // 那颗 `project.json` 被本格的 `\b(?:…|project|…)\.[a-z]+\b` 当成工具 id 抓红。散文有权点文件名＝这不是正文该被管，
+    // 而是这把尺曾比它自己声明的射程更宽。改法＝收窄到 code（⛔ 反过来放宽"示例里可以有野 id"那一档）。
+    // 收窄后仍能咬：台架 M92 把示例里那颗 ref 折成 `compile.ghostShow` 就必须红。
     const ids = [...new Set(
-      [...region.matchAll(/\b(bindings|circuits|compile|fs|host|project|res|sys)\.[a-z][A-Za-z]+\b/g)].map((m) => m[0]),
+      [...code.matchAll(/\b(?:bindings|circuits|compile|fs|host|project|res|sys)\.[a-z][A-Za-z]+\b/g)].map((m) => m[0]),
     )].sort();
     expect(ids.length, '一颗 id 都没抽到＝尺聋').toBeGreaterThanOrEqual(3);
     const ghost = ids.filter((i) => !api.tools[i]);

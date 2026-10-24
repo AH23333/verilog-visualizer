@@ -1,0 +1,105 @@
+{
+  "_说明": "闸前预演（D1）的成对夹具，R200／#146。两壳吃**同一份**跑**同一批**案：扩展壳＝tests/unit/apiProbe.test.ts（判据主人 shared/apiProbe.ts），桌面壳＝src-tauri/src/gates.rs 的 probe_matches_shared_fixtures。加一颗案要同批改两边；两边都⛔ 动而案照旧＝那颗案没人在读。",
+  "_形状注意": "· `surfacesGlobal` 交的就是契约那颗总开关（折叠后的生效账）；`ct=null`＝契约查无这颗。 · `granted` 由壳算完交进来（闸③主人＝shared/apiGrants.ts），这里⛔ 重演闸③。 · blocker 的句子按**子串**判（blockerHas），句子里的 `surface=`／`subject=` 会带实参值——整句逐字等＝一把只会咬自己写法的尺（名册 422/425 那一族）。",
+  "cases": [
+    {
+      "name": "一切就绪：在册＋契约有账＋线开着＋档案放行＋实参齐＝ready、零 blocker",
+      "surfacesGlobal": { "mcp": true },
+      "id": "fs.writeTextFile",
+      "caller": { "subject": "agent", "surface": "mcp", "interactive": false },
+      "shell": { "registered": true, "required": ["path", "content"] },
+      "ct": { "surfaces": ["ui", "mcp"], "requiresApproval": false },
+      "granted": true,
+      "args": { "path": "a.txt", "content": "x" },
+      "expect": { "verdict": "ready", "blockersCount": 0, "surfaceOpen": true, "surfaceGlobalOpen": true, "surfaceInTool": true, "granted": true, "needsApproval": false, "missingArgs": [] }
+    },
+    {
+      "name": "本壳⛔ 实现体（桌面桥缺 compile.compileAndShow）＝最该先说出的那一颗",
+      "surfacesGlobal": { "mcp": true },
+      "id": "compile.compileAndShow",
+      "caller": { "subject": "agent", "surface": "mcp", "interactive": false },
+      "shell": { "registered": false, "required": [] },
+      "ct": { "surfaces": ["ui", "mcp"], "requiresApproval": false },
+      "granted": true,
+      "args": {},
+      "expect": { "verdict": "blocked", "blockersCount": 1, "blockerHas": ["未登记"] }
+    },
+    {
+      "name": "契约查无这颗（注册表挂了而产品账没它）＝闸①的另一半",
+      "surfacesGlobal": { "mcp": true },
+      "id": "ghost.tool",
+      "caller": { "subject": "agent", "surface": "mcp", "interactive": false },
+      "shell": { "registered": true, "required": [] },
+      "ct": null,
+      "granted": true,
+      "args": {},
+      "expect": { "verdict": "blocked", "blockersCount": 2, "blockerHas": ["契约缺账", "端点未开放"], "surfaceOpen": false, "surfaceInTool": false }
+    },
+    {
+      "name": "总闸关着（surfacesGlobal.mcp=false）＝要说得出是**产品那颗开关**，⛔ 让人去改工程档",
+      "surfacesGlobal": { "mcp": false },
+      "id": "sys.listTools",
+      "caller": { "subject": "agent", "surface": "mcp", "interactive": false },
+      "shell": { "registered": true, "required": [] },
+      "ct": { "surfaces": ["ui", "mcp", "cli"], "requiresApproval": false },
+      "granted": true,
+      "args": {},
+      "expect": { "verdict": "blocked", "blockersCount": 1, "blockerHas": ["端点未开放", "产品开关"], "surfaceOpen": false, "surfaceGlobalOpen": false, "surfaceInTool": true }
+    },
+    {
+      "name": "总闸开着而这颗的 surfaces ⛔ 带 mcp＝两半分得开（另一颗案的正件）",
+      "surfacesGlobal": { "mcp": true },
+      "id": "host.saveExportFile",
+      "caller": { "subject": "agent", "surface": "mcp", "interactive": false },
+      "shell": { "registered": true, "required": ["base64"] },
+      "ct": { "surfaces": ["ui", "rpc"], "requiresApproval": true },
+      "granted": true,
+      "args": { "base64": "eHk=" },
+      "expect": { "verdict": "blocked", "blockersCount": 1, "blockerHas": ["契约里这颗的 surfaces 没带 mcp"], "surfaceOpen": false, "surfaceGlobalOpen": true, "surfaceInTool": false, "requiresApproval": true, "needsApproval": true }
+    },
+    {
+      "name": "档案未授权（闸③）＝与端点那颗分家，句子要点名 subject",
+      "surfacesGlobal": { "mcp": true },
+      "id": "fs.writeTextFile",
+      "caller": { "subject": "agent", "surface": "mcp", "interactive": false },
+      "shell": { "registered": true, "required": ["path", "content"] },
+      "ct": { "surfaces": ["ui", "mcp"], "requiresApproval": false },
+      "granted": false,
+      "args": { "path": "a", "content": "b" },
+      "expect": { "verdict": "blocked", "blockersCount": 1, "blockerHas": ["档案未授权", "subject=agent"], "granted": false }
+    },
+    {
+      "name": "缺必填实参（只交 path）＝missingArgs 要说得出⛔ 交的是哪一颗（⛔ 类型，类型闸＝#135）",
+      "surfacesGlobal": { "mcp": true },
+      "id": "fs.writeTextFile",
+      "caller": { "subject": "agent", "surface": "mcp", "interactive": false },
+      "shell": { "registered": true, "required": ["path", "content"] },
+      "ct": { "surfaces": ["ui", "mcp"], "requiresApproval": false },
+      "granted": true,
+      "args": { "path": "a.txt" },
+      "expect": { "verdict": "blocked", "blockersCount": 1, "blockerHas": ["缺必填实参：content"], "missingArgs": ["content"] }
+    },
+    {
+      "name": "requiresApproval 那颗：用户自己在屏幕点的 UI 面⛔ 给自己弹卡，agent 走 mcp 要弹",
+      "surfacesGlobal": { "mcp": true, "ui": true },
+      "id": "host.copyToSandbox",
+      "caller": { "subject": "ui", "surface": "ui", "interactive": true },
+      "shell": { "registered": true, "required": ["files"] },
+      "ct": { "surfaces": ["ui", "mcp"], "requiresApproval": true },
+      "granted": true,
+      "args": { "files": [] },
+      "expect": { "verdict": "ready", "blockersCount": 0, "requiresApproval": true, "needsApproval": false }
+    },
+    {
+      "name": "多颗同时坏＝blockers 逐颗都点名（⛔ 第一颗报完就返回；agent 要知道的是全部）",
+      "surfacesGlobal": { "mcp": false },
+      "id": "bindings.set",
+      "caller": { "subject": "agent", "surface": "mcp", "interactive": false },
+      "shell": { "registered": true, "required": ["celltype", "part"] },
+      "ct": { "surfaces": ["ui", "rpc"], "requiresApproval": true },
+      "granted": false,
+      "args": { "celltype": "And1" },
+      "expect": { "verdict": "blocked", "blockersCount": 3, "missingArgs": ["part"], "needsApproval": true, "blockerHas": ["端点未开放", "档案未授权", "缺必填实参"] }
+    }
+  ]
+}

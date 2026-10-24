@@ -2,6 +2,7 @@
 // 打包态在 `extension/webview/`，仓库内开发态直接用 Vite 的 `../dist/`（两处都认，⛔ 让 dev 必须打包才能跑）。
 import * as vscode from 'vscode';
 import { rewriteWebviewHtml } from './html';
+import { resolveLanguage } from '../../shared/languageOwner';
 
 /** webview 能读到的最大范围：只给 webview 产物与 dist 两处（⛔ 把整个 appRoot 交出去） */
 export function webviewRoots(context: vscode.ExtensionContext): vscode.Uri[] {
@@ -32,6 +33,10 @@ export async function loadWebviewHtml(context: vscode.ExtensionContext, webview:
     assetUri: (rel) => webview.asWebviewUri(rel ? vscode.Uri.joinPath(found.root, ...rel.split('/')) : found.root).toString(),
     cspSource: webview.cspSource,
     nonce,
-    locale: (vscode as { env?: { language?: string } }).env?.language,   // i18n：宿主显示语言进 meta（I18N_DESIGN §一）
+    // i18n R200／#158：`verilogViz.language`（contributes 里 enum 是 auto／zh-CN／en）从此**有人读**——
+    // 用户显式挑的那一档盖过 IDE 显示语言；`auto`／没写＝照旧用 `vscode.env.language`（I18N_DESIGN §一语义⛔ 动）。
+    // ⚠ 认不得的值（工程里手写绕过 enum 的）由主人带在 `ignored` 里，那颗"点名上屏"仍欠（#158 下半）。
+    locale: resolveLanguage(vscode.workspace.getConfiguration('verilogViz').get('language'),
+      (vscode as { env?: { language?: string } }).env?.language).value ?? undefined,
   });
 }

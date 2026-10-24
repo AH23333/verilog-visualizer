@@ -16,6 +16,8 @@ import { clearActiveCanvas, setActiveCanvas } from './activeCanvas';
 import { ensureDirsMeta, getCircuitsSet, completeFromHits } from './sandboxFiles';
 import { setActiveSandboxDoc } from './trees';
 import { ProjectStore } from './projectStore';
+import { channelOpen } from './apiSurface';   // R200／#140：闸②前半（那条线开没开）——文档通道⛔ 是任何一颗 tool，⛔ 问 canSurface
+import { auditToolCall } from './apiAudit';   // 同批：这条线的写面从此与桌面同款进账（旧版扩展壳⛔ 写这一行）
 import { rootRel } from './verilogDomain';
 import { loadWebviewHtml, webviewRoots } from './webviewAssets';
 
@@ -113,8 +115,32 @@ export class VvDocProvider implements vscode.CustomEditorProvider<VvCircuitDocum
       // ⛔ 在 html 赋值后立刻 postMessage：webview 没装载完时消息会**被丢弃**（真机实测＝黑屏画布）。
       if (msg.vvh === 'doc' && msg.op === 'ready') { void sendInit(); return; }
       if (msg.vvh === 'doc' && msg.op === 'edit') {
-        const content = String(msg.content ?? '');
+        // #134：`content` 缺或不是字符串＝坏信封，⛔ 折成空串继续（那会把用户那份 `.djs` 清空，
+        // 还会被 VS Code 标成"有未保存的修改"＝一份谁都没画过的空档）。显式空串是合法的清空，照写。
+        if (typeof msg.content !== 'string') {
+          void document.pushToWebview({
+            vvh: 'doc', op: 'revert',
+            docName: relName(projectRoot(this._context), document.uri),
+            content: document.content, reason: 'missingContent',
+          });
+          void vscode.window.showErrorMessage(t('这份画布没被保存：信封没带正文，盘上那份原样保留。'));
+          return;
+        }
+        const content = msg.content;
+        // R200／#140：闸②的**前半**——文档通道那条线此刻开没开。旧版这条线两壳都⛔ 过任何闸，
+        // 于是工程写 `surfacesGlobal:{rpc:false}` 裁掉画布问宿主的 RPC 之后，画布照旧经 `doc:edit` 写盘。
+        // ⛔ 动盘、⛔ `revert`：revert 的语义是"拿磁盘真值盖回画布"，那是**写失败**那一支的修法；
+        // 策略拒掉时用户刚画的东西还在画布上，盖一次＝替他把工作删了。发的是 `editRefused`＋上账。
+        if (!channelOpen('doc')) {
+          const why = '.vv/api.json → surfacesGlobal.doc=false';
+          void document.pushToWebview({ vvh: 'doc', op: 'editRefused', refused: 'edit', reason: 'surfaceDenied', why });
+          auditToolCall(this._context, { ref: 'doc:edit', subject: 'ui', channel: 'doc', verdict: 'surface-denied', ms: 0, args: { bytes: content.length }, note: why });
+          return;
+        }
         document.pushEdit(content, (e) => this._onDidChange.fire(e));
+        // 这条线的下落从此也进账（#140 的第二半：旧版扩展壳对 `doc:edit` **连一行账都⛔ 写**，
+        // 而桌面记 `auto`——同一次画布写盘，两壳两种账，`sys.selfCheck` 的 denials 从此⛔ 能対账）。
+        auditToolCall(this._context, { ref: 'doc:edit', subject: 'ui', channel: 'doc', verdict: 'auto', ms: 0, args: { bytes: content.length } });
         // 沙盒层次树跟随：编辑改变子电路实例集合时上报（trees.ts 的 activeSandboxDoc）
         setActiveSandboxDoc(relName(projectRoot(this._context), document.uri), subcircuitsOf(content));
         return;
@@ -123,11 +149,20 @@ export class VvDocProvider implements vscode.CustomEditorProvider<VvCircuitDocum
       // 落该文档目录层的 .verilogviz.json；写完回推 bindingsWritten，画布清账重展＝条自灭。
       if (msg.vvh === 'doc' && msg.op === 'completeBindings') {
         const docName = String(msg.docName || relName(projectRoot(this._context), document.uri));
+        // 同一条线的第二颗写面（落该文档目录层的绑定表），闸②前半同问（R200／#140）。
+        if (!channelOpen('doc')) {
+          const why = '.vv/api.json → surfacesGlobal.doc=false';
+          void document.pushToWebview({ vvh: 'doc', op: 'editRefused', refused: 'completeBindings', reason: 'surfaceDenied', why });
+          auditToolCall(this._context, { ref: 'doc:completeBindings', subject: 'ui', channel: 'doc', verdict: 'surface-denied', ms: 0, args: { op: 'completeBindings' }, note: why });
+          return;
+        }
         try {
           const done = await completeFromHits(this._context, docName, Array.isArray(msg.hits) ? msg.hits : []);
+          auditToolCall(this._context, { ref: 'doc:completeBindings', subject: 'ui', channel: 'doc', verdict: 'auto', ms: 0, args: { written: done.length } });
           await document.pushToWebview({ vvh: 'doc', op: 'bindingsWritten', written: done.length });
           broadcastBindingsChanged();
         } catch (e) {
+          auditToolCall(this._context, { ref: 'doc:completeBindings', subject: 'ui', channel: 'doc', verdict: 'error', ms: 0, args: { op: 'completeBindings' }, note: String(e instanceof Error ? e.message : e) });
           void vscode.window.showErrorMessage(t('写全绑定失败：{err}', { err: String(e instanceof Error ? e.message : e) }));
         }
         return;

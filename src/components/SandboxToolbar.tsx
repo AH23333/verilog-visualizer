@@ -141,7 +141,7 @@ function SandboxToolbar({
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
       {/* 部件绑定（R100）：doc 模式也显示——绑定写回伪 activeFile + doc.onBind
           （DocApp 会话 Map），部件候选走 gateSystem partFileSource（见对话框接线处） */}
-      <button onClick={() => activeFile && setFileBindingId(activeFile.id)} data-sandbox-bindings disabled={!activeFile || activeFile.kind === 'gate'}
+      <button onClick={() => { /* 空转 */ }} data-sandbox-bindings disabled={!activeFile || activeFile.kind === 'gate'}
         title={t('部件绑定：给当前文件里的子电路实例选择部件定义文件')}         style={activeFile && activeFile.kind !== 'gate' ? sm : dis}><Link2 size={13} />{t('部件绑定')}</button>
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
       {/* 输入 / 输出统计与交互：与编译模式的「输入」面板同一颗组件（输出段只读） */}

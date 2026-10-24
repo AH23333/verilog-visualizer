@@ -17,9 +17,9 @@
     "sources": { "enum": ["builtin", "project"] },
     "surfacesGlobal": {
       "type": "object",
-      "properties": { "ui": { "type": "boolean" }, "rpc": { "type": "boolean" }, "mcp": { "type": "boolean" }, "cli": { "type": "boolean" } },
+      "properties": { "ui": { "type": "boolean" }, "rpc": { "type": "boolean" }, "mcp": { "type": "boolean" }, "cli": { "type": "boolean" }, "doc": { "type": "boolean" } },
       "additionalProperties": false,
-      "description": "闸①端点总开关：这里只许把 true 写成 false（合并语义＝只关不开，apiSurface.ts:102）"
+      "description": "闸①端点总开关：这里只许把 true 写成 false（合并语义＝只关不开，apiSurface.ts:102）。⚠ `doc`＝画布保存 `.djs` 与「写全绑定」走的那条线（`{vvh:'doc'}`，R200／#140）；它**只出现在这一层**，⛔ 出现在下面 `tools.*.surfaces` 里——文档通道⛔ 代表任何一颗工具，那条线的准入问题就是总闸问题（词表主人＝`shared/apiOverlay.ts` 的 `SURFACE_NAMES`＋`channelOpen`）"
     },
     "tools": {
       "type": "object",

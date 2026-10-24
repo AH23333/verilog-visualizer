@@ -7,18 +7,33 @@ mod gates;
 mod mcpserver;
 mod protocol;
 
-use std::path::PathBuf;
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::{atomic::{AtomicUsize, Ordering}, Mutex, OnceLock};
+use tauri::{menu::{Menu, MenuItem, SubmenuBuilder}, Manager};
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
-/**
- * Tauri 桌面壳的入口（对应 VS Code 扩展壳的 `extension/`）。
- *
- * 设计要点（与 `docs/TAURI_PORT_PLAN.md` P2 一致）：
- *  - SPA 几乎零改动：前端 `index.html` 注入垫片，把 `acquireVsCodeApi().postMessage(...)`
- *    路由到 Rust 的 `vvh_request` 命令；Rust 把回包 / 推送经 `vvh-message` 事件派发回 window message。
- *  - 本文件只搭骨架 + 持有「工程目录」状态；真正的协议实现在 `protocol.rs`，agent 在 `agent.rs`。
- *  - 工程目录默认＝进程启动时的 cwd（即你运行 `pnpm app` 的那个目录）。后续可加「选择文件夹」对话框扩展。
- */
+static PROJECT_LAUNCHES: AtomicUsize = AtomicUsize::new(0);
+
+struct ProjectLaunch(tauri::AppHandle);
+
+impl ProjectLaunch {
+    fn new(app: tauri::AppHandle) -> Self {
+        PROJECT_LAUNCHES.fetch_add(1, Ordering::SeqCst);
+        Self(app)
+    }
+}
+
+impl Drop for ProjectLaunch {
+    fn drop(&mut self) {
+        if PROJECT_LAUNCHES.fetch_sub(1, Ordering::SeqCst) == 1
+            && cfg!(debug_assertions) && self.0.webview_windows().is_empty()
+        {
+            self.0.exit(0);
+        }
+    }
+}
+
 struct AppState {
     project_dir: Mutex<PathBuf>,
     /// 桌面壳单窗口：此刻由 `doc.html` 编辑的那份文档的根相对名（`/` 分隔）。
@@ -27,15 +42,340 @@ struct AppState {
     open_doc: Mutex<Option<String>>,
 }
 
+fn project_command(executable: &Path, root: &Path) -> Command {
+    let mut command = Command::new(executable);
+    command.current_dir(root);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000); // CREATE_NO_WINDOW：调试版也不额外弹控制台。
+    }
+    command
+}
+
+fn open_project(window: tauri::WebviewWindow) {
+    let root = window.state::<AppState>().project_dir.lock().unwrap().clone();
+    let launch = ProjectLaunch::new(window.app_handle().clone());
+    window.dialog().file()
+        .set_parent(&window)
+        .set_directory(root)
+        .set_title("在新窗口打开工程")
+        .pick_folder(move |selected| {
+            let Some(selected) = selected else { return; };
+            let result = (|| -> Result<(PathBuf, std::process::Child), String> {
+                let root = selected.into_path().map_err(|e| e.to_string())?;
+                let executable = std::env::current_exe().map_err(|e| e.to_string())?;
+                // 文档、审批与 MCP 桥持有本进程的根；新工程不能改写这份归属。
+                let child = project_command(&executable, &root).spawn().map_err(|e| e.to_string())?;
+                Ok((root, child))
+            })();
+            match result {
+                Ok((opened, mut child)) => {
+                    // R200／#157：挑过的那颗要落盘——否则双击 `.exe` 每次都回到 exe 那颗目录，
+                    // "双击即用"这句永远差半颗。写不成⛔ 悄悄吞（发版形态下 stderr 没读者）：
+                    // 这一窗照开，但那句话得当面说——用户该知道"下次不会记得"。
+                    let forgot = match window.app_handle().path().app_config_dir() {
+                        Ok(dir) => save_last_project(&dir, &opened).err(),
+                        Err(e) => Some(e.to_string()),
+                    };
+                    if let Some(error) = forgot {
+                        window.dialog().message(format!("这次已经打开，但下次启动不会记得这颗目录：\n{error}"))
+                            .parent(&window)
+                            .title("记住上次工程没成功")
+                            .kind(MessageDialogKind::Warning)
+                            .show(|_| {});
+                    }
+                    std::thread::spawn(move || {
+                        if let Err(e) = child.wait() { eprintln!("[vv-host] project process: {e}"); }
+                        drop(launch);
+                    });
+                }
+                Err(error) => window.dialog().message(format!("工程未能打开，原窗口不受影响。\n{error}"))
+                    .parent(&window)
+                    .title("打开工程失败")
+                    .kind(MessageDialogKind::Error)
+                    .show(|_| {}),
+            }
+        });
+}
+
+/// 上次挑过的那颗工程落在**配置文件**里（⛔ 新依赖・⛔ 注册表・⛔ 环境变量：换机器不用搬东西，
+/// 删掉那颗档就干净）。一颗档一个键——将来要加"最近几颗"再长，⛔ 现在替它编形状。
+fn last_project_file(config_dir: &Path) -> PathBuf {
+    config_dir.join("last-project.json")
+}
+
+fn save_last_project(config_dir: &Path, root: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(config_dir).map_err(|e| format!("建配置目录失败：{e}"))?;
+    let body = serde_json::json!({ "projectDir": root.to_string_lossy() }).to_string();
+    std::fs::write(last_project_file(config_dir), body).map_err(|e| format!("写那颗配置档失败：{e}"))
+}
+
+/// 读不到／读成半截／那颗目录已经不在盘上——一律 `None`＝当作没记住（⛔ 拿一颗消失的工程启动）。
+fn load_last_project(config_dir: &Path) -> Option<PathBuf> {
+    let raw = std::fs::read_to_string(last_project_file(config_dir)).ok()?;
+    let parsed: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    let saved = parsed.get("projectDir")?.as_str()?;
+    if saved.is_empty() {
+        return None;
+    }
+    let path = PathBuf::from(saved);
+    path.is_dir().then_some(path)
+}
+
+/// 启动根是哪一种下落——界面要跟着说人话，⛔ 让用户自己猜"为什么我看到的是安装目录"。
+/// 这颗 once 由 `setup` 在窗口起来之前钉死，`protocol::status_json` 读它（⛔ 再开一颗 RPC 面：
+/// 同一颗姿态回包多带两键就够，两壳同键＝§4 老纪律）。
+pub(crate) static STARTUP_ROOT_SOURCE: OnceLock<RootSource> = OnceLock::new();
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum RootSource {
+    /// 启动时就带着一颗明确的目录（`pnpm app`・命令行・新窗 spawn 的 cwd）。
+    LaunchedWith,
+    /// 双击 `.exe`，用上次挑过的那颗。
+    LastProject,
+    /// 双击 `.exe` 且什么都没记住：仍是 exe 那颗目录，界面要说"还没选工程"。
+    NoProjectChosen,
+}
+
+/// 纯函数（两颗路径**由调用方归一化后**交进来，这颗⛔ 碰盘）。
+/// 规矩＝**显式给的 cwd 永远优先**：⛔ 让"上次工程"顶掉用户在命令行或新窗里挑的那颗。
+pub fn resolve_startup_root(cwd: &Path, exe_dir: &Path, saved: Option<&Path>) -> (PathBuf, RootSource) {
+    if cwd != exe_dir {
+        return (cwd.to_path_buf(), RootSource::LaunchedWith);
+    }
+    match saved {
+        Some(last) => (last.to_path_buf(), RootSource::LastProject),
+        None => (cwd.to_path_buf(), RootSource::NoProjectChosen),
+    }
+}
+
+fn norm(path: &Path) -> PathBuf {
+    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
+}
+
+fn exe_dir_of_this_process() -> PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
 fn main() {
-    let project_dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let started_at = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(AppState {
-            project_dir: Mutex::new(project_dir),
+            project_dir: Mutex::new(started_at.clone()),
             open_doc: Mutex::new(None),
         })
+        .setup(move |app| {
+            // 启动根＝"这颗进程被怎么叫起来的"那颗判断（R200／#157）：
+            // 双击 `.exe` 时 cwd 就是 exe 那颗目录，里面⛔ 用户的工程——用上次挑过的那颗顶上。
+            let config_dir = app.path().app_config_dir().ok();
+            let saved = config_dir.as_deref().and_then(load_last_project);
+            let (root, source) = resolve_startup_root(&norm(&started_at), &norm(&exe_dir_of_this_process()), saved.as_deref());
+            let _ = STARTUP_ROOT_SOURCE.set(source);
+            *app.state::<AppState>().project_dir.lock().unwrap() = root.clone();
+            let open = MenuItem::with_id(app, "open-project", "在新窗口打开工程…", true, Some("Ctrl+Shift+O"))?;
+            let project = SubmenuBuilder::new(app, "工程").item(&open).build()?;
+            let menu = Menu::default(app.handle())?;
+            menu.append(&project)?;
+            app.set_menu(menu)?;
+            if let Some(window) = app.get_webview_window("main") {
+                window.set_title(&format!("{} — Verilog Visualizer", root.display()))?;
+                // 什么都没记住那一档：直接把选目录的框摆到用户面前——⛔ 要求他先发现菜单栏里那颗。
+                if source == RootSource::NoProjectChosen {
+                    open_project(window.clone());
+                }
+            }
+            Ok(())
+        })
+        .on_menu_event(|app, event| {
+            if event.id() == "open-project" {
+                if let Some(window) = app.get_webview_window("main") { open_project(window); }
+            }
+        })
         .invoke_handler(tauri::generate_handler![protocol::vvh_request])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = event {
+                // tauri dev 监管此进程；仅关原窗时为新工程保留 Vite，显式退出仍放行。
+                if cfg!(debug_assertions) && PROJECT_LAUNCHES.load(Ordering::SeqCst) > 0
+                    && app.webview_windows().is_empty()
+                {
+                    api.prevent_exit();
+                }
+            }
+        });
+}
+
+#[cfg(test)]
+mod project_tests {
+    use super::*;
+
+    #[test]
+    fn project_command_does_not_use_a_shell_or_inherit_arguments() {
+        let executable = std::env::current_exe().unwrap();
+        let root = std::env::temp_dir().join("工程 with spaces & symbols");
+        let command = project_command(&executable, &root);
+        assert_eq!(command.get_program(), executable.as_os_str());
+        assert_eq!(command.get_current_dir(), Some(root.as_path()));
+        assert_eq!(command.get_args().count(), 0);
+    }
+
+    #[test]
+    fn project_launch_uses_selected_root_without_changing_parent() {
+        const CHILD_ROOT: &str = "VV_TEST_PROJECT_CHILD_ROOT";
+        if let Some(expected) = std::env::var_os(CHILD_ROOT) {
+            assert_eq!(std::env::current_dir().unwrap().canonicalize().unwrap(), PathBuf::from(expected).canonicalize().unwrap());
+            return;
+        }
+        let before = std::env::current_dir().unwrap();
+        let test_dir = std::env::temp_dir().join(format!("vv-project-{}", audit::trace_id()));
+        let root = test_dir.join("工程 with spaces & symbols");
+        std::fs::create_dir_all(&root).unwrap();
+        let output = project_command(&std::env::current_exe().unwrap(), &root)
+            .args(["--exact", "project_tests::project_launch_uses_selected_root_without_changing_parent", "--nocapture"])
+            .env(CHILD_ROOT, &root)
+            .output().unwrap();
+        std::fs::remove_dir_all(&test_dir).unwrap();
+        assert!(output.status.success(), "{}\n{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+        assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
+        assert_eq!(std::env::current_dir().unwrap(), before);
+    }
+
+    /// R200／#157：双击 `.exe` 那一档的启动根——四颗问法都在这一格里，缺一颗就是给用户留一颗"为什么看不到我的工程"。
+    #[test]
+    fn double_click_reopens_the_last_picked_project_and_never_overrides_an_explicit_root() {
+        let base = std::env::temp_dir().join(format!("vv-last-{}", audit::trace_id()));
+        let exe_dir = base.join("bin");
+        let project = base.join("我的 工程");
+        let other = base.join("other");
+        let config = base.join("config");
+        for d in [&exe_dir, &project, &other, &config] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        // ① 记住→读回：同一颗目录，中间不过任何壳（⛔ 注册表・⛔ 环境变量＝换机器不用搬东西）。
+        save_last_project(&config, &project).unwrap();
+        assert_eq!(load_last_project(&config).as_deref(), Some(project.as_path()), "写下去的读不回来＝下次启动等于没记");
+        // ② 双击（cwd == exe 目录）＋有上次那颗 ⇒ 用上次那颗，并且要说得出"用的是上次"。
+        assert_eq!(resolve_startup_root(&exe_dir, &exe_dir, Some(&project)), (project.clone(), RootSource::LastProject));
+        // ③ 显式给的 cwd 永远优先：⛔ 让"上次工程"顶掉 `pnpm app`／新窗 spawn 那颗（否则换窗就串根）。
+        assert_eq!(resolve_startup_root(&other, &exe_dir, Some(&project)), (other.clone(), RootSource::LaunchedWith));
+        // ④ 什么都没记住 ⇒ 仍是 exe 目录，但下落要说"还没选工程"（界面与那颗自动摆出的选目录框都吃这颗字）。
+        assert_eq!(resolve_startup_root(&exe_dir, &exe_dir, None), (exe_dir.clone(), RootSource::NoProjectChosen));
+        // ⑤ 记住的那颗已经不在盘上／档是半截／键是空串 ⇒ 一律当作没记住（⛔ 拿一颗消失的工程启动）。
+        let ghost = base.join("gone");
+        std::fs::create_dir_all(&ghost).unwrap();
+        let config2 = base.join("config2");
+        std::fs::create_dir_all(&config2).unwrap();
+        save_last_project(&config2, &ghost).unwrap();
+        std::fs::remove_dir_all(&ghost).unwrap();
+        assert!(load_last_project(&config2).is_none(), "那颗目录已经没了还说得出＝拿消失的工程启动");
+        std::fs::write(last_project_file(&config2), r#"{"projectDir": "#).unwrap();
+        assert!(load_last_project(&config2).is_none(), "半截档要读成『没记住』，⛔ 抛出去把启动打断");
+        std::fs::write(last_project_file(&config2), r#"{"projectDir": ""}"#).unwrap();
+        assert!(load_last_project(&config2).is_none(), "空串那颗键⛔ 算一颗目录");
+        assert!(load_last_project(&base.join("nowhere")).is_none(), "档不在＝没记住，⛔ 报错");
+        std::fs::remove_dir_all(&base).ok();
+    }
+
+    #[test]
+    fn missing_project_cannot_launch_in_the_old_root() {
+        let before = std::env::current_dir().unwrap();
+        let root = std::env::temp_dir().join(format!("vv-missing-project-{}", audit::trace_id()));
+        assert!(!root.exists());
+        assert!(project_command(&std::env::current_exe().unwrap(), &root).arg("--list").output().is_err());
+        assert_eq!(std::env::current_dir().unwrap(), before);
+    }
+
+    /// capabilities 只许发到**webview 真按得到**的那几颗，两个方向都钉。
+    /// 为什么这颗尺问的是前端而不是 Rust（本批改口，被自家编译的那版插件源码现读否掉）：
+    /// `window.dialog()` 走宿主内那条路——`tauri-plugin-dialog 2.8.3` 的 `src/desktop.rs:172 pick_folder`
+    /// 把 rfd 直接扔进 `run_on_main_thread`，全程⛔ 进 IPC、⛔ 查授权（同 crate 的 `lib.rs`／`desktop.rs`
+    /// 现读 0 处 acl／ipc 引用；权限只在 `commands.rs` 那一面生效＝只有 JS 侧调用会撞）。
+    /// 所以给「工程 → 在新窗口打开工程…」补 `dialog:default` ⛔ 保不住那一下，反而把 allow-open／allow-save／
+    /// allow-message 整扇交给 webview＝#167d 那一族（agent 在用户脸上弹原生模态）想关的正是这扇门。
+    /// 真需要的是 `core:default`：三张入口都按了 `tauri.event.listen`，事件面吃 ACL。
+    #[test]
+    fn capabilities_grant_exactly_what_the_webview_can_reach() {
+        let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let root = manifest.join("..");
+        // 射程＝webview 侧原文：仓库根**所有** html 入口 + `src/` 下全部 ts/tsx。
+        // ⛔ 写死名册（`tauriMirror` 那颗闸已经有一份三入口名册，这里再抄一份＝第四份说明书，
+        // 而且新增入口时会**静默不扫**）；按目录现读，Rust 侧则整面排除（它按不动 ACL）。
+        let mut text = String::new();
+        for entry in std::fs::read_dir(&root).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().and_then(|e| e.to_str()) == Some("html") {
+                text.push_str(&std::fs::read_to_string(&path).unwrap());
+            }
+        }
+        let mut stack = vec![root.join("src")];
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() { stack.push(path); continue; }
+                match path.extension().and_then(|e| e.to_str()) {
+                    Some("ts") | Some("tsx") => text.push_str(&std::fs::read_to_string(&path).unwrap()),
+                    _ => {}
+                }
+            }
+        }
+        // 只数**调用形状** `tauri.<模块>.<方法>(`：注释里提一嘴、以及 `!tauri.core` 那种存在性检查⛔ 算按到。
+        let mut used: Vec<String> = Vec::new();
+        for prefix in ["tauri.", "__TAURI__."] {
+            let mut from = 0usize;
+            while let Some(rel) = text[from..].find(prefix) {
+                let rest = &text[from + rel + prefix.len()..];
+                let module: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+                let tail = &rest[module.len()..];
+                let called = !module.is_empty() && tail.starts_with('.') && {
+                    let t = &tail[1..];
+                    let method: String = t.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+                    !method.is_empty() && t[method.len()..].starts_with('(')
+                };
+                if called && !used.contains(&module) { used.push(module); }
+                from += rel + prefix.len();
+            }
+        }
+        // 正件（尺⛔ 聋）：这两颗此刻真在入口 html 里；读不到＝扫描空跑，⛔ 让"全绿"替我编故事。
+        assert!(text.contains("core.invoke('vvh_request'"), "扫描⛔ 读到 `core.invoke('vvh_request'＝入口那张的形状变了或射程漏了");
+        assert!(text.contains("event.listen('vvh-message'"), "扫描⛔ 读到 `event.listen('vvh-message'＝同上");
+        assert!(!used.is_empty(), "扫描⛔ 读到任何 `tauri.<模块>.<方法>(`＝这颗尺在空跑");
+
+        let mut needed: Vec<String> = Vec::new();
+        for module in &used {
+            let grant = match module.as_str() {
+                // core 家族（含 event）本壳统一发 `core:default`；要换成更窄的集合得同批改这道对账并在档里写凭什么。
+                "core" | "event" | "window" | "webview" | "path" => "core:default".to_string(),
+                other => format!("{other}:default"),
+            };
+            if !needed.contains(&grant) { needed.push(grant); }
+        }
+
+        let conf: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(manifest.join("tauri.conf.json")).unwrap()).unwrap();
+        let mut granted: Vec<String> = Vec::new();
+        for name in conf["app"]["security"]["capabilities"].as_array().unwrap() {
+            let file = manifest.join("capabilities").join(format!("{}.json", name.as_str().unwrap()));
+            let cap: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+            for p in cap["permissions"].as_array().unwrap() { granted.push(p.as_str().unwrap().to_string()); }
+        }
+        for want in &needed {
+            let plugin = want.split(':').next().unwrap();
+            let covered = granted.iter().any(|g| g == want)
+                || granted.iter().any(|g| g.starts_with(&format!("{plugin}:allow")));
+            assert!(covered, "webview 按了 `{plugin}` 那一面的 API，而 capabilities 只发到 {granted:?}＝真机那一下会被 ACL 拒掉");
+        }
+        for got in &granted {
+            let plugin = got.split(':').next().unwrap();
+            if plugin == "core" { continue; }
+            assert!(used.iter().any(|m| m == plugin),
+                "capabilities 发了 `{got}`，而 webview 侧⛔ 按得到 `{plugin}.`＝白给前端开一扇门（宿主内调用不吃 ACL，补发⛔ 等于加固）");
+        }
+    }
 }

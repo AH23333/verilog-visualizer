@@ -4,7 +4,7 @@
 //  · 文件闭包不再从 fileStore 解析依赖 —— 宿主推送的 compile 单里 `files` 就是全量闭包
 //    （extension/src/compilePanel.ts 已算好），topModule 也由宿主定根；
 //  · 结果不再写回 fileStore，而是留在本 hook 状态里直接喂 <Canvas>；
-//  · 问题/日志的出口只剩 workbench：host.publishProblems / host.appendOutput（旧 OutputPanel 已退役）；
+//  · 问题/日志留在状态中供桌面显示，同时经 host 发布到 VS Code workbench；
 //  · MissingModulesError 不再弹对话框：每个缺失模块转成一条 error Problem，
 //    引导用户在工作区补源文件（保存后由宿主 autoRecompile 重推）。
 import { useCallback, useRef, useState } from 'react';
@@ -37,62 +37,68 @@ export function useHostCompile() {
   // 旧的那份慢返回不许盖掉新的结果 —— 只认最后一次发起。
   const seqRef = useRef(0);
 
-  const compile = useCallback(async (job: CompileJob, fallbackTopModule?: string) => {
+  const compile = useCallback(async (request: CompileJob | (() => Promise<CompileJob>), fallbackTopModule?: string, sourceName = 'circuit') => {
     const mySeq = ++seqRef.current;
+    let entryName = typeof request === 'function' ? sourceName : request.entryName;
     setCompiling(true);
     setProblems([]);
-    const fileList = job.files.map((f) => ({ name: f.name, content: f.content }));
-    const topModule = job.topModule || fallbackTopModule || undefined;
-    setYosysLog(`Compiling '${topModule || job.entryName}' with ${fileList.length} file(s)...\n`);
-
-    // R152 绑定权威：宿主侧绑定解析失败（未录入 / 解不到 / `.djs` 转换失败）⇒ 直接拦下、发 Problems，
-    // 不再走接口预检（否则同一缺失模块会二次报"未定义"）。这是"配置里没有就不能编译"的编译侧落点。
-    const bindingErrors = job.bindingErrors || [];
-    if (bindingErrors.length > 0) {
-      const anchors = job.bindingAnchors || [];
-      const parsed: ProblemItem[] = bindingErrors.map((message, i) => ({
-        fileName: anchors[i]?.file || job.entryName,
-        line: anchors[i]?.line ?? null,
-        message,
-        severity: 'error' as const,
-      }));
-      setProblems(parsed);
-      hostFire('Failed to publish problems', (h) => h.publishProblems(parsed));
-      setYosysLog((prev) => prev + '\n' + bindingErrors.map((m) => `[Error] ${m}`).join('\n') + '\n');
-      // R160（批1问题N）：编译拦下＝画布⛔ 再挂上一轮的旧图（真机实锤：broken.v 报错，
-      //   画布仍显 top.v 的电路＝"这破图是 broken.v 的？"误导）。与 catch 支同形清台。
-      setCircuitJson(null); setSrcFileMap({}); setNetlistVerilog(null);
-      setCompiling(false);
-      return;
-    }
-
-    // 接口预检（与旧 useCompilePipeline 同形同话术）：行号用 validator 的结构化字段，
-    // 给不出行的文件级错误就明确不跳（ProblemItem.line=null）。
-    const validationErrors = validateModuleInterfaces(fileList);
-    if (validationErrors.length > 0) {
-      let log = '========== Module Interface Validation Errors ==========\n\n';
-      for (const err of validationErrors) {
-        log += `[Error] ${err.message}\n  File: ${err.fileName}\n`;
-        if (err.instanceName) log += `  Instance: ${err.instanceName}\n`;
-        log += `  Module: ${err.moduleName}\n  Detail: ${err.detail}\n\n`;
-      }
-      log += `Total: ${validationErrors.length} error(s).\n========================================================\n`;
-      const parsed: ProblemItem[] = validationErrors.map((err) => ({
-        fileName: err.fileName,
-        line: err.line,
-        message: err.message,
-        severity: 'error' as const,
-      }));
-      setProblems(parsed);
-      hostFire('Failed to publish problems', (h) => h.publishProblems(parsed));
-      setYosysLog((prev) => prev + '\n' + log);
-      hostFire('Failed to append output', (h) => h.appendOutput(log));
-      setCircuitJson(null); setSrcFileMap({}); setNetlistVerilog(null);   // R160 问题N：同上，拦下即清台
-      setCompiling(false);
-      return;
-    }
+    setYosysLog(`${t('正在编译…')} ${entryName}\n`);
 
     try {
+      const job = typeof request === 'function' ? await request() : request;
+      if (mySeq !== seqRef.current) return;
+      entryName = job.entryName;
+      const fileList = job.files.map((f) => ({ name: f.name, content: f.content }));
+      const topModule = job.topModule || fallbackTopModule || undefined;
+      setYosysLog(`Compiling '${topModule || entryName}' with ${fileList.length} file(s)...\n`);
+
+      // R152 绑定权威：宿主侧绑定解析失败（未录入 / 解不到 / `.djs` 转换失败）⇒ 直接拦下、发 Problems，
+      // 不再走接口预检（否则同一缺失模块会二次报"未定义"）。这是"配置里没有就不能编译"的编译侧落点。
+      const bindingErrors = job.bindingErrors || [];
+      if (bindingErrors.length > 0) {
+        const anchors = job.bindingAnchors || [];
+        const parsed: ProblemItem[] = bindingErrors.map((message, i) => ({
+          fileName: anchors[i]?.file || entryName,
+          line: anchors[i]?.line ?? null,
+          message,
+          severity: 'error' as const,
+        }));
+        setProblems(parsed);
+        hostFire('Failed to publish problems', (h) => h.publishProblems(parsed));
+        setYosysLog((prev) => prev + '\n' + bindingErrors.map((m) => `[Error] ${m}`).join('\n') + '\n');
+        // R160（批1问题N）：编译拦下＝画布⛔ 再挂上一轮的旧图（真机实锤：broken.v 报错，
+        //   画布仍显 top.v 的电路＝"这破图是 broken.v 的？"误导）。与 catch 支同形清台。
+        setCircuitJson(null); setSrcFileMap({}); setNetlistVerilog(null);
+        setCompiling(false);
+        return;
+      }
+
+      // 接口预检（与旧 useCompilePipeline 同形同话术）：行号用 validator 的结构化字段，
+      // 给不出行的文件级错误就明确不跳（ProblemItem.line=null）。
+      const validationErrors = validateModuleInterfaces(fileList);
+      if (validationErrors.length > 0) {
+        let log = '========== Module Interface Validation Errors ==========\n\n';
+        for (const err of validationErrors) {
+          log += `[Error] ${err.message}\n  File: ${err.fileName}\n`;
+          if (err.instanceName) log += `  Instance: ${err.instanceName}\n`;
+          log += `  Module: ${err.moduleName}\n  Detail: ${err.detail}\n\n`;
+        }
+        log += `Total: ${validationErrors.length} error(s).\n========================================================\n`;
+        const parsed: ProblemItem[] = validationErrors.map((err) => ({
+          fileName: err.fileName,
+          line: err.line,
+          message: err.message,
+          severity: 'error' as const,
+        }));
+        setProblems(parsed);
+        hostFire('Failed to publish problems', (h) => h.publishProblems(parsed));
+        setYosysLog((prev) => prev + '\n' + log);
+        hostFire('Failed to append output', (h) => h.appendOutput(log));
+        setCircuitJson(null); setSrcFileMap({}); setNetlistVerilog(null);   // R160 问题N：同上，拦下即清台
+        setCompiling(false);
+        return;
+      }
+
       const result = await compileVerilog(fileList, topModule);
       if (mySeq !== seqRef.current) return;
       setCircuitJson(result.circuitJson);
@@ -117,22 +123,21 @@ export function useHostCompile() {
       setCompiling(false);
     } catch (err: any) {
       if (mySeq !== seqRef.current) return;
-      const log = err instanceof MissingModulesError ? err.yosysLog
-        : err instanceof YosysCompileError ? err.yosysLog
-        : String(err?.message || err || '');
+      const message = [String(err?.message || err || t('编译失败')), err?.hint ? String(err.hint) : ''].filter(Boolean).join(' — ');
+      const log = (err instanceof MissingModulesError || err instanceof YosysCompileError ? err.yosysLog : '') || message;
       const parsed: ProblemItem[] = err instanceof MissingModulesError
         ? err.missingModules.map((m) => ({
-            fileName: job.entryName, line: null, severity: 'error' as const,
+            fileName: entryName, line: null, severity: 'error' as const,
             message: t('缺少子模块 {name}：在工作区补一个定义它的 .v 再保存', { name: m }),
           }))
         : [{
-            fileName: job.entryName, line: null, severity: 'error' as const,
-            message: err?.message || t('编译失败'),
+            fileName: entryName, line: null, severity: 'error' as const,
+            message,
           }];
       setProblems(parsed);
       hostFire('Failed to publish problems', (h) => h.publishProblems(parsed));
-      setYosysLog((prev) => prev + '\n' + (log || 'Unknown error'));
-      hostFire('Failed to append output', (h) => h.appendOutput(log || 'Unknown error'));
+      setYosysLog((prev) => prev + '\n' + log);
+      hostFire('Failed to append output', (h) => h.appendOutput(log));
       setCircuitJson(null);
       setSrcFileMap({});
       setNetlistVerilog(null);

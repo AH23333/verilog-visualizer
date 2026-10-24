@@ -23,6 +23,7 @@
 // [12] R172：宿主交回 `truncated`（清单帽咬下去）⇒ 屏幕上必须说"共 4 份、只读出前 3 份"
 //      ⚠ 这里⛔ 用真帽（200 颗演不起，也⛔ 为此把帽做成产品参数）；那颗帽的真值表归 `shared/scanFixtures.json` 的 cap 族
 //      （两颗都是"宿主那句话被咽掉"那一族：桌面壳只有一扇窗，⛔ 把用户关在一颗永远转圈的加载页里）
+// [15]–[23] 持久诊断：全文、键盘、最小窗口、真实 WASM 失败/恢复、双语、分壳、警告与桥拒绝。
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -193,11 +194,123 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
       const neg = await UI.waitCompiled(page2, { minCells: 1, tries: 12, napMs: 500 });
       const roNeg = await DH.fakeHostReadout(page2);
       const first = (roNeg.problemItems[0] || {}).message || '';
-      // 桌面壳那颗 publishProblems 是 no-op（Rust 侧没 workbench 接管）⇒ 拦单的话**只**活在画布告示上。
-      // 两样都要：宿主收到过这句（上送形状对）＋屏幕上同一句看得见（用户⛔ 被留在"为什么没图"里）。
+      // 宿主上送与画布短提示都保留；持久诊断由后面的长错误用例独立验证。
       (neg.cells === 0 && /BINDING_MISSING/.test(first) && /sub_module/.test(first) && /BINDING_MISSING/.test(neg.notice || ''))
         ? ok('[7] 未录入绑定 ⇒ 新路同老路一样拦下（画布清台 + 那句话同时上送与上屏）', `${first.slice(0, 60)} / 屏上：${String(neg.notice).slice(0, 60)}`)
         : bad('[7] 缺绑定的夹具没被拦下，或那句话没上屏', JSON.stringify({ cells: neg.cells, notice: String(neg.notice).slice(0, 120), items: roNeg.problemItems.length, first: first.slice(0, 100) }));
+
+      const messages = ['[BINDING_MISSING] ' + 'long-detail '.repeat(80) + '<img src=x onerror="window.__diagInjected=true">', 'second-file-error'];
+      await UI.pushCompile(page, { ...pushed, bindingErrors: messages, bindingAnchors: [{ file: ENTRY, line: 17 }, { file: 'examples/alu_core.v', line: null }] });
+      await page.waitForFunction(() => document.querySelectorAll('[data-compile-problem]').length === 2);
+      await page.waitForFunction(() => !document.querySelector('[data-canvas-notice]'), null, { timeout: 10000 });
+      const diagnostic = await page.evaluate(() => ({
+        open: document.querySelector('[data-compile-diagnostics]').open,
+        rows: [...document.querySelectorAll('[data-compile-problem] > div')].map((e) => e.textContent),
+        anchors: [...document.querySelectorAll('[data-compile-problem] > code')].map((e) => e.textContent),
+        counts: document.querySelector('[data-compile-diagnostics] [role="status"]').textContent,
+        injected: !!window.__diagInjected || !!document.querySelector('[data-compile-diagnostics] img'),
+      }));
+      (diagnostic.open && diagnostic.counts === '错误 2 · 警告 0' && JSON.stringify(diagnostic.rows) === JSON.stringify(messages)
+        && JSON.stringify(diagnostic.anchors) === JSON.stringify([ENTRY + ':17', 'examples/alu_core.v']) && !diagnostic.injected)
+        ? ok('[15] 提示消失后两条完整诊断仍在，真实行号/无行号分开且正文不执行 HTML')
+        : bad('[15] 持久诊断内容或锚点不对', JSON.stringify(diagnostic).slice(0, 400));
+
+      const summary = page.locator('[data-compile-diagnostics] > summary');
+      await summary.focus();
+      await summary.press('Enter');
+      await page.waitForFunction(() => !document.querySelector('[data-compile-diagnostics]').open);
+      await summary.press('Enter');
+      await page.waitForFunction(() => document.querySelector('[data-compile-diagnostics]').open);
+      await page.setViewportSize({ width: 800, height: 600 });
+      const fit = await page.evaluate(() => {
+        const panel = document.querySelector('[data-compile-diagnostics]').getBoundingClientRect();
+        const home = document.querySelector('a[href="app.html"]').getBoundingClientRect();
+        const retry = document.querySelector('[data-testid="source-recompile"]').getBoundingClientRect();
+        const dock = document.querySelector('[data-vv-status]').getBoundingClientRect();
+        return panel.left >= 0 && panel.right <= innerWidth && panel.bottom <= dock.top
+          && home.bottom <= panel.top && retry.bottom <= panel.top && document.documentElement.scrollWidth <= innerWidth;
+      });
+      fit ? ok('[16] 键盘折叠/展开可用，800×600 时首页/重编/状态条互不遮挡') : bad('[16] 最小窗口布局发生遮挡');
+      await page.screenshot({ path: path.join(ROOT, '.tmpbuild/r200f-diagnostics-long.png') });
+
+      const portFiles = pushed.files.map((file) => file.name === ENTRY ? { ...file, content: file.content.replace('.op_a(op_a)', '.missing_port(op_a)') } : file);
+      if (portFiles[0].content === pushed.files[0].content) throw new Error('invalid-port fixture did not change');
+      await UI.pushCompile(page, { ...pushed, files: portFiles });
+      await page.waitForFunction(() => /missing_port/.test(document.querySelector('[data-compile-problem]')?.textContent || ''));
+      await page.locator('[data-compile-log] > summary').click();
+      const portLog = await page.locator('[data-compile-log] pre').textContent();
+      /Module Interface Validation Errors/.test(portLog) && /missing_port/.test(portLog)
+        ? ok('[17] 七文件工程的端口预检错误及完整日志上屏') : bad('[17] 预检日志缺失', portLog.slice(0, 200));
+      await page.screenshot({ path: path.join(ROOT, '.tmpbuild/r200f-diagnostics-interface.png') });
+
+      const syntaxFiles = pushed.files.map((file) => file.name === ENTRY ? { ...file, content: file.content.replace('endmodule', 'assign broken = ;\nendmodule') } : file);
+      if (syntaxFiles[0].content === pushed.files[0].content) throw new Error('syntax fixture did not change');
+      const publicationsBeforeSyntax = (await DH.fakeHostReadout(page)).problems;
+      await UI.pushCompile(page, { ...pushed, files: syntaxFiles });
+      await page.waitForFunction((before) => window.__vvHost.hist.problems.length > before, publicationsBeforeSyntax, { timeout: 60000 });
+      if (!(await page.locator('[data-compile-log]').evaluate((element) => element.open))) await page.locator('[data-compile-log] > summary').click();
+      const syntax = await page.evaluate(() => ({
+        rows: [...document.querySelectorAll('[data-compile-problem]')].map((e) => e.textContent),
+        visibleLog: document.querySelector('[data-compile-log]').open,
+        log: document.querySelector('[data-compile-log] pre').textContent,
+      }));
+      syntax.rows.length > 0 && syntax.visibleLog && /syntax error/i.test(syntax.log)
+        ? ok('[18] 真 Yosys 语法错误有持久问题与可展开的原始日志') : bad('[18] Yosys 错误出口缺失', JSON.stringify(syntax));
+      await page.screenshot({ path: path.join(ROOT, '.tmpbuild/r200f-diagnostics-yosys.png') });
+
+      await page.evaluate(async () => { (await import('/src/i18n/index.ts')).setLocaleForTest('en'); });
+      await UI.pushCompile(page, { ...pushed, bindingErrors: ['English diagnostic'], bindingAnchors: [{ file: ENTRY, line: null }] });
+      await page.waitForFunction(() => /Errors 1 · Warnings 0/.test(document.querySelector('[data-compile-diagnostics]')?.textContent || ''));
+      const english = await page.locator('[data-compile-diagnostics]').textContent();
+      /Compile diagnostics/.test(english) && /Compile log/.test(english) && !/[\u3400-\u9fff]/.test(english)
+        ? ok('[19] 诊断区英文标签与计数已翻译') : bad('[19] 英文诊断仍夹中文', english.slice(0, 240));
+      await page.evaluate(async () => { (await import('/src/i18n/index.ts')).setLocaleForTest('zh-CN'); });
+      const beforeRecovery = await DH.fakeHostReadout(page);
+      await page.click('[data-testid="source-recompile"]');
+      await page.waitForFunction((before) => window.__vvHost.hist.problems.length > before, beforeRecovery.problems, { timeout: 60000 });
+      const recovered = await UI.canvasReadout(page);
+      const recoveredHost = await DH.fakeHostReadout(page);
+      const latestProblems = await page.evaluate(() => window.__vvHost.hist.problems.at(-1));
+      const recoveredLog = await page.locator('[data-compile-log] pre').textContent();
+      const recoveredCount = await page.locator('[data-compile-diagnostics] [role="status"]').textContent();
+      recovered.cells === c2.cells && recoveredHost.reads.length >= beforeRecovery.reads.length + Object.keys(FIXTURE).length
+        && latestProblems.length === 0 && recoveredCount === '错误 0 · 警告 0'
+        && (await page.locator('[data-compile-problem]').count()) === 0 && !/English diagnostic|syntax error/i.test(recoveredLog)
+        ? ok('[20] 失败态重编按钮重读真实闭包，出图后旧问题和旧日志清空') : bad('[20] 错误恢复没有替换旧状态', JSON.stringify({ recovered, latestProblems, recoveredCount, recoveredLog }));
+
+      const pageVs = await browser.newPage();
+      pageVs.on('pageerror', (e) => perr.push('[vs] ' + String(e)));
+      await DH.installFakeHost(pageVs, { seedId: 'r200-vscode-' + Date.now(), files: seedFiles(), bindings: BINDINGS });
+      await UI.boot(pageVs, CANVAS_URL, { marker: 'button[data-testid="agent-entry"]' });
+      await UI.pushCompile(pageVs, { ...pushed, bindingErrors: ['vscode-error'] });
+      await pageVs.waitForFunction(() => window.__vvHost.hist.problems.some((items) => items.some((item) => item.message === 'vscode-error')));
+      (await pageVs.locator('[data-compile-diagnostics]').count()) === 0
+        ? ok('[21] VS Code 继续上送原生 Problems，不叠加桌面诊断区') : bad('[21] 桌面诊断区侵入扩展壳');
+
+      const beforeWarning = (await DH.fakeHostReadout(page)).problems;
+      await UI.pushCompile(page, { files: [{ name: 'r56_conflict_named.v', content: rd('r56_conflict_named.v') }], topModule: 'r56_conflict_named', entryName: 'r56_conflict_named.v' });
+      await page.waitForFunction((before) => window.__vvHost.hist.problems.length > before, beforeWarning, { timeout: 60000 });
+      const warning = await page.evaluate(() => ({
+        latest: window.__vvHost.hist.problems.at(-1),
+        rows: [...document.querySelectorAll('[data-compile-problem] > div')].map((e) => e.textContent),
+        count: document.querySelector('[data-compile-diagnostics] [role="status"]').textContent,
+        open: document.querySelector('[data-compile-diagnostics]').open,
+      }));
+      warning.latest.length > 0 && warning.latest.every((p) => p.severity === 'warning') && warning.open
+        && JSON.stringify(warning.rows) === JSON.stringify(warning.latest.map((p) => p.message))
+        && warning.count === `错误 0 · 警告 ${warning.latest.length}` && (await UI.canvasReadout(page)).cells > 0
+        ? ok('[22] 有名网多驱动仍出图，警告逐条显示且不冒充编译失败') : bad('[22] 警告展示不对', JSON.stringify(warning));
+
+      const pageBridge = await browser.newPage({ viewport: { width: 800, height: 600 } });
+      pageBridge.on('pageerror', (e) => perr.push('[bridge] ' + String(e)));
+      const bridgeError = '[API_FORBIDDEN] getAllBindings ' + 'full-bridge-detail '.repeat(40);
+      await DH.installFakeHost(pageBridge, { seedId: 'r200-bridge-' + Date.now(), tauri: true, files: seedFiles(), failBindings: bridgeError });
+      await pageBridge.goto(`${CANVAS_URL}?src=${encodeURIComponent(ENTRY)}`, { waitUntil: 'domcontentloaded' });
+      await pageBridge.waitForFunction(() => !!document.querySelector('[data-canvas-notice]'));
+      await pageBridge.waitForFunction(() => !document.querySelector('[data-canvas-notice]'), null, { timeout: 10000 });
+      const bridgeDiagnostic = await pageBridge.locator('[data-compile-diagnostics]').textContent({ timeout: 3000 }).catch(() => '');
+      bridgeDiagnostic.includes(bridgeError) && (await pageBridge.locator('[data-testid="source-recompile"]').isVisible())
+        ? ok('[23] 编译前绑定查询被拒后全文仍在，且保留就地重编入口') : bad('[23] 编译前桥错误仍只活在短提示', bridgeDiagnostic.slice(0, 200));
 
       // ── [9] R167a：列清单被宿主拒了 ⇒ 屏幕上要说"没读出来"，⛔ 念成"工程里没有 .v" ──
       // 这两句话是**不同的事实**：一句让用户去找文件（他没做错什么），一句让他去看桥/盘。

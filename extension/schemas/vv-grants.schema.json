@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://verilog-visualizer.local/schemas/vv-grants.schema.json",
   "title": "Verilog Visualizer 授权闸③·调用方档案（CONFIG_PROTOCOL §9.4 第三行）",
-  "description": "`.vv/api.grants.json`：subject（端点身份）绑 profile，profile 是工具 id 白名单。只收窄永不放宽——闸 1（surfacesGlobal）与固有审批先于本闸；审批弹窗只在闸 1/3 都通过后才发起。文件缺席＝不自设这道闸。",
+  "description": "`.vv/api.grants.json`：subject（调用方身份）绑定 profile（工具 id 白名单），只能收窄权限，不能豁免端点限制或固有审批。执行顺序为登记、端点、档案、实参校验、审批。文件缺席表示不设置这道附加授权闸。",
   "type": "object",
   "required": ["subjects", "profiles"],
   "properties": {
@@ -12,7 +12,7 @@
     "subjects": {
       "type": "object",
       "minProperties": 1,
-      "propertyNames": { "pattern": "^(ui|mcp:[A-Za-z0-9_-]+|cli:[A-Za-z0-9_-]+)$", "description": "ui=本扩展画布 webview；mcp/cli 按连接身份（§10.2 端点无特权）" },
+      "propertyNames": { "pattern": "^(ui|agent|desktop)$", "description": "调用方身份由宿主固定：ui 为扩展用户面，agent 为两壳 MCP 桥，desktop 为独立桌面用户面。词表定义在 shared/apiGrants.ts 的 SUBJECTS；身份不同于 rpc、mcp 等传输端点。" },
       "additionalProperties": { "type": "string", "minLength": 1 }
     },
     "profiles": {
@@ -22,7 +22,7 @@
       "additionalProperties": {
         "type": "array",
         "uniqueItems": true,
-        "items": { "type": "string", "pattern": "^(bindings|circuits|compile|fs|host|project|res|sys)\\.[a-z][A-Za-z]*$", "description": "工具 id 词表＝八域，与 `vv-api.defaults.json` 的真前缀由同一把尺钉相等（现读 52 颗／8 域）。⚠ 上一版这颗是过期五域（还带着⛔ 存在的单数 `circuit`）⇒ 给 agent 档案写 `fs.rename`／`sys.ping` 逐颗吃红波浪线，而这颗文件的语义是「文件缺席＝不自设这道闸」：编辑器把合法授权说成非法，最容易走的两条出路是删掉整份 grants（闸③从此不存在＝fail-open）或照词表改成永不命中的名字（白名单形同虚设）——两条都是这行过期 pattern 替用户选的。另注：白名单里的名字⛔ 在契约在册＝运行期也一声不响（那条永不命中），见任务 #104／R181。" }
+        "items": { "type": "string", "pattern": "^(bindings|circuits|compile|fs|host|project|res|sys)\\.[a-z][A-Za-z]*$", "description": "工具 id 的前缀与 vv-api.defaults.json 保持一致。此规则只检查名字形状；契约中未登记的名字会产生运行期告警，不能授予不存在的工具权限。" }
       }
     }
   },

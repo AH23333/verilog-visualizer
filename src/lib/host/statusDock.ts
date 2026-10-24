@@ -41,6 +41,11 @@ function line(s: ShellStatus | null, failed: boolean): string {
     }
     if (ov.rejects.length) parts.push(t('那份档有 {n} 颗没认', { n: ov.rejects.length }));
   }
+  // R200／#117：账本写不进去曾经只往 stderr 说话，而发版形态下那颗 stderr⛔ 读者——这里给它一张脸。
+  // ⚠ 只在 `lost > 0` 时开口：桌面的 `ready` 在首行账落盘前本就是 false（一枪一行直写、⛔ 缓冲），
+  // 拿它当故障喊出去＝每天起手一句假警报（扩展壳那颗 `ready` 说的是"⛔ 开户"，两壳同名字面⛔ 同义）。
+  const au = s.audit;
+  if (au && au.lost > 0) parts.push(t('审计丢账 {n} 行', { n: au.lost }));
   return parts.join(' · ');
 }
 

@@ -141,6 +141,24 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
     const dismissed = await page2.evaluate(() => !!document.querySelector('[data-doc-save-error]'));
     !dismissed ? ok('[6c] 「知道了」点得掉（那句不自动消失，也⛔ 永远赖在屏上）') : bad('[6c] 确认按钮没关掉那条提示');
 
+    // [6d] #134：一颗**没带正文**的坏信封——两壳真宿主都在动盘之前拒这一枪，画布说的是前端自己那句
+    // （⛔ 念宿主交回的中文＝#143 那一族）。旧形状把"没说正文"折成空串继续写 ⇒ 那份 .djs 被清空、
+    // 账上却记"存好了"。假宿主这次⛔ 跟着旧形状：它一跟，闸门量的就是一份真宿主没有的形状（名册尺⑮那一族）。
+    await page2.evaluate(() => window.acquireVsCodeApi().postMessage({ vvh: 'doc', op: 'edit' }));
+    await sleep(900);
+    const badEnvelope = await page2.evaluate(() => ({
+      bar: (document.querySelector('[data-doc-save-error]') || {}).textContent || '',
+      elements: window.__sandboxPaper ? window.__sandboxPaper.model.getElements().length : -1,
+    }));
+    const ro3 = await DH.fakeHostReadout(page2);
+    const disk3 = String((ro3 && ro3.files[DOC]) || '');
+    (badEnvelope.bar.includes('信封没带正文') && String(ro3.lastEdit).startsWith('REFUSED:missingContent')
+      && disk3 === EMPTY && badEnvelope.elements === b2)
+      ? ok('[6d] 坏信封被拒在动盘之前：盘上字节没动、画布没被清空、那句说的是"没带正文"')
+      : bad('[6d] 缺正文仍被当成"清空这份文档"', JSON.stringify({ bar: badEnvelope.bar.slice(0, 90), lastEdit: String(ro3.lastEdit).slice(0, 40), 盘上: disk3.slice(0, 40), 点前: b2, 点后: badEnvelope.elements }));
+    await page2.click('[data-doc-save-error] button');
+    await sleep(300);
+
     perr.length === 0
       ? ok('[7] 全程无页面异常（两颗页都算）')
       : bad('[7] 存在页面异常', JSON.stringify(perr.slice(0, 4)));

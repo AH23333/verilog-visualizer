@@ -19,7 +19,7 @@ export function renderApiReference(): string {
   lines.push(`> apiVersion \`${c.apiVersion}\` · 生成工具数 **${tools.length}** · 调用面 ${Object.entries(c.surfacesGlobal ?? {}).map(([k, v]) => `${k}=${v ? '开' : '关'}`).join(' / ')}`);
   lines.push('>');
   lines.push('> **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。');
-  lines.push('> **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。');
+  lines.push('> **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填；扩展另查类型，桌面类型检查尚未补齐）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。');
   lines.push(`> **审计**：每次过闸一行 JSONL 落 \`.vv/audit/trace-YYYY-MM-DD.jsonl\`（那颗日期串由 \`Date.toISOString().slice(0,10)\` 出，带连字符——正本 \`apiAudit.ts\`，⛔ 信上一版文档的口头描述）。每行两颗身份槽：\`subject\`＝调用方**身份**（闸③ grants 按它放行），\`channel\`＝**端点**（闸② surfaces 按它放行；rpc/ui/mcp/cli）。verdict ${AUDIT_VERDICTS.length} 值：${AUDIT_VERDICTS.join('/')}；args 只记形状摘要（⛔ 值）。`);
   lines.push('> **错误标签**：`[API_NOT_REGISTERED]` / `[API_SURFACE_DENIED]` / `[API_NOT_GRANTED]` / `[API_NOT_APPROVED]` / `[API_BAD_ARGS]`（机读 code = 去掉 `[API_]` 壳；拒单那行 `note` 必带这颗码）。');
   lines.push('> **调用号**：每次调用一颗 `traceId`——拒单时它同时在 `ToolError.traceId`、RPC 回包的 `trace` 与账本那一行上（同一串）。拿着"被拒"来查，⛔ 靠猜是哪一行。');

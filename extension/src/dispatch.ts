@@ -9,15 +9,16 @@
 import * as vscode from 'vscode';
 import type { FsLike } from './projectStore';
 import { getAllBindings, setDocBindings, ensureDirsMeta, setBindingInDir } from './sandboxFiles';
-import { executeTool, getTool, registerTool, ToolError, type ToolCaller, type ToolSchema } from './toolRegistry';
+import { executeTool, getTool, pendingApprovalCount, registerTool, ToolError, type ToolCaller, type ToolSchema } from './toolRegistry';
 import { apiOverrideSnapshot, loadApiContract } from './apiSurface';
+import { grantsRoster } from './apiGrants';   // 束2／#116：姿态那颗读数要问档案闸③现在在不在跑
 import { writeSourceText } from './toolsFs';
 import { uniqueName } from './naming';
 import { rootRel, isBindingTargetValue, SOURCE_READ_CAP_BYTES, walkProjectRels } from './verilogDomain';
 import { VERILOG_EXT, SANDBOX_EXT } from '../../shared/verilogDomain';
 import { capInfo } from '../../shared/projectScan';
 import { foldVVSettings, VV_SPECS } from '../../shared/hostConfig';
-import { runAgent, setAgentConfig, getAgentState, agentPosture, type AgentConfig, type AgentBackend } from './agentRuntime';
+import { runAgent, setAgentConfig, getAgentState, agentPosture, agentReadout, type AgentConfig, type AgentBackend } from './agentRuntime';
 import { auditToolCall } from './apiAudit';
 
 /** Problems 面板接管：webview 编译后经 publishProblems 落到这里。
@@ -201,6 +202,10 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
         sourcePath: null as string | null,
         sourceError: null as string | null,
         ignored,
+        // R200／#158：那颗语言键的**原始值**照实交出（取舍住 `shared/languageOwner.ts`，⛔ 在这里判）。
+        // ⚠ 这颗⛔ 本壳的读者——扩展壳那条线由 `webviewAssets.ts` 注 `<meta name="vv-locale">`；
+        //   交出来只为两壳同一张 `returns`（桌面前端那颗才是它的消费者）。
+        languageRaw: (cfg.get<unknown>('language') ?? null) as string | null,
       };
     }
 
@@ -450,10 +455,19 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
     // 动态 import 拿桥活体读数——mcpBridge→dispatch 已有一条边，这里⛔ 再加静态边成环。
     case 'status': {
       const { bridgeSnapshot } = await import('./mcpBridge');
+      // 动态 import：apiAudit 静态 import 了本档的 projectRoot（这里再加一条静态边＝成环），同上面那颗先例。
+      const { auditChannelState } = await import('./apiAudit');
       const b = bridgeSnapshot();
-      // R200/#116：那颗 `override` 两壳同一组键（桌面那颗住 `protocol::status_json`）——
-      // 同一颗方法在两壳交回不同键集＝§4 那条老纪律违例，所以这颗⛔ 只加在桌面一侧。
-      return { shell: 'vscode', gatesPresent: true, bridgeListening: b.listening, pendingApprovals: 0, override: apiOverrideSnapshot() };
+      const override = apiOverrideSnapshot();
+      const grants = grantsRoster();
+      // R200／#117：审计现状进姿态读数——桌面那颗 `status_json` 同键（两壳键集⛔ 同＝§4 老纪律），
+      // 桌面角标吃它说一句，扩展壳这边 `sys.selfCheck` 本来就在答同一组数（⛔ 第二份主人，只是换个出口）。
+      // R200／#115：再加一段 `agent`＝"现在哪颗后端在答 ＋ 这台机器跑得动哪几颗"（面板抬头那句"AI 助手"的数据源；
+      // 名册与判据住 `shared/agentBackends.ts`，桌面 `agent.rs::readout` 吃同一份 JSON）。
+      return { shell: 'vscode', gatesPresent: true, bridgeListening: b.listening, pendingApprovals: pendingApprovalCount(), override, grants, audit: await auditChannelState(context), agent: agentReadout(),
+        // R200／#157：与桌面 `status_json` 同键——那颗目录**各自报自己的真值**（这边＝工作区文件夹，
+        // 桌面那边可能是"启动带的"/"上次挑的"/"还没选"），⛔ 借同桌那颗字的语义（#145 那一族的反面）。
+        projectRoot: projectRoot(context).fsPath, projectRootSource: 'workspaceFolder' };
     }
 
     // 画布双击器件 → 跳回源码行（旧 UI 的"点画布找代码"反向通道）
@@ -476,7 +490,13 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       }
       const b = String(args.backend || 'mock');
       const backend: AgentBackend = b === 'aider' || b === 'claude' ? b : 'mock';
-      setAgentConfig(backend, (args.config || {}) as AgentConfig);
+      // R200／#139：`config.command` ⛔ 收（那颗原本能原样进 `spawn()` 的可执行位＝任意子进程启动）。
+      // 拒单要说清替代路（环境变量），⛔ 静默收下又⛔ 用它——调用方以为配好了、实际什么都没改，是最难查的那一类。
+      const cfgIn = (args.config || {}) as Record<string, unknown>;
+      if (cfgIn.command !== undefined) {
+        throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] host.agentConfig：实参里那颗 `command` ⛔ 收——可执行文件⛔ 从线上来（R200／#139）。要换路径请在启动宿主的进程环境里设 VV_AIDER_BIN／VV_CLAUDE_BIN（mock 用宿主自身运行时）。', '', '两壳同一刀：桌面 agent.rs::set_config 也拒这一颗');
+      }
+      setAgentConfig(backend, cfgIn as AgentConfig);
       return null;
     }
     case 'agentRun': {

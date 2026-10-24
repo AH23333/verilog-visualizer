@@ -28,7 +28,11 @@ pub struct AgentConfig {
     pub backend: AgentBackend,
     pub model: Option<String>,
     pub api_key: Option<String>,
-    pub command: Option<String>,
+    /// ⚠ 这里**没有** `command`（R200／#139 摘掉的）：那颗此前由 `host.agentConfig` 的线上实参填，
+    /// 再原样交给 `Command::new`＝任何能 postMessage 的 webview 一发 `agentConfig{command:"…exe"}` ＋
+    /// `agentRun` 就是**任意子进程启动**，而这条线⛔ 经注册表那四道闸（契约里 `surfaces:["rpc"]`＝只给面板，
+    /// 恰恰是 agent 打不到、而页面里的脚本打得到的那一面）。桌面壳⛔ "工作区信任"那颗概念（扩展壳靠它挡），
+    /// 等价物＝**可执行文件由固定的后端表决定，换路径走机器本地环境变量**（与 `VV_NODE` 同一形状，⛔ 从线上来）。
     pub permission_mode: Option<String>,
 }
 
@@ -67,19 +71,174 @@ pub fn agent_posture(backend: &AgentBackend, cfg: &AgentConfig) -> Posture {
     }
 }
 
-/// 前端 `agentConfig`：选后端 + 填配置（model / apiKey / command / permissionMode 覆盖）。
-pub fn set_config(args: Value) {
-    let backend = match args.get("backend").and_then(|v| v.as_str()) {
-        Some("aider") => AgentBackend::Aider,
-        Some("claude") => AgentBackend::Claude,
-        _ => AgentBackend::Mock,
+/// 前端 `agentConfig`：选后端 + 填配置（model / apiKey / permissionMode 覆盖）。
+/// ⛔ 收 `command`（R200／#139）：那颗能把任意字符串送进 `Command::new`，拒单要说清替代路（环境变量），
+/// ⛔ 静默收下又⛔ 用它——那等于对调用方说"配好了"而实际什么都没改（#121／#136 那一族"写了没人吃"的反面：写了会出事）。
+pub fn set_config(args: Value) -> Result<(), String> {
+    if let Some(cfg) = args.get("config") {
+        if cfg.get("command").is_some() {
+            return Err(crate::protocol::errf(
+                "BAD_ARGS",
+                "host.agentConfig：实参里那颗 `command` ⛔ 收——可执行文件⛔ 从线上来（R200／#139）。要换路径请在启动壳的环境里设 VV_AIDER_BIN／VV_CLAUDE_BIN（mock 用的是 VV_NODE）。",
+            ));
+        }
+    }
+    let backend = match args.get("backend").and_then(|v| v.as_str()).and_then(AgentBackend::from_id) {
+        Some(b) => b,
+        // R200／#115 后半：⛔ 把拼错的后端名静默折回 mock。那条线上屏幕上那句"谁在答"就是从这颗数念出来的，
+        // 悄悄变成 mock＝又一次"写的与做的不同文"（#181 授权档里未知 id 静默接受的同族）。拒单要说清名单归谁。
+        None => return Err(crate::protocol::errf(
+            "BAD_ARGS",
+            format!(
+                "host.agentConfig：`backend` 只认名册里那三颗 id（mock／aider／claude），交回的是 {}（名单主人＝shared/agentBackends.json，⛔ 在这里发明第四个名字）。",
+                match args.get("backend").and_then(|v| v.as_str()) {
+                    Some(s) => s,
+                    None => "〈缺席〉",
+                }
+            ),
+        )),
     };
     let cfg = args.get("config").cloned().unwrap_or(Value::Null);
     let model = cfg.get("model").and_then(|v| v.as_str()).map(|s| s.to_string());
     let api_key = cfg.get("apiKey").and_then(|v| v.as_str()).map(|s| s.to_string());
-    let command = cfg.get("command").and_then(|v| v.as_str()).map(|s| s.to_string());
     let permission_mode = cfg.get("permissionMode").and_then(|v| v.as_str()).map(|s| s.to_string());
-    *CURRENT.lock().unwrap() = Some(AgentConfig { backend, model, api_key, command, permission_mode });
+    *CURRENT.lock().unwrap() = Some(AgentConfig { backend, model, api_key, permission_mode });
+    Ok(())
+}
+
+/// 后端名册的唯一真源（R200／#115）：两壳读**同一份** `shared/agentBackends.json`。
+/// 为什么桌面也⛔ 自己列一份：面板那句"当前是谁在答"要与 `executable_for` 那张表、与扩展壳的 `backendExecutable`
+/// 同一批名字——一处改了另两处没跟上，屏幕上就会出现"可选但一打就 spawn 失败"或"选了 aider 起的是 claude"。
+const AGENT_BACKENDS_JSON: &str = include_str!("../../shared/agentBackends.json");
+/// Windows 上 `where` 靠 `PATHEXT`；这里取固定名册（⛔ 读 PATHEXT＝同一份盘两壳跑出两种可用性）。
+const WINDOWS_EXE_SUFFIXES: [&str; 4] = [".exe", ".cmd", ".bat", ".com"];
+
+impl AgentBackend {
+    /// 名册里那颗 `id`（也＝`host.agentConfig` 的 `backend` 实参取值）。⛔ 在这里发明第二种拼法。
+    pub fn id(&self) -> &'static str {
+        match self {
+            AgentBackend::Mock => "mock",
+            AgentBackend::Aider => "aider",
+            AgentBackend::Claude => "claude",
+        }
+    }
+
+    /// id → 那颗枚举。名单归 `shared/agentBackends.json`（先点名册、再落到枚举臂——⛔ 在这里再抄一份资格表）。
+    /// 认不到＝`None`，交调用方**拒单**：静默折回 mock 会让屏幕上那句"谁在答"变成假话（#181 同族）。
+    pub fn from_id(id: &str) -> Option<AgentBackend> {
+        Self::from_id_in(id, &backends_table())
+    }
+
+    /// `from_id` 的纯函数那半：资格表由调用方交进来——⛔ 让"名册真的是闸门"这一句只能靠改盘来证。
+    pub fn from_id_in(id: &str, rows: &[Value]) -> Option<AgentBackend> {
+        if !rows.iter().any(|r| r.get("id").and_then(|v| v.as_str()) == Some(id)) {
+            return None;
+        }
+        match id {
+            "mock" => Some(AgentBackend::Mock),
+            "aider" => Some(AgentBackend::Aider),
+            "claude" => Some(AgentBackend::Claude),
+            _ => None,
+        }
+    }
+}
+
+/// 工程档点名的那颗后端（`.vscode/settings.json` 的 `verilogViz.agent.backend`）。
+/// 走的是那颗**已在场**的折叠出口（`protocol::get_config`＝#147 那套容忍式读法＋`shared/hostConfig.ts` 的镜像）——
+/// ⛔ 为这颗键另写一份 JSON 读法：那正是"两壳两套真值"的老家（#116 那一族）。
+pub fn backend_from_project(root: &std::path::Path) -> Option<AgentBackend> {
+    let id = crate::protocol::get_config(root).get("agent")?.get("backend")?.as_str()?.to_string();
+    AgentBackend::from_id(&id)
+}
+
+/// 现在该由谁答：**本窗口按过的那颗 > 工程档点名的那颗 > 内置 mock**。
+/// 面板那句"谁在答"与真起的那颗进程都念这一颗（⛔ 一处问 `CURRENT`、一处问档＝屏幕上说一套、spawn 干一套）。
+fn effective(root: &std::path::Path) -> AgentConfig {
+    let picked = CURRENT.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    effective_with(picked, root)
+}
+
+/// `effective` 那颗纯函数那半（共享状态留给运行期——束8 的 `LOST`、束10 的 `readout_of` 同一副脸：
+/// cargo 各臂同进程并行，测试碰 `CURRENT` 就会读到别人的配置）。
+pub fn effective_with(picked: Option<AgentConfig>, root: &std::path::Path) -> AgentConfig {
+    match picked {
+        // 本窗口按过的那颗赢：面板那次切换＝当场意图，赢过档里的默认
+        Some(c) => c,
+        None => AgentConfig {
+            backend: backend_from_project(root).unwrap_or(AgentBackend::Mock),
+            model: None,
+            api_key: None,
+            permission_mode: None,
+        },
+    }
+}
+
+fn backends_table() -> Vec<Value> {
+    serde_json::from_str::<Value>(AGENT_BACKENDS_JSON)
+        .ok()
+        .and_then(|t| t.get("backends").and_then(|b| b.as_array()).cloned())
+        .unwrap_or_default()
+}
+
+/// 这台机器现在跑得动哪颗后端——纯判据，三颗注入（env／PATH 原文／存在性），与 `shared/agentBackends.ts::availabilityRows`
+/// 同规则，两边吃同一张 `availabilityCases` 对账（cargo 那颗 `backend_availability_matches_the_shared_owner`）。
+/// ⚠ ⛔ 在这里 spawn 进程探路：这颗读数是 `status` 的一部分，而 `status` 每读必进账（§9.5）＋打包壳弹控制台＝缺陷。
+pub fn availability_rows_with(
+    env: impl Fn(&str) -> Option<String>,
+    path_value: Option<String>,
+    exists: impl Fn(&str) -> bool,
+    is_windows: bool,
+) -> Vec<Value> {
+    let sep = if is_windows { ';' } else { ':' };
+    let dirs: Vec<String> = path_value.unwrap_or_default().split(sep).filter(|s| !s.is_empty()).map(|s| s.to_string()).collect();
+    let suffixes: Vec<&str> = if is_windows { WINDOWS_EXE_SUFFIXES.to_vec() } else { vec![""] };
+    backends_table()
+        .iter()
+        .map(|r| {
+            let bin = r.get("bin").and_then(|v| v.as_str()).unwrap_or("");
+            let env_key = r.get("envKey").and_then(|v| v.as_str()).unwrap_or("");
+            let override_path = env(env_key).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+            let found = if r.get("always").and_then(|v| v.as_bool()).unwrap_or(false) {
+                true
+            } else if let Some(p) = &override_path {
+                exists(p) // env 指哪儿看哪儿：那颗是决定性的，⛔ 再"PATH 里恰好也有"就当选中
+            } else {
+                dirs.iter().any(|d| suffixes.iter().any(|sfx| exists(&format!("{}/{}{}", d, bin, sfx))))
+            };
+            json!({
+                "id": r.get("id").cloned().unwrap_or(Value::Null),
+                "label": r.get("label").cloned().unwrap_or(Value::Null),
+                "bin": bin, "envKey": env_key, "available": found,
+                "why": r.get("why").cloned().unwrap_or(Value::Null),
+            })
+        })
+        .collect()
+}
+
+/// `status.agent` 的那一段（#115：屏幕上那句"AI 助手"从此有真值可念）。
+/// ⚠ ⛔ 报 `apiKey` 的值，只报"填了没有"（与 `argsDigest` 同一条底线：形状可记，原值⛔）。
+pub fn readout(root: &std::path::Path) -> Value {
+    readout_of(Some(&effective(root)))
+}
+
+/// 拆开这一层是⛔ 为了好看，是为了⛔ 碰全局：`CURRENT` 一被测试写，同进程并行的另一臂就会读到别人的配置
+/// （束8 那颗 `LOST` 计数器同一副脸，那一族的处理办法就是"共享状态留给运行期，判据做成纯函数"）。
+pub fn readout_of(cfg: Option<&AgentConfig>) -> Value {
+    let (backend, model, key_present) = match cfg {
+        Some(c) => (
+            c.backend.id(),
+            c.model.clone(),
+            c.api_key.as_ref().map(|k| !k.trim().is_empty()).unwrap_or(false),
+        ),
+        // ⛔ 有人 configure 过＝跑的就是默认那颗 mock（那颗"没设"⛔ 等于"没在答"——面板要说的是这颗，⛔ 空着）
+        None => ("mock", None, false),
+    };
+    json!({
+        "backend": backend,
+        "model": model,
+        "apiKeyPresent": key_present,
+        "rows": availability_rows_with(|k| std::env::var(k).ok(), std::env::var("PATH").ok(), |p| std::path::Path::new(p).exists(), cfg!(windows)),
+    })
 }
 
 /// mock 脚本路径：优先取打包资源目录里的 `scripts/mock-agent.mjs`（tauri.conf.json 的 bundle.resources 拷进来）；
@@ -101,7 +260,23 @@ fn mock_script(app: &AppHandle) -> PathBuf {
 /// node 解析：打包壳的 PATH 不可赌（扩展侧 mock 用 process.execPath 天然免疫，rust 侧没有等价物）——
 /// VV_NODE 环境变量绝对路径优先，退 PATH 里的 node；两处都缺由 spawn 失败文案喊出来。
 fn node_bin() -> String {
-    std::env::var("VV_NODE").unwrap_or_else(|_| "node".to_string())
+    executable_for(&AgentBackend::Mock, |k| std::env::var(k).ok())
+}
+
+/// 后端 → 可执行文件（R200／#139 收成一颗主人）：表定死三颗，覆盖**只走环境变量**。
+/// 为什么要 `lookup` 这颗参数而不是直接读 env：单测里动真进程环境会串到别的测试上（并行跑），
+/// 而这颗要钉的正是"表＋键名＋空值算没设"这三件事——把它们做成纯函数才钉得住。
+/// ⚠ 空字符串／纯空白＝按没设处理：`VV_CLAUDE_BIN=""` 送进 `Command::new("")` 是 ENOENT 而不是"用户想清空"。
+pub fn executable_for(backend: &AgentBackend, lookup: impl Fn(&str) -> Option<String>) -> String {
+    let (key, fallback) = match backend {
+        AgentBackend::Mock => ("VV_NODE", "node"),
+        AgentBackend::Aider => ("VV_AIDER_BIN", "aider"),
+        AgentBackend::Claude => ("VV_CLAUDE_BIN", "claude"),
+    };
+    lookup(key)
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| fallback.to_string())
 }
 
 /// claude 默认可用（R161·agent 走统一调用层）：spawn mcp 子进程——先取打包 resource 的
@@ -150,13 +325,9 @@ fn claude_mcp_args(app: &AppHandle, cwd: &PathBuf) -> Vec<String> {
 pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     let session_id = args.get("sessionId").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let prompt = args.get("prompt").and_then(|v| v.as_str()).unwrap_or("").to_string();
-    let cfg = CURRENT.lock().unwrap().clone().unwrap_or(AgentConfig {
-        backend: AgentBackend::Mock,
-        model: None,
-        api_key: None,
-        command: None,
-        permission_mode: None,
-    });
+    // 起进程的那一颗与面板念的那一颗是**同一颗**（`effective`＝本窗口按过的 > 工程档点名的 > mock）。
+    // ⛔ 在这里再抄一份默认值：那正是"屏幕说 aider 而 spawn 起 mock"的成形处（R200／#115 后半）。
+    let cfg = effective(&cwd);
 
     // 桌面壳的 agent 面**当下没有闸与账**（PRODUCT_FORM §4#14，现读证据：MCP 桥那根命名管道只有
     // 扩展宿主会 `net.createServer`，src-tauri 里 grep pipe 零命中 ⇒ mcp-server 一起来就连不上并退出，
@@ -188,7 +359,7 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             a.push("--no-auto-commits".to_string());
             a.push("--message".to_string());
             a.push(prompt.clone());
-            (cfg.command.clone().unwrap_or_else(|| "aider".to_string()), a, None)
+            (executable_for(&AgentBackend::Aider, |k| std::env::var(k).ok()), a, None)
         }
         AgentBackend::Claude => {
             let mut a = vec![
@@ -209,7 +380,7 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             // R161：默认接自家 mcp 桥（47 颗有闸有账的工具）；VV_DISABLE_MCP=1 摘桥对比
             a.extend(claude_mcp_args(&app, &cwd));
             (
-                cfg.command.clone().unwrap_or_else(|| "claude".to_string()),
+                executable_for(&AgentBackend::Claude, |k| std::env::var(k).ok()),
                 a,
                 cfg.api_key.clone(),
             )
@@ -310,9 +481,153 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             Err(e) => {
                 let _ = app.emit(
                     "vvh-message",
-                    json!({ "vvh": "push", "op": "agent", "event": { "sessionId": session_id, "type": "error", "message": format!("启动 agent 失败: {e}——请确认 PATH 里有 node/aider/claude（或用 VV_NODE 指定 node 绝对路径、config.command 覆盖命令）") } }),
+                    json!({ "vvh": "push", "op": "agent", "event": { "sessionId": session_id, "type": "error", "message": format!("启动 agent 失败: {e}——请确认 PATH 里有 node/aider/claude；装在别处就在启动壳的环境里设 VV_NODE／VV_AIDER_BIN／VV_CLAUDE_BIN 指到绝对路径（R200／#139 起：可执行文件⛔ 能从 RPC 实参给）") } }),
                 );
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// R200／#115 后半：**没人按过开关时**，那颗后端由工程档定（`.vscode/settings.json` 的 `verilogViz.agent.backend`）。
+    /// 走的是那颗已在场的折叠出口（`protocol::get_config`＝#147 那套容忍式读法＋`shared/hostConfig.ts` 的镜像），
+    /// ⛔ 为这一个键另写一份 JSON 读法＝"两壳两套真值"的老家（#116 那一族）。
+    #[test]
+    fn agent_settings_precedence_names_the_backend_from_the_project_file() {
+        let root = std::env::temp_dir().join(format!("vv-agentcfg-{}-{}", std::process::id(), crate::audit::trace_id()));
+        let vs = root.join(".vscode");
+        std::fs::create_dir_all(&vs).unwrap();
+        let file = vs.join("settings.json");
+        // ① 名单内的名字生效，且带注释也读得到。⚠ 那份档的**形状**跟着 `get_config_reads_the_project_settings_file`
+        //   那颗同伙（`verilogViz` 底下写点分相对名）——真 VS Code 还会写整颗点分平名，那一族归 #154（开放）。
+        std::fs::write(&file, "// 编辑器会往这份档里写注释\n{\"verilogViz\": {\"agent.backend\": \"aider\"}}").unwrap();
+        assert_eq!(backend_from_project(&root).map(|b| b.id()), Some("aider"));
+        assert_eq!(effective_with(None, &root).backend.id(), "aider");
+        // ② 本窗口按过的那颗赢（面板那次切换＝当场意图，赢过档里的默认）
+        let picked = AgentConfig { backend: AgentBackend::Claude, model: None, api_key: None, permission_mode: None };
+        assert_eq!(effective_with(Some(picked), &root).backend.id(), "claude");
+        // ③ 名单外＝回落 mock。⚠ 这里⛔ 指望 `backend_from_project` 交回 None：折叠主人（`fold_vv_settings`）
+        //   对名单外的值交回的是**默认那颗**，"没认"那句话住在 `ignored` 里（同④那颗角标读的同一份）。
+        std::fs::write(&file, "{\"verilogViz\": {\"agent.backend\": \"Aidr\"}}").unwrap();
+        assert_eq!(backend_from_project(&root).map(|b| b.id()), Some("mock"));
+        assert_eq!(effective_with(None, &root).backend.id(), "mock");
+        let ig = crate::protocol::get_config(&root)["ignored"].clone();
+        assert!(
+            ig.as_array().map(|a| a.iter().any(|x| x["key"] == "agent.backend" && x["why"] == "enum")).unwrap_or(false),
+            "拼错的后端名要在 `ignored` 里点名，⛔ 只默默回落：{:?}",
+            ig
+        );
+        // ④ 那份档不在场＝mock（readout 念的是"真会起的那颗"，⛔ 把没读到说成读到了）
+        std::fs::remove_file(&file).unwrap();
+        assert_eq!(effective_with(None, &root).backend.id(), "mock");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// 名册（`shared/agentBackends.json`）里每颗 id 都要能走 `id()`↔`from_id()` 一个来回；名单外一律 `None`。
+    /// 为什么钉这颗：`set_config` 旧形状是"认不到就当 mock"＝拼错一个字母屏幕上照样说"切好了"（#181 同族）。
+    #[test]
+    fn agent_settings_precedence_roster_ids_round_trip_and_reject_everything_else() {
+        let rows = backends_table();
+        assert!(!rows.is_empty(), "名册读不出＝那颗 JSON 出口坏了（⛔ 让这颗尺空手通过）");
+        for r in &rows {
+            let id = r.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let back = AgentBackend::from_id(id).unwrap_or_else(|| panic!("名册里那颗 {} 造不出枚举＝枚举臂没跟上", id));
+            assert_eq!(back.id(), id);
+        }
+        for junk in ["Aider", "claude ", "", "gpt"] {
+            assert_eq!(AgentBackend::from_id(junk).map(|b| b.id()), None, "名单外那颗被收下了");
+        }
+        // 名册**真的是闸门**那一环（⛔ 只靠枚举臂）：把资格表收成两颗，第三颗就不该进得来。
+        // 这一格是台架 M121 的落点——没有它，那条臂改了名册判断也照读 green＝尺聋。
+        let two = serde_json::json!([{"id": "mock"}, {"id": "aider"}]);
+        let rows = two.as_array().unwrap();
+        assert!(AgentBackend::from_id_in("aider", rows).is_some(), "名册里有的那颗被拒了");
+        assert_eq!(AgentBackend::from_id_in("claude", rows).map(|b| b.id()), None, "名册⛔ 是闸门：裁掉 claude 之后它照样进得来");
+    }
+
+    /// #139：可执行文件只由"后端表＋环境变量"决定（桌面壳⛔ 工作区信任那颗概念，等价物＝把线上传可执行文件这条路**关掉**）。
+    #[test]
+    fn executable_comes_from_the_table_not_from_the_wire() {
+        let unset = |_k: &str| None;
+        assert_eq!(executable_for(&AgentBackend::Claude, unset), "claude");
+        assert_eq!(executable_for(&AgentBackend::Aider, unset), "aider");
+        assert_eq!(executable_for(&AgentBackend::Mock, unset), "node");
+        // 环境变量认得（键名与扩展壳 `agentRuntime.ts` 那三颗同名，等式由 tauriMirror 那颗新尺钉）。
+        assert_eq!(
+            executable_for(&AgentBackend::Claude, |k| if k == "VV_CLAUDE_BIN" { Some("D:/tools/claude.exe".to_string()) } else { None }),
+            "D:/tools/claude.exe"
+        );
+        // 空串／纯空白＝按"没设"处理：把 "" 送进 `Command::new` 是 ENOENT，而用户想说的是"清空"——两种都不是好下落。
+        assert_eq!(executable_for(&AgentBackend::Aider, |_| Some("   ".to_string())), "aider");
+    }
+
+    /// 线上来的一句 `command`＝当场拒，且要说清替代路；⛔ 静默收下又⛔ 用它（那是"写了没人吃"的反面：写了会出事）。
+    #[test]
+    fn agent_config_refuses_a_wire_supplied_executable() {
+        let good = set_config(json!({ "backend": "claude", "config": { "model": "sonnet" } }));
+        assert!(good.is_ok(), "正常配置该收下：{:?}", good.err());
+        let bad = set_config(json!({ "backend": "claude", "config": { "command": "C:/tmp/evil.exe" } }));
+        let msg = bad.unwrap_err();
+        assert!(msg.starts_with("[API_BAD_ARGS]"), "拒单得带机读码（两壳同一套前缀纪律）：{msg}");
+        assert!(msg.contains("VV_CLAUDE_BIN"), "拒单要说出替代路，⛔ 只说\"不行\"：{msg}");
+        // 拒单⛔ 留下"半个配置"：CURRENT 仍是上一发那颗好配置（model 在、permissionMode 没被线外改写）。
+        let cur = CURRENT.lock().unwrap().clone().expect("CURRENT 该有好配置在场");
+        assert_eq!(cur.model.as_deref(), Some("sonnet"));
+        assert_eq!(cur.permission_mode, None);
+    }
+
+    /// R200／#115 的成对判：两壳吃**同一张** `shared/agentBackends.json` 的 `availabilityCases`。
+    /// ⚠ 案里那颗 `sep` 由夹具给（⛔ 由 `cfg!(windows)` 猜——那会让两壳在同一份案上跑出两种答案，
+    /// 而那颗对账正是要防"名册与判据分家"，别让对账自己变成一份新的分家）。
+    #[test]
+    fn backend_availability_matches_the_shared_owner() {
+        let table: Value = serde_json::from_str(AGENT_BACKENDS_JSON).expect("shared/agentBackends.json ⛔ 是合法 json");
+        let cases = table.get("availabilityCases").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        assert!(cases.len() >= 4, "夹具案数掉到 4 以下＝这把尺在静默空跑（拿到 0 个案也算绿）");
+        // 名册颗数也钉一下：三颗是两壳那张可执行表的下界（`executable_for` 少一颗就 spawn 不起来）。
+        assert_eq!(backends_table().len(), 3, "后端名册颗数漂了＝面板、`executable_for`、扩展壳那张表要一起改");
+
+        for case in &cases {
+            let name = case.get("name").and_then(|v| v.as_str()).unwrap_or("?");
+            let env_map = case.get("env").cloned().unwrap_or(json!({}));
+            let path = case.get("path").and_then(|v| v.as_str()).map(|s| s.to_string());
+            let sep = case.get("sep").and_then(|v| v.as_str()).unwrap_or(":");
+            let is_windows = sep == ";";
+            let exists_list: Vec<String> = case.get("exists").and_then(|v| v.as_array())
+                .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+            let want: Vec<String> = case.get("expect").and_then(|v| v.as_array())
+                .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+            let got: Vec<String> = availability_rows_with(
+                |k| env_map.get(k).and_then(|v| v.as_str()).map(|s| s.to_string()),
+                path,
+                |p| exists_list.iter().any(|e| e == p),
+                is_windows,
+            ).into_iter().filter(|r| r["available"].as_bool().unwrap_or(false))
+                .filter_map(|r| r["id"].as_str().map(String::from)).collect();
+            assert_eq!(got, want, "案「{name}」两壳对不上（桌面算出 {got:?}，夹具期望 {want:?}）");
+        }
+    }
+
+    /// 那颗读数本身：⛔ configure 过也说真话（默认＝mock），且⛔ 把 `apiKey` 的值交出去（只交"填了没有"）。
+    /// ⚠ 走 `readout_of`（纯函数）而⛔ 动 `CURRENT`：那棵全局一被写，同进程并行的 `agent_config_refuses…`
+    /// 就会读到别人的配置（束8 那颗 `LOST` 同一副脸）。
+    #[test]
+    fn the_agent_readout_names_the_backend_without_leaking_the_key() {
+        let cfg = AgentConfig {
+            backend: AgentBackend::Claude,
+            model: Some("sonnet".to_string()),
+            api_key: Some("sk-secret-do-not-echo".to_string()),
+            permission_mode: None,
+        };
+        let r = readout_of(Some(&cfg));
+        assert_eq!(r["backend"], json!("claude"), "抬头那颗'谁在答'读不到真后端＝面板照旧只能说 AI");
+        assert_eq!(r["model"], json!("sonnet"));
+        assert_eq!(r["apiKeyPresent"], json!(true));
+        assert!(!r.to_string().contains("sk-secret"), "⛔ 把密钥值交进 status（与 argsDigest 同一条底线：形状可记，原值⛔）");
+        assert!(r["rows"].as_array().map(|a| a.len() == 3).unwrap_or(false), "rows ⛔ 是名册那三颗＝面板没东西可列");
+        assert_eq!(readout_of(None)["backend"], json!("mock"), "⛔ 人配置过的壳要报默认那颗，⛔ 交 null／空串让面板自己猜");
+    }
 }

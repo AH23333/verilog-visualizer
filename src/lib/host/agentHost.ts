@@ -19,8 +19,9 @@ export interface AgentConfig {
   /** Aider: 模型名或本地端点（如 http://localhost:11434）；Claude: Anthropic key */
   model?: string;
   apiKey?: string;
-  /** 覆盖默认命令（高级）；不填按 backend 取默认 */
-  command?: string;
+  /** ⚠ 这里⛔ 有 `command`（R200／#139）：那颗会把线上来的一串送进 `spawn()` 的可执行位。
+   *  两壳都关掉了这条路（扩展 `dispatch.ts` 拒、桌面 `agent.rs::set_config` 拒），
+   *  类型上再留着＝给调用方一颗"能填而填了就报错"的键。要换路径：宿主进程环境里设 VV_AIDER_BIN／VV_CLAUDE_BIN。 */
 }
 
 export type AgentEventType =

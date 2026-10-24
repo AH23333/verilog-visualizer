@@ -10,6 +10,7 @@ import { spawn, type ChildProcess } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { availabilityRows, backendRow, type AgentAvailabilityRow } from '../../shared/agentBackends';
 
 export type AgentEventType = 'text' | 'tool_use' | 'shell' | 'file_edit' | 'error' | 'done';
 export interface AgentEvent {
@@ -27,7 +28,20 @@ export interface AgentEvent {
 }
 
 export type AgentBackend = 'mock' | 'aider' | 'claude';
-export interface AgentConfig { model?: string; apiKey?: string; command?: string; permissionMode?: string; }
+/**
+ * ⚠ 这里**没有** `command`（R200／#139 摘掉的，两壳同一刀）：那颗原本能原样进 `spawn()` 的可执行位，
+ * 等于让任何能发 RPC 的页面把"跑哪颗程序"交进来。桌面壳⛔ "工作区信任"那颗概念可借的力气，
+ * 所以正这条路直接关掉：可执行文件＝固定表，换路径走机器本地环境变量（`VV_NODE`／`VV_AIDER_BIN`／`VV_CLAUDE_BIN`）。
+ */
+export interface AgentConfig { model?: string; apiKey?: string; permissionMode?: string; }
+
+/** 后端 → 可执行文件（表定死；覆盖只走 env）。桌面 `agent.rs::executable_for` 是同一张表，等式由 tauriMirror 钉。 */
+export function backendExecutable(backend: AgentBackend, env: NodeJS.ProcessEnv = process.env): string {
+  const key = backend === 'aider' ? 'VV_AIDER_BIN' : backend === 'claude' ? 'VV_CLAUDE_BIN' : 'VV_NODE';
+  const fallback = backend === 'aider' ? 'aider' : backend === 'claude' ? 'claude' : 'node';
+  const v = (env[key] ?? '').trim();
+  return v !== '' ? v : fallback;
+}
 
 /** `--permission-mode` 认得的档位（2026-10-22 现读官方 docs/en/permission-modes 那一页的名单）。
  *  ⚠ 这份名单**随 CLI 版本漂**（现读 GitHub anthropics/claude-code#54080：不同版本 `--permission-mode` 的 choice 集不同）
@@ -77,7 +91,7 @@ export function buildClaudeMcpArgs(cwd: string, serverPath: string, tmpDir: stri
   }  const file = path.join(tmpDir, `vv-claude-mcp-${process.pid}.json`);
   fs.writeFileSync(file, JSON.stringify({
     mcpServers: {
-      'verilog-visualizer': { command: process.env.VV_NODE || 'node', args: [serverPath, '--project', cwd] },
+      'verilog-visualizer': { command: backendExecutable('mock'), args: [serverPath, '--project', cwd] },
     },
   }, null, 2));
   return ['--mcp-config', file, '--strict-mcp-config'];
@@ -88,6 +102,40 @@ export function setAgentConfig(backend: AgentBackend, config: AgentConfig): void
 
 /** 当前后端与配置（`dispatch.ts` 在 agentRun 落账那句要用它算同一份 posture——⛔ 让账上记的与 argv 里拼的是两副判断）。 */
 export function getAgentState(): { backend: AgentBackend; config: AgentConfig } { return current; }
+
+/**
+ * 把设置里点名的那颗后端落到运行期（R200／#115 后半：那颗键⛔ 是"写了没人吃"的第四颗——#121／#136 那一族）。
+ * 交进来的原值＝`vscode.workspace.getConfiguration('verilogViz').get('agent.backend')`；
+ * 认不到（拼错／缺席／非字符串）一律**不动**当前那颗——"没认"那句话由 `getConfig` 的 `ignored` 出口上屏，
+ * ⛔ 在这里静默折回 mock（屏幕上那句"谁在答"就成假话）。名单主人＝`shared/agentBackends.json`。
+ */
+export function applyBackendFromSettings(raw: unknown): { applied: boolean; backend: AgentBackend } {
+  const id = typeof raw === 'string' ? raw : '';
+  const row = backendRow(id);
+  if (!row) return { applied: false, backend: current.backend };
+  // 那颗键只管"谁在答"：model／apiKey／permissionMode 留给面板那一次 configure（⛔ 一次改设置就把密钥抹平）
+  current = { backend: id as AgentBackend, config: current.config };
+  return { applied: true, backend: current.backend };
+}
+
+/**
+ * 现在哪颗后端在答 ＋ 这台机器跑得动哪几颗（R200／#115：面板那句"AI 助手"从此有真值可念）。
+ * 名册与判据都住 `shared/agentBackends.ts`——桌面 `agent.rs::readout` 吃**同一份** JSON、跑同一批
+ * `availabilityCases`（等式两头各有一把尺：cargo `backend_availability_matches_the_shared_owner` ＋ vitest `agentBackends`）。
+ * ⚠ 这里⛔ spawn 进程探路：这颗读数经 `status` 出口交回，而 `status` 每读必进账（§9.5），
+ *    一次探测＝灌一行账，打包壳还可能弹控制台——所以只看"PATH 目录里有没有那个文件名"。
+ * ⚠ `exists` 与 Rust 的 `Path::exists` 同口径（目录也算"在"）：宁可两壳一样钝，也⛔ 一样精而不同。
+ */
+export function agentReadout(env: NodeJS.ProcessEnv = process.env, isWindows: boolean = process.platform === 'win32'): {
+  backend: AgentBackend; model: string | null; apiKeyPresent: boolean; rows: AgentAvailabilityRow[];
+} {
+  return {
+    backend: current.backend,
+    model: current.config.model ?? null,
+    apiKeyPresent: (current.config.apiKey ?? '').trim() !== '',
+    rows: availabilityRows(env, env.PATH, (p) => fs.existsSync(p), isWindows),
+  };
+}
 
 /** claude 那一路的 argv（收成一颗纯函数＝证人能直接问"交出去的是哪几颗 token"，⛔ 必真起一颗外部进程才看得见）。
  *  ⚠ `--disallowedTools` 后面**一颗工具名一个 token**（官方用法行 `--disallowedTools "Edit" "*"`）：
@@ -107,16 +155,16 @@ export function runAgent(opts: RunOpts, onEvent: (e: AgentEvent) => void): void 
   let cmd: string;
   let args: string[];
   if (backend === 'mock') {
-    cmd = config.command || process.execPath;
+    cmd = process.execPath;   // ⛔ 用线上来的一颗（#139）：mock 跑的是自家打包脚本，宿主自己的运行时最准
     args = [path.join(opts.extensionPath, 'scripts', 'mock-agent.mjs'), opts.prompt, opts.cwd];
   } else if (backend === 'aider') {
     // R188（§4#13）：这一路⛔ 我们的闸，也说给用户听——旧行为是安静地 spawn 一颗"改动全自动接受"的进程。
     emit({ type: 'text', text: t('aider 后端本轮走 --yes-always：文件改动自动接受，⛔ 经统一调用层的四道闸，也不落 .vv/audit 账。') });
-    cmd = config.command || 'aider';
+    cmd = backendExecutable('aider');
     const modelFlag = config.model ? ['--model', config.model] : [];
     args = [...modelFlag, '--yes-always', '--no-auto-commits', '--message', opts.prompt];
   } else if (backend === 'claude') {
-    cmd = config.command || 'claude';
+    cmd = backendExecutable('claude');
     // 桥默认可用（server 在场就挂闸上账），env 可 VV_DISABLE_MCP=1 摘桥对比行为
     const mcpArgs = process.env.VV_DISABLE_MCP ? []
       : buildClaudeMcpArgs(opts.cwd, path.join(opts.extensionPath, 'mcp', 'mcp-server.cjs'));

@@ -6,7 +6,8 @@
     "ui": true,
     "rpc": true,
     "mcp": true,
-    "cli": false
+    "cli": false,
+    "doc": true
   },
   "tools": {
     "host.appendOutput": {
@@ -52,7 +53,7 @@
         "rpc"
       ],
       "ref": "getConfig",
-      "returns": "compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[]",
+      "returns": "compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null",
       "idempotent": true,
       "since": "0.1.0"
     },
@@ -495,7 +496,7 @@
         "cli"
       ],
       "ref": "sys.listTools",
-      "returns": "apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,ref?:string,since?:string,returns?:string}[], total:number, scope:string | tools:array, total:number, scope:string",
+      "returns": "apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,ref?:string,since?:string,returns?:string}[], total:number, scope:string | apiVersion:string, surfacesGlobal:object, tools:array, total:number, scope:string",
       "idempotent": true,
       "since": "0.2.0"
     },
@@ -534,7 +535,7 @@
         "cli"
       ],
       "ref": "sys.describeTool",
-      "returns": "tool:string, ref:string, asked:{surface:string,subject:string,askedSurface:string,surfaceFallback:boolean}, caller:{subject:string,surface:string,interactive:boolean}, card:{id:string,title:string,description:string,schema:object}|null, contract:{perm:string,sideEffects:string,surfaces:string[],ref:string,requiresApproval:boolean,since:string|null,returns:string}|null, gates:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}, recent:{ts:string,verdict:string,subject:string,channel:string,ms:number,note:string|null,traceId:string}[], auditDate:string, auditExists:boolean",
+      "returns": "tool:string, ref:string, asked:{surface:string,subject:string,askedSurface:string,surfaceFallback:boolean}, caller:{subject:string,surface:string,interactive:boolean}, card:{id:string,title:string,description:string,schema:object}|null, contract:{perm:string,sideEffects:string,surfaces:string[],ref:string,requiresApproval:boolean,idempotent:boolean,since:string|null,returns:string}|null, gates:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}, recent:{ts:string,verdict:string,subject:string,channel:string,ms:number,note:string|null,traceId:string}[], auditDate:string, auditExists:boolean",
       "idempotent": true,
       "since": "0.3.0"
     },
@@ -560,7 +561,7 @@
       "ref": "agentConfig",
       "returns": "null",
       "since": "0.5.0",
-      "description": "配置 agent 后端（mock/aider/claude/自定义 command）——仅面板与 RPC 面，⛔ mcp（信任闸外的最强攻击面不对外开放）"
+      "description": "配置 agent 后端（mock/aider/claude）——仅面板与 RPC 面，⛔ mcp（信任闸外的最强攻击面不对外开放）。⚠ `config.command` ⛔ 收（R200／#139）：可执行文件由固定表决定，换路径只在宿主进程的环境里设 VV_AIDER_BIN／VV_CLAUDE_BIN（桌面壳⛔ 工作区信任那颗概念，等价物＝关掉\"线上传可执行文件\"这条路）"
     },
     "host.agentRun": {
       "perm": "process",
@@ -571,7 +572,7 @@
       "ref": "agentRun",
       "returns": "accepted:true",
       "since": "0.5.0",
-      "description": "跑一轮 agent（宿主后端 spawn 子进程、NDJSON 流式回传）；未信任工作区被信任闸拦（NOT_APPROVED）。仅面板与原生 RPC，⛔ mcp 面"
+      "description": "跑一轮 agent（宿主后端 spawn 子进程、NDJSON 流式回传）。闸的等价物按壳各一颗：扩展壳＝工作区信任闸（未信任 ⇒ NOT_APPROVED），桌面壳⛔ 信任概念、改由「可执行文件⛔ 从线上来」那道挡（R200／#139）。仅面板与原生 RPC，⛔ mcp 面"
     },
     "host.status": {
       "perm": "read",
@@ -580,10 +581,10 @@
         "rpc"
       ],
       "ref": "status",
-      "returns": "shell:string, gatesPresent:boolean, bridgeListening:boolean, pendingApprovals:number, override:{present:boolean,narrowed:boolean,rejects:string[],closedSurfaces:string[]}",
+      "returns": "shell:string, projectRoot:string, projectRootSource:string,gatesPresent:boolean, bridgeListening:boolean, pendingApprovals:number, override:{present:boolean,narrowed:boolean,rejects:string[],closedSurfaces:string[]}, grants:{present:boolean,active:boolean,boundSubjects:string[],notes:string[]}, audit:{ready:boolean,pending:number,lost:number,lastError:string|null}, agent:{backend:string,model:string|null,apiKeyPresent:boolean,rows:{id:string,label:string,bin:string,envKey:string,available:boolean,why:string}[]}",
       "idempotent": true,
       "since": "0.5.2",
-      "description": "R195 第 19 颗·姿态读数：壳身份＋闸账在场＋桥听没听＋在途审批颗数——桌面角标那句 `桌面壳 · 闸账在场 · …` 的数据源（§4#15 的“把话说出来的那一格”）。扩展壳同名臂报 vscode 档；⛔ 轮询消费（每读必进账）——刷新走事件触发：起手一次＋审批卡上下＋agent 一轮结束"
+      "description": "R195 第 19 颗·姿态读数：壳身份＋闸账在场＋桥听没听＋在途审批颗数——桌面角标那句 `桌面壳 · 闸账在场 · …` 的数据源（§4#15 的“把话说出来的那一格”）。扩展壳同名臂报 vscode 档；⛔ 轮询消费（每读必进账）——刷新走事件触发：起手一次＋审批卡上下＋agent 一轮结束。R200／#117 起还带一段 `audit`＝审计通道现状（丢了几行、最近一次为何写不进去）；⚠ 两壳那颗 `ready`/`pending` 同名⛔ 同义：桌面一枪一行直写、⛔ 缓冲⇒`pending` 恒 0，`ready` 只说账目录在不在盘上。R200／#115 起再带一段 `agent`＝现在哪颗后端在答＋这台机器跑得动名册里哪几颗（名册唯一真源＝`shared/agentBackends.json`，面板抬头那句与那颗下拉都吃它；`apiKeyPresent` 只说填没填——密钥原值⛔ 上屏也⛔ 进账）"
     },
     "host.agentApproval": {
       "perm": "read",

@@ -285,6 +285,11 @@
         "command": "verilogViz.initProject",
         "title": "%vv.cmd.verilogViz.initProject%",
         "icon": "$(root-folder)"
+      },
+      {
+        "command": "verilogViz.agent.pickBackend",
+        "title": "%vv.cmd.verilogViz.agent.pickBackend%",
+        "icon": "$(robot)"
       }
     ],
     "menus": {
@@ -892,6 +897,21 @@
           "enumItemLabels": [
             "%vv.config.verilogViz.bindings.policy.label0%",
             "%vv.config.verilogViz.bindings.policy.label1%"
+          ]
+        },
+        "verilogViz.agent.backend": {
+          "type": "string",
+          "enum": [
+            "mock",
+            "aider",
+            "claude"
+          ],
+          "default": "mock",
+          "markdownDescription": "%vv.config.verilogViz.agent.backend%",
+          "enumItemLabels": [
+            "%vv.config.verilogViz.agent.backend.label0%",
+            "%vv.config.verilogViz.agent.backend.label1%",
+            "%vv.config.verilogViz.agent.backend.label2%"
           ]
         }
       }

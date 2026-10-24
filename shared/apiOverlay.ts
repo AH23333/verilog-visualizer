@@ -3,7 +3,7 @@
  *
  * 为什么要有这颗文件：合并语义此前只住 `extension/src/apiSurface.ts` 一侧，而
  * `src-tauri/src/` 对 `api.json` 现读**零命中**——同一份工程目录里用户写下的"这颗工具在本工程只许
- * 走 mcp 面／把那台端点整台关掉"，在 VS Code 里是真闸，在独立桌面上⛔ 有人读＝**两壳安全档不同**
+ * 走 mcp 面／把那台端点整台关掉"，在 VS Code 里是真闸，在独立桌面上⛔ 有人读＝**两壳安全档不同**（⚠ 这句自 R200 束1／#140 起**已过期**：桌面现读 `surface_open`・`channel_open`・`grant_allows` 三线都问，见 `protocol.rs:1265/184`・`mcpserver.rs:449`）
  * （工程层说"更严"，桌面答"照旧放开"）。取舍规则⛔ 许有两套，法同 `shared/hostConfig.ts`：
  * 两壳各自去拿"原始文本"（扩展壳问 `workspace.fs`，桌面壳 `std::fs::read_to_string`），
  * 拿到之后一律交给这颗主人折；Rust 那份镜像由 `shared/apiOverlayFixtures.json` **成对判**。
@@ -69,8 +69,14 @@ export const OVERLAY_TOP_KEYS = ['$schema', 'kind', 'schemaVersion', 'apiVersion
  * 让工程层改它＝让某个仓库替所有调用方重写接口文档，而且改完运行时⛔ 任何地方看得出（闸②③照旧放行）。
  */
 export const INTRINSIC_KEYS = ['perm', 'ref', 'sideEffects', 'returns'];
-/** 端点词表（`canSurface` 的第四维 `cli` 由 `surfacesGlobal.cli` 总开关关着，⛔ 等于这颗端点存在）。 */
-export const SURFACE_NAMES = ['ui', 'rpc', 'mcp', 'cli'];
+/**
+ * 端点词表（`canSurface` 的第四维 `cli` 由 `surfacesGlobal.cli` 总开关关着，⛔ 等于这颗端点存在）。
+ * R200／#140 加第五颗 `doc`：`{vvh:'doc'}` 是画布保存 `.djs` 与「写全绑定」走的那条**线**，
+ * 而这条线此前⛔ 在这张词表里——工程写 `surfacesGlobal:{rpc:false}` 只能裁掉画布问宿主的 RPC，
+ * 文档通道照旧写盘＝闸②的声明在这条路上⛔ 兑现（两壳同坏，见 `docs/CONFIG_PROTOCOL.md` §9 那张调用方表）。
+ * ⚠ `doc` 默认开（`vv-api.defaults.json` 里写 `true`）：新增词表⛔ 得改变任何一份现有工程的运行档。
+ */
+export const SURFACE_NAMES = ['ui', 'rpc', 'mcp', 'cli', 'doc'];
 
 /** 只比较**会被闸读到的**字段——`description`/`since` 之类改了⛔ 改变任何判定，因此⛔ 算收窄。 */
 function effectiveShape(c: VVApiContract): string {
@@ -80,6 +86,20 @@ function effectiveShape(c: VVApiContract): string {
   }).join(',');
   const sg = SURFACE_NAMES.map((s) => `${s}=${c.surfacesGlobal?.[s] === false ? 'off' : 'on'}`).join(',');
   return `${sg}::{${tools}}`;
+}
+
+/**
+ * 版本号比较（`x.y.z` 三段数字，缺段/非数字段当 0）：只回答"工程声称的那棵比内置的新吗"。
+ * ⚠ **⛔ 只比 major**——内置契约现读 `0.1.0`（`extension/api/vv-api.defaults.json:3`），0.x 下"major 才红"永不触发＝死规则（#144）。
+ * 句子与这颗比较的镜像住 `src-tauri/src/gates.rs::version_newer`，两壳吃同一张 `apiOverlayFixtures.json`。
+ */
+export function isVersionNewer(candidate: string, baseline: string): boolean {
+  const parts = (v: string): number[] => [0, 1, 2].map((i) => parseInt(v.split('.')[i] ?? '', 10) || 0);
+  const a = parts(candidate), b = parts(baseline);
+  for (let i = 0; i < 3; i++) {
+    if (a[i] !== b[i]) return a[i] > b[i];
+  }
+  return false;
 }
 
 /**
@@ -106,6 +126,13 @@ export function foldApiOverlay(defaults: VVApiContract, raw: string | null | und
     if (!OVERLAY_TOP_KEYS.includes(k)) {
       rejects.push(`忽略（⛔ 整份拒绝）：顶层字段「${k}」本层⛔ 认得，可写的只有 ${OVERLAY_TOP_KEYS.join('/')}`);
     }
+  }
+  // R200／#144：工程**声称**的契约版本比内置那棵新 ⇒ 点名一句，而档**照折**（工程显式关掉的端点⛔ 因此复活）。
+  // 走现成的 `rejects` 出口＝角标／只读面板／`sys.selfCheck` 的 `verdict` 三处自动念得到，⛔ 为此新增一颗 readout 键。
+  const claimedVersion = typeof proj.apiVersion === 'string' ? proj.apiVersion : '';
+  const baselineVersion = typeof defaults.apiVersion === 'string' ? defaults.apiVersion : '';
+  if (claimedVersion && isVersionNewer(claimedVersion, baselineVersion)) {
+    rejects.push(`契约版本比本程序新（工程 ${claimedVersion} > 内置 ${baselineVersion}）：这轮照它的收窄走，但本程序⛔ 认得它声称的新能力`);
   }
 
   const projTools = (proj.tools ?? {}) as Record<string, Partial<VVApiToolDef> & Record<string, unknown>>;
@@ -167,4 +194,16 @@ export function surfaceOpen(c: VVApiContract, toolId: string, surface: string): 
   if (c.surfacesGlobal?.[surface] === false) return false;
   const t = c.tools[toolId];
   return !!t && t.surfaces.includes(surface);
+}
+
+/**
+ * 闸②的**前一半**：那条线（端点总闸）此刻开没开。⛔ 带工具身份。
+ *
+ * 为什么要单独一颗（R200／#140）：文档通道 `{vvh:'doc'}` 是画布保存 `.djs` 与「写全绑定」走的那条线，
+ * 它⛔ 住在任何一颗 tool 的 `surfaces` 里——拿 `surfaceOpen(contract,'doc.edit','doc')` 问会因"查无此颗"
+ * 而恒假（`surfaceOpen` 的第二行：⛔ 在册的 id＝拒），于是"加闸"写成"永远拒"。
+ * 这条线的准入问题就是**总闸问题**，所以问这颗；两壳同一份形状、同一张成对夹具（`apiOverlayFixtures.json`）。
+ */
+export function channelOpen(c: VVApiContract, channel: string): boolean {
+  return c.surfacesGlobal?.[channel] !== false;
 }

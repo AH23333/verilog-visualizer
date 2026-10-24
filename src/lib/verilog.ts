@@ -59,8 +59,8 @@ export class MissingModulesError extends Error {
 export class YosysCompileError extends Error {
   public yosysLog: string;
 
-  constructor(message: string, yosysLog: string) {
-    super(message);
+  constructor(message: string, yosysLog: string, options?: ErrorOptions) {
+    super(message, options);
     this.name = 'YosysCompileError';
     this.yosysLog = yosysLog;
   }
@@ -68,16 +68,21 @@ export class YosysCompileError extends Error {
 
 let yosysModule: YosysModule | null = null;
 let initPromise: Promise<YosysModule> | null = null;
+const yosysLogs = new WeakMap<YosysModule, string[]>();
 export async function initYosys(): Promise<YosysModule> {
   if (yosysModule) return yosysModule;
   if (initPromise) return initPromise;
 
+  const logLines: string[] = [];
   initPromise = (async () => {
     if (typeof window.Yosys !== 'function') {
       throw new Error('window.Yosys is not available. Ensure yosys.browser.js is loaded.');
     }
     const mod = await window.Yosys({
       noInitialRun: true,
+      // Emscripten 在初始化时捕获回调，之后改 Module.print 不会更换输出接收者。
+      print: (message: string) => logLines.push(message),
+      printErr: (message: string) => logLines.push(message),
       // ⚠ **相对路径**，让 `<base>`（webviewAssets 里指到 webview 根）来解析——
       // 写成绝对 `/yosys/…` 会绕过 base 落到 webview origin 根＝资源协议 404
       //（症状 `Aborted(both async and sync fetching of the wasm failed)`，真机实测）。
@@ -86,9 +91,15 @@ export async function initYosys(): Promise<YosysModule> {
     if (!mod.FS) {
       throw new Error('Yosys FS not available');
     }
+    yosysLogs.set(mod, logLines);
     yosysModule = mod;
     return mod;
-  })();
+  })().catch((error) => {
+    initPromise = null;
+    throw new YosysCompileError(
+      `Yosys initialization failed: ${String(error?.message || error)}`,
+      logLines.join('\n'), { cause: error });
+  });
 
   return initPromise;
 }
@@ -110,19 +121,12 @@ export async function compileVerilog(
     throw new YosysCompileError('No Verilog files to compile.', '');
   }
 
-  const mod = await initYosys();
+  let mod = await initYosys();
+  // 同等一次初始化的另一轮编译可能已使该实例异常退出。
+  while (mod !== yosysModule) mod = await initYosys();
   const FS = mod.FS;
-
-  // Capture Yosys stdout/stderr
-  const logLines: string[] = [];
-  const origPrint = (mod as any).print;
-  const origPrintErr = (mod as any).printErr;
-  try {
-    (mod as any).print = (msg: string) => { logLines.push(msg); };
-    (mod as any).printErr = (msg: string) => { logLines.push(msg); };
-  } catch {
-    // print/printErr may not be overridable in all builds
-  }
+  const logLines = yosysLogs.get(mod)!;
+  logLines.length = 0;
 
   // Write all files to the virtual filesystem
   const filePaths: string[] = [];
@@ -213,33 +217,14 @@ export async function compileVerilog(
   try {
     mod.callMain([scriptFile]);
   } catch (err: any) {
+    yosysModule = null;
+    initPromise = null;
     const fullLog = logLines.join('\n');
-    // 门级网表里例化了没随包提供的模块（`dff d0(...)`）时，yosys 抛的是 **C++ 异常**，
-    // 而这份 emscripten 构建编译时关了异常捕获 ⇒ callMain 直接 abort，
-    // 原始信息只有一句 "Exception catching is disabled, this exception cannot be caught"。
-    // 用户看到它既不知道缺哪个模块，也不知道下一步做什么。日志里其实已经打了
-    // "Module `dff' referenced in module ... does not exist"，所以这里先按既有解析器
-    // 翻成 MissingModulesError（走既有的「绑定/导入源文件」弹窗），解析不出来才回落原文。
-    const aborted = /Exception catching is disabled|this exception cannot be caught/i.test(String(err?.message || err));
     const missing = parseMissingModules(fullLog);
     if (missing.length > 0) throw new MissingModulesError(missing, fullLog);
-    if (aborted) {
-      const errLine = (fullLog.match(/^\s*ERROR:.*$/m) || [''])[0].trim();
-      throw new YosysCompileError(
-        '综合器在这个文件上异常退出（yosys 的 wasm 构建关掉了 C++ 异常捕获，错误无法原样回传）。'
-        + (errLine ? `日志里的最后一条错误：${errLine}` : '日志里没有 ERROR 行，请把这份文件反馈出来。')
-        + ' 常见原因是门级网表里例化了没有随包提供的单元（如 dff /Latch 等），把这些源文件一起导入即可。',
-        fullLog,
-      );
-    }
-    throw new YosysCompileError('Yosys compilation failed: ' + (err.message || String(err)), fullLog);
+    const errorLine = logLines.filter((line) => /\bERROR:/.test(line)).at(-1);
+    throw new YosysCompileError(errorLine || 'Yosys compilation failed: ' + (err?.message || String(err)), fullLog);
   }
-
-  // Restore original print/printErr
-  try {
-    (mod as any).print = origPrint;
-    (mod as any).printErr = origPrintErr;
-  } catch {}
 
   const fullLog = logLines.join('\n');
 
@@ -270,59 +255,66 @@ export async function compileVerilog(
     FS.unlink(netlistFile);
   } catch {}
 
-  const yosysOutput = JSON.parse(jsonStr);
-  if (!yosysOutput.modules || Object.keys(yosysOutput.modules).length === 0) {
-    throw new YosysCompileError('No modules found in the Verilog source. Check the syntax.', fullLog);
-  }
-
-  normalizeStdDffCells(yosysOutput);
-
-  // 多驱动冲突分级（用户裁决）：能命名且能安全摘掉多余驱动 ⇒ 照常出图并把冲突
-  // 报成告警；摘不动（驱动挂在顶层端口上）或连 net 名都拿不到 ⇒ 直接拒编译，
-  // 说清原因，不再甩一句 yosys2digitaljs 的内部异常。
-  const netConflicts = findNetConflicts(yosysOutput);
-  let conflictsReported: NetConflict[] = [];
-  if (netConflicts.length) {
-    const unnamed = netConflicts.filter((c) => !c.net);
-    const stripped = unnamed.length ? 0 : stripExtraDrivers(yosysOutput);
-    // 复跑一遍：摘完之后还有冲突（例如多余驱动落在摘不掉的 input 端口上）就拒
-    const remain = stripped ? findNetConflicts(yosysOutput) : netConflicts;
-    const portInvolved = remain.some((c) => c.drivers.some((d) => d.startsWith(PORT_DRIVER_PREFIX)));
-    if (remain.length) {
-      const why = unnamed.length
-        ? `有 ${unnamed.length} 处冲突位连 net 名都没有 —— 手工门级网表的典型特征`
-        : portInvolved
-          ? '多余驱动挂在顶层输入端口上（多个端口并到同一根线），端口摘不掉'
-          : '多余驱动与其它正常位混在同一端口上，摘不掉';
-      throw new YosysCompileError(conflictText(netConflicts, why), fullLog);
-    }
-    conflictsReported = netConflicts;
-  }
-
-  // 缺模块时 yosys 不带 `-check`，会把没定义的模块当黑盒留下；转成 digitaljs 时
-  // 炸的是 `Invalid cell type: <模块名>` —— 一句实现细节话术，用户看不出「少一个
-  // 源文件」，更不会知道去点「绑定」。这里翻成 MissingModulesError，走既有的绑定弹窗。
-  let digitaljsCircuit: ReturnType<typeof yosys2digitaljs>;
   try {
-    digitaljsCircuit = yosys2digitaljs(yosysOutput, { propagation: 1 });
-  } catch (e) {
-    // 摘掉多余驱动后仍然转不动（实测：真多驱动网表会踩到 yosys2digitaljs 的
-    // assert）—— 不要甩一句 Assertion failed，把冲突清单原样报出去；
-    // 同时把上游那句原文带上：没有它，"为什么摘了还转不动"就永远只能靠猜。
-    if (netConflicts.length) throw new YosysCompileError(
-      conflictText(netConflicts, `且摘除多余驱动后仍无法转换（上游报：${String((e as any)?.message || e).slice(0, 140)}）`),
-      fullLog);
-    const m = String((e as Error)?.message || e).match(/^Invalid cell type: (\S+)$/);
-    const name = m?.[1];
-    if (name && !yosysOutput.modules[name]) throw new MissingModulesError([name], fullLog);
-    throw e;
+    const yosysOutput = JSON.parse(jsonStr);
+    if (!yosysOutput.modules || Object.keys(yosysOutput.modules).length === 0) {
+      throw new YosysCompileError('No modules found in the Verilog source. Check the syntax.', fullLog);
+    }
+
+    normalizeStdDffCells(yosysOutput);
+
+    // 多驱动冲突分级（用户裁决）：能命名且能安全摘掉多余驱动 ⇒ 照常出图并把冲突
+    // 报成告警；摘不动（驱动挂在顶层端口上）或连 net 名都拿不到 ⇒ 直接拒编译，
+    // 说清原因，不再甩一句 yosys2digitaljs 的内部异常。
+    const netConflicts = findNetConflicts(yosysOutput);
+    let conflictsReported: NetConflict[] = [];
+    if (netConflicts.length) {
+      const unnamed = netConflicts.filter((c) => !c.net);
+      const stripped = unnamed.length ? 0 : stripExtraDrivers(yosysOutput);
+      // 复跑一遍：摘完之后还有冲突（例如多余驱动落在摘不掉的 input 端口上）就拒
+      const remain = stripped ? findNetConflicts(yosysOutput) : netConflicts;
+      const portInvolved = remain.some((c) => c.drivers.some((d) => d.startsWith(PORT_DRIVER_PREFIX)));
+      if (remain.length) {
+        const why = unnamed.length
+          ? `有 ${unnamed.length} 处冲突位连 net 名都没有 —— 手工门级网表的典型特征`
+          : portInvolved
+            ? '多余驱动挂在顶层输入端口上（多个端口并到同一根线），端口摘不掉'
+            : '多余驱动与其它正常位混在同一端口上，摘不掉';
+        throw new YosysCompileError(conflictText(netConflicts, why), fullLog);
+      }
+      conflictsReported = netConflicts;
+    }
+
+    // 缺模块时 yosys 不带 `-check`，会把没定义的模块当黑盒留下；转成 digitaljs 时
+    // 炸的是 `Invalid cell type: <模块名>` —— 一句实现细节话术，用户看不出「少一个
+    // 源文件」，更不会知道去点「绑定」。这里翻成 MissingModulesError，走既有的绑定弹窗。
+    let digitaljsCircuit: ReturnType<typeof yosys2digitaljs>;
+    try {
+      digitaljsCircuit = yosys2digitaljs(yosysOutput, { propagation: 1 });
+    } catch (e) {
+      // 摘掉多余驱动后仍然转不动（实测：真多驱动网表会踩到 yosys2digitaljs 的
+      // assert）—— 不要甩一句 Assertion failed，把冲突清单原样报出去；
+      // 同时把上游那句原文带上：没有它，"为什么摘了还转不动"就永远只能靠猜。
+      if (netConflicts.length) throw new YosysCompileError(
+        conflictText(netConflicts, `且摘除多余驱动后仍无法转换（上游报：${String((e as any)?.message || e).slice(0, 140)}）`),
+        fullLog);
+      const m = String((e as Error)?.message || e).match(/^Invalid cell type: (\S+)$/);
+      const name = m?.[1];
+      if (name && !yosysOutput.modules[name]) throw new MissingModulesError([name], fullLog);
+      throw e;
+    }
+    io_ui(digitaljsCircuit);
+    // 无名连线补自动名（必须在 io_ui 之后、渲染之前；见函数注释）
+    assignAutoNetNames(digitaljsCircuit);
+    normalizeIoLabels(digitaljsCircuit);
+    renameAutoCells(digitaljsCircuit);
+    return { circuitJson: digitaljsCircuit, yosysLog: fullLog, netlistVerilog, yosysJson: yosysOutput, srcFileMap, netConflicts: conflictsReported };
+  } catch (error) {
+    if (error instanceof MissingModulesError || error instanceof YosysCompileError) throw error;
+    throw new YosysCompileError(
+      `Circuit conversion failed: ${String((error as Error)?.message || error)}`,
+      fullLog, { cause: error });
   }
-  io_ui(digitaljsCircuit);
-  // 无名连线补自动名（必须在 io_ui 之后、渲染之前；见函数注释）
-  assignAutoNetNames(digitaljsCircuit);
-  normalizeIoLabels(digitaljsCircuit);
-  renameAutoCells(digitaljsCircuit);
-  return { circuitJson: digitaljsCircuit, yosysLog: fullLog, netlistVerilog, yosysJson: yosysOutput, srcFileMap, netConflicts: conflictsReported };
 }
 
 

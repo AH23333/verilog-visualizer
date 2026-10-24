@@ -64,5 +64,10 @@
   "vv.config.verilogViz.language": "界面显示语言。'auto' 跟随 VS Code 显示语言；可强制指定中文（zh-CN）或英文（en）。",
   "vv.config.verilogViz.language.label0": "跟随 VS Code（自动）",
   "vv.config.verilogViz.language.label1": "中文",
-  "vv.config.verilogViz.language.label2": "English"
+  "vv.config.verilogViz.language.label2": "English",
+  "vv.config.verilogViz.agent.backend": "「AI 助手」面板对接哪一颗 coding agent。名单的主人是 `shared/agentBackends.json`；这台机器跑不动的那几颗仍然列在名单里，旁边写着为什么。要指到别的可执行文件＝在启动 VS Code 的环境里设 `VV_AIDER_BIN`／`VV_CLAUDE_BIN`／`VV_NODE`（线上传命令行一律不收，R200／#139）。",
+  "vv.config.verilogViz.agent.backend.label0": "内置 mock（不起外部进程）",
+  "vv.config.verilogViz.agent.backend.label1": "Aider 命令行",
+  "vv.config.verilogViz.agent.backend.label2": "Claude Code 命令行",
+  "vv.cmd.verilogViz.agent.pickBackend": "AI 助手：挑选后端"
 }

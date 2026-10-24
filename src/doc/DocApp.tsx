@@ -16,6 +16,7 @@ import { getHost, hostFire } from '../lib/host/host';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import { bridgeOpenDoc, openParam } from '../lib/host/desktop';
 import HomeLink from '../components/HomeLink';
+import SettingsDock from '../canvas/SettingsDock';   // R200／#120 前半：只读设置脸——文档画布与编译画布挂**同一颗**（⛔ 两处各写一遍）
 import { sandboxStore, type SandboxFile } from '../store/sandboxStore';
 import { settingsStore } from '../store/settingsStore';
 
@@ -60,6 +61,9 @@ export default function DocApp() {
   // R169：宿主写盘失败时回的那句 `revert`（`reason:'writeFailed'`）也得有一句话。
   // 只回内容⛔ 说明＝用户视角是"我画的东西自己消失了"，而且画布会把它当成自己改的（桌面壳没有 Problems 面板可去）。
   const [saveErr, setSaveErr] = useState<string | null>(null);
+  // R200／#140：**策略拒**与**写失败**⛔ 共用一张脸——那一支会盖回磁盘真值（"你改的没保住"），
+  // 这一支根本没动盘（画布上还是用户画的那版）。混着说＝把"这条线关着"播报成"程序弄丢了你的工作"。
+  const [saveRefused, setSaveRefused] = useState<string | null>(null);
   useEffect(() => {
     const p = openParam();
     if (!p || getVsCodeApiOrNull() == null) return;
@@ -136,6 +140,15 @@ export default function DocApp() {
           setGatesEpoch((n) => n + 1);
           return;
         }
+        // R200／#140：这条线被工程关掉（`.vv/api.json` 的 `surfacesGlobal.doc`）＝**策略拒**，宿主⛔ 动盘。
+        // 位置在 init/revert 那颗块**之外**：策略拒⛔ 带 `content`，走那一支会被当成一次文档装载。
+        // 话由前端说：宿主只交 `reason`＋一句机器话（把整句中文拼在宿主里＝#143 那一族，切语言也不翻译）。
+        if (d.op === 'editRefused') {
+          setSaveRefused(d.reason === 'surfaceDenied'
+            ? t('这份工程关掉了文档通道（`.vv/api.json` 里的 `surfacesGlobal.doc`）——这一版没能写进文件，你画的还在画布上。')
+            : t('这次保存被宿主拒了：') + String(d.why || d.reason || ''));
+          return;
+        }
         if (d.op === 'init' || d.op === 'revert') {
           // 部件解析源必须在画布装载前挂好（loadCells 解析实例时就要能查到定义）
           const siblings = Array.isArray(d.siblings) ? d.siblings : [];
@@ -151,6 +164,9 @@ export default function DocApp() {
           }));
           // ⚠ 只有"宿主写盘失败后拿磁盘真值盖回来"这一形才说话；用户自己点 Revert 那句不带 reason＝⛔ 报"没存进去"
           if (d.op === 'revert' && d.reason === 'writeFailed') setSaveErr(d.why || '');
+          // #134：宿主拒写一颗没带正文的坏信封，同样会盖回磁盘真值——这一句由前端说
+          // （念宿主那半句中文＝#143 那一族：切了语言它也不翻译）。
+          if (d.op === 'revert' && d.reason === 'missingContent') setSaveErr(t('这次保存被拒：信封没带正文，盘上那份原样保留。'));
           // R137：落盘的绑定关系**按本文档的目录链**载入会话表（⛔ await——init 的其余状态先走）
           if (d.op === 'init') {
             getHost().then((h) => h.getAllBindings(docName)).then((saved) => {
@@ -218,6 +234,7 @@ export default function DocApp() {
   return (
     <>
       <HomeLink />
+      <SettingsDock top={56} />
       {saveErr && (
         <div data-doc-save-error style={{
           position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 90,
@@ -228,6 +245,18 @@ export default function DocApp() {
           <span>{t('这一版没能写进文件，画布已回到磁盘上的那一份——你刚才改的没保住。')}{saveErr ? ` ${saveErr}` : ''}</span>
           {/* 不自动消失：内容被盖掉这件事必须被看见；给一颗按钮＝就地确认，⛔ 让用户去翻日志或重开应用 */}
           <button className="plain" onClick={() => setSaveErr(null)}>{t('知道了')}</button>
+        </div>
+      )}
+      {/* R200／#140：策略拒的那张脸（黄＝"这条线关着"，⛔ 红＝"东西丢了"）。⛔ 自动消失，给一颗就地确认。 */}
+      {saveRefused && (
+        <div data-doc-refused style={{
+          position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 91,
+          display: 'flex', alignItems: 'center', gap: 10, maxWidth: '86%', padding: '6px 12px',
+          background: 'rgba(204,167,0,0.14)', border: '1px solid var(--vscode-editorWarning-foreground, #cca700)',
+          borderRadius: 6, color: 'var(--vscode-editorWarning-foreground, #cca700)', fontSize: 'var(--fs-sm)', lineHeight: 1.5,
+        }}>
+          <span>{saveRefused}</span>
+          <button className="plain" onClick={() => setSaveRefused(null)}>{t('知道了')}</button>
         </div>
       )}
       <SandboxCanvas

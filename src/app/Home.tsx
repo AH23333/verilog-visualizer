@@ -1,8 +1,25 @@
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
-import { bridgeListDocs, bridgeListSources, bridgeNewDoc, bridgeConfigProvenance, isDesktopShell, type ConfigProvenance, type DocsList, type SourcesList } from '../lib/host/desktop';
+import { bridgeListDocs, bridgeListSources, bridgeNewDoc, bridgeConfigProvenance, bridgeStatus, isDesktopShell, type ConfigProvenance, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
+import { localeSeed } from '../lib/host/locale';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 function q(rel: string) { return 'doc.html?open=' + encodeURIComponent(rel); }
+/**
+ * R200／#157：「现在开的是哪颗目录・它是怎么被选中的」这一句。判据⛔ 由界面猜——两颗读数都吃宿主
+ * `status` 回包里的 `projectRoot`/`projectRootSource`（两壳同键、各报自己的真值＝§4 老纪律）。
+ * ⚠ 认不到的 `projectRootSource` 值照原文念出来（静默折成"不知道"＝把新加的那档吃掉了，#145 那族）。
+ */
+function rootLineFor(s: ShellStatus): string {
+  const root = s.projectRoot || '';
+  if (!root) return t('没能问到工程目录（宿主那头没答）。');
+  const how = ({
+    launchedWith: t('启动时带的这颗目录'),
+    lastProject: t('上次挑的那颗'),
+    noProjectChosen: t('还没选过工程——用菜单「工程 → 在新窗口打开工程…」挑一颗'),
+    workspaceFolder: t('编辑器打开的那颗工作区文件夹'),
+  } as Record<string, string>)[s.projectRootSource ?? ''] ?? (s.projectRootSource || t('说不清来源'));
+  return t('工程目录：{root}（{how}）', { root, how });
+}
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（裁一下长度：首页那一行⛔ 把布局撑破）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
 function srcQ(rel: string) { return 'index.html?src=' + encodeURIComponent(rel); }
@@ -13,15 +30,23 @@ function srcQ(rel: string) { return 'index.html?src=' + encodeURIComponent(rel);
  * 现在宿主说得出出处（`sourceKind`）与没认的键（`ignored`），这一行把两者念给人。
  */
 const SETTINGS_FILE = '.vscode/settings.json';
-function provenanceLine(c: ConfigProvenance): string {
+export function provenanceLine(c: ConfigProvenance): string {
   const ignored = c.ignored ?? [];
   if (c.sourceKind === 'unreadable')
     return t('工程里那份 {p} 读不成，这轮用的都是默认值（{e}）', { p: SETTINGS_FILE, e: String(c.sourceError ?? '').slice(0, 80) });
   if (c.sourceKind !== 'project-file')
     return t('工程里没有 {p}，这轮设置用的都是默认值（要改就在工程根建那份文件，或用 VS Code 那壳改）', { p: SETTINGS_FILE });
-  if (ignored.length === 0) return t('设置来自 {p}', { p: SETTINGS_FILE });
+  // R200／束23／#158：那颗语言键"写了而⛔ 认"的原文，到今天才有出口——`localeSeed` 一直交得出来，
+  // 而⛔ 静默丢掉用户显式写下的东西（束20 那句"点名⛔ 出口"就是这一格）。
+  const { ignored: langIgnored } = localeSeed(c.languageRaw);
+  const langBit = langIgnored
+    ? t('界面语言那颗没认（{v}）：只认 zh／en 两族，这轮照默认中文走', { v: langIgnored.slice(0, 24) })
+    : '';
   const keys = ignored.slice(0, 3).map((i) => `${i.key}(${i.why})`).join(', ');
-  return t('设置来自 {p}；有 {n} 颗没认（{k}），那几颗用的仍是默认值', { p: SETTINGS_FILE, n: ignored.length, k: keys });
+  const base = ignored.length === 0
+    ? t('设置来自 {p}', { p: SETTINGS_FILE })
+    : t('设置来自 {p}；有 {n} 颗没认（{k}），那几颗用的仍是默认值', { p: SETTINGS_FILE, n: ignored.length, k: keys });
+  return langBit ? `${base}；${langBit}` : base;
 }
 
 /**
@@ -54,6 +79,9 @@ export default function Home() {
   const [docsErr, setDocsErr] = useState<string | null>(null);
   // R199／#116：设置出处那句（null＝还没读到/读不到，⛔ 用默认值冒充"用户的配置"那件事要说得出）
   const [cfgLine, setCfgLine] = useState<string | null>(null);
+  // R200／#157：现在开的是**哪颗目录**、它是怎么被选中的——此前这句只活在窗口标题里，
+  // 屏幕上（尤其双击 `.exe` 进来的那次）⛔ 一处说得出（#172 那一族：看得见东西说不出出处）。
+  const [rootLine, setRootLine] = useState<string | null>(null);
   useEffect(() => {
     if (!isDesktopShell()) { setDocs([]); setSources([]); return; }
     let live = true;
@@ -69,6 +97,9 @@ export default function Home() {
       // R199／#116：这批设置从哪来、哪几颗没认——读不到这句也⛔ 拦下首页其余部分（尽力而为）。
       bridgeConfigProvenance().then((c: ConfigProvenance) => { if (live) setCfgLine(provenanceLine(c)); })
         .catch(() => { if (live) setCfgLine(t('没能问到设置的出处（宿主那头没答）。')); });
+      // R200／#157：工程目录那一行（读不到⛔ 拦下首页其余部分，同上面那颗的规矩）。
+      bridgeStatus().then((s: ShellStatus) => { if (live) setRootLine(rootLineFor(s)); })
+        .catch(() => { if (live) setRootLine(t('没能问到工程目录（宿主那头没答）。')); });
     }, 120);
     const kill = setTimeout(() => clearInterval(poll), 4000);  // 桥不亮＝回静态卡（桌面壳旧版/异常）
     return () => { live = false; clearInterval(poll); clearTimeout(kill); };
@@ -110,6 +141,8 @@ export default function Home() {
       <div className="sub">{t('数字电路画布 · 仿真 · 沙盒工作台')}</div>
       {/* R199／#116：设置的出处与"哪几颗没认"上屏（data 锚给假宿主活验档）。 */}
       {cfgLine && <p className="d" data-home-config>{cfgLine}</p>}
+      {/* R200／#157：哪颗目录・怎么被选中的（`data-home-root` 给假宿主活验档用）。 */}
+      {rootLine && <p className="d" data-home-root>{rootLine}</p>}
       {sources && (
         <>
           <h2 className="sec">{t('Verilog 工程')}</h2>

@@ -96,7 +96,7 @@ async function installFakeHost(page, seed) {
             if (written.some((n) => n.toLowerCase().endsWith('.djs'))) pushSiblings();
             return reply(m.id, written);
           }
-          if (m.method === 'getAllBindings') return reply(m.id, s.bindings || {});
+          if (m.method === 'getAllBindings') return reply(m.id, s.bindings || {}, s.failBindings);
           // R166：回**写的是哪张表**（根相对；无名文档＝`''`，与两壳同一裁量）。
           // ⚠ 这一份表名算法是**闸门侧的抄件**（正本＝`sandboxFiles.metaPathOf` ／ Rust `doc_table_rel`），
           //   抄件漂了这颗档会红——⛔ 让闸门静默答出一颗别的路径去骗过画布。
@@ -149,7 +149,13 @@ async function installFakeHost(page, seed) {
             if (!(n in fs)) return reply(m.id, null, `[API_NOT_FOUND] 源码不存在: ${n}`);
             return reply(m.id, { name: n, content: fs[n] });
           }
-          if (m.method === 'getConfig') return reply(m.id, s.config || CFG);
+          // `s.failConfig`：演"宿主答不出配置"那一档（R200／#120 前半的设置面板读不成那格）。
+          // 真壳两档都抛得出（桌面读那份 JSON 炸了、扩展壳 RPC 层被闸②拒），假宿主⛔ 比真宿主更能答——
+          // 那屏幕上"读不到"那一句就永远量不到（#167e 同一族：假宿主自己多出来的一副嘴）。
+          if (m.method === 'getConfig') {
+            if (s.failConfig) return reply(m.id, null, s.failConfig);
+            return reply(m.id, s.config || CFG);
+          }
           if (m.method === 'saveExportFile') {
             // 桌面壳语义照抄（R166）：⛔ 弹对话框、直接落工程根，回**落点根相对名**。
             // 真写进假 fs ⇒ 闸门能対账"屏幕报出的那颗名，盘上确有那颗"（⛔ 只比字符串相等）。
@@ -177,7 +183,9 @@ async function installFakeHost(page, seed) {
           if (m.method === 'status') {
             if (s.failStatus) return reply(m.id, null, '[API_NOT_AVAILABLE] 这颗宿主暂时答不出姿态（活验档的失败态注入）');
             // R195：姿态读数臂——默认报"桌面壳·桥未起"，s.status 可整颗翻（活验档演桥在听＋在途审批）
-            return reply(m.id, Object.assign({ shell: 'desktop', gatesPresent: true, bridgeListening: false, pendingApprovals: 0 }, s.status || {}));
+            // R200／#157：默认形状带上 `projectRoot`/`projectRootSource` 两颗——真宿主这两颗**每次都交**，
+            // 假宿主比真宿主瘦＝活档证的⛔ 是"宿主真交回的形状"（#129／822 那一族，⛔ 在这里第二遍犯）。
+            return reply(m.id, Object.assign({ shell: 'desktop', gatesPresent: true, bridgeListening: false, pendingApprovals: 0, projectRoot: '/fake/project', projectRootSource: 'launchedWith' }, s.status || {}));
           }
           if (m.method === 'publishProblems') { hist.problems.push(args.items || []); return reply(m.id, null); }
           if (m.method === 'appendOutput') { hist.outputs.push(String(args.text || '')); return reply(m.id, null); }
@@ -190,19 +198,34 @@ async function installFakeHost(page, seed) {
           // ready＝"把当前档推给我"。Rust 那侧只在**真开着**一颗档时推 init（`state.open_doc` 为空就什么都不发），
           // 假宿主⛔ 无条件推——否则"开档被拒"那一形会被一份凭空来的 init 盖掉（R167a 加那颗臂时实测）。
           if (m.op === 'ready') { if (s.docName) return sendDoc('init'); return; }
+          // R200／#140：真宿主自本批起在**动盘之前**问闸②前半（`surfacesGlobal.doc`），被拒不落盘、
+          // 交回新的一颗 `editRefused`（⛔ 复用 `revert`——那是"写失败盖回磁盘真值"那一支的修法）。
+          // 假宿主⛔ 跟着演＝屏幕上"这条线关着"那一档永远量不到，而出向名册尺⑮会判"真宿主会发而假宿主从不演"。
+          if (s.docClosed && (m.op === 'edit' || m.op === 'completeBindings')) {
+            emit({ vvh: 'doc', op: 'editRefused', refused: m.op, reason: 'surfaceDenied', why: '.vv/api.json → surfacesGlobal.doc=false' });
+            hist.edits.push('REFUSED:surfaceDenied');
+            return;
+          }
           if (m.op === 'edit') {
+            if (typeof m.content !== 'string') {
+              // #134：坏信封（缺正文／类型不合）⛔ 折成空串落盘——两壳真宿主都在动盘之前拒掉，
+              // 并交回磁盘真值＋一句 reason。假宿主⛔ 跟着拒＝闸门会量到一份真宿主没有的形状（名册尺⑮那一族）。
+              emit({ vvh: 'doc', op: 'revert', docName: s.docName, content: readFs()[s.docName] ?? '', reason: 'missingContent', why: '信封没带正文' });
+              hist.edits.push('REFUSED:missingContent');
+              return;
+            }
             if (s.failWrite) {
               // 落盘失败那一形（Rust：fs::write 报错 ⇒ 回一份磁盘真值 ＋ reason=writeFailed）。
               // 画布拿到真值重铺，用户改的那半没了——⚠ 必须有一句上屏，否则用户视角是"我画的东西自己消失了"。
               const disk = readFs()[s.docName] ?? '';
               emit({ vvh: 'doc', op: 'revert', docName: s.docName, content: disk, reason: 'writeFailed', why: String(s.failWrite) });
-              hist.edits.push('REFUSED:' + String(m.content ?? ''));
+              hist.edits.push('REFUSED:' + m.content);
               return;
             }
             const fs = readFs();
-            fs[s.docName] = String(m.content ?? '');
+            fs[s.docName] = m.content;
             writeFs(fs); window.__vvHost.files = fs;
-            hist.edits.push(String(m.content ?? ''));
+            hist.edits.push(m.content);
             return;
           }
           if (m.op === 'completeBindings') {

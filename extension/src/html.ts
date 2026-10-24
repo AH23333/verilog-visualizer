@@ -8,6 +8,7 @@
  * 差别只有一处：官方自己手写 HTML，我们加载的是 Vite 产出的 `dist/index.html`，
  * 所以要**改写**它而不是重写它——⛔ 把 dist 里的引用清单抄进本文件（构建产物一改就漂）。
  */
+import { safeLocaleToken } from '../../shared/languageOwner';
 
 export interface HtmlRewriteInput {
 
@@ -72,7 +73,9 @@ export function rewriteWebviewHtml(input: HtmlRewriteInput): string {
   const baseTag = `<base href="${base.endsWith('/') ? base : base + '/'}">`;
   // i18n（I18N_DESIGN §一）：宿主语言进 <meta name="vv-locale">（CSP 下内联脚本必被拦，meta 是唯一无害通道），
   // <html lang> 同步——浏览器辅助功能与字体选择都读它。缺省 zh-CN＝存量 html 原文的样子（浏览器预览不受影响）。
-  const locale = input.locale ? String(input.locale).trim().toLowerCase() : '';
+  // R200／#158：这颗值现在**可能来自工程文件**（`.vscode/settings.json` 的 `verilogViz.language`）
+  //   ⇒ 写入点自己闸一道（`safeLocaleToken`）：⛔ 引号／尖括号进 HTML 属性。有 nonce 也⛔ 该赌"工程串是干净的"。
+  const locale = safeLocaleToken(input.locale) ?? '';
   const localeTag = locale ? `<meta name="vv-locale" content="${locale}">` : '';
   const langAttr = locale ? ` lang="${locale}"` : '';
   const head = '<head>';

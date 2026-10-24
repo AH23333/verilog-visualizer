@@ -2,13 +2,29 @@
 //! 同目录（`<工程根>/.vv/audit/trace-YYYY-MM-DD.jsonl`）、同名一天一档、同字段名集合
 //! （ts/traceId/tool/ref/subject/channel/verdict/ms/argsDigest/configHash[/note]）。
 //! 字段名漂移＝两侧账本不能并读，由 cargo 测试与 vitest 的键集合对账各钉一头。
+//! ⚠ 反过来，**同名字面⛔ 等于同算法**：`traceId`（8 hex，一边随机一边时戳折半）与 `configHash`
+//! （一边 sha256／64 hex，一边 FNV-1a／16 hex）两颗是**已声明**的分歧，各自的文件头写了为什么——
+//! 拿两壳的串相等当判据会一直绿下去，而它一次也没证过任何事。
 use serde_json::{json, Value};
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 
 static SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// 丢了的行数与最近一次"写不进去"的话（R200／#117＝R184 在桌面一侧整格缺席的那颗）。
+/// 桌面一枪一行直写、⛔ 内存缓冲 ⇒ 每次建目录／开档／写行失败＝**恰好一行**没了。
+/// 所以同下面那颗 `channel_state().pending` 恒 0：那是与扩展壳**同形**的字段，⛔ 是这里也有缓冲。
+static LOST: AtomicU64 = AtomicU64::new(0);
+static LAST_ERROR: Mutex<Option<String>> = Mutex::new(None);
+
+/// 记一笔丢账。⛔ 因锁被别处的 panic 毒化就哑掉——审计⛔ 能把主通道炸掉，也⛔ 能在自己该说话的那一格失明。
+fn note_lost(why: &str) {
+    LOST.fetch_add(1, Ordering::Relaxed);
+    *LAST_ERROR.lock().unwrap_or_else(|p| p.into_inner()) = Some(why.to_string());
+}
 
 /// 8 位十六进制流水号：毫秒时戳 xor 进程内计数（扩展壳是随机 4 字节 hex——两壳只要求"同形状可 grep"，⛔ 要求同算法）。
 pub fn trace_id() -> String {
@@ -84,28 +100,76 @@ pub fn digest_of(args: &Value) -> String {
     }
 }
 
+/// FNV-1a 64 位（10 行、⛔ 拉依赖、⛔ 手写 sha256）——`config_hash` 的那把折摘要的尺。
+fn fnv1a64(bytes: &[u8]) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in bytes {
+        h ^= *b as u64;
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    h
+}
+
+/// 账上这颗 `configHash`＝「这一枪看到的是哪份契约」（R200／#128；旧版逐字写死空串，
+/// 而 `toolRegistry.ts:75` 与 CONFIG_PROTOCOL §9.5 都承诺它答这句——键在场的尺⛔ 抓得住空串，
+/// 名册 411/483 那族"恒绿断言"在账本字段上的新形状）。
+///
+/// ⚠ 与扩展壳的**已声明**分歧：那颗是 sha256／64 hex（`crypto` 是宿主自带的），这颗是 FNV-1a／16 hex。
+/// 因此「同一份工程在两壳留下同一串」⛔ 成立，也⛔ 该拿两壳的 hash 相等当判据（那要⛔ 复刻 JSON.stringify
+/// 的 undefined 键剔除＋数字串形才可能对上，对不上还以为对上了＝一颗假绿）。
+/// 两壳各钉的是「字段名册同一套」＋「契约一变本壳摘要必变」：前者由 `tauriMirror` ①-f 那族比源码名册，
+/// 后者由本档 cargo 臂与扩展壳审计臂④各钉一头。
+///
+/// 每行现算、⛔ 缓存（同扩展壳那颗"⛔ 用长度位做变更哨兵"的定案：任何哨兵都会在契约热更新那一刻骗过账本）。
+pub fn config_hash(root: &Path) -> String {
+    let contract = crate::gates::effective(root).contract;
+    format!("{:016x}", fnv1a64(crate::gates::canon_contract(&contract).as_bytes()))
+}
+
+/// 审计通道现状——与扩展壳 `apiAudit.ts::auditChannelState` **同一组字段名**（ready/pending/lost/lastError）。
+/// ⚠ `ready` 在两壳答的不是同一件事，读的人要分得开：扩展壳那颗＝「工程⛔ 开户（无 `.vv/`）＝整条通道静默」，
+/// 桌面⛔ 那档（首行账自己会把目录建出来），所以这里 false 只意味着「还没写过账，或建目录就没成」——
+/// 它必须配 `lost` 一起读才成句（单看 false 就喊"未开户"是把状态说成故障）。
+pub fn channel_state(root: &Path) -> Value {
+    let err = LAST_ERROR.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    json!({
+        "ready": root.join(".vv").join("audit").is_dir(),
+        "pending": 0,
+        "lost": LOST.load(Ordering::Relaxed),
+        "lastError": err,
+    })
+}
+
 /// 落一行账。写失败只 stderr 留痕——账本⛔ 能把主通道炸掉（扩展壳同款底线）。
 /// `subject`/`channel` 两颗随通道变（R163-B）：RPC/Doc 线＝desktop/ui，MCP 桥线＝agent/mcp——
 /// 与扩展壳 R154 定案同维（subject 永远是身份，channel 才是入口；两壳账本并读靠这两颗）。
+/// 三颗失败脸（建目录／开档／写行）各记一笔 `lost`（#117）：吞掉任何一颗＝"账上少了"被说成"没事"。
 pub fn log(root: &Path, tool: &str, verdict: &str, ms: u128, trace: &str, args: &Value, note: Option<&str>, subject: &str, channel: &str) {
     let (ts, day) = now_iso();
     let line = json!({
         "ts": ts, "traceId": trace, "tool": tool, "ref": tool,
         "subject": subject, "channel": channel, "verdict": verdict,
         "ms": ms as f64 / 1000.0, "argsDigest": digest_of(args),
-        "configHash": "", "note": note.unwrap_or(""),
+        "configHash": config_hash(root), "note": note.unwrap_or(""),
     });
     let dir = root.join(".vv").join("audit");
     if fs::create_dir_all(&dir).is_err() {
+        note_lost(&format!("账目录建不出来：{}", dir.display()));
         eprintln!("[vv-audit] 账目录建不出来，这行丢了: {line}");
         return;
     }
     let path = dir.join(format!("trace-{day}.jsonl"));
     match OpenOptions::new().create(true).append(true).open(&path) {
         Ok(mut f) => {
-            let _ = writeln!(f, "{line}");
+            if let Err(e) = writeln!(f, "{line}") {
+                note_lost(&format!("写不进 {}: {e}", path.display()));
+                eprintln!("[vv-audit] 这行写失败（{e}）: {line}");
+            }
         }
-        Err(e) => eprintln!("[vv-audit] 写不进 {}: {e}", path.display()),
+        Err(e) => {
+            note_lost(&format!("开不了 {}: {e}", path.display()));
+            eprintln!("[vv-audit] 写不进 {}: {e}", path.display());
+        }
     }
 }
 
@@ -127,6 +191,12 @@ mod tests {
         assert_eq!(line["subject"], "desktop");
         assert!(line["argsDigest"].as_str().unwrap().contains("path=str:3"));
         assert!(!line["argsDigest"].as_str().unwrap().contains("module"), "⛔ 原值进账");
+        // R200／#128：这颗⛔ 再⛔ 是空串——键在场那把尺已经查了它三批，恒空照过。
+        let hash = line["configHash"].as_str().unwrap();
+        assert!(hash.len() == 16 && hash.chars().all(|c| c.is_ascii_hexdigit()), "configHash 形状塌了: {hash}");
+        // 写完一行的根上，通道现状该报"目录在、零丢"（那颗 `ready` 的桌面口径见 channel_state 文件头）。
+        let st = channel_state(&root);
+        assert_eq!(st["ready"], json!(true), "账目录已建出来而通道还说不在场");
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -136,5 +206,78 @@ mod tests {
         let b = trace_id();
         assert!(a.len() == 8 && a.chars().all(|c| c.is_ascii_hexdigit()));
         assert_ne!(a, b);
+    }
+
+    /// #128 的正反两半：⛔ 恒空（上面那颗尺抓不到"非空但冻结"），且**工程把端点裁掉那一刻摘要必须换**。
+    /// 恒空的反面是恒等——那份 `.vv/api.json` 明明改了生效字段而账上每行还挂同一串＝把旧契约骗成当前契约
+    /// （扩展壳 PROJECT_DEEP_REVIEW §协议⑧ 那颗"sha1 长度哨兵恒 20⇒hash 永不更新"的同族）。
+    #[test]
+    fn config_hash_is_stable_and_follows_the_project_overlay() {
+        let root = std::env::temp_dir().join(format!("vv-ahash-{}", trace_id()));
+        fs::create_dir_all(root.join(".vv")).unwrap();
+        let base = config_hash(&root);
+        assert_eq!(base, config_hash(&root), "同一份契约两次算⛔ 稳＝摘要里掺了别的东西（时戳/计数…）");
+        fs::write(
+            root.join(".vv").join("api.json"),
+            r#"{"kind":"vv-api-overlay","tools":{"fs.writeTextFile":{"surfaces":["mcp"]}}}"#,
+        )
+        .unwrap();
+        let narrowed = config_hash(&root);
+        assert_ne!(base, narrowed, "工程把 fs.writeTextFile 从 ui/mcp 裁成只剩 mcp 而摘要照旧＝账本从此看不出契约换过");
+        // **已声明**的窄：⛔ 进闸判定的字段⛔ 动摘要——工程写 `description` 会被折档整条忽略（那颗不在可覆盖名册里），
+        // 写 `timeoutMs` 会进契约但⛔ 进摘要（扩展壳那颗 canon 也没它，且 #121 登记它全仓零消费点）。
+        // 这条不是偷懒：改一句注释就刷一屏新串，读账的人再也分不成组。
+        fs::write(
+            root.join(".vv").join("api.json"),
+            r#"{"kind":"vv-api-overlay","tools":{"fs.writeTextFile":{"surfaces":["mcp"],"timeoutMs":1234,"description":"多写一句"}}}"#,
+        )
+        .unwrap();
+        assert_eq!(narrowed, config_hash(&root), "⛔ 进判定的字段动了摘要＝按串分组这条读法作废");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// #117 两张造得出的脸：账目录建不出来、日档位置被占——每一次都是一行真没了。
+    /// ⚠ 三张脸挤在**同一颗** `#[test]` 里是刻意的：`LOST`/`LAST_ERROR` 是全进程共享的，
+    /// cargo 把不同 `#[test]` 开在不同线程上并行跑，拆成两颗就会互相顶掉那颗差值与那句柄
+    /// （同档里其余臂⛔ 触发丢账，所以这颗独占计数器）。第三张脸见下面那颗源码尺。
+    #[test]
+    fn lost_lines_are_counted_not_swallowed() {
+        let base = std::env::temp_dir().join(format!("vv-alost-{}", trace_id()));
+        fs::create_dir_all(&base).unwrap();
+
+        // 第一张脸：同名普通文件挡在根上，它底下的 `.vv/audit` 永远建不出来。
+        let blocker = base.join("blocked");
+        fs::write(&blocker, "x").unwrap();
+        let before = channel_state(&blocker)["lost"].as_u64().unwrap();
+        log(&blocker, "fs.readSource", "denied", 10, "cafe0000", &json!({}), Some("t"), "desktop", "ui");
+        let st = channel_state(&blocker);
+        assert_eq!(st["lost"].as_u64().unwrap() - before, 1, "写失败被吞掉＝R199·#117 那颗老病（桌面一侧整格缺席）");
+        assert_eq!(st["ready"], json!(false), "目录压根没建出来而通道报在场");
+        assert!(st["lastError"].as_str().unwrap().contains("账目录建不出来"), "只报颗数不说哪条路＝读者接着猜");
+
+        // 第二张脸：目录建得出来，但档名位置上站了一颗目录 ⇒ 开不了。
+        let day = now_iso().1;
+        let dir = base.join(".vv").join("audit");
+        fs::create_dir_all(&dir).unwrap();
+        fs::create_dir_all(dir.join(format!("trace-{day}.jsonl"))).unwrap();
+        let before = channel_state(&base)["lost"].as_u64().unwrap();
+        log(&base, "fs.readSource", "auto", 10, "cafe0001", &json!({}), None, "desktop", "ui");
+        assert_eq!(channel_state(&base)["lost"].as_u64().unwrap() - before, 1, "开档失败那颗数没进账");
+        assert!(channel_state(&base)["lastError"].as_str().unwrap().contains("开不了"));
+        assert_eq!(channel_state(&base)["pending"], json!(0), "桌面⛔ 缓冲：pending 必须是那颗「同形恒 0」而非漏填");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    /// #117 第三张脸：`writeln!` 失败（盘满／管道断）**在本机造不出正件**——⛔ 拿"造不出来"当没这回事。
+    /// 退一步钉源码形状：那条分支必须还在记账（台架拿它当变异位，删掉就红）。
+    /// ⚠ 截取的那一段只到**下一支臂的 `Err(e) =>` 为止**——整个 match 之后还有两处 `note_lost`，
+    /// 拿"文件里还有 note_lost"当证据＝那颗尺永远绿（名册 411"恒真断言"在源码尺上的形状）。
+    #[test]
+    fn the_write_failure_branch_still_counts() {
+        let src = include_str!("audit.rs");
+        let after = src.split("Ok(mut f) =>").nth(1).expect("log() 里那颗 Ok(mut f) 分支没了（写作路径被改写？先补这颗尺再改代码）");
+        let arm = after.split("Err(e) =>").next().unwrap();
+        assert!(arm.contains("if let Err(e) = writeln!(f, \"{line}\")"), "⛔ 又回到 `let _ = writeln!`＝写失败静默（#117 本体）");
+        assert!(arm.contains("note_lost"), "写行那支只 eprintln⛔ 记 lost");
     }
 }

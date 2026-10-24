@@ -28,7 +28,8 @@ import { parseVerilogInstances, parseVerilogModules, parseVerilogInstancesWithLi
 // R160 四-3：主仓解析器 namespace 引入（res.parseFile main 栏；正本在 shared/，与主仓编译校验同一颗主人）
 import * as mainParse from '../../shared/verilogParse';
 import { closureOf, scanDefs, lastJobInfo, getLastTextUri } from './compilePanel';
-import { apiOverrideSnapshot, canSurface, loadApiContract } from './apiSurface';
+import { apiOverrideSnapshot, loadApiContract } from './apiSurface';
+import { gateProbe } from '../../shared/apiProbe';   // R200／#146：闸前预演的判据主人（桌面桥 `sys.describeTool` 吃同一张成对夹具）
 import { t, tSchema } from './i18n';   // i18n：运行时错误串直译；注册表元数据存中文、渲染层 t(动态)（I18N_DESIGN §二）
 import { checkGrant, grantsSnapshot } from './apiGrants';
 import { auditChannelState, AUDIT_ROLL_REF } from './apiAudit';
@@ -40,6 +41,7 @@ import { hostState } from './hostState';
 
 let registered = false;
 
+const AUDIT_LIMIT_DEFAULT = 50;   // readAudit 缺省送几行（桌面 `mcpserver.rs` 的同名常数由 tauriMirror ①-e 钉相等）。
 const AUDIT_CAP = 200;   // readAudit 送进上下文那一档的行数上限（⛔ 整账倒给 agent）——
                          // 它⛔ 顺手管到"当日统计"：自检走 readAuditFile 读整档（旧版共用这颗帽 ⇒ `byVerdict`
                          // 只数最后 200 行而同一份回包的 `total` 是全量，两颗数永远对不上——R184 那颗证人逼出来的）。
@@ -70,14 +72,17 @@ async function readAuditDay(ctx: vscode.ExtensionContext, rawDate: unknown, rawL
     throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] date 实参不合日档形状：${input.slice(0, 40)}`, '',
       '只收 YYYY-MM-DD 或 8 位纯数字（审计一日一档）；列有哪些日档＝sys.selfCheck 的 audit 段');
   }
-  const limit = Math.min(Math.max(Number(rawLimit ?? 50), 1), AUDIT_CAP);
+  const limit = Math.min(Math.max(Number(rawLimit ?? AUDIT_LIMIT_DEFAULT), 1), AUDIT_CAP);
   const f = await readAuditFile(ctx, date);
   // R198·`file` 上回包＝两壳同名那颗交回**同一种形状**（桌面壳旧版是 `{lines,file}`、契约写 `{exists,date,total,lines}`，
   //  而外部 MCP client 吃的可是同一份 mcp-server.cjs＝"同名两义"的 API 版）。`total`＝整档行数：⛔ 把尾 N 行读成"这一天只有 N 笔"。
   return { exists: f.exists, date, total: f.all.length, lines: f.all.slice(-limit), file: `.vv/audit/trace-${date}.jsonl` };
 }
 
-/** 端点词表（与 toolRegistry.ToolSurface 同一份四值）。*/
+/** 端点词表——**工具能挂的那几条线**（与 `toolRegistry.ToolSurface` 同一份四值）。
+ *  ⚠ 这颗⛔ 等于 `shared/apiOverlay.ts::SURFACE_NAMES`（五颗，含 #140 加的 `doc`）：`doc` 那条文档通道⛔ 代表
+ *  任何一颗工具，拿它问"这颗能打吗"＝问错对象 ⇒ 按"线名不在册"回落并记 `surfaceFallback`。
+ *  桌面镜像＝`src-tauri/src/gates.rs::TOOL_SURFACE_NAMES`（同四颗），由 `tauriMirror` ①-m 钉两边字面串相等。 */
 const SURFACES: readonly string[] = ['ui', 'rpc', 'mcp', 'cli'];
 
 /** 预演问的是**哪条线**：诊断工具本身⛔ 挂在所有端点上（不然 agent 从 mcp 进来连"我能不能调用"都问不了），
@@ -100,28 +105,17 @@ function probeTool(id: string, probeArgs: Record<string, unknown>, caller: ToolC
   const c = loadApiContract();
   const def = getTool(id);
   const ct = c.tools[id];
-  const missingArgs = (def?.schema.required ?? []).filter((k) => probeArgs?.[k] === undefined);
-  const surfaceOpen = canSurface(id, caller.surface);
-  const granted = checkGrant(caller.subject, id);
-  // 闸②有两半（总闸 / 这颗的 surfaces），最坏情况下 agent 要听的正是"哪一半关的"：
-  // 前者＝产品一行开关（放开 agent 的杠杆），后者＝这颗工具本身没这条线。判据仍⛔ 重算 `surfaceOpen`，
-  // 这里只负责把**原因**说清（⛔ 让两处各判一次再对不上——canSurface 是唯一主人）。
-  const globalOpen = (loadApiContract().surfacesGlobal?.[caller.surface] ?? true) !== false;
-  const isOwnUi = caller.surface === 'ui' && caller.subject === 'ui' && caller.interactive === true;
-  const blockers = [
-    ...(!def ? ['未登记：registry ⛔ 这颗 id（闸①两半之一）'] : []),
-    ...(!ct ? ['契约缺账：vv-api.defaults.json ⛔ 这颗 id（闸①两半的另一半）'] : []),
-    ...(!surfaceOpen ? [`端点未开放：闸②按 surface=${caller.surface} 拒（${globalOpen ? `契约里这颗的 surfaces 没带 ${caller.surface}` : '契约总闸 surfacesGlobal 关着——这是放开这条线的产品开关，⛔ 改工程 api.json，它只许关'}）`] : []),
-    ...(!granted ? [`档案未授权：闸③按 subject=${caller.subject} 拒（改 .vv/api.grants.json）`] : []),
-    ...(missingArgs.length ? [`缺必填实参：${missingArgs.join(', ')}`] : []),
-  ];
-  return {
-    id, surface: caller.surface, subject: caller.subject,
-    surfaceOpen, surfaceGlobalOpen: globalOpen, surfaceInTool: !!ct?.surfaces.includes(caller.surface),
-    granted, needsApproval: !!ct?.requiresApproval && !isOwnUi,
-    requiresApproval: !!ct?.requiresApproval, missingArgs, blockers,
-    verdict: blockers.length ? 'blocked' : 'ready',
-  } as const;
+  // R200／#146：判断与句子都住 `shared/apiProbe.ts` 一份主人（桌面桥那颗同名出口吃**同一张**成对夹具
+  // `shared/apiProbeFixtures.json`）——两壳对同一个输入交出两种"为什么被拦"＝预演⛔ 能当证据。
+  // 这里只交**本壳的事实**（有没有实现体／必填表）与闸③的结论（主人＝apiGrants）；⛔ 在这里重算端点闸。
+  return gateProbe(c.surfacesGlobal, {
+    id,
+    caller,
+    shell: { registered: !!def, required: (def?.schema.required as string[] | undefined) ?? [] },
+    contractTool: ct ? { surfaces: ct.surfaces, requiresApproval: ct.requiresApproval } : null,
+    granted: checkGrant(caller.subject, id),
+    args: probeArgs,
+  });
 }
 
 /** 上账入口（activate 调一次；幂等）。 */
@@ -899,7 +893,7 @@ registerTool({
         asked: { surface: gates.surface, subject: gates.subject, askedSurface: tgt.askedSurface, surfaceFallback: tgt.surfaceFallback },
         caller: { subject: caller.subject, surface: caller.surface, interactive: caller.interactive },
         card: def ? { id: def.id, title: t(def.title), description: t(def.description), schema: tSchema(def.schema) } : null,   // i18n：元数据渲染层翻译
-        contract: ct ? { perm: ct.perm, sideEffects: ct.sideEffects, surfaces: ct.surfaces, ref: ct.ref, requiresApproval: !!ct.requiresApproval, since: ct.since ?? null, returns: ct.returns } : null,
+        contract: ct ? { perm: ct.perm, sideEffects: ct.sideEffects, surfaces: ct.surfaces, ref: ct.ref, requiresApproval: !!ct.requiresApproval, idempotent: ct.idempotent === true, since: ct.since ?? null, returns: ct.returns } : null,
         gates, recent,
         auditDate: day.date, auditExists: day.exists,
       };

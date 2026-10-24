@@ -81,6 +81,312 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(Number(rsCap![1]) * Number(rsCap![2]), 'Rust 写帽分家').toBe(tsCap);
   });
 
+  // ①-f（R200／#139）：起外部进程那颗**可执行文件的来路**。桌面壳⛔ "工作区信任"可借（扩展壳那道闸住的是它），
+  // 所以两壳一起把"线上传可执行文件"这条路关掉：表定死三颗，覆盖只走机器本地环境变量。
+  // 为什么只有静态对账抓得到：这颗的坏形状是"一边改了键名/一边还留着读 config.command"——跑得通、测得出绿，
+  // 只是某一发 RPC 能起任意进程，而那种事⛔ 会在任何一次功能测试里现形。
+  it('agent 可执行文件的来路两壳同形：固定表 + env，⛔ 从线上来（R200／#139）', () => {
+    // 两颗**外部 CLI** 的覆盖键必须逐字同名（换 aider/claude 的安装路径是同一句话，两壳各说一套＝用户按文档设了没生效）。
+    for (const k of ['VV_AIDER_BIN', 'VV_CLAUDE_BIN']) {
+      expect(tsAgent, `扩展壳⛔ 认得 ${k}＝两壳键名分家`).toContain(k);
+      expect(rsAgent, `桌面壳⛔ 认得 ${k}＝两壳键名分家`).toContain(k);
+    }
+    // ⚠ 一颗**有意的不对称**（登记在此而⛔ 抹平）：外部 CLI 两颗两壳同键名，mock 那颗运行时不同——
+    // 扩展壳跑自家脚本用宿主自身 `process.execPath`（它本来就是 node），桌面壳⛔ 等价物，只能退 `VV_NODE`／PATH 里的 node。
+    // 各钉调用点（⛔ 写"另一边不该出现 VV_NODE"那种话——扩展壳的 MCP 子进程确实按 VV_NODE 起 node，那句是假的）。
+    expect(tsAgent, '扩展壳的 mock 不走宿主自身运行时＝那句登记失效').toContain('cmd = process.execPath;');
+    expect(rsAgent, '桌面壳的 mock 表里少了 ("VV_NODE", "node")＝打包壳 PATH 不可赌那句没人管了').toContain('("VV_NODE", "node")');
+    // 钉调用点（⛔ 只比表：表在而调用点折回线上实参＝闸没了，正是本批之前的那副脸）
+    expect(rsAgent, '桌面又出现 `cfg.command`＝线上来的一颗可执行文件又活了').not.toMatch(/cfg\.command/);
+    expect(tsAgent, '扩展又出现 `config.command ||`＝线上来的一颗可执行文件又活了').not.toMatch(/config\.command\s*\|\|/);
+    expect(dispatch, '扩展 dispatch ⛔ 再拒这颗（拒单才说得出替代路，⛔ 静默忽略）').toContain('if (cfgIn.command !== undefined)');
+  });
+  // ①-e（R200／#138 的第三对）：`readAudit` 那两颗帽。两颗数一直对齐，而⛔ 一颗尺——
+  // 本项为这族记过的脸就是"改一边另一边不会红"（`mcpserver.rs` 文件头那句"帽 500 与契约/扩展壳的 200 分家"
+  // 是上一次真分家的读数）。⇒ 现在两边都收成**有名字的常数**，本闸只问等式与"⛔ 再折回字面量串"。
+  it('readAudit 的帽与缺省两壳同数（改一边要当场红，R200／#138）', () => {
+    const domain = read('extension/src/toolsDomain.ts');
+    const bridge = read('src-tauri/src/mcpserver.rs');
+    const tsCap = Number(/const AUDIT_CAP = (\d+);/.exec(domain)?.[1] ?? NaN);
+    const tsDefault = Number(/const AUDIT_LIMIT_DEFAULT = (\d+);/.exec(domain)?.[1] ?? NaN);
+    const rsCap = Number(/const AUDIT_LIMIT_CAP: u64 = (\d+);/.exec(bridge)?.[1] ?? NaN);
+    const rsDefault = Number(/const AUDIT_LIMIT_DEFAULT: u64 = (\d+);/.exec(bridge)?.[1] ?? NaN);
+    // 先证"抽到了"（⛔ 拿抽不到当绿）：NaN 与 0 都过不了这一档。
+    expect(tsCap, '扩展壳 AUDIT_CAP 抽不到＝这颗尺瞎了').toBeGreaterThan(0);
+    expect(tsDefault, '扩展壳 AUDIT_LIMIT_DEFAULT 抽不到＝同上').toBeGreaterThan(0);
+    expect(rsCap, '桌面 AUDIT_LIMIT_CAP 抽不到＝那颗帽又回字面量串了').toBeGreaterThan(0);
+    expect(rsDefault, '桌面 AUDIT_LIMIT_DEFAULT 抽不到＝同上').toBeGreaterThan(0);
+    expect(rsCap, `readAudit 帽两壳分家：Rust=${rsCap} TS=${tsCap}`).toBe(tsCap);
+    expect(rsDefault, `readAudit 缺省两壳分家：Rust=${rsDefault} TS=${tsDefault}`).toBe(tsDefault);
+    // 钉调用点整行字面量（⛔ 只比常数表：表对了而调用点折回字面量＝先例 #137 那副脸）。
+    expect(bridge, 'Rust 的 clamp 又吃字面量＝常数成死码').toContain('clamp(1, AUDIT_LIMIT_CAP)');
+    expect(domain, 'TS 的缺省又吃字面量＝常数成死码').toContain('rawLimit ?? AUDIT_LIMIT_DEFAULT');
+  });
+
+  // ①-g（R200／#128）：账上那颗 `configHash` 的两壳**字段名册**。它三批以来在桌面是写死的空串，
+  // 而唯一查它的尺只问"键在不在场"（恒空照过＝名册 411/483 那族"恒绿断言"落在账本字段上的形状）。
+  // 本闸问三件：① 桌面⛔ 再交空串；② 两壳折的是**同一组字段**（⛔ 同一算法：sha256 vs FNV-1a 是已声明分歧，
+  // 拿两壳的串相等当判据会一直绿而一次也没证过事）；③ 两壳各自都还在"每调重算"（缓存/长度哨兵＝契约热更新时骗账本）。
+  it('账本 configHash 的字段名册两壳同套、桌面⛔ 恒空（R200／#128）', () => {
+    const tsAudit = read('extension/src/apiAudit.ts');
+    const rsAudit = read('src-tauri/src/audit.rs');
+    const rsGates = read('src-tauri/src/gates.rs');
+    // 只取函数**体内**：两颗文件头都写着对方的名字（整档 contains＝注释也算，同一族第四次）。
+    const body = (src: string, startRe: RegExp, label: string): string => {
+      const i = src.search(startRe);
+      expect(i, `${label} 找不到了（那一头换了写法，本闸的抽取要跟着改）`).toBeGreaterThanOrEqual(0);
+      const rest = src.slice(i);
+      const end = rest.indexOf('\n}');
+      expect(end, `${label} 的函数体收不出来（缩进/结尾形状变了）`).toBeGreaterThan(0);
+      return rest.slice(0, end);
+    };
+    const tsBody = body(tsAudit, /function configHash\(\)/, '扩展壳 configHash()');
+    const rsBody = body(rsGates, /pub fn canon_contract/, '桌面 canon_contract()');
+    for (const f of ['apiVersion', 'surfacesGlobal', 'surfaces', 'perm', 'sideEffects', 'requiresApproval']) {
+      expect(tsBody, `扩展壳那颗 canon ⛔ 折 ${f}＝名册换了，本闸与桌面一头要跟着改`).toContain(f);
+      expect(rsBody, `桌面那颗 canon ⛔ 折 ${f}＝两壳字段名册分家（同一份契约在两壳留下不同的"身份"）`).toContain(f);
+    }
+    expect(rsBody, '桌面 canon 里⛔ 有工具 id 排序＝同一份契约两种顺序两种摘要').toContain('.sort()');
+    // ① 桌面⛔ 恒空：整行字面量钉（`"configHash": ""` 是这颗缺陷的原形状）。
+    expect(rsAudit, '桌面又写死 `"configHash": ""`＝那颗数再次只在名册里在场').not.toContain('"configHash": ""');
+    expect(rsAudit, '桌面 log() ⛔ 把摘要接进账行').toContain('"configHash": config_hash(root)');
+    // ③ 两壳都⛔ 缓存：一条"每调重算"的定案被缓存实现悄悄换掉＝功能测试全绿而账本冻结（§协议⑧ 那颗 sha1 哨兵的同族）。
+    expect(tsAudit, '扩展壳改成缓存 hash 了？那颗定案是"每调重算"').toContain('crypto.createHash');
+    expect(rsAudit, '桌面 config_hash() ⛔ 现读契约（gates::effective）＝又回到冻结串').toContain('crate::gates::effective(root)');
+  });
+
+  // ①-h（R200／#117）：丢账那条链**每一环**都要在场——桌面三颗失败脸（建目录／开档／写行）以前只往 stderr 说话，
+  // 而发版形态下 stderr ⛔ 读者。链上任何一环缺席，那颗数就变成"写了但没人读"（#148 那族在新出口上的形状）。
+  // 环：计数(audit.rs) → 出口(status_json) → 桥类型(desktop.ts) → 上屏(statusDock.ts＋i18n) → 契约 returns → 扩展壳同名臂。
+  it('审计现状四颗字段从计数到屏幕一条链不断（R200／#117，两壳同键名）', () => {
+    const rsAudit = read('src-tauri/src/audit.rs');
+    const tsAudit = read('extension/src/apiAudit.ts');
+    const dock = read('src/lib/host/statusDock.ts');
+    const shell = read('src/lib/host/desktop.ts');
+    const en = read('src/i18n/en.ts');
+    const contract = JSON.parse(read('extension/api/vv-api.defaults.json')) as { tools: Record<string, { returns?: string }> };
+    for (const k of ['ready', 'pending', 'lost', 'lastError']) {
+      expect(tsAudit, `扩展壳 auditChannelState ⛔ 认得 ${k}＝正本换了本闸要跟着改`).toContain(k);
+      expect(rsAudit, `桌面 channel_state ⛔ 交 ${k}＝两壳现状四颗分家`).toContain(`"${k}"`);
+      expect(shell, `桥类型 ⛔ 带 ${k}＝前端读不到（#142 那族"数据住宿主里而画布没取"）`).toContain(k);
+    }
+    // 出口那颗：status_json 交的是整段现状（四颗键名住 audit.rs，⛔ 在这里逐颗重问一遍＝同尺两遍）。
+    expect(proto, '桌面 status_json ⛔ 转出现状＝计数有而出口没').toContain('crate::audit::channel_state(root)');
+    // 三颗失败脸都要记账（少一颗＝那一族丢账照旧静默）。按**支切**再各自问那颗 `note_lost`：
+    // ⛔ 写成正文里隔 160 字符的邻近匹配（那要靠"下一支离得够远"才咬得住，改动一行距离就变成假绿——
+    // 名册 411/412 那族"钉了个在场的名字"的尺，本批台架 M97–M99 三臂各摘一支来验它）。
+    const slice = (src: string, from: string, to: string, label: string): string => {
+      const a = src.indexOf(from);
+      const b = src.indexOf(to, a + from.length);
+      expect(a >= 0 && b > a, `${label} 切不出来（那一支的写法变了，本闸的锚点要跟着改）`).toBe(true);
+      return src.slice(a, b);
+    };
+    for (const [label, from, to] of [
+      ['建目录', 'if fs::create_dir_all(&dir).is_err()', 'let path = dir.join'],
+      ['写行', 'Ok(mut f) =>', 'Err(e) => {'],
+      ['开档', 'Err(e) => {', '}\n}\n'],
+    ] as const) {
+      expect(slice(rsAudit, from, to, `桌面${label}那支`), `桌面${label}失败那支⛔ 记账＝那张脸照旧只往 stderr 说`).toContain('note_lost');
+    }
+    // 上屏那一环⛔ 可以⛔ 到（角标是这颗的唯一人类读者；只到 status＝又一颗"写了没人读"）。
+    // ⚠ 钉的是**触发条件**整颗（`au && au.lost > 0`）而⛔ 是"体内出现过那颗字段"——
+    // 把守卫改成 `if (false)` 时后者照旧在场，那是一颗只在名字上存在的尺（名册 411/412 那族）。
+    expect(dock, '角标⛔ 吃审计现状＝丢账只在 status 里躺着').toMatch(/au && au\.lost > 0/);
+    expect(dock, '角标那句中文没走 t()（#143 那族：硬中文⛔ 被 i18n 差闸管，切语言也不翻）').toContain("t('审计丢账 {n} 行'");
+    expect(en, 'i18n 表里没那颗键＝英文界面拿到中文串').toContain("'审计丢账 {n} 行'");
+    // 契约那颗 returns 也要带上这一段（agent 按契约读回包，⛔ 契约说六颗而实回七颗）。
+    expect(contract.tools['host.status']?.returns ?? '', '契约 host.status 的 returns ⛔ 带 audit＝说明书比实现旧一轮').toContain('audit:{ready:boolean,pending:number,lost:number,lastError:string|null}');
+    expect(dispatch, '扩展壳 status ⛔ 交那颗现状（两壳同名臂⛔ 同键集＝§4 老纪律）').toContain('audit: await auditChannelState(context)');
+    // ⚠ 一颗**有意的不对称**各钉一头（⛔ 抹平，也⛔ 让它悄悄长大）：桌面一枪一行直写、⛔ 缓冲⇒`pending` 恒 0。
+    expect(rsAudit, "桌面的 pending 不再是那颗恒 0＝要么真加了缓冲（那要改这颗尺），要么漏填").toMatch(/"pending": 0,/);
+  });
+
+  // ①-i（R200／#150＋#151）：**agent 读到的目录**这一族的两条口径。
+  // #151＝目录那颗 `surfaces` 必须来自生效契约（旧版硬写 `["mcp"]`＝工程关掉 mcp 面后目录照报可用，
+  //        调用才被闸②拒；扩展壳一直交的是契约原值⇒同一颗工具名两壳回答不同的话）。
+  // #150＝面向 agent 的字符串⛔ 抄第二遍颗数／写面下落（`mcp/mcp-server.cjs:85` 把卡片 description
+  //        原样拼进 MCP `tools/list`，`sys.listTools` 的 message/hint 也直接送到 agent 的决策里）。
+  it('目录里的 surfaces 两壳都取自生效契约、颗数只由回包现报（R200／#150＋#151）', () => {
+    const rs = read('src-tauri/src/mcpserver.rs');
+    const domain = read('extension/src/toolsDomain.ts');
+    const shim = read('mcp/mcp-server.cjs');
+    // 成对判：两壳发布的那颗 surfaces 都来自契约（扩展壳 `ct?.surfaces`／桌面从 effective contract 取）。
+    expect(domain, '扩展壳 listTools ⛔ 交契约的 surfaces＝正本换了本闸要跟着改').toContain('surfaces: ct?.surfaces');
+    expect(rs, '桌面 listTools ⛔ 从生效契约取 surfaces').toContain('c.get("surfaces")');
+    expect(rs, '桌面又回到硬写 `["mcp"]`＝#151 那颗缺陷本体回来了').not.toContain('"surfaces": ["mcp"]');
+    // 桌面目录的输入＝折过工程档的那颗源（与闸同一份，⛔ 另起一本账）。
+    expect(rs, 'tools_list_json ⛔ 收生效契约当输入').toMatch(/fn tools_list_json\(contract: &Value\)/);
+    expect(rs, '调用点⛔ 把生效契约喂进去（表对了而调用点喂默认账＝还是两份源）').toContain('tools_list_json(&contract)');
+    // #150：那颗卡片描述与 NOT_REGISTERED 的两句话⛔ 再有颗数／统一化的写面陈述；正件＝指向现报那颗。
+    const card = (rs.split('id: "sys.listTools"')[1] ?? '').split('required: &[]')[0];
+    expect(card.length, 'sys.listTools 那张卡片切不出来＝本闸瞎了').toBeGreaterThan(40);
+    expect(card, '目录卡片的 description 又把颗数抄了一遍').not.toMatch(/0 颗|只读三颗/);
+    expect(card, 'description 得指回那颗现读的 `total`（正件：禁项⛔ 是把话做哑）').toContain('total');
+    // ⚠ 切的那一段必须**有尾锚**：`hint` 那支往后到 `}).to_string()` 为止——整档扫会吃到本档测试自己写的
+    // 那句禁项字面量（名册 483/790 那族：尺的正文被尺自己数进去）。
+    const nregHint = (rs.split('API_NOT_REGISTERED]')[1] ?? '').split('}).to_string()')[0];
+    expect(nregHint, 'NOT_REGISTERED 那两句切不出来＝那一支改了写法').toContain('hint');
+    expect(nregHint, 'hint 又把"写面真过浮卡"说成统一事实（8 颗里只 2 颗 requiresApproval）').not.toContain('真过浮卡');
+    expect(nregHint, 'hint 要说清放行归哪颗档（正件）').toContain('requiresApproval');
+    // 传播链在场的一句实据：那颗 description 是**逐字**送进 MCP tools/list 的（这条边不在，#150 就只是注释难看）。
+    expect(shim, 'shim 不再原样转述 description＝这条"发给 agent"的边变了，#150 的射程要跟着重数').toContain('description: `${t.description');
+  });
+
+  // ①-j（R200／#115）：屏幕上那句"谁在答"。缺陷不是崩而是**说假话**：面板抬头恒定"AI 助手"、每行前缀逐字 `AI:`，
+  // 而 `AgentHost.configure` 在 `src/**` 零调用点＝两壳只能跑 mock 罐头。这一族要三件事同时在场：
+  // 名册一份（shared JSON）·两壳读数同键（backend/model/apiKeyPresent/rows）·面板吃读数而⛔ 吃字面量。
+  it('agent 后端读数：名册一份主人、两壳同键、面板那句念的是真值（R200／#115）', () => {
+    const rsAgent = read('src-tauri/src/agent.rs');
+    const tsAgent = read('extension/src/agentRuntime.ts');
+    const panel = read('src/canvas/ChatPanel.tsx');
+    const contract = JSON.parse(read('extension/api/vv-api.defaults.json')) as { tools: Record<string, { returns?: string }> };
+    // ① 名册唯一真源：两壳都读那份 JSON（⛔ 各自再列一份后端名——#139 那张可执行表已经吃过一次"两壳两张表"）
+    expect(rsAgent, '桌面不再读 shared 那份名册＝两壳的后端清单又各自漂').toContain('include_str!("../../shared/agentBackends.json")');
+    expect(tsAgent, '扩展壳不再读 shared 那份名册＝同上').toContain("from '../../shared/agentBackends'");
+    // ② 两壳 status 都交 `agent`，且四颗键同名（⛔ 一壳多一壳少＝§4 老纪律）
+    expect(proto, '桌面 status_json ⛔ 转 agent 段').toContain('"agent": crate::agent::readout(root)');
+    expect(dispatch, '扩展壳 status ⛔ 交 agent 段').toContain('agent: agentReadout()');
+    for (const k of ['backend', 'model', 'apiKeyPresent', 'rows']) {
+      expect(rsAgent, `桌面 readout ⛔ 交 ${k}＝两壳读数分家`).toContain(`"${k}"`);
+      expect(tsAgent, `扩展壳 agentReadout ⛔ 交 ${k}＝两壳读数分家`).toContain(k);
+    }
+    expect(contract.tools['host.status']?.returns ?? '', '契约 host.status 的 returns ⛔ 带 agent 段＝说明书比实现旧一轮')
+      .toContain('agent:{backend:string,model:string|null,apiKeyPresent:boolean,rows:');
+    // ③ 面板念真值：那颗禁项＝字面量 "AI:"（原缺陷的脸），正件＝用 `speaker` 且切换真的走 configure
+    expect(panel, '面板又回到逐字写 "AI:"＝屏幕上那句话⛔ 有真值').not.toContain("'AI:'");
+    expect(panel, '抬头/行前缀没吃那颗读数＝这颗入口白装（写了没人读，#148 那族）').toContain('{speaker}');
+    expect(panel, '面板的"换后端"没真走宿主 configure＝一颗假按钮').toContain('configure(');
+    expect(panel, '面板没读 status.agent＝名册与可用性上不了屏').toContain('bridgeStatus()');
+    expect(read('src/canvas/CanvasApp.tsx'), '那颗入口按钮的提示语还写着"AI 助手"（同一句假话的入口位）').not.toContain("t('AI 助手')");
+    // ⑤ 那入口的**活闸锚点**成对钉死（R200 束11 的教训）：束10 把 `title` 改名，而 `r164` 的 boot marker 还按
+    // `button[title="AI 助手"]` 认元素 ⇒ 整条臂炸在 30 s 超时上、后面八格⛔ 跑到，而 vitest 45/45・cargo 72/0 全绿
+    // ＝⛔ 一把尺知道那颗选择器存在。成对钉＝产品那颗锚与仪器那串选择器少任何一颗都要红。
+    const gate164 = read('tests/r164-desktop-compile-gate.cjs');
+    expect(read('src/canvas/CanvasApp.tsx'), '入口那颗⛔ 带 data-testid＝活闸只能按上屏文案认元素（#153 那一族）').toContain('data-testid="agent-entry"');
+    expect(gate164, 'r164 的入口 marker 不再钉那颗 data-testid＝它又去吃上屏文案了（改名就炸整档）').toContain(`marker: 'button[data-testid="agent-entry"]'`);
+    // ④ 密钥⛔ 外流：读数只交"填了没有"
+    expect(rsAgent, '桌面把 apiKey 原值交进了 status（⛔ 上屏⛔ 进账同一条底线）').not.toMatch(/"apiKey":\s/);
+    expect(tsAgent, '扩展壳把 apiKey 原值交进了 status').not.toMatch(/apiKey:\s*current\.config\.apiKey/);
+  });
+
+  // ①-k（R200／#115 后半）：那颗 `verilogViz.agent.backend` 是不是**真有消费者**——#121／#136 那一族的形状是
+  // "在册、可写、两份文档都说了它，而运行期零消费点"。这颗尺要同时咬住四件事：
+  // 名单三处同文（名册／折叠表／设置说明书）·两壳各自的应用点在场·两壳读的是同一颗折叠出口·扩展那颗命令与 package.json 成对。
+  it('agent.backend：名单三处同文，且两壳都有人真读它（R200／#115 后半）', () => {
+    const roster = (JSON.parse(read('shared/agentBackends.json')) as { backends: { id: string }[] }).backends.map((b) => b.id).sort();
+    const spec = VV_SPECS.find((s) => s.key === 'agent.backend');
+    expect(spec, '折叠表里那颗 agent.backend 不见了＝设置与 status 从此分家').toBeTruthy();
+    expect([...(spec?.enumOf ?? [])].sort(), '折叠表的名单与名册分岔（一边加了后端另一边没加）').toEqual(roster);
+    const pkg = JSON.parse(read('extension/package.json')) as any;
+    const declared = pkg.contributes.configuration.properties['verilogViz.agent.backend'];
+    expect(declared, '说明书里没有那颗键＝折叠表点了个用户改不到的东西').toBeTruthy();
+    expect([...declared.enum].sort(), '设置说明书的 enum 与名册分岔').toEqual(roster);
+    expect(declared.default, '默认值与名册里那颗 mock 不同＝首启说的是两套话').toBe('mock');
+    // 桌面：Rust 那张表与四域名单都认这颗；且它读的是那颗**已在场**的折叠出口（⛔ 为这一个键另写一份 JSON 读法＝#116 老家）
+    const rsProto = read('src-tauri/src/protocol.rs');
+    expect(rsProto, 'Rust 折叠表里没有 agent.backend＝两壳各折各的').toContain('key: "agent.backend"');
+    expect(rsProto, 'Rust 的域名单⛔ 带 agent＝拼错的 agent.xxx 不再点名（桌面与扩展两种真值）').toContain('["compile", "sandbox", "bindings", "agent"]');
+    expect(rsProto, 'get_config 又变回私有＝agent 那头只能另写一份读法').toContain('pub(crate) fn get_config');
+    // R200／#154：缺陷本体住在**调用方**（旧版先 `v.get("verilogViz")` 剥一层 ⇒ 平名与真嵌套两族整族读不到）。
+    // 只在主人里放宽⛔ 够——两壳的调用点也得交同一层，所以这一条钉的是"⛔ 再各自剥"。
+    expect(rsProto, 'get_config 又先剥一层 `verilogViz`＝真 VS Code 写的平名与人手写的真嵌套在桌面读不到，而扩展壳照生效').not.toContain('v.get("verilogViz").cloned()');
+    expect(rsProto, '桌面⛔ 把整份 JSON 交给折叠主人＝形状取舍又回到调用方各写一套').toContain('fold_vv_settings(&vv)');
+    expect(read('shared/hostConfig.ts'), '主人只查两种形状＝#154 那一族回来（子对象点分／真嵌套其中一种没认）').toContain('sub[s.key]');
+    const rsAgent = read('src-tauri/src/agent.rs');
+    expect(rsAgent, '桌面⛔ 复用那颗折叠出口＝两处各读一份 settings.json（#147 那套容忍式读法只许有一份）').toContain('crate::protocol::get_config(root)');
+    expect(rsAgent, '桌面上那颗"工程档点名的后端"没了＝面板与进程都只认 mock').toContain('fn effective_with');
+    // 成对钉最要紧的一环：**面板念的那颗**与**真起进程的那颗**问的是同一个出口（⛔ 一处问 CURRENT、一处问档）
+    expect(rsAgent, 'status 那句⛔ 走 effective＝屏幕上说一套、spawn 干一套').toContain('readout_of(Some(&effective(root)))');
+    expect(rsAgent, 'run() ⛔ 走 effective＝那颗键写在设置里而起的还是 mock').toContain('let cfg = effective(&cwd);');
+    // 扩展壳：启动一次＋配置变化一次（⛔ 只有一处＝改了设置要重启，他那条规矩）；命令与 package.json 成对
+    const ext = read('extension/src/extension.ts');
+    const hits = ext.split('applyBackendFromSettings(').length - 1;
+    expect(hits, `扩展壳的应用点只有 ${hits} 处（启动＋配置变化各一处，少一处＝改设置要重启或压根不生效）`).toBeGreaterThanOrEqual(2);
+    expect(ext, '那颗"挑后端"的命令没挂处理函数＝说明书里点了颗按不动的按钮').toContain(`registerCommand('verilogViz.agent.pickBackend'`);
+    expect(JSON.stringify(pkg.contributes.commands), '命令在册但⛔ 注册（或反之）＝两颗不同文的入口名单').toContain('verilogViz.agent.pickBackend');
+    const rt = read('extension/src/agentRuntime.ts');
+    expect(rt, '扩展那颗应用函数⛔ 认名册＝它自己发明第四种资格判断').toContain('backendRow(id)');
+  });
+
+  // ①-l（R200／#120 前半）：那张"看得见设置"的脸。这里钉的是三件**各自都会悄悄坏**的事：
+  //  a) 面板列的键集⊏ 折叠表的键集——新增一颗设置而屏幕上永远看不见那颗＝#120 的本体换个位置回来；
+  //  b) 入口只挂在一块画布上——桌面有两块画布页（`index.html` 编译／`doc.html` 文档），另一页⛔ 脸＝够不着；
+  //  c) 活闸的选择器与产品那颗 `data-testid` 分家——束11／#153 那次改文案炸掉整档 30 s 超时，形状一样。
+  it('设置面板：键集与折叠表同册、两块画布都挂、活闸钉的是同一颗 testid（R200／#120 前半）', () => {
+    const panel = read('src/canvas/SettingsPanel.tsx');
+    const dock = read('src/canvas/SettingsDock.tsx');
+    const shown = [...panel.matchAll(/\['([a-zA-Z]+\.[a-zA-Z]+)',\s*cfg\./g)].map((m) => m[1]).sort();
+    expect(shown.length, `面板那行 rows 只抽出 ${shown.length} 颗＝抽取形状坏了，这把尺自己聋了`).toBeGreaterThanOrEqual(VV_SPECS.length);
+    expect(shown, '面板列的键与折叠表键集分岔（折叠表加一颗而面板不念＝那颗又是"改了看不出来"）').toEqual(VV_SPECS.map((s) => s.key).sort());
+    expect(panel, '面板⛔ 问出处那颗出口＝界面自己拼一份默认值冒充用户的配置（#116 的假权威）').toContain('bridgeConfigProvenance()');
+    expect(panel, '面板⛔ 问姿态＝后端／审计／收窄三段没得念（#141「有话而上不了屏」的配置版）').toContain('bridgeStatus()');
+    expect(panel, '没认的键⛔ 再说为什么没认＝只点名不解释（#172 那一族：帽咬了而那句不上屏）').toContain('WHY[i.why]');
+    expect(dock, '入口⛔ 带 data-testid＝活闸只能按上屏文案找人（束11 那次整档静默不跑）').toContain('data-testid="settings-entry"');
+    const pages: Array<[string, string]> = [['编译画布', read('src/canvas/CanvasApp.tsx')], ['文档画布', read('src/doc/DocApp.tsx')]];
+    for (const [who, src] of pages) {
+      const hits = src.split('<SettingsDock').length - 1;
+      expect(hits, `${who}上那颗设置入口挂了 ${hits} 处（0＝那一页⛔ 脸；2＝同一页两颗⚙）`).toBe(1);
+    }
+    for (const [who, src] of pages) {
+      expect(src, `${who}自己内联了一份面板＝第二份实现（本项目登记最多那一族）`).not.toContain('<SettingsPanel');
+    }
+    const gate = read('tests/r195-status-dock-gate.cjs');
+    expect(gate, '活闸⛔ 点这颗入口＝[11][12][13] 三档下落全没跑而退出码照旧 0（钉的是那句 click 的字面串，⛔"文件里 somewhere 有这颗串"——漂一处抓不到）').toContain(`p.click('button[data-testid="settings-entry"]')`);
+  });
+
+  // ①-m（R200／#146）：闸前预演那颗判据**只许有一份**。缺陷形状不是"桌面没这颗"（那由 `desctool` 那格 cargo
+  // 行为测试管），而是"两壳各手写一遍 blockers 的句子与判断"——同一颗工具被问两次交出两种"为什么被拦"，
+  // 而预演正是 agent 下枪前唯一的证据。⇒ 三处一起钉：主人在场・扩展壳**只**交本壳事实・桌面镜像吃**同一张**夹具。
+  it('闸前预演：判据住一份主人，两壳各自只交「本壳事实」，桌面那颗 describeTool 真挂在桥的注册表上（R200／#146 D1）', () => {
+    const owner = read('shared/apiProbe.ts');
+    const tsdom = read('extension/src/toolsDomain.ts');
+    const rsGates = read('src-tauri/src/gates.rs');
+    const bridge = read('src-tauri/src/mcpserver.rs');
+    expect(owner, '主人里总闸那半颗⛔ 与 fold 同源（两壳判据分岔的起点就在这颗谓词）').toContain('surfacesGlobal?.[surface]');
+    expect(tsdom, '扩展壳回到自己手写判据＝两壳两种"为什么被拦"（#146 的根回来）').toContain('gateProbe(c.surfacesGlobal, {');
+    expect(tsdom, '扩展壳⛔ 再自己拼那五句句子（主人一份才配叫"预演"）').not.toContain('契约总闸 surfacesGlobal 关着');
+    expect(rsGates, '桌面⛔ 有镜像判据（预演⛔ 是主形态上 agent 能问的东西）').toContain('pub fn probe(');
+    expect(rsGates, '桌面镜像吃同一张成对夹具——两壳各跑各的案＝对账⛔ 成立').toContain('apiProbeFixtures.json');
+    expect(rsGates, '桌面镜像的句子漂一个词，夹具那一案要当场抓（⛔ 靠注释说"我们同文"）').toContain('端点未开放：闸②按 surface=');
+    expect(bridge, '桌面桥的注册表没挂这颗＝agent 还是只能真打一枪才知道被哪道闸拦').toContain('id: "sys.describeTool"');
+    expect(bridge, '分发臂缺那颗＝注册表与 match 分家（目录说有、打来⛔ 认得）').toContain('"sys.describeTool" => describe_tool(root, &args)');
+    expect(bridge, '桥那颗深档⛔ 自己算闸，只交本壳事实（判断住 gates::probe）').toContain('crate::gates::probe(');
+    // 预演的**线名词表**两颗都要在场、同四颗：#140 把 `doc` 加进端点表，而 `doc` ⛔ 是工具线（⑤-补39 口径①），
+    // 所以"按哪条线判"吃的是一张**比端点表少一颗**的表——两壳这张表漂一颗＝对同一个 surface 实参交两种答案。
+    expect(tsdom, '扩展壳的工具线词表漂了（四颗是它的形状）').toContain("const SURFACES: readonly string[] = ['ui', 'rpc', 'mcp', 'cli'];");
+    expect(rsGates, '桌面缺同一张工具线词表＝预演只能硬写自己那条线（吞实参就回来了）').toContain('pub const TOOL_SURFACE_NAMES: [&str; 4] = ["ui", "rpc", "mcp", "cli"];');
+    expect(bridge, '桌面预演⛔ 吃 surface 实参＝吞实参还回一份看着对的答案（#105／R178 那一族）').toContain('crate::gates::TOOL_SURFACE_NAMES.contains');
+    expect(bridge, '回包那句 asked 必须是**算出来的**四颗，⛔ 是四颗字面量').toContain('"asked": { "surface": surface, "subject": subject, "askedSurface": asked_surface, "surfaceFallback": surface_fallback }');
+    // 说明书⛔ 抄第二遍颗数：那颗数由注册表现读（R198 那颗纪律；R200/#150 抓的就是"话里手抄的颗数"）
+    const contract = JSON.parse(read('extension/api/vv-api.defaults.json')) as any;
+    expect(bridge, '桌面那颗的 returns 与契约不同文＝第四份说明书（#124 那一族）').toContain(contract.tools['sys.describeTool'].returns);
+  });
+
+  // ①-n（R200／#157）：#142 的第二半＝"记住上次工程＋屏幕上说得出是哪颗目录"。
+  // 这一颗的判据**不在两壳同形**那一维（两壳各报自己的真值），在**这句话有没有主人**：
+  // 路径与下落由宿主算（`status` 回包两键），界面只念；启动根的判断收成 `resolve_startup_root` 一颗纯函数。
+  it('工程目录那两键＝宿主算·界面念，且启动根那颗纯函数真的被 setup 用上了（R200／#157）', () => {
+    const boot = read('src-tauri/src/main.rs');
+    const proto = read('src-tauri/src/protocol.rs');
+    const tsdisp = read('extension/src/dispatch.ts');
+    const home = read('src/app/Home.tsx');
+    const api = JSON.parse(read('extension/api/vv-api.defaults.json')) as any;
+    expect(boot, '启动根没收成一颗纯函数＝三档下落散在 setup 里，cargo 侧⛔ 驱动不到').toContain('pub fn resolve_startup_root(');
+    expect(boot, 'setup ⛔ 用那颗纯函数（写了函数没用＝假守卫）').toContain('let (root, source) = resolve_startup_root(');
+    // 那颗纯函数里最要紧的一条规矩**钉整行**：显式给的 cwd 永远优先（⛔ 让"上次工程"顶掉换窗/`pnpm app` 那颗）。
+    // 语义级证据在 cargo `double_click_reopens_the_last_picked_project`（③ 那一发）；这颗字面锚是给台架 M142 的针落点。
+    expect(boot, '「显式 cwd 优先」那行漂了＝换窗口会串根（cargo 那格也会红，两颗各管一头）').toContain('if cwd != exe_dir {');
+    expect(boot, '挑过的目录没落盘＝下次双击还是回到 exe 那颗目录（#157 的本体）').toContain('save_last_project(&dir, &opened)');
+    expect(boot, '记住失败⛔ 悄悄吞（发版形态下 stderr 没读者）').toContain('但下次启动不会记得这颗目录');
+    expect(boot, '什么都没记住时⛔ 自动摆一次选目录框＝把"请去找菜单栏"这道额外步骤留给用户（缺陷）').toContain('if source == RootSource::NoProjectChosen');
+    expect(proto, '姿态回包缺那颗目录＝这句话至今只活在窗口标题里（#172 那一族）').toContain('"projectRoot": root.to_string_lossy()');
+    expect(proto, '下落（启动带的／上次挑的／还没选）要说得出，⛔ 让界面猜').toContain('"projectRootSource"');
+    expect(tsdisp, '扩展壳同名臂⛔ 带这两键＝两壳键集分家（§4 老纪律）').toContain('projectRoot: projectRoot(context).fsPath, projectRootSource: ');
+    expect(home, '首页⛔ 念这句话＝屏幕上仍⛔ 一处说得出是哪颗目录').toContain('data-home-root');
+    expect(home, '首页那颗读的是 `status`（⛔ 再开一颗 RPC 面）').toContain('bridgeStatus().then((s: ShellStatus) => { if (live) setRootLine(rootLineFor(s)); })');
+    expect(api.tools['host.status'].returns, '契约的 returns ⛔ 补这两颗＝第四份说明书（#124 那一族）').toContain('projectRoot:string, projectRootSource:string');
+  });
+
   // ①-d（R163-A）：Rpc/Doc 支路的闸账接线在场（trace/log/check_required 缺席＝桌面无闸无账，静默失灵）。
   it('R163-A 桌面 Rpc/Doc 接线在场（无闸无账＝静默失灵）', () => {
     expect(proto, 'Rust ⛔ check_required 闸').toContain('fn check_required');
@@ -180,12 +486,14 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     const t = (s: string, re: RegExp) => [...new Set([...s.matchAll(re)].map((m) => m[1]))].sort();
     const tsRun = t(tsAgent, /backend === '([a-z]+)'/g);
     const spa = [...(agentHost.match(/export type AgentBackend = ([^;]+);/)?.[1] ?? '').matchAll(/'([a-z]+)'/g)].map((m) => m[1]).sort();
-    const rust = t(rsAgent, /Some\("([a-z]+)"\) => AgentBackend::(Mock|Aider|Claude)/g);
-    const rust2 = [...rsAgent.matchAll(/=> AgentBackend::(\w+)/g)].map((m) => m[1].toLowerCase()).sort();
+    const rustIds = [...new Set([...rsAgent.matchAll(/AgentBackend::(\w+) => "([a-z]+)"/g)].map((m) => m[2]))].sort();
+    // R200／#115 后半：`set_config` 那三臂 `Some("aider") => AgentBackend::Aider` 被收成一颗 `from_id`（名册当资格、
+    // 枚举臂只做拼法）——这颗尺的针跟着搬到 `from_id` 的反查三臂上（⛔ 让"我改了实现而旧针读空"当成通过）。
+    const rustCtor = [...new Set([...rsAgent.matchAll(/"([a-z]+)" => Some\(AgentBackend::(\w+)\)/g)].map((m) => m[1]))].sort();
     expect(tsRun).toEqual(['aider', 'claude', 'mock']);
     expect(spa.length ? spa : tsRun, 'SPA 类型联合抽取退化为执行面集合').toEqual(['aider', 'claude', 'mock']);
-    expect(rust2).toEqual(['aider', 'claude', 'mock']);
-    void rust;
+    expect(rustIds, 'Rust `id()` 那三臂与名册分岔').toEqual(['aider', 'claude', 'mock']);
+    expect(rustCtor, 'Rust `from_id` 的反查与 `id()` 不同名＝一颗念得出来、另一颗认不回去').toEqual(['aider', 'claude', 'mock']);
   });
 
   // ④ getConfig 的键面：桌面回包必须带 SPA 消费的顶层键（缺键＝设置系统整块 undefined，画布静默吃默认）。
@@ -228,21 +536,35 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   //    DocApp 每 300ms debounce 发的 `{vvh:'doc',op:'edit'}` 因此落到 `未知方法: ` ⇒
   //    **桌面壳里编辑全部丢掉、且回包 id="" 没人认领 ⇒ 屏上一个错都不报**。
   //    名册等式（①）拦不住这一族：两颗都"在账"，坏的是**信封按 vvh 分道**这一层。
-  it('文档通道双壳同源：入向三颗（ready/edit/completeBindings）＋出向四颗（init/revert/siblings/bindingsWritten）', () => {
+  it('文档通道双壳同源：入向三颗（ready/edit/completeBindings）＋出向五颗（init/revert/siblings/bindingsWritten/editRefused）', () => {
     const custom = read('extension/src/customEditors.ts');
     const docApp = read('src/doc/DocApp.tsx');
-    // Rust：分道（route 把 doc 交出去，⛔ 进 RPC 方法表）+ 三条入向 op + 四条出向 op
+    // Rust：分道（route 把 doc 交出去，⛔ 进 RPC 方法表）+ 三条入向 op + 五条出向 op
+    // （`editRefused`＝R200／#140 新加的那颗：策略拒⛔ 能复用 `revert`——那一支的语义是"盖回磁盘真值"，
+    //  而策略拒时盘上⛔ 动过、用户画布上那份还在；混用＝替用户把工作删了。）
     expect(proto).toContain('"doc" => Route::Doc');
     expect(proto).toContain('Route::Doc => doc_channel');
     expect(proto).toContain('"ready" => DocAct::Ready');
     expect(proto, 'Rust doc 通道⛔ 吃 edit（＝编辑不落盘，R161 那个坏形状回来）').toContain('"edit" => DocAct::Edit');
     expect(proto, 'Rust doc 通道⛔ 吃 completeBindings（＝桌面那颗「写全配置」是哑按钮，R167e）').toContain('"completeBindings" => DocAct::CompleteBindings');
-    for (const op of ['init', 'revert', 'siblings', 'bindingsWritten']) {
+    for (const op of ['init', 'revert', 'siblings', 'bindingsWritten', 'editRefused']) {
       expect(proto, `Rust 出向⛔ 发 ${op}（扩展壳会发＝两壳射程不等）`).toContain(`"op": "${op}"`);
       expect(custom, `扩展壳⛔ 发 ${op}（漂移的另一半：只补桌面壳也红）`).toContain(`op: '${op}'`);
       // 画布那一头也得认这句——宿主会发、消费者⛔ 接＝消息在半路没人领（R161 的 id="" 黑洞同族）
       expect(docApp, `DocApp ⛔ 接 ${op}`).toContain(`'${op}'`);
     }
+    // R200／#140：这条线在**动盘之前**问闸②前半——两壳各两处（`doc:edit` 与 `doc:completeBindings`）。
+    // ⚠ 桌面那颗 `doc_channel` 拿的是 AppHandle＋State，cargo 侧⛔ 可能在单元测试里驱动它，
+    //   所以这两行**本批目前唯一**能抓到"桌面又回到⛔ 问闸就写盘"的证人（行为档＝仍欠一次真机／活闸，见 CHANGELOG 束15「开放」）。
+    expect(proto, 'Rust doc 通道⛔ 问闸就落盘＝#140 的缺陷本体回来').toContain('if doc_line_closed(app, state, &trace, "edit"');
+    expect(proto, '桌面那颗「写全配置」⛔ 问闸（同一条线的第二颗写面，漏一颗＝半个闸）').toContain('if doc_line_closed(app, state, &trace, "completeBindings"');
+    const asks = custom.split("channelOpen('doc')").length - 1;
+    expect(asks, `扩展壳问闸的地方是 ${asks} 处（两颗写面各一处；少于 2＝这条线只裁了一半）`).toBeGreaterThanOrEqual(2);
+    expect(custom, '扩展壳这条线的账⛔ 再是零（旧版无痕＝同一次写盘两壳两种账）').toContain("ref: 'doc:edit'");
+    // 两颗写面都得说得出"被拒的是哪一条"（`refused` 那颗字段＝用户屏幕上那句话的唯一出处）
+    expect(custom, '扩展壳 `doc:edit` 被拒时⛔ 报是哪一条（屏幕上那句会指错东西）').toContain("refused: 'edit'");
+    expect(custom, '扩展壳那颗「写全配置」被拒时⛔ 报是哪一条').toContain("refused: 'completeBindings'");
+    expect(read('tests/_dochost.cjs'), '假宿主⛔ 演这颗被拒（屏幕上那一档就量不到，尺⑮也会判"真宿主会发而假宿主从不演"）').toContain("op: 'editRefused'");
     // 分道那颗纯函数要有会红的 Rust 侧证人（`cargo test`），⛔ 只靠这颗文本闸活着
     expect(proto).toContain('mod envelope_tests');
     // TS：同一套词汇（⛔ 一侧新加一条 op 而另一侧不认＝桌面壳静默半边）

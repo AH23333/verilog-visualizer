@@ -3,7 +3,7 @@
 // 旧 React 全功能 UI（菜单栏/文件面板/TabBar/命令面板/设置面板/PROBLEMS/首页）整体退役：
 //  · 文件管理归 VS Code 原生 Explorer，入口只剩画布；
 //  · 编译由宿主推送（.v 编辑器标题栏「编译并查看电路」→ `{vvh:'push', op:'compile'}`）；
-//  · 问题/日志走 host.publishProblems / host.appendOutput（workbench 接管，useHostCompile 内）；
+//  · 问题/日志由桌面诊断区显示，同时发布到 VS Code workbench；
 //  · 仿真控制/导出/复制到沙盒归画布内工具条与扩展命令；
 //  · 配置归 contributes.configuration：启动拉一次 getConfig，configChanged 推送后重拉。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -16,6 +16,7 @@ import SandboxExpandModal from '../components/SandboxExpandModal';
 import InputPanel from '../components/InputPanel';
 import WaveformPanel from '../components/WaveformPanel';
 import ChatPanel from './ChatPanel';
+import SettingsDock from './SettingsDock';   // R200／#120 前半：只读那张"设置与姿态"脸＋它的入口（文档画布挂同一颗）
 import HomeLink from '../components/HomeLink';
 import CanvasToolbar from './CanvasToolbar';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
@@ -43,9 +44,11 @@ export default function CanvasApp() {
   // ---- 宿主配置（编译选项缓存于 App 级；沙盒项经 applyHostConfig 落 settingsStore）----
   const cfgRef = useRef<HostConfig | null>(null);
 
-  // ---- 编译产物（useHostCompile：问题/日志直接落 workbench）----
-  const { compiling, circuitJson, srcFileMap, netlistVerilog, compile } = useHostCompile();
+  const { compiling, circuitJson, srcFileMap, netlistVerilog, problems, yosysLog, compile } = useHostCompile();
   const [entryName, setEntryName] = useState('circuit');
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  useEffect(() => { if (problems.length) setDiagnosticsOpen(true); }, [problems]);
+  const errorCount = problems.filter((problem) => problem.severity === 'error').length;
 
   // ---- 仿真控制（App.tsx L104-137 同名状态的残体）----
   const [simPaused, setSimPaused] = useState(false);
@@ -97,6 +100,10 @@ export default function CanvasApp() {
     setNotice({ text });
   }, []);
   useEffect(() => () => { if (noticeTimer.current) clearTimeout(noticeTimer.current); }, []);
+  useEffect(() => {
+    const error = problems.find((problem) => problem.severity === 'error');
+    if (error) flash(t('这份源码没能编译：') + error.message.slice(0, 220));
+  }, [problems, flash]);
 
   // ---- 启动：拉一次宿主配置（初始 getConfig → applyHostConfig + 缓存编译选项）----
   useEffect(() => {
@@ -116,17 +123,15 @@ export default function CanvasApp() {
   useEffect(() => { notifyReady(); }, []);
 
   // ---- 编译推送（fresh build 起跑：暂停态复位，与旧 tryCompileAll 成功路径同语义）----
-  const runCompileJob = useCallback((job: CompileJob) => {
-    if (!job || !Array.isArray(job.files)) return;
-    setEntryName(job.entryName || 'circuit');
+  const runCompileJob = useCallback((job: CompileJob | (() => Promise<CompileJob>), sourceName = 'circuit') => {
+    if (typeof job !== 'function' && (!job || !Array.isArray(job.files))) return;
+    setEntryName(typeof job === 'function' ? sourceName : job.entryName || 'circuit');
     setPreviewSub(null);
     setSimPaused(false);
-    // R164（桌面壳那颗 Problems/Output 是 no-op ⇒ 拦单的话会整句蒸发）：编译被绑定拦下时，
-    // 画布那条告示也必须说同一件事。⚠ 只加这一颗出口，Problems 面板那半照旧在（VS Code 壳⛔ 变）。
-    const blocked = (job.bindingErrors || [])[0];
-    if (blocked) flash(t('编译被拦下：') + String(blocked).slice(0, 220));
-    void compile(job, cfgRef.current?.compile?.topModule);
-  }, [compile, flash]);
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    setNotice(null);
+    void compile(job, cfgRef.current?.compile?.topModule, sourceName);
+  }, [compile]);
 
   // ---- R164 桌面壳自取源编译：URL 带 `?src=` ⇒ 画布自己算闭包 ----
   // `{vvh:'push',op:'compile'}` 只有 VS Code 的编译面板会发（那颗按钮长在 .v 编辑器标题栏），
@@ -134,20 +139,14 @@ export default function CanvasApp() {
   // （`shared/compileClosure.ts`），fs 换成宿主文件桥两颗 RPC；`?src=` 缺席＝这条支路整条不走，
   // 所以 VS Code 壳（宿主推单）与浏览器宿主（`#sb`，⛔ 桥）两条码⛔ 受影响。
   const selfSrc = srcParam();
-  const runSelfCompile = useCallback(async () => {
+  const runSelfCompile = useCallback(() => {
     if (!selfSrc) return;
-    try {
+    runCompileJob(async () => {
       // 顶层名现拉一次配置：开机那次 getConfig 可能还没回来，⛔ 拿 cfgRef 的 null 当"用户没指定"
       const cfg = await getHost().then((h) => h.getConfig()).catch(() => cfgRef.current);
-      runCompileJob(await compileSourceViaBridge(selfSrc, cfg));
-    } catch (e) {
-      // 宿主拒单的机读码/hint 现在挂得出（R165 把 `code`/`hint`/`traceId` 接进 Error）：
-      // 光喊"编译不了"是把下一步推给用户猜，hint 说的是"打哪颗、带什么形状"。
-      const he = e as Error & { hint?: string };
-      const why = [String(he?.message || e).slice(0, 160), he?.hint ? String(he.hint).slice(0, 90) : ''].filter(Boolean).join(' — ');
-      flash(t('这份源码没能编译：') + why);
-    }
-  }, [selfSrc, runCompileJob, flash]);
+      return compileSourceViaBridge(selfSrc, cfg);
+    }, selfSrc);
+  }, [selfSrc, runCompileJob]);
   useEffect(() => { if (selfSrc) void runSelfCompile(); }, [selfSrc]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- 导出（落盘统一走 host.saveExportFile；取消是正常下落，⛔ 报成错）----
@@ -336,9 +335,10 @@ export default function CanvasApp() {
   const closeContextMenu = useCallback(() => setContextMenu(null), []);
 
   return (
+    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', overflow: 'hidden' }}>
     <div
       ref={canvasContainerRef}
-      style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}
+      style={{ position: 'relative', width: '100%', flex: 1, minHeight: 0, overflow: 'hidden' }}
       onContextMenu={(e) => e.preventDefault()}
     >
       <HomeLink />
@@ -368,7 +368,7 @@ export default function CanvasApp() {
                 : <TriangleAlert size={48} strokeWidth={1} style={{ color: 'var(--text)' }} />}
             </div>
             <div className="text-base font-medium" style={{ color: 'var(--text)' }}>
-              {compiling ? t('正在编译…') : t('还没有电路')}
+              {compiling ? t('正在编译…') : isDesktopShell() && errorCount ? t('编译失败') : t('还没有电路')}
             </div>
             <div className="text-sm max-w-[420px] text-center leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
               {compiling
@@ -376,9 +376,19 @@ export default function CanvasApp() {
                 // 那颗「编译并查看电路」长在 VS Code 的 .v 编辑器标题栏——桌面壳⛔ 那颗按钮，
                 // 指过去就是让用户找一颗不存在的东西（R164 现读：桌面空画布上原话就是这么写的）。
                 : isDesktopShell()
-                  ? t('从首页选一份 Verilog 源码（或点左上角『‹ 首页』回去换一份），电路会显示在这里。')
+                  ? errorCount
+                    ? t('查看下方诊断，修改源码或绑定后重新编译。')
+                    : t('从首页选一份 Verilog 源码（或点左上角『‹ 首页』回去换一份），电路会显示在这里。')
                   : t('在 .v 编辑器标题栏点『编译并查看电路』（Ctrl+F5），电路会显示在这里。')}
             </div>
+            {selfSrc && (
+              <button type="button" data-testid="source-recompile" disabled={compiling}
+                onClick={() => { void runSelfCompile(); }}
+                className="px-3 py-2 rounded border cursor-pointer disabled:opacity-50"
+                style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--text)' }}>
+                {t('重新编译')}
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -465,7 +475,8 @@ export default function CanvasApp() {
       {!chatOpen && (
         <button
           onClick={() => setChatOpen(true)}
-          title={t('AI 助手')}
+          data-testid="agent-entry"   // 活闸按这颗认元素（R200 束11：原来 `r164` 的 marker 写的是 `button[title="AI 助手"]`，束10 改文案时整条臂炸在 boot 的 30 s 超时上＝锚点⛔ 吃上屏文案）
+          title={t('助手')}   // R200／#115：⛔ 再叫"AI 助手"——这颗按钮打开的面板里念的是真后端名（`status.agent`）
           style={{
             position: 'absolute', top: 60, right: 8, zIndex: 46,
             width: 36, height: 36, borderRadius: '50%', cursor: 'pointer',
@@ -475,6 +486,10 @@ export default function CanvasApp() {
         >AI</button>
       )}
       {chatOpen && <ChatPanel onClose={() => setChatOpen(false)} />}
+
+      {/* R200／#120 前半：画布右上的「设置」入口（只读那块）。入口与面板收成一颗 `SettingsDock`——
+          文档画布（`doc.html`）挂同一颗，⛔ 两处各写一遍坐标与文案（#153 那一族的漂移面） */}
+      <SettingsDock top={104} />
 
       {/* R40 子部件「快捷查看展开图」：只读预览，可逐层钻取（App.tsx L1613-1620 形状） */}
       {previewSub && (
@@ -528,6 +543,42 @@ export default function CanvasApp() {
       {partSearchOpen && (
         <PartSearchDialog open onClose={() => setPartSearchOpen(false)} getSource={() => partSearchRegistry.get()} />
       )}
+    </div>
+    {isDesktopShell() && yosysLog && (
+      <details data-compile-diagnostics open={diagnosticsOpen}
+        onToggle={(event) => setDiagnosticsOpen(event.currentTarget.open)}
+        style={{ flexShrink: 0, marginBottom: 36, background: 'var(--panel-bg)', color: 'var(--text)', borderTop: '1px solid var(--border)', fontSize: 'var(--fs-sm)' }}>
+        <summary className="px-3 py-2 cursor-pointer" style={{ overflowWrap: 'anywhere' }}>
+          <span className="font-semibold">{t('编译诊断')}</span>
+          {' · '}
+          <span role="status">{compiling ? t('正在编译…') : t('错误 {errors} · 警告 {warnings}', { errors: errorCount, warnings: problems.length - errorCount })}</span>
+          {problems[0] && (
+            <span className="block truncate pl-4" style={{ color: 'var(--text-secondary)' }}>
+              {problems[0].fileName}{problems[0].line === null ? '' : `:${problems[0].line}`} — {problems[0].message}
+            </span>
+          )}
+        </summary>
+        <div className="px-3 pb-3" style={{ maxHeight: '32vh', overflow: 'auto' }}>
+          {problems.length > 0 ? (
+            <ol className="m-0 p-0 list-none">
+              {problems.map((problem, index) => (
+                <li key={index} data-compile-problem className="py-2" style={{ borderTop: '1px solid var(--border)', overflowWrap: 'anywhere' }}>
+                  <span style={{ color: problem.severity === 'error' ? 'var(--danger)' : 'var(--warning)' }}>
+                    {problem.severity === 'error' ? t('错误') : t('警告')}
+                  </span>{' '}
+                  <code>{problem.fileName}{problem.line === null ? '' : `:${problem.line}`}</code>
+                  <div style={{ whiteSpace: 'pre-wrap', userSelect: 'text' }}>{problem.message}</div>
+                </li>
+              ))}
+            </ol>
+          ) : !compiling && <p style={{ color: 'var(--text-secondary)' }}>{t('没有编译问题。')}</p>}
+          <details data-compile-log>
+            <summary className="py-2 cursor-pointer">{t('编译日志')}</summary>
+            <pre className="m-0" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', userSelect: 'text' }}>{yosysLog}</pre>
+          </details>
+        </div>
+      </details>
+    )}
     </div>
   );
 }

@@ -84,6 +84,7 @@ describe('开局面板：判据真的接在 activate 上（⛔ 只是"纯函数�
     expect(vscode.state.panels.length).toBe(0);
     expect([...vscode.state.commands.keys()].sort()).toEqual([
       'verilogVisualizer.refreshTrees', 'verilogVisualizer.revealProjectDir',
+      'verilogViz.agent.pickBackend',
       'verilogViz.auditBindings', 'verilogViz.auditFlush', 'verilogViz.bindParts', 'verilogViz.compileAndShow',
       'verilogViz.completeBindings', 'verilogViz.copyPath', 'verilogViz.deleteFile',
       'verilogViz.duplicateFile', 'verilogViz.duplicateFolder', 'verilogViz.exportSvg',
@@ -627,6 +628,22 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(String(deny?.note)).toContain('API_NOT_GRANTED');
   });
 
+  it('协议⑨闸③读盘边界：字节解码与折叠均不能解除已有绑定', async () => {
+    const fixtures = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/apiGrantsFixtures.json'), 'utf8'));
+    const cases = fixtures.cases.filter((c: { diskDeny?: boolean }) => c.diskDeny);
+    expect(cases.length).toBeGreaterThan(0);
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { loadProjectGrants, grantsSnapshot } = await import('../../extension/src/apiGrants');
+    for (const c of cases) {
+      await boot({ folders: ['D:/gb'], seed: { 'D:/gb/.vv/api.grants.json': c.grantsText } });
+      await loadProjectGrants({ extensionUri: vscode.Uri.file(EXT_DIR) } as any);
+      expect(grantsSnapshot().active, c.name).toBe(true);
+      await expect(executeTool({ extensionUri: vscode.Uri.file(EXT_DIR) } as any,
+        { surface: 'mcp', subject: 'agent', interactive: false }, 'bindings.get', {}), c.name)
+        .rejects.toMatchObject({ code: 'NOT_GRANTED' });
+    }
+  });
+
   it('协议⑨闸③臂②：档案拒绝走得比审批弹窗早——requiresApproval 工具未获授权⛔ 默不进弹窗', async () => {
     const grants = JSON.stringify({ subjects: { ui: 'reviewer' }, profiles: { reviewer: ['host.getConfig'] } });
     await boot({ folders: ['D:/g2'], seed: { 'D:/g2/.vv/api.grants.json': grants } });
@@ -647,16 +664,17 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(String(cut.error)).toContain('API_NOT_GRANTED');
   });
 
-  it('协议⑨闸③臂④：档案只收窄它绑定过的调用方——ui 未绑＝不受闸；mcp:身份绑了＝同文件同闸拦住', async () => {
+  it('协议⑨闸③臂④：档案只收窄它绑定过的调用方——ui 未绑＝不受闸；agent 绑了＝同文件同闸拦住（#130：身份名册＝ui/agent/desktop）', async () => {
     const { checkGrant, loadProjectGrants } = await import('../../extension/src/apiGrants');
-    const grants = JSON.stringify({ subjects: { 'mcp:probe-server': 'reviewer' }, profiles: { reviewer: ['host.getAllBindings'] } });
+    const grants = JSON.stringify({ subjects: { agent: 'reviewer' }, profiles: { reviewer: ['host.getAllBindings'] } });
     await boot({ folders: ['D:/g4'], seed: { 'D:/g4/.vv/api.grants.json': grants } });
     await needPanel();
     await loadProjectGrants({ extensionUri: vscode.Uri.file(EXT_DIR) } as any);   // 重读档案（activate 那拍异步的确定化）
     expect((await rpc(vscode.state.panels[0], 'getConfig', {})).ok).toBe(true);   // ui 没绑＝闸对它没话
-    expect(checkGrant('mcp:probe-server', 'host.getConfig')).toBe(false);          // mcp 身份绑了：不在册＝拒
-    expect(checkGrant('mcp:probe-server', 'host.getAllBindings')).toBe(true);      // 在册＝放
-    expect(checkGrant('cli:unknown-proc', 'host.getConfig')).toBe(true);           // cli 没绑＝同 ui 没话
+    expect(checkGrant('agent', 'host.getConfig')).toBe(false);                     // agent 绑了：不在白名单＝拒
+    expect(checkGrant('agent', 'host.getAllBindings')).toBe(true);                 // 在册＝放
+    expect(checkGrant('desktop', 'host.getConfig')).toBe(true);                    // 没绑的身份＝同 ui 没话（⛔ 把"档案里没写我"读成"关着"）
+    expect(checkGrant('mcp', 'host.getConfig')).toBe(true);                        // #130 哨兵：词表外的名字⛔ 是任何运行期身份＝那条自设的闸其实没人取到
   });
 
   it('协议⑨闸③臂⑤b（R181）：白名单里的野名字与错拼 subject＝当场点名（⛔ 静默收下＝用户以为给了 agent 而其实一条没给）', async () => {
@@ -690,8 +708,14 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(hit?.url).toBe('./schemas/vv-grants.schema.json');
     const schema = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/schemas/vv-grants.schema.json'), 'utf8'));
     const subjRe = new RegExp(schema.properties.subjects.propertyNames.pattern);
+    // #130 的口径：词表＝**运行期真交回的调用方身份**（`shared/apiGrants.ts::SUBJECTS`），⛔ 端点名。
+    // 上一版这里写的是 `ui|mcp:<serverId>|cli:<proc>`——后两种全仓⛔ 生产者，而真身份 `agent`/`desktop`
+    // 反被判非法：照文档写 ⇒ schema 绿、闸③⛔ 会去查那条＝静默 fail-open（这颗尺当时正指反方向）。
     expect(subjRe.test('ui')).toBe(true);
-    expect(subjRe.test('mcp:probe-server')).toBe(true);
+    expect(subjRe.test('agent')).toBe(true);
+    expect(subjRe.test('desktop')).toBe(true);
+    expect(subjRe.test('mcp:probe-server')).toBe(false);
+    expect(subjRe.test('mcp')).toBe(false);                    // 端点名⛔ 是身份（闸②按它放行的那一维）
     expect(subjRe.test('mcp:')).toBe(false);
     const profRe = new RegExp(schema.properties.profiles.propertyNames.pattern);
     expect(profRe.test('builder')).toBe(true);
@@ -699,6 +723,31 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     const idRe = new RegExp(schema.properties.profiles.additionalProperties.items.pattern);
     expect(idRe.test('host.getConfig')).toBe(true);
     expect(idRe.test('config.writeAll') || idRe.test('unknown.tool')).toBe(false);  // ⛔ 起野域 / 查账外工具
+  });
+
+  // 束2 的闸序两颗证人。为什么值得单钉：`docs/API_REFERENCE.md` 卷首那句硬序一直写的是
+  // ①登记→②surfaces→③档案→④审批，而 `executeTool` **实际**先查必填实参，桌面两档又各自另一种顺序
+  // ⇒ 同一颗"没授权/没端点 且 缺实参"的调用在两壳交回不同首拒码（agent 据此决定下一枪怎么改）。
+  // 顺序这种东西⛔ 长在注释里，要长在证人身上——这两颗就是"什么输入会让它响"的那一问。
+  it('协议⑨闸序臂一（R200 束2）：端点闸排在实参之前——两壳交回同一颗首拒码', async () => {
+    // 缺 file 且端点交集为空，必须先报端点拒绝。
+    await boot({ folders: ['D:/g7'], seed: { 'D:/g7/.vv/api.json': JSON.stringify({ tools: { 'host.jumpToSource': { surfaces: ['mcp'] } } }) } });
+    await needPanel();
+    const cut = await rpc(vscode.state.panels[0], 'jumpToSource', {});
+    expect(cut.ok).toBe(false);
+    expect(String(cut.error)).toContain('API_SURFACE_DENIED');
+    expect(String(cut.error)).not.toContain('API_BAD_ARGS');   // ⛔ 把用户支去补一颗本来轮不到的实参
+  });
+
+  it('协议⑨闸序臂二（R200 束2）：档案闸同样排在实参之前（NOT_GRANTED 先于 BAD_ARGS）', async () => {
+    await boot({ folders: ['D:/g8'], seed: {
+      'D:/g8/.vv/api.grants.json': JSON.stringify({ subjects: { ui: 'readonly' }, profiles: { readonly: ['host.getConfig'] } }),
+    } });
+    await needPanel();
+    const cut = await rpc(vscode.state.panels[0], 'jumpToSource', {});
+    expect(cut.ok).toBe(false);
+    expect(String(cut.error)).toContain('API_NOT_GRANTED');
+    expect(String(cut.error)).not.toContain('API_BAD_ARGS');
   });
 
   it('jumpToSource：打开文件并滚到那一行（画布双击器件 → 源码）', async () => {
@@ -877,8 +926,8 @@ describe('`.djs` custom editor（片 5-A2：沙盒真源从 localStorage 迁到�
   /** 双击 `.djs` 的宿主半段：openCustomDocument → resolveCustomEditor（自带起机）。
    *  ⚠ init 是 **ready 握手**后才发的（webview 没装载完时 postMessage 会被丢，真机实测）——
    *  所以这里要替 webview 补发那颗 ready。 */
-  async function openDoc(absPath: string) {
-    await bootDoc();
+  async function openDoc(absPath: string, seedExtra: Record<string, string> = {}) {
+    await bootDoc(seedExtra);
     const uri = vscode.Uri.file(absPath);
     const reg = vscode.state.customEditorProviders['verilogViz.doc'];
     const doc = await reg.provider.openCustomDocument(uri);
@@ -940,6 +989,80 @@ describe('`.djs` custom editor（片 5-A2：沙盒真源从 localStorage 迁到�
     expect(revert[revert.length - 1].content).toBe('{"cells":[0]}');
     await edits[0].redo();
     expect(doc.content).toBe('{"cells":[9]}');
+  });
+
+  it('#134：edit 缺正文＝拒这一枪（⛔ 清空文档、⛔ 标脏），显式空串仍照写', async () => {
+    const { doc, panel } = await openDoc('D:/p/画布甲.djs');
+    const reg = vscode.state.customEditorProviders['verilogViz.doc'];
+    const edits: any[] = [];
+    reg.provider.onDidChangeCustomDocument!((e: any) => edits.push(e));
+    const before = doc.content;
+    const errsBefore = vscode.state.errorMessages.length;
+    expect(before).toBe('{"cells":[0]}');                      // 夹具本身非空，否则"没被清空"这句话证不了
+
+    panel.fired[0]({ vvh: 'doc', op: 'edit' });                // 缺字段
+    panel.fired[0]({ vvh: 'doc', op: 'edit', content: 42 });   // 类型不合
+    await new Promise((r) => setTimeout(r, 0));
+    expect(doc.content, '坏信封被折成空串＝用户那份 .djs 被清空').toBe(before);
+    expect(edits, '⛔ 标脏：一份谁都没画过的空档不许挂着"未保存"').toHaveLength(0);
+    const reverts = panel.messageLog.filter((m: any) => m.vvh === 'doc' && m.op === 'revert');
+    expect(reverts.map((m: any) => m.reason)).toEqual(['missingContent', 'missingContent']);
+    expect(reverts[0].content).toBe(before);                   // 交回的是磁盘真值
+    expect(vscode.state.errorMessages.slice(errsBefore).filter((m: string) => /没带正文/.test(m))).toHaveLength(2);
+
+    panel.fired[0]({ vvh: 'doc', op: 'edit', content: '' });   // 显式空串＝合法的清空，另一形（⛔ 一起拒）
+    expect(doc.content).toBe('');
+    expect(edits).toHaveLength(1);
+  });
+
+  // R200／#140：文档通道那条线此前**两壳都⛔ 过闸**——工程写 `surfacesGlobal:{rpc:false}` 裁掉画布问宿主的
+  // RPC 之后，画布照旧经 `doc:edit` 写盘。这两格把两侧的三件事钉住：⛔ 动盘・⛔ 盖回磁盘真值（那是
+  // **写失败**那一支的修法，策略拒时用户画布上那份还在）・账要说得出 `surface-denied` 与那条线叫什么。
+  it('#140：工程关掉文档通道＝画布那一枪被闸②前半拒，⛔ 动盘也⛔ 盖回盘上那一版', async () => {
+    const { doc, panel } = await openDoc('D:/p/画布甲.djs', { 'D:/p/.vv/api.json': '{"surfacesGlobal":{"doc":false}}' });
+    const reg = vscode.state.customEditorProviders['verilogViz.doc'];
+    const edits: any[] = [];
+    reg.provider.onDidChangeCustomDocument!((e: any) => edits.push(e));
+    const before = doc.content;
+    expect(before, '夹具本身非空＝"没被盖掉／没被写脏"这句话证得了').toBe('{"cells":[0]}');
+
+    panel.fired[0]({ vvh: 'doc', op: 'edit', content: '{"cells":[9]}' });
+    panel.fired[0]({ vvh: 'doc', op: 'completeBindings', docName: '画布甲.djs', hits: [] });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(doc.content, '策略拒⛔ 顺手盖回磁盘真值＝替用户把工作删了').toBe(before);
+    expect(edits, '被拒那一枪⛔ 标脏（一份谁都没存进去的档挂着"未保存"）').toHaveLength(0);
+    const refused = panel.messageLog.filter((m: any) => m.vvh === 'doc' && m.op === 'editRefused');
+    expect(refused.map((m: any) => m.refused), '两颗写面都要说得出是哪一条被拒').toEqual(['edit', 'completeBindings']);
+    expect(refused[0].reason, '得交出可上屏的 reason（话由前端说＝#143 那条口径）').toBe('surfaceDenied');
+    expect(panel.messageLog.some((m: any) => m.op === 'revert'), '⛔ 混用 revert 传"被拒"＝画布自己回到盘上那一版').toBe(false);
+
+    await new Promise((r) => setTimeout(r, 5));                     // 审计 fire-and-forget：等入缓冲再收
+    await vscode.commands.executeCommand('verilogViz.auditFlush');
+    const day = new Date().toISOString().slice(0, 10);
+    const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
+    const rows = raw.split('\n').filter(Boolean).map((l: string) => JSON.parse(l));
+    for (const ref of ['doc:edit', 'doc:completeBindings']) {
+      const row = rows.filter((v: any) => v.ref === ref).pop();
+      expect(row, `这条线的拒也要进账（旧版扩展壳对 ${ref} **连一行账都⛔ 写**，桌面却记一颗 auto）`).toBeTruthy();
+      expect(row?.verdict, `${ref} 的下落＝闸算出来的，⛔ 写死`).toBe('surface-denied');
+      expect(row?.channel, `${ref} 要说得出自己走的是哪条线`).toBe('doc');
+    }
+  });
+
+  it('#140 正件：显式开着这条线时画布照写并记 auto（与上一格只差那颗字——恒拒的守卫与缺席的守卫同一张脸）', async () => {
+    const { doc, panel } = await openDoc('D:/p/画布甲.djs', { 'D:/p/.vv/api.json': '{"surfacesGlobal":{"doc":true}}' });
+    panel.fired[0]({ vvh: 'doc', op: 'edit', content: '{"cells":[5]}' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(doc.content, '默认账里 `doc` 是开的＝这一枪照落').toBe('{"cells":[5]}');
+    expect(panel.messageLog.some((m: any) => m.op === 'editRefused'), '没关的线⛔ 报被拒').toBe(false);
+
+    await new Promise((r) => setTimeout(r, 5));
+    await vscode.commands.executeCommand('verilogViz.auditFlush');
+    const day = new Date().toISOString().slice(0, 10);
+    const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
+    const row = raw.split('\n').filter(Boolean).map((l: string) => JSON.parse(l)).filter((v: any) => v.ref === 'doc:edit').pop();
+    expect(row?.verdict, '放行那一枪进账＝auto（与桌面同款，两壳同一次写盘⛔ 许一种账）').toBe('auto');
+    expect(row?.channel).toBe('doc');
   });
 
   it('backup 写宿主指的destination；revert 重读盘并重推 init 内容（外部改盘的那条路）', async () => {
@@ -1612,11 +1735,79 @@ describe('R137 目录级显式绑定（`.verilogviz.json` 在盘可见、仿 set
     expect(r.data.shell).toBe('vscode');
     expect(r.data.gatesPresent).toBe(true);
     expect(typeof r.data.bridgeListening).toBe('boolean');
-    expect(r.data.pendingApprovals).toBe(0);   // 扩展壳 HITL＝同步 modal，没有在途队列＝真零
+    expect(r.data.pendingApprovals).toBe(0);
+    expect(r.data.override).toMatchObject({ present: false });
+    expect(r.data.grants).toMatchObject({ present: false, active: false, boundSubjects: [] });
     await vscode.commands.executeCommand('verilogViz.auditFlush');
     const day = new Date().toISOString().slice(0, 10);
     const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/st/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
     expect(raw).toContain('host.status');      // 每读必进账——角标⛔ 轮询的自家防线就在这行账上
+  });
+
+  it('R200 status 区分档案解析失败与内置闸门在场', async () => {
+    await boot({ folders: ['D:/gp'], seed: { 'D:/gp/.vv/api.grants.json': '{ not-json' } });
+    const r = await rpc(vscode.state.panels[0], 'status', {});
+    expect(r.ok).toBe(true);
+    expect(r.data.grants.present).toBe(true);
+    expect(r.data.grants.active).toBe(false);
+    expect(r.data.grants.notes).toHaveLength(1);
+    expect(r.data.gatesPresent).toBe(true);
+  });
+
+  it.each(['allow', 'dismiss', 'reject', 'throw'] as const)('R200 pendingApprovals：审批 %s 后归零，等待时不执行写盘', async (outcome) => {
+    await boot({ folders: ['D:/pa'], seed: { 'D:/pa/.vv/project.json': '{"kind":"project"}' } });
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    let settle!: (choice: string | undefined) => void;
+    let reject!: (reason: Error) => void;
+    const modal = vi.spyOn(vscode.window, 'showWarningMessage').mockImplementation(() => {
+      if (outcome === 'throw') throw new Error('modal unavailable');
+      return new Promise<string | undefined>((yes, no) => { settle = yes; reject = no; });
+    });
+    const run = executeTool(ctx(PROD) as any, { subject: 'agent', surface: 'mcp', interactive: false },
+      'fs.writeTextFile', { uri: 'pending.v', content: 'module pending; endmodule' })
+      .then((data) => ({ ok: true, data }), (error) => ({ ok: false, error }));
+    try {
+      const during = await rpc(vscode.state.panels[0], 'status');
+      expect(during.data.pendingApprovals).toBe(outcome === 'throw' ? 0 : 1);
+      expect(modal).toHaveBeenCalledTimes(1);
+      expect(has('D:/pa/pending.v')).toBe(false);
+      if (outcome === 'reject') reject(new Error('modal unavailable'));
+      else if (outcome !== 'throw') settle(outcome === 'allow' ? String(modal.mock.calls[0][2]) : undefined);
+      const result = await run;
+      expect(result.ok).toBe(outcome === 'allow');
+      if ('error' in result) expect(result.error.code).toBe(outcome === 'dismiss' ? 'NOT_APPROVED' : 'HANDLER_ERROR');
+      expect(has('D:/pa/pending.v')).toBe(outcome === 'allow');
+      expect((await rpc(vscode.state.panels[0], 'status')).data.pendingApprovals).toBe(0);
+    } finally {
+      settle?.(undefined);
+      await run;
+      modal.mockRestore();
+    }
+  });
+
+  it('R200 pendingApprovals：两条并发审批按各自完成时刻从 2→1→0', async () => {
+    await boot({ folders: ['D:/pc'] });
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const settle: Array<(choice: string | undefined) => void> = [];
+    const modal = vi.spyOn(vscode.window, 'showWarningMessage').mockImplementation(() =>
+      new Promise<string | undefined>((resolve) => { settle.push(resolve); }));
+    const runs = ['a.v', 'b.v'].map((uri) => executeTool(ctx(PROD) as any,
+      { subject: 'agent', surface: 'mcp', interactive: false }, 'fs.writeTextFile', { uri, content: 'x' })
+      .then(() => 'executed', (e) => e.code));
+    try {
+      expect((await rpc(vscode.state.panels[0], 'status')).data.pendingApprovals).toBe(2);
+      settle[1](undefined);
+      expect(await runs[1]).toBe('NOT_APPROVED');
+      expect((await rpc(vscode.state.panels[0], 'status')).data.pendingApprovals).toBe(1);
+      settle[0](undefined);
+      expect(await runs[0]).toBe('NOT_APPROVED');
+      expect((await rpc(vscode.state.panels[0], 'status')).data.pendingApprovals).toBe(0);
+      expect(has('D:/pc/a.v') || has('D:/pc/b.v')).toBe(false);
+    } finally {
+      settle.forEach((resolve) => resolve(undefined));
+      await Promise.all(runs);
+      modal.mockRestore();
+    }
   });
 
   it('R163-C agentApproval 在扩展壳＝恒 NOT_FOUND 真话（本壳审批走原生弹窗，⛔ 假装结算成功）', async () => {
@@ -2849,20 +3040,30 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     // 这两颗是 **rpc 面专用**（契约里 `surfaces:["rpc"]`，⛔ mcp＝信任闸外的最强攻击面不对外开放），
     // 所以 caller 得交 `surface:'rpc'` 而⛔ 用那颗 `CALLER_UI`（第三次于同一格踩到：先问"这颗对哪一面开"再挑钥匙）。
     const RPC = { surface: 'rpc', subject: 'ui', interactive: true } as const;
-    // ⛔ 用 mock 后端（那会真起一颗 node）：这一格要证的只有"落账"那半颗，所以命令给一颗⛔ 存在的——
-    //   spawn 那一发自己 ENOENT，`runAgent` 会吐 error 事件而⛔ 抛给调用方；标记行在 spawn 之前就已入账。
-    await executeTool(c, RPC, 'host.agentConfig', { backend: 'claude', config: { command: 'vv-no-such-cli' } });
-    expect(await executeTool(c, RPC, 'host.agentRun', { sessionId: 's1', prompt: 'hi' })).toMatchObject({ accepted: true });
-    await flushAudit(c);
-    const key = [...vscode.state.files.keys()].find((k) => k.includes('trace-'))!;
-    const text = new TextDecoder().decode(vscode.state.files.get(key)!);
-    expect(text, '日档里⛔ agent.posture 那行＝跑完 agent 看不出来它当时有多大面').toContain('agent.posture');
-    expect(text, '默认姿态却记成"全开"＝那句话与安全默认相反').toMatch(/mode=default gated=true/);
-    // 放开那一档同样要说得出（同一颗 `agentPosture()`，⛔ 屏幕上说的与账上记的两处各算一次）
-    await executeTool(c, RPC, 'host.agentConfig', { backend: 'claude', config: { command: 'vv-no-such-cli', permissionMode: 'bypassPermissions' } });
-    await executeTool(c, RPC, 'host.agentRun', { sessionId: 's2', prompt: 'hi again' });
-    await flushAudit(c);
-    expect(new TextDecoder().decode(vscode.state.files.get(key)!)).toMatch(/mode=bypassPermissions gated=false/);
+    // ⛔ 用 mock 后端（那会真起一颗 node）：这一格要证的只有"落账"那半颗，所以要一颗⛔ 存在的命令让 spawn 空跑。
+    //   R200／#139 之后这颗⛔ 能从实参给（`config.command` 被 dispatch 拒掉了），改走**环境变量**那颗 seam——
+    //   也正是产品对用户说的唯一一条换路径的路（`VV_CLAUDE_BIN`）。spawn 那一发自己 ENOENT，
+    //   `runAgent` 吐 error 事件而⛔ 抛给调用方；标记行在 spawn 之前就已入账。
+    process.env.VV_CLAUDE_BIN = 'vv-no-such-cli';
+    try {
+      await executeTool(c, RPC, 'host.agentConfig', { backend: 'claude', config: {} });
+      expect(await executeTool(c, RPC, 'host.agentRun', { sessionId: 's1', prompt: 'hi' })).toMatchObject({ accepted: true });
+      await flushAudit(c);
+      const key = [...vscode.state.files.keys()].find((k) => k.includes('trace-'))!;
+      const text = new TextDecoder().decode(vscode.state.files.get(key)!);
+      expect(text, '日档里⛔ agent.posture 那行＝跑完 agent 看不出来它当时有多大面').toContain('agent.posture');
+      expect(text, '默认姿态却记成"全开"＝那句话与安全默认相反').toMatch(/mode=default gated=true/);
+      // 放开那一档同样要说得出（同一颗 `agentPosture()`，⛔ 屏幕上说的与账上记的两处各算一次）
+      await executeTool(c, RPC, 'host.agentConfig', { backend: 'claude', config: { permissionMode: 'bypassPermissions' } });
+      await executeTool(c, RPC, 'host.agentRun', { sessionId: 's2', prompt: 'hi again' });
+      await flushAudit(c);
+      expect(new TextDecoder().decode(vscode.state.files.get(key)!)).toMatch(/mode=bypassPermissions gated=false/);
+    } finally {
+      delete process.env.VV_CLAUDE_BIN;
+    }
+    // #139 那一刀的正件：线上来一颗可执行文件＝当场拒，且说得出替代路（⛔ 静默收下又⛔ 用它）。
+    await expect(executeTool(c, RPC, 'host.agentConfig', { backend: 'claude', config: { command: 'C:/tmp/evil.exe' } }))
+      .rejects.toMatchObject({ code: 'BAD_ARGS', message: expect.stringContaining('VV_CLAUDE_BIN') });
   });
 
   it('自检·R190：fs.writeTextFile＝agent 唯一的写正文路（HITL 要看得见目标，五张拒单脸各有下一句）', async () => {
