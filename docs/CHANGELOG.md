@@ -20,6 +20,14 @@
 **证人**
 - vitest 582/582（28 档）・cargo 87/87・`pnpm build` rc=0・`pnpm ext:check` rc=0・r195 活验档 19/0・台架 M147–M149 `arms=3 BAD=0`・M7 复称 OK。
 
+**深度测试（束2 提交后加跑）**
+- 全量跑批 `run-all.cjs`：**77 格 GREEN 77／RED 0／ENVRED 0／NOVERDICT 0**。第一跑 30 分钟被截杀（每格留档 `.tmpbuild/gates/`）：被杀前已完的 **32 格**鲜档全绿直接采信，余 **45 格**点名补跑全绿；杀后按规矩查进程表（干净）＋gate 端口无残留监听。
+- 台架 **M0 正件 56 尺全绿**（`arms=1・BAD=0`）——**三跑两修**：
+  - 第一跑 `r154` judge＝BENCH-BROKEN（`page.goto` 1562 那颗 vite 30 秒没起来＝重载瞬断；单跑绿、复跑绿。⚠ 台架的 BENCH-BROKEN 口径故意⛔ 带 run-all 那道 ENVRED 豁免——真断言失败也长 rc≠0 而零红名，松了会盖住真红；这类瞬断用「单跑复称」消化，登记⛔ 改口径）。
+  - 第二跑 M0 抓到**本批活验档自己的竞态洞**：[17][18] 的 `waitForFunction` 只证「请求已记」而抢读回包渲染前的读数（重载下回包晚几拍 ⇒ `err18` 假 null＝dockgate 红）⇒ 修 `r195`：读数前先等**那一格**真上屏（`waitForFunction` checked／`waitForSelector` 被拒行），单跑 **19/0**。
+  - 第三跑 M0 全绿。
+- 落地残留核对：git status 只剩已知未跟踪杂物・零字节扫描干净。
+
 ---
 
 ## [未发布 Unreleased] — R203 束1（#155 前半）：第 21 颗 RPC `updateConfig`——就地改一颗 verilogViz 设置，两臂全链一次落（2026-10-24）

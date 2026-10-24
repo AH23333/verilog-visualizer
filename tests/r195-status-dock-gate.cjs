@@ -321,6 +321,8 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     const before17 = await updCalls(page11);
     await page11.click('[data-testid="set-compile.noFlatten"]');
     await page11.waitForFunction(() => window.__vvHost.hist.reqs.filter((r) => r === 'updateConfig').length > 0, { timeout: 5000 }).catch(() => { });
+    // ⚠ 上面那等只证「请求已记」；回包渲染晚几拍（重载下拉开过——M0 第二跑就红在这）⇒ 读数前先等**那一格**真上屏。
+    await page11.waitForFunction(() => { const el = document.querySelector('[data-testid="set-compile.noFlatten"]'); return el && el.checked === true; }, { timeout: 5000 }).catch(() => { });
     const after17 = await updCalls(page11);
     const chkOn = await page11.$eval('[data-testid="set-compile.noFlatten"]', (el) => !!el.checked).catch(() => null);
     const err17 = await page11.$('[data-testid="set-err-compile.noFlatten"]');
@@ -350,6 +352,8 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     await page12.fill('[data-testid="set-sandbox.gridSize"]', '999');
     await page12.keyboard.press('Enter');   // DraftField：回车＝blur＝交这一颗（⛔ 逐键发 RPC）
     await page12.waitForFunction(() => window.__vvHost.hist.reqs.filter((r) => r === 'updateConfig').length > 0, { timeout: 5000 }).catch(() => { });
+    // ⚠ 同 [17]：「请求已记」≠「被拒那行已渲染」——拒单回包晚几拍，抢读＝err18 假 null（M0 第二跑红的正是这）。
+    await page12.waitForSelector('[data-testid="set-err-sandbox.gridSize"]', { timeout: 5000 }).catch(() => { });
     const err18 = await page12.$eval('[data-testid="set-err-sandbox.gridSize"]', (el) => el.textContent).catch(() => null);
     const g18 = await page12.$eval('[data-testid="set-sandbox.gridSize"]', (el) => String(el.value)).catch(() => null);
     const errRows = await page12.$$('[data-testid^="set-err-"]').then((els) => els.length).catch(() => -1);
