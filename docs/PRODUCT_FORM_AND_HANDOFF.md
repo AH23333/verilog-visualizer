@@ -1786,3 +1786,10 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 - **途中一笔（散文尺第二课）**：束1 落账里引用旧值写出的『全册／tools＋数字＋颗』邻接形被 contractSchemas 那把尺当现行声明咬红（连同 ⚠ 警示文字里自含的反例——教训笔记引用那个形状时同样会中招，本行就是第三踩后改口的）——改写成「颗数 56→57」非邻接形收口。
 - **验证**：vitest **581/581（28 档）**・cargo **83/83**・`pnpm build` rc=0・`pnpm ext:check` rc=0・活验档 8/8・零字节扫描＋git status 干净（只有已知未跟踪杂物）。
 
+**深度测试段（2026-10-24，束2 提交后、用户令"深度测试"加跑）**：
+- **全量跑批 `node tests/run-all.cjs`：77 格 GREEN 77／RED 0／ENVRED 0／NOVERDICT 0**（r164 26 判、r195 16 判、r154 11 判、r163c 7 判全含在内；原始输出 `.tmpbuild/gates/`）。
+- **台架 M0 正件（`python -u .tmpbuild/r171-bench.py M0`）：arms=1・BAD=0＝56 把尺现盘全绿**；起手预检抓到一颗**过期针**——M49 那臂的针文本「tools 56 颗」随束1 名册 56→57 过期（命中 0 次，全量台架会被它 `exit(2)` 拦死）——已换针「tools 57 颗」（CONFIG_PROTOCOL 恰好命中一次），单跑 `M49` 复称 OK（schemas=red(1)，变异后还原 sha 对）。
+- **所属/相邻档单跑 22 颗全绿**（R202 动了 `useHostCompile`＝每颗画布起手多一发 RPC，回归面按"起 CanvasApp 的档"全扫）：r164 26/26・r202 8/8・r81（静态钉 useHostCompile.ts）9/9・r195 16/16・r42 22/22（首跑起服竞态，复跑绿）・r137 12/12・r83・r135×2・r57・r61・r62・r92・r85・r99・r115・r46・r44・r43e・r40・r37・qc-preview。
+- **死档两族现读确认（与 R202 无关的 pre-existing 债）**：r58/r59 死于 `src/store/fileStore.ts`（旧 React 店整颗退役，_ui.cjs 档头注有案）；r116 红在等老外壳锚 `button[data-activity]`（r83 档头注同一族）。三颗都不在 run-all 维护册里，⛔ 本段顺手"修活"——动它们＝把已退役的旧 UI 再请回来。
+- **收尾规矩照走**：跑批后 git status 干净（只有已知未跟踪杂物）＋零字节扫描无新增。
+

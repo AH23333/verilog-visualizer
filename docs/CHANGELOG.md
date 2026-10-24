@@ -19,6 +19,11 @@
 **证人**
 - vitest 581/581（28 档）・cargo 83/83・`pnpm build` rc=0・`pnpm ext:check` rc=0・活验档 8/8・零字节扫描＋git status 干净。
 
+**深度测试（束2 提交后加跑）**
+- 全量跑批 `run-all.cjs`：**77 格 GREEN 77／RED 0／ENVRED 0／NOVERDICT 0**；台架 **M0 正件 56 尺全绿**（arms=1・BAD=0）。
+- 台架起手预检抓到 M49 臂过期针（「tools 56 颗」随名册 56→57 过期，全量台架会被 `exit(2)` 拦死）——换针「tools 57 颗」，单跑 M49 复称 OK。
+- 所属/相邻档单跑 22 颗全绿（起 CanvasApp 的档全扫，r164/r195/r81 等在列）；死档两族（r58/r59 fileStore、r116 老锚）现读确认为 pre-existing 债，与 R202 无关。
+
 ---
 
 ## [未发布 Unreleased] — R202 束1（#159 前半）：桌面编译日志从"屏幕是唯一副本"到落盘留档——`appendOutput`/`publishProblems` 两臂转正＋第 20 颗 RPC `compileLogSnapshot`（2026-10-24）
