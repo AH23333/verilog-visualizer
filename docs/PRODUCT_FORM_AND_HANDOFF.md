@@ -18,7 +18,7 @@
 
 1. **VS Code 扩展**（`.vsix`，上架插件市场）——复用 VS Code 原生 webview 与文件系统。**闸序与线协议的正本住这一侧**（`executeTool` 的①②③④硬序＝两壳共同判据的来源）。
 2. **独立桌面 App**（Tauri 打包的 `.msi` / `.app`）——不依赖 VS Code，双击即用。**★ 先发的唯一主形态**（R200／§8AB 那条路线裁决）。
-   ⚠ 而"双击即用"这句**今天⛔ 兑现**：桌面⛔ 任何"打开／换工程目录"入口，工程根＝启动 cwd（**#142**）。
+   ⚠ 而"双击即用"这句**半兑现**：**入口已在**（菜单「工程 → 在新窗口打开工程…」`Ctrl+Shift+O` ＋原生 `pick_folder` ＋ 以选中目录为 cwd spawn 本 exe，R200／束6 落地・§8AF 记射程），⛔ 判净（欠真机那一格：菜单在不在／新窗读到的根／原窗不受影响）。**还差半颗**：从资源管理器双击 `.exe` 启动时工程根＝exe 那颗目录，而程序⛔ 记住"上次打开的工程"，也没有屏幕上的入口（首页那颗按钮）⇒ 用户每次都要走菜单栏，"双击即用"这句到这一步才真成立（**#157**）。
 
 两者**共用同一份 Web SPA**（`dist/`），并由**内嵌的 AI 对话面板**驱动 agent 直接改工程代码、跑仿真。
 
@@ -96,7 +96,7 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 ### 2.3 Tauri 桌面壳（`src-tauri/`，本次全新）
 - `src-tauri/tauri.conf.json`：`withGlobalTauri:true`、窗口 1280×800、资源拷 `mock-agent.mjs`、
   `frontendDist: ../dist`（与扩展壳共享同一份构建产物）；`app.security.capabilities: ["default"]`。
-- `src-tauri/src/protocol.rs`：Rust 端线协议，镜像 `dispatch.ts` 的 16 颗 RPC（文件读写用 `std::fs`）；
+- `src-tauri/src/protocol.rs`：Rust 端线协议，镜像 `dispatch.ts` 的 19 颗 RPC（文件读写用 `std::fs`）；
   **并按 `vvh` 字段分道**——`req` 走 RPC 表，`doc` 走文档通道（`ready`/`edit`，见 §3.5）。
 - `src-tauri/src/main.rs`：`AppState` 除工程目录外还持 `open_doc`（此刻在编辑哪颗文件）。
 - `src-tauri/src/agent.rs`：Rust 端 agent 运行时，`std::process::Command` spawn mock/aider/claude，
@@ -105,6 +105,12 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
   cargo build 当场红（Tauri v2 权限标识符只吃小写 ASCII/连字符，下划线+不存在的插件名双违规）——
   实证：**app 级自定义命令（generate_handler!）本就不走 capability ACL**，任何能 postMessage 的 webview 都能 invoke，
   ⛔ 需要也⛔ 能给 capability 白名单化；要收紧面得走自定义协议层守卫。（2026-10-21 真编译揪破的口误，原文"关键缺失补丁"作废。）
+- ⚠ **2026-10-24（R200 束5）第二次口误与复正**：那一版曾给这颗档补上 `dialog:default`，理由是「桌面 `window.dialog()` 不吃授权＝真机选目录当场被 ACL 拒」。
+  按 `Cargo.lock` 现读的那版插件源码（**2.8.3**；registry 的另一面镜像里还躺着一颗 2.7.2 旧副本，读错过一次）否掉：`src/desktop.rs:172 pick_folder`
+  把 rfd 直接扔进 `run_on_main_thread`，全程⛔ 进 IPC、⛔ 查授权（同 crate 的 `lib.rs`／`desktop.rs` 现读 0 处 acl／ipc；授权只在 `commands.rs` 那一面生效＝只有 JS 侧调用会撞）。
+  ⇒ 那颗授权既保不住 #142 的选目录，反而把 `allow-open`／`allow-save`／`allow-message` 整扇交给 webview＝**#167d 关的正是这扇门**，已摘回、现读只剩 `core:default`。
+  这颗档的 `description` 现在写明每颗权限各自的由来（`core:default`＝三张入口都按 `tauri.core.invoke('vvh_request')`＋`tauri.event.listen('vvh-message')`，事件面吃 ACL）
+  以及上面这条改口；证人＝`tests::capabilities_grant_exactly_what_the_webview_can_reach`（**双向**对账：webview 按得到的必须发到，发到的必须 webview 按得到；台架 M88＝多发一颗真存在的 `dialog:default` 要红、M89＝把 `core:default` 换成盖不住 listen 的真权限要红）。
 - `src-tauri/icons/`：占位图标（`icon.ico` 须为**经典 BMP-DIB 格式**，不是 PNG 塞 ICO）。
 
 ### 2.4 启动脚本（`package.json`）
@@ -125,7 +131,7 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 - 前端 → 宿主：`{ vvh: 'req', id: string, method: string, args: any }`（经 `postMessage` 或 `tauri.core.invoke('vvh_request', {msg})`）
 - 宿主 → 前端：`{ vvh: 'res', id, ok: boolean, data? | error? }`（经 `webview.postMessage` 或 `app.emit('vvh-message')`）
 
-### 3.2 RPC 方法清单（17 个，两个壳同名实现；漂移闸①锁等式）
+### 3.2 RPC 方法清单（19 个，两个壳同名实现；漂移闸①锁等式）
 | method | 作用 | 备注 |
 |---|---|---|
 | `getConfig` | 拉全量设置 | Tauri 无设置 UI，回硬编码默认 |
@@ -145,11 +151,14 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | `listSources` | 盘工程根下的编译域源码（`.v/.sv/.vh`）＝首页「Verilog 工程」卡数据源 | R164；域界主人 `shared/verilogDomain.ts`，Rust 那份抄件由**漂移闸⑩**逐字钉（含 `readSource` 那颗 2 MiB 帽同数） |
 | `readSource` | 读一份源码/部件正文＝闭包引擎的 `readText` 接口 | R164；三道边界逐颗过（`sanitize_rel` 消毒→域界∪`.djs`/`.gate`→字节帽），越界 `BAD_ARGS`、缺档 `NOT_FOUND`、超帽 `TOO_LARGE`；Rust 侧同一套判据有 `cargo test` 五臂（含扫真夹具 `test_files/` 那一臂） |
 | `writeTextFile` | 把整段正文写进工程内一档（桌面桥·写面） | R163-A；vscode 端实体＝与 agent 面 `fs.writeTextFile` `同一颗` `toolsFs.writeSourceText`（六道拒单只长在一处），桌面端 Rust 镜像 `write_text_at`——射程/跳目录/帽三颗由漂移闸①-c 钉同值，必填闸吃 `shared/apiRequired.json`（①-b 与 `RPC_SCHEMAS` 对账） |
+| `agentApproval` | HITL 浮卡的回执（第 18 颗，R163-C） | 实参 `{approvalId, approved}`；桌面侧 `approval::resolve` 摘得到在途颗＝结算，摘不到＝那颗已被 540s 超时结算过（交回 `resolved:false` 真话，卡自收）。`approvalId` 与账上那行 `traceId` 同串 |
+| `status` | 读壳的姿态（第 19 颗，R195） | 六颗键**两壳同形**（束5 现读：桌面 `protocol.rs::status_json` ⇄ 扩展 `dispatch.ts` 的 `status` 支）＝`shell`/`gatesPresent`/`bridgeListening`/`pendingApprovals`/`override`/`grants`；角标与首页那句的数据源，⛔ 轮询——每读进账。⚠ `gatesPresent` 在两壳都是写死的 `true`（桌面 `protocol.rs::status_json` 现读 :1263／扩展 `dispatch.ts:457`）——这颗**按设计**答的是"闸与账这两样装了吗"（内置⇒恒真，证人 `protocol.rs:1866` 明写它⛔ 依赖工程档案），⛔ 是"这轮配置解析健康吗"；同行的 `pendingApprovals` 两壳都是活的（桌面 `approval::pending_count()`，证人现读 `:1876` 钉"在途 2 颗数得出来"；扩展 `pendingApprovalCount()`，`toolRegistry.ts` 真加真减）⇒ #145 已结案，口径见 CHANGELOG 那句"#145 只收真实审批计数" |
 
 ### 3.5 文档通道（`vvh:'doc'`，与 RPC 同一根管子、**不同信封**）
 - webview → 宿主（入向三颗）：`{vvh:'doc', op:'ready'}`（挂载完握手）／`{vvh:'doc', op:'edit', content:<全量序列化串>}`（SandboxCanvas commit，300ms debounce）／`{vvh:'doc', op:'completeBindings', docName, hits:[{ctx,name,file}]}`（提示条「写全配置」，R169 起两壳都认）。
 - 宿主 → webview（出向四颗）：`{vvh:'doc', op:'init', docName, content, siblings}`／`{vvh:'doc', op:'revert', content, reason?, why?}`／`{vvh:'doc', op:'siblings', docName, siblings}`／`{vvh:'doc', op:'bindingsWritten', docName, written}`。
   - `revert` 的 `reason:'writeFailed'`＋`why`＝宿主**写盘失败**才带（R169）：画布据此上屏一句「这一版没能写进文件…」，⛔ 让用户看着自己改的东西消失。用户自己点 Revert 那句不带 reason＝⛔ 谎称没存进去。
+  - `reason:'missingContent'`＝信封**没带正文**（`content` 缺或类型不合）时，两壳都在**动盘之前**拒这一枪（R200·#134）：交回磁盘真值，画布上屏的是**前端自己那句**（⛔ 念宿主交回的硬中文＝#143 那一族），桌面另落一行 `doc:edit` 账（verdict 吃 `gates::verdict_for("BAD_ARGS")`，⛔ 手写 `"error"`）。⚠ 与"合法的清空"分得很死：`content:''` 照写——两形由 `DocAct::Edit(Option<&str>)` 分开，旧那颗 `unwrap_or("")` 就是折笔本身（一颗坏信封能把用户的 `.djs` 清空而账上记 `auto` 成功）。
   - `siblings`＝部件清单换代推送（R160 那条活路）。桌面壳单文档（`open_doc` 一颗槽），当前档自己不在 siblings 里 ⇒ **编辑当前档不推**，只有改动 `.djs` 集合的写面推（`copyToSandbox`/`importLegacyData`/另存成 `.djs`）。
 - ⚠ **信封必须按 `vvh` 字段分道**。R161 的 Rust 端只解 RPC，于是 `edit` 落进「未知方法」黑洞：
   桌面壳里编辑全部丢掉、回包 `id=""` 没人认领 ⇒ **屏幕上连一个错都不报**。R162 修好并加了漂移闸⑥（专锁这一层，
@@ -225,7 +234,7 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | 36 | ✅ **"要不要人点头"这颗决定有三份真源，其中一份是 fail-open**（R197 现读发现，同批收） | 桌面壳那张 `DESKTOP_TOOLS`（`mcpserver.rs`）把契约的授权字段**又抄了一遍**，而抄本没有对账尺兜着（旧的那把只比"名字在不在"＋一份**手抄的四颗审批名单**）。现读探针（`.tmpbuild/r197-probe.cjs`）量出四处分岔：`host.copyToSandbox`·审批 桌面=true／契约=false，`host.setDocBindings`·审批 同上，`host.setDocBindings`·sideEffects 桌面=file-write／契约=config-write，**`host.importLegacyData`·审批 桌面=false／契约=true＝最后一颗是 fail-open**——契约（＝扩展壳执行器读的那份）说要人点头，桌面桥直接放行，同一道审批在两壳给出相反答案。⚠ 那颗手抄名单本身也已经过期（漏 `host.importLegacyData`、多两颗契约里 false 的）＝**第五份副本** | ✅ R197＝档位收回**契约一处**：桌面那张表逐颗改成与契约同值（两颗放开、一颗上闸、标签改回 config-write），并加**两颗互为 redundancy** 的对账尺——cargo `registry_authorization_matches_the_contract`（吃编译进程序的 `DESKTOP_TOOLS` 本体）＋vitest `tauriMirror` ①-e（改成按字段对契约，⛔ 再手抄名单，且带"切片掉到 8 颗以下＝尺瞎"的门槛）。要翻任何一颗的档位，现在只需改 `vv-api.defaults.json` 一处，两壳同动，改错一边当场红。证人＝台架 **M42/M43/M44**（桌面审批旗／桌面标签／**契约那侧先动**三轴各打红，两把尺一起响）。⚠ 顺手照出来的**没修**的那半＝下面 #37 |
 | 37 | ✅ **桌面注册表的 `returns` 与契约不同形，而 `sys.listTools` 是同名两义**（R197 现读登记 → **R198 收**，处置见最后一格） | 同一支探针读出四颗形状分岔：`sys.readAudit` 契约＝`exists,date,total,lines` 而桌面＝`lines,file`；`host.copyToSandbox`/`host.importLegacyData` 契约＝`string[]` 而桌面＝`written:string[], skipped:number`（**这两颗更像"契约过期"**：扩展壳 R166 之后交回的到底是落点名数组还是对象，要现读 `toolsDomain` 的 `return` 现场再判谁对）；`host.saveExportFile` 契约＝`string\|false` 而桌面＝`string`（桌面⛔ 对话框＝没有"用户取消"那一下，可能是**故意的**，但那句话得写在契约里）。⚠ 最深的一颗是 `sys.listTools`：**同一个 id 在两壳回答两个问题**——扩展壳交回契约全册（现读 56 颗），桌面交回自家注册表（8 颗），外部 MCP client 吃的是同一份 `mcp-server.cjs`，它无从知道"这次拿到的是全集还是子集"＝§4#27"这颗工程有多深没有唯一答案"那一族的 API 版 | 下一刀＝R198，按**两问分别定**：①形状——逐颗现读扩展壳 handler 的 `return` 现场，判"契约过期"还是"桌面另形"，过期就修契约（`returns` 那把尺③会拿真回包比顶层键），另形就写成分支（串里两侧带空格的竖线＝互斥下落，那颗语法本来管这个）；②`sys.listTools`——要么桌面那颗改名（如 `sys.listShellTools`，⛔ 再同名两义），要么在契约 `description`／`returns` 里明说"各壳交回本壳在册的那批"并让 `total`/`shell` 两颗键**真的在场**（让调用方数得出来）。判据＝把 `returns` 也纳进 #36 那两把对账尺（它们现在只查 perm/sideEffects/requiresApproval/surfaces）。<br>✅ **R198 已收**（同一批把上面两问都办了，读数见 §8Y）：**①`returns` 进了那两把尺**——比法用契约自己的**分支**语法（串里两侧带空格的竖线＝互斥下落，正本 `shared/returnsShape.ts`），⛔ 新造一套"允许不同"的口径；三处因此现形并各自定掉：`host.copyToSandbox`／`host.importLegacyData` 桌面声明的 `written:string[], skipped:number` 是**说了一件实现从没做的事**（那颗 `skipped` 从未存在，悬空计数只 eprintln）⇒ 改成与契约同串 `string[]`；`bindings.get` 桌面写 `bindings:object` 比契约 `Record<string,string>` 宽一格＝把"名字→文件"说糊 ⇒ 改回契约那支。**②`sys.readAudit` 顺带抓出两颗**：桌面的 `date` 实参被**整个吞掉**（传 2020-01-02 拿到今天的账还回 `ok:true`＝与 #105 同族），且帽是 500 而契约/扩展壳说 200＝一句两本书——现在认 `date`（含 8 位数归一、形状不合当场 `BAD_ARGS`）、帽收 200、回包交回 `{exists,date,total,lines,file}` 五颗（`total`＝整档行数＝⛔ 把尾 N 行读成"这天只有 N 笔"）。**③`sys.listTools` 同名两义**＝交回里加 `total`＋`scope`（扩展壳 `scope:"contract"` 交全册 56 颗；桌面桥 `scope:"desktop-registry"` 交本壳在册 8 颗）⇒ 外部 MCP client 数得出自己拿到的是全集还是子集（R172"帽咬了而那句不上屏"的 API 版）。⚠ 只剩**一颗**有意分岔走带理由的名单：`host.saveExportFile` 契约 `string\|false` 里 `false` 那支＝"用户在保存对话框按了取消"，桌面壳不弹对话框＝那支永不出现（名单每一颗都反向查"现在确实还分岔"，修好就销账——`sys.listTools` 本批就是这样从名单里删掉的）。台架四臂 **M45**（pipe 模式改回 MESSAGE→真 Node 客户端连不上）／**M46**（桌面 returns 写回糊的那格）／**M47**（契约少声明一颗 `file`）／**M48**（`read_audit` 又吞 date）。 |
 | 38 | ✅ **桌面壳的"配置"是一句写死的话**（R199 深度检查 API 层现读，同批收） | 同一颗 `getConfig`：扩展壳现读 `vscode.workspace.getConfiguration('verilogViz')`（15 颗键的说明书在 `extension/package.json`），而桌面壳交回的是一颗**写死的 json! 字面量**——`grep api.json｜verilogViz｜settings.json` 在 `src-tauri/src/*.rs` **零命中**＝整条线没有任何配置读盘。后果不是"少个功能"而是**假权威**：独立桌面上顶层模块／yosys 选项／展平与优化／网格／自动仿真全都改不动，而画布照旧把那 14 颗开关当"用户的配置"显示；类型写错或越界的值（`gridSize: 999`）今天还⛔ 任何取舍，直接进渲染层。 | 处置＝**折叠规则收成一颗主人**：`shared/hostConfig.ts`（14 颗的类型／名单／上下限／默认值＋"认不下就点名"），`shared/hostConfigFixtures.json` **20 案**成对判（vitest 吃 TS 那颗、cargo 吃 Rust 镜像 `fold_vv_settings`，改一边不改另一边各红一头）；桌面 `get_config` 改成真读 `<工程根>/.vscode/settings.json`（VS Code 工作区设置落盘的同一颗文件，⛔ 新造第二份格式），回包补四颗出处 `sourceKind`／`sourcePath`／`sourceError`／`ignored`，首页把那句念出来（活验档 r164 新增 **[13]/[14]** 两格：有那份文件＋两颗没认／缺档那一档说"用的是默认值"）。表本体还配了一把"说明书对账"：`VV_SPECS` 与 `extension/package.json` 的 type／enum／min／max／default 逐颗相等（M50 改默认值⇒`hostcfg` 红，M52/M53 改 Rust 镜像⇒`hcfgc`+`hcfgg` 红，M54 摘 `sourceKind`⇒`hcfgg`+`mirror` 红，M55 扩展壳改名⇒`returns` 红）。**⛔ 顺手把"让用户手写 JSON 就算配好"当结论**：桌面那张能改设置的脸还欠着＝新立 #120（README 已当场承认这一格）。 |
-| 39 | ✅ **工程 `.vv/api.json` 的"只收窄"在桌面壳整条没人读**（R200 收，含 #126 与 #122 同批） | 三条现读叠在同一根线上：① `src-tauri/src/` 对 `api.json` 与 `grants` **零命中**＝合并规则只住 `extension/src/apiSurface.ts` 一份文件；② 桌面**用户面**（webview→RPC 那 19 颗）只跑必填闸一道（`protocol.rs` 里 `surface`、`interactive`、`grants` 全零命中，账倒是一枪一行）；③ `apiOverrideSnapshot().narrowed` 写的是 `merged !== DEFAULTS`，而合并块结尾无条件重建对象＝任何一份**被接受**的档都算"已收窄"。合起来的后果：同一份工程在 VS Code 里关掉某条端点是真闸、在独立桌面上照打照写，而自检与角标还会说"收窄生效了" | 把规则收成一份主人 `shared/apiOverlay.ts`（四张表＋`foldApiOverlay`＋`surfaceOpen`），`apiSurface.ts` 退化成"问 vscode 要原文＋存生效账"；桌面新增 `src-tauri/src/gates.rs` 镜像，默认账 `include_str!` 随包那颗（⛔ 第二份工具账），接进**两条线**：MCP 桥在"在册"与"必填"之间补上端点这一档，用户面新增 `gate_rpc`（端点→必填，硬序同扩展壳）。`narrowed` 口径改成只数**会被闸读到的字段**（端点集／总开关／审批档）。上屏：桌面 `status` 交回 `override` 四颗，角标分三档下落（含"在场但没改动生效字段"那句反面哨兵），活验＝`r195-status-dock-gate` 新增两格；扩展壳那颗 `status` 同步补 `override`（同一颗方法两壳键集⛔ 同＝§4 老纪律），契约 `host.status` 与 `sys.selfCheck` 的 `returns` 两处同改，`contractReturns` ③ 拿真回包比键名兜住 | 结案读数：`pnpm test` 489/489（新档 `apiOverlay.test.ts` 六格）・`cargo test --offline` 50/0（新六格含 `api_overlay_matches_shared_fixtures` 吃同一张 19 案夹具）・`r195` 7/7・`ext:check` rc=0・`api:doc` 自愈一次后 rc=0。台架新臂 M56–M63 八颗，各打两壳独立红。**⛔ 就此认为"工程档案做完了"**：`.vv/api.grants.json`（subject→白名单）在桌面照旧零命中＝**#116 剩下的那一半**；桌面 `configHash` 恒空串＝**#128**（本批让桌面读到了那份档，那颗数终于有东西可折）；桌面⛔ 一张能改设置的脸＝**#120** 照旧开放 |
+| 39 | ✅ **工程 `.vv/api.json` 的"只收窄"在桌面壳整条没人读**（R200 收，含 #126 与 #122 同批） | 三条现读叠在同一根线上：① `src-tauri/src/` 对 `api.json` 与 `grants` **零命中**＝合并规则只住 `extension/src/apiSurface.ts` 一份文件；② 桌面**用户面**（webview→RPC 那 19 颗）只跑必填闸一道（`protocol.rs` 里 `surface`、`interactive`、`grants` 全零命中，账倒是一枪一行）；③ `apiOverrideSnapshot().narrowed` 写的是 `merged !== DEFAULTS`，而合并块结尾无条件重建对象＝任何一份**被接受**的档都算"已收窄"。合起来的后果：同一份工程在 VS Code 里关掉某条端点是真闸、在独立桌面上照打照写，而自检与角标还会说"收窄生效了" | 把规则收成一份主人 `shared/apiOverlay.ts`（四张表＋`foldApiOverlay`＋`surfaceOpen`），`apiSurface.ts` 退化成"问 vscode 要原文＋存生效账"；桌面新增 `src-tauri/src/gates.rs` 镜像，默认账 `include_str!` 随包那颗（⛔ 第二份工具账），接进**两条线**：MCP 桥在"在册"与"必填"之间补上端点这一档，用户面新增 `gate_rpc`（端点→必填，硬序同扩展壳）。`narrowed` 口径改成只数**会被闸读到的字段**（端点集／总开关／审批档）。上屏：桌面 `status` 交回 `override` 四颗，角标分三档下落（含"在场但没改动生效字段"那句反面哨兵），活验＝`r195-status-dock-gate` 新增两格；扩展壳那颗 `status` 同步补 `override`（同一颗方法两壳键集⛔ 同＝§4 老纪律），契约 `host.status` 与 `sys.selfCheck` 的 `returns` 两处同改，`contractReturns` ③ 拿真回包比键名兜住 | 结案读数：`pnpm test` 489/489（新档 `apiOverlay.test.ts` 六格）・`cargo test --offline` 50/0（新六格含 `api_overlay_matches_shared_fixtures` 吃同一张 19 案夹具）・`r195` 7/7・`ext:check` rc=0・`api:doc` 自愈一次后 rc=0。台架新臂 M56–M63 八颗，各打两壳独立红。**⛔ 就此认为"工程档案做完了"**：`.vv/api.grants.json`（subject→白名单）在桌面照旧零命中＝**#116 剩下的那一半**；桌面 `configHash` 恒空串＝**#128**（本批让桌面读到了那份档，那颗数终于有东西可折；**束8 已收**＝`gates::canon_contract` 折 FNV-1a 短摘要＋`tauriMirror` ①-g 比两壳字段名册，见 §8AH）；桌面⛔ 一张能改设置的脸＝**#120** 照旧开放 |
 
 
 
@@ -1330,6 +1339,13 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 
 **桌面可发版清单**（新的下一刀顺序，取代 8AA 末段那条队列）：
 
+> ⚠ **束17 现读批注**（这张清单写于 §8AB，下面几样此后陆续落地，而清单本身⛔ 跟着改＝下一位会照它重做已经存在的东西；逐条现读见括号）：
+> ① **#142 半收**——菜单「工程 → 在新窗口打开工程…」＋原生 `pick_folder`＋以选中目录为 cwd spawn **束6 已落**（§8AF），束17 又补"记住上次工程／三档回落／没记住就自动摆框／首页说得出是哪颗目录"（§8AT）⇒ 欠的只是**真机那五格**。
+> ② **#141 脸已落**——`CanvasApp.tsx:547` 起有 `data-compile-diagnostics` 那张诊断区（`problems.length` 一非空就自动展开，束3／§8AD 落），且失败路径也写 `yosysLog`（`useHostCompile.ts:139`：`err.yosysLog` 拿不到就拿 `message` 顶上）⇒ "编译失败看不见诊断"⛔ 成立于今天。真还欠的两样：(a) **真机那一格**（那张区在他机器上是否真出现、滚得动、念得全）；(b) 桌面 `publishProblems`/`appendOutput` 仍是 `Ok(Null)`（`protocol.rs:1371-1372`）＝宿主侧⛔ 任何留档/复制出口，日志只活在屏幕上——要不要"另存诊断"归 #155 那类写面一起判。
+> ③ **#115 已落**（束10~12：名册一份主人＋面板念真值＋那颗设置键有消费者）・**#139 已落**（束7：桌面⛔ 工作区信任 ⇒ 整条"可执行文件从线上来"关掉）。
+> ④ **#120 前半已落**（束14：只读那张脸）・**后半＝#155**（第 20 颗 RPC＝就地改设置）。
+> 余下几样（⑤~）的现况请以**各束末条**为准（§8AQ/§8AR/§8AS/§8AT 一路到本批），⛔ 再拿这张清单当"还欠哪些"。
+
 ① **#142** 桌面⛔ 任何"打开／换工程目录"入口——工程根＝启动 cwd（`main.rs:30`），`git grep project_dir` 全仓**只有声明・初始化・读，⛔ 一处写**
 ⇒ 从资源管理器双击起来的形态看不见用户自己的工程，与 §0 那句"双击即用"直接冲拓扑。⚠ 那一档**本机未实测**，点验单在那颗任务里。
 ② **#141** 桌面编译失败⛔ 任何诊断出口——数据住 `useHostCompile.ts:34-35` 的 state，画布 `:47` 没取，唯一出口
@@ -1349,4 +1365,369 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 与仪器 **#132／#133**；R193/94/95 欠的变异臂与 §6 真机点验照旧（第 10 条要一台装了 claude 的机器，归他跑）。
 
 
+
+## 8AC. R200 第二束验证（2026-10-24；授权接线与审批计数，未提交）
+
+本束以 `40d9ee0` 为基线；已确认交接中的既往代理推进记录，未据此推断有代理正在并发改仓。
+
+- 授权折叠移入 `shared/apiGrants.ts`，Rust 镜像吃同一份 `shared/apiGrantsFixtures.json`。桌面 RPC 用 `desktop`、两壳 MCP 用 `agent`，schema 和说明书同步真实身份；**#130 已结案**。
+- 桌面 RPC/MCP 已读工程授权档，拒绝发生在实参检查和审批之前。两壳 status 增加 `grants` 快照；扩展的 `pendingApprovals` 改为真实在途数，审批异常也经 finally 归零。
+- 补齐 BOM、大数、profiles 数组的跨壳边界。带 BOM 的拒绝名单曾在桌面真返回成功；数组下标曾在 TS 被当作档案名。现在均保留已声明绑定的拒绝语义。Rust 启用 serde_json `arbitrary_precision`，避免无关的 `1e400` 元数据令整份授权停用；未知工具告警去重使用集合。
+- 桌面 RPC 错误信封补 `hint`；端点关闭不再建议切壳绕过，下一步不指向桌面未实现的自查工具。schema 帮助文字仅述当前规则，不再声称未知工具名无告警。
+
+**本束实跑读数**（Node 使用进程级 PATH 前置 `D:/NVM/nvm/v22.20.0`；测试 TEMP/TMP 指向本仓 `.tmpbuild`，未改全局 nvm）：
+
+| 命令 | 读数 |
+| --- | --- |
+| `pnpm ext:check` | rc=0 |
+| `pnpm exec vitest run tests/unit/extensionHost.test.ts -t '协议⑨闸③'` | 8 passed，224 skipped |
+| `pnpm test --reporter=dot` | 523 passed，23 files |
+| `pnpm build` | rc=0；仍有静态/动态 import 混用的分包提示 |
+| 在 `src-tauri` 执行 `cargo test --offline` | 57 passed，0 failed |
+| `python -u .tmpbuild/r171-bench.py M22 M66 M67 M68 M69 M70 M71 M72 M73 M74 M75` | arms=11，BAD=0；名册 judges=38，并非本跑执行了全部38把尺 |
+
+台架包含原样基线 M66；十条变异分别检验未知名告警、两侧白名单、RPC/MCP 接线、实参顺序、计数增减、status 消费点与身份词表。主代理核对失败日志：均是相应测试断言失败，不是编译错误；每臂按原字节还原并核验摘要。
+仪器自身两次错误不计作产品缺陷：扩展新测试最初误排 `executeTool` 实参，已修正并重跑；收尾链误用 `pnpm -C src-tauri exec cargo`，它因无 package 而未执行 Cargo，随后改为在 Rust 目录直接运行，结果如表。
+
+**未关闭的边界**：读取错误仍被当作缺档；坏 JSON/顶层形状沿用告警后停用的既有策略，不能称为 fail-closed。扩展只在激活时读取、桌面每请求读取的差异仍归 #116。#119 的信封断链已补，但共享 hint/verdict 主人与成对夹具仍归 #137；#126 的授权接线已补，上屏告警仍欠 #120/#145。#145 只收真实审批计数，`gatesPresent` 仍表示内置能力，并非配置解析健康。桌面类型闸 #135、文档写通道 #134/#140 均未借本束结案。
+本束未重跑77格浏览器编排，也未点验桌面界面；8AB 的全量浏览器读数属于上一束，不能移作本束证据。
+
+**下一刀仍为 #142，但撤回“只改工程根 Mutex 再刷新”的技术假设**：`protocol.rs` 的 `doc_channel` 按当前根拼写盘路径，而 `mcpserver.rs` 的 `ensure` 只启动一次并持有旧根；`approval.rs` 的审批和 `agent.rs` 的事件又是进程级广播。只换根会让旧文档、旧审批与新工程错配。
+优先按“一工程一进程”设计原生打开工程入口，自动在新工程窗口打开并保留原窗口，不要求用户重启，也不迁移在途工作；若坚持同窗热切，必须先实现文档 flush、请求工程归属、审批与 agent 隔离及桥生命周期切换。这是下批实现约束，**不是已经交付的打开工程能力**；目录选择与原生另存仍共用 dialog 依赖，避免重复改权限面。
+
+## 8AD. R200 第三束验证（2026-10-24；#141 桌面诊断出口＋编译核生命周期，未提交）
+
+**收口读数**（一条串行链跑齐；进程级 PATH 前置 `D:/NVM/nvm/v22.20.0`，测试 TEMP/TMP 指本仓 `.tmpbuild`，⛔ 改全局 nvm）：
+`pnpm build` rc=0（4.60s）・`pnpm exec vitest run tests/unit/verilogRuntime.test.ts tests/unit/i18n.test.ts tests/unit/tauriMirror.test.ts` **42/42（3 份）・**
+`node tests/r164-desktop-compile-gate.cjs` **PASS 26 / FAIL 0**・`python -u .tmpbuild/r171-bench.py M76 … M83` **arms=8・BAD=0**（台架 judges 现读 **39**）。
+证据：`.tmpbuild/r200h-{build,unit,desktop-diagnostics,bench}.log`＋三张截图 `r200f-diagnostics-{long,interface,yosys}.png`（截图属上一跑 r200f，r200h 未换名＝⛔ 把新截图当已看）。
+
+**这一束实际修掉的三件事**（前两件是上一跑那四条浏览器红的根因）：
+
+① 编译器的**日志归属**——Emscripten 在初始化时就把 `print`/`printErr` 捕获成局部 `out`/`err`（`public/yosys/yosys.browser.js:892` 现读），
+所以“初始化之后再改 `Module.print`”那根旧接线**从来没接到过一行 yosys 输出**：真语法错在屏幕上只剩一句 `Unknown error`。
+现在两颗回调在 `window.Yosys({…})` 构造时交进去，每实例一份日志（`WeakMap`），每次编译开头清空。
+② **失败后的实例生命周期**——`callMain` 抛错＝那颗 wasm 实例已 abort，旧代码把它留在缓存里 ⇒ 同一会话之后每一次编译都继续报同一句异常
+（浏览器档 [20][22] 当时就是这么红的）。现在异常后丢缓存＋丢初始化 Promise，并发等待者按**实例身份**复核再取一次；初始化失败也不再缓存 rejected Promise。
+③ **诊断出口**（#141 本体）——`useHostCompile` 的 catch 不再只活在一句短提示里：message＋hint 全文进 `problems`，原始日志进 `yosysLog`，
+桌面画布底部一块常驻「编译诊断」（原生 `<details>`，键盘可折叠，800×600 不遮首页/重编/状态条，正文按文本渲染⛔ 执行 HTML）；
+**编译前**那一段（读闭包／问绑定被宿主拒）也走同一个出口。VS Code 壳照旧只上送原生 Problems。
+
+**新证人**：`tests/unit/verilogRuntime.test.ts` 7 颗（日志不串台／异常后重建／并发等待者／初始化可重试／初始化带日志与 cause／转换器与 `io_ui` 两处带日志与 cause）
+＋ r164 档 [15]–[23] 九格；台架新臂 **M76–M83** 各打红一处（M76–M81 打 `runtime`，M82/M83 打 `gate`），八颗针起手预检各命中恰一颗。
+
+**本束欠项**（⛔ 移作已交付）：
+
+- 桌面 `pnpm app` 真机点验（那块诊断区的脸，以及 #142 的菜单／选目录／多窗在途隔离）——归他跑，§6 点验单。
+- `useHostCompile` 的**乱序防护**（`seqRef` 只认最后一次发起）现下只有实现、⛔ 一颗证人：仓里没装 jsdom／@testing-library，补它要先引依赖；
+  假宿主侧也没有“延迟交回编译单”那颗注入点。登记为未验证，⛔ 进发布说明。
+- 短提示那一格的**行为变化**：两壳现在都会 flash 一句错误摘要（旧形状只在个别路径 flash）——[21] 只钉了“VS Code 不叠桌面面板”，没钉这句。
+
+**两处仪器事实**（同一批里我自己造的，⛔ 记成产品缺陷）：① `Edit` 把 `src/canvas/useHostCompile.ts` 整档行尾翻成 CRLF，而 `core.autocrlf=true` 让
+`git diff` **两个方向都看不见**——只有按字节数三族行尾那把尺抓得到（已归一回 LF，`git diff --numstat` 前后同为 63/58＝内容行未动）；
+仪器档 `.tmpbuild/r171-bench.py` 同被翻成 LF（gitignore 内，`py_compile` rc=0）。② 一次 `pnpm exec vitest` 忘了带工作目录，命令落在仓库外
+⇒ pnpm 报 `NO_PKG_MANIFEST`，那条“读数”作废重跑（退出码非 0 而日志里一个测试名都没有＝先怀疑仪器，⛔ 归责产品）。
+
+**只读推进的后两刀**（现读行号已钉进任务，本束⛔ 动手）：**#139** 桌面其实已有 R188 的 posture 闸（`agent.rs:55/:222`），
+缺的是“该不该启动调用方点名的那颗二进制”——`agent.rs:191/:212` 把线上来的 `config.command` 原样交给 `Command::new`；
+**#140** 两壳逐字成立（`protocol.rs:82` 的 doc 分岔不进闸②③，扩展壳 `customEditors.ts:110-120` 连 `doc:edit` 那行账都没有）。
+另核 **#143**：硬中文其实住 `src/lib/host/approvalClient.ts:28/:31/:47/:48` 的 DOM 写入位，而 i18n 可见面差闸的 `SINKS`
+（`tests/unit/i18n.test.ts:245-253`）**没有 `.textContent =` 这一形＝真盲区**；Rust 那侧每工具一颗的 `detail` 句子（`mcpserver.rs:110`）另成一族。
+**#146** 现读桌面注册表只有 `sys.listTools`/`sys.readAudit`（`mcpserver.rs:165/:177`），两颗自查工具确实缺席。
+下一刀顺序照 8AB 那张清单：#142 真机 → #134＋#140（同一刀，⚠ `protocol.rs:1323` 那颗测试把 `edit` 缺正文钉成 `Edit("")`，改实现必须连断言与注释一起改）→ #115＋#139 → #120。
+
+## 8AE. R200 第四束（2026-10-24；#134 那颗坏信封＋#140/#135/#117/#128 现读更正，未提交）
+
+**做了什么**：文档通道那颗"没带正文"的 `doc:edit` 信封不再被折成空串落盘。两壳都在**动盘之前**拒这一枪并交回磁盘真值
+（`reason:'missingContent'`），画布那句由前端说（⛔ 念宿主的硬中文＝#143 那一族），桌面另上一行 `doc:edit` 账、verdict 吃
+`gates::verdict_for("BAD_ARGS")`；假宿主 `tests/_dochost.cjs` 同步跟着拒。两形分开的落点＝`DocAct::Edit(Option<&str>)`
+（旧那颗 `unwrap_or("")` 就是折笔本身），上一束预告的那颗 `protocol.rs:1323` 测试与它的注释同批改掉，⛔ 留一颗"实现改了而证人还钉着旧形状"。
+
+**本束实跑读数**（两条串行链，Node 走进程级 prepend `v22.20.0`，TEMP/TMP 指 `.tmpbuild`）：`pnpm ext:check` rc=0・`pnpm build` rc=0・
+`extensionHost -t '#134'` **1 passed（232 skipped）**・`i18n+tauriMirror` **35/35**・`cargo test --offline envelope` **23/0**・
+`node tests/r154-dochost-persist-gate.cjs` **11 PASS / 0 FAIL**（新增 [6d]）・台架 `M84…M87` **arms=4 BAD=0**（judges 现读 **42**）。
+⚠ 首跑 r154 是 `9 PASS / 0 FAIL + FATAL`：新注入用了 `window.__TAURI__` 而那一页装的是 VS Code 形状＝**仪器自己坏**，
+不是产品红；改吃该页真用得着的那条 `postMessage` 后才有上面那串数。
+
+**四颗在册任务的现读更正**（都钉进任务 metadata，⛔ 拿旧标题当开工依据）：
+
+- **#140 就地裁决**：那句"文档通道两壳都⛔ 过闸"里要改的是**声明的射程**，⛔ 是"把闸加到用户自己的保存上"。契约里⛔ 有 `doc:edit`
+  这颗（闸②③ 判的是登记在册的工具 id），§3.5 也从没说过这条吃那两道闸，而这颗信封只有自家 webview 会发（agent 走桥＋注册表）
+  ⇒ 关掉 `rpc` 面就禁止人类保存自己开着的画布＝拿 agent 的闸断用户正常用途，与"不扰正常使用"直接相反。
+  **真剩下的两颗**：① 两份说明书要把"闸管哪几条路"写清；② 两壳不等——桌面 `doc:edit` 每枪进账，扩展壳这条**连一行账都没有**
+  （落盘走 VS Code 自己的 save 管线）：要么补那一行，要么把它当**裁量**登记进 §4 那张表（与 #24 那格同一形状）。
+- **#135 更正**：标题那句"最坏一颗写出 0 字节档还说成功"**今天不成立**——写面两线都验了形状（`protocol.rs:1223-1229`、
+  `mcpserver.rs:297-300`），其余 21 颗 `unwrap_or("")` 的去向逐个问过（三颗 path 进 `api_rel`，空串＝BAD_ARGS；approvalId 折空→NOT_FOUND）。
+  剩下的只有一条窄缺口：⛔ 一颗**由 schema 驱动的通用类型闸**，每颗实参的形状今天都是手写在一处——新增参数忘了写检查就默认落
+  `unwrap_or("")`（#134 就是同一族在文档通道那一格咬人的活例）。与 #123 同刀做。
+- **#117 现读**：`audit.rs:106` 那颗 `let _ = writeln!` 是**三张脸里最哑的那一张**——建目录失败会 eprintln、开档失败会 eprintln、
+  **写失败连 stderr 都没有**。修法与先例都在场：把 `Err` 接住→进程级 `LOST` 计数＋`lastError` 串，经 `status` 交回（那颗信封已经在交
+  `override`/`grants`），"账本⛔ 能把主通道炸掉"这条底线留着。
+- **#128 现读**：`audit.rs:96` 逐字是 `"configHash": ""`。⛔ 为此拉 sha2——同一颗档里已有先例（`trace_id` 的注释：两壳只钉**字段名**
+  同一套，算法⛔ 钉），一颗稳定的 FNV-1a 短摘要即可；接线点在场（`protocol.rs:93` 每请求已算过 `gates::effective`）。与 #117 同刀：
+  两颗都动 `audit::log` 的签名。
+
+**下一刀**（清单第 ③ 项）：**#115＋#139**——做 agent 入口之前先做下限（`agent.rs:191/:212` 把线上来的 `config.command` 原样交给
+`Command::new`，桌面⛔ 扩展壳 `dispatch.ts:475/:486` 那道信任闸的等价物；两条候选见任务 #139）。之后 #120（一张能改设置的脸）
+→ #117＋#128（同一刀）→ §4#2 下半颗（原生另存，与 #142 共用那颗 dialog 依赖）。
+
+---
+
+## 8AF. R200 第五~六束（2026-10-24，未提交）：ACL 那颗对账尺改口＋`settings.json` 按编辑器的规矩读＋#142 的原生选目录已在盘上
+
+> 一句话：**这一束主要是把我自己上一批写的三处"想当然"用现读否掉**，顺带把 #142 的第一张脸（菜单→原生选目录→新进程）落到盘上。细节在 `GATE_LAYERS` ⑤-补30 与 `CHANGELOG` 同名节。
+
+- **#142 现状（已实现，⛔ 已判净）**：菜单「工程 → 在新窗口打开工程…」（`Ctrl+Shift+O`）＋ `dialog().file().pick_folder()` ＋ `project_command()` 以选中目录为 cwd spawn 本 exe
+  （`CREATE_NO_WINDOW`、⛔ shell、⛔ 继承参数），`ProjectLaunch` 的 Drop 守卫管住"选目录时父进程别退"。cargo 三格在场且绿。
+  窗口 `label` 在 `tauri.conf.json` 里没写＝吃 serde 默认（现读 `tauri-utils 2.10.2/config.rs:1954 #[serde(default = "default_window_label")]` → `:2472 "main"`），
+  所以 `windows:["main"]` 对第二个进程的窗同样命中——这颗此前只是"应该如此"，现在有行号。
+  ⛔ 仍欠真机那一格：菜单在不在、选完目录新窗读到的工程根是不是选中的那颗、原窗口不受影响。
+- **#132／束5 改口**：`dialog:default` 摘回，capability 的 description 现在写明每颗权限的由来＋改口依据；证人改成正向"webview 按得到⇒须发到"＋反向"发到⇒须按得到"。
+  教训形状：**引外部 crate 的行为要先按 `Cargo.lock` 选版本**（我读到的是镜像里那颗 2.7.2 旧副本，编译的是 2.8.3），**安全类对账要按调用方分岔**（"加固"与"开门"⛔ 是同一句话）。
+- **#147 落地**：`strip_jsonc` ＋两颗证人（含"字符串里的 `//` 原样交回"与"跨行注释⛔ 折掉报错行号"）；裁决＝工程自己的 `.vv/*.json` 仍严格 JSON（⛔ 为一颗文件把剥离器复制成两份），
+  文档侧补 §9.1 那颗"读者会抄错"的规矩句。⚠ 我这批被自己那把 `contractSchemas` 尺抓红过一次（散文里写 `project.json` 被当工具 id）——改的是尺的射程（收窄到 fenced）并后台架 M92 钉住"示例里点野 id 仍要红"。
+- **收口读数（现读）**：跑批 77 格 GREEN=74／RED=3；单跑复归因 `r164 26/0`、`r53 10/0`、`r60` 补上有界的等之后 **7/0 rc=0** ⇒ **三格全是时序／仪器坏，⛔ 一颗产品回归**；
+  vitest 532/532；cargo 63/0 且 `#[test]` 差=0；`api:doc` 幂等 sha 同；台架臂到 **M92**、M88~M92 各红一头、BAD=0。⚠ 台架 **M0 pristine 整跑本轮⛔ 称过**（"pristine 全绿"那颗总账欠着）。
+- **新增在册**：`#148`（`.vv/project.json` 运行期零读者，三种处置待裁）、`#149`（r60 那两炸——**同批内即复正**：闸门裸读 `window.__sandboxPaper` 而⛔ 等，⛔ 产品坏；那颗现在带现场过关）。
+- **下一刀**：仍是清单第 ③ 项 **#115＋#139**；顺序建议先做 #139 的下限（`agent.rs` 把线上来的 `config.command` 原样 `Command::new`），因为 #115 一入口就把它暴露在用户面前。
+  （#149 那颗"产品红"本批内已复正＝仪器⛔ 等，所以它⛔ 排在下一刀前面；留下的账是**仪器口径**：判产品红之前先问这颗读数等过没有。）
+
+---
+
+## 8AG. R200 第七束（2026-10-24，未提交）：#139 关掉"可执行文件从线上来"＋清单第 ③ 项走过半
+
+- **路线裁决（这颗归我定，理由落在证据上）**：桌面壳⛔ "工作区信任"这颗概念可借，所以 #139 的等价物**选成把自由度收掉**，而⛔ 选成"每次跑 agent 弹一张审批卡"——后者与本档 #140 那条裁定（用户自己按下的保存⛔ 再过一道闸）相反，且把"确认外部程序"变成用户每次都要点的负担（他明说过那是缺陷）。
+  收法＝表定死三颗可执行文件（`node`/`aider`/`claude`），换路径只认宿主进程的环境变量 `VV_NODE`/`VV_AIDER_BIN`/`VV_CLAUDE_BIN`（这形状不是新造的：mock 那一颗一直走 `VV_NODE`，因为打包壳的 PATH ⛔ 赌）。
+  两壳同一刀：桌面 `agent.rs::executable_for` ＋ `set_config` 拒线上 `command`；扩展 `agentRuntime.ts::backendExecutable` ＋ `dispatch.ts` 拒这颗；前端 `AgentHost` 的类型也删（留着＝给调用方一颗"能填而填了就报错"的键）。
+  ⚠ 一颗**有意的不对称**留在 `tauriMirror` ①-f 的注释里：mock 的运行时扩展壳用 `process.execPath`、桌面壳退 `VV_NODE`/PATH——⛔ 抹平，也⛔ 用"另一边不该出现这颗串"当证据（我第一次就是这么写红的）。
+- **清单第 ③ 项走到半**：#139 ✅（本轮）；#115（agent 后端四颗入口全为零）仍开放。顺序判断仍成立：先有 #139 再上 #115，否则入口一开＝把"页面能起任意进程"暴露在用户脸上。
+- **收口读数（现跑）**：`pnpm build` rc=0（tsc 就是"还有没有调用点读那颗"的尺）；vitest **533/533（24 档）**；cargo **65/0** 且 `盘上 #[test] ↔ 跑出` 差=0；`api:doc` 第一次按设计红、第二次绿且两次 sha 相同；台架 `M93`/`M94` 各红一头、`BAD=0`、起手预检全过、`judges=43`、跑完核盘⛔ 残留变异。
+- **仍欠**：#115 四颗入口；#120（一张能改设置的脸——#147 之后至少"写了注释会生效"这句是真的了）；#117＋#128（那颗 `configHash` 用 FNV-1a 短摘要，本档 :1459 已定口径）；§4#2 下半颗（原生另存，与 #142 共用那颗 dialog 依赖——#142 已证宿主内调用⛔ 吃 ACL，加它⛔ 需要动 capabilities）；桌面 `pnpm app` 真机点验（归他）；台架 **M0 pristine 整跑**（本批欠的总账）。
+
+---
+
+## 8AH. R200 第八束（2026-10-24，未提交）：清单第 ⑥ 项 #117＋#128——账本第一次能说自己丢了几个字、看的是哪份契约
+
+- **这颗为什么排在文档小刀前面**：可审计性＝产品对 agent 的那句承诺（`sys.readAudit` 那端的人拿到一行账，要能问出"这枪看的哪份规则"与"这本账少没少"）。束7 之前桌面这两句都答不上：`audit.rs` 逐字写 `"configHash": ""`，三颗写失败脸只往 stderr 说话——而发版形态下 stderr ⛔ 读者。
+- **#128 的裁决（沿用 :1459 已定口径）**：⛔ 为此拉 `sha2`、也⛔ 手写 sha256 去冒充扩展壳那颗 64 hex（复刻 `JSON.stringify` 的 undefined 键剔除＋数字串形才可能对得上，对不上还以为对上了＝一颗假绿）。
+  折法＝`gates::effective(root)` → `gates::canon_contract()`（字段名册与扩展壳 `apiAudit.ts::configHash` 的 `canon` 同一套：`apiVersion`／`surfacesGlobal`／每颗工具的 `{surfaces, perm, sideEffects, requiresApproval}`，id 排序）→ FNV-1a 64 位 → 16 hex；**每行现算⛔ 缓存**（同扩展壳"⛔ 用长度位做变更哨兵"那条定案）。
+  ⚠ 登记一条**已声明**分歧：两壳的串⛔ 相等，所以「同一份工程在两壳留下同一串」这句话⛔ 成立；两壳各钉的是"名册同套＋契约一变本壳摘要必变"。⛔ 那颗 `timeoutMs`／`maxConcurrent` 进摘要（名册与扩展壳一致，且 #121 已登记它俩全仓零消费点）。
+- **#117 的接法＝一条链，⛔ 新增一颗没人读的字段**：`LOST`/`LAST_ERROR`（三颗失败脸各记恰好一行）→ `audit::channel_state(root)` 四颗同名键 → `status_json` 的 `audit` 段 → `desktop.ts` 的 `AuditReadout` → `statusDock.ts` 那句 `审计丢账 {n} 行` → 契约 `host.status.returns`；扩展壳那颗 `status` 同步补 `audit`（同名臂两壳键集⛔ 同＝§4 老纪律）。
+  两颗同名⛔ 同义写在类型注释与 ①-h 里：桌面 `pending` 恒 0（⛔ 缓冲）、`ready` 答"账目录在不在盘上"（扩展壳答"工程开户没开户"）。⇒ 角标只在 `lost > 0` 时开口，拿 `ready:false` 喊故障＝每天起手一句假警报。
+- **证人（每一把都有变异臂）**：cargo 三格（`config_hash_is_stable_and_follows_the_project_overlay`／`lost_lines_are_counted_not_swallowed`（两张造得出的脸，三张脸挤同一颗测试是刻意的——那颗计数器全进程共享）／`the_write_failure_branch_still_counts`（第三张脸本机造不出正件⇒退到按支切的源码尺））；原有那颗字段名尺加"16 hex 且非空"＋`ready` 随目录走；`tauriMirror` **①-g**（名册只取函数体内比）与 **①-h**（计数→出口→桥类型→角标触发条件→契约 returns→扩展壳同名臂，一环断就红）；活验 `r195` **[9]/[10]** 正反各一格；台架 **M95–M102** 八臂各红在该红的一维。
+- **收口读数（现跑 03:21~03:23 UTC）**：vitest **535/535（24 档）**・cargo **68/0**（盘上 `#[test]` 按整行形状＝68，差=0）・`r195` **9 PASS/0 FAIL rc=0**（[9] 屏幕原文：`桌面壳 · 闸账在场 · 桥待 agent 起 · 审计丢账 3 行`）・`ext:check` rc=0・`api:doc` 首跑按设计红→再跑绿（那颗 `audit:{…}` 已进说明书两处）・`pnpm build` rc=0・台架 `judges=47`、M95–M102 `BAD=0`、起手预检与 `CMDS⊖RED_PAT`/`CMDS⊖M0` 两道差集全过、跑毕核盘⛔ 残留变异。
+- **欠项登记（⛔ 算已验）**：① `writeln!` 失败那张脸⛔ 本机正件（真盘满／管道断＝未验证，只钉了源码形状＋台架那一臂）；② 角标只报颗数、`lastError` 那句原因⛔ 上屏（并入 #120 那张脸）；③ 桌面⛔ `sys.selfCheck`（**#146**），agent 现在能从 `status` 读到审计现状但还拿不到"整套调用层能不能用"那一枪。
+- **台架总账已照**（束5 起欠的那颗）：收口时挂后台跑 `python -u .tmpbuild/r171-bench.py M0` ⇒ **47 把尺全 green・`arms=1 BAD=0`・rc=0**（含三颗 Playwright 活验 `gate`／`dockgate`／`r154` 各 FAIL=0）；起手预检扫全部 94 臂的针⛔ 报出一颗 NEEDLE-STALE＝针全在场（03:25~03:28 UTC）。
+- **本轮只读审计新登记两颗**（同一族＝"agent 读到的目录说的 ⇔ 闸做的"）：**#150** 桌面桥的旧目录话——`mcpserver.rs:14-18` 文件头仍说"注册表 v1＝只读三颗／写面颗数＝0 是有意的诚实"＋"tauriMirror 第六把尺钉死 sideEffects≠none 当场红"，而 `sys.listTools` 那张卡片的 `description` 逐字写着"写面在 HITL 上屏那刀之前恒为 0 颗"；现读注册表 8 颗里有 **5 颗** sideEffects≠none（同档测试 :837 自己就写着"八颗＝3 读＋5 写"＝⛔ 是尺多数错，是散文没跟着改），且 `mcp/mcp-server.cjs:80-85` 把这句原样拼进 MCP `tools/list` ⇒ 每个外部 agent 都收到它。**#151** 桌面 `tools_list_json()` 给每颗硬写 `"surfaces": ["mcp"]`（⛔ 读生效契约）——工程把某颗的 mcp 面裁掉后**目录照报可用**、调用才被闸②拒成 `surface-denied`；扩展壳那颗交的是 `loadApiContract()` 里的真 `surfaces` 且带 `apiVersion`/`surfacesGlobal`（`toolsDomain.ts:784-802`），同一颗工具名在两壳回答不同的话，而桌面⛔ `describeTool`＝⛔ 打一枪问不到（与 #146 同线）。
+- **下一刀**：先 **#150＋#151 同一刀**（都是目录那一句话：桥卡片 description⛔ 再写颗数、`surfaces` 从生效契约现读并 ∩ 本桥在册；cargo＋`tauriMirror` 各配一把，改完 `pnpm api:doc` 复跑——那句假话已随生成物进过说明书）。再回清单第 ③ 项剩下的 **#115**（agent 后端四颗入口全为零＝两壳"AI 助手"恒跑 mock 而屏幕标成 AI）。最小可信刀＝**先让屏幕说真话**（后端身份上屏，R189 那颗姿态指示正好是它的落点），再谈入口；#139 已把"页面能起任意进程"那条路关掉，所以入口一开⛔ 带回那半颗风险。并列 **#120**（桌面⛔ 一张能改设置／看详情的脸——这颗现在多了一项内容：`lastError` 那句话）。
+
+---
+
+## 8AI. R200 第九束（2026-10-24，未提交）：#150＋#151 落地——agent 读到的元数据第一次与闸说同一句话
+
+（§8AH 那颗"下一刀"指的就是本束，已执行。）
+
+- **为什么排在 #115 之前**：它⛔ 加功能、⛔ 动界面，修的是**目录说谎**——`mcp/mcp-server.cjs:85` 把 `sys.listTools` 的卡片 description 与 `NOT_REGISTERED` 的 message/hint **逐字**拼进 MCP `tools/list`，而那些串写着"写面恒为 0 颗／只读 8 颗／写面五颗真过浮卡"（现读 8 颗＝3 读＋5 写，其中只 2 颗 `requiresApproval:true` 真经浮卡）。按"文档＝运行真相"，这些串就是说明书，⛔ 是注释。
+- **#151 的修法选"来源"而⛔ 选"值"**：桌面目录原本硬写 `surfaces:["mcp"]`——那颗值单看永远"不算错"（本桥确实只从 mcp 面接枪），坏在它⛔ 那份**生效**账：工程把某颗的 mcp 面裁掉后目录照报可用、调用才被闸②拒，而这条路上⛔ `describeTool`（#146）＝只有打了才知道。现在 `tools_list_json(&contract)` 逐颗交契约原值，回包补 `apiVersion`＋`surfacesGlobal`（分得出"整台端点被关"与"单颗被裁"）；在册名单照旧窄，`scope:"desktop-registry"` 说得清这是子集（⛔ 把这 8 颗与契约 mcp 面 38 颗的差当"目录说谎"——那是有意的窄）。
+- **一颗仪器账（值得单独留字）**：`tauriMirror` ①-i 第一版把 hint 那段切到了**文件尾**（尾锚猜成 `").to_string()"`，真形状是 `" }).to_string()`），于是切片吃进我自己那颗测试里的禁项字面量＝禁项尺恒红；同一形状在 cargo 那颗里用 `.split(';')` 收尾，能过**只因那句中文用的是全角 `；`**＝运气⛔ 判据。两条口径：切片必有**现读过的尾锚**；禁项尺必带**正件**（否则"把话做哑"也算通过）。
+- **证人**：cargo `the_catalog_reports_the_effective_surfaces`（同一跑里比"目录说的"与"闸做的"：裁面后目录＝`["ui"]`、真打一枪＝`SURFACE_DENIED`）＋ `agent_facing_strings_stay_free_of_hardcoded_counts`（禁项＋正件成对）＋ `tauriMirror` **①-i**（两壳 surfaces 的来源、函数签名与**调用点**、shim 那条转述边）；契约 `sys.listTools` 的桌面那支 `returns` 同步补两颗。台架 **M103–M107**（硬写值／调用点断源／description 抄数／hint 抄数／契约分支表改窄）——⑬ 那张 ` | ` 分支表本轮**第一次被反向验到能红**。
+- **收口读数（现跑 03:36~03:38 UTC，顺序＝build → ext:check → api:doc×2 → test）**：vitest **536/536（24 档）**・cargo **70/0**（盘上 `#[test]` 整行形状＝70，差=0）・`build`/`ext:check` rc=0・`api:doc` 首跑按设计红→再跑绿（幂等）・台架 `judges` 47→**49**・臂到 **M107**・M103–M107 各红一头・BAD=0・99 臂的针预检全命中・跑毕核盘⛔ 残留变异。HEAD 仍 `40d9ee0`・⛔ push。
+- **仍欠／下一刀**：#151 只把**目录**接上生效契约，"不问也知道被哪道闸拦"仍是 **#146**（桌面桥⛔ `sys.describeTool`／`sys.selfCheck`——本束让那颗缺口更显眼：目录已经说真话，缺的是预演）。主线仍按 §8AH 的排法走 **#115**（先让屏幕说真话：现在答你的是 mock 罐头；R189 那颗姿态指示＝落点）→ **#120**（能改设置／看 `lastError` 的脸）→ #140／#135／#143／#148／#121／#136／#137 半颗 → §4#2 下半（原生另存）。照旧欠：桌面 `pnpm app` 真机点验（归他）＋两张⛔ 本机正件的未验证脸（`seqRef` 乱序防护、`writeln!` 写失败）。
+
+---
+
+## 8AK. R200 第十束（2026-10-24，未提交）：#115 前半——面板那句"AI 助手"改吃宿主真值，后端名册收成一份主人
+
+（**已被 §8AL 接上**；§8AI 那句"下一刀＝#115"已执行到"屏幕说真话"这一半，剩下那一半写在下面。）
+
+- **这颗为什么算缺陷而⛔ 算"缺功能"**：屏幕上那句话此前恒为假——抬头写"AI 助手"、每一行前缀逐字 `AI:`、入口按钮提示语也叫"AI 助手"，而 `AgentHost.configure` 在 `src/**` 零调用点、`contributes.commands` 31 颗里带 agent 的 0、`contributes.configuration` 15 颗里 0、`menus` 里 "agent" 0 次（全部现读）⇒两壳只能跑 mock 罐头。按他的"以产品为唯一目标"，先让产品说真话，再谈加功能。
+- **做了什么**：① `shared/agentBackends.json`＋`shared/agentBackends.ts`＝后端名册（三颗：mock／aider／claude，各带 `label`/`envKey`/`bin`/`why`）与"这台机器跑得动哪几颗"那颗判据的**唯一真源**，附 `availabilityCases` 五案做**成对判**（vitest 与 cargo 各吃同一份）；② 判据是纯函数（env／PATH 原文／存在性三颗注入），⛔ spawn 探路（`status` 每读必进账，探测＝灌账＋打包壳可能弹窗），Windows 按固定后缀名册找、`env` 覆盖是决定性的；③ `status.agent`（两壳同键 `backend`/`model`/`apiKeyPresent`/`rows`）经 `dispatch.ts` 与 `protocol.rs::status_json` 两个出口交回，契约 `host.status` 的 `returns`＋description＋英文表三处同批改；④ `ChatPanel` 抬头与每行前缀念 `speaker`（真后端名），跑不动的后端**摆出来并说得出为什么**（⛔ 藏起来＝用户以为自己点坏了），切换真的走 `configure()`；入口按钮提示语"AI 助手"→"助手"（那颗退役的 i18n 键由孤儿键尺抓到并删）。
+- **⚠ 已声明的窄（⛔ 把它当已交付）**：那颗下拉**只对本窗口有效**——桌面⛔ 一张能写设置的脸（**#120**），所以"选完留住"这一格还欠；命令面板入口（`contributes.commands`）与配置键（`verilogViz.agent.backend`）＝**#115 剩下的那一半**。面板这格从未进过 Playwright 活验，真桌面上那颗下拉好不好用＝**未验证**，归桌面真机点验那一批。
+- **本束的三颗仪器账**：① **改实现把束8 的 M101 针顶旧了**，起手预检在 ONLY 复称下照样 print `NEEDLE-STALE` 才没让它静默（"搬走一段代码＝同批搬走指它的所有针"第一次由台架抓到我）；② 夹具那行"路径按 `目录 + '/' + 文件名` 拼"被我自己违反（案里写了反斜杠）⇒Rust 判红，改案而⛔ 改拼接——两壳一致优先于"看起来像 Windows"，且 `sep` 由案给⛔ 由 `cfg!(windows)` 猜；③ 共享状态留给运行期、判据做成纯函数（`readout_of`/`availability_rows_with`）——束8 那颗 `LOST` 的教训这次是**提前**用的。
+- **读数（现跑 03:53~03:59 本地，收口链一条串行）**：cargo 全量 **72/0**・vitest `tauriMirror`＋`agentBackends`＋`i18n` **45/45**・`pnpm build`/`pnpm ext:check` rc=0・`api:doc` 首跑按设计红→再跑绿（`agent:{backend:string` 已进说明书）・台架 **M108–M113 六臂各红一头・BAD=0・`judges` 49→52**・105 臂针预检全命中一次。收口链另交三颗：全量 vitest **541/541（25 档）**・cargo 72/0 与盘上 `#[test]`（整行形状）72 差 0・三档文档标题颗数差集为空（`PRODUCT_FORM` 删除列逐条核过＝就地改口，⛔ 吞行）。⚠ **台架 M0 pristine＝`arms=1 BAD=1`，红的那把只有 `gate`＝本批自己改坏的活闸锚点（#153，束11 结案）⇒ 本束那句"pristine 全绿"⛔ 成立**。HEAD 仍 `40d9ee0`・⛔ push。
+- **下一刀**：**#115 后半（命令面板入口＋配置键）**与 **#120** 现在互为依赖（选完要能留住＝得先有一张能写 `.vscode/settings.json` 的脸），建议**同一刀做完**：那颗脸先装"当前后端"这一行（读数已在场），顺手给"固定这颗后端"那颗按钮；然后再走 **#146**（桌面桥 `sys.describeTool`/`selfCheck`——#151/#152 那条"目录说的⇔闸做的"的最后一环）。并列仍开：#140／#135／#143／#148／#121／#136／#137 半颗／§4#2 下半。
+
+## 8AL. R200 第十一束（2026-10-24，未提交）：束10 欠的那颗 M0 红结案——活闸的锚点⛔ 吃上屏文案（新登记 #153）
+
+（**当时最新一节**（现见 §8AS）；§8AK 那句"下一刀"照旧成立，本束只收它欠下的那颗红。）
+
+- **这颗红是谁的**：束10 收口链末端台架 M0 pristine 交回 `arms=1 BAD=1`，红的只有 `gate` 一把——`r164-desktop-compile` 报 `PASS 16 / FAIL 1`，而那唯一一颗 FAIL 是档头那句 `[运行] 闸门自身炸`（`page.waitForFunction` 30 s 超时）。归责＝**仪器被我改坏，⛔ 产品坏**：束10 把入口那颗按钮的 `title` 从"AI 助手"改成"助手"，而那颗 marker 还在按 `button[title="AI 助手"]` 找人。
+- **贵的⛔ 是那颗 FAIL，而是少跑的十格**：炸点之后 `[21][22][23][9][10][11][12][13][14][8]` 一格没跑到，而判据 `PASS \d+ / FAIL (\d+)` 只数红⛔ 数少（计划 26 格、那一跑只跑到 16）。⇒ #108（"闸门崩掉时少报的格数静默通过"）欠的那颗"格数名册"尺仍开放；本批靠档头那句"炸"挡成了红（⛔ 静默），"跑到几格"照旧没人数。
+- **⛔ 一把尺知道那颗选择器存在**：束10 的 vitest 45/45・cargo 72/0・全量 541/541 全绿——i18n 差闸管的是**源码里那句上屏的话**，`tests/**.cjs` 里的选择器⛔ 在射程内；而我那颗 ①-j 只写了禁项（`CanvasApp.tsx` ⛔ 再出现 `t('AI 助手')`），⛔ 写"旧文案的消费者在哪"。**禁项钉住"别回到旧文案"，没钉"旧文案还有人按字找人"**＝改一次名断一次，且断在最快也要两分钟的那把活闸上。
+- **现读那一族的全数（#153 登记，本批⛔ 一次扫全仓）**：`tests/**.cjs` 里按文案认元素的选择器 **91 处／分布在 52 档／去重 21 句**（`button[title="确认保存为自定义门"]`、`div[title="展开分组"]`、`[title="adder.v"]` 等）。本批只修被打断的那一颗＋配成对钉；把 91 处一次换成 `data-*`＝把一颗缺陷修成一次全仓清扫（越权，且那些老闸本轮跑不到＝⛔ 验）。口径＝**谁被改到那句文案，同批换那一颗锚**（与"搬走一段代码＝同批搬走指它的所有针"同一条）。
+- **做了什么（三处＋两臂）**：① `CanvasApp.tsx` 入口那颗补 `data-testid="agent-entry"`（与 `source-recompile` 同一套锚点纪律）；② `tests/r164-desktop-compile-gate.cjs` 那颗 marker 改钉 `button[data-testid="agent-entry"]`；③ `tauriMirror` ①-j 加两条**成对**断言（产品那颗锚在场・仪器那串选择器钉死，少任何一头都红）；台架 **M114**（摘产品那头）／**M115**（仪器那头漂走）各红 `mirror` 一颗。
+- **本束读数（收口链一条串行・04:04~04:13 本地・exit 0）**：`pnpm exec vitest run tests/unit/tauriMirror.test.ts` **25/25**・`python -u .tmpbuild/r171-bench.py M114 M115` **arms=2・BAD=0**（各红 `mirror` 一颗）・`node tests/r164-desktop-compile-gate.cjs` **PASS 26 / FAIL 0**＝束10 那 16/1 少掉的十格重新跑到（含 `[21]` 那颗正是走这条 boot 那条路）・⚠ **台架 M0 pristine（52 把尺）`arms=1・BAD=0`＝pristine 全绿这轮真的成立**（束10 欠的那笔已结）・`pnpm build`/`pnpm ext:check` rc=0・`pnpm api:doc` **两跑都绿**（本批⛔ 动契约；那颗"首跑按设计红"⛔ 是常规）・vitest 全量 **541/541（25 档）**・cargo 全量 **72/0**（盘上 `#[test]` 整行形状 72 ⇒ 差 0）・只读尺：`PRODUCT_FORM` 标题 64→73、"丢失=1"是 §3.2 那颗标题的**改口**（`17 个`→`19 个`）⛔ 吞行。HEAD 仍 `40d9ee0`・分支 `agent` 无 upstream・⛔ push。
+- **口径两条（进仪器账）**：① **改一句上屏文案＝同批问"哪串选择器按这句话找人"**；成对钉才是尺（产品锚 ↔ 仪器串，两头各配一臂），单写禁项＝把尺子做哑也算通过（⑤-补33 那条的老口径，这次红在我自己身上）。② **M0 pristine 的价值＝它跑的是"没人指望会红"的尺**：本批唯一抓到真相的是一把活闸，而它红在**上一批已交付**的改动上 ⇒ 束8 立起来的"pristine 整跑进收口"这条，第一次替我抓到自己上批的回归（下一批仍要跑，⛔ 用"上批全绿"顶掉）。
+- **下一刀**：§8AK 那句不变——**#115 后半＋#120 同一刀**（命令面板入口／配置键／"选完能留住"），然后 **#146**；并列仍开：#153／#140／#135／#143／#148／#121／#136／#137 半颗／§4#2 下半。
+
+## 8AN. R200 第十二束（2026-10-24，未提交）：#115 后半——那颗后端设置键补上消费者，两壳的选择都留得住
+
+（**当时最新一节**（现见 §8AS）；§8AL 那句"下一刀＝#115 后半＋#120 同一刀"执行到"留得住"这一半，#120 那张脸照旧开放。）
+
+- **这颗的形状⛔ 崩也⛔ 假话，而是"摆设"**：#115 前半让屏幕念出真后端，但两壳的**选择**都活不过一次重启（扩展 `agentConfig` 只写内存、桌面 `CURRENT` 是进程级），而 `.vscode/settings.json`／`contributes.configuration` 里那颗能写的键运行期⛔ 有人问＝#121／#136 那一族的第三个表面。
+- **收成一条线**：`agent.backend` 进折叠主人（`shared/hostConfig.ts` 第 **15** 颗・第 **4** 个域，`enumOf` ＝名册三颗 id）→ `extension/package.json` 第 **16** 颗键（＋两份 NLS 的标题与枚举标签）→ 契约 `host.getConfig.returns` 补 `agent:{backend:string}` → 两壳各自的应用点。⚠ **三处名单必须同文**（名册／折叠表／说明书）——`tauriMirror` **①-k** 钉这条等式，改一处当场红。
+- **扩展壳**：`applyBackendFromSettings`（名册认得才动，只动"谁在答"，⛔ 抹掉 `model`／`apiKey`）在 **activate＋`onDidChangeConfiguration`** 两处被叫（改了当场生效，⛔ 要求重启）；命令 **`verilogViz.agent.pickBackend`** 把名册三颗摆进 QuickPick，跑不动的**灰着并写出为什么**，选中即写那颗键（有工程写工程、没工程写用户全局）。
+- **桌面壳**：`agent::effective(root)`＝**本窗口按过的 > 工程档点名的 > mock**；`readout()` 升成 `readout(root)`，于是**屏幕上那句与真起的进程问同一颗出口**（这一句是本批最要紧的形状：⛔ 两处各问各的＝抬头说 aider 而起的是 mock）；`backend_from_project` 复用 `protocol::get_config`（#147 那套容忍式读法，⛔ 为一个键另写一份 JSON 读法）；`set_config` 不再把拼错的名字静默折回 mock，交回 `BAD_ARGS` 并指名名单主人。
+- **仪器账三颗（都⛔ 是产品的事）**：① **M121 第一跑读 green＝尺⛔ 咬到被测那一维**——原来两颗 cargo 格只看名单与回落，把"查名册"那一环删掉照过；补一格"把资格表裁成两颗，第三颗不该进得来"（为此把 `from_id` 拆成纯函数 `from_id_in(id, rows)`）之后才红在该红的一维。② 我改 `readout()` 签名把台架 **M113 的针**顶旧（同批修针并复称）。③ `AgentBackend 三向同源` 那把尺的 Rust 抽取写的是 `set_config` 的三臂，被 `from_id` 重构搬走 ⇒ 读回空集＝**一红是假红**（先归责尺、再把针搬到 `id()`／`from_id` 反查两组臂上）。⇒ 新增判据 `agtprio` 同批进 **CMDS／`RED_PAT`／M0 名册**三处（漏一处＝那颗"pristine 全绿⛔ 代表名册全绿"）；`judges` 52→**53**、臂到 **M122**。
+- **读数（收口链一条串行・04:33~04:41 本地・exit 0）**：`cargo test --offline` **74/0**（盘上 `#[test]` 整行形状 74 ⇒ 差 0）・`pnpm ext:check`/`pnpm build` rc=0・**台架 M0 pristine（53 把尺）`arms=1・BAD=0`＝pristine 全绿**・`pnpm api:doc` 两跑都绿・vitest 全量 **546/546（25 档）**・台架 `M116–M119`＋`M120`＋`M121 M122` 各红在该红的一维（`M121` 第一跑读 green＝尺⛔ 咬到那一维，补完"裁掉资格表"那一格才成立）・`M113` 复称绿。只读尺：`PRODUCT_FORM` 标题 64→74、那颗"丢失=1"仍是 §3.2 的改口；`README` 那一改恰好一对 `-`/`+` 且行尾三族与 HEAD 同（纯 LF）。HEAD 仍 `40d9ee0`・分支 `agent` 无 upstream・⛔ push。
+- ⚠ **未验证（⛔ 进发布说明）**：QuickPick 那颗**真的写进设置、写到哪一层**——`tests/unit/vscodeApiStub.ts` 的 `update` 收下第三颗参数而⛔ 记流水，所以目前只有类型层在场。**他那一跑的点验单（精确到一格）**：① VS Code 里按 `Ctrl+Shift+P` → 选「AI 助手：挑选后端」→ 名单里点 `Aider`；**预期**＝右下角一句"已把 Aider 固定为后端（写到这份工程；下一句就用它）"，且 `.vscode/settings.json` 里出现那颗键；② 打开助手面板，**预期**抬头念 `Aider`（本机没装则灰着并写"本机没找到 aider（或设 VV_AIDER_BIN）"，⛔ 假装可选）；③ 重载窗口（`Ctrl+R`／重新打开工程），**预期**抬头仍是 `Aider`＝那颗键真被启动时读回去（这一格是"⛔ 让用户重启"的反面验证）；④ 面板里当场切到 `mock`，**预期**下一句立刻换、而设置里那颗键⛔ 被改写（本窗口意图赢过档）。
+- **下一刀**：**#120**（桌面一张能改设置／看 `lastError` 的脸——今天桌面仍要靠手写 `.vscode/settings.json`）→ **#146**；并列仍开：**#154**（`settings.json` 的键形状两壳分岔，待一份真 VS Code 写出的档当正件）／#153／#140／#135／#143／#148／#121／#136／#137 半颗／§4#2 下半。
+
+## 8AP. R200 第十三束（2026-10-24，未提交）：#154——同一份 `.vscode/settings.json` 从此两壳答同一句话
+
+（§8AN 那句"并列仍开：#154"已执行，只剩一份真机正件。**最新一节已移到 §8AQ**。）
+
+- **这颗怎么被发现的**：束12 我写那颗后端键的 cargo 夹具时按 `{"verilogViz":{"agent":{"backend":"aider"}}}` 落盘 → **判红**；改成子对象里点分相对名才绿。也就是说桌面读档只认那**一种**形状，而真 VS Code 落的是**整颗点分平名**（我自己那颗 `verilogViz.agent.pickBackend` 走 `getConfiguration(...).update(...)` 就是这种）⇒ 同一份工程：VS Code 里改了照生效、独立桌面上整族读不到而一声不响。
+- **⛔ 等那份正件就能修**：本批只**放宽读法**、⛔ 改变任何已生效行为，所以⛔ 被"真 VS Code 到底怎么写"卡住；那份样本仍欠（点验单在 §8AN／本节末）。
+- **改法（形状取舍只住一份主人）**：`shared/hostConfig.ts::foldVVSettings` 认四种——①相对名（调用方已剥一层）②`verilogViz.<域>.<键>` 平名 ③`verilogViz → 域 → 键` 真嵌套 ④`verilogViz` 里点分相对名（本仓历史形状，⛔ 因放宽而丢）；Rust `fold_vv_settings` 同序镜像；桌面 `get_config` 从此交**整份** JSON（旧版 `v.get("verilogViz").cloned()` 就是缺陷本体）。"拼错的键要点名"跟着扫两层，域名容器（光秃秃 `sandbox`）⛔ 算没认。
+- ⚠ **declared 的窄（登记，⛔ 本轮扩）**：再往里那一层（`{"verilogViz":{"sandbox":{"gridSise":2}}}`）两壳都⛔ 点名——只认「域名.键名」这一层深度；要扩得把扫描做成递归，那会把一颗小刀变成一场重构。
+- **证人**：夹具＋5 案（现读 29 案；`hostcfg`／`hcfgc` 两判据吃同一张表，改一边各红一头）；cargo `get_config_reads_every_shape_an_editor_writes`（四形状各写一遍**盘上那份档**＋平名里打字错误点名／`verilogViz` 与 `editor.fontSize` ⛔ 算没认——这颗才证到"读盘→折叠"整条路，#129 那条分岔合上）；`tauriMirror` ①-k 三条（桌面⛔ 再先剥一层／交出整份／主人那边 `sub[s.key]` 在场）；台架 **M123–M125** 各红在该红的一维（`hcfgg`／`mirror`＋`hcfgg`／`hcfgc`）。
+- **仪器账一颗**：立这三臂时预检抓到 **M117 的针命中 2 次**——我新加的那行同名域名单把它钉的那串字变成了两处。⇒ 口径"新锚落盘前现读恰一颗"这次是被**我自己新写的代码**顶旧的针（针已加长到整行）。
+- **读数（04:43~04:46 本地）**：`cargo test --offline` **75/0**・`vitest tauriMirror＋hostConfig` **60/60**・`agentBackends＋hostConfig＋sandboxHostConfig` **51/51**・`M123 M124 M125` **BAD=0**。⚠ 收口链已跑齐（一条串行・04:43~04:50 本地・exit 0）：`pnpm build`／`pnpm ext:check` rc=0・`pnpm api:doc` 两跑都绿・vitest 全量 **551/551（25 档）**・cargo **75/0**（盘上 `#[test]` 整行形状 75 ⇒ 差 0）・**台架 M0 pristine（53 把尺）`arms=1・BAD=0`＝pristine 全绿**。只读尺：`PRODUCT_FORM` 标题 64→75、"丢失=1"仍是 §3.2 那颗标题的改口；`README` 本批那段＝一段换两段，行尾三族与 HEAD 同（纯 LF）。HEAD 仍 `40d9ee0`・分支 `agent` 无 upstream・⛔ push。
+- **给他的点验（精确到一格）**：VS Code 设置 UI 里改 `verilogViz.sandbox.gridSize` 为 32 → 打开独立桌面同一份工程 → 首页那句 `设置来自 .vscode/settings.json` 后面的那颗数**要跟着变**（改之前它是整族读不到的，所以这句话本身就是 #154 的正件）；再看 `有 N 颗没认` 那句能不能点名平名里的打字错误。
+- **下一刀**：**#120**（桌面一张能改设置／看 `lastError` 的脸）→ **#146**；并列仍开：#153／#140／#135／#143／#148／#121／#136／#137 半颗／§4#2 下半。
+
+## 8AQ. R200 第十四束（2026-10-24，未提交）：#120 前半——桌面上第一次有"看得见设置＋说得出处"那张脸
+
+（**当时最新一节**（现见 §8AS）；§8AP 那句"下一刀：#120"已执行**只读那一半**，可改那一半另立在节末。）
+
+- **这颗的本体**：⛔ 读不到，而是**说不出**。`getConfig` 从束13 起就交出处四颗＋整份当前值＋`ignored`，`status` 就带 `agent`/`audit`/`override`/`grants`——每一段都有主人，只是⛔ 一处把话聚到屏幕上。用户脸上"改了没生效"与"根本没这颗设置"仍是同一张脸（#172 的配置版）。
+- **切法（我定，理由在册）**：先只做**只读**——那一半⛔ 新增任何 RPC，把已有读数聚到一处即可；"就地改一颗设置"要开第**20** 颗 RPC（写面＋闸②③④＋账＋契约＋schema），那是 API 层一次真扩张，⛔ 混进这颗小刀 ⇒ 另立 **#120 后半**，并让屏幕底部那句自述这个边界（⛔ 让用户去猜这块能不能改）。面板暂⛔ 念 `grants` 那一段：#116／#126 的档案读数还开着，等它一起念，免得半张脸。
+- **落点**：`src/canvas/SettingsPanel.tsx`（出处四档各一句／15 颗当前值逐行／"有 N 颗没认"每颗带**为什么**／后端名册与本机可用性／审计通道／工程收窄）＋ `src/canvas/SettingsDock.tsx`（入口与面板收成**一颗共用件**）。**两块画布各挂一颗**：`index.html` 编译画布 top 104／`doc.html` 文档画布 top 56——只挂一页＝另一页"有脸而够不着"（#141 的反面），两处各写按钮＝两份会漂的坐标。三条底线钉在组件里：⛔ 由界面自己拼默认值冒充用户的配置（每颗值旁边都跟着出处）・⛔ 静默（`ignored` 逐颗解释）・**同形⛔ 同义**那颗（桌面 `audit.pending` 恒 0＝一枪一行直写）明写在屏幕上。
+- **仪器侧一颗（⛔ 产品行为）**：`tests/_dochost.cjs` 补 `s.failConfig`——假宿主此前**永远**答得出 `getConfig`，于是"读不成"那一档⛔ 可能演出来（#167e 同一族）。⚠ 那颗 `DEFAULT_CONFIG` 仍比真宿主交回的折叠结果瘦（缺 `agent`/`sourceKind`），本批⛔ 顺手补：补它要连着看哪些档在按它比形状，那是 **#129** 的账。
+- **证人**：活闸 `r195-status-dock-gate.cjs` 加 **[11][12][13]** 三格（[11] 正件钉到具体字：出处＋路径＋两颗值＋两颗没认各自的理由＋后端那句＋不可用那颗＋密钥没填＋丢账颗数＋关掉端点那份；[12] 反向＝全默认那档⛔ 冒"有 0 颗没认"、空串念"（空＝没说）"而⛔ 编成默认值；[13] 走**文档画布**那一页并让 `getConfig` 被拒＝报"读不成"并带上宿主那句，⛔ 摊一张空表）。⚠ 夹具那两颗"没认"的键照实反映宿主的折法（越界／名单外⛔ 进当前值，只有名字进 `ignored`）——喂屏幕一份真宿主交不出的形状＝量的不算数。`tauriMirror` 新 **①-l**（面板 `rows` 键集⇄`VV_SPECS` 逐颗相等／面板问那两颗出口／`WHY[i.why]` 在场／两块画布各一颗挂载且页内⛔ 内联第二份／活闸那句 `p.click(...)` **整句**字面串成对）・台架 **M126–M132** 七臂。
+- **仪器账一颗（①-l 自己先红过）**：那颗"活闸串成对"起初钉的是片段 `'button[data-testid="settings-entry"]'`，而闸门文件里**三处**都有这一串（`UI.boot` 两颗＋`openPanel` 一颗）⇒ 漂一处照旧绿＝尺聋。改成钉整句 `p.click(...)`，并配 `M132` 专验这一维（把 `openPanel` 那句的选择器改成 `settings-X` ⇒ `mirror` 红）。
+- **读数（05:06~05:17 本地・收口链 exit 0）**：活闸 `r195-status-dock` **PASS 12 / FAIL 0**・`tauriMirror` **27/27**・vitest 全量 **552/552（25 档）**・cargo **75/0**（盘上 `#[test]` 整行形状 75⇒差 0，本批⛔ 动 Rust）・`pnpm build`／`pnpm ext:check` rc=0・`pnpm api:doc` 1 passed／232 skipped・**台架 M0 pristine（53 把尺）`arms=1・BAD=0`＝pristine 全绿**・台架 `M126–M132` **`arms=7・BAD=0`**・那块脸念的句数由尺出＝`files=2 keys=33 en_missing=0`。只读尺：`CHANGELOG` 标题 235→249・丢失 0・删除列 0・`GATE_LAYERS` 35→45・丢失 0・`PRODUCT_FORM` 64→76・"丢失=1"仍是 §3.2 那颗标题的改口。HEAD 仍 `40d9ee0`・分支 `agent` 无 upstream・⛔ push。
+- **下一刀前置现读（#140 文档通道⛔ 过闸；本批⛔ 动码，逐条我自己读过原文而⛔ 只信探针汇报）**：Rust `doc_channel`（`src-tauri/src/protocol.rs:168-219`）⛔ 叫 `gate_rpc`／`surface_open`／`verdict_for`，`fs::write` 在 `:199` 而紧接的账把 verdict **写死成 `auto`**（`:208`；失败那支 `:206`）⇒ 账上记的与闸算的是两副判断（#145 同族，而这颗落在账上）；扩展壳 `extension/src/customEditors.ts:115/135` 两颗写面⛔ 走 `executeTool`／`canSurface`，而且**连一行账都⛔ 写**（只有 `msg.vvh==='req'` 那条 `:146` 进 `dispatchAndReply`）⇒ 同一次画布写盘，桌面记 `auto`、扩展壳无痕；名册里根本没有这条路——`shared/apiOverlay.ts:73` `SURFACE_NAMES=['ui','rpc','mcp','cli']` ⛔ 带 `doc`，也查无 `doc.edit` 这类 id（在册写面是 `fs.writeTextFile`／`host.writeTextFile`／`host.saveExportFile`，而 `host.writeTextFile` 的 description 明说它⛔ 写 `.djs`）；doc 信封只读 `vvh`/`op`/`content`/`docName`/`hits` ⇒ 想问"谁在问"先得给信封加那颗字段（#167d 的第二现场）。两壳 doc `op` 颗数**相等**（inbound 3／outbound 4）⇒ 这一维没分岔，⛔ 顺手"修"。证人现况＝`tests/r154-dochost-persist-gate.cjs` 只证持久化，闸／overlay 那批证人（`tests/unit/extensionHost.test.ts:525` 那颗"端点裁光＝API_SURFACE_DENIED"与 `:570` 那颗 `surfacesGlobal:{rpc:false}`）**全住 RPC 路** ⇒ "文档通道⇄闸"这颗关系**至今⛔ 一尺读过**。
+- **给他的点验（真机·精确到一格；本批动的是"看得见"，这一跑才证得了"在他机器上真看得见"）**：
+  ① 起独立桌面（`pnpm app`）→ 进**编译画布**（挑一颗 `.v` 出图）→ 右上看到那颗 ⚙ → 点开 → **预期**抬头那句"设置与姿态（只读）"＋一行"出处：…"；
+  ② 回首页开一颗 `.djs`（**文档画布**）→ **预期**那颗 ⚙ 同样在场（这一格验的是"两块画布都挂"，⛔ 用第一页的结果代）；
+  ③ 工程根写 `"verilogViz.sandbox.gridSize": 32` → **关掉再重开那块面板**（面板每次打开都重新问两颗出口，⛔ 要重启应用）→ **预期**当前值那行念 `32`；仍是 `16`＝#154／#147 那条读路还坏着；
+  ④ 加一颗坏值 `"verilogViz.sandbox.simSpeedMs": 5000` → **预期**"有 1 颗没认"＋`sandbox.simSpeedMs 超出可用范围`，而当前值那行仍是默认 `10`（⛔ 是 5000——那才是宿主的折法）；
+  ⑤ 加一颗拼错 `"verilogViz.sandbox.gridSiz": 8` → **预期**面板点名那句"没这颗键（拼错？）"，而画布网格⛔ 因它变成 8；
+  ⑥ 设 `"verilogViz.agent.backend": "aider"` → **预期**"现在答你的是 Aider"；本机没装 aider 时那行**预期**写"本机没找到 aider（或设 VV_AIDER_BIN）"而⛔ 假装可选；
+  ⑦ 面板里逐颗看过后确认⛔ 有任何钮能改值（这块只读是**登记**，⛔ 缺陷——就地改＝#120 后半）。
+- **下一刀**：**#120 后半**（第 20 颗 RPC：写面＋闸＋账＋契约＋schema，一并把 `grants` 那段念上屏）→ **#146**；并列仍开：#153／#140／#135／#143／#148／#121／#136／#137 半颗／§4#2 下半。
+
+## 8AR. R200 第十五束（2026-10-24，未提交）：#140——画布那条文档通道从此**过闸**（端点词表补上第五颗 `doc`）
+
+（**当时最新一节**（现见 §8AS）；§8AQ 那句"下一刀＝#120 后半"⛔ 被这一节插队——插队理由＝**安全 > 稳定**，而 #140 修的是"闸说了却⛔ 兑现"的那条写路。）
+
+- **本体**：`{vvh:'doc'}`（画布保存 `.djs`／「写全配置」落绑定表）此前**⛔ 在那张端点词表里**。工程写 `surfacesGlobal:{rpc:false}` 之后，画布问宿主的一切都拒了，而**动盘那颗照旧**＝闸②的声明在这条路上⛔ 兑现。两壳还各坏一半：桌面在 `fs::write` 之后把 verdict **写死成 `auto`**（账上那颗数⛔ 由闸算出）；扩展壳对这条线**连一行账都⛔ 写**——同一次画布写盘，两壳两种账，`sys.selfCheck` 的 `denials` ⛔ 能対账。
+- **改法**：词表加第五颗 `doc`（`shared/apiOverlay.ts` ↔ `src-tauri/src/gates.rs`，两张表各带一颗**会红的颗数棘轮**）＋默认账 `doc:true`（⇒ **⛔ 改变任何一份现有工程的运行档**，只有显式关掉才生效）＋两份 schema 同批（overlay 那颗带 `additionalProperties:false`，⛔ 补＝把合法收窄判成非法＝#175 那一族）。新 predicate `channelOpen(contract, line)` ↔ `gates::channel_open`＝闸②的**前半**（只看总闸）；⚠ 这条线**只能**问这颗——`surfaceOpen`/`canSurface` 会因"名册里⛔ 住 `doc.edit` 这种 id"恒假，用它加闸＝把"永远拒"写成"加了闸"。
+- **⛔ 一种拒共用一张脸（这一族最容易写错的地方）**：`revert` 的语义＝"拿磁盘真值盖回画布"，那是**写失败**那一支的修法；策略拒时盘上⛔ 动过、用户画布上那份还在——复用 `revert` ＝替用户把刚画的工作删了。⇒ 出向名册长一颗 `editRefused`（四颗→**五颗**，尺⑮两个方向都判），前端两张脸分开：红＝盘盖回（旧 `data-doc-save-error`）・**黄＝画布不动**（新 `data-doc-refused`，带一颗「知道了」）。这条线的账 `channel` 从 `"ui"` 改记 `"doc"`，扩展壳两颗写面从此进账（被拒＝`surface-denied`）。
+- **有意留下的窄（登记）**：① 屏幕上只说"哪份档哪颗键"，⛔ 给"就地翻开"的按钮——那条线是工程作者显式关的，产品替用户翻开它＝闸②在这条路上⛔ 兑现（就地开关归 #155）；② 黄条⛔ 能自动消失：文档通道⛔ "成功回执"那颗 op（加一颗＝出向名册再长一颗，两壳＋假宿主＋尺⑮ 同批改），本批⛔ 顺手做；③ 「写全配置」被拒时⛔ 收到 `bindingsWritten`，那条提示条不会自灭（同②那颗根）。
+- **证人**：`shared/apiOverlayFixtures.json` ＋1 案（现读**共 20 案**，`ovlts` 与 `ovlcargo` 吃同一张表——Rust 词表少一颗就当场红）；`apiOverlay.test.ts` ⑦（词表含 `doc`・默认开・查无那颗⛔ 算关・关掉后 `closedSurfaces`/`narrowed` 说得出・**两句反向**：`surfaceOpen(DEFAULTS,'doc.edit','doc')` 恒假＝只能用 `channelOpen`；关 `doc` ⛔ 顺手把 `host.getConfig` 的 rpc 也关掉）；`extensionHost.test.ts` **两格成对**（同一份档只差那颗字：关掉＝`editRefused`＋`doc.content` 原样＋⛔ 标脏＋⛔ `revert`＋两行账 `surface-denied/channel:doc`；开着＝照写＋记 `auto`——防"永远拒那种坏形状绿着走"）；`tauriMirror` 尺⑮ 出向名册五颗＋两壳问闸的静态成对锚（桌面两处／扩展两处）＋假宿主那颗 `s.docClosed`（⛔ 演这颗＝画布那段反应没证人）；台架 `M133–M135`。
+- ⚠ **⛔ 本机自动化正件的那一头要说出口**：桌面 `doc_channel` 拿 `AppHandle`＋`State`，cargo 侧驱动⛔ 了它 ⇒ "桌面真在动盘前问闸"这一句目前只有**静态锚＋`M133`**顶着。下面那一跑就是它的行为正件。
+- **给他的点验（真机·精确到一格；桌面主形态）**：
+  ① `pnpm app` 开一份工程 → 开一颗 `.djs` → 在画布上挪一下器件 → **预期**⛔ 任何提示、盘上那颗文件更新（正件：默认账 `doc:true`）；
+  ② 工程根建 `.vv/api.json`，正文 `{"surfacesGlobal":{"doc":false}}` → 重开那份文档（或再改一笔）→ **预期**画布上方出现**黄**句"这份工程关掉了文档通道…你画的还在画布上。"，而**⛔ 红**那句"没保住／已回到磁盘那一份"；**预期**盘上那颗文件的时间戳⛔ 变；
+  ③ 把那颗改成 `true`（或删掉那份档）→ 再改一笔 → **预期**黄条不再出现（旧那条要点「知道了」＝②留的窄）、盘上更新；
+  ④ 看 `.vv/audit/trace-<今天>.jsonl`：②那一枪的 `doc:edit` 行 **预期** `verdict:"surface-denied"`・`channel:"doc"`；①那一枪 **预期** `auto`・`channel:"doc"`（旧版那颗是**写死的 `auto`**、`channel` 记的是 `ui`）；
+  ⑤ 左下角角标与只读设置面板的"工程收窄"那行 → **预期**说得出"工程关掉了端点 doc"（那颗走 `closedSurfaces`，词表一补它自动跟上；⛔ 说出＝#172 那一族）；
+  ⑥ 对照扩展壳：VS Code 打开**同一份**工程同一颗文档、同样关掉 `doc` 再改一笔 → **预期**同样被拒，且 `.vv/audit/` 里**多出一行** `surface-denied`（旧版这条线在扩展壳**无痕**＝两壳两种账）。
+- **读数（__:__~__:__ 本地）**：见 **CHANGELOG 束15** 那节（那颗数只由收口链出，本档⛔ 复述一遍会过期的数）。HEAD 仍 `40d9ee0`・分支 `agent` 无 upstream・⛔ push。
+- **下一刀**：**#146**（桌面桥⛔ `sys.describeTool`／`sys.selfCheck`——主形态上 agent 只能靠真打一枪才知道被哪道闸拦）；并列仍开：**#155**（#120 后半）・#153／#135／#143／#148／#121／#136／#137 半颗／§4#2 下半＋束14 的 §8AQ 七格真机＋上面①~⑥。
+
+
+
+
+## 8AS. R200 第十六束（2026-10-24，未提交）：#146 D1——桌面桥从此有 `sys.describeTool`，而闸前预演的判据收成一份主人
+
+（**当时最新一节**（现见 §8AT）；§8AR 那句"下一刀＝#146"执行 **D1 那一半**，D2（桌面 `sys.selfCheck`）另立 **#156**。）
+
+- **本体**：主形态（独立桌面＋MCP 桥）上，agent 想知道"这颗 id 现在打出去会撞哪道闸"只有两条路——真打一枪（会落盘／会弹审批卡）或读 `sys.listTools` 那行目录（只说在不在，⛔ 说会不会被拦）。扩展壳早有 D1 那颗 `sys.describeTool`，桌面桥**只有 D0 与 D3**。更麻烦的是判据此前**只住 TS 一处**（`toolsDomain.ts::probeTool` 那一串 `blockers.push('…')`）⇒ 桌面补这颗时若再手写第二遍，两壳对同一个输入交出两种"为什么被拦"＝本仓登记最多那一族。
+- **改法（判断与句子只许一份主人）**：新档 `shared/apiProbe.ts::gateProbe(surfacesGlobal, input)` 收整串判序（闸①两半 → 闸②两半 → 闸③ → 必填实参 → 要不要点头），纯函数：⛔ 读盘・⛔ 碰 vscode/tauri・⛔ 执行任何工具；两壳只交**本壳事实**四颗（`shell.registered`／`shell.required`／`contractTool`／`granted`）。Rust `gates.rs::probe(…)` 是它的镜像，两边吃**同一张** `shared/apiProbeFixtures.json`（现读 **9 案**）⇒ 句子漂一个字当场红，⛔ 靠注释说"我们同文"。桌面桥注册表 `DESKTOP_TOOLS` 从 8 颗长到 **9 颗（4 读＋5 写）**，新 id `sys.describeTool`（必填实参那颗叫 `tool`）。
+- **回包逐键（这颗是给 agent 读的说明书，形状要说死）**：`tool`/`ref`・`asked{surface,subject,askedSurface,surfaceFallback}`・`caller{subject,surface,interactive}`・`card`（本壳那颗卡：title/description/schema，⛔ 在册＝`null`）・`contract`（perm/sideEffects/surfaces/ref/requiresApproval/since/**returns**，逐字取自契约）・`gates`（`gateProbe` 整颗，含 `surfaceGlobalOpen`↔`surfaceInTool` **两半分开**＋`blockers`＋`verdict:"ready"|"blocked"`）・`recent`（那颗 `ref` 今天尾 5 行账，**复用** `sys.readAudit` 那颗主人，⛔ 在这里第二遍拼帽）・`auditDate`/`auditExists`。
+- **本批还修掉一颗我自己刚写坏的（⛔ 任何测试报过红）**：桌面那发最初把 `asked` 四颗**写成字面量** `"mcp"/"agent"/"mcp"/false`，⛔ 读 `surface`/`subject` 两颗实参——而扩展壳是算的、契约 `returns` 也advertised 这四颗 ⇒ 在桌面上问"这颗按画布那条线通不通"，拿回的是**按 mcp 算**的答案、回包形状还完全正常（＝#105／R178／#145 那一族，且它坏时没人报警：**预演自己就是该报警的东西**）。现按扩展壳 `targetCaller` **同语义**解析，并新立**工具线词表**成对：`gates::TOOL_SURFACE_NAMES=[ui,rpc,mcp,cli]` ↔ `toolsDomain.ts::SURFACES`。⚠ 这张表**故意比端点表（五颗，含 `doc`）少一颗**——`doc` 那条通道⛔ 代表任何一颗工具（⑤-补39 口径①），拿 `surface:"doc"` 问工具＝按"线名不在册"回落并如实交回 `surfaceFallback:true`，⛔ 静默采纳（那会把"线名写错了"读成"那条线不通"）。
+- **有意留下的窄（登记）**：① `missingArgs` 只判**在场与否**、⛔ 判类型／范围／枚举 ⇒ 那句"缺必填实参"⛔ 等于"实参合法"，类型那一维仍挂 **#135**；② 桌面⛔ `sys.selfCheck`（D2）＝预演说得出单颗会不会被拦，⛔ 说得出"整套调用层现在被裁成什么样"，另立 **#156**；③ `blockers` 那几句是**机读话**（与扩展壳逐字同串），用户屏幕上那句话仍由前端 `t()` 说——Rust 拼整句人话＝#143 那一族，本批⛔ 越界去做。
+- **证人**：`tests/unit/apiProbe.test.ts` **11 格**（9 案成对判＋切片资格＋那颗总闸谓词自证；含两句反向：关总闸⛔ 顺手把 `surfaceInTool` 也改成假・UI 自扰那颗⛔ 弹卡）・`tauriMirror` 新 **①-m**（八颗锚：主人在场／扩展壳只交本壳事实／桌面⛔ 第二份句子／镜像吃同一张夹具／桥的注册表与分发臂都有那颗／`returns` 与契约同文／**两边工具线词表字面串成对**／`asked` 那句⛔ 是四颗字面量）・cargo `gates::tests::probe_matches_shared_fixtures`（与 vitest 同一张表）・cargo `describe_tool_answers_without_firing_the_shot`（**七枪**：在册齐＝`ready`／⛔ 在册＝「未登记」／缺实参＝点名缺哪颗／指名 `surface:"cli"`／指名 `subject:"ui"` 而 `caller` 照旧真身份／`surface:"doc"` 的回落／工程裁面＝`blocked` 且两半分开）・cargo `tool_line_vocab_is_endpoint_vocab_without_doc`（两颗词表同时在场）·台架 `M136–M140` 五臂＋新尺三把（`judges` 53→**56**）。⚠ **与束15 那颗欠项两种处置要说出口**：`describe_tool` 只拿 `&Path`＋实参 ⇒ 这次桌面**有**行为正件（束15 `doc_channel` 拿 `AppHandle`＋`State`，cargo 侧驱动⛔ 了，至今只有静态锚）。
+- **读数（06:03~06:06 本地・收口链 exit 0）**：见 **CHANGELOG 束16** 那节（那颗数只由收口链出，本档⛔ 复述一遍会过期的数——⑤-补38 定的口径）。只补两句本档自己的：五臂各红在该红的那把尺（`probe`／`mirror`／`probecargo`／`desctool`×2），⛔ 一臂读 green；`M0 pristine` 这一跑 `arms=1・BAD=0`＝pristine 全绿（上一批那颗 `gate` 时序红没再现＝仍挂 #108，⛔ 判成已修）。HEAD 仍 `40d9ee0`・分支 `agent` ⛔ upstream・⛔ push。
+- **给他的点验（真机·精确到一格；桌面主形态那颗 `sys.describeTool` 现在真能从 MCP 桥问到）**：
+  ① `pnpm app` 起桌面并开一份工程 → 让 agent 走桥发 `{"tool":"sys.describeTool","args":{"tool":"bindings.get"}}` → **预期** `ok:true`・`result.gates.verdict:"ready"`・`result.card` 是对象（带 title/schema）；
+  ② 同一发改 `"tool":"compile.compileAndShow"` → **预期** `verdict:"blocked"` 且 `blockers` 里含 **"未登记"**（＝"扩展壳有而桌面桥⛔ 实现体"，主形态上 agent 最该先知道的那一颗；⛔ 把它读成"这颗不存在"——契约里有账）；
+  ③ 发 `{"tool":"fs.writeTextFile","args":{"uri":"a.txt"}}` → **预期** `blockers` 含 **"缺必填实参"** 并点名缺的那颗（`content`）；
+  ④ 发 `{"tool":"bindings.get","surface":"cli"}` → **预期** `asked.surface:"cli"`・`surfaceFallback:false`（**这一格验的是本批修掉的那颗**：旧版这里恒答 `mcp`＝吞实参）；
+  ⑤ 发 `{"tool":"bindings.get","surface":"doc"}` → **预期** `asked.askedSurface:"doc"`・`asked.surface:"mcp"`・`asked.surfaceFallback:true` 三颗各说一件事（线名不在册＝如实回落，⛔ 静默采纳）；
+  ⑥ 工程根建 `.vv/api.json` 正文 `{"tools":{"bindings.get":{"surfaces":["ui"]}}}` → 重发①那一发 → **预期** `blocked`，且 `gates.surfaceGlobalOpen:true`・`gates.surfaceInTool:false`（闸②**两半分开**说，⛔ 糊成一句"端点关着"）；
+  ⑦ 翻 `.vv/audit/trace-<今天>.jsonl` → **预期** 这七发只多出 `sys.describeTool` **自己**的行（`subject:"agent"`・`channel:"mcp"`），**⛔ 多出** `bindings.get`／`fs.writeTextFile` 的行＝预演⛔ 替用户打过真枪；
+  ⑧ 对照扩展壳（VS Code 同一份工程）：问同一颗 `sys.describeTool` 同一发④ → **预期** `asked.surface` 同样是 `"cli"`、blocker 那句话**逐字相同**（两壳一种话术＝本批要消掉的那颗）。
+- **下一刀**：**#156**（D2 桌面 `sys.selfCheck`；可与 #152「真管上问过 `sys.listTools`」同刀，省一次台架）→ **#155**（#120 后半，第 20 颗 RPC）；并列仍开：#153／#135／#143／#148／#121／#136／#137 半颗／§4#2 下半＋§8AQ 七格＋§8AR 六格＋上面①~⑧真机。
+
+
+## 8AT. R200 第十七束（2026-10-24，未提交）：#157（＝#142 第二半）——桌面从此记得上次挑的工程，屏幕上也说得出"现在是哪颗目录"
+
+（**当时最新一节**（现见 §8AU）；§8AR 那句"下一刀"走到这里先把卷首那颗过期断言改口，再落 #142 的第二半。）
+
+- **先纠一处本档自己的坏**：卷首第 21 行原写「桌面⛔ 任何"打开／换工程目录"入口，工程根＝启动 cwd（#142）」——现读 `src-tauri/src/main.rs` 否掉它：菜单「工程 → 在新窗口打开工程…」（`Ctrl+Shift+O`）＋原生 `pick_folder`＋以选中目录为 cwd spawn 本 exe**束6 就落了**，而 §8AF 明写"#142 现状（已实现，⛔ 已判净）"⇒ **同一份档里两个相反断言**，且最多人读的那一段恰好是过期那句。已改口成"半兑现"，欠的那半颗另立本节。教训＝反面陈述（"⛔ 有 X"）会随实现过期，卷首／清单段⛔ 一把尺读它，改口后要按项号 grep 全档（名册 849）。
+- **#157 的本体**：入口在了，但**双击 `.exe` 那次用户还是看不见自己的工程**——根＝启动 cwd（发版形态下就是 exe 那颗目录），程序⛔ 记住上次挑的那颗，屏幕上也没那颗字。按"任何'请重启/请手动/去菜单里找'都算缺陷"这条口径，这一半⛔ 算 #142 收尾。
+- **改法（四步，全在 Rust 侧＋一行界面）**：① 挑过的那颗落盘 `app_config_dir/last-project.json`（⛔ 新依赖・⛔ 注册表；读不到／半截／空串／**那颗目录已消失** ⇒ 一律当作没记住，⛔ 拿一颗不存在的工程启动）；② 启动根收成一颗纯函数 `resolve_startup_root(cwd, exe_dir, saved)` → `(根, 下落)`，三档 `launchedWith`／`lastProject`／`noProjectChosen`，规矩＝**显式给的 cwd 永远优先**（⛔ 让"上次工程"顶掉 `pnpm app`／新窗 spawn——否则换窗串根）；③ `noProjectChosen` 那一档**直接把选目录框摆出来**（⛔ 要求用户先发现菜单栏）；④ 落盘失败**当面说**（"这次已经打开，但下次启动不会记得这颗目录"）——发版形态下 stderr 没读者。
+- **两键进 `host.status` 而⛔ 开第 20 颗 RPC**：`projectRoot`＋`projectRootSource` 由各壳自己算（桌面＝生效根＋那颗下落；扩展壳＝工作区文件夹＋`workspaceFolder`），首页 `data-home-root` 那一行只念。两个"⛔"是有意的：⛔ 新 RPC＝⛔ 把 #155 那种规模混进小刀；⛔ 给 webview 原生对话框的门＝#167d 关的就是它（换工程只走 Rust 菜单与那颗自动摆出的框）。契约 `returns` 同批补两键（⛔ 第四份说明书＝#124 那一族），`_dochost` 的 `status` **默认形状**也补上（假宿主比真宿主瘦＝活档证的⛔ 是宿主真交回的形状，#129／822 那一族）。⚠ 认不到的 `projectRootSource` 值**照原文念**——那一支本批⛔ 活体证人（要第三颗注入页才演得到）＝登记**未验证**，⛔ 写进发布说明。
+- **⛔ 运行时改根**（登记为有意）：MCP 管名一次绑定（`STARTED` 那颗 one-shot ＋ `pipe_name_for(root)`）、`agentRun` 的 `ensure(cwd)` 会拿着旧根失配 ⇒ "新窗 spawn"才是对的路，且那颗 cargo 证人 `project_launch_uses_selected_root_without_changing_parent` 明写"新工程不能改写这份归属"。
+- **证人**：cargo `double_click_reopens_the_last_picked_project`（五问：写下去读得回／双击用上次的／**显式 cwd 优先**／没记住那一档／那颗消失・半截档・空串・档不在全读成"没记住"）・cargo `status_says_…` 扩两断言（`projectRoot` 等于问的那颗；cargo 侧 `projectRootSource` 照实说 `unknown`＝⛔ 编一颗下落）・`tauriMirror` 新 **①-n**（11 颗锚，含"显式 cwd 优先"那**整行**）・活档 `r195` 新 **[14]**（注入两颗 ⇒ 屏幕上同时念出路径与"上次挑的那颗"）＋台架 **M144**（摘掉首页那行 ⇒ `dockgate` 红）——**这一张脸这次⛔ 留"只有静态锚"那笔欠项**（束15 `doc_channel` 的对照面）・台架 `M141–M143`（摘落盘那一拍／翻掉"显式 cwd 优先"／丢 `projectRoot` 键，各红在 `mirror`）。
+- **读数（06:26~06:42 本地・收口链 exit 0 ＋ 之后三跑）**：见 **CHANGELOG 束17** 那节（本档⛔ 复述一遍会过期的数＝⑤-补38 定的口径）。这里只留三句：`api:doc` **`rc1=1 / rc2=0`**＋定句 sha `2c514271e897f649`（与束16 那颗不同＝两键真进了说明书）・**M0 pristine（56 把尺）`arms=1・BAD=0`**・`M142`/`M143` **第一跑 BAD=2 红的是我的期望**（`cargo` 那把尺跑的是过滤后的一格，本批新证人⛔ 在其射程里＝名册 850）。HEAD 仍 `40d9ee0`・⛔ push。
+- **给他的点验（真机·精确到一格；发版形态那半颗只有他能验）**：
+  ① `pnpm app:build` 出的安装包（或直接 `pnpm app`，但下面②③那一档只在"双击／cwd＝exe 目录"时出现）→ 双击 exe → **预期**窗口标题是 exe 那颗目录，而**选目录的框当场摆出来**（⛔ 要求他去翻菜单栏）；
+  ② 在①里挑一颗自己的工程 → **预期**新窗口的标题＝挑中那颗目录，**原窗口⛔ 变**（不换根・不迁移未完成操作）；
+  ③ 关掉两个窗口再**双击** exe → **预期**这次直接开在②那颗目录（`last-project.json` 生效），首页那行念「工程目录：…（上次挑的那颗）」；
+  ④ 把那颗工程目录改名或删掉 → 再双击 → **预期**回到①那一档（当作没记住＋把选目录框摆出来），**⛔** 开在一个不存在的路径上还说"上次挑的那颗"；
+  ⑤ 首页那行 → **预期**说的是**绝对路径**而⛔ 相对名。⚠ 顺手记一笔现读来的 **#158**：`contributes.configuration` 现读 **16 颗** vs `VV_SPECS` **15 颗**，差的那颗是 `verilogViz.language`——而桌面壳⛔ 任何语言注入点（`<meta name="vv-locale">` 只由 `extension/src/html.ts` 注，且注的是 `vscode.env.language` 而⛔ 那颗键）⇒ **请他验的是这一格**：桌面上改 `.vscode/settings.json` 里那颗 `verilogViz.language` → **预期****没反应**（界面语言只跟 `navigator.language`），而面板也念不出它。⛔ 把这一格读成"语言能切＝键生效"：扩展壳那边 `extension/src/i18n.ts:23` 才真吃那颗键。（另记：我起初把 #158 写成"会被 `ignored` 报成拼错"，被 `hostConfig.ts:142` 那道守卫现读否掉——守卫只点 `DOMAINS` 里那四个首段。）
+- **下一刀**：**#156**（D2 桌面 `sys.selfCheck`，可与 #152 同刀）→ **#158**（语言那颗键的归属）→ **#155**（第 20 颗 RPC＝就地改设置）；并列仍开：#153／#135／#143／#148／#121／#136／#137 半颗／§4#2 下半＋§8AQ 七格・§8AR 六格・§8AS 八格＋上面①~⑤（归他）。
+
+## 8AU. R200 第十八束（2026-10-24，未提交）：#144——契约版本那根轴第一次有判据（比内置新就点名，而**工程收窄照生效**）
+
+（**当时最新一节**（现见 §8AV）；§8AT 之后本批⛔ 新面，动的是"契约演化"那根轴的兑现。）
+
+- **本体**：`CONFIG_PROTOCOL.md` §0 与 §12.3 两处都写着"读到更高版本＝硬红引导升级／`apiVersion` 不兼容同报"。现读两壳的折叠主人（`shared/apiOverlay.ts::foldApiOverlay`・`src-tauri/src/gates.rs` 的 fold）：只是 `apiVersion = 工程的 ?: 内置的`——⛔ 比较・⛔ 红・⛔ 引导 ⇒ 又一颗"**闸说了却⛔ 兑现**"（#140 那一族），而这次在**演化轴**上：一份声称 `9.9.9` 的工程档会被完全照办，界面与 agent 都⛔ 被告知"本程序认⛔ 得它声称的那些新能力"。⚠ 顺带一颗死规则：内置 `apiVersion` 现读 **`0.1.0`**（`extension/api/vv-api.defaults.json:3`），所以"**major** 才红"在 0.x 下**永不触发**——照那句话实现也等于没实现。
+- **两条取舍（都写理由，⛔ 想当然）**：① **⛔ "整份拒绝、折回默认账"**——默认账比工程档**宽**（覆盖层只许关／只许加严／只许降帽），退回默认＝把用户**显式关掉**的端点重新打开＝安全回退（安全 > 稳定 那条）；② **⛔ 为此新增一颗 readout 键**——点名那句走现成的 `override.rejects`，一路已经通到三处出口：角标 `src/lib/host/statusDock.ts:42`・只读设置面板 `SettingsPanel.tsx:142`・`sys.selfCheck` 的 `verdict:'attention'`（那颗聚合条件本就数 `override.rejects.length`）。新键要动契约 `returns` ＋两份 schema ＋两壳 ＝#155 那颗规模，⛔ 混进这颗小刀。
+- **落点**：`shared/apiOverlay.ts::isVersionNewer`（`x.y.z` 三段、缺段/非数字段当 0；⚠ 注释里写明**为什么⛔ 只比 major**）＋ `foldApiOverlay` 里那颗点名；Rust `gates.rs::version_newer` ＋同一条句子、同一个位置镜像。句子＝`契约版本比本程序新（工程 X > 内置 Y）：这轮照它的收窄走，但本程序⛔ 认得它声称的新能力`。
+- **证人（成对判为主人）**：`shared/apiOverlayFixtures.json` **20 → 22 案**——正案 `{"apiVersion":"0.9.0","surfacesGlobal":{"rpc":false}}` ⇒ `rejectCount:1` **且** `closedSurfaces:["rpc"]`・`narrowed:true`（一颗案同时钉住"要点名"与"收窄⛔ 因此失效"两维）；反案 `0.0.1` ⇒ `rejectCount:0`（那颗告警⛔ 是常驻噪音，一响必得有事由）。⚠ 同批**改掉一颗旧案的期望**：`9.9.9` 那颗原写 `rejectCount:0`（名"只记账"），新规则下必然点名 ⇒ 期望改 1 并加 `rejectHas:["契约版本比本程序新"]`，而 `narrowed:false` **保留**——放宽的是**旧的沉默**、收紧的是**新加的点名**，两维各留一条断言（⛔ "为了绿而放宽"那一族）。台架 **`M145`/`M146`**：桌面镜像摘掉那颗 ⇒ `ovlcargo` 红・扩展壳摘掉同一颗 ⇒ `ovlts` 红（`judges` 仍 **56**＝⛔ 加新尺）。
+- **读数（08:10~08:34 本地・收口链 exit 0）**：见 **CHANGELOG 束18** 那节（本档⛔ 复述一遍会过期的数）。只留三句：vitest 全量 **568/568**・cargo **79/0** 与行首锚普查 **79** 差 0・M0 pristine（56 把尺）`arms=1・BAD=0`。另：`run-all` 76 颗跑完后批内两颗红（`r32`/`r154`），**单跑两颗全绿** ⇒ 定案为跑批时序族（**#160** 结案，⛔ 产品漂移；留一条"下次把那颗断言升级成逐 id 名单"的观察项）。HEAD 仍 `40d9ee0`・⛔ push。
+- **给他的点验（真机·精确到一格；这颗是"话与账对得上"那类，屏幕就能验）**：
+  ① 工程根建 `.vv/api.json`，正文 `{"apiVersion":"9.9.9"}` → 起桌面开画布 → **预期**左下角角标与设置面板"工程收窄"那一行都念出**"契约版本比本程序新（工程 9.9.9 > 内置 0.1.0）"**（旧版：这句话⛔ 存在，那颗档被静默照办）；
+  ② 同一份档改成 `{"apiVersion":"9.9.9","surfacesGlobal":{"rpc":false}}` → **预期**那句点名**照样出现**，而**画布问宿主的一切仍被拒**（关掉的那台端点⛔ 因"版本不认得"而复活＝这颗的判断核心）；
+  ③ 把版本换回不比内置新的（如 `0.0.1`）→ **预期**点名那句**消失**、`rpc` 仍关着（告警⛔ 常驻噪音）；
+  ④ 让 agent 走桥发一枪 `sys.selfCheck` → **预期** `verdict:"attention"` 且 `override.rejects` 里就是那句（②那一枪之后）；版本回旧后 → **预期** `ready`；
+  ⑤ 与扩展壳对照：VS Code 同一份工程 → **预期**同一句话**逐字相同**（两壳各写一遍的那族，本批靠一张夹具钉住）。
+- **下一刀**：**#156**（D2 桌面 `sys.selfCheck`，可与 #152 同刀）→ **#158**（桌面⛔ 语言消费者）→ **#159**（编译日志宿主侧留档）→ **#155**（第 20 颗 RPC）；真机欠项累计＝§8AQ 七格・§8AR 六格・§8AS 八格・§8AT 五格＋上面①~⑤（归他）。
+
+## 8AV. R200 第十九束（2026-10-24，未提交）：#136 半颗——契约里那颗"可重放标志"从此交得出去（而"谁在执行它"这件事本轮现读换了答案）
+
+（**当时最新一节**（现见 §8AW）；§8AU 之后本批⛔ 新面，动的是 API 层"字段在册而⛔ 读者"那一族。）
+
+- **本体**：`idempotent` 现读 **36 颗工具全写了**（`extension/api/vv-api.defaults.json` 数得）、`vv-api-overlay.schema.json` 可写、`CONFIG_PROTOCOL.md:330` 明说它是"可重放标志（默认 false）"——而两壳的深档 `sys.describeTool` 的 `contract` 块以前只交 `perm`/`sideEffects`/`surfaces`/`ref`/`requiresApproval`/`since`/`returns` ⇒ **消费点零**。产品后果落在 agent 身上：它想问"重放这一枪安全吗"没有出口，只能拿"要不要审批"当近似——而这两颗⛔ 同义（`requiresApproval`＝要不要问人，`idempotent`＝重放会不会翻倍）。同族在册而⛔ 读者的还挂着 **#121**（`timeoutMs`/`maxConcurrent`）。
+- **本批的取舍（⛔ 顺手把执行层也做了，理由要写下来）**：只做"交得出去"，没做"不遵守就拒"。① **执行层拒重放这一刀今天⛔ 成立**：现读两壳**没有任何自动重放工具调用的路径**（`git grep` 来的"重试"字样全是要素⛔ 同一颗的两族——给 agent 的止损话术 `gates.rs:454`・`mcpserver.rs:482`・`toolRegistry.ts:206`，与 mcp 实例池**自己预热**的 `1s/500ms` 重试 `mcpserver.rs:839/859`），宿主既然从不重放，"宿主看见重试就拒"没有可挂的入口；② 硬造一颗（给每颗写面记 `traceId` 指纹再比"是否同一枪"）＝新状态・新契约键・两壳镜像＝**#155 那颗规模**，⛔ 混进这颗小刀。**由此 #136 的剩下那一半换了落点**：不是"执行层拒"，而是**把"⛔ 重放非幂等写"写进给 agent 的那份进路文本**（与 #121 同一刀口径：契约字段要么有读者、要么从说明书里摘掉，⛔ 留第三种"写了而没人管"）。
+- **落点**：`extension/src/toolsDomain.ts:896` 的 `contract` 块加 `idempotent: ct.idempotent === true`・桌面 `src-tauri/src/mcpserver.rs:595` 同键（`as_bool().unwrap_or(false)`＝与扩展壳同语义：缺省 false，⛔ 交 `null` 让 agent 自己猜）。形状说明**只在两处同位置各写一遍**（`vv-api.defaults.json` 的 `sys.describeTool.returns` 与桌面注册表 `returns:` 字面串），①-m 那颗锚钉"两边逐字相等"，漂移当场红——⛔ 长第三份说明书（`#124`/`#150` 那一族）。
+- **证人**：cargo `describe_tool_answers_without_firing_the_shot` 新断言 `contract.idempotent` **必须是布尔**（"在册⛔ 有人读"那族的正件形状＝把交付那一行删掉，这颗就红）；`pnpm api:doc` 的 `rc1=1 / rc2=0` 本身也是证人——契约 `returns` 不动说明书就不会改口。台架 `M139`（注册表挂着而分发臂⛔ 那颗）/`M145`/`M146`（束18 那两颗点名臂）复称 `arms=3・BAD=0`，`judges` 仍 **56**＝⛔ 加新尺。
+- **读数（现跑 08:55~09:04 本地・收口链 exit 0）**：明细在 CHANGELOG 束19 那节，本档⛔ 复述会过期的数。只留三句：vitest 全量 **568/568**・cargo **79/0** 与行首锚普查 **79** 差 0・**M0 pristine（56 把尺）`arms=1・BAD=0`**；`docs/API_REFERENCE.md` 定句后 sha 前缀与束18 **不同**＝那颗新键真进了说明书。HEAD 仍 `40d9ee0`・⛔ push。
+- **给他的点验（真机·一格就够）**：让 agent 走桌面桥发 `{"tool":"sys.describeTool","args":{"tool":"fs.writeTextFile"}}` → **预期** `result.contract.idempotent` 是 `false`（那颗写面⛔ 可重放），而 `requiresApproval` 照契约报 `true`——两颗**分开**说出来。旧版只有后者，agent 会把"要问人"误当"重放安全"。
+- **下一刀**：**#156**（D2 桌面 `sys.selfCheck`，可与 #152 同刀）→ **#158**（桌面⛔ 语言消费者）→ **#159**（编译日志宿主侧留档）→ **#155**（第 20 颗 RPC＝就地改设置）→ **#136 另半颗＋#121 同刀**（agent 进路文本＋契约字段的读者核对）；真机欠项累计＝§8AQ 七格・§8AR 六格・§8AS 八格・§8AT 五格・§8AU 五格＋上面那一格（归他）。
+
+## 8AW. R200 第二十束（2026-10-24，未提交）：#158 半颗——`verilogViz.language` 这颗"能写而⛔ 有人读"的键第一次有了读者，而那颗值从此⛔ 再原样进 HTML
+
+（**本档最新一节**；§8AV 之后本批⛔ 新面，动的是"设置键的兑现"那一族——本批把它升级成一条口径：**能写＝必须有读者，写不进运行期就⛔ 摆进 `contributes`**。）
+
+- **本体（两壳都现读）**：`extension/package.json` 的 `contributes.configuration.properties["verilogViz.language"]` ＝ `enum: ["auto","zh-CN","en"]`・`default: "auto"`，而运行期**两壳⛔ 一处读它**：`extension/src/webviewAssets.ts:35` 注进 `<meta name="vv-locale">` 的是 `vscode.env.language`＝**IDE 显示语言**，`shared/hostConfig.ts` 那张 15 颗表**有意**⛔ 含它（免得谎报"画布读得到语言"）。⇒ 用户在设置里挑"中文"：编辑器认（它 declare 了 enum）、运行期一声不响＝**死键**，与 #121（`timeoutMs`/`maxConcurrent`）／#148（`.vv/project.json`）同族。⚠ 本批**先前那版登记还说错**：记忆里的口径是"桌面⛔ 消费者"，现读发现**扩展壳也⛔**——那颗键⛔ 一个读者都没。
+- **同批撞出来的一颗更大的**：`extension/src/html.ts` 过去把这颗值 `String(input.locale).trim().toLowerCase()` 后**原样插进两个 HTML 属性**（`<meta content="…">` 与 `<html lang="…">`）。今天喂它的是 vscode 自己的串（可信），而本批让它**可能来自工程文件** ⇒ 一份 `.vscode/settings.json` 就能**替一份工程**在用户的 webview 里加料——CSP 带 nonce 也⛔ 该赌"工程串是干净的"。修法＝**在写入点自己闸一道**（`safeLocaleToken`：过不了 `[A-Za-z0-9_-]{1,20}` 就当没说），⛔ 靠调用方先洗过（＝纵深防御：调用方会换，写入点只有这一颗）。
+- **落点（一份主人，⛔ 第三份说明书）**：新档 `shared/languageOwner.ts`＝`resolveLanguage(setting, hostDisplay)` → `{value, source:'projectSetting'|'hostDisplay'|'none', ignored}`；**工程显式那一档优先**、`auto`／空／非字符串＝"没说"；`languageToken` 只收 `zh*`／`en*`（交回 `src/i18n/index.ts::normalizeLocale` 真认的那两档，⛔ 在这里"顺手"收第三种语系）；`safeLocaleToken`＝那颗写入点闸。消费点＝`webviewAssets.ts`（这颗键的**第一个**读者）＋`html.ts:75`。⚠ **`auto` 必须算"没说"**：它是那颗键的 `default`，把它点成"不认识"＝**一开机就报错**（照束18 立的"告警⛔ 常驻噪音"口径）。
+- **证人（7 格，`tests/unit/languageOwner.test.ts`）**：① **把 `contributes` 那份 enum 现读出来逐颗过主人**（⛔ 在测试里手打名单＝第五份说明书，#124/#150 那族；这颗断言同时挡住"默认值被点成非法"）；②③ 优先级与归一形状（`zh-Hant-TW`／`EN_gb`／`zh;en`／`zh_`）；④⑤ 认不得的原文要**带得出来**、"没说"的四种形状⛔ 进 `projectSetting`；⑥ 敌意串（`"><script/x>`／`zh-CN" onload="x`／21 颗长／中间带空格）全拒；⑦ **消费者在场**＝静态锚（摘掉 `resolveLanguage(`／`safeLocaleToken(` 那两处调用点、或把未洗的旧写法弄回来，当场红）。
+- **读数**：见 CHANGELOG 束20 那节（本档⛔ 复述会过期的数）。只留三句：vitest 全量 **575/575（27 档）**・`build`／`ext:check` rc=0・**`api:doc` 与 cargo 本批⛔ 射程**（⛔ 动 Rust、⛔ 动契约与 `returns`——登记"没跑"而⛔ 写"跑过"）。⚠ 两笔仪器账：第一次那条链把 `echo rc=$?` 放在 `| tee` 之后 ⇒ 那颗 rc 属于 `tee`，**三格真红被打印成 rc=0**（名册 408 第二次犯，改回"每条各自 `> log` 再取 `$?`"）；而红的两格⛔ 是产品，是**我自己造的假形状**（`ZH-_HK` ⛔ 是合法 tag）与一颗类型（`string|null` ⛔ assignable 给 `string|undefined`）。
+- **仍欠（#158 半收，⛔ 算结案）**：① **桌面那一半**——四颗入口 `src/{app,canvas,doc,gates}/main.tsx` 都在**模块顶层** `initLocale()`，而桌面⛔"渲染前就拿得到"的宿主进路（建窗是声明式的、`webview.eval` 太晚）⇒ 那一刀＝把入口改成"有界地先问宿主、问不到照旧 zh-CN"，规模＝四颗入口＋一颗新桥读，⛔ 混进这颗小刀；② `ignored`（工程写了而⛔ 认的原文）**至今⛔ 出口**——主人交得出，屏幕与账上都念不到。⚠ 本批**刻意⛔ 塞 `activationTrail`**：那颗是**里程碑记录仪**，往里 push 一颗带 `err` 的档会让 `getStatus` 谎报"activate 断了"＝把"要说一句话"做成一颗新缺陷；③ 台架⛔ 新臂（`judges` 仍 **56**），随①那一刀一起配。
+- **给他的点验（真机·两格）**：① VS Code 里把 `verilogViz.language` 挑成 `中文`，而**IDE 显示语言保持 en**，重开画布 → **预期**整张界面中文（旧版：这颗键挑什么都⛔ 反应，只跟着 IDE 走）；② 同一份工程把那颗键手改成 `fr` → **预期**界面回到 IDE 显示语言那一档**并且⛔ 报错**——⚠ 那一格的"点名"今天还⛔ 出口（欠项②），**别把它读成"已告知用户"**。
+- **下一刀**：先补 **§8AW 欠的那半颗**（桌面语言进路，随它配台架臂）→ **#156**（桌面 `sys.selfCheck`，可与 #152 同刀）→ **#159**（编译日志宿主侧留档）→ **#155**（第 20 颗 RPC＝就地改设置）；真机欠项累计＝§8AQ 七格・§8AR 六格・§8AS 八格・§8AT 五格・§8AU 五格・§8AV 一格＋**上面这两格**（归他）。
+
+## 8AX. R200 接盘收官段（2026-10-24，接手 qoder 中断点）：束22 代码已全在盘上，接盘人补终验＋三笔在途账
+
+**接手现场**（全部现读，⛔ 信账面）：git HEAD 停在 R200 落账束（§8AB），工作树挂着 **束8AC–8AV 共十八束＋束22 的未提交改动**（60+ 档）；PRODUCT_FORM 快照止于 §8AW（束20），束22（#158 桌面半）CHANGELOG 已写、代码三件（`locale.ts`/`bootLocale.test.ts` 6 格/三入口 main.tsx）全在盘上——**qoder 的中断点在"终验收口"，不在代码中途**。
+
+**接盘终验**（全绿后才落笔）：全量 vitest **581/581（28 份档）**・`cargo test` **79/79**（束8AC–22 攒下的 Rust 新臂全过）・主 tsc 零・`ext:check` rc=0・`pnpm build` ✓・**Playwright 终批 77 格三零一次过（RED=0・ENVRED=0・NOVERDICT=0）**——R195 之后 25 束⛔ 跑过全量批（束20 账上只称了 vitest/build），这格欠账本段补清。
+
+**三笔在途账（接盘人登记，下一位⛔ 从零猜）**：
+1. **`tauri-plugin-dialog` 半颗**：`Cargo.toml` 在册（＋`serde_json arbitrary_precision` 旗标）而 `src-tauri/src` ⛔ 一处引用——qoder 声明了没接线（大概率是给 #142 选目录/#155 就地改设置备的料）。本段 `cargo fetch` 拉齐了 crate（构建恢复绿），**依赖在场而消费者缺席**＝下一刀接线时⛔ 再声明一次；若最终不接，撤这行要随 CHANGELOG 记一句。
+2. **台架复称⛔ 跑**：束22 加尺后未整架复称（15 颗 mutate×全量 vitest≈半小时，本段额度让位给终批）。账面仍读 R199 的 arms=56・BAD=0・judges=22——**束20/22 新增的尺（入口 initLocale 认两挂法那颗等）没进过变异自检**＝"尺会自己瞎"那一族的风险敞口开着，下一批收尾时补称。
+3. **`r46-mutate.cjs` 已碎**：复称试跑当场炸——它摸 `src/App.tsx`（那档早已拆成 app/canvas/doc 三入口）。碎架⛔ 算 BAD（它根本⛔ 在量东西），但留着＝每次复称多一颗炸档；修它＝把锚搬到现役入口，小刀一颗（归进台架债）。
+
+**#158 状态**：束20 收扩展壳半颗、束22 收桌面半颗（渲染前有界问宿主→meta→唯一读者），**结案**。剩半颗⚠：`ignored`（工程写了⛔ 认的原文）仍⛔ 出口——§8AW 欠项②原样挂着，与 #121/#148"能写⛔ 读者"同族，**别把"设置生效了"读成"用户被告知了"**。
+
+**下一刀（§8AW 末段口径照旧）**：#156（桌面 `sys.selfCheck`，可与 #152 同刀）→ #159（编译日志宿主侧留档）→ #155（第 20 颗 RPC＝就地改设置——`tauri-plugin-dialog` 那颗料可能就在这刀接上）→ 台架三笔账（本段 1–3）。真机欠项累计＝§8AQ 七格・§8AR 六格・§8AS 八格・§8AT 五格・§8AU 五格・§8AV 一格・§8AW 两格（归他）。
 

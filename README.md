@@ -2,12 +2,12 @@
 
 # Verilog Visualizer
 
-**Verilog 编译 + 可交互电路图 + 自由逻辑沙盒 —— 自带 VS Code 骨架的离线桌面应用（迁移中）**
-**Verilog compilation, interactive circuit diagrams & a free-form logic sandbox — a standalone VS Code–based app (migration in progress)**
+**Verilog 编译 + 可交互电路图 + 自由逻辑沙盒 —— 基于 Tauri 的离线桌面应用（开发中）**
+**Verilog compilation, interactive circuit diagrams & a free-form logic sandbox — an offline Tauri desktop app (in development)**
 
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)](#-快速开始--quick-start)
 [![License MIT](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
-[![Host](https://img.shields.io/badge/host-our%20own%20Code%20--%20OSS%20build-007acc)](./studio/README.md)
+[Tauri desktop](./src-tauri/)
 [![React 19](https://img.shields.io/badge/React-19-61dafb)](https://react.dev/)
 [![Gates](https://img.shields.io/badge/regression%20gates-70%2B-brightgreen)](./docs/DEVELOPMENT.md)
 
@@ -17,14 +17,14 @@
 
 ---
 
-## 宿主 / Host（2026-10-21 三次定形：双壳并立，准绳＝[PRODUCT_FORM_AND_HANDOFF](./docs/PRODUCT_FORM_AND_HANDOFF.md)）
+## 宿主 / Host（2026-10-24：桌面优先，准绳＝[PRODUCT_FORM_AND_HANDOFF](./docs/PRODUCT_FORM_AND_HANDOFF.md)）
 
-**今天的产品形态＝一份 `dist/` 两颗壳**（⚠ 本节先前写的是 2026-10-13 的"自带 VS Code 源码分支出独立二进制"那条路线，
-**该路线已废止**，见 `PRODUCT_FORM` §4#10：`studio/` 那份 Code-OSS fork 留着但⛔ 再基于它开发）：
+**Tauri 独立桌面是先发的唯一主形态；VS Code 扩展保留为协议/闸序正本与兼容壳。** 两壳复用同一份前端。
+自带 Code-OSS fork 的独立产品路线已废止；`studio/` 留作历史参考，不再基于它开发。
 
-- **桌面壳（Tauri，`src-tauri/`）** — 独立应用，工程目录＝启动时所在目录。日常一条 `pnpm app`（内容就是官方 `tauri dev`），
-  出安装包 `pnpm app:build`（`tauri build`，⚠ 本轮⛔ 跑过＝UNVERIFIED）。
-- **扩展壳（VS Code，`extension/`）** — 原生 Explorer／Outline／TreeView／custom editor 那套宿主能力都在这颗壳里成立，
+- **桌面壳（Tauri，`src-tauri/`）** — 每个工程独立进程，窗口标题显示工程路径；原生“工程 → 在新窗口打开工程…”选择目录，原窗口及在途工作保留。日常一条 `pnpm app`（官方 `tauri dev`），
+  出安装包 `pnpm app:build`（`tauri build`，本批未运行打包；打开工程的原生界面点验仍待完成）。
+- **扩展壳（VS Code，`extension/`）** — 兼容入口，原生 Explorer／Outline／TreeView／custom editor 能力由 VS Code 提供，
   日常 `pnpm app:vscode`（`pnpm build` + 编扩展 + 基座官方 `code.bat --extensionDevelopmentPath`），
   或 `pnpm ext:package` 出 `.vsix` 装进任意一份 VS Code。
 
@@ -39,7 +39,10 @@ Rust 端是 TS 端的手写镜像 ⇒ 由常驻漂移闸 [`tests/unit/tauriMirro
   （`pnpm dev` → Vite ready :1420 → `cargo run Finished` → `target\debug\verilog-visualizer.exe` 拉起、无报错输出）；
   扩展壳走基座官方启动脚本，2026-10-13 真跑通（窗口标题 `Verilog Visualizer - demo - Verilog Visualizer Dev`）。
 - ✅ **桌面壳里"选一份 `.v` 就出图"这条主路径已在**（R164：`listSources`/`readSource` 两颗原语＋画布自取源＋首页选源卡），
-  浏览器侧假宿主 11 格全绿；**真机那一半还欠**（`PRODUCT_FORM` §6 点验单第 5 条）。
+  浏览器侧假宿主 26 格全绿（R200 第三束实跑，含编译诊断那一族九格）；**真机那一半还欠**（`PRODUCT_FORM` §6 点验单第 5 条）。
+- ✅ **桌面壳的编译失败现在有出口**（R200·#141）：画布底部一块常驻「编译诊断」——问题逐条（真行号；给不出行的显式落在文件级）
+  ＋可展开的原始 yosys 日志＋失败态就地「重新编译」；Yosys WASM 异常后自动重建实例，不再一次失败毒死整轮会话。
+  VS Code 壳照旧走原生 Problems，⛔ 叠第二块面板。
 - ✅ **宿主中立层已跑通**：官方 flag `--extensionDevelopmentPath` 能把本扩展挂到任意一份 VS Code / 我们自己的二进制上。
   ⚠ 那是**开发用入口，⛔ 产品本身**。
 - ⬜ **基座已就位并跑通过一次**（仓库外 `D:\vv-studio\vscode`，Code - OSS 1.143.0）：`pnpm studio:brand` 把品牌
@@ -56,7 +59,7 @@ Rust 端是 TS 端的手写镜像 ⇒ 由常驻漂移闸 [`tests/unit/tauriMirro
 
 **Verilog Visualizer** 是一个完全离线运行的数字逻辑桌面工具，把两条工作流合于一窗：
 
-- **编译模式** — 打开 `.v` 文件，Yosys（WASM）现场综合，电路图交互式渲染：点开关、看信号传播、悬停读线值、双击子模块钻取；代码 ↔ 电路双向高亮联动，接口预检把问题逐条钉在源码行上。
+- **编译模式** — 打开 `.v` 文件，Yosys（WASM）现场综合，电路图交互式渲染：点开关、看信号传播、悬停读线值、双击子模块钻取；代码 ↔ 电路双向高亮联动，接口预检把问题逐条钉在源码行上（拿不到行的那几类——缺绑定、宿主拒绝——明确落在文件级，⛔ 伪造行号）；编译失败时画布底部常驻一份诊断（问题＋原始日志＋就地重编）。
 - **沙盒模式** — 自由画布逻辑设计器：自带 `.djs` 文件系统（含文件夹）、9 组器件库、逐器件右键配置器、表达式生成器（布尔式 → 电路，支持多位总线/切片/拼接/常量）、波形调试、画布注释便签。任何画布可「保存为部件」被实例化复用，部件文件之间按名绑定、自动检测循环依赖。
 
 两种模式可互通：编译出的电路一键「复制到沙盒」（含构造期参数与递归部件迁移），沙盒仿真行为与编译模式对齐。
@@ -65,7 +68,7 @@ Rust 端是 TS 端的手写镜像 ⇒ 由常驻漂移闸 [`tests/unit/tauriMirro
 
 **Verilog Visualizer** is a fully offline digital-logic desktop tool that unifies two workflows in one window:
 
-- **Compile mode** — open a `.v` file, synthesize on the fly with Yosys (WASM), and explore the rendered circuit interactively: click switches, watch signals propagate, hover wires for values, double-click subcircuits to drill in. Code ↔ circuit cross-highlighting, and an interface pre-check that pins every problem to a real source line in the Problems panel.
+- **Compile mode** — open a `.v` file, synthesize on the fly with Yosys (WASM), and explore the rendered circuit interactively: click switches, watch signals propagate, hover wires for values, double-click subcircuits to drill in. Code ↔ circuit cross-highlighting, and an interface pre-check that pins every problem to a real source line (problems with no line to give — a missing binding, a host refusal — stay at file level instead of faking one). A failed compile leaves a persistent panel below the canvas: problems, the raw log, and an in-place recompile.
 - **Sandbox mode** — a free-form logic designer: its own `.djs` file system (folders included), a 9-family device library, per-device right-click reconfiguration, an expression generator (Boolean equations → circuit, with multi-bit buses / slices / concatenation / constants), a waveform debug panel, and sticky notes. Any canvas can be saved as a reusable *part*; parts bind to files by name with automatic circular-dependency detection.
 
 The two modes interoperate: one click copies a compiled circuit (constructor-time parameters and recursive parts included) into the sandbox, where it simulates identically.
@@ -79,7 +82,7 @@ The two modes interoperate: one click copies a compiled circuit (constructor-tim
 | 沙盒 Sandbox | `.djs` 文件树 + 文件夹；9 组器件；逐器件右键重建式配置（端口表/极性/位宽/分组/转移表…） |
 | 部件 Parts | 画布 → 可编辑部件文件；作用域感知绑定 + 文件级换绑；循环依赖检测与断环渲染 |
 | 表达式 Expr | 多语句布尔式 → 电路；`a[3:0]` 切片、`{A,B}` 拼接、常量、CSE 共享、直接存部件 |
-| 调试 Debug | 波形面板（通道/缩放/跟随仿真速度）；单步；输入面板；PROBLEMS 跳转 |
+| 调试 Debug | 波形面板（通道/缩放/跟随仿真速度）；单步；输入面板；诊断出口：扩展壳跳原生 PROBLEMS，桌面壳画布底部常驻诊断＋原始日志 |
 | 注释 Notes | 双击空白建便签（正向编辑、旋转/镜像保持）；自动换行贴字；边/角手柄缩放；展开图原位叠加 |
 | 导出 Export | SVG（深度重绘无 foreignObject）/ 电路 JSON / 综合网表 / `.djs`（含部件闭包） |
 | 质量 Quality | 70+ Playwright 验收闸门 + 变异台架；三态判定（pass/fail/未验证）；每能力必配闸门 |
@@ -89,9 +92,9 @@ The two modes interoperate: one click copies a compiled circuit (constructor-tim
 **两颗壳各一条命令**（⚠ 现读 `package.json`，本节此前把 `pnpm app` 的内容写成了扩展壳那条——那是 R141 之前的形状）：
 
 ```bash
-pnpm install         # 只有本仓库这一次（pnpm 是包管理器，⛔ 混用 npm/yarn 会生成第二把锁）
-pnpm app             # ← 桌面壳：官方 `tauri dev`（先起 Vite，再把 dist/ 装进我们自己的窗口，工程目录＝当前目录）
-pnpm app:vscode      # ← 扩展壳：pnpm build + 编扩展 + 基座官方 code.bat --extensionDevelopmentPath
+pnpm install         # 在本仓库安装依赖
+pnpm app             # 桌面壳：官方 tauri dev，启动 Vite 与桌面窗口
+pnpm app:vscode      # 兼容壳：pnpm build + 编扩展 + 基座官方 code.bat --extensionDevelopmentPath
 ```
 
 两条都是 **npm script**（npm 官方的组合机制，⛔ 我们自写的 `.mjs` 包装），里面每一颗命令都是官方框架命令：
@@ -108,12 +111,16 @@ app:vscode   = pnpm build && pnpm -C extension build && <基座>\scripts\code.ba
 - **基座那"一次性的一大堆"不用你敲**：官方 `code.bat` 自己会跑 `build/lib/preLaunch.ts`
   ⇒ 缺 `node_modules` 就 `npm ci`、缺 Electron 就 `npm run electron`、缺 `out/` 就 `npm run compile`，
   还会把基座需要的内置扩展拉下来（首次几十分钟，之后直接就开）。
-- 要打开某个工程：桌面壳在工程目录里跑 `pnpm app`（工程根＝当前目录）；扩展壳在那条命令后面补一个位置参数
-  （`scripts\code.bat … "…profile" D:\我的工程目录`），或起来之后 `File → Open Folder`。
-- **设置放哪儿（R199：两颗壳读同一份，桌面壳⛔ 再交回一份写死的默认值）**：那 15 颗 `verilogViz.*`（顶层模块、
-  yosys 选项、展平/优化、网格/走线/位宽/自动仿真/仿真速度/常量折叠、绑定策略、界面语言）的真源是
+- **打开工程**：在本仓运行 `pnpm app` 后，选原生菜单“工程 → 在新窗口打开工程…”（`Ctrl+Shift+O`）。不需要把本项目的包管理命令带到用户工程里运行。
+  R200／#157 起：挑过的那颗工程会记在系统应用配置目录的 `last-project.json` 里，下次**双击桌面程序**直接开在它上面；什么都没记住时（安装目录里没有工程）程序**直接把选目录框摆出来**，不需要你先发现那条菜单。那颗档消失／读不成＝当作没记住（不会开在一个不存在的路径上），记不进去时会当面说一句、这一窗照开。首页那一行「工程目录：… （上次挑的那颗／启动时带的这颗目录／还没选过工程）」念的是**绝对路径**，两颗读数都由宿主交（扩展壳那边报工作区文件夹）。
+  新窗口使用所选目录，旧窗口不换根、不迁移未完成操作；取消选择不改变任何工程。开发构建在原窗关闭后为仍在运行的新工程保留监管进程，最后一个新工程退出后释放（原生点验待完成）；主动停止开发服务仍会影响全部开发窗口，不能视作安装版行为。扩展壳使用 `File → Open Folder`。
+- **设置放哪儿（R199：两颗壳读同一份，桌面壳⛔ 再交回一份写死的默认值）**：那 16 颗 `verilogViz.*`（顶层模块、
+  yosys 选项、展平/优化、网格/走线/位宽/自动仿真/仿真速度/常量折叠、绑定策略、后端、界面语言）的真源是
   `extension/package.json` 的 `contributes.configuration`。扩展壳照旧问 `vscode.workspace.getConfiguration`（含用户级）；
   **桌面壳读工程根的 `.vscode/settings.json`**（就是 VS Code「工作区设置」落盘的那颗文件，两边⛔ 两套键名）。
+  那份档里一颗键的**四种写法都认**（R200／#154）：`{"verilogViz.agent.backend":"aider"}`（VS Code 落的整颗点分平名）／
+  `{"verilogViz":{"agent":{"backend":"aider"}}}`（人手写的真嵌套）／`{"verilogViz":{"agent.backend":"aider"}}`（本仓历史形状）／
+  以及已剥到子对象里的相对名——取舍只住 `shared/hostConfig.ts` 那一份主人，两壳交**同一层**（⛔ 在调用方各写一套剥法）。
   首页会把出处说出来：`设置来自 .vscode/settings.json`／`工程里没有那份文件，这轮用的都是默认值`／
   `那份文件读不成（原因）`，并且**认不下的键逐颗点名**（类型不合／上下限外／名单外／拼错）。
   ⚠ 桌面壳里"在界面上改设置"那颗面板还没做（登记＝任务 #120；今天改设置只有这一条文件路，所以那一句必须上屏）。
@@ -161,7 +168,7 @@ node tests/r84-mutate.cjs --check   # 变异台架：验证闸门在功能坏掉
 
 ## 技术栈 / Tech Stack
 
-VS Code 扩展壳（WebviewPanel + esbuild）· React 19 · TypeScript (strict) · Vite 7 · DigitalJS · Yosys WASM · yosys2digitaljs · JointJS(@joint/core) · elkjs · CodeMirror 6
+Tauri 2（Rust 宿主，独立桌面＝先发主形态）· VS Code 扩展壳（WebviewPanel + esbuild，兼容壳）· React 19 · TypeScript (strict) · Vite 7 · DigitalJS · Yosys WASM · yosys2digitaljs · JointJS(@joint/core) · elkjs · CodeMirror 6
 
 ## 许可 / License
 

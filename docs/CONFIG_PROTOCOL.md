@@ -30,7 +30,7 @@
 
 - **与宿主各管一段**：标量→VS Code settings；宿主原生扩展机制（MCP 注册、prompt/instructions 文件等）→**照宿主格式，⛔ 收进我们的协议文件**（§2 域 D）；结构化工程共识→`.vv/`；绑定→域 C。同语义两处＝诊断红 ⛔ 静默择一。
 
-- **可验证、可演化**：`schemaVersion`（配置文件轴）+ `apiVersion`（能力契约轴，§9.3）**两线独立演进**；major 变更必须带迁移器，读到更高版本硬红（§12.3）。
+- **可验证、可演化**：`schemaVersion`（配置文件轴）+ `apiVersion`（能力契约轴，§9.3）**两线独立演进**；major 变更必须带迁移器。⚠ "读到更高版本硬红（§12.3）"这半句**今天⛔ 兑现**（两壳都只做"工程的版本 ?: 内置的版本"，⛔ 比较），现读与修法判断记在 §12.3 那条（**#144**）。
 
 - **密钥隔离**：持久文件只存 `secretRef`；宿主路线的模型密钥**归宿主治理**（§10.1），我们连引用都不建。
 
@@ -78,7 +78,7 @@
 
 | `.vv/api.json` | **二期** | ✅ | **统一 API 层能力契约**（§9） |
 
-| `.vv/api.grants.json` | **二期尾**（授权面需要时） | ✅ 可选 | 调用方档案与三闸授权（§9.4）；无此文件＝全部端点按最小权限 |
+| `.vv/api.grants.json` | **二期尾**（授权面需要时） | ✅ 可选 | 调用方档案与三闸授权（§9.4）；**无此文件＝这道闸不自设**（在册且端点开着的调用照契约放行——语义就是"工程没给自己加白名单"，⛔ 读成"全关"，那会当场打死所有调用方；R200 束2 两壳同口径） |
 
 | `.vv/runtime.json` | 按需（会话状态出现时） | ❌ | 最近打开/选中/一次性预算覆盖 |
 
@@ -260,20 +260,33 @@
 
 | Headless CLI/脚本（编译、审计等 Node 可跑项） | 同注册表 `surfaces` 含 `cli` 的子集（现读 7 颗＝`sys.*`），另受 `surfacesGlobal.cli` 总开关（现读默认 false） |
 
+| 画布文档通道 `{vvh:'doc'}`（保存 `.djs`／「写全绑定」，**R200／#140 起才在册**） | ⛔ 注册表那颗——这条线⛔ 代表任何一颗工具，它受 `surfacesGlobal.doc` 一颗总闸（默认 true）。旧形状＝这条线**不在词表里**，于是工程关掉 `rpc` 后画布照旧经 `doc:edit` 写盘＝闸②的声明在这条路上⛔ 兑现（两壳同坏，桌面还把 verdict 写死成 `auto`、扩展壳连一行账都⛔ 写）。问法＝`shared/apiOverlay.ts::channelOpen` ↔ Rust `gates::channel_open`——⛔ 用 `surfaceOpen`/`canSurface` 问那颗线（名册里⛔ 住 `doc.edit` 这种 id，恒假＝把"永远拒"写成"加了闸"） |
+
 
 
 ### 9.1 两份档：产品账 `vv-api.defaults.json` 与工程收窄 `.vv/api.json`（kind:"api"，✅ 提交）
 
+⚠ **先说读者会抄错的这颗**：本文代码块一律标 `jsonc`，行首那些 `//` 是**写给读者看的**，⛔ 本文的格式约定。
+会被真读的只有两份——`.vv/api.json` 与 `.vv/api.grants.json`（第三份 `.vv/project.json` 由 `vvProject.ts` 在首跑写出，
+运行期**两壳⛔ 有人读它**：`project.json` 在 `src/`／`extension/src/`／`src-tauri/src/` 现读只有写出点与测试，登记＝#148）。
+那两份都按**严格 JSON** 读：`shared/apiOverlay.ts` 的 `JSON.parse` ↔ 桌面 `gates.rs` 的 `serde_json::from_str`。
+两颗小不对称都在"两边一致"那一侧：`api.grants.json` 两壳都先剥 BOM（`apiGrants.ts:63`／`gates.rs:321`），而 `api.json` 两壳都⛔ 剥＝带 BOM 整份拒。
+抄进注释的下落＝沿用默认账，那句「api.json 解析失败：沿用默认账」进 `status` 回包的 `override.rejects`
+（形状＝`src/lib/host/desktop.ts` 的 `OverlayReadout`；`narrowed` 照旧 `false`＝#122 说的那颗口径）。
+**唯一收注释的那份＝格式主人是编辑器的那颗**：`.vscode/settings.json` 允许注释、尾逗号与 BOM，
+桌面壳自 R200／#147 起按编辑器的规矩读它（`src-tauri/src/protocol.rs` 的 `strip_jsonc`；
+证人＝`settings_json_with_editor_comments_still_takes_effect`，它同时钉住 `"a//b"` 这种**字符串里的 `//`** 必须原样交回）。
 
 
 ```jsonc
 // ① 产品账：extension/api/vv-api.defaults.json（验它的是 extension/schemas/vv-api.schema.json）
-// 现读（2026-10-23）：schemaVersion 0.3.1／apiVersion 0.1.0／sources "builtin"／tools 56 颗
-//                     surfacesGlobal {ui:true, rpc:true, mcp:true, cli:false}
+// 现读（2026-10-24）：schemaVersion 0.3.1／apiVersion 0.1.0／sources "builtin"／tools 56 颗
+//                     surfacesGlobal {ui:true, rpc:true, mcp:true, cli:false, doc:true}
+//                     （`doc` 是 R200／#140 补的那颗：画布文档通道那条线）
 // 条目必填四颗 perm／sideEffects／surfaces／ref；另七颗可选 requiresApproval／returns／description／timeoutMs／maxConcurrent／idempotent／since
 {
   "schemaVersion": "0.3.1", "apiVersion": "0.1.0", "sources": "builtin",
-  "surfacesGlobal": { "ui": true, "rpc": true, "mcp": true, "cli": false },
+  "surfacesGlobal": { "ui": true, "rpc": true, "mcp": true, "cli": false, "doc": true },
   "tools": {
     "fs.delete": { "perm": "file-write", "sideEffects": "file-write", "surfaces": ["ui", "mcp"],
                    "ref": "verilogViz.deleteFile", "requiresApproval": true, "since": "0.2.0",
@@ -287,7 +300,7 @@
 
 ```jsonc
 // ② 工程收窄档：.vv/api.json（验它的是 extension/schemas/vv-api-overlay.schema.json）
-// 只许写四颗，且只会收紧：surfaces 与默认账取交集（⛔ 扩面）、requiresApproval 只加严、timeoutMs/maxConcurrent 取 min、surfacesGlobal 只关不开
+// 只许写这几颗，且只会收紧：surfaces 与默认账取交集（⛔ 扩面）、requiresApproval 只加严、timeoutMs/maxConcurrent 取 min、surfacesGlobal 只关不开
 {
   "kind": "api", "schemaVersion": "0.3.1",
   "surfacesGlobal": { "mcp": false },                                  // 闸①：整台端点关掉（部分写合法）
@@ -336,13 +349,18 @@
 
 一次调用要同过三闸，任一不过 → 错误码 + **审计仍记被拒**：
 
+> ⚠ 本节 1/2/3 是**历史编号**，与对外说明书（`docs/API_REFERENCE.md` 卷首、`sys.describeTool` 的 `blockers`）
+> 那套「① 登记 → ② surfaces → ③ 档案 → ②′ 实参 → ④ 审批」⛔ 是同一串号：本节 1 与 2 的前半合起来＝说明书那颗 **②**，
+> 本节 2 的后半＝说明书那颗 **④**，本节 3＝说明书那颗 **③**；「登记」与「实参」两档本节没单列。
+> 一颗端点闸在同一份文档里有两个号＝任务 **#127**（在册开放，收口时统一按①②③②′④重写这一节）。
+
 1. `surfaces` 全局开关（文件级，例如未接线前 `mcp:false`）——**硬拒绝**（`API_SURFACE_DENIED`），不发审批请求；
 
 2. 工具自身 `surfaces` 数组 & `requiresApproval`——`surfaces` 不含该端点＝**硬拒绝**；`requiresApproval:true`＝**暂停并发起审批**（宿主原生弹窗通道，§10.3）而非直接拒绝，用户拒绝才落 `verdict:"denied"`；
 
-3. 调用方档案授权——域 B `.vv/api.grants.json`（✅ 可选提交）声明 `profiles`（`reviewer`=只读集，`builder`=+写集），每个连接端点（UI 用户/某 MCP 连接/某 CLI 进程）绑定一 profile。**与 §10.2 agent 侧 grants 同文件同闸**（端点无特权）。
+3. 调用方档案授权——域 B `.vv/api.grants.json`（✅ 可选提交）声明 `profiles`（`reviewer`=只读集，`builder`=+写集），每颗**调用方身份**绑定一 profile。⚠ 身份词表＝`shared/apiGrants.ts` 的 `SUBJECTS`＝**`ui`（扩展壳画布 webview）／`agent`（两壳的 MCP 桥，传输层钉死）／`desktop`（独立桌面 App 的人面线）**，⛔ 端点名（R200 束2／#130）。上一版这里写的是「某 MCP 连接／某 CLI 进程」（`mcp:<serverId>`／`cli:<proc>` 两种形状）——那两种全仓⛔ 生产者：照文档写下的档案一条都⛔ 会被取到（闸③静默 fail-open），而照真相写的 `agent` 反被 schema 判非法。schema 的 `propertyNames` 与两壳运行期字面量由 `tests/unit/apiGrants.test.ts` 和 `src-tauri/src/gates.rs::grant_subject_vocabulary_has_one_owner` 两头钉相等。**与 §10.2 agent 侧 grants 同文件同闸**（端点无特权）。
 
-**闸间顺序与不可降级性**：求值序 1→2→3，前者不过不进入后者；审批只发生在闸 2 且仅当 1、3 已通过。**profile 授权只能收窄、⛔ 放宽**工具的固有 `requiresApproval`/`sideEffects`——即「工具自述的固有风险属性是下限，档案只能更严」。
+**闸间顺序与不可降级性**：求值序与对外说明书同一条——**① 登记 → ② surfaces → ③ 档案 → ②′ 实参 → ④ 审批**（两壳均先判调用资格，再检查必填项；扩展另有参数类型检查，桌面类型检查仍欠 #135，不代表完整校验同等）。前者不过⛔ 进入后者；审批只发生在闸④且仅当 ①②③②′ 已过。**profile 授权只能收窄、⛔ 放宽**工具的固有 `requiresApproval`/`sideEffects`——即「工具自述的固有风险属性是下限，档案只能更严」。
 
 
 
@@ -371,7 +389,23 @@ UI 手动执行也算一次调用：`{ traceId, ts, tool, subject, args(redact �
   （⇒ ⛔ 两个主人：信封里那颗码是正文前缀的派生物，无前缀就⛔ 出现这一键，⛔ 造一颗 "UNKNOWN" 冒充分得出）。
   前端 `vscodeHost` 的 reject 把 `code`/`hint`/`traceId` 挂回 Error（`message` 逐字不变＝向后兼容）。
   证人＝`cargo test` 两臂 + `host.test` 一臂（含"没发键⇒键缺"反件）+ 漂移闸⑫（每条 `Err` 都走 `errf`、Rust 码集 ⊆ TS 词表）。
-  ⚠ 桌面壳仍⛔ `hint`/`trace`——那两颗依赖账本，在册 R163-A。
+  ~~⚠ 桌面壳仍⛔ `hint`/`trace`——那两颗依赖账本，在册 R163-A。~~ **R200 现读更正**：两颗都已在发——
+  `hint` 由 `protocol.rs::failure_envelope` 按 code 查 `gates::hint_for` 发出（#119，证人＝那格九码循环），
+  `trace` 由 RPC 那支在 emit 前统一 `insert`（成功与拒单同一颗串＝人手里那串对得上账上那行）。这句此前挂着＝一颗 stale 的"仍欠"。
+- **`configHash` 的两壳落地读数（R200／#128）**：上面草案那句"`configHash`=sha256(合并快照剔 secretRef)"里，
+  **合并快照**这一半两侧一致、**sha256** 这一半只有扩展壳成立。正本＝`extension/src/apiAudit.ts::configHash`：
+  canon＝`{apiVersion, surfacesGlobal, tools{id:{surfaces, perm, sideEffects, requiresApproval}}}`（工具 id 排序）整串 sha256／64 hex，**每调重算**（⛔ 长度位之类的变更哨兵——恒等于定值，恰在契约热更新时骗账本）。
+  桌面（`src-tauri/src/audit.rs::config_hash` + `gates::canon_contract`）**吃同一套字段名册**，折成 FNV-1a 64 位／16 hex——
+  ⛔ 为它拉 `sha2`，也⛔ 手写 sha256 去冒充对方的串形（要复刻 `JSON.stringify` 的 undefined 键剔除与数字串形才可能对上，对不上还以为对上了＝一颗假绿）。
+  ⚠ 由此得出一条读账的人必须知道的边界：**两壳那颗串⛔ 相等**，所以「同一份工程在两壳留下同一串」⛔ 成立；
+  跨壳对账请比 `ts`+`traceId`+`tool`+`verdict`，别比 hash。两壳各有一句尺：`tauriMirror` ①-g 比**函数体内**的字段名册，
+  cargo 那颗 `config_hash_is_stable_and_follows_the_project_overlay` 钉"契约一变本壳摘要必变"。
+- **审计通道的"读不到账"有四张脸，桌面与扩展壳分法⛔ 同**（R184 立·R200／#117 补桌面那一半）：
+  出口都叫 `{ready, pending, lost, lastError}`（扩展壳 `auditChannelState()`、桌面 `audit::channel_state()`，经 `status.audit` 交回），
+  但扩展壳有内存缓冲（30 行/5 秒批量整写）而桌面**一枪一行直写**⇒那颗 `pending` 在桌面**恒 0**（同形⛔ 同义，别读成"缓冲坏了"）；
+  `ready` 在扩展壳答"工程 `.vv/` 开户没有（没开户＝整条通道静默）"，在桌面答"账目录此刻在不在盘上"。
+  丢账口径：扩展壳＝日档滚动超帽与缓冲超上限（写失败那批⛔ 记，因为行还在缓冲里）；桌面＝三颗失败脸各记**恰好一行**（建目录／开档／写行）。
+  桌面第三张脸（`writeln!` 失败）本机造不出正件⇒登记**未验证**，只钉了源码形状那把尺。
 
 
 
@@ -425,7 +459,7 @@ UI 手动执行也算一次调用：`{ traceId, ts, tool, subject, args(redact �
 
 - 自定义 participant 的引导文件（instructions/prompt 模板）归域 D（`.github/` 或官方位置），我们只消费。
 
-- 审计/授权闸**完全沿用阶段二**（§9.4/9.5）——MCP 连接即新 subject。
+- 审计/授权闸沿用 §9.4/9.5；当前两壳的 MCP 连接统一绑定 `agent` 身份，不按连接分配独立 subject。
 
 
 
@@ -495,7 +529,8 @@ UI 手动执行也算一次调用：`{ traceId, ts, tool, subject, args(redact �
 
 2. **写矩阵与锁**：project/api=编辑器或迁移 CLI（agent 工具 ⛔ 直接写，必经 `requiresApproval` 端点）；域 C=固化/写全/审计三轨；`.lock` + 原子 rename 前 `expectedSchemaVersion` 比对（阶段三多进程前提，阶段一无竞争也要装）。
 
-3. **schemaVersion 硬规则**：major 无迁移器=红；读到更高 major=硬红引导升级；`apiVersion` 不兼容同报。
+3. **schemaVersion 硬规则（⚠ 现状＝⛔ 实现，见下条）**：major 无迁移器＝红；读到更高 major＝硬红引导升级；`apiVersion` 不兼容同报。
+   ⚠ **R200／#144 现读**：这两条硬规则**两壳都⛔ 实现**——`shared/apiOverlay.ts::foldApiOverlay` 与 `src-tauri/src/gates.rs` 只做 `apiVersion = 工程的 ?: 内置的`（⛔ 比较、⛔ 红、⛔ 引导），`schemaVersion` 同样只被"可写键名册"校验（写错字段＝整份拒，与版本号无关）。⇒ 今天写 `{"apiVersion":"9.9.0"}` 的工程会被**照折**，界面与 agent 都⛔ 被告知"这份档声称的能力本程序认⛔ 得"。另一条：内置契约的 `apiVersion` 现读是 **`0.1.0`**（`extension/api/vv-api.defaults.json:3`，`schemaVersion` 为 `0.3.1`），**"major 才红"在 0.x 下永不触发**＝即使照那句话实现也是颗死规则 ⇒ 修法按"比内置版本新就点名"判，⛔ 只比 major（#144 里写清了取哪一维与为什么⛔ "整份拒绝折回默认"——默认账比工程档**宽**，退回默认＝把用户显式关掉的闸门重新打开＝安全回退）。
 
 4. **`$schema`**：仅作编辑提示，校验通道=jsonValidation fileMatch（§4）。
 
