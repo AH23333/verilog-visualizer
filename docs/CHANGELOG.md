@@ -7,6 +7,25 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R203 收尾：§8AX 台架三笔账收账——r46-mutate 锚搬回现役入口，dialog 半颗与 arbitrary_precision 旗两笔裁决落账（2026-10-24）
+
+> §8AX 登记的三笔在途账本批闭环：①`tauri-plugin-dialog` 半颗——**现读反转，已接线**（零动刀）；②台架停跑令＝常项（照旧）；③`tests/r46-mutate.cjs` 碎架——本批唯一动刀，锚从已拆掉的 `src/App.tsx` 搬到 `src/canvas/CanvasApp.tsx`，单跑三格全咬住。
+
+**③ r46-mutate 修复（本批动刀）**
+- 碎因两颗：`F_AP` 摸已拆掉的 `src/App.tsx`（SNAP 起手 `readFileSync` 即炸，非零退出＝根本不在量东西）；绿名单缺正闸后加的 `[E2]`（PNG 下线臂）——只修锚不修名单，`red∪green === keys` 全数尺照样「没咬住」。
+- 修法：`F_AP` → `src/canvas/CanvasApp.tsx`（index.html 编译画布右键菜单的家）；`VIEW_LINES`/MB 四行锚换 i18n 化后的 `t()` 包裹现役词面（8 空格缩进照抄源文件）；MC 的 `zoomAt` 针原样（`src/components/Canvas.tsx` 现役、唯一命中）；三个 MUT 绿名单补 `E2`（正闸 9 判 A/B/C/D/E/E2/F/G/H 全点名）。
+- 单跑：MA（G+H 红）／MB（G 红、H 绿）／MC（H 红、G 绿）三格全咬住；finally 逐字节还原一致（2 文件）；git status 无残留。
+
+**①② 裁决（零代码动）**
+- ①dialog：`04807c7` 同笔既声明也接线——`main.rs` import（`DialogExt`/`MessageDialogKind`）＋`.plugin(tauri_plugin_dialog::init())`，消费者＝#142 选目录（`pick_folder`，授权侧账见 R200 束5 段）；§8AX「`src-tauri/src` ⛔ 一处引用」系写账时漏看 main.rs，现读推翻。同笔加的 `serde_json arbitrary_precision` 旗**非孤儿**：主人＝束8AC 授权档大数边界（§8AC 原句「避免无关的 `1e400` 元数据令整份授权停用」；钉子＝`shared/apiGrantsFixtures.json` 两例 `1e400`，cargo 臂吃同一份夹具——撤旗必红）。束1 JSONC splice 是纯文本跨度拼接（`serde_json::to_string` 只喂规范化后的值），与旗无关。**裁决：Cargo.toml 不动。**
+- ②停跑令：用户明令常项照旧——本批未跑 run-all/M0，只单跑本批修的那颗（新尺落地当批单验该尺所属颗，合规）。
+
+**证人**
+- r46-mutate 单跑三格全咬住＋逐字节还原・cargo 87/87・vitest 582/582（28 档）・`pnpm build` rc=0・`pnpm ext:check` rc=0（本批无 schema/契约改动，api:doc 无涉）。
+
+---
+ 
+
 ## [未发布 Unreleased] — R203 束2（#155 后半）：SettingsPanel 从只读长出就地改一颗——15 行按 spec 长控件、改一颗存一颗、被拒那行报 why，grants 段上屏（2026-10-24）
 
 > **接束1**：第 21 颗 RPC `updateConfig` 两臂全链已落（Rust JSONC 保形写＋扩展壳 Workspace 靶）；本束把那张只读的脸改成能改的——per-key commit（一次往返连刷新都带上），被拒时**那一行**报宿主 why 而⛔ 静默回落（回落的脸是"没改成"，与 #154「改成了没生效」同一族，用户分不开）。

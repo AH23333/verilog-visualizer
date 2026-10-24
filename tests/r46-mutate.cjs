@@ -7,7 +7,9 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
-const F_AP = path.join(ROOT, 'src', 'App.tsx');
+// R203 台架债收账：src/App.tsx 拆成 app/canvas/doc 三入口后锚已搬——菜单臂打 src/canvas/CanvasApp.tsx
+// （index.html 编译画布的右键菜单），zoomBy 实装臂仍打 src/components/Canvas.tsx；绿名单补 [E2]（正闸后加的 PNG 下线臂）。
+const F_AP = path.join(ROOT, 'src', 'canvas', 'CanvasApp.tsx');
 const F_CV = path.join(ROOT, 'src', 'components', 'Canvas.tsx');
 const SNAP = new Map([[F_AP, fs.readFileSync(F_AP, 'utf8')], [F_CV, fs.readFileSync(F_CV, 'utf8')]]);
 const J = (o) => JSON.stringify(o);
@@ -22,34 +24,34 @@ function replaceOnce(file, from, to) {
 }
 
 const VIEW_LINES = [
-  "        { label: '放大', hint: 'Ctrl+滚轮', action: () => canvasRef.current?.zoomBy(1.2) },",
-  "        { label: '缩小', hint: 'Ctrl+滚轮', action: () => canvasRef.current?.zoomBy(1 / 1.2) },",
+  "        { label: t('放大'), hint: 'Ctrl+滚轮', action: () => canvasRef.current?.zoomBy(1.2) },",
+  "        { label: t('缩小'), hint: 'Ctrl+滚轮', action: () => canvasRef.current?.zoomBy(1 / 1.2) },",
 ].join(eolOf(SNAP.get(F_AP)));
+
+const FIT_LINE = "        { label: t('适应窗口'), hint: 'Shift+F', action: () => canvasRef.current?.fitToWindow() },";
+const RESET_LINE = "        { label: t('重置缩放'), action: () => canvasRef.current?.resetZoom() },";
 
 const MUTS = [
   { id: 'MA-编译模式菜单没有放大/缩小',
     why: '[G] 与 [H] 必须一起红：四颗不齐＋那颗点不到（这是设计如此，两臂红同一桩罪）',
     apply: () => replaceOnce(F_AP, VIEW_LINES + eolOf(SNAP.get(F_AP)), ''),
-    red: ['G', 'H'], green: ['A', 'B', 'C', 'D', 'E', 'F'], unver: [] },
+    red: ['G', 'H'], green: ['A', 'B', 'C', 'D', 'E', 'E2', 'F'], unver: [] },
   { id: 'MB-只把顺序换成"重置缩放…适应窗口"',
     why: '[G] 必须红（顺序是这一臂的一半），[H] 必须绿（放大还在、也还改得动画面）⇒ 不许拿 [H] 的红/绿当 [G] 的证人',
     apply: () => replaceOnce(F_AP,
       VIEW_LINES + eolOf(SNAP.get(F_AP))
-      + "        { label: '适应窗口', hint: 'Shift+F', action: () => canvasRef.current?.fitToWindow() },"
-      + eolOf(SNAP.get(F_AP))
-      + "        { label: '重置缩放', action: () => canvasRef.current?.resetZoom() },",
-      "        { label: '重置缩放', action: () => canvasRef.current?.resetZoom() },"
-      + eolOf(SNAP.get(F_AP))
-      + "        { label: '适应窗口', hint: 'Shift+F', action: () => canvasRef.current?.fitToWindow() },"
-      + eolOf(SNAP.get(F_AP))
+      + FIT_LINE + eolOf(SNAP.get(F_AP))
+      + RESET_LINE,
+      RESET_LINE + eolOf(SNAP.get(F_AP))
+      + FIT_LINE + eolOf(SNAP.get(F_AP))
       + VIEW_LINES),
-    red: ['G'], green: ['A', 'B', 'C', 'D', 'E', 'F', 'H'], unver: [] },
+    red: ['G'], green: ['A', 'B', 'C', 'D', 'E', 'E2', 'F', 'H'], unver: [] },
   { id: 'MC-zoomBy 变成空转（死菜单）',
     why: '[H] 必须红（点了 scale 不变），[G] 必须绿（菜单词面完全没动）⇒ "从 DOM 现读的那颗 scale"才是这一臂的凭据',
     apply: () => replaceOnce(F_CV,
       '    zoomAt(factor, cr.left + cr.width / 2 - (wr.left - panRef.current.x), cr.top + cr.height / 2 - (wr.top - panRef.current.y));',
       '    void wr; void factor;   // 变异：什么都不做'),
-    red: ['H'], green: ['A', 'B', 'C', 'D', 'E', 'F', 'G'], unver: [] },
+    red: ['H'], green: ['A', 'B', 'C', 'D', 'E', 'E2', 'F', 'G'], unver: [] },
 ];
 
 const parse = (out) => {

@@ -1727,6 +1727,8 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 2. **台架复称＝用户拍板停跑**（2026-10-24 明令"不要老是跑台架浪费时间"）：两次复称尝试后停手，此后台架⛔ 列为批次收尾常项，只在**新尺落地当批**单验该尺所属的那一颗。实测已证两颗：r113 的 M1 上一轮"没咬住"是**并行复称的端口争抢假红**（单跑复现＝`[4] FAIL` 真咬住・还原核对逐字节一致）；r46 碎架实锤（摸⛔ 存在的 `src/App.tsx`，非零退出＝它根本不在量东西）。⚠ 中途强杀复称会留变异在盘上——本轮抓到 `DffPortsModal.tsx` 一颗残留（pol0→false 臂），`git checkout` 已清；**下次再跑台架，停进程后必须先 git status 验残留**。
 3. **`r46-mutate.cjs` 已碎**：复称试跑当场炸——它摸 `src/App.tsx`（那档早已拆成 app/canvas/doc 三入口）。碎架⛔ 算 BAD（它根本⛔ 在量东西），但留着＝每次复称多一颗炸档；修它＝把锚搬到现役入口，小刀一颗（归进台架债）。
 
+> ✅ 三笔账收账闭环见 §8BB（2026-10-24）：①dialog **已接线**（本段「未接线」系写账时漏看 main.rs——`04807c7` 同笔带消费者）＋`arbitrary_precision` 旗有主人（束8AC 大数边界）；②停跑令常项照旧；③r46-mutate 已修锚，单跑三格全咬住。
+
 **#158 状态**：束20 收扩展壳半颗、束22 收桌面半颗（渲染前有界问宿主→meta→唯一读者），**结案**。剩半颗⚠：`ignored`（工程写了⛔ 认的原文）仍⛔ 出口——§8AW 欠项②原样挂着，与 #121/#148"能写⛔ 读者"同族，**别把"设置生效了"读成"用户被告知了"**。
 
 **下一刀（§8AW 末段口径照旧）**：#156（桌面 `sys.selfCheck`，可与 #152 同刀）→ #159（编译日志宿主侧留档）→ #155（第 20 颗 RPC＝就地改设置——`tauri-plugin-dialog` 那颗料可能就在这刀接上）→ 台架三笔账（本段 1–3）。真机欠项累计＝§8AQ 七格・§8AR 六格・§8AS 八格・§8AT 五格・§8AU 五格・§8AV 一格・§8AW 两格（归他）。
@@ -1819,4 +1821,16 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 - **台架四臂**：M147（commit 那一枪不出门）／M148（拒单被咽）／M149（grants 段不渲染）各红一头 ⇒ `dockgate`；**M7 针束1 就过期**——`update_config` 的 splice 里那行 `if depth == 0 {` 让旧针命中两次，单跑 M147 时预检出声（NEEDLE-STALE）⇒ 针加下一行收窄回唯一命中，M7 复称 OK。
 - 证人：vitest 582/582（28 档）・cargo 87/87・`pnpm build` rc=0・`pnpm ext:check` rc=0・r195 活验档 **PASS 19 / FAIL 0**（含 [17][18][19] 三新判）・台架 M147/M148/M149 `arms=3 BAD=0`・M7 复称 OK。
 - **深度测试（提交后加跑）**：全量跑批 77 格 GREEN 77（第一跑被截杀：32 格鲜档采信＋45 格补跑）；台架 M0 正件 56 尺全绿——**三跑两修**：①`r154` judge 重载瞬断（`page.goto` 超时；单跑复跑绿；⚠ 台架 BENCH-BROKEN 口径故意⛔ 带 ENVRED 豁免，瞬断用单跑复称消化，登记⛔ 改口径）；②第二跑抓到本批活验档自己的竞态洞——[17][18] 只等「请求已记」而抢读回包渲染前的读数（重载下回包晚几拍）⇒ 修 `r195`：读数前先等**那一格**真上屏（checked／被拒行），单跑 19/0；③第三跑全绿。
+
+## 8BB. R203 收尾：§8AX 台架三笔账收账（2026-10-24）
+
+**① `tauri-plugin-dialog` 半颗——现读反转，已接线（零动刀）**：`04807c7` 同笔既声明也接线——`src-tauri/src/main.rs` import（`DialogExt`/`MessageDialogKind`）＋`.plugin(tauri_plugin_dialog::init())`，消费者＝#142 选目录（`pick_folder`，授权侧账见 CHANGELOG R200 束5 段）。§8AX「`src-tauri/src` ⛔ 一处引用」系写账时现读漏了 main.rs——账面过时，本段推翻。同笔加的 `serde_json arbitrary_precision` 旗**非孤儿**：主人＝束8AC 授权档大数边界（§8AC 原句「避免无关的 `1e400` 元数据令整份授权停用」；钉子＝`shared/apiGrantsFixtures.json` 两例 `1e400`，Rust cargo 臂吃同一份夹具——撤旗必红）；束1 JSONC splice 是纯文本跨度拼接（`serde_json::to_string` 只喂规范化后的值），与旗无关。**裁决：`Cargo.toml` 不动。**
+
+**② 台架停跑令＝常项（照旧）**：用户 2026-10-24 明令；本批未跑 run-all／M0，只单跑本批修的那颗（新尺落地当批单验该尺所属颗——合规）。
+
+**③ `tests/r46-mutate.cjs` 修锚复绿（本批唯一动刀）**：碎因两颗——`F_AP` 摸已拆掉的 `src/App.tsx`（SNAP 起手 `readFileSync` 即炸，非零退出＝根本不在量东西）；绿名单缺正闸后加的 `[E2]`（PNG 下线臂）——只修锚不修名单，`red∪green === keys` 全数尺照样「没咬住」。修法：`F_AP` → `src/canvas/CanvasApp.tsx`（index.html 编译画布右键菜单的家，`t()` 包裹的现役词面，8 空格缩进照抄源文件）；MB 四行锚同形搬；MC 的 `zoomAt` 针不动（`src/components/Canvas.tsx` 现役、唯一命中）；三个 MUT 绿名单补 `E2`（正闸 9 判 A/B/C/D/E/E2/F/G/H 全点名）。**单跑三格全咬住**：MA＝G+H 红（四颗不齐＋点不到，同桩罪两后果）／MB＝G 红 H 绿（顺序半边红，放大还能用）／MC＝H 红 G 绿（死菜单那臂不是装饰）；finally 逐字节还原一致（2 文件）、git status 无残留。
+
+**队列现读**：台架三笔账收口 ⇒ 并列队列还开 #153 → #135 → #143 → #148 → #121 → #136 → #137 半颗 → §4#2 下半（§8AW 末段口径照旧）。
+
+**证人**：r46-mutate 单跑三格全咬住＋逐字节还原・cargo 87/87・vitest 582/582（28 档）・`pnpm build` rc=0・`pnpm ext:check` rc=0（本批无 schema/契约改动，api:doc 无涉）。
 
