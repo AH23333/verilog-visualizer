@@ -1769,10 +1769,12 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 - 两束都过的闸：fixture 19・契约行（perm read/surfaces rpc/idempotent true/returns）・i18n 键・vscodeShell 三表自动・tauriMirror① 自动・cap 裁尾 cargo 臂・`.vv/logs` 与 `.vv/audit` 同族⛔ 入库（gitignore `.vv/` 已罩）。
 
 **落点清单**：
-1. ☐ 束1 Rust：append_output/publish_problems 两臂实装＋compile_log_snapshot＋cargo 臂（写读往返・256KB 裁尾・problems 覆写・空工程）。
+1. ◐ 束1 Rust：两臂实装＋第 19 臂 compileLogSnapshot＋三函数（append_output/publish_problems/compile_log_snapshot）**已落盘且产品码编译绿**；cargo 两测试臂（往返三态・裁帽保尾）已写但**编译红两处**——`tauri::State::new` 非公开 API（测试造不出 State）`AppState` 初始化漏 `open_doc` 字段。修法已定：三函数各拆 `*_at(root: &Path, ...)` 纯体＋State 薄 wrapper（先例＝bindings_chain 下沉），测试臂改调 _at 版（不需要 State）。⚠ 本轮裸反引号又撕了一次 JS 模板（第 18 次实锤在册），剥注释重跑即好。
 2. ☐ 束1 TS：dispatch 名册/case/schema＋fixture＋契约＋desktop 桥＋extensionHost 真打格＋i18n。
 3. ☐ 束1 验证：cargo・vitest 全量・双 tsc（⛔ 动 SPA ⇒ 免批）。落账＋两束提交（束1 先走）。
 4. ☐ 束2：CanvasApp 起手还原＋活验（r? 新档或扩 r164）＋截图两态＋提交。
 
 **基线**：HEAD ecbd676・vitest 581/581・cargo 81/81・主 tsc 零・build ✓（R201 收官态）。
+
+**中断点实录（额度见底防线，2026-10-24）**：HEAD 应为 c0169e5（8AZ 在途交接已提交）；工作树挂着 protocol.rs 的束1 半成品——两臂实装＋三函数＋分发臂（产品码编译绿）＋两测试臂（编译红，修法见落点1）。**续法**：①按落点1 的拆法修测试臂（`append_output_at`/`publish_problems_at`/`compile_log_snapshot_at` 纯体＋wrapper，测试改调 _at）→ ②cargo 全跑绿 → ③落点2（TS 侧第 19 颗全套：dispatch 名册/case 真话臂/fixture/契约行/desktop 桥/vscodeShell 三表自动/extensionHost 真打格/i18n 键——R195 第 19 颗 compileLogSnapshot 的完整先例走法照抄）→ ④落点3 验证＋束1 提交 → ⑤落点4 束2（CanvasApp 还原）。⚠ 修测试臂时 R202 的函数体里 project_root(state) 调用改传参 root。
 
