@@ -920,6 +920,262 @@ pub(crate) fn get_config(root: &Path) -> Value {
     cfg
 }
 
+// ── R203/#155：`updateConfig`（第 21 颗 RPC）——就地改一颗 `verilogViz.*` 设置 ──────────
+
+/// 一颗设置值的**写前**验证：key 必须在 15 颗名册里（拼错＝NOT_FOUND），
+/// value 先过折叠规则（类型/名单/上下限不合＝VALUE_REJECTED 带 why）。
+/// ⛔ 写进去再靠 `ignored` 念——那是"写成了却没生效"的陷阱形状（用户按了保存，屏幕说没认）。
+/// 交回**要写进档里的规范值**（数字折整颗：16.0 写成 16，与折叠交回的同形）。
+fn validate_setting(key: &str, value: &Value) -> Result<Value, String> {
+    let Some(s) = VV_SPECS.iter().find(|s| s.key == key) else {
+        return Err(errf("NOT_FOUND", format!("updateConfig：没这颗键（{key}）——15 颗名册外的名字⛔ 写")));
+    };
+    match &s.kind {
+        VVKind::Bool { .. } => value.as_bool().map(|b| json!(b))
+            .ok_or_else(|| errf("VALUE_REJECTED", format!("updateConfig：{} 没写成（type）——要布尔", s.key))),
+        VVKind::Num { en, min, max, .. } => match value.as_f64() {
+            None => Err(errf("VALUE_REJECTED", format!("updateConfig：{} 没写成（type）——要数字", s.key))),
+            Some(n) if !en.is_empty() && !en.contains(&n) =>
+                Err(errf("VALUE_REJECTED", format!("updateConfig：{} 没写成（enum）——不在名单里", s.key))),
+            Some(n) if min.map(|m| n < m).unwrap_or(false) || max.map(|m| n > m).unwrap_or(false) =>
+                Err(errf("VALUE_REJECTED", format!("updateConfig：{} 没写成（range）——超出可用范围", s.key))),
+            Some(n) => Ok(vv_num(n)),
+        },
+        VVKind::Str { en, .. } => match value.as_str() {
+            None => Err(errf("VALUE_REJECTED", format!("updateConfig：{} 没写成（type）——要字符串", s.key))),
+            Some(x) if !en.is_empty() && !en.contains(&x) =>
+                Err(errf("VALUE_REJECTED", format!("updateConfig：{} 没写成（enum）——不在名单里", s.key))),
+            Some(x) => Ok(json!(x)),
+        },
+    }
+}
+
+/// JSONC 光标：跳空白与注释（⛔ 咬字符串）。只在**已通过 serde 解析**的原文上走（坏形状不会到这）。
+/// 字节级扫描对 UTF-8 安全：续字节（≥0x80）永不等于这里比较的 ASCII。
+fn jsonc_skip_ws(src: &str, mut i: usize) -> usize {
+    let b = src.as_bytes();
+    while i < b.len() {
+        match b[i] {
+            b' ' | b'\t' | b'\r' | b'\n' => i += 1,
+            b'/' if i + 1 < b.len() && b[i + 1] == b'/' => {
+                i += 2;
+                while i < b.len() && b[i] != b'\n' { i += 1; }
+            }
+            b'/' if i + 1 < b.len() && b[i + 1] == b'*' => {
+                i += 2;
+                while i + 1 < b.len() && !(b[i] == b'*' && b[i + 1] == b'/') { i += 1; }
+                i = (i + 2).min(b.len());
+            }
+            _ => break,
+        }
+    }
+    i
+}
+
+/// 一颗字符串字面量的闭引号后一位（start 指向开引号）。`\` 转义照跳（`\uXXXX` 的 4 颗 hex 是 ASCII）。
+fn jsonc_string_end(src: &str, start: usize) -> usize {
+    let b = src.as_bytes();
+    let mut i = start + 1;
+    while i < b.len() {
+        match b[i] {
+            b'\\' => i += 2,
+            b'"' => return i + 1,
+            _ => i += 1,
+        }
+    }
+    i
+}
+
+/// 一颗值的（起，止）跨度（start＝值首字符；止＝值末字符的后一位）。
+/// 对象/数组走同种括号的平衡深度（字符串与注释不咬）；字面量走到分隔符。
+fn jsonc_value_span(src: &str, start: usize) -> Option<(usize, usize)> {
+    let b = src.as_bytes();
+    if start >= b.len() { return None; }
+    match b[start] {
+        b'"' => { let e = jsonc_string_end(src, start); (e > start + 1).then_some((start, e)) }
+        b'{' | b'[' => {
+            let (open, close) = (b[start], if b[start] == b'{' { b'}' } else { b']' });
+            let mut depth = 0i32;
+            let mut i = start;
+            while i < b.len() {
+                match b[i] {
+                    b'"' => { i = jsonc_string_end(src, i); continue; }
+                    b'/' if i + 1 < b.len() && (b[i + 1] == b'/' || b[i + 1] == b'*') => { i = jsonc_skip_ws(src, i); continue; }
+                    c if c == open => depth += 1,
+                    c if c == close => {
+                        depth -= 1;
+                        if depth == 0 { return Some((start, i + 1)); }
+                    }
+                    _ => {}
+                }
+                i += 1;
+            }
+            None
+        }
+        _ => {
+            let mut i = start;
+            while i < b.len() {
+                match b[i] {
+                    b' ' | b'\t' | b'\r' | b'\n' | b',' | b'}' | b']' | b'/' => break,
+                    _ => i += 1,
+                }
+            }
+            (i > start).then_some((start, i))
+        }
+    }
+}
+
+/// 键名解转义（`\uXXXX`/`\"` 等）——折叠走 serde（转义早解了），扫描这侧要同一把钥匙才比得上门。
+fn jsonc_unescape(raw: &str) -> String {
+    if !raw.contains('\\') { return raw.to_string(); }
+    let mut out = String::with_capacity(raw.len());
+    let mut chars = raw.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' { out.push(c); continue; }
+        match chars.next() {
+            Some('n') => out.push('\n'), Some('t') => out.push('\t'), Some('r') => out.push('\r'),
+            Some('"') => out.push('"'), Some('\\') => out.push('\\'), Some('/') => out.push('/'),
+            Some('b') => out.push('\u{8}'), Some('f') => out.push('\u{c}'),
+            Some('u') => {
+                let hex: String = chars.by_ref().take(4).collect();
+                if let Ok(n) = u32::from_str_radix(&hex, 16) {
+                    if let Some(ch) = char::from_u32(n) { out.push(ch); }
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// 在 obj_brace（指向 `{`）的对象里找成员 `key` 的**值跨度**（None＝没有这颗成员）。
+fn jsonc_member_span(src: &str, obj_brace: usize, key: &str) -> Option<(usize, usize)> {
+    let b = src.as_bytes();
+    let mut i = obj_brace + 1;
+    loop {
+        i = jsonc_skip_ws(src, i);
+        let Some(c) = b.get(i) else { return None };
+        if *c == b'}' { return None; }                       // 走完＝没有
+        if *c != b'"' { return None; }                       // 坏形状（serde 已拦，到这＝当没有）
+        let kend = jsonc_string_end(src, i);
+        let raw = &src[i + 1..kend.saturating_sub(1).max(i + 1)];
+        i = jsonc_skip_ws(src, kend);
+        if b.get(i) == Some(&b':') { i += 1; } else { return None; }
+        i = jsonc_skip_ws(src, i);
+        let vspan = jsonc_value_span(src, i)?;
+        if jsonc_unescape(raw) == key { return Some(vspan); }
+        i = jsonc_skip_ws(src, vspan.1);
+        if b.get(i) == Some(&b',') { i += 1; continue; }     // 下一颗成员
+        return None;                                         // `}` 或到头＝没有
+    }
+}
+
+/// 剥 BOM 后的那颗下标（0＝没有 BOM）。
+fn bom_len(src: &str) -> usize {
+    src.strip_prefix('\u{feff}').map_or(0, |rest| src.len() - rest.len())
+}
+
+/// 按折叠优先序在原文里找「这颗键当前值」的跨度（None＝四种形状都不在场）。
+/// ① 顶层相对名 ② 顶层 `verilogViz.` 平名（真 VS Code 写的那种）③ `verilogViz` 容器内的相对平名
+/// ④ `verilogViz`→域→叶（真嵌套）——与 `fold_vv_settings` 的取值硬序同一条：改要改**正在生效的那颗**，
+/// 别处再插一颗会被它影着（写成了却没生效＝这颗 RPC 第一忌）。
+fn setting_value_span(src: &str, key: &str) -> Option<(usize, usize)> {
+    let s = VV_SPECS.iter().find(|s| s.key == key)?;
+    let b = src.as_bytes();
+    let root = jsonc_skip_ws(src, bom_len(src));
+    if b.get(root) != Some(&b'{') { return None; }
+    if let Some(sp) = jsonc_member_span(src, root, key) { return Some(sp); }                          // ①
+    if let Some(sp) = jsonc_member_span(src, root, &format!("verilogViz.{key}")) { return Some(sp); } // ②
+    let vv = jsonc_member_span(src, root, "verilogViz")?;                                             // 容器
+    let vv_obj = jsonc_skip_ws(src, vv.0);
+    if b.get(vv_obj) != Some(&b'{') { return None; }                                                  // 容器不是对象＝③④没有
+    if let Some(sp) = jsonc_member_span(src, vv_obj, key) { return Some(sp); }                        // ③
+    let sect = jsonc_member_span(src, vv_obj, s.sect)?;                                                // ④
+    let sect_obj = jsonc_skip_ws(src, sect.0);
+    if b.get(sect_obj) != Some(&b'{') { return None; }
+    jsonc_member_span(src, sect_obj, s.field)
+}
+
+/// 把 settings.json 原文改成「key = norm」那一颗的新形状——**保形**：注释/尾逗号/BOM/换行风格都⛔ 动，
+/// 只动那颗值的跨度；四种形状都不在场才在顶层 `{` 后插一行平名形（②——折叠里排①之后，
+/// 而插入前提恰是①不在场，所以它就是生效的那颗）。
+fn splice_setting_text(src: &str, key: &str, norm: &Value) -> Result<String, String> {
+    let literal = serde_json::to_string(norm)
+        .map_err(|e| errf("HANDLER_ERROR", format!("updateConfig：值序列化失败: {e}")))?;
+    if let Some((s0, e0)) = setting_value_span(src, key) {
+        let mut out = String::with_capacity(src.len() + literal.len());
+        out.push_str(&src[..s0]);
+        out.push_str(&literal);
+        out.push_str(&src[e0..]);
+        return Ok(out);
+    }
+    let b = src.as_bytes();
+    let root = jsonc_skip_ws(src, bom_len(src));
+    if b.get(root) != Some(&b'{') {
+        return Err(errf("BAD_REQUEST", "updateConfig：那份档顶层不是对象——⛔ 按猜的形状覆盖，先手看一眼"));
+    }
+    let mut out = String::with_capacity(src.len() + literal.len() + key.len() + 24);
+    out.push_str(&src[..root + 1]);
+    out.push_str(&format!("\n  \"verilogViz.{key}\": {literal},"));
+    out.push_str(&src[root + 1..]);
+    Ok(out)
+}
+
+/// 写前回读自检：折出来的那颗必须等于刚写的（`blankMeansUnset` 的空串＝键摘除＝读到不在场）。
+/// 扫描器若是找错了跨度/漏了影着的形状，这里当场红——⛔ 把用户的档写成读不回的形状。
+fn verify_spliced(next: &str, key: &str, norm: &Value) -> Result<(), String> {
+    let parsed = serde_json::from_str::<Value>(&strip_jsonc(next.trim_start_matches('\u{feff}')))
+        .map_err(|e| errf("HANDLER_ERROR", format!("updateConfig：改完的那份档解析不动（{e}）——没写")))?;
+    let (cfg, _) = fold_vv_settings(&parsed);
+    let s = VV_SPECS.iter().find(|s| s.key == key).expect("validate_setting 已查过名册");
+    let got = cfg.get(s.sect).and_then(|o| o.get(s.field));
+    let ok = match &s.kind {
+        VVKind::Str { blank_unset: true, .. } if norm.as_str() == Some("") => got.is_none(),
+        _ => got == Some(norm),
+    };
+    if !ok { return Err(errf("HANDLER_ERROR", format!("updateConfig：写进去的那颗读不回（有别的形状影着它）——没写（fold 现读 {got:?}）"))); }
+    Ok(())
+}
+
+/// 文件级那一半（可单测）：读 → 坏档拒写 → 保形改 → 回读自检 → 落盘。缺档＝建最小档
+/// （`sourceKind` 从 defaults 变 project-file，出处那句跟着真）。
+fn update_settings_file(root: &Path, key: &str, norm: &Value) -> Result<(), String> {
+    let file = root.join(".vscode").join("settings.json");
+    let next: String = match fs::read_to_string(&file) {
+        Err(_) => format!("{{\n  \"verilogViz.{key}\": {}\n}}\n", serde_json::to_string(norm).unwrap_or_default()),
+        Ok(text) => {
+            // 读不成（解析不动）＝拒写⛔ 覆盖：把坏档抹了＝用户的注释与别的设置一起没（#141 那族的配置版）。
+            if serde_json::from_str::<Value>(&strip_jsonc(text.trim_start_matches('\u{feff}'))).is_err() {
+                return Err(errf("BAD_REQUEST", "updateConfig：那份档读不成——先修好再改（⛔ 覆盖）"));
+            }
+            splice_setting_text(&text, key, norm)?
+        }
+    };
+    verify_spliced(&next, key, norm)?;
+    if let Some(dir) = file.parent() {
+        fs::create_dir_all(dir).map_err(|e| errf("HANDLER_ERROR", format!("updateConfig：建 .vscode/ 失败: {e}")))?;
+    }
+    fs::write(&file, &next).map_err(|e| errf("HANDLER_ERROR", format!("updateConfig：写盘失败: {e}")))?;
+    Ok(())
+}
+
+/// R203/#155 打错了——是 #155。桌面臂本体：验证 → 文件级改 → 推送 → 回新鲜读数。
+/// 写靶＝`<工程根>/.vscode/settings.json`（与扩展壳 Workspace 靶同一份店）。
+/// ⛔ 走 `write_text_at`：那颗的射程白名单（v/sv/vh/svh/md/txt）根本没有 json——设置档是宿主自己的档。
+fn update_config(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+    let key = args.get("key").and_then(|v| v.as_str()).unwrap_or("");
+    if key.is_empty() {
+        return Err(errf("BAD_ARGS", "updateConfig 的 key ⛔ 是空串（必填空串也算在场，形状在这里验）"));
+    }
+    let value = args.get("value").cloned().ok_or_else(|| errf("BAD_ARGS", "updateConfig 缺 value"))?;
+    let norm = validate_setting(key, &value)?;
+    let root = project_root(state);
+    update_settings_file(&root, key, &norm)?;
+    // 活画布重拉（与扩展壳 broadcastConfigChanged 同一颗 op——两壳同形，画布零分叉）。
+    let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "configChanged" }));
+    Ok(get_config(&root))
+}
+
 pub(crate) fn save_export(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
     let default_name = args.get("defaultName").and_then(|v| v.as_str()).unwrap_or("export.bin");
     let b64 = args.get("base64").and_then(|v| v.as_str()).unwrap_or("");
@@ -1455,6 +1711,8 @@ fn write_text_file(state: &State<AppState>, args: Value) -> Result<Value, String
 fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value) -> Result<Value, String> {
     match method {
         "getConfig" => Ok(get_config(&project_root(state))),
+        // R203/#155 第 21 颗：就地改一颗设置（写前验证→JSONC 保形就地编辑→推 configChanged→回新鲜 getConfig）。
+        "updateConfig" => update_config(app, state, args),
         "saveExportFile" => save_export(app, state, args),
         // R202/#159：两臂不再是 no-op——桌面没有 workbench 的 Output 面板，那这两样就该落在盘上：
         // 屏幕诊断区此前是唯一副本，关窗就没（#141 现读改口后真欠的那半颗）。
@@ -1747,6 +2005,83 @@ mod envelope_tests {
         ).unwrap();
         assert_eq!(get_config(&root)["compile"]["topModule"], "a//b", "字符串里的 `//` 是正文而⛔ 注释");
         let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R203/#155・写前验证：拼错键＝NOT_FOUND；类型/名单/上下限＝VALUE_REJECTED（⛔ 写进去再靠 ignored 念）。
+    #[test]
+    fn validate_setting_refuses_before_writing() {
+        assert!(validate_setting("sandbox.gridSise", &json!(8)).unwrap_err().contains("[API_NOT_FOUND]"), "拼错的键要拒（写进去就是一颗没人读的死键）");
+        assert!(validate_setting("sandbox.gridSize", &json!(true)).unwrap_err().contains("[API_VALUE_REJECTED]"));
+        assert!(validate_setting("sandbox.gridSize", &json!(999)).unwrap_err().contains("[API_VALUE_REJECTED]"), "越上限要拒");
+        assert!(validate_setting("sandbox.wireStyle", &json!("fancy")).unwrap_err().contains("[API_VALUE_REJECTED]"), "名单外要拒");
+        assert!(validate_setting("sandbox.defaultBits", &json!(3)).unwrap_err().contains("[API_VALUE_REJECTED]"), "数字名单外（3 不在 1/2/4/8/16）要拒");
+        assert_eq!(validate_setting("sandbox.gridSize", &json!(32.0)).unwrap(), json!(32), "数字折整颗（16.0 写 16，与折叠交回同形）");
+        assert_eq!(validate_setting("compile.topModule", &json!("")).unwrap(), json!(""), "空串合法（blankMeansUnset：写空＝没说，两壳同语义）");
+        assert_eq!(validate_setting("agent.backend", &json!("claude")).unwrap(), json!("claude"));
+    }
+
+    /// R203/#155・保形编辑：四种在场的形状各改**它自己**那一颗（① 优先——正在生效的那颗），
+    /// 注释/BOM/别颗设置一字不动；都不在场才插平名形。
+    #[test]
+    fn splice_updates_the_shape_that_is_live() {
+        for (shape, body) in [
+            ("①相对名", "{\"sandbox.gridSize\": 16}"),
+            ("②平名（真 VS Code 写的）", "{\"verilogViz.sandbox.gridSize\": 16}"),
+            ("③verilogViz 内相对平名", "{\"verilogViz\": {\"sandbox.gridSize\": 16}}"),
+            ("④真嵌套", "{\"verilogViz\": {\"sandbox\": {\"gridSize\": 16}}}"),
+        ] {
+            let out = splice_setting_text(body, "sandbox.gridSize", &json!(32)).expect(shape);
+            let cfg = get_config_from_str(&out);
+            assert_eq!(cfg["sandbox"]["gridSize"], 32, "{shape}：改完读不回＝改错了地方：{out}");
+        }
+        // ①与②同时在场：折叠读①，改也要改①——②留着旧值＝下一发 getConfig 还是旧数（写成了没生效的第一现场）。
+        let both = "{\"sandbox.gridSize\": 16, \"verilogViz.sandbox.gridSize\": 8}";
+        let out = splice_setting_text(both, "sandbox.gridSize", &json!(32)).unwrap();
+        assert!(out.contains("\"sandbox.gridSize\": 32"), "要改正在生效的①：{out}");
+        assert!(out.contains("\"verilogViz.sandbox.gridSize\": 8"), "②不该被顺手抹：{out}");
+        assert_eq!(get_config_from_str(&out)["sandbox"]["gridSize"], 32);
+    }
+
+    /// R203/#155・保形编辑的正件：编辑器写的那份（注释/尾逗号/BOM/CRLF）只动那一颗值，其余逐字保留。
+    #[test]
+    fn splice_preserves_editor_formatting() {
+        let src = "\u{feff}// 我这台的默认\r\n{\r\n  // 网格\r\n  \"verilogViz.sandbox.gridSize\": 16, /* 行内 */\r\n  \"editor.fontSize\": 14,\r\n}\r\n";
+        let out = splice_setting_text(src, "sandbox.gridSize", &json!(32)).unwrap();
+        assert!(out.starts_with('\u{feff}'), "BOM 要留");
+        assert!(out.contains("// 我这台的默认\r\n"), "首行注释要留");
+        assert!(out.contains("\"verilogViz.sandbox.gridSize\": 32, /* 行内 */"), "行内注释跟着原位：{out}");
+        assert!(out.contains("\"editor.fontSize\": 14,"), "别颗设置一字不动");
+        assert!(out.contains("\r\n"), "CRLF 要留");
+        // 都不在场＝插平名形（换行风格跟随插入行本身，原行不动）。
+        let out2 = splice_setting_text("{\"editor.fontSize\": 14}", "sandbox.gridSize", &json!(32)).unwrap();
+        assert!(out2.contains("\"verilogViz.sandbox.gridSize\": 32"), "{out2}");
+        assert!(out2.trim_end().ends_with('}'), "原档的收尾要在：{out2}");
+        assert_eq!(get_config_from_str(&out2)["sandbox"]["gridSize"], 32);
+    }
+
+    /// R203/#155・文件级两档：缺档建最小档（sourceKind 从 defaults 变 project-file）；坏档拒写且一字不动。
+    #[test]
+    fn update_settings_file_creates_or_refuses() {
+        let root = std::env::temp_dir().join(format!("vv-updcfg-{}-{}", std::process::id(), trace_id()));
+        fs::create_dir_all(&root).unwrap();
+        update_settings_file(&root, "sandbox.gridSize", &json!(24)).unwrap();
+        let cfg = get_config(&root);
+        assert_eq!(cfg["sandbox"]["gridSize"], 24);
+        assert_eq!(cfg["sourceKind"], "project-file", "建了档就要说得出处");
+        let raw = fs::read_to_string(root.join(".vscode").join("settings.json")).unwrap();
+        assert_eq!(raw, "{\n  \"verilogViz.sandbox.gridSize\": 24\n}\n", "缺档建的是最小档");
+        // 坏档：拒写，盘上一字不动（⛔ 覆盖＝用户的注释与别的设置一起没）。
+        fs::write(root.join(".vscode").join("settings.json"), "{ broken").unwrap();
+        let err = update_settings_file(&root, "sandbox.gridSize", &json!(32)).unwrap_err();
+        assert!(err.contains("[API_BAD_REQUEST]"), "拒单要说'读不成先修好'：{err}");
+        assert_eq!(fs::read_to_string(root.join(".vscode").join("settings.json")).unwrap(), "{ broken");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// 折叠读数的小工装（上面三格共用）：从原文直接折，⛔ 为读数再落一次盘。
+    fn get_config_from_str(text: &str) -> Value {
+        let v = serde_json::from_str::<Value>(&strip_jsonc(text.trim_start_matches('\u{feff}'))).expect("改完的档要解析得动");
+        fold_vv_settings(&v).0
     }
 
     /// R192・两壳**同一条**路径纪律的成对判据：同一张 `shared/pathFixtures.json`，

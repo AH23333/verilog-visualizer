@@ -78,7 +78,7 @@ export function __resetRegistryForTest(): void { registry.clear(); }
  *  `hint`＝拒单必须自带的"下一步打哪颗、带什么实参形状"（每道闸抛出点硬要求，台架逐 code 样本钉）。 */
 export class ToolError extends Error {
   constructor(readonly code: 'NOT_REGISTERED' | 'SURFACE_DENIED' | 'NOT_GRANTED' | 'NOT_APPROVED' | 'BAD_ARGS'
-    | 'NOT_FOUND' | 'TOO_LARGE' | 'HANDLER_ERROR' | 'BAD_REQUEST', message: string,
+    | 'NOT_FOUND' | 'VALUE_REJECTED' | 'TOO_LARGE' | 'HANDLER_ERROR' | 'BAD_REQUEST', message: string,
     readonly traceId: string = '', readonly hint?: string) { super(message); }
 }
 

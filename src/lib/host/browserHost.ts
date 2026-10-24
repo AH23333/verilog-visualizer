@@ -11,7 +11,7 @@
  *   · getConfig＝默认值（浏览器没有 Settings UI，回默认让画布能起）
  *   · 其余一律 reject：浏览器没有"项目目录"这个概念，⛔ 拿空结果糊弄调用方
  */
-import { HostUnsupported, type ProjectHost } from './host';
+import { HostUnsupported, type HostConfig, type ProjectHost } from './host';
 
 /**
  * ⛔ `throw`（同步炸）：接口声明的是 Promise，同步抛会让 `h.x().catch(...)` 这种写法在**调用点**炸开，
@@ -19,17 +19,35 @@ import { HostUnsupported, type ProjectHost } from './host';
  */
 const nope = (method: string): Promise<never> => Promise.reject(new HostUnsupported(method, 'browser'));
 
+/** 浏览器档的默认配置（R203 起可被 updateConfig 原地改——dev 预览要能演束2 那张设置脸） */
+let browserCfg: HostConfig = {
+  compile: { noFlatten: false, noOpt: false, autoRecompile: true },
+  sandbox: {
+    gridSize: 16, showGrid: true, snapToGrid: true, wireStyle: 'metro',
+    defaultBits: 1, autoStartSim: true, simSpeedMs: 10, foldConstants: true,
+  },
+  editorFontSize: 16,
+};
+
 export const browserHost: ProjectHost = {
   id: 'browser',
 
-  getConfig: async () => ({
-    compile: { noFlatten: false, noOpt: false, autoRecompile: true },
-    sandbox: {
-      gridSize: 16, showGrid: true, snapToGrid: true, wireStyle: 'metro',
-      defaultBits: 1, autoStartSim: true, simSpeedMs: 10, foldConstants: true,
-    },
-    editorFontSize: 16,
-  }),
+  getConfig: async () => browserCfg,
+
+  /* R203/#155：浏览器档没有 Settings UI 也没有盘——内存里改一颗、交回新鲜全量。
+     ⛔ 假持久化：刷新即回默认，这句只写在注释里（⛔ 偷偷落 localStorage 装成真店）。 */
+  updateConfig: async (key, value) => {
+    const parts = key.split('.');
+    let node: Record<string, unknown> = browserCfg as unknown as Record<string, unknown>;
+    for (let i = 0; i + 1 < parts.length; i++) {
+      if (typeof node[parts[i]] !== 'object' || node[parts[i]] === null) node[parts[i]] = {};
+      node = node[parts[i]] as Record<string, unknown>;
+    }
+    const leaf = parts[parts.length - 1];
+    if (value === '') delete node[leaf];   // blankMeansUnset：两颗字符串键空串＝没说
+    else node[leaf] = value;
+    return browserCfg;
+  },
 
   saveExportFile: async (bytes, defaultName, mime) => {
     const blob = new Blob([bytes], { type: mime });

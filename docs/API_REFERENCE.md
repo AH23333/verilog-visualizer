@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **57** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
+> apiVersion `0.1.0` · 生成工具数 **58** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填；扩展另查类型，桌面类型检查尚未补齐）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -58,6 +58,7 @@
 | `host.saveExportFile` | Host save-as | file-write | file-write | rpc/mcp | — | `saveExportFile` | 0.1.0 |
 | `host.setDocBindings` | Write one document's binding table | config-write | config-write | rpc/mcp | — | `setDocBindings` | 0.1.0 |
 | `host.status` | Read the shell's posture | read | none | rpc | — | `status` | 0.5.2 |
+| `host.updateConfig` | Update host config | config-write | config-write | rpc | — | `updateConfig` | 0.5.2 |
 | `host.writeTextFile` | Write a text body (desktop bridge) | file-write | file-write | rpc | — | `writeTextFile` | 0.5.2 |
 | `project.doctor` | Project semantic checkup (kernel aggregation) | read | none | ui/mcp | — | `project.doctor` | 0.4.0 |
 | `res.listProject` | List compile-domain files | read | none | ui/mcp | — | `res.listProject` | 0.2.0 |
@@ -1266,6 +1267,40 @@ R195 19th method · posture readout: which shell, are the gates and the ledger i
 shell:string, projectRoot:string, projectRootSource:string,gatesPresent:boolean, bridgeListening:boolean, pendingApprovals:number, override:{present:boolean,narrowed:boolean,rejects:string[],closedSurfaces:string[]}, grants:{present:boolean,active:boolean,boundSubjects:string[],notes:string[]}, audit:{ready:boolean,pending:number,lost:number,lastError:string|null}, agent:{backend:string,model:string|null,apiKeyPresent:boolean,rows:{id:string,label:string,bin:string,envKey:string,available:boolean,why:string}[]}
 ```
 
+### `host.updateConfig` — Update host config
+
+R203, the 21st tool: update one verilogViz setting in place (#155/#120 latter half). Args: key (a relative name within the 15-key roster; outside = NOT_FOUND) plus value (validated against the folding rules before writing: type/enum/range mismatch = VALUE_REJECTED refusal with why — never "write first, let ignored tell later"). Both shells write the same store: the project's .vscode/settings.json (the extension shell uses the Workspace target; the desktop arm edits JSONC in place preserving shape — comments/trailing commas/BOM are never mangled, and an unparseable file is refused, never overwritten). Live canvases get a configChanged push afterwards; the reply is a fresh getConfig of the same shape (one round trip brings the refresh along).
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "description": "The key to update (a relative name within the 15-key roster, e.g. sandbox.gridSize; outside the roster = NOT_FOUND refusal)"
+    },
+    "value": {
+      "type": [
+        "string",
+        "number",
+        "boolean"
+      ],
+      "description": "New value — validated against the folding rules before writing (type/enum/range mismatch = VALUE_REJECTED refusal with why; for the two blankMeansUnset strings, an empty string means \"unsaid\")"
+    }
+  },
+  "required": [
+    "key",
+    "value"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null
+```
+
 ### `host.writeTextFile` — Write a text body (desktop bridge)
 
 L4 desktop file bridge: write a whole text body into a file inside the project (vscode side calls `toolsFs.writeSourceText` — the same implementation as the agent-side tool, the six refusals live in exactly one place; the desktop Rust mirror is protocol.rs write_text_at, kept equal by three tauriMirror pins). Range = .v/.sv/.vh/.svh/.md/.txt; .djs / binding tables / .vv have their own save paths and are never written from here. requiresApproval = false: a canvas save is already a human act, a second prompt would be double-confirmation; the agent-side approval sits on fs.writeTextFile (its real refusal witnesses are the extHost 3766 five-shot cell)
@@ -1626,7 +1661,7 @@ apiVersion:string, schemaVersion:string|null, surfacesGlobal:Record<string,boole
 
 ## 尚未收编（第二批挂账）
 
-- webview RPC：待迁 **0** 颗（契约 rpc 面在册 20 颗已全部走 `executeTool`；名册正本＝`dispatch.ts` 那颗 `RPC_METHODS`，对账锁拿它与契约 rpc 投影双向钉）。
+- webview RPC：待迁 **0** 颗（契约 rpc 面在册 21 颗已全部走 `executeTool`；名册正本＝`dispatch.ts` 那颗 `RPC_METHODS`，对账锁拿它与契约 rpc 投影双向钉）。
 - 契约上账、非 rpc 面且⛔ registry handler：**0** 颗（（无））——这几颗现在由命令面板直调 Extension Host 里的实现，绕开 executeTool。
 - 反向（registry 有 handler 而契约⛔ 上账）：**0** 颗（（无））。
 - OS 拖入的字节流写盘（拖拽 writeDropped 内联中）。

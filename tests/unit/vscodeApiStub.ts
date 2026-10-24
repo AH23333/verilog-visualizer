@@ -410,6 +410,8 @@ export interface FakeMachine {
   activeEditorListeners: Array<(e: any) => void>;
   /** 片 5：配置仓库（键＝`section.key` 全名；getConfiguration().get 读这里） */
   configValues: Record<string, unknown>;
+  /** R203/#155：`update()` 的流水账（section/key/value/**靶**）——"写到工程还是用户全局"那一维的行为层证人。 */
+  configUpdateCalls: Array<{ section: string, key: string, value: unknown, target: unknown }>;
   /** 片 5：onDidChangeConfiguration 的监听器流水账（update() 会 fire 一颗 affectsConfiguration=>true） */
   configListeners: Array<(e: any) => void>;
   /** 片 5：onDidSaveTextDocument 的监听器流水账 */
@@ -449,7 +451,7 @@ export const state: FakeMachine = {
   serializerViewTypes: [], saveDialogResult: undefined, openDialogResult: undefined,
   treeProviders: {}, webviewViews: {}, watchers: [], diagnostics: new Map(), outputText: '',
   editors: [], openWithCalls: [], activeEditor: undefined, workspaceFolderListeners: [], activeEditorListeners: [],
-  configValues: {}, configListeners: [], saveListeners: [], renameListeners: [], deleteFileListeners: [], customEditorProviders: {},
+  configValues: {}, configUpdateCalls: [], configListeners: [], saveListeners: [], renameListeners: [], deleteFileListeners: [], customEditorProviders: {},
   quickPickResult: undefined, quickPickQueue: [], quickPicks: [], inputBoxResult: undefined, modalChoice: undefined, warnMessages: [], deleteCalls: [], writeCalls: [], failWrites: [], saveDialogCalls: [], activeTab: undefined,
 };
 
@@ -478,6 +480,7 @@ export function resetMachine(patch: Partial<FakeMachine> = {}) {
   state.workspaceFolderListeners = [];
   state.activeEditorListeners = [];
   state.configValues = {};
+  state.configUpdateCalls = [];
   state.configListeners = [];
   state.saveListeners = [];
   state.customEditorProviders = {};
@@ -607,8 +610,9 @@ export const workspace = {
   /** 配置仓库：键＝`section.key` 全名；update() 存进去并 fire 一颗 affectsConfiguration=>true */
   getConfiguration: (section?: string) => ({
     get: <T>(key: string): T | undefined => state.configValues[`${section ?? ''}.${key}`] as T | undefined,
-    update: async (key: string, value: unknown, _target?: unknown) => {
-      // ⚠ `_target` 收下而⛔ 记流水＝"写到工程还是用户全局"那一维目前没有行为层证人（束12 点验单）
+    update: async (key: string, value: unknown, target?: unknown) => {
+      // R203/#155：靶也记流水——"写到工程（Workspace）还是用户全局"这一维的行为层证人（束12 点验单欠的那格）。
+      state.configUpdateCalls.push({ section: section ?? '', key, value, target });
       state.configValues[`${section ?? ''}.${key}`] = value;
       for (const fn of [...state.configListeners]) fn({ affectsConfiguration: () => true });
     },

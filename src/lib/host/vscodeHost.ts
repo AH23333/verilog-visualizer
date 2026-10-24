@@ -103,6 +103,8 @@ export const vscodeHost: ProjectHost = {
   id: 'vscode',
 
   getConfig: () => rpc<HostConfig>('getConfig'),
+  // R203/#155：就地改一颗——写前验证在宿主那颗折叠主人（类型/名单/上下限拒单带 why），回包＝新鲜全量
+  updateConfig: (key: string, value: string | number | boolean) => rpc<HostConfig>('updateConfig', { key, value }),
   // 5 分钟：等用户在"另存为"对话框里操作（取消＝data:false 而不是错误；确认＝data:"落点路径"）
   saveExportFile: async (bytes, defaultName, mime) =>
     rpc<string | false>('saveExportFile', { base64: bytesToBase64(bytes), defaultName, mime }, 300000),

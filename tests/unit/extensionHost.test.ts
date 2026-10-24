@@ -420,6 +420,38 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(res.data.editorFontSize).toBe(15);
   });
 
+  it('updateConfig（R203/#155 就地改一颗）：四档写前拒单＋Workspace 靶＋广播 configChanged＋回包＝getConfig 同形', async () => {
+    await boot({ folders: ['D:/p'] });
+    const panel = vscode.state.panels[0];
+    // 写前拒单（⛔ 写进去再靠 ignored 念）：拼错键/坏类型/越上限/名单外——桩上一颗 update 都不该发生
+    const refused: Array<[Record<string, unknown>, string]> = [
+      [{ key: 'sandbox.gridSise', value: 8 }, 'API_NOT_FOUND'],
+      [{ key: 'sandbox.gridSize', value: true }, 'API_VALUE_REJECTED'],
+      [{ key: 'sandbox.simSpeedMs', value: 5000 }, 'API_VALUE_REJECTED'],
+      [{ key: 'sandbox.wireStyle', value: 'fancy' }, 'API_VALUE_REJECTED'],
+    ];
+    for (const [args, code] of refused) {
+      const bad = await rpc(panel, 'updateConfig', args);
+      expect(bad.ok, `${JSON.stringify(args)} 该被拒`).toBe(false);
+      expect(String(bad.error)).toContain(code);
+    }
+    expect(vscode.state.configUpdateCalls).toEqual([]);
+    // 正臂：靶＝Workspace（`.vscode/settings.json`＝与桌面同一份店，出处故事两边同句）＋广播＋新鲜读数
+    const pushesBefore = panel.messageLog.filter((m) => m.op === 'configChanged').length;
+    const res = await rpc(panel, 'updateConfig', { key: 'sandbox.gridSize', value: 32 });
+    expect(res.ok).toBe(true);
+    expect(vscode.state.configUpdateCalls).toEqual([
+      { section: 'verilogViz', key: 'sandbox.gridSize', value: 32, target: vscode.ConfigurationTarget.Workspace },
+    ]);
+    expect(panel.messageLog.filter((m) => m.op === 'configChanged').length).toBe(pushesBefore + 1);
+    expect(res.data.sandbox.gridSize).toBe(32);
+    expect(res.data.sourceKind).toBe('host-settings');
+    // 空串＝没说（blankMeansUnset）：topModule 写空后回包里那颗键不在场（与折叠主人同一语义）
+    const blank = await rpc(panel, 'updateConfig', { key: 'compile.topModule', value: '' });
+    expect(blank.ok).toBe(true);
+    expect('topModule' in (blank.data.compile ?? {})).toBe(false);
+  });
+
   it('copyToSandbox：主电路+子部件一批落成 folder/*.djs，重名自动 (n)（B2，沙盒树靠 watcher 自刷）', async () => {
     await boot({
       folders: ['D:/p'],

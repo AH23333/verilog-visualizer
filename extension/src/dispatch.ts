@@ -134,7 +134,7 @@ function sanitizeRelName(raw: unknown, fallback: string): string {
 // 对账锁（vscodeShell）拿它与契约的 rpc 投影双向比（⛔ 一份"只为文档存在"的死名单）。
 // ⛔ 在 `dispatch` 里再拿它挡一次幽灵 method：前置抛错会绕过账本（见下面那句注释）。
 export const RPC_METHODS = [
-  'getConfig', 'saveExportFile', 'publishProblems', 'appendOutput', 'copyToSandbox',
+  'getConfig', 'updateConfig', 'saveExportFile', 'publishProblems', 'appendOutput', 'copyToSandbox',
   'importLegacyData', 'getAllBindings', 'setDocBindings', 'jumpToSource',
   'agentConfig', 'agentRun',
   'listDocs', 'openDoc', 'newDoc',
@@ -207,6 +207,26 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
         //   交出来只为两壳同一张 `returns`（桌面前端那颗才是它的消费者）。
         languageRaw: (cfg.get<unknown>('language') ?? null) as string | null,
       };
+    }
+
+    case 'updateConfig': {
+      // R203/#155：就地改一颗设置（写前验证→Workspace 靶→广播→回新鲜 getConfig）。
+      // 验证主人＝`shared/hostConfig` 那份折叠（⛔ 第二份取舍：类型/名单/上下限的 why 码两边同一串）；
+      // 写靶＝Workspace（`.vscode/settings.json`）——与桌面同一份店，出处故事两边同句。
+      const key = String(args.key ?? '');
+      if (!VV_SPECS.some((s) => s.key === key)) {
+        throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] host.updateConfig：没这颗键（${key}）——15 颗名册外的名字⛔ 写`);
+      }
+      // ⛔ 写进去再靠 ignored 念：fold 一颗键，没认（type/range/enum）＝当场拒，why 跟着拒单走。
+      const { ignored } = foldVVSettings({ [key]: args.value });
+      if (ignored.length > 0) {
+        throw new ToolError('VALUE_REJECTED', `[API_VALUE_REJECTED] host.updateConfig：${key} 没写成（${ignored[0].why}）`);
+      }
+      await vscode.workspace.getConfiguration('verilogViz').update(key, args.value, vscode.ConfigurationTarget.Workspace);
+      // ⛔ 这里再喊一次 broadcastConfigChanged：`update()` 本身会走 extension.ts 那颗
+      // onDidChangeConfiguration watcher（affectsConfiguration('verilogViz') ⇒ broadcast）——
+      // 写两次＝活画布收双推（R203 束1 第一跑实测：pushes 断言 2≠1 当场红）。
+      return dispatchCore(context, 'getConfig', {}, caller);
     }
 
     case 'saveExportFile': {
@@ -541,6 +561,17 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
 const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema }> = {
   getConfig: {
     title: '读宿主配置', schema: { type: 'object', properties: {} },
+  },
+  updateConfig: {
+    title: '改宿主配置',
+    schema: {
+      type: 'object',
+      properties: {
+        key: { type: 'string', description: '要改的那颗键（15 颗名册内的相对名，如 sandbox.gridSize；名册外＝NOT_FOUND 拒单）' },
+        value: { type: ['string', 'number', 'boolean'], description: '新值——先过折叠规则再写（类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why；两颗 blankMeansUnset 字符串写空串＝没说）' },
+      },
+      required: ['key', 'value'],
+    },
   },
   saveExportFile: {
     title: '宿主另存为',

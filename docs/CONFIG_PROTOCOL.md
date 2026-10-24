@@ -280,7 +280,7 @@
 
 ```jsonc
 // ① 产品账：extension/api/vv-api.defaults.json（验它的是 extension/schemas/vv-api.schema.json）
-// 现读（2026-10-24）：schemaVersion 0.3.1／apiVersion 0.1.0／sources "builtin"／tools 57 颗
+// 现读（2026-10-24）：schemaVersion 0.3.1／apiVersion 0.1.0／sources "builtin"／tools 58 颗
 //                     surfacesGlobal {ui:true, rpc:true, mcp:true, cli:false, doc:true}
 //                     （`doc` 是 R200／#140 补的那颗：画布文档通道那条线）
 // 条目必填四颗 perm／sideEffects／surfaces／ref；另七颗可选 requiresApproval／returns／description／timeoutMs／maxConcurrent／idempotent／since

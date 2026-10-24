@@ -7,6 +7,22 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R203 束1（#155 前半）：第 21 颗 RPC `updateConfig`——就地改一颗 verilogViz 设置，两臂全链一次落（2026-10-24）
+
+> **病灶（#155）**：15 颗 `verilogViz.*` 配置键在两壳都只能"看"——桌面那张只读的脸要改一颗得关应用→手编 `.vscode/settings.json`→重开。而契约↔名册↔apiRequired↔tauriMirror 的成对锁决定这颗 RPC 拆不开：本束把 Rust 臂＋扩展壳臂＋前端调用点一次落，SPA 那张脸归下一束（§8BA）。
+
+**束1（两臂全链）**
+- **Rust 臂（`src-tauri/src/protocol.rs`）**：`update_config`——key 必须在 15 颗名册（外＝`NOT_FOUND`）；value 先过 `validate_setting`（类型/名单/上下限＝`VALUE_REJECTED` 带 why——⛔ 写进去再靠 ignored 念）。写法＝**JSONC 保形就地编辑**：`jsonc_*` 扫描器按折叠优先序（①相对名 ②verilogViz 平名 ③verilogViz 内平名 ④真嵌套）找**在生效的那颗**原位换，四种形状都不在场才插平名形；`verify_spliced` 写前回读自检（折出的那颗必须等于刚写的；blankMeansUnset 空串＝键摘除）；缺档建 `.vscode/`＋最小档、坏档拒写⛔ 覆盖（`BAD_REQUEST`）、⛔ 借 `write_text_at`（射程白名单无 json）。写完 emit `push/configChanged`＋回新鲜 `get_config`。`*_at` 纯体拆形，cargo 直打（+4 格：写前拒单/折叠优先序/JSONC 保形/缺档建与坏档拒写）。
+- **扩展壳臂（`extension/src/dispatch.ts`）**：同一套验证（`shared/hostConfig.ts` 折叠主人，⛔ 第二份取舍）→ Workspace 靶 `update(key, value, ConfigurationTarget.Workspace)`（`.vscode/settings.json`＝与桌面同一份店，出处故事两边同句）→ 回新鲜 getConfig。**⛔ 臂里再喊 broadcast**：`update()` 自己走 `onDidChangeConfiguration` watcher 广播——写两次＝活画布收双推（第一跑 2≠1 当场红）。`RPC_METHODS` 第 21 颗＋`RPC_SCHEMAS` 一条（title『改宿主配置』）。
+- **前端调用点（两张表尺逼出的第三臂）**：`ProjectHost.updateConfig`＋`vscodeHost`（`rpc('updateConfig')`——vscodeShell ②双向：名册有一颗而前端没有调用点＝红）＋`browserHost` 内存改（dev 预览演下一束那张脸，⛔ 假持久化）。
+- **契约与成对锁同批**：`vv-api.defaults.json` 第 58 颗 `host.updateConfig`（perm/sideEffects＝config-write、returns＝getConfig 逐字同串、surfaces ["rpc"]）；apiRequired methods 21＋required `key`/`value`；gates.rs 钉 58；tauriMirror 名册 21；contractReturns EXCLUDED（写面回包由 extensionHost R203 真打格管）；toolRegistry 码词表加 `VALUE_REJECTED`（errf ⑫尺：Rust 码集⊆TS 词表）；i18n EN 四键；`_dochost.cjs` 假宿主 `updateConfig` 臂（出向名册尺⑮：真宿主会发 push/configChanged 而假宿主从不演＝红）；vscodeApiStub `configUpdateCalls` 流水（写到哪层的行为层证人）；docs 散文五处＋台架 M49 针换现行颗数；`pnpm api:doc` 再生成。
+- **extensionHost 真打格（+1）**：四档写前拒单（拼错键/坏类型/越上限/名单外——桩上一颗 update 都不该发生）→ 正臂 Workspace 靶＋`configUpdateCalls` 断言＋push 计数＋回包 getConfig 同形 → blankMeansUnset 空串＝回包里那颗键不在场。
+
+**证人**
+- vitest 582/582（28 档）・cargo 87/87（+4）・`pnpm build` rc=0・`pnpm ext:check` rc=0・`pnpm api:doc` 零漂移。
+
+---
+
 ## [未发布 Unreleased] — R202 束2（#159 后半）：CanvasApp 起手还原上次会话的编译留档——诊断区从"关窗就没"到"重开还在"，带诚实标注（2026-10-24）
 
 > **接束1**：宿主侧已把每轮 yosysLog/problems 落 `.vv/logs` 两档并开出 `compileLogSnapshot` 出口；本束把那份留档在画布起手拉回来灌进诊断区——「上次会话的编译留档（非本轮编译）」两处诚实标注，⛔ 把留档诈成本轮编译。
@@ -706,7 +722,7 @@
   ⛔ 新造"允许不同"的口径、也⛔ 把分岔塞进豁免名单。名单只剩一颗（`host.saveExportFile` 的 `false` 那支＝对话框取消，桌面壳不弹框），
   且名单每颗**反向查"现在确实还分岔"**——`sys.listTools` 这一颗本批就这样销了账。
 - **`sys.listTools` 学会说清自己交了什么**：两壳都加 `total`＋`scope`（`"contract"`／`"desktop-registry"`）。
-  旧形状＝同一颗 id 在两壳回答两个问题（全册 57 颗 vs 本壳 8 颗），而外部 MCP client 吃的是同一份 `mcp-server.cjs`——
+  旧形状＝同一颗 id 在两壳回答两个问题（全册 58 颗 vs 本壳 8 颗），而外部 MCP client 吃的是同一份 `mcp-server.cjs`——
   数到 8 就写"这工程只有 8 颗工具"＝R172"帽咬了而那句不上屏"那一族的 API 版（§4#27 同族）。
 - **一条真通道证据**：cargo `node_byte_stream_client_can_roundtrip_the_real_pipe`——旧腿是 Rust 客户端连 Rust 服务端，
   而消费方是 Node 的**字节流**（当年就卡在这：`PIPE_READMODE_MESSAGE` 对 Node 客户端当场 error 87）。**首跑即绿**＝实测，⛔ 推断。
@@ -764,7 +780,7 @@
 
 ### 顺手照出来、本批⛔ 动的那半（登记＝§4#37／任务 #113）
 桌面注册表的 `returns` 与契约不同形四颗（`sys.readAudit`／`host.copyToSandbox`／`host.importLegacyData`／`host.saveExportFile`），
-其中两颗更像**契约过期**；而 `sys.listTools` 是**同名两义**——扩展壳交回全册 57 颗、桌面交回自家 8 颗，
+其中两颗更像**契约过期**；而 `sys.listTools` 是**同名两义**——扩展壳交回全册 58 颗、桌面交回自家 8 颗，
 外部 MCP client 吃同一份 `mcp-server.cjs` 却无从知道拿到的是全集还是子集（§4#27"这颗工程有多深没有唯一答案"那一族的 API 版）。
 
 ---

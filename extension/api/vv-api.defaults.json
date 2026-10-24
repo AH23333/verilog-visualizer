@@ -586,6 +586,18 @@
       "since": "0.5.2",
       "description": "R202 第 20 颗·编译留档出口：桌面臂现读 .vv/logs/compile.log（追加原文，256KB 帽裁头留尾带标记）与 problems.json（最新快照覆写）交回 {log, problems, archivedAt}；两档都缺＝空快照＋archivedAt:null（没留过与留了但空分得开）。人面＝CanvasApp 起手还原（束2）；扩展壳同名臂交空快照带真话（那边日志住 Output 面板实时）。幂等只读"
     },
+    "host.updateConfig": {
+      "perm": "config-write",
+      "sideEffects": "config-write",
+      "surfaces": [
+        "rpc"
+      ],
+      "ref": "updateConfig",
+      "returns": "compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null",
+      "idempotent": true,
+      "since": "0.5.2",
+      "description": "R203 第 21 颗·就地改一颗 verilogViz 设置（#155/#120 后半）：实参 key（15 颗名册内的相对名，名册外＝NOT_FOUND）＋value（写前先过折叠规则：类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why，⛔ 写进去再靠 ignored 念）。写靶两壳同一份店＝工程 .vscode/settings.json（扩展壳走 Workspace 靶；桌面臂 JSONC 保形就地编辑——注释/尾逗号/BOM ⛔ 被抹，坏档拒写⛔ 覆盖）。写完活画布收 configChanged 推送，回包＝新鲜 getConfig 同形（一次往返连刷新都带上）"
+    },
     "host.status": {
       "perm": "read",
       "sideEffects": "none",

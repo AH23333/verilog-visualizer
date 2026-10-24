@@ -712,7 +712,7 @@ mod tests {
     fn defaults_roster_is_what_the_fixtures_assume() {
         let d = defaults();
         let tools = d["tools"].as_object().cloned().unwrap_or_default();
-        assert_eq!(tools.len(), 57, "产品账颗数变了＝夹具的点名词要一起过一遍（R202＝57：56＋compileLogSnapshot）");
+        assert_eq!(tools.len(), 58, "产品账颗数变了＝夹具的点名词要一起过一遍（R203＝58：57＋updateConfig）");
         assert_eq!(d["surfacesGlobal"]["cli"], json!(false), "cli 那颗总开关⛔ 是关着的（#124 那批判过·不成立的那颗正件）");
         let appr: Vec<String> = tools.iter()
             .filter(|(_, t)| t["requiresApproval"].as_bool() == Some(true))

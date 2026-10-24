@@ -156,6 +156,23 @@ async function installFakeHost(page, seed) {
             if (s.failConfig) return reply(m.id, null, s.failConfig);
             return reply(m.id, s.config || CFG);
           }
+          if (m.method === 'updateConfig') {
+            // R203/#155：就地改一颗——真宿主写完推 push/configChanged＋交回新鲜 getConfig 同形。
+            // 假宿主持一份内存 CFG；blankMeansUnset 同语义：两颗字符串键写空串＝摘键（⛔ 原样存 ''）。
+            const cfg = JSON.parse(JSON.stringify(s.config || CFG));
+            const parts = String((m.args && m.args.key) || '').split('.');
+            let node = cfg;
+            for (let i = 0; i + 1 < parts.length; i++) {
+              if (!node[parts[i]] || typeof node[parts[i]] !== 'object') node[parts[i]] = {};
+              node = node[parts[i]];
+            }
+            const leaf = parts[parts.length - 1];
+            if (m.args && m.args.value === '') delete node[leaf];
+            else node[leaf] = m.args ? m.args.value : undefined;
+            s.config = cfg;
+            emit({ vvh: 'push', op: 'configChanged' });
+            return reply(m.id, cfg);
+          }
           if (m.method === 'saveExportFile') {
             // 桌面壳语义照抄（R166）：⛔ 弹对话框、直接落工程根，回**落点根相对名**。
             // 真写进假 fs ⇒ 闸门能対账"屏幕报出的那颗名，盘上确有那颗"（⛔ 只比字符串相等）。

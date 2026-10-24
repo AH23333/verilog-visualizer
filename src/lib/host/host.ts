@@ -70,6 +70,10 @@ export interface ProjectHost {
   /* Settings UI → 画布：启动拉一次全量；后续由宿主推送 configChanged（settingsStore patch） */
   getConfig(): Promise<HostConfig>;
 
+  /* R203/#155：就地改一颗 verilogViz 设置（写前验证在宿主的折叠主人；回包＝新鲜 getConfig 同形，
+     一次往返连刷新都带上）。束2 的设置面板逐键走这颗（per-key commit，拒单带 why）。 */
+  updateConfig(key: string, value: string | number | boolean): Promise<HostConfig>;
+
   /* "另存为"式导出。**交回落点**（根相对；用户存到工程外＝绝对路径），用户在对话框里按取消才回 `false`
      （⛔ 报错——取消是正常下落）。R166 前这颗回 `true`：桌面壳不弹对话框、直接落工程根，
      于是"导出"按下去屏幕上一个字都不出现，用户只能自己去翻目录（PRODUCT_FORM §4#2）。
