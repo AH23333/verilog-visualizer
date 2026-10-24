@@ -13,6 +13,7 @@
  * 多颗在途＝堆叠（一卡一座，z 递增）；fail-closed 底线在 Rust 侧（超时＝拒），这里⛔ 自设超时——
  * 人没看见＝桥那侧 540s 后自己拒，回执吃 NOT_FOUND 卡自收（同一颗真相两张脸）。
  */
+import { t } from '../../i18n';
 import { bridgeAgentApproval } from './desktop';
 
 interface ApprovalEvent { approvalId: string, tool: string, detail: string }
@@ -25,10 +26,12 @@ function card(ev: ApprovalEvent): void {
   host.style.cssText = "position:fixed;right:16px;z-index:" + (2300 + (++stack)) + ";bottom:" + (16 + (stack - 1) * 168) + "px;width:360px;max-width:92vw;background:#1f2430;color:#e8eaef;border:1px solid #f0a35e;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.55);padding:14px 16px;font:13px/1.6 system-ui,-apple-system,sans-serif";
   const title = document.createElement('div');
   title.style.cssText = "font-weight:700;margin:0 0 4px;color:#f0a35e";
-  title.textContent = '⚠ agent 请求执行：' + ev.tool;
+  title.textContent = t('⚠ agent 请求执行：{tool}', { tool: ev.tool });
   const detail = document.createElement('div');
   detail.style.cssText = "margin:0 0 12px;white-space:pre-wrap;word-break:break-all";
-  detail.textContent = ev.detail || '（这颗工具没交代细节）';
+  // R206／#143：`ev.detail` 是宿主（Rust detail()）递来的人话＝数据照放（与扩展壳 approvalDetail 同形），
+  // 那一族住 Rust 侧逐工具的 detail 句，本批⛔ 越界去翻；卡上自家的四颗写入位才归前端 t()。
+  detail.textContent = ev.detail || t('（这颗工具没交代细节）');
   const row = document.createElement('div');
   row.style.cssText = "display:flex;gap:10px;justify-content:flex-end";
   const mk = (label: string, ok: boolean, primary: boolean) => {
@@ -44,8 +47,8 @@ function card(ev: ApprovalEvent): void {
     });
     return b;
   };
-  row.appendChild(mk('拒绝', false, false));
-  row.appendChild(mk('允许', true, true));
+  row.appendChild(mk(t('拒绝'), false, false));
+  row.appendChild(mk(t('允许'), true, true));
   host.appendChild(title);
   host.appendChild(detail);
   host.appendChild(row);

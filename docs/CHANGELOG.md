@@ -7,6 +7,23 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R206（#143）：审批浮卡四颗 DOM 写入位改口 t()，差闸 v4→v5 补上 `.textContent =` 真盲区（2026-10-25）
+
+> #143 收口（§8AD 登记：硬中文住 `src/lib/host/approvalClient.ts:28/:31/:47/:48` 的 DOM 写入位，而 i18n 可见面差闸的 SINKS 没有 `.textContent =` 这一形＝真盲区）。事故族＝纯 DOM 浮层双把尺都够不着：⛔ React 组件，JSX 属性/文本节点两把尺射程外，sink 清单里又没这形 ⇒ 英文用户的 HITL 审批卡恒吃硬中文，差闸标题"四形全管"在 DOM 写入位上＝话⛔ 等于尺。
+
+**改口（四颗全过 t()）**
+- `approvalClient.ts`：标题 `t('⚠ agent 请求执行：{tool}', { tool })`（原字符串相加改 {var} 插值——template 键闸管着拼接那形）・回落 `t('（这颗工具没交代细节）')`・钮字 `mk(t('拒绝')/t('允许'))`；`src/i18n/en.ts` 四键同批进表（查重实证 WEB_EN 此前一颗都没有；前端 en.ts ⛔ api:doc 生成物，实证零漂移）。
+- **`ev.detail` 照放不翻**：宿主（Rust `detail()`）递来的人话＝数据（与扩展壳 `approvalDetail` 同形）；Rust 侧逐工具 detail 句那一族另立（§8AD「另成一族」口径），本批 ⛔ 越界去翻宿主。
+
+**差闸 v4→v5（盲区收口）**
+- SINKS 新增两形：`.(textContent|innerText|innerHTML) = '硬中文'`（字面直出）与 `… = x || '硬中文'`（回落直出）；收紧前全仓普查两形各恰 1 处＝本批那两行，零误伤。泛实参含 zh（`mk('…')`）⛔ 进 sink（名册数据 by design，`desktop.ts:62` 先例）⇒ 钮字那两颗由 i18n 证人 ① 四锚点钉死（解开 t()＝当场红）。
+- i18n 档 16→18：新 describe 两 it——①四锚点＋四键在 WEB_EN＋译文无 CJK；②`detail.textContent = ev.detail || t(` 边界锚（既钉"别翻宿主数据"，也钉"回落那句别忘了包"）。判据主人钉在 GATE_LAYERS ⑤-补44。
+
+**证人**
+- vitest **592/592（29 档，+2）**・cargo **88/88**（本批零 Rust 改动）・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移（API_REFERENCE.md 实证零改动）・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉）。
+
+---
+
 ## [未发布 Unreleased] — R205（#135）：实参类型闸收成一份主人——预演与执行闸同吃 `argTypeOk`，桌面桥补上扩展壳那半，两壳同尺（2026-10-24）
 
 > #135 收口（GATE_LAYERS ⑤-补40 口径③ 挂的那颗窄缺口；R200 束4 现读更正后剩的「⛔ 一颗由 schema 驱动的通用类型闸」）。事故族＝两壳两张脸：同一颗 `fs.writeTextFile {"uri":42}` 在扩展壳收 `实参类型不合` BAD_ARGS、在桌面桥收「成功」或下游怪错（`String()` 强转谎报 ok 那族）；预演（describeTool）更两头都只报 `missingArgs` ⇒ agent 照预演说 ready 打一枪仍被拦＝「预演⛔ 能当证据」在类型这维悬空。

@@ -1003,4 +1003,14 @@ VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<
 
 
 
+### ⑤-补44 R206（#143）：审批浮卡四颗 DOM 写入位改口 t()——差闸 v4→v5 补 `.textContent =` 真盲区（2026-10-25）
+
+- **形状**：差闸 v4 声称"可见面四形全管"，而 `approvalClient.ts` 是**纯 DOM 浮层**（⛔ React 组件，桌面壳自己长脸）——JSX 属性/文本节点两把尺天然够不着，sink 清单里又没有 `.textContent =` 这一形 ⇒ 四颗硬中文（标题 :28／回落 :31／钮字 :47/:48）双把尺全漏，差闸标题那句"全管"在 DOM 写入位上＝话⛔ 等于尺。
+- **口径①：盲区收口进 sink，泛实参 ⛔ 进。** SINKS 新增两形：`.(textContent|innerText|innerHTML) = '硬中文'`（字面直出）与 `… = x || '硬中文'`（回落直出）；收紧前全仓普查两形各恰 1 处＝本批自己那两行，零误伤。`mk('…')` 那类**泛实参含 zh** ⛔ 进 sink——名册数据 by design（`desktop.ts:62` 先例：`row.label`/`row.why` 是数据 ⛔ 由 t() 翻），泛化必炸合法用法 ⇒ 钮字那两颗由 i18n 证人 ① 的四颗锚点钉死（解开 t()＝当场红，差闸与锚点各管一半）。
+- **口径②：宿主递来的人话＝数据照放，⛔ 塞进 t()。** `ev.detail` 是 Rust `detail()` 逐工具拼的中文句子，与扩展壳 `approvalDetail` 同形——两壳都是"卡上自家的字归前端 t()，宿主交回的照放"；Rust 侧那一族另立（§8AD「另成一族」口径，本批 ⛔ 越界去翻宿主）。证人 ② 用 `detail.textContent = ev.detail || t(` 那颗锚把这条边界也钉住（既钉"别翻宿主数据"，也钉"回落那句别忘了包"）。
+- **口径③：t() 静态键换 {var} 插值，⛔ 拼接。** 原 `:28` 是 `'⚠ agent 请求执行：' + ev.tool` 字符串相加——直接包 t() 会把动态段锁进键里（template 键闸第 7 形当场红）；改 `t('⚠ agent 请求执行：{tool}', { tool: ev.tool })`。四键进 `src/i18n/en.ts`（查重实证 WEB_EN 此前一颗都没有）；前端 en.ts ⛔ api:doc 生成物（那是 `extension/src/i18n.en.ts`），api:doc 零漂移实证过。
+- **仪器账**：vitest i18n 档 16→18（新 describe 两 it：①四锚点＋四键在场＋译文无 CJK；②宿主数据边界锚）。⛔ 加新尺、⛔ 动 CMDS/judges、零 `tests/*.cjs` 改动（台架 77 格不涉）。
+- **读数**：收口链那几颗数记在 **CHANGELOG R206** 那节（本档⛔ 复述一遍会过期的数）。
+
+
 

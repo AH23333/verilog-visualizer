@@ -1860,3 +1860,15 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 
 **证人**：成对夹具 9→11 案（vitest ↔ cargo 同张表，judged keys 加 `badTypes`）・cargo 新格 `bridge_rejects_present_but_mistyped_args`（坏类型拒／预演同句／合法枪照走三格）・vitest `mcpBridge` 新格（扩展桥 `doc:42` 同句拒）・vitest **590/590（29 档，+3）**・cargo **88/88（+1）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉）。
 
+## 8BE. R206（#143）：审批浮卡四颗 DOM 写入位改口 t()——差闸 v4→v5 补 `.textContent =` 真盲区（2026-10-25）
+
+> **#143 收口**（§8AD 现读：硬中文住 `src/lib/host/approvalClient.ts:28/:31/:47/:48` 的 DOM 写入位，而 i18n 可见面差闸的 SINKS 没有 `.textContent =` 这一形＝真盲区；Rust 那侧逐工具 detail 句「另成一族」本批⛔ 越界）。GATE_LAYERS 记账＝⑤-补44。
+
+**改口**：四颗全过前端 `t()`——标题 `t('⚠ agent 请求执行：{tool}', { tool })`（原字符串相加改 {var} 插值）・回落 `t('（这颗工具没交代细节）')`・钮字 `mk(t('拒绝')/t('允许'))`；`src/i18n/en.ts` 四键同批进表（查重实证 WEB_EN 此前一颗都没有）。**`ev.detail` 照放不翻**：宿主（Rust `detail()`）递来的人话＝数据，与扩展壳 `approvalDetail` 同形——卡上自家的字归前端 t()，宿主交回的照放，两壳同一条边界。
+
+**差盲区收口（v4→v5）**：SINKS 新增两形（`.textContent = '硬中文'` 字面直出／`… = x || '硬中文'` 回落直出）；收紧前全仓普查两形各恰 1 处＝本批那两行，零误伤。泛实参含 zh（`mk('…')`）⛔ 进 sink（名册数据 by design，`desktop.ts:62` 先例）⇒ 钮字那两颗由 i18n 证人 ① 四锚点钉死。i18n 档 16→18（①四锚点＋四键在场＋译文无 CJK；②`detail.textContent = ev.detail || t(` 边界锚——既钉"别翻宿主数据"，也钉"回落那句别忘了包"）。
+
+**队列现读**：#143 收口 ⇒ 并列队列还开 #148 → #121 → #136 → #137 半颗 → §4#2 下半（§8AW 末段口径照旧）。
+
+**证人**：vitest **592/592（29 档，+2）**・cargo **88/88**（本批零 Rust 改动）・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移（前端 en.ts ⛔ api:doc 生成物，API_REFERENCE.md 实证零改动）・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉）。
+

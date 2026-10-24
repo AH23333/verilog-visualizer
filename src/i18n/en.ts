@@ -761,4 +761,10 @@ export const EN: Record<string, string> = {
   // R200／#140：文档通道被工程关掉那张脸（策略拒⛔ 同"写失败"——画布上那份还在，⛔ 被盖回磁盘真值）
   '这份工程关掉了文档通道（`.vv/api.json` 里的 `surfacesGlobal.doc`）——这一版没能写进文件，你画的还在画布上。': 'This project closed the document channel (`surfacesGlobal.doc` in `.vv/api.json`) — this version was not written to the file, and your drawing is still on the canvas.',
   '这次保存被宿主拒了：': 'The host refused this save: ',
+  // R206／#143：HITL 审批浮卡（approvalClient）四颗 DOM 写入位改口 t()。⚠ `ev.detail` 是宿主递来的人话＝数据照放
+  // （Rust 侧 detail() 逐工具拼句那一族另立，与扩展壳 approvalDetail 同形）——本批只翻卡上自家那四颗。
+  '⚠ agent 请求执行：{tool}': '⚠ Agent requests to run: {tool}',
+  '（这颗工具没交代细节）': '(no details given for this tool)',
+  '拒绝': 'Deny',
+  '允许': 'Allow',
 };

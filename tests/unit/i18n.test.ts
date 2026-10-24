@@ -246,7 +246,7 @@ describe('html.ts locale 注入（I18N_DESIGN §一：CSP 下用 meta，⛔ 内�
   });
 });
 
-describe('i18n 可见面直出差闸 v4（R161 质检 F2：治「该包的没包」——原文逐行判定，多行 JSX 文本节点与模板键全管）', () => {
+describe('i18n 可见面直出差闸 v5（R161 质检 F2：治「该包的没包」——原文逐行判定，多行 JSX 文本节点与模板键全管；R206／#143 收紧 DOM 写入形）', () => {
   const SINKS: Array<[RegExp, string]> = [
     [/\bshowToast\(\s*['"`][^'"`\n]*[\u4e00-\u9fa5]/, 'toast 字面直出'],
     [/(?:^|[^.\w])(?:window\.)?(?:alert|confirm)\(\s*['"`][^'"`\n]*[\u4e00-\u9fa5]/, '原生弹窗直出'],
@@ -255,6 +255,10 @@ describe('i18n 可见面直出差闸 v4（R161 质检 F2：治「该包的没包
     [/set(Notice|Status|Hint|Msg)s?\(\s*['"`][^'"`\n]*[\u4e00-\u9fa5]/, '状态位直出'],
     [/show(Information|Warning|Error|Success)Message\(\s*['"`][^'"`\n]*[\u4e00-\u9fa5]/, '宿主通知直出'],
     [/\bt\(\s*`/, 'template 键不可查表（动态拼键进不了 EN 表——必须改 {var} 插值静态键）'],
+    // ⚠ R206 收紧（#143）：`.textContent = '硬中文'` 这一形曾在射程外——审批浮卡四颗 DOM 写入位全漏（纯 DOM 浮层
+    //   ⛔ React，JSX 文本节点/属性两把尺都够不着它）。写入位与 JSX 同等可见，两形（字面直出／`||` 回落）都进闸。
+    [/\.(?:textContent|innerText|innerHTML)\s*=\s*['"`][^'"`\n]*[\u4e00-\u9fa5]/, 'DOM 写入字面直出'],
+    [/\.(?:textContent|innerText|innerHTML)\s*=\s*[^'"`\n]+\|\|\s*['"`][^'"`\n]*[\u4e00-\u9fa5]/, 'DOM 写入回落直出'],
   ];
   // ⚠ R174 收紧：旧的字符类把 `{}` 也排除在外 ⇒ `<div …>…还有 {n} 处</div>` 这一形（文本节点里带插值）整族漏过，
   //   全仓现读就那一颗（`SandboxSidebar.tsx:345`，已包 t()+进表）。标题写"文本节点全管"而射程漏一整形＝话⛔ 等于尺。
@@ -294,5 +298,24 @@ describe('i18n 可见面直出差闸 v4（R161 质检 F2：治「该包的没包
     scan('src', hits);
     scan('extension/src', hits);
     expect(hits, '可见面直出/非法键（包 t()+进表；确属豁免行请标 i18n-exempt 并写理由）：\n' + hits.join('\n')).toEqual([]);
+  });
+});
+
+describe('R206／#143：审批浮卡四颗 DOM 写入位过 t()（差闸 v5 之前差闸看不见它们）', () => {
+  const src = readFileSync(join(REPO, 'src', 'lib', 'host', 'approvalClient.ts'), 'utf8');
+  it('①标题/回落/两颗钮字都包静态键 t()，四键都在 WEB_EN 且译文无 CJK', () => {
+    // mk('…') 的钮字实参那一形差闸的 sink 仍够不着（泛实参含 zh＝名册数据 by design，desktop.ts:62 先例），
+    // ⇒ 这四颗锚点把"解开 t()"钉成当场红，⛔ 只靠差闸。
+    expect(src).toContain("t('⚠ agent 请求执行：{tool}', { tool: ev.tool })");
+    expect(src).toContain("ev.detail || t('（这颗工具没交代细节）')");
+    expect(src).toContain("mk(t('拒绝'), false, false)");
+    expect(src).toContain("mk(t('允许'), true, true)");
+    for (const k of ['⚠ agent 请求执行：{tool}', '（这颗工具没交代细节）', '拒绝', '允许']) {
+      expect(WEB_EN[k], `WEB_EN 缺键：${k}`).toBeTruthy();
+      expect(CJK.test(WEB_EN[k] ?? ''), `WEB_EN 译文含 CJK：${k}`).toBe(false);
+    }
+  });
+  it('②ev.detail＝宿主递来的人话，数据照放⛔ 塞进 t()（与扩展壳 approvalDetail 同形；Rust detail() 那族另立）', () => {
+    expect(src).toMatch(/detail\.textContent = ev\.detail \|\| t\(/);
   });
 });
