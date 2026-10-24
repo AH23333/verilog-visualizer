@@ -101,6 +101,14 @@ export interface ConfigProvenance {
 export function bridgeConfigProvenance(): Promise<ConfigProvenance> {
   return rpc<ConfigProvenance>('getConfig', {});
 }
+/**
+ * R203 第 21 颗：就地改一颗 verilogViz 设置（#155 后半）。写前验证在宿主的折叠主人——
+ * 类型/名单/上下限不合＝拒单带 why；回包＝新鲜 getConfig 同形（出处/当前值/没认一并刷新，
+ * 一次往返连"改完念新值"都带上，⛔ 再发一枪 getConfig）。
+ */
+export function bridgeUpdateConfig(key: string, value: string | number | boolean): Promise<ConfigProvenance> {
+  return rpc<ConfigProvenance>('updateConfig', { key, value });
+}
 /** compileLogSnapshot 回包（R202 第 20 颗；命名 interface，先例＝SourceBody/WriteReceipt/ShellStatus）。 */
 export interface CompileLogSnapshot { log: string, problems: unknown[], archivedAt: number | null, note?: string }
 /** 读编译留档（桌面宿主侧 .vv/logs）：束2 的 CanvasApp 起手还原吃这颗。 */

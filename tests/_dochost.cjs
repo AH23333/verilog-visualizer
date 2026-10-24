@@ -159,6 +159,8 @@ async function installFakeHost(page, seed) {
           if (m.method === 'updateConfig') {
             // R203/#155：就地改一颗——真宿主写完推 push/configChanged＋交回新鲜 getConfig 同形。
             // 假宿主持一份内存 CFG；blankMeansUnset 同语义：两颗字符串键写空串＝摘键（⛔ 原样存 ''）。
+            // `s.failUpdateConfig`（字符串）＝拒单注入口（活验档演"被拒时那行报 why"，#172 的配置版）。
+            if (s.failUpdateConfig) return reply(m.id, null, s.failUpdateConfig);
             const cfg = JSON.parse(JSON.stringify(s.config || CFG));
             const parts = String((m.args && m.args.key) || '').split('.');
             let node = cfg;

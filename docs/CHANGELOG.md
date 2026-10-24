@@ -7,6 +7,21 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R203 束2（#155 后半）：SettingsPanel 从只读长出就地改一颗——15 行按 spec 长控件、改一颗存一颗、被拒那行报 why，grants 段上屏（2026-10-24）
+
+> **接束1**：第 21 颗 RPC `updateConfig` 两臂全链已落（Rust JSONC 保形写＋扩展壳 Workspace 靶）；本束把那张只读的脸改成能改的——per-key commit（一次往返连刷新都带上），被拒时**那一行**报宿主 why 而⛔ 静默回落（回落的脸是"没改成"，与 #154「改成了没生效」同一族，用户分不开）。
+
+**束2（SPA 脸）**
+- **面板改造（`src/canvas/SettingsPanel.tsx`）**：rows 字面量形一字未动（①-l 抽取尺＋台架 M131 针吃这形状）；15 颗各按 spec 长控件——布尔＝开关、enum＝下拉、数字＝输入框带上下限、blankMeansUnset＝文本框（空＝没说，照交空串由宿主摘键）；数字/文本走本地草稿，失焦或回车才交（⛔ 逐键发 RPC＝一串拒单噪声）。per-key commit：busy 与被拒行级各一颗 `Record`（⛔ 全局一条——两行先后被拒会互相盖）；回包＝新鲜 getConfig 同形整张换（一次往返连"改完念新值"都带上）；被拒＝那行报宿主句＋草稿回真值。grants 段照 status 渲染（§8AQ 欠的半张脸收口）。⛔ 可编辑两颗照旧只念：`languageRaw`（取舍住 `shared/languageOwner.ts`，#158 的账）与 `editorFontSize`（editor.fontSize ⛔ verilogViz 域）。
+- **桥与假宿主**：`src/lib/host/desktop.ts` 加 `bridgeUpdateConfig`（返回 `ConfigProvenance`，命名 interface 先例在此）；`tests/_dochost.cjs` 补 `s.failUpdateConfig` 拒单注入口（同 `s.failConfig` 形）。
+- **i18n**：EN 表换血——两颗旧字面量成孤儿摘除（带「（只读）」的标题＋旧 footer），新键十颗（写入中…／被拒：{msg}／grants 五颗／新 footer）。
+- **活验档与台架**：r195 加 [17][18][19] 三判（写成＝updateConfig 出门＋回包新值上屏；拒单＝行报 why＋值回真值；grants 段上屏）＋[11] 锚换脸，**PASS 19 / FAIL 0**，截图两态存 `.tmpbuild/`；台架 M147/M148/M149 三臂各红一头（dockgate）；M7 针因束1 splice 行命中两次过期（单跑 M147 时预检 NEEDLE-STALE 出声）⇒ 换针复称 OK。
+
+**证人**
+- vitest 582/582（28 档）・cargo 87/87・`pnpm build` rc=0・`pnpm ext:check` rc=0・r195 活验档 19/0・台架 M147–M149 `arms=3 BAD=0`・M7 复称 OK。
+
+---
+
 ## [未发布 Unreleased] — R203 束1（#155 前半）：第 21 颗 RPC `updateConfig`——就地改一颗 verilogViz 设置，两臂全链一次落（2026-10-24）
 
 > **病灶（#155）**：15 颗 `verilogViz.*` 配置键在两壳都只能"看"——桌面那张只读的脸要改一颗得关应用→手编 `.vscode/settings.json`→重开。而契约↔名册↔apiRequired↔tauriMirror 的成对锁决定这颗 RPC 拆不开：本束把 Rust 臂＋扩展壳臂＋前端调用点一次落，SPA 那张脸归下一束（§8BA）。

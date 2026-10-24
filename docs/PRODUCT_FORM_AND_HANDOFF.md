@@ -1811,5 +1811,11 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 - 其余同批：Rust `*_at` 纯体拆形（cargo 直打）；toolRegistry 码词表加 `VALUE_REJECTED`（errf ⑫尺）；i18n EN 四键；vscodeApiStub `configUpdateCalls` 流水；契约第 58 颗 `host.updateConfig`；apiRequired methods 21＋required `key`/`value`；gates.rs 钉 58；tauriMirror 名册 21；contractReturns EXCLUDED（写面回包由 extensionHost R203 真打格管）；docs 散文五处（CHANGELOG×2・CONFIG_PROTOCOL・GATE_LAYERS・本册 §4#37）＋台架 M49 针换现行颗数；`pnpm api:doc` 再生成。
 - 证人：vitest 582/582（+1 extensionHost 真打格：四档拒单→Workspace 靶＋流水断言→回包 getConfig 同形→blankMeansUnset 空串＝键不在场）・cargo 87/87（+4：写前拒单/折叠优先序/JSONC 保形/缺档建与坏档拒写）・`pnpm build` rc=0・`pnpm ext:check` rc=0。
 
-**束2（SPA 脸）待做**：SettingsPanel 15 行就地改（per-key commit，拒单报 why）＋grants 段渲染（§8AQ 欠的半张脸）＋底部自述换真话＋r195 活验档加判＋截图＋台架加臂＋i18n。
+**束2（SPA 脸）收官实录（2026-10-24）**：设计四点全落，四处现读修正：
+- **rows 字面量形一字未动**：15 行 `['x.y', cfg.…]` 原样保留（①-l 抽取尺＋台架 M131 针都吃这形状——重写面板⛔ 先把仪器拆了）；控件长在**读数旁边**：布尔＝开关、enum（数字/字符串）＝下拉、数字与 blankMeansUnset＝带本地草稿的输入框（失焦或回车才交一颗——逐键发 RPC＝一串半截数字＝一串拒单噪声）。
+- **per-key commit 行级态**：busy 与被拒各一颗 `Record<string,…>`（⛔ 一颗全局错误条——两行先后被拒会互相盖）；回包＝新鲜 provenance 整张换；被拒＝**那一行**报宿主那句＋草稿回真值（⛔ 静默回落＝#154 的配置版）。grants 段照 `status` 原样渲染（§8AQ「暂⛔ 念」那半张脸收口）。
+- **i18n 换血**：两颗旧字面量成孤儿摘除（带「（只读）」的标题＋旧 footer——EN 表孤儿尺会红）；新键十颗（写入中…／被拒：{msg}／grants 五颗／新 footer）。
+- **活验档编号现读修正**：设计说的 [15][16] 早被 #157／#158 两批占了 ⇒ 就地改＝[17]、拒单＝[18]、grants 段单独成 [19]（⛔ 三档糊成"面板能点"一颗 ✅）；[11] 的「只读」锚同步换成新 footer 那句。`_dochost.cjs` 补 `s.failUpdateConfig` 注入口（同 `s.failConfig` 形）。截图两态存 `.tmpbuild/`。
+- **台架四臂**：M147（commit 那一枪不出门）／M148（拒单被咽）／M149（grants 段不渲染）各红一头 ⇒ `dockgate`；**M7 针束1 就过期**——`update_config` 的 splice 里那行 `if depth == 0 {` 让旧针命中两次，单跑 M147 时预检出声（NEEDLE-STALE）⇒ 针加下一行收窄回唯一命中，M7 复称 OK。
+- 证人：vitest 582/582（28 档）・cargo 87/87・`pnpm build` rc=0・`pnpm ext:check` rc=0・r195 活验档 **PASS 19 / FAIL 0**（含 [17][18][19] 三新判）・台架 M147/M148/M149 `arms=3 BAD=0`・M7 复称 OK。
 

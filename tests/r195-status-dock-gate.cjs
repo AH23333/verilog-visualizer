@@ -8,7 +8,10 @@
 //  [6] 全程无 pageerror、无 4xx/5xx（favicon 豁免随 _ui 口径）
 //  [7][8] R200／#116＋#122：那份 `.vv/api.json` 的三档下落（收窄／没改动／几颗没认）
 //  [9][10] R200／#117：审计现状——lost>0 要上屏，lost==0 那档⛔ 出声（防"永远喊丢账"把警报做成噪声）
-//  [11][12][13] R200／#120 前半：只读设置面板的三档下落（没认的颗数＋全默认⛔ 冒声＋读不成⛔ 假充空表）
+//  [11][12][13] R200／#120 前半：设置面板的三档下落（没认的颗数＋全默认⛔ 冒声＋读不成⛔ 假充空表）
+//  [17][18][19] R203／#155 后半：就地改一颗——写成＝updateConfig 出门＋回包新值上屏；
+//               被拒＝那一行报宿主那句＋值回真值（⛔ 静默回落＝#154 那族"改了没生效"的脸）；
+//               grants 段（授权档案）终于有脸（§8AQ 那半张欠项）。
 const { spawn } = require('child_process');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
@@ -246,7 +249,7 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     const s1 = await panelText(page8);
     const need1 = ['工程那份文件', '.vscode/settings.json', 'agent.backend', 'aider', 'sandbox.gridSize', '20',
       '有 2 颗没认', 'sandbox.simSpeedMs', '超出可用范围', 'sandbox.defaultBits', '不在名单里',
-      '现在答你的是', 'Aider', '本机没找到 claude', '密钥：没填', '审计丢账 2 行', '工程关掉了端点 mcp', '只读'];
+      '现在答你的是', 'Aider', '本机没找到 claude', '密钥：没填', '审计丢账 2 行', '工程关掉了端点 mcp', '改一颗存一颗'];
     const miss1 = need1.filter((w) => !(s1 || '').includes(w));
     if (s1 && miss1.length === 0) ok('[11] 面板念得出出处＋当前值＋哪颗没认＋为什么', `屏幕 ${s1.length} 字`);
     else bad('[11] 面板缺这几段', 'missing=' + JSON.stringify(miss1) + ' text=' + JSON.stringify((s1 || '').slice(0, 320)));
@@ -287,6 +290,74 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
       ok('[13] getConfig 被拒＝面板报"读不成"并带上宿主那句，⛔ 假充一张空设置表');
     else bad('[13] 读不到被说成了"没设置"（⛔ 分得开＝#15 那族静默）', JSON.stringify((s3 || '').slice(0, 320)));
     await page10.close();
+
+    // ── [17][18][19] R203／#155 后半：那张脸从只读长出**就地改一颗**（per-key commit）──
+    // 缺陷形状（#155）：改一颗得跳出应用手编那份档，"改了没生效"（#154）与"这颗没法改"同一张脸。
+    // 三档各验一句，⛔ 糊成"面板能点"：写成＝回包新值上屏（一次往返，控件与读数同源）；被拒＝那一行
+    // 带宿主 why＋值回真值（⛔ 静默回落）；grants 段（授权档案）上屏——§8AQ 欠的那半张脸。
+    const EDIT_CFG = () => ({
+      sourceKind: 'project-file', sourcePath: '.vscode/settings.json', sourceError: null,
+      compile: { topModule: 'top', yosysOptions: '', noFlatten: false, noOpt: false, autoRecompile: true },
+      sandbox: { gridSize: 20, showGrid: true, snapToGrid: false, wireStyle: 'metro', defaultBits: 1, autoStartSim: false, simSpeedMs: 10, foldConstants: true },
+      bindings: { policy: 'strict' }, agent: { backend: 'aider' }, ignored: [],
+    });
+    const updCalls = (p) => p.evaluate(() => window.__vvHost.hist.reqs.filter((r) => r === 'updateConfig').length);
+
+    // [17] 写成那档：点布尔那颗开关 → updateConfig 出门 → 回包新值上屏（读数跟回包走，⛔ 界面自己猜）
+    const page11 = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    page11.on('pageerror', (e) => perr.push('p11:' + String(e).slice(0, 140)));
+    await DH.installFakeHost(page11, {
+      seedId: 'r203edit' + Date.now(), tauri: true, files: {},
+      config: EDIT_CFG(),
+      status: {
+        shell: 'desktop', gatesPresent: true, bridgeListening: true, pendingApprovals: 0,
+        // [19] 要的料：grants 段四颗读数全注入（此前这半张脸⛔ 渲染——§8AQ 欠项）
+        grants: { present: true, active: true, boundSubjects: ['shell'], notes: ['取自那份档的原文备注'] },
+      },
+    });
+    await UI.boot(page11, CANVAS_URL, { marker: 'button[data-testid="settings-entry"]' });
+    await openPanel(page11);
+    await page11.waitForSelector('[data-testid="set-compile.noFlatten"]', { timeout: 5000 }).catch(() => { });
+    const before17 = await updCalls(page11);
+    await page11.click('[data-testid="set-compile.noFlatten"]');
+    await page11.waitForFunction(() => window.__vvHost.hist.reqs.filter((r) => r === 'updateConfig').length > 0, { timeout: 5000 }).catch(() => { });
+    const after17 = await updCalls(page11);
+    const chkOn = await page11.$eval('[data-testid="set-compile.noFlatten"]', (el) => !!el.checked).catch(() => null);
+    const err17 = await page11.$('[data-testid="set-err-compile.noFlatten"]');
+    if (after17 > before17 && chkOn === true && !err17)
+      ok('[17] 就地改一颗：updateConfig 出门＋回包新值上屏（一次往返连刷新都带上）', 'upd=' + after17);
+    else bad('[17] 点了开关而屏幕没跟上（RPC 没出门／回包没上屏／那行误报被拒）', JSON.stringify({ after17, before17, chkOn, err17: !!err17 }));
+    // [19] grants 段：授权档案那四颗读数上屏（有脸才轮得到"读数对不对"）
+    const s19 = await panelText(page11);
+    if (s19 && s19.includes('授权档案') && s19.includes('档案在场') && s19.includes('白名单在生效') && s19.includes('shell') && s19.includes('取自那份档的原文备注'))
+      ok('[19] grants 段上屏：在场·生效·绑了谁·备注原文', String(s19.length) + ' 字');
+    else bad('[19] 授权档案那段没渲染（§8AQ 那半张脸还欠着）', JSON.stringify((s19 || '').slice(0, 300)));
+    await page11.screenshot({ path: path.join(ROOT, '.tmpbuild/r203f-edit-ok.png') });
+    await page11.close();
+
+    // [18] 被拒那档：注入 `failUpdateConfig` → 数字那颗交 999 → 那一行报宿主 why＋值回真值
+    //      （⛔ 静默回落＝回落的脸是"没改成"，与 #154「改成了没生效」同一族，用户分不开）
+    const page12 = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    page12.on('pageerror', (e) => perr.push('p12:' + String(e).slice(0, 140)));
+    await DH.installFakeHost(page12, {
+      seedId: 'r203refuse' + Date.now(), tauri: true, files: {},
+      config: EDIT_CFG(),
+      failUpdateConfig: '[API_VALUE_REJECTED] host.updateConfig：sandbox.gridSize 没写成（超出可用范围）',
+    });
+    await UI.boot(page12, CANVAS_URL, { marker: 'button[data-testid="settings-entry"]' });
+    await openPanel(page12);
+    await page12.waitForSelector('[data-testid="set-sandbox.gridSize"]', { timeout: 5000 }).catch(() => { });
+    await page12.fill('[data-testid="set-sandbox.gridSize"]', '999');
+    await page12.keyboard.press('Enter');   // DraftField：回车＝blur＝交这一颗（⛔ 逐键发 RPC）
+    await page12.waitForFunction(() => window.__vvHost.hist.reqs.filter((r) => r === 'updateConfig').length > 0, { timeout: 5000 }).catch(() => { });
+    const err18 = await page12.$eval('[data-testid="set-err-sandbox.gridSize"]', (el) => el.textContent).catch(() => null);
+    const g18 = await page12.$eval('[data-testid="set-sandbox.gridSize"]', (el) => String(el.value)).catch(() => null);
+    const errRows = await page12.$$('[data-testid^="set-err-"]').then((els) => els.length).catch(() => -1);
+    if (err18 && err18.includes('被拒') && err18.includes('超出可用范围') && g18 === '20' && errRows === 1)
+      ok('[18] 拒单＝那一行报宿主那句＋值回真值（行级报错，别行⛔ 连坐）', String(err18).slice(0, 120));
+    else bad('[18] 被拒被吞／值悄悄留在 999／报错串了行', JSON.stringify({ err18, g18, errRows }));
+    await page12.screenshot({ path: path.join(ROOT, '.tmpbuild/r203f-edit-refused.png') });
+    await page12.close();
 
     // ── [6] 全程干净 ──
     const net4xx = net.filter((x) => !x.includes('favicon'));
