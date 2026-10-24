@@ -988,7 +988,19 @@ VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<
 - **口径③：死规则⛔ 能当判据写。** 文档那句是"**major** 才红"，而内置 `apiVersion` 现读 **`0.1.0`**（`vv-api.defaults.json:3`）——0.x 下 major 永不进位＝照那句话实现也是颗永不响的守卫。⇒ 比较取"整颗版本比内置新"那一维，并在注释里把"为什么⛔ 只比 major"写死；同批把 §0/§12.3 那两句改口（⛔ 把实现不上的话留在运行真相里，见 ⑤-补37 那条）。
 - **口径④：改一颗旧案的期望时，写清"放宽的是哪一半、收紧的是哪一半"。** `9.9.9` 那案原名"只写 apiVersion＝只记账⛔ 拿它开面"、期望 `rejectCount:0`；新规则下它必然点名 ⇒ 期望改 `1` 并加 `rejectHas:["契约版本比本程序新"]`，而 **`narrowed:false` 保留**。⇒ 放宽的是**旧的沉默**（那句⛔ 再不说），收紧的是**新加的点名**（多一颗断言）；两维各留一条，⛔ "为了绿而放宽"（#349/#411 那一族的自查）。成对夹具同时补一颗**反案**（`0.0.1` ⇒ `rejectCount:0`）＝告警⛔ 是常驻噪音，一响必得有事由。
 - **仪器账**：`M145`（桌面镜像摘掉那颗点名 ⇒ `ovlcargo` 红）・`M146`（扩展壳摘掉同一颗 ⇒ `ovlts` 红）——**同一张夹具两端各红一次**＝"两壳各写一遍句子"那条老族在这颗上的守卫；`judges` 仍 **56**（⛔ 加新尺＝⛔ 动 CMDS/`RED_PAT`/M0 名册三处）。另两条工具教训：① 台架臂的期望先读 `CMDS[那颗尺]` 跑的命令原文（束17 的 `M142`/`M143` 就栽在"`cargo` 那把尺只跑过滤后的一格"，名册 850）；② 批内红必须与"单跑"对照后才定性（`run-all` 里 `r32`/`r154` 红、单跑 `14/0`・`11/0` 全绿 ⇒ #160 结案为跑批时序族，⛔ 产品漂移，名册 725/836 又一次兑现）。
-- **读数**：定向（`apiOverlay.test.ts` 7/7・cargo 那颗 ok・两臂 BAD=0）与收口链（build／`ext:check`／`api:doc` 幂等／全量 vitest／cargo＋`#[test]` 普查／M0 pristine／标题尺）那几颗数记在 **CHANGELOG 束18** 那节（本档⛔ 复述一遍会过期的数）。
+ - **读数**：定向（`apiOverlay.test.ts` 7/7・cargo 那颗 ok・两臂 BAD=0）与收口链（build／`ext:check`／`api:doc` 幂等／全量 vitest／cargo＋`#[test]` 普查／M0 pristine／标题尺）那几颗数记在 **CHANGELOG 束18** 那节（本档⛔ 复述一遍会过期的数）。
+
+
+### ⑤-补43 R205（#135）：实参类型闸收成一份主人——预演与执行闸同吃 `argTypeOk`，两壳同尺（2026-10-24）
+
+- **形状**：⑤-补40 口径③ 挂的那颗窄缺口本批收口。此前**执行闸**只有扩展壳有类型那一维（`toolRegistry.ts` 二波修：`path:42` 经 `String()` 强转谎报 ok、`readAudit limit:"abc"` 旁路行帽），桌面桥 `handle_line` 只判必填在场 ⇒ 同一颗枪在两壳一红一绿；**预演**（`shared/apiProbe.ts`／`gates.rs::probe`）更两头都只有 `missingArgs` ⇒ agent 照 describeTool 说 ready 打一枪仍被拦＝预演⛔ 能当证据那句话在类型这一维上整个悬空。
+- **口径①：判据一份主人，执行闸与预演同吃。** `argTypeOk(v, t)` 的新家＝`shared/apiProbe.ts`（扩展壳执行闸改 import，原那份本地 `typeOk` 摘掉）；Rust 镜像＝`gates.rs::arg_type_ok`。射程如实：只判 JSON Schema 的 `type` 那一字（含 `['string','null']` 数组形），⛔ 判范围／枚举／items——**两壳同窄**：预演判得比执行闸宽＝假 ready，执行闸判得比预演宽＝假 blocked，两头都⛔ 接受。
+- **口径②：两壳同串。** 执行闸那句 `实参类型不合：k（schema 声明的类型对不上）` 桌面桥逐字对齐扩展壳；预演 blocker＝同一句去码壳（`missingArgs` 那族的同形）。`sys.describeTool` 的 `gates` 交回加 `badTypes:string[]`（契约 `returns`＋桌面 `DESKTOP_TOOLS` 两份说明书同批动——tauriMirror:362 那把"returns 与契约不同文＝第四份说明书"的尺钉着）。
+- **口径③：`null` 单判是 JS 的坑，Rust 那头是 serde_json 的便饭——两头各留一句"为什么长得不一样"。** JS：`typeof null==='object'` 必须 `s==='null'` 单判；Rust：`is_object()` 天然不含 null/数组＝与 JS 那颗三条件同形。未知类型名两边都＝false（镜像 `typeof v === s` 永假的同形——怪声明两头给同一个"⛔"）。成对夹具新两案钉死：`uri:42` 坏类型案＋`type:['string','null']` 交 null 过案（null 被『object ⛔ 含它』误伤那一臂两头都不许再犯）。
+- **口径④：未声明 `type` 的键照旧容忍＝协议正当语义，⛔ 借收口铺全量校验。** 未知字段容忍（JSON-RPC）、未声明 type ⛔ 判、范围/枚举 ⛔ 判——三颗"⛔ 判"都写进两侧注释与 fixtures `_形状注意`（预演的射程要说清它⛔ 判的那一维＝⑤-补40 口径③ 的延续）。
+- **仪器账**：成对夹具 9→11 案（vitest `apiProbe.test.ts` ↔ cargo `probe_matches_shared_fixtures` 同一张表，judged keys 加 `badTypes`）・cargo 新行为格 `bridge_rejects_present_but_mistyped_args`（桥上三格：坏类型拒／预演同句／合法枪照走）・vitest `mcpBridge` 新格（扩展桥 `doc:42` 同句拒）。⛔ 加新尺、⛔ 动 CMDS/judges。
+- **读数**：收口链那几颗数记在 **CHANGELOG R205** 那节（本档⛔ 复述一遍会过期的数）。
+
 
 
 

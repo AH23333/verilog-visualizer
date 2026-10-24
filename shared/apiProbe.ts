@@ -9,7 +9,8 @@
  * 由 `shared/apiProbeFixtures.json` 成对判（vitest `apiProbe.test.ts` ↔ cargo `gates::tests::probe_matches_shared_fixtures`）。
  *
  * ⚠ 射程（要说清，⛔ 假装比实际更宽）：
- *  · `missingArgs` 只查**必填那颗键在不在**——⛔ 查类型（类型闸另立＝#135，本批⛔ 顺手做）；
+ *  · `missingArgs` 只查**必填那颗键在不在**；`badTypes`（#135）只查**在场实参对不对 schema 声明的 type**
+ *    （含 `['string','null']` 数组形）——**范围／枚举两维两壳都不判**（判了＝预演说得比执行闸还宽）；
  *  · blockers 那几句是**给 agent 读的机读话**，与扩展壳逐字同串（同一颗判据交回两种话＝预演⛔ 能当证据）；
  *    用户屏幕上那句话由前端 `t()` 说（宿主拼整句人话＝#143 那一族，本文件⛔ 越界去做它）。
  */
@@ -25,6 +26,20 @@ export interface ProbeCaller {
 export interface ProbeShell {
   registered: boolean;
   required: string[];
+  /** 本壳那颗 schema 的 properties（#135 判类型用；键缺 type＝那颗⛔ 判）。 */
+  properties?: Record<string, { type?: string | string[] }> | null;
+}
+
+/** 实参类型判据（#135 的主人；扩展壳执行闸 `toolRegistry.ts` 同吃这一颗，Rust 镜像＝`gates::arg_type_ok`）。
+ * 射程如实：只判 JSON Schema 的 `type` 那一字（含数组形），⛔ 判范围／枚举／items／additionalProperties。
+ * `null` 单判是 JS 的坑（typeof null==='object'）；未知类型名＝false（镜像 `typeof v === s` 永假的同形）。 */
+export function argTypeOk(v: unknown, t: string | string[]): boolean {
+  const one = (s: string): boolean =>
+    s === 'null' ? v === null                            // JSON Schema 的 null 类型：typeof null==='object'，必须单判
+      : s === 'array' ? Array.isArray(v)
+      : s === 'object' ? typeof v === 'object' && v !== null && !Array.isArray(v)
+        : typeof v === s;
+  return Array.isArray(t) ? t.some(one) : one(t);   // dispatch 域有 type:['number','null'] 数组形声明
 }
 
 export interface ProbeInput {
@@ -49,6 +64,7 @@ export interface ProbeResult {
   needsApproval: boolean;
   requiresApproval: boolean;
   missingArgs: string[];
+  badTypes: string[];
   blockers: string[];
   verdict: 'ready' | 'blocked';
 }
@@ -69,6 +85,10 @@ export function gateProbe(
   const { id, caller, shell, contractTool, granted } = input;
   const surfaceOpen = surfaceGlobalOpen(surfacesGlobal, caller.surface) && (contractTool?.surfaces?.includes(caller.surface) ?? false);
   const missingArgs = (shell.required ?? []).filter((k) => input.args?.[k] === undefined);
+  // #135：在场实参对 schema 声明的 type（⛔ 判范围/枚举；未声明 type 的键照旧容忍＝未知字段语义正当）。
+  const badTypes = Object.entries(shell.properties ?? {})
+    .filter(([k, p]) => input.args?.[k] !== undefined && p?.type !== undefined && !argTypeOk(input.args?.[k], p.type as string | string[]))
+    .map(([k]) => k);
   const isOwnUi = caller.surface === 'ui' && caller.subject === 'ui' && caller.interactive === true;
   const blockers: string[] = [
     ...(!shell.registered ? [`未登记：registry ⛔ 这颗 id（闸①两半之一）`] : []),
@@ -80,6 +100,7 @@ export function gateProbe(
       : []),
     ...(!granted ? [`档案未授权：闸③按 subject=${caller.subject} 拒（改 .vv/api.grants.json）`] : []),
     ...(missingArgs.length ? [`缺必填实参：${missingArgs.join(', ')}`] : []),
+    ...(badTypes.length ? [`实参类型不合：${badTypes.join(', ')}`] : []),
   ];
   return {
     id, surface: caller.surface, subject: caller.subject,
@@ -89,7 +110,7 @@ export function gateProbe(
     granted,
     needsApproval: !!contractTool?.requiresApproval && !isOwnUi,
     requiresApproval: !!contractTool?.requiresApproval,
-    missingArgs, blockers,
+    missingArgs, badTypes, blockers,
     verdict: blockers.length ? 'blocked' : 'ready',
   };
 }

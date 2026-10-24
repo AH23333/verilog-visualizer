@@ -113,6 +113,11 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(r.code).toBe('BAD_ARGS');
     expect(r.message).toContain('doc');
   });
+  it('实参类型不合＝BAD_ARGS（#135：在场≠合法，类型对不上当场点名——预演与执行闸同尺）', async () => {
+    const r = await line({ id: 22, tool: 'bindings.audit', args: { doc: 42 } });
+    expect(r.code).toBe('BAD_ARGS');
+    expect(r.message).toContain('实参类型不合：doc');
+  });
   it('烂行＝BAD_REQUEST（⛔ 抛穿连接）', async () => {
     expect((await line('not json at all')).code).toBe('BAD_REQUEST');
     expect((await line({ id: 6, args: {} })).code).toBe('BAD_REQUEST');   // 缺 tool

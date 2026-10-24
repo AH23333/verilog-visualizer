@@ -12,7 +12,7 @@ const FIX = JSON.parse(readFileSync(join(__dirname, '..', '..', 'shared', 'apiPr
   cases: Array<{
     name: string; surfacesGlobal: Record<string, boolean>; id: string;
     caller: { subject: string; surface: string; interactive?: boolean };
-    shell: { registered: boolean; required: string[] };
+    shell: { registered: boolean; required: string[]; properties?: Record<string, { type?: string | string[] }> | null };
     ct: { surfaces: string[]; requiresApproval?: boolean } | null;
     granted: boolean; args?: Record<string, unknown>;
     expect: Record<string, unknown> & { verdict: string; blockersCount: number; blockerHas?: string[] };

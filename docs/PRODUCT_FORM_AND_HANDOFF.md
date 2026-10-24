@@ -1848,3 +1848,15 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 
 **证人**：run-all 77 格 GREEN 77／RED 0（首跑 75＋2 ENVRED：`r85`/`r92` 机器瞬断，单跑复称归绿）・vitest 587/587（29 档，+5）・cargo 87/87・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移。
 
+## 8BD. R205（#135）：实参类型闸一份主人——预演与执行闸同吃，桌面桥补上扩展壳那半（2026-10-24）
+
+> **#135 收口**（§8BB ① 那颗「`missingArgs` 只判在场」登记的本体；R200 束4 现读更正后剩的窄缺口＝「⛔ 一颗由 schema 驱动的通用类型闸」）。GATE_LAYERS 记账＝⑤-补43。
+
+**判据主人**：`argTypeOk(v,t)` 住 `shared/apiProbe.ts`（扩展壳执行闸 `toolRegistry.ts` 的本地 `typeOk` 摘除改 import；Rust 镜像 `gates.rs::arg_type_ok`）。射程如实写死在两侧注释：只判 `type` 一字（含数组形），**范围／枚举／items 两壳都不判**——预演比执行闸宽＝假 ready、窄＝假 blocked，两头都⛔ 接受。`null` 单判两头各留一句（JS `typeof null==='object'` 的坑／Rust `is_object()` 天然同形）；未知类型名两边都 false。
+
+**两壳接线**：预演三 caller 同批喂 `shell.properties`（扩展 `probeTool`／桌面 `describe_tool`／桌面 `selfCheck` 可选 probe），`ProbeResult`/`gates.rs::probe` 交回加 `badTypes:string[]`，blocker＝执行闸那句去码壳（`missingArgs` 族同形）；桌面桥 `handle_line` 必填后加类型闸，句子与 hint 逐字对齐扩展壳，硬序同位（审批之前）。契约 `sys.describeTool.returns`、桌面 `DESKTOP_TOOLS.returns`、`apiDoc.ts` 闸序句、`CONFIG_PROTOCOL.md` §9.4、`API_REFERENCE.md`（api:doc 再生成）同批改口——「扩展另查类型，桌面尚未补齐」那类两壳分岔句全仓清零。
+
+**队列现读**：#135 收口 ⇒ 并列队列还开 #143 → #148 → #121 → #136 → #137 半颗 → §4#2 下半（§8AW 末段口径照旧）。
+
+**证人**：成对夹具 9→11 案（vitest ↔ cargo 同张表，judged keys 加 `badTypes`）・cargo 新格 `bridge_rejects_present_but_mistyped_args`（坏类型拒／预演同句／合法枪照走三格）・vitest `mcpBridge` 新格（扩展桥 `doc:42` 同句拒）・vitest **590/590（29 档，+3）**・cargo **88/88（+1）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉）。
+

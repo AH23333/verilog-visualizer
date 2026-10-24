@@ -1,6 +1,6 @@
 {
   "_说明": "闸前预演（D1）的成对夹具，R200／#146。两壳吃**同一份**跑**同一批**案：扩展壳＝tests/unit/apiProbe.test.ts（判据主人 shared/apiProbe.ts），桌面壳＝src-tauri/src/gates.rs 的 probe_matches_shared_fixtures。加一颗案要同批改两边；两边都⛔ 动而案照旧＝那颗案没人在读。",
-  "_形状注意": "· `surfacesGlobal` 交的就是契约那颗总开关（折叠后的生效账）；`ct=null`＝契约查无这颗。 · `granted` 由壳算完交进来（闸③主人＝shared/apiGrants.ts），这里⛔ 重演闸③。 · blocker 的句子按**子串**判（blockerHas），句子里的 `surface=`／`subject=` 会带实参值——整句逐字等＝一把只会咬自己写法的尺（名册 422/425 那一族）。",
+  "_形状注意": "· `surfacesGlobal` 交的就是契约那颗总开关（折叠后的生效账）；`ct=null`＝契约查无这颗。 · `granted` 由壳算完交进来（闸③主人＝shared/apiGrants.ts），这里⛔ 重演闸③。 · `shell.properties`＝本壳 schema 的声明表（#135 判在场实参的 type 用；键缺 type＝那颗⛔ 判）。 · blocker 的句子按**子串**判（blockerHas），句子里的 `surface=`／`subject=` 会带实参值——整句逐字等＝一把只会咬自己写法的尺（名册 422/425 那一族）。",
   "cases": [
     {
       "name": "一切就绪：在册＋契约有账＋线开着＋档案放行＋实参齐＝ready、零 blocker",
@@ -69,7 +69,7 @@
       "expect": { "verdict": "blocked", "blockersCount": 1, "blockerHas": ["档案未授权", "subject=agent"], "granted": false }
     },
     {
-      "name": "缺必填实参（只交 path）＝missingArgs 要说得出⛔ 交的是哪一颗（⛔ 类型，类型闸＝#135）",
+      "name": "缺必填实参（只交 path）＝missingArgs 要说得出⛔ 交的是哪一颗",
       "surfacesGlobal": { "mcp": true },
       "id": "fs.writeTextFile",
       "caller": { "subject": "agent", "surface": "mcp", "interactive": false },
@@ -77,7 +77,29 @@
       "ct": { "surfaces": ["ui", "mcp"], "requiresApproval": false },
       "granted": true,
       "args": { "path": "a.txt" },
-      "expect": { "verdict": "blocked", "blockersCount": 1, "blockerHas": ["缺必填实参：content"], "missingArgs": ["content"] }
+      "expect": { "verdict": "blocked", "blockersCount": 1, "blockerHas": ["缺必填实参：content"], "missingArgs": ["content"], "badTypes": [] }
+    },
+    {
+      "name": "实参类型不合（uri 交 42）＝badTypes 要说得出哪颗、与缺必填分家（#135）",
+      "surfacesGlobal": { "mcp": true },
+      "id": "fs.writeTextFile",
+      "caller": { "subject": "agent", "surface": "mcp", "interactive": false },
+      "shell": { "registered": true, "required": ["uri", "content"], "properties": { "uri": { "type": "string" }, "content": { "type": "string" }, "overwrite": { "type": "boolean" } } },
+      "ct": { "surfaces": ["ui", "mcp"], "requiresApproval": false },
+      "granted": true,
+      "args": { "uri": 42, "content": "x" },
+      "expect": { "verdict": "blocked", "blockersCount": 1, "blockerHas": ["实参类型不合：uri"], "missingArgs": [], "badTypes": ["uri"] }
+    },
+    {
+      "name": "数组形声明收 null（type:['string','null'] 交 null）＝JSON Schema 的 null ⛔ 被『object ⛔ 含它』误伤（#135）",
+      "surfacesGlobal": { "mcp": true },
+      "id": "bindings.set",
+      "caller": { "subject": "agent", "surface": "mcp", "interactive": false },
+      "shell": { "registered": true, "required": ["celltype"], "properties": { "celltype": { "type": "string" }, "part": { "type": ["string", "null"] } } },
+      "ct": { "surfaces": ["ui", "mcp"], "requiresApproval": false },
+      "granted": true,
+      "args": { "celltype": "And1", "part": null },
+      "expect": { "verdict": "ready", "blockersCount": 0, "missingArgs": [], "badTypes": [] }
     },
     {
       "name": "requiresApproval 那颗：用户自己在屏幕点的 UI 面⛔ 给自己弹卡，agent 走 mcp 要弹",

@@ -107,11 +107,16 @@ function probeTool(id: string, probeArgs: Record<string, unknown>, caller: ToolC
   const ct = c.tools[id];
   // R200／#146：判断与句子都住 `shared/apiProbe.ts` 一份主人（桌面桥那颗同名出口吃**同一张**成对夹具
   // `shared/apiProbeFixtures.json`）——两壳对同一个输入交出两种"为什么被拦"＝预演⛔ 能当证据。
-  // 这里只交**本壳的事实**（有没有实现体／必填表）与闸③的结论（主人＝apiGrants）；⛔ 在这里重算端点闸。
+  // 这里只交**本壳的事实**（有没有实现体／必填表／schema properties——#135 判类型吃它）与闸③的结论
+  //（主人＝apiGrants）；⛔ 在这里重算端点闸。
   return gateProbe(c.surfacesGlobal, {
     id,
     caller,
-    shell: { registered: !!def, required: (def?.schema.required as string[] | undefined) ?? [] },
+    shell: {
+      registered: !!def,
+      required: (def?.schema.required as string[] | undefined) ?? [],
+      properties: (def?.schema.properties as Record<string, { type?: string | string[] }> | undefined) ?? {},
+    },
     contractTool: ct ? { surfaces: ct.surfaces, requiresApproval: ct.requiresApproval } : null,
     granted: checkGrant(caller.subject, id),
     args: probeArgs,
@@ -864,12 +869,12 @@ registerTool({
 
   registerTool({
     id: 'sys.describeTool', title: '单颗工具深档（含闸门预演）',
-    description: '深度 D1：一颗工具的**全部真相**＝registry 卡（标题/描述/参数 schema）+ 契约卡（perm/sideEffects/surfaces/ref/审批/since）+ 闸前预演（这一枪会不会被①②③④哪道拦、缺哪颗必填）+ 该工具最近的审计行（带 traceId）。⛔ 执行 handler＝零副作用。agent ⛔ 靠真打一枪来试签名。',
+    description: '深度 D1：一颗工具的**全部真相**＝registry 卡（标题/描述/参数 schema）+ 契约卡（perm/sideEffects/surfaces/ref/审批/since）+ 闸前预演（这一枪会不会被①②③④哪道拦、缺哪颗必填、哪颗实参类型不合）+ 该工具最近的审计行（带 traceId）。⛔ 执行 handler＝零副作用。agent ⛔ 靠真打一枪来试签名。',
     schema: {
       type: 'object',
       properties: {
         tool: { type: 'string', description: '工具 id 逐字（`fs.rename`／`host.getConfig`…）；rpc 的 method 名⛔ 裸写，要带 `host.` 前缀' },
-        args: { type: 'object', description: '打算交的实参（只用于验必填项，⛔ 落盘⛔ 执行）' },
+        args: { type: 'object', description: '打算交的实参（只用于验必填在场与声明类型——#135 起与执行闸同尺；⛔ 落盘⛔ 执行）' },
         surface: { type: 'string', enum: ['ui', 'rpc', 'mcp', 'cli'], description: '按哪条端点判闸②（缺省＝调用方自己那条）。诊断工具挂在所有端点上，所以从 agent 线问"画布那条线通不通"是正当问题' },
         subject: { type: 'string', description: '按哪个身份判闸③（缺省＝调用方自己）。⛔ 绕闸通道：只回一份判断，⛔ 执行' },
       },

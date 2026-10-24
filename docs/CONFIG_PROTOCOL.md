@@ -360,7 +360,7 @@
 
 3. 调用方档案授权——域 B `.vv/api.grants.json`（✅ 可选提交）声明 `profiles`（`reviewer`=只读集，`builder`=+写集），每颗**调用方身份**绑定一 profile。⚠ 身份词表＝`shared/apiGrants.ts` 的 `SUBJECTS`＝**`ui`（扩展壳画布 webview）／`agent`（两壳的 MCP 桥，传输层钉死）／`desktop`（独立桌面 App 的人面线）**，⛔ 端点名（R200 束2／#130）。上一版这里写的是「某 MCP 连接／某 CLI 进程」（`mcp:<serverId>`／`cli:<proc>` 两种形状）——那两种全仓⛔ 生产者：照文档写下的档案一条都⛔ 会被取到（闸③静默 fail-open），而照真相写的 `agent` 反被 schema 判非法。schema 的 `propertyNames` 与两壳运行期字面量由 `tests/unit/apiGrants.test.ts` 和 `src-tauri/src/gates.rs::grant_subject_vocabulary_has_one_owner` 两头钉相等。**与 §10.2 agent 侧 grants 同文件同闸**（端点无特权）。
 
-**闸间顺序与不可降级性**：求值序与对外说明书同一条——**① 登记 → ② surfaces → ③ 档案 → ②′ 实参 → ④ 审批**（两壳均先判调用资格，再检查必填项；扩展另有参数类型检查，桌面类型检查仍欠 #135，不代表完整校验同等）。前者不过⛔ 进入后者；审批只发生在闸④且仅当 ①②③②′ 已过。**profile 授权只能收窄、⛔ 放宽**工具的固有 `requiresApproval`/`sideEffects`——即「工具自述的固有风险属性是下限，档案只能更严」。
+**闸间顺序与不可降级性**：求值序与对外说明书同一条——**① 登记 → ② surfaces → ③ 档案 → ②′ 实参 → ④ 审批**（两壳均先判调用资格，再检查必填项；②′ 两壳同尺＝必填在场 ∧ 在场实参对 schema 声明的 `type`（#135 已收口，判据主人 `shared/apiProbe.ts::argTypeOk`）；范围／枚举两维两壳都⛔ 判，⛔ 代表完整校验）。前者不过⛔ 进入后者；审批只发生在闸④且仅当 ①②③②′ 已过。**profile 授权只能收窄、⛔ 放宽**工具的固有 `requiresApproval`/`sideEffects`——即「工具自述的固有风险属性是下限，档案只能更严」。
 
 
 

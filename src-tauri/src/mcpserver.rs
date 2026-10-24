@@ -174,7 +174,7 @@ fn schema_describe_tool() -> Value {
         "type": "object",
         "properties": {
             "tool": { "type": "string", "description": "要预演的那颗工具 id" },
-            "args": { "type": "object", "description": "拟交的实参（只查必填那颗键⛔ 在不在——类型闸＝#135，仍开放）" },
+            "args": { "type": "object", "description": "拟交的实参（必填在场与声明类型都判——#135 起与执行闸同尺；范围/枚举两维仍⛔ 判）" },
             "surface": {
                 "type": "string",
                 "enum": crate::gates::TOOL_SURFACE_NAMES.iter().map(|s| (*s).to_string()).collect::<Vec<String>>(),
@@ -195,9 +195,9 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // 两边吃同一张 `shared/apiProbeFixtures.json`（cargo `probe_matches_shared_fixtures`）。
         id: "sys.describeTool",
         title: "单颗工具深档（含闸门预演）",
-        description: "零副作用预演一颗工具：本壳在册与否·契约有账与否·闸②两半（总闸 vs 这颗的 surfaces）·闸③档案·缺哪颗必填实参·要不要在屏审批，各点名一句（句子与扩展壳逐字同串）。`recent` 复用 `sys.readAudit` 那颗主人按 `ref` 取尾 5 行。⚠ 桌面只回答**桌面**能不能打：契约有账而本壳⛔ 实现体会明说「未登记」。",
+        description: "零副作用预演一颗工具：本壳在册与否·契约有账与否·闸②两半（总闸 vs 这颗的 surfaces）·闸③档案·缺哪颗必填实参·哪颗实参类型不合（#135）·要不要在屏审批，各点名一句（句子与扩展壳逐字同串）。`recent` 复用 `sys.readAudit` 那颗主人按 `ref` 取尾 5 行。⚠ 桌面只回答**桌面**能不能打：契约有账而本壳⛔ 实现体会明说「未登记」。",
         required: &["tool"],
-        returns: "tool:string, ref:string, asked:{surface:string,subject:string,askedSurface:string,surfaceFallback:boolean}, caller:{subject:string,surface:string,interactive:boolean}, card:{id:string,title:string,description:string,schema:object}|null, contract:{perm:string,sideEffects:string,surfaces:string[],ref:string,requiresApproval:boolean,idempotent:boolean,since:string|null,returns:string}|null, gates:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}, recent:{ts:string,verdict:string,subject:string,channel:string,ms:number,note:string|null,traceId:string}[], auditDate:string, auditExists:boolean",
+        returns: "tool:string, ref:string, asked:{surface:string,subject:string,askedSurface:string,surfaceFallback:boolean}, caller:{subject:string,surface:string,interactive:boolean}, card:{id:string,title:string,description:string,schema:object}|null, contract:{perm:string,sideEffects:string,surfaces:string[],ref:string,requiresApproval:boolean,idempotent:boolean,since:string|null,returns:string}|null, gates:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],badTypes:string[],blockers:string[],verdict:'ready'|'blocked'}, recent:{ts:string,verdict:string,subject:string,channel:string,ms:number,note:string|null,traceId:string}[], auditDate:string, auditExists:boolean",
         perm: "read",
         side_effects: "none",
         requires_approval: false,
@@ -489,6 +489,35 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         audit::log(root, &tool, crate::gates::verdict_for("BAD_ARGS"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
         return json!({ "id": id, "ok": false, "code": "BAD_ARGS", "message": msg, "traceId": trace }).to_string();
     }
+    // 实参**类型**闸（#135 收口）：在场校验只防「没给」，防不了「给了但类型不对」——扩展壳
+    // `toolRegistry.ts` 二波修同族（path:42 经 String() 强转谎报 ok、readAudit limit:"abc" 旁路行帽）。
+    // 判据主人＝`gates::arg_type_ok`（镜像 `shared/apiProbe.ts::argTypeOk`，预演同吃）；
+    // 句子逐字对齐扩展壳那句——同一颗枪在两壳交回两种话＝账⛔ 能并读。未声明 type 的键照旧容忍
+    //（未知字段容忍＝协议正当语义）；范围／枚举两维两壳都⛔ 判（判了＝桌面说得比扩展壳还宽）。
+    let dt_schema = (dt.schema)();
+    let bad_types: Vec<&str> = dt_schema
+        .get("properties")
+        .and_then(|p| p.as_object())
+        .map(|props| {
+            props
+                .iter()
+                .filter(|(k, p)| {
+                    let Some(v) = args.get(k.as_str()) else { return false };
+                    match p.get("type") {
+                        Some(t) => !crate::gates::arg_type_ok(v, t),
+                        None => false,
+                    }
+                })
+                .map(|(k, _)| k.as_str())
+                .collect()
+        })
+        .unwrap_or_default();
+    if !bad_types.is_empty() {
+        let msg = format!("[API_BAD_ARGS] {tool} 实参类型不合：{}（schema 声明的类型对不上）", bad_types.join(", "));
+        audit::log(root, &tool, crate::gates::verdict_for("BAD_ARGS"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+        return json!({ "id": id, "ok": false, "code": "BAD_ARGS", "message": msg, "traceId": trace,
+            "hint": "类型逐字对上（字符串给字符串、数字给数字）；sys.listTools 的卡里带参数 schema 全形" }).to_string();
+    }
     // 审批闸（R163-C）：requiresApproval 的颗先过人的浮卡——没人点头＝NOT_APPROVED（账 denied）。
     if dt.requires_approval {
         let detail = (dt.detail)(&args);
@@ -550,6 +579,8 @@ fn describe_tool(root: &Path, args: &Value) -> Result<Value, (String, String)> {
     let grants = crate::gates::grants_effective(root, &contract);
     let shell = DESKTOP_TOOLS.iter().find(|t| t.id == id);
     let required: Vec<&str> = shell.map(|t| t.required.to_vec()).unwrap_or_default();
+    // #135：本壳那颗 schema 的 properties 也交预演（在场实参对不对声明的 type——与扩展壳同尺）。
+    let properties: Option<Value> = shell.map(|t| (t.schema)().get("properties").cloned()).flatten();
     let probe_args = args.get("args");
     // 与扩展壳 `toolsDomain.ts::targetCaller` **同语义**（R200／#146）：实参可指名"按哪条线・哪个身份判"，
     // 缺省＝调用方自己那条（桌面桥上真身份＝agent/mcp，由传输层钉死、⛔ 从线上来＝#139 那颗纪律）。
@@ -572,6 +603,7 @@ fn describe_tool(root: &Path, args: &Value) -> Result<Value, (String, String)> {
         crate::gates::grant_allows(&grants, &subject, &id),
         shell.is_some(),
         &required,
+        properties.as_ref(),
         &subject,
         &surface,
         false,
@@ -681,10 +713,13 @@ fn self_check(root: &Path, args: &Value) -> Value {
     // 可选 probe：与 sys.describeTool 同一把尺（gates::probe），⛔ 第二遍判序
     let probe_out = args.get("probe").and_then(|p| p.get("tool")).and_then(|x| x.as_str()).map(|tool| {
         let dt = DESKTOP_TOOLS.iter().find(|d| d.id == tool);
+        // #135：类型那一维同判——预演与执行闸（handle_line）分家＝预演⛔ 能当证据。
+        let dt_properties: Option<Value> = dt.map(|d| (d.schema)().get("properties").cloned()).flatten();
         crate::gates::probe(&contract,
             crate::gates::grant_allows(&grants, "agent", tool),
             dt.is_some(),
             dt.map(|d| d.required).unwrap_or(&[]),
+            dt_properties.as_ref(),
             "agent", "mcp", false, tool,
             args.get("probe").and_then(|p| p.get("args")))
     });
@@ -1218,6 +1253,32 @@ mod tests {
         let line = text.lines().rev().find(|l| l.contains("fs.writeTextFile")).expect("那一枪要上账");
         assert!(line.contains(r#""verdict":"error""#), "缺实参那颗要落 error，账上却是：{line}");
         assert!(!line.contains(r#""verdict":"denied""#), "`denied` 专指人摇头，⛔ 当万用词：{line}");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// #135 收口：在场≠合法——必填在场而类型对不上（uri:42）也要当场 BAD_ARGS 点名，
+    /// 句子与扩展壳 `toolRegistry.ts` 那句逐字同串（两壳两张脸＝账⛔ 能并读）。
+    /// 判据主人＝`gates::arg_type_ok`（镜像 `shared/apiProbe.ts::argTypeOk`，预演同吃）；
+    /// 同一颗枪走 sys.describeTool 的预演要交同一句——预演与执行闸分家＝预演⛔ 能当证据。
+    #[test]
+    fn bridge_rejects_present_but_mistyped_args() {
+        let root = std::env::temp_dir().join(format!("vv-mcp-135-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":11,"tool":"fs.writeTextFile","args":{"uri":42,"content":"x"}}"#, &mut fake(true))).unwrap();
+        assert_eq!(out["code"], json!("BAD_ARGS"), "uri 在场而类型不合＝BAD_ARGS（在场≠合法）：{out}");
+        assert!(out["message"].as_str().unwrap_or("").contains("[API_BAD_ARGS]"), "两壳同码壳⛔ 掉");
+        assert!(out["message"].as_str().unwrap_or("").contains("实参类型不合：uri"), "要点名那颗坏类型实参：{out}");
+        assert!(!out["hint"].is_null(), "拒了不说怎么修＝让调用方猜：{out}");
+        let probe: Value = serde_json::from_str(&handle_line(&root, r#"{"id":12,"tool":"sys.describeTool","args":{"tool":"fs.writeTextFile","args":{"uri":42,"content":"x"}}}"#, &mut fake(true))).unwrap();
+        assert_eq!(probe["ok"], json!(true), "预演零副作用照走：{probe}");
+        assert_eq!(probe["result"]["gates"]["badTypes"], json!(["uri"]), "预演也要点名那颗（同尺）：{probe}");
+        assert!(
+            probe["result"]["gates"]["blockers"].as_array().unwrap_or(&vec![]).iter()
+                .any(|b| b.as_str().unwrap_or("").contains("实参类型不合：uri")),
+            "预演句子与执行闸同串：{probe}"
+        );
+        let fine: Value = serde_json::from_str(&handle_line(&root, r#"{"id":13,"tool":"bindings.get","args":{"doc":"top.v"}}"#, &mut fake(true))).unwrap();
+        assert_eq!(fine["ok"], json!(true), "类型对得上的枪照走（⛔ 把类型闸做成新墙）：{fine}");
         std::fs::remove_dir_all(&root).ok();
     }
 

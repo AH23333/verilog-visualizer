@@ -339,6 +339,30 @@ pub fn tool_id_by_ref(contract: &Value, method: &str) -> Option<String> {
     None
 }
 
+/// 实参类型判据（#135 的 Rust 镜像；主人＝`shared/apiProbe.ts::argTypeOk`——扩展壳执行闸
+/// `toolRegistry.ts` 与预演同吃那一颗，判据分家＝agent 照 describeTool 说 ready 打一枪仍被拦）。
+/// 射程如实：只判 JSON Schema 的 `type` 那一字（含 `['string','null']` 数组形），⛔ 判范围／枚举／items。
+/// `null` 单判（serde_json 的 `is_object()` 天然不含 null/数组＝与 JS 那颗三条件同形）；
+/// 未知类型名＝false（镜像 `typeof v === s` 永假的同形——两边对怪声明给同一个"⛔"）。
+pub fn arg_type_ok(v: &Value, t: &Value) -> bool {
+    let one = |s: &str| -> bool {
+        match s {
+            "null" => v.is_null(),
+            "array" => v.is_array(),
+            "object" => v.is_object(),
+            "string" => v.is_string(),
+            "number" => v.is_number(),
+            "boolean" => v.is_boolean(),
+            _ => false,
+        }
+    };
+    match t {
+        Value::Array(list) => list.iter().filter_map(|x| x.as_str()).any(one),
+        Value::String(s) => one(s),
+        _ => false,
+    }
+}
+
 /// 闸①–④的**闸前预演**（D1 `sys.describeTool` 的判断部分）——Rust 镜像，主人＝`shared/apiProbe.ts`。
 ///
 /// 为什么桌面必须有一份（R200／#146）：主形态（独立桌面 + MCP 桥）此前⛔ 这颗出口，agent 只能真打一枪
@@ -347,13 +371,15 @@ pub fn tool_id_by_ref(contract: &Value, method: &str) -> Option<String> {
 /// `shared/apiProbeFixtures.json`（`probe_matches_shared_fixtures`）。
 ///
 /// ⚠ 两颗输入由壳自己交，⛔ 在这里发明：`granted`＝闸③的结论（主人＝`grant_allows`）；
-///   `registered`/`required`＝**本壳**注册表有没有这颗实现体与其必填表（桌面＝`DESKTOP_TOOLS`）。
-///   `missingArgs` 只查必填那颗键⛔ 在不在——⛔ 查类型（类型闸＝#135，仍开放）。
+///   `registered`/`required`/`properties`＝**本壳**注册表有没有这颗实现体、其必填表与 schema properties
+///   （桌面＝`DESKTOP_TOOLS`）。`missingArgs` 只查必填那颗键⛔ 在不在；`badTypes`（#135）只查在场实参
+///   对不对声明的 type——范围／枚举两维⛔ 判（预演说得比执行闸还宽＝预演⛔ 能当证据）。
 pub fn probe(
     contract: &Value,
     granted: bool,
     registered: bool,
     required: &[&str],
+    properties: Option<&Value>,
     caller_subject: &str,
     caller_surface: &str,
     interactive: bool,
@@ -381,6 +407,23 @@ pub fn probe(
         .filter(|k| args.and_then(|a| a.get(**k)).is_none())
         .map(|k| k.to_string())
         .collect();
+    // #135：在场实参对 schema 声明的 type（⛔ 判范围/枚举；未声明 type 的键照旧容忍＝未知字段语义正当）。
+    let bad_types: Vec<String> = properties
+        .and_then(|p| p.as_object())
+        .map(|props| {
+            props
+                .iter()
+                .filter(|(k, p)| {
+                    let Some(v) = args.and_then(|a| a.get(k.as_str())) else { return false };
+                    match p.get("type") {
+                        Some(t) => !arg_type_ok(v, t),
+                        None => false,
+                    }
+                })
+                .map(|(k, _)| k.to_string())
+                .collect()
+        })
+        .unwrap_or_default();
     // 句子逐字对齐 `shared/apiProbe.ts`（同一颗判据交回两种话＝预演⛔ 能当证据）。
     let mut blockers: Vec<String> = Vec::new();
     if !registered {
@@ -403,6 +446,9 @@ pub fn probe(
     if !missing.is_empty() {
         blockers.push(format!("缺必填实参：{}", missing.join(", ")));
     }
+    if !bad_types.is_empty() {
+        blockers.push(format!("实参类型不合：{}", bad_types.join(", ")));
+    }
     json!({
         "id": tool_id, "surface": caller_surface, "subject": caller_subject,
         "surfaceOpen": surface_open,
@@ -412,6 +458,7 @@ pub fn probe(
         "needsApproval": requires_approval && !is_own_ui,
         "requiresApproval": requires_approval,
         "missingArgs": missing,
+        "badTypes": bad_types,
         "blockers": blockers.clone(),
         "verdict": if blockers.is_empty() { "ready" } else { "blocked" },
     })
@@ -819,12 +866,14 @@ mod tests {
                 .as_array()
                 .map(|a| a.iter().filter_map(|v| v.as_str()).collect())
                 .unwrap_or_default();
+            let shell_properties = c["shell"].get("properties").cloned();
             let args = c.get("args").cloned();
             let got = probe(
                 &contract,
                 c["granted"].as_bool().unwrap_or(false),
                 c["shell"]["registered"].as_bool().unwrap_or(false),
                 &shell_required,
+                shell_properties.as_ref(),
                 c["caller"]["subject"].as_str().unwrap(),
                 c["caller"]["surface"].as_str().unwrap(),
                 c["caller"]["interactive"].as_bool().unwrap_or(false),
@@ -834,7 +883,7 @@ mod tests {
             let e = &c["expect"];
             for key in [
                 "verdict", "surfaceOpen", "surfaceGlobalOpen", "surfaceInTool", "granted",
-                "needsApproval", "requiresApproval", "missingArgs",
+                "needsApproval", "requiresApproval", "missingArgs", "badTypes",
             ] {
                 if let Some(want) = e.get(key) {
                     assert_eq!(&got[key], want, "{name}・{key} 两壳话分岔（⛔ 把两半分不开：总闸 vs 这颗的 surfaces）");

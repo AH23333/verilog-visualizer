@@ -7,6 +7,26 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R205（#135）：实参类型闸收成一份主人——预演与执行闸同吃 `argTypeOk`，桌面桥补上扩展壳那半，两壳同尺（2026-10-24）
+
+> #135 收口（GATE_LAYERS ⑤-补40 口径③ 挂的那颗窄缺口；R200 束4 现读更正后剩的「⛔ 一颗由 schema 驱动的通用类型闸」）。事故族＝两壳两张脸：同一颗 `fs.writeTextFile {"uri":42}` 在扩展壳收 `实参类型不合` BAD_ARGS、在桌面桥收「成功」或下游怪错（`String()` 强转谎报 ok 那族）；预演（describeTool）更两头都只报 `missingArgs` ⇒ agent 照预演说 ready 打一枪仍被拦＝「预演⛔ 能当证据」在类型这维悬空。
+
+**判据一份主人**
+- `argTypeOk(v, t)` 新家＝`shared/apiProbe.ts`（扩展壳执行闸 `toolRegistry.ts` 改 import，本地那份 `typeOk` 摘除）；Rust 镜像＝`gates.rs::arg_type_ok`。射程如实：只判 JSON Schema `type` 一字（含 `['string','null']` 数组形），⛔ 判范围／枚举／items——**两壳同窄**（预演比执行闸宽＝假 ready，窄＝假 blocked）。
+- `null` 单判两头各留一句为什么：JS `typeof null==='object'` 必须单判；Rust `is_object()` 天然不含 null/数组＝同形。未知类型名两边都 false（镜像 `typeof v === s` 永假——怪声明两头同一个「⛔」）。
+
+**两壳接线**
+- 预演：`ProbeShell` 加 `properties`、`ProbeResult` 加 `badTypes:string[]`、blocker `实参类型不合：k`（＝执行闸那句去码壳，`missingArgs` 族同形）；`gates.rs::probe` 镜像，三caller 同批喂（扩展 `probeTool`／桌面 `describe_tool`／桌面 `self_check` 的可选 probe）。
+- 执行闸：桌面桥 `handle_line` 必填检查后加类型闸，句子逐字对齐扩展壳（`[API_BAD_ARGS] {tool} 实参类型不合：…（schema 声明的类型对不上）`＋hint）；审批闸之前、与扩展壳硬序同位。
+- 说明书同批：契约 `sys.describeTool.returns` 的 `gates` 加 `badTypes:string[]`（桌面 `DESKTOP_TOOLS` 同串——tauriMirror「returns 不同文＝第四份说明书」那把尺钉着）・`apiDoc.ts` 闸序句改口（「扩展另查类型，桌面尚未补齐」→「两壳同尺 #135」）・`CONFIG_PROTOCOL.md` §9.4・`GATE_LAYERS.md` ⑤-补43 新节・`API_REFERENCE.md` api:doc 再生成。
+
+**证人**
+- 成对夹具 **9→11 案**（`uri:42` 坏类型案＋`type:['string','null']` 交 null 过案——null 被『object ⛔ 含它』误伤那臂两头钉死；judged keys 加 `badTypes`）・cargo 新行为格 `bridge_rejects_present_but_mistyped_args`（桥上三格：坏类型拒／预演同句／合法枪照走）・vitest `mcpBridge` 新格（扩展桥 `doc:42` 同句拒）。
+- vitest **590/590（29 档，+3）**・cargo **88/88（+1）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移（幂等二跑绿）・台架照旧停跑（本批零 `tests/*.cjs` 闸文件改动，77 格不受影响）。
+- 顺修：i18n EN 表两条跟进（describeTool 描述与 args 描述改口后的英文项——第一跑抓出，同批补齐）。
+
+---
+
 ## [未发布 Unreleased] — R204（#153）：文案锚全仓清扫——dismiss 死码 194 处全灭、活闸 title 锚换 data-testid、gateAnchors 静态尺 5 判落地，run-all 77 格全绿（2026-10-24）
 
 > #153（束11 登记）收口。事故族＝r164「改一句 tooltip 炸一串闸」。刀法三分类：**删**（dismiss 死码——探针实证三入口零「跳过/Skip」按钮，App.tsx 拆分时首启遮罩退役后每处白付 2.5s 超时税）；**换**（title 属性文案锚→`data-testid`）；**留**（菜单项/画布内容/对话框 scoped 的 has-text 按「改文案同批换锚」既定口径；死档不换＝跑不到⛔验）。

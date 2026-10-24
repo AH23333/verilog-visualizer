@@ -20,6 +20,7 @@ import * as crypto from 'crypto';
 import { canSurface, loadApiContract } from './apiSurface';
 import { checkGrant } from './apiGrants';
 import { auditToolCall, type AuditVerdict } from './apiAudit';
+import { argTypeOk } from '../../shared/apiProbe';
 import { t } from './i18n';
 
 export type ToolSurface = 'ui' | 'rpc' | 'mcp' | 'cli';
@@ -156,17 +157,11 @@ export async function executeTool(
   //   → slice(-NaN)＝从头切 → 200 行帽被旁路整档倒出。schema 声明了 type 的实参（必填或在场的可选），
   //   类型对不上当场 BAD_ARGS——错误契约 v2 的题中之义（归责调用方），类型这一维先收口，⛔ 借机铺全量校验。
   //   未声明 type 的属性/未知字段照旧容忍（JSON-RPC 未知字段容忍＝协议正当语义，深度战役归档在册）。
-  const typeOk = (v: unknown, t: string | string[]): boolean => {
-    const one = (s: string): boolean =>
-      s === 'null' ? v === null                            // JSON Schema 的 null 类型：typeof null==='object'，必须单判
-        : s === 'array' ? Array.isArray(v)
-        : s === 'object' ? typeof v === 'object' && v !== null && !Array.isArray(v)
-          : typeof v === s;
-    return Array.isArray(t) ? t.some(one) : one(t);   // dispatch 域有 type:['number','null'] 数组形声明
-  };
+  //   判据主人＝`shared/apiProbe.ts::argTypeOk`（#135 起预演同吃这一颗——执行闸与预演分家＝agent 照着
+  //   describeTool 说 ready 打一枪仍被拦，预演⛔ 能当证据）。
   const badTypes = Object.entries(def.schema.properties ?? {})
     .filter(([k, p]) => args?.[k] !== undefined && (p as { type?: string | string[] })?.type
-      && !typeOk(args?.[k], (p as { type?: string | string[] }).type as string | string[]))
+      && !argTypeOk(args?.[k], (p as { type?: string | string[] }).type as string | string[]))
     .map(([k]) => k);
   if (badTypes.length) {
     return fail('BAD_ARGS', 'error', `[API_BAD_ARGS] ${id} 实参类型不合：${badTypes.join(', ')}（schema 声明的类型对不上）`,

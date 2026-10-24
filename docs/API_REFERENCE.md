@@ -4,7 +4,7 @@
 > apiVersion `0.1.0` · 生成工具数 **58** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
-> **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填；扩展另查类型，桌面类型检查尚未补齐）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
+> **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
 > **审计**：每次过闸一行 JSONL 落 `.vv/audit/trace-YYYY-MM-DD.jsonl`（那颗日期串由 `Date.toISOString().slice(0,10)` 出，带连字符——正本 `apiAudit.ts`，⛔ 信上一版文档的口头描述）。每行两颗身份槽：`subject`＝调用方**身份**（闸③ grants 按它放行），`channel`＝**端点**（闸② surfaces 按它放行；rpc/ui/mcp/cli）。verdict 7 值：auto/approved/denied/error/surface-denied/not-registered/not-granted；args 只记形状摘要（⛔ 值）。
 > **错误标签**：`[API_NOT_REGISTERED]` / `[API_SURFACE_DENIED]` / `[API_NOT_GRANTED]` / `[API_NOT_APPROVED]` / `[API_BAD_ARGS]`（机读 code = 去掉 `[API_]` 壳；拒单那行 `note` 必带这颗码）。
 > **调用号**：每次调用一颗 `traceId`——拒单时它同时在 `ToolError.traceId`、RPC 回包的 `trace` 与账本那一行上（同一串）。拿着"被拒"来查，⛔ 靠猜是哪一行。
@@ -1494,7 +1494,7 @@ activeEditor:{path:string|null,languageId:string}|null, lastTextUri:string|null,
 
 ### `sys.describeTool` — Single-tool deep card (with gate pre-run)
 
-Depth D1: a tool's entire truth = registry card (title/description/parameter schema) + contract card (perm/sideEffects/surfaces/ref/approval/since) + gate pre-run (which of gates 1-4 would block this shot, which required args are missing) + the tool's latest audit rows (with traceId). Does not execute the handler = zero side effects. Agents must not probe signatures by really firing.
+Depth D1: a tool's entire truth = registry card (title/description/parameter schema) + contract card (perm/sideEffects/surfaces/ref/approval/since) + gate pre-run (which of gates 1-4 would block this shot, which required args are missing, which present args have the wrong type) + the tool's latest audit rows (with traceId). Does not execute the handler = zero side effects. Agents must not probe signatures by really firing.
 
 ```json
 {
@@ -1506,7 +1506,7 @@ Depth D1: a tool's entire truth = registry card (title/description/parameter sch
     },
     "args": {
       "type": "object",
-      "description": "The args you intend to pass (only used to check required args — no writes, no execution)"
+      "description": "The args you intend to pass (checked for required-arg presence and declared types — same ruler as the execution gate since #135; no writes, no execution)"
     },
     "surface": {
       "type": "string",
@@ -1532,7 +1532,7 @@ Depth D1: a tool's entire truth = registry card (title/description/parameter sch
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-tool:string, ref:string, asked:{surface:string,subject:string,askedSurface:string,surfaceFallback:boolean}, caller:{subject:string,surface:string,interactive:boolean}, card:{id:string,title:string,description:string,schema:object}|null, contract:{perm:string,sideEffects:string,surfaces:string[],ref:string,requiresApproval:boolean,idempotent:boolean,since:string|null,returns:string}|null, gates:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}, recent:{ts:string,verdict:string,subject:string,channel:string,ms:number,note:string|null,traceId:string}[], auditDate:string, auditExists:boolean
+tool:string, ref:string, asked:{surface:string,subject:string,askedSurface:string,surfaceFallback:boolean}, caller:{subject:string,surface:string,interactive:boolean}, card:{id:string,title:string,description:string,schema:object}|null, contract:{perm:string,sideEffects:string,surfaces:string[],ref:string,requiresApproval:boolean,idempotent:boolean,since:string|null,returns:string}|null, gates:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],badTypes:string[],blockers:string[],verdict:'ready'|'blocked'}, recent:{ts:string,verdict:string,subject:string,channel:string,ms:number,note:string|null,traceId:string}[], auditDate:string, auditExists:boolean
 ```
 
 ### `sys.getStatus` — Host status
