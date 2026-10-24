@@ -1048,3 +1048,15 @@ VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<
 
 
 
+### ⑤-补48 R210（#137 另半颗）：verdict 折叠收成一份主人（shared/apiVerdicts）＋成对夹具——fail() 的 verdict 从此是码的纯函数（2026-10-25）
+
+- **形状**：#137 那族"两份真源靠读源文对账"的收尾。R200 束1 就地补桌面表（⑤-补28）之后，两壳各揣一份：扩展 `fail('CODE','verdict')` 调用点七处字面量、桌面 `verdict_for` match 表，靠 cargo 读 TS 源文单向对账——改一头另一头只有那把尺在盯，且尺本身脆（源文格式变＝抽取空转，"⛔ 等于没跑"那格哨兵兜的就是这）。
+- **口径①：折叠加进主人队列，⛔ 新发明。** `shared/apiVerdicts.ts`＝apiOverlay／apiGrants／hostConfig 同款第四把：全表 11 码逐颗写死（两壳错误码并集——`IO_ERROR` 仅桌面、`VALUE_REJECTED` 两壳同用）＋未知码回落 `error`；verdict 词表正本仍是 `apiAudit.ts::AUDIT_VERDICTS`（主人只管折叠，⛔ 重抄词表）。
+- **口径②：签名摘实参＝第二真源消。** `fail()` 不再收 verdict——#137 那颗坏就坏在"表对了一处、调用点折了另一处"；verdict 变码的纯函数＝只有一处可错。反面哨兵（vitest）：调用点再出现 `fail('CODE','verdict-literal'` 形＝当场红。
+- **口径③：读回尺跟着搬，断言一条不少。** cargo `verdict_table_is_the_one_the_extension_logs` 改读主人表（旧尺解析的成对字面量已随签名退役）：fail 现场每颗码在主人表里且 `verdict_for` 同答、七值名册照旧、反面哨兵照旧、protocol.rs 整行调用点钉照旧。新增夹具臂 `verdicts_match_shared_fixtures`：12 案（含未知码回落臂）两壳同吃。
+- **口径④：hint 半就地裁决（⛔ 压成一层）。** "共享 hint 主人"会把 #119／束2 已裁的两层分工（扩展每闸具体句＋桌面下限表 `hint_for`）压成一层＝UX 回退；夹具的 `hintRequired` 改钉"每码必有非空 hint"这颗全称命题（桌面侧 cargo 夹具臂断言；扩展侧照旧 extensionHost 行为格）。
+- **仪器账**：vitest 602（31 档：+apiVerdicts 4 格）。cargo 90（+1 夹具臂；读回尺改写原断言零删）。⛔ 加新尺（run-all/CMDS）、零 `tests/*.cjs` 改动（台架 77 格不涉）。
+- **读数**：收口链那几颗数记在 **CHANGELOG R210** 那节（本档⛔ 复述一遍会过期的数）。
+
+
+

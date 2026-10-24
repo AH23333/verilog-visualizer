@@ -1912,3 +1912,15 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 
 **证人**：vitest **598/598（30 档，+1：contractReaders 3 格；apiOverlay ③ 顶层名册 7→6 键改口）**・cargo **89/89**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移（`sources` 从未进渲染）・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉）。
 
+## 8BI. R210（#137 另半颗）：verdict 折叠收成一份主人——`shared/apiVerdicts.ts`＋成对夹具，两壳同吃（2026-10-25）
+
+**登记收口**：§8AC 那句「共享 hint/verdict 主人与成对夹具仍归 #137」是队列里「#137 半颗」的本体。R200 束1（⑤-补28）就地补了桌面表之后两壳仍各揣一份真源（扩展 `fail('CODE','verdict')` 七处调用点字面量／桌面 `verdict_for` match 表），靠 cargo 读 TS 源文单向对账——改一头另一头只有那把尺在盯，且尺脆在源文格式上。本批把折叠加进 `shared/` 主人队列（apiOverlay／apiGrants／hostConfig 同款第四把）。
+
+**verdict 半**：新 `shared/apiVerdicts.ts`（`CODE_VERDICTS` 全表 11 码逐颗写死＝两壳错误码并集，`IO_ERROR` 仅桌面、`VALUE_REJECTED` 两壳同用；`verdictFor` 未知码回落 `error`；verdict 词表正本仍是 `apiAudit.ts::AUDIT_VERDICTS`，⛔ 重抄）＋`shared/apiVerdictsFixtures.json`（12 案含未知码回落臂，vitest 新档 `apiVerdicts.test.ts` 4 格与 cargo 新臂 `verdicts_match_shared_fixtures` 各红一头）。`toolRegistry.ts::fail` 签名摘掉 verdict 实参（7 调用点同批）——#137 那颗坏就坏在"表对了一处、调用点折了另一处"，verdict 变码的纯函数＝只有一处可错；反面哨兵钉"调用点再带 verdict 字面量＝#137 复发"。cargo 读回尺 `verdict_table_is_the_one_the_extension_logs` 改读主人表（原断言零删：七值名册／反面哨兵／protocol.rs 整行调用点钉照旧）。
+
+**hint 半＝就地裁决（⛔ 压成一层）**：hint 的家照 #119／束2 已裁的两层分工——扩展每道闸具体句（extensionHost 行为格逐 code 钉）＋桌面下限表 `gates::hint_for`；"共享 hint 主人"会把刻意分工压成一层＝UX 回退。夹具的 `hintRequired` 改钉"每码必有非空 hint"这颗全称命题（桌面侧 cargo 夹具臂断言）。**#137 至此两半全收（束1 桌面表＋本批主人与夹具）**。
+
+**队列现读**：#137 收口 ⇒ 并列队列还开 §4#2 下半（原生另存，与 #142 共用 `tauri-plugin-dialog`）——并列队列至此排空，下一刀以 §4#2 下半起。
+
+**证人**：vitest **602/602（31 档，+1：apiVerdicts 4 格）**・cargo **90/90（+1：`verdicts_match_shared_fixtures`；读回尺改写零删）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉）。
+

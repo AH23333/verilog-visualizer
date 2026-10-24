@@ -21,6 +21,7 @@ import { canSurface, loadApiContract } from './apiSurface';
 import { checkGrant } from './apiGrants';
 import { auditToolCall, type AuditVerdict } from './apiAudit';
 import { argTypeOk } from '../../shared/apiProbe';
+import { verdictFor } from '../../shared/apiVerdicts';
 import { t } from './i18n';
 
 export type ToolSurface = 'ui' | 'rpc' | 'mcp' | 'cli';
@@ -121,7 +122,10 @@ export async function executeTool(
     auditToolCall(context, { tool: getTool(id) ? id : undefined, ref, subject: caller.subject, channel: caller.surface, verdict, ms: Date.now() - t0, args, note, traceId });
   };
   // 错误契约 v2（R160 四-4）：fail 多收一颗 hint——"拒了去哪修"与闸码同批落地，⛔ 自由发挥。
-  const fail = (code: ToolError['code'], verdict: AuditVerdict, msg: string, note?: string, hint?: string): never => {
+  // R210／#137：verdict 从此⛔ 是调用点的第二颗实参——`shared/apiVerdicts::verdictFor` 一份主人
+  // （调用点各写各的＝那颗坏就坏在"表对了一处、调用点折了另一处"；一份主人＝只有一处可错）。
+  const fail = (code: ToolError['code'], msg: string, note?: string, hint?: string): never => {
+    const verdict = verdictFor(code) as AuditVerdict;
     // 拒单那行必须**自带机读码**（`[API_*]`）且⛔ 空。两条理由：
     //   · `sys.readAudit`/agent 自调试是按 note 反查拒因的，note=undefined 的账＝"被拦了，为什么没说"；
     //   · verdict 与 code ⛔ 一一对应——BAD_ARGS 和 handler 抛错都落 `error`，只盯 verdict 会把
@@ -131,24 +135,24 @@ export async function executeTool(
     throw new ToolError(code, msg, traceId, hint);
   };
   if (!def || !ct) {
-    return fail('NOT_REGISTERED', 'not-registered',
+    return fail('NOT_REGISTERED',
       `[API_NOT_REGISTERED] ${id} 未登记（registry=${!!def} contract=${!!ct}——两边必须一一对齐）`,
       `registry=${!!def} contract=${!!ct}`,
       '两颗账里没有这个名字——sys.listTools 拿真名清单；sys.describeTool {"tool":"…"} 可预演任意名字');
   }
   // 先判调用资格再校验实参，确保两壳交回相同的首拒码。
   if (!canSurface(id, caller.surface)) {
-    return fail('SURFACE_DENIED', 'surface-denied', `[API_SURFACE_DENIED] ${id}：端点未对 ${caller.surface} 开放（契约工具账）`, undefined,
+    return fail('SURFACE_DENIED', `[API_SURFACE_DENIED] ${id}：端点未对 ${caller.surface} 开放（契约工具账）`, undefined,
       `这颗在 ${caller.surface} 面没开是契约裁的——sys.describeTool {"tool":"${id}","surface":"${caller.surface}"} 看账面；开面＝人类侧契约/覆盖文件改动，⛔ 绕面硬打`);
   }
   if (!checkGrant(caller.subject, id)) {
-    return fail('NOT_GRANTED', 'not-granted', `[API_NOT_GRANTED] ${id}：调用方档案（${caller.subject}）未获授权（改 .vv/api.grants.json）`, undefined,
+    return fail('NOT_GRANTED', `[API_NOT_GRANTED] ${id}：调用方档案（${caller.subject}）未获授权（改 .vv/api.grants.json）`, undefined,
       `授权档案归人类管理——sys.selfCheck 看 ${caller.subject} 档案在场与告警；⛔ agent 自批`);
   }
   // §15 设计纪律「每接口 schema+校验」的最小实现：required 实参在场校验（完整 JSON Schema 校验挂账批次三）。
   const missing = (def.schema.required ?? []).filter((k) => args?.[k] === undefined);
   if (missing.length) {
-    return fail('BAD_ARGS', 'error', `[API_BAD_ARGS] ${id} 缺必填实参：${missing.join(', ')}`, `missing=${missing.join(',')}`,
+    return fail('BAD_ARGS', `[API_BAD_ARGS] ${id} 缺必填实参：${missing.join(', ')}`, `missing=${missing.join(',')}`,
       `补齐再打：sys.describeTool {"tool":"${id}"} 有参数 schema 全形（缺的是 ${missing.join(', ')}）`);
   }
   // 深度战役二波修（2026-10-19 真管道实测）：实参**类型**闸——在场校验只防「没给」，防不了「给了但类型不对」：
@@ -164,7 +168,7 @@ export async function executeTool(
       && !argTypeOk(args?.[k], (p as { type?: string | string[] }).type as string | string[]))
     .map(([k]) => k);
   if (badTypes.length) {
-    return fail('BAD_ARGS', 'error', `[API_BAD_ARGS] ${id} 实参类型不合：${badTypes.join(', ')}（schema 声明的类型对不上）`,
+    return fail('BAD_ARGS', `[API_BAD_ARGS] ${id} 实参类型不合：${badTypes.join(', ')}（schema 声明的类型对不上）`,
       `badType=${badTypes.join(',')}`,
       `类型逐字对上（字符串给字符串、数字给数字）；sys.describeTool {"tool":"${id}"} 看参数 schema 全形`);
   }
@@ -191,13 +195,13 @@ export async function executeTool(
         }),
         { modal: true }, allow);
     } catch (e) {
-      return fail('HANDLER_ERROR', 'error', `[API_HANDLER_ERROR] ${id}：审批弹窗失败`, String(e),
+      return fail('HANDLER_ERROR', `[API_HANDLER_ERROR] ${id}：审批弹窗失败`, String(e),
         '审批未完成，本次调用未执行；请检查宿主错误日志');
     } finally {
       pendingApprovals--;
     }
     if (pick !== allow) {
-      return fail('NOT_APPROVED', 'denied', `[API_NOT_APPROVED] ${id}：用户未批准`, 'HITL 拒',
+      return fail('NOT_APPROVED', `[API_NOT_APPROVED] ${id}：用户未批准`, 'HITL 拒',
         '人没点头＝这次意图已尽，⛔ 循环重试；sys.readAudit {"limit":20} 回看这行（traceId=' + traceId + '），人工明示后再打');
     }
     approved = true;

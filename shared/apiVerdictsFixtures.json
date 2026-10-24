@@ -1,0 +1,19 @@
+{
+  "_说明": "拒单码→审计 verdict 的**成对判据**（#137 另半颗）：TS 侧 `tests/unit/apiVerdicts.test.ts` 与 Rust 侧 `src-tauri/src/gates.rs::verdicts_match_shared_fixtures` 吃这同一张表。语义主人＝`shared/apiVerdicts.ts::CODE_VERDICTS`（桌面镜像＝`gates::verdict_for`）。",
+  "_字段": "code＝拒单码（两壳并集，最后一案是未知码回落臂）；verdict＝这颗码必须折成的那格审计 verdict；hintRequired＝这颗码的拒单必须带非空 hint（桌面侧由 cargo 夹具臂断言 `gates::hint_for`；扩展侧照旧由 extensionHost 行为格钉，⛔ 在这里重复）。",
+  "_案数": "⛔ 写死在这份说明里（自指的数一定漂）——11 正案＋1 回落臂，下限由吃它的两颗测试现读数。",
+  "cases": [
+    { "name": "查无此颗＝not-registered（⛔ 与 denied 混）", "code": "NOT_REGISTERED", "verdict": "not-registered", "hintRequired": true },
+    { "name": "端点被契约/工程裁掉＝surface-denied", "code": "SURFACE_DENIED", "verdict": "surface-denied", "hintRequired": true },
+    { "name": "调用方档案未授权＝not-granted", "code": "NOT_GRANTED", "verdict": "not-granted", "hintRequired": true },
+    { "name": "人摇了头＝denied（这词专指 HITL 拒，⛔ 当万用词——#137 那次坏就坏在这）", "code": "NOT_APPROVED", "verdict": "denied", "hintRequired": true },
+    { "name": "实参缺/类型不合＝error（归责调用方）", "code": "BAD_ARGS", "verdict": "error", "hintRequired": true },
+    { "name": "信封/协议形状错＝error", "code": "BAD_REQUEST", "verdict": "error", "hintRequired": true },
+    { "name": "目标不存在＝error", "code": "NOT_FOUND", "verdict": "error", "hintRequired": true },
+    { "name": "值被折叠规则拒（updateConfig 带 why）＝error", "code": "VALUE_REJECTED", "verdict": "error", "hintRequired": true },
+    { "name": "超大小帽＝error", "code": "TOO_LARGE", "verdict": "error", "hintRequired": true },
+    { "name": "文件读写失败（桌面）＝error", "code": "IO_ERROR", "verdict": "error", "hintRequired": true },
+    { "name": "工具内部炸＝error（⛔ 读成调用方的锅）", "code": "HANDLER_ERROR", "verdict": "error", "hintRequired": true },
+    { "name": "未知码回落＝error（新码没进表＝先落 error 再补表，⛔ 瞎猜一格）", "code": "SOME_NEW_CODE", "verdict": "error", "hintRequired": true }
+  ]
+}

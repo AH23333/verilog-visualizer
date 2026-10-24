@@ -910,9 +910,10 @@ mod tests {
         }
     }
 
-    /// #137：桌面那两条线的 verdict 折回字面量＝把"工程关了这条端点"记成"有人摇了头"。
-    /// 这颗尺⛔ 抄散文：成对读扩展壳两颗正本——七值名册在 `apiAudit.ts`，每道闸实际落哪格在
-    /// `toolRegistry.ts` 的 `fail('CODE','verdict')` 现场（名册 413：按消费抓，⛔ 按形状抓）。
+    /// #137（R210 收另一颗半）：verdict 折叠收成一份主人（`shared/apiVerdicts.ts`），两壳同吃一张夹具。
+    /// 旧那把尺读的是 toolRegistry 的 `fail('CODE','verdict')` 成对字面量——主人化之后调用点不再带
+    /// verdict 实参，本尺改为读**主人表**：①fail 现场每颗码主人表里都有、且 verdict_for 与主人同答；
+    /// ②词表正本（apiAudit 七值名册）照旧钉；③调用点整行字面量照旧钉。
     #[test]
     fn verdict_table_is_the_one_the_extension_logs() {
         /// 从一颗 `'` 起读一个单引号 token，交回（token，引号之后剩下的）。
@@ -921,27 +922,47 @@ mod tests {
             let end = rest.find('\'')?;
             Some((rest[..end].to_string(), &rest[end + 1..]))
         }
+        // 主人表：`shared/apiVerdicts.ts` 的 CODE_VERDICTS 逐行（`KEY: 'value',`）。
+        let owner = include_str!("../../shared/apiVerdicts.ts");
+        let mut owner_pairs: Vec<(String, String)> = Vec::new();
+        for line in owner.lines() {
+            let t = line.trim();
+            if let Some((key, rest)) = t.split_once(": '") {
+                if let Some(v) = rest.strip_suffix("',") {
+                    owner_pairs.push((key.to_string(), v.to_string()));
+                }
+            }
+        }
+        assert!(
+            owner_pairs.len() >= 11,
+            "⛔ 从主人表抽到 11 行（现抽 {} 行）＝表形状变了，本条⛔ 等于没跑",
+            owner_pairs.len()
+        );
+        // fail 现场每颗码：主人表里有、且这张表与主人同答。
         let registry = include_str!("../../extension/src/toolRegistry.ts");
-        let mut pairs: Vec<(String, String)> = Vec::new();
+        let mut fail_codes: Vec<String> = Vec::new();
         let mut at = 0usize;
         loop {
             let Some(p) = registry[at..].find("fail('") else { break };
             let code_at = at + p + 5; // 指向那颗开引号
-            let Some((code, after)) = quoted(&registry[code_at..]) else { break };
-            let Some(v_at) = after.find('\'') else { break };
-            let Some((verdict, _)) = quoted(&after[v_at..]) else { break };
-            pairs.push((code, verdict));
+            let Some((code, _)) = quoted(&registry[code_at..]) else { break };
+            fail_codes.push(code);
             at = code_at + 6;
         }
         assert!(
-            !pairs.is_empty(),
-            "⛔ 从 toolRegistry.ts 取到任何 fail('CODE','verdict') 对＝那颗尺的形状变了，本条⛔ 等于没跑"
+            !fail_codes.is_empty(),
+            "⛔ 从 toolRegistry.ts 取到任何 fail('CODE' 现场＝那颗尺的形状变了，本条⛔ 等于没跑"
         );
-        for (code, verdict) in &pairs {
+        for code in &fail_codes {
+            let owner_v = owner_pairs
+                .iter()
+                .find(|(k, _)| k == code)
+                .map(|(_, v)| v.as_str())
+                .unwrap_or_else(|| panic!("fail 现场的 {code} ⛔ 在主人表里（新码＝同批进表＋夹具）"));
             assert_eq!(
                 verdict_for(code),
-                verdict.as_str(),
-                "扩展壳把 {code} 记成 {verdict}，桌面这张表交的却是别的——两壳账本并读⛔ 成立"
+                owner_v,
+                "{code}：桌面这张表交的与主人「{owner_v}」各说各的——两壳账本并读⛔ 成立"
             );
         }
         // 兜底档：九码表里没有专属 verdict 的四颗一律 error（与扩展壳"参数错／handler 炸"同档）
@@ -977,6 +998,35 @@ mod tests {
             !rpc.contains(r#"("denied", failure_envelope"#),
             "protocol.rs 里冒出 `(\"denied\", failure_envelope…)`＝闸②③的下落被折成一支笔（denied 专指人摇头）"
         );
+    }
+
+    const VERDICT_FIXTURES: &str = include_str!("../../shared/apiVerdictsFixtures.json");
+
+    /// #137 另一颗半的夹具臂：`shared/apiVerdictsFixtures.json` 逐案过 `verdict_for`（含未知码回落臂），
+    /// 每颗 `hintRequired` 的码 `hint_for` 必非空——hint 的家照 #119／束2 已裁的分工（桌面下限表；
+    /// 扩展每闸的具体句由 extensionHost 行为格钉，⛔ 在这里重复）。
+    #[test]
+    fn verdicts_match_shared_fixtures() {
+        let fx: serde_json::Value =
+            serde_json::from_str(VERDICT_FIXTURES).expect("夹具 JSON 解析");
+        let cases = fx["cases"].as_array().expect("cases 数组");
+        assert!(
+            cases.len() >= 12,
+            "夹具案数下限（11 正案＋1 回落臂），现读 {}",
+            cases.len()
+        );
+        for c in cases {
+            let name = c["name"].as_str().unwrap_or("(无名)");
+            let code = c["code"].as_str().expect("code 字段");
+            let want = c["verdict"].as_str().expect("verdict 字段");
+            assert_eq!(verdict_for(code), want, "{name}：verdict_for({code}) 与夹具各说各的");
+            if c["hintRequired"].as_bool().unwrap_or(false) {
+                assert!(
+                    !hint_for(code).is_empty(),
+                    "{name}：hint_for({code}) 为空＝拒单不说怎么修（#119）"
+                );
+            }
+        }
     }
 
     const GRANT_FIXTURES: &str = include_str!("../../shared/apiGrantsFixtures.json");

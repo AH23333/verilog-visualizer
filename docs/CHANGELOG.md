@@ -7,6 +7,27 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R210（#137 另半颗）：verdict 折叠收成一份主人——`shared/apiVerdicts.ts`＋成对夹具，两壳同吃；fail() 的 verdict 从此是码的纯函数（2026-10-25）
+
+> §8AC 登记的 #137 余项收口：「共享 hint/verdict 主人与成对夹具仍归 #137」。R200 束1 就地补了桌面那张表（`verdict_for`＋六调用点）之后，两壳仍各揣一份真源、靠 cargo 读 TS 源文对账（单向、脆）——本批把折叠加进 `shared/` 主人队列（apiOverlay／apiGrants／hostConfig 同款）。
+
+**一份主人（verdict 半）**
+- 新 `shared/apiVerdicts.ts`：`CODE_VERDICTS` 全表（两壳错误码并集 11 颗逐颗写死：`IO_ERROR` 仅桌面、`VALUE_REJECTED` 两壳同用）＋`verdictFor(code)` 未知码回落 `error`。verdict 词表正本仍是 `apiAudit.ts::AUDIT_VERDICTS`（七值名册）——主人只管"哪颗码折成哪格"，⛔ 重抄词表。
+- `toolRegistry.ts::fail` 签名摘掉 verdict 实参（7 调用点同批）：verdict 从调用点字面量变主人查询——#137 那颗坏就坏在"表对了一处、调用点折了另一处"，一份主人＝只有一处可错。
+- 桌面 `gates::verdict_for` 照旧（镜像；4 专档＋兜底），读回尺改读主人表（旧尺解析的 `fail('CODE','verdict')` 成对字面量已随签名退役）。
+
+**成对夹具（`shared/apiVerdictsFixtures.json`，12 案＝11 正案＋1 未知码回落臂）**
+- vitest 新档 `tests/unit/apiVerdicts.test.ts`（4 格）：夹具逐案过主人＋主人表全覆盖；每格 verdict 在七值名册里；扩展接线锚（`const verdict = verdictFor(code)`）＋反面哨兵（调用点再带 verdict 字面量＝#137 复发）＋fail 现场每颗码在主人表里；桌面镜像锚（`verdict_for`／`NOT_APPROVED => "denied"`／protocol.rs 整行调用点钉）。
+- cargo `verdicts_match_shared_fixtures`（+1）：同张夹具逐案过 `verdict_for`；每颗 `hintRequired` 的码 `hint_for` 必非空。
+
+**hint 半＝就地裁决（⛔ 压成一层）**
+- hint 的家照 #119／束2 已裁的分工：扩展每道闸自己的具体句（extensionHost 行为格逐 code 钉）＋桌面下限表 `gates::hint_for`——"共享 hint 主人"会把刻意分工的两层（具体句／下限）压成一层＝UX 回退。夹具的 `hintRequired` 钉的是"每码必有非空 hint"这颗全称命题（桌面侧新证人）。
+
+**证人**
+- vitest **602/602（31 档，+1：apiVerdicts 4 格）**・cargo **90/90（+1：`verdicts_match_shared_fixtures`；`verdict_table_is_the_one_the_extension_logs` 改写为主人表读回，原断言一条不少）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉）。
+
+---
+
 ## [未发布 Unreleased] — R209（#136 另半颗）：契约读者核对尺（census）常驻＋「⛔ 盲重放非幂等写」进进路文本；`sources` 零读者摘除（2026-10-25）
 
 > #136 另半颗收口（§8AV／R200 束19 登记：进路文本欠「⛔ 重放非幂等写」那半句；同批把「契约字段要么有读者、要么从说明书里摘掉」从先例升格成常驻尺）。普查改判一颗：拟摘的 `description` 核对出真读者＝⛔ 摘；真零读者的是顶层 `sources`。
