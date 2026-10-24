@@ -7,6 +7,20 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R213（§8BK 开放小口）：沙盒导出 toast 的「打开所在目录」——§4#2 的另一半入口也收口（2026-10-25）
+
+> R212 把按钮长在编译画布（CanvasApp）的告示条上，而沙盒画布（SandboxCanvas）的 SVG 导出走**同一颗** `saveExport`（落点链全量生效）却只有 2.8s 纯文本 toast＝§8BK 新登记的开放小口。本批收掉：同一颗下落，两张脸同一颗按钮。
+
+**形状（toast 升级，60+ 调用点零改动）**
+- `SandboxCanvas` 的 toast 从 `string` 升成 `{ text; sticky?; action? }`：`showToast(msg)` 签名不变（纯文本臂 2.8s 自动消失照旧）；导出成功那条 `sticky: true`＋「打开所在目录」按钮（`hostId()==='vscode'` 才长——浏览器档没有系统文件管理器＝藏钮；点击走 R212 的 `revealLastExport`（无实参＝闸），失败 flash「打开所在目录失败：」）。
+- 网表那臂（`<a download>`，没有宿主落点）⛔ 挂这颗钮——挂了＝点下去揭示的是上一次 SVG 的落点（张冠李戴）。
+
+**证人**
+- vitest **604/604（31 档，+2：exportOutcome 加 R213 源钉——接线四件（`sticky: true`／`h.revealLastExport()`／`hostId() === 'vscode'`／`if (!toast || toast.sticky) return;`）＋网表臂切片（`a.download` 在场、`revealLastExport` 反钉））**・cargo **95/95（零 Rust 改动，照链复跑）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移（契约零改动）・台架照旧停跑（零 `tests/*.cjs` 改动，77 格不涉；r12 [F4] 语义不破——textContent 含落点照旧成立，按钮是新增兄弟节点）。
+- **本批没量到的那半**＝按钮真弹文件管理器只有真机量得到——§6 第 10 条第 6 步同款适用（沙盒入口）。
+
+---
+
 ## [未发布 Unreleased] — R212（§4#2 收尾）：一键开目录——`revealLastExport` 第 22 颗 RPC；无实参＝闸（桥上⛔ 传路径），落点只在宿主手里（2026-10-25）
 
 > §4#2 的最后一颗：R166 把落点说出口、R211 给桌面人面补上原生另存框，本批把「说出来了但用户还是找不到」那半收掉——导出成功的告示条上长一颗「打开所在目录」按钮。账上那句「要先设计『只许开工程根以内』那道闸」收成更强的一颗：**桥上根本不收路径**。

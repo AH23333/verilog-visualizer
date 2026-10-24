@@ -354,7 +354,7 @@ pnpm app:vscode                             # 或 VS Code 里 F5「运行 扩展
   3. 按取消 → 屏幕说「导出已取消（没有写文件）。」（⛔ 报成失败），盘上没多文件；
   4. 同一工程里让 agent 走 MCP 面 `host.saveExportFile`（或桌面桥起后用外部 MCP client）→ **没有对话框弹出**、文件直接落工程根带回 `(n)` 让位名（R170 反尺的人面镜像）；
   5. 失败面预告：第 1 步按钮按下后无框且无告示 ⇒ 先看 `vvh_request` 是不是还带 `#[tauri::command(async)]`（回主线程＝`blocking_save_file` 把事件泵堵死，cargo/vitest 接线钉都会红，先跑它们）。
-  6. **（R212·一键开目录）** 导出成功后告示条**不自动消失**（sticky）且带「打开所在目录」按钮 → 按下 → 系统文件管理器打开并把**落点选中**（扩展壳＝workbench `revealFileInOS`；桌面＝`explorer /select,<落点>`）。失败面：按钮按下没反应且无报错 ⇒ 桌面侧先查 explorer spawn（cargo `reveal_records_only_the_human_face_and_never_waits` 臂）；VS Code 侧某些平台 ⛭ 支持 `revealFileInOS`（`toolsFs.ts` 的 `fs.revealInOS` 同底层，异常会 flash「打开所在目录失败：」）。浏览器档（dev）不长这颗钮＝预期。
+  6. **（R212·一键开目录）** 导出成功后告示条**不自动消失**（sticky）且带「打开所在目录」按钮 → 按下 → 系统文件管理器打开并把**落点选中**（扩展壳＝workbench `revealFileInOS`；桌面＝`explorer /select,<落点>`）。失败面：按钮按下没反应且无报错 ⇒ 桌面侧先查 explorer spawn（cargo `reveal_records_only_the_human_face_and_never_waits` 臂）；VS Code 侧某些平台 ⛭ 支持 `revealFileInOS`（`toolsFs.ts` 的 `fs.revealInOS` 同底层，异常会 flash「打开所在目录失败：」）。浏览器档（dev）不长这颗钮＝预期。**（R213）沙盒画布同款**：SandboxCanvas 里 SVG 导出成功的 toast 也是 sticky＋同款按钮（网表导出走浏览器下载、无此钮＝预期）。
 
 ## 7. Git / 工作树状态（2026-10-21 刷新——旧"全部未提交"段作废）
 
@@ -1957,7 +1957,19 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 
 **本批没量到的那半**：explorer 真弹窗与 workbench 真定位只有真机量得到——§6 第 10 条加第 6 步（§8AQ 七格・§8AR 六格・第 10 条六步真机照旧归他）。
 
-**队列现读**：§4#2 **全收口** ⇒ 并列队列空。剩真机点验（§6 第 10 条等，归有真机的人）；新登记开放小口：SandboxCanvas 沙盒导出告示条加「打开所在目录」按钮（低价值，随下次沙盒 UX 批顺手）。
+**队列现读**：§4#2 **全收口** ⇒ 并列队列空。剩真机点验（§6 第 10 条等，归有真机的人）；新登记开放小口：SandboxCanvas 沙盒导出告示条加「打开所在目录」按钮（低价值，随下次沙盒 UX 批顺手）——**✅ R213 已收**（§8BL，用户令「继续」即裁）。
 
 **证人**：vitest **602/602（31 档，⑬ 加 R212 钉：①-b 颗数 21→22、rsReveal 切片（NOT_FOUND/`.spawn()` 在场、`⛔ .wait(`）、rsUi 记录点、rsSave agent 面反钉、explorer_select_arg 主人、dispatch 臂路由、扩展壳记录点/`revealFileInOS`/case；contractReturns 排除名单加 `host.revealLastExport`；contractSchemas 散文颗数尺顺手抓五处 58→59 同批改）**・cargo **95/95（+2：`explorer_select_arg` 两形／reveal 链五钉；`gates::defaults_roster` 58→59 同账）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移（`docs/API_REFERENCE.md` 再生成落盘随批提交；「在册 21 颗」那句自动变 22）・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉）。
+
+## 8BL. R213（§8BK 开放小口）：沙盒导出 toast 的「打开所在目录」——§4#2 的另一半入口也收口（2026-10-25）
+
+**收口**：§8BK 登记的开放小口（用户令「继续」即裁）。SandboxCanvas 的 SVG 导出走**同一颗** `saveExport`（R166/R212 的落点链全量生效），但 toast 只有 2.8s 纯文本——编译画布有按钮、沙盒没有＝同一颗下落两个入口两张脸。
+
+**形状**：toast 从 `string` 升 `{ text; sticky?; action? }`——`showToast(msg)` 签名不变（60+ 调用点零改动），纯文本臂 2.8s 自动消失照旧；导出成功那条 sticky＋「打开所在目录」（`hostId()==='vscode'` 门：浏览器档藏钮；点击走 R212 的 `revealLastExport`，失败 flash「打开所在目录失败：」）。**网表臂 ⛔ 挂**：`<a download>` 没有宿主落点，挂了＝揭示上一次 SVG 的落点（张冠李戴）——exportOutcome 源钉反钉这颗。
+
+**本批没量到的那半**：按钮真弹窗只有真机量得到——§6 第 10 条第 6 步加沙盒半句（同款步骤）。
+
+**队列现读**：开放小口清零 ⇒ 并列队列空，剩真机点验（§6 第 10 条・§8AQ 七格・§8AR 六格，归有真机的人）。
+
+**证人**：vitest **604/604（31 档，+2：exportOutcome R213 源钉——接线四件（`sticky: true`／`h.revealLastExport()`／`hostId() === 'vscode'`／`if (!toast || toast.sticky) return;`）＋网表臂切片（`a.download` 在场、`revealLastExport` 反钉））**・cargo **95/95（零 Rust 改动照链复跑）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移（契约零改动）・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉；r12 [F4] 语义不破——textContent 含落点照旧成立）。
 

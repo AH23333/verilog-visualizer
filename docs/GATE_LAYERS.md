@@ -1079,3 +1079,10 @@ VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<
 - **口径③：tsc 与 esbuild 的差**：`RPC_SCHEMAS.revealLastExport.schema.description` 不在 `ToolSchema` 接口上——vitest 绿（esbuild 不查型）而 `pnpm build`/`ext:check` 红。摘掉（真描述 `registerRpcTools` 从契约读），同批摘 i18n 译键（孤儿键那格）。教训入账：**RPC_SCHEMAS 的 schema 只收 `type/properties/required`**，散文进契约 `description`。
 - **仪器账**：vitest 602（31 档：⑬ 加钉、零新档）。cargo 95（+2）。⛔ 加新尺（run-all/CMDS）、零 `tests/*.cjs` 改动（台架 77 格不涉）。
 - **读数**：收口链那几颗数记在 **CHANGELOG R212** 那节（本档⛔ 复述一遍会过期的数）。
+
+### ⑤-补51 R213（§8BK 开放小口）：沙盒导出 toast 的「打开所在目录」——exportOutcome 加源钉（2026-10-25）
+
+- **形状**：`SandboxCanvas` 的 toast 从 `string` 升 `{ text; sticky?; action? }`（`showToast` 签名不变，60+ 调用点零改动）；导出成功那条 sticky＋「打开所在目录」（`hostId()==='vscode'` 门），点击走 R212 的 `revealLastExport`。
+- **口径**：exportOutcome 新 describe 两格——接线四件（`sticky: true`／`h.revealLastExport()`／`hostId() === 'vscode'`／`if (!toast || toast.sticky) return;`，后一颗＝sticky 门丢了按钮跟着 2.8s 消失）＋网表臂切片（`a.download` 在场、`revealLastExport` 反钉——`<a download>` 没有宿主落点，挂了＝揭示上一次 SVG 的落点）。
+- **仪器账**：vitest 604（31 档，+2 格、零新档）。cargo 95（零改动照链复跑）。⛔ 加新尺（run-all/CMDS）、零 `tests/*.cjs` 改动（台架 77 格不涉）。
+- **读数**：收口链那几颗数记在 **CHANGELOG R213** 那节（本档⛔ 复述一遍会过期的数）。

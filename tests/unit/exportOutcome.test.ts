@@ -5,6 +5,8 @@
 // 判据打在**下落 → 那句话**这条映射上（假 webview 桥说话，⛔ 调内部 API）。
 // @vitest-environment node
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 type Handler = (ev: any) => void;
 
@@ -73,5 +75,24 @@ describe('saveExport：宿主交回的形状折成"哪一种下落"', () => {
     expect(await exportVerilogCode('', 'top')).toEqual({ notSaved: 'noCircuit' });
     expect(await exportSVG(null, 'top')).toEqual({ notSaved: 'noCircuit' });
     expect(sent, '没电路那一族不许发宿主消息（发了＝写面被空内容调过）').toEqual([]);
+  });
+});
+
+// R213（§8BK 开放小口收口）：沙盒导出成功的 toast 也长「打开所在目录」（CanvasApp 告示条同款）。
+// 坏形状有三：①按钮丢了＝沙盒导出完还是得自己翻目录（§4#2 的另一半入口复发）；
+// ②toast 2.8s 自动消失＝按钮来不及点；③网表那臂（<a download>，没有宿主落点）也挂＝
+// 点下去揭示的是上一次 SVG 的落点。源钉打在接线三件＋网表臂反钉上（按钮本体归 r12 [F4]＋§6 真机）。
+describe('R213：沙盒导出 toast 的「打开所在目录」接线', () => {
+  const src = readFileSync(resolve(__dirname, '../../src/components/SandboxCanvas.tsx'), 'utf8');
+  it('导出成功那条 sticky＋按钮＋hostId 门都在（浏览器档没有系统文件管理器＝藏钮）', () => {
+    expect(src).toContain('sticky: true');
+    expect(src).toContain('h.revealLastExport()');
+    expect(src, 'hostId 门丢了＝浏览器档也长出一颗按了必败的钮').toContain("hostId() === 'vscode'");
+    expect(src, 'sticky 门丢了＝2.8s 后按钮跟着 toast 一起消失，来不及点').toContain('if (!toast || toast.sticky) return;');
+  });
+  it('网表那臂走 <a download>（没有宿主落点）⛔ 挂这颗钮', () => {
+    const net = src.slice(src.indexOf('const handleExportNetlist'), src.indexOf('const handleExportNetlist') + 900);
+    expect(net, '网表臂函数体抽取失配（形状变了要同步改本闸）').toContain('a.download');
+    expect(net, '网表臂挂了 reveal＝揭示的是上一次 SVG 的落点（张冠李戴）').not.toContain('revealLastExport');
   });
 });

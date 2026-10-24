@@ -23,6 +23,7 @@ import SandboxFileBindingDialog from './SandboxFileBindingDialog';
 import { type RenameTarget, type CreateTarget } from './SandboxFileTree';
 import { settingsStore, type SandboxSettings } from '../store/settingsStore';
 import { exportSvg, exportSvgString } from '../utils/sandboxExport';
+import { getHost, hostId } from '../lib/host/host';
 import { generateVerilog } from '../utils/sandboxVerilog';
 import { partSearchRegistry, collectPartHits } from '../lib/partSearch';
 import ContextMenu, { type ContextMenuItem } from './ContextMenu';
@@ -197,7 +198,9 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   const [gateError, setGateError] = useState<string | null>(null);
   const [deleteGateId, setDeleteGateId] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; title: string; items: ContextMenuItem[] } | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  // R213·§4#2 收尾补口：toast 从纯文本升成可带一颗按钮（「打开所在目录」只长在导出成功那条上）。
+  // sticky＝不走 2.8s 自动消失（用户来得及点）；其余 60+ 处 showToast 调用点零改动（纯文本臂照旧自动消失）。
+  const [toast, setToast] = useState<{ text: string; sticky?: boolean; action?: { label: string; run: () => void } } | null>(null);
   const [drc, setDrc] = useState<DrcIssue[]>([]);
   const [settings, setSettings] = useState<SandboxSettings>(() => settingsStore.getSandboxSettings());
   const [innerCell, setInnerCell] = useState<any>(null);
@@ -280,7 +283,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     }
     setGates([...parts, ...legacy]);
   }, []);
-  const showToast = useCallback((msg: string) => setToast(msg), []);
+  const showToast = useCallback((msg: string) => setToast({ text: msg }), []);
   /**
    * M4 用部件即自动写配置：把「绑定名（celltype）→ 部件文件」记进**当前电路**的显式绑定。
    * 放置自定义部件成功后调用——本次解析结果当场显式化，日后同名部件漂移也不会换实现
@@ -577,7 +580,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   }, [showToast]);
 
   useEffect(() => {
-    if (!toast) return;
+    if (!toast || toast.sticky) return;
     const t = setTimeout(() => setToast(null), 2800);
     return () => clearTimeout(t);
   }, [toast]);
@@ -2491,7 +2494,23 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     // ⛔ `.catch` 当出口：saveExport 现在把宿主失败折成 notSaved:'failed' 交回来（抛＝漏一种下落），
     // 而上一版三种下落共用一句「导出失败」——用户按了取消也被告知失败。
     void exportSvg(paperRef.current, `${name}.svg`).then((r) => {
-      if ('savedAs' in r) showToast(t('SVG 已导出：{path}', { path: r.savedAs }));
+      if ('savedAs' in r) {
+        // R213·§4#2 收尾补口：导出成功的 toast 加「打开所在目录」（CanvasApp 告示条同款，§8BK 开放小口收口）。
+        // sticky＝用户来得及点；桥上⛔ 传路径（revealLastExport 无实参），落点只在宿主手里；
+        // 浏览器档没有系统文件管理器＝不长钮。网表那臂走 <a download>（没有宿主落点）⛔ 挂这颗钮。
+        setToast({
+          text: t('SVG 已导出：{path}', { path: r.savedAs }),
+          sticky: true,
+          action: hostId() === 'vscode' ? {
+            label: t('打开所在目录'),
+            run: () => {
+              setToast(null);
+              getHost().then((h) => h.revealLastExport()).catch((e) =>
+                showToast(t('打开所在目录失败：') + String((e as Error)?.message || e).slice(0, 140)));
+            },
+          } : undefined,
+        });
+      }
       else if (r.notSaved === 'cancelled') showToast(t('导出已取消（没有写文件）。'));
       else if (r.notSaved === 'noCircuit') showToast(t('画布尚未就绪，没有可导出的图形。'));
       else showToast(t('SVG 导出失败：') + String(r.why || '').slice(0, 60));
@@ -3388,8 +3407,17 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
           <div data-sandbox-toast style={{ position: 'absolute', left: '50%', bottom: 24, transform: 'translateX(-50%)',
             background: 'var(--vscode-errorForeground, rgba(239,68,68,0.95))',
             color: 'var(--vscode-button-foreground, #fff)', padding: '7px 14px', borderRadius: 6,
-            fontSize: 'var(--fs-xs)', zIndex: 30, maxWidth: '80%', boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))' }}>
-            {toast}
+            fontSize: 'var(--fs-xs)', zIndex: 30, maxWidth: '80%', boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))',
+            display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span>{toast.text}</span>
+            {toast.action && (
+              <button onClick={toast.action.run} style={{
+                padding: '2px 10px', border: 'none', borderRadius: 6, cursor: 'pointer',
+                background: 'var(--vscode-button-background, var(--accent))',
+                color: 'var(--vscode-button-foreground, #fff)', fontWeight: 600, fontSize: 'var(--fs-xs)',
+                whiteSpace: 'nowrap',
+              }}>{toast.action.label}</button>
+            )}
           </div>
         )}
         {innerCell && (
