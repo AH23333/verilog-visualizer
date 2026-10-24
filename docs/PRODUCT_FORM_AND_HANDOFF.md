@@ -1724,10 +1724,32 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 
 **三笔在途账（接盘人登记，下一位⛔ 从零猜）**：
 1. **`tauri-plugin-dialog` 半颗**：`Cargo.toml` 在册（＋`serde_json arbitrary_precision` 旗标）而 `src-tauri/src` ⛔ 一处引用——qoder 声明了没接线（大概率是给 #142 选目录/#155 就地改设置备的料）。本段 `cargo fetch` 拉齐了 crate（构建恢复绿），**依赖在场而消费者缺席**＝下一刀接线时⛔ 再声明一次；若最终不接，撤这行要随 CHANGELOG 记一句。
-2. **台架复称⛔ 跑**：束22 加尺后未整架复称（15 颗 mutate×全量 vitest≈半小时，本段额度让位给终批）。账面仍读 R199 的 arms=56・BAD=0・judges=22——**束20/22 新增的尺（入口 initLocale 认两挂法那颗等）没进过变异自检**＝"尺会自己瞎"那一族的风险敞口开着，下一批收尾时补称。
+2. **台架复称＝用户拍板停跑**（2026-10-24 明令"不要老是跑台架浪费时间"）：两次复称尝试后停手，此后台架⛔ 列为批次收尾常项，只在**新尺落地当批**单验该尺所属的那一颗。实测已证两颗：r113 的 M1 上一轮"没咬住"是**并行复称的端口争抢假红**（单跑复现＝`[4] FAIL` 真咬住・还原核对逐字节一致）；r46 碎架实锤（摸⛔ 存在的 `src/App.tsx`，非零退出＝它根本不在量东西）。⚠ 中途强杀复称会留变异在盘上——本轮抓到 `DffPortsModal.tsx` 一颗残留（pol0→false 臂），`git checkout` 已清；**下次再跑台架，停进程后必须先 git status 验残留**。
 3. **`r46-mutate.cjs` 已碎**：复称试跑当场炸——它摸 `src/App.tsx`（那档早已拆成 app/canvas/doc 三入口）。碎架⛔ 算 BAD（它根本⛔ 在量东西），但留着＝每次复称多一颗炸档；修它＝把锚搬到现役入口，小刀一颗（归进台架债）。
 
 **#158 状态**：束20 收扩展壳半颗、束22 收桌面半颗（渲染前有界问宿主→meta→唯一读者），**结案**。剩半颗⚠：`ignored`（工程写了⛔ 认的原文）仍⛔ 出口——§8AW 欠项②原样挂着，与 #121/#148"能写⛔ 读者"同族，**别把"设置生效了"读成"用户被告知了"**。
 
 **下一刀（§8AW 末段口径照旧）**：#156（桌面 `sys.selfCheck`，可与 #152 同刀）→ #159（编译日志宿主侧留档）→ #155（第 20 颗 RPC＝就地改设置——`tauri-plugin-dialog` 那颗料可能就在这刀接上）→ 台架三笔账（本段 1–3）。真机欠项累计＝§8AQ 七格・§8AR 六格・§8AS 八格・§8AT 五格・§8AU 五格・§8AV 一格・§8AW 两格（归他）。
+
+## 8AY. R201 会话快照（#156 桌面 sys.selfCheck 刀，2026-10-24 开工——**设计定稿·施工中**，随做随更）
+
+**目标**（§8AS/8AW 口径）：桌面桥 D0/D1/D3 都在、独缺 **D2 `sys.selfCheck`**——agent 进门第一枪"这套 API 现在能不能用、哪道闸在拦"在桌面上问不出。#152（真管上问过 sys.listTools）同刀捎带。
+
+**设计定稿**（gates.rs 出口全盘点后）：
+- 桌面注册表加第 **10** 颗 `sys.selfCheck`（读面 5＋写面 5），required 空（probe 可选参数）。
+- 三段全用现成主人：`drift`＝DESKTOP_TOOLS 的 id 逐颗 `surface_open(contract,id,"mcp")` 假＝registeredOffContract（桌面注册表说谎）＋**桌面专属的第二向**：契约 mcp 面在档颗数 vs 桌面在册颗数（`contractMcpOffDesktop`＝差值颗数，**正常状态⛔ 进 verdict**——桌面天然是子集，报数不报警）；`override`＝`gates::effective(root)`＋`summary`；`grants`＝`gates::grants_effective`＋`grants_summary`；`audit`＝直读 `.vv/audit/trace-<today>.jsonl` 全档 byVerdict＋denials 尾 5（verdict⛔{auto,approved}，⛔ 混 `audit.roll` 记账行——R184 口径同扩展壳）。
+- `findings`/`verdict` 组装照扩展壳那段的判法搬（真故障才 attention：注册表说谎/overlay 被拒/grants 告警/账不存在；缓冲中/子集差＝状态不响）。
+- `probe` 参数：给了就复用 `gates::probe`（与 sys.describeTool 同一把尺，⛔ 第二遍判序）。
+- 回包顶层带 `shell:"desktop"`＋`apiVersion`（契约内嵌现读）——两壳回包形状**故意不同**（扩展壳有 registeredTools/registry 词表，桌面⛔ registry），契约 `sys.selfCheck` 那颗的 returns 描述⛔ 改（两壳共用的账面），桌面这颗的形状由 `DESKTOP_TOOLS` 自己的 description 说死。
+- 证人：cargo 臂（temp 工程三态：无 .vv＝attention＋账不存在；写几行假账＝byVerdict 数对；overlay 塞非法档＝rejects 进 findings）＋**真管活验**（r195 档同款假 agent 连管打 sys.selfCheck 拿 ready——#152 一并了结：真管上问过 listTools/selfCheck 两枪）。
+- 台架：按用户拍板⛔ 整架复称；新尺落地当批只单验所属那一颗。
+
+**落点清单**：
+1. ☐ mcpserver.rs：注册表第 10 颗＋`self_check(root,args)` 实现＋handle_line 分发臂。
+2. ☐ cargo：三态臂＋假账计数臂。
+3. ☐ r195 活验档扩臂（真管打 sys.selfCheck 一枪＝#152 结案证据）。
+4. ☐ 验证：cargo 全跑・vitest 全量（第六把尺吃颗数≥8 自动过，⛔ 动契约/名册/SPA ⇒ 免终批——mcpserver.rs 是 Rust，SPA bundle 未动）。
+5. ☐ 落账（#156/#152 翻牌）＋两束提交。
+
+**基线**：HEAD ea0378b・vitest 581/581・cargo 79/79・终批 77 格三零（R200 接盘轮实证）。
 
