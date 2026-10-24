@@ -3270,6 +3270,20 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect(mv.requiresApproval).toBe(false);
   });
 
+  it('R208·#121：sys.listTools 行带折后旋钮——工程档写的 timeoutMs/maxConcurrent 经 fold 上行（桥那侧超时/并发帽吃这颗）；没写的行零噪音', async () => {
+    await boot({ folders: ['D:/k9'], seed: {
+      'D:/k9/.vv/api.json': JSON.stringify({ tools: { 'fs.move': { timeoutMs: 1234, maxConcurrent: 2 } } }),
+    } });
+    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const out = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.listTools', {}) as any;
+    const mv = out.tools.find((t: any) => t.id === 'fs.move');
+    expect(mv.timeoutMs, '折后 timeoutMs 没上行＝桥的超时分档断了契约源').toBe(1234);
+    expect(mv.maxConcurrent, '折后 maxConcurrent 没上行＝并发帽断了契约源').toBe(2);
+    const st = out.tools.find((t: any) => t.id === 'sys.getStatus');
+    expect(st.timeoutMs).toBeUndefined();          // 默认账零实例（gates 那颗哨兵的同向正件）：行上零噪音
+    expect(st.maxConcurrent).toBeUndefined();
+  });
+
   it('批次二·sys.getStatus + sys.readAudit：状态账 + readLogs 读侧（含未开户形状）', async () => {
     await boot({ folders: ['D:/a'], seed: { 'D:/a/.vv/project.json': '{}', 'D:/a/main.djs': '{"cells":[]}' } });
     const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');

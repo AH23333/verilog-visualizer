@@ -302,7 +302,7 @@
 
 ```jsonc
 // ② 工程收窄档：.vv/api.json（验它的是 extension/schemas/vv-api-overlay.schema.json）
-// 只许写这几颗，且只会收紧：surfaces 与默认账取交集（⛔ 扩面）、requiresApproval 只加严、timeoutMs/maxConcurrent 取 min、surfacesGlobal 只关不开
+// 只许写这几颗，且只会收紧：surfaces 与默认账取交集（⛔ 扩面）、requiresApproval 只加严、timeoutMs/maxConcurrent 取 min（R208/#121 起有消费点：MCP 桥超时分档＋每工具并发帽，经 sys.listTools 行交给 agent）、surfacesGlobal 只关不开
 {
   "kind": "api", "schemaVersion": "0.3.1",
   "surfacesGlobal": { "mcp": false },                                  // 闸①：整台端点关掉（部分写合法）
@@ -327,7 +327,7 @@
 
 - id 语法 `<domain>.<verb>`；domain 词表封闭 `{bindings, circuits, compile, fs, host, project, res, sys}`（八域＝2026-10-22 现读，53 颗 id 全落在这八颗前缀里）。⚠ 旧稿那份 `{circuit, project, bindings, compile}` 带着⛔ 存在的单数 `circuit` 且缺四域（`fs`/`res`/`sys`/`circuits`），照它写收窄的人一律吃编辑器红——已作废。增词走协议 minor 评审（防同义漂移：remove/delete/destroy）；这颗词表与三颗 schema 的 pattern 由 `tests/unit/contractSchemas.test.ts` ① 档四向对账钉住，漂了当场红。
 
-- 每工具**必答四颗**（＝`vv-api.schema.json` 的 `required` 现读）：`perm`（枚举 `read | file-write | config-write | process | net`，**与 sideEffects 同词表**——读面 `read`+`none`/`read`+`process` 等，⛔ 两套粒度并存；v0.3.1 勘误：旧稿混用 `read/write/fs-write`，纪律章自身违例，作废）、`sideEffects`（`none|file-write|config-write|process`）、`surfaces`、`ref`（锚回命令面板／dispatch 那颗 id，＝旧稿 `uiCommand` 槽的真身）。另七颗可选：`requiresApproval`、`timeoutMs`/`maxConcurrent`（工程档可调，⛔ 放宽）、`idempotent`、`since`、`description`、`returns`。
+- 每工具**必答四颗**（＝`vv-api.schema.json` 的 `required` 现读）：`perm`（枚举 `read | file-write | config-write | process | net`，**与 sideEffects 同词表**——读面 `read`+`none`/`read`+`process` 等，⛔ 两套粒度并存；v0.3.1 勘误：旧稿混用 `read/write/fs-write`，纪律章自身违例，作废）、`sideEffects`（`none|file-write|config-write|process`）、`surfaces`、`ref`（锚回命令面板／dispatch 那颗 id，＝旧稿 `uiCommand` 槽的真身）。另七颗可选：`requiresApproval`、`timeoutMs`/`maxConcurrent`（工程档可调只收紧，⛔ 放宽；R208/#121 起经 `sys.listTools` 行交给 agent——桥那侧超时分档/每工具并发帽吃它们，写小了 `sys.selfCheck` 的 `narrowed` 也照实说收窄）、`idempotent`、`since`、`description`、`returns`。
 
 - **读操作必须 `sideEffects:none` 如实**；写操作 `idempotent`（可重放标志）默认 false。
 

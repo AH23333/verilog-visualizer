@@ -1566,7 +1566,7 @@ discoverTools: every registered tool's id/title/description/parameter schema/con
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,ref?:string,since?:string,returns?:string}[], total:number, scope:string | apiVersion:string, surfacesGlobal:object, tools:array, total:number, scope:string
+apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,ref?:string,since?:string,returns?:string,timeoutMs?:number,maxConcurrent?:number}[], total:number, scope:string | apiVersion:string, surfacesGlobal:object, tools:array, total:number, scope:string
 ```
 
 ### `sys.ping` — Liveness probe

@@ -75,15 +75,45 @@ function callPipe(tool, args, timeoutMs) {
 
 let toolCache = null;
 let approvalSet = null;   // 契约 requiresApproval 的 id 集合（tools/call 分档超时的依据）
+let knobMap = null;       // 契约折后旋钮 id → { timeoutMs?, maxConcurrent? }（R208／#121：超时与并发帽的契约源）
+const running = new Map();   // 工具名 → 在跑颗数（maxConcurrent 帽的账）
+const queued = new Map();    // 工具名 → 等位者 FIFO（帽满先记账再等位，⛔ 丢枪）
 async function fetchToolMeta() {
   if (!toolCache) {
     const r = await callPipe('sys.listTools', {});
     if (!r.ok) throw new Error(`sys.listTools 被拒：${r.code} ${r.message}（traceId=${r.traceId}）`);
     const tools = r.result.tools || [];
     approvalSet = new Set(tools.filter((t) => t.requiresApproval).map((t) => t.id));
+    knobMap = new Map(tools.map((t) => [t.id, {
+      timeoutMs: typeof t.timeoutMs === 'number' && t.timeoutMs > 0 ? t.timeoutMs : undefined,
+      maxConcurrent: Number.isInteger(t.maxConcurrent) && t.maxConcurrent >= 1 ? t.maxConcurrent : undefined,
+    }]));
     toolCache = tools.filter((t) => (t.surfaces || []).includes('mcp'))
       .map((t) => ({ name: t.id, title: t.title, description: `${t.description || ''}（perm=${t.perm}；sideEffects=${t.sideEffects}${t.requiresApproval ? '；须用户批准' : ''}；回值=${t.returns || '未声明'}）`, inputSchema: t.schema }));
   }
+  return toolCache;
+}
+
+/** 每工具并发帽（R208／#121）：契约 maxConcurrent 有值才限——帽满的新枪进 FIFO 等位（⛔ 拒＝
+ *  帽是排队纪律，⛔ 是闸；闸在扩展侧 executeTool，本进程零判断）。清单拉不到＝无帽照跑。 */
+function acquireSlot(name) {
+  const cap = knobMap && knobMap.get(name) && knobMap.get(name).maxConcurrent;
+  if (!cap) return Promise.resolve();
+  const n = running.get(name) || 0;
+  if (n < cap) { running.set(name, n + 1); return Promise.resolve(); }
+  return new Promise((resolve) => {
+    const q = queued.get(name) || [];
+    q.push(resolve);
+    queued.set(name, q);
+  });
+}
+function releaseSlot(name) {
+  const cap = knobMap && knobMap.get(name) && knobMap.get(name).maxConcurrent;
+  if (!cap) return;
+  const q = queued.get(name);
+  if (q && q.length) { q.shift()(); return; }   // 队头接棒占住那颗名额，颗数不变
+  running.set(name, Math.max(0, (running.get(name) || 1) - 1));
+}
   return toolCache;
 }
 
@@ -115,13 +145,18 @@ process.stdin.on('data', async (chunk) => {
         reply(id, { tools: await fetchToolMeta() });
       } else if (method === 'tools/call') {
         const name = String(params && params.name);
-        let ms = 30000;
-        try { await fetchToolMeta(); if (approvalSet && approvalSet.has(name)) ms = 600000; }
-        catch { /* 清单拉不到＝退回默认超时，⛔ 因元数据失败挡死正调用 */ }
-        const r = await callPipe(name, (params && params.arguments) || {}, ms);
-        reply(id, r.ok
-          ? { content: [{ type: 'text', text: JSON.stringify(r.result, null, 2) }] }
-          : { content: [{ type: 'text', text: `[${r.code}] ${r.message}（traceId=${r.traceId || '-'}）` }], isError: true });
+        try { await fetchToolMeta(); } catch { /* 清单拉不到＝退回默认超时/无帽，⛔ 因元数据失败挡死正调用 */ }
+        // R208／#121：超时三档优先级＝契约 timeoutMs（工程折后的）＞审批 10 分钟窗口＞默认 30s。
+        // 手抄字面量只剩回落位（此前是唯一来源＝#118 第三实例）；正本＝生效契约那两颗旋钮。
+        const knob = (knobMap && knobMap.get(name)) || {};
+        const ms = knob.timeoutMs || (approvalSet && approvalSet.has(name) ? 600000 : 30000);
+        await acquireSlot(name);
+        try {
+          const r = await callPipe(name, (params && params.arguments) || {}, ms);
+          reply(id, r.ok
+            ? { content: [{ type: 'text', text: JSON.stringify(r.result, null, 2) }] }
+            : { content: [{ type: 'text', text: `[${r.code}] ${r.message}（traceId=${r.traceId || '-'}）` }], isError: true });
+        } finally { releaseSlot(name); }   // 帽的账恒清：回包/超时/炸都走这里，⛔ 漏放＝名额漏死
       } else if (id !== undefined) {
         replyErr(id, -32601, `方法不支持：${method}`);
       }

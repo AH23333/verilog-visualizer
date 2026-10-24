@@ -1026,3 +1026,14 @@ VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<
 
 
 
+### ⑤-补46 R208（#121）：契约旋钮 `timeoutMs`/`maxConcurrent` 落地真消费点——桥超时分档＋每工具并发帽，`narrowed` 口径同批翻正（2026-10-25）
+
+- **形状**：两颗旋钮折进生效契约后**全仓零消费点**（说明书却教用户写它＝#136 先例「写了而没人管」的第三种脸），而 `mcp-server.cjs:118-119` 手抄 30000/600000＝#118 第三实例（名册外第二份真源）。#136 原则收口：**契约字段要么有读者、要么从说明书里摘掉**。
+- **口径①：给真读者＝MCP 桥等待线，⛔ 弱暴露。** 超时三档＝契约折后 `timeoutMs` ＞审批 10 分钟窗（HITL 等人手）＞默认 30s；每工具 `maxConcurrent` 帽（FIFO 等位 ⛔ 拒——帽是排队纪律，闸仍在扩展侧 `executeTool`，桥零判断纪律不破）。⛔ 只做 `describeTool` 暴露（agent 得自己记＝弱读者）；⛔ 声明 defaults 实例（`gates.rs:770` 哨兵原样守住，产品判断留给工程 overlay）。
+- **口径②：`narrowed` 名册与消费点同批动。** `effectiveShape`（TS＋Rust 镜像）加两旋钮＝改旋钮现在改的是真实等待与排队⇒算收窄；夹具 case 7/8 翻 `true`（`_narrowedNote` 留的哨兵格兑现）；`canon_contract`（configHash）照旧不含旋钮——「哪一份契约」与「动过闸读到的字段吗」两颗问各归各位（gates.rs 头注已分家）。
+- **口径③：行只在有值时带键。** defaults 零实例＝行上零噪音（agent 分得清哪颗是真话）；工程写了才冒键，两壳 rows 同形（桌面 json! 条件插入），契约 returns 分支1 加 `timeoutMs?:number,maxConcurrent?:number`（分支2 粗形不动）；api:doc 首跑红＝再生成落盘（一行 diff）后复跑绿。
+- **仪器账**：vitest 595（extensionHost 238：seed overlay→listTools 行带折后值＋没写的行零噪音；mcpBridge +1：桥接线锚——记账源＝`knobMap = new Map(tools.map(`、消费点＝`knob.timeoutMs || (approvalSet`、帽外圈＝`acquireSlot`/`finally { releaseSlot`）・cargo 89（`the_catalog_reports_the_effective_knobs`：默认零噪音＋折后上行）・夹具 22 案零增（case 7/8 改口）。⛔ 加新尺（run-all/CMDS）、零 `tests/*.cjs` 改动（台架 77 格不涉）。
+- **读数**：收口链那几颗数记在 **CHANGELOG R208** 那节（本档⛔ 复述一遍会过期的数）。
+
+
+

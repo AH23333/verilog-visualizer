@@ -1,7 +1,7 @@
 {
   "_说明": "R200／#116：工程收窄档 `.vv/api.json` 的折叠成对判据（法同 hostConfigFixtures.json）。TS 侧 `shared/apiOverlay.ts::foldApiOverlay` 由 vitest `apiOverlay.test.ts` 吃；Rust 侧 `src-tauri/src/gates.rs::fold_api_overlay` 由 cargo `api_overlay_matches_shared_fixtures` 吃**同一张表**。⇒ 改一边不改另一边＝各红一头。",
   "_defaultsNote": "两颗壳折的都是**同一份默认账**：TS 用 `extension/api/vv-api.defaults.json`（56 颗，apiVersion 0.1.0，surfacesGlobal 现读 {ui:true,rpc:true,mcp:true,cli:false}，requiresApproval:true 的三颗＝host.importLegacyData／fs.delete／fs.writeTextFile，timeoutMs/maxConcurrent 现读⛔ 实例）；桌面把那颗文件 include 进来（⛔ 第二份账——`DESKTOP_TOOLS.required` 那一族重复是真缺陷 #123）。",
-  "_narrowedNote": "`narrowed` 只数**会被闸读到的字段**（端点集／总开关／审批档）。`timeoutMs`／`maxConcurrent` 今天⛔ 消费点（#121），所以折进去也⛔ 算收窄；#121 落地那批要把它们加进 `effectiveShape` 并**同批翻转**下面 case 7／8 的期望（那两格就是留给那一刻的哨兵）。",
+  "_narrowedNote": "`narrowed` 只数**会被闸读到的字段**（端点集／总开关／审批档／两颗旋钮）。R208（#121）起 `timeoutMs`／`maxConcurrent` 有消费点了（`sys.listTools` 行暴露折后值→`mcp/mcp-server.cjs` 超时分档＋每工具并发帽吃它们）⇒ 折进去就算收窄；下面 case 7／8 就是那批同批翻正的哨兵。",
   "cases": [
     {
       "name": "档⛔ 在场（缺席＝静默常态：生效账＝默认账）",
@@ -34,14 +34,14 @@
       "expect": { "present": true, "narrowed": true, "rejectCount": 0, "surfacesOf": { "host.copyToSandbox": "rpc" } }
     },
     {
-      "name": "timeoutMs 写小＝折进生效账，但今天⛔ 消费点⇒⛔ 算收窄（#121 落地那批必同批翻成 true）",
+      "name": "timeoutMs 写小＝折进生效账且算收窄（R208／#121：桥的超时分档现在吃这颗）",
       "overlayText": "{\"tools\":{\"host.copyToSandbox\":{\"timeoutMs\":5000}}}",
-      "expect": { "present": true, "narrowed": false, "rejectCount": 0, "timeoutOf": { "host.copyToSandbox": 5000 } }
+      "expect": { "present": true, "narrowed": true, "rejectCount": 0, "timeoutOf": { "host.copyToSandbox": 5000 } }
     },
     {
-      "name": "maxConcurrent＝1 同上（两颗旋钮都⛔ 有读者；这颗格是那一刻的哨兵）",
+      "name": "maxConcurrent＝1 同上（R208／#121：每工具并发帽现在吃这颗）",
       "overlayText": "{\"tools\":{\"host.copyToSandbox\":{\"maxConcurrent\":1}}}",
-      "expect": { "present": true, "narrowed": false, "rejectCount": 0, "maxConcurrentOf": { "host.copyToSandbox": 1 } }
+      "expect": { "present": true, "narrowed": true, "rejectCount": 0, "maxConcurrentOf": { "host.copyToSandbox": 1 } }
     },
     {
       "name": "审批只许加严：给一颗本来⛔ 用点头的写上 true⇒narrowed=true",

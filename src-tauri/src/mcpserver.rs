@@ -403,13 +403,20 @@ fn tools_list_json(contract: &Value) -> Value {
         .iter()
         .map(|t| {
             let ct = contract.get("tools").and_then(|x| x.get(t.id));
-            json!({
+            let mut row = json!({
                 "id": t.id, "title": t.title, "description": t.description,
                 "schema": (t.schema)(),
                 "surfaces": ct.and_then(|c| c.get("surfaces")).cloned().unwrap_or_else(|| json!([])),
                 "perm": t.perm, "sideEffects": t.side_effects, "requiresApproval": t.requires_approval,
                 "returns": t.returns,
-            })
+            });
+            // R208（#121）：折后旋钮只在契约里**有值时**入行（默认账零实例＝行上零噪音；镜像扩展壳 rows 那两键）。
+            for key in ["timeoutMs", "maxConcurrent"] {
+                if let Some(v) = ct.and_then(|c| c.get(key)).cloned() {
+                    row[key] = v;
+                }
+            }
+            row
         })
         .collect();
     // R198（#113）：这颗名字在两壳回答两个问题（扩展壳＝契约全册 53 颗，这里＝本壳桥在册那几颗）。
@@ -1143,6 +1150,30 @@ mod tests {
             &root, r#"{"id":3,"tool":"fs.writeTextFile","args":{"path":"a.v","content":"x"}}"#, &mut fake(true),
         )).unwrap();
         assert_eq!(shot["code"], json!("SURFACE_DENIED"), "目录说关了而闸⛔ 这么判＝两颗源各说各话");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// R208（#121）：目录行带**折后旋钮**——工程档写的 `timeoutMs`/`maxConcurrent` 经 fold 出现在行上，
+    /// 没写的行零噪音（默认账零实例＝`defaults_roster` 那颗哨兵的同向正件）。
+    /// 与扩展壳 `sys.listTools` rows 那两键同形（镜像证人：extensionHost「行带折后旋钮」那颗）。
+    #[test]
+    fn the_catalog_reports_the_effective_knobs() {
+        let root = std::env::temp_dir().join(format!("vv-knob-{}", audit::trace_id()));
+        std::fs::create_dir_all(root.join(".vv")).unwrap();
+        let ask = || -> Value {
+            let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"sys.listTools"}"#, &mut fake(true)))
+                .expect("目录那一枪的回包不是合法 json");
+            assert_eq!(out["ok"], json!(true), "sys.listTools 自己就⛔ 通: {}", out);
+            out["result"]["tools"].as_array().unwrap().iter().find(|t| t["id"] == json!("fs.writeTextFile")).cloned().unwrap()
+        };
+        let bare = ask();
+        assert!(bare.get("timeoutMs").is_none() && bare.get("maxConcurrent").is_none(),
+            "默认账零实例＝行上零噪音（工程没写旋钮也冒键＝agent 分不清哪颗是真话）");
+        std::fs::write(root.join(".vv").join("api.json"),
+            r#"{"tools":{"fs.writeTextFile":{"timeoutMs":2345,"maxConcurrent":2}}}"#).unwrap();
+        let kn = ask();
+        assert_eq!(kn["timeoutMs"], json!(2345), "折后 timeoutMs 没上行＝桥那侧超时分档断了源");
+        assert_eq!(kn["maxConcurrent"], json!(2), "折后 maxConcurrent 没上行＝并发帽断了源");
         let _ = std::fs::remove_dir_all(&root);
     }
 

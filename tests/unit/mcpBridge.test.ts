@@ -82,6 +82,16 @@ describe('MCP 桥·镜像件（正本一颗，extension/mcp 是构建产物）',
     expect(read('extension/src/agentRuntime.ts')).toContain(`path.join(opts.extensionPath, 'mcp', 'mcp-server.cjs')`);
     expect(read('src-tauri/src/agent.rs')).toMatch(/join\("mcp"\)\.join\("mcp-server\.cjs"\)/);
   });
+  // R208／#121：桥脚本吃契约旋钮。桥本体在真宿主进程里跑（vitest 打不进 stdio 往返），所以这里钉**接线**：
+  // 记账源＝sys.listTools 的行（⛔ 第二份工具表）、消费点＝tools/call 的超时与并发帽、手抄字面量只剩回落位。
+  it('R208／#121：超时/并发帽的源＝契约旋钮（fetchToolMeta 记账、tools/call 消费、字面量只剩回落）', () => {
+    const src = read('mcp/mcp-server.cjs');
+    expect(src).toContain('knobMap = new Map(tools.map((t) => [t.id, {');
+    expect(src).toMatch(/knob\.timeoutMs \|\| \(approvalSet/);
+    expect(src).toMatch(/await acquireSlot\(name\);\s*try \{\s*const r = await callPipe/);
+    expect(src).toMatch(/finally \{ releaseSlot\(name\); \}/);
+    expect(src).toContain('maxConcurrent');
+  });
 });
 
 describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', () => {

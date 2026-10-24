@@ -16,7 +16,7 @@
  *  ③ **紧告警宽运行**：⛔ 认识的字段/工具 id ⇒ 逐颗点名进 `rejects`，但那一条调用照常走
  *     （姿态照 `apiGrants.ts` 头注那句；静默忽略＝"我以为裁过了"与"其实⛔ 裁过"两张脸同一颗数）。
  *
- * ⚠ `narrowed` 的口径（#122）：比的是**生效字段**（端点集／总开关／审批档），⛔ 是"对象身份变了"。
+ * ⚠ `narrowed` 的口径（#122）：比的是**生效字段**（端点集／总开关／审批档／两颗旋钮——#121 落地后旋钮有读者），⛔ 是"对象身份变了"。
  *   旧写法 `merged !== DEFAULTS` 对任何一份**被接受**的档都恒真——于是 `{"apiVersion":"1.0.0"}`
  *   这种什么都没改的档也让 `sys.selfCheck` 报"已收窄"，而 `present` 已经说了"文件在场"。
  */
@@ -78,11 +78,13 @@ export const INTRINSIC_KEYS = ['perm', 'ref', 'sideEffects', 'returns'];
  */
 export const SURFACE_NAMES = ['ui', 'rpc', 'mcp', 'cli', 'doc'];
 
-/** 只比较**会被闸读到的**字段——`description`/`since` 之类改了⛔ 改变任何判定，因此⛔ 算收窄。 */
+/** 只比较**会被闸读到的**字段——`description`/`since` 之类改了⛔ 改变任何判定，因此⛔ 算收窄。
+ *  R208（#121）起两颗旋钮进名册：`mcp/mcp-server.cjs` 的超时分档与每工具并发帽现在吃它们
+ *  （此前折进去没人管＝⛔ 算收窄；消费点落地＝改旋钮改的是真实等待与排队，进名册）。 */
 function effectiveShape(c: VVApiContract): string {
   const tools = Object.keys(c.tools).sort().map((k) => {
     const t = c.tools[k];
-    return `${k}|${[...t.surfaces].sort().join('+')}|${t.requiresApproval === true ? 'A' : '-'}`;
+    return `${k}|${[...t.surfaces].sort().join('+')}|${t.requiresApproval === true ? 'A' : '-'}|${t.timeoutMs ?? ''}|${t.maxConcurrent ?? ''}`;
   }).join(',');
   const sg = SURFACE_NAMES.map((s) => `${s}=${c.surfacesGlobal?.[s] === false ? 'off' : 'on'}`).join(',');
   return `${sg}::{${tools}}`;

@@ -1886,5 +1886,20 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 
 **队列现读**：#148 收口 ⇒ 并列队列还开 #121 → #136 → #137 半颗 → §4#2 下半（§8AW 末段口径照旧）。
 
-**证人**：vitest **593/593（29 档，+1：extensionHost 237）**・cargo **88/88**（零 Rust 改动）・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉）。
+**证人**：vitest **593/593（29 档，+1：extensionHost 237）**・cargo **88/88**（零 Rust 改动）・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移・台架照旧停跑（零 `tests/*.cjs`
+
+## 8BG. R208（#121）：契约旋钮 `timeoutMs`/`maxConcurrent` 落地真消费点——MCP 桥超时分档＋每工具并发帽，`sys.listTools` 行交折后值，`narrowed` 口径同批翻正（2026-10-25）
+
+> **#121 收口**（登记：两颗旋钮折进生效契约后全仓零消费点，CONFIG_PROTOCOL 却教用户写它；`mcp/mcp-server.cjs:118-119` 手抄 30000/600000＝#118 第三实例）。GATE_LAYERS 记账＝⑤-补46。#136 先例原则收口：**契约字段要么有读者、要么从说明书里摘掉，⛔ 留「写了而没人管」第三种**。
+
+**裁决（给真读者＝MCP 桥等待线）**：超时三档优先级＝契约折后 `timeoutMs` ＞审批 10 分钟窗口（HITL 等人手）＞默认 30s；每工具 `maxConcurrent` 并发帽（帽满进 FIFO 等位 ⛔ 拒——帽是排队纪律，闸仍在扩展侧 `executeTool`）。⛔ 只做 `describeTool` 暴露（弱读者）；⛔ 声明 defaults 实例（`gates.rs` 哨兵 :770-774 原样守住，产品判断留给工程 overlay）。`mcp-server.cjs` 手抄字面量只剩回落位＝#118 第三实例消，正本＝生效契约。
+
+**两壳暴露同形（行只在有值时带键）**：`sys.listTools` rows 加 `timeoutMs`/`maxConcurrent`（扩展 `toolsDomain.ts`＋桌面 `mcpserver.rs::tools_list_json` 条件插入）；契约 returns 分支1 row 形状加 `timeoutMs?:number,maxConcurrent?:number`（分支2 粗形不动）；api:doc 首跑红＝再生成落盘（一行 diff）后复跑绿。
+
+**`narrowed` 口径同批翻正**：`effectiveShape`（TS＋Rust 镜像）名册加两旋钮——改旋钮现在改的是真实等待与排队⇒算收窄；夹具 case 7/8 `narrowed` false→true（哨兵格兑现）；`canon_contract`（configHash）照旧不含旋钮——「哪一份契约」与「动过闸读到的字段吗」两颗问各归各位。
+
+**队列现读**：#121 收口 ⇒ 并列队列还开 #136 → #137 半颗 → §4#2 下半（§8AW 末段口径照旧）。
+
+**证人**：vitest **595/595（29 档，+2：extensionHost 238 行带折后旋钮格、mcpBridge 桥接线锚）**・cargo **89/89（+1：`the_catalog_reports_the_effective_knobs`）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移（再生成后复跑绿）・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉）。
+ 闸文件改动，77 格不涉）。
 

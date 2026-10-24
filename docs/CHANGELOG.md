@@ -7,6 +7,25 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R208（#121）：契约旋钮 `timeoutMs`/`maxConcurrent` 落地真消费点——MCP 桥超时分档＋每工具并发帽，`sys.listTools` 行交折后值，`narrowed` 口径同批翻正（2026-10-25）
+
+> #121 收口（登记：两颗旋钮折进生效契约后**全仓零消费点**，CONFIG_PROTOCOL 却教用户写它；`mcp/mcp-server.cjs:118-119` 手抄 30000/600000＝#118 第三实例）。#136 先例的原则收口：**契约字段要么有读者、要么从说明书里摘掉**——本批给真读者。
+
+**裁决（给真读者＝MCP 桥等待线，⛔ 弱暴露）**
+- 超时三档优先级＝契约 `timeoutMs`（工程折后）＞审批 10 分钟窗口（HITL 等人手）＞默认 30s；每工具 `maxConcurrent` 并发帽（帽满进 FIFO 等位，⛔ 拒——帽是排队纪律，闸仍在扩展侧 `executeTool`）。`mcp-server.cjs` 手抄字面量只剩回落位＝#118 第三实例消，正本＝生效契约。
+- ⛔ 只做 `describeTool` 暴露（弱读者）；⛔ 声明 defaults 实例（`gates.rs` 哨兵 :770-774 原样守住，产品判断留给工程 overlay——默认账零实例＝行上零噪音）。
+
+**两壳暴露同形（行只在有值时带键）**
+- `sys.listTools` rows 加 `timeoutMs`/`maxConcurrent`（扩展 `toolsDomain.ts`＋桌面 `mcpserver.rs::tools_list_json` 条件插入）；契约 returns 分支1 row 形状加 `timeoutMs?:number,maxConcurrent?:number`（分支2 粗形不动）；api:doc 首跑红＝再生成落盘（一行 diff）。
+
+**`narrowed` 口径同批翻正（夹具哨兵格兑现）**
+- `effectiveShape`（TS＋Rust 镜像）名册加两旋钮：改旋钮现在改的是真实等待与排队⇒算收窄；夹具 case 7/8 `narrowed` false→true、`_narrowedNote` 改口。`canon_contract`（configHash）照旧不含旋钮——那颗答"哪一份契约"，这颗答"动过闸读到的字段吗"，问的不同（gates.rs:107 头注两句各归各位）。
+
+**证人**
+- vitest **595/595（29 档，+2：extensionHost 238 行带折后旋钮格、mcpBridge 桥接线锚——记账源/消费点/恒放名额）**・cargo **89/89（+1：`the_catalog_reports_the_effective_knobs` 默认零噪音＋折后上行）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移（再生成后复跑绿）・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉）。
+
+---
+
 ## [未发布 Unreleased] — R207（#148 就地裁决）：`.vv/project.json` 裁成声明档——零读者＝设计现况，工件迁到设计规则的顶层位，负普查尺钉住接线那天（2026-10-25）
 
 > #148 收口（登记：`.vv/project.json` 文档当配置而运行期零读者，三种处置待裁）。普查实证四张脸各说各话：文档 §5 条5（顶层、⛔ `bindings.*`）晚于工件（`bindings.defaults.resolution`＝恰好写进规则禁的命名空间）；「maxDepth 对齐实现／↔ collectInstanceHits 常量」两句镜像句对齐的是**一颗不存在的常量**（该维度无运行期实现）。

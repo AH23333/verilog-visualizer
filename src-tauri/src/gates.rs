@@ -74,6 +74,7 @@ fn strings_of(v: &Value, key: &str) -> Vec<String> {
 }
 
 /// 只数**会被闸读到的**字段；改了 description／since 之类⛔ 改变任何判定，因此⛔ 算收窄。
+/// R208（#121）起两颗旋钮进名册：桥那侧的超时分档与每工具并发帽现在吃它们（镜像 `apiOverlay.ts::effectiveShape`）。
 fn effective_shape(c: &Value) -> String {
     let mut ids: Vec<String> = objects(c, "tools").map(|t| t.keys().cloned().collect()).unwrap_or_default();
     ids.sort();
@@ -84,7 +85,8 @@ fn effective_shape(c: &Value) -> String {
             let mut surfaces = strings_of(&t, "surfaces");
             surfaces.sort();
             let appr = t.get("requiresApproval").and_then(|b| b.as_bool()).unwrap_or(false);
-            format!("{}|{}|{}", id, surfaces.join("+"), if appr { 'A' } else { '-' })
+            let knob = |k: &str| t.get(k).and_then(|v| v.as_i64()).map(|x| x.to_string()).unwrap_or_default();
+            format!("{}|{}|{}|{}|{}", id, surfaces.join("+"), if appr { 'A' } else { '-' }, knob("timeoutMs"), knob("maxConcurrent"))
         })
         .collect();
     let sg: Vec<String> = SURFACE_NAMES
@@ -105,7 +107,7 @@ fn effective_shape(c: &Value) -> String {
 /// 里那份 `canon`：`apiVersion` ＋ `surfacesGlobal` ＋ 每颗工具的 `{surfaces, perm, sideEffects, requiresApproval}`（id 排序）。
 ///
 /// ⚠ 与上面那颗 `effective_shape` ⛔ 同一次问，别把它们合成一颗：
-/// 那颗答「这份工程档动过**闸读到的**字段吗」（只数 surfaces／总开关／审批档，改 description 不算），
+/// 那颗答「这份工程档动过**闸读到的**字段吗」（只数 surfaces／总开关／审批档／两颗旋钮，改 description 不算），
 /// 这颗答「**这一枪看到的是哪一份契约**」——所以 perm／sideEffects 也要进来：它们随包默认账换版时
 /// 判定语义跟着变，而那颗 `narrowed` 会说"没动"（两者都对，问的不同）。
 ///
