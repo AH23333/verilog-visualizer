@@ -7,6 +7,23 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R207（#148 就地裁决）：`.vv/project.json` 裁成声明档——零读者＝设计现况，工件迁到设计规则的顶层位，负普查尺钉住接线那天（2026-10-25）
+
+> #148 收口（登记：`.vv/project.json` 文档当配置而运行期零读者，三种处置待裁）。普查实证四张脸各说各话：文档 §5 条5（顶层、⛔ `bindings.*`）晚于工件（`bindings.defaults.resolution`＝恰好写进规则禁的命名空间）；「maxDepth 对齐实现／↔ collectInstanceHits 常量」两句镜像句对齐的是**一颗不存在的常量**（该维度无运行期实现）。
+
+**裁决（三案对号，GATE_LAYERS ⑤-补45）**
+- **裁给「声明档」**：(a) 接线＝给无人要的维度长配置管线（犯「字段随首个真消费者立项」＋⑤-补42 口径②）；(b) 停写＝白拆阶段二锚点＋规则表＋init 契约；(c) 改口径＝唯一与在册原则同向。零读者从「待裁」改判「设计现况」，接线随 compileProfiles（首个真消费者）立项。
+- **工件迁顶层（设计规则晚于工件 ⇒ 工件迁）**：writer 模板／`vv-project.schema.json`／协议⑥测试断言三处从 `bindings.defaults.resolution` 迁顶层（§5 条5 的正当位）；**零读者时代＝迁移最便宜的时刻**。老档兼容：schema 保留 `bindings` 分支标「已弃」照验、initProject 幂等 ⛔ 碰已存档，手编测试夹具故意留老形状＝兼钉「老档不被迁移动」。
+- **镜像句全灭**：vvProject 头注／测试注释「对齐实现／常量」同批改口为「声明值（零读者、无实现可对齐）」；文档 §5 条5 补「今日 8 是声明值，接线那天『唯一出处』才生效」。
+
+**负普查尺（接线那天的闹钟）**
+- vitest 新格扫三棵树（`src/`・`extension/src/`・`src-tauri/src/`，.ts/.tsx/.rs）的 `project.json` 提及；白名单＝写出点＋「无需初始化」文案；`last-project.json` 显式豁免。阶段二接线＝这格红＝提醒同批改 CONFIG_PROTOCOL §B 行／§5 条5／§9.1 三处口径并撤尺（与 gateAnchors dismiss 禁令同一手法）。
+
+**证人**
+- vitest **593/593（29 档，+1：extensionHost 237）**・cargo **88/88**（零 Rust 改动）・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉）。
+
+---
+
 ## [未发布 Unreleased] — R206（#143）：审批浮卡四颗 DOM 写入位改口 t()，差闸 v4→v5 补上 `.textContent =` 真盲区（2026-10-25）
 
 > #143 收口（§8AD 登记：硬中文住 `src/lib/host/approvalClient.ts:28/:31/:47/:48` 的 DOM 写入位，而 i18n 可见面差闸的 SINKS 没有 `.textContent =` 这一形＝真盲区）。事故族＝纯 DOM 浮层双把尺都够不着：⛔ React 组件，JSX 属性/文本节点两把尺射程外，sink 清单里又没这形 ⇒ 英文用户的 HITL 审批卡恒吃硬中文，差闸标题"四形全管"在 DOM 写入位上＝话⛔ 等于尺。

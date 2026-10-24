@@ -1,7 +1,10 @@
 // ============================================================================
 // 协议 v0.3.1 §3/§12.5 · .vv/ 工程骨架初始化（命令 `verilogViz.initProject`）
-// 幂等：已存在的文件一颗不覆（手编内容神圣）；只补缺。生成三件：
-//   .vv/project.json（阶段一尾最小面：paths + bindings.defaults，maxDepth 唯一出处=8 对齐实现）
+// 幂等：已存在的文件一颗不覆（手编内容神圣）；只补缺。生成两件：
+//   .vv/project.json（#148 裁决＝声明档：两壳运行期零读者，接线随首个真消费者（compileProfiles/阶段二）；
+//     resolution 在**顶层**＝CONFIG_PROTOCOL §5 条5 那条设计规则（⛔ 藏进 bindings.*——2026-10-25 起与规则对齐，
+//     老档 bindings.defaults.resolution 兼容照验）。maxDepth:8 是声明值——该维度今日无运行期实现，
+//     ⛔ 再写「对齐实现/对齐常量」那类镜像句）
 //   .vv/.gitignore（§12.5 规则表：本机/易失不提交，结构化共识提交）
 // 后续阶段文件（env.json/api.grants.json/branch-B 目录）⛔ 提前创建——出现即 CONFIG_STAGE_SKIPPED 的思路，
 // 在这里的等价物就是"不生成"。
@@ -15,7 +18,7 @@ const PROJECT_JSON = {
   $schema: '../schemas/vv-project.schema.json',
   meta: { name: '', description: '' },
   paths: { outDir: 'build', cacheDir: '.vv/cache' },
-  bindings: { defaults: { resolution: { searchOrder: ['sameFolder', 'root', 'global'], maxDepth: 8, allowSelfReference: false } } },
+  resolution: { searchOrder: ['sameFolder', 'root', 'global'], maxDepth: 8, allowSelfReference: false },
 };
 const GITIGNORE = [
   '# verilog-visualizer 本机/易失配置（CONFIG_PROTOCOL §12.5）——结构化共识保持提交',

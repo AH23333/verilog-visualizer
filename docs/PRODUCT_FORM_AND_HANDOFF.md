@@ -1872,3 +1872,19 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 
 **证人**：vitest **592/592（29 档，+2）**・cargo **88/88**（本批零 Rust 改动）・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移（前端 en.ts ⛔ api:doc 生成物，API_REFERENCE.md 实证零改动）・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉）。
 
+## 8BF. R207（#148 就地裁决）：`.vv/project.json` 裁成声明档——工件迁到设计规则的顶层位，负普查尺钉住接线那天（2026-10-25）
+
+> **#148 收口**（§8AF 登记：`.vv/project.json` 文档当配置而运行期零读者，三种处置待裁）。GATE_LAYERS 记账＝⑤-补45。
+
+**裁决**：三案对号裁给「声明档」——(a) 接线＝给无人要的维度长配置管线（犯「字段随首个真消费者立项」）；(b) 停写＝白拆阶段二锚点＋§12.5 规则表＋init 契约；(c) 改口径＝唯一与在册原则同向。**零读者从「登记待裁」改判「设计现况」**，接线随 compileProfiles（首个真消费者）立项。
+
+**四张脸普查（本批的刀口）**：文档 §5 条5（d6943f5：顶层、⛔ `bindings.*`）**晚于**工件（b64690e：`bindings.defaults.resolution`＝恰好写进规则禁的那个命名空间，与域 C bindings 真源避名的那条规则被工件无视）；「maxDepth 对齐实现／↔ collectInstanceHits 常量」两句镜像句对齐的是**一颗不存在的常量**（该维度无运行期实现——引擎只有 300 宿主预算／目录扫描护栏 8／walk 护栏 16，语义各不相干）。
+
+**工件迁顶层**：writer 模板／`vv-project.schema.json`／协议⑥测试断言三处从 `bindings.defaults.resolution` 迁顶层；**零读者时代＝迁移最便宜的时刻**。老档兼容：schema 保留 `bindings` 分支标「已弃」照验、initProject 幂等 ⛔ 碰已存档，手编测试夹具故意留老形状＝兼钉「老档不被迁移动」。
+
+**负普查尺**：vitest 新格扫三棵树（`src/`・`extension/src/`・`src-tauri/src/`）的 `project.json` 提及，白名单＝写出点＋「无需初始化」文案，`last-project.json` 豁免；阶段二接线＝这格红＝同批改 CONFIG_PROTOCOL §B 行／§5 条5／§9.1 三处口径并撤尺（gateAnchors dismiss 禁令同一手法）。
+
+**队列现读**：#148 收口 ⇒ 并列队列还开 #121 → #136 → #137 半颗 → §4#2 下半（§8AW 末段口径照旧）。
+
+**证人**：vitest **593/593（29 档，+1：extensionHost 237）**・cargo **88/88**（零 Rust 改动）・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉）。
+

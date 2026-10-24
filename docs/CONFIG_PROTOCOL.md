@@ -72,7 +72,7 @@
 
 | `.verilogviz.json`（域 C） | ✅ 现状 | ✅ | 绑定链，§5 协议化 |
 
-| `.vv/project.json` | 一期尾 | ✅ | 工程共识（路径/默认解析/二期 compileProfiles） |
+| `.vv/project.json` | 一期尾 | ✅ | **声明档**（#148 裁决，2026-10-25：两壳运行期零读者＝设计现况；阶段二 compileProfiles／agent 段的锚点，接线随首个真消费者） |
 
 | `.vv/env.json` | 一期尾 | ❌ | `${env.VV_*}` 映射与工具链发现 |
 
@@ -162,7 +162,7 @@
 
    `BINDING_UNRESOLVED_RECORD`（记录了但文件缺失/不含该定义）——宿主 `collectInstanceHits` 与画布 `getBindingAudit` **同源同口径**（在册纪律，写进 schema 注释级约束）。
 
-5. `resolution.maxDepth`（现值 8，**域 B `project.json` 顶层**）＝默认值唯一出处（⛔ 藏进 `bindings.*` 命名空间，避免与域 C 的 `bindings` 真源混淆）；`allowSelfReference:false` 与环检测（`findPartCycle`→环路径 warn）行为不变。
+5. `resolution.maxDepth`（现值 8，**域 B `project.json` 顶层**）＝默认值唯一出处（⛔ 藏进 `bindings.*` 命名空间，避免与域 C 的 `bindings` 真源混淆；**2026-10-25 #148 迁移后规则与工件对齐**——writer/schema/测试从 `bindings.defaults.resolution` 迁到顶层，老档带的旧分支兼容照验、initProject ⛔ 碰已存档）；`allowSelfReference:false` 与环检测（`findPartCycle`→环路径 warn）行为不变。⚠ **今日这颗 8 是声明值**（#148 裁决＝声明档：该维度零读者、无运行期实现可「对齐」——接线那天起「唯一出处」才生效）。
 
 
 
@@ -268,7 +268,9 @@
 
 ⚠ **先说读者会抄错的这颗**：本文代码块一律标 `jsonc`，行首那些 `//` 是**写给读者看的**，⛔ 本文的格式约定。
 会被真读的只有两份——`.vv/api.json` 与 `.vv/api.grants.json`（第三份 `.vv/project.json` 由 `vvProject.ts` 在首跑写出，
-运行期**两壳⛔ 有人读它**：`project.json` 在 `src/`／`extension/src/`／`src-tauri/src/` 现读只有写出点与测试，登记＝#148）。
+运行期**两壳⛔ 有人读它**：`project.json` 在 `src/`／`extension/src/`／`src-tauri/src/` 现读只有写出点与「无需初始化」状态文案——
+**#148 已裁决（2026-10-25）＝声明档口径**：零读者是设计现况而⛔ 缺陷，接线随首个真消费者（compileProfiles/阶段二），
+负普查尺钉在 `extensionHost.test.ts`（接线那天它会红＝提醒同批改本档 §B 行／§5 条5／本处三处口径并撤尺）。
 那两份都按**严格 JSON** 读：`shared/apiOverlay.ts` 的 `JSON.parse` ↔ 桌面 `gates.rs` 的 `serde_json::from_str`。
 两颗小不对称都在"两边一致"那一侧：`api.grants.json` 两壳都先剥 BOM（`apiGrants.ts:63`／`gates.rs:321`），而 `api.json` 两壳都⛔ 剥＝带 BOM 整份拒。
 抄进注释的下落＝沿用默认账，那句「api.json 解析失败：沿用默认账」进 `status` 回包的 `override.rejects`

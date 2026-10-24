@@ -609,14 +609,16 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(canSurface('host.getConfig', 'mcp')).toBe(false);        // 文件里想开 mcp＝无效（只关不开）
   });
 
-  it('协议⑥initProject：首跑建 .vv/project.json + .gitignore 规则表；maxDepth=8 与实现对齐；二跑零新建', async () => {
+  it('协议⑥initProject：首跑建 .vv/project.json + .gitignore 规则表；resolution 在顶层（§5 条5，#148 迁移）；二跑零新建', async () => {
     await boot({ folders: ['D:/p'], seed: {} });
     await vscode.commands.executeCommand('verilogViz.initProject');
     const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/.vv/project.json').path.toLowerCase())!);
     const pj = JSON.parse(raw);
     expect(pj.kind).toBe('project');
     expect(pj.schemaVersion).toBe('0.3.1');
-    expect(pj.bindings.defaults.resolution.maxDepth).toBe(8);           // 唯一默认值出处 ↔ collectInstanceHits 常量
+    expect(pj.resolution.maxDepth).toBe(8);                                // #148 裁决：顶层声明值——零读者时代无实现可对齐（⛔ 镜像句）
+    expect(pj.resolution.searchOrder).toEqual(['sameFolder', 'root', 'global']);
+    expect(pj.bindings).toBeUndefined();                                   // 2026-10-25 迁移后新档⛔ 再写 bindings.*（老档兼容另案钉）
     expect(pj.paths.cacheDir).toBe('.vv/cache');
     expect(raw.indexOf('"schemaVersion"')).toBeLessThan(raw.indexOf('"paths"'));   // 头在前（写序契约）
     const gi = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/.vv/.gitignore').path.toLowerCase())!);
@@ -628,11 +630,36 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/.vv/project.json').path.toLowerCase())!)).toBe(raw);
   });
 
-  it('协议⑥幂等护手编：已有自定义 project.json 时 initProject ⛔ 一字不碰', async () => {
+  it('协议⑥幂等护手编：已有自定义 project.json 时 initProject ⛔ 一字不碰（夹具＝老形状 bindings.defaults.resolution，兼钉「老档兼容照验、迁移⛔ 碰已存档」）', async () => {
     const mine = JSON.stringify({ schemaVersion: '0.3.1', kind: 'project', meta: { name: 'my-board' }, paths: { outDir: 'out', cacheDir: 'tmp' }, bindings: { defaults: { resolution: { searchOrder: ['sameFolder', 'root', 'global'], maxDepth: 6, allowSelfReference: false } } } }, null, 2) + '\n';
     await boot({ folders: ['D:/p'], seed: { 'D:/p/.vv/project.json': mine } });
     await vscode.commands.executeCommand('verilogViz.initProject');
     expect(new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/.vv/project.json').path.toLowerCase())!)).toBe(mine);
+  });
+
+  it('协议⑥#148 裁决钉：project.json＝声明档——两壳运行期零读者（新读者＝同批改 CONFIG_PROTOCOL 三处口径并撤这把尺）', () => {
+    // #148 裁决（GATE_LAYERS ⑤-补45）：.vv/project.json 由 initProject 首跑写出，src/·extension/src/·src-tauri/src
+    // 三棵树零读者＝设计现况。在场白名单＝写出点（vvProject.ts）＋「无需初始化」状态文案（extension.ts／i18n.en.ts）。
+    // 阶段二接线那天这把尺会红——红＝提醒同批改 §B 行／§5 条5／§9.1 那三处口径，并把它撤掉。
+    const allowFile = /[/\\](vvProject\.ts|extension\.ts|i18n\.en\.ts)$/;
+    const offenders: string[] = [];
+    const walk = (dir: string): void => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) { if (!/node_modules|dist/.test(p)) walk(p); continue; }
+        if (!/\.(ts|tsx|rs)$/.test(e.name)) continue;
+        const rel = p.split(path.sep).join('/');
+        if (!allowFile.test(rel)) {
+          for (const line of fs.readFileSync(p, 'utf8').split(/\r?\n/)) {
+            if (line.includes('project.json') && !line.includes('last-project.json')) { offenders.push(rel + ': ' + line.trim().slice(0, 90)); break; }
+          }
+        }
+      }
+    };
+    walk(path.resolve(__dirname, '../../src'));
+    walk(path.resolve(__dirname, '../../extension/src'));
+    walk(path.resolve(__dirname, '../../src-tauri/src'));
+    expect(offenders, '#148：project.json 出现白名单外读者/提及——若这是阶段二接线，同批改口径三处并撤本尺：\n' + offenders.join('\n')).toEqual([]);
   });
 
   it('协议⑨闸③臂①：api.grants.json 白名单语义——只在册的工具放行，档案外＝API_NOT_GRANTED 且审计记 not-granted', async () => {

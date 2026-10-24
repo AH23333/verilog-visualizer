@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://verilog-visualizer.local/schemas/vv-project.schema.json",
   "title": "Verilog Visualizer 工程共识配置（域 B · .vv/project.json）",
-  "description": "阶段一尾/阶段二的最小面：路径约定 + 解析默认（maxDepth 唯一出处）。绑定记录⛔ 在此（唯一真源＝目录级 .verilogviz.json，§5）；agent 分支字段⛔ 提前出现（§13.3 挂起清单管理）。",
+  "description": "#148 裁决＝声明档：首跑写出，两壳运行期零读者，接线随首个真消费者（compileProfiles/阶段二）。阶段一尾/阶段二的最小面：路径约定 + 解析默认（顶层 resolution；maxDepth:8 是声明值，该维度今日无运行期实现）。绑定记录⛔ 在此（唯一真源＝目录级 .verilogviz.json，§5）；agent 分支字段⛔ 提前出现（§13.3 挂起清单管理）。",
   "type": "object",
   "properties": {
     "schemaVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
@@ -24,6 +24,16 @@
       "propertyNames": { "pattern": "^(outDir|cacheDir|agentDir)$" },
       "description": "全部相对工程根；⛔ 绝对路径/盘符/.. 逃逸（写入方义务）。agentDir 缺省 .vv/agent。"
     },
+    "resolution": {
+      "type": "object",
+      "properties": {
+        "searchOrder": { "const": ["sameFolder", "root", "global"] },
+        "maxDepth": { "type": "integer", "minimum": 1, "maximum": 32 },
+        "allowSelfReference": { "type": "boolean" }
+      },
+      "required": ["maxDepth"],
+      "description": "解析默认（§5 条5：顶层＝唯一正当位置，⛔ 藏进 bindings.*）。maxDepth:8 是声明值——零读者时代无实现可对齐（#148）。"
+    },
     "bindings": {
       "type": "object",
       "properties": {
@@ -42,10 +52,10 @@
           }
         }
       },
-      "description": "解析默认（maxDepth 唯一出处，实现常量对齐）；具体绑定记录在目录级 .verilogviz.json ⛔ 重复于此。",
+      "description": "已弃（2026-10-25 #148 迁移）：resolution 移顶层（§5 条5 的 ⛔ bindings.* 规则）；老档带的这个分支兼容照验（initProject ⛔ 碰已有档），新写⛔ 再用。",
       "propertyNames": { "pattern": "^defaults$" }
     }
   },
   "required": ["schemaVersion", "kind"],
-  "propertyNames": { "pattern": "^(schemaVersion|kind|\\$schema|meta|paths|bindings)$" }
+  "propertyNames": { "pattern": "^(schemaVersion|kind|\\$schema|meta|paths|resolution|bindings)$" }
 }
