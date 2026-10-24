@@ -1037,3 +1037,14 @@ VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<
 
 
 
+### ⑤-补47 R209（#136 另半颗）：契约字段读者核对尺（census）常驻——`sources` 零读者摘除，「⛔ 盲重放非幂等写」进进路文本（2026-10-25）
+
+- **形状**：#136 那族「写了而没人管」事故的收尾两件事：①把「契约字段要么有读者、要么从说明书里摘掉」从先例（R208 收旋钮那半）升格成**常驻尺**；②agent 进路文本欠的那半句（⛔ 重放非幂等写）落进 MCP_CONNECT §四第 6 条（describeTool `contract.idempotent`＋readAudit 按 `traceId` 查账）——执行层拒不成立（宿主从不重放工具调用，硬造 traceId 指纹＝#155 规模 ⛔ 混入）。
+- **口径①：普查⛔ 预写诊断。** 普查前拟摘 `description`（17 颗带）——核对发现真读者在场（`dispatch.ts:764` `?.description || meta.title`，R194/#102 裁的 host 名册兜底；§⑤ 钉只准 rpc 面持有）＝⛔ 摘；真正零读者的是顶层 `sources`（两份 schema enum 承诺 builtin/project 之分，运行期从来折不出 "project"）。
+- **口径②：摘除两壳同尺。** defaults 顶层行／两 schema enum／`VVApiContract.sources?`／TS+Rust `OVERLAY_TOP_KEYS`（7→6）／CONFIG_PROTOCOL 现读与账示例同批；工程 `.vv/api.json` 写 `sources` 从此吃点名告警（宽运行不变）。`description` ⛔ 摘但进 census 名册（读者锚＝dispatch 兜底那句）。
+- **口径③：census 三格。** ①账里每颗键有读者条目（新键要么带读者进名册要么别写）；②每颗读者锚在源文件在场（锚消失＝读者没了）；③`sources` ⛔ 回潮（含 gates.rs 镜像 `OVERLAY_TOP_KEYS: [&str; 6]`）。零实例旋钮（timeoutMs/maxConcurrent）预登记——写进默认账那天立即要求读者。
+- **仪器账**：vitest 598（30 档：+contractReaders 3 格；apiOverlay ③ 顶层名册 7→6 键改口）。⛔ 加新尺（run-all/CMDS）、零 `tests/*.cjs` 改动（台架 77 格不涉）。
+- **读数**：收口链那几颗数记在 **CHANGELOG R209** 那节（本档⛔ 复述一遍会过期的数）。
+
+
+

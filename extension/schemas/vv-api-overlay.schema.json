@@ -14,7 +14,6 @@
     "kind": { "type": "string", "description": "协议域标记（`api`）；运行期⛔ 读它，留着给人和工具看" },
     "schemaVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
     "apiVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$", "description": "只记账，⛔ 拿它开面" },
-    "sources": { "enum": ["builtin", "project"] },
     "surfacesGlobal": {
       "type": "object",
       "properties": { "ui": { "type": "boolean" }, "rpc": { "type": "boolean" }, "mcp": { "type": "boolean" }, "cli": { "type": "boolean" }, "doc": { "type": "boolean" } },

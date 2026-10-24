@@ -1901,5 +1901,14 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 **队列现读**：#121 收口 ⇒ 并列队列还开 #136 → #137 半颗 → §4#2 下半（§8AW 末段口径照旧）。
 
 **证人**：vitest **595/595（29 档，+2：extensionHost 238 行带折后旋钮格、mcpBridge 桥接线锚）**・cargo **89/89（+1：`the_catalog_reports_the_effective_knobs`）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移（再生成后复跑绿）・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉）。
- 闸文件改动，77 格不涉）。
+
+## 8BH. R209（#136 另半颗）：契约读者核对尺（census）常驻＋`sources` 零读者摘除＋「⛔ 盲重放非幂等写」进进路文本（2026-10-25）
+
+**#136 那族事故的收尾**：R208 收了「给真读者」那一半（旋钮）；本批收另一半——把「契约字段要么有读者、要么从说明书里摘掉」从先例升格为**常驻尺**（`tests/unit/contractReaders.test.ts`：枚举 defaults 每颗键→`{file, anchor}` 读者锚，锚消失／新键无读者即红；零实例旋钮预登记），并把 agent 进路文本欠的那半句（⛔ 盲重放非幂等写）落进 MCP_CONNECT §四第 6 条（describeTool `contract.idempotent`＋readAudit 按 `traceId` 查账）——执行层拒不成立（宿主从不重放工具调用，硬造 traceId 指纹＝#155 规模 ⛔ 混入）。
+
+**普查改判一颗（⛔ 预写诊断）**：拟摘的 `description`（17 颗带）核对出真读者＝`dispatch.ts:764` `?.description || meta.title`（R194/#102 裁的 host 名册兜底，§⑤ 钉只准 rpc 面持有）——⛔ 摘，进 census 名册；真零读者的是顶层 `sources`（两份 schema enum 承诺 builtin/project 之分，运行期从来折不出 "project"）——defaults 顶层行／两 schema enum／`VVApiContract.sources?`／两壳 `OVERLAY_TOP_KEYS`（7→6）／CONFIG_PROTOCOL 现读与账示例同批摘，工程 `.vv/api.json` 写它从此吃点名告警（宽运行不变）。
+
+**队列现读**：#136 收口 ⇒ 并列队列还开 #137 半颗 → §4#2 下半（§8AW 末段口径照旧）。
+
+**证人**：vitest **598/598（30 档，+1：contractReaders 3 格；apiOverlay ③ 顶层名册 7→6 键改口）**・cargo **89/89**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移（`sources` 从未进渲染）・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉）。
 

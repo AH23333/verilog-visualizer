@@ -20,8 +20,9 @@ use std::path::Path;
 
 const DEFAULTS_JSON: &str = include_str!("../../extension/api/vv-api.defaults.json");
 const OVERLAY_ENTRY_KEYS: [&str; 4] = ["surfaces", "requiresApproval", "timeoutMs", "maxConcurrent"];
-const OVERLAY_TOP_KEYS: [&str; 7] = [
-    "$schema", "kind", "schemaVersion", "apiVersion", "sources", "surfacesGlobal", "tools",
+// R209／#136：`sources` 摘掉——两份 schema 里那颗 enum 承诺 builtin/project 之分，运行期零读者。
+const OVERLAY_TOP_KEYS: [&str; 6] = [
+    "$schema", "kind", "schemaVersion", "apiVersion", "surfacesGlobal", "tools",
 ];
 /// 出现即**整份拒绝**：说"这颗工具是什么"⛔ 是工程的权力（R173② 把 returns 收进这一组）。
 const INTRINSIC_KEYS: [&str; 4] = ["perm", "ref", "sideEffects", "returns"];

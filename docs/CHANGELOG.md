@@ -7,6 +7,28 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R209（#136 另半颗）：契约读者核对尺（census）常驻＋「⛔ 盲重放非幂等写」进进路文本；`sources` 零读者摘除（2026-10-25）
+
+> #136 另半颗收口（§8AV／R200 束19 登记：进路文本欠「⛔ 重放非幂等写」那半句；同批把「契约字段要么有读者、要么从说明书里摘掉」从先例升格成常驻尺）。普查改判一颗：拟摘的 `description` 核对出真读者＝⛔ 摘；真零读者的是顶层 `sources`。
+
+**普查（node -e 枚举 defaults；⛔ 预写诊断）**
+- 条目级 9 键（perm/sideEffects/surfaces/ref/returns/requiresApproval/idempotent/since/description）全有读者；顶层 4 键里 `sources` **零读者**——两份 schema 的 enum 承诺 builtin/project 之分，运行期从来折不出 "project"。
+- `description`（17 颗带）的读者＝`dispatch.ts:764` `?.description || meta.title`（R194/#102 裁的 host 名册兜底；§⑤ 钉只准 rpc 面持有）——⛔ 摘，进 census 名册。
+
+**摘掉 `sources`（两壳同尺）**
+- defaults 顶层行／`vv-api.schema.json` enum／`vv-api-overlay.schema.json` enum／`VVApiContract.sources?`／两壳 `OVERLAY_TOP_KEYS`（TS＋`gates.rs` 7→6）／CONFIG_PROTOCOL 现读与账示例，同批。工程 `.vv/api.json` 若写 `sources` 从此吃点名告警（宽运行不变）。
+
+**常驻尺：`tests/unit/contractReaders.test.ts`（census，30 档之一）**
+- 枚举 defaults 顶层＋条目级在用的每颗键→白名单 `{file, anchor}` 读者锚（锚必须在源文件在场）；新键无读者条目即红＝#136 那族事故的闹钟；零实例旋钮（timeoutMs/maxConcurrent）预登记——一旦写进默认账立即要求读者；第三格钉 `sources` ⛔ 回潮（含 `gates.rs` 镜像 `OVERLAY_TOP_KEYS: [&str; 6]`）。
+
+**进路文本（MCP_CONNECT §四「五件事」→「六件事」）**
+- 第 6 条：⛔ 盲重放非幂等写——先 `sys.describeTool` 看 `contract.idempotent`（false／缺省＝重放会翻倍效果，如 `host.importLegacyData` 重放多出 `(n)` 让位文件）；拿不准上一枪落没落地时先 `sys.readAudit`（按 `traceId`）查账再决定重放还是收手。执行层拒不成立（宿主从不重放工具调用；硬造 traceId 指纹＝#155 规模 ⛔ 混入）。
+
+**证人**
+- vitest **598/598（30 档，+1：contractReaders 3 格；apiOverlay ③ 顶层名册 7→6 键改口）**・cargo **89/89**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移（`sources` 从未进渲染）・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉）。
+
+---
+
 ## [未发布 Unreleased] — R208（#121）：契约旋钮 `timeoutMs`/`maxConcurrent` 落地真消费点——MCP 桥超时分档＋每工具并发帽，`sys.listTools` 行交折后值，`narrowed` 口径同批翻正（2026-10-25）
 
 > #121 收口（登记：两颗旋钮折进生效契约后**全仓零消费点**，CONFIG_PROTOCOL 却教用户写它；`mcp/mcp-server.cjs:118-119` 手抄 30000/600000＝#118 第三实例）。#136 先例的原则收口：**契约字段要么有读者、要么从说明书里摘掉**——本批给真读者。

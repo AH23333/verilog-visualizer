@@ -8,7 +8,6 @@
   "properties": {
     "schemaVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
     "apiVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
-    "sources": { "enum": ["builtin", "project"] },
     "tools": {
       "type": "object",
       "minProperties": 1,

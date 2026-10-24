@@ -38,7 +38,6 @@ export interface VVApiToolDef {
 export interface VVApiContract {
   apiVersion: string;
   schemaVersion?: string;
-  sources?: unknown;
   surfacesGlobal?: Record<string, boolean>;
   tools: Record<string, VVApiToolDef>;
 }
@@ -61,8 +60,9 @@ export interface VVOverlayFold {
  * 两处同源，由 `tests/unit/contractSchemas.test.ts` 逐颗钉相等（说明书与实现⛔ 各说各的＝本仓最常见的漂移形状）。
  */
 export const OVERLAY_ENTRY_KEYS = ['surfaces', 'requiresApproval', 'timeoutMs', 'maxConcurrent'];
-/** 顶层可写的键（`$schema`/`kind` 那两颗是给人和工具看的标记位）。 */
-export const OVERLAY_TOP_KEYS = ['$schema', 'kind', 'schemaVersion', 'apiVersion', 'sources', 'surfacesGlobal', 'tools'];
+/** 顶层可写的键（`$schema`/`kind` 那两颗是给人和工具看的标记位）。R209／#136：`sources` 摘掉——
+ * 它在两份 schema 里承诺 builtin/project 之分，而运行期零读者（枚举值"project"从来折不出来）。 */
+export const OVERLAY_TOP_KEYS = ['$schema', 'kind', 'schemaVersion', 'apiVersion', 'surfacesGlobal', 'tools'];
 /**
  * 出现即**整份拒绝**的固有属性：说"这颗工具是什么"⛔ 是工程的权力。
  * R173② 把 `returns` 收进这一组：它⛔ 是"这条线能不能打"的开关，而是"这颗工具交回什么"的**产品说法**——

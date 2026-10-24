@@ -39,7 +39,7 @@ initialize → tools/list（名册在场校验）→ 四枪只读真调用（`sy
 `sys.describeTool`/`project.doctor`），逐发报时延与形状判定；**退出码＝失败颗数**，全绿打印 `SMOKE PASS`。
 外部 agent 接入前、扩展升版后各跑一次即可。
 
-## 四、调用语义（agent 该知道的五件事）
+## 四、调用语义（agent 该知道的六件事）
 
 1. **进门第一枪打 `sys.ping`**：回答"扩展活着没、activate 跑到哪一步断的、桥在不在听"。
 2. **⛔ 依赖隐式上下文**：一切目标（doc/path/entry/instance）都是**显式实参**；"现在编辑器里是谁"
@@ -49,6 +49,9 @@ initialize → tools/list（名册在场校验）→ 四枪只读真调用（`sy
 4. **回包有帽**：列表/文本类带 `truncated`＋`total`；看见的未必是全部，按帽翻页/缩范围。
 5. **写面有 HITL**：`fs.delete` 等标了 `requiresApproval` 的颗，agent 线（非交互）会弹审批到用户屏幕，
    用户不批＝`NOT_APPROVED` 上账回错——这是设计，⛔ 重试轰炸。
+6. **⛔ 盲重放非幂等写**：超时/断连后想重试写面，先 `sys.describeTool` 看 `contract.idempotent`
+   （false 或缺省＝重放可能翻倍效果，如 `host.importLegacyData` 重放会多出 `(n)` 让位文件）；
+   拿不准上一枪落没落地时，先 `sys.readAudit`（按 `traceId` 查）——查到账再决定重放还是收手。
 
 ## 五、审计与排障
 

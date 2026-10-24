@@ -68,7 +68,7 @@ describe('R200／#116：`.vv/api.json` 折叠主人（shared/apiOverlay）——
     expect(SHELL_ENTRY_KEYS).toBe(OVERLAY_ENTRY_KEYS);
     expect([...OVERLAY_ENTRY_KEYS].sort()).toEqual(['maxConcurrent', 'requiresApproval', 'surfaces', 'timeoutMs']);
     expect([...OVERLAY_TOP_KEYS].sort()).toEqual(
-      ['$schema', 'apiVersion', 'kind', 'schemaVersion', 'sources', 'surfacesGlobal', 'tools']);
+      ['$schema', 'apiVersion', 'kind', 'schemaVersion', 'surfacesGlobal', 'tools']);
     expect([...INTRINSIC_KEYS].sort()).toEqual(['perm', 'ref', 'returns', 'sideEffects']);
     // 四颗可写字段⛔ 许同时出现在"固有属性"名单里（出现了就是自己跟自己打架：写它既合法又整份拒绝）
     for (const k of OVERLAY_ENTRY_KEYS) expect(INTRINSIC_KEYS, `${k} 同属两张表`).not.toContain(k);
