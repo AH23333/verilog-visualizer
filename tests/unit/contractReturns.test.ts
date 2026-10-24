@@ -159,6 +159,7 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     'host.status': '活体读数面（桥在听/在途审批颗数随运行变）——两次调用可合法不同＝⛔ 进幂等 CALLS 逐格；形状与文案归 cargo status_json 臂＋r195 角标活验档两头钉',
     'host.agentRun': '回 accepted 但把 agent 真跑起来（fire-and-forget），⛔ 在台架里跑',
     'host.updateConfig': '写面（改设置档 .vscode/settings.json）：三档拒单（NOT_FOUND/VALUE_REJECTED/坏档拒写）与 Workspace 靶、广播、回包＝getConfig 同形由 extensionHost 的 R203 那格真打；桌面臂的 JSONC 保形由 cargo splice/validate 三格钉',
+    'host.revealLastExport': '回 ok:true 但要真 OS 文件管理器窗（归真机点验）；空态 NOT_FOUND 真话与"人面才记落点"由 tauriMirror ⑬ 与 cargo reveal 两臂钉',
     'bindings.set': '写面（落表）',
     'bindings.complete': '写面（批量落表）',
     'bindings.materialize': '写面（固化进表）',

@@ -672,7 +672,7 @@ i18n 完备尺管"键在不在"，⛔ 管"这句有没有跟着改"——交接�
   ⇒ 归责顺序＝先问"**我这把尺读得到那一行吗**"，再问产品。这条也是本批把 `M39` 那颗打偏的针挪正时第二次撞到的同一族。
 - **台架**：第十七把尺 `authrust` 进 M0 正件（台架自报 `judges=17`），三臂 **M42**（桌面把该点头的写成放开）／**M43**（桌面标签抄错）／
   **M44**（**契约那侧先动**）——三臂都期望 `authrust` 与 `mirror` **一起红**＝两把尺都在岗。
-- ⚠ 顺手照出来、本批⛔ 动的那半：`returns` 仍⛔ 纳进对账（四颗分岔）＋`sys.listTools` **同名两义**（全册 58 颗 vs 桌面 8 颗）＝登记 §4#37／任务 #113。
+ - ⚠ 顺手照出来、本批⛔ 动的那半：`returns` 仍⛔ 纳进对账（四颗分岔）＋`sys.listTools` **同名两义**（全册 59 颗 vs 桌面 8 颗）＝登记 §4#37／任务 #113。
 
 ### ⑤-补25 R198：把 `returns` 纳进那两把尺——三颗串在说实现没做的事，顺带抓到一颗吞实参（41/0・456 全绿・77 格三零・台架 49 臂）
 
@@ -1070,3 +1070,12 @@ VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<
 - **顺手抓的**：闸⑫ 第一跑即红——`save_export_ui` 首版把 `into_path` 失败写成 `IO_ERROR`，不在扩展壳 `toolRegistry` 码词表里（"码集⊆TS 词表"那格），改 `HANDLER_ERROR`。i18n 孤儿键（「已导出到工程目录：{path}」）随画布文案统一（两壳都是「已导出：{path}」，用户自己挑的下落）同批删——i18n 闸孤儿格守着。
 - **仪器账**：vitest 602（31 档：⑬ 加七钉、零新档）。cargo 93（+3：display_name 四形／filter 词表／接线臂）。⛔ 加新尺（run-all/CMDS）、零 `tests/*.cjs` 改动（台架 77 格不涉）。
 - **读数**：收口链那几颗数记在 **CHANGELOG R211** 那节（本档⛔ 复述一遍会过期的数）。
+
+### ⑤-补50 R212（§4#2 收尾）：一键开目录——`revealLastExport` 第 22 颗 RPC；⑬ 加 reveal 链钉（2026-10-25）
+
+- **形状**：导出成功告示条改 sticky＋「打开所在目录」按钮（`hostId()==='vscode'` 才长，浏览器档藏钮）。闸的形状＝**无实参**：账上那句「要先设计『只许开工程根以内』那道闸」收成更强的一颗——桥上根本不收路径，落点只在宿主手里（写盘成功那一刻记）；⛔ mcp 面（R170 反尺）。只有**人面**记落点（两壳同尺）：扩展 `saveExportFile` 交互臂 ↔ 桌面 `save_export_ui`；agent 面（`save_export`）⛔ 写。
+- **口径①：⑬ 的 reveal 链钉。** `fn reveal_last_export` 函数体切片（收口取顶格 `\n}`）：`NOT_FOUND` 在场（空态真话，⛔ 编下落）、`.spawn()` 在场、⛔ `.wait(`（explorer 成功也常回 1，wait 会把成功误报成错）；`rsUi` 含记录点 `*state.last_export.lock().unwrap() = Some(path.clone());`、`rsSave`（agent 面）反钉 ⛮ `last_export`；`explorer_select_arg` 一颗主人（折反斜杠散写迟早分家）；dispatch 臂路由＋扩展壳三钉（记录点/`revealFileInOS`/case）。
+- **口径②：颗数钉同账（四处全第一跑红）**：①-b `toBe(21)`→`toBe(22)`（写死颗数钉——加名册必须同批改）；cargo `gates::defaults_roster` 58→59；contractSchemas「全册/tools N 颗」散文尺抓五处 58→59；contractReturns「测到＋排除＝在册全部」抓新工具没登记（进排除名单：真 OS 文件管理器窗归真机）。
+- **口径③：tsc 与 esbuild 的差**：`RPC_SCHEMAS.revealLastExport.schema.description` 不在 `ToolSchema` 接口上——vitest 绿（esbuild 不查型）而 `pnpm build`/`ext:check` 红。摘掉（真描述 `registerRpcTools` 从契约读），同批摘 i18n 译键（孤儿键那格）。教训入账：**RPC_SCHEMAS 的 schema 只收 `type/properties/required`**，散文进契约 `description`。
+- **仪器账**：vitest 602（31 档：⑬ 加钉、零新档）。cargo 95（+2）。⛔ 加新尺（run-all/CMDS）、零 `tests/*.cjs` 改动（台架 77 格不涉）。
+- **读数**：收口链那几颗数记在 **CHANGELOG R212** 那节（本档⛔ 复述一遍会过期的数）。

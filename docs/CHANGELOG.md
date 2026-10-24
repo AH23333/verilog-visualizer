@@ -7,6 +7,22 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R212（§4#2 收尾）：一键开目录——`revealLastExport` 第 22 颗 RPC；无实参＝闸（桥上⛔ 传路径），落点只在宿主手里（2026-10-25）
+
+> §4#2 的最后一颗：R166 把落点说出口、R211 给桌面人面补上原生另存框，本批把「说出来了但用户还是找不到」那半收掉——导出成功的告示条上长一颗「打开所在目录」按钮。账上那句「要先设计『只许开工程根以内』那道闸」收成更强的一颗：**桥上根本不收路径**。
+
+**形状（一颗按钮、两壳同尺）**
+- 新 RPC `revealLastExport`（第 22 颗；契约在册 59 颗工具）：**无实参**＝闸——落点只在宿主手里（写盘成功那一刻记，工程外挑的也认——R211 起下落是用户自己选的）；会话里还没导出过＝NOT_FOUND 真话（⛔ 编一颗下落）；⛔ mcp 面（agent 弹资源管理器窗＝R170 反尺）。
+- 扩展壳：`dispatch.ts` 模块态 `lastExportLanding`（只有 `saveExportFile` 交互臂写）＋case 走 workbench `revealFileInOS`；桌面壳：`AppState.last_export`（只有 `save_export_ui` 写）＋`reveal_last_export` 起 `explorer /select,<落点>`（实参 `explorer_select_arg` 把正斜杠折反斜杠——`/select` 吃反斜杠；⛔ `.wait()`——explorer 成功也常回 1，只看 spawn 成不成，起不来＝HANDLER_ERROR）。agent 面（`save_export`）⛔ 记落点——agent 导出没有那条告示条，两壳同尺。
+- 前端：告示条类型加 `action?: { label; run }`；导出成功那条改 **sticky**（用户来得及点），按钮只长 `hostId()==='vscode'`（VS Code＋桌面垫片）——浏览器档没有系统文件管理器，藏钮；点击 `revealLastExport().catch(flash(...))`。`ProjectHost` 第 10 颗方法；`exportUtils.ts` 头注释同批改口（「桌面壳**当前不弹对话框**」自 R211 过期）。SandboxCanvas 的沙盒导出（toast 体系）**本批不加按钮**——记录普遍生效，账上登记为开放小口。
+
+**证人**
+- cargo **95/95（+2：`explorer_select_arg` 正反斜杠两形／reveal 链五钉——人面记录点在 `save_export_ui`、agent 面 slice 反钉 ⛮ `last_export`、`NOT_FOUND`/`.spawn()` 在场、`:765` ⛮ `.wait(`、dispatch 臂路由）**・vitest **602/602（31 档，⑬ 加 R212 十一钉：颗数钉 ①-b 21→22、rsReveal 函数体切片、rsUi 记录点、rsSave 反钉、dispatch 记录点/`revealFileInOS`/case；contractReturns 排除名单＋`host.revealLastExport` 登记项）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移（契约动了 ⇒ `docs/API_REFERENCE.md` 再生成落盘随批提交）・台架照旧停跑（零 `tests/*.cjs` 改动，77 格不涉）。
+- **顺手红的四处全是颗数钉同账**：cargo `gates::defaults_roster` 58→59；contractSchemas「全册/tools N 颗」散文尺抓出五处 58→59（CHANGELOG×2／CONFIG_PROTOCOL／GATE_LAYERS／PRODUCT_FORM）；contractReturns 覆盖对账抓出新工具没进「测到/排除」名单。第一轮 build/ext:check 抓出 `RPC_SCHEMAS.revealLastExport.schema.description` 不在 `ToolSchema` 接口上（vitest 的 esbuild 不查型、tsc 查）——摘掉（真描述 `registerRpcTools` 本来就从契约读，:793），同批摘 i18n 对应译键（防孤儿键红）。
+- **本批没量到的那半**＝explorer 真弹窗与 workbench 真定位只有真机量得到——§6 第 10 条加第 6 步（按钮按下文件管理器打开且落点被选中）。
+
+---
+
 ## [未发布 Unreleased] — R211（§4#2 下半颗）：桌面人面的原生另存框——`blocking_save_file`＋`vvh_request` 挪出主线程；agent 面⛔ 跟着弹框（2026-10-25）
 
 > §4#2 下半颗收口（§8AB ⑦：与 #142 同一颗 `tauri-plugin-dialog`，一颗依赖两处落地，⛔ 拆两批各改一次 capabilities ACL——plugin 2.8.3 早已在库，Rust 侧调用照 capabilities 描述⛔ 走 ACL）。上半颗（R166）把落点说出口时桌面还不弹框；本批把框补上，分线照 R170 那把尺：**弹框只归人面**。
@@ -920,7 +936,7 @@
   ⛔ 新造"允许不同"的口径、也⛔ 把分岔塞进豁免名单。名单只剩一颗（`host.saveExportFile` 的 `false` 那支＝对话框取消，桌面壳不弹框），
   且名单每颗**反向查"现在确实还分岔"**——`sys.listTools` 这一颗本批就这样销了账。
 - **`sys.listTools` 学会说清自己交了什么**：两壳都加 `total`＋`scope`（`"contract"`／`"desktop-registry"`）。
-  旧形状＝同一颗 id 在两壳回答两个问题（全册 58 颗 vs 本壳 8 颗），而外部 MCP client 吃的是同一份 `mcp-server.cjs`——
+  旧形状＝同一颗 id 在两壳回答两个问题（全册 59 颗 vs 本壳 8 颗），而外部 MCP client 吃的是同一份 `mcp-server.cjs`——
   数到 8 就写"这工程只有 8 颗工具"＝R172"帽咬了而那句不上屏"那一族的 API 版（§4#27 同族）。
 - **一条真通道证据**：cargo `node_byte_stream_client_can_roundtrip_the_real_pipe`——旧腿是 Rust 客户端连 Rust 服务端，
   而消费方是 Node 的**字节流**（当年就卡在这：`PIPE_READMODE_MESSAGE` 对 Node 客户端当场 error 87）。**首跑即绿**＝实测，⛔ 推断。
@@ -978,7 +994,7 @@
 
 ### 顺手照出来、本批⛔ 动的那半（登记＝§4#37／任务 #113）
 桌面注册表的 `returns` 与契约不同形四颗（`sys.readAudit`／`host.copyToSandbox`／`host.importLegacyData`／`host.saveExportFile`），
-其中两颗更像**契约过期**；而 `sys.listTools` 是**同名两义**——扩展壳交回全册 58 颗、桌面交回自家 8 颗，
+ 其中两颗更像**契约过期**；而 `sys.listTools` 是**同名两义**——扩展壳交回全册 59 颗、桌面交回自家 8 颗，
 外部 MCP client 吃同一份 `mcp-server.cjs` 却无从知道拿到的是全集还是子集（§4#27"这颗工程有多深没有唯一答案"那一族的 API 版）。
 
 ---

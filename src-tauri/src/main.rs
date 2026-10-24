@@ -40,6 +40,12 @@ struct AppState {
     /// `openDoc`/`newDoc` 写它，`{vvh:'doc',op:'edit'}` 靠它才知道该落到哪颗文件——
     /// ⛔ 让"编辑"这条线没有主人（R161 的坏形状：doc 信封被当成未知 RPC 丢掉，改完即丢）。
     open_doc: Mutex<Option<String>>,
+    /// R212·§4#2 收尾（一键开目录）：最近一次**人面**导出的落点（绝对路径，写盘成功那一刻记）。
+    /// 只有 `save_export_ui` 这张人面写它；`reveal_last_export` 读它——桥上⛔ 收路径，
+    /// 那道「只许开工程根以内」的闸因此收成更强的一颗：根本没有路径可收（工程外挑的落点也认，
+    /// R211 起下落是用户自己选的）。agent 面 `save_export` ⛔ 写：两壳同尺——
+    /// 按钮只长在导出成功的告示条上，agent 的导出没有那条告示条。
+    last_export: Mutex<Option<PathBuf>>,
 }
 
 fn project_command(executable: &Path, root: &Path) -> Command {
@@ -169,6 +175,7 @@ fn main() {
         .manage(AppState {
             project_dir: Mutex::new(started_at.clone()),
             open_doc: Mutex::new(None),
+            last_export: Mutex::new(None),
         })
         .setup(move |app| {
             // 启动根＝"这颗进程被怎么叫起来的"那颗判断（R200／#157）：

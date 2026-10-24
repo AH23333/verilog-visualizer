@@ -73,4 +73,6 @@ export const browserHost: ProjectHost = {
   getAllBindings: () => nope('getAllBindings'),
   setDocBindings: () => nope('setDocBindings'),
   jumpToSource: () => nope('jumpToSource'),
+  // R212·§4#2 收尾（一键开目录）：浏览器没有系统文件管理器可亮（界面也不长这颗钮，这颗是防御位）
+  revealLastExport: () => nope('revealLastExport'),
 };

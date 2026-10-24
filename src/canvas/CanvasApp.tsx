@@ -23,7 +23,7 @@ import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二�
 import { useHostCompile, type CompileJob } from './useHostCompile';
 import { settingsStore } from '../store/settingsStore';
 import { buildViewJson } from '../lib/verilog';
-import { getHost, hostFire, type HostConfig } from '../lib/host/host';
+import { getHost, hostFire, hostId, type HostConfig } from '../lib/host/host';
 import { srcParam, isDesktopShell } from '../lib/host/desktop';
 import { compileSourceViaBridge } from '../lib/bridgeCompile';
 import { notifyReady } from '../lib/host/vscodeHost';
@@ -90,7 +90,9 @@ export default function CanvasApp() {
   useEffect(() => { setWaveEpoch((e) => e + 1); }, [viewJson]);
 
   // ---- 轻量提示条（旧 status bar message 的残体：引擎被坏线停了、复制落盘反馈等）----
-  const [notice, setNotice] = useState<{ text: string; sticky?: boolean } | null>(null);
+  // action（R212·§4#2 收尾）：导出成功那条告示条上的「打开所在目录」——落点由宿主自己记，
+  // 桥上⛔ 传路径（那道「只许开工程根以内」的闸收成更强的一颗：根本没有路径可收）。
+  const [notice, setNotice] = useState<{ text: string; sticky?: boolean; action?: { label: string; run: () => void } } | null>(null);
   // 画布右键菜单（openCanvasMenuAt 填充，ContextMenu 点外/Esc 自关）
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -156,7 +158,21 @@ export default function CanvasApp() {
   const entryBase = entryName.replace(/\.(v|sv|vh)$/i, '') || 'circuit';
   const reportExport = useCallback((r: ExportOutcome) => {
     if ('savedAs' in r) {
-      flash(t('已导出：{path}', { path: r.savedAs }));
+      // 导出成功的告示条长住＋带「打开所在目录」（R212·§4#2 收尾·一键开目录）：
+      // 桥上⛔ 传路径（落点只在宿主手里）；浏览器档（hostId 'browser'）没有系统文件管理器＝不长钮。
+      if (noticeTimer.current) clearTimeout(noticeTimer.current);
+      setNotice({
+        text: t('已导出：{path}', { path: r.savedAs }),
+        sticky: true,
+        action: hostId() === 'vscode' ? {
+          label: t('打开所在目录'),
+          run: () => {
+            setNotice(null);
+            getHost().then((h) => h.revealLastExport()).catch((e) =>
+              flash(t('打开所在目录失败：') + String((e as Error)?.message || e).slice(0, 140)));
+          },
+        } : undefined,
+      });
       return;
     }
     if (r.notSaved === 'noCircuit') flash(t('画布上没有电路可导出。'));
@@ -501,15 +517,26 @@ export default function CanvasApp() {
         />
       )}
 
-      {/* 轻量提示条（引擎被坏线停了 / 复制落盘反馈） */}
+      {/* 轻量提示条（引擎被坏线停了 / 复制落盘反馈）；导出成功那条带「打开所在目录」（R212） */}
       {notice && (
         <div data-canvas-notice style={{
           position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 25,
           maxWidth: '70%', padding: '6px 12px', borderRadius: 6,
+          display: 'flex', alignItems: 'center', gap: 8,
           background: 'var(--vscode-editorWarning-background, rgba(217,119,6,0.95))',
           color: 'var(--vscode-editorWarning-foreground, var(--text))', fontSize: 'var(--fs-xs)',
           boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))',
-        }}>{notice.text}</div>
+        }}>
+          <span>{notice.text}</span>
+          {notice.action && (
+            <button onClick={notice.action.run} style={{
+              padding: '2px 10px', border: 'none', borderRadius: 6, cursor: 'pointer',
+              background: 'var(--vscode-button-background, var(--accent))',
+              color: 'var(--vscode-button-foreground, #fff)', fontWeight: 600, fontSize: 'var(--fs-xs)',
+              whiteSpace: 'nowrap',
+            }}>{notice.action.label}</button>
+          )}
+        </div>
       )}
 
       {/* B1：旧版 localStorage 档的一次性迁移条（不迁完一直挂着，⛔ 自动消失） */}

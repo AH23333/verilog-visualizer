@@ -1217,10 +1217,33 @@ pub(crate) fn save_export_ui(app: &AppHandle, state: &State<AppState>, args: Val
     let Some(picked) = dlg.blocking_save_file() else { return Ok(json!(false)); };
     let path = picked.into_path().map_err(|e| errf("HANDLER_ERROR", format!("另存路径解不开: {e}")))?;
     fs::write(&path, bytes).map_err(|e| errf("HANDLER_ERROR", format!("写入失败: {e}")))?;
+    // R212·§4#2 收尾（一键开目录）：人面导出落点由本宿主自己记（写盘成功那一刻；只有这张人面写，
+    // agent 面 `save_export` ⛔ 写——两壳同尺）。`reveal_last_export` 只认这一颗，桥上⛔ 收路径。
+    *state.last_export.lock().unwrap() = Some(path.clone());
     if path.extension().map(|e| e == "djs").unwrap_or(false) {
         push_siblings(app, state);      // 另存成一份部件＝别的画布的部件清单该看见它（与 agent 面同一颗推）
     }
     Ok(json!(export_display_name(&root, &path)))
+}
+
+/// R212·§4#2 收尾（一键开目录）：把最近一次**人面**导出的落点在系统文件管理器里亮出来。
+/// 闸＝无实参（桥上⛔ 收路径，那道「只许开工程根以内」收成更强的一颗——根本没有路径可收）：
+/// 落点只在 `AppState.last_export` 手里（`save_export_ui` 写它、本函数读它）。
+/// 会话里还没导出过＝NOT_FOUND 真话；起 explorer 失败＝HANDLER_ERROR。
+/// ⛔ `.wait()`：explorer 的退出码不可信（成功也常回 1）——只看 spawn 成不成。
+pub(crate) fn reveal_last_export(state: &State<AppState>) -> Result<Value, String> {
+    let landing = state.last_export.lock().unwrap().clone()
+        .ok_or_else(|| errf("NOT_FOUND", "这个会话里还没有导出过（这颗只长在导出成功的那条告示条上）"))?;
+    let sel = explorer_select_arg(&landing);
+    std::process::Command::new("explorer").arg(sel).spawn()
+        .map_err(|e| errf("HANDLER_ERROR", format!("起 explorer 失败: {e}")))?;
+    Ok(json!({ "ok": true }))
+}
+
+/// `explorer /select,<path>` 的实参（⚠ `/select` 吃反斜杠——正斜杠会被当成开关符）：
+/// 统一折成反斜杠。落点在写盘那一刻记下 ⇒ 这里⛔ 走 canonicalize（`\\?\` 前缀 explorer 反而不认）。
+fn explorer_select_arg(path: &Path) -> String {
+    format!("/select,{}", path.to_string_lossy().replace('/', "\\"))
 }
 
 /// 保存框的过滤器＝扩展壳 `dispatch.ts::filtersFor` 的镜像（同一张词表）：按后缀配一颗；
@@ -1771,6 +1794,9 @@ fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value)
         // §4#2 下半颗（R211）：人面（webview）＝原生另存框（save_export_ui）；agent 面（mcpserver
         // 直调 save_export）⛔ 弹框——R170 那把尺反过来也成立：没人在显示器前面，弹的是模态、超时的是 agent。
         "saveExportFile" => save_export_ui(app, state, args),
+        // R212·§4#2 收尾（一键开目录）：导出成功那条告示条上的按钮打到这——落点由宿主自己记
+        // （save_export_ui 写盘成功那一刻），桥上⛔ 收路径＝那道闸收成「根本没有路径可收」。
+        "revealLastExport" => reveal_last_export(state),
         // R202/#159：两臂不再是 no-op——桌面没有 workbench 的 Output 面板，那这两样就该落在盘上：
         // 屏幕诊断区此前是唯一副本，关窗就没（#141 现读改口后真欠的那半颗）。
         "publishProblems" => publish_problems(state, args),
@@ -2490,6 +2516,36 @@ mod write_tests {
         let mcp = include_str!("mcpserver.rs");
         assert!(mcp.contains(r#""host.saveExportFile" => crate::protocol::save_export("#),
             "agent 面也弹框＝agent 一发在用户脸上弹模态、超时的是 agent（R170 复发）");
+    }
+
+    // ── §4#2 收尾（R212·一键开目录）：reveal 的接线臂 ⛔ 起窗就能证 ──────────
+    // explorer 真弹出、真选中那颗文件——只有真机量得到（§6 点验单第 10 条）；
+    // 这里钉的是会红在 cargo 里的那一半：/select 的反斜杠、⛔ wait、只记人面落点、空态真话。
+
+    #[test]
+    fn explorer_select_arg_folds_slashes_for_the_select_switch() {
+        assert_eq!(explorer_select_arg(Path::new("D:/proj/out.svg")), r"/select,D:\proj\out.svg",
+            "`/select` 吃反斜杠——正斜杠会被 explorer 当成开关符，选中不了那颗文件");
+        assert_eq!(explorer_select_arg(Path::new(r"D:\proj\out.svg")), r"/select,D:\proj\out.svg",
+            "本来就是反斜杠的落点照原样（⛔ 二次加工把它改坏）");
+    }
+
+    #[test]
+    fn reveal_records_only_the_human_face_and_never_waits() {
+        let own = include_str!("protocol.rs");
+        // 落点只在人面写盘成功那一刻记（桥上⛔ 收路径＝那道「只许开工程根以内」的闸收成更强的一颗）
+        assert!(own.contains("*state.last_export.lock().unwrap() = Some(path.clone());"),
+            "人面导出没记落点＝reveal 永远 NOT_FOUND，按钮按了没反应");
+        let agent = &own[own.find("fn save_export(").unwrap()..own.find("fn save_export_ui").unwrap()];
+        assert!(!agent.contains("last_export"),
+            "agent 面也记落点＝按钮揭示的可能是 agent 刚写的那颗（人面才长按钮，两壳同尺）");
+        // reveal 臂：空态真话＋只看 spawn（explorer 的退出码不可信——成功也常回 1）
+        let reveal = &own[own.find("fn reveal_last_export").unwrap()..own.find("fn explorer_select_arg").unwrap()];
+        assert!(reveal.contains("NOT_FOUND"), "会话里还没导出过＝NOT_FOUND 真话（⛔ 编一颗下落）");
+        assert!(reveal.contains(".spawn()"), "reveal 没 spawn explorer＝按钮按了没反应");
+        assert!(!reveal.contains(".wait("), "⛔ wait：explorer 的退出码不可信（成功也常回 1），wait 会把假失败报成错");
+        assert!(own.contains(r#""revealLastExport" => reveal_last_export(state)"#),
+            "dispatch 没把按钮那一发路由到 reveal（名册有、臂没有＝桌面壳静默失灵）");
     }
 
     #[test]

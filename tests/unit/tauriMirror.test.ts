@@ -40,7 +40,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // ①-b（R163-A）：必填闸的共享真相——apiRequired.json ↔ dispatch RPC_SCHEMAS.required 逐颗相等（缺＝桌面闸看假册）。
   const reqFixtures = JSON.parse(read('shared/apiRequired.json'));
   it('fixture 必填表 ↔ RPC_SCHEMAS.required 逐颗相等（R163-A；名册颗数同钉）', () => {
-    expect(roster.length, '名册颗数（R163-A 17＝写正文；R163-C 18＝审批回执；R195 19＝姿态读数；R202 20＝编译留档；R203 21＝就地改设置）').toBe(21);
+    expect(roster.length, '名册颗数（R163-A 17＝写正文；R163-C 18＝审批回执；R195 19＝姿态读数；R202 20＝编译留档；R203 21＝就地改设置；R212 22＝一键开目录）').toBe(22);
     expect([...reqFixtures.methods].sort(), 'fixture 名册 vs dispatch 名册分家').toEqual([...roster].sort());
     const seg = dispatch.slice(dispatch.indexOf('const RPC_SCHEMAS'), dispatch.indexOf('export function registerRpcTools'));
     expect(seg.length, 'RPC_SCHEMAS 抽不到＝这把尺瞎').toBeGreaterThan(200);
@@ -685,7 +685,8 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(client).toContain('err.traceId = d.trace');
   });
 
-  // ⑬ R166 两颗**写面回吐落点**双壳同源（§4#2 上半颗）＋R211 桌面人面的原生另存框（§4#2 下半颗）。
+  // ⑬ R166 两颗**写面回吐落点**双壳同源（§4#2 上半颗）＋R211 桌面人面的原生另存框（§4#2 下半颗）
+  //    ＋R212 一键开目录（§4#2 收尾）。
   //    坏形状的样子＝一边回路径、一边回 true/null：落点这句话只能长在返回值上，一边哑巴 ⇒ 那句恒空。
   //    顺带钉两件事：绑定表名只许一颗主人（改名＝桌面壳在同一份工程里读出一张空表），
   //    以及"这是不是桌面壳"只许一颗探测（那句话的措辞按壳分岔，散写三处迟早分家）。
@@ -727,6 +728,25 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(proto, '人面那臂没走原生另存框').toContain('"saveExportFile" => save_export_ui(app, state, args)');
     expect(read('src-tauri/src/mcpserver.rs'), 'agent 面也弹框＝agent 一发在用户脸上弹模态（R170 复发）')
       .toContain('"host.saveExportFile" => crate::protocol::save_export(');
+    // §4#2 收尾（R212·一键开目录）：导出成功告示条上的「打开所在目录」。闸＝无实参（桥上⛔ 传路径），
+    // 落点只在宿主手里（写盘成功那一刻记）；agent 面（save_export）⛔ 记——agent 导出没有那条告示条。
+    const rsReveal = /fn reveal_last_export[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
+    expect(rsReveal, 'Rust reveal 那颗函数体抽取失配（形状变了要同步改本闸）').not.toBe('');
+    expect(rsReveal, '会话里还没导出过＝NOT_FOUND 真话（⛔ 编一颗下落）').toContain('NOT_FOUND');
+    expect(rsReveal, 'reveal 没 spawn 文件管理器＝按钮按了没反应').toContain('.spawn()');
+    expect(rsReveal, '⛔ wait：explorer 退出码不可信（成功也常回 1），wait 会把成功误报成错')
+      .not.toContain('.wait(');
+    expect(rsUi, '人面另存成功没记落点＝reveal 永远 NOT_FOUND（按钮按了没反应）')
+      .toContain('*state.last_export.lock().unwrap() = Some(path.clone());');
+    expect(rsSave, 'agent 面也记落点＝揭示的可能是 agent 刚写的那颗（人面告示条按钮揭示人面下落）')
+      .not.toContain('last_export');
+    expect(proto, 'explorer /select 实参没有一颗主人（折反斜杠散写迟早分家）').toContain('fn explorer_select_arg(');
+    expect(proto, 'dispatch 没把那一发路由到 reveal（名册有、臂没有＝桌面壳静默失灵）')
+      .toContain('"revealLastExport" => reveal_last_export(state)');
+    expect(dispatch, '扩展壳没记人面落点（reveal 臂永远 NOT_FOUND）').toContain('lastExportLanding = target.fsPath');
+    expect(dispatch, '扩展壳 reveal 没走 workbench 的 revealFileInOS（那才是"亮出来"的主人）')
+      .toContain('revealFileInOS');
+    expect(dispatch).toContain("case 'revealLastExport':");
     expect(rsSet, 'Rust 写表回 Null ⇒ 表名丢了').not.toContain('Ok(Value::Null)');
     expect(rsTable, 'Rust 落表回 Null ⇒ 表名丢了').not.toContain('Ok(Value::Null)');
     expect(rsTable, '无名文档那臂⛔ 落表（旧形状 join("") 之后 parent() 折到工程根上一层）').toContain('doc_table_rel');

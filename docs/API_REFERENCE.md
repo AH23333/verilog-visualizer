@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **58** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
+> apiVersion `0.1.0` · 生成工具数 **59** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -55,6 +55,7 @@
 | `host.openDoc` | Open a .djs document (desktop-shell file bridge) | read | none | rpc | — | `openDoc` | 0.5.0 |
 | `host.publishProblems` | Publish Problems | read | none | rpc | — | `publishProblems` | 0.1.0 |
 | `host.readSource` | Read a source body (desktop compile path) | read | none | rpc | — | `readSource` | 0.5.1 |
+| `host.revealLastExport` | Reveal the last export landing | read | none | rpc | — | `revealLastExport` | 0.5.2 |
 | `host.saveExportFile` | Host save-as | file-write | file-write | rpc/mcp | — | `saveExportFile` | 0.1.0 |
 | `host.setDocBindings` | Write one document's binding table | config-write | config-write | rpc/mcp | — | `setDocBindings` | 0.1.0 |
 | `host.status` | Read the shell's posture | read | none | rpc | — | `status` | 0.5.2 |
@@ -1190,6 +1191,23 @@ L4 desktop file bridge: read one source/part body (the readText interface of the
 name:string, content:string
 ```
 
+### `host.revealLastExport` — Reveal the last export landing
+
+R212 · closing #2 of §4 (reveal-the-landing): highlights the most recent human-face export landing in the system file manager (extension shell routes through the workbench revealFileInOS, the desktop arm spawns `explorer /select,<landing>` — only the spawn matters, the explorer exit code is not trustworthy). No arguments = the gate: no path ever crosses the bridge (the old "only inside the project root" gate tightens into a stronger one — there is no path to accept at all); the landing lives only in the host, recorded the moment the write succeeds, and a landing outside the project counts too (since R211 the spot is the user's own choice). Nothing exported yet this session = NOT_FOUND. Not on the mcp surface: an agent popping explorer windows is the R170 ruler in reverse
+
+```json
+{
+  "type": "object",
+  "properties": {}
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true
+```
+
 ### `host.saveExportFile` — Host save-as
 
 Two outcomes branch by caller (R167d): an interactive caller (canvas = a person in front of the screen) gets the native save dialog, cancel = false; a non-interactive caller (mcp/cli = agent) gets no dialog — the name is sanitized, lands in the project root, yields to duplicates with (n), and returns a root-relative name, the same outcome as the desktop shell. The return value is always the landing spot (root-relative inside the project, absolute outside it)
@@ -1661,7 +1679,7 @@ apiVersion:string, schemaVersion:string|null, surfacesGlobal:Record<string,boole
 
 ## 尚未收编（第二批挂账）
 
-- webview RPC：待迁 **0** 颗（契约 rpc 面在册 21 颗已全部走 `executeTool`；名册正本＝`dispatch.ts` 那颗 `RPC_METHODS`，对账锁拿它与契约 rpc 投影双向钉）。
+- webview RPC：待迁 **0** 颗（契约 rpc 面在册 22 颗已全部走 `executeTool`；名册正本＝`dispatch.ts` 那颗 `RPC_METHODS`，对账锁拿它与契约 rpc 投影双向钉）。
 - 契约上账、非 rpc 面且⛔ registry handler：**0** 颗（（无））——这几颗现在由命令面板直调 Extension Host 里的实现，绕开 executeTool。
 - 反向（registry 有 handler 而契约⛔ 上账）：**0** 颗（（无））。
 - OS 拖入的字节流写盘（拖拽 writeDropped 内联中）。

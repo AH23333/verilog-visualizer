@@ -126,6 +126,10 @@ export const vscodeHost: ProjectHost = {
 
   // 片 5：画布双击器件 → 宿主开文本编辑器并滚到那一行
   jumpToSource: (file, line) => rpc<void>('jumpToSource', { file, line }),
+
+  // R212·§4#2 收尾（一键开目录）：无实参＝闸（落点只在宿主手里，桥上⛔ 传路径）；
+  // 会话里还没导出过＝宿主拒（NOT_FOUND），由调用方上屏
+  revealLastExport: () => rpc<void>('revealLastExport', {}),
 };
 
 /**

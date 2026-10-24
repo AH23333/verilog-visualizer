@@ -1,5 +1,5 @@
 // dispatch：webview → 宿主能力的唯一路由（**闸与账都在 executeTool**，本文件只余名册与实现体）。
-// RPC 面**现读 9 颗**（正本＝下面那颗 `RPC_METHODS`）：文件 CRUD/配置文件/剪贴板那批
+// RPC 面**现读 22 颗**（正本＝下面那颗 `RPC_METHODS`）：文件 CRUD/配置文件/剪贴板那批
 // 随旧 React UI 一起退役——文件管理归原生 Explorer 与我们的两颗树，配置归
 // contributes.configuration，画布要的文件内容由宿主**推**（compile/doc init）。
 // ⚠ 颗数是**对账锁**的结果不是抄的：`vscodeShell.test` 三向钉死——「契约 vv-api.defaults 的 rpc 投影
@@ -27,6 +27,11 @@ import { auditToolCall } from './apiAudit';
  *  必须等 activate 期（桩已就位）后首次使用时才建。 */
 let diagnostics: vscode.DiagnosticCollection | undefined;
 let output: vscode.OutputChannel | undefined;
+
+/** R212·§4#2 收尾（一键开目录）：最近一次**人面**导出的落点（绝对路径）。
+ *  只有 `saveExportFile` 的**交互臂**写盘成功那一刻写它（agent 臂⛔ 写——两壳同尺：
+ *  按钮只长在导出成功的告示条上，agent 的导出没有那条告示条）；`revealLastExport` 只认这一颗。 */
+let lastExportLanding: string | undefined;
 function diag(): vscode.DiagnosticCollection { return (diagnostics ??= vscode.languages.createDiagnosticCollection('Verilog Viz')); }
 function out(): vscode.OutputChannel { return (output ??= vscode.window.createOutputChannel('Verilog Visualizer')); }
 
@@ -139,6 +144,7 @@ export const RPC_METHODS = [
   'agentConfig', 'agentRun',
   'listDocs', 'openDoc', 'newDoc',
   'listSources', 'readSource', 'writeTextFile', 'agentApproval', 'status', 'compileLogSnapshot',
+  'revealLastExport',
 ] as const;
 export type RpcMethod = typeof RPC_METHODS[number];
 
@@ -255,7 +261,21 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       });
       if (!target) return false;
       await vscode.workspace.fs.writeFile(target, bytes);
+      // R212·§4#2 收尾（一键开目录）：人面导出落点由宿主自己记（绝对路径）——
+      // `revealLastExport` 只认这一颗，桥上⛔ 传路径（那道"只许开工程根以内"的闸收成更强的一颗：
+      // 根本没有路径可收，工程外挑的落点也认——R211 起下落是用户自己选的）。
+      lastExportLanding = target.fsPath;
       return rootRel(projectRoot(context), target);
+    }
+
+    // R212·§4#2 收尾（一键开目录）：把最近一次**人面**导出的落点在系统文件管理器里亮出来。
+    // 无实参＝闸的一半（落点只在宿主手里）；会话里还没导出过＝NOT_FOUND 真话。
+    case 'revealLastExport': {
+      if (!lastExportLanding) {
+        throw new ToolError('NOT_FOUND', '[API_NOT_FOUND] host.revealLastExport：这个会话里还没有导出过（这颗只长在导出成功的那条告示条上）');
+      }
+      await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(lastExportLanding));
+      return { ok: true };
     }
 
     // Problems/Output 的 workbench 接管（片 4）
@@ -745,6 +765,15 @@ const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema }> = {
         prompt: { type: 'string', description: '用户给 agent 的指令' },
       },
       required: ['sessionId', 'prompt'],
+    },
+  },
+  revealLastExport: {
+    title: '一键开目录（导出落点）',
+    // 无实参＝闸（⚠ 这句不进 schema——ToolSchema 那颗接口只收 type/properties/required；
+    // 真描述 registerRpcTools 从契约那颗读，:793）：桥上⛔ 传路径，落点只在宿主手里
+    schema: {
+      type: 'object',
+      properties: {},
     },
   },
 };

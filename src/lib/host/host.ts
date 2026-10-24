@@ -60,7 +60,7 @@ export class HostUnsupported extends Error {
 }
 
 /**
- * 统一调用层的接口面（片 5 起 9 颗，与宿主 dispatch 的 case 表同账）。
+ * 统一调用层的接口面（片 5 起 9 颗＋R212 一键开目录 1 颗＝10 颗，与宿主 dispatch 的 case 表同账）。
  * 所有方法都是"尽力而为"：失败要么抛 `HostUnsupported`，要么抛宿主原始错误，
  * 由调用方决定吞掉还是提示。
  */
@@ -75,10 +75,15 @@ export interface ProjectHost {
   updateConfig(key: string, value: string | number | boolean): Promise<HostConfig>;
 
   /* "另存为"式导出。**交回落点**（根相对；用户存到工程外＝绝对路径），用户在对话框里按取消才回 `false`
-     （⛔ 报错——取消是正常下落）。R166 前这颗回 `true`：桌面壳不弹对话框、直接落工程根，
-     于是"导出"按下去屏幕上一个字都不出现，用户只能自己去翻目录（PRODUCT_FORM §4#2）。
-     mime 是给调用方语义用的（文件类型与某些浏览器的另存行为靠它）。 */
+      （⛔ 报错——取消是正常下落）。R166 前这颗回 `true`：桌面壳不弹对话框、直接落工程根，
+      于是"导出"按下去屏幕上一个字都不出现，用户只能自己去翻目录（PRODUCT_FORM §4#2）。
+      mime 是给调用方语义用的（文件类型与某些浏览器的另存行为靠它）。 */
   saveExportFile(bytes: Uint8Array, defaultName: string, mime: string): Promise<string | false>;
+
+  /* R212·§4#2 收尾（一键开目录）：把最近一次**人面**导出的落点在系统文件管理器里亮出来。
+     **无实参＝闸**：桥上⛔ 传路径（那道「只许开工程根以内」收成更强的一颗——根本没有路径可收），
+     落点只在宿主手里（写盘成功那一刻记，工程外挑的也认）。会话里还没导出过＝宿主拒（NOT_FOUND）。 */
+  revealLastExport(): Promise<void>;
 
   /* Problems/Output 的 workbench 接管（片 4）：vscode 档落 DiagnosticCollection / OutputChannel。 */
   publishProblems(items: ProblemItem[]): Promise<void>;

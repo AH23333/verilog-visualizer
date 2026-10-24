@@ -693,6 +693,18 @@
       "idempotent": true,
       "since": "0.5.1",
       "description": "L4 桌面壳文件桥：读一份源码/部件正文（闭包引擎 buildClosure 的 readText 接口）。射程＝编译域 ∪ .djs/.gate 部件；越界 BAD_ARGS、缺档 NOT_FOUND、超 2 MiB 帽 TOO_LARGE"
+    },
+    "host.revealLastExport": {
+      "perm": "read",
+      "sideEffects": "none",
+      "surfaces": [
+        "rpc"
+      ],
+      "ref": "revealLastExport",
+      "returns": "ok:true",
+      "idempotent": true,
+      "since": "0.5.2",
+      "description": "R212·§4#2 收尾（一键开目录）第 22 颗：把最近一次**人面**导出的落点在系统文件管理器里亮出来（扩展壳走 workbench revealFileInOS，桌面臂 `explorer /select,<落点>`——只看 spawn 成不成，explorer 的退出码不可信）。无实参＝闸：桥上⛔ 传路径（「只许开工程根以内」那道闸收成更强的一颗——根本没有路径可收），落点只在宿主手里（写盘成功那一刻记，工程外挑的也认——R211 起下落是用户自己选的）；会话里还没导出过＝NOT_FOUND。⛔ mcp 面：agent 弹资源管理器窗＝R170 反尺"
     }
   }
 }

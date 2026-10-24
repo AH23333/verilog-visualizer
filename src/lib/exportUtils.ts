@@ -15,7 +15,8 @@ export type ExportOutcome =
 /**
  * 统一导出落盘 —— 单一真源（⛔ 再留"原生对话框"与"<a download>"两套轨）：
  *  - VS Code Webview（主宿主）：经 Extension Host 的"另存为"，弹系统对话框；用户取消＝`cancelled`。
- *  - 桌面壳（Tauri）：**当前不弹对话框**，直接落工程根 ⇒ 交回落点名由调用方上屏（PRODUCT_FORM §4#2）。
+ *  - 桌面壳（Tauri）：R211 起也是原生另存框（`save_export_ui`＋`blocking_save_file`，两壳人面同形）
+ *    ⇒ 交回落点由调用方上屏（PRODUCT_FORM §4#2）。
  *  - 浏览器（dev / 无头 QC）：回退 `<a download>`，让 r12/audit3/r26/r37 等下载类闸门仍可判。
  * 宿主选择与探测全在 `lib/host/host.ts`（⛔ 让探测长回某个具体文件里）。
  */
