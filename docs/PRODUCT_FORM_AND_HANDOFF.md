@@ -1759,3 +1759,20 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 
 **本刀途中抓回一笔 R200 码束混入的回归**（主 tsc 报的，非本刀引入）：`SandboxToolbar.tsx` 的「部件绑定」按钮 onClick 被换成了 `/* 空转 */` 占位——setter 还在解构、对话框还挂着、右键菜单那颗活得好好的，唯独顶部按钮按了没反应（＝"看得见而⛔ 通"最坏的一种；r84 台架锚也吃失配）。已还原原接线（`activeFile && setFileBindingId(activeFile.id)`，与 r84-mutate 的 from 锚逐字同串）。⚠ 这笔说明：R200 码束收口时的"主 tsc 零"读数**对当时那份盘成立、对盘上混入的行为回归无效**——tsc 只抓了 unused setter 这条边线，靠的是 noUnusedLocals 恰好覆盖；行为级回归（按钮空转但类型完整）只有 r84 那类台架锚或活验能抓，**台架停跑的敞口这笔又演示了一遍**。
 
+## 8AZ. R202 会话快照（#159 编译日志宿主侧留档刀，2026-10-24 开工——**设计定稿·施工中**，随做随更）
+
+**目标**（#141 现读改口后的真欠，§8AW 队列第三项）：桌面编译日志此前**屏幕诊断区是唯一副本**——`useHostCompile.ts` 把每轮 yosysLog/problems 经 `appendOutput`/`publishProblems` 送来，桌面两臂 `Ok(Value::Null)` 吞掉 ⇒ 关窗就没、agent 无从查上一轮编译炸在哪。
+
+**设计定稿（两束切）**：
+- **束1（留档＋出口）**：①`appendOutput` 臂落 `.vv/logs/compile.log`（追加＋时间戳行，帽 256KB＝TEXT_WRITE_CAP 同档，超帽裁头留尾＋裁断标记行）；②`publishProblems` 臂落 `.vv/logs/problems.json`（覆写快照＝"当前诊断态"语义，空数组＝清空照落）；③**第 19 颗 RPC `compileLogSnapshot`**：回 `{log, problems, archivedAt}`（两档现读；缺席＝空＋null）——人面束2 用它、agent 面它也在桌面桥注册表第 11 颗（sys.readCompileLog? **裁决：不加注册表颗**，桌面桥读工程文件走 res.readProjectFile⛔ 在册——留档走 RPC 出口就够 agent 用 `sys.describeTool` 问路，别为出口造第 11 颗，账挂 #159 后半）。④扩展壳同名臂＝恒空快照＋note"本壳日志住 Output 面板实时，无宿主留档"（名册等式语义腿，extensionHost 真话格）。
+- **束2（人面还原）**：CanvasApp 起手拉 `compileLogSnapshot`——有留档就把 yosysLog 灌回诊断区并带一句"上次会话的留档"（诚实标注⛔ 本轮编译）。动 SPA ⇒ 截图取证＋活验档。
+- 两束都过的闸：fixture 19・契约行（perm read/surfaces rpc/idempotent true/returns）・i18n 键・vscodeShell 三表自动・tauriMirror① 自动・cap 裁尾 cargo 臂・`.vv/logs` 与 `.vv/audit` 同族⛔ 入库（gitignore `.vv/` 已罩）。
+
+**落点清单**：
+1. ☐ 束1 Rust：append_output/publish_problems 两臂实装＋compile_log_snapshot＋cargo 臂（写读往返・256KB 裁尾・problems 覆写・空工程）。
+2. ☐ 束1 TS：dispatch 名册/case/schema＋fixture＋契约＋desktop 桥＋extensionHost 真打格＋i18n。
+3. ☐ 束1 验证：cargo・vitest 全量・双 tsc（⛔ 动 SPA ⇒ 免批）。落账＋两束提交（束1 先走）。
+4. ☐ 束2：CanvasApp 起手还原＋活验（r? 新档或扩 r164）＋截图两态＋提交。
+
+**基线**：HEAD ecbd676・vitest 581/581・cargo 81/81・主 tsc 零・build ✓（R201 收官态）。
+
