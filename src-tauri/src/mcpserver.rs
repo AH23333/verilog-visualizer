@@ -301,7 +301,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
     DesktopTool {
         id: "host.saveExportFile",
         title: "宿主另存为",
-        description: "把 base64 字节落进工程（桌面壳＝直接落工程根，与扩展壳非交互档同形；(n) 让位，回落点名）。实体＝protocol::save_export。",
+        description: "把 base64 字节落进工程（桌面 agent 面＝直接落工程根不弹框；人面＝原生另存框，见 protocol::save_export_ui；(n) 让位，回落点名）。实体＝protocol::save_export。",
         required: &["base64", "defaultName"],
         returns: "string",
         perm: "file-write",
@@ -1205,7 +1205,9 @@ mod tests {
     /// R198 再把 `returns` 也纳进来，并按契约的 ` | ` **分支**比（两颗写面那颗串旧版在说一件实现体从没做的事：`skipped` 从未存在过；
     /// `sys.listTools` 两壳各交一支，从此靠分支对齐而不是靠豁免）。
     /// ⚠ 只剩**一颗**有意分岔走下面那份带理由的名单，且名单每颗都反向查"现在确实还分岔"（⛔ 让过期名单把闸养瞎）：
-    ///   · `host.saveExportFile`＝契约 `string|false` 里 `false` 那支是"用户在保存对话框按了取消"，桌面壳不弹对话框＝那支永不出现。
+    ///   · `host.saveExportFile`＝契约 `string|false` 里 `false` 那支是"用户在保存对话框按了取消"——
+    ///     弹框只发生在桌面**人面**（`protocol::save_export_ui`，§4#2 下半颗 R211）；本表（MCP 注册表＝
+    ///     agent 直调 `save_export`）⛔ 弹框 ⇒ 那支在 MCP 面永不出现（R170 反尺：没人在显示器前面）。
     /// 为什么必须由 cargo 再跑一遍（vitest 那侧也有同款尺）：这张表住在 Rust，而 vitest 那把靠**正则切片**读它——
     /// 切片形状一改（多一个字段、换行缩进）那把尺就静默少抓几颗。这颗吃的是编译进程序的 `DESKTOP_TOOLS` 本体＝
     /// agent 真正看到的值（"声明式证据要问调用点在哪一行"那一族的路径版）。
@@ -1214,7 +1216,7 @@ mod tests {
         let c = contract_tools();
         let c = &c["tools"];
         let known: std::collections::HashMap<&str, &str> = [
-            ("host.saveExportFile", "契约的 false 那支＝对话框取消；桌面壳不弹对话框＝那支永不出现"),
+            ("host.saveExportFile", "契约的 false 那支＝对话框取消；弹框只在人面（save_export_ui）——MCP 面＝agent 直调⛔ 弹框，那支在 MCP 面永不出现"),
             ("sys.selfCheck", "两壳各交自己的事实：扩展壳有 registry 运行期词表（registeredTools/pendingHandlers）与缓冲批量落盘机制（audit.ready/pending/lost/lastError），桌面⛔ 这两族——注册表是静态表、账一行一写；桌面专属的 contractMcpOffDesktop（子集差报数）扩展壳同样没有。共有维（drift.registeredOffContract/override/grants/verdict/findings）语义逐字对齐。"),
         ].into_iter().collect();
         let mut checked = 0usize;

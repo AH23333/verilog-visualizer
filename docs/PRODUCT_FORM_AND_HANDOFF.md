@@ -192,7 +192,7 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | # | 项 | 当前状态 | 建议 |
 |---|---|---|---|
 | 1 | 工程目录来源 | Tauri 下固定 = 运行 `pnpm app` 的 **cwd** | 后续加「选择文件夹」对话框（`tauri::api::dialog`） |
-| 2 | `saveExportFile` | 直接落工程目录，**不弹系统另存为**。⚠ 上一版建议那句「接 `tauri::api::dialog::save`」是 **Tauri v1 的 API**（本壳 `src-tauri/Cargo.toml` 现读只有 `tauri = "2"`＋`serde`/`serde_json`/`base64` 四颗依赖；v2 把对话框挪进 `tauri-plugin-dialog`，接它＝新增 crate＋改 capabilities ACL） | ✅ **上半颗 R166 已做**＝两颗壳都交回**落点**，桌面画布/沙盒那句写明「已导出到工程目录：<名>」（证人＝r12 [F4] 逐字上屏＋漂移闸⑬）。⚠ 仍开放的下半颗＝原生另存对话框（付新依赖）＋一键开目录（`std::process::Command` 起 `explorer` 即可，⛔ 新 crate，但要先设计"只许开工程根以内"那道闸）；⛔ 把"请自己去目录里找"当交付。⚠ **R170 关掉的是另一颗**：vscode 壳那颗对话框此前对**任何**调用方都弹（含 mcp 面的 agent）＝agent 一发在用户脸上弹模态、桥侧 30s 超时而弹窗留在屏幕上；现在它只归交互调用方，agent 那一发与桌面壳同形（非模态落工程根） |
+| 2 | `saveExportFile` | ✅ **下半颗·原生另存 R211 已做**（人面＝`protocol::save_export_ui` 原生另存框：`tauri-plugin-dialog` 的 `blocking_save_file`——与 #142 同一颗依赖；取消＝回 `false`、落点工程根内＝根相对名／外＝绝对路径；`vvh_request` 因此改 `#[tauri::command(async)]` 挪出主线程，Tauri 文档：不带 async 的命令在主线程执行、blocking 框⛔ 主线程；agent 面 `mcpserver` 直调 `save_export` ⛔ 弹框——R170 反尺）。⚠ 上半颗 R166 已做＝两颗壳都交回**落点**。⚠ 仍开放＝**一键开目录**（`std::process::Command` 起 `explorer`，⛔ 新 crate，要先设计"只许开工程根以内"那道闸）＋真机点验（§6 第 10 条）。⚠ 上一版建议那句「接 `tauri::api::dialog::save`」是 **Tauri v1 的 API**（v2 把对话框挪进 `tauri-plugin-dialog`） | 弹框只归**交互调用方**（R170 定的线）；⚠ R170 关掉的是另一颗：vscode 壳那颗对话框此前对**任何**调用方都弹（含 mcp 面的 agent），现在它只归交互调用方，agent 那一发与桌面壳同形（非模态落工程根） |
 | 3 | `jumpToSource` | Tauri 下 no-op | 调系统默认编辑器打开即可，或保持 no-op |
 | 4 | `publishProblems` / `appendOutput` | Tauri 下 no-op（无 workbench）。⚠ R164 现读的连带后果：**编译被绑定拦下时，那句话只活在 no-op 通道里**——桌面用户看到的是"还没有电路"而⛔ 一句原因 | VS Code 壳照旧；桌面壳那半颗已由 R164 补上（`runCompileJob` 把首条 `bindingErrors` 同时贴到画布告示，闸门 [7] 钉"上送＝上屏"两颗都要）。轻量 Problems 面板仍开放 |
 | 5 | Agent「后端选择 / Key 配置」UI | 当前 `getAgentHost().configure` 已存在但 **ChatPanel 没暴露设置入口**，默认 mock | 在 ChatPanel 加后端/模型/Key 输入；或读宿主设置 |
@@ -303,13 +303,13 @@ pnpm app:vscode                             # 或 VS Code 里 F5「运行 扩展
   3. 用外部编辑器改那颗 `.v`（比如把某颗门改名）→ 存盘 → 按「重新编译」→ 图跟着变（⛔ 刷新窗口/重开应用）；
   4. 故意把一颗子模块的绑定删掉（`<目录>/.verilogviz.json` 里那颗键）→ 按「重新编译」→ 画布清台**且**告示条上出现那句 `BINDING_MISSING`（桌面壳⛔ Problems 面板，那句话只活在告示上）；
   5. 失败面预告：第 2 步没图而终端 `[vv-host]` 也无报错 ⇒ 先看 `readSource` 有没有回包（F12 网络/RPC 流水），那颗 2 MiB 帽与域界都是**明确抛错**而⛔ 静默空串。
-- **R166 导出落点点验＝§6 新增第 6 条**（假宿主侧 `r12` [F4] 已逐字量到那句话，缺的是真窗与真盘）：
+- **R166 导出落点点验＝§6 新增第 6 条**（假宿主侧 `r12` [F4] 已逐字量到那句话，缺的是真窗与真盘。⚠ R211 起桌面人面先弹原生另存框、句子改「已导出：{path}」＝这格的**桌面半**由下面第 10 条接管；VS Code 半照旧）：
   1. `pnpm app` → 首页选一份 `.v` → 出图后按「导出」→「SVG 图片」；
   2. **屏幕上**出现「已导出到工程目录：`<名>_circuit.svg`」那一颗告示条（⛔ 只有 toast 一闪而看不出落到哪）；
   3. **工程根目录里**确有那颗文件，且文件名与那句**逐字相同**（重名第二呼应自动 `(2)` 让位，那句也跟着变）；
   4. 把那颗改成只读或塞满磁盘再按一次 → 屏幕上要说的是**失败**（带 `[API_HANDLER_ERROR]` 那句 why），⛔ 再报成"画布上没有电路"；
   5. 失败面预告：文件在而屏幕上没那句 ⇒ 看 `save_export` 的返回（Rust 那份必须是 `json!(final_name)` 而⛔ `json!(true)`，漂移闸⑬钉着）；
-     三样都对而用户仍找不到文件＝§4#2 下半颗（原生另存／一键开目录）照旧开放，⛔ 把这格算成已验证。
+     三样都对而用户仍找不到文件＝§4#2 下半颗剩**一键开目录**仍开放（原生另存已由 R211 落地，见第 10 条），⛔ 把这格算成已验证。
 - **R167b 绑定表两壳同判据点验＝§6 新增第 7 条**（夹具成对判据已在 cargo/vitest 两侧量过，缺的是真窗与真盘）：
   1. 在**含多档 `.djs` 的目录**里（本仓可直接用 `test_files/alu_top`）`pnpm app` → 开其中一份文档；
   2. 先 `cat <目录>/.verilogviz.json` 记下**别档前缀键的颗数**（本仓那棵树现读是 10 条住 6 颗宿主档）；
@@ -348,6 +348,12 @@ pnpm app:vscode                             # 或 VS Code 里 F5「运行 扩展
   4. **`findFiles` 那笔旧欠账改为"不必再测"**：R170 在 `shared/projectScan.ts` 头里登记过"`findFiles` 会吃用户的
      `files.exclude`/`search.exclude`，本仓没量过"。现读该产品路径 `.findFiles(` 命中 **0 颗** ⇒ 这条耦合已经不在射程内，
      ⛔ 再拿它当"两壳同一份清单"的未知数。要顺手复查的是**改一次 `search.exclude` 后清单不动**（一次点击的量，⛔ 靠文档说）。
+- **R211 桌面人面原生另存框点验＝§6 新增第 10 条**（cargo/vitest 已钉死分线、取消臂、落点口径与线程接线；`blocking_save_file` 真弹出只有真窗量得到）：
+  1. 含 `.v` 的工程里 `pnpm app` → 画布出图 → 按「导出」→「SVG 图片」→ **先弹系统另存框**（起手在工程根、预填 `<名>_circuit.svg`、过滤器一颗 SVG）；
+  2. 挑工程根**以外**的目录存 → 屏幕那句「已导出：{path}」里是**绝对路径**（⛔ 再说"工程目录"——用户自己挑的下落）；
+  3. 按取消 → 屏幕说「导出已取消（没有写文件）。」（⛔ 报成失败），盘上没多文件；
+  4. 同一工程里让 agent 走 MCP 面 `host.saveExportFile`（或桌面桥起后用外部 MCP client）→ **没有对话框弹出**、文件直接落工程根带回 `(n)` 让位名（R170 反尺的人面镜像）；
+  5. 失败面预告：第 1 步按钮按下后无框且无告示 ⇒ 先看 `vvh_request` 是不是还带 `#[tauri::command(async)]`（回主线程＝`blocking_save_file` 把事件泵堵死，cargo/vitest 接线钉都会红，先跑它们）。
 
 ## 7. Git / 工作树状态（2026-10-21 刷新——旧"全部未提交"段作废）
 
@@ -371,7 +377,7 @@ pnpm app:vscode                             # 或 VS Code 里 F5「运行 扩展
 
 **P2 — 产品化打磨**
 3. ChatPanel 加「后端/模型/Key」设置入口（现默认 mock，configure 链路已通）；
-4. ~~`saveExportFile` 接系统另存~~ **已做**（R167d 交互式＝原生另存框，非交互＝消毒落工程根；桌面 `save_export` 也已有真身）。
+4. ~~`saveExportFile` 接系统另存~~ **已做**（R167d 交互式＝原生另存框，非交互＝消毒落工程根；桌面人面 R211 也接上原生另存框＝`save_export_ui`，桌面 `save_export` 也已有真身）。
    剩下的是**同一张 switch 里三颗交回 `Ok(Value::Null)` 的哑巴臂**（现读 `src-tauri/src/protocol.rs`：`jumpToSource` / `publishProblems` / `appendOutput`）——
    TS 侧三颗都有真身（开编辑器并 revealRange／填 DiagnosticCollection／写 OutputChannel），桌面侧**报成功而什么都没做**。
    第一颗是能修的（工程根界内把那颗 `.v` 交给系统默认程序，⛔ 新 crate；越界就响亮地 Err）；
@@ -1923,4 +1929,20 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 **队列现读**：#137 收口 ⇒ 并列队列还开 §4#2 下半（原生另存，与 #142 共用 `tauri-plugin-dialog`）——并列队列至此排空，下一刀以 §4#2 下半起。
 
 **证人**：vitest **602/602（31 档，+1：apiVerdicts 4 格）**・cargo **90/90（+1：`verdicts_match_shared_fixtures`；读回尺改写零删）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉）。
+
+## 8BJ. R211（§4#2 下半颗）：桌面人面的原生另存框——`blocking_save_file`＋`vvh_request` 挪出主线程；agent 面⛔ 跟着弹框（2026-10-25）
+
+**登记收口**：§8AB ⑦ 那句「与 ① 同一颗 `tauri-plugin-dialog`，一颗依赖两处落地，⛔ 拆两批各改一次 capabilities ACL」——#142 已把 plugin 2.8.3 接进库（`main.rs` 挑工程目录），本批零新依赖、零 ACL 改动（capabilities 那份描述早已写明 Rust 侧调用⛔ 走 ACL 面）。上半颗（R166）交付时桌面还不弹框；本批把框补上，**弹框只归人面**（R170 定的线）。
+
+**两臂分线**：桌面两颗调用面天然分道——`vvh_request`（webview＝人）与 `mcpserver`（agent）。人面新 `protocol::save_export_ui`：`blocking_save_file` 原生另存框（起手目录＝工程根、预填 `defaultName`、过滤器＝扩展壳 `filtersFor` 词表镜像 `dialog_filter`）→ 取消＝`Ok(json!(false))`（正常下落）→ 选中＝写盘＋交回落点（`export_display_name`：根内＝根相对名／根外＝绝对路径＝扩展壳 `rootRel` 同口径；`.djs` 照旧 `push_siblings`）。agent 面 `save_export` 原样（消毒→工程根→`(n)`），`mcpserver` 直调零改动——扩展壳按 `caller.interactive` 分的那道线，桌面按调用面分，同一把尺。
+
+**线程暗礁（本批最重的一颗）**：Tauri 官方文档明写**不带 async 的命令在主线程执行**——`vvh_request` 一直就在主线程跑；而 `blocking_save_file` ⛔ 主线程（插件文档明写；主线程上＝事件泵被堵死＝对话框永远不出，**无编译期诊断**）⇒ `vvh_request` 改 `#[tauri::command(async)]`。其余路径全是线程安全件（Mutex 状态/fs/emit），零行为差。这颗钉了三处：cargo 接线臂＋vitest ⑬＋§6 第 10 条失败面预告。
+
+**文案翻正**：画布导出句两壳统一「已导出：{path}」——桌面那句「已导出到工程目录」在用户挑到工程外时会说谎；i18n 孤儿键同批删（i18n 闸孤儿格守着）。`KNOWN_DIV`（`host.saveExportFile`）照留——它钉的是**桌面 MCP 注册表**的 `returns:"string"`，MCP 面⛔ 弹框那支 false 在那张表里永不出现（理由改口：弹框只发生在人面）。
+
+**本批没量到的那半**：`blocking_save_file` 真弹出只有真窗量得到（cargo/vitest 量的是分线、取消臂、落点口径与线程接线）——§6 新增第 10 条点验（弹框／取消回「导出已取消」／工程外回绝对路径句／agent 面无框）。**一键开目录照旧开放**（§4#2 行 2）。
+
+**队列现读**：§4#2 下半（原生另存）收口 ⇒ **并列队列排空**。下一刀候选（无排序，现读裁定）：§4#2 剩的**一键开目录**（要先设计"只许开工程根以内"那道闸）／真机格清账（§6 第 10 条等，归有真机的人）。
+
+**证人**：vitest **602/602（31 档，⑬ 加人面七钉＋KNOWN_DIV 理由改口；i18n 孤儿键删）**・cargo **93/93（+3：`export_display_name` 四形／`dialog_filter` 词表镜像／人面-agent 面分线＋线程接线钉；闸⑫ 第一跑抓 `IO_ERROR`＝TS 词表外码，改 `HANDLER_ERROR`）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉）。
 

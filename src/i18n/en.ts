@@ -53,7 +53,6 @@ export const EN: Record<string, string> = {
   '画布上没有电路可导出。': 'No circuit on the canvas to export.',
   '这份编译没有产出综合网表，无法导出。': 'This compilation produced no synthesized netlist to export.',
   '已导出：{path}': 'Exported: {path}',
-  '已导出到工程目录：{path}': 'Exported into the project folder: {path}',
   '导出已取消（没有写文件）。': 'Export cancelled (no file was written).',
   '导出失败：': 'Export failed: ',
   '先编译出电路，再复制到沙盒。': 'Compile a circuit first, then copy it to the sandbox.',

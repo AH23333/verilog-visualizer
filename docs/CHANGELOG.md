@@ -7,6 +7,22 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R211（§4#2 下半颗）：桌面人面的原生另存框——`blocking_save_file`＋`vvh_request` 挪出主线程；agent 面⛔ 跟着弹框（2026-10-25）
+
+> §4#2 下半颗收口（§8AB ⑦：与 #142 同一颗 `tauri-plugin-dialog`，一颗依赖两处落地，⛔ 拆两批各改一次 capabilities ACL——plugin 2.8.3 早已在库，Rust 侧调用照 capabilities 描述⛔ 走 ACL）。上半颗（R166）把落点说出口时桌面还不弹框；本批把框补上，分线照 R170 那把尺：**弹框只归人面**。
+
+**形状（两臂分线＝扩展壳 `caller.interactive` 的桌面版）**
+- 桌面两颗调用面天然分道：`vvh_request`（webview＝人）／`mcpserver`（agent）。人面新 `protocol::save_export_ui`：原生另存框（起手目录＝工程根、预填 `defaultName`、过滤器＝扩展壳 `filtersFor` 同一张词表镜像 `dialog_filter`）→ 取消＝回 `false`（正常下落，⛔ 报错）→ 选中＝写盘＋交回**落点**（工程根以内＝根相对名、以外＝绝对路径＝`export_display_name`，与扩展壳 `rootRel` 同口径；`.djs` 照旧 `push_siblings`）。
+- agent 面 `save_export` 原样（消毒→工程根→`(n)` 让位）——R170 那颗教训反过来也成立：没人在显示器前面，弹的是模态、超时的是 agent。`mcpserver` 直调零改动（描述与有意分岔理由改口：弹框只发生在人面）。
+- **线程是本批的暗礁**：Tauri 官方文档明写**不带 async 的命令在主线程执行**（`vvh_request` 一直就在主线程跑），而 `blocking_save_file` ⛔ 主线程（插件文档明写；主线程上＝事件泵被堵死＝对话框永远不出，无编译期诊断）⇒ `vvh_request` 改 `#[tauri::command(async)]` 挪出主线程；其余路径全是线程安全件（Mutex 状态/fs/emit），零行为差。
+- 文案同批翻正：画布导出句两壳统一「已导出：{path}」——桌面那句「已导出到工程目录」在用户挑到工程外时会说谎（R211 起用户自己挑下落）；i18n 孤儿键同批删（i18n 闸孤儿格守住），`KNOWN_DIV`／⑬ 的分岔理由同步改口。
+
+**证人**
+- cargo **93/93（+3：`export_display_name` 四形（根内折相对／根外绝对／根本身）／`dialog_filter` 词表镜像含没后缀臂／人面-agent 面分线＋线程接线钉（`command(async)`＋dispatch 臂路由＋mcpserver agent 面反钉））**・vitest **602/602（31 档，⑬ 加人面七钉：`blocking_save_file` 在场、取消＝`Ok(json!(false))`、⛔ `json!(true)`、`#[tauri::command(async)]`、`"saveExportFile" => save_export_ui`、mcpserver agent 面反钉；闸⑫ 抓出第一跑的 `IO_ERROR`＝TS 词表外码，改 `HANDLER_ERROR`）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移・台架照旧停跑（零 `tests/*.cjs` 改动，77 格不涉）。
+- **本批没量到的那半**＝对话框本体只在真窗口里发生（cargo/vitest 量不到 `blocking_save_file` 真弹出）——真机那格归 §6 点验单第 10 条（弹框、取消回「导出已取消」、挑工程外回绝对路径句）。
+
+---
+
 ## [未发布 Unreleased] — R210（#137 另半颗）：verdict 折叠收成一份主人——`shared/apiVerdicts.ts`＋成对夹具，两壳同吃；fail() 的 verdict 从此是码的纯函数（2026-10-25）
 
 > §8AC 登记的 #137 余项收口：「共享 hint/verdict 主人与成对夹具仍归 #137」。R200 束1 就地补了桌面那张表（`verdict_for`＋六调用点）之后，两壳仍各揣一份真源、靠 cargo 读 TS 源文对账（单向、脆）——本批把折叠加进 `shared/` 主人队列（apiOverlay／apiGrants／hostConfig 同款）。

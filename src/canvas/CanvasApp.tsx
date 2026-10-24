@@ -151,14 +151,12 @@ export default function CanvasApp() {
   useEffect(() => { if (selfSrc) void runSelfCompile(); }, [selfSrc]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- 导出（落盘统一走 host.saveExportFile；取消是正常下落，⛔ 报成错）----
-  // 宿主交回**落点**（R166）：桌面壳不弹对话框、直接落工程根，那句"已导出：<名>"是这一侧
-  // 唯一说得出"文件到哪儿去了"的地方（PRODUCT_FORM §4#2 的下半颗＝原生另存/一键开目录，仍开放）。
+  // 宿主交回**落点**（R166）：人面两壳都是原生另存框（桌面＝§4#2 下半颗 R211 落地），用户自己挑的
+  // 下落 ⇒ 句子只报事实（"已导出：<落点>"），⛔ 再替用户断言"在工程目录里"（挑到工程外＝那句话会说谎）。
   const entryBase = entryName.replace(/\.(v|sv|vh)$/i, '') || 'circuit';
   const reportExport = useCallback((r: ExportOutcome) => {
     if ('savedAs' in r) {
-      flash(isDesktopShell()
-        ? t('已导出到工程目录：{path}', { path: r.savedAs })
-        : t('已导出：{path}', { path: r.savedAs }));
+      flash(t('已导出：{path}', { path: r.savedAs }));
       return;
     }
     if (r.notSaved === 'noCircuit') flash(t('画布上没有电路可导出。'));

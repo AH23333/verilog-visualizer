@@ -1060,3 +1060,13 @@ VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<
 
 
 
+### ⑤-补49 R211（§4#2 下半颗）：桌面人面的原生另存框——⑬ 加人面七钉；弹框只归人面、blocking 框⛔ 主线程（2026-10-25）
+
+- **形状**：§4#2 上半颗（R166）交付时桌面不弹框、落工程根；本批 `protocol::save_export_ui` 接 `tauri-plugin-dialog` 的 `blocking_save_file`（与 #142 同一颗依赖，零新依赖零 ACL 改动）。分线照 R170 定的线：**弹框只归交互调用方**——扩展壳按 `caller.interactive` 分，桌面按调用面分（`vvh_request`＝人／`mcpserver` 直调 `save_export`＝agent，后者⛔ 弹框）。
+- **口径①：线程这颗是暗礁，钉三层。** Tauri 文档明写不带 async 的命令在**主线程**执行（`vvh_request` 一直在主线程跑），`blocking_save_file` ⛔ 主线程（主线程上＝事件泵被堵死＝对话框永远不出，**无编译期诊断**）⇒ `vvh_request` 改 `#[tauri::command(async)]`。钉＝cargo 接线臂＋vitest ⑬ 的 `command(async)` 在场钉＋§6 第 10 条失败面预告。
+- **口径②：⑬ 的人面七钉。** `fn save_export_ui` 函数体切片（收口取顶格 `\n}`）：`blocking_save_file` 在场（消失＝§4#2 下半颗复发）、取消＝`Ok(json!(false))`（取消被报成错＝画布把"用户取消"显示成"导出失败"）、⛔ `json!(true)`（上半颗复发）、`command(async)`、dispatch 臂路由 `save_export_ui`、mcpserver agent 面反钉（`"host.saveExportFile" => crate::protocol::save_export(`——agent 面也弹框＝R170 复发）。
+- **口径③：词表与回值口径各一颗主人。** 过滤器＝扩展壳 `filtersFor` 词表镜像（`dialog_filter`：svg/json/v/djs 四档＋词表外大写＋没后缀＝无过滤器——⛔ 学 TS 旧版把整颗文件名当后缀）；落点显示名＝`export_display_name`（扩展壳 `rootRel` 同口径：根内＝根相对名／根外＝绝对路径，⛔ 把 `..` 折进相对名）。cargo 各一臂（四形／词表六案）。
+- **口径④：KNOWN_DIV 照留、理由改口。** `host.saveExportFile` 那颗豁免钉的是**桌面 MCP 注册表**的 `returns:"string"`——弹框只发生在人面，MCP 面＝agent 直调 ⛔ 弹框 ⇒ `false` 那支在那张表里永不出现（两壳 MCP 面同形）；vitest 与 cargo 两把尺的理由串同批改口（"桌面壳不弹对话框"→"弹框只发生在人面"——人面现在弹了，旧句会把真话写成假话）。
+- **顺手抓的**：闸⑫ 第一跑即红——`save_export_ui` 首版把 `into_path` 失败写成 `IO_ERROR`，不在扩展壳 `toolRegistry` 码词表里（"码集⊆TS 词表"那格），改 `HANDLER_ERROR`。i18n 孤儿键（「已导出到工程目录：{path}」）随画布文案统一（两壳都是「已导出：{path}」，用户自己挑的下落）同批删——i18n 闸孤儿格守着。
+- **仪器账**：vitest 602（31 档：⑬ 加七钉、零新档）。cargo 93（+3：display_name 四形／filter 词表／接线臂）。⛔ 加新尺（run-all/CMDS）、零 `tests/*.cjs` 改动（台架 77 格不涉）。
+- **读数**：收口链那几颗数记在 **CHANGELOG R211** 那节（本档⛔ 复述一遍会过期的数）。

@@ -14,7 +14,8 @@ use serde_json::{json, Value};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_dialog::DialogExt;
 
 use crate::agent;
 use crate::audit::{log, trace_id};
@@ -69,7 +70,11 @@ fn unknown_method(method: &str) -> String {
     errf("NOT_REGISTERED", format!("未知方法: {method}"))
 }
 
-#[tauri::command]
+/// ⚠ `async` 标记＝把这颗命令挪出主线程（Tauri 文档：不带 async 的命令在主线程执行）。
+/// §4#2 下半颗之后 Rpc 支路里有 `blocking_save_file`（原生另存框）——插件文档明写 blocking 族
+/// ⛔ 在主线程用（主线程上＝把事件泵堵死＝对话框永远出不来）；其余路径全是线程安全件
+/// （Mutex 状态、fs、emit），挪线程零行为差。
+#[tauri::command(async)]
 pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
     let parsed: Value = match serde_json::from_str::<Value>(&msg) {
         Ok(v) => v,
@@ -1176,6 +1181,8 @@ fn update_config(app: &AppHandle, state: &State<AppState>, args: Value) -> Resul
     Ok(get_config(&root))
 }
 
+/// **agent 面**（`mcpserver` 的 `host.saveExportFile` 直调）＝没人在显示器前面：⛔ 弹框（R170 反尺），
+/// 消毒 → 工程根 → `(n)` 让位 → 交回落点。**人面**（webview）的原生另存框在 [`save_export_ui`]。
 pub(crate) fn save_export(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
     let default_name = args.get("defaultName").and_then(|v| v.as_str()).unwrap_or("export.bin");
     let b64 = args.get("base64").and_then(|v| v.as_str()).unwrap_or("");
@@ -1185,13 +1192,61 @@ pub(crate) fn save_export(app: &AppHandle, state: &State<AppState>, args: Value)
     let final_name = unique_name(&root, &safe);
     let path = root.join(&final_name);
     fs::write(&path, bytes).map_err(|e| errf("HANDLER_ERROR", format!("写入失败: {e}")))?;
-    // Tauri 首版不弹系统另存对话框：直接落到工程根。⚠ 正因为不弹，**这颗必须报出名字**——
-    // 否则"导出"按下去屏幕上一个字都不出现，用户只能自己去翻目录（§4#2 的下半颗＝
-    // 原生另存/一键开目录，还开放；上半颗＝把落点说出口，R166 收掉）。
     if final_name.to_lowercase().ends_with(".djs") {
         push_siblings(app, state);      // 另存成一份部件＝别的画布的部件清单该看见它（R160 那条活路）
     }
     Ok(json!(final_name))
+}
+
+/// §4#2 下半颗（R211）：**人面**的原生另存框——`tauri-plugin-dialog` 的 `blocking_save_file`
+/// （与 #142 挑工程目录同一颗插件，⛔ 新依赖）。取消＝回 `false`（正常下落，前端显示"导出已取消"，
+/// ⛔ 报错——与扩展壳 `dispatch.ts` 交互臂同一把尺）；选中＝写盘后交回**落点**（工程根以内＝根相对名，
+/// 以外＝绝对路径＝`export_display_name` 一颗主人，与扩展壳 `rootRel` 同口径）。
+/// ⚠ `blocking_save_file` ⛔ 主线程 ⇒ `vvh_request` 必须是 `#[tauri::command(async)]`。
+/// ⚠ agent 面（mcpserver 直调 `save_export`）⛔ 走这里：R170 那颗教训反过来也成立——
+/// 没人在显示器前面，弹的是模态、超时的是 agent（扩展壳按 `caller.interactive` 分的同一道线）。
+pub(crate) fn save_export_ui(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+    let default_name = args.get("defaultName").and_then(|v| v.as_str()).unwrap_or("export.bin");
+    let b64 = args.get("base64").and_then(|v| v.as_str()).unwrap_or("");
+    let bytes = B64.decode(b64).map_err(|e| errf("BAD_ARGS", format!("base64 解码失败: {e}")))?;
+    let root = project_root(state);
+    let safe = sanitize_rel(default_name, "export.bin");
+    let mut dlg = app.dialog().file().set_directory(&root).set_file_name(&safe);
+    if let Some(win) = app.get_webview_window("main") { dlg = dlg.set_parent(&win); }
+    if let Some((label, ext)) = dialog_filter(&safe) { dlg = dlg.add_filter(label, &[ext.as_str()]); }
+    let Some(picked) = dlg.blocking_save_file() else { return Ok(json!(false)); };
+    let path = picked.into_path().map_err(|e| errf("HANDLER_ERROR", format!("另存路径解不开: {e}")))?;
+    fs::write(&path, bytes).map_err(|e| errf("HANDLER_ERROR", format!("写入失败: {e}")))?;
+    if path.extension().map(|e| e == "djs").unwrap_or(false) {
+        push_siblings(app, state);      // 另存成一份部件＝别的画布的部件清单该看见它（与 agent 面同一颗推）
+    }
+    Ok(json!(export_display_name(&root, &path)))
+}
+
+/// 保存框的过滤器＝扩展壳 `dispatch.ts::filtersFor` 的镜像（同一张词表）：按后缀配一颗；
+/// 没后缀＝不加过滤器（对话框让用户自由命名）。
+fn dialog_filter(name: &str) -> Option<(String, String)> {
+    let (_, raw) = name.rsplit_once('.')?;
+    let ext = raw.to_lowercase();
+    if ext.is_empty() { return None; }
+    let label = match ext.as_str() {
+        "svg" => "SVG 图片".to_string(),
+        "json" => "JSON".to_string(),
+        "v" => "Verilog".to_string(),
+        "djs" => "Verilog 电路文档".to_string(),
+        other => other.to_uppercase(),
+    };
+    Some((label, ext))
+}
+
+/// 另存落点的**显示名**（扩展壳 `verilogDomain.rootRel` 的桌面镜像）：工程根以内＝根相对名
+/// （'/' 分隔），以外＝绝对路径——⛔ 把 `..` 折进相对名（与 customEditors「根外按绝对路径认」同口径）。
+fn export_display_name(root: &Path, target: &Path) -> String {
+    let fwd = |p: &Path| p.to_string_lossy().replace('\\', "/");
+    match target.strip_prefix(root) {
+        Ok(rel) if !rel.as_os_str().is_empty() => fwd(&rel),
+        _ => fwd(target),
+    }
 }
 
 pub(crate) fn copy_to_sandbox(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
@@ -1713,7 +1768,9 @@ fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value)
         "getConfig" => Ok(get_config(&project_root(state))),
         // R203/#155 第 21 颗：就地改一颗设置（写前验证→JSONC 保形就地编辑→推 configChanged→回新鲜 getConfig）。
         "updateConfig" => update_config(app, state, args),
-        "saveExportFile" => save_export(app, state, args),
+        // §4#2 下半颗（R211）：人面（webview）＝原生另存框（save_export_ui）；agent 面（mcpserver
+        // 直调 save_export）⛔ 弹框——R170 那把尺反过来也成立：没人在显示器前面，弹的是模态、超时的是 agent。
+        "saveExportFile" => save_export_ui(app, state, args),
         // R202/#159：两臂不再是 no-op——桌面没有 workbench 的 Output 面板，那这两样就该落在盘上：
         // 屏幕诊断区此前是唯一副本，关窗就没（#141 现读改口后真欠的那半颗）。
         "publishProblems" => publish_problems(state, args),
@@ -2398,6 +2455,41 @@ mod write_tests {
         for m in &fix {
             assert!(block.contains(&format!(r#""{m}" =>"#)), "fixture 有 {m} 而 Rust match ⛔ 这颗臂（名册分家）");
         }
+    }
+
+    // ── §4#2 下半颗（R211·原生另存）：三颗纯函数／接线臂 ⛔ 起窗就能证 ──────────
+    // 对话框本体（blocking_save_file）只在真窗口里发生——那半颗归真机点验单；
+    // 这三臂钉的是"会红在 cargo 里"的那一半：落点显示名、过滤器词表、人面/agent 面分线＋线程。
+
+    #[test]
+    fn export_display_name_folds_inside_the_root_and_speaks_absolute_outside() {
+        let root = Path::new("D:/proj");
+        assert_eq!(export_display_name(root, Path::new("D:/proj/out.svg")), "out.svg", "根以内＝根相对名（上半颗那句说的就是它）");
+        assert_eq!(export_display_name(root, Path::new("D:/proj/parts/a.djs")), "parts/a.djs");
+        assert_eq!(export_display_name(root, Path::new("E:/elsewhere/out.svg")), "E:/elsewhere/out.svg", "根以外＝绝对路径（用户自己挑的下落，⛔ 编一颗相对名）");
+        assert_eq!(export_display_name(root, Path::new("D:/proj")), "D:/proj", "落到根本身没有相对名可言，照绝对路径说");
+    }
+
+    #[test]
+    fn dialog_filter_mirrors_the_extension_shell_wordbook() {
+        assert_eq!(dialog_filter("circuit.svg"), Some(("SVG 图片".to_string(), "svg".to_string())));
+        assert_eq!(dialog_filter("a.json"), Some(("JSON".to_string(), "json".to_string())));
+        assert_eq!(dialog_filter("top.v"), Some(("Verilog".to_string(), "v".to_string())));
+        assert_eq!(dialog_filter("parts/cell.djs"), Some(("Verilog 电路文档".to_string(), "djs".to_string())), "扩展壳 filtersFor 同一张词表");
+        assert_eq!(dialog_filter("export.bin"), Some(("BIN".to_string(), "bin".to_string())), "词表外的后缀照实大写");
+        assert_eq!(dialog_filter("noext"), None, "没后缀＝不加过滤器（⛔ 学 TS 旧版把整颗文件名当后缀）");
+    }
+
+    #[test]
+    fn the_save_dialog_lives_on_the_ui_face_and_off_the_main_thread() {
+        let own = include_str!("protocol.rs");
+        assert!(own.contains("#[tauri::command(async)]"),
+            "vvh_request 回主线程＝blocking_save_file 把事件泵堵死（插件文档：blocking 族⛔ 主线程，对话框永远不出）");
+        assert!(own.contains(r#""saveExportFile" => save_export_ui(app, state, args)"#),
+            "人面那臂没走原生另存框（§4#2 下半颗复发）");
+        let mcp = include_str!("mcpserver.rs");
+        assert!(mcp.contains(r#""host.saveExportFile" => crate::protocol::save_export("#),
+            "agent 面也弹框＝agent 一发在用户脸上弹模态、超时的是 agent（R170 复发）");
     }
 
     #[test]

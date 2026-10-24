@@ -424,7 +424,9 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     const ctApi = (api.tools ?? {}) as Record<string, CTA>;
     // 有意分岔名单（与 cargo 那颗 `registry_authorization_matches_the_contract` 里的同一份，两颗尺各自也反向查过期）。
     // R198 起 `returns` 按契约的 ` | ` **分支**比 ⇒ `sys.listTools` 从名单里销账（两壳各交一支，且都带 total＋scope 说清交了哪一支）。
-    // 真分岔两颗：host.saveExportFile＝契约 `string|false` 那支 `false`＝"用户在保存对话框取消"，桌面壳不弹对话框＝那支永不出现；
+    // 真分岔两颗：host.saveExportFile＝契约 `string|false` 那支 `false`＝"用户在保存对话框取消"——弹框只发生在
+    // 桌面**人面**（protocol::save_export_ui，§4#2 下半颗 R211）；本表（桌面 MCP 注册表＝agent 直调）⛔ 弹框 ⇒
+    // 那支在这张表里永不出现（R170 反尺：没人在显示器前面）；
     // sys.selfCheck（R201/#156）＝两壳各交自己的事实：扩展壳有 registry 运行期词表（registeredTools/pendingHandlers）与
     // 缓冲批量落盘机制（audit.ready/pending/lost），桌面⛔ 这两族（静态表＋一行一写）；共有维（drift/override/grants/verdict）语义对齐。
     const KNOWN_DIV = ['host.saveExportFile', 'sys.selfCheck'];
@@ -683,8 +685,8 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(client).toContain('err.traceId = d.trace');
   });
 
-  // ⑬ R166 两颗**写面回吐落点**双壳同源（§4#2 上半颗）。坏形状的样子＝一边回路径、一边回 true/null：
-  //    桌面壳不弹系统另存对话框，"文件到哪儿去了"这句话只能长在返回值上；一边哑巴 ⇒ 那句恒空。
+  // ⑬ R166 两颗**写面回吐落点**双壳同源（§4#2 上半颗）＋R211 桌面人面的原生另存框（§4#2 下半颗）。
+  //    坏形状的样子＝一边回路径、一边回 true/null：落点这句话只能长在返回值上，一边哑巴 ⇒ 那句恒空。
   //    顺带钉两件事：绑定表名只许一颗主人（改名＝桌面壳在同一份工程里读出一张空表），
   //    以及"这是不是桌面壳"只许一颗探测（那句话的措辞按壳分岔，散写三处迟早分家）。
   it('两颗写面在两壳都交回落点（⛔ true／null 哑巴）；表名与壳探测各一颗主人', () => {
@@ -712,6 +714,19 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(rsTable, 'Rust 落表那颗函数体抽取失配').not.toBe('');
     expect(rsTable).toContain('Ok(table_rel)');
     expect(rsSave, 'Rust 另存为回 true ⇒ 桌面壳那句话永远空').not.toContain('json!(true)');
+    // §4#2 下半颗（R211）：桌面**人面**的原生另存框——与 #142 同一颗 tauri-plugin-dialog（⛔ 新依赖）。
+    // blocking_save_file ⛔ 主线程（插件文档明写；主线程上＝事件泵被堵死、对话框永远不出）⇒
+    // vvh_request 必须 command(async)（Tauri 文档：不带 async 的命令在主线程执行）；
+    // agent 面（mcpserver 的 host.saveExportFile）⛔ 跟着弹框（R170 反尺：没人在显示器前面）。
+    const rsUi = /fn save_export_ui[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
+    expect(rsUi, 'Rust 人面另存那颗函数体抽取失配（形状变了要同步改本闸）').not.toBe('');
+    expect(rsUi, '人面另存框失踪＝桌面用户导出仍静默落工程根（§4#2 下半颗复发）').toContain('blocking_save_file');
+    expect(rsUi, '取消被报成错＝画布把"用户取消"显示成"导出失败"').toContain('Ok(json!(false))');
+    expect(rsUi, '人面回 true ⇒ 落点丢（上半颗复发）').not.toContain('json!(true)');
+    expect(proto, 'vvh_request 回主线程＝blocking_save_file 死锁（对话框永远不出）').toContain('#[tauri::command(async)]');
+    expect(proto, '人面那臂没走原生另存框').toContain('"saveExportFile" => save_export_ui(app, state, args)');
+    expect(read('src-tauri/src/mcpserver.rs'), 'agent 面也弹框＝agent 一发在用户脸上弹模态（R170 复发）')
+      .toContain('"host.saveExportFile" => crate::protocol::save_export(');
     expect(rsSet, 'Rust 写表回 Null ⇒ 表名丢了').not.toContain('Ok(Value::Null)');
     expect(rsTable, 'Rust 落表回 Null ⇒ 表名丢了').not.toContain('Ok(Value::Null)');
     expect(rsTable, '无名文档那臂⛔ 落表（旧形状 join("") 之后 parent() 折到工程根上一层）').toContain('doc_table_rel');

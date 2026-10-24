@@ -233,7 +233,8 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       // 与 Rust 那颗同语义：取消＝回 false（⛔ 报错，前端把 false 显示成"导出已取消"）；
       // 落盘成功＝回**落点**（R166）。工程根以内给根相对名（与名册上其余路径同一口径），
       // 存到工程外按 `verilogDomain.rootRel` 的既有裁量回绝对路径——⛔ 回 true：
-      // 桌面壳这颗不弹对话框，一句"落到哪"是画布唯一能说出文件去向的地方（§4#2）。
+      // 落点是画布唯一能说出文件去向的地方（§4#2；桌面人面自 R211 起也是原生另存框＝save_export_ui，
+      // 两壳人面同形）。
       const bytes = Uint8Array.from(Buffer.from(String(args.base64 || ''), 'base64'));
       if (!caller.interactive) {
         // 非交互调用方（mcp/cli＝agent）＝**没有人在显示器前面**，⛔ 在这里等一个回答。
