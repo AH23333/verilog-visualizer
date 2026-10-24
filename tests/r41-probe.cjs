@@ -80,7 +80,6 @@ const canvasRead = (page, hook) => page.evaluate((h) => {
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
     await page.evaluate(() => { Object.keys(localStorage).filter((k) => k.startsWith('verilog-viz-')).forEach((k) => localStorage.removeItem(k)); });
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2200);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
 
     const ids = {};
     for (const f of FILES) {
@@ -103,7 +102,6 @@ const canvasRead = (page, hook) => page.evaluate((h) => {
     log('FILES:', JSON.stringify(nFiles));
 
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await page.locator('[title="multiplier.v"]').first().click(); await sleep(900);
     await page.locator('button[title^="编译"]').first().click();
     let compiled = false;

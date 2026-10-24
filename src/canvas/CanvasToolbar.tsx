@@ -106,6 +106,7 @@ export default function CanvasToolbar({
       <button
         onClick={onStepOnce}
         disabled={!simPaused}
+        data-testid="sim-step"
         title={simPaused ? 'Step one delta-cycle (F7)' : 'Pause first to step'}
         style={{
           display: 'inline-flex', alignItems: 'center', gap: 4,
@@ -150,6 +151,7 @@ export default function CanvasToolbar({
       ><AudioWaveform size={13} /> {t('波形')}</button>
       <button
         onClick={onToggleInputs}
+        data-testid="io-panel-toggle"
         title={t('切换输入开关面板')}
         style={{
           display: 'inline-flex', alignItems: 'center', gap: 5,

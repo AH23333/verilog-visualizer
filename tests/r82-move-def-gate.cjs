@@ -136,9 +136,9 @@ async function makeFolder(page, name) {
 async function buildFixture(page, name) {
   await UI.newSandboxFile(page);
   await UI.clickGate(page, 'Input'); await UI.clickGate(page, 'Output'); await sleep(400);
-  await page.locator('button[title^="将当前电路保存为自定义门"]').first().click(); await sleep(400);
+  await page.locator('[data-testid="save-as-gate"]').first().click(); await sleep(400);
   await page.locator('input[placeholder="自定义门名称"]').fill(name); await sleep(200);
-  await page.locator('button[title="确认保存为自定义门"]').click(); await sleep(1000);
+  await page.locator('[data-testid="confirm-save-gate"]').click(); await sleep(1000);
   const partsAfterSave = await partFiles(page, name);
 
   await UI.newSandboxFile(page);                       // 主文件：另开一张画布
@@ -152,7 +152,7 @@ async function buildFixture(page, name) {
   await page.locator('button[data-activity="files"]').first().click(); await sleep(600);
   const delOk = await rowMenu(page, `[data-sbfile$="${name}.djs"]`, '删除');
   await sleep(900);
-  await page.locator('button[title^="保存当前沙盒文件"]').first().click(); await sleep(1000);
+  await page.locator('[data-testid="save-file"]').first().click(); await sleep(1000);
 
   const main = await findMain(page, name);
   const canvas = await canvasSubs(page);
@@ -173,7 +173,6 @@ async function buildFixture(page, name) {
     const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 160)));
     await UI.boot(page, URL);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await UI.enterSandbox(page);
     await page.locator('button[data-activity="files"]').first().click(); await sleep(600);
     const treeBox = await treeRect(page);   // 只用于开局确认容器在；坐标一律现取，不缓存
@@ -252,7 +251,7 @@ async function buildFixture(page, name) {
     console.log('  [展开]', J({ reopened, zoomSeen, clicked, ...inner }));
     (reopened === 1 && zoomSeen && clicked && inner.open && inner.hasSvg ? ok : bad)(
       '[4B] 搬进新文件夹后实例仍能展开内部电路', `重开=${reopened} 锚点=${zoomSeen} 点=${clicked} 弹框=${inner.open} svg=${inner.hasSvg} 标题=${J(inner.title)}`);
-    if (inner.open) { await page.locator('button[title="关闭"]').first().click().catch(() => { }); await sleep(500); }
+    if (inner.open) { await page.locator('button[data-testid="expand-close"]').first().click().catch(() => { }); await sleep(500); }
 
     // ---- [5B] 幂等：再搬回根、再搬进 SUB_B，部件始终 1 颗、主文件仍是同一份 ----
     const back1 = movedB ? await rowMenu(page, `[data-sbfile="${movedB.name}"]`, '剪切') : false;

@@ -22,7 +22,7 @@ const ok = (n, d) => { pass++; console.log('  PASS  ' + n + (d ? ' — ' + d : '
 const bad = (n, d) => { fail++; console.log('  FAIL  ' + n + (d ? ' — ' + d : '')); };
 
 const openGen = async (page) => {
-  await page.locator('button[title*="布尔表达式"]').first().click();
+  await page.locator('[data-testid="expr-gen"]').first().click();
   await page.locator('[data-expr-input]').waitFor({ timeout: 4000 });
   await sleep(250);
 };
@@ -53,11 +53,9 @@ const clearCanvas = async (page) => {
     const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
     page.on('pageerror', (e) => errs.push(String(e).slice(0, 160)));
     await UI.boot(page, URL);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await page.evaluate(() => { Object.keys(localStorage).filter((k) => k.startsWith('verilog-viz-')).forEach((k) => localStorage.removeItem(k)); });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await UI.boot(page, URL, { reload: true });
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await UI.enterSandbox(page);
     await UI.newSandboxFile(page);
     await sleep(500);

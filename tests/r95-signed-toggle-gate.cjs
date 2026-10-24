@@ -83,7 +83,6 @@ const MENU_LABELS = () => [...document.querySelectorAll('[data-context-menu] but
     const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
     page.on('pageerror', (e) => errors.push(String(e).slice(0, 160)));
     await UI.boot(page, URL);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await page.evaluate(() => { Object.keys(localStorage).filter((k) => k.startsWith('verilog-viz-')).forEach((k) => localStorage.removeItem(k)); });
     await UI.newSandboxFile(page);
 
@@ -284,13 +283,12 @@ const MENU_LABELS = () => [...document.querySelectorAll('[data-context-menu] but
                 J({ du: du && { in1: du.in1, in2: du.in2, out: du.out }, dA: dA && { signed: dA.signed, out: dA.out }, dB: dB && { signed: dB.signed, bits: dB.bits, out: dB.out }, w3, w4, notes }));
 
             // ---- [5] 存盘重开：Lt 与 Division 的 signed 都回来 ----
-            await page.locator('button[title*="保存"], button:has-text("保存")').first().click().catch(() => { });
+            await page.locator('button[data-testid="save-file"]').first().click().catch(() => { });
             await sleep(900);
             let s5 = null, d5 = null; const notes5 = [];
             for (let attempt = 1; attempt <= 3 && !(s5 && d5); attempt++) {
               try {
                 await UI.boot(page, URL, { reload: true });
-                try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
                 await UI.enterSandbox(page);
                 await waitPaper(page);
                 await sleep(900);

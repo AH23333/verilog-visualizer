@@ -71,11 +71,9 @@ async function setTheme(page, want) {
     const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 160)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await page.evaluate(() => import('/src/store/fileStore.ts').then(() => 1).catch(() => 0));
     await sleep(1200);
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
 
     // 真路径：三层设计 + 跨文件绑定（单层 adder.v 例化了没绑定的 full_adder ⇒ 直接拒编译，画布是空的）
     const ids = {};

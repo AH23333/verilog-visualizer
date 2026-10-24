@@ -206,7 +206,6 @@ import('${chunkUrl}').then(m => window.__pb = 'ok:' + Object.keys(m).sort().join
       });
       await DH.bootDoc(H.page, PORT, { settle: 1600 });
     }
-    try { await H.page.locator('button:has-text("Skip")').click({ timeout: 2500 }); } catch { }
     for (const g of ['Input', 'Input', 'And', 'Lamp']) { await UI.clickGate(H.page, g); await sleep(450); }
     const ids = await H.page.evaluate(() => {
       const p = window.__sandboxPaper; if (!p) return null;

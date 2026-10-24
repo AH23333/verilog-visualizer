@@ -42,7 +42,6 @@ const TABLE = ['01111110','00110000','01101101','01111001','00110011','01011011'
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2200);
     await page.evaluate(() => { ['verilog-viz-sandbox-files','verilog-viz-sandbox-active','verilog-viz-sandbox-gates','verilog-viz-sandbox-settings'].forEach(k => localStorage.removeItem(k)); });
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
     await require('./_ui.cjs').newSandboxFile(page);
 
     // [1] 插入数字钟示例
@@ -136,7 +135,7 @@ const TABLE = ['01111110','00110000','01101101','01111001','00110011','01011011'
     await menuClick(page, '查看 / 编辑内存', false);
     await sleep(700);
     await page.locator('[data-mem-fill="0"]').click(); await sleep(600);
-    await page.locator('[data-memory-view] button[title="关闭"]').click(); await sleep(600);
+    await page.locator('[data-memory-view] [data-testid="memory-close"]').click(); await sleep(600);
     const after = await page.evaluate(() => {
       const disp = window.__sandboxPaper.model.getCells().find(c => c.get('type') === 'Display7');
       const v = disp?.get('inputSignals')?.in;

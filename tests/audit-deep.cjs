@@ -27,7 +27,6 @@ async function waitForServer(t = 20000) {
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2200);
     await page.evaluate(() => { ['verilog-viz-sandbox-files','verilog-viz-sandbox-active','verilog-viz-sandbox-gates','verilog-viz-sandbox-settings'].forEach(k => localStorage.removeItem(k)); });
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
     await UI.newSandboxFile(page);
 
     // 问题场景：插入数字钟示例（含 BusGroup/Memory/Display7）

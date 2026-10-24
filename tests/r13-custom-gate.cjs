@@ -64,7 +64,6 @@ async function boot(page) {
     localStorage.removeItem('verilog-viz-sandbox-gates');
   });
   await UI.boot(page, URL, { reload: true, settle: 2000 });
-  try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
   await require('./_ui.cjs').newSandboxFile(page);
 }
 
@@ -102,9 +101,9 @@ async function boot(page) {
     innerLinks >= 1 ? ok('inner graph has link', `links=${innerLinks}`) : bad('inner link', `links=${innerLinks}`);
 
     // 通过真实 UI 保存为自定义门
-    await page.locator('button[title^="将当前电路保存为自定义门"]').click(); await sleep(300);
+    await page.locator('[data-testid="save-as-gate"]').click(); await sleep(300);
     await page.fill('input[placeholder="自定义门名称"]', 'MyGate'); await sleep(150);
-    await page.locator('button[title="确认保存为自定义门"]').click(); await sleep(400);
+    await page.locator('[data-testid="confirm-save-gate"]').click(); await sleep(400);
     const gateList = await page.evaluate(() => window.__sandboxGates.list());
     (gateList.length === 1 && gateList[0].name === 'MyGate')
       ? ok('custom gate saved to USER registry', `name=${gateList[0].name}`)
@@ -204,7 +203,6 @@ async function boot(page) {
       : bad('saved Subcircuit', JSON.stringify(savedHasSub));
 
     await page.reload({ waitUntil: 'networkidle' }); await sleep(2000);
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
     // DIAG: what did we actually persist + what reopened?
     const diagReload = await page.evaluate(() => {
       const lsKey = 'verilog-viz-sandbox-files';

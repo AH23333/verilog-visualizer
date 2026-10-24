@@ -35,7 +35,6 @@ async function boot(page) {
     ['verilog-viz-sandbox-files','verilog-viz-sandbox-active','verilog-viz-sandbox-gates','verilog-viz-sandbox-settings'].forEach(k => localStorage.removeItem(k));
   });
   await require('./_ui.cjs').boot(page, URL, { reload: true, settle: 1200 });
-  try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
   await require('./_ui.cjs').newSandboxFile(page);
 }
 // 复刻 R14 的缩放拖拽：scale=2，屏幕位移 120px → 期望模型位移 60
@@ -86,7 +85,6 @@ async function setSnap(page, want) {
   const after = await snapFlag(page);
   return { before, after, landed: flip.landed, from: flip.from, to: flip.to };
 }
-
 
 (async () => {
   let server, browser;
@@ -195,9 +193,9 @@ async function setSnap(page, want) {
       await page.mouse.move(pts.b.x, pts.b.y, { steps: 5 }); await page.mouse.up();
       await sleep(600);
     }
-    await page.locator('button[title^="将当前电路保存为自定义门"]').click(); await sleep(400);
+    await page.locator('[data-testid="save-as-gate"]').click(); await sleep(400);
     await page.fill('input[placeholder="自定义门名称"]', 'QCGate'); await sleep(200);
-    await page.locator('button[title="确认保存为自定义门"]').click(); await sleep(700);
+    await page.locator('[data-testid="confirm-save-gate"]').click(); await sleep(700);
     const gateCount = await page.evaluate(() => window.__sandboxGates.list().length);
     console.log('    已保存自定义门数量 =', gateCount);
     await require('./_ui.cjs').newSandboxFile(page);

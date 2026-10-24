@@ -49,7 +49,6 @@ let pass = 0, fail = 0;
 const ok = (n, d) => { pass++; console.log(`  PASS  ${n}${d ? ' — ' + d : ''}`); };
 const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}`); };
 
-const dismiss = async (page) => { try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { } };
 // ---- L1 入口：宿主推送单（形状正本＝extension/src/compilePanel.ts 的 CompileJob）----
 let JOB = null;
 const startDesign = async (page, names) => {
@@ -58,7 +57,7 @@ const startDesign = async (page, names) => {
   await page.goto(URL_MAIN, { waitUntil: 'domcontentloaded' }); await sleep(1500);
   await page.evaluate(() => { Object.keys(localStorage).filter((k) => k.startsWith('verilog-viz-')).forEach((k) => localStorage.removeItem(k)); });
   JOB = { files: names.map((n) => ({ name: n, content: rd(n) })), topModule: names[0].replace(/\.v$/, ''), entryName: names[0] };
-  await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2200); await dismiss(page);
+  await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2200);
   return JOB;
 };
 const runCompile = async (page) => {

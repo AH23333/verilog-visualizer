@@ -116,7 +116,7 @@ export function MemoryViewModal({ cell, onClose }: Props) {
             <button data-mem-fill="1" onClick={() => fillAll('1')} title={t('全部写 1')}
               style={{ padding: '2px 8px', fontSize: 'var(--fs-xs, 11px)', cursor: 'pointer',
                 border: '1px solid var(--border-subtle, #ccc)', borderRadius: 3, background: 'transparent' }}>{t('全置 1')}</button>
-            <button onClick={onClose} title={t('关闭')} style={{ border: 'none', background: 'transparent',
+            <button onClick={onClose} data-testid="memory-close" title={t('关闭')} style={{ border: 'none', background: 'transparent',
               cursor: 'pointer', fontSize: 16, lineHeight: 1 }}>×</button>
           </div>
         </div>

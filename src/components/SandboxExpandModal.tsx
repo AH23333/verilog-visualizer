@@ -298,7 +298,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
               </button>
             )}
           </span>
-          <button onClick={onClose} title={t('关闭')}
+          <button onClick={onClose} data-testid="expand-close" title={t('关闭')}
             style={{ width: 24, height: 24, border: '1px solid var(--border)', borderRadius: 4,
               background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', lineHeight: 1 }}>×</button>
         </div>

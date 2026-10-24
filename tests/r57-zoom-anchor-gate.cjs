@@ -152,13 +152,11 @@ const verdict = (name, r) => {
     const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 180)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     // 把 vite 的"发现新依赖 → 重新预构建 → 整页 reload"吃掉，否则测到一半 Execution context destroyed
     // （原来这一句蹭的是已退役的 /src/store/fileStore.ts，暖机换成真存在的编译入口模块）
     await page.evaluate(() => import('/src/lib/verilog.ts').then(() => 1).catch(() => 0));
     await sleep(1500);
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
 
     // 应用真路径：3 文件闭包 + 顶层 multiplier（旧 fileStore 的 createFile/setModuleBinding 与
     // 「点文件行 + F5」随旧 React UI 一起退役；闭包与顶层现在由宿主推送单一次给全 ⇒ useHostCompile 真编译）

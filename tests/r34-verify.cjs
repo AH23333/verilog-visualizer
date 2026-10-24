@@ -58,7 +58,6 @@ const subCount = (page) => page.evaluate(
        'verilog-viz-font-size'].forEach(k => localStorage.removeItem(k));
     });
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
 
     // ===== 准备：注入两个自定义门（G1 正常；BAD 两个 Input 同 net='x'，旧代码必然
     // 抛 found id duplicities in ports）===== 
@@ -135,7 +134,7 @@ const subCount = (page) => page.evaluate(
         && (diag.iolabels || []).some(t => t && t.trim()))
         ? ok('[2] 展开图与编译模式钻取同管线（提升为顶层 + Button/Lamp + 端口名）', JSON.stringify({ types: diag.types, iolabels: diag.iolabels }))
         : bad('[2] 展开图渲染异常', JSON.stringify(diag));
-      await page.locator('button[title="关闭"]').first().click(); await sleep(400);
+      await page.locator('button[data-testid="expand-close"]').first().click(); await sleep(400);
     }
 
     // ===== [3] 侧栏三面板右键各有菜单；画布右键 → 画布菜单 =====

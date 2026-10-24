@@ -28,7 +28,6 @@ async function boot(page) {
     localStorage.removeItem('verilog-viz-sandbox-gates');
   });
   await page.reload({ waitUntil: 'networkidle' }); await sleep(2000);
-  try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
   await UI.newSandboxFile(page);
 }
 (async () => {

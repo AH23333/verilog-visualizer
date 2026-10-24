@@ -107,7 +107,6 @@ const subCount = (page, ct) => page.evaluate((c) => {
     }, FIXTURE_SRC);
     await page.reload({ waitUntil: 'networkidle' });
     await sleep(2000);
-    try { await page.locator('button:has-text("Skip"), button:has-text("跳过")').first().click({ timeout: 2500 }); } catch {}
     await UI.enterSandbox(page);
 
     // ===== [1] 环档案展开图不炸（渲染断环）——直接走模态入口 open:subcircuit =====

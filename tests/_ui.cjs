@@ -10,15 +10,15 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 
-/** 展开所有折叠的分组（点 div[title="展开分组"] 那一层，循环到没有为止） */
+/** 展开所有折叠的分组（点 div[data-testid="group-toggle"][data-collapsed="true"] 那一层，循环到没有为止） */
 async function expandAllGroups(page) {
   const mounted = await page.locator('button[data-gate]').count();
   if (!mounted) throw new Error('expandAllGroups: 元件库根本没挂载（先 ensurePalette）');
-  const heads = await page.locator('div[title="展开分组"], div[title="收起分组"]').count();
+  const heads = await page.locator('div[data-testid="group-toggle"]').count();
   if (!heads) throw new Error('expandAllGroups: 找不到分组标题，元件库形状与夹具假设不符');
   for (let i = 0; i < 16; i++) {
     const n = await page.evaluate(() => {
-      const closed = [...document.querySelectorAll('div[title="展开分组"]')];
+      const closed = [...document.querySelectorAll('div[data-testid="group-toggle"][data-collapsed="true"]')];
       if (!closed.length) return 0;
       closed[0].click();
       return closed.length;
@@ -88,7 +88,7 @@ async function enterSandbox(page) {
 /**
  * 在沙盒里建一个画布文件（老闸门的 boot/reset 都用它）。
  *
- * ⚠ 别直接点 `button[title="新建文件"]`：那颗标题在**编译视图的文件面板上也有**，
+ * ⚠ 老教训（title 锚点时代）：`button[title="新建文件"]` 在**编译视图的文件面板上也有**，
  * 而编译侧点下去弹的是「文件名（允许 subdir/my_module.v）」对话框（r63 实测），
  * 对话框不填就不会关掉 —— 于是 `window.__sandboxPaper` 永远是 undefined，
  * 老闸门统一报 `Cannot read properties of undefined (reading 'model')`，
@@ -116,7 +116,7 @@ async function newSandboxFile(page, name) {
   //     填了名也不建 .djs，paper 永远不出现（实测 r12/r33 就是这么红的）。
   //  ② 弹窗用沙盒专用锚点 `[data-fs-dialog]` 定位，别用全局 [role="dialog"]。
   await page.evaluate(() => {
-    const b = Array.from(document.querySelectorAll('button[title="新建文件"]'))[0];
+    const b = Array.from(document.querySelectorAll('button[data-testid="new-file"]'))[0];
     if (b) b.click();
   });
   const fileName = name || `gate_${Date.now().toString(36)}`;

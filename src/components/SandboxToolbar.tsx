@@ -62,6 +62,7 @@ function SandboxToolbar({
       }}>
         <button
           onClick={handlePlayPause}
+          data-testid="sim-toggle"
           title={t('运行 / 暂停仿真')}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 5,
@@ -73,6 +74,7 @@ function SandboxToolbar({
         >{running ? <><Pause size={13} /> {t('暂停')}</> : <><Play size={13} /> {t('运行')}</>}</button>
         <button
           onClick={handleStep}
+          data-testid="sim-step"
           title={t('单步执行')}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 4,
@@ -84,6 +86,7 @@ function SandboxToolbar({
         ><StepForward size={13} /> {t('单步')}</button>
         <button
           onClick={handleReset}
+          data-testid="sim-reset"
           title={t('复位仿真')}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 4,
@@ -96,6 +99,7 @@ function SandboxToolbar({
           {t('速度')}
           {/* 5–200ms 量纲与编译模式一致（右滑更快）；滑条 min/max 是 r44[14]/r62 的锚点 */}
           <input
+            data-testid="sim-speed"
             type="range" min={5} max={200} step={5}
             value={205 - settings.simSpeedMs}
             onChange={(e) => settingsStore.setSandboxSettings({ simSpeedMs: 205 - Number(e.target.value) })}
@@ -105,6 +109,7 @@ function SandboxToolbar({
         </label>
         <button
           onClick={() => setWaveOpen(w => !w)}
+          data-testid="wave-toggle"
           title={t('波形监视器：实时查看连线电平时序')}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 5,
@@ -119,7 +124,7 @@ function SandboxToolbar({
       <button onClick={redo} disabled={!canRedo} title={t('重做 (Ctrl+Shift+Z)')} style={canRedo ? sm : dis}><Redo2 size={13} /></button>
       <button onClick={() => rotateSelection(90)} disabled={!selCount} title={t('旋转 90° (Ctrl+R)')} style={selCount ? sm : dis}><RotateCw size={13} /></button>
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
-      <button onClick={handleSave} disabled={!activeFile} title={t('保存当前沙盒文件 (Ctrl+S)')} style={activeFile ? sm : dis}><Save size={13} />{t('保存')}</button>
+      <button onClick={handleSave} disabled={!activeFile} data-testid="save-file" title={t('保存当前沙盒文件 (Ctrl+S)')} style={activeFile ? sm : dis}><Save size={13} />{t('保存')}</button>
       {savingGate ? (
         <>
           <input autoFocus value={gateName} onChange={(e) => setGateName(e.target.value)}
@@ -127,17 +132,17 @@ function SandboxToolbar({
             placeholder={t('自定义门名称')}
             style={{ width: 110, padding: '3px 6px', fontSize: 'var(--fs-xs)', background: 'var(--surface)',
               color: 'var(--text)', border: '1px solid var(--border-subtle)', borderRadius: 3 }} />
-          <button onClick={handleSaveGate} title={t('确认保存为自定义门')} style={sm}>{t('确定')}</button>
+          <button onClick={handleSaveGate} data-testid="confirm-save-gate" title={t('确认保存为自定义门')} style={sm}>{t('确定')}</button>
           <button onClick={() => { setSavingGate(false); setGateName(''); setGateError(null); }} title={t('取消')} style={sm}>×</button>
         </>
       ) : (
-        <button onClick={() => setSavingGate(true)} disabled={!activeFile} title={t('将当前电路保存为自定义门')} style={activeFile ? sm : dis}><Cpu size={13} />{t('自定义门')}</button>
+        <button onClick={() => setSavingGate(true)} disabled={!activeFile} data-testid="save-as-gate" title={t('将当前电路保存为自定义门')} style={activeFile ? sm : dis}><Cpu size={13} />{t('自定义门')}</button>
       )}
-      <button onClick={() => setExprGenOpen(true)} disabled={!activeFile} title={t('输入布尔表达式自动生成电路图（a & b | !c）')} style={activeFile ? sm : dis}><FunctionSquare size={13} />{t('表达式生成')}</button>
+      <button onClick={() => setExprGenOpen(true)} disabled={!activeFile} data-testid="expr-gen" title={t('输入布尔表达式自动生成电路图（a & b | !c）')} style={activeFile ? sm : dis}><FunctionSquare size={13} />{t('表达式生成')}</button>
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
-      <button onClick={handleExportSvg} disabled={!activeFile} title={t('导出 SVG')} style={activeFile ? sm : dis}><Download size={13} />SVG</button>
-      <button onClick={handleExportNetlist} disabled={!activeFile} title={t('导出综合网表（.v）：门/触发器/常量转结构化网表代码')} style={activeFile ? sm : dis}><FileCode size={13} />{t('综合网表')}</button>
-      <button onClick={() => activeFile && handleExportDjs(activeFile)} disabled={!activeFile} title={t('导出 JSON（.djs）：含引用的部件定义')} style={activeFile ? sm : dis}><Download size={13} />JSON</button>
+      <button onClick={handleExportSvg} disabled={!activeFile} data-testid="export-svg" title={t('导出 SVG')} style={activeFile ? sm : dis}><Download size={13} />SVG</button>
+      <button onClick={handleExportNetlist} disabled={!activeFile} data-testid="export-netlist" title={t('导出综合网表（.v）：门/触发器/常量转结构化网表代码')} style={activeFile ? sm : dis}><FileCode size={13} />{t('综合网表')}</button>
+      <button onClick={() => activeFile && handleExportDjs(activeFile)} disabled={!activeFile} data-testid="export-djs" title={t('导出 JSON（.djs）：含引用的部件定义')} style={activeFile ? sm : dis}><Download size={13} />JSON</button>
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
       {/* 部件绑定（R100）：doc 模式也显示——绑定写回伪 activeFile + doc.onBind
           （DocApp 会话 Map），部件候选走 gateSystem partFileSource（见对话框接线处） */}

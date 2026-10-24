@@ -58,7 +58,6 @@ endmodule
     page.on('console', m => { const t = m.text() || ''; if (t.includes('内部电路') || t.includes('渲染失败')) console.log('  CONSOLE:', t.slice(0, 300)); });
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2200);
     await clearKeys(page); await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
     await pushCompile(page, { files: [{ name: 'adder_top.v', content: VERILOG }], topModule: 'top', entryName: 'adder_top.v' });
     const comp = await waitCompiled(page, { minCells: 3 });
     if (comp.status !== 'compiled') console.log('  [前置读数] 编译没出图:', JSON.stringify(comp));

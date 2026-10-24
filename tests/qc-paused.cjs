@@ -111,7 +111,7 @@ const lampState = (page, id) => page.evaluate((id) => {
     //   ⚠ 我第一版把这把尺写成"灯上没有 Vector3vl 读数"，那是**我猜的**：`commit` 里那句 `seedGateOutputs`
     //     会在引擎从没跑过时就把输出播成 `Vector3vl 0`——它测的是"播过种"，⛔ 是"在跑"。
     //     这一格第一次跑就用现读 `{"in":"Vector3vl 0"}` 把那颗假尺否掉了（并把 X25 顶了出来）。
-    const runBtn = await page.evaluate(() => String((document.querySelector('button[title="运行 / 暂停仿真"]') || {}).innerText || '').trim());
+    const runBtn = await page.evaluate(() => String((document.querySelector('[data-testid="sim-toggle"]') || {}).innerText || '').trim());
     console.log('    连线后、点击输入前 工具条那颗钮:', JSON.stringify(runBtn));
     const engineRan = /暂停/.test(runBtn);
     (!engineRan
@@ -151,7 +151,7 @@ const lampState = (page, id) => page.evaluate((id) => {
     // ⚠ 旧写法在找不到那颗钮/抛错时只 `console.log('跳过')`——跑批读不到判据，
     //   那一格就等于没判（还占一颗编号）。工具条在 [0] 已按屏幕证实挂着，这里⛔ 再留静默出口。
     {
-      const toggle = page.locator('button[title="运行 / 暂停仿真"]').first();
+      const toggle = page.locator('[data-testid="sim-toggle"]').first();
       if (!(await toggle.count())) bad('[2b] 工具条上没有「运行 / 暂停仿真」那颗钮 ⇒ 这一格没判', '见 [0] 的 mounted.toolbar 读数');
       else {
         await toggle.click({ force: true }); await sleep(1400);
@@ -166,7 +166,7 @@ const lampState = (page, id) => page.evaluate((id) => {
     // 保存＝点工具条那颗真「保存」钮，然后**问宿主收到了什么正文**（读发出去的字节，⛔ 从画布复算）。
     // 旧档点完直接 sleep(900) 就刷新——"到底交出去没有"从没判过，于是 [3]「部件还在」
     // 可能只是同一页内存没清（r154 doc 持久化那颗的 [5] 反向臂就是补这一刀）。
-    await page.locator('button[title^="保存"]').first().click();
+    await page.locator('[data-testid="save-file"]').first().click();
     await sleep(1200);
     const ro = await DH.fakeHostReadout(page);
     const body = ro ? String(ro.files[DOC] || '') : '';

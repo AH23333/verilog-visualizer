@@ -43,7 +43,6 @@ async function wire(page, sId, sPort, tId, tPort) {
     await page.goto(URL, { waitUntil: 'networkidle' });
     await page.evaluate(() => { ['verilog-viz-sandbox-files','verilog-viz-sandbox-active','verilog-viz-sandbox-gates','verilog-viz-sandbox-settings'].forEach(k=>localStorage.removeItem(k)); });
     await page.reload({ waitUntil: 'networkidle' }); await sleep(2000);
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
     await UI.newSandboxFile(page);
 
     // ===== 1) 与门：两个按钮 -> 与门 -> 指示灯 =====

@@ -30,11 +30,9 @@ const INTERNAL = new Set(['position', 'size', 'angle', 'z', 'inEmbeds', 'outEmbe
     const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 140)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await page.evaluate(() => import('/src/store/fileStore.ts').then(() => 1).catch(() => 0));
     await sleep(1200);
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
 
     await UI.enterSandbox(page);
     // 元件库全表（data-gate 值 + 中文标签），按 data-gate 去重后再逐个放

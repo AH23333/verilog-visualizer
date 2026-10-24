@@ -37,7 +37,6 @@ async function compileFile(page, name, content) {
     const nf = fileStore.createFile(a.name); fileStore.saveContent(nf.id, a.c);
   }, { name, c: content });
   await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
-  try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2000 }); } catch { }
   await page.locator(`[title="${name}"]`).first().click({ force: true }); await sleep(800);
   await page.locator('button[title^="编译"], button[title^="Compile"]').first().click();
   for (let i = 0; i < 60; i++) {
@@ -77,11 +76,9 @@ const getJson = (page, name) => page.evaluate(async (n) => {
     const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
     page.on('pageerror', (e) => errs.push(String(e).slice(0, 140)));
     await UI.boot(page, URL);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await page.evaluate(() => { Object.keys(localStorage).filter((k) => k.startsWith('verilog-viz-')).forEach((k) => localStorage.removeItem(k)); });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await UI.boot(page, URL, { reload: true });
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await sleep(500);
 
     // ---- r51_signed ----

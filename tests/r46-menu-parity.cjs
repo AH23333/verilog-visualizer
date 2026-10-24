@@ -18,7 +18,6 @@ const URL_GATE = `http://127.0.0.1:${PORT}/gates.html`;
 let pass = 0, fail = 0;
 const ok = (n, d) => { pass++; console.log(`  PASS  ${n}${d ? ' — ' + d : ''}`); };
 const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}`); };
-const dismiss = async (page) => { try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { } };
 
 const menuItems = (page) => page.evaluate(() => {
   const m = document.querySelector('[data-context-menu]');
@@ -44,7 +43,7 @@ const rightClickAt = async (page, x, y) => {
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 200)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
     await page.evaluate(() => { Object.keys(localStorage).filter((k) => k.startsWith('verilog-viz-')).forEach((k) => localStorage.removeItem(k)); });
-    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2300); await dismiss(page);
+    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2300);
     const JOB = { files: ['adder.v', 'full_adder.v'].map((n) => ({ name: n, content: rd(n) })), topModule: 'adder', entryName: 'adder.v' };
     await pushCompile(page, JOB);
     const comp = await waitCompiled(page, { minCells: 3 });

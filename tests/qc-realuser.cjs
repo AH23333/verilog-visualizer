@@ -120,7 +120,7 @@ const lampState = (page, id) => page.evaluate((id) => {
     // 读的是发出去的字节，⛔ 再从画布复算一遍（那只会复述我的假设）。
     // 这一格是旧版没有的：旧档点完保存直接 sleep(900)，"到底交出去没有"从没判过，
     // 于是 [3]「刷新后部件还在」可能只是同一页内存没清（doc 持久化那颗 r154 的[5] 反向臂同理）。
-    await page.locator('button[title^="保存"]').first().click();
+    await page.locator('[data-testid="save-file"]').first().click();
     await sleep(1200);
     const ro = await DH.fakeHostReadout(page);
     const body = ro ? String(ro.files[DOC] || '') : '';

@@ -75,7 +75,6 @@ const has = (arr, t) => Array.isArray(arr) && arr.includes(t);
         .forEach(k => localStorage.removeItem(k));
     });
     await page.reload({ waitUntil: 'networkidle' }); await sleep(2000);
-    try { await page.locator('button:has-text("Skip"), button:has-text("跳过")').first().click({ timeout: 2500 }); } catch {}
     await UI.enterSandbox(page);
 
     // ===== [A] 建两个空文件 A.djs、B.djs（活动 = B） =====

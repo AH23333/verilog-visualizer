@@ -28,7 +28,6 @@ const Q = 'RqQ' + ST, P = 'RqP' + ST;
     browser = await PW.chromium.launch({ executablePath: EDGE, headless: true });
     const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
     await UI.boot(page, URL);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
 
     const out = await page.evaluate(async ({ q, p }) => {
       const m = await import('/src/store/sandboxStore.ts');

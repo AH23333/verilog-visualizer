@@ -38,7 +38,7 @@ const skip = (n, d) => { unver++; console.log(`  UNVERIFIED  ${n}（${d}）`); }
 const kick = async (page) => {
   const rd = () => page.evaluate(() => {
     const c = window.__sandboxCircuit;
-    const b = document.querySelector('button[title="运行 / 暂停仿真"]');
+    const b = document.querySelector('[data-testid="sim-toggle"]');
     return { running: !!(c && c.running), tick: (c && c._engine && c._engine._tick) ?? null,
       interval: c && c.interval, hasBtn: !!b, btnText: b ? (b.textContent || '').trim() : null,
       btnDisabled: b ? !!(b.disabled || b.getAttribute('aria-disabled')) : null };
@@ -48,7 +48,7 @@ const kick = async (page) => {
     // 先 Escape 关掉可能压着的右键菜单，再用 el.click()：Playwright 的 click 在
     // 动画浮层上会 30 s 超时（本仓老账），而这里要的是"把仿真开起来"这件事成了没有。
     await page.keyboard.press('Escape'); await sleep(200);
-    await page.evaluate(() => { const b = document.querySelector('button[title="运行 / 暂停仿真"]'); if (b) b.click(); });
+    await page.evaluate(() => { const b = document.querySelector('[data-testid="sim-toggle"]'); if (b) b.click(); });
     await sleep(800);
     const now = await rd();
     if (now.running) { before.running = true; break; }
@@ -108,10 +108,8 @@ const FEED = async (a) => {
     const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 200)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await sleep(1000);
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2000 }); } catch { }
 
     await UI.enterSandbox(page);
     // [6] Repeater 直通
@@ -138,7 +136,6 @@ const FEED = async (a) => {
         (/[1]/.test(got.out) && !/x/.test(got.out) ? ok : bad)('[6] Repeater 把 in=1 原样传到 out', J(got));
       }
     }
-
 
     await UI.clickGate(page, 'MuxSparse'); await sleep(800);
     const base = await page.evaluate(READ, 'MuxSparse');
@@ -249,7 +246,6 @@ const FEED = async (a) => {
       }, { id: r4pre.id });
       console.log('  [存档读数]', J(stored));
       await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2600);
-      try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2000 }); } catch { }
       if (!(await UI.backToSandbox(page))) skip('[5] 存盘重开后案件表与默认分支仍在', '回不到沙盒画布');
       else if (!stored) skip('[5] 存盘重开后案件表与默认分支仍在', '存档里没读到那颗 MuxSparse');
       else {

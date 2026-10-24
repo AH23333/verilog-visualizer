@@ -83,7 +83,6 @@ const lampPaint = (page) => page.evaluate(() => {
       localStorage.removeItem('verilog-viz-sandbox-active');
     });
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
 
     console.log('[3/6] 进沙盒，放「输入引脚」+「指示灯」…');
     await UI.enterSandbox(page);

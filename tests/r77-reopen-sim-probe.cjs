@@ -64,7 +64,6 @@ async function scene(page, label, gate) {
   console.log('   [存盘前]', J(await page.evaluate(STATE)));
 
   await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2600);
-  try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2000 }); } catch { }
   if (!(await UI.backToSandbox(page))) { console.log('   回不到沙盒，这一场不作数'); return; }
   if (file) {
     try { await page.locator('span').filter({ hasText: String(file).replace(/\.djs$/, '') }).first().click(); await sleep(1800); } catch (e) { console.log('   点不开文件', String(e).slice(0, 90)); }
@@ -91,11 +90,9 @@ async function scene(page, label, gate) {
     page.on('pageerror', (e) => perr.push(String(e).slice(0, 200)));
     page.on('console', (m) => { if (m.type() === 'error') cerr.push(m.text().slice(0, 200)); });
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await page.evaluate(() => import('/src/store/fileStore.ts').then(() => 1).catch(() => 0));
     await sleep(1000);
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2000 }); } catch { }
 
     await scene(page, '对照组：最普通的一颗 And', 'And');
     await scene(page, '被测组：稀疏选择器 MuxSparse', 'MuxSparse');

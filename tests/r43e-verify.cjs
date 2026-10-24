@@ -21,7 +21,6 @@ const ok = (n, d) => { pass++; console.log(`  PASS  ${n}${d ? ' — ' + d : ''}`
 const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}`); };
 // 跳过 ≠ 通过：这一格今天没量到东西就单列，不许混进 PASS 的计数里
 const skip = (n, d) => { unver++; console.log(`  UNVERIFIED  ${n}${d ? ' — ' + d : ''}`); };
-const dismiss = async (page) => { try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { } };
 
 const textAudit = (page) => page.evaluate(() => {
   const paper = document.querySelector('.joint-paper'); if (!paper) return null;
@@ -35,7 +34,6 @@ const textAudit = (page) => page.evaluate(() => {
   for (const bb of paper.querySelectorAll('rect.body, path.body')) { const f = getComputedStyle(bb).fill; if (f && !bodies.includes(f)) bodies.push(f); }
   return { darkTexts: dark, lightTexts: light, bodyFills: bodies };
 });
-
 
 // 主题旋钮（本档自带，⛔ 复活已退役的 themeStore）：照 VS Code 壳的做法改 body class，
 // useVscodeTheme 的 MutationObserver 会把它同步到 documentElement[data-theme] 并让 React 重渲染。
@@ -72,7 +70,7 @@ const freePort = (p) => {
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 160)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
     await page.evaluate(() => { Object.keys(localStorage).filter((k) => k.startsWith('verilog-viz-')).forEach((k) => localStorage.removeItem(k)); });
-    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2200); await dismiss(page);
+    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2200);
     const JOB = { files: ['adder.v', 'full_adder.v'].map((n) => ({ name: n, content: rd(n) })), topModule: 'adder', entryName: 'adder.v' };
     await pushCompile(page, JOB);
     const comp1 = await waitCompiled(page, { minCells: 3 });
@@ -115,7 +113,7 @@ const freePort = (p) => {
 
     // ===== [9] 右键拖动 vs 右键点击 =====
     // 回编译模式：circuitJson 是会话级不落盘 ⇒ 换页后必须重新推一次编译单才有画布
-    await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500); await dismiss(page);
+    await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
     await setTheme(page, 'dark');
     await pushCompile(page, JOB);
     const comp2 = await waitCompiled(page, { minCells: 3 });

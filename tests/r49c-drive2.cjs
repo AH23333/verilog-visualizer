@@ -28,7 +28,6 @@ const freePort = (p) => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 200)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
 
     const out = await page.evaluate(async (a) => {
       const djs = window.digitaljs;

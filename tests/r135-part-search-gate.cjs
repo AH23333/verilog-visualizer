@@ -181,7 +181,6 @@ async function suite(page, tag, mode) {
     // ⛔ 用 UI.boot（它等 `button[data-activity]`，那颗只活在 gates.html 的外壳里）——
     //   旧 App 的"同一页切活动栏"没了，两模式现在分属两张页面。
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await pushCompile(page, {
       files: [{ name: 'adder.v', content: rd('adder.v') }, { name: 'full_adder.v', content: rd('full_adder.v') }],
       topModule: 'adder', entryName: 'adder.v',

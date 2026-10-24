@@ -95,7 +95,6 @@ async function pickPanel(page, key, wantText) {
     await UI.boot(page, URL_GATE, { settle: 2200 });
     await page.evaluate(() => { Object.keys(localStorage).filter((k) => k.startsWith('verilog-viz-')).forEach((k) => localStorage.removeItem(k)); });
     await UI.boot(page, URL_GATE, { reload: true });
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await sleep(500);
     await UI.newSandboxFile(page);
     await sleep(300);

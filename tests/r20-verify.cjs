@@ -72,7 +72,6 @@ const vecStr = (v) => {
     await require('./_ui.cjs').boot(page, URL);
     await page.evaluate(() => { ['verilog-viz-sandbox-files','verilog-viz-sandbox-active','verilog-viz-sandbox-gates','verilog-viz-sandbox-settings'].forEach(k => localStorage.removeItem(k)); });
     await require('./_ui.cjs').boot(page, URL, { reload: true, settle: 1200 });
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
     await require('./_ui.cjs').newSandboxFile(page);
 
     // ===== [1] 调色板放置 D 触发器 =====
@@ -180,10 +179,9 @@ const vecStr = (v) => {
     await require('./_ui.cjs').newSandboxFile(page);
     await realClickGate(page, 'Dff'); await sleep(400);
     await page.evaluate(() => { const p = window.__sandboxPaper; const c = p.model.getCells().find(x => x.get('type') === 'Dff'); c.set('position', { x: 300, y: 200 }); });
-    await page.locator('button[title^="保存"]').first().click();
+    await page.locator('[data-testid="save-file"]').first().click();
     await sleep(800);
     await require('./_ui.cjs').boot(page, URL, { reload: true });
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
     // 重载后落在默认视图（电路/代码），沙盒要夹具自己再进一次；且**不能**用 enterSandbox
     // —— 它读不到 paper 会新建文件，把「持久化」的前置抹掉。r20 原版在这里直接
     // `p.model` → `Cannot read properties of undefined (reading 'model')`（夹具病，非产品）。

@@ -50,7 +50,6 @@ const memSnapshot = (page) => page.evaluate(() => {
     const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 200)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2200);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await UI.enterSandbox(page);
 
     // 放一颗 Memory
@@ -120,7 +119,6 @@ const memSnapshot = (page) => page.evaluate(() => {
     // ===== [5] 存盘 → 重载：端口表 / words / offset 不许静默丢 =====
     await page.keyboard.press('Control+s'); await sleep(1000);
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2200);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2000 }); } catch { }
     await UI.enterSandbox(page);
     const revived = await memSnapshot(page);
     const same = revived && JSON.stringify(revived.rd) === JSON.stringify(m.rd)

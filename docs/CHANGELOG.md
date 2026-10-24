@@ -7,6 +7,30 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R204（#153）：文案锚全仓清扫——dismiss 死码 194 处全灭、活闸 title 锚换 data-testid、gateAnchors 静态尺 5 判落地，run-all 77 格全绿（2026-10-24）
+
+> #153（束11 登记）收口。事故族＝r164「改一句 tooltip 炸一串闸」。刀法三分类：**删**（dismiss 死码——探针实证三入口零「跳过/Skip」按钮，App.tsx 拆分时首启遮罩退役后每处白付 2.5s 超时税）；**换**（title 属性文案锚→`data-testid`）；**留**（菜单项/画布内容/对话框 scoped 的 has-text 按「改文案同批换锚」既定口径；死档不换＝跑不到⛔验）。
+
+**束A：dismiss 死码全灭（126 档 194 处）**
+- 普查（`.tmpbuild/census153*.py`）：`const dismiss` 定义 8＋内联 try/catch 171＋调用 15＋`r54-entry-diag` 的 `catch (e){console…}` 变体 1；活闸 153 处、死档 41 处全删（静态可验，不必跑）。产品源 `Select-String` 实证零「跳过/Skip」按钮（命中皆注释/内部状态）⇒ 删除＝行为保持，纯提速。
+- 机械删（`.tmpbuild/strip153.py`）＋husk 空白行收拢（`clean153.py`）：125 档 −193 片段、`node --check` 全过；尾巴 1 处手工摘（锁①首跑抓的）。`d.dismiss()`（浏览器对话框 handler）与 `dismissed` 变量等合法用法保留。
+
+**束B：活闸 title 锚换 testid（77 格＋`_ui.cjs`）**
+- 产品侧 6 文件钉 20 颗 `data-testid`（21 处属性，`sim-step` 双壳）＋`data-collapsed` 伴生 1 处：`SandboxToolbar.tsx` 12 颗（sim-toggle/sim-step/sim-reset/sim-speed/save-file/confirm-save-gate/save-as-gate/export-svg/export-netlist/export-djs/expr-gen/wave-toggle）、`CanvasToolbar.tsx` 2（sim-step/io-panel-toggle）、`WaveformPanel.tsx`（wave-close）、`MemoryViewModal.tsx`（memory-close）、`SandboxSidebar.tsx` 4（sidebar-resize/new-file/group-toggle/part-delete）、`SandboxExpandModal.tsx`（expand-close）。
+- 测试侧两轮机械替换（`swap153.py`＋`fix153.py`）：`title=`/`title^=`/`title*=` 三形全换（`布尔表达式`/`导出综合网表` 两处 `*=` 变体首轮漏网、`_ui.cjs` 分组双选择器顺序相反出嵌合体——二轮修正）；`r62` SLIDER 常量换 `sim-speed`（保留 min/max 结构兜底）；`r83` 死块删除（`[title*="点击跳转"]` 守卫条件，产品无此 title，删＝行为保持）；4 处历史教训注释保原词面（机械换写后手工还原——叙述的是旧 title 锚时代的教训）。
+- 留档分类（残留 29 行代码锚全属既定口径）：菜单项 has-text（插入示例/放置部件/时序/新建文件夹等）、画布内容锚（G1/BAD/sub1/文件名）、对话框 scoped has-text（取消/确定/1 位 ×）、`_ui.cjs:733` 复制到沙盒按钮文本。
+
+**新尺：`tests/unit/gateAnchors.test.ts`（5 判，vitest 静态档）**
+- ① dismiss 禁令：全 `tests/*.cjs` 剥注释后零「跳过/Skip has-text／dismiss 定义·调用」形状（回潮＝重引入超时税）。
+- ② 活闸 title 锚禁令：GATES 名册**从 `run-all.cjs` 现读抽取**（⛔ 复抄清单），77 格＋`_ui.cjs` 剥注释后零 `[title=` 选择器；白名单两枚墓碑钉文件＋针：`r12` 的 PNG 全下线负判、`r53` 的 FSM 遗留计数替身。
+- ③ testid 成对钉表（tauriMirror 同族）：③a 闸引用的 31 颗 testid 必须全登记（漏登记＝闸瞎写）；③b 钉表每颗必须仍在产品源文件里（含 `SettingsPanel.tsx` 的 `set-${spec.key}`/`set-err-${k}` 模板钉——r195 四颗走模板；`sim-lock-toggle` 豁免＝r115 退役探针，产品无此元素正是判据）；③c 钉表每颗必须仍被≥1 格活闸引用（死钉条目＝清表）。
+
+**证人**
+- run-all 77 格 **GREEN 77／RED 0**（首跑 75 GREEN＋2 ENVRED：`r85`/`r92` 机器瞬断，单跑复称双双归绿——ENVRED 口径照旧）・vitest **587/587（29 档，+5）**・cargo 87/87・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移（本批无 schema/契约改动）。
+
+---
+
+
 ## [未发布 Unreleased] — R203 收尾：§8AX 台架三笔账收账——r46-mutate 锚搬回现役入口，dialog 半颗与 arbitrary_precision 旗两笔裁决落账（2026-10-24）
 
 > §8AX 登记的三笔在途账本批闭环：①`tauri-plugin-dialog` 半颗——**现读反转，已接线**（零动刀）；②台架停跑令＝常项（照旧）；③`tests/r46-mutate.cjs` 碎架——本批唯一动刀，锚从已拆掉的 `src/App.tsx` 搬到 `src/canvas/CanvasApp.tsx`，单跑三格全咬住。

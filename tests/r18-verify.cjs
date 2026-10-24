@@ -36,7 +36,6 @@ async function boot(page) {
     localStorage.removeItem('verilog-viz-sandbox-settings');
   });
   await page.reload({ waitUntil: 'networkidle' }); await sleep(2000);
-  try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
   await require('./_ui.cjs').newSandboxFile(page);
 }
 const portCenterClient = async (page, cellId, portId) => page.evaluate(([id, p]) => {
@@ -167,7 +166,7 @@ const portCenterClient = async (page, cellId, portId) => page.evaluate(([id, p])
       return { inPort };
     });
     await sleep(600);
-    await page.locator('button[title^="将当前电路保存为自定义门"]').click(); await sleep(500);
+    await page.locator('[data-testid="save-as-gate"]').click(); await sleep(500);
     const titles = await page.evaluate(() => [...document.querySelectorAll('button')].map(b => b.title).filter(Boolean));
     console.log('    可用按钮 title =', JSON.stringify(titles));
     await page.fill('input[placeholder="自定义门名称"]', 'MYGATE'); await sleep(200);

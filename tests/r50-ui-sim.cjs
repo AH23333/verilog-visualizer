@@ -22,7 +22,6 @@ const rd = (f) => fs.readFileSync(fixture(f), 'utf8');
 let pass = 0, fail = 0;
 const ok = (n, d) => { pass++; console.log(`  PASS  ${n}${d ? ' — ' + d : ''}`); };
 const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}`); };
-const dismiss = async (page) => { try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { } };
 const freePort = (p) => {
   try {
     require('child_process').execSync(
@@ -70,7 +69,7 @@ const SIGS = () => {
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 180)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
     await page.evaluate(() => { Object.keys(localStorage).filter((k) => k.startsWith('verilog-viz-')).forEach((k) => localStorage.removeItem(k)); });
-    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2200); await dismiss(page);
+    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2200);
 
     // 真编译路径：推一份宿主形状的编译单（旧 fileStore.createFile + 点『编译』那颗已随旧 UI 退役）
     await pushCompile(page, {
@@ -100,17 +99,17 @@ const SIGS = () => {
     //   「暂停仿真（定格当前波形，R103）」/「继续运行」⇒ 按旧 title 找会超时。
     //   改用组件上的稳定锚点 data-testid="sim-pause-toggle"。
     await page.locator('[data-testid="sim-pause-toggle"]').first().click(); await sleep(600);
-    const paused = await page.evaluate(() => !!document.querySelector('button[title="Step one delta-cycle (F7)"]'));
+    const paused = await page.evaluate(() => !!document.querySelector('[data-testid="sim-step"]'));
     const stepClicks = async (n) => {
       for (let i = 0; i < n; i++) {
-        const btn = await page.$('button[title="Step one delta-cycle (F7)"]');
+        const btn = await page.$('[data-testid="sim-step"]');
         if (!btn) return false;
         await btn.click(); await sleep(320);
       }
       return true;
     };
     // 先把 rst 拉高（走面板那颗按钮，顺便验 toggleInput）
-    await page.locator('button[title="切换输入开关面板"]').first().click(); await sleep(700);
+    await page.locator('[data-testid="io-panel-toggle"]').first().click(); await sleep(700);
     const qBefore = (await page.evaluate(SIGS)).nets.q;
     const clickedRst = await page.evaluate(() => {
       const btns = Array.from(document.querySelectorAll('button')).filter((b) => /rst/i.test((b.textContent || '').trim()));

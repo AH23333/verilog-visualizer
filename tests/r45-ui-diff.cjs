@@ -10,7 +10,6 @@ const rd = (f) => fs.readFileSync(fixture(f), 'utf8');
 const freePort = (p) => { try { require('child_process').execSync(`powershell -Command "Get-NetTCPConnection -LocalPort ${p} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }"`, { stdio: 'ignore' }); } catch { } };
 // 夹具按末段名解析（test_files/ 会被用户在产品里整理）：见 tests/fixtures.cjs
 const { fixture } = require('./fixtures.cjs');
-const dismiss = async (page) => { try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { } };
 
 const dump = (page) => page.evaluate(() => {
   const txt = (e) => (e.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 22);
@@ -38,13 +37,13 @@ const dump = (page) => page.evaluate(() => {
     page.on('pageerror', (e) => console.log('PAGEERR', String(e).slice(0, 160)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
     await page.evaluate(() => { Object.keys(localStorage).filter((k) => k.startsWith('verilog-viz-')).forEach((k) => localStorage.removeItem(k)); });
-    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2300); await dismiss(page);
+    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2300);
     await page.evaluate(async (a) => {
       const { fileStore } = await import('/src/store/fileStore.ts');
       const f = fileStore.createFile('adder.v'); fileStore.saveContent(f.id, a.c);
       const f2 = fileStore.createFile('full_adder.v'); fileStore.saveContent(f2.id, a.c2);
     }, { c: rd('adder.v'), c2: rd('full_adder.v') });
-    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2300); await dismiss(page);
+    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2300);
     await page.locator('[title="adder.v"]').first().click({ force: true }); await sleep(900);
     await page.locator('button[title^="编译"], button[title^="Compile"]').first().click();
     for (let i = 0; i < 60; i++) { await sleep(700); const done = await page.evaluate(async () => { const { fileStore } = await import('/src/store/fileStore.ts'); const f = fileStore.getAll()[0]; return !!(f && f.status === 'compiled' && f.circuitJson); }); if (done) break; }

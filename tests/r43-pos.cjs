@@ -11,7 +11,6 @@ const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const PORT = 1531; const URL = `http://localhost:${PORT}/`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rd = (f) => fs.readFileSync(fixture(f), 'utf8');
-const dismiss = async (page) => { try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { } };
 
 // 把一组 {id -> {x,y}} 归一化到 [0,1] 方框内再比，消掉平移与整体缩放
 const normDev = (a, b) => {
@@ -42,7 +41,7 @@ const normDev = (a, b) => {
     page.on('pageerror', (e) => console.log('PAGEERR', String(e).slice(0, 200)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
     await page.evaluate(() => { Object.keys(localStorage).filter((k) => k.startsWith('verilog-viz-')).forEach((k) => localStorage.removeItem(k)); });
-    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2200); await dismiss(page);
+    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2200);
     const ids = {};
     for (const f of ['multiplier.v', 'adder.v', 'full_adder.v']) {
       ids[f] = await page.evaluate(async (a) => { const { fileStore } = await import('/src/store/fileStore.ts'); const nf = fileStore.createFile(a.n); fileStore.saveContent(nf.id, a.c); return nf.id; }, { n: f, c: rd(f) });
@@ -50,7 +49,7 @@ const normDev = (a, b) => {
     for (const [file, mod, src] of [['multiplier.v', 'adder', 'adder.v'], ['adder.v', 'full_adder', 'full_adder.v']]) {
       await page.evaluate(async (a) => { const { fileStore } = await import('/src/store/fileStore.ts'); fileStore.setModuleBinding(a.f, a.m, a.s); }, { f: ids[file], m: mod, s: ids[src] });
     }
-    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2300); await dismiss(page);
+    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2300);
     await page.locator('[title="multiplier.v"]').first().click({ force: true }); await sleep(800);
     await page.locator('button[title^="编译"], button[title^="Compile"]').first().click();
     for (let i = 0; i < 90; i++) { await sleep(700); const done = await page.evaluate(async (x) => { const { fileStore } = await import('/src/store/fileStore.ts'); const f = fileStore.getById(x); return !!(f && f.status === 'compiled' && f.circuitJson); }, ids['multiplier.v']); if (done) break; }

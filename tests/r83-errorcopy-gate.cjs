@@ -76,7 +76,6 @@ const screenHasChinese = (page) => page.evaluate(() => /[一-鿿]/.test(document
     // ⛔ 用 UI.boot（它等 `button[data-activity]`，那颗活动栏只活在 gates.html 的外壳里）：
     // 这一档量的是编译画布＝index.html（CanvasApp 残体），照 tests/r42-verify.cjs 的 L1 走 goto。
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     // 宿主桩：片 5「全面原生」后错误的出口只剩 `host.publishProblems`/`appendOutput`
     //（旧 OutputPanel / PROBLEMS 面板随旧 React UI 退役）⇒ 屏幕判据之外，问题单从宿主 RPC 载荷现读。
     await UI.installHostStub(page);
@@ -177,11 +176,6 @@ const screenHasChinese = (page) => page.evaluate(() => /[一-鿿]/.test(document
     //   整页必然含英文句子（那样判据恒红，等于没有判据）。
     const grab = () => page.evaluate(() => (document.querySelector('[data-status-message]') || {}).textContent ?? null);
     const samples = [{ at: '接口校验失败后', text: await grab() }];
-    const firstProblem = page.locator('[title*="点击跳转"]').first();
-    if (await firstProblem.count()) {
-      await firstProblem.click(); await sleep(1000);
-      samples.push({ at: '点 PROBLEMS 跳行之后', text: await grab() });
-    }
     const offenders = samples.filter((s) => s.text && UI.isEnglishSentence(s.text));
     console.log('  [状态栏采样]', J(samples));
     (samples.every((s) => !s.text) ? skip : offenders.length === 0 ? ok : bad)(

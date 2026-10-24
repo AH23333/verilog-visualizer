@@ -61,7 +61,6 @@ const clickBody = async (page, id) => {
     await require('./_ui.cjs').boot(page, URL);
     await page.evaluate(() => { ['verilog-viz-sandbox-files','verilog-viz-sandbox-active','verilog-viz-sandbox-gates','verilog-viz-sandbox-settings'].forEach(k => localStorage.removeItem(k)); });
     await require('./_ui.cjs').boot(page, URL, { reload: true, settle: 1200 });
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
     await require('./_ui.cjs').newSandboxFile(page);
 
     // ===== [1] 放置合总线 =====
@@ -145,10 +144,9 @@ const clickBody = async (page, id) => {
     await require('./_ui.cjs').newSandboxFile(page);
     await realClickGate(page, 'BusGroup'); await sleep(400);
     await require('./_ui.cjs').busDialog(page, { total: 4, groupWidth: 1 });
-    await page.locator('button[title^="保存"]').first().click();
+    await page.locator('[data-testid="save-file"]').first().click();
     await sleep(800);
     await require('./_ui.cjs').boot(page, URL, { reload: true });
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
     // ⚠ 重载后落在**默认视图**（电路/代码），沙盒不是能持久化的默认视图 —— 得由夹具自己
     // 再进一次。这里刻意不套 `enterSandbox`：它在读不到 paper 时会**新建文件**，
     // 那等于把「持久化」这颗判据的前置抹掉；这一格要的正是「活动文件被带回来」。

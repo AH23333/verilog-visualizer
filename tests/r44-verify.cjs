@@ -23,7 +23,6 @@ const rd = (f) => fs.readFileSync(fixture(f), 'utf8');
 let pass = 0, fail = 0;
 const ok = (n, d) => { pass++; console.log(`  PASS  ${n}${d ? ' — ' + d : ''}`); };
 const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}`); };
-const dismiss = async (page) => { try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { } };
 
 // 两份 2 输入 1 输出的部件定义（cells 白名单格式）：AA 用 And，BB 用 Or + 额外一个反相器
 const partAA = { cells: [
@@ -83,7 +82,7 @@ const freePort = (p) => {
       sandboxStore.save(f.id, JSON.stringify({ cells: [] }));
       sandboxStore.setActiveId(f.id);
     }, { aa: partAA, bb: partBB });
-    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2300); await dismiss(page);
+    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2300);
     await page.locator('button[data-activity="sandbox"]').first().click(); await sleep(2000);
 
     // ===== [11] 清单来源 =====
@@ -108,7 +107,7 @@ const freePort = (p) => {
       sandboxStore.remove(cc.id);
       return true;
     });
-    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2200); await dismiss(page);
+    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2200);
     if (!(await page.evaluate(() => !!document.querySelector('[data-sandbox-wrapper]')))) { await page.locator('button[data-activity="sandbox"]').first().click(); await sleep(1600); }
     await sleep(1200);
     await page.locator('button[data-activity="modules"]').first().click(); await sleep(1200);
@@ -195,7 +194,7 @@ const freePort = (p) => {
       const p = window.__sandboxPaper;
       p.model.getCells().forEach((c) => { if (c.get('type') === 'Input' || c.get('type') === 'Output') { /* 保留 */ } });
     });
-    await page.locator('button:has-text("保存")').first().click(); await sleep(1200);
+    await page.locator('[data-testid="save-file"]').first().click(); await sleep(1200);
     const stored = await page.evaluate(() => {
       const files = JSON.parse(localStorage.getItem('verilog-viz-sandbox-files') || '{}');
       const f = Object.values(files).find((x) => x.name === 'R44/canvas.djs');
@@ -207,7 +206,7 @@ const freePort = (p) => {
     (stored.subs === 1 && stored.celltype === 'BB' && !stored.inlined)
       ? ok('[12] 存档按名绑定（顶层实例不内联子图）', JSON.stringify(stored))
       : bad('[12] 存档仍内联子图或绑定名丢失', JSON.stringify(stored));
-    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2200); await dismiss(page);
+    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2200);
     if (!(await page.evaluate(() => !!document.querySelector('[data-sandbox-wrapper]')))) { await page.locator('button[data-activity="sandbox"]').first().click(); await sleep(1600); }
     await sleep(1400);
     const reloaded = await page.evaluate(() => {
@@ -234,7 +233,7 @@ const freePort = (p) => {
 
     // ===== [15] 编译模式自动线名 =====
     // 编译画布在 index.html：推宿主编译单（真 yosys-wasm），旧 fileStore 那一层已退役
-    await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2400); await dismiss(page);
+    await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2400);
     await pushCompile(page, {
       files: [{ name: 'adder.v', content: rd('adder.v') }, { name: 'full_adder.v', content: rd('full_adder.v') }],
       topModule: 'adder', entryName: 'adder.v',

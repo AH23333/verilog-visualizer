@@ -32,11 +32,9 @@ const J = (o) => JSON.stringify(o);
     const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 200)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await page.evaluate(() => import('/src/store/fileStore.ts').then(() => 1).catch(() => 0));
     await sleep(1000);
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
 
     await UI.enterSandbox(page);
     await UI.clickGate(page, 'And');
@@ -99,7 +97,6 @@ const J = (o) => JSON.stringify(o);
     console.log('[D1] 改写存档后立刻回读 =', J(patched));
 
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2600);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2000 }); } catch { }
     if (!(await UI.backToSandbox(page))) console.log('[D2] 回不到沙盒画布，未验证');
     else if (!C || !C.file) console.log('[D2] 没有存档可读，未验证');
     else {

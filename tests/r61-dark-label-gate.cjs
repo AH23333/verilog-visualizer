@@ -97,12 +97,10 @@ async function judge(page, name, want, minText) {
     const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 180)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     // 暖机：吃掉 vite 的"发现新依赖 ⇒ 整页 reload"（原来蹭的是已退役的 fileStore，改蹭真在的编译入口）
     await page.evaluate(() => import('/src/lib/verilog.ts').then(() => 1).catch(() => 0));
     await sleep(1200);
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
 
     // 真路径：三层设计（multiplier → adder → full_adder）。旧 fileStore 的 createFile/
     // setModuleBinding + 「点文件行 + F5」随旧 React UI 退役：闭包与顶层现在由宿主推送单一次给全。

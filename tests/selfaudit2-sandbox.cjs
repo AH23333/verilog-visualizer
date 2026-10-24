@@ -86,7 +86,6 @@ endmodule
     page.on('pageerror', e => errors.push(String(e)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2200);
     await clearKeys(page); await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
 
     // ===== L1 编译：推一份宿主形状的编译单 =====
     await pushCompile(page, { files: [{ name: 'adder_top.v', content: VERILOG }], topModule: 'top', entryName: 'adder_top.v' });

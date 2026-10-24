@@ -191,13 +191,11 @@ function framed(vb, cb) {
     page.on('pageerror', (e) => errors.push(String(e).slice(0, 160)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' });
     await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     // 暖机：吃掉 vite 的"发现新依赖 ⇒ 整页 reload"（原来蹭的是已退役的 /src/store/fileStore.ts）
     await page.evaluate(() => import('/src/lib/verilog.ts').then(() => 1).catch(() => 0));
     await sleep(1000);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
 
     // 三层设计（r61 同款真路径）：乘法器 → adder → full_adder，图上器件多、网络名齐。
     // R155 fileStore 削皮：旧 fileStore.createFile/setModuleBinding + 「点文件行 + F5」随旧 React UI

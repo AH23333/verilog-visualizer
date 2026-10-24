@@ -30,7 +30,6 @@ const SUB = 'r84psub';
     page.on('pageerror', (e) => perr.push(String(e).slice(0, 200)));
     page.on('console', (m) => { if (m.type() === 'error') perr.push('C:' + m.text().slice(0, 160)); });
     await UI.boot(page, URL);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await UI.enterSandbox(page);
 
     const partFromCanvas = async (name) => {
@@ -165,7 +164,6 @@ const SUB = 'r84psub';
     // 重载一次：parts 清单是否从 localStorage 重建（[5] 要不要靠 reload 才看得见两颗同名）
     await page.keyboard.press('Escape'); await sleep(400);
     await UI.boot(page, URL, { reload: true });
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await page.locator('button[data-activity="sandbox"]').first().click(); await sleep(900);
     const restored = await page.evaluate(() => !!window.__sandboxPaper).catch(() => false);
     console.log('  [重载后 paper]', restored);

@@ -77,7 +77,6 @@ const routersOf = (arr) => Array.from(new Set((arr || []).map((x) => x.router)))
     // ⛔ UI.boot 等的那颗 `button[data-activity]` 只活在 gates.html 的外壳里；
     // 编译画布这一层（index.html = CanvasApp 残体）走 goto + 稳定等待。
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await page.evaluate(() => { Object.keys(localStorage).filter((k) => k.startsWith('verilog-viz-')).forEach((k) => localStorage.removeItem(k)); });
     const JOB = { files: [{ name: 'r92_routing.v', content: VERILOG }], topModule: 'top', entryName: 'r92_routing.v' };
     await pushCompile(page, JOB);

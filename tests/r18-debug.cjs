@@ -26,7 +26,6 @@ async function waitForServer(t = 15000) {
     await page.goto(URL, { waitUntil: 'networkidle' });
     await page.evaluate(() => { localStorage.clear(); });
     await page.reload({ waitUntil: 'networkidle' }); await sleep(2000);
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
     console.log('after sandbox click, errors=', JSON.stringify(errors.slice(0, 5)));
     console.log('data-gate buttons =', await page.evaluate(() => document.querySelectorAll('[data-gate]').length));
     await UI.newSandboxFile(page);

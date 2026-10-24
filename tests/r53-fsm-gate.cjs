@@ -37,7 +37,6 @@ const freePort = (p) => {
     const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 200)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2200);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await UI.enterSandbox(page);
 
     // ===== [1] 元件库能放出状态机 =====
@@ -121,7 +120,6 @@ const freePort = (p) => {
     // ===== [5] 存档 → 重开：FSM 字段不许静默丢 =====
     await page.keyboard.press('Control+s'); await sleep(900);
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2200);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2000 }); } catch { }
     await UI.enterSandbox(page);
     const revived = await page.evaluate(() => {
       const c = window.__sandboxPaper.model.getElements().find((e) => String(e.get('type')) === 'FSM');
@@ -176,7 +174,6 @@ const freePort = (p) => {
     // 存盘 + 重载：让电路按正常路径重建（引擎才会评估这些器件），也顺带证明连线存得住
     await page.keyboard.press('Control+s'); await sleep(1100);
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2200);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2000 }); } catch { }
     await UI.enterSandbox(page);
     const reloaded = await page.evaluate(() => {
       const paper = window.__sandboxPaper;
@@ -198,7 +195,7 @@ const freePort = (p) => {
       await sleep(500);
       console.log('    [6] 重载后：连线 ' + reloaded.links + ' 条、转移 ' + reloaded.trans + ' 条，已点击按钮置 1');
     }
-    const runBtn = page.locator('button[title="运行 / 暂停仿真"]');
+    const runBtn = page.locator('[data-testid="sim-toggle"]');
     const runCount = await runBtn.count();
     // 循环"看到没跑就点一下"，点到跑为止（一次点完就读状态会被 React 的异步 state 骗到：
     // r53 前两版连点两下正好把引擎 start 又 stop 掉了）
@@ -207,7 +204,7 @@ const freePort = (p) => {
       simStart.tries = k;
       simStart = await page.evaluate(() => ({
         running: !!(window.__sandboxCircuit && window.__sandboxCircuit.running),
-        label: (document.querySelector('button[title="运行 / 暂停仿真"]') || {}).innerText || '',
+        label: (document.querySelector('[data-testid="sim-toggle"]') || {}).innerText || '',
       }));
       if (simStart.running) break;
       if (runCount) await runBtn.first().click();

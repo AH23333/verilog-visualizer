@@ -97,7 +97,6 @@ const expandAllGroups = async (page) => {
        'verilog-viz-sandbox-settings','verilog-viz-sandbox-w','verilog-viz-sandbox-folders'].forEach(k => localStorage.removeItem(k));
     });
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
 
     await clickActivity(page, 'sandbox'); await sleep(900);
     await UI.newSandboxFile(page);
@@ -108,9 +107,9 @@ const expandAllGroups = async (page) => {
     }
     // 保存为自定义门 G1
     await clickActivity(page, 'hierarchy'); await sleep(500);
-    await page.locator('button[title="将当前电路保存为自定义门"]').first().click(); await sleep(350);
+    await page.locator('[data-testid="save-as-gate"]').first().click(); await sleep(350);
     await page.locator('input[placeholder="自定义门名称"]').fill('G1');
-    await page.locator('button[title="确认保存为自定义门"]').first().click(); await sleep(600);
+    await page.locator('[data-testid="confirm-save-gate"]').first().click(); await sleep(600);
 
     // [1a] 重载后（gates 从 localStorage 恢复）侧栏点击放置
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
@@ -156,7 +155,7 @@ const expandAllGroups = async (page) => {
       (diag.open && Array.isArray(diag.labels) && diag.labels.includes('in1') && diag.labels.includes('out1') && !diag.stretched)
         ? ok('[2] 展开图 IO 端口名显示且不拉伸（R35 提升为顶层管线）', JSON.stringify(diag.labels))
         : bad('[2] 展开图端口名异常', JSON.stringify(diag));
-      await page.locator('button[title="关闭"]').first().click(); await sleep(400);
+      await page.locator('button[data-testid="expand-close"]').first().click(); await sleep(400);
     }
 
     // [3] 切到文件面板 → 右键文件树空白处 → 新建文件 / 新建文件夹（R101：点菜单项后**弹窗**填写）

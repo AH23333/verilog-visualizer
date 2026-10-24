@@ -35,12 +35,11 @@ async function waitForServer(t = 20000) {
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2200);
     await page.evaluate(() => { ['verilog-viz-sandbox-files','verilog-viz-sandbox-active','verilog-viz-sandbox-gates','verilog-viz-sandbox-settings'].forEach(k => localStorage.removeItem(k)); });
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
     await require('./_ui.cjs').newSandboxFile(page);
 
     const exportV = async () => {
       const dl = page.waitForEvent('download', { timeout: 8000 });
-      await page.locator('button[title*="导出综合网表"]').click();
+      await page.locator('[data-testid="export-netlist"]').click();
       const d = await dl;
       const p = await d.path();
       return fs.readFileSync(p, 'utf8');

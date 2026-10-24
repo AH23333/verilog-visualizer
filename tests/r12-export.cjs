@@ -33,9 +33,8 @@ async function boot(page) {
   await UI.boot(page, URL);
   await page.evaluate(() => { localStorage.removeItem('verilog-viz-sandbox-files'); localStorage.removeItem('verilog-viz-sandbox-active'); });
   await UI.boot(page, URL, { reload: true, settle: 2000 });
-  try { await page.locator('button:has-text("Skip"), button:has-text("跳过")').first().click({ timeout: 2500 }); } catch {}
   await UI.enterSandbox(page);
-  if (await page.locator('button[title="新建文件"]').count()) { await UI.newSandboxFile(page); }
+  if (await page.locator('button[data-testid="new-file"]').count()) { await UI.newSandboxFile(page); }
 }
 
 function svgLooksOk(p) { const b = fs.readFileSync(p, 'utf8'); return b.includes('<svg') && (b.includes('joint-cell') || b.includes('<rect') || b.includes('<path')); }
@@ -63,7 +62,7 @@ function netlistLooksOk(p) { const b = fs.readFileSync(p, 'utf8'); return /modul
 
     // =====================================================================
     console.log('[B] Export SVG — real <a download> + 深度重绘结构判据');
-    const svgBtn = await page.locator('button[title="导出 SVG"]').count();
+    const svgBtn = await page.locator('[data-testid="export-svg"]').count();
     svgBtn === 1 ? ok('Export SVG button exists') : bad('Export SVG button exists', `count=${svgBtn}`);
 
     const svgPath = path.join(PROJECT_ROOT, '.tmpbuild', 'r12-export.svg');
@@ -71,7 +70,7 @@ function netlistLooksOk(p) { const b = fs.readFileSync(p, 'utf8'); return /modul
     try {
       const [dl] = await Promise.all([
         page.waitForEvent('download', { timeout: 15000 }),
-        page.locator('button[title="导出 SVG"]').click(),
+        page.locator('[data-testid="export-svg"]').click(),
       ]);
       sName = dl.suggestedFilename();
       await dl.saveAs(svgPath);
@@ -121,7 +120,7 @@ function netlistLooksOk(p) { const b = fs.readFileSync(p, 'utf8'); return /modul
 
     // =====================================================================
     console.log('[C] Export 综合网表 (.v) — real <a download> + QC hook');
-    const nlBtn = await page.locator('button[title^="导出综合网表"]').count();
+    const nlBtn = await page.locator('[data-testid="export-netlist"]').count();
     nlBtn === 1 ? ok('综合网表 button exists') : bad('综合网表 button exists', `count=${nlBtn}`);
 
     const nlPath = path.join(PROJECT_ROOT, '.tmpbuild', 'r12-export.v');
@@ -129,7 +128,7 @@ function netlistLooksOk(p) { const b = fs.readFileSync(p, 'utf8'); return /modul
     try {
       const [dl] = await Promise.all([
         page.waitForEvent('download', { timeout: 15000 }),
-        page.locator('button[title^="导出综合网表"]').click(),
+        page.locator('[data-testid="export-netlist"]').click(),
       ]);
       nName = dl.suggestedFilename();
       await dl.saveAs(nlPath);
@@ -148,7 +147,7 @@ function netlistLooksOk(p) { const b = fs.readFileSync(p, 'utf8'); return /modul
 
     // =====================================================================
     console.log('[D] Export JSON (.djs) — real <a download> + 内容可解析');
-    const jBtn = await page.locator('button[title^="导出 JSON"]').count();
+    const jBtn = await page.locator('[data-testid="export-djs"]').count();
     jBtn === 1 ? ok('导出 JSON button exists') : bad('导出 JSON button exists', `count=${jBtn}`);
 
     const jPath = path.join(PROJECT_ROOT, '.tmpbuild', 'r12-export.djs');
@@ -156,7 +155,7 @@ function netlistLooksOk(p) { const b = fs.readFileSync(p, 'utf8'); return /modul
     try {
       const [dl] = await Promise.all([
         page.waitForEvent('download', { timeout: 15000 }),
-        page.locator('button[title^="导出 JSON"]').click(),
+        page.locator('[data-testid="export-djs"]').click(),
       ]);
       jName = dl.suggestedFilename();
       await dl.saveAs(jPath);
@@ -212,7 +211,7 @@ function netlistLooksOk(p) { const b = fs.readFileSync(p, 'utf8'); return /modul
     let hostDownloads = 0;
     const onHostDl = () => { hostDownloads++; };
     page.on('download', onHostDl);
-    await page.locator('button[title="导出 SVG"]').click();
+    await page.locator('[data-testid="export-svg"]').click();
     await sleep(900);
     page.off('download', onHostDl);
     const cap = await page.evaluate(() => window.__capturedExport);

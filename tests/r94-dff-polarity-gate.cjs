@@ -127,7 +127,6 @@ async function openEditor(page) {
     const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
     page.on('pageerror', (e) => errors.push(String(e).slice(0, 160)));
     await UI.boot(page, URL);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await page.evaluate(() => { Object.keys(localStorage).filter((k) => k.startsWith('verilog-viz-')).forEach((k) => localStorage.removeItem(k)); });
     await UI.newSandboxFile(page);
     await UI.clickGate(page, 'Dff');
@@ -328,10 +327,9 @@ async function openEditor(page) {
         //   同一段代码五格都好、一格崩 ⇒ 是竞态不是确定缺陷 ⇒ 按重试处理，三次都读不到才如实报。
         for (let attempt = 1; attempt <= 3 && !s7; attempt++) {
           try {
-            await page.locator('button[title*="保存"], button:has-text("保存")').first().click().catch(() => { });
+            await page.locator('button[data-testid="save-file"]').first().click().catch(() => { });
             await sleep(900);
             await UI.boot(page, URL, { reload: true });
-            try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
             await UI.enterSandbox(page);
             await waitPaper(page);
             await sleep(900);

@@ -28,7 +28,6 @@ const { fixture } = require('./fixtures.cjs');
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
     await page.evaluate(() => { Object.keys(localStorage).filter((k) => k.startsWith('verilog-viz-')).forEach((k) => localStorage.removeItem(k)); });
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2200);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
 
     // ---- 1/3 通道表：带自动名之后 ----
     const chan = await page.evaluate(async (a) => {
@@ -59,7 +58,6 @@ const { fixture } = require('./fixtures.cjs');
       for (const f of a.files) { const nf = fileStore.createFile(f.name); fileStore.saveContent(nf.id, f.content); }
     }, { files: ['multiplier.v', 'adder.v', 'full_adder.v'].map((f) => ({ name: f, content: rd(f) })) });
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2300);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await page.locator('[title="multiplier.v"]').first().click({ force: true }); await sleep(800);
     await page.locator('button[title^="编译"], button[title^="Compile"]').first().click();
     for (let i = 0; i < 80; i++) { await sleep(700); const done = await page.evaluate(async () => { const { fileStore } = await import('/src/store/fileStore.ts'); const f = fileStore.getAll()[0]; return !!(f && f.status === 'compiled' && f.circuitJson); }); if (done) break; }

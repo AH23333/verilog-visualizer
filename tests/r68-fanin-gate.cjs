@@ -79,10 +79,8 @@ const FEED = (a) => {
     const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 200)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await sleep(1000);
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
 
     await UI.enterSandbox(page);
     await UI.clickGate(page, 'And');
@@ -148,7 +146,6 @@ const FEED = (a) => {
     }, { id: four.id });
     console.log('  [存档读数]', J(stored));
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2600);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2000 }); } catch { }
     let reopened = null;
     if (!(await UI.backToSandbox(page))) skip('[C] 保存并重开后仍是 4 输入', '回不到沙盒画布');
     else if (!stored) skip('[C] 保存并重开后仍是 4 输入', '存档里没读到那颗 And');

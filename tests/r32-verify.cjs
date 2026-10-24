@@ -54,7 +54,6 @@ const sidebarTitle = (page) => page.evaluate(() => {
        'verilog-viz-sandbox-settings','verilog-viz-sandbox-w'].forEach(k => localStorage.removeItem(k));
     });
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
 
     // ========== [2] 面板语境保持：files → 文件 / modules → 部件 / hierarchy → 层次结构 ==========
     await clickActivity(page, 'sandbox'); await sleep(800);
@@ -76,7 +75,7 @@ const sidebarTitle = (page) => page.evaluate(() => {
     const w0 = await page.evaluate(() => document.querySelector('[data-sandbox-sidebar]').getBoundingClientRect().width);
     const handleBox = await page.evaluate(() => {
       const bar = document.querySelector('[data-sandbox-sidebar]');
-      const h = bar.querySelector('div[title="拖动调整宽度"]');
+      const h = bar.querySelector('div[data-testid="sidebar-resize"]');
       const r = h.getBoundingClientRect();
       const br = bar.getBoundingClientRect();
       // 手柄只有外露在侧栏右缘之外的部分接收事件（内容容器盖住内侧 3px）
@@ -122,9 +121,9 @@ const sidebarTitle = (page) => page.evaluate(() => {
     (io.Input >= 1 && io.Output >= 1) ? ok('[3a] 放置 Input + Output') : bad('[3a] IO 放置失败', JSON.stringify(io));
 
     await clickActivity(page, 'hierarchy'); await sleep(500);
-    await page.locator('button[title="将当前电路保存为自定义门"]').first().click(); await sleep(400);
+    await page.locator('[data-testid="save-as-gate"]').first().click(); await sleep(400);
     await page.locator('input[placeholder="自定义门名称"]').fill('MyGate32');
-    await page.locator('button[title="确认保存为自定义门"]').first().click(); await sleep(600);
+    await page.locator('[data-testid="confirm-save-gate"]').first().click(); await sleep(600);
     const gateSaved = await page.evaluate(() => {
       // R39：部件 = 沙盒文件系统里 role:'part' 的可编辑 .djs 文件（cells 画布格式）
       const files = JSON.parse(localStorage.getItem('verilog-viz-sandbox-files') || '{}');
@@ -224,7 +223,7 @@ const sidebarTitle = (page) => page.evaluate(() => {
       (inner.open && inner.hasSvg && (inner.title || '').includes('MyGate32'))
         ? ok('[5b] 放大镜展开内部电路模态框', inner.title)
         : bad('[5b] 展开模态框异常', JSON.stringify(inner));
-      await page.locator('button[title="关闭"]').first().click(); await sleep(400);
+      await page.locator('button[data-testid="expand-close"]').first().click(); await sleep(400);
     } else {
       bad('[5b] 未找到放大镜 a.zoom');
     }
@@ -237,7 +236,7 @@ const sidebarTitle = (page) => page.evaluate(() => {
       const bar = document.querySelector('[data-sandbox-sidebar]');
       // 组头自己带 title="收起分组"/"展开分组"，它的 parent 就是那一组的容器 ⇒
       // 「哪组开着 / 开着的组里有几颗」全部**从 DOM 现算**，不抄成员表。
-      const heads = Array.from(bar.querySelectorAll('div[title="收起分组"], div[title="展开分组"]'));
+      const heads = Array.from(bar.querySelectorAll('div[data-testid="group-toggle"]'));
       const groups = heads.map((h) => ({
         name: (h.querySelector('span')?.textContent || '').trim(),
         open: h.getAttribute('title') === '收起分组',

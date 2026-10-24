@@ -57,11 +57,10 @@ const clickBody = async (page, id) => {
     await page.goto(URL, { waitUntil: 'domcontentloaded' });
     await page.evaluate(() => { ['verilog-viz-sandbox-files','verilog-viz-sandbox-active','verilog-viz-sandbox-gates','verilog-viz-sandbox-settings'].forEach(k => localStorage.removeItem(k)); });
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
     await require('./_ui.cjs').newSandboxFile(page);
 
     // 确保有 activeFile（无文件时 Ctrl+S 不保存）
-    if ((await page.locator('button[title="新建文件"]').count()) === 1) {
+    if ((await page.locator('button[data-testid="new-file"]').count()) === 1) {
       await require('./_ui.cjs').newSandboxFile(page);
     }
 
@@ -127,7 +126,7 @@ const clickBody = async (page, id) => {
       return { hasSnap, snapSample: snap ? snap.memdataInit : null, liveMemdataInit: cellSnap ? cellSnap.get('memdataInit') : null, liveField: cellSnap && cellSnap.memdata ? cellSnap.memdata.get(1).toString() : null };
     });
     console.log('    保存诊断:', JSON.stringify(savedDiag));
-    await page.locator('[data-memory-view] button[title="关闭"]').click(); await sleep(500);
+    await page.locator('[data-memory-view] [data-testid="memory-close"]').click(); await sleep(500);
     await page.keyboard.press('Control+s'); await sleep(900);
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
   await require('./_ui.cjs').backToSandbox(page);   // reload 后画布不是同步重建的（r63 之后补的等待）

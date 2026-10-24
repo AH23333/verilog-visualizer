@@ -51,7 +51,6 @@ async function boot(page) {
   await page.goto(URL, { waitUntil: 'networkidle' });
   await page.evaluate(() => { localStorage.removeItem('verilog-viz-sandbox-files'); localStorage.removeItem('verilog-viz-sandbox-active'); });
   await page.reload({ waitUntil: 'networkidle' }); await sleep(2000);
-  try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
   await require('./_ui.cjs').newSandboxFile(page);
 }
 
@@ -80,7 +79,7 @@ async function boot(page) {
     before.links >= 1 ? ok('wire connected before reset', `links=${before.links}`) : bad('wire connected before reset', `links=${before.links}`);
     isLit(lampOn) ? ok('Button ON lights Lamp') : bad('Button ON lights Lamp', `fill=${lampOn}`);
 
-    await page.locator('button[title="复位仿真"]').click(); await sleep(1000);
+    await page.locator('[data-testid="sim-reset"]').click(); await sleep(1000);
     const after = await page.evaluate(() => {
       const p = window.__sandboxPaper;
       return { cells: p.model.getCells().length, links: p.model.getLinks().length, cid: p.cid,
@@ -102,7 +101,7 @@ async function boot(page) {
     const linksB = await page.evaluate(() => window.__sandboxPaper.model.getLinks().length);
     w2 && linksB >= 1 ? ok('wire Clock.out -> Lamp.in drawn', `links=${linksB}`) : bad('wire Clock.out -> Lamp.in drawn', `links=${linksB}`);
 
-    await page.locator('button[title="运行 / 暂停仿真"]').click(); await sleep(300);
+    await page.locator('[data-testid="sim-toggle"]').click(); await sleep(300);
     const runningAfterPause = await page.evaluate(() => window.__sandboxCircuit?.running ?? null);
     // ⚠ 上游没有公开的 tick 读数：字段是 `_tick`（bundle：`this._tick = t+1|0`）。
     //   原来读 `?.tick ?? -1` 恒为 -1 ⇒ "暂停后 tick 不动"三颗相等＝空过，而"单步会推进"必然假红。
@@ -123,7 +122,7 @@ async function boot(page) {
       : ((tA === tB && tB === tC) ? ok('Pause freezes sim (tick stable)', `${tA}/${tB}/${tC}, running=${runningAfterPause}`)
         : bad('Pause freezes sim', `${tA}/${tB}/${tC}, running=${runningAfterPause}`));
     const lampBefore = await lampFill(page);
-    await page.locator('button[title="单步执行"]').click(); await sleep(400);
+    await page.locator('[data-testid="sim-step"]').click(); await sleep(400);
     const tAfter = await tickOf();
     const lampAfter = await lampFill(page);
     (tAfter === null || tC === null)
@@ -131,7 +130,7 @@ async function boot(page) {
       : ((tAfter > tC) ? ok('Step advances paused sim', `${tC}->${tAfter} (+${tAfter - tC})`)
         : bad('Step advances paused sim', `${tC}->${tAfter}`));
     (lampBefore !== lampAfter) ? ok('Step flips Clock-driven Lamp', `${lampBefore} -> ${lampAfter}`) : bad('Step flips Clock-driven Lamp', `${lampBefore} -> ${lampAfter}`);
-    const pauseLabel = await page.locator('button[title="运行 / 暂停仿真"]').textContent();
+    const pauseLabel = await page.locator('[data-testid="sim-toggle"]').textContent();
     pauseLabel.trim() === '运行' ? ok('Pause toggled label to 运行') : bad('Pause label', pauseLabel);
 
     dialogs.length === 0 ? ok('0 native dialogs') : bad('native dialogs', dialogs.join('; '));

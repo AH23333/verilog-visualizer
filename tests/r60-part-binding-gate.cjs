@@ -74,11 +74,9 @@ async function customCatItems(page, at) {
     const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 180)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     // 把 vite「发现新依赖 → 重新预构建 → 整页 reload」这一波吃掉
     await sleep(1200);
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
 
     await UI.enterSandbox(page);
     await UI.clickGate(page, 'Input');
@@ -101,7 +99,7 @@ async function customCatItems(page, at) {
     if (!await clickItem(page, '新建部件（保存当前电路）')) { console.log('FATAL 侧栏菜单里没有「新建部件（保存当前电路）」'); process.exit(1); }
     await sleep(600);
     await page.locator('input[placeholder="自定义门名称"]').fill(NAME);
-    await page.locator('button[title="确认保存为自定义门"]').click(); await sleep(1000);
+    await page.locator('[data-testid="confirm-save-gate"]').click(); await sleep(1000);
 
     // [1] 两处清单立刻出现它
     const rows1 = await partRows(page, NAME);
@@ -160,7 +158,7 @@ async function customCatItems(page, at) {
       const row = Array.from(document.querySelectorAll('button')).find((x) =>
         String(x.title || '').startsWith('放置部件') && String(x.textContent || '').trim() === n);
       if (!row) return 'no-row';
-      const span = row.parentElement && row.parentElement.querySelector('span[title="删除部件"]');
+      const span = row.parentElement && row.parentElement.querySelector('span[data-testid="part-delete"]');
       if (!span) return 'no-x';
       span.click(); return 'first';
     }, NAME);
@@ -168,7 +166,7 @@ async function customCatItems(page, at) {
     const del2 = await page.evaluate((n) => {
       const row = Array.from(document.querySelectorAll('button')).find((x) =>
         String(x.title || '').startsWith('放置部件') && String(x.textContent || '').trim() === n);
-      const span = row && row.parentElement && row.parentElement.querySelector('span[title="删除部件"]');
+      const span = row && row.parentElement && row.parentElement.querySelector('span[data-testid="part-delete"]');
       if (!span) return 'no-x-2';
       const confirming = String(span.textContent || '').trim() === '?';   // 第二步才是真删
       span.click(); return confirming ? 'deleted' : 'not-confirming';

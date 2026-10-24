@@ -84,7 +84,6 @@ async function boot(page) {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !!document.querySelector('button[data-activity]'), null, { timeout: 30000 });
   await sleep(1200);
-  try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
   await require('./_ui.cjs').newSandboxFile(page);
 }
 

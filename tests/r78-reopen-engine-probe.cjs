@@ -64,7 +64,6 @@ async function scene(page, gate) {
   }, id);
   const before = await page.evaluate(STATE);
   await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2600);
-  try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2000 }); } catch { }
   if (!(await UI.backToSandbox(page))) { console.log(`\n### ${gate}：回不到沙盒`); page.off('console', collect); return; }
   if (file) { try { await page.locator('span').filter({ hasText: String(file).replace(/\.djs$/, '') }).first().click(); await sleep(1800); } catch { } }
   const t0 = await page.evaluate(STATE);
@@ -95,11 +94,9 @@ async function scene(page, gate) {
     const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 200)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await page.evaluate(() => import('/src/store/fileStore.ts').then(() => 1).catch(() => 0));
     await sleep(1000);
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2000 }); } catch { }
 
     // 一场景一进程：上一场的画面状态会把下一场的 enterSandbox 卡住（r78 第一次跑就是这样，
     // 读不到数就等于没测），所以设备名从命令行传进来，一次只测一颗。

@@ -41,7 +41,6 @@ let pass = 0, fail = 0, unver = 0;
 const ok = (n, d) => { pass++; console.log(`  PASS  ${n}${d ? ' — ' + d : ''}`); };
 const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}`); };
 const skip = (n, d) => { unver++; console.log(`  UNVERIFIED  ${n}（${d}）`); };
-const dismiss = async (page) => { try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { } };
 
 /** 两份 {id -> {x,y}} 的对账：差集、原始最大偏移、消掉共同原点差之后的最大偏移、叠住的颗数 */
 function compare(a, b) {
@@ -93,9 +92,8 @@ function compare(a, b) {
     // ⛔ UI.boot 的那颗 marker（button[data-activity]）只活在 gates.html 的外壳里；
     // 编译画布这一层（index.html = CanvasApp 残体）照 r42 的 L1 走 goto + 稳定等待。
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
-    await dismiss(page);
     await page.evaluate(() => { Object.keys(localStorage).filter((k) => k.startsWith('verilog-viz-')).forEach((k) => localStorage.removeItem(k)); });
-    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2300); await dismiss(page);
+    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2300);
 
     // 真路径：3 文件闭包 + 顶层 multiplier（旧 fileStore.createFile/setModuleBinding 与
     // 「点文件行 + 编译按钮」随旧 React UI 退役 ⇒ 宿主形状的编译单一次给全，yosys-wasm 真编译）

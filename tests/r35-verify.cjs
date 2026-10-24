@@ -132,7 +132,6 @@ async function openExpand(page, gateName) {
       ...JSON.parse(gates).map((g) => ({ name: g.name, content: g.graphJson })),
     ]);
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
     await page.locator('button[data-activity="sandbox"]').first().click(); await sleep(900);
     await UI.newSandboxFile(page);
     await page.locator('button[data-activity="modules"]').first().click(); await sleep(500);

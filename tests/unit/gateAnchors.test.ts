@@ -1,0 +1,139 @@
+/**
+ * R204 台账锚闸（#153 文案锚全仓清扫的静态尺；事故族＝r164「改一句 tooltip 炸一串闸」）：
+ *  ① dismiss 死码禁令：全 tests/*.cjs（含死档，静态可验）零「点跳过/Skip 按钮」形状——
+ *     R204 束A 前探针实证三入口零此按钮（App.tsx 拆分时首启遮罩已退役），193 处全是白付的 2.5s 超时税；
+ *     谁再写 dismiss 模式＝重引入超时税，红。
+ *  ② 活闸 title 文案锚禁令：run-all 的 77 格 GATES + _ui.cjs 剥注释后零 [title= 选择器
+ *     （白名单仅两枚墓碑：r12 的 PNG 全下线负判、r53 的 FSM 遗留计数替身）——要点按钮一律 data-testid。
+ *  ③ testid 成对钉表：闸引用的每颗 data-testid 必须钉在产品源文件里，反之钉表每颗必须仍被活闸引用
+ *     （sim-lock-toggle 是 r115 的退役探针，豁免；r195 的 set-* 四颗走 SettingsPanel 模板钉）——
+ *     闸改锚/产品删钮不同步＝运行期静默超时，这里静态抓。
+ * 文件缺失即红（不是"扫不到就算绿"）。
+ */
+import { describe, it, expect } from 'vitest';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+const REPO = join(__dirname, '..', '..');
+const read = (p: string): string => {
+  const f = join(REPO, p);
+  expect(existsSync(f), `锚闸文件缺席：${p}（被移走＝要么同步改本闸，要么恢复文件）`).toBe(true);
+  return readFileSync(f, 'utf8');
+};
+
+/** 剥注释：先 /* 块 *／，再行内 //（URL 的 :// 不算注释）——历史教训注释里的旧锚不算违规 */
+const stripComments = (src: string): string =>
+  src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(?<!:)\/\/[^\n]*/g, '');
+
+// —— 活闸名册：单一事实来源 run-all.cjs（本闸⛔ 不复抄清单） ——
+const runAll = read('tests/run-all.cjs');
+const GATES = [...((runAll.match(/const GATES = \[([\s\S]*?)\];/)?.[1]) ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1]);
+expect(GATES.length, 'GATES 名册抽取失败（run-all.cjs 形状变了要同步改本闸）').toBe(77);
+const LIVE_FILES = [...GATES.map((g) => `tests/${g}.cjs`), 'tests/_ui.cjs'];
+
+// —— ② 白名单：两枚墓碑（负判/遗留替身），钉到文件+针 ——
+const TITLE_ALLOW: Array<{ file: string; needle: string; why: string }> = [
+  { file: 'tests/r12-export.cjs', needle: 'button[title^="导出 PNG"]', why: 'PNG 全下线负判墓碑（count===0 才绿）' },
+  { file: 'tests/r53-fsm-gate.cjs', needle: 'body > div[title^="FSM"]', why: 'FSM 遗留计数替身（与 data-fsm-graph 并列的兼容读数）' },
+];
+
+// —— ③ 成对钉表：testid → 产品文件（每处都必须在场）；模板钉用 needle 指认 ——
+const TID_PIN: Array<{ tid: string; files: string[]; needle?: string }> = [
+  { tid: 'sim-toggle', files: ['src/components/SandboxToolbar.tsx'] },
+  { tid: 'sim-step', files: ['src/components/SandboxToolbar.tsx', 'src/canvas/CanvasToolbar.tsx'] },
+  { tid: 'sim-reset', files: ['src/components/SandboxToolbar.tsx'] },
+  { tid: 'sim-speed', files: ['src/components/SandboxToolbar.tsx'] },
+  { tid: 'save-file', files: ['src/components/SandboxToolbar.tsx'] },
+  { tid: 'confirm-save-gate', files: ['src/components/SandboxToolbar.tsx'] },
+  { tid: 'save-as-gate', files: ['src/components/SandboxToolbar.tsx'] },
+  { tid: 'export-svg', files: ['src/components/SandboxToolbar.tsx'] },
+  { tid: 'export-netlist', files: ['src/components/SandboxToolbar.tsx'] },
+  { tid: 'export-djs', files: ['src/components/SandboxToolbar.tsx'] },
+  { tid: 'expr-gen', files: ['src/components/SandboxToolbar.tsx'] },
+  { tid: 'wave-toggle', files: ['src/components/SandboxToolbar.tsx', 'src/canvas/CanvasToolbar.tsx'] },
+  { tid: 'wave-close', files: ['src/components/WaveformPanel.tsx'] },
+  { tid: 'memory-close', files: ['src/components/MemoryViewModal.tsx'] },
+  { tid: 'new-file', files: ['src/components/SandboxSidebar.tsx'] },
+  { tid: 'sidebar-resize', files: ['src/components/SandboxSidebar.tsx'] },
+  { tid: 'group-toggle', files: ['src/components/SandboxSidebar.tsx'] },
+  { tid: 'part-delete', files: ['src/components/SandboxSidebar.tsx'] },
+  { tid: 'expand-close', files: ['src/components/SandboxExpandModal.tsx'] },
+  { tid: 'io-panel-toggle', files: ['src/canvas/CanvasToolbar.tsx'] },
+  { tid: 'sim-pause-toggle', files: ['src/canvas/CanvasToolbar.tsx'] },
+  { tid: 'source-recompile', files: ['src/canvas/CanvasToolbar.tsx'] },
+  { tid: 'source-name', files: ['src/canvas/CanvasToolbar.tsx'] },
+  { tid: 'agent-entry', files: ['src/canvas/CanvasApp.tsx'] },
+  { tid: 'settings-entry', files: ['src/canvas/SettingsDock.tsx'] },
+  { tid: 'settings-panel', files: ['src/canvas/SettingsPanel.tsx'] },
+  // r195 的 set-*：SettingsPanel 模板产出（data-testid={`set-${spec.key}`} / set-err-${k}）
+  { tid: 'set-compile.noFlatten', files: ['src/canvas/SettingsPanel.tsx'], needle: 'set-${spec.key}' },
+  { tid: 'set-sandbox.gridSize', files: ['src/canvas/SettingsPanel.tsx'], needle: 'set-${spec.key}' },
+  { tid: 'set-err-compile.noFlatten', files: ['src/canvas/SettingsPanel.tsx'], needle: 'set-err-${k}' },
+  { tid: 'set-err-sandbox.gridSize', files: ['src/canvas/SettingsPanel.tsx'], needle: 'set-err-${k}' },
+];
+const TID_EXEMPT = ['sim-lock-toggle']; // r115 退役探针：断言旧胶囊已不在场，产品无此元素是本判据的一部分
+
+describe('R204 台账锚闸：活闸选择器纪律（#153）', () => {
+  it('① dismiss 死码禁令：全 tests/*.cjs（含死档）零「点跳过/Skip」形状', () => {
+    const all = readdirSync(join(REPO, 'tests')).filter((f) => f.endsWith('.cjs'));
+    expect(all.length, 'tests/*.cjs 扫描为空＝闸瞎').toBeGreaterThan(100);
+    const offenders: string[] = [];
+    for (const f of all) {
+      const s = stripComments(read(`tests/${f}`));
+      if (/has-text\(["'](?:跳过|Skip)["']\)/.test(s)) offenders.push(`${f}: has-text 跳过/Skip`);
+      if (/await dismiss\(/.test(s) || /const dismiss\s*=/.test(s)) offenders.push(`${f}: dismiss 定义/调用`);
+    }
+    expect(offenders, `dismiss 模式回潮（＝白付 2.5s/次超时税；产品无此按钮，见 R204 束A 探针）: ${offenders.join(' | ')}`).toEqual([]);
+  });
+
+  it('② 活闸 title 文案锚禁令：77 格 + _ui.cjs 剥注释后零 [title= 选择器（白名单两枚墓碑）', () => {
+    const offenders: string[] = [];
+    for (const f of LIVE_FILES) {
+      const allow = TITLE_ALLOW.filter((a) => a.file === f);
+      for (const line of stripComments(read(f)).split('\n')) {
+        if (!/\[title[=~^*]?="[^"]*"\]/.test(line)) continue;
+        const kept = allow.filter((a) => line.includes(a.needle));
+        if (kept.length === 0) offenders.push(`${f}: ${line.trim().slice(0, 100)}`);
+      }
+    }
+    expect(offenders, `活闸里新出现 title 文案锚（r164 事故族：改一句 tooltip 炸一串闸；要点按钮一律 data-testid）: ${offenders.join(' | ')}`).toEqual([]);
+  });
+
+  it('③-a 闸引用的 testid 必须全部登记在钉表（漏登记＝闸瞎写）', () => {
+    const refs = new Set<string>();
+    for (const f of LIVE_FILES) {
+      const s = read(f);
+      for (const m of s.matchAll(/data-testid="([^"]+)"/g)) refs.add(m[1]);
+      for (const m of s.matchAll(/data-testid=\\"([^"\\]+)\\"/g)) refs.add(m[1]);
+    }
+    expect(refs.size, 'testid 引用抽取为空＝闸瞎').toBeGreaterThan(20);
+    const unmapped = [...refs].filter((r) => !TID_PIN.some((p) => p.tid === r) && !TID_EXEMPT.includes(r));
+    expect(unmapped, `闸引用了未登记 testid（补进 TID_PIN 并钉产品文件）: ${unmapped.join(', ')}`).toEqual([]);
+  });
+
+  it('③-b 钉表每颗 testid 必须仍钉在产品源文件里（产品删钮/改锚不同步＝运行期静默超时）', () => {
+    const missing: string[] = [];
+    for (const p of TID_PIN) {
+      for (const f of p.files) {
+        const src = read(f);
+        const ok = p.needle ? src.includes(p.needle) : src.includes(`data-testid="${p.tid}"`);
+        if (!ok) missing.push(`${p.tid} ← ${f}${p.needle ? `（模板 ${p.needle}）` : ''}`);
+      }
+    }
+    expect(missing, `钉表失锚（产品侧被删/改名＝同步改闸或恢复）: ${missing.join(' | ')}`).toEqual([]);
+  });
+
+  it('③-c 钉表每颗 testid 必须仍被至少一格活闸引用（死钉条目＝清表）', () => {
+    const refCount = new Map<string, number>();
+    for (const f of LIVE_FILES) {
+      const s = read(f);
+      for (const p of TID_PIN) {
+        if (s.includes(`data-testid="${p.tid}"`) || s.includes(`data-testid=\\"${p.tid}\\"`)) {
+          refCount.set(p.tid, (refCount.get(p.tid) ?? 0) + 1);
+        }
+      }
+    }
+    const dead = TID_PIN.filter((p) => !refCount.has(p.tid)).map((p) => p.tid);
+    expect(dead, `钉表里没人引用的死条目: ${dead.join(', ')}`).toEqual([]);
+  });
+});

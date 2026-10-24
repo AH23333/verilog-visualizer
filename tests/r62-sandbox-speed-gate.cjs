@@ -28,7 +28,7 @@ const ok = (n, d) => { pass++; console.log(`  PASS  ${n}${d ? ' — ' + d : ''}`
 const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}`); };
 const skip = (n, d) => { unverified++; console.log(`  UNVERIFIED  ${n}（${d}）`); };
 
-const SLIDER = 'input[title="仿真速度（右滑更快）"], input[type=range][min="5"][max="200"]';
+const SLIDER = 'input[data-testid="sim-speed"], input[type=range][min="5"][max="200"]';
 
 /**
  * 数**引擎自己的 tick**：上游每调一次 updateGates() 就 trigger 一次 'postUpdateGates'
@@ -96,12 +96,10 @@ async function runPair(page, tag, hook, sel, slowVal, fastVal) {
     const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 180)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     // 暖机：吃掉 vite 的"发现新依赖 ⇒ 整页 reload"（原来蹭的是已退役的 fileStore）
     await page.evaluate(() => import('/src/lib/verilog.ts').then(() => 1).catch(() => 0));
     await sleep(1200);
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
 
     // ===== 编译模式（同一颗 setSimInterval，两处入口都要真生效）=====
     // 真路径：3 文件闭包 + 顶层 multiplier。旧 fileStore 的 createFile/setModuleBinding 与
@@ -150,7 +148,7 @@ async function runPair(page, tag, hook, sel, slowVal, fastVal) {
       '[1] 沙盒有速度滑条，量纲与编译模式同为 5–200ms', J(range));
 
     // 让引擎跑起来（沙盒工具栏的「运行」）
-    const run = page.locator('button[title="运行 / 暂停仿真"]');
+    const run = page.locator('[data-testid="sim-toggle"]');
     if (!(await run.count())) { console.log('FATAL 沙盒没有「运行 / 暂停仿真」按钮'); process.exit(1); }
     for (let i = 0; i < 3; i++) {
       const state = await page.evaluate(() => !!(window.__sandboxCircuit && window.__sandboxCircuit.running));

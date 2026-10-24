@@ -93,6 +93,7 @@ function SandboxSidebar({
             按钮点击不被拦截；手柄只在未被内容盖住的右缘空隙接收事件。 */}
         <div
           onMouseDown={onSidebarWDragStart}
+          data-testid="sidebar-resize"
           title={t('拖动调整宽度')}
           style={{ position: 'absolute', top: 0, right: -3, width: 6, height: '100%',
             cursor: 'col-resize' }}
@@ -136,7 +137,7 @@ function SandboxSidebar({
             <button onClick={async () => {
               const v = await askFs({ title: t('新建文件'), label: t('文件名'), defaultValue: 'new_circuit', confirmLabel: t('创建'), validate: V_SB_NAME });
               if (v) handleNew(v);
-            }} title={t('新建文件')}
+            }} data-testid="new-file" title={t('新建文件')}
               style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)',
                 cursor: 'pointer', padding: '2px 4px', lineHeight: 1, display: 'inline-flex', borderRadius: 4 }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
@@ -284,6 +285,8 @@ function SandboxSidebar({
                   fontSize: 'var(--fs-xs)', color: open ? 'var(--text)' : 'var(--text-muted)',
                   marginBottom: open ? 4 : 2, fontWeight: 600, cursor: 'pointer',
                   padding: '2px 4px', borderRadius: 3, background: open ? 'var(--surface-hover)' : 'transparent' }}
+                data-testid="group-toggle"
+                data-collapsed={open ? 'false' : 'true'}
                 title={open ? t('收起分组') : t('展开分组')}
               >
                 <span>{t(group.group)}</span>
@@ -313,7 +316,7 @@ function SandboxSidebar({
                 {g.name}
                 {g.folder ? <span style={{ color: 'var(--text-muted)', marginLeft: 4, fontSize: '0.5625rem' }}>{g.folder}/</span> : null}
               </button>
-              <span onClick={(e) => { e.stopPropagation(); handleDeleteGate(g); }} title={t('删除部件')}
+              <span onClick={(e) => { e.stopPropagation(); handleDeleteGate(g); }} data-testid="part-delete" title={t('删除部件')}
                 style={{ cursor: 'pointer', marginLeft: 4,
                   color: deleteGateId === g.id ? 'var(--error, #ef4444)' : 'var(--text-muted)',
                   fontWeight: deleteGateId === g.id ? 700 : 400 }}>

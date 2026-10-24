@@ -84,9 +84,9 @@ async function fileMenu(page, sel, label) {
   return done;
 }
 async function partFromCanvas(page, name) {
-  await page.locator('button[title^="将当前电路保存为自定义门"]').first().click(); await sleep(400);
+  await page.locator('[data-testid="save-as-gate"]').first().click(); await sleep(400);
   await page.locator('input[placeholder="自定义门名称"]').fill(name); await sleep(200);
-  await page.locator('button[title="确认保存为自定义门"]').click(); await sleep(1000);
+  await page.locator('[data-testid="confirm-save-gate"]').click(); await sleep(1000);
 }
 async function placePart(page, name) {
   const hit = await page.evaluate((n) => {
@@ -128,7 +128,6 @@ async function mainInfo(page, pa) {
     page.setDefaultTimeout(30000);
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 160)));
     await UI.boot(page, URL);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await UI.enterSandbox(page);
 
     // 部件 A（根目录）：一张只放 Input/Output 的画布
@@ -248,7 +247,6 @@ async function mainInfo(page, pa) {
 
     // 重载：绑定必须从**文件**里回来（不是只在内存里），且 resolvePartRef 按它解析
     await UI.boot(page, URL, { reload: true });
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await page.locator('button[data-activity="sandbox"]').first().click(); await sleep(1500);
     const back3 = await page.evaluate(() => !!window.__sandboxPaper);
     if (!back3) {

@@ -38,10 +38,8 @@ const skip = (n, d) => { unverified++; console.log(`  UNVERIFIED  ${n}（${d}）
     const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 180)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await sleep(1200);
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
 
     await UI.enterSandbox(page);
     await UI.clickGate(page, 'NumDisplay');
@@ -99,7 +97,6 @@ const skip = (n, d) => { unverified++; console.log(`  UNVERIFIED  ${n}（${d}）
 
     // [4] reload 重开 ⇒ 仍是那个进制
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2600);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2000 }); } catch { }
     const reopened = await page.evaluate(async (a) => {
       const { sandboxStore } = await import('/src/store/sandboxStore.ts');
       const f = sandboxStore.list().find((x) => x.graphJson && /NumDisplay/.test(x.graphJson));

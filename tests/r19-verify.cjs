@@ -31,7 +31,6 @@ async function boot(page) {
     ['verilog-viz-sandbox-files','verilog-viz-sandbox-active','verilog-viz-sandbox-gates','verilog-viz-sandbox-settings'].forEach(k => localStorage.removeItem(k));
   });
   await page.reload({ waitUntil: 'networkidle' }); await sleep(2000);
-  try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
   await require('./_ui.cjs').newSandboxFile(page);
 }
 // 按类型+端口名取端口圆心（屏幕坐标）
@@ -221,9 +220,9 @@ async function dragWireById(page, srcId, srcPort, tgtId, tgtPort) {
     await require('./_ui.cjs').newSandboxFile(page);
     await clickGate(page, 'Input'); await clickGate(page, 'Output'); await sleep(400);
     await dragWire(page, 'Input', 'out', 'Output', 'in');
-    await page.locator('button[title^="将当前电路保存为自定义门"]').click(); await sleep(400);
+    await page.locator('[data-testid="save-as-gate"]').click(); await sleep(400);
     await page.fill('input[placeholder="自定义门名称"]', 'T19'); await sleep(200);
-    await page.locator('button[title="确认保存为自定义门"]').click(); await sleep(700);
+    await page.locator('[data-testid="confirm-save-gate"]').click(); await sleep(700);
     await require('./_ui.cjs').newSandboxFile(page);
     await page.evaluate(() => { const g = window.__sandboxGates.list()[0]; if (g) window.__sandboxGates.place(g.id); });
     await sleep(900);

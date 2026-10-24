@@ -1834,3 +1834,17 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 
 **证人**：r46-mutate 单跑三格全咬住＋逐字节还原・cargo 87/87・vitest 582/582（28 档）・`pnpm build` rc=0・`pnpm ext:check` rc=0（本批无 schema/契约改动，api:doc 无涉）。
 
+## 8BC. R204（#153）：文案锚全仓清扫收口（2026-10-24）
+
+> **#153 收口**（束11 登记的旧数 91 处/52 档/21 句系当时普查口径；本批现读以 `tests/unit/gateAnchors.test.ts` 静态把守的零残留为准）。事故族＝r164「改一句 tooltip 炸一串闸」。
+
+**束A：dismiss 死码 126 档 194 处全灭**：探针（`.tmpbuild/probe153.cjs`）实证 index/gates/app 三入口零「跳过/Skip」按钮（App.tsx 拆分时首启遮罩退役）⇒ 每处 dismiss＝白付 2.5s 超时税，删除＝行为保持。`const dismiss` 8＋内联 try/catch 171＋调用 15＋`r54-entry-diag` 的 `catch(e){console…}` 变体 1，机械删（125 档）＋husk 收拢＋手工摘尾 1；`d.dismiss()`/`dismissed` 合法用法保留；`node --check` 全过。
+
+**束B：活闸 title 文案锚换 `data-testid`**：产品 6 文件钉 20 颗（21 处属性，`sim-step` 双壳）＋`data-collapsed` 伴生——`SandboxToolbar` 12、`CanvasToolbar` 2、`WaveformPanel`/`MemoryViewModal`/`SandboxExpandModal` 各 1、`SandboxSidebar` 4；测试侧 77 格＋`_ui.cjs` 两轮机械替换（`title=`/`^=`/`*=` 三形；`_ui.cjs` expandAllGroups 分组选择器、newSandboxFile 夹具锚同批换）。**留档口径**：菜单项/画布内容/对话框 scoped 的 has-text 锚照「改文案同批换锚」既定口径留；`r12` PNG 墓碑、`r53` FSM 遗留替身两枚白名单；`r83` 的 `[title*="点击跳转"]` 死守卫块删除（产品无此 title，删＝行为保持）；4 处历史教训注释保原词面。
+
+**新尺**：`tests/unit/gateAnchors.test.ts` 5 判——①dismiss 禁令（全 `tests/*.cjs` 剥注释归零）；②活闸 `[title=` 禁令（GATES 名册从 `run-all.cjs` 现读抽取，⛔ 复抄；白名单两枚钉文件＋针）；③testid 成对钉表（③a 闸引用 31 颗全登记；③b 钉表逐颗钉在产品源，`SettingsPanel` 的 `set-${spec.key}`/`set-err-${k}` 模板钉，`sim-lock-toggle` 豁免＝r115 退役探针；③c 死钉条目＝清表）。闸改锚/产品删钮不同步＝运行期静默超时，此尺静态抓。
+
+**队列现读**：#153 收口 ⇒ 并列队列还开 #135 → #143 → #148 → #121 → #136 → #137 半颗 → §4#2 下半（§8AW 末段口径照旧）。
+
+**证人**：run-all 77 格 GREEN 77／RED 0（首跑 75＋2 ENVRED：`r85`/`r92` 机器瞬断，单跑复称归绿）・vitest 587/587（29 档，+5）・cargo 87/87・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移。
+

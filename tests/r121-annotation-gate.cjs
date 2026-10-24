@@ -134,7 +134,6 @@ const TXT3 = '变换后仍可编辑';
     const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
     page.on('pageerror', (e) => errors.push(String(e).slice(0, 160)));
     await UI.boot(page, URL);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await page.evaluate(() => { Object.keys(localStorage).filter((k) => k.startsWith('verilog-viz-')).forEach((k) => localStorage.removeItem(k)); });
     await UI.newSandboxFile(page);
     await waitPaper(page);
@@ -315,13 +314,12 @@ const TXT3 = '变换后仍可编辑';
 
         // ---- [9] 存盘重开整套回来 ----
         const before = await page.evaluate(NOTE, { id: s5.id });
-        await page.locator('button[title*="保存"], button:has-text("保存")').first().click().catch(() => { });
+        await page.locator('button[data-testid="save-file"]').first().click().catch(() => { });
         await sleep(900);
         let s9 = null; const notes9 = [];
         for (let attempt = 1; attempt <= 3 && !s9; attempt++) {
           try {
             await UI.boot(page, URL, { reload: true });
-            try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
             await UI.enterSandbox(page);
             await waitPaper(page);
             await sleep(900);
@@ -349,11 +347,11 @@ const TXT3 = '变换后仍可编辑';
           await UI.clickGate(page, 'Input');
           await UI.clickGate(page, 'Output');
           await sleep(600);
-          await page.locator('button[title^="将当前电路保存为自定义门"]').click();
+          await page.locator('[data-testid="save-as-gate"]').click();
           await sleep(400);
           await page.fill('input[placeholder="自定义门名称"]', 'annotPart');
           await sleep(200);
-          await page.locator('button[title="确认保存为自定义门"]').click();
+          await page.locator('[data-testid="confirm-save-gate"]').click();
           await sleep(800);
           await UI.newSandboxFile(page);
           await waitPaper(page);
@@ -409,7 +407,7 @@ const TXT3 = '变换后仍可编辑';
                   };
                 }, def);
                 // 关弹窗（× 按钮），不给后续臂留遮罩
-                await page.locator('button[title="关闭"]').last().click().catch(() => { });
+                await page.locator('button[data-testid="expand-close"]').last().click().catch(() => { });
                 await sleep(400);
               }
             }
@@ -593,13 +591,12 @@ const TXT3 = '变换后仍可编辑';
         const keptLive = flagged && after14.size.width >= after13.size.width - 1 && after14.noteUserSized === true
           && after14.text.indexOf('又改了文字') === 0;
         // 标记本身也要随存档走——不然重开一次后"贴字"就会把用户拉好的尺寸吃掉（这条不是推断，是量出来的）
-        await page.locator('button[title^="保存当前沙盒文件"]').first().click().catch(() => { });
+        await page.locator('[data-testid="save-file"]').first().click().catch(() => { });
         await sleep(900);
         let back14 = null;
         for (let attempt = 1; attempt <= 3 && !back14; attempt++) {
           try {
             await UI.boot(page, URL, { reload: true });
-            try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
             await UI.enterSandbox(page);
             await waitPaper(page);
             await sleep(900);

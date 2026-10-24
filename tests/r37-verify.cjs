@@ -125,7 +125,6 @@ endmodule
     page.on('pageerror', e => errors.push(String(e)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2200);
     await clearKeys(page); await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
 
     // ===== L1 编译：推一份宿主形状的编译单（旧 fileStore + 『编译』按钮已退役）=====
     await pushCompile(page, { files: [{ name: 'adder_top.v', content: VERILOG }], topModule: 'top', entryName: 'adder_top.v' });
@@ -209,9 +208,9 @@ endmodule
     const placedSub = await page.evaluate(() => window.__sandboxPaper.model.getCells().filter(c => c.get('type') === 'Subcircuit' && c.get('celltype') === 'sub1').length);
     placedSub >= 1 ? ok('[4b] 部件实例可从定义放置') : bad('[4b] 实例放置失败');
     await clickActivity(page, 'hierarchy'); await sleep(500);
-    await page.locator('button[title="将当前电路保存为自定义门"]').first().click(); await sleep(400);
+    await page.locator('[data-testid="save-as-gate"]').first().click(); await sleep(400);
     await page.locator('input[placeholder="自定义门名称"]').fill('WRAPPER');
-    await page.locator('button[title="确认保存为自定义门"]').first().click(); await sleep(700);
+    await page.locator('[data-testid="confirm-save-gate"]').first().click(); await sleep(700);
     const wrap = await page.evaluate(() => {
       const files = JSON.parse(localStorage.getItem('verilog-viz-sandbox-files') || '{}');
       const w = Object.values(files).find(f => f.role === 'part' && /(^|\/)WRAPPER\.djs$/.test(f.name));

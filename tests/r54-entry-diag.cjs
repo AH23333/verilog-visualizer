@@ -32,7 +32,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       console.log(tag, JSON.stringify(d));
     };
     await dump('A 首屏');
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch (e) { console.log('跳过没点到:', String(e.message).slice(0, 60)); }
     await dump('B 关掉引导');
     await page.locator('button[data-activity="sandbox"]').click(); await sleep(3000);
     await dump('C 进沙盒后');

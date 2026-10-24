@@ -54,11 +54,9 @@ const menuSet = async (page, label, value) => {
     const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 140)));
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await page.evaluate(() => import('/src/store/fileStore.ts').then(() => 1).catch(() => 0));
     await sleep(1200);
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2500);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
 
     await UI.enterSandbox(page);
     await UI.clickGate(page, 'And');
@@ -123,7 +121,6 @@ const menuSet = async (page, label, value) => {
     console.log('存盘里的 And =', J(stored));
 
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2600);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2000 }); } catch { }
     if (await UI.backToSandbox(page)) {
       const name = stored && stored.file ? stored.file.replace(/\.djs$/, '') : null;
       if (name) { await page.locator('span').filter({ hasText: name }).first().click(); await sleep(1800); }

@@ -28,7 +28,6 @@ const PB = 'PrB' + ST;
     page.on('pageerror', (e) => perr.push(String(e).slice(0, 200)));
     page.on('console', (m) => { if (m.type() === 'error') perr.push('C:' + m.text().slice(0, 160)); });
     await UI.boot(page, URL);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await UI.enterSandbox(page);
     const partFromCanvas = async (name) => {
       await page.locator('button[title^="将当前电路保存为自定义门"]').first().click(); await sleep(400);

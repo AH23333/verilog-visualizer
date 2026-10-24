@@ -33,7 +33,6 @@ async function boot(page) {
     ['verilog-viz-sandbox-files','verilog-viz-sandbox-active','verilog-viz-sandbox-gates','verilog-viz-sandbox-settings'].forEach(k => localStorage.removeItem(k));
   });
   await require('./_ui.cjs').boot(page, URL, { reload: true, settle: 1200 });
-  try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
   await require('./_ui.cjs').newSandboxFile(page);
 }
 // 沙盒偏好的真值只认 `settingsStore`（正本 `_ui.cjs` 的 `sandboxPref`，注释在那儿）。
@@ -79,7 +78,6 @@ async function setSnap(page, want) {
   const after = await snapFlag(page);
   return { before, after, landed: flip.landed, from: flip.from, to: flip.to };
 }
-
 
 (async () => {
   let server, browser;

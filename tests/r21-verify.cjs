@@ -58,7 +58,6 @@ const READ_FN = `function vec(v){ if(v==null) return 'n/a'; try{ if(typeof v.toB
     await page.goto(URL, { waitUntil: 'networkidle' });
     await page.evaluate(() => { ['verilog-viz-sandbox-files','verilog-viz-sandbox-active','verilog-viz-sandbox-gates','verilog-viz-sandbox-settings'].forEach(k => localStorage.removeItem(k)); });
     await page.reload({ waitUntil: 'networkidle' }); await sleep(2000);
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
     await require('./_ui.cjs').newSandboxFile(page);
 
     // ===== [1] 放置 Mux =====

@@ -32,7 +32,6 @@ const J = (o) => { try { return JSON.stringify(o); } catch { return String(o); }
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
     const perr = []; page.on('pageerror', (e) => perr.push(String(e).slice(0, 160)));
     await UI.boot(page, URL);
-    try { await page.locator('button:has-text("跳过"), button:has-text("Skip")').first().click({ timeout: 2500 }); } catch { }
     await UI.enterSandbox(page);   // 要有 paper：构造 cell 需要一个带 display3vl 的 Graph 上下文
 
     const inv = await page.evaluate(async () => {

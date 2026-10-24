@@ -25,7 +25,6 @@ async function waitForServer(t = 15000) {
     await page.goto(URL, { waitUntil: 'networkidle' }); await sleep(2000);
     await page.evaluate(() => { ['verilog-viz-sandbox-files','verilog-viz-sandbox-active','verilog-viz-sandbox-gates','verilog-viz-sandbox-settings'].forEach(k=>localStorage.removeItem(k)); });
     await page.reload({ waitUntil: 'networkidle' }); await sleep(2000);
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
     await UI.newSandboxFile(page);
 
     const ids = await page.evaluate(() => {

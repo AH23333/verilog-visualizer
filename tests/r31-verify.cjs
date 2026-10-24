@@ -55,7 +55,6 @@ const portPoint = (page, type, port, which) => page.evaluate(({ type, port, whic
     await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2200);
     await page.evaluate(() => { ['verilog-viz-sandbox-files','verilog-viz-sandbox-active','verilog-viz-sandbox-gates','verilog-viz-sandbox-settings'].forEach(k => localStorage.removeItem(k)); });
     await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
 
     // [1] 沙盒 ↔ 原视图互切
     // 波次四语义迁移：夹具外壳"恒在沙盒"（旧 App 的进入/退出/⤺ 三态随退役消亡）——

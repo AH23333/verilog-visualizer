@@ -53,17 +53,16 @@ const clickBody = async (page, id) => {
     await require('./_ui.cjs').boot(page, URL);
     await page.evaluate(() => { ['verilog-viz-sandbox-files','verilog-viz-sandbox-active','verilog-viz-sandbox-gates','verilog-viz-sandbox-settings'].forEach(k => localStorage.removeItem(k)); });
     await require('./_ui.cjs').boot(page, URL, { reload: true, settle: 1200 });
-    try { await page.locator('button:has-text("Skip")').click({ timeout: 2000 }); } catch {}
     await require('./_ui.cjs').newSandboxFile(page);
 
     // [1] 波形按钮开关面板（面板用 canvas 绘制，以标题栏 data-waveform-channels 为标记）
-    await page.locator('button[title*="波形监视器"]').click(); await sleep(600);
+    await page.locator('[data-testid="wave-toggle"]').click(); await sleep(600);
     let panel = await page.locator('[data-waveform-channels]').count();
     panel === 1 ? ok('[1a] 波形面板打开') : bad('[1a] 面板未出现', String(panel));
-    await page.locator('button[title="关闭波形图"]').click(); await sleep(400);
+    await page.locator('[data-testid="wave-close"]').click(); await sleep(400);
     panel = await page.locator('[data-waveform-channels]').count();
     panel === 0 ? ok('[1b] 波形面板关闭') : bad('[1b] 面板未关闭', String(panel));
-    await page.locator('button[title*="波形监视器"]').click(); await sleep(600);
+    await page.locator('[data-testid="wave-toggle"]').click(); await sleep(600);
 
     // [2] 放 Input + Lamp 连线，拨输入验证 signal 数据源
     await require('./_ui.cjs').ensurePalette(page);
