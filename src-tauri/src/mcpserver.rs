@@ -157,6 +157,11 @@ fn schema_save_export() -> Value {
 fn schema_import_legacy() -> Value {
     json!({ "type": "object", "properties": { "items": { "type": "array", "description": "旧 localStorage 档条目（name/content，可带 key/role/bindings 身份三颗）" } } })
 }
+fn schema_self_check() -> Value {
+    json!({ "type": "object", "properties": {
+        "probe": { "type": "object", "description": "可选：闸前预演一颗 {tool, args?}——与 sys.describeTool 同一把尺（gates::probe），⛔ 第二遍判序" }
+    } })
+}
 fn schema_bindings_get() -> Value {
     json!({
         "type": "object",
@@ -234,6 +239,18 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         requires_approval: false,
         detail: no_detail,
         schema: schema_bindings_get,
+    },
+    DesktopTool {
+        id: "sys.selfCheck",
+        title: "调用层自检（agent 进门第一枪）",
+        description: "深度 D2（R201/#156）：一枪答「这套 API 现在能不能用、哪道闸在拦」——契约内嵌版本·桌面注册表⇔契约 mcp 面双向漂移（桌面天然是子集：差值只报数不报警）·工程 .vv/api.json 收窄结果·授权档案在不在跑·当日账 byVerdict＋最近拒单。可选 probe 顺带预演一颗（与 sys.describeTool 同一把尺）。⛔ 任何写操作。",
+        required: &[],
+        returns: "shell:string, apiVersion:string, drift:{registeredOffContract:string[],contractMcpOffDesktop:number}, override:object, grants:object, audit:{date:string,exists:boolean,total:number,byVerdict:object,denials:object[]}, verdict:string, findings:string[]",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        detail: no_detail,
+        schema: schema_self_check,
     },
     // ── R163-C 写面五颗：id/required/perm/sideEffects/requiresApproval 逐颗**抄自**扩展壳契约。
     // ⚠ R197 的教训：这颗"抄"字第一次没有对账尺兜着——三颗字段抄漂了，其中
@@ -486,6 +503,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         "sys.listTools" => Ok(tools_list_json(&contract)),
         "sys.readAudit" => read_audit(root, &args),
         "sys.describeTool" => describe_tool(root, &args),
+        "sys.selfCheck" => Ok(self_check(root, &args)),
         "bindings.get" => Ok(Value::Object(crate::protocol::bindings_chain(
             root,
             args.get("doc").and_then(|v| v.as_str()).unwrap_or(""),
@@ -600,6 +618,92 @@ fn describe_tool(root: &Path, args: &Value) -> Result<Value, (String, String)> {
         "auditDate": day.get("date").cloned().unwrap_or(Value::Null),
         "auditExists": day.get("exists").cloned().unwrap_or(json!(false)),
     }))
+}
+
+/// D2 桌面自检（R201/#156）：三段全用现成主人（gates::effective/grants_effective/probe），
+/// 账段直读当日文件全档（统计⛔ 走 agent 那颗的行帽——扩展壳 selfCheck 同判据）。
+/// drift 的桌面专属第二向：契约 mcp 面 − 桌面在册＝**子集差**，报数不报警（桌面天然是全账的子集，
+/// 把它点成故障＝这颗永远响、永远没人看——扩展壳 pendingHandlers 同族的教训）。
+fn self_check(root: &Path, args: &Value) -> Value {
+    let fold = crate::gates::effective(root);
+    let contract = fold.contract.clone();
+    let grants = crate::gates::grants_effective(root, &contract);
+    // 第一向（真故障）：桌面注册表在册而契约 mcp 面不开＝闸②当场拒它，注册表在说谎
+    let registered_off_contract: Vec<&str> = DESKTOP_TOOLS
+        .iter()
+        .filter(|dt| !crate::gates::surface_open(&contract, dt.id, "mcp"))
+        .map(|dt| dt.id)
+        .collect();
+    // 第二向（状态）：契约 mcp 面里桌面没实现的颗数
+    let mcp_ids: Vec<String> = contract.get("tools").and_then(|t| t.as_object())
+        .map(|m| m.iter().filter(|(_, v)| v.get("surfaces").and_then(|s| s.as_array()).map(|a| a.iter().any(|x| x.as_str() == Some("mcp"))).unwrap_or(false)).map(|(k, _)| k.clone()).collect())
+        .unwrap_or_default();
+    let contract_mcp_off_desktop = mcp_ids.iter().filter(|id| !DESKTOP_TOOLS.iter().any(|dt| &dt.id == id)).count();
+    // 账段：当日全档
+    let day = crate::audit::today();
+    let path = root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"));
+    let raw = std::fs::read_to_string(&path).unwrap_or_default();
+    let exists = std::fs::metadata(&path).is_ok();
+    let mut total = 0usize;
+    let mut by_verdict: serde_json::Map<String, Value> = serde_json::Map::new();
+    let mut denials: Vec<Value> = Vec::new();
+    for line in raw.lines() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let Ok(l) = serde_json::from_str::<Value>(line) else { continue };
+        // R184 口径：audit.roll 是记账行（扩展壳滚动标记），⛔ 混进调用统计与拒单名单
+        if l.get("ref").and_then(|r| r.as_str()) == Some("audit.roll") {
+            continue;
+        }
+        total += 1;
+        let v = l.get("verdict").and_then(|v| v.as_str()).unwrap_or("(缺)");
+        *by_verdict.entry(v.to_string()).or_insert(json!(0)) = json!(by_verdict.get(v).and_then(|x| x.as_u64()).unwrap_or(0) + 1);
+        if v != "auto" && v != "approved" {
+            denials.push(json!({ "ts": l.get("ts"), "ref": l.get("ref"), "verdict": v, "subject": l.get("subject"), "channel": l.get("channel"), "note": l.get("note"), "traceId": l.get("traceId") }));
+        }
+    }
+    let denials: Vec<Value> = denials.split_off(denials.len().saturating_sub(5)); // 尾 5
+    let mut findings: Vec<String> = Vec::new();
+    for id in &registered_off_contract {
+        findings.push(format!("桌面注册表有 {id} 而契约 mcp 面不开＝闸②当场拒它（注册表在说谎）"));
+    }
+    for r in &fold.rejects {
+        findings.push(format!("工程 .vv/api.json：{r}"));
+    }
+    for n in &grants.notes {
+        findings.push(format!("授权档案 .vv/api.grants.json：{n}"));
+    }
+    if !exists {
+        findings.push("审计通道未开户（工程 .vv/audit/ 无当日档）＝调用不留账，事后无从查证".to_string());
+    }
+    let verdict = if !registered_off_contract.is_empty() || !fold.rejects.is_empty() || !grants.notes.is_empty() || !exists { "attention" } else { "ready" };
+    // 可选 probe：与 sys.describeTool 同一把尺（gates::probe），⛔ 第二遍判序
+    let probe_out = args.get("probe").and_then(|p| p.get("tool")).and_then(|x| x.as_str()).map(|tool| {
+        let dt = DESKTOP_TOOLS.iter().find(|d| d.id == tool);
+        crate::gates::probe(&contract,
+            crate::gates::grant_allows(&grants, "agent", tool),
+            dt.is_some(),
+            dt.map(|d| d.required).unwrap_or(&[]),
+            "agent", "mcp", false, tool,
+            args.get("probe").and_then(|p| p.get("args")))
+    });
+    json!({
+        "shell": "desktop",
+        "apiVersion": contract.get("apiVersion").cloned().unwrap_or(Value::Null),
+        "surfacesGlobal": contract.get("surfacesGlobal").cloned().unwrap_or(Value::Null),
+        "contractTools": contract.get("tools").and_then(|t| t.as_object()).map(|m| m.len()).unwrap_or(0),
+        "contractMcpTools": mcp_ids.len(),
+        "registeredTools": DESKTOP_TOOLS.len(),
+        "drift": { "registeredOffContract": registered_off_contract, "contractMcpOffDesktop": contract_mcp_off_desktop },
+        "override": crate::gates::summary(&fold),
+        "grants": crate::gates::grants_summary(&grants),
+        "audit": { "date": day, "exists": exists, "total": total, "byVerdict": by_verdict, "denials": denials },
+        "caller": { "subject": "agent", "surface": "mcp", "interactive": false },
+        "verdict": verdict,
+        "findings": findings,
+        "probe": probe_out,
+    })
 }
 
 fn read_audit(root: &Path, args: &Value) -> Result<Value, (String, String)> {
@@ -974,7 +1078,7 @@ mod tests {
         assert_eq!(out["result"]["scope"], json!("desktop-registry"), "scope 缺席＝子集被当成全册");
         // 名册颗数现读（九颗＝4 读＋5 写；R200／#146 加了 `sys.describeTool` 这一颗读）。审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 9, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）");
+        assert_eq!(tools.len(), 10, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck");
     }
 
     /// R200／#151：目录里那颗 `surfaces` 必须＝**生效契约**的原值。
@@ -1045,6 +1149,7 @@ mod tests {
         let c = &c["tools"];
         let known: std::collections::HashMap<&str, &str> = [
             ("host.saveExportFile", "契约的 false 那支＝对话框取消；桌面壳不弹对话框＝那支永不出现"),
+            ("sys.selfCheck", "两壳各交自己的事实：扩展壳有 registry 运行期词表（registeredTools/pendingHandlers）与缓冲批量落盘机制（audit.ready/pending/lost/lastError），桌面⛔ 这两族——注册表是静态表、账一行一写；桌面专属的 contractMcpOffDesktop（子集差报数）扩展壳同样没有。共有维（drift.registeredOffContract/override/grants/verdict/findings）语义逐字对齐。"),
         ].into_iter().collect();
         let mut checked = 0usize;
         let mut approved: Vec<&str> = Vec::new();
@@ -1403,6 +1508,46 @@ mod tests {
         std::fs::remove_dir_all(&root).ok();
     }
 
+    #[test]
+    fn self_check_answers_the_three_states() {
+        // ① 无 .vv/ ＝ 审计未开户＝attention（进门第一枪要把"没账本"这件事说响）
+        let root = std::env::temp_dir().join(format!("vv-sc-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let v: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"sys.selfCheck"}"#, &mut fake(true))).unwrap();
+        assert_eq!(v["ok"], json!(true));
+        let d = &v["result"];
+        assert_eq!(d["shell"], json!("desktop"));
+        assert_eq!(d["verdict"], json!("attention"), "无当日账＝审计未开户，必须点名");
+        assert_eq!(d["audit"]["exists"], json!(false));
+        assert_eq!(d["drift"]["registeredOffContract"].as_array().unwrap().len(), 0,
+            "桌面注册表每颗都该在契约 mcp 面开着（冒出漂移＝契约或注册表坏了——这把尺兼作漂移的反证）");
+        // ② 打过几枪后＝账在、ready；probe 顺带预演要如实报"这颗得审批"
+        handle_line(&root, r#"{"id":2,"tool":"sys.listTools"}"#, &mut fake(true));
+        handle_line(&root, r#"{"id":3,"tool":"sys.readAudit"}"#, &mut fake(true));
+        let v2: Value = serde_json::from_str(&handle_line(&root,
+            r#"{"id":4,"tool":"sys.selfCheck","args":{"probe":{"tool":"fs.writeTextFile"}}}"#, &mut fake(true))).unwrap();
+        let d2 = &v2["result"];
+        assert_eq!(d2["audit"]["exists"], json!(true));
+        assert!(d2["audit"]["total"].as_u64().unwrap() >= 3, "前面几枪都该在账上（含 selfCheck 自己那行）");
+        assert_eq!(d2["verdict"], json!("ready"), "有账、无拒单告警＝ready");
+        assert_eq!(d2["probe"]["needsApproval"], json!(true), "probe 走同一把尺：fs.writeTextFile 契约要点头");
+        // ③a 工程把 mcp 端点整个关掉＝连 selfCheck 都被闸②当场拒——自检⛔ 开后门（fail-closed 一视同仁）
+        std::fs::create_dir_all(root.join(".vv")).unwrap();
+        std::fs::write(root.join(".vv").join("api.json"), r#"{"surfacesGlobal":{"mcp":false}}"#).unwrap();
+        let v3a: Value = serde_json::from_str(&handle_line(&root, r#"{"id":5,"tool":"sys.selfCheck"}"#, &mut fake(true))).unwrap();
+        assert_eq!(v3a["ok"], json!(false), "关掉 mcp 后端点里连自检都该被拒——闸面对所有工具一视同仁");
+        assert_eq!(v3a["code"], json!("SURFACE_DENIED"));
+        // ③b 工程只关单颗工具的 mcp 面（合法收窄）＝生效契约折得动、drift 点名到那颗→attention
+        //（③a 关整条线连自检都打不开；③b 关一颗——自检还在，它要把"注册表有它而生效账不开"说出口）
+        std::fs::write(root.join(".vv").join("api.json"), r#"{"tools":{"sys.listTools":{"surfaces":[]}}}"#).unwrap();
+        let v3: Value = serde_json::from_str(&handle_line(&root, r#"{"id":6,"tool":"sys.selfCheck"}"#, &mut fake(true))).unwrap();
+        let d3 = &v3["result"];
+        assert_eq!(d3["verdict"], json!("attention"), "生效账关了在册工具＝真故障级，必须响");
+        assert!(d3["findings"].as_array().unwrap().iter().any(|f| f.as_str().unwrap_or("").contains("sys.listTools")),
+            "findings 要点名到那颗：{:?}", d3["findings"]);
+        std::fs::remove_dir_all(&root).ok();
+    }
+
     #[cfg(windows)]
     #[test]
     fn real_pipe_roundtrip_one_shot_one_reply() {
@@ -1488,6 +1633,54 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         };
         let so = String::from_utf8_lossy(&out.stdout).trim().to_string();
         assert_eq!(so, "NODE-CLIENT-OK", "Node 字节流客户端走真管失败（stdout={so}，stderr={}）", String::from_utf8_lossy(&out.stderr));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn real_pipe_answers_the_first_two_agent_shots() {
+        // #152 结案证据：agent 进门的头两枪（sys.listTools 看册、sys.selfCheck 问闸）走**真命名管道**
+        // ——FFI＋byte 分帧＋注册表分发＋账，整条线一次走通（假宿主档量不到这段）。
+        let pipe = format!(r"\\.\\pipe\\vv-mcp-sc-{}", audit::trace_id());
+        let root = std::env::temp_dir().join(format!("vv-sc-rp-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let (r, p) = (root.clone(), pipe.clone());
+        let srv = std::thread::spawn(move || {
+            let conn = win_pipe::accept_instance(&p, 65536).expect("建测试管失败");
+            let mut done = 0;
+            let mut buf = vec![0u8; 65536];
+            while done < 2 {
+                let n = conn.read_message(&mut buf).unwrap();
+                if n == 0 { break; }
+                let mut acc = buf[..n].to_vec();
+                while !acc.contains(&b'\n') {
+                    let m = conn.read_message(&mut buf).unwrap();
+                    if m == 0 { break; }
+                    acc.extend_from_slice(&buf[..m]);
+                }
+                let line = String::from_utf8_lossy(&acc).trim().to_string();
+                if line.is_empty() { continue; }
+                let reply = handle_line(&r, &line, &mut fake(true));
+                conn.write_message(format!("{}\n", reply).as_bytes()).unwrap();
+                done += 1;
+            }
+        });
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        let client = win_pipe::Client::connect(&pipe).expect("活桥连不上");
+        let ask = |id: u8, body: &str| -> Value {
+            client.write_message(format!("{{\"id\":{},\"tool\":\"{}\"}}\n", id, body).as_bytes()).unwrap();
+            let mut buf = vec![0u8; 262144];
+            let n = client.read_message(&mut buf).unwrap();
+            serde_json::from_slice(&buf[..n]).unwrap()
+        };
+        let l = ask(1, "sys.listTools");
+        assert_eq!(l["ok"], json!(true), "第一枪 listTools 真管回包");
+        assert_eq!(l["result"]["total"].as_u64().unwrap(), DESKTOP_TOOLS.len() as u64, "scope/total 现报颗数");
+        let s = ask(2, "sys.selfCheck");
+        assert_eq!(s["ok"], json!(true), "第二枪 selfCheck 真管回包");
+        assert_eq!(s["result"]["shell"], json!("desktop"));
+        assert_eq!(s["result"]["verdict"], json!("ready"), "第一枪已落账⇒开户在、无漂移无覆盖告警＝ready");
+        srv.join().unwrap();
         std::fs::remove_dir_all(&root).ok();
     }
 

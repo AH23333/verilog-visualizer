@@ -424,8 +424,10 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     const ctApi = (api.tools ?? {}) as Record<string, CTA>;
     // 有意分岔名单（与 cargo 那颗 `registry_authorization_matches_the_contract` 里的同一份，两颗尺各自也反向查过期）。
     // R198 起 `returns` 按契约的 ` | ` **分支**比 ⇒ `sys.listTools` 从名单里销账（两壳各交一支，且都带 total＋scope 说清交了哪一支）。
-    // 只剩一颗真分岔：host.saveExportFile＝契约 `string|false` 那支 `false`＝"用户在保存对话框取消"，桌面壳不弹对话框＝那支永不出现。
-    const KNOWN_DIV = ['host.saveExportFile'];
+    // 真分岔两颗：host.saveExportFile＝契约 `string|false` 那支 `false`＝"用户在保存对话框取消"，桌面壳不弹对话框＝那支永不出现；
+    // sys.selfCheck（R201/#156）＝两壳各交自己的事实：扩展壳有 registry 运行期词表（registeredTools/pendingHandlers）与
+    // 缓冲批量落盘机制（audit.ready/pending/lost），桌面⛔ 这两族（静态表＋一行一写）；共有维（drift/override/grants/verdict）语义对齐。
+    const KNOWN_DIV = ['host.saveExportFile', 'sys.selfCheck'];
     const onBranch = (want: string, got: string) => want.split(' | ').includes(got);
     const fields = entries.map(([, id, body]) => ({
       id,
