@@ -128,7 +128,7 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
   const CALLS: Array<[string, Record<string, unknown>]> = [
     ['sys.ping', {}], ['sys.getStatus', {}], ['sys.listTools', {}], ['sys.selfCheck', {}],
     ['sys.readAudit', {}], ['sys.ctxSnapshot', {}], ['sys.describeTool', { tool: 'host.listSources' }],
-    ['host.listDocs', {}], ['host.listSources', {}], ['host.getAllBindings', {}], ['host.getConfig', {}],
+    ['host.listDocs', {}], ['host.listSources', {}], ['host.getAllBindings', {}], ['host.getConfig', {}], ['host.compileLogSnapshot', {}],
     ['host.readSource', { path: 'top.v' }],
     ['bindings.get', {}], ['bindings.audit', { doc: 'top.v' }],
     ['bindings.explain', { doc: 'top.v', instance: 'a1' }],

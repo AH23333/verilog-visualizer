@@ -40,7 +40,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // ①-b（R163-A）：必填闸的共享真相——apiRequired.json ↔ dispatch RPC_SCHEMAS.required 逐颗相等（缺＝桌面闸看假册）。
   const reqFixtures = JSON.parse(read('shared/apiRequired.json'));
   it('fixture 必填表 ↔ RPC_SCHEMAS.required 逐颗相等（R163-A；名册颗数同钉）', () => {
-    expect(roster.length, '名册颗数（R163-A 17＝写正文；R163-C 18＝审批回执；R195 19＝姿态读数）').toBe(19);
+    expect(roster.length, '名册颗数（R163-A 17＝写正文；R163-C 18＝审批回执；R195 19＝姿态读数；R202 20＝编译留档）').toBe(20);
     expect([...reqFixtures.methods].sort(), 'fixture 名册 vs dispatch 名册分家').toEqual([...roster].sort());
     const seg = dispatch.slice(dispatch.indexOf('const RPC_SCHEMAS'), dispatch.indexOf('export function registerRpcTools'));
     expect(seg.length, 'RPC_SCHEMAS 抽不到＝这把尺瞎').toBeGreaterThan(200);

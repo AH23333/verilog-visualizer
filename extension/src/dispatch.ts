@@ -138,7 +138,7 @@ export const RPC_METHODS = [
   'importLegacyData', 'getAllBindings', 'setDocBindings', 'jumpToSource',
   'agentConfig', 'agentRun',
   'listDocs', 'openDoc', 'newDoc',
-  'listSources', 'readSource', 'writeTextFile', 'agentApproval', 'status',
+  'listSources', 'readSource', 'writeTextFile', 'agentApproval', 'status', 'compileLogSnapshot',
 ] as const;
 export type RpcMethod = typeof RPC_METHODS[number];
 
@@ -470,6 +470,11 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
         projectRoot: projectRoot(context).fsPath, projectRootSource: 'workspaceFolder' };
     }
 
+    // R202 第 20 颗·编译留档出口：桌面臂读 .vv/logs 两份留档；扩展壳的日志住 Output 面板实时——
+    // 本壳无宿主留档，交空快照带真话（名册双壳等式的语义腿；形状与桌面逐键同）。
+    case 'compileLogSnapshot':
+      return { log: '', problems: [], archivedAt: null, note: '本壳日志住 Output 面板实时，无宿主留档（留档是桌面壳的形态，R202/#159）' };
+
     // 画布双击器件 → 跳回源码行（旧 UI 的"点画布找代码"反向通道）
     case 'jumpToSource': {
       const uri = vscode.Uri.joinPath(projectRoot(context), String(args.file || ''));
@@ -657,6 +662,10 @@ const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema }> = {
   },
   status: {
     title: '读壳的姿态',
+    schema: { type: 'object', properties: {} },
+  },
+  compileLogSnapshot: {
+    title: '读编译留档（桌面宿主侧）',
     schema: { type: 'object', properties: {} },
   },
   agentApproval: {

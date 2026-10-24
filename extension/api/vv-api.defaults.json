@@ -574,6 +574,18 @@
       "since": "0.5.0",
       "description": "跑一轮 agent（宿主后端 spawn 子进程、NDJSON 流式回传）。闸的等价物按壳各一颗：扩展壳＝工作区信任闸（未信任 ⇒ NOT_APPROVED），桌面壳⛔ 信任概念、改由「可执行文件⛔ 从线上来」那道挡（R200／#139）。仅面板与原生 RPC，⛔ mcp 面"
     },
+    "host.compileLogSnapshot": {
+      "perm": "read",
+      "sideEffects": "none",
+      "surfaces": [
+        "rpc"
+      ],
+      "ref": "compileLogSnapshot",
+      "returns": "log:string, problems:array, archivedAt:number|null, note?:string",
+      "idempotent": true,
+      "since": "0.5.2",
+      "description": "R202 第 20 颗·编译留档出口：桌面臂现读 .vv/logs/compile.log（追加原文，256KB 帽裁头留尾带标记）与 problems.json（最新快照覆写）交回 {log, problems, archivedAt}；两档都缺＝空快照＋archivedAt:null（没留过与留了但空分得开）。人面＝CanvasApp 起手还原（束2）；扩展壳同名臂交空快照带真话（那边日志住 Output 面板实时）。幂等只读"
+    },
     "host.status": {
       "perm": "read",
       "sideEffects": "none",

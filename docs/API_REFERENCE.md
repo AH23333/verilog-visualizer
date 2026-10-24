@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **56** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
+> apiVersion `0.1.0` · 生成工具数 **57** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填；扩展另查类型，桌面类型检查尚未补齐）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -43,6 +43,7 @@
 | `host.agentConfig` | Configure the agent backend | config-write | none | rpc | — | `agentConfig` | 0.5.0 |
 | `host.agentRun` | Run one agent turn | process | process | rpc | — | `agentRun` | 0.5.0 |
 | `host.appendOutput` | Write output panel | read | none | rpc | — | `appendOutput` | 0.1.0 |
+| `host.compileLogSnapshot` | Read the compile-log archive (desktop host side) | read | none | rpc | — | `compileLogSnapshot` | 0.5.2 |
 | `host.copyToSandbox` | Compile graph to sandbox | file-write | file-write | rpc/mcp | — | `copyToSandbox` | 0.1.0 |
 | `host.getAllBindings` | Read binding chain | read | none | rpc | — | `getAllBindings` | 0.1.0 |
 | `host.getConfig` | Read host config | read | none | rpc | — | `getConfig` | 0.1.0 |
@@ -862,6 +863,23 @@ webview to output-panel log line (a relay with no side effects)
 null
 ```
 
+### `host.compileLogSnapshot` — Read the compile-log archive (desktop host side)
+
+R202 20th method · compile-log archive exit: the desktop arm reads .vv/logs/compile.log (appended verbatim, 256KB cap trims the head with a marker) and problems.json (latest snapshot overwrites) into {log, problems, archivedAt}; both files missing = empty snapshot with archivedAt null (never archived vs archived-empty stay distinguishable). Bundle 2 lets CanvasApp restore from it at boot; the vscode shell answers an empty snapshot with a truthful note (its logs live in the live Output panel). Idempotent read
+
+```json
+{
+  "type": "object",
+  "properties": {}
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+log:string, problems:array, archivedAt:number|null, note?:string
+```
+
 ### `host.copyToSandbox` — Compile graph to sandbox
 
 Compile graph to sandbox .djs on disk (each sub-part bound explicitly, M5)
@@ -1608,7 +1626,7 @@ apiVersion:string, schemaVersion:string|null, surfacesGlobal:Record<string,boole
 
 ## 尚未收编（第二批挂账）
 
-- webview RPC：待迁 **0** 颗（契约 rpc 面在册 19 颗已全部走 `executeTool`；名册正本＝`dispatch.ts` 那颗 `RPC_METHODS`，对账锁拿它与契约 rpc 投影双向钉）。
+- webview RPC：待迁 **0** 颗（契约 rpc 面在册 20 颗已全部走 `executeTool`；名册正本＝`dispatch.ts` 那颗 `RPC_METHODS`，对账锁拿它与契约 rpc 投影双向钉）。
 - 契约上账、非 rpc 面且⛔ registry handler：**0** 颗（（无））——这几颗现在由命令面板直调 Extension Host 里的实现，绕开 executeTool。
 - 反向（registry 有 handler 而契约⛔ 上账）：**0** 颗（（无））。
 - OS 拖入的字节流写盘（拖拽 writeDropped 内联中）。

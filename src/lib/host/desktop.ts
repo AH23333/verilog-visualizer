@@ -101,6 +101,13 @@ export interface ConfigProvenance {
 export function bridgeConfigProvenance(): Promise<ConfigProvenance> {
   return rpc<ConfigProvenance>('getConfig', {});
 }
+/** compileLogSnapshot 回包（R202 第 20 颗；命名 interface，先例＝SourceBody/WriteReceipt/ShellStatus）。 */
+export interface CompileLogSnapshot { log: string, problems: unknown[], archivedAt: number | null, note?: string }
+/** 读编译留档（桌面宿主侧 .vv/logs）：束2 的 CanvasApp 起手还原吃这颗。 */
+export function bridgeCompileLogSnapshot(): Promise<CompileLogSnapshot> {
+  return rpc<CompileLogSnapshot>('compileLogSnapshot', {});
+}
+
 /** 读壳的姿态（R195 第 19 颗）：角标那句的数据源。⛔ 轮询——每读进账；刷新由事件驱动。 */
 export function bridgeStatus(): Promise<ShellStatus> {
   return rpc<ShellStatus>('status', {});

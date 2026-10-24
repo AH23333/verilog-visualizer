@@ -1116,6 +1116,84 @@ pub(crate) fn bindings_chain(root: &Path, doc: &str) -> serde_json::Map<String, 
     merged
 }
 
+/// 编译日志留档目录（与 .vv/audit 同族运行产物；.vv/ 整族⛔ 入库，gitignore 在册）。
+fn logs_dir(root: &Path) -> PathBuf {
+    root.join(".vv").join("logs")
+}
+
+/// 留档帽：256KB——与写正文那颗同一档（一次读回装满内存的账）。超帽裁头留尾并落一行裁断标记：
+/// 留档⛔ 静默丢中间（那会把"查上一轮编译"读成"上一轮没发生"）。
+const COMPILE_LOG_CAP: u64 = 256 * 1024;
+
+/// appendOutput 桌面实装：原文追加 .vv/logs/compile.log（"追加的原文（宿主不加工）"口径——
+/// 不添时间戳、不重排；加工归发的那一端，留档只保证不丢）。
+pub(crate) fn append_output(state: &State<AppState>, args: Value) -> Result<Value, String> {
+    append_output_at(&project_root(state), args)
+}
+
+pub(crate) fn append_output_at(root: &Path, args: Value) -> Result<Value, String> {
+    let text = args.get("text").and_then(|v| v.as_str()).unwrap_or("");
+    if text.is_empty() {
+        return Ok(json!({ "written": 0 }));
+    }
+    let dir = logs_dir(root);
+    fs::create_dir_all(&dir).map_err(|e| errf("HANDLER_ERROR", format!("留档目录建不出来：{e}")))?;
+    let path = dir.join("compile.log");
+    let mut body = fs::read_to_string(&path).unwrap_or_default();
+    body.push_str(text);
+    if (body.len() as u64) > COMPILE_LOG_CAP {
+        let drop = body.len() - (COMPILE_LOG_CAP as usize / 2);
+        // 裁到 UTF-8 边界（⛔ 把一颗多字节字符切成半截——整档就坏了）
+        let mut cut_at = drop;
+        while cut_at < body.len() && !body.is_char_boundary(cut_at) {
+            cut_at += 1;
+        }
+        body = format!("[vv] 前 {cut_at} 字节超帽已裁（留档只保尾部）\n{}", &body[cut_at..]);
+    }
+    fs::write(&path, body).map_err(|e| errf("HANDLER_ERROR", format!("留档写入失败：{e}")))?;
+    Ok(json!({ "written": text.len() }))
+}
+
+/// publishProblems 桌面实装：最新快照覆写 .vv/logs/problems.json（"当前诊断态"语义；
+/// 空数组＝清空也照落——清空的态也是态，⛔ 让旧问题在盘上诈尸）。
+pub(crate) fn publish_problems(state: &State<AppState>, args: Value) -> Result<Value, String> {
+    publish_problems_at(&project_root(state), args)
+}
+
+pub(crate) fn publish_problems_at(root: &Path, args: Value) -> Result<Value, String> {
+    let items = args.get("items").cloned().unwrap_or_else(|| json!([]));
+    if !items.is_array() {
+        return Err(errf("BAD_ARGS", "publishProblems 的 items ⛔ 是数组"));
+    }
+    let dir = logs_dir(root);
+    fs::create_dir_all(&dir).map_err(|e| errf("HANDLER_ERROR", format!("留档目录建不出来：{e}")))?;
+    let line = serde_json::to_string(&json!({ "problems": items })).unwrap_or_default();
+    fs::write(dir.join("problems.json"), line).map_err(|e| errf("HANDLER_ERROR", format!("诊断快照落盘失败：{e}")))?;
+    Ok(Value::Null)
+}
+
+/// 第 19 颗：留档现读（两档都缺＝空快照＋archivedAt:null——"没留过"与"留了但空"分得开）。
+fn compile_log_snapshot(state: &State<AppState>) -> Value {
+    compile_log_snapshot_at(&project_root(state))
+}
+
+pub(crate) fn compile_log_snapshot_at(root: &Path) -> Value {
+    let dir = logs_dir(root);
+    let logp = dir.join("compile.log");
+    let pp = dir.join("problems.json");
+    let log = fs::read_to_string(&logp).unwrap_or_default();
+    let problems: Value = fs::read_to_string(&pp)
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .and_then(|v| v.get("problems").cloned())
+        .unwrap_or_else(|| json!([]));
+    let archived_at = fs::metadata(&logp).ok()
+        .and_then(|m| m.modified().ok())
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| json!(d.as_secs() as f64));
+    json!({ "log": log, "problems": problems, "archivedAt": archived_at.unwrap_or(Value::Null) })
+}
+
 fn get_all_bindings(state: &State<AppState>, args: Value) -> Result<Value, String> {
     let doc = args.get("doc").and_then(|v| v.as_str()).unwrap_or("");
     Ok(Value::Object(bindings_chain(&project_root(state), doc)))
@@ -1378,9 +1456,12 @@ fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value)
     match method {
         "getConfig" => Ok(get_config(&project_root(state))),
         "saveExportFile" => save_export(app, state, args),
-        // Problems/Output 在桌面壳里暂无 workbench 接管：no-op。
-        "publishProblems" => Ok(Value::Null),
-        "appendOutput" => Ok(Value::Null),
+        // R202/#159：两臂不再是 no-op——桌面没有 workbench 的 Output 面板，那这两样就该落在盘上：
+        // 屏幕诊断区此前是唯一副本，关窗就没（#141 现读改口后真欠的那半颗）。
+        "publishProblems" => publish_problems(state, args),
+        "appendOutput" => append_output(state, args),
+        // 第 19 颗：留档的出口（人面＝CanvasApp 起手还原；两壳同名臂，扩展壳交空档带真话）。
+        "compileLogSnapshot" => Ok(compile_log_snapshot(state)),
         "copyToSandbox" => copy_to_sandbox(app, state, args),
         "importLegacyData" => import_legacy(app, state, args),
         "getAllBindings" => get_all_bindings(state, args),
@@ -2118,6 +2199,55 @@ mod write_tests {
         );
         assert!(gate_rpc("getConfig", &json!({}), &plain.contract, &wild).is_ok(), "野 subject 只该进告警，⛔ 该顺手关掉 desktop");
         assert!(wild.notes.iter().any(|n| n.contains("词表")), "野 subject 要点名：{:?}", wild.notes);
+    }
+
+    #[test]
+    fn compile_log_archives_survive_the_window() {
+        // R202/#159：留档三态——空工程快照"没留过"；写两笔后逐字读回；problems 覆写＝最新态。
+        let root = std::env::temp_dir().join(format!("vv-clog-{}", crate::audit::trace_id()));
+        fs::create_dir_all(&root).unwrap();
+        // ① 没留过：空 log、空 problems、archivedAt 为 null（与"留了但空"分得开）
+        {
+            let snap = compile_log_snapshot_at(&root);
+            assert_eq!(snap["log"], json!(""));
+            assert_eq!(snap["problems"].as_array().unwrap().len(), 0);
+            assert!(snap["archivedAt"].is_null(), "没留过＝null，⛔ 拿 0 或当前时间冒充");
+        }
+        // ② 追加两笔原文＝逐字拼接（宿主不加工）
+        {
+            append_output_at(&root, json!({ "text": "== yosys 第一轮 ==\nERROR: syntax" })).unwrap();
+            append_output_at(&root, json!({ "text": "\n== 第二轮 ==\nok" })).unwrap();
+            let snap = compile_log_snapshot_at(&root);
+            assert_eq!(snap["log"].as_str().unwrap(), "== yosys 第一轮 ==\nERROR: syntax\n== 第二轮 ==\nok");
+            assert!(!snap["archivedAt"].is_null(), "留过就有时间戳");
+        }
+        // ③ problems 覆写＝只有最新态（空数组也照落——清空的态也是态）
+        {
+            publish_problems_at(&root, json!({ "items": [{ "line": 3, "text": "no such module" }] })).unwrap();
+            let snap = compile_log_snapshot_at(&root);
+            assert_eq!(snap["problems"].as_array().unwrap().len(), 1);
+            publish_problems_at(&root, json!({ "items": [] })).unwrap();
+            let snap2 = compile_log_snapshot_at(&root);
+            assert_eq!(snap2["problems"].as_array().unwrap().len(), 0, "清空后⛔ 让旧问题诈尸");
+            assert!(publish_problems_at(&root, json!({ "items": "不是数组" })).is_err(), "形状错要当场拒");
+        }
+        fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn compile_log_cap_keeps_the_tail_not_the_middle() {
+        // 超帽裁头留尾＋标记行，且裁点落在 UTF-8 边界（半截多字节字符＝整档坏）
+        let root = std::env::temp_dir().join(format!("vv-clogcap-{}", crate::audit::trace_id()));
+        fs::create_dir_all(&root).unwrap();
+        let big = "编".repeat(100000); // 300KB UTF-8，超 256KB 帽
+        append_output_at(&root, json!({ "text": &big })).unwrap();
+        append_output_at(&root, json!({ "text": "TAIL-最后一轮" })).unwrap();
+        let snap = compile_log_snapshot_at(&root);
+        let log = snap["log"].as_str().unwrap();
+        assert!(log.starts_with("[vv] 前 "), "超帽必须留裁断标记：{}", log.chars().take(20).collect::<String>());
+        assert!(log.ends_with("TAIL-最后一轮"), "尾必须保住");
+        assert!(log.len() < big.len(), "确实裁了");
+        fs::remove_dir_all(&root).ok();
     }
 
     #[test]

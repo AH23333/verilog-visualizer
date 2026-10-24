@@ -5,8 +5,29 @@
 版本以开发批次 `R<n>` 为主键（首个正式 release 前）。
 
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
+---
+
+## [未发布 Unreleased] — R202 束1（#159 前半）：桌面编译日志从"屏幕是唯一副本"到落盘留档——`appendOutput`/`publishProblems` 两臂转正＋第 20 颗 RPC `compileLogSnapshot`（2026-10-24）
+
+> **病灶（#141 现读改口后的真欠）**：桌面壳的 `useHostCompile.ts` 每轮把 yosysLog/problems 经 `appendOutput`/`publishProblems` 送宿主，而桌面两臂一直 `Ok(Value::Null)` 吞掉——桌面没有 workbench 的 Output 面板 ⇒ 屏幕诊断区是唯一副本，关窗就没、agent 无从查上一轮编译炸在哪。
+
+**束1（留档＋出口）**
+- **两臂转正（`src-tauri/src/protocol.rs`）**：`appendOutput` 落 `.vv/logs/compile.log`（追加原文、宿主不加工——"不添时间戳不重排，加工归发的那一端，留档只保证不丢"）；`publishProblems` 落 `.vv/logs/problems.json`（覆写快照＝"当前诊断态"，**空数组也照落**——清空的态也是态，⛔ 让旧问题诈尸）。帽 256KB＝TEXT_WRITE_CAP 同档，超帽裁头留尾＋`[vv]` 裁断标记行（⛔ 静默丢中间——那会把"查上一轮编译"读成"上一轮没发生"），裁点走 UTF-8 边界（⛔ 把多字节字符切半截）。
+- **第 20 颗 RPC `compileLogSnapshot`**：回 `{log, problems, archivedAt}`（两档现读；两档都缺＝空＋`archivedAt:null`——"没留过"与"留了但空"分得开）。裁决照旧：**⛔ 为出口造注册表第 11 颗**——agent 走 `sys.describeTool` 问路即可，账挂 #159 后半。扩展壳同名臂＝恒空快照＋`note`"本壳日志住 Output 面板实时，无宿主留档"（名册双壳等式的语义腿，extensionHost 真打格）。
+- **函数拆形**：三函数各拆 `*_at(root: &Path, …)` 纯体＋State 薄 wrapper（先例＝bindings_chain 下沉）——cargo 测试臂造不出 `tauri::State`，纯体直测。
+- **契约与名册**：`vv-api.defaults.json` 第 57 颗 `host.compileLogSnapshot`（perm read/surfaces rpc/idempotent true/`returns: log:string, problems:array, archivedAt:number|null, note?:string`）；apiRequired/dispatch 名册 20 颗；tauriMirror① 名册钉同步；i18n EN 两键；`pnpm api:doc` 再生成（56→57 颗）。
+- **散文颗数五处同批收口**（contractSchemas 尺咬的，R198「名册颗数是自指的数」同课）：CHANGELOG×2・CONFIG_PROTOCOL・GATE_LAYERS・PRODUCT_FORM 的「全册/tools 56 颗」→57；gates.rs 产品账颗数钉 56→57。
+
+**证人**
+- cargo＋2：`compile_log_archives_survive_the_window`（三态：没留过＝null 分得开・两笔逐字拼接・problems 覆写＋形状错当场拒）＋`compile_log_cap_keeps_the_tail_not_the_middle`（300KB 中文超帽：标记行开头・尾保住・裁到 UTF-8 边界）。
+- vitest：contractReturns 真打格（扩展壳四键回包落进带 `note?:` 的声明——首版漏 `note` 被这格咬红，修声明⛔ 改回包）＋tauriMirror① 名册 20。
+
+**读数（2026-10-24 现跑）**：cargo **83/83**・vitest **581/581（28 档）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・`api:doc` rc1=1（漂移按设计红）→再生成→rc2=0。零字节扫描＋git status 干净（`test_files/alu_top/fsm_controller.djs` 画布自动存档残留自 HEAD 还原，⛔ 入提交）。
+
+**仍欠（束2，#159 后半）**：CanvasApp 起手拉留档还原诊断区（带"上次会话的留档"诚实标注）＋活验档＋截图两态。台架按用户拍板停跑（judges 仍 56，本批无新 Playwright 尺）。
 
 ---
+
 ## [未发布 Unreleased] — R200 束22（#158 下半）：桌面壳那颗语言设置从此在**渲染前**问得到——`verilogViz.language` 在主形态上真的有读者了（2026-10-24）
 
 > 束20 留下的那句"桌面那一半欠一颗**渲染前就拿得到**的宿主进路"，本批补上。取舍仍只许住 `shared/languageOwner.ts`（⛔ Rust 再写一份折法＝#147／#154 那一族"同一工程两套真值"回来）⇒ 桥只交一颗**事实**：`host.getConfig` 新增 `languageRaw`。
@@ -666,7 +687,7 @@
   ⛔ 新造"允许不同"的口径、也⛔ 把分岔塞进豁免名单。名单只剩一颗（`host.saveExportFile` 的 `false` 那支＝对话框取消，桌面壳不弹框），
   且名单每颗**反向查"现在确实还分岔"**——`sys.listTools` 这一颗本批就这样销了账。
 - **`sys.listTools` 学会说清自己交了什么**：两壳都加 `total`＋`scope`（`"contract"`／`"desktop-registry"`）。
-  旧形状＝同一颗 id 在两壳回答两个问题（全册 56 颗 vs 本壳 8 颗），而外部 MCP client 吃的是同一份 `mcp-server.cjs`——
+  旧形状＝同一颗 id 在两壳回答两个问题（全册 57 颗 vs 本壳 8 颗），而外部 MCP client 吃的是同一份 `mcp-server.cjs`——
   数到 8 就写"这工程只有 8 颗工具"＝R172"帽咬了而那句不上屏"那一族的 API 版（§4#27 同族）。
 - **一条真通道证据**：cargo `node_byte_stream_client_can_roundtrip_the_real_pipe`——旧腿是 Rust 客户端连 Rust 服务端，
   而消费方是 Node 的**字节流**（当年就卡在这：`PIPE_READMODE_MESSAGE` 对 Node 客户端当场 error 87）。**首跑即绿**＝实测，⛔ 推断。
@@ -724,7 +745,7 @@
 
 ### 顺手照出来、本批⛔ 动的那半（登记＝§4#37／任务 #113）
 桌面注册表的 `returns` 与契约不同形四颗（`sys.readAudit`／`host.copyToSandbox`／`host.importLegacyData`／`host.saveExportFile`），
-其中两颗更像**契约过期**；而 `sys.listTools` 是**同名两义**——扩展壳交回全册 56 颗、桌面交回自家 8 颗，
+其中两颗更像**契约过期**；而 `sys.listTools` 是**同名两义**——扩展壳交回全册 57 颗、桌面交回自家 8 颗，
 外部 MCP client 吃同一份 `mcp-server.cjs` 却无从知道拿到的是全集还是子集（§4#27"这颗工程有多深没有唯一答案"那一族的 API 版）。
 
 ---
