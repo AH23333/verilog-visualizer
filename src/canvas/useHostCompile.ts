@@ -7,11 +7,12 @@
 //  · 问题/日志留在状态中供桌面显示，同时经 host 发布到 VS Code workbench；
 //  · MissingModulesError 不再弹对话框：每个缺失模块转成一条 error Problem，
 //    引导用户在工作区补源文件（保存后由宿主 autoRecompile 重推）。
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   compileVerilog, MissingModulesError, YosysCompileError, validateModuleInterfaces,
 } from '../lib/verilog';
 import { hostFire, type ProblemItem } from '../lib/host/host';
+import { bridgeCompileLogSnapshot } from '../lib/host/desktop';
 import { t } from '../i18n';   // S2-7：诊断 message 进面板＝可见面
 
 /** 宿主推送的编译单（extension/src/compilePanel.ts CompileJob 的形状） */
@@ -33,15 +34,48 @@ export function useHostCompile() {
   const [netlistVerilog, setNetlistVerilog] = useState<string | null>(null);
   const [problems, setProblems] = useState<ProblemItem[]>([]);
   const [yosysLog, setYosysLog] = useState('');
+  // R202 束2：诊断区这份 yosysLog/problems 是**上次会话的留档**（起手从桌面宿主 .vv/logs 还原），
+  // ⛔ 本轮编译——CanvasApp 靠这颗旗上那句「上次会话」诚实标注；编译一开跑就翻 false。
+  const [restored, setRestored] = useState(false);
   // 乱序防护：yosys 是单例主线程跑的，但连点两次编译（宿主 autoRecompile + 手动）时
   // 旧的那份慢返回不许盖掉新的结果 —— 只认最后一次发起。
   const seqRef = useRef(0);
+
+  // ---- R202 束2（#159 后半）：起手还原上次会话的编译留档 ----
+  // 桌面壳此前屏幕诊断区是编译日志唯一副本（关窗就没）；现在宿主落了 .vv/logs，起手拉回来
+  // 灌进诊断区。三条边界：①⛔ hostFire 回写——还原再进留档＝滚雪球；②没留过（两档都缺＝
+  // archivedAt:null，扩展壳空快照同形）＝安静走开；③编译已开跑（seqRef≠0）＝留档过期，别盖新单。
+  // 桥不在（浏览器宿主）＝rpc reject，catch 安静。
+  useEffect(() => {
+    let alive = true;
+    bridgeCompileLogSnapshot().then((snap) => {
+      if (!alive || seqRef.current !== 0) return;
+      if (snap.archivedAt === null && !snap.log) return;
+      const archived: ProblemItem[] = [];
+      for (const raw of snap.problems) {
+        if (!raw || typeof raw !== 'object') continue;
+        const it = raw as { fileName?: unknown; line?: unknown; message?: unknown; severity?: unknown };
+        if (typeof it.fileName !== 'string' || typeof it.message !== 'string') continue;
+        archived.push({
+          fileName: it.fileName,
+          line: typeof it.line === 'number' ? it.line : null,
+          message: it.message,
+          severity: it.severity === 'warning' ? 'warning' as const : 'error' as const,
+        });
+      }
+      setProblems(archived);
+      setYosysLog(snap.log);
+      setRestored(true);
+    }).catch(() => { /* 桥不在／宿主太老＝没有留档可还原，安静 */ });
+    return () => { alive = false; };
+  }, []);
 
   const compile = useCallback(async (request: CompileJob | (() => Promise<CompileJob>), fallbackTopModule?: string, sourceName = 'circuit') => {
     const mySeq = ++seqRef.current;
     let entryName = typeof request === 'function' ? sourceName : request.entryName;
     setCompiling(true);
     setProblems([]);
+    setRestored(false);
     setYosysLog(`${t('正在编译…')} ${entryName}\n`);
 
     try {
@@ -145,5 +179,5 @@ export function useHostCompile() {
     }
   }, []);
 
-  return { compiling, circuitJson, srcFileMap, netlistVerilog, problems, yosysLog, compile };
+  return { compiling, circuitJson, srcFileMap, netlistVerilog, problems, yosysLog, restored, compile };
 }

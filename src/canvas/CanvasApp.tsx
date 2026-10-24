@@ -44,7 +44,7 @@ export default function CanvasApp() {
   // ---- 宿主配置（编译选项缓存于 App 级；沙盒项经 applyHostConfig 落 settingsStore）----
   const cfgRef = useRef<HostConfig | null>(null);
 
-  const { compiling, circuitJson, srcFileMap, netlistVerilog, problems, yosysLog, compile } = useHostCompile();
+  const { compiling, circuitJson, srcFileMap, netlistVerilog, problems, yosysLog, restored, compile } = useHostCompile();
   const [entryName, setEntryName] = useState('circuit');
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   useEffect(() => { if (problems.length) setDiagnosticsOpen(true); }, [problems]);
@@ -101,9 +101,10 @@ export default function CanvasApp() {
   }, []);
   useEffect(() => () => { if (noticeTimer.current) clearTimeout(noticeTimer.current); }, []);
   useEffect(() => {
+    if (restored) return;   // R202 束2：起手还原的是上次会话的留档，「这份源码没能编译」⛔ 跟着上屏（源码可能早已改好）
     const error = problems.find((problem) => problem.severity === 'error');
     if (error) flash(t('这份源码没能编译：') + error.message.slice(0, 220));
-  }, [problems, flash]);
+  }, [problems, restored, flash]);
 
   // ---- 启动：拉一次宿主配置（初始 getConfig → applyHostConfig + 缓存编译选项）----
   useEffect(() => {
@@ -552,6 +553,9 @@ export default function CanvasApp() {
           <span className="font-semibold">{t('编译诊断')}</span>
           {' · '}
           <span role="status">{compiling ? t('正在编译…') : t('错误 {errors} · 警告 {warnings}', { errors: errorCount, warnings: problems.length - errorCount })}</span>
+          {restored && (
+            <span className="block pl-4" style={{ color: 'var(--text-secondary)' }}>{t('上次会话的编译留档（非本轮编译）')}</span>
+          )}
           {problems[0] && (
             <span className="block truncate pl-4" style={{ color: 'var(--text-secondary)' }}>
               {problems[0].fileName}{problems[0].line === null ? '' : `:${problems[0].line}`} — {problems[0].message}
@@ -574,6 +578,7 @@ export default function CanvasApp() {
           ) : !compiling && <p style={{ color: 'var(--text-secondary)' }}>{t('没有编译问题。')}</p>}
           <details data-compile-log>
             <summary className="py-2 cursor-pointer">{t('编译日志')}</summary>
+            {restored && <p className="m-0 py-2" style={{ color: 'var(--text-secondary)' }}>{t('上次会话的编译留档（非本轮编译）')}</p>}
             <pre className="m-0" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', userSelect: 'text' }}>{yosysLog}</pre>
           </details>
         </div>

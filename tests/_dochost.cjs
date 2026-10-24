@@ -189,6 +189,10 @@ async function installFakeHost(page, seed) {
           }
           if (m.method === 'publishProblems') { hist.problems.push(args.items || []); return reply(m.id, null); }
           if (m.method === 'appendOutput') { hist.outputs.push(String(args.text || '')); return reply(m.id, null); }
+          // R202·#159：编译留档快照（桌面真宿主读 .vv/logs 两档；两档都缺＝空 log＋problems:[]＋archivedAt:null——
+          // "没留过"与"留了但空"分得开）。`s.compileLog` 让活验档演"上次会话留过档"（含扩展壳那形＝
+          // 空快照＋note 带话）；缺省＝没留过。⛔ 在这里多答一颗假宿主自己发明的形状。
+          if (m.method === 'compileLogSnapshot') return reply(m.id, s.compileLog || { log: '', problems: [], archivedAt: null });
           if (m.method === 'jumpToSource') return reply(m.id, null);
           hist.unknown.push(m.method);
           return reply(m.id, null, `假宿主不认识的调用：${m.method}`);

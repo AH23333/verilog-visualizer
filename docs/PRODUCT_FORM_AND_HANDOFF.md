@@ -1772,9 +1772,17 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 1. ✅ 束1 Rust：两臂实装＋第 19 臂 compileLogSnapshot＋三函数（append_output/publish_problems/compile_log_snapshot）——按中断点实录的拆法落定：三函数各拆 `*_at(root: &Path, ...)` 纯体＋State 薄 wrapper（先例＝bindings_chain 下沉），两测试臂（往返三态・裁帽保尾）改调 _at 版，**cargo 编译绿**。
 2. ✅ 束1 TS：dispatch 名册/case/schema＋fixture（apiRequired 20 颗）＋契约行（perm read/surfaces rpc/idempotent true/returns 带 `note?:string`——扩展壳同名臂交空快照＋note 真话，先例＝`err?:string`）＋desktop 桥（CompileLogSnapshot interface＋bridgeCompileLogSnapshot）＋contractReturns 真打格＋i18n 键＋tauriMirror① 名册 20＋gates.rs 产品账颗数钉 57＋散文五处「56 颗」→57（contractSchemas 那把尺咬的）＋`pnpm api:doc` 再生成（57 颗）。
 3. ✅ 束1 验证：cargo **83/83**・vitest **581/581（28 档）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・`api:doc` rc1=1（漂移按设计红）→再生成→rc2=0。零字节扫描＋git status 复查干净（fsm_controller.djs 画布自动存档残留一笔自 HEAD 还原）。
-4. ☐ 束2：CanvasApp 起手还原＋活验（r? 新档或扩 r164）＋截图两态＋提交。
+4. ✅ 束2：CanvasApp 起手还原＋活验（新档 `tests/r202-compile-log-restore-gate.cjs`，8 判全绿单跑）＋截图两态＋提交。
 
 **基线**：HEAD ecbd676・vitest 581/581・cargo 81/81・主 tsc 零・build ✓（R201 收官态）。
 
-**束1 收官实录（2026-10-24）**：接手中断点半成品续跑——Rust 侧 `_at` 拆分已在前任额度内落盘，本程补的是①gates.rs 产品账颗数钉 56→57（新颗进账=夹具点名词过一遍）；②契约 `returns` 补 `note?:string`（contractReturns 真打格抓的：扩展壳回包四键落不进三键声明）；③docs 散文五处「全册/tools 56 颗」→57（contractSchemas 尺咬的，R198「名册颗数自指」同课）；④test_files/alu_top/fsm_controller.djs 画布自动存档残留（短 1761 字节＝顶点重排）自 HEAD 还原，⛔ 进束1 提交。**续法（束2）**：CanvasApp 起手拉 `bridgeCompileLogSnapshot()`——有留档（archivedAt≠null）就把 log 灌回诊断区并带「上次会话的留档」诚实标注；problems 灌回问题列表同标注。动 SPA ⇒ 活验档＋截图取证。
+**束1 收官实录（2026-10-24）**：接手中断点半成品续跑——Rust 侧 `_at` 拆分已在前任额度内落盘，本程补的是①gates.rs 产品账颗数钉 56→57（新颗进账=夹具点名词过一遍）；②契约 `returns` 补 `note?:string`（contractReturns 真打格抓的：扩展壳回包四键落不进三键声明）；③docs 散文五处「全册/tools」颗数 56→57（contractSchemas 尺咬的，R198「名册颗数自指」同课；⚠ 引用旧值写成「颗数 56→57」形——尺按『全册／tools＋数字＋颗』邻接取数，反例拼出邻接形会被当现行声明咬红）；④test_files/alu_top/fsm_controller.djs 画布自动存档残留（短 1761 字节＝顶点重排）自 HEAD 还原，⛔ 进束1 提交。**续法（束2）**：CanvasApp 起手拉 `bridgeCompileLogSnapshot()`——有留档（archivedAt≠null）就把 log 灌回诊断区并带「上次会话的留档」诚实标注；problems 灌回问题列表同标注。动 SPA ⇒ 活验档＋截图取证。
+
+**束2 收官实录（2026-10-24）**：
+- **还原臂（`src/canvas/useHostCompile.ts`）**：mount effect 拉 `bridgeCompileLogSnapshot()`，有留档（`archivedAt!==null || log` 非空——"留了但问题为零"也算留过）则 problems（`unknown[]` 逐颗 normalize：fileName/message 必须是 string、line 数字或 null、severity 只认 error/warning，手改档的垃圾行丢弃）＋yosysLog 灌回，起 `restored` 旗。三护栏照设计落定：①⛔ hostFire 回写（防滚雪球：还原再进留档）；②apply 前 `seqRef.current!==0` 查——编译已开跑＝留档过期别盖新单；③桥抛错 catch 安静（浏览器宿主/宿主太老＝没有留档可还原）。`compile()` 起手 `setRestored(false)`。
+- **诚实标注（`src/canvas/CanvasApp.tsx`＋i18n 键）**：summary 与 log details 两处渲染同一键「上次会话的编译留档（非本轮编译）」——log 本体⛔ 预拼标记（保持纯净可复制），标注只在渲染层。restored 时 flash 效应起手即退（「这份源码没能编译」⛔ 跟着上次会话的错上屏——源码可能早已改好）；新编译的 flash 照发（那半⛔ 被永久压掉）。
+- **活验档 `tests/r202-compile-log-restore-gate.cjs`（新档，8 判单跑全绿）**：[1]起手还原上屏（两问题逐字·锚点行号/无行号分开·计数对·诊断区自动展开）[2]两处标注＋留档原文逐字 [3]⛔flash [4]⛔回写（boot 零 appendOutput/publishProblems）＋快照真被拉过 [5]新编译清旗（标注撤·原文替换·flash 复工）[6]无留档安静 [7]扩展壳空快照＋note 同形安静（note ⛔ 糊上屏）[8]无 pageerror/4xx。⚠ 形态说明写在档头：`?src=` 缺席＝自取源支路不走（CanvasApp L140），留档常驻可判；带 ?src= 的主流程是编译与还原赛跑（seqRef 护栏），⛔ 在台架里演竞速（时序不稳＝闸门自红）。假宿主 `_dochost.cjs` 补 `compileLogSnapshot` 臂（`s.compileLog` 演留档；缺省＝空快照＋null，同真宿主没编过的形状）。
+- **截图两态**：`.tmpbuild/r202f-restore-present.png`（有留档还原）／`.tmpbuild/r202f-restore-quiet.png`（无留档安静）——由活验档 [1]/[6] 两拍各存一张。
+- **途中一笔（散文尺第二课）**：束1 落账里引用旧值写出的『全册／tools＋数字＋颗』邻接形被 contractSchemas 那把尺当现行声明咬红（连同 ⚠ 警示文字里自含的反例——教训笔记引用那个形状时同样会中招，本行就是第三踩后改口的）——改写成「颗数 56→57」非邻接形收口。
+- **验证**：vitest **581/581（28 档）**・cargo **83/83**・`pnpm build` rc=0・`pnpm ext:check` rc=0・活验档 8/8・零字节扫描＋git status 干净（只有已知未跟踪杂物）。
 

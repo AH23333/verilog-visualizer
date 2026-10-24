@@ -7,6 +7,20 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R202 束2（#159 后半）：CanvasApp 起手还原上次会话的编译留档——诊断区从"关窗就没"到"重开还在"，带诚实标注（2026-10-24）
+
+> **接束1**：宿主侧已把每轮 yosysLog/problems 落 `.vv/logs` 两档并开出 `compileLogSnapshot` 出口；本束把那份留档在画布起手拉回来灌进诊断区——「上次会话的编译留档（非本轮编译）」两处诚实标注，⛔ 把留档诈成本轮编译。
+
+**束2（人面还原）**
+- **还原臂（`src/canvas/useHostCompile.ts`）**：mount effect 拉 `bridgeCompileLogSnapshot()`——有留档（archivedAt 非 null 或 log 非空）则 problems（`unknown[]` 逐颗 normalize 校验，手改档的垃圾行丢弃）＋yosysLog 灌回并起 `restored` 旗。三护栏：⛔ hostFire 回写（防滚雪球）；apply 前查 `seqRef`（编译已开跑＝留档过期别盖）；桥抛错 catch 安静（浏览器宿主）。`compile()` 起手清旗。
+- **诚实标注（`src/canvas/CanvasApp.tsx`）**：summary 与 log details 两处渲染同一键——log 本体⛔ 预拼标记（保持纯净可复制），标注只在渲染层。restored 时「这份源码没能编译」flash 起手即退（上次会话的错⛔ 诈成本轮的）；新编译的 flash 照发。i18n EN 键补齐。
+- **活验档**：新档 `tests/r202-compile-log-restore-gate.cjs`（8 判：还原上屏逐字·两处标注·⛔flash·⛔回写·新编译清旗·无留档安静·扩展壳空快照同形安静·无 pageerror），单跑全绿；截图两态（有留档还原／无留档安静）存 `.tmpbuild/`。假宿主 `_dochost.cjs` 补 `compileLogSnapshot` 臂（缺省＝空快照＋null，同真宿主没编过的形状）。
+
+**证人**
+- vitest 581/581（28 档）・cargo 83/83・`pnpm build` rc=0・`pnpm ext:check` rc=0・活验档 8/8・零字节扫描＋git status 干净。
+
+---
+
 ## [未发布 Unreleased] — R202 束1（#159 前半）：桌面编译日志从"屏幕是唯一副本"到落盘留档——`appendOutput`/`publishProblems` 两臂转正＋第 20 颗 RPC `compileLogSnapshot`（2026-10-24）
 
 > **病灶（#141 现读改口后的真欠）**：桌面壳的 `useHostCompile.ts` 每轮把 yosysLog/problems 经 `appendOutput`/`publishProblems` 送宿主，而桌面两臂一直 `Ok(Value::Null)` 吞掉——桌面没有 workbench 的 Output 面板 ⇒ 屏幕诊断区是唯一副本，关窗就没、agent 无从查上一轮编译炸在哪。
@@ -16,7 +30,7 @@
 - **第 20 颗 RPC `compileLogSnapshot`**：回 `{log, problems, archivedAt}`（两档现读；两档都缺＝空＋`archivedAt:null`——"没留过"与"留了但空"分得开）。裁决照旧：**⛔ 为出口造注册表第 11 颗**——agent 走 `sys.describeTool` 问路即可，账挂 #159 后半。扩展壳同名臂＝恒空快照＋`note`"本壳日志住 Output 面板实时，无宿主留档"（名册双壳等式的语义腿，extensionHost 真打格）。
 - **函数拆形**：三函数各拆 `*_at(root: &Path, …)` 纯体＋State 薄 wrapper（先例＝bindings_chain 下沉）——cargo 测试臂造不出 `tauri::State`，纯体直测。
 - **契约与名册**：`vv-api.defaults.json` 第 57 颗 `host.compileLogSnapshot`（perm read/surfaces rpc/idempotent true/`returns: log:string, problems:array, archivedAt:number|null, note?:string`）；apiRequired/dispatch 名册 20 颗；tauriMirror① 名册钉同步；i18n EN 两键；`pnpm api:doc` 再生成（56→57 颗）。
-- **散文颗数五处同批收口**（contractSchemas 尺咬的，R198「名册颗数是自指的数」同课）：CHANGELOG×2・CONFIG_PROTOCOL・GATE_LAYERS・PRODUCT_FORM 的「全册/tools 56 颗」→57；gates.rs 产品账颗数钉 56→57。
+- **散文颗数五处同批收口**（contractSchemas 尺咬的，R198「名册颗数是自指的数」同课）：CHANGELOG×2・CONFIG_PROTOCOL・GATE_LAYERS・PRODUCT_FORM 的「全册/tools」颗数 56→57（⚠ 落账引用旧值时写成「颗数 56→57」——尺的正则按『全册／tools＋数字＋颗』邻接取数，引用旧值拼出这个形状会被当成现行声明咬红）；gates.rs 产品账颗数钉 56→57。
 
 **证人**
 - cargo＋2：`compile_log_archives_survive_the_window`（三态：没留过＝null 分得开・两笔逐字拼接・problems 覆写＋形状错当场拒）＋`compile_log_cap_keeps_the_tail_not_the_middle`（300KB 中文超帽：标记行开头・尾保住・裁到 UTF-8 边界）。
