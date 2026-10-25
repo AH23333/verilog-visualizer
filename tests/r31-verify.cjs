@@ -85,7 +85,7 @@ const portPoint = (page, type, port, which) => page.evaluate(({ type, port, whic
 
     // [2] 右键 → 放置部件：菜单必须完整落在视口内
     await page.mouse.click(700, 500, { button: 'right' }); await sleep(500);
-    await page.locator('button:has-text("放置部件")').first().click(); await sleep(500);
+    await page.locator('[data-context-menu] [data-vv-item="place-part"]').click(); await sleep(500);
     const geo = await page.evaluate(() => {
       // ContextMenu 的 z-index 来自 Tailwind class（z-[2000]），不在内联 style 里
       const menus = Array.from(document.querySelectorAll('div'))

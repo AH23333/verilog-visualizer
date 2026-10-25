@@ -224,7 +224,7 @@ const expandAllGroups = async (page) => {
     try {
       await dlg6.waitFor({ timeout: 5000 });
       confirmText = (await dlg6.textContent().catch(() => '')) || '';
-      await dlg6.locator('button:has-text("删除")').first().click(); await sleep(700);
+      await dlg6.locator('[data-vv-ok]').click(); await sleep(700);
     } catch (e) { console.log('    删除确认弹窗没出来:', String(e).slice(0, 100)); }
     const t6 = await page.evaluate(() => {
       const fs = JSON.parse(localStorage.getItem('verilog-viz-sandbox-files') || '{}');

@@ -1424,21 +1424,22 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     } catch { /* ignore */ }
     openMenuAt(x, y, t('画布'), [
       {
-        label: t('放置部件'), hint: '▶', action: () => {
+        label: t('放置部件'), id: 'place-part', hint: '▶', action: () => {
           // 延后一帧：ContextMenu 点击项后会立即 onClose()，同步 setMenu 会被它覆盖掉，
           // 所以放到下一个宏任务里再打开二级菜单。
           // 问题 4/5：两级分组导航（分组 → 组内部件），并纳入「自定义门」组。
           setTimeout(() => {
             const goto = (title: string, items: ContextMenuItem[]) =>
               setTimeout(() => openMenuAt(x, y, title, items), 0);
-            const backItem: ContextMenuItem = { label: t('← 返回分类'), action: () => goto(t('放置部件'), catItems) };
+            const backItem: ContextMenuItem = { label: t('放置部件'), id: 'place-part', action: () => goto(t('放置部件'), catItems) };
             const catItems: ContextMenuItem[] = PALETTE.map((g) => ({
-              label: t(g.group), hint: '▶',
+              label: t(g.group), id: 'part-cat-' + g.key, hint: '▶',
               action: () => goto(g.group, [
                 backItem,
                 { label: '---' },
                 ...g.items.map((it) => ({
                   label: it.label ? t(it.label) : (CN_NAME[it.type] ? t(CN_NAME[it.type]) : it.type),
+                  id: 'part-place-' + it.type,
                   hint: it.type,
                   action: () => placeAt(it, x, y),
                 })),
@@ -1446,7 +1447,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
             }));
             if (gatesRef.current.length) {
               catItems.push({
-                label: t('自定义门'), hint: '▶',
+                label: t('自定义门'), id: 'part-cat-gates-custom', hint: '▶',
                 action: () => goto(t('自定义门'), [
                   backItem,
                   { label: '---' },
@@ -1469,7 +1470,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         },
       },
       ...(importClip && importClip.cells && importClip.cells.length ? [{
-        label: t('粘贴复制的电路'), hint: t('复制到沙盒'), action: () => {
+        label: t('粘贴复制的电路'), id: 'paste-circuit', hint: t('复制到沙盒'), action: () => {
           const cells = importClip!.cells as any[];
           // R37：粘贴前先按内嵌快照补齐缺失的门定义（递归入库绑定），
           // 之后 loadCells / 持久化剥离都能走绑定路径
@@ -1479,7 +1480,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
           setTimeout(() => zoomToFit(), 80);
         },
       }] : []),
-      { label: t('粘贴'), hint: 'Ctrl+V', disabled: !hasClip, action: pasteClipboard },
+      { label: t('粘贴'), id: 'paste', hint: 'Ctrl+V', disabled: !hasClip, action: pasteClipboard },
       { label: t('全选'), hint: 'Ctrl+A', action: selectAll },
       { label: '---' },
       { label: t('撤销'), hint: 'Ctrl+Z', action: undo },
@@ -1494,7 +1495,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       // 处理函数，不另开一份实现）
       { label: t('导出 SVG'), action: () => handleExportSvg() },
       { label: t('导出综合网表 (.v)'), action: () => handleExportNetlist() },
-      { label: t('导出 JSON'), action: () => { if (activeFile) handleExportDjs(activeFile); } },
+      { label: t('导出 JSON'), id: 'export-json', action: () => { if (activeFile) handleExportDjs(activeFile); } },
       { label: '---' },
       { label: t('清除选择'), action: () => setSelectionRef.current([]) },
     ]);
@@ -3012,35 +3013,35 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     if (f.kind === 'gate' && !multi) {
       // R101：与编译模式一样**点完弹窗再填**（原来是菜单里直接内联输入框）
       openMenuAt(e.clientX, e.clientY, '', [
-        { label: t('重命名（引用将重绑定）'), action: async () => {
+        { label: t('重命名（引用将重绑定）'), id: 'rename-gate', action: async () => {
           const v = await askFs({ title: t('重命名门定义'), label: t('名称'), defaultValue: baseName(f.name).replace(/\.gate$/i, ''), confirmLabel: t('重命名'), validate: V_SB_NAME });
           if (v) handleFileRenameCommit({ kind: 'file', key: f.id }, v);
         } },
-        { label: t('导出 JSON'), action: () => handleExportDjs(f) },
+        { label: t('导出 JSON'), id: 'export-json', action: () => handleExportDjs(f) },
         { label: '---' },
-        { label: t('删除门定义'), danger: true, action: () => handleDeleteFiles([f.id]) },
+        { label: t('删除门定义'), id: 'delete-gate', danger: true, action: () => handleDeleteFiles([f.id]) },
       ]);
       return;
     }
     const items: ContextMenuItem[] = multi ? [
-      { label: t('复制'), action: () => { setFileClipboard({ ids, cut: false }); showToast(t('已复制 {count} 个文件', { count: ids.length })); } },
-      { label: t('剪切'), action: () => { setFileClipboard({ ids, cut: true }); showToast(t('已剪切 {count} 个文件', { count: ids.length })); } },
-      { label: t('绑定...'), action: () => setFileBindingId(f.id) },
-      { label: t('删除 {count} 个文件', { count: ids.length }), danger: true, action: () => handleDeleteFiles(ids) },
+      { label: t('复制'), id: 'copy', action: () => { setFileClipboard({ ids, cut: false }); showToast(t('已复制 {count} 个文件', { count: ids.length })); } },
+      { label: t('剪切'), id: 'cut', action: () => { setFileClipboard({ ids, cut: true }); showToast(t('已剪切 {count} 个文件', { count: ids.length })); } },
+      { label: t('绑定...'), id: 'bind', action: () => setFileBindingId(f.id) },
+      { label: t('删除 {count} 个文件'), id: 'delete-multi', danger: true, action: () => handleDeleteFiles(ids) },
     ] : [
-      { label: t('打开'), action: () => { const cur = sandboxStore.get(f.id); if (cur) handleFileOpen(cur); } },
+      { label: t('打开'), id: 'open', action: () => { const cur = sandboxStore.get(f.id); if (cur) handleFileOpen(cur); } },
       // R100：与编译模式一致的文件级「绑定...」（子电路实例按 celltype 名绑定部件文件）
-      { label: t('绑定...'), action: () => setFileBindingId(f.id) },
+      { label: t('绑定...'), id: 'bind', action: () => setFileBindingId(f.id) },
       // R101：编译模式的文案就是「重命名」，点击后弹 PromptDialog
-      { label: t('重命名'), action: async () => {
-        const v = await askFs({ title: t('重命名文件'), label: t('文件名'), defaultValue: baseName(f.name), confirmLabel: t('重命名'), validate: V_SB_NAME });
+      { label: t('重命名'), id: 'rename', action: async () => {
+        const v = await askFs({ title: t('重命名文件'), label: t('名称'), defaultValue: baseName(f.name), confirmLabel: t('重命名'), validate: V_SB_NAME });
         if (v) handleFileRenameCommit({ kind: 'file', key: f.id }, v);
       } },
-      { label: t('创建副本'), action: () => { const c = sandboxStore.duplicate(f.id); syncAfterFsOp(); if (c) showToast(t('已创建副本 {name}', { name: baseName(c.name) })); } },
-      { label: t('复制'), action: () => { setFileClipboard({ ids, cut: false }); showToast(t('已复制到剪贴板')); } },
-      { label: t('剪切'), action: () => { setFileClipboard({ ids, cut: true }); showToast(t('已剪切到剪贴板')); } },
+      { label: t('创建副本'), id: 'duplicate', action: () => { const c = sandboxStore.duplicate(f.id); syncAfterFsOp(); if (c) showToast(t('已创建副本 {name}', { name: baseName(c.name) })); } },
+      { label: t('复制'), id: 'copy', action: () => { setFileClipboard({ ids, cut: false }); showToast(t('已复制到剪贴板')); } },
+      { label: t('剪切'), id: 'cut', action: () => { setFileClipboard({ ids, cut: true }); showToast(t('已剪切到剪贴板')); } },
       { label: '---' },
-      { label: t('导出 JSON'), action: () => handleExportDjs(f) },
+      { label: t('导出 JSON'), id: 'export-json', action: () => handleExportDjs(f) },
       { label: '删除', danger: true, action: () => handleDeleteFiles(ids) },
     ];
     openMenuAt(e.clientX, e.clientY, '', items);
@@ -3049,23 +3050,23 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   const handleFolderCtx = (e: React.MouseEvent, path: string) => {
     e.preventDefault();
     const items: ContextMenuItem[] = [
-      { label: t('新建文件...'), action: async () => {
+      { label: t('新建文件...'), id: 'new-file', action: async () => {
         const v = await askFs({ title: t('新建文件 in {path}', { path }), label: t('文件名'), defaultValue: 'new_circuit.djs', confirmLabel: t('创建'), validate: V_SB_NAME });
         if (v) handleCreateCommit({ kind: 'file', folder: path }, v);
       } },
-      { label: t('新建文件夹...'), action: async () => {
+      { label: t('新建文件夹...'), id: 'new-folder', action: async () => {
         const v = await askFs({ title: t('新建子文件夹 in {path}', { path }), label: t('文件夹名称'), defaultValue: 'child', confirmLabel: t('创建'), validate: V_SB_NAME });
         if (v) handleCreateCommit({ kind: 'folder', folder: path }, v);
       } },
-      { label: t('粘贴'), disabled: !fileClipboard, action: () => handlePasteInto(path) },
+      { label: t('粘贴'), id: 'paste', disabled: !fileClipboard, action: () => handlePasteInto(path) },
       { label: '---' },
-      { label: t('重命名文件夹'), action: async () => {
-        const v = await askFs({ title: t('重命名文件夹'), label: t('文件夹名称'), defaultValue: baseName(path), confirmLabel: t('重命名'), validate: V_SB_NAME });
+      { label: t('重命名文件夹'), id: 'rename-folder', action: async () => {
+        const v = await askFs({ title: t('重命名文件夹'), label: t('重命名'), defaultValue: baseName(path), confirmLabel: t('重命名'), validate: V_SB_NAME });
         if (v) handleFolderRenameCommit({ kind: 'folder', key: path }, v);
       } },
       // R101：照抄编译模式——**连同内部文件一起删除**，且删除前弹确认把话说清楚
       // （旧实现是"文件移回根目录"，与编译模式的 deleteFolder 语义不一致）
-      { label: t('删除文件夹'), danger: true, action: async () => {
+      { label: t('删除文件夹'), id: 'delete-folder', danger: true, action: async () => {
         const n = sandboxStore.countFilesUnder(path);
         const yes = await askFsConfirm({
           title: t('删除文件夹'), danger: true, confirmLabel: t('删除'),
@@ -3079,7 +3080,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         showToast(t('已删除文件夹 {path}{extra}', { path, extra: n ? t('，同时删除其中 {count} 个文件', { count: n }) : '' }));
       } },
       { label: '---' },
-      { label: t('刷新'), action: () => { refreshFolders(); syncAfterFsOp(); showToast(t('已刷新文件列表')); } },
+      { label: t('刷新'), id: 'refresh', action: () => { refreshFolders(); syncAfterFsOp(); showToast(t('已刷新文件列表')); } },
     ];
     openMenuAt(e.clientX, e.clientY, '', items);
   };
@@ -3090,18 +3091,18 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     e.stopPropagation();
     // 顺序与编译模式空白区菜单一致：新建文件 / 新建文件夹 / 导入文件… / — / 粘贴 / 刷新
     const items: ContextMenuItem[] = [
-      { label: t('新建文件'), action: async () => {
-        const v = await askFs({ title: t('新建文件'), label: t('文件名'), defaultValue: 'new_circuit.djs', confirmLabel: t('创建'), validate: V_SB_NAME });
+      { label: t('新建文件'), id: 'new-file', action: async () => {
+        const v = await askFs({ title: t('新建文件'), label: t('新建文件'), defaultValue: 'new_circuit.djs', confirmLabel: t('创建'), validate: V_SB_NAME });
         if (v) handleCreateCommit({ kind: 'file', folder: '' }, v);
       } },
-      { label: t('新建文件夹'), action: async () => {
-        const v = await askFs({ title: t('新建文件夹'), label: t('文件夹名称'), defaultValue: 'my_folder', confirmLabel: t('创建'), validate: V_SB_NAME });
+      { label: t('新建文件夹'), id: 'new-folder', action: async () => {
+        const v = await askFs({ title: t('新建文件夹'), label: t('新建文件夹'), defaultValue: 'my_folder', confirmLabel: t('创建'), validate: V_SB_NAME });
         if (v) handleCreateCommit({ kind: 'folder', folder: '' }, v);
       } },
-      { label: t('导入文件...'), action: () => importInputRef.current?.click() },
+      { label: t('导入文件...'), id: 'import-file', action: () => importInputRef.current?.click() },
       { label: '---' },
-      { label: t('粘贴'), disabled: !fileClipboard, action: () => handlePasteInto('') },
-      { label: t('刷新'), action: () => { refreshFolders(); syncAfterFsOp(); showToast(t('已刷新文件列表')); } },
+      { label: t('粘贴'), id: 'paste', disabled: !fileClipboard, action: () => handlePasteInto('') },
+      { label: t('刷新'), id: 'refresh', action: () => { refreshFolders(); syncAfterFsOp(); showToast(t('已刷新文件列表')); } },
     ];
     openMenuAt(e.clientX, e.clientY, '', items);
   };
@@ -3112,11 +3113,11 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     e.preventDefault();
     e.stopPropagation();
     openMenuAt(e.clientX, e.clientY, t('部件'), [
-      { label: t('展开全部分组'), action: () => setOpenGroups(new Set(PALETTE.map(g => g.group))) },
-      { label: t('折叠全部分组'), action: () => setOpenGroups(new Set()) },
+      { label: t('展开全部分组'), id: 'expand-all', action: () => setOpenGroups(new Set(PALETTE.map(g => g.group))) },
+      { label: t('折叠全部分组'), id: 'collapse-all', action: () => setOpenGroups(new Set()) },
       { label: '---' },
-      { label: t('新建部件（保存当前电路）'), action: () => setSavingGate(true) },
-      { label: t('放置部件'), hint: '▶', action: () => {
+      { label: t('新建部件（保存当前电路）'), id: 'save-gate', action: () => setSavingGate(true) },
+      { label: t('放置部件'), id: 'place-part', hint: '▶', action: () => {
         setTimeout(() => openMenuAt(e.clientX, e.clientY, t('放置部件'), gates.length
           ? gates.map(g => ({ label: g.name, hint: t('部件'), action: () => placeCustomGate(g) }))
           : [{ label: t('（暂无自定义门）'), disabled: true }]), 0);
@@ -3138,7 +3139,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       { label: t('展开全部子电路'), disabled: !subIds.length, action: () => setExpandedSubs(new Set(subIds)) },
       { label: t('收起全部子电路'), disabled: !subIds.length, action: () => setExpandedSubs(new Set()) },
       { label: '---' },
-      { label: t('刷新'), action: () => forceUpdate(n => n + 1) },
+      { label: t('刷新'), id: 'refresh', action: () => forceUpdate(n => n + 1) },
     ]);
   };
 

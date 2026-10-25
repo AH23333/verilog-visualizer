@@ -182,18 +182,18 @@ export const bitsSuffix = (cell: any) => {
 // 器件库条目：type 决定实例化哪个 digitaljs 类，extra 是构造期参数（用于同一类的不同变体）
 export type PaletteItem = { type: string; label?: string; extra?: Record<string, any> };
 const P = (type: string, extra?: Record<string, any>, label?: string): PaletteItem => ({ type, extra, label });
-export const PALETTE: { group: string; items: PaletteItem[] }[] = [
-  { group: '逻辑门', items: [...GATE_TYPES.map(t => P(t)), ...BUFFER_TYPES.map(t => P(t))] },
-  { group: '输入 / 输出', items: ['Clock', 'Lamp', ...PORT_TYPES, 'Constant', ...SOURCE_TYPES].map(t => P(t)) },
+export const PALETTE: { group: string; key: string; items: PaletteItem[] }[] = [
+  { group: '逻辑门', key: 'gates', items: [...GATE_TYPES.map(t => P(t)), ...BUFFER_TYPES.map(t => P(t))] },
+  { group: '输入 / 输出', key: 'io', items: ['Clock', 'Lamp', ...PORT_TYPES, 'Constant', ...SOURCE_TYPES].map(t => P(t)) },
   // 时序：基础 D 触发器 + 带使能/异步复位的寄存器（真做时序电路离不开 EN/ARST）
-  { group: '时序', items: [...SEQ_TYPES.map(t => P(t)), P('Dff', { polarity: { clock: 1, enable: 1, arst: 1 } }, '寄存器 EN/RST'), ...FSM_TYPES.map(t => P(t))] },
-  { group: '运算', items: ARITH_TYPES.map(t => P(t)) },
-  { group: '比较', items: COMPARE_TYPES.map(t => P(t)) },
-  { group: '选择 / 移位', items: [...MUX_TYPES.map(t => P(t)), P('MuxSparse', { inputs: ['0', '1'], default_input: false, bits: { in: 4, sel: 1 } }), ...SHIFT_TYPES.map(t => P(t))] },
+  { group: '时序', key: 'sequential', items: [...SEQ_TYPES.map(t => P(t)), P('Dff', { polarity: { clock: 1, enable: 1, arst: 1 } }, '寄存器 EN/RST'), ...FSM_TYPES.map(t => P(t))] },
+  { group: '运算', key: 'arith', items: ARITH_TYPES.map(t => P(t)) },
+  { group: '比较', key: 'compare', items: COMPARE_TYPES.map(t => P(t)) },
+  { group: '选择 / 移位', key: 'muxshift', items: [...MUX_TYPES.map(t => P(t)), P('MuxSparse', { inputs: ['0', '1'], default_input: false, bits: { in: 4, sel: 1 } }), ...SHIFT_TYPES.map(t => P(t))] },
   // 总线：位扩展（单线→总线）+ 合/分线 + 切片（总线→单线）+ 归约（总线→1 位）
-  { group: '总线', items: [...EXTEND_TYPES, ...BUS_TYPES, ...REDUCE_TYPES].map(t => P(t)) },
-  { group: '存储', items: MEM_TYPES.map(t => P(t)) },
-  { group: '显示', items: DISPLAY_TYPES.map(t => P(t)) },
+  { group: '总线', key: 'bus', items: [...EXTEND_TYPES, ...BUS_TYPES, ...REDUCE_TYPES].map(t => P(t)) },
+  { group: '存储', key: 'memory', items: MEM_TYPES.map(t => P(t)) },
+  { group: '显示', key: 'display', items: DISPLAY_TYPES.map(t => P(t)) },
 ];
 
 // 内置示例电路（教学演示）。JSON 与 serializePaper 输出同构，直接走 loadCells 管线

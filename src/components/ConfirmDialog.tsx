@@ -54,12 +54,12 @@ export default function ConfirmDialog({
             <p className="text-[var(--fs-sm)] mt-1.5 mb-0 font-mono break-all" style={{ color: 'var(--text-muted)' }}>{detail}</p>
           )}
           <div className="flex justify-end gap-2 mt-4">
-            <button onClick={onCancel}
+            <button data-vv-cancel="" onClick={onCancel}
               className="rounded-md cursor-pointer"
               style={{ ...btnBase, background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-secondary)', fontWeight: 400 }}>
               Cancel
             </button>
-            <button ref={okRef} onClick={onAccept}
+            <button data-vv-ok="" ref={okRef} onClick={onAccept}
               className="rounded-md text-white"
               style={{ ...btnBase, background: danger ? 'var(--danger)' : 'var(--accent)' }}>
               {confirmLabel}

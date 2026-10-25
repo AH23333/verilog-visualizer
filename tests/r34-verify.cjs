@@ -333,7 +333,7 @@ const subCount = (page) => page.evaluate(
       return m ? m.textContent?.slice(0, 260) : null;
     });
     console.log('    [9] 右键菜单内容:', dbgMenu);
-    const pasteBtn = page.locator('button:has-text("粘贴复制的电路")').first();
+    const pasteBtn = page.locator('[data-context-menu] [data-vv-item="paste-circuit"]').first();
     if (!(await pasteBtn.count())) { bad('[9] 画布菜单没有「粘贴复制的电路」'); }
     else {
       await pasteBtn.click(); await sleep(1000);

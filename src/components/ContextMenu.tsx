@@ -3,6 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 export interface ContextMenuItem {
   /** 菜单项文字；'---' 表示分隔线 */
   label: string;
+  /**
+   * 稳定锚（R241/#153）：活闸⛔ 再按上屏文案认菜单项（换语言的下一拍＝91 处全瞎）。
+   * 有 id 的项渲染成 `data-vv-item="<id>"`——名字取自语义（rename/delete/paste…），⛔ 抄 label 的字面。
+   */
+  id?: string;
   /** 右侧灰色快捷键提示 */
   hint?: string;
   disabled?: boolean;
@@ -104,7 +109,7 @@ export default function ContextMenu({ x, y, items, title, onClose }: ContextMenu
         }
         if (item.input) {
           return (
-            <div key={i} className="flex items-center gap-2 px-3.5 py-1.5">
+            <div key={i} data-vv-item={item.id ?? undefined} className="flex items-center gap-2 px-3.5 py-1.5">
               <span style={{ color: 'var(--text-muted)', fontSize: 'var(--fs-md)', minWidth: 56 }}>{item.label}</span>
               <input
                 autoFocus
@@ -135,6 +140,7 @@ export default function ContextMenu({ x, y, items, title, onClose }: ContextMenu
         return (
           <button
             key={i}
+            data-vv-item={item.id ?? undefined}
             onClick={() => {
               if (!item.disabled) {
                 item.action?.();

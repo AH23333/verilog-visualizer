@@ -313,7 +313,7 @@ endmodule
       const oldPath = sub1Sb, newPath = sub1Sb.replace(/sub1\.djs$/, 'sub1r.djs');
       await page.locator(`[data-sbfile="${oldPath}"]`).first().click({ button: 'right' }); await sleep(450);
       // R101：「重命名」改为编译同款**弹窗**（菜单里不再有内联输入框）
-      const rnItem = page.locator('[data-context-menu] button:has-text("重命名")').first();
+      const rnItem = page.locator('[data-context-menu] [data-vv-item="rename"]');
       await rnItem.click(); await sleep(450);
       const dlg7 = page.locator('[role="dialog"]').last();
       await dlg7.waitFor({ timeout: 6000 });

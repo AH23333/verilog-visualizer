@@ -118,7 +118,7 @@ async function rootRightClick(page) {
  */
 async function makeFolder(page, name) {
   await rootRightClick(page);
-  const item = page.locator('[data-context-menu] button:has-text("新建文件夹")').first();
+  const item = page.locator('[data-context-menu] [data-vv-item="new-folder"]');
   if (!(await item.count())) return false;
   await item.click();
   await sleep(500);

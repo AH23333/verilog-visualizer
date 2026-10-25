@@ -138,7 +138,7 @@ const sidebarTitle = (page) => page.evaluate(() => {
 
     // ========== [4] 右键二级分类导航 + 自定义门分组 ==========
     await page.mouse.click(760, 460, { button: 'right' }); await sleep(500);
-    await page.locator('button:has-text("放置部件")').first().click(); await sleep(500);
+    await page.locator('[data-context-menu] [data-vv-item="place-part"]').click(); await sleep(500);
     const catsRaw = await page.evaluate(() => {
       const menus = Array.from(document.querySelectorAll('div'))
         .filter(d => getComputedStyle(d).position === 'fixed' && d.querySelectorAll('button').length > 3);
@@ -154,17 +154,19 @@ const sidebarTitle = (page) => page.evaluate(() => {
       : bad('[4a] 分类菜单异常', JSON.stringify(cats));
 
     // 进「时序」分类 → 放一个 D 触发器（验证分类项可放置）
-    await page.locator('button:has-text("时序")').first().click(); await sleep(500);
-    const seqMenu = await page.evaluate(() => {
+    await page.locator('[data-context-menu] [data-vv-item="part-cat-sequential"]').click(); await sleep(500);
+    // R241 判据对齐现况：二级组菜单的返回项早已是「放置部件」（backItem，非旧文案「← 返回分类」）——
+    // 锚走稳定形：首颗 data-vv-item="place-part" 即返回；组内含 Dff 族才叫进对了组。
+    const seqItems = await page.evaluate(() => {
       const menus = Array.from(document.querySelectorAll('div'))
         .filter(d => getComputedStyle(d).position === 'fixed' && d.querySelectorAll('button').length > 2);
       const m = menus[menus.length - 1];
-      return m ? Array.from(m.querySelectorAll('button')).map(b => (b.textContent || '').trim()) : null;
+      return m ? Array.from(m.querySelectorAll('button')).map(b => ({ id: b.getAttribute('data-vv-item') || '', text: (b.textContent || '').trim() })) : null;
     });
-    (seqMenu && seqMenu.includes('← 返回分类') && seqMenu.some(l => l.includes('触发器')))
-      ? ok('[4b] 分类 → 组内器件列表（带返回）', `${seqMenu.length} 项`)
-      : bad('[4b] 组内列表异常', JSON.stringify(seqMenu));
-    await page.locator('button:has-text("触发器")').first().click(); await sleep(600);
+    (seqItems && seqItems[0]?.id === 'place-part' && seqItems.some(x => x.text.includes('触发器')))
+      ? ok('[4b] 分类 → 组内器件列表（返回锚=首颗 place-part）', `${seqItems.length} 项`)
+      : bad('[4b] 组内列表异常', JSON.stringify(seqItems));
+    await page.locator('[data-vv-item="part-place-Dff"]').last().click(); await sleep(600);
     const dffPlaced = await page.evaluate(() => {
       const p = window.__sandboxPaper;
       return p.model.getCells().filter(c => c.get('type') === 'Dff').length;
@@ -174,7 +176,7 @@ const sidebarTitle = (page) => page.evaluate(() => {
     // ========== [5] 自定义门放入画布 + 展开内部电路 ==========
     // 注意：Dff 刚被放在 (760,460)，这里换个空白点右键，避免落在器件上弹出门器件菜单
     await page.mouse.click(980, 620, { button: 'right' }); await sleep(400);
-    await page.locator('button:has-text("放置部件")').first().click(); await sleep(400);
+    await page.locator('[data-context-menu] [data-vv-item="place-part"]').click(); await sleep(400);
     // 菜单按钮文本是「自定义门▶」（label+hint）；has-text 会误匹配侧栏的「保存为自定义门」。
     // 这里直接在"最上层 fixed 菜单容器"里按文本前缀找按钮并点击（与断言同一套定位逻辑）。
     const clickMenuItem = async (prefix) => page.evaluate((p) => {
@@ -288,7 +290,7 @@ const sidebarTitle = (page) => page.evaluate(() => {
         const wbox = await page.locator('[data-sandbox-wrapper]').boundingBox();
         await page.mouse.click(wbox.x + wbox.width * 0.55, wbox.y + wbox.height * 0.72, { button: 'right' });
         await sleep(500);
-        const menuItem = page.locator('text=粘贴复制的电路').first();
+        const menuItem = page.locator('[data-context-menu] [data-vv-item="paste-circuit"]');
         const shown = await menuItem.count().catch(() => 0);
         if (!shown) { bad('[7] stash 已投递但右键菜单不见「粘贴复制的电路」'); }
         else {

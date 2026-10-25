@@ -276,7 +276,6 @@ export const EN: Record<string, string> = {
   '删除连线': 'Delete wire',
   '网络名': 'Net name',
   '画布': 'Canvas',
-  '← 返回分类': '← Back to categories',
   '自定义': 'custom',
   '插入示例': 'Insert example',
   '已插入示例：{name}': 'Example inserted: {name}',

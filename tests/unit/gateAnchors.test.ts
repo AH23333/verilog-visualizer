@@ -136,4 +136,33 @@ describe('R204 台账锚闸：活闸选择器纪律（#153）', () => {
     const dead = TID_PIN.filter((p) => !refCount.has(p.tid)).map((p) => p.tid);
     expect(dead, `钉表里没人引用的死条目: ${dead.join(', ')}`).toEqual([]);
   });
+
+  it('④ 菜单/对话框稳定锚（R241/#153）：活闸 data-vv-item 值必须钉在产品源；ok/cancel 二锚必须在 ConfirmDialog', () => {
+    // 正向：闸里每颗 data-vv-item="<x>"，产品菜单定义处真有 id: '<x>'（ContextMenuItem.id → data-vv-item 渲染链
+    //   由 ContextMenu.tsx 钉住）——写个不存在的锚＝运行期静默超时，这里静态抓。
+    const prod = ['src/components/SandboxCanvas.tsx', 'src/canvas/CanvasApp.tsx']
+      .map((f) => read(f)).join('\n');
+    const dialog = read('src/components/ConfirmDialog.tsx');
+    expect(dialog, 'ConfirmDialog ⛔ data-vv-ok 锚（R241 对话框稳定锚失守）').toContain('data-vv-ok');
+    expect(dialog, 'ConfirmDialog ⛔ data-vv-cancel 锚').toContain('data-vv-cancel');
+    // 动态拼接族（part-cat-<g.key> / part-place-<it.type>）：静态 grep 抓不到字面 id，
+    // 按前缀豁免并验拼接代码本身在场（产品源里那条 concat 没了＝这一族全瞎，红）。
+    const DYN_PREFIX: Array<[string, string]> = [
+      ['part-cat-', "id: 'part-cat-' + g.key"],
+      ['part-place-', "id: 'part-place-' + it.type"],
+    ];
+    const missing: string[] = [];
+    for (const f of LIVE_FILES) {
+      const s = stripComments(read(f));
+      for (const m of s.matchAll(/data-vv-item="([a-zA-Z-]+)"/g)) {
+        const dyn = DYN_PREFIX.find(([p]) => m[1].startsWith(p));
+        if (dyn) {
+          if (!prod.includes(dyn[1])) missing.push(`${f.split('/').pop()} → 动态族 \${m[1]} 的拼接代码失蹤`);
+          continue;
+        }
+        if (!prod.includes(`id: '${m[1]}'`)) missing.push(`${f.split('/').pop()} → ${m[1]}`);
+      }
+    }
+    expect(missing, `活闸引用了产品没钉的菜单锚（改锚/删项不同步＝静默超时）: ${missing.join(' | ')}`).toEqual([]);
+  });
 });
