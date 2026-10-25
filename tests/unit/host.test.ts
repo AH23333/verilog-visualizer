@@ -3,8 +3,9 @@
 // ① 探测在模块加载期求值 ⇒ r12 的 [F] 三格（点击前注入 `acquireVsCodeApi` 桩验原生另存为）永远测不到
 //    vscode 分支，绿灯是假的；② browserHost 若把"不支持"做成"返回空结果"，调用方的
 //    `.catch(console.warn)` 会把失败当成功吞掉。两条都在无头环境里可判，⛔ 留给浏览器闸门。
-// 片 5（全面原生）：接口 18 颗收到 6 颗——文件 CRUD/配置/剪贴板那批随旧 React UI 退役，
-// 现在的面＝getConfig / saveExportFile / publishProblems / appendOutput / copyToSandbox / jumpToSource。
+// 片 5（全面原生）：文件 CRUD/剪贴板那批随旧 React UI 退役，
+// 现在的面＝11 颗（R214 普查改口）：getConfig / updateConfig / saveExportFile / revealLastExport /
+// publishProblems / appendOutput / copyToSandbox / importLegacyData / getAllBindings / setDocBindings / jumpToSource。
 // @vitest-environment node
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 

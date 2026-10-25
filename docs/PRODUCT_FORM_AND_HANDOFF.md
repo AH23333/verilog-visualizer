@@ -191,11 +191,11 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 
 | # | 项 | 当前状态 | 建议 |
 |---|---|---|---|
-| 1 | 工程目录来源 | Tauri 下固定 = 运行 `pnpm app` 的 **cwd** | 后续加「选择文件夹」对话框（`tauri::api::dialog`） |
+| 1 | 工程目录来源 | ✅ **已收口**：**#142**＝「选择文件夹」对话框（`tauri-plugin-dialog` 2.8.3；上一版建议那句「接 `tauri::api::dialog`」是 Tauri v1 的 API，v2 挪进插件）；**#157**（§8AT）＝记住上次挑的工程＋首页说得出「现在是哪颗目录、怎么选中的」 | 无——R214 普查改口（本行上一版停在 #142 之前的现读） |
 | 2 | `saveExportFile` | ✅ **下半颗·原生另存 R211 已做**（人面＝`protocol::save_export_ui` 原生另存框：`tauri-plugin-dialog` 的 `blocking_save_file`——与 #142 同一颗依赖；取消＝回 `false`、落点工程根内＝根相对名／外＝绝对路径；`vvh_request` 因此改 `#[tauri::command(async)]` 挪出主线程，Tauri 文档：不带 async 的命令在主线程执行、blocking 框⛔ 主线程；agent 面 `mcpserver` 直调 `save_export` ⛔ 弹框——R170 反尺）。⚠ 上半颗 R166 已做＝两颗壳都交回**落点**。⚠ 仍开放＝真机点验（§6 第 10 条）。⚠ **收尾·一键开目录 R212 已做**：第 22 颗 RPC `revealLastExport`——**无实参＝闸**（账上那句「要先设计『只许开工程根以内』那道闸」收成更强的一颗：桥上根本不收路径），落点只在宿主手里（写盘成功那一刻记，工程外挑的也认）；扩展壳走 workbench `revealFileInOS`、桌面臂 `explorer /select,<落点>`（⛔ `.wait()`——explorer 退出码不可信）；⛔ mcp 面（agent 弹资源管理器窗＝R170 反尺）；按钮只长导出成功那条 sticky 告示条（`hostId()==='vscode'`），SandboxCanvas 沙盒导出不加（开放小口）。⚠ 上一版建议那句「接 `tauri::api::dialog::save`」是 **Tauri v1 的 API**（v2 把对话框挪进 `tauri-plugin-dialog`） | 弹框只归**交互调用方**（R170 定的线）；⚠ R170 关掉的是另一颗：vscode 壳那颗对话框此前对**任何**调用方都弹（含 mcp 面的 agent），现在它只归交互调用方，agent 那一发与桌面壳同形（非模态落工程根） |
 | 3 | `jumpToSource` | Tauri 下 no-op | 调系统默认编辑器打开即可，或保持 no-op |
 | 4 | `publishProblems` / `appendOutput` | Tauri 下 no-op（无 workbench）。⚠ R164 现读的连带后果：**编译被绑定拦下时，那句话只活在 no-op 通道里**——桌面用户看到的是"还没有电路"而⛔ 一句原因 | VS Code 壳照旧；桌面壳那半颗已由 R164 补上（`runCompileJob` 把首条 `bindingErrors` 同时贴到画布告示，闸门 [7] 钉"上送＝上屏"两颗都要）。轻量 Problems 面板仍开放 |
-| 5 | Agent「后端选择 / Key 配置」UI | 当前 `getAgentHost().configure` 已存在但 **ChatPanel 没暴露设置入口**，默认 mock | 在 ChatPanel 加后端/模型/Key 输入；或读宿主设置 |
+| 5 | Agent「后端选择 / Key 配置」UI | ✅ **实质已收口**：**#115 后半**（§8AN）——后端设置键补上消费者＋命令面板入口，两壳的选择都留得住；**#120**——前半＝§8AQ 只读设置脸，后半＝**#155**／R203 第 21 颗 RPC `updateConfig` 就地改 | 剩一颗可选增强：ChatPanel 面上直接挂选择入口（现走命令面板／SettingsPanel，⛔ 缺陷）；R214 普查改口（本行上一版「ChatPanel 没暴露设置入口」是 #115／#120 之前的现读） |
 | 6 | ChatPanel 渲染 | 最小版（纯文本气泡，无 assistant-ui、无工具卡片/diff 预览） | 可按 `TAURI_PORT_PLAN.md` §5.4 升级为 `assistant-ui` 富渲染 |
 | 7 | agent 改动 → 画布刷新 | 未接；agent 经 OS 直接改文件，画布不自动重渲染 | 宿主文件监听 → 推 `push` 让画布重读（可选增强） |
 | 8 | 真实 aider / claude 后端 | 仅 mock 实测过；**claude 现默认可用自家 MCP 桥（＝只在 VS Code 壳成立；桌面壳那根桥按构造连不上，见 §4#14）**（`--mcp-config` 指向随扩展分发的 mcp-server；VV_DISABLE_MCP=1 可摘桥对比，server 不在场自动回退无桥——回退时现在会把真话发到面板，⛔ 只写 console）。aider 仍是裸 CLI 直改文件（无 MCP 客户端可接）。双壳两侧同源实现只覆盖 **spawn/NDJSON 那一半**，⛔ 覆盖闸与账（§4#14）。⚠ 射程现读：桥面暴露的是 `surfaces∋mcp` 那 **37 颗**（契约总数 50，`pnpm api:doc` 现读）——上一版写"47 颗"是把**注册表总数**当成**桥的射程**。 | 端到端验证需装好 claude 并配 Key |
@@ -1972,4 +1972,26 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 **队列现读**：开放小口清零 ⇒ 并列队列空，剩真机点验（§6 第 10 条・§8AQ 七格・§8AR 六格，归有真机的人）。
 
 **证人**：vitest **604/604（31 档，+2：exportOutcome R213 源钉——接线四件（`sticky: true`／`h.revealLastExport()`／`hostId() === 'vscode'`／`if (!toast || toast.sticky) return;`）＋网表臂切片（`a.download` 在场、`revealLastExport` 反钉））**・cargo **95/95（零 Rust 改动照链复跑）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移（契约零改动）・台架照旧停跑（零 `tests/*.cjs` 闸文件改动，77 格不涉；r12 [F4] 语义不破——textContent 含落点照旧成立）。
+
+## 8BM. R214（深度检查普查）：§4 表×任务名册全量对账——队列真空读数成立，两颗 stale 改口（2026-10-25）
+
+**动机**：§8BL 后并列队列空（用户令「继续」×2 的既定后手＝起深度检查批）。普查范围：§4 表全行＋任务名册 #77–#159 全号（每颗取**最新**提法对码，⛔ 只信账面）＋近批「仍欠」尾条＋代码面过期注释。⛔ 顺手改真开项——只普查登记＋改口 stale。
+
+**stale 改口（本批手术面，三处）**：
+- **§4 行 1**：「固定＝cwd／后续加选择文件夹对话框」停在 #142 之前——#142（对话框）＋#157（记住上次＋说得出）早已收口，本批改口。
+- **§4 行 5**：「ChatPanel 没暴露设置入口」停在 #115／#120 之前——#115 后半（§8AN）＋#120（§8AQ 只读脸＋#155／R203 就地改）早已收口，本批改口；ChatPanel 面上入口降为可选增强（现走命令面板／SettingsPanel，⛔ 缺陷）。
+- **host.test.ts:6-7**：「接口 18 颗收到 6 颗」漏记五颗——现读 `src/lib/host/host.ts` 面＝**11 颗**（updateConfig／revealLastExport／importLegacyData／getAllBindings／setDocBindings 五颗后到），本批改口。
+
+**普查改判（对码核实，非账面照抄）**：:1542 一带的「#146 桌面桥 ⛔ sys.describeTool／sys.selfCheck」已不成立——D1＝§8AS（R200 十六束）、D2＝#156（R201 收官）；**#145** 已结案（CHANGELOG R199 段：pendingApprovals 两壳都数在途颗）；**#119** 的信封断链已补（:1399 现读）、hint／verdict 主人由 #137（R210）收尾；**#112** 由 §8T（R193）收官。旧「仍欠」行属历史段，各自被后续批覆盖。
+
+**真开清单（队列真空读数下的完整账）**：
+- **代码面小刀**：#105（桌面 `Ok(Value::Null)` 哑巴臂族——jumpToSource／readAudit 吞 date 同族）・#108（闸崩时少报的格数静默通过）・#103（跑批把夹具写脏）・#92（README 让用户改 package.json）・#94（第三套跳过规则 shouldSkipDir）・#130（闸③ subject 词表与运行期身份零交集）・#123（per-code／per-tool hint 表（工具×线）——§8AB 清单后再无显式收口行，下一刀先对码）・#116 残项（扩展只在激活时读 vs 桌面每请求读）。
+- **台架欠账**：R193／R194／R195 三批变异臂（台架停跑中，恢复首刀）。
+- **i18n 欠账**：SandboxCanvas 深串 S2 渐进迁移（SandboxCanvas.tsx:13 在册）。
+- **§4 表真开**：#3（jumpToSource 桌面 no-op，与 #105 同族）・#4（桌面轻量 Problems 面板）・#6（ChatPanel 富渲染，可选）・#7（agent→画布刷新，可选）・#8（真实后端，真机）・#23／#24／#27（等用户裁／裁量登记）。
+- **真机格（归用户，⛔ 我裁）**：§6 第 10 条六步（R211 五步＋R212/R213 第 6 步含沙盒半句）・§8AQ 七格・§8AR 六格。
+
+**队列建议**：代码面小刀按「安全＞稳定」首推 **#105**（"报成功而什么都没做"族＝最坏形状）；#130／#123 同为闸账真话面第二梯队。ChatPanel 面（#6／#7）与真实后端（#8）是大件可选项，等用户点。真机格归用户。
+
+**证人**：vitest 全量复跑（host.test.ts 注释改口零行为改动）＋api:doc 零漂移（契约零改动）——代码面零行为改动（注释改口外），cargo／build／ext:check 不涉。
 
