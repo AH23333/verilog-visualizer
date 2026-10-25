@@ -7,6 +7,18 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R244（#153 第二子结案·认元素族名册面清零）：名册 77 格里按上屏文案认元素的族全迁语义锚——产品锚九处＋活闸 40 颗改口＋终扫两桶定性（2026-10-26）
+
+- **两桶定性**（全模式终扫 includes/startsWith/===/regex.test）：**认元素族**（按上屏文案找/判 DOM——迁锚）vs **文案即判据族**（错误消息/预览文本/toast 随行——登记 #172 余额，落地时统一裁决）；数据值（文件名/示例名/用户命名/位宽选项）豁免在档。
+- **产品锚九处**：ContextMenu menuId 参数链→`data-menu-id`（files/modules/hierarchy/canvas）；SandboxSidebar `data-panel-title`/`data-panel`/组头 `data-group-key`（九组英文键）；SandboxExpandModal `expand-title`/`expand-fail` testid＋`data-crumb`/`data-skipped`/`data-full`；FileBindingDialog `data-bound`；sandboxCellMenu 六 id（bind/delete/copy/cut/duplicate/open-inner）；SandboxCanvas `export-svg`/`export-netlist`；SandboxToolbar sim-toggle `data-running`；approvalClient `data-vv-approval-btn`（纯 DOM 审批卡，⛔ React）；CanvasApp/CanvasToolbar/BusWidthDialog ok/cancel 补锚。
+- **gateAnchors**：④ R244 段（FileBinding/BusWidth ok/cancel 钉）＋TID_PIN 补 expand-title/expand-fail 两钉；r42 从 #172 余额改判迁出（crumbs 长度比较在 #172 下必炸）。
+- **死码**：r60 '← 返回分类' 恒空过滤删（R241 改口后该标签已不存在于产品源）。
+- **#172 余额**（本批新登记）：r82:227・r33:242・r84:249・r42:186・r68:183・r71:150・r81:152・r163c:152・r164:213/:277。
+- **读数**：受影响活闸 43 颗单跑全绿（零 RED 零 SUSPECT）；vitest **725/725（48 档）**・cargo **115/115**・`pnpm build` rc=0・`ext:check` rc=0・api:doc 零漂移；`_cellsBaseline.json` 棘轮新记 42 颗（只上调）。
+- #153 状态：第二子**名册面清零**（R241 菜单/对话框＋本刀认元素族）。队列：**#172（应用内即时换语言）** → #153 完收官 #129/#133/#92/#108。
+
+---
+
 ## [未发布 Unreleased] — R242（#174 结案·能力契约覆盖逐枪现读）：工程写下 doc=false 那一刻起，两壳同一发说话（2026-10-25・接盘补账）
 
 > ⚠ 编号更正一笔：这批代码 qoder 原记「R241/#174」，接盘现读号册发现 R241 已被 #153 束1（菜单/对话框稳定锚）占用——本账以 **R242** 结案，代码注释五处（apiSurface/apiGrants/customEditors/mcpBridge）同批改号。撞车自撞口径：接盘动刀前先现读号册（名册 411 同族，这次轮到号自己撞）。

@@ -2236,3 +2236,15 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 
 **当前队列（纯现读）**：#153 第二子（余 36 句逐颗定性：数据值豁免＋真 chrome 续迁；本刀 data-vv-item 尺地基已备好）→ #172（应用内即时换语言）→ #129（审计日档自动裁尾）／#133（三处裁尾帽同族）／#92（CI 名册对账）／#108（favicon）。真机欠项另册归他。
 **读数**：新格 1/1・全量 vitest 见提交注；CHANGELOG R242 条同步翻全收。
+
+## 8CK. R244（#153 第二子·名册活闸认元素族清零）：产品锚九处＋活闸 40 颗改口＋全模式终扫两桶定性（2026-10-26）
+
+- **本刀性质**：#153 第二子收口刀。R241 迁了菜单/对话框 24 处；本刀把名册 77 格里**按上屏文案认元素**的余下族一次迁完，并以全模式终扫（includes/startsWith/===/regex.test）把残项分进两桶：**认元素族**（迁语义锚）与**文案即判据族**（登记 #172 余额）。
+- **产品锚九处**（全部带 R244/#153 注释在档）：①ContextMenu `menuId` 参数链（openMenuAt 第 5 参→menu state→prop→`data-menu-id`，files/modules/hierarchy/canvas 四菜单可点名；行级菜单不点名——r82 用 data-vv-item 即可）②SandboxSidebar `data-panel-title`＋`data-panel={panel}`＋组头 `data-group-key`（gates/io/…/display 九组英文键）③SandboxExpandModal `expand-title`/`expand-fail` testid＋`data-crumb`＋footer `data-skipped`/`data-full` ④SandboxFileBindingDialog `data-bound` 徽标 ⑤sandboxCellMenu 六 id（bind/delete/copy/cut/duplicate/open-inner）⑥SandboxCanvas `export-svg`/`export-netlist`（export-json 既有）⑦SandboxToolbar sim-toggle `data-running` ⑧approvalClient `data-vv-approval-btn="allow|deny"`（审批卡纯 DOM——全窗可见要求，⛔ React 组件）⑨CanvasApp/CanvasToolbar/BusWidthDialog ok/cancel 同族补锚（gateAnchors ④ R244 段钉住）。
+- **活闸迁移**（40 颗：39 闸＋_ui.cjs，要点）：r82 placePart→`button[data-part-name]`＋rowMenu data-vv-item 前缀分支＋7 调用迁 id；r32 组头/触发器/显示组→data-group-key＋expand-title testid；r37/r35/r18 同族（fail/skipped/结构链三锚）；r44 bind id；r68 dump ids；r17 toast 存在性＋[5] 菜单 delete/duplicate id；r163c 审批钮 data-vv-approval-btn；r84 data-bound；r34 topMenu→data-menu-id＋panel-title；r19 heads→data-group-key＋expand-title 三处；r32 sidebarTitle→data-panel；r123 placePartByName→data-part-name；r11 pauseLabel→data-running；r12 导出三件→export-* id（PNG 负判留文本——缩写不受换语言影响）；r118 点击目标→open-inner；r42 **从 #172 余额改判迁出**（crumbs 长度比较在 #172 下必炸——data-crumb/skipped/full/fail 四锚后全结构化）；selfaudit2/qc-audit 同族。
+- **gateAnchors 扩尺**：TID_PIN 补 expand-title/expand-fail 两钉（③-a 本批新引用先补后跑）；④ R244 段（FileBinding/BusWidth ok/cancel 钉）。
+- **死码登记**：r60 `filter(l => l !== '← 返回分类')`——该标签在产品源不存在（返回项＝place-part「放置部件」，R241 已改口），过滤恒空，本刀删。
+- **#172 余额登记**（文案即判据族——错误消息/预览文本/toast 随行，#172 落地时统一裁决）：r82:227・r33:242・r84:249・r42:186・r68:183・r71:150・r81:152・r163c:152・r164:213/:277（＋r30:182-187 前批已登）。
+- **终扫豁免定性**（不迁理由在档）：数据值族（示例名半加器/4 位计数器、文件名、用户命名、位宽选项）；读数族（r60 cat、r95 有符号/补 x 日志）；日志诊断族（r48:173 console 捕获 skip 条件——console 面⛔ t()）；非名册（r47-selfcheck-a）；r31:68 tab 循环标签无文案判据。
+- **读数**：受影响活闸 **43 颗单跑全绿**（r11 16/0・r12 29/0・r42 22/0・r32 14/0・r37 14/0・r19 11/0・r18 11/0・r163c 9/0・r34 9/0…零 RED 零 SUSPECT）；全量 vitest **725/725（48 档，含 gateAnchors 6 尺）**・cargo **115/115**・`pnpm build` rc=0・`ext:check` rc=0・api:doc 零漂移；`_cellsBaseline.json` 棘轮新记 42 颗（只上调）。
+- **队列现读**：#153 第二子**名册面清零**（R241 菜单/对话框＋本刀认元素族；余下＝数据值豁免在档＋#172 余额族归 #172 落地时裁决）→ **#172（应用内即时换语言，文案锚前置已清）** → #153 完收官 #129（审计日档自动裁尾）／#133（三处裁尾帽同族）／#92（CI 名册对账）／#108（favicon）。真机欠项另册归他。
