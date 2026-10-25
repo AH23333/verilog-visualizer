@@ -69,7 +69,7 @@ export function toolIdForRpc(method: string): string | undefined {
  * 读工程层 `.vv/api.json` 并合并（只收窄）；返回被拒原因数组（合法时为空）。
  * 文件不存在＝静默（阶段一常态）。
  *
- * ⚠ **这颗就是那份档的"生效账"刷新点**（R241／#174）：桌面在**每一发决策**头上重折
+ * ⚠ **这颗就是那份档的"生效账"刷新点**（R242／#174）：桌面在**每一发决策**头上重折
  *  （`gates::effective(root)` 出现在 Rpc 支路・`doc_line_closed`・`status`・桥的 `handle_line`／`describe_tool`／`self_check`），
  *  扩展壳此前只在 activate 折一次 ⇒ 工程写下 `surfacesGlobal.doc=false` 之后，桌面下一发画布保存当场拒、
  *  VS Code 照旧让它写盘＝**闸②在两壳不同时刻生效**（与 #116 那半颗 grants 是同一族病，R240 已把 grants 那头收掉）。

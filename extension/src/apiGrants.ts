@@ -50,7 +50,7 @@ function then<T>(t: { then(onOk: (v: T) => void, onErr?: (e: unknown) => void): 
  *  ② 旧那句"请修好后再重启窗口"因此既⛔ 必要（改好即生效）、又是本仓卷首禁项（任何"请重启"算缺陷）。
  * 成本＝一发 `workspace.fs.readFile` 读一颗几百字节的配置，摊在工具执行前⛔ 可见；桌面同一位置读的是
  * 同一颗文件的同一次 `fs::read_to_string`。
- * 在册集取 `loadApiContract()`＝同一发闸链头上刚重折过的那份生效账（R241／#174 起契约也逐枪现读，
+ * 在册集取 `loadApiContract()`＝同一发闸链头上刚重折过的那份生效账（R242／#174 起契约也逐枪现读，
  *   `refreshApiContract` 刷在 `executeTool` 头上——白名单里"这颗名字契约认不认得"问的从此也是现在这一刻的账）。
  */
 export async function freshGrants(context: vscode.ExtensionContext): Promise<VVGrantsFold> {

@@ -15,12 +15,12 @@
 //
 // 开关语义：只在**生效契约** surfacesGlobal.mcp===true 且开了工作区文件夹时听——
 // 关闸＝零监听面（不是"听了再逐枪拒"，门压根不开）。工程 .vv/api.json 只能把它再关掉（AND），
-// 想开＝改内置契约（产品权力）。⚠ 这里分两件事，别再混着说（R241／#174 现读）：
+// 想开＝改内置契约（产品权力）。⚠ 这里分两件事，别再混着说（R242／#174 现读）：
 //   · **门开不开**＝activate 那一拍定（`startMcpBridge` 读当时那份生效账；桌面同法——那根命名管也是启动建的）。
-//   · **每一枪让不让打**＝`executeTool` 头上现读（R240 的 `freshGrants` ＋ R241 的 `refreshApiContract`），
+//   · **每一枪让不让打**＝`executeTool` 头上现读（R240 的 `freshGrants` ＋ R242 的 `refreshApiContract`），
 //     所以工程把 mcp 面裁掉之后**下一枪就拒**（`SURFACE_DENIED`）而⛔ 重启窗口；只是那根管子要到下次开机才⛔ 再建。
 //   ⚠ 旧那句「契约在 activate 一次性落定，与 grants 同口径」两处都漂了：grants 自 R240 起逐枪现读，
-//     契约的判定自 R241 起也逐枪现读（`shared/apiOverlay` 的生效账由 `executeTool`/文档通道每发重折）。
+//     契约的判定自 R242 起也逐枪现读（`shared/apiOverlay` 的生效账由 `executeTool`/文档通道每发重折）。
 //
 // 协议（与 mcp-server.cjs 逐字对齐，⛔ 版本漂移）：
 //   请求  {"id":<any>,"tool":"<id>","args":{…}?}
