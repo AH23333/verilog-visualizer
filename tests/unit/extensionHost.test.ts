@@ -835,6 +835,29 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(probe.gates.granted, '档案已把 ui 收窄成查无此档＝预演也要说 granted:false').toBe(false);
   });
 
+  it('R243（#174 行为格）：工程 `.vv/api.json` 收窄/摘档，**下一枪就按新账判**——两方向都归一发，⛔ 重启也⛔ 重新 activate', async () => {
+    // 代码腿（executeTool 头上＋文档通道写前 refreshApiContract）随 R242 合束在场；本格补的是它自己的行为证人
+    // ——apiGrants 臂⑦同款（那颗管 grants，这颗管契约覆盖；两半凑齐 R240 立的"时机＝安全档"口径）。
+    await boot({ folders: ['D:/c1'], seed: { 'D:/c1/.vv/api.json': JSON.stringify({ surfacesGlobal: { mcp: false } }) } });
+    await needPanel();
+    const first = await rpc(vscode.state.panels[0], 'getConfig', {});
+    expect(first.ok, '只关了 mcp 总线，rpc 面该照打（否则下面收窄那一步量不到变化）：' + JSON.stringify(first)).toBe(true);
+    // 收窄：关掉 rpc 总线——下一发 rpc 必被闸②拒
+    vscode.seedText('D:/c1/.vv/api.json', JSON.stringify({ surfacesGlobal: { rpc: false } }));
+    const second = await rpc(vscode.state.panels[0], 'getConfig', {});
+    expect(String(second.error), '关 rpc 总线后下一枪照打＝生效账停在开档那一拍').toContain('API_SURFACE_DENIED');
+    // 放宽回默认：摘掉收窄（折成 {}＝从默认账重算）——下一发又放行；⛔ 让上一次的收窄留在身上
+    vscode.seedText('D:/c1/.vv/api.json', '{}');
+    const third = await rpc(vscode.state.panels[0], 'getConfig', {});
+    expect(third.ok, '摘掉收窄后下一枪仍被拦＝旧收窄还生效（⛔ 每次从默认账重算的前提破了）：' + JSON.stringify(third)).toBe(true);
+    // 预演读同一刻的账（⛔ "预演说能打、真打被拦"两张脸）：再关 mcp，sys.describeTool 按 surface:'mcp' 的预演要跟真闸同步
+    vscode.seedText('D:/c1/.vv/api.json', JSON.stringify({ surfacesGlobal: { mcp: false } }));
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const probe: any = await executeTool({ extensionUri: vscode.Uri.file(EXT_DIR) } as any,
+      { surface: 'ui', subject: 'ui', interactive: true }, 'sys.describeTool', { tool: 'host.getConfig', surface: 'mcp' });
+    expect(probe.gates.surfaceGlobalOpen, '契约关了 mcp 总线而预演还说这条线开着＝两张脸').toBe(false);
+  });
+
   it('协议⑨闸③臂⑤b（R181）：白名单里的野名字与错拼 subject＝当场点名（⛔ 静默收下＝用户以为给了 agent 而其实一条没给）', async () => {
     await boot({ folders: ['D:/g6'], seed: {
       'D:/g6/.vv/api.grants.json': JSON.stringify({
