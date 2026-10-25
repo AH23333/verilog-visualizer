@@ -7,6 +7,19 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R241（#153 束1·菜单/对话框稳定锚）：活闸从此按锚认元素不按文案——24 处菜单 id + 对话框 ok/cancel 双锚 + gateAnchors 第四把尺（2026-10-25）
+
+- **ContextMenuItem.id 新字段**：菜单项定义带语义 id（place-part/rename/delete/paste/new-file/new-folder/copy/cut/bind/open/export-json/duplicate/refresh/import-file/expand-all/collapse-all/save-gate/export-gate…SandboxCanvas 24 处），ContextMenu 渲染 data-vv-item（按钮+输入行两形）。**#172（应用内即时换语言）的前置**：换语言那一拍文案全翻，按文案的锚整批瞎——这一族从根上断。
+- **ConfirmDialog data-vv-ok / data-vv-cancel**：确认/取消两钮从此与 confirmLabel 文案解耦（r33 旧锚 按 has-text("删除") 点确认钮——按钮字随动作换，锚不该跟）。
+- **PALETTE.key 英文键**（9 组）+ 组内器件 part-place-<type>：分类菜单从此能被稳定点名（r32 旧 has-text("时序") first() 撞侧栏「层次结构」歧义命中，本次抓正）。
+- **gateAnchors ④（新尺）**：活闸引用的每颗 data-vv-item 产品源必须有 id（静态 grep；动态族 part-cat-/part-place- 按前缀验拼接代码在场）；ok/cancel 钉 ConfirmDialog——写个不存在的锚＝运行期静默超时，这一尺静态抓。
+- **判据对齐一笔（⛔ 放宽）**：r32[4b] 旧判「← 返回分类」在场——产品 backItem 早已是「放置部件」，判据落后演进；改为锚位判（首颗 place-part＋组内含触发器），演进痕迹说明白在档。
+- #153 **半收**：本刀菜单/对话框族清零；剩余额度扫描在册（42 句去重清单里余下＝数据值/旧探针档/动态 label 族，逐颗定性后下一批续）。
+- 读数（全改动后）：全量 vitest **724/724（48 档，+④ 尺一格）**・cargo **115/115**・根 `pnpm build` rc=0・六档活验全绿（r31 6/0・r32 14/0・r33 8/0・r34 9/0・r37+零异常・r82 7/0）。
+- ⚠ 本刀自撞三笔记档：表驱动误改 askFs 输入框字段标签「名称」（i18n 孤儿尺抓）／摘误伤连坐两行正确 id（R193 短针撞车再证）／ConfirmDialog 针在崩溃版脚本里没落盘（"已应用"账面不可信第三实锤）。另**编号撞车一笔**：本刀原记 R205，现读发现 R205 已被 #135 实参类型闸（10-24 qoder）占用——全数改号 R241（档内注释/staged 五处同翻）；接盘动刀前先现读号册，⛔ 拿别人批过的号当空位。
+
+---
+
 ## [未发布 Unreleased] — R240（#116 余下半结案）：闸③那份档案从此**两壳每一枪现读**——坏档那句告警⛔ 再叫用户重启（2026-10-25）
 
 > 现读起的病：桌面从 R200 落地那天起就在 dispatch 头上逐枪读 `.vv/api.grants.json`（`protocol.rs::Rpc` 支路・`mcpserver.rs::handle_line` 各调一次 `gates::grants_effective`），
