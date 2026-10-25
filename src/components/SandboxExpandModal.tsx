@@ -274,13 +274,13 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
         boxShadow: 'var(--shadow-lg)', overflow: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           padding: '9px 14px', borderBottom: '1px solid var(--border)' }}>
-          <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text)', fontWeight: 600, display: 'flex',
+          <span data-testid="expand-title" style={{ fontSize: 'var(--fs-sm)', color: 'var(--text)', fontWeight: 600, display: 'flex',
             alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             {t('内部电路：')}
             {stack.map((s, i) => (
               <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 {i > 0 && <span style={{ color: 'var(--text-muted)' }}>›</span>}
-                <button onClick={() => setStack(stack.slice(0, i + 1))}
+                <button data-crumb="" onClick={() => setStack(stack.slice(0, i + 1))}
                   title={t('返回该层')}
                   style={{ background: i === stack.length - 1 ? 'var(--accent)' : 'transparent',
                     color: i === stack.length - 1 ? 'var(--vscode-button-foreground, #fff)' : 'var(--text)',
@@ -318,7 +318,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
             <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
               alignItems: 'center', justifyContent: 'center', gap: 6,
               fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', textAlign: 'center', padding: 20 }}>
-              <span>{failMsg.includes(t('渲染失败')) ? failMsg : t('内部电路渲染失败：{msg}', { msg: failMsg })}</span>
+              <span data-testid="expand-fail">{failMsg.includes(t('渲染失败')) ? failMsg : t('内部电路渲染失败：{msg}', { msg: failMsg })}</span>
               <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
                 {t('电路数据可能已损坏；可尝试重新放置该部件。')}
               </span>
@@ -328,7 +328,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
         <div style={{ padding: '6px 14px', borderTop: '1px solid var(--border)',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
           fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <span data-skipped={skipped} data-skipped-devs={skippedDevs} data-full={skipped === 0 && skippedDevs === 0 ? 'true' : 'false'} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {skipped > 0 ? t('⚠ {count} 条连线无法还原（端口不匹配已跳过） · ', { count: skipped }) : ''}
             {skippedDevs > 0 ? t('⚠ {count} 个器件无法识别已跳过 · ', { count: skippedDevs }) : ''}
             {skipped === 0 && skippedDevs === 0 ? t('完整还原 · ') : ''}

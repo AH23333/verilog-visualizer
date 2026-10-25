@@ -29,14 +29,10 @@ async function waitForServer(t = 20000) {
 const clickActivity = async (page, key) => {
   await page.locator(`button[data-activity="${key}"]`).first().click(); await sleep(600);
 };
-/** 顶层 fixed 菜单的标题（null = 没有打开的菜单） */
-const topMenuTitle = (page) => page.evaluate(() => {
-  const menus = Array.from(document.querySelectorAll('div'))
-    .filter(d => getComputedStyle(d).position === 'fixed' && (d.querySelector('button, input') || d.textContent?.includes('内部电路')));
-  const m = menus[menus.length - 1];
-  if (!m) return null;
-  const t = m.querySelector('div');
-  return t ? t.textContent.trim() : null;
+/** 当前打开的菜单身份（data-menu-id；null = 没有打开的菜单） */
+const topMenuId = (page) => page.evaluate(() => {
+  const m = document.querySelector('[data-menu-id]');
+  return m ? m.getAttribute('data-menu-id') : null;
 });
 const closeMenu = async (page) => { await page.keyboard.press('Escape'); await sleep(250); };
 const subCount = (page) => page.evaluate(
@@ -141,27 +137,23 @@ const subCount = (page) => page.evaluate(
     await clickActivity(page, 'files'); await sleep(600);
     // 3a: 面板标题栏附近（树容器之外）右键 —— 旧代码这里会弹「画布」菜单
     const titleBox = await page.evaluate(() => {
-      const bar = document.querySelector('[data-sandbox-sidebar]');
-      const spans = Array.from(bar.querySelectorAll('span'));
-      const t = spans.find(s => ['文件', '部件', '层次结构'].includes((s.textContent || '').trim()));
+      const t = document.querySelector('[data-sandbox-sidebar] [data-panel-title]');
       const r = t.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.bottom + 14 };
     });
     await page.mouse.click(titleBox.x, titleBox.y, { button: 'right' }); await sleep(450);
-    // R100：文件面板右键菜单与编译模式一模一样 ⇒ 无标题头，首项＝「打开」
+    // R100：文件面板右键菜单与编译模式一模一样 ⇒ 无标题头；首项身份＝data-vv-item（R244/#153）
     const t3a = await page.evaluate(() => {
-      const menus = Array.from(document.querySelectorAll('div'))
-        .filter(d => getComputedStyle(d).position === 'fixed' && d.querySelector('button, input'));
-      const m = menus[menus.length - 1];
+      const m = document.querySelector('[data-menu-id="files"]');
       if (!m) return null;
-      const b = m.querySelector('button');
-      return b ? ('[首按钮] ' + b.textContent.trim()) : null;
+      const b = m.querySelector('button[data-vv-item]');
+      return b ? b.getAttribute('data-vv-item') : null;
     });
     await closeMenu(page);
     // 3b: 部件面板右键 —— R35 新增「部件」菜单
     await clickActivity(page, 'modules'); await sleep(500);
     await page.mouse.click(titleBox.x, titleBox.y, { button: 'right' }); await sleep(450);
-    const t3b = await topMenuTitle(page);
+    const t3b = await topMenuId(page);
     await closeMenu(page);
     // 3c: 层次结构面板右键 —— R35 新增「层次结构」菜单
     await clickActivity(page, 'hierarchy'); await sleep(500);
@@ -174,11 +166,11 @@ const subCount = (page) => page.evaluate(
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     });
     await page.mouse.click(hierBox.x, hierBox.y, { button: 'right' }); await sleep(450);
-    let t3c = await topMenuTitle(page);
+    let t3c = await topMenuId(page);
     if (!t3c) {
       await page.keyboard.press('Escape'); await sleep(350);
       await page.mouse.click(hierBox.x, hierBox.y, { button: 'right' }); await sleep(600);
-      t3c = await topMenuTitle(page);
+      t3c = await topMenuId(page);
     }
     await closeMenu(page);
     // 3d: 画布空白右键 —— 必须仍是画布菜单。⚠ 别写死 (900,500)：R101 起画布区被顶部
@@ -190,11 +182,11 @@ const subCount = (page) => page.evaluate(
       return { x: r.right - 40, y: r.bottom - 40 };
     });
     await page.mouse.click(blank.x, blank.y, { button: 'right' }); await sleep(450);
-    const t3d = await topMenuTitle(page);
+    const t3d = await topMenuId(page);
     await closeMenu(page);
     // R101：文件面板空白处右键菜单改为**照抄编译模式**的顺序（新建文件 / 新建文件夹 /
     // 导入文件… / 粘贴 / 刷新），首按钮不再是「导入文件...」
-    (t3a === '[首按钮] 新建文件' && t3b === '部件' && t3c === '层次结构' && t3d === '画布')
+    (t3a === 'new-file' && t3b === 'modules' && t3c === 'hierarchy' && t3d === 'canvas')
       ? ok('[3] 侧栏三面板右键各有菜单（文件面板＝编译同款无标题头），画布右键弹画布菜单', `文件="${t3a}" 部件="${t3b}" 层次="${t3c}" 画布="${t3d}"`)
       : bad('[3] 右键菜单归属异常', JSON.stringify({ t3a, t3b, t3c, t3d }));
 
@@ -293,7 +285,7 @@ const subCount = (page) => page.evaluate(
       if (!bodyPt) { bad('[8] 画布上没有子模块'); }
       else {
         await page.mouse.click(bodyPt.x, bodyPt.y, { button: 'right' }); await sleep(500);
-        const gateInput = page.locator('input[placeholder="部件名"]').first();
+        const gateInput = page.locator('[data-vv-item="save-part-name"] input').first();
         if (!(await gateInput.count())) { bad('[8] 菜单里没有「保存为部件」输入项'); }
         else {
           await gateInput.fill('FROMSUB');

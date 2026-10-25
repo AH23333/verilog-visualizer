@@ -210,7 +210,7 @@ export default function SandboxFileBindingDialog({
                       ))}
                     </select>
                     {boundPart && (
-                      <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--success)', whiteSpace: 'nowrap' }}>
+                      <span data-bound="" style={{ fontSize: 'var(--fs-sm)', color: 'var(--success)', whiteSpace: 'nowrap' }}>
                         <Check size={12} /> 已绑定
                       </span>
                     )}
@@ -231,6 +231,7 @@ export default function SandboxFileBindingDialog({
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexShrink: 0 }}>
           <button
             onClick={onCancel}
+            data-vv-cancel
             style={{
               padding: '6px 18px',
               border: '1px solid var(--border)',
@@ -246,6 +247,7 @@ export default function SandboxFileBindingDialog({
           </button>
           <button
             onClick={() => onConfirm(bindings)}
+            data-vv-ok
             style={{
               padding: '6px 18px',
               border: 'none',

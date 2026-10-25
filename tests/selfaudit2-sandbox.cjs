@@ -56,11 +56,10 @@ async function openExpand(page, gateName) {
 }
 const innerState = async (page) => page.evaluate(() => {
   const ip = window.__innerPaper; if (!ip) return { ready: false };
-  const spans = Array.from(document.querySelectorAll('span')).map(s => s.textContent || '');
   return {
     ready: true, devs: ip.model.getElements().length, links: ip.model.getLinks().length,
     subs: ip.model.getCells().filter(c => c.get('type') === 'Subcircuit').map(c => c.get('celltype') || ''),
-    fail: spans.some(t => t.includes('渲染失败')),
+    fail: !!document.querySelector('[data-testid="expand-fail"]'),
   };
 });
 const VERILOG = `module top(input p, input q, output r);

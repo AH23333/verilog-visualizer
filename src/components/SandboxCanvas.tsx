@@ -197,7 +197,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   const [gateName, setGateName] = useState('');
   const [gateError, setGateError] = useState<string | null>(null);
   const [deleteGateId, setDeleteGateId] = useState<string | null>(null);
-  const [menu, setMenu] = useState<{ x: number; y: number; title: string; items: ContextMenuItem[] } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; title: string; items: ContextMenuItem[]; menuId?: string } | null>(null);
   // R213·§4#2 收尾补口：toast 从纯文本升成可带一颗按钮（「打开所在目录」只长在导出成功那条上）。
   // sticky＝不走 2.8s 自动消失（用户来得及点）；其余 60+ 处 showToast 调用点零改动（纯文本臂照旧自动消失）。
   const [toast, setToast] = useState<{ text: string; sticky?: boolean; action?: { label: string; run: () => void } } | null>(null);
@@ -1302,8 +1302,8 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     showToast(t('{kind}：{count} 组 × {width} 位 = {total} 位', { kind: busDlg.type === 'BusGroup' ? t('合线器') : t('分线器'), count: n, width: busGroupW, total: n * busGroupW }));
   }, [busDlg, busTotal, busGroupW, reconfigureCell, showToast]);
 
-  const openMenuAt = useCallback((x: number, y: number, title: string, items: ContextMenuItem[]) => {
-    setMenu({ x, y, title, items });
+  const openMenuAt = useCallback((x: number, y: number, title: string, items: ContextMenuItem[], menuId?: string) => {
+    setMenu({ x, y, title, items, menuId });
   }, []);
 
   // 器件右键菜单：菜单项构建整体迁至 lib/sandboxCellMenu.ts（卷三十二 瘦身第二轮，纯搬家
@@ -1460,7 +1460,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         },
       },
       {
-        label: t('插入示例'), hint: '▶', action: () => {
+        label: t('插入示例'), id: 'insert-example', hint: '▶', action: () => {
           setTimeout(() => {
             openMenuAt(x, y, t('插入示例'), SANDBOX_EXAMPLES.map((e) => ({
               label: e.name,
@@ -1493,12 +1493,12 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       { label: '---' },
       // 导出：与编译模式同一组词、同样落在画布右键菜单里（动作仍走左栏那三个
       // 处理函数，不另开一份实现）
-      { label: t('导出 SVG'), action: () => handleExportSvg() },
-      { label: t('导出综合网表 (.v)'), action: () => handleExportNetlist() },
+      { label: t('导出 SVG'), id: 'export-svg', action: () => handleExportSvg() },
+      { label: t('导出综合网表 (.v)'), id: 'export-netlist', action: () => handleExportNetlist() },
       { label: t('导出 JSON'), id: 'export-json', action: () => { if (activeFile) handleExportDjs(activeFile); } },
       { label: '---' },
       { label: t('清除选择'), action: () => setSelectionRef.current([]) },
-    ]);
+    ], 'canvas');
   }, [openMenuAt, pasteClipboard, placeAt, redo, resetView, selectAll, undo, zoomBy, zoomToFit, spawnCell, commit, showToast, ensureSimRunning,
       // gates 不能进依赖（见 gatesRef 注释）：自定义门列表经 gatesRef.current 读取，
       // 既保证菜单最新（ref 每次渲染同步），又不搅动画布重建 effect 的身份依赖。
@@ -3042,7 +3042,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       { label: t('剪切'), id: 'cut', action: () => { setFileClipboard({ ids, cut: true }); showToast(t('已剪切到剪贴板')); } },
       { label: '---' },
       { label: t('导出 JSON'), id: 'export-json', action: () => handleExportDjs(f) },
-      { label: '删除', danger: true, action: () => handleDeleteFiles(ids) },
+      { label: '删除', id: 'delete-file', danger: true, action: () => handleDeleteFiles(ids) },
     ];
     openMenuAt(e.clientX, e.clientY, '', items);
   };
@@ -3104,7 +3104,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       { label: t('粘贴'), id: 'paste', disabled: !fileClipboard, action: () => handlePasteInto('') },
       { label: t('刷新'), id: 'refresh', action: () => { refreshFolders(); syncAfterFsOp(); showToast(t('已刷新文件列表')); } },
     ];
-    openMenuAt(e.clientX, e.clientY, '', items);
+    openMenuAt(e.clientX, e.clientY, '', items, 'files');
   };
 
   // —— R35：部件 / 层次结构面板右键菜单（此前只有文件面板有，其余面板右键
@@ -3122,7 +3122,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
           ? gates.map(g => ({ label: g.name, hint: t('部件'), action: () => placeCustomGate(g) }))
           : [{ label: t('（暂无自定义门）'), disabled: true }]), 0);
       } },
-    ]);
+    ], 'modules');
   };
 
   const handleHierarchyCtx = (e: React.MouseEvent) => {
@@ -3140,7 +3140,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       { label: t('收起全部子电路'), disabled: !subIds.length, action: () => setExpandedSubs(new Set()) },
       { label: '---' },
       { label: t('刷新'), id: 'refresh', action: () => forceUpdate(n => n + 1) },
-    ]);
+    ], 'hierarchy');
   };
 
   /** 侧栏容器右键分发：按当前面板弹各自的菜单（行级菜单会 stopPropagation 优先） */
@@ -3638,7 +3638,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       </div>
 
       {menu && (
-        <ContextMenu x={menu.x} y={menu.y} title={menu.title} items={menu.items} onClose={() => setMenu(null)} />
+        <ContextMenu x={menu.x} y={menu.y} title={menu.title} menuId={menu.menuId} items={menu.items} onClose={() => setMenu(null)} />
       )}
       </div>
     </div>

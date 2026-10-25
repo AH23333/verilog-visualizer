@@ -60,10 +60,9 @@ const placePartByName = async (page, name) => {
     if (b) b.click();
   });
   await sleep(500);
+  // R244（#153 第二子）：认元素迁 data-part-name 锚（旧版按文案/tooltip 前缀找按钮＝文案锚）
   const hit = await page.evaluate((n) => {
-    const btns = Array.from(document.querySelectorAll('button'));
-    const b = btns.find((x) => String(x.textContent || '').trim() === n
-      || /放置部件/.test(x.title || '') && String(x.title).includes(`“${n}”`));
+    const b = document.querySelector(`button[data-part-name="${n}"]`);
     if (b) { b.click(); return true; }
     return false;
   }, name);

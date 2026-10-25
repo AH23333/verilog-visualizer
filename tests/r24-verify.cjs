@@ -98,7 +98,7 @@ const clickBody = async (page, id) => {
     // 那一右键点在面板上而不是画布上 ⇒ 空白菜单根本没弹，locator 等「插入示例」等满 30 s。
     // 改由夹具现场找一块**真空白**的画布点（避开面板/遮罩/器件）。
     const blank = await require('./_ui.cjs').blankCanvasPoint(page);
-    await require('./_ui.cjs').menuClick(page, '插入示例', blank);
+    await require('./_ui.cjs').menuClick(page, 'data-vv-item="insert-example"', blank);
     await require('./_ui.cjs').menuClick(page, '4 位二进制计数器');
     await sleep(1200); // 让时钟采样积累
     const ch2 = Number(await page.locator('[data-waveform-channels]').getAttribute('data-waveform-channels'));

@@ -24,7 +24,10 @@ async function waitForServer(t = 20000) {
   return false;
 }
 const menuClick = async (page, label, exact = true) => {
-  const loc = exact ? page.locator(`button:text-is("${label}")`) : page.locator(`button:has-text("${label}")`);
+  // R244（#153 第二子）：'data-vv-item=' 前缀＝菜单 id 锚（chrome 迁移），exact 不参与
+  const loc = String(label).startsWith('data-vv-item=')
+    ? page.locator(`[${label}]`)
+    : exact ? page.locator(`button:text-is("${label}")`) : page.locator(`button:has-text("${label}")`);
   await loc.first().click(); await sleep(400);
 };
 // 与 SandboxCanvas.SEVEN_SEG_TABLE 一致：0-9 段码 + 10-15 全灭（00000000）
@@ -46,7 +49,7 @@ const TABLE = ['01111110','00110000','01101101','01111001','00110011','01011011'
 
     // [1] 插入数字钟示例
     await page.mouse.click(1150, 760, { button: 'right' }); await sleep(500);
-    await menuClick(page, '插入示例', false);
+    await menuClick(page, 'data-vv-item="insert-example"', false);
     await menuClick(page, '数字钟（计数器 + 译码 + 数码管）', false);
     await sleep(1000);
     const comp = await page.evaluate(() => {
@@ -132,7 +135,7 @@ const TABLE = ['01111110','00110000','01101101','01111001','00110011','01011011'
     await page.mouse.move(pt.x - 60, pt.y - 40); await page.mouse.move(pt.x, pt.y, { steps: 8 }); await sleep(200);
     // 打开弹窗 → 点「清零」→ 关闭
     await page.mouse.click(pt.x, pt.y, { button: 'right' }); await sleep(500);
-    await menuClick(page, '查看 / 编辑内存', false);
+    await menuClick(page, 'data-vv-item="mem-edit"', false);
     await sleep(700);
     await page.locator('[data-mem-fill="0"]').click(); await sleep(600);
     await page.locator('[data-memory-view] [data-testid="memory-close"]').click(); await sleep(600);

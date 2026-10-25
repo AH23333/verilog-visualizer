@@ -146,7 +146,7 @@ const clickActivity = async (page, label) => {
     await require('./_ui.cjs').clickGate(page, 'BusUngroup'); await sleep(600);
     // 放下后会弹「位宽方案」对话框 —— 取消即保持默认 4 组×1 位
     if (await page.locator('[data-bus-width-dialog]').count()) {
-      await page.locator('[data-bus-width-dialog] button:text-is("取消")').click(); await sleep(400);
+      await page.locator('[data-bus-width-dialog] [data-vv-cancel]').click(); await sleep(400);
     }
     const before = await page.evaluate(() => {
       const p = window.__sandboxPaper;
@@ -203,8 +203,8 @@ const clickActivity = async (page, label) => {
     const menuLabels = await page.evaluate(() => Array.from(document.querySelectorAll('button'))
       .map(b => (b.textContent || '').trim()).filter(t => t && t.length < 12));
     console.log('    右键菜单项:', JSON.stringify(menuLabels.slice(-14)));
-    // 备注：带输入框的菜单项渲染成 <div>（不是 button），直接按 placeholder 定位输入框
-    const input = page.locator('input[placeholder="4 或 2,2,4"]').first();
+    // 备注：带输入框的菜单项渲染成 <div>（data-vv-item 在行 div 上），按项 id 定位输入框（R244/#153）
+    const input = page.locator('[data-vv-item="group-config"] input').first();
     const hasInput = await input.count();
     console.log('    分组配置输入框:', hasInput);
     if (hasInput) { await input.fill('8'); await input.press('Enter'); await sleep(900); }

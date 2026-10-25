@@ -176,7 +176,7 @@ const portPoint = (page, type, port, which) => page.evaluate(({ type, port, whic
     if (dlg) {
       await page.locator('[data-bus-width-dialog] button:text-is("8 位")').first().click(); await sleep(250);
       await page.locator('[data-bus-width-dialog] button:has-text("1 位 ×")').first().click(); await sleep(250);
-      await page.locator('[data-bus-width-dialog] button:text-is("应用")').click(); await sleep(800);
+      await page.locator('[data-bus-width-dialog] [data-vv-ok]').click(); await sleep(800);
     }
     const split = await page.evaluate(() => {
       const p = window.__sandboxPaper;

@@ -50,6 +50,8 @@ const TID_PIN: Array<{ tid: string; files: string[]; needle?: string }> = [
   { tid: 'export-netlist', files: ['src/components/SandboxToolbar.tsx'] },
   { tid: 'export-djs', files: ['src/components/SandboxToolbar.tsx'] },
   { tid: 'expr-gen', files: ['src/components/SandboxToolbar.tsx'] },
+  { tid: 'gate-name-input', files: ['src/components/SandboxToolbar.tsx'] },
+  { tid: 'copy-sandbox', files: ['src/canvas/CanvasToolbar.tsx'] },
   { tid: 'wave-toggle', files: ['src/components/SandboxToolbar.tsx', 'src/canvas/CanvasToolbar.tsx'] },
   { tid: 'wave-close', files: ['src/components/WaveformPanel.tsx'] },
   { tid: 'memory-close', files: ['src/components/MemoryViewModal.tsx'] },
@@ -58,6 +60,9 @@ const TID_PIN: Array<{ tid: string; files: string[]; needle?: string }> = [
   { tid: 'group-toggle', files: ['src/components/SandboxSidebar.tsx'] },
   { tid: 'part-delete', files: ['src/components/SandboxSidebar.tsx'] },
   { tid: 'expand-close', files: ['src/components/SandboxExpandModal.tsx'] },
+  // R244（#153 第二子）：本批新引用的展开弹窗 testid（r18/r19/r35/r37/r42）
+  { tid: 'expand-title', files: ['src/components/SandboxExpandModal.tsx'] },
+  { tid: 'expand-fail', files: ['src/components/SandboxExpandModal.tsx'] },
   { tid: 'io-panel-toggle', files: ['src/canvas/CanvasToolbar.tsx'] },
   { tid: 'sim-pause-toggle', files: ['src/canvas/CanvasToolbar.tsx'] },
   { tid: 'source-recompile', files: ['src/canvas/CanvasToolbar.tsx'] },
@@ -137,24 +142,30 @@ describe('R204 台账锚闸：活闸选择器纪律（#153）', () => {
     expect(dead, `钉表里没人引用的死条目: ${dead.join(', ')}`).toEqual([]);
   });
 
-  it('④ 菜单/对话框稳定锚（R241/#153）：活闸 data-vv-item 值必须钉在产品源；ok/cancel 二锚必须在 ConfirmDialog', () => {
+  it('④ 菜单/对话框稳定锚（R241/#153）：活闸 data-vv-item 值必须钉在产品源；ok/cancel 二锚必须在三只对话框', () => {
     // 正向：闸里每颗 data-vv-item="<x>"，产品菜单定义处真有 id: '<x>'（ContextMenuItem.id → data-vv-item 渲染链
     //   由 ContextMenu.tsx 钉住）——写个不存在的锚＝运行期静默超时，这里静态抓。
-    const prod = ['src/components/SandboxCanvas.tsx', 'src/canvas/CanvasApp.tsx']
+    const prod = ['src/components/SandboxCanvas.tsx', 'src/canvas/CanvasApp.tsx', 'src/lib/sandboxCellMenu.ts']
       .map((f) => read(f)).join('\n');
     const dialog = read('src/components/ConfirmDialog.tsx');
     expect(dialog, 'ConfirmDialog ⛔ data-vv-ok 锚（R241 对话框稳定锚失守）').toContain('data-vv-ok');
     expect(dialog, 'ConfirmDialog ⛔ data-vv-cancel 锚').toContain('data-vv-cancel');
-    // 动态拼接族（part-cat-<g.key> / part-place-<it.type>）：静态 grep 抓不到字面 id，
+    // R244（#153 第二子）：FileBinding / BusWidth 的确定·取消同族补锚——改按钮文案不再炸 r84/r30/r31。
+    const fileBinding = read('src/components/SandboxFileBindingDialog.tsx');
+    expect(fileBinding, 'SandboxFileBindingDialog ⛔ data-vv-ok/data-vv-cancel（R244）').toMatch(/data-vv-ok[\s\S]*data-vv-cancel|data-vv-cancel[\s\S]*data-vv-ok/);
+    const busWidth = read('src/components/BusWidthDialog.tsx');
+    expect(busWidth, 'BusWidthDialog ⛔ data-vv-ok/data-vv-cancel（R244）').toMatch(/data-vv-ok[\s\S]*data-vv-cancel|data-vv-cancel[\s\S]*data-vv-ok/);
+    // 动态拼接族（part-cat-<g.key> / part-place-<it.type> / signed-<k>）：静态 grep 抓不到字面 id，
     // 按前缀豁免并验拼接代码本身在场（产品源里那条 concat 没了＝这一族全瞎，红）。
     const DYN_PREFIX: Array<[string, string]> = [
       ['part-cat-', "id: 'part-cat-' + g.key"],
       ['part-place-', "id: 'part-place-' + it.type"],
+      ['signed-', "id: 'signed-' + k"],
     ];
     const missing: string[] = [];
     for (const f of LIVE_FILES) {
       const s = stripComments(read(f));
-      for (const m of s.matchAll(/data-vv-item="([a-zA-Z-]+)"/g)) {
+      for (const m of s.matchAll(/data-vv-item="([a-zA-Z0-9-]+)"/g)) {
         const dyn = DYN_PREFIX.find(([p]) => m[1].startsWith(p));
         if (dyn) {
           if (!prod.includes(dyn[1])) missing.push(`${f.split('/').pop()} → 动态族 \${m[1]} 的拼接代码失蹤`);

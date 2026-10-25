@@ -49,7 +49,7 @@ const dlgState = (page) => page.evaluate(() => {
       count: cm ? Number(cm[1]) : 0,
       val: opt ? String(opt.value) : null,
       optLabel: opt ? opt.textContent.trim() : '',
-      bound: (el.textContent || '').includes('已绑定'),
+      bound: !!el.querySelector('[data-bound]'),
     };
   });
   return {
@@ -68,7 +68,7 @@ async function openFileBinding(page) {
 }
 /** 关闭弹窗：统一走「取消」按钮（遮罩 inset:0，不先关掉会挡住后面一切点击） */
 async function closeFileBinding(page) {
-  const b = page.locator('[data-file-binding-dialog] button:has-text("取消")');
+  const b = page.locator('[data-file-binding-dialog] [data-vv-cancel]');
   if (await b.count()) { await b.first().click(); await sleep(600); }
 }
 /** 文件树右键行 → 点菜单项；行找不到返回 null（前置没成要说话，不许 FATAL） */
@@ -76,7 +76,12 @@ async function fileMenu(page, sel, label) {
   const el = page.locator(sel).first();
   if (!(await el.count())) return null;
   await el.click({ button: 'right' }); await sleep(450);
+  // R244（#153 第二子）：'data-vv-item=' 前缀＝菜单 id 锚（chrome 项）；裸文本＝textContent 全等（数据值豁免）
   const done = await page.evaluate((t) => {
+    if (String(t).startsWith('data-vv-item=')) {
+      const b = document.querySelector(`[data-context-menu] [${t}]`);
+      if (!b || b.disabled) return false; b.click(); return true;
+    }
     const b = Array.from(document.querySelectorAll('[data-context-menu] button')).find((x) => String(x.textContent || '').trim() === t);
     if (!b || b.disabled) return false; b.click(); return true;
   }, label);
@@ -85,13 +90,13 @@ async function fileMenu(page, sel, label) {
 }
 async function partFromCanvas(page, name) {
   await page.locator('[data-testid="save-as-gate"]').first().click(); await sleep(400);
-  await page.locator('input[placeholder="自定义门名称"]').fill(name); await sleep(200);
+  await page.locator('input[data-testid="gate-name-input"]').fill(name); await sleep(200);
   await page.locator('[data-testid="confirm-save-gate"]').click(); await sleep(1000);
 }
 async function placePart(page, name) {
+  // R244（#153）：部件行锚迁 data-part-name（旧版按 title 前缀「放置部件」匹配＝文案锚）
   const hit = await page.evaluate((n) => {
-    const b = Array.from(document.querySelectorAll('button'))
-      .find((x) => String(x.title || '').startsWith('放置部件') && String(x.textContent || '').trim() === n);
+    const b = document.querySelector(`[data-part-name="${n}"]`);
     if (!b) return false; b.click(); return true;
   }, name);
   await sleep(900);
@@ -164,7 +169,7 @@ async function mainInfo(page, pa) {
     await closeFileBinding(page);
 
     await page.locator('button[data-activity="files"]').first().click(); await sleep(700);
-    const ctx = await fileMenu(page, `[data-sbfile$="${path.posix.basename(mi.name)}"]`, '绑定...');
+    const ctx = await fileMenu(page, `[data-sbfile$="${path.posix.basename(mi.name)}"]`, 'data-vv-item="bind"');
     const st1b = await dlgState(page);
     if (ctx === null) {
       skip('[1] 文件右键「绑定...」开的也是同一颗弹窗', '文件行没找到（前置未成，结论不作数）');
@@ -214,7 +219,7 @@ async function mainInfo(page, pa) {
 
     // 删掉 A 的部件文件 ⇒ 重开：那行必须说实话"没得选了"（哪怕 store 里还留着一条指向它的旧绑定）
     await page.locator('button[data-activity="files"]').first().click(); await sleep(700);
-    const del = await fileMenu(page, `[data-sbfile$="${PA}.djs"]`, '删除');
+    const del = await fileMenu(page, `[data-sbfile$="${PA}.djs"]`, 'data-vv-item="delete-file"');
     const open4b = await openFileBinding(page);
     const st4b = open4b ? await dlgState(page) : null;
     const rowA4b = (st4b?.rows || []).find((r) => r.name === PA);
@@ -233,7 +238,7 @@ async function mainInfo(page, pa) {
         bound3 = true;
       } catch (e) { console.log('    !! selectOption 没成：', String(e).slice(0, 120)); }
       await sleep(500);
-      const confirmBtn = page.locator('[data-file-binding-dialog] button:has-text("确定")');
+      const confirmBtn = page.locator('[data-file-binding-dialog] [data-vv-ok]');
       if (await confirmBtn.count()) { await confirmBtn.first().click(); await sleep(900); }
     }
     const toast3 = await UI.toastText(page);

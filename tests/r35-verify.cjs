@@ -94,8 +94,11 @@ async function openExpand(page, gateName) {
       const ip = window.__innerPaper;
       if (!ip) return { ready: false };
       const links = ip.model.getLinks();
-      const footer = Array.from(document.querySelectorAll('span')).map(s => s.textContent || '').find(t => t.includes('连线无法还原')) || null;
-      const fail = Array.from(document.querySelectorAll('span')).map(s => s.textContent || '').find(t => t.includes('渲染失败')) || null;
+      const statusEl = document.querySelector('[data-skipped]');
+      const footer = statusEl ? (statusEl.textContent || '').trim() : null;
+      const skipped = statusEl ? Number(statusEl.getAttribute('data-skipped') || 0) : 0;
+      const failEl = document.querySelector('[data-testid="expand-fail"]');
+      const fail = failEl ? (failEl.textContent || '').trim() : null;
       const cb = document.querySelector('[data-inner-host]')?.closest('div')?.parentElement?.parentElement
         ?.querySelector('input[type="checkbox"]');
       return {
@@ -103,7 +106,7 @@ async function openExpand(page, gateName) {
         devs: ip.model.getElements().length,
         links: links.length,
         verts: links.filter(l => (l.get('vertices') || []).length).length,
-        footer, fail, stages: window.__expandStages,
+        footer, skipped, fail, stages: window.__expandStages,
       };
     });
     if (st.ready && (st.verts > 0 || st.fail || i > 5)) return st;
@@ -141,7 +144,7 @@ async function openExpand(page, gateName) {
     // ===== [1] 坏线门展开不白屏 =====
     // R36：坏线不再以「僵尸线」形态留在图里（此前 links=2 含 1 条坏线）
     const d1 = await openExpand(page, 'BADWIRE');
-    (d1 && d1.ready && d1.devs === 3 && d1.links === 1 && d1.footer)
+    (d1 && d1.ready && d1.devs === 3 && d1.links === 1 && d1.skipped > 0)
       ? ok('[1] 坏线门降级渲染（3 器件 + 1 有效线 + 底栏提示）', `devs=${d1.devs} links=${d1.links} 提示="${(d1.footer || '').slice(0, 30)}"`)
       : bad('[1] 坏线门展开异常', JSON.stringify(d1));
     // ===== [2] Escape 关闭 + 重开 =====
@@ -160,9 +163,8 @@ async function openExpand(page, gateName) {
       : bad('[3] 手绘门 elk 未落位', JSON.stringify(d3));
     // checkbox 状态：手绘门应默认勾选
     const cbChecked = await page.evaluate(() => {
-      const labels = Array.from(document.querySelectorAll('label'));
-      const l = labels.find(x => (x.textContent || '').includes('自动整理'));
-      return l ? l.querySelector('input')?.checked : null;
+      const cb = document.querySelector('[data-inner-host]')?.closest('div')?.parentElement?.parentElement?.querySelector('input[type="checkbox"]');
+      return cb ? cb.checked : null;
     });
     (cbChecked === true) ? ok('[3b] 手绘门默认勾选「自动整理」') : bad('[3b] 默认勾选异常', String(cbChecked));
     await page.keyboard.press('Escape'); await sleep(400);
@@ -171,9 +173,8 @@ async function openExpand(page, gateName) {
     // BADWIRE 有位置 —— 重开确认 checkbox 未勾选
     await openExpand(page, 'BADWIRE');
     const cb2 = await page.evaluate(() => {
-      const labels = Array.from(document.querySelectorAll('label'));
-      const l = labels.find(x => (x.textContent || '').includes('自动整理'));
-      return l ? l.querySelector('input')?.checked : null;
+      const cb = document.querySelector('[data-inner-host]')?.closest('div')?.parentElement?.parentElement?.querySelector('input[type="checkbox"]');
+      return cb ? cb.checked : null;
     });
     (cb2 === false) ? ok('[4] 带位置门默认不自动整理（零 elk 开销）') : bad('[4] 默认值异常', String(cb2));
     await page.keyboard.press('Escape'); await sleep(300);
@@ -189,7 +190,7 @@ async function openExpand(page, gateName) {
     // ===== [7] 嵌套坏线门展开（R36：降级渲染，不「渲染失败」）=====
     await page.locator('[data-sandbox-sidebar] button:has-text("NESTBAD")').first().click(); await sleep(1000);
     const d7 = await openExpand(page, 'NESTBAD');
-    (d7 && d7.ready && !d7.fail && d7.footer)
+    (d7 && d7.ready && !d7.fail && d7.skipped > 0)
       ? ok('[7] 嵌套坏线门降级渲染 + 跳过提示', `devs=${d7.devs} links=${d7.links} 提示="${(d7.footer || '').slice(0, 26)}"`)
       : bad('[7] 嵌套坏线门未降级', JSON.stringify(d7));
     await page.keyboard.press('Escape'); await sleep(300);

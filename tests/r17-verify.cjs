@@ -200,14 +200,19 @@ async function boot(page) {
     await page.mouse.down({ button: 'right' });
     await page.mouse.up({ button: 'right' });
     await sleep(500);
-    const menuText = await page.evaluate(() => {
-      const m = [...document.querySelectorAll('div')].find(d => (d.className || '').includes('min-w-[280px]'));
-      return m ? m.textContent : null;
+    // R244（#153 第二子）：判据迁菜单 id 锚（delete/duplicate）；旧版按「删除/创建副本」文案判＝文案锚
+    const menuIds = await page.evaluate(() => {
+      const m = document.querySelector('[data-context-menu]');
+      return m ? {
+        del: m.querySelectorAll('button[data-vv-item="delete"]').length,
+        dup: m.querySelectorAll('button[data-vv-item="duplicate"]').length,
+        ids: Array.from(m.querySelectorAll('button[data-vv-item]')).map((b) => b.getAttribute('data-vv-item')),
+      } : null;
     });
-    console.log('    menu =', JSON.stringify(menuText));
-    menuText && /删除/.test(menuText) && /创建副本/.test(menuText)
-      ? ok('[5] 部件右键菜单弹出', String(menuText).slice(0, 40))
-      : bad('[5] 部件右键菜单弹出', String(menuText));
+    console.log('    menu ids =', JSON.stringify(menuIds && menuIds.ids));
+    (menuIds && menuIds.del >= 1 && menuIds.dup >= 1)
+      ? ok('[5] 部件右键菜单弹出', String((menuIds && menuIds.ids || []).join(',').slice(0, 40)))
+      : bad('[5] 部件右键菜单弹出', JSON.stringify(menuIds));
     await page.keyboard.press('Escape'); await sleep(300);
 
     // ---------- [6] 非法连接被拒绝 ----------
@@ -255,7 +260,7 @@ async function boot(page) {
     await dragWire(coords.btnIds[1], 'out', coords.lampId, 'in');
     const l2 = await page.evaluate(() => window.__sandboxPaper.model.getLinks().length);
     const toastText = await page.evaluate(() => {
-      const t = [...document.querySelectorAll('div')].find(d => /^连接被拒绝/.test(d.textContent || '') && d.style.position === 'absolute');
+      const t = document.querySelector('[data-sandbox-toast]');
       return t ? t.textContent : null;
     });
     console.log('    第一条线后 links =', l1, ' 第二条线后 links =', l2, ' toast =', JSON.stringify(toastText));

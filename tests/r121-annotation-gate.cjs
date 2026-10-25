@@ -267,7 +267,7 @@ const TXT3 = '变换后仍可编辑';
           const b = p.findViewByModel(p.model.getCell(a.id)).el.getBoundingClientRect();
           return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
         }, { id: s5.id });
-        await UI.menuClick(page, '水平镜像', rct);
+        await UI.menuClick(page, 'data-vv-item="flip-h"', rct);
         await sleep(600);
         s7 = await page.evaluate(NOTE, { id: s5.id });
         (rotOk && s7 && s7.mirror && s7.mirror.h === true && !s7.mirror.v)
@@ -349,15 +349,15 @@ const TXT3 = '变换后仍可编辑';
           await sleep(600);
           await page.locator('[data-testid="save-as-gate"]').click();
           await sleep(400);
-          await page.fill('input[placeholder="自定义门名称"]', 'annotPart');
+          await page.fill('input[data-testid="gate-name-input"]', 'annotPart');
           await sleep(200);
           await page.locator('[data-testid="confirm-save-gate"]').click();
           await sleep(800);
           await UI.newSandboxFile(page);
           await waitPaper(page);
+          // R244（#153）：部件行锚迁 data-part-name（旧版按 title 前缀「放置部件」匹配＝文案锚）
           const placed = await page.evaluate(() => {
-            const b = [...document.querySelectorAll('button')]
-              .find((x) => String(x.title || '').startsWith('放置部件') && String(x.textContent || '').trim() === 'annotPart');
+            const b = document.querySelector('[data-part-name="annotPart"]');
             if (!b) return false;
             b.click();
             return true;

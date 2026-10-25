@@ -159,7 +159,7 @@ const freePort = (p) => {
     let rebindItem = await page.evaluate(() => {
       const m = document.querySelector('[data-context-menu]');
       if (!m) return { menu: false };
-      const b = Array.from(m.querySelectorAll('button')).find((x) => (x.textContent || '').includes('绑定...'));
+      const b = m.querySelector('[data-vv-item="bind"]');
       if (!b) return { menu: true, items: Array.from(m.querySelectorAll('button')).map((x) => (x.textContent || '').trim()).slice(0, 12) };
       b.click(); return { menu: true, clicked: true };
     });

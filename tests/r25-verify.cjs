@@ -21,7 +21,10 @@ async function waitForServer(t = 20000) {
   return false;
 }
 const menuClick = async (page, label, exact = true) => {
-  const loc = exact ? page.locator(`button:text-is("${label}")`) : page.locator(`button:has-text("${label}")`);
+  // R244（#153 第二子）：'data-vv-item=' 前缀＝菜单 id 锚（chrome 迁移），exact 不参与
+  const loc = String(label).startsWith('data-vv-item=')
+    ? page.locator(`[${label}]`)
+    : exact ? page.locator(`button:text-is("${label}")`) : page.locator(`button:has-text("${label}")`);
   await loc.first().click(); await sleep(400);
 };
 const bodyCenter = (page, id) => page.evaluate((id) => {
@@ -76,7 +79,7 @@ const clickBody = async (page, id) => {
     const memId = await page.evaluate(() => window.__sandboxPaper.model.getCells().find(c => c.get('type') === 'Memory')?.id);
     const pt = await bodyCenter(page, memId);
     await page.mouse.click(pt.x, pt.y, { button: 'right' }); await sleep(500);
-    await menuClick(page, '查看 / 编辑内存', false);
+    await menuClick(page, 'data-vv-item="mem-edit"', false);
     await sleep(600);
     const rows = await page.locator('[data-memory-view] [data-mem-row]').count();
     rows === 8 ? ok('[1] 内存编辑器打开，8 字（3 位地址 / 8 位数据）', `rows=${rows}`) : bad('[1] 弹窗/行数异常', String(rows));
@@ -134,7 +137,7 @@ const clickBody = async (page, id) => {
     const memId2 = await page.evaluate(() => window.__sandboxPaper.model.getCells().find(c => c.get('type') === 'Memory')?.id);
     const pt2 = await bodyCenter(page, memId2);
     await page.mouse.click(pt2.x, pt2.y, { button: 'right' }); await sleep(500);
-    await menuClick(page, '查看 / 编辑内存', false);
+    await menuClick(page, 'data-vv-item="mem-edit"', false);
     await sleep(700);
     const restoreLog = await page.evaluate(() => window.__restoreLog || []);
     console.log('    restore 日志:', JSON.stringify(restoreLog).slice(0, 500));

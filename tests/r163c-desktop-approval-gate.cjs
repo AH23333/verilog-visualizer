@@ -49,14 +49,14 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
 
     const push = (ev) => page.evaluate((e) => window.__vvHost.pushApproval(e), ev);
     const cardCount = () => page.evaluate(() => document.querySelectorAll('[data-vv-approval]').length);
-    const clickBtn = (id, label) => page.evaluate(({ id, label }) => {
+    const clickBtn = (id, btn) => page.evaluate(({ id, btn }) => {
       const host = document.querySelector('[data-vv-approval="' + id + '"]');
       if (!host) return false;
-      const b = [...host.querySelectorAll('button')].find((x) => x.textContent === label);
+      const b = host.querySelector('[data-vv-approval-btn="' + btn + '"]');
       if (!b) return false;
       b.click();
       return true;
-    }, { id, label });
+    }, { id, btn });
     const approvals = () => page.evaluate(() => window.__vvHost.hist.approvals.slice());
 
     // ── [1] 事件⇒卡上屏，文案由**事实**折出：动哪颗、多大一段、这次会不会盖档 ──
@@ -71,7 +71,7 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     else bad('[1] 卡缺席或文案缺料', JSON.stringify(t1));
 
     // ── [2] 点「允许」＝收卡＋回执 approved:true（只此一发）──
-    if (await clickBtn('aaaa0001', '允许')) {
+    if (await clickBtn('aaaa0001', 'allow')) {
       await sleep(300);
       const gone = await cardCount();
       const ap = await approvals();
@@ -84,7 +84,7 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     // 那颗按契约⛔ 点头＝推一张屏幕上永远不会自己出现的卡，R224／#162 现读）
     await push({ approvalId: 'bbbb0002', tool: 'host.importLegacyData', facts: { kind: 'importLegacy', count: 2, bytes: 12, names: ['甲.v', '乙.v'] } });
     await sleep(250);
-    if (await clickBtn('bbbb0002', '拒绝')) {
+    if (await clickBtn('bbbb0002', 'deny')) {
       await sleep(300);
       const ap = await approvals();
       const last = ap[ap.length - 1];
@@ -106,7 +106,7 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     await sleep(250);
     const two = () => page.evaluate(() => ['dddd0005', 'eeee0006'].filter((i) => !!document.querySelector('[data-vv-approval="' + i + '"]')).length);
     const c5 = await two();
-    if (await clickBtn('dddd0005', '允许')) {
+    if (await clickBtn('dddd0005', 'allow')) {
       await sleep(300);
       const left = await two();
       const ap5 = await approvals();
@@ -114,7 +114,7 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
       if (c5 === 2 && left === 1 && ids5.includes('dddd0005') && !ids5.includes('eeee0006')) ok('[5] 堆叠各按各钮，点一张⛔ 顺手结算对家');
       else bad('[5] 堆叠结算串台', 'c5=' + c5 + ' left=' + left + ' ids=' + JSON.stringify(ids5));
     } else bad('[5] 第一张的钮没了', '');
-    await clickBtn('eeee0006', '拒绝');
+    await clickBtn('eeee0006', 'deny');
 
     // ── [6] 迟到点击（宿主 NOT_FOUND）＝卡照收⛔ 炸 ──
     // approvalMiss 在 seed 期定死（initScript 已跑）——这里用另一颗没推过的 id 直点⛔ 存在，
@@ -127,7 +127,7 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
           window.__vvHost.pushApproval({ approvalId: 'ffff0007', tool: 'fs.writeTextFile', facts: { kind: 'writeTextFile', target: 'late.v', bytes: 4, overwrite: false } });
           await new Promise((x) => setTimeout(x, 200));
           const h = document.querySelector('[data-vv-approval="ffff0007"]');
-          const b = h && [...h.querySelectorAll('button')].find((y) => y.textContent === '允许');
+          const b = h && h.querySelector('[data-vv-approval-btn="allow"]');
           if (b) b.click();
           await new Promise((x) => setTimeout(x, 250));
           return { gone: !document.querySelector('[data-vv-approval="ffff0007"]'), err: (window.__vvErr || []).slice() };
@@ -162,7 +162,7 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     });
     if (impText && impText.includes('3 颗') && impText.includes('top.v') && impText.includes('旧部件.v') && impText.includes('没给名字')) ok('[8] 搬旧档那张卡点名到颗数与列名（⛔ 再"没交代细节"）');
     else bad('[8] 那颗卡还是看不见目标', JSON.stringify(impText));
-    await clickBtn('hh222001', '拒绝');
+    await clickBtn('hh222001', 'deny');
     await sleep(150);
 
     // ── [9] 全程干净 ──

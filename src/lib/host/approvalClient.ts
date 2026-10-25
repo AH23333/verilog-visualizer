@@ -51,6 +51,8 @@ function card(ev: ApprovalEvent): void {
   row.style.cssText = "display:flex;gap:10px;justify-content:flex-end";
   const mk = (label: string, ok: boolean, primary: boolean) => {
     const b = document.createElement('button');
+    // R244/#153：钮的身份锚——活闸按 allow/deny 认钮，⛔ 按钮面文案
+    b.setAttribute('data-vv-approval-btn', ok ? 'allow' : 'deny');
     b.textContent = label;
     b.style.cssText = "cursor:pointer;padding:5px 16px;border-radius:8px;font-weight:600;"
       + (primary ? 'border:none;background:' + (ok ? '#2f9e6e' : '#c0392b') + ';color:#fff'

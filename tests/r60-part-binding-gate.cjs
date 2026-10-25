@@ -26,9 +26,12 @@ const skip = (n, d) => { unverified++; console.log(`  UNVERIFIED  ${n}（${d}）
 const menuLabels = (page) => page.evaluate(() =>
   Array.from(document.querySelectorAll('[data-context-menu] button')).map((b) => String(b.textContent || '').trim()));
 const clickItem = (page, label) => page.evaluate((t) => {
-  const b = Array.from(document.querySelectorAll('[data-context-menu] button'))
-    .find((x) => String(x.textContent || '').trim() === t);
-  if (!b) return false; b.click(); return true;
+  // R244（#153 第二子）：'data-vv-item=' 前缀＝菜单 id 锚（chrome 迁移）；裸文本＝textContent 精确匹配（数据值豁免）
+  const el = String(t).startsWith('data-vv-item=')
+    ? document.querySelector(`[data-context-menu] [${t}]`)
+    : Array.from(document.querySelectorAll('[data-context-menu] button'))
+        .find((x) => String(x.textContent || '').trim() === t);
+  if (!el) return false; el.click(); return true;
 }, label);
 /** 画布现场四颗读数（R200／#149）：⛔ 把"整页换了新文档"与"画布被产品弄没了"混成同一句报错。
  *  `url` 变了＝换文档（vite 重新预构建会整页 reload，本档起手就为它让过一波）；
@@ -46,20 +49,23 @@ const awaitPaper = async (page, ms) => {
   catch { return false; }
 };
 const cells = async (page) => (await awaitPaper(page)) ? (await paperState(page)).cells : null;
+// R244（#153 第二子）：部件行数改数 data-part-name（产品侧锚；旧版按 title 前缀「放置部件」匹配＝文案锚，#172 会炸）
 const partRows = (page, name) => page.evaluate((n) =>
-  Array.from(document.querySelectorAll('button'))
-    .filter((b) => String(b.title || '').startsWith('放置部件') && String(b.textContent || '').trim() === n).length, name);
+  document.querySelectorAll(`[data-part-name="${n}"]`).length, name);
 
 /** 画布右键 → 放置部件 → 自定义门▶，把子菜单标签读回来（不在→返回 null，调用方按三态处理） */
 async function customCatItems(page, at) {
   await page.mouse.click(at.x, at.y, { button: 'right' }); await sleep(450);
-  if (!await clickItem(page, '放置部件▶')) { await page.keyboard.press('Escape'); return null; }
+  if (!await clickItem(page, 'data-vv-item="place-part"')) { await page.keyboard.press('Escape'); return null; }
   await sleep(400);
   const lvl1 = await menuLabels(page);
+  // R244（#153）：在场判据迁 id 锚（'自定义门' 文案 #172 换语言后会假阴性）；lvl1/cat 留作读数
+  const hasCustom = await page.evaluate(() => !!document.querySelector('[data-context-menu] [data-vv-item="part-cat-gates-custom"]'));
   const cat = lvl1.find((l) => l.includes('自定义门'));
-  if (!cat) { await page.keyboard.press('Escape'); return { none: true, lvl1 }; }
-  await clickItem(page, cat); await sleep(400);
-  const items = (await menuLabels(page)).filter((l) => l !== '← 返回分类');
+  if (!hasCustom) { await page.keyboard.press('Escape'); return { none: true, lvl1 }; }
+  await clickItem(page, 'data-vv-item="part-cat-gates-custom"'); await sleep(400);
+  // R244（#153 终扫）：'← 返回分类' 在产品源里不存在（返回项＝place-part「放置部件」），旧过滤恒空＝死码，删
+  const items = await menuLabels(page);
   return { items, cat };
 }
 
@@ -96,9 +102,9 @@ async function customCatItems(page, at) {
     });
     if (!anchor) { console.log('FATAL 部件面板标题拿不到/不在视口，无法走真入口'); process.exit(1); }
     await page.mouse.click(anchor.x, anchor.y, { button: 'right' }); await sleep(500);
-    if (!await clickItem(page, '新建部件（保存当前电路）')) { console.log('FATAL 侧栏菜单里没有「新建部件（保存当前电路）」'); process.exit(1); }
+    if (!await clickItem(page, 'data-vv-item="save-gate"')) { console.log('FATAL 侧栏菜单里没有「新建部件（保存当前电路）」'); process.exit(1); }
     await sleep(600);
-    await page.locator('input[placeholder="自定义门名称"]').fill(NAME);
+    await page.locator('input[data-testid="gate-name-input"]').fill(NAME);
     await page.locator('[data-testid="confirm-save-gate"]').click(); await sleep(1000);
 
     // [1] 两处清单立刻出现它
@@ -154,9 +160,9 @@ async function customCatItems(page, at) {
       '[3] 部件真身是沙盒文件（store 里恰好一颗 role=part 的同名文件）', J(rows3));
 
     // [4] 删除部件 ⇒ 两处立刻消失（他第 9 条：删了还挂着、点了放不出来）
+    // R244（#153）：部件行锚迁 data-part-name（旧版按 title 前缀「放置部件」匹配＝文案锚）
     const delClicked = await page.evaluate((n) => {
-      const row = Array.from(document.querySelectorAll('button')).find((x) =>
-        String(x.title || '').startsWith('放置部件') && String(x.textContent || '').trim() === n);
+      const row = document.querySelector(`[data-part-name="${n}"]`);
       if (!row) return 'no-row';
       const span = row.parentElement && row.parentElement.querySelector('span[data-testid="part-delete"]');
       if (!span) return 'no-x';
@@ -164,8 +170,7 @@ async function customCatItems(page, at) {
     }, NAME);
     await sleep(500);
     const del2 = await page.evaluate((n) => {
-      const row = Array.from(document.querySelectorAll('button')).find((x) =>
-        String(x.title || '').startsWith('放置部件') && String(x.textContent || '').trim() === n);
+      const row = document.querySelector(`[data-part-name="${n}"]`);
       const span = row && row.parentElement && row.parentElement.querySelector('span[data-testid="part-delete"]');
       if (!span) return 'no-x-2';
       const confirming = String(span.textContent || '').trim() === '?';   // 第二步才是真删

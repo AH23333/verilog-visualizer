@@ -63,6 +63,7 @@ function SandboxToolbar({
         <button
           onClick={handlePlayPause}
           data-testid="sim-toggle"
+          data-running={running ? 'true' : 'false'}
           title={t('运行 / 暂停仿真')}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 5,
@@ -130,6 +131,7 @@ function SandboxToolbar({
           <input autoFocus value={gateName} onChange={(e) => setGateName(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') handleSaveGate(); if (e.key === 'Escape') { setSavingGate(false); setGateName(''); setGateError(null); } }}
             placeholder={t('自定义门名称')}
+            data-testid="gate-name-input"
             style={{ width: 110, padding: '3px 6px', fontSize: 'var(--fs-xs)', background: 'var(--surface)',
               color: 'var(--text)', border: '1px solid var(--border-subtle)', borderRadius: 3 }} />
           <button onClick={handleSaveGate} data-testid="confirm-save-gate" title={t('确认保存为自定义门')} style={sm}>{t('确定')}</button>

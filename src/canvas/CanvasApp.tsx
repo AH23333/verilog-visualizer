@@ -312,9 +312,9 @@ export default function CanvasApp() {
         { label: t('重置缩放'), action: () => canvasRef.current?.resetZoom() },
         { label: '---', disabled: true, action: () => {} },
         { label: t('复制到沙盒'), action: () => { void handleCopyToSandbox(); } },
-        { label: t('导出 SVG'), action: () => doExportSvg() },
-        { label: t('导出电路 JSON'), action: () => doExportJson() },
-        { label: t('导出综合网表'), action: () => doExportNetlist() },
+      { label: t('导出 SVG'), id: 'export-svg', action: () => doExportSvg() },
+      { label: t('导出电路 JSON'), id: 'export-json', action: () => doExportJson() },
+      { label: t('导出综合网表'), id: 'export-netlist', action: () => doExportNetlist() },
       ],
     });
   }, [hasCircuit, handleCopyToSandbox, doExportSvg, doExportJson, doExportNetlist]);

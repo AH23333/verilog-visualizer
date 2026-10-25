@@ -32,8 +32,16 @@ async function waitForServer(t = 60000) {
 const clickActivity = async (page, key) => {
   await page.locator(`button[data-activity="${key}"]`).first().click(); await sleep(600);
 };
-/** 在当前最上层 fixed 菜单里按文本前缀点按钮 */
+/** 在当前最上层 fixed 菜单里点菜单项。
+ *  R244（#153 第二子）：'data-vv-item=' 前缀＝按菜单 id 锚点（chrome 项，#172 换语言不炸）；
+ *  裸文本＝文本前缀（G1 等自定义门名＝数据值豁免）。 */
 const clickMenuItem = (page, prefix) => page.evaluate((p) => {
+  if (String(p).startsWith('data-vv-item=')) {
+    const b = document.querySelector(`[data-context-menu] [${p}]`);
+    if (!b) return false;
+    b.click();
+    return true;
+  }
   const menus = Array.from(document.querySelectorAll('div'))
     .filter(d => getComputedStyle(d).position === 'fixed' && d.querySelectorAll('button, input').length >= 1);
   const m = menus[menus.length - 1];
@@ -108,7 +116,7 @@ const expandAllGroups = async (page) => {
     // 保存为自定义门 G1
     await clickActivity(page, 'hierarchy'); await sleep(500);
     await page.locator('[data-testid="save-as-gate"]').first().click(); await sleep(350);
-    await page.locator('input[placeholder="自定义门名称"]').fill('G1');
+    await page.locator('input[data-testid="gate-name-input"]').fill('G1');
     await page.locator('[data-testid="confirm-save-gate"]').first().click(); await sleep(600);
 
     // [1a] 重载后（gates 从 localStorage 恢复）侧栏点击放置
@@ -119,8 +127,8 @@ const expandAllGroups = async (page) => {
     const s1 = await page.evaluate(() => window.__sandboxPaper.model.getCells().filter(c => c.get('type') === 'Subcircuit').length);
     // [1b] 右键二级菜单放置
     await page.mouse.click(900, 650, { button: 'right' }); await sleep(450);
-    await clickMenuItem(page, '放置部件'); await sleep(400);
-    await clickMenuItem(page, '自定义门'); await sleep(400);
+    await clickMenuItem(page, 'data-vv-item="place-part"'); await sleep(400);
+    await clickMenuItem(page, 'data-vv-item="part-cat-gates-custom"'); await sleep(400);
     await clickMenuItem(page, 'G1'); await sleep(700);
     const s2 = await page.evaluate(() => window.__sandboxPaper.model.getCells().filter(c => c.get('type') === 'Subcircuit').length);
     (s1 >= 1 && s2 >= 2) ? ok('[1] 自定义门放置（侧栏 + 右键二级菜单，重载后仍可用）', `侧栏 ${s1} / 菜单后 ${s2}`)
@@ -164,10 +172,10 @@ const expandAllGroups = async (page) => {
     if (!treeBox) { bad('[3] 未找到文件树容器'); }
     else {
       await page.mouse.click(treeBox.x + treeBox.width / 2, treeBox.y + treeBox.height - 14, { button: 'right' }); await sleep(450);
-      await clickMenuItem(page, '新建文件'); await sleep(400);
+      await clickMenuItem(page, 'data-vv-item="new-file"'); await sleep(400);
       await commitDialog(page, 'alpha.djs', '新建文件');
       await page.mouse.click(treeBox.x + treeBox.width / 2, treeBox.y + treeBox.height - 14, { button: 'right' }); await sleep(450);
-      await clickMenuItem(page, '新建文件夹'); await sleep(400);
+      await clickMenuItem(page, 'data-vv-item="new-folder"'); await sleep(400);
       await commitDialog(page, '项目A', '新建文件夹');
     }
     const t3 = await page.evaluate(() => {
@@ -182,10 +190,10 @@ const expandAllGroups = async (page) => {
 
     // [4] 重命名（R101：菜单项就叫「重命名」，点了弹窗填）+ 创建副本
     await page.locator('[data-sbfile="alpha.djs"]').first().click({ button: 'right' }); await sleep(450);
-    await clickMenuItem(page, '重命名'); await sleep(400);
+      await clickMenuItem(page, 'data-vv-item="rename"'); await sleep(400);
     await commitDialog(page, 'beta.djs', '重命名文件');
     await page.locator('[data-sbfile="beta.djs"]').first().click({ button: 'right' }); await sleep(450);
-    await clickMenuItem(page, '创建副本'); await sleep(600);
+      await clickMenuItem(page, 'data-vv-item="duplicate"'); await sleep(600);
     const t4 = await page.evaluate(() => {
       const fs = JSON.parse(localStorage.getItem('verilog-viz-sandbox-files') || '{}');
       return Object.values(fs).map((f) => f.name);
@@ -197,9 +205,9 @@ const expandAllGroups = async (page) => {
 
     // [5a] 复制 → 右键文件夹粘贴
     await page.locator('[data-sbfile="beta.djs"]').first().click({ button: 'right' }); await sleep(450);
-    await clickMenuItem(page, '复制'); await sleep(400);
+      await clickMenuItem(page, 'data-vv-item="copy"'); await sleep(400);
     await page.locator('[data-sbfolder="项目A"]').first().click({ button: 'right' }); await sleep(450);
-    await clickMenuItem(page, '粘贴'); await sleep(600);
+      await clickMenuItem(page, 'data-vv-item="paste"'); await sleep(600);
     // [5b] 拖拽 beta_1.djs（[4] 创建的副本）到 项目A 文件夹（HTML5 DnD，用 dragAndDrop API）
     try {
       await page.dragAndDrop('[data-sbfile="beta_1.djs"]', '[data-sbfolder="项目A"]');
@@ -217,7 +225,7 @@ const expandAllGroups = async (page) => {
     // [6a] 删除文件夹（R101 照抄编译模式）：右键 → 弹确认框（须说明"会一并删除内部文件"）
     //      → 确认后文件夹与其下文件**一起消失**（旧实现是"文件移回根目录"）
     await page.locator('[data-sbfolder="项目A"]').first().click({ button: 'right' }); await sleep(450);
-    await clickMenuItem(page, '删除文件夹'); await sleep(600);
+    await clickMenuItem(page, 'data-vv-item="delete-folder"'); await sleep(600);
     // ⚠ ConfirmDialog 的 role 是 **alertdialog**（PromptDialog 才是 dialog），两个都要选
     const dlg6 = page.locator('[role="alertdialog"], [role="dialog"]').last();
     let confirmText = '';

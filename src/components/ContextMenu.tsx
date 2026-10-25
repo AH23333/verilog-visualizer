@@ -28,12 +28,14 @@ interface ContextMenuProps {
   x: number;
   y: number;
   items: ContextMenuItem[];
+  /** 菜单身份锚（R244/#153）：渲染成 data-menu-id——活闸按它认「弹的是哪张菜单」，⛔ 按标题文案 */
+  menuId?: string;
   /** 顶部小标题（可选） */
   title?: string;
   onClose: () => void;
 }
 
-export default function ContextMenu({ x, y, items, title, onClose }: ContextMenuProps) {
+export default function ContextMenu({ x, y, items, title, menuId, onClose }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
 
   // Esc 关窗的回调要经 ref：父组件每次渲染都新建箭头函数，把它写进依赖表＝每渲染一次就
@@ -81,6 +83,7 @@ export default function ContextMenu({ x, y, items, title, onClose }: ContextMenu
     <div
       ref={menuRef}
       data-context-menu=""
+      data-menu-id={menuId}
       className="animate-scale-in fixed z-[2000] min-w-[280px] py-2 select-none rounded-lg"
       style={{
         left: adjustedX,

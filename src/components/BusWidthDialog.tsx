@@ -64,9 +64,9 @@ export default function BusWidthDialog({ mode, total, groupWidth, onTotal, onGro
         </div>
 
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button onClick={onClose} style={{ padding: '6px 14px', fontSize: 'var(--fs-sm)', cursor: 'pointer',
+          <button onClick={onClose} data-vv-cancel style={{ padding: '6px 14px', fontSize: 'var(--fs-sm)', cursor: 'pointer',
             background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border-subtle)', borderRadius: 4 }}>{t('取消')}</button>
-          <button onClick={onApply} style={{ padding: '6px 14px', fontSize: 'var(--fs-sm)', cursor: 'pointer',
+          <button onClick={onApply} data-vv-ok style={{ padding: '6px 14px', fontSize: 'var(--fs-sm)', cursor: 'pointer',
             background: 'var(--accent)', color: 'var(--vscode-button-foreground, #fff)', border: 'none', borderRadius: 4 }}>{t('应用')}</button>
         </div>
       </div>

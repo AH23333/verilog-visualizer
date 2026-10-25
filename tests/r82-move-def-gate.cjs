@@ -85,8 +85,10 @@ async function rowMenu(page, sel, label) {
   await el.click({ button: 'right' });
   await sleep(450);
   const done = await page.evaluate((t) => {
-    const b = Array.from(document.querySelectorAll('[data-context-menu] button'))
-      .find((x) => String(x.textContent || '').trim() === t);
+    const b = String(t).startsWith('data-vv-item=')
+      ? document.querySelector(`[data-context-menu] [${t}]`)
+      : Array.from(document.querySelectorAll('[data-context-menu] button'))
+        .find((x) => String(x.textContent || '').trim() === t);
     if (!b || b.disabled) return false;
     b.click(); return true;
   }, label);
@@ -137,20 +139,19 @@ async function buildFixture(page, name) {
   await UI.newSandboxFile(page);
   await UI.clickGate(page, 'Input'); await UI.clickGate(page, 'Output'); await sleep(400);
   await page.locator('[data-testid="save-as-gate"]').first().click(); await sleep(400);
-  await page.locator('input[placeholder="自定义门名称"]').fill(name); await sleep(200);
+  await page.locator('input[data-testid="gate-name-input"]').fill(name); await sleep(200);
   await page.locator('[data-testid="confirm-save-gate"]').click(); await sleep(1000);
   const partsAfterSave = await partFiles(page, name);
 
   await UI.newSandboxFile(page);                       // 主文件：另开一张画布
   const placed = await page.evaluate((n) => {
-    const b = Array.from(document.querySelectorAll('button'))
-      .find((x) => String(x.title || '').startsWith('放置部件') && String(x.textContent || '').trim() === n);
+    const b = document.querySelector(`button[data-part-name="${n}"]`);
     if (!b) return false; b.click(); return true;
   }, name);
   await sleep(900);
 
   await page.locator('button[data-activity="files"]').first().click(); await sleep(600);
-  const delOk = await rowMenu(page, `[data-sbfile$="${name}.djs"]`, '删除');
+    const delOk = await rowMenu(page, `[data-sbfile$="${name}.djs"]`, 'data-vv-item="delete-file"');
   await sleep(900);
   await page.locator('[data-testid="save-file"]').first().click(); await sleep(1000);
 
@@ -211,8 +212,8 @@ async function buildFixture(page, name) {
       `部件存过=${J(B.partsAfterSave)} 放件=${B.placed} 删=${B.delOk} 内嵌=${B.main && B.main.inline} 删后部件=${J(B.partsNow)}`);
 
     const folderB = await makeFolder(page, SUB_B);
-    const cut = folderB && B.main ? await rowMenu(page, `[data-sbfile="${B.main.name}"]`, '剪切') : false;
-    const pasted = folderB ? await rowMenu(page, `[data-sbfolder="${SUB_B}"]`, '粘贴') : false;
+    const cut = folderB && B.main ? await rowMenu(page, `[data-sbfile="${B.main.name}"]`, 'data-vv-item="cut"') : false;
+    const pasted = folderB ? await rowMenu(page, `[data-sbfolder="${SUB_B}"]`, 'data-vv-item="paste"') : false;
     const toast = await UI.toastText(page);
     await sleep(1500);
     const movedB = await findMain(page, NAME_B);
@@ -245,7 +246,7 @@ async function buildFixture(page, name) {
     await sleep(1400);
     const inner = await page.evaluate(() => {
       const host = document.querySelector('[data-inner-host]');
-      const title = Array.from(document.querySelectorAll('span')).find((s) => (s.textContent || '').startsWith('内部电路：'));
+      const title = document.querySelector('[data-testid="expand-title"]');
       return { open: !!host, hasSvg: !!(host && host.querySelector('svg')), title: title ? title.textContent.trim() : null };
     });
     console.log('  [展开]', J({ reopened, zoomSeen, clicked, ...inner }));
@@ -254,16 +255,16 @@ async function buildFixture(page, name) {
     if (inner.open) { await page.locator('button[data-testid="expand-close"]').first().click().catch(() => { }); await sleep(500); }
 
     // ---- [5B] 幂等：再搬回根、再搬进 SUB_B，部件始终 1 颗、主文件仍是同一份 ----
-    const back1 = movedB ? await rowMenu(page, `[data-sbfile="${movedB.name}"]`, '剪切') : false;
+    const back1 = movedB ? await rowMenu(page, `[data-sbfile="${movedB.name}"]`, 'data-vv-item="cut"') : false;
     await rootRightClick(page);
     const pastRoot = await page.evaluate(() => {
-      const b = Array.from(document.querySelectorAll('[data-context-menu] button')).find((x) => String(x.textContent || '').trim() === '粘贴');
+      const b = document.querySelector('[data-context-menu] [data-vv-item="paste"]');
       if (!b || b.disabled) return false; b.click(); return true;
     });
     await sleep(1400);
     const r2 = await findMain(page, NAME_B);
-    const back2 = r2 ? await rowMenu(page, `[data-sbfile="${r2.name}"]`, '剪切') : false;
-    const pastSub2 = await rowMenu(page, `[data-sbfolder="${SUB_B}"]`, '粘贴');
+    const back2 = r2 ? await rowMenu(page, `[data-sbfile="${r2.name}"]`, 'data-vv-item="cut"') : false;
+    const pastSub2 = await rowMenu(page, `[data-sbfolder="${SUB_B}"]`, 'data-vv-item="paste"');
     await sleep(1400);
     const partsC = await partFiles(page, NAME_B);
     const r3 = await findMain(page, NAME_B);

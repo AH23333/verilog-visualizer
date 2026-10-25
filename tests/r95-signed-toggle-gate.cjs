@@ -69,6 +69,8 @@ const CELL = (a) => {
 };
 
 const MENU_LABELS = () => [...document.querySelectorAll('[data-context-menu] button')].map((b) => b.textContent.trim());
+// R244（#153 第二子）：断言读 data-vv-item id 锚（中文标签 #172 换语言会炸）；MENU_LABELS 留作读数
+const MENU_IDS = () => [...document.querySelectorAll('[data-context-menu] [data-vv-item]')].map((b) => b.getAttribute('data-vv-item'));
 
 (async () => {
   let server, browser;
@@ -100,22 +102,27 @@ const MENU_LABELS = () => [...document.querySelectorAll('[data-context-menu] but
       await page.mouse.click(r.x, r.y, { button: 'right' });
       await sleep(450);
       const labels = await page.evaluate(MENU_LABELS);
+      const ids = await page.evaluate(MENU_IDS);
       await page.keyboard.press('Escape');
       await sleep(250);
-      return labels;
+      return { labels, ids };
     };
-    const ltMenu = await menuOf('Lt');
-    const negMenu = await menuOf('Negation');
-    const shlMenu = await menuOf('ShiftLeft');
-    const shapeOk = ltMenu && negMenu && shlMenu
-      && ltMenu.some((t) => t === '操作数 A 有符号') && ltMenu.some((t) => t === '操作数 B 有符号') && !ltMenu.some((t) => t.includes('输出'))
-      && negMenu.some((t) => t === '有符号') && !negMenu.some((t) => t.includes('操作数'))
-      && shlMenu.some((t) => t === '操作数 A 有符号') && shlMenu.some((t) => t === '操作数 B 有符号') && shlMenu.some((t) => t === '输出 有符号');
+    const ltM = await menuOf('Lt');
+    const negM = await menuOf('Negation');
+    const shlM = await menuOf('ShiftLeft');
+    const ltMenu = ltM && ltM.labels, ltIds = (ltM && ltM.ids) || [];
+    const negMenu = negM && negM.labels, negIds = (negM && negM.ids) || [];
+    const shlMenu = shlM && shlM.labels, shlIds = (shlM && shlM.ids) || [];
+    // R244（#153）：形状判据迁 id 锚：比较器＝signed-in1/in2（无 signed-out）／取负族＝单颗 signed／移位＝三颗
+    const shapeOk = ltM && negM && shlM
+      && ltIds.includes('signed-in1') && ltIds.includes('signed-in2') && !ltIds.includes('signed-out')
+      && negIds.includes('signed') && !negIds.some((x) => x.startsWith('signed-'))
+      && shlIds.includes('signed-in1') && shlIds.includes('signed-in2') && shlIds.includes('signed-out');
     (shapeOk)
       ? ok('[1] 三族菜单形状各按上游的三种 signed 形状出条目（比较器两颗／取负族一颗布尔／移位三颗）',
-        `Lt=${J(ltMenu.filter((t) => t.includes('有符号')))} Negation=${J(negMenu.filter((t) => t.includes('有符号')))} ShiftLeft=${J(shlMenu.filter((t) => t.includes('有符号')))}`)
+        `Lt=${J(ltIds)} Negation=${J(negIds)} ShiftLeft=${J(shlIds)}`)
       : bad('[1] 三族菜单形状各按上游的三种 signed 形状出条目（比较器两颗／取负族一颗布尔／移位三颗）',
-        J({ ltMenu: ltMenu && ltMenu.filter((t) => t.includes('有符号')), negMenu: negMenu && negMenu.filter((t) => t.includes('有符号')), shlMenu: shlMenu && shlMenu.filter((t) => t.includes('有符号')) }));
+        J({ ltIds, negIds, shlIds }));
     if (!shapeOk) {
       ['[2] 无符号读数：Lt(4 位) 1000<0001 ⇒ out=0', '[3] 切「操作数 A 有符号」⇒ 形状／位宽／连线全带得住，out 翻成 1',
         '[4] 除法成对：0100 → 1100（只切 A）', '[5] 存盘重开 signed 整套回来', '[6] UnaryPlus 只有单颗「有符号」（布尔形状不被错给）']
@@ -138,7 +145,7 @@ const MENU_LABELS = () => [...document.querySelectorAll('[data-context-menu] but
       const setConst = async (cid, val) => {
         const r = await rectOfId(cid);
         if (!r) { notes.push(`常量 ${cid} 取不到盒体`); return false; }
-        try { await UI.menuSet(page, '常量值', val, r); }
+        try { await UI.menuSet(page, 'data-vv-item="constant"', val, r); }
         catch (e) { notes.push(`常量设 ${val} 失败：${String(e.message).slice(0, 60)}`); return false; }
         await sleep(700);
         // ⚠ 配完读回：写档成功≠写到了那颗（菜单可能开在叠住的另一颗上）
@@ -149,7 +156,7 @@ const MENU_LABELS = () => [...document.querySelectorAll('[data-context-menu] but
       // ---- 场景：Lt 4 位 + 两颗常量 + 电平读数 ----
       const lt0 = await page.evaluate(CELL, { type: 'Lt' });
       const ltr = await UI.cellRect(page, 'Lt');
-      await UI.menuSet(page, '位宽', '4', { x: ltr.x, y: ltr.y });
+      await UI.menuSet(page, 'data-vv-item="bit-width"', '4', { x: ltr.x, y: ltr.y });
       await sleep(800);
       const ltW = await page.evaluate(CELL, { id: lt0.id });
       const widened = ltW && ltW.bits && ltW.bits.in1 === 4 && ltW.bits.in2 === 4;
@@ -184,7 +191,7 @@ const MENU_LABELS = () => [...document.querySelectorAll('[data-context-menu] but
           //      与 Verilog"有一边无符号则整式无符号"的晋升规则一致）；两脚全开 ⇒ out=1（-8<1 真）。
           //      位宽/连线/位置全程不动（重建带得住其余构造参数）。
           const ltr2 = await UI.cellRect(page, 'Lt');
-          await UI.menuClick(page, '操作数 A 有符号', { x: ltr2.x, y: ltr2.y });
+          await UI.menuClick(page, 'data-vv-item="signed-in1"', { x: ltr2.x, y: ltr2.y });
           await sleep(900);
           await waitPaper(page);
           const sA = await page.evaluate(CELL, { id: lt0.id });
@@ -192,7 +199,7 @@ const MENU_LABELS = () => [...document.querySelectorAll('[data-context-menu] but
           const sA2 = await page.evaluate(CELL, { id: lt0.id });
           console.log(`  [现场] 只开 A：${J(sA && { signed: sA.signed, out: sA.out, links: sA.links, running: sA.running })} 再采样 out=${sA2 && sA2.out}`);
           const ltr3 = await UI.cellRect(page, 'Lt');
-          await UI.menuClick(page, '操作数 B 有符号', { x: ltr3.x, y: ltr3.y });
+          await UI.menuClick(page, 'data-vv-item="signed-in2"', { x: ltr3.x, y: ltr3.y });
           await sleep(900);
           await waitPaper(page);
           const sB = await page.evaluate(CELL, { id: lt0.id });
@@ -215,10 +222,14 @@ const MENU_LABELS = () => [...document.querySelectorAll('[data-context-menu] but
           await page.mouse.click(ltr4.x, ltr4.y, { button: 'right' });
           await sleep(450);
           const ltMenu2 = await page.evaluate(MENU_LABELS);
+          // R244（#153）：√ 现态判据＝id 锚项的 label 带 √ 前缀（√ 非翻译词，语言不变）
+          const tickOk = await page.evaluate(() => {
+            const a = document.querySelector('[data-context-menu] [data-vv-item="signed-in1"]');
+            const b = document.querySelector('[data-context-menu] [data-vv-item="signed-in2"]');
+            return !!a && String(a.textContent || '').trim().startsWith('√') && !!b && String(b.textContent || '').trim().startsWith('√');
+          });
           await page.keyboard.press('Escape');
           await sleep(250);
-          const tickOk = ltMenu2 && ltMenu2.some((t) => t.includes('√ 操作数 A 有符号'))
-            && ltMenu2.some((t) => t.includes('√ 操作数 B 有符号'));
           tickOk
             ? ok('[1b] 两脚都开后重开菜单，√ 前缀如实反映器件现态（标签不是写死的）',
               J(ltMenu2.filter((t) => t.includes('有符号'))))
@@ -231,7 +242,7 @@ const MENU_LABELS = () => [...document.querySelectorAll('[data-context-menu] but
           await waitPaper(page);
           const dv0 = await page.evaluate(CELL, { type: 'Division' });
           const dvr = await UI.cellRect(page, 'Division');
-          await UI.menuSet(page, '位宽', '4', { x: dvr.x, y: dvr.y });
+          await UI.menuSet(page, 'data-vv-item="bit-width"', '4', { x: dvr.x, y: dvr.y });
           await sleep(800);
           await UI.clickGate(page, 'Constant'); await sleep(400);
           await UI.clickGate(page, 'Constant'); await sleep(500);
@@ -261,13 +272,13 @@ const MENU_LABELS = () => [...document.querySelectorAll('[data-context-menu] but
             skip('[4] 除法成对：0100 → 1100（两脚全开才翻）', `无符号那一半没读到（out=${du && du.out}，in1=${du && du.in1}，w3=${J(w3)} w4=${J(w4)} notes=${J(notes)}）`);
           } else {
             const dvr2 = await UI.cellRect(page, 'Division');
-            await UI.menuClick(page, '操作数 A 有符号', { x: dvr2.x, y: dvr2.y });
+            await UI.menuClick(page, 'data-vv-item="signed-in1"', { x: dvr2.x, y: dvr2.y });
             await sleep(900);
             await waitPaper(page);
             const dA = await page.evaluate(CELL, { id: dv0.id });
             await sleep(600);
             const dvr3 = await UI.cellRect(page, 'Division');
-            await UI.menuClick(page, '操作数 B 有符号', { x: dvr3.x, y: dvr3.y });
+            await UI.menuClick(page, 'data-vv-item="signed-in2"', { x: dvr3.x, y: dvr3.y });
             await sleep(900);
             await waitPaper(page);
             const dB = await page.evaluate(CELL, { id: dv0.id });
@@ -315,14 +326,15 @@ const MENU_LABELS = () => [...document.querySelectorAll('[data-context-menu] but
       await UI.clickGate(page, 'UnaryPlus');
       await sleep(500);
       await waitPaper(page);
-      const upMenu = await menuOf('UnaryPlus');
-      const upOk = upMenu && upMenu.some((t) => t === '有符号')
-        && !upMenu.some((t) => t.includes('操作数')) && !upMenu.some((t) => t.includes('输出 有符号'));
+      const upM = await menuOf('UnaryPlus');
+      const upMenu = upM && upM.labels, upIds = (upM && upM.ids) || [];
+      // R244（#153）：布尔形状判据＝只有单颗 signed（id 锚），没有 per-pin 的 signed-* 项
+      const upOk = upM && upIds.includes('signed') && !upIds.some((x) => x.startsWith('signed-'));
       upOk
         ? ok('[6] UnaryPlus 只有单颗「有符号」（Arith11 布尔形状；错给成 {in1,in2} 会因对象恒真被读成有符号）',
-          J(upMenu.filter((t) => t.includes('有符号'))))
+          J(upIds))
         : bad('[6] UnaryPlus 只有单颗「有符号」（Arith11 布尔形状；错给成 {in1,in2} 会因对象恒真被读成有符号）',
-          J(upMenu && upMenu.filter((t) => t.includes('有符号'))));
+          J(upIds));
 
       // ---- [6b] 移位的「移出空隙补 x」（fillx）开关：菜单项 + 模型现态 + √ 现态 ----
       // ⚠ 复用 [1] 放的那颗 ShiftLeft（按 id 定位，⛔ 不再放第二颗：重建会把元素挪到队尾，
@@ -332,14 +344,16 @@ const MENU_LABELS = () => [...document.querySelectorAll('[data-context-menu] but
       await page.mouse.click(shlRect.x, shlRect.y, { button: 'right' });
       await sleep(450);
       const shlMenu = await page.evaluate(MENU_LABELS);
+      // R244（#153）：fillx 在场判据迁 id 锚
+      const shlIds = await page.evaluate(MENU_IDS);
       await page.keyboard.press('Escape');
       await sleep(250);
-      const item0 = shlMenu && shlMenu.some((t) => t === '移出空隙补 x');
+      const item0 = shlIds.includes('fillx');
       if (!item0) {
         skip('[6b] Shift 菜单有「移出空隙补 x」，开过后带 √ 且模型 fillx=true', `菜单里没有这一项：${J(shlMenu && shlMenu.filter((t) => t.includes('x') || t.includes('有符号')))}`);
         skip('[6c] fillx 电学对：1000 右移 3 位，关＝0001、开＝xxx1', '前置同上');
       } else {
-        await UI.menuClick(page, '移出空隙补 x', { x: shlRect.x, y: shlRect.y });
+        await UI.menuClick(page, 'data-vv-item="fillx"', { x: shlRect.x, y: shlRect.y });
         await sleep(900);
         await waitPaper(page);
         const shl1 = await page.evaluate(CELL, { id: shl0.id });
@@ -347,9 +361,14 @@ const MENU_LABELS = () => [...document.querySelectorAll('[data-context-menu] but
         await page.mouse.click(shlRect2.x, shlRect2.y, { button: 'right' });
         await sleep(450);
         const shlMenu2 = await page.evaluate(MENU_LABELS);
+        // R244（#153）：√ 现态判据＝fillx 项 label 带 √ 前缀（√ 非翻译词，语言不变）
+        const fillxTicked = await page.evaluate(() => {
+          const b = document.querySelector('[data-context-menu] [data-vv-item="fillx"]');
+          return !!b && String(b.textContent || '').trim().startsWith('√');
+        });
         await page.keyboard.press('Escape');
         await sleep(250);
-        const ticked = shl1 && shl1.fillx === true && shlMenu2 && shlMenu2.some((t) => t.includes('√ 移出空隙补 x'));
+        const ticked = shl1 && shl1.fillx === true && fillxTicked;
         ticked
           ? ok('[6b] Shift 菜单有「移出空隙补 x」，开过后带 √ 且模型 fillx=true（fillx 只能构造期给 ⇒ 走重建）',
             `fillx=${shl1.fillx} 菜单=${J(shlMenu2.filter((t) => t.includes('补 x')))}`)
@@ -363,7 +382,7 @@ const MENU_LABELS = () => [...document.querySelectorAll('[data-context-menu] but
         await waitPaper(page);
         const sr0 = await page.evaluate(CELL, { type: 'ShiftRight' });
         const srr = await UI.cellRect(page, 'ShiftRight');
-        await UI.menuSet(page, '位宽', '4', { x: srr.x, y: srr.y });
+        await UI.menuSet(page, 'data-vv-item="bit-width"', '4', { x: srr.x, y: srr.y });
         await sleep(800);
         await UI.clickGate(page, 'Constant'); await sleep(400);
         await UI.clickGate(page, 'Constant'); await sleep(500);
@@ -391,7 +410,7 @@ const MENU_LABELS = () => [...document.querySelectorAll('[data-context-menu] but
             `关那一半没读到（out=${f0 && f0.out}，in1=${f0 && f0.in1}，w5=${J(w5)} w6=${J(w6)} notes=${J(notes)}）`);
         } else {
           const srr2 = await UI.cellRect(page, 'ShiftRight');
-          await UI.menuClick(page, '移出空隙补 x', { x: srr2.x, y: srr2.y });
+          await UI.menuClick(page, 'data-vv-item="fillx"', { x: srr2.x, y: srr2.y });
           await sleep(900);
           await waitPaper(page);
           const f1 = await page.evaluate(CELL, { id: sr0.id });

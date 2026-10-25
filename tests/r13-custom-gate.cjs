@@ -102,7 +102,7 @@ async function boot(page) {
 
     // 通过真实 UI 保存为自定义门
     await page.locator('[data-testid="save-as-gate"]').click(); await sleep(300);
-    await page.fill('input[placeholder="自定义门名称"]', 'MyGate'); await sleep(150);
+    await page.fill('input[data-testid="gate-name-input"]', 'MyGate'); await sleep(150);
     await page.locator('[data-testid="confirm-save-gate"]').click(); await sleep(400);
     const gateList = await page.evaluate(() => window.__sandboxGates.list());
     (gateList.length === 1 && gateList[0].name === 'MyGate')

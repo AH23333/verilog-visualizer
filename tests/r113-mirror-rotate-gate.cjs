@@ -59,7 +59,7 @@ const READ = (page, type, i = 0) => page.evaluate((a) => {
  *   随之改变，开头缓存一次的坐标到后面几组就点空了（菜单压根不开，locator 5s 超时）。
  *   首跑就是这么挂在 [2] 上的——[1] 组跑完，[2] 组用的还是 [1] 开头取的那份坐标。
  */
-async function flipVia(page, type, label = '水平镜像') {
+async function flipVia(page, type, label = 'data-vv-item="flip-h"') {
   const r = await UI.cellRect(page, type);
   if (!r) throw new Error(`flipVia: 画布上找不到 ${type}`);
   await UI.menuClick(page, label, r);
@@ -71,7 +71,7 @@ async function reset(page) {
     type: String(c.get('type')), mirror: c.get('mirror') })));
   for (const c of on) {
     if (!c.mirror) continue;
-    for (const [bit, label] of [['h', '水平镜像'], ['v', '垂直镜像']]) {
+      for (const [bit, label] of [['h', 'data-vv-item="flip-h"'], ['v', 'data-vv-item="flip-v"']]) {
       if (!c.mirror[bit]) continue;
       const r = await UI.cellRect(page, c.type);
       if (!r) continue;
@@ -198,7 +198,7 @@ async function reset(page) {
     // ── [5] 旋转是纯角度变更（竖直镜像同样不被旋转污染）──────────
     try {
     await reset(page);
-    await flipVia(page, 'And', '垂直镜像');
+    await flipVia(page, 'And', 'data-vv-item="flip-v"');
     const b5 = await READ(page, 'And');
     await page.keyboard.press('Control+r'); await sleep(700);
     const a5 = await READ(page, 'And');

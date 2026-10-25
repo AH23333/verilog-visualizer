@@ -67,7 +67,7 @@ const memSnapshot = (page) => page.evaluate(() => {
     }, m.id);
 
     // ===== [1] 菜单里有「端口配置…」，点开弹窗 =====
-    await UI.menuClick(page, '端口配置…', cellCenter);
+    await UI.menuClick(page, 'data-vv-item="mem-ports"', cellCenter);
     await sleep(500);
     const modal = await page.locator('[data-memports-modal]').count();
     (modal ? ok : bad)('[1] 右键菜单「端口配置…」打开配置窗', `modal=${modal}`);
@@ -101,7 +101,7 @@ const memSnapshot = (page) => page.evaluate(() => {
     (idKept ? ok : bad)('[3d] 重建后器件 id 不变（连线不搬家）');
 
     // ===== [4] 同址行为：透明读 =====
-    await UI.menuClick(page, '端口配置…', await page.evaluate((id) => {
+    await UI.menuClick(page, 'data-vv-item="mem-ports"', await page.evaluate((id) => {
       const paper = window.__sandboxPaper;
       const v = paper.findViewByModel(paper.model.getCell(id));
       const r = v.el.getBoundingClientRect();

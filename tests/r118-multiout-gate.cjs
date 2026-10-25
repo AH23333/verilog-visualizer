@@ -168,10 +168,10 @@ const clearCanvas = async (page) => {
         return { n: leaves.length, sample: leaves.slice(0, 4).map((d) => d.tagName + ':' + (d.textContent || '').trim() + ':kids' + d.children.length) };
       });
       console.log('    [诊断] 菜单含「内部电路」节点:', J(menuDump));
+      // R244（#153 第二子）：点击目标迁 id 锚（open-inner）；旧版按「查看内部电路」文案挑叶子＝文案锚
       const clicked = await page.evaluate(() => {
-        const items = [...document.querySelectorAll('div,button,li,span')].filter((d) => /^查看内部电路/.test((d.textContent || '').trim()) && (d.textContent || '').trim().length < 10);
-        const leaf = items.sort((a, b) => a.children.length - b.children.length)[0];
-        if (leaf) { leaf.click(); return true; }
+        const b = document.querySelector('[data-context-menu] button[data-vv-item="open-inner"]');
+        if (b) { b.click(); return true; }
         return false;
       });
       if (!clicked) { await page.keyboard.press('Escape'); bad('[6] 展开', '右键菜单里没有「查看内部电路」项'); }

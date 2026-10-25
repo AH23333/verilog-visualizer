@@ -53,15 +53,16 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
   const { cell, cellId, type, multi, selCount, paper } = ctx;
   const suffix = multi ? t('（{count} 项）', { count: selCount }) : '';
   const items: ContextMenuItem[] = [];
-  items.push({ label: t('删除') + suffix, hint: 'Delete', danger: true, action: () => { ctx.scopeToClicked(); ctx.deleteSelection(); } });
-  items.push({ label: t('复制') + suffix, hint: 'Ctrl+C', action: () => { ctx.scopeToClicked(); ctx.copySelection(); } });
-  items.push({ label: t('剪切') + suffix, hint: 'Ctrl+X', action: () => { ctx.scopeToClicked(); ctx.copySelection(); ctx.deleteSelection(); } });
-  items.push({ label: t('创建副本') + suffix, hint: 'Ctrl+D', action: () => { ctx.scopeToClicked(); ctx.duplicateSelection(); } });
+  // R244（#153 第二子）：删除/复制/剪切/创建副本补 id 锚（r17/r82 按文案判在场＝文案锚，#172 会炸）
+  items.push({ label: t('删除') + suffix, id: 'delete', hint: 'Delete', danger: true, action: () => { ctx.scopeToClicked(); ctx.deleteSelection(); } });
+  items.push({ label: t('复制') + suffix, id: 'copy', hint: 'Ctrl+C', action: () => { ctx.scopeToClicked(); ctx.copySelection(); } });
+  items.push({ label: t('剪切') + suffix, id: 'cut', hint: 'Ctrl+X', action: () => { ctx.scopeToClicked(); ctx.copySelection(); ctx.deleteSelection(); } });
+  items.push({ label: t('创建副本') + suffix, id: 'duplicate', hint: 'Ctrl+D', action: () => { ctx.scopeToClicked(); ctx.duplicateSelection(); } });
   items.push({ label: '---' });
   items.push({ label: t('顺时针旋转 90°'), hint: 'Ctrl+R', action: () => { ctx.scopeToClicked(); ctx.rotateSelection(90); } });
   items.push({ label: t('逆时针旋转 90°'), hint: 'Shift+Ctrl+R', action: () => { ctx.scopeToClicked(); ctx.rotateSelection(-90); } });
-  items.push({ label: t('水平镜像'), action: () => { ctx.scopeToClicked(); ctx.flipSelection('h'); } });
-  items.push({ label: t('垂直镜像'), action: () => { ctx.scopeToClicked(); ctx.flipSelection('v'); } });
+  items.push({ label: t('水平镜像'), id: 'flip-h', action: () => { ctx.scopeToClicked(); ctx.flipSelection('h'); } });
+  items.push({ label: t('垂直镜像'), id: 'flip-v', action: () => { ctx.scopeToClicked(); ctx.flipSelection('v'); } });
   items.push({ label: '---' });
   if (type === 'Clock') {
     items.push({ label: t('时钟周期'), input: { value: String(cell.get('propagation') ?? ''), placeholder: t('周期'), onCommit: (v) => {
@@ -82,7 +83,7 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
     // 扇入只能在构造期给（见 NARY_GATE_TYPES 的说明）→ 重建。缩小时落在被删掉的
     // inK 上的连线会断，这里把断了几条如实报出来，不静默吃线。
     const inPortsNow = (cell.get('ports')?.items || []).filter((p: any) => /^in\d+$/.test(String(p.id))).length;
-    items.push({ label: t('输入引脚数'), input: { value: String(inPortsNow || Number(cell.get('inputs')) || 2), placeholder: '2–16', onCommit: (v) => {
+    items.push({ label: t('输入引脚数'), id: 'input-count', input: { value: String(inPortsNow || Number(cell.get('inputs')) || 2), placeholder: '2–16', onCommit: (v) => {
       const n = Number(v);
       if (!Number.isFinite(n) || n < 2 || n > 16) { ctx.showToast(t('输入引脚数必须是 2–16 的整数')); return; }
       const linksBefore = paper ? paper.model.getConnectedLinks(cell).length : 0;
@@ -115,7 +116,7 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
   }
   if (type === 'Constant') {
     // digitaljs 的 Constant 监听 change:constant，会自动更新位宽与端口
-    items.push({ label: t('常量值'), input: { value: String(cell.get('constant') ?? ''), placeholder: t('二进制，如 1010'), onCommit: (v) => {
+    items.push({ label: t('常量值'), id: 'constant', input: { value: String(cell.get('constant') ?? ''), placeholder: t('二进制，如 1010'), onCommit: (v) => {
       const s = String(v).trim();
       if (!/^[01x]{1,32}$/.test(s)) { ctx.showToast(t('常量值只能是 0/1/x 组成的 1–32 位串')); return; }
       ctx.setProp(cellId, 'constant', s);
@@ -124,7 +125,7 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
   if (type === 'Dff') {
     // initial / bits 都在 digitaljs 的「不支持运行时修改」名单里 —— 必须重建器件
     const bitsNow = Number(cell.get('bits')) || 1;
-    items.push({ label: t('位宽'), input: { value: String(bitsNow), placeholder: 'bits', onCommit: (v) => {
+    items.push({ label: t('位宽'), id: 'bit-width', input: { value: String(bitsNow), placeholder: 'bits', onCommit: (v) => {
       const n = Number(v);
       if (!Number.isFinite(n) || n < 1 || n > 32) { ctx.showToast(t('位宽必须是 1–32 的数字')); return; }
       ctx.reconfigureCell(cellId, { bits: Math.floor(n), polarity: cell.get('polarity') });
@@ -145,7 +146,7 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
     // 状态数 / 初始状态 / 位宽 / 转移表全部集中在一个编辑窗里改：散成四条菜单输入项会让
     // "范围必须互相自洽"（init < states、状态号不越界）没法一次性校验。
     // 二级弹窗必须 setTimeout 打开 —— ContextMenu 在 action() 之后立刻 onClose()。
-    items.push({ label: t('转移表…'), hint: '▶', action: () => { setTimeout(() => ctx.openFsm(cellId), 0); } });
+    items.push({ label: t('转移表…'), id: 'fsm-table', hint: '▶', action: () => { setTimeout(() => ctx.openFsm(cellId), 0); } });
   }
   if (MUX_TYPES.includes(type)) {
     // Mux 的 bits 同样不可运行时修改 → 重建
@@ -168,7 +169,7 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
     const curCases = ((cell.get('inputs') as any[]) || []).map((x) => typeof x === 'bigint' ? x.toString() : String(x));
     const curDefault = cell.get('default_input') === true;
     const curBits = cell.get('bits') || { in: 4, sel: 1 };
-    items.push({ label: t('分支取值表'), input: { value: curCases.join(','), placeholder: '0,2,5', onCommit: (v) => {
+    items.push({ label: t('分支取值表'), id: 'sparse-cases', input: { value: curCases.join(','), placeholder: '0,2,5', onCommit: (v) => {
       const list = String(v).split(/[,，\s]+/).map((s) => s.trim()).filter(Boolean);
       if (!list.length) { ctx.showToast(t('至少填一个案件值（逗号分隔，如 0,2,5）')); return; }
       if (list.some((s) => !/^\d+$/.test(s))) { ctx.showToast(t('案件值只能是非负十进制整数')); return; }
@@ -180,7 +181,7 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
       });
       ctx.showToast(t('稀疏选择器：{count} 个案件{extra}，共 {rows} 行', { count: list.length, extra: curDefault ? t(' + 默认分支') : '', rows }));
     } } });
-    items.push({ label: curDefault ? t('去掉默认分支') : t('加默认分支（其他值走它）'), action: () => {
+    items.push({ label: curDefault ? t('去掉默认分支') : t('加默认分支（其他值走它）'), id: 'toggle-default-branch', action: () => {
       const rows = curCases.length + (curDefault ? 0 : 1);
       ctx.reconfigureCell(cellId, {
         inputs: curCases, default_input: !curDefault,
@@ -218,7 +219,7 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
     // 分组配置：填「4」= 4 组各 1 位；填「2,2,4」= 三组，位宽分别 2/2/4
     const groups: any = cell.get('groups');
     const cur = (normalizeGroups(groups) ?? [1, 1, 1, 1]).join(',');
-    items.push({ label: t('分组配置'), input: { value: cur, placeholder: t('4 或 2,2,4'), onCommit: (v) => {
+    items.push({ label: t('分组配置'), id: 'group-config', input: { value: cur, placeholder: t('4 或 2,2,4'), onCommit: (v) => {
       const s = String(v).trim();
       const widths = /^\d+$/.test(s) ? Array.from({ length: Number(s) }, () => 1) : s.split(',').map(x => Number(x.trim()));
       if (!widths.length || widths.some(x => !Number.isFinite(x) || x < 1 || x > 32)) {
@@ -281,17 +282,17 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
         ctx.showToast(bit === '1' ? t('内存已全部置 1') : t('内存已清零'));
       } catch { ctx.showToast(t('填充失败')); }
     };
-    items.push({ label: t('查看 / 编辑内存'), hint: '▶', action: () => {
+    items.push({ label: t('查看 / 编辑内存'), id: 'mem-edit', hint: '▶', action: () => {
       // 编辑内存是有意义交互：引擎若冻结先自动恢复（gate 即 cell，prepare 后才有 memdata）
       ctx.ensureSimRunning();
       setTimeout(() => ctx.openMemView(cell), 300);
     } });
-    items.push({ label: t('端口配置…'), hint: '▶', action: () => { setTimeout(() => ctx.openMemPorts(cellId), 0); } });
+    items.push({ label: t('端口配置…'), id: 'mem-ports', hint: '▶', action: () => { setTimeout(() => ctx.openMemPorts(cellId), 0); } });
     items.push({ label: t('内存清零'), action: () => fillMem('0') });
     items.push({ label: t('内存全部置 1'), action: () => fillMem('1') });
   }
   if (ARITH_TYPES.includes(type) || COMPARE_TYPES.includes(type) || SHIFT_TYPES.includes(type)) {
-    items.push({ label: t('位宽'), input: { value: String(cell.get('bits')?.in1 ?? cell.get('bits')?.in ?? ''), placeholder: 'bits', onCommit: (v) => {
+    items.push({ label: t('位宽'), id: 'bit-width', input: { value: String(cell.get('bits')?.in1 ?? cell.get('bits')?.in ?? ''), placeholder: 'bits', onCommit: (v) => {
       const n = Number(v);
       if (!Number.isFinite(n) || n < 1 || n > 32) { ctx.showToast(t('位宽必须是 1–32 的数字')); return; }
       const b = Math.floor(n);
@@ -315,7 +316,7 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
     if (type === 'Negation' || type === 'UnaryPlus') {
       // ⚠ 这两颗是 Arith11：signed 是**布尔**。UnaryPlus 落进 {in1,in2} 分支的话，
       //   对象恒为 truthy ⇒ `toBigInt(signed)` 会把它错读成有符号（形状即语义）。
-      items.push({ label: `${sgnOf() ? '√ ' : ''}${t('有符号')}`, action: () => {
+      items.push({ label: `${sgnOf() ? '√ ' : ''}${t('有符号')}`, id: 'signed', action: () => {
         const next = !sgnOf();
         ctx.reconfigureCell(cellId, { signed: next });
         ctx.showToast(t('{name}：有符号＝{state}（器件已重建）', { name: sgnName, state: next ? t('开') : t('关') }));
@@ -329,7 +330,7 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
       //   shiftHelp 逐脚取符号。把这条写进 toast，免得用户开了一脚看没变化以为坏了。
       const andRule = !SHIFT_TYPES.includes(type);
       for (const k of keys) {
-        items.push({ label: `${sgnOf(k) ? '√ ' : ''}${t('{pin} 有符号', { pin: sgnLabel[k] })}`, action: () => {
+        items.push({ label: `${sgnOf(k) ? '√ ' : ''}${t('{pin} 有符号', { pin: sgnLabel[k] })}`, id: 'signed-' + k, action: () => {
           const next: Record<string, boolean> = { in1: sgnOf('in1'), in2: sgnOf('in2') };
           if (SHIFT_TYPES.includes(type)) next.out = sgnOf('out');
           next[k] = !next[k];
@@ -342,7 +343,7 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
       // （Vector3vl.make 的初值语义：0＝补 x、-1＝补 0、signbit＝补符号）——$shiftx 那一族
       // （右移出界/负移量左移出界）靠它把结果变成 x 而不是错的 0。同样只能构造期给。
       if (SHIFT_TYPES.includes(type)) {
-        items.push({ label: `${cell.get('fillx') ? '√ ' : ''}${t('移出空隙补 x')}`, action: () => {
+        items.push({ label: `${cell.get('fillx') ? '√ ' : ''}${t('移出空隙补 x')}`, id: 'fillx', action: () => {
           const next = !cell.get('fillx');
           ctx.reconfigureCell(cellId, { fillx: next });
           ctx.showToast(t('{name}：移出空隙补 x＝{state}（器件已重建）', { name: sgnName, state: next ? t('开') : t('关') }));
@@ -371,17 +372,17 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
     items.push({ label: t('编辑注释'), hint: t('双击'), action: () => ctx.startNoteEdit(cell) });
   }
   if (type === 'Subcircuit') {
-    items.push({ label: t('查看内部电路'), hint: t('双击'), action: () => ctx.openInner(cell) });
+    items.push({ label: t('查看内部电路'), id: 'open-inner', hint: t('双击'), action: () => ctx.openInner(cell) });
     // 绑定（与编译模式一致：「绑定...」开对话框；样式也同款）——实例按 celltype 名绑定
     // 部件文件，「绑定...」改这个名字并重建实例（rebindSubcircuitCell 单一主人）。
-    items.push({ label: t('绑定...'), hint: '▶', action: () => {
+    items.push({ label: t('绑定...'), id: 'bind', hint: '▶', action: () => {
       setTimeout(() => {
         ctx.openRebind(cellId, String(cell.get('celltype') || ''));
       }, 0);
     } });
     // 绑定闭环（R39）：把该子电路存为**可编辑部件文件**（.djs，同文件夹）——
     // 内部嵌套的绑定式子部件递归入库并按名绑定。导出 .djs 时闭包自动随行。
-    items.push({ label: t('保存为部件（可编辑电路）'), input: {
+    items.push({ label: t('保存为部件（可编辑电路）'), id: 'save-part-name', input: {
       value: String(cell.get('celltype') || cell.get('label') || ''),
       placeholder: t('部件名'),
       onCommit: (v: string) => {

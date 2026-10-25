@@ -244,10 +244,10 @@ const READ_FN = `function vec(v){ if(v==null) return 'n/a'; try{ if(typeof v.toB
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     }, ids5.Constant[0]);
     await page.mouse.click(pt.x, pt.y, { button: 'right' }); await sleep(600);
-    const hasInput = await page.evaluate(() => !!document.querySelector('input[placeholder="二进制，如 1010"]'));
+    const hasInput = await page.evaluate(() => !!document.querySelector('[data-vv-item="constant"] input'));
     console.log('    右键菜单含常量值输入 =', hasInput);
     if (hasInput) {
-      await page.fill('input[placeholder="二进制，如 1010"]', '1');
+      await page.fill('[data-vv-item="constant"] input', '1');
       await page.keyboard.press('Enter'); await sleep(900);
       const lamp = await page.evaluate((id) => {
         const p = window.__sandboxPaper;

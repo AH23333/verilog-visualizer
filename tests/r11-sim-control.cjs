@@ -130,8 +130,9 @@ async function boot(page) {
       : ((tAfter > tC) ? ok('Step advances paused sim', `${tC}->${tAfter} (+${tAfter - tC})`)
         : bad('Step advances paused sim', `${tC}->${tAfter}`));
     (lampBefore !== lampAfter) ? ok('Step flips Clock-driven Lamp', `${lampBefore} -> ${lampAfter}`) : bad('Step flips Clock-driven Lamp', `${lampBefore} -> ${lampAfter}`);
-    const pauseLabel = await page.locator('[data-testid="sim-toggle"]').textContent();
-    pauseLabel.trim() === '运行' ? ok('Pause toggled label to 运行') : bad('Pause label', pauseLabel);
+    // R244（#153 第二子）：判据迁 data-running 锚；旧版对「运行」上屏文案＝文案锚
+    const runningAttr = await page.locator('[data-testid="sim-toggle"]').getAttribute('data-running');
+    runningAttr === 'false' ? ok('Pause toggled sim to paused (data-running=false)') : bad('Pause state attr', `data-running=${runningAttr}`);
 
     dialogs.length === 0 ? ok('0 native dialogs') : bad('native dialogs', dialogs.join('; '));
     const typeErrors = errors.filter(e => /TypeError/i.test(e));

@@ -212,7 +212,7 @@ async function openEditor(page) {
             return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
           }, { id: cid });
           if (!r) { notes.push(`常量 ${cid} 取不到盒体点`); return false; }
-          try { await UI.menuSet(page, '常量值', val, r); }
+          try { await UI.menuSet(page, 'data-vv-item="constant"', val, r); }
           catch (e) { notes.push(`常量设 ${val} 失败：${String(e.message).slice(0, 60)}`); return false; }
           await sleep(800);
           return true;
@@ -305,7 +305,7 @@ async function openEditor(page) {
       // ---- [6] 部分参数的重建不许抹掉其余构造期参数（菜单改位宽） ----
       await waitPaper(page);
       const r6 = await UI.cellRect(page, 'Dff');
-      await UI.menuSet(page, '位宽', '6', { x: r6.x, y: r6.y });
+      await UI.menuSet(page, 'data-vv-item="bit-width"', '6', { x: r6.x, y: r6.y });
       const s6 = await page.evaluate(SNAP, id);
       const carried = s6 && s6.bits === 6 && s6.initial === '0000' && s6.srst_value === '0101'
         && s6.keys.includes('clr') && s6.keys.includes('srst') && !s6.keys.includes('clock');

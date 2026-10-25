@@ -73,7 +73,7 @@ const freePort = (p) => {
     if (!center) { bad('[3] 右键打开状态机转移表编辑窗', '找不到 FSM 器件视图（画布没渲染出该 cell）'); }
     let modalOpen = false;
     try {
-      await UI.menuClick(page, '转移表…', center);
+      await UI.menuClick(page, 'data-vv-item="fsm-table"', center);
       modalOpen = await page.locator('[data-fsm-modal]').count() > 0;
     } catch (e) { modalOpen = false; }
     (modalOpen ? ok : bad)('[3] 右键打开状态机转移表编辑窗', modalOpen ? '' : '菜单项或弹窗没出现');

@@ -164,7 +164,7 @@ const FEED = async (a) => {
     // [2] 改案件表 0,2,5
     if (!(await menuOn('MuxSparse'))) skip('[2] 改分支取值表真的重建端口', '拿不到 MuxSparse 的屏幕坐标');
     else {
-      await UI.menuSet(page, '分支取值表', '0,2,5', null);
+      await UI.menuSet(page, 'data-vv-item="sparse-cases"', '0,2,5', null);
       const r2 = await page.evaluate(READ, 'MuxSparse');
       console.log('  [改表后读数]', J(r2));
       const cases = Array.isArray(r2.inputs) ? r2.inputs.length : -1;
@@ -175,7 +175,7 @@ const FEED = async (a) => {
       // [3] 加默认分支
       if (!(await menuOn('MuxSparse'))) skip('[3] 默认分支加一行端口', '菜单打不开');
       else {
-        const btn = page.locator('[data-context-menu] button:has-text("加默认分支")').first();
+        const btn = page.locator('[data-context-menu] [data-vv-item="toggle-default-branch"]').first();
         if (!(await btn.count())) { skip('[3] 默认分支加一行端口', '菜单里没有那颗按钮'); }
         else {
           await btn.evaluate((el) => el.click()); await sleep(700);

@@ -37,7 +37,12 @@ async function waitForServer(t = 20000) {
 const clickActivity = async (page, key) => { await page.locator(`button[data-activity="${key}"]`).first().click(); await sleep(700); };
 const ensureFilesPanel = async (page) => { if (!await page.evaluate(() => !!document.querySelector('[data-sandbox-filetree]'))) await clickActivity(page, 'files'); await sleep(600); };
 const ensureSandbox = async (page) => { if (!await page.evaluate(() => !!document.querySelector('[data-sandbox-wrapper]'))) await clickActivity(page, 'sandbox'); await sleep(1200); };
+// R244（#153 第二子）：'data-vv-item=' 前缀＝菜单 id 锚点（chrome 项）；裸文本＝文本前缀（数据值豁免）
 const clickMenuItem = (page, prefix) => page.evaluate((p) => {
+  if (String(p).startsWith('data-vv-item=')) {
+    const b = document.querySelector(`[data-context-menu] [${p}]`);
+    if (!b) return false; b.click(); return true;
+  }
   const menus = Array.from(document.querySelectorAll('div')).filter(d => getComputedStyle(d).position === 'fixed' && d.querySelectorAll('button, input').length >= 1);
   const m = menus[menus.length - 1]; if (!m) return false;
   const b = Array.from(m.querySelectorAll('button')).find(x => (x.textContent || '').trim().startsWith(p));
@@ -96,7 +101,7 @@ async function openExpand(page, gateName) {
     const st = await page.evaluate(() => {
       const ip = window.__innerPaper; if (!ip) return { ready: false };
       return { ready: true, devs: ip.model.getElements().length, links: ip.model.getLinks().length,
-        fail: Array.from(document.querySelectorAll('span')).some(t => (t.textContent || '').includes('渲染失败')) };
+        fail: !!document.querySelector('[data-testid="expand-fail"]') };
     });
     if (st.ready && (st.links > 0 || st.fail || i > 5)) return st;
   }
@@ -200,7 +205,7 @@ endmodule
     // ===== [4] 保存为部件（画布含实例）→ 嵌套递归入库 =====
     await UI.newSandboxFile(page);
     await clickActivity(page, 'modules'); await sleep(500);
-    for (const n of ['输入 / 输出', '运算', '比较']) { try { await page.getByText(n, { exact: true }).first().click({ timeout: 600 }); await sleep(100); } catch {} }
+    for (const k of ['io', 'arith', 'compare']) { try { await page.locator(`[data-testid="group-toggle"][data-group-key="${k}"]`).first().click({ timeout: 600 }); await sleep(100); } catch {} }
     await require('./_ui.cjs').ensurePalette(page);
     for (const t of ['Input', 'Output']) { await page.locator(`button[data-gate="${t}"]`).first().click(); await sleep(300); }
     // 放置 sub1 实例（部件面板）
@@ -209,7 +214,7 @@ endmodule
     placedSub >= 1 ? ok('[4b] 部件实例可从定义放置') : bad('[4b] 实例放置失败');
     await clickActivity(page, 'hierarchy'); await sleep(500);
     await page.locator('[data-testid="save-as-gate"]').first().click(); await sleep(400);
-    await page.locator('input[placeholder="自定义门名称"]').fill('WRAPPER');
+    await page.locator('input[data-testid="gate-name-input"]').fill('WRAPPER');
     await page.locator('[data-testid="confirm-save-gate"]').first().click(); await sleep(700);
     const wrap = await page.evaluate(() => {
       const files = JSON.parse(localStorage.getItem('verilog-viz-sandbox-files') || '{}');
@@ -266,7 +271,7 @@ endmodule
       (async () => {
         try {
           await page.locator(`[data-sbfile="${copyFileName}"]`).first().click({ button: 'right', timeout: 5000 }); await sleep(450);
-          await clickMenuItem(page, '导出 JSON');
+          await clickMenuItem(page, 'data-vv-item="export-json"');
         } catch (e) { console.log('    [6] 菜单失败:', String(e).slice(0, 80)); }
       })();
     });

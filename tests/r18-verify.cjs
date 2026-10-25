@@ -169,7 +169,7 @@ const portCenterClient = async (page, cellId, portId) => page.evaluate(([id, p])
     await page.locator('[data-testid="save-as-gate"]').click(); await sleep(500);
     const titles = await page.evaluate(() => [...document.querySelectorAll('button')].map(b => b.title).filter(Boolean));
     console.log('    可用按钮 title =', JSON.stringify(titles));
-    await page.fill('input[placeholder="自定义门名称"]', 'MYGATE'); await sleep(200);
+    await page.fill('input[data-testid="gate-name-input"]', 'MYGATE'); await sleep(200);
     await page.keyboard.press('Enter'); await sleep(900);
     const gateCount = await page.evaluate(() => window.__sandboxGates.list().length);
     console.log('    已保存自定义门数量 =', gateCount);
@@ -222,7 +222,7 @@ const portCenterClient = async (page, cellId, portId) => page.evaluate(([id, p])
     });
     await page.mouse.click(subCenter.x, subCenter.y, { clickCount: 2 }); await sleep(1000);
     const modal = await page.evaluate(() => {
-      const el = [...document.querySelectorAll('span')].find(d => /^内部电路：/.test((d.textContent || '').trim()));
+      const el = document.querySelector('[data-testid="expand-title"]');
       if (!el) return null;
       const views = [...document.querySelectorAll('.joint-cell')].length;
       return { text: el.textContent, views };
@@ -232,8 +232,7 @@ const portCenterClient = async (page, cellId, portId) => page.evaluate(([id, p])
     await page.screenshot({ path: path.join(PROJECT_ROOT, '.tmpbuild', 'r18-inner.png') });
     await page.keyboard.press('Escape'); await sleep(400);
     await page.evaluate(() => {
-      const btn = [...document.querySelectorAll('button')].find(b => b.textContent?.trim() === '×' && b.title === '关闭');
-      btn?.click();
+      document.querySelector('button[data-testid="expand-close"]')?.click();
     });
     await sleep(400);
 

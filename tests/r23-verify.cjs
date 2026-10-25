@@ -112,10 +112,13 @@ const setInputVal = async (page, id, val) => page.evaluate(({ id, val }) => {
   return true;
 }, { id, val });
 const menuClick = async (page, label, exact = true) => {
-  // 菜单项是按钮文本（可能拼接英文 hint），用包含匹配
-  const loc = exact
-    ? page.locator(`button:text-is("${label}")`)
-    : page.locator(`button:has-text("${label}")`);
+  // 菜单项是按钮文本（可能拼接英文 hint），用包含匹配；
+  // R244（#153 第二子）：'data-vv-item=' 前缀＝菜单 id 锚（chrome 迁移，语言无关），exact 不参与
+  const loc = String(label).startsWith('data-vv-item=')
+    ? page.locator(`[${label}]`)
+    : exact
+      ? page.locator(`button:text-is("${label}")`)
+      : page.locator(`button:has-text("${label}")`);
   await loc.first().click(); await sleep(400);
 };
 // 走真实右键菜单改器件位宽（openCellMenu → 位宽 input → Enter）
@@ -340,7 +343,7 @@ const setBits = async (page, id, n) => {
     console.log('\n===== [3] 插入示例：半加器 =====');
     // 在画布空白处右键
     await page.mouse.click(1100, 700, { button: 'right' }); await sleep(500);
-    await menuClick(page, '插入示例', false);       // 打开二级菜单
+    await menuClick(page, 'data-vv-item="insert-example"', false);       // 打开二级菜单
     await menuClick(page, '半加器', false);
     await sleep(800);
     // 插入后 id 带批号（exA_1…），按前缀唯一查找
@@ -362,7 +365,7 @@ const setBits = async (page, id, n) => {
     // ===== [4] 插入示例·4 位计数器 =====
     console.log('\n===== [4] 插入示例：4 位二进制计数器 =====');
     await page.mouse.click(1150, 760, { button: 'right' }); await sleep(500);
-    await menuClick(page, '插入示例', false);
+    await menuClick(page, 'data-vv-item="insert-example"', false);
     await menuClick(page, '4 位二进制计数器', false);
     await sleep(900);
     const clkId = await exId(page, 'exClk');
@@ -413,11 +416,11 @@ const setBits = async (page, id, n) => {
     console.log('\n===== [6] 重复插入示例 =====');
     const cntBefore = await page.evaluate(() => window.__sandboxPaper.model.getCells().filter(c => !c.isLink()).length);
     await page.mouse.click(950, 620, { button: 'right' }); await sleep(500);
-    await menuClick(page, '插入示例', false);
+    await menuClick(page, 'data-vv-item="insert-example"', false);
     await menuClick(page, '半加器', false);
     await sleep(800);
     await page.mouse.click(1200, 800, { button: 'right' }); await sleep(500);
-    await menuClick(page, '插入示例', false);
+    await menuClick(page, 'data-vv-item="insert-example"', false);
     await menuClick(page, '半加器', false);
     await sleep(900);
     const rep = await page.evaluate(() => {

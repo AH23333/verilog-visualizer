@@ -164,6 +164,7 @@ export default function CanvasToolbar({
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
       <button
         onClick={onCopyToSandbox}
+        data-testid="copy-sandbox"
         title={t('把当前电路落成工作区里的一颗新 .djs，进行自由二次编辑')}
         style={{
           display: 'inline-flex', alignItems: 'center', gap: 6,

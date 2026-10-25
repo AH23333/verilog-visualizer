@@ -270,7 +270,13 @@ async function dragWire(page, fromPort, toPort) {
  *   ③ 右键后菜单是异步渲染的，必须**等它真的出现**再点，不能只 sleep 赌时机。
  */
 async function menuClick(page, label, at = null) {
-  const item = page.locator(`[data-context-menu] button:has-text("${label}")`).first();
+  // R244（#153 第二子）：label 以 'data-vv-item=' 开头＝按菜单 id 锚点点（chrome 项迁移，
+  //   #172 应用内换语言不炸）；裸文本＝has-text（示例名/文件名等数据值豁免族）。
+  const item = page.locator(
+    String(label).startsWith('data-vv-item=')
+      ? `[data-context-menu] [${label}]`
+      : `[data-context-menu] button:has-text("${label}")`,
+  ).first();
   const menuOpen = () => page.locator('[data-context-menu]').count();
   // ⚠ **`at === null` 表示「菜单已经开着了」，只负责点那一项** —— 这是两级菜单的用法：
   //   先 `menuClick(page, '插入示例', 空白点)`（它会自己右键），菜单展开出第二级，
@@ -314,7 +320,11 @@ async function menuSet(page, label, value, at = null) {
   if (at) { await page.mouse.click(at.x, at.y, { button: 'right' }); await sleep(400); }
   const root = page.locator('[data-context-menu]');
   if (!(await root.count())) throw new Error(`menuSet: 右键菜单没打开（要填的项是「${label}」）`);
-  const row = root.locator('div').filter({ has: page.locator(`span:text-is("${label}")`) }).first();
+  // R244（#153 第二子）：label 传 'data-vv-item="<id>"'＝按菜单 id 锚点（chrome 项，#172 换语言不炸）；
+  // 裸文本＝span:text-is（自定义门名等数据值豁免族）。
+  const row = String(label).startsWith('data-vv-item=')
+    ? root.locator(`[${label}]`).first()
+    : root.locator('div').filter({ has: page.locator(`span:text-is("${label}")`) }).first();
   if (!(await row.count())) throw new Error(`menuSet: 菜单里没有内联编辑项「${label}」`);
   const input = row.locator('input').first();
   await input.fill(String(value));
@@ -363,7 +373,7 @@ async function busDialog(page, { total, groupWidth, apply = true } = {}) {
     const n = Math.floor(Number(total ?? 8) / Number(groupWidth));
     await root.locator(`button:text-is("${groupWidth} 位 ×${n}")`).first().click(); await sleep(150);
   }
-  await root.locator(apply ? 'button:text-is("应用")' : 'button:text-is("取消")').first().click();
+  await root.locator(apply ? '[data-vv-ok]' : '[data-vv-cancel]').first().click();
   await sleep(400);
   return true;
 }
@@ -725,12 +735,13 @@ async function uninstallHostStub(page) {
   await page.evaluate(() => { delete window.acquireVsCodeApi; });
 }
 
-/** 点真「复制到沙盒」并交回宿主载荷。锚点是按钮**文字**：那颗的 title 早就改成说明文案了
- *  （`src/canvas/CanvasToolbar.tsx` 的 `title="把当前电路落成工作区里的一颗新 .djs…"`），
- *  老夹具的 `button[title*="复制到沙盒"]` 是死锚点——红的是夹具不是产品。 */
+/** 点真「复制到沙盒」并交回宿主载荷。锚点是 `data-testid="copy-sandbox"`（R244/#153 第二子：
+ *  按钮文字与 title 都是 t() 文案，#172 应用内换语言会炸 has-text；testid 与语言无关。
+ *  历史锚点沿革：老夹具 `button[title*="复制到沙盒"]` 是死锚（title 改成说明文案）；
+ *  R244 之前的 `button:has-text("复制到沙盒")` 是文案锚，本批迁走。） */
 async function copyToSandboxCapture(page, { tries = 60, napMs = 300 } = {}) {
   await installHostStub(page);
-  await page.locator('button:has-text("复制到沙盒")').first().click();
+  await page.locator('[data-testid="copy-sandbox"]').first().click();
   let req = null, methods = [];
   for (let i = 0; i < tries && !req; i++) {
     const seen = await page.evaluate(() => ({

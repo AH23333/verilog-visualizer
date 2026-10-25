@@ -47,7 +47,7 @@ async function waitForServer(t = 20000) {
 
     // [1] 半加器
     await page.mouse.click(1100, 700, { button: 'right' }); await sleep(500);
-    await page.locator('button:has-text("插入示例")').first().click(); await sleep(400);
+    await page.locator('[data-vv-item="insert-example"]').first().click(); await sleep(400);
     await page.locator('button:has-text("半加器")').first().click(); await sleep(900);
     const v1 = await exportV();
     console.log('    --- 半加器 Verilog ---\n' + v1.split('\n').slice(0, 14).join('\n'));
@@ -70,7 +70,7 @@ async function waitForServer(t = 20000) {
 
     // [2][3][4] 时序电路：插入计数器（Clock + 4×Dff + Not + Lamp）
     await page.mouse.click(1150, 760, { button: 'right' }); await sleep(500);
-    await page.locator('button:has-text("插入示例")').first().click(); await sleep(400);
+    await page.locator('[data-vv-item="insert-example"]').first().click(); await sleep(400);
     await page.locator('button:has-text("4 位二进制计数器")').first().click(); await sleep(900);
     const v2 = await exportV();
     const checks2 = [

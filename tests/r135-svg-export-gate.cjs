@@ -145,7 +145,12 @@ async function menuExport(page, item, at) {
   await page.mouse.down({ button: 'right' });
   await page.mouse.up({ button: 'right' });
   await sleep(800);
-  const btn = page.locator(`[data-context-menu] button:has-text("${item}")`).first();
+  // R244（#153 第二子）：item 以 'data-vv-item=' 开头＝菜单 id 锚（chrome 迁移）；裸文本＝has-text（数据值豁免）
+  const btn = page.locator(
+    String(item).startsWith('data-vv-item=')
+      ? `[data-context-menu] [${item}]`
+      : `[data-context-menu] button:has-text("${item}")`,
+  ).first();
   if (!await btn.count()) {
     const seen = await page.evaluate(() => {
       const m = document.querySelector('[data-context-menu]');
@@ -242,7 +247,7 @@ function framed(vb, cb) {
     });
     let svgDl = null, jsonDl = null, netDl = null;
     const fails = [];
-    for (const [key, item] of [['svg', '导出 SVG'], ['json', '导出电路 JSON'], ['net', '导出综合网表']]) {
+    for (const [key, item] of [['svg', 'data-vv-item="export-svg"'], ['json', 'data-vv-item="export-json"'], ['net', 'data-vv-item="export-netlist"']]) {
       try {
         const r = await menuExport(page, item, at);
         if (key === 'svg') svgDl = r; else if (key === 'json') jsonDl = r; else netDl = r;

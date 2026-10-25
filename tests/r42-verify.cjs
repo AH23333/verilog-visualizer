@@ -96,18 +96,18 @@ const zoomAt = (page, hook, idx) => page.evaluate(async (a) => { const p = a.hoo
 
 const readInner = (page) => page.evaluate(() => {
   const host = document.querySelector('[data-inner-host]'); const p = window.__innerPaper;
-  const txt = document.body.textContent || '';
   const ports = p ? p.model.getCells().filter((c) => c.get('type') === 'Subcircuit').map((c) => (c.get('ports').items || []).map((x) => x.id).join(',')) : [];
-  // 面包屑：弹窗标题行里的层级按钮（顶层 + 每钻一层多一枚）
-  const crumbs = Array.from(document.querySelectorAll('button')).map((b) => (b.textContent || '').trim())
-    .filter((t) => /^(multiplier|adder|full_adder|counter|sel4|子部件|内嵌子电路)$/.test(t));
+  // 面包屑：弹窗标题行里的层级按钮（顶层 + 每钻一层多一枚）——data-crumb 身份锚（R244/#153）
+  const crumbs = Array.from(document.querySelectorAll('[data-crumb]')).map((b) => (b.textContent || '').trim());
+  const st = document.querySelector('[data-skipped]');
+  const fe = document.querySelector('[data-testid="expand-fail"]');
   return {
     modal: !!host, devs: p ? p.model.getElements().length : 0, links: p ? p.model.getLinks().length : 0,
     conns: host ? host.querySelectorAll('.connection').length : 0,
     scale: p ? p.scale().sx : 0,
-    skipped: /(\d+) 条连线无法还原/.exec(txt)?.[1] || '0',
-    full: txt.includes('完整还原'),
-    fail: (txt.match(/内部电路渲染失败[^\n]{0,120}/) || [])[0] || '',
+    skipped: st ? String(st.getAttribute('data-skipped') || '0') : '0',
+    full: st ? st.getAttribute('data-full') === 'true' : false,
+    fail: fe ? String(fe.textContent || '') : '',
     subPorts: ports, crumbs,
   };
 });

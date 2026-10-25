@@ -29,13 +29,12 @@ const clickActivity = async (page, key) => {
   await page.locator(`button[data-activity="${key}"]`).first().click(); await sleep(600);
 };
 const inSandbox = (page) => page.evaluate(() => !!document.querySelector('[data-sandbox-wrapper]'));
-/** 沙盒侧栏标题（文件 / 部件 / 层次结构） */
+/** 沙盒侧栏面板语境（R244/#153：读 data-panel 锚，不再对上屏标题文案） */
 const sidebarTitle = (page) => page.evaluate(() => {
   const bar = document.querySelector('[data-sandbox-sidebar]');
   if (!bar) return null;
-  const span = Array.from(bar.querySelectorAll('span'))
-    .find(s => ['文件', '部件', '层次结构'].includes((s.textContent || '').trim()));
-  return span ? span.textContent.trim() : null;
+  const el = bar.querySelector('[data-panel]');
+  return el ? el.getAttribute('data-panel') : null;
 });
 
 (async () => {
@@ -67,7 +66,7 @@ const sidebarTitle = (page) => page.evaluate(() => {
     await clickActivity(page, 'sandbox'); await sleep(800);
     const t3 = await sidebarTitle(page);
     console.log('    语境保持:', JSON.stringify({ t1, t2, t3 }));
-    (t1 === '文件' && t2 === '部件' && t3 === '层次结构')
+      (t1 === 'files' && t2 === 'modules' && t3 === 'hierarchy')
       ? ok('[2] 进入沙盒保持进入前的面板语境')
       : bad('[2] 沙盒面板语境异常', JSON.stringify({ t1, t2, t3 }));
 
@@ -109,7 +108,7 @@ const sidebarTitle = (page) => page.evaluate(() => {
     await UI.newSandboxFile(page);
     await clickActivity(page, 'modules'); await sleep(500);
     // 「输入 / 输出」分组默认折叠 → 点组头展开
-    await page.getByText('输入 / 输出', { exact: true }).first().click(); await sleep(400);
+    await page.locator('[data-testid="group-toggle"][data-group-key="io"]').first().click(); await sleep(400);
     await require('./_ui.cjs').clickGate(page, 'Input'); await sleep(400);
     await require('./_ui.cjs').clickGate(page, 'Output'); await sleep(400);
     const io = await page.evaluate(() => {
@@ -122,7 +121,7 @@ const sidebarTitle = (page) => page.evaluate(() => {
 
     await clickActivity(page, 'hierarchy'); await sleep(500);
     await page.locator('[data-testid="save-as-gate"]').first().click(); await sleep(400);
-    await page.locator('input[placeholder="自定义门名称"]').fill('MyGate32');
+    await page.locator('input[data-testid="gate-name-input"]').fill('MyGate32');
     await page.locator('[data-testid="confirm-save-gate"]').first().click(); await sleep(600);
     const gateSaved = await page.evaluate(() => {
       // R39：部件 = 沙盒文件系统里 role:'part' 的可编辑 .djs 文件（cells 画布格式）
@@ -139,19 +138,15 @@ const sidebarTitle = (page) => page.evaluate(() => {
     // ========== [4] 右键二级分类导航 + 自定义门分组 ==========
     await page.mouse.click(760, 460, { button: 'right' }); await sleep(500);
     await page.locator('[data-context-menu] [data-vv-item="place-part"]').click(); await sleep(500);
-    const catsRaw = await page.evaluate(() => {
-      const menus = Array.from(document.querySelectorAll('div'))
-        .filter(d => getComputedStyle(d).position === 'fixed' && d.querySelectorAll('button').length > 3);
-      const m = menus[menus.length - 1];
-      return m ? Array.from(m.querySelectorAll('button')).map(b => (b.textContent || '').trim()) : null;
-    });
-    // hint（type / ▶）拼在 label 后面，剥离后比对
-    const cats = catsRaw && catsRaw.map(t => t.replace(/▶$/, '').trim());
-    console.log('    分类菜单:', JSON.stringify(catsRaw));
-    const wantCats = ['逻辑门', '输入 / 输出', '时序', '运算', '比较', '选择 / 移位', '总线', '存储', '显示', '自定义门'];
-    (cats && wantCats.every(c => cats.includes(c)) && !cats.includes('And'))
+    // R244（#153）：分类在场判据迁 data-vv-item id 锚（wantCats 中文组名＝上屏文案，#172 换语言会炸）
+    const catIds = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-context-menu] [data-vv-item]')].map(b => b.getAttribute('data-vv-item')));
+    console.log('    分类菜单 id:', JSON.stringify(catIds));
+    (catIds.filter(x => String(x).startsWith('part-cat-')).length >= 10
+      && catIds.includes('part-cat-gates-custom')
+      && !catIds.some(x => String(x).startsWith('part-place-')))
       ? ok('[4a] 放置部件为二级分类导航（含自定义门，不再平铺全部器件）')
-      : bad('[4a] 分类菜单异常', JSON.stringify(cats));
+      : bad('[4a] 分类菜单异常', JSON.stringify(catIds));
 
     // 进「时序」分类 → 放一个 D 触发器（验证分类项可放置）
     await page.locator('[data-context-menu] [data-vv-item="part-cat-sequential"]').click(); await sleep(500);
@@ -163,7 +158,7 @@ const sidebarTitle = (page) => page.evaluate(() => {
       const m = menus[menus.length - 1];
       return m ? Array.from(m.querySelectorAll('button')).map(b => ({ id: b.getAttribute('data-vv-item') || '', text: (b.textContent || '').trim() })) : null;
     });
-    (seqItems && seqItems[0]?.id === 'place-part' && seqItems.some(x => x.text.includes('触发器')))
+    (seqItems && seqItems[0]?.id === 'place-part' && seqItems.some(x => x.id === 'part-place-Dff'))
       ? ok('[4b] 分类 → 组内器件列表（返回锚=首颗 place-part）', `${seqItems.length} 项`)
       : bad('[4b] 组内列表异常', JSON.stringify(seqItems));
     await page.locator('[data-vv-item="part-place-Dff"]').last().click(); await sleep(600);
@@ -179,7 +174,14 @@ const sidebarTitle = (page) => page.evaluate(() => {
     await page.locator('[data-context-menu] [data-vv-item="place-part"]').click(); await sleep(400);
     // 菜单按钮文本是「自定义门▶」（label+hint）；has-text 会误匹配侧栏的「保存为自定义门」。
     // 这里直接在"最上层 fixed 菜单容器"里按文本前缀找按钮并点击（与断言同一套定位逻辑）。
+    // R244（#153）：'data-vv-item=' 前缀＝菜单 id 锚（chrome 项）；裸文本＝文本前缀（自定义门名＝数据值豁免）
     const clickMenuItem = async (prefix) => page.evaluate((p) => {
+      if (String(p).startsWith('data-vv-item=')) {
+        const b = document.querySelector(`[data-context-menu] [${p}]`);
+        if (!b) return false;
+        b.click();
+        return true;
+      }
       // 注意：自定义门子菜单只有 2 个按钮（返回分类 + 门项），阈值用 >= 2
       const menus = Array.from(document.querySelectorAll('div'))
         .filter(d => getComputedStyle(d).position === 'fixed' && d.querySelectorAll('button').length >= 2);
@@ -191,7 +193,7 @@ const sidebarTitle = (page) => page.evaluate(() => {
       b.click();
       return true;
     }, prefix);
-    (await clickMenuItem('自定义门')) ? await sleep(400) : bad('[5] 分类菜单里没有「自定义门」');
+    (await clickMenuItem('data-vv-item="part-cat-gates-custom"')) ? await sleep(400) : bad('[5] 分类菜单里没有「自定义门」');
     (await clickMenuItem('MyGate32')) ? await sleep(700) : bad('[5] 自定义门列表里没有 MyGate32');
     const subPlaced = await page.evaluate(() => {
       const p = window.__sandboxPaper;
@@ -217,8 +219,7 @@ const sidebarTitle = (page) => page.evaluate(() => {
       await page.mouse.click(zoomPt.x, zoomPt.y); await sleep(1200);
       const inner = await page.evaluate(() => {
         const host = document.querySelector('[data-inner-host]');
-        const title = Array.from(document.querySelectorAll('span'))
-          .find(s => (s.textContent || '').startsWith('内部电路：'));
+        const title = document.querySelector('[data-testid="expand-title"]');
         const svg = host ? host.querySelector('svg') : null;
         return { open: !!host, hasSvg: !!svg, title: title ? title.textContent.trim() : null };
       });
@@ -233,15 +234,16 @@ const sidebarTitle = (page) => page.evaluate(() => {
     // ========== [6] 部件库分组折叠：默认只开「逻辑门」 ==========
     await clickActivity(page, 'modules'); await sleep(500);
     // 收起 [3] 里展开过的「输入 / 输出」，恢复到默认只有「逻辑门」展开的状态
-    await page.getByText('输入 / 输出', { exact: true }).first().click(); await sleep(400);
+    await page.locator('[data-testid="group-toggle"][data-group-key="io"]').first().click(); await sleep(400);
     const collapsed2 = await page.evaluate(() => {
       const bar = document.querySelector('[data-sandbox-sidebar]');
-      // 组头自己带 title="收起分组"/"展开分组"，它的 parent 就是那一组的容器 ⇒
+      // 组头自带 data-group-key / data-collapsed（R244/#153 身份锚），它的 parent 就是那一组的容器 ⇒
       // 「哪组开着 / 开着的组里有几颗」全部**从 DOM 现算**，不抄成员表。
       const heads = Array.from(bar.querySelectorAll('div[data-testid="group-toggle"]'));
       const groups = heads.map((h) => ({
         name: (h.querySelector('span')?.textContent || '').trim(),
-        open: h.getAttribute('title') === '收起分组',
+        key: h.getAttribute('data-group-key'),
+        open: h.getAttribute('data-collapsed') === 'false',
         items: Array.from(h.parentElement ? h.parentElement.querySelectorAll(':scope > button[data-gate]') : [])
           .map((b) => b.getAttribute('data-gate')),
       }));
@@ -254,14 +256,14 @@ const sidebarTitle = (page) => page.evaluate(() => {
     // 判据改成说自己的射程：只有一组开着、开着的正是「逻辑门」、库里可见的颗数==那一组的颗数
     // （其余组一颗都不许漏出来），且不少于 7 颗（防止"组是空的所以全绿"）。
     const opened = collapsed2.groups.filter((g) => g.open);
-    const shapeOk = collapsed2.headers >= 8 && opened.length === 1 && opened[0].name === '逻辑门'
+    const shapeOk = collapsed2.headers >= 8 && opened.length === 1 && opened[0].key === 'gates'
       && collapsed2.visible.length >= 7 && collapsed2.visible.length === opened[0].items.length;
     shapeOk
       ? ok('[6] 默认只展开「逻辑门」一组：库里可见颗数恰好等于该组颗数，其余组一颗不漏（成员随调色板定义，不钉死）',
         `组头 ${collapsed2.headers} 个，开着=${opened[0].name}(${opened[0].items.length} 颗)，可见=${collapsed2.visible.length}`)
       : bad('[6] 分组折叠形状异常', JSON.stringify({ headers: collapsed2.headers, opened, visible: collapsed2.visible }));
     const baseVisible = collapsed2.visible.length;
-    await page.getByText('显示', { exact: true }).first().click(); await sleep(400);
+    await page.locator('[data-testid="group-toggle"][data-group-key="display"]').first().click(); await sleep(400);
     const displayVisible = await page.evaluate(() => {
       const bar = document.querySelector('[data-sandbox-sidebar]');
       return bar.querySelectorAll('button[data-gate]').length;
@@ -304,7 +306,7 @@ const sidebarTitle = (page) => page.evaluate(() => {
             ? ok('[7] 「复制到沙盒」投递 → 画布粘贴落地且 stash 消费', seeded.name + ': ' + pre0 + ' → ' + after.cells)
             : bad('[7] 粘贴落地异常', JSON.stringify(after));
           // 二次编辑臂保持原判据语义（粘贴后的画布仍能继续放件）：[6b] 已展开「显示」组，Lamp 在架。
-          try { await page.getByText('显示', { exact: true }).first().click({ timeout: 2000 }); } catch { }
+          try { await page.locator('[data-testid="group-toggle"][data-group-key="display"]').first().click({ timeout: 2000 }); } catch { }
           await require('./_ui.cjs').clickGate(page, 'Lamp'); await sleep(500);
           const editable = await page.evaluate(() => {
             const p = window.__sandboxPaper;

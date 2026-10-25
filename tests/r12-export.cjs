@@ -177,16 +177,23 @@ function netlistLooksOk(p) { const b = fs.readFileSync(p, 'utf8'); return /modul
     const hasPngHook = await page.evaluate(() => !!(window.__sandboxExport && 'pngDataUrl' in window.__sandboxExport));
     hasPngHook ? bad('QC hook pngDataUrl still exposed') : ok('QC hook pngDataUrl removed');
     await page.mouse.click(1100, 700, { button: 'right' }); await sleep(500);
-    const menuTxt = await page.evaluate(() => {
+    // R244（#153 第二子）：导出三件在场判据迁 id 锚（export-svg/export-netlist/export-json）；
+    //   PNG 负判留文本（PNG 是缩写，换语言不受影响）
+    const menuDump = await page.evaluate(() => {
       const m = document.querySelector('[data-context-menu]');
-      return m ? Array.from(m.querySelectorAll('button')).map((b) => (b.textContent || '').trim()).filter(Boolean) : null;
+      return m ? {
+        txt: Array.from(m.querySelectorAll('button')).map((b) => (b.textContent || '').trim()).filter(Boolean),
+        expSvg: m.querySelectorAll('[data-vv-item="export-svg"]').length,
+        expNet: m.querySelectorAll('[data-vv-item="export-netlist"]').length,
+        expJson: m.querySelectorAll('[data-vv-item="export-json"]').length,
+      } : null;
     });
-    (menuTxt || []).some((t) => /PNG/i.test(t))
-      ? bad('canvas context menu still has PNG', JSON.stringify(menuTxt))
+    ((menuDump && menuDump.txt) || []).some((t) => /PNG/i.test(t))
+      ? bad('canvas context menu still has PNG', JSON.stringify(menuDump && menuDump.txt))
       : ok('no PNG in canvas context menu');
-    (menuTxt || []).filter((t) => /导出 SVG|综合网表|导出 JSON/.test(t)).length >= 2
-      ? ok('context menu exports: SVG / 综合网表 / JSON', JSON.stringify(menuTxt))
-      : bad('context menu exports faded', JSON.stringify(menuTxt));
+    (menuDump && menuDump.expSvg + menuDump.expNet + menuDump.expJson >= 2)
+      ? ok('context menu exports: SVG / 综合网表 / JSON', JSON.stringify(menuDump && [menuDump.expSvg, menuDump.expNet, menuDump.expJson]))
+      : bad('context menu exports faded', JSON.stringify(menuDump));
 
     // =====================================================================
     // R138：这一组原来注入 `__TAURI_INTERNALS__` 验 Rust 那条 `save_export_file`；Tauri 已整条拆除，

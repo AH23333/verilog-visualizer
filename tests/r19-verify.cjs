@@ -95,15 +95,12 @@ async function dragWireById(page, srcId, srcPort, tgtId, tgtPort) {
     await require('./_ui.cjs').ensurePalette(page);
     const pal = await page.evaluate(() => {
       const gates = [...document.querySelectorAll('button[data-gate]')].map(b => b.getAttribute('data-gate'));
-      // 分组标题那颗 div 里有 <span>名字</span> + <span>▸</span>，用 children.length===0 挑永远挑不到
-      //   ⇒ heads 恒 []，这条判据只会假红。改成直接认标题 span 的文字。
-      const heads = [...document.querySelectorAll('span')]
-        .map(s => (s.textContent || '').trim())
-        .filter(t => /^(逻辑门|输入 \/ 输出|端口|输入|时序|运算|比较|选择 \/ 移位|总线|存储|显示|其他)$/.test(t));
+      // R244（#153 第二子）：分组标题不再按上屏文案挑 span（#172 换语言即瞎），读 group-toggle 的 data-group-key
+      const heads = [...document.querySelectorAll('[data-testid="group-toggle"]')].map(b => b.getAttribute('data-group-key'));
       return { gates, heads };
     });
     console.log('    分组:', JSON.stringify(pal.heads), ' 部件:', JSON.stringify(pal.gates));
-    const merged = pal.heads.includes('输入 / 输出') && !pal.heads.some(h => h.includes('端口'))
+    const merged = pal.heads.includes('io') && !pal.heads.some(h => /port/i.test(String(h)))
       && ['Input','Clock','Lamp','Input','Output'].every(t => pal.gates.includes(t));
     merged ? ok('[1] 「输入/输出」与「端口」已合并为一组', pal.heads.join(' , '))
            : bad('[1] 分组未整合', `heads=${JSON.stringify(pal.heads)}，gates=${pal.gates.length} 颗（gates=0 ⇒ 元件库根本没挂载，这条判据够不着）`);
@@ -182,15 +179,16 @@ async function dragWireById(page, srcId, srcPort, tgtId, tgtPort) {
     await page.mouse.move(blankPt.x, blankPt.y);
     await page.mouse.down({ button: 'right' }); await page.mouse.up({ button: 'right' });
     await sleep(600);
-    const hasPlace = await page.evaluate(() => [...document.querySelectorAll('button')].some(b => b.textContent?.includes('放置部件')));
-    console.log('    菜单含「放置部件」 =', hasPlace);
+    // R244（#153）：菜单项锚迁 data-vv-item（'放置部件' 上屏文案 #172 换语言后会假阴性）；
+    // 「与门」那颗实际是左栏调色板行（data-gate），也一并从文本前缀迁到稳定锚。
+    const hasPlace = await page.evaluate(() => !!document.querySelector('[data-context-menu] [data-vv-item="place-part"]'));
+    console.log('    菜单含「放置部件」锚 =', hasPlace);
     if (hasPlace) {
-      await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent?.includes('放置部件'))?.click());
+      await page.evaluate(() => { const b = document.querySelector('[data-context-menu] [data-vv-item="place-part"]'); if (b) b.click(); });
       await sleep(700);
-      // 按钮文本是「标签 + 型号提示」拼接（如 "与门And"），不可用全等比较
-      const sub = await page.evaluate(() => [...document.querySelectorAll('button')].some(b => b.textContent?.trim().startsWith('与门')));
-      console.log('    二级菜单含「与门」 =', sub);
-      await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent?.trim().startsWith('与门'))?.click());
+      const sub = await page.evaluate(() => !!document.querySelector('button[data-gate="And"]'));
+      console.log('    左栏调色板含「与门」行 =', sub);
+      await page.evaluate(() => { const b = document.querySelector('button[data-gate="And"]'); if (b) b.click(); });
       await sleep(800);
       const andCell = await page.evaluate(() => {
         const c = window.__sandboxPaper.model.getCells().find(x => x.get('type') === 'And');
@@ -221,7 +219,7 @@ async function dragWireById(page, srcId, srcPort, tgtId, tgtPort) {
     await clickGate(page, 'Input'); await clickGate(page, 'Output'); await sleep(400);
     await dragWire(page, 'Input', 'out', 'Output', 'in');
     await page.locator('[data-testid="save-as-gate"]').click(); await sleep(400);
-    await page.fill('input[placeholder="自定义门名称"]', 'T19'); await sleep(200);
+    await page.fill('input[data-testid="gate-name-input"]', 'T19'); await sleep(200);
     await page.locator('[data-testid="confirm-save-gate"]').click(); await sleep(700);
     await require('./_ui.cjs').newSandboxFile(page);
     await page.evaluate(() => { const g = window.__sandboxGates.list()[0]; if (g) window.__sandboxGates.place(g.id); });
@@ -243,7 +241,7 @@ async function dragWireById(page, srcId, srcPort, tgtId, tgtPort) {
       await page.mouse.click(zoomPt.x, zoomPt.y);   // 单击
       await sleep(900);
       const modals = await page.evaluate(() => {
-        const all = [...document.querySelectorAll('span')].filter(s => /^内部电路：/.test(s.textContent?.trim() || ''));
+        const all = [...document.querySelectorAll('[data-testid="expand-title"]')];
         // digitaljs 自己的裸弹窗：直接挂在 body 下、title 为 "celltype label"
         const stray = [...document.body.children].filter(el => el.tagName === 'DIV' && /T19/.test(el.getAttribute('title') || ''));
         return { count: all.length, stray: stray.length, text: all[0]?.textContent?.trim() };
@@ -269,7 +267,7 @@ async function dragWireById(page, srcId, srcPort, tgtId, tgtPort) {
           if (s) p.trigger('open:subcircuit', s);
         });
         await sleep(800);
-        const afterManual = await page.evaluate(() => [...document.querySelectorAll('span')].filter(s => /^内部电路：/.test(s.textContent?.trim() || '')).length);
+        const afterManual = await page.evaluate(() => document.querySelectorAll('[data-testid="expand-title"]').length);
         console.log('    手动 trigger 后 =', afterManual);
       }
       (modals.count === 1) ? ok('[6] 展开图只有一个（无重复弹窗）', String(modals.text))
@@ -287,8 +285,7 @@ async function dragWireById(page, srcId, srcPort, tgtId, tgtPort) {
         const dataSizes = (sg?.cells || []).filter(c => c.type === 'Input' || c.type === 'Output')
           .map(c => ({ t: c.type, size: c.size }));
         // 2) 渲染层：弹窗内 jointjs 单元（class joint-cell）
-        const modalRoot = [...document.querySelectorAll('span')]
-          .find(s => /^内部电路：/.test(s.textContent?.trim() || ''))
+        const modalRoot = document.querySelector('[data-testid="expand-title"]')
           ?.closest('div')?.parentElement?.parentElement;
         const cells = [];
         (modalRoot || document).querySelectorAll('.joint-cell').forEach(el => {

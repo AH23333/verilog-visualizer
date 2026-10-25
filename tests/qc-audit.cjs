@@ -194,17 +194,15 @@ async function setSnap(page, want) {
       await sleep(600);
     }
     await page.locator('[data-testid="save-as-gate"]').click(); await sleep(400);
-    await page.fill('input[placeholder="自定义门名称"]', 'QCGate'); await sleep(200);
+    await page.fill('input[data-testid="gate-name-input"]', 'QCGate'); await sleep(200);
     await page.locator('[data-testid="confirm-save-gate"]').click(); await sleep(700);
     const gateCount = await page.evaluate(() => window.__sandboxGates.list().length);
     console.log('    已保存自定义门数量 =', gateCount);
     await require('./_ui.cjs').newSandboxFile(page);
     // 真实点击左栏里那颗「放置部件“QCGate”」按钮（现行 UI 的真入口；口径同绿的 r60）。
-    // ⚠ 原来按 `textContent === 'QCGate'` 找按钮 —— 部件行现在带 title，而调色板里
-    // 早就不逐颗长自定义门按钮了，找不到就静默 false，读起来像"产品放不出来"。
+    // R244（#153）：行锚迁 data-part-name（旧版按 title 前缀「放置部件」匹配＝文案锚，#172 会炸）。
     const clicked = await page.evaluate(() => {
-      const b = [...document.querySelectorAll('button')]
-        .find((x) => String(x.title || '').startsWith('放置部件') && String(x.textContent || '').trim() === 'QCGate');
+      const b = document.querySelector('[data-part-name="QCGate"]');
       if (!b) return false;
       b.click();
       return true;

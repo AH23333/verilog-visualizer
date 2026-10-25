@@ -29,7 +29,12 @@ async function waitPaper(page) {
   await sleep(150);
 }
 const menuClick = async (page, label) => {
-  const item = page.locator(`[data-context-menu] button:has-text("${label}")`).first();
+  // R244（#153 第二子）：'data-vv-item=' 前缀＝菜单 id 锚（chrome 迁移）；裸文本＝has-text（数据值豁免）
+  const item = page.locator(
+    String(label).startsWith('data-vv-item=')
+      ? `[data-context-menu] [${label}]`
+      : `[data-context-menu] button:has-text("${label}")`,
+  ).first();
   await item.waitFor({ timeout: 5000 });
   await item.click();
   await sleep(400);
@@ -125,11 +130,12 @@ const menuClick = async (page, label) => {
     const rr = await UI.cellRect(page, 'And');
     await page.mouse.click(rr.x, rr.y, { button: 'right' });
     await sleep(400);
-    const menuDump = await page.evaluate(() => [...document.querySelectorAll('[data-context-menu] button')].map((b) => b.textContent.trim()).slice(0, 14));
-    if (!menuDump.some((t) => t.includes('水平镜像'))) {
-      console.log('[3] ★菜单里没有「水平镜像」；实际菜单:', J(menuDump));
+    // R244（#153）：诊断探针也迁 id 锚（'水平镜像' 上屏文案 #172 换语言后会误报）
+    const menuDump = await page.evaluate(() => [...document.querySelectorAll('[data-context-menu] [data-vv-item]')].map((b) => b.getAttribute('data-vv-item')).slice(0, 14));
+    if (!menuDump.includes('flip-h')) {
+      console.log('[3] ★菜单里没有「水平镜像」锚；实际菜单 id:', J(menuDump));
     }
-    await menuClick(page, '水平镜像');
+    await menuClick(page, 'data-vv-item="flip-h"');
     await sleep(700);
     await waitPaper(page);
     const flip = await page.evaluate((a) => {
@@ -220,7 +226,7 @@ const menuClick = async (page, label) => {
         }, { id: sub });
         await page.mouse.click(rc.x, rc.y, { button: 'right' });
         await sleep(400);
-        await menuClick(page, '绑定...');
+        await menuClick(page, 'data-vv-item="bind"');
         await sleep(600);
         const dlg = await page.evaluate(() => {
           const d = document.querySelector('[data-rebind-dialog]');
@@ -242,11 +248,11 @@ const menuClick = async (page, label) => {
           }, { id: sub });
           await page.mouse.click(rc2.x, rc2.y, { button: 'right' });
           await sleep(400);
-          await UI.menuSet(page, '保存为部件（可编辑电路）', 'PART_B', rc2);
+          await UI.menuSet(page, 'data-vv-item="save-part-name"', 'PART_B', rc2);
           await sleep(900);
           await page.mouse.click(rc2.x, rc2.y, { button: 'right' });
           await sleep(400);
-          await menuClick(page, '绑定...');
+          await menuClick(page, 'data-vv-item="bind"');
           await sleep(600);
           const rows2 = await page.evaluate(() => [...document.querySelectorAll('[data-rebind-row]')].map((n) => n.getAttribute('data-rebind-row')));
           console.log('[5b] 二次对话框部件清单:', JSON.stringify(rows2));

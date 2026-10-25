@@ -107,23 +107,24 @@ const FEED = (a) => {
       if (!root) return { noMenu: true };
       return {
         buttons: [...root.querySelectorAll('button')].map((b) => (b.textContent || '').trim()).filter(Boolean),
+        ids: [...root.querySelectorAll('[data-vv-item]')].map((el) => el.getAttribute('data-vv-item')).filter(Boolean),
         inline: [...root.querySelectorAll('div')].map((d) => {
           const sp = d.querySelector(':scope > span'); const ip = d.querySelector(':scope > input');
           return sp && ip ? (sp.textContent || '').trim() : null;
         }).filter(Boolean),
       };
     });
-    (menu.inline && menu.inline.includes('输入引脚数') ? ok : bad)(
+    (menu.ids && menu.ids.includes('input-count') ? ok : bad)(
       '[A] And 的右键菜单里有内联编辑项「输入引脚数」',
-      `内联项=${J(menu.inline || null)} 按钮项数=${(menu.buttons || []).length}${menu.noMenu ? ' 菜单没打开' : ''}`);
-    if (menu.noMenu || !menu.inline.includes('输入引脚数')) {
+      `id 锚=${J(menu.ids || [])} 按钮项数=${(menu.buttons || []).length}${menu.noMenu ? ' 菜单没打开' : ''}`);
+    if (menu.noMenu || !menu.ids.includes('input-count')) {
       await page.keyboard.press('Escape'); await sleep(250);
       console.log(`\n===== R68 fanin: ${pass} PASS / ${fail} FAIL / ${unver} UNVERIFIED =====`);
       process.exit(1);
     }
 
     // [B] 填 4 —— 已经在开着的菜单里，直接填
-    await UI.menuSet(page, '输入引脚数', 4, null);
+    await UI.menuSet(page, 'data-vv-item="input-count"', 4, null);
     const four = await page.evaluate(READ);
     const toastB = await UI.toastText(page);
     const sizeOk = four.size && four.size.width === 120 && four.size.height === 64;
@@ -175,7 +176,7 @@ const FEED = (a) => {
     };
     if (!(await openMenuOn(andId))) skip('[D] 从 4 缩回 2：断线如实报数', '拿不到 And 的屏幕坐标');
     else {
-      await UI.menuSet(page, '输入引脚数', 2, null);
+      await UI.menuSet(page, 'data-vv-item="input-count"', 2, null);
       const two = await page.evaluate(READ);
       const tD = await UI.toastText(page);
       const survivors = (two.linkPorts || []).filter(Boolean);
@@ -189,7 +190,7 @@ const FEED = (a) => {
     // [E] 非法值：不改端口、给得出原因
     for (const [val, why] of [[1, '小于 2'], [17, '大于 16'], ['abc', '不是数字']]) {
       if (!(await openMenuOn(andId))) { skip(`[E] 拒绝非法扇入「${val}」`, '拿不到 And 的屏幕坐标'); continue; }
-      await UI.menuSet(page, '输入引脚数', val, null);
+      await UI.menuSet(page, 'data-vv-item="input-count"', val, null);
       const after = await page.evaluate(READ);
       const tE = await UI.toastText(page);
       const rejected = after.inputs === 2 && after.inPorts.join(',') === 'in1,in2';

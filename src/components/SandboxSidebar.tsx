@@ -104,7 +104,7 @@ function SandboxSidebar({
         <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--border)',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           position: 'relative', zIndex: 1 }}>
-          <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-secondary)', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+          <span data-panel-title="" data-panel={panel} style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-secondary)', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
             {t(SANDBOX_PANEL_TITLE[panel as keyof typeof SANDBOX_PANEL_TITLE] || '文件')}
           </span>
           {/* 文档模式：文件管理按钮组（导入/新建/文件夹/刷新/退出）整体摘除 */}
@@ -286,6 +286,7 @@ function SandboxSidebar({
                   marginBottom: open ? 4 : 2, fontWeight: 600, cursor: 'pointer',
                   padding: '2px 4px', borderRadius: 3, background: open ? 'var(--surface-hover)' : 'transparent' }}
                 data-testid="group-toggle"
+                data-group-key={group.key}
                 data-collapsed={open ? 'false' : 'true'}
                 title={open ? t('收起分组') : t('展开分组')}
               >
@@ -310,7 +311,7 @@ function SandboxSidebar({
           {gates.map(g => (
             <div key={g.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
               marginBottom: 1, fontSize: 'var(--fs-xs)' }}>
-              <button onClick={() => placeCustomGate(g)} title={t('放置部件“{name}”（点击也可在文件面板打开编辑）', { name: g.name })}
+              <button onClick={() => placeCustomGate(g)} data-part-name={g.name} title={t('放置部件“{name}”（点击也可在文件面板打开编辑）', { name: g.name })}
                 style={{ flex: 1, textAlign: 'left', padding: '3px 6px', background: 'transparent',
                   border: '1px solid var(--border-subtle)', borderRadius: 3, cursor: 'pointer', color: 'var(--text)' }}>
                 {g.name}
