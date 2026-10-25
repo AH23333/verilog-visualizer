@@ -901,4 +901,16 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
       expect(rsBody, `Rust 侧 ${m} 连列表那颗键都换了名`).toContain(`"${key}"`);
     }
   });
+
+  // R215/#105/§4#3：jumpToSource 桌面臂不再是「回 Ok(Null) 而什么都没做」的哑巴臂——
+  // 拒单路径 Rust 侧真打（protocol.rs 测试）；explorer 真开窗＝真机那半，⛔ 无头可证。本闸钉源钉四件。
+  it('jumpToSource 桌面臂源钉：哑巴字面量摘除＋真身接线在场（R215/#105）', () => {
+    expect(proto, '"jumpToSource" => Ok(Value::Null) 回来了＝「报成功而什么都没做」复发（#105）').not.toContain('"jumpToSource" => Ok(Value::Null)');
+    expect(proto, '真身接线不见了（名册有、臂没有＝桌面壳静默失灵）').toContain('"jumpToSource" => jump_to_source(state, args)');
+    const jts = proto.slice(proto.indexOf('fn jump_to_source_at'), proto.indexOf('fn jump_to_source_at') + 900);
+    expect(jts.length, '真身抽不出来＝这把尺瞎').toBeGreaterThan(200);
+    expect(jts, 'explorer 接线不见了＝按了没反应（哑巴臂只换了张脸）').toContain('Command::new("explorer")');
+    expect(jts, '在场判断不见了＝拒单/成功两路分岔坏').toContain('.is_file()');
+    expect(jts, '⛔ wait：explorer 退出码不可信（R212 同款）').not.toContain('.wait(');
+  });
 });

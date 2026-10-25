@@ -193,7 +193,7 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 |---|---|---|---|
 | 1 | 工程目录来源 | ✅ **已收口**：**#142**＝「选择文件夹」对话框（`tauri-plugin-dialog` 2.8.3；上一版建议那句「接 `tauri::api::dialog`」是 Tauri v1 的 API，v2 挪进插件）；**#157**（§8AT）＝记住上次挑的工程＋首页说得出「现在是哪颗目录、怎么选中的」 | 无——R214 普查改口（本行上一版停在 #142 之前的现读） |
 | 2 | `saveExportFile` | ✅ **下半颗·原生另存 R211 已做**（人面＝`protocol::save_export_ui` 原生另存框：`tauri-plugin-dialog` 的 `blocking_save_file`——与 #142 同一颗依赖；取消＝回 `false`、落点工程根内＝根相对名／外＝绝对路径；`vvh_request` 因此改 `#[tauri::command(async)]` 挪出主线程，Tauri 文档：不带 async 的命令在主线程执行、blocking 框⛔ 主线程；agent 面 `mcpserver` 直调 `save_export` ⛔ 弹框——R170 反尺）。⚠ 上半颗 R166 已做＝两颗壳都交回**落点**。⚠ 仍开放＝真机点验（§6 第 10 条）。⚠ **收尾·一键开目录 R212 已做**：第 22 颗 RPC `revealLastExport`——**无实参＝闸**（账上那句「要先设计『只许开工程根以内』那道闸」收成更强的一颗：桥上根本不收路径），落点只在宿主手里（写盘成功那一刻记，工程外挑的也认）；扩展壳走 workbench `revealFileInOS`、桌面臂 `explorer /select,<落点>`（⛔ `.wait()`——explorer 退出码不可信）；⛔ mcp 面（agent 弹资源管理器窗＝R170 反尺）；按钮只长导出成功那条 sticky 告示条（`hostId()==='vscode'`），SandboxCanvas 沙盒导出不加（开放小口）。⚠ 上一版建议那句「接 `tauri::api::dialog::save`」是 **Tauri v1 的 API**（v2 把对话框挪进 `tauri-plugin-dialog`） | 弹框只归**交互调用方**（R170 定的线）；⚠ R170 关掉的是另一颗：vscode 壳那颗对话框此前对**任何**调用方都弹（含 mcp 面的 agent），现在它只归交互调用方，agent 那一发与桌面壳同形（非模态落工程根） |
-| 3 | `jumpToSource` | Tauri 下 no-op | 调系统默认编辑器打开即可，或保持 no-op |
+| 3 | `jumpToSource` | ✅ **R215（#105）已收口**：桌面不再是「回 `Ok(Null)` 而什么都没做」的哑巴臂——用系统默认程序真打开那份源文件（`explorer` spawn，⛔ wait＝退出码不可信，R212 同款）；缺 `file`＝BAD_ARGS、工程里找不到＝NOT_FOUND、回包 `null` 与扩展壳同形（扩展壳那臂开文档＋reveal 行） | 行号那半桌面跳不动（系统默认程序 ⛔ 吃行号实参）＝登记在案的真话；真开窗＝§6 第 10 条第 7 步（真机半颗） |
 | 4 | `publishProblems` / `appendOutput` | Tauri 下 no-op（无 workbench）。⚠ R164 现读的连带后果：**编译被绑定拦下时，那句话只活在 no-op 通道里**——桌面用户看到的是"还没有电路"而⛔ 一句原因 | VS Code 壳照旧；桌面壳那半颗已由 R164 补上（`runCompileJob` 把首条 `bindingErrors` 同时贴到画布告示，闸门 [7] 钉"上送＝上屏"两颗都要）。轻量 Problems 面板仍开放 |
 | 5 | Agent「后端选择 / Key 配置」UI | ✅ **实质已收口**：**#115 后半**（§8AN）——后端设置键补上消费者＋命令面板入口，两壳的选择都留得住；**#120**——前半＝§8AQ 只读设置脸，后半＝**#155**／R203 第 21 颗 RPC `updateConfig` 就地改 | 剩一颗可选增强：ChatPanel 面上直接挂选择入口（现走命令面板／SettingsPanel，⛔ 缺陷）；R214 普查改口（本行上一版「ChatPanel 没暴露设置入口」是 #115／#120 之前的现读） |
 | 6 | ChatPanel 渲染 | 最小版（纯文本气泡，无 assistant-ui、无工具卡片/diff 预览） | 可按 `TAURI_PORT_PLAN.md` §5.4 升级为 `assistant-ui` 富渲染 |
@@ -355,6 +355,7 @@ pnpm app:vscode                             # 或 VS Code 里 F5「运行 扩展
   4. 同一工程里让 agent 走 MCP 面 `host.saveExportFile`（或桌面桥起后用外部 MCP client）→ **没有对话框弹出**、文件直接落工程根带回 `(n)` 让位名（R170 反尺的人面镜像）；
   5. 失败面预告：第 1 步按钮按下后无框且无告示 ⇒ 先看 `vvh_request` 是不是还带 `#[tauri::command(async)]`（回主线程＝`blocking_save_file` 把事件泵堵死，cargo/vitest 接线钉都会红，先跑它们）。
   6. **（R212·一键开目录）** 导出成功后告示条**不自动消失**（sticky）且带「打开所在目录」按钮 → 按下 → 系统文件管理器打开并把**落点选中**（扩展壳＝workbench `revealFileInOS`；桌面＝`explorer /select,<落点>`）。失败面：按钮按下没反应且无报错 ⇒ 桌面侧先查 explorer spawn（cargo `reveal_records_only_the_human_face_and_never_waits` 臂）；VS Code 侧某些平台 ⛭ 支持 `revealFileInOS`（`toolsFs.ts` 的 `fs.revealInOS` 同底层，异常会 flash「打开所在目录失败：」）。浏览器档（dev）不长这颗钮＝预期。**（R213）沙盒画布同款**：SandboxCanvas 里 SVG 导出成功的 toast 也是 sticky＋同款按钮（网表导出走浏览器下载、无此钮＝预期）。
+  7. **（R215·#105）画布双击器件跳源码**：桌面壳里开一份 `.djs` → 双击画布上一颗器件 → **系统默认程序真打开那份 `.v` 源文件**（`CanvasApp.tsx:278` 那发 `hostFire`；行号不跳＝预期——行号那半桌面跳不动是登记在案的真话）。失败面：双击无反应 ⇒ 先跑 cargo `jump_to_source_rejects_instead_of_reporting_success_and_doing_nothing`（哑巴臂复发它先红）；源文件不在工程里 ⇒ 屏幕上要看到 `[API_NOT_FOUND]` 拒单（⛔ 「报成功而什么都没做」复发）。
 
 ## 7. Git / 工作树状态（2026-10-21 刷新——旧"全部未提交"段作废）
 
@@ -1994,4 +1995,20 @@ registry 缓存里，但要先实跑一次 `cargo test --offline` 确认传递�
 **队列建议**：代码面小刀按「安全＞稳定」首推 **#105**（"报成功而什么都没做"族＝最坏形状）；#130／#123 同为闸账真话面第二梯队。ChatPanel 面（#6／#7）与真实后端（#8）是大件可选项，等用户点。真机格归用户。
 
 **证人**：vitest 全量复跑（host.test.ts 注释改口零行为改动）＋api:doc 零漂移（契约零改动）——代码面零行为改动（注释改口外），cargo／build／ext:check 不涉。
+
+## 8BN. R215（#105/§4#3）：桌面 `jumpToSource` 摘掉最后一颗「报成功而什么都没做」的哑巴臂（2026-10-25）
+
+**为什么是这颗**：§8BM 普查后队列首推（安全＞稳定——「报成功而什么都没做」＝本仓最坏形状）。#105 原登记三颗 `Ok(Value::Null)` 哑巴臂，其中两颗（`publishProblems`／`appendOutput`）已被 R202/#159 收走（真落盘）、`readAudit` 吞 `date` 已被 R198 收走 ⇒ 现读只剩 `jumpToSource` 一颗（旧臂 `"jumpToSource" => Ok(Value::Null)`）。
+
+**形状**：
+- 真身＝`jump_to_source_at(root, args)`（`_at` 分身＝无头可测）：缺 `file`／空串＝BAD_ARGS（契约 required）；工程里找不到＝NOT_FOUND（拒单说出是哪颗文件）；在场＝`explorer <path>` spawn（⛔ wait＝退出码不可信，R212 同款；实参折反斜杠——正斜杠会被 explorer 当开关符，R212 踩过；⛔ `/select`——这颗是打开文件本身）。回包 `null` 与扩展壳同形（同册口径）。
+- **行号那半桌面跳不动**（系统默认程序 ⛔ 吃行号实参）＝登记在案的真话（本节＋§4 行 3），⛔ 假装跳了。
+- 成功臂要真开窗＝真机那半（§6 第 10 条第 7 步）；本仓 ⛔ 在测试里 spawn explorer（无头环境会真弹窗）——cargo 钉拒单路径（BAD_ARGS／NOT_FOUND 真打）＋源钉五件（在场判断／spawn／⛔ wait／臂接线／哑巴字面量摘除）。
+- SPA 入口在册：`CanvasApp.tsx:278`（双击器件那发 `hostFire`）；mcp 面 ⛔ 暴露这颗（host 面）；契约 `required:['file']` 照旧（零契约改动、名册 22 颗不动）。
+
+**#105 结案**：三颗哑巴臂＋同族两顺手（`readAudit` 吞 `date`＝R198／`describeTool` 吞实参＝R200 束16）全部收口——#105 从真开清单摘除；§4 行 3 同批改口 ✅。
+
+**证人**：cargo（+1：`jump_to_source_rejects_instead_of_reporting_success_and_doing_nothing`）・vitest（+1：tauriMirror R215 源钉——哑巴字面量反钉＋臂接线＋真身 explorer/`.is_file()`/⛔ wait 三件）・`pnpm build`・`pnpm ext:check`・api:doc 零漂移（契约零改动）。
+
+**队列现读**：代码面小刀剩 #108（闸崩少报格数）／#103（跑批写脏夹具）／#92（README）／#94（第三套跳过规则）／#130（闸③ subject 词表）／#123（先对码）／#116 残项；台架 R193/94/95 变异臂（停跑中）；S2 i18n；ChatPanel 面（#6/#7）与真实后端（#8）等用户点；真机格照旧归用户。
 

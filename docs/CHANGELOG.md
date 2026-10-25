@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R215（#105/§4#3）：桌面 `jumpToSource` 摘掉最后一颗「报成功而什么都没做」的哑巴臂（2026-10-25）
+
+> §8BM 普查后队列首推（安全＞稳定）。#105 原登记三颗 `Ok(Value::Null)` 哑巴臂：两颗已被 R202/#159 收走、`readAudit` 吞 `date` 已被 R198 收走 ⇒ 现读只剩 `jumpToSource` 一颗。
+
+**形状**：真身＝`jump_to_source_at`（`_at` 分身＝无头可测）——缺 `file`/空串＝BAD_ARGS；工程里找不到＝NOT_FOUND（拒单说出是哪颗文件）；在场＝`explorer <path>` spawn（⛔ wait＝退出码不可信，R212 同款；实参折反斜杠；⛔ `/select`）。回包 `null` 与扩展壳同形。**行号那半桌面跳不动**（系统默认程序 ⛔ 吃行号实参）＝登记在案的真话。成功臂要真开窗＝真机那半（§6 第 10 条第 7 步）；测试 ⛔ spawn explorer（无头环境会真弹窗）。
+
+**#105 结案**：三颗哑巴臂＋同族两顺手（readAudit date＝R198／describeTool 吞实参＝R200 束16）全部收口；§4 行 3 同批改口 ✅。mcp 面 ⛔ 暴露这颗（host 面）；契约零改动、名册 22 颗不动。
+
+**证人**：cargo +1（`jump_to_source_rejects_instead_of_reporting_success_and_doing_nothing`：BAD_ARGS/NOT_FOUND 真打＋源钉五件）·vitest +1（tauriMirror R215 源钉：哑巴字面量反钉＋臂接线＋真身三件）·`pnpm build`·`pnpm ext:check`·api:doc 零漂移。
+
 ## [未发布 Unreleased] — R214（深度检查普查）：§4 表×任务名册全量对账——队列真空读数成立，两颗 stale 改口（2026-10-25）
 
 > §8BL 后并列队列空，用户令「继续」＝既定后手起深度检查普查批：§4 表全行＋任务名册 #77–#159 全号（每颗取最新提法对码，⛔ 只信账面）＋近批「仍欠」尾条＋代码面过期注释。⛔ 顺手改真开项——只普查登记＋改口 stale。

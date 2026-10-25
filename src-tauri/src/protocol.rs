@@ -1246,6 +1246,31 @@ fn explorer_select_arg(path: &Path) -> String {
     format!("/select,{}", path.to_string_lossy().replace('/', "\\"))
 }
 
+/// R215/#105/§4#3：桌面 `jumpToSource` 从哑巴臂（回 `Ok(Null)` 而什么都没做＝「报成功
+/// 而什么都没做」，本仓最坏形状）长出真牙——用系统默认程序打开那份源文件（画布双击器件
+/// → 源码的反向通道，与扩展壳 `dispatch.ts` 那臂同颗）。行号那半桌面跳不动（系统默认
+/// 程序 ⛔ 吃行号实参）＝账上真话；回包与扩展壳同形（`null`）。缺 `file`（契约
+/// required）＝BAD_ARGS；工程里找不到＝NOT_FOUND；起 explorer 失败＝HANDLER_ERROR。
+/// ⛔ `.wait()`：与 R212 同款——explorer 退出码不可信（成功也常回 1），只看 spawn 成不成。
+pub(crate) fn jump_to_source(state: &State<AppState>, args: Value) -> Result<Value, String> {
+    jump_to_source_at(&project_root(state), args)
+}
+
+/// `_at` 分身＝无头可测（成功臂要真开窗＝真机那半；本仓 ⛔ 在测试里 spawn explorer——无头环境会真弹窗）。
+pub(crate) fn jump_to_source_at(root: &Path, args: Value) -> Result<Value, String> {
+    let file = args.get("file").and_then(|v| v.as_str())
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| errf("BAD_ARGS", "jumpToSource 缺 file 实参（契约 required）"))?;
+    let path = root.join(file);
+    if !path.is_file() {
+        return Err(errf("NOT_FOUND", format!("jumpToSource：{file} 在工程里找不到")));
+    }
+    // explorer 的实参里正斜杠会被当开关符（R212 踩过）——统一折反斜杠；⛔ /select，这颗是打开文件本身。
+    std::process::Command::new("explorer").arg(path.to_string_lossy().replace('/', "\\")).spawn()
+        .map_err(|e| errf("HANDLER_ERROR", format!("起 explorer 失败: {e}")))?;
+    Ok(Value::Null)
+}
+
 /// 保存框的过滤器＝扩展壳 `dispatch.ts::filtersFor` 的镜像（同一张词表）：按后缀配一颗；
 /// 没后缀＝不加过滤器（对话框让用户自由命名）。
 fn dialog_filter(name: &str) -> Option<(String, String)> {
@@ -1807,7 +1832,8 @@ fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value)
         "importLegacyData" => import_legacy(app, state, args),
         "getAllBindings" => get_all_bindings(state, args),
         "setDocBindings" => set_doc_bindings(app, state, args),
-        // 跳回源码行：桌面壳用系统默认编辑器打开（首版简单处理：no-op，调用方忽略）。
+        // 跳回源码行（R215/#105）：桌面用系统默认程序真打开那份文件——行号那半桌面跳不动
+        // （账上真话），拒单与回包形状见 jump_to_source_at。
         // R161/R162 桌面壳文件桥：home 列文档 + 点开自取（vscodeShell/漂移闸①锁两颗双壳同步在账）。
         // R164 补两颗源码原语：桌面画布自己算闭包（引擎在 `shared/compileClosure.ts`，fs 由这两颗接进来），
         // 否则"独立桌面上编译 Verilog"这件事⛔ 发生过——`{vvh:'push',op:'compile'}` 只有 VS Code 面板会发。
@@ -1824,7 +1850,7 @@ fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value)
         "readSource" => read_source(state, args),
         "openDoc" => open_doc(app, state, args),
         "newDoc" => new_doc(app, state, args),
-        "jumpToSource" => Ok(Value::Null),
+        "jumpToSource" => jump_to_source(state, args),
         "agentConfig" => {
             // R200／#139：那颗 setter 现在会拒单（线上给 `command`＝拒），所以这里⛔ 再吞掉 Err。
             agent::set_config(args)?;
@@ -2546,6 +2572,37 @@ mod write_tests {
         assert!(!reveal.contains(".wait("), "⛔ wait：explorer 的退出码不可信（成功也常回 1），wait 会把假失败报成错");
         assert!(own.contains(r#""revealLastExport" => reveal_last_export(state)"#),
             "dispatch 没把按钮那一发路由到 reveal（名册有、臂没有＝桌面壳静默失灵）");
+    }
+
+    // ── R215/#105/§4#3：jumpToSource 的哑巴臂摘除——拒单那半 cargo 真打，
+    // 成功那半（explorer 真开窗）只有真机量得到（§6 点验单第 10 条）。 ──────────
+
+    #[test]
+    fn jump_to_source_rejects_instead_of_reporting_success_and_doing_nothing() {
+        let root = std::env::temp_dir().join(format!("vv-jts-{}-{}", std::process::id(), crate::audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        // 缺 file（契约 required）＝BAD_ARGS——⛔ 回 Ok 而「报成功而什么都没做」（#105 那族最坏形状）
+        assert!(jump_to_source_at(&root, json!({})).unwrap_err().starts_with("[API_BAD_ARGS]"));
+        assert!(jump_to_source_at(&root, json!({ "file": "" })).unwrap_err().starts_with("[API_BAD_ARGS]"),
+            "空串 file 照 BAD_ARGS——⛔ 当「工程根」打开");
+        // 工程里找不到＝NOT_FOUND 真话（拒单要说出是哪颗文件）
+        let e = jump_to_source_at(&root, json!({ "file": "nope.v" })).unwrap_err();
+        assert!(e.starts_with("[API_NOT_FOUND]"), "找不到文件要拒单：{e}");
+        assert!(e.contains("nope.v"), "拒单要说出是哪颗文件：{e}");
+        // 成功那半 ⛔ 在无头环境 spawn explorer（会真弹窗）——源钉接线三件＋哑巴字面量摘除
+        std::fs::write(root.join("top.v"), "module top(); endmodule\n").unwrap();
+        let own = include_str!("protocol.rs");
+        let arm = &own[own.find("fn jump_to_source(").unwrap()..own.find("fn dialog_filter").unwrap()];
+        assert!(arm.contains(".is_file()"), "在场判断不见了＝拒单/成功两路分岔坏");
+        assert!(arm.contains(".spawn()"), "真身没 spawn explorer＝按了没反应（哑巴臂只换了张脸）");
+        assert!(!arm.contains(".wait("), "⛔ wait：explorer 退出码不可信（R212 同款）");
+        assert!(own.contains(r#""jumpToSource" => jump_to_source(state, args)"#),
+            "dispatch 没把那一发路由到真身（名册有、臂还是哑巴＝桌面壳静默失灵）");
+        // 反钉的针⛔ 写成整段字面量——本测试自己也进 include_str!（R172 注释尺吃过自己，同族第四次）。
+        let dumb = "\"jumpToSource\" => ".to_string() + "Ok(Value::Null)";
+        assert!(!own.contains(&dumb),
+            "哑巴臂回来了＝「报成功而什么都没做」复发（#105）");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
