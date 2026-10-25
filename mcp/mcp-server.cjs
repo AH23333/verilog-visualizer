@@ -57,7 +57,8 @@ function callPipe(tool, args, timeoutMs) {
   const ms = timeoutMs || 30000;
   return new Promise((resolve, reject) => {
     const s = net.connect(PIPE);
-    let buf = '';
+    let buf = Buffer.alloc(0);   // R238／#170：攒**字节**，到换行才解码——旧形每块各 `d.toString('utf8')`，
+                                 // 一颗中文被两块管道写切开＝两个 U+FFFD＝agent 读到的中文模块名/说明被静默改坏
     const req = JSON.stringify({ id: Date.now(), tool, args: args || {} }) + '\n';
     s.setTimeout(ms);
     s.once('error', (e) => reject(new Error(e.code === 'ENOENT' || e.code === 'ECONNREFUSED'
@@ -65,11 +66,11 @@ function callPipe(tool, args, timeoutMs) {
     s.once('timeout', () => { s.destroy(); reject(new Error(`${tool} 超时（${Math.round(ms / 1000)}s${ms > 30000 ? '——HITL 弹窗仍未有人点允许' : ''}）`)); });
     s.once('connect', () => s.write(req));
     s.on('data', (d) => {
-      buf += d.toString('utf8');
-      const nl = buf.indexOf('\n');
-      if (nl >= 0) { s.destroy(); try { resolve(JSON.parse(buf.slice(0, nl))); } catch (e) { reject(e); } }
+      buf = Buffer.concat([buf, d]);
+      const nl = buf.indexOf(0x0a);
+      if (nl >= 0) { s.destroy(); try { resolve(JSON.parse(buf.subarray(0, nl).toString('utf8'))); } catch (e) { reject(e); } }
     });
-    s.on('close', () => { if (!buf) reject(new Error('管道无回包即断开')); });
+    s.on('close', () => { if (buf.length === 0) reject(new Error('管道无回包即断开')); });
   });
 }
 
@@ -114,8 +115,6 @@ function releaseSlot(name) {
   if (q && q.length) { q.shift()(); return; }   // 队头接棒占住那颗名额，颗数不变
   running.set(name, Math.max(0, (running.get(name) || 1) - 1));
 }
-  return toolCache;
-}
 
 // ---- MCP stdio：换行分隔 JSON-RPC 2.0（stdin 进、stdout 出；stderr 只放人读日志） ----
 function send(msg) { process.stdout.write(JSON.stringify(msg) + '\n'); }
@@ -148,8 +147,16 @@ process.stdin.on('data', async (chunk) => {
         try { await fetchToolMeta(); } catch { /* 清单拉不到＝退回默认超时/无帽，⛔ 因元数据失败挡死正调用 */ }
         // R208／#121：超时三档优先级＝契约 timeoutMs（工程折后的）＞审批 10 分钟窗口＞默认 30s。
         // 手抄字面量只剩回落位（此前是唯一来源＝#118 第三实例）；正本＝生效契约那两颗旋钮。
+        // R227／#118 补那一维：**要人点头的那颗，等人的时间⛔ 被 `timeoutMs` 剪短**——
+        // 真发生过的形状是 R167d（agent 侧超时丢回包、弹窗却还挂在屏幕上骗人）；把窗口配成 30s
+        // 就等于把它请回来。⇒ 那颗键对非审批工具是上限，对审批工具只是**下限之一**（取 max）。
+        // 人那边的帽（540s）必须⊂这一颗：正本 `src-tauri/src/approval.rs::APPROVAL_TIMEOUT_SECS`，
+        // 由 cargo `approval_window_precedes_the_agent_wait` 双向钉（540×1000 < 这一颗，且 max 那颗门在场）。
         const knob = (knobMap && knobMap.get(name)) || {};
-        const ms = knob.timeoutMs || (approvalSet && approvalSet.has(name) ? 600000 : 30000);
+        const APPROVAL_WINDOW_MS = 600000;
+        const ms = (approvalSet && approvalSet.has(name))
+          ? Math.max(knob.timeoutMs || 0, APPROVAL_WINDOW_MS)
+          : (knob.timeoutMs || 30000);
         await acquireSlot(name);
         try {
           const r = await callPipe(name, (params && params.arguments) || {}, ms);

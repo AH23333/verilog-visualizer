@@ -1,9 +1,10 @@
 /**
  * agent 后端名册与"这台机器现在跑得动哪颗"的那颗判据（R200／#115）。
  *
- * 为什么要有这颗：两壳的"AI 助手"面板一直把每一行标成 `AI:`、抬头写着"AI 助手"，而后端**只能**是 mock 罐头
- * ——`AgentHost.configure` 在 `src/**` 零调用点、`contributes.commands` 31 颗里带 agent 的 0、
- * `contributes.configuration` 15 颗里 0、`menus` 里 "agent" 0 次（现读，见 PRODUCT_FORM §4#115）。
+ * 为什么要有这颗：两壳的"AI 助手"**面板**一直把每一行标成 `AI:`、抬头写着"AI 助手"，而后端**只能**是 mock 罐头
+ * ——**立项那时**（R200／#115 现读）：`AgentHost.configure` 在 `src/**` 零调用点、`contributes.commands` 里带 agent 的 0 颗、
+ * `contributes.configuration` 里带 agent 的 0 颗、`menus` 里 "agent" 0 次（⚠ 这三句是**当时**的读数：#115 后半与 R200 之后
+ * 各补上了读者、`agent.backend` 那颗键与 `verilogViz.agent.pickBackend` 那颗命令都已在册——名字与颗数以 `writeRoster④`／`apiSurface` 现算为准）。
  * 那不是"缺功能"，是**屏幕上那句话为假**。这一档先把真值与可用性收成一份主人，面板才有东西可念。
  *
  * ⚠ 三颗注入（env／pathDirs／exists）＝纯函数：SPA、扩展宿主、Rust 三处都能拿同一张夹具真跑（成对判）。

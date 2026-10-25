@@ -12,6 +12,7 @@ import * as vscode from 'vscode';
 import * as crypto from 'crypto';
 import { projectRoot } from './dispatch';
 import { loadApiContract } from './apiSurface';
+import { utf8Bytes } from '../../shared/utf8Len';   // R238／#170：那颗 `B` 的单位主人（R221 就地补上第三份抄本收口）
 
 /** verdict 的名册（一颗主人）：类型由它导出，文档/自检想列 verdict 都读这一份——⛔ 抄第二遍。 */
 export const AUDIT_VERDICTS = ['auto', 'approved', 'denied', 'error', 'surface-denied', 'not-registered', 'not-granted'] as const;
@@ -52,28 +53,46 @@ function configHash(): string {
   // 整账≤几 KB，sha256 每调重算（几十µs）；⛔ 用长度位做变更哨兵——恒等于定值，恰在合同热更新时骗过账本
   return crypto.createHash('sha256').update(JSON.stringify(canon)).digest('hex');
 }
-/** 脱敏摘要：只记「形状」不记「值」——键名+类型+字节数（⛔ 电路 json 一字符都不落账本）。 */
-function digestOf(args: unknown): string {
+/** 脱敏摘要：只记「形状」不记「值」——键名+类型+字节数（⛔ 电路 json 一字符都不落账本）。
+ *  ⚠ R218／#131：旧版最后一支 `return \`${typeof v}(${String(v).slice(0, 24)})\`` 把**非字符串标量**的
+ *  原值写进账（`number(1234567)`／`boolean(true)`），而同一颗函数对字符串与对象都只记形状＝口径自相矛盾。
+ *  现在**所有**类型一律形状：`number(7位)`／`bigint(12位)`／`boolean(true 那一颗仍不落值)`／`null`／`undefined`。 */
+export function digestOf(args: unknown): string {
   try {
-    const body = JSON.stringify(args) ?? '';
+    // R230／#131 尾：总字节那颗数⛔ 再用"一次整档 stringify"去换——它一抛（BigInt／环状对象：webview 的
+    // `postMessage` 走 structured clone，两者都递得到；MCP／JSON 文本递不到），旧形状就把**整行形状**一起
+    // 折成 `unreadable`＝账上那行什么都不剩，排障时反而比"只缺一颗字节"更难读。
+    // 现在只折量不到的那颗字节（交 `?B` 明说量不到，⛔ 拿估的数冒充），形状逐颗照旧——
+    // `shapeOf` 本来就认得 `bigint(Nd)`，"⛔ 记原值"那条底线一动⛔ 动。
     const shapeOf = (v: unknown): string => {
       if (v === null) return 'null';
       if (Array.isArray(v)) return `array[${v.length}]`;
-      if (typeof v === 'string') return `string(${v.length}B)`;
+      // R221／#131：那颗 `B` 一直是**谎**——JS `.length` 数的是 UTF-16 单位，而桌面侧 `str:` 数的是字节
+      // （`audit.rs::digest_of` 用 `s.len()`）。一遇中文/emoji 两壳那颗数就岔开（`电源.v`：8B ⫦ 4 单位）。
+      // 现在按自己标的单位来：真字节数（UTF-8），与桌面侧同一颗数——形状串的**写法**照旧两壳各自（audit.rs 模块头：「串形不钉」）。
+      // R238／#170 把这颗量长并进 `shared/utf8Len`（同一句话在全仓只许一颗尺数，⛔ 留第三份 `Buffer.byteLength` 抄本）。
+      if (typeof v === 'string') return `string(${utf8Bytes(v)}B)`;
       if (typeof v === 'object') {
         let s: string;
         try { s = JSON.stringify(v) ?? ''; } catch { return 'object(?)'; }
-        return `object(${s.length}B)`;
+        return `object(${utf8Bytes(s)}B)`;
       }
-      return `${typeof v}(${String(v).slice(0, 24)})`;
+      if (typeof v === 'number') return Number.isFinite(v) ? `number(${String(Math.abs(v)).length}d)` : 'number(inf/nan)';
+      if (typeof v === 'bigint') return `bigint(${v.toString().length}d)`;
+      if (typeof v === 'boolean') return 'boolean';
+      if (typeof v === 'symbol') return 'symbol';
+      return `${typeof v}(?)`;   // 新出现的类型：交回类型名，⛔ 把值带进账
     };
     const o = args && typeof args === 'object' && !Array.isArray(args) ? (args as Record<string, unknown>) : null;
     const shape = o
       ? Object.keys(o).sort().map((k) => `${k}:${shapeOf(o[k])}`).join(',')
       : shapeOf(args);
-    const out = `${shape}|${body.length}B`;
-    // 总字节标注永远收尾（…NB）＝断言/排障都先看到规模；形状超长就退化成纯计数（值依旧⛔）
-    return out.length <= 260 ? out : `args:${(o ? Object.keys(o).length : 1)}keys|${body.length}B`;
+    // 尾部那颗总字节同样按标签的单位算（R221／#131：与上面 `string(B)` 同一条修正）
+    let bytes: string;
+    try { bytes = `${utf8Bytes(JSON.stringify(args) ?? '')}B`; } catch { bytes = '?B'; }
+    const out = `${shape}|${bytes}`;
+    // 总字节标注永远收尾（…NB；量不到＝`?B`，⛔ 静默报一个数）＝断言/排障都先看到规模；形状超长就退化成纯计数（值依旧⛔）
+    return out.length <= 260 ? out : `args:${(o ? Object.keys(o).length : 1)}keys|${bytes}`;
   } catch { return 'unreadable'; }
 }
 

@@ -11,11 +11,14 @@
  * 拿到之后⛔ 各写一套取舍——取舍只许在这里有一份，桌面侧的 Rust 镜像由
  * `shared/hostConfigFixtures.json` 成对判（法同 `pathFixtures.json`／`scanFixtures.json`）。
  *
- * ⚠ 射程：`verilogViz.language` 那颗⛔ 在这张表的 15 颗里（它⛔ 经 `getConfig` 上屏，混进来会多骗一份"画布读得到语言"的假账）。
+ * ⚠ 射程：`verilogViz.language` 那颗⛔ 在这张表的 15 颗里（它⛔ 进画布那份折叠值，混进来会多骗一份"画布读得到语言"的假账）。
  *   R200／#158 现读更正：这句原本写"它的读者是扩展壳自己的 i18n（直接问 vscode）"——**⛔ 成立**：
  *   `webviewAssets.ts` 过去只问 `vscode.env.language`＝**IDE 显示语言**，那颗**设置键**在束20 之前**两壳都⛔ 任何读者**
  *   （桌面更连注入点都没）。本批起那颗键的取舍住 `shared/languageOwner.ts::resolveLanguage`（⛔ 第三份说明书），
  *   桌面那一半仍欠（要一颗"渲染前就拿得到"的宿主进路，见 #158 下半）。
+ *   R236／#171 再更正一次：**"它⛔ 上屏"这半句已随实现过期**——两壳 `getConfig` 现在都交 `languageRaw`，
+ *   那颗键有真读者、⛔ 却在**写面**名册外（`updateConfig` 对它发 NOT_FOUND）⇒ 用户改界面语言只剩手改
+ *   `.vscode/settings.json` 一条路。折面照旧⛔ 收它（画布那份值⛔ 该多一颗"语言"），**写面另出名册**＝`VV_WRITEABLE`。
  */
 
 /** 折叠的取舍结果：`why` 是小码，句子上屏由界面层用 `t()` 拼（宿主⛔ 造整句中文）。 */
@@ -68,6 +71,67 @@ export const VV_SPECS: readonly VVSpec[] = [
 ] as const;
 
 const PREFIX = 'verilogViz.';
+/** 写面**多出来**那几颗的规格——⛔ 是 `VVSpec`（⛔ 进画布那份折叠值），只带"这颗能收哪些值"那一维。
+ *  `def`／`enumOf` 与 `extension/package.json` 的 `contributes.configuration.properties["verilogViz.language"]`
+ *  同一颗（那颗档是这颗键的**格式主人**，证人 `writeRoster.test.ts` 按运行时真身比，⛔ 我眼看）。
+ *  ⚠ `auto` 是它的**默认值**，把它点成"不在名单里"＝一开机就报错（名册 854 那一族）；
+ *  `auto`／空串在**读面**算"没说"（`shared/languageOwner.ts::isUnset`），写面照收＝用户随时能挑回"跟随宿主"。 */
+export interface VVWriteOnlySpec {
+  key: string;                       // 相对名（不带 `verilogViz.` 前缀）
+  type: 'string' | 'boolean' | 'number';
+  def: unknown;
+  enumOf?: readonly (string | number)[];
+  min?: number;
+  max?: number;
+  blankMeansUnset?: boolean;
+}
+
+export const VV_WRITE_ONLY: readonly VVWriteOnlySpec[] = [
+  { key: 'language', type: 'string', def: 'auto', enumOf: ['auto', 'zh-CN', 'en'] },
+] as const;
+
+export type VVWritableSpec = VVSpec | VVWriteOnlySpec;
+
+/** **写面名册**＝折叠名册（15 颗）＋只写不折的那几颗。`updateConfig` 两壳与那张面板都只问这一颗；
+ *  ⛔ 在任何一头再列一份键名（#138 那族"三对帽没主人"的设置版），也⛔ 拿那句里的颗数当正文抄（R236 现读：
+ *  旧那句在两壳＋契约＋英文表共四处各手打了一遍名册的颗数，名册一变四处一起谎）。 */
+export const VV_WRITEABLE: readonly VVWritableSpec[] = [...VV_SPECS, ...VV_WRITE_ONLY];
+
+export function findWritable(key: string): VVWritableSpec | undefined {
+  return VV_WRITEABLE.find((s) => s.key === key);
+}
+
+/** 那颗键在**回包**里的落点形状：折叠名册那 15 颗住「域→叶」，只写那颗（`language`）不在折包里（住 `languageRaw`）。
+ *  读者＝`src/canvas/SettingsPanel.tsx::rowValue`（一行＝一颗，⛔ 在界面里第二份"这颗住在哪"）。
+ *  桌面臂那一头的同名规则住 `protocol.rs::WriteTarget`——它问的是**档里**的位置，由 `hostWriteFixtures.json` 成对判。 */
+export function writableLanding(key: string): { sect?: string; field?: string } {
+  const s = findWritable(key);
+  return s && 'section' in s ? { sect: s.section, field: s.key.split('.').pop() } : {};
+}
+
+export type VVWriteVerdict = { ok: true; value: unknown } | { ok: false; why: 'unknown' | 'type' | 'enum' | 'range' };
+
+/**
+ * **写前**验证的唯一主人（R236／#171）：折面那 15 颗此前由调用方各问一次 `foldVVSettings`——
+ * 那一招对**只写不折**的键整族失效（折叠⛔ 认它 ⇒ `ignored` 空 ⇒ 看起来"合法"，什么值都往档里写）。
+ * 所以这里按**写面**名册逐颗问，两壳同一串 `why` 小码（句子由界面层 `t()` 拼，宿主⛔ 造整句中文）。
+ */
+export function validateVVWrite(key: string, value: unknown): VVWriteVerdict {
+  const s = findWritable(key);
+  if (!s) return { ok: false, why: 'unknown' };
+  if (s.type === 'boolean') return typeof value === 'boolean' ? { ok: true, value } : { ok: false, why: 'type' };
+  if (s.type === 'number') {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return { ok: false, why: 'type' };
+    if (s.enumOf && !s.enumOf.includes(value)) return { ok: false, why: 'enum' };
+    if ((s.min !== undefined && value < s.min) || (s.max !== undefined && value > s.max)) return { ok: false, why: 'range' };
+    return { ok: true, value };
+  }
+  if (typeof value !== 'string') return { ok: false, why: 'type' };
+  if (s.enumOf && !s.enumOf.includes(value)) return { ok: false, why: 'enum' };
+  if (s.blankMeansUnset && value === '') return { ok: true, value };   // 空串＝"没说"（摘掉那颗的写法）
+  return { ok: true, value };
+}
+
 /** 这张表认识的四个域——只有落在这四域里的键才有资格被问"是不是拼错了"。 */
 const DOMAINS = new Set(['compile', 'sandbox', 'bindings', 'agent']);
 

@@ -31,7 +31,7 @@ const READERS: Record<string, Reader> = {
   schemaVersion: { file: 'extension/src/toolsDomain.ts', anchor: 'schemaVersion: c.schemaVersion ?? null', note: 'sys.selfCheck 上行（R206 之前唯一顶层读者之一）' },
   surfacesGlobal: { file: 'extension/src/toolsDomain.ts', anchor: 'surfacesGlobal: c.surfacesGlobal ?? {}', note: '端点总开关上行（闸①的读法）' },
   tools: { file: 'extension/src/toolsDomain.ts', anchor: 'c.tools[tool.id]', note: 'sys.listTools 逐颗行拼装' },
-  // ── 条目级（现读 9 键全有实例）──
+  // ── 条目级（名册里每颗键都要有实例在场，颗数由下面那圈循环现算）──
   perm: { file: 'extension/src/toolsDomain.ts', anchor: 'ct?.perm', note: 'sys.listTools 行' },
   sideEffects: { file: 'extension/src/toolsDomain.ts', anchor: 'ct?.sideEffects', note: 'sys.listTools 行' },
   surfaces: { file: 'extension/src/toolsDomain.ts', anchor: 'ct?.surfaces', note: 'sys.listTools 行' },

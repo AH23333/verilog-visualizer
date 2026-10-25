@@ -3,7 +3,7 @@
 //! 合并规则的正本＝`shared/apiOverlay.ts`（TS 侧），这张 Rust 镜像吃**同一张**
 //! `shared/apiOverlayFixtures.json`（cargo `api_overlay_matches_shared_fixtures`），
 //! 法同 `hostConfigFixtures.json`／`projectScanFixtures.json`。⚠ 默认账也⛔ 复制第二份：
-//! 桌面直接 `include_str!` 随包那份 `extension/api/vv-api.defaults.json`（56 颗工具的产品账）。
+//! 桌面直接 `include_str!` 随包那份 `extension/api/vv-api.defaults.json`（产品工具账的正本；颗数由下面那颗 assert 钉，⛔ 在文案里抄第二遍）。
 //!
 //! 为什么桌面需要它：`.vv/api.json` 的"只收窄"此前只住扩展壳一侧（`apiSurface.ts`），
 //! 于是同一份工程里用户写下的"这颗只许走 mcp 面／把那台端点整台关掉"在 VS Code 里是真闸，
@@ -494,6 +494,49 @@ pub fn is_known_subject(subject: &str) -> bool {
     SUBJECTS.contains(&subject)
 }
 
+/// R226／#123：**MCP 线**的必填实参名册＝`shared/apiRequired.json` 的 `mcp` 段（键＝工具全名）。
+/// 一颗正本、**键＝（线×工具）**：同一颗档里的 `required` 段是 **RPC 线**（`host.*` 裸方法名），
+/// 由 `protocol.rs::REQUIRED_TABLE` 读——每线一段、各读各的，⛔ 把它们并成"每颗工具一份"
+/// （那会当场打死两条线之一：同一颗写正文原语，RPC 那侧的实参叫 `path`、MCP 这侧叫 `uri`，
+/// 那颗故意的分岔住 `shared/apiCrossLine.json`）。
+/// ⚠ 旧形状＝MCP 线的必填住在 `DesktopTool.required` 的字面串里，而**对外那张 `inputSchema` 又手写一遍
+/// `required`**（同一颗档里两份，闸吃一份、agent 看另一份，漂了没人能看见＝#123 的原文）。
+/// 现在闸门（`mcpserver::handle_line`）与发布出去的 schema 都从这一颗读。
+pub fn mcp_required(tool: &str) -> &'static [String] {
+    mcp_table().get(tool).map(Vec::as_slice).unwrap_or(&[])
+}
+
+/// 名册里在册的工具 id（排序）——给"名册 ⇔ 桌面登记表"那颗对账尺用。
+/// ⚠ 这颗出口⛔ 省：`mcp_required` 对「不在册」与「在册但必填为空」都交回空片，只对账尺要分得开这两种，
+/// 否则那颗尺退化成"数颗数"（名册 341 那族：恒真的判据要问"什么输入会让它响"）。
+pub fn mcp_roster_keys() -> Vec<String> {
+    let mut keys: Vec<String> = mcp_table().keys().cloned().collect();
+    keys.sort();
+    keys
+}
+
+fn mcp_table() -> &'static std::collections::HashMap<String, Vec<String>> {
+    use std::sync::OnceLock;
+    static TABLE: OnceLock<std::collections::HashMap<String, Vec<String>>> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        let v: serde_json::Value = serde_json::from_str(include_str!("../../shared/apiRequired.json"))
+            .expect("shared/apiRequired.json ⛔ 是合法 json（MCP 线的必填闸当场失明）");
+        v.get("mcp")
+            .and_then(|m| m.as_object())
+            .map(|o| {
+                o.iter()
+                    .map(|(k, arr)| {
+                        (
+                            k.clone(),
+                            arr.as_array().cloned().unwrap_or_default().iter().filter_map(|s| s.as_str().map(String::from)).collect(),
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    })
+}
+
 /// 拒单必带的"下一步"（#119）。这里是**桌面那侧的下限**：按 code 给一句，
 /// 保证 `failure_envelope` 交出的信封⛔ 缺 `hint` 键（客户端 `vscodeHost.ts` 与屏幕 `CanvasApp.tsx`
 /// 那两环早就认这颗键了，桌面一直没发过）。扩展壳每道闸自己写的那句更具体，⛔ 用这张表覆盖它。
@@ -527,6 +570,13 @@ impl Grants {
     }
 }
 
+/// 两份坏档（解析失败／形状不对）共用的后半句。主人＝`shared/apiGrants.ts::GRANTS_FAIL_OPEN_TAIL`，
+/// 桌面这颗是镜像，由 `grants_fail_open_sentence_is_the_ts_owner_verbatim` 量 byte 相等（⛔ 各写一套＝
+/// 同一份坏档在两壳念出两句不同的话，而这两句都在回答"现在这道闸设不设防"）。
+/// ⚠ 这里⛔ 许出现"请重启窗口"（R240／#116 余下半）：桌面每一枪都现读这份档（`grants_effective`），
+///   扩展壳自本批起也是——改好文件＝下一枪即生效；叫用户重启正是卷首那条禁项（"请重启"算缺陷）。
+pub const GRANTS_FAIL_OPEN_TAIL: &str = "这道自设的闸当作未设置（白名单⛔ 生效，闸①②④照旧）——每一枪现读这份档，改好即生效";
+
 /// 折一份 `.vv/api.grants.json`。`tool_ids`＝**生效契约**的工具 id 全集（白名单里的名字对着它查，R181）。
 pub fn fold_api_grants(tool_ids: &[String], raw: Option<&str>) -> Grants {
     let text = match raw {
@@ -537,7 +587,7 @@ pub fn fold_api_grants(tool_ids: &[String], raw: Option<&str>) -> Grants {
         Ok(v) => v,
         Err(_) => {
             let mut g = Grants::absent(true);
-            g.notes.push("api.grants.json 解析失败：当作未设置（授权闸不生效），请修好后再重启窗口".into());
+            g.notes.push(format!("api.grants.json 解析失败：{GRANTS_FAIL_OPEN_TAIL}"));
             return g;
         }
     };
@@ -546,7 +596,7 @@ pub fn fold_api_grants(tool_ids: &[String], raw: Option<&str>) -> Grants {
         (Some(s), Some(Value::Array(_))) => (s.clone(), Map::new()),
         _ => {
             let mut g = Grants::absent(true);
-            g.notes.push("api.grants.json 形状不对（需要 subjects/profiles 两张表）：当作未设置".into());
+            g.notes.push(format!("api.grants.json 形状不对（需要 subjects/profiles 两张表）：{GRANTS_FAIL_OPEN_TAIL}"));
             return g;
         }
     };
@@ -1145,5 +1195,68 @@ mod tests {
         assert!(sites > 0, "⛔ 从 mcpserver.rs 取到任何 audit::log 现场＝那颗尺⛔ 等于没跑");
         assert_eq!(sites, tagged, "桌面桥有 {sites} 发上账、只有 {tagged} 发写着词表里的身份（漏写＝账上多出一格没人认得）");
         assert!(rpc.contains(r#""desktop", "ui")"#), "桌面用户面那发上账的身份必须是 `desktop`（词表内那颗），闸③才查得到它");
+    }
+
+    /// R240／#116 余下半：坏档那句告警＝**一颗句子**两壳同念，且那句里⛔ 许叫用户重启。
+    /// 三格：
+    /// ① 桌面 `GRANTS_FAIL_OPEN_TAIL` 与 TS 主人那颗**逐字同串**（同一份坏档在两壳念出两句不同的话＝#179 那一族；
+    ///    这里⛔ 用"两边各写一遍再对片段"糊过去，整串 byte 相等才钉得住"同一个出处"）。
+    /// ② 两种坏法（整份⛔ 是 JSON／JSON 对但两张表缺一个）共用这颗尾巴（同一道闸的两种坏，下落⛔ 一种说清一种没说）。
+    /// ③ 那句要说清两件事：现在设不设防（fail-open 落点＋闸①②④照旧）、什么时候生效（改好即生效）。
+    ///    "请重启窗口"那类字⛔ 许再出现：桌面每一枪现读这份档（`grants_effective` 在 dispatch 头上），
+    ///    扩展壳自 R240 起也逐枪现读（`executeTool` 头上的 `freshGrants`）——叫用户重启既⛔ 必要，
+    ///    也正好是本仓卷首那条禁项（"请重启／降权限／手动确认"都算缺陷）。
+    #[test]
+    fn grants_fail_open_sentence_is_the_ts_owner_verbatim() {
+        let want = format!("export const GRANTS_FAIL_OPEN_TAIL = '{GRANTS_FAIL_OPEN_TAIL}';");
+        assert!(TS_GRANT_OWNER.contains(&want),
+            "桌面这句尾巴与 TS 主人⛔ 逐字同串（两壳同一份坏档念两句不同的话）。桌面这颗＝{GRANTS_FAIL_OPEN_TAIL}");
+        let ids: Vec<String> = vec!["host.getConfig".into()];
+        for (tag, raw) in [("解析失败", "{ not-json"), ("形状不对", "{\"subjects\":{\"ui\":\"reviewer\"}}")] {
+            let g = fold_api_grants(&ids, Some(raw));
+            assert_eq!(g.notes.len(), 1, "{tag}：告警颗数漂了，实际＝{:?}", g.notes);
+            assert!(g.notes[0].ends_with(GRANTS_FAIL_OPEN_TAIL), "{tag}：那句⛔ 用共用尾巴 → {}", g.notes[0]);
+            assert!(!g.active, "{tag}：坏档要当作这道闸⛔ 在跑（fail-open 是刻意的，见主人文件头）");
+        }
+        for frag in ["当作未设置", "闸①②④照旧", "改好即生效"] {
+            assert!(GRANTS_FAIL_OPEN_TAIL.contains(frag), "尾巴那句缺了「{frag}」＝读者问得出而那句答不出：{GRANTS_FAIL_OPEN_TAIL}");
+        }
+        let lower = GRANTS_FAIL_OPEN_TAIL.to_lowercase();
+        for banned in ["重启", "重载", "reload", "restart"] {
+            assert!(!lower.contains(banned), "尾巴那句又叫用户「{banned}」＝把一句产品承诺写成一道用户作业（卷首禁项）：{GRANTS_FAIL_OPEN_TAIL}");
+        }
+    }
+
+    /// R231／#166：闸序名册（`shared/gateOrder.json`）＝**号 ↔ 那道闸 ↔ 拒它的码** 的一份主人。
+    /// 缺陷本体＝搬进来之前这条映射只活在两处散文：`apiDoc.ts` 手写的说明书那句「闸序（硬）」与
+    /// `CONFIG_PROTOCOL.md` §9.4——说明书说有这道闸、桌面代码发不发得出那颗码，⛔ 任何人对着过
+    /// （#150 那一族的**号-道**那一维：面向 agent 的话⛔ 抄第二遍）。
+    /// TS 那头（`shared/gateOrder.ts` 渲染说明书句）＋`tests/unit/gateOrder.test.ts` 六格钉串与码表；
+    /// 本臂吃**同一颗 JSON**，逐道问两件事：那颗码在桌面三档里真出现（发得出），名册自己形状对。
+    #[test]
+    fn gate_order_codes_are_emitted_by_the_desktop() {
+        let raw: serde_json::Value = serde_json::from_str(include_str!("../../shared/gateOrder.json"))
+            .expect("shared/gateOrder.json 读不进（JSON 坏了？）");
+        let order = raw["order"].as_array().expect("名册该有 order 数组");
+        assert!(order.len() >= 5, "名册⛔ 空转（至少五道）：{}", order.len());
+        let src = include_str!("gates.rs").to_string()
+            + include_str!("mcpserver.rs")
+            + include_str!("protocol.rs");
+        let mut keys: Vec<&str> = Vec::new();
+        for r in order {
+            let key = r["key"].as_str().unwrap_or("?");
+            keys.push(key);
+            let codes: Vec<&str> = r["codes"].as_array().map(|a| a.iter().filter_map(|v| v.as_str()).collect())
+                .unwrap_or_default();
+            assert!(!codes.is_empty(), "名册里「{key}」一颗码都没挂＝本臂对这道闸⛔ 等于没跑");
+            for c in codes {
+                assert!(src.contains(&format!("\"{c}\"")),
+                    "名册说「{key}」（{}）发 {c}，而桌面代码里查无那颗码字面＝说明书与实现分家",
+                    r["no"].as_str().unwrap_or("?"));
+            }
+        }
+        keys.sort();
+        keys.dedup();
+        assert_eq!(keys.len(), order.len(), "名册里 key 重复＝按 key 取号那颗渲染器会拿错道");
     }
 }

@@ -2,9 +2,10 @@
 // 统一调用层·单执行器（CONFIG_PROTOCOL §15 接口范式的 Tools 面，批次一：文件系统族）
 // **收编而非另起**：闸 1（契约 surfaces）/闸 3（档案 grants）/审计（apiAudit）全部复用
 // dispatch 同款——错误标签 [API_*]、verdict 七值、闸序 1→2(硬)→3→2(审批) 逐字一致，
-// 审计账本一锅（`.vv/audit/trace-*.jsonl`）。dispatch 那 9 颗 RPC 的迁移（闸已在跑，换执行器不改语义）是第二批；
-// 本执行器先服务树命令（ui 面）与未来 agent（mcp/agent 面——契约 surfacesGlobal.mcp 现在=false，
-// 放开 agent 调用＝改契约一行，这正是统一层的杠杆点）。
+// 审计账本一锅（`.vv/audit/trace-*.jsonl`）。dispatch 的 RPC 面后来也整批迁到这张执行器（R163 批次二；
+// 在册名单与颗数由 `tests/unit/vscodeShell.test.ts` 的三向对账锁钉，⛔ 在这里抄数）；
+// 本执行器最早服务的是树命令（ui 面）与 agent（mcp 面——契约 `surfacesGlobal.mcp` 已放开＝true，
+// 放开／收窄一处决定，这正是统一层的杠杆点）。
 //
 // 调用方档案 ToolCaller：{ surface, subject, interactive }——
 //   · ui 树命令＝CALLER_UI（interactive:true：确认弹窗由命令自己出，执行器⛔ 二次弹）；
@@ -17,11 +18,13 @@
 // ============================================================================
 import * as vscode from 'vscode';
 import * as crypto from 'crypto';
-import { canSurface, loadApiContract } from './apiSurface';
-import { checkGrant } from './apiGrants';
+import { canSurface, loadApiContract, refreshApiContract } from './apiSurface';
+import { freshGrants } from './apiGrants';
+import { grantAllows } from '../../shared/apiGrants';   // R240：判定吃主人那颗纯函数，折结果由本执行器现读
 import { auditToolCall, type AuditVerdict } from './apiAudit';
 import { argTypeOk } from '../../shared/apiProbe';
 import { verdictFor } from '../../shared/apiVerdicts';
+import { approvalFacts, renderApprovalFacts } from '../../shared/approvalFacts';   // R224／#162：审批那行的事实主人（两壳同吃）
 import { t } from './i18n';
 
 export type ToolSurface = 'ui' | 'rpc' | 'mcp' | 'cli';
@@ -50,10 +53,7 @@ export interface ToolDef {
   title: string;
   description: string;
   schema: ToolSchema;
-  /** HITL 弹窗上那句"这次到底在动哪一颗"（R190）。⛔ 必填：只有**会让用户看不见后果**的那几颗写面需要——
-   *  弹窗只念 description 时，用户点的是"要不要允许 fs.writeTextFile"，而他真正该看的是**哪个文件、多大一段**。
-   *  返回值⛔ 进审计（那本账另有 `argsDigest` 那颗主人），只用于屏幕上那一格确认。 */
-  approvalDetail?: (args: Record<string, unknown>) => string;
+  /** 实现体。R224 起这张表⛔ 再带 `approvalDetail` 那颗可选钩子——见下面审批块里那段名册说明。 */
   handler: (context: vscode.ExtensionContext, args: Record<string, unknown>, caller: ToolCaller) => Promise<unknown>;
 }
 
@@ -107,7 +107,16 @@ export async function executeTool(
   // 一次调用一个号，且**由执行器发**（⛔ 让落账那侧现算：拒单是先抛后异步写，两边各取随机数＝
   // 调用方手里那串在账上永远查不到，"给我看日志"变成"给我猜是哪一行"）。
   const traceId = crypto.randomBytes(4).toString('hex');
+  // 生效契约＝**每一枪现读**（R241／#174）：桌面在每一发决策头上重折 `gates::effective(root)`
+  // （Rpc 支路・`doc_line_closed`・`status`・桥三处），扩展壳此前只在 activate 折一次 ⇒ 工程把一条端点裁掉之后
+  // 桌面下一枪就拒、VS Code 照旧放行＝闸②在两壳**不同时刻**生效。刷在闸链头上＝这一发的①②③④读同一份账。
+  await refreshApiContract(context);
   const contract = loadApiContract();
+  // 闸③那份档案＝**每一枪现读**（R240／#116 余下半）：取在闸链头上，与桌面同位置——
+  // `protocol.rs`・`mcpserver.rs` 都在 dispatch 头部调 `gates::grants_effective(root, &contract)` 再往下传。
+  // 旧形状是 activate 折一次、之后全进程复用那份缓存 ⇒ 用户改完 `.vv/api.grants.json`，桌面下一枪就生效、
+  // VS Code 里照旧拿旧白名单拦人（两壳行为分岔）＋告警只好叫人重启窗口（卷首禁项）。
+  const grants = await freshGrants(context);
   const def = getTool(id);
   const ct = contract.tools[id];
   const audit = (verdict: AuditVerdict, note?: string): void => {
@@ -145,7 +154,7 @@ export async function executeTool(
     return fail('SURFACE_DENIED', `[API_SURFACE_DENIED] ${id}：端点未对 ${caller.surface} 开放（契约工具账）`, undefined,
       `这颗在 ${caller.surface} 面没开是契约裁的——sys.describeTool {"tool":"${id}","surface":"${caller.surface}"} 看账面；开面＝人类侧契约/覆盖文件改动，⛔ 绕面硬打`);
   }
-  if (!checkGrant(caller.subject, id)) {
+  if (!grantAllows(grants, caller.subject, id)) {
     return fail('NOT_GRANTED', `[API_NOT_GRANTED] ${id}：调用方档案（${caller.subject}）未获授权（改 .vv/api.grants.json）`, undefined,
       `授权档案归人类管理——sys.selfCheck 看 ${caller.subject} 档案在场与告警；⛔ agent 自批`);
   }
@@ -180,9 +189,13 @@ export async function executeTool(
   if (ct.requiresApproval && !isOwnUi) {
     // 先说"这次动的是哪一颗"，再说"这类工具是什么"——只念 description 的那版让用户点对一颗看不见目标的允许票。
     // R194（#102）：description 的家＝registry（`def.description` 优先，契约那句只兜底）——旧读序
-    // `ct.description ?? def.description` 让同一颗工具在审批格与对外参考各念一句（33/33 不同文）；
-    // 整句＋钮字都过 t()——扩展只有 zh-CN/en 两档，旧版整条硬中文＝英文宿主在放行/拒绝那一格读中文。
-    const detail = def.approvalDetail?.(args) ?? '';
+    //   `ct.description ?? def.description` 让同一颗工具在审批格与对外参考各念一句（33/33 不同文）；
+    //   整句＋钮字都过 t()——扩展只有 zh-CN/en 两档，旧版整条硬中文＝英文宿主在放行/拒绝那一格读中文。
+    // R224（#162）：那一行不再由注册者各写一句（旧 `approvalDetail` 钩子⛔ 必填，结果
+    //   `fs.delete`／`host.importLegacyData` 两颗只念 description），改由 `shared/approvalFacts.ts`
+    //   按 id 折事实、`renderApprovalFacts` 交回同一颗 `t()`——桌面浮卡吃的是同一份事实（#143 的
+    //   "两壳两套话"就此结束：桌面那句漏掉的 `overwrite` 告警，两壳现在同时有）。
+    const detail = renderApprovalFacts(approvalFacts(id, args), t);
     const allow = t('允许');
     let pick: string | undefined;
     pendingApprovals++;
@@ -190,7 +203,7 @@ export async function executeTool(
       pick = await vscode.window.showWarningMessage(
         t('API 工具「{id}」要求确认后执行（调用方 {subject}）。{line}{desc}', {
           id, subject: caller.subject,
-          line: detail ? `▸ ${detail}\n` : '',
+          line: `▸ ${detail}\n`,
           desc: t(def.description ?? ct.description ?? ''),
         }),
         { modal: true }, allow);

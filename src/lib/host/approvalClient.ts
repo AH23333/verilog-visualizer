@@ -6,17 +6,32 @@
  * 挂在 React 树里＝挂在一棵可能不存在的树上）。由 desktop.ts 尾部自装（import 这颗桥的窗自动有卡），
  * DOM 注入式浮层＝与桌面输入框一族同一手法（桌面壳⛔ workbench，自己长一张脸）。
  *
- * 协议：收 {vvh:push,op:approval,event:{approvalId,tool,detail}}（approval.rs emit 全窗）；
+ * 协议：收 {vvh:push,op:approval,event:{approvalId,tool,facts}}（approval.rs emit 全窗）；
  * 人按一颗钮 → bridgeAgentApproval(approvalId, approved) → 桥线程醒。回执 NOT_FOUND（那颗已超时/
  * 已答过）＝照常收卡——迟到的人为已结算的案再点一次⛔ 改变任何事，卡留着只会骗"还能点"。
+ *
+ * R224／#143 下半：事件体交的是**事实**（`shared/approvalFacts.ts` 那份名册折出）而⛔ 句子——
+ * 旧版那句由 Rust `format!` 拼好中文再 emit，切英文不翻译，且漏了 `overwrite` 这颗（＝人不知道
+ * 这次会不会盖档）。句子从此归这张卡自己的 `t()`。
  *
  * 多颗在途＝堆叠（一卡一座，z 递增）；fail-closed 底线在 Rust 侧（超时＝拒），这里⛔ 自设超时——
  * 人没看见＝桥那侧 540s 后自己拒，回执吃 NOT_FOUND 卡自收（同一颗真相两张脸）。
  */
 import { t } from '../../i18n';
+import { renderApprovalFacts, type ApprovalFacts } from '../../../shared/approvalFacts';
 import { bridgeAgentApproval } from './desktop';
 
-interface ApprovalEvent { approvalId: string, tool: string, detail: string }
+interface ApprovalEvent { approvalId: string, tool: string, facts?: unknown }
+
+/** 宿主递来的事实＝系统边界外的东西：认形状，认不出来一律折成 `none`（卡照出，⛔ 一句假事实）。 */
+function factsOf(ev: ApprovalEvent): ApprovalFacts {
+  const f = ev.facts as Partial<ApprovalFacts> | undefined;
+  if (!f || typeof f !== 'object') return { kind: 'none' };
+  if (f.kind === 'writeTextFile') return { kind: 'writeTextFile', target: String(f.target ?? ''), bytes: Number(f.bytes ?? 0), overwrite: f.overwrite === true };
+  if (f.kind === 'delete') return { kind: 'delete', target: String(f.target ?? '') };
+  if (f.kind === 'importLegacy') return { kind: 'importLegacy', count: Number(f.count ?? 0), bytes: Number(f.bytes ?? 0), names: Array.isArray(f.names) ? f.names.map(String) : [] };
+  return { kind: 'none' };
+}
 let installed = false;
 let stack = 0;
 
@@ -29,9 +44,9 @@ function card(ev: ApprovalEvent): void {
   title.textContent = t('⚠ agent 请求执行：{tool}', { tool: ev.tool });
   const detail = document.createElement('div');
   detail.style.cssText = "margin:0 0 12px;white-space:pre-wrap;word-break:break-all";
-  // R206／#143：`ev.detail` 是宿主（Rust detail()）递来的人话＝数据照放（与扩展壳 approvalDetail 同形），
-  // 那一族住 Rust 侧逐工具的 detail 句，本批⛔ 越界去翻；卡上自家的四颗写入位才归前端 t()。
-  detail.textContent = ev.detail || t('（这颗工具没交代细节）');
+  // 事实（宿主递）→ 句子（这张卡的 t()）：R224 之前这一行念的是宿主拼好的整句中文，
+  // 切语言也不翻译，也正是 #143 剩下的那半颗。
+  detail.textContent = renderApprovalFacts(factsOf(ev), t);
   const row = document.createElement('div');
   row.style.cssText = "display:flex;gap:10px;justify-content:flex-end";
   const mk = (label: string, ok: boolean, primary: boolean) => {

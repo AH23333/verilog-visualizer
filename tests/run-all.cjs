@@ -12,7 +12,14 @@ const { spawnSync, execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const UI = require('./_ui.cjs');
+const { classifyRun, judgeCellDelta } = require('./_gateVerdict.cjs');   // R216／#108：判定那一份主人（单测直接钉它，⛔ 开真浏览器）
 const ROOT = path.resolve(__dirname, '..');
+// R223／#108 后半：「应跑几格」⛔ 由源码推（现读＝78 颗有读数的闸里只有 **18** 颗"源码格号集合 == 真跑格数"，
+// 静态推法必然造假红）。改成**由真跑产生**的基线：首跑默默记下，往后少跑＝`SUSPECT`。
+// ⚠ 基线只会新增/上调，⛔ 自动下调——下调要人改 `tests/_cellsBaseline.json` 并写理由（那正是"格数掉了"该被看见的时刻）。
+const BASEFILE = path.join(ROOT, 'tests', '_cellsBaseline.json');
+const base = (() => { try { return JSON.parse(fs.readFileSync(BASEFILE, 'utf8')); } catch { return {}; } })();
+const nextBase = { ...base };
 const LOGDIR = path.join(ROOT, '.tmpbuild', 'gates');
 const ENV_RE = /ERR_INSUFFICIENT_RESOURCES|browser has been closed|browserType\.launch|服务没起来|服务未起来|OutOfMemoryException|ECONNREFUSED|ERR_CONNECTION_REFUSED|3221226505|0xC0000409|page\.goto: Timeout/i;
 
@@ -56,24 +63,39 @@ for (const g of list) {
   const out = (r.stdout || '') + '\n' + (r.stderr || '');
   fs.writeFileSync(path.join(LOGDIR, g + '.log'), out, 'utf8');
   const lines = out.split('\n');
-  const npass = lines.filter((l) => /^\s*PASS\b/.test(l)).length;
   const assertionFails = lines.filter((l) => /^\s*FAIL\b/.test(l));
   const fatals = lines.filter((l) => /^\s*FATAL\b/.test(l));
   const envFatals = fatals.filter((l) => ENV_RE.test(l));
   const timedOut = r.error != null;
   const code = timedOut ? String(r.error.code || 'TIMEOUT') : String(r.status);
-  let status = 'GREEN';
-  if (npass === 0) status = 'NOVERDICT';
-  const envish = timedOut || envFatals.length > 0 || (r.status !== 0 && ENV_RE.test(out));
-  if (assertionFails.length > 0) status = 'RED';
-  else if (fatals.length > 0 || r.status !== 0) status = envish ? 'ENVRED' : 'RED';
-  results.push([g, status, `pass=${npass} fail=${assertionFails.length} fatal=${fatals.length} exit=${code} 收掉遗留服务=${reaped}`]);
-  console.log(`## ${g}: ${status} pass=${npass} fail=${assertionFails.length} exit=${code}`);
+  // R216／#108 半颗：状态优先级收成 `tests/_gateVerdict.cjs` 那一份主人（⛔ 在这里再手写一套）。
+  // ⚠ `envHit` 保持**旧口径**（超时／FATAL 带环境签名／非 0 且整段有签名），这颗只搬判据、⛔ 顺手改语义。
+  const envHit = timedOut || envFatals.length > 0 || (r.status !== 0 && ENV_RE.test(out));
+  const v = classifyRun({ lines, timedOut, exitCode: r.status == null ? 1 : r.status, envHit });
+  // R223／#108 后半：格数棘轮（`pass+fail` 就是这一跑真出结论的格数；UNVERIFIED 另有一维，已在 suspect 里）
+  const cells = v.pass + assertionFails.length;
+  const cellVerdict = judgeCellDelta({ count: cells, baseline: typeof base[g] === 'number' ? base[g] : null });
+  if (cellVerdict.verdict === 'DROP') v.suspect.push(`比基线少 ${-cellVerdict.delta} 格（${base[g]}→${cells}）`);
+  if (cellVerdict.verdict === 'NEW' || cellVerdict.verdict === 'RISEN') nextBase[g] = cells;
+  const status = (v.status === 'GREEN' && v.suspect.length > 0) ? 'SUSPECT' : v.status;
+  results.push([g, status, `pass=${v.pass} fail=${assertionFails.length} fatal=${fatals.length} unver=${v.unver} 格=${cells}${typeof base[g] === 'number' ? '/' + base[g] : '/新记'} exit=${code}${v.suspect.length ? ' 可疑=' + v.suspect.join(' / ') : ''} 收掉遗留服务=${reaped}`]);
+  console.log(`## ${g}: ${status} pass=${v.pass} fail=${assertionFails.length} unver=${v.unver} 格=${cells} exit=${code}`);
   for (const l of [...assertionFails, ...fatals].slice(0, 6)) console.log('    ' + l.trim().slice(0, 220));
 }
+// R223／#108 后半：格数基线只新增/上调（⛔ 自动下调），并把"这一跑动了哪几颗"说出口——静默改文件＝没人知道为什么变了
+const raised = Object.keys(nextBase).filter((k) => nextBase[k] !== base[k]);
+if (raised.length > 0) {
+  fs.writeFileSync(BASEFILE, JSON.stringify(Object.fromEntries(Object.entries(nextBase).sort()), null, 1) + '\n', 'utf8');
+  console.log(`\n⚙ 格数基线：新记/上调 ${raised.length} 颗 → tests/_cellsBaseline.json（只上调；要往下调必须人改这份文件并写理由）`);
+}
+const dropped = results.filter(([, , d]) => d.includes('比基线少'));
+if (dropped.length > 0) console.log(`⚠ 比基线少格的闸 ${dropped.length} 颗（＝有格今天没跑，全部列在 SUSPECT 里）：${dropped.map(([g]) => g).join(', ')}`);
+
 const count = (s) => results.filter((x) => x[1] === s).length;
 console.log('\n===== 汇总 =====');
 for (const [g, s, d] of results) console.log(`${g.padEnd(18)} ${s.padEnd(10)} ${d}`);
-console.log(`\nRED=${count('RED')} ENVRED=${count('ENVRED')} GREEN=${count('GREEN')} NOVERDICT=${count('NOVERDICT')} 共 ${results.length} 格`);
+console.log(`\nRED=${count('RED')} ENVRED=${count('ENVRED')} GREEN=${count('GREEN')} NOVERDICT=${count('NOVERDICT')} SUSPECT=${count('SUSPECT')} 共 ${results.length} 格`);
 console.log('⚠ ENVRED ＝ 机器撑不住导致这格今天没判成：不是通过，也不算产品缺陷，必须单独重跑。');
+console.log('⚠ SUSPECT ＝ 同一跑里两份读数打架（闸门自己打的 banner 颗数 ↔ 逐行数到的颗数不相等），或有 UNVERIFIED 的格：');
+console.log('            跳过⛔ 是通过（R216／#108），这一档⛔ 算绿，要么补判定、要么把那颗格三选一（改名册 #74 那笔账）。');
 console.log(`原始输出在 ${LOGDIR}`);

@@ -19,6 +19,9 @@
  *  · 文件缺席／某调用方⛔ 绑 profile ⇒ 它不受本闸约束；**绑了个查无此名的 profile ⇒ 该调用方白名单清空**（fail-closed：
  *    作者明确想绑定而档案缺失，是"错发错"⛔ 是"忘写"）。
  *  · 文件解析／形状坏 ⇒ 告警并当作缺席（授权档是收窄器，收窄器自身坏了⛔ 砖死全 UI；姿态同 `apiOverlay.ts`「紧告警宽运行」）。
+ *    ⚠ 这里⛔ 许写"请重启窗口"（R240／#116 余下半）：两壳都**每一枪现读**这份档（桌面 `gates::grants_effective`
+ *    从落地起就是逐枪读盘，扩展壳自 R240 起由 `executeTool` 头部 `freshGrants` 跟上），改好文件＝下一枪即生效。
+ *    叫用户重启既⛔ 必要，也正好是本仓立在卷首的那条禁项——"请重启"算缺陷。
  *  · 白名单里⛔ 契约在册的名字＝那条永不命中 ⇒ 逐颗点名进 `notes`（R181），⛔ 静默收下、也⛔ 因此整颗闸失效。
  */
 
@@ -35,6 +38,14 @@ export function isKnownSubject(subject: string): boolean {
 
 /** 词表那句人话（进告警文案，与 `SUBJECTS` 同源）。 */
 export const SUBJECT_VOCAB_HINT = SUBJECTS.join(' / ');
+
+/**
+ * 两份坏档（解析失败／形状不对）共用的后半句——R240 起它是**一颗常量**而⛔ 两处手抄：
+ * 同一道闸的两种坏法要下落相同（前者只说"当作未设置"、后者连下落都没说＝读者⛔ 知道这道闸现在设不设防），
+ * 而"何时生效"那句是**产品承诺**（逐枪现读），桌面 `gates::GRANTS_FAIL_OPEN_TAIL` 与它逐字同串，
+ * 由 `gates.rs::grants_fail_open_sentence_is_the_ts_owner_verbatim` 钉 byte 相等。
+ */
+export const GRANTS_FAIL_OPEN_TAIL = '这道自设的闸当作未设置（白名单⛔ 生效，闸①②④照旧）——每一枪现读这份档，改好即生效';
 
 export interface VVGrantsFold {
   /** `.vv/api.grants.json` 在盘上读到了（读到但解析失败也算在场）。 */
@@ -62,11 +73,11 @@ export function foldApiGrants(contractToolIds: readonly string[], rawText: strin
   try {
     parsed = JSON.parse(rawText.replace(/^\uFEFF/, '')) as typeof parsed;
   } catch {
-    return { ...present, notes: ['api.grants.json 解析失败：当作未设置（授权闸不生效），请修好后再重启窗口'] };
+    return { ...present, notes: [`api.grants.json 解析失败：${GRANTS_FAIL_OPEN_TAIL}`] };
   }
   if (!parsed || typeof parsed !== 'object' || typeof parsed.subjects !== 'object' || parsed.subjects === null
     || typeof parsed.profiles !== 'object' || parsed.profiles === null) {
-    return { ...present, notes: ['api.grants.json 形状不对（需要 subjects/profiles 两张表）：当作未设置'] };
+    return { ...present, notes: [`api.grants.json 形状不对（需要 subjects/profiles 两张表）：${GRANTS_FAIL_OPEN_TAIL}`] };
   }
   const notes: string[] = [];
   const bound: Record<string, string[]> = {};

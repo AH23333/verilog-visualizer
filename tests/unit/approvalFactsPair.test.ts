@@ -1,0 +1,131 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { approvalFacts, renderApprovalFacts, APPROVAL_FACT_TOOLS, APPROVAL_NAME_CAP, type ApprovalFacts } from '../../shared/approvalFacts';
+import { loadApiContract } from '../../extension/src/apiSurface';
+import { setLocaleForTest, t as webT } from '../../src/i18n';
+
+/**
+ * R224／#143 下半＋#162：审批「这次动的是什么」那行事实的**成对判＋名册判**。
+ *
+ * 现读三处坏（本档逐颗钉住）：
+ *  · 桌面那句住 `mcpserver.rs` 的 `format!`＝硬中文，切英文不翻译（#143 剩下的那半颗）；
+ *  · 扩展壳那句带「目标已在盘上＝会覆盖」而桌面那句不带＝同一道审批两壳两套话，
+ *    且桌面的人在不知道这次会不会盖档的情况下点头；
+ *  · 契约 `requiresApproval:true` 三颗里，`fs.delete`／`host.importLegacyData` 两颗⛔ 任何目标
+ *    事实（旧 `approvalDetail` 钩子⛔ 必填＝只有 writeTextFile 写了）＝看不见目标的允许票；
+ *    桌面另有两颗文案挂在⛔ 点头的工具上＝永远走不到的死说明。
+ * 镜像＝`src-tauri/src/approval.rs::facts_for`（cargo 臂 `facts_for_matches_shared_fixtures`
+ * ＋登记表臂 `approval_needs_and_facts_shapes_agree`），本档吃同一份夹具钉扩展壳这一头。
+ */
+const fx = JSON.parse(readFileSync('shared/approvalFactsFixtures.json', 'utf8')) as {
+  cases: Array<{ case: string; tool: string; args: Record<string, unknown>; expect: { facts: ApprovalFacts } }>;
+};
+
+describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实形"名册', () => {
+  it('①夹具本身⛔ 空转：至少六档、每档都有 `expect.facts.kind`', () => {
+    expect(fx.cases.length, '夹具档数').toBeGreaterThanOrEqual(6);
+    for (const c of fx.cases) {
+      expect(c.expect.facts.kind, `${c.case}：期望形状缺 kind`).toBeTruthy();
+      expect(c.tool, `${c.case}：缺 tool 那颗轴`).toBeTruthy();
+    }
+  });
+
+  it('②事实逐颗对账：`approvalFacts` 交的形状与颗数照夹具（中文那颗数的是 UTF-8 字节）', () => {
+    for (const c of fx.cases) {
+      const got = approvalFacts(c.tool, c.args);
+      expect(got, `${c.case}：事实对不上`).toEqual(c.expect.facts);
+    }
+    // 那颗数⛔ 是 `.length`：中文路径正文 44 字节（JS 数成 30 上下）——②跑通即证 UTF-8 口径
+    expect(approvalFacts('fs.writeTextFile', { uri: '电源/主控.v', content: 'module 主控; // 电源域注释\nendmodule\n' }))
+      .toEqual({ kind: 'writeTextFile', target: '电源/主控.v', bytes: 44, overwrite: false });
+  });
+
+  it('③名册等式：契约要点头 ⇔ 本档有事实形（⛔ 盲批，也⛔ 给不点头的工具写文案）', async () => {
+    const c = loadApiContract();
+    const { registerDomainTools } = await import('../../extension/src/toolsDomain');
+    const { registerFilesystemTools } = await import('../../extension/src/toolsFs');
+    const { registerRpcTools } = await import('../../extension/src/dispatch');
+    // 三处注册叫齐：`host.importLegacyData` 住 RPC 线（`registerRpcTools` 按 `host.<method>` 登记进 registry），
+    // 漏叫一处＝`registered` 少一颗＝本臂在我自己的选择下恒真（在册颗数⛔ 由我叫不叫决定）。
+    try { registerDomainTools(); } catch { /* 幂等：同 worker 重复注册＝跳过 */ }
+    try { registerFilesystemTools(); } catch { /* 同上 */ }
+    try { registerRpcTools(); } catch { /* 同上 */ }
+    const { listTools } = await import('../../extension/src/toolRegistry');
+    const registered = new Set(listTools().map((x) => x.id));
+    const needing = Object.keys(c.tools).filter((id) => c.tools[id].requiresApproval === true && registered.has(id)).sort();
+    // 现读＝契约那三颗在扩展壳全在册；颗数棘轮：谁放开或新加一颗 `requiresApproval`，
+    // 先把名册、镜像与夹具同批改了，再来动这两颗数。
+    expect(needing, '扩展壳要点头的在册工具（先确认本臂跑在非零档上）')
+      .toEqual(['fs.delete', 'fs.writeTextFile', 'host.importLegacyData']);
+    const missing = needing.filter((id) => !APPROVAL_FACT_TOOLS.includes(id));
+    expect(missing, `这些工具要人点头却⛔ 事实形＝看不见目标的允许票：${missing.join(', ')}`).toEqual([]);
+    const extra = APPROVAL_FACT_TOOLS.filter((id) => c.tools[id]?.requiresApproval !== true);
+    expect(extra, `这些工具⛔ 要点头却有事实形＝走不到的死文案：${extra.join(', ')}`).toEqual([]);
+    expect([...APPROVAL_FACT_TOOLS].sort(), '名册颗数（变了就同批改镜像与夹具）').toEqual(['fs.delete', 'fs.writeTextFile', 'host.importLegacyData']);
+  });
+
+  it('④渲染器：四种形状都念得出句子，且 overwrite 两档⛔ 抹成同一句', () => {
+    setLocaleForTest('zh-CN');
+    const zh = (f: ApprovalFacts) => renderApprovalFacts(f, webT);
+    const withFlag = zh(approvalFacts('fs.writeTextFile', { uri: 'a.v', content: 'ab', overwrite: true }));
+    const without = zh(approvalFacts('fs.writeTextFile', { uri: 'a.v', content: 'ab' }));
+    expect(withFlag.length).toBeGreaterThan(6);
+    expect(without.length).toBeGreaterThan(6);
+    expect(withFlag, '带了 overwrite 与没带念同一句＝那颗事实被抹平').not.toBe(without);
+    expect(withFlag).toContain('盖掉');
+    expect(without).toContain('拒');
+    expect(zh(approvalFacts('fs.delete', { uri: 'old.djs' }))).toContain('old.djs');
+    const ten = zh(approvalFacts('host.importLegacyData', { items: Array.from({ length: 10 }, (_, i) => ({ name: `p${i}.v`, content: 'x' })) }));
+    expect(ten).toContain('p0.v');
+    expect(ten).toContain('p7.v');                                 // 列到帽那颗为止
+    expect(ten, `帽外那颗名字不该上屏（现读=${ten}）`).not.toContain('p8.v');
+    expect(ten).toContain('另有 2 颗未列名');
+    expect(ten.split('、').length, `列名颗数超帽 ${APPROVAL_NAME_CAP}`).toBe(APPROVAL_NAME_CAP);
+    expect(zh({ kind: 'none' })).toContain('没交代');
+  });
+
+  it('⑤切英文真翻译（#143 的正件）：四形在 en 档⛔ 残留中文，且 overwrite 那颗事实还在句子里', () => {
+    setLocaleForTest('en');
+    const en = (f: ApprovalFacts) => renderApprovalFacts(f, webT);
+    const shapes: ApprovalFacts[] = [
+      approvalFacts('fs.writeTextFile', { uri: 'a.v', content: 'ab', overwrite: true }),
+      approvalFacts('fs.writeTextFile', { uri: 'a.v', content: 'ab' }),
+      approvalFacts('fs.delete', { uri: 'old.djs' }),
+      approvalFacts('host.importLegacyData', { items: [{ name: 'p1.v', content: 'x' }, { name: '', content: 'y' }] }),
+      { kind: 'none' },
+    ];
+    for (const f of shapes) {
+      const s = en(f);
+      expect(s.length, `en 档句子空（kind=${f.kind}）`).toBeGreaterThan(6);
+      expect(/[\u4e00-\u9fa5\u3400-\u4dbf]/.test(s), `en 档残留中文（kind=${f.kind}）：${s}`).toBe(false);
+    }
+    expect(en(shapes[0]), '英文版丢了 overwrite 那颗事实').toContain('overwrite');
+    expect(en(shapes[1])).toContain('overwrite is not set');
+    expect(en(shapes[3]), '没给名字的旧档在英文档也点名').toContain('unnamed');
+    setLocaleForTest('zh-CN');
+  });
+
+  it('⑥数据照放：目标路径原样上屏，⛔ 被翻译或被消毒成另一颗名', () => {
+    setLocaleForTest('en');
+    const s = renderApprovalFacts(approvalFacts('fs.writeTextFile', { uri: '电源/主控.v', content: 'x', overwrite: true }), webT);
+    setLocaleForTest('zh-CN');
+    expect(s).toContain('电源/主控.v');          // 那颗是数据，句子换语言⛔ 换目标名
+    expect(s.startsWith('Writing'), `en 档没换成英文骨架：${s}`).toBe(true);
+  });
+
+  it('⑦消费者在场（两壳各一颗锚）：桥送事实、卡念句子，⛔ 再有人本地拼一句', () => {
+    const card = readFileSync('src/lib/host/approvalClient.ts', 'utf8');
+    expect(card, '浮卡不再吃 facts＝事实/句子分家这刀被拆了').toContain('renderApprovalFacts');
+    expect(card, '宿主串直灌 DOM 那形回来了＝桥上又开始拼人话').not.toMatch(/textContent = ev\.detail/);
+    const reg = readFileSync('extension/src/toolRegistry.ts', 'utf8');
+    expect(reg).toContain('approvalFacts(id, args)');
+    // 按**代码形状**扫（声明 `approvalDetail?:` 与调用 `def.approvalDetail?.(`），⛔ 扫裸名字——
+    // 本批两处栽在同一颗上：尺把"我自己解释这刀为什么挨的注释"抓成了回归（注释里那颗钩子必须直呼其名）。
+    expect(reg, '旧 approvalDetail 钩子回来了＝名册判据⛔ 管得住的那份主人').not.toMatch(/approvalDetail\s*[?:]/);
+    const rust = readFileSync('src-tauri/src/mcpserver.rs', 'utf8');
+    expect(rust, '登记表又自带 detail 闭包＝两壳两套话的现场').not.toMatch(/^\s*detail:/m);
+    expect(rust).toContain('crate::approval::facts_for(&tool, &args)');
+    const mirror = readFileSync('src-tauri/src/approval.rs', 'utf8');
+    expect(mirror, 'Rust 侧不再吃那份夹具＝成对判只剩一半').toContain('approvalFactsFixtures.json');
+  });
+});

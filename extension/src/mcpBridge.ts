@@ -15,7 +15,12 @@
 //
 // 开关语义：只在**生效契约** surfacesGlobal.mcp===true 且开了工作区文件夹时听——
 // 关闸＝零监听面（不是"听了再逐枪拒"，门压根不开）。工程 .vv/api.json 只能把它再关掉（AND），
-// 想开＝改内置契约（产品权力）。改开关后需重载窗口（契约在 activate 一次性落定，与 grants 同口径）。
+// 想开＝改内置契约（产品权力）。⚠ 这里分两件事，别再混着说（R241／#174 现读）：
+//   · **门开不开**＝activate 那一拍定（`startMcpBridge` 读当时那份生效账；桌面同法——那根命名管也是启动建的）。
+//   · **每一枪让不让打**＝`executeTool` 头上现读（R240 的 `freshGrants` ＋ R241 的 `refreshApiContract`），
+//     所以工程把 mcp 面裁掉之后**下一枪就拒**（`SURFACE_DENIED`）而⛔ 重启窗口；只是那根管子要到下次开机才⛔ 再建。
+//   ⚠ 旧那句「契约在 activate 一次性落定，与 grants 同口径」两处都漂了：grants 自 R240 起逐枪现读，
+//     契约的判定自 R241 起也逐枪现读（`shared/apiOverlay` 的生效账由 `executeTool`/文档通道每发重折）。
 //
 // 协议（与 mcp-server.cjs 逐字对齐，⛔ 版本漂移）：
 //   请求  {"id":<any>,"tool":"<id>","args":{…}?}
@@ -31,12 +36,35 @@ import * as path from 'path';
 import { executeTool, ToolError, type ToolCaller } from './toolRegistry';
 import { loadApiContract } from './apiSurface';
 import { projectRoot } from './dispatch';
+import { utf8Bytes } from '../../shared/utf8Len';   // R238／#170：那句"单行超 NB 帽"按标签的单位量
 
 /** 传输固化的调用方档案：这条线上⛔ 任何"看起来更像 ui"的身份。 */
 export const CALLER_AGENT: ToolCaller = { surface: 'mcp', subject: 'agent', interactive: false };
 
-/** 单行请求的硬帽（防呆：agent 塞 50MB 的 args 不是我们想伺候的调用方）。 */
+/** 单行请求的硬帽（防呆：agent 塞 50MB 的 args 不是我们想伺候的调用方）。
+ *  单位＝**字节**：桌面 `mcpserver.rs` 那颗同名常数一直数的是 `String::len()`（UTF-8 字节），
+ *  而旧形在这里数 `line.length`（UTF-16 位）＝同一句"单行超 1048576B 帽"两壳两种判法，
+ *  中文正文最多能差三倍（R238／#170）。 */
 const MAX_LINE = 1024 * 1024;
+
+/** `\n` 分帧＋溢出掐线（R238／#170）：缓冲按**字节**攒，只对**完整的一行**解码。
+ *  旧形每来一块就 `chunk.toString('utf8')` 再拼串——一颗中文（3 字节）被两块写切开时两边各得一个
+ *  U+FFFD＝agent 交上来的中文正文被静默改坏（而 `fs.writeTextFile` 照落盘、照记成功）。
+ *  交回这一拍解出的完整行；`null`＝攒到两倍帽还没等到换行＝没有换行的巨物，调用方掐线。 */
+export function frameLines(state: { pending: Buffer }, chunk: Buffer): string[] | null {
+  const merged = state.pending.length === 0 ? chunk : Buffer.concat([state.pending, chunk]);
+  const lines: string[] = [];
+  let start = 0;
+  for (;;) {
+    const nl = merged.indexOf(0x0a, start);
+    if (nl < 0) break;
+    lines.push(merged.subarray(start, nl).toString('utf8'));
+    start = nl + 1;
+  }
+  state.pending = merged.subarray(start);
+  if (state.pending.byteLength > MAX_LINE * 2) return null;
+  return lines;
+}
 
 /** 工程根 → 管道名（服务端与 mcp-server.cjs 各算一遍必须逐字相同——台架钉死形状）。 */
 export function pipeNameFor(rootFsPath: string): string {
@@ -108,20 +136,17 @@ export async function startMcpBridge(context: vscode.ExtensionContext): Promise<
     conns.add(sock);
     sock.on('error', () => sock.destroy());
     sock.on('close', () => conns.delete(sock));
-    let buf = '';
+    const state = { pending: Buffer.alloc(0) };
     let overflow = false;
-    sock.on('data', (chunk) => {
+    sock.on('data', (chunk: Buffer) => {
       if (overflow) return;
-      buf += chunk.toString('utf8');
-      if (buf.length > MAX_LINE * 2) { overflow = true; sock.destroy(); return; }   // 没有换行的巨物＝流弹，掐线
-      let nl: number;
-      const lines: string[] = [];
-      while ((nl = buf.indexOf('\n')) >= 0) { lines.push(buf.slice(0, nl)); buf = buf.slice(nl + 1); }
+      const lines = frameLines(state, chunk);
+      if (lines === null) { overflow = true; sock.destroy(); return; }   // 没有换行的巨物＝流弹，掐线
       for (const raw of lines) {
         const line = raw.trim();
         if (!line) continue;
         // i18n-exempt: 协议机器面（同上）
-      if (line.length > MAX_LINE) { sock.write(JSON.stringify({ id: null, ok: false, code: 'BAD_REQUEST', message: `单行超 ${MAX_LINE}B 帽` }) + '\n'); continue; }
+        if (utf8Bytes(line) > MAX_LINE) { sock.write(JSON.stringify({ id: null, ok: false, code: 'BAD_REQUEST', message: `单行超 ${MAX_LINE}B 帽` }) + '\n'); continue; }
         // 逐枪串行回包（⛔ 并发乱序——协议简单性的代价，读侧工具本就毫秒级）
         void handleMcpLine(context, line).then((out) => { if (!sock.destroyed) sock.write(out + '\n'); });
       }

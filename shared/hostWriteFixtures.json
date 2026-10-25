@@ -1,0 +1,32 @@
+{
+  "note": "R236／#171：`verilogViz.*` **写面**名册与写前验证的成对判据。TS 那半颗吃 `shared/hostConfig.ts` 的 `VV_WRITEABLE`＋`validateVVWrite`，Rust 那半颗吃 `src-tauri/src/protocol.rs` 的 `write_kind`/`write_target`/`validate_setting`/`writable_count`——改一边不改另一边 ⇒ vitest 与 `cargo test` 各红一头。⚠ `roster` 按名册顺序逐颗相等（面板那一行行由名册派生的那格由 `settingsPanelRoster.test.ts` 另问）。⚠ `language` 那颗的名单与 `extension/package.json` 的 `contributes.configuration.properties[\"verilogViz.language\"].enum` 同一颗——那颗档才是格式主人（等式由 vitest 按运行时真身比，⛔ 眼看）。⚠ `normText`＝**真要进那份档的字面串**（两壳各自序列化后逐字相等）：16.0 折成 16 就住在这一列，⛔ 靠 `norm` 那颗数比出来（两边都是同一个 f64）。",
+  "roster": [
+    "compile.topModule", "compile.yosysOptions", "compile.noFlatten", "compile.noOpt", "compile.autoRecompile",
+    "sandbox.gridSize", "sandbox.showGrid", "sandbox.snapToGrid", "sandbox.wireStyle", "sandbox.defaultBits",
+    "sandbox.autoStartSim", "sandbox.simSpeedMs", "sandbox.foldConstants",
+    "bindings.policy", "agent.backend",
+    "language"
+  ],
+  "cases": [
+    { "name": "只写那颗：名单内的 en 收，原样进档", "key": "language", "value": "en", "ok": true, "norm": "en", "normText": "\"en\"" },
+    { "name": "只写那颗：zh-CN 收", "key": "language", "value": "zh-CN", "ok": true, "norm": "zh-CN", "normText": "\"zh-CN\"" },
+    { "name": "auto 是那颗键的**默认值**，⛔ 把它点成不认识（一开机就报错那一族）", "key": "language", "value": "auto", "ok": true, "norm": "auto", "normText": "\"auto\"" },
+    { "name": "名单外的语系＝enum 拒（⛔ 落一张写了而⛔ 认的档）", "key": "language", "value": "fr", "ok": false, "why": "enum" },
+    { "name": "宽写法 zh_tw ⛔ 进写面（读面容错是另一维：languageToken 吃 zh*，写面只交名单那三颗）", "key": "language", "value": "zh_tw", "ok": false, "why": "enum" },
+    { "name": "语言那颗交数字＝type 拒", "key": "language", "value": 7, "ok": false, "why": "type" },
+    { "name": "名册外那颗＝unknown（拼错一个字母的那颗⛔ 写）", "key": "sandbox.gridSise", "value": 16, "ok": false, "why": "unknown" },
+    { "name": "名册外那颗：裸名字也⛔ 写", "key": "language2", "value": "en", "ok": false, "why": "unknown" },
+    { "name": "上下限：网格 3 太小＝range", "key": "sandbox.gridSize", "value": 3, "ok": false, "why": "range" },
+    { "name": "上下限：仿真步进 201 太大＝range", "key": "sandbox.simSpeedMs", "value": 201, "ok": false, "why": "range" },
+    { "name": "数字名单：defaultBits 交 3 不在名单＝enum", "key": "sandbox.defaultBits", "value": 3, "ok": false, "why": "enum" },
+    { "name": "布尔那颗交字符串＝type（'true' ⛔ 算 true）", "key": "sandbox.showGrid", "value": "true", "ok": false, "why": "type" },
+    { "name": "布尔那颗收真布尔", "key": "sandbox.showGrid", "value": true, "ok": true, "norm": true, "normText": "true" },
+    { "name": "blankMeansUnset 交空串＝收（那是「摘掉那颗」的写法，⛔ 记成被拒）", "key": "compile.topModule", "value": "", "ok": true, "norm": "", "normText": "\"\"" },
+    { "name": "字符串名单：wireStyle 交 orthogonal 收", "key": "sandbox.wireStyle", "value": "orthogonal", "ok": true, "norm": "orthogonal", "normText": "\"orthogonal\"" },
+    { "name": "字符串名单：wireStyle 交 bezier 拒", "key": "sandbox.wireStyle", "value": "bezier", "ok": false, "why": "enum" },
+    { "name": "数字折整颗：16.0 交回 16——只有 normText 那一列量得到（同一颗 f64 在两壳的数里相等）", "key": "sandbox.gridSize", "value": 16.0, "ok": true, "norm": 16, "normText": "16" },
+    { "name": "agent 后端那颗交名单内＝收（名单＝shared/agentBackends.json 三颗 id）", "key": "agent.backend", "value": "claude", "ok": true, "norm": "claude", "normText": "\"claude\"" },
+    { "name": "agent 后端那颗交名单外＝enum 拒", "key": "agent.backend", "value": "gpt", "ok": false, "why": "enum" },
+    { "name": "bindings.policy 交 strict＝收", "key": "bindings.policy", "value": "strict", "ok": true, "norm": "strict", "normText": "\"strict\"" }
+  ]
+}

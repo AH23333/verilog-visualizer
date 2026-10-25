@@ -79,7 +79,7 @@ interface RunOpts { sessionId: string; prompt: string; cwd: string; extensionPat
 
 /**
  * R161·agent 走统一调用层（用户令"都听你的"采纳 R3）：claude 原生支持 MCP——生成一份 mcp 配置
- * 指向**随扩展分发的** mcp-server（连本机活编辑器的桥），claude 由此面对 47 颗有闸有账的工具：
+ * 指向**随扩展分发的** mcp-server（连本机活编辑器的桥），claude 由此面对一整套有闸有账的工具（名单与颗数一律由 `sys.listTools` 现报，⛔ 在这里抄数）：
  * 权限面闸/授权档案/HITL/审计账/绑定表纪律全复用，⛔ 让模型绕过纪律裸改工程文件。
  * --strict-mcp-config 只认这一份，⛔ 顺带加载用户全局 mcp 污染环境。
  * mcp-server 不在场（旧包/未同步）＝回退无桥——console 是开发面不上屏（可见面上屏串归差闸管）。

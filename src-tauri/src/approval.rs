@@ -10,6 +10,11 @@
 //!
 //! emit 与阻塞核分开（`request_blocking` 收 notify 闭包）：AppHandle 在台架里造不出来，
 //! 真 emit 的接线归 Playwright 活验档（r163c），这里只量账与语义。
+//!
+//! R224／#143 下半＋#162：卡上那句「这次动的是什么」此前由 `mcpserver.rs` 的 `format!` 硬拼中文——
+//! 切英文不翻译，且 `fs.writeTextFile` 那句漏了 `overwrite` 那颗事实（人在不知道会盖掉现有档的情况
+//! 下点头）。现在桥上只送**事实**（`facts_for`），句子交回前端 `t()`；事实与扩展壳同吃
+//! `shared/approvalFactsFixtures.json`（镜像正本＝`shared/approvalFacts.ts`）。
 
 use crate::audit;
 use serde_json::{json, Value};
@@ -19,20 +24,56 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 /// 生产帽（秒）。测试走 `request_blocking` 自带短帽。
-pub const APPROVAL_TIMEOUT: Duration = Duration::from_secs(540);
+/// R227／#118：这颗数是**唯一正本**——两句面向人的话（`mcpserver` 的 `NOT_APPROVED`、`agent.rs`
+/// 那句"桥已就位"）以前各自手抄一份 "540s"，改帽的人只会改一处。它与 agent 侧等待窗口的
+/// **大小关系**（人窗口必须⊂客户端窗，否则就是 R167d 那颗"agent 已走、卡还挂着"）由
+/// `approval_window_precedes_the_agent_wait` 钉，⛔ 只活在本档注释里。
+pub const APPROVAL_TIMEOUT_SECS: u64 = 540;
+pub const APPROVAL_TIMEOUT: Duration = Duration::from_secs(APPROVAL_TIMEOUT_SECS);
 
 // HashMap::new ⛔ const（要分配器）——LazyLock 首用建表（编译器提示的正解）。
 static PENDING: LazyLock<Mutex<HashMap<String, Sender<bool>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
-/// 上屏并等结论（阻塞当前线程）。`notify` 收到完整事件体（approvalId/tool/detail）——
+/// 卡上「这次动的是什么」的**事实**（R224）＝`shared/approvalFacts.ts::approvalFacts` 的 Rust 镜像：
+/// 同吃 `shared/approvalFactsFixtures.json`，形状与颗数一颗不差。名字里那颗帽（`NAME_CAP`＝8）与
+/// 字节数（UTF-8＝`str::len`，与账本 `argsDigest` 同口径）都照镜像正本。
+/// ⚠ 这里⛔ 拼句子：句子归前端 `t()`，拼进 Rust 就是"切语言也不翻译"那颗病本身（#143）。
+pub fn facts_for(tool: &str, args: &Value) -> Value {
+    const NAME_CAP: usize = 8;
+    let text = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    match tool {
+        "fs.writeTextFile" => json!({
+            "kind": "writeTextFile", "target": text("uri"),
+            "bytes": args.get("content").and_then(|v| v.as_str()).map(|c| c.len()).unwrap_or(0),
+            "overwrite": args.get("overwrite").and_then(|v| v.as_bool()).unwrap_or(false),
+        }),
+        "fs.delete" => json!({ "kind": "delete", "target": text("uri") }),
+        "host.importLegacyData" => {
+            let items = args.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+            let mut bytes = 0usize;
+            let mut names: Vec<String> = Vec::new();
+            for it in &items {
+                bytes += it.get("content").and_then(|v| v.as_str()).map(|c| c.len()).unwrap_or(0);
+                if names.len() < NAME_CAP {
+                    names.push(it.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string());
+                }
+            }
+            json!({ "kind": "importLegacy", "count": items.len(), "bytes": bytes, "names": names })
+        }
+        // 不点头的工具＝无事实形（旧版给 copyToSandbox／setDocBindings 写的两句 detail 闭包走不到＝死文案，已摘）。
+        _ => json!({ "kind": "none" }),
+    }
+}
+
+/// 上屏并等结论（阻塞当前线程）。`notify` 收到完整事件体（approvalId/tool/facts）——
 /// 生产传"emit 到全窗"的闭包，测试传记录/触发回执的闭包。超时＝false（拒）。
-pub fn request_blocking(tool: &str, detail: &str, timeout: Duration, notify: &dyn Fn(&Value)) -> bool {
+pub fn request_blocking(tool: &str, facts: &Value, timeout: Duration, notify: &dyn Fn(&Value)) -> bool {
     let id = audit::trace_id();
     let (tx, rx): (Sender<bool>, Receiver<bool>) = std::sync::mpsc::channel();
     if let Ok(mut m) = PENDING.lock() {
         m.insert(id.clone(), tx);
     }
-    notify(&json!({ "approvalId": id, "tool": tool, "detail": detail }));
+    notify(&json!({ "approvalId": id, "tool": tool, "facts": facts }));
     let decision = match rx.recv_timeout(timeout) {
         Ok(approved) => Some(approved),
         Err(_) => None, // Timeout/Disconnected＝没人结算这颗
@@ -46,9 +87,9 @@ pub fn request_blocking(tool: &str, detail: &str, timeout: Duration, notify: &dy
 
 /// 生产入口：经 tauri emit 把审批请求发到**全部窗**（agent 那轮从哪颗窗发起⛔ 赌——
 /// ChatPanel 关了也要看得见；全窗都弹＝总有人看见，⛔ 定位"发起窗"是第三份状态）。
-pub fn request(app: &tauri::AppHandle, tool: &str, detail: &str) -> bool {
+pub fn request(app: &tauri::AppHandle, tool: &str, facts: &Value) -> bool {
     use tauri::Emitter;
-    request_blocking(tool, detail, APPROVAL_TIMEOUT, &|event| {
+    request_blocking(tool, facts, APPROVAL_TIMEOUT, &|event| {
         let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "approval", "event": event }));
     })
 }
@@ -81,7 +122,8 @@ mod tests {
         let seen = std::sync::Arc::new(Mutex::new(Vec::<Value>::new()));
         let s = seen.clone();
         let (idtx, idrx) = std::sync::mpsc::channel::<String>();
-        let h = thread::spawn(move || request_blocking("fs.writeTextFile", "写入 top.v，42 字节", Duration::from_secs(5), &move |ev| {
+        let facts = facts_for("fs.writeTextFile", &json!({ "uri": "top.v", "content": "// 42" }));
+        let h = thread::spawn(move || request_blocking("fs.writeTextFile", &facts, Duration::from_secs(5), &move |ev| {
             idtx.send(ev["approvalId"].as_str().unwrap().to_string()).unwrap();
             s.lock().unwrap().push(ev.clone());
         }));
@@ -91,12 +133,17 @@ mod tests {
         let ev = &seen.lock().unwrap()[0];
         assert_eq!(ev["tool"], json!("fs.writeTextFile"));
         assert_eq!(ev["approvalId"].as_str().unwrap().len(), 8, "approvalId＝账上那行的 traceId 同形");
+        // 桥上送的是**事实**而⛔ 句子（句子归前端 t()＝#143 那半颗的病根）
+        assert_eq!(ev["facts"]["kind"], json!("writeTextFile"), "事件体交的是 facts.kind");
+        assert_eq!(ev["facts"]["target"], json!("top.v"));
+        assert!(ev.get("detail").is_none(), "⛔ 再在桥上拼人话（detail 那族已摘）");
     }
 
     #[test]
     fn denial_and_timeout_are_both_refusals() {
         let (idtx, idrx) = std::sync::mpsc::channel::<String>();
-        let h = thread::spawn(move || request_blocking("host.copyToSandbox", "复制 2 颗 .djs 进沙盒", Duration::from_secs(5), &move |ev| {
+        let facts = facts_for("host.importLegacyData", &json!({ "items": [{ "name": "a.v" }, { "name": "b.v" }] }));
+        let h = thread::spawn(move || request_blocking("host.importLegacyData", &facts, Duration::from_secs(5), &move |ev| {
             let _ = idtx.send(ev["approvalId"].as_str().unwrap().to_string());
         }));
         let id = idrx.recv_timeout(Duration::from_secs(5)).expect("notify 没交事件");
@@ -104,13 +151,55 @@ mod tests {
         assert!(!h.join().unwrap(), "人摇头＝拒");
         // 超时＝没人结算＝fail-closed 拒（短帽测试口，生产 540s）
         let t0 = std::time::Instant::now();
-        let quiet = request_blocking("fs.writeTextFile", "没人会看见这颗", Duration::from_millis(150), &|_| {});
+        let quiet = request_blocking("fs.writeTextFile", &facts_for("fs.writeTextFile", &json!({})), Duration::from_millis(150), &|_| {});
         assert!(!quiet, "超时必须读成拒，⛔ 读成默认放行");
         assert!(t0.elapsed() >= Duration::from_millis(150));
+    }
+
+    /// R227／#118：那条"人窗口必须⊂客户端窗"的不变式从此⛔ 只活在注释里。
+    /// 三问：① 从**那颗消费者档**（`mcp/mcp-server.cjs`）现读出审批窗口毫秒数，`540×1000 < 它`；
+    /// ② 消费者那侧要人点头的分支必须取 `max(配置 timeoutMs, 窗口)`——否则工程把 `timeoutMs`
+    ///   配成 30s 就把 agent 的等待剪到人还没答完（＝R167d 那颗"agent 已走、卡还挂着"由配置请回来）；
+    /// ③ 帽的秒数⛔ 再被抄进任何一句文案（两句都引本常量）。
+    #[test]
+    fn approval_window_precedes_the_agent_wait() {
+        let shim = include_str!("../../mcp/mcp-server.cjs");
+        let at = shim.find("APPROVAL_WINDOW_MS = ").expect("桥那侧的审批窗口那颗常量没了＝本尺的锚要跟着改");
+        let digits: String = shim[at + "APPROVAL_WINDOW_MS = ".len()..].chars().take_while(|c| c.is_ascii_digit()).collect();
+        let agent_ms: u64 = digits.parse().expect("审批窗口不是纯数字");
+        assert!(agent_ms > APPROVAL_TIMEOUT_SECS * 1000,
+            "人那边等 {}s，agent 只等 {}ms——人会来不及答而 agent 已丢回包（R167d 那颗病灶）", APPROVAL_TIMEOUT_SECS, agent_ms);
+        assert!(shim.contains("Math.max(knob.timeoutMs || 0, APPROVAL_WINDOW_MS)"),
+            "桥那侧让工程的 timeoutMs 压过了等人的窗口＝把配置变成静默的 fail-open");
+        let msgs = include_str!("mcpserver.rs").to_string() + include_str!("agent.rs");
+        // ③ 帽的秒数⛔ 再被抄进**文案**（两句都引本常量）。扫描先抹掉整行注释：记录"这里以前手抄过
+        // 那颗数"的说明正文照例要引用被禁的那串字（名册 877／483：禁项尺按代码形状数，⛔ 把自己写的
+        // 说明也数进去——本臂第一跑就是被 `agent.rs` 那句注释抓红的）。
+        let code = msgs.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+        assert!(!code.contains("540s"), "报错文案里又出现手抄的帽秒数（正本＝APPROVAL_TIMEOUT_SECS）");
+        assert!(code.contains("APPROVAL_TIMEOUT_SECS"), "正件：两句文案该引那颗常量");
     }
 
     #[test]
     fn late_or_unknown_resolve_is_not_found() {
         assert!(!resolve("deadbeef", true), "没这颗在途＝摘不到（SPA 迟到的点击＝NOT_FOUND 真话）");
+    }
+
+    /// R224／#143 下半＋#162：审批事实的**成对判**——同一份 `shared/approvalFactsFixtures.json`
+    /// 喂两头（扩展壳那头＝`tests/unit/approvalFactsPair.test.ts`）。与 argsShape 那把尺不同，
+    /// 这里交的是结构化 JSON ⇒ 形状与颗数必须**一颗不差**（⛔ "串形不钉"那种宽松）。
+    #[test]
+    fn facts_for_matches_shared_fixtures() {
+        let fx: Value = serde_json::from_str(include_str!("../../shared/approvalFactsFixtures.json"))
+            .expect("shared/approvalFactsFixtures.json 读不进（JSON 坏了？）");
+        let cases = fx["cases"].as_array().expect("夹具该有 cases 数组");
+        assert!(cases.len() >= 6, "夹具⛔ 空转（至少六档）：{}", cases.len());
+        for c in cases {
+            let name = c["case"].as_str().unwrap_or("?");
+            let got = facts_for(c["tool"].as_str().unwrap(), &c["args"]);
+            assert_eq!(got, c["expect"]["facts"], "{name}：事实与镜像正本对不上");
+        }
+        // 名册那一头（"要不要点头 ⇔ 有没有事实形"）钉在 `mcpserver.rs` 的登记表测试里——那张表住它自己
+        // 的模块（`DESKTOP_TOOLS` 是私有的），这里⛔ 手写一份 id 名单当第二份主人。
     }
 }

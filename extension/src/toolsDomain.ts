@@ -31,13 +31,15 @@ import { closureOf, scanDefs, lastJobInfo, getLastTextUri } from './compilePanel
 import { apiOverrideSnapshot, loadApiContract } from './apiSurface';
 import { gateProbe } from '../../shared/apiProbe';   // R200／#146：闸前预演的判据主人（桌面桥 `sys.describeTool` 吃同一张成对夹具）
 import { t, tSchema } from './i18n';   // i18n：运行时错误串直译；注册表元数据存中文、渲染层 t(动态)（I18N_DESIGN §二）
-import { checkGrant, grantsSnapshot } from './apiGrants';
+import { grantsSnapshot } from './apiGrants';
+import { grantAllows } from '../../shared/apiGrants';   // R240：闸③的判法只认主人那颗纯函数（桌面同位置＝`gates::grant_allows`）
 import { auditChannelState, AUDIT_ROLL_REF } from './apiAudit';
 import { activationSnapshot } from './activationTrail';
 import { bridgeSnapshot } from './mcpBridge';
 import { openDocsSnapshot } from './customEditors';
 import { getActiveSandboxDocUri, buildHierDefIndex, hierInstancesOf } from './trees';
 import { hostState } from './hostState';
+import { jsonUtf8Bytes } from '../../shared/utf8Len';   // R238／#170：帽与 `bytes` 那颗数的单位主人（⛔ 在本档再数一遍 UTF-16 位）
 
 let registered = false;
 
@@ -45,6 +47,37 @@ const AUDIT_LIMIT_DEFAULT = 50;   // readAudit 缺省送几行（桌面 `mcpserv
 const AUDIT_CAP = 200;   // readAudit 送进上下文那一档的行数上限（⛔ 整账倒给 agent）——
                          // 它⛔ 顺手管到"当日统计"：自检走 readAuditFile 读整档（旧版共用这颗帽 ⇒ `byVerdict`
                          // 只数最后 200 行而同一份回包的 `total` 是全量，两颗数永远对不上——R184 那颗证人逼出来的）。
+
+/** R235／#114：`res.readBindingTables` 那张**单表帽**的两颗数（正本在此，描述的 "32KB／200 键" 与代码同一颗口径）。
+ *  ⚠ 字节一律走 `shared/utf8Len` 那颗主人（R238／#170：旧形数的是 `JSON.stringify().length`＝UTF-16 位而文案写 KB，
+ *  同一档的 `capLists256`／`compile.hierarchy`／`sys.selfCheck` 三顶帽同形，本批一起按标签的单位数）。 */
+const BINDING_TABLE_BYTES_CAP = 32 * 1024;
+const BINDING_TABLE_KEY_CAP = 200;
+
+/** 一层的绑定表按帽切，交回**看得懂的截断**：总共几颗、交了几颗、交出的正文几个字节、哪一顶帽真的绑住了它。
+ *  旧形两桩缺陷：① 只有一颗 `truncated`，说不出是哪一层、少几颗（#101 那一族第二颗）；
+ *  ② 超字节帽时只切到 200 键——200 颗长值仍能越过 32KB＝描述里那顶字节帽是假的（这里补折半，与 `capLists256` 同招）。
+ *  `capHit`：'keys'＝键数帽先绑住；'bytes'＝切到键帽仍超字节、折半才装得下（＝那颗帽本来会漏的那一格）。 */
+function capBindingTable(bindings: Record<string, unknown>): {
+  kept: Record<string, unknown>; totalKeys: number; includedKeys: number; bytes: number; capHit: 'bytes' | 'keys' | null;
+} {
+  const byteLen = (o: unknown): number => jsonUtf8Bytes(o);
+  const keys = Object.keys(bindings);
+  const slice = (n: number): Record<string, unknown> =>
+    n >= keys.length ? bindings : Object.fromEntries(keys.slice(0, n).map((k) => [k, bindings[k]]));
+  let take = keys.length;
+  let capHit: 'bytes' | 'keys' | null = null;
+  if (byteLen(slice(take)) > BINDING_TABLE_BYTES_CAP) {
+    if (take > BINDING_TABLE_KEY_CAP) { take = BINDING_TABLE_KEY_CAP; capHit = 'keys'; }
+    while (take > 1 && byteLen(slice(take)) > BINDING_TABLE_BYTES_CAP) {
+      take = Math.max(1, Math.ceil(take / 2));
+      capHit = 'bytes';
+    }
+  }
+  const kept = slice(take);
+  return { kept, totalKeys: keys.length, includedKeys: Object.keys(kept).length, bytes: byteLen(kept), capHit };
+}
+
 
 /** 日档读数的**唯一主人**（sys.readAudit / sys.describeTool / sys.selfCheck 三处共用一份口径）。
  *  ⚠ 文件名与 apiAudit.flushAudit 落盘那颗串逐字一致（`trace-YYYY-MM-DD.jsonl`，带连字符）——
@@ -108,7 +141,8 @@ function probeTool(id: string, probeArgs: Record<string, unknown>, caller: ToolC
   // R200／#146：判断与句子都住 `shared/apiProbe.ts` 一份主人（桌面桥那颗同名出口吃**同一张**成对夹具
   // `shared/apiProbeFixtures.json`）——两壳对同一个输入交出两种"为什么被拦"＝预演⛔ 能当证据。
   // 这里只交**本壳的事实**（有没有实现体／必填表／schema properties——#135 判类型吃它）与闸③的结论
-  //（主人＝apiGrants）；⛔ 在这里重算端点闸。
+  //（判法主人＝`shared/apiGrants::grantAllows`，折结果＝本这一枪在 `executeTool` 头上现读的那份——R240／#116
+  //  余下半：预演与执行同读一份档，⛔ 出现"预演说能打、真打被拦"两副脸，也⛔ 有"改了档要重启才认"那一档）；⛔ 在这里重算端点闸。
   return gateProbe(c.surfacesGlobal, {
     id,
     caller,
@@ -118,7 +152,7 @@ function probeTool(id: string, probeArgs: Record<string, unknown>, caller: ToolC
       properties: (def?.schema.properties as Record<string, { type?: string | string[] }> | undefined) ?? {},
     },
     contractTool: ct ? { surfaces: ct.surfaces, requiresApproval: ct.requiresApproval } : null,
-    granted: checkGrant(caller.subject, id),
+    granted: grantAllows(grantsSnapshot(), caller.subject, id),
     args: probeArgs,
   });
 }
@@ -226,25 +260,26 @@ export function registerDomainTools(): void {
 
   registerTool({
     id: 'res.readBindingTables', title: '逐层绑定表原文',
-    description: 'L3：给 doc（或 dir）＝从根到该目录链上每一层 `.verilogviz.json` 的**原文**（bindings.get 只给合并结果；这里看得见每层 circuits/bindings/协议外键）。单表 >32KB 截前 200 键并标 truncated。幂等只读。',
+    description: 'L3：给 doc（或 dir）＝从根到该目录链上每一层 `.verilogviz.json` 的**原文**（bindings.get 只给合并结果；这里看得见每层 circuits/bindings/协议外键）。单表帽 32KB／200 键：被截那一层如实交 `bindingsTotal`／`bindingsIncluded`／`bindingsBytes`／`capHit`（哪一顶帽真的绑住了它），顶层再给 `truncated` ＋ `droppedKeys`（整条链一共少报几颗）——⛔ 一个布尔冒充"我已经给你全份了"。幂等只读。',
     schema: { type: 'object', properties: { doc: { type: 'string', description: '根相对文档路径' }, dir: { type: 'string', description: '或只给目录（该目录到根的链）' } } },
     handler: async (ctx, a) => {
       const doc = a.doc ? String(a.doc) : (a.dir !== undefined ? `${String(a.dir)}/_` : '_');
       const chain = [...dirChain(doc)].reverse();                 // 根→文档目录（与合并序同向）
       const layers: Array<Record<string, unknown>> = [];
       let truncated = false;
+      let droppedKeys = 0;
       for (const dir of chain) {
         const m = await readMetaAt(ctx, dir);
         if (!m) { layers.push({ dir: dir || '/', path: metaPathOf(dir), exists: false }); continue; }
-        let bindings: Record<string, unknown> = m.bindings;
-        if (JSON.stringify(bindings).length > 32768) {
-          const ks = Object.keys(bindings);
-          bindings = Object.fromEntries(ks.slice(0, 200).map((k) => [k, bindings[k]]));
-          truncated = true;
-        }
-        layers.push({ dir: dir || '/', path: metaPathOf(dir), exists: true, circuits: m.circuits, bindings, extraKeys: m._extra ? Object.keys(m._extra) : [] });
+        const cut = capBindingTable(m.bindings);
+        if (cut.includedKeys < cut.totalKeys) { truncated = true; droppedKeys += cut.totalKeys - cut.includedKeys; }
+        layers.push({
+          dir: dir || '/', path: metaPathOf(dir), exists: true, circuits: m.circuits, bindings: cut.kept,
+          bindingsTotal: cut.totalKeys, bindingsIncluded: cut.includedKeys, bindingsBytes: cut.bytes, capHit: cut.capHit,
+          extraKeys: m._extra ? Object.keys(m._extra) : [],
+        });
       }
-      return { chain: layers, truncated };
+      return { chain: layers, truncated, droppedKeys };
     },
   });
 
@@ -341,9 +376,14 @@ export function registerDomainTools(): void {
   const relOrBadArgs = (s: string): string => sanitizeRel(s);
 
 
-  /** 回包帽 256KB（P9 纪律）：超限就逐个砍最长数组（折半），并标 truncated——列表总数⛔ 静默失真。 */
+  /** 回包帽 256KB（P9 纪律）：超限就逐个砍最长数组（折半），并标 truncated——列表总数⛔ 静默失真。
+   *  R238／#170：那顶帽按标签的单位数（UTF-8 字节）——旧形拿 `JSON.stringify().length` 当字节，
+   *  中文正文实际放到 ~768KB 才响，而回包里那颗 `capBytes` 说的还是 262144＝帽是抄本、单位是谎。
+   *  旗标**先进包再量**：折半那句量的正是交回的那份形状（旧形量完才补两颗旗标＝交回的比帽大一点）。 */
   const capLists256 = (obj: Record<string, any>, cap = 262144): Record<string, any> => {
-    if (JSON.stringify(obj).length <= cap) return obj;
+    if (jsonUtf8Bytes(obj) <= cap) return obj;
+    obj.truncated = true;
+    obj.capBytes = cap;
     const getArr = (path: string): any[] | null => {
       let cur: any = obj;
       for (const seg of path.split('.')) { cur = cur?.[seg]; }
@@ -364,10 +404,8 @@ export function registerDomainTools(): void {
       if (!best) break;
       const arr = getArr(best)!;
       arr.splice(Math.ceil(arr.length / 2));
-      if (JSON.stringify(obj).length <= cap) break;
+      if (jsonUtf8Bytes(obj) <= cap) break;
     }
-    obj.truncated = true;
-    obj.capBytes = cap;
     return obj;
   };
 
@@ -382,7 +420,10 @@ export function registerDomainTools(): void {
       const rel = relOrBadArgs(String(a.path));
       const root = projectRoot(ctx);
       let text: string;
-      try { text = new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/')))); }
+      let raw: Uint8Array;
+      // R238／#170：`bytes` 报的是**盘上那颗数**（UTF-8 字节），⛔ 拿解码后的 `text.length` 冒充——
+      // 中文文件会把规模报小三倍，而 agent 挑文件正是拿这颗数决定"整读还是按段读"。
+      try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); text = new TextDecoder().decode(raw); }
       catch { return { path: rel, verdict: 'NOT_FOUND', hint: `读不到「${rel}」——路径按根相对给；res.listProject / res.listSandbox 可列真名` }; }
       if (/\.djs$/i.test(rel)) {
         let cells: any[] = []; let parseError: string | null = null;
@@ -393,7 +434,7 @@ export function registerDomainTools(): void {
         } catch (e) { parseError = String((e as Error)?.message || e).slice(0, 160); }
         const names = (t: string) => [...new Set(cells.filter((c: any) => c?.type === t && c.celltype).map((c: any) => String(c.celltype)))];
         const nets = (t: string) => cells.filter((c: any) => c?.type === t).map((c: any) => String(c?.net ?? '?'));
-        return capLists256({ path: rel, kind: 'djs', bytes: text.length, parseError,
+        return capLists256({ path: rel, kind: 'djs', bytes: raw.byteLength, parseError,
           cells: cells.length, subcircuits: names('Subcircuit'), inputs: nets('Input'), outputs: nets('Output') });
       }
       if (!isVerilogPath(rel)) return { path: rel, verdict: 'BAD_EXT', hint: '只收 .v/.sv/.vh（编译域）与 .djs（沙盒域）；其他文本走 res.readProjectFile' };
@@ -408,7 +449,7 @@ export function registerDomainTools(): void {
       const MI = mainParse.VERILOG_INSTANCES_PRIMITIVES; const MN = mainParse.VERILOG_INSTANTIATIONS_PRIMITIVES; const LT = VERILOG_LITE_PRIMITIVES;
       const diff = (a: readonly string[], b: readonly string[]) => a.filter((w) => !b.includes(w));
       return capLists256({
-        path: rel, kind: 'verilog', bytes: text.length,
+        path: rel, kind: 'verilog', bytes: raw.byteLength,
         parsers: {
           main: {
             modules: mainMods.map((name) => ({ name,
@@ -480,14 +521,17 @@ export function registerDomainTools(): void {
       }
       if (queue.length && !truncated) truncated = true;
       let out: Record<string, unknown> = { entry: rel, root: rel, depthCap: capD, total: nodes.length, truncated, nodes };
-      if (JSON.stringify(out).length > 65536) {
+      // R238／#170：那顶"64KB"帽按**标签的单位**量（旧形 `JSON.stringify().length`＝UTF-16 位，中文链名实际放过 ~192KB）；
+      // 二分找到的那颗形状＝**带 note／truncated 交回的那一份**（旧形量的是不带 note 的＝交回的比帽大一点）。
+      const noteFor = (n: number): string => `nodes 已按 64KB 帽截到 ${n} 颗（total＝全量 ${nodes.length}——⛔ 把截断当全貌）`;
+      const shaped = (n: number): Record<string, unknown> => ({ ...out, nodes: nodes.slice(0, n), truncated: true, note: noteFor(n) });
+      if (jsonUtf8Bytes(shaped(nodes.length)) > 65536) {
         let lo = 0; let hi = nodes.length;
         while (lo < hi - 1) {
           const mid = Math.floor((lo + hi) / 2);
-          if (JSON.stringify({ ...out, nodes: nodes.slice(0, mid) }).length <= 65536) lo = mid; else hi = mid;
+          if (jsonUtf8Bytes(shaped(mid)) <= 65536) lo = mid; else hi = mid;
         }
-        out = { ...out, nodes: nodes.slice(0, lo), truncated: true,
-          note: `nodes 已按 64KB 帽截到 ${lo} 颗（total＝全量 ${nodes.length}——⛔ 把截断当全貌）` };
+        out = shaped(lo);
       }
       return out;
     },
@@ -669,7 +713,7 @@ registerTool({
       }
       const sevRank: Record<string, number> = { error: 0, warn: 1, info: 2 };
       verdicts.sort((x, y) => sevRank[String(x.sev)] - sevRank[String(y.sev)]);
-      const out: Record<string, any> = {
+      let out: Record<string, any> = {
         files: { scanned: vfiles.length + Math.min(djsScanned, dfiles.length), parseErrors },
         bindings: { hosts: hostsOut, truncated: truncatedHosts },
         tables: { malformed },
@@ -678,11 +722,23 @@ registerTool({
         infoSuppressed: a.deep === true ? 0 : info.length,
       };
       out.total = out.verdicts.length;
-      const j = JSON.stringify(out);
-      if (j.length > 131072) {
-        out.verdicts = out.verdicts.slice(0, 100);
-        out.truncated = true;
-        out.note = `verdicts 按 128KB 帽截到 100 条（total=${j.length}B 原读数——⛔ 当全貌；deep 与 dir 分批收敛）`;
+      // R238／#170：旧形这一档三处不对——① `.length` 当字节（一句"128KB"实际放过 ~384KB 中文说明）；
+      // ② 固定切 100 条**并不保证装得下**＝#114 那格同形（说明句承诺的帽⛔ 真绑住回包）；
+      // ③ 句里那颗 `total=${j.length}B` 数的是字节却写作 total，而同一包里真有一颗 `total`＝条数。
+      // 现在按字节二分"装得下的最多条数"，note 里说的形状＝交回的形状（`total` 仍是全量条数，⛔ 把截断当全貌）。
+      const allVerdicts = out.verdicts as unknown[];
+      // note／truncated **先进形状再量**：量的就是交回的那一份（旧形量完不带 note 的才补＝交回的比帽大）。
+      const shaped = (n: number): Record<string, any> => ({
+        ...out, verdicts: allVerdicts.slice(0, n), truncated: true,
+        note: `verdicts 按 128KB 帽截到 ${n} 条（全量 ${out.total} 条——⛔ 当全貌；deep 与 dir 分批收敛）`,
+      });
+      if (jsonUtf8Bytes(shaped(allVerdicts.length)) > 131072) {
+        let lo = 0; let hi = allVerdicts.length;
+        while (lo < hi - 1) {
+          const mid = Math.floor((lo + hi) / 2);
+          if (jsonUtf8Bytes(shaped(mid)) <= 131072) lo = mid; else hi = mid;
+        }
+        out = shaped(lo);
       }
       return out;
       // inDir 的目录版谓词（dirRel ''＝根）

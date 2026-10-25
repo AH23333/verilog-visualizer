@@ -177,7 +177,8 @@ export function registerFilesystemTools(): void {
       required: ['uri', 'content'],
     },
     // HITL 那一格先说"动哪一颗、多大一段"：只念 description 的版本让用户点对一颗看不见目标的允许票。
-    approvalDetail: (a) => `写入 ${String(a.uri ?? '(⛔ 带 uri)')}，${new TextEncoder().encode(String(a.content ?? '')).length} 字节${a.overwrite === true ? '（目标已在盘上＝会覆盖）' : ''}`,
+    // R224：那句搬进 `shared/approvalFacts.ts`（那颗旧 `approvalDetail` 钩子⛔ 必填＝同族另两颗
+    // 一直缺；且桌面那句漏了 overwrite＝两壳两套话）。此处⛔ 再本地拼一句。
     handler: async (ctx, a) => {
       const root = projectRoot(ctx);
       const target = argUri(a.uri, root);

@@ -177,6 +177,33 @@ pub fn log(root: &Path, tool: &str, verdict: &str, ms: u128, trace: &str, args: 
 mod tests {
     use super::*;
 
+    /// R221／#131 后半：两壳 `argsDigest` 的**成对判**——同一份 `shared/argsShapeFixtures.json` 喂两头
+    /// （扩展壳那头＝`tests/unit/argsShapePair.test.ts`）。形状串的**写法**两壳各自（本文件上面那句
+    /// 「串形不钉」是有意的分岔），但三件必须同源：键名与顺序、字符串的**字节数**、原值⛔ 进账。
+    /// ⚠ 字节数这一维是 R221 才对齐的：扩展壳从前数 UTF-16 单位却标 `B`，中文一挡两壳那颗数就岔开。
+    #[test]
+    fn digest_of_matches_shared_fixtures() {
+        let fx: Value = serde_json::from_str(include_str!("../../shared/argsShapeFixtures.json"))
+            .expect("shared/argsShapeFixtures.json 读不进（JSON 坏了？）");
+        let cases = fx["cases"].as_array().expect("夹具该有 cases 数组");
+        assert!(cases.len() >= 4, "夹具⛔ 空转（至少四档）：{}", cases.len());
+        for c in cases {
+            let name = c["case"].as_str().unwrap_or("?");
+            let got = digest_of(&c["args"]);
+            let want = c["expect"]["rust"].as_str().unwrap();
+            assert!(got.contains(want), "{name}：形状串对不上 → {got}（期望含 {want}）");
+            for f in c["forbid"].as_array().unwrap() {
+                let s = f.as_str().unwrap();
+                assert!(!got.contains(s), "{name}：原值「{s}」进了账 → {got}");
+            }
+            let keys: Vec<&str> = got.split(',').map(|p| p.split('=').next().unwrap()).collect();
+            let mut want_keys: Vec<&str> = c["keys"].as_array().unwrap().iter()
+                .map(|k| k.as_str().unwrap()).collect();
+            want_keys.sort();
+            assert_eq!(keys, want_keys, "{name}：键名或顺序与夹具不符 → {got}");
+        }
+    }
+
     #[test]
     fn audit_line_has_the_same_field_names_as_the_extension_shell() {
         let root = std::env::temp_dir().join(format!("vv-audit-test-{}", trace_id()));

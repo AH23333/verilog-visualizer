@@ -10,13 +10,14 @@
 // 真源语义（F1）：沙盒正文从 localStorage 迁到工作区真文件——打开=读盘，保存=宿主写盘
 // （webview ⛔ 参与写盘，只负责把最新 content 推上来），Explorer/git/侧边栏沙盒树看到的就是真文件。
 import * as vscode from 'vscode';
+import { utf8Bytes } from '../../shared/utf8Len';   // R238／#170：账上那颗 `bytes` 与桌面 `content.len()` 同一颗单位
 import { t } from './i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { dispatchAndReply, projectRoot, registerWebviewSink, unregisterWebviewSink, broadcastBindingsChanged, vscodeFs } from './dispatch';
 import { clearActiveCanvas, setActiveCanvas } from './activeCanvas';
 import { ensureDirsMeta, getCircuitsSet, completeFromHits } from './sandboxFiles';
 import { setActiveSandboxDoc } from './trees';
 import { ProjectStore } from './projectStore';
-import { channelOpen } from './apiSurface';   // R200／#140：闸②前半（那条线开没开）——文档通道⛔ 是任何一颗 tool，⛔ 问 canSurface
+import { channelOpen, refreshApiContract } from './apiSurface';   // R200／#140：闸②前半（那条线开没开）——文档通道⛔ 是任何一颗 tool，⛔ 问 canSurface；R241／#174：这条线⛔ 走 `executeTool`，所以自己刷一发生效账
 import { auditToolCall } from './apiAudit';   // 同批：这条线的写面从此与桌面同款进账（旧版扩展壳⛔ 写这一行）
 import { rootRel } from './verilogDomain';
 import { loadWebviewHtml, webviewRoots } from './webviewAssets';
@@ -131,16 +132,20 @@ export class VvDocProvider implements vscode.CustomEditorProvider<VvCircuitDocum
         // 于是工程写 `surfacesGlobal:{rpc:false}` 裁掉画布问宿主的 RPC 之后，画布照旧经 `doc:edit` 写盘。
         // ⛔ 动盘、⛔ `revert`：revert 的语义是"拿磁盘真值盖回画布"，那是**写失败**那一支的修法；
         // 策略拒掉时用户刚画的东西还在画布上，盖一次＝替他把工作删了。发的是 `editRefused`＋上账。
+        // R241／#174：问闸之前先把生效账**现读一发**——桌面同一条线在每一发头上重折（`protocol.rs::doc_line_closed`
+        // 调 `gates::effective(&root)`），扩展壳旧形只在 activate 折一次 ⇒ 工程写下 `surfacesGlobal.doc=false`
+        // 之后桌面下一发就拒、这边照旧让用户写盘（⛔ 重启窗口那句也随之内消：改完下一发即生效）。
+        await refreshApiContract(this._context);
         if (!channelOpen('doc')) {
           const why = '.vv/api.json → surfacesGlobal.doc=false';
           void document.pushToWebview({ vvh: 'doc', op: 'editRefused', refused: 'edit', reason: 'surfaceDenied', why });
-          auditToolCall(this._context, { ref: 'doc:edit', subject: 'ui', channel: 'doc', verdict: 'surface-denied', ms: 0, args: { bytes: content.length }, note: why });
+          auditToolCall(this._context, { ref: 'doc:edit', subject: 'ui', channel: 'doc', verdict: 'surface-denied', ms: 0, args: { bytes: utf8Bytes(content) }, note: why });
           return;
         }
         document.pushEdit(content, (e) => this._onDidChange.fire(e));
         // 这条线的下落从此也进账（#140 的第二半：旧版扩展壳对 `doc:edit` **连一行账都⛔ 写**，
         // 而桌面记 `auto`——同一次画布写盘，两壳两种账，`sys.selfCheck` 的 denials 从此⛔ 能対账）。
-        auditToolCall(this._context, { ref: 'doc:edit', subject: 'ui', channel: 'doc', verdict: 'auto', ms: 0, args: { bytes: content.length } });
+        auditToolCall(this._context, { ref: 'doc:edit', subject: 'ui', channel: 'doc', verdict: 'auto', ms: 0, args: { bytes: utf8Bytes(content) } });
         // 沙盒层次树跟随：编辑改变子电路实例集合时上报（trees.ts 的 activeSandboxDoc）
         setActiveSandboxDoc(relName(projectRoot(this._context), document.uri), subcircuitsOf(content));
         return;
@@ -149,7 +154,8 @@ export class VvDocProvider implements vscode.CustomEditorProvider<VvCircuitDocum
       // 落该文档目录层的 .verilogviz.json；写完回推 bindingsWritten，画布清账重展＝条自灭。
       if (msg.vvh === 'doc' && msg.op === 'completeBindings') {
         const docName = String(msg.docName || relName(projectRoot(this._context), document.uri));
-        // 同一条线的第二颗写面（落该文档目录层的绑定表），闸②前半同问（R200／#140）。
+        // 同一条线的第二颗写面（落该文档目录层的绑定表），闸②前半同问（R200／#140）；生效账也同刷一发（R241／#174）。
+        await refreshApiContract(this._context);
         if (!channelOpen('doc')) {
           const why = '.vv/api.json → surfacesGlobal.doc=false';
           void document.pushToWebview({ vvh: 'doc', op: 'editRefused', refused: 'completeBindings', reason: 'surfaceDenied', why });

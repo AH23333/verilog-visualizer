@@ -23,13 +23,13 @@
 自带 Code-OSS fork 的独立产品路线已废止；`studio/` 留作历史参考，不再基于它开发。
 
 - **桌面壳（Tauri，`src-tauri/`）** — 每个工程独立进程，窗口标题显示工程路径；原生“工程 → 在新窗口打开工程…”选择目录，原窗口及在途工作保留。日常一条 `pnpm app`（官方 `tauri dev`），
-  出安装包 `pnpm app:build`（`tauri build`，本批未运行打包；打开工程的原生界面点验仍待完成）。
+  出安装包 `pnpm app:build`（R232／#165 起这条先跑 `pnpm test` ＋ `cargo test` 再 `tauri build`；本轮⛔ 跑过整条＝bundle 那一腿仍 UNVERIFIED；打开工程的原生界面点验仍待完成）。
 - **扩展壳（VS Code，`extension/`）** — 兼容入口，原生 Explorer／Outline／TreeView／custom editor 能力由 VS Code 提供，
   日常 `pnpm app:vscode`（`pnpm build` + 编扩展 + 基座官方 `code.bat --extensionDevelopmentPath`），
   或 `pnpm ext:package` 出 `.vsix` 装进任意一份 VS Code。
 
 两壳吃**同一份线协议**（`vvh` 信封：RPC ⇄ res，加一条 `{vvh:'doc'}` 文档通道），
-Rust 端是 TS 端的手写镜像 ⇒ 由常驻漂移闸 [`tests/unit/tauriMirror.test.ts`](./tests/unit/tauriMirror.test.ts) 十对逐字对账
+Rust 端是 TS 端的手写镜像 ⇒ 由常驻漂移闸 [`tests/unit/tauriMirror.test.ts`](./tests/unit/tauriMirror.test.ts) 逐字对账（对多少门由那颗档自己数，⛔ 在门面抄一份颗数——R239 登记：这句原本写死一个数，早已过期）
 （名册等式／信封词表／文档通道／`newDoc` 种子／域界与字节帽…；只覆盖"画布与文档两颗入口"那一版已扩到**三颗入口**，见 §4#16）。
 
 **版本线**（同日裁定）：`main` ＝ **无 agent 功能**那份，已推到 `819563d`（R135）；往后的提交都走**新分支 `agent`**（本地，⛔ 未推；他令分支名⛔ 带中文 ⇒ 口径名「agent版」落到 ref 上叫 `agent`）。
@@ -105,7 +105,7 @@ app:vscode   = pnpm build && pnpm -C extension build && <基座>\scripts\code.ba
 ```
 
 - 桌面壳要多装一次性的东西：Rust 工具链（本机用 rsproxy 镜像，配置在 `src-tauri/.cargo/config.toml`，已 gitignore）。
-  首次 `cargo build` 编译依赖是十几分钟量级；`pnpm app:build` 出安装包（⚠ 本轮⛔ 跑过＝UNVERIFIED）。
+  首次 `cargo build` 编译依赖是十几分钟量级；`pnpm app:build` 出安装包（这条现在自带 `pnpm test` ＋ `cargo test` 两腿，红就⛔ 出货；⚠ 整条本轮⛔ 跑过＝UNVERIFIED）。
 - 扩展壳要那份基座代码：`<基座>` 默认 `D:\vv-studio\vscode`（⚠ 路径⛔ 含空格；换位置就改 `package.json` 里这一行）。
   拉它只要一次：`git clone --depth 1 --filter=blob:none https://github.com/microsoft/vscode.git D:\vv-studio\vscode`
 - **基座那"一次性的一大堆"不用你敲**：官方 `code.bat` 自己会跑 `build/lib/preLaunch.ts`
@@ -130,9 +130,9 @@ app:vscode   = pnpm build && pnpm -C extension build && <基座>\scripts\code.ba
 ```bash
 pnpm dev                 # 纯浏览器预览 → http://localhost:1420（⛔ 宿主落盘，导出退化为 <a download>）
 pnpm -C extension check  # tsc + esbuild（改 extension/src/** 后先看它）
-node tests/run-all.cjs   # 全量回归闸门（headless Edge，名册现读 75 格）
+node tests/run-all.cjs   # 全量回归闸门（headless Edge，名册现读 77 格）
 # ⛔ 再用基座那条 gulp 打包线（`npm run gulp vscode-win32-x64-min`）——它属于已废止的 fork 路线（§4#10）；
-#    桌面安装包＝`pnpm app:build`（官方 tauri build），扩展壳安装物＝`pnpm ext:package` 出 .vsix。
+#    桌面安装包＝`pnpm app:build`（先 `pnpm test` ＋ `cargo test`，再官方 tauri build），扩展壳安装物＝`pnpm ext:package` 出 .vsix（同样先 typecheck ＋ 测试）。
 ```
 
 ## 文档 / Documentation

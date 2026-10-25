@@ -6,7 +6,7 @@
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
 > **审计**：每次过闸一行 JSONL 落 `.vv/audit/trace-YYYY-MM-DD.jsonl`（那颗日期串由 `Date.toISOString().slice(0,10)` 出，带连字符——正本 `apiAudit.ts`，⛔ 信上一版文档的口头描述）。每行两颗身份槽：`subject`＝调用方**身份**（闸③ grants 按它放行），`channel`＝**端点**（闸② surfaces 按它放行；rpc/ui/mcp/cli）。verdict 7 值：auto/approved/denied/error/surface-denied/not-registered/not-granted；args 只记形状摘要（⛔ 值）。
-> **错误标签**：`[API_NOT_REGISTERED]` / `[API_SURFACE_DENIED]` / `[API_NOT_GRANTED]` / `[API_NOT_APPROVED]` / `[API_BAD_ARGS]`（机读 code = 去掉 `[API_]` 壳；拒单那行 `note` 必带这颗码）。
+> **错误标签**（共 11 颗・名单＝`shared/apiVerdicts.ts` 的 `CODE_VERDICTS` 键，R219／#124 起由主人渲染——旧版这里手打几颗就漏几颗）：`[API_NOT_REGISTERED]` / `[API_SURFACE_DENIED]` / `[API_NOT_GRANTED]` / `[API_NOT_APPROVED]` / `[API_BAD_ARGS]` / `[API_BAD_REQUEST]` / `[API_NOT_FOUND]` / `[API_VALUE_REJECTED]` / `[API_TOO_LARGE]` / `[API_IO_ERROR]` / `[API_HANDLER_ERROR]`（机读 code = 去掉 `[API_]` 壳；拒单那行 `note` 必带这颗码）。
 > **调用号**：每次调用一颗 `traceId`——拒单时它同时在 `ToolError.traceId`、RPC 回包的 `trace` 与账本那一行上（同一串）。拿着"被拒"来查，⛔ 靠猜是哪一行。
 > **怎么取数（深度四档 D0–D3）**：`sys.listTools`（全表浅档）→ `sys.describeTool`（单颗深档＋闸前预演，⛔ 执行）→ `sys.selfCheck`（整套调用层现在能不能用、哪道闸在拦）→ `sys.readAudit`（账本原文）。轴与规程见 [CONFIG_PROTOCOL.md §9.7](./CONFIG_PROTOCOL.md)。
 > **回值那一栏（R173②）**：每颗详情里的 `returns` ＝契约那份**成功回值形状**（语法正本 `shared/returnsShape.ts`；` | ` 分互斥下落、`?` 可缺席、行首 `+` 是条件键）。它⛔ 是手抄：`tests/unit/contractReturns.test.ts` 在假宿主里真打只读那几十颗，拿真回包的顶层键名对着它比——形状漂了当场红。失败⛔ 在这一栏表达（一律抛 `ToolError`，见上面那颗错误标签与每颗的 `hint`）。
@@ -1287,7 +1287,7 @@ shell:string, projectRoot:string, projectRootSource:string,gatesPresent:boolean,
 
 ### `host.updateConfig` — Update host config
 
-R203, the 21st tool: update one verilogViz setting in place (#155/#120 latter half). Args: key (a relative name within the 15-key roster; outside = NOT_FOUND) plus value (validated against the folding rules before writing: type/enum/range mismatch = VALUE_REJECTED refusal with why — never "write first, let ignored tell later"). Both shells write the same store: the project's .vscode/settings.json (the extension shell uses the Workspace target; the desktop arm edits JSONC in place preserving shape — comments/trailing commas/BOM are never mangled, and an unparseable file is refused, never overwritten). Live canvases get a configChanged push afterwards; the reply is a fresh getConfig of the same shape (one round trip brings the refresh along).
+R203, the 21st tool: update one verilogViz setting in place (#155/#120 latter half). Args: key (a relative name inside the **write-side roster**, e.g. sandbox.gridSize or language; outside the roster = NOT_FOUND, and the count in that sentence is computed from the roster) plus value (checked key by key against the roster before writing: type/enum/range mismatch = VALUE_REJECTED refusal with why — never "write first, let ignored tell later". Before R236/#171 this tool asked the **folding rules** instead, and folding only knows the on-screen keys: validating a write-only key like language through it left ignored empty, i.e. any value passed). Both shells write the same store: the project's .vscode/settings.json (the extension shell uses the Workspace target; the desktop arm edits JSONC in place preserving shape — comments/trailing commas/BOM are never mangled, an unparseable file is refused rather than overwritten, and the key lands exactly where the reader will look, else nothing is written). Live canvases get a configChanged push afterwards; the reply is a fresh getConfig of the same shape (one round trip brings the refresh along). ⚠ The language row changes the wording of the **next** screen — this one is never auto-reloaded, that would discard an unsaved canvas. Idempotent write surface, exposed on the rpc endpoint only (an agent must not change the user's settings)
 
 ```json
 {
@@ -1295,7 +1295,7 @@ R203, the 21st tool: update one verilogViz setting in place (#155/#120 latter ha
   "properties": {
     "key": {
       "type": "string",
-      "description": "The key to update (a relative name within the 15-key roster, e.g. sandbox.gridSize; outside the roster = NOT_FOUND refusal)"
+      "description": "The key to update (a relative name inside the write-side roster, e.g. sandbox.gridSize or language; outside the roster = NOT_FOUND refusal — the count in that sentence is computed from the roster, never hand-typed)"
     },
     "value": {
       "type": [
@@ -1303,7 +1303,7 @@ R203, the 21st tool: update one verilogViz setting in place (#155/#120 latter ha
         "number",
         "boolean"
       ],
-      "description": "New value — validated against the folding rules before writing (type/enum/range mismatch = VALUE_REJECTED refusal with why; for the two blankMeansUnset strings, an empty string means \"unsaid\")"
+      "description": "New value — validated key by key against the write-side roster before writing (type/enum/range mismatch = VALUE_REJECTED refusal with why; for the two blankMeansUnset strings, an empty string means \"unsaid\")"
     }
   },
   "required": [
@@ -1444,7 +1444,7 @@ path:string, kind:'verilog', bytes:number, parsers:{main:{modules:{name:string,p
 
 ### `res.readBindingTables` — Per-layer binding table verbatim
 
-L3: for doc (or dir) = the verbatim content of every `.verilogviz.json` layer from root to that directory (bindings.get only gives the merged result; here you see each layer's circuits/bindings/extra keys). A single table over 32KB is truncated to the first 200 keys and marked truncated. Idempotent read-only.
+L3: for doc (or dir) = the verbatim content of every `.verilogviz.json` layer from root to that directory (bindings.get only gives the merged result; here you see each layer's circuits/bindings/extra keys). Per-table caps: 32KB / 200 keys — a truncated layer truthfully reports `bindingsTotal`/`bindingsIncluded`/`bindingsBytes`/`capHit` (which cap actually bound it), and the top level adds `truncated` + `droppedKeys` (how many keys the whole chain is missing). A lone boolean never pretends "this is everything". Idempotent read-only.
 
 ```json
 {
@@ -1465,7 +1465,7 @@ L3: for doc (or dir) = the verbatim content of every `.verilogviz.json` layer fr
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-chain:{dir:string,path:string,exists:boolean,circuits?:string[],bindings?:Record<string,unknown>,extraKeys?:string[]}[], truncated:boolean
+chain:{dir:string,path:string,exists:boolean,circuits?:string[],bindings?:Record<string,unknown>,bindingsTotal?:number,bindingsIncluded?:number,bindingsBytes?:number,capHit?:string,extraKeys?:string[]}[], truncated:boolean, droppedKeys:number
 ```
 
 ### `res.readProjectFile` — Read project file

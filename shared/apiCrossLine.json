@@ -1,0 +1,24 @@
+{
+  "_说明": "R217／#123 第一笔：同一条**产品原语**跨两条线时的名字对照册（正本只有这一颗，证人＝`tests/unit/apiCrossLine.test.ts`）。",
+  "_why": "`shared/apiRequired.json` 的 22 颗是 **RPC 线**（`host.*`）的必填名册，①-b 那颗尺只把它与 `extension/src/dispatch.ts` 的 `RPC_SCHEMAS.required` 成对核。而 MCP 线的必填住在 `src-tauri/src/mcpserver.rs` 的 `DesktopTool.required: &[…]` 字面串里——**两线之间至今⛔ 任何尺**（#123）。其中有一条是**故意的分岔**：同一颗写正文原语，RPC 那侧的实参叫 `path`、MCP 那侧叫 `uri`（`uri` 收根相对名与 `file:`／fsPath 两种形状，R167g／R187 的口径），⛔ 把它读成 bug，也⛔ 让它无册可查。",
+  "_rule": "证人做三件事：① 本册声明的每颗 pair，两侧的**颗数相等**；② 逐颗比对时先套 `aliases`（同一条线⛔ 需要别名＝两串直接相等）；③ 本册里写的名单要与**三处真身**逐颗相等（`apiRequired.json`・`dispatch.ts`・`mcpserver.rs`）⇒ 任何一侧改了一颗键名而没进本册，当场红。",
+  "aliases": { "uri": "path" },
+  "pairs": [
+    {
+      "primitive": "写正文（整段覆写一份工程内文本档）",
+      "rpc": "writeTextFile",
+      "mcp": "fs.writeTextFile",
+      "rpcRequired": ["path", "content"],
+      "mcpRequired": ["uri", "content"],
+      "_note": "第三条线在 `sys.describeTool` 的预演里也出现（`apiProbeFixtures.json` 那颗 `required:[\"uri\",\"content\"]` 的案）——它吃的是 MCP 侧的名字。"
+    },
+    {
+      "primitive": "导出落盘（整段 base64 写进工程根）",
+      "rpc": "saveExportFile",
+      "mcp": "host.saveExportFile",
+      "rpcRequired": ["base64", "defaultName"],
+      "mcpRequired": ["base64", "defaultName"],
+      "_note": "这颗⛔ 别名（两侧同名）＝证人形状的反件：本册要能同时装得下\"故意不同名\"与\"本就同名\"两种，否则那颗尺只会认一种。"
+    }
+  ]
+}

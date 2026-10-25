@@ -17,7 +17,7 @@ import { uniqueName } from './naming';
 import { rootRel, isBindingTargetValue, SOURCE_READ_CAP_BYTES, walkProjectRels } from './verilogDomain';
 import { VERILOG_EXT, SANDBOX_EXT } from '../../shared/verilogDomain';
 import { capInfo } from '../../shared/projectScan';
-import { foldVVSettings, VV_SPECS } from '../../shared/hostConfig';
+import { foldVVSettings, validateVVWrite, VV_SPECS, VV_WRITEABLE } from '../../shared/hostConfig';
 import { runAgent, setAgentConfig, getAgentState, agentPosture, agentReadout, type AgentConfig, type AgentBackend } from './agentRuntime';
 import { auditToolCall } from './apiAudit';
 
@@ -148,6 +148,54 @@ export const RPC_METHODS = [
 ] as const;
 export type RpcMethod = typeof RPC_METHODS[number];
 
+/**
+ * R200／#135 收尾：写面**载荷形状**的那道闸（桌面同一刀＝`protocol.rs` 的 `arg_arr`／`arg_str`／`arg_str_or`；
+ * 拒单的关键词成对钉在 `tests/unit/tauriMirror.test.ts`）。为什么值这颗闸：`args.files || []` 与
+ * `String(f.content ?? '')` 把「没交清单」「正文那颗键没说」与「正文就是一串空的」折成同一颗——
+ * 前者两颗都是调用方打歪的枪（旧形状回 `ok []`＝报成功而一张也没落，与 #105 同族），
+ * 后者（空正文／默认名）是用户的正当下落，必须照旧收。
+ * 顶上的通用实参类型闸（`toolRegistry.ts` 吃 schema 的 `type`）只管**顶层键**，⛔ 管到数组里的每一颗。
+ */
+const shapeOf = (v: unknown): string =>
+  v === null ? 'null'
+    : Array.isArray(v) ? '数组'
+      : typeof v === 'number' ? '数字'
+        : typeof v === 'boolean' ? '布尔'
+          : typeof v === 'string' ? '字符串' : '对象';
+
+function needArray(args: Record<string, unknown>, key: string, method: string): unknown[] {
+  const v = args[key];
+  if (v === undefined) {
+    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${method} 缺 ${key}（数组；这批一颗都没有就显式交 []，⛔ 凭空缺着）`, '', `${method} 是写面：⛔ 回 ok 而一张也没落`);
+  }
+  if (!Array.isArray(v)) {
+    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${method} 的 ${key} 要数组，交来${shapeOf(v)}`, '', '载荷＝一批对象，逐颗带 name 与 content');
+  }
+  return v;
+}
+
+/** 正文这类"必须在场"的字符串：缺席＝拒；显式空串＝收（那是"我就要一张空画布"）。 */
+function needStr(o: Record<string, unknown>, key: string, method: string): string {
+  const v = o[key];
+  if (v === undefined) {
+    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${method} 缺 ${key}（真要一串空的就显式交 ""，⛔ 凭空缺着）`, '', '缺正文＝这一张⛔ 落，⛔ 写空档冒充成功');
+  }
+  if (typeof v !== 'string') {
+    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${method} 的 ${key} 要字符串，交来${shapeOf(v)}`, '', '正文与名字都⛔ 是数字或对象');
+  }
+  return v;
+}
+
+/** 名字这类"缺席有既有默认"的字符串：缺席照旧给默认（正当语义），在场就必须是字符串。 */
+function optStr(o: Record<string, unknown>, key: string, method: string, def: string): string {
+  const v = o[key];
+  if (v === undefined) return def;
+  if (typeof v !== 'string') {
+    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${method} 的 ${key} 要字符串，交来${shapeOf(v)}`, '', '正文与名字都⛔ 是数字或对象');
+  }
+  return v;
+}
+
 /** webview → 宿主的一次调用。闸与审计都在 executeTool 里（`subject='ui'`＝本扩展画布这个身份，
  *  端点记在 `surface` 上、落账为 `channel`）。
  *  ⚠ `interactive:true`（R167d）＝**这句话以前是假的**：webview 的每一发都长在人手点上（按「导出」、
@@ -217,18 +265,19 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
 
     case 'updateConfig': {
       // R203/#155：就地改一颗设置（写前验证→Workspace 靶→广播→回新鲜 getConfig）。
-      // 验证主人＝`shared/hostConfig` 那份折叠（⛔ 第二份取舍：类型/名单/上下限的 why 码两边同一串）；
+      // R236/#171：验证改问**写面名册**那颗主人 `validateVVWrite`——旧形问的是 `foldVVSettings`，
+      // 而折叠只认得上屏那 15 颗：拿它验一颗"只写不折"的键（`language`）时 `ignored` 恒空＝**什么值都放行**，
+      // 那一格本来会静悄悄写进用户的档（同一族第一颗＝R234 的"册子在册而实现体⛔ 问"）。
       // 写靶＝Workspace（`.vscode/settings.json`）——与桌面同一份店，出处故事两边同句。
       const key = String(args.key ?? '');
-      if (!VV_SPECS.some((s) => s.key === key)) {
-        throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] host.updateConfig：没这颗键（${key}）——15 颗名册外的名字⛔ 写`);
+      const verdict = validateVVWrite(key, args.value);
+      if (!verdict.ok) {
+        if (verdict.why === 'unknown') {
+          throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] host.updateConfig：没这颗键（${key}）——名册（现 ${VV_WRITEABLE.length} 颗）外的名字⛔ 写`);
+        }
+        throw new ToolError('VALUE_REJECTED', `[API_VALUE_REJECTED] host.updateConfig：${key} 没写成（${verdict.why}）`);
       }
-      // ⛔ 写进去再靠 ignored 念：fold 一颗键，没认（type/range/enum）＝当场拒，why 跟着拒单走。
-      const { ignored } = foldVVSettings({ [key]: args.value });
-      if (ignored.length > 0) {
-        throw new ToolError('VALUE_REJECTED', `[API_VALUE_REJECTED] host.updateConfig：${key} 没写成（${ignored[0].why}）`);
-      }
-      await vscode.workspace.getConfiguration('verilogViz').update(key, args.value, vscode.ConfigurationTarget.Workspace);
+      await vscode.workspace.getConfiguration('verilogViz').update(key, verdict.value, vscode.ConfigurationTarget.Workspace);
       // ⛔ 这里再喊一次 broadcastConfigChanged：`update()` 本身会走 extension.ts 那颗
       // onDidChangeConfiguration watcher（affectsConfiguration('verilogViz') ⇒ broadcast）——
       // 写两次＝活画布收双推（R203 束1 第一跑实测：pushes 断言 2≠1 当场红）。
@@ -308,8 +357,15 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       const root = projectRoot(context);
       const written: string[] = [];
       const taken = new Set<string>();
-      for (const f of (args.files || []) as Array<{ name: string; content: string }>) {
-        const safe = sanitizeRelName(f.name, 'circuit');
+      // 两段式（与桌面 `protocol.rs::sandbox_files` 同一颗形状）：**整批先验完再动盘**——
+      // 边验边写的话，第二颗打歪时第一颗已经留在用户工程里，回包却说失败。
+      const specs = needArray(args, 'files', 'copyToSandbox').map((raw) => {
+        const f = (raw ?? {}) as Record<string, unknown>;
+        return { name: optStr(f, 'name', 'copyToSandbox', 'circuit'), content: needStr(f, 'content', 'copyToSandbox') };
+      });
+      for (const spec of specs) {
+        const safe = sanitizeRelName(spec.name, 'circuit');
+        const content = spec.content;
         // 重名自动 (n)（语义照抄 fileStore.getUniqueName）：对盘上现状 + 本批已占用的名字。
         // ⚠ 落盘名是 `<name>.djs`，冲突检查必须对**同一个**名字做（对裸名 stat 永远查不到）。
         let name = safe;
@@ -319,7 +375,7 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
         taken.add(name);
         const finalSegs = `${name}.djs`.split('/');
         await then(vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(root, ...finalSegs.slice(0, -1))));
-        await then(vscode.workspace.fs.writeFile(vscode.Uri.joinPath(root, ...finalSegs), new TextEncoder().encode(String(f.content ?? ''))));
+        await then(vscode.workspace.fs.writeFile(vscode.Uri.joinPath(root, ...finalSegs), new TextEncoder().encode(content)));
         written.push(name + '.djs');
         // M5「复制即显式绑定」：递归复制部件树时，**每个子部件**都把「裸 celltype → 本批落盘
         // 部件相对路径」写进目标目录表（撞名的用改名后路径）。层级/例化关系照旧解析，但⛔ 再
@@ -348,11 +404,22 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       const root = projectRoot(context);
       const written: string[] = [];
       const taken = new Set<string>();
-      type LegacyIn = { name: string; content: string; key?: string; role?: string; bindings?: Record<string, string> };
-      const items = (args.items || []) as LegacyIn[];
+      type LegacyIn = { role?: string; bindings?: Record<string, string> };
+      // 同 `copyToSandbox`／桌面 `legacy_items`：整批验完再动盘（⛔ 半批落盘配一句失败）。
+      const rawItems = needArray(args, 'items', 'importLegacyData');
+      const shapes = rawItems.map((raw) => {
+        const it = (raw ?? {}) as Record<string, unknown>;
+        return {
+          name: optStr(it, 'name', 'importLegacyData', 'legacy'),
+          content: needStr(it, 'content', 'importLegacyData'),
+          key: optStr(it, 'key', 'importLegacyData', ''),
+        };
+      });
       const keyToWritten = new Map<string, string>();
-      for (const it of items) {
-        const withExt = /\.[A-Za-z0-9]+$/.test(sanitizeRelName(it.name, 'legacy')) ? sanitizeRelName(it.name, 'legacy') : sanitizeRelName(it.name, 'legacy') + '.v';
+      for (const sh of shapes) {
+        const legacyBase = sanitizeRelName(sh.name, 'legacy');
+        const content = sh.content;
+        const withExt = /\.[A-Za-z0-9]+$/.test(legacyBase) ? legacyBase : `${legacyBase}.v`;
         let name = withExt;
         for (let i = 2; taken.has(name.toLowerCase()) || await then(vscode.workspace.fs.stat(vscode.Uri.joinPath(root, ...name.split('/')))).then(() => true, () => false); i++) {
           const dot = withExt.lastIndexOf('.');
@@ -360,15 +427,17 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
         }
         taken.add(name.toLowerCase());
         await then(vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(root, ...name.split('/').slice(0, -1))));
-        await then(vscode.workspace.fs.writeFile(vscode.Uri.joinPath(root, ...name.split('/')), new TextEncoder().encode(String(it.content ?? ''))));
+        await then(vscode.workspace.fs.writeFile(vscode.Uri.joinPath(root, ...name.split('/')), new TextEncoder().encode(content)));
         written.push(name);
-        if (it.key) keyToWritten.set(String(it.key), name);
+        const legacyKey = sh.key;
+        if (legacyKey) keyToWritten.set(legacyKey, name);
       }
       // 落表走 `setBindingInDir`（单层**合并一条**）⛔ `setDocBindings`（那是画布折叠视图的
       // 专用入口——v0.4 后只覆本档条目，但语义仍比"加一条"重；迁移是往用户已有的表里加条目）。
       // 旧档的部件语义只存在于 `.djs` 那半颗（`.v` 侧的 role/bindings 一律忽略）。
       const dangling: string[] = [];
-      for (const [i, it] of items.entries()) {
+      for (const [i, raw] of rawItems.entries()) {
+        const it = (raw ?? {}) as LegacyIn;
         const mine = written[i];
         if (!mine || !/\.djs$/i.test(mine)) continue;
         const dirRel = mine.includes('/') ? mine.slice(0, mine.lastIndexOf('/')) : '';
@@ -579,7 +648,9 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
 // ── 把名册上的九颗登记成工具（唯一执行入口＝executeTool；闸、账、实参必填检查都在它那里）────
 /** rpc 面各颗的**参数 schema**（文档＋校验双用）。`required` 只标"缺了必然失败"的两颗：
  *  其余几颗的旧实现本来就容缺（`args.items || []`、`?? ''`），⛔ 靠新增必填把老调用方判死。 */
-const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema }> = {
+/** ⚠ `export` 只为那颗成对判据（`shared/apiRequired.json` 的 `argTypes` 段 ⇔ 这里的**真身**逐颗相等，
+ *  见 `tests/unit/tauriMirror.test.ts` 的 R234 格）：判据拿运行时对象比，⛔ 再拿正则比一遍文本。 */
+export const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema }> = {
   getConfig: {
     title: '读宿主配置', schema: { type: 'object', properties: {} },
   },
@@ -588,8 +659,8 @@ const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema }> = {
     schema: {
       type: 'object',
       properties: {
-        key: { type: 'string', description: '要改的那颗键（15 颗名册内的相对名，如 sandbox.gridSize；名册外＝NOT_FOUND 拒单）' },
-        value: { type: ['string', 'number', 'boolean'], description: '新值——先过折叠规则再写（类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why；两颗 blankMeansUnset 字符串写空串＝没说）' },
+        key: { type: 'string', description: '要改的那颗键（写面名册内的相对名，如 sandbox.gridSize／language；名册外＝NOT_FOUND 拒单，那句里的颗数由名册现算）' },
+        value: { type: ['string', 'number', 'boolean'], description: '新值——先按写面名册逐颗验过再写（类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why；两颗 blankMeansUnset 字符串写空串＝没说）' },
       },
       required: ['key', 'value'],
     },

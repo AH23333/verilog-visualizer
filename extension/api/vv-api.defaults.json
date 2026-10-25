@@ -408,7 +408,7 @@
         "mcp"
       ],
       "ref": "res.readBindingTables",
-      "returns": "chain:{dir:string,path:string,exists:boolean,circuits?:string[],bindings?:Record<string,unknown>,extraKeys?:string[]}[], truncated:boolean",
+      "returns": "chain:{dir:string,path:string,exists:boolean,circuits?:string[],bindings?:Record<string,unknown>,bindingsTotal?:number,bindingsIncluded?:number,bindingsBytes?:number,capHit?:string,extraKeys?:string[]}[], truncated:boolean, droppedKeys:number",
       "idempotent": true,
       "since": "0.4.0"
     },
@@ -595,7 +595,7 @@
       "returns": "compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null",
       "idempotent": true,
       "since": "0.5.2",
-      "description": "R203 第 21 颗·就地改一颗 verilogViz 设置（#155/#120 后半）：实参 key（15 颗名册内的相对名，名册外＝NOT_FOUND）＋value（写前先过折叠规则：类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why，⛔ 写进去再靠 ignored 念）。写靶两壳同一份店＝工程 .vscode/settings.json（扩展壳走 Workspace 靶；桌面臂 JSONC 保形就地编辑——注释/尾逗号/BOM ⛔ 被抹，坏档拒写⛔ 覆盖）。写完活画布收 configChanged 推送，回包＝新鲜 getConfig 同形（一次往返连刷新都带上）"
+      "description": "R203 第 21 颗·就地改一颗 verilogViz 设置（#155/#120 后半）：实参 key（**写面名册**内的相对名，如 sandbox.gridSize／language；名册外＝NOT_FOUND，那句里的颗数由名册现算）＋value（写前按名册逐颗验：类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why，⛔ 写进去再靠 ignored 念。R236/#171 前这一颗问的是**折叠规则**，而折叠只认得上屏那批键——拿它验一颗「只写不折」的键＝ignored 恒空＝什么值都放行）。写靶两壳同一份店＝工程 .vscode/settings.json（扩展壳走 Workspace 靶；桌面臂 JSONC 保形就地编辑——注释/尾逗号/BOM ⛔ 被抹，坏档拒写⛔ 覆盖；写进去的位置＝读的那条路会读到的位置，回读对不上就⛔ 落盘）。写完活画布收 configChanged 推送，回包＝新鲜 getConfig 同形（一次往返连刷新都带上）；⚠ language 那一档改的是**下一屏**的措辞（这一屏⛔ 自动重载＝会丢没保存的画布）。幂等写面，只落在 rpc 端点（agent 面⛔ 得改用户的设置）"
     },
     "host.status": {
       "perm": "read",

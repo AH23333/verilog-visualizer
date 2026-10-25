@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { VV_SPECS } from '../../shared/hostConfig';
+import { VV_SPECS, VV_WRITEABLE } from '../../shared/hostConfig';
 
 const REPO = join(__dirname, '..', '..');
 const read = (p: string): string => {
@@ -218,7 +218,10 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(rs, 'tools_list_json ⛔ 收生效契约当输入').toMatch(/fn tools_list_json\(contract: &Value\)/);
     expect(rs, '调用点⛔ 把生效契约喂进去（表对了而调用点喂默认账＝还是两份源）').toContain('tools_list_json(&contract)');
     // #150：那颗卡片描述与 NOT_REGISTERED 的两句话⛔ 再有颗数／统一化的写面陈述；正件＝指向现报那颗。
-    const card = (rs.split('id: "sys.listTools"')[1] ?? '').split('required: &[]')[0];
+    // ⚠ 尾锚：R226／#123 摘掉了登记表那颗 `required: &[]`（必填归名册）⇒ 尾锚改按下一颗字段 `returns:`。
+    // 搬走一段代码＝同批搬走指着它的所有针（名册 734／856）：这条不跟着改，切片会一路跑到文件尾、
+    // 把邻居卡片的正文吞进来，读到的是"别颗的 0 颗"＝假红（本批第一跑正是这颗在响）。
+    const card = (rs.split('id: "sys.listTools"')[1] ?? '').split('returns:')[0];
     expect(card.length, 'sys.listTools 那张卡片切不出来＝本闸瞎了').toBeGreaterThan(40);
     expect(card, '目录卡片的 description 又把颗数抄了一遍').not.toMatch(/0 颗|只读三颗/);
     expect(card, 'description 得指回那颗现读的 `total`（正件：禁项⛔ 是把话做哑）').toContain('total');
@@ -315,9 +318,16 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   it('设置面板：键集与折叠表同册、两块画布都挂、活闸钉的是同一颗 testid（R200／#120 前半）', () => {
     const panel = read('src/canvas/SettingsPanel.tsx');
     const dock = read('src/canvas/SettingsDock.tsx');
-    const shown = [...panel.matchAll(/\['([a-zA-Z]+\.[a-zA-Z]+)',\s*cfg\./g)].map((m) => m[1]).sort();
-    expect(shown.length, `面板那行 rows 只抽出 ${shown.length} 颗＝抽取形状坏了，这把尺自己聋了`).toBeGreaterThanOrEqual(VV_SPECS.length);
-    expect(shown, '面板列的键与折叠表键集分岔（折叠表加一颗而面板不念＝那颗又是"改了看不出来"）').toEqual(VV_SPECS.map((s) => s.key).sort());
+    // R236／#171 改口：那一屏的行从此**由写面名册派生**（旧形状是手列 15 行 `['键', cfg.…]`，上面那颗正则量的就是那一列）。
+    // 换问法之后照样咬得住同一件事，而且咬得更准：① 面板必须逐颗走名册（手列回来＝名册加一颗而那颗永远没脸——
+    // `verilogViz.language` 就是这么隐身的）；② 名册必须⊇ 折叠表（上得了屏却改不动＝两册分家）。
+    expect(panel, '那一屏又回到手列键名＝这把尺瞎了，也＝那颗新键永远没脸').toContain('SPEC_ROWS.map');
+    expect(panel, '名册出口换了名＝上面那颗 needle 变聋').toContain('const SPEC_ROWS: readonly VVWritableSpec[] = VV_WRITEABLE');
+    const writable = new Set(VV_WRITEABLE.map((s) => s.key));
+    expect(writable.size, '写面名册读到空＝下面每颗 has 断言全体恒真').toBeGreaterThanOrEqual(VV_SPECS.length);
+    for (const s of VV_SPECS) {
+      expect(writable.has(s.key), `${s.key} 上得了屏却⛔ 改不动＝折叠表与写面名册分家`).toBe(true);
+    }
     expect(panel, '面板⛔ 问出处那颗出口＝界面自己拼一份默认值冒充用户的配置（#116 的假权威）').toContain('bridgeConfigProvenance()');
     expect(panel, '面板⛔ 问姿态＝后端／审计／收窄三段没得念（#141「有话而上不了屏」的配置版）').toContain('bridgeStatus()');
     expect(panel, '没认的键⛔ 再说为什么没认＝只点名不解释（#172 那一族：帽咬了而那句不上屏）').toContain('WHY[i.why]');
@@ -534,6 +544,32 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // 扩展侧同一颗（vsix 由同步步拷贝，目标路径名同步钉住）
     expect(read('extension/sync-webview.js'), '打包同步行踪不明（同步步改名要先改这里）').toContain("require('./sync-mcp')");
     expect(read('extension/sync-mcp.js'), '同步步⛔ 再产出那颗镜像').toContain(`'mcp-server.cjs'`);
+  });
+
+  // R233／#135 收尾：写面**载荷形状**那道闸在两壳各有一句（桌面＝`protocol.rs` 的 `arg_arr`／`arg_str`，
+  // 扩展壳＝`dispatch.ts` 的 `needArray`／`needStr`）。实现分家是既定的架构（RPC 线两边各一套实现体），
+  // 但**同一颗拒单⛔ 能有两个说法**——用户/agent 拿到的那句话就是这条线的接口，两壳异文＝账⛔ 能并读（R165 那一族）。
+  // ⚠ 射程：只钉**两壳都真说得出**的那三句。顶层实参错类型不在其中——扩展壳由执行器的②′先拦（句子由 schema
+  // 模板给：「实参类型不合：files（schema 声明的类型对不上）」），桌面由实现体拦（「的 files 要数组，交来字符串」）：
+  // 同一颗 BAD_ARGS、都点名那颗键，两句⛔ 逐字相同。那条分岔用行为判据钉（`extensionHost.test.ts`），⛔ 拿文本尺假装同文。
+  it('写面载荷的拒单句子两壳同文（缺清单／缺正文／错类型那三句两壳都真说得出）', () => {
+    // Rust 那半边只读**生产域**：本档自己的测试模块里写着这三句的 needle（`contains('缺 content')` 那种断言），
+    // 整档读＝生产改了话、测试里那份旧话替它顶包＝尺聋（名册 902／905 那一族，M4 那条臂当场抓到）。
+    const full = read('src-tauri/src/protocol.rs');
+    const rs = full.split('\n#[cfg(test)]')[0];
+    expect(rs.length, '生产域读空＝切法漂了（分隔串换了要先改这里）').toBeGreaterThan(2000);
+    const ts = read('extension/src/dispatch.ts');
+    const PHRASES = [
+      '（数组；这批一颗都没有就显式交 []，⛔ 凭空缺着）',   // 载荷整颗没说
+      '真要一串空的就显式交',                             // 「没说」与「说了是空的」分家那半句
+      '要字符串，交来',                                   // 逐颗正文／名字的类型闸
+    ];
+    for (const phrase of PHRASES) {
+      expect(rs, `桌面缺那句「${phrase}」＝两壳对同一颗枪交回两种话`).toContain(phrase);
+      expect(ts, `扩展壳缺那句「${phrase}」＝两壳对同一颗枪交回两种话`).toContain(phrase);
+    }
+    // 非空正件：三句都要真在案（清单漂了先在这里喊，⛔ 让循环空转当绿）
+    expect(PHRASES.length, '句子名册空了＝这颗对账⛔ 问任何东西').toBeGreaterThanOrEqual(3);
   });
 
   // ⑥ R162 文档通道双壳同源。这颗闸的由来＝R161 的实坏：Rust 的 `vvh_request` 只按 RPC 解信封，
@@ -912,5 +948,22 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(jts, 'explorer 接线不见了＝按了没反应（哑巴臂只换了张脸）').toContain('Command::new("explorer")');
     expect(jts, '在场判断不见了＝拒单/成功两路分岔坏').toContain('.is_file()');
     expect(jts, '⛔ wait：explorer 退出码不可信（R212 同款）').not.toContain('.wait(');
+  });
+
+  // R236/#171：写面名册那句拒单——两壳同一个口径：颗数各自由名册算（旧形状在两壳＋契约＋英文表各手打一遍「15 颗」，
+  // 名册一变四处一起谎，而谎的那一处正好是用户唯一会读的那一处）。
+  it('写面名册那句两壳同口径：颗数各自由名册算，⛔ 再手打「15 颗」（R236/#171）', () => {
+    expect(proto, 'Rust 侧又手打那颗数').not.toContain('15 颗名册');
+    expect(dispatch, 'TS 侧又手打那颗数').not.toContain('15 颗名册');
+    expect(proto, 'Rust 那句⛔ 接名册＝名册加了颗而句子还报旧数').toContain('名册（现 {} 颗）外的名字⛔ 写');
+    expect(dispatch, 'TS 那句⛔ 接名册').toContain('名册（现 ${VV_WRITEABLE.length} 颗）外的名字⛔ 写');
+    // 两壳共用的那半句逐字同文（⛔ 两种说法＝把用户支去改本来没错的那一维）
+    const shared = '颗）外的名字⛔ 写';
+    expect(proto).toContain(shared);
+    expect(dispatch).toContain(shared);
+    // 只写不折那颗在两壳都管得到：⛔ 一侧收了而另一侧 NOT_FOUND（#155 那一族"同一份工程两种真值"）
+    expect(proto, '桌面写面名册又少了那颗语言键＝它再变回只能手改档').toContain('("language", VVKind::Str');
+    const rs = read('shared/hostConfig.ts');
+    expect(rs, 'TS 名册那颗的名单不见了＝与 contributes 分家').toContain("key: 'language', type: 'string', def: 'auto', enumOf: ['auto', 'zh-CN', 'en']");
   });
 });

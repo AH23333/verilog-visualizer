@@ -3,7 +3,8 @@ import {
   bridgeConfigProvenance, bridgeStatus, bridgeUpdateConfig,
   type ConfigProvenance, type ShellStatus,
 } from '../lib/host/desktop';
-import { VV_SPECS, type VVSpec } from '../../shared/hostConfig';
+import { VV_WRITEABLE, writableLanding, type VVWritableSpec } from '../../shared/hostConfig';
+import { localeSeed } from '../lib/host/locale';
 import { t } from '../i18n';
 
 /**
@@ -12,11 +13,17 @@ import { t } from '../i18n';
  * 只读那一半（§8AQ）的规矩原样继承：⛔ 由界面自己拼默认值冒充"用户的配置"（#116 那颗假权威）
  * ——每颗值旁边跟的还是**宿主交回的折法**；⛔ 静默——`ignored` 里每颗键都说得出为什么没认。
  *
- * 可编辑那一半（本批）：改一颗存一颗（per-key commit）——控件一动就走第 21 颗 RPC `updateConfig`，
- * 写前验证在宿主的折叠主人（类型/名单/上下限不合＝拒单带 why，⛔ 写进去再靠 ignored 念——
+ * 可编辑那一半（R203）：改一颗存一颗（per-key commit）——控件一动就走那颗 RPC `updateConfig`，
+ * 写前验证在宿主的**写面名册**主人（类型/名单/上下限不合＝拒单带 why，⛔ 写进去再靠 ignored 念——
  * 那是"写成了却没生效"的陷阱形状）。回包＝新鲜 getConfig 同形：一次往返把"改完的那颗"与
  * "整张刷新"都带上。被拒时**那一行**报宿主那句（⛔ 静默回落＝回落的脸是"没改成"，
  * 与 #154「改了没生效」同一族）；行与行互不牵连（⛔ 一颗全局错误条——两行先后被拒会互相盖）。
+ *
+ * R236／#171 两笔：①**行本身由名册派生**——旧形状在这里逐颗手列了 15 行键名，名册加一颗而列不动
+ * ＝那颗永远没脸（`verilogViz.language` 就是这么在面板隐身一整批的，而它早已有了真读者）；
+ * ②那颗语言键改完**当屏⛔ 换措辞**——`t()` 读的是渲染前定下的那一档，要重载这一屏才换，
+ * 而重载会丢没保存的画布 ⇒ ⛔ 自动重载、也⛔ 装作已经生效：那一行自己说"下一屏起按新档说话"，
+ * 写了⛔ 认的语系时把原文点出来（#158 欠的那句出口，就在这格）。
  *
  * 名字⛔ 同义的两颗读数分得开写：`audit.pending` 在桌面恒 0（一枪一行直写、⛔ 内存缓冲），
  * `audit.ready` 桌面答"账目录在不在盘上"而扩展壳答"开户没开户"（束8 登记的同名⛔ 同义）。
@@ -44,13 +51,24 @@ function val(v: unknown): string {
   return String(v);
 }
 
-/** 15 颗那颗 spec 的查表（按相对名）；控件全按 spec 长脸——⛔ 在界面里第二份类型/名单/上下限。 */
-const SPEC_BY_KEY = new Map(VV_SPECS.map((s: VVSpec) => [s.key, s]));
+/** 名册里的一颗在宿主回包里的落点：折叠那批住「域→叶」，只写那颗（`language`）住 `languageRaw`。
+ *  没写时交的是**名册自己**那颗 `def`（⛔ 在这里再打一份默认值，也⛔ 谎称那是用户挑的——出处那行说的是档）。 */
+function rowValue(cfg: ConfigProvenance, spec: VVWritableSpec): unknown {
+  const { sect, field } = writableLanding(spec.key);
+  if (sect && field) {
+    return (cfg as unknown as Record<string, Record<string, unknown> | undefined>)[sect]?.[field];
+  }
+  return spec.key === 'language' ? (cfg.languageRaw ?? spec.def) : undefined;
+}
+
+/** 一行＝**写面名册**里的一颗（R236／#171 起由名册派生）。旧形状在这里逐颗手列了 15 行键名——
+ *  名册加一颗而这里不动，那颗就永远没脸：`verilogViz.language` 正是这样在面板隐身一整批的。 */
+const SPEC_ROWS: readonly VVWritableSpec[] = VV_WRITEABLE;
 
 /** 数字/文本那两种要一颗**本地草稿**的控件：输入途中⛔ 逐键发 RPC（一串半截数字＝一串拒单噪声），
  *  失焦或回车才交一颗。回包换值后草稿跟着宿主的折法走（⛔ 拿本地猜的当真值）。 */
 function DraftField({ spec, v, busy, commit }: {
-  spec: VVSpec; v: unknown; busy: boolean; commit: (value: string | number | boolean) => void;
+  spec: VVWritableSpec; v: unknown; busy: boolean; commit: (value: string | number | boolean) => void;
 }) {
   const shown = v === undefined || v === null ? '' : String(v);
   const [draft, setDraft] = useState(shown);
@@ -85,7 +103,7 @@ function DraftField({ spec, v, busy, commit }: {
 
 /** 一颗键的控件：布尔＝开关、enum（数字或字符串）＝下拉、数字＝带上下限的输入框、blankMeansUnset＝文本框。 */
 function Control({ spec, v, busy, commit }: {
-  spec: VVSpec; v: unknown; busy: boolean; commit: (value: string | number | boolean) => void;
+  spec: VVWritableSpec; v: unknown; busy: boolean; commit: (value: string | number | boolean) => void;
 }) {
   const tid = `set-${spec.key}`;
   if (spec.type === 'boolean') {
@@ -112,6 +130,8 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   /** 每颗键自己那一行的状态：`busy`＝写在路上；字符串＝被拒时宿主那句（行级，⛔ 全局面一条）。 */
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [rowErr, setRowErr] = useState<Record<string, string>>({});
+  /** 那颗语言键写过一次没有——写过就要说"下一屏才换"（⛔ 让屏幕继续装作已经生效）。 */
+  const [langHint, setLangHint] = useState(false);
 
   useEffect(() => {
     // 两条出口各问一次；失败要说出来（⛔ catch 掉就顶一句"没设置"——那是把读不到说成没配）
@@ -126,6 +146,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
     bridgeUpdateConfig(key, value)
       .then((fresh) => {
         setCfg(fresh);
+        if (key === 'language') setLangHint(true);   // 那一行的"下一屏才换"由这一刻起要说出口
         setBusy((m) => { const n = { ...m }; delete n[key]; return n; });
       })
       .catch((e) => {
@@ -134,24 +155,10 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
       });
   };
 
-  const rows: Array<[string, unknown]> = cfg ? [
-    ['compile.topModule', cfg.compile?.topModule],
-    ['compile.yosysOptions', cfg.compile?.yosysOptions],
-    ['compile.noFlatten', cfg.compile?.noFlatten],
-    ['compile.noOpt', cfg.compile?.noOpt],
-    ['compile.autoRecompile', cfg.compile?.autoRecompile],
-    ['sandbox.gridSize', cfg.sandbox?.gridSize],
-    ['sandbox.showGrid', cfg.sandbox?.showGrid],
-    ['sandbox.snapToGrid', cfg.sandbox?.snapToGrid],
-    ['sandbox.wireStyle', cfg.sandbox?.wireStyle],
-    ['sandbox.defaultBits', cfg.sandbox?.defaultBits],
-    ['sandbox.autoStartSim', cfg.sandbox?.autoStartSim],
-    ['sandbox.simSpeedMs', cfg.sandbox?.simSpeedMs],
-    ['sandbox.foldConstants', cfg.sandbox?.foldConstants],
-    ['bindings.policy', cfg.bindings?.policy],
-    ['agent.backend', cfg.agent?.backend],
-  ] : [];
+  const rows = cfg ? SPEC_ROWS.map((spec) => ({ spec, v: rowValue(cfg, spec) })) : [];
   const ignored = cfg?.ignored ?? [];
+  /** 写了⛔ 认的语系 ⇒ 把原文点出来（#158 欠的那句出口就在这格）；取舍照前端唯一读者那颗**纯**函数问。 */
+  const langIgnored = cfg ? localeSeed(cfg.languageRaw ?? null).ignored : null;
   const box: React.CSSProperties = {
     position: 'absolute', right: 8, top: 56, bottom: 8, width: 380, zIndex: 51,
     display: 'flex', flexDirection: 'column',
@@ -178,8 +185,8 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
             </div>
             <div style={sec}>
               <div style={{ fontWeight: 600 }}>{t('当前值')}</div>
-              {rows.map(([k, v]) => {
-                const spec = SPEC_BY_KEY.get(k);
+              {rows.map(({ spec, v }) => {
+                const k = spec.key;
                 const rs = rowErr[k];
                 return (
                   <div key={k}>
@@ -187,11 +194,14 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                       <code>{k}</code>
                       <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                         <span>{val(v)}</span>
-                        {spec && <Control spec={spec} v={v} busy={!!busy[k]} commit={(value) => commit(k, value)} />}
+                        <Control spec={spec} v={v} busy={!!busy[k]} commit={(value) => commit(k, value)} />
                         {busy[k] ? <span style={{ opacity: 0.7 }}>{t('写入中…')}</span> : null}
                       </span>
                     </div>
                     {rs ? <div data-testid={`set-err-${k}`} style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('被拒：{msg}', { msg: rs })}</div> : null}
+                    {/* 那颗语言键的两句话：改完当屏⛔ 换措辞（重载会丢画布⇒⛔ 自动重载），写了⛔ 认的语系要念原文。 */}
+                    {k === 'language' && langHint ? <div data-testid="set-lang-next-screen" style={{ paddingLeft: 8, opacity: 0.85 }}>{t('已写入：这一屏的措辞⛔ 变（自动重载会丢没保存的画布）——下一屏起按新档说话')}</div> : null}
+                    {k === 'language' && langIgnored ? <div data-testid="set-lang-ignored" style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('写了「{v}」而⛔ 认这一档：这一屏照旧说话', { v: langIgnored })}</div> : null}
                   </div>
                 );
               })}

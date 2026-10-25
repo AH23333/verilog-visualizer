@@ -119,3 +119,44 @@ describe('R200／#116：`.vv/api.json` 折叠主人（shared/apiOverlay）——
     expect(f.rejects[2], '第 2 条＝条目野字段').toContain('timeouts');
   });
 });
+
+describe('⑧ 读取时机＝两壳同一口径（R241／#174 接线锚）', () => {
+  const read = (p: string) => readFileSync(join(REPO, p), 'utf8');
+  /** 生产域那颗 Rust 档（切在 `#[cfg(test)]` 之前，⛔ 让测试模块里的调用点混进颗数） */
+  const rustProd = (p: string) => read(p).split('\n#[cfg(test)]')[0];
+
+  it('扩展壳：两颗决策漏斗头上都刷了生效账，且刷在**问闸之前**（现读颗数＝1＋2）', () => {
+    const countRefresh = (s: string) => s.split('await refreshApiContract(').length - 1;
+    const reg = read('extension/src/toolRegistry.ts');
+    expect(countRefresh(reg), '`executeTool` 头上要恰一颗现读（ui/rpc/mcp 三条线与预演都靠它）').toBe(1);
+    expect(reg.indexOf('await refreshApiContract('), '⛔ 刷在闸链之后＝这一发闸①②读的还是开机那份').toBeLessThan(reg.indexOf('canSurface('));
+    expect(reg.indexOf('await refreshApiContract('), '刷的点要在读生效契约之前').toBeLessThan(reg.indexOf('const contract = loadApiContract();'));
+    const editors = read('extension/src/customEditors.ts');
+    expect(countRefresh(editors), '文档通道两颗写面（edit・completeBindings）各刷一发，颗数漂了＝漏了一头').toBe(2);
+    // 逐颗配对：每一发 `channelOpen('doc')` 之前都要有一颗**属于它自己**的刷新（只数两边总颗数＝一头刷两发、另一发⛔ 刷也照绿）
+    const gates: number[] = [];
+    for (let at = 0; ;) { const g = editors.indexOf("channelOpen('doc')", at); if (g < 0) break; gates.push(g); at = g + 1; }
+    expect(gates.length, '这颗尺要站在两颗写面上（一颗⛔ 等于没跑，名册 411）').toBe(2);
+    gates.forEach((g, i) => {
+      const from = i === 0 ? 0 : gates[i - 1];
+      const refresh = editors.lastIndexOf('await refreshApiContract(', g);
+      expect(refresh > from, `第 ${i + 1} 发画布写面之前⛔ 刷新生效账（那颗闸读的是上一发的账）`).toBe(true);
+    });
+  });
+
+  it('扩展壳⛔ 许再把那颗"只在 activate 折一次"的旧出口请回来（`loadProjectApiOverride` 已摘）', () => {
+    for (const p of ['extension/src/apiSurface.ts', 'extension/src/extension.ts', 'extension/src/toolRegistry.ts', 'extension/src/customEditors.ts']) {
+      expect(read(p), `${p} 里又出现那颗旧名＝判定可能退回开机那份账`).not.toContain('loadProjectApiOverride');
+    }
+  });
+
+  it('桌面：每一发决策头上都重折生效账（生产域现读颗数下限，⛔ 与扩展壳那颗数比）', () => {
+    // 两壳的**调用点数**本来就⛔ 同形（桌面把 `effective(root)` 摊在每一发决策上，扩展壳刷在两颗漏斗头上），
+    // 所以这里只问"桌面⛔ 退化成折一次"，⛔ 问"两边颗数相等"（名册 725 那一族：两把尺各按各口径数同一族）。
+    const sites = ['src-tauri/src/protocol.rs', 'src-tauri/src/mcpserver.rs']
+      .map((p) => rustProd(p).split('gates::effective(').length - 1);
+    const total = sites.reduce((a, b) => a + b, 0);
+    expect(total, `桌面生产域只剩 ${total} 发重折＝有人把生效账收成了缓存（两壳读取时机又分岔）`).toBeGreaterThanOrEqual(5);
+    expect(rustProd('src-tauri/src/protocol.rs'), '文档通道那颗写面（`doc_line_closed`）必须自己重折——那条线⛔ 走 RPC 闸链').toContain('doc_line_closed');
+  });
+});

@@ -732,7 +732,7 @@ enum VVKind {
 }
 struct VVSpec { key: &'static str, sect: &'static str, field: &'static str, kind: VVKind }
 
-/// 14 颗（⛔ 含 `verilogViz.language`——⚠ 这句旧话"那颗的读者是扩展壳自己的 i18n"**已过期**：R200 束20 现读＝
+/// 折叠表那批（⛔ 含 `verilogViz.language`——⚠ 这句旧话"那颗的读者是扩展壳自己的 i18n"**已过期**：R200 束20 现读＝
 /// 那颗键此前两壳都⛔ 读者，现由 `shared/languageOwner.ts::resolveLanguage` 认（扩展壳已接，桌面仍欠注入点＝#158 下半）；
 /// 它照旧⛔ 经 `getConfig` 上屏——上屏要的是契约里那颗新键，那是 #155/#156 那一档）。
 /// 名单／上下限／默认值与 `extension/package.json` 的 `contributes.configuration` 逐颗相等（vitest 那半颗尺钉）。
@@ -754,6 +754,52 @@ const VV_SPECS: &[VVSpec] = &[
     // R200／#115 后半：桌面那颗"谁在答"也归这张表管（名单＝`shared/agentBackends.json` 的三颗 id，①-k 钉等式）。
     VVSpec { key: "agent.backend", sect: "agent", field: "backend", kind: VVKind::Str { def: "mock", en: &["mock", "aider", "claude"], blank_unset: false } },
 ];
+
+/// 写面**多出来**那几颗（R236／#171）：`verilogViz.language` 有真读者（`raw_language`→`languageRaw`→前端
+/// `localeSeed`），却⛔ 进上面那张折叠表——画布那份值⛔ 该多一颗"语言"。旧形状于是把它挡在名册外，
+/// 用户改界面语言只剩手改 `.vscode/settings.json` 一条路（＝「任何要用户自己动文件的都算缺陷」那一格）。
+/// ⚠ 名单与 `extension/package.json` 的 `contributes…["verilogViz.language"].enum` 同一颗，
+///   并由 `shared/hostWriteFixtures.json` 两壳成对判；**`auto` 是那颗键的默认值**，把它点成"不在名单"
+///   ＝一开机就报错（名册 854 那一族）。
+const VV_WRITE_ONLY: &[(&str, VVKind)] = &[
+    ("language", VVKind::Str { def: "auto", en: &["auto", "zh-CN", "en"], blank_unset: false }),
+];
+
+/// 那颗键在档里的**落点**：折叠名册那批住「域→叶」，只写那颗住平名（`verilogViz.language`）。
+/// 找跨度与写回自检都问这一颗——⛔ 两处各认一套形状（#154 那族"写成而读不回"的另一头）。
+enum WriteTarget {
+    Folded(&'static VVSpec),
+    Leaf(&'static str),
+}
+
+/// 写面名册的一处出口（⛔ 手打颗数进文案：旧那句在两壳＋契约＋英文表各写了一遍名册的颗数，名册一变四处一起谎）。
+fn writable_count() -> usize {
+    VV_SPECS.len() + VV_WRITE_ONLY.len()
+}
+
+fn write_target(key: &str) -> Option<WriteTarget> {
+    if let Some(s) = VV_SPECS.iter().find(|s| s.key == key) {
+        return Some(WriteTarget::Folded(s));
+    }
+    VV_WRITE_ONLY.iter().find(|(k, _)| *k == key).map(|(k, _)| WriteTarget::Leaf(k))
+}
+
+/// 这颗键的写前面板（名单／上下限／类型）——折叠那 15 颗与只写那颗走同一串 `why` 小码。
+fn write_kind(key: &str) -> Option<&'static VVKind> {
+    match write_target(key)? {
+        WriteTarget::Folded(s) => Some(&s.kind),
+        WriteTarget::Leaf(k) => VV_WRITE_ONLY.iter().find(|(n, _)| *n == k).map(|(_, kind)| kind),
+    }
+}
+
+/// `verilogViz.language` 那颗的**唯一**读法（R236 从 `get_config` 里抽出来）：容器内那颗优先，其次顶层点分平名。
+/// 读它、写它、写完回读自检三处都问这一颗 ⇒ "写进去的位置正是读得到的位置"当场证得到。
+/// ⛔ 认顶层裸 `language`（那颗⛔ 我们的），也⛔ 在这里判语系认不认得（取舍住 `shared/languageOwner.ts`）。
+fn raw_language(vv: &Value) -> Option<&str> {
+    vv.get("verilogViz").and_then(|v| v.get("language"))
+        .or_else(|| vv.get("verilogViz.language"))
+        .and_then(|v| v.as_str())
+}
 
 fn vv_num(n: f64) -> Value {
     if n.fract() == 0.0 { json!(n as i64) } else { json!(n) }
@@ -916,40 +962,40 @@ pub(crate) fn get_config(root: &Path) -> Value {
     // R200／#158：那颗语言键的**原始值**照实交出——⛔ 在这里判断（取舍只许住 `shared/languageOwner.ts`：
     // Rust 再写一份折法＝两壳同一句话两种实现，#147／#154 那一族"同一工程两套真值"就回来了）。
     // 两种写法都认（真嵌套＋点分平名＝#154 现读过的形状）；⛔ 有那颗键＝Null（前端按"没说"走）。
-    obj.insert("languageRaw".into(), vv.get("verilogViz")
-        .and_then(|v| v.get("language"))
-        .or_else(|| vv.get("verilogViz.language"))
-        .and_then(|v| v.as_str())
-        .map(|s| json!(s))
-        .unwrap_or(Value::Null));
+    // R200／#158：那颗语言键的**原始值**照实交出——⛔ 在这里判断（取舍只许住 `shared/languageOwner.ts`：
+    // Rust 再写一份折法＝两壳同一句话两种实现，#147／#154 那一族"同一工程两套真值"就回来了）。
+    // R236／#171：那两种在场形状抽进 `raw_language`——**写出**与**写回自检**从此与这里同一颗函数。
+    obj.insert("languageRaw".into(), raw_language(&vv).map(|s| json!(s)).unwrap_or(Value::Null));
     cfg
 }
 
 // ── R203/#155：`updateConfig`（第 21 颗 RPC）——就地改一颗 `verilogViz.*` 设置 ──────────
 
-/// 一颗设置值的**写前**验证：key 必须在 15 颗名册里（拼错＝NOT_FOUND），
-/// value 先过折叠规则（类型/名单/上下限不合＝VALUE_REJECTED 带 why）。
+/// 一颗设置值的**写前**验证：key 必须在**写面**名册里（拼错＝NOT_FOUND；R236／#171 起那张册
+/// ＝折叠那 15 颗＋只写不折的 `language`，⛔ 用折叠规则验只写那颗——折叠⛔ 认它，`ignored` 恒空＝什么值都放行），
+/// value 先过约束（类型/名单/上下限不合＝VALUE_REJECTED 带 why）。
 /// ⛔ 写进去再靠 `ignored` 念——那是"写成了却没生效"的陷阱形状（用户按了保存，屏幕说没认）。
 /// 交回**要写进档里的规范值**（数字折整颗：16.0 写成 16，与折叠交回的同形）。
 fn validate_setting(key: &str, value: &Value) -> Result<Value, String> {
-    let Some(s) = VV_SPECS.iter().find(|s| s.key == key) else {
-        return Err(errf("NOT_FOUND", format!("updateConfig：没这颗键（{key}）——15 颗名册外的名字⛔ 写")));
+    let Some(kind) = write_kind(key) else {
+        return Err(errf("NOT_FOUND", format!(
+            "updateConfig：没这颗键（{key}）——名册（现 {} 颗）外的名字⛔ 写", writable_count())));
     };
-    match &s.kind {
+    match kind {
         VVKind::Bool { .. } => value.as_bool().map(|b| json!(b))
-            .ok_or_else(|| errf("VALUE_REJECTED", format!("updateConfig：{} 没写成（type）——要布尔", s.key))),
+            .ok_or_else(|| errf("VALUE_REJECTED", format!("updateConfig：{key} 没写成（type）——要布尔"))),
         VVKind::Num { en, min, max, .. } => match value.as_f64() {
-            None => Err(errf("VALUE_REJECTED", format!("updateConfig：{} 没写成（type）——要数字", s.key))),
+            None => Err(errf("VALUE_REJECTED", format!("updateConfig：{key} 没写成（type）——要数字"))),
             Some(n) if !en.is_empty() && !en.contains(&n) =>
-                Err(errf("VALUE_REJECTED", format!("updateConfig：{} 没写成（enum）——不在名单里", s.key))),
+                Err(errf("VALUE_REJECTED", format!("updateConfig：{key} 没写成（enum）——不在名单里"))),
             Some(n) if min.map(|m| n < m).unwrap_or(false) || max.map(|m| n > m).unwrap_or(false) =>
-                Err(errf("VALUE_REJECTED", format!("updateConfig：{} 没写成（range）——超出可用范围", s.key))),
+                Err(errf("VALUE_REJECTED", format!("updateConfig：{key} 没写成（range）——超出可用范围"))),
             Some(n) => Ok(vv_num(n)),
         },
         VVKind::Str { en, .. } => match value.as_str() {
-            None => Err(errf("VALUE_REJECTED", format!("updateConfig：{} 没写成（type）——要字符串", s.key))),
+            None => Err(errf("VALUE_REJECTED", format!("updateConfig：{key} 没写成（type）——要字符串"))),
             Some(x) if !en.is_empty() && !en.contains(&x) =>
-                Err(errf("VALUE_REJECTED", format!("updateConfig：{} 没写成（enum）——不在名单里", s.key))),
+                Err(errf("VALUE_REJECTED", format!("updateConfig：{key} 没写成（enum）——不在名单里"))),
             Some(x) => Ok(json!(x)),
         },
     }
@@ -1081,24 +1127,38 @@ fn bom_len(src: &str) -> usize {
 }
 
 /// 按折叠优先序在原文里找「这颗键当前值」的跨度（None＝四种形状都不在场）。
-/// ① 顶层相对名 ② 顶层 `verilogViz.` 平名（真 VS Code 写的那种）③ `verilogViz` 容器内的相对平名
-/// ④ `verilogViz`→域→叶（真嵌套）——与 `fold_vv_settings` 的取值硬序同一条：改要改**正在生效的那颗**，
-/// 别处再插一颗会被它影着（写成了却没生效＝这颗 RPC 第一忌）。
+/// 折叠名册那 15 颗：① 顶层相对名 ② 顶层 `verilogViz.` 平名（真 VS Code 写的那种）
+/// ③ `verilogViz` 容器内的相对平名 ④ `verilogViz`→域→叶（真嵌套）——与 `fold_vv_settings` 的取值硬序同一条：
+/// 改要改**正在生效的那颗**，别处再插一颗会被它影着（写成了却没生效＝这颗 RPC 第一忌）。
+/// 只写不折那颗（`language`）走**读者自己**的序：③ 容器内 → ② 顶层点分，⛔ 认顶层裸 `language`（那颗⛔ 我们的）。
 fn setting_value_span(src: &str, key: &str) -> Option<(usize, usize)> {
-    let s = VV_SPECS.iter().find(|s| s.key == key)?;
+    let target = write_target(key)?;
     let b = src.as_bytes();
     let root = jsonc_skip_ws(src, bom_len(src));
     if b.get(root) != Some(&b'{') { return None; }
-    if let Some(sp) = jsonc_member_span(src, root, key) { return Some(sp); }                          // ①
-    if let Some(sp) = jsonc_member_span(src, root, &format!("verilogViz.{key}")) { return Some(sp); } // ②
-    let vv = jsonc_member_span(src, root, "verilogViz")?;                                             // 容器
-    let vv_obj = jsonc_skip_ws(src, vv.0);
-    if b.get(vv_obj) != Some(&b'{') { return None; }                                                  // 容器不是对象＝③④没有
-    if let Some(sp) = jsonc_member_span(src, vv_obj, key) { return Some(sp); }                        // ③
-    let sect = jsonc_member_span(src, vv_obj, s.sect)?;                                                // ④
-    let sect_obj = jsonc_skip_ws(src, sect.0);
-    if b.get(sect_obj) != Some(&b'{') { return None; }
-    jsonc_member_span(src, sect_obj, s.field)
+    let flat = format!("verilogViz.{key}");
+    // 容器（③④ 都住在里面）——不在场也⛔ 早退：② 那一颗就住在顶层。
+    let vv_obj = jsonc_member_span(src, root, "verilogViz")
+        .map(|sp| jsonc_skip_ws(src, sp.0))
+        .filter(|o| b.get(*o) == Some(&b'{'));
+    match target {
+        WriteTarget::Folded(s) => {
+            if let Some(sp) = jsonc_member_span(src, root, s.key) { return Some(sp); }   // ①
+            if let Some(sp) = jsonc_member_span(src, root, &flat) { return Some(sp); }    // ②
+            let vv_obj = vv_obj?;
+            if let Some(sp) = jsonc_member_span(src, vv_obj, key) { return Some(sp); }    // ③
+            let sect = jsonc_member_span(src, vv_obj, s.sect)?;                            // ④
+            let sect_obj = jsonc_skip_ws(src, sect.0);
+            if b.get(sect_obj) != Some(&b'{') { return None; }
+            jsonc_member_span(src, sect_obj, s.field)
+        }
+        WriteTarget::Leaf(k) => {
+            if let Some(vv_obj) = vv_obj {
+                if let Some(sp) = jsonc_member_span(src, vv_obj, k) { return Some(sp); }   // ③（读者先问这颗）
+            }
+            jsonc_member_span(src, root, &flat)                                             // ②
+        }
+    }
 }
 
 /// 把 settings.json 原文改成「key = norm」那一颗的新形状——**保形**：注释/尾逗号/BOM/换行风格都⛔ 动，
@@ -1131,8 +1191,20 @@ fn splice_setting_text(src: &str, key: &str, norm: &Value) -> Result<String, Str
 fn verify_spliced(next: &str, key: &str, norm: &Value) -> Result<(), String> {
     let parsed = serde_json::from_str::<Value>(&strip_jsonc(next.trim_start_matches('\u{feff}')))
         .map_err(|e| errf("HANDLER_ERROR", format!("updateConfig：改完的那份档解析不动（{e}）——没写")))?;
+    let s = match write_target(key).expect("validate_setting 已查过名册") {
+        WriteTarget::Folded(s) => s,
+        // 只写不折那颗（`language`）：自检问**读者自己**那颗函数——写成 ② 而读走 ③（或反过来）在这格当场红。
+        // ⛔ 拿折叠表自检它：折叠⛔ 认这颗 ⇒ 什么形状都"读得回"＝那颗自检恒真（R236 之前正是这个形状）。
+        WriteTarget::Leaf(_) => {
+            let want = norm.as_str().unwrap_or_default();
+            return match raw_language(&parsed) {
+                Some(got) if got == want => Ok(()),
+                other => Err(errf("HANDLER_ERROR", format!(
+                    "updateConfig：写进去的那颗读不回（{key} 现读 {other:?}）——没写"))),
+            };
+        }
+    };
     let (cfg, _) = fold_vv_settings(&parsed);
-    let s = VV_SPECS.iter().find(|s| s.key == key).expect("validate_setting 已查过名册");
     let got = cfg.get(s.sect).and_then(|o| o.get(s.field));
     let ok = match &s.kind {
         VVKind::Str { blank_unset: true, .. } if norm.as_str() == Some("") => got.is_none(),
@@ -1184,11 +1256,9 @@ fn update_config(app: &AppHandle, state: &State<AppState>, args: Value) -> Resul
 /// **agent 面**（`mcpserver` 的 `host.saveExportFile` 直调）＝没人在显示器前面：⛔ 弹框（R170 反尺），
 /// 消毒 → 工程根 → `(n)` 让位 → 交回落点。**人面**（webview）的原生另存框在 [`save_export_ui`]。
 pub(crate) fn save_export(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
-    let default_name = args.get("defaultName").and_then(|v| v.as_str()).unwrap_or("export.bin");
-    let b64 = args.get("base64").and_then(|v| v.as_str()).unwrap_or("");
-    let bytes = B64.decode(b64).map_err(|e| errf("BAD_ARGS", format!("base64 解码失败: {e}")))?;
+    let (default_name, bytes) = export_args(&args)?;
     let root = project_root(state);
-    let safe = sanitize_rel(default_name, "export.bin");
+    let safe = sanitize_rel(&default_name, "export.bin");
     let final_name = unique_name(&root, &safe);
     let path = root.join(&final_name);
     fs::write(&path, bytes).map_err(|e| errf("HANDLER_ERROR", format!("写入失败: {e}")))?;
@@ -1206,11 +1276,9 @@ pub(crate) fn save_export(app: &AppHandle, state: &State<AppState>, args: Value)
 /// ⚠ agent 面（mcpserver 直调 `save_export`）⛔ 走这里：R170 那颗教训反过来也成立——
 /// 没人在显示器前面，弹的是模态、超时的是 agent（扩展壳按 `caller.interactive` 分的同一道线）。
 pub(crate) fn save_export_ui(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
-    let default_name = args.get("defaultName").and_then(|v| v.as_str()).unwrap_or("export.bin");
-    let b64 = args.get("base64").and_then(|v| v.as_str()).unwrap_or("");
-    let bytes = B64.decode(b64).map_err(|e| errf("BAD_ARGS", format!("base64 解码失败: {e}")))?;
+    let (default_name, bytes) = export_args(&args)?;
     let root = project_root(state);
-    let safe = sanitize_rel(default_name, "export.bin");
+    let safe = sanitize_rel(&default_name, "export.bin");
     let mut dlg = app.dialog().file().set_directory(&root).set_file_name(&safe);
     if let Some(win) = app.get_webview_window("main") { dlg = dlg.set_parent(&win); }
     if let Some((label, ext)) = dialog_filter(&safe) { dlg = dlg.add_filter(label, &[ext.as_str()]); }
@@ -1299,12 +1367,9 @@ fn export_display_name(root: &Path, target: &Path) -> String {
 
 pub(crate) fn copy_to_sandbox(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
     let root = project_root(state);
-    let files = args.get("files").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     let mut written = Vec::new();
-    for f in files {
-        let raw_name = f.get("name").and_then(|v| v.as_str()).unwrap_or("circuit");
-        let content = f.get("content").and_then(|v| v.as_str()).unwrap_or("");
-        let mut safe = sanitize_rel(raw_name, "circuit");
+    for (raw_name, content) in sandbox_files(&args)? {
+        let mut safe = sanitize_rel(&raw_name, "circuit");
         if !safe.to_lowercase().ends_with(".djs") {
             safe.push_str(".djs");
         }
@@ -1322,12 +1387,10 @@ pub(crate) fn copy_to_sandbox(app: &AppHandle, state: &State<AppState>, args: Va
 
 pub(crate) fn import_legacy(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
     let root = project_root(state);
-    let items = args.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let items = legacy_items(&args)?;
     let mut written = Vec::new();
     let mut key_to_written: std::collections::HashMap<String, String> = std::collections::HashMap::new();
-    for it in &items {
-        let raw_name = it.get("name").and_then(|v| v.as_str()).unwrap_or("legacy");
-        let content = it.get("content").and_then(|v| v.as_str()).unwrap_or("");
+    for (_it, raw_name, content, legacy_key) in &items {
         let base = sanitize_rel(raw_name, "legacy");
         let with_ext = if base.contains('.') { base } else { format!("{base}.v") };
         let final_name = unique_name(&root, &with_ext);
@@ -1338,7 +1401,6 @@ pub(crate) fn import_legacy(app: &AppHandle, state: &State<AppState>, args: Valu
         fs::write(&path, content).map_err(|e| errf("HANDLER_ERROR", format!("导入失败: {e}")))?;
         written.push(final_name.clone());
         // 迁移批内的「key → 实际落盘名」字典：旧档的 partBindings 指向的是 key，⛔ 悬空绑定（下面第二趟用）。
-        let legacy_key = it.get("key").and_then(|v| v.as_str()).unwrap_or("");
         if !legacy_key.is_empty() {
             key_to_written.insert(legacy_key.to_string(), final_name);
         }
@@ -1347,7 +1409,7 @@ pub(crate) fn import_legacy(app: &AppHandle, state: &State<AppState>, args: Valu
     // role/bindings 一律忽略）；部件身份留**裸键**（"我就是这个 celltype 的实现"＝全局身份），
     // 旧档的 partBindings 产**前缀键**（宿主段相对本层）——裸键会把单文档旧关系升成目录链全局规则。
     let mut dangling: Vec<String> = Vec::new();
-    for (i, it) in items.iter().enumerate() {
+    for (i, (it, _, _, _)) in items.iter().enumerate() {
         let mine = match written.get(i) { Some(n) if n.to_lowercase().ends_with(".djs") => n.clone(), _ => continue };
         let dir_rel = dir_rel_of(&mine);
         if it.get("role").and_then(|v| v.as_str()) == Some("part") {
@@ -1703,8 +1765,131 @@ fn check_required(method: &str, args: &Value) -> Result<(), String> {
     if missing.is_empty() { Ok(()) } else { Err(errf("BAD_ARGS", format!("{method} 缺必填实参：{missing:?}（在册必填＝ shared/apiRequired.json）"))) }
 }
 
-/// 桌面**用户面**（webview→RPC）的两道闸（R200／#126）：闸②端点 → 闸③必填实参，硬序与扩展壳同一条
-/// （`shared/apiOverlay.ts` 是端点语义的正本，桌面这份镜像吃同一张 `shared/apiOverlayFixtures.json`）。
+/// 交来的实参是什么形状（只给拒单文案用——⛔ 把原值写进话里，那与"账本⛔ 记原值"同一条规矩）。
+fn json_shape(v: &Value) -> &'static str {
+    match v {
+        Value::Null => "null",
+        Value::Bool(_) => "布尔",
+        Value::Number(_) => "数字",
+        Value::String(_) => "字符串",
+        Value::Array(_) => "数组",
+        Value::Object(_) => "对象",
+    }
+}
+
+/// **写面的实参形状 reader**（R200／#135 收尾那一档）：旧形状 `and_then(as_str).unwrap_or("")` 把
+/// 「没说」「说了 null」「说了数字」与「说了要一串空的」四颗折成同一颗——前三颗是调用方打歪的枪，
+/// 只有第四颗是用户的正当下落。量错的那一格最坏不是报错：`saveExportFile` 的 `base64` 给错类型 →
+/// `""` → `B64.decode("")` **成功** → 写出 0 字节档并把档名当成功交回；`copyToSandbox`／
+/// `importLegacyData` 的 `content` 同形＝落一张空画布还说 written。
+/// 桌面**用户面**⛔ 那道通用实参类型闸（扩展壳有：`toolRegistry.ts` 吃 schema 的 `type`），
+/// 所以这三颗 reader 就是这一族在桌面这条线上的落点——逐颗按"该拒还是该补"定，⛔ 一把全改抛。
+fn arg_str<'a>(args: &'a Value, key: &str, method: &str) -> Result<&'a str, String> {
+    match args.get(key) {
+        None => Err(errf("BAD_ARGS", format!("{method} 缺 {key}（真要一串空的就显式交 \"\"，⛔ 凭空缺着）"))),
+        Some(Value::String(s)) => Ok(s),
+        Some(v) => Err(errf("BAD_ARGS", format!("{method} 的 {key} 要字符串，交来{}", json_shape(v)))),
+    }
+}
+
+/// 同上，但**允许缺席**（缺席＝既有语义里那颗正当的默认名，如 `circuit`／`legacy`）；在场就必须是字符串。
+fn arg_str_or<'a>(args: &'a Value, key: &str, method: &str, def: &'a str) -> Result<&'a str, String> {
+    match args.get(key) {
+        None => Ok(def),
+        Some(Value::String(s)) => Ok(s),
+        Some(v) => Err(errf("BAD_ARGS", format!("{method} 的 {key} 要字符串，交来{}", json_shape(v)))),
+    }
+}
+
+/// 批量写面的载荷：缺键／类型不合＝当场拒（旧形 `unwrap_or_default()` 把「没交清单」折成
+/// 「交了零张」，实现体一趟没跑就回 `[]`＝报成功而什么都没做那一族，与 #105 同形）。
+/// 显式 `[]` 照旧收——"这批就是零张"是调用方说得出的真话。
+fn arg_arr<'a>(args: &'a Value, key: &str, method: &str) -> Result<Vec<&'a Value>, String> {
+    match args.get(key) {
+        None => Err(errf("BAD_ARGS", format!("{method} 缺 {key}（数组；这批一颗都没有就显式交 []，⛔ 凭空缺着）"))),
+        Some(Value::Array(list)) => Ok(list.iter().collect()),
+        Some(v) => Err(errf("BAD_ARGS", format!("{method} 的 {key} 要数组，交来{}", json_shape(v)))),
+    }
+}
+
+/// `host.saveExportFile` 的实参解析——**两面共用**（人面＝`save_export_ui` 的原生另存框・
+/// agent 面＝`mcpserver` 直调 `save_export`），形状规则⛔ 在两处各写一遍。
+pub(crate) fn export_args(args: &Value) -> Result<(String, Vec<u8>), String> {
+    let name = arg_str(args, "defaultName", "saveExportFile")?.to_string();
+    let bytes = B64.decode(arg_str(args, "base64", "saveExportFile")?)
+        .map_err(|e| errf("BAD_ARGS", format!("base64 解码失败: {e}")))?;
+    Ok((name, bytes))
+}
+
+/// `host.copyToSandbox` 的载荷：逐颗验完形状再交给写循环（`(落盘名, 画布正文)`）。
+pub(crate) fn sandbox_files(args: &Value) -> Result<Vec<(String, String)>, String> {
+    let mut out = Vec::new();
+    for f in arg_arr(args, "files", "copyToSandbox")? {
+        out.push((arg_str_or(f, "name", "copyToSandbox", "circuit")?.to_string(),
+                  arg_str(f, "content", "copyToSandbox")?.to_string()));
+    }
+    Ok(out)
+}
+
+/// `host.importLegacyData` 的载荷：`(名字, 正文, 旧档身份 key)`；`key` 缺席＝不带身份搬运（X18 前的旧档形）。
+/// 第二趟（角色／绑定）仍读原 `items`，所以这里同时交回原始值。
+pub(crate) fn legacy_items(args: &Value) -> Result<Vec<(Value, String, String, String)>, String> {
+    let mut out = Vec::new();
+    for it in arg_arr(args, "items", "importLegacyData")? {
+        let name = arg_str_or(it, "name", "importLegacyData", "legacy")?.to_string();
+        let content = arg_str(it, "content", "importLegacyData")?.to_string();
+        let key = arg_str_or(it, "key", "importLegacyData", "")?.to_string();
+        out.push((it.clone(), name, content, key));
+    }
+    Ok(out)
+}
+
+/// `shared/apiRequired.json` 的第三段 `argTypes`＝**RPC 线**（桌面用户面）顶层实参的形状表（R234／#169）。
+/// 为什么这条线要自带一张：扩展壳那条线由**执行器**顺手做了同一档（`toolRegistry.ts` 吃 schema 的 `type`），
+/// 而桌面这条线是手写实现体——旧形状各靠自己 `as_str().unwrap_or("")` 兜，"给了但类型不对"就被折成"没给"
+/// （#135 那张册里最坏的一格：`base64` 折成空串 → 解码成功 → 写出 0 字节档还说成功）。
+/// 判据主人＝`gates::arg_type_ok`（MCP 线／预演／这张册＝三条线同一颗尺，⛔ 第三份判据）。
+/// 射程与两壳执行器同口径：只问**在场**实参对得上声明的 `type`（含数组形 `["string","number","boolean"]`），
+/// 未声明的键与未知字段照旧容忍，⛔ 判范围／枚举／`items` 内层。
+static ARG_TYPES: OnceLock<HashMap<String, Vec<(String, Value)>>> = OnceLock::new();
+fn arg_types_table() -> &'static HashMap<String, Vec<(String, Value)>> {
+    ARG_TYPES.get_or_init(|| {
+        let v: Value = serde_json::from_str(API_REQUIRED_FIXTURE)
+            .expect("shared/apiRequired.json ⛔ 合法 json（桌面实参形状闸当场失明）");
+        let mut m: HashMap<String, Vec<(String, Value)>> = HashMap::new();
+        if let Some(obj) = v.get("argTypes").and_then(|a| a.as_object()) {
+            for (method, props) in obj {
+                let Some(pairs) = props.as_object() else { continue };
+                let mut list: Vec<(String, Value)> = pairs
+                    .iter()
+                    .map(|(k, ty)| (k.clone(), ty.clone()))
+                    .collect();
+                list.sort_by(|a, b| a.0.cmp(&b.0));   // 只按键名排（`Value` ⛔ 实现 Ord）
+                if !list.is_empty() { m.insert(method.clone(), list); }
+            }
+        }
+        m
+    })
+}
+
+/// 形状闸的落点：排在必填**之后**——缺键与错类型是同一条②′的两维，但"没说"那句已由 `check_required`
+/// 说得更准（点名缺哪几颗）；这里只管"说了而说错形状"，两句各说一件事。
+fn check_arg_types(method: &str, args: &Value) -> Result<(), String> {
+    let Some(list) = arg_types_table().get(method) else { return Ok(()) };
+    let mut bad: Vec<String> = list
+        .iter()
+        .filter(|(key, ty)| args.get(key.as_str()).map(|v| !crate::gates::arg_type_ok(v, ty)).unwrap_or(false))
+        .map(|(key, _)| key.clone())
+        .collect();
+    if bad.is_empty() {
+        return Ok(());
+    }
+    bad.sort();
+    Err(errf("BAD_ARGS", format!("{method} 实参类型不合：{}（schema 声明的类型对不上）", bad.join(", "))))
+}
+
+/// 桌面**用户面**（webview→RPC）的三道闸（R200／#126＋R234／#169）：端点 → 档案 → 必填实参 → **实参形状**，
+/// 硬序与扩展壳同一条（`shared/apiOverlay.ts` 是端点语义的正本，桌面这份镜像吃同一张 `shared/apiOverlayFixtures.json`）。
 /// ⚠ 射程：契约里查无此 `ref`＝那颗⛔ 在产品账上（桌面自己私有的一条线），端点闸**放过**、由闸③与
 ///   dispatch 判——⛔ 把"契约没登记"读成"这扇关着"，那会当场打死用户自己的应用（fail-closed 用错了地方）。
 ///   同样放过：`surfacesGlobal` 只关 rpc 以外端点的那些（`surface_open` 只看被问的那一台）。
@@ -1725,7 +1910,8 @@ fn gate_rpc(method: &str, args: &Value, contract: &Value, grants: &crate::gates:
             )));
         }
     }
-    check_required(method, args)
+    check_required(method, args)?;
+    check_arg_types(method, args)
 }
 
 // 写正文的桌面镜像：与扩展壳 `fs.writeTextFile`（toolsFs）同一套六道拒单。
@@ -2002,6 +2188,90 @@ mod envelope_tests {
             assert_eq!(json!(ignored), c["ignored"], "{} 的忽略名单", c["name"].as_str().unwrap_or(""));
         }
         assert!(pinned >= 20, "逐案共钉住 {} 颗键＝太少，这把尺⛔ 咬得动那张表", pinned);
+    }
+
+    /// R236／#171・两壳**同一张写面名册**的成对判据：`shared/hostWriteFixtures.json` 的 TS 半颗在
+    /// `tests/unit/writeRoster.test.ts`，这里喂桌面的 `write_kind`／`validate_setting`／`writable_count`。
+    /// 为什么这一族要单独一张夹具：折叠名册（15 颗）管的是"画布读得到哪些值"，写面名册管的是"用户能改哪些"——
+    /// 旧形状拿前者验后者，于是 `verilogViz.language`（只写不折、却早有真读者）被 NOT_FOUND 挡在门外，
+    /// 而更坏的一格是反过来：哪天有人往写面加一颗而忘了加进折叠，`foldVVSettings` 交回 `ignored` 空＝**什么值都放行**。
+    #[test]
+    fn write_roster_matches_shared_fixtures() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/hostWriteFixtures.json");
+        let raw = fs::read_to_string(&path).expect("读不到 shared/hostWriteFixtures.json（改路径要同步改这里）");
+        let fx: Value = serde_json::from_str(&raw).expect("hostWriteFixtures.json ⛔ 是合法 json");
+        let roster = fx["roster"].as_array().expect("roster 要是数组");
+        assert!(roster.len() >= 16, "写面名册只剩 {} 颗＝下面每颗循环都白跑，这把尺当场变聋", roster.len());
+        assert_eq!(writable_count(), roster.len(), "桌面写面名册与夹具的颗数差一颗＝那颗又隐身了（或多一颗没人管）");
+        for k in roster {
+            let key = k.as_str().expect("roster 每颗都得是字符串");
+            assert!(write_kind(key).is_some(), "{key} 在夹具名册里而桌面⛔ 管得到");
+        }
+        let mut pinned_ok = 0usize;
+        let mut pinned_err = 0usize;
+        for c in fx["cases"].as_array().expect("cases 要是数组") {
+            let name = c["name"].as_str().unwrap_or("").to_string();
+            let got = validate_setting(c["key"].as_str().unwrap(), &c["value"]);
+            if c["ok"].as_bool().unwrap() {
+                // `normText` 那一列才量得到"16.0 折成 16"：`norm` 两边都是同一颗 f64，比数⛔ 见分岔
+                let norm = got.unwrap_or_else(|e| panic!("{name}：该收而拒了 {e}"));
+                assert_eq!(serde_json::to_string(&norm).unwrap(), c["normText"].as_str().unwrap(), "{name}");
+                pinned_ok += 1;
+            } else {
+                let msg = got.unwrap_err();
+                let why = c["why"].as_str().unwrap();
+                if why == "unknown" {
+                    assert!(msg.contains("没这颗键"), "{name} → {msg}");
+                } else {
+                    assert!(msg.contains(&format!("（{why}）")), "{name} 的小码没带上：{msg}");
+                }
+                pinned_err += 1;
+            }
+        }
+        assert!(pinned_ok >= 6, "收下那一维只钉了 {pinned_ok} 案＝半聋");
+        assert!(pinned_err >= 6, "拒掉那一维只钉了 {pinned_err} 案＝半聋");
+    }
+
+    /// R236／#171・那颗"只写不折"的键**写在哪**必须由读者定：`raw_language` 一函数三处问（读它／找跨度／写回自检）。
+    /// 四种下落逐颗量：容器内在场（改容器那颗・别处那颗⛔ 动）・只有点分平名・两处都不在场（插平名）・
+    /// 顶层裸 `language`（那颗⛔ 我们的——⛔ 动它，也⛔ 把它当成"这颗设置已在场"）。
+    #[test]
+    fn the_language_key_lands_where_its_reader_looks() {
+        let parsed = |s: &str| serde_json::from_str::<Value>(&strip_jsonc(s)).unwrap();
+        // ① 两处都在场：读者先问容器 ⇒ 写也要改容器那颗（写成平名＝被容器那颗影着，"改了而⛔ 生效"）
+        let both = r#"{ "verilogViz": { "language": "en" }, "verilogViz.language": "auto" }"#;
+        let next = splice_setting_text(both, "language", &json!("zh-CN")).unwrap();
+        verify_spliced(&next, "language", &json!("zh-CN")).unwrap();
+        assert_eq!(raw_language(&parsed(&next)), Some("zh-CN"));
+        assert!(next.contains("\"auto\""), "别处那颗平名被顺手改了＝一次写入动了两处（⛔）");
+        // ② 只有点分平名（真 VS Code 写的那种）：就地改它
+        let flat = r#"{ "verilogViz.language": "en", "editor.fontSize": 14 }"#;
+        let next = splice_setting_text(flat, "language", &json!("auto")).unwrap();
+        verify_spliced(&next, "language", &json!("auto")).unwrap();
+        assert!(next.contains("\"editor.fontSize\": 14"), "保形：邻座那颗⛔ 我们的设置也⛔ 动");
+        // ③ 都不在场：插顶层平名（读者认这一形），⛔ 插成裸 `language`
+        let bare = r#"{ "language": "en" }"#;
+        let next = splice_setting_text(bare, "language", &json!("zh-CN")).unwrap();
+        verify_spliced(&next, "language", &json!("zh-CN")).unwrap();
+        assert!(next.contains("\"verilogViz.language\": \"zh-CN\""), "插进去的那颗读者读不到：{next}");
+        assert!(raw_language(&json!({ "language": "en" })).is_none(), "顶层裸那颗⛔ 归我们——认了它就是抢别人的键");
+        // ④ 折叠名册那颗照旧走「域→叶」：回归臂（本批改了找跨度的函数，⛔ 只验新那支）
+        let nested = r#"{ "verilogViz": { "sandbox": { "gridSize": 16 } } }"#;
+        let next = splice_setting_text(nested, "sandbox.gridSize", &json!(32)).unwrap();
+        verify_spliced(&next, "sandbox.gridSize", &json!(32)).unwrap();
+        assert!(next.contains("\"gridSize\": 32"), "真嵌套那颗没改到：{next}");
+    }
+
+    /// R236／#171・那句拒单的颗数**由名册算**：旧那句在两壳＋契约＋英文表各手打一遍名册的颗数，
+    /// 名册加一颗＝四处一起谎（而谎的那一处正好是用户唯一会读的那一处）。
+    #[test]
+    fn the_write_roster_count_in_that_sentence_is_computed() {
+        let prod = include_str!("protocol.rs").split("\n#[cfg(test)]").next().unwrap_or("");
+        let typed = concat!("15 ", "颗名册");
+        assert!(!prod.contains(typed), "生产域又手打那颗数＝名册一变那句就谎");
+        assert!(prod.contains(concat!("名册（现 {} 颗）外的名字⛔ 写")), "那句⛔ 接名册：{prod}");
+        let msg = validate_setting("langauge", &json!("en")).expect_err("拼错的那颗该被拒");
+        assert!(msg.contains(&format!("名册（现 {} 颗）", writable_count())), "句里的数≠名册：{msg}");
     }
 
     /// R199／#116・`getConfig` 真读盘那一格：工程里那份 `.vscode/settings.json` 写的东西要生效，
@@ -2819,5 +3089,103 @@ mod write_tests {
         let big = "x".repeat((TEXT_WRITE_CAP + 1) as usize);
         assert!(write_text_at(&root, "big.v", &big, false, "writeTextFile").expect_err("超帽要拒").starts_with("[API_TOO_LARGE]"));
         fs::remove_dir_all(&root).ok();
+    }
+
+    /// R200／#135 收尾：桌面**用户面**写面的实参形状 reader——「没说」「说了 null」「说了数字」与
+    /// 「说了要一串空的」四颗⛔ 再折成同一颗。旧形最坏的一格＝`base64` 给错类型 → `""` →
+    /// `B64.decode("")` **成功** → 写出 0 字节档并把档名当成功交回（`copyToSandbox` 的 `content` 同形＝落一张空画布）。
+    #[test]
+    fn write_surface_arg_readers_reject_malformed_shapes_but_honor_explicit_empty() {
+        // ① saveExportFile：人面与 agent 面共用同一颗 reader
+        let e = export_args(&json!({ "defaultName": "a.svg" })).unwrap_err();
+        assert!(e.starts_with("[API_BAD_ARGS]") && e.contains("缺 base64"), "{e}");
+        let e = export_args(&json!({ "defaultName": "a.svg", "base64": 123 })).unwrap_err();
+        assert!(e.contains("base64 要字符串，交来数字"), "要说得出形状，原值⛔ 进话：{e}");
+        assert!(export_args(&json!({ "base64": "aGk=" })).unwrap_err().contains("缺 defaultName"));
+        let (name, bytes) = export_args(&json!({ "defaultName": "a.svg", "base64": "aGk=" })).expect("合法一枪照旧过");
+        assert_eq!((name.as_str(), bytes.as_slice()), ("a.svg", &[b'h', b'i'][..]));
+        // 正件：这颗 reader⛔ 是把合法下落也杀了——显式空串＝用户就是要一颗空的，收。
+        let (_, empty) = export_args(&json!({ "defaultName": "x.bin", "base64": "" })).expect("显式空正文是正当下落");
+        assert!(empty.is_empty(), "显式空＝零字节，但那是调用方说出来的，⛔ 是我折出来的：{empty:?}");
+
+        // ② copyToSandbox：载荷缺键／类型不合＝拒；显式 []＝照旧收（"这批零张"是真话）
+        let e = sandbox_files(&json!({})).unwrap_err();
+        assert!(e.contains("缺 files") && e.contains("[]"), "报成功而⛔ 什么也没写那一族要堵住：{e}");
+        assert!(sandbox_files(&json!({ "files": "abc" })).unwrap_err().contains("files 要数组，交来字符串"));
+        assert!(sandbox_files(&json!({ "files": [] })).expect("显式空数组").is_empty());
+        let e = sandbox_files(&json!({ "files": [{ "name": "top" }] })).unwrap_err();
+        assert!(e.contains("缺 content"), "没正文＝一张也没落，⛔ 写空画布冒充成功：{e}");
+        assert!(sandbox_files(&json!({ "files": [{ "name": "top", "content": 1 }] })).unwrap_err().contains("content 要字符串，交来数字"));
+        assert_eq!(
+            sandbox_files(&json!({ "files": [{ "content": "" }] })).unwrap(),
+            vec![("circuit".to_string(), String::new())],
+            "name 缺席＝既有默认名（正当语义）；content 显式空＝合法"
+        );
+
+        // ③ importLegacyData：同一把尺；key 缺席＝不带身份搬运（X18 之前的旧档形，照旧收）
+        assert!(legacy_items(&json!({ "items": [{ "name": "a" }] })).unwrap_err().contains("缺 content"));
+        let got = legacy_items(&json!({ "items": [{ "name": "a", "content": "module x;" }] })).unwrap();
+        assert_eq!(got.len(), 1, "一颗搬运载荷读丢＝迁移批少落一份档而回包照旧说 written");
+        assert_eq!((got[0].1.as_str(), got[0].2.as_str(), got[0].3.as_str()), ("a", "module x;", ""));
+        assert!(legacy_items(&json!({ "items": [{ "name": "a", "content": "x", "key": 7 }] })).unwrap_err().contains("key 要字符串，交来数字"));
+    }
+
+    /// 接线：三颗 reader 必须真长在写路径上（人面＋agent 面各吃一颗 `export_args`），且那颗旧形折叠
+    /// 从此⛔ 出现在可执行码里。两域都要收口：**needle 用 `concat!` 拼**（本档⛔ 出现整串＝测试自己喂自己，
+    /// 名册 902 那一族的另一副脸），并且**先抹注释**（我的注释写着旧形逐字，见 877）。
+    #[test]
+    fn the_write_surfaces_read_their_args_through_the_shared_readers() {
+        let src = include_str!("protocol.rs");
+        // 扫描域⛔ 含测试模块：本档那几行 needle 字面串一旦进射程＝测试自己喂自己（恒真／恒红两种脸都见过）。
+        // 切在**行首**那颗 `#[cfg(test)]` 上——第 126 行的注释里也写着这几个字（按裸子串切＝域只剩 126 行＝尺瞎）。
+        let production = src.split("\n#[cfg(test)]").next().unwrap_or("").to_string();
+        assert!(production.len() > 2000, "扫描域读空＝这把尺⛔ 问任何东西（分隔形状变了先改这里）");
+        let code: String = production.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+        assert_eq!(
+            code.matches(concat!("export_args(&args)", "?")).count(),
+            2,
+            "两面各吃一颗：少一面＝形状规则又分家（人面 save_export_ui／agent 面 save_export）"
+        );
+        for needle in [concat!("sandbox_files(&args)", "?"), concat!("legacy_items(&args)", "?")] {
+            assert!(code.contains(needle), "reader 没接进写面：{needle}");
+        }
+        assert!(
+            !code.contains(r#"args.get("base64").and_then(|v| v.as_str()).unwrap_or("")"#),
+            "旧形那颗 base64 折叠又回来了＝写出 0 字节档还说成功那一格"
+        );
+    }
+
+    /// R234／#169：桌面**用户面**从此也问实参形状。扩展壳那条线由执行器顺手做了同一档（`toolRegistry.ts`
+    /// 吃 schema 的 `type`），桌面这条线是手写实现体——旧形状各靠 `as_str().unwrap_or("")` 兜，
+    /// "给了但类型不对"就被折成"没给"。册的**合法性**由 vitest 那侧对 `RPC_SCHEMAS` 运行时真身钉
+    /// （`tests/unit/tauriMirror.test.ts` 的 R234 格），这颗只管桌面读得对＋接得上。
+    #[test]
+    fn rpc_line_checks_argument_shapes_off_the_shared_roster() {
+        let table = arg_types_table();
+        let keys: usize = table.values().map(|v| v.len()).sum();
+        assert!(table.len() >= 15, "形状表读到 {} 颗方法＝册⛔ 真在被吃（现读颗数变了要重数）", table.len());
+        assert!(keys >= 25, "形状表读到 {} 颗键＝读空了一半", keys);
+        // 名字打错＝一颗死条目（闸永远管不到真方法）⇒ 每条方法名必须在 `methods` 名册里
+        let v: Value = serde_json::from_str(API_REQUIRED_FIXTURE).expect("apiRequired.json 合法 json");
+        let methods: Vec<&str> = v["methods"].as_array().expect("methods 名册是数组").iter().filter_map(|m| m.as_str()).collect();
+        assert!(methods.len() >= 20, "methods 名册读到 {} 颗＝这颗守卫⛔ 再是空的", methods.len());
+        for name in table.keys() {
+            assert!(methods.contains(&name.as_str()), "argTypes 里那颗 {name} ⛔ 在 methods 名册＝死条目，闸管不到它");
+        }
+        // 在场且错形状＝当场拒，句子与两壳执行器同一句
+        let e = check_arg_types("saveExportFile", &json!({ "base64": 123, "defaultName": "a.svg" })).unwrap_err();
+        assert!(e.starts_with("[API_BAD_ARGS]") && e.contains("saveExportFile 实参类型不合：base64（schema 声明的类型对不上）"), "{e}");
+        // null⛔ 是字符串：旧形把它折成空正文＝抹档／写空档那一族（#134／#135）
+        assert!(check_arg_types("writeTextFile", &json!({ "path": "a.v", "content": null })).unwrap_err().contains("content"), "null 被放行＝空正文覆盖用户那份回来了");
+        // 数组形 union／"没说"归必填闸／未声明的键照旧容忍（与执行器同口径）
+        assert!(check_arg_types("updateConfig", &json!({ "key": "sandbox.gridSize", "value": true })).is_ok(), "声明收 boolean，⛔ 误杀");
+        assert!(check_arg_types("updateConfig", &json!({ "key": "a", "value": null })).unwrap_err().contains("value"));
+        assert!(check_arg_types("saveExportFile", &json!({ "defaultName": "a" })).is_ok(), "没说的那颗归 `check_required` 说，这里⛔ 重复拒");
+        assert!(check_arg_types("openDoc", &json!({ "path": "a.djs", "whatever": 7 })).is_ok(), "未知字段容忍＝协议正当语义");
+        // 接线：闸必须长在 gate_rpc 上（判据写了⛔ 有人调＝名册 814／793 那一族）。扫描域⛔ 含测试模块。
+        let production = include_str!("protocol.rs").split("\n#[cfg(test)]").next().unwrap_or("").to_string();
+        let code: String = production.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+        assert!(code.contains("check_arg_types(method, args)"), "形状闸没接进 gate_rpc＝写了个⛔ 有人调的判据");
+        assert!(production.len() > 2000, "扫描域读空＝切法漂了");
     }
 }

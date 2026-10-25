@@ -1,0 +1,84 @@
+// ============================================================================
+// HITL 审批卡「这次动的是什么」＝事实主人（R224／#143 下半＋#162）。
+// 故事：那句 detail 此前在两壳各写一遍、各漏东西——
+//  · 桌面住 `mcpserver.rs` 的 `format!`：切英文不翻译（#143 剩下的那半颗），且
+//    `fs.writeTextFile` 那句**不带 overwrite 那颗事实**＝人在不知道这次会盖掉现有档的情况下点头；
+//  · 扩展壳住 `toolsFs.ts` 的模板字面量：带着告警，但 `fs.delete`／`host.importLegacyData`
+//    这两颗 `requiresApproval:true` 的工具一句目标事实都没有＝一张看不见目标的允许票（#162）；
+//  · 桌面另有两颗 detail 闭包挂在 `requiresApproval:false` 的工具上（copyToSandbox／setDocBindings）
+//    ＝走不到的死文案，读起来像活的安全说明。
+// 分工：**本档只折事实**，句子交回各壳的 `t()`（桌面浮卡＝approvalClient，扩展壳＝审批弹窗）。
+// 两壳同一份事实由成对夹具 `shared/approvalFactsFixtures.json` 钉住（vitest
+// `tests/unit/approvalFactsPair.test.ts` 吃 `expect.facts`，cargo
+// `approval.rs::facts_for_matches_shared_fixtures` 吃同一颗）；Rust 镜像＝`src-tauri/src/approval.rs::facts_for`。
+// 名册判据（那颗尺的第 [4] 格）：契约里每颗 `requiresApproval:true` 的工具，凡本壳在册就必须在
+// `APPROVAL_FACT_TOOLS` 里有事实形——⛔ 再出现"看不见目标的允许票"，也⛔ 给不用点头的工具写文案。
+// ============================================================================
+
+import { utf8Bytes } from './utf8Len';   // 那颗 `bytes` 的单位主人（#170：⛔ 在本档另数一遍）
+
+/** 卡上最多列几颗旧档名（其余只报数，⛔ 把 200 颗名糊成一面墙）。 */
+export const APPROVAL_NAME_CAP = 8;
+
+/** 本档备了事实形的工具 id（名册判据吃它；与契约 `requiresApproval:true` 那颗轴对账）。 */
+export const APPROVAL_FACT_TOOLS: readonly string[] = ['fs.writeTextFile', 'fs.delete', 'host.importLegacyData'];
+
+export type ApprovalFacts =
+  | { kind: 'none' }
+  | { kind: 'writeTextFile'; target: string; bytes: number; overwrite: boolean }
+  | { kind: 'delete'; target: string }
+  | { kind: 'importLegacy'; count: number; bytes: number; names: string[] };
+
+function str(v: unknown): string {
+  return typeof v === 'string' ? v : '';
+}
+
+/** 实参 → 事实（纯函数，⛔ 拼句子、⛔ 解析路径：目标按调用方给的原样报，落点归实现体）。 */
+export function approvalFacts(tool: string, args: Record<string, unknown> | undefined): ApprovalFacts {
+  const a = args ?? {};
+  switch (tool) {
+    case 'fs.writeTextFile':
+      return { kind: 'writeTextFile', target: str(a.uri), bytes: utf8Bytes(str(a.content)), overwrite: a.overwrite === true };
+    case 'fs.delete':
+      return { kind: 'delete', target: str(a.uri) };
+    case 'host.importLegacyData': {
+      const items = Array.isArray(a.items) ? a.items : [];
+      let bytes = 0;
+      const names: string[] = [];
+      for (const it of items) {
+        bytes += utf8Bytes(str(it && (it as Record<string, unknown>).content));
+        if (names.length < APPROVAL_NAME_CAP) names.push(str(it && (it as Record<string, unknown>).name));
+      }
+      return { kind: 'importLegacy', count: items.length, bytes, names };
+    }
+    default:
+      return { kind: 'none' };
+  }
+}
+
+/** 两颗壳的翻译口（签名＝`src/i18n` 与 `extension/src/i18n` 的 `t`）。 */
+export type Translate = (msg: string, vars?: Record<string, string | number>) => string;
+
+/**
+ * 事实 → 人话。⚠ 那颗参数**故意叫 `t`**：i18n 完备性闸按 `\bt\('…'` 从 `shared/` 收字面量键
+ * （`tests/unit/i18n.test.ts` 的扫描目录＝src+shared／extension+shared），换个名字这些键就绕过了
+ * 两颗字典＝英文宿主读中文，正是 #143 的病。
+ */
+export function renderApprovalFacts(f: ApprovalFacts, t: Translate): string {
+  switch (f.kind) {
+    case 'writeTextFile':
+      return f.overwrite
+        ? t('写入 {target}（{bytes} 字节）；这次带了 overwrite＝目标已在盘上会被盖掉', { target: f.target, bytes: f.bytes })
+        : t('写入 {target}（{bytes} 字节）；这次没带 overwrite＝目标已在盘上会被当场拒（不盖档）', { target: f.target, bytes: f.bytes });
+    case 'delete':
+      return t('删除 {target}（进回收站；指向它的绑定与电路名随清）', { target: f.target });
+    case 'importLegacy': {
+      const rest = f.count - f.names.length;
+      const listed = f.names.map((n) => n || t('（没给名字的旧档）')).join('、') + (rest > 0 ? '…' : '');
+      return t('搬入 {count} 颗旧档（共 {bytes} 字节）：{names}', { count: f.count, bytes: f.bytes, names: listed })
+        + (rest > 0 ? ' ' + t('…另有 {rest} 颗未列名', { rest }) : '');
+    }
+    default:
+      return t('（这颗工具没交代细节）');
+  }
+}

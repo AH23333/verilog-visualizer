@@ -1,0 +1,165 @@
+{
+  "_说明": "R224／#143 下半＋#162：两壳 HITL 审批「这次动的是什么」的**成对夹具**。事实两壳同值（⛔ 像 argsShape 那样各留串形——这里交的是结构化 JSON，颗数与字节数必须一颗不差）；句子由两颗壳各自 t()，不在本夹具的账里。",
+  "_用法": "vitest `tests/unit/approvalFactsPair.test.ts` 与 cargo `approval.rs::facts_for_matches_shared_fixtures` 各吃同一颗 `expect.facts`。字节数由 `.tmpbuild/r224-fixture.py` 按 UTF-8 现算（第三副独立算法），⛔ 手点。",
+  "_名册判据": "契约 `requiresApproval:true` 的每颗工具，凡本壳在册就必须有事实形（见 `shared/approvalFacts.ts::APPROVAL_FACT_TOOLS`）；反过来不点头的工具⛔ 有事实形＝vitest 与 cargo 各钉一头（格号住 `tests/unit/approvalFactsPair.test.ts`，本档⛔ 复述免得漂）。",
+  "cases": [
+    {
+      "case": "写正文·ASCII 路径与正文（没带 overwrite＝目标已在盘上会被拒）",
+      "tool": "fs.writeTextFile",
+      "args": {
+        "uri": "examples/alu_top.v",
+        "content": "module alu_top(input [3:0] a, b, output [4:0] y);\n  assign y = a + b;\nendmodule\n"
+      },
+      "expect": {
+        "facts": {
+          "kind": "writeTextFile",
+          "target": "examples/alu_top.v",
+          "bytes": 80,
+          "overwrite": false
+        }
+      }
+    },
+    {
+      "case": "写正文·中文路径与中文正文（UTF-8 三字节一颗，⛔ 用 .length 报小）＋带了 overwrite",
+      "tool": "fs.writeTextFile",
+      "args": {
+        "uri": "电源/主控.v",
+        "content": "module 主控; // 电源域注释\nendmodule\n",
+        "overwrite": true
+      },
+      "expect": {
+        "facts": {
+          "kind": "writeTextFile",
+          "target": "电源/主控.v",
+          "bytes": 44,
+          "overwrite": true
+        }
+      }
+    },
+    {
+      "case": "删除·目标就是那一路径（随清绑定归实现体，本档⛔ 猜落点）",
+      "tool": "fs.delete",
+      "args": {
+        "uri": "test_files/old_counter.djs"
+      },
+      "expect": {
+        "facts": {
+          "kind": "delete",
+          "target": "test_files/old_counter.djs"
+        }
+      }
+    },
+    {
+      "case": "搬旧档·三颗（其中一颗没给名字＝事实原样交空串，句子归渲染器）",
+      "tool": "host.importLegacyData",
+      "args": {
+        "items": [
+          {
+            "name": "top.djs",
+            "content": "{\"nodes\":[]}"
+          },
+          {
+            "name": "",
+            "content": "module x; endmodule\n"
+          },
+          {
+            "name": "旧部件",
+            "content": "{}"
+          }
+        ]
+      },
+      "expect": {
+        "facts": {
+          "kind": "importLegacy",
+          "count": 3,
+          "bytes": 34,
+          "names": [
+            "top.djs",
+            "",
+            "旧部件"
+          ]
+        }
+      }
+    },
+    {
+      "case": "搬旧档·十颗（列名帽＝8，其余只报数，⛔ 把十颗名糊成一面墙）",
+      "tool": "host.importLegacyData",
+      "args": {
+        "items": [
+          {
+            "name": "p1.djs",
+            "content": "x"
+          },
+          {
+            "name": "p2.djs",
+            "content": "xx"
+          },
+          {
+            "name": "p3.djs",
+            "content": ""
+          },
+          {
+            "name": "p4.djs",
+            "content": "x"
+          },
+          {
+            "name": "p5.djs",
+            "content": "xx"
+          },
+          {
+            "name": "p6.djs",
+            "content": ""
+          },
+          {
+            "name": "p7.djs",
+            "content": "x"
+          },
+          {
+            "name": "p8.djs",
+            "content": "xx"
+          },
+          {
+            "name": "p9.djs",
+            "content": ""
+          },
+          {
+            "name": "p10.djs",
+            "content": "x"
+          }
+        ]
+      },
+      "expect": {
+        "facts": {
+          "kind": "importLegacy",
+          "count": 10,
+          "bytes": 10,
+          "names": [
+            "p1.djs",
+            "p2.djs",
+            "p3.djs",
+            "p4.djs",
+            "p5.djs",
+            "p6.djs",
+            "p7.djs",
+            "p8.djs"
+          ]
+        }
+      }
+    },
+    {
+      "case": "不点头的工具（requiresApproval:false）＝无事实形，⛔ 给它写文案",
+      "tool": "host.copyToSandbox",
+      "args": {
+        "files": [
+          "a.djs",
+          "b.djs"
+        ]
+      },
+      "expect": {
+        "facts": {
+          "kind": "none"
+        }
+      }
+    }
+  ]
+}

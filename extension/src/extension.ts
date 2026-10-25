@@ -5,7 +5,7 @@
  *   · **编译画布 Panel**（`verilogVisualizer`）——空态引导，收 compilePanel 推来的编译单；
  *   · **`.djs` custom editor**（`verilogViz.doc`，./customEditors.ts）——交互电路文档；
  *   · **侧边栏三板块**（./trees.ts）+ 命令/菜单/设置全部 `contributes`（package.json）；
- *   · webview 不再装旧 React 应用：RPC 面收到 9 颗（./dispatch.ts，颗数由 vscodeShell 的对账锁钉住），
+ *   · webview 不再装旧 React 应用：RPC 面收到的一整批（./dispatch.ts，颗数由 vscodeShell 的对账锁钉住＝⛔ 在这里写死），
  *     文件管理归原生 Explorer。
  */
 import * as vscode from 'vscode';
@@ -26,8 +26,8 @@ import {
   migrateAfterExternalRename, migrateAfterExternalDelete, makeHierBindingResolver
 } from './sandboxFiles';
 import { openBindingPicker } from './bindingPanel';
-import { loadApiContract, loadProjectApiOverride } from './apiSurface';
-import { loadProjectGrants } from './apiGrants';
+import { loadApiContract, refreshApiContract } from './apiSurface';
+import { freshGrants } from './apiGrants';
 import { initProject } from './vvProject';
 import { flushAudit } from './apiAudit';
 import { uniqueName } from './naming';
@@ -55,7 +55,7 @@ export function activate(context: vscode.ExtensionContext) {
   markActivationStart();       // R160 批次四（P1 半活假象终结者）：航行记录仪归零重启
   registerFilesystemTools();   // 统一调用层批次一：文件系统十工具上账（幂等）
   registerDomainTools();       // 批次二：bindings/circuits/res/compile/sys 四族十四工具（§15 范式）
-  registerRpcTools();          // 阶段三第一刀：RPC 那 9 颗也上同一张执行器（闸与账⛔ 有两套）
+  registerRpcTools();          // 阶段三第一刀：RPC 面那批也上同一张执行器（闸与账⛔ 有两套；在册名单由 vscodeShell 三向对账锁钉）
   markActivated('tools');
   const storeFactory = () => new ProjectStore(vscodeFsLike(projectRoot(context)), '@root');
   const moduleTree = new ModuleTree();
@@ -444,7 +444,10 @@ export function activate(context: vscode.ExtensionContext) {
     }),
   );
   // 协议⑤：工程层 .vv/api.json 契约覆盖（只收窄/只关开关；固有属性越权＝整份拒）。
-  void loadProjectApiOverride(context).then((rejects) => {
+  // ⚠ 这一拍现在只为两件事：**开机把"被拒的原因"说给用户听**＋**给下面那颗桥决定开不开门排队**（R241／#174）。
+  //   判定用的生效账＝每一发决策头上 `refreshApiContract` 现读（`executeTool` 与文档通道那颗写面），
+  //   ⛔ 再在这里写"改档要重载窗口"那一类话（卷首禁项）。
+  void refreshApiContract(context).then((rejects) => {
     if (rejects.length) {
       void vscode.window.showWarningMessage(t('API 工程覆盖被拒绝：') + rejects.join('；') + t('（已沿用默认账）'));
     }
@@ -456,10 +459,13 @@ export function activate(context: vscode.ExtensionContext) {
       .catch(() => markActivated('bridge:error'));
   });
 
-  // 协议⑨闸③：工程授权档案 .vv/api.grants.json（可选提交；缺席＝闸不生效——activate 一次性加载，热更新需重启窗口）
-  void loadProjectGrants(context).then((notes) => {
-    if (notes.length) {
-      void vscode.window.showWarningMessage(t('API 授权档案告警：') + notes.join('；') + t('（该条不生效，详见 .vv/api.grants.json）'));
+  // 协议⑨闸③：工程授权档案 .vv/api.grants.json（可选提交；缺席＝闸不生效）。
+  // ⚠ 这一拍**只为开机就把坏档说给用户听**（弹窗会消失，所以同一句还留在 `sys.selfCheck` 的 notes 里）；
+  //   判定吃的那份折结果＝每一枪在 `executeTool` 头上现读（R240／#116 余下半）——改完档案下一枪即生效，
+  //   ⛔ 再在这里写"要重载窗口"那一类话（本仓卷首禁项：请用户重启＝缺陷）。
+  void freshGrants(context).then((g) => {
+    if (g.notes.length) {
+      void vscode.window.showWarningMessage(t('API 授权档案告警：') + g.notes.join('；') + t('（该条不生效，详见 .vv/api.grants.json）'));
     }
   }).catch(() => { /* 读档案失败＝无闸；闸 1/2 照办 */ });
 

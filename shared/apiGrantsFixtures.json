@@ -1,6 +1,6 @@
 {
   "_说明": "授权闸③ `.vv/api.grants.json` 的**成对判据**：TS 侧 `tests/unit/apiGrants.test.ts` 与 Rust 侧 `src-tauri/src/gates.rs::grants_match_shared_fixtures` 吃这同一张表。语义主人＝`shared/apiGrants.ts`（#116 最后一半＋#130）。",
-  "_字段": "grantsText＝那份档的原文（null＝缺席）；toolIds＝这颗案子里当作『生效契约全册』的那组工具 id（真实规模：直接从 vv-api.defaults.json 里取的真名，⛔ 自编 foo.bar）；useRealContract＝true 时两壳各自去读自己那份生效契约（钉『两壳在册集相等』）；expect.present/active＝闸在不在跑；expect.bound＝subject→白名单（两边都按那份档的**文本序**收，所以逐颗直接比；subject 那一层的键序⛔ 比——serde 的 Map 按键名字典序、JS 按插入序，比了就是一个假红）；expect.noteCount＝告警颗数；expect.noteHas＝每串告警里必须出现的字面片段（⛔ 整串比：整串比会把『措辞改动』判成语义改动，两侧语言本来也不可能逐字相同）；expect.verdicts＝闸判定真值表（subject/tool/allowed）。",
+  "_字段": "grantsText＝那份档的原文（null＝缺席）；toolIds＝这颗案子里当作『生效契约全册』的那组工具 id（真实规模：直接从 vv-api.defaults.json 里取的真名，⛔ 自编 foo.bar）；useRealContract＝true 时两壳各自去读自己那份生效契约（钉『两壳在册集相等』）；expect.present/active＝闸在不在跑；expect.bound＝subject→白名单（两边都按那份档的**文本序**收，所以逐颗直接比；subject 那一层的键序⛔ 比——serde 的 Map 按键名字典序、JS 按插入序，比了就是一个假红）；expect.noteCount＝告警颗数；expect.noteHas＝每串告警里必须出现的字面片段（⛔ 整串比：整串比会把『措辞改动』判成语义改动；唯一例外是那颗共用尾巴 `GRANTS_FAIL_OPEN_TAIL`，R240 起它两壳**逐字同串**、由 `gates.rs::grants_fail_open_sentence_is_the_ts_owner_verbatim` 量 byte 相等，所以这里认它一句片段两边都点得到）；expect.verdicts＝闸判定真值表（subject/tool/allowed）。",
   "_反面哨兵是谁": "案 4／5 是 #130 那两颗反面哨兵：照旧文档与旧 schema 写的 `mcp:agent`（今天⛔ 任何生产者）与照真相写的 `agent`（真生效那颗）。旧代码对后者的告警句『永远不会被任何调用方取到』正是假话，对前者则一声不响——两种下落都⛔ 是用户以为的那个。案数⛔ 写在这份说明里（名册 418：自指的数一定漂），下限由 `tests/unit/apiGrants.test.ts` 现读数）。",
   "cases": [
     {
@@ -13,7 +13,7 @@
       "name": "只给 subjects 不给 profiles＝形状不对（当作未设置，⛔ 砖死调用方）",
       "grantsText": "{\"subjects\":{\"ui\":\"reviewer\"}}",
       "toolIds": ["host.getConfig"],
-      "expect": { "present": true, "active": false, "bound": {}, "noteCount": 1, "noteHas": ["形状不对"] }
+      "expect": { "present": true, "active": false, "bound": {}, "noteCount": 1, "noteHas": ["形状不对", "当作未设置", "闸①②④照旧", "改好即生效"] }
     },
     {
       "name": "正件：ui 绑 builder＝在册那颗放行、档案外那颗拒",
@@ -103,7 +103,7 @@
       "name": "解析失败＝当作未设置（收窄器自身坏了⛔ 砖死全 UI；闸①②照办）",
       "grantsText": "{ not-json",
       "toolIds": ["host.getConfig"],
-      "expect": { "present": true, "active": false, "bound": {}, "noteCount": 1, "noteHas": ["解析失败"], "verdicts": [{ "subject": "ui", "tool": "host.getConfig", "allowed": true }] }
+      "expect": { "present": true, "active": false, "bound": {}, "noteCount": 1, "noteHas": ["解析失败", "当作未设置", "闸①②④照旧", "改好即生效"], "verdicts": [{ "subject": "ui", "tool": "host.getConfig", "allowed": true }] }
     },
     {
       "name": "真实规模：三颗 subject 各绑一档、白名单里既有在册名也有野名（一次跑齐 fail-closed／点名／放行三种下落）",

@@ -736,6 +736,8 @@ export const EN: Record<string, string> = {
   '没认的键：0 颗': 'Not accepted: 0',
   '写入中…': 'writing…',
   '被拒：{msg}': 'refused: {msg}',
+  '已写入：这一屏的措辞⛔ 变（自动重载会丢没保存的画布）——下一屏起按新档说话': 'Written. This screen keeps its current wording (auto-reloading would discard an unsaved canvas) — the new language applies from the next screen.',
+  '写了「{v}」而⛔ 认这一档：这一屏照旧说话': '“{v}” was written but this build does not know that language: this screen keeps speaking as before.',
   '助手后端': 'Assistant backend',
   '现在答你的是': 'Answering now',
   '现在就能用': 'ready on this machine',
@@ -762,10 +764,18 @@ export const EN: Record<string, string> = {
   // R200／#140：文档通道被工程关掉那张脸（策略拒⛔ 同"写失败"——画布上那份还在，⛔ 被盖回磁盘真值）
   '这份工程关掉了文档通道（`.vv/api.json` 里的 `surfacesGlobal.doc`）——这一版没能写进文件，你画的还在画布上。': 'This project closed the document channel (`surfacesGlobal.doc` in `.vv/api.json`) — this version was not written to the file, and your drawing is still on the canvas.',
   '这次保存被宿主拒了：': 'The host refused this save: ',
-  // R206／#143：HITL 审批浮卡（approvalClient）四颗 DOM 写入位改口 t()。⚠ `ev.detail` 是宿主递来的人话＝数据照放
-  // （Rust 侧 detail() 逐工具拼句那一族另立，与扩展壳 approvalDetail 同形）——本批只翻卡上自家那四颗。
+  // R206／#143：HITL 审批浮卡（approvalClient）四颗 DOM 写入位改口 t()。
+  // R224 更正（#143 下半＋#162）：这里原写"`ev.detail` 是宿主递来的人话＝数据照放，Rust 侧 detail()
+  // 那一族另立"——那句已随实现过期：桥上不再递句子，改递**事实**（`shared/approvalFacts.ts`），
+  // 下面这五行就是卡自己念句子的地方（两壳同词，桌面从此切英文也翻译，且 `overwrite` 那颗不再缺席）。
   '⚠ agent 请求执行：{tool}': '⚠ Agent requests to run: {tool}',
   '（这颗工具没交代细节）': '(no details given for this tool)',
+  '写入 {target}（{bytes} 字节）；这次带了 overwrite＝目标已在盘上会被盖掉': 'Writing {target} ({bytes} bytes); this call carries overwrite, so an existing file gets replaced',
+  '写入 {target}（{bytes} 字节）；这次没带 overwrite＝目标已在盘上会被当场拒（不盖档）': 'Writing {target} ({bytes} bytes); overwrite is not set, so an existing file makes this refuse instead of replacing',
+  '删除 {target}（进回收站；指向它的绑定与电路名随清）': 'Deleting {target} (goes to the recycle bin; bindings and circuit names pointing at it get cleaned up)',
+  '搬入 {count} 颗旧档（共 {bytes} 字节）：{names}': 'Importing {count} legacy save(s) as real project files ({bytes} bytes total): {names}',
+  '…另有 {rest} 颗未列名': '…plus {rest} more not listed',
+  '（没给名字的旧档）': '(unnamed legacy save)',
   '拒绝': 'Deny',
   '允许': 'Allow',
 };

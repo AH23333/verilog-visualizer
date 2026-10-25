@@ -5,12 +5,16 @@
  *  ② subject 词表**只有一颗主人**：schema 的 `propertyNames`、告警文案里的词表、两壳运行期真交回的那三颗字面量，
  *     全部与 `SUBJECTS` 对账——#130 那次坏就坏在四处各写一份，结果"照文档写的那颗永不生效、照真相写的那颗被说成非法"；
  *  ③ 折叠器⛔ 就地改传进来的在册集（主人只读入参，两壳各自拿自己的生效契约来问）。
+ * 第四条是 R240／#116 余下半补的：
+ *  ④ 坏档那句**告警本身**＝一颗共用尾巴（两种坏法同一句下落）＋那句里⛔ 许叫用户重启
+ *     （两壳每一枪现读这份档：桌面 `gates::grants_effective`、扩展壳 `executeTool` 头上的 `freshGrants`）。
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   foldApiGrants, grantAllows, SUBJECTS, SUBJECT_UI, SUBJECT_AGENT, SUBJECT_DESKTOP, SUBJECT_VOCAB_HINT,
+  GRANTS_FAIL_OPEN_TAIL,
 } from '../../shared/apiGrants';
 
 const ROOT = join(__dirname, '..', '..');
@@ -101,4 +105,33 @@ describe('③ 主人只读入参（两壳各自拿自己的生效契约来问，
     expect(foldApiGrants(REAL_TOOL_IDS, null)).toMatchObject({ present: false, active: false });
     expect(foldApiGrants(REAL_TOOL_IDS, '{"subjects":{},"profiles":{}}')).toMatchObject({ present: true, active: true });
   });
+});
+
+describe('④ 坏档那句告警＝一颗句子＋一句生效时机（R240／#116 余下半）', () => {
+  /** 两种坏法：整份⛔ 是 JSON ／ JSON 对但两张表缺一个。同一道闸的两种坏，下落只许说一次、也⛔ 漏说一次。 */
+  const BAD: Array<[string, string]> = [['解析失败', '{ not-json'], ['形状不对', '{"subjects":{"ui":"reviewer"}}']];
+
+  it('两份坏档共用**同一颗尾巴常量**（先前是其中一份只说"当作未设置"，读者⛔ 知道这道闸现在设不设防）', () => {
+    for (const [tag, text] of BAD) {
+      const got = foldApiGrants(REAL_TOOL_IDS, text);
+      expect(got.notes.length, `${tag}：告警颗数漂了`).toBe(1);
+      expect(got.notes[0].endsWith(GRANTS_FAIL_OPEN_TAIL), `${tag}：那句尾巴⛔ 是共用的那颗常量 → ${got.notes[0]}`).toBe(true);
+    }
+    expect(GRANTS_FAIL_OPEN_TAIL.length, '尾巴常量是空的＝上面两格⛔ 等于没比').toBeGreaterThan(12);
+  });
+
+  it('那句里⛔ 许叫用户重启（两壳每一枪现读这份档，改好即生效；"请重启"＝本仓卷首那条禁项）', () => {
+    for (const [tag, text] of BAD) {
+      const joined = foldApiGrants(REAL_TOOL_IDS, text).notes.join(' | ');
+      expect(joined, `${tag} 的告警又叫人重启了：${joined}`).not.toMatch(/重启|重载|reload|restart|再开一次/i);
+    }
+  });
+
+  it('尾巴要说清两件事：现在设不设防（fail-open 的落点）＋什么时候生效（⛔ 只说"当作未设置"）', () => {
+    expect(GRANTS_FAIL_OPEN_TAIL).toContain('当作未设置');
+    expect(GRANTS_FAIL_OPEN_TAIL).toContain('闸①②④照旧');     // 说清"这道闸没了"⛔ 等于"全没了"
+    expect(GRANTS_FAIL_OPEN_TAIL).toContain('改好即生效');
+  });
+  // ⚠ 跨语言那颗**逐字相等**归桌面一侧那把尺量（`gates.rs::grants_fail_open_sentence_is_the_ts_owner_verbatim`
+  //   反向读这颗主人）——同一条相等⛔ 在这里再钉一遍：两把尺各按各的口径数同一族＝新格一红分不出维度（名册 725）。
 });

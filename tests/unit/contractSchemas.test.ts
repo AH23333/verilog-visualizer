@@ -226,7 +226,7 @@ describe('⑤ 说明书⛔ 是第二份真相（R176②）：`docs/CONFIG_PROTOC
   });
   it('文档里凡是「全册 N 颗／tools N 颗」的名册颗数 == 契约现读（R198 自打：三处散文抄了颗过期的 53）', () => {
     // 这颗格子的理由是一个**我自己犯的**事故：R197／R198 我在 CHANGELOG／§8Y／⑤-补24 三处写"全册 53 颗"，
-    // 而契约现读 56 颗（fs.writeTextFile 等三颗是 R190 之后进的账）。名册颗数是**自指的数**，⛔ 从上一批散文里抄。
+    // 而契约的册＝下面那颗 assert 现算的那个数（fs.writeTextFile 等三颗是 R190 之后进的账）。名册颗数是**自指的数**，⛔ 从上一批散文里抄。
     const live = Object.keys(api.tools).length;
     const dir = path.join(ROOT, 'docs');
     const stale: string[] = [];

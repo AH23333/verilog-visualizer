@@ -11,10 +11,13 @@
 //! 身份由传输层钉死（卷六十二纪律）：这条线上 subject="agent"、channel="mcp"（与扩展壳 CALLER_AGENT 同维，
 //! R154 定案：subject 永远是身份，channel 才是入口——两壳账本并读靠这两颗）。
 //!
-//! ## 注册表现况＝9 颗（4 读＋5 写），审批档逐颗对契约
+//! ## 注册表现况：颗数⛔ 写在这句话里（本档头以前就漂过一次），由两处现报
+//! 在册名单与颗数＝那颗 `assert_eq!(tools.len(), N)`（改一张表它就响）＋ `sys.listTools` 回包的 `total`；
+//! 读／写的切分＝契约的 `requiresApproval` 档位，逐颗由 `registry_authorization_matches_the_contract` 对账。
 //! 历史那一句照旧留档（v1 曾＝只读三颗、写面 0 颗——那时"有意的诚实"是：桌面壳⛔ 弹窗原语，
 //! 桥上放行写面＝绕过审批＝§4#13/#14 要杀的假安全）。R163-C 装上 HITL 在屏浮卡、R190 补 `fs.writeTextFile`
-//! 之后，写面按**契约档位**逐颗放开：现读 5 颗在册，其中 `requiresApproval:true` 的只有
+//! 之后，写面按**契约档位**逐颗放开（在册写面的名单由 `registry_authorization_matches_the_contract` 逐颗对账，
+//! ⛔ 在这里数一颗），其中 `requiresApproval:true` 的只有
 //! `fs.writeTextFile`／`host.importLegacyData` 两颗真经浮卡，其余三颗按现有口径＝写新文件/新键
 //! （与 `fs.createFile` 同档＝⛔ 点头）。
 //! ⚠ 两纪纪律钉在这里：① "要不要人点头"只由 `extension/api/vv-api.defaults.json` 一处决定，桌面这张表是它的
@@ -32,7 +35,29 @@ use tauri::{AppHandle, Manager, State};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// 单行请求的硬帽（与 mcpBridge 同数：agent 塞 50MB 的 args 不是想伺候的调用方）。
+/// 单位＝**字节**（`String::len()` 本来就是 UTF-8 字节）；扩展壳旧形数的是 UTF-16 位＝同一句
+/// "单行超 1048576B 帽"两壳两种判法，中文正文最多差三倍（R238／#170）。
 const MAX_LINE: usize = 1024 * 1024;
+
+/// `\n` 分帧（R238／#170）：缓冲按**字节**攒，只对**完整的一行**做 UTF-8 解码。
+/// 旧形每读一块就 `String::from_utf8_lossy(&buf[..n])` 再拼进 `pending`——一颗中文（3 字节）
+/// 被两块管道写切开时两边各得一个 U+FFFD＝agent 交上来的中文正文被**静默改坏**，
+/// 而 `fs.writeTextFile` 照落盘、照记 `approved`（桌面与扩展壳同形，两边一起修）。
+/// 交回这一拍解出的完整行；`None`＝攒到两倍帽还没等到换行＝没有换行的巨物，调用方掐线。
+#[cfg(any(windows, test))]
+pub(crate) fn take_lines(pending: &mut Vec<u8>, chunk: &[u8]) -> Option<Vec<String>> {
+    pending.extend_from_slice(chunk);
+    let mut lines: Vec<String> = Vec::new();
+    while let Some(pos) = pending.iter().position(|b| *b == b'\n') {
+        let mut raw: Vec<u8> = pending.drain(..=pos).collect();
+        raw.pop(); // 丢掉那颗分帧用的 \n——正文⛔ 吃进换行
+        lines.push(String::from_utf8_lossy(&raw).into_owned());
+    }
+    if pending.len() > MAX_LINE * 2 {
+        return None;
+    }
+    Some(lines)
+}
 
 // ────────────────────────────── SHA-1（手写）──────────────────────────────
 // 离线构建⛔ 赌新 crate；先例＝audit.rs 手写 civil_from_days。
@@ -106,18 +131,20 @@ struct DesktopTool {
     id: &'static str,
     title: &'static str,
     description: &'static str,
-    required: &'static [&'static str],
+    /// R226／#123：这张表⛔ 再带 `required`。必填的正本＝`shared/apiRequired.json` 的 `mcp` 段
+    /// （读它＝`gates::mcp_required`）——旧形状是闸吃这张表的字面串、对外的 `inputSchema` 又手写一遍，
+    /// 同一颗档里两份真值，漂了谁也不红。
     returns: &'static str,
     perm: &'static str,
     side_effects: &'static str,
     /// R163-C：requiresApproval 的颗先过人的浮卡（approval::request），点了头才落实现体。
+    /// R224：这张表⛔ 再带"卡上那句怎么说"的闭包。旧 `detail` 字段 10 处＝7 颗空函数＋3 颗真闭包，
+    /// 现读两处坏：① 两颗真闭包挂在 `requiresApproval:false` 的工具上（copyToSandbox／
+    /// setDocBindings）＝永远走不到的死文案，读起来却像安全说明；② 真要点头的 `host.importLegacyData`
+    /// 配的是空函数＝一张看不见目标的允许票（#162）。事实从此由 `approval::facts_for(id, args)`
+    /// 按 `shared/approvalFacts.ts` 那份名册折，句子归前端 `t()`（#143 那半颗的病＝Rust 拼人话）。
     requires_approval: bool,
-    /// 审批卡上那句"这次动的是什么"（只读颗用不上＝空函数）。
-    detail: fn(&Value) -> String,
     schema: fn() -> Value,
-}
-fn no_detail(_: &Value) -> String {
-    String::new()
 }
 
 fn schema_empty() -> Value {
@@ -137,7 +164,7 @@ fn schema_write_text() -> Value {
         "uri": { "type": "string", "description": "目标文件（根相对或工程内 fsPath，且⛔ 工程外）" },
         "content": { "type": "string", "description": "整段新正文（覆写式；这颗工具⛔ diff／补丁语义）" },
         "overwrite": { "type": "boolean", "description": "目标已在盘上时必须显式给 true＝承认会盖掉现有内容" }
-    }, "required": ["uri", "content"] })
+    } })   // R226／#123：`required` 归名册（`published_schema` 注入），这里⛔ 再手写第二份
 }
 fn schema_copy_sandbox() -> Value {
     json!({ "type": "object", "properties": { "files": { "type": "array", "description": "第 0 颗＝主电路；其余为子部件（逐颗落 <name>.djs 并写所在目录绑定表）" } } })
@@ -152,7 +179,7 @@ fn schema_save_export() -> Value {
     json!({ "type": "object", "properties": {
         "base64": { "type": "string", "description": "要写出去的字节（base64）" },
         "defaultName": { "type": "string", "description": "默认文件名（决定落盘名；重名 (n) 让位）" }
-    }, "required": ["base64", "defaultName"] })
+    } })   // R226／#123：`required` 归名册
 }
 fn schema_import_legacy() -> Value {
     json!({ "type": "object", "properties": { "items": { "type": "array", "description": "旧 localStorage 档条目（name/content，可带 key/role/bindings 身份三颗）" } } })
@@ -181,9 +208,8 @@ fn schema_describe_tool() -> Value {
                 "description": "按哪条端点判闸②（缺省＝调用方自己那条＝mcp）。这颗诊断工具挂在多条线上，所以从 agent 线问「画布那条线通不通」是正当问题；词表外的值⛔ 静默采纳——回落并如实交回 `asked.surfaceFallback:true`。⚠ `doc` ⛔ 在这张表里：那条文档通道⛔ 代表任何一颗工具（#140 口径①），拿它问工具＝问错对象"
             },
             "subject": { "type": "string", "description": "按哪个身份判闸③（缺省＝agent）。⛔ 绕闸通道：只回一份判断，⛔ 执行" }
-        },
-        "required": ["tool"]
-    })
+        }
+    })   // R226／#123：`required` 归名册（`sys.describeTool` 那颗必填住在 apiRequired.json 的 mcp 段）
 }
 
 /// 注册表 v1：三颗只读，每颗都有桌面真实现（⛔ 挂扩展壳有而桌面没有的名字＝假同名牌子）。
@@ -196,60 +222,50 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         id: "sys.describeTool",
         title: "单颗工具深档（含闸门预演）",
         description: "零副作用预演一颗工具：本壳在册与否·契约有账与否·闸②两半（总闸 vs 这颗的 surfaces）·闸③档案·缺哪颗必填实参·哪颗实参类型不合（#135）·要不要在屏审批，各点名一句（句子与扩展壳逐字同串）。`recent` 复用 `sys.readAudit` 那颗主人按 `ref` 取尾 5 行。⚠ 桌面只回答**桌面**能不能打：契约有账而本壳⛔ 实现体会明说「未登记」。",
-        required: &["tool"],
         returns: "tool:string, ref:string, asked:{surface:string,subject:string,askedSurface:string,surfaceFallback:boolean}, caller:{subject:string,surface:string,interactive:boolean}, card:{id:string,title:string,description:string,schema:object}|null, contract:{perm:string,sideEffects:string,surfaces:string[],ref:string,requiresApproval:boolean,idempotent:boolean,since:string|null,returns:string}|null, gates:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],badTypes:string[],blockers:string[],verdict:'ready'|'blocked'}, recent:{ts:string,verdict:string,subject:string,channel:string,ms:number,note:string|null,traceId:string}[], auditDate:string, auditExists:boolean",
         perm: "read",
         side_effects: "none",
         requires_approval: false,
-        detail: no_detail,
         schema: schema_describe_tool,
     },
     DesktopTool {
         id: "sys.listTools",
         title: "列桌面注册表",
         description: "现读本桌面壳 MCP 桥活着的工具清单（在册名单与颗数一律由这颗回包现报＝`total`＋`scope`＋`tools`，⛔ 在文案里抄第二遍）。每张卡的 `surfaces` 取自**生效契约**（工程 `.vv/api.json` 折过的那份产品工具账），所以这个端点被关掉的那颗在这里就说得出关掉了；`apiVersion`／`surfacesGlobal` 同批交回。写面按契约的 `requiresApproval` 放行：true 的颗经在屏浮卡，false 的按档位直接写。",
-        required: &[],
         returns: "apiVersion:string, surfacesGlobal:object, tools:array, total:number, scope:string",   // R198：＝契约那颗 `sys.listTools` 的**第二支**（第一支是扩展壳的全册形状）——两颗尺现在按分支比，⛔ 再拿"有意分岔"当豁免口径
         perm: "read",
         side_effects: "none",
         requires_approval: false,
-        detail: no_detail,
         schema: schema_empty,
     },
     DesktopTool {
         id: "sys.readAudit",
         title: "读调用审计",
         description: "读 .vv/audit/trace-<指名那一天>.jsonl 的尾部（缺省今天，帽 200 行）——agent 自查刚才那几枪的 verdict/traceId。回值形状逐字等于契约那颗（`file` 是本档根相对名，`total`＝整档行数：⛔ 把送来的尾 N 行读成\"这一天只有 N 笔\"）。",
-        required: &[],
         returns: "exists:boolean, date:string, total:number, lines:object[], file:string",
         perm: "read",
         side_effects: "none",
         requires_approval: false,
-        detail: no_detail,
         schema: schema_read_audit,
     },
     DesktopTool {
         id: "bindings.get",
         title: "读绑定链",
         description: "目录级绑定链合并（近层覆盖；不给 doc＝工程根表原文）。折叠规则＝桌面 protocol::bindings_chain，与 RPC getAllBindings 同一颗主人。",
-        required: &[],
         returns: "bindings:Record<string,string>",   // R198：旧版这颗写 `bindings:object`＝比契约宽一格（agent 拿到的其实是"名字→文件"的映射，`object` 把这件事说糊了）
         perm: "read",
         side_effects: "none",
         requires_approval: false,
-        detail: no_detail,
         schema: schema_bindings_get,
     },
     DesktopTool {
         id: "sys.selfCheck",
         title: "调用层自检（agent 进门第一枪）",
         description: "深度 D2（R201/#156）：一枪答「这套 API 现在能不能用、哪道闸在拦」——契约内嵌版本·桌面注册表⇔契约 mcp 面双向漂移（桌面天然是子集：差值只报数不报警）·工程 .vv/api.json 收窄结果·授权档案在不在跑·当日账 byVerdict＋最近拒单。可选 probe 顺带预演一颗（与 sys.describeTool 同一把尺）。⛔ 任何写操作。",
-        required: &[],
         returns: "shell:string, apiVersion:string, drift:{registeredOffContract:string[],contractMcpOffDesktop:number}, override:object, grants:object, audit:{date:string,exists:boolean,total:number,byVerdict:object,denials:object[]}, verdict:string, findings:string[]",
         perm: "read",
         side_effects: "none",
         requires_approval: false,
-        detail: no_detail,
         schema: schema_self_check,
     },
     // ── R163-C 写面五颗：id/required/perm/sideEffects/requiresApproval 逐颗**抄自**扩展壳契约。
@@ -262,59 +278,51 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         id: "fs.writeTextFile",
         title: "写正文",
         description: "把整段 UTF-8 正文写进 Verilog 源码或说明文本（覆写式，帽 256KB）；目标已存在要显式 overwrite；.djs／绑定表／.vv/* 一律拒。实体＝protocol::write_text_at（与 RPC 桥那颗同一实现体）。",
-        required: &["uri", "content"],
         returns: "uri:string, bytes:number, created:boolean, replacedBytes:number|null",
         perm: "file-write",
         side_effects: "file-write",
         requires_approval: true,
-        detail: |a| format!("写入 {}（{} 字节）", a.get("uri").and_then(|v| v.as_str()).unwrap_or("(⛔ 带 uri)"), a.get("content").and_then(|v| v.as_str()).map(|s| s.len()).unwrap_or(0)),
         schema: schema_write_text,
+
     },
     DesktopTool {
         id: "host.copyToSandbox",
         title: "编译图落沙盒",
         description: "把画布编译图的第 0 颗＝主电路、其余＝子部件逐颗落 <name>.djs 并写所在目录绑定表。实体＝protocol::copy_to_sandbox。",
-        required: &[],
         returns: "string[]",   // R198：旧版这颗写的是 `written:string[], skipped:number`——实现体（protocol 那颗）交回的是**裸数组**，`skipped` 从未存在过（悬空计数只 eprintln）＝声明在说一件实现没做的事
         perm: "file-write",
         side_effects: "file-write",
         // R197：档位＝契约那颗 `requiresApproval` 的现读值（这张表⛔ 是第二份决定）。
         // 这颗旧版写 true＝与扩展壳相反（同一颗工具在两壳一个要点头一个不用）。
         requires_approval: false,
-        detail: |a| format!("复制 {} 颗 .djs 进沙盒", a.get("files").and_then(|v| v.as_array()).map(|v| v.len()).unwrap_or(0)),
         schema: schema_copy_sandbox,
     },
     DesktopTool {
         id: "host.setDocBindings",
         title: "写一份文档的绑定表",
         description: "只覆写本文档的条目（v0.4 判据：别档前缀键不落本表、手编条目一颗不碰）。实体＝protocol::set_doc_bindings。",
-        required: &[],
         returns: "string",
         perm: "config-write",
         // R197：副作用标签也归契约（这颗写的是 `.verilogviz.json` 配置表＝config-write，
         // 旧版抄成 file-write＝agent 在两壳看到的副作用种类不同）。审批档同颗归契约＝放开（与 fs.createFile 同档）。
         side_effects: "config-write",
         requires_approval: false,
-        detail: |a| format!("写「{}」的绑定表", a.get("docName").and_then(|v| v.as_str()).unwrap_or("(无名文档)")),
         schema: schema_set_bindings,
     },
     DesktopTool {
         id: "host.saveExportFile",
         title: "宿主另存为",
         description: "把 base64 字节落进工程（桌面 agent 面＝直接落工程根不弹框；人面＝原生另存框，见 protocol::save_export_ui；(n) 让位，回落点名）。实体＝protocol::save_export。",
-        required: &["base64", "defaultName"],
         returns: "string",
         perm: "file-write",
         side_effects: "file-write",
         requires_approval: false,
-        detail: no_detail,
         schema: schema_save_export,
     },
     DesktopTool {
         id: "host.importLegacyData",
         title: "旧档一次性搬运",
         description: "旧 localStorage 档搬成真文件（可带身份三颗跟着落目录绑定表）。实体＝protocol::import_legacy。",
-        required: &[],
         returns: "string[]",   // R198：旧版这颗写的是 `written:string[], skipped:number`——实现体（protocol 那颗）交回的是**裸数组**，`skipped` 从未存在过（悬空计数只 eprintln）＝声明在说一件实现没做的事
         perm: "file-write",
         side_effects: "file-write",
@@ -322,7 +330,6 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // 会成批落真文件、可能盖掉用户手编内容），而桌面这张表旧版抄成 false ⇒ 桌面壳的 agent 直接搬旧档，
         // 扩展壳同名那一颗却要人点头。同一道审批在两壳给出相反答案＝最坏的一种"两壳同源"。
         requires_approval: true,
-        detail: no_detail,
         schema: schema_import_legacy,
     },
 ];
@@ -331,7 +338,8 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
 /// 两件都只有带着 AppHandle 的生产壳做得了；测试传 FakeHost（预置答案＋只量 write_text_at 真盘）。
 pub trait BridgeHost {
     /// requiresApproval 的颗先问人：true＝允许，false＝拒绝/超时（fail-closed）。
-    fn approval(&mut self, tool: &str, detail: &str) -> bool;
+    /// R224：递上去的是**事实**（`approval::facts_for`），不是句子——句子由浮卡的 `t()` 说（#143）。
+    fn approval(&mut self, tool: &str, facts: &Value) -> bool;
     /// 写面五颗的实体分发（读面三颗⛔ 过这颗——handle_line 直调 root 函数）。
     fn write_tool(&mut self, tool: &str, args: &Value) -> Result<Value, String>;
 }
@@ -342,8 +350,8 @@ pub struct TauriHost {
     pub root: PathBuf,
 }
 impl BridgeHost for TauriHost {
-    fn approval(&mut self, tool: &str, detail: &str) -> bool {
-        crate::approval::request(&self.app, tool, detail)
+    fn approval(&mut self, tool: &str, facts: &Value) -> bool {
+        crate::approval::request(&self.app, tool, facts)
     }
     fn write_tool(&mut self, tool: &str, args: &Value) -> Result<Value, String> {
         let state: State<'_, crate::AppState> = self.app.state();
@@ -391,6 +399,26 @@ pub fn registry_len() -> usize {
     DESKTOP_TOOLS.len()
 }
 
+/// 桌面在册且**要人点头**的那些颗（R227／#118：给"桥就位"那句进路文本现算用——那句以前手写
+/// "写面三颗（fs.writeTextFile／host.copyToSandbox／host.setDocBindings）"，而现读只有两颗要点头、
+/// 名单也早已不符＝#150 那颗"颗数⛔ 抄进面向 agent 的话"在 `agent.rs` 的漏网之鱼）。
+pub fn approving_ids() -> Vec<&'static str> {
+    DESKTOP_TOOLS.iter().filter(|t| t.requires_approval).map(|t| t.id).collect()
+}
+
+/// R226／#123：发布出去的 `inputSchema` 里那颗 `required` 由**名册注入**，⛔ 每颗 schema 函数再手写一遍。
+/// 旧形状＝闸吃 `DesktopTool.required`、agent 看 schema 里另一份手写的 `"required"`——同一颗工具两份真值，
+/// 谁漂了都静默（#123 登记的原话是"一颗档里写两遍"）。空必填＝不带那颗键（与旧行为一致，⛔ 多一颗噪音键）。
+fn published_schema(id: &str, mut s: Value) -> Value {
+    let req = crate::gates::mcp_required(id);
+    if !req.is_empty() {
+        if let Some(o) = s.as_object_mut() {
+            o.insert("required".to_string(), req.iter().map(|k| json!(k)).collect());
+        }
+    }
+    s
+}
+
 /// 桌面注册表的对外目录。
 /// ⚠ `surfaces` 逐颗从**生效契约**取（R200／#151）——旧版给每颗硬写 `["mcp"]`，于是工程把某颗的 mcp 面裁掉之后
 /// **目录照报可用**、真打一枪才被闸②拒成 `surface-denied`：那句"哪条端点现在通"只有打过才知道，
@@ -405,7 +433,7 @@ fn tools_list_json(contract: &Value) -> Value {
             let ct = contract.get("tools").and_then(|x| x.get(t.id));
             let mut row = json!({
                 "id": t.id, "title": t.title, "description": t.description,
-                "schema": (t.schema)(),
+                "schema": published_schema(t.id, (t.schema)()),
                 "surfaces": ct.and_then(|c| c.get("surfaces")).cloned().unwrap_or_else(|| json!([])),
                 "perm": t.perm, "sideEffects": t.side_effects, "requiresApproval": t.requires_approval,
                 "returns": t.returns,
@@ -419,7 +447,7 @@ fn tools_list_json(contract: &Value) -> Value {
             row
         })
         .collect();
-    // R198（#113）：这颗名字在两壳回答两个问题（扩展壳＝契约全册 53 颗，这里＝本壳桥在册那几颗）。
+    // R198（#113）：这颗名字在两壳回答两个问题（扩展壳＝契约全册，这里＝本壳桥在册那几颗；两边的册由 `sys.listTools`／`gates.rs` 那颗 assert 各自现报）。
     // 交回 `total` ＋ `scope` ＝让外部 MCP client 分得清"拿到的是全册还是子集"——
     // 旧版只交 `tools`，agent 数到 8 颗就写"这颗工程只有 8 颗工具"（R172"帽咬了而那句不上屏"的 API 版）。
     let total = tools.len();
@@ -489,7 +517,9 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         return json!({ "id": id, "ok": false, "code": "NOT_GRANTED", "message": msg, "traceId": trace,
             "hint": crate::gates::hint_for("NOT_GRANTED") }).to_string();
     }
-    let missing: Vec<&str> = dt.required.iter().copied().filter(|k| args.get(*k).is_none()).collect();
+    // 必填实参＝那份名册（R226／#123：`shared/apiRequired.json` 的 `mcp` 段，⛔ 这张表的字面串、
+    // ⛔ 对外 schema 里那第二份），颗数与 id 集合由 cargo `mcp_required_roster_is_the_registry` 双向钉。
+    let missing: Vec<&str> = crate::gates::mcp_required(&tool).iter().filter(|k| args.get(k.as_str()).is_none()).map(|s| s.as_str()).collect();
     if !missing.is_empty() {
         let msg = format!("[API_BAD_ARGS] {tool} 缺必填实参：{missing:?}");
         // 这颗⛔ 是"有人摇了头"：缺实参＝调用方的枪打歪，扩展壳同档落 error（R200／#137 那张表）。
@@ -527,9 +557,10 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
     }
     // 审批闸（R163-C）：requiresApproval 的颗先过人的浮卡——没人点头＝NOT_APPROVED（账 denied）。
     if dt.requires_approval {
-        let detail = (dt.detail)(&args);
-        if !host.approval(&tool, &detail) {
-            let msg = format!("[API_NOT_APPROVED] {tool}：用户未批准（摇头，或 540s 内没人看见——浮卡超时按拒算）");
+        let facts = crate::approval::facts_for(&tool, &args);
+        if !host.approval(&tool, &facts) {
+            let secs = crate::approval::APPROVAL_TIMEOUT_SECS;   // R227／#118：帽的秒数⛔ 抄进文案（正本＝approval.rs）
+            let msg = format!("[API_NOT_APPROVED] {tool}：用户未批准（摇头，或 {secs}s 内没人看见——浮卡超时按拒算）");
             audit::log(root, &tool, crate::gates::verdict_for("NOT_APPROVED"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
             return json!({ "id": id, "ok": false, "code": "NOT_APPROVED", "message": msg, "traceId": trace,
                 "hint": "人没点头＝这次意图已尽，⛔ 循环重试同一颗；请人类明示后由人自己落笔，或改走有 VS Code 弹窗的那颗壳" }).to_string();
@@ -585,7 +616,7 @@ fn describe_tool(root: &Path, args: &Value) -> Result<Value, (String, String)> {
     let contract = fold.contract.clone();
     let grants = crate::gates::grants_effective(root, &contract);
     let shell = DESKTOP_TOOLS.iter().find(|t| t.id == id);
-    let required: Vec<&str> = shell.map(|t| t.required.to_vec()).unwrap_or_default();
+    let required: Vec<&str> = crate::gates::mcp_required(&id).iter().map(|s| s.as_str()).collect();
     // #135：本壳那颗 schema 的 properties 也交预演（在场实参对不对声明的 type——与扩展壳同尺）。
     let properties: Option<Value> = shell.map(|t| (t.schema)().get("properties").cloned()).flatten();
     let probe_args = args.get("args");
@@ -643,11 +674,11 @@ fn describe_tool(root: &Path, args: &Value) -> Result<Value, (String, String)> {
         "tool": id, "ref": ref_name,
         "asked": { "surface": surface, "subject": subject, "askedSurface": asked_surface, "surfaceFallback": surface_fallback },
         "caller": { "subject": "agent", "surface": "mcp", "interactive": false },
-        "card": shell.map(|t| json!({ "id": t.id, "title": t.title, "description": t.description, "schema": (t.schema)() })),
+        "card": shell.map(|t| json!({ "id": t.id, "title": t.title, "description": t.description, "schema": published_schema(t.id, (t.schema)()) })),
         "contract": ct.map(|c| json!({
             "perm": c.get("perm"), "sideEffects": c.get("sideEffects"), "surfaces": c.get("surfaces"),
             "ref": c.get("ref"), "requiresApproval": c.get("requiresApproval").and_then(|v| v.as_bool()).unwrap_or(false),
-            // R200／#136：`idempotent` 从此交出去——契约在册 36 颗都写它、schema 可写、两份文档说它是"可重放标志"，
+            // R200／#136：`idempotent` 从此交出去——契约里带这颗键的那批都写它（名单由 `contractSchemas` 那档尺数，⛔ 在这里抄数）、schema 可写、两份文档说它是"可重放标志"，
             // 而两壳的深档以前都⛔ 带上 ⇒ agent 想知道"重放这一枪安全吗"只能猜（消费点为零那半颗现在消了一半）。
             "idempotent": c.get("idempotent").and_then(|v| v.as_bool()).unwrap_or(false),
             "since": c.get("since"), "returns": c.get("returns")
@@ -722,10 +753,11 @@ fn self_check(root: &Path, args: &Value) -> Value {
         let dt = DESKTOP_TOOLS.iter().find(|d| d.id == tool);
         // #135：类型那一维同判——预演与执行闸（handle_line）分家＝预演⛔ 能当证据。
         let dt_properties: Option<Value> = dt.map(|d| (d.schema)().get("properties").cloned()).flatten();
+        let required: Vec<&str> = crate::gates::mcp_required(tool).iter().map(|s| s.as_str()).collect();
         crate::gates::probe(&contract,
             crate::gates::grant_allows(&grants, "agent", tool),
             dt.is_some(),
-            dt.map(|d| d.required).unwrap_or(&[]),
+            &required,
             dt_properties.as_ref(),
             "agent", "mcp", false, tool,
             args.get("probe").and_then(|p| p.get("args")))
@@ -1017,28 +1049,27 @@ fn serve_loop_generic(root: PathBuf, make_host: impl Fn(PathBuf) -> Box<dyn Brid
 
 #[cfg(windows)]
 fn serve_conn(conn: win_pipe::Pipe, mut host: Box<dyn BridgeHost + Send>, root: PathBuf) {
-    // byte 流＋\n 分帧——缓冲/溢出掐线的形状与 mcpBridge.ts 的 data 回调逐句同形。
+    // byte 流＋\n 分帧——缓冲/溢出掐线的形状与 mcpBridge.ts 的 data 回调逐句同形（那颗尺＝`take_lines`）。
     let mut buf = vec![0u8; 65536];
-    let mut pending: String = String::new();
+    let mut pending: Vec<u8> = Vec::new();
     loop {
         let n = match conn.read_message(&mut buf) {
             Ok(0) | Err(_) => return, // 客走/断流＝这实例退场（Drop 关把手；下一实例由 serve_loop 备好）
             Ok(n) => n,
         };
-        pending.push_str(&String::from_utf8_lossy(&buf[..n]));
-        if pending.len() > MAX_LINE * 2 {
-            return; // 没有换行的巨物＝流弹，掐线（扩展壳同判）
-        }
-        while let Some(pos) = pending.find('\n') {
-            let line = pending[..pos].trim().to_string();
-            pending.drain(..pos + 1);
+        let lines = match take_lines(&mut pending, &buf[..n]) {
+            Some(l) => l,
+            None => return, // 没有换行的巨物＝流弹，掐线（扩展壳同判）
+        };
+        for raw in lines {
+            let line = raw.trim();
             if line.is_empty() {
                 continue;
             }
             let reply = if line.len() > MAX_LINE {
                 json!({ "id": Value::Null, "ok": false, "code": "BAD_REQUEST", "message": format!("单行超 {MAX_LINE}B 帽") }).to_string()
             } else {
-                handle_line(&root, &line, host.as_mut())
+                handle_line(&root, line, host.as_mut())
             };
             if conn.write_message(format!("{reply}\n").as_bytes()).is_err() {
                 return; // 回包送不出去＝客已走（mcp-server.cjs 一连接一枪，回包即断＝常态）
@@ -1056,16 +1087,49 @@ fn serve_loop(_root: PathBuf, _app: AppHandle) {}
 mod tests {
     use super::*;
 
+    /// R238／#170：分帧那一拍按**字节**攒。旧形每读一块就 `from_utf8_lossy` 拼进 `pending`——
+    /// 一颗中文（3 字节）被两块管道写切开时两边各得一个 U+FFFD＝agent 交上来的中文正文被**静默改坏**，
+    /// 而这一枪照执行、照记 `approved`。切点逐颗试（⛔ 只挑一颗顺眼的＝侥幸命中，名册 804 那一族）。
+    #[test]
+    fn a_multibyte_char_split_across_reads_survives_framing() {
+        let body = r#"{"id":1,"tool":"fs.writeTextFile","args":{"path":"a.v","content":"电源.v"}}"#;
+        let mut msg = body.as_bytes().to_vec();
+        msg.push(b'\n');
+        // 电＝E7 94 B5：三个内部切点都要过（第一颗字节切在最前、最后一颗切在尾字节之前）。
+        let first = msg.iter().position(|b| *b == 0xE7).expect("夹具里没有那颗三字节中文");
+        for cut in first..first + 3 {
+            let mut pending: Vec<u8> = Vec::new();
+            let head = take_lines(&mut pending, &msg[..cut]).unwrap_or_else(|| panic!("切在 {cut} 就掐线＝分帧尺自己坏了"));
+            assert!(head.is_empty(), "半颗字就被当成一行交回＝正文会被截断：{head:?}");
+            let tail = take_lines(&mut pending, &msg[cut..]).expect("补齐后半颗就掐线");
+            assert_eq!(tail.len(), 1, "切在 {cut}：一行变 {} 行", tail.len());
+            assert_eq!(tail[0], body, "切在 {cut}：中文正文被分帧改坏");
+            assert!(pending.is_empty(), "切在 {cut}：整行已吃完还留着 {} 字节", pending.len());
+        }
+    }
+
+    /// 同一条尺答三件事：一块里两行照分、没等到换行的那半截照留、没有换行的巨物照掐线（2×帽是字节数）。
+    #[test]
+    fn framing_keeps_the_unterminated_tail_and_drops_the_giant() {
+        let mut pending: Vec<u8> = Vec::new();
+        let got = take_lines(&mut pending, b"{\"a\":1}\n{\"b\":2}\n{\"c\"").expect("两行照收");
+        assert_eq!(got, vec!["{\"a\":1}".to_string(), "{\"b\":2}".to_string()], "一块里两行");
+        assert_eq!(pending.as_slice(), &b"{\"c\""[..], "没等到换行的那半截丢了＝下一拍永远拼不回来");
+        let mut big: Vec<u8> = Vec::new();
+        take_lines(&mut big, &vec![b'x'; MAX_LINE * 2]).expect("刚好两倍帽还没换行＝还在等");
+        assert!(take_lines(&mut big, b"x").is_none(), "越过去没掐线＝流弹照吃");
+    }
+
     /// 台架宿主：审批按预置答案答并留话柄（seen）；write_tool ⛔ 落盘——
     /// "摇头不碰盘"由**盘上没文件**证（seen 记着问到过＝没走到实体），"点头真写盘"归生产 TauriHost
     /// 的 Playwright 活验档（r163c）＋fake 的 seen 断言各量一头，⛔ 在 fake 里重演写盘。
     struct FakeHost {
         allow: bool,
-        seen: Vec<(String, String)>,
+        seen: Vec<(String, Value)>,
     }
     impl BridgeHost for FakeHost {
-        fn approval(&mut self, tool: &str, detail: &str) -> bool {
-            self.seen.push((tool.to_string(), detail.to_string()));
+        fn approval(&mut self, tool: &str, facts: &Value) -> bool {
+            self.seen.push((tool.to_string(), facts.clone()));
             self.allow
         }
         fn write_tool(&mut self, tool: &str, _args: &Value) -> Result<Value, String> {
@@ -1118,9 +1182,28 @@ mod tests {
         // R198·这颗名字在两壳回答两个问题（全册 vs 本壳注册表）⇒ 交回 `total`＋`scope`，让 agent 分得清拿到的是哪一份。
         assert_eq!(out["result"]["total"], json!(DESKTOP_TOOLS.len()), "total 与注册表颗数分家＝那句真话变假话");
         assert_eq!(out["result"]["scope"], json!("desktop-registry"), "scope 缺席＝子集被当成全册");
-        // 名册颗数现读（九颗＝4 读＋5 写；R200／#146 加了 `sys.describeTool` 这一颗读）。审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
+        // 名册的**读写切分**由下面那颗 `registry_read_write_split_is_measured` 量（现读 5 读＋5 写），
+        // 这里⛔ 再留快照——旧版这句写的是"九颗＝4 读＋5 写"，而下面 assert 的早已是 10 颗（#146 加
+        // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
+        // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
         assert_eq!(tools.len(), 10, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck");
+    }
+
+    /// R229／#125：注册表的**读写切分**从此由这颗臂量，⛔ 再让注释当那本账。
+    /// 起因＝#125 那批"源码注释里的叙述性颗数"逐颗定性：八颗「现读 N 颗」里七颗站得住
+    /// （四颗明写是历史／反事实，三颗那颗数已有尺或类型层背书），剩下这一族数是**死数字**——
+    /// 注释写着"4 读＋5 写"而同一跑 assert 的是 10 颗。判据来源＝表本身那颗 `perm`，
+    /// ⛔ 在这里抄名单（名单轴由 `approving_ids()` 现算、颗数由 `approval_needs_and_facts_shapes_agree` 棘轮）。
+    #[test]
+    fn registry_read_write_split_is_measured_not_narrated() {
+        let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
+        let write = DESKTOP_TOOLS.len() - read;
+        assert_eq!(read, 5, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用");
+        assert_eq!(write, 5, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分");
+        // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
+        assert!(DESKTOP_TOOLS.iter().all(|t| t.perm == "read" || t.perm == "file-write" || t.perm == "config-write"),
+            "注册表冒出词表外的 `perm` 值＝上面那两颗切分计数会静默把新档归错一类");
     }
 
     /// R200／#151：目录里那颗 `surfaces` 必须＝**生效契约**的原值。
@@ -1183,7 +1266,9 @@ mod tests {
     #[test]
     fn agent_facing_strings_stay_free_of_hardcoded_counts() {
         let src = include_str!("mcpserver.rs");
-        let card = src.split("id: \"sys.listTools\"").nth(1).expect("sys.listTools 那张卡片没了").split("required: &[]").next().unwrap();
+        // ⚠ 卡片体的**尾锚**：R226／#123 摘掉了 `required: &[]` 那颗（必填归名册），改按下一颗字段 `returns:` 收口
+        // ——搬走一段代码＝同批搬走指着它的所有针（名册 734 族），否则这把尺会在自己的锚上读到整段尾巴。
+        let card = src.split("id: \"sys.listTools\"").nth(1).expect("sys.listTools 那张卡片没了").split("returns:").next().unwrap();
         for bad in ["只读三颗", "恒为 0 颗", "0 颗"] {
             assert!(!card.contains(bad), "目录卡片 description 里又出现「{bad}」＝颗数被抄进面向 agent 的话里");
         }
@@ -1400,6 +1485,57 @@ mod tests {
         std::fs::remove_dir_all(&root).ok();
     }
 
+    /// R240／#116 余下半：**同一颗进程里改档，下一枪就按新档判**（桌面 `gates::grants_effective` 逐枪现读）。
+    /// 这一格量的是先前那批闸③格子够不到的那一半——`bridge_follows_the_project_grants_byte_boundaries` 的循环里
+    /// 每案期望都是「拒」⇒ 就算只读第一份然后全缓存，它也照绿（名册 411 那一族恒真）。这里把**下落反过来**：
+    /// 先拒（白名单外）→ 就地改档（放进白名单）→ 再打同一颗＝放行，⛔ 换进程、⛔ 重启；
+    /// 然后再反向一次（摘掉那颗＝重新收窄），两半都归下一枪。
+    /// 扩展壳自 R240 起跟上同一口径（`executeTool` 头上那一发 `freshGrants`），正件在
+    /// `tests/unit/extensionHost.test.ts` 的「闸③臂⑥」——两壳各量各的，⛔ 拿一边的读数替另一边说话。
+    #[test]
+    fn bridge_rereads_the_grants_file_on_every_call() {
+        let root = std::env::temp_dir().join(format!("vv-mcp-gr-hot-{}", audit::trace_id()));
+        std::fs::create_dir_all(root.join(".vv")).unwrap();
+        let deny = r#"{"subjects":{"agent":"readonly"},"profiles":{"readonly":["sys.listTools"]}}"#;
+        let allow = r#"{"subjects":{"agent":"readonly"},"profiles":{"readonly":["sys.listTools","bindings.get"]}}"#;
+        std::fs::write(root.join(".vv/api.grants.json"), deny).unwrap();
+        let first: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"bindings.get","args":{}}"#, &mut fake(true))).unwrap();
+        assert_eq!(first["code"], json!("NOT_GRANTED"), "起手那一枪就该被旧白名单拦（否则下面「改档后放行」量不到东西）：{first}");
+        // 用户就地改档：⛔ 换进程、⛔ 重启窗口
+        std::fs::write(root.join(".vv/api.grants.json"), allow).unwrap();
+        let second: Value = serde_json::from_str(&handle_line(&root, r#"{"id":2,"tool":"bindings.get","args":{}}"#, &mut fake(true))).unwrap();
+        assert_eq!(second["ok"], json!(true), "改档后下一枪仍被拦＝档案被 cache 在第一发上（扩展壳 R240 之前正是这么坏的）：{second}");
+        std::fs::write(root.join(".vv/api.grants.json"), deny).unwrap();
+        let third: Value = serde_json::from_str(&handle_line(&root, r#"{"id":3,"tool":"bindings.get","args":{}}"#, &mut fake(true))).unwrap();
+        assert_eq!(third["code"], json!("NOT_GRANTED"), "摘掉绑定后下一枪照旧放行＝只朝「放宽」那一半现读，收窄还守着旧档：{third}");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// R241／#174：`.vv/api.json`（能力契约覆盖）也是**每一发现读**——桌面把 `gates::effective(root)`
+    /// 摊在每一发决策头上（Rpc 支路・`doc_line_closed`・`status`・桥的三发），改完那份档下一枪就按新账判。
+    /// 为什么还要再立一格：先前那两档各⛔ 够到这一维——`rpc_surface_gate_follows_the_project_overlay`
+    /// 把 `fold_api_overlay(Some(…))` 的**字面量结果**直接交给 `gate_rpc`＝证到判定而⛔ 证到"读盘→生效"
+    /// （#129 那一族），`bridge_follows_the_project_overlay` 只走"关掉"那一向（名册 939：一族格子期望
+    /// 全朝同一个下落时，缓存了第一份也照绿）。这里两个方向都在**同一颗进程**里量。
+    /// 扩展壳同口径的正件＝`tests/unit/extensionHost.test.ts` 的「#174（R241）」那格＋`apiOverlay.test.ts` ⑧ 那组接线锚。
+    #[test]
+    fn bridge_rereads_the_overlay_file_on_every_call() {
+        let root = std::env::temp_dir().join(format!("vv-mcp-ov-hot-{}", audit::trace_id()));
+        std::fs::create_dir_all(root.join(".vv")).unwrap();
+        let closed = r#"{"surfacesGlobal":{"mcp":false}}"#;
+        let open = r#"{"surfacesGlobal":{"mcp":true}}"#;
+        std::fs::write(root.join(".vv/api.json"), closed).unwrap();
+        let cut: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"sys.listTools"}"#, &mut fake(true))).unwrap();
+        assert_eq!(cut["code"], json!("SURFACE_DENIED"), "起手要被那份关档拦住（否则下面「改回开着后放行」量不到东西）：{cut}");
+        std::fs::write(root.join(".vv/api.json"), open).unwrap();
+        let ok: Value = serde_json::from_str(&handle_line(&root, r#"{"id":2,"tool":"sys.listTools"}"#, &mut fake(true))).unwrap();
+        assert_eq!(ok["ok"], json!(true), "改回开着之后下一枪仍被拦＝生效账被 cache 在第一发上（扩展壳 R241 之前正是这么坏的）：{ok}");
+        std::fs::write(root.join(".vv/api.json"), closed).unwrap();
+        let cut2: Value = serde_json::from_str(&handle_line(&root, r#"{"id":3,"tool":"sys.listTools"}"#, &mut fake(true))).unwrap();
+        assert_eq!(cut2["code"], json!("SURFACE_DENIED"), "再关一次不生效＝只朝「放宽」那一半现读，收窄还守着旧账：{cut2}");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
     /// R200／#146（D1）：主形态上 agent 从此能问"这颗我现在能打吗、被哪道闸拦"而⛔ 先打一枪。
     /// 走**真桥**（`handle_line`）＝注册表、分发臂、`gates::probe`、生效契约与档案全串在一起过一遍。
     /// 三档各钉一头：本壳没这颗＝"未登记"（#146 的本体就是这一档）・缺必填要点名是哪颗・
@@ -1421,7 +1557,7 @@ mod tests {
         assert!(got["card"].is_object(), "深档要带本壳那颗卡（title/schema），agent 才⛔ 猜参数");
         assert!(
             got["contract"]["idempotent"].is_boolean(),
-            "R200／#136：`idempotent` 要交得出去——契约在册 36 颗都写它、schema 可写、两份文档说它是「可重放标志」，而深档以前⛔ 带＝那颗标志一个读者都没有：{got}"
+            "R200／#136：`idempotent` 要交得出去——契约里带这颗键的那批都写它（名单由 `contractSchemas` 那档尺数）、schema 可写、两份文档说它是「可重放标志」，而深档以前⛔ 带＝那颗标志一个读者都没有：{got}"
         );
         assert_eq!(got["asked"]["surface"], json!("mcp"));
         assert_eq!(got["caller"]["subject"], json!("agent"), "调用方身份⛔ 从线上来（#139 那颗纪律）");
@@ -1572,14 +1708,93 @@ mod tests {
     fn approval_is_asked_before_the_tool_touches_anything() {
         let root = std::env::temp_dir().join(format!("vv-ap-y-{}", audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
+        const BODY: &str = "module top; endmodule\n";   // 字节数由这颗串自己算（⛔ 手点那颗数）
         let mut host = fake(true);
-        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":5,"tool":"fs.writeTextFile","args":{"uri":"top.v","content":"module top; endmodule\n"}}"#, &mut host)).unwrap();
+        // 请求体由 json! 拼（⛔ format! 塞进串里：BODY 带真换行，JSON 里那就是裸换行＝parse 先炸，
+        // 那一炸会被读成"桥没问人"——我这批第一跑就是这么红的，红的是我的探针而⛔ 产品）
+        let req = json!({ "id": 5, "tool": "fs.writeTextFile", "args": { "uri": "top.v", "content": BODY } }).to_string();
+        let out: Value = serde_json::from_str(&handle_line(&root, &req, &mut host)).unwrap();
         assert_eq!(host.seen.len(), 1, "requiresApproval 的颗必须问过人才动手");
         assert_eq!(host.seen[0].0, "fs.writeTextFile");
-        assert!(host.seen[0].1.contains("top.v") && host.seen[0].1.contains("字节"), "卡上那句要说动哪颗多大段: {}", host.seen[0].1);
+        // R224：桥递上去的是**事实**（kind/target/bytes/overwrite），句子归浮卡的 t()。
+        // 那颗 `overwrite` 是旧文案漏掉的——人在不知道这次会不会盖档的情况下点头（#143/#162）。
+        let facts = &host.seen[0].1;
+        assert_eq!(facts["kind"], json!("writeTextFile"), "桥该交事实形: {facts}");
+        assert_eq!(facts["target"], json!("top.v"));
+        assert_eq!(facts["bytes"], json!(BODY.len()), "多大一段＝UTF-8 字节数");
+        assert_eq!(facts["overwrite"], json!(false), "没带 overwrite 也得把这颗事实送到卡上");
+        assert!(!facts.to_string().contains("字节"), "⛔ 再在桥上拼人话: {facts}");
         // 点头后走到 write_tool——FakeHost 故意 NOT_REGISTERED（⛔ 落盘），证明"点头＝放行到实体"这一步成立
         assert_eq!(out["ok"], json!(false));
         assert_eq!(out["code"], json!("NOT_REGISTERED"), "点头后该被放行进实体分发（fake 的实体故意缺席）");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// R224／#162：名册等式——**要不要点头 ⇔ 有没有事实形**，一张表两颗尺（另一头＝扩展壳的
+    /// `tests/unit/approvalFactsPair.test.ts`）。旧表正好在这条上等式两边各错一处：
+    /// 两颗不点头的工具配了文案（走不到），点头的 `host.importLegacyData` 配空函数（盲批）。
+    #[test]
+    fn approval_needs_and_facts_shapes_agree() {
+        let mut approving = 0;
+        for t in DESKTOP_TOOLS {
+            let has_facts = crate::approval::facts_for(t.id, &json!({}))["kind"] != json!("none");
+            assert_eq!(t.requires_approval, has_facts,
+                "{}：要不要点头与有没有事实形分岔（true+无＝盲批／false+有＝走不到的死文案）", t.id);
+            if t.requires_approval { approving += 1; }
+        }
+        // 桌面在册且要点头的颗数棘轮（现读＝fs.writeTextFile＋host.importLegacyData）
+        assert_eq!(approving, 2, "要点头的在册颗数变了＝名册与 facts_for 同批扩，先把两处补齐再改这颗");
+    }
+
+    /// R226／#123：MCP 线的必填**只许一份**＝`shared/apiRequired.json` 的 `mcp` 段。
+    /// 旧形状是两份：闸吃这张表的 `required: &[…]`，对外的 `inputSchema` 里那些 schema 函数**又手写一遍**
+    /// `"required"`——同一颗工具两份真值，谁漂了都静默（agent 照 schema 打、闸按那份拒）。
+    /// 三问：① 名册 id 集合 ⇔ 这张表（双向）；② 对外 schema 那颗由名册注入且与名册逐颗相等；③ 非空那一维⛔ 为零。
+    #[test]
+    fn mcp_required_has_one_owner_the_roster() {
+        let mut ids: Vec<String> = DESKTOP_TOOLS.iter().map(|t| t.id.to_string()).collect();
+        ids.sort();
+        assert_eq!(crate::gates::mcp_roster_keys(), ids,
+            "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
+        assert_eq!(ids.len(), 10, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）");
+        let mut non_empty = 0;
+        for t in DESKTOP_TOOLS {
+            let s = published_schema(t.id, (t.schema)());
+            let req = crate::gates::mcp_required(t.id);
+            if req.is_empty() {
+                assert!(s.get("required").is_none(), "{}：没必填却带出 `required` 键＝第二份真值的形状回来了", t.id);
+            } else {
+                non_empty += 1;
+                let got: Vec<String> = s["required"].as_array().unwrap_or_else(|| panic!("{} 的 schema 缺 required", t.id))
+                    .iter().map(|v| v.as_str().unwrap().to_string()).collect();
+                assert_eq!(got, req, "{}：对外的 schema 与名册不等（agent 照这张打、闸照那份拒）", t.id);
+            }
+        }
+        assert!(non_empty >= 2, "带必填的在册颗数＝{non_empty}＝②那一臂在空档上恒真，先在非零档上称");
+        // 登记表这颗档里⛔ 再有第二份真值：字段与字面串都摘干净了。
+        // ⚠ 扫的是**剥掉注释后的代码**——本文件那两段说明文字里逐字写着旧形状（名册 483／877，
+        // 今天第四、五犯：禁项尺扫整档＝抓红我自己解释这刀为什么挨的注释；TS 侧同一颗尺见 `callerIdentity.test.ts` 的 ②）。
+        let code: String = include_str!("mcpserver.rs")
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("//"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let forbidden = ["required: &", "["].concat();
+        assert!(!code.contains(forbidden.as_str()), "登记表又写回字段字面串＝名册之外长了第二份真值");
+        assert!(code.contains("mcp_required("), "正件：执行线该在名册上读必填（这颗反钉⛔ 是把代码做哑）");
+    }
+
+    /// R226／#123 的行为那一手：缺必填这一枪，报的是**名册里**那颗键名，且在问人之前就拒
+    /// （旧测试只演过"实参齐全"那一发＝名册读没读到那颗串，红不出来）。
+    #[test]
+    fn missing_required_names_the_roster_key_and_precedes_approval() {
+        let root = std::env::temp_dir().join(format!("vv-req-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let mut host = fake(true);
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":7,"tool":"fs.writeTextFile","args":{"content":"x"}}"#, &mut host)).unwrap();
+        assert_eq!(out["code"], json!("BAD_ARGS"), "缺必填＝BAD_ARGS（实参齐全那一发另有那颗审批臂量）");
+        assert!(out["message"].as_str().unwrap_or("").contains("uri"), "该点名名册里那颗 `uri`：{}", out["message"]);
+        assert_eq!(host.seen.len(), 0, "缺实参这枪在**问人之前**就该拒（⛔ 让人点一颗注定失败的允许票）");
         std::fs::remove_dir_all(&root).ok();
     }
 

@@ -7,6 +7,8 @@ import { listTools } from './toolRegistry';
 import { tIn, tSchemaIn } from './i18n';   // i18n：API_REFERENCE 锁 en（I18N_DESIGN §二 B 方案）
 import { loadApiContract } from './apiSurface';
 import { AUDIT_VERDICTS } from './apiAudit';
+import { CODE_VERDICTS } from '../../shared/apiVerdicts';   // R219／#124：错误码名单由主人给（旧版这里手打 5 颗，两壳实际会交回 `Object.keys(CODE_VERDICTS).length` 颗＝第四份说明书那一族）
+import { gateChainSentence, auditGatePhrase } from '../../shared/gateOrder';   // R231／#166：号-道-码那条链的名册（旧版这句是 apiDoc 里手写的，`CONFIG_PROTOCOL.md` §9.4 与审计那句又各抄一遍＝三处散文谁也不是正本）
 
 /** 渲染整份 API_REFERENCE.md（UTF-8、无前置 BOM；表格列=契约×registry 的并集真相）。 */
 export function renderApiReference(): string {
@@ -19,9 +21,9 @@ export function renderApiReference(): string {
   lines.push(`> apiVersion \`${c.apiVersion}\` · 生成工具数 **${tools.length}** · 调用面 ${Object.entries(c.surfacesGlobal ?? {}).map(([k, v]) => `${k}=${v ? '开' : '关'}`).join(' / ')}`);
   lines.push('>');
   lines.push('> **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。');
-  lines.push('> **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。');
-  lines.push(`> **审计**：每次过闸一行 JSONL 落 \`.vv/audit/trace-YYYY-MM-DD.jsonl\`（那颗日期串由 \`Date.toISOString().slice(0,10)\` 出，带连字符——正本 \`apiAudit.ts\`，⛔ 信上一版文档的口头描述）。每行两颗身份槽：\`subject\`＝调用方**身份**（闸③ grants 按它放行），\`channel\`＝**端点**（闸② surfaces 按它放行；rpc/ui/mcp/cli）。verdict ${AUDIT_VERDICTS.length} 值：${AUDIT_VERDICTS.join('/')}；args 只记形状摘要（⛔ 值）。`);
-  lines.push('> **错误标签**：`[API_NOT_REGISTERED]` / `[API_SURFACE_DENIED]` / `[API_NOT_GRANTED]` / `[API_NOT_APPROVED]` / `[API_BAD_ARGS]`（机读 code = 去掉 `[API_]` 壳；拒单那行 `note` 必带这颗码）。');
+  lines.push(`> ${gateChainSentence()}`);
+  lines.push(`> **审计**：每次过闸一行 JSONL 落 \`.vv/audit/trace-YYYY-MM-DD.jsonl\`（那颗日期串由 \`Date.toISOString().slice(0,10)\` 出，带连字符——正本 \`apiAudit.ts\`，⛔ 信上一版文档的口头描述）。每行两颗身份槽：\`subject\`＝调用方**身份**（${auditGatePhrase('grants')}），\`channel\`＝**端点**（${auditGatePhrase('surface')}；rpc/ui/mcp/cli）。verdict ${AUDIT_VERDICTS.length} 值：${AUDIT_VERDICTS.join('/')}；args 只记形状摘要（⛔ 值）。`);
+  lines.push(`> **错误标签**（共 ${Object.keys(CODE_VERDICTS).length} 颗・名单＝\`shared/apiVerdicts.ts\` 的 \`CODE_VERDICTS\` 键，R219／#124 起由主人渲染——旧版这里手打几颗就漏几颗）：${Object.keys(CODE_VERDICTS).map((k) => `\`[API_${k}]\``).join(' / ')}（机读 code = 去掉 \`[API_]\` 壳；拒单那行 \`note\` 必带这颗码）。`);
   lines.push('> **调用号**：每次调用一颗 `traceId`——拒单时它同时在 `ToolError.traceId`、RPC 回包的 `trace` 与账本那一行上（同一串）。拿着"被拒"来查，⛔ 靠猜是哪一行。');
   lines.push('> **怎么取数（深度四档 D0–D3）**：`sys.listTools`（全表浅档）→ `sys.describeTool`（单颗深档＋闸前预演，⛔ 执行）→ `sys.selfCheck`（整套调用层现在能不能用、哪道闸在拦）→ `sys.readAudit`（账本原文）。轴与规程见 [CONFIG_PROTOCOL.md §9.7](./CONFIG_PROTOCOL.md)。');
   lines.push('> **回值那一栏（R173②）**：每颗详情里的 \`returns\` ＝契约那份**成功回值形状**（语法正本 `shared/returnsShape.ts`；` | ` 分互斥下落、`?` 可缺席、行首 `+` 是条件键）。它⛔ 是手抄：`tests/unit/contractReturns.test.ts` 在假宿主里真打只读那几十颗，拿真回包的顶层键名对着它比——形状漂了当场红。失败⛔ 在这一栏表达（一律抛 `ToolError`，见上面那颗错误标签与每颗的 `hint`）。');
@@ -58,7 +60,7 @@ export function renderApiReference(): string {
   lines.push('');
   lines.push('## 尚未收编（第二批挂账）');
   lines.push('');
-  // ⚠ 这一节的颗数⛔ 再手打：上一版写「dispatch 的 6 颗 webview RPC」而契约的 rpc 面现读 9 颗——
+  // ⚠ 这一节的颗数⛔ 再手打：上一版写「dispatch 的 N 颗 webview RPC」而契约的 rpc 面早换了个数——
   //   本文件的立身之本就是「⛔ 手写文档必漂移」，挂账清单当然也不例外，一律从契约×registry 现算。
   const registeredIds = new Set(tools.map((t) => t.id));
   const contractIds = Object.keys(c.tools);

@@ -377,7 +377,7 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                     a.push(tool.to_string());
                 }
             }
-            // R161：默认接自家 mcp 桥（47 颗有闸有账的工具）；VV_DISABLE_MCP=1 摘桥对比
+            // R161：默认接自家 mcp 桥（有闸有账的那批工具，名单与颗数由 `sys.listTools` 现报）；VV_DISABLE_MCP=1 摘桥对比
             a.extend(claude_mcp_args(&app, &cwd));
             (
                 executable_for(&AgentBackend::Claude, |k| std::env::var(k).ok()),
@@ -402,7 +402,17 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 crate::mcpserver::registry_len()
             )
         } else {
-            format!("⚠ 桌面壳自带桥已就位（R163-C）：agent 经注册表 {} 颗看着这个工程（sys.listTools 现读清单；每枪进 .vv/audit 账，subject=agent）。写面三颗（fs.writeTextFile／host.copyToSandbox／host.setDocBindings）要在屏审批卡上有人点\"允许\"才动手——没人点头或 540s 超时＝拒（fail-closed）。原生写面本轮已收窄（Edit／Write／NotebookEdit／Bash 一律拒绝）。要免审批的放开得明确设 permissionMode=\"bypassPermissions\"（那句也照样上屏）。", crate::mcpserver::registry_len()).to_string()
+            // R227／#118＋#150：这句是发给 agent 的**进路文本**，旧版手写了两份数——"写面三颗
+            // （fs.writeTextFile／host.copyToSandbox／host.setDocBindings）"（现读：那三颗里只有第一颗要点头，
+            // 名单早已不符）与"540s 超时"（帽的正本＝`approval.rs::APPROVAL_TIMEOUT_SECS`）。
+            // 口径同 #150：数与名单一律现算，句里只指档位名。
+            let approving = crate::mcpserver::approving_ids();
+            let gate = if approving.is_empty() {
+                "本桌面壳现读⛔ 需要点头的在册工具（名单＝sys.listTools 现报）".to_string()
+            } else {
+                format!("{} 颗（{}）要在屏审批卡上有人点\"允许\"才动手", approving.len(), approving.join("／"))
+            };
+            format!("⚠ 桌面壳自带桥已就位（R163-C）：agent 经注册表 {} 颗看着这个工程（sys.listTools 现读清单；每枪进 .vv/audit 账，subject=agent）。要人点头的在册工具：{}——没人点头或 {}s 超时＝拒（fail-closed）。原生写面本轮已收窄（Edit／Write／NotebookEdit／Bash 一律拒绝）。要免审批的放开得明确设 permissionMode=\"bypassPermissions\"（那句也照样上屏）。", crate::mcpserver::registry_len(), gate, crate::approval::APPROVAL_TIMEOUT_SECS).to_string()
         })
     } else {
         Some("⚠ 本轮 agent 放开在跑（claude＝bypassPermissions，aider＝--yes-always）：原生工具不做任何安全确认——它若用原生 Write/Bash 改文件，既不过桥的闸、也⛔ 进 .vv/audit 那本账（桥上的只读注册表照有账，但它⛔ 必经）。".to_string())

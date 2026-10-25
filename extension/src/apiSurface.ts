@@ -25,7 +25,7 @@ const DEFAULTS = defaults as unknown as ApiContract;
  *  改那颗表必同批改 `schemas/vv-api-overlay.schema.json` 的 `propertyNames`。 */
 export const OVERLAY_ENTRY_KEYS = SHARED_OVERLAY_ENTRY_KEYS;
 /** 合并后的生效契约（工程覆盖载入前＝默认账）。
- *  ⚠ `loadProjectApiOverride` 每次载入**都从默认账重算**——⛔ 让上一个工程/上一次载入的收窄留在身上：
+ *  ⚠ `refreshApiContract` 每次载入**都从默认账重算**——⛔ 让上一个工程/上一次载入的收窄留在身上：
  *    句头注写的"文件不存在＝静默"只有在这个前提下才是真话（否则"这扇没上闸"读成"没闸"，
  *    而 `sys.selfCheck` 会拿着上一份收窄说现在）。 */
 let merged: ApiContract = DEFAULTS;
@@ -43,7 +43,8 @@ let lastFoldNarrowed = false;
 
 export function loadApiContract(): ApiContract { return merged; }
 
-/** 端点是否可调用此工具（闸②端点：总开关 ∧ 那颗工具自己的端点集；闸③档案见 `apiGrants.checkGrant`）。 */
+/** 端点是否可调用此工具（闸②端点：总开关 ∧ 那颗工具自己的端点集；闸③档案见 `shared/apiGrants::grantAllows`，
+ *  那份折结果由 `executeTool` 每枪现读——`apiGrants.freshGrants`，R240）。 */
 export function canSurface(toolId: string, surface: 'ui' | 'rpc' | 'mcp' | 'cli'): boolean {
   return surfaceOpen(merged, toolId, surface);
 }
@@ -67,8 +68,17 @@ export function toolIdForRpc(method: string): string | undefined {
 /**
  * 读工程层 `.vv/api.json` 并合并（只收窄）；返回被拒原因数组（合法时为空）。
  * 文件不存在＝静默（阶段一常态）。
+ *
+ * ⚠ **这颗就是那份档的"生效账"刷新点**（R241／#174）：桌面在**每一发决策**头上重折
+ *  （`gates::effective(root)` 出现在 Rpc 支路・`doc_line_closed`・`status`・桥的 `handle_line`／`describe_tool`／`self_check`），
+ *  扩展壳此前只在 activate 折一次 ⇒ 工程写下 `surfacesGlobal.doc=false` 之后，桌面下一发画布保存当场拒、
+ *  VS Code 照旧让它写盘＝**闸②在两壳不同时刻生效**（与 #116 那半颗 grants 是同一族病，R240 已把 grants 那头收掉）。
+ *  现在两个决策漏斗各刷一发：`toolRegistry.executeTool` 头上（盖住 ui/rpc/mcp 三条线＋预演＋姿态读数）・
+ *  `customEditors` 文档通道那两颗写面之前（那条线⛔ 走 `executeTool`，#140 登记过）。
+ * 隐式性没消（53 处读者仍走 `loadApiContract()`/`canSurface()` 这类同步出口，把实参穿下去是另议的工程），
+ * **消的是过期性**：任何一发决策读到的都是**这一发起点时**盘上那份。
  */
-export async function loadProjectApiOverride(context: vscode.ExtensionContext): Promise<string[]> {
+export async function refreshApiContract(context: vscode.ExtensionContext): Promise<string[]> {
   merged = DEFAULTS;                                  // 从默认账重算（含"这扇没覆盖档"那一格）
   lastOverride = { present: false, rejects: [] };
   lastFoldNarrowed = false;

@@ -1,0 +1,29 @@
+{
+  "_说明": [
+    "闸序名册：**号 ↔ 那道闸 ↔ 拒它的错误码** 的一份主人（R231／#166）。",
+    "在名册之前，这条映射住在三处散文里，谁也不是正本：`extension/src/apiDoc.ts` 那句手写的「闸序（硬）」",
+    "（生成的 `docs/API_REFERENCE.md` 卷首＝agent 读的那份说明书）、`docs/CONFIG_PROTOCOL.md` §9.4 的串号句、",
+    "以及 `apiDoc.ts` 审计那句里手抄的两处「闸③ grants 按它放行」／「闸② surfaces 按它放行」。",
+    "#128／#150／#161 那一族的教训＝面向 agent 的话里⛔ 抄第二遍数；这一档补的是同一族的**号-道**那一维。",
+    "",
+    "消费者（三头，改这颗档必须三头都跑）：",
+    "  1) `extension/src/apiDoc.ts` —— 由 `order` 渲染那句「闸序（硬）」与审计那句里的两颗「闸N …按它放行」；",
+    "     正件＝`pnpm api:doc` 之后 `docs/API_REFERENCE.md` **一字不变**（名册复现得了正本，才谈得上搬走手写）。",
+    "  2) `tests/unit/gateOrder.test.ts` —— ①每行的 `codes` 都住在码表主人 `shared/apiVerdicts.ts::CODE_VERDICTS`",
+    "     里（⛔ 第二本码表）；②`apiDoc.ts` 源码里⛔ 再出现任何一行 `label` 的逐字（手写回来了当场红）；",
+    "     ③生成物那句按行包含 `号 空格 label` 且⛔ 混进第五道；④审计那句里两颗号与名册一致。",
+    "  3) cargo `src-tauri/src/gates.rs::gate_order_codes_are_emitted_by_the_desktop` —— `include_str!` 吃**同一颗档**，",
+    "     断言每行的 `codes` 在桌面侧真发得出（号-道-码三角跨语言绑住：文档说有这道闸，代码就得真会给它发这颗码）。",
+    "",
+    "`sep` 那颗是**行间连接符**（含前导空格），不是装饰：旧版 ③ 那行末尾是反引号，排版上前空一格，",
+    "另三行末尾是全角括号，前面⛔ 空格。写进名册是为了让生成串与手写串**逐字节相等**——⛔ 靠渲染器猜排版。",
+    "`auditShort` 只有两行有：那颗是审计行里「谁按它放行」的短名（`subject`↔grants・`channel`↔surfaces，#130）。"
+  ],
+  "order": [
+    { "no": "①", "key": "register", "label": "登记（registry∧契约双查）", "codes": ["NOT_REGISTERED"], "sep": "→ " },
+    { "no": "②", "key": "surface", "label": "surfaces（全局开关∧工具面）", "codes": ["SURFACE_DENIED"], "sep": "→ ", "auditShort": "surfaces" },
+    { "no": "③", "key": "grants", "label": "档案 `.vv/api.grants.json`", "codes": ["NOT_GRANTED"], "sep": " → ", "auditShort": "grants" },
+    { "no": "②′", "key": "args", "label": "实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）", "codes": ["BAD_ARGS"], "sep": "→ " },
+    { "no": "④", "key": "approval", "label": "`requiresApproval` 且调用方非交互 ⇒ HITL 弹窗", "codes": ["NOT_APPROVED"], "sep": "" }
+  ]
+}

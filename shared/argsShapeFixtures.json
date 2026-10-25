@@ -1,0 +1,34 @@
+{
+  "_说明": "R221／#131 后半：两壳 argsDigest 的**成对夹具**——形状串的字面写法两壳各自保留（正本 `src-tauri/src/audit.rs:66`：「串形不钉」），但三件事必须同源：① 键名与顺序、② 一颗字符串的**字节数**（⚠ R218 之前扩展壳数的是 UTF-16 单位却标 `B`＝自述⛔ 是它说的那件东西，一遇中文两壳那颗数就岔开）、③ 底线：原值⛔ 落进账。",
+  "_用法": "vitest `tests/unit/argsShapePair.test.ts` 吃 `expect.ts`；cargo `audit.rs::digest_of_matches_shared_fixtures` 吃 `expect.rust`。两颗都是**同一份**夹具 ⇒ 任一壳改了字节算法而另一壳没跟，当场红。",
+  "cases": [
+    {
+      "case": "纯 ASCII 路径（两壳历史上唯一对得上的那一档）",
+      "args": { "path": "examples/alu_top.v" },
+      "keys": ["path"],
+      "forbid": ["alu_top"],
+      "expect": { "ts": "path:string(18B)", "rust": "path=str:18" }
+    },
+    {
+      "case": "中文档名（UTF-8 三字节一颗：`电源` = 6B，而 JS `.length` 会数成 2）",
+      "args": { "doc": "电源.v" },
+      "keys": ["doc"],
+      "forbid": ["电源"],
+      "expect": { "ts": "doc:string(8B)", "rust": "doc=str:8" }
+    },
+    {
+      "case": "标量与嵌套同场：数字／布尔／null／数组／对象都⛔ 带值",
+      "args": { "b": true, "n": 1234567, "z": null, "arr": [1, 2, 3], "o": { "k": "v" } },
+      "keys": ["arr", "b", "n", "o", "z"],
+      "forbid": ["1234567", "true"],
+      "expect": { "ts": "arr:array[3],b:boolean,n:number(7d),o:object(9B),z:null", "rust": "arr=arr,b=bool,n=num,o=obj,z=null" }
+    },
+    {
+      "case": "emoji（代理对：JS `.length`=2 而 UTF-8=4B）＋空串（0B，⛔ 被当「没说」抹掉）",
+      "args": { "e": "🔌", "empty": "" },
+      "keys": ["e", "empty"],
+      "forbid": ["🔌"],
+      "expect": { "ts": "e:string(4B),empty:string(0B)", "rust": "e=str:4,empty=str:0" }
+    }
+  ]
+}

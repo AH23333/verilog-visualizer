@@ -66,7 +66,7 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     // 用 approval 事件当扳机（卡上下＝在途数变了，角标该重读）
     await page.evaluate(() => {
       const orig = window.__vvHost.pushApproval;
-      window.__vvHost.pushApproval({ approvalId: 'zz111111', tool: 'fs.writeTextFile', detail: '触发角标重读' });
+      window.__vvHost.pushApproval({ approvalId: 'zz111111', tool: 'fs.writeTextFile', facts: { kind: 'writeTextFile', target: 'badge.v', bytes: 5, overwrite: false } });
     });
     await sleep(250);
     // 摘掉审批卡（不点钮，直接收——本档测的是角标不是卡）

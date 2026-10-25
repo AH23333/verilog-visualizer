@@ -5,13 +5,16 @@
 // 反复登记的"屏幕上看不见＝等于不存在"一族（R172 帽文案、R167a 拒单上屏都是这族）。
 // 真机 emit 接线（approval.rs request→app.emit 全窗）归 §6 点验单；这颗量协议与卡本体。
 //
-//  [1] push {vvh:push,op:approval,event} ⇒ 屏幕出现 [data-vv-approval] 卡，标题含工具名、正文含 detail
+//  [1] push {vvh:push,op:approval,event:{facts}} ⇒ 屏幕出现 [data-vv-approval] 卡，标题含工具名、正文含目标与字节数
 //  [2] 点「允许」⇒ 卡立刻收＋假宿主收到 agentApproval{approvalId,approved:true}（reqs 里没有第二发）
 //  [3] 点「拒绝」⇒ approved:false（摇头与超时同路不同账，这里量钮把结论送对）
 //  [4] 同一 approvalId 重复推 ⇒ 屏上仍一张（⛔ 叠两张骗"还有颗没答"）
 //  [5] 两张不同颗堆叠 ⇒ 各按各的钮结算各的颗（点一张⛔ 顺手结算对家）
 //  [6] 迟到点击（宿主回 NOT_FOUND）⇒ 卡照收、不炸 pageerror（那颗已被超时结算，人⛔ 再改任何事）
-//  [7] 全程无 pageerror、无 4xx/5xx（favicon 豁免随 _ui 口径）
+//  [7] R224／#143：带 overwrite 与不带 overwrite 两张卡念**不同**一句＝会不会盖档必须看得见
+//  [8] R224／#162：host.importLegacyData 的卡说得出颗数与列名（旧版那颗 detail 是空串＝盲批）
+//  [9] 全程无 pageerror、无 4xx/5xx（favicon 豁免随 _ui 口径）
+
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -56,14 +59,15 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     }, { id, label });
     const approvals = () => page.evaluate(() => window.__vvHost.hist.approvals.slice());
 
-    // ── [1] 事件⇒卡上屏，文案带工具名与 detail ──
-    await push({ approvalId: 'aaaa0001', tool: 'fs.writeTextFile', detail: '写入 examples/alu_top.v（1234 字节）' });
+    // ── [1] 事件⇒卡上屏，文案由**事实**折出：动哪颗、多大一段、这次会不会盖档 ──
+    await push({ approvalId: 'aaaa0001', tool: 'fs.writeTextFile', facts: { kind: 'writeTextFile', target: 'examples/alu_top.v', bytes: 1234, overwrite: false } });
     await page.waitForFunction(() => !!document.querySelector('[data-vv-approval]'), { timeout: 4000 }).catch(() => { });
     const t1 = await page.evaluate(() => {
       const h = document.querySelector('[data-vv-approval="aaaa0001"]');
       return h ? h.textContent : null;
     });
-    if (t1 && t1.includes('fs.writeTextFile') && t1.includes('alu_top.v') && t1.includes('1234 字节')) ok('[1] 审批卡上屏且说得出动哪颗多大段');
+    // 'overwrite' 那颗 token 两语都留在句子里（它是实参名，⛔ 被译掉）⇒ 这颗选择器⛔ 随文案漂（#153 那一族）
+    if (t1 && t1.includes('fs.writeTextFile') && t1.includes('alu_top.v') && t1.includes('1234') && t1.includes('overwrite')) ok('[1] 审批卡上屏且说得出动哪颗多大段＋会不会盖档');
     else bad('[1] 卡缺席或文案缺料', JSON.stringify(t1));
 
     // ── [2] 点「允许」＝收卡＋回执 approved:true（只此一发）──
@@ -76,7 +80,9 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     } else bad('[2] 「允许」钮没找到', '');
 
     // ── [3] 点「拒绝」＝approved:false ──
-    await push({ approvalId: 'bbbb0002', tool: 'host.copyToSandbox', detail: '复制 2 颗 .djs 进沙盒' });
+    // 颗选 host.importLegacyData＝桌面**真会**问人点头的另一颗（旧版这里推 copyToSandbox，
+    // 那颗按契约⛔ 点头＝推一张屏幕上永远不会自己出现的卡，R224／#162 现读）
+    await push({ approvalId: 'bbbb0002', tool: 'host.importLegacyData', facts: { kind: 'importLegacy', count: 2, bytes: 12, names: ['甲.v', '乙.v'] } });
     await sleep(250);
     if (await clickBtn('bbbb0002', '拒绝')) {
       await sleep(300);
@@ -87,16 +93,16 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     } else bad('[3] 「拒绝」钮没找到', '');
 
     // ── [4] 重复事件⛔ 叠两张 ──
-    await push({ approvalId: 'cccc0003', tool: 'fs.writeTextFile', detail: '同一颗推两遍' });
-    await push({ approvalId: 'cccc0003', tool: 'fs.writeTextFile', detail: '同一颗推两遍' });
+    await push({ approvalId: 'cccc0003', tool: 'fs.writeTextFile', facts: { kind: 'writeTextFile', target: 'dup.v', bytes: 3, overwrite: false } });
+    await push({ approvalId: 'cccc0003', tool: 'fs.writeTextFile', facts: { kind: 'writeTextFile', target: 'dup.v', bytes: 3, overwrite: false } });
     await sleep(250);
     const c4 = await page.evaluate(() => document.querySelectorAll('[data-vv-approval="cccc0003"]').length);
     if (c4 === 1) ok('[4] 重复事件只一张卡');
     else bad('[4] 叠了 ' + c4 + ' 张', '');
 
     // ── [5] 两张堆叠各结各的 ──
-    await push({ approvalId: 'dddd0005', tool: 'host.setDocBindings', detail: '写「甲.djs」的绑定表' });
-    await push({ approvalId: 'eeee0006', tool: 'fs.writeTextFile', detail: '写乙.v' });
+    await push({ approvalId: 'dddd0005', tool: 'host.importLegacyData', facts: { kind: 'importLegacy', count: 1, bytes: 5, names: ['甲.djs'] } });
+    await push({ approvalId: 'eeee0006', tool: 'fs.writeTextFile', facts: { kind: 'writeTextFile', target: '乙.v', bytes: 9, overwrite: true } });
     await sleep(250);
     const two = () => page.evaluate(() => ['dddd0005', 'eeee0006'].filter((i) => !!document.querySelector('[data-vv-approval="' + i + '"]')).length);
     const c5 = await two();
@@ -118,7 +124,7 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
         const r = await window.__vvHost ? (async () => {
           // 走真链路：再推一张，然后让宿主回 NOT_FOUND（approvalMiss 未设⇒这条只能验"回执送达"；
           // NOT_FOUND 吞异常的形状由 [2][3] 的 catch 分支与 cargo 超时臂两头夹）
-          window.__vvHost.pushApproval({ approvalId: 'ffff0007', tool: 'fs.writeTextFile', detail: '迟到样本' });
+          window.__vvHost.pushApproval({ approvalId: 'ffff0007', tool: 'fs.writeTextFile', facts: { kind: 'writeTextFile', target: 'late.v', bytes: 4, overwrite: false } });
           await new Promise((x) => setTimeout(x, 200));
           const h = document.querySelector('[data-vv-approval="ffff0007"]');
           const b = h && [...h.querySelectorAll('button')].find((y) => y.textContent === '允许');
@@ -132,10 +138,37 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     if (late.gone && perr.length === 0) ok('[6] 点击即收卡，回执异常⛔ 冒到 pageerror（catch 自吞）');
     else bad('[6] 迟到形状不对', JSON.stringify(late) + ' perr=' + JSON.stringify(perr).slice(0, 200));
 
-    // ── [7] 全程干净 ──
+    // ── [7] R224／#143：overwrite 两档念**不同**句＝点头前看得见"这次会不会盖档" ──
+    // 桌面旧那句 `format!("写入 {}（{} 字节）")` 把这颗事实整个吞了（扩展壳那句带着它）＝两壳两套话，
+    // 且人在不知道会盖掉现有档的情况下点了允许。这一格量的是屏幕，不是单测。
+    await push({ approvalId: 'gg111001', tool: 'fs.writeTextFile', facts: { kind: 'writeTextFile', target: 'ow-on.v', bytes: 7, overwrite: true } });
+    await push({ approvalId: 'gg111002', tool: 'fs.writeTextFile', facts: { kind: 'writeTextFile', target: 'ow-off.v', bytes: 7, overwrite: false } });
+    await sleep(250);
+    const owTexts = await page.evaluate(() => ['gg111001', 'gg111002'].map((i) => {
+      const h = document.querySelector('[data-vv-approval="' + i + '"]');
+      return h ? h.textContent : null;
+    }));
+    const [owOn, owOff] = owTexts;
+    if (owOn && owOff && owOn !== owOff && /盖掉/.test(owOn) && /拒/.test(owOff)) ok('[7] 带/不带 overwrite 两张卡念不同句（各自点名会盖档 vs 会被拒）');
+    else bad('[7] 那颗事实被抹平', JSON.stringify(owTexts).slice(0, 300));
+    await page.evaluate(() => ['gg111001', 'gg111002'].forEach((i) => { const c = document.querySelector('[data-vv-approval="' + i + '"]'); if (c) c.remove(); }));
+
+    // ── [8] R224／#162：importLegacyData 的卡说得出颗数与列名（旧版那颗 detail 是空串＝盲批）──
+    await push({ approvalId: 'hh222001', tool: 'host.importLegacyData', facts: { kind: 'importLegacy', count: 3, bytes: 40, names: ['top.v', '', '旧部件.v'] } });
+    await sleep(250);
+    const impText = await page.evaluate(() => {
+      const h = document.querySelector('[data-vv-approval="hh222001"]');
+      return h ? h.textContent : null;
+    });
+    if (impText && impText.includes('3 颗') && impText.includes('top.v') && impText.includes('旧部件.v') && impText.includes('没给名字')) ok('[8] 搬旧档那张卡点名到颗数与列名（⛔ 再"没交代细节"）');
+    else bad('[8] 那颗卡还是看不见目标', JSON.stringify(impText));
+    await clickBtn('hh222001', '拒绝');
+    await sleep(150);
+
+    // ── [9] 全程干净 ──
     const net4xx = net.filter((x) => !x.includes('favicon'));
-    if (perr.length === 0 && net4xx.length === 0) ok('[7] 全程无 pageerror、无 4xx/5xx');
-    else bad('[7] 有脏', 'perr=' + JSON.stringify(perr).slice(0, 240) + ' net=' + JSON.stringify(net4xx).slice(0, 160));
+    if (perr.length === 0 && net4xx.length === 0) ok('[9] 全程无 pageerror、无 4xx/5xx');
+    else bad('[9] 有脏', 'perr=' + JSON.stringify(perr).slice(0, 240) + ' net=' + JSON.stringify(net4xx).slice(0, 160));
   } catch (e) {
     bad('[运行] 闸门自身炸', String(e).slice(0, 200) + ' | pageerror=' + JSON.stringify(perr).slice(0, 320));
   } finally {

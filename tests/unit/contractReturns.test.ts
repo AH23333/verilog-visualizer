@@ -51,8 +51,8 @@ describe('① 契约 returns：52 颗全要有，且每一串解析得动', () =
       }
     }
     expect(bad, `解析不动的声明：${bad.join(' | ')}`).toEqual([]);
-    // 分支数也要有读数：现读全表只有两颗用 ` | ` 分下落（res.parseFile 3 格・compile.hierarchy 2 格），
-    // 门槛钉 ≥2 且点这两颗的名——若那把尺聋了（全表只剩 1 个分支）这里必响，⛔ 靠 ②③ 兜。
+    // 分支数也要有读数：**颗数由下面 `multi` 那一列现算**（上一版这里散文写"只有两颗"，`sys.listTools` 进来后就成了谎），
+    // 门槛钉 ≥2 且点两颗老名字——若那把尺聋了（全表只剩 1 个分支）这里必响，⛔ 靠 ②③ 兜。
     const multi = Object.entries(branchCount).filter(([, n]) => n > 1).map(([id]) => id).sort();
     expect(multi.length).toBeGreaterThanOrEqual(2);
     expect(multi).toEqual(expect.arrayContaining(['compile.hierarchy', 'res.parseFile']));
