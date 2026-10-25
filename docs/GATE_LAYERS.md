@@ -335,7 +335,7 @@ r92 [1][2][3][4] ／ r83 [2b][4b][6][7][7b] ／ r115 [setup][1][3][4][6][7] ／ 
 那段**真垫片**的 `event.listen`，VS Code 形状照旧直发 window message）；② 新增 `listSources`/`readSource`/`listDocs` 三臂；
 ③ `hist.reads`/`problemItems` 两列读数。⇒ 复跑吃它的五颗：`r137(12)`/`r154(7)`/`qc-paused(10)`/`qc-preview(3)`/`qc-realuser(6)`
 ＝ **GREEN 5 格 · RED 0 · ENVRED 0**（正本 `.tmpbuild/gates/r164_final_harnessgates.log`）。
-⚠ 记两桩自坏：假宿主的编译域扩展名那份是**抄件**（产品主人＝`shared/verilogDomain.ts`，闸⑩钉双壳同数，⛔ 顺带钉这颗抄件）；
+⚠ 记两桩自坏：假宿主的编译域扩展名那份是**抄件**（产品主人＝`shared/verilogDomain.ts`，漂移闸⑩钉双壳同数，⛔ 顺带钉这颗抄件）；
 `[5]` 第一版在 `else` 块里写 `const c2 = …`，把外层那颗盖掉，`[6]` 于是拿到 `-1`——**同一颗名字在一格里出现两次声明**，
 判据自己不响，只有下一格读数变负数才露出来（下一档写读数依赖的变量时，先在文件里数一遍这颗名字被声明了几次）。
 
@@ -478,7 +478,7 @@ Rust 接 `doc_layer_write`/`layer_fold`＋`bindingsChanged` emit 在场＋整段
 - 变异台架 `.tmpbuild/bench_r169.cjs`：**C1~C4 四颗起跑件＋M1~M8，BAD=0**。两臂值得单说：
   M4（把夹具一颗期望改错）**vitest 与 cargo 两跑都红**＝跨语言成对判据第一次被反向证明"确实成对"；
   M2（Rust 那颗出向 op 改名）红**两颗**（⑥＋⑮）——现场复跑核过，⛔ 凭"应该有两颗会红"写进账本（名册 466~470 那条）。
-- ⚠ **自己的重构打红自己的证人**两颗（闸⑤、闸⑬）：⑤ 钉的是 `sync-webview.js` 里那句 inline 拷贝的字面形状，
+- ⚠ **自己的重构打红自己的证人**两颗（漂移闸⑤、漂移闸⑬）：⑤ 钉的是 `sync-webview.js` 里那句 inline 拷贝的字面形状，
   ⑬ 钉的是 `set_doc_bindings` 里 `Ok(json!(table_rel))`——同步步收成 `sync-mcp.js`、表名主人搬进 `write_doc_table` 之后
   两处字面串都不在了。按"新形状重新问同一个问题"改写（⑬ 现在问 `rsTable` 那颗函数体回不回 `Ok(table_rel)`），
   ⛔ 顺手删断言、也⛔ 放宽成子串（名册 422~425：判红谓词要按"那一行指的是谁"写）。
@@ -518,7 +518,7 @@ Rust 接 `doc_layer_write`/`layer_fold`＋`bindingsChanged` emit 在场＋整段
    ⇒ 写"顺序/截断"那族判据前先问：**这颗帽在哪一步生效，我的输入跨得过它吗**。
 3. **禁项尺抓到写它的人**：漂移闸⑯ 用 `not.toMatch(/findFiles\(/)` 扫整份 `verilogDomain.ts`，红在我新写那句
    "旧形状是 `workspace.findFiles(...)`"上（同族第三犯）。处置⛔ 放宽那把尺，而是**同一颗禁项只留一处主人**：
-   TS 那一头归 `projectScan.test.ts`（它按非注释行扫），闸⑯ 只管 Rust 那一头。
+   TS 那一头归 `projectScan.test.ts`（它按非注释行扫），漂移闸⑯ 只管 Rust 那一头。
 4. **块注释里的 `*/`**：文档注释里写 `'**/*.v'` 会把注释当场关掉，tsc 交回一串 TS1109/TS1127"未终止的字符串"——
    比静默改语义便宜（语法期就炸），但同样是**引用禁项字面串要放行注释里**。
 5. **判红谓词按输出格式写**：`test result: FAILED. (\d+) failed` 抓不到 cargo 真形（`17 passed; 1 failed`，颗数在第二个数位），
@@ -527,7 +527,7 @@ Rust 接 `doc_layer_write`/`layer_fold`＋`bindingsChanged` emit 在场＋整段
 6. **needle 现读现抄**：M5 我凭记忆写的那条 old/new 一模一样（"改坏"＝没改）。靠 `mutate()` 里"needle 必须恰好出现 1 次"
    那颗守卫兜住——**可重入/唯一性守卫自己要有正件**（名册 479 那条同一形状）。
 
-### ⑤-补16 R172：首页那颗 `slice(0, 12)` 才是真凶（r164 11→15 格＋cap 族成对判＋闸⑯ 钉回包键名）
+### ⑤-补16 R172：首页那颗 `slice(0, 12)` 才是真凶（r164 11→15 格＋cap 族成对判＋漂移闸⑯ 钉回包键名）
 登记 §4#28 时我说的是"宿主截到 200 而不说"。现读更正：**首页自己只画 12 张卡**，而桌面壳打开 `.djs` 的唯一入口就是这张卡
 ⇒ 第 13 份文档在屏幕上等于不存在。这一批把两头的静默一起收：宿主回 `{list,total,truncated}`（`capInfo` 一颗判据，
 `cap` 族 5 案 vitest↔cargo 成对判，边界钉"正好 `SCAN_CAP` 颗⛔ 算截断"），页面说三句真话＋一颗「展开其余 {n} 份」。
@@ -538,7 +538,7 @@ Rust 接 `doc_layer_write`/`layer_fold`＋`bindingsChanged` emit 在场＋整段
   才是"工程文档"那一节。⇒ 数 DOM 的尺要先问「这一节之外还有谁戴这个 class」，与"数调用点次数⛔ 等于数主人"同一颗问法。
 - **⛔ 为闸门把产品做成参数**：截断那一格用假宿主的 `capDocs` 演（200 颗空档演不起），
   真帽的语义由 `cap` 族夹具判——屏幕侧量的是"那句结构在场"，⛔ 拿它当"200 那颗数被量过"（已在 §4#28 与 §6 第 9 条第 3 小条写明）。
-- 闸⑯ 新增那一档问的是**那一颗 case 的体内有没有这两颗键**（抽取体＋颗数门槛），⛔ 钉整行字面量——
+- 漂移闸⑯ 新增那一档问的是**那一颗 case 的体内有没有这两颗键**（抽取体＋颗数门槛），⛔ 钉整行字面量——
   我这批就重构过那行，逐字钉的尺会红给我自己的手看（名册 467/471 那一族）。
 - 台架补四臂（M9~M12）：TS 丢 `total`／Rust 丢 `truncated`／页面不说共几份／截断那句不上屏。
   M0 正件这跑第一次把 Playwright 档也纳进来，随即暴露分类器的第二副脸：**`FAIL 0` 被抓到颗数＝绿，
@@ -1067,7 +1067,7 @@ VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<
 - **口径②：⑬ 的人面七钉。** `fn save_export_ui` 函数体切片（收口取顶格 `\n}`）：`blocking_save_file` 在场（消失＝§4#2 下半颗复发）、取消＝`Ok(json!(false))`（取消被报成错＝画布把"用户取消"显示成"导出失败"）、⛔ `json!(true)`（上半颗复发）、`command(async)`、dispatch 臂路由 `save_export_ui`、mcpserver agent 面反钉（`"host.saveExportFile" => crate::protocol::save_export(`——agent 面也弹框＝R170 复发）。
 - **口径③：词表与回值口径各一颗主人。** 过滤器＝扩展壳 `filtersFor` 词表镜像（`dialog_filter`：svg/json/v/djs 四档＋词表外大写＋没后缀＝无过滤器——⛔ 学 TS 旧版把整颗文件名当后缀）；落点显示名＝`export_display_name`（扩展壳 `rootRel` 同口径：根内＝根相对名／根外＝绝对路径，⛔ 把 `..` 折进相对名）。cargo 各一臂（四形／词表六案）。
 - **口径④：KNOWN_DIV 照留、理由改口。** `host.saveExportFile` 那颗豁免钉的是**桌面 MCP 注册表**的 `returns:"string"`——弹框只发生在人面，MCP 面＝agent 直调 ⛔ 弹框 ⇒ `false` 那支在那张表里永不出现（两壳 MCP 面同形）；vitest 与 cargo 两把尺的理由串同批改口（"桌面壳不弹对话框"→"弹框只发生在人面"——人面现在弹了，旧句会把真话写成假话）。
-- **顺手抓的**：闸⑫ 第一跑即红——`save_export_ui` 首版把 `into_path` 失败写成 `IO_ERROR`，不在扩展壳 `toolRegistry` 码词表里（"码集⊆TS 词表"那格），改 `HANDLER_ERROR`。i18n 孤儿键（「已导出到工程目录：{path}」）随画布文案统一（两壳都是「已导出：{path}」，用户自己挑的下落）同批删——i18n 闸孤儿格守着。
+- **顺手抓的**：漂移闸⑫ 第一跑即红——`save_export_ui` 首版把 `into_path` 失败写成 `IO_ERROR`，不在扩展壳 `toolRegistry` 码词表里（"码集⊆TS 词表"那格），改 `HANDLER_ERROR`。i18n 孤儿键（「已导出到工程目录：{path}」）随画布文案统一（两壳都是「已导出：{path}」，用户自己挑的下落）同批删——i18n 闸孤儿格守着。
 - **仪器账**：vitest 602（31 档：⑬ 加七钉、零新档）。cargo 93（+3：display_name 四形／filter 词表／接线臂）。⛔ 加新尺（run-all/CMDS）、零 `tests/*.cjs` 改动（台架 77 格不涉）。
 - **读数**：收口链那几颗数记在 **CHANGELOG R211** 那节（本档⛔ 复述一遍会过期的数）。
 
@@ -1086,3 +1086,164 @@ VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<
 - **口径**：exportOutcome 新 describe 两格——接线四件（`sticky: true`／`h.revealLastExport()`／`hostId() === 'vscode'`／`if (!toast || toast.sticky) return;`，后一颗＝sticky 门丢了按钮跟着 2.8s 消失）＋网表臂切片（`a.download` 在场、`revealLastExport` 反钉——`<a download>` 没有宿主落点，挂了＝揭示上一次 SVG 的落点）。
 - **仪器账**：vitest 604（31 档，+2 格、零新档）。cargo 95（零改动照链复跑）。⛔ 加新尺（run-all/CMDS）、零 `tests/*.cjs` 改动（台架 77 格不涉）。
 - **读数**：收口链那几颗数记在 **CHANGELOG R213** 那节（本档⛔ 复述一遍会过期的数）。
+### ⑤-补52 R224（#143 下半＋#162）：审批事实成对判＋"要点头⇔有事实形"等式（2026-10-25）
+
+- **形状**：桥的事件体从 `{approvalId, tool, detail}` 换成 `{approvalId, tool, facts}`；`mcpserver` 登记表摘掉 `detail: fn(&Value) -> String` 字段与 `no_detail`；浮卡与扩展弹窗各自 `renderApprovalFacts(facts, t)`。新主人＝`shared/approvalFacts.ts`（名册三颗＋事实折法＋渲染器），Rust 镜像＝`approval.rs::facts_for`。
+- **口径①：成对判颗数一颗不差**。`shared/approvalFactsFixtures.json` 六档（写正文 ASCII／中文＋overwrite、删除、搬旧档三颗含无名、十颗过帽、不点头的工具＝none）；vitest `approvalFactsPair.test.ts` 与 cargo `facts_for_matches_shared_fixtures` 各吃同一颗 `expect.facts`（与 argsShape 那把尺不同：这里⛔ "串形不钉"，交的是结构化 JSON）。
+- **口径②：等式两向**。cargo `approval_needs_and_facts_shapes_agree` 遍历 `DESKTOP_TOOLS`：`requires_approval == (facts_for(id) 的 kind != "none")`——正向挡盲批（要点头而⛔ 事实形），反向挡死文案（⛔ 点头却有文案）；在册要点头颗数棘轮 2。扩展壳那头由 `approvalFactsPair` ③ 拿契约×`listTools()` 钉同一颗等式（三颗全在册）。
+- **口径③：可见面＋非空洞**。⑤ 拿 `setLocaleForTest('en')` 逐形扫 CJK（⛔ 残留中文＝#143 的正件），⑥ 拿中文档名钉"数据照放⛔ 被翻译"，④ 拿 `withFlag !== without` 钉那颗事实没被抹平，活闸 [7] 在同一维量屏幕。
+- **仪器账**：vitest 647（39 档，+1 档 +7 格）。cargo 99（+2 臂）。活闸 `r163c` 7→9 格（两颗新格＝overwrite 两档／importLegacy 列名颗数）＋两处旧场景换成真会点头的颗。`r195` 改一颗 push 形状（19/19 照基线）。⛔ 新加变异台架臂（用户 2026-10-24 令），⛔ 动契约⇒`api:doc` 零变更。
+- **读数**：收口链那几颗数记在 **CHANGELOG R224** 那节（本档⛔ 复述一遍会过期的数）。
+
+### ⑤-补53 R225（#163・#161 还一半）：调用方身份的名册＋"⛔ 从消息体取身份"反钉（2026-10-25）
+
+- **形状**：新档 `tests/unit/callerIdentity.test.ts`（六格）。它守的是闸④ 的一条**前提**而⛔ 那条闸本身：UI/RPC 线免点头之所以安全，全靠身份由传输层构造（`dispatch.ts`／`mcpBridge.ts`／`toolRegistry.ts` 三颗＝名册），⛔ 一处从消息体／实参取 `subject`/`surface`/`interactive` 再交给执行器。
+- **口径①：名册按"字面构造点"数而⛔ 按调用次数数**。一颗调用点复用常量（`CALLER_UI`）算合法；多出一颗**内联字面** caller ⇒ ①当场红并列出四档名（变异针已验：往 `examples.ts` 塞一颗内联字面＝只红①）。
+- **口径②：反钉按代码形状判，判前抹掉行注释**。②扫的判据串（`subject`/`surface`/`interactive` 从入参取）本来就出现在我自己写的注释与文档里——先 `replace(/^\s*(\/\/|\/\/\/|::).*$/, '')` 再比，否则那颗反钉对**在场即正常**的注释恒红（483／877 那一族，这次提前避）。
+- **口径③：两维分开咬**。①认引号字面量、②认 `String(`/`msg.` 一类取值形状 ⇒ 同一批两针各红一格（往 `bindingPanel.ts` 塞 `subject: String(docRel)`＝只红②，①认不出来＝分得出维度，837 族）。⑥再自带"已知坏形状"自证②⛔ 聋。
+- **口径④：预演⇄执行分界各有锚**。桌面 `describe_tool` 解析 `surface`/`subject` 入参（预演，#146）与 `handle_line` 的常量 caller（执行）在同一份文件里，⑤把两颗都钉住；⛔ 拿预演的 `needsApproval:false` 当放行凭据。
+- **仪器账**：vitest 653（40 档，+1 档 +6 格）。`ext:check` rc=0。⛔ 动 Rust・⛔ 动契约⇒cargo／`api:doc` 不在射程；⛔ 加台架臂（用户 2026-10-24 令），两针是手动单验并各自还原＋`git diff --numstat` 核盘⛔ 残留。
+- **读数**：收口链那几颗数记在 **CHANGELOG R225** 那节（本档⛔ 复述一遍会过期的数）。
+
+### ⑤-补54 R226（#123 结案）：必填名册键＝（线×工具）＋"搬走字段要同批搬走指它的针"（2026-10-25）
+
+- **形状**：`shared/apiRequired.json` 两段（`required`＝RPC 线／`mcp`＝MCP 线全名），Rust 读者 `gates::mcp_required`＋对账出口 `gates::mcp_roster_keys`（⚠ 这颗⛔ 省：`mcp_required` 对「不在册」与「在册但空必填」都交空片，名册⇔登记表那颗尺要分得开这两种，否则退化成数颗数＝341 族）。
+- **口径①：一份档、按线分段**。两线实参名可不同（`uri ↔ path`），并成"每颗工具一份"＝打死一条线（346）；分段后**每线一个读者**，两线对照归 `apiCrossLine`。
+- **口径②：发布的 schema 由名册注入**（`published_schema`）。旧形状＝闸吃 `DesktopTool.required`、`schema_*` 里再手写一遍 `"required"` 给 agent 看——两份真值各漂各的静默（#123 原文）。空必填＝不带那颗键（与旧行为一致，⛔ 给 agent 多一颗噪音键）。
+- **口径③：同批搬针**。`required: &[]` 是两把尺的切片尾锚（cargo `agent_facing_strings…`・vitest `tauriMirror` ①-i）⇒ 字段一摘两针都漂，①-i 第一跑交假红（切到文件尾、吞邻颗的"0 颗"）。改按 `returns:` 收口并各留一句理由。⚠ 新登记的通用问法：**动手拆字段之前先 grep 谁按它的字面串切档**。
+- **口径④：self-scan 的禁项尺先剥注释**（今天第四、五犯：`contains("required: &[")` 抓红自己写的注释与 assert 文案）。TS 侧同法＝`callerIdentity.test.ts` 的 ②。
+- **仪器账**：cargo 101（+2 臂：roster 双向・缺实参行为正件）。vitest 653（40 档，`apiCrossLine` 重指＋加一格"对照册⛔ 抄漂"）。`ext:check` rc=0。⛔ 动契约⇒`api:doc` 零变更（`API_REFERENCE` 那颗 1/1 现读仍＝R219 那行错误标签）。⛔ 跑变异台架（用户 2026-10-24 令）。
+- **读数**：收口链那几颗数记在 **CHANGELOG R226** 那节（本档⛔ 复述一遍会过期的数）。
+
+### ⑤-补55 R227（#118 结案＋#152 结案）：发进包里的脚本要有"它开不开得了"那一维——12 处文本针 vs 0 颗解析器（2026-10-25）
+
+- **形状**：`node --check` 两颗（正本＋镜像）・真 spawn 问 `initialize`／`ping`／无基座时的 `tools/list`・同进程命名管答 `sys.listTools` 后看**清单真发到 agent 手里**（`surfaces` 过滤＋卡片正文逐字＋`inputSchema` 原样）。
+- **口径①：读源码文本⛔ 等于那档跑得起来。** 三把尺 12 处针全绿的同时，那颗可执行文件从 `25b8fa3`（R208）起就 `SyntaxError`——它既⛔ 进 bundle（esbuild 管不到），唯一 require 它的 `tests/integration/suite.cjs` 又⛔ 在任何官方命令里。**"谁解析过它"要按命令原文数，⛔ 按"有尺读它"数。**
+- **口径②：跨语言的窗口不变式要有一把尺双向钉**（540s 人窗 ⊂ 600s agent 窗），且**从消费者那颗档现读**那颗数——写两遍字面量的注释⛔ 是判据。
+- **口径③：禁项尺按代码形状数**（名册 877 第五次）：抹整行注释后再扫，否则"这里以前手抄过那颗数"的说明正文自己被抓红；同一刀顺手暴露**正件断言恒真**（原先整档扫，光靠注释就满足）。
+- **搬走的针**：R208 那颗超时 needle 按新串重钉（`max(契约, 窗口)` ＋非审批分支照旧），同一维加严。
+- **读数**：`node --check` 两颗 rc=0・cargo **102/0**・vitest **656/656（40 档）**・`ext:check` 0。#118・#152 结案。
+
+### ⑤-补56 R228（#127 后半结案）：一颗闸⛔ 有两个号——串号落成一条＋"按出现位置取窗口"的那把尺（2026-10-25）
+
+- **形状**：`gateNaming.test.ts` ⑤ 把总体定义成"每一次 `闸<圈>` 出现 ±30 字窗口里有端点那一族的词，且⛔ 有别道闸的名字"；⑥ 是那颗非空正件（串号里 ② 确实贴着 `surfaces`）。⇒ 判据⛔ 是"这一行提过端点"，而是一颗号**指的是谁**。
+- **口径①：登记一颗欠项要带口径**——#127 原话"PRODUCT_FORM 44 处裸写"是把"所有 `闸<圈>`"数进去了；现读＝46 处总・属第三套 18・**裸写 1**。按 44 干活＝四十倍白工（853 那一族：颗数差只是线索，⛔ 结论）。
+- **口径②：新尺的第一跑红要分两半问**——我这把尺第一版按"同一行"判，把串号那句四个号全数进去（**假红 4 颗＝我的判据错**）；改完按出现位置，红只剩 308/443 两颗（**真红＝文档错**）。同一跑的两副读数，归责完全相反。
+- **口径③：说明正文⛔ 能抄被禁的形状**（877 族的文档版）——重写 §9.4 时我那句"旧稿注释写 `闸①`"会让⑤当场咬我自己；改成"按串号首位／第二位"，禁项照旧严而正文⛔ 带那颗逐字。
+- **射程边界**：单颗裸圈号（"复查 ⑫"那类）与"号-道映射"住在 CHANGELOG／源码注释的那批，本批只补注⛔ 尺 ⇒ 入 **#166**。
+- **读数**：vitest **658/658（40 档）**・`gateNaming` 4→6 格・⛔ 动 Rust／契约／`package.json`。#127 结案。
+
+### ⑤-补57 R229（#125 结案）：自称量过的颗数＝`现读 N 颗` 那一族，逐颗拿去对真值；数东西的探针交 0 时先问它聋没聋（2026-10-25）
+
+- **形状**：新臂 `registry_read_write_split_is_measured_not_narrated` 从 `DESKTOP_TOOLS` 的 `perm` **现算**切分（5 读＋5 写）＋禁词表外的 `perm`；那颗"九颗＝4 读＋5 写"的快照改成指尺。
+- **口径①：定性用"这句现在还说不说得出真话"分两档**——**历史／反事实**（明写"上一版／旧版／两处坏"）⛔ 追改；**现在时**（"现读"）要么有尺、要么类型层背书，要么改口。八颗里四颗属前者、三颗已背书、一颗是死数字。
+- **口径②：先窄口径再逐颗**——全仓注释里"N 颗"666 处⛔ 是人读的量；收到"自称量过"那一族＝**8 颗**，才可逐颗对账（853 那一族的正面用法：拿口径把队列折成可做完的题）。
+- **口径③：探针交 0 或对不上时，第一假设是它聋**（本批两次）：驼峰 vs 蛇形数出 3（真值 2）・名词表凭应该有写出"可对账 0 颗"。⇒ 每次对账前先拿**一颗已知在场**的数当正件。
+- **读数**：cargo **103/0**・vitest **658/658**・#125 结案・新立 #167（这一族整体⛔ 自动尺）。
+
+### ⑤-补58 R230（#131 结案）：折错的粒度——一次整档 stringify 把整行形状带走；"⛔ 记原值"⛔ 需要靠丢整行来守（2026-10-25）
+
+- **形状**：`digestOf` 的总字节那颗数改由**独立 try** 折（量不到交 `?B`），形状逐颗照旧；`unreadable` 那一支管"连形状都取不到"（取键值就抛），由 ⑧ 那颗正件证它⛔ 死。
+- **口径①：脱敏的粒度⛔ 等于失败的粒度**。旧写法把"整档序列化失败"当成"这颗实参不可描述"，于是整行只剩一个词；真正不可描述的只有那颗值。改后一次失败只吃一颗键＋那颗总字节。
+- **口径②：两壳一样⛔ 是目标，"各自都别把话丢掉"才是**。桌面 `digest_of` 本来就逐颗折且⛔ 做整档序列化 ⇒ ⛔ 同修；两壳字面写法有意不同（R221 那条"串形不钉"）——为对齐而把更稳的那头改差＝反向统一（346 那一族）。
+- **口径③：可达性要按通道形状说**——`postMessage` 发对象⇒structured clone 收 BigInt／环；MCP／JSON 文本收⛔ 到。⚠ 真机那一格⛔ 量过 ⇒ 登记未验证（⛔ 进发布说明）。
+- **仪器账**：期望那颗字节数我第一版照字数眼看写成 `string(10B)`，按 UTF-8 数过才改 `string(8B)`（`电源.v`＝3+3+1+1）——877／R224 同族，颗数额现算。
+- **读数**：vitest **660/660**・`argsDigest` 6→8・`ext:check` 0・⛔ 动 Rust。#131 结案。
+
+### ⑤-补59 R231（#166 结案）：号-道-码落成一颗名册（两头有尺）＋"放宽一把尺"要连总体与非空正件一起放宽（2026-10-25）
+
+- **形状**：`shared/gateOrder.json`＝正本（`no`／`key`／`label`／`codes`／`sep`）；`shared/gateOrder.ts` 只当读者并渲染说明书那句；消费者＝`apiDoc.ts`（生成物）、`tests/unit/gateOrder.test.ts`（六格）、cargo `gate_order_codes_are_emitted_by_the_desktop`（同一颗 `include_str!`）。
+- **口径①：搬正本的验收＝生成物一字不变**。名册串与旧手写串⛔ 逐字节相等，就说明我"顺手改写"了 agent 读的那句话（那是另一刀，得有另一刀的读数与批准）。这颗判据比"测试全绿"硬。
+- **口径②：放宽字符类＝同时放宽总体＋给新轴配非空正件**。R222 那把尺只到 ⑬，而漂移闸已排到 ⑯ ⇒ 三处**那种写法**（号指第十六颗漂移闸，本档⛔ 抄那颗逐字——抄回来尺就咬我自己）漏网；`DEVELOPMENT.md` 未纳入 ⇒ 两颗没人管。放宽后立刻抓到 5 颗（都补「漂移」限定），并加一格"在册档里『漂移闸⑭+』至少出现一次"——否则类宽了而总体⛔ 宽＝尺自己骗自己（411／485 那一族）。
+- **口径③：⛔ 机判的要明写⛔ 机判**。"单颗裸圈号"按谓词数＝349 处，抽样读下来绝大多数是节号／测试格号／范围解释（另一套命名空间）。真歧义只有那 5 颗。⇒ 那一族的判据挪到 #167（号必须连得到一个 owner 档），⛔ 拿正则当覆盖率。
+- **仪器账**：新尺第一版⑥格"TS 名册 ⇔ JSON 名册"是恒真（TS 就 import 那颗 JSON）⇒ 换成 `gates.rs` 里那颗 `include_str!` 在场的接线钉；变异对照逐颗报出开火的是哪一格（⛔ 只看 rc＝分不出维度，411 那一族）。
+- **读数**：vitest **666/666（41 档）**・`gateOrder` 6・`gateNaming` 6・cargo **104/0**・`api:doc` 零漂移。#166 结案。
+
+### ⑤-补60 R232（#165 结案）：出货那条腿第一次自己踩测试——首跑就抓到四批收口没看见的三处类型错（2026-10-25）
+
+- **形状**：发版链＝`package.json` 的两颗 script（`app:build`＝`pnpm test` ＋ `cargo test --manifest-path src-tauri/Cargo.toml` 接在 `tauri build` 前；`ext:package`＝`pnpm -C extension typecheck` ＋ `pnpm test` 接在原链前）；尺＝`tests/unit/releasePath.test.ts` 七格；文档同批改口＝`DEVELOPMENT.md` 两行写全腿（第六格按逐字相等钉它）。
+- **口径①：负项尺要自带"咬得动"的正件**。`⛔ 自废词`那一格现读一颗都不命中——那正是它该长的样子，也正是它最容易变聋的地方。⇒ 同一格里把一句真自废的命令喂回**同一颗谓词**，命中颗数钉死（现读三颗）。词表日后加宽／改写法，那一格先红。
+- **口径②：一条链的腿可以住在另一颗档里——那也要钉**。桌面那条发版命令的根 tsc 腿⛔ 写在 `package.json`，而住在 `tauri.conf.json` 的 `beforeBuildCommand`（＝`pnpm build`＝`tsc && vite build`）。谁把它换成 `vite build`，桌面发版就不再有任何类型闸——第七格钉的正是这颗跨档接线（M7 那条臂验证它真会红）。
+- **口径③：清单-driven ⊃ 手点名**。旧那格按名字钉 `mock-agent.mjs`／`mcp-server.cjs` 两颗；新格改成读 `bundle.resources` 自己那张名册逐颗问"在场吗・JS 的话解析得过吗"，并如实报没为哪几颗⛔ 准备判据（`skipped` 名单非空即红）。加一颗资源＝自动多量一颗，⛔ 再靠有人记得来改尺。
+- **这批改口抓到的实坏**（三处都在我这几批的工作树里，根 `pnpm build` 首跑报出）：`approvalClient.ts` 一颗 dead import・`callerIdentity.test.ts` 未用的 `join`・`i18n.test.ts` 把消息实参传给 `not.toMatch`（那颗匹配器只收一参）。
+- **仪器账（记给我自己的那条）**：`ext:check` 那颗 tsc 只覆盖 `extension/`，而 `src/`＋`tests/` 的类型闸长在根 `pnpm build` 里。我连续四批报"ext:check rc=0"，说的其实是**半个射程**——与"判据兑现⛔ 等于射程兑现"（名册 853／854）同形。⇒ 收口常项加一颗根 `pnpm build`。
+- **读数**：`pnpm ext:package` 整条 rc=0・vsix 45 颗文件／7.12 MB・vitest **673/673（42 档）**・变异九臂 BAD=0・`app:build` 的 bundle 腿⛔ 跑（UNVERIFIED 在册）。#165 结案。
+
+### ⑤-补61 R233（#135 大半收・残余另立 #169）：桌面用户面第一次有写面形状闸——「没说」与「说了是空的」从此两颗东西（2026-10-25）
+
+- **形状**：`protocol.rs` 的 `arg_str`／`arg_str_or`／`arg_arr` ＋三颗共用解析器 `export_args`（人面与 agent 面同一颗）／`sandbox_files`／`legacy_items`；`dispatch.ts` 的 `needArray`／`needStr`／`optStr`。两壳各一份实现（RPC 线本就是两套实现体），**句子三句配对**、尺在 `tauriMirror`。
+- **口径①：拒单要把"没说"与"说了是空的"分开写**。旧形 `and_then(as_str).unwrap_or("")` 把「缺键」「null」「数字」「显式空串」四颗折成同一颗，最坏那格⛔ 是报错而是**出货**：`base64` 折成 `""` → 解码成功 → 0 字节档 + 把档名当成功交回。新句子里带"真要一串空的就显式交 `""`，⛔ 凭空缺着"＝把正当下落写在拒单里，调用方一眼看得出自己错在哪一维。
+- **口径②：批量写面要两段式（整批验完再动盘）**。边验边写的脸＝第一颗已落盘、第二颗被拒，回包说失败而用户工程里多了一份"迁移了一半"的档。两颗壳同一改法（`map` 出形状再进写循环／Rust 解析器返回 `(name, content)` 列表）。
+- **口径③：⛔ 配的那一句要明写⛔ 配**。顶层实参错类型在两壳由不同层拦：扩展壳＝执行器②′（句子来自 schema 模板），桌面＝实现体（句子是我写的形状句）。同一颗 `BAD_ARGS`、都点名那颗键，⛔ 逐字相同 ⇒ 这条改用**行为**判据各钉一格，⛔ 拿文本尺假装同文（假装的后果＝尺永远绿而用户看到两种话）。
+- **仪器账（这一批最值的一条）**：变异臂 M4 抓到**我的句子尺真的聋**——它读整颗 `protocol.rs`，而生产改口之后，那颗档自己测试模块里的三份 needle 替旧话顶了包 ⇒ 配对尺改成只读**生产域**（切在行首 `#[cfg(test)]`，⛔ 按裸子串切：注释里也写着这几个字，切错了扫描域只剩 126 行）。同一跑里 M2 那条臂的变异体编不过（`Vec::new()` 推不出型）＝红名空，那⛔ 是"尺没咬到"而是**臂自己坏** ⇒ 变异体也要"能编译"这一维。名册 902／905 的第三次现身，这次是新的那把尺被抓。
+- **读数**：vitest **676/676（42 档）**・cargo **106/0**・变异对照五臂 BAD=0（M2／M4 重跑两臂）・真机欠一格：桌面人面 `host.saveExportFile` 把 `base64` 交成数字，预期拒单点名那颗键且⛔ 多出 0 字节档。#135 → 大半收，通用名册那一刀＝#169。
+
+### ⑤-补62 R234（#169 结案）：三条线共用一颗实参形状判据——成对判据改吃运行时真身（2026-10-25）
+
+- **形状**：`shared/apiRequired.json` 第三段 `argTypes`（现读 16 方法／26 键，键＝RPC 线的裸方法名）→ 读者两头＝桌面 `protocol.rs::arg_types_table` ＋ `check_arg_types`（接在 `check_required` 之后），和 `tests/unit/argTypesRoster.test.ts`（⇔ 扩展壳 `dispatch.ts::RPC_SCHEMAS` 运行时真身）。判据主人仍是一颗：`shared/apiProbe.ts::argTypeOk` ↔ `gates::arg_type_ok`。
+- **口径①：同一档判据⛔ 能有三条线三种口径**。②′ 这一维原本 MCP 线两壳都有、扩展壳用户面由执行器代做、桌面用户面⛔ ——差的那条恰好是**手写实现体**那条（每条 `as_str().unwrap_or("")` 各自兜底）。补齐后三条线同一句拒单文案（`实参类型不合：{键}（schema 声明的类型对不上）`），差集只剩"哪一层拦的"，⛔ 两种说法。
+- **口径②：presence 与 shape 是同一条闸的两维，两句各说一件事**。形状闸排在必填闸**之后**且⛔ 重复拒"没说的那颗"——否则同一颗缺实参的枪拿到两种话，用户被支去改本来没错的那一维（`CONFIG_PROTOCOL` 硬序那句的正本含义）。
+- **口径③：成对判据宁可要运行时真身，⛔ 第二颗正则**。R226 对 `required` 用文本锚，是因为那张表当时⛔ 出口；这次给 `RPC_SCHEMAS` 加了 `export` 直接吃对象。理由＝文本解析器与"由它生成册子"的探针共用同一颗正则时，两边一起错就永远绿（我把册子先从真身 dump 出来，再让尺独立比真身，正是为了不让两者同源）。
+- **口径④：死条目守卫是一档，⛔ 是"顺手加的"**。册里的方法名打错一个字母＝闸⛔ 再管不到那颗方法（fail-open 且零信号）。与 #181（档案里未知工具 id 静默接受）同形，那颗尺这里配了一格：册里的名字必须在 `methods` 名册里；cargo 侧同一颗（两边各咬一头）。
+- **仪器账**：K3 臂报 BAD＝**我的期望表错**（改名那一颗还会让"逐颗比 type"陪红，尺是对的）⇒ 修期望表⛔ 放宽尺。另：一次 `Edit` 的 `old` 停在行尾、`new` 少带一段，把 `gate_rpc` 的两行文档注释并成一行（StarMark 名册 908 那一族在本仓第二现）——靠读现场发现，就地拆开并把"两道闸"改口成"三道闸"。
+- **读数**：cargo **107/0**・vitest **681/681（43 档）**・四臂变异 BAD=0・`api:doc` 零新漂移・根 `pnpm build` rc=0。#169 结案。
+
+### ⑤-补63 R235（#114 结案）：「被截了」从此说得出哪一层・少几颗・哪顶帽真的绑住了它——顺带堵掉一顶可以被绕过的字节帽（2026-10-25）
+
+- **形状**：正本＝`extension/src/toolsDomain.ts` 的 `BINDING_TABLE_BYTES_CAP = 32 * 1024`／`BINDING_TABLE_KEY_CAP = 200` ＋ 纯函数 `capBindingTable()`（交回 `kept／totalKeys／includedKeys／bytes／capHit`）。回包每一层（在场者）带 `bindingsTotal`／`bindingsIncluded`／`bindingsBytes`／`capHit`，顶层带 `truncated`／`droppedKeys`。证人＝`tests/unit/bindingTableCaps.test.ts` 六格；契约 `extension/api/vv-api.defaults.json` 的 `res.readBindingTables.returns` 同批改口（说明句同步进 `i18n.en.ts`）。
+- **口径①：说明句里那顶帽就是契约，代码⛔ 绑不住它＝说谎**（#114 现读的第二格）。旧形 `JSON.stringify(bindings).length > 32768` 命中后只 `slice(0, 200)`——200 颗长值照样越过 32KB，且量的是 UTF-16 位而文案写 KB。修法是**先键帽、仍超就折半**，`capHit` 报最后真绑住它的那顶；量长一律 `Buffer.byteLength(…, 'utf8')`。「登记了但⛔ 兑现」比「没登记」坏：前者让用户以为回包有界。
+- **口径②：截断要交到"哪一层"那一维，⛔ 一颗总布尔**。多层链只报 `truncated: true`＝调用方拿半份表当全份做判断（#101 那一族）。`droppedKeys` 是整条链的少报颗数，层内 `bindingsTotal - bindingsIncluded` 是那一层的——两颗各说一件事，顶层那颗⛔ 能替层内说话。
+- **口径③：缺档那层⛔ 被发明一份形状**。`bindingsTotal: 0` 把"没读到"说成"读到空的"，与 #135 那族"吞实参而形状全正常"同形；证人第⑤格专打这一格（层缺席时回包⛔ 出现那四颗键）。
+- **口径④：新加的一档尺＝「说明句承诺的键名 ⊆ 真回包键名」**（第⑥格）。既有契约那颗尺只比**顶层**键名，嵌套体内部⛔ 在它的射程里（它档头自己写着）——所以层内四颗由这颗档打真枪验，⛔ 把"契约里加了"当成"回包里有"。
+- **仪器账**：红行谓词 `"×" in ln` 被**测试标题里的乘号**顶包（一条臂报了根本不存在的红）⇒ 谓词收成"先脱 ANSI、行首是 `×`"，且标题⛔ 再用 `×`；臂的期望红名两次凭印象列错（漏"②③也读 `droppedKeys`"、红名键写成 `④说出` 而标题是 `④说得出`）⇒ 逐颗现读，⛔ 放宽尺（名册 411／853 那一族）。
+- **读数**：vitest **687/687（44 档）**・cargo **107/0**（本批⛔ 动 Rust，颗数与上批相等＝现读）・五臂变异 BAD=0・`api:doc` 两跑 rc=0（生成物稳定差 3/3）。#114 结案；新登记 **#170**（"标 B 却数 UTF-16"那一族，`capLists256` 的 `capBytes` 同形）。
+
+### ⑤-补64 R236（#171 结案・#155/#158 改口）：写面名册与折叠名册分职——"能读"与"能写"⛔ 是同一张表，而两壳共吃第三张夹具（2026-10-25）
+
+- **形状**：`shared/hostConfig.ts` 从此有两张册——**折叠名册** `VV_SPECS`（15 颗，画布读得到的那些，进 `VVFolded`）＋**写面名册** `VV_WRITEABLE = [...VV_SPECS, ...VV_WRITE_ONLY]`（16 颗，多出来那颗＝`verilogViz.language`：有真读者⛔ 进画布那份值）。唯一写前验证主人 `validateVVWrite()`（`why` 小码沿用 `type/range/enum/unknown`）＋ `writableLanding()`（"这颗住在回包哪一层"）。成对判据＝**新夹具 `shared/hostWriteFixtures.json`**：roster 逐颗（含顺序）＋20 案（收／拒／`normText` 三列），TS 半颗 `tests/unit/writeRoster.test.ts`・Rust 半颗 `protocol.rs::write_roster_matches_shared_fixtures`。接线两头＝`dispatch.ts::updateConfig` 与 `protocol.rs::{write_target, validate_setting, setting_value_span, verify_spliced, raw_language}`。
+- **口径①：一张册⛔ 能同时回答"读得到吗"与"改得了吗"**。旧形状只有前者，于是那颗有读者的键在写面缺席（用户改语言只能手改档）；把两颗塞进一张表则反过来坏——画布那份值会多出一颗它⛔ 读的"语言"（那张 ⚠ 注释保护的正是这一格）。⇒ **两职两册、差集显式列出来**，并由 `writeRoster②` 钉"差集恰等于 `VV_WRITE_ONLY`"（多一颗少一颗都红）。
+- **口径②：拿折叠规则验一颗"只写不折"的键＝恒放行**（本批现读的第二格，比登记那颗更坏）。`foldVVSettings` 对认⛔ 的键交回 `ignored` 空——那是"没说"的意思，而调用方读成了"合法"。⇒ 写面必须有**自己的**验证主人；`validateVVWrite` 的 `unknown` 那一支就是为此存在（⛔ 把"折叠没意见"当"验证通过"）。与 R234「册子在册而实现体⛔ 问」是同一族的两副脸。
+- **口径③：写进去的位置必须正是读得到的位置**（#154 那族的另一头）。桌面臂把语言键的读法抽成 `raw_language()` 一颗函数，`get_config`・`setting_value_span`・`verify_spliced` 三处共用 ⇒ 两处形状都在场时改**容器内**那颗（读者先问它），都不在场才插顶层点分平名，⛔ 认顶层裸 `language`（那颗⛔ 我们的）。写回自检问的是**读者自己**，⛔ 问折叠——问折叠＝那颗自检对只写那颗恒真。
+- **口径④：句子里的颗数由名册自己报**。旧那句在两壳＋契约＋英文表各手打一遍数字；本批改 `${VV_WRITEABLE.length}`／`writable_count()`，并由 `writeRoster⑤`＋`tauriMirror` 那颗"两壳同口径"格钉住（两壳共用的半句逐字同文，差集只剩"哪一层拦的"）。**禁项尺的说明正文⛔ 能引用那颗禁项的逐字**（这次抓到的是我自己的注释，名册 483 那一族在本仓第三现）。
+- **口径⑤：重构把旧尺弄瞎时要换问法，⛔ 删也⛔ 放宽**。`tauriMirror` ①-l 原按"手列 15 行字面量"的正则抽 rows，派生之后抽到 0 颗——它保护的那一维（每颗设置都在屏上有脸）改由"面板必须逐颗走名册＋写面名册⊇ 折叠表"两问接手。
+- **读数**：cargo **110/0**・vitest **695/695（45 档）**・六臂变异 BAD=0・`ext:check` rc=0・根 `pnpm build` rc=0・`api:doc` 两跑 rc=0（生成物稳定差 6/6）。#171 结案・#155 结案（登记⛔ 过期：`updateConfig` 与 grants 上屏早在 R203／束14 都在场）・#158 两格改口；新登记 **#172**（应用内即时换语言，前置＝#153 那族按文案的选择器先离开文案）。
+
+### ⑤-补65 R237（#167 结案）：活档"现读 N 颗"这一族配上自动尺——名册两头判（登记的必须等于主人・新添的必须登记）（2026-10-25）
+
+- **形状**：名册＝`shared/selfClaims.json`（`claims` 11 条＋`exempts` 26 条＋`domains`），尺＝`tests/unit/selfClaims.test.ts` 四格。owner 是一本**配方**（契约／`shared/apiRequired.json`／`shared/hostConfig.ts` 运行时真身／`extension/package.json`／`mcpserver.rs` 生产域），⛔ 第二份数字。
+- **口径①：一颗⛔ 有主人的数，只许两种下落**——要么挂到 owner（由它现算）、要么摘掉数字并写明"谁现报"。把 `56` 改成 `59`⛔ 是修法：那只是买下一次漂移（本批普查一次量到 13 处这种数，跨 6 档）。
+- **口径②：历史陈述与现行陈述要分得开**。`第 20 颗·…`＝引入序号・"立项那时（R200／#115 现读）"＝当时的读数・真机那次实测＝现场数——这些⛔ 能机判，也⛔ 能改；名册里以 `exempts`＋逐字 anchor＋理由登记，④ 那颗死条目守卫保证**话被改掉而豁免还留着**这件事会红。历史账本（`CHANGELOG`／`PRODUCT_FORM` 各 §8N）整档⛔ 在射程内＝毁证据。
+- **口径③：清扫那一格自带非空正件**。域内一颗命中都没量到＝射程或谓词漂了（名册 900／915 那一族：交 0 的尺最像一把好尺）。命中数⩾20、claims⩾8、exempts⩾15、owner 每颗>0——四道聋探测都写在断言里。
+- **口径④：文本尺的扫描域先切干净再数**（本批现场第二犯）：`desktopRegistry` 第一版全文数 `DesktopTool {`（把 struct 定义与注释里提到的名字一起算）；收成"行首缩进＋行尾正好 `{`"＋切 `"\n#[cfg(test)]"` 生产域，再与那颗 assert 的字面数互为 redundancy。
+- **仪器账三条**：① 根 `pnpm build` 又抓到我的新测试档（`reduce` 回调签名不兼容・一颗未用 import）＝R232 把根 build 列进收口常项后第二现（名册 904）；② `echo rc=$?` 排在 `| tail` 之后那颗 rc 属于 `tail`——本批一条链里 cargo 的 rustc 崩（`STATUS_ACCESS_VIOLATION`）被打印成 `rc=0`＝名册 408／854 第四现，改法＝重定向到档再取 `$?`，复跑干净＝**环境噪音**登记而⛔ 记成产品红；③ 普查脚本自己⛔ 动盘（只读探针先量，再决定改哪几颗）。
+- **读数**：vitest **699/699（46 档）**・cargo **110/0**・`ext:check` rc=0・根 `pnpm build` rc=0・`api:doc` 零新漂移・五臂变异 BAD=0（B1 产品账 assert 漂一颗・B2 新陈述⛔ 登记・B3 豁免那句被改・B4 名册死 anchor・B5 桌面桥 assert⇔在册表分家）。#167 结案。
+
+### ⑤-补66 R238（#170 结案）：「标 B 却数 UTF-16」那一族一次扫净——单位收成一颗主人，顺带堵掉两壳＋桥脚本的"按块解码坏字"（2026-10-25）
+
+- **落点**：新主人 `shared/utf8Len.ts`（`utf8Bytes`／`jsonUtf8Bytes`）；调用点＝`extension/src/toolsDomain.ts`（五顶帽：`capBindingTable`・`capLists256`・`compile.hierarchy`・`sys.selfCheck`・`res.parseFile` 的 `bytes` 改交盘上那颗 `raw.byteLength`）・`extension/src/customEditors.ts`（`doc:edit` 两行账）・`extension/src/apiAudit.ts`（R221 留下的第三份 `Buffer.byteLength` 抄本并回）・`extension/src/mcpBridge.ts`（那句 `单行超 NB 帽`）・`shared/approvalFacts.ts`（原来自己那份 `utf8Bytes` 搬进主人）。⚠ ⑤-补63 那句"量长一律 `Buffer.byteLength(…, 'utf8')`"的**落点自本批起是 `shared/utf8Len`**（口径没变，抄本没了——生产域现读 `Buffer.byteLength` 剩 0 颗）。
+- **分帧那一拍（本批现读出的真缺陷）**：`extension/src/mcpBridge.ts::frameLines`・`src-tauri/src/mcpserver.rs::take_lines`・`mcp/mcp-server.cjs`（正本＋`extension/mcp/` 镜像由 `pnpm -C extension webview:sync` 同步）一律**按字节攒、到 `0x0a` 才切、只解码完整一行**；两壳那颗 `MAX_LINE` 同值、那句拒单逐字同文 ⇒ 判法终于相同。
+- **口径①：单位谎是"抄本"病，不是"算错"病**。同一句话在八处各数各的（`.length`／`Buffer.byteLength`／`str::len()`），没有一处单独看是错的——修法是**只留一颗主人**并让普查（谓词七）盯"第二份抄本回来"。
+- **口径②：一顶帽要量**交回的那一份**形状**。旧形三处都是"量完才补旗标"（`truncated`／`capBytes`／`note` 进包后再没量过）⇒ 现在旗标/note 先进形状再量；`sys.selfCheck` 那顶旧形固定切 100 条⛔ 保证装得下＝⑤-补63 那一格的第二次现，改二分"装得下的最多条数"。
+- **口径③：只在"载荷恰好跨块"时显形的缺陷⛔ 任何尺跑过**——三处按块解码活了几百提交没人碰；补的三颗尺都把**切点逐颗试**写进断言（⛔ 只挑一颗顺眼的＝名册 804 侥幸尾锚那一族），并各自带一条"旧形在这一格里当场坏"的夹具资格断言。
+- **证人**：新尺 `tests/unit/byteUnits.test.ts` 五格（① 七把谓词各配一颗旧形状正件・② 普查＝0・③ 每顶帽与每处规模都吃主人・④ 两壳 `MAX_LINE` 同值＋帽话同文・⑤ 主人按标签的单位数）＋`extensionHost` 两格（CJK 夹具先自证"单位≤帽而字节>帽"）・`mcpBridge` 三格（`frameLines`）・cargo 两格。
+- **读数**：vitest **709/709（47 档）**・cargo **112/0**（＋两颗 Rust 新臂）・`ext:check` rc=0・根 `pnpm build` rc=0（第一跑 rc=2＝我新测试档两颗类型错，名册 904 第三现）・`api:doc` 两跑同 sha（生成物差仍 6/6＝⛔ 动契约一字）・变异**七臂 BAD=0**（A1／A2／A3／A4／A5／A7 vitest・A6 cargo；逐臂还原＋五档 sha 复称全等）。#170 结案。
+
+### ⑤-补67 R239（#168 结案）：发版叙述第一次有尺——准绳是 `package.json` 那颗真串，配尺同一拍量到门面上三颗过期颗数（2026-10-25）
+
+- **落点**：新尺 `tests/unit/releaseProse.test.ts` 五格（准绳＝`package.json` 的 `app:build`／`ext:package` 真串；**② 正向**每颗腿都要被活叙述点名・**③ 反向**活叙述点名的命令片段必须真在串里・① 射程与腿数下界・④ 「⛔ 再用基座 gulp 线」⇒ 所有 scripts ⛔ 含 `gulp`・⑤ 别名覆盖正件）＋`shared/selfClaims.json` 新增 owner `gateRoster`（＝`tests/run-all.cjs` 里 `GATES` 的颗数）并把 **`README.md` 收进扫描域**（`scanFiles` 现读 `isFile()`：域可以是目录，也可以是门面那一颗档）。
+- **口径①：叙述与命令之间要有"谁抄谁"的方向**。此前发版叙述由我手抄（R232 那批就是手抄改的），抄漏一次没人响。现在**命令是正本、叙述是抄本**，两头对不上＝红：加了腿而文档没说（②）・文档写了一条不存在的腿（③）。
+- **口径②：只扫锚点那一小句，⛔ 扫整行**。同一行常有别的话（"首次 `cargo build` 编译依赖是十几分钟"讲的是冷编译，⛔ 是 `app:build` 的一条腿）——整行扫＝假红（名册 915"谓词太宽"那一族的本批第二现）。
+- **口径③：一颗名同时是腿与脚本名时，判据要分派**。③ 放行 `pnpm test` 是刻意的（它确实存在＝文档提它⛔ 谎）；删掉它那一臂由 ① 的**腿数下界**接住；"换一条腿"另设一臂专咬 ②∧③。⚠ 台架的期望表要按**尺真实的分派**写，⛔ 按我以为的那一格（本批第一跑 BAD=1 就是这么来的，与名册 923 同一族）。
+- **三处改口**（#167 两条原则的落地）：README 与 DEVELOPMENT 那句漂移闸「十对」＝真值 32 颗 `it(` ⇒ **摘掉数字**并写明谁数（"对多少门由那颗档自己数"）；README「名册现读 75 格」＝真值 77 ⇒ **挂主人**（`gateRoster`）；PRODUCT_FORM 纪律句里那颗 75 ⇒ 改为指向正本并留一句"这句曾写死 75"。⚠ 历史节里的 75／74 全是**当时读数**，⛔ 动。
+- **读数**：vitest **714/714（48 档）**・cargo **112/0**（本批⛔ 动 Rust＝与上批相等）・`ext:check` rc=0・根 `pnpm build` rc=0・`api:doc` 两跑同 sha・变异**五臂 BAD=0**（C1 删腿／C5 换腿／C2 加腿⛔ 改叙述／C3 gulp 回官方命令／C4 死锚；两档 sha 复称全等）。#168 结案；新登记 **#173**＝真管打一枪跨块中文长正文（R238 那一族只有真机能证的那一格）。
+
+### ⑤-补68 R240（#116 余下半结案）：闸③那份档从此**两壳每一枪现读**——坏档那句告警⛔ 再叫用户重启，两份坏档的句子收成一颗常量（2026-10-25）
+
+- **落点**：`extension/src/apiGrants.ts`（`loadProjectGrants`→**`freshGrants(context)`**：读盘→折→留档→**把折结果交回判定方**）・`extension/src/toolRegistry.ts`（`executeTool` 闸链头上那一发；闸③ 改判 `grantAllows(grants, subject, id)`）・`extension/src/toolsDomain.ts`（预演那颗 `granted` 同换）・`extension/src/extension.ts`（activate 那一拍只留"开机把坏档说给用户听"）・`shared/apiGrants.ts` ↔ `src-tauri/src/gates.rs`（两颗句子共用常量 `GRANTS_FAIL_OPEN_TAIL`）＋`shared/apiGrantsFixtures.json`（两颗坏档案子的 `noteHas` 各补三颗片段）。
+- **口径①：读取时机是**安全档**的一部分，⛔ 只比语义**。桌面 `gates::grants_effective` 从 R200 落地起就逐枪读盘，扩展壳折一次留到进程结束——两份折叠器**语义全同**（成对夹具逐案对过；案数由 `apiGrants.test.ts` 那颗下界格现读，⛔ 手抄进本档＝名册 418 自指那一族），而"哪一刻的盘算数"不同＝同一份工程在两壳得到两种放行结果。R200 那次修的是"桌面⛔ 问这份档"，本批修的是"扩展壳问得太早"——**同一族病的另一头**（⛔ 因为夹具全绿就以为时机也对得上）。
+- **口径②：判定入口⛔ 再包一层隐式缓存**。旧的 `checkGrant(subject, id)` 把"吃的是哪份折结果"藏进模块级变量：调用方⛔ 记得重读、也⛔ 发现自己用过期档。现在判法只认主人那颗纯函数（`grantAllows`／`grant_allows`），折结果由**执行器头上**那一发现读后传下去＝只有一处可错；而一颗刷新点盖住所有读者，靠的是本仓既有那条"闸与账都在 `executeTool`"（`dispatch()` 每条 RPC 都从它进去，预演与姿态读数因此同读本这一枪那份档）。
+- **口径③："请重启"算缺陷**这句第一次用在闸③的告警上。那份句子在两壳都写的是"请修好后再重启窗口"——桌面那句本来就是**假话**（桌面⛔ 需要重启），扩展壳那句是把产品承诺写成用户作业。改后那句＝「这道自设的闸当作未设置（白名单⛔ 生效，闸①②④照旧）——每一枪现读这份档，改好即生效」，两种坏法（解析失败／形状不对）**共用这一颗常量**（旧形前者多说一句"（授权闸不生效）"、后者连下落都没说＝同一道闸的两种坏，一种说清一种没说）；尺侧禁字＝`重启／重载／reload／restart`，两壳各一臂。
+- **证人**：六格新臂——`apiGrants.test.ts` ④ 那一组三格・`extensionHost.test.ts` **闸③臂⑦**（同一进程内就地改档：拒→放行→再拒，两个方向都归下一枪；末记 `sys.describeTool` 的 `gates.granted` 跟着档走）・`gates.rs::grants_fail_open_sentence_is_the_ts_owner_verbatim`・`mcpserver.rs::bridge_rereads_the_grants_file_on_every_call`。⚠ 先前那批闸③格子（含桌面 `diskDeny` 那两循环）**每案期望都是"拒"**＝缓存了第一份也照绿（名册 411 恒真那一族），这一族量不到"改档之后放行"那一维——新臂把**下落反过来**才咬得住。臂的编号取现读：①②③④⑤⑤b⑥ 已在册⇒本格 **⑦**（⛔ 抢已占的号）。
+- **读数**：vitest **718/718（48 档）**・cargo **114/0**（＋两颗 Rust 新臂，逐臂按名现读到 ok）・`ext:check` rc=0・根 `pnpm build` rc=0・`api:doc` 两跑同 sha（`cf3878d676c74693`＝与 R239 那颗相等⇒本批⛔ 动契约一字）・变异**六臂 BAD=0**（V1 尾巴不共用／V2 重启句回潮／V3 `freshGrants` 退回缓存／V4 预演写死 `granted:true`／C1 桌面常量各写一套／C2 桥把折结果缓在第一发；五档 sha 复称全等）。C2 另红两颗同族档＝同一颗进程缓存漏过去（**同一维度**，⛔ 第二种坏，已就地登记）。
+- **新登记 #174**（同族还剩一头）：`.vv/api.json` 那份覆盖在扩展壳仍是 activate 落定（`apiSurface.loadApiContract` 返模块级 `merged`），桌面每次 `gates::effective(root)` 重折⇒改完那份档也是两壳两张脸。本批⛔ 顺手改的理由写在任务里（契约折结果参与闸①②④＋`api:doc` 生成路径，先现读那颗生成器的读取时机）。
+

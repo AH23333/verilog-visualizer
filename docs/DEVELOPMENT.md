@@ -14,18 +14,23 @@ pnpm install
 pnpm app            # ← 桌面壳：官方 `tauri dev`（Vite 起前端，再把 dist/ 装进我们自己的窗口；工程目录＝当前目录）
 pnpm app:vscode     # ← 扩展壳：pnpm build + 编扩展 + 基座官方 code.bat（官方 flag --extensionDevelopmentPath 直载仓库里的扩展）
                     #   两条都是 npm script（npm 官方组合机制），⛔ 自写 .mjs 包装；基座那次性的 npm ci/electron/compile 由 code.bat 的 preLaunch 自理
-pnpm app:build      # 桌面壳安装包＝官方 `tauri build`（⚠ 本批⛔ 跑过＝UNVERIFIED）
+pnpm app:build      # 桌面壳安装包。R232／#165 起这条自己先踩测试再打包：
+                    #   pnpm test && cargo test --manifest-path src-tauri/Cargo.toml && tauri build
+                    #   （⚠ 本批⛔ 跑过整条＝仍 UNVERIFIED；冷编译 release 是十几分钟量级，测试腿另加两三分钟）
 pnpm dev            # Vite dev server → http://localhost:1420（浏览器预览，⛔ 宿主能力）
 pnpm build          # tsc && vite build（base:'./'）—— 提交前必过；两颗壳与跑 dist 的闸门都读它
 pnpm -C extension check   # VS Code 壳：tsc + esbuild（产 extension/dist/extension.cjs）
 pnpm test           # vitest lib 层单测 + 壳的无头判据（tests/unit/**）
-pnpm ext:package    # 出 .vsix（vsce 已装为 devDependency；`code --install-extension <vsix>` 即装即用）
+pnpm ext:package    # 出 .vsix（vsce 已装为 devDependency；`code --install-extension <vsix>` 即装即用）。R232／#165 起同批发版腿：
+                    #   pnpm -C extension typecheck && pnpm test && pnpm build && pnpm -C extension webview:sync && pnpm -C extension package
+                    #   —— 前半那条 typecheck 是新加的：vsix 里那颗 extension.cjs 由 esbuild 打包，⛔ 过 tsc＝类型错也照发
+                    #   要临时跳测试直接跑内层官方命令（`pnpm -C extension package`／`pnpm tauri build`），⛔ 为此再改 script
 pnpm studio:brand   # ⚠ 只服务已废止的 fork 路线（§4#10）：把品牌合进 Code - OSS 基座并装成它的**内置扩展**
 ```
 
 > **交付形态＝一份 `dist/` 两颗壳**（2026-10-21 三次定形，准绳＝`PRODUCT_FORM_AND_HANDOFF.md`）：
 > **桌面壳**（`src-tauri/`，Tauri）与**扩展壳**（`extension/`，挂进任意一份 VS Code／我们的基座）。
-> 两壳共用同一条 `vvh` 线协议，Rust 端是 TS 端的手写镜像 ⇒ 常驻漂移闸 `tests/unit/tauriMirror.test.ts` 十对逐字对账。
+> 两壳共用同一条 `vvh` 线协议，Rust 端是 TS 端的手写镜像 ⇒ 常驻漂移闸 `tests/unit/tauriMirror.test.ts` 逐字对账（对多少门由那颗档自己数，⛔ 在开发文档里抄一份颗数——R239 登记：这句原本写死「十对」，早已过期）。
 > ⚠ 本节此前写的是 2026-10-13 那次定形："交付形态＝自带 Code - OSS 源码分支出独立二进制"＋"Tauri 那条线已于 R138 整条删除"
 > ＋"⛔ 两条宿主并排维护"——**三句与今天的仓相反**（`src-tauri/` 在仓里且是今天的桌面壳，`studio/` 那份 fork 已废止、留着但⛔ 再基于它开发）。
 > `pnpm dev` 仍是**开发用入口**（⛔ 交付物）。前端⛔ 直连宿主：全部经 `src/lib/host/`（见下一节）。
@@ -95,7 +100,7 @@ grep -rn "@tauri-apps\|__TAURI" src/ extension/ tests/   # 现读（2026-10-21�
   文档那半颗由 `pnpm api:doc` 生成（`docs/API_REFERENCE.md` 是产物，⛔ 手写）。
   ⚠ **回值也要定形**（R166 那一课）：写面交回"动了哪颗文件"（落点／表名）而⛔ `true`/`null`——
   一句"成了"对用户没有下一步，取消／失败／没内容这三族被折成一颗 bool 时，界面上那句话必然说错。
-  两颗壳的回值形状由闸⑬对账（TS `rootRel`/`metaPathOf` ↔ Rust `final_name`/`doc_table_rel`）。
+  两颗壳的回值形状由漂移闸⑬对账（TS `rootRel`/`metaPathOf` ↔ Rust `final_name`/`doc_table_rel`）。
 - ⛔ 在 UI 代码里再写运行时探测或宿主 SDK：探测必须收在一处且**每次调用现读**
   （`r12-export` 的 [F] 三格靠"点击前注入 `acquireVsCodeApi` 桩"验导出走宿主另存为，加载期求值＝假绿灯）。
 - VS Code 那档的消息是 JSON 序列化的：二进制走 base64；一问一答按 id 配对，⛔ 拿"最后一条回复"当结果。
@@ -149,7 +154,7 @@ scripts\code.bat --user-data-dir=D:\vv-studio\profile D:\我的工程   # 起我
   通用问法：**凡"构建时复制过去的那一颗"，都要问"开发态那条路跑不跑复制"**。
 - 文档通道（`{vvh:'doc'}`）加句子＝**四处一起改**（R169 定形）：扩展壳 `customEditors.ts` 的发/收、
   Rust `protocol.rs` 的 `doc_act`+`doc_channel`+出向 emit、`src/doc/DocApp.tsx` 的消费者、假宿主 `tests/_dochost.cjs`。
-  漏哪一处都有尺红：漂移闸⑥ 钉两壳四条出向＋三条入向逐字在场，**闸⑮ 钉假宿主的出向名册与 Rust 逐颗双向相等**
+  漏哪一处都有尺红：漂移闸⑥ 钉两壳四条出向＋三条入向逐字在场，**漂移闸⑮ 钉假宿主的出向名册与 Rust 逐颗双向相等**
   （多一句＝闸门替真宿主吹牛；少一句＝画布那段反应从来没被演过——两半颗实坏都登记在 §4 那两行）。
 
 - **改工具的错误串＝三处一起扫**（R170 真机一跑教的）：`toolsFs/toolsDomain/dispatch` 里那句抛语改了，

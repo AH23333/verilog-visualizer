@@ -272,7 +272,7 @@
 **#148 已裁决（2026-10-25）＝声明档口径**：零读者是设计现况而⛔ 缺陷，接线随首个真消费者（compileProfiles/阶段二），
 负普查尺钉在 `extensionHost.test.ts`（接线那天它会红＝提醒同批改本档 §B 行／§5 条5／本处三处口径并撤尺）。
 那两份都按**严格 JSON** 读：`shared/apiOverlay.ts` 的 `JSON.parse` ↔ 桌面 `gates.rs` 的 `serde_json::from_str`。
-两颗小不对称都在"两边一致"那一侧：`api.grants.json` 两壳都先剥 BOM（`apiGrants.ts:63`／`gates.rs:321`），而 `api.json` 两壳都⛔ 剥＝带 BOM 整份拒。
+两颗小不对称都在"两边一致"那一侧：`api.grants.json` 两壳都先剥 BOM（两颗同名的折叠器头部：`shared/apiGrants.ts::foldApiGrants` ↔ `src-tauri/src/gates.rs::fold_api_grants`），而 `api.json` 两壳都⛔ 剥＝带 BOM 整份拒。
 抄进注释的下落＝沿用默认账，那句「api.json 解析失败：沿用默认账」进 `status` 回包的 `override.rejects`
 （形状＝`src/lib/host/desktop.ts` 的 `OverlayReadout`；`narrowed` 照旧 `false`＝#122 说的那颗口径）。
 **唯一收注释的那份＝格式主人是编辑器的那颗**：`.vscode/settings.json` 允许注释、尾逗号与 BOM，
@@ -305,7 +305,7 @@
 // 只许写这几颗，且只会收紧：surfaces 与默认账取交集（⛔ 扩面）、requiresApproval 只加严、timeoutMs/maxConcurrent 取 min（R208/#121 起有消费点：MCP 桥超时分档＋每工具并发帽，经 sys.listTools 行交给 agent）、surfacesGlobal 只关不开
 {
   "kind": "api", "schemaVersion": "0.3.1",
-  "surfacesGlobal": { "mcp": false },                                  // 闸①：整台端点关掉（部分写合法）
+  "surfacesGlobal": { "mcp": false },                                  // 闸②（surfaces 那一道的总闸）：整台端点关掉（部分写合法）
   "tools": {
     "fs.delete":              { "surfaces": ["ui"] },                   // 出厂 ["ui","mcp"] ∩ ["ui"] ＝ ui
     "host.importLegacyData":  { "surfaces": ["rpc"] },                  // 出厂 ["rpc","mcp"] ∩ ["rpc"] ＝ rpc
@@ -349,18 +349,21 @@
 
 
 
-一次调用要同过三闸，任一不过 → 错误码 + **审计仍记被拒**：
+一次调用要同过下面三道闸，任一不过 → 错误码 + **审计仍记被拒**（编号含义见下一段那条串号）。
 
-> ⚠ 本节 1/2/3 是**历史编号**，与对外说明书（`docs/API_REFERENCE.md` 卷首、`sys.describeTool` 的 `blockers`）
-> 那套「① 登记 → ② surfaces → ③ 档案 → ②′ 实参 → ④ 审批」⛔ 是同一串号：本节 1 与 2 的前半合起来＝说明书那颗 **②**，
-> 本节 2 的后半＝说明书那颗 **④**，本节 3＝说明书那颗 **③**；「登记」与「实参」两档本节没单列。
-> 一颗端点闸在同一份文档里有两个号＝任务 **#127**（在册开放，收口时统一按①②③②′④重写这一节）。
+⚠ **本节编号＝对外说明书那一条串号**（`docs/API_REFERENCE.md` 卷首那句「闸序」与 `sys.describeTool` 的 `blockers` 同一串：`① 登记 → ② surfaces → ③ 档案 → ②′ 实参 → ④ 审批`；**① 登记**与 **②′ 实参**两档本节不单列，只在下面那句求值序里出现）。旧稿这里自成一串 1/2/3，而 §9.3 那颗 `surfacesGlobal` 的注释与 §10 那句"两半分开报"又各自给**端点那道闸**编过号（一处按串号首位、一处按第二位＝同一颗闸在这份档里两个号）——照着"首位＝端点"去读 `blockers` 的人会把拒因归错道（`API_NOT_REGISTERED` 查无那颗工具 ≠ 端点没开）。R228／#127 收口＝**一份档一条号**；这条歧义由 `tests/unit/gateNaming.test.ts` 的 ⑤⑥ 两格守。
 
-1. `surfaces` 全局开关（文件级，例如未接线前 `mcp:false`）——**硬拒绝**（`API_SURFACE_DENIED`），不发审批请求；
+- **② surfaces／端点**——`surfacesGlobal` 文件级总开关（例如未接线前 `mcp:false`）∧ 工具自身 `surfaces` 数组：不含该端点＝**硬拒绝**（`API_SURFACE_DENIED`），⛔ 发审批请求；
 
-2. 工具自身 `surfaces` 数组 & `requiresApproval`——`surfaces` 不含该端点＝**硬拒绝**；`requiresApproval:true`＝**暂停并发起审批**（宿主原生弹窗通道，§10.3）而非直接拒绝，用户拒绝才落 `verdict:"denied"`；
+- **③ 档案（grants）**——调用方档案授权：域 B `.vv/api.grants.json`（✅ 可选提交）声明 `profiles`（`reviewer`=只读集，`builder`=+写集），每颗**调用方身份**绑定一 profile。⚠ 身份词表＝`shared/apiGrants.ts` 的 `SUBJECTS`＝**`ui`（扩展壳画布 webview）／`agent`（两壳的 MCP 桥，传输层钉死）／`desktop`（独立桌面 App 的人面线）**，⛔ 端点名（R200 束2／#130）。上一版这里写的是「某 MCP 连接／某 CLI 进程」（`mcp:<serverId>`／`cli:<proc>` 两种形状）——那两种全仓⛔ 生产者：照文档写下的档案一条都⛔ 会被取到（闸③静默 fail-open），而照真相写的 `agent` 反被 schema 判非法。schema 的 `propertyNames` 与两壳运行期字面量由 `tests/unit/apiGrants.test.ts` 和 `src-tauri/src/gates.rs::grant_subject_vocabulary_has_one_owner` 两头钉相等。**与 §10.2 agent 侧 grants 同文件同闸**（端点无特权）。
+  ⚠ **读取时机＝每一枪现读**（R240／#116 余下半）：桌面在 dispatch 头上调 `gates::grants_effective`（`protocol.rs::Rpc` 支路・`mcpserver.rs::handle_line`），
+  扩展壳在 `executeTool` 头上 `await freshGrants(context)`，两壳同位置同读法——用户改完这份档，**下一枪就按新档判**，⛔ 重启窗口、⛔ 重新 activate
+  （旧形状是扩展壳把折结果 cache 在 activate ⇒ 同一份工程两壳两张脸，而坏档那句告警只好写"请修好后再重启窗口"＝把产品承诺写成用户作业，
+  撞 §15 卷首那条"请重启算缺陷"）。坏档（解析失败／形状不对）的两份句子从此共用一颗常量
+  `GRANTS_FAIL_OPEN_TAIL`（两壳逐字同串，证人＝`gates.rs::grants_fail_open_sentence_is_the_ts_owner_verbatim`＋`tests/unit/apiGrants.test.ts` ④）。
+  同族欠项＝**#174**：`.vv/api.json` 那份覆盖在扩展壳仍是 activate 一次性落定（`apiSurface.loadApiContract` 返 memo），而桌面每次 `gates::effective(root)` 重折——同一把尺量到底才谈得上两壳同口径。
 
-3. 调用方档案授权——域 B `.vv/api.grants.json`（✅ 可选提交）声明 `profiles`（`reviewer`=只读集，`builder`=+写集），每颗**调用方身份**绑定一 profile。⚠ 身份词表＝`shared/apiGrants.ts` 的 `SUBJECTS`＝**`ui`（扩展壳画布 webview）／`agent`（两壳的 MCP 桥，传输层钉死）／`desktop`（独立桌面 App 的人面线）**，⛔ 端点名（R200 束2／#130）。上一版这里写的是「某 MCP 连接／某 CLI 进程」（`mcp:<serverId>`／`cli:<proc>` 两种形状）——那两种全仓⛔ 生产者：照文档写下的档案一条都⛔ 会被取到（闸③静默 fail-open），而照真相写的 `agent` 反被 schema 判非法。schema 的 `propertyNames` 与两壳运行期字面量由 `tests/unit/apiGrants.test.ts` 和 `src-tauri/src/gates.rs::grant_subject_vocabulary_has_one_owner` 两头钉相等。**与 §10.2 agent 侧 grants 同文件同闸**（端点无特权）。
+- **④ 审批**——`requiresApproval:true`＝**暂停并发起审批**（宿主原生弹窗通道，§10.3）而非直接拒绝；人摇头或超时才落 `verdict:"denied"`（等人那顶帽的正本＝`src-tauri/src/approval.rs::APPROVAL_TIMEOUT_SECS`，R227 起两句文案与 agent 侧窗口都由它派生）。
 
 **闸间顺序与不可降级性**：求值序与对外说明书同一条——**① 登记 → ② surfaces → ③ 档案 → ②′ 实参 → ④ 审批**（两壳均先判调用资格，再检查必填项；②′ 两壳同尺＝必填在场 ∧ 在场实参对 schema 声明的 `type`（#135 已收口，判据主人 `shared/apiProbe.ts::argTypeOk`）；范围／枚举两维两壳都⛔ 判，⛔ 代表完整校验）。前者不过⛔ 进入后者；审批只发生在闸④且仅当 ①②③②′ 已过。**profile 授权只能收窄、⛔ 放宽**工具的固有 `requiresApproval`/`sideEffects`——即「工具自述的固有风险属性是下限，档案只能更严」。
 
