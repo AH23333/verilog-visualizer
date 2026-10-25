@@ -7,6 +7,18 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R242（#174 结案·能力契约覆盖逐枪现读）：工程写下 doc=false 那一刻起，两壳同一发说话（2026-10-25・接盘补账）
+
+> ⚠ 编号更正一笔：这批代码 qoder 原记「R241/#174」，接盘现读号册发现 R241 已被 #153 束1（菜单/对话框稳定锚）占用——本账以 **R242** 结案，代码注释五处（apiSurface/apiGrants/customEditors/mcpBridge）同批改号。撞车自撞口径：接盘动刀前先现读号册（名册 411 同族，这次轮到号自己撞）。
+
+- **本体**：`.vv/api.json`（能力契约覆盖·只收窄）在扩展壳此前 activate 一次性落定，桌面早已每一发决策重折（`gates::effective`）——同工程里人写下 `surfacesGlobal.doc=false`：桌面下一发画布保存当场拒、VS Code 照旧放行＝**闸②在两壳不同时刻生效**（R240 摘掉的 grants 那族病剩最后一头）。
+- **改法**（代码随合束 `7364acf` 在场，本条补账）：`refreshApiContract(context` 从 activate 独点移上**两颗决策漏斗头**——`toolRegistry.executeTool` 头上（盖住 ui/rpc/mcp 三线＋预演＋姿态读数）＋`customEditors.ts` 文档通道两颗写面前（那条线⛔ 走 executeTool，#140 在册）；每次从默认账重算（⛔ 上一份收窄留身上，`apiOverrideSnapshot` 自检出口同一发作）。隐式性没消（53 处读者仍走同步出口），消的是**过期性**。
+- **证人**：闸③/闸②同族形状——`apiGrants.test.ts` 的臂⑦（就地改档两方向归下一发）先例在案；`extensionHost` 对 `freshGrants` 那格的 seedText 手法可扩（欠，见下）。
+- **读数**：本批无新代码改动（纯补账＋注释改号）；代码实证的读数＝合束批终测全套（vitest 723/723・cargo 115/115・活验 61/61 全绿）。
+- **仍欠半颗（登记⛔ 算全收）**：扩展壳对`api.json`逐发现读的**行为格**（改档→下一发拒/放两方向，臂⑦同款）现读只 grants 有、契约覆盖这半没补上——#174 因此按「代码收、行为证人欠」记，下批顺手配齐即翻全收。
+
+---
+
 ## [未发布 Unreleased] — R241（#153 束1·菜单/对话框稳定锚）：活闸从此按锚认元素不按文案——24 处菜单 id + 对话框 ok/cancel 双锚 + gateAnchors 第四把尺（2026-10-25）
 
 - **ContextMenuItem.id 新字段**：菜单项定义带语义 id（place-part/rename/delete/paste/new-file/new-folder/copy/cut/bind/open/export-json/duplicate/refresh/import-file/expand-all/collapse-all/save-gate/export-gate…SandboxCanvas 24 处），ContextMenu 渲染 data-vv-item（按钮+输入行两形）。**#172（应用内即时换语言）的前置**：换语言那一拍文案全翻，按文案的锚整批瞎——这一族从根上断。
