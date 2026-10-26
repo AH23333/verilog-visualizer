@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R250（#176 刀1＋刀2 合束）：T3 逃生舱 `sys.exec` 两壳同枪落地——§8CP 四要点全兑现，cargo 双向对账逼出"两壳⛔ 分束"（2026-10-26）
+
+- MCP 桥工具面新颗 `sys.exec`（**落既有 sys 域**——词表八域封闭，shell 新域被 contractSchemas 当场拦，§9.2「增词走 minor 评审⛔ 插队」认账）。契约 surfaces 只 mcp・审批恒真（每枪浮卡/弹窗念命令头 160 字）・审计走现成链・三护栏齐（超时帽 120s 两壳同值・cwd 钉工程根・输出头尾 4096 中间点名省略）。windowsHide 老规矩双落（execFile/CREATE_NO_WINDOW）。
+- 被新颗咬到的旧钉全部同批：gates 60 颗/审批 4/桌面在册 11/切分 5+6/两词表进 process/selfClaims 两针/MCP_WRITE/名册等式×2+第四处注册/extHost 行为格三臂/CONFIG 现读句＋**R198 先例第四次执行**（四句历史颗数跟现读；首版"绕针句形"触发尺防聋档——绕针＝做哑尺，M114 口径原样认）。
+- 执行体两处如实：桌面双读线程防管道死锁；初稿 Stdio::null 类型错被编译器当场抓（expect＋piped 前提注释）。
+- 读数：**vitest 736/736・cargo 115/115・build/ext:check rc=0・api:doc 随束**。Playwright 78 格批与真机浮卡格归用户裁决（§8CQ 登记点验新格）。⛔ push。§8CQ 在案。
+
+---
+
 ## [未发布 Unreleased] — R249（deveco 账现读＋agent 命令面再裁决→立 #176）：用户解锁"agent ⛔ 只限项目 MCP"，§10 旧文对上号（2026-10-26）
 
 - deveco 找到三处：`docs/mem.txt`（Wave 战役快照，其 HEAD `76a0dd6` 已不在现行线、清单余额 C/D/F 族归他册）、`.workbuddy/memory/2026-10-1x` 日记、`AGENT_ARCH_DECISION.md` §10＋`AGENT_PRODUCT_ARCHITECTURE.md` §3.6——**今天的"agent 需要可以执行其他命令"＝2026-10-12 T3 逃生舱裁决的再确认**，不冲突；#133 他解不了（那是 R19x 世代的号），"正文失踪"维持。

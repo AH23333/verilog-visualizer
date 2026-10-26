@@ -2297,3 +2297,14 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **⛔ 本轮动**：`shell.exec` 实现刀跨 shared＋两壳＋契约＋测试，束大——按"落账先落袋"纪律本轮只锁案；#175（R239）登记过"契约/overlay 对合法收窄的形状同步"那族配套，#176 落地时连它一起扫。
 - **队列现读**：**#176（agent 命令面·方向已锁）** → #153 余 36 句定性（数据值豁免已册/真 chrome 续迁需活浏览器批）→ #92 已并入 #176 →~~#133/审计裁尾~~（失踪/误册，8CO/8CP 结案）。真机欠项照旧另册归他。
 
+## 8CQ. R250（#176 刀1＋刀2 合束·T3 逃生舱 sys.exec 两壳同枪落地）：§8CP 锁的四要点全数兑现，cargo 双向对账逼出"两壳必须同束"（2026-10-26）
+
+- **兑现清单（对 §8CP 四要点逐颗勾）**：① 两壳同枪＝toolsShell.ts（扩展壳 handler）＋mcpserver.rs（DesktopTool+run_shell）同一批进册，`shared/apiRequired.json` mcp 段/`approvalFacts.ts` 名册为唯一主人；② 审批恒真＝requiresApproval:true，扩展壳走 R224 事实卡（念头 160 字，`exec` 变体）、桌面走 R163 浮卡（approval.rs 镜像 arm），夹具两案两壳同吃；③ 审计＝走既有 toolRegistry/audit 链零新代码（approved/NOT_APPROVED 自动进 `.vv/audit`）；④ 三护栏＝超时帽 120s（两壳同值：execFile timeout / try_wait 轮询+kill）、cwd 钉工程根（两壳都真起步；命令内逃逸＝审批制归用户担责，§10 原文）、输出头尾 4096＋中间点名省略（⛔ 悄悄掐尾＝#133 族防线）。windowsHide 老规矩双落：execFile windowsHide:true / Rust CREATE_NO_WINDOW(0x08000000)。
+- **域选择（§8CP 的 shell.exec ⛔ 原样兑现——协议自己拦的）**：词表八域封闭（§9.2「增词走 minor 评审⛔ 插队」），新域 `shell` 当场被 contractSchemas① 四向对账红。落**既有 sys 域**＝`sys.exec`（exec 无同义漂移风险；域词表⛔ 动、颗数 53→54 id）。shell 新域真要独立门户走协议评审另册。
+- **束合体的原因（⛔ 学"单侧先行"）**：`mcp_required_roster_is_the_registry`/`registry_authorization_matches_the_contract`/approvalFactsPair③ 三颗尺都吃"两册⇄注册"双向等式——只落一壳必留 cargo/vitest 红过夜；R197 fail-open 事故正是"桌面抄契约档位抄慢一步"那族。⇒ 刀1/刀2 并为 R250 一束（提交消息记号＝「刀1+刀2」）。
+- **被新颗咬到的旧钉全部同批改口（名册 948"改了闸⛔ 忘针"反向自打）**：gates.rs 60 颗/审批 4 颗/桌面登记 10→11/读写切分 5+5→5+6/两词表补 process 档/selfClaims 两针 anchor+number/MCP_WRITE 名单/approvalFactsPair 名册×2 处+第四处注册叫齐/extHost 行为格/CONFIG_PROTOCOL 现读句（历史句按 R198 先例跟现读，`54 颗 id` 注 sys.exec 落既有域）。CHANGELOG:1598/1656、GATE:675、PRODUCT_FORM:238 四句改现读形——R198 自打先例（名册颗数⛔ 从上一批散文里抄）第四次执行。⚠ 首版把历史句改成"绕开正则"（全册在当时 59 那颗年代）触发那颗尺的防聋档 hits≥2——**绕针＝把尺做哑**，那正是 M114/M115 立过的口径；改回现读句形才对称。
+- **两处执行体细节各自如实**：扩展壳 `execFile(cmd.exe,/C,...)` promisify 形（exitCode 走 e2.code 数）；桌面 run_shell 双读线程先抽干 stdout/stderr 再收 status（防管道 64KB 塞死等 wait 死锁——初稿 `unwrap_or_else(|| Stdio::null())` 类型不compile 当场被抓，改 expect＋piped 前提注释）。
+- **读数**：全量 vitest **736/736（49 档，+1 档?格）**・cargo **115/115**（110→115：新臂+镜像+词表随迁各格）・`pnpm build` rc=0・`ext:check` rc=0・api:doc 再生随束。⚠ Playwright 全批（动 SPA? ⛔——toolsShell/i18n 属 ext/src 不触 SPA src；唯 src/i18n/en.ts 加一行＝SPA 面动过）⇒ 78 格批照 §8BG 停跑口径由用户裁决，本批未跑全批；真机 sys.exec 浮卡一屏归 §6 点验单加一格（下段登记）。
+- **§6 点验单新格（真机）**：桌面壳里 agent 打 `sys.exec {command:"verilog --version 类无害枪"}` ⇒ 浮卡念头 160 字・允许后 stdout 回包・audit 一行 approved・拒那一枪 NOT_APPROVED 不落账本实现体——⛔ 本机跑（假宿主行为格已三臂钉半颗，浮卡上屏真身归真机）。
+- **队列现读**：刀3＝#153 余 36 句定性（本会话下一批）；#133 正文失踪照挂；真机欠项＋全批 Playwright 照旧归用户拍板。⛔ push。
+
