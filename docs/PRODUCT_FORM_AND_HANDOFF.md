@@ -2340,3 +2340,11 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **本会话教训（交接纪律，给下一任）**：①**账面数字⛔ 当现状**——本轮三次自打（36 句实为 40、#129 判错正文、README R139 过期），同名两事按登记原句判，队列短语⛔ 当正文；②**幂等 marker 必须钉结构形**——裸子串会被 hint 句/注释同串假命中（8CS 自撞记 b）；③**绕开的句形＝把尺做哑**——"绕针"触发 hits 防聋档，对法＝跟着现读走（M114/M115 口径，8CQ 自撞记）；④编辑面嵌套引号/反引号套娃＝落盘脚本连炸——一次失败即弃脚本改 read+edit 直修本体；⑤新工具全链词表：**defaults 契约→apiRequired→approvalFacts(+夹具+两壳镜像)→两壳注册→两壳闸→i18n 两本→nls→api:doc→claims/句家→行为格**——少一环必被成对尺抓（R250/R252 全程即证）；⑥PowerShell 一律禁内嵌 node -e 带引号内容、`.cjs` 落盘跑、提交消息 node writeFileSync 写（无 BOM）。
 - **关键位置图（免下任翻档）**：契约颗＝`shared/apiRequired.json` (mcp 11 颗)＋`extension/api/vv-api.defaults.json`（60 颗）；配置键主人＝`shared/hostConfig.ts`（16+1）⇄`src-tauri/src/protocol.rs` VVSpec；闸序＝`extension/src/toolRegistry.ts` executeTool ⇄ `src-tauri/src/mcpserver.rs` handle_line；码表＝`shared/apiVerdicts.ts`（12 码）⇄`gates.rs::verdict_for/hint_for`；逃生舱实体＝`extension/src/toolsShell.ts` ⇄ `mcpserver.rs::run_shell`；审批事实＝`shared/approvalFacts.ts`（4 工具）⇄`approval.rs::facts_for`。
 
+## 8CU. R254（#178 之二·三收）：桌面开关的 cargo 证人＋README 开关行——逃生舱账面对称补齐（2026-10-26）
+
+- **本刀两件的由来**：R252 的 ALLOW_CLOSED 只在 TS 侧有臂零格（cargo 当时⛔ 独立证人＝8CT 记的缺）；README 的 agent 段还没说开关。#178 剩第一件（快照/检查点回退网＝§10.4 大项）照旧开着归下任。
+- **cargo 格 `sys_exec_switch_arms_before_approval`**（mcpserver tests）：三档一镜——没那份档／显式 false ⇒ ALLOW_CLOSED 且 `FakeHost.seen` 空（⛔ 走到审批＝与臂零同判据"没开不弹票"）；写 true 同一 root 不重启 ⇒ 下一枪走进审批（每枪现读的行为自证）；预置 allow=false 被拒＝NOT_APPROVED 实现体⛔ 被调（不真起进程，格快且⛔ 污染盘）；再摘开关 ⇒ 回 ALLOW_CLOSED（**双向现读**，⛔ 只认开机那一下）。cargo **115→116**，全量 116/116。
+- **README agent 段加两行**："开关＋逐枪点头两道都过才起进程"的门面话（照 R246 门面纪律：不写颗数进门面——releaseProse/selfClaims 两尺⛔ 咬新数字，9/9 保持绿）。⚠ 首版 splice 脚本把 Rust 格写成半截模板串被自察弃稿（改 txt＋纯 IO 拼接＝cell0 先例第二次立功）。
+- **读数**：cargo **116/116**・全量 vitest **737/737**（尺子没动源码，README 由两尺吃）・⛔ 动运行期码（纯测试＋文档）。
+- **队列现读**：#178 仅剩第一件（§10.4 回退网：sys.exec 账前先记 git HEAD 一行＋"无回退网⛔ 放开开关"进开关描述/nls——快照栈全量另役）；#133 正文失踪照挂；真机格照旧归他。⛔ push。
+
