@@ -969,6 +969,33 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(new TextDecoder().decode(vscode.state.files.get('/d:/out2/a.svg')!)).toBe('<svg/>');
   });
 
+  // R250／#176：T3 逃生舱 `sys.exec` 的行为格（Windows 本机跑真 echo——非 win CI ⛔ 有这颗，本仓现状即 win-only）。
+  it('sys.exec 逃生舱三臂：非交互拒＝NOT_APPROVED・rpc 面＝SURFACE_DENIED・点头后工程根真跑且回包六键齐', async () => {
+    // 臂三用真临时目录当工程根——假盘 D:/p 喂给真 spawn＝cwd ENOENT（护栏"工程根起步"测的是真起步）
+    const os = await import('os');
+    const nfa = await import('fs');
+    const realRoot = nfa.mkdtempSync(os.tmpdir().replace(/\\/g, '/') + '/vv-exec-');
+    await boot({ folders: [realRoot] });
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const ctx = { extensionUri: vscode.Uri.file(EXT_DIR) } as any;
+    const agent = { surface: 'mcp' as const, subject: 'agent', interactive: false };
+    // 臂一：人没点头＝⛔ 起进程（执行器对未批准直接 throw ToolError——现形口径同 fs.delete 格）
+    vscode.state.modalChoice = undefined as unknown as string;
+    await expect(executeTool(ctx, agent, 'sys.exec', { command: 'echo hi' })).rejects.toThrow(/NOT_APPROVED/);
+    // 臂二：契约 surfaces 只有 mcp——rpc 面当场被闸②拦（逃生舱⛔ 长进 UI 的脸）
+    await expect(executeTool(ctx, { surface: 'rpc' as any, subject: 'ui', interactive: true }, 'sys.exec', { command: 'echo hi' })).rejects.toThrow(/SURFACE_DENIED/);
+    // 臂三：点头后真跑——工程根 cwd・回包六键（与契约 returns 声明逐字同名）；executeTool 交回 handler 值本体
+    vscode.state.modalChoice = '允许';
+    const ok = await executeTool(ctx, agent, 'sys.exec', { command: 'echo vv-r250-probe' });
+    const v = ok as Record<string, unknown>;
+    expect(v.exitCode).toBe(0);
+    expect(v.timedOut).toBe(false);
+    expect(String(v.stdout)).toContain('vv-r250-probe');
+    expect(['exitCode', 'timedOut', 'exitMs', 'stdout', 'truncated', 'tail'].every((k) => k in v), '回包键不齐: ' + JSON.stringify(Object.keys(v))).toBe(true);
+    // 空串枪：闸④形状放得住（command 在场）但实现体自拒——跑＝骗票
+    await expect(executeTool(ctx, agent, 'sys.exec', { command: '   ' })).rejects.toThrow(/API_BAD_ARGS/);
+    vscode.state.modalChoice = undefined as unknown as string;
+  });
   it('R167d：非交互调用方＝⛔ 一颗弹窗；落点照桌面壳走工程根＋(n) 让位＋消毒', async () => {
     await boot({ folders: ['D:/p'] });
     const { executeTool } = await import('../../extension/src/toolRegistry');

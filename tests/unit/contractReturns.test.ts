@@ -153,6 +153,7 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     'host.newDoc': '写面（建新档）',
     'host.openDoc': '要活画布宿主（doc 通道归 _dochost 那批格子）',
     'host.agentConfig': '写面（落 agent 配置）＋信任区拒单那一档另测',
+    'sys.exec': 'R250/#176 逃生舱：写面（起真进程）＋每枪 HITL——回包形状由 extensionHost 的 sys.exec 行为格钉（假宿主下真打一枪 echo）',
     'fs.writeTextFile': '写面（落盘正文）：HITL／射程／帽与回包四颗键由 extensionHost 的 R190 那格真打（盘上读回逐字相等）',
     'host.writeTextFile': '写面（落盘正文·桌面桥）：required/射程拒单与成功落盘由 extensionHost 的 R163-A 那格真打（拒不落盘＋盘上读回逐字＋进账）',
     'host.agentApproval': '回执颗：扩展壳恒 NOT_FOUND（真话形状）由 R163-C 那格真打；桌面在途链归 cargo approval 臂与活验档',

@@ -69,6 +69,17 @@
       "since": "0.1.0",
       "description": "localStorage 旧档一次性搬运（幂等由文件不覆盖保证）"
     },
+    "sys.exec": {
+      "perm": "process",
+      "sideEffects": "process",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "shell.exec",
+      "returns": "{exitCode,timedOut,exitMs,stdout,truncated,tail}",
+      "requiresApproval": true,
+      "since": "0.1.0"
+    },
     "host.jumpToSource": {
       "perm": "read",
       "sideEffects": "none",

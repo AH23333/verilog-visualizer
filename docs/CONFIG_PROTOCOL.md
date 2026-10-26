@@ -282,7 +282,7 @@
 
 ```jsonc
 // ① 产品账：extension/api/vv-api.defaults.json（验它的是 extension/schemas/vv-api.schema.json）
-// 现读（2026-10-25）：schemaVersion 0.3.1／apiVersion 0.1.0／tools 59 颗（顶层 `sources` 那颗 R209／#136 摘掉了：零读者）
+// 现读（2026-10-25）：schemaVersion 0.3.1／apiVersion 0.1.0／tools 60 颗（顶层 `sources` 那颗 R209／#136 摘掉了：零读者）
 //                     surfacesGlobal {ui:true, rpc:true, mcp:true, cli:false, doc:true}
 //                     （`doc` 是 R200／#140 补的那颗：画布文档通道那条线）
 // 条目必填四颗 perm／sideEffects／surfaces／ref；另七颗可选 requiresApproval／returns／description／timeoutMs／maxConcurrent／idempotent／since
@@ -325,7 +325,7 @@
 
 
 
-- id 语法 `<domain>.<verb>`；domain 词表封闭 `{bindings, circuits, compile, fs, host, project, res, sys}`（八域＝2026-10-22 现读，53 颗 id 全落在这八颗前缀里）。⚠ 旧稿那份 `{circuit, project, bindings, compile}` 带着⛔ 存在的单数 `circuit` 且缺四域（`fs`/`res`/`sys`/`circuits`），照它写收窄的人一律吃编辑器红——已作废。增词走协议 minor 评审（防同义漂移：remove/delete/destroy）；这颗词表与三颗 schema 的 pattern 由 `tests/unit/contractSchemas.test.ts` ① 档四向对账钉住，漂了当场红。
+- id 语法 `<domain>.<verb>`；domain 词表封闭 `{bindings, circuits, compile, fs, host, project, res, sys}`（八域＝2026-10-22 现读，54 颗 id 全落在这八颗前缀里；R250/#176 的 `sys.exec` 落**既有** sys 域——`shell` 新域要过这颗词表的 minor 评审，没插队）。⚠ 旧稿那份 `{circuit, project, bindings, compile}` 带着⛔ 存在的单数 `circuit` 且缺四域（`fs`/`res`/`sys`/`circuits`），照它写收窄的人一律吃编辑器红——已作废。增词走协议 minor 评审（防同义漂移：remove/delete/destroy）；这颗词表与三颗 schema 的 pattern 由 `tests/unit/contractSchemas.test.ts` ① 档四向对账钉住，漂了当场红。
 
 - 每工具**必答四颗**（＝`vv-api.schema.json` 的 `required` 现读）：`perm`（枚举 `read | file-write | config-write | process | net`，**与 sideEffects 同词表**——读面 `read`+`none`/`read`+`process` 等，⛔ 两套粒度并存；v0.3.1 勘误：旧稿混用 `read/write/fs-write`，纪律章自身违例，作废）、`sideEffects`（`none|file-write|config-write|process`）、`surfaces`、`ref`（锚回命令面板／dispatch 那颗 id，＝旧稿 `uiCommand` 槽的真身）。另七颗可选：`requiresApproval`、`timeoutMs`/`maxConcurrent`（工程档可调只收紧，⛔ 放宽；R208/#121 起经 `sys.listTools` 行交给 agent——桥那侧超时分档/每工具并发帽吃它们，写小了 `sys.selfCheck` 的 `narrowed` 也照实说收窄）、`idempotent`、`since`、`description`、`returns`。
 

@@ -181,7 +181,11 @@ fn schema_save_export() -> Value {
         "defaultName": { "type": "string", "description": "默认文件名（决定落盘名；重名 (n) 让位）" }
     } })   // R226／#123：`required` 归名册
 }
+fn schema_shell_exec() -> Value {
+    json!({ "type": "object", "properties": { "command": { "type": "string", "description": "要跑的命令整句（Windows＝cmd /C 语义）。审批卡上只念头 160 字，长句请自己拆短" } } })
+}
 fn schema_import_legacy() -> Value {
+
     json!({ "type": "object", "properties": { "items": { "type": "array", "description": "旧 localStorage 档条目（name/content，可带 key/role/bindings 身份三颗）" } } })
 }
 fn schema_self_check() -> Value {
@@ -332,7 +336,18 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         requires_approval: true,
         schema: schema_import_legacy,
     },
-];
+    DesktopTool {
+        // R250／#176：T3 逃生舱（AGENT_ARCH_DECISION §10）。域落既有 sys（八域词表封闭，shell 新域要过协议 minor 评审，⛔ 插队）。
+        // 与扩展壳 toolsShell.ts 同枪：requires_approval 恒真＝每枪过浮卡；perm process 在册枚举。
+        id: "sys.exec",
+        title: "跑一条命令（逃生舱）",
+        description: "T3 逃生舱：工程根起一条命令（每枪 HITL 点头，⛔ 常驻进程，超时帽 120s，输出回交尾 8KB）。",
+        returns: "{exitCode,timedOut,exitMs,stdout,truncated,tail}",
+        perm: "process",
+        side_effects: "process",
+        requires_approval: true,
+        schema: schema_shell_exec,
+    },];
 
 /// 桥的宿主面（R163-C）：审批要上屏（emit）、写面要落真实现（protocol 那几颗）——
 /// 两件都只有带着 AppHandle 的生产壳做得了；测试传 FakeHost（预置答案＋只量 write_text_at 真盘）。
@@ -366,6 +381,7 @@ impl BridgeHost for TauriHost {
             "host.setDocBindings" => crate::protocol::set_doc_bindings(&self.app, &state, args.clone()),
             "host.saveExportFile" => crate::protocol::save_export(&self.app, &state, args.clone()),
             "host.importLegacyData" => crate::protocol::import_legacy(&self.app, &state, args.clone()),
+            "sys.exec" => run_shell(&self.root, args),
             other => Err(errf("NOT_REGISTERED", format!("{other}：在册而⛔ 写面分发臂（注册表与 match 分家）"))),
         }
     }
@@ -1083,6 +1099,65 @@ fn serve_loop(_root: PathBuf, _app: AppHandle) {}
 
 // ────────────────────────────── 测试 ──────────────────────────────
 
+
+/// R250／#176：T3 逃生舱执行体。三颗护栏＝超时帽 120s・cwd 钉工程根・输出头尾各 4096 字（中间点名省了多少，
+/// ⛔ 悄悄掐尾＝#133 那族"被裁了没人说"）。两条读线程先抽干管道再收 status＝防大输出把 wait 挂成死锁。
+/// windowsHide 同源规矩：CREATE_NO_WINDOW（cmd 黑窗⛔ 弹——agent 触的枪也炸不得用户的桌面）。
+fn run_shell(root: &Path, args: &Value) -> Result<Value, String> {
+    use std::io::Read;
+    let command = args.get("command").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    if command.is_empty() {
+        return Err(errf("BAD_ARGS", "sys.exec：command ⛔ 空（空串不跑，跑＝骗票）"));
+    }
+    let mut c = std::process::Command::new("cmd");
+    c.args(["/C", &command])
+        .current_dir(root)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let t0 = std::time::Instant::now();
+    let mut child = c.spawn().map_err(|e| errf("HANDLER_ERROR", &format!("sys.exec 起进程失败：{e}")))?;
+    // piped() 已设＝take 必 Some；expect 的失败面只在实现自欺时出现（那时当场响比静默好）
+    let mut so = child.stdout.take().expect("sys.exec：stdout 管道不在（piped 未生效？）");
+    let mut se = child.stderr.take().expect("sys.exec：stderr 管道不在（piped 未生效？）");
+    let h1 = std::thread::spawn(move || { let mut s = String::new(); let _ = so.read_to_string(&mut s); s });
+    let h2 = std::thread::spawn(move || { let mut s = String::new(); let _ = se.read_to_string(&mut s); s });
+    let deadline = std::time::Duration::from_secs(120);
+    let mut timed_out = false;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(st)) => break Some(st),
+            Ok(None) => {
+                if t0.elapsed() >= deadline { let _ = child.kill(); let _ = child.wait(); timed_out = true; break None; }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            Err(_) => { timed_out = false; break None; }
+        }
+    };
+    let (out, errb) = (h1.join().unwrap_or_default(), h2.join().unwrap_or_default());
+    let cap = |s: String| -> (String, bool) {
+        if s.chars().count() <= 8192 { return (s, false); }
+        let ch: Vec<char> = s.chars().collect();
+        let dropped = ch.len() - 8192;
+        let head: String = ch[..4096].iter().collect();
+        let tailv: String = ch[ch.len() - 4096..].iter().collect();
+        (head + &format!("\n\n……（中间省略 {dropped} 字）……\n\n") + &tailv, true)
+    };
+    let (stdout, tr1) = cap(out);
+    let (tail, tr2) = cap(errb);
+    Ok(json!({
+        "exitCode": status.as_ref().and_then(|s| s.code()).unwrap_or(-1),
+        "timedOut": timed_out,
+        "exitMs": t0.elapsed().as_millis() as u64,
+        "stdout": stdout,
+        "truncated": tr1 || tr2,
+        "tail": tail,
+    }))
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1174,7 +1249,7 @@ mod tests {
             assert!(t["surfaces"].as_array().unwrap().contains(&json!("mcp")), "mcp-server.cjs 的过滤吃这颗，缺＝白列");
             // R163-C 起写面在册：sideEffects 只⛔ 出现词表外的值；审批旗与实体一致（requiresApproval:true ⇒ 有审批路径）
             let se = t["sideEffects"].as_str().unwrap_or("?");
-            assert!(se == "none" || se == "file-write" || se == "config-write", "sideEffects 词表外: {se}");
+            assert!(se == "none" || se == "file-write" || se == "config-write" || se == "process", "sideEffects 词表外: {se}");   // process＝R250/#176 随 sys.exec 进册（契约枚举原档）
             for k in ["id", "title", "description", "schema", "perm", "sideEffects", "requiresApproval", "returns"] {
                 assert!(t.get(k).is_some(), "tools/list 那颗 {k} 缺席＝agent 看到的是哑牌");
             }
@@ -1187,7 +1262,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 10, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck");
+        assert_eq!(tools.len(), 11, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱");
     }
 
     /// R229／#125：注册表的**读写切分**从此由这颗臂量，⛔ 再让注释当那本账。
@@ -1200,9 +1275,10 @@ mod tests {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
         assert_eq!(read, 5, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用");
-        assert_eq!(write, 5, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分");
+        assert_eq!(write, 6, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
-        assert!(DESKTOP_TOOLS.iter().all(|t| t.perm == "read" || t.perm == "file-write" || t.perm == "config-write"),
+        // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
+        assert!(DESKTOP_TOOLS.iter().all(|t| t.perm == "read" || t.perm == "file-write" || t.perm == "config-write" || t.perm == "process"),
             "注册表冒出词表外的 `perm` 值＝上面那两颗切分计数会静默把新档归错一类");
     }
 
@@ -1743,7 +1819,7 @@ mod tests {
             if t.requires_approval { approving += 1; }
         }
         // 桌面在册且要点头的颗数棘轮（现读＝fs.writeTextFile＋host.importLegacyData）
-        assert_eq!(approving, 2, "要点头的在册颗数变了＝名册与 facts_for 同批扩，先把两处补齐再改这颗");
+        assert_eq!(approving, 3, "要点头的在册颗数变了＝名册与 facts_for 同批扩，先把两处补齐再改这颗");
     }
 
     /// R226／#123：MCP 线的必填**只许一份**＝`shared/apiRequired.json` 的 `mcp` 段。
@@ -1756,7 +1832,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 10, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）");
+        assert_eq!(ids.len(), 11, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());

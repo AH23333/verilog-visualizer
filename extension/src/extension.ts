@@ -34,6 +34,7 @@ import { uniqueName } from './naming';
 import { executeTool, CALLER_UI, onToolExecuted } from './toolRegistry';
 import { registerFilesystemTools } from './toolsFs';
 import { registerDomainTools, setCompileRunner } from './toolsDomain';
+import { registerShellTools } from './toolsShell';   // R250／#176：T3 逃生舱独立一档（surfaces 只有 mcp；闸＋审批＋账三件套都走现成链）
 import { registerRpcTools } from './dispatch';
 // R200／#115 后半：那颗「挑后端」的命令与"设置→运行期"那一步（名单主人＝`shared/agentBackends.json`，折叠主人＝`shared/hostConfig.ts`）
 import { agentReadout, applyBackendFromSettings } from './agentRuntime';
@@ -54,7 +55,8 @@ const then = <T>(t: { then(onOk: (v: T) => void, onErr?: (e: unknown) => void): 
 export function activate(context: vscode.ExtensionContext) {
   markActivationStart();       // R160 批次四（P1 半活假象终结者）：航行记录仪归零重启
   registerFilesystemTools();   // 统一调用层批次一：文件系统十工具上账（幂等）
-  registerDomainTools();       // 批次二：bindings/circuits/res/compile/sys 四族十四工具（§15 范式）
+  registerDomainTools();
+  registerShellTools();              // R250／#176：shell.exec（契约说 mcp-only，闸②信契约）       // 批次二：bindings/circuits/res/compile/sys 四族十四工具（§15 范式）
   registerRpcTools();          // 阶段三第一刀：RPC 面那批也上同一张执行器（闸与账⛔ 有两套；在册名单由 vscodeShell 三向对账锁钉）
   markActivated('tools');
   const storeFactory = () => new ProjectStore(vscodeFsLike(projectRoot(context)), '@root');

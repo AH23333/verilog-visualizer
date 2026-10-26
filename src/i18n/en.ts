@@ -782,6 +782,7 @@ export const EN: Record<string, string> = {
   '写入 {target}（{bytes} 字节）；这次没带 overwrite＝目标已在盘上会被当场拒（不盖档）': 'Writing {target} ({bytes} bytes); overwrite is not set, so an existing file makes this refuse instead of replacing',
   '删除 {target}（进回收站；指向它的绑定与电路名随清）': 'Deleting {target} (goes to the recycle bin; bindings and circuit names pointing at it get cleaned up)',
   '搬入 {count} 颗旧档（共 {bytes} 字节）：{names}': 'Importing {count} legacy save(s) as real project files ({bytes} bytes total): {names}',
+  '将在工程根跑这条：{command}': 'Runs this at the project root: {command}',
   '…另有 {rest} 颗未列名': '…plus {rest} more not listed',
   '（没给名字的旧档）': '(unnamed legacy save)',
   '拒绝': 'Deny',

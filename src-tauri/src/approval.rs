@@ -60,6 +60,12 @@ pub fn facts_for(tool: &str, args: &Value) -> Value {
             }
             json!({ "kind": "importLegacy", "count": items.len(), "bytes": bytes, "names": names })
         }
+        // R250／#176：T3 逃生舱——审批卡念头 160 字（chars 计，⛔ 字节切：整段中文切在缝上＝坏字）。
+        "sys.exec" => {
+            let cmd = text("command");
+            let head: String = cmd.chars().take(160).collect();
+            json!({ "kind": "exec", "command": head })
+        }
         // 不点头的工具＝无事实形（旧版给 copyToSandbox／setDocBindings 写的两句 detail 闭包走不到＝死文案，已摘）。
         _ => json!({ "kind": "none" }),
     }

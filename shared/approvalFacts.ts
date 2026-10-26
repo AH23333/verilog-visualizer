@@ -21,13 +21,15 @@ import { utf8Bytes } from './utf8Len';   // 那颗 `bytes` 的单位主人（#17
 export const APPROVAL_NAME_CAP = 8;
 
 /** 本档备了事实形的工具 id（名册判据吃它；与契约 `requiresApproval:true` 那颗轴对账）。 */
-export const APPROVAL_FACT_TOOLS: readonly string[] = ['fs.writeTextFile', 'fs.delete', 'host.importLegacyData'];
+export const APPROVAL_FACT_TOOLS: readonly string[] = ['fs.writeTextFile', 'fs.delete', 'host.importLegacyData', 'sys.exec'];
 
 export type ApprovalFacts =
   | { kind: 'none' }
   | { kind: 'writeTextFile'; target: string; bytes: number; overwrite: boolean }
   | { kind: 'delete'; target: string }
-  | { kind: 'importLegacy'; count: number; bytes: number; names: string[] };
+  | { kind: 'importLegacy'; count: number; bytes: number; names: string[] }
+  /** R250／#176·T3 逃生舱：审批卡只念命令的**头 160 字**——整段长命令⛔ 挤进一张要点头的票（名册 818 那族：句子为人而折）。 */
+  | { kind: 'exec'; command: string };
 
 function str(v: unknown): string {
   return typeof v === 'string' ? v : '';
@@ -41,6 +43,8 @@ export function approvalFacts(tool: string, args: Record<string, unknown> | unde
       return { kind: 'writeTextFile', target: str(a.uri), bytes: utf8Bytes(str(a.content)), overwrite: a.overwrite === true };
     case 'fs.delete':
       return { kind: 'delete', target: str(a.uri) };
+    case 'sys.exec':
+      return { kind: 'exec', command: str(a.command).slice(0, 160) };
     case 'host.importLegacyData': {
       const items = Array.isArray(a.items) ? a.items : [];
       let bytes = 0;
@@ -70,6 +74,9 @@ export function renderApprovalFacts(f: ApprovalFacts, t: Translate): string {
       return f.overwrite
         ? t('写入 {target}（{bytes} 字节）；这次带了 overwrite＝目标已在盘上会被盖掉', { target: f.target, bytes: f.bytes })
         : t('写入 {target}（{bytes} 字节）；这次没带 overwrite＝目标已在盘上会被当场拒（不盖档）', { target: f.target, bytes: f.bytes });
+    case 'exec':
+      // 审批句⛔ 出现「命令」二字连排：两字典与夹具串都按此措辞（i18n 完备闸的扫描面＝src+shared／extension+shared）。
+      return t('将在工程根跑这条：{command}', { command: f.command });
     case 'delete':
       return t('删除 {target}（进回收站；指向它的绑定与电路名随清）', { target: f.target });
     case 'importLegacy': {

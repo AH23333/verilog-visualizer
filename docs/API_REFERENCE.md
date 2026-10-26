@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **59** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
+> apiVersion `0.1.0` · 生成工具数 **60** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -69,6 +69,7 @@
 | `res.readProjectFile` | Read project file | read | none | ui/mcp | — | `res.readProjectFile` | 0.2.0 |
 | `sys.ctxSnapshot` | Host implicit-state snapshot (reported as-is) | read | none | ui/mcp/cli | — | `sys.ctxSnapshot` | 0.4.0 |
 | `sys.describeTool` | Single-tool deep card (with gate pre-run) | read | none | ui/mcp/cli | — | `sys.describeTool` | 0.3.0 |
+| `sys.exec` | 跑一条命令（逃生舱） | process | process | mcp | **HITL** | `shell.exec` | 0.1.0 |
 | `sys.getStatus` | Host status | read | none | ui/mcp/cli | — | `sys.getStatus` | 0.2.0 |
 | `sys.listTools` | Tool discovery | read | none | ui/mcp/cli | — | `sys.listTools` | 0.2.0 |
 | `sys.ping` | Liveness probe | read | none | ui/mcp/cli | — | `sys.ping` | 0.4.0 |
@@ -1551,6 +1552,28 @@ Depth D1: a tool's entire truth = registry card (title/description/parameter sch
 
 ```ts
 tool:string, ref:string, asked:{surface:string,subject:string,askedSurface:string,surfaceFallback:boolean}, caller:{subject:string,surface:string,interactive:boolean}, card:{id:string,title:string,description:string,schema:object}|null, contract:{perm:string,sideEffects:string,surfaces:string[],ref:string,requiresApproval:boolean,idempotent:boolean,since:string|null,returns:string}|null, gates:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],badTypes:string[],blockers:string[],verdict:'ready'|'blocked'}, recent:{ts:string,verdict:string,subject:string,channel:string,ms:number,note:string|null,traceId:string}[], auditDate:string, auditExists:boolean
+```
+
+### `sys.exec` — 跑一条命令（逃生舱）
+
+T3 逃生舱：工程根起一条命令（每枪 HITL 点头，⛔ 常驻进程，超时帽 120s，输出回交尾 8KB）。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "command": {
+      "type": "string",
+      "description": "要跑的命令整句（Windows＝cmd /C 语义）。审批卡上只念头 160 字，长句请自己拆短"
+    }
+  }
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+{exitCode,timedOut,exitMs,stdout,truncated,tail}
 ```
 
 ### `sys.getStatus` — Host status

@@ -50,18 +50,21 @@ describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实
     try { registerDomainTools(); } catch { /* 幂等：同 worker 重复注册＝跳过 */ }
     try { registerFilesystemTools(); } catch { /* 同上 */ }
     try { registerRpcTools(); } catch { /* 同上 */ }
+    // R250／#176 第四处：逃生舱 toolsShell（sys.exec 住这里）——漏叫＝本臂选择下它恒"未在册"
+    const { registerShellTools } = await import('../../extension/src/toolsShell');
+    try { registerShellTools(); } catch { /* 同上 */ }
     const { listTools } = await import('../../extension/src/toolRegistry');
     const registered = new Set(listTools().map((x) => x.id));
     const needing = Object.keys(c.tools).filter((id) => c.tools[id].requiresApproval === true && registered.has(id)).sort();
     // 现读＝契约那三颗在扩展壳全在册；颗数棘轮：谁放开或新加一颗 `requiresApproval`，
     // 先把名册、镜像与夹具同批改了，再来动这两颗数。
     expect(needing, '扩展壳要点头的在册工具（先确认本臂跑在非零档上）')
-      .toEqual(['fs.delete', 'fs.writeTextFile', 'host.importLegacyData']);
+      .toEqual(['fs.delete', 'fs.writeTextFile', 'host.importLegacyData', 'sys.exec']);
     const missing = needing.filter((id) => !APPROVAL_FACT_TOOLS.includes(id));
     expect(missing, `这些工具要人点头却⛔ 事实形＝看不见目标的允许票：${missing.join(', ')}`).toEqual([]);
     const extra = APPROVAL_FACT_TOOLS.filter((id) => c.tools[id]?.requiresApproval !== true);
     expect(extra, `这些工具⛔ 要点头却有事实形＝走不到的死文案：${extra.join(', ')}`).toEqual([]);
-    expect([...APPROVAL_FACT_TOOLS].sort(), '名册颗数（变了就同批改镜像与夹具）').toEqual(['fs.delete', 'fs.writeTextFile', 'host.importLegacyData']);
+    expect([...APPROVAL_FACT_TOOLS].sort(), '名册颗数（变了就同批改镜像与夹具）').toEqual(['fs.delete', 'fs.writeTextFile', 'host.importLegacyData', 'sys.exec']);
   });
 
   it('④渲染器：四种形状都念得出句子，且 overwrite 两档⛔ 抹成同一句', () => {

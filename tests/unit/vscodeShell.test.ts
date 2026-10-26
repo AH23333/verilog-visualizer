@@ -383,11 +383,7 @@ describe('RPC 方法名表对账（前端 ↔ Extension Host）', () => {
     //    R190 新增 `fs.writeTextFile`＝agent 唯一的写正文路（R188 把原生写面摘掉之后，没有这颗主用途就无路）；
     //    它比同名单里其余几颗更严：契约里 `requiresApproval:true`，每一发都要人当场点头（弹窗还会说出是哪颗文件）。
     expect(api.surfacesGlobal.mcp).toBe(true);
-    const MCP_WRITE = ['bindings.complete', 'bindings.materialize', 'bindings.set', 'circuits.toggle',
-      'compile.compileAndShow', 'compile.completeBindings',
-      'fs.createFile', 'fs.createFolder',
-      'fs.delete', 'fs.duplicateFile', 'fs.duplicateFolder', 'fs.import', 'fs.move', 'fs.rename', 'fs.writeTextFile',
-      'host.copyToSandbox', 'host.importLegacyData', 'host.saveExportFile', 'host.setDocBindings'];   // 2026-10-19 批次六「写面全部放开」那份拍板册（旧注释写的 12→18 是当时的颗数；R190 加 fs.writeTextFile ＝现读 19 颗）
+    const MCP_WRITE = ['bindings.complete', 'bindings.materialize', 'bindings.set', 'circuits.toggle', 'compile.compileAndShow', 'compile.completeBindings', 'fs.createFile', 'fs.createFolder', 'fs.delete', 'fs.duplicateFile', 'fs.duplicateFolder', 'fs.import', 'fs.move', 'fs.rename', 'fs.writeTextFile', 'host.copyToSandbox', 'host.importLegacyData', 'host.saveExportFile', 'host.setDocBindings', 'sys.exec'];   // 2026-10-19 批次六「写面全部放开」那份拍板册（旧注释写的 12→18 是当时的颗数；R190 加 fs.writeTextFile ＝现读 19 颗）
     expect(tools.filter(({ t }) => t.surfaces.includes('mcp') && t.sideEffects !== 'none')
       .map(({ id }) => id).sort()).toEqual(MCP_WRITE);
   });
