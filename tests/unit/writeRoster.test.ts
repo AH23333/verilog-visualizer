@@ -72,14 +72,16 @@ describe('写面名册与写前验证（R236／#171・shared/hostWriteFixtures.j
     expect(contract.tools['host.updateConfig'].description).toContain('写面名册');
   });
 
-  it('⑥ 那一屏的行由名册派生：面板⛔ 再手列键名，那颗语言键有控件也有"下一屏才换"那句', () => {
+  it('⑥ 那一屏的行由名册派生：面板⛔ 再手列键名，那颗语言键有控件也有当屏换档那句', () => {
     const panel = read('src/canvas/SettingsPanel.tsx');
     expect(panel).toContain('VV_WRITEABLE');
     expect(panel, '手列那 15 行的字面量回来了＝名册加一颗而面板永远没脸（R236 现读那一格）')
       .not.toContain("['sandbox.gridSize', cfg.sandbox?.gridSize]");
     expect(panel, '控件的落点又各写一遍"这颗住在哪"').toContain('writableLanding(');
     expect(panel, '那颗语言键又没控件').toContain("spec.key === 'language'");
-    expect(panel, '改完不说"下一屏才换"＝屏幕装作已经生效').toContain('set-lang-next-screen');
+    // R245/#172：语言写成＝当屏落地（applyLanguageSetting 置档广播＋入口根重渲染），原"下一屏才换"翻案作废。
+    expect(panel, '写成而不当屏落地＝屏幕装作已经生效（#172 翻案）').toContain('applyLanguageSetting(');
+    expect(panel, '当屏生效的实证句缺席').toContain('set-lang-applied');
     expect(panel, '写了⛔ 认的语系要念原文（#158 欠的那句出口）').toContain('set-lang-ignored');
   });
 });

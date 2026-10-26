@@ -13,7 +13,7 @@
     { "file": "shared/hostConfig.ts", "anchor": "16 颗里经 `getConfig` 上屏的 15 颗", "number": 15, "owner": "foldRoster", "why": "同一句的折叠数" },
     { "file": "tests/unit/writeRoster.test.ts", "anchor": "`VV_SPECS` 15 颗", "number": 15, "owner": "foldRoster", "why": "R236 新证人档头那句当时读数" },
     { "file": "tests/unit/hostConfig.test.ts", "anchor": "全默认那一格真的钉住了 15 颗", "number": 15, "owner": "foldRoster", "why": "折叠表的非空正件标题" },
-    { "file": "README.md", "anchor": "名册现读 77 格", "number": 77, "owner": "gateRoster", "why": "门面那句「全量回归闸门几格」＝`tests/run-all.cjs` 里 `GATES` 那颗名册的颗数（R239：原写 75，加过两颗闸门后⛔ 有人改文档）" }
+    { "file": "README.md", "anchor": "名册现读 78 格", "number": 78, "owner": "gateRoster", "why": "门面那句「全量回归闸门几格」＝`tests/run-all.cjs` 里 `GATES` 那颗名册的颗数（R239：原写 75，加过两颗闸门后⛔ 有人改文档；R245：77→78）" }
   ],
   "exempts": [
     { "file": "extension/api/vv-api.defaults.json", "anchor": "R202 第 20 颗·编译留档出口：桌面臂现读 .vv/logs", "reason": "「第 20 颗」＝引入时的序号（历史），句里的「现读」是**动词**（读那份档），⛔ 自指颗数" },

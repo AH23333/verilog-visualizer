@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { normalizeLocale, t, setLocaleForTest, initLocale, getLocale, SHARED_VOCAB } from '../../src/i18n';
+import { normalizeLocale, t, setLocaleForTest, initLocale, getLocale, setLocale, subscribeLocale, applyLanguageSetting, SHARED_VOCAB } from '../../src/i18n';
 import { EN as WEB_EN } from '../../src/i18n/en';
 import { normalizeLocale as extNormalize, t as extT, setLocaleForTest as extSetLocale } from '../../extension/src/i18n';
 import { EN as EXT_EN } from '../../extension/src/i18n.en';
@@ -103,6 +103,8 @@ describe('i18n 内核：locale 归一（I18N_DESIGN §一）', () => {
       // R200／束22／#158：出厂那三颗入口现在挂的是 `bootLocale()`（渲染前**有界地**问一次宿主），
       // 而那颗函数自己收尾 `initLocale()` ⇒ 两形都认；两颗都没的那颗入口照旧红（这一维⛔ 放宽）。
       expect(t, `${p} 没挂语言进路（initLocale／bootLocale 两颗都⛔）`).toMatch(/(initLocale|bootLocale)\(\)/);
+      // R245／#172：画上去之后也要会翻——入口根必须挂 LocaleLive（换档广播 ⇒ 整树重渲染）。
+      expect(t, `${p} 没挂 LocaleLive（应用内即时换语言的那颗桥）`).toContain('LocaleLive');
       expect(readFileSync('src/lib/host/locale.ts', 'utf8'), 'bootLocale 收尾⛔ 调 initLocale＝那颗进路是空壳')
         .toContain('initLocale();');
     }
@@ -112,6 +114,37 @@ describe('i18n 内核：locale 归一（I18N_DESIGN §一）', () => {
     expect(WEB_EN['未启动仿真']).toBeTruthy();
     expect(WEB_EN['电路存在悬空/成环的连线——未启动仿真。']).toContain(WEB_EN['未启动仿真']);
     expect('电路存在悬空/成环的连线——未启动仿真。').toContain('未启动仿真');   // zh 原文侧天然成立（对偶说明）
+  });
+});
+
+describe('R245／#172：应用内即时换档（setLocale／subscribeLocale／applyLanguageSetting）', () => {
+  it('setLocale 置档＋广播订阅者；退订后⛔ 再收', () => {
+    setLocaleForTest('zh-CN');
+    const seen: string[] = [];
+    const off = subscribeLocale((l) => seen.push(l));
+    setLocale('en');
+    setLocale('zh-CN');
+    expect(seen).toEqual(['en', 'zh-CN']);
+    off();
+    setLocale('en');
+    expect(seen, '退订后仍收＝订阅泄漏').toEqual(['en', 'zh-CN']);
+    expect(getLocale()).toBe('en');
+    setLocaleForTest('zh-CN');
+  });
+  it('applyLanguageSetting 按主人折（node 无 vv-host-locale meta ⇒ 桌面/闸门语义）：显式认得的那档即换；auto／没写／⛔ 认→zh-CN 缺省', () => {
+    applyLanguageSetting('en');
+    expect(getLocale()).toBe('en');
+    applyLanguageSetting('auto');
+    expect(getLocale(), 'auto＝没说 ⇒ 缺省 zh-CN（这里没有宿主语言可回落）').toBe('zh-CN');
+    applyLanguageSetting(undefined);
+    expect(getLocale()).toBe('zh-CN');
+    applyLanguageSetting('fr');
+    expect(getLocale(), '⛔ 认的语系照旧缺省（原文由面板那行另念）').toBe('zh-CN');
+    applyLanguageSetting('en-US');
+    expect(getLocale(), '地区后缀吃得下').toBe('en');
+    applyLanguageSetting('ZH_cn');
+    expect(getLocale()).toBe('zh-CN');
+    setLocaleForTest('zh-CN');
   });
 });
 
@@ -231,8 +264,8 @@ describe('manifest %key% ↔ nls 双语三向对账（漏 key＝真机裸 %key%�
 
 describe('html.ts locale 注入（I18N_DESIGN §一：CSP 下用 meta，⛔ 内联脚本）', () => {
   const raw = '<!doctype html>\n<html lang="zh-CN">\n  <head>\n    <title>t</title>\n  </head>\n  <body><div id="root"></div></body>\n</html>\n';
-  const run = (locale?: string) => rewriteWebviewHtml({
-    rawHtml: raw, assetUri: (r) => 'u:' + r, cspSource: 'https://csp', nonce: 'NN', locale,
+  const run = (locale?: string, hostLocale?: string) => rewriteWebviewHtml({
+    rawHtml: raw, assetUri: (r) => 'u:' + r, cspSource: 'https://csp', nonce: 'NN', locale, hostLocale,
   });
   it('传 locale → <meta name="vv-locale"> 进 head 且 <html lang> 同步', () => {
     const out = run('en');
@@ -243,6 +276,16 @@ describe('html.ts locale 注入（I18N_DESIGN §一：CSP 下用 meta，⛔ 内�
     const out = run();
     expect(out).not.toContain('vv-locale');
     expect(/<html[^>]*lang="zh-CN"/.test(out)).toBe(true);
+  });
+  it('R245／#172：hostLocale → 第二颗 meta `vv-host-locale`（面板改回 auto 时的当屏回落源）；工程没写语言则首颗 meta ⛔ 注', () => {
+    const out = run(undefined, 'en-US');
+    expect(out).toContain('<meta name="vv-host-locale" content="en-us">');
+    expect(out).not.toContain('name="vv-locale"');
+  });
+  it('R245／#172：不传 hostLocale → ⛔ 注第二颗 meta（桌面/浏览器/闸门无宿主语言可回落）', () => {
+    const out = run('zh-CN');
+    expect(out).toContain('<meta name="vv-locale" content="zh-cn">');
+    expect(out).not.toContain('vv-host-locale');
   });
 });
 

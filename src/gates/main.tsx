@@ -12,15 +12,17 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import GateHarness from "./GateHarness";
 import ErrorBoundary from "../components/ErrorBoundary";
+import { LocaleLive } from "../i18n/useLocale";
 import "../index.css";
 import { initLocale } from "../i18n";
 
 
-initLocale();   // i18n：宿主 meta → navigator 回落（I18N_DESIGN §一）
+initLocale();   // i18n：宿主 meta → 缺省 zh-CN（I18N_DESIGN §一）
+// R245／#172：LocaleLive 订阅换档——闸门夹具全程 zh-CN 缺省不换档，这层让形状与产品入口同构。
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <ErrorBoundary>
-      <GateHarness />
+      <LocaleLive render={() => <GateHarness />} />
     </ErrorBoundary>
   </React.StrictMode>,
 );

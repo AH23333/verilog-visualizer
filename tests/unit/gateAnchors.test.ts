@@ -3,7 +3,7 @@
  *  ① dismiss 死码禁令：全 tests/*.cjs（含死档，静态可验）零「点跳过/Skip 按钮」形状——
  *     R204 束A 前探针实证三入口零此按钮（App.tsx 拆分时首启遮罩已退役），193 处全是白付的 2.5s 超时税；
  *     谁再写 dismiss 模式＝重引入超时税，红。
- *  ② 活闸 title 文案锚禁令：run-all 的 77 格 GATES + _ui.cjs 剥注释后零 [title= 选择器
+ *  ② 活闸 title 文案锚禁令：run-all 的 78 格 GATES + _ui.cjs 剥注释后零 [title= 选择器
  *     （白名单仅两枚墓碑：r12 的 PNG 全下线负判、r53 的 FSM 遗留计数替身）——要点按钮一律 data-testid。
  *  ③ testid 成对钉表：闸引用的每颗 data-testid 必须钉在产品源文件里，反之钉表每颗必须仍被活闸引用
  *     （sim-lock-toggle 是 r115 的退役探针，豁免；r195 的 set-* 四颗走 SettingsPanel 模板钉）——
@@ -28,7 +28,7 @@ const stripComments = (src: string): string =>
 // —— 活闸名册：单一事实来源 run-all.cjs（本闸⛔ 不复抄清单） ——
 const runAll = read('tests/run-all.cjs');
 const GATES = [...((runAll.match(/const GATES = \[([\s\S]*?)\];/)?.[1]) ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1]);
-expect(GATES.length, 'GATES 名册抽取失败（run-all.cjs 形状变了要同步改本闸）').toBe(77);
+expect(GATES.length, 'GATES 名册抽取失败（run-all.cjs 形状变了要同步改本闸）').toBe(78);
 const LIVE_FILES = [...GATES.map((g) => `tests/${g}.cjs`), 'tests/_ui.cjs'];
 
 // —— ② 白名单：两枚墓碑（负判/遗留替身），钉到文件+针 ——
@@ -75,6 +75,9 @@ const TID_PIN: Array<{ tid: string; files: string[]; needle?: string }> = [
   { tid: 'set-sandbox.gridSize', files: ['src/canvas/SettingsPanel.tsx'], needle: 'set-${spec.key}' },
   { tid: 'set-err-compile.noFlatten', files: ['src/canvas/SettingsPanel.tsx'], needle: 'set-err-${k}' },
   { tid: 'set-err-sandbox.gridSize', files: ['src/canvas/SettingsPanel.tsx'], needle: 'set-err-${k}' },
+  // R245（#172 应用内即时换档）：语言那颗的控件与当屏生效实证句（r245 活闸引用）
+  { tid: 'set-language', files: ['src/canvas/SettingsPanel.tsx'], needle: 'set-${spec.key}' },
+  { tid: 'set-lang-applied', files: ['src/canvas/SettingsPanel.tsx'] },
 ];
 const TID_EXEMPT = ['sim-lock-toggle']; // r115 退役探针：断言旧胶囊已不在场，产品无此元素是本判据的一部分
 
@@ -91,7 +94,7 @@ describe('R204 台账锚闸：活闸选择器纪律（#153）', () => {
     expect(offenders, `dismiss 模式回潮（＝白付 2.5s/次超时税；产品无此按钮，见 R204 束A 探针）: ${offenders.join(' | ')}`).toEqual([]);
   });
 
-  it('② 活闸 title 文案锚禁令：77 格 + _ui.cjs 剥注释后零 [title= 选择器（白名单两枚墓碑）', () => {
+  it('② 活闸 title 文案锚禁令：78 格 + _ui.cjs 剥注释后零 [title= 选择器（白名单两枚墓碑）', () => {
     const offenders: string[] = [];
     for (const f of LIVE_FILES) {
       const allow = TITLE_ALLOW.filter((a) => a.file === f);

@@ -1,6 +1,8 @@
 // 前端 i18n 内核（设计正本＝docs/I18N_DESIGN.md §一/§二）：中文原文即键，英文表在 ./en.ts。
-// 语言来源优先级：宿主注入的 <meta name="vv-locale">（html.ts 写入 vscode.env.language）→ navigator.language。
+// 语言来源＝宿主注入的 <meta name="vv-locale">（装载期一次，initLocale/bootLocale 定档）；
+// R245／#172 起**画上去之后也能换**：setLocale 置档广播＋入口根（LocaleLive）整树重渲染，当屏翻面。
 import { EN } from './en';
+import { resolveLanguage } from '../../shared/languageOwner';
 
 export type Locale = 'zh-CN' | 'en';
 
@@ -14,8 +16,50 @@ let current: Locale = 'zh-CN';
 
 export function getLocale(): Locale { return current; }
 
-/** 台架/测试用：直接置位（⛔ 生产路径不调——语言由 initLocale 按宿主定，无应用内切换）。 */
+/** 台架/测试用：直接置位（⛔ 生产路径不调——生产走 initLocale 定档／setLocale 换档，本函数⛔ 通知订阅者）。 */
 export function setLocaleForTest(raw: string | null | undefined): Locale { current = normalizeLocale(raw); return current; }
+
+// ── R245／#172：应用内即时换档 ─────────────────────────────────────────────────
+// t() 在**调用期**读模块级 `current` ⇒ 换语言只需两步：置档＋让入口根重渲染
+// （`useLocale`/`LocaleLive` 订阅下面这颗 Set）。⛔ 重载（丢没保存的画布）、⛔ remount。
+const localeSubs = new Set<(l: Locale) => void>();
+
+/** 订阅换档（useSyncExternalStore 的出向那半）；交回退订闭包。 */
+export function subscribeLocale(cb: (l: Locale) => void): () => void {
+  localeSubs.add(cb);
+  return () => { localeSubs.delete(cb); };
+}
+
+/** 置档并广播：归一 → 置 current → 同步 <meta name="vv-locale">（无则建）与 <html lang> → 通知订阅者。
+ *  meta/lang 写小写 token＝html.ts／bootLocale 两条既有写入路的同一口径（读取方 normalizeLocale 都认）。 */
+export function setLocale(raw: string | null | undefined): Locale {
+  current = normalizeLocale(raw);
+  if (typeof document !== 'undefined') {
+    const token = current.toLowerCase();
+    let meta = document.querySelector('meta[name="vv-locale"]');
+    if (!meta) { meta = document.createElement('meta'); meta.setAttribute('name', 'vv-locale'); document.head.prepend(meta); }
+    meta.setAttribute('content', token);
+    document.documentElement.setAttribute('lang', token);
+  }
+  for (const cb of localeSubs) cb(current);
+  return current;
+}
+
+/** 宿主显示语言（扩展壳 html.ts 注的第二颗 meta `vv-host-locale`＝vscode.env.language）。
+ *  桌面／浏览器／闸门没这颗 meta ⇒ null＝没有可回落的宿主语言（auto 档落 zh-CN 缺省）。 */
+function hostLocaleFromMeta(): string | null {
+  if (typeof document === 'undefined') return null;
+  const v = document.querySelector('meta[name="vv-host-locale"]')?.getAttribute('content');
+  return v ? v : null;
+}
+
+/** 面板改完 `verilogViz.language` 的当屏落地（R245／#172）：取舍只许住 `shared/languageOwner.ts`
+ *  ——工程写且认得 → 用它；auto／没写 → 宿主显示语言（无则 zh-CN＝作者语缺省）；写了⛔ 认的 → 缺省
+ *  ＋原文由面板那行念（#158）。装载期那颗 vv-locale 已折过工程设置 ⇒ 纯 IDE 语言只能问这第二颗 meta。 */
+export function applyLanguageSetting(raw: unknown): Locale {
+  const decision = resolveLanguage(raw, hostLocaleFromMeta());
+  return setLocale(decision.value ?? 'zh-CN');
+}
 
 /** 启动时读一次：**只认宿主注入的 meta**（I18N_DESIGN §一修订）。
  *  深度测试实却（账本第十一节）：无头 Edge 闸门环境下 navigator.language=en-US，若回落 navigator
@@ -59,4 +103,7 @@ export const SHARED_VOCAB: ReadonlySet<string> = new Set([
     '置位 S', '清零 R', '异步装载',
     '边沿采样（不勾＝没有时钟，每次求值都把 D 直接送到 Q）', '不满足电平时保持原值', '立即生效，不等边沿',
     '只在有效边沿生效', '与数据同宽的逐位置位', '与数据同宽的逐位清零', '有效时把 AD 端口的值直接送到 Q',
+  // 设置面板 WHY/SOURCE 两张表的值（R245/#172：渲染点 t(动态)——即时换档后 EN 模式这两张脸也跟着翻）
+  '类型不对', '超出可用范围', '不在名单里', '没这颗键（拼错？）',
+  '工程那份文件', 'VS Code 设置（含用户级）', '没那份文件，这轮全是默认值', '那份档读不成',
 ]);

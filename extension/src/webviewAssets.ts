@@ -38,5 +38,8 @@ export async function loadWebviewHtml(context: vscode.ExtensionContext, webview:
     // ⚠ 认不得的值（工程里手写绕过 enum 的）由主人带在 `ignored` 里，那颗"点名上屏"仍欠（#158 下半）。
     locale: resolveLanguage(vscode.workspace.getConfiguration('verilogViz').get('language'),
       (vscode as { env?: { language?: string } }).env?.language).value ?? undefined,
+    // R245／#172：宿主显示语言另注一颗 meta（html.ts 的 `vv-host-locale`）——面板把 language 改回
+    // auto 时**当屏**回落要读它；装载期那颗 vv-locale 已折过工程设置，问不出"纯 IDE 语言"是什么。
+    hostLocale: (vscode as { env?: { language?: string } }).env?.language,
   });
 }

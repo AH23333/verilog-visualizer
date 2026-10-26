@@ -22,6 +22,9 @@ export interface HtmlRewriteInput {
   nonce: string;
   /** 宿主显示语言（vscode.env.language）→ `<meta name="vv-locale">`＋`<html lang>`（i18n：CSP 下不注内联脚本，前端读 meta） */
   locale?: string;
+  /** R245／#172：宿主显示语言**原文** → 第二颗 meta `vv-host-locale`——webview 里把 `language` 改回
+   *  `auto` 时当屏回落的源（装载期那颗 vv-locale 已折过工程设置，问不出"纯 IDE 语言"是什么） */
+  hostLocale?: string;
 }
 
 /**
@@ -78,11 +81,15 @@ export function rewriteWebviewHtml(input: HtmlRewriteInput): string {
   const locale = safeLocaleToken(input.locale) ?? '';
   const localeTag = locale ? `<meta name="vv-locale" content="${locale}">` : '';
   const langAttr = locale ? ` lang="${locale}"` : '';
+  // R245／#172：第二颗 meta——宿主显示语言原文（同一把写入点闸：这颗串来自 IDE 环境，也⛔ 裸进 HTML 属性）。
+  const hostLocale = safeLocaleToken(input.hostLocale) ?? '';
+  const hostLocaleTag = hostLocale ? `<meta name="vv-host-locale" content="${hostLocale}">` : '';
   const head = '<head>';
+  const inject = `${head}\n${csp}\n${baseTag}${localeTag ? '\n' + localeTag : ''}${hostLocaleTag ? '\n' + hostLocaleTag : ''}`;
   if (html.includes(head)) {
-    html = html.replace(head, `${head}\n${csp}\n${baseTag}${localeTag ? '\n' + localeTag : ''}`);
+    html = html.replace(head, inject);
   } else {
-    html = html.replace(/<head[^>]*>/i, (m) => `${m}\n${csp}\n${baseTag}${localeTag ? '\n' + localeTag : ''}`);
+    html = html.replace(/<head[^>]*>/i, (m) => inject.replace(head, m));
   }
   html = html.replace(/<html\b([^>]*)>/i, (m, attrs: string) =>
     (/\blang=/i.test(attrs) ? m.replace(/\blang="[^"]*"/i, `lang="${locale || 'zh-CN'}"`) : `<html${attrs}${langAttr}>`));

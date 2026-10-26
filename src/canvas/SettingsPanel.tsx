@@ -5,7 +5,7 @@ import {
 } from '../lib/host/desktop';
 import { VV_WRITEABLE, writableLanding, type VVWritableSpec } from '../../shared/hostConfig';
 import { localeSeed } from '../lib/host/locale';
-import { t } from '../i18n';
+import { applyLanguageSetting, t } from '../i18n';
 
 /**
  * R200／#120 前半＋R203／#155 后半：那张"看得见设置"的脸，从只读长出**就地改一颗**。
@@ -20,10 +20,10 @@ import { t } from '../i18n';
  * 与 #154「改了没生效」同一族）；行与行互不牵连（⛔ 一颗全局错误条——两行先后被拒会互相盖）。
  *
  * R236／#171 两笔：①**行本身由名册派生**——旧形状在这里逐颗手列了 15 行键名，名册加一颗而列不动
- * ＝那颗永远没脸（`verilogViz.language` 就是这么在面板隐身一整批的，而它早已有了真读者）；
- * ②那颗语言键改完**当屏⛔ 换措辞**——`t()` 读的是渲染前定下的那一档，要重载这一屏才换，
- * 而重载会丢没保存的画布 ⇒ ⛔ 自动重载、也⛔ 装作已经生效：那一行自己说"下一屏起按新档说话"，
- * 写了⛔ 认的语系时把原文点出来（#158 欠的那句出口，就在这格）。
+ *  ＝那颗永远没脸（`verilogViz.language` 就是这么在面板隐身一整批的，而它早已有了真读者）；
+ *  ②那颗语言键改完**当屏即时换措辞**（R245／#172 翻案——R236 原写的"⛔ 换、下一屏才换"作废）：
+ *  `t()` 在调用期读档 ⇒ 写成后 `applyLanguageSetting` 置档广播，入口根的 LocaleLive 整树重渲染——
+ *  ⛔ 重载（会丢没保存的画布）、⛔ remount（面板开合保留）；写了⛔ 认的语系时把原文点出来（#158 那句出口，就在这格）。
  *
  * 名字⛔ 同义的两颗读数分得开写：`audit.pending` 在桌面恒 0（一枪一行直写、⛔ 内存缓冲），
  * `audit.ready` 桌面答"账目录在不在盘上"而扩展壳答"开户没开户"（束8 登记的同名⛔ 同义）。
@@ -130,8 +130,8 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   /** 每颗键自己那一行的状态：`busy`＝写在路上；字符串＝被拒时宿主那句（行级，⛔ 全局面一条）。 */
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [rowErr, setRowErr] = useState<Record<string, string>>({});
-  /** 那颗语言键写过一次没有——写过就要说"下一屏才换"（⛔ 让屏幕继续装作已经生效）。 */
-  const [langHint, setLangHint] = useState(false);
+  /** 那颗语言键就地换过一次没有——换过那行就说"这一屏起按新档说话"（当屏生效的实证句）。 */
+  const [langApplied, setLangApplied] = useState(false);
 
   useEffect(() => {
     // 两条出口各问一次；失败要说出来（⛔ catch 掉就顶一句"没设置"——那是把读不到说成没配）
@@ -146,7 +146,8 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
     bridgeUpdateConfig(key, value)
       .then((fresh) => {
         setCfg(fresh);
-        if (key === 'language') setLangHint(true);   // 那一行的"下一屏才换"由这一刻起要说出口
+        // R245／#172：语言那颗写成＝**当屏落地**（取舍住 languageOwner；setLocale 广播 ⇒ 入口根整树重渲染，⛔ 重载/⛔ remount）。
+        if (key === 'language') { applyLanguageSetting(fresh.languageRaw ?? null); setLangApplied(true); }
         setBusy((m) => { const n = { ...m }; delete n[key]; return n; });
       })
       .catch((e) => {
@@ -180,7 +181,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         {cfg && (
           <>
             <div style={{ padding: '6px 10px' }}>
-              <div>{t('出处')}：{SOURCE[cfg.sourceKind ?? 'defaults'] ?? t(String(cfg.sourceKind))}{cfg.sourcePath ? ` · ${cfg.sourcePath}` : ''}</div>
+              <div>{t('出处')}：{t(SOURCE[cfg.sourceKind ?? 'defaults'] ?? String(cfg.sourceKind))}{cfg.sourcePath ? ` · ${cfg.sourcePath}` : ''}</div>
               {cfg.sourceError ? <div style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('那份档读不成：{msg}', { msg: String(cfg.sourceError) })}</div> : null}
             </div>
             <div style={sec}>
@@ -199,8 +200,8 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                       </span>
                     </div>
                     {rs ? <div data-testid={`set-err-${k}`} style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('被拒：{msg}', { msg: rs })}</div> : null}
-                    {/* 那颗语言键的两句话：改完当屏⛔ 换措辞（重载会丢画布⇒⛔ 自动重载），写了⛔ 认的语系要念原文。 */}
-                    {k === 'language' && langHint ? <div data-testid="set-lang-next-screen" style={{ paddingLeft: 8, opacity: 0.85 }}>{t('已写入：这一屏的措辞⛔ 变（自动重载会丢没保存的画布）——下一屏起按新档说话')}</div> : null}
+                    {/* R245／#172：那颗语言键改成＝当屏就地换措辞（applyLanguageSetting 置档广播＋入口根重渲染，⛔ 重载/⛔ remount）；写了⛔ 认的语系仍念原文。 */}
+                    {k === 'language' && langApplied ? <div data-testid="set-lang-applied" style={{ paddingLeft: 8, opacity: 0.85 }}>{t('已写入：这一屏起按新档说话')}</div> : null}
                     {k === 'language' && langIgnored ? <div data-testid="set-lang-ignored" style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('写了「{v}」而⛔ 认这一档：这一屏照旧说话', { v: langIgnored })}</div> : null}
                   </div>
                 );
@@ -210,7 +211,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
               <div style={{ fontWeight: 600 }}>{ignored.length ? t('有 {n} 颗没认', { n: ignored.length }) : t('没认的键：0 颗')}</div>
               {ignored.map((i) => (
                 <div key={i.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                  <code>{i.key}</code><span>{WHY[i.why] ?? i.why}</span>
+                  <code>{i.key}</code><span>{t(WHY[i.why] ?? i.why)}</span>
                 </div>
               ))}
             </div>

@@ -162,6 +162,15 @@ async function installFakeHost(page, seed) {
             // `s.failUpdateConfig`（字符串）＝拒单注入口（活验档演"被拒时那行报 why"，#172 的配置版）。
             if (s.failUpdateConfig) return reply(m.id, null, s.failUpdateConfig);
             const cfg = JSON.parse(JSON.stringify(s.config || CFG));
+            // R245/#172：那颗只写不折的语言键住 `languageRaw`（两壳真宿主回包都带）——走下面的点路径
+            // 会写成 s.config.language，而前端 rowValue 读的是 languageRaw＝写了读不到的假形状。
+            if (String((m.args && m.args.key) || '') === 'language') {
+              if (m.args && m.args.value === '') delete cfg.languageRaw;
+              else cfg.languageRaw = m.args ? m.args.value : undefined;
+              s.config = cfg;
+              emit({ vvh: 'push', op: 'configChanged' });
+              return reply(m.id, cfg);
+            }
             const parts = String((m.args && m.args.key) || '').split('.');
             let node = cfg;
             for (let i = 0; i + 1 < parts.length; i++) {
