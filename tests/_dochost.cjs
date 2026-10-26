@@ -14,11 +14,20 @@
 const DOC_URL = (port) => `http://localhost:${port}/doc.html`;
 
 // 形状正本＝`src/lib/host/host.ts` 的 HostConfig（缺字段会被 settingsStore 读成 undefined）
+// R247／#129：这颗不再比真宿主交回的折叠结果瘦。宿主在"没写任何设置"那一档交回的形状＝
+// `sourceKind:'defaults'` + 两颗 null + `ignored:[]` + `languageRaw:null`（未设＝null，⛔ 编成 'auto' 冒充"说了"）——
+// 缺这些的假档此前只骗过 qc 两档，但"假宿主比真宿主瘦"整族就是**量的不算数**的温床（名册 799）。
+// 键的在场/方向由 `tests/unit/defaultConfigShape.test.ts` 成对钉（DEFAULT_CONFIG⊆HostConfig＋五颗瘦档实证键在场）。
 const DEFAULT_CONFIG = {
   compile: { topModule: '', yosysOptions: '', noFlatten: false, noOpt: false, autoRecompile: false },
   sandbox: {},
   bindings: { policy: 'auto' },
   editorFontSize: 12,
+  sourceKind: 'defaults',
+  sourcePath: null,
+  sourceError: null,
+  ignored: [],
+  languageRaw: null,
 };
 
 /**

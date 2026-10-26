@@ -49,6 +49,8 @@ export interface HostConfig {
   sourceError?: string | null;
   /** 没被认下的那几颗（类型不合／上下限外／名单外／拼错），界面据此说一句；⛔ 静默吞。 */
   ignored?: Array<{ key: string; why: 'type' | 'range' | 'enum' | 'unknown' }>;
+  /** R245／#172：只写不折的语言键原值（未设＝null，⛔ 编成 auto）。dispatch.getConfig 回包带的这颗此前只有 R247／#129 成对尺抓到正本没登记——形状⛔ 分家。 */
+  languageRaw?: string | null;
 }
 
 /** 宿主不支持某个能力时抛这一颗：调用方现有的 `.catch(console.warn)` 全部照旧生效。 */
