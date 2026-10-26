@@ -7,6 +7,19 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R245（#172 结案·应用内即时换语言）：面板改 `verilogViz.language` 后当屏换措辞——t() 调用期现读＋LocaleLive 挂四入口＋新闸 r245（2026-10-26）
+
+- **本体**：旧语义「下一屏生效」＝重载丢画布；本刀后**当屏**的措辞当场换（活画布原地重渲染——⛔ 重载／⛔ remount，没保存的画布保留），契约描述 ZH/EN 同批改口。
+- **机制**：`t()` 调用期读模块 current ⇒ 换档＝`setLocale()`＋根重渲染；订阅面 `useSyncExternalStore(subscribeLocale, getLocale)`；`LocaleLive({ render })` render-prop（⛔ children）挂四入口（canvas/doc/gates/app；app 本刀新增 ErrorBoundary）。auto/没写 → 宿主显示语言：extension 注第二颗 meta `vv-host-locale`（`env.language`），桌面/浏览器/闸门无此 meta → zh-CN 缺省；⛔ 认 → 缺省＋ignored 行（#158）。
+- **SettingsPanel**：langHint→langApplied；`commit().then` 加 `applyLanguageSetting`；`set-lang-applied` testid＋新句「已写入：这一屏起按新档说话」；WHY/SOURCE 渲染点包 `t()`（SHARED_VOCAB 补 8 键）。
+- **名册联动**：GATES 77→**78**（r245 接 r195 后）；gateAnchors 三处＋TID_PIN 两钉（set-language/set-lang-applied）；writeRoster ⑥ 改口；i18n.test.ts 入口扫描 LocaleLive＋新 describe 两 it＋hostLocale 注入两 it；selfClaims：README「名册现读」77→78（gateRoster owner 现算）。
+- **诚实边界**：态存储串不重翻——换档翻的是当屏措辞，不是历史记录；`langHint`/`set-lang-next-screen` 零残留（docs 历史条目⛔ 改）。
+- **#172 余额裁决**：R244 登记的 10 项文案即判据族**保持**——闸门全程 zh-CN 缺省不换档，余额族判据所见措辞恒定不炸。
+- **读数**：新闸 **r245 8/8**・受影响活闸单跑全绿（r195 19/0・r137 12/0・r154 11/0）；vitest **729/729（48 档）**・cargo **115/115**・`pnpm build` rc=0・`ext:check` rc=0・api:doc 零漂移（API_REFERENCE.md 再生随代码束提交）。
+- 队列：**#172 全收**（R236 装载期＋R245 即时换档）→ #153 完收官 #129/#133/#92/#108。
+
+---
+
 ## [未发布 Unreleased] — R244（#153 第二子结案·认元素族名册面清零）：名册 77 格里按上屏文案认元素的族全迁语义锚——产品锚九处＋活闸 40 颗改口＋终扫两桶定性（2026-10-26）
 
 - **两桶定性**（全模式终扫 includes/startsWith/===/regex.test）：**认元素族**（按上屏文案找/判 DOM——迁锚）vs **文案即判据族**（错误消息/预览文本/toast 随行——登记 #172 余额，落地时统一裁决）；数据值（文件名/示例名/用户命名/位宽选项）豁免在档。

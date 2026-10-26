@@ -2248,3 +2248,19 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **终扫豁免定性**（不迁理由在档）：数据值族（示例名半加器/4 位计数器、文件名、用户命名、位宽选项）；读数族（r60 cat、r95 有符号/补 x 日志）；日志诊断族（r48:173 console 捕获 skip 条件——console 面⛔ t()）；非名册（r47-selfcheck-a）；r31:68 tab 循环标签无文案判据。
 - **读数**：受影响活闸 **43 颗单跑全绿**（r11 16/0・r12 29/0・r42 22/0・r32 14/0・r37 14/0・r19 11/0・r18 11/0・r163c 9/0・r34 9/0…零 RED 零 SUSPECT）；全量 vitest **725/725（48 档，含 gateAnchors 6 尺）**・cargo **115/115**・`pnpm build` rc=0・`ext:check` rc=0・api:doc 零漂移；`_cellsBaseline.json` 棘轮新记 42 颗（只上调）。
 - **队列现读**：#153 第二子**名册面清零**（R241 菜单/对话框＋本刀认元素族；余下＝数据值豁免在档＋#172 余额族归 #172 落地时裁决）→ **#172（应用内即时换语言，文案锚前置已清）** → #153 完收官 #129（审计日档自动裁尾）／#133（三处裁尾帽同族）／#92（CI 名册对账）／#108（favicon）。真机欠项另册归他。
+
+---
+
+## 8CL. R245（#172 结案·应用内即时换语言）：面板改 `verilogViz.language` 后当屏换措辞——t() 调用期现读＋LocaleLive 挂四入口＋新闸 r245（2026-10-26）
+
+- **本刀性质**：#172 全收刀。改语言后旧语义「下一屏生效」＝重载丢画布；本刀后**当屏**的措辞当场换（活画布原地重渲染——⛔ 重载／⛔ remount，没保存的画布保留），契约描述 ZH/EN 同批改口（`vv-api.defaults.json`＋`i18n.en.ts`）。
+- **机制选型**：`t()` 调用期读模块 current ⇒ 换档＝`setLocale()`＋根重渲染一拍全翻；订阅面＝`useSyncExternalStore(subscribeLocale, getLocale)`；`LocaleLive({ render })` render-prop（⛔ children——bail out 死角）挂**四入口**（canvas/doc/gates 原有 ErrorBoundary 内；app 原本没有 ErrorBoundary，本刀新增包裹）。
+- **auto 档三壳语义**（装载期语义不变，I18N_DESIGN §一翻案补 bullet）：显式 zh-CN/en → 即时；auto/没写 → 宿主显示语言——extension 壳由 `webviewAssets` 注第二颗 meta `vv-host-locale`（`html.ts` `HtmlRewriteInput.hostLocale` 新字段，`safeLocaleToken` 过，head 两分支都拼），桌面/浏览器/闸门无此 meta → zh-CN 缺省；⛔ 认（fr）→ 缺省＋ignored 行（#158 在案）。
+- **setLocale 写 meta/lang 小写 token**（'en'/'zh-cn'）＝`html.ts`/`bootLocale` 同一口径；meta 无则建（`document.head.prepend`）。`setLocaleForTest` 保留（⛔ 通知）；生产走 `setLocale`/`applyLanguageSetting`。
+- **SettingsPanel**：langHint→langApplied；`commit().then` 加 `applyLanguageSetting(fresh.languageRaw ?? null)`；`set-lang-applied` testid＋新句「已写入：这一屏起按新档说话」（旧「下一屏」句删）；WHY/SOURCE 两渲染点包 `t()`；SHARED_VOCAB 补 8 颗 WHY/SOURCE 键（动态键免孤儿检查，闸照查 EN 表＋无 CJK）。
+- **新闸 `r245-locale-instant-gate.cjs`**（PORT 1579，GATES 第 78 格·r195 后）：[1]起手中文（闸门 zh-CN 缺省）[2]选 en＝updateConfig 出门＋当屏翻英文＋applied 句＋meta/lang 同步 [3]换档全程⛔ 重载（`__r245Alive` 探测器）[4]en→auto 翻回缺省 [5]来回四写全当屏翻面 [6][7]文档画布同翻＋纸不重铺（`__r245Paper` identity 保持）[8]无 pageerror/4xx/5xx；paper null 防退化格在册。
+- **名册联动**：`run-all.cjs` GATES 77→**78**；`gateAnchors` 三处 78＋TID_PIN 补 set-language（`set-${spec.key}` needle）／set-lang-applied 两钉；`writeRoster.test.ts` ⑥ 改口（applyLanguageSetting＋set-lang-applied；set-lang-ignored 保留）；`i18n.test.ts` 入口扫描加 LocaleLive＋新 describe 两 it（setLocale 订阅/退订；applyLanguageSetting node 语义）＋html.ts describe 改 `run(locale, hostLocale)`＋hostLocale 注入/不注入两 it；**selfClaims**：README「名册现读 77 格」→78＋`selfClaims.json` gateRoster 颗同步（owner 现算验证）。
+- **诚实边界（说出口）**：态存储串**不重翻**——已写进存储/日志/在册数据的字符串保持写入时语言；换档翻的是**当屏措辞**，不是历史记录。`langHint`/`set-lang-next-screen` 在 ts/tsx/cjs 零残留（docs 历史条目含「下一屏」措辞⛔ 改——历史）。
+- **#172 余额裁决**（R244 登记的 10 项文案即判据族）：**保持**——闸门全程 zh-CN 缺省不换档，余额族判据所见措辞恒定不炸；真在闸门里换档的路径只有 r245 新闸自己（全结构锚）。
+- **读数**：新闸 **r245 8/8**・受影响活闸单跑全绿（r195 19/0・r137 12/0・r154 11/0）；全量 vitest **729/729（48 档）**・cargo **115/115**・`pnpm build` rc=0・`ext:check` rc=0・api:doc 零漂移（`docs/API_REFERENCE.md` 再生随代码束提交）。
+- **队列现读**：**#172 全收**（R236 装载期档位＋R245 应用内即时换档）→ #153 完收官 #129（审计日档自动裁尾）／#133（三处裁尾帽同族）／#92（CI 名册对账）／#108（favicon）。真机欠项另册归他。
