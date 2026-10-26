@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R249（deveco 账现读＋agent 命令面再裁决→立 #176）：用户解锁"agent ⛔ 只限项目 MCP"，§10 旧文对上号（2026-10-26）
+
+- deveco 找到三处：`docs/mem.txt`（Wave 战役快照，其 HEAD `76a0dd6` 已不在现行线、清单余额 C/D/F 族归他册）、`.workbuddy/memory/2026-10-1x` 日记、`AGENT_ARCH_DECISION.md` §10＋`AGENT_PRODUCT_ARCHITECTURE.md` §3.6——**今天的"agent 需要可以执行其他命令"＝2026-10-12 T3 逃生舱裁决的再确认**，不冲突；#133 他解不了（那是 R19x 世代的号），"正文失踪"维持。
+- 立 **#176＝MCP 桥 `shell.exec`**：四要点照现成设施——两壳同枪成对注册（R216 `updateConfig` 先例逐字抄）／`requiresApproval` 恒真（审批＝"逐项开关"现形态）／审计进既有 `.vv/audit`／护栏三颗（超时帽·cwd 限工程根·输出只记形状）。#92"做入口必先做下限"并入本任务合并办。⚠ 束大，本轮只锁案⛔ 动码（落账先落袋纪律）。见 §8CP。
+
+---
+
 ## [未发布 Unreleased] — R248（#108 结案）：跑批第一次被要求自证「排入 N 格＝跑到 N 格」——少跑本身成红（2026-10-26）
 
 - R216（判定主人）/R223（格数棘轮）之外那半颗收口：`_gateVerdict.cjs` 加 `rosterVerdict`（判据⛔ 第二套）、`run-all` 起跑落哨兵 `roster.json`{scheduled,ran,done} **每格心跳**（SIGKILL 也停在真相上）、循环包 try/finally——基线段+汇总段照跑，欠跑行点名并 `exitCode=1`；`done` 旗只认真跑齐。单测 +3（gateVerdict 11/11）；r7 实跑上屏「名册 1/1 格全部判过」；全量 **735/735**。手术自撞两雷如实记 §8CO（真换行撕字面量＝目标行手修；多包一颗 `{`＝--check 抓回）。
