@@ -32,6 +32,8 @@
 （Windows 命名管道，工具注册表现报）——agent 打的每一枪过同一套四道闸（登记／端点／白名单／必填形状），要求人批准的写面在桌面
 弹**屏上审批卡**（人不在场超时＝拒，fail-closed），两边合写同一本 `.vv/audit/trace-*.jsonl`；工程自设的收窄档
 （`.vv/api.json`／`.vv/api.grants.json`）**两壳每一枪现读**——改完下一发就按新账判，⛔ 重启、⛔ "桌面先VS Code后"两副面孔。
+逃生舱 `sys.exec`（在工程根跑命令）另有一道**正主开关**：`verilogViz.agent.allowShell` 默认关——关着连审批卡都不弹、当场拒（`ALLOW_CLOSED`）；
+开着也只是走进"每一枪都要人点头"的审批——**两道都过才起进程**，开关本身同样每枪现读。
 
 两壳吃**同一份线协议**（`vvh` 信封：RPC ⇄ res，加一条 `{vvh:'doc'}` 文档通道），
 Rust 端是 TS 端的手写镜像 ⇒ 由常驻漂移闸 [`tests/unit/tauriMirror.test.ts`](./tests/unit/tauriMirror.test.ts) 逐字对账（对多少门由那颗档自己数，⛔ 在门面抄一份颗数——R239 登记：这句原本写死一个数，早已过期）

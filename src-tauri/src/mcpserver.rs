@@ -1246,6 +1246,41 @@ mod tests {
         }
     }
 
+    /// R254／#178：T3 桌面开关格（臂零的桌面镜像证人，补 R252 只在 TS 侧设证的缺）。
+    /// 关着（没那份档／显式 false 两档）＝ALLOW_CLOSED 且 ⛔ 走到审批（FakeHost.seen 空）；
+    /// 开了＝同一 root 不重启下一枪就走进审批（每枪现读＝行为自证）；被拒＝NOT_APPROVED、⛔ 起进程。
+    #[test]
+    fn sys_exec_switch_arms_before_approval() {
+        let root = std::env::temp_dir().join(format!("vv-t3sw-{}", crate::audit::trace_id()));
+        let sfile = root.join(".vscode").join("settings.json");
+        std::fs::create_dir_all(root.join(".vscode")).unwrap();
+        let req = r#"{"id":1,"tool":"sys.exec","args":{"command":"echo t3-probe"}}"#;
+        // 档一：没那份档（默认关）＋显式 false——两档都该闸拦、审批零目击
+        for body in [None, Some(r#"{"verilogViz.agent.allowShell": false}"#)] {
+            match body {
+                Some(s) => std::fs::write(&sfile, s).unwrap(),
+                None => { let _ = std::fs::remove_file(&sfile); }
+            }
+            let mut h = fake(true); // 预置"会点头"——若还走到审批就被目击，即闸位写错
+            let out: serde_json::Value = serde_json::from_str(&handle_line(&root, req, &mut h)).unwrap();
+            assert_eq!(out["code"], serde_json::json!("ALLOW_CLOSED"), "开关关着（body={:?}）却走到下游: {}", body.unwrap_or("无档"), out);
+            assert!(h.seen.is_empty(), "关着就弹了审批票＝点头疲劳（与扩展壳臂零同判据）");
+        }
+        // 档二：开了——同一 root 不重启，下一枪走进审批；拒＝NOT_APPROVED（实现体⛔ 被调＝不真跑进程）
+        std::fs::write(&sfile, r#"{"verilogViz.agent.allowShell": true}"#).unwrap();
+        let mut h2 = fake(false);
+        let out2: serde_json::Value = serde_json::from_str(&handle_line(&root, req, &mut h2)).unwrap();
+        assert_eq!(out2["code"], serde_json::json!("NOT_APPROVED"), "开关开了还 ALLOW_CLOSED＝那份档没被现读: {}", out2);
+        assert_eq!(h2.seen.len(), 1, "开了却⛔ 走到审批闸（顺序写反＝点头疲劳）");
+        // 收场：摘开关——第三枪又回 ALLOW_CLOSED（现读双向，⛔ 只认开机那一下）
+        std::fs::write(&sfile, r#"{"verilogViz.agent.allowShell": false}"#).unwrap();
+        let mut h3 = fake(false);
+        let out3: serde_json::Value = serde_json::from_str(&handle_line(&root, req, &mut h3)).unwrap();
+        assert_eq!(out3["code"], serde_json::json!("ALLOW_CLOSED"), "摘了开关还放行＝现读只单向");
+        assert!(h3.seen.is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn handle_line_serves_the_registry_contract() {
         let root = std::env::temp_dir();
