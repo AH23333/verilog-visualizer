@@ -79,8 +79,9 @@ export function __resetRegistryForTest(): void { registry.clear(); }
  *  R160 四-4 错误契约 v2：code 枚举收编满设计稿 §五 九颗（+NOT_FOUND/TOO_LARGE/HANDLER_ERROR/BAD_REQUEST）；
  *  `hint`＝拒单必须自带的"下一步打哪颗、带什么实参形状"（每道闸抛出点硬要求，台架逐 code 样本钉）。 */
 export class ToolError extends Error {
+  // R252／#177：ALLOW_CLOSED＝T3 开关拦的结构性拒绝（与「人没点头」分格，靠机读码）。
   constructor(readonly code: 'NOT_REGISTERED' | 'SURFACE_DENIED' | 'NOT_GRANTED' | 'NOT_APPROVED' | 'BAD_ARGS'
-    | 'NOT_FOUND' | 'VALUE_REJECTED' | 'TOO_LARGE' | 'HANDLER_ERROR' | 'BAD_REQUEST', message: string,
+    | 'NOT_FOUND' | 'VALUE_REJECTED' | 'TOO_LARGE' | 'HANDLER_ERROR' | 'BAD_REQUEST' | 'ALLOW_CLOSED', message: string,
     readonly traceId: string = '', readonly hint?: string) { super(message); }
 }
 
@@ -186,6 +187,12 @@ export async function executeTool(
   // 自检加固（卷六十二补记）：豁免⛔ 只看 caller 自报的 interactive——那可被伪造；三条件齐验 +
   // 传输层纪律（批次二：MCP/LangGraph 接线时 subject/surface 由传输固化，业务代码⛔ 自造身份）。
   const isOwnUi = caller.surface === 'ui' && caller.subject === 'ui' && caller.interactive === true;
+  // R252／#177 前半：T3 逐项开关（§10.3「穿透开关＝规则配置」）。关着＝⛔ 弹审批——不让人对一颗注定该锁的枪点头。
+  // 每一枪现读（R242/#174 口径）；桌面同位同码在 mcpserver.rs。
+  if (id === 'sys.exec' && vscode.workspace.getConfiguration('verilogViz').get<boolean>('agent.allowShell') !== true) {
+    return fail('ALLOW_CLOSED', `[API_ALLOW_CLOSED] ${id}：T3 开关 verilogViz.agent.allowShell 没开（默认关＝逃生舱锁着，这是有意）`, undefined,
+      '开关归人：改 .vscode/settings.json 的 verilogViz.agent.allowShell 为 true，下一枪现读生效；⛔ 由调用方自行解锁');
+  }
   if (ct.requiresApproval && !isOwnUi) {
     // 先说"这次动的是哪一颗"，再说"这类工具是什么"——只念 description 的那版让用户点对一颗看不见目标的允许票。
     // R194（#102）：description 的家＝registry（`def.description` 优先，契约那句只兜底）——旧读序

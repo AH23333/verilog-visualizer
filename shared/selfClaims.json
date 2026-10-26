@@ -1,46 +1,230 @@
 {
   "note": "R237／#167：活档里**自指现值陈述**的名册（「现读 N 颗」「assert 里那颗数」「名册几颗」这一族）。两条纪律：① `claims` 每颗数必须等于**主人现算值**（owner＝`tests/unit/selfClaims.test.ts` 里那本配方，主人＝契约／`shared/*.json`／`shared/hostConfig.ts`／Rust 源里真在那儿的表）；② 清扫＝被治域里凡「保证词＋字面数＋量词」的行都要有下落（在 `claims` 或 `exempts` 里由逐字 anchor 认到），**新添一颗而⛔ 登记＝当场红**。⚠ 历史节⛔ 在射程内：`docs/CHANGELOG.md`／`PRODUCT_FORM` 各 §8BN 里那些数＝**当时**读数，改它们等于毁证据（R229 名册 900 那条：登记要带口径）。⚠ anchor 是逐字串＝改措辞会让那颗 dead-entry 红，那是刻意的：换说法要连着改名册。⚠ R239／#168 起 `domains` 里可以写**单颗档名**（`README.md`＝门面：那里的现值陈述是用户第一眼读到的，而扫描域既能是一目录也能是一颗档）。",
-  "domains": ["shared", "extension/src", "src-tauri/src", "src", "tests/unit", "extension/api", "README.md"],
+  "domains": [
+    "shared",
+    "extension/src",
+    "src-tauri/src",
+    "src",
+    "tests/unit",
+    "extension/api",
+    "README.md"
+  ],
   "claims": [
-    { "file": "extension/src/dispatch.ts", "anchor": "RPC 面**现读 22 颗**", "number": 22, "owner": "contractRpc", "why": "rpc 线名册的颗数（正本＝`RPC_METHODS`，与契约由 vscodeShell 三向对账锁钉）" },
-    { "file": "shared/apiRequired.json", "anchor": "**RPC 线**那 22 颗", "number": 22, "owner": "rpcRequired", "why": "必填名册的键＝（线×工具），这句说的是 RPC 线那一半" },
-    { "file": "shared/apiCrossLine.json", "anchor": "的 22 颗是 **RPC 线**", "number": 22, "owner": "rpcRequired", "why": "两线必填对账档里那句归谁的话" },
-    { "file": "src-tauri/src/gates.rs", "anchor": "assert_eq!(tools.len(), 60,", "number": 60, "owner": "contractTotal", "why": "产品账那颗 assert（改一张工具账必响）" },
-    { "file": "src-tauri/src/mcpserver.rs", "anchor": "assert_eq!(tools.len(), 11,", "number": 11, "owner": "desktopRegistry", "why": "桌面 MCP 桥在册表：assert 的字面数⇔源里真在那儿的条目数（两头互为 redundancy）" },
-    { "file": "shared/hostConfig.ts", "anchor": "折叠名册（15 颗）", "number": 15, "owner": "foldRoster", "why": "写面名册那句里的折叠数（R236 现读：两职两册）" },
-    { "file": "shared/hostConfig.ts", "anchor": "折叠名册那 15 颗住「域→叶」", "number": 15, "owner": "foldRoster", "why": "落点那颗函数的射程说明" },
-    { "file": "shared/hostConfig.ts", "anchor": "16 颗里经 `getConfig` 上屏的 15 颗", "number": 16, "owner": "contributesKeys", "why": "编辑器 declare 的那批键数（同一句里另一颗数由 foldRoster 管，见下一条）" },
-    { "file": "shared/hostConfig.ts", "anchor": "16 颗里经 `getConfig` 上屏的 15 颗", "number": 15, "owner": "foldRoster", "why": "同一句的折叠数" },
-    { "file": "tests/unit/writeRoster.test.ts", "anchor": "`VV_SPECS` 15 颗", "number": 15, "owner": "foldRoster", "why": "R236 新证人档头那句当时读数" },
-    { "file": "tests/unit/hostConfig.test.ts", "anchor": "全默认那一格真的钉住了 15 颗", "number": 15, "owner": "foldRoster", "why": "折叠表的非空正件标题" },
-    { "file": "README.md", "anchor": "名册现读 78 格", "number": 78, "owner": "gateRoster", "why": "门面那句「全量回归闸门几格」＝`tests/run-all.cjs` 里 `GATES` 那颗名册的颗数（R239：原写 75，加过两颗闸门后⛔ 有人改文档；R245：77→78）" }
+    {
+      "file": "extension/src/dispatch.ts",
+      "anchor": "RPC 面**现读 22 颗**",
+      "number": 22,
+      "owner": "contractRpc",
+      "why": "rpc 线名册的颗数（正本＝`RPC_METHODS`，与契约由 vscodeShell 三向对账锁钉）"
+    },
+    {
+      "file": "shared/apiRequired.json",
+      "anchor": "**RPC 线**那 22 颗",
+      "number": 22,
+      "owner": "rpcRequired",
+      "why": "必填名册的键＝（线×工具），这句说的是 RPC 线那一半"
+    },
+    {
+      "file": "shared/apiCrossLine.json",
+      "anchor": "的 22 颗是 **RPC 线**",
+      "number": 22,
+      "owner": "rpcRequired",
+      "why": "两线必填对账档里那句归谁的话"
+    },
+    {
+      "file": "src-tauri/src/gates.rs",
+      "anchor": "assert_eq!(tools.len(), 60,",
+      "number": 60,
+      "owner": "contractTotal",
+      "why": "产品账那颗 assert（改一张工具账必响）"
+    },
+    {
+      "file": "src-tauri/src/mcpserver.rs",
+      "anchor": "assert_eq!(tools.len(), 11,",
+      "number": 11,
+      "owner": "desktopRegistry",
+      "why": "桌面 MCP 桥在册表：assert 的字面数⇔源里真在那儿的条目数（两头互为 redundancy）"
+    },
+    {
+      "file": "shared/hostConfig.ts",
+      "anchor": "折叠名册（16 颗）",
+      "number": 16,
+      "owner": "foldRoster",
+      "why": "写面名册那句里的折叠数（R236 现读：两职两册）"
+    },
+    {
+      "file": "shared/hostConfig.ts",
+      "anchor": "折叠名册那 16 颗住「域→叶」",
+      "number": 16,
+      "owner": "foldRoster",
+      "why": "落点那颗函数的射程说明"
+    },
+    {
+      "file": "shared/hostConfig.ts",
+      "anchor": "17 颗里经 `getConfig` 上屏的 16 颗",
+      "number": 17,
+      "owner": "contributesKeys",
+      "why": "编辑器 declare 的那批键数（同一句里另一颗数由 foldRoster 管，见下一条）"
+    },
+    {
+      "file": "shared/hostConfig.ts",
+      "anchor": "17 颗里经 `getConfig` 上屏的 16 颗",
+      "number": 16,
+      "owner": "foldRoster",
+      "why": "同一句的折叠数"
+    },
+    {
+      "file": "tests/unit/writeRoster.test.ts",
+      "anchor": "`VV_SPECS` 16 颗",
+      "number": 16,
+      "owner": "foldRoster",
+      "why": "R236 新证人档头那句当时读数"
+    },
+    {
+      "file": "tests/unit/hostConfig.test.ts",
+      "anchor": "全默认那一格真的钉住了 16 颗",
+      "number": 16,
+      "owner": "foldRoster",
+      "why": "折叠表的非空正件标题"
+    },
+    {
+      "file": "README.md",
+      "anchor": "名册现读 78 格",
+      "number": 78,
+      "owner": "gateRoster",
+      "why": "门面那句「全量回归闸门几格」＝`tests/run-all.cjs` 里 `GATES` 那颗名册的颗数（R239：原写 75，加过两颗闸门后⛔ 有人改文档；R245：77→78）"
+    }
   ],
   "exempts": [
-    { "file": "extension/api/vv-api.defaults.json", "anchor": "R202 第 20 颗·编译留档出口：桌面臂现读 .vv/logs", "reason": "「第 20 颗」＝引入时的序号（历史），句里的「现读」是**动词**（读那份档），⛔ 自指颗数" },
-    { "file": "extension/src/i18n.en.ts", "anchor": "R202 第 20 颗·编译留档出口：桌面臂现读 .vv/logs", "reason": "同一句的英文表键（那颗键是查表字面串）" },
-    { "file": "extension/src/i18n.en.ts", "anchor": "R195 第 19 颗·姿态读数", "reason": "序号＝历史" },
-    { "file": "extension/src/i18n.en.ts", "anchor": "R163-C 第 18 颗·审批回执", "reason": "序号＝历史" },
-    { "file": "extension/src/i18n.en.ts", "anchor": "R203 第 21 颗·就地改一颗 verilogViz 设置", "reason": "序号＝历史（R236 已把这句里的手打颗数摘掉）" },
-    { "file": "extension/src/i18n.en.ts", "anchor": "第 22 颗：把最近一次", "reason": "序号＝历史" },
-    { "file": "extension/src/dispatch.ts", "anchor": "R163-C 第 18 颗·审批回执", "reason": "序号＝历史" },
-    { "file": "extension/src/dispatch.ts", "anchor": "R195 第 19 颗·姿态读数", "reason": "序号＝历史" },
-    { "file": "extension/src/dispatch.ts", "anchor": "R202 第 20 颗·编译留档出口", "reason": "序号＝历史" },
-    { "file": "src-tauri/src/protocol.rs", "anchor": "第 19 颗：留档现读", "reason": "序号＋动词现读" },
-    { "file": "src-tauri/src/mcpserver.rs", "anchor": "R201 第 10 颗 sys.selfCheck", "reason": "同一行里那颗 assert 已在 claims；这颗是序号注脚" },
-    { "file": "extension/src/toolsDomain.ts", "anchor": "dff 族在册", "reason": "「在册」指 P5 案底在册⛔ 颗数陈述" },
-    { "file": "shared/verilogParse.ts", "anchor": "在册 P5 案底", "reason": "同上" },
-    { "file": "shared/verilogParseLite.ts", "anchor": "在册 P5 案底", "reason": "同上" },
-    { "file": "shared/agentBackends.ts", "anchor": "（R200／#115 现读）", "reason": "明确标成**当时**的读数（R237 把那句的时态钉住），⛔ 当现行值" },
-    { "file": "src-tauri/src/gates.rs", "anchor": "夹具瘦到 15 案以下", "reason": "阈值＋运行时插值（`现读 {}` 由 assert 自己填）" },
-    { "file": "src/components/SandboxCanvas.tsx", "anchor": "r17 实测：框选只选中 1 颗", "reason": "真机历史读数（那次闸门的现场），⛔ 可机检" },
-    { "file": "src/lib/deviceParams.ts", "anchor": "r48_exotic 实测 25 颗", "reason": "真机历史读数" },
-    { "file": "tests/unit/apiProbe.test.ts", "anchor": "案＝0 颗即尺瞎", "reason": "插值＋阈值" },
-    { "file": "tests/unit/extensionHost.test.ts", "anchor": "= 12 条菜单在册", "reason": "本档那颗格自己算的算式（标题里的读数＝断言目标）" },
-    { "file": "tests/unit/extensionHost.test.ts", "anchor": "裸抛（现读 0 颗", "reason": "本档那颗禁项尺的运行时读数（添一颗它就红）" },
-    { "file": "tests/unit/mcpBridge.test.ts", "anchor": "该有 3 颗回包", "reason": "本档断言目标＋插值" },
-    { "file": "tests/unit/mcpBridge.test.ts", "anchor": "该有 2 颗回包", "reason": "同上" },
-    { "file": "tests/unit/releasePath.test.ts", "anchor": "应⛔ 少于 2 颗", "reason": "非空正件阈值（那颗数⛔ 指向某个名册）" },
-    { "file": "tests/unit/tauriMirror.test.ts", "anchor": "内部块都缩进 4 格", "reason": "排版说明＋当时实测" },
-    { "file": "tests/unit/vscodeShell.test.ts", "anchor": "批次六「写面全部放开」那份拍板册", "reason": "历史拍板册的名字（句里没有自指颗数，命中的是「在册」字样）" }
+    {
+      "file": "extension/api/vv-api.defaults.json",
+      "anchor": "R202 第 20 颗·编译留档出口：桌面臂现读 .vv/logs",
+      "reason": "「第 20 颗」＝引入时的序号（历史），句里的「现读」是**动词**（读那份档），⛔ 自指颗数"
+    },
+    {
+      "file": "extension/src/i18n.en.ts",
+      "anchor": "R202 第 20 颗·编译留档出口：桌面臂现读 .vv/logs",
+      "reason": "同一句的英文表键（那颗键是查表字面串）"
+    },
+    {
+      "file": "extension/src/i18n.en.ts",
+      "anchor": "R195 第 19 颗·姿态读数",
+      "reason": "序号＝历史"
+    },
+    {
+      "file": "extension/src/i18n.en.ts",
+      "anchor": "R163-C 第 18 颗·审批回执",
+      "reason": "序号＝历史"
+    },
+    {
+      "file": "extension/src/i18n.en.ts",
+      "anchor": "R203 第 21 颗·就地改一颗 verilogViz 设置",
+      "reason": "序号＝历史（R236 已把这句里的手打颗数摘掉）"
+    },
+    {
+      "file": "extension/src/i18n.en.ts",
+      "anchor": "第 22 颗：把最近一次",
+      "reason": "序号＝历史"
+    },
+    {
+      "file": "extension/src/dispatch.ts",
+      "anchor": "R163-C 第 18 颗·审批回执",
+      "reason": "序号＝历史"
+    },
+    {
+      "file": "extension/src/dispatch.ts",
+      "anchor": "R195 第 19 颗·姿态读数",
+      "reason": "序号＝历史"
+    },
+    {
+      "file": "extension/src/dispatch.ts",
+      "anchor": "R202 第 20 颗·编译留档出口",
+      "reason": "序号＝历史"
+    },
+    {
+      "file": "src-tauri/src/protocol.rs",
+      "anchor": "第 19 颗：留档现读",
+      "reason": "序号＋动词现读"
+    },
+    {
+      "file": "src-tauri/src/mcpserver.rs",
+      "anchor": "R201 第 10 颗 sys.selfCheck",
+      "reason": "同一行里那颗 assert 已在 claims；这颗是序号注脚"
+    },
+    {
+      "file": "extension/src/toolsDomain.ts",
+      "anchor": "dff 族在册",
+      "reason": "「在册」指 P5 案底在册⛔ 颗数陈述"
+    },
+    {
+      "file": "shared/verilogParse.ts",
+      "anchor": "在册 P5 案底",
+      "reason": "同上"
+    },
+    {
+      "file": "shared/verilogParseLite.ts",
+      "anchor": "在册 P5 案底",
+      "reason": "同上"
+    },
+    {
+      "file": "shared/agentBackends.ts",
+      "anchor": "（R200／#115 现读）",
+      "reason": "明确标成**当时**的读数（R237 把那句的时态钉住），⛔ 当现行值"
+    },
+    {
+      "file": "src-tauri/src/gates.rs",
+      "anchor": "夹具瘦到 15 案以下",
+      "reason": "阈值＋运行时插值（`现读 {}` 由 assert 自己填）"
+    },
+    {
+      "file": "src/components/SandboxCanvas.tsx",
+      "anchor": "r17 实测：框选只选中 1 颗",
+      "reason": "真机历史读数（那次闸门的现场），⛔ 可机检"
+    },
+    {
+      "file": "src/lib/deviceParams.ts",
+      "anchor": "r48_exotic 实测 25 颗",
+      "reason": "真机历史读数"
+    },
+    {
+      "file": "tests/unit/apiProbe.test.ts",
+      "anchor": "案＝0 颗即尺瞎",
+      "reason": "插值＋阈值"
+    },
+    {
+      "file": "tests/unit/extensionHost.test.ts",
+      "anchor": "= 12 条菜单在册",
+      "reason": "本档那颗格自己算的算式（标题里的读数＝断言目标）"
+    },
+    {
+      "file": "tests/unit/extensionHost.test.ts",
+      "anchor": "裸抛（现读 0 颗",
+      "reason": "本档那颗禁项尺的运行时读数（添一颗它就红）"
+    },
+    {
+      "file": "tests/unit/mcpBridge.test.ts",
+      "anchor": "该有 3 颗回包",
+      "reason": "本档断言目标＋插值"
+    },
+    {
+      "file": "tests/unit/mcpBridge.test.ts",
+      "anchor": "该有 2 颗回包",
+      "reason": "同上"
+    },
+    {
+      "file": "tests/unit/releasePath.test.ts",
+      "anchor": "应⛔ 少于 2 颗",
+      "reason": "非空正件阈值（那颗数⛔ 指向某个名册）"
+    },
+    {
+      "file": "tests/unit/tauriMirror.test.ts",
+      "anchor": "内部块都缩进 4 格",
+      "reason": "排版说明＋当时实测"
+    },
+    {
+      "file": "tests/unit/vscodeShell.test.ts",
+      "anchor": "批次六「写面全部放开」那份拍板册",
+      "reason": "历史拍板册的名字（句里没有自指颗数，命中的是「在册」字样）"
+    }
   ]
 }

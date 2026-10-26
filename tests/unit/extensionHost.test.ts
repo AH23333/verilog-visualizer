@@ -970,12 +970,33 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
   });
 
   // R250／#176：T3 逃生舱 `sys.exec` 的行为格（Windows 本机跑真 echo——非 win CI ⛔ 有这颗，本仓现状即 win-only）。
+  // R252／#177：开关臂零——没开＝⛔ 弹票（结构性拒绝在审批之前，§10.3 开关语义的唯一强制面）
+  it('sys.exec 开关关着＝ALLOW_CLOSED 且审批零票（不让人对注定锁着的枪点头）', async () => {
+    await boot({ folders: ['D:/p'] });
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const ctx0 = { extensionUri: vscode.Uri.file(EXT_DIR) } as any;
+    const beforeWarn = vscode.state.warnMessages.length;
+    // 开关默认关（configValues 没这颗）⇒ ALLOW_CLOSED；modalChoice 预置"允许"也轮不到被问
+    vscode.state.modalChoice = '允许';
+    await expect(executeTool(ctx0, { surface: 'mcp' as const, subject: 'agent', interactive: false }, 'sys.exec', { command: 'echo gated' })).rejects.toThrow(/ALLOW_CLOSED/);
+    expect(vscode.state.warnMessages.length, '开关关着却弹了审批票＝点头疲劳').toBe(beforeWarn);
+    // 现读口径（R242/#174 同款）：开了开关，下一枪就走得到审批（⛔ 换工程/重启都不必）
+    (vscode.state as any).configValues['verilogViz.agent.allowShell'] = true;
+    const r = await executeTool(ctx0, { surface: 'mcp' as const, subject: 'agent', interactive: false }, 'sys.exec', { command: 'echo gated' }).catch((e) => e);
+    expect(String((r && (r as Error).message) ?? r)).not.toContain('ALLOW_CLOSED');
+    vscode.state.modalChoice = undefined as unknown as string;
+    (vscode.state as any).configValues['verilogViz.agent.allowShell'] = undefined;
+  });
+
+
   it('sys.exec 逃生舱三臂：非交互拒＝NOT_APPROVED・rpc 面＝SURFACE_DENIED・点头后工程根真跑且回包六键齐', async () => {
     // 臂三用真临时目录当工程根——假盘 D:/p 喂给真 spawn＝cwd ENOENT（护栏"工程根起步"测的是真起步）
     const os = await import('os');
     const nfa = await import('fs');
     const realRoot = nfa.mkdtempSync(os.tmpdir().replace(/\\/g, '/') + '/vv-exec-');
     await boot({ folders: [realRoot] });
+    // R252／#177：下面三臂都建立在"开关开了、拦在审批那一层"上；开关自身归臂零那格。
+    (vscode.state as any).configValues['verilogViz.agent.allowShell'] = true;
     const { executeTool } = await import('../../extension/src/toolRegistry');
     const ctx = { extensionUri: vscode.Uri.file(EXT_DIR) } as any;
     const agent = { surface: 'mcp' as const, subject: 'agent', interactive: false };

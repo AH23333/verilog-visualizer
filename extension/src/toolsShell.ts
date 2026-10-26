@@ -33,7 +33,7 @@ export function registerShellTools(): void {
   registered = true;
   registerTool({
     id: 'sys.exec', title: '跑一条命令（逃生舱）',
-    description: 'T3 逃生舱：工程根起一条命令（每枪 HITL 点头，⛔ 常驻进程，超时帽 120s，输出回交尾 8KB）。',
+    description: 'T3 逃生舱：工程根起一条命令（先开 verilogViz.agent.allowShell 开关，再每枪 HITL 点头；⛔ 常驻进程，超时帽 120s，输出回交尾 8KB）。',
     schema: {
       type: 'object',
       properties: {
@@ -43,6 +43,7 @@ export function registerShellTools(): void {
     handler: async (context, args) => {
       const command = String(args.command ?? '').trim();
       if (!command) throw new Error('[API_BAD_ARGS] sys.exec：command⛔ 空（空串不跑，跑＝骗票）');
+      // R252／#177：走到这儿＝开关已开（闸在 toolRegistry，⛔ 弹票前拦）且人已点头（审批在执行器）。
       const root = projectRoot(context);
       const t0 = Date.now();
       try {

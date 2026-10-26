@@ -1,7 +1,7 @@
 /**
  * R236／#171：`verilogViz.*` 的**写面**名册（`VV_WRITEABLE`）与写前验证（`validateVVWrite`）。
  *
- * 为什么要有这颗档：现读到本批之前，写面问的是**折叠**名册（`VV_SPECS` 15 颗），而
+ * 为什么要有这颗档：现读到本批之前，写面问的是**折叠**名册（`VV_SPECS` 16 颗），而
  * `verilogViz.language` 早已有了真读者（`shared/languageOwner.ts`＋两壳 `getConfig` 都交 `languageRaw`）
  * ——那颗键因此在面板与 `updateConfig` 两头隐身，用户改界面语言只剩手改 `.vscode/settings.json` 一条路。
  * 更坏的一格：拿折叠去验一颗"只写不折"的键，`ignored` 恒空＝**什么值都放行**（R234 那句
@@ -63,9 +63,9 @@ describe('写面名册与写前验证（R236／#171・shared/hostWriteFixtures.j
     }
   });
 
-  it('⑤ 那句拒单里的颗数由名册算：生产域⛔ 再手打「15 颗名册」，契约与英文表也⛔', () => {
+  it('⑤ 那句拒单里的颗数由名册算：生产域⛔ 再手打「16 颗名册」，契约与英文表也⛔', () => {
     const dispatch = read('extension/src/dispatch.ts');
-    expect(dispatch, '扩展壳又回到手打颗数那一格').not.toContain('15 颗名册');
+    expect(dispatch, '扩展壳又回到手打颗数那一格').not.toContain('16 颗名册');
     expect(dispatch, '那句⛔ 接名册＝名册一变它就谎').toContain('名册（现 ${VV_WRITEABLE.length} 颗）外的名字⛔ 写');
     const contract = JSON.parse(read('extension/api/vv-api.defaults.json'));
     expect(contract.tools['host.updateConfig'].description, '契约那句还在承诺一颗手打的数').not.toContain('15 颗');

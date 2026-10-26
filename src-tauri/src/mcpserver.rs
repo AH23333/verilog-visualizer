@@ -341,7 +341,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // 与扩展壳 toolsShell.ts 同枪：requires_approval 恒真＝每枪过浮卡；perm process 在册枚举。
         id: "sys.exec",
         title: "跑一条命令（逃生舱）",
-        description: "T3 逃生舱：工程根起一条命令（每枪 HITL 点头，⛔ 常驻进程，超时帽 120s，输出回交尾 8KB）。",
+        description: "T3 逃生舱：工程根起一条命令（先开 verilogViz.agent.allowShell 开关，再每枪 HITL 点头；⛔ 常驻进程，超时帽 120s，输出回交尾 8KB）。",
         returns: "{exitCode,timedOut,exitMs,stdout,truncated,tail}",
         perm: "process",
         side_effects: "process",
@@ -572,7 +572,15 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
             "hint": "类型逐字对上（字符串给字符串、数字给数字）；sys.listTools 的卡里带参数 schema 全形" }).to_string();
     }
     // 审批闸（R163-C）：requiresApproval 的颗先过人的浮卡——没人点头＝NOT_APPROVED（账 denied）。
-    if dt.requires_approval {
+        // R252／#177 前半：T3 逐项开关——与扩展壳 toolRegistry 同位同码（关着＝没开⛔ 弹票；每枪现读，R242/#174 口径）。
+        if tool == "sys.exec"
+            && crate::protocol::get_config(root).get("agent").and_then(|a| a.get("allowShell")).and_then(|v| v.as_bool()) != Some(true)
+        {
+            let msg = errf("ALLOW_CLOSED", "[API_ALLOW_CLOSED] sys.exec：T3 开关 verilogViz.agent.allowShell 没开（默认关＝逃生舱锁着，这是有意）");
+            audit::log(root, &tool, crate::gates::verdict_for("ALLOW_CLOSED"), t0.elapsed().as_micros(), &trace, &args, Some("[API_ALLOW_CLOSED] T3 开关未开（没开⛔ 弹票）"), "agent", "mcp");
+            return json!({ "id": id, "ok": false, "code": "ALLOW_CLOSED", "message": msg, "traceId": trace }).to_string();
+        }
+        if dt.requires_approval {
         let facts = crate::approval::facts_for(&tool, &args);
         if !host.approval(&tool, &facts) {
             let secs = crate::approval::APPROVAL_TIMEOUT_SECS;   // R227／#118：帽的秒数⛔ 抄进文案（正本＝approval.rs）

@@ -1,5 +1,5 @@
 /**
- * `verilogViz.*` 那 16 颗设置的**折叠主人**（R199／#116）。
+ * `verilogViz.*` 那 17 颗设置的**折叠主人**（R199／#116）。
  *
  * 为什么要有这颗文件：桌面壳的 `getConfig` 过去交回的是一颗**写死的 json! 字面量**（读盘 0 颗），
  * 而扩展壳那颗读 `vscode.workspace.getConfiguration('verilogViz')`——于是同一份工程里，
@@ -11,7 +11,7 @@
  * 拿到之后⛔ 各写一套取舍——取舍只许在这里有一份，桌面侧的 Rust 镜像由
  * `shared/hostConfigFixtures.json` 成对判（法同 `pathFixtures.json`／`scanFixtures.json`）。
  *
- * ⚠ 射程：`verilogViz.language` 那颗⛔ 在这张表的 15 颗里（它⛔ 进画布那份折叠值，混进来会多骗一份"画布读得到语言"的假账）。
+ * ⚠ 射程：`verilogViz.language` 那颗⛔ 在这张表的 16 颗里（它⛔ 进画布那份折叠值，混进来会多骗一份"画布读得到语言"的假账）。
  *   R200／#158 现读更正：这句原本写"它的读者是扩展壳自己的 i18n（直接问 vscode）"——**⛔ 成立**：
  *   `webviewAssets.ts` 过去只问 `vscode.env.language`＝**IDE 显示语言**，那颗**设置键**在束20 之前**两壳都⛔ 任何读者**
  *   （桌面更连注入点都没）。本批起那颗键的取舍住 `shared/languageOwner.ts::resolveLanguage`（⛔ 第三份说明书），
@@ -49,7 +49,7 @@ export interface VVSpec {
   blankMeansUnset?: boolean;
 }
 
-/** 表本体：16 颗里经 `getConfig` 上屏的 15 颗（`language` 见上面那颗 ⚠）。 */
+/** 表本体：17 颗里经 `getConfig` 上屏的 16 颗（`language` 见上面那颗 ⚠；R252 加 agent.allowShell）。 */
 export const VV_SPECS: readonly VVSpec[] = [
   { key: 'compile.topModule', section: 'compile', type: 'string', def: '', blankMeansUnset: true },
   { key: 'compile.yosysOptions', section: 'compile', type: 'string', def: '', blankMeansUnset: true },
@@ -68,6 +68,9 @@ export const VV_SPECS: readonly VVSpec[] = [
   // R200／#115 后半：那颗"现在哪颗后端在答"从今往后有一份主人。名单与 `shared/agentBackends.json` 那三颗 id 同串
   // （`tauriMirror` 的 ①-k 钉这条等式——两壳各列一份后端名册正是 #139 吃过的那次分家）。
   { key: 'agent.backend', section: 'agent', type: 'string', def: 'mock', enumOf: ['mock', 'aider', 'claude'] },
+  // R252／#177 前半：T3 逐项开关（AGENT_ARCH_DECISION §10.3「穿透开关即规则配置」的兑现）。默认 false＝逃生舱锁着；
+  // 每一枪 sys.exec 在两壳都**现读**这颗（R242/#174 口径：⛔ 拿启动旧快照当真值）——改了 settings 下一枪就变脸。
+  { key: 'agent.allowShell', section: 'agent', type: 'boolean', def: false },
 ] as const;
 
 const PREFIX = 'verilogViz.';
@@ -92,7 +95,7 @@ export const VV_WRITE_ONLY: readonly VVWriteOnlySpec[] = [
 
 export type VVWritableSpec = VVSpec | VVWriteOnlySpec;
 
-/** **写面名册**＝折叠名册（15 颗）＋只写不折的那几颗。`updateConfig` 两壳与那张面板都只问这一颗；
+/** **写面名册**＝折叠名册（16 颗）＋只写不折的那几颗。`updateConfig` 两壳与那张面板都只问这一颗；
  *  ⛔ 在任何一头再列一份键名（#138 那族"三对帽没主人"的设置版），也⛔ 拿那句里的颗数当正文抄（R236 现读：
  *  旧那句在两壳＋契约＋英文表共四处各手打了一遍名册的颗数，名册一变四处一起谎）。 */
 export const VV_WRITEABLE: readonly VVWritableSpec[] = [...VV_SPECS, ...VV_WRITE_ONLY];
@@ -101,7 +104,7 @@ export function findWritable(key: string): VVWritableSpec | undefined {
   return VV_WRITEABLE.find((s) => s.key === key);
 }
 
-/** 那颗键在**回包**里的落点形状：折叠名册那 15 颗住「域→叶」，只写那颗（`language`）不在折包里（住 `languageRaw`）。
+/** 那颗键在**回包**里的落点形状：折叠名册那 16 颗住「域→叶」，只写那颗（`language`）不在折包里（住 `languageRaw`）。
  *  读者＝`src/canvas/SettingsPanel.tsx::rowValue`（一行＝一颗，⛔ 在界面里第二份"这颗住在哪"）。
  *  桌面臂那一头的同名规则住 `protocol.rs::WriteTarget`——它问的是**档里**的位置，由 `hostWriteFixtures.json` 成对判。 */
 export function writableLanding(key: string): { sect?: string; field?: string } {
@@ -112,7 +115,7 @@ export function writableLanding(key: string): { sect?: string; field?: string } 
 export type VVWriteVerdict = { ok: true; value: unknown } | { ok: false; why: 'unknown' | 'type' | 'enum' | 'range' };
 
 /**
- * **写前**验证的唯一主人（R236／#171）：折面那 15 颗此前由调用方各问一次 `foldVVSettings`——
+ * **写前**验证的唯一主人（R236／#171）：折面那 16 颗此前由调用方各问一次 `foldVVSettings`——
  * 那一招对**只写不折**的键整族失效（折叠⛔ 认它 ⇒ `ignored` 空 ⇒ 看起来"合法"，什么值都往档里写）。
  * 所以这里按**写面**名册逐颗问，两壳同一串 `why` 小码（句子由界面层 `t()` 拼，宿主⛔ 造整句中文）。
  */

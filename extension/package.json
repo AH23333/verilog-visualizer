@@ -913,6 +913,11 @@
             "%vv.config.verilogViz.agent.backend.label1%",
             "%vv.config.verilogViz.agent.backend.label2%"
           ]
+        },
+        "verilogViz.agent.allowShell": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%vv.config.verilogViz.agent.allowShell%"
         }
       }
     },

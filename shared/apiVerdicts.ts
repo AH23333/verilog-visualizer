@@ -3,7 +3,7 @@
 // 被记成"有人摇了头"（R200 束1 就地补的那半颗，gates::verdict_for＋六调用点）。补完两壳仍各揣
 // 一份真源、靠 cargo 读 TS 源文对账（单向、脆）；§8AC 登记的余项＝「共享 hint/verdict 主人与
 // 成对夹具仍归 #137」。本档＝那份主人：code→verdict 一张全表（两壳错误码的并集，11 码逐颗
-// 写死，⛔ 靠"恰好都落 error"的巧合）＋未知码回落 `error`。
+// 写死（R252 加 ALLOW_CLOSED＝12 码），⛔ 靠"恰好都落 error"的巧合）＋未知码回落 `error`。
 // · Rust 镜像＝`src-tauri/src/gates.rs::verdict_for`；两壳同吃 `shared/apiVerdictsFixtures.json`
 //   （vitest `tests/unit/apiVerdicts.test.ts` 与 cargo `verdicts_match_shared_fixtures` 各红一头）。
 // · 消费点＝`extension/src/toolRegistry.ts::fail`（verdict 从此是码的纯函数，⛔ 再当调用点的
@@ -18,7 +18,7 @@
 export type ApiErrorCode =
   | 'NOT_REGISTERED' | 'SURFACE_DENIED' | 'NOT_GRANTED' | 'NOT_APPROVED'
   | 'BAD_ARGS' | 'BAD_REQUEST' | 'NOT_FOUND' | 'VALUE_REJECTED' | 'TOO_LARGE'
-  | 'IO_ERROR' | 'HANDLER_ERROR';
+  | 'IO_ERROR' | 'HANDLER_ERROR' | 'ALLOW_CLOSED';
 
 /** 拒单码 → 审计 verdict（#137 那张表的全量形）。 */
 export const CODE_VERDICTS: Record<ApiErrorCode, string> = {
@@ -32,6 +32,9 @@ export const CODE_VERDICTS: Record<ApiErrorCode, string> = {
   VALUE_REJECTED: 'error',
   TOO_LARGE: 'error',
   IO_ERROR: 'error',
+  // R252／#177：T3 开关没开＝「没人能点头」的结构性拒绝——verdict 折进 denied 档（与 NOT_APPROVED 同人话类），
+  // 但**码**自成一格：账上那句 [API_*] 机读码要分得开「人摇了头」与「闸本来就锁着」。
+  ALLOW_CLOSED: 'denied',
   HANDLER_ERROR: 'error',
 };
 

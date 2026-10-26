@@ -753,6 +753,8 @@ const VV_SPECS: &[VVSpec] = &[
     VVSpec { key: "bindings.policy", sect: "bindings", field: "policy", kind: VVKind::Str { def: "auto", en: &["auto", "strict"], blank_unset: false } },
     // R200／#115 后半：桌面那颗"谁在答"也归这张表管（名单＝`shared/agentBackends.json` 的三颗 id，①-k 钉等式）。
     VVSpec { key: "agent.backend", sect: "agent", field: "backend", kind: VVKind::Str { def: "mock", en: &["mock", "aider", "claude"], blank_unset: false } },
+        // R252／#177 前半：T3 逐项开关（⇔shared/hostConfig.ts 同颗，tauriMirror 键集尺钉相等）
+        VVSpec { key: "agent.allowShell", sect: "agent", field: "allowShell", kind: VVKind::Bool { def: false } },
 ];
 
 /// 写面**多出来**那几颗（R236／#171）：`verilogViz.language` 有真读者（`raw_language`→`languageRaw`→前端
@@ -784,7 +786,7 @@ fn write_target(key: &str) -> Option<WriteTarget> {
     VV_WRITE_ONLY.iter().find(|(k, _)| *k == key).map(|(k, _)| WriteTarget::Leaf(k))
 }
 
-/// 这颗键的写前面板（名单／上下限／类型）——折叠那 15 颗与只写那颗走同一串 `why` 小码。
+/// 这颗键的写前面板（名单／上下限／类型）——折叠那 16 颗与只写那颗走同一串 `why` 小码。
 fn write_kind(key: &str) -> Option<&'static VVKind> {
     match write_target(key)? {
         WriteTarget::Folded(s) => Some(&s.kind),
@@ -943,7 +945,7 @@ pub(crate) fn get_config(root: &Path) -> Value {
     let (vv, kind, err) = match fs::read_to_string(&file) {
         Err(_) => (json!({}), "defaults", Value::Null),
         // R200／#147：这颗档按编辑器的规矩读（注释＋尾逗号＋BOM），⛔ 用严格 JSON 读它——
-        // 那样一句注释就让 15 颗设置整份折回默认，而扩展壳照生效＝同一工程两套真值，
+        // 那样一句注释就让 16 颗设置整份折回默认，而扩展壳照生效＝同一工程两套真值，
         // 屏幕上那句"读不成"也⛔ 能替用户解释为什么他改的东西没动。
         Ok(text) => match serde_json::from_str::<Value>(&strip_jsonc(text.trim_start_matches('\u{feff}'))) {
             Err(e) => (json!({}), "unreadable", json!(format!("{}", e))),
@@ -972,7 +974,7 @@ pub(crate) fn get_config(root: &Path) -> Value {
 // ── R203/#155：`updateConfig`（第 21 颗 RPC）——就地改一颗 `verilogViz.*` 设置 ──────────
 
 /// 一颗设置值的**写前**验证：key 必须在**写面**名册里（拼错＝NOT_FOUND；R236／#171 起那张册
-/// ＝折叠那 15 颗＋只写不折的 `language`，⛔ 用折叠规则验只写那颗——折叠⛔ 认它，`ignored` 恒空＝什么值都放行），
+/// ＝折叠那 16 颗＋只写不折的 `language`，⛔ 用折叠规则验只写那颗——折叠⛔ 认它，`ignored` 恒空＝什么值都放行），
 /// value 先过约束（类型/名单/上下限不合＝VALUE_REJECTED 带 why）。
 /// ⛔ 写进去再靠 `ignored` 念——那是"写成了却没生效"的陷阱形状（用户按了保存，屏幕说没认）。
 /// 交回**要写进档里的规范值**（数字折整颗：16.0 写成 16，与折叠交回的同形）。
@@ -1127,7 +1129,7 @@ fn bom_len(src: &str) -> usize {
 }
 
 /// 按折叠优先序在原文里找「这颗键当前值」的跨度（None＝四种形状都不在场）。
-/// 折叠名册那 15 颗：① 顶层相对名 ② 顶层 `verilogViz.` 平名（真 VS Code 写的那种）
+/// 折叠名册那 16 颗：① 顶层相对名 ② 顶层 `verilogViz.` 平名（真 VS Code 写的那种）
 /// ③ `verilogViz` 容器内的相对平名 ④ `verilogViz`→域→叶（真嵌套）——与 `fold_vv_settings` 的取值硬序同一条：
 /// 改要改**正在生效的那颗**，别处再插一颗会被它影着（写成了却没生效＝这颗 RPC 第一忌）。
 /// 只写不折那颗（`language`）走**读者自己**的序：③ 容器内 → ② 顶层点分，⛔ 认顶层裸 `language`（那颗⛔ 我们的）。
@@ -2192,7 +2194,7 @@ mod envelope_tests {
 
     /// R236／#171・两壳**同一张写面名册**的成对判据：`shared/hostWriteFixtures.json` 的 TS 半颗在
     /// `tests/unit/writeRoster.test.ts`，这里喂桌面的 `write_kind`／`validate_setting`／`writable_count`。
-    /// 为什么这一族要单独一张夹具：折叠名册（15 颗）管的是"画布读得到哪些值"，写面名册管的是"用户能改哪些"——
+    /// 为什么这一族要单独一张夹具：折叠名册（16 颗）管的是"画布读得到哪些值"，写面名册管的是"用户能改哪些"——
     /// 旧形状拿前者验后者，于是 `verilogViz.language`（只写不折、却早有真读者）被 NOT_FOUND 挡在门外，
     /// 而更坏的一格是反过来：哪天有人往写面加一颗而忘了加进折叠，`foldVVSettings` 交回 `ignored` 空＝**什么值都放行**。
     #[test]
