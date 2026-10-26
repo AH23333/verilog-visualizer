@@ -35,6 +35,7 @@
  "r55-memports-gate": 13,
  "r60-part-binding-gate": 7,
  "r68-fanin-gate": 8,
+ "r7-p1a-wire": 5,
  "r76-sparse-mux-gate": 8,
  "r82-move-def-gate": 7,
  "r84-binding-gate": 7,
