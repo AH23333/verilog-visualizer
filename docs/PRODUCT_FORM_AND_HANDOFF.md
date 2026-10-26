@@ -2249,18 +2249,17 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **读数**：受影响活闸 **43 颗单跑全绿**（r11 16/0・r12 29/0・r42 22/0・r32 14/0・r37 14/0・r19 11/0・r18 11/0・r163c 9/0・r34 9/0…零 RED 零 SUSPECT）；全量 vitest **725/725（48 档，含 gateAnchors 6 尺）**・cargo **115/115**・`pnpm build` rc=0・`ext:check` rc=0・api:doc 零漂移；`_cellsBaseline.json` 棘轮新记 42 颗（只上调）。
 - **队列现读**：#153 第二子**名册面清零**（R241 菜单/对话框＋本刀认元素族；余下＝数据值豁免在档＋#172 余额族归 #172 落地时裁决）→ **#172（应用内即时换语言，文案锚前置已清）** → #153 完收官 #129（审计日档自动裁尾）／#133（三处裁尾帽同族）／#92（CI 名册对账）／#108（favicon）。真机欠项另册归他。
 
+
 ---
 
-## 8CL. R245（#172 结案·应用内即时换语言）：面板改 `verilogViz.language` 后当屏换措辞——t() 调用期现读＋LocaleLive 挂四入口＋新闸 r245（2026-10-26）
+## 8CM. R246（README 门面刀·零运行期码）：门面两处过期＋一处整族没提——接盘人现读纠门面（2026-10-26）
 
-- **本刀性质**：#172 全收刀。改语言后旧语义「下一屏生效」＝重载丢画布；本刀后**当屏**的措辞当场换（活画布原地重渲染——⛔ 重载／⛔ remount，没保存的画布保留），契约描述 ZH/EN 同批改口（`vv-api.defaults.json`＋`i18n.en.ts`）。
-- **机制选型**：`t()` 调用期读模块 current ⇒ 换档＝`setLocale()`＋根重渲染一拍全翻；订阅面＝`useSyncExternalStore(subscribeLocale, getLocale)`；`LocaleLive({ render })` render-prop（⛔ children——bail out 死角）挂**四入口**（canvas/doc/gates 原有 ErrorBoundary 内；app 原本没有 ErrorBoundary，本刀新增包裹）。
-- **auto 档三壳语义**（装载期语义不变，I18N_DESIGN §一翻案补 bullet）：显式 zh-CN/en → 即时；auto/没写 → 宿主显示语言——extension 壳由 `webviewAssets` 注第二颗 meta `vv-host-locale`（`html.ts` `HtmlRewriteInput.hostLocale` 新字段，`safeLocaleToken` 过，head 两分支都拼），桌面/浏览器/闸门无此 meta → zh-CN 缺省；⛔ 认（fr）→ 缺省＋ignored 行（#158 在案）。
-- **setLocale 写 meta/lang 小写 token**（'en'/'zh-cn'）＝`html.ts`/`bootLocale` 同一口径；meta 无则建（`document.head.prepend`）。`setLocaleForTest` 保留（⛔ 通知）；生产走 `setLocale`/`applyLanguageSetting`。
-- **SettingsPanel**：langHint→langApplied；`commit().then` 加 `applyLanguageSetting(fresh.languageRaw ?? null)`；`set-lang-applied` testid＋新句「已写入：这一屏起按新档说话」（旧「下一屏」句删）；WHY/SOURCE 两渲染点包 `t()`；SHARED_VOCAB 补 8 颗 WHY/SOURCE 键（动态键免孤儿检查，闸照查 EN 表＋无 CJK）。
-- **新闸 `r245-locale-instant-gate.cjs`**（PORT 1579，GATES 第 78 格·r195 后）：[1]起手中文（闸门 zh-CN 缺省）[2]选 en＝updateConfig 出门＋当屏翻英文＋applied 句＋meta/lang 同步 [3]换档全程⛔ 重载（`__r245Alive` 探测器）[4]en→auto 翻回缺省 [5]来回四写全当屏翻面 [6][7]文档画布同翻＋纸不重铺（`__r245Paper` identity 保持）[8]无 pageerror/4xx/5xx；paper null 防退化格在册。
-- **名册联动**：`run-all.cjs` GATES 77→**78**；`gateAnchors` 三处 78＋TID_PIN 补 set-language（`set-${spec.key}` needle）／set-lang-applied 两钉；`writeRoster.test.ts` ⑥ 改口（applyLanguageSetting＋set-lang-applied；set-lang-ignored 保留）；`i18n.test.ts` 入口扫描加 LocaleLive＋新 describe 两 it（setLocale 订阅/退订；applyLanguageSetting node 语义）＋html.ts describe 改 `run(locale, hostLocale)`＋hostLocale 注入/不注入两 it；**selfClaims**：README「名册现读 77 格」→78＋`selfClaims.json` gateRoster 颗同步（owner 现算验证）。
-- **诚实边界（说出口）**：态存储串**不重翻**——已写进存储/日志/在册数据的字符串保持写入时语言；换档翻的是**当屏措辞**，不是历史记录。`langHint`/`set-lang-next-screen` 在 ts/tsx/cjs 零残留（docs 历史条目含「下一屏」措辞⛔ 改——历史）。
-- **#172 余额裁决**（R244 登记的 10 项文案即判据族）：**保持**——闸门全程 zh-CN 缺省不换档，余额族判据所见措辞恒定不炸；真在闸门里换档的路径只有 r245 新闸自己（全结构锚）。
-- **读数**：新闸 **r245 8/8**・受影响活闸单跑全绿（r195 19/0・r137 12/0・r154 11/0）；全量 vitest **729/729（48 档）**・cargo **115/115**・`pnpm build` rc=0・`ext:check` rc=0・api:doc 零漂移（`docs/API_REFERENCE.md` 再生随代码束提交）。
-- **队列现读**：**#172 全收**（R236 装载期档位＋R245 应用内即时换档）→ #153 完收官 #129（审计日档自动裁尾）／#133（三处裁尾帽同族）／#92（CI 名册对账）／#108（favicon）。真机欠项另册归他。
+- **接盘现状**：HEAD `767a8dd`（R245·qoder 会话收 #172 全收＋队列收官改口）。本会话（第二个接盘人）未接到新指令，按 19 轮纪律先做**接盘点查**——本轮抓到并修的全在门面（README），运行期码⛔ 动。**纪律重申（名册 154）**：门面里的"还没做"要跟着结案走——#120 面板（R216 落地）/agent 桥（R163 落地）两笔结案后 README 从没回来改口，读者今天照旧账就"⛔ 动桌面设置面板、没 agent 这条路"——**结案的收益被一张过期门面挡住，等于没结**。
+- **三处改口（本刀全部）**：
+  - 桌面宿主段旧"⚠ 在界面上改设置还没做、只有文件路"一句 → ✅ 正面叙述：只读设置面板 `src/canvas/SettingsPanel.tsx` ＋ 就地改走第 22 颗 RPC `updateConfig`（`withFileLock` 同锁 ⛔ 抢桌面 `fs.writeTextFile`，R216/#120＋R236/#155＋R245/#172 结案在册），其余键"点名去文件里改"的诚实边界保留；⚠ 首稿我把那颗数写成"第 21 颗"——名册现读 `shared/apiRequired.json` 数得 **22**（末三颗 `status,compileLogSnapshot,revealLastExport`），门面数字⛔ 写二手数（§2.1 第 23 条）。
+  - 文档地图 CHANGELOG 行"R37 → R139 逐批台账"→ **R37 → R245**——台账行数（3245 行）从没在门面跟着过，读者按旧账以为只有一百批。
+  - **补 agent 进路整段**（门面此前零提及）：三宿主之外的第 4 颗门＝`vv` MCP 桥；**两壳同闸同账**一句给足可信度——四道闸（RPC 名册登记→端点→调用方白名单→必填形状）两壳同一份 `RPC_SURFACES`、桌面 agent 调用弹审批浮卡（拒绝即 `APPROVAL_DENIED`、fail-closed，R163-B）、两壳每笔调用落工程根 `.vv/audit/trace-*.jsonl`、端点按 `.vv/api.json`／`.vv/api.grants.json` 逐调现读（R206＋R242/#174 钉的"⛔ 拿启动旧快照当真值"）。
+- **门面自己的尺现读定性（⛔ 改、但别当"改过了"吹）**：`releaseProse.test.ts` 那颗守卫是**双向兼容**的条件式（文案翻新后两态都放行）、`selfClaims.test.ts` 从没钉这句——两把尺对新措辞**本来就绿**（改后复跑 9/9 是盘上尺×新门面的真配）。⚠ 首稿脚本想给守卫换锚，`String.replace` 锚不中**静默无生效**（测试文件全程干净＝没改）——**叙述与束实际必须对齐**（名册 984 那族，本轮抓的是自己）。三处跑通。纯文档刀按 §8AT 先例只跑钉子尺，全量重跑非本刀必答题。
+- **本会话累计（R241/R242/R243＋本轮）**：#153 束一（24 项 data 面＋第四把尺）／R242 补账（活账脱节登记——合束里代码在、账上查无）／#174 行为格（两壳收窄/摘档同刻）／门面三处——全部经手；qoder 的 R244/R245（#153 清零＋#172 全收）在案。队列现读：**#129/#133/#92/#108** 接棒，另 README 若再翻案记得"门面更新⛔ 忘配套尺"这句。
+- **挂账**：工作区杂项（`docs/mem.txt`、`test_files/新文件夹/`、`.workbuity/`）⛔ 并束照旧；`Cargo.toml`/`Cargo.lock`/`tauri.conf.json` 有**别会话**的 tauri-plugin-dialog＋宽权限半成品（与在案"桥 #151/dialog 插件⛔ 装"的收口冲突）——未碰、未提交，归他机他轮；claude 真机点验另册。
+
