@@ -28,6 +28,11 @@
   日常 `pnpm app:vscode`（`pnpm build` + 编扩展 + 基座官方 `code.bat --extensionDevelopmentPath`），
   或 `pnpm ext:package` 出 `.vsix` 装进任意一份 VS Code。
 
+**agent 进路两壳同闸同账**（R163 三刀＋R240／R242 时机收口）：VS Code 壳由宿主自 spawn 的 MCP 桥服务，桌面壳**自带**同一座桥
+（Windows 命名管道，工具注册表现报）——agent 打的每一枪过同一套四道闸（登记／端点／白名单／必填形状），要求人批准的写面在桌面
+弹**屏上审批卡**（人不在场超时＝拒，fail-closed），两边合写同一本 `.vv/audit/trace-*.jsonl`；工程自设的收窄档
+（`.vv/api.json`／`.vv/api.grants.json`）**两壳每一枪现读**——改完下一发就按新账判，⛔ 重启、⛔ "桌面先VS Code后"两副面孔。
+
 两壳吃**同一份线协议**（`vvh` 信封：RPC ⇄ res，加一条 `{vvh:'doc'}` 文档通道），
 Rust 端是 TS 端的手写镜像 ⇒ 由常驻漂移闸 [`tests/unit/tauriMirror.test.ts`](./tests/unit/tauriMirror.test.ts) 逐字对账（对多少门由那颗档自己数，⛔ 在门面抄一份颗数——R239 登记：这句原本写死一个数，早已过期）
 （名册等式／信封词表／文档通道／`newDoc` 种子／域界与字节帽…；只覆盖"画布与文档两颗入口"那一版已扩到**三颗入口**，见 §4#16）。
@@ -123,7 +128,9 @@ app:vscode   = pnpm build && pnpm -C extension build && <基座>\scripts\code.ba
   以及已剥到子对象里的相对名——取舍只住 `shared/hostConfig.ts` 那一份主人，两壳交**同一层**（⛔ 在调用方各写一套剥法）。
   首页会把出处说出来：`设置来自 .vscode/settings.json`／`工程里没有那份文件，这轮用的都是默认值`／
   `那份文件读不成（原因）`，并且**认不下的键逐颗点名**（类型不合／上下限外／名单外／拼错）。
-  ⚠ 桌面壳里"在界面上改设置"那颗面板还没做（登记＝任务 #120；今天改设置只有这一条文件路，所以那一句必须上屏）。
+  ✅ 桌面壳也有**设置面板**了（R216／#120 只读面结案＋R236／#155 就地改）：首页与画布的「⚙ 设置」开只读面板（逐颗键念现值＋出处），
+  界面语言一颗可直接在面板里改（走 `updateConfig` 第 22 颗 RPC 写回那颗文件，写档与当屏措辞同发换档——R245／#172）；
+  其余键改仍走文件，面板上那颗键点名"想改它去这份文件里改"（⛔ 面板装得出所有键都能改的假象）。
 
 **别的入口**
 
@@ -144,7 +151,7 @@ node tests/run-all.cjs   # 全量回归闸门（headless Edge，名册现读 78 
 | [📖 用户指南 User Guide](./docs/USER_GUIDE.md) | 两模式全部操作（双语 how-to） |
 | [🏗 架构 Architecture](./docs/ARCHITECTURE.md) | 模块图、数据流、关键决策（双语） |
 | [🧪 开发与测试 Development](./docs/DEVELOPMENT.md) | 环境、闸门体系、提交规范（双语） |
-| [📜 变更日志 CHANGELOG](./docs/CHANGELOG.md) | R37 → R139 里程碑（keep-a-changelog） |
+| [📜 变更日志 CHANGELOG](./docs/CHANGELOG.md) | R37 → R245 逐批台账（keep-a-changelog；每批＝结案账＋读数） |
 | [🔌 VS Code 套壳迁移台账](./docs/MIGRATION_VSCODE.md) | 宿主真值：已落地层、CSP 实测结论、步骤射程、**真机点验单** |
 | [⚖️ 第三方许可 Third-Party Notices](./docs/THIRD_PARTY_NOTICES.md) | MPL-2.0 / BSD-2 / EPL-2.0 等义务声明 |
 | [🔧 沙盒实现细节 SANDBOX_DEV](./docs/SANDBOX_DEV.md) | 活文档：沙盒管线与探针教训 |
