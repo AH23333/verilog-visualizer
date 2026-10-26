@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R247（#129 结案・真身版）：假宿主的形状补齐真宿主瘦档——成对尺首跑就抓到正本也缺键（2026-10-26）
+
+> 先更正上一轮：R246（§8CM）把 #129 判成"审计日档裁尾在场即结案"——现读 8AB 原句推翻：#129 真身＝**假宿主 `DEFAULT_CONFIG` 比真宿主折叠结果瘦**那笔形状债（滚动机制在场是另一格账、属实但非本座）。队列行短语⛔ 当正文，同名两事按登记原句判。
+
+- **补形**：`_dochost.cjs` 的 `DEFAULT_CONFIG` 加 `sourceKind:'defaults'`/`sourcePath:null`/`sourceError:null`/`ignored:[]`/`languageRaw:null`（未设＝null⛔ 编 'auto'，R245 同口径）；侦察先做完——吃它的只有 qc 两档（各 spread 覆 sandbox），r195 活闸自带厚夹具零波及。
+- **成对尺当场立功**：新 `tests/unit/defaultConfigShape.test.ts`（假档键⊆HostConfig／瘦档实证五键在场／null 不编 auto 三格）首跑①方向红——`languageRaw` 只在 dispatch 回包、`HostConfig` 接口没登记（R245 漏正本＝#124 族现行例）。**修正本⛔ 放宽尺**（host.ts 加可选字段行）。
+- 读数：全量 vitest **732/732（49 档）**・r195 **19/0**・qc-paused **10/0**・build/ext:check rc=0・cargo⛔ 动（纯 TS/JS 面）。§8CN 在案。
+- 队列现读：**#133（仪器账本体待从 R200 束册挖实，⛔ 再按队列短语猜）**／#92／#108。⛔ push。
+
+---
+
 ## [未发布 Unreleased] — R246（README 门面刀，零运行期码）：两处过期＋一处整族没提——结案的收益被过期门面挡住等于没结（2026-10-26）
 
 - 桌面宿主段"界面上改设置⛔ 面板、只有文件路"翻案：只读面板＋`updateConfig`（第 22 颗 RPC，⛔ 二手数——首稿写 21 被名册现读纠）＋语言就地改；文档地图 R139→R245；补 agent 进路**两壳同闸同账**整段（四道闸一份表/审批浮卡 fail-closed/`.vv/audit` 同本/收窄档逐枪现读）。
