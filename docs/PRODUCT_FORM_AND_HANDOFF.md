@@ -2320,3 +2320,12 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **读数**：本刀⛔ 动码——纯定性落账（提交＝落账束）；前序刀1/刀2/刀 3 三刀读数各在 §8CQ／本节。
 - **队列终态（本会话）**：#176 已落半（sys.exec 主体收、#176 剩半＝**T3 逐项开关**（allow.shell 配置键＋会话级授权＋快照/undo 回退网——§10.4 护栏的后半：逐步快照/git 检查点）——**登记为 #177**）；#153 结案；#129/#108 已收；#133 正文失踪照挂；真机欠项照归他。⛔ push。
 
+## 8CS. R252（#177 前半·逐项开关落地）：`verilogViz.agent.allowShell`——逃生舱从"每枪点头"升为"开关＋每枪点头"双保险（2026-10-26）
+
+- **兑现 §10.3**（"穿透开关即规则配置，用户承担的风险＝这些开关的显式开启"）：新配置键 `agent.allowShell`（boolean，默认 false）进**折叠名册**（两壳同一张表⇔shared/hostConfig.ts＋protocol.rs 镜像＋package.json contributes＋nls 双语）；sys.exec 的闸序升为**四道**：端点→白名单→**开关（关＝ALLOW_CLOSED，⛔ 弹审批票）**→形状→审批→实现体。开关语义的诚实边界写在两处拒单话里："开关归人：改 .vscode/settings.json，下一枪现读生效"（R242/#174 口径：每枪现读）。
+- **ALLOW_CLOSED 码进码表主人**：`shared/apiVerdicts.ts` 12 码＋Rust verdict_for/hint_for 镜像＋fixtures 成对案（verdict 折 `denied` 档——与"人摇了头"同人话类，**区分靠机读码**：账上 [API_ALLOW_CLOSED] ⇔ "闸锁着"，[API_NOT_APPROVED] ⇔ "有人没点"）。apiDocCodes①④与 API_REFERENCE 名单随 api:doc 再生同源。
+- **句家随迁（#167 尺的现行版）**：名册 15→16 颗牵动**六处源句＋claims 六条两头**（hostConfig 头/射程/写面名册句/域→叶折面句／protocol 五句／writeRoster 头部＋⑤检测串（「15 颗名册」→「16 颗名册」——那把尺禁的是**手打现值**，串必须跟着现值走否则新硬编码放行）／hostConfig.test 标题＋toBe）。首跑 writeRoster⑤ 兜底句锚不中当场停手（⛔ 半套落盘）；sub 加「已迁即跳」幂等重放。
+- **行为格**：臂零新格（关着⇒ALLOW_CLOSED 且 **warnMessages 流水零增长**＝"没开⛔ 弹票"有独立证人；再开开关下一枪走得到审批＝现读口径钉）；原三臂前置开关注入（三臂建在"闸开了、拦在审批层"上——两层各证各的）。（fixture 两册：hostConfigFixtures 全默认档、hostWriteFixtures roster 各补颗×4/+1。）
+- **⚠ 手术自撞记**：a) VVSpec 目标插错文件（gates.rs vs protocol.rs——backend 行住 protocol！靠 grep 真身纠回，gates 未受染）；b) 段② idempotence marker 「agent.allowShell」被 hint 句里的**同串**假命中⇒ ⑦漏插一次（marker 学到：幂等旗钉**结构形**正则，⛔ 裸子串）；c) audit::log 少两参当场 cargo 抓。三败皆在册。
+- **读数**：vitest **737/737（49 档，+1 格臂零）**・cargo **115/115**・build/ext:check rc=0・api:doc 随迁。**#177 剩半（另登 #178）**：§10.4 回退网（每步快照/git 检查点）＋桌面 sys.exec 审批/开关的 cargo 行为格＋README §agent 段开关说明。
+
