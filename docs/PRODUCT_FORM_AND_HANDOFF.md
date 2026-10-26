@@ -2329,3 +2329,14 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **⚠ 手术自撞记**：a) VVSpec 目标插错文件（gates.rs vs protocol.rs——backend 行住 protocol！靠 grep 真身纠回，gates 未受染）；b) 段② idempotence marker 「agent.allowShell」被 hint 句里的**同串**假命中⇒ ⑦漏插一次（marker 学到：幂等旗钉**结构形**正则，⛔ 裸子串）；c) audit::log 少两参当场 cargo 抓。三败皆在册。
 - **读数**：vitest **737/737（49 档，+1 格臂零）**・cargo **115/115**・build/ext:check rc=0・api:doc 随迁。**#177 剩半（另登 #178）**：§10.4 回退网（每步快照/git 检查点）＋桌面 sys.exec 审批/开关的 cargo 行为格＋README §agent 段开关说明。
 
+## 8CT. 会话快照（本会话第四任＝Loomy 交接口）：R249–R252 四刀收在 4d00b79，#178 开着、断点全在这段（2026-10-26）
+
+- **本会话干了什么（时间序，全入库未推——push ⛔ 等用户明令）**：R249（deveco 账找到：docs/mem.txt＋.workbuddy 日记＋AGENT_ARCH_DECISION 两册；其 HEAD `76a0dd6` 已不在现行线、清单余额归他册。用户再裁决"agent 可执行其他命令"＝§10 T3 旧文对上号→锁案 #176）。R250（**sys.exec 两壳同枪**：toolsShell.ts handler＋mcpserver.rs run_shell；审批恒真、超时帽 120s、cwd 工程根、输出头尾 4096、windowsHide/CREATE_NO_WINDOW、念头 160 字；`shell` 新域被八域词表拦→落既有 sys）。R251（#153 余量**现读 40 颗**三桶定性结案）。R252（**#177 前半＝`verilogViz.agent.allowShell` 正主开关**：默认关、闸序四道、ALLOW_CLOSED 码进 12 码表、臂零格证"没开⛔ 弹票"、六处句家随迁+#167 claims 两头）。
+- **终态读数**：HEAD `4d00b79`＝`docs(R252·落账束)`；代码束 `d6d25c9`；前序 R250/R251/R249 四束齐。**vitest 737/737（49 档）・cargo 115/115・build/ext:check rc=0・api:doc 零漂移**。工作树目标面干净（未跟踪的 `.workbuddy/`、`docs/mem.txt`、`test_files/新文件夹/` 照纪律⛔ 并束）。
+- **接棒点（现读队列，按序做）**：
+  1. **#178＝#177 后半（开工状态＝未动一行码）**：三件——①§10.4 回退网（T2 写前快照＝模型即 JSON 极廉价；**本刀只做 T3 侧：sys.exec 落账前 git HEAD 摘一行记进审计 note（现成 `rev-parse HEAD` via 只读侧⛔ 走 sys.exec 自己）**＋"无回退网⛔ 放开开关"那句进 README/开关描述——快照栈全量归 §10 另役）；②桌面 ALLOW_CLOSED 的 cargo 行为格（FakeHost 现形：种 settings.json 开关开/关两臂——R252 只有 TS 臂零格，桌面链⛔ 独立证人）；③README §agent 段补开关句（R246 门面那族——门面跟着结案走⛔ 再过期）。
+  2. **#133**：四账扫登记正文查无（R249 已记）——⛔ 凭队列短语猜正文开工（#129 判错的教训在 8CM 更正段）。等 owner 给原始任务册出处再开；接手人若又见旧队列行"三处裁尾帽"字样，那＝短语非正文。
+  3. **真机/活批（归他与用户拍板）**：§6 点验单新格 sys.exec 浮卡上屏一枪（R250 登）；r60"放置部件"续迁（活 chrome 批，R251 登）；Playwright 78 格批与台架照停跑裁决；发版 bundle 腿照登 UNVERIFIED；claude 真机⛔ 本机（未装）。
+- **本会话教训（交接纪律，给下一任）**：①**账面数字⛔ 当现状**——本轮三次自打（36 句实为 40、#129 判错正文、README R139 过期），同名两事按登记原句判，队列短语⛔ 当正文；②**幂等 marker 必须钉结构形**——裸子串会被 hint 句/注释同串假命中（8CS 自撞记 b）；③**绕开的句形＝把尺做哑**——"绕针"触发 hits 防聋档，对法＝跟着现读走（M114/M115 口径，8CQ 自撞记）；④编辑面嵌套引号/反引号套娃＝落盘脚本连炸——一次失败即弃脚本改 read+edit 直修本体；⑤新工具全链词表：**defaults 契约→apiRequired→approvalFacts(+夹具+两壳镜像)→两壳注册→两壳闸→i18n 两本→nls→api:doc→claims/句家→行为格**——少一环必被成对尺抓（R250/R252 全程即证）；⑥PowerShell 一律禁内嵌 node -e 带引号内容、`.cjs` 落盘跑、提交消息 node writeFileSync 写（无 BOM）。
+- **关键位置图（免下任翻档）**：契约颗＝`shared/apiRequired.json` (mcp 11 颗)＋`extension/api/vv-api.defaults.json`（60 颗）；配置键主人＝`shared/hostConfig.ts`（16+1）⇄`src-tauri/src/protocol.rs` VVSpec；闸序＝`extension/src/toolRegistry.ts` executeTool ⇄ `src-tauri/src/mcpserver.rs` handle_line；码表＝`shared/apiVerdicts.ts`（12 码）⇄`gates.rs::verdict_for/hint_for`；逃生舱实体＝`extension/src/toolsShell.ts` ⇄ `mcpserver.rs::run_shell`；审批事实＝`shared/approvalFacts.ts`（4 工具）⇄`approval.rs::facts_for`。
+
