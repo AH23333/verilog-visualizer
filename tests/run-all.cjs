@@ -12,7 +12,7 @@ const { spawnSync, execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const UI = require('./_ui.cjs');
-const { classifyRun, judgeCellDelta } = require('./_gateVerdict.cjs');   // R216／#108：判定那一份主人（单测直接钉它，⛔ 开真浏览器）
+const { classifyRun, judgeCellDelta, rosterVerdict } = require('./_gateVerdict.cjs');   // R216／#108：判定那一份主人（单测直接钉它，⛔ 开真浏览器）
 const ROOT = path.resolve(__dirname, '..');
 // R223／#108 后半：「应跑几格」⛔ 由源码推（现读＝78 颗有读数的闸里只有 **18** 颗"源码格号集合 == 真跑格数"，
 // 静态推法必然造假红）。改成**由真跑产生**的基线：首跑默默记下，往后少跑＝`SUSPECT`。
@@ -21,6 +21,13 @@ const BASEFILE = path.join(ROOT, 'tests', '_cellsBaseline.json');
 const base = (() => { try { return JSON.parse(fs.readFileSync(BASEFILE, 'utf8')); } catch { return {}; } })();
 const nextBase = { ...base };
 const LOGDIR = path.join(ROOT, '.tmpbuild', 'gates');
+const ROSTER_FILE = path.join(ROOT, '.tmpbuild', 'gates', 'roster.json');   // R248／#108：名册哨兵（每格落定就更新计数）。
+// 跑批被 SIGKILL/OOM 中途带走时 finally 也来不及跑——这份文件停在"ran=上次心跳"的状态，
+// 下一个人只需看 `done` 旗是不是 false 就知道上一跑欠了几格（汇总行没打出来＝显然断了，是另一种响）。
+function writeRoster(patch) {
+  const cur = (() => { try { return JSON.parse(fs.readFileSync(ROSTER_FILE, 'utf8')); } catch { return { scheduled: 0, ran: 0, done: false }; } })();
+  fs.writeFileSync(ROSTER_FILE, JSON.stringify({ ...cur, ...patch }, null, 1) + String.fromCharCode(10), 'utf8');
+}
 const ENV_RE = /ERR_INSUFFICIENT_RESOURCES|browser has been closed|browserType\.launch|服务没起来|服务未起来|OutOfMemoryException|ECONNREFUSED|ERR_CONNECTION_REFUSED|3221226505|0xC0000409|page\.goto: Timeout/i;
 
 /** 每颗闸门自己 spawn 的 vite 是 `npx` 的孙进程，gate 里 server.kill() 只杀了 shell 包装 ⇒ 服务器会漏。
@@ -49,6 +56,8 @@ const only = process.argv.slice(2);
 const list = only.length ? only : GATES;
 fs.mkdirSync(LOGDIR, { recursive: true });
 const results = [];
+writeRoster({ scheduled: list.length, ran: 0, done: false, startedAt: new Date().toISOString(), gates: list });
+try {
 for (const g of list) {
   const file = path.join(ROOT, 'tests', g + '.cjs');
   if (!fs.existsSync(file)) {
@@ -80,8 +89,10 @@ for (const g of list) {
   const status = (v.status === 'GREEN' && v.suspect.length > 0) ? 'SUSPECT' : v.status;
   results.push([g, status, `pass=${v.pass} fail=${assertionFails.length} fatal=${fatals.length} unver=${v.unver} 格=${cells}${typeof base[g] === 'number' ? '/' + base[g] : '/新记'} exit=${code}${v.suspect.length ? ' 可疑=' + v.suspect.join(' / ') : ''} 收掉遗留服务=${reaped}`]);
   console.log(`## ${g}: ${status} pass=${v.pass} fail=${assertionFails.length} unver=${v.unver} 格=${cells} exit=${code}`);
+  writeRoster({ ran: results.length });                                        // R248／#108：心跳——下一格崩了，这份文件停在"ran=已落定格数"
   for (const l of [...assertionFails, ...fatals].slice(0, 6)) console.log('    ' + l.trim().slice(0, 220));
 }
+} finally {
 // R223／#108 后半：格数基线只新增/上调（⛔ 自动下调），并把"这一跑动了哪几颗"说出口——静默改文件＝没人知道为什么变了
 const raised = Object.keys(nextBase).filter((k) => nextBase[k] !== base[k]);
 if (raised.length > 0) {
@@ -99,3 +110,11 @@ console.log('⚠ ENVRED ＝ 机器撑不住导致这格今天没判成：不是�
 console.log('⚠ SUSPECT ＝ 同一跑里两份读数打架（闸门自己打的 banner 颗数 ↔ 逐行数到的颗数不相等），或有 UNVERIFIED 的格：');
 console.log('            跳过⛔ 是通过（R216／#108），这一档⛔ 算绿，要么补判定、要么把那颗格三选一（改名册 #74 那笔账）。');
 console.log(`原始输出在 ${LOGDIR}`);
+// R248／#108：名册级判据——旧汇总行只数完成格，这里补排入名册的对账；欠跑＝这颗红。
+{
+  const rv = rosterVerdict({ scheduled: list.length, ran: results.length });
+  writeRoster({ done: rv.ok, finishedAt: new Date().toISOString() });   // done 旗＝真跑齐才算完（崩进 finally 也没把欠账盖成 true）
+  console.log(rv.line);
+  if (!rv.ok) process.exitCode = 1;
+}
+}

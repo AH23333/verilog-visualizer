@@ -74,3 +74,24 @@ describe('R216／#108：跑批判定那份主人（SUSPECT＝两份读数打架�
     expect(judgeCellDelta({ count: 0, baseline: 6 }).verdict).toBe('DROP');
   });
 });
+
+// R248／#108：名册判据三格（排入 N 格、跑到 M 格；M<N 必红，且红话点名"没判成≠通过"）。
+const { rosterVerdict } = require('../../tests/_gateVerdict.cjs');   // createRequire 先例＝同文件头部
+describe('rosterVerdict（R248／#108）', () => {
+  it('跑齐＝ok，话里带分数', () => {
+    const rv = rosterVerdict({ scheduled: 77, ran: 77 });
+    expect(rv.ok).toBe(true);
+    expect(rv.line).toContain('77/77');
+  });
+  it('少一格也欠跑（崩溃路径不许静默放行——⑤-补30 口径②）', () => {
+    const rv = rosterVerdict({ scheduled: 77, ran: 76 });
+    expect(rv.ok).toBe(false);
+    expect(rv.missing).toBe(1);
+    expect(rv.line).toContain('欠跑 1/77');
+  });
+  it('ran>scheduled 的怪账不报负数（钳 0，话仍判过）', () => {
+    const rv = rosterVerdict({ scheduled: 3, ran: 5 });
+    expect(rv.missing).toBe(0);
+    expect(rv.ok).toBe(true);
+  });
+});

@@ -69,4 +69,20 @@ function judgeCellDelta({ count, baseline }) {
   return { verdict: 'OK', delta: 0 };
 }
 
-module.exports = { classifyRun, countLines, lastBanner, judgeCellDelta, BANNER_RE };
+
+/** R248／#108 收口：跑批"应有几格"的名册判据。
+ *  scheduled＝这一跑排入名册的格数；ran＝跑到出结论的格数。ran<scheduled ⇒ 欠跑——旧病是汇总只数
+ *  完成的格（"共 N 格"把没跑的格静默吞了），崩溃路径让未跑的格数**无声通过**（⑤-补30 口径②点名的形状）。
+ *  判据只搬进这份主人（⛔ 在 run-all 里再手写一套＝R216 同款分家病）。 */
+function rosterVerdict({ scheduled, ran }) {
+  const missing = Math.max(0, scheduled - ran);
+  return {
+    ok: missing === 0,
+    missing,
+    line: missing > 0
+      ? '⛔ 名册欠跑 ' + missing + '/' + scheduled + ' 格（有格今天没判成＝不是通过，见 roster.json 的 done 旗）'
+      : '名册 ' + ran + '/' + scheduled + ' 格全部判过',
+  };
+}
+
+module.exports = { classifyRun, countLines, lastBanner, judgeCellDelta, rosterVerdict, BANNER_RE };
