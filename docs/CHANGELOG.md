@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R279（接盘巡＋#179 扩展壳半颗刀书）：qoder 滞留 24 捆实测入库（836/836・135/135），planned 16 颗现读全在扩展壳（2026-10-26）
+
+- 合束 `1b6b56d` 收账在册；本巡＝接盘纪律的现读产物：16 颗分布三桶（用户文档 12/工程元数据 3/写盘适配器 1）、桌面 `write_with_snapshot` 四步＋index 键序＋"只出声"分工的**抄点清单**、扩展壳三实读（workspace.fs 族/桩 API 全册在册＝假盘可测/index append 缺位的读拼落法）。
+- 帽数 `KEEP_SNAPSHOTS` 主人收 `shared/rollbackFacts.ts`＋tauriMirror 同值钉（两实现⛔ 两张脸）；⑧ 那把尺到扩展壳罩齐日扩两壳（名册与尺同批）。
+- 分批：首束三颗（toolsFs n1 镜像颗＋customEditors 画布两颗流量最大）；回包 contract 键照 8DV 等两壳齐后同批。零运行期码；⛔ push。见 §8E0。
+
+---
+
 ## [未发布 Unreleased] — R278（#179 桌面半颗）：宿主自己的写面从此有上一版可退——`.vv/snapshots/` 那张网落地（2026-10-26）
 
 > 现读起因：`fs.writeTextFile` 的回包写着 `replacedBytes: N`＝它知道自己盖掉了 N 字节，然后把那 N 字节丢掉；画布保存（`doc:edit`）同理。R256 只落了"记账半颗"（`sys.exec` 之前先记 git HEAD＋脏位），产品自己的写面至今退不回。

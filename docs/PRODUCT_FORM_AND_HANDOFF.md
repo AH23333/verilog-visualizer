@@ -2591,6 +2591,12 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **读数**：见 CHANGELOG R278 末段。
 - **队列现读（下一刀）**：#179（回退网剩下两格＝扩展壳那一侧罩上＋回包/账说出快照落点〔动契约同批改〕）→ 仪器道 #161（余"句子讲的那件事本身⛔ 真"那一维）／#181（名册那颗"全集"⛔ 有主人）→ #158（只剩真机那一跑）；真机格归他＝#141／#142／#157／#173＋桌面 `sys.exec` 打一枪＋`pnpm app:vscode` 两格＋`pnpm app:build` 整条＋扩展壳点开「设置与姿态」看那颗拼错的键。⚠ 名册＝`tests/_openItems.json`，本行由 `tests/unit/openItems.test.ts` 逐颗对账（两处只改一处必红・已结的号排进来也必红）；两会话同轴：动刀前 `git log`＋`git grep` 自己的号。⛔ 提交（R255…R278 全在工作树）・⛔ push。
 
+## 8E0. R279（接盘巡＋#179 扩展壳半颗·刀书）：合束健康入库后盘面现读——16 颗全在扩展壳、桌面主人形状抄点、桩全 API 在册＝蓝图成立（2026-10-26）
 
-
+- **接盘巡**：qoder 的 R255–R278 已实测合束入库 `1b6b56d`（vitest 836/836・cargo 135/135・build/ext 0）。本巡盘面：开放名册 `tests/_openItems.json` 在册 8 颗照旧；`shared/writeSites.json` 42 颗＝done 13・skip/豁免 13・**planned 16 颗全数在扩展壳**（toolsFs 1・customEditors 2・dispatch 6・examples 3・extension 1・projectStore 1・sandboxFiles 1・vvProject 1——用户文档 12＋工程元数据 3＋写盘适配器 1）。
+- **桌面主人形状（`snapshots.rs` 抄点清单，扩展壳 `writeWithSnapshot` 逐条对齐，⛔ 两张脸）**：四步＝根外直写（那条⛔ 是别颗工程的账）→新建档⛔ 留（没有上一版可退）→**快照写不成＝整颗拒写**（写了退不回比不写更坏）→已成；index 行键序 `seq/at/rel/oldBytes/newBytes`（rel 正斜杠形）；`next_seq`＝现有数字目录 max+1；index/prune 失败**只出声**（⛔ 事后把成功说成失败——R272 反面对齐）。
+- **扩展壳落法（三处实读背书）**：① 落盘点全走 `vscode.workspace.fs`（toolsFs/customEditors 现场现读）⇒ 快照模块同族 API：`read` 探旧版（缺档抛＝新建档分支）、`createDirectory` 造槽、`write` 先槽后正文；桩（`tests/unit/vscodeApiStub.ts`）API 覆盖现读**全册在场**（readDirectory/createDirectory/delete/stat/rename/copy）＝行为格跑假盘可测、⛔ 真机依赖。② `workspace.fs`⛔ 有 append⇒index 行 read+concat write 落（量帽：index.jsonl 只增⛔ 封顶？桌面同形未封顶——同款欠项如实照登、⛔ 本刀自裁新问题）。③ `KEEP_SNAPSHOTS` 那颗帽数两实现会成两份——主人收进 `shared/rollbackFacts.ts` export（桌面 const 字面由 tauriMirror 新加一颗同值钉；Rust⛔ import TS＝同值尺是既有口径）。
+- **尺的镜子**：writeSites.test ⑧ 现读只问**桌面**（"每颗该罩必在网里"）——扩展壳罩起来那天⑧ 要扩成两壳逐颗（或 ⑧′ 镜像颗），名册 `net` 翻 done 与尺同批（⑤-补30 的"改闸⛔ 忘针"在案口径）。
+- **分批法（颗小先行）**：第一束三颗＝`toolsFs` n1（与桌面已 done 那颗同名位镜像）＋`customEditors` n1/n2（画布 Cmd-S/另存＝流量最大）；剩 13 颗逐颗照表翻。#179 另一格（回包/账说出 `snapshot` 键＝动契约）照 8DV 在册⛔ 单侧先行——等扩展壳罩齐后两壳同批改 `returns`＋`contractSchemas`⑥＋`api:doc`。
+- **读数**：本巡零运行期码（合束入库在案＋本刀书一笔）。HEAD 起于 `1b6b56d`；⛔ push。
 
