@@ -186,6 +186,21 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     expect(tested.length).toBeGreaterThanOrEqual(20);           // 颗数读数：⛔ 让 CALLS 被删空还全绿
   });
 
+  // R306／#193 余四格收一格：桌面那侧的成对名册（shared/desktopReplyFaces.json）摆不出翼的颗
+  // 与本档这份 EXCLUDED 互为证人——两份名单各说各话＝一侧改口径（摘颗／改名／改排除理由）另一侧不知情。
+  // 单向钉（桌面摆不出 ⇒ 本档 EXCLUDED 同认在册）：本档 EXCLUDED 的语义比桌面那侧宽
+  // （含"能打但归别档真打"的分工格，如 fs.writeTextFile），所以反向那一向⛔ 成立、⛔ 在这里问。
+  it('桌面名册摆不出翼的颗＝本档 EXCLUDED 同认在册（两壳两份排除名单互为证人，一侧改口径另一侧先红）', () => {
+    const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/desktopReplyFaces.json'), 'utf8')) as
+      { tools: Array<{ id: string; extPair?: boolean }> };
+    const unpaired = roster.tools.filter((t) => t.extPair !== true);
+    // 五颗＝copyToSandbox／importLegacyData／setDocBindings／saveExportFile／sys.exec；成对射程涨了这颗下界同步改
+    expect(unpaired.length, '桌面名册的成对射程变了（现读摆不出翼的恰五颗）＝这颗下界要同批对表').toBeGreaterThanOrEqual(5);
+    const missing = unpaired.filter((t) => !EXCLUDED[t.id])
+      .map((t) => `${t.id}：桌面名册说这颗两壳摆不出翼，本档 EXCLUDED 却查无此颗＝两份名单分家，一侧改口径另一侧不知`);
+    expect(missing, missing.join(' | ')).toEqual([]);
+  });
+
   /** ⚠ 每一颗按**它自己开着的端点**打（R171 那颗教训第二次踩：`host.*` 只在 rpc 面，我拿 CALLER_UI 打＝
    *  五颗被 SURFACE_DENIED，红的⛔ 是产品而是我的 caller）。subject 一律 'ui'＝档案闸不在这一跑的射程（grants 缺席＝放行）。 */
   const callerFor = (id: string) => {

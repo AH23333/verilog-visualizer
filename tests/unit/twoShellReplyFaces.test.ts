@@ -30,8 +30,9 @@ beforeEach(async () => {
   vscode.resetMachine();
 });
 
+type RosterVariant = { tag: string; args: Record<string, unknown>; mcpKeys?: string[]; mcpEnvelope?: string[] };
 type RosterEntry = { id: string; how: string; args?: Record<string, unknown>; extPair?: boolean;
-  pairWhy?: string; mcpKeys?: string[]; mcpEnvelope?: string[] };
+  pairWhy?: string; mcpKeys?: string[]; mcpEnvelope?: string[]; variants?: RosterVariant[] };
 const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/desktopReplyFaces.json'), 'utf8')) as
   { tools: RosterEntry[]; extras: Array<{ id: string; keys: string[] }>; diverge: Array<{ id: string; keys: string[]; why: string }> };
 const contract = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/api/vv-api.defaults.json'), 'utf8')) as
@@ -46,15 +47,27 @@ const sorted = (a: string[]) => [...a].sort();
 describe('① 成对射程自证：每颗要么两翼都摆得出，要么写清为什么摆不出', () => {
   it('颗数下界＋名单形状齐（尺聋了先红＝名册 485 那一族）', () => {
     expect(roster.tools.length, '名册读空＝这把尺⛔ 开火').toBeGreaterThanOrEqual(8);
-    expect(paired.length, '成对射程掉到 {} 颗＝两壳键集这维又没人问了'.replace('{}', String(paired.length))).toBeGreaterThanOrEqual(4);
+    // R306／#193：成对射程从四颗涨到六颗（五读面＋一写面）——掉回 4＝写面那颗又掉了出成对，这颗先红
+    expect(paired.length, '成对射程掉到 {} 颗＝两壳键集这维又没人问了'.replace('{}', String(paired.length))).toBeGreaterThanOrEqual(6);
     for (const t of paired) {
       expect(t.how, `${t.id}：extPair＝true 而 how＝${t.how}＝成对只摆 mcp 面的读面（写面那格另论）`).toBe('bridge');
       expect((t.mcpKeys ?? []).length, `${t.id}：成对却缺桌面翼的 mcpKeys`).toBeGreaterThan(0);
       expect((t.mcpEnvelope ?? []).length, `${t.id}：成对却缺桌面翼的 mcpEnvelope`).toBeGreaterThan(0);
       expect(contract.tools[t.id], `${t.id}：名册要点名成对而契约查无此颗（＝扩展壳那翼打不出来）`).toBeDefined();
+      // R306／#193：变体＝同一颗工具的其它请求形，每一发都自带全套对照件（缺一件＝那一格的成对无声掉出射程）
+      const tags: string[] = [];
+      for (const v of t.variants ?? []) {
+        expect((v.tag ?? '').trim(), `${t.id}：variant 没带 tag＝报红时说不出是哪一发`).not.toBe('');
+        expect(tags.includes(v.tag), `${t.id}：variant tag 重复（${v.tag}）＝两格证据混成一格`).toBe(false);
+        tags.push(v.tag);
+        expect(v.args && typeof v.args === 'object', `${t.id}@${v.tag}：variant 缺 args`).toBeTruthy();
+        expect((v.mcpKeys ?? []).length, `${t.id}@${v.tag}：variant 缺桌面翼的 mcpKeys`).toBeGreaterThan(0);
+        expect((v.mcpEnvelope ?? []).length, `${t.id}@${v.tag}：variant 缺桌面翼的 mcpEnvelope`).toBeGreaterThan(0);
+      }
     }
     for (const t of unpaired) {
       expect((t.pairWhy ?? '').trim(), `${t.id}：⛔ 成对却没说为什么两翼摆不到一起（⛔ 静默掉出射程）`).not.toBe('');
+      expect(t.variants ?? [], `${t.id}：摆不出翼的颗却带 variants＝既说打不了又摆出第二种请求形，两句话打架`).toEqual([]);
     }
   });
 
@@ -84,7 +97,7 @@ describe('② 两翼真打：同一行 wire，信封与 result 顶层键集成�
     extensionMode: 1,
   });
 
-  it('每颗成对的工具：扩展壳真打的键集 ⇔ 名册记的桌面键集（差集要有点名）', async () => {
+  it('每颗成对的工具（含 variants 每一发）：扩展壳真打的键集 ⇔ 名册记的桌面键集（差集要有点名）', async () => {
     process.env.VV_MCP = 'off';
     vscode.resetMachine({
       appRoot: 'D:/vv-studio/vscode',
@@ -93,6 +106,9 @@ describe('② 两翼真打：同一行 wire，信封与 result 顶层键集成�
     vscode.seedText('D:/p/top.v', 'module top; adder a1(); endmodule\n');
     vscode.seedText('D:/p/adder.v', 'module adder; endmodule\n');
     vscode.seedText('D:/p/.verilogviz.json', JSON.stringify({ circuits: [], bindings: { 'top.v::a1': 'adder.v' } }));
+    // R306／#193：写面那颗（fs.writeTextFile）过闸④要人点头——桩的模态答案预置「允许」；
+    // 读面那几颗根本不会被问，预置只是让写面那一发走得进实体（⛔ 走到实体＝那格根本没测到）。
+    vscode.state.modalChoice = '允许';
     const ext = await import('../../extension/src/extension');
     ext.activate(ctx() as never);
     await new Promise((r) => setTimeout(r, 0));
@@ -100,41 +116,51 @@ describe('② 两翼真打：同一行 wire，信封与 result 顶层键集成�
 
     const fails: string[] = [];
     const done: string[] = [];
+    // R306／#193：一颗成对的工具＝基础一发＋variants 里每一发（现读＝sys.selfCheck 请求了预演那一拍），
+    // 每一发都吃**同一行 wire 协议**、各自对照各自的 mcpKeys／mcpEnvelope——条件支在场/缺席是两格不同的证据。
+    type Round = { label: string; args: Record<string, unknown>; mcpKeys: string[]; mcpEnvelope: string[] };
     for (const t of paired) {
-      const line = JSON.stringify({ id: 7, tool: t.id, args: t.args ?? {} });
-      let out: any;
-      try {
-        out = JSON.parse(await handleMcpLine(ctx() as never, line));
-      } catch (e) {
-        fails.push(`${t.id}：这一行没打成（${(e as Error).message.slice(0, 120)}）＝扩展壳那翼⛔ 在场，成对无从问起`);
-        continue;
-      }
-      if (out.ok !== true) {
-        fails.push(`${t.id}：扩展壳回 ok:false（${out.code} ${String(out.message).slice(0, 90)}）＝⛔ 是形状分岔而是这一枪没走到实体`);
-        continue;
-      }
-      const envKeys = Object.keys(out);
-      const resKeys = out.result && typeof out.result === 'object' && !Array.isArray(out.result) ? Object.keys(out.result) : [];
-      expect(resKeys.length, `${t.id}：扩展壳回包的 result ⛔ 是对象＝这一格量不到键集`).toBeGreaterThan(0);
+      const rounds: Round[] = [
+        { label: t.id, args: t.args ?? {}, mcpKeys: t.mcpKeys ?? [], mcpEnvelope: t.mcpEnvelope ?? [] },
+        ...(t.variants ?? []).map((v) => ({ label: `${t.id}@${v.tag}`, args: v.args, mcpKeys: v.mcpKeys ?? [], mcpEnvelope: v.mcpEnvelope ?? [] })),
+      ];
+      for (const r of rounds) {
+        const line = JSON.stringify({ id: 7, tool: t.id, args: r.args });
+        let out: any;
+        try {
+          out = JSON.parse(await handleMcpLine(ctx() as never, line));
+        } catch (e) {
+          fails.push(`${r.label}：这一行没打成（${(e as Error).message.slice(0, 120)}）＝扩展壳那翼⛔ 在场，成对无从问起`);
+          continue;
+        }
+        if (out.ok !== true) {
+          fails.push(`${r.label}：扩展壳回 ok:false（${out.code} ${String(out.message).slice(0, 90)}）＝⛔ 是形状分岔而是这一枪没走到实体`);
+          continue;
+        }
+        const envKeys = Object.keys(out);
+        const resKeys = out.result && typeof out.result === 'object' && !Array.isArray(out.result) ? Object.keys(out.result) : [];
+        expect(resKeys.length, `${r.label}：扩展壳回包的 result ⛔ 是对象＝这一格量不到键集`).toBeGreaterThan(0);
 
-      const envOnlyExt = sorted(envKeys.filter((k) => !(t.mcpEnvelope ?? []).includes(k)));
-      const envOnlyDesk = sorted((t.mcpEnvelope ?? []).filter((k) => !envKeys.includes(k)));
-      if (envOnlyExt.length || envOnlyDesk.length) {
-        fails.push(`${t.id}｜信封分岔：只在扩展壳 ${envOnlyExt}／只在桌面 ${envOnlyDesk}（扩展壳实交 ${sorted(envKeys)} ↔ 名册 ${sorted(t.mcpEnvelope ?? [])}）`);
-      }
+        const envOnlyExt = sorted(envKeys.filter((k) => !r.mcpEnvelope.includes(k)));
+        const envOnlyDesk = sorted(r.mcpEnvelope.filter((k) => !envKeys.includes(k)));
+        if (envOnlyExt.length || envOnlyDesk.length) {
+          fails.push(`${r.label}｜信封分岔：只在扩展壳 ${envOnlyExt}／只在桌面 ${envOnlyDesk}（扩展壳实交 ${sorted(envKeys)} ↔ 名册 ${sorted(r.mcpEnvelope)}）`);
+        }
 
-      const deskKeys = t.mcpKeys ?? [];
-      const onlyDesk = sorted(resKeys.length ? deskKeys.filter((k) => !resKeys.includes(k) && !extrasOf(t.id).includes(k)) : []);
-      const onlyExt = sorted(resKeys.filter((k) => !deskKeys.includes(k) && !divOf(t.id).includes(k)));
-      if (onlyDesk.length) {
-        fails.push(`${t.id}｜键集分岔：只在桌面 ${onlyDesk}（名册桌面翼 ${sorted(deskKeys)} ↔ 扩展壳实交 ${sorted(resKeys)}）——要么两边同形，要么进 extras 并说理由`);
+        const deskKeys = r.mcpKeys;
+        const onlyDesk = sorted(resKeys.length ? deskKeys.filter((k) => !resKeys.includes(k) && !extrasOf(t.id).includes(k)) : []);
+        const onlyExt = sorted(resKeys.filter((k) => !deskKeys.includes(k) && !divOf(t.id).includes(k)));
+        if (onlyDesk.length) {
+          fails.push(`${r.label}｜键集分岔：只在桌面 ${onlyDesk}（名册桌面翼 ${sorted(deskKeys)} ↔ 扩展壳实交 ${sorted(resKeys)}）——要么两边同形，要么进 extras 并说理由`);
+        }
+        if (onlyExt.length) {
+          fails.push(`${r.label}｜键集分岔：只在扩展壳 ${onlyExt}（扩展壳实交 ${sorted(resKeys)} ↔ 名册 ${sorted(deskKeys)}）——要么两边同形，要么进 diverge 并说理由`);
+        }
+        if (!onlyDesk.length && !onlyExt.length && !envOnlyExt.length && !envOnlyDesk.length) done.push(r.label);
       }
-      if (onlyExt.length) {
-        fails.push(`${t.id}｜键集分岔：只在扩展壳 ${onlyExt}（扩展壳实交 ${sorted(resKeys)} ↔ 名册 ${sorted(deskKeys)}）——要么两边同形，要么进 diverge 并说理由`);
-      }
-      if (!onlyDesk.length && !onlyExt.length && !envOnlyExt.length && !envOnlyDesk.length) done.push(t.id);
     }
     expect(fails, fails.join('\n')).toEqual([]);
-    expect(done.length, '真打并配上对的颗数掉到 {}＝这把尺八成聋了'.replace('{}', String(done.length))).toBe(paired.length);
+    const totalRounds = paired.length + paired.reduce((n, t) => n + (t.variants?.length ?? 0), 0);
+    expect(done.length, '真打并配上对的格数掉到 {}＝这把尺八成聋了'.replace('{}', String(done.length))).toBe(totalRounds);
   });
 });

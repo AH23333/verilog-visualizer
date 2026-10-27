@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R306（#193 余四格收三格）：两壳成对尺罩进写面与预演那一拍——fs.writeTextFile 升桥两翼同层・sys.selfCheck 的 probe 以 variants 成对・excluded 五颗两壳名单交叉钉（2026-10-27）
+
+> 现读起因：R303 立起两壳成对尺时把余下四格逐颗点名在 #193（⛔ 静默）：写面 `fs.writeTextFile` 两翼来源不同层（桌面走 direct＝拿不到 wire 信封）、excluded 五颗两壳都摆不出翼、rpc 面的成对、请求预演那一拍的 probe 面。这一批收三格（零生产码——三格全是名册/尺/harness 侧的欠账），rpc 面那一格体量独立成刀、#193 留开着。
+
+- **① 写面成对（fs.writeTextFile 从 direct 升 bridge）**：名册 `shared/desktopReplyFaces.json` 那颗的 args 改成 wire 形（`uri`＋content，`rel` 是给旧 direct 臂的私形）、`extPair` 翻 true；cargo 那把尺（`desktop_replies_carry_the_keys_their_cards_declare`）的桥臂统一走 **FacesHost**（审批预置点头・`write_tool` 接生产 `write_text_tool` 真写临时根）＝闸与信封那一跳都进射程，旧 `direct` 臂删（两翼不同层的账已清，留在尺里就是没人走的死路）；R301 那颗 uri 口径钉（绝对落点斜杠形・rpc 面的 `path` ⛔ 留在 mcp 面）迁进桥臂跟着写面那一发走。扩展翼 `twoShellReplyFaces` ② 真打**同一行 wire**（`modalChoice` 预置「允许」过闸④）＝键集五颗（uri/bytes/created/replacedBytes/snapshot）两翼配上对，成对射程五颗读面→**六颗**（＋一写面）。
+- **② probe 那一拍以 variants 成对**：名册新字段 `variants`——同一颗工具的**其它请求形**，每发自带 `tag`／`args`／`mcpKeys`／`mcpEnvelope`，单独一发真打＋两向对账（⛔ 混进基础那发的读数＝条件支在场/缺席是两格不同的回包）。现读唯一一变体＝`sys.selfCheck` 请求预演那一发（probe `bindings.get`）＝契约里 `+probe:{…}` 那颗条件支**在场**时的形状第一次有活靶。同批把 cargo 尺的 `bad_extras` 豁免从必带列改**全声明列**（必带＋条件支）：在场即声明过——旧形只按必带列豁免，会把合规的 probe 报成「登记外的键」，probe 那一发永远打不了绿的。
+- **③ excluded 五颗两壳名单交叉钉**：`contractReturns` ③ 新格（**单向**）＝桌面名册 `extPair`≠true 的每颗（copyToSandbox／importLegacyData／setDocBindings／saveExportFile／sys.exec 恰五颗）必在扩展壳那份 EXCLUDED 在册——两份排除名单互为证人，一侧改口径（摘颗／改名）另一侧先红。反向⛔ 成立、照实登：本档 EXCLUDED 的语义比桌面那侧宽（含「能打但归别档真打」的分工格，如 `fs.writeTextFile`）。
+- **读数**：vitest **899/899**（64 档，＋1＝交叉钉新格）・cargo **147/147**・`pnpm build`＋`pnpm ext:check` rc=0・api:doc 零漂移。变异自证：名册摘 `extPair`→①红；摘 variants 那发→cargo 与 vitest 同批红；cargo 改回旧豁免列→probe 那发红「登记外」。
+
+---
+
 ## [未发布 Unreleased] — R305（#197 结案）：失败面成对尺罩齐十三案——整行读不懂进案・五码补样本行・扩展壳 hint 恒带（兜底句一份主人两壳读）（2026-10-27）
 
 > 现读起因：R304 立尺时把余下三族逐颗点名在 #197（⛔ 静默）：③ 整行读不懂（非 JSON）那一支没进案；④ 其余五码（NOT_FOUND／TOO_LARGE／SURFACE_DENIED／NOT_APPROVED／NOT_GRANTED）各档欠样本行；⑤ 扩展壳 `ToolError` 那支仍写「有 hint 才带 hint」。这一批三族一起收口，名册七案 → **十三案**，#197 结账。

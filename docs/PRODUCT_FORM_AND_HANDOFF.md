@@ -2820,3 +2820,13 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **未验证（照实登）**：十三案量的仍是**直调桥入口**的信封形状，真命名管与真 stdio 那一跳归真机。VALUE_REJECTED（只在 rpc 面键值验写）与 HANDLER_ERROR（执行器意外兜底）**不配对**＝无两壳同线样本，照实登而⛔ 假装全码配齐。
 - **队列现读（下一刀）**：**#193 余四格**（写面两翼来源不同层・excluded 五颗摆不出翼・rpc 面的成对・预演那一拍的 `probe` 面）→ **#194**（欠那条真按得到的时序腿）→ **#195**（22 颗逐颗定裁：摘 `ui` 18・补入口 4）→ **#196**（同写法普查配尺＋真机）→ **#191**（桌面真机那一跑归他・agent 面裁量）→ **#181**（任务表手工核）→ **#161**（正文真伪维）→ 真机/归他五跑＝**#141／#142／#157／#173／#158**。在册开放**十二颗**。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
 
+## 8FI. R306（#193 余四格收三格）：两壳成对尺罩进写面与预演那一拍——fs.writeTextFile 升桥两翼同层・sys.selfCheck 的 probe 以 variants 成对・excluded 五颗两壳名单交叉钉（2026-10-27）
+
+- **一句话**：R303 立起两壳成对尺时点名在 #193 的余四格，这一批收三格（**零生产码**——三格全是名册/尺/harness 侧的欠账），rpc 面那一格体量独立成刀、#193 留开着。
+- **① 写面成对（fs.writeTextFile 从 direct 升 bridge）**：名册 `shared/desktopReplyFaces.json` 那颗 args 改 wire 形（`uri`＋content）・`extPair` 翻 true；cargo 尺 `desktop_replies_carry_the_keys_their_cards_declare` 的桥臂统一走 **FacesHost**（审批预置点头・`write_tool` 接生产 `write_text_tool` 真写临时根）＝闸与信封那一跳进射程，旧 direct 臂删（两翼不同层的账已清）；R301 那颗 uri 口径钉（绝对落点斜杠形・rpc 面 `path` ⛔ 留在 mcp 面）迁进桥臂跟着写面那一发走。扩展翼 `tests/unit/twoShellReplyFaces.test.ts` ② 真打**同一行 wire**（`state.modalChoice` 预置「允许」过闸④）＝键集五颗两翼配上对，成对射程五颗读面→**六颗**（＋一写面）。
+- **② probe 那一拍以 variants 成对**：名册新字段 `variants`＝同一颗工具的**其它请求形**（每发自带 `tag`／`args`／`mcpKeys`／`mcpEnvelope`，单独一发真打＋两向对账，⛔ 混进基础那发的读数）；现读唯一一变体＝`sys.selfCheck` 请求预演那一发（probe `bindings.get`）＝契约 `+probe:{…}` 那颗条件支**在场**时的形状第一次有活靶。同批 cargo 尺 `bad_extras` 豁免从必带列改**全声明列**（必带＋条件支）：在场即声明过——旧形会把合规的 probe 报成「登记外的键」，那一发永远打不了绿的。
+- **③ excluded 五颗两壳名单交叉钉**：`tests/unit/contractReturns.test.ts` ③ 新格（**单向**）＝桌面名册 `extPair`≠true 的每颗（copyToSandbox／importLegacyData／setDocBindings／saveExportFile／sys.exec 恰五颗）必在扩展壳 EXCLUDED 在册——两份排除名单互为证人，一侧改口径另一侧先红；反向⛔ 成立照实登（本档 EXCLUDED 语义更宽，含「能打但归别档真打」的分工格如 `fs.writeTextFile`）。
+- **读数**：`cargo test` **147/147**・全量 vitest **899/899（64 档，＋1＝交叉钉新格）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移・`openItems` 6/6。⛔ 动契约一字・⛔ 生产码。
+- **未验证（照实登）**：probe 变体两翼键集配上对，但 probe 卡**嵌套体内部**（granted/verdict 等值）仍只比族（`branch_ok` 对卡形＝is_object）——嵌套逐键那一层与全册逐面真打同族，归 #193 余一格之外另行。rpc 面成对（22 个 rpc 方法、两翼 harness 全新）＝#193 余一格。
+- **队列现读（下一刀）**：**#193 余一格**（rpc 面的成对：`extension/src/dispatch.ts` 的 dispatchCore case 表 ⇄ 桌面 Tauri 命令/protocol 臂，22 个 rpc 方法、两翼 harness 全新＝体量独立成刀）→ **#194**（欠那条真按得到的时序腿）→ **#195**（22 颗逐颗定裁：摘 `ui` 18・补入口 4）→ **#196**（同写法普查配尺＋真机）→ **#191**（桌面真机那一跑归他・agent 面裁量）→ **#181**（任务表手工核）→ **#161**（正文真伪维）→ 真机/归他五跑＝**#141／#142／#157／#173／#158**。在册开放**十二颗**。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+

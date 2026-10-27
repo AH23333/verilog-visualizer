@@ -2652,6 +2652,9 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
     /// 三颗都⛔ 被"整串 returns 相等"那颗闸抓到（缺键顺着不等一起免检）。⇒ 这把尺问**逐颗键名**，
     /// ⛔ 整串比对、⛔ 按尾名配对（`fs.writeTextFile` 与 `host.writeTextFile` 尾名相同、两面）。
     /// 名单正本＝`shared/desktopReplyFaces.json`（⛔ 在尺里手打名单＝名册 861／866 那一族）。
+    /// R306／#193 余四格收三格：① 名册的 `variants`（现读＝sys.selfCheck 请求了预演那一拍）摊成单独一发真打
+    /// ＝条件支**在场**时的形状第一次有活靶（`bad_extras` 的豁免同步改按**全声明列**＝在场即声明过）；
+    /// ② 写面 fs.writeTextFile 从 `direct` 升 `bridge`（FacesHost 接生产 write_text_tool＝两翼同层，direct 臂删）。
     #[test]
     fn desktop_replies_carry_the_keys_their_cards_declare() {
         // —— 拆分器自己的正件（⛔ 让这把尺静默停止匹配＝名册 485）
@@ -2697,84 +2700,100 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         // 每一颗的真值＝⛔ 一颗 panic 把后面五颗的读数一起吞掉，名册 435 那族「一整批评据同时炸＝共同上游」的反面）。
         let mut drift: Vec<String> = vec![];
 
+        // —— R306／#193 余四格：先把名册摊成「一格一格的真打」。每颗 bridge 的颗＝基础一发＋`variants`
+        //    里每一发（现读＝sys.selfCheck 请求了预演那一拍）：变体**自带** args／mcpKeys／mcpEnvelope，
+        //    单独一发对账——条件支在场/缺席是两格不同的回包，混进基础那发的读数＝两格证据并成一格。
+        //    excluded 的颗在这里就地过 why/pinned 两问（⛔ 打，但"没测"⛔ 等于"没问题"）。
+        //    (wire 工具名, 报红用标签, args, 名册记的 mcpKeys, 名册记的 mcpEnvelope)
+        let mut shots: Vec<(String, String, Value, Value, Value)> = Vec::new();
         for s in samples {
             let id = s["id"].as_str().unwrap_or("");
             let how = s["how"].as_str().unwrap_or("");
-            let mut envelope: Vec<String> = vec![];
-            let reply: Value = match how {
-                // 读面：真走 `handle_line`（FakeHost 只答审批、⛔ 落盘）＝连闸与信封那一跳都在射程里
-                "bridge" => {
-                    let line = json!({ "id": 7, "tool": id, "args": s["args"] }).to_string();
-                    let out: Value = serde_json::from_str(&handle_line(&root, &line, &mut fake(true))).unwrap();
-                    assert_eq!(out["ok"], json!(true), "{id}：真打没走到实体（回包⛔ 有形状＝这颗其实没测到）：{out}");
-                    envelope = out.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
-                    out["result"].clone()
-                }
-                // 写面本体：FakeHost ⛔ 落盘⇒直调 `write_text_at`（临时根里真写、收口即删），再过 mcp 面投影
-                "direct" => {
-                    let rel = s["args"]["rel"].as_str().unwrap_or("");
-                    let content = s["args"]["content"].as_str().unwrap_or("");
-                    let raw = crate::protocol::write_text_at(&root, rel, content, false, "fs.writeTextFile")
-                        .unwrap_or_else(|e| panic!("{id}：本体真打没成：{e}"));
-                    let projected = uri_form(&root, raw);
-                    assert_eq!(projected["uri"].as_str().unwrap_or(""),
-                        format!("{}/{rel}", root.to_string_lossy().replace('\\', "/")).as_str(),
-                        "`uri` 的口径⛔ 是绝对落点斜杠形（扩展壳同面交 `uriOut`＝fsPath 斜杠形）");
-                    assert!(projected.get("path").is_none(), "rpc 面那颗 `path` 还留在 mcp 面回包里＝两面同名两义没拆开");
-                    projected
-                }
-                // 打不了的颗：⛔ 打，但那两格理由要说得出（"没测"⛔ 等于"没问题"）
-                _ => {
-                    assert!(!s["why"].as_str().unwrap_or("").trim().is_empty(), "{id}：excluded 却没说为什么单测里打不了");
-                    assert!(!s["pinned"].as_str().unwrap_or("").trim().is_empty(), "{id}：excluded 却没指出那颗回包形状由谁钉");
-                    assert!(s["args"].is_null() || s["args"].is_object(), "{id}：excluded 那颗不该带 args");
-                    continue;
-                }
-            };
+            if how != "bridge" {
+                assert_eq!(how, "excluded", "{id}：`how`＝{how} ⛔ 在册的两值（bridge／excluded）＝这把尺听不懂这格");
+                assert!(!s["why"].as_str().unwrap_or("").trim().is_empty(), "{id}：excluded 却没说为什么单测里打不了");
+                assert!(!s["pinned"].as_str().unwrap_or("").trim().is_empty(), "{id}：excluded 却没指出那颗回包形状由谁钉");
+                assert!(s["args"].is_null() || s["args"].is_object(), "{id}：excluded 那颗不该带 args");
+                assert!(s["variants"].is_null(), "{id}：excluded 却带 `variants`＝单测里摆不出翼就没有第二种请求形可打");
+                continue;
+            }
+            shots.push((id.to_string(), id.to_string(), s["args"].clone(), s["mcpKeys"].clone(), s["mcpEnvelope"].clone()));
+            let mut tags: Vec<&str> = Vec::new();
+            for v in s["variants"].as_array().unwrap_or(&Vec::new()) {
+                let tag = v["tag"].as_str().unwrap_or("");
+                assert!(!tag.trim().is_empty(), "{id}：variant 没带 `tag`＝报红时说不出是哪一发");
+                assert!(!tags.contains(&tag), "{id}：variant tag 重复（{tag}）＝两格证据混成一格");
+                tags.push(tag);
+                shots.push((id.to_string(), format!("{id}@{tag}"), v["args"].clone(), v["mcpKeys"].clone(), v["mcpEnvelope"].clone()));
+            }
+        }
+
+        for (id, label, args, rec_keys, rec_env) in &shots {
+            // R306／#193：桥上每一发统一走 FacesHost——读面那几颗与 FakeHost 同口径（只答审批），
+            // 写面那颗（fs.writeTextFile）由它接进生产 `write_text_tool`（真写临时根）＝连闸与信封那一跳都在射程里。
+            // 旧形那颗 `direct` 臂（直调本体再手过 `uri_form`）删＝两翼不同层的账已清，留在尺里就是没人走的死路。
+            let line = json!({ "id": 7, "tool": id, "args": args }).to_string();
+            let mut host = FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new() };
+            let out: Value = serde_json::from_str(&handle_line(&root, &line, &mut host)).unwrap();
+            assert_eq!(out["ok"], json!(true), "{label}：真打没走到实体（回包⛔ 有形状＝这格其实没测到）：{out}");
+            let envelope: Vec<String> = out.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
+            let reply: Value = out["result"].clone();
             shot += 1;
-            let pieces = top_return_pieces(contract["tools"][id]["returns"].as_str().unwrap_or(""));
+            let pieces = top_return_pieces(contract["tools"][id.as_str()]["returns"].as_str().unwrap_or(""));
             let declared: Vec<String> = pieces.iter().filter(|(_, _, c)| !*c).map(|(n, _, _)| n.clone()).collect();
-            assert!(!pieces.is_empty(), "{id}：契约 returns 声明不出任何顶层键＝这格空转");
-            assert!(!declared.is_empty(), "{id}：契约 returns 里⛔ 一颗必带键＝这格只问得到条件支，问不到「少了必带那颗」");
+            assert!(!pieces.is_empty(), "{label}：契约 returns 声明不出任何顶层键＝这格空转");
+            assert!(!declared.is_empty(), "{label}：契约 returns 里⛔ 一颗必带键＝这格只问得到条件支，问不到「少了必带那颗」");
             let actual: Vec<String> = reply.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
-            assert!(!actual.is_empty(), "{id}：回包⛔ 是对象（`how`＝{how} 走错路了？）：{reply}");
+            assert!(!actual.is_empty(), "{label}：回包⛔ 是对象：{reply}");
             let missing: Vec<String> = declared.iter().filter(|k| !actual.iter().any(|a| a == *k)).cloned().collect();
-            assert!(missing.is_empty(), "{id}：牌与契约声明的**必带**键而回包没交＝缺 {missing:?}（回包实交 {actual:?}）");
-            // 条件支（`+`／`?`）缺席合法；**在场时**必得真是声明那一族。现读那一颗＝桌面 `sys.selfCheck` 没请求预演
-            // 也交 `probe: null`，而声明写的是 `+probe:{id:string,…}`＝说明书说这是张卡、交出来是空（R303 已改回合法缺席）。
+            assert!(missing.is_empty(), "{label}：牌与契约声明的**必带**键而回包没交＝缺 {missing:?}（回包实交 {actual:?}）");
+            // 条件支（`+`／`?`）缺席合法；**在场时**必得真是声明那一族。现读那一颗＝`+probe:{id:string,…}`
+            // （R303 收的＝没请求也交 `probe: null`；R306 起 probe 那一发真打，这一问第一次有活的靶子）。
             let shape_liars: Vec<String> = pieces.iter()
                 .filter(|(n, ty, _)| !ty.is_empty() && actual.iter().any(|a| a == n))
                 .filter(|(n, ty, _)| !declared_type_ok(reply.get(n.as_str()).unwrap_or(&Value::Null), ty))
                 .map(|(n, ty, _)| format!("{n}（声明 {ty} 而实交 {}）", reply.get(n.as_str()).map(|v| v.to_string()).unwrap_or_else(|| "null".into())))
                 .collect();
-            assert!(shape_liars.is_empty(), "{id}：交出的值⛔ 是那颗键声明的一族＝形状说谎（在场就要对得上；缺席由上面两颗问必带／条件支）：{shape_liars:?}");
-            let allowed = extras.get(id).cloned().unwrap_or_default();
+            assert!(shape_liars.is_empty(), "{label}：交出的值⛔ 是那颗键声明的一族＝形状说谎（在场就要对得上；缺席由上面两颗问必带／条件支）：{shape_liars:?}");
+            // —— R306／#193：多出的那颗先过**全声明列**（必带＋条件支）再谈 extras——条件支**在场时**它就是
+            //    声明过的键（probe 那一发），旧形只按必带列豁免＝把合规的在场报成"登记外"＝那格永远打不了绿的。
+            let all_declared: Vec<String> = pieces.iter().map(|(n, _, _)| n.clone()).collect();
+            let allowed = extras.get(id.as_str()).cloned().unwrap_or_default();
             let bad_extras: Vec<String> = actual.iter()
-                .filter(|k| !declared.iter().any(|d| d == *k) && !allowed.iter().any(|a| a == *k))
+                .filter(|k| !all_declared.iter().any(|d| d == *k) && !allowed.iter().any(|a| a == *k))
                 .cloned().collect();
-            assert!(bad_extras.is_empty(), "{id}：回包多出登记外的键 {bad_extras:?}＝契约那侧没人说得出它（要么进契约、要么写进名册并说理由）");
-            let card = DESKTOP_TOOLS.iter().find(|t| t.id == id).unwrap_or_else(|| panic!("{id}：桌面在册却查无此颗"));
+            assert!(bad_extras.is_empty(), "{label}：回包多出登记外的键 {bad_extras:?}＝契约那侧没人说得出它（要么进契约、要么写进名册并说理由）");
+            let card = DESKTOP_TOOLS.iter().find(|t| t.id == *id).unwrap_or_else(|| panic!("{label}：桌面在册却查无此颗"));
             let card_bluffs: Vec<String> = required_return_keys(card.returns).iter()
                 .filter(|k| !actual.iter().any(|a| a == *k)).cloned().collect();
-            assert!(card_bluffs.is_empty(), "{id}：桌面牌吹了回包没有的键 {card_bluffs:?}（R198 只把牌改细、回包⛔ 跟着改＝名册 413 那一族）");
+            assert!(card_bluffs.is_empty(), "{label}：桌面牌吹了回包没有的键 {card_bluffs:?}（R198 只把牌改细、回包⛔ 跟着改＝名册 413 那一族）");
+
+            // —— R301 那颗口径钉（从 direct 臂迁来，跟着写面那一发走）：wire 交 `uri`＝绝对落点斜杠形
+            //    （扩展壳同面交 fsPath 斜杠形）；rpc 面那颗 `path` ⛔ 留在 mcp 面回包里＝两面同名两义没拆开。
+            if let Some(want) = args.get("uri").and_then(|v| v.as_str()) {
+                if reply.get("uri").is_some() {
+                    assert_eq!(reply["uri"].as_str().unwrap_or(""),
+                        format!("{}/{want}", root.to_string_lossy().replace('\\', "/")).as_str(),
+                        "{label}：`uri` 的口径⛔ 是绝对落点斜杠形（扩展壳同面交 fsPath 斜杠形）");
+                    assert!(reply.get("path").is_none(), "{label}：rpc 面那颗 `path` 还留在 mcp 面回包里＝两面同名两义没拆开");
+                }
+            }
 
             // —— R303／#193 余半：这份档是**两壳成对尺**（`tests/unit/twoShellReplyFaces.test.ts`）的桌面那一翼，
             //    记歪＝那边拿着假的对照件说真话 ⇒ 在这里当场钉死：名册记的 ⇔ 真打的（两向，⛔ 只问"少"那一向）。
-            let rec = str_list(&s["mcpKeys"]);
-            assert!(!rec.is_empty(), "{id}：真打了而名册没记 `mcpKeys`＝成对尺那侧拿到一颗空的桌面翼");
+            let rec = str_list(rec_keys);
+            assert!(!rec.is_empty(), "{label}：真打了而名册没记 `mcpKeys`＝成对尺那侧拿到一颗空的桌面翼");
             let rec_only: Vec<&String> = rec.iter().filter(|k| !actual.contains(k)).collect();
             let live_only: Vec<&String> = actual.iter().filter(|k| !rec.contains(k)).collect();
             if !rec_only.is_empty() || !live_only.is_empty() {
-                drift.push(format!("{id}｜result：只在名册 {rec_only:?}／只在真打 {live_only:?}（真打全集 {actual:?}）"));
+                drift.push(format!("{label}｜result：只在名册 {rec_only:?}／只在真打 {live_only:?}（真打全集 {actual:?}）"));
             }
-            if how == "bridge" {
-                let renv = str_list(&s["mcpEnvelope"]);
-                assert!(!renv.is_empty(), "{id}：`how`＝bridge 而名册没记 `mcpEnvelope`＝信封那一维没人钉");
-                let e_rec: Vec<&String> = renv.iter().filter(|k| !envelope.contains(k)).collect();
-                let e_live: Vec<&String> = envelope.iter().filter(|k| !renv.contains(k)).collect();
-                if !e_rec.is_empty() || !e_live.is_empty() {
-                    drift.push(format!("{id}｜信封：只在名册 {e_rec:?}／只在真打 {e_live:?}（真打全集 {envelope:?}）"));
-                }
+            let renv = str_list(rec_env);
+            assert!(!renv.is_empty(), "{label}：名册没记 `mcpEnvelope`＝信封那一维没人钉");
+            let e_rec: Vec<&String> = renv.iter().filter(|k| !envelope.contains(k)).collect();
+            let e_live: Vec<&String> = envelope.iter().filter(|k| !renv.contains(k)).collect();
+            if !e_rec.is_empty() || !e_live.is_empty() {
+                drift.push(format!("{label}｜信封：只在名册 {e_rec:?}／只在真打 {e_live:?}（真打全集 {envelope:?}）"));
             }
         }
         assert!(drift.is_empty(), "名册记的桌面 mcp 面形状 ⇄ 真打分家（每颗都念一遍，改形要同批改名册）：\n{}", drift.join("\n"));
@@ -2787,7 +2806,7 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
             let stale: Vec<&String> = keys.iter().filter(|k| !actual.iter().any(|a| a == *k)).collect();
             assert!(stale.is_empty(), "{id}：多颗名单里有颗已经不在回包了（该销账）：{stale:?}");
         }
-        assert!(shot >= 5, "真打的颗数掉到 {shot}＝这把尺八成聋了（名册改窄要同批承认射程变小）");
+        assert!(shot >= 7, "真打的格数掉到 {shot}＝这把尺八成聋了（名册改窄要同批承认射程变小；现读＝五读面＋一写面＋一 probe 变体）");
         std::fs::remove_dir_all(&root).ok();
     }
 
