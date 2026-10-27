@@ -9,6 +9,7 @@ import * as vscode from 'vscode';
 import { registerTool, argUri, ToolError } from './toolRegistry';
 import { broadcastBindingsChanged, projectRoot } from './dispatch';
 import { rootRel } from './verilogDomain';
+import { writeWithSnapshotFs } from './snapshots';   // R280／#179
 import { isExcludedDirName } from '../../shared/projectScan';
 import {
   moveToFile, renameEntry, deleteEntry, importFromUris, duplicateFile, duplicateFolder,
@@ -236,6 +237,6 @@ export async function writeSourceText(root: vscode.Uri, rel: string, content: st
           `[API_NOT_FOUND] fs.writeTextFile 没写：父目录不在（${segs.slice(0, -1).join('/') || rel}）`, '',
           '先用 fs.createFolder 建那一层目录，或把文件写到已存在的目录里');
       }
-      await vscode.workspace.fs.writeFile(target, bytes);
+      await writeWithSnapshotFs(target, bytes);   // R280／#179：旧版先留 .vv/snapshots（桌面 fs.writeTextFile 同位）
       return { bytes: bytes.byteLength, created: onDisk === null, replacedBytes: onDisk };
 }

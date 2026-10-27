@@ -7,6 +7,7 @@
 // （那是 digitaljs 文档格式，混入宿主元数据会脏了文档）；单文件、git 可见、用户可手改。
 // role 的消费方：customEditors._siblings（init 带 role）→ DocApp → gateSystem 部件打分。
 import * as vscode from 'vscode';
+import { writeWithSnapshotFs } from './snapshots';   // R280/#179
 import { projectRoot } from './dispatch';
 import { t } from './i18n';   // S2-7：文件操作通知＝用户可见面
 import { uniqueName, uniqueFolderName, sanitizeNameInput } from './naming';
@@ -72,7 +73,7 @@ async function writeMeta(context: vscode.ExtensionContext, meta: VvMeta, dirRel 
   out.bindings = meta.bindings || {};
   for (const k of Object.keys(ex)) if (!HEAD_KEYS.includes(k)) out[k] = ex[k]; // 其余私货殿后保序
   await then(vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(uri, '..')));
-  await then(vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(JSON.stringify(out, null, 2) + '\n')));
+  await writeWithSnapshotFs(uri, new TextEncoder().encode(JSON.stringify(out, null, 2) + '\n'));   // R280／#179 部件目录表/文件级绑定
 }
 
 /**
