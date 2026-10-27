@@ -2613,3 +2613,16 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - 8E0 约定的到期日就是今天：⑧ 只咬桌面，扩展壳罩齐后名册与盘的对账只剩桌面半边。⑧′ 新格：`extension/` 里 covered 且 net=done 的每一颗，命中行要么真含 `writeWithSnapshotFs(`，要么带"经进路"why（经 vscodeFs 一颗盖住的读者）；网本体在 ⑦ 已点名豁免、这里照豁免。**首跑 10/10 绿**——说明 R280 的 16 颗是真罩不是册吹。
 - **队列现读（下一刀）**：#179 尾格（回包 returns.snapshot 两壳同批改＋contractSchemas＋api:doc）；#161 语义真伪那一维（开放式设计题，尺⛔ 造）；#181 任务表手工核（R282 已核一轮、口径开放）；真机格归他＝#141／#142／#157／#173／#158（＋sys.exec 浮卡一枪、app:vscode 两格、app:build 整条、设置面板错键目检）。⚠ 两处只改一处必红。⛔ push。
 
+## 8EX. R283（刀四尾格刀书＋刀五收口）：#179 最后一格的可执行清单＋本会话五刀账（2026-10-26）
+
+- **§8EX‑A｜#179 尾格刀书（回包说出快照落点——动契约，照 8DV/8E0 两壳同批）**，按序做：
+  1. 语义定形：罩过网的写面回包加 `snapshot: number | null`（＝本版 seq；透传支/新建档＝null）；桌面 `write_with_snapshot` 返回改交 `(seq|None, ())`（现只 Result<()>）——两处主人同改，⛔ 先扩回包再改码。
+  2. 契约：`vv-api.defaults.json` 相关颗 `returns` 两支路形（` | ` 分隔⇔returnsShape 语法；contractSchemas⑥ 的"每颗⛔ 非 rpc 带 description"别撞）；`returns` 是固有属性→**工程覆盖档⛔ 认改**（R173②b 既有口径，⛔ 新闸）。
+  3. 两壳分发：protocol.rs 各出口 + toolsDomain/dispatch 各出口把 seq 塞进回包；扩展壳 snapshot **⛔ 再读一次盘**（seq 从 writeWithSnapshotFs 返回值拿——改其签名为 `Promise<number|null>`，调用点三处随迁：网本体返回支各自对齐）。
+  4. 账与 UI：audit note 带 `snap=<seq>` 小尾巴（现读先例：argsDigest 形状句）；**撤销一颗的 UI**＝回退网消费端⛔ 在本格（另役 #183 候选——列账⛔ 顺手做）；`rollbackNoteOf` 主人（shared/rollbackFacts.ts）扩展成能念 seq。
+  5. 尺与夹具：contractReturns 真打一枪验 snapshot 键在场（extensionHost 臂三现形随迁）；writeSites ⑧/⑧′ 加断"回包含 snapshot"（册说 done 的颗那一行回包⛔ 说＝红）；tauriMirror：snapshot 键名两颗同串钉；api:doc 再生。
+  6. 顺序硬约束：桌面＋扩展＋契约＋尺**四样同束**（任一先行＝两脸夜，R197 fail-open 教训原文）。
+- **§8EX‑B｜本会话刀账五笔（全入库未推，HEAD 见 git log）**：R279 接盘巡与合束（`1b6b56d` 24 捆入库＋刀书 `cd923c9`）→ R280 扩展壳罩网（`0dad387`，两壳回退网齐脸，841/841）→ R281 ⑧′ 扩两壳对账（`d21102e`，首跑绿＝册不吹）→ R282 #181 手工核＋门面 R282＋八EW 队列八颗（`83ed7f5`）→ R283 本段（尾格刀书＋收口）。
+- **§8EX‑C｜终态读数**：vitest **842/842（57 档）**・cargo **135/135**（R280 后 Rust 零动）・`ext:check` rc=0・`build` rc=0（R280 束）；工作树仅剩登记在册杂物（`.workbuddy/`、`docs/mem.txt`、`test_files/新文件夹/`）。开放名册八颗与 §8EX‑A/真机归他两清。⛔ push——**全部等用户明令**。
+- **§8EX‑D｜本会话新踩雷两枚入教训库**：①桩 `resetMachine.workspaceFolders` 吃**字符串数组**但 `getWorkspaceFolder`/`uri` 面要对象形——喂串的假盘会静默走透传支＝网在测试眼里蒸发（红 ENOENT 抓到）；② `split(引号串).join` 全局替换**会打过界**（⑧ 的 NET 常量被顺手改掉）——共享子串的 join 前必须先数命中位置。
+
