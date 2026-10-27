@@ -727,7 +727,7 @@ Write a whole UTF-8 body into a Verilog source or note file (overwrite style, ca
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-uri:string, bytes:number, created:boolean, replacedBytes:number|null
+uri:string, bytes:number, created:boolean, replacedBytes:number|null, snapshot:number|null
 ```
 
 ### `host.agentApproval` — Approval receipt (desktop card)

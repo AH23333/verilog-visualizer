@@ -40,15 +40,17 @@ fn next_seq(root: &Path) -> u64 {
 }
 
 /// 写前快照＋落盘。`Err` 的唯一含义＝**这一枪没写**（盘上还是原样）。
-pub(crate) fn write_with_snapshot(root: &Path, path: &Path, bytes: &[u8]) -> Result<(), std::io::Error> {
+/// R284／#179 尾格：交回 `Some(seq)`＝这一枪真留了上一版；`None`＝透传三支（根外／新建／）之任一。
+/// （回包 snapshot 键的主人＝这颗返回值，⛔ 让调用方回头看目录猜。）
+pub(crate) fn write_with_snapshot(root: &Path, path: &Path, bytes: &[u8]) -> Result<Option<u64>, std::io::Error> {
     // ① 工程根之外：直写（那颗⛔ 是这颗工程的账）。
     let rel = match path.strip_prefix(root) {
         Ok(r) => r.to_path_buf(),
-        Err(_) => return fs::write(path, bytes),
+        Err(_) => return fs::write(path, bytes).map(|_| None),
     };
     // ② 本来不存在（新建）：没有上一版可留。
     if !path.exists() {
-        return fs::write(path, bytes);
+        return fs::write(path, bytes).map(|_| None);
     }
     let old = fs::read(path)?;
     let seq = next_seq(root);
@@ -61,7 +63,7 @@ pub(crate) fn write_with_snapshot(root: &Path, path: &Path, bytes: &[u8]) -> Res
     fs::write(path, bytes)?;
     record_index(root, seq, &rel, old.len(), bytes.len());
     prune(root);
-    Ok(())
+    Ok(Some(seq))
 }
 
 /// 索引一行＝`.vv/snapshots/index.jsonl`（"哪一版・什么时候・哪颗档・换掉几字节"）。
@@ -115,7 +117,8 @@ mod tests {
     fn existing_file_keeps_a_snapshot_of_the_old_bytes() {
         let root = tmp("overwrite");
         fs::write(root.join("top.djs"), r#"{"cells":[1]}"#).unwrap();
-        write_with_snapshot(&root, &root.join("top.djs"), br#"{"cells":[2]}"#).unwrap();
+        // R284／#179 尾格：覆盖那一枪交回 Some(seq)＝回包 snapshot 键的主人。
+        assert_eq!(write_with_snapshot(&root, &root.join("top.djs"), br#"{"cells":[2]}"#).unwrap(), Some(1));
         let snap = root.join(".vv/snapshots/1/top.djs");
         assert!(snap.is_file(), "覆盖写之前那一份必须在快照里");
         assert_eq!(fs::read(&snap).unwrap(), br#"{"cells":[1]}"#.to_vec(), "快照必须是被换掉的那份原文，⛔ 是新文");
@@ -129,7 +132,8 @@ mod tests {
     #[test]
     fn a_new_file_leaves_no_snapshot() {
         let root = tmp("create");
-        write_with_snapshot(&root, &root.join("new.djs"), b"{}".as_slice()).unwrap();
+        // R284：新建档交 None＝回包 snapshot 说"没留版"（两壳同语义，extensionHost 新建臂同钉）。
+        assert_eq!(write_with_snapshot(&root, &root.join("new.djs"), b"{}".as_slice()).unwrap(), None);
         assert!(root.join("new.djs").is_file());
         assert!(!root.join(".vv").exists(), "本来不存在＝没有上一版可留，⛔ 为此建一棵空树");
         let _ = fs::remove_dir_all(&root);
@@ -172,7 +176,8 @@ mod tests {
         let outside = std::env::temp_dir().join(format!("vvsnap-outside-{}", std::process::id()));
         let _ = fs::remove_file(&outside);
         fs::write(&outside, "OLD").unwrap();
-        write_with_snapshot(&root, &outside, b"NEW".as_slice()).unwrap();
+        // R284：根外那颗直写也交 None（⇔toolsFs/ext 回包 null 两支）。
+        assert_eq!(write_with_snapshot(&root, &outside, b"NEW".as_slice()).unwrap(), None);
         assert_eq!(fs::read_to_string(&outside).unwrap(), "NEW", "根外那颗也要写得成（原生另存框）");
         assert!(!root.join(".vv").exists(), "⛔ 把别人的目录的账写进这颗工程的 `.vv/`");
         let _ = fs::remove_file(&outside);

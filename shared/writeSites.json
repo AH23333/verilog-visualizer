@@ -149,7 +149,7 @@
     {
       "file": "src-tauri/src/snapshots.rs",
       "n": 2,
-      "at": "return fs::write(path, bytes);",
+      "at": "return fs::write(path, bytes).map(|_| None);",
       "what": "网的第②支：目标本来不存在（新建）＝没有上一版可留",
       "class": "写盘适配器",
       "net": "done"

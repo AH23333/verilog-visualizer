@@ -105,9 +105,12 @@
     },
     {
       "id": "#179",
-      "state": "open",
+      "state": "closed",
       "title": "§10.4 回退网本体＝写前快照／undo（R256 只落了『记账半颗』）",
-      "owner": "docs/AGENT_ARCH_DECISION.md §10.4；做完要同改四处『没有回退网』话（nls 双语・两壳 ALLOW_CLOSED・sys.exec 描述・README）。⚠ R271 现读改口：射程的**颗数与行号一律⛔ 再由这里手抄**（R264 那句手抄把 settings 保形写算成作品，同时漏掉画布保存与旧档迁移两颗＝照它建网＝最大的洞在网外面）。落点名册＝`shared/writeSites.json`（键＝档＋源内序号、每颗钉一段行锚）・尺＝`tests/unit/writeSites.test.ts`（漏登记／死条目／锚错位三向都抓）・该罩的三类＝用户文档／工程元数据／写盘适配器（进路那颗＝网挂在哪的答案；⚠ 现读扩展壳的写盘进路⛔ 止于一处＝同一形状各挂一条线，颗数与落点问 writeSites 那把尺按类别「写盘适配器」现算；网要么挂齐每一处，要么先把进路收成一颗主人）。正解形状＝一颗出口（`write_text_at` 那形的 `write_with_snapshot(root, rel, bytes, label)`）＋`.vv/snapshots/<seq>/<rootRel>` 镜像布局＋一颗 index 与保留帽＋一颗恢复出口（＝新工具：契约・gates 产品账・`api:doc`・两壳分发・`contractSchemas` ⑥「面×生产者」都要同批改）。R276 落了**前一半**＝扩展壳那颗写盘进路归一成一颗主人（旧形 `dispatch.vscodeFs` 与 `extension.ts` 里逐字相同的 `vscodeFsLike` 两份＝抄件已摘；闸＝`tests/unit/writeSites.test.ts` ⑦・名册里那颗 `class: 写盘适配器` 由尺数）；R278 落了**桌面半颗**＝新档 `src-tauri/src/snapshots.rs` 那颗 `write_with_snapshot` 出口＋`.vv/snapshots/<seq>/<rootRel>` 镜像布局＋`index.jsonl`＋保留帽 `KEEP_SNAPSHOTS`（快照写不成＝整枪拒写・原档一字不动；根外落点与「目标本来不存在」两条例外点名在册），桌面「该罩」那批名册行 `net` 已翻成 done，闸＝同档 ⑧。**还剩两格**＝① 扩展壳那一侧照同一颗出口罩上（那边仍有若干颗直接写面）；② 回包与账要说得出「上一版在哪一颗」＝那颗 `snapshot` 键动契约，须同改 `returns`・两壳分发・`contractSchemas` ⑥・`api:doc`，与①同批做才不会两壳两张脸。⚠ 逃生舱 `sys.exec` 那条路⛔ 在这张网里（shell 想写什么就写什么），故 README 与两处 `ALLOW_CLOSED` 那句「程序⛔ 能自动回退」照旧成立、本批⛔ 动它"
+      "owner": "docs/AGENT_ARCH_DECISION.md §10.4；做完要同改四处『没有回退网』话（nls 双语・两壳 ALLOW_CLOSED・sys.exec 描述・README）。⚠ R271 现读改口：射程的**颗数与行号一律⛔ 再由这里手抄**（R264 那句手抄把 settings 保形写算成作品，同时漏掉画布保存与旧档迁移两颗＝照它建网＝最大的洞在网外面）。落点名册＝`shared/writeSites.json`（键＝档＋源内序号、每颗钉一段行锚）・尺＝`tests/unit/writeSites.test.ts`（漏登记／死条目／锚错位三向都抓）・该罩的三类＝用户文档／工程元数据／写盘适配器（进路那颗＝网挂在哪的答案；⚠ 现读扩展壳的写盘进路⛔ 止于一处＝同一形状各挂一条线，颗数与落点问 writeSites 那把尺按类别「写盘适配器」现算；网要么挂齐每一处，要么先把进路收成一颗主人）。正解形状＝一颗出口（`write_text_at` 那形的 `write_with_snapshot(root, rel, bytes, label)`）＋`.vv/snapshots/<seq>/<rootRel>` 镜像布局＋一颗 index 与保留帽＋一颗恢复出口（＝新工具：契约・gates 产品账・`api:doc`・两壳分发・`contractSchemas` ⑥「面×生产者」都要同批改）。R276 落了**前一半**＝扩展壳那颗写盘进路归一成一颗主人（旧形 `dispatch.vscodeFs` 与 `extension.ts` 里逐字相同的 `vscodeFsLike` 两份＝抄件已摘；闸＝`tests/unit/writeSites.test.ts` ⑦・名册里那颗 `class: 写盘适配器` 由尺数）；R278 落了**桌面半颗**＝新档 `src-tauri/src/snapshots.rs` 那颗 `write_with_snapshot` 出口＋`.vv/snapshots/<seq>/<rootRel>` 镜像布局＋`index.jsonl`＋保留帽 `KEEP_SNAPSHOTS`（快照写不成＝整枪拒写・原档一字不动；根外落点与「目标本来不存在」两条例外点名在册），桌面「该罩」那批名册行 `net` 已翻成 done，闸＝同档 ⑧。**还剩两格**＝① 扩展壳那一侧照同一颗出口罩上（那边仍有若干颗直接写面）；② 回包与账要说得出「上一版在哪一颗」＝那颗 `snapshot` 键动契约，须同改 `returns`・两壳分发・`contractSchemas` ⑥・`api:doc`，与①同批做才不会两壳两张脸。⚠ 逃生舱 `sys.exec` 那条路⛔ 在这张网里（shell 想写什么就写什么），故 README 与两处 `ALLOW_CLOSED` 那句「程序⛔ 能自动回退」照旧成立、本批⛔ 动它",
+      "closedIn": [
+        "R284"
+      ]
     },
     {
       "id": "#180",

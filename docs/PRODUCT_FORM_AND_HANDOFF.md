@@ -2627,3 +2627,12 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 
 - **队列现读（下一刀）**：开工正解＝§8EX-A 六步清单（#179 尾格＋撤销 UI 另役候选）；开放名册八颗⇔tests/_openItems.json——#179／#161／#181 在册三题面，真机归他五跑＝#141／#142／#157／#173／#158（sys.exec 浮卡、app:vscode×2、app:build、设置面板错键目检）。⚠ 两处只改一处必红。⛜ push。
 
+## 8EY. R284（#179 尾格收）：回包开口说出第几版——`snapshot` 键两壳同批上契约（2026-10-26）
+
+- **§8EX-A 六步一次走完（四样同束）**：网本体两壳交回 seq（`write_with_snapshot→Result<Option<u64>>` / `writeWithSnapshotFs→Promise<number|null>`，三支透传＝null）；`fs.writeTextFile` 回包加 `snapshot` 键，契约两支随迁（桌面注册表 returns＝契约真源由 tauriMirror/cargo 两颗尺咬住）；api:doc 再生；证人四颗：cargo 三支（Some(1)/新建 None/根外 None）・extensionHost R190 两臂（新建 null・覆盖正整数 seq＝两壳同一句话）・名册网本体 n2 锚随迁。其余 7 个桌面调用点交回的 seq 此束故意丢弃（`write_json` `.map(|_| ())`＝形状缝，回包扩到它们＝各自结案时逐颗缝）。
+- **首跑四红全是自家预言到的家**（②′网本体锚漂/tauriMirror 桌面注册 returns 没随迁/cargo 授权对账同因/ext 回包在 handler 外层重组丢 snapshot——R190 那格的 `-` 行一眼定位）＝8EX-A"四样同束"清单逐颗兑现，⛔ 一颗意外红。
+- **stub 补牙**：`getWorkspaceFolder` 桩此前不存在（真宿主 1.57+ 公开面）——R280 的 rootFor 兜底走的是回退支，本束补最长匹配实现并对真语义；snapshotsFs.test 头部旧 import 残段（vitest 双跑吃不到、`pnpm build` 的 tsc 吃得到）＝**判卷面不止 vitest** 又验一次。
+- **#179 全账收口**：罩（两壳）・对账（⑧/⑧′）・回包开口（本束）三件齐；**撤销 UI 消费端＝另役 #183**（在案：网都有了、按钮还没有）。
+- **读数**：全量 vitest **842/842（57 档）**・cargo **135/135**・`ext:check`/`build` 绿。开放名册剩 7 颗（141/142/157/158/161/173/181）。⛔ push。
+- **队列现读（下一刀）**：#161（语义真伪维——开放式设计题）；真机格归他五跑＝#141／#142／#157／#173／#158（sys.exec 浮卡、app:vscode×2、app:build、设置面板错键目检）。"⚠ 两处只改一处必红。"⛜ push。
+

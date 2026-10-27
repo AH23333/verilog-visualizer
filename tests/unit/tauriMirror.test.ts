@@ -997,6 +997,6 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     const sp = read('src-tauri/src/snapshots.rs');
     const m = rs.match(/export const KEEP_SNAPSHOTS = (\d+)/);
     expect(m, 'shared 那颗帽失踪＝主人搬家没通知尺').not.toBeNull();
-    expect(sp, 'Rust 字面与 shared 分岔').toContain('KEEP_SNAPSHOTS: usize = ' + m[1]);
+    expect(sp, 'Rust 字面与 shared 分岔').toContain('KEEP_SNAPSHOTS: usize = ' + m![1]);
   });
 });

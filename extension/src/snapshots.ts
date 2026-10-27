@@ -77,15 +77,16 @@ async function prune(snapRoot: vscode.Uri): Promise<void> {
   }
 }
 
-/** 写前快照＋落盘。语义＝桌面 write_with_snapshot 同形（①②③＋只出声分工，文件头有账）。 */
-export async function writeWithSnapshotFs(target: vscode.Uri, bytes: Uint8Array): Promise<void> {
+/** 写前快照＋落盘。语义＝桌面 write_with_snapshot 同形（①②③＋只出声分工，文件头有账）。
+ *  R284／#179 尾格：交回 `Some(seq)`＝这一枪真留了上一版；`null`＝透传三支之任一（回包 snapshot 键的主人）。 */
+export async function writeWithSnapshotFs(target: vscode.Uri, bytes: Uint8Array): Promise<number | null> {
   const root = rootFor(target);
-  if (!root) { await vscode.workspace.fs.writeFile(target, bytes); return; }           // 无工作区＝透传
+  if (!root) { await vscode.workspace.fs.writeFile(target, bytes); return null; }   // 无工作区＝透传
   const rel = relOf(root, target);
-  if (!rel) { await vscode.workspace.fs.writeFile(target, bytes); return; }            // ① 根外直写
+  if (!rel) { await vscode.workspace.fs.writeFile(target, bytes); return null; }    // ① 根外直写
   let old: Uint8Array | null = null;
   try { old = await vscode.workspace.fs.readFile(target); } catch { old = null; }
-  if (old === null) { await vscode.workspace.fs.writeFile(target, bytes); return; }    // ② 新建档
+  if (old === null) { await vscode.workspace.fs.writeFile(target, bytes); return null; }   // ② 新建档
   const snapRoot = vscode.Uri.joinPath(root, '.vv', 'snapshots');
   const seq = await nextSeq(snapRoot);
   const slot = vscode.Uri.joinPath(snapRoot, String(seq), ...rel);
@@ -100,4 +101,5 @@ export async function writeWithSnapshotFs(target: vscode.Uri, bytes: Uint8Array)
   await vscode.workspace.fs.writeFile(target, bytes);
   await recordIndex(snapRoot, { seq, at: Date.now(), rel: rel.join('/'), oldBytes: old.byteLength, newBytes: bytes.byteLength });
   await prune(snapRoot);
+  return seq;
 }

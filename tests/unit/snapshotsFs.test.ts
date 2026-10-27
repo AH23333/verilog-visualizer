@@ -1,7 +1,4 @@
 // R280 刀一 · 第二片：行为格（假盘四验）
-import { describe, it, expect, beforeEach } from 'vitest';
-import { resetVsCode, getVsCode } from '../unit/vscodeApiStub';
-
 // R280／#179 扩展壳回退网本体四验（桌面 snapshots.rs 六格的 TS 镜像；假盘跑、⛔ 真机依赖）。
 // 语义＝网头文件那四条：覆盖留旧版／新建直写／根外直写／槽位父链与 seq 递增照桌面同形。
 // 接线＝vitest 全局 alias `vscode`→vscodeApiStub（内存盘），同 extensionHost 的吃法。

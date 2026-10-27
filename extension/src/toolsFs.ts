@@ -185,7 +185,7 @@ export function registerFilesystemTools(): void {
       const target = argUri(a.uri, root);
       const rel = rootRel(root, target);
       const res = await writeSourceText(root, rel, String(a.content ?? ''), a.overwrite === true);
-      return { ...uriOut(target), bytes: res.bytes, created: res.created, replacedBytes: res.replacedBytes };
+      return { ...uriOut(target), bytes: res.bytes, created: res.created, replacedBytes: res.replacedBytes, snapshot: res.snapshot };
     },
   });
 }
@@ -195,7 +195,7 @@ export function registerFilesystemTools(): void {
  * （dispatch.ts）调同一颗，⛔ 出现第二套射程判断＝两壳分家的开始（vscodeShell 名册锁与 extensionHost
  * 的 R190 真打格各钉一头）。rel＝rootRel 折出的根相对名（根外的折回绝对形状，第一道拦下）。
  */
-export async function writeSourceText(root: vscode.Uri, rel: string, content: string, overwrite: boolean): Promise<{ bytes: number; created: boolean; replacedBytes: number | null }> {
+export async function writeSourceText(root: vscode.Uri, rel: string, content: string, overwrite: boolean): Promise<{ bytes: number; created: boolean; replacedBytes: number | null; snapshot: number | null }> {
       const segs = rel.split('/');
       const target = vscode.Uri.joinPath(root, ...segs);
       const base = segs[segs.length - 1] ?? '';
@@ -237,6 +237,6 @@ export async function writeSourceText(root: vscode.Uri, rel: string, content: st
           `[API_NOT_FOUND] fs.writeTextFile 没写：父目录不在（${segs.slice(0, -1).join('/') || rel}）`, '',
           '先用 fs.createFolder 建那一层目录，或把文件写到已存在的目录里');
       }
-      await writeWithSnapshotFs(target, bytes);   // R280／#179：旧版先留 .vv/snapshots（桌面 fs.writeTextFile 同位）
-      return { bytes: bytes.byteLength, created: onDisk === null, replacedBytes: onDisk };
+      const snap = await writeWithSnapshotFs(target, bytes);   // R280／#179：旧版先留 .vv/snapshots（桌面 fs.writeTextFile 同位）
+      return { bytes: bytes.byteLength, created: onDisk === null, replacedBytes: onDisk, snapshot: snap };
 }

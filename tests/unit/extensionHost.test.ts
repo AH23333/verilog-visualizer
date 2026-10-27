@@ -3559,7 +3559,7 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     // ②点头之后：盘上逐字相等＋回包吐落点（R166 那条纪律）
     vscode.state.modalChoice = '允许';
     const made: any = (await grab({ uri: 'gen.v', content: body })).ok;
-    expect(made).toMatchObject({ bytes: Buffer.byteLength(body), created: true, replacedBytes: null });
+    expect(made).toMatchObject({ bytes: Buffer.byteLength(body), created: true, replacedBytes: null, snapshot: null });   // R284：新建没上一版可留＝null
     expect(String(made.uri)).toContain('gen.v');
     expect(diskText('D:/p/gen.v')).toBe(body);
 
@@ -3569,6 +3569,9 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect(diskText('D:/p/gen.v')).toBe(body);
     const over: any = (await grab({ uri: 'gen.v', content: 'y\n', overwrite: true })).ok;
     expect(over).toMatchObject({ created: false, replacedBytes: Buffer.byteLength(body), bytes: 2 });
+    // R284／#179 尾格：覆盖那一枪回包说出留了第几版（新建那颗＝null，覆盖那颗＝正整数 seq）
+    expect(typeof over.snapshot, 'snapshot 键没随回包上账（两壳契约两支都写着它）').toBe('number');
+    expect(over.snapshot, 'seq 从 1 起⇔桌面 next_seq').toBeGreaterThanOrEqual(1);
     expect(diskText('D:/p/gen.v')).toBe('y\n');
 
     // ④五张射程脸：结构化文档／被跳过的目录／工程外／父目录不在／超帽（每张都得是带因的拒，⛔ 裸抛）

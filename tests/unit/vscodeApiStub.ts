@@ -512,6 +512,16 @@ function markParents(k: string) {
 
 export const workspace = {
   get workspaceFolders() { return state.workspaceFolders; },
+  /** 真宿主的归属查询（R284 补：回退网的 rootFor 要吃这颗）——按 path 前缀最长匹配。 */
+  getWorkspaceFolder: (u: Uri) => {
+    const up = (u && u.path ? u.path : '').toLowerCase();
+    let best: { uri: Uri, name: string, index: number } | undefined;
+    for (const w of (state.workspaceFolders || [])) {
+      const wp = (w.uri.path || '').replace(/\/+$/, '').toLowerCase();
+      if ((up === wp || up.startsWith(wp + '/')) && (!best || wp > (best.uri.path || '').replace(/\/+$/, '').toLowerCase())) best = w;
+    }
+    return best;
+  },
   /** 真宿主公开面（1.57+）：agent 信任闸读它；测试经 state.workspace.trusted 配置。 */
   get isTrusted() { return state.workspace.trusted !== false; },
   /** 每一颗都回 Thenable；失败走 rejection 通道（⛔ 回 `{ error }` 那种假形状） */

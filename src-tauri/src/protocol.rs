@@ -706,7 +706,7 @@ fn write_json(root: &Path, path: &Path, value: &Value) -> Result<(), String> {
         let _ = fs::create_dir_all(parent);
     }
     crate::snapshots::write_with_snapshot(root, path, serde_json::to_string_pretty(value).unwrap_or_default().as_bytes())
-        .map_err(|e| errf("HANDLER_ERROR", format!("绑定表落盘失败：{e}")))
+        .map(|_| ()).map_err(|e| errf("HANDLER_ERROR", format!("绑定表落盘失败：{e}")))
 }
 
 /// 重名自动 `(n)` 递增（与扩展壳 `getUniqueName` 同语义）。
@@ -2003,8 +2003,9 @@ pub(crate) fn write_text_at(root: &Path, rel: &str, content: &str, overwrite: bo
             return Err(errf("NOT_FOUND", format!("{label} 没写：父目录不在（{}）", parent.display())));
         }
     }
-    crate::snapshots::write_with_snapshot(&root, &path, content.as_bytes()).map_err(|e| errf("HANDLER_ERROR", format!("{label} 写盘失败：{e}"))) ?;
-    Ok(json!({ "path": rel, "bytes": bytes.len(), "created": on_disk.is_none(), "replacedBytes": on_disk }))
+    // R284／#179 尾格：seq 进回包——"这一枪留了第几版"由网本体说，⛔ 让调用方回头看目录猜。
+    let snap = crate::snapshots::write_with_snapshot(&root, &path, content.as_bytes()).map_err(|e| errf("HANDLER_ERROR", format!("{label} 写盘失败：{e}"))) ?;
+    Ok(json!({ "path": rel, "bytes": bytes.len(), "created": on_disk.is_none(), "replacedBytes": on_disk, "snapshot": snap }))
 }
 
 /// 姿态回包的纯体（颗数⛔ 写死在文案里那课的前车之鉴——这颗只说形状，读数全从参数来）。
