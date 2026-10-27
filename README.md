@@ -157,7 +157,7 @@ node tests/run-all.cjs   # 全量回归闸门（headless Edge，名册现读 78 
 | [📖 用户指南 User Guide](./docs/USER_GUIDE.md) | 两模式全部操作（双语 how-to） |
 | [🏗 架构 Architecture](./docs/ARCHITECTURE.md) | 模块图、数据流、关键决策（双语） |
 | [🧪 开发与测试 Development](./docs/DEVELOPMENT.md) | 环境、闸门体系、提交规范（双语） |
-| [📜 变更日志 CHANGELOG](./docs/CHANGELOG.md) | R37 → R245 逐批台账（keep-a-changelog；每批＝结案账＋读数） |
+| [📜 变更日志 CHANGELOG](./docs/CHANGELOG.md) | R37 → R282 逐批台账（keep-a-changelog；每批＝结案账＋读数） |
 | [🔌 VS Code 套壳迁移台账](./docs/MIGRATION_VSCODE.md) | 宿主真值：已落地层、CSP 实测结论、步骤射程、**真机点验单** |
 | [⚖️ 第三方许可 Third-Party Notices](./docs/THIRD_PARTY_NOTICES.md) | MPL-2.0 / BSD-2 / EPL-2.0 等义务声明 |
 | [🔧 沙盒实现细节 SANDBOX_DEV](./docs/SANDBOX_DEV.md) | 活文档：沙盒管线与探针教训 |

@@ -4,34 +4,194 @@
   "_口径": "`state:\"open\"` 的每一颗**必出现在** PRODUCT_FORM 最新那条「队列现读（下一刀）」行里（该行同时给工程刀顺序与归他的真机清单——#133 的病根就是读者拿队列当全集时漏了只在 §4 表里的颗）；队列行点到的 #号⛔ 在名册里＝幽灵，⛔ 指向一颗已 closed 的＝回潮。新加一颗开放项＝在这里加一行并把它排进队列，两处只改一处必红。R259 再加两条：⑤ **在册 open 的颗⛔ 允许 `docs/CHANGELOG.md` 的批次标题已宣布它结案**（stale-open：本档的 state 是从任务表抄的，而任务表自己就会过期——首跑就抓到 #172／#129／#108 三颗）；⑥ `closedIn` 里那颗批次号要追得到账（至少一颗有 CHANGELOG 标题，其余号至少在该档被提过）。结案宣告的正本＝CHANGELOG 标题行；PRODUCT_FORM 的队列短语⛔ 算（R246 就是把短语当正文判过 #129 的案）。",
   "_射程": "本名册只覆盖 `#NNN` 那一串**本地账本号**。⚠ 另有一族欠账住本地任务表而不住仓库（R4x～R13x 那批仪器／功能欠账，如「打开再保存 .djs 会换 cell id」「活闸 r7/r11/r20 的部件库时序」）——那批号⛔ 有 `#NNN`，尺也读不到任务表（它住在会话档，⛔ 进版本库）⇒ 队列⛔ 是全集，这一维登记为 **#181**。",
   "items": [
-    { "id": "#92", "state": "closed", "closedIn": "R260", "title": "开发入口那条命令把机器专属基座路径写死・README 曾让用户去改 package.json", "owner": "package.json scripts.app:vscode（基座位置改由 VV_STUDIO_HOME 说・默认臂那颗串逐字未动）＋新尺 tests/unit/devEntry.test.ts" },
-    { "id": "#108", "state": "closed", "closedIn": "R223（基线棘轮）＋R248（名册级对账）", "title": "跑批要自证「排入 N 格＝跑到 N 格」・尾上那颗桌面 favicon 404 的豁免要说清", "owner": "tests/_gateVerdict.cjs::rosterVerdict＋tests/run-all.cjs 的 roster.json 哨兵・豁免在 r164/r202 的 isImplicitFavicon（GATE_LAYERS ⑤ 那条『豁免要自带声明』）" },
-    { "id": "#129", "state": "closed", "closedIn": "R247（真身版）", "title": "假宿主的 DEFAULT_CONFIG 比真宿主交回的折叠结果瘦那笔形状债（⚠ 任务表把这颗写成『r164 两格喂字面量 config』＝同名两事，判据按 8AB 登记原句而⛔ 按队列短语）", "owner": "tests/unit/defaultConfigShape.test.ts＋shared/hostConfig.ts::HostConfig" },
-    { "id": "#141", "state": "open", "title": "桌面诊断那张区欠真机那一格（代码侧两半都在场）", "owner": "§6 真机点验单" },
-    { "id": "#142", "state": "open", "title": "菜单＋原生选目录＋换根的第一半已落，欠真机那一格（第二半→#157）", "owner": "§6 真机点验单" },
-    { "id": "#157", "state": "open", "title": "记住上次工程＋启动根三档回落＋首页说得出哪颗目录：欠真机五格与『认不到的枚举』那支证人", "owner": "§6 真机点验单＋src-tauri/src/project.rs::resolve_startup_root" },
-    { "id": "#158", "state": "open", "title": "界面语言／设置线余下＝发版形态那一跑（真机归他：扩展壳点开「设置与姿态」看那颗拼错的键带着 unknown 上屏）", "owner": "真机点验单（§6 那一族）・代码侧 R262 收了『`why:'unknown'` 两壳两张脸』那一维（主人 shared/jsonc.ts＋成对夹具 jsoncFixtures.json）、R263 收了『容器再往里那一层』那一维（报出来的相对名带域名）" },
-    { "id": "#182", "state": "closed", "closedIn": "R264（按码复核：前提被现读否掉＝撤下）", "title": "【R264 撤下】登记时说『顶层裸 `sandbox.x` 可能是别人的 section，判 unknown＝误指控』——现读否掉：折叠主人**本来就读**那一形（candidates 首位 `table[s.key]`），而那是 #154 有意放宽的四种在场形状之一", "owner": "证人＝`src-tauri/src/protocol.rs::get_config_reads_every_shape_an_editor_writes` 第四臂（盘上写 `{\"sandbox.gridSize\": 32}` 要说得出 32）＋`shared/hostConfigFixtures.json` 那批裸点分案——读得到＝点得名，两问同一颗口径，⛔ 分开收紧" },
-    { "id": "#161", "state": "open", "title": "源码注释里『假安全陈述』那一族：R265 收了**指针在场**那一维（反引号写的档名／符号必须真在仓库里），剩下『那句话讲的事本身⛔ 真』那一维仍⛔ 尺（#167 那把只管『现读 N 颗』计数句）", "owner": "已落＝`tests/unit/docPointers.test.ts`＋名册 `shared/docPointers.json`・欠＝语义真伪那一维（docs/GATE_LAYERS.md 第⑤节那族文档尺）" },
-    { "id": "#183", "state": "closed", "closedIn": "R277", "title": "行号指针那两维落尺：库外的逐颗点名住在哪颗依赖／哪个仓・同名多颗必须带目录前缀指认", "owner": "尺＝`tests/unit/docPointers.test.ts` ⑩（两向差集＋反件）与 ⑪（同名多颗那一档＝0 颗）；名册＝`shared/docPointers.json` 的 `outsideRefs`（逐行说 where＋why）；本批现读改口＝R265 那句手抄的「203／162／41」与今天的语料不等（颗数一律由那把尺现算，⛔ 再抄进登记：名册 918 那条原则）；顺手捞回一颗真谎＝`src/lib/exportUtils.ts` 注释里那颗 `App.tsx:1422/1438` 指的是**已随单页退役的那颗档**＝向读者承诺一件不存在的事，已改口成⛔ 报行号的说法" },
-    { "id": "#184", "state": "closed", "closedIn": "R268（一张名册・三颗消费者）", "title": "三颗 agent 入口对同一颗非法输入的失败回包⛔ 一张表逼同文：R267 修好那颗桥的静默丢行并各补证人，但「哪一层用哪副词表・每类非法输入在哪颗入口有下落」仍靠三处散着的格", "owner": "现读三入口＝`extension/src/mcpBridge.ts::handleMcpLine`（字符串码 BAD_REQUEST＋hint）・`src-tauri/src/mcpserver.rs::handle_line`（同形，证人 `handle_line_refuses_without_lying` 喂 \"not json\"）・发进包里的 `mcp/mcp-server.cjs`（JSON-RPC 数值码 -32700／-32600／-32601，证人＝`tests/unit/mcpBridge.test.ts` 的 R267 stdio 两格）。正解形状＝一颗名册（层 × 非法输入类 → 期望回包），三颗消费者各吃同一张表（同 `shared/*Fixtures.json` 那一族成对判）；⚠ 颗数与「哪颗入口还⛔ 有下落」要由尺现算，⛔ 再手抄进注释。【R268 落】正本＝`shared/agentEntryFailures.json`（层 × 非法输入类 → 期望回包・两副词表各钉各的层・skip 必带 why）；三颗消费者＝`tests/unit/mcpBridge.test.ts` 的 R268 三格（①名册自证・②扩展壳假宿主直调・③发进包里那颗桥真起进程）＋cargo `mcpserver::tests::agent_entry_failures_match_the_roster`。首跑即抓到两处两壳不同文：桌面缺 `tool` 那一支本来⛔ 带 hint（改由 `gates::hint_for` 现取）、扩展壳把调用方 `id` 折成 null 且收下 `tool: \"\"`（两条都已修）。余下没并的＝两壳「回包＋账」vs「只回包」那一维，写在各颗 `_note` 里＝另一刀" },
-    { "id": "#185", "state": "closed", "closedIn": "R269（帽落在字节缓冲那一维＋挖出入站按块解码）", "title": "桥那侧的入站一行⛔ 帽：客户端↔桥是裸 `stdinBuf += chunk` 无上限累积，而桌面管道那侧每一行有 `MAX_LINE` 拒单＝两副最坏情况不对称（一句半截的超大行会把那颗子进程吃到内存见底）", "owner": "现读落点＝`mcp/mcp-server.cjs` 的 `stdinBuf`（全仓 grep `MAX_LINE`／`1048576`／`byteLength` 在那颗档里＝0 命中）vs `src-tauri/src/mcpserver.rs` 那颗单行帽（`MAX_LINE` 那支回 BAD_REQUEST）。⚠ 为什么本批⛔ 顺手补：要按字节帽就得数 UTF-8 长度，而那颗量长的主人＝`shared/utf8Len.ts` 是 TS，桥是直跑的 `.cjs` ⛔ 得 require 它——自己数一遍＝正好撞上 `byteUnits` ②「第二份量长抄本」那把普查尺（R267 第一跑就是它拦下的：我那颗日志里的 `Buffer.byteLength` 被抓两颗）。正解要先定一颗口径＝桥能不能吃一颗共享的量长（生成一份 `.cjs` 小主人／还是把帽挪到字节缓冲累计那一维），定完再落。【R269 落・口径选后者】分帧改成**攒 Buffer 到 0x0a 才解码**⇒量长这件事本来就由 `Buffer.prototype.byteLength` 当场说得出（⛔ 第二份量长抄本＝普查尺恒绿），⛔ 为桥造一份 `.cjs` 小主人（多一份主人＝多一处漂移）。落＝`takeInbound(state, chunk)`（导出给台架 require・与 `pipeNameFor` 同形状）：整行越帽＝回 `-32600`「单行超 …B 帽」而⛔ 静默丢・没换行攒越两倍帽＝清缓冲＋回一句（那颗发进包里的 helper ⛔ 一路涨内存）。⚠ 同批挖出更坏的一格：旧形 `process.stdin.setEncoding('utf8')` ＝**每来一块各解一次**，一颗中文被两块写切开＝两个 U+FFFD＝agent 的中文正文带着坏字进闸、落盘、上账（R238／#170 修的是出站那一头，入站漏了＝同一颗档里两副口径）⇒ `byteUnits` 新增谓词咬这一形（落地前红两颗＝正本＋镜像・落地后 0）。证人＝`tests/unit/mcpBridge.test.ts` 的 R269 三格（切点逐颗试・帽与缓冲・真进程超帽）＋`byteUnits` ③④（三处 MAX_LINE 同值）；变异四臂 BAD=0。⚠ 这颗没进 `shared/agentEntryFailures.json`＝那颗是**尺寸**而⛔ 形状，且 1MB 字面量进名册会让 Rust 二进制跟着涨（`include_str!` 吃整档）——理由写在这里，⛔ 后来人以为是忘了。" },
-    { "id": "#186", "state": "closed", "closedIn": "R270（主人搬进 shared・两处消费者同一颗＋真子进程证人）", "title": "扩展壳跑 agent 后端那一跳还在**每来一块就解码一次**（`extension/src/agentRuntime.ts` 的 `flush(d.toString())` ＋字符串缓冲）＝R269 刚修那一族的**第三个方向**，且那颗缓冲⛔ 帽", "owner": "现读＝`extension/src/agentRuntime.ts` 里 `child.stdout?.on('data', (d) => flush(d.toString()))` 那一行，与 `flush` 里那颗 `let buf = ''`（字符串攒、每块各解一次）。同族四处已修两处・一处本就对：桥的出站（R238／#170）・桥的入站（R269／#185 `takeInbound`）・桌面读桥 stdout 用 `BufReader::lines()`＝按字节攒到换行⇒⛔ 这一形（现读为证，⛔ 把我这句当已修）。正解形状＝那颗 `flush` 改吃现成的主人 `frameLines(state, chunk)`（`extension/src/mcpBridge.ts` 已导出・同壳内⛔ 造第二颗主人），配 R269 那三格的同形证人（切点逐颗试・越帽有下落・清完下一行照收）。⚠ 为什么 R269⛔ 顺手修：那颗⛔ 在主发货形态的第一条链上（桌面才是主形态・`host.agentRun` 是扩展壳的一条侧路），且新谓词只咬 `process.stdin.setEncoding(` 那一形——`d.toString()` 这一形要先给 `byteUnits` 补一颗谓词再落，⛔ 先改码后配尺（名册 734：搬走一段代码要同批搬走指它的所有针）。【R270 落】主人搬进 `shared/lineFraming.ts`（那颗 runtime 的文件头写着「⛔ 依赖 vscode・保持可被 Node 单测」⇒ 从 mcpBridge import 会把 vscode 带进去；搬家同时搬针＝`tests/unit/mcpBridge.test.ts` 那四格改问 shared 那颗）；`flush(d.toString())` → `frameLines(outState, d)`＋stderr 同一颗＋越帽＝掐线并说一句（那句新话同批进 `i18n.en.ts` 的键＋值＝i18n 完备闸当场红过一次）。证人＝新档 `tests/unit/agentRuntime.test.ts` 两格：① 真起一颗子进程、把一颗三字节汉字切在两次写之间（隔 120ms）⇒交回面板的那句中文一字没坏＋终态 done 发得到；② 同一颗切点上**旧形必坏**＝夹具资格自证。变异一臂 BAD=0（把 stdout 改回按块解码→① 红・还原 sha 相等）。" },
-    { "id": "#172", "state": "closed", "closedIn": "R236（装载期）＋R245（即时换档）", "title": "应用内即时换语言：面板改那颗语言键当屏换措辞（⛔ 重载・⛔ remount，没保存的画布留着）", "owner": "src/i18n/index.ts::applyLanguageSetting＋src/i18n/useLocale.tsx::LocaleLive（四入口）＋tests/r245-locale-instant-gate.cjs" },
-    { "id": "#173", "state": "open", "title": "真机欠项：真命名管打一枪跨块中文长正文（分帧那一拍）", "owner": "§6 真机点验单" },
-    { "id": "#179", "state": "open", "title": "§10.4 回退网本体＝写前快照／undo（R256 只落了『记账半颗』）", "owner": "docs/AGENT_ARCH_DECISION.md §10.4；做完要同改四处『没有回退网』话（nls 双语・两壳 ALLOW_CLOSED・sys.exec 描述・README）。⚠ R271 现读改口：射程的**颗数与行号一律⛔ 再由这里手抄**（R264 那句手抄把 settings 保形写算成作品，同时漏掉画布保存与旧档迁移两颗＝照它建网＝最大的洞在网外面）。落点名册＝`shared/writeSites.json`（键＝档＋源内序号、每颗钉一段行锚）・尺＝`tests/unit/writeSites.test.ts`（漏登记／死条目／锚错位三向都抓）・该罩的三类＝用户文档／工程元数据／写盘适配器（进路那颗＝网挂在哪的答案；⚠ 现读扩展壳的写盘进路⛔ 止于一处＝同一形状各挂一条线，颗数与落点问 writeSites 那把尺按类别「写盘适配器」现算；网要么挂齐每一处，要么先把进路收成一颗主人）。正解形状＝一颗出口（`write_text_at` 那形的 `write_with_snapshot(root, rel, bytes, label)`）＋`.vv/snapshots/<seq>/<rootRel>` 镜像布局＋一颗 index 与保留帽＋一颗恢复出口（＝新工具：契约・gates 产品账・`api:doc`・两壳分发・`contractSchemas` ⑥「面×生产者」都要同批改）。R276 落了**前一半**＝扩展壳那颗写盘进路归一成一颗主人（旧形 `dispatch.vscodeFs` 与 `extension.ts` 里逐字相同的 `vscodeFsLike` 两份＝抄件已摘；闸＝`tests/unit/writeSites.test.ts` ⑦・名册里那颗 `class: 写盘适配器` 由尺数）；R278 落了**桌面半颗**＝新档 `src-tauri/src/snapshots.rs` 那颗 `write_with_snapshot` 出口＋`.vv/snapshots/<seq>/<rootRel>` 镜像布局＋`index.jsonl`＋保留帽 `KEEP_SNAPSHOTS`（快照写不成＝整枪拒写・原档一字不动；根外落点与「目标本来不存在」两条例外点名在册），桌面「该罩」那批名册行 `net` 已翻成 done，闸＝同档 ⑧。**还剩两格**＝① 扩展壳那一侧照同一颗出口罩上（那边仍有若干颗直接写面）；② 回包与账要说得出「上一版在哪一颗」＝那颗 `snapshot` 键动契约，须同改 `returns`・两壳分发・`contractSchemas` ⑥・`api:doc`，与①同批做才不会两壳两张脸。⚠ 逃生舱 `sys.exec` 那条路⛔ 在这张网里（shell 想写什么就写什么），故 README 与两处 `ALLOW_CLOSED` 那句「程序⛔ 能自动回退」照旧成立、本批⛔ 动它" },
-    { "id": "#180", "state": "closed", "closedIn": "R261", "title": "端点 `cli` 面：声明得出／开关翻得动／⛔ 入口走得进去，而 §9 那张调用方表把它列成活的类别", "owner": "docs/CONFIG_PROTOCOL.md §9 那一行＋闸②那句（现读改口・标『尚未接线』）・尺＝tests/unit/contractSchemas.test.ts ⑥（面×生产者 ⇄ 标记同文＋颗数挂主人）" },
-    { "id": "#181", "state": "open", "title": "名册的『全集』从哪来⛔ 有主人：住本地任务表而⛔ 住仓库的那一族欠账在名册射程外，队列⛔ 是全集", "owner": "本档 `_射程` 那颗说明・会话手工核（任务表住在会话档，仓库读不到⇒ 造⛔ 出尺，只能把口径落字）" },
-    { "id": "#133", "state": "closed", "closedIn": "R258", "title": "队列⛔ 过差集对账（两颗在册开放项没进队列）", "owner": "tests/_openItems.json＋tests/unit/openItems.test.ts（本批落的就是这两颗）" },
-    { "id": "#153", "state": "closed", "closedIn": "R251（束1）／R258 翻牌", "title": "活闸选择器按上屏文案认元素", "owner": "菜单/对话框稳定锚＋现读 40 颗三桶定性" },
-    { "id": "#146", "state": "closed", "closedIn": "R200 束16＋R201（#156）／R258 翻牌", "title": "桌面桥缺 sys.describeTool／sys.selfCheck", "owner": "D1＝§8AS・D2＝#156" },
-    { "id": "#136", "state": "closed", "closedIn": "R208＋R209（contractReaders）／R258 翻牌", "title": "契约字段要么有读者、要么从说明书里摘掉", "owner": "tests/unit/contractReaders.test.ts" },
-    { "id": "#178", "state": "closed", "closedIn": "R256（①）＋R254（②③）", "title": "T3 逃生舱回退网·记账半颗＋桌面开关格＋README 开关句", "owner": "shared/rollbackFacts.ts（自动回退本体另立 #179）" },
-    { "id": "#174", "state": "closed", "closedIn": "R242／R243（接盘）＋R255 对齐", "title": ".vv/api.json 覆盖的读取时机两壳同口径", "owner": "extension/src/toolRegistry.ts 与 customEditors 两颗决策漏斗头" }
-,
-    { "id": "#187", "state": "closed", "closedIn": "R272", "title": "桌面绑定表那颗写盘把落盘下落丢掉＝三张脸同谎（回包 Ok・通道发 bindingsWritten・账记 auto）", "owner": "R272 落：`src-tauri/src/protocol.rs` 的 `write_json`／`put_bindings_in_dir`／`set_binding_in_dir`／`write_doc_table`／`complete_bindings` 五处改交回下落；证人＝cargo 三格（可达性探针＋失败到调用方＋正件格读回盘）＋普查 `desktop_drops_no_write_outcome`＋扩展壳那一头的 `tests/unit/writeSites.test.ts` ⑥（两壳同一族⛔ 两副口径）" },
-    { "id": "#188", "state": "closed", "closedIn": "R273", "title": "doc 通道「写全配置」落盘失败时屏幕上没有那句话——出向名册补一颗失败回执", "owner": "R273 落＝出向名册长成 `bindingsWriteFailed` 那一颗：两壳都发（桌面 `complete_bindings` 的 `inspect_err`・扩展壳 catch 里 pushToWebview）・DocApp 第三张脸 `data-doc-bindfail`（⛔ 复用 `revert`／⛔ 发成功回执）・假宿主 `s.failBind` 演得到・尺⑮ 清单加颗＋「失败那一支⛔ 照发成功回执」那颗正则针・`extensionHost` 成对两格（真把那颗表那一发挡下＝红在回执缺席，拔掉钉子＝照发成功）" },
-    { "id": "#189", "state": "closed", "closedIn": "R274", "title": "画布「部件绑定」对话框那颗失败回得来、屏幕接不住＝只活在 console.warn 里", "owner": "R274 落：`src/doc/DocApp.tsx` 的 `handleBind` ⛔ 再走 `hostFire`（那颗是尽力而为＝回包没人接），改吃 `getHost().then(…).catch(…)`＝同一张红条（`data-doc-bindfail`）＋新句子（同批进 `src/i18n/en.ts` 键＋值）・`console.warn` 那句前缀原样留着（那些句子是有人在读的）；尺⑮ 三针（画布接得到・⛔ 再用那颗吞回包的形状・公共出口 `hostFire` 还在）＋`extensionHost` 宿主格（那颗表写不下去＝回带码错误・盘上原表一颗不动・拔掉钉子照写）＋台架一臂（把那颗写裹进 try/catch ⇒ 红在宿主格・还原 sha 相等）" },
-    { "id": "#190", "state": "closed", "closedIn": "R275", "title": "那两张画布脸（绑定失败：通道面与 RPC 面）补上浏览器腿证人", "owner": "活闸＝`tests/r154-dochost-persist-gate.cjs` 那颗档的 [8]～[13]（本批现读 17 PASS／0 FAIL）：真点部件库那颗部件→两张红条各上屏→收条→正件（两形都关掉时那张表真落）；静态针＝`tests/unit/tauriMirror.test.ts` ⑮ 那四颗锚。⚠ 登记时那句「与 #173 同一档性质＝归他跑」是我写错的：那颗假宿主两形早已备好、便宜的自动化进路在场⇒R275 现读改口，那颗真机格⛔ 因此少一格" }
+    {
+      "id": "#92",
+      "state": "closed",
+      "closedIn": "R260",
+      "title": "开发入口那条命令把机器专属基座路径写死・README 曾让用户去改 package.json",
+      "owner": "package.json scripts.app:vscode（基座位置改由 VV_STUDIO_HOME 说・默认臂那颗串逐字未动）＋新尺 tests/unit/devEntry.test.ts"
+    },
+    {
+      "id": "#108",
+      "state": "closed",
+      "closedIn": "R223（基线棘轮）＋R248（名册级对账）",
+      "title": "跑批要自证「排入 N 格＝跑到 N 格」・尾上那颗桌面 favicon 404 的豁免要说清",
+      "owner": "tests/_gateVerdict.cjs::rosterVerdict＋tests/run-all.cjs 的 roster.json 哨兵・豁免在 r164/r202 的 isImplicitFavicon（GATE_LAYERS ⑤ 那条『豁免要自带声明』）"
+    },
+    {
+      "id": "#129",
+      "state": "closed",
+      "closedIn": "R247（真身版）",
+      "title": "假宿主的 DEFAULT_CONFIG 比真宿主交回的折叠结果瘦那笔形状债（⚠ 任务表把这颗写成『r164 两格喂字面量 config』＝同名两事，判据按 8AB 登记原句而⛔ 按队列短语）",
+      "owner": "tests/unit/defaultConfigShape.test.ts＋shared/hostConfig.ts::HostConfig"
+    },
+    {
+      "id": "#141",
+      "state": "open",
+      "title": "桌面诊断那张区欠真机那一格（代码侧两半都在场）",
+      "owner": "§6 真机点验单"
+    },
+    {
+      "id": "#142",
+      "state": "open",
+      "title": "菜单＋原生选目录＋换根的第一半已落，欠真机那一格（第二半→#157）",
+      "owner": "§6 真机点验单"
+    },
+    {
+      "id": "#157",
+      "state": "open",
+      "title": "记住上次工程＋启动根三档回落＋首页说得出哪颗目录：欠真机五格与『认不到的枚举』那支证人",
+      "owner": "§6 真机点验单＋src-tauri/src/project.rs::resolve_startup_root"
+    },
+    {
+      "id": "#158",
+      "state": "open",
+      "title": "界面语言／设置线余下＝发版形态那一跑（真机归他：扩展壳点开「设置与姿态」看那颗拼错的键带着 unknown 上屏）",
+      "owner": "真机点验单（§6 那一族）・代码侧 R262 收了『`why:'unknown'` 两壳两张脸』那一维（主人 shared/jsonc.ts＋成对夹具 jsoncFixtures.json）、R263 收了『容器再往里那一层』那一维（报出来的相对名带域名）"
+    },
+    {
+      "id": "#182",
+      "state": "closed",
+      "closedIn": "R264（按码复核：前提被现读否掉＝撤下）",
+      "title": "【R264 撤下】登记时说『顶层裸 `sandbox.x` 可能是别人的 section，判 unknown＝误指控』——现读否掉：折叠主人**本来就读**那一形（candidates 首位 `table[s.key]`），而那是 #154 有意放宽的四种在场形状之一",
+      "owner": "证人＝`src-tauri/src/protocol.rs::get_config_reads_every_shape_an_editor_writes` 第四臂（盘上写 `{\"sandbox.gridSize\": 32}` 要说得出 32）＋`shared/hostConfigFixtures.json` 那批裸点分案——读得到＝点得名，两问同一颗口径，⛔ 分开收紧"
+    },
+    {
+      "id": "#161",
+      "state": "open",
+      "title": "源码注释里『假安全陈述』那一族：R265 收了**指针在场**那一维（反引号写的档名／符号必须真在仓库里），剩下『那句话讲的事本身⛔ 真』那一维仍⛔ 尺（#167 那把只管『现读 N 颗』计数句）",
+      "owner": "已落＝`tests/unit/docPointers.test.ts`＋名册 `shared/docPointers.json`・欠＝语义真伪那一维（docs/GATE_LAYERS.md 第⑤节那族文档尺）"
+    },
+    {
+      "id": "#183",
+      "state": "closed",
+      "closedIn": "R277",
+      "title": "行号指针那两维落尺：库外的逐颗点名住在哪颗依赖／哪个仓・同名多颗必须带目录前缀指认",
+      "owner": "尺＝`tests/unit/docPointers.test.ts` ⑩（两向差集＋反件）与 ⑪（同名多颗那一档＝0 颗）；名册＝`shared/docPointers.json` 的 `outsideRefs`（逐行说 where＋why）；本批现读改口＝R265 那句手抄的「203／162／41」与今天的语料不等（颗数一律由那把尺现算，⛔ 再抄进登记：名册 918 那条原则）；顺手捞回一颗真谎＝`src/lib/exportUtils.ts` 注释里那颗 `App.tsx:1422/1438` 指的是**已随单页退役的那颗档**＝向读者承诺一件不存在的事，已改口成⛔ 报行号的说法"
+    },
+    {
+      "id": "#184",
+      "state": "closed",
+      "closedIn": "R268（一张名册・三颗消费者）",
+      "title": "三颗 agent 入口对同一颗非法输入的失败回包⛔ 一张表逼同文：R267 修好那颗桥的静默丢行并各补证人，但「哪一层用哪副词表・每类非法输入在哪颗入口有下落」仍靠三处散着的格",
+      "owner": "现读三入口＝`extension/src/mcpBridge.ts::handleMcpLine`（字符串码 BAD_REQUEST＋hint）・`src-tauri/src/mcpserver.rs::handle_line`（同形，证人 `handle_line_refuses_without_lying` 喂 \"not json\"）・发进包里的 `mcp/mcp-server.cjs`（JSON-RPC 数值码 -32700／-32600／-32601，证人＝`tests/unit/mcpBridge.test.ts` 的 R267 stdio 两格）。正解形状＝一颗名册（层 × 非法输入类 → 期望回包），三颗消费者各吃同一张表（同 `shared/*Fixtures.json` 那一族成对判）；⚠ 颗数与「哪颗入口还⛔ 有下落」要由尺现算，⛔ 再手抄进注释。【R268 落】正本＝`shared/agentEntryFailures.json`（层 × 非法输入类 → 期望回包・两副词表各钉各的层・skip 必带 why）；三颗消费者＝`tests/unit/mcpBridge.test.ts` 的 R268 三格（①名册自证・②扩展壳假宿主直调・③发进包里那颗桥真起进程）＋cargo `mcpserver::tests::agent_entry_failures_match_the_roster`。首跑即抓到两处两壳不同文：桌面缺 `tool` 那一支本来⛔ 带 hint（改由 `gates::hint_for` 现取）、扩展壳把调用方 `id` 折成 null 且收下 `tool: \"\"`（两条都已修）。余下没并的＝两壳「回包＋账」vs「只回包」那一维，写在各颗 `_note` 里＝另一刀"
+    },
+    {
+      "id": "#185",
+      "state": "closed",
+      "closedIn": "R269（帽落在字节缓冲那一维＋挖出入站按块解码）",
+      "title": "桥那侧的入站一行⛔ 帽：客户端↔桥是裸 `stdinBuf += chunk` 无上限累积，而桌面管道那侧每一行有 `MAX_LINE` 拒单＝两副最坏情况不对称（一句半截的超大行会把那颗子进程吃到内存见底）",
+      "owner": "现读落点＝`mcp/mcp-server.cjs` 的 `stdinBuf`（全仓 grep `MAX_LINE`／`1048576`／`byteLength` 在那颗档里＝0 命中）vs `src-tauri/src/mcpserver.rs` 那颗单行帽（`MAX_LINE` 那支回 BAD_REQUEST）。⚠ 为什么本批⛔ 顺手补：要按字节帽就得数 UTF-8 长度，而那颗量长的主人＝`shared/utf8Len.ts` 是 TS，桥是直跑的 `.cjs` ⛔ 得 require 它——自己数一遍＝正好撞上 `byteUnits` ②「第二份量长抄本」那把普查尺（R267 第一跑就是它拦下的：我那颗日志里的 `Buffer.byteLength` 被抓两颗）。正解要先定一颗口径＝桥能不能吃一颗共享的量长（生成一份 `.cjs` 小主人／还是把帽挪到字节缓冲累计那一维），定完再落。【R269 落・口径选后者】分帧改成**攒 Buffer 到 0x0a 才解码**⇒量长这件事本来就由 `Buffer.prototype.byteLength` 当场说得出（⛔ 第二份量长抄本＝普查尺恒绿），⛔ 为桥造一份 `.cjs` 小主人（多一份主人＝多一处漂移）。落＝`takeInbound(state, chunk)`（导出给台架 require・与 `pipeNameFor` 同形状）：整行越帽＝回 `-32600`「单行超 …B 帽」而⛔ 静默丢・没换行攒越两倍帽＝清缓冲＋回一句（那颗发进包里的 helper ⛔ 一路涨内存）。⚠ 同批挖出更坏的一格：旧形 `process.stdin.setEncoding('utf8')` ＝**每来一块各解一次**，一颗中文被两块写切开＝两个 U+FFFD＝agent 的中文正文带着坏字进闸、落盘、上账（R238／#170 修的是出站那一头，入站漏了＝同一颗档里两副口径）⇒ `byteUnits` 新增谓词咬这一形（落地前红两颗＝正本＋镜像・落地后 0）。证人＝`tests/unit/mcpBridge.test.ts` 的 R269 三格（切点逐颗试・帽与缓冲・真进程超帽）＋`byteUnits` ③④（三处 MAX_LINE 同值）；变异四臂 BAD=0。⚠ 这颗没进 `shared/agentEntryFailures.json`＝那颗是**尺寸**而⛔ 形状，且 1MB 字面量进名册会让 Rust 二进制跟着涨（`include_str!` 吃整档）——理由写在这里，⛔ 后来人以为是忘了。"
+    },
+    {
+      "id": "#186",
+      "state": "closed",
+      "closedIn": "R270（主人搬进 shared・两处消费者同一颗＋真子进程证人）",
+      "title": "扩展壳跑 agent 后端那一跳还在**每来一块就解码一次**（`extension/src/agentRuntime.ts` 的 `flush(d.toString())` ＋字符串缓冲）＝R269 刚修那一族的**第三个方向**，且那颗缓冲⛔ 帽",
+      "owner": "现读＝`extension/src/agentRuntime.ts` 里 `child.stdout?.on('data', (d) => flush(d.toString()))` 那一行，与 `flush` 里那颗 `let buf = ''`（字符串攒、每块各解一次）。同族四处已修两处・一处本就对：桥的出站（R238／#170）・桥的入站（R269／#185 `takeInbound`）・桌面读桥 stdout 用 `BufReader::lines()`＝按字节攒到换行⇒⛔ 这一形（现读为证，⛔ 把我这句当已修）。正解形状＝那颗 `flush` 改吃现成的主人 `frameLines(state, chunk)`（`extension/src/mcpBridge.ts` 已导出・同壳内⛔ 造第二颗主人），配 R269 那三格的同形证人（切点逐颗试・越帽有下落・清完下一行照收）。⚠ 为什么 R269⛔ 顺手修：那颗⛔ 在主发货形态的第一条链上（桌面才是主形态・`host.agentRun` 是扩展壳的一条侧路），且新谓词只咬 `process.stdin.setEncoding(` 那一形——`d.toString()` 这一形要先给 `byteUnits` 补一颗谓词再落，⛔ 先改码后配尺（名册 734：搬走一段代码要同批搬走指它的所有针）。【R270 落】主人搬进 `shared/lineFraming.ts`（那颗 runtime 的文件头写着「⛔ 依赖 vscode・保持可被 Node 单测」⇒ 从 mcpBridge import 会把 vscode 带进去；搬家同时搬针＝`tests/unit/mcpBridge.test.ts` 那四格改问 shared 那颗）；`flush(d.toString())` → `frameLines(outState, d)`＋stderr 同一颗＋越帽＝掐线并说一句（那句新话同批进 `i18n.en.ts` 的键＋值＝i18n 完备闸当场红过一次）。证人＝新档 `tests/unit/agentRuntime.test.ts` 两格：① 真起一颗子进程、把一颗三字节汉字切在两次写之间（隔 120ms）⇒交回面板的那句中文一字没坏＋终态 done 发得到；② 同一颗切点上**旧形必坏**＝夹具资格自证。变异一臂 BAD=0（把 stdout 改回按块解码→① 红・还原 sha 相等）。"
+    },
+    {
+      "id": "#172",
+      "state": "closed",
+      "closedIn": "R236（装载期）＋R245（即时换档）",
+      "title": "应用内即时换语言：面板改那颗语言键当屏换措辞（⛔ 重载・⛔ remount，没保存的画布留着）",
+      "owner": "src/i18n/index.ts::applyLanguageSetting＋src/i18n/useLocale.tsx::LocaleLive（四入口）＋tests/r245-locale-instant-gate.cjs"
+    },
+    {
+      "id": "#173",
+      "state": "open",
+      "title": "真机欠项：真命名管打一枪跨块中文长正文（分帧那一拍）",
+      "owner": "§6 真机点验单"
+    },
+    {
+      "id": "#179",
+      "state": "open",
+      "title": "§10.4 回退网本体＝写前快照／undo（R256 只落了『记账半颗』）",
+      "owner": "docs/AGENT_ARCH_DECISION.md §10.4；做完要同改四处『没有回退网』话（nls 双语・两壳 ALLOW_CLOSED・sys.exec 描述・README）。⚠ R271 现读改口：射程的**颗数与行号一律⛔ 再由这里手抄**（R264 那句手抄把 settings 保形写算成作品，同时漏掉画布保存与旧档迁移两颗＝照它建网＝最大的洞在网外面）。落点名册＝`shared/writeSites.json`（键＝档＋源内序号、每颗钉一段行锚）・尺＝`tests/unit/writeSites.test.ts`（漏登记／死条目／锚错位三向都抓）・该罩的三类＝用户文档／工程元数据／写盘适配器（进路那颗＝网挂在哪的答案；⚠ 现读扩展壳的写盘进路⛔ 止于一处＝同一形状各挂一条线，颗数与落点问 writeSites 那把尺按类别「写盘适配器」现算；网要么挂齐每一处，要么先把进路收成一颗主人）。正解形状＝一颗出口（`write_text_at` 那形的 `write_with_snapshot(root, rel, bytes, label)`）＋`.vv/snapshots/<seq>/<rootRel>` 镜像布局＋一颗 index 与保留帽＋一颗恢复出口（＝新工具：契约・gates 产品账・`api:doc`・两壳分发・`contractSchemas` ⑥「面×生产者」都要同批改）。R276 落了**前一半**＝扩展壳那颗写盘进路归一成一颗主人（旧形 `dispatch.vscodeFs` 与 `extension.ts` 里逐字相同的 `vscodeFsLike` 两份＝抄件已摘；闸＝`tests/unit/writeSites.test.ts` ⑦・名册里那颗 `class: 写盘适配器` 由尺数）；R278 落了**桌面半颗**＝新档 `src-tauri/src/snapshots.rs` 那颗 `write_with_snapshot` 出口＋`.vv/snapshots/<seq>/<rootRel>` 镜像布局＋`index.jsonl`＋保留帽 `KEEP_SNAPSHOTS`（快照写不成＝整枪拒写・原档一字不动；根外落点与「目标本来不存在」两条例外点名在册），桌面「该罩」那批名册行 `net` 已翻成 done，闸＝同档 ⑧。**还剩两格**＝① 扩展壳那一侧照同一颗出口罩上（那边仍有若干颗直接写面）；② 回包与账要说得出「上一版在哪一颗」＝那颗 `snapshot` 键动契约，须同改 `returns`・两壳分发・`contractSchemas` ⑥・`api:doc`，与①同批做才不会两壳两张脸。⚠ 逃生舱 `sys.exec` 那条路⛔ 在这张网里（shell 想写什么就写什么），故 README 与两处 `ALLOW_CLOSED` 那句「程序⛔ 能自动回退」照旧成立、本批⛔ 动它"
+    },
+    {
+      "id": "#180",
+      "state": "closed",
+      "closedIn": "R261",
+      "title": "端点 `cli` 面：声明得出／开关翻得动／⛔ 入口走得进去，而 §9 那张调用方表把它列成活的类别",
+      "owner": "docs/CONFIG_PROTOCOL.md §9 那一行＋闸②那句（现读改口・标『尚未接线』）・尺＝tests/unit/contractSchemas.test.ts ⑥（面×生产者 ⇄ 标记同文＋颗数挂主人）"
+    },
+    {
+      "id": "#181",
+      "state": "open",
+      "title": "名册的『全集』从哪来⛔ 有主人：住本地任务表而⛔ 住仓库的那一族欠账在名册射程外，队列⛔ 是全集",
+      "owner": "本档 `_射程` 那颗说明・会话手工核（任务表住在会话档，仓库读不到⇒ 造⛔ 出尺，只能把口径落字）",
+      "note": "R282 会话手工核：旧仪器欠账（活闸部件库时序/打开再保存换 id 族）现读均已结（R20x 束与 #115/#159 账）；任务表本体仍住会话档⛔ 进册——口径保持开放，这一维永远靠接手人跑一遍，尺⛔ 造"
+    },
+    {
+      "id": "#133",
+      "state": "closed",
+      "closedIn": "R258",
+      "title": "队列⛔ 过差集对账（两颗在册开放项没进队列）",
+      "owner": "tests/_openItems.json＋tests/unit/openItems.test.ts（本批落的就是这两颗）"
+    },
+    {
+      "id": "#153",
+      "state": "closed",
+      "closedIn": "R251（束1）／R258 翻牌",
+      "title": "活闸选择器按上屏文案认元素",
+      "owner": "菜单/对话框稳定锚＋现读 40 颗三桶定性"
+    },
+    {
+      "id": "#146",
+      "state": "closed",
+      "closedIn": "R200 束16＋R201（#156）／R258 翻牌",
+      "title": "桌面桥缺 sys.describeTool／sys.selfCheck",
+      "owner": "D1＝§8AS・D2＝#156"
+    },
+    {
+      "id": "#136",
+      "state": "closed",
+      "closedIn": "R208＋R209（contractReaders）／R258 翻牌",
+      "title": "契约字段要么有读者、要么从说明书里摘掉",
+      "owner": "tests/unit/contractReaders.test.ts"
+    },
+    {
+      "id": "#178",
+      "state": "closed",
+      "closedIn": "R256（①）＋R254（②③）",
+      "title": "T3 逃生舱回退网·记账半颗＋桌面开关格＋README 开关句",
+      "owner": "shared/rollbackFacts.ts（自动回退本体另立 #179）"
+    },
+    {
+      "id": "#174",
+      "state": "closed",
+      "closedIn": "R242／R243（接盘）＋R255 对齐",
+      "title": ".vv/api.json 覆盖的读取时机两壳同口径",
+      "owner": "extension/src/toolRegistry.ts 与 customEditors 两颗决策漏斗头"
+    },
+    {
+      "id": "#187",
+      "state": "closed",
+      "closedIn": "R272",
+      "title": "桌面绑定表那颗写盘把落盘下落丢掉＝三张脸同谎（回包 Ok・通道发 bindingsWritten・账记 auto）",
+      "owner": "R272 落：`src-tauri/src/protocol.rs` 的 `write_json`／`put_bindings_in_dir`／`set_binding_in_dir`／`write_doc_table`／`complete_bindings` 五处改交回下落；证人＝cargo 三格（可达性探针＋失败到调用方＋正件格读回盘）＋普查 `desktop_drops_no_write_outcome`＋扩展壳那一头的 `tests/unit/writeSites.test.ts` ⑥（两壳同一族⛔ 两副口径）"
+    },
+    {
+      "id": "#188",
+      "state": "closed",
+      "closedIn": "R273",
+      "title": "doc 通道「写全配置」落盘失败时屏幕上没有那句话——出向名册补一颗失败回执",
+      "owner": "R273 落＝出向名册长成 `bindingsWriteFailed` 那一颗：两壳都发（桌面 `complete_bindings` 的 `inspect_err`・扩展壳 catch 里 pushToWebview）・DocApp 第三张脸 `data-doc-bindfail`（⛔ 复用 `revert`／⛔ 发成功回执）・假宿主 `s.failBind` 演得到・尺⑮ 清单加颗＋「失败那一支⛔ 照发成功回执」那颗正则针・`extensionHost` 成对两格（真把那颗表那一发挡下＝红在回执缺席，拔掉钉子＝照发成功）"
+    },
+    {
+      "id": "#189",
+      "state": "closed",
+      "closedIn": "R274",
+      "title": "画布「部件绑定」对话框那颗失败回得来、屏幕接不住＝只活在 console.warn 里",
+      "owner": "R274 落：`src/doc/DocApp.tsx` 的 `handleBind` ⛔ 再走 `hostFire`（那颗是尽力而为＝回包没人接），改吃 `getHost().then(…).catch(…)`＝同一张红条（`data-doc-bindfail`）＋新句子（同批进 `src/i18n/en.ts` 键＋值）・`console.warn` 那句前缀原样留着（那些句子是有人在读的）；尺⑮ 三针（画布接得到・⛔ 再用那颗吞回包的形状・公共出口 `hostFire` 还在）＋`extensionHost` 宿主格（那颗表写不下去＝回带码错误・盘上原表一颗不动・拔掉钉子照写）＋台架一臂（把那颗写裹进 try/catch ⇒ 红在宿主格・还原 sha 相等）"
+    },
+    {
+      "id": "#190",
+      "state": "closed",
+      "closedIn": "R275",
+      "title": "那两张画布脸（绑定失败：通道面与 RPC 面）补上浏览器腿证人",
+      "owner": "活闸＝`tests/r154-dochost-persist-gate.cjs` 那颗档的 [8]～[13]（本批现读 17 PASS／0 FAIL）：真点部件库那颗部件→两张红条各上屏→收条→正件（两形都关掉时那张表真落）；静态针＝`tests/unit/tauriMirror.test.ts` ⑮ 那四颗锚。⚠ 登记时那句「与 #173 同一档性质＝归他跑」是我写错的：那颗假宿主两形早已备好、便宜的自动化进路在场⇒R275 现读改口，那颗真机格⛔ 因此少一格"
+    }
   ]
 }
