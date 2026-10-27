@@ -49,18 +49,23 @@ export async function probeRollback(cwd: string): Promise<VVRollbackFacts> {
   const git = (args: string[]) => execFileP('git', args, {
     cwd, timeout: ROLLBACK_PROBE_MS, windowsHide: true, maxBuffer: 512 * 1024, encoding: 'utf8',
   });
-  const headP = git(['rev-parse', 'HEAD']).then((r) => String(r.stdout ?? '').trim());
-  const dirtyP = git(['status', '--porcelain']).then((r) => String(r.stdout ?? '').trim().length > 0);
-  const out: VVRollbackFacts = { head: null, dirty: null, why: null };
+  // ⚠ 两颗拒单要**在创建那一拍**接住（`.then(成功, 失败)`＝本仓 `then(...)` 适配器那个形状）。
+  //   分成"先 await 这一颗、再 await 那一颗"会留出一个窗口：第二颗在这几毫秒里已经拒了而⛔ 有人接
+  //   ⇒ 进程级 `unhandledRejection`——扩展宿主凭空多一条故障（读数与那句 why 明明都答对了）。
+  const headP = git(['rev-parse', 'HEAD']).then(
+    (r) => ({ sha: String(r.stdout ?? '').trim(), err: null as string | null }),
+    (e) => ({ sha: null as string | null, err: `rev-parse: ${whyOf(e)}` }),
+  );
+  const dirtyP = git(['status', '--porcelain']).then(
+    (r) => ({ dirty: String(r.stdout ?? '').trim().length > 0, err: null as string | null }),
+    (e) => ({ dirty: null as boolean | null, err: `status: ${whyOf(e)}` }),
+  );
+  const [h, d] = await Promise.all([headP, dirtyP]);
+  const out: VVRollbackFacts = { head: h.sha || null, dirty: d.dirty, why: null };
   const whys: string[] = [];
-  try {
-    const sha = await headP;
-    out.head = sha || null;                                    // 空串⛔ 进账（读成"仓库没有 commit"）
-    if (!sha) whys.push('rev-parse: 空输出');
-  } catch (e) { whys.push(`rev-parse: ${whyOf(e)}`); }
-  try {
-    out.dirty = await dirtyP;
-  } catch (e) { whys.push(`status: ${whyOf(e)}`); }            // dirty 保持 null＝未知，⛔ 折成 false
+  if (h.err) whys.push(h.err);
+  else if (!h.sha) whys.push('rev-parse: 空输出');              // 空串⛔ 进账（读成"仓库没有 commit"）
+  if (d.err) whys.push(d.err);                                  // dirty 保持 null＝未知，⛔ 折成 false
   out.why = whys.length ? whys.join(' | ') : null;
   return out;
 }

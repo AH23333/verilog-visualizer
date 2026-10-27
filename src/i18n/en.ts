@@ -53,6 +53,8 @@ export const EN: Record<string, string> = {
   '画布上没有电路可导出。': 'No circuit on the canvas to export.',
   '这份编译没有产出综合网表，无法导出。': 'This compilation produced no synthesized netlist to export.',
   '已导出：{path}': 'Exported: {path}',
+  // R299／#192：另存框里盖掉了别人的档 ⇒ 旧文被写前快照网留下，那句版号从此上屏（两颗画布共用这一句）
+  '（覆盖了那份档，旧文留在第 {n} 版）': ' (overwrote that file; the old copy is kept as version {n})',
   '打开所在目录': 'Reveal in file explorer',
   '打开所在目录失败：': 'Could not reveal in file explorer: ',
   '导出已取消（没有写文件）。': 'Export cancelled (no file was written).',
@@ -627,6 +629,9 @@ export const EN: Record<string, string> = {
   '这一版没能写进文件，画布已回到磁盘上的那一份——你刚才改的没保住。': 'This version could not be written to the file; the canvas fell back to what is on disk — your edits were lost.',
   '绑定表没写成：这一版绑定记录没能落盘——你画的还在画布上，那条提示条也不会自己消失。': 'The binding table could not be written: this set of binding records never reached the disk — your canvas is untouched, and that notice bar will not dismiss itself.',
   '这条绑定没写成：画布现在还在用它，但盘上没落——重新打开这份文档就会丢。': 'This binding could not be written: the canvas is still using it, but it never reached the disk — reopen this document and it will be gone.',
+  // R299／#192：绑定那张表的落点从此上屏（宿主交回的路径此前被整颗丢掉）・"这份文档还没落到盘上"那一支也不再哑巴
+  '这条绑定只在眼前这一回有效：这份文档还没落到盘上，⛔ 有表可写——重开就会丢。': 'This binding only lasts for this session: the document is not on disk yet, so there is no table to write to — reopen it and the binding is gone.',
+  '这条绑定写进了：{table}': 'This binding was written to: {table}',
   '知道了': 'Got it',
   '这份文档没能打开：': 'This document could not be opened: ',
   '它可能刚被改名或删掉——回首页挑一份还在的。': 'It may have just been renamed or deleted — go back to the start page and pick one that is still there.',
@@ -789,4 +794,26 @@ export const EN: Record<string, string> = {
   '（没给名字的旧档）': '(unnamed legacy save)',
   '拒绝': 'Deny',
   '允许': 'Allow',
+
+  // ===== 回退网消费端（SnapshotDialog／DocApp「上一版」，R289／#191） =====
+  '上一版': 'Previous version',
+  '上一版（写前快照）': 'Previous versions (pre-write snapshots)',
+  '退回＝把那一版的正文原样写回这份文档。这一步自己也会留版，退错了还能再退回来。': 'Restoring writes that exact version back into this document. The restore itself is snapshotted too, so a wrong pick can be undone the same way.',
+  '没能问出版本清单：': 'Could not read the version list:',
+  '正在问宿主这一档留过哪几版…': 'Asking the host which versions this file kept…',
+  '这份工程还没有快照索引（.vv/snapshots/index.jsonl）＝这些档从没被程序覆盖过。': 'This project has no snapshot index yet (.vv/snapshots/index.jsonl) — nothing has been overwritten by the program so far.',
+  '这一档还没留过上一版（从没被覆盖过，或留的版已随保留帽剪掉）。': 'This file kept no previous version (never overwritten, or the stored versions were already pruned to the cap).',
+  '第 {n} 版': 'Version {n}',
+  '{old} → {fresh} 字节': '{old} → {fresh} bytes',
+  '退回中…': 'Restoring…',
+  '退回这一版': 'Restore this version',
+  '槽已不在（随保留帽剪掉）': 'Slot gone (pruned to the cap)',
+  '共 {total} 版，这里列出 {shown} 版。': '{total} versions in all, {shown} listed here.',
+  '工程里的版本比这更多——宿主这次只读出前 {n} 版（清单帽）。': 'The project holds more versions than this — the host returned only the first {n} (list cap).',
+  '索引里有 {n} 行读不懂，没列进来。': '{n} index line(s) could not be parsed and were left out.',
+  '最多留 {n} 版。': 'At most {n} versions are kept.',
+  '时间没记到': 'no timestamp recorded',
+  '这份文档还没落到盘上，因此没有上一版可退。': 'This document has not been written to disk yet, so there is no previous version to restore.',
+  // R297／#195：编译画布那颗「上一版」——两页的"还没落到盘上"成因不同，⛔ 共用同一句话
+  '这份源码还没落到盘上，因此没有上一版可退。': 'This source file is not on disk yet, so there is no previous version to restore.',
 };

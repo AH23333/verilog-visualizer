@@ -1,0 +1,65 @@
+/**
+ * R292：跑批名册的**差集**从此有一把尺（#181 那一族里"住仓库里"的那一半）。
+ *
+ * 现读起因：R290 顺手数到 `tests/` 里以 `-gate` 结尾的活闸形状与 `run-all.cjs` 的 `GATES` 名册差四颗，
+ * 而"跑批全绿"这句话当时**听不出**少跑了谁——那四颗里有真漏登的（`r202`／`r150`，都绿、都有判定），
+ * 也有真该留在名册外的（`qc-gate`＝纯复现档、`r116-compile-flow-gate`＝档头逐字写明不进）。
+ * 两种下落以前只能靠人想起来；本档把"要么在名册、要么点名豁免并写理由"落成判据。
+ *
+ * ⚠ 豁免⛔ 是一句白名单：两颗豁免各自还要过**它自己的形状**（复现档⛔ 打印判定、SKIP 档档头那句话在场），
+ *   否则豁免会变成"把漏登改名"的入口（与 #181 的"名册⛔ 是全集"是同一条病）。
+ */
+import { describe, it, expect } from 'vitest';
+import { readdirSync, readFileSync } from 'fs';
+import { join } from 'path';
+
+const SRC = readFileSync('tests/run-all.cjs', 'utf8');
+const roster = new Set(((SRC.match(/const GATES = \[([\s\S]*?)\]/) || ['', ''])[1].match(/'[^']+'/g) || [])
+  .map((s) => s.slice(1, -1)));
+const gateFiles = readdirSync('tests').filter((f) => f.endsWith('-gate.cjs')).map((f) => f.replace(/\.cjs$/, ''));
+const read = (n: string) => readFileSync(join('tests', n + '.cjs'), 'utf8');
+
+/** 名册外的豁免：颗数由尺数，理由必须**当场验形状**，⛔ 只写一句"我记得它是有意的"。 */
+const EXEMPT: Record<string, string> = {
+  'qc-gate': '纯复现／读数档：全档⛔ 打印 PASS/FAIL 判定，`finally` 里恒 `process.exit(0)`＝没下落也退 0——正是 run-all 档头那句"混进来只会污染汇总"',
+  'r116-compile-flow-gate': '档头逐字写明「不进 run-all GATES」：默认编译流（旧流 techmap 门阵）下自动 SKIP 退出，8 项判据只在 EXPERIMENTAL_FLOW 改 true 后有效',
+};
+
+describe('R292·跑批名册差集（-gate 形状的活闸要么在册、要么点名豁免）', () => {
+  it('①射程非空：盘上确有 `-gate` 形状的档，且名册也确有颗数（一把尺量到 0 颗＝它聋了）', () => {
+    expect(gateFiles.length, '盘上 -gate 档颗数').toBeGreaterThanOrEqual(40);
+    expect(roster.size, 'run-all 的 GATES 名册颗数').toBeGreaterThanOrEqual(70);
+  });
+
+  it('②差集里每颗都被点名豁免（新添一颗 -gate 档而⛔ 进名册⛔ 豁免＝这一格当场红）', () => {
+    const off = gateFiles.filter((f) => !roster.has(f));
+    const unexplained = off.filter((f) => !EXEMPT[f]);
+    expect(unexplained, `这几颗有判定的形状⛔ 在名册、也⛔ 被点名豁免：${unexplained.join(' / ')}`).toEqual([]);
+  });
+
+  it('③豁免那颗档真长成它被豁免的理由（⛔ 拿豁免当"改个名字就合法"的入口）', () => {
+    const qc = read('qc-gate');
+    expect(qc, '复现档一旦开始打印 PASS/FAIL 就该进名册、⛔ 再挂豁免').not.toMatch(/\bPASS\b|\bFAIL\b/);
+    expect(qc, '恒退 0＝没有判定可言').toMatch(/process\.exit\(0\)/);
+    const r116 = read('r116-compile-flow-gate');
+    expect(r116, 'SKIP 档那句"不进 run-all GATES"是它豁免的凭据').toContain('不进 run-all GATES');
+  });
+
+  it('④豁免名单里⛔ 有死条目（那颗档被删了／改名进了名册，豁免要一起摘）', () => {
+    const dead = Object.keys(EXEMPT).filter((n) => !gateFiles.includes(n) || roster.has(n));
+    expect(dead, `这些豁免对象已经不成立：${dead.join(' / ')}`).toEqual([]);
+  });
+
+  it('⑤名册颗数与门面那句"现读 N 格"同值（两处只改一处必红＝#866 那一族）', () => {
+    const claims = JSON.parse(readFileSync('shared/selfClaims.json', 'utf8'));
+    const flat = JSON.stringify(claims);
+    const gateClaim = (claims.claims || flat.match(/gateRoster[\s\S]*?\}/)?.[0] || '');
+    const quoted = JSON.stringify(gateClaim).match(/名册现读 (\d+) 格/);
+    expect(quoted, 'selfClaims 里那颗 gateRoster 陈述不见了＝改名要同批动这把尺').not.toBeNull();
+    expect(Number(quoted![1]), '门面那句数 ⇄ run-all 名册颗数').toBe(roster.size);
+    const readme = readFileSync('README.md', 'utf8');
+    const rn = readme.match(/名册现读 (\d+) 格/);
+    expect(rn, 'README 那句"名册现读 N 格"是门面，掉字要响').not.toBeNull();
+    expect(Number(rn![1]), 'README ⇄ 名册颗数').toBe(roster.size);
+  });
+});

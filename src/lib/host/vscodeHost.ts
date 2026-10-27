@@ -16,7 +16,7 @@
  * 宿主→webview 还有两条**单向推送**（不走 RPC 应答）：`{vvh:'push', op:'compile'|'sim'|'export'|
  * 'configChanged'}`（画布）与 `{vvh:'doc', op:'init'|'revert'}`（.djs 文档）——各自入口自己监听。
  */
-import { HostUnsupported, type HostConfig, type ProjectHost } from './host';
+import { HostUnsupported, type ExportReceipt, type HostConfig, type ProjectHost, type SnapshotList, type SnapshotRestore } from './host';
 
 interface VsCodeApi {
   postMessage(message: unknown): void;
@@ -105,9 +105,10 @@ export const vscodeHost: ProjectHost = {
   getConfig: () => rpc<HostConfig>('getConfig'),
   // R203/#155：就地改一颗——写前验证在宿主那颗折叠主人（类型/名单/上下限拒单带 why），回包＝新鲜全量
   updateConfig: (key: string, value: string | number | boolean) => rpc<HostConfig>('updateConfig', { key, value }),
-  // 5 分钟：等用户在"另存为"对话框里操作（取消＝data:false 而不是错误；确认＝data:"落点路径"）
+  // 5 分钟：等用户在"另存为"对话框里操作（R299／#192 起回包是三颗各说一件事的对象：
+  // 取消＝`cancelled:true`・写成＝`savedAs` 带落点・覆盖过＝`snapshot` 交出留下的版号）
   saveExportFile: async (bytes, defaultName, mime) =>
-    rpc<string | false>('saveExportFile', { base64: bytesToBase64(bytes), defaultName, mime }, 300000),
+    rpc<ExportReceipt>('saveExportFile', { base64: bytesToBase64(bytes), defaultName, mime }, 300000),
 
   // 片 4（R135）：Problems/Output 的 workbench 接管——Extension Host 侧落
   // DiagnosticCollection / OutputChannel（dispatch 的 publishProblems/appendOutput 分支）。
@@ -130,6 +131,11 @@ export const vscodeHost: ProjectHost = {
   // R212·§4#2 收尾（一键开目录）：无实参＝闸（落点只在宿主手里，桥上⛔ 传路径）；
   // 会话里还没导出过＝宿主拒（NOT_FOUND），由调用方上屏
   revealLastExport: () => rpc<void>('revealLastExport', {}),
+
+  // R289／#191 回退网消费端两臂（泛型实参写**命名接口**：内联对象带分号会截断 vscodeShell 那颗
+  // 「前端调用表」尺的抽取，宿主名册上就会多出一颗"没人调"的方法而闸门看不见——desktop.ts 头部记过同款坑）
+  listSnapshots: (path) => rpc<SnapshotList>('listSnapshots', { path }),
+  restoreSnapshot: (path, seq) => rpc<SnapshotRestore>('restoreSnapshot', { path, seq }),
 };
 
 /**

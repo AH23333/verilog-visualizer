@@ -17,8 +17,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 /// 保留最近几版（每版一颗目录）。帽是产品裁量：够退回"刚才那一步"，而⛔ 让 `.vv/` 长成盘洞。
 pub(crate) const KEEP_SNAPSHOTS: usize = 20;
+/// 索引档的名字——**布局的主人**：写侧（`record_index`／`prune`）与读侧（`rollback` 那颗消费者）都从这颗键取，
+/// ⛔ 出现第二份字面串（消费者自己拼＝网改了名而读的人不知道，那比⛔ 有消费者更坏）。
+pub(crate) const INDEX_NAME: &str = "index.jsonl";
 
-fn root_of_snapshots(root: &Path) -> PathBuf {
+pub(crate) fn root_of_snapshots(root: &Path) -> PathBuf {
     root.join(".vv").join("snapshots")
 }
 
@@ -76,7 +79,7 @@ fn record_index(root: &Path, seq: u64, rel: &Path, old_bytes: usize, new_bytes: 
         "oldBytes": old_bytes, "newBytes": new_bytes,
     });
     let _ = fs::create_dir_all(&dir);
-    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(dir.join("index.jsonl")) {
+    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(dir.join(INDEX_NAME)) {
         let _ = writeln!(f, "{line}");
     } else {
         eprintln!("[vv-host] 快照索引写不进 index.jsonl（那一版文件本身在盘上）");
@@ -98,6 +101,21 @@ fn prune(root: &Path) {
     }
     for seq in seqs.iter().take(seqs.len() - KEEP_SNAPSHOTS) {
         let _ = fs::remove_dir_all(dir.join(seq.to_string()));
+    }
+    // R288／#179 余账：index.jsonl 同步随剪——⛔ 留指向已删槽的幽灵行（"只增不单删"两壳互认的欠项，今天平掉）。
+    let alive: Vec<u64> = seqs.iter().rev().take(KEEP_SNAPSHOTS).copied().collect();
+    if let Ok(idx) = fs::read_to_string(dir.join(INDEX_NAME)) {
+        let min_alive = alive.iter().min().copied().unwrap_or(0);   // 数值比较（⇔幽灵判定同款 extract）——行串匹配在 Windows 行尾下不稳（R288 首跑实测全滤＝索引清零）
+        let kept: Vec<&str> = idx.lines().filter(|l| match l.find("\"seq\":") {
+            Some(k) => l[k + 6..].chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse::<u64>().map_or(false, |n| n >= min_alive),
+            None => false,
+        }).collect();
+        if kept.len() != idx.lines().count() {
+            // ⑥ 口径：写了就得有下落——索引随剪落空要喊一耳朵（槽已删、索引还指着＝下一任读者的假退路）。
+            if let Err(e) = fs::write(dir.join(INDEX_NAME), kept.join("\n") + if kept.is_empty() { "" } else { "\n" }) {
+                eprintln!("[vv-host] 索引随剪没落成（幽灵行仍指着已删槽）: {e}");
+            }
+        }
     }
 }
 
@@ -167,6 +185,16 @@ mod tests {
         assert_eq!(kept, KEEP_SNAPSHOTS, "留住的版数必须恰等于帽");
         let newest = dir.join((KEEP_SNAPSHOTS + 5).to_string()).join("top.djs");
         assert_eq!(fs::read_to_string(&newest).unwrap(), format!("v{}", KEEP_SNAPSHOTS + 4), "最新那一版留的是它被换掉前的正文");
+        // R288：index.jsonl 同步随剪——每行 seq 必须落在活着的窗口里（幽灵行＝读者指着已删槽说"能退"）。
+        let idx = fs::read_to_string(dir.join("index.jsonl")).unwrap();
+        let ghost: Vec<&str> = idx.lines()
+            .filter(|l| match l.find("\"seq\":") { Some(k) => {
+                let n: u64 = l[k + 6..].chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().unwrap_or(0);
+                n < 6   // 剪后活窗＝seq 6..=KEEP+5
+            } None => true })
+            .collect();
+        assert!(ghost.is_empty(), "索引里留着已删槽的幽灵行：{ghost:?}");
+        assert_eq!(idx.lines().count(), KEEP_SNAPSHOTS, "index 行数该恰等于活版数（每版一行）");
         let _ = fs::remove_dir_all(&root);
     }
 

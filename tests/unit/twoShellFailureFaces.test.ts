@@ -1,0 +1,104 @@
+// R304／#197：两壳**失败回包**成对尺——同一行非法请求喂两具壳的桥入口镜像，比 `ok:false` 那张信封。
+//
+// 为什么单独问失败面：成功面的键集由 R303 那把尺罩住了，而 agent 拿到一句拒绝时读的是**另一张脸**——
+// 码（下一步的类别）・句子（这一枪哪颗错了）・`traceId`（去账里查这一笔）・`hint`（怎么修）。
+// 少一颗，两具壳的修法就不一样：#119（桌面信封缺 `hint`）与 #184（空名那支⛔ 还 `id`）都是这一族的脸，
+// 而它们都是**逐颗被发现**的，此前⛔ 有一把尺系统地问过"同一颗非法输入，两具壳交回哪几颗键"。
+//
+// 两翼＝同一协议的镜像入口：扩展壳 `mcpBridge.ts::handleMcpLine(context, line)` ⇄ 桌面 `mcpserver.rs::handle_line(root, line, host)`。
+// 桌面那一翼的形状住 `shared/twoShellFailureFaces.json`，由 cargo `failure_envelopes_pair_across_the_two_shells` **两向**钉住。
+// @vitest-environment node
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'path';
+
+const ROOT = path.resolve(__dirname, '..', '..');
+type Stub = typeof import('./vscodeApiStub');
+
+let vscode: Stub;
+beforeEach(async () => {
+  vi.resetModules();
+  vscode = await import('vscode') as unknown as Stub;
+  vscode.resetMachine();
+});
+
+type Row = { case: string; line: { id?: unknown; tool?: string; args?: unknown }; expectCode: string; desktopKeys: string[] };
+const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/twoShellFailureFaces.json'), 'utf8')) as
+  { cases: Row[]; diverge: Array<{ case: string; keys: string[]; why: string }> };
+const sorted = (a: string[]) => [...a].sort();
+const divOf = (name: string) => roster.diverge.find((d) => d.case === name)?.keys ?? [];
+
+describe('① 名册自证（⛔ 量过的形状没抄回去・⛔ 让射程变窄＝尺变聋）', () => {
+  it('每案齐三颗・没留待量占位・颗数有下界', () => {
+    expect(roster.cases.length, '失败面名册读空＝这把尺⛔ 开火').toBeGreaterThanOrEqual(5);
+    for (const c of roster.cases) {
+      expect((c.case ?? '').trim(), '有一案没名字＝红了也说不出是哪格').not.toBe('');
+      expect(typeof c.line, `${c.case}：案里没有那一行请求＝这一格⛔ 打到任何一具壳`).toBe('object');
+      expect((c.expectCode ?? '').trim(), `${c.case}：⛔ 说该回哪颗码＝只比键集会放过"同一颗输入两种拒"`) .not.toBe('');
+      expect(c.desktopKeys.length, `${c.case}：⛔ 记桌面信封键集`).toBeGreaterThanOrEqual(4);
+      expect(c.desktopKeys.join(','), `${c.case}：名册里还留着待量占位＝首跑的读数没抄回来`).not.toMatch(/待量/);
+      expect(sorted(c.desktopKeys).join(','), `${c.case}：名册那列有重复键＝差集会因顺序而假红`).toBe(Array.from(new Set(c.desktopKeys)).sort().join(','));
+      expect(c.desktopKeys, `${c.case}：那列没记 ok／code＝抄的是 result 而⛔ 是信封（这把尺问的是信封）`).toEqual(expect.arrayContaining(['ok', 'code']));
+    }
+    const dup = roster.cases.map((c) => c.case).filter((v, i, a) => a.indexOf(v) !== i);
+    expect(dup, `重名的案＝两格互相顶包：${dup.join('/')}`).toEqual([]);
+  });
+
+  it('登记的每一行分岔现在**确实还分岔**（过期名单＝把闸养瞎）', () => {
+    for (const d of roster.diverge) {
+      const c = roster.cases.find((x) => x.case === d.case);
+      expect(c, `diverge 点了名册没有的案：${d.case}`).toBeDefined();
+      expect(d.keys.length, `${d.case}：diverge 那行⛔ 点名任何键＝空豁免`).toBeGreaterThan(0);
+      expect((d.why ?? '').trim(), `${d.case}：diverge 没带理由`).not.toBe('');
+    }
+  });
+});
+
+describe('② 两翼真打：同一行非法请求，扩展壳交回的信封 ⇔ 名册记的桌面信封', () => {
+  const ctx = () => ({
+    subscriptions: [] as any[],
+    extensionUri: vscode.Uri.file('D:/vv-studio/vscode/extensions/verilog-visualizer'),
+    globalStorageUri: vscode.Uri.file('C:/Users/x/AppData/Roaming/VV/User/globalStorage/local.verilog-visualizer-vscode'),
+    extensionMode: 1,
+  });
+
+  it('逐案：码相等・信封键集相等（差集只许走 diverge 且带理由）', async () => {
+    process.env.VV_MCP = 'off';
+    vscode.resetMachine({
+      appRoot: 'D:/vv-studio/vscode',
+      workspaceFolders: [{ uri: vscode.Uri.file('D:/p'), name: 'p', index: 0 }],
+    });
+    vscode.seedText('D:/p/top.v', 'module top; endmodule\n');
+    const ext = await import('../../extension/src/extension');
+    ext.activate(ctx() as never);
+    await new Promise((r) => setTimeout(r, 0));
+    const { handleMcpLine } = await import('../../extension/src/mcpBridge');
+
+    const fails: string[] = [];
+    let done = 0;
+    for (const c of roster.cases) {
+      let out: any;
+      try {
+        out = JSON.parse(await handleMcpLine(ctx() as never, JSON.stringify(c.line)));
+      } catch (e) {
+        fails.push(`${c.case}：扩展壳这一行没打成（${(e as Error).message.slice(0, 120)}）＝失败面那一翼⛔ 在场`);
+        continue;
+      }
+      if (out.ok !== false) {
+        fails.push(`${c.case}：扩展壳点头了（${JSON.stringify(out).slice(0, 120)}）＝这一案量的不是失败面，先修案再修尺`);
+        continue;
+      }
+      if (out.code !== c.expectCode) {
+        fails.push(`${c.case}：码分岔＝期望 ${c.expectCode} 而扩展壳交 ${out.code}（句子：${String(out.message).slice(0, 90)}）`);
+      }
+      const keys = Object.keys(out);
+      const onlyExt = sorted(keys.filter((k) => !c.desktopKeys.includes(k) && !divOf(c.case).includes(k)));
+      const onlyDesk = sorted(c.desktopKeys.filter((k) => !keys.includes(k) && !divOf(c.case).includes(k)));
+      if (onlyExt.length || onlyDesk.length) {
+        fails.push(`${c.case}｜信封分岔：只在扩展壳 ${onlyExt.join(',')}／只在桌面 ${onlyDesk.join(',')}（扩展壳实交 ${sorted(keys).join(',')} ↔ 名册 ${c.desktopKeys.join(',')}）——要么两边同形，要么进 diverge 并说理由`);
+      } else { done += 1; }
+    }
+    expect(fails, fails.join('\n')).toEqual([]);
+    expect(done, `真打并配上对的案数掉到 ${done}＝这把尺八成聋了（名册现读 ${roster.cases.length} 案）`).toBe(roster.cases.length);
+  });
+});

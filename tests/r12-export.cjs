@@ -207,8 +207,10 @@ function netlistLooksOk(p) { const b = fs.readFileSync(p, 'utf8'); return /modul
         postMessage: (m) => {
           window.__capturedExport = m;
           // 立刻按 id 回一条成功应答：⛔ 让调用方挂到 20s 超时（那道超时会把这一格变成假红）
+          // R299／#192：宿主回包＝三颗对象（savedAs／cancelled／snapshot）。桩交旧形状（裸字符串）
+          // 会被 `exportUtils` 读成"没取消却没落点"＝这一格量的正是调用方⛔ 再把两件事并成一颗假值。
           setTimeout(() => window.dispatchEvent(new MessageEvent('message', {
-            data: { vvh: 'res', id: m.id, ok: true, data: 'C:/tmp/r12-fake.svg' },
+            data: { vvh: 'res', id: m.id, ok: true, data: { savedAs: 'C:/tmp/r12-fake.svg', cancelled: false, snapshot: null } },
           })), 0);
         },
         getState: () => undefined,

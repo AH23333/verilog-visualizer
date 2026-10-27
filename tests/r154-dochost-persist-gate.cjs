@@ -260,6 +260,90 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
       bad('[13] 正件跑不起来：库里⛔ 那颗部件', JSON.stringify({ lib4 }));
     }
 
+    // ── R290／#191：那张「上一版」脸在浏览器里真按得到（列 → 退 → 退完还能再退；幽灵行看得见而⛔ 按得动）。
+    //    为什么要这一格：R289 落了十四格静态与假盘行为尺，而**画布从来没被点过那颗钮**＝#190 那一族的对偶。
+    const page5 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page5.on('pageerror', (e) => perr.push('[p5] ' + String(e).slice(0, 180)));
+    page5.on('console', (m) => { if (m.type() === 'error') perr.push('[p5 console] ' + (m.text() || '').slice(0, 140)); });
+    await DH.installFakeHost(page5, { seedId: 'r289snap' + Date.now(), docName: DOC, files: { [DOC]: EMPTY, [PART]: PART_JSON } });
+    await DH.bootDoc(page5, PORT);
+    const pushEdit = (content) => page5.evaluate((c) => { window.acquireVsCodeApi().postMessage({ vvh: 'doc', op: 'edit', content: c }); }, content);
+    await pushEdit(JSON.stringify({ cells: [], tag: 'v-A' }));
+    await sleep(700);
+    await pushEdit(JSON.stringify({ cells: [], tag: 'v-B' }));
+    await sleep(700);
+    await page5.click('[data-snap-open]');
+    await sleep(900);
+    const list1 = await page5.evaluate(() => ({
+      rows: [...document.querySelectorAll('[data-snap-row]')].map((r) => r.getAttribute('data-snap-row')),
+      btns: [...document.querySelectorAll('[data-snap-restore]')].map((b) => b.getAttribute('data-snap-restore')),
+      foot: (document.querySelector('[data-snap-foot]') || {}).textContent || '',
+      gone: document.querySelectorAll('[data-snap-gone]').length,
+    }));
+    (list1.rows.length === 2 && list1.btns.length === 2 && list1.gone === 0 && list1.foot.includes('最多留 20 版'))
+      ? ok('[14] 覆盖两次＝那张脸列出两版・两颗都按得动・那句"共几版"只在帽真咬下去时才出现（R172）', JSON.stringify({ rows: list1.rows, foot: list1.foot.slice(0, 40) }))
+      : bad('[14] 「上一版」清单下落不对（应 2 版两颗可退・帽与坏行另说）', JSON.stringify(list1));
+    const oldest = list1.rows[list1.rows.length - 1];
+    await page5.click(`[data-snap-restore="${oldest}"]`);
+    await sleep(1600);
+    const ro7 = await DH.fakeHostReadout(page5);
+    const backOnDisk = ro7.files && ro7.files[DOC] === EMPTY;
+    const r0 = (ro7.restores || [])[0] || {};
+    (backOnDisk && (ro7.restores || []).length === 1 && r0.rel === DOC && Number(r0.snapshot) > Number(oldest))
+      ? ok('[15] 按「退回这一版」＝盘上正文真换回那一版・宿主交回这一枪自己留下的新版号', JSON.stringify({ restores: ro7.restores, disk: String(ro7.files[DOC]).slice(0, 30) }))
+      : bad('[15] 退回去没落到盘上，或那一枪⛔ 自己留版（＝退错了再也回不来）', JSON.stringify({ restores: ro7.restores, disk: ro7.files && String(ro7.files[DOC]).slice(0, 40) }));
+    const list2 = await page5.evaluate(() => [...document.querySelectorAll('[data-snap-row]')].map((r) => r.getAttribute('data-snap-row')));
+    (list2.length === 3 && String(list2[0]) === String(r0.snapshot))
+      ? ok('[16] 退回之后仍可退（当前版被留下来＝撤销不需要第二条通道）', JSON.stringify({ rows: list2 }))
+      : bad('[16] 退完那一版没进清单＝"退错了"这条路又断了', JSON.stringify({ rows: list2, snapshot: r0.snapshot }));
+    await page5.click('[data-snap-close]');
+    await sleep(200);
+    // 幽灵行：把最老那颗槽从假盘上抹掉（＝索引留着而行已随帽剪掉），那一行要看得见而⛔ 按得动
+    await page5.evaluate((d) => {
+      const KEY = 'vv-fake-fs';
+      const fs = JSON.parse(localStorage.getItem(KEY) || '{}');
+      const seqs = Object.keys(fs).map((k) => { const m = /^\.vv\/snapshots\/(\d+)\//.exec(k); return m ? Number(m[1]) : 0; }).filter((n) => n > 0);
+      delete fs['.vv/snapshots/' + Math.min.apply(null, seqs) + '/' + d];
+      localStorage.setItem(KEY, JSON.stringify(fs));
+    }, DOC);
+    await page5.click('[data-snap-open]');
+    await sleep(900);
+    const list3 = await page5.evaluate(() => ({
+      gone: [...document.querySelectorAll('[data-snap-gone]')].length,
+      btns: [...document.querySelectorAll('[data-snap-restore]')].map((b) => b.getAttribute('data-snap-restore')),
+      rows: [...document.querySelectorAll('[data-snap-row]')].length,
+    }));
+    (list3.rows === 3 && list3.gone === 1 && list3.btns.length === 2)
+      ? ok('[17] 槽已不在那一版标成"已剪掉"・那颗⛔ 长出按钮（⛔ 摆一颗按下去才知道是空的退路）', JSON.stringify(list3))
+      : bad('[17] 幽灵行那一格下落不对', JSON.stringify(list3));
+
+    // ── [18] R299／#192：宿主交回的那颗**落点**从此有人读（成功那一支上屏・红条不抢位） ──
+    //   为什么值得按一次：契约 `host.setDocBindings` 的 returns 明说交回"那张表的根相对名"，而画布此前整颗丢掉
+    //   ＝放了⛔ 有人读的键（R293 那条判据的反面）。这一格钉的是"屏幕上那句话 ⇄ 宿主真写的那颗档"相等：
+    //   把父层的表说成本档的表＝用户按这句话去找档会找不到（本项目登记的"话说错了"那一族）。
+    const page6 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page6.on('pageerror', (e) => perr.push('[p6] ' + String(e).slice(0, 180)));
+    page6.on('console', (m) => { if (m.type() === 'error') perr.push('[p6 console] ' + (m.text() || '').slice(0, 140)); });
+    await DH.installFakeHost(page6, { seedId: 'r299note' + Date.now(), docName: DOC, files: { [DOC]: EMPTY, [PART]: PART_JSON } });
+    await DH.bootDoc(page6, PORT);
+    const lib6 = await page6.evaluate(() => [...document.querySelectorAll('button[data-part-name]')].map((b) => b.getAttribute('data-part-name')));
+    const partKey6 = String((lib6.find((t) => t && String(t).toLowerCase().includes('helper')) || ''));
+    if (!partKey6) bad('[18] 部件库里找不到那颗部件＝这一格量不到', JSON.stringify({ lib6 }));
+    else {
+      await UI.ensurePalette(page6);
+      await page6.click(`button[data-part-name="${partKey6}"]`);
+      await sleep(1000);                       // 放置 → recordPartBinding → doc.onBind → setDocBindings 回包 → 那条落点
+      const note6 = await page6.evaluate(() => ({
+        saved: (document.querySelector('[data-doc-bindsaved]') || {}).textContent || '',
+        fail: !!document.querySelector('[data-doc-bindfail]'),
+      }));
+      const ro6 = await DH.fakeHostReadout(page6);
+      const wroteTable = (ro6.tables || []).includes(TABLE);
+      (note6.saved.includes('这条绑定写进了') && note6.saved.includes(TABLE) && !note6.fail && wroteTable)
+        ? ok('[18] 绑定写成后屏幕上说得出落点，且那句里的档名⇄宿主真写的那颗相等（红条⛔ 抢位）', `屏上：${note6.saved.slice(0, 60)}`)
+        : bad('[18] 那句落点没上屏／与宿主真写的那颗分岔／或把成功说成了失败', JSON.stringify({ note6, tables: ro6.tables }));
+    }
+
     perr.length === 0
       ? ok('[7] 全程无页面异常（每颗页都算）')
       : bad('[7] 存在页面异常', JSON.stringify(perr.slice(0, 4)));

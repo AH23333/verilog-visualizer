@@ -1,0 +1,50 @@
+{
+  "_说明": "批次写面中途失败那句的**成对判据**（R291）。主人＝`shared/partialWriteFacts.ts`（`renderPartialWrite`／`withPartialWrite`）；TS 侧吃它＝`tests/unit/partialWrite.test.ts`，桌面侧吃同一张＝`src-tauri/src/partial_write.rs` 那颗 `partial_write_sentence_matches_shared_fixtures`。两壳各写一遍＝同一件事两张脸（与 `rollbackFixtures.json` 同族病）。",
+  "_字段": "kind＝`render`（只问渲染那颗句子）或 `compose`（问接到失败原因**前面**之后整句怎么说）；facts＝输入（requested＝这一发要求落几颗，landed＝真落盘的名字，按落盘顺序）；reason＝`compose` 案的那句原始原因；note＝两壳必须交回的**整串**（`render` 案里一颗都没落＝空串）。这里⛔ 只比片段、⛔ 正则放宽——逐字相等才算两壳同文。",
+  "cases": [
+    {
+      "name": "一颗都没落＝那句⛔ 出现（⛔ 造一句「已落成 0/N」＝谎称有过下落）",
+      "kind": "render",
+      "facts": { "requested": 3, "landed": [] },
+      "note": ""
+    },
+    {
+      "name": "两颗要求里落了第一颗＝说得出几颗/几颗＋点名那一颗",
+      "kind": "render",
+      "facts": { "requested": 2, "landed": ["main.djs"] },
+      "note": "已落成 1/2 颗：main.djs——这几颗真在盘上，再按一次会多出重名副本"
+    },
+    {
+      "name": "五颗要求里落下两颗（主电路＋第一颗子部件）＝两颗都点名、用顿号",
+      "kind": "render",
+      "facts": { "requested": 5, "landed": ["demo/demo_sandbox.djs", "demo/p1.djs"] },
+      "note": "已落成 2/5 颗：demo/demo_sandbox.djs、demo/p1.djs——这几颗真在盘上，再按一次会多出重名副本"
+    },
+    {
+      "name": "落下四颗超过那颗帽＝只点前三颗再加「…（共 4 颗）」，而⛔ 少报还剩几颗",
+      "kind": "render",
+      "facts": { "requested": 6, "landed": ["n1.djs", "n2.djs", "n3.djs", "n4.djs"] },
+      "note": "已落成 4/6 颗：n1.djs、n2.djs、n3.djs…（共 4 颗）——这几颗真在盘上，再按一次会多出重名副本"
+    },
+    {
+      "name": "分母比分子小（实参被打歪／上游数错）＝把分母抬到实数，⛔ 交出「2/1 颗」那种句子",
+      "kind": "render",
+      "facts": { "requested": 1, "landed": ["x.djs", "y.djs"] },
+      "note": "已落成 2/2 颗：x.djs、y.djs——这几颗真在盘上，再按一次会多出重名副本"
+    },
+    {
+      "name": "接到原因前面＝事实必须在句首（屏幕上那句被截到 80 颗字，放句尾＝最要紧那半颗被切掉）",
+      "kind": "compose",
+      "reason": "写入沙盒失败: os error 28",
+      "facts": { "requested": 2, "landed": ["k.djs"] },
+      "note": "已落成 1/2 颗：k.djs——这几颗真在盘上，再按一次会多出重名副本｜写入沙盒失败: os error 28"
+    },
+    {
+      "name": "compose 那一支遇上一颗都没落＝原样交回原因（⛔ 在失败句前面挂个孤零零的分隔号）",
+      "kind": "compose",
+      "reason": "导入失败: permission denied",
+      "facts": { "requested": 4, "landed": [] },
+      "note": "导入失败: permission denied"
+    }
+  ]
+}

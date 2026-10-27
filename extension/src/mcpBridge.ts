@@ -33,7 +33,9 @@ import * as net from 'net';
 import * as crypto from 'crypto';
 import * as os from 'os';
 import * as path from 'path';
-import { executeTool, ToolError, type ToolCaller } from './toolRegistry';
+import { executeTool, newTraceId, ToolError, type ToolCaller } from './toolRegistry';
+import { auditToolCall, type AuditVerdict } from './apiAudit';
+import { verdictFor } from '../../shared/apiVerdicts';   // R304／#197：桥自己那两支拒单也走那颗 verdict 主人（⛔ 第二份表）
 import { loadApiContract } from './apiSurface';
 import { projectRoot } from './dispatch';
 import { utf8Bytes } from '../../shared/utf8Len';   // R238／#170：那句"单行超 NB 帽"按标签的单位量
@@ -70,8 +72,15 @@ export async function handleMcpLine(context: vscode.ExtensionContext, line: stri
     // R268／#184：信封读得出来、只是缺那颗名字时，回包要**还那颗 id**——客户端按 id 配回包，旧形一律
     // reply(null) 就等于让调用方猜这一枪到底是它发的哪一颗（同一类非法输入，桥与桌面都还 id）。
     const knownId = req && typeof req === 'object' ? (req as { id?: unknown }).id : null;
+    // R304／#197：这一支此前⛔ 交 `traceId`——桌面同支交（`audit::trace_id()` 一颗盖住所有臂），于是同一颗非法输入
+    // 两壳交回两张信封，而 agent 拿 `hint` 那句"回看当日账"去 `sys.readAudit` 查号时，扩展壳这侧⛔ 有号可查。
+    // 号由执行器那颗唯一主人发（⛔ 这里现算第二颗），并**当场落一行账**＝那句"查得到"是真话。
+    const trace = newTraceId();
+    const badMsg = `请求不是合法的一枪 JSON（{id,tool,args}）：${String(e instanceof Error ? e.message : e)}`;
+    auditToolCall(context, { ref: '(无 tool)', subject: 'agent', channel: 'mcp',
+      verdict: verdictFor('BAD_REQUEST') as AuditVerdict, ms: 0, args: {}, note: `[API_BAD_REQUEST] ${badMsg}`, traceId: trace });
     // i18n-exempt: 协议机器面——文案给 agent 读，B 方案裁协议层⛔ 进人用翻译表（账本§十四）
-    return reply(knownId ?? null, false, { code: 'BAD_REQUEST', message: `请求不是合法的一枪 JSON（{id,tool,args}）：${String(e instanceof Error ? e.message : e)}`,
+    return reply(knownId ?? null, false, { code: 'BAD_REQUEST', message: badMsg, traceId: trace,
       hint: '协议一行一枪：{"id":<任意>,"tool":"<sys.listTools 的名字>","args":{…}}（≤1MB/行；mcp/mcp-server.cjs 是参考实现）' });
   }
   try {
@@ -81,7 +90,12 @@ export async function handleMcpLine(context: vscode.ExtensionContext, line: stri
   } catch (e) {
     // v2：ToolError 分支透 hint（执行器已把 handler raw 抛折成 HANDLER_ERROR 带码带号）；泛型分支只兜执行器自身意外。
     if (e instanceof ToolError) return reply(req!.id, false, { code: e.code, message: e.message, traceId: e.traceId, ...(e.hint ? { hint: e.hint } : {}) });
-    return reply(req!.id, false, { code: 'HANDLER_ERROR', message: String(e instanceof Error ? e.message : e).slice(0, 400),
+    // 泛型那一支同理（R304／#197）：此前只给码＋句子＋hint，⛔ 号可查＝"回看当日账"这句对本壳是假话。
+    const trace = newTraceId();
+    const msg = String(e instanceof Error ? e.message : e).slice(0, 400);
+    auditToolCall(context, { tool: String(req!.tool), ref: String(req!.tool), subject: 'agent', channel: 'mcp',
+      verdict: verdictFor('HANDLER_ERROR') as AuditVerdict, ms: 0, args: req!.args ?? {}, note: `[API_HANDLER_ERROR] ${msg}`, traceId: trace });
+    return reply(req!.id, false, { code: 'HANDLER_ERROR', message: msg, traceId: trace,
       hint: '执行器外层的意外（正常应带码抵达上一条分支）——sys.readAudit 回看当日账，重现报人类' });
   }
 }

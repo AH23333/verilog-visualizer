@@ -90,6 +90,11 @@ export class ToolError extends Error {
 const toolExecuted = new vscode.EventEmitter<{ toolId: string; caller: ToolCaller; ms: number }>();
 export const onToolExecuted = toolExecuted.event;
 
+/** 一次调用一个号，且**只有这一处发**（R304／#197：桥那侧连信封都读不懂时也要留号——
+ *  ⛔ 让落账那侧现算：拒单是先抛后异步写，两边各取随机数＝调用方手里那串在账上永远查不到，
+ *  "给我看日志"变成"给我猜是哪一行"。桌面同位置＝`audit::trace_id()` 一颗盖住所有臂。 */
+export function newTraceId(): string { return crypto.randomBytes(4).toString('hex'); }
+
 /**
  * 统一执行入口。闸序与 dispatch 同一硬序（§9.4）：
  * ① 登记（registry∧契约 双查，孤儿任一＝not-registered）→ ② surfaces（全局开关∧工具面）
@@ -106,9 +111,7 @@ export async function executeTool(
   args: Record<string, unknown> = {},
 ): Promise<unknown> {
   const t0 = Date.now();
-  // 一次调用一个号，且**由执行器发**（⛔ 让落账那侧现算：拒单是先抛后异步写，两边各取随机数＝
-  // 调用方手里那串在账上永远查不到，"给我看日志"变成"给我猜是哪一行"）。
-  const traceId = crypto.randomBytes(4).toString('hex');
+  const traceId = newTraceId();
   // 生效契约＝**每一枪现读**（R242／#174）：桌面在每一发决策头上重折 `gates::effective(root)`
   // （Rpc 支路・`doc_line_closed`・`status`・桥三处），扩展壳此前只在 activate 折一次 ⇒ 工程把一条端点裁掉之后
   // 桌面下一枪就拒、VS Code 照旧放行＝闸②在两壳**不同时刻**生效。刷在闸链头上＝这一发的①②③④读同一份账。

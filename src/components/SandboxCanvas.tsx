@@ -2500,7 +2500,10 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         // sticky＝用户来得及点；桥上⛔ 传路径（revealLastExport 无实参），落点只在宿主手里；
         // 浏览器档没有系统文件管理器＝不长钮。网表那臂走 <a download>（没有宿主落点）⛔ 挂这颗钮。
         setToast({
-          text: t('SVG 已导出：{path}', { path: r.savedAs }),
+          text: t('SVG 已导出：{path}', { path: r.savedAs })
+            // R299／#192：覆盖掉的那一份被网留下了就说出来（与编译画布那句同一串文案＝同一个 i18n 键，
+            // ⛔ 两处各造一句）；`snapshot` 为 null＝这一档没盖过谁（或浏览器下载那一档宿主⛔ 那张网）。
+            + (r.snapshot !== null ? t('（覆盖了那份档，旧文留在第 {n} 版）', { n: r.snapshot }) : ''),
           sticky: true,
           action: hostId() === 'vscode' ? {
             label: t('打开所在目录'),

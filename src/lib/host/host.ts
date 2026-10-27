@@ -66,6 +66,34 @@ export class HostUnsupported extends Error {
  * 所有方法都是"尽力而为"：失败要么抛 `HostUnsupported`，要么抛宿主原始错误，
  * 由调用方决定吞掉还是提示。
  */
+/** 回退网的一版＝索引一行＋那颗槽在不在（#191）。键名与两壳回包逐颗同：`seq`／`at`／`oldBytes`／`newBytes`／`present`。 */
+export interface SnapshotVersion { seq: number; at: number; oldBytes: number; newBytes: number; present: boolean }
+/** 版本清单。三颗数各答一件事：`versions`＝这次列得出几颗、`total`＝帽前匹配到的颗数、`truncated`＝帽有没有咬下去。 */
+export interface SnapshotList {
+  path: string;
+  versions: SnapshotVersion[];
+  total: number;
+  truncated: boolean;
+  /** 「从没留过」与「读不到」分开说（⛔ 折成同一颗空列表＝R167a 那一族）。 */
+  indexPresent: boolean;
+  /** 索引里读不懂／缺关键字段的行数（报数，⛔ 静默跳过＝#167 那一族）。 */
+  unreadableRows: number;
+  /** 保留帽（主人交回，界面那句「最多留 N 版」⛔ 自己手打数字）。 */
+  keep: number;
+}
+/** 退回一版的回包。`snapshot`＝这一枪自己留下的新版号（`null`＝目标本来不存在＝没有上一版可留）。 */
+export interface SnapshotRestore { path: string; bytes: number; restoredFrom: number; snapshot: number | null; created: boolean }
+
+/**
+ * `saveExportFile` 的回包（R299／#192 对象化）。旧形状是 `string | false`：那颗 `false` 同时被读成
+ * 「用户在另存框按了取消」与「落点是个假值」⇒ 调用方永远无法把"宿主没写"与"宿主写了却说不出写到哪"分开
+ * （`exportUtils` 那一折就是把两者并成一句「导出已取消」＝把程序自身的失职报成用户的动作）。
+ * 三颗各说一件事：`savedAs`＝落点（取消时 `null`）・`cancelled`＝用户主动放弃（**只有人面会真**，
+ * agent 面⛔ 弹框＝`mcpserver.rs` 那颗注）・`snapshot`＝覆盖前留下的版号（新建／工程根外直写＝`null`，
+ * 与那颗网的第②支同口径；**⛔ 恒 null 的装饰键**——这颗只长在真会覆盖既有文件的下落上）。
+ */
+export interface ExportReceipt { savedAs: string | null; cancelled: boolean; snapshot: number | null }
+
 export interface ProjectHost {
   readonly id: HostId;
 
@@ -76,16 +104,22 @@ export interface ProjectHost {
      一次往返连刷新都带上）。束2 的设置面板逐键走这颗（per-key commit，拒单带 why）。 */
   updateConfig(key: string, value: string | number | boolean): Promise<HostConfig>;
 
-  /* "另存为"式导出。**交回落点**（根相对；用户存到工程外＝绝对路径），用户在对话框里按取消才回 `false`
-      （⛔ 报错——取消是正常下落）。R166 前这颗回 `true`：桌面壳不弹对话框、直接落工程根，
-      于是"导出"按下去屏幕上一个字都不出现，用户只能自己去翻目录（PRODUCT_FORM §4#2）。
+  /* "另存为"式导出。**交回落点**（根相对；用户存到工程外＝绝对路径），取消走 `cancelled:true` 那一格
+      （⛔ 报错——取消是正常下落；也⛔ 让"取消"与"落点是假值"共用一颗值，见 `ExportReceipt`）。R166 前这颗回 `true`：
+      桌面壳不弹对话框、直接落工程根，于是"导出"按下去屏幕上一个字都不出现，用户只能自己去翻目录（PRODUCT_FORM §4#2）。
       mime 是给调用方语义用的（文件类型与某些浏览器的另存行为靠它）。 */
-  saveExportFile(bytes: Uint8Array, defaultName: string, mime: string): Promise<string | false>;
+  saveExportFile(bytes: Uint8Array, defaultName: string, mime: string): Promise<ExportReceipt>;
 
   /* R212·§4#2 收尾（一键开目录）：把最近一次**人面**导出的落点在系统文件管理器里亮出来。
      **无实参＝闸**：桥上⛔ 传路径（那道「只许开工程根以内」收成更强的一颗——根本没有路径可收），
      落点只在宿主手里（写盘成功那一刻记，工程外挑的也认）。会话里还没导出过＝宿主拒（NOT_FOUND）。 */
   revealLastExport(): Promise<void>;
+
+  /* R289／#191 回退网的消费端（两壳同名臂）：这一档留过哪几版・把某一版写回去。
+     ⚠ 界面那句「共几版／只列出几版」只许读 total/truncated，⛔ 由 versions 长度自己算（R172 同一口径）。
+     每颗版本带 present＝那颗槽此刻还在不在盘上：⛔ 摆一颗按下去才知道是空的退路。 */
+  listSnapshots(path: string): Promise<SnapshotList>;
+  restoreSnapshot(path: string, seq: number): Promise<SnapshotRestore>;
 
   /* Problems/Output 的 workbench 接管（片 4）：vscode 档落 DiagnosticCollection / OutputChannel。 */
   publishProblems(items: ProblemItem[]): Promise<void>;

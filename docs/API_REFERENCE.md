@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **60** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
+> apiVersion `0.1.0` · 生成工具数 **62** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -50,11 +50,13 @@
 | `host.importLegacyData` | One-time legacy data migration | file-write | file-write | rpc/mcp | **HITL** | `importLegacyData` | 0.1.0 |
 | `host.jumpToSource` | Jump to source line | read | none | rpc | — | `jumpToSource` | 0.1.0 |
 | `host.listDocs` | List project .djs documents | read | none | rpc | — | `listDocs` | 0.5.0 |
+| `host.listSnapshots` | List the versions this file kept (rollback-net consumer) | read | none | rpc | — | `listSnapshots` | 0.5.3 |
 | `host.listSources` | List project Verilog sources | read | none | rpc | — | `listSources` | 0.5.1 |
 | `host.newDoc` | Create and open a .djs document (desktop-shell file bridge) | file-write | file-write | rpc | — | `newDoc` | 0.5.1 |
 | `host.openDoc` | Open a .djs document (desktop-shell file bridge) | read | none | rpc | — | `openDoc` | 0.5.0 |
 | `host.publishProblems` | Publish Problems | read | none | rpc | — | `publishProblems` | 0.1.0 |
 | `host.readSource` | Read a source body (desktop compile path) | read | none | rpc | — | `readSource` | 0.5.1 |
+| `host.restoreSnapshot` | Restore a version (the restore itself is snapshotted) | file-write | file-write | rpc | — | `restoreSnapshot` | 0.5.3 |
 | `host.revealLastExport` | Reveal the last export landing | read | none | rpc | — | `revealLastExport` | 0.5.2 |
 | `host.saveExportFile` | Host save-as | file-write | file-write | rpc/mcp | — | `saveExportFile` | 0.1.0 |
 | `host.setDocBindings` | Write one document's binding table | config-write | config-write | rpc/mcp | — | `setDocBindings` | 0.1.0 |
@@ -1052,6 +1054,31 @@ L4 desktop file bridge: list project .djs documents (the home card data source).
 docs:string[], total:number, truncated:boolean
 ```
 
+### `host.listSnapshots` — List the versions this file kept (rollback-net consumer)
+
+R289/#191 rollback-net consumer - version list: reads this file’s rows from <project root>/.vv/snapshots/index.jsonl and returns them newest-first. The three numbers answer three different things (versions = what fits under the list cap, total = matches before the cap, truncated = whether the cap bit); every row carries present = the slot still exists on disk, indexPresent keeps “never snapshotted” apart from “unreadable”, and unreadableRows counts index lines that could not be parsed instead of swallowing them. Read-only, idempotent, rpc surface only.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Project-root-relative file name (inside the project; absolute paths, drive letters and `..` are refused)"
+    }
+  },
+  "required": [
+    "path"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+path:string, versions:array, total:number, truncated:boolean, indexPresent:boolean, unreadableRows:number, keep:number
+```
+
 ### `host.listSources` — List project Verilog sources
 
 L4 desktop file bridge: list project compile-domain sources (.v/.sv/.vh, domain owner = shared/verilogDomain) — the data source for the home Verilog-project card and for the canvas fetching its own source. The reply carries three things: {sources,total,truncated} (total is the pre-cap count, truncated says whether the cap bit). Same listing owner as listDocs (shared/projectScan: skips node_modules/dist/target/dot-directories, depth 9, byte order, list capped at 200): a generated .v under dist/ is not a source, both shells judge it the same way
@@ -1192,6 +1219,36 @@ L4 desktop file bridge: read one source/part body (the readText interface of the
 name:string, content:string
 ```
 
+### `host.restoreSnapshot` — Restore a version (the restore itself is snapshotted)
+
+R289/#191 rollback-net consumer - restore one version: writes that slot’s bytes back verbatim (overwrite; no silent path rewriting). The restore itself goes through the net, so the current version is kept as a new snapshot and a wrong pick can be undone the same way (the snapshot key means the same thing as in fs.writeTextFile). requiresApproval = false: whoever clicks this is the person sitting at the canvas; the agent (mcp) surface stays closed until #192. Missing slot = NOT_FOUND, saying whether the index never had that version or the slot was already pruned to the keep cap; over the read cap = TOO_LARGE; skipped directory, `..` traversal or absolute path = BAD_ARGS.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Project-root-relative file name"
+    },
+    "seq": {
+      "type": "number",
+      "description": "Which version to restore (ask listSnapshots for the numbers)"
+    }
+  },
+  "required": [
+    "path",
+    "seq"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+path:string, bytes:number, restoredFrom:number, snapshot:number|null, created:boolean
+```
+
 ### `host.revealLastExport` — Reveal the last export landing
 
 R212 · closing #2 of §4 (reveal-the-landing): highlights the most recent human-face export landing in the system file manager (extension shell routes through the workbench revealFileInOS, the desktop arm spawns `explorer /select,<landing>` — only the spawn matters, the explorer exit code is not trustworthy). No arguments = the gate: no path ever crosses the bridge (the old "only inside the project root" gate tightens into a stronger one — there is no path to accept at all); the landing lives only in the host, recorded the moment the write succeeds, and a landing outside the project counts too (since R211 the spot is the user's own choice). Nothing exported yet this session = NOT_FOUND. Not on the mcp surface: an agent popping explorer windows is the R170 ruler in reverse
@@ -1211,7 +1268,7 @@ ok:true
 
 ### `host.saveExportFile` — Host save-as
 
-Two outcomes branch by caller (R167d): an interactive caller (canvas = a person in front of the screen) gets the native save dialog, cancel = false; a non-interactive caller (mcp/cli = agent) gets no dialog — the name is sanitized, lands in the project root, yields to duplicates with (n), and returns a root-relative name, the same outcome as the desktop shell. The return value is always the landing spot (root-relative inside the project, absolute outside it)
+Two outcomes branch by caller (R167d): an interactive caller (canvas = a person in front of the screen) gets the native save dialog; a non-interactive caller (mcp/cli = agent) gets no dialog — the name is sanitized, lands in the project root, yields to duplicates with (n), the same outcome as the desktop shell. Since R299 / #192 the receipt is three keys each saying one thing: savedAs = the landing spot (root-relative inside the project, absolute outside it; null when cancelled), cancelled = the user walked away on purpose (only the human face can ever be true), snapshot = which version the pre-write snapshot net kept the overwritten file as (null when nothing was overwritten). The old shape was string|false, and that false was read both as "the user pressed cancel" and as "the landing spot is falsy" — callers could not tell the user action from the programs own failure
 
 ```json
 {
@@ -1240,7 +1297,7 @@ Two outcomes branch by caller (R167d): an interactive caller (canvas = a person 
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-string|false
+savedAs:string|null, cancelled:boolean, snapshot:number|null
 ```
 
 ### `host.setDocBindings` — Write one document's binding table
@@ -1322,7 +1379,7 @@ compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,
 
 ### `host.writeTextFile` — Write a text body (desktop bridge)
 
-L4 desktop file bridge: write a whole text body into a file inside the project (vscode side calls `toolsFs.writeSourceText` — the same implementation as the agent-side tool, the six refusals live in exactly one place; the desktop Rust mirror is protocol.rs write_text_at, kept equal by three tauriMirror pins). Range = .v/.sv/.vh/.svh/.md/.txt; .djs / binding tables / .vv have their own save paths and are never written from here. requiresApproval = false: a canvas save is already a human act, a second prompt would be double-confirmation; the agent-side approval sits on fs.writeTextFile (its real refusal witnesses are the extHost 3766 five-shot cell)
+L4 desktop file bridge: write a whole text body into a file inside the project (vscode side calls `toolsFs.writeSourceText` — the same implementation as the agent-side tool, the six refusals live in exactly one place; the desktop Rust mirror is protocol.rs write_text_at, kept equal by three tauriMirror pins). Range = .v/.sv/.vh/.svh/.md/.txt; .djs / binding tables / .vv have their own save paths and are never written from here. requiresApproval = false: a canvas save is already a human act, a second prompt would be double-confirmation; the agent-side approval sits on fs.writeTextFile (its real refusal witnesses are the extHost 3766 five-shot cell). The reply carries a fifth key `snapshot` = which version this overwrite left in the rollback net (null when the file is new): the net snapshots for this write either way, and both faces — desktop Rust and this shell dispatch — hand back the same set of keys
 
 ```json
 {
@@ -1351,7 +1408,7 @@ L4 desktop file bridge: write a whole text body into a file inside the project (
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-path:string, bytes:number, created:boolean, replacedBytes:number|null
+path:string, bytes:number, created:boolean, replacedBytes:number|null, snapshot:number|null
 ```
 
 ### `project.doctor` — Project semantic checkup (kernel aggregation)
@@ -1702,7 +1759,7 @@ apiVersion:string, schemaVersion:string|null, surfacesGlobal:Record<string,boole
 
 ## 尚未收编（第二批挂账）
 
-- webview RPC：待迁 **0** 颗（契约 rpc 面在册 22 颗已全部走 `executeTool`；名册正本＝`dispatch.ts` 那颗 `RPC_METHODS`，对账锁拿它与契约 rpc 投影双向钉）。
+- webview RPC：待迁 **0** 颗（契约 rpc 面在册 24 颗已全部走 `executeTool`；名册正本＝`dispatch.ts` 那颗 `RPC_METHODS`，对账锁拿它与契约 rpc 投影双向钉）。
 - 契约上账、非 rpc 面且⛔ registry handler：**0** 颗（（无））——这几颗现在由命令面板直调 Extension Host 里的实现，绕开 executeTool。
 - 反向（registry 有 handler 而契约⛔ 上账）：**0** 颗（（无））。
 - OS 拖入的字节流写盘（拖拽 writeDropped 内联中）。

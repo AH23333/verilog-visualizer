@@ -35,7 +35,8 @@
 逃生舱 `sys.exec`（在工程根跑命令）另有一道**正主开关**：`verilogViz.agent.allowShell` 默认关——关着连审批卡都不弹、当场拒（`ALLOW_CLOSED`）；
 开着也只是走进"每一枪都要人点头"的审批——**两道都过才起进程**，开关本身同样每枪现读。
 每一枪在动盘**之前**先把回退点记进那本账（`rollback head=<sha> dirty=<true|false|unknown>`，句子主人＝`shared/rollbackFacts.ts`，两壳逐字同文）：
-它说得出"这一枪之前仓库在哪"，⛔ 替你把工作树还原回去——**shell 那一枪仍然没有自动回退**（要回去得自己按那行 sha 走；R278 落的那张快照网罩的是**宿主自己的写面**：文档／绑定表／导出落盘之前会先把上一版留在 `.vv/snapshots/`，见 §10 与 `docs/PRODUCT_FORM_AND_HANDOFF.md`），
+它说得出"这一枪之前仓库在哪"，⛔ 替你把工作树还原回去——**shell 那一枪仍然没有自动回退**（要回去得自己按那行 sha 走；R278 落的那张快照网罩的是**宿主自己的写面**：文档／绑定表／导出落盘之前会先把上一版留在
+`.vv/snapshots/`，见 §10 与 `docs/PRODUCT_FORM_AND_HANDOFF.md`；被罩的那颗写回包从此说得出留的是**第几版**（`snapshot` 那颗键，没留版＝null，R284）。那颗按钮也建好了：文档画布右上角「上一版」列出这一档留过的版本、点一行就换回来——退回这一枪自己也走网，所以退错了还能再退（R289 落代码侧／#191；R290 起那颗钮在浏览器活闸里被真按到过＝假宿主学会演那张网，见 §8F1）），
 所以这颗开关默认关着；逃生舱⛔ 在网里时把它打开＝你自担这笔账。
 
 两壳吃**同一份线协议**（`vvh` 信封：RPC ⇄ res，加一条 `{vvh:'doc'}` 文档通道），
@@ -143,7 +144,7 @@ app:vscode   = pnpm build && pnpm -C extension build && <基座>\scripts\code.ba
 ```bash
 pnpm dev                 # 纯浏览器预览 → http://localhost:1420（⛔ 宿主落盘，导出退化为 <a download>）
 pnpm -C extension check  # tsc + esbuild（改 extension/src/** 后先看它）
-node tests/run-all.cjs   # 全量回归闸门（headless Edge，名册现读 78 格）
+node tests/run-all.cjs   # 全量回归闸门（headless Edge，名册现读 80 格）
 # ⛔ 再用基座那条 gulp 打包线（`npm run gulp vscode-win32-x64-min`）——它属于已废止的 fork 路线（§4#10）；
 #    桌面安装包＝`pnpm app:build`（先 `pnpm test` ＋ `cargo test`，再官方 tauri build），扩展壳安装物＝`pnpm ext:package` 出 .vsix（同样先 typecheck ＋ 测试）。
 ```

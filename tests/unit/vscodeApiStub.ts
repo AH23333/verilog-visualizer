@@ -385,7 +385,8 @@ export interface FakeMachine {
   clipboard: string;
   commands: Map<string, (...a: any[]) => any>;
   serializerViewTypes: string[];
-  /** ⛔ 给就当作"用户按了取消"（`saveExportFile` 那一档必须回 false，⛔ 报错） */
+  /** ⛔ 给＝用户按了取消（R300／#192 起由 `dispatch.ts` 折算成 `{savedAs:null, cancelled:true, snapshot:null}` 三颗，
+   *  ⛔ 报错、⛔ 再让调用方拿一颗假值去猜"是用户放弃还是宿主没落点"） */
   saveDialogResult: Uri | undefined;
   /** R144：showOpenDialog（导入文件）的预设答案（undefined/[]＝取消） */
   openDialogResult: Uri[] | undefined;

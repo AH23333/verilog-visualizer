@@ -14,7 +14,7 @@
 // getWorkspaceFolder 解析 root：拿不到工程根（无工作区）＝透传直写——逃生姿势与 ① 同形，⛔ 编造根。
 // ============================================================================
 import * as vscode from 'vscode';
-import { KEEP_SNAPSHOTS } from '../../shared/rollbackFacts';
+import { KEEP_SNAPSHOTS, SNAP_DIR_SEGMENTS, SNAPSHOT_INDEX_NAME } from '../../shared/rollbackFacts';
 
 const enc = new TextEncoder();
 
@@ -51,7 +51,7 @@ async function nextSeq(snapRoot: vscode.Uri): Promise<number> {
 /** 索引一行（键序⇔桌面 seq/at/rel/oldBytes/newBytes）。失败只出声。 */
 async function recordIndex(snapRoot: vscode.Uri, line: Record<string, unknown>): Promise<void> {
   try {
-    const f = vscode.Uri.joinPath(snapRoot, 'index.jsonl');
+    const f = vscode.Uri.joinPath(snapRoot, SNAPSHOT_INDEX_NAME);
     let buf = '';
     try { buf = new TextDecoder().decode(await vscode.workspace.fs.readFile(f)); } catch { /* 新档 */ }
     await vscode.workspace.fs.writeFile(f, enc.encode(buf + JSON.stringify(line) + '\n'));
@@ -72,7 +72,16 @@ async function prune(snapRoot: vscode.Uri): Promise<void> {
       const drop = dirs.shift() as number;
       await vscode.workspace.fs.delete(vscode.Uri.joinPath(snapRoot, String(drop)), { recursive: true, useTrash: false });
     }
-  } catch (e) {
+
+    // R288：index.jsonl 同步随剪（⇔Rust prune 同构）——⛔ 留指向已删槽的幽灵行。dirs 此刻＝活窗（while 已 shift 掉最老）。
+    const alive = new Set(dirs);
+    try {
+      const idxF = vscode.Uri.joinPath(snapRoot, SNAPSHOT_INDEX_NAME);
+      const raw = new TextDecoder().decode(await vscode.workspace.fs.readFile(idxF));
+      const lines = raw.split('\n').filter(Boolean);
+      const kept = lines.filter((ln) => { const mm = ln.match(/"seq":(\d+)/); return !!mm && alive.has(Number(mm[1])); });
+      if (kept.length !== lines.length) await vscode.workspace.fs.writeFile(idxF, enc.encode(kept.length ? kept.join('\n') + '\n' : ''));
+    } catch { /* 没有索引档＝没得剪 */ }  } catch (e) {
     console.error('[vv-snap] 快照剪枝没跑成（盘上多留了几版，⛔ 谎报失败）:', String(e));
   }
 }
@@ -87,7 +96,7 @@ export async function writeWithSnapshotFs(target: vscode.Uri, bytes: Uint8Array)
   let old: Uint8Array | null = null;
   try { old = await vscode.workspace.fs.readFile(target); } catch { old = null; }
   if (old === null) { await vscode.workspace.fs.writeFile(target, bytes); return null; }   // ② 新建档
-  const snapRoot = vscode.Uri.joinPath(root, '.vv', 'snapshots');
+  const snapRoot = vscode.Uri.joinPath(root, ...SNAP_DIR_SEGMENTS);
   const seq = await nextSeq(snapRoot);
   const slot = vscode.Uri.joinPath(snapRoot, String(seq), ...rel);
   // 槽位父链（workspace.fs.createDirectory 递归形，逐层照打＝桩也认）

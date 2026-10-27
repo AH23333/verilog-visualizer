@@ -12,29 +12,29 @@
   "claims": [
     {
       "file": "extension/src/dispatch.ts",
-      "anchor": "RPC 面**现读 22 颗**",
-      "number": 22,
+      "anchor": "RPC 面**现读 24 颗**",
+      "number": 24,
       "owner": "contractRpc",
       "why": "rpc 线名册的颗数（正本＝`RPC_METHODS`，与契约由 vscodeShell 三向对账锁钉）"
     },
     {
       "file": "shared/apiRequired.json",
-      "anchor": "**RPC 线**那 22 颗",
-      "number": 22,
+      "anchor": "**RPC 线**那 24 颗",
+      "number": 24,
       "owner": "rpcRequired",
       "why": "必填名册的键＝（线×工具），这句说的是 RPC 线那一半"
     },
     {
       "file": "shared/apiCrossLine.json",
-      "anchor": "的 22 颗是 **RPC 线**",
-      "number": 22,
+      "anchor": "的 24 颗是 **RPC 线**",
+      "number": 24,
       "owner": "rpcRequired",
       "why": "两线必填对账档里那句归谁的话"
     },
     {
       "file": "src-tauri/src/gates.rs",
-      "anchor": "assert_eq!(tools.len(), 60,",
-      "number": 60,
+      "anchor": "assert_eq!(tools.len(), 62,",
+      "number": 62,
       "owner": "contractTotal",
       "why": "产品账那颗 assert（改一张工具账必响）"
     },
@@ -89,10 +89,10 @@
     },
     {
       "file": "README.md",
-      "anchor": "名册现读 78 格",
-      "number": 78,
+      "anchor": "名册现读 80 格",
+      "number": 80,
       "owner": "gateRoster",
-      "why": "门面那句「全量回归闸门几格」＝`tests/run-all.cjs` 里 `GATES` 那颗名册的颗数（R239：原写 75，加过两颗闸门后⛔ 有人改文档；R245：77→78）"
+      "why": "门面那句「全量回归闸门几格」＝`tests/run-all.cjs` 里 `GATES` 那颗名册的颗数（R239：原写 75，加过两颗闸门后⛔ 有人改文档；R245：77→78；R292：78→80＝补登 `r150`/`r202` 两颗有判定而⛔ 在射程的活闸，差集从此由 `tests/unit/gateRosterGap.test.ts` 管）"
     }
   ],
   "exempts": [

@@ -63,7 +63,7 @@ async function installFakeHost(page, seed) {
       Object.keys(mem).forEach((k) => delete mem[k]);
       Object.assign(mem, fs);
     };
-    const hist = { reqs: [], reads: [], exports: [], tables: [], completes: [], edits: [], problems: [], outputs: [], docMessages: [], unknown: [], approvals: [] };
+    const hist = { reqs: [], reads: [], exports: [], tables: [], completes: [], edits: [], problems: [], outputs: [], docMessages: [], unknown: [], approvals: [], restores: [] };
     window.__vvHost = { files: readFs(), docName: s.docName, hist, get lastEdit() { return hist.edits.length ? hist.edits[hist.edits.length - 1] : null; } };
     // 出向通道按**壳**分岔：VS Code 那侧是直接 window message；桌面壳那侧必须走垫片注册的
     // `listen('vvh-message')`（`index.html`/`doc.html` 里那段真代码），否则我测的是我自己写的形状。
@@ -77,6 +77,34 @@ async function installFakeHost(page, seed) {
     ), 0);
     // 落盘名算法照抄宿主：无扩展名补 `.djs`（dispatch 的 copyToSandbox / importLegacyData 分支）
     const withDjs = (n) => (/\.[A-Za-z0-9]+$/.test(n) ? n : `${n}.djs`);
+    // ── R290／#191 尾腿：假宿主照**同一张网的样子**留版（槽＝`.vv/snapshots/<seq>/<rel>`＋`index.jsonl`）。
+    // ⚠ 这只是形状替身：它证的是"画布那句反应从来没被演过"这一格补上了；⛔ 证真宿主的网（那由 cargo 六格＋
+    //   `tests/unit/snapshotConsumer.test.ts` 钉）。语义逐条对齐两壳实现：新建＝⛔ 留版・覆盖＝先留旧文・帽 20・索引随行。
+    const SNAP = '.vv/snapshots/';
+    const KEEP = 20;
+    const idxText = (fs) => (typeof fs[SNAP + 'index.jsonl'] === 'string' ? fs[SNAP + 'index.jsonl'] : '');
+    const slotSeqs = (fs) => Object.keys(fs).map((k) => { const m = /^\.vv\/snapshots\/(\d+)\//.exec(k); return m ? Number(m[1]) : 0; }).filter((n) => n > 0);
+    const snapshotWrite = (fs, name, content) => {
+      const prev = fs[name];
+      if (typeof prev !== 'string') { fs[name] = content; return null; }
+      const seq = (slotSeqs(fs).length ? Math.max.apply(null, slotSeqs(fs)) : 0) + 1;
+      fs[SNAP + seq + '/' + name] = prev;
+      fs[name] = content;                       // ⚠ 留版与落笔是两步：只写前者＝"快照成了而正文没换"＝另一颗"写了而没写"（本批第一跑就是被已在场的 [3] 抓回的）
+      fs[SNAP + 'index.jsonl'] = idxText(fs) + JSON.stringify({ seq, at: Date.now(), rel: name, oldBytes: prev.length, newBytes: content.length }) + '\n';
+      const live = slotSeqs(fs).sort((a, b) => a - b);
+      while (live.length > KEEP) {
+        const drop = live.shift();
+        Object.keys(fs).filter((k) => k.startsWith(SNAP + drop + '/')).forEach((k) => delete fs[k]);
+        fs[SNAP + 'index.jsonl'] = idxText(fs).split('\n').filter((l) => l && !l.includes('"seq":' + drop + ',')).join('\n') + '\n';
+      }
+      return seq;
+    };
+    /** 两壳同一判据：空／绝对／盘符／`..` 一律 BAD_ARGS（这里⛔ 请 `relOrBadArgs`，浏览器端拿不到那颗）。 */
+    const badRel = (raw) => {
+      const rel = String(raw || '').replace(/\\/g, '/');
+      if (!rel || rel.startsWith('/') || /^[a-zA-Z]:/.test(rel) || rel.split('/').includes('..')) return null;
+      return rel;
+    };
     const siblings = (fs, exclude) => Object.entries(fs)
       .filter(([n]) => n.endsWith('.djs') && n !== exclude)
       .map(([n, content]) => ({ name: n, content, role: (s.roles && s.roles[n]) || 'part' }));
@@ -206,12 +234,15 @@ async function installFakeHost(page, seed) {
               text = new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
             } catch { return reply(m.id, null, '[API_BAD_ARGS] saveExportFile 的 base64 解不开'); }
             const fs2 = readFs();
-            fs2[n] = text;
+            // R299／#192：这颗臂从此照两壳**同一条网**落笔（旧版先留一槽），并交出同一颗三字段回执——
+            // 此前它 `fs2[n] = text` 直写＝覆盖时⛔ 留版，屏幕上那句"旧文留在第 N 版"在假宿主里永远量不到
+            // （R167e 那一族的对偶：真宿主会做而假宿主⛔ 演，画布那条腿就成了没读数的死臂）。
+            const snap = snapshotWrite(fs2, n, text);
             writeFs(fs2);
             window.__vvHost.files = fs2;
             hist.exports.push(n);
             if (n.toLowerCase().endsWith('.djs')) pushSiblings();     // 另存成一颗部件＝别的画布该看见（Rust save_export 同臂）
-            return reply(m.id, n);
+            return reply(m.id, { savedAs: n, cancelled: false, snapshot: snap });
           }
           if (m.method === 'agentApproval') {
             // R163-C 第 18 颗：卡的回执进账（真壳从 PENDING 摘 tx；假壳只如实记——
@@ -234,6 +265,38 @@ async function installFakeHost(page, seed) {
           // 空快照＋note 带话）；缺省＝没留过。⛔ 在这里多答一颗假宿主自己发明的形状。
           if (m.method === 'compileLogSnapshot') return reply(m.id, s.compileLog || { log: '', problems: [], archivedAt: null });
           if (m.method === 'jumpToSource') return reply(m.id, null);
+          // ── R290／#191 消费端两臂（⇔ Rust `rollback.rs` ⇄ TS `rollback.ts`：键名与判据同形）
+          if (m.method === 'listSnapshots') {
+            const fs = readFs();
+            const rel = badRel(args.path);
+            if (rel === null) return reply(m.id, null, `[API_BAD_ARGS] listSnapshots 收到 ${String(args.path || '')}：⛔ 绝对路径、盘符或 \`..\` 穿越`);
+            const versions = [];
+            let unreadable = 0;
+            idxText(fs).split('\n').filter((l) => l.trim() !== '').forEach((l) => {
+              let p = null;
+              try { p = JSON.parse(l); } catch { unreadable++; return; }
+              if (!p || typeof p.seq !== 'number' || typeof p.rel !== 'string') { unreadable++; return; }
+              if (p.rel !== rel) return;
+              versions.push({ seq: p.seq, at: p.at || 0, oldBytes: p.oldBytes || 0, newBytes: p.newBytes || 0, present: typeof fs[SNAP + p.seq + '/' + rel] === 'string' });
+            });
+            versions.sort((a, b) => b.seq - a.seq);
+            const total = versions.length;
+            return reply(m.id, { path: rel, versions: versions.slice(0, KEEP), total, truncated: total > KEEP, indexPresent: idxText(fs) !== '', unreadableRows: unreadable, keep: KEEP });
+          }
+          if (m.method === 'restoreSnapshot') {
+            const fs = readFs();
+            const rel = badRel(args.path);
+            if (rel === null) return reply(m.id, null, `[API_BAD_ARGS] restoreSnapshot 收到 ${String(args.path || '')}：⛔ 绝对路径、盘符或 \`..\` 穿越`);
+            const seq = Number(args.seq);
+            if (!Number.isInteger(seq) || seq < 1) return reply(m.id, null, `[API_BAD_ARGS] restoreSnapshot 的 seq 不是版本号：${String(args.seq)}`);
+            const slot = SNAP + seq + '/' + rel;
+            if (typeof fs[slot] !== 'string') return reply(m.id, null, `[API_NOT_FOUND] restoreSnapshot 没退：第 ${seq} 版的槽不在（${rel}）`);
+            const created = typeof fs[rel] !== 'string';
+            const snap = snapshotWrite(fs, rel, fs[slot]);      // 退这一枪自己也走网＝当前版先留成一版
+            writeFs(fs); window.__vvHost.files = fs;
+            hist.restores.push({ rel, seq, snapshot: snap });
+            return reply(m.id, { path: rel, bytes: (fs[rel] || '').length, restoredFrom: seq, snapshot: snap, created });
+          }
           hist.unknown.push(m.method);
           return reply(m.id, null, `假宿主不认识的调用：${m.method}`);
         }
@@ -267,7 +330,7 @@ async function installFakeHost(page, seed) {
               return;
             }
             const fs = readFs();
-            fs[s.docName] = m.content;
+            snapshotWrite(fs, s.docName, m.content);      // R290／#191：覆盖前先留一版（⇔真宿主那颗写前快照网同形）
             writeFs(fs); window.__vvHost.files = fs;
             hist.edits.push(m.content);
             return;
@@ -337,6 +400,8 @@ async function fakeHostReadout(page) {
       reads: h.hist.reads.slice(),
       // R275／#190：那颗表**落没落**要读得到（`setDocBindings` 只记账、⛔ 真写字节，判据吃这份流水）
       tables: (h.hist.tables || []).slice(),
+      // R290／#191：退回那一发真没真打（`rel`／退自哪版／这一枪自己留下的新版号）
+      restores: (h.hist.restores || []).slice(),
       edits: h.hist.edits.length,
       completes: h.hist.completes.slice(),
       problems: h.hist.problems.length,

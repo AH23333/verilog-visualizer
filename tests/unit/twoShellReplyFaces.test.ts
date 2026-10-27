@@ -1,0 +1,140 @@
+// R303／#193 余半：**两壳成对尺**——同一行 wire 请求打进两具壳，比交回来的顶层键集。
+//
+// 为什么这一刀值得存在：R301／R302 那把 cargo 尺问的是「桌面交的回包，对不对得起**它自己那张牌与契约**」，
+// 而两壳之间**同颗工具交不同键名**这一维此前⛔ 有任何尺问过（`tauriMirror` 的 KNOWN_DIV 只登记了一颗，
+// 且那是**漂移闸点名**的那几维，⛔ 键集）。agent 读的是同一份说明书，连哪具壳都该拿到同一组键名——
+// 否则"照契约写代码"在另一具壳上必错其一（R301 收的 `path`⇄`uri`、裸图⇄`{bindings}` 就是这一族的脸）。
+//
+// 两翼怎么对齐到**同一张面**：两具壳的桥入口是同一协议的镜像——扩展壳 `mcpBridge.ts::handleMcpLine(context, line)`
+// ⇄ 桌面 `mcpserver.rs::handle_line(root, line, host)`。所以这里打的**就是名册里那颗 `args` 的同一行 JSON**，
+// ⛔ 拿扩展壳的 rpc 面（`executeTool` 直接回对象）来配桌面的 mcp 面＝又造一副"两面同名两义"的错。
+//
+// 桌面那一翼的形状＝名册 `mcpKeys`／`mcpEnvelope`（`shared/desktopReplyFaces.json`）。那两个字段⛔ 是我手抄的：
+// cargo `desktop_replies_carry_the_keys_their_cards_declare` 把它们与**真打形状两向对账**，记歪＝那边先红。
+//
+// 判据五向（⛔ 只问"少键"那一向）：① 名册每颗要么成对（`extPair`＋两列形状齐）、要么带 `pairWhy` 说清摆不出的理由
+// ② 真打的两翼信封键集相等 ③ `result` 顶层键集相等 ④ 只出现在桌面那颗的每颗键要已在 `extras` 点名（桌面专属一维）
+// ⑤ 只出现在扩展壳那颗的每颗键要在 `diverge` 点名并带理由；名册里登记的每一行**现在确实还分岔**（⛔ 过期名单养瞎闸）。
+// @vitest-environment node
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'path';
+
+const ROOT = path.resolve(__dirname, '..', '..');
+type Stub = typeof import('./vscodeApiStub');
+
+let vscode: Stub;
+beforeEach(async () => {
+  vi.resetModules();
+  vscode = await import('vscode') as unknown as Stub;
+  vscode.resetMachine();
+});
+
+type RosterEntry = { id: string; how: string; args?: Record<string, unknown>; extPair?: boolean;
+  pairWhy?: string; mcpKeys?: string[]; mcpEnvelope?: string[] };
+const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/desktopReplyFaces.json'), 'utf8')) as
+  { tools: RosterEntry[]; extras: Array<{ id: string; keys: string[] }>; diverge: Array<{ id: string; keys: string[]; why: string }> };
+const contract = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/api/vv-api.defaults.json'), 'utf8')) as
+  { tools: Record<string, { returns?: string }> };
+
+const paired = roster.tools.filter((t) => t.extPair === true);
+const unpaired = roster.tools.filter((t) => t.extPair !== true);
+const extrasOf = (id: string) => roster.extras.find((e) => e.id === id)?.keys ?? [];
+const divOf = (id: string) => roster.diverge.find((e) => e.id === id)?.keys ?? [];
+const sorted = (a: string[]) => [...a].sort();
+
+describe('① 成对射程自证：每颗要么两翼都摆得出，要么写清为什么摆不出', () => {
+  it('颗数下界＋名单形状齐（尺聋了先红＝名册 485 那一族）', () => {
+    expect(roster.tools.length, '名册读空＝这把尺⛔ 开火').toBeGreaterThanOrEqual(8);
+    expect(paired.length, '成对射程掉到 {} 颗＝两壳键集这维又没人问了'.replace('{}', String(paired.length))).toBeGreaterThanOrEqual(4);
+    for (const t of paired) {
+      expect(t.how, `${t.id}：extPair＝true 而 how＝${t.how}＝成对只摆 mcp 面的读面（写面那格另论）`).toBe('bridge');
+      expect((t.mcpKeys ?? []).length, `${t.id}：成对却缺桌面翼的 mcpKeys`).toBeGreaterThan(0);
+      expect((t.mcpEnvelope ?? []).length, `${t.id}：成对却缺桌面翼的 mcpEnvelope`).toBeGreaterThan(0);
+      expect(contract.tools[t.id], `${t.id}：名册要点名成对而契约查无此颗（＝扩展壳那翼打不出来）`).toBeDefined();
+    }
+    for (const t of unpaired) {
+      expect((t.pairWhy ?? '').trim(), `${t.id}：⛔ 成对却没说为什么两翼摆不到一起（⛔ 静默掉出射程）`).not.toBe('');
+    }
+  });
+
+  it('登记的每一行分岔/桌面专属现在**确实还在名册的桌面翼里**（过期名单＝把闸养瞎）', () => {
+    for (const d of roster.diverge) {
+      const t = roster.tools.find((x) => x.id === d.id);
+      expect(t, `diverge 点了名册没有的颗：${d.id}`).toBeDefined();
+      expect(t!.pairWhy ?? '', `diverge 与 pairWhy 同时在场＝一颗两种下落（要么成对要么摆不出）`).toBe('');
+      expect(d.keys.length, `${d.id}：diverge 那行⛔ 点名任何键＝空豁免`).toBeGreaterThan(0);
+      expect((d.why ?? '').trim(), `${d.id}：diverge 没带理由`).not.toBe('');
+    }
+    for (const e of roster.extras) {
+      const t = roster.tools.find((x) => x.id === e.id);
+      expect(t, `extras 点了名册没有的颗：${e.id}`).toBeDefined();
+      for (const k of e.keys) {
+        expect((t!.mcpKeys ?? []).includes(k), `extras 里那颗 ${k} 已经⛔ 在名册的桌面翼里（该销账或改记）`).toBe(true);
+      }
+    }
+  });
+});
+
+describe('② 两翼真打：同一行 wire，信封与 result 顶层键集成对', () => {
+  const ctx = () => ({
+    subscriptions: [] as any[],
+    extensionUri: vscode.Uri.file('D:/vv-studio/vscode/extensions/verilog-visualizer'),
+    globalStorageUri: vscode.Uri.file('C:/Users/x/AppData/Roaming/VV/User/globalStorage/local.verilog-visualizer-vscode'),
+    extensionMode: 1,
+  });
+
+  it('每颗成对的工具：扩展壳真打的键集 ⇔ 名册记的桌面键集（差集要有点名）', async () => {
+    process.env.VV_MCP = 'off';
+    vscode.resetMachine({
+      appRoot: 'D:/vv-studio/vscode',
+      workspaceFolders: [{ uri: vscode.Uri.file('D:/p'), name: 'p', index: 0 }],
+    });
+    vscode.seedText('D:/p/top.v', 'module top; adder a1(); endmodule\n');
+    vscode.seedText('D:/p/adder.v', 'module adder; endmodule\n');
+    vscode.seedText('D:/p/.verilogviz.json', JSON.stringify({ circuits: [], bindings: { 'top.v::a1': 'adder.v' } }));
+    const ext = await import('../../extension/src/extension');
+    ext.activate(ctx() as never);
+    await new Promise((r) => setTimeout(r, 0));
+    const { handleMcpLine } = await import('../../extension/src/mcpBridge');
+
+    const fails: string[] = [];
+    const done: string[] = [];
+    for (const t of paired) {
+      const line = JSON.stringify({ id: 7, tool: t.id, args: t.args ?? {} });
+      let out: any;
+      try {
+        out = JSON.parse(await handleMcpLine(ctx() as never, line));
+      } catch (e) {
+        fails.push(`${t.id}：这一行没打成（${(e as Error).message.slice(0, 120)}）＝扩展壳那翼⛔ 在场，成对无从问起`);
+        continue;
+      }
+      if (out.ok !== true) {
+        fails.push(`${t.id}：扩展壳回 ok:false（${out.code} ${String(out.message).slice(0, 90)}）＝⛔ 是形状分岔而是这一枪没走到实体`);
+        continue;
+      }
+      const envKeys = Object.keys(out);
+      const resKeys = out.result && typeof out.result === 'object' && !Array.isArray(out.result) ? Object.keys(out.result) : [];
+      expect(resKeys.length, `${t.id}：扩展壳回包的 result ⛔ 是对象＝这一格量不到键集`).toBeGreaterThan(0);
+
+      const envOnlyExt = sorted(envKeys.filter((k) => !(t.mcpEnvelope ?? []).includes(k)));
+      const envOnlyDesk = sorted((t.mcpEnvelope ?? []).filter((k) => !envKeys.includes(k)));
+      if (envOnlyExt.length || envOnlyDesk.length) {
+        fails.push(`${t.id}｜信封分岔：只在扩展壳 ${envOnlyExt}／只在桌面 ${envOnlyDesk}（扩展壳实交 ${sorted(envKeys)} ↔ 名册 ${sorted(t.mcpEnvelope ?? [])}）`);
+      }
+
+      const deskKeys = t.mcpKeys ?? [];
+      const onlyDesk = sorted(resKeys.length ? deskKeys.filter((k) => !resKeys.includes(k) && !extrasOf(t.id).includes(k)) : []);
+      const onlyExt = sorted(resKeys.filter((k) => !deskKeys.includes(k) && !divOf(t.id).includes(k)));
+      if (onlyDesk.length) {
+        fails.push(`${t.id}｜键集分岔：只在桌面 ${onlyDesk}（名册桌面翼 ${sorted(deskKeys)} ↔ 扩展壳实交 ${sorted(resKeys)}）——要么两边同形，要么进 extras 并说理由`);
+      }
+      if (onlyExt.length) {
+        fails.push(`${t.id}｜键集分岔：只在扩展壳 ${onlyExt}（扩展壳实交 ${sorted(resKeys)} ↔ 名册 ${sorted(deskKeys)}）——要么两边同形，要么进 diverge 并说理由`);
+      }
+      if (!onlyDesk.length && !onlyExt.length && !envOnlyExt.length && !envOnlyDesk.length) done.push(t.id);
+    }
+    expect(fails, fails.join('\n')).toEqual([]);
+    expect(done.length, '真打并配上对的颗数掉到 {}＝这把尺八成聋了'.replace('{}', String(done.length))).toBe(paired.length);
+  });
+});

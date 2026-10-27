@@ -55,4 +55,16 @@ describe('R280／#179 writeWithSnapshotFs：网本体', () => {
     expect(await read('D:/proj/.vv/snapshots/2/sub/deep/b.v'), '第二版槽按 seq 递增＝B2 的上一版').toBe('B2');
     expect(await read('D:/proj/sub/deep/b.v')).toBe('B3');
   });
+  it('帽与 index 随剪：25 写后最老槽删、索引零幽灵行（⇔Rust cap 格 TS 镜像）', async () => {
+    const { writeWithSnapshotFs } = await import('../../extension/src/snapshots');
+    await seed('D:/proj/c.djs', 'v0');
+    for (let k = 1; k <= 25; k++) await writeWithSnapshotFs(uri('D:/proj/c.djs'), new TextEncoder().encode('v' + k));
+    const dirs = (await vscode.workspace.fs.readDirectory(uri('D:/proj/.vv/snapshots')) as Array<[string, number]>).filter(([n]) => /^\d+$/.test(n)).map((pair) => Number(pair[0])).sort((a, b) => a - b);
+    expect(dirs.length, '活槽恰等于帽').toBe(20);
+    expect(dirs[0], '最老三槽 seq1..3 必须已删').toBe(6);
+    const idx = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri('D:/proj/.vv/snapshots/index.jsonl')));
+    const lines = idx.trim().split('\n');
+    expect(lines.length, 'index 行数随剪＝活槽数').toBe(20);
+    expect(lines.map((ln) => Number((ln.match(/\u0022seq\u0022:(\d+)/) as RegExpMatchArray)[1])).some((s2) => s2 < 6), '幽灵行（seq<6 的槽已删而索引还指）').toBe(false);
+  });
 });

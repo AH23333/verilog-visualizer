@@ -334,16 +334,16 @@ fn scan_in(dir: &Path, prefix: &str, depth: u8, exts: &[&str], out: &mut Vec<Str
 const VERILOG_EXT: [&str; 3] = ["v", "sv", "vh"];
 const SANDBOX_EXT: [&str; 1] = ["djs"];
 const LEGACY_PART_EXT: &str = "gate";
-const SOURCE_READ_CAP_BYTES: u64 = 2 * 1024 * 1024;
+pub(crate) const SOURCE_READ_CAP_BYTES: u64 = 2 * 1024 * 1024;
 const SCAN_DEPTH: u8 = 9;
 /// 盘点帽（超大工程一次走树⛔ 把桌面壳拖长）。正本＝TS `shared/projectScan.SCAN_CAP`，由漂移闸钉两边同数。
-const SCAN_CAP: usize = 200;
+pub(crate) const SCAN_CAP: usize = 200;
 /// 跳过的目录名。正本＝TS `shared/projectScan.SCAN_EXCLUDE_DIRS`；点开头另判（`is_excluded_dir_name`）。
 /// ⚠ 大小写**不**折：win 上 `Dist\` 与 `dist\` 是两个名字，现读两壳同口径的裁量＝只认字面那三颗。
 const SCAN_EXCLUDE_DIRS: [&str; 3] = ["node_modules", "dist", "target"];
 
 /// 这颗目录名跳不跳（与 TS `isExcludedDirName` 同判）。
-fn is_excluded_dir_name(name: &str) -> bool {
+pub(crate) fn is_excluded_dir_name(name: &str) -> bool {
     name.starts_with('.') || SCAN_EXCLUDE_DIRS.contains(&name)
 }
 
@@ -1301,23 +1301,28 @@ fn update_config(app: &AppHandle, state: &State<AppState>, args: Value) -> Resul
 
 /// **agent 面**（`mcpserver` 的 `host.saveExportFile` 直调）＝没人在显示器前面：⛔ 弹框（R170 反尺），
 /// 消毒 → 工程根 → `(n)` 让位 → 交回落点。**人面**（webview）的原生另存框在 [`save_export_ui`]。
+/// R299／#192：两面回同一颗对象（`savedAs`／`cancelled`／`snapshot`）；这一面 `cancelled` 恒 false、
+/// `snapshot` 恒 null（让位＝必新建，⛔ 盖谁）——两颗都是真话，⛔ 为形状齐编值（R293 那条判据读这一格）。
 pub(crate) fn save_export(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
     let (default_name, bytes) = export_args(&args)?;
     let root = project_root(state);
     let safe = sanitize_rel(&default_name, "export.bin");
     let final_name = unique_name(&root, &safe);
     let path = root.join(&final_name);
-    crate::snapshots::write_with_snapshot(&root, &path, bytes.as_slice()).map_err(|e| errf("HANDLER_ERROR", format!("写入失败: {e}")))?;
+    let snap = crate::snapshots::write_with_snapshot(&root, &path, bytes.as_slice()).map_err(|e| errf("HANDLER_ERROR", format!("写入失败: {e}")))?;
     if final_name.to_lowercase().ends_with(".djs") {
         push_siblings(app, state);      // 另存成一份部件＝别的画布的部件清单该看见它（R160 那条活路）
     }
-    Ok(json!(final_name))
+    Ok(json!({ "savedAs": final_name, "cancelled": false, "snapshot": snap }))
 }
 
 /// §4#2 下半颗（R211）：**人面**的原生另存框——`tauri-plugin-dialog` 的 `blocking_save_file`
-/// （与 #142 挑工程目录同一颗插件，⛔ 新依赖）。取消＝回 `false`（正常下落，前端显示"导出已取消"，
-/// ⛔ 报错——与扩展壳 `dispatch.ts` 交互臂同一把尺）；选中＝写盘后交回**落点**（工程根以内＝根相对名，
+/// （与 #142 挑工程目录同一颗插件，⛔ 新依赖）。取消＝回 `cancelled:true`＋`savedAs:null`（正常下落，
+/// 前端显示"导出已取消"，⛔ 报错——与扩展壳 `dispatch.ts` 交互臂同一把尺；R299／#192 起这颗⛔ 再用
+/// 一根 `false` 兼说两件事）；选中＝写盘后交回**落点**（工程根以内＝根相对名，
 /// 以外＝绝对路径＝`export_display_name` 一颗主人，与扩展壳 `rootRel` 同口径）。
+/// `snapshot`＝这次盖掉的旧文被写前快照网留在第几版（没盖过谁＝新建或工程根外直写 ⇒ null），
+/// 画布从此那句"已导出"里能带上它——覆盖这件事⛔ 只留在宿主账上。
 /// ⚠ `blocking_save_file` ⛔ 主线程 ⇒ `vvh_request` 必须是 `#[tauri::command(async)]`。
 /// ⚠ agent 面（mcpserver 直调 `save_export`）⛔ 走这里：R170 那颗教训反过来也成立——
 /// 没人在显示器前面，弹的是模态、超时的是 agent（扩展壳按 `caller.interactive` 分的同一道线）。
@@ -1328,16 +1333,18 @@ pub(crate) fn save_export_ui(app: &AppHandle, state: &State<AppState>, args: Val
     let mut dlg = app.dialog().file().set_directory(&root).set_file_name(&safe);
     if let Some(win) = app.get_webview_window("main") { dlg = dlg.set_parent(&win); }
     if let Some((label, ext)) = dialog_filter(&safe) { dlg = dlg.add_filter(label, &[ext.as_str()]); }
-    let Some(picked) = dlg.blocking_save_file() else { return Ok(json!(false)); };
+    let Some(picked) = dlg.blocking_save_file() else {
+        return Ok(json!({ "savedAs": Value::Null, "cancelled": true, "snapshot": Value::Null }));
+    };
     let path = picked.into_path().map_err(|e| errf("HANDLER_ERROR", format!("另存路径解不开: {e}")))?;
-    crate::snapshots::write_with_snapshot(&root, &path, bytes.as_slice()).map_err(|e| errf("HANDLER_ERROR", format!("写入失败: {e}")))?;
+    let snap = crate::snapshots::write_with_snapshot(&root, &path, bytes.as_slice()).map_err(|e| errf("HANDLER_ERROR", format!("写入失败: {e}")))?;
     // R212·§4#2 收尾（一键开目录）：人面导出落点由本宿主自己记（写盘成功那一刻；只有这张人面写，
     // agent 面 `save_export` ⛔ 写——两壳同尺）。`reveal_last_export` 只认这一颗，桥上⛔ 收路径。
     *state.last_export.lock().unwrap() = Some(path.clone());
     if path.extension().map(|e| e == "djs").unwrap_or(false) {
         push_siblings(app, state);      // 另存成一份部件＝别的画布的部件清单该看见它（与 agent 面同一颗推）
     }
-    Ok(json!(export_display_name(&root, &path)))
+    Ok(json!({ "savedAs": export_display_name(&root, &path), "cancelled": false, "snapshot": snap }))
 }
 
 /// R212·§4#2 收尾（一键开目录）：把最近一次**人面**导出的落点在系统文件管理器里亮出来。
@@ -1414,7 +1421,12 @@ fn export_display_name(root: &Path, target: &Path) -> String {
 pub(crate) fn copy_to_sandbox(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
     let root = project_root(state);
     let mut written = Vec::new();
-    for (raw_name, content) in sandbox_files(&args)? {
+    // R291：写那一圈是一颗一颗走的——第 N 颗撞上盘满／只读／被占用时，前 N-1 颗**已经**在用户的
+    // 工程里，而旧那句只说「写入沙盒失败」＝用户读成"这一发没成"，再按一次 `unique_name` 会多出
+    // `(2)` 重名副本。那句事实由 `partial_write` 说，且放在**句首**（屏幕上截到 80 颗字，放句尾会被切掉）。
+    let specs = sandbox_files(&args)?;
+    let requested = specs.len();
+    for (raw_name, content) in specs {
         let mut safe = sanitize_rel(&raw_name, "circuit");
         if !safe.to_lowercase().ends_with(".djs") {
             safe.push_str(".djs");
@@ -1424,7 +1436,9 @@ pub(crate) fn copy_to_sandbox(app: &AppHandle, state: &State<AppState>, args: Va
         if let Some(parent) = path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        crate::snapshots::write_with_snapshot(&root, &path, content.as_bytes()).map_err(|e| errf("HANDLER_ERROR", format!("写入沙盒失败: {e}")))?;
+        crate::snapshots::write_with_snapshot(&root, &path, content.as_bytes())
+            .map_err(|e| errf("HANDLER_ERROR", crate::partial_write::with_sentence(
+                format!("写入沙盒失败: {e}"), requested, &written)))?;
         written.push(final_name.clone());
     }
     push_siblings(app, state);       // 编译产出的新部件落盘 ⇒ 活画布的部件清单当场跟上了
@@ -1434,6 +1448,10 @@ pub(crate) fn copy_to_sandbox(app: &AppHandle, state: &State<AppState>, args: Va
 pub(crate) fn import_legacy(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
     let root = project_root(state);
     let items = legacy_items(&args)?;
+    // R291：同 `copy_to_sandbox`——这一批是**逐颗**落盘＋逐颗写表，中途坏时已落的那几颗必须说得出，
+    // 且那句放**句首**。表那一圈的错本来带 `[API_*]` 前缀＝折出那颗码再重贴 `errf`（⛔ 双前缀、
+    // 也⛔ 把调用方要判的码洗成通用码），所以这里仍走 `errf`＝桌面"每颗 Err 都带机读码"那条尺⛔ 放宽。
+    let requested = items.len();
     let mut written = Vec::new();
     let mut key_to_written: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     for (_it, raw_name, content, legacy_key) in &items {
@@ -1444,7 +1462,9 @@ pub(crate) fn import_legacy(app: &AppHandle, state: &State<AppState>, args: Valu
         if let Some(parent) = path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        crate::snapshots::write_with_snapshot(&root, &path, content.as_bytes()).map_err(|e| errf("HANDLER_ERROR", format!("导入失败: {e}")))?;
+        crate::snapshots::write_with_snapshot(&root, &path, content.as_bytes())
+            .map_err(|e| errf("HANDLER_ERROR", crate::partial_write::with_sentence(
+                format!("导入失败: {e}"), requested, &written)))?;
         written.push(final_name.clone());
         // 迁移批内的「key → 实际落盘名」字典：旧档的 partBindings 指向的是 key，⛔ 悬空绑定（下面第二趟用）。
         if !legacy_key.is_empty() {
@@ -1460,7 +1480,9 @@ pub(crate) fn import_legacy(app: &AppHandle, state: &State<AppState>, args: Valu
         let dir_rel = dir_rel_of(&mine);
         if it.get("role").and_then(|v| v.as_str()) == Some("part") {
             let bare = mine.rsplit('/').next().unwrap_or(&mine).trim_end_matches(".djs").to_string();
-            set_binding_in_dir(&root, &dir_rel, &bare, &mine)?;
+            set_binding_in_dir(&root, &dir_rel, &bare, &mine)
+                .map_err(|e| errf(crate::partial_write::code_of(&e), crate::partial_write::with_sentence(
+                    crate::partial_write::body_of(&e).to_string(), requested, &written)))?;
         }
         if let Some(obj) = it.get("bindings").and_then(|b| b.as_object()) {
             let base = mine.rsplit('/').next().unwrap_or(&mine);
@@ -1472,7 +1494,9 @@ pub(crate) fn import_legacy(app: &AppHandle, state: &State<AppState>, args: Valu
                         continue;                     // ⛔ 落一条永远解不开的悬空绑定
                     }
                 };
-                set_binding_in_dir(&root, &dir_rel, &format!("{base}{KEY_SEP}{celltype}"), &target)?;
+                set_binding_in_dir(&root, &dir_rel, &format!("{base}{KEY_SEP}{celltype}"), &target)
+                    .map_err(|e| errf(crate::partial_write::code_of(&e), crate::partial_write::with_sentence(
+                        crate::partial_write::body_of(&e).to_string(), requested, &written)))?;
             }
         }
     }
@@ -2052,6 +2076,34 @@ fn write_text_file(state: &State<AppState>, args: Value) -> Result<Value, String
     write_text_at(&project_root(state), &rel, content, overwrite, "writeTextFile")
 }
 
+/// `listSnapshots`（#191 消费端）：这一档留过哪几版。回包把"列出来的颗数"与"帽前那颗数"分开口说，
+/// 并且逐颗验槽在不在（`present`）——⛔ 让界面摆出一颗按下去才知道是空的退路。
+fn list_snapshots(state: &State<AppState>, args: Value) -> Result<Value, String> {
+    let rel = api_rel(args.get("path").and_then(|v| v.as_str()).unwrap_or(""))?;
+    let out = crate::rollback::list_versions(&project_root(state), &rel, SCAN_CAP);
+    let versions: Vec<Value> = out.versions.iter().map(|v| json!({
+        "seq": v.seq, "at": v.at, "oldBytes": v.old_bytes, "newBytes": v.new_bytes, "present": v.present,
+    })).collect();
+    Ok(json!({
+        "path": rel, "versions": versions, "total": out.total, "truncated": out.truncated,
+        "indexPresent": out.index_present, "unreadableRows": out.unreadable_rows,
+        "keep": crate::snapshots::KEEP_SNAPSHOTS,
+    }))
+}
+
+/// `restoreSnapshot`（#191 消费端）：把某一版的字节写回原路径。这一枪自己也走网＝当前版不会丢，
+/// 所以"退错了"再退一次就行，⛔ 第二条撤销通道。
+fn restore_snapshot(state: &State<AppState>, args: Value) -> Result<Value, String> {
+    let rel = api_rel(args.get("path").and_then(|v| v.as_str()).unwrap_or(""))?;
+    let seq = args.get("seq").and_then(|v| v.as_u64())
+        .ok_or_else(|| errf("BAD_ARGS", "restoreSnapshot 缺实参 seq（要退回哪一版）；可退的号问 listSnapshots"))?;
+    let out = crate::rollback::restore(&project_root(state), &rel, seq, SOURCE_READ_CAP_BYTES)?;
+    Ok(json!({
+        "path": rel, "bytes": out.bytes, "restoredFrom": out.restored_from,
+        "snapshot": out.snapshot, "created": out.created,
+    }))
+}
+
 fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value) -> Result<Value, String> {
     match method {
         "getConfig" => Ok(get_config(&project_root(state))),
@@ -2104,6 +2156,9 @@ fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value)
             Ok(json!({ "accepted": true }))
         }
         "writeTextFile" => write_text_file(state, args),
+        // R289／#191 回退网的消费端：版本清单＋退回一版（两壳同名臂，实体＝`rollback.rs` ／ TS `rollback.ts`）。
+        "listSnapshots" => list_snapshots(state, args),
+        "restoreSnapshot" => restore_snapshot(state, args),
         // R195 第 19 颗：姿态常驻指示的数据源——"在哪颗壳、闸账在不在场"说上屏（§4#15 的最后一格）。
         "status" => Ok(status_json(&project_root(state), crate::mcpserver::bridge_listening(), crate::approval::pending_count())),
         // R163-C 第 18 颗：HITL 上屏确认的回执——前端审批卡按"允许/拒绝"打回这里。

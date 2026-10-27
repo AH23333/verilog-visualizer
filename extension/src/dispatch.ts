@@ -1,5 +1,5 @@
 // dispatch：webview → 宿主能力的唯一路由（**闸与账都在 executeTool**，本文件只余名册与实现体）。
-// RPC 面**现读 22 颗**（正本＝下面那颗 `RPC_METHODS`）：文件 CRUD/配置文件/剪贴板那批
+// RPC 面**现读 24 颗**（正本＝下面那颗 `RPC_METHODS`）：文件 CRUD/配置文件/剪贴板那批
 // 随旧 React UI 一起退役——文件管理归原生 Explorer 与我们的两颗树，配置归
 // contributes.configuration，画布要的文件内容由宿主**推**（compile/doc init）。
 // ⚠ 颗数是**对账锁**的结果不是抄的：`vscodeShell.test` 三向钉死——「契约 vv-api.defaults 的 rpc 投影
@@ -19,9 +19,11 @@ import { VERILOG_EXT, SANDBOX_EXT } from '../../shared/verilogDomain';
 import { capInfo } from '../../shared/projectScan';
 import { foldVVSettings, validateVVWrite, VV_SPECS, VV_WRITEABLE } from '../../shared/hostConfig';
 import { parseJsonc } from '../../shared/jsonc';   // R262／#158：那份档的格式主人（与桌面 Rust `strip_jsonc` 成对判）
+import { withPartialWrite } from '../../shared/partialWriteFacts';   // R291：批次写面中途坏时那句落点事实（桌面镜像＝`partial_write.rs`，成对判据同一张夹具）
 import { runAgent, setAgentConfig, getAgentState, agentPosture, agentReadout, type AgentConfig, type AgentBackend } from './agentRuntime';
 import { auditToolCall } from './apiAudit';
 import { writeWithSnapshotFs } from './snapshots';   // R280／#179
+import { listSnapshotVersions, restoreSnapshot } from './rollback';   // R289／#191 消费端（两壳同名臂）
 
 /** Problems 面板接管：webview 编译后经 publishProblems 落到这里。
  *  ⚠ **惰性创建**：extensionHost.test 的 vscode 桩没有 createDiagnosticCollection/
@@ -154,6 +156,9 @@ export const RPC_METHODS = [
   'listDocs', 'openDoc', 'newDoc',
   'listSources', 'readSource', 'writeTextFile', 'agentApproval', 'status', 'compileLogSnapshot',
   'revealLastExport',
+  // R289／#191：回退网的消费端——版本清单＋退回一版（两壳同名臂；⛔ 只有桌面有，扩展壳这半颗也补，
+  // 否则两张名册分家＝漂移闸①那一族）。
+  'listSnapshots', 'restoreSnapshot',
 ] as const;
 export type RpcMethod = typeof RPC_METHODS[number];
 
@@ -212,6 +217,16 @@ function optStr(o: Record<string, unknown>, key: string, method: string, def: st
  *  所以改成 true ⛔ 会放开任何审批——它只把"这里坐着一个能回答问题的人"这件事记对。
  *  真正的分岔在实现体：`host.saveExportFile` 在 mcp 面也开着（agent 直调），旧形状不分人 ⇒
  *  agent 一枪就在用户脸上弹一颗原生保存对话框，而桥那头 30s 就超时（`mcp-server.cjs` 的分档＝非审批 30s）。 */
+/**
+ * R291：批次写面（整批逐颗落盘）中途坏时，把「已经落了哪几颗」接到失败原因**前面**——
+ * 机读码／hint／traceId 原样保住（⛔ 把 `ToolError` 折成裸 `Error`＝把调用方要判的码弄丢了）。
+ * 桌面同位置＝`partial_write.rs::with_sentence`，成对判据＝`shared/partialWriteFixtures.json`。
+ */
+function rewrapWithLanded(e: unknown, requested: number, landed: string[]): Error {
+  const msg = withPartialWrite(String((e as Error)?.message || e), { requested, landed });
+  return e instanceof ToolError ? new ToolError(e.code, msg, e.traceId, e.hint) : new Error(msg);
+}
+
 export async function dispatch(context: vscode.ExtensionContext, method: string, args: any): Promise<unknown> {
   // ⛔ 在本函数"先挡野 method"：那样抛的错⛔ 不进 executeTool 的账，§9.5「每次调用必进账，含被拒」
   // 当场破洞——agent 试一个不存在的名字，账上一片干净＝那件事没发生过（修前 dispatch 就是这么漏的，
@@ -332,20 +347,26 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
         const finalName = await uniqueName(root, safe);
         const segs = finalName.split('/');
         if (segs.length > 1) await then(vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(root, ...segs.slice(0, -1))));
-        await writeWithSnapshotFs(vscode.Uri.joinPath(root, ...segs), bytes);   // R280/#179 非交互导出
-        return finalName;
+        const agentSnap = await writeWithSnapshotFs(vscode.Uri.joinPath(root, ...segs), bytes);   // R280/#179 非交互导出
+        // R299／#192：这一面 `cancelled` 恒 false（没对话框可取消）。`snapshot` 这里**是** null，
+        // 但那颗 null 由写盘主人交回（`uniqueName` 让位＝目标必不存在＝网内第②支），⛔ 我在调用点写死一颗 null：
+        // 编出来的值与接来的值形状一模一样，只有"让位哪天变了"这件事能分开它们（R293／桌面 `save_export` 同一口径）。
+        return { savedAs: finalName, cancelled: false, snapshot: agentSnap };
       }
       const target = await vscode.window.showSaveDialog({
         defaultUri: vscode.Uri.joinPath(projectRoot(context), args.defaultName),
         filters: filtersFor(args.defaultName),
       });
-      if (!target) return false;
-      await writeWithSnapshotFs(target, bytes);   // R280/#179 另存框落点（根外＝网内①支直写）
+      // R299／#192：取消走 `cancelled:true` 那一格——旧形状 `string|false` 把"用户按了取消"与
+      // "落点是个假值"共用一颗值，调用方永远分不开"用户的动作"与"程序的失职"（`exportUtils` 那一折
+      // 就是把后者也报成"导出已取消"）。
+      if (!target) return { savedAs: null, cancelled: true, snapshot: null };
+      const snap = await writeWithSnapshotFs(target, bytes);   // R280/#179 另存框落点（根外＝网内①支直写）
       // R212·§4#2 收尾（一键开目录）：人面导出落点由宿主自己记（绝对路径）——
       // `revealLastExport` 只认这一颗，桥上⛔ 传路径（那道"只许开工程根以内"的闸收成更强的一颗：
       // 根本没有路径可收，工程外挑的落点也认——R211 起下落是用户自己选的）。
       lastExportLanding = target.fsPath;
-      return rootRel(projectRoot(context), target);
+      return { savedAs: rootRel(projectRoot(context), target), cancelled: false, snapshot: snap };
     }
 
     // R212·§4#2 收尾（一键开目录）：把最近一次**人面**导出的落点在系统文件管理器里亮出来。
@@ -406,7 +427,14 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
         taken.add(name);
         const finalSegs = `${name}.djs`.split('/');
         await then(vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(root, ...finalSegs.slice(0, -1))));
-        await writeWithSnapshotFs(vscode.Uri.joinPath(root, ...finalSegs), new TextEncoder().encode(content));   // R280／#179 copyToSandbox
+        try {
+          await writeWithSnapshotFs(vscode.Uri.joinPath(root, ...finalSegs), new TextEncoder().encode(content));   // R280／#179 copyToSandbox
+        } catch (e) {
+          // R291：写这一圈是一颗一颗走的——第 N 颗坏时前 N-1 颗**已经**落在用户工程里，旧那句只说
+          // 「写盘失败」＝用户读成"这一发没成"，再按一次 `unique_name` 会多出重名副本。事实放句首
+          //（屏幕上 `CanvasApp` 把宿主那句截到 80 颗字）。桌面镜像＝`partial_write.rs`，成对判据同一张夹具。
+          throw rewrapWithLanded(e, specs.length, written);
+        }
         written.push(name + '.djs');
         // M5「复制即显式绑定」：递归复制部件树时，**每个子部件**都把「裸 celltype → 本批落盘
         // 部件相对路径」写进目标目录表（撞名的用改名后路径）。层级/例化关系照旧解析，但⛔ 再
@@ -458,7 +486,11 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
         }
         taken.add(name.toLowerCase());
         await then(vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(root, ...name.split('/').slice(0, -1))));
-        await writeWithSnapshotFs(vscode.Uri.joinPath(root, ...name.split('/')), new TextEncoder().encode(content));   // R280／#179 旧档迁移
+        try {
+          await writeWithSnapshotFs(vscode.Uri.joinPath(root, ...name.split('/')), new TextEncoder().encode(content));   // R280／#179 旧档迁移
+        } catch (e) {
+          throw rewrapWithLanded(e, shapes.length, written);   // R291（同 copyToSandbox 那一支）
+        }
         written.push(name);
         const legacyKey = sh.key;
         if (legacyKey) keyToWritten.set(legacyKey, name);
@@ -472,9 +504,15 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
         const mine = written[i];
         if (!mine || !/\.djs$/i.test(mine)) continue;
         const dirRel = mine.includes('/') ? mine.slice(0, mine.lastIndexOf('/')) : '';
+        // R291：表这一圈坏时，档**已经**落在那儿了——桌面同位置（`import_legacy` 的两颗 `set_binding_in_dir`）
+        // 也把那句事实接在前面，两壳同形；机读码要原样保住（⛔ 把 ToolError 折成裸 Error＝码没了）。
         if (it.role === 'part') {
           const bare = mine.split('/').pop()!.replace(/\.djs$/i, '');
-          await setBindingInDir(context, dirRel, bare, mine);                 // 「我就是这个 celltype 的实现」
+          try {
+            await setBindingInDir(context, dirRel, bare, mine);                 // 「我就是这个 celltype 的实现」
+          } catch (e) {
+            throw rewrapWithLanded(e, shapes.length, written);
+          }
         }
         for (const [celltype, boundKey] of Object.entries(it.bindings || {})) {
           const target = keyToWritten.get(String(boundKey));
@@ -482,7 +520,11 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
           // R158（协议 §5 v0.4）：旧档的 partBindings 是**那颗文档**的绑定——产前缀键（宿主段相对本层），
           // ⛔ 裸键＝把单文档的旧关系升成目录链全局规则（两域同名串味的写侧族）。部件身份那条（上）留裸：它本就是全局实现身份。
           const base = mine.split('/').pop()!;
-          await setBindingInDir(context, dirRel, `${base}::${celltype}`, target);
+          try {
+            await setBindingInDir(context, dirRel, `${base}::${celltype}`, target);
+          } catch (e) {
+            throw rewrapWithLanded(e, shapes.length, written);
+          }
         }
       }
       if (dangling.length) {
@@ -582,8 +624,18 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       const root = projectRoot(context);
       const rel = String((args as any).path ?? '');
       const r = await writeSourceText(root, rel, String((args as any).content ?? ''), (args as any).overwrite === true);
-      return { path: rel.replace(/\\/g, '/'), bytes: r.bytes, created: r.created, replacedBytes: r.replacedBytes };
+      // `snapshot` 必带：桌面壳（Rust `write_text_at`）那一发交回这颗，扩展壳少说＝同一颗实现体的两张脸
+      // 各说一半（R294／#193：网已经在盘上留了版，回包吞掉那颗＝读回包的人以为盖了个空的）。
+      return { path: rel.replace(/\\/g, '/'), bytes: r.bytes, created: r.created, replacedBytes: r.replacedBytes, snapshot: r.snapshot };
     }
+
+    // R289／#191 消费端两臂（⇔桌面 `protocol.rs` 的 list_snapshots／restore_snapshot 同键同判据）：
+    // 网本体 R280 已罩上，但回包那句"留了第几版"没人接得住——这两颗把网换成用户按得到的按钮。
+    // 路径判据住在实现体那一头（`rollback.ts::relOrBadArgs`＝桌面 `api_rel` 的同位），这里⛔ 再写一遍。
+    case 'listSnapshots':
+      return await listSnapshotVersions(projectRoot(context), String((args as any).path ?? ''));
+    case 'restoreSnapshot':
+      return await restoreSnapshot(projectRoot(context), String((args as any).path ?? ''), Number((args as any).seq));
 
     // R163-C 第 18 颗·审批回执：扩展壳的 HITL 是 VS Code 原生 modal（executeTool 第④闸），
     // 这条线上**没有在途审批**——回执打过来必是拿错壳/迟到的点击，喊真话⛔ 假装结算成功。
@@ -846,6 +898,26 @@ export const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema 
     },
   },
   listDocs: { title: '列工程 .djs 文档', schema: { type: 'object', properties: {} } },
+  // R289／#191 两臂（名册双壳同一颗：这两颗⛔ 只长在桌面那边）
+  listSnapshots: {
+    title: '列这一档留过的版本（回退网消费端）',
+    schema: {
+      type: 'object',
+      properties: { path: { type: 'string', description: '根相对档名（工程内；⛔ 绝对／盘符／`..`）' } },
+      required: ['path'],
+    },
+  },
+  restoreSnapshot: {
+    title: '退回某一版（这一枪自己也走网）',
+    schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: '根相对档名' },
+        seq: { type: 'number', description: '退回哪一版（问 listSnapshots 拿号）' },
+      },
+      required: ['path', 'seq'],
+    },
+  },
   openDoc: { title: '打开一份 .djs（桌面壳文件桥）', schema: { type: 'object', properties: { path: { type: 'string', description: '根相对 .djs 路径' } }, required: ['path'] } },
   newDoc: { title: '新建一份 .djs 并打开（桌面壳文件桥）', schema: { type: 'object', properties: { name: { type: 'string', description: '根相对档名，缺扩展名自动补 .djs' } }, required: ['name'] } },
   listSources: { title: '列工程 Verilog 源码', schema: { type: 'object', properties: {} } },

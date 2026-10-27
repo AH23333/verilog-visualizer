@@ -61,7 +61,9 @@ export const browserHost: ProjectHost = {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     // 交回**我们递给浏览器的那颗名**（R166 口径：写面说它动了什么）。⚠ 浏览器自己的下载目录
     // 与重名后缀（`foo (1).svg`）JS 读不到 ⇒ 这一档的落点只有名、没有目录；宿主档位才有全路径。
-    return defaultName;
+    // R299：`snapshot` 在这一档恒 `null`＝**真话**（浏览器把字节交给下载管理器，程序既⛔ 知道落在哪、
+    // 也⛔ 知道有没有盖掉谁的档）——⛔ 为了形状齐就编一颗 0。`cancelled` 同理恒 false：没有对话框可取消。
+    return { savedAs: defaultName, cancelled: false, snapshot: null };
   },
 
   /* browser 档无 workbench UI 可挂——no-op（调用方 hostFire 吞掉，无副作用） */
@@ -75,4 +77,7 @@ export const browserHost: ProjectHost = {
   jumpToSource: () => nope('jumpToSource'),
   // R212·§4#2 收尾（一键开目录）：浏览器没有系统文件管理器可亮（界面也不长这颗钮，这颗是防御位）
   revealLastExport: () => nope('revealLastExport'),
+  // R289／#191：浏览器那扇窗⛔ 有工程根的盘可退（防御位——界面也不长这两颗钮）
+  listSnapshots: () => nope('listSnapshots'),
+  restoreSnapshot: () => nope('restoreSnapshot'),
 };

@@ -44,8 +44,9 @@ export function bridgeListSources(): Promise<SourcesList> {
 export function bridgeReadSource(path: string): Promise<SourceBody> {
   return rpc<SourceBody>('readSource', { path });
 }
-/** `writeTextFile` 回包（命名 interface——泛型实参⛔ 带分号会被「前端调用表」那把尺的抽取截断，先例＝SourceBody 注）。 */
-export interface WriteReceipt { path: string, bytes: number, created: boolean, replacedBytes: number | null }
+/** `writeTextFile` 回包（命名 interface——泛型实参⛔ 带分号会被「前端调用表」那把尺的抽取截断，先例＝SourceBody 注）。
+ *  `snapshot`＝这一盖留的第几版（新建＝null）；两壳同一颗实现体，桌面 Rust 与本壳 dispatch 都交这颗（R294／#193）。 */
+export interface WriteReceipt { path: string, bytes: number, created: boolean, replacedBytes: number | null, snapshot: number | null }
 /** `status` 回包（命名 interface——泛型⛔ 带分号，先例＝SourceBody/WriteReceipt）。 */
 /** 工程 `.vv/api.json` 在桌面上折出来的那段读数（R200／#116）。`narrowed` 的口径＝**生效字段变了**，⛔ 等于"文件在场"。 */
 export interface OverlayReadout { present: boolean; narrowed: boolean; rejects: string[]; closedSurfaces: string[] }

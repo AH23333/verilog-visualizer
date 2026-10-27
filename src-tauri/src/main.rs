@@ -6,6 +6,8 @@ mod audit;
 mod gates;
 mod mcpserver;
 mod protocol;
+mod partial_write;
+mod rollback;
 mod snapshots;
 
 use std::path::{Path, PathBuf};

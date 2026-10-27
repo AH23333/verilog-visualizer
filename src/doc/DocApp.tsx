@@ -16,6 +16,8 @@ import { getHost } from '../lib/host/host';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import { bridgeOpenDoc, openParam } from '../lib/host/desktop';
 import HomeLink from '../components/HomeLink';
+import SnapshotEntry from '../components/SnapshotEntry';   // R289／#191 回退网消费端那张脸（R297 起两块画布挂同一颗）
+import { useSnapshots } from '../hooks/useSnapshots';            // R297／#195 后半：列版／退回那套状态的**唯一主人**（编译画布是第二张脸）
 import SettingsDock from '../canvas/SettingsDock';   // R200／#120 前半：只读设置脸——文档画布与编译画布挂**同一颗**（⛔ 两处各写一遍）
 import { sandboxStore, type SandboxFile } from '../store/sandboxStore';
 import { settingsStore } from '../store/settingsStore';
@@ -67,6 +69,16 @@ export default function DocApp() {
   // R273／#188：「写全配置」**落盘失败**第三张脸——⛔ 是 `saveErr`（那张说"画布已回到磁盘那一版、你改的没保住"，
   // 而这里盘⛔ 动过、画布上那份还在），也⛔ 是 `saveRefused`（那张说"这条线被工程关了"）。三张脸各说各的事。
   const [bindFail, setBindFail] = useState<string | null>(null);
+  // R299／#192：绑定**写成了**也要说得出落点（契约 `host.setDocBindings` 的 returns 明说那颗＝那张表的根相对名，
+  // 而画布此前整颗丢掉＝放了⛔ 有人读的键）。这条是中性提示、自己退（红条那句⛔ 自动消失，因为它记的是损失）。
+  const [bindNote, setBindNote] = useState<string | null>(null);
+  const noteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flashNote = useCallback((s: string) => {
+    if (noteTimerRef.current) clearTimeout(noteTimerRef.current);
+    setBindNote(s);
+    noteTimerRef.current = setTimeout(() => setBindNote(null), 6000);
+  }, []);
+  useEffect(() => () => { if (noteTimerRef.current) clearTimeout(noteTimerRef.current); }, []);
   useEffect(() => {
     const p = openParam();
     if (!p || getVsCodeApiOrNull() == null) return;
@@ -91,17 +103,28 @@ export default function DocApp() {
     // R158（协议 §5 v0.4）：只交**这一条**改动（⛔ 整张折叠 map——那会把祖先表的全局裸键
     //   原样拍进本档目录层，v0.4 的 setDocBindings 虽会折成本档前缀键，但一次放置抄全表＝噪音）。
     const name = docNameRef.current;
-    if (!name) return;
+    if (!name) {
+      // R299／#192：这一支此前⛔ 出声——这条绑定进了会话那张 map（这一回画布照用），而盘上⛔ 有那颗表可写：
+      // 重开这份文档就丢。宿主写失败那一支 R274 已经接上脸，"根本没尝试写"这一支是同一族里更轻的错，
+      // 用户读到的差别＝「我知道我没保存」⇄「程序没告诉我没保存」（后者才是本项目登记的那一族）。
+      setBindFail(t('这条绑定只在眼前这一回有效：这份文档还没落到盘上，⛔ 有表可写——重开就会丢。'));
+      return;
+    }
     // R274／#189：这颗落盘的失败此前只活在 `console.warn` 里——`hostFire` 是"尽力而为"的形状（回包没人接），
     // 而 R272 已让宿主把"绑定表写不下去"交进带码信封＝话说得出口，画布却⛔ 听。改吃同一张红条（同一种下落：
     // "这条绑定没写成"），warn 前缀原样留着（`host.ts` 文件头写明那些 'Failed to …' 句子是有人在读的）。
     void getHost()
       .then((h) => h.setDocBindings(name, { [celltype]: partName }))
+      .then((table) => {
+        // R299／#192：宿主交回的是**写进了哪张表**（根相对名，两壳同一口径）。绑定表长在文档所在那一层，
+        // 用户想去看／想手编，屏幕上只有这一处说得出它去哪颗档——⛔ 把这句留给日志。
+        flashNote(t('这条绑定写进了：{table}', { table }));
+      })
       .catch((err) => {
         console.warn('Failed to save doc bindings', err);
         setBindFail(t('这条绑定没写成：画布现在还在用它，但盘上没落——重新打开这份文档就会丢。') + ` ${String((err as { message?: string } | undefined)?.message ?? err)}`);
       });
-  }, []);
+  }, [flashNote]);
   // doc 名字的镜像（handleBind 落盘要用；⛔ 进 useCallback 依赖）
   const docNameRef = useRef<string>('');
 
@@ -114,6 +137,22 @@ export default function DocApp() {
     try { bridge()?.postMessage({ vvh: 'doc', op: 'completeBindings', docName: docNameRef.current, hits }); }
     catch (e) { console.warn('doc completeBindings 推送失败', e); }
   }, [bridge]);
+
+  // ── R289／#191 回退网的消费端（那张「上一版」脸）─────────────────────────────
+  // 为什么现在才出场：R278/R280 把写前快照网罩上了、R284 让回包说出"留了第几版"，可那些句子答的是
+  // 「程序知道」而⛔「用户用得着」——误覆盖之后人要的是颗按钮。
+  // ⚠ 退回后为什么可以直接重装载：doc 模式的编辑本来就 300ms 自动落盘（上面那颗 handleCommit），
+  //   所以这里⛔ 存在"还没保存的东西会被吞"——真有的话它已经在盘上，而它自己也会先留成一版。
+  // R297：列版／退回这套状态搬进 `useSnapshots`——编译画布是第二张需要它的脸，同一件事⛔ 再写一份。
+  // 这一页只交三样：那句"还没落到盘上"的实话、退前先掐掉的东西、退完干什么。
+  const docPath = useCallback(() => docNameRef.current, []);
+  const snap = useSnapshots(docPath, {
+    notOnDisk: t('这份文档还没落到盘上，因此没有上一版可退。'),
+    // R295／#194：先掐掉那一发还没推出去的自动保存——它带的是**退回之前**的画布正文（钩子保证这一步先于那一枪）。
+    beforeRestore: () => { if (debounceRef.current) { clearTimeout(debounceRef.current); debounceRef.current = null; } },
+    // 交宿主重推一份 init＝画布现读盘上那一份（⛔ 在页面里假装已经把正文换好了）
+    onRestored: () => bridgeOpenDoc(docNameRef.current),
+  });
 
   // SandboxCanvas commit → 300ms debounce → edit 推送（content = 全量序列化串）
   const handleCommit = useCallback((json: string) => {
@@ -289,6 +328,21 @@ export default function DocApp() {
           <button className="plain" data-doc-bindfail-dismiss onClick={() => setBindFail(null)}>{t('知道了')}</button>
         </div>
       )}
+      {/* R299／#192：那条绑定写进了哪颗档（中性・自己退）。⛔ 与红条同一时刻摆两张：
+          红条记的是损失（要留住），这条记的是落点（看过就该让位）——同时出现时留红的那句。 */}
+      {bindNote && !bindFail && (
+        <div data-doc-bindsaved style={{
+          position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 92,
+          maxWidth: '86%', padding: '6px 12px', borderRadius: 6,
+          background: 'var(--bg-elevated)', border: '1px solid var(--border)',
+          color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)', lineHeight: 1.5,
+        }}>
+          <span>{bindNote}</span>
+        </div>
+      )}
+      {/* R289／#191：入口常驻在画布角上——网罩了而⛔ 长出按钮＝用户还是只能对着日志猜（这条线欠的就是这一格）。
+          R297／#195：那颗钮与那张单子搬进 `SnapshotEntry`（编译画布挂同一颗：坐标／选择器⛔ 两处各写一遍＝#153 那一族）。 */}
+      <SnapshotEntry docName={docNameRef.current} dock={snap} />
       <SandboxCanvas
       theme={theme}
       gatesEpoch={gatesEpoch}

@@ -1,0 +1,17 @@
+{
+  "_说明": "R304／#197：两壳**失败回包**（`ok:false` 那张信封）的成对名册。尺两颗＝桌面那一翼 `src-tauri/src/mcpserver.rs::failure_envelopes_pair_across_the_two_shells`（逐颗两向钉本档的 `desktopKeys`）＋扩展壳那一翼 `tests/unit/twoShellFailureFaces.test.ts`（真打同一行再比）。颗数由这两把尺现算，⛔ 写死在这里。",
+  "_为什么问这一维": "agent 在同一颗非法输入上**读得到什么**决定它下一步怎么修：码／句子／`traceId`／`hint` 少一颗，另一具壳的修法就换一套（#119 那颗 `hint`、#184 那颗空名都是这一族的脸）。成功面的键集由 R303 那把尺罩住了，失败面此前⛔ 有任何尺问过。",
+  "_口径": "`line`＝喂给两具壳桥入口镜像的**同一行**请求（`tool`＋`args` 原样进两边，⛔ 按壳换实参）；`expectCode`＝两边都该回的那颗码；`desktopKeys`＝桌面真打交回的信封顶层键集（由那颗 cargo 尺钉，⛔ 是我手抄的旧形状）；`diverge`＝已登记的分岔（只在某一侧的键，逐颗带理由，并由反查钉着⛔ 过期）。",
+  "_安全口径": "每一案都排在**闸门那一拍**＝⛔ 落盘・⛔ 起进程・⛔ 弹审批（`sys.exec` 那案靠的是开关关着被拒，拒在 spawn 之前）。哪天某一案开始动盘或动进程，那颗案就是⛔ 再算失败面，先改这行话。",
+  "_hint口径": "R304 首跑量到、当批修掉的三张脸＝桌面 `缺必填实参`／`日档形状不合`／`ALLOW_CLOSED` 都⛔ 交 `hint`（扩展壳同码都交）；修法是让句子唯一主人 `gates::hint_for` 接上那三处（其中 handler 抬出的那一支补在**通用 fold 头上**＝一颗盖住所有走 fold 的拒单，⛔ 逐颗再犯）。反方向＝扩展壳 `BAD_REQUEST` 两支此前⛔ 交 `traceId`（桌面交），修＝号由 `toolRegistry::newTraceId` 那颗唯一主人发、并**当场落一行账**（否则那句「回看当日账」对本壳是假话）。",
+  "cases": [
+    { "case": "tool 名是空串", "line": { "id": 7, "tool": "", "args": {} }, "expectCode": "BAD_REQUEST", "desktopKeys": ["code", "hint", "id", "message", "ok", "traceId"] },
+    { "case": "整行没有 tool 字段", "line": { "id": 7, "args": {} }, "expectCode": "BAD_REQUEST", "desktopKeys": ["code", "hint", "id", "message", "ok", "traceId"] },
+    { "case": "在册查无此颗", "line": { "id": 7, "tool": "no.such.tool", "args": {} }, "expectCode": "NOT_REGISTERED", "desktopKeys": ["code", "hint", "id", "message", "ok", "traceId"] },
+    { "case": "缺必填实参", "line": { "id": 7, "tool": "sys.describeTool", "args": {} }, "expectCode": "BAD_ARGS", "desktopKeys": ["code", "hint", "id", "message", "ok", "traceId"] },
+    { "case": "实参类型不合", "line": { "id": 7, "tool": "sys.describeTool", "args": { "tool": 123 } }, "expectCode": "BAD_ARGS", "desktopKeys": ["code", "hint", "id", "message", "ok", "traceId"] },
+    { "case": "日档形状不合", "line": { "id": 7, "tool": "sys.readAudit", "args": { "date": "2026-13-4x" } }, "expectCode": "BAD_ARGS", "desktopKeys": ["code", "hint", "id", "message", "ok", "traceId"] },
+    { "case": "逃生舱开关关着打一枪", "line": { "id": 7, "tool": "sys.exec", "args": { "command": "echo r304-should-never-run" } }, "expectCode": "ALLOW_CLOSED", "desktopKeys": ["code", "hint", "id", "message", "ok", "traceId"] }
+  ],
+  "diverge": []
+}

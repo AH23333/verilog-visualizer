@@ -28,7 +28,10 @@ const stripComments = (src: string): string =>
 // —— 活闸名册：单一事实来源 run-all.cjs（本闸⛔ 不复抄清单） ——
 const runAll = read('tests/run-all.cjs');
 const GATES = [...((runAll.match(/const GATES = \[([\s\S]*?)\];/)?.[1]) ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1]);
-expect(GATES.length, 'GATES 名册抽取失败（run-all.cjs 形状变了要同步改本闸）').toBe(78);
+// 那颗颗数⛔ 在本闸复抄（R292 现读：原先写死 78＝往名册里加两颗闸门就红在这一行，而名册的颗数
+// 本来有主人＝`shared/selfClaims.json` 的 `gateRoster`；"主人 ⇄ 名册 ⇄ README 门面那句"三处同值由
+// `tests/unit/gateRosterGap.test.ts` ⑤ 钉）。本闸只问"名册抽到了东西、形状没漂"。
+expect(GATES.length, 'GATES 名册抽取失败（run-all.cjs 形状变了要同步改本闸）').toBeGreaterThanOrEqual(70);
 const LIVE_FILES = [...GATES.map((g) => `tests/${g}.cjs`), 'tests/_ui.cjs'];
 
 // —— ② 白名单：两枚墓碑（负判/遗留替身），钉到文件+针 ——

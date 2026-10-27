@@ -45,17 +45,36 @@ describe('saveExport：宿主交回的形状折成"哪一种下落"', () => {
     const { saveExport } = await loadExportUtils();
     const p = saveExport(new TextEncoder().encode('<svg/>'), 'top_circuit.svg', 'image/svg+xml');
     await waitSent();
-    expect(sent[0].method).toBe('saveExportFile');
-    answer('top_circuit.svg');
-    expect(await p).toEqual({ savedAs: 'top_circuit.svg' });
+    expect(sent[0].method, '那颗导出⛔ 再走宿主＝落点与"打开所在目录"那颗钮全都没出处').toBe('saveExportFile');
+    answer({ savedAs: 'top_circuit.svg', cancelled: false, snapshot: null });
+    expect(await p).toEqual({ savedAs: 'top_circuit.svg', snapshot: null });
   });
 
-  it('宿主回 false＝用户在对话框里按了取消（⛔ 报成"画布上没有电路"）', async () => {
+  it('宿主回 cancelled＝用户在对话框里按了取消（⛔ 报成"画布上没有电路"，也⛔ 与"没落点"混成一谈）', async () => {
     const { saveExport } = await loadExportUtils();
     const p = saveExport(new TextEncoder().encode('{}'), 'top_circuit.json', 'application/json');
     await waitSent();
-    answer(false);
+    answer({ savedAs: null, cancelled: true, snapshot: null });
     expect(await p).toEqual({ notSaved: 'cancelled' });
+  });
+
+  // R299／#192：`string|false` 拆成三颗字段后，"哪一种下落"由两颗正交的量说话。下面两格各钉一个新维度。
+  it('宿主交回 snapshot ⇒ 原样带到 outcome 里（那句"旧文留在第 N 版"唯一的出处）', async () => {
+    const { saveExport } = await loadExportUtils();
+    const p = saveExport(new TextEncoder().encode('<svg/>'), 'parts/helper.svg', 'image/svg+xml');
+    await waitSent();
+    answer({ savedAs: 'parts/helper.svg', cancelled: false, snapshot: 3 });
+    expect(await p).toEqual({ savedAs: 'parts/helper.svg', snapshot: 3 });
+  });
+
+  it('宿主回「没取消却没落点」⇒ failed 而⛔ 折成 cancelled（旧形状里这一发就是说谎的那颗 false）', async () => {
+    const { saveExport } = await loadExportUtils();
+    const p = saveExport(new TextEncoder().encode('<svg/>'), 'x.svg', 'image/svg+xml');
+    await waitSent();
+    answer({ savedAs: null, cancelled: false, snapshot: null });
+    const r = await p as any;
+    expect(r.notSaved, '把程序的失职报成用户的动作＝本项目登记的"点了没反应"那一族').toBe('failed');
+    expect(String(r.why)).toContain('落点');
   });
 
   it('宿主拒单 ⇒ failed 且把宿主那句话带出来（修前 catch{} 吞成 false＝点了没反应）', async () => {

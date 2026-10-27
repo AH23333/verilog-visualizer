@@ -9,7 +9,8 @@ import { getHost } from './host/host';
  *  用户在对话框里按了取消被告知"没有电路"，宿主写盘抛错也被告知"没有电路"（= 本项目登记的"点了没反应"族）。
  */
 export type ExportOutcome =
-  | { savedAs: string }
+  /** `snapshot`＝这次覆盖掉的旧文被网留在第几版（`null`＝没覆盖过，或那一档宿主⛔ 那张网，如浏览器下载） */
+  | { savedAs: string; snapshot: number | null }
   | { notSaved: 'noCircuit' | 'cancelled' | 'failed'; why?: string };
 
 /**
@@ -27,7 +28,11 @@ export async function saveExport(
 ): Promise<ExportOutcome> {
   try {
     const r = await (await getHost()).saveExportFile(bytes, defaultName, mime);
-    return r === false ? { notSaved: 'cancelled' } : { savedAs: r };
+    if (r.cancelled) return { notSaved: 'cancelled' };
+    // R299／#192：旧形状 `string|false` 分不开的两件事，从此由两颗字段各自说话。这一支＝宿主说"没取消"
+    // 却说不出落点＝程序自己的失职，⛔ 折成「导出已取消」（那会把用户的动作当遮羞布，正是这颗档头注释登记的旧病）。
+    if (!r.savedAs) return { notSaved: 'failed', why: '宿主回了"没取消"却没交出落点（这一发没写成，⛔ 算用户取消）' };
+    return { savedAs: r.savedAs, snapshot: r.snapshot ?? null };
   } catch (e) {
     // 宿主那句带机读前缀的失败串（R165）交给用户，而不是当"没电路"糊过去
     return { notSaved: 'failed', why: String((e as Error)?.message || e).slice(0, 140) };

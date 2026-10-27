@@ -1,0 +1,24 @@
+{
+  "_说明": "R302／#193：桌面桥在册工具全集的回包键集对账名册（颗数由尺向注册表现算，⛔ 写死在这里＝名册改窄而这句话仍说旧数）。尺＝src-tauri/src/mcpserver.rs::desktop_replies_carry_the_keys_their_cards_declare（吃这份档，⛔ 在尺里手打名单）。每颗工具要落进三种 `how` 之一：既⛔ 被真打、也⛔ 在名单上＝那颗悄悄掉出射程（与扩展壳 `contractReturns.test.ts` 的 EXCLUDED 同一纪律）。",
+  "_判据": "对 `how`＝bridge／direct 的颗：契约声明的顶层键 ⊆ 真打回包・回包多出的那颗必须在本档 `extras` 里点名（附理由）・桌面自己那张牌声明的键 ⊆ 回包（牌⛔ 吹回包没有的键）・本档记的 `mcpKeys`（和 bridge 那颗的 `mcpEnvelope`）⇔ 真打形状**两向相等**（记歪＝下面那把成对尺的桌面翼说谎）。对 `how`＝excluded 的颗：⛔ 打，但要说清「为什么单测里打不了」＋「那颗回包形状由谁钉」。",
+  "_成对口径": "R303／#193 余半：这份档同时是**两壳成对尺**（tests/unit/twoShellReplyFaces.test.ts）的桌面那一翼。两壳吃**同一行 wire 请求**：扩展壳 `handleMcpLine(context, line)` 与桌面 `handle_line(root, line, fake)` 是同一协议的镜像入口，所以比的是 agent 真正落进去的那张面。`extPair`＝true ⇒ 另一翼在 vitest 里真打同一行；⛔ 成对的颗要带 `pairWhy`（说清为什么这一颗的两壳形状现在⛔ 能摆到一起），⛔ 静默掉出成对射程。`diverge`＝已登记的形状分岔（只在扩展壳一侧的键，每颗都要带理由；只在桌面一侧的走 `extras`）。",
+  "_mcpKeys口径": "那两列＝R303 当场由 cargo 尺量出的**真打形状**（红一次把六颗一起念出来的那次读数），此后由那颗尺逐颗两向钉着：改回包⛔ 改名册＝它先红，改名册⛔ 改回包＝它也先红。⛔ 把它们当「扩展壳也该照这个改」的许可证——分岔的裁法在 `diverge`／`extras` 那两行里逐颗说。",
+  "_extras口径": "现读只有 `sys.selfCheck` 有登记外的多颗：`shell` 说这是哪具壳（扩展壳交 `vscode`/`browser`，桌面交 `desktop`＝同一句话的另一半）、`contractMcpTools`＝漂移的桌面第二向（契约 mcp 面 − 桌面在册＝子集差，见 mcpserver.rs 那颗 `drift` 注）。两颗都在契约里⛔ 出现＝要么进契约、要么摘掉，别默认。",
+  "tools": [
+    { "id": "sys.listTools", "how": "bridge", "args": {}, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["apiVersion", "scope", "surfacesGlobal", "tools", "total"], "note": "目录本身（tools/list 走同一份名册）" },
+    { "id": "sys.readAudit", "how": "bridge", "args": {}, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["date", "exists", "file", "lines", "total"], "note": "读当日账；空工程＝exists:false 那一支也要有全部声明键" },
+    { "id": "sys.describeTool", "how": "bridge", "args": { "tool": "bindings.get" }, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["asked", "auditDate", "auditExists", "caller", "card", "contract", "gates", "recent", "ref", "tool"], "note": "深度 D1：一张卡说尽闸/账/契约；`card` 与 `contract` 两支都要在场" },
+    { "id": "sys.selfCheck", "how": "bridge", "args": {}, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["apiVersion", "audit", "caller", "contractMcpTools", "contractTools", "drift", "findings", "grants", "override", "registeredTools", "schemaVersion", "shell", "surfacesGlobal", "verdict"], "note": "深度 D2；R301 收掉的就是这颗缺的 `schemaVersion`；R303 摘掉的是那颗⛔ 请求也恒在场的 `probe`（条件支＝请求了预演才有，缺席合法）" },
+    { "id": "bindings.get", "how": "bridge", "args": { "doc": "" }, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["bindings"], "note": "R301 收的第二颗：旧形交裸图，现包成 `{bindings:…}`" },
+    { "id": "fs.writeTextFile", "how": "direct", "args": { "rel": "r302-face.v", "content": "module r302_face; endmodule" }, "extPair": false, "pairWhy": "桌面这格为⛔ 把写盘演进 fake 而走 `direct`＝直调本体再过 `uri_form`，拿不到 wire 信封；扩展壳同颗工具走 `executeTool`＋假盘（extensionHost 的 R190 那格真打）。两翼的**来源不同层**（一层是投影后的对象、一层是协议回包），把它摆进同一次比较＝拿我造的两副假件互相当证据。⇒ 键集成对这一维欠着，登记在 #193 余下那半颗；现读两侧各自的五颗键形状都有尺。", "mcpKeys": ["bytes", "created", "replacedBytes", "snapshot", "uri"], "note": "FakeHost ⛔ 落盘（点头链归活验档 r163c）⇒ 直调本体 `protocol::write_text_at` 再过 mcp 面投影 `uri_form`；写进临时根，收口即删" },
+    { "id": "host.copyToSandbox", "how": "excluded", "extPair": false, "pairWhy": "桌面⛔ 打（见 why）⇒ 没有桌面那一翼可比；扩展壳那侧由 contractReturns ③ 真打", "why": "要 AppHandle＋emit（写完推 siblings），单测造不出那颗宿主；且这颗是**让名新建**＝`snapshot` 支永远 null（R293 现读）", "pinned": "回包形状＝`string[]`，由扩展壳真打（contractReturns ③）＋活闸 r12/r137 那几档钉；桌面侧由 `copy_to_sandbox` 那颗 cargo 行为尺点名落点" },
+    { "id": "host.importLegacyData", "how": "excluded", "extPair": false, "pairWhy": "同 `host.copyToSandbox`：桌面那一翼在单测里造不出来", "why": "同上（要活宿主推 siblings），且带身份三颗的迁移路复杂＝单测里真打等于另搭一台假画布", "pinned": "形状＝`string[]`；实体由 `import_legacy` 的 cargo 臂（X18 身份随迁那批）与 `r154` 活闸钉" },
+    { "id": "host.setDocBindings", "how": "excluded", "extPair": false, "pairWhy": "桌面那一翼要 emit＋写盘，单测造不出；扩展壳侧 R299 已把落点上屏（成对尺欠的是桌面翼）", "why": "写面经 `TauriHost::write_tool`（FakeHost ⛔ 落盘）＋要 emit `bindingsWritten` 广播", "pinned": "形状＝`string`（那张表的根相对名）；由 cargo `write_doc_table` 那几颗行为尺＋`r154` [18]（屏幕那句里的档名⇄宿主真落那颗相等）钉" },
+    { "id": "host.saveExportFile", "how": "excluded", "extPair": false, "pairWhy": "两壳都需要真宿主（原生另存框／AppHandle）⇒ 单测里没有一翼可摆；R300 三颗形状由 TS 两臂＋`snapshotSeams` ④ 真打", "why": "agent 面直调 `save_export` 要 AppHandle/State（`.djs` 那支还会推 siblings）；FakeHost 交不出那颗", "pinned": "R300 三颗对象形状由 TS 两臂真打（`extensionHost` 的 AGENT／HUMAN 两发）＋`snapshotSeams` ④（回包版号⇄盘上槽号现读相等）＋`r12-export` [F4] 上屏那句钉" },
+    { "id": "sys.exec", "how": "excluded", "extPair": false, "pairWhy": "真起子进程＋每枪 HITL＝⛔ 成对尺的靶（要打的是同一行 wire，而这颗的形状归行为尺）", "why": "真起子进程＋每枪 HITL，单测里打＝把 CI 变成跑命令的地方", "pinned": "形状由 `extensionHost` 的 sys.exec 行为格真打（假宿主下真打一枪 echo）＋cargo `sys_exec_*` 那几颗闸/账格钉；回退点那颗 `rollback` 由 `rollbackFacts` 成对夹具两壳同吃" }
+  ],
+  "extras": [
+    { "id": "sys.selfCheck", "keys": ["shell", "contractMcpTools"], "why": "两颗都是桌面专属的一维（哪具壳／漂移第二向），契约⛔ 声明＝本档点名；⛔ 拿这一行当「桌面可以多交」的通例" }
+  ],
+  "diverge": []
+}

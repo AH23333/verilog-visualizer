@@ -17,6 +17,8 @@ import InputPanel from '../components/InputPanel';
 import WaveformPanel from '../components/WaveformPanel';
 import ChatPanel from './ChatPanel';
 import SettingsDock from './SettingsDock';   // R200／#120 前半：只读那张"设置与姿态"脸＋它的入口（文档画布挂同一颗）
+import SnapshotEntry from '../components/SnapshotEntry';   // R297／#195：那颗「上一版」（.djs 页早有・这张画布直到今天才长出来）
+import { useSnapshots } from '../hooks/useSnapshots';      // R297：列版／退回那套状态的一份主人（⛔ 在两页各写一遍）
 import HomeLink from '../components/HomeLink';
 import CanvasToolbar from './CanvasToolbar';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
@@ -152,6 +154,17 @@ export default function CanvasApp() {
   }, [selfSrc, runCompileJob]);
   useEffect(() => { if (selfSrc) void runSelfCompile(); }, [selfSrc]);   // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ---- R297／#195 后半：这张画布也给出「上一版」（`.djs` 那页 R289 就有，`.v` 这边直到今天） ----
+  // 网早就罩在 .v 上：agent 走 `fs.writeTextFile` 改源码时，写前那一份本来就被留在 `.vv/snapshots/`，
+  // R294 还让回包说出第几版——可那张脸只有颗按钮长在文档画布角上。误覆盖之后桌面用户原来的出路
+  // 是去开那份 .v 的文本编辑器⛔ 是就地按回去（＝「程序知道 ⇄ 用户用得着」中间那半没接上）。
+  // 退完为什么⛔ 等"盘上那一份自己飘上屏"：这张画布的正文由画布现读（不像 doc 有宿主重推 init），
+  // 所以退回那一枪的下一拍就是重新编译一遍。
+  const snap = useSnapshots(() => selfSrc ?? undefined, {
+    notOnDisk: t('这份源码还没落到盘上，因此没有上一版可退。'),
+    onRestored: () => runSelfCompile(),
+  });
+
   // ---- 导出（落盘统一走 host.saveExportFile；取消是正常下落，⛔ 报成错）----
   // 宿主交回**落点**（R166）：人面两壳都是原生另存框（桌面＝§4#2 下半颗 R211 落地），用户自己挑的
   // 下落 ⇒ 句子只报事实（"已导出：<落点>"），⛔ 再替用户断言"在工程目录里"（挑到工程外＝那句话会说谎）。
@@ -162,7 +175,10 @@ export default function CanvasApp() {
       // 桥上⛔ 传路径（落点只在宿主手里）；浏览器档（hostId 'browser'）没有系统文件管理器＝不长钮。
       if (noticeTimer.current) clearTimeout(noticeTimer.current);
       setNotice({
-        text: t('已导出：{path}', { path: r.savedAs }),
+        text: t('已导出：{path}', { path: r.savedAs })
+          // R299／#192：另存框里挑中一份已存在的档＝覆盖，那份旧文被写前快照网留下了——不说，用户就
+          // 永远不知道自己刚弄丢过什么（`snapshot` 那颗键从 R284 起在回包里，直到今天才有人念）。
+          + (r.snapshot !== null ? t('（覆盖了那份档，旧文留在第 {n} 版）', { n: r.snapshot }) : ''),
         sticky: true,
         action: hostId() === 'vscode' ? {
           label: t('打开所在目录'),
@@ -501,6 +517,11 @@ export default function CanvasApp() {
         >AI</button>
       )}
       {chatOpen && <ChatPanel onClose={() => setChatOpen(false)} />}
+
+      {/* R297／#195：这颗画布的「上一版」（右上第一行，坐标与 .djs 页同一颗 `SnapshotEntry`）。
+          ⛔ 在没有 ?src= 的那一扇挂：VS Code 壳里那份 .v 由编辑器自己管，画布连根相对名都拿不到——
+          指过去就是让用户找一颗不存在的东西（R164 那句"桌面壳⛔ 那颗按钮"的同一条纪律反过来用）。 */}
+      {selfSrc && <SnapshotEntry docName={selfSrc} dock={snap} />}
 
       {/* R200／#120 前半：画布右上的「设置」入口（只读那块）。入口与面板收成一颗 `SettingsDock`——
           文档画布（`doc.html`）挂同一颗，⛔ 两处各写一遍坐标与文案（#153 那一族的漂移面） */}

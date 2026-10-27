@@ -22,6 +22,13 @@
  *  两实现共读这颗（桌面 `snapshots.rs` 的字面量由 tauriMirror 同值钉，漂了当场红）。 */
 export const KEEP_SNAPSHOTS = 20;
 
+/** 快照槽的**布局名册**（#191：写侧与读侧必须同一颗主人）。
+ *  为什么此刻才收：R278/R280 只有写侧，字面串散在那两颗档里各拼一遍而没人问过"读的那头认不认得"；
+ *  消费端一出场，`.vv/snapshots` 与 `index.jsonl` 就变成**协议**——协议⛔ 两处各写一遍。
+ *  桌面 Rust 的同名两颗住 `src-tauri/src/snapshots.rs`，由 tauriMirror 同值钉。 */
+export const SNAP_DIR_SEGMENTS: readonly string[] = ['.vv', 'snapshots'];
+export const SNAPSHOT_INDEX_NAME = 'index.jsonl';
+
 
 
 export interface VVRollbackFacts {

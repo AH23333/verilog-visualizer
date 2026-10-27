@@ -24,6 +24,8 @@
 //      ⚠ 这里⛔ 用真帽（200 颗演不起，也⛔ 为此把帽做成产品参数）；那颗帽的真值表归 `shared/scanFixtures.json` 的 cap 族
 //      （两颗都是"宿主那句话被咽掉"那一族：桌面壳只有一扇窗，⛔ 把用户关在一颗永远转圈的加载页里）
 // [15]–[23] 持久诊断：全文、键盘、最小窗口、真实 WASM 失败/恢复、双语、分壳、警告与桥拒绝。
+// [24] R297／#195：桌面**编译画布**那颗「上一版」在场——按下去真把那份 .v 退回第 1 版，且画布上的电路
+//      跟着变（这张画布⛔ 宿主重推 init，退回生效唯一的可见证据就是"重编译一遍"；这一枪自己也留版＝还能再退）。
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -435,6 +437,66 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
       (/默认值/.test(cfg2.line) && !/没认/.test(cfg2.line) && !perr.some((x) => /pCfg2/.test(x)))
         ? ok('[14] 缺档那一档说得出"这轮用的都是默认值"（与 [13] 两档分得开）', cfg2.line.slice(0, 96))
         : bad('[14] 缺档那一档没上屏，或那句话与"设置来自那份文件"混成一句', JSON.stringify(cfg2).slice(0, 300));
+
+      // ── [24] R297／#195：桌面编译画布那颗「上一版」在场，按下去把那份 .v 退回去**并重新编译一遍** ──
+      // 为什么单独一格：写前快照网早就罩在 .v 上（agent 走 `fs.writeTextFile` 覆盖前先留一版），可那张脸
+      // 上这颗钮只长在 `.djs` 页＝用户按不到。这张画布的正文由画布**现读**（不像 doc 有宿主重推一份 init），
+      // 所以"退回真生效"唯一的可见证据＝盘上正文换了 **且** 画布上的电路跟着变（＝`onRestored: runSelfCompile`）。
+      const pageSnap = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      pageSnap.on('pageerror', (e) => perr.push('[pSnap] ' + String(e).slice(0, 180)));
+      pageSnap.on('console', (m) => { if (m.type() === 'error') perr.push('[pSnap console] ' + (m.text() || '').slice(0, 120)); });
+      const snapFiles = seedFiles();
+      const snapGood = snapFiles[ENTRY];
+      const snapBad = snapGood.replace('endmodule', 'assign broken = ;\nendmodule');
+      if (snapBad === snapGood) throw new Error('[24] 夹具没改坏：alu_top.v 里找不到那颗 endmodule');
+      await DH.installFakeHost(pageSnap, {
+        seedId: 'r297snap' + Date.now(), tauri: true, bindings: BINDINGS,
+        files: Object.assign({}, snapFiles, {
+          [ENTRY]: snapBad,                                              // 此刻盘上这一版＝编译不过
+          ['.vv/snapshots/1/' + ENTRY]: snapGood,                        // 第 1 版槽＝被覆盖掉的那一份好源码
+          '.vv/snapshots/index.jsonl': JSON.stringify({ seq: 1, at: Date.now(), rel: ENTRY, oldBytes: snapGood.length, newBytes: snapBad.length }) + '\n',
+        }),
+      });
+      await pageSnap.goto(`${CANVAS_URL}?src=${encodeURIComponent(ENTRY)}`, { waitUntil: 'domcontentloaded' });
+      await pageSnap.waitForFunction((sel) => !!document.querySelector(sel), 'a[href="app.html"]', { timeout: 30000 });
+      // 坏这一版要**编完**才算读数（没编完的"画布上没电路"什么都证明不了）：诊断行或提示条，有界等 30 s
+      let failedBefore = false;
+      try {
+        await pageSnap.waitForFunction(() => document.querySelectorAll('[data-compile-problem]').length > 0
+          || String((document.querySelector('[data-canvas-notice]') || {}).textContent || '').trim() !== '', null, { timeout: 30000 });
+        failedBefore = true;
+      } catch { }
+      const snapBefore = await UI.canvasReadout(pageSnap);
+      const snapMounted = await pageSnap.evaluate(() => !!document.querySelector('[data-snap-open]'));
+      let snapList = { rows: [], btns: 0 }, snapR0 = {}, diskOk = false, snapAfter = { cells: -1, notice: '' }, snapRows2 = [];
+      if (snapMounted) {
+        await pageSnap.click('[data-snap-open]');
+        await pageSnap.waitForFunction(() => !!document.querySelector('[data-snap-row]'), null, { timeout: 15000 });
+        snapList = await pageSnap.evaluate(() => ({
+          rows: [...document.querySelectorAll('[data-snap-row]')].map((r) => r.getAttribute('data-snap-row')),
+          btns: document.querySelectorAll('[data-snap-restore]').length,
+        }));
+        await pageSnap.click('[data-snap-restore="1"]');
+        // ⚠ 这里⛔ 用 `UI.waitCompiled`：那颗桩的提前退出条件里有"屏上有提示条"那一维，
+        //   而这一格**起手就是靠那条失败提示确认"坏那一版编完了"**——拿它当退出条件＝0.7 s 就交回 cells=0，
+        //   把我的产品腿读成红（名册 1089：等待桩的退出条件⛔ 与被等那一维同形）。只认电路颗数，自己逐拍问。
+        for (let i = 0; i < 60 && snapAfter.cells < 1; i++) {
+          await sleep(700);
+          snapAfter = await UI.canvasReadout(pageSnap);
+        }
+        const roSnap = await DH.fakeHostReadout(pageSnap);
+        snapR0 = (roSnap.restores || [])[0] || {};
+        diskOk = roSnap.files && roSnap.files[ENTRY] === snapGood;
+        snapRows2 = await pageSnap.evaluate(() => [...document.querySelectorAll('[data-snap-row]')].map((r) => r.getAttribute('data-snap-row')));
+      }
+      (snapMounted && failedBefore && snapBefore.cells === 0 && snapList.rows.join() === '1' && snapList.btns === 1
+        && snapR0.rel === ENTRY && snapR0.seq === 1 && snapR0.snapshot === 2 && diskOk && snapAfter.cells >= 1 && snapRows2.length === 2)
+        ? ok('[24] 那颗「上一版」在场・按下去真把 .v 退回去，而这一枪自己也留版⇒退完还能再退',
+          JSON.stringify({ cells: [snapBefore.cells, snapAfter.cells], restores: [snapR0], rows: snapRows2 }))
+        : bad('[24] 桌面画布的「上一版」那一腿下落不对', JSON.stringify({
+          snapMounted, failedBefore, cells: [snapBefore.cells, snapAfter.cells], notice: String(snapAfter.notice).slice(0, 70),
+          list: snapList, snapR0, diskOk, snapRows2,
+        }).slice(0, 480));
 
       // 豁免（自带声明的硬规则）：浏览器**隐式**去要 /favicon.ico，dev 服务器上没那颗文件＝404。
       // 桌面壳的窗口图标由 `src-tauri/icons` 定，与这条页面请求无关 ⇒ 只免这一形，其余 4xx/error 照旧红。

@@ -103,7 +103,8 @@
     {
       "file": "src-tauri/src/protocol.rs",
       "n": 7,
-      "at": "写入沙盒失败",
+      "at": "crate::snapshots::write_with_snapshot(&root, &path, content.as_bytes())",
+      "atNote": "R291：失败那句被挪到下一行了，锚停在写盘那一发上（锚认那一发，⛔ 认句子）",
       "what": "copyToSandbox：整棵部件树复制进工程",
       "class": "用户文档",
       "net": "done"
@@ -111,7 +112,8 @@
     {
       "file": "src-tauri/src/protocol.rs",
       "n": 8,
-      "at": "导入失败",
+      "at": "crate::snapshots::write_with_snapshot(&root, &path, content.as_bytes())",
+      "atNote": "R291：失败那句被挪到下一行了，锚停在写盘那一发上（锚认那一发，⛔ 认句子）",
       "what": "旧档迁移：把 legacy 画布转成新文档写出去",
       "class": "用户文档",
       "net": "done"
@@ -418,7 +420,7 @@
     },
     {
       "file": "extension/src/snapshots.ts",
-      "n": 2,
+      "n": 3,
       "at": "if (!root) { await",
       "what": "网的透传支：拿不到工程根＝⛔ 编造根（⇔桌面①支同形）",
       "class": "写盘适配器",
@@ -427,7 +429,7 @@
     },
     {
       "file": "extension/src/snapshots.ts",
-      "n": 3,
+      "n": 4,
       "at": "if (!rel) { await",
       "what": "网的第①支：根外直写",
       "class": "写盘适配器",
@@ -436,7 +438,7 @@
     },
     {
       "file": "extension/src/snapshots.ts",
-      "n": 4,
+      "n": 5,
       "at": "if (old === null) { await",
       "what": "网的第②支：新建档＝⛔ 留",
       "class": "写盘适配器",
@@ -445,7 +447,7 @@
     },
     {
       "file": "extension/src/snapshots.ts",
-      "n": 5,
+      "n": 6,
       "at": "await vscode.workspace.fs.writeFile(slot, old)",
       "what": "写前那份快照本体（写不成＝整颗拒写）",
       "class": "写盘适配器",
@@ -454,12 +456,48 @@
     },
     {
       "file": "extension/src/snapshots.ts",
-      "n": 6,
+      "n": 7,
       "at": "await vscode.workspace.fs.writeFile(target, bytes);",
       "what": "正文那颗写盘点（快照成立之后才动用户档）",
       "class": "写盘适配器",
       "net": "done",
       "why": "网本体支路"
+    },
+    {
+      "file": "extension/src/snapshots.ts",
+      "n": 2,
+      "at": "if (kept.length !== lines.length) await vscode.workspace.fs.writeFile(idxF",
+      "what": "索引随剪：活窗外行清出 index.jsonl（写失败走外层只出声 catch）",
+      "class": "写盘适配器",
+      "net": "done",
+      "why": "网本体支路（R288）"
+    },
+    {
+      "file": "src-tauri/src/snapshots.rs",
+      "n": 6,
+      "at": "if let Err(e) = fs::write(dir.join(INDEX_NAME)",
+      "what": "索引随剪：活窗外行清出 index.jsonl（写不成只闷在落盘失败里——槽都删了，索引行⛔ 再骗人）",
+      "class": "写盘适配器",
+      "net": "done",
+      "why": "网本体支路（R288）"
+    },
+    {
+      "file": "extension/src/rollback.ts",
+      "n": 1,
+      "at": "const snapshot = await writeWithSnapshotFs(target, bytes);",
+      "what": "消费端那颗「退回一版」的落笔（R289／#191）：写回那一版的字节而这一枪自己也走网＝当前版先留成一版",
+      "class": "写盘适配器",
+      "net": "done",
+      "why": "回退网的消费端（罩＝由构造成立，证人＝tests/unit/snapshotConsumer.test.ts A③）"
+    },
+    {
+      "file": "src-tauri/src/rollback.rs",
+      "n": 1,
+      "at": "let snap = crate::snapshots::write_with_snapshot(root, &target, &bytes)",
+      "what": "桌面那颗「退回一版」的落笔（R289／#191）：与扩展壳同形，退错了还能再退一次",
+      "class": "写盘适配器",
+      "net": "done",
+      "why": "回退网的消费端（证人＝cargo rollback 那组格＋快照写不成则整枪拒写的第③支）"
     }
   ]
 }

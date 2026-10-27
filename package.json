@@ -20,7 +20,8 @@
     "ext:package": "pnpm -C extension typecheck && pnpm test && pnpm build && pnpm -C extension webview:sync && pnpm -C extension package",
     "studio:brand": "node studio/apply-brand.mjs",
     "api:doc": "vitest run tests/unit/extensionHost.test.ts -t api:doc",
-    "test:real": "pnpm -C extension build && node extension/test-real-launch.mjs"
+    "test:real": "pnpm -C extension build && node extension/test-real-launch.mjs",
+    "gates:count": "node tests/gates-count.cjs"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.3.3",

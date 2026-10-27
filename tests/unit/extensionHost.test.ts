@@ -1023,25 +1023,28 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(res.error).toMatch(/API_NOT_REGISTERED|不认识的调用/);   // 协议④后由契约闸先拦（更前更早拒），语义不变：⛔ 挂着等超时
   });
 
-  it('另存为：取消＝false（⛔ 报错），确认＝回**落点**并按 base64 解出的字节写到用户选的那个位置', async () => {
+  it('另存为：取消＝`cancelled:true`＋落点 `null`（⛔ 报错，也⛔ 与"落点是假值"共用一颗值），确认＝回**落点**并按 base64 解出的字节写到用户选的那个位置', async () => {
     await boot({ folders: ['D:/p'] });
     const panel = vscode.state.panels[0];
     const b64 = Buffer.from(new TextEncoder().encode('<svg/>')).toString('base64');
     const cancel = await rpc(panel, 'saveExportFile', { base64: b64, defaultName: 'a.svg' });
     expect(cancel.ok).toBe(true);
-    expect(cancel.data).toBe(false);                   // 用户按取消 ⇒ false ⇒ 前端显示"导出已取消"
+    // R299／#192：旧形状那一颗 `false` 拆成三颗各说一件事；整颗对账＝少一颗键／多一颗键都当场红
+    expect(cancel.data, '取消＝正常下落（⛔ 报错、⛔ 动盘、⛔ 留版），三颗的形状逐字对上').toEqual({ savedAs: null, cancelled: true, snapshot: null });
 
     // 对话框结果宿主每次现读 ⇒ ⛔ 重新 activate，也 ⛔ 整台机器重设（那会连内存盘一起清）
     // R166 改的就是这颗回值：⛔ 再回 `true`——写面要说它动了哪颗文件（桌面壳不弹对话框，画布那句落点是唯一线索）
     vscode.state.saveDialogResult = vscode.Uri.file('D:/p/out/a.svg');
     const inside = await rpc(panel, 'saveExportFile', { base64: b64, defaultName: 'a.svg' });
-    expect(inside.data).toBe('out/a.svg');              // 工程根以内＝根相对（与名册上其余路径同一口径）
+    expect(inside.data, '工程根以内＝根相对（与名册上其余路径同一口径）；那颗档本来不存在⇒没有上一版可留')
+      .toEqual({ savedAs: 'out/a.svg', cancelled: false, snapshot: null });
     expect(new TextDecoder().decode(vscode.state.files.get('/d:/p/out/a.svg')!)).toBe('<svg/>');
 
     vscode.state.saveDialogResult = vscode.Uri.file('D:/out2/a.svg');
     const outside = await rpc(panel, 'saveExportFile', { base64: b64, defaultName: 'a.svg' });
     // 存到工程外⇒ 根相对拼不出来，按 `verilogDomain.rootRel` 的既有裁量交回绝对路径（⛔ 交回 null／一颗假相对名）
-    expect(String(outside.data).replace(/\\/g, '/').toLowerCase()).toBe('d:/out2/a.svg');
+    expect(String((outside.data as any).savedAs).replace(/\\/g, '/').toLowerCase()).toBe('d:/out2/a.svg');
+    expect((outside.data as any).cancelled, '人按了保存⛔ 被回包说成取消').toBe(false);
     expect(new TextDecoder().decode(vscode.state.files.get('/d:/out2/a.svg')!)).toBe('<svg/>');
   });
 
@@ -1111,6 +1114,29 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(broken.why ?? '', '两颗都拿不到而⛔ 一句 why＝账上那句 unknown 成了哑巴').toBeTruthy();
   });
 
+  // ⚠ 这一格量的是**结构**：两枪 git 的拒在**创建那一拍**就有人接（那颗 `.then` 带第二颗参数，或就地 `.catch`）。
+  //   为什么⛔ 拿"事件响没响"当判据：`unhandledRejection` 只在"第二颗已拒而第一颗还没 await 完"那一拍才浮出来＝
+  //   **跑批负载决定它响不响**（R297 那次全量 vitest 真响了：887 颗全过而 rc=1，stderr 那句
+  //   `fatal: invalid gitfile format …/vv-rb-…/.git`＝这颗；同一份代码轻负载时一声不响）。
+  //   拿它当断言＝养一颗平时恒绿、偶尔把整档染红的尺（#160 那族的反版）⇒ 判据钉在"没有无主窗口"这件事本身，
+  //   行为那一维的读数记在上面那句实况里（⛔ 假装我这把尺演到了那条事件）。
+  it('sys.exec 回退点探针：两枪 git 的拒在创建那一拍就接住（⛔ 留"没人接"的窗口＝宿主里多一条假故障）', async () => {
+    const nfa = await import('fs'); const pth = await import('path');
+    const src = nfa.readFileSync(pth.join(ROOT, 'extension/src/toolsShell.ts'), 'utf8');
+    const at = src.indexOf('export async function probeRollback');
+    expect(at, '找不到 probeRollback＝本格的锚要跟着那颗主人改').toBeGreaterThan(-1);
+    const body = src.slice(at, src.indexOf('\n}', at));
+    const shots = [...body.matchAll(/const (\w+) = git\([\s\S]*?;\n/g)];
+    expect(shots.length, '两枪 git⛔ 各自存成一颗 promise＝这格要问的东西变了').toBe(2);
+    for (const s of shots) {
+      const text = s[0];
+      const held = /,\s*\(\s*\w+\s*\)\s*=>/.test(text) || /\.catch\(/.test(text);
+      expect(held, `${s[1]} 的拒没在创建那一拍接住（单参数 .then ＋后面才 await＝中间那拍无人认领）`).toBe(true);
+    }
+    // 反钉：那颗 promise⛔ 被"一句一句 await"（那是无主窗口的那副写法），两维要由同一句 `Promise.all` 一起收
+    expect(/await\s+(headP|dirtyP)\b/.test(body), '又回到"先 await 这一颗、再 await 那一颗"＝无主窗口回来了').toBe(false);
+  });
+
   it('sys.exec #178：回退点跟着成功那行进账・摇头那一行⛔ 带（回包第七颗与账上那句同发数）', async () => {
     const os = await import('os'); const nfa = await import('fs');
     const realRoot = nfa.mkdtempSync(os.tmpdir().replace(/\\/g, '/') + '/vv-exec-rb-');
@@ -1159,27 +1185,30 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     const b64 = Buffer.from(new TextEncoder().encode('<svg/>')).toString('base64');
     const read = (p: string) => new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file(p).path.toLowerCase())!);
 
-    const first = await executeTool(ctx(PROD) as never, AGENT, 'host.saveExportFile', { base64: b64, defaultName: 'r167d.svg' });
-    expect(first, '非交互那一发要回落点名（⛔ true／undefined）').toBe('r167d.svg');
+    const first = await executeTool(ctx(PROD) as never, AGENT, 'host.saveExportFile', { base64: b64, defaultName: 'r167d.svg' }) as any;
+    expect(first.savedAs, '非交互那一发要回落点名（⛔ true／undefined／没有落点的那颗对象）').toBe('r167d.svg');
+    expect(first.cancelled, 'agent 面没有对话框可取消＝这颗恒 false（⛔ 把"没弹框"报成"用户放弃了"）').toBe(false);
+    expect(first.snapshot, '让位那一支根本没盖过谁＝snapshot 只能是 null（⛔ 为形状齐编一颗版号）').toBe(null);
     expect(read('D:/p/r167d.svg')).toBe('<svg/>');
     expect(vscode.state.saveDialogCalls.length, 'agent 那一发不许在用户脸上弹原生对话框').toBe(0);
 
     // 同名第二发＝让位而⛔ 静默覆盖上一发（`naming.uniqueName` 一颗主人，与桌面壳 `unique_name` 同形）
-    const second = await executeTool(ctx(PROD) as never, AGENT, 'host.saveExportFile', { base64: b64, defaultName: 'r167d.svg' });
-    expect(second).toBe('r167d (2).svg');
+    const second = await executeTool(ctx(PROD) as never, AGENT, 'host.saveExportFile', { base64: b64, defaultName: 'r167d.svg' }) as any;
+    expect(second.savedAs).toBe('r167d (2).svg');
     expect(read('D:/p/r167d (2).svg')).toBe('<svg/>');
     expect(read('D:/p/r167d.svg'), '让位⛔ 动第一发的字节').toBe('<svg/>');
 
     // 实参逃逸：`../evil.svg` 消毒后仍留在工程根内（Rust `save_export` 那条 `sanitize_rel` 的对应物）
-    const escape = await executeTool(ctx(PROD) as never, AGENT, 'host.saveExportFile', { base64: b64, defaultName: '../evil.svg' });
-    expect(String(escape)).toBe('evil.svg');
+    const escape = await executeTool(ctx(PROD) as never, AGENT, 'host.saveExportFile', { base64: b64, defaultName: '../evil.svg' }) as any;
+    expect(String(escape.savedAs)).toBe('evil.svg');
     expect(vscode.state.files.has('/d:/evil.svg'), '⛔ 写到工程外').toBe(false);
 
     // 对照臂：交互调用方（画布＝人坐在屏幕前）那颗弹窗照旧出，且只出一次
     vscode.state.saveDialogCalls = [];
     vscode.state.saveDialogResult = vscode.Uri.file('D:/p/h.svg');
-    const human = await executeTool(ctx(PROD) as never, HUMAN, 'host.saveExportFile', { base64: b64, defaultName: 'h.svg' });
-    expect(human).toBe('h.svg');
+    const human = await executeTool(ctx(PROD) as never, HUMAN, 'host.saveExportFile', { base64: b64, defaultName: 'h.svg' }) as any;
+    expect(human.savedAs).toBe('h.svg');
+    expect(human.cancelled, '人那一点了「保存」⛔ 被回包说成取消').toBe(false);
     expect(vscode.state.saveDialogCalls.length, '人那一发⛔ 被顺手改成不落对话框（那是把功能改掉）').toBe(1);
   });
 

@@ -105,8 +105,12 @@ describe('browserHost：不支持必须抛，⛔ 返回空结果', () => {
     });
     const { browserHost } = await import('../../src/lib/host/browserHost');
     const landed = await browserHost.saveExportFile(new TextEncoder().encode('<svg/>'), 'a_circuit.svg', 'image/svg+xml;charset=utf-8');
-    expect(landed).toBe('a_circuit.svg');   // R166：写面交回落点。浏览器只知道自己递给下载那颗名（目录与 (1) 后缀 JS 读不到）
-    expect(landed).not.toBe(true);          // ⛔ 回一颗"成功"而没有名字——桌面壳那句话就长在这颗返回值上
+    // R166：写面交回落点。浏览器只知道自己递给下载那颗名（目录与 (1) 后缀 JS 读不到）。
+    // R299／#192：三颗各说一件事——这一面 `cancelled` 恒 false（没有对话框可放弃）、
+    // `snapshot` 恒 null（这一壳⛔ 有写前快照网，"没留版"就是这里的真话）。整颗对账＝多一颗／少一颗都红。
+    expect(landed).toEqual({ savedAs: 'a_circuit.svg', cancelled: false, snapshot: null });
+    expect(landed.savedAs, '落点是假值＝桌面壳那句话长在这颗返回值上，浏览器这一面也要说得出名')
+      .not.toBeNull();
     expect(clicks).toEqual(['a_circuit.svg']);
     expect((win as any).__blobType).toBe('image/svg+xml;charset=utf-8'); // mime 不许在宿主层丢掉
     delete (globalThis as any).document;

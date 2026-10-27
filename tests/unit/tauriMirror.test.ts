@@ -40,7 +40,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // ①-b（R163-A）：必填闸的共享真相——apiRequired.json ↔ dispatch RPC_SCHEMAS.required 逐颗相等（缺＝桌面闸看假册）。
   const reqFixtures = JSON.parse(read('shared/apiRequired.json'));
   it('fixture 必填表 ↔ RPC_SCHEMAS.required 逐颗相等（R163-A；名册颗数同钉）', () => {
-    expect(roster.length, '名册颗数（R163-A 17＝写正文；R163-C 18＝审批回执；R195 19＝姿态读数；R202 20＝编译留档；R203 21＝就地改设置；R212 22＝一键开目录）').toBe(22);
+    expect(roster.length, '名册颗数（R163-A 17＝写正文；R163-C 18＝审批回执；R195 19＝姿态读数；R202 20＝编译留档；R203 21＝就地改设置；R212 22＝一键开目录；R289 23＝版本清单；R289 24＝退回一版）').toBe(24);
     expect([...reqFixtures.methods].sort(), 'fixture 名册 vs dispatch 名册分家').toEqual([...roster].sort());
     const seg = dispatch.slice(dispatch.indexOf('const RPC_SCHEMAS'), dispatch.indexOf('export function registerRpcTools'));
     expect(seg.length, 'RPC_SCHEMAS 抽不到＝这把尺瞎').toBeGreaterThan(200);
@@ -439,7 +439,9 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // 那支在这张表里永不出现（R170 反尺：没人在显示器前面）；
     // sys.selfCheck（R201/#156）＝两壳各交自己的事实：扩展壳有 registry 运行期词表（registeredTools/pendingHandlers）与
     // 缓冲批量落盘机制（audit.ready/pending/lost），桌面⛔ 这两族（静态表＋一行一写）；共有维（drift/override/grants/verdict）语义对齐。
-    const KNOWN_DIV = ['host.saveExportFile', 'sys.selfCheck'];
+    // host.saveExportFile 曾是名单里的一颗（桌面回路径、扩展壳回 string|false）。R299／#192 把两面折成同一颗对象
+    // ⇒ 名单要销账：留着过期条目＝这把闸养瞎（下面那条反向判据专门抓这件事）。
+    const KNOWN_DIV = ['sys.selfCheck'];
     const onBranch = (want: string, got: string) => want.split(' | ').includes(got);
     const fields = entries.map(([, id, body]) => ({
       id,
@@ -616,6 +618,13 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(docAppBind, '那颗绑定的失败没接到画布上那张脸＝回包又被扔掉了').toContain("setBindFail(t('这条绑定没写成");
     expect(docAppBind, '画布⛔ 接住那颗失败＝把"⛔ 看得见"改成"⛔ 听得见"（同一种下落的两副脸）').not.toContain("hostFire('Failed to save doc bindings'");
     expect(read('src/lib/host/host.ts'), '`hostFire` 还在（别的尽力而为照旧用它）＝这颗改的是**这一处**的接法，⛔ 拆公共出口').toContain('export function hostFire(');
+    // R299／#192：同一颗回包的**成功那一支**此前也被丢掉（契约 returns 明说＝那张表的根相对名）。
+    // 三颗各钉一维：① 那句上屏 ② 稳定锚（活闸 [18] 按它认元素，⛔ 吃上屏文案＝#153）③ 那份文档还没落盘那一支⛔ 再静默。
+    expect(docAppBind, '宿主交回的那颗落点又被扔掉＝放了⛔ 有人读的键（契约 returns 明说了那颗）')
+      .toContain("flashNote(t('这条绑定写进了");
+    expect(docAppBind, '那条落点没了稳定锚＝活闸只能按文案找它（#153 那一族）').toContain('data-doc-bindsaved');
+    expect(docAppBind, '「这份文档还没落到盘上」那一支又变回静默 return＝用户读到"绑定会留着"而盘上⛔ 一颗字节没动')
+      .toContain("setBindFail(t('这条绑定只在眼前这一回有效");
     expect(fake, '假宿主⛔ 演那颗 RPC 回包的失败形＝画布那张红条⛔ 有浏览器腿证人可以量（两形都要备：通道面的 `failBind`・RPC 面的 `failBindTable`）').toContain('if (s.failBindTable)');
     // R275／#190：那张红条终于有浏览器腿（`tests/r154-dochost-persist-gate.cjs` 的 [8]～[13]）。活闸吃的三颗锚与
     // 那颗读数字段一旦被人摘掉，活闸会退化成"按上屏文案找元素"（#153 那一族）或直接空转——而这件事⛔ 有别的尺看得见。
@@ -755,11 +764,19 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     const files = read('extension/src/sandboxFiles.ts');
     const iface = read('src/lib/host/host.ts');
     // 接口声明＝这句话的射程
-    expect(iface, '另存为声明 Promise<boolean> ⇒ 落点在服务端就被丢了').toContain('saveExportFile(bytes: Uint8Array, defaultName: string, mime: string): Promise<string | false>');
+    expect(iface, '另存为声明 Promise<string | false> ⇒ 一颗 false 兼说"用户取消"与"落点是假值"，调用方分不开').toContain('saveExportFile(bytes: Uint8Array, defaultName: string, mime: string): Promise<ExportReceipt>');
+    // R299／#192：三颗各说一件事——声明里少任一颗＝那一维又回到"没人答得出"
+    expect(iface, 'ExportReceipt 声明漂移（savedAs/cancelled/snapshot 三颗必须同时在）')
+      .toMatch(/export interface ExportReceipt \{ savedAs: string \| null; cancelled: boolean; snapshot: number \| null \}/);
     expect(iface, '写表声明回 void ⇒ 画布问"写到哪张表"没人答得出').toContain('setDocBindings(docName: string, bindings: Record<string, string>): Promise<string>');
     // TS 半颗：两处 return 都交路径，⛔ 回 true
     expect(dispatch, '另存为回 true＝把刚落盘的名字丢了').not.toMatch(/writeFile\(target, bytes\);\s*\n\s*return true;/);
-    expect(dispatch).toContain('return rootRel(projectRoot(context), target);');
+    expect(dispatch, '人面回包⛔ 回落点（R166 那一维⛔ 因对象化而退场）').toContain('return { savedAs: rootRel(projectRoot(context), target), cancelled: false, snapshot: snap };');
+    expect(dispatch, '取消那支⛔ 被折成"落点是假值"（cancelled 要单独说）').toContain('return { savedAs: null, cancelled: true, snapshot: null };');
+    // R300：agent 面那颗 `snapshot` 的值由**写盘主人**交回，⛔ 在调用点写死一颗 null
+    //（编的值与接的值形状全同，只有"让位规则变了"那天才分得开——桌面 `save_export` 同一口径，名册 814「桩收下参数⛔ 记流水」的反面）
+    expect(dispatch, 'agent 面没接 writeWithSnapshotFs 的返回值＝这颗键的来源断了').toContain('const agentSnap = await writeWithSnapshotFs(');
+    expect(dispatch, 'agent 面回包⛔ 报接来的版号').toContain('return { savedAs: finalName, cancelled: false, snapshot: agentSnap };');
     expect(dispatch).toContain('const table = await setDocBindings(');
     expect(dispatch).toContain('return table;');
     // Rust 半颗：同两臂（按**函数体**问，⛔ 拿全文的 `Ok(Value::Null)` 当反件——那头还有别的 no-op 臂。
@@ -769,7 +786,9 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     const rsTable = /fn write_doc_table[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
     expect(rsSave, 'Rust 另存为那颗函数体抽取失配（形状变了要同步改本闸）').not.toBe('');
     expect(rsSet, 'Rust 写表那颗函数体抽取失配').not.toBe('');
-    expect(rsSave).toContain('Ok(json!(final_name))');
+    expect(rsSave).toContain('Ok(json!({ "savedAs": final_name, "cancelled": false, "snapshot": snap }))');
+    expect(rsSave, 'snapshot 不是从写盘主人手里接的＝这颗键会随下一次改形悄悄变成编的（名册 854）')
+      .toContain('let snap = crate::snapshots::write_with_snapshot(&root, &path, bytes.as_slice())');
     // R169：表名的主人从 set_doc_bindings 搬进两路共用的 `write_doc_table`（画布对话框与
     // 「写全配置」都交回同一张表名）——这句按**新形状**问，⛔ 让旧字面串把这条腿判死。
     expect(rsSet).toContain('write_doc_table(app, state, doc_name, &incoming)');
@@ -783,7 +802,9 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     const rsUi = /fn save_export_ui[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
     expect(rsUi, 'Rust 人面另存那颗函数体抽取失配（形状变了要同步改本闸）').not.toBe('');
     expect(rsUi, '人面另存框失踪＝桌面用户导出仍静默落工程根（§4#2 下半颗复发）').toContain('blocking_save_file');
-    expect(rsUi, '取消被报成错＝画布把"用户取消"显示成"导出失败"').toContain('Ok(json!(false))');
+    expect(rsUi, '取消被报成错＝画布把"用户取消"显示成"导出失败"').toContain('Ok(json!({ "savedAs": Value::Null, "cancelled": true, "snapshot": Value::Null }))');
+    expect(rsUi, '人面成功那支⛔ 报落点（R166 那一维⛔ 因对象化而退场）')
+      .toContain('Ok(json!({ "savedAs": export_display_name(&root, &path), "cancelled": false, "snapshot": snap }))');
     expect(rsUi, '人面回 true ⇒ 落点丢（上半颗复发）').not.toContain('json!(true)');
     expect(proto, 'vvh_request 回主线程＝blocking_save_file 死锁（对话框永远不出）').toContain('#[tauri::command(async)]');
     expect(proto, '人面那臂没走原生另存框').toContain('"saveExportFile" => save_export_ui(app, state, args)');

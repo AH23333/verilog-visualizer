@@ -1,0 +1,129 @@
+// ============================================================================
+// R289／#191 扩展壳消费端：把 `.vv/snapshots/` 那些槽换成点得到的"上一版"
+// （⇔桌面 `src-tauri/src/rollback.rs` 同构；网本体＝`./snapshots`，R280）。
+// 三条读侧纪律与桌面逐字同形：
+//   ① 列出来的每一版当场验槽还在（`present`）——索引里的幽灵行＝指着已删槽说"能退"；
+//   ② 读不懂的行报颗数（`unreadableRows`），⛔ `catch{continue}` 把它吞掉；
+//   ③ 退回这一枪自己也走网 ⇒ 当前版不丢、退错了还能再退，撤销不需要第二条通道。
+// 布局名册（`.vv/snapshots` 与 `index.jsonl`）的主人＝`shared/rollbackFacts.ts`：写侧与读侧⛔ 各拼一遍。
+// ============================================================================
+import * as vscode from 'vscode';
+import { ToolError } from './toolRegistry';
+import { writeWithSnapshotFs } from './snapshots';
+import { isExcludedDirName, SCAN_CAP } from '../../shared/projectScan';
+import { SOURCE_READ_CAP_BYTES } from '../../shared/verilogDomain';
+import { KEEP_SNAPSHOTS, SNAP_DIR_SEGMENTS, SNAPSHOT_INDEX_NAME } from '../../shared/rollbackFacts';
+
+export interface SnapshotVersion {
+  seq: number; at: number; oldBytes: number; newBytes: number;
+  /** 那颗槽此刻在不在盘上。⛔ 摆一颗按下去才知道是空的退路。 */
+  present: boolean;
+}
+
+export interface SnapshotList {
+  path: string;
+  versions: SnapshotVersion[];
+  /** 帽前匹配到的颗数（⛔ 由 `versions.length` 算：列表长度＝这次列得出几颗，档上有几版＝另一件事）。 */
+  total: number;
+  truncated: boolean;
+  /** 索引档在不在盘上——"从没留过"与"读不到"是两种下落（⛔ 折成同一颗空列表）。 */
+  indexPresent: boolean;
+  /** 索引里读不懂／缺关键字段的行数（既没进列表也没被静默丢掉）。 */
+  unreadableRows: number;
+  /** 保留帽（由主人交回，界面上那句"最多留 N 版"⛔ 自己手打数字）。 */
+  keep: number;
+}
+
+function snapRoot(root: vscode.Uri): vscode.Uri {
+  return vscode.Uri.joinPath(root, ...SNAP_DIR_SEGMENTS);
+}
+
+function slotUri(root: vscode.Uri, seq: number, rel: string): vscode.Uri {
+  return vscode.Uri.joinPath(snapRoot(root), String(seq), ...rel.split('/').filter(Boolean));
+}
+
+async function readIndex(root: vscode.Uri): Promise<string | null> {
+  try { return new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(snapRoot(root), SNAPSHOT_INDEX_NAME))); }
+  catch { return null; }
+}
+
+/** API 面的路径判据（⛔ 改写、只拒）：空／绝对／带盘符／`..` 穿越一律 BAD_ARGS。
+ *  ⚠ 这条规则在仓里已有多颗形状（桌面 `protocol.rs::api_rel`・扩展壳 `toolsFs.writeSourceText` 内联那一刀），
+ *  本批不再发明第四颗措辞、沿用 toolsFs 的三问；收成一颗主人的欠项已登记（名册里"API 面路径判据"那条）。 */
+export function relOrBadArgs(raw: string, who: string): string {
+  const rel = raw.replace(/\\/g, '/');
+  if (!rel) throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${who} 缺 path`, '', 'args.path＝工程根相对档名，如 "sub/top.djs"');
+  if (rel.startsWith('/') || /^[a-zA-Z]:/.test(rel) || rel.split('/').includes('..')) {
+    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${who} 收到 ${rel}：⛔ 绝对路径、盘符或 \`..\` 穿越`, '', '按工程根相对给（两壳同规则，桌面 api_rel 同判）');
+  }
+  return rel;
+}
+
+/** 列出某一档留过的版本（seq 从新到旧，帽由调用方给＝`SCAN_CAP`）。 */
+export async function listSnapshotVersions(root: vscode.Uri, rawRel: string, cap: number = SCAN_CAP): Promise<SnapshotList> {
+  const rel = relOrBadArgs(rawRel, 'listSnapshots');
+  const raw = await readIndex(root);
+  if (raw === null) {
+    // 读不到分两种：档真不在（从没留过）与档在而读不动——两者都要如实分开，⛔ 交同一颗空列表。
+    let present = false;
+    try { await vscode.workspace.fs.stat(vscode.Uri.joinPath(snapRoot(root), SNAPSHOT_INDEX_NAME)); present = true; } catch { present = false; }
+    return { path: rel, versions: [], total: 0, truncated: false, indexPresent: present, unreadableRows: 0, keep: KEEP_SNAPSHOTS };
+  }
+  const rows: SnapshotVersion[] = [];
+  let unreadable = 0;
+  for (const line of raw.split('\n').filter((l) => l.trim() !== '')) {
+    let parsed: Record<string, unknown> | null = null;
+    try { parsed = JSON.parse(line) as Record<string, unknown>; } catch { unreadable++; continue; }
+    const seq = typeof parsed.seq === 'number' ? parsed.seq : NaN;
+    const gotRel = typeof parsed.rel === 'string' ? parsed.rel.replace(/\\/g, '/') : '';
+    if (!Number.isInteger(seq) || !gotRel) { unreadable++; continue; }
+    if (gotRel !== rel) continue;
+    let present = true;
+    try { await vscode.workspace.fs.stat(slotUri(root, seq, rel)); } catch { present = false; }
+    rows.push({
+      seq, present,
+      at: typeof parsed.at === 'number' ? parsed.at : 0,
+      oldBytes: typeof parsed.oldBytes === 'number' ? parsed.oldBytes : 0,
+      newBytes: typeof parsed.newBytes === 'number' ? parsed.newBytes : 0,
+    });
+  }
+  rows.sort((a, b) => b.seq - a.seq);
+  const total = rows.length;
+  const truncated = total > cap;
+  return { path: rel, versions: rows.slice(0, cap), total, truncated, indexPresent: true, unreadableRows: unreadable, keep: KEEP_SNAPSHOTS };
+}
+
+/** 退回一版：那一版的字节写回原路径，**这一枪自己也走网**（当前版因此不会丢）。 */
+export async function restoreSnapshot(root: vscode.Uri, rawRel: string, seq: number): Promise<{ bytes: number; restoredFrom: number; snapshot: number | null; created: boolean }> {
+  const rel = relOrBadArgs(rawRel, 'restoreSnapshot');
+  const segs = rel.split('/').filter(Boolean);
+  const badDir = segs.slice(0, -1).find((s) => isExcludedDirName(s));
+  if (badDir) {
+    throw new ToolError('BAD_REQUEST', `[API_BAD_REQUEST] restoreSnapshot 没退：${rel} 在被跳过的目录「${badDir}/」里`, '',
+      '那类目录⛔ 归回退网的账');
+  }
+  if (!Number.isInteger(seq) || seq < 1) {
+    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] restoreSnapshot 的 seq 不是版本号：${String(seq)}`, '', '可退的号问 listSnapshots');
+  }
+  const slot = slotUri(root, seq, rel);
+  let st: { size: number; type?: number } | null = null;
+  try { st = await vscode.workspace.fs.stat(slot); } catch { st = null; }
+  if (!st) {
+    const known = (await listSnapshotVersions(root, rel, Number.MAX_SAFE_INTEGER)).versions.some((v) => v.seq === seq);
+    throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] restoreSnapshot 没退：第 ${seq} 版的槽不在（${rel}）`
+      + (known ? '——索引里还留着这一行，说明它已随保留帽被剪掉' : '——索引里也没这一版'), '',
+      '列一下还能退哪几版：listSnapshots');
+  }
+  if ((st as { type?: number }).type === vscode.FileType.Directory) {
+    throw new ToolError('BAD_REQUEST', `[API_BAD_REQUEST] restoreSnapshot 没退：第 ${seq} 版那颗是目录不是档`, '');
+  }
+  if (st.size > SOURCE_READ_CAP_BYTES) {
+    throw new ToolError('TOO_LARGE', `[API_TOO_LARGE] restoreSnapshot 没退：第 ${seq} 版有 ${st.size} 字节，超过宿主文件桥上限 ${SOURCE_READ_CAP_BYTES} 字节`, '');
+  }
+  const bytes = await vscode.workspace.fs.readFile(slot);
+  const target = vscode.Uri.joinPath(root, ...segs);
+  let onDisk: number | null = null;
+  try { onDisk = (await vscode.workspace.fs.stat(target)).size; } catch { onDisk = null; }
+  const snapshot = await writeWithSnapshotFs(target, bytes);   // ③ 退这一枪自己也留版
+  return { bytes: bytes.byteLength, restoredFrom: seq, snapshot, created: onDisk === null };
+}

@@ -130,6 +130,8 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     ['sys.readAudit', {}], ['sys.ctxSnapshot', {}], ['sys.describeTool', { tool: 'host.listSources' }],
     ['host.listDocs', {}], ['host.listSources', {}], ['host.getAllBindings', {}], ['host.getConfig', {}], ['host.compileLogSnapshot', {}],
     ['host.readSource', { path: 'top.v' }],
+    // R289／#191 消费端·只读那一颗直接打一枪（回包键名⇔契约 returns）
+    ['host.listSnapshots', { path: 'top.v' }],
     ['bindings.get', {}], ['bindings.audit', { doc: 'top.v' }],
     ['bindings.explain', { doc: 'top.v', instance: 'a1' }],
     ['circuits.list', {}],
@@ -161,6 +163,7 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     'host.agentRun': '回 accepted 但把 agent 真跑起来（fire-and-forget），⛔ 在台架里跑',
     'host.updateConfig': '写面（改设置档 .vscode/settings.json）：三档拒单（NOT_FOUND/VALUE_REJECTED/坏档拒写）与 Workspace 靶、广播、回包＝getConfig 同形由 extensionHost 的 R203 那格真打；桌面臂的 JSONC 保形由 cargo splice/validate 三格钉',
     'host.revealLastExport': '回 ok:true 但要真 OS 文件管理器窗（归真机点验）；空态 NOT_FOUND 真话与"人面才记落点"由 tauriMirror ⑬ 与 cargo reveal 两臂钉',
+    'host.restoreSnapshot': '写面（退回一版＝落笔＋自己也留版）：键名/新版号/退错可再退由 tests/unit/snapshotConsumer.test.ts 的 A③ 在假盘真打，两壳臂在场由该档 B① 钉，桌面臂归 cargo rollback 那组格',
     'bindings.set': '写面（落表）',
     'bindings.complete': '写面（批量落表）',
     'bindings.materialize': '写面（固化进表）',
