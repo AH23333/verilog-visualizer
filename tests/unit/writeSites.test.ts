@@ -221,4 +221,18 @@ describe('R271／#179 前置闸：两壳"往盘上写用户的东西"每颗点�
     expect(off.map((s) => `${s.file}#${s.n}（${s.class}・${s.what}）`),
       '这些桌面写面还在快照网外面（写坏了退不回上一版）：' + off.map((s) => ` ${s.file}#${s.n}`).join('')).toEqual([]);
   });
+
+  it('⑧′ 扩展壳"该罩且已罩"的每一颗都在网里（R280／#179 扩展壳半——8E0 约定：罩齐那天这颗落地）', () => {
+    const NET_T = 'extension/src/snapshots.ts';   // 网本体自 exemptions 在 ⑦ 点名，这里同样⛔ 咬自己
+    const extDone = FX.sites.filter((s) =>
+      s.file.startsWith('extension/') && s.file !== NET_T && FX._classes[s.class]?.covered && s.net === 'done');
+    expect(extDone.length, '扩展壳"该罩"的站点抽不到＝语料或谓词坏了（这一格在空跑）').toBeGreaterThan(10);
+    const off = extDone.filter((s) => {
+      const line = derived.get(`${s.file}#${s.n}`) ?? '';
+      if (line.includes('writeWithSnapshotFs')) return false;                       // 亲手过网
+      return !/经注入进路|经进路/.test(String(s.why ?? ''));                          // 经 vscodeFs 一颗盖住的读者（进路那颗本身必含 writeWithSnapshotFs，由上一条兜住）
+    });
+    expect(off.map((s) => `${s.file}#${s.n}（${s.class}・${s.what}）`),
+      '这些扩展壳写面在册说罩了、那一行却⛔ 走网＝名册与盘两张脸：' + off.map((s) => ` ${s.file}#${s.n}`).join('')).toEqual([]);
+  });
 });
