@@ -230,9 +230,10 @@
     },
     {
       "id": "#197",
-      "state": "open",
-      "title": "两壳**失败回包**（`ok:false` 那张信封）⛔ 有成对尺——R304 尺落地＋七案收口（桌面三支补 `hint`・扩展壳两支补 `traceId`），余下＝非 JSON 那一行／其余码那几档／`ToolError` 无 hint 那支",
-      "owner": "尺两颗＝cargo `failure_envelopes_pair_across_the_two_shells`（桌面那一翼，逐案两向钉 `shared/twoShellFailureFaces.json` 的 `desktopKeys`，并把差集攒着一次报完＝首跑一次量到七案的码与键集）＋vitest `tests/unit/twoShellReplyFaces` 的姊妹档 `tests/unit/twoShellFailureFaces.test.ts`（扩展壳真打**同一行 wire**）。两翼入口＝同一协议的镜像（`mcpBridge.ts::handleMcpLine` ⇄ `mcpserver.rs::handle_line`）。R304 首跑量到并修掉的两族：① 桌面「缺必填实参／日档形状不合／ALLOW_CLOSED」三支⛔ 交 `hint` 而扩展壳同码都交 ⇒ 补在句子唯一主人 `gates::hint_for` 接上的位置（handler 抬出的那支补在通用 fold 头上＝一颗盖住所有走 fold 的拒单，⛔ 逐颗再犯・⛔ 手抄第二遍）；② 扩展壳 `BAD_REQUEST` 两支⛔ 交 `traceId`（桌面交）⇒ 号由 `toolRegistry::newTraceId`（本轮从执行器内部那颗提出来当唯一主人，⛔ 两处各 `randomBytes`）发＋**当场落一行账**＝那句「回看当日账」对本壳从此是真话。变异臂＝名册摘掉一颗 `hint` ⇒ 两把尺同批红（对照件真被钉着）。余下三族（⛔ 静默・逐颗点名在此）：③ 整行读不懂（非 JSON）那一支没进案——两具壳都在信封之前拒，桌面那支此前⛔ 带 `traceId`，需同法问一遍；④ 其余码（NOT_FOUND／TOO_LARGE／SURFACE_DENIED／NOT_APPROVED／NOT_GRANTED）各档还没进案＝欠逐颗补样本行；⑤ 扩展壳 `ToolError` 那支仍写 `...(e.hint ? { hint } : {})`＝没带 hint 的码在扩展壳整颗缺席、桌面现在恒在（现读⛔ 有这种码，但这一族⛔ 有尺）。"
+      "state": "closed",
+      "closedIn": "R305",
+      "title": "两壳**失败回包**（`ok:false` 那张信封）成对尺——R304 立尺收七案（桌面三支补 `hint`・扩展壳两支补 `traceId`），R305 收口余三族＝十三案两壳同形（非 JSON 进案・五码补样本行・扩展壳 ToolError 恒带 hint），diverge 仍空",
+      "owner": "尺两颗＝cargo `failure_envelopes_pair_across_the_two_shells`（桌面那一翼，逐案两向钉 `shared/twoShellFailureFaces.json` 的 `desktopKeys`）＋vitest `tests/unit/twoShellFailureFaces.test.ts`（扩展壳真打**同一行 wire**）。两翼入口＝同一协议的镜像（`mcpBridge.ts::handleMcpLine` ⇄ `mcpserver.rs::handle_line`）。【R304 立尺收七案】① 桌面「缺必填实参／日档形状不合／ALLOW_CLOSED」三支补 `hint`（句子主人 `gates::hint_for`，handler 抬出的那支补在通用 fold 头上＝一颗盖住所有走 fold 的拒单，⛔ 逐颗再犯・⛔ 手抄第二遍）；② 扩展壳 `BAD_REQUEST` 两支补 `traceId`（号由 `toolRegistry::newTraceId` 唯一发＋**当场落一行账**＝那句「回看当日账」对本壳从此是真话）。变异臂＝名册摘掉一颗 `hint` ⇒ 两把尺同批红（对照件真被钉着）。【R305 收口余三族】③ 整行读不懂（非 JSON）进案：名册 `line` 增字符串形（两翼 harness 特判喂原文，⛔ 再包一层 stringify），桌面那一支补 `traceId`＋当场落一行账（verdict 走 `verdict_for` 的 `BAD_REQUEST` 臂，tool 记「(无 tool)」）；④ 其余五码补样本行＝名册新增 `seed`（两翼先清上一案再种这一案＝案间⛔ 串味）与 `approve`（true 点头・缺省摇头，两壳同默认）：SURFACE_DENIED／NOT_GRANTED／NOT_APPROVED／NOT_FOUND／TOO_LARGE（后两案点头后仍拒在**落笔之前**＝⛔ 落盘；安全口径＝每案停在闸门那一拍，⛔ 起进程・⛔ 弹真审批）；⑤ 扩展壳 `ToolError` 恒带 hint：兜底句唯一主人＝`shared/hintTable.json`（12 码＋`_default`）＋`shared/hintTable.ts::hintForCode`，桌面 `gates.rs::hint_for` 改 include_str 同吃一份（语义＝**下限兜底**，各闸更具体句照旧优先）。不配对两码照实登：VALUE_REJECTED（只在 rpc 面键值验写）与 HANDLER_ERROR（执行器意外兜底）无两壳同线样本，⛔ 假装全码配齐。未验证＝量的是直调桥入口信封形状，真命名管与真 stdio 那一跳归真机。"
     },
     {
       "id": "#194",

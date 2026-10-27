@@ -1,0 +1,15 @@
+{
+  "_说明": "R305／#197 ⑤：拒单兜底 hint 的一句话名册——一份主人两壳读：桌面 `gates.rs::hint_for`（errf fold 头与各道闸的下限句）与扩展壳 `shared/hintTable.ts::hintForCode`（mcpBridge 信封的兜底支）都吃本档，⛔ 任何一侧手抄第二套。语义＝**下限兜底**：两壳各闸自己那句更具体的照旧优先，这里只补「那颗码没带 hint」的支。`_default`＝词表外的码。",
+  "SURFACE_DENIED": "此端点未开放；由人核对产品契约与工程 .vv/api.json，不要切换端点绕过限制",
+  "NOT_GRANTED": "由人核对工程 .vv/api.grants.json 的 subjects/profiles；调用方不得自行授权",
+  "NOT_APPROVED": "本次调用未获批准；停止重试，等待人明确授权",
+  "ALLOW_CLOSED": "T3 开关未开（verilogViz.agent.allowShell）；开关归人：改 .vscode/settings.json，下一枪现读生效，⛔ 调用方自行解锁。⚠ 程序⛔ 能自动回退：每一枪只落账一行 rollback head/dirty＝这一枪之前的仓库位置，没有回退网时别放开这颗开关（#178）",
+  "NOT_REGISTERED": "MCP 调用方可用 sys.listTools 查询桌面已注册工具；RPC 方法见 docs/API_REFERENCE.md",
+  "BAD_ARGS": "按错误消息补齐参数并核对类型；MCP 参数见 sys.listTools 的 schema，RPC 参数见 docs/API_REFERENCE.md",
+  "BAD_REQUEST": "核对信封和参数形状；RPC 与 MCP 的协议格式不可混用",
+  "NOT_FOUND": "核对目标是否存在及路径是否属于当前工程，不要反复调用同一缺失目标",
+  "TOO_LARGE": "请求超过大小限制；检查错误消息中的上限，覆盖写入不可用分片重试代替",
+  "IO_ERROR": "文件读写失败；保留错误消息与 traceId，核对路径、权限或占用状态",
+  "HANDLER_ERROR": "工具内部执行失败；保留错误消息与 traceId 供诊断，不要盲目重试",
+  "_default": "保留错误消息与 traceId，核对当前宿主支持的接口后再决定下一步"
+}

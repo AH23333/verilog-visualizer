@@ -40,6 +40,7 @@ import { loadApiContract } from './apiSurface';
 import { projectRoot } from './dispatch';
 import { utf8Bytes } from '../../shared/utf8Len';   // R238／#170：那句"单行超 NB 帽"按标签的单位量
 import { MAX_LINE, frameLines } from '../../shared/lineFraming';   // R270／#186：主人搬进 shared（跑 agent 那条也要吃同一颗，见那颗档的文件头）
+import { hintForCode } from '../../shared/hintTable';   // R305／#197 ⑤：ToolError 信封的兜底句（与桌面 gates::hint_for 同吃 hintTable.json）
 
 /** 传输固化的调用方档案：这条线上⛔ 任何"看起来更像 ui"的身份。 */
 export const CALLER_AGENT: ToolCaller = { surface: 'mcp', subject: 'agent', interactive: false };
@@ -89,7 +90,12 @@ export async function handleMcpLine(context: vscode.ExtensionContext, line: stri
     return reply(req!.id, true, { result });
   } catch (e) {
     // v2：ToolError 分支透 hint（执行器已把 handler raw 抛折成 HANDLER_ERROR 带码带号）；泛型分支只兜执行器自身意外。
-    if (e instanceof ToolError) return reply(req!.id, false, { code: e.code, message: e.message, traceId: e.traceId, ...(e.hint ? { hint: e.hint } : {}) });
+    // R305／#197 ⑤：hint 从「有才带」改成**恒带**——桌面同一支走 fold 头恒补一句（`gates::hint_for`），
+    // 而这里旧形 `...(e.hint ? { hint } : {})` 让没带 hint 的码（handler 抬出的 ToolError 那批）
+    // 在扩展壳信封里整颗缺席＝同一颗拒单两壳两种读法。兜底句子的主人＝`shared/hintTable.json`
+    // （`shared/hintTable.ts::hintForCode`——桌面 `gates.rs::hint_for` 同吃那份，⛔ 在这里手抄第二套）；
+    // e.hint 那句更具体的照旧优先（两壳同一下限语义）。
+    if (e instanceof ToolError) return reply(req!.id, false, { code: e.code, message: e.message, traceId: e.traceId, hint: e.hint || hintForCode(e.code) });
     // 泛型那一支同理（R304／#197）：此前只给码＋句子＋hint，⛔ 号可查＝"回看当日账"这句对本壳是假话。
     const trace = newTraceId();
     const msg = String(e instanceof Error ? e.message : e).slice(0, 400);

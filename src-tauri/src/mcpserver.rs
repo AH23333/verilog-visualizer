@@ -359,6 +359,19 @@ pub trait BridgeHost {
     fn write_tool(&mut self, tool: &str, args: &Value) -> Result<Value, String>;
 }
 
+/// `fs.writeTextFile` 的写面臂（R305／#197 从 TauriHost 抽成自由函数——失败面尺的台架宿主
+/// （`FacesHost`）与生产宿主同吃这一条臂，⛔ 在台架里养出第二套拒单：NOT_FOUND／TOO_LARGE
+/// 那两案量到的必须是生产那条路（root_rel_of→write_text_at→uri_form＋外层 err_code/hint_for fold）。
+fn write_text_tool(root: &Path, args: &Value) -> Result<Value, String> {
+    let raw = args.get("uri").and_then(|v| v.as_str()).unwrap_or("");
+    let rel = root_rel_of(root, raw)?;
+    let content = args.get("content").and_then(|v| v.as_str()).ok_or_else(|| errf("BAD_ARGS", "fs.writeTextFile 的 content ⛔ 不是字符串"))?;
+    // R301／#193：`write_text_at` 是 rpc 面 `host.writeTextFile` 那颗本体，交回的是根相对的 `path`；
+    // 而 mcp 面这张牌与契约都写着 `uri`（扩展壳同面交 `uriOut`＝fsPath 斜杠形）。
+    // 旧形状把 rpc 面的名字与口径原样递给 agent ⇒ 同一颗 mcp 工具在两壳两种落点话（牌⛔ 说、尺⛔ 量）。
+    Ok(uri_form(root, crate::protocol::write_text_at(root, &rel, content, args.get("overwrite").and_then(|v| v.as_bool()).unwrap_or(false), "fs.writeTextFile")?))
+}
+
 /// 生产宿主：审批走 approval::request（全窗浮卡），写面调 protocol 的同一实现体。
 pub struct TauriHost {
     pub app: AppHandle,
@@ -371,15 +384,7 @@ impl BridgeHost for TauriHost {
     fn write_tool(&mut self, tool: &str, args: &Value) -> Result<Value, String> {
         let state: State<'_, crate::AppState> = self.app.state();
         match tool {
-            "fs.writeTextFile" => {
-                let raw = args.get("uri").and_then(|v| v.as_str()).unwrap_or("");
-                let rel = root_rel_of(&self.root, raw)?;
-                let content = args.get("content").and_then(|v| v.as_str()).ok_or_else(|| errf("BAD_ARGS", "fs.writeTextFile 的 content ⛔ 不是字符串"))?;
-                // R301／#193：`write_text_at` 是 rpc 面 `host.writeTextFile` 那颗本体，交回的是根相对的 `path`；
-                // 而 mcp 面这张牌与契约都写着 `uri`（扩展壳同面交 `uriOut`＝fsPath 斜杠形）。
-                // 旧形状把 rpc 面的名字与口径原样递给 agent ⇒ 同一颗 mcp 工具在两壳两种落点话（牌⛔ 说、尺⛔ 量）。
-                Ok(uri_form(&self.root, crate::protocol::write_text_at(&self.root, &rel, content, args.get("overwrite").and_then(|v| v.as_bool()).unwrap_or(false), "fs.writeTextFile")?))
-            }
+            "fs.writeTextFile" => write_text_tool(&self.root, args),
             "host.copyToSandbox" => crate::protocol::copy_to_sandbox(&self.app, &state, args.clone()),
             "host.setDocBindings" => crate::protocol::set_doc_bindings(&self.app, &state, args.clone()),
             "host.saveExportFile" => crate::protocol::save_export(&self.app, &state, args.clone()),
@@ -512,9 +517,15 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
     let req: Value = match serde_json::from_str(line) {
         Ok(v) => v,
         Err(e) => {
+            // R305／#197 ③：这一支此前⛔ 交 `traceId` 也⛔ 落账——扩展壳同支两样都交（R304 修的），
+            // 同一颗读不懂的行在两壳一张信封带号可查、一张净身 ⇒ agent 拿那句「回看当日账」在这壳是假话。
+            // 号照旧 `audit::trace_id()` 那颗主人（一颗盖住所有臂），并**当场落一行账**＝那句"查得到"是真话。
+            let msg = format!("请求不是合法的一枪 JSON（id/tool/args 三键）：{e}");
+            audit::log(root, "(无 tool)", crate::gates::verdict_for("BAD_REQUEST"), t0.elapsed().as_micros(), &trace, &json!({}), Some(&msg), "agent", "mcp");
             return json!({
                 "id": Value::Null, "ok": false, "code": "BAD_REQUEST",
-                "message": format!("请求不是合法的一枪 JSON（id/tool/args 三键）：{e}"),
+                "message": msg,
+                "traceId": trace,
                 "hint": "协议一行一枪：{\"id\":<任意 JSON>,\"tool\":\"<sys.listTools 的名字>\",\"args\":{…}}（≤1MB/行；mcp/mcp-server.cjs 是参考实现）"
             }).to_string();
         }
@@ -1402,6 +1413,32 @@ mod tests {
     }
     fn fake(allow: bool) -> FakeHost {
         FakeHost { allow, seen: Vec::new(), writes: Vec::new() }
+    }
+
+    /// R305／#197：失败面成对尺（`failure_envelopes_pair_across_the_two_shells`）的台架宿主。
+    /// 与 FakeHost 的差只有一条：`fs.writeTextFile` 走**生产实现体** `write_text_tool`——NOT_FOUND／TOO_LARGE
+    /// 两案量的必须是生产那条六拒路（点头后仍拒在落笔之前），⛔ 在台架里养第二套拒单＝量到的是尺自己。
+    /// 审批照 FakeHost 口径（预置答案点头/摇头，seen 留话柄）；其余写面颗照旧⛔ 落盘。
+    struct FacesHost {
+        allow: bool,
+        root: std::path::PathBuf,
+        seen: Vec<(String, Value)>,
+        writes: Vec<String>,
+    }
+    impl BridgeHost for FacesHost {
+        fn approval(&mut self, tool: &str, facts: &Value) -> bool {
+            self.seen.push((tool.to_string(), facts.clone()));
+            self.allow
+        }
+        // ⚠ 实参名刻意用 `t`/`a` 而⛔ 是 `tool`/`args`：`every_registry_tool_has_a_dispatch_arm` 那颗静态尺
+        //   拿 TauriHost 那条的完整签名文本当锚点数「恰一颗」，这里复刻同形签名＝锚点变两颗＝尺当场红。
+        fn write_tool(&mut self, t: &str, a: &Value) -> Result<Value, String> {
+            self.writes.push(t.to_string());
+            match t {
+                "fs.writeTextFile" => write_text_tool(&self.root, a),
+                other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile 生产臂，其余写面颗⛔ 落盘"))),
+            }
+        }
     }
 
     #[test]
@@ -2758,20 +2795,42 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
     /// 「这一枪回哪颗码・信封有哪几颗键」，与名册 `shared/twoShellFailureFaces.json` 两向对账——
     /// 那份档是扩展壳那侧成对尺（`tests/unit/twoShellFailureFaces.test.ts`）的对照件，记歪＝那边拿着假的参照说话。
     /// ⛔ 逐颗 `assert!`：差集**攒着一次报完**（首跑要一次量到每一案的码与键集＝R303 那一课）。
+    /// R305／#197：名册从七案扩到十三案（③ 整行读不懂＋面/档/审批/父目录/超帽五码补样本行）——
+    /// per-case 台架状态三颗：`seed`（先摘后种＝案间⛔ 串味，上一案种下的收窄档不清＝后面全撞同一道闸）、
+    /// `approve`（FacesHost 预置点头/摇头）、string 形 `line`（非 JSON 支喂原文，⛔ 再包一层 JSON 序列化）。
     #[test]
     fn failure_envelopes_pair_across_the_two_shells() {
         let fx: Value = serde_json::from_str(include_str!("../../shared/twoShellFailureFaces.json"))
             .expect("shared/twoShellFailureFaces.json ⛔ 是合法 json（失败面成对名册）");
         let cases = fx["cases"].as_array().expect("cases 段⛔ 是数组");
-        assert!(cases.len() >= 5, "失败面掉到 {} 案＝名册被改窄要同批承认射程变小", cases.len());
+        assert!(cases.len() >= 13, "失败面掉到 {} 案＝名册被改窄要同批承认射程变小", cases.len());
         let root = std::env::temp_dir().join(format!("vv-failface-{}-{}", std::process::id(), audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
+        // 名册里出现过的种档并集：每一案开打前先全摘掉（案间⛔ 串味）。
+        let seed_rels: Vec<String> = cases.iter()
+            .filter_map(|c| c["seed"].as_array())
+            .flatten()
+            .filter_map(|s| s["rel"].as_str().map(|r| r.to_string()))
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter().collect();
         let mut drift: Vec<String> = vec![];
         let mut shot = 0usize;
 
         for c in cases {
             let name = c["case"].as_str().unwrap_or("").to_string();
-            let out: Value = serde_json::from_str(&handle_line(&root, &c["line"].to_string(), &mut fake(true))).unwrap();
+            for rel in &seed_rels { let _ = std::fs::remove_file(root.join(rel)); }
+            if let Some(seeds) = c["seed"].as_array() {
+                for s in seeds {
+                    let rel = s["rel"].as_str().unwrap_or("");
+                    let p = root.join(rel);
+                    if let Some(dir) = p.parent() { std::fs::create_dir_all(dir).unwrap(); }
+                    std::fs::write(&p, s["text"].as_str().unwrap_or("").as_bytes()).unwrap();
+                }
+            }
+            let mut host = FacesHost { allow: c["approve"] == json!(true), root: root.clone(), seen: Vec::new(), writes: Vec::new() };
+            // string 形 line＝整行读不懂的那一支，喂原文——`Value::to_string()` 会多包一层引号＝量成另一颗输入。
+            let line_text = c["line"].as_str().map(|s| s.to_string()).unwrap_or_else(|| c["line"].to_string());
+            let out: Value = serde_json::from_str(&handle_line(&root, &line_text, &mut host)).unwrap();
             shot += 1;
             assert_eq!(out["ok"], json!(false), "{name}：这一枪本该被拒而它点头了＝失败面根本没测到这一格：{out}");
             let got = out["code"].as_str().unwrap_or("").to_string();

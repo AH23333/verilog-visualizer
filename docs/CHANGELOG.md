@@ -7,6 +7,22 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R305（#197 结案）：失败面成对尺罩齐十三案——整行读不懂进案・五码补样本行・扩展壳 hint 恒带（兜底句一份主人两壳读）（2026-10-27）
+
+> 现读起因：R304 立尺时把余下三族逐颗点名在 #197（⛔ 静默）：③ 整行读不懂（非 JSON）那一支没进案；④ 其余五码（NOT_FOUND／TOO_LARGE／SURFACE_DENIED／NOT_APPROVED／NOT_GRANTED）各档欠样本行；⑤ 扩展壳 `ToolError` 那支仍写「有 hint 才带 hint」。这一批三族一起收口，名册七案 → **十三案**，#197 结账。
+
+- **③ 整行读不懂进案（先修产品再进案）**：名册 `line` 字段从此有**两形**——对象＝那一枪是合法 JSON，字符串＝喂**原文**（两翼 harness 特判 string，⛔ 再包一层 stringify，包了量的就是另一行）。进案前先量到并修掉一颗：桌面 `handle_line` 那一支⛔ 交 `traceId`（扩展壳同支交）⇒ 号照旧 `audit::trace_id()` 那颗主人（一颗盖住所有臂），并**当场落一行账**（verdict 走 `verdict_for("BAD_REQUEST")`，tool 记「(无 tool)」，subject＝agent、channel＝mcp）——「回看当日账」那句对两壳从此都是真话。
+- **④ 五码补样本行（失败案进得了尺，名册先长 `seed`／`approve` 两个旋钮）**：`seed`＝这一案种进工程根的档（两翼 harness **先清上一案的种档再种这一案**＝案间⛔ 串味——档闸案种下的档不清，后面每一案都先撞同一道闸＝尺当场聋成一颗码）；`approve`＝审批预置答案（true＝点头，缺省＝摇头，两壳同默认）。五案落地：SURFACE_DENIED＝`sys.listTools`＋种 `.vv/api.json` 折空 surfaces；NOT_GRANTED＝`sys.readAudit`＋种 `.vv/api.grants.json`（subjects.agent→none）；NOT_APPROVED＝`fs.writeTextFile` never-written.v（缺省摇头）；NOT_FOUND＝no-such-dir/x.v＋点头；TOO_LARGE＝big.v＋262145 个 `x`＋点头。**安全口径写进名册头**：每一案停在闸门那一拍＝⛔ 起进程・⛔ 弹真审批（台架预置答案：cargo FacesHost／vitest `state.modalChoice`）；NOT_FOUND／TOO_LARGE 两案**点头之后仍拒在落笔之前**（六道拒单里落笔之前的那两道）＝⛔ 落盘。
+- **⑤ 扩展壳 hint 恒带（兜底句一份主人两壳读）**：新档 `shared/hintTable.json`（12 码＋`_default`）＝拒单兜底 hint 的一句话名册唯一主人；扩展壳走 `shared/hintTable.ts::hintForCode`（`mcpBridge` 的 ToolError 支改 `hint: e.hint || hintForCode(e.code)`），桌面 `gates.rs::hint_for` 改 `include_str!` 同吃那份（OnceLock 缓存，返回 String）。语义＝**下限兜底**：两壳各闸自己那句更具体的照旧优先，这里只补「那颗码没带 hint」的支；⛔ 任何一侧手抄第二套。
+- **顺带两颗结构整理**：① `write_text_tool` 从 TauriHost::write_tool 抽成自由函数（生产两臂同吃；桌面翼台架 FacesHost 的 `fs.writeTextFile` 也走生产这颗，⛔ 在台架复刻出第二副写面）；② `shared/agentEntryFailures.json` 六个 envelope 条目（not-json／not-an-object／no-name 族）加 `"traceId": true`＝把 `mcpBridge.test.ts` 那条条件断言激活（两壳实为都带）＋no-name 那条注改写（旧「⛔ 带 traceId」句已翻面）。
+- **首跑自抓一颗（静态尺的锚被台架复刻弄成两颗）**：`every_registry_tool_has_a_dispatch_arm` 拿 TauriHost 完整签名文本当锚数「恰一颗」；FacesHost 复刻了同一段签名 ⇒ 锚点变两颗当场红（生产域一点没坏）。修＝台架签名刻意差一截（实参名用 `t`／`a`＋注释写明防未来「清理」）——先问「锚被谁复刻了」再动手，⛔ 先改生产。
+- **两把尺同批改造（测试颗数不动＝改的是尺身与名册，898／147 两个总数照旧）**：cargo `failure_envelopes_pair_across_the_two_shells`（seed 并集先摘后种・FacesHost 预置审批答案・`fs.writeTextFile` 走生产 `write_text_tool`・string line 喂原文＝`.as_str()` 特判）＋vitest `twoShellFailureFaces.test.ts`（① 13 案下界＋seed/approve 形状自证・② diverge ⛔ 过期・③ 两翼真打比对：每案 `fs.delete` 清场＋seedText＋`state.modalChoice` 预置）。**diverge 仍空**＝十三案两壳实测同形。
+- **不配对的两码照实登（⛔ 假装全码配齐）**：VALUE_REJECTED（只在 rpc 面键值验写出现）与 HANDLER_ERROR（执行器意外兜底）无两壳同线样本可摆＝留在档上如实记，配齐的是**能摆出同线样本的那十三案**。
+- **读数（那颗主人行）**：`cargo test --offline` **147/147**・全量 vitest **898/898（64 档）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移・`openItems` 6/6（#197 → closed＝本批结案，closedIn 追账）。⛔ 动契约一字。
+- **未验证（照实登）**：十三案量的仍是**直调桥入口**的信封形状；真命名管与真 stdio 那一跳（含 `mcp/mcp-server.cjs` 转发是否重塑信封）归真机＋`agentRuntime`／`byteUnits` 那几档。
+
+---
+
 ## [未发布 Unreleased] — R304（新立 #197）：失败回包也上成对尺——同一颗非法输入，两具壳交回同一张信封（2026-10-27）
 
 > 现读起因：R303 把**成功面**的两壳键集对上之后，剩下没问过的正是 agent 更常遇到的那张脸＝**拒绝**。此前"同一颗非法输入两具壳交回什么"只靠 #184 那三入口失败表和 #119 那一颗逐颗发现，⛔ 有尺系统地问。

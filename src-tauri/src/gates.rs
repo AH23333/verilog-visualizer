@@ -542,21 +542,25 @@ fn mcp_table() -> &'static std::collections::HashMap<String, Vec<String>> {
 /// 拒单必带的"下一步"（#119）。这里是**桌面那侧的下限**：按 code 给一句，
 /// 保证 `failure_envelope` 交出的信封⛔ 缺 `hint` 键（客户端 `vscodeHost.ts` 与屏幕 `CanvasApp.tsx`
 /// 那两环早就认这颗键了，桌面一直没发过）。扩展壳每道闸自己写的那句更具体，⛔ 用这张表覆盖它。
-pub fn hint_for(code: &str) -> &'static str {
-    match code {
-        "SURFACE_DENIED" => "此端点未开放；由人核对产品契约与工程 .vv/api.json，不要切换端点绕过限制",
-        "NOT_GRANTED" => "由人核对工程 .vv/api.grants.json 的 subjects/profiles；调用方不得自行授权",
-        "NOT_APPROVED" => "本次调用未获批准；停止重试，等待人明确授权",
-        "ALLOW_CLOSED" => "T3 开关未开（verilogViz.agent.allowShell）；开关归人：改 .vscode/settings.json，下一枪现读生效，⛔ 调用方自行解锁。⚠ 程序⛔ 能自动回退：每一枪只落账一行 rollback head/dirty＝这一枪之前的仓库位置，没有回退网时别放开这颗开关（#178）",
-        "NOT_REGISTERED" => "MCP 调用方可用 sys.listTools 查询桌面已注册工具；RPC 方法见 docs/API_REFERENCE.md",
-        "BAD_ARGS" => "按错误消息补齐参数并核对类型；MCP 参数见 sys.listTools 的 schema，RPC 参数见 docs/API_REFERENCE.md",
-        "BAD_REQUEST" => "核对信封和参数形状；RPC 与 MCP 的协议格式不可混用",
-        "NOT_FOUND" => "核对目标是否存在及路径是否属于当前工程，不要反复调用同一缺失目标",
-        "TOO_LARGE" => "请求超过大小限制；检查错误消息中的上限，覆盖写入不可用分片重试代替",
-        "IO_ERROR" => "文件读写失败；保留错误消息与 traceId，核对路径、权限或占用状态",
-        "HANDLER_ERROR" => "工具内部执行失败；保留错误消息与 traceId 供诊断，不要盲目重试",
-        _ => "保留错误消息与 traceId，核对当前宿主支持的接口后再决定下一步",
-    }
+/// R305／#197 ⑤：表搬进 `shared/hintTable.json`（一份主人两壳读——扩展壳 `mcpBridge` 兜底支
+/// 吃同一份，`shared/hintTable.ts::hintForCode`；句子只长在 Rust 里的时候那一侧要兜底就得手抄
+/// 第二套）。`_default` 键＝词表外的码；回 `String` 因为表是运行时读的（include_str! 编译期嵌进）。
+pub fn hint_for(code: &str) -> String {
+    use std::sync::OnceLock;
+    static TABLE: OnceLock<std::collections::HashMap<String, String>> = OnceLock::new();
+    let table = TABLE.get_or_init(|| {
+        let v: serde_json::Value = serde_json::from_str(include_str!("../../shared/hintTable.json"))
+            .expect("shared/hintTable.json ⛔ 是合法 json（拒单兜底句当场失明）");
+        v.as_object()
+            .map(|o| {
+                o.iter()
+                    .filter(|(k, _)| !k.starts_with('_') || k.as_str() == "_default")
+                    .filter_map(|(k, x)| x.as_str().map(|s| (k.clone(), s.to_string())))
+                    .collect()
+            })
+            .unwrap_or_default()
+    });
+    table.get(code).cloned().unwrap_or_else(|| table.get("_default").cloned().unwrap_or_default())
 }
 
 /// 授权闸③的一份折叠结果（TS 侧同形状＝`shared/apiGrants.ts::VVGrantsFold`）。

@@ -18,17 +18,17 @@
   ],
   "expects": {
     "not-json": {
-      "mcpBridge": { "ok": false, "code": "BAD_REQUEST", "id": null, "hint": true },
-      "desktopPipe": { "ok": false, "code": "BAD_REQUEST", "id": null, "hint": true },
+      "mcpBridge": { "ok": false, "code": "BAD_REQUEST", "id": null, "hint": true, "traceId": true },
+      "desktopPipe": { "ok": false, "code": "BAD_REQUEST", "id": null, "hint": true, "traceId": true },
       "mcpBridgeShipped": { "code": -32700, "id": null, "messageHas": "一行一枪" }
     },
     "not-an-object": {
-      "mcpBridge": { "ok": false, "code": "BAD_REQUEST", "id": null, "hint": true },
-      "desktopPipe": { "ok": false, "code": "BAD_REQUEST", "id": null, "hint": true },
+      "mcpBridge": { "ok": false, "code": "BAD_REQUEST", "id": null, "hint": true, "traceId": true },
+      "desktopPipe": { "ok": false, "code": "BAD_REQUEST", "id": null, "hint": true, "traceId": true },
       "mcpBridgeShipped": { "code": -32600, "id": null }
     },
     "no-name": {
-      "mcpBridge": { "ok": false, "code": "BAD_REQUEST", "id": 12, "hint": true, "_note": "壳这一支⛔ 带 traceId 也⛔ 上账（那一枪没进到执行器）；桌面同一支⛔ 带 traceId 且记一行「(无 tool)」——两颗都是「回包＋账」vs「只回包」的差，本行先按各自现状钉住（那颗 id 必须还＝两壳已同），要不同文是另一刀。" },
+      "mcpBridge": { "ok": false, "code": "BAD_REQUEST", "id": 12, "hint": true, "traceId": true, "_note": "壳这一支 R304 起也带 traceId 并当场落一行账（号由 toolRegistry::newTraceId 那颗唯一主人发）——旧那句「⛔ 带 traceId 也⛔ 上账」已翻面，两壳同形（回包＋账都在，traceId 恒可反查）。" },
       "desktopPipe": { "ok": false, "code": "BAD_REQUEST", "id": 12, "hint": true, "traceId": true },
       "mcpBridgeShipped": { "code": -32600, "id": 12 }
     },

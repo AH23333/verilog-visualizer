@@ -2809,3 +2809,14 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **未验证（照实登）**：七案量的是**直调桥入口**的信封形状，真命名管／真 stdio 那一跳归真机（`mcp/mcp-server.cjs` 转发时⛔ 重塑信封，那颗由 `agentRuntime` 与 `byteUnits` 那几档钉）；余下三族＝整行读不懂（非 JSON）那一支没进案・其余码（NOT_FOUND／TOO_LARGE／SURFACE_DENIED／NOT_APPROVED／NOT_GRANTED）各档还没补样本行・扩展壳 `ToolError` 那支仍是有 hint 才写 hint（现读⛔ 有这种码，但这一族⛔ 有尺）。都点名在 **#197**。
 - **队列现读（下一刀）**：**#197 余三族**（非 JSON 那一支・其余码逐颗补样本行・`ToolError` 无 hint 那支配尺）→ **#193 余四格**（写面两翼来源不同层・excluded 五颗摆不出翼・rpc 面的成对・预演那一拍的 `probe` 面）→ **#194**（欠那条真按得到的时序腿）→ **#195**（22 颗逐颗定裁：摘 `ui` 18・补入口 4）→ **#196**（同写法普查配尺＋真机）→ **#191**（桌面真机那一跑归他・agent 面裁量）→ **#181**（任务表手工核）→ **#161**（正文真伪维）→ 真机/归他五跑＝**#141／#142／#157／#173／#158**。在册开放**十三颗**。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
 
+## 8FH. R305（#197 结案）：失败面成对尺罩齐十三案——整行读不懂进案・五码补样本行・扩展壳 hint 恒带（兜底句一份主人两壳读）（2026-10-27）
+
+- **一句话**：R304 把失败面（`ok:false` 那张信封）立起成对尺并收了七案；这一批把点名在 #197 的余三族一起收口＝名册 `shared/twoShellFailureFaces.json` 七案 → **十三案**，`diverge` 仍空（两壳实测同形），#197 结账。
+- **③ 整行读不懂（非 JSON）进案**：名册 `line` 从此有**两形**（对象＝合法 JSON；字符串＝喂原文，两翼 harness 特判⛔ 再包 stringify）。先修后进：桌面 `src-tauri/src/mcpserver.rs::handle_line` 那一支补 `traceId`（号＝`audit::trace_id()` 那颗主人）＋**当场落一行账**（verdict 走 `verdict_for` 的 `BAD_REQUEST` 臂，tool 记「(无 tool)」，subject＝agent、channel＝mcp）——「回看当日账」那句对两壳从此都是真话。
+- **④ 五码补样本行**：名册每案新增 `seed`（种档，两翼**先清上一案再种这一案**＝案间⛔ 串味）与 `approve`（审批预置答案；true＝点头，缺省＝摇头，两壳同默认）。五案：SURFACE_DENIED（`sys.listTools`＋种 `.vv/api.json` 折空 surfaces）／NOT_GRANTED（`sys.readAudit`＋种 `.vv/api.grants.json`：subjects.agent→none）／NOT_APPROVED（写面缺省摇头）／NOT_FOUND（no-such-dir＋点头）／TOO_LARGE（262145 字节＋点头）。**安全口径写进名册头**：每案停在闸门那一拍＝⛔ 起进程・⛔ 弹真审批（台架预置答案：cargo FacesHost／vitest `state.modalChoice`）；NOT_FOUND／TOO_LARGE 点头后仍拒在**落笔之前**（六道拒单里落笔之前的那两道）＝⛔ 落盘。
+- **⑤ 扩展壳 hint 恒带（兜底句一份主人两壳读）**：兜底句唯一主人＝新档 `shared/hintTable.json`（12 码＋`_default`）；扩展壳 `shared/hintTable.ts::hintForCode`（`mcpBridge` ToolError 支改 `hint: e.hint || hintForCode(e.code)`），桌面 `src-tauri/src/gates.rs::hint_for` 改 `include_str!` 同吃一份（OnceLock 缓存・返回 String）。语义＝**下限兜底**：各闸更具体句照旧优先；⛔ 两侧各抄第二套。
+- **首跑自抓一颗（静态尺的锚被台架复刻弄成两颗）**：`every_registry_tool_has_a_dispatch_arm` 拿 TauriHost 完整签名文本当锚数「恰一颗」，台架 FacesHost 复刻同段签名 ⇒ 锚点两颗当场红（生产域一点没坏）；修＝台架签名刻意差一截（实参名 `t`／`a`＋注释防未来「清理」）。另：`write_text_tool` 抽成自由函数（生产两臂与台架同吃一颗写面本体，⛔ 台架复刻第二副写面）。
+- **读数**：`cargo test --offline` **147/147**・全量 vitest **898/898（64 档，本刀未加新 it＝格数不动）**・`pnpm build` rc=0・`pnpm ext:check` rc=0・api:doc 零漂移・`openItems` 6/6（#197 → closed＝本批结案，closedIn 追账）。⛔ 动契约一字・⛔ 提交・⛔ push。
+- **未验证（照实登）**：十三案量的仍是**直调桥入口**的信封形状，真命名管与真 stdio 那一跳归真机。VALUE_REJECTED（只在 rpc 面键值验写）与 HANDLER_ERROR（执行器意外兜底）**不配对**＝无两壳同线样本，照实登而⛔ 假装全码配齐。
+- **队列现读（下一刀）**：**#193 余四格**（写面两翼来源不同层・excluded 五颗摆不出翼・rpc 面的成对・预演那一拍的 `probe` 面）→ **#194**（欠那条真按得到的时序腿）→ **#195**（22 颗逐颗定裁：摘 `ui` 18・补入口 4）→ **#196**（同写法普查配尺＋真机）→ **#191**（桌面真机那一跑归他・agent 面裁量）→ **#181**（任务表手工核）→ **#161**（正文真伪维）→ 真机/归他五跑＝**#141／#142／#157／#173／#158**。在册开放**十二颗**。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
