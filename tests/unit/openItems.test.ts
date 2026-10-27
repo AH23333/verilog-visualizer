@@ -39,10 +39,14 @@ const changelog = fs.readFileSync(path.join(REPO, 'docs/CHANGELOG.md'), 'utf8').
 const headingLines = changelog.filter((l) => /^## /.test(l));
 const headingBatches = new Set(headingLines.flatMap((l) => l.match(/R\d+/g) ?? []));
 const mentionedBatches = new Set(changelog.join('\n').match(/R\d+/g) ?? []);
-const CLAIM_RE = /结案|全收|收官|销名/;
+// R285 预演注：曾把宣称扫描扩到条目正文——dry-run 实测 48 处正文"宣称"几乎全是否定/归属句（"剩一维没收口""归他跑"），
+// 尺读不动人话＝#161 这一维的可行性结论（能自动化的是标题级＋名册⇄队列两处；正文真伪归人工逐批）。标题级保留＋否定前缀（下）。
+const CLAIM_RE = /(?<![⛔未仍])(结案|全收|收官|销名)/;   // R285/#161 第一步：否定前缀排除（⛔ 结案/未结案/仍收…＝假宣称——预演实测两处全这族）
 /** `#N` → 宣布它结案的那几批号。 */
 const closureClaims = (() => {
   const out = new Map<string, string[]>();
+  // R285 预演注：曾把宣称扫扩到条目正文——dry-run 实测 48 处正文"宣称"几乎全是否定/归属句（"剩一维没收口""归他跑"），
+  // 尺读不动人话＝#161 这一维可行性结论：能自动化的只有标题级＋名册⇄队列两处，正文真伪归人工逐批。正文扫已撤、标题级＋否定前缀保留。
   for (const line of headingLines) {
     const batch = (line.match(/R\d+/g) ?? ['?'])[0];
     const hits: Array<{ at: number; id: string }> = [];

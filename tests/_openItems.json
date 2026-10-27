@@ -60,7 +60,8 @@
       "id": "#161",
       "state": "open",
       "title": "源码注释里『假安全陈述』那一族：R265 收了**指针在场**那一维（反引号写的档名／符号必须真在仓库里），剩下『那句话讲的事本身⛔ 真』那一维仍⛔ 尺（#167 那把只管『现读 N 颗』计数句）",
-      "owner": "已落＝`tests/unit/docPointers.test.ts`＋名册 `shared/docPointers.json`・欠＝语义真伪那一维（docs/GATE_LAYERS.md 第⑤节那族文档尺）"
+      "owner": "已落＝`tests/unit/docPointers.test.ts`＋名册 `shared/docPointers.json`・欠＝语义真伪那一维（docs/GATE_LAYERS.md 第⑤节那族文档尺）",
+      "note": " R285 预演：正文级宣称扫描 dry-run 48 处几乎全为否定/归属句（机器读不动人话）——本维结论＝⛔ 自动尺，处方＝人工按批（标题级＋名册⇄队列两处已由尺咬住）＋CLAIM 收否定前缀升级。"
     },
     {
       "id": "#183",
@@ -108,9 +109,7 @@
       "state": "closed",
       "title": "§10.4 回退网本体＝写前快照／undo（R256 只落了『记账半颗』）",
       "owner": "docs/AGENT_ARCH_DECISION.md §10.4；做完要同改四处『没有回退网』话（nls 双语・两壳 ALLOW_CLOSED・sys.exec 描述・README）。⚠ R271 现读改口：射程的**颗数与行号一律⛔ 再由这里手抄**（R264 那句手抄把 settings 保形写算成作品，同时漏掉画布保存与旧档迁移两颗＝照它建网＝最大的洞在网外面）。落点名册＝`shared/writeSites.json`（键＝档＋源内序号、每颗钉一段行锚）・尺＝`tests/unit/writeSites.test.ts`（漏登记／死条目／锚错位三向都抓）・该罩的三类＝用户文档／工程元数据／写盘适配器（进路那颗＝网挂在哪的答案；⚠ 现读扩展壳的写盘进路⛔ 止于一处＝同一形状各挂一条线，颗数与落点问 writeSites 那把尺按类别「写盘适配器」现算；网要么挂齐每一处，要么先把进路收成一颗主人）。正解形状＝一颗出口（`write_text_at` 那形的 `write_with_snapshot(root, rel, bytes, label)`）＋`.vv/snapshots/<seq>/<rootRel>` 镜像布局＋一颗 index 与保留帽＋一颗恢复出口（＝新工具：契约・gates 产品账・`api:doc`・两壳分发・`contractSchemas` ⑥「面×生产者」都要同批改）。R276 落了**前一半**＝扩展壳那颗写盘进路归一成一颗主人（旧形 `dispatch.vscodeFs` 与 `extension.ts` 里逐字相同的 `vscodeFsLike` 两份＝抄件已摘；闸＝`tests/unit/writeSites.test.ts` ⑦・名册里那颗 `class: 写盘适配器` 由尺数）；R278 落了**桌面半颗**＝新档 `src-tauri/src/snapshots.rs` 那颗 `write_with_snapshot` 出口＋`.vv/snapshots/<seq>/<rootRel>` 镜像布局＋`index.jsonl`＋保留帽 `KEEP_SNAPSHOTS`（快照写不成＝整枪拒写・原档一字不动；根外落点与「目标本来不存在」两条例外点名在册），桌面「该罩」那批名册行 `net` 已翻成 done，闸＝同档 ⑧。**还剩两格**＝① 扩展壳那一侧照同一颗出口罩上（那边仍有若干颗直接写面）；② 回包与账要说得出「上一版在哪一颗」＝那颗 `snapshot` 键动契约，须同改 `returns`・两壳分发・`contractSchemas` ⑥・`api:doc`，与①同批做才不会两壳两张脸。⚠ 逃生舱 `sys.exec` 那条路⛔ 在这张网里（shell 想写什么就写什么），故 README 与两处 `ALLOW_CLOSED` 那句「程序⛔ 能自动回退」照旧成立、本批⛔ 动它",
-      "closedIn": [
-        "R284"
-      ]
+      "closedIn": "R284（网交 seq，回包 snapshot 两支）；R280/R281（两壳罩齐＋⑧′）；R278（桌面半颗）"
     },
     {
       "id": "#180",
@@ -195,6 +194,32 @@
       "closedIn": "R275",
       "title": "那两张画布脸（绑定失败：通道面与 RPC 面）补上浏览器腿证人",
       "owner": "活闸＝`tests/r154-dochost-persist-gate.cjs` 那颗档的 [8]～[13]（本批现读 17 PASS／0 FAIL）：真点部件库那颗部件→两张红条各上屏→收条→正件（两形都关掉时那张表真落）；静态针＝`tests/unit/tauriMirror.test.ts` ⑮ 那四颗锚。⚠ 登记时那句「与 #173 同一档性质＝归他跑」是我写错的：那颗假宿主两形早已备好、便宜的自动化进路在场⇒R275 现读改口，那颗真机格⛔ 因此少一格"
+    },
+    {
+      "id": "#176",
+      "state": "closed",
+      "title": "T3 逃生舱 sys.exec（两壳同枪/审批恒真/审计/三护栏）",
+      "owner": "CHANGELOG R250（代码束 31f6f47）＋R252 开关前置",
+      "closedIn": "R250（两壳同枪）；R252（开关＝#177 前半并入）"
+    },
+    {
+      "id": "#177",
+      "state": "closed",
+      "title": "sys.exec 剩半＝逐项开关＋回退网（R252 登）",
+      "owner": "CHANGELOG R252·R284",
+      "closedIn": "R252（agent.allowShell）；R280/R284（回退网两壳＋回包）"
+    },
+    {
+      "id": "#191",
+      "state": "open",
+      "title": "回退网消费端：撤销/版本列表 UI＋只读 rollbacks 工具・restore 回退工具（网都有了、按钮还没有——8EY 原误记 #183，那颗被 qoder R265 行号指针占号，同名两事按登记原句判＝#161 药方正吃反补）",
+      "owner": "CHANGELOG R252（§8EY）·R286 追补立号"
+    },
+    {
+      "id": "#192",
+      "state": "open",
+      "title": "saveExportFile／copyToSandbox／importLegacyData 等裸形回包颗的对象化改造——snapshot 键才有缝处（R284 想缝发现裸 string/数组⛔ 键槽；契约两支＋contractReturns 证＋doc 消费面三方同动）",
+      "owner": "CHANGELOG R284（§8EY「故意留缝」边界句）·R286 立号"
     }
   ]
 }
