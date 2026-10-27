@@ -6,6 +6,7 @@ mod audit;
 mod gates;
 mod mcpserver;
 mod protocol;
+mod snapshots;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

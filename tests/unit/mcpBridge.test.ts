@@ -221,7 +221,7 @@ describe('MCP 桥·镜像件（正本一颗，extension/mcp 是构建产物）',
 
 describe('R238／#170 分帧按**字节**攒（一块切开的中文⛔ 变两个 U+FFFD）', () => {
   it('那颗中文的三颗内部切点逐一试：整行照原样回来・半颗字不当一行（旧形这一格当场坏＝夹具资格）', async () => {
-    const { frameLines } = await import('../../extension/src/mcpBridge');
+    const { frameLines } = await import('../../shared/lineFraming');   // R270／#186：主人搬进 shared（两处消费者吃同一颗）
     const body = '{"id":1,"tool":"fs.writeTextFile","args":{"path":"a.v","content":"电源"}}';
     const m = Buffer.concat([Buffer.from(body, 'utf8'), Buffer.from('\n')]);
     const first = m.indexOf(0xE7);   // 电＝E7 94 B5
@@ -237,14 +237,14 @@ describe('R238／#170 分帧按**字节**攒（一块切开的中文⛔ 变两�
   });
 
   it('一块里两行照分・没等到换行那半截照留（下一拍拼得回来）', async () => {
-    const { frameLines } = await import('../../extension/src/mcpBridge');
+    const { frameLines } = await import('../../shared/lineFraming');   // R270／#186：主人搬进 shared（两处消费者吃同一颗）
     const st = { pending: Buffer.alloc(0) };
     expect(frameLines(st, Buffer.from('{"a":1}\n{"b":2}\n{"c"', 'utf8'))).toEqual(['{"a":1}', '{"b":2}']);
     expect(st.pending.toString('utf8')).toBe('{"c"');
   });
 
   it('没有换行的巨物：刚好两倍帽还在等・越过去交 null 让调用方掐线', async () => {
-    const { frameLines } = await import('../../extension/src/mcpBridge');
+    const { frameLines } = await import('../../shared/lineFraming');   // R270／#186：主人搬进 shared（两处消费者吃同一颗）
     const st = { pending: Buffer.alloc(0) };
     expect(frameLines(st, Buffer.alloc(1024 * 1024 * 2)), '两倍帽这一档⛔ 掐线（旧形同判）').toEqual([]);
     expect(frameLines(st, Buffer.from('x'))).toBeNull();
@@ -295,4 +295,212 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(r.result.surfacesGlobal.mcp).toBe(true);
     expect(r.result.projectRoot).toBe('D:/p');
   });
+});
+
+describe('R267／#184：发进包里的那颗桥，对"读不懂的一行"必须说话（旧形＝catch{continue}・客户端干等到自己的超时）', () => {
+  const BRIDGE = path.join(ROOT, 'mcp', 'mcp-server.cjs');
+  type Row = { id: number | null; result?: unknown; error?: { code: number; message: string } };
+
+  /** 真起进程、真走 stdio：这几颗路径都碰⛔ 到命名管（ping／坏行都在管子内回答），所以⛔ 摆假宿主。
+   *  ⚠ `stderrHas`＝本档自己踩过的一颗 race：回包到齐那一拍就读 stderr，人读那条日志还在管道里飞⇒快机器绿・慢机器红
+   *   （把尺的坏读成产品的坏）。同一颗 fd 的写按序到⇒等到标志串＝等到了它之前写的一切；等不到就超时、让断言响。 */
+  async function feed(lines: string[], want: number, budgetMs = 8000, stderrHas?: string): Promise<{ rows: Row[]; stderr: string }> {
+    const project = path.resolve(os.tmpdir(), 'vv-r267-bridge-parse-proj');
+    fs.mkdirSync(project, { recursive: true });
+    const child = spawn(process.execPath, [BRIDGE, '--project', project], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const rows: Row[] = [];
+    let stderr = '';
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (c: string) => { stderr += c; });
+    let outBuf = '';
+    const got = new Promise<void>((res) => {
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (chunk: string) => {
+        outBuf += chunk;
+        let nl = -1;
+        while ((nl = outBuf.indexOf('\n')) >= 0) {
+          const line = outBuf.slice(0, nl).trim();
+          outBuf = outBuf.slice(nl + 1);
+          if (line) rows.push(JSON.parse(line) as Row);
+        }
+        if (rows.length >= want) res();
+      });
+    });
+    const settled = new Promise<void>((res) => {
+      let waited = 0;
+      const tick = () => {
+        if (stderr.includes(String(stderrHas)) || waited >= budgetMs) res();
+        else { waited += 20; setTimeout(tick, 20); }
+      };
+      tick();
+    });
+    try {
+      child.stdin.write(lines.join('\n') + '\n');
+      await Promise.race([got, new Promise((res) => setTimeout(res, budgetMs))]);   // 有界等满（名册 490/492）
+      if (stderrHas) await Promise.race([settled, new Promise((res) => setTimeout(res, budgetMs))]);
+      return { rows, stderr };
+    } finally {
+      child.kill();
+    }
+  }
+
+  it('坏 JSON 一颗 -32700・畸形 Request 一颗 -32600・随后那颗 ping 照回（一颗坏行⛔ 掀翻连接）', async () => {
+    const { rows, stderr } = await feed([
+      '{"jsonrpc":"2.0","id":11,"method":"tools/call",',   // 半截 JSON＝解析⛔ 出来
+      '{"jsonrpc":"2.0","id":12}',                          // 解析得出・缺 method＝⛔ 一颗 Request
+      '{"jsonrpc":"2.0","id":13,"method":"ping"}',
+    ], 3, 8000, '丢弃一行');
+    expect(rows.length, `该有 3 颗回包，现读 ${rows.length} 颗；stderr=${stderr.slice(0, 200)}`).toBe(3);
+    expect(rows[0].error?.code, '解析⛔ 出来那颗要按 JSON-RPC §5 报 -32700（旧形：静默丢＝客户端干等）').toBe(-32700);
+    expect(rows[0].id, '那颗 id 认不出来⇒交回 null，⛔ 猜一颗').toBeNull();
+    expect(rows[0].error?.message).toContain('一行一枪');
+    expect(rows[1].error?.code, '"读得懂但⛔ 是 Request"那颗要报 -32600').toBe(-32600);
+    expect(rows[1].id, '那颗 id 认得出来，要照原样还它').toBe(12);
+    expect(rows[2].result, '坏行之后那一枪照答＝连接还活着').toEqual({});
+    expect(stderr, '人读的那条日志要说一句丢弃了').toContain('丢弃一行');
+    expect(stderr.includes('tools/call'), '日志⛔ 许回显原文（"账本⛔ 记原值"那一族：日志也是账）').toBe(false);
+  }, 20000);
+
+  it('通知那颗照旧静默（⛔ 把 -32600 顺手发给一颗 notification・也别把连接当坏了）', async () => {
+    const { rows } = await feed([
+      '{"jsonrpc":"2.0","method":"notifications/initialized"}',
+      '{"jsonrpc":"2.0","id":21,"method":"ping"}',
+    ], 1);
+    expect(rows.map((r) => r.id), '那颗通知⛔ 该有回包，随后那颗 ping 该有').toEqual([21]);
+  }, 20000);
+});
+
+describe('R268／#184：同一张"非法输入"名册，三颗 agent 入口各吃一遍（名册＝shared/agentEntryFailures.json）', () => {
+  const BRIDGE = path.join(ROOT, 'mcp', 'mcp-server.cjs');
+  const FX = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared', 'agentEntryFailures.json'), 'utf8')) as {
+    layers: Record<string, { vocabulary: Array<string | number> }>;
+    entries: Record<string, { layer: string; consumer: string; ruler: string }>;
+    classes: Array<{ id: string; lines: Record<string, string> }>;
+    expects: Record<string, Record<string, Record<string, unknown>>>;
+  };
+  const lineOf = (cls: string, layer: string): string => FX.classes.find((c) => c.id === cls)?.lines[layer] ?? '';
+
+  it('①名册自己先站得住：每颗类两层都有行・每颗入口都被点到・码只准吃自己那层的词表', () => {
+    for (const c of FX.classes) {
+      for (const layer of Object.keys(FX.layers)) expect(c.lines[layer], `类 ${c.id} 缺 ${layer} 那一行`).toBeTruthy();
+    }
+    const touched = new Set<string>();
+    for (const [cls, rows] of Object.entries(FX.expects)) {
+      expect(FX.classes.some((c) => c.id === cls), `名册点了颗没登记的类：${cls}`).toBe(true);
+      for (const [entry, want] of Object.entries(rows)) {
+        const e = FX.entries[entry];
+        expect(e, `名册点了颗不存在的入口：${entry}`).toBeTruthy();
+        touched.add(entry);
+        if (want.skip !== undefined) {
+          expect(String(want.skip).trim().length, `${cls}·${entry}：skip 要写 why（死豁免＝偷偷放宽）`).toBeGreaterThan(4);
+          continue;
+        }
+        expect(FX.layers[e!.layer].vocabulary, `${cls}·${entry}：码 ${JSON.stringify(want.code)} 不在 ${e!.layer} 的词表里（两副词表是分层而⛔ 分岔）`).toContain(want.code);
+      }
+    }
+    for (const entry of Object.keys(FX.entries)) expect(touched.has(entry), `入口 ${entry} 一颗案子也没被点到（在册⛔ 可达）`).toBe(true);
+    expect(Object.keys(FX.entries).length, '三颗 agent 入口都要在册（少了那颗＝这一族又回到散格）').toBeGreaterThanOrEqual(3);
+  });
+
+  it('②扩展壳那颗入口逐案吃表（假宿主直调 handleMcpLine，⛔ 起进程）', async () => {
+    let ran = 0;
+    for (const [cls, rows] of Object.entries(FX.expects)) {
+      const want = rows.mcpBridge;
+      if (!want || want.skip !== undefined) continue;
+      const out = await line(lineOf(cls, 'envelope'));
+      expect(out.ok, `${cls}·ok`).toBe(want.ok);
+      expect(out.code, `${cls}·桌面/壳同一类非法输入交的码`).toBe(want.code);
+      expect(out.id ?? null, `${cls}·那颗 id 要照原样还，认不出才交 null`).toBe(want.id ?? null);
+      if (want.hint === true) expect(out.hint, `${cls}·协议错要顺带说怎么修（⛔ 让调用方猜）`).toBeTruthy();
+      if (want.traceId === true) expect(out.traceId, `${cls}·协议错也要带得回账的那串`).toBeTruthy();
+      ran++;
+    }
+    expect(ran, '这颗入口一颗案子都没跑＝这一维在尺外空转').toBeGreaterThan(0);
+  });
+
+  it('③发进包里那颗桥逐案吃表（真起进程・一次喂完・尾上一枪 ping 证明连接还活着）', () => {
+    const wanted: Array<{ cls: string; want: Record<string, unknown> }> = [];
+    const feed: string[] = [];
+    for (const [cls, rows] of Object.entries(FX.expects)) {
+      const want = rows.mcpBridgeShipped;
+      if (!want) continue;
+      feed.push(lineOf(cls, 'mcp-jsonrpc'));
+      if (want.noReply !== true) wanted.push({ cls, want });
+    }
+    feed.push(JSON.stringify({ jsonrpc: '2.0', id: 9999, method: 'ping' }));
+    const project = path.resolve(os.tmpdir(), 'vv-r268-bridge-roster');
+    fs.mkdirSync(project, { recursive: true });
+    const r = spawnSync(process.execPath, [BRIDGE, '--project', project], {
+      input: feed.join('\n') + '\n', encoding: 'utf8', timeout: 15000,
+    });
+    const got: Array<{ id: number | null; result?: unknown; error?: { code: number; message: string } }> =
+      String(r.stdout || '').split('\n').filter(Boolean).map((s) => JSON.parse(s));
+    expect(got[got.length - 1]?.id, `尾上一枪 ping ⛔ 回＝那颗入口死了；stdout=${String(r.stdout).slice(0, 240)}`).toBe(9999);
+    const replies = got.slice(0, got.length - 1);
+    expect(replies.length, `回包颗数与名册里点了名的案子不等（静默丢回包＝旧形那颗病）：${JSON.stringify(replies.map((x) => x.id))}`).toBe(wanted.length);
+    wanted.forEach(({ cls, want }, i) => {
+      const row = replies[i];
+      expect(row?.error?.code, `${cls}·JSON-RPC 数值码`).toBe(want.code);
+      expect(row?.id ?? null, `${cls}·那颗 id`).toBe(want.id ?? null);
+      if (want.messageHas) expect(row?.error?.message, `${cls}·句子要教怎么修`).toContain(String(want.messageHas));
+    });
+    expect(wanted.length, '这颗入口一颗案子都没跑＝这一维在尺外空转').toBeGreaterThan(0);
+  });
+});
+
+describe('R269／#185：发进包里那颗桥的**入站**分帧＝攒字节到换行才解码・一行有帽（旧形＝`setEncoding` 每块各解一次＋⛔ 帽）', () => {
+  const BRIDGE = path.join(ROOT, 'mcp', 'mcp-server.cjs');
+  const req = createRequire(path.join(ROOT, 'noop.js'));
+  const { takeInbound, MAX_LINE } = req(BRIDGE) as {
+    takeInbound: (s: { pending: Buffer }, c: Buffer) => { lines: string[]; overs: number; stalled: boolean };
+    MAX_LINE: number;
+  };
+  const CJK = '模块甲：中文正文——测试';
+
+  it('① 切点逐颗试：分两块喂必须拼回原文・同一张表上旧形（每块各 `toString`）必坏＝夹具资格自证', () => {
+    const payload = Buffer.from(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping', note: CJK }) + '\n', 'utf8');
+    let offsets = 0;
+    let badNew = 0;
+    let badOld = 0;
+    for (let k = 1; k < payload.byteLength; k++) {
+      offsets++;
+      const st = { pending: Buffer.alloc(0) };
+      const a = takeInbound(st, payload.subarray(0, k));
+      const b = takeInbound(st, payload.subarray(k));
+      const got = a.lines.concat(b.lines);
+      if (got.length !== 1 || (JSON.parse(got[0]) as { note?: string }).note !== CJK) badNew++;
+      // 旧形＝`process.stdin.setEncoding('utf8')` 的语义：每来一块各解一次再拼字符串
+      const oldText = payload.subarray(0, k).toString('utf8') + payload.subarray(k).toString('utf8');
+      try { if ((JSON.parse(oldText.trim()) as { note?: string }).note !== CJK) badOld++; } catch { badOld++; }
+    }
+    expect(offsets, '切点颗数为 0＝这张表什么都没试').toBeGreaterThan(20);
+    expect(badNew, `攒字节那条路还有 ${badNew} 个切点拼不回原文`).toBe(0);
+    expect(badOld, '旧形在这张切点表上⛔ 会坏＝夹具没资格当正件，这把尺聋了（名册 411）').toBeGreaterThan(0);
+  });
+
+  it('② 一行有帽：整行越帽＝overs 报一颗（⛔ 静默丢）・没换行攒越缓冲帽＝stalled 且缓冲清（⛔ 一路涨）', () => {
+    const r1 = takeInbound({ pending: Buffer.alloc(0) }, Buffer.concat([Buffer.from('{"a":"'), Buffer.alloc(MAX_LINE + 1, 0x78), Buffer.from('"}\n')]));
+    expect(r1.lines.length, '越帽那一行⛔ 被当成一行喂给协议层').toBe(0);
+    expect(r1.overs, '越帽那一颗必须有下落（#185 的坏本体＝旧形既⛔ 帽、又⛔ 回话）').toBe(1);
+    const st = { pending: Buffer.alloc(0) };
+    const r2 = takeInbound(st, Buffer.alloc(MAX_LINE * 2 + 1, 0x79));
+    expect([r2.stalled, r2.lines.length], '没换行的巨物越了缓冲帽要说话，且⛔ 同时交出行').toEqual([true, 0]);
+    expect(st.pending.byteLength, '越帽后缓冲必须清掉＝那颗发进包里的 helper ⛔ 一路涨内存').toBe(0);
+    expect(takeInbound(st, Buffer.from('{"jsonrpc":"2.0","id":9,"method":"ping"}\n')).lines.length, '清完缓冲下一行照收＝连接活得下来').toBe(1);
+  });
+
+  it('③ 真进程：超帽那一行回 -32600・尾上一枪 ping 照回（旧形＝一路攒而客户端干等到自己的超时）', () => {
+    const project = path.resolve(os.tmpdir(), 'vv-r269-bridge-cap');
+    fs.mkdirSync(project, { recursive: true });
+    const over = JSON.stringify({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'fs.writeTextFile', arguments: { path: 'a.djs', content: 'x'.repeat(MAX_LINE + 64) } } });
+    const r = spawnSync(process.execPath, [BRIDGE, '--project', project], {
+      input: over + '\n' + JSON.stringify({ jsonrpc: '2.0', id: 8, method: 'ping' }) + '\n',
+      encoding: 'utf8', timeout: 20000, maxBuffer: 64 * 1024 * 1024,
+    });
+    const rows = String(r.stdout || '').split('\n').filter(Boolean).map((s) => JSON.parse(s) as { id: number | null; result?: unknown; error?: { code: number; message: string } });
+    expect(rows.length, `超帽那一行也要有回包（现读 ${rows.length} 颗；stderr=${String(r.stderr).slice(0, 200)}）`).toBe(2);
+    expect(rows[0].error?.code, '整行越帽＝按 JSON-RPC 报 -32600（与两壳那句 BAD_REQUEST 同一层意思）').toBe(-32600);
+    expect(String(rows[0].error?.message), '那句帽话要说得出帽是多少').toContain('单行超');
+    expect(rows[1].id, '越帽之后下一枪照答＝一颗坏行⛔ 掀翻连接').toBe(8);
+  }, 30000);
 });

@@ -1556,7 +1556,7 @@ tool:string, ref:string, asked:{surface:string,subject:string,askedSurface:strin
 
 ### `sys.exec` — 跑一条命令（逃生舱）
 
-T3 逃生舱：工程根起一条命令（先开 verilogViz.agent.allowShell 开关，再每枪 HITL 点头；⛔ 常驻进程，超时帽 120s，输出回交尾 8KB）。
+T3 逃生舱：工程根起一条命令（先开 verilogViz.agent.allowShell 开关，再每枪 HITL 点头；⛔ 常驻进程，超时帽 120s，输出回交尾 8KB；每一枪落账前先记回退点 rollback head/dirty＝只记位置、⛔ 自动还原）。
 
 ```json
 {
@@ -1573,7 +1573,7 @@ T3 逃生舱：工程根起一条命令（先开 verilogViz.agent.allowShell 开
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-{exitCode,timedOut,exitMs,stdout,truncated,tail}
+{exitCode,timedOut,exitMs,stdout,truncated,tail,rollback:{head:string|null,dirty:boolean|null,why:string|null}}
 ```
 
 ### `sys.getStatus` — Host status

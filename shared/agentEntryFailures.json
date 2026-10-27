@@ -1,0 +1,41 @@
+{
+  "_说明": "R268／#184：三颗 agent 入口对**同一类非法输入**该交回什么，第一次有了一张表。事故形状＝R267 抓到的那颗：发进包里的桥把读不懂的一行 `catch { continue; }` 静默丢掉，而两壳自己对同一颗输入都回 `BAD_REQUEST`＋`hint`＝三处散着的格，谁改一颗没人知道。⚠ 这张表**只点名期望**，真正跑它的是三颗消费者（`entries[].尺`）：表里写了一颗案子而某颗入口没人跑＝`agentEntryFailures` ① 那格红（在册⛔ 等于可达・⛔ 有生产者那一维）。",
+  "_口径": "**两层两副词表**：`envelope`＝壳↔执行器那一层（`{id,ok,result|code,message,traceId,hint?}`，字符串码）・`mcp-jsonrpc`＝MCP 客户端↔桥那一层（`{jsonrpc,id,result|error:{code,message}}`，JSON-RPC 2.0 §5 的数值码）。一颗案子的期望只准跟**它自己那一层**的词表比，⛔ 拿一层的码去要求另一层（两副词表并存是分层，不是分岔）。三类非法输入在三颗入口都必须**有下落**：回一颗认得出的错，或写明 `skip` 的 why（例：那颗入口根本收⛔ 到这一形）。`hint` 那一格＝「协议错要顺带说怎么修」：`true`＝必须带，`false`＝⛔ 许带，缺省＝⛔ 判这一维（用于两颗壳都有但文案不同那一族）。",
+  "layers": {
+    "envelope": { "vocabulary": ["BAD_REQUEST", "NOT_REGISTERED"] },
+    "mcp-jsonrpc": { "vocabulary": [-32700, -32600, -32601] }
+  },
+  "entries": {
+    "mcpBridge": { "layer": "envelope", "consumer": "extension/src/mcpBridge.ts::handleMcpLine", "ruler": "tests/unit/mcpBridge.test.ts 的①那格（假宿主直调，⛔ 起进程）" },
+    "desktopPipe": { "layer": "envelope", "consumer": "src-tauri/src/mcpserver.rs::handle_line", "ruler": "cargo mcpserver::tests::agent_entry_failures_match_the_roster" },
+    "mcpBridgeShipped": { "layer": "mcp-jsonrpc", "consumer": "mcp/mcp-server.cjs", "ruler": "tests/unit/mcpBridge.test.ts 的②那格（真起进程・spawnSync・一次喂全部案）" }
+  },
+  "classes": [
+    { "id": "not-json", "title": "一行读不懂的文本（半截 JSON・多个逗号・编辑器吞引号都算这一类）", "lines": { "envelope": "not json", "mcp-jsonrpc": "{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"tools/call\"," } },
+    { "id": "not-an-object", "title": "读得出一颗 JSON 值而它⛔ 是颗对象（`42`＝destructure 出来一颗也⛔ 有）", "lines": { "envelope": "42", "mcp-jsonrpc": "42" } },
+    { "id": "no-name", "title": "信封读得通，缺那颗『打哪颗工具』的名字", "lines": { "envelope": "{\"id\":12,\"args\":{}}", "mcp-jsonrpc": "{\"jsonrpc\":\"2.0\",\"id\":12}" } },
+    { "id": "unknown-name", "title": "名字给了但⛔ 在册／方法⛔ 支持（agent 会照这句话决定下一枪打哪颗）", "lines": { "envelope": "{\"id\":2,\"tool\":\"fs.this_tool_does_not_exist\",\"args\":{}}", "mcp-jsonrpc": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/nope\"}" } }
+  ],
+  "expects": {
+    "not-json": {
+      "mcpBridge": { "ok": false, "code": "BAD_REQUEST", "id": null, "hint": true },
+      "desktopPipe": { "ok": false, "code": "BAD_REQUEST", "id": null, "hint": true },
+      "mcpBridgeShipped": { "code": -32700, "id": null, "messageHas": "一行一枪" }
+    },
+    "not-an-object": {
+      "mcpBridge": { "ok": false, "code": "BAD_REQUEST", "id": null, "hint": true },
+      "desktopPipe": { "ok": false, "code": "BAD_REQUEST", "id": null, "hint": true },
+      "mcpBridgeShipped": { "code": -32600, "id": null }
+    },
+    "no-name": {
+      "mcpBridge": { "ok": false, "code": "BAD_REQUEST", "id": 12, "hint": true, "_note": "壳这一支⛔ 带 traceId 也⛔ 上账（那一枪没进到执行器）；桌面同一支⛔ 带 traceId 且记一行「(无 tool)」——两颗都是「回包＋账」vs「只回包」的差，本行先按各自现状钉住（那颗 id 必须还＝两壳已同），要不同文是另一刀。" },
+      "desktopPipe": { "ok": false, "code": "BAD_REQUEST", "id": 12, "hint": true, "traceId": true },
+      "mcpBridgeShipped": { "code": -32600, "id": 12 }
+    },
+    "unknown-name": {
+      "mcpBridge": { "ok": false, "code": "NOT_REGISTERED", "id": 2, "traceId": true },
+      "desktopPipe": { "ok": false, "code": "NOT_REGISTERED", "id": 2, "hint": true, "traceId": true },
+      "mcpBridgeShipped": { "code": -32601, "id": 2 }
+    }
+  }
+}

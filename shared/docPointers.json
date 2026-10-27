@@ -1,0 +1,84 @@
+{
+  "_说明": "R265／#161 那一族里**机检得到的那半边**：活档与源码注释里凡反引号写成 `档名`（可带 `::符号`）形状的指针，那颗档必须真在仓库里、那颗符号必须在那颗档里念得到。抓到的第一颗是真缺陷：两处活档把契约正本写成「shared/apiContract.json」，而真身是 `extension/api/vv-api.defaults.json`——那句话正好在说「契约一字⛔ 改」，新来的读者按句子里的路径去找，找不到。⚠ 本名册自己⛔ 许把那颗幻影路径写成反引号形状：那颗尺吃的就是这一族字符串，写进去＝自己被抓红（正件先过尺）。",
+  "_口径": "五档解析，命中任一即算「在场」：① **精确**＝逐字相对名在索引里；② **末段唯一**＝仓库里只有那一颗同名档（这颗敢替它作保，`::符号` 那一维照核）；③ **末段多颗**＝同名不止一颗：「在场」成立，但⛔ 指认是哪一颗（符号那一维因此⛔ 核，那一维登记给 #183）；④ **运行时字面串**＝那颗名作为字面串出现在仓库代码里，且形状是**裸档名**或**点开头相对名**（`.vv/…`／`.vscode/…`）＝程序自己起的名，本仓⛔ 拥有那颗档；⑤ **豁免名册**＝下面 `exemptNames`／`exemptPrefixes` 里点了名并写了 why 的。五档都不中⇒ 当场红。⚠ ④ 刻意收窄：带仓库目录前缀的相对名（`shared/…`、`src/…`）⛔ 靠字面串 escape——代码里那句字面串自己也可能过期。⚠ ④ 有看不见的一族：路径由「目录名＋档名」拼出来的（`.vv/env.json` 那一族）只能落进 ⑤，新添一颗这样的运行时档要同批登记。",
+  "_射程": "吃三族：① **反引号里的档名**（可带 `::符号`）＝那颗档必须在仓库里；② **行号那一族的「越档尾」**（R266 补上）＝裸写或带围栏的「档名＋冒号＋行号」，只在解析到**精确相对名或末段唯一**那颗档时才判「那颗档有没有那么长」；③ **行号那一族的「库外」与「同名多颗」**（R277／#183 落）＝解析⛔ 到的每颗行号指针，要么末段在仓库里一颗都没有⇒必须命中 `outsideRefs` 那一行（逐颗点名它住在哪个仓／哪颗依赖，带 where＋why＝尺 ⑩ 两向差集），要么末段有两颗以上⇒那颗指针⛔ 算指认（尺 ⑪ 要求带目录前缀的精确名，出现一颗就红）。⚠ 三族颗数一律由那把尺现算，这里⛔ 写数（名册 918 那条原则：数要么挂主人、要么摘掉）；⛔ 吃：`docs/CHANGELOG.md`、带日期的评审档、`docs/archive/**`——那些叙述当时，⛔ 承诺今日在场。⚠ `liveDocs` 是一颗**逐颗点名**的门面名册：新加一颗「说今日」的档要同批登记，否则那颗的门面指针没人念（在册⛔ 等于可达）。",
+  "liveDocs": [
+    "README.md",
+    "docs/PRODUCT_FORM_AND_HANDOFF.md",
+    "docs/CONFIG_PROTOCOL.md",
+    "docs/GATE_LAYERS.md",
+    "docs/DEVELOPMENT.md",
+    "docs/API_REFERENCE.md",
+    "docs/USER_GUIDE.md",
+    "docs/GETTING_STARTED.md",
+    "docs/MCP_CONNECT.md"
+  ],
+  "codeDirs": [
+    "shared",
+    "src",
+    "extension/src",
+    "src-tauri/src",
+    "tests/unit"
+  ],
+  "skipDirs": [
+    "node_modules",
+    ".git",
+    ".tmpbuild",
+    "dist",
+    "out",
+    "target",
+    "archive"
+  ],
+  "exemptNames": [
+    { "name": "src/store/fileStore.ts", "why": "旧 React UI 那颗 `.v` 库，随 UI 整颗退役。活档提它⛔ 说它还在，说的正是「它没了」（GATE_LAYERS ①③④节＋vscodeShell 那格的动机句）。" },
+    { "name": "store/fileStore.ts", "why": "同一颗退役档的简写形状（GATE_LAYERS 那句「文中提到 `store/fileStore.ts` 的＝23 颗」在数旧闸门源码）。" },
+    { "name": ".vscode/mcp.json", "why": "用户侧 MCP 注册那颗＝CONFIG_PROTOCOL 自己标的「域 D，本仓⛔ 拥有它」——读它是提醒未注册，⛔ 入库。" },
+    { "name": "workspace/user.json", "why": "v0.2 裁定「不提前 create」的那颗示例路径；那句正在说它⛔ 该存在。" },
+    { "name": "src/lib/host/dshHost.ts", "why": "路径 A 当时**拟**新增的翻译层，选型记录留在 PRODUCT_FORM；从未落盘。" },
+    { "name": "report.json", "why": "台架读数产物名：GBK 控制台打不了中文，读数一律写进 `.tmpbuild` 下的 UTF-8 档，刻意⛔ 入库。" },
+    { "name": "rNN-mutate.cjs", "why": "名里的 NN＝**占位模式**，指「任何一颗 rNN-mutate.cjs」，⛔ 一颗具体档（DEVELOPMENT 那条写法说明）。" },
+    { "name": ".workbuddy/memory/2026-10-10.md", "why": "外部工具的目录：PRODUCT_FORM 那行自己就写着「`.workbuddy/` 外部工具目录不管」。" },
+    { "name": "src/App.tsx", "why": "旧 SPA 那颗入口，早已拆成 app／canvas／doc 三入口。PRODUCT_FORM 那三句说的正是「它没了」（r46 碎架的成因与修锚记录）。" },
+    { "name": ".vv/env.json", "why": "CONFIG_PROTOCOL §… 那张「计划中的工程侧档」表里的一行，❌ 列＝本版⛔ 落盘；本仓⛔ 拥有它。" },
+    { "name": ".vv/runtime.json", "why": "同上那一族：会话状态出现时才建，本版⛔ 该存在。" },
+    { "name": "app_config_dir/last-project.json", "why": "那颗前缀＝宿主配置目录的**占位写法**（Rust 侧由 `app_config_dir()` 现算），⛔ 一颗仓库目录。" }
+  ],
+  "exemptPrefixes": [
+    { "prefix": ".tmpbuild/", "why": "批内探针／台架产物：刻意为 gitignored，那句记的是「当时跑过什么」，⛔ 承诺今天还在盘上。" },
+    { "prefix": "build/", "why": "基座（Qoder／VS Code）那颗库的构建目录，本仓索引里没有它才对。" },
+    { "prefix": "packages/", "why": "基座的多包布局（AGENTS.md 那颗在人家仓里）。" },
+    { "prefix": "cells/", "why": "依赖 digitaljs 里的器件目录（`cells/FSM.mjs` 这类指针说的是 node_modules 那颗）。" }
+  ],
+  "outsideRefs": [
+    {
+      "label": "digitaljs 上游源仓",
+      "names": ["core.ts", "base.mjs", "dff.mjs", "cells/dff.mjs", "cells/FSM.mjs", "cells/memory.mjs", "FSM.mjs", "arith.mjs", "io.mjs", "circuit.mjs", "index.mjs"],
+      "where": "画布引擎 digitaljs 的**上游源仓**文件（本机 `node_modules/digitaljs/dist` 现读只有打包后的 `main.js`／`.map`，那些源文件名⛔ 在装机产物里）。",
+      "why": "注释引它是在说「上游那一版怎么实现的」，行号只对得上上游当时那一版 ⇒ 本仓⛔ 现读那颗行号（越档尾那一维由 ⑧ 管，管⛔ 到它们是刻意的，本行就是那句「它们是谁家的」）。"
+    },
+    {
+      "label": "joint-js 类型定义",
+      "names": ["joint.d.ts"],
+      "where": "digitaljs 依赖的 joint-js 的类型声明（上游仓／装机产物里都⛔ 是本仓那份）。",
+      "why": "那颗指针引的是第三方画布库的类型面，说的是「它声明了什么」而⛔ 「我们仓里有没有」。"
+    },
+    {
+      "label": "VS Code 基座源码",
+      "names": ["treeView.ts", "src/vs/platform/environment/common/environmentService.ts"],
+      "where": "扩展基座（VS Code / Qoder 那颗）自己的源码仓，本仓⛔ 带它。",
+      "why": "那两处引的是基座的真键名与 `isExtensionDevelopment` 的判据——写代码时按当时的基座源码现读过，行号归人家仓。"
+    },
+    {
+      "label": "tauri-plugin-dialog 依赖源码",
+      "names": ["src/desktop.rs"],
+      "where": "cargo 依赖 `tauri-plugin-dialog` 那颗 crate 自己的源（版本按 `Cargo.lock` 现读，另一面镜像里还躺着一颗旧版本）。",
+      "why": "那颗指针说的是插件里 `pick_folder` 走的那条路，属于依赖内部实现，本仓索引⛔ 有它。"
+    },
+    {
+      "label": "tauri crate 源码（带版本的 registry 目录）",
+      "names": ["2.10.2/config.rs"],
+      "where": "cargo registry 缓存里 `tauri` 那颗 crate 的源（目录名就是版本号 ⇒ 天然⛔ 在本仓索引里）。",
+      "why": "说的是那份配置结构的字段落点；版本一漂那颗行号就归另一份镜像，所以它只可能被点名、⛔ 可能被现读。"
+    }
+  ]
+}

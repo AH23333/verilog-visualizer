@@ -31,9 +31,34 @@ function pipeNameFor(rootFsPath) {
   const h = crypto.createHash('sha1').update(norm).digest('hex').slice(0, 12);
   return process.platform === 'win32' ? `\\\\.\\pipe\\vv-mcp-${h}` : path.join(os.tmpdir(), `vv-mcp-${h}.sock`);
 }
-module.exports = { pipeNameFor };
+// R269／#185：入站分帧＝攒**字节**到 0x0a 才解码。旧形＝`process.stdin.setEncoding('utf8')` ＋字符串累加，
+// 于是这颗中文被两块写切开＝两个 U+FFFD＝agent 交上来的中文正文带着坏字进闸、落盘、上账，而那一枪照记成功
+// （R238／#170 修的是**出站**那一头 `callPipe`；入站这一头当时漏了＝同一颗档里两副口径，`byteUnits` 的新谓词当场红两颗）。
+// 帽＝与两壳同值的 MAX_LINE：旧形⛔ 帽，客户端发一颗没换行的巨物＝这颗发进包里的 helper 一路涨内存，
+// 而那颗超长的整行既⛔ 回包也⛔ 上账＝R267 那颗「点了没反应」的又一副脸。
+// ⚠ 量长只问 Buffer 自己的 `.byteLength`——`Buffer.byteLength(` 是 `byteUnits` ② 钉着的"第二份量长抄本"。
+const MAX_LINE = 1024 * 1024;
+/** 交回 {lines, overs, stalled}：lines＝完整且在帽内的行・overs＝整行越帽被丢下的颗数（调用方要回话）・
+ *  stalled＝一路没换行而缓冲已越两倍帽（缓冲已清，调用方回一句让客户端⛔ 干等）。 */
+function takeInbound(state, chunk) {
+  state.pending = Buffer.concat([state.pending, chunk]);
+  const lines = [];
+  let overs = 0;
+  let stalled = false;
+  for (;;) {
+    const nl = state.pending.indexOf(0x0a);
+    if (nl < 0) break;
+    const raw = state.pending.subarray(0, nl);
+    state.pending = state.pending.subarray(nl + 1);
+    if (raw.byteLength > MAX_LINE) { overs++; continue; }
+    const text = raw.toString('utf8').trim();
+    if (text) lines.push(text);
+  }
+  if (state.pending.byteLength > MAX_LINE * 2) { stalled = true; state.pending = Buffer.alloc(0); }
+  return { lines, overs, stalled };
+}
+module.exports = { pipeNameFor, takeInbound, MAX_LINE };
 if (require.main !== module) return;   // 被 require＝只取算法，⛔ 起服务/吃 stdin
-
 const argv = process.argv.slice(2);
 let project = null;
 for (let i = 0; i < argv.length; i++) {
@@ -121,17 +146,40 @@ function send(msg) { process.stdout.write(JSON.stringify(msg) + '\n'); }
 function reply(id, result) { send({ jsonrpc: '2.0', id, result }); }
 function replyErr(id, code, message) { send({ jsonrpc: '2.0', id, error: { code, message } }); }
 
-let stdinBuf = '';
-process.stdin.setEncoding('utf8');
+const inbound = { pending: Buffer.alloc(0) };
 process.stdin.on('data', async (chunk) => {
-  stdinBuf += chunk;
-  let nl;
-  while ((nl = stdinBuf.indexOf('\n')) >= 0) {
-    const line = stdinBuf.slice(0, nl).trim();
-    stdinBuf = stdinBuf.slice(nl + 1);
-    if (!line) continue;
+  const { lines, overs, stalled } = takeInbound(inbound, chunk);
+  // 越帽的每一支都要有下落（#185 的坏本体＝旧形既⛔ 帽、又⛔ 回话、又⛔ 上账：客户端干等到自己的超时）
+  for (let i = 0; i < overs; i++) replyErr(null, -32600, `单行超 ${MAX_LINE}B 帽：那一整行丢下——协议一行一枪，⛔ 回话＝让客户端干等`);
+  if (stalled) {
+    replyErr(null, -32600, `一路⛔ 等到换行且缓冲已越 ${MAX_LINE * 2}B：入站缓冲清空，下一行重新起头`);
+    process.stderr.write('[vv-mcp] 入站缓冲越帽，已清（原文⛔ 落日志）\n');
+  }
+  for (const line of lines) {
     let msg;
-    try { msg = JSON.parse(line); } catch { continue; }
+    try { msg = JSON.parse(line); } catch (e) {
+      // R267／#184 那一族的实锤：旧形是 `catch { continue; }`＝把那一枪静静吞掉。客户端按 JSON-RPC 发的是
+      // **带 id 的请求**，等的是自己那颗 id——没人回话它就干等到自己的超时，屏幕上零线索。
+      // 而同一颗输入在两壳自己那里都有下落（`extension/src/mcpBridge.ts::handleMcpLine` 与
+      // `src-tauri/src/mcpserver.rs::handle_line` 都回 BAD_REQUEST＋hint）＝三颗入口两张脸。
+      // JSON-RPC 2.0 §5 对"解析⛔ 出来"规定的是 -32700，且⛔ 得知道 id 就回 id:null。
+      replyErr(null, -32700, `这一行⛔ 是合法的 JSON：${String(e instanceof Error ? e.message : e).slice(0, 160)}；协议一行一枪：{"jsonrpc":"2.0","id":1,"method":"tools/list"}`);
+      // 人读的那条日志只说"丢了、⛔ 回显原文"（那颗字节数⛔ 在这里现算：`#170` 把 UTF-8 量长收成一颗主人
+      // `shared/utf8Len.ts`，那颗主人是 TS，桥是直跑的一颗 `.cjs`——想报颗数就⛔ 得自己数一遍，
+      // 而"第二份量长抄本"正是 `byteUnits` ② 那把普查尺钉着的复发。要报就先给桥配一颗能吃的进路，登记 #185）。
+      process.stderr.write('[vv-mcp] 丢弃一行⛔ 可解析的 JSON（原文⛔ 落日志）\n');
+      continue;
+    }
+    // 解析得出却⛔ 是颗 Request（`method` 那格⛔ 是字符串）＝按 §5 报 -32600。旧形在这里⛔ 静默——它落到
+    // 下面那支 `else if (id !== undefined)`，回的是 **-32601「方法不支持：undefined」**（R267 反向证明实测：
+    // 旧形对这串输入交回 2 颗回包，那颗 `{"id":12}` 拿到的就是 -32601）。比静默更阴一点：它把
+    // "那颗根本⛔ 是 Request" 误诊成 "那颗方法⛔ 支持"，agent 收到后会去改方法名，而该改的是信封。
+    // 另一族旧形确实静默：`42`／`[1,2]` 这类 destructure 不出 id 的合法 JSON＝一颗回包也⛔ 发。
+    if (!msg || typeof msg !== 'object' || Array.isArray(msg) || typeof msg.method !== 'string') {
+      const rid = msg && typeof msg === 'object' && msg.id !== undefined ? msg.id : null;
+      replyErr(rid, -32600, '那颗⛔ 是 JSON-RPC 的 Request（缺 method 那颗字符串）：{"jsonrpc":"2.0","id":1,"method":"tools/list"}');
+      continue;
+    }
     const { id, method, params } = msg;
     try {
       if (method === 'initialize') {

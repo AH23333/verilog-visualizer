@@ -15,7 +15,7 @@ const fx = JSON.parse(readFileSync('shared/argsShapeFixtures.json', 'utf8')) as 
 };
 
 describe('R221／#131：argsDigest 成对判（同一份夹具喂两壳）', () => {
-  it('①夹具本身⛔ 空转：至少四档、每档都有 `expect.ts` 与 `forbid`', () => {
+  it('①夹具本身⛔ 空转：至少四档、每档都有 `expect` 里的 `ts` 那一格与 `forbid`', () => {
     expect(fx.cases.length).toBeGreaterThanOrEqual(4);
     for (const c of fx.cases) {
       expect(c.expect.ts.length).toBeGreaterThan(3);

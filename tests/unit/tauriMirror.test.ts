@@ -576,7 +576,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   //    DocApp 每 300ms debounce 发的 `{vvh:'doc',op:'edit'}` 因此落到 `未知方法: ` ⇒
   //    **桌面壳里编辑全部丢掉、且回包 id="" 没人认领 ⇒ 屏上一个错都不报**。
   //    名册等式（①）拦不住这一族：两颗都"在账"，坏的是**信封按 vvh 分道**这一层。
-  it('文档通道双壳同源：入向三颗（ready/edit/completeBindings）＋出向五颗（init/revert/siblings/bindingsWritten/editRefused）', () => {
+  it('文档通道双壳同源：入向三颗（ready/edit/completeBindings）＋出向六颗（init/revert/siblings/bindingsWritten/editRefused/bindingsWriteFailed）', () => {
     const custom = read('extension/src/customEditors.ts');
     const docApp = read('src/doc/DocApp.tsx');
     // Rust：分道（route 把 doc 交出去，⛔ 进 RPC 方法表）+ 三条入向 op + 五条出向 op
@@ -587,7 +587,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(proto).toContain('"ready" => DocAct::Ready');
     expect(proto, 'Rust doc 通道⛔ 吃 edit（＝编辑不落盘，R161 那个坏形状回来）').toContain('"edit" => DocAct::Edit');
     expect(proto, 'Rust doc 通道⛔ 吃 completeBindings（＝桌面那颗「写全配置」是哑按钮，R167e）').toContain('"completeBindings" => DocAct::CompleteBindings');
-    for (const op of ['init', 'revert', 'siblings', 'bindingsWritten', 'editRefused']) {
+    for (const op of ['init', 'revert', 'siblings', 'bindingsWritten', 'editRefused', 'bindingsWriteFailed']) {
       expect(proto, `Rust 出向⛔ 发 ${op}（扩展壳会发＝两壳射程不等）`).toContain(`"op": "${op}"`);
       expect(custom, `扩展壳⛔ 发 ${op}（漂移的另一半：只补桌面壳也红）`).toContain(`op: '${op}'`);
       // 画布那一头也得认这句——宿主会发、消费者⛔ 接＝消息在半路没人领（R161 的 id="" 黑洞同族）
@@ -605,6 +605,24 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(custom, '扩展壳 `doc:edit` 被拒时⛔ 报是哪一条（屏幕上那句会指错东西）').toContain("refused: 'edit'");
     expect(custom, '扩展壳那颗「写全配置」被拒时⛔ 报是哪一条').toContain("refused: 'completeBindings'");
     expect(read('tests/_dochost.cjs'), '假宿主⛔ 演这颗被拒（屏幕上那一档就量不到，尺⑮也会判"真宿主会发而假宿主从不演"）').toContain("op: 'editRefused'");
+    // R273／#188：那颗"绑定表落盘失败"的回执也得有假宿主演得到的一形——否则屏幕上这张新脸⛔ 有闸门量得着
+    //（R167e 那族实坏就是"假宿主会发而真宿主⛔ 认"／反过来"真宿主会发而假宿主⛔ 演"同样算射程不等）。
+    const fake = read('tests/_dochost.cjs');
+    expect(fake, '假宿主⛔ 演落盘失败那一形').toContain("op: 'bindingsWriteFailed'");
+    expect(fake, '失败那一支⛔ 许照发成功回执（一句谎就把提示条自灭了）').toMatch(/if \(s\.failBind\)[\s\S]{0,320}?return;\s*\}\s*\n\s*pushBindingsChanged\(\);/);
+    // R274／#189：对话框那条路（RPC `setDocBindings`）的失败此前只活在 `console.warn` 里——宿主 R272 已把错误
+    // 交进带码信封，画布却用 fire-and-forget 的形状把回包丢了＝"按了确定、盘上没变、屏幕上什么都没有"。
+    const docAppBind = read('src/doc/DocApp.tsx');
+    expect(docAppBind, '那颗绑定的失败没接到画布上那张脸＝回包又被扔掉了').toContain("setBindFail(t('这条绑定没写成");
+    expect(docAppBind, '画布⛔ 接住那颗失败＝把"⛔ 看得见"改成"⛔ 听得见"（同一种下落的两副脸）').not.toContain("hostFire('Failed to save doc bindings'");
+    expect(read('src/lib/host/host.ts'), '`hostFire` 还在（别的尽力而为照旧用它）＝这颗改的是**这一处**的接法，⛔ 拆公共出口').toContain('export function hostFire(');
+    expect(fake, '假宿主⛔ 演那颗 RPC 回包的失败形＝画布那张红条⛔ 有浏览器腿证人可以量（两形都要备：通道面的 `failBind`・RPC 面的 `failBindTable`）').toContain('if (s.failBindTable)');
+    // R275／#190：那张红条终于有浏览器腿（`tests/r154-dochost-persist-gate.cjs` 的 [8]～[13]）。活闸吃的三颗锚与
+    // 那颗读数字段一旦被人摘掉，活闸会退化成"按上屏文案找元素"（#153 那一族）或直接空转——而这件事⛔ 有别的尺看得见。
+    expect(read('src/components/SandboxCanvas.tsx'), '「写全配置」那颗按钮没了稳定锚＝活闸只能按文案找它').toContain('data-doc-fix-all');
+    expect(docAppBind, '那张红条的收条没了稳定锚＝活闸量不到"点得掉"那一格').toContain('data-doc-bindfail-dismiss');
+    expect(read('src/components/SandboxSidebar.tsx'), '部件与内置器件挂两颗不同锚（`data-part-name`／`data-gate`）＝活闸的选择器⛔ 换族').toContain('data-part-name={g.name}');
+    expect(fake, '那颗假宿主的读档交不回"那张表落没落"＝正件格与失败格分不开（只看得见屏幕）').toContain('tables: (h.hist.tables || []).slice()');
     // 分道那颗纯函数要有会红的 Rust 侧证人（`cargo test`），⛔ 只靠这颗文本闸活着
     expect(proto).toContain('mod envelope_tests');
     // TS：同一套词汇（⛔ 一侧新加一条 op 而另一侧不认＝桌面壳静默半边）
@@ -702,10 +720,17 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(proto, '失败信封⛔ 发 code ⇒ 桌面壳调用方还是分不出来').toContain('fn failure_envelope(');
     expect(proto).toContain('m.insert("code".into()');
     // 逐颗 Err 站点都要走 errf（禁项式：只打在"构造失败串"这一形上，⛔ 扫到别的 `Err(`——那是 match 的 Err 分支）
-    const rawReturns = [...proto.matchAll(/return Err\((?!errf\(|unknown_method\()/g)];
+    // ⚠ R273：这两把禁项式先抹注释再扫。撞上的一次是我自己写的说明句「`return Err(e)`＝前缀仍由构造保证」——
+    //   说明里引用旧形，被这把尺当成一颗**真站点**抓红（名册 1036／486 同一族：普查只许咬可执行码）。
+    //   抹掉注释⛔ 让尺变聋：下面那颗反件钉着"真代码里那一形照旧会被抓"。
+    const protoCode = proto.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+    const rawReturns = [...protoCode.matchAll(/return Err\((?!errf\(|unknown_method\()/g)];
     expect(rawReturns, `Rust 有 ${rawReturns.length} 处 return Err ⛔ 走 errf（前缀会漏）`).toEqual([]);
-    const rawMapErr = [...proto.matchAll(/\.map_err\(\|e\| (?!errf\()/g)];
+    const rawMapErr = [...protoCode.matchAll(/\.map_err\(\|e\| (?!errf\()/g)];
     expect(rawMapErr, `Rust 有 ${rawMapErr.length} 处 map_err ⛔ 走 errf`).toEqual([]);
+    // 反件（⛔ 恒真＝名册 411）：真代码里那一形照旧咬得到；而注释里同一串被抹掉后⛔ 算站点（本批那颗自坏的形状）
+    expect(/return Err\((?!errf\(|unknown_method\()/.test('    return Err(format!("boom"));'), '谓词聋了＝禁项式空跑').toBe(true);
+    expect(/return Err\(/.test('// `return Err(e)`＝说明句'.replace(/(^|[^:])\/\/[^\n]*/g, '$1')), '注释⛔ 被抹掉＝这把尺还在替我的说明报错').toBe(false);
     // ⚠ 抽码要⛔ 只认单行形状：`errf(\n  "TOO_LARGE",` 那种把参数换行的写法本仓合法（rustfmt 风格），
     //   旧尺 `errf\("` 会整颗漏掉它 ⇒ "码集⊆TS 词表"那一格对 TOO_LARGE 恒不提问（R166 复查现读）。
     const rsCodes = [...proto.matchAll(/errf\(\s*"([A-Z_]+)"/g)].map((m) => m[1]);

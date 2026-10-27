@@ -57,11 +57,13 @@ const PREDATES: Array<{ name: string; re: RegExp; oldShape: string }> = [
   { name: 'MAX_LINE 配 .length（两壳同判那句谎）', re: /\.length\s*[<>]=?\s*MAX_LINE\b/, oldShape: 'if (line.length > MAX_LINE) { sock.write(...); }' },
   { name: 'Rust 每读一块就 lossy 解码', re: /String::from_utf8_lossy\(&buf/, oldShape: 'pending.push_str(&String::from_utf8_lossy(&buf[..n]));' },
   { name: '每来一块就拼进字符串缓冲', re: /\+=\s*[A-Za-z_$][\w$.]*\.toString\('utf8'\)/, oldShape: "buf += d.toString('utf8');" },
+  { name: '入站整条流设成 utf8（每块各解一次的另一种脸）', re: /\bprocess\.stdin\.setEncoding\(/, oldShape: "process.stdin.setEncoding('utf8');" },
+  { name: '在 data 回调里就地解码整块（#186 那一形）', re: /\.on\('data'.*\.toString\(\)/, oldShape: "child.stdout?.on('data', (d) => flush(d.toString()));" },
   { name: '第二份量长抄本（主人只许一颗）', re: /Buffer\.byteLength\(/, oldShape: "return `string(${Buffer.byteLength(v, 'utf8')}B)`;" },
 ];
 
 describe('「标 B 却数 UTF-16」那一族（#170・单位只许一颗主人）', () => {
-  it('① 射程在场：语料非空・七把谓词各咬得住一颗旧形状（⛔ 拿"命中 0"当绿）', () => {
+  it('① 射程在场：语料非空・每把谓词各咬得住一颗旧形状（⛔ 拿"命中 0"当绿）', () => {
     expect(CORPUS.length, '生产域读空＝下面每颗普查恒真').toBeGreaterThan(40);
     for (const p of PREDATES) {
       expect(p.re.test(p.oldShape), `谓词「${p.name}」连旧形状都咬不到＝这把尺聋了`).toBe(true);
@@ -92,25 +94,42 @@ describe('「标 B 却数 UTF-16」那一族（#170・单位只许一颗主人�
     expect((domain.match(/bytes: raw\.byteLength/g) ?? []).length, 'res.parseFile 的 bytes 又不报盘上那颗数').toBe(2);
     const rust = stripComments(read('src-tauri/src/mcpserver.rs').split('\n#[cfg(test)]')[0]);
     expect(rust, '桌面分帧又回到按块解码').toContain('take_lines(&mut pending, &buf[..n])');
+    // R269／#185：那颗发进包里的桥，**入站**这一头也得攒字节（旧形＝`setEncoding('utf8')` 每块各解一次・且⛔ 帽）。
+    // ② 那把普查尺只挡得住"写法复发"；这一格挡的是"整条攒字节的进路被搬走"＝② 变聋那一维（同 R238 的正件形状）。
+    const shim = stripComments(read('mcp/mcp-server.cjs'));
+    expect(shim, '桥的入站分帧又回到按块解码＝中文正文又被两块写切开').toContain('takeInbound(inbound, chunk)');
+    expect((shim.match(/\.byteLength\s*>\s*MAX_LINE/g) ?? []).length, '桥那侧的帽又改数单位（`.length` 配 MAX_LINE＝② 那把普查尺钉的谎）').toBeGreaterThanOrEqual(2);
+    expect(shim, '桥入站越帽⛔ 再回话＝静默丢行复发').toContain('-32600');
     // 那颗 `argsDigest` 的 `B`（R221／#131 修的第一处）本批也并回同一颗主人＝全仓⛔ 第二份量长抄本
     const audit = stripComments(read('extension/src/apiAudit.ts'));
     expect((audit.match(/utf8Bytes\(/g) ?? []).length, '账上那三颗 `B` 又各数各的').toBeGreaterThanOrEqual(3);
   });
 
-  it('④ 两壳那颗 MAX_LINE 同值（同一句话必须同判法）', () => {
+  it('④ 那颗 MAX_LINE 三处同值（分帧主人＋发进包里的桥・同一句话必须同判法）', () => {
     const mul = (re: RegExp, file: string): number => {
       const m = re.exec(read(file));
       return m ? Number(m[1]) * Number(m[2]) : -1;
     };
-    const ts = mul(/const MAX_LINE = (\d+) \* (\d+);/, 'extension/src/mcpBridge.ts');
+    // R270／#186：TS 侧那颗帽搬进 `shared/lineFraming.ts`（主人搬家＝针跟着搬，名册 735）；
+    // 桌面 Rust 仍数 `String::len()`（字节）⇒ 三副实现（shared 主人／Rust／桥）交回同一个数。
+    const ts = mul(/export const MAX_LINE = (\d+) \* (\d+);/, 'shared/lineFraming.ts');
     const rs = mul(/const MAX_LINE: usize = (\d+) \* (\d+);/, 'src-tauri/src/mcpserver.rs');
-    expect(ts, '扩展壳那颗帽抽不到＝尺瞎').toBeGreaterThan(0);
+    const cj = mul(/const MAX_LINE = (\d+) \* (\d+);/, 'mcp/mcp-server.cjs');
+    expect(ts, '分帧主人那颗帽抽不到＝尺瞎（或主人被搬走・改名而这座闸没跟着搬）').toBeGreaterThan(0);
     expect(rs, '桌面那颗帽抽不到＝同上').toBeGreaterThan(0);
-    expect(rs, `单行硬帽两壳分家：Rust=${rs} TS=${ts}`).toBe(ts);
-    // 那句拒单文案逐字同文（⛔ 两壳各写一遍措辞，#135 那一族）
+    expect(cj, '桥那颗帽抽不到＝它又被人摘了（#185 的坏本体＝入站一行⛔ 帽）').toBeGreaterThan(0);
+    expect([rs, cj], `单行硬帽三处分家：主人=${ts} Rust=${rs} 桥=${cj}`).toEqual([ts, ts]);
+    // 两处扩展壳消费者都必须吃那颗主人（⛔ 各自再实现一遍＝#186 那一族的病根）
+    const bridge = stripComments(read('extension/src/mcpBridge.ts'));
+    const runtime = stripComments(read('extension/src/agentRuntime.ts'));
+    expect(bridge, '命名管道那条不吃主人了＝第二份分帧又长出来').toContain("from '../../shared/lineFraming'");
+    expect(runtime, '跑 agent 那条不吃主人了＝中文正文又被两块写切开（#186 的坏本体）').toContain("from '../../shared/lineFraming'");
+    expect(runtime, '那条又回到自己攒字符串缓冲').toContain('frameLines(outState, d)');
+    // 那句拒单文案逐字同文（⛔ 两处各写一遍措辞，#135 那一族）
     const tsMsg = /`单行超 \$\{MAX_LINE\}B 帽`/.test(read('extension/src/mcpBridge.ts'));
     const rsMsg = /"单行超 \{MAX_LINE\}B 帽"/.test(read('src-tauri/src/mcpserver.rs'));
-    expect([tsMsg, rsMsg], '那句帽话漂了一壳').toEqual([true, true]);
+    const cjMsg = /`单行超 \$\{MAX_LINE\}B 帽/.test(read('mcp/mcp-server.cjs'));
+    expect([tsMsg, rsMsg, cjMsg], '那句帽话漂了一处').toEqual([true, true, true]);
   });
 
   it('⑤ 主人自己按标签的单位数（中文 3 倍・emoji 2 单位对 4 字节）', () => {

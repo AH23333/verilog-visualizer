@@ -12,7 +12,7 @@ import { t } from '../i18n';   // S2-7：载入态文案上屏
 import SandboxCanvas from '../components/SandboxCanvas';
 import { useVscodeTheme } from '../hooks/useVscodeTheme';
 import { setPartFileSource, clearAutoHits, setBindingPolicy } from '../lib/gateSystem';
-import { getHost, hostFire } from '../lib/host/host';
+import { getHost } from '../lib/host/host';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import { bridgeOpenDoc, openParam } from '../lib/host/desktop';
 import HomeLink from '../components/HomeLink';
@@ -64,6 +64,9 @@ export default function DocApp() {
   // R200／#140：**策略拒**与**写失败**⛔ 共用一张脸——那一支会盖回磁盘真值（"你改的没保住"），
   // 这一支根本没动盘（画布上还是用户画的那版）。混着说＝把"这条线关着"播报成"程序弄丢了你的工作"。
   const [saveRefused, setSaveRefused] = useState<string | null>(null);
+  // R273／#188：「写全配置」**落盘失败**第三张脸——⛔ 是 `saveErr`（那张说"画布已回到磁盘那一版、你改的没保住"，
+  // 而这里盘⛔ 动过、画布上那份还在），也⛔ 是 `saveRefused`（那张说"这条线被工程关了"）。三张脸各说各的事。
+  const [bindFail, setBindFail] = useState<string | null>(null);
   useEffect(() => {
     const p = openParam();
     if (!p || getVsCodeApiOrNull() == null) return;
@@ -88,7 +91,16 @@ export default function DocApp() {
     // R158（协议 §5 v0.4）：只交**这一条**改动（⛔ 整张折叠 map——那会把祖先表的全局裸键
     //   原样拍进本档目录层，v0.4 的 setDocBindings 虽会折成本档前缀键，但一次放置抄全表＝噪音）。
     const name = docNameRef.current;
-    if (name) hostFire('Failed to save doc bindings', (h) => h.setDocBindings(name, { [celltype]: partName }));
+    if (!name) return;
+    // R274／#189：这颗落盘的失败此前只活在 `console.warn` 里——`hostFire` 是"尽力而为"的形状（回包没人接），
+    // 而 R272 已让宿主把"绑定表写不下去"交进带码信封＝话说得出口，画布却⛔ 听。改吃同一张红条（同一种下落：
+    // "这条绑定没写成"），warn 前缀原样留着（`host.ts` 文件头写明那些 'Failed to …' 句子是有人在读的）。
+    void getHost()
+      .then((h) => h.setDocBindings(name, { [celltype]: partName }))
+      .catch((err) => {
+        console.warn('Failed to save doc bindings', err);
+        setBindFail(t('这条绑定没写成：画布现在还在用它，但盘上没落——重新打开这份文档就会丢。') + ` ${String((err as { message?: string } | undefined)?.message ?? err)}`);
+      });
   }, []);
   // doc 名字的镜像（handleBind 落盘要用；⛔ 进 useCallback 依赖）
   const docNameRef = useRef<string>('');
@@ -147,6 +159,11 @@ export default function DocApp() {
           setSaveRefused(d.reason === 'surfaceDenied'
             ? t('这份工程关掉了文档通道（`.vv/api.json` 里的 `surfacesGlobal.doc`）——这一版没能写进文件，你画的还在画布上。')
             : t('这次保存被宿主拒了：') + String(d.why || d.reason || ''));
+          return;
+        }
+        if (d.op === 'bindingsWriteFailed') {
+          // 话由前端说（#143 那条口径）：宿主只交 `reason`＋那句机器话，整句中文在这儿拼、切语言也翻译。
+          setBindFail(t('绑定表没写成：这一版绑定记录没能落盘——你画的还在画布上，那条提示条也不会自己消失。') + ` ${String(d.why || d.reason || '')}`);
           return;
         }
         if (d.op === 'init' || d.op === 'revert') {
@@ -257,6 +274,19 @@ export default function DocApp() {
         }}>
           <span>{saveRefused}</span>
           <button className="plain" onClick={() => setSaveRefused(null)}>{t('知道了')}</button>
+        </div>
+      )}
+      {/* R273／#188：绑定表落盘失败那张脸（红＝有东西没写成，但画布⛔ 动、用户改的还在）。
+          ⛔ 自动消失，给一颗就地确认——与那颗"盘盖回"的红条分开：那句会谎称"你刚才改的没保住"。 */}
+      {bindFail && (
+        <div data-doc-bindfail style={{
+          position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 92,
+          display: 'flex', alignItems: 'center', gap: 10, maxWidth: '86%', padding: '6px 12px',
+          background: 'var(--danger-muted)', border: '1px solid var(--danger)', borderRadius: 6,
+          color: 'var(--danger)', fontSize: 'var(--fs-sm)', lineHeight: 1.5,
+        }}>
+          <span>{bindFail}</span>
+          <button className="plain" data-doc-bindfail-dismiss onClick={() => setBindFail(null)}>{t('知道了')}</button>
         </div>
       )}
       <SandboxCanvas

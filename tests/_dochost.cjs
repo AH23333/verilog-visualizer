@@ -114,6 +114,9 @@ async function installFakeHost(page, seed) {
             const cut = rel.lastIndexOf('/');
             const dir = cut > 0 ? rel.slice(0, cut) : '';
             const table = rel ? `${dir ? dir + '/' : ''}.verilogviz.json` : '';
+            // R274／#189：真宿主在"那张表落不下去"时回的是带码错误（R272 桌面・扩展壳本来就抛），
+            // 画布自本批起把它接上屏。假宿主⛔ 备这一形＝那张红条⛔ 有活验档量得到（R167e 那一族）。
+            if (s.failBindTable) return reply(m.id, null, '[API_HANDLER_ERROR] 绑定表落盘失败：' + String(s.failBindTable));
             hist.tables.push(table);
             pushBindingsChanged();          // 两壳真宿主写完都广播（§4#20）；假宿主此前⛔ 发＝画布那条重挂从来没被演过
             return reply(m.id, table);
@@ -273,6 +276,13 @@ async function installFakeHost(page, seed) {
             // 落表判据归 `shared/bindingsLayer.completePlan`（vitest＋cargo 各吃一份夹具＝成对判）。
             // 假宿主⛔ 再抄一遍那颗判据（抄＝第三真源），只记账＋照真宿主回两句：写全配置成功。
             hist.completes.push(Array.isArray(m.hits) ? m.hits.length : 0);
+            // R273／#188：落盘失败那一形（真宿主＝`fs::write`／`workspace.fs.writeFile` 报错）。
+            // ⛔ 发 `bindingsWritten`（一句成功回执＝提示条自灭）、⛔ 发 `revert`（那是"盖回磁盘真值"那张脸）。
+            if (s.failBind) {
+              emit({ vvh: 'doc', op: 'bindingsWriteFailed', docName: s.docName, reason: 'writeFailed', why: String(s.failBind) });
+              hist.edits.push('REFUSED:bindingsWriteFailed');
+              return;
+            }
             pushBindingsChanged();
             emit({ vvh: 'doc', op: 'bindingsWritten', docName: s.docName });   // ⛔ 带 written 颗数：假宿主算不出真宿主会落几条，报一颗编的数＝骗闸门
           }
@@ -325,6 +335,8 @@ async function fakeHostReadout(page) {
       reqs: h.hist.reqs.slice(),
       unknown: h.hist.unknown.slice(),
       reads: h.hist.reads.slice(),
+      // R275／#190：那颗表**落没落**要读得到（`setDocBindings` 只记账、⛔ 真写字节，判据吃这份流水）
+      tables: (h.hist.tables || []).slice(),
       edits: h.hist.edits.length,
       completes: h.hist.completes.slice(),
       problems: h.hist.problems.length,

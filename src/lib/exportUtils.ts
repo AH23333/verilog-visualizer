@@ -74,7 +74,8 @@ function exportBackground(svgEl: Element): string {
 /**
  * 找容器里「电路图那棵 svg」。
  * ⚠ ⛔ `querySelector('svg')`：编译模式的容器在 <Canvas> **之前**还挂着输入面板浮层与
- *   面包屑（App.tsx:1422/1438 的 `<ArrowLeft size={14}/>` 等 lucide 图标）——第一颗 svg 是
+ *   面包屑（旧单页那版 App.tsx 里的 `<ArrowLeft size={14}/>` 等 lucide 图标——那颗档早已随单页退役，
+ *   这里⛔ 再报行号＝向读者承诺一件不存在的事＝R277／#183 量到的那一颗）——第一颗 svg 是
  *   一枚 24×19 的图标，导出的"电路图"就是它（用户报的"部件全为纯黑色矩形"其中一种下落）。
  */
 export function pickPaperSvg(root: Element | null): SVGSVGElement | null {

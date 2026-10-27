@@ -59,7 +59,17 @@ initialize → tools/list（名册在场校验）→ 四枪只读真调用（`sy
   需重启窗口才补上——在册语义）。
 - 被拒排查顺序：`sys.ping`（活没活）→ `sys.selfCheck`（哪道闸在拦、拦了去哪改）→ 回包 `hint`。
 - 协议底层（调试用）：客户端↔桥＝stdio JSON-RPC 2.0；桥↔扩展＝命名管道 NDJSON
-  `{id,tool,args}` → `{id,ok,result|code,message,traceId}`；单行帽 1MB，逐枪串行回包。
+  `{id,tool,args}` → `{id,ok,result|code,message,traceId}`；**两跳各有一顶同值的单行帽 1MB**（R269 起桥那侧
+  入站也有帽：越帽那一行照回 `-32600「单行超 …B 帽」`，⛔ 无上限攒进内存），逐枪串行回包。
+  两跳的分帧同一条规矩：**攒字节到换行才解码**——一颗中文被两块写切开时，按块解码会成两个 U+FFFD（正文静默改坏）。
+- **读不懂的那一行也一定有回包**（R267 起；旧形＝坏 JSON 被静默丢，客户端干等到自己的超时而屏幕上零线索）：
+  客户端↔桥这一层按 JSON-RPC §5 说话——解析⛔ 出来＝`-32700`（那颗 `id` 认不出来，交回 `null`）；
+  读得懂但⛔ 是颗 Request（缺 `method` 那颗字符串）＝`-32600`（旧形在这里回的是误导性的 `-32601「方法不支持：undefined」`，
+  agent 会去改方法名而该改的是信封）；方法名⛔ 认识＝`-32601`；一颗通知（无 `id`）照旧静默。
+  桥↔壳那一层的同一件事用的是字符串码 `BAD_REQUEST`＋`hint`（两颗信封两种词表＝分层⛔ 混）。同一类非法输入在三颗 agent 入口
+  各交回什么，正本＝`shared/agentEntryFailures.json`（R268 起・⛔ 再靠三处散着的格维持；消费者＝`tests/unit/mcpBridge.test.ts`
+  的 R268 三格＋cargo `agent_entry_failures_match_the_roster`）。日志（stderr）只说「丢弃了一行⛔ 可解析的 JSON」，⛔ 回显原文，
+  也⛔ 报那一行的字节数——量长主人 `shared/utf8Len.ts` 是 TS，这颗直跑的 `.cjs` 吃⛔ 到；那颗数欠的口径记在 #185。
 
 ## 六、边界（接入方须知）
 

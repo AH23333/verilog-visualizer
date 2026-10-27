@@ -14,7 +14,9 @@
 //  [4] 同 seedId 刷新（＝磁盘⛔ 重铺）⇒ 那颗还长回画布上：持久化闭环
 //  [5] 反向臂：换 seedId 重铺磁盘 ⇒ 那颗**必须消失**——没有这一格，[4] 可能只是同页内存没清干净
 //  [6] 宿主写盘失败那一形（R169）：那句「没能写进文件」必须上屏（带宿主交回的原因），盘上字节不动，画布折回磁盘真值
-//  [7] 全程无 pageerror（两颗页都算）
+//  [7] 全程无 pageerror（每颗页都算）
+//  [8]～[13] R275／#190：绑定表**落不下去**那两张脸的浏览器腿——RPC 面（放一颗部件⇒那张表写不成）
+//        与通道面（点「写全配置」⇒宿主回 `bindingsWriteFailed`）各自上屏＋收条＋正件（两形都关掉时表真落）
 const { spawn } = require('child_process');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
@@ -159,8 +161,107 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
     await page2.click('[data-doc-save-error] button');
     await sleep(300);
 
+    // ── [8]～[12] R275／#190：绑定表落盘失败那两张脸的**浏览器腿** ──────────────────
+    // R273（通道面 `{vvh:'doc'}`）与 R274（RPC 面 `setDocBindings`）各自落了静态针＋宿主级行为格，
+    // 但⛔ 一颗活验档真去按过那颗按钮＝"屏幕上看得见"那一维至今只有我说看得见。本批补的是那一维：
+    // 真点部件库那颗部件 → 画布自己发那颗写 → 红条必须上屏。
+    // ⛔ 拿上屏文案当选择器（#153 那条纪律的正本）：红条 `[data-doc-bindfail]`・那条按钮 `[data-doc-fix-all]`・
+    //   收条 `[data-doc-bindfail-dismiss]`・未录提示条 `[data-sb-bind-audit]`；文案只用作**内容**断言。
+    const PART = 'parts/helper.djs';
+    const PART_JSON = JSON.stringify({
+      cells: [
+        { type: 'In', position: { x: 0, y: 0 }, attrs: { label: { text: 'a' } } },
+        { type: 'Out', position: { x: 120, y: 0 }, attrs: { label: { text: 'y' } } },
+      ],
+    });
+    const TABLE = 'parts/.verilogviz.json';        // 那颗表的落点＝文档所在目录层（与两壳同一算法）
+    const WHYT = '那张表被别的程序占着（EBUSY）';   // RPC 面（对话框那颗）交回的原因
+    const WHYC = '这一版绑定记录盘上写不进去（EROFS）';   // 通道面（写全配置）交回的原因
+    const page3 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page3.on('pageerror', (e) => perr.push('[p3] ' + String(e).slice(0, 180)));
+    page3.on('console', (m) => { if (m.type() === 'error') perr.push('[p3 console] ' + (m.text() || '').slice(0, 140)); });
+    await DH.installFakeHost(page3, { seedId: 'r154bf' + Date.now(), docName: DOC, files: { [DOC]: EMPTY, [PART]: PART_JSON }, failBindTable: WHYT, failBind: WHYC });
+    await DH.bootDoc(page3, PORT);
+    // 前提那颗部件真进了库（宿主推的 siblings ⇒ 画布那份 partsSource）；找不到就把库清单交出来，⛔ 让后面几格静默空转
+    // ⚠ 部件与内置器件挂在**两颗不同锚**上：内置＝`button[data-gate]`・部件＝`button[data-part-name]`
+    //   （`SandboxSidebar` 那两颗分支；本跑第一枪按 data-gate 找部件，量到的是 8 颗内置器件＝一颗假红，现读改回）
+    const lib = await page3.evaluate(() => [...document.querySelectorAll('button[data-part-name]')].map((b) => b.getAttribute('data-part-name')));
+    const partKey = String((lib.find((t) => t && String(t).toLowerCase().includes('helper')) || ''));
+    partKey ? ok('[8] 库里有那颗部件（siblings 真进了部件库＝后面几格按得到）', `data-part-name="${partKey}"`)
+      : bad('[8] 部件库里找不到那颗部件＝[9]～[13] 量不到', JSON.stringify({ lib }));
+
+    if (partKey) {
+      await UI.ensurePalette(page3);
+      await page3.click(`button[data-part-name="${partKey}"]`);
+      await sleep(1000);                       // 放置 → recordPartBinding → doc.onBind → setDocBindings 回包 → 红条
+      const rpc = await page3.evaluate(() => ({
+        bind: (document.querySelector('[data-doc-bindfail]') || {}).textContent || '',
+        saveErr: !!document.querySelector('[data-doc-save-error]'),
+        refused: !!document.querySelector('[data-doc-refused]'),
+        audit: !!document.querySelector('[data-sb-bind-audit]'),
+      }));
+      const ro4 = await DH.fakeHostReadout(page3);
+      const asked = (ro4.reqs || []).includes('setDocBindings');
+      const wrote = (ro4.tables || []).includes(TABLE);
+      (rpc.bind.includes('这条绑定没写成') && rpc.bind.includes(WHYT) && asked && !wrote && !rpc.saveErr && !rpc.refused)
+        ? ok('[9] RPC 面那颗失败上了屏（对话框那一版句子＋宿主交回的原因・那张表没落・⛔ 混用另两张脸）', `屏上：${rpc.bind.slice(0, 62)}`)
+        : bad('[9] RPC 面失败没上屏／被写成别的脸／那张表照样算成功', JSON.stringify({ rpc, asked, wrote }));
+
+      // 通道面：那颗提示条还在（盘上没落＝未录入那颗照旧算命中）→ 点「写全配置」→ 交真相给宿主 → 宿主写不下去
+      const bar = await page3.evaluate(() => !!document.querySelector('[data-sb-bind-audit] button'));
+      bar ? ok('[10] 「写全配置」那颗按钮在屏上（`[data-doc-fix-all]` 锚找得到＝这一格按得到）')
+        : bad('[10] 提示条或那颗按钮没在场＝通道面那一格从来没被执行', '⛔ 静默跳过');
+      await page3.click('[data-doc-fix-all]');
+      await sleep(1000);                       // completeBindings → 假宿主回 bindingsWriteFailed
+      const ch = await page3.evaluate(() => ({
+        bind: (document.querySelector('[data-doc-bindfail]') || {}).textContent || '',
+        saveErr: !!document.querySelector('[data-doc-save-error]'),
+        audit: !!document.querySelector('[data-sb-bind-audit]'),
+      }));
+      const ro5 = await DH.fakeHostReadout(page3);
+      // 三张脸各说各的事：这一支⛔ 把条子当成功清掉（`bindingsWritten` 才是清账的那颗）・⛔ 谎称"盖回磁盘真值"
+      (ch.bind.includes('绑定表没写成') && ch.bind.includes(WHYC) && ch.audit
+        && !ch.saveErr && String(ro5.lastEdit) === 'REFUSED:bindingsWriteFailed')
+        ? ok('[11] 通道面那颗失败上了屏（另一版句子＋原因・提示条⛔ 被当成成功清掉・⛔ 走"盖回来"那张脸）', `屏上：${ch.bind.slice(0, 62)}`)
+        : bad('[11] 通道面失败没上屏，或失败那一支把提示条清了', JSON.stringify({ ch, lastEdit: String(ro5.lastEdit).slice(0, 40) }));
+
+      await page3.click('[data-doc-bindfail-dismiss]');
+      await sleep(300);
+      const off = await page3.evaluate(() => ({
+        bind: !!document.querySelector('[data-doc-bindfail]'),
+        audit: !!document.querySelector('[data-sb-bind-audit]'),
+      }));
+      (!off.bind && off.audit)
+        ? ok('[12] 「知道了」收掉那张红条，而提示条照旧在＝一颗确认⛔ 顺手把另一件事说成好了')
+        : bad('[12] 收条那一拍下落不对', JSON.stringify(off));
+    }
+
+    // 正件（⛔ 只演坏消息＝"永远报坏"也全绿）：两形都关掉 ⇒ 那颗表真落・红条⛔ 出现
+    const page4 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page4.on('pageerror', (e) => perr.push('[p4] ' + String(e).slice(0, 180)));
+    page4.on('console', (m) => { if (m.type() === 'error') perr.push('[p4 console] ' + (m.text() || '').slice(0, 140)); });
+    await DH.installFakeHost(page4, { seedId: 'r154bok' + Date.now(), docName: DOC, files: { [DOC]: EMPTY, [PART]: PART_JSON } });
+    await DH.bootDoc(page4, PORT);
+    const lib4 = await page4.evaluate(() => [...document.querySelectorAll('button[data-part-name]')].map((b) => b.getAttribute('data-part-name')));
+    const partKey4 = String((lib4.find((t) => t && String(t).toLowerCase().includes('helper')) || ''));
+    if (partKey4) {
+      await UI.ensurePalette(page4);
+      await page4.click(`button[data-part-name="${partKey4}"]`);
+      await sleep(1000);
+      const good = await page4.evaluate(() => ({
+        bind: !!document.querySelector('[data-doc-bindfail]'),
+        saveErr: !!document.querySelector('[data-doc-save-error]'),
+      }));
+      const ro6 = await DH.fakeHostReadout(page4);
+      (!good.bind && !good.saveErr && (ro6.tables || []).includes(TABLE))
+        ? ok('[13] 正件：两形都关掉时那颗表真落而屏幕上⛔ 出现任何失败脸')
+        : bad('[13] 成功那一形也被报成失败，或那颗表压根没落', JSON.stringify({ good, tables: ro6.tables }));
+    } else {
+      bad('[13] 正件跑不起来：库里⛔ 那颗部件', JSON.stringify({ lib4 }));
+    }
+
     perr.length === 0
-      ? ok('[7] 全程无页面异常（两颗页都算）')
+      ? ok('[7] 全程无页面异常（每颗页都算）')
       : bad('[7] 存在页面异常', JSON.stringify(perr.slice(0, 4)));
   } catch (e) { console.log('FATAL', e); fatal = true; } finally {
     try { browser && await browser.close(); } catch { }

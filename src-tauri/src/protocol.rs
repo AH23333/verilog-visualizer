@@ -235,7 +235,7 @@ fn doc_channel(app: &AppHandle, state: &State<AppState>, msg: &Value) {
             if let Some(parent) = path.parent() {
                 let _ = fs::create_dir_all(parent);
             }
-            let w = fs::write(&path, content);
+            let w = crate::snapshots::write_with_snapshot(&project_root(state), &path, content.as_bytes());
             // ⚠ 这四行账的 `channel` 一律记 `doc`（#140）：旧版记 `ui`＝"这条线是哪条"在账上答不出，
             // 而 `sys.selfCheck` 的 denials 正拿那颗字段说事。verdict 也不再写死 `auto`——
             // 能走到这里＝闸②前半刚放行过（`doc_line_closed` 交回 false），`auto` 此刻才是**derive 出来的**。
@@ -257,8 +257,14 @@ fn doc_channel(app: &AppHandle, state: &State<AppState>, msg: &Value) {
             if doc_line_closed(app, state, &trace, "completeBindings", t0.elapsed().as_micros(), &json!({ "reason": "surfaceDenied", "op": "completeBindings" })) {
                 return;
             }
-            complete_bindings(app, state, msg);
-            log(&project_root(state), "doc:completeBindings", "auto", t0.elapsed().as_micros(), &trace, &json!({ "op": "completeBindings" }), None, "desktop", "doc");
+            match complete_bindings(app, state, msg) {
+                // 账上那颗 verdict 由**这一跑的下落**算（#145／#134 那一族落到通道面）：旧形无论写成什么样都记 `auto`。
+                Ok(_) => log(&project_root(state), "doc:completeBindings", "auto", t0.elapsed().as_micros(), &trace, &json!({ "op": "completeBindings" }), None, "desktop", "doc"),
+                Err(e) => {
+                    eprintln!("[vv-host] 绑定表落盘失败（completeBindings）：{e}");
+                    log(&project_root(state), "doc:completeBindings", "error", t0.elapsed().as_micros(), &trace, &json!({ "reason": "writeFailed", "op": "completeBindings" }), Some(e.as_str()), "desktop", "doc");
+                }
+            }
         }
         DocAct::Other(op) => eprintln!("[vv-host] doc 通道收到⛔ 认识的 op: {op}"),
     }
@@ -442,7 +448,7 @@ fn new_doc(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Valu
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
-    fs::write(&path, r#"{"cells":[]}"#).map_err(|e| errf("HANDLER_ERROR", format!("建文档失败 {final_name}: {e}")))?;
+    crate::snapshots::write_with_snapshot(&root, &path, r#"{"cells":[]}"#.as_bytes()).map_err(|e| errf("HANDLER_ERROR", format!("建文档失败 {final_name}: {e}")))?;
     set_current_doc(state, &final_name);
     send_init(app, state, &final_name);
     Ok(json!({ "opened": final_name }))
@@ -691,11 +697,16 @@ fn read_json(path: &Path) -> Option<Value> {
     serde_json::from_str::<Value>(&s).ok()
 }
 
-fn write_json(path: &Path, value: &Value) {
+/// 把一张 JSON 表落盘（绑定表总管）。⚠ R272：旧形是 `let _ = fs::write(...)`＝**盘上写不成这件事从来没到调用方手上**
+/// （`setDocBindings` 照收 `Ok(表名)`、`completeBindings` 照发 `bindingsWritten`、账照记 `auto`——三张脸同时说谎，
+/// 而那颗 Err 是**打得得到的**：同档 `binding_table_slot_occupied_by_a_directory_really_fails_to_write` 量的就是这一支）。
+/// 交回 `Result`＝让每一颗调用方自己决定怎么把这句坏说出去（RPC 面进信封、通道面进账）。
+fn write_json(root: &Path, path: &Path, value: &Value) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
-    let _ = fs::write(path, serde_json::to_string_pretty(value).unwrap_or_default());
+    crate::snapshots::write_with_snapshot(root, path, serde_json::to_string_pretty(value).unwrap_or_default().as_bytes())
+        .map_err(|e| errf("HANDLER_ERROR", format!("绑定表落盘失败：{e}")))
 }
 
 /// 重名自动 `(n)` 递增（与扩展壳 `getUniqueName` 同语义）。
@@ -866,20 +877,39 @@ pub(crate) fn fold_vv_settings(raw: &Value) -> (Value, Vec<Value>) {
         let obj = sect.as_object_mut().unwrap();
         if val.is_null() { obj.remove(s.field); } else { obj.insert(s.field.to_string(), val); }
     }
-    // 拼错的键要点名（用户以为改了，其实那颗从来没被读过）；⛔ 属于这四域的键⛔ 归这张表管。
+    // 拼错的键要点名（用户以为改了，其实那颗从来没被读过）；规则与 `shared/hostConfig.ts` 逐条同形。
     // ⚠ 两层都得扫（R200／#154）：交整份时打字错误住在 `verilogViz` 子对象里，只扫顶层＝那颗没认的键没人念。
-    //   域名那颗**容器**（光秃秃一颗 `sandbox`）⛔ 算"没认的键"——它是真嵌套那一种写法的壳；
-    //   declared 的窄：容器再往里那一层（`{"verilogViz":{"sandbox":{"gridSise":2}}}`）两壳都⛔ 点名（只认「域名.键名」这一层深度）。
+    // 归这张表管的那一**族**由前缀定而⛔ 由"首段是不是域名"定（R262／#158 收紧，与 TS 同形）：
+    //   `verilogViz.gridSise`（人手漏掉域名那一层）从前在两壳都静默。顶层裸点分相对名（形状①）仍按域名认——
+    //   `editor.fontSize` 那颗住的是别人的 namespace，⛔ 归这张表管。
+    //   域名容器**再往里**那一层也扫（R263／#158 余下半＝下面 `sub` 那颗循环里那一钻），报出来的相对名带域名而⛔ 带前缀。
     let mut rels: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-    for k in table.keys().chain(sub.keys()) {
-        if ["compile", "sandbox", "bindings", "agent"].contains(&k.as_str()) { continue }
-        rels.insert(k.strip_prefix("verilogViz.").unwrap_or(k.as_str()).to_string());
+    for k in table.keys() {
+        if k == "verilogViz" || ["compile", "sandbox", "bindings", "agent"].contains(&k.as_str()) { continue; }
+        let prefixed = k.starts_with("verilogViz.");
+        let head = k.split('.').next().unwrap_or("");
+        if !prefixed && !["compile", "sandbox", "bindings", "agent"].contains(&head) { continue; }
+        rels.insert(k.strip_prefix("verilogViz.").unwrap_or(k).to_string());
     }
-    rels.remove("verilogViz");                                        // 那颗就是这张表的容器
+    for k in sub.keys() {
+        if ["compile", "sandbox", "bindings", "agent"].contains(&k.as_str()) {
+            // 域名容器**再往里**那一层也点名（R263／#158 余下半，与 TS 那颗同形）：报出来的相对名＝`域名.字段名`。
+            // 只钻这一层；钻进已声明那颗叶子的值里＝`type` 那一档的活，⛔ 是 unknown。
+            if let Some(inner) = sub.get(k).and_then(|v| v.as_object()) {
+                for f in inner.keys() {
+                    if VV_SPECS.iter().any(|s| s.sect == k.as_str() && s.field == f.as_str()) { continue; }
+                    rels.insert(format!("{}.{}", k, f));
+                }
+            }
+            continue;
+        }
+        rels.insert(k.strip_prefix("verilogViz.").unwrap_or(k).to_string());
+    }
+    rels.remove("verilogViz");                                        // 兜住 `{"verilogViz":{"verilogViz":…}}` 那种套娃
     for rel in rels {
-        if VV_SPECS.iter().any(|s| s.key == rel) { continue }
-        let head = rel.split('.').next().unwrap_or("");
-        if !["compile", "sandbox", "bindings", "agent"].contains(&head) { continue }
+        // 写面名册（`VV_WRITE_ONLY`）也算"认得"：`language` 只写不折而早有真读者，报成没认＝屏幕上一句假话。
+        if VV_SPECS.iter().any(|s| s.key == rel) { continue; }
+        if VV_WRITE_ONLY.iter().any(|(k, _)| *k == rel) { continue; }
         ignored.push(json!({ "key": rel, "why": "unknown" }));
     }
     ignored.sort_by(|a, b| a["key"].as_str().unwrap_or("").cmp(b["key"].as_str().unwrap_or("")));
@@ -925,8 +955,12 @@ fn strip_jsonc(src: &str) -> String {
                 _ => out.push(c),
             },
             '}' | ']' => {
-                let kept = out.trim_end();
-                if kept.ends_with(',') { out.truncate(kept.len() - 1); }
+                // ⚠ 只摘那颗逗号，**它后面的空白留在原处**：旧形状先 `trim_end` 再退一颗，于是
+                //   `{\n "a": 1,\n}` 里那颗换行被一起吃掉——报错行号从此漂一格，正是上面"留换行"要防的事
+                //   （R262／#158 配平 TS 那颗时被成对夹具的换行不变量当场抓出）。
+                let ws = out.len() - out.trim_end().len();
+                let head = out.len() - ws;
+                if head > 0 && out.as_bytes()[head - 1] == b',' { out.remove(head - 1); }
                 out.push(c);
             }
             _ => out.push(c),
@@ -947,12 +981,22 @@ pub(crate) fn get_config(root: &Path) -> Value {
         // R200／#147：这颗档按编辑器的规矩读（注释＋尾逗号＋BOM），⛔ 用严格 JSON 读它——
         // 那样一句注释就让 16 颗设置整份折回默认，而扩展壳照生效＝同一工程两套真值，
         // 屏幕上那句"读不成"也⛔ 能替用户解释为什么他改的东西没动。
-        Ok(text) => match serde_json::from_str::<Value>(&strip_jsonc(text.trim_start_matches('\u{feff}'))) {
-            Err(e) => (json!({}), "unreadable", json!(format!("{}", e))),
-            // R200／#154：交**整份** JSON 给折叠主人（旧版在这里先剥一层 `verilogViz` ⇒ 真 VS Code 写的
-            // 整颗点分平名与人手写的真嵌套在桌面上**整族读不到**，而扩展壳照生效＝同一工程两套真值，#147 那一族）。
-            Ok(v) => (v, "project-file", Value::Null),
-        },
+        Ok(text) => {
+            // R262／#158：**先剥注释再问空不空**。整份是注释／一个字都没写＝用户没写东西，⛔ 是"读不成"——
+            //   旧形状把这两种折成一句，屏幕上那句 `expected value at line 1 column 1` 是替用户编的坏消息
+            //   （TS 那侧同一条规矩＝`shared/jsonc.ts::parseJsonc` 的 `empty` 臂）。
+            let body = strip_jsonc(text.trim_start_matches('\u{feff}'));
+            if body.trim().is_empty() {
+                (json!({}), "project-file", Value::Null)
+            } else {
+                match serde_json::from_str::<Value>(&body) {
+                    Err(e) => (json!({}), "unreadable", json!(format!("{}", e))),
+                    // R200／#154：交**整份** JSON 给折叠主人（旧版在这里先剥一层 `verilogViz` ⇒ 真 VS Code 写的
+                    // 整颗点分平名与人手写的真嵌套在桌面上**整族读不到**，而扩展壳照生效＝同一工程两套真值，#147 那一族）。
+                    Ok(v) => (v, "project-file", Value::Null),
+                }
+            }
+        }
     };
     let (mut cfg, ignored) = fold_vv_settings(&vv);
     let obj = cfg.as_object_mut().unwrap();
@@ -1263,7 +1307,7 @@ pub(crate) fn save_export(app: &AppHandle, state: &State<AppState>, args: Value)
     let safe = sanitize_rel(&default_name, "export.bin");
     let final_name = unique_name(&root, &safe);
     let path = root.join(&final_name);
-    fs::write(&path, bytes).map_err(|e| errf("HANDLER_ERROR", format!("写入失败: {e}")))?;
+    crate::snapshots::write_with_snapshot(&root, &path, bytes.as_slice()).map_err(|e| errf("HANDLER_ERROR", format!("写入失败: {e}")))?;
     if final_name.to_lowercase().ends_with(".djs") {
         push_siblings(app, state);      // 另存成一份部件＝别的画布的部件清单该看见它（R160 那条活路）
     }
@@ -1286,7 +1330,7 @@ pub(crate) fn save_export_ui(app: &AppHandle, state: &State<AppState>, args: Val
     if let Some((label, ext)) = dialog_filter(&safe) { dlg = dlg.add_filter(label, &[ext.as_str()]); }
     let Some(picked) = dlg.blocking_save_file() else { return Ok(json!(false)); };
     let path = picked.into_path().map_err(|e| errf("HANDLER_ERROR", format!("另存路径解不开: {e}")))?;
-    fs::write(&path, bytes).map_err(|e| errf("HANDLER_ERROR", format!("写入失败: {e}")))?;
+    crate::snapshots::write_with_snapshot(&root, &path, bytes.as_slice()).map_err(|e| errf("HANDLER_ERROR", format!("写入失败: {e}")))?;
     // R212·§4#2 收尾（一键开目录）：人面导出落点由本宿主自己记（写盘成功那一刻；只有这张人面写，
     // agent 面 `save_export` ⛔ 写——两壳同尺）。`reveal_last_export` 只认这一颗，桥上⛔ 收路径。
     *state.last_export.lock().unwrap() = Some(path.clone());
@@ -1380,7 +1424,7 @@ pub(crate) fn copy_to_sandbox(app: &AppHandle, state: &State<AppState>, args: Va
         if let Some(parent) = path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        fs::write(&path, content).map_err(|e| errf("HANDLER_ERROR", format!("写入沙盒失败: {e}")))?;
+        crate::snapshots::write_with_snapshot(&root, &path, content.as_bytes()).map_err(|e| errf("HANDLER_ERROR", format!("写入沙盒失败: {e}")))?;
         written.push(final_name.clone());
     }
     push_siblings(app, state);       // 编译产出的新部件落盘 ⇒ 活画布的部件清单当场跟上了
@@ -1400,7 +1444,7 @@ pub(crate) fn import_legacy(app: &AppHandle, state: &State<AppState>, args: Valu
         if let Some(parent) = path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        fs::write(&path, content).map_err(|e| errf("HANDLER_ERROR", format!("导入失败: {e}")))?;
+        crate::snapshots::write_with_snapshot(&root, &path, content.as_bytes()).map_err(|e| errf("HANDLER_ERROR", format!("导入失败: {e}")))?;
         written.push(final_name.clone());
         // 迁移批内的「key → 实际落盘名」字典：旧档的 partBindings 指向的是 key，⛔ 悬空绑定（下面第二趟用）。
         if !legacy_key.is_empty() {
@@ -1416,7 +1460,7 @@ pub(crate) fn import_legacy(app: &AppHandle, state: &State<AppState>, args: Valu
         let dir_rel = dir_rel_of(&mine);
         if it.get("role").and_then(|v| v.as_str()) == Some("part") {
             let bare = mine.rsplit('/').next().unwrap_or(&mine).trim_end_matches(".djs").to_string();
-            set_binding_in_dir(&root, &dir_rel, &bare, &mine);
+            set_binding_in_dir(&root, &dir_rel, &bare, &mine)?;
         }
         if let Some(obj) = it.get("bindings").and_then(|b| b.as_object()) {
             let base = mine.rsplit('/').next().unwrap_or(&mine);
@@ -1428,7 +1472,7 @@ pub(crate) fn import_legacy(app: &AppHandle, state: &State<AppState>, args: Valu
                         continue;                     // ⛔ 落一条永远解不开的悬空绑定
                     }
                 };
-                set_binding_in_dir(&root, &dir_rel, &format!("{base}{KEY_SEP}{celltype}"), &target);
+                set_binding_in_dir(&root, &dir_rel, &format!("{base}{KEY_SEP}{celltype}"), &target)?;
             }
         }
     }
@@ -1467,9 +1511,9 @@ fn layer_value(dir: &str, full_root_rel: &str) -> String {
 /// 表不在场＝建一张（用户裁决「目录里有部件就有表」）；其余条目一颗不碰。
 /// 为什么要有批量这颗：逐条读改写＝N 次落盘＝N 次 watcher 推送，一次「写全配置」能把部件清单刷 N 遍，
 /// 中途崩还留半张表（扩展壳 `putBindingsInDir` 同一颗裁量）。
-fn put_bindings_in_dir(root: &Path, dir_rel: &str, entries: &[(String, String)]) {
+fn put_bindings_in_dir(root: &Path, dir_rel: &str, entries: &[(String, String)]) -> Result<(), String> {
     if entries.is_empty() {
-        return;
+        return Ok(());
     }
     let table = root.join(meta_path(dir_rel));
     let mut obj = read_json(&table).unwrap_or(json!({}));
@@ -1488,13 +1532,13 @@ fn put_bindings_in_dir(root: &Path, dir_rel: &str, entries: &[(String, String)])
             bindings.insert(k.clone(), Value::String(v.clone()));
         }
     }
-    write_json(&table, &obj);
+    write_json(root, &table, &obj)
 }
 
 /// 往某张目录层表**合并一条**绑定：值交**根相对**名，内部按本层相对化（＝扩展壳 `setBindingInDir` 那颗）。
-fn set_binding_in_dir(root: &Path, dir_rel: &str, key: &str, part_root_rel: &str) {
+fn set_binding_in_dir(root: &Path, dir_rel: &str, key: &str, part_root_rel: &str) -> Result<(), String> {
     let value = layer_value(dir_rel, &normalize_part_name(part_root_rel));
-    put_bindings_in_dir(root, dir_rel, &[(key.to_string(), value)]);
+    put_bindings_in_dir(root, dir_rel, &[(key.to_string(), value)])
 }
 
 /// 绑定关系（R137 目录级）：从文档所在目录向上走到工程根，逐层合并 bindings（近层覆盖）。
@@ -1673,7 +1717,7 @@ fn write_doc_table(app: &AppHandle, state: &State<AppState>, doc_name: &str, inc
     }
     let existing = obj.get("bindings").and_then(|b| b.as_object()).cloned().unwrap_or_default();
     obj["bindings"] = Value::Object(doc_layer_write(&existing, &doc_rel, incoming));
-    write_json(&binding_path, &obj);
+    write_json(&project_root(state), &binding_path, &obj)?;
     let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "bindingsChanged" }));
     Ok(table_rel)
 }
@@ -1695,7 +1739,9 @@ pub(crate) fn set_doc_bindings(app: &AppHandle, state: &State<AppState>, args: V
 /// 计划交 `complete_plan`，落表走批量那颗，回执 `bindingsWritten`（DocApp 用它清 autoHits＝提示条自灭），
 /// 并广播 `bindingsChanged`（与 `broadcastBindingsChanged()` 同一颗）。
 /// 一条命中都不剩（全已录入）⇒ ⛔ 建表、⛔ 动盘（扩展壳同样不落 `setBindingInDir`），但两句回执照发＝条自灭。
-fn complete_bindings(app: &AppHandle, state: &State<AppState>, msg: &Value) {
+/// R272：交回 `Result`——落盘失败时那两句回执**一颗都⛔ 发**（旧形照发 `bindingsWritten written:N`＝画布把提示条
+/// 自灭、用户读到"已写入 N 条"而盘上那张表一个字节没变），下落由调用处记进账。
+fn complete_bindings(app: &AppHandle, state: &State<AppState>, msg: &Value) -> Result<usize, String> {
     let raw_doc = msg.get("docName").and_then(|v| v.as_str()).unwrap_or("");
     // R192：坏形状⛔ 再改写成"另一颗看起来像的文档"然后写表——那颗表会落在用户没点过的层里。
     let doc_rel = if raw_doc.trim().is_empty() {
@@ -1703,12 +1749,12 @@ fn complete_bindings(app: &AppHandle, state: &State<AppState>, msg: &Value) {
     } else {
         match api_rel(raw_doc) {
             Ok(rel) => rel,
-            Err(e) => { eprintln!("[vv-host] completeBindings 拒单（⛔ 猜一颗别的文档）：{e}"); return; }
+            Err(e) => { eprintln!("[vv-host] completeBindings 拒单（⛔ 猜一颗别的文档）：{e}"); return Ok(0); }
         }
     };
     if doc_rel.is_empty() {
         eprintln!("[vv-host] doc completeBindings 到来时⛔ 打开的文档（没有画布就没人能交 hits）");
-        return;
+        return Ok(0);
     }
     let hits: Vec<Value> = msg.get("hits").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     // 「已录入」判定按**各宿主文档自身目录链**查表（与编译内核、扩展壳 memoBindings 同一把尺）
@@ -1732,10 +1778,16 @@ fn complete_bindings(app: &AppHandle, state: &State<AppState>, msg: &Value) {
     });
     if !plan.is_empty() {
         // 全已录入时⛔ 建表、⛔ 动盘（扩展壳那条路一颗 `setBindingInDir` 都不调）
-        put_bindings_in_dir(&project_root(state), &dir_rel_of(&doc_rel), &plan);
+        // R273／#188：失败要在**画布上**看得见（旧形＝这一支屏幕上一个字都⛔ 出现，而扩展壳至少还有颗 toast＝
+        // 同一次失败两壳两种下落）。⛔ 复用 `revert`（那是"盖回磁盘真值"那张脸，这里画布⛔ 该动）也⛔ 发
+        // `bindingsWritten`（一句成功回执＝提示条自灭，R272 那颗谎的另一半）。`inspect_err` 而⛔
+        // `return Err(e)`＝那颗串的 `[API_*]` 前缀仍由构造保证（尺⑮钉的就是这一形）。
+        put_bindings_in_dir(&project_root(state), &dir_rel_of(&doc_rel), &plan)
+            .inspect_err(|e| { let _ = app.emit("vvh-message", json!({ "vvh": "doc", "op": "bindingsWriteFailed", "docName": doc_rel, "reason": "writeFailed", "why": e })); })?;
     }
     let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "bindingsChanged" }));
     let _ = app.emit("vvh-message", json!({ "vvh": "doc", "op": "bindingsWritten", "docName": doc_rel, "written": plan.len() }));
+    Ok(plan.len())
 }
 
 // ── R163-A 桌面壳的闸与账 ──────────────────────────────────────────────
@@ -1951,7 +2003,7 @@ pub(crate) fn write_text_at(root: &Path, rel: &str, content: &str, overwrite: bo
             return Err(errf("NOT_FOUND", format!("{label} 没写：父目录不在（{}）", parent.display())));
         }
     }
-    fs::write(&path, content).map_err(|e| errf("HANDLER_ERROR", format!("{label} 写盘失败：{e}"))) ?;
+    crate::snapshots::write_with_snapshot(&root, &path, content.as_bytes()).map_err(|e| errf("HANDLER_ERROR", format!("{label} 写盘失败：{e}"))) ?;
     Ok(json!({ "path": rel, "bytes": bytes.len(), "created": on_disk.is_none(), "replacedBytes": on_disk }))
 }
 
@@ -2385,6 +2437,80 @@ mod envelope_tests {
             "{ \"verilogViz\": { \"compile.topModule\": \"a//b\" } }\n",
         ).unwrap();
         assert_eq!(get_config(&root)["compile"]["topModule"], "a//b", "字符串里的 `//` 是正文而⛔ 注释");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R262／#158・JSONC 折法的成对判据（Rust 半颗）：与 `tests/unit/jsonc.test.ts` 吃**同一张**
+    /// `shared/jsoncFixtures.json`。原件＝桌面按严格 JSON 读那颗编辑器拥有的档（#147）；扩展壳现在也读那份档的
+    /// 原文（`ignored` 里 `why:'unknown'` 那一档要靠它），两边各写一套＝同一份工程两张脸，所以逐案比三颗：
+    /// strip 的整串、折完能不能被自家解析器收下、以及换行颗数（那句 `line N` 的线索）。
+    #[test]
+    fn jsonc_matches_shared_fixtures() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/jsoncFixtures.json");
+        let raw = fs::read_to_string(&path).expect("读不到 shared/jsoncFixtures.json（改路径要同步改这里）");
+        let fx: Value = serde_json::from_str(&raw).expect("jsoncFixtures.json ⛔ 是合法 json");
+        let cases = fx["cases"].as_array().expect("cases 要是数组");
+        assert!(cases.len() >= 15, "夹具档只剩 {} 案＝尺聋", cases.len());
+        let mut unparseable = 0usize;
+        for c in cases {
+            let name = c["name"].as_str().unwrap_or("").to_string();
+            let src = c["src"].as_str().unwrap_or("");
+            let got = strip_jsonc(src);
+            assert_eq!(got, c["strip"].as_str().unwrap_or(""), "{} 的 strip 与夹具不等", name);
+            let ok = serde_json::from_str::<Value>(&got).is_ok();
+            assert_eq!(ok, c["jsonOk"].as_bool().unwrap_or(false), "{} 的解析下落与夹具不等", name);
+            if !ok { unparseable += 1; }
+            assert_eq!(got.matches('\n').count(), src.matches('\n').count(), "{} 动了换行＝报错行号会漂", name);
+        }
+        assert!(unparseable >= 1, "全是收得下的案＝那颗 jsonOk 列⛔ 有对照");
+    }
+
+    /// R262／#158・整份是注释／一个字都没写＝用户**没写东西**，⛔ 是"读不成"：旧形状让 serde 去解一颗空串，
+    /// 屏幕上那句 `expected value at line 1 column 1` 是替用户编的坏消息（TS 那侧同一条规矩＝`parseJsonc` 的 `empty` 臂）。
+    /// ⚠ 这颗夹具⛔ 换成"括号没关"那份——那是真坏档，`get_config_says_where_its_values_came_from` 已经钉过。
+    #[test]
+    fn a_settings_file_of_only_comments_is_not_read_as_broken() {
+        let root = std::env::temp_dir().join(format!("vv-cmt-{}-{}", std::process::id(), trace_id()));
+        fs::create_dir_all(root.join(".vscode")).unwrap();
+        for body in ["// 只有这句说明\n/* 还有这块 */\n", "", "   \n\t\n"] {
+            fs::write(root.join(".vscode").join("settings.json"), body).unwrap();
+            let cfg = get_config(&root);
+            assert_eq!(cfg["sourceKind"], "project-file", "那份档在场而里面没写东西：{:?}", cfg["sourceError"]);
+            assert!(cfg["sourceError"].is_null(), "没写东西⛔ 报「读不成」：{:?}", cfg["sourceError"]);
+            assert_eq!(cfg["sandbox"]["gridSize"], 16, "没写东西＝照默认走");
+            assert_eq!(cfg["ignored"].as_array().map(|a| a.len()), Some(0), "空档里点不出名：{:?}", cfg["ignored"]);
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R262／#158・住在 `verilogViz` 那族里而⛔ 挂域名那一层的颗颗现在也点得出名（从前只认「域名.键名」那一层深度＝
+    /// 人手漏掉域名那一歪在两壳都静默，而那一歪正是"改了没生效"最常见的一颗）。
+    /// 三头各钉一颗：容器里的裸名／顶层带前缀的裸名／`language` 免检（只写不折而真有读者，报它＝屏幕上一句假话）。
+    #[test]
+    fn get_config_names_keys_that_skipped_the_domain_level() {
+        let root = std::env::temp_dir().join(format!("vv-ns-{}-{}", std::process::id(), trace_id()));
+        fs::create_dir_all(root.join(".vscode")).unwrap();
+        fs::write(
+            root.join(".vscode").join("settings.json"),
+            r#"{"verilogViz": {"gridSise": 2, "language": "zh-CN"}, "verilogViz.showGrid": true}"#,
+        ).unwrap();
+        let cfg = get_config(&root);
+        let keys: Vec<String> = cfg["ignored"].as_array().map(|a| a.iter().map(|x| x["key"].as_str().unwrap_or("").to_string()).collect()).unwrap_or_default();
+        assert_eq!(keys, vec!["gridSise".to_string(), "showGrid".to_string()], "那颗档里没认的键点名点歪了：{:?}", cfg["ignored"]);
+        assert!(cfg["ignored"].as_array().map(|a| a.iter().all(|x| x["why"] == "unknown")).unwrap_or(false));
+        assert_eq!(cfg["languageRaw"], "zh-CN", "那颗免检的键⛔ 等于不读（`ignored` 免检而值照旧要说得出）");
+        // R263／#158 余下半：域名容器**再往里**那一层（人手写真嵌套时最容易打歪的一层）从前两壳都静默。
+        fs::write(
+            root.join(".vscode").join("settings.json"),
+            r#"{"verilogViz": {"sandbox": {"showGrid": false, "gridSise": 2}}}"#,
+        ).unwrap();
+        let nested = get_config(&root);
+        assert_eq!(nested["sandbox"]["showGrid"], false, "那颗真嵌套的值该照常生效（点名⛔ 牵连同域那颗）");
+        assert_eq!(
+            nested["ignored"],
+            json!([{ "key": "sandbox.gridSise", "why": "unknown" }]),
+            "报出来的相对名要带域名＝面板上看到的那颗名，⛔ 是裸字段名"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -3189,5 +3315,60 @@ mod write_tests {
         let code: String = production.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
         assert!(code.contains("check_arg_types(method, args)"), "形状闸没接进 gate_rpc＝写了个⛔ 有人调的判据");
         assert!(production.len() > 2000, "扫描域读空＝切法漂了");
+    }
+
+    /// R272 现读探针（先量缺陷在场，再改码）：桌面绑定表那颗落盘走 `write_json`，而它交回的是 `()`——
+    /// 也就是**盘上写不成这件事从来没到调用方手上**。这一格只问一件事：那一支真的打得得到吗？
+    /// （答"应该有"＝名册 940／466 那一族；跑出来的这颗数才算读数。）
+    #[test]
+    fn binding_table_slot_occupied_by_a_directory_really_fails_to_write() {
+        let root = std::env::temp_dir().join(format!("vv-bind-{}", crate::audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let table = root.join(meta_path("sub"));
+        std::fs::create_dir_all(&table).unwrap();          // 表位被一颗目录占住＝落不下去的那种坏
+        let got = std::fs::write(&table, "{}");
+        assert!(got.is_err(), "这颗夹具根本不坏＝那一支量不到（换占位法再问，⛔ 拿这一格谈结论）");
+        assert!(table.is_dir(), "占位被顶掉＝写其实成功了");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// R272 证人①：那颗表落不下去时，**调用方拿得到下落**（旧形＝`write_json` 交 `()`、错误被 `let _ =` 吞掉，
+    /// 于是 `setDocBindings` 回 `Ok(表名)`、通道照发 `bindingsWritten written:N`、账照记 `auto`＝三张脸同谎）。
+    #[test]
+    fn binding_table_write_failure_reaches_the_caller() {
+        let root = std::env::temp_dir().join(format!("vv-bind2-{}", crate::audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(root.join(meta_path("sub"))).unwrap();      // 表位被一颗目录占住
+        let e = put_bindings_in_dir(&root, "sub", &[("a".to_string(), "p.djs".to_string())])
+            .expect_err("落盘失败必须交回 Err（⛔ 再吞进 `let _ =`）");
+        assert!(e.starts_with("[API_HANDLER_ERROR]"), "失败⛔ 带机读码：{e}");
+        assert!(root.join(meta_path("sub")).is_dir(), "报错了还顺手把那颗档位顶掉＝指控我替程序做了写");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// R272 证人②（正件格，防"永远拒"那种假绿＝名册 833／411 那一族）：位置正常时照写，
+    /// 且**盘上读回来真带那条绑定**（判据落在"用户拿得到什么"那一维，而⛔ "函数返回了 Ok"）。
+    #[test]
+    fn binding_table_write_success_leaves_a_real_table() {
+        let root = std::env::temp_dir().join(format!("vv-bind3-{}", crate::audit::trace_id()));
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        put_bindings_in_dir(&root, "sub", &[("a".to_string(), "p.djs".to_string())])
+            .expect("正常位置该写得成");
+        let on_disk = read_json(&root.join(meta_path("sub"))).expect("表要真在盘上");
+        assert_eq!(on_disk["bindings"]["a"].as_str(), Some("p.djs"), "回包说写了、盘上却没那条绑定＝这颗正件格白立");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// R272 普查钉（⛔ 让这一族回到第二份抄本＝名册 346／735 那一族）：桌面生产域里⛔ 再有
+    /// `let _ = fs::write(`／`let _ = write_json(` 这种"把落盘下落直接丢掉"的形状。
+    /// 正件：把旧形状喂进同一把判据，必须被咬到（谓词⛔ 恒真）。
+    #[test]
+    fn desktop_drops_no_write_outcome() {
+        let production = include_str!("protocol.rs").split("\n#[cfg(test)]").next().unwrap_or("").to_string();
+        let code: Vec<&str> = production.lines().filter(|l| !l.trim_start().starts_with("//")).collect();
+        let swallowed = code.iter().filter(|l| l.contains("let _ = fs::write(") || l.contains("let _ = write_json(")).collect::<Vec<_>>();
+        assert!(swallowed.is_empty(), "这些行的落盘下落被丢掉（写不成而调用方一个字都⛔ 知道）：{swallowed:?}");
+        let old_shape = "        let _ = fs::write(path, serde_json::to_string_pretty(value).unwrap_or_default());";
+        assert!(old_shape.contains("let _ = fs::write("), "反件串自己都不带那颗形状＝谓词聋了");
     }
 }

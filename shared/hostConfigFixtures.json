@@ -421,6 +421,63 @@
         "sandbox.showGrid": false
       },
       "ignored": []
+    },
+    {
+      "name": "R262／#158 漏掉域名那一层的一歪也要点名（住在 `verilogViz` 里＝归这张表管，从前只认「域名.键名」那一层）",
+      "raw": {
+        "verilogViz": { "gridSise": 16 }
+      },
+      "expect": { "sandbox.gridSize": 16 },
+      "ignored": [ { "key": "gridSise", "why": "unknown" } ]
+    },
+    {
+      "name": "R262／#158 顶层那颗带前缀的错字同样点名（形状②那一族的漏域名形，人手写最常打歪的一形）",
+      "raw": {
+        "verilogViz.gridSize": 16
+      },
+      "expect": { "sandbox.gridSize": 16 },
+      "ignored": [ { "key": "gridSize", "why": "unknown" } ]
+    },
+    {
+      "name": "R262／#158 `language` 只写不折而⛔ 算没认（写面名册也在「认得」里：报它＝屏幕上一句假话）",
+      "raw": {
+        "verilogViz": { "language": "zh-CN" }
+      },
+      "expect": { "sandbox.gridSize": 16 },
+      "ignored": []
+    },
+    {
+      "name": "R262／#158 顶层写成数组＝当没那颗档（桌面 `as_object()` 取不到这一形，TS 从前会照数字符下标＝两壳两张脸）",
+      "raw": [ "sandbox.gridSize" ],
+      "expect": { "sandbox.gridSize": 16, "compile.noFlatten": false },
+      "ignored": []
+    },
+    {
+      "name": "R263／#158 余下半・域名容器再往里那一层也点名（报出来的相对名带域名、⛔ 带 `verilogViz.` 前缀＝面板上看到的那颗名）",
+      "raw": { "verilogViz": { "sandbox": { "gridSise": 2 } } },
+      "expect": { "sandbox.gridSize": 16 },
+      "ignored": [ { "key": "sandbox.gridSise", "why": "unknown" } ]
+    },
+    {
+      "name": "R263／#158 两个域各钻一层：那颗照常生效的真嵌套值⛔ 被牵连，两颗错字都点名（颗数⛔ 只报一颗）",
+      "raw": { "verilogViz": { "sandbox": { "showGrid": true, "gridSise": 8 }, "compile": { "noFlaten": true } } },
+      "expect": { "sandbox.showGrid": true, "sandbox.gridSize": 16 },
+      "ignored": [
+        { "key": "compile.noFlaten", "why": "unknown" },
+        { "key": "sandbox.gridSise", "why": "unknown" }
+      ]
+    },
+    {
+      "name": "R263／#158 只钻一层：已声明那颗叶子里的值坏＝`type` 那一档的活，⛔ 再报一颗 unknown（同一颗键两张脸）",
+      "raw": { "verilogViz": { "sandbox": { "gridSize": { "a": 1 } } } },
+      "expect": { "sandbox.gridSize": 16 },
+      "ignored": [ { "key": "sandbox.gridSize", "why": "type" } ]
+    },
+    {
+      "name": "R263／#158 域名那颗容器写成数组＝⛔ 钻（两壳同形：Rust `as_object()` 取不到／TS 挡 Array），点不出名",
+      "raw": { "verilogViz": { "sandbox": [1, 2] } },
+      "expect": { "sandbox.gridSize": 16, "sandbox.showGrid": true },
+      "ignored": []
     }
   ]
 }

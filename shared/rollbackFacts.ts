@@ -1,0 +1,56 @@
+/**
+ * `sys.exec` 那一枪的**回退点事实**（#178 第一件／§10.4）——一句"这一枪之前仓库在哪"的渲染主人。
+ *
+ * 为什么要有这颗文件（三条独立现读）：
+ *  ① **逃生舱⛔ 有回退网＝把风险留给用户猜**。`verilogViz.agent.allowShell` 是用户手动开的、每一枪还要
+ *    人在审批卡上点头，但这两道门挡的是"要不要跑"，⛔ 挡"跑坏了怎么回去"。命令改掉了工作树，
+ *    而账上只留着"谁在什么时候跑了什么句"——事后想恢复到那一枪之前，连那颗 commit 都查不到。
+ *    所以：**上账之前先记回退点**（`head` ＋工作树脏位），两壳同一发数。
+ *  ② 句子要**一份主人**：账本那行是审计读的东西（`sys.readAudit`／人翻 `.vv/audit/trace-*.jsonl`），
+ *    两壳各写一遍＝同一个事实在两份账里长两个样（与 `GRANTS_FAIL_OPEN_TAIL`／`approvalFacts` 同一族病）。
+ *    成对夹具＝`shared/rollbackFixtures.json`（TS 侧 `tests/unit/rollbackFacts.test.ts`，
+ *    桌面侧 `src-tauri/src/mcpserver.rs::rollback_note_matches_shared_fixtures`）。
+ *  ③ **拿不到也要如实说**：没有 git、不是仓库、git 不在 PATH、超时——一律 `head:null` 带一句 `why`，
+ *    ⛔ 让"查不到"读成"干净"（`dirty:null`＝未知，⛔ 折成 false）。这是本仓反复登记的那一族：
+ *    缺席与"在场但空"是两种下落（`VVGrantsFold.present/active` 同口径）。
+ *
+ * ⚠ 账本⛔ 记原值（R218 那条纪律）：这里进账的只有 sha／脏位／失败原因的**短摘要**，命令正文与输出⛔ 进 note。
+ */
+
+/** 一发的回退点事实：三颗都可⛔ 得，⛔ 一颗都不许假装知道。 */
+export interface VVRollbackFacts {
+  /** `git rev-parse HEAD` 交回的那颗 sha（拿不到＝null，⛔ 空串——空串在账上读成"仓库没有 commit"）。 */
+  head: string | null;
+  /** 工作树脏不脏（`git status --porcelain` 有首行＝true）；⛔ 测到＝null（⛔ 折成 false＝把"没看见"说成"干净"）。 */
+  dirty: boolean | null;
+  /** 为什么拿不到（探到的那一拍的短原因，只留前 60 字）；一切正常＝null。 */
+  why: string | null;
+}
+
+/** 账本／回包里那一句的**唯一渲染**。键名固定 ASCII（`rollback`／`head=`／`dirty=`），人翻账和 agent 回看都 grep 得到。 */
+export function renderRollback(r: VVRollbackFacts): string {
+  // `||` 而⛔ `??`：空串 sha 也一律说 unknown（夹具 `_形状规矩` 那条——账上出现 `head=` 空值＝读成"仓库没有 commit"）
+  const head = r.head || 'unknown';
+  const dirty = r.dirty === null ? 'unknown' : String(r.dirty);
+  // 帽 60＝**码点**颗数（⛔ 用 `String.slice` 的 UTF-16 单位：一颗 emoji 会让两壳切出两种长度，
+  //  名册 921～924"单位没名字"那一族；桌面镜像 `render_rollback` 走 `chars().take(60)` 同一口径）。
+  const why = r.why ? ` why=${[...r.why.replace(/[\r\n]+/g, ' ')].slice(0, 60).join('')}` : '';
+  return `rollback head=${head} dirty=${dirty}${why}`;
+}
+
+/**
+ * 从工具回包里取那颗事实，交回执行器写进**成功那行**的 note（`executeTool` 是唯一读者）。
+ * 规则要窄：⛔ 有 `rollback` 这颗的工具一律交回 undefined＝⛔ 给所有工具凭空造一句；
+ * 形状不合（缺字段／类型不对）时宁可交回渲染器管的默认（head/dirty 都 unknown）也⛔ 静默丢掉——
+ * "这一枪没记回退点"本身就是要看得见的事实。
+ */
+export function rollbackNoteOf(out: unknown): string | undefined {
+  const raw = (out && typeof out === 'object') ? (out as Record<string, unknown>).rollback : undefined;
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  return renderRollback({
+    head: typeof r.head === 'string' && r.head ? r.head : null,
+    dirty: typeof r.dirty === 'boolean' ? r.dirty : null,
+    why: typeof r.why === 'string' ? r.why : null,
+  });
+}

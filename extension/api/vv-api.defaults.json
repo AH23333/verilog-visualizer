@@ -76,7 +76,7 @@
         "mcp"
       ],
       "ref": "shell.exec",
-      "returns": "{exitCode,timedOut,exitMs,stdout,truncated,tail}",
+      "returns": "{exitCode,timedOut,exitMs,stdout,truncated,tail,rollback:{head:string|null,dirty:boolean|null,why:string|null}}",
       "requiresApproval": true,
       "since": "0.1.0"
     },

@@ -11,6 +11,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { availabilityRows, backendRow, type AgentAvailabilityRow } from '../../shared/agentBackends';
+import { MAX_LINE, frameLines } from '../../shared/lineFraming';   // R270／#186：分帧与单行帽的一颗主人（与命名管道那条同一颗）
 
 export type AgentEventType = 'text' | 'tool_use' | 'shell' | 'file_edit' | 'error' | 'done';
 export interface AgentEvent {
@@ -210,15 +211,16 @@ export function runAgent(opts: RunOpts, onEvent: (e: AgentEvent) => void): void 
     return;
   }
 
-  // 子进程按行吐 NDJSON；逐行 JSON.parse 成事件。缓冲跨块换行。
-  let buf = '';
+  // 子进程按行吐 NDJSON；逐行 JSON.parse 成事件。⚠ 缓冲攒**字节**（R270／#186）：旧形＝每来一块就
+  // `d.toString()` 整块解码再拼字符串——一颗中文（3 字节）被两块写切开＝两边各一个 U+FFFD＝agent 的中文
+  // 正文带着坏字上屏，而这一路⛔ 过命名管道那把 `byteUnits` 尺的射程（同一族第三个方向）。
+  // 主人＝`shared/lineFraming.ts`，与扩展壳那条命名管道吃同一颗（⛔ 第二份实现）。
+  const outState = { pending: Buffer.alloc(0) };
+  const errState = { pending: Buffer.alloc(0) };
   let doneReceived = false;
-  const flush = (data: string) => {
-    buf += data;
-    let idx: number;
-    while ((idx = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, idx).trim();
-      buf = buf.slice(idx + 1);
+  const consume = (lines: string[]) => {
+    for (const raw of lines) {
+      const line = raw.trim();
       if (!line) continue;
       try {
         const e = JSON.parse(line);
@@ -227,17 +229,33 @@ export function runAgent(opts: RunOpts, onEvent: (e: AgentEvent) => void): void 
       } catch { /* 非 JSON 噪声行忽略 */ }
     }
   };
-  child.stdout?.on('data', (d) => flush(d.toString()));
-  child.stderr?.on('data', (d) => { const s = d.toString(); if (s.trim()) emit({ type: 'text', text: s }); });
+  child.stdout?.on('data', (d: Buffer) => {
+    const lines = frameLines(outState, d);
+    if (lines === null) {
+      child.kill();
+      emit({ type: 'error', message: t('agent 后端交回的一行超出 {cap} 字节帽，已掐断这一路。', { cap: MAX_LINE }) });
+      return;
+    }
+    consume(lines);
+  });
+  child.stderr?.on('data', (d: Buffer) => {
+    const lines = frameLines(errState, d);
+    if (lines === null) { errState.pending = Buffer.alloc(0); return; }
+    for (const s of lines) if (s.trim()) emit({ type: 'text', text: s });
+  });
   child.on('error', (e) => emit({ type: 'error', message: e.message }));
   child.on('close', (code) => {
-    if (buf.trim()) {
+    // 尾上那一截没带换行的也要说出来（旧形同样做，本批改的只是缓冲的单位）
+    const tail = outState.pending.toString('utf8').trim();
+    if (tail) {
       try {
-        const e = JSON.parse(buf.trim());
+        const e = JSON.parse(tail);
         if (e && e.type === 'done') doneReceived = true;
         emit(e);
       } catch { /* ignore */ }
     }
+    const errTail = errState.pending.toString('utf8');
+    if (errTail.trim()) emit({ type: 'text', text: errTail });
     // 终态只发一次：子进程自己发了 done 就不再补；否则由 close 兜底。
     if (!doneReceived) emit({ type: 'done', exitCode: code ?? 0 });
   });

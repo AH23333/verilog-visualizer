@@ -25,6 +25,7 @@ import { auditToolCall, type AuditVerdict } from './apiAudit';
 import { argTypeOk } from '../../shared/apiProbe';
 import { verdictFor } from '../../shared/apiVerdicts';
 import { approvalFacts, renderApprovalFacts } from '../../shared/approvalFacts';   // R224／#162：审批那行的事实主人（两壳同吃）
+import { rollbackNoteOf } from '../../shared/rollbackFacts';   // #178 第一件：回退点那句的唯一主人
 import { t } from './i18n';
 
 export type ToolSurface = 'ui' | 'rpc' | 'mcp' | 'cli';
@@ -108,7 +109,7 @@ export async function executeTool(
   // 一次调用一个号，且**由执行器发**（⛔ 让落账那侧现算：拒单是先抛后异步写，两边各取随机数＝
   // 调用方手里那串在账上永远查不到，"给我看日志"变成"给我猜是哪一行"）。
   const traceId = crypto.randomBytes(4).toString('hex');
-  // 生效契约＝**每一枪现读**（R241／#174）：桌面在每一发决策头上重折 `gates::effective(root)`
+  // 生效契约＝**每一枪现读**（R242／#174）：桌面在每一发决策头上重折 `gates::effective(root)`
   // （Rpc 支路・`doc_line_closed`・`status`・桥三处），扩展壳此前只在 activate 折一次 ⇒ 工程把一条端点裁掉之后
   // 桌面下一枪就拒、VS Code 照旧放行＝闸②在两壳**不同时刻**生效。刷在闸链头上＝这一发的①②③④读同一份账。
   await refreshApiContract(context);
@@ -191,7 +192,7 @@ export async function executeTool(
   // 每一枪现读（R242/#174 口径）；桌面同位同码在 mcpserver.rs。
   if (id === 'sys.exec' && vscode.workspace.getConfiguration('verilogViz').get<boolean>('agent.allowShell') !== true) {
     return fail('ALLOW_CLOSED', `[API_ALLOW_CLOSED] ${id}：T3 开关 verilogViz.agent.allowShell 没开（默认关＝逃生舱锁着，这是有意）`, undefined,
-      '开关归人：改 .vscode/settings.json 的 verilogViz.agent.allowShell 为 true，下一枪现读生效；⛔ 由调用方自行解锁');
+      '开关归人：改 .vscode/settings.json 的 verilogViz.agent.allowShell 为 true，下一枪现读生效；⛔ 由调用方自行解锁。⚠ 程序⛔ 能自动回退（#178：每一枪只落账一行 rollback head/dirty＝这一枪之前的仓库位置，改坏了要你自己按它回溯）——没有回退网时别放开这颗开关');
   }
   if (ct.requiresApproval && !isOwnUi) {
     // 先说"这次动的是哪一颗"，再说"这类工具是什么"——只念 description 的那版让用户点对一颗看不见目标的允许票。
@@ -228,7 +229,8 @@ export async function executeTool(
   }
   try {
     const out = await def.handler(context, args, caller);
-    audit(approved ? 'approved' : 'auto');
+    // #178 第一件：回退点那句跟着**成功那行**进账（谁有 `rollback` 谁说，⛔ 给别的工具凭空造一句）。
+    audit(approved ? 'approved' : 'auto', rollbackNoteOf(out));
     toolExecuted.fire({ toolId: id, caller, ms: Date.now() - t0 });
     return out;
   } catch (e) {

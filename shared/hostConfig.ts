@@ -166,9 +166,13 @@ export function vvDefaults(): VVFolded {
 export function foldVVSettings(raw: Record<string, unknown> | null | undefined): { cfg: VVFolded; ignored: VVIgnored[] } {
   const cfg = vvDefaults();
   const ignored: VVIgnored[] = [];
-  const table = raw ?? {};
+  // ⚠ 顶层⛔ 是对象（一颗档写成 `[...]` 或 `"x"`）＝当**没那颗档**：Rust 那侧 `raw.as_object()` 取不到就是这个下落，
+  //   而 JS 会照数 `Object.keys('xx')` 的字符下标＝同一份坏档两壳两张脸（R262／#158 配平）。
+  const table = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
   // ③④ 那两种"在 `verilogViz` 子对象里"的形状：先取那颗子对象，后面按同一套规则查
-  const sub = (typeof table['verilogViz'] === 'object' && table['verilogViz'] !== null) ? table['verilogViz'] as Record<string, unknown> : {};
+  // ⚠ 数组⛔ 算子对象（Rust 那侧 `as_object()` 取不到＝两颗都当没那颗子对象，这里要同形）。
+  const vv = table['verilogViz'];
+  const sub = vv && typeof vv === 'object' && !Array.isArray(vv) ? vv as Record<string, unknown> : {};
   for (const s of VV_SPECS) {
     const field = s.key.split('.').pop() as string;
     const sect = (s as { section: string }).section;
@@ -196,20 +200,45 @@ export function foldVVSettings(raw: Record<string, unknown> | null | undefined):
   }
   // 拼错的键也要点名：用户以为那颗改了，其实它从来没被读过（`res.readBindingTables` 那颗 `extraKeys` 的配置版）。
   // ⛔ 这一族静默——「设置改了没生效」与「根本没这颗设置」在用户脸上是同一张脸。
-  const known = new Set(VV_SPECS.map((s) => s.key));
+  // ⚠ 写面名册（`VV_WRITEABLE`）也算"认得"：`language` 只写不折却早有真读者，把它报成没认＝屏幕上一句假话。
+  const known = new Set([...VV_SPECS.map((s) => s.key), ...VV_WRITE_ONLY.map((s) => s.key)]);
   // ⚠ 两层都得扫（R200／#154）：整份交出时打字错误住在 `verilogViz` 子对象里，只扫顶层＝那颗没认的键没人念。
+  // 归这张表管的那一**族**由前缀定而⛔ 由"首段是不是域名"定（R262／#158 收紧）：
+  //   `verilogViz.gridSise`（人手漏掉域名那一层，最常见的一歪）从前在两壳都静默＝用户改了而程序从没读。
+  //   顶层裸点分相对名（形状①＝调用方已剥到 `verilogViz` 里，扩展壳逐颗问宿主时交的那层）仍按域名认——
+  //   `editor.fontSize` 那颗住的是别人的 namespace，⛔ 归这张表管。
+  // ⚠ 域名容器**再往里**那一层也点名（R263／#158 余下半）：`{"verilogViz":{"sandbox":{"gridSise":2}}}` 从前两壳都静默。
+  //   报出来的相对名＝`域名.字段名`（折叠主人本来就认的那颗形状），⛔ 带 `verilogViz.` 前缀——用户在面板上看到的正是那颗相对名。
+  //   只钻一层：钻进已声明那颗叶子的值里（`sandbox.gridSize` 写成 `{...}`）交回的是 `why:'type'` 而⛔ 是 `unknown`；
+  //   顶层裸容器（`{"sandbox":{...}}`，那颗档里本来⛔ 出现这一形——真 VS Code 写的要么带前缀要么在 `verilogViz` 里）⛔ 钻。
+  const fieldsByDomain = new Map<string, Set<string>>();
+  for (const s of VV_SPECS) {
+    if (!fieldsByDomain.has(s.section)) fieldsByDomain.set(s.section, new Set());
+    fieldsByDomain.get(s.section)!.add(s.key.split('.').pop() as string);
+  }
   const rels = new Set<string>();
-  for (const k of [...Object.keys(table), ...Object.keys(sub)]) {
-    // 域名那颗**容器**（`sandbox`／`compile`／`bindings`／`agent` 光秃秃一颗）⛔ 是"没认的键"——它是真嵌套那一种写法的壳。
-    // ⚠  declared 的窄：容器再往里那一层（`{"verilogViz":{"sandbox":{"gridSise":2}}}` 那种拼错）目前⛔ 点名，
-    //   两壳都只认「域名.键名」这一层深度（要扩就得把扫描做成递归，本批⛔ 顺手扩——先登记）。
-    if (DOMAINS.has(k) && !k.includes('.')) continue;
+  for (const k of Object.keys(table)) {
+    if (k === 'verilogViz' || DOMAINS.has(k)) continue;                 // 两颗容器：这张表自己／域名那颗壳
+    const prefixed = k.startsWith(PREFIX);
+    if (!prefixed && !DOMAINS.has(k.split('.')[0])) continue;                 // 别人的 namespace
+    rels.add(prefixed ? k.slice(PREFIX.length) : k);
+  }
+  for (const k of Object.keys(sub)) {
+    if (DOMAINS.has(k)) {
+      const inner = sub[k];
+      const fields = fieldsByDomain.get(k);
+      if (inner && typeof inner === 'object' && !Array.isArray(inner) && fields) {
+        for (const f of Object.keys(inner as Record<string, unknown>)) {
+          if (!fields.has(f)) rels.add(`${k}.${f}`);
+        }
+      }
+      continue;                                                              // 域名容器⛔ 是"没认的键"——真嵌套那一种写法的壳
+    }
     rels.add(k.startsWith(PREFIX) ? k.slice(PREFIX.length) : k);
   }
-  rels.delete('verilogViz');                                          // 那颗就是这张表的容器，⛔ 是"没认的键"
+  rels.delete('verilogViz');                                              // 兜住 `{"verilogViz":{"verilogViz":…}}` 那种套娃
   for (const rel of rels) {
     if (known.has(rel)) continue;
-    if (!DOMAINS.has(rel.split('.')[0])) continue;                  // `editor.fontSize` 之类⛔ 归这张表管
     ignored.push({ key: rel, why: 'unknown' });
   }
   ignored.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));   // 两壳交回同一串顺序（Rust 那半颗照此排）

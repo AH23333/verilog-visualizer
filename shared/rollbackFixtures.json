@@ -1,0 +1,60 @@
+{
+  "_说明": "`sys.exec` 回退点那句的**成对判据**（#178 第一件／§10.4）。主人＝`shared/rollbackFacts.ts::renderRollback`；Rust 镜像＝`src-tauri/src/mcpserver.rs::render_rollback`（走 `rollback_note_matches_shared_fixtures` 吃这张表）。",
+  "_字段": "facts＝三颗输入（head/dirty/why，⛔ 一颗都可 null）；note＝两壳必须交回的**整串**（这里⛔ 只比片段：句子是账本里给人 grep、给 agent 回看的东西，两壳各长一个样＝同一件事在两份账里两种写法）。_形状规矩：head 拿不到一律 `unknown` 而⛔ 空串；dirty 测不到一律 `unknown` 而⛔ false（把'没看见'说成'干净'是本仓反复登记的那一族）；why 只留前 60 颗**码点**（⛔ UTF-16 单位——一颗 emoji 会让两壳切出两种长度，最后一案专量这一维）。",
+  "cases": [
+    {
+      "name": "有仓且干净：sha 原样、dirty=false、why⛔ 出现",
+      "facts": {
+        "head": "0f2c9ab4de71a35b6c0d2f1a9b8c7d6e5f403122",
+        "dirty": false,
+        "why": null
+      },
+      "note": "rollback head=0f2c9ab4de71a35b6c0d2f1a9b8c7d6e5f403122 dirty=false"
+    },
+    {
+      "name": "有仓但工作树脏：dirty=true（回退前先知道本来就不干净）",
+      "facts": {
+        "head": "7ba86ecd0e7c01349be4a0f0e1c1b1d9a5f3c2e1",
+        "dirty": true,
+        "why": null
+      },
+      "note": "rollback head=7ba86ecd0e7c01349be4a0f0e1c1b1d9a5f3c2e1 dirty=true"
+    },
+    {
+      "name": "没 git／不是仓库：两颗都 unknown ＋ 一句 why（⛔ 读成'干净'）",
+      "facts": {
+        "head": null,
+        "dirty": null,
+        "why": "fatal: not a git repository"
+      },
+      "note": "rollback head=unknown dirty=unknown why=fatal: not a git repository"
+    },
+    {
+      "name": "why 带换行与超长：换行压成空格、只留前 60 字（账本一行＝一条记录）",
+      "facts": {
+        "head": null,
+        "dirty": true,
+        "why": "line one\nline two\ttab\tAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "note": "rollback head=unknown dirty=true why=line one line two\ttab\tAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "sha 拿到了、脏位没拿到：两维各自说话（⛔ 互相顶包）",
+      "facts": {
+        "head": "11223344556677889900aabbccddeeff00112233",
+        "dirty": null,
+        "why": "status timeout"
+      },
+      "note": "rollback head=11223344556677889900aabbccddeeff00112233 dirty=unknown why=status timeout"
+    },
+    {
+      "name": "帽那颗 60＝码点颗数而⛔ UTF-16 单位：一颗 emoji 占两单位（两壳按单位切会差一颗字，R238 那族的补半）",
+      "facts": {
+        "head": null,
+        "dirty": null,
+        "why": "🚧AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "note": "rollback head=unknown dirty=unknown why=🚧AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+  ]
+}

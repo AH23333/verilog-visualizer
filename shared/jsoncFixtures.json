@@ -1,0 +1,113 @@
+{
+  "note": "JSONC 折成 JSON 的成对判据（R262／#158）。同一批输入，TS 那颗（shared/jsonc.ts::stripJsonc，扩展壳吃）与 Rust 那颗（src-tauri/src/protocol.rs::strip_jsonc，桌面壳吃）必须逐字交回同一串 strip，并对同一颗 jsonOk 点头。⚠ 这一族之所以要成对：那颗档的格式主人是编辑器（注释／尾逗号／CRLF 都在），一侧按编辑器的规矩读而另一侧按严格 JSON 读＝同一份设置两壳两套真值（R200／#147 的原件）。strip 只问 stripJsonc 的产物：BOM 由调用方先剥（Rust＝get_config 里那颗 trim_start_matches，TS＝parseJsonc），已有 cargo 档级证人钉着。jsonOk＝strip 完的串能不能被严格 JSON 解析器收下（两壳各问自家解析器：JSON.parse / serde_json）。",
+  "cases": [
+    {
+      "name": "纯 JSON 一字不动（⛔ 顺手把空格折掉：保形＝报错行号与 diff 都还对得上）",
+      "src": "{\"a\":1}",
+      "strip": "{\"a\":1}",
+      "jsonOk": true
+    },
+    {
+      "name": "行注释吃掉整段文字而把换行留在原处",
+      "src": "{\"a\":1,//c\n\"b\":2}",
+      "strip": "{\"a\":1,\n\"b\":2}",
+      "jsonOk": true
+    },
+    {
+      "name": "行注释顶到档尾（没换行＝什么都不留，⛔ 凭空补一颗 \\n）",
+      "src": "{\"a\":1}//c",
+      "strip": "{\"a\":1}",
+      "jsonOk": true
+    },
+    {
+      "name": "同行块注释折成一颗空格",
+      "src": "{\"a\":/*c*/1}",
+      "strip": "{\"a\": 1}",
+      "jsonOk": true
+    },
+    {
+      "name": "跨行块注释把两颗换行留在原处（那句 expected value at line N 的唯一线索）",
+      "src": "{\"a\":1,\n/*x\ny*/\n\"b\":2}",
+      "strip": "{\"a\":1,\n\n\n\"b\":2}",
+      "jsonOk": true
+    },
+    {
+      "name": "尾逗号在 } 前（VS Code 天天这么写）",
+      "src": "{\"a\":1,}",
+      "strip": "{\"a\":1}",
+      "jsonOk": true
+    },
+    {
+      "name": "尾逗号在 ] 前",
+      "src": "{\"l\":[1,2,]}",
+      "strip": "{\"l\":[1,2]}",
+      "jsonOk": true
+    },
+    {
+      "name": "字符串里的 // ⛔ 是注释（按正则替换的修法在这里咬穿值）",
+      "src": "{\"u\":\"http://x\"}",
+      "strip": "{\"u\":\"http://x\"}",
+      "jsonOk": true
+    },
+    {
+      "name": "字符串里的 /* 同样⛔ 开注释",
+      "src": "{\"s\":\"/*c*/\"}",
+      "strip": "{\"s\":\"/*c*/\"}",
+      "jsonOk": true
+    },
+    {
+      "name": "转义引号后的字符串照常收尾（escaped 那颗状态位得跟着走）",
+      "src": "{\"s\":\"a\\\"b\",//c\n\"b\":2}",
+      "strip": "{\"s\":\"a\\\"b\",\n\"b\":2}",
+      "jsonOk": true
+    },
+    {
+      "name": "`/*/`＝**没关的**注释：起始的 /* 已被吃掉，往后整档进注释（两壳必须同一侧，谁先关谁就赢）",
+      "src": "{\"a\":/*/1}",
+      "strip": "{\"a\": ",
+      "jsonOk": false
+    },
+    {
+      "name": "真没关的块注释吃掉档尾（折一颗空格，剩下的正文整段消失）",
+      "src": "{\"a\":1}/*x",
+      "strip": "{\"a\":1} ",
+      "jsonOk": true
+    },
+    {
+      "name": "// 排在 /* 前：行注释吃掉 /*x 而不开启块注释",
+      "src": "{\"a\":1}//*x",
+      "strip": "{\"a\":1}",
+      "jsonOk": true
+    },
+    {
+      "name": "一行里两颗块注释各折一颗空格",
+      "src": "{\"a\":/*p*/1,/*q*/\"b\":2}",
+      "strip": "{\"a\": 1, \"b\":2}",
+      "jsonOk": true
+    },
+    {
+      "name": "真编辑器形状：行注释顶掉一整颗键＋尾逗号（那颗键被注释掉＝⛔ 在场，折叠主人就⛔ 能点名它）",
+      "src": "{\n\t// Comment\n\t\"verilogViz.sandbox.gridSize\": 16,\n}",
+      "strip": "{\n\t\n\t\"verilogViz.sandbox.gridSize\": 16\n}",
+      "jsonOk": true
+    },
+    {
+      "name": "CRLF 行尾：\\r 原样留着，终结行注释那颗 \\n 照实补回（这颗档在 Windows 上就是这形状）",
+      "src": "{\"a\":1,\r\n//c\r\n\"b\":2}",
+      "strip": "{\"a\":1,\r\n\n\"b\":2}",
+      "jsonOk": true
+    },
+    {
+      "name": "CRLF 跨行块注释：\\n 颗数不变（报错指行靠它）",
+      "src": "{\"a\":1,\r\n/*x\r\ny*/\r\n\"b\":2}",
+      "strip": "{\"a\":1,\r\n\n\r\n\"b\":2}",
+      "jsonOk": true
+    },
+    {
+      "name": "注释吃掉整颗键＝那一颗从名册里消失（⛔ 折成一颗空键）",
+      "src": "{\"a\":1,\"//b\":2}",
+      "strip": "{\"a\":1,\"//b\":2}",
+      "jsonOk": true
+    }
+  ]
+}

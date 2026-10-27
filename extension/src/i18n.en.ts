@@ -287,6 +287,7 @@ export const EN: Record<string, string> = {
   '未知 agent 后端：{backend}': 'Unknown agent backend: {backend}',
   '已按 VV_DISABLE_MCP 摘掉统一调用层桥：本轮 agent 走原生工具，改动不进门禁、不落 .vv/audit。': 'The unified call-layer bridge was detached via VV_DISABLE_MCP: this turn uses the agent\'s native tools, so changes bypass the gates and never land in .vv/audit.',
   '统一调用层桥不在场（mcp-server 未随包）：本轮 agent 走原生工具，改动不进门禁、不落 .vv/audit。': 'The unified call-layer bridge is absent (mcp-server not bundled): this turn uses the agent\'s native tools, so changes bypass the gates and never land in .vv/audit.',  '启动 agent 失败：{reason}': 'Failed to start agent: {reason}',
+  'agent 后端交回的一行超出 {cap} 字节帽，已掐断这一路。': 'A line from the agent backend exceeded the {cap}-byte cap; this run was cut off.',   // R270／#186
   'aider 后端本轮走 --yes-always：文件改动自动接受，⛔ 经统一调用层的四道闸，也不落 .vv/audit 账。': 'The aider backend runs with --yes-always this turn: file changes are auto-accepted, go through none of the four gates, and never land in .vv/audit.',
   '统一调用层桥不在场（mcp-server 未随包），且本轮已收窄原生写面：这一轮 agent 只能读，⛔ 改得了文件。': 'The unified call-layer bridge is absent (mcp-server not bundled) and native write tools are disallowed this turn: the agent can only read, it cannot change any file.',
   'permissionMode:{requested} ⛔ 在 Claude Code 认得的档位名单里（现读：{list}）；本轮按 {mode} 起。': 'permissionMode "{requested}" is not in the Claude Code mode list (read today: {list}); this turn starts as {mode}.',

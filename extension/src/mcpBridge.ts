@@ -37,34 +37,14 @@ import { executeTool, ToolError, type ToolCaller } from './toolRegistry';
 import { loadApiContract } from './apiSurface';
 import { projectRoot } from './dispatch';
 import { utf8Bytes } from '../../shared/utf8Len';   // R238／#170：那句"单行超 NB 帽"按标签的单位量
+import { MAX_LINE, frameLines } from '../../shared/lineFraming';   // R270／#186：主人搬进 shared（跑 agent 那条也要吃同一颗，见那颗档的文件头）
 
 /** 传输固化的调用方档案：这条线上⛔ 任何"看起来更像 ui"的身份。 */
 export const CALLER_AGENT: ToolCaller = { surface: 'mcp', subject: 'agent', interactive: false };
 
-/** 单行请求的硬帽（防呆：agent 塞 50MB 的 args 不是我们想伺候的调用方）。
- *  单位＝**字节**：桌面 `mcpserver.rs` 那颗同名常数一直数的是 `String::len()`（UTF-8 字节），
- *  而旧形在这里数 `line.length`（UTF-16 位）＝同一句"单行超 1048576B 帽"两壳两种判法，
- *  中文正文最多能差三倍（R238／#170）。 */
-const MAX_LINE = 1024 * 1024;
-
-/** `\n` 分帧＋溢出掐线（R238／#170）：缓冲按**字节**攒，只对**完整的一行**解码。
- *  旧形每来一块就 `chunk.toString('utf8')` 再拼串——一颗中文（3 字节）被两块写切开时两边各得一个
- *  U+FFFD＝agent 交上来的中文正文被静默改坏（而 `fs.writeTextFile` 照落盘、照记成功）。
- *  交回这一拍解出的完整行；`null`＝攒到两倍帽还没等到换行＝没有换行的巨物，调用方掐线。 */
-export function frameLines(state: { pending: Buffer }, chunk: Buffer): string[] | null {
-  const merged = state.pending.length === 0 ? chunk : Buffer.concat([state.pending, chunk]);
-  const lines: string[] = [];
-  let start = 0;
-  for (;;) {
-    const nl = merged.indexOf(0x0a, start);
-    if (nl < 0) break;
-    lines.push(merged.subarray(start, nl).toString('utf8'));
-    start = nl + 1;
-  }
-  state.pending = merged.subarray(start);
-  if (state.pending.byteLength > MAX_LINE * 2) return null;
-  return lines;
-}
+/** 单行硬帽与 `\n` 分帧的主人＝`shared/lineFraming.ts`（R270／#186 搬过去：那颗 `extension/src/agentRuntime.ts`
+ *  的文件头明写「⛔ 依赖 vscode（保持可被 Node 单测）」，从这颗档 import 会把 vscode 一起带进去）。
+ *  搬家的同时同批搬走指它的针（名册 735）：`tests/unit/mcpBridge.test.ts` 那四格现在问 shared 那颗。 */
 
 /** 工程根 → 管道名（服务端与 mcp-server.cjs 各算一遍必须逐字相同——台架钉死形状）。 */
 export function pipeNameFor(rootFsPath: string): string {
@@ -80,23 +60,28 @@ export function pipeNameFor(rootFsPath: string): string {
 export async function handleMcpLine(context: vscode.ExtensionContext, line: string): Promise<string> {
   const reply = (id: unknown, ok: boolean, extra: Record<string, unknown>): string =>
     JSON.stringify({ id: id ?? null, ok, ...extra });
-  let req: { id?: unknown; tool?: unknown; args?: unknown };
+  let req: { id?: unknown; tool?: unknown; args?: unknown } | undefined;
   try {
     req = JSON.parse(line);
-    if (!req || typeof req !== 'object' || typeof req.tool !== 'string') throw new Error('缺 tool 字段');
+    // R268／#184：空串也算"名字没给"——旧形只查 `typeof tool === 'string'`，一颗 `{"tool":""}` 会一路走到
+    // 执行器换成 NOT_REGISTERED，而桌面对同一颗交回 BAD_REQUEST（`tool.is_empty()` 那支）＝同一类输入两张脸。
+    if (!req || typeof req !== 'object' || typeof req.tool !== 'string' || !req.tool) throw new Error('缺 tool 字段');
   } catch (e) {
+    // R268／#184：信封读得出来、只是缺那颗名字时，回包要**还那颗 id**——客户端按 id 配回包，旧形一律
+    // reply(null) 就等于让调用方猜这一枪到底是它发的哪一颗（同一类非法输入，桥与桌面都还 id）。
+    const knownId = req && typeof req === 'object' ? (req as { id?: unknown }).id : null;
     // i18n-exempt: 协议机器面——文案给 agent 读，B 方案裁协议层⛔ 进人用翻译表（账本§十四）
-    return reply(null, false, { code: 'BAD_REQUEST', message: `请求不是合法的一枪 JSON（{id,tool,args}）：${String(e instanceof Error ? e.message : e)}`,
+    return reply(knownId ?? null, false, { code: 'BAD_REQUEST', message: `请求不是合法的一枪 JSON（{id,tool,args}）：${String(e instanceof Error ? e.message : e)}`,
       hint: '协议一行一枪：{"id":<任意>,"tool":"<sys.listTools 的名字>","args":{…}}（≤1MB/行；mcp/mcp-server.cjs 是参考实现）' });
   }
   try {
-    const result = await executeTool(context, CALLER_AGENT, req.tool,
-      (req.args && typeof req.args === 'object' && !Array.isArray(req.args)) ? req.args as Record<string, unknown> : {});
-    return reply(req.id, true, { result });
+    const result = await executeTool(context, CALLER_AGENT, req!.tool as string,
+      (req!.args && typeof req!.args === 'object' && !Array.isArray(req!.args)) ? req!.args as Record<string, unknown> : {});
+    return reply(req!.id, true, { result });
   } catch (e) {
     // v2：ToolError 分支透 hint（执行器已把 handler raw 抛折成 HANDLER_ERROR 带码带号）；泛型分支只兜执行器自身意外。
-    if (e instanceof ToolError) return reply(req.id, false, { code: e.code, message: e.message, traceId: e.traceId, ...(e.hint ? { hint: e.hint } : {}) });
-    return reply(req.id, false, { code: 'HANDLER_ERROR', message: String(e instanceof Error ? e.message : e).slice(0, 400),
+    if (e instanceof ToolError) return reply(req!.id, false, { code: e.code, message: e.message, traceId: e.traceId, ...(e.hint ? { hint: e.hint } : {}) });
+    return reply(req!.id, false, { code: 'HANDLER_ERROR', message: String(e instanceof Error ? e.message : e).slice(0, 400),
       hint: '执行器外层的意外（正常应带码抵达上一条分支）——sys.readAudit 回看当日账，重现报人类' });
   }
 }

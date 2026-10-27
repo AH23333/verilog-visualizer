@@ -258,7 +258,7 @@
 
 | MCP server（已落地：`extension/mcp/mcp-server.cjs` ＋桌面壳 `mcp/` 那颗镜像） | 同注册表 `surfaces` 含 `mcp` 的子集（现读 38 颗，其中副作用面 19 颗＝`vscodeShell.test.ts` 那份拍板册逐颗钉） |
 
-| Headless CLI/脚本（编译、审计等 Node 可跑项） | 同注册表 `surfaces` 含 `cli` 的子集（现读 7 颗＝`sys.*`），另受 `surfacesGlobal.cli` 总开关（现读默认 false） |
+| Headless CLI/脚本（编译、审计等 Node 可跑项）—— ⚠ **这颗尚未接线** | 同注册表 `surfaces` 含 `cli` 的子集（现读 7 颗＝`sys.*`），另受 `surfacesGlobal.cli` 总开关（现读默认 false）。⚠ **两壳⛔ 任何把调用方折成 `cli` 的生产者**（现读＝两壳的生产者字面量只有 `ui`／`rpc`／`mcp`），所以翻那颗开关**也没有入口走得进去**；这颗名是替将来的 headless 入口留在词表与闸里的——**别照这一行去做配置动作**（#180）。谁数这件事＝`tests/unit/contractSchemas.test.ts` ⑥：逐面比较"两壳有没有生产者"与"这一行标没标尚未接线"，两边不同文就红。 |
 
 | 画布文档通道 `{vvh:'doc'}`（保存 `.djs`／「写全绑定」，**R200／#140 起才在册**） | ⛔ 注册表那颗——这条线⛔ 代表任何一颗工具，它受 `surfacesGlobal.doc` 一颗总闸（默认 true）。旧形状＝这条线**不在词表里**，于是工程关掉 `rpc` 后画布照旧经 `doc:edit` 写盘＝闸②的声明在这条路上⛔ 兑现（两壳同坏，桌面还把 verdict 写死成 `auto`、扩展壳连一行账都⛔ 写）。问法＝`shared/apiOverlay.ts::channelOpen` ↔ Rust `gates::channel_open`——⛔ 用 `surfaceOpen`/`canSurface` 问那颗线（名册里⛔ 住 `doc.edit` 这种 id，恒假＝把"永远拒"写成"加了闸"） |
 
@@ -276,8 +276,14 @@
 抄进注释的下落＝沿用默认账，那句「api.json 解析失败：沿用默认账」进 `status` 回包的 `override.rejects`
 （形状＝`src/lib/host/desktop.ts` 的 `OverlayReadout`；`narrowed` 照旧 `false`＝#122 说的那颗口径）。
 **唯一收注释的那份＝格式主人是编辑器的那颗**：`.vscode/settings.json` 允许注释、尾逗号与 BOM，
-桌面壳自 R200／#147 起按编辑器的规矩读它（`src-tauri/src/protocol.rs` 的 `strip_jsonc`；
-证人＝`settings_json_with_editor_comments_still_takes_effect`，它同时钉住 `"a//b"` 这种**字符串里的 `//`** 必须原样交回）。
+两壳都按编辑器的规矩读它——桌面自 R200／#147（`src-tauri/src/protocol.rs` 的 `strip_jsonc`），
+扩展壳自 R262／#158（`shared/jsonc.ts::stripJsonc`，同一批输入两壳逐字交回同一颗值＝成对判据
+`shared/jsoncFixtures.json`：TS 半颗在 `tests/unit/jsonc.test.ts`，Rust 半颗在 `jsonc_matches_shared_fixtures`）。
+⚠ 那颗档在扩展壳有**两个读者而分工不同**：值仍由宿主的设置 API 答（它按作用域折过，含用户级），
+原文只用来数"用户写了哪颗程序认不下的键"——宿主的 API 只登记在册的键，拼错那颗它⛔ 说出来。
+两种"没读到"⛔ 折成同一颗：整份是注释／一个字没写＝**没写东西**（照默认走、⛔ 报"读不成"，
+证人＝`a_settings_file_of_only_comments_is_not_read_as_broken`），写了而解不开＝`sourceKind:"unreadable"`＋那句带行号的原因
+（行号对得上原档靠"剥注释时把换行留在原处"，`settings_json_with_editor_comments_still_takes_effect` 同钉 `"a//b"` 这种**字符串里的 `//`** 必须原样交回）。
 
 
 ```jsonc
@@ -354,6 +360,17 @@
 ⚠ **本节编号＝对外说明书那一条串号**（`docs/API_REFERENCE.md` 卷首那句「闸序」与 `sys.describeTool` 的 `blockers` 同一串：`① 登记 → ② surfaces → ③ 档案 → ②′ 实参 → ④ 审批`；**① 登记**与 **②′ 实参**两档本节不单列，只在下面那句求值序里出现）。旧稿这里自成一串 1/2/3，而 §9.3 那颗 `surfacesGlobal` 的注释与 §10 那句"两半分开报"又各自给**端点那道闸**编过号（一处按串号首位、一处按第二位＝同一颗闸在这份档里两个号）——照着"首位＝端点"去读 `blockers` 的人会把拒因归错道（`API_NOT_REGISTERED` 查无那颗工具 ≠ 端点没开）。R228／#127 收口＝**一份档一条号**；这条歧义由 `tests/unit/gateNaming.test.ts` 的 ⑤⑥ 两格守。
 
 - **② surfaces／端点**——`surfacesGlobal` 文件级总开关（例如未接线前 `mcp:false`）∧ 工具自身 `surfaces` 数组：不含该端点＝**硬拒绝**（`API_SURFACE_DENIED`），⛔ 发审批请求；
+  ⚠ **读取时机＝每一发决策现读**（R242／#174，与上面闸③同一口径）：桌面把生效账重折在每一发决策头上
+  （`protocol.rs::Rpc` 支路・`doc_line_closed`・`status`・`mcpserver.rs::handle_line`／`describe_tool`／`self_check` 共六发），
+  扩展壳刷在两颗决策漏斗上——`executeTool` 头上 `await refreshApiContract(context)`（盖住 ui/rpc/mcp 三条线＋预演＋姿态读数）・
+  `customEditors.ts` 文档通道那两颗写面各刷一发（那条线⛔ 走 `executeTool`，#140 登记的那两发）。
+  工程写下 `surfacesGlobal.doc=false` 之后，**画布下一次保存即被拒**，⛔ 重启窗口、⛔ 重开画布
+  （旧形状＝扩展壳只在 activate 折一次，桌面拒而这边照写盘＝同一份工程两壳两张脸）。
+  证人：`tests/unit/apiOverlay.test.ts` ⑧（接线锚：颗数 1＋2・且刷在问闸**之前**・旧出口 `loadProjectApiOverride` 已摘）・
+  `tests/unit/extensionHost.test.ts` 的「R243（#174 行为格）」（rpc 线两向＋预演总闸/工具级两维）・「#174（R243）」（画布两向）・
+  `mcpserver.rs::bridge_rereads_the_overlay_file_on_every_call`（桌面同一发数在**同一颗进程**里两向都现读）。
+  ⚠ 一颗分工要说准：**门开不开**（`startMcpBridge` 读当时那份账）仍是开机定，与桌面那根命名管同法；
+  本条管的是**每一枪让不让打**。
 
 - **③ 档案（grants）**——调用方档案授权：域 B `.vv/api.grants.json`（✅ 可选提交）声明 `profiles`（`reviewer`=只读集，`builder`=+写集），每颗**调用方身份**绑定一 profile。⚠ 身份词表＝`shared/apiGrants.ts` 的 `SUBJECTS`＝**`ui`（扩展壳画布 webview）／`agent`（两壳的 MCP 桥，传输层钉死）／`desktop`（独立桌面 App 的人面线）**，⛔ 端点名（R200 束2／#130）。上一版这里写的是「某 MCP 连接／某 CLI 进程」（`mcp:<serverId>`／`cli:<proc>` 两种形状）——那两种全仓⛔ 生产者：照文档写下的档案一条都⛔ 会被取到（闸③静默 fail-open），而照真相写的 `agent` 反被 schema 判非法。schema 的 `propertyNames` 与两壳运行期字面量由 `tests/unit/apiGrants.test.ts` 和 `src-tauri/src/gates.rs::grant_subject_vocabulary_has_one_owner` 两头钉相等。**与 §10.2 agent 侧 grants 同文件同闸**（端点无特权）。
   ⚠ **读取时机＝每一枪现读**（R240／#116 余下半）：桌面在 dispatch 头上调 `gates::grants_effective`（`protocol.rs::Rpc` 支路・`mcpserver.rs::handle_line`），
@@ -361,7 +378,8 @@
   （旧形状是扩展壳把折结果 cache 在 activate ⇒ 同一份工程两壳两张脸，而坏档那句告警只好写"请修好后再重启窗口"＝把产品承诺写成用户作业，
   撞 §15 卷首那条"请重启算缺陷"）。坏档（解析失败／形状不对）的两份句子从此共用一颗常量
   `GRANTS_FAIL_OPEN_TAIL`（两壳逐字同串，证人＝`gates.rs::grants_fail_open_sentence_is_the_ts_owner_verbatim`＋`tests/unit/apiGrants.test.ts` ④）。
-  同族欠项＝**#174**：`.vv/api.json` 那份覆盖在扩展壳仍是 activate 一次性落定（`apiSurface.loadApiContract` 返 memo），而桌面每次 `gates::effective(root)` 重折——同一把尺量到底才谈得上两壳同口径。
+  同族那一头（`.vv/api.json` 覆盖在扩展壳仍是 activate 一次性落定）＝ **#174，R242 结案／R243 补行为格**——
+  两壳从此把"哪一刻的盘算数"钉在同一口径；这两行登记留着只为说明**为什么两道闸要同一条时机轴**（R240 现读・R242/R243 收口）。
 
 - **④ 审批**——`requiresApproval:true`＝**暂停并发起审批**（宿主原生弹窗通道，§10.3）而非直接拒绝；人摇头或超时才落 `verdict:"denied"`（等人那顶帽的正本＝`src-tauri/src/approval.rs::APPROVAL_TIMEOUT_SECS`，R227 起两句文案与 agent 侧窗口都由它派生）。
 
@@ -385,6 +403,13 @@ UI 手动执行也算一次调用：`{ traceId, ts, tool, subject, args(redact �
   RPC 那条线上端点是 `rpc` 而身份是 `ui`，历史上这一格被写成通道名，拿账反推"谁能调用"必然推错。
 - `tool` 只在"这颗确实登记了"时写名，未登记那行是 `null`（⛔ 把一个不存在的工具说成调用过）；`argsDigest`
   ＝键名+类型+字节数的形状摘要（⛔ 原值，整段电路 json 一字符不落账本）。
+- **`note` 有两类读者，各钉一句**（#178 第一件）：拒的那一行装的是**机读拒因**（`[API_*]` 前缀那颗，见下条）；
+  成的那一行此前一直是空串，现在 `sys.exec` 带一句**回退点**——`rollback head=<sha> dirty=<true|false|unknown>[ why=…]`，
+  主人＝`shared/rollbackFacts.ts::renderRollback`（桌面镜像同吃 `shared/rollbackFixtures.json`，两壳逐字同串），
+  由回包那颗 `rollback{head,dirty,why}` 折出（`rollbackNoteOf`／`rollback_note_of`），⛔ 有这颗的工具才说这句。
+  ⚠ 射程：这句只说得出"这一枪之前仓库在哪"，⛔ 是回退网——程序⛔ 还原工作树（快照／undo＝§10.4 另役，产品话里写明了）。
+  ⚠ 两壳落账面⛔ 同宽（既有口径，非本批引入）：扩展壳只对**开过户**（有 `.vv/`）的工程写账（`apiAudit::vvReady`），
+  没开户时这一枪只有回包带那颗 `rollback`；桌面 `audit::log` 自己建目录，逐枪都写。
 - **`traceId` 由执行器发号并回给调用方**（`ToolError.traceId`；RPC 回包带同串的 `trace`）：一次调用一个号，
   ⛔ 在落账侧现算——异步落账与同步抛错两路各取随机数＝调用方手里那串在账上查无此行。
   最坏情况下 agent 拿到的只有"被拒"两个字，凭这串能查到账上是哪道闸、什么实参形状、看的哪份契约（`configHash`）。
@@ -448,7 +473,7 @@ UI 手动执行也算一次调用：`{ traceId, ts, tool, subject, args(redact �
 3. **挂账⛔ 算故障**：`drift.registeredOffContract`（契约在说谎＝真故障）与 `drift.pendingHandlers`
    （契约已上账而 handler 未收编＝状态）是两颗读数；把后者也计入 `verdict`，自检会恒响而没人再看它。
 
-诊断工具本身挂在 `ui/mcp/cli` 三条端点上（`rpc` ⛔ 加：`dispatch` 只认 `host.` 前缀那九颗，加也到不了）。
+诊断工具在契约里把 `surfaces` 声明成 `ui`／`mcp`／`cli` 三面，但**这三面的"到得不到"⛔ 是一种形状**：`rpc` 连声明都没有（`dispatch` 只认 `host.` 前缀那九颗，加也到不了）；`cli` 是**声明得出、闸认得这颗名、`sys.describeTool` 也答得出"按 cli 线判"，唯独⛔ 那道门**——两壳⛔ 任何把调用方折成 `cli` 的生产者（#180，逐面的读数由 `contractSchemas` ⑥ 现算）。⚠ 上一版这里只把 `rpc` 标成"到不了"、把 `cli` 混在"挂在三条端点上"里说＝照这句翻 `surfacesGlobal.cli` 会做一次次没有效果的配置动作（#150 那族"目录话发给 agent"的另一副脸）。
 今天 agent 仍进不来，是因为 `surfacesGlobal.mcp:false` 这一颗总闸——**放开＝改契约一行**，这正是统一层的杠杆点。
 
 

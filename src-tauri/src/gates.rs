@@ -547,7 +547,7 @@ pub fn hint_for(code: &str) -> &'static str {
         "SURFACE_DENIED" => "此端点未开放；由人核对产品契约与工程 .vv/api.json，不要切换端点绕过限制",
         "NOT_GRANTED" => "由人核对工程 .vv/api.grants.json 的 subjects/profiles；调用方不得自行授权",
         "NOT_APPROVED" => "本次调用未获批准；停止重试，等待人明确授权",
-        "ALLOW_CLOSED" => "T3 开关未开（verilogViz.agent.allowShell）；开关归人：改 .vscode/settings.json，下一枪现读生效，⛔ 调用方自行解锁",
+        "ALLOW_CLOSED" => "T3 开关未开（verilogViz.agent.allowShell）；开关归人：改 .vscode/settings.json，下一枪现读生效，⛔ 调用方自行解锁。⚠ 程序⛔ 能自动回退：每一枪只落账一行 rollback head/dirty＝这一枪之前的仓库位置，没有回退网时别放开这颗开关（#178）",
         "NOT_REGISTERED" => "MCP 调用方可用 sys.listTools 查询桌面已注册工具；RPC 方法见 docs/API_REFERENCE.md",
         "BAD_ARGS" => "按错误消息补齐参数并核对类型；MCP 参数见 sys.listTools 的 schema，RPC 参数见 docs/API_REFERENCE.md",
         "BAD_REQUEST" => "核对信封和参数形状；RPC 与 MCP 的协议格式不可混用",

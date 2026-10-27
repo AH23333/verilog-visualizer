@@ -243,6 +243,56 @@ describe('⑤ 说明书⛔ 是第二份真相（R176②）：`docs/CONFIG_PROTOC
   });
 });
 
+describe('⑥ 端点面×生产者 ⇄ §9 那张调用方表（R261／#180：⛔ 让文档把没接线的面写成活的类别）', () => {
+  // 现读起因（R257 那颗观察项）：`cli` 在契约里声明得出（颗数由下面 ⑥-b 现算，⛔ 在这里抄一遍——#167 那条原则）、
+  // 闸认得这颗名、`sys.describeTool`
+  // 也答得出"按 cli 线判"——唯独**⛔ 那道门**：两壳没有任何把调用方折成 `cli` 的生产者。
+  // 而 §9 那张表原先把「Headless CLI/脚本」与 ui/rpc/mcp 并排写成一行活的类别，还补一句"另受总开关"
+  // ⇒ 用户照文档翻 `surfacesGlobal.cli` ＝做一次**没有效果**的配置动作（#150 那族"目录话发给 agent"的另一副脸）。
+  // 判据＝两面各问一次：**有没有生产者** 与 **那一行标没标"尚未接线"** 必须同文（缺任何一头都红：
+  // 没生产者而没标记＝谎；有生产者却标了＝把通了的路说成没通，下一批就没人敢信这张表）。
+  const doc = read('docs/CONFIG_PROTOCOL.md');
+  const producers = new Set<string>();
+  for (const f of ['extension/src/toolRegistry.ts', 'extension/src/dispatch.ts', 'extension/src/apiDoc.ts',
+    'extension/src/mcpBridge.ts', 'extension/src/customEditors.ts', 'extension/src/extension.ts']) {
+    for (const m of read(f).matchAll(/surface: '(ui|rpc|mcp|cli)'/g)) producers.add(m[1]);
+  }
+  const ROWS: Array<[string, RegExp]> = [
+    ['ui', /`ui` 面投影/],
+    ['rpc', /`rpc` 面投影/],
+    ['mcp', /含 `mcp` 的子集/],
+    ['cli', /含 `cli` 的子集/],
+  ];
+  const rowOf = (re: RegExp) => doc.split('\n').find((l) => l.startsWith('|') && re.test(l)) ?? '';
+
+  it('四面逐颗问：有没有生产者 ⇄ 那一行标没标"尚未接线"（两处必须同文）', () => {
+    expect(producers.size, '一颗生产者都没抽到＝正则或文件名漂了，本尺先红给自己看').toBeGreaterThanOrEqual(3);
+    const lies: string[] = [];
+    for (const [surface, re] of ROWS) {
+      const row = rowOf(re);
+      expect(row.length, `§9 那张表里抽不出 \`${surface}\` 那一行＝表换了写法，本尺要跟着改`).toBeGreaterThan(0);
+      const hasProducer = producers.has(surface);
+      const marked = row.includes('尚未接线');
+      if (hasProducer === marked) lies.push(`\`${surface}\`：生产者${hasProducer ? '有' : '⛔'}・标记${marked ? '有' : '⛔'}＝${hasProducer ? '通了却被说成没通' : '⛔ 入口却被列成活类别'}`);
+    }
+    expect(lies, `端点面的账与 §9 那张表不同文：\n${lies.join('\n')}`).toEqual([]);
+  });
+
+  it('`cli` 那一行里的「现读 N 颗」== 契约现算，且总开关那句与默认值同文（数字挂主人，⛔ 抄上一批）', () => {
+    const declared = Object.entries(api.tools as Record<string, { surfaces?: string[] }>)
+      .filter(([, tv]) => (tv.surfaces || []).includes('cli')).map(([id]) => id);
+    const row = rowOf(/含 `cli` 的子集/);
+    const m = /现读 (\d+) 颗/.exec(row);
+    expect(m, '那一行的"现读 N 颗"不见了＝数字漂成散文，本格要跟着改').not.toBeNull();
+    expect(Number(m?.[1]), `文档写现读 ${m?.[1]} 颗，契约里声明 cli 面的是 ${declared.length} 颗`).toBe(declared.length);
+    // 那颗默认值的正本＝契约真账那份的 `surfacesGlobal`（schema 只声明词表、⛔ 带 `default`——第一次落笔错问了 schema，
+    // 拿到 undefined 会被读成"默认值没了"，那是一条假红）。
+    const surfacesGlobal = (api as unknown as { surfacesGlobal?: Record<string, unknown> }).surfacesGlobal ?? {};
+    expect(surfacesGlobal.cli, '那颗总开关的默认值变了＝文档那句"默认 false"与本行措辞都要同批改').toBe(false);
+    expect(row, '文档没把默认值写出来＝读者不知道自己面对的是哪一档').toContain('默认 false');
+  });
+});
+
 describe('⑤ 契约 description 只准 rpc 面持有（R194/#102：description 的家＝registry，契约留散文＝第二颗家）', () => {
   it('带 description 的每颗工具 surfaces 必含 rpc（双向红名：非 rpc 带描述＝有人会在弹窗/账面外读到第二句）', () => {
     const offenders = Object.entries(api.tools as Record<string, { description?: string, surfaces?: string[] }>)

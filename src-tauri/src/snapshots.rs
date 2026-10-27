@@ -1,0 +1,193 @@
+//! 写前快照＝§10.4 那张回退网的**桌面一侧**（#179）。
+//!
+//! 为什么要有这颗：`fs.writeTextFile` 的回包曾写着 `replacedBytes: N`＝它知道自己盖掉了 N 字节，然后把那 N
+//! 字节丢掉；画布保存（`doc:edit`）同理，一次误覆盖就把用户唯一的一份正文拿走。R256 落的只是"记账半颗"
+//! （`sys.exec` 那枪之前先记 git HEAD＋脏位），而**产品自己的写面**至今没有可退回的那一步。
+//!
+//! 三条例外要说得出理由（都写在下面的分支里，⛔ 只活在注释里）：
+//!  ① 落点在工程根之外（原生另存框选中了别处）＝那颗⛔ 是这颗工程的账，快照进 `.vv/` 反而把别人的目录
+//!     写脏——直写，且这一维在册（#179 的 owner 里点名）。
+//!  ② 目标本来不存在（新建）＝没有"上一版"可留。
+//!  ③ **快照写不成 ⇒ 那一枪整颗拒写**：写了而没快照＝不可恢复，比不写更坏；调用方拿到 Err，盘上原封不动。
+//!     反过来，写完之后的 index／剪枝失败只出声、⛔ 把已经写成的一枪说成失败（R272 那一族的反面）。
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+/// 保留最近几版（每版一颗目录）。帽是产品裁量：够退回"刚才那一步"，而⛔ 让 `.vv/` 长成盘洞。
+pub(crate) const KEEP_SNAPSHOTS: usize = 20;
+
+fn root_of_snapshots(root: &Path) -> PathBuf {
+    root.join(".vv").join("snapshots")
+}
+
+fn next_seq(root: &Path) -> u64 {
+    let dir = root_of_snapshots(root);
+    let mut max: u64 = 0;
+    if let Ok(entries) = fs::read_dir(&dir) {
+        for e in entries.flatten() {
+            if e.path().is_dir() {
+                if let Some(n) = e.file_name().to_string_lossy().parse::<u64>().ok() {
+                    if n > max {
+                        max = n;
+                    }
+                }
+            }
+        }
+    }
+    max + 1
+}
+
+/// 写前快照＋落盘。`Err` 的唯一含义＝**这一枪没写**（盘上还是原样）。
+pub(crate) fn write_with_snapshot(root: &Path, path: &Path, bytes: &[u8]) -> Result<(), std::io::Error> {
+    // ① 工程根之外：直写（那颗⛔ 是这颗工程的账）。
+    let rel = match path.strip_prefix(root) {
+        Ok(r) => r.to_path_buf(),
+        Err(_) => return fs::write(path, bytes),
+    };
+    // ② 本来不存在（新建）：没有上一版可留。
+    if !path.exists() {
+        return fs::write(path, bytes);
+    }
+    let old = fs::read(path)?;
+    let seq = next_seq(root);
+    let slot = root_of_snapshots(root).join(seq.to_string()).join(&rel);
+    if let Some(parent) = slot.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    // ③ 快照写不成 ⇒ 整颗拒写。
+    fs::write(&slot, &old)?;
+    fs::write(path, bytes)?;
+    record_index(root, seq, &rel, old.len(), bytes.len());
+    prune(root);
+    Ok(())
+}
+
+/// 索引一行＝`.vv/snapshots/index.jsonl`（"哪一版・什么时候・哪颗档・换掉几字节"）。
+/// 失败只出声：那一枪已经写成了，⛔ 事后把成功改写成失败（那正是 R272 修掉的那类谎）。
+fn record_index(root: &Path, seq: u64, rel: &Path, old_bytes: usize, new_bytes: usize) {
+    let dir = root_of_snapshots(root);
+    let at = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+    let line = serde_json::json!({
+        "seq": seq, "at": at, "rel": rel.to_string_lossy().replace('\\', "/"),
+        "oldBytes": old_bytes, "newBytes": new_bytes,
+    });
+    let _ = fs::create_dir_all(&dir);
+    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(dir.join("index.jsonl")) {
+        let _ = writeln!(f, "{line}");
+    } else {
+        eprintln!("[vv-host] 快照索引写不进 index.jsonl（那一版文件本身在盘上）");
+    }
+}
+
+/// 帽：只留最近 `KEEP_SNAPSHOTS` 版。剪枝失败同样只出声（盘占用回收，⛔ 是那一枪的下落）。
+fn prune(root: &Path) {
+    let dir = root_of_snapshots(root);
+    let Ok(entries) = fs::read_dir(&dir) else { return };
+    let mut seqs: Vec<u64> = entries
+        .flatten()
+        .filter(|e| e.path().is_dir())
+        .filter_map(|e| e.file_name().to_string_lossy().parse::<u64>().ok())
+        .collect();
+    seqs.sort_unstable();
+    if seqs.len() <= KEEP_SNAPSHOTS {
+        return;
+    }
+    for seq in seqs.iter().take(seqs.len() - KEEP_SNAPSHOTS) {
+        let _ = fs::remove_dir_all(dir.join(seq.to_string()));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn tmp(tag: &str) -> PathBuf {
+        let p = std::env::temp_dir().join(format!("vvsnap-{}-{}", tag, std::process::id()));
+        let _ = fs::remove_dir_all(&p);
+        fs::create_dir_all(&p).unwrap();
+        p
+    }
+
+    #[test]
+    fn existing_file_keeps_a_snapshot_of_the_old_bytes() {
+        let root = tmp("overwrite");
+        fs::write(root.join("top.djs"), r#"{"cells":[1]}"#).unwrap();
+        write_with_snapshot(&root, &root.join("top.djs"), br#"{"cells":[2]}"#).unwrap();
+        let snap = root.join(".vv/snapshots/1/top.djs");
+        assert!(snap.is_file(), "覆盖写之前那一份必须在快照里");
+        assert_eq!(fs::read(&snap).unwrap(), br#"{"cells":[1]}"#.to_vec(), "快照必须是被换掉的那份原文，⛔ 是新文");
+        assert_eq!(fs::read_to_string(root.join("top.djs")).unwrap(), r#"{"cells":[2]}"#);
+        let index = fs::read_to_string(root.join(".vv/snapshots/index.jsonl")).unwrap();
+        assert_eq!(index.lines().count(), 1, "index 要记下这一版");
+        assert!(index.contains("\"seq\":1") && index.contains("top.djs"), "红名要点名 seq 与 rel：{index}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_new_file_leaves_no_snapshot() {
+        let root = tmp("create");
+        write_with_snapshot(&root, &root.join("new.djs"), b"{}".as_slice()).unwrap();
+        assert!(root.join("new.djs").is_file());
+        assert!(!root.join(".vv").exists(), "本来不存在＝没有上一版可留，⛔ 为此建一棵空树");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn snapshot_failure_refuses_the_whole_write_and_leaves_the_file_alone() {
+        // `.vv/snapshots` 被一颗同名**文件**占住 ⇒ create_dir_all 必然失败＝"这一枪写不成快照"那支。
+        let root = tmp("blocked");
+        fs::create_dir_all(root.join(".vv")).unwrap();
+        fs::write(root.join(".vv").join("snapshots"), "not a dir").unwrap();
+        fs::write(root.join("top.djs"), "OLD").unwrap();
+        let err = write_with_snapshot(&root, &root.join("top.djs"), b"NEW".as_slice()).unwrap_err();
+        assert!(!err.to_string().is_empty(), "报错要说得出为什么");
+        assert_eq!(fs::read_to_string(root.join("top.djs")).unwrap(), "OLD", "写不成快照就⛔ 动用户那份");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_cap_prunes_oldest_and_keeps_the_newest() {
+        let root = tmp("cap");
+        fs::write(root.join("top.djs"), "v0").unwrap();
+        for i in 1..=(KEEP_SNAPSHOTS + 5) {
+            let body = format!("v{i}");
+            write_with_snapshot(&root, &root.join("top.djs"), body.as_bytes()).unwrap();
+        }
+        let dir = root.join(".vv/snapshots");
+        let kept = fs::read_dir(&dir).unwrap().flatten()
+            .filter(|e| e.path().is_dir() && e.file_name().to_string_lossy().parse::<u64>().is_ok())
+            .count();
+        assert_eq!(kept, KEEP_SNAPSHOTS, "留住的版数必须恰等于帽");
+        let newest = dir.join((KEEP_SNAPSHOTS + 5).to_string()).join("top.djs");
+        assert_eq!(fs::read_to_string(&newest).unwrap(), format!("v{}", KEEP_SNAPSHOTS + 4), "最新那一版留的是它被换掉前的正文");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn paths_outside_the_project_are_written_without_a_snapshot() {
+        let root = tmp("outsider");
+        let outside = std::env::temp_dir().join(format!("vvsnap-outside-{}", std::process::id()));
+        let _ = fs::remove_file(&outside);
+        fs::write(&outside, "OLD").unwrap();
+        write_with_snapshot(&root, &outside, b"NEW".as_slice()).unwrap();
+        assert_eq!(fs::read_to_string(&outside).unwrap(), "NEW", "根外那颗也要写得成（原生另存框）");
+        assert!(!root.join(".vv").exists(), "⛔ 把别人的目录的账写进这颗工程的 `.vv/`");
+        let _ = fs::remove_file(&outside);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn snapshots_of_nested_paths_keep_the_directory_shape() {
+        let root = tmp("nested");
+        fs::create_dir_all(root.join("deep")).unwrap();
+        fs::write(root.join("deep").join("x.v"), "1").unwrap();
+        write_with_snapshot(&root, &root.join("deep").join("x.v"), b"2".as_slice()).unwrap();
+        let hit = root.join(".vv/snapshots/1/deep/x.v");
+        assert!(hit.is_file(), "深层那颗的快照要留住目录形状，读者才认得出那是哪一颗");
+        assert_eq!(fs::read_to_string(&hit).unwrap(), "1");
+        let _ = fs::remove_dir_all(&root);
+    }
+}

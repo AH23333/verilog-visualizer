@@ -9,7 +9,7 @@
  *     文件管理归原生 Explorer。
  */
 import * as vscode from 'vscode';
-import { broadcastConfigChanged, broadcastBindingsChanged, dispatchAndReply, projectRoot, registerWebviewSink, unregisterWebviewSink } from './dispatch';
+import { broadcastConfigChanged, broadcastBindingsChanged, dispatchAndReply, projectRoot, registerWebviewSink, unregisterWebviewSink, vscodeFs } from './dispatch';
 import { clearActiveCanvas, pushToActiveCanvas, setActiveCanvas } from './activeCanvas';
 import { loadWebviewHtml, webviewRoots } from './webviewAssets';
 import { AUTOOPEN_ENV, isBuiltIntoThisApp, shouldAutoOpen } from './startupPolicy';
@@ -41,7 +41,7 @@ import { agentReadout, applyBackendFromSettings } from './agentRuntime';
 import { startMcpBridge } from './mcpBridge';
 import { markActivationStart, markActivated } from './activationTrail';
 import { hostState } from './hostState';
-import { ProjectStore, type FsLike } from './projectStore';
+import { ProjectStore } from './projectStore';
 import { watcherGlobs, isBindablePath, rootRel } from './verilogDomain';
 
 const VIEW_TYPE = 'verilogVisualizer';
@@ -59,7 +59,9 @@ export function activate(context: vscode.ExtensionContext) {
   registerShellTools();              // R250／#176：shell.exec（契约说 mcp-only，闸②信契约）       // 批次二：bindings/circuits/res/compile/sys 四族十四工具（§15 范式）
   registerRpcTools();          // 阶段三第一刀：RPC 面那批也上同一张执行器（闸与账⛔ 有两套；在册名单由 vscodeShell 三向对账锁钉）
   markActivated('tools');
-  const storeFactory = () => new ProjectStore(vscodeFsLike(projectRoot(context)), '@root');
+  // R276／#179 那颗进路：写盘适配器只许一颗主人（旧形这里另抄了一份与 `dispatch.vscodeFs` 逐字相同的
+  // `vscodeFsLike`＝同一件事各挂一条线，改一处另一处照旧＝回退网照一颗挂会漏掉另一颗）。
+  const storeFactory = () => new ProjectStore(vscodeFs(projectRoot(context)), '@root');
   const moduleTree = new ModuleTree();
   const hierarchyTree = new HierarchyTree(makeHierBindingResolver(context));
   const sandboxTree = new SandboxTree(storeFactory, () => getCircuitsSet(context));
@@ -446,7 +448,7 @@ export function activate(context: vscode.ExtensionContext) {
     }),
   );
   // 协议⑤：工程层 .vv/api.json 契约覆盖（只收窄/只关开关；固有属性越权＝整份拒）。
-  // ⚠ 这一拍现在只为两件事：**开机把"被拒的原因"说给用户听**＋**给下面那颗桥决定开不开门排队**（R241／#174）。
+  // ⚠ 这一拍现在只为两件事：**开机把"被拒的原因"说给用户听**＋**给下面那颗桥决定开不开门排队**（R242／#174）。
   //   判定用的生效账＝每一发决策头上 `refreshApiContract` 现读（`executeTool` 与文档通道那颗写面），
   //   ⛔ 再在这里写"改档要重载窗口"那一类话（卷首禁项）。
   void refreshApiContract(context).then((rejects) => {
@@ -589,33 +591,5 @@ function wirePanel(context: vscode.ExtensionContext, panel: vscode.WebviewPanel)
 
 /* ============ 小工具 ============ */
 
-/** `workspace.fs` → ProjectStore 的 FsLike（@root 相对路径落回 Uri；语义与 dispatch.vscodeFs 同一把） */
-function vscodeFsLike(rootUri: vscode.Uri): FsLike {
-  const toUri = (abs: string) => {
-    const rel = abs.startsWith('@root') ? abs.slice('@root'.length).replace(/^\/+/, '') : abs;
-    return rel ? vscode.Uri.joinPath(rootUri, ...rel.split('/')) : rootUri;
-  };
-  return {
-    readFile: (p) => then(vscode.workspace.fs.readFile(toUri(p))),
-    writeFile: async (p, d) => { await then(vscode.workspace.fs.writeFile(toUri(p), d)); },
-    createDir: async (p) => { await then(vscode.workspace.fs.createDirectory(toUri(p))); },
-    remove: async (p, recursive) => { await then(vscode.workspace.fs.delete(toUri(p), { recursive, useTrash: false })); },
-    rename: async (from, to) => { await then(vscode.workspace.fs.rename(toUri(from), toUri(to), { overwrite: false })); },
-    copy: async (from, to) => { await then(vscode.workspace.fs.copy(toUri(from), toUri(to), { overwrite: true })); },
-    stat: async (p) => {
-      try {
-        const s = await vscode.workspace.fs.stat(toUri(p));
-        return { type: s.type === vscode.FileType.Directory ? 'dir' : 'file', size: s.size, mtimeMs: s.mtime };
-      } catch { return null; }
-    },
-    readDir: async (p) => {
-      try {
-        const entries = await vscode.workspace.fs.readDirectory(toUri(p));
-        // X4：符号链接带上 'link' 记号（目录软链 ⇒ walk 侧整支跳过，防循环 symlink 死循环 collect）
-        const kind = (t: number): 'file' | 'dir' | 'link' =>
-          (t & vscode.FileType.SymbolicLink) ? 'link' : t === vscode.FileType.Directory ? 'dir' : 'file';
-        return entries.map(([name, type]) => ({ name, type: kind(type) }));
-      } catch { return []; }
-    },
-  };
-}
+// R276／#179：`workspace.fs` → `FsLike` 那颗进路只许一颗主人，住在 `extension/src/dispatch.ts` 的 `vscodeFs`。
+// 旧形这里另抄了一份逐字相同的 `vscodeFsLike`（＝"同一形状各挂一条线"）：符号链接记号那一族当初就是两边各改一遍才凑齐的。

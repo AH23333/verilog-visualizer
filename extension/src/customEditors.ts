@@ -168,8 +168,13 @@ export class VvDocProvider implements vscode.CustomEditorProvider<VvCircuitDocum
           await document.pushToWebview({ vvh: 'doc', op: 'bindingsWritten', written: done.length });
           broadcastBindingsChanged();
         } catch (e) {
-          auditToolCall(this._context, { ref: 'doc:completeBindings', subject: 'ui', channel: 'doc', verdict: 'error', ms: 0, args: { op: 'completeBindings' }, note: String(e instanceof Error ? e.message : e) });
-          void vscode.window.showErrorMessage(t('写全绑定失败：{err}', { err: String(e instanceof Error ? e.message : e) }));
+          const why = String(e instanceof Error ? e.message : e);
+          auditToolCall(this._context, { ref: 'doc:completeBindings', subject: 'ui', channel: 'doc', verdict: 'error', ms: 0, args: { op: 'completeBindings' }, note: why });
+          // R273／#188：落盘失败也要有一张**画布上的脸**。旧形只发一颗原生 toast（画布那条提示条⛔ 收到任何回执＝
+          // 不会自灭，用户视角是"按了没反应"），而桌面壳连 toast 都⛔ 有＝同一次失败两壳两种下落。
+          // ⛔ 复用 `revert`／`bindingsWritten`：前者语义是"盖回磁盘真值"（这里画布⛔ 该动），后者是一句成功回执。
+          void document.pushToWebview({ vvh: 'doc', op: 'bindingsWriteFailed', docName, reason: 'writeFailed', why });
+          void vscode.window.showErrorMessage(t('写全绑定失败：{err}', { err: why }));
         }
         return;
       }

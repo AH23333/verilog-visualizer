@@ -9,16 +9,22 @@
 //   windowsHide 恒真（仓库老规矩：跑批/后台⛔ 弹黑窗——这条对 agent 触发的命令同样成立）。
 // 审批链：契约 requiresApproval:true ⇒ toolRegistry 执行器对非交互调用方走 HITL（R224 事实卡：
 //   shared/approvalFacts.ts 折命令头 160 字）。interactive 的 UI 面被闸②挡死，审批弹窗天然＝唯一脸。
+// #178 第一件（§10.4 回退点的**记账半颗**）：每一枪在**动盘之前**先摘一次仓库位置（head＋脏位），
+//   随回包交回并写进审计那行的 note（句子主人＝shared/rollbackFacts.ts，桌面 Rust 镜像同吃一张成对夹具）。
+//   ⚠ 这不是 undo：程序⛔ 能把工作树还原回去（快照栈归 §10 另役），它只让"想回去的人"查得到那一枪之前在哪。
+//   探针⛔ 借 sys.exec 自己跑（回退点是安全读数，不能要靠人点头才拿得到），走只读的两句 git。
 // ============================================================================
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { registerTool } from './toolRegistry';
 import { projectRoot } from './dispatch';
+import { VVRollbackFacts } from '../../shared/rollbackFacts';
 
 const execFileP = promisify(execFile);
 const TIMEOUT_MS = 120_000;
 const HEAD_CAP = 4096;
 const TAIL_CAP = 4096;
+const ROLLBACK_PROBE_MS = 5_000;
 let registered = false;
 
 /** 整段输出超过帽＝头尾各取一段、中间点名省了多少（⛔ 悄悄掐尾巴＝#133 那族"被裁了没人说"）。 */
@@ -28,12 +34,43 @@ function capOut(s: string): { text: string; truncated: boolean } {
   return { text: s.slice(0, HEAD_CAP) + `\n\n……（中间省略 ${dropped} 字）……\n\n` + s.slice(-TAIL_CAP), truncated: true };
 }
 
+/** 一句失败原因（⛔ 整段 stack；git 的 fatal 行就在 message 头几行，60 字帽由主人那颗负责）。 */
+function whyOf(e: unknown): string {
+  const m = String((e as Error)?.message ?? e).split('\n').map((s) => s.trim()).filter(Boolean);
+  return m.find((s) => /fatal|error|ENOENT/i.test(s)) ?? m[0] ?? 'unknown';
+}
+
+/**
+ * 回退点探针：两枪 git 并发跑（各自 5s 帽），三颗读数**可以全拿不到**——
+ * `head:null` ＋一句 `why` 才是诚实的脸；把"查不到"折成"干净"是本仓反复登记的那一族。
+ * `dirty` 单独一档：拿到 sha 而没拿到脏位（status 超时）是合法组合，两维⛔ 互相顶包。
+ */
+export async function probeRollback(cwd: string): Promise<VVRollbackFacts> {
+  const git = (args: string[]) => execFileP('git', args, {
+    cwd, timeout: ROLLBACK_PROBE_MS, windowsHide: true, maxBuffer: 512 * 1024, encoding: 'utf8',
+  });
+  const headP = git(['rev-parse', 'HEAD']).then((r) => String(r.stdout ?? '').trim());
+  const dirtyP = git(['status', '--porcelain']).then((r) => String(r.stdout ?? '').trim().length > 0);
+  const out: VVRollbackFacts = { head: null, dirty: null, why: null };
+  const whys: string[] = [];
+  try {
+    const sha = await headP;
+    out.head = sha || null;                                    // 空串⛔ 进账（读成"仓库没有 commit"）
+    if (!sha) whys.push('rev-parse: 空输出');
+  } catch (e) { whys.push(`rev-parse: ${whyOf(e)}`); }
+  try {
+    out.dirty = await dirtyP;
+  } catch (e) { whys.push(`status: ${whyOf(e)}`); }            // dirty 保持 null＝未知，⛔ 折成 false
+  out.why = whys.length ? whys.join(' | ') : null;
+  return out;
+}
+
 export function registerShellTools(): void {
   if (registered) return;                      // 先例＝toolsDomain 的模块级 registered 旗（重复 activate＝编程错误会炸同 id 二次注册）
   registered = true;
   registerTool({
     id: 'sys.exec', title: '跑一条命令（逃生舱）',
-    description: 'T3 逃生舱：工程根起一条命令（先开 verilogViz.agent.allowShell 开关，再每枪 HITL 点头；⛔ 常驻进程，超时帽 120s，输出回交尾 8KB）。',
+    description: 'T3 逃生舱：工程根起一条命令（先开 verilogViz.agent.allowShell 开关，再每枪 HITL 点头；⛔ 常驻进程，超时帽 120s，输出回交尾 8KB；每一枪落账前先记回退点 rollback head/dirty＝只记位置、⛔ 自动还原）。',
     schema: {
       type: 'object',
       properties: {
@@ -45,10 +82,13 @@ export function registerShellTools(): void {
       if (!command) throw new Error('[API_BAD_ARGS] sys.exec：command⛔ 空（空串不跑，跑＝骗票）');
       // R252／#177：走到这儿＝开关已开（闸在 toolRegistry，⛔ 弹票前拦）且人已点头（审批在执行器）。
       const root = projectRoot(context);
+      const cwd = root.fsPath ?? root.path ?? String(root);
       const t0 = Date.now();
+      // 回退点在**动盘之前**摘（#178 第一件）：这一枪改了什么，事后只能靠这一行 sha＋脏位回溯。
+      const rollback = await probeRollback(cwd);
       try {
         const { stdout, stderr } = await execFileP('cmd.exe', ['/C', command], {
-          cwd: root.fsPath ?? root.path ?? String(root),
+          cwd,
           timeout: TIMEOUT_MS,
           windowsHide: true,
           maxBuffer: 8 * 1024 * 1024,
@@ -56,7 +96,7 @@ export function registerShellTools(): void {
         });
         const o = capOut(String(stdout ?? ''));
         const e = capOut(String(stderr ?? ''));
-        return { exitCode: 0, timedOut: false, exitMs: Date.now() - t0, stdout: o.text, truncated: o.truncated || e.truncated, tail: e.text };
+        return { exitCode: 0, timedOut: false, exitMs: Date.now() - t0, stdout: o.text, truncated: o.truncated || e.truncated, tail: e.text, rollback };
       } catch (err) {
         const e2 = err as { killed?: boolean; code?: number; stdout?: string; stderr?: string };
         const o = capOut(String(e2.stdout ?? ''));
@@ -67,6 +107,7 @@ export function registerShellTools(): void {
           stdout: o.text,
           truncated: o.truncated,
           tail: capOut(String(e2.stderr ?? '')).text,
+          rollback,
         };
       }
     },

@@ -341,8 +341,8 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // 与扩展壳 toolsShell.ts 同枪：requires_approval 恒真＝每枪过浮卡；perm process 在册枚举。
         id: "sys.exec",
         title: "跑一条命令（逃生舱）",
-        description: "T3 逃生舱：工程根起一条命令（先开 verilogViz.agent.allowShell 开关，再每枪 HITL 点头；⛔ 常驻进程，超时帽 120s，输出回交尾 8KB）。",
-        returns: "{exitCode,timedOut,exitMs,stdout,truncated,tail}",
+        description: "T3 逃生舱：工程根起一条命令（先开 verilogViz.agent.allowShell 开关，再每枪 HITL 点头；⛔ 常驻进程，超时帽 120s，输出回交尾 8KB；每一枪落账前先记回退点 rollback head/dirty＝只记位置、⛔ 自动还原）。",
+        returns: "{exitCode,timedOut,exitMs,stdout,truncated,tail,rollback:{head:string|null,dirty:boolean|null,why:string|null}}",
         perm: "process",
         side_effects: "process",
         requires_approval: true,
@@ -498,7 +498,11 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
     if tool.is_empty() {
         let msg = "[API_BAD_REQUEST] 请求缺 tool 字段（那一枪没人知道你要打哪颗）".to_string();
         audit::log(root, "(无 tool)", crate::gates::verdict_for("BAD_REQUEST"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
-        return json!({ "id": id, "ok": false, "code": "BAD_REQUEST", "message": msg, "traceId": trace }).to_string();
+        // R268／#184：这一支此前⛔ 带 hint——同一颗输入扩展壳交回 `BAD_REQUEST`＋一句怎么修，桌面只给半句，
+        // 而"协议错不说怎么修＝让调用方猜"是这颗档自己那条断言（`handle_line_refuses_without_lying`）。
+        // 文案⛔ 在这里手抄第二遍：吃那颗码的主人 `gates::hint_for`。
+        return json!({ "id": id, "ok": false, "code": "BAD_REQUEST", "message": msg, "traceId": trace,
+            "hint": crate::gates::hint_for("BAD_REQUEST") }).to_string();
     }
     let dt = match DESKTOP_TOOLS.iter().find(|t| t.id == tool) {
         Some(t) => t,
@@ -599,15 +603,22 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
             root,
             args.get("doc").and_then(|v| v.as_str()).unwrap_or(""),
         ))),
-        // 写面五颗：实体在 protocol 那几颗（与 RPC 桥同一实现体），经宿主分发（R163-C）。
-        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" => {
+        // 写面（`side_effects≠none`）那几颗：实体在 protocol 那几颗（与 RPC 桥同一实现体），经宿主分发（R163-C）。
+        // ⚠ 这颗 or-list 与注册表**分家过一次**：R250 加 `sys.exec` 时只补了 `TauriHost::write_tool` 那条臂（384 行），
+        //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
+        //   逃生舱⛔ 打得响，而 R254 那颗开关格三档全停在审批前后、量不到这一跳（名册 466"下一跳还执行得到吗"）。
+        //   补这颗的静态尺＝`every_registry_tool_has_a_dispatch_arm`（注册表颗名逐颗问分发）。
+        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" => {
             host.write_tool(&tool, &args).map_err(|e| (err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e))
         }
         _ => Err(("HANDLER_ERROR".into(), "在册而⛔ 分发臂（注册表与 match 分家）".into())),
     };
     match outcome {
         Ok(result) => {
-            audit::log(root, &tool, if dt.requires_approval { "approved" } else { "auto" }, t0.elapsed().as_micros(), &trace, &args, None, "agent", "mcp");
+            // #178 第一件：回退点那句跟着**成功那行**进账（谁有 `rollback` 谁说，⛔ 给别的工具凭空造一句；
+            // 扩展壳同规则＝`toolRegistry` 吃 `shared/rollbackFacts.ts::rollbackNoteOf`）。
+            let note = rollback_note_of(&result);
+            audit::log(root, &tool, if dt.requires_approval { "approved" } else { "auto" }, t0.elapsed().as_micros(), &trace, &args, note.as_deref(), "agent", "mcp");
             json!({ "id": id, "ok": true, "result": result }).to_string()
         }
         Err((code, message)) => {
@@ -1111,12 +1122,15 @@ fn serve_loop(_root: PathBuf, _app: AppHandle) {}
 /// R250／#176：T3 逃生舱执行体。三颗护栏＝超时帽 120s・cwd 钉工程根・输出头尾各 4096 字（中间点名省了多少，
 /// ⛔ 悄悄掐尾＝#133 那族"被裁了没人说"）。两条读线程先抽干管道再收 status＝防大输出把 wait 挂成死锁。
 /// windowsHide 同源规矩：CREATE_NO_WINDOW（cmd 黑窗⛔ 弹——agent 触的枪也炸不得用户的桌面）。
+/// #178 第一件：动盘**之前**先摘一次回退点（head＋脏位），随回包交回并写进成功那行的 note——
+/// 这一行只说得出"这一枪之前仓库在哪"，⛔ 还原（快照栈归 §10 另役），所以它进的是**审计账**而不是提示语。
 fn run_shell(root: &Path, args: &Value) -> Result<Value, String> {
     use std::io::Read;
     let command = args.get("command").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
     if command.is_empty() {
         return Err(errf("BAD_ARGS", "sys.exec：command ⛔ 空（空串不跑，跑＝骗票）"));
     }
+    let rollback = probe_rollback(root);
     let mut c = std::process::Command::new("cmd");
     c.args(["/C", &command])
         .current_dir(root)
@@ -1164,6 +1178,130 @@ fn run_shell(root: &Path, args: &Value) -> Result<Value, String> {
         "stdout": stdout,
         "truncated": tr1 || tr2,
         "tail": tail,
+        "rollback": { "head": rollback.head, "dirty": rollback.dirty, "why": rollback.why },
+    }))
+}
+
+/// #178 第一件：回退点三档（TS 同形状＝`shared/rollbackFacts.ts::VVRollbackFacts`）。
+/// 三颗**都可⛔ 得**，且 `None` 与"在场但空"是两种下落——⛔ 把"查不到"折成"干净"（`dirty:null`＝未知）。
+#[derive(Default)]
+struct RollbackFacts {
+    head: Option<String>,
+    dirty: Option<bool>,
+    why: Option<String>,
+}
+
+/// 进账那句话的**桌面渲染**：与 TS 主人 `renderRollback` 逐字同形，成对判据＝`shared/rollbackFixtures.json`
+/// （臂 `rollback_note_matches_shared_fixtures` 两头吃同一张表；两壳各写一遍＝同一事实两份账两个样，
+/// 与 `GRANTS_FAIL_OPEN_TAIL`／`approvalFacts` 同一族病）。
+fn render_rollback(f: &RollbackFacts) -> String {
+    // 空串 sha 也一律 unknown（夹具 `_形状规矩` 那条；TS 主人 `r.head || 'unknown'` 同口径）
+    let head = f.head.as_deref().filter(|s| !s.is_empty()).unwrap_or("unknown");
+    let dirty = match f.dirty { Some(true) => "true", Some(false) => "false", None => "unknown" };
+    let mut why = String::new();
+    if let Some(w) = f.why.as_deref().filter(|s| !s.is_empty()) {
+        // 账本一行＝一条记录：换行连续段压成一颗空格（TS 的 `/[\r\n]+/g` 同法），帽 60 **码点**
+        //（TS 主人同一口径——按 UTF-16 单位切就得到两壳两种截法，名册 921～924 那族"单位没名字"）。
+        let mut flat = String::new();
+        let mut in_nl = false;
+        for ch in w.chars() {
+            if ch == '\r' || ch == '\n' {
+                if !in_nl { flat.push(' '); in_nl = true; }
+            } else { in_nl = false; flat.push(ch); }
+        }
+        let cut: String = flat.chars().take(60).collect();
+        why = format!(" why={cut}");
+    }
+    format!("rollback head={head} dirty={dirty}{why}")
+}
+
+/// 只读的一枪 git（⛔ 借 sys.exec 自己：回退点是安全读数，⛔ 要靠人点头才拿得到）。
+/// `Command::output()` 会无限等（git 等锁＝整条桥挂），所以照 `run_shell` 那圈 try_wait＋kill；
+/// 两条管道仍旧先抽干再收，防大输出把子进程堵在写口上（`status --porcelain` 在整仓脏时可以很大）。
+fn git_probe(root: &Path, args: &[&'static str], budget_ms: u64) -> Result<String, String> {
+    use std::io::Read;
+    let mut c = std::process::Command::new("git");
+    c.args(args)
+        .current_dir(root)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW（同一句老规矩：⛔ 弹黑窗）
+    }
+    let mut child = c.spawn().map_err(|e| format!("spawn git 失败：{e}"))?;
+    let mut so = child.stdout.take().expect("git_probe：stdout 管道不在（piped 未生效？）");
+    let mut se = child.stderr.take().expect("git_probe：stderr 管道不在（piped 未生效？）");
+    let h1 = std::thread::spawn(move || { let mut s = String::new(); let _ = so.read_to_string(&mut s); s });
+    let h2 = std::thread::spawn(move || { let mut s = String::new(); let _ = se.read_to_string(&mut s); s });
+    let t0 = std::time::Instant::now();
+    let code = loop {
+        match child.try_wait() {
+            Ok(Some(st)) => break st.code(),
+            Ok(None) => {
+                if t0.elapsed().as_millis() as u64 >= budget_ms {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(format!("timeout {}ms", budget_ms));
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            Err(e) => return Err(format!("try_wait 失败：{e}")),
+        }
+    };
+    let out = h1.join().unwrap_or_default();
+    let errb = h2.join().unwrap_or_default();
+    match code {
+        Some(0) => Ok(out),
+        Some(n) => Err(why_line(&errb, &format!("exit={n}"))),
+        None => Err(why_line(&errb, "被信号终止")),
+    }
+}
+
+/// git 那句 fatal 里挑一行（⛔ 整段 stderr 进账：60 字帽由渲染主人负责，但取第一颗有意义的行更省帽）。
+fn why_line(stderr_text: &str, fallback: &str) -> String {
+    stderr_text
+        .lines()
+        .map(|l| l.trim())
+        .find(|l| l.contains("fatal") || l.contains("error"))
+        .map(|l| l.to_string())
+        .unwrap_or_else(|| fallback.to_string())
+}
+
+/// 回退点探针：两枪 git **并发**（各自 5s 帽＝最坏那一拍⛔ 叠成 10s，与扩展壳 `probeRollback` 同口径）。
+fn probe_rollback(root: &Path) -> RollbackFacts {
+    const BUDGET_MS: u64 = 5_000;
+    let r1 = root.to_path_buf();
+    let r2 = root.to_path_buf();
+    let head_p = std::thread::spawn(move || git_probe(&r1, &["rev-parse", "HEAD"], BUDGET_MS));
+    let dirty_p = std::thread::spawn(move || git_probe(&r2, &["status", "--porcelain"], BUDGET_MS));
+    let mut f = RollbackFacts::default();
+    let mut whys: Vec<String> = Vec::new();
+    match head_p.join().unwrap_or_else(|_| Err("rev-parse 线程炸了".into())) {
+        Ok(out) => {
+            let sha = out.trim().to_string();
+            if sha.is_empty() { whys.push("rev-parse: 空输出".into()); } else { f.head = Some(sha); }
+        }
+        Err(e) => whys.push(format!("rev-parse: {e}")),
+    }
+    match dirty_p.join().unwrap_or_else(|_| Err("status 线程炸了".into())) {
+        Ok(out) => f.dirty = Some(!out.trim().is_empty()),
+        Err(e) => whys.push(format!("status: {e}")),
+    }
+    f.why = if whys.is_empty() { None } else { Some(whys.join(" | ")) };
+    f
+}
+
+/// 回包里带了 `rollback` 才说这句话（⛔ 给别的工具凭空造一句）；形状不合交给渲染器的 unknown——
+/// "这一枪没记回退点"本身就是要看得见的事实（TS 同名那颗 `rollbackNoteOf` 同规则）。
+fn rollback_note_of(v: &Value) -> Option<String> {
+    let raw = v.get("rollback")?;
+    if !raw.is_object() { return None; }
+    Some(render_rollback(&RollbackFacts {
+        head: raw.get("head").and_then(|s| s.as_str()).filter(|s| !s.is_empty()).map(|s| s.to_string()),
+        dirty: raw.get("dirty").and_then(|d| d.as_bool()),
+        why: raw.get("why").and_then(|w| w.as_str()).map(|s| s.to_string()),
     }))
 }
 #[cfg(test)]
@@ -1209,6 +1347,8 @@ mod tests {
     struct FakeHost {
         allow: bool,
         seen: Vec<(String, Value)>,
+        /// 走到**实体分发**那一步的颗名（`write_tool` 被叫过＝外层 match 有那条臂；#178 现读到的那颗分家病靠这颗量）。
+        writes: Vec<String>,
     }
     impl BridgeHost for FakeHost {
         fn approval(&mut self, tool: &str, facts: &Value) -> bool {
@@ -1216,11 +1356,12 @@ mod tests {
             self.allow
         }
         fn write_tool(&mut self, tool: &str, _args: &Value) -> Result<Value, String> {
+            self.writes.push(tool.to_string());
             Err(errf("NOT_REGISTERED", format!("{tool}：FakeHost ⛔ 落盘（点头链归活验档）")))
         }
     }
     fn fake(allow: bool) -> FakeHost {
-        FakeHost { allow, seen: Vec::new() }
+        FakeHost { allow, seen: Vec::new(), writes: Vec::new() }
     }
 
     #[test]
@@ -1279,6 +1420,148 @@ mod tests {
         assert_eq!(out3["code"], serde_json::json!("ALLOW_CLOSED"), "摘了开关还放行＝现读只单向");
         assert!(h3.seen.is_empty());
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// 从一段源码文本里摘出**双引号包着的点分名字**（工具 id 的形状），先把 `//` 注释抹掉——
+    /// 本档的注释里就写着工具名，不抹会把尺自己的正文数进去（名册 483／790 那一族）。
+    fn dotted_names_in_code(src: &str) -> Vec<String> {
+        let code: String = src.lines().map(|l| match l.find("//") {
+            Some(i) => &l[..i],
+            None => l,
+        }).collect::<Vec<_>>().join("\n");
+        let mut out: Vec<String> = Vec::new();
+        let mut cur = String::new();
+        let mut in_str = false;
+        let mut esc = false;
+        for ch in code.chars() {
+            if in_str {
+                if esc { esc = false; continue; }
+                if ch == '\\' { esc = true; continue; }
+                if ch == '"' {
+                    if cur.contains('.') && !cur.contains(' ') { out.push(cur.clone()); }
+                    cur.clear(); in_str = false;
+                } else { cur.push(ch); }
+            } else if ch == '"' { in_str = true; cur.clear(); }
+        }
+        out
+    }
+
+    /// #178 现读挖出的那颗病本体：注册表加了 `sys.exec`，`TauriHost::write_tool` 补了臂，
+    /// 而 `handle_line` 外层那颗 match 的 or-list 没补 ⇒ 桌面（唯一主发货形态）每一枪点头之后落进 `_`
+    /// ＝"在册而⛔ 分发臂"，逃生舱⛔ 打得响；R254 那颗开关格三档全停在审批前后，量不到下一跳（名册 466）。
+    /// 这颗尺把**两段分发链**都逐颗点名：注册表 ↔ `handle_line` 的 outcome match ↔ `TauriHost::write_tool`。
+    /// ⚠ 锚点用 `.concat()` 拼（本档正文⛔ 出现完整锚串，否则 `split` 会切进测试自己的字面串里）。
+    #[test]
+    fn every_registry_tool_has_a_dispatch_arm() {
+        let src = include_str!("mcpserver.rs");
+        let ids: Vec<&str> = DESKTOP_TOOLS.iter().map(|t| t.id).collect();
+        // 链第一跳：handle_line 的 outcome match（起手锚＝那颗 `let outcome` 的类型标注，尾锚＝⛔-arm）
+        // ⚠ 锚串一律**切成两段再 concat**：整串写在一颗字面串里＝本档正文出现了完整锚，
+        //   "恰一颗"那条自证会数进尺自己的正文（名册 483／790 那族的反向用法）。
+        let head = ["let outcome: Result<Value, (String, String)> = match tool", ".as_str() {"].concat();
+        let tail = ["_ => Err((\"", "HANDLER_ERROR\""].concat();
+        assert_eq!(src.matches(&head).count(), 1, "outcome match 的起手锚不恰一颗＝本尺瞎了（改名/换形要同批改这里）");
+        let region1 = src.split(&head).nth(1).expect("起手锚取不到")
+            .split(&tail).next().expect("尾锚取不到（⛔-arm 换了写法？同批改这里）");
+        let dispatched = dotted_names_in_code(region1);
+        let no_arm: Vec<&str> = ids.iter().filter(|i| !dispatched.iter().any(|d| d.as_str() == **i)).copied().collect();
+        let ghost: Vec<String> = dispatched.iter().filter(|d| !ids.contains(&d.as_str())).cloned().collect();
+        assert!(dispatched.len() >= 10, "outcome match 里只数到 {} 颗＝切片掉了（尺聋，⛔ 当没问题）", dispatched.len());
+        assert!(no_arm.is_empty(), "在册而⛔ 分发臂（点头之后落进 ⛔-arm）：{:?}", no_arm);
+        assert!(ghost.is_empty(), "分发臂里有一颗⛔ 在册（注册表摘了而 match 留着＝死臂）：{:?}", ghost);
+        // 链第二跳：写面（side_effects≠none）那几颗要在 TauriHost::write_tool 有实体臂
+        let wh: Vec<&str> = DESKTOP_TOOLS.iter().filter(|t| t.side_effects != "none").map(|t| t.id).collect();
+        let head2 = ["fn write_tool(&mut self, tool: &str, args: &Value) -> Result<Value, String>", " {"].concat();
+        let tail2 = ["other => Err(errf(\"NOT", "_REGISTERED\""].concat();
+        assert_eq!(src.matches(&head2).count(), 1, "TauriHost::write_tool 的锚不恰一颗（trait 声明那颗以分号收尾，靠花括号区分）");
+        let region2 = src.split(&head2).nth(1).expect("write_tool 起手锚取不到")
+            .split(&tail2).next().expect("write_tool 尾锚取不到");
+        let bodies = dotted_names_in_code(region2);
+        let no_body: Vec<&str> = wh.iter().filter(|i| !bodies.iter().any(|d| d.as_str() == **i)).copied().collect();
+        assert!(bodies.len() >= 5, "write_tool 里只数到 {} 颗＝切片掉了", bodies.len());
+        assert!(no_body.is_empty(), "写面在册而 write_tool ⛔ 实体臂：{:?}", no_body);
+    }
+
+    /// #178：桌面链的**行为**证人（上一那颗静态尺的正件 pair）——开关开着＋人点头，那一枪要真的走到实体分发。
+    /// ⚠ 判据⛔ 只看回包码：FakeHost 自己那句也用 NOT_REGISTERED，码相而归属不同；
+    ///   真判据＝`writes` 里必须有这颗工具名（被叫到＝外层 match 有条臂），且⛔ 见得到"⛔ 分发臂"那句。
+    #[test]
+    fn sys_exec_approved_reaches_the_dispatch_arm() {
+        let root = std::env::temp_dir().join(format!("vv-t3go-{}", crate::audit::trace_id()));
+        std::fs::create_dir_all(root.join(".vscode")).unwrap();
+        std::fs::write(root.join(".vscode").join("settings.json"), r#"{"verilogViz.agent.allowShell": true}"#).unwrap();
+        let mut h = fake(true);
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"sys.exec","args":{"command":"echo t3-dispatch"}}"#, &mut h)).unwrap();
+        assert_eq!(h.seen.len(), 1, "开关开着却⛔ 问人＝审批闸没接上");
+        assert_eq!(h.writes, vec!["sys.exec".to_string()], "点头后没走到实体分发＝外层 match ⛔ 那条臂（本批修的这颗病）");
+        let msg = out["message"].as_str().unwrap_or("");
+        assert!(!msg.contains("⛔ 分发臂"), "回包说的是『在册而⛔ 分发臂』＝注册表与 match 又分家了: {out}");
+        assert_eq!(out["code"], serde_json::json!("NOT_REGISTERED"), "FakeHost 的落盘拒是那颗码（形状变了＝分发链换了，同批改这里）: {out}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// #178 第一件：回退点那句的**成对判据**——同一张 `shared/rollbackFixtures.json`，
+    /// TS 侧 `tests/unit/rollbackFacts.test.ts` 与这里必须交回逐字相同的串（两壳各写一遍＝两份账两个样）。
+    #[test]
+    fn rollback_note_matches_shared_fixtures() {
+        let fx: Value = serde_json::from_str(include_str!("../../shared/rollbackFixtures.json"))
+            .expect("shared/rollbackFixtures.json 读不进（JSON 坏了？）");
+        let cases = fx["cases"].as_array().expect("cases 不是数组");
+        assert!(cases.len() >= 5, "成对夹具只 {} 案＝这颗尺瞎了（颗数掉了要能说出去哪了）", cases.len());
+        for c in cases {
+            let f = &c["facts"];
+            let got = render_rollback(&RollbackFacts {
+                head: f["head"].as_str().map(|s| s.to_string()),
+                dirty: f["dirty"].as_bool(),
+                why: f["why"].as_str().map(|s| s.to_string()),
+            });
+            let want = c["note"].as_str().unwrap_or("?");
+            assert_eq!(got, want, "案[{}] 桌面渲染与夹具不同文", c["name"].as_str().unwrap_or("?"));
+        }
+    }
+
+    /// 那句进账的话**只替带事实的回包说话**（⛔ 给别的工具凭空造一句；形状不合交给 unknown——
+    /// "这一枪没记回退点"本身要看得见，与 TS 同名那颗 `rollbackNoteOf` 同规则）。
+    #[test]
+    fn rollback_note_of_speaks_only_for_payloads_carrying_the_fact() {
+        assert_eq!(rollback_note_of(&json!({ "exitCode": 0 })), None, "⛔ rollback 也造了一句＝给所有工具凭空写上仓库位置");
+        assert_eq!(rollback_note_of(&json!({ "rollback": "nope" })), None, "rollback 不是对象＝交回 undefined（⛔ 折成 unknown 那句）");
+        assert_eq!(rollback_note_of(&json!({ "rollback": {} })),
+            Some("rollback head=unknown dirty=unknown".into()),
+            "空对象＝两颗都没查到，句子要说 unknown 而⛔ 假装有值");
+        assert_eq!(rollback_note_of(&json!({ "rollback": { "head": "", "dirty": "true", "why": null } })),
+            Some("rollback head=unknown dirty=unknown".into()),
+            "空串 head⛔ 进账（读成『仓库没有 commit』）；dirty 是字符串⛔ 是布尔＝未知");
+    }
+
+    /// 探针的**诚实档**：拿不到就说 unknown＋一句 why，⛔ 把"查不到"折成"干净"。
+    /// ①坏 `.git`（在场而解不开）＝两颗都⛔ 得；②新 `git init`（有仓、⛔ 有 commit）＝sha⛔ 得而脏位照拿得——
+    /// 两维各自说话，⛔ 互相顶包（夹具第 5 案的真盘版）。
+    #[test]
+    fn probe_rollback_keeps_the_two_dimensions_apart_when_git_cannot_answer() {
+        let base = std::env::temp_dir().join(format!("vv-rollback-{}", crate::audit::trace_id()));
+        std::fs::create_dir_all(&base).unwrap();
+        // ①一颗假 .git 档（git 认它是 gitdir 指针，读不懂⇒ 两问都失败；本机没装 git 时＝spawn 失败，下落相同）
+        std::fs::write(base.join(".git"), "this is not a gitdir line").unwrap();
+        let broken = probe_rollback(&base);
+        assert!(broken.head.is_none(), "坏 .git 却报出 sha＝那颗数来路不明: {:?}", broken.head);
+        assert!(broken.dirty.is_none(), "坏 .git 却答得出脏不脏＝把\"没看见\"说成\"干净\"");
+        assert!(broken.why.is_some(), "两颗都拿不到而⛔ 一句 why＝账上那句 unknown 说不出为什么");
+        let line = render_rollback(&broken);
+        assert!(line.contains("head=unknown dirty=unknown"), "进账句要念 unknown: {line}");
+        // ②真仓但零 commit：rev-parse 拿不到 sha，status 拿得到"干净"
+        let repo = base.join("repo");
+        std::fs::create_dir_all(&repo).unwrap();
+        let mut init = std::process::Command::new("git");
+        init.args(["init", "-q"]).current_dir(&repo);
+        #[cfg(windows)]
+        { use std::os::windows::process::CommandExt; init.creation_flags(0x0800_0000); }
+        let spawned = init.output();
+        assert!(spawned.is_ok(), "这台机器⛔ 有 git 可执行⇒ 这一支量不到（登记为未验证，别当绿）: {:?}", spawned.err());
+        let fresh = probe_rollback(&repo);
+        assert!(fresh.head.is_none(), "零 commit 的仓报出了 sha＝探针在猜: {:?}", fresh.head);
+        assert_eq!(fresh.dirty, Some(false), "新 init 的仓 status 交空＝脏位该拿得到（⛔ 因 sha 拿不到而一起折成未知）");
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
@@ -1379,7 +1662,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// R200／#150：面向 agent 的那几句话⛔ 再抄第二遍颗数／写面下落（`mcp-server.cjs:80-85` 把
+    /// R200／#150：面向 agent 的那几句话⛔ 再抄第二遍颗数／写面下落（`mcp/mcp-server.cjs:80-85` 把
     /// 卡片 description 与 NOT_REGISTERED 的 message/hint 原样送进 MCP `tools/list` 与报错里）。
     /// ⚠ 只切**卡片体内**：文件头那段是历史（"v1 曾＝只读三颗"），拿整档禁项尺扫＝抓到自己的史料（名册 483 那族）。
     #[test]
@@ -1473,6 +1756,46 @@ mod tests {
         assert_eq!(ghost["code"], json!("NOT_REGISTERED"));
         assert!(ghost["message"].as_str().unwrap().contains("[API_NOT_REGISTERED]"), "两壳同码壳⛔ 掉（§4#18）");
         assert_eq!(ghost["traceId"].as_str().unwrap().len(), 8, "人手里那串＝账上那行");
+    }
+
+    /// R268／#184：非法输入那一族的**桌面那一侧**读者。名册＝`shared/agentEntryFailures.json`，
+    /// 同一张表的另两侧＝扩展壳与那颗发进包里的桥（`tests/unit/mcpBridge.test.ts` 的①②格）。
+    /// ⚠ 两副词表是分层而⛔ 分岔：壳↔执行器用字符串码（这一颗），MCP 客户端↔桥用 JSON-RPC 数值码。
+    /// 名册点了桌面这颗入口而这里没跑到＝那张表的③那格红（在册⛔ 可达・⛔ 有生产者那一维）。
+    #[test]
+    fn agent_entry_failures_match_the_roster() {
+        let fx: Value = serde_json::from_str(include_str!("../../shared/agentEntryFailures.json"))
+            .expect("名册读不出＝先修名册，⛔ 让这颗尺静默跳过");
+        let root = std::env::temp_dir();
+        let mut ran = 0usize;
+        for (class, row) in fx["expects"].as_object().unwrap() {
+            let want = match row.as_object().unwrap().get("desktopPipe") {
+                Some(w) => w,
+                None => continue,
+            };
+            if want.get("skip").is_some() {
+                assert!(!want["skip"].as_str().unwrap().trim().is_empty(), "{}・skip 要写 why", class);
+                continue;
+            }
+            let line = fx["classes"].as_array().unwrap().iter()
+                .find(|c| c["id"].as_str() == Some(class.as_str()))
+                .and_then(|c| c["lines"]["envelope"].as_str())
+                .unwrap_or_else(|| panic!("类 {} 没给 envelope 那一行", class));
+            let out: Value = serde_json::from_str(&handle_line(&root, line, &mut fake(true))).unwrap();
+            assert_eq!(out["ok"], want["ok"], "{}・ok", class);
+            assert_eq!(out["code"], want["code"], "{}·桌面那颗入口交的码与名册不同（同一类非法输入三处两张脸）", class);
+            assert_eq!(out["id"], want["id"], "{}・那颗 id 要照原样还，认不出才交 null", class);
+            if want["traceId"] == json!(true) {
+                assert!(out.get("traceId").is_some(), "{}・协议错也要带得回账的那串", class);
+            }
+            match want.get("hint").and_then(|h| h.as_bool()) {
+                Some(true) => assert!(out.get("hint").is_some(), "{}・协议错不说怎么修＝让调用方猜", class),
+                Some(false) => assert!(out.get("hint").is_none(), "{}・名册说这颗⛔ 许带 hint", class),
+                None => {}
+            }
+            ran += 1;
+        }
+        assert!(ran > 0, "桌面这颗入口一颗案子都没跑＝这一维在尺外空转（名册 996）");
     }
 
     /// R200／#137：缺必填那颗要落 `error`（调用方把枪打歪），⛔ 落 `denied`——那词在扩展壳专指
@@ -1630,13 +1953,13 @@ mod tests {
         std::fs::remove_dir_all(&root).ok();
     }
 
-    /// R241／#174：`.vv/api.json`（能力契约覆盖）也是**每一发现读**——桌面把 `gates::effective(root)`
+    /// R242／#174：`.vv/api.json`（能力契约覆盖）也是**每一发现读**——桌面把 `gates::effective(root)`
     /// 摊在每一发决策头上（Rpc 支路・`doc_line_closed`・`status`・桥的三发），改完那份档下一枪就按新账判。
     /// 为什么还要再立一格：先前那两档各⛔ 够到这一维——`rpc_surface_gate_follows_the_project_overlay`
     /// 把 `fold_api_overlay(Some(…))` 的**字面量结果**直接交给 `gate_rpc`＝证到判定而⛔ 证到"读盘→生效"
     /// （#129 那一族），`bridge_follows_the_project_overlay` 只走"关掉"那一向（名册 939：一族格子期望
     /// 全朝同一个下落时，缓存了第一份也照绿）。这里两个方向都在**同一颗进程**里量。
-    /// 扩展壳同口径的正件＝`tests/unit/extensionHost.test.ts` 的「#174（R241）」那格＋`apiOverlay.test.ts` ⑧ 那组接线锚。
+    /// 扩展壳同口径的正件＝`tests/unit/extensionHost.test.ts` 的「R243（#174 行为格）」与「#174（R243）」两格（rpc 线・文档通道，各两向）＋`apiOverlay.test.ts` ⑧ 那组接线锚。
     #[test]
     fn bridge_rereads_the_overlay_file_on_every_call() {
         let root = std::env::temp_dir().join(format!("vv-mcp-ov-hot-{}", audit::trace_id()));
@@ -1648,7 +1971,7 @@ mod tests {
         assert_eq!(cut["code"], json!("SURFACE_DENIED"), "起手要被那份关档拦住（否则下面「改回开着后放行」量不到东西）：{cut}");
         std::fs::write(root.join(".vv/api.json"), open).unwrap();
         let ok: Value = serde_json::from_str(&handle_line(&root, r#"{"id":2,"tool":"sys.listTools"}"#, &mut fake(true))).unwrap();
-        assert_eq!(ok["ok"], json!(true), "改回开着之后下一枪仍被拦＝生效账被 cache 在第一发上（扩展壳 R241 之前正是这么坏的）：{ok}");
+        assert_eq!(ok["ok"], json!(true), "改回开着之后下一枪仍被拦＝生效账被 cache 在第一发上（扩展壳 R242 之前正是这么坏的）：{ok}");
         std::fs::write(root.join(".vv/api.json"), closed).unwrap();
         let cut2: Value = serde_json::from_str(&handle_line(&root, r#"{"id":3,"tool":"sys.listTools"}"#, &mut fake(true))).unwrap();
         assert_eq!(cut2["code"], json!("SURFACE_DENIED"), "再关一次不生效＝只朝「放宽」那一半现读，收窄还守着旧账：{cut2}");

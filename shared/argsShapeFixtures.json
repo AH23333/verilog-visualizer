@@ -1,6 +1,6 @@
 {
   "_说明": "R221／#131 后半：两壳 argsDigest 的**成对夹具**——形状串的字面写法两壳各自保留（正本 `src-tauri/src/audit.rs:66`：「串形不钉」），但三件事必须同源：① 键名与顺序、② 一颗字符串的**字节数**（⚠ R218 之前扩展壳数的是 UTF-16 单位却标 `B`＝自述⛔ 是它说的那件东西，一遇中文两壳那颗数就岔开）、③ 底线：原值⛔ 落进账。",
-  "_用法": "vitest `tests/unit/argsShapePair.test.ts` 吃 `expect.ts`；cargo `audit.rs::digest_of_matches_shared_fixtures` 吃 `expect.rust`。两颗都是**同一份**夹具 ⇒ 任一壳改了字节算法而另一壳没跟，当场红。",
+  "_用法": "vitest `tests/unit/argsShapePair.test.ts` 吃 `expect` 里的 `ts` 那一格；cargo `audit.rs::digest_of_matches_shared_fixtures` 吃 `expect` 里的 `rust` 那一格。两颗都是**同一份**夹具 ⇒ 任一壳改了字节算法而另一壳没跟，当场红。（R265 改口：那两颗是**字段路径**、⛔ 一颗档，而旧写法在「活档档名指针」那把尺 `tests/unit/docPointers.test.ts` 眼里正好是同一种形状——当场被抓红。）",
   "cases": [
     {
       "case": "纯 ASCII 路径（两壳历史上唯一对得上的那一档）",

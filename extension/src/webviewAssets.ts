@@ -35,7 +35,11 @@ export async function loadWebviewHtml(context: vscode.ExtensionContext, webview:
     nonce,
     // i18n R200／#158：`verilogViz.language`（contributes 里 enum 是 auto／zh-CN／en）从此**有人读**——
     // 用户显式挑的那一档盖过 IDE 显示语言；`auto`／没写＝照旧用 `vscode.env.language`（I18N_DESIGN §一语义⛔ 动）。
-    // ⚠ 认不得的值（工程里手写绕过 enum 的）由主人带在 `ignored` 里，那颗"点名上屏"仍欠（#158 下半）。
+    // R261 现读改口（原句写"那颗『点名上屏』仍欠"＝一句随实现过期的欠账陈述）：认不得的值现在**已经上屏**——
+    // `getConfig` 交 `languageRaw`，面板那一行念「写了「fr」而⛔ 认这一档」（`data-testid="set-lang-ignored"`，
+    // 由 `writeRoster.test.ts` 钉着），两壳共用同一颗组件。#158 仍开的那半＝另一维：拼错／名单外的键
+    // 在扩展壳进不了 `foldVVSettings`（本文件那条线⛔ 读整份 `settings.json`，`dispatch.getConfig` 只遍历 VV_SPECS），
+    // 所以 `why:'unknown'` 那一档两壳两张脸——桌面读整份档答得出，扩展壳静默。
     locale: resolveLanguage(vscode.workspace.getConfiguration('verilogViz').get('language'),
       (vscode as { env?: { language?: string } }).env?.language).value ?? undefined,
     // R245／#172：宿主显示语言另注一颗 meta（html.ts 的 `vv-host-locale`）——面板把 language 改回

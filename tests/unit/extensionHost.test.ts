@@ -421,6 +421,68 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(res.data.editorFontSize).toBe(15);
   });
 
+  // R262／#158：`ignored` 里 `why:'unknown'` 那一档在扩展壳**从前永远不会响**——旧形状只遍历在册的那批上屏键去问宿主，
+  // 而宿主的设置 API 只登记在册的键：拼错那颗它根本不说出来。补法＝问那份档的**原文**（`shared/jsonc.ts`）。
+  describe('#158 拼错的键在扩展壳也点得出名（那份档的原文从此问得到，值另有权威）', () => {
+    const unknownOf = (data: any): string[] => (data.ignored ?? []).filter((i: any) => i.why === 'unknown').map((i: any) => i.key);
+
+    it('档里那颗谁也没读的键上屏了（注释＋尾逗号都读得动⇒⛔ 欠一句"读不成"）', async () => {
+      await boot({
+        folders: ['D:/p'],
+        seed: { 'D:/p/.vscode/settings.json': '{\n  // 我打的说明\n  "verilogViz.sandbox.gridSise": 16,\n}' },
+      });
+      const res = await rpc(vscode.state.panels[0], 'getConfig');
+      expect(res.ok).toBe(true);
+      expect(unknownOf(res.data), '点名那颗＝档里写的相对名').toEqual(['sandbox.gridSise']);
+      expect(res.data.sourceError, '按编辑器的规矩读得动就不该报"读不成"').toBeNull();
+      expect(res.data.sourceKind, '值的出处⛔ 因此改口（还是宿主那份）').toBe('host-settings');
+    });
+
+    it('域名容器**再往里**那一层打歪也点名（R263／#158 余下半：报出来的名带域名＝面板上看到的那颗）', async () => {
+      await boot({ folders: ['D:/p'], seed: { 'D:/p/.vscode/settings.json': '{\n  "verilogViz": {\n    "sandbox": { "showGrid": false, "gridSise": 8 }\n  }\n}' } });
+      const res = await rpc(vscode.state.panels[0], 'getConfig');
+      expect(unknownOf(res.data), '那颗错字报成裸字段名＝用户在面板上认不出它属于哪一域').toEqual(['sandbox.gridSise']);
+      expect(res.data.sandbox.showGrid, '同域那颗真嵌套值⛔ 被点名牵连').toBe(false);
+    });
+
+    it('宿主答得出的那颗值⛔ 被档里同名那颗顶掉（这一刀多的只是"点得出名"）', async () => {
+      await boot({ folders: ['D:/p'], seed: { 'D:/p/.vscode/settings.json': '{ "verilogViz.sandbox.gridSize": 24 }' } });
+      vscode.state.configValues['verilogViz.sandbox.gridSize'] = 16;      // 宿主按作用域折好的那份（真宿主里＝用户级赢了工程级那一档）
+      const res = await rpc(vscode.state.panels[0], 'getConfig');
+      expect(res.data.sandbox.gridSize, '候选表最前那颗还是宿主').toBe(16);
+      expect(unknownOf(res.data)).toEqual([]);
+    });
+
+    it('宿主没说而档里写了的那颗照样生效（假宿主没带 package.json 的默认值，真宿主由 cfg.get 给出＝同一张脸）', async () => {
+      await boot({ folders: ['D:/p'], seed: { 'D:/p/.vscode/settings.json': '{ "verilogViz.sandbox.gridSize": 24 }' } });
+      const res = await rpc(vscode.state.panels[0], 'getConfig');
+      expect(res.data.sandbox.gridSize).toBe(24);
+    });
+
+    it('没那份档＝与今天同形（⛔ 因为新代码添一句噪音、也⛔ 凭空点几颗名）', async () => {
+      await boot({ folders: ['D:/p'] });
+      const res = await rpc(vscode.state.panels[0], 'getConfig');
+      expect(unknownOf(res.data)).toEqual([]);
+      expect(res.data.sourceError).toBeNull();
+    });
+
+    it('整份是注释＝没写东西：⛔ 报"读不成"、也⛔ 有点名的颗', async () => {
+      await boot({ folders: ['D:/p'], seed: { 'D:/p/.vscode/settings.json': '// 只有这句说明\n/* 还有这块 */\n' } });
+      const res = await rpc(vscode.state.panels[0], 'getConfig');
+      expect(res.data.sourceError, '把"没写"报成"读不成"＝替用户编坏消息').toBeNull();
+      expect(unknownOf(res.data)).toEqual([]);
+    });
+
+    it('真解不开＝⛔ 抛异常而值照旧，且那句说得出第几行（旧形状这一档整条线⛔ 存在）', async () => {
+      await boot({ folders: ['D:/p'], seed: { 'D:/p/.vscode/settings.json': '{\n  "a": 1\n  "b": 2\n}' } });
+      const res = await rpc(vscode.state.panels[0], 'getConfig');
+      expect(res.ok, '那颗档坏了⛔ 等于整个 getConfig 坏了').toBe(true);
+      expect(String(res.data.sourceError), `那句要说得出行号：${res.data.sourceError}`).toMatch(/line 3/);
+      expect(unknownOf(res.data), '解不开就点不出名，而这⛔ 是"用户没写"').toEqual([]);
+      expect(res.data.sandbox.gridSize, '值仍由宿主答').toBe(16);
+    });
+  });
+
   it('updateConfig（R203/#155 就地改一颗）：四档写前拒单＋Workspace 靶＋广播 configChanged＋回包＝getConfig 同形', async () => {
     await boot({ folders: ['D:/p'] });
     const panel = vscode.state.panels[0];
@@ -856,6 +918,20 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     const probe: any = await executeTool({ extensionUri: vscode.Uri.file(EXT_DIR) } as any,
       { surface: 'ui', subject: 'ui', interactive: true }, 'sys.describeTool', { tool: 'host.getConfig', surface: 'mcp' });
     expect(probe.gates.surfaceGlobalOpen, '契约关了 mcp 总线而预演还说这条线开着＝两张脸').toBe(false);
+    // 补两颗分支（R255 并刀：qoder 原另立一格「R241／#174」与本格同判据，现收进本格＝一道判据一份证人）：
+    // ① **整份覆盖档撤掉**（读盘失败那一支，⛔ 上面那颗 `{}` 走的是"读到但没内容"）；
+    vscode.state.files.delete(vscode.Uri.file('D:/c1/.vv/api.json').path.toLowerCase());
+    const fourth = await rpc(vscode.state.panels[0], 'getConfig', {});
+    expect(fourth.ok, `撤掉整份覆盖档后下一枪仍被拦＝读盘失败那一支没走重折：${JSON.stringify(fourth)}`).toBe(true);
+    // ② 预演的**工具级**那一维（上面那颗问的是总闸 `surfaceGlobalOpen`）：把一颗工具的端点裁光，
+    //    `surfaceOpen`（＝总开关 ∧ 那颗自己的集合）要跟着翻，而别的工具⛔ 被连坐。
+    vscode.seedText('D:/c1/.vv/api.json', JSON.stringify({ tools: { 'host.getConfig': { surfaces: [] } } }));
+    const probe2: any = await executeTool({ extensionUri: vscode.Uri.file(EXT_DIR) } as any,
+      { surface: 'ui', subject: 'ui', interactive: true }, 'sys.describeTool', { tool: 'host.getConfig', surface: 'rpc' });
+    expect(probe2.gates.surfaceOpen, '这颗被裁光 rpc 而预演还说这条线通＝预演读的是上一发的账').toBe(false);
+    const probe3: any = await executeTool({ extensionUri: vscode.Uri.file(EXT_DIR) } as any,
+      { surface: 'ui', subject: 'ui', interactive: true }, 'sys.describeTool', { tool: 'host.getAllBindings', surface: 'rpc' });
+    expect(probe3.gates.surfaceOpen, '⛔ 一颗裁光就连坐别颗（预演也要说这条线还通）').toBe(true);
   });
 
   it('协议⑨闸③臂⑤b（R181）：白名单里的野名字与错拼 subject＝当场点名（⛔ 静默收下＝用户以为给了 agent 而其实一条没给）', async () => {
@@ -989,7 +1065,7 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
   });
 
 
-  it('sys.exec 逃生舱三臂：非交互拒＝NOT_APPROVED・rpc 面＝SURFACE_DENIED・点头后工程根真跑且回包六键齐', async () => {
+  it('sys.exec 逃生舱三臂：非交互拒＝NOT_APPROVED・rpc 面＝SURFACE_DENIED・点头后工程根真跑且回包七键齐', async () => {
     // 臂三用真临时目录当工程根——假盘 D:/p 喂给真 spawn＝cwd ENOENT（护栏"工程根起步"测的是真起步）
     const os = await import('os');
     const nfa = await import('fs');
@@ -1005,17 +1081,75 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     await expect(executeTool(ctx, agent, 'sys.exec', { command: 'echo hi' })).rejects.toThrow(/NOT_APPROVED/);
     // 臂二：契约 surfaces 只有 mcp——rpc 面当场被闸②拦（逃生舱⛔ 长进 UI 的脸）
     await expect(executeTool(ctx, { surface: 'rpc' as any, subject: 'ui', interactive: true }, 'sys.exec', { command: 'echo hi' })).rejects.toThrow(/SURFACE_DENIED/);
-    // 臂三：点头后真跑——工程根 cwd・回包六键（与契约 returns 声明逐字同名）；executeTool 交回 handler 值本体
+    // 臂三：点头后真跑——工程根 cwd・回包七键（与契约 returns 声明逐字同名；第七颗＝#178 的回退点）；executeTool 交回 handler 值本体
     vscode.state.modalChoice = '允许';
     const ok = await executeTool(ctx, agent, 'sys.exec', { command: 'echo vv-r250-probe' });
     const v = ok as Record<string, unknown>;
     expect(v.exitCode).toBe(0);
     expect(v.timedOut).toBe(false);
     expect(String(v.stdout)).toContain('vv-r250-probe');
-    expect(['exitCode', 'timedOut', 'exitMs', 'stdout', 'truncated', 'tail'].every((k) => k in v), '回包键不齐: ' + JSON.stringify(Object.keys(v))).toBe(true);
+    expect(['exitCode', 'timedOut', 'exitMs', 'stdout', 'truncated', 'tail', 'rollback'].every((k) => k in v), '回包键不齐: ' + JSON.stringify(Object.keys(v))).toBe(true);
     // 空串枪：闸④形状放得住（command 在场）但实现体自拒——跑＝骗票
     await expect(executeTool(ctx, agent, 'sys.exec', { command: '   ' })).rejects.toThrow(/API_BAD_ARGS/);
     vscode.state.modalChoice = undefined as unknown as string;
+  });
+
+  // #178 第一件：回退点探针本体走**真 git**（两颗下落都摆得出来：这颗仓的根＝拿得到；坏 `.git`＝拿不到）。
+  it('sys.exec 回退点探针：真仓根报得出 40 位 sha・坏 .git 两颗都⛔ 得并带一句 why（⛔ 把"查不到"说成"干净"）', async () => {
+    const os = await import('os'); const nfa = await import('fs'); const pth = await import('path');
+    const { probeRollback } = await import('../../extension/src/toolsShell');
+    const inRepo = await probeRollback(ROOT);
+    expect(inRepo.head, '本仓就是 git 仓，探针⛔ 报出 sha＝它没走通（那句 unknown 会永远是真的）').toMatch(/^[0-9a-f]{40}$/);
+    expect(typeof inRepo.dirty, '脏位⛔ 是布尔＝折成字符串/未知都算这颗没量到').toBe('boolean');
+    expect(inRepo.why, '两颗都拿到了还带一句 why＝why 被当成随手写话的地方').toBeNull();
+    // 一颗 `.git` 在场而解不开：两问都失败＝两颗 unknown＋一句为什么（本机没 git 时＝spawn 失败，下落相同）
+    const bogus = nfa.mkdtempSync(os.tmpdir().replace(/\\/g, '/') + '/vv-rb-');
+    nfa.writeFileSync(pth.join(bogus, '.git').replace(/\\/g, '/'), 'this is not a gitdir line');
+    const broken = await probeRollback(bogus.replace(/\\/g, '/'));
+    expect(broken.head, '坏 .git 却报出 sha＝那颗数来路不明').toBeNull();
+    expect(broken.dirty, '坏 .git 却答得出脏不脏＝把"没看见"说成"干净"').toBeNull();
+    expect(broken.why ?? '', '两颗都拿不到而⛔ 一句 why＝账上那句 unknown 成了哑巴').toBeTruthy();
+  });
+
+  it('sys.exec #178：回退点跟着成功那行进账・摇头那一行⛔ 带（回包第七颗与账上那句同发数）', async () => {
+    const os = await import('os'); const nfa = await import('fs');
+    const realRoot = nfa.mkdtempSync(os.tmpdir().replace(/\\/g, '/') + '/vv-exec-rb-');
+    // `.vv/` 得先铺上：未开户的工程扩展壳一律⛔ 落账（`vvReady` 那颗 stat 缓存），下面读日档才有的读
+    await boot({ folders: [realRoot], seed: { [realRoot + '/.vv/project.json']: '{"kind":"project"}' } });
+    (vscode.state as any).configValues['verilogViz.agent.allowShell'] = true;
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const ec = { extensionUri: vscode.Uri.file(EXT_DIR) } as any;
+    const agent = { surface: 'mcp' as const, subject: 'agent', interactive: false };
+    // 反向那一档先摆：⛔ 起进程的那一枪⛔ 许记回退点（记了＝把没打的枪说成打过，账本多一条假位置）
+    vscode.state.modalChoice = undefined as unknown as string;
+    await expect(executeTool(ec, agent, 'sys.exec', { command: 'echo rb-denied' })).rejects.toThrow(/NOT_APPROVED/);
+    // 正件：点头后回包三颗各自说话（head 拿到＝40 位，没拿到必带 why；dirty 只许 true/false/null）
+    vscode.state.modalChoice = '允许';
+    const ok = await executeTool(ec, agent, 'sys.exec', { command: 'echo vv-rb-probe' });
+    const rb = (ok as Record<string, unknown>).rollback as { head: string | null; dirty: boolean | null; why: string | null };
+    expect(Object.keys(rb).sort(), '回退点三颗不齐').toEqual(['dirty', 'head', 'why']);
+    if (rb.head === null) expect(rb.why ?? '', 'head⛔ 得而 why 空＝unknown 说不出为什么').toBeTruthy();
+    else expect(rb.head).toMatch(/^[0-9a-f]{40}$/);
+    expect([true, false, null], 'dirty 折成了字符串: ' + String(rb.dirty)).toContain(rb.dirty);
+    await new Promise((r) => setTimeout(r, 5));
+    await vscode.commands.executeCommand('verilogViz.auditFlush');
+    const day = new Date().toISOString().slice(0, 10);
+    // ⚠ 取档按**当场现读的键**（这颗桩存键只把盘符折小写，目录名原样留着）：拿 `.toLowerCase()` 造键
+    //   在 `D:/p` 那种小写根上凑巧对得上，一到带大写字母的根（这里是真临时目录）就取不到——
+    //   而 `TextDecoder.decode(undefined)` 交回空串＝"账上零行"，把尺聋读成产品坏（名册 483 那一族）。
+    const key = [...vscode.state.files.keys()].find((k) => k.endsWith('/.vv/audit/trace-' + day + '.jsonl'));
+    expect(key, '日档整颗没在场＝这一跑根本没落账（先量尺再归责产品）').toBeTruthy();
+    const raw = new TextDecoder().decode(vscode.state.files.get(key!));
+    const rows = raw.split('\n').filter(Boolean).map((l: string) => JSON.parse(l));
+    const denied = rows.filter((r: any) => r.verdict === 'denied').pop();
+    expect(denied, '摇头那一枪要有一行账｜这跑账上的下落: ' + rows.map((r: any) => r.verdict).join(',')).toBeTruthy();
+    expect(String(denied.note), '没起进程的枪记了回退点＝两下落同一句话').not.toContain('rollback head=');
+    const done = rows.filter((r: any) => r.verdict === 'approved').pop();
+    expect(done, '点头那一枪要有一行 approved').toBeTruthy();
+    expect(String(done.note), '成功那行没念回退点＝主人接了而调用点没喂').toMatch(/^rollback head=/);
+    expect(String(done.note), '进账句被换行劈开＝一行账变两行').not.toMatch(/[\r\n]/);
+    vscode.state.modalChoice = undefined as unknown as string;
+    (vscode.state as any).configValues['verilogViz.agent.allowShell'] = undefined;
   });
   it('R167d：非交互调用方＝⛔ 一颗弹窗；落点照桌面壳走工程根＋(n) 让位＋消毒', async () => {
     await boot({ folders: ['D:/p'] });
@@ -1204,7 +1338,7 @@ describe('`.djs` custom editor（片 5-A2：沙盒真源从 localStorage 迁到�
     reg.provider.onDidChangeCustomDocument!((e: any) => edits.push(e));
 
     panel.fired[0]({ vvh: 'doc', op: 'edit', content: '{"cells":[9]}' });
-    await new Promise((r) => setTimeout(r, 0));   // R241／#174：这一发现在**先问盘**（闸②之前重折生效账）⇒ 落定晚一拍
+    await new Promise((r) => setTimeout(r, 0));   // R242／#174：这一发现在**先问盘**（闸②之前重折生效账）⇒ 落定晚一拍
     expect(doc.content).toBe('{"cells":[9]}');
     expect(edits.length).toBe(1);                      // 脏标来自 edit 事件（⛔ 靠 backup 差异猜）
 
@@ -1241,7 +1375,7 @@ describe('`.djs` custom editor（片 5-A2：沙盒真源从 localStorage 迁到�
     expect(vscode.state.errorMessages.slice(errsBefore).filter((m: string) => /没带正文/.test(m))).toHaveLength(2);
 
     panel.fired[0]({ vvh: 'doc', op: 'edit', content: '' });   // 显式空串＝合法的清空，另一形（⛔ 一起拒）
-    await new Promise((r) => setTimeout(r, 0));                // R241／#174：这一支现在先问盘（闸②）⇒ 落定晚一拍
+    await new Promise((r) => setTimeout(r, 0));                // R242／#174：这一支现在先问盘（闸②）⇒ 落定晚一拍
     expect(doc.content).toBe('');
     expect(edits).toHaveLength(1);
   });
@@ -1296,7 +1430,48 @@ describe('`.djs` custom editor（片 5-A2：沙盒真源从 localStorage 迁到�
     expect(row?.channel).toBe('doc');
   });
 
-  it('#174（R241）：画布那条线也**每一发现读生效账**——中途关掉 `doc` 后下一发保存即被拒，撤掉覆盖档后照旧落盘', async () => {
+  // R273／#188：绑定表**落盘失败**那张画布上的脸。旧形＝只有一颗原生 toast，提示条既⛔ 收到成功回执也⛔ 收到
+  // 失败回执（用户视角"按了没反应"），而桌面壳连 toast 都⛔ 有＝同一次失败两壳两种下落。
+  it('#188：写全配置落不下去＝画布收到失败回执、⛔ 收到成功回执、账记 error', async () => {
+    // ⚠ 那份 `.vv/api.json` 是**账的在场条件**（`vvReady` 既有口径：没开过户的工程连一行账都⛔ 写），
+    //   也是这条线的默认账（`doc:true`）——少了它下面那颗 verdict 读数会是"没那颗行"而⛔"下落不对"。
+    const { panel } = await openDoc('D:/p/画布甲.djs', { 'D:/p/.vv/api.json': '{"surfacesGlobal":{"doc":true}}' });
+    vscode.state.failWrites = ['.verilogviz.json'];                 // 桩上的钉子：那颗表那一发当场抛
+    panel.fired[0]({ vvh: 'doc', op: 'completeBindings', docName: '画布甲.djs', hits: [{ ctx: '', name: 'u1', file: '部件甲.djs' }] });
+    await new Promise((r) => setTimeout(r, 10));
+    const failed = panel.messageLog.filter((m: any) => m.vvh === 'doc' && m.op === 'bindingsWriteFailed');
+    expect(failed, '失败回执没交到画布＝屏幕上那句话永远⛔ 被量到').toHaveLength(1);
+    expect(failed[0].reason, '得交出可上屏的 reason（话由前端说＝#143 那条口径）').toBe('writeFailed');
+    expect(String(failed[0].why ?? '').length, '那句系统原话要带上来（⛔ 让前端编一颗）').toBeGreaterThan(3);
+    expect(panel.messageLog.some((m: any) => m.op === 'bindingsWritten'), '⛔ 一句成功回执把提示条自灭＝R272 那颗谎的另一半').toBe(false);
+    expect(panel.messageLog.some((m: any) => m.op === 'revert'), '⛔ 复用 revert（那是"盖回磁盘真值"那张脸，这里盘⛔ 动过）').toBe(false);
+
+    await new Promise((r) => setTimeout(r, 5));
+    await vscode.commands.executeCommand('verilogViz.auditFlush');
+    const day = new Date().toISOString().slice(0, 10);
+    const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
+    const row = raw.split('\n').filter(Boolean).map((l: string) => JSON.parse(l)).filter((v: any) => v.ref === 'doc:completeBindings').pop();
+    expect(row?.verdict, '这一跑的下落由**这一跑**算（⛔ 写死 auto）').toBe('error');
+    vscode.state.failWrites = [];
+  });
+
+  it('#188 正件：那颗钉子拔掉后照写、照发成功回执、⛔ 发失败回执（与上一格只差那颗钉子＝恒拒的守卫与缺席的守卫同一张脸）', async () => {
+    const { panel } = await openDoc('D:/p/画布乙.djs', { 'D:/p/.vv/api.json': '{"surfacesGlobal":{"doc":true}}' });
+    panel.fired[0]({ vvh: 'doc', op: 'completeBindings', docName: '画布乙.djs', hits: [{ ctx: '', name: 'u2', file: '部件甲.djs' }] });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(panel.messageLog.some((m: any) => m.op === 'bindingsWritten'), '拔了钉子还⛔ 回执＝那颗失败闸把成功那一支也吞了').toBe(true);
+    expect(panel.messageLog.some((m: any) => m.op === 'bindingsWriteFailed'), '没坏⛔ 报坏').toBe(false);
+    expect(panel.messageLog.some((m: any) => m.op === 'editRefused'), '这条线开着就⛔ 报被拒').toBe(false);
+
+    await new Promise((r) => setTimeout(r, 5));
+    await vscode.commands.executeCommand('verilogViz.auditFlush');
+    const day = new Date().toISOString().slice(0, 10);
+    const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
+    const row = raw.split('\n').filter(Boolean).map((l: string) => JSON.parse(l)).filter((v: any) => v.ref === 'doc:completeBindings').pop();
+    expect(row?.verdict, '放行那一枪进账＝auto（两壳同一次写盘⛔ 许一种账）').toBe('auto');
+  });
+
+  it('#174（R243）：画布那条线也**每一发现读生效账**——中途关掉 `doc` 后下一发保存即被拒，撤掉覆盖档后照旧落盘', async () => {
     // 这一格补的是 #140 那两格的射程外一维：它们各自摆一份**开机就在场**的档（⛔ 重启那一拍⛔ 有证人）。
     // 桌面同一条线每一发重折（`protocol.rs::doc_line_closed` 调 `gates::effective(&root)`），
     // 扩展壳此前只在 activate 折一次 ⇒ 工程写下 `surfacesGlobal.doc=false` 之后，桌面下一发拒、这边照让用户写盘。
@@ -1324,7 +1499,7 @@ describe('`.djs` custom editor（片 5-A2：沙盒真源从 localStorage 迁到�
     const reg = vscode.state.customEditorProviders['verilogViz.doc'];
 
     panel.fired[0]({ vvh: 'doc', op: 'edit', content: '{"cells":[7]}' });
-    await new Promise((r) => setTimeout(r, 0));   // R241／#174：这一发现在先问盘再决定⇒落定晚一拍（backup 读的是文档现值）
+    await new Promise((r) => setTimeout(r, 0));   // R242／#174：这一发现在先问盘再决定⇒落定晚一拍（backup 读的是文档现值）
     const dest = vscode.Uri.file('D:/backup/画布甲.djs');
     const backup = await reg.provider.backupCustomDocument(doc, { destination: dest }, vscode.CancellationToken.None);
     expect(backup.id).toBe(dest.toString());
@@ -1830,6 +2005,24 @@ describe('R137 目录级显式绑定（`.verilogviz.json` 在盘可见、仿 set
     expect(vscode.state.files.has(vscode.Uri.file('D:/p/.verilogviz.json').path.toLowerCase())).toBe(false);
   });
 
+  it('R274／#189 宿主面：那颗表写不下去时 `setDocBindings` 交回带码错误（⛔ 静默"成功"，画布那头才接得住）', async () => {
+    await boot({ folders: ['D:/p'], seed: {
+      'D:/p/sub/top.djs': '{"cells":[]}',
+      'D:/p/sub/.verilogviz.json': JSON.stringify({ bindings: { 'top.djs::keep': 'kept.djs' } }),
+    } });
+    const panel = vscode.state.panels[0];
+    vscode.state.failWrites = ['.verilogviz.json'];                 // 桩上的钉子：那颗表那一发当场抛
+    const bad = await rpc(panel, 'setDocBindings', { docName: 'sub/top.djs', bindings: { a: 'shared/x.djs' } });
+    expect(bad.error, '写不成而回包还是 `data`＝对话框读到"写好了"（R272 桌面那颗谎的扩展壳对照）').toBeTruthy();
+    expect(String(bad.code ?? bad.error), '失败⛔ 带机读码（前端按那颗挂 Error／上屏）').toContain('HANDLER_ERROR');
+    expect(bad.data ?? null, '⛔ 一边报错一边交回表名').toBe(null);
+    expect(readMetaFile('D:/p/sub/.verilogviz.json').bindings, '报错了还顺手把原表改一半＝指控我替程序做了写')
+      .toEqual({ 'top.djs::keep': 'kept.djs' });
+    vscode.state.failWrites = [];
+    const okRow = await rpc(panel, 'setDocBindings', { docName: 'sub/top.djs', bindings: { a: 'shared/x.djs' } });
+    expect(okRow.data, '拔掉钉子该照写（正件：防"永远拒"那种假绿）').toBe('sub/.verilogviz.json');
+  });
+
   it('normalizePartName：剥双 `.djs` 扩展 ⇒ 单尾；⛔ 给 .v/.gate 部件强加 `.djs` 尾（"绑了没反应"真根源）', async () => {
     const { normalizePartName } = await import('../../extension/src/sandboxFiles');
     expect(normalizePartName('fsm_controller.djs.djs')).toBe('fsm_controller.djs');  // test_files 实证脏形
@@ -2098,7 +2291,7 @@ describe('R137 目录级显式绑定（`.verilogviz.json` 在盘可见、仿 set
     await new Promise((r) => setTimeout(r, 5));                                            // activate 里那份 async 默认合并先用掉
     const ok1 = await rpc(vscode.state.panels[0], 'getAllBindings', { doc: 'x' });
     expect(ok1.ok).toBe(true);                                                             // 默认账：getAllBindings 放行
-    // R241／#174：这里⛔ 再手动"重折一次"（旧那颗 `loadProjectApiOverride` 已摘）——生效账由 `executeTool`
+    // R242／#174：这里⛔ 再手动"重折一次"（旧那颗 `loadProjectApiOverride` 已摘）——生效账由 `executeTool`
     // 每一枪头上现读，改完 `.vv/api.json` 下一枪即按新账判＝与桌面同一口径（`gates::effective` 逐发重折）。
     vscode.seedText('D:/e/.vv/api.json', JSON.stringify({ tools: { 'host.getAllBindings': { surfaces: [] } } }));
     const ok2 = await rpc(vscode.state.panels[0], 'getAllBindings', { doc: 'x' });
@@ -2114,30 +2307,8 @@ describe('R137 目录级显式绑定（`.verilogviz.json` 在盘可见、仿 set
     expect(vs[1].configHash).not.toBe(vs[0].configHash);                                   // 同账本行 hash 随生效契约变
   });
 
-  it('R241／#174：工程改 `.vv/api.json` 之后**下一枪就按新账判**（闸②两个方向都现读，⛔ 重启窗口），预演读的也是同一份', async () => {
-    // 这一格量的是 R241 之前⛔ 有尺的一维：折叠语义两壳成对判全绿（`shared/apiOverlayFixtures.json`），
-    // 而"哪一刻的盘算数"从没被量过——桌面每发决策重折 `gates::effective(root)`，扩展壳只在 activate 折一次
-    // ⇒ 工程裁掉一条端点后两壳**不同时刻**生效（名册 938：语义全同⛔ 等于时机同口径）。
-    await boot({ folders: ['D:/ov'], seed: { 'D:/ov/.vv/project.json': '{"kind":"project"}' } });
-    await new Promise((r) => setTimeout(r, 5));
-    const first = await rpc(vscode.state.panels[0], 'getConfig', {});
-    expect(first.ok, '起手要被默认账放行（否则下面"改档后拒"量不到东西）').toBe(true);
-    // 收窄那一向：把 rpc 整台关掉（工程有权关自己）
-    vscode.seedText('D:/ov/.vv/api.json', '{"surfacesGlobal":{"rpc":false}}');
-    const cut = await rpc(vscode.state.panels[0], 'getConfig', {});
-    expect(String(cut.error), '关掉 rpc 之后下一枪照旧放行＝开机那份账还在用').toContain('API_SURFACE_DENIED');
-    // 放宽那一向（⛔ 只测一头＝把"缓存"读成"只影响关闸"，名册 939）：撤掉整份覆盖档
-    vscode.state.files.delete(vscode.Uri.file('D:/ov/.vv/api.json').path.toLowerCase());
-    const back = await rpc(vscode.state.panels[0], 'getConfig', {});
-    expect(back.ok, `覆盖档撤掉后下一枪仍被拦＝旧那份收窄被 cache 住了：${JSON.stringify(back)}`).toBe(true);
-    // 预演与执行同一份账（#146 那条纪律的时间版）：agent 从 mcp 线问"ui 面那颗现在能打吗"
-    vscode.seedText('D:/ov/.vv/api.json', '{"surfacesGlobal":{"rpc":false}}');
-    const { executeTool } = await import('../../extension/src/toolRegistry');
-    const probe: any = await executeTool({ extensionUri: vscode.Uri.file(EXT_DIR) } as any,
-      { surface: 'mcp', subject: 'agent', interactive: false }, 'sys.describeTool', { tool: 'host.getConfig', surface: 'rpc' });
-    expect(probe.gates.surfaceOpen, '盘上已关掉 rpc 面，预演还说得出 rpc 通＝预演读的是开机那份账').toBe(false);
-    expect(String(probe.gates.blockers.join(' '))).toContain('端点');
-  });
+  // R241／#174 那一格（qoder 原另立）已并进上面「R243（#174 行为格）」那颗：同一条判据留两颗＝以后改一颗忘一颗，
+  // 它独有的两颗分支（**整份覆盖档撤掉**＝读盘失败那一支・预演的**工具级** `surfaceOpen`）也搬过去了。
 
   it('协议落地①vv-bind schema：jsonValidation 挂载 + schema 与实现形状互相印证（⛔ 说书两张皮）', () => {    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/package.json'), 'utf8'));
     const jv = manifest.contributes.jsonValidation || [];
@@ -3063,6 +3234,24 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     }
     expect(contract.tools['compile.compileAndShow'].sideEffects).toBe('process');
     expect(contract.tools['compile.completeBindings'].sideEffects).toBe('config-write');
+  });
+
+  // R257／深度检查 API 层：`在册⛔ 可达` 的**面**那一维（R256 给桌面 match 补了名册尺，这里补扩展壳的）。
+  // 分工（⛔ 与上面那颗「孤儿双查·按族」混成两份同判据）：那颗按**六族名册**问 registry ⇔ 契约，`host.`／`project.`
+  // 两族⛔ 在它的名单里；这颗按**契约自己声明的 `surfaces`** 问"开给人/agent 走工具面的每一颗，扩展壳注册表必有一体"
+  // ——这正是 R256 那颗桌面病的扩展壳形状：目录卡说得出可用，执行器闸①却回 `NOT_REGISTERED`。
+  it('契约 surfaces 带 ui/mcp 的每一颗＝扩展壳注册表必有一体（面那一维；族名单⛔ 顶替 surfaces）', async () => {
+    await boot({ folders: ['D:/p'] });
+    const { listTools } = await import('../../extension/src/toolRegistry');
+    const registered = listTools().map((t: any) => t.id);
+    expect(registered.length, '注册表现读颗数掉了＝这把尺瞎了（不是"没问题"）').toBeGreaterThanOrEqual(24);
+    const contract = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/api/vv-api.defaults.json'), 'utf8')) as
+      { tools: Record<string, { surfaces?: string[] }> };
+    const wantToolFace = Object.keys(contract.tools)
+      .filter((id) => (contract.tools[id].surfaces ?? []).some((s) => s === 'ui' || s === 'mcp')).sort();
+    expect(wantToolFace.length, '契约里 ui/mcp 面数到 0 颗＝`surfaces` 换了形状（同改这里，⛔ 让这颗空转）').toBeGreaterThan(20);
+    const offRegistry = wantToolFace.filter((id) => !registered.includes(id));
+    expect(offRegistry, `契约开 ui/mcp 面而扩展壳⛔ 登记（agent／画布按目录打过来就是 NOT_REGISTERED）：${offRegistry.join(', ')}`).toEqual([]);
   });
 
   it('闸① not-registered：未登记 id 拒（[API_NOT_REGISTERED] 机读码）', async () => {

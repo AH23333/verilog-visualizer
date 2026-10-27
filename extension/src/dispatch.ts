@@ -18,6 +18,7 @@ import { rootRel, isBindingTargetValue, SOURCE_READ_CAP_BYTES, walkProjectRels }
 import { VERILOG_EXT, SANDBOX_EXT } from '../../shared/verilogDomain';
 import { capInfo } from '../../shared/projectScan';
 import { foldVVSettings, validateVVWrite, VV_SPECS, VV_WRITEABLE } from '../../shared/hostConfig';
+import { parseJsonc } from '../../shared/jsonc';   // R262／#158：那份档的格式主人（与桌面 Rust `strip_jsonc` 成对判）
 import { runAgent, setAgentConfig, getAgentState, agentPosture, agentReadout, type AgentConfig, type AgentBackend } from './agentRuntime';
 import { auditToolCall } from './apiAudit';
 
@@ -59,7 +60,13 @@ export function projectRoot(context: vscode.ExtensionContext): vscode.Uri {
   return folder ? folder.uri : configRoot(context);
 }
 
-/** `workspace.fs` → 我们的 `FsLike`（字符串路径以 `@root` 打头，落回 Uri） */
+/** `workspace.fs` → 我们的 `FsLike`（字符串路径以 `@root` 打头，落回 Uri）
+ *
+ * R276／#179：这颗是扩展壳**唯一**那颗写盘进路主人。旧形 `extension/src/extension.ts` 另抄了一份逐字相同的
+ * `vscodeFsLike`（名册量到＝"同一形状各挂一条线"）⇒ 回退网照一处挂会漏掉另一处，同批摘掉那份抄件。
+ * ⚠ 这一颗只覆盖"经 `FsLike` 落盘"那一族；`dispatch`/`extension` 里还有几处直接 `workspace.fs.writeFile` 的
+ *   写面（各档按自己的落点写），射程的颗数与落点一律由 `tests/unit/writeSites.test.ts` 现算（⛔ 在这里手抄）。
+ */
 export function vscodeFs(rootUri: vscode.Uri): FsLike {
   const toUri = (abs: string) => {
     const rel = abs.startsWith('@root') ? abs.slice('@root'.length).replace(/^\/+/, '') : abs;
@@ -233,6 +240,23 @@ export async function dispatchAndReply(
   }
 }
 
+/**
+ * 读 `<工程根>/.vscode/settings.json` 的**原文**，只为数得出用户写了哪颗键（值的权威另有其颗，见 `getConfig` 那段）。
+ * 交回 `{table, error}`：没那份档／整份是注释 ⇒ 空表而⛔ 有话要说；解不开 ⇒ 空表＋解析器那句（它带的 `line N`
+ * 与用户那份档逐行对齐——靠 `shared/jsonc.ts` 剥注释时把换行留在原处）。桌面同一条规矩住 Rust `get_config`。
+ */
+async function projectSettingsTable(context: vscode.ExtensionContext): Promise<{ table: Record<string, unknown>; error: string | null }> {
+  const uri = vscode.Uri.joinPath(projectRoot(context), '.vscode', 'settings.json');
+  let text: string;
+  try { text = new TextDecoder().decode(await then(vscode.workspace.fs.readFile(uri))); }
+  catch { return { table: {}, error: null }; }                       // 没那份档＝用户真的一个字没写，⛔ 欠一句"读不成"
+  const got = parseJsonc(text);
+  if (!got.ok) return { table: {}, error: got.why === 'syntax' ? got.message : null };
+  const v = got.value;
+  // 顶层不是对象（一颗档写成 `[…]`／`"x"`）＝当没那颗档：桌面 `raw.as_object()` 取不到就是这一形
+  return { table: v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {}, error: null };
+}
+
 async function dispatchCore(context: vscode.ExtensionContext, method: string, args: any, caller: ToolCaller): Promise<unknown> {
   // 闸（surfaces/grants/HITL）与实参必填检查都⛔ 在这里——统一由 executeTool 过（见上面那段）。
   // 本函数只剩"按名字干活"；名字⛔ 在名册上时 executeTool 的 handler 查账也会挡下。
@@ -248,13 +272,18 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
         const v = cfg.get<unknown>(spec.key);
         if (v !== undefined) raw[spec.key] = v;
       }
-      const { cfg: folded, ignored } = foldVVSettings(raw);
+      // R262／#158：宿主的设置 API 只答**在册的键**——拼错／名单外那颗它根本不说出来，于是
+      // `ignored` 里 `why:'unknown'` 那一档在扩展壳永远不会响，而桌面读盘答得出＝同一份工程两壳两张脸。
+      // 补法＝问那份档的**原文**（格式主人是编辑器，所以走 `shared/jsonc.ts`，与桌面 Rust 那颗成对判）。
+      // ⚠ 值的权威⛔ 因此改变：`raw`（宿主按作用域折好的那份）排在候选表最前，档里同颗键只在其缺席时补位。
+      const project = await projectSettingsTable(context);
+      const { cfg: folded, ignored } = foldVVSettings({ ...project.table, ...raw });
       return {
         ...folded,
         editorFontSize: vscode.workspace.getConfiguration('editor').get<number>('fontSize'),
         sourceKind: 'host-settings',
         sourcePath: null as string | null,
-        sourceError: null as string | null,
+        sourceError: project.error,
         ignored,
         // R200／#158：那颗语言键的**原始值**照实交出（取舍住 `shared/languageOwner.ts`，⛔ 在这里判）。
         // ⚠ 这颗⛔ 本壳的读者——扩展壳那条线由 `webviewAssets.ts` 注 `<meta name="vv-locale">`；

@@ -120,7 +120,7 @@ describe('R200／#116：`.vv/api.json` 折叠主人（shared/apiOverlay）——
   });
 });
 
-describe('⑧ 读取时机＝两壳同一口径（R241／#174 接线锚）', () => {
+describe('⑧ 读取时机＝两壳同一口径（R242／#174 接线锚）', () => {
   const read = (p: string) => readFileSync(join(REPO, p), 'utf8');
   /** 生产域那颗 Rust 档（切在 `#[cfg(test)]` 之前，⛔ 让测试模块里的调用点混进颗数） */
   const rustProd = (p: string) => read(p).split('\n#[cfg(test)]')[0];
