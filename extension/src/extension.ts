@@ -9,6 +9,7 @@
  *     文件管理归原生 Explorer。
  */
 import * as vscode from 'vscode';
+import { writeWithSnapshotFs } from './snapshots';   // R280／#179
 import { broadcastConfigChanged, broadcastBindingsChanged, dispatchAndReply, projectRoot, registerWebviewSink, unregisterWebviewSink, vscodeFs } from './dispatch';
 import { clearActiveCanvas, pushToActiveCanvas, setActiveCanvas } from './activeCanvas';
 import { loadWebviewHtml, webviewRoots } from './webviewAssets';
@@ -155,7 +156,7 @@ export function activate(context: vscode.ExtensionContext) {
     for (const f of files) {
       const final = await uniqueName(destDir, f.name);
       const uri = vscode.Uri.joinPath(destDir, final);
-      await then(vscode.workspace.fs.writeFile(uri, f.bytes));
+      await writeWithSnapshotFs(uri, f.bytes);   // R280／#179 拖放导入
       written.push(rel(projectRoot(context), uri));
     }
     await ensureDirsMeta(context, written);          // 「目录有部件就有表」与 E6 导入同口径

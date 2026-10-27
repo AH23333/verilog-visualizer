@@ -10,6 +10,7 @@
 // 在这里的等价物就是"不生成"。
 // ============================================================================
 import * as vscode from 'vscode';
+import { writeWithSnapshotFs } from './snapshots';   // R280／#179
 import { projectRoot } from './dispatch';
 
 const PROJECT_JSON = {
@@ -51,7 +52,7 @@ export async function initProject(context: vscode.ExtensionContext): Promise<{ c
   await then(vscode.workspace.fs.createDirectory(vv)).catch(() => undefined);
   for (const [uri, text] of targets) {
     if (await exists(uri)) { kept.push(uri.path); continue; }
-    await then(vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(text)));
+    await writeWithSnapshotFs(uri, new TextEncoder().encode(text));   // R280／#179
     created.push(uri.path);
   }
   return { created, kept };

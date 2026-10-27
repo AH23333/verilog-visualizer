@@ -10,6 +10,7 @@
 // 真源语义（F1）：沙盒正文从 localStorage 迁到工作区真文件——打开=读盘，保存=宿主写盘
 // （webview ⛔ 参与写盘，只负责把最新 content 推上来），Explorer/git/侧边栏沙盒树看到的就是真文件。
 import * as vscode from 'vscode';
+import { writeWithSnapshotFs } from './snapshots';   // R280／#179
 import { utf8Bytes } from '../../shared/utf8Len';   // R238／#170：账上那颗 `bytes` 与桌面 `content.len()` 同一颗单位
 import { t } from './i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { dispatchAndReply, projectRoot, registerWebviewSink, unregisterWebviewSink, broadcastBindingsChanged, vscodeFs } from './dispatch';
@@ -198,11 +199,11 @@ export class VvDocProvider implements vscode.CustomEditorProvider<VvCircuitDocum
   }
 
   async saveCustomDocument(document: VvCircuitDocument, _token: vscode.CancellationToken): Promise<void> {
-    await vscode.workspace.fs.writeFile(document.uri, new TextEncoder().encode(document.content));
+    await writeWithSnapshotFs(document.uri, new TextEncoder().encode(document.content));   // R280／#179 画布 Cmd-S
   }
 
   async saveCustomDocumentAs(document: VvCircuitDocument, destination: vscode.Uri, _token: vscode.CancellationToken): Promise<void> {
-    await vscode.workspace.fs.writeFile(destination, new TextEncoder().encode(document.content));
+    await writeWithSnapshotFs(destination, new TextEncoder().encode(document.content));   // R280／#179 画布另存
   }
 
   async revertCustomDocument(document: VvCircuitDocument, _token: vscode.CancellationToken): Promise<void> {
@@ -212,7 +213,7 @@ export class VvDocProvider implements vscode.CustomEditorProvider<VvCircuitDocum
 
   async backupCustomDocument(document: VvCircuitDocument, context: vscode.CustomDocumentBackupContext, _token: vscode.CancellationToken): Promise<vscode.CustomDocumentBackup> {
     const destination = context.destination;
-    await vscode.workspace.fs.writeFile(destination, new TextEncoder().encode(document.content));
+    await writeWithSnapshotFs(destination, new TextEncoder().encode(document.content));   // R280／#179 画布另存
     return { id: destination.toString(), delete: async () => { await vscode.workspace.fs.delete(destination, { useTrash: false }); } };
   }
 

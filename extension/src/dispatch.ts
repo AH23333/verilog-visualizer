@@ -21,6 +21,7 @@ import { foldVVSettings, validateVVWrite, VV_SPECS, VV_WRITEABLE } from '../../s
 import { parseJsonc } from '../../shared/jsonc';   // R262／#158：那份档的格式主人（与桌面 Rust `strip_jsonc` 成对判）
 import { runAgent, setAgentConfig, getAgentState, agentPosture, agentReadout, type AgentConfig, type AgentBackend } from './agentRuntime';
 import { auditToolCall } from './apiAudit';
+import { writeWithSnapshotFs } from './snapshots';   // R280／#179
 
 /** Problems 面板接管：webview 编译后经 publishProblems 落到这里。
  *  ⚠ **惰性创建**：extensionHost.test 的 vscode 桩没有 createDiagnosticCollection/
@@ -75,7 +76,8 @@ export function vscodeFs(rootUri: vscode.Uri): FsLike {
   // Thenable → Promise 的转换统一用文件顶那把 `then`（⛔ 在这里再写一份）
   return {
     readFile: (p) => then(vscode.workspace.fs.readFile(toUri(p))),
-    writeFile: async (p, d) => { await then(vscode.workspace.fs.writeFile(toUri(p), d)); },
+    // R280／#179：回退网挂在进路上＝一颗盖所有读者（桌面 write_with_snapshot 同位；四步语义见 snapshots.ts 头）。
+    writeFile: async (p, d) => { await writeWithSnapshotFs(toUri(p), d); },
     createDir: async (p) => { await then(vscode.workspace.fs.createDirectory(toUri(p))); },
     remove: async (p, recursive) => { await then(vscode.workspace.fs.delete(toUri(p), { recursive, useTrash: false })); },
     rename: async (from, to) => { await then(vscode.workspace.fs.rename(toUri(from), toUri(to), { overwrite: false })); },
@@ -330,7 +332,7 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
         const finalName = await uniqueName(root, safe);
         const segs = finalName.split('/');
         if (segs.length > 1) await then(vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(root, ...segs.slice(0, -1))));
-        await then(vscode.workspace.fs.writeFile(vscode.Uri.joinPath(root, ...segs), bytes));
+        await writeWithSnapshotFs(vscode.Uri.joinPath(root, ...segs), bytes);   // R280/#179 非交互导出
         return finalName;
       }
       const target = await vscode.window.showSaveDialog({
@@ -338,7 +340,7 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
         filters: filtersFor(args.defaultName),
       });
       if (!target) return false;
-      await vscode.workspace.fs.writeFile(target, bytes);
+      await writeWithSnapshotFs(target, bytes);   // R280/#179 另存框落点（根外＝网内①支直写）
       // R212·§4#2 收尾（一键开目录）：人面导出落点由宿主自己记（绝对路径）——
       // `revealLastExport` 只认这一颗，桥上⛔ 传路径（那道"只许开工程根以内"的闸收成更强的一颗：
       // 根本没有路径可收，工程外挑的落点也认——R211 起下落是用户自己选的）。
@@ -404,7 +406,7 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
         taken.add(name);
         const finalSegs = `${name}.djs`.split('/');
         await then(vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(root, ...finalSegs.slice(0, -1))));
-        await then(vscode.workspace.fs.writeFile(vscode.Uri.joinPath(root, ...finalSegs), new TextEncoder().encode(content)));
+        await writeWithSnapshotFs(vscode.Uri.joinPath(root, ...finalSegs), new TextEncoder().encode(content));   // R280／#179 copyToSandbox
         written.push(name + '.djs');
         // M5「复制即显式绑定」：递归复制部件树时，**每个子部件**都把「裸 celltype → 本批落盘
         // 部件相对路径」写进目标目录表（撞名的用改名后路径）。层级/例化关系照旧解析，但⛔ 再
@@ -456,7 +458,7 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
         }
         taken.add(name.toLowerCase());
         await then(vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(root, ...name.split('/').slice(0, -1))));
-        await then(vscode.workspace.fs.writeFile(vscode.Uri.joinPath(root, ...name.split('/')), new TextEncoder().encode(content)));
+        await writeWithSnapshotFs(vscode.Uri.joinPath(root, ...name.split('/')), new TextEncoder().encode(content));   // R280／#179 旧档迁移
         written.push(name);
         const legacyKey = sh.key;
         if (legacyKey) keyToWritten.set(legacyKey, name);
@@ -538,7 +540,7 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       const dir = segs.length ? vscode.Uri.joinPath(root, ...segs) : root;
       const finalName = await uniqueName(dir, base);
       const uri = vscode.Uri.joinPath(dir, finalName);
-      await then(vscode.workspace.fs.writeFile(uri, Buffer.from('{"cells":[]}', 'utf8')));
+      await writeWithSnapshotFs(uri, Buffer.from('{"cells":[]}', 'utf8'));   // R280／#179 新建文档（新建走网内②支直写）
       await vscode.commands.executeCommand('verilogViz.openDoc', uri);
       return { opened: [...segs, finalName].join('/') };
     }

@@ -2600,3 +2600,11 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **分批法（颗小先行）**：第一束三颗＝`toolsFs` n1（与桌面已 done 那颗同名位镜像）＋`customEditors` n1/n2（画布 Cmd-S/另存＝流量最大）；剩 13 颗逐颗照表翻。#179 另一格（回包/账说出 `snapshot` 键＝动契约）照 8DV 在册⛔ 单侧先行——等扩展壳罩齐后两壳同批改 `returns`＋`contractSchemas`⑥＋`api:doc`。
 - **读数**：本巡零运行期码（合束入库在案＋本刀书一笔）。HEAD 起于 `1b6b56d`；⛔ push。
 
+## 8EV. R280（#179 扩展壳半颗收）：两壳回退网齐脸——网本体＋16 颗写点一次罩全（2026-10-26）
+
+- **量**：`extension/src/snapshots.ts`（桌面 `write_with_snapshot` 的 TS 镜像：四步语义逐字对齐——根外直写/新建档直写/快照写不成整颗拒写/写后 index·剪枝只出声），落点 16 颗一次罩齐：进路挂网一颗（`vscodeFs.writeFile`＝一颗盖所有经 FsLike 的读者，_classes 既定策略）＋12 处直接 `workspace.fs.writeFile` 逐一过网＋projectStore/sandboxFiles 经进路者随罩。帽数主人收 `shared/rollbackFacts.ts::KEEP_SNAPSHOTS`，tauriMirror 新加同值钉（两份实现一颗数，漂了当场红）。名册 16 颗翻 done＋网本体 6 条按尺命中序登记＋⑦ 豁免口照桌面同例扩两壳。行为格 `tests/unit/snapshotsFs.test.ts` 4 验：覆盖留旧版（槽+index 行⇔桌面键序）/新建⛔ 留/根外直写/深层保目录形＋seq 递增。
+- **首跑三红全是"改码少改册"的现行**（⛔ 一颗产品红）：⑤差集＝网本体没登记、②′＝锚点按尺命中序错位（我按叙述序编号——recordIndex 在源文件里排在透传支前面）、⑦＝把网本体的多支路数成"同档两条进路"。同批修净。另格参形两雷：桩 `resetMachine` 的 `workspaceFolders` 要 uri 对象形（喂裸串＝getWorkspaceFolder undefined→网在测试眼里静默蒸发，ENOENT 抓出）；rootFor 补兜底（byOwner 不中退回首根）——**这条同时是真宿主多/单根的正当行为**，⛔ 只为测试改形。
+- **index.jsonl 未封顶**：两壳同款欠项如实互认（桌面 R278 也没剪它），量级＝每版一行文本；封顶另役登进余账——⛔ 本轮顺手自裁新发明。
+- **读数**：全量 vitest 见提交注（841±）・cargo 135照旧（Rust⛔ 动）・ext:check rc=0・build 随验。#179 剩最后一格＝回包/账说出 `snapshot` 落点（动契约两壳同批改，8DV 在册在案）。
+- **队列现读（下一刀）**：在册八颗全点名⇔tests/_openItems.json——下一刀 #179 尾格（回包 returns.snapshot 两壳同批改＋contractSchemas怲＋api:doc）；仪器道 #161（句子讲的事本身⛜ 真那一维）／#181（名册那颗`全集` ⛜ 有主人）；#158 只剩真机那一跑；真机格归他＝#141／#142／#157／#173（＋sys.exec 浮卡一枪、`app:vscode` 两格、`app:build` 整条、扩展壳点开设置面板看错键）。⚠ 两处只改一处必红。⛜ push。
+

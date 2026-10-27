@@ -36,7 +36,7 @@ const FX = JSON.parse(readFileSync(join(ROOT, 'shared', 'writeSites.json'), 'utf
 /** 生产写盘的谓词：Rust 两颗（直接写／OpenOptions 追加）＋ TS 四颗（`workspace.fs.writeFile`、
  *  `fs.writeFileSync`、经适配器 `.fs.writeFile`、Emscripten `FS.writeFile`＝内存盘，⛔ 落盘但要点名）。 */
 const RUST_WRITE = [/(?:std::)?fs::write\s*\(/g, /OpenOptions::new\s*\(/g, /(?<!\bfn\s)write_with_snapshot\s*\(/g];
-const TS_WRITE = [/workspace\.fs\.writeFile\s*\(/g, /\bfs\.writeFileSync\s*\(/g, /\.fs\.writeFile\s*\(/g, /FS\.writeFile\s*\(/g];
+const TS_WRITE = [/workspace\.fs\.writeFile\s*\(/g, /\bfs\.writeFileSync\s*\(/g, /\.fs\.writeFile\s*\(/g, /FS\.writeFile\s*\(/g, /(?<!function\s)writeWithSnapshotFs\s*\(/g];   // R280：TS 侧挂网点自证谓词（⇔RUST_WRITE 那颗 write_with_snapshot；function 定义行被 lookbehind 挡掉）
 
 const isDir = (abs: string) => { try { return statSync(abs).isDirectory(); } catch { return false; } };
 
@@ -199,8 +199,8 @@ describe('R271／#179 前置闸：两壳"往盘上写用户的东西"每颗点�
     // #179 的登记早就点过："同一形状各挂一条线，网要么挂齐每一处，要么先把进路收成一颗主人"。
     // 旧形＝`dispatch.vscodeFs` 与 `extension.vscodeFsLike` 两份逐字相同的 `FsLike`（现读对拍：注释外一字不差），
     // 于是符号链接记号那一族当初要两边各改一遍才凑齐。本批摘掉抄件、只留 `dispatch.vscodeFs` 这一颗主人。
-    // ⚠ `src-tauri/src/snapshots.rs` 就是那颗网本体，它一档里当然不止一行 `fs::write`——例外要点名，⛔ 用"类别里少算一档"糊过去。
-    const entrances = FX.sites.filter((s) => s.class === '写盘适配器' && s.file !== 'src-tauri/src/snapshots.rs');
+    // ⚠ `src-tauri/src/snapshots.rs` 就是那颗网本体，两壳网本体同例（R280：TS 侧 snapshots.ts 一档里也不止一行）——它一档里当然不止一行 `fs::write`——例外要点名，⛔ 用"类别里少算一档"糊过去。
+    const entrances = FX.sites.filter((s) => s.class === '写盘适配器' && s.file !== 'src-tauri/src/snapshots.rs' && s.file !== 'extension/src/snapshots.ts');
     const perFile = new Map<string, number>();
     for (const s of entrances) perFile.set(s.file, (perFile.get(s.file) ?? 0) + 1);
     const dup = [...perFile].filter(([, c]) => c > 1).map(([f, c]) => `${f}（${c} 条）`);
@@ -214,7 +214,7 @@ describe('R271／#179 前置闸：两壳"往盘上写用户的东西"每颗点�
   it('⑧ 桌面"该罩"的每一颗都必须在快照网里（R278／#179：网挂一半＝看起来有网）', () => {
     // 只问"这颗站点那一行走没走那颗出口"；颗数由这把尺现算（⛔ 在这里写"共八处"那种话）。
     // `src-tauri/src/snapshots.rs` 就是网本体，它自己那几颗 `fs::write` 当然⛔ 在网里——例外要**点名**，⛔ 用"少一颗就算过"糊过去。
-    const NET = 'src-tauri/src/snapshots.rs';
+    const NET = 'src-tauri/src/snapshots.rs';   // R280：TS 侧网本体的豁免在 ⑦ 那一格点名，别泄进这颗
     const desktop = FX.sites.filter((s) => s.file.startsWith('src-tauri/src') && s.file !== NET && FX._classes[s.class]?.covered);
     expect(desktop.length, '桌面"该罩"的站点一颗都抽不到＝语料或谓词坏了（这一格在空跑）').toBeGreaterThan(3);
     const off = desktop.filter((s) => !(derived.get(`${s.file}#${s.n}`) ?? '').includes('write_with_snapshot'));

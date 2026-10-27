@@ -1,6 +1,7 @@
 // 示例与新建文件（片 5-A6）：ExamplesDialog/新建模板菜单随旧 UI 退役，
 // 落成两颗命令——QuickPick 选示例写入工作区 examples/，输入框建 .v 模板。
-import * as vscode from 'vscode';
+import * as vscode from 'vscode';import { writeWithSnapshotFs } from './snapshots';
+
 import { projectRoot } from './dispatch';
 import { ensureDirMeta } from './sandboxFiles';
 import { uniqueName, sanitizeNameInput } from './naming';
@@ -27,7 +28,7 @@ export async function openExamples(context: vscode.ExtensionContext, compileAndS
   await then(vscode.workspace.fs.createDirectory(dir));
   const name = await uniqueName(dir, picked.example.fileName);
   const uri = vscode.Uri.joinPath(dir, ...name.split('/'));
-  await then(vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(picked.example.source)));
+  await writeWithSnapshotFs(uri, new TextEncoder().encode(picked.example.source));   // R280／#179
   await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));
   await compileAndShow(uri);
 }
@@ -44,7 +45,7 @@ export async function createSandboxFile(context: vscode.ExtensionContext, dirUri
   const root = projectRoot(context);
   const finalName = await uniqueName(dirUri, name);       // (n) 去重对**目标目录**判定
   const uri = vscode.Uri.joinPath(dirUri, ...finalName.split('/'));
-  await then(vscode.workspace.fs.writeFile(uri, new TextEncoder().encode('{"cells":[]}')));
+  await writeWithSnapshotFs(uri, new TextEncoder().encode('{"cells":[]}'));   // R280／#179
   await ensureDirMeta(context, relOfRoot(root, vscode.Uri.joinPath(uri, '..')));   // 新电路即部件 ⇒「目录有部件就有表」
   return uri;
 }
@@ -62,7 +63,7 @@ export async function createVerilogFile(_context: vscode.ExtensionContext, dirUr
   const finalName = await uniqueName(dirUri, name);
   const uri = vscode.Uri.joinPath(dirUri, ...finalName.split('/'));
   const template = `module ${stem.replace(/^.*\//, '')} (\n    // input  a,\n    // output y\n);\n\nendmodule\n`;
-  await then(vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(template)));
+  await writeWithSnapshotFs(uri, new TextEncoder().encode(template));   // R280／#179
   return uri;
 }
 

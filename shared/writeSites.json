@@ -2,60 +2,464 @@
   "_说明": "R271／#179 的前置闸正本：两壳**每一颗生产写盘**点名在册并归类。尺＝`tests/unit/writeSites.test.ts`（② 差集两个方向・②′ 逐颗对锚点行・④ 射程颗数现算・⑤ 反件）。为什么先立尺：#179 登记里那句「用户文档那一族只 6 处」是手抄的，本尺第一次跑就推翻它（桌面画布保存＝流量最大的一颗⛔ 在那六颗里）——照那句话建网＝最大的洞，且网看起来是完整的。",
   "_口径": "命中谓词＝Rust `fs::write(`／`OpenOptions::new(`、TS `workspace.fs.writeFile(`／`fs.writeFileSync(`／经适配器的 `.fs.writeFile(`／Emscripten `FS.writeFile(`（内存盘，⛔ 落盘但照样要点名）；各档切在 `#[cfg(test)]` 之前、档名含 `.test.` 的⛔ 在射程、**注释⛔ 在射程**（R272 现读：我给 `write_json` 写的文件头里那句「旧形是 `let _ = fs::write(...)`」被这把尺数成一颗真写盘⇒序号整体错位、②′ 当场报「锚点对不上」＝这一手设计兑现，而「普查只咬可执行码」那一维同批补上）；语料＝`src-tauri/src`＋`extension/src`＋`shared`＋`src`＋`mcp`＋`extension/mcp`（那颗桥脚本只走管道、自己一个字节都⛔ 写＝它抽不到命中是预期的，日后谁在里面加写盘照样当场被点名）。键＝（档, 源内序号）而⛔「档::函数名」：TS 那侧的主人停在 `case` 块／箭头回调里取不出来（第一跑实测漂成 `f`／`it`），名字猜错＝把某颗写盘说成另一颗写的；序号会随搬家错位，所以每颗另钉 `at`＝那一行的一段字面锚，②′ 逐颗核对。归类＝`_classes` 里 `covered:true` 的三类＝回退网**该罩**的射程，每颗用 `net` 表态（planned＝在射程还没建网／done＝已罩／skip＝这颗单独不罩、要带自己的 why）；`covered:false` 的类别必须自带道理（⛔ 罩审计／诊断／台架读数＝把回退证据抄进快照）。⚠ 颗数一律由尺现算，⛔ 手抄进任何一句叙述。",
   "_classes": {
-    "用户文档": { "covered": true, "why": "用户亲手画出来/写进去的正文与图：丢了不可再生＝回退网存在的理由" },
-    "工程元数据": { "covered": true, "why": "绑定表/部件目录/工程清单这类用户可见且会手改的数据：被一次自动写覆盖＝同样丢工作" },
-    "写盘适配器": { "covered": true, "why": "扩展壳把 `workspace.fs.writeFile` 收进一颗进路对象注入各处——网挂在进路上＝一颗盖住所有读者（R240 那颗闸③刷新点同法），所以它单独占一类而⛔ 混进正文那一族重复计数" },
-    "编辑器设置": { "covered": false, "why": "`.vscode/settings.json` 里 `verilogViz.*` 那一段由面板就地改；它是**姿态**而⛔ 作品正文，改坏了重设一次即可（快照它＝每次改设置都在 `.vv/snapshots` 堆一份）" },
-    "审计账": { "covered": false, "why": "`.vv/audit/**` 是回退与追责的证据源本身；写进快照＝账抄进账、还会自我放大" },
-    "诊断留档": { "covered": false, "why": "`.vv/logs/**` 与 problems 快照是派生物，丢了重新编译就回来" },
-    "姿态与临时": { "covered": false, "why": "上次工程指针、给外部 agent 的临时 mcp 配置——都在配置目录/临时目录，⛔ 工程作品" },
-    "编辑器内置备份": { "covered": false, "why": "`backupCustomDocument` 写的是宿主自己给的 backup 通道（落 globalStorage、由宿主按 token 回收）——它本身就是回退机制的一层，再套一层＝把回退证据抄进快照" },
-    "台架留档": { "covered": false, "why": "`extension/src/test-real/**` 的 results／.done 是我方跑批读数，⛔ 用户作品；这颗在场只是为了⛔ 让「测试目录」被当成漏登记" },
-    "内存盘": { "covered": false, "why": "Emscripten `FS.writeFile` 写进 wasm 内存（编译沙盒），⛔ 落盘 ⇒ 快照无从谈起" }
+    "用户文档": {
+      "covered": true,
+      "why": "用户亲手画出来/写进去的正文与图：丢了不可再生＝回退网存在的理由"
+    },
+    "工程元数据": {
+      "covered": true,
+      "why": "绑定表/部件目录/工程清单这类用户可见且会手改的数据：被一次自动写覆盖＝同样丢工作"
+    },
+    "写盘适配器": {
+      "covered": true,
+      "why": "扩展壳把 `workspace.fs.writeFile` 收进一颗进路对象注入各处——网挂在进路上＝一颗盖住所有读者（R240 那颗闸③刷新点同法），所以它单独占一类而⛔ 混进正文那一族重复计数"
+    },
+    "编辑器设置": {
+      "covered": false,
+      "why": "`.vscode/settings.json` 里 `verilogViz.*` 那一段由面板就地改；它是**姿态**而⛔ 作品正文，改坏了重设一次即可（快照它＝每次改设置都在 `.vv/snapshots` 堆一份）"
+    },
+    "审计账": {
+      "covered": false,
+      "why": "`.vv/audit/**` 是回退与追责的证据源本身；写进快照＝账抄进账、还会自我放大"
+    },
+    "诊断留档": {
+      "covered": false,
+      "why": "`.vv/logs/**` 与 problems 快照是派生物，丢了重新编译就回来"
+    },
+    "姿态与临时": {
+      "covered": false,
+      "why": "上次工程指针、给外部 agent 的临时 mcp 配置——都在配置目录/临时目录，⛔ 工程作品"
+    },
+    "编辑器内置备份": {
+      "covered": false,
+      "why": "`backupCustomDocument` 写的是宿主自己给的 backup 通道（落 globalStorage、由宿主按 token 回收）——它本身就是回退机制的一层，再套一层＝把回退证据抄进快照"
+    },
+    "台架留档": {
+      "covered": false,
+      "why": "`extension/src/test-real/**` 的 results／.done 是我方跑批读数，⛔ 用户作品；这颗在场只是为了⛔ 让「测试目录」被当成漏登记"
+    },
+    "内存盘": {
+      "covered": false,
+      "why": "Emscripten `FS.writeFile` 写进 wasm 内存（编译沙盒），⛔ 落盘 ⇒ 快照无从谈起"
+    }
   },
-  "skipDirs": ["node_modules", "dist", "target", "out", ".tmpbuild", "archive", "webview"],
+  "skipDirs": [
+    "node_modules",
+    "dist",
+    "target",
+    "out",
+    ".tmpbuild",
+    "archive",
+    "webview"
+  ],
   "sites": [
-    { "file": "src-tauri/src/protocol.rs", "n": 1, "at": "let w = crate::snapshots::write_with_snapshot", "what": "doc 通道：画布保存的正文整份落盘（流量最大的一颗用户文档写）", "class": "用户文档", "net": "done" },
-    { "file": "src-tauri/src/protocol.rs", "n": 2, "at": "crate::snapshots::write_with_snapshot(&root, &path, r#\"", "what": "新建文档：空画布 `cells:[]` 落盘", "class": "用户文档", "net": "done" },
-    { "file": "src-tauri/src/protocol.rs", "n": 3, "at": "crate::snapshots::write_with_snapshot(root, path, serde_json", "what": "绑定表总管 `write_json`（两颗调用者都写目录表/文件级绑定）", "class": "工程元数据", "net": "done" },
-    { "file": "src-tauri/src/protocol.rs", "n": 4, "at": "fs::write(&file, &next)", "what": "updateConfig：改 `.vscode/settings.json` 里那一段", "class": "编辑器设置" },
-    { "file": "src-tauri/src/protocol.rs", "n": 5, "at": "crate::snapshots::write_with_snapshot(&root, &path, bytes.as_slice())", "what": "saveExportFile（agent 面：工程根内自动让名）", "class": "用户文档", "net": "done" },
-    { "file": "src-tauri/src/protocol.rs", "n": 6, "at": "crate::snapshots::write_with_snapshot(&root, &path, bytes.as_slice()).map_err", "what": "saveExportFile（人面：原生另存对话框选中的落点＝可能在工程根之外，那颗⛔ 进网＝snapshots.rs 那一支）", "class": "用户文档", "net": "done" },
-    { "file": "src-tauri/src/protocol.rs", "n": 7, "at": "写入沙盒失败", "what": "copyToSandbox：整棵部件树复制进工程", "class": "用户文档", "net": "done" },
-    { "file": "src-tauri/src/protocol.rs", "n": 8, "at": "导入失败", "what": "旧档迁移：把 legacy 画布转成新文档写出去", "class": "用户文档", "net": "done" },
-    { "file": "src-tauri/src/protocol.rs", "n": 9, "at": "fs::write(&path, body)", "what": "appendOutput：编译原文留档 `.vv/logs/compile.log`", "class": "诊断留档" },
-    { "file": "src-tauri/src/protocol.rs", "n": 10, "at": "fs::write(dir.join(", "what": "诊断快照 problems 落盘", "class": "诊断留档" },
-    { "file": "src-tauri/src/protocol.rs", "n": 11, "at": "{label} 写盘失败", "what": "fs.writeTextFile：有闸的写正文原语（覆盖式）", "class": "用户文档", "net": "done" },
-    { "file": "src-tauri/src/snapshots.rs", "n": 1, "at": "Err(_) => return fs::write(path, bytes)", "what": "网的第①支：落点在工程根之外＝直写（那颗⛔ 是这颗工程的账）", "class": "写盘适配器", "net": "done" },
-    { "file": "src-tauri/src/snapshots.rs", "n": 2, "at": "return fs::write(path, bytes);", "what": "网的第②支：目标本来不存在（新建）＝没有上一版可留", "class": "写盘适配器", "net": "done" },
-    { "file": "src-tauri/src/snapshots.rs", "n": 3, "at": "fs::write(&slot, &old)", "what": "写前那份快照本体（写不成＝整颗拒写）", "class": "写盘适配器", "net": "done" },
-    { "file": "src-tauri/src/snapshots.rs", "n": 4, "at": "fs::write(path, bytes)", "what": "快照成立之后才动用户那份文件", "class": "写盘适配器", "net": "done" },
-    { "file": "src-tauri/src/snapshots.rs", "n": 5, "at": "OpenOptions::new()", "what": "索引一行（`.vv/snapshots/index.jsonl`・失败只出声⛔ 改判那一枪的下落）", "class": "台架留档", "net": "done" },
-    { "file": "src-tauri/src/agent.rs", "n": 1, "at": "std::fs::write(&file, cfg.to_string())", "what": "给外部 agent 拼的临时 mcp 配置档", "class": "姿态与临时" },
-    { "file": "src-tauri/src/audit.rs", "n": 1, "at": "OpenOptions::new().create(true).append(true)", "what": "审计账 JSONL 追加", "class": "审计账" },
-    { "file": "src-tauri/src/main.rs", "n": 1, "at": "std::fs::write(last_project_file(config_dir), body)", "what": "上次工程指针（配置目录）", "class": "姿态与临时" },
-    { "file": "extension/src/agentRuntime.ts", "n": 1, "at": "fs.writeFileSync(file, JSON.stringify({", "what": "给外部 agent 的临时 mcp 配置档（桌面那颗的镜像）", "class": "姿态与临时" },
-    { "file": "extension/src/apiAudit.ts", "n": 1, "at": "vscode.workspace.fs.writeFile(file, new TextEncoder().encode(cap.join", "what": "审计账 flush（R184 那三张丢账脸的落点）", "class": "审计账" },
-    { "file": "extension/src/customEditors.ts", "n": 1, "at": "vscode.workspace.fs.writeFile(document.uri,", "what": "画布保存（Cmd/Ctrl-S 那颗）", "class": "用户文档", "net": "planned" },
-    { "file": "extension/src/customEditors.ts", "n": 2, "at": "vscode.workspace.fs.writeFile(destination, new TextEncoder().encode(document.content))", "what": "画布另存为", "class": "用户文档", "net": "planned" },
-    { "file": "extension/src/customEditors.ts", "n": 3, "at": "vscode.workspace.fs.writeFile(destination,", "what": "宿主 backup token 的落点", "class": "编辑器内置备份" },
-    { "file": "extension/src/dispatch.ts", "n": 1, "at": "vscode.workspace.fs.writeFile(toUri(p), d)", "what": "写盘进路：注入给各实现体的 `fs.writeFile`", "class": "写盘适配器", "net": "planned" },
-    { "file": "extension/src/dispatch.ts", "n": 2, "at": "vscode.workspace.fs.writeFile(vscode.Uri.joinPath(root, ...segs), bytes)", "what": "saveExportFile（非交互面：工程根内自动让名）", "class": "用户文档", "net": "planned" },
-    { "file": "extension/src/dispatch.ts", "n": 3, "at": "await vscode.workspace.fs.writeFile(target, bytes);", "what": "saveExportFile（人面：另存对话框选中的落点）", "class": "用户文档", "net": "planned" },
-    { "file": "extension/src/dispatch.ts", "n": 4, "at": "...finalSegs), new TextEncoder().encode(content)", "what": "copyToSandbox：部件树复制进工程", "class": "用户文档", "net": "planned" },
-    { "file": "extension/src/dispatch.ts", "n": 5, "at": "...name.split('/')), new TextEncoder().encode(content)", "what": "旧档迁移：legacy 画布转成新文档", "class": "用户文档", "net": "planned" },
-    { "file": "extension/src/dispatch.ts", "n": 6, "at": "vscode.workspace.fs.writeFile(uri, Buffer.from(", "what": "新建电路文档（空画布落盘并打开）", "class": "用户文档", "net": "planned" },
-    { "file": "extension/src/examples.ts", "n": 1, "at": "new TextEncoder().encode(picked.example.source)", "what": "打开示例：把示例正文写进工程再打开", "class": "用户文档", "net": "planned" },
-    { "file": "extension/src/examples.ts", "n": 2, "at": "new TextEncoder().encode('{", "what": "新建沙盒电路文件", "class": "用户文档", "net": "planned" },
-    { "file": "extension/src/examples.ts", "n": 3, "at": "new TextEncoder().encode(template)", "what": "新建 Verilog 源文件（模板正文）", "class": "用户文档", "net": "planned" },
-    { "file": "extension/src/extension.ts", "n": 1, "at": "vscode.workspace.fs.writeFile(uri, f.bytes)", "what": "拖放导入：把用户拖进来的文件落到工程里", "class": "用户文档", "net": "planned" },
-    { "file": "extension/src/projectStore.ts", "n": 1, "at": "this.fs.writeFile(this.abs(rel)", "what": "工程档保存（经注入的进路）", "class": "工程元数据", "net": "planned" },
-    { "file": "extension/src/sandboxFiles.ts", "n": 1, "at": "new TextEncoder().encode(JSON.stringify(out, null, 2)", "what": "`.vv` 部件目录表与文件级绑定 writeMeta", "class": "工程元数据", "net": "planned" },
-    { "file": "extension/src/test-real/realSuite.ts", "n": 1, "at": "fs.writeFileSync(resultsPath, JSON.stringify({", "what": "真机台架读数档", "class": "台架留档" },
-    { "file": "extension/src/test-real/realSuite.ts", "n": 2, "at": "fs.writeFileSync(resultsPath + '.done'", "what": "真机台架完成旗标", "class": "台架留档" },
-    { "file": "extension/src/toolsFs.ts", "n": 1, "at": "await vscode.workspace.fs.writeFile(target, bytes);", "what": "fs.writeTextFile：有闸的写正文原语（桌面那颗的镜像）", "class": "用户文档", "net": "planned" },
-    { "file": "extension/src/vvProject.ts", "n": 1, "at": "new TextEncoder().encode(text)", "what": "`.vv` 骨架初始化（project.json 与 gitignore）", "class": "工程元数据", "net": "planned" },
-    { "file": "src/lib/verilog.ts", "n": 1, "at": "FS.writeFile(fp, stripBom(files[i].content))", "what": "编译沙盒：源文件铺进 wasm 内存盘", "class": "内存盘" },
-    { "file": "src/lib/verilog.ts", "n": 2, "at": "FS.writeFile(scriptFile, script)", "what": "编译沙盒：yosys 脚本铺进 wasm 内存盘", "class": "内存盘" }
+    {
+      "file": "src-tauri/src/protocol.rs",
+      "n": 1,
+      "at": "let w = crate::snapshots::write_with_snapshot",
+      "what": "doc 通道：画布保存的正文整份落盘（流量最大的一颗用户文档写）",
+      "class": "用户文档",
+      "net": "done"
+    },
+    {
+      "file": "src-tauri/src/protocol.rs",
+      "n": 2,
+      "at": "crate::snapshots::write_with_snapshot(&root, &path, r#\"",
+      "what": "新建文档：空画布 `cells:[]` 落盘",
+      "class": "用户文档",
+      "net": "done"
+    },
+    {
+      "file": "src-tauri/src/protocol.rs",
+      "n": 3,
+      "at": "crate::snapshots::write_with_snapshot(root, path, serde_json",
+      "what": "绑定表总管 `write_json`（两颗调用者都写目录表/文件级绑定）",
+      "class": "工程元数据",
+      "net": "done"
+    },
+    {
+      "file": "src-tauri/src/protocol.rs",
+      "n": 4,
+      "at": "fs::write(&file, &next)",
+      "what": "updateConfig：改 `.vscode/settings.json` 里那一段",
+      "class": "编辑器设置"
+    },
+    {
+      "file": "src-tauri/src/protocol.rs",
+      "n": 5,
+      "at": "crate::snapshots::write_with_snapshot(&root, &path, bytes.as_slice())",
+      "what": "saveExportFile（agent 面：工程根内自动让名）",
+      "class": "用户文档",
+      "net": "done"
+    },
+    {
+      "file": "src-tauri/src/protocol.rs",
+      "n": 6,
+      "at": "crate::snapshots::write_with_snapshot(&root, &path, bytes.as_slice()).map_err",
+      "what": "saveExportFile（人面：原生另存对话框选中的落点＝可能在工程根之外，那颗⛔ 进网＝snapshots.rs 那一支）",
+      "class": "用户文档",
+      "net": "done"
+    },
+    {
+      "file": "src-tauri/src/protocol.rs",
+      "n": 7,
+      "at": "写入沙盒失败",
+      "what": "copyToSandbox：整棵部件树复制进工程",
+      "class": "用户文档",
+      "net": "done"
+    },
+    {
+      "file": "src-tauri/src/protocol.rs",
+      "n": 8,
+      "at": "导入失败",
+      "what": "旧档迁移：把 legacy 画布转成新文档写出去",
+      "class": "用户文档",
+      "net": "done"
+    },
+    {
+      "file": "src-tauri/src/protocol.rs",
+      "n": 9,
+      "at": "fs::write(&path, body)",
+      "what": "appendOutput：编译原文留档 `.vv/logs/compile.log`",
+      "class": "诊断留档"
+    },
+    {
+      "file": "src-tauri/src/protocol.rs",
+      "n": 10,
+      "at": "fs::write(dir.join(",
+      "what": "诊断快照 problems 落盘",
+      "class": "诊断留档"
+    },
+    {
+      "file": "src-tauri/src/protocol.rs",
+      "n": 11,
+      "at": "{label} 写盘失败",
+      "what": "fs.writeTextFile：有闸的写正文原语（覆盖式）",
+      "class": "用户文档",
+      "net": "done"
+    },
+    {
+      "file": "src-tauri/src/snapshots.rs",
+      "n": 1,
+      "at": "Err(_) => return fs::write(path, bytes)",
+      "what": "网的第①支：落点在工程根之外＝直写（那颗⛔ 是这颗工程的账）",
+      "class": "写盘适配器",
+      "net": "done"
+    },
+    {
+      "file": "src-tauri/src/snapshots.rs",
+      "n": 2,
+      "at": "return fs::write(path, bytes);",
+      "what": "网的第②支：目标本来不存在（新建）＝没有上一版可留",
+      "class": "写盘适配器",
+      "net": "done"
+    },
+    {
+      "file": "src-tauri/src/snapshots.rs",
+      "n": 3,
+      "at": "fs::write(&slot, &old)",
+      "what": "写前那份快照本体（写不成＝整颗拒写）",
+      "class": "写盘适配器",
+      "net": "done"
+    },
+    {
+      "file": "src-tauri/src/snapshots.rs",
+      "n": 4,
+      "at": "fs::write(path, bytes)",
+      "what": "快照成立之后才动用户那份文件",
+      "class": "写盘适配器",
+      "net": "done"
+    },
+    {
+      "file": "src-tauri/src/snapshots.rs",
+      "n": 5,
+      "at": "OpenOptions::new()",
+      "what": "索引一行（`.vv/snapshots/index.jsonl`・失败只出声⛔ 改判那一枪的下落）",
+      "class": "台架留档",
+      "net": "done"
+    },
+    {
+      "file": "src-tauri/src/agent.rs",
+      "n": 1,
+      "at": "std::fs::write(&file, cfg.to_string())",
+      "what": "给外部 agent 拼的临时 mcp 配置档",
+      "class": "姿态与临时"
+    },
+    {
+      "file": "src-tauri/src/audit.rs",
+      "n": 1,
+      "at": "OpenOptions::new().create(true).append(true)",
+      "what": "审计账 JSONL 追加",
+      "class": "审计账"
+    },
+    {
+      "file": "src-tauri/src/main.rs",
+      "n": 1,
+      "at": "std::fs::write(last_project_file(config_dir), body)",
+      "what": "上次工程指针（配置目录）",
+      "class": "姿态与临时"
+    },
+    {
+      "file": "extension/src/agentRuntime.ts",
+      "n": 1,
+      "at": "fs.writeFileSync(file, JSON.stringify({",
+      "what": "给外部 agent 的临时 mcp 配置档（桌面那颗的镜像）",
+      "class": "姿态与临时"
+    },
+    {
+      "file": "extension/src/apiAudit.ts",
+      "n": 1,
+      "at": "vscode.workspace.fs.writeFile(file, new TextEncoder().encode(cap.join",
+      "what": "审计账 flush（R184 那三张丢账脸的落点）",
+      "class": "审计账"
+    },
+    {
+      "file": "extension/src/customEditors.ts",
+      "n": 1,
+      "at": "await writeWithSnapshotFs(document.uri, new TextEncoder().encode(document.content))",
+      "what": "画布保存（Cmd/Ctrl-S 那颗）",
+      "class": "用户文档",
+      "net": "done",
+      "why": "网罩本体；另存根外＝① 支直写",
+      "atNote": "R280 挂网后新形"
+    },
+    {
+      "file": "extension/src/customEditors.ts",
+      "n": 2,
+      "at": "await writeWithSnapshotFs(destination, new TextEncoder().encode(document.content))",
+      "what": "画布另存为",
+      "class": "用户文档",
+      "net": "done",
+      "why": "网罩本体；另存根外＝① 支直写",
+      "atNote": "R280 挂网后新形"
+    },
+    {
+      "file": "extension/src/customEditors.ts",
+      "n": 3,
+      "at": "await writeWithSnapshotFs(destination, new TextEncoder().encode(document.content))",
+      "what": "宿主 backup token 的落点",
+      "class": "编辑器内置备份",
+      "atNote": "R280 挂网后新形"
+    },
+    {
+      "file": "extension/src/dispatch.ts",
+      "n": 1,
+      "at": "writeFile: async (p, d) => { await writeWithSnapshotFs(toUri(p), d); }",
+      "what": "写盘进路：注入给各实现体的 `fs.writeFile`",
+      "class": "写盘适配器",
+      "net": "done",
+      "why": "n1 进路挂网本体；余者经 FsLike 读者一颗盖所有（_classes 既定）",
+      "atNote": "R280 挂网后新形"
+    },
+    {
+      "file": "extension/src/dispatch.ts",
+      "n": 2,
+      "at": "await writeWithSnapshotFs(vscode.Uri.joinPath(root, ...segs), bytes)",
+      "what": "saveExportFile（非交互面：工程根内自动让名）",
+      "class": "用户文档",
+      "net": "done",
+      "why": "n1 进路挂网本体；余者经 FsLike 读者一颗盖所有（_classes 既定）",
+      "atNote": "R280 挂网后新形"
+    },
+    {
+      "file": "extension/src/dispatch.ts",
+      "n": 3,
+      "at": "await writeWithSnapshotFs(target, bytes);",
+      "what": "saveExportFile（人面：另存对话框选中的落点）",
+      "class": "用户文档",
+      "net": "done",
+      "why": "n1 进路挂网本体；余者经 FsLike 读者一颗盖所有（_classes 既定）",
+      "atNote": "R280 挂网后新形"
+    },
+    {
+      "file": "extension/src/dispatch.ts",
+      "n": 4,
+      "at": "await writeWithSnapshotFs(vscode.Uri.joinPath(root, ...finalSegs)",
+      "what": "copyToSandbox：部件树复制进工程",
+      "class": "用户文档",
+      "net": "done",
+      "why": "n1 进路挂网本体；余者经 FsLike 读者一颗盖所有（_classes 既定）",
+      "atNote": "R280 挂网后新形"
+    },
+    {
+      "file": "extension/src/dispatch.ts",
+      "n": 5,
+      "at": "await writeWithSnapshotFs(vscode.Uri.joinPath(root, ...name.split",
+      "what": "旧档迁移：legacy 画布转成新文档",
+      "class": "用户文档",
+      "net": "done",
+      "why": "n1 进路挂网本体；余者经 FsLike 读者一颗盖所有（_classes 既定）",
+      "atNote": "R280 挂网后新形"
+    },
+    {
+      "file": "extension/src/dispatch.ts",
+      "n": 6,
+      "at": "await writeWithSnapshotFs(uri, Buffer.from('{\"cells\":[]}'",
+      "what": "新建电路文档（空画布落盘并打开）",
+      "class": "用户文档",
+      "net": "done",
+      "why": "n1 进路挂网本体；余者经 FsLike 读者一颗盖所有（_classes 既定）",
+      "atNote": "R280 挂网后新形"
+    },
+    {
+      "file": "extension/src/examples.ts",
+      "n": 1,
+      "at": "await writeWithSnapshotFs(uri, new TextEncoder().encode(picked.example.source))",
+      "what": "打开示例：把示例正文写进工程再打开",
+      "class": "用户文档",
+      "net": "done",
+      "why": "网罩本体（新建走 ② 支透传）",
+      "atNote": "R280 挂网后新形"
+    },
+    {
+      "file": "extension/src/examples.ts",
+      "n": 2,
+      "at": "await writeWithSnapshotFs(uri, new TextEncoder().encode('{\"cells\":[]}'))",
+      "what": "新建沙盒电路文件",
+      "class": "用户文档",
+      "net": "done",
+      "why": "网罩本体（新建走 ② 支透传）",
+      "atNote": "R280 挂网后新形"
+    },
+    {
+      "file": "extension/src/examples.ts",
+      "n": 3,
+      "at": "await writeWithSnapshotFs(uri, new TextEncoder().encode(template))",
+      "what": "新建 Verilog 源文件（模板正文）",
+      "class": "用户文档",
+      "net": "done",
+      "why": "网罩本体（新建走 ② 支透传）",
+      "atNote": "R280 挂网后新形"
+    },
+    {
+      "file": "extension/src/extension.ts",
+      "n": 1,
+      "at": "await writeWithSnapshotFs(uri, f.bytes)",
+      "what": "拖放导入：把用户拖进来的文件落到工程里",
+      "class": "用户文档",
+      "net": "done",
+      "why": "网罩本体",
+      "atNote": "R280 挂网后新形"
+    },
+    {
+      "file": "extension/src/projectStore.ts",
+      "n": 1,
+      "at": "this.fs.writeFile(this.abs(rel)",
+      "what": "工程档保存（经注入的进路）",
+      "class": "工程元数据",
+      "net": "done",
+      "why": "经注入进路（已挂网）"
+    },
+    {
+      "file": "extension/src/sandboxFiles.ts",
+      "n": 1,
+      "at": "new TextEncoder().encode(JSON.stringify(out, null, 2)",
+      "what": "`.vv` 部件目录表与文件级绑定 writeMeta",
+      "class": "工程元数据",
+      "net": "done",
+      "why": "经注入进路（已挂网）"
+    },
+    {
+      "file": "extension/src/test-real/realSuite.ts",
+      "n": 1,
+      "at": "fs.writeFileSync(resultsPath, JSON.stringify({",
+      "what": "真机台架读数档",
+      "class": "台架留档"
+    },
+    {
+      "file": "extension/src/test-real/realSuite.ts",
+      "n": 2,
+      "at": "fs.writeFileSync(resultsPath + '.done'",
+      "what": "真机台架完成旗标",
+      "class": "台架留档"
+    },
+    {
+      "file": "extension/src/toolsFs.ts",
+      "n": 1,
+      "at": "await writeWithSnapshotFs(target, bytes);",
+      "what": "fs.writeTextFile：有闸的写正文原语（桌面那颗的镜像）",
+      "class": "用户文档",
+      "net": "done",
+      "why": "网罩本体（writeWithSnapshotFs＝桌面同构）",
+      "atNote": "R280 挂网后新形"
+    },
+    {
+      "file": "extension/src/vvProject.ts",
+      "n": 1,
+      "at": "await writeWithSnapshotFs(uri, new TextEncoder().encode(text))",
+      "what": "`.vv` 骨架初始化（project.json 与 gitignore）",
+      "class": "工程元数据",
+      "net": "done",
+      "why": "网罩本体（骨架新建 ② 支透传）",
+      "atNote": "R280 挂网后新形"
+    },
+    {
+      "file": "src/lib/verilog.ts",
+      "n": 1,
+      "at": "FS.writeFile(fp, stripBom(files[i].content))",
+      "what": "编译沙盒：源文件铺进 wasm 内存盘",
+      "class": "内存盘"
+    },
+    {
+      "file": "src/lib/verilog.ts",
+      "n": 2,
+      "at": "FS.writeFile(scriptFile, script)",
+      "what": "编译沙盒：yosys 脚本铺进 wasm 内存盘",
+      "class": "内存盘"
+    },
+    {
+      "file": "extension/src/snapshots.ts",
+      "n": 1,
+      "at": "await vscode.workspace.fs.writeFile(f, enc.encode(buf + JSON.stringify(line)",
+      "what": "索引一行（index.jsonl 读拼形——桩⛔ 有 append；失败只出声）",
+      "class": "台架留档",
+      "net": "done",
+      "why": "网本体支路"
+    },
+    {
+      "file": "extension/src/snapshots.ts",
+      "n": 2,
+      "at": "if (!root) { await",
+      "what": "网的透传支：拿不到工程根＝⛔ 编造根（⇔桌面①支同形）",
+      "class": "写盘适配器",
+      "net": "done",
+      "why": "网本体支路"
+    },
+    {
+      "file": "extension/src/snapshots.ts",
+      "n": 3,
+      "at": "if (!rel) { await",
+      "what": "网的第①支：根外直写",
+      "class": "写盘适配器",
+      "net": "done",
+      "why": "网本体支路"
+    },
+    {
+      "file": "extension/src/snapshots.ts",
+      "n": 4,
+      "at": "if (old === null) { await",
+      "what": "网的第②支：新建档＝⛔ 留",
+      "class": "写盘适配器",
+      "net": "done",
+      "why": "网本体支路"
+    },
+    {
+      "file": "extension/src/snapshots.ts",
+      "n": 5,
+      "at": "await vscode.workspace.fs.writeFile(slot, old)",
+      "what": "写前那份快照本体（写不成＝整颗拒写）",
+      "class": "写盘适配器",
+      "net": "done",
+      "why": "网本体支路"
+    },
+    {
+      "file": "extension/src/snapshots.ts",
+      "n": 6,
+      "at": "await vscode.workspace.fs.writeFile(target, bytes);",
+      "what": "正文那颗写盘点（快照成立之后才动用户档）",
+      "class": "写盘适配器",
+      "net": "done",
+      "why": "网本体支路"
+    }
   ]
 }

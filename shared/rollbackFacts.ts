@@ -18,6 +18,12 @@
  */
 
 /** 一发的回退点事实：三颗都可⛔ 得，⛔ 一颗都不许假装知道。 */
+/** 保留最近几版（每版一颗目录）。帽是产品裁量：够退回"刚才那一步"，⛔ 让 `.vv/` 长成盘洞。
+ *  两实现共读这颗（桌面 `snapshots.rs` 的字面量由 tauriMirror 同值钉，漂了当场红）。 */
+export const KEEP_SNAPSHOTS = 20;
+
+
+
 export interface VVRollbackFacts {
   /** `git rev-parse HEAD` 交回的那颗 sha（拿不到＝null，⛔ 空串——空串在账上读成"仓库没有 commit"）。 */
   head: string | null;

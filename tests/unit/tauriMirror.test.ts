@@ -991,4 +991,12 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     const rs = read('shared/hostConfig.ts');
     expect(rs, 'TS 名册那颗的名单不见了＝与 contributes 分家').toContain("key: 'language', type: 'string', def: 'auto', enumOf: ['auto', 'zh-CN', 'en']");
   });
+  // R280／#179：帽数是两份实现共读的一颗——数⛔ 漂。
+  it('KEEP_SNAPSHOTS 同值钉：shared 主人 ⇔ Rust 字面（漂了＝两壳各按各的帽剪枝）', () => {
+    const rs = read('shared/rollbackFacts.ts');
+    const sp = read('src-tauri/src/snapshots.rs');
+    const m = rs.match(/export const KEEP_SNAPSHOTS = (\d+)/);
+    expect(m, 'shared 那颗帽失踪＝主人搬家没通知尺').not.toBeNull();
+    expect(sp, 'Rust 字面与 shared 分岔').toContain('KEEP_SNAPSHOTS: usize = ' + m[1]);
+  });
 });

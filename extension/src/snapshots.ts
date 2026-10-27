@@ -1,0 +1,103 @@
+// ============================================================================
+// R280／#179 扩展壳半颗：写前快照网本体（⇔桌面 `src-tauri/src/snapshots.rs` 同构）。
+// 故事：用户/agent 覆盖 .djs・绑定表・导出档时旧版此前当场消失；桌面 R278 已把那张网
+// 罩上（`.vv/snapshots/<序号>/<原相对名>` ＋ index.jsonl 记账），本档＝扩展壳这一半。
+// 四步语义逐字对齐桌面（⛔ 两张脸）：
+//   ① 工程根之外的落点＝直写（那颗⛔ 是这颗工程的账，快照进 `.vv/` 反而把别人的目录写进自己账本）；
+//   ② 目标本来不存在（新建）＝直写（没有上一版可退）；
+//   ③ 快照写不成＝**整颗拒写**（写了而退不回＝比不写更坏；Err 的唯一含义＝这一枪没写、盘上原样）；
+//   写成之后的 index／剪枝失败＝只出声（⛔ 事后把成功说成失败——R272 那一族的反面）。
+// 帽 KEEP_SNAPSHOTS 的主人在 `shared/rollbackFacts.ts`（两实现同一颗数；桌面 Rust 字面由
+//   tauriMirror 同值钉，漂了当场红）。
+// API 面：全走 `vscode.workspace.fs` 族（本仓落盘的唯一进路）；无 append ⇒ index 用 read＋concat
+//   write 落（index.jsonl 量级＝每版一行文本；与桌面同款未封顶⛔ 本刀自裁新问题，另格在册）。
+// getWorkspaceFolder 解析 root：拿不到工程根（无工作区）＝透传直写——逃生姿势与 ① 同形，⛔ 编造根。
+// ============================================================================
+import * as vscode from 'vscode';
+import { KEEP_SNAPSHOTS } from '../../shared/rollbackFacts';
+
+const enc = new TextEncoder();
+
+/** target 所属工程根（多根工作区按归属取；取不到＝null ⇒ 下面全透传）。 */
+function rootFor(target: vscode.Uri): vscode.Uri | null {
+  // 先按归属找（多根工作区正解）；不中退回首根——假盘桩的 getWorkspaceFolder 可能恒 undefined，
+  // 这里若不兜底＝一切覆盖都走"透传"，网在测试眼里静默蒸发（R280 首跑 ENOENT 的根因）。
+  const byOwner = vscode.workspace.getWorkspaceFolder ? vscode.workspace.getWorkspaceFolder(target) : undefined;
+  return byOwner?.uri ?? (vscode.workspace.workspaceFolders?.[0]?.uri ?? null);
+}
+
+/** 工程根内的相对路径段（posix 小写比对，Windows 大小写不敏感＝既有口径）；根外＝null。 */
+function relOf(root: vscode.Uri, target: vscode.Uri): string[] | null {
+  const rp = root.path.replace(/\/+$/, '').toLowerCase();
+  const tp = target.path.toLowerCase();
+  if (!tp.startsWith(rp + '/')) return null;
+  return target.path.slice(rp.length + 1).split('/').filter(Boolean);
+}
+
+/** 现有数字目录的 max+1（⇔桌面 next_seq）。目录不在＝1。 */
+async function nextSeq(snapRoot: vscode.Uri): Promise<number> {
+  let max = 0;
+  try {
+    for (const [name, kind] of await vscode.workspace.fs.readDirectory(snapRoot)) {
+      if (kind === vscode.FileType.Directory) {
+        const n = Number(name);
+        if (Number.isInteger(n) && n > max) max = n;
+      }
+    }
+  } catch { /* 还没有任何一版 */ }
+  return max + 1;
+}
+
+/** 索引一行（键序⇔桌面 seq/at/rel/oldBytes/newBytes）。失败只出声。 */
+async function recordIndex(snapRoot: vscode.Uri, line: Record<string, unknown>): Promise<void> {
+  try {
+    const f = vscode.Uri.joinPath(snapRoot, 'index.jsonl');
+    let buf = '';
+    try { buf = new TextDecoder().decode(await vscode.workspace.fs.readFile(f)); } catch { /* 新档 */ }
+    await vscode.workspace.fs.writeFile(f, enc.encode(buf + JSON.stringify(line) + '\n'));
+  } catch (e) {
+    console.error('[vv-snap] 快照索引写不进 index.jsonl（那一版文件本身在盘上）:', String(e));
+  }
+}
+
+/** 帽：只留最近 KEEP_SNAPSHOTS 版。剪枝失败只出声（盘占用回收，⛔ 是那一枪的下落）。 */
+async function prune(snapRoot: vscode.Uri): Promise<void> {
+  try {
+    const dirs: number[] = [];
+    for (const [name, kind] of await vscode.workspace.fs.readDirectory(snapRoot)) {
+      if (kind === vscode.FileType.Directory && Number.isInteger(Number(name))) dirs.push(Number(name));
+    }
+    dirs.sort((a, b) => a - b);
+    while (dirs.length > KEEP_SNAPSHOTS) {
+      const drop = dirs.shift() as number;
+      await vscode.workspace.fs.delete(vscode.Uri.joinPath(snapRoot, String(drop)), { recursive: true, useTrash: false });
+    }
+  } catch (e) {
+    console.error('[vv-snap] 快照剪枝没跑成（盘上多留了几版，⛔ 谎报失败）:', String(e));
+  }
+}
+
+/** 写前快照＋落盘。语义＝桌面 write_with_snapshot 同形（①②③＋只出声分工，文件头有账）。 */
+export async function writeWithSnapshotFs(target: vscode.Uri, bytes: Uint8Array): Promise<void> {
+  const root = rootFor(target);
+  if (!root) { await vscode.workspace.fs.writeFile(target, bytes); return; }           // 无工作区＝透传
+  const rel = relOf(root, target);
+  if (!rel) { await vscode.workspace.fs.writeFile(target, bytes); return; }            // ① 根外直写
+  let old: Uint8Array | null = null;
+  try { old = await vscode.workspace.fs.readFile(target); } catch { old = null; }
+  if (old === null) { await vscode.workspace.fs.writeFile(target, bytes); return; }    // ② 新建档
+  const snapRoot = vscode.Uri.joinPath(root, '.vv', 'snapshots');
+  const seq = await nextSeq(snapRoot);
+  const slot = vscode.Uri.joinPath(snapRoot, String(seq), ...rel);
+  // 槽位父链（workspace.fs.createDirectory 递归形，逐层照打＝桩也认）
+  let cur = snapRoot;
+  await vscode.workspace.fs.createDirectory(cur);
+  cur = vscode.Uri.joinPath(cur, String(seq));
+  await vscode.workspace.fs.createDirectory(cur);
+  for (const seg of rel.slice(0, -1)) { cur = vscode.Uri.joinPath(cur, seg); await vscode.workspace.fs.createDirectory(cur); }
+  // ③ 快照写不成＝整颗拒写（这一枪⛔ 碰正文）
+  await vscode.workspace.fs.writeFile(slot, old);
+  await vscode.workspace.fs.writeFile(target, bytes);
+  await recordIndex(snapRoot, { seq, at: Date.now(), rel: rel.join('/'), oldBytes: old.byteLength, newBytes: bytes.byteLength });
+  await prune(snapRoot);
+}
