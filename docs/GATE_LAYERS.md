@@ -1710,3 +1710,10 @@ VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<
 - **口径③：配对撞上安全闸时，裁的是**测试姿势**而⛔ 是闸**。``host.importLegacyData`` 契约 ``requiresApproval:true``——扩展壳 rpc 线被闸④拦（``NOT_APPROVED``＝realSuite 钉着的设计行为），桌面 rpc 线无审批闸。裁成 ``extModal`` 预置点头（R306 ``modalChoice`` 先例）：弹窗那一拍的分岔由它自己的尺（realSuite D1/D2＋approvalFacts）钉着，本册配**过闸后**的回包脸；isOwnUi 豁免三条件是 R167d 刻意收的，⛔ 为配对松它。自证两向：写了 ``extModal`` 而契约 false＝养瞎键；契约 true 而成功案⛔ 点头＝先红点名。
 - **口径④：失败信封的 ``hint`` 键也是成对的脸**。桌面失败信封恒带 ``gates::hint_for``；扩展壳臂抛两参 ``ToolError`` 不带 hint ⇒ 键集分岔当场量到（updateConfig 三抛）。补法＝arm 具体句（needStr/needArray 先例），桌面下限表照旧兜底——两壳各闸更具体句照旧优先（hintTable 的 _说明 早写着）。
 - **读数**：见 CHANGELOG R320（vitest 917/917・cargo 153/153・``build``／``ext:check`` rc=0・api:doc 零漂移；名册 22→32 案・``notInScope`` 10→6）。
+
+### ⑤-补125 R321（#193 ①第三批·闸前拒单）：真起窗/spawn 那族的拒单皮不靠真机——必填闸排在宿主动作之前＝拒单可成对；必填表空的臂连这片皮都没有，照实留在 notInScope（2026-10-28）
+
+- **口径①：「成功支要真机」⛔ 淹没「拒单支可单测」**。真起窗/spawn 四臂（saveExportFile/jumpToSource/agentRun/openDoc）的必填表非空，缺必填在两壳都在摸到窗/进程之前拒（桌面 ``gate_rpc``→``check_required``・扩展壳 ``executeTool`` 必填闸，硬序同源）——拒单那一支两壳成对而成功支照旧真机。先例＝newDoc 那颗（R308 起就在册），本批把这条路修进真起窗那族。desktop 回调被摸到＝cargo 当场红 ⇒ 闸前拒单案顺带证明**拒单真的先于宿主动作**（⛔ 用假 Ok 糊「原生窗口已验」那条禁令还站着）。
+- **口径②：notInScope 的理由要跟着必填表走**。revealLastExport／agentConfig 必填表空＝闸放行后直达臂，连闸前拒单这片皮都摆不出——留在 notInScope 且理由写明这层（「必填表空，闸放行后直达臂」），⛔ 让读者以为还有一片没试的拒单皮。
+- **口径③：纯名册批是数据驱动尺的红利，⛔ 是省验证的借口**。两翼的尺都吃同一份名册（vitest 走 ``dispatchAndReply``、cargo 走 ``rpc_reply``），加案零测试代码改动——但验证链照跑全量（vitest 917・cargo 153・build/ext:check・api:doc），首跑全绿照实登「零分岔」（闸本就成对＝R200 束2 硬序＋apiRequired⇄RPC_SCHEMAS 对账的既成果实，本批只是把覆盖伸进去）。
+- **读数**：见 CHANGELOG R321（vitest 917/917・cargo 153/153・``build``／``ext:check`` rc=0・api:doc 零漂移；名册 32→36 案・``notInScope`` 6→2）。

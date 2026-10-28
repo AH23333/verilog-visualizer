@@ -7,6 +7,20 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R321（#193 ①第三批·闸前拒单）：真起窗/spawn 四臂（saveExportFile/jumpToSource/agentRun/openDoc）的必填闸拒单两壳成对——纯名册批（零测试代码改动），`notInScope` 6→2，openDoc 顺带补 R167f 欠的形状那一维（2026-10-28）
+
+> 现读起因：#193 剩①的那句「五臂成功支要真机」里藏着一片不碰 AppHandle 也能成对的皮——必填闸（闸④）排在宿主动作**之前**。四臂必填表非空（`shared/apiRequired.json`），缺必填在两壳都在摸到窗/进程之前拒 ⇒ 拒单可成对而成功支照旧真机（newDoc 那颗先例铺的路，本批把这条路修进真起窗那族）。
+
+- **纯名册批（两翼的尺都数据驱动）**：vitest 翼走 `dispatchAndReply`→`executeTool` 必填闸（`toolRegistry.ts` 那道，`def.schema.required` 与 `apiRequired` 由 tauriMirror 钉着成对）；cargo 翼走 `rpc_reply`→`gate_rpc`→`check_required`（闸序端点→档案→必填→形状，全部先于 desktop 回调）。desktop 回调被摸到＝cargo 当场红 ⇒ 四案顺带证明**拒单真的先于宿主动作**（⛔ 用假 `Ok` 糊「原生窗口已验」那条禁令还站着）。
+- **名册读数**：32→36 案（4 新案全 fail 全 BAD_ARGS：saveExportFile 缺 base64・jumpToSource 缺 file・agentRun 缺 sessionId・openDoc 缺 path——每案 note 写明成功支归真机§6 点验单）；`notInScope` 6→2（余＝revealLastExport——必填表空，连闸前拒单也摆不出（闸放行后直达臂）；agentConfig——归 #195）；`_射程` 散文同批改口（闸前拒单已进册，本片只剩真起窗/spawn 的成功支＋agentConfig）。
+- **openDoc 那案顺带还账**：缺实参与查无两支的**码**早由 openDoc 反钉在 tauriMirror（R167f），形状那一维（信封键集两壳成对）这一案补上。
+- **本批零分岔**：四案首跑两翼全绿——闸本就成对（R200 束2 的硬序＋`apiRequired`⇄`RPC_SCHEMAS` 对账），本批只是把覆盖伸进真起窗那族的拒单皮；revealLastExport/agentConfig 必填表空＝留在 notInScope 照实点名。
+- **本批⛔ 动**：产品码・契约（api:doc 零漂移）・两翼测试码・mcpserver.rs。
+- **读数（本批最终）**：vitest **917/917（66 档，its 颗数不动＝尺数据驱动）**・cargo **153/153**・`build`／`ext:check` rc=0・api:doc 零漂移。
+- **落账**：#193 仍 open（余＝①真起窗/spawn 五臂的成功支＋③真 Tauri IPC 注册与 `emit` 送达归真机——owner 尾注三处现读）；§8FX 新节＋队列行迁入；GATE ⑤-补125。
+
+---
+
 ## [未发布 Unreleased] — R320（#193 ①第二批·写盘族四臂）：updateConfig/copyToSandbox/importLegacyData/setDocBindings 的 AppHandle 壳溶解——推送半拆成 `push: &dyn Fn(&str)` 回调，成功支两壳成对；首跑量到并真收三颗偏（ext updateConfig 空串 key 的 BAD_ARGS・ext setDocBindings 无名文档静默・ext 三抛缺 hint），`requiresApproval` 颗以 `extModal` 预置点头配过闸后的回包脸（2026-10-28）
 
 > 现读起因：#193 剩①里真要 AppHandle 的那批臂。R318 收的是 State-only 七臂（纯间接层）；这一批轮到**写盘族四臂**——它们的 AppHandle 只为「写完推一把」而存在（emit configChanged/bindingsChanged＋push_siblings），推送半拆成回调后成功支两壳成对，mcp 线（mcpserver 直调三臂）保薄壳零行为差。

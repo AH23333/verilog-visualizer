@@ -3046,3 +3046,16 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **名册读数**：22→32 案（10 新案：updateConfig ok＋fail×3・copyToSandbox ok＋缺 files・importLegacyData ok＋缺 items・setDocBindings ok＋无名文档）；``notInScope`` 10→6（余＝saveExportFile/revealLastExport/jumpToSource/agentConfig/agentRun/openDoc）；现读 ok=20・fail=12・diverge 1（compileLogSnapshot 的 note 照旧）。tauriMirror 两格同批（rpc_reply 生产接线新形＋``_at`` 抽取与 mcp 薄壳反钉）。
 - **读数（本批最终）**：vitest **917/917（66 档）**・cargo **153/153**・``build``/``ext:check`` rc=0・api:doc 零漂移。
 - **队列现读（下一刀）**：**#193**（余＝①真起窗/spawn 五臂（saveExportFile／revealLastExport／jumpToSource／agentRun／openDoc）・③真 Tauri IPC 注册与 ``emit`` 送达（归真机）——R318 收①的写盘族 State-only 七臂、R319 收②的回包嵌套、R320 收①的写盘族 AppHandle 四臂）→ **#195**（ui 宣称与可达入口逐颗定裁）→ **#201**（doc 线必填与形状两维——非字符串 docName 两壳分岔／非数组 hits 两壳同坏）→ **#191** → **#181** → **#161** → 真机待验 **#141／#142／#157／#173／#158**。在册开放**十一颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+
+## 8FX. R321：#193 ①第三批·闸前拒单——真起窗/spawn 四臂的必填闸拒单两壳成对（2026-10-28）
+
+**为什么还能再收一片**：R320 后 #193 在单测翼剩的那句「①五臂」里，藏着一片不碰 AppHandle 也能成对的皮——必填闸（闸④）排在宿主动作**之前**：``saveExportFile``/``jumpToSource``/``agentRun``/``openDoc`` 的必填表非空（``shared/apiRequired.json``），缺必填在两壳都在摸到窗/进程之前拒 ⇒ 拒单可成对而成功支照旧真机（newDoc 那颗先例铺的路，本批把这条路修进真起窗那族）。
+
+- **纯名册批（零测试代码改动）**：两翼的尺都数据驱动——vitest 翼走 ``dispatchAndReply``→``executeTool`` 必填闸（``def.schema.required`` 与 apiRequired 由 tauriMirror 钉着成对），cargo 翼走 ``rpc_reply``→``gate_rpc``→``check_required``（闸序端点→档案→必填→形状，全部先于 desktop 回调；回调被摸到＝cargo 当场红 ⇒ 四案顺带证明**拒单真的先于宿主动作**）。
+- **名册读数**：32→36 案（4 新案全 fail 全 BAD_ARGS：saveExportFile 缺 base64・jumpToSource 缺 file・agentRun 缺 sessionId・openDoc 缺 path——每案 note 写明成功支归真机§6 点验单）；``notInScope`` 6→2（余＝revealLastExport——必填表空，连闸前拒单也摆不出（闸放行后直达臂）；agentConfig——归 #195）；``_射程`` 散文同批改口。
+- **openDoc 那案顺带还账**：缺实参与查无两支的**码**早由 openDoc 反钉在 tauriMirror（R167f），形状那一维（信封键集两壳成对）这一案补上。
+- **本批零分岔**：四案首跑两翼全绿——闸本就成对（R200 束2 的硬序＋apiRequired⇄RPC_SCHEMAS 对账），本批只是把覆盖伸进真起窗那族的拒单皮；revealLastExport/agentConfig 必填表空＝留在 notInScope 照实点名。
+- **本批⛔ 动**：产品码・契约（api:doc 零漂移）・两翼测试码・mcpserver.rs。
+- **读数（本批最终）**：vitest **917/917（66 档，its 颗数不动＝尺数据驱动）**・cargo **153/153**・``build``/``ext:check`` rc=0・api:doc 零漂移。
+- **队列现读（下一刀）**：**#193**（余＝①真起窗/spawn 五臂的成功支（saveExportFile／revealLastExport／jumpToSource／agentRun／openDoc）・③真 Tauri IPC 注册与 ``emit`` 送达（归真机）——R318 收①的写盘族 State-only 七臂、R319 收②的回包嵌套、R320 收①的写盘族 AppHandle 四臂、R321 收①的闸前拒单四臂）→ **#195**（ui 宣称与可达入口逐颗定裁）→ **#201**（doc 线必填与形状两维——非字符串 docName 两壳分岔／非数组 hits 两壳同坏）→ **#191** → **#181** → **#161** → 真机待验 **#141／#142／#157／#173／#158**。在册开放**十一颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
