@@ -1,6 +1,6 @@
 {
   "_说明": "R308／#193：**RPC 线**（webview→宿主）运行时回包键集名册。此前量过的两把尺都⛔ 问这条线——`desktopReplyFaces.json`（R302／R303）吃的是 agent 那条 mcp 桥（`{id,tool,args}` → `{id,ok,result}`），`twoShellFailureFaces.json`（R304／#197）同理；而桌面上每天在跑的 `{vvh:'req',method,args}` → `{vvh:'res',id,ok,data}` 那张脸，此前只有**静态方法名对账**（`tauriMirror` 的 KNOWN_DIV）问过，运行时键集从没两壳一起摆到过。人面（画布／首页）吃的就是这张脸，它错了屏幕上直接少一句。",
-  "_判据": "每案两翼各真打**同一颗请求**（`method`＋`args`＋`seed` 那批工程内档）：桌面翼＝`protocol.rs::rpc_reply`（闸→唯一 dispatch→账→信封，⛔ 起窗），扩展壳翼＝`dispatch.ts::dispatchAndReply`（post 先 JSON 往返＝ wire 真形状）。`deskEnvelope`＝桌面信封顶层键、`deskData`＝桌面 `data` 顶层键，两列由 cargo `rpc_line_replies_pair_across_the_two_shells` **两向**钉着（改回包⛔ 改名册＝它先红，改名册⛔ 改回包＝它也先红）。`expect`＝ok 时两壳都⛔ 报错且 `data` 键集对得上；＝fail 时两壳都回 `ok:false`、`code` 都等于 `expectCode`（⛔ 只比键集＝同一颗输入两种拒也绿）。",
+  "_判据": "每案两翼各真打**同一颗请求**（`method`＋`args`＋`seed` 那批工程内档）：桌面翼＝`protocol.rs::rpc_reply`（闸→唯一 dispatch→账→信封，⛔ 起窗），扩展壳翼＝`dispatch.ts::dispatchAndReply`（post 先 JSON 往返＝ wire 真形状）。`deskEnvelope`＝桌面信封顶层键、`deskData`＝桌面 `data` 顶层键，两列由 cargo `rpc_line_replies_pair_across_the_two_shells` **两向**钉着（改回包⛔ 改名册＝它先红，改名册⛔ 改回包＝它也先红）。`expect`＝ok 时两壳都⛔ 报错且 `data` 键集对得上；＝fail 时两壳都回 `ok:false`、`code` 都等于 `expectCode`（⛔ 只比键集＝同一颗输入两种拒也绿）。`deskNested`（R319／#193）＝嵌套逐字段那半颗：点路径→键集（如 `agent`＝`data.agent` 那颗对象的键），`path[]`＝数组元素的键集（如 `agent.rows[]`）——两翼的尺都按路径真走到那颗对象／数组再两向比，且 `[]` 那族⛔ 空数组过闸（种档要真种出元素，漏验＝绿那族）；只长在 ok 且 dataShape 非 null 的案上。",
   "_口径": "比的是**顶层键集**这一维，⛔ 是值——两壳各读自己那颗工程根（真 temp 目录 ⇄ 内存盘桩），清单内容与绝对路径本就各报各的真值（#157 定过这句）。值级判据住在别处：桌面＝`source_bridge_only_admits_circuit_language_files`／`real_fixture_scan_separates_the_two_domains`，扩展壳＝`extensionHost`，两壳同规则＝`projectScan`／`compileClosure` 那对夹具。",
   "_射程": "R318／#193 后的射程：State-only 那批臂已在 dispatch 里化 root 直调（生产的 root ≡ `project_root(state)`，零行为差；成功支真写盘/真读盘两壳成对），本片只剩**真要 AppHandle 的臂＋闸前拒单**。哪颗方法在射程内＝`cases` 里出现过的那些；哪颗⛔ 摆得出＝下面 `notInScope` 逐颗点名带理由——**两列的并集与 `dispatch.ts::RPC_METHODS` 由 vitest 两向对账**（名册⛔ 覆盖而 `notInScope` 也⛔ 点名＝那颗悄悄掉出成对射程，当场红；加一颗 RPC 方法而这边⛔ 表态＝同批红）。那颗 `desktop` 回调一旦被调到，cargo 臂当场红＝⛔ 用假 `Ok` 糊出一张「原生窗口已验」的脸：`notInScope` 里那些臂的**成功支**要接住那颗回调才算数（真起窗＝§6 点验单那一族）。`dataShape:\"null\"` 案＝两壳同交 null 的那张脸（键在信封、值为空）：两翼的尺都显式验 `data` 真 null，⛔ 靠「漏验＝绿」放行。`agentConfig` 单列：两壳差的⛔ 是回包形状而是**闸**（扩展壳多一道工作区信任闸、桌面⛔ 那个概念），成功那支又只交 `null`＝没键集可量，那一刀归 #195 逐颗定裁。⚠ 闸②端点与闸③档案⛔ 在册：扩展壳那份 `.vv/api.json`／`api.grants.json` 在 **activate 落定**、桌面**逐枪重折**（#174 登记的读取时机分岔），同一份种档两翼不同答＝量的不是形状而是时机。⚠ 本节⛔ 写「共几颗／那 N 臂」那种自指的数——颗数由 `cases`＋`notInScope` 现数（名册 866／812 那一族：清单的颗数与清单本体只改一半＝两者互相说谎）。",
   "_diverge口径": "`diverge` 每行点名**只在一翼出现**的键＋理由（方向不写死：尺按实际差集反查，过期或方向错都红）。`divergeOk` 是对**所有** `expect:ok` 那几案同一条一维（逐案重复同一句理由＝六行假账，改一颗忘五颗）——尺要每一案都当场量到那颗确实只在一翼，缺一案照红。成功信封的 `trace` 就是这一族：桌面每发都带、扩展壳只 `ToolError` 带，那颗的裁法⛔ 是「抹平」（见那颗的 `why`）。",
@@ -12,6 +12,21 @@
       "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
       "deskData": ["compile", "sandbox", "bindings", "agent", "editorFontSize", "sourceKind", "sourcePath", "sourceError", "ignored", "languageRaw"],
       "note": "顶层 10 颗＝契约 `host.getConfig.returns` 那列；`sandbox.gridSize` 那颗数走值级判据。⚠ `editorFontSize` 这次量到的只有**键在不在**：两壳都在，权威却不同（扩展壳读宿主 `editor.fontSize`、桌面**恒 null**——它⛔ 有原生编辑器字号可跟），那颗数的语义分岔归值级判据，⛔ 这把尺的维度"
+    },
+    {
+      "case": "getConfig 成功（档里带一颗拼错的键——嵌套逐字段）",
+      "method": "getConfig", "args": {}, "expect": "ok",
+      "seed": [{ "rel": ".vscode/settings.json", "text": "{ \"verilogViz.compile.topModule\": \"top_r319\", \"verilogViz.sandbox.gridSize\": 32, \"verilogViz.gridSise\": 31 }\n" }],
+      "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
+      "deskData": ["compile", "sandbox", "bindings", "agent", "editorFontSize", "sourceKind", "sourcePath", "sourceError", "ignored", "languageRaw"],
+      "deskNested": {
+        "compile": ["topModule", "noFlatten", "noOpt", "autoRecompile"],
+        "sandbox": ["gridSize", "showGrid", "snapToGrid", "wireStyle", "defaultBits", "autoStartSim", "simSpeedMs", "foldConstants"],
+        "bindings": ["policy"],
+        "agent": ["backend", "allowShell"],
+        "ignored[]": ["key", "why"]
+      },
+      "note": "R319／#193②：嵌套逐字段——回包里那五颗嵌套对象的键集两壳两向钉死（ getConfig 的顶层键集上一案已量）。种一颗拼错的键让 `ignored[]` 真有元素可比（⛔ 空数组过闸）：`why:'unknown'` 那档在扩展壳能响靠的是 R200/#158 读档原文那道补，这颗案顺带把它钉在 rpc 面上。⚠ 本刀真收的一颗偏：桌面 `compile.topModule`／`yosysOptions` 从前未设时恒交 null 在场，而契约 `?:string`・webview 类型・扩展壳三方同读「省键」＝桌面单方旧脸（R301 方向：改桌面）——这案种子真设 topModule 而留 yosysOptions 未设，compile 那 4 键＝「设了才在场」的活证人。⚠ 契约 `agent:{backend:string}` 而两壳都交 `allowShell`＝嵌套欠声明，本批顺带补真（同 updateConfig 那份共用形状）。折叠层的键值另有主人（hostConfigFixtures 两壳各吃一遍），这里量的是**回包装配后**的那张脸"
     },
     {
       "case": "listDocs 成功（多层＋跳目录）",
@@ -49,7 +64,14 @@
       "seed": [],
       "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
       "deskData": ["shell", "gatesPresent", "bridgeListening", "pendingApprovals", "projectRoot", "projectRootSource", "override", "grants", "audit", "agent"],
-      "note": "值各报各的真身份（vscode ⇄ desktop／workspaceFolder ⇄ 启动档）——这颗问的是**键在不在**，屏幕那句话才拼得出来"
+      "deskNested": {
+        "override": ["present", "narrowed", "rejects", "closedSurfaces"],
+        "grants": ["present", "active", "boundSubjects", "notes"],
+        "audit": ["ready", "pending", "lost", "lastError"],
+        "agent": ["backend", "model", "apiKeyPresent", "rows"],
+        "agent.rows[]": ["id", "label", "bin", "envKey", "available", "why"]
+      },
+      "note": "值各报各的真身份（vscode ⇄ desktop／workspaceFolder ⇄ 启动档）——这颗问的是**键在不在**，屏幕那句话才拼得出来。R319／#193②：那四颗嵌套读数（闸面・授权面・账面・agent 面）各自的键集两壳两向钉死；`agent.rows[]` 每行 6 颗（availabilityRows 两壳同规则同张名册表），行里的 available/why 是**值**（随机器真容），键集才是这把尺的维度"
     },
     {
       "case": "readSource 缺 path",
@@ -129,6 +151,19 @@
       "note": "七颗键⇄契约 host.listSnapshots.returns；versions 空/total 0 也是真值——这颗问的是两壳同一张清单的脸"
     },
     {
+      "case": "listSnapshots 成功（网在场且真过一版——versions[] 元素逐字段）",
+      "method": "listSnapshots", "args": { "path": "a.v" }, "expect": "ok",
+      "seed": [
+        { "rel": "a.v", "text": "module a; endmodule\n" },
+        { "rel": ".vv/snapshots/index.jsonl", "text": "{\"seq\":1,\"rel\":\"a.v\",\"at\":1700000000,\"oldBytes\":12,\"newBytes\":20}\n" },
+        { "rel": ".vv/snapshots/1/a.v", "text": "module older; endmodule\n" }
+      ],
+      "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
+      "deskData": ["path", "versions", "total", "truncated", "indexPresent", "unreadableRows", "keep"],
+      "deskNested": { "versions[]": ["seq", "at", "oldBytes", "newBytes", "present"] },
+      "note": "R319／#193②：上一颗案只量了顶层键集（空清单也是真值），这一颗真种一版进去——versions[] 元素那五颗键两壳同脸（present＝那颗槽此刻在盘上，种了槽位才是 true；索引幽灵行/坏行另有 unreadableRows 那族夹具管）。⚠ 契约 `host.listSnapshots.returns` 那行 `versions:array` 只写了顶层面、元素形状欠声明＝本批顺带补真"
+    },
+    {
       "case": "restoreSnapshot 成功（真退一版，这一枪自己也走网）",
       "method": "restoreSnapshot", "args": { "path": "a.v", "seq": 1 }, "expect": "ok",
       "seed": [
@@ -172,7 +207,7 @@
       "seed": [{ "rel": ".vv/logs/compile.log", "text": "== yosys 第一轮 ==\n" }],
       "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
       "deskData": ["log", "problems", "archivedAt"],
-      "note": "扩展壳交空档带真话（note）＝diverge 在册（见 diverge 那列：只在一翼的键点名理由）；桌面真读种下的留档——两壳共有那三颗键同脸"
+      "note": "扩展壳交空档带真话（note）＝diverge 在册（见 diverge 那列：只在一翼的键点名理由）；桌面真读种下的留档——两壳共有那三颗键同脸。R319／#193②：`problems[]` 元素级⛔ 成对也⛔ 进 deskNested——扩展壳恒交空档（本壳日志住 Output 面板，R202/#159），桌面透传 problems.json 原文＝元素键集由种档说了算，量它＝量种子自己"
     }
   ],
   "diverge": [

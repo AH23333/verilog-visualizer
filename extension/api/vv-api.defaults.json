@@ -52,7 +52,7 @@
         "rpc"
       ],
       "ref": "getConfig",
-      "returns": "compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null",
+      "returns": "compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string,allowShell:boolean}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null",
       "idempotent": true,
       "since": "0.1.0"
     },
@@ -603,7 +603,7 @@
         "rpc"
       ],
       "ref": "updateConfig",
-      "returns": "compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null",
+      "returns": "compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string,allowShell:boolean}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null",
       "idempotent": true,
       "since": "0.5.2",
       "description": "R203 第 21 颗·就地改一颗 verilogViz 设置（#155/#120 后半）：实参 key（**写面名册**内的相对名，如 sandbox.gridSize／language；名册外＝NOT_FOUND，那句里的颗数由名册现算）＋value（写前按名册逐颗验：类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why，⛔ 写进去再靠 ignored 念。R236/#171 前这一颗问的是**折叠规则**，而折叠只认得上屏那批键——拿它验一颗「只写不折」的键＝ignored 恒空＝什么值都放行）。写靶两壳同一份店＝工程 .vscode/settings.json（扩展壳走 Workspace 靶；桌面臂 JSONC 保形就地编辑——注释/尾逗号/BOM ⛔ 被抹，坏档拒写⛔ 覆盖；写进去的位置＝读的那条路会读到的位置，回读对不上就⛔ 落盘）。写完活画布收 configChanged 推送，回包＝新鲜 getConfig 同形（一次往返连刷新都带上）；⚠ language 那一档改的是**当屏**的措辞（活画布原地重渲染——⛔ 重载／⛔ remount，没保存的画布保留）。幂等写面，只落在 rpc 端点（agent 面⛔ 得改用户的设置）"
@@ -724,7 +724,7 @@
         "rpc"
       ],
       "ref": "listSnapshots",
-      "returns": "path:string, versions:array, total:number, truncated:boolean, indexPresent:boolean, unreadableRows:number, keep:number",
+      "returns": "path:string, versions:{seq:number,at:number,oldBytes:number,newBytes:number,present:boolean}[], total:number, truncated:boolean, indexPresent:boolean, unreadableRows:number, keep:number",
       "idempotent": true,
       "since": "0.5.3",
       "description": "R289／#191 回退网消费端·版本清单：读 <工程根>/.vv/snapshots/index.jsonl 里属于这一档的行，按 seq 从新到旧交回。⚠ 三颗数各答一件事：versions＝这次列得出几颗（受清单帽 SCAN_CAP）、total＝帽前匹配到的颗数、truncated＝帽有没有咬下去（界面那句「共几版／只列出几版」只读后两颗，⛔ 由列表长度自己算＝R172 那一族）。每颗 version 带 present＝那颗槽此刻还在不在盘上（索引里的幽灵行⛔ 摆成一颗按得动的退路）。indexPresent 把「从没留过」与「读不到」分开；unreadableRows 报索引里读不懂／缺关键字段的行数（⛔ catch{continue} 把它吞掉＝#167 那一族）。只读、幂等。⛔ mcp 面：这两颗只长在画布那张「上一版」脸上"

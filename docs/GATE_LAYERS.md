@@ -1695,3 +1695,10 @@ VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<
 - **口径③：键级偏的方向照 R301 裁（改回包对齐牌），但先问「有没有人读那颗数」**。桌面 `appendOutput` 旧交 `{written}`：契约/扩展壳/webview 类型全写 null 且无调用方读过 ⇒ 单方偏离，改回包；扩展壳 `restoreSnapshot` 少交契约声明的 `path`（webview 侧类型早写着）⇒ 补键；`compileLogSnapshot` 的 `note`＝扩展壳真话（R202/#159）⇒ 登 diverge 而⛔ 抹平。同一批三颗键三种裁法，判据都是「契约＋读者面」，⛔ 是「看起来更整齐」。
 - **读数**：见 CHANGELOG R318（vitest 917/917・cargo 153/153・`build`／`ext:check` rc=0・api:doc 零漂移；its 颗数不动＝尺数据驱动，名册 13→20 案靠 `cases` 驱动）。
 
+
+### ⑤-补123 R319（#193 ②回包嵌套）：顶层键集成对≠嵌套键集成对——嵌套那维要真走到那颗对象再比；「没说」的归一语义住在折叠层管值，管不到 wire 上的键在场（2026-10-28）
+
+- **口径①：新维度＝新路径，⛔ 在旧判据上加例外**。回包嵌套键集此前零尺：折叠层成对（hostConfigFixtures）的比较语义是「没说」dialect——``expect:null`` 在 cargo 走路径索引（省键与 null 同归 ``is_null``）、在 TS 断 undefined——两翼在那一层**天生**量不到键在场性。名册新维 ``deskNested``（点路径→键集・``path[]``＝数组元素）把判据写在**装配后的 wire 脸**上，与折叠层分层而⛔ 重复（R319 与 hostConfigFixtures 各量一层）。
+- **口径②：``[]`` 那族⛔ 空数组过闸**。数组元素键集若容许空数组，种档没种出元素也绿＝「漏验＝绿」那族；两翼都断言数组真非空才比元素（dataShape:null 族的嵌套版同一条理：一维的判据写在值域上，⛔ 写在「差集为空」的副作用上）。
+- **口径③：嵌套分岔的裁法照旧问「谁在说谎」，两个方向都裁过**。桌面 ``compile.topModule``／``yosysOptions`` 未设恒交 null 在场——契约 ``?:string``・webview 类型・扩展壳三方同读「省键」⇒ 桌面单方旧脸，R301 方向改桌面（fold 默认跳过 blank_unset 插值，真设了值才落键）；反过来 ``agent.allowShell``＝两壳都交而契约欠声明 ⇒ 补契约（getConfig／updateConfig 共用 returns 同批）。同刀两颗偏两个方向，判据都是「契约＋读者面」，⛔ 是「往哪边抹更省事」。
+- **读数**：见 CHANGELOG R319（vitest 917/917・cargo 153/153・``build``／``ext:check`` rc=0・api:doc 零漂移；its 颗数不动＝尺数据驱动，名册 20→22 案靠 ``cases`` 驱动）。

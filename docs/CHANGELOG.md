@@ -7,6 +7,21 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R319（#193 ②回包嵌套逐字段）：rpc 线回包的**嵌套**键集两壳成对——名册新维 `deskNested`（点路径→键集・`path[]`＝数组元素），首跑当场量到并收掉桌面 `compile.topModule`／`yosysOptions` 的 null-在场单方旧脸（R301 方向改桌面），顺带契约两处嵌套欠声明补真（`agent.allowShell`・`versions` 元素形状）（2026-10-28）
+
+> 现读起因：#193 剩三件里的②。R308／R318 那两把尺量的是信封与 data **顶层**键集；回包里 `status.agent.rows[]`、`listSnapshots.versions[]`、getConfig 四节那些嵌套对象的键集，从没两壳一起摆到过——顶层对上≠嵌套对上（本刀首跑就量到一颗真偏，正是这句的活证人）。
+
+- **普查先核形状（证据在码）**：getConfig 四节＋ignored[]（两壳 fold 同规则）・status 四读数（override 4 键／grants 4 键／audit 4 键／agent 4 键＋rows[] 每行 6 键）・listSnapshots versions[] 5 键・compileLogSnapshot problems[]（扩展壳恒空档⇒元素级⛔成对）。契约 returns 嵌套欠声明两处：`agent:{backend:string}` 欠 `allowShell`（两壳都交）、`versions:array` 欠元素形状。
+- **新维＝名册 `deskNested`**：点路径→键集，`path[]`＝数组元素的键集；两翼各改造——cargo 臂按路径真走到那颗对象／数组再两向比、vitest 臂同款；`[]` 族两翼都断言**真非空**才比元素（种档要真种出元素——「漏验＝绿」那族的嵌套版）。①自证同批三格：deskNested 只长在 ok 且 dataShape 非 null 案・路径首段必须在 deskData（到不了顶层的路径＝聋路径）・嵌套维下界 3 案防退化成「只量顶层」。
+- **名册读数**：20→22 案（新两案：getConfig 档里带一颗拼错的键——`ignored[]` 真有元素，顺带把 R200/#158 读档原文那道补钉在 rpc 面；listSnapshots 网在场且真过一版——versions[] 元素五键）；status 案补 deskNested；compileLogSnapshot 案注照实登 problems[] 元素级⛔成对的原因（⛔ 强造）。
+- **真收的一颗偏（首跑当场量到，照 R301 方向裁）**：桌面 `compile.topModule`／`yosysOptions` 未设时恒交 **null 在场**，而契约 `?:string`・webview 类型（`src/lib/host/host.ts`）・扩展壳折叠三方同读「省键」＝桌面单方旧脸 ⇒ `fold_vv_settings` 默认插值跳过 blank_unset 那两颗（真设了值才落键；显式写空串摘键照旧＝两壳同形本就写着）。⚠ 折叠层成对尺（hostConfigFixtures）的比较语义是「没说」dialect（cargo 路径索引里省键⇄null 同归 `is_null`、TS 断 undefined）——这颗偏在那一层**天生**量不到；这一刀补的是装配后的 wire 脸，与折叠层分层而⛔ 重复。
+- **顺带契约补真两处（api:doc 再生成零漂移）**：getConfig／updateConfig 共用 returns 的 `agent:{backend:string}` → 补 `allowShell:boolean`（两壳都交而契约只写一颗）；listSnapshots 的 `versions:array` → 补元素形状 `{seq,at,oldBytes,newBytes,present}[]`。
+- **本批⛔ 动**：mcp 面・webview 消费端（`topModule` 的读者全是真值读 `?.`/`||`，null→省键零行为差）・扩展壳折叠（它的脸本来就是裁向的那张）。
+- **读数（本批最终）**：vitest **917/917（66 档，its 颗数不动＝尺数据驱动）**・cargo **153/153**・`build`／`ext:check` rc=0・api:doc 零漂移。
+- **落账**：#193 仍 open（余＝①里真起窗/spawn 那批 AppHandle 臂的成功支・真 Tauri IPC 注册与 `emit` 送达归真机——owner 尾注三处现读）；§8FV 新节＋队列行迁入；GATE ⑤-补123。
+
+---
+
 ## [未发布 Unreleased] — R318（#193 ①写盘族）：rpc 线七颗 State-only 臂化 root 直调＝成功支真写盘/真读盘两壳成对——顺带收两颗键级偏（桌面 `appendOutput` 对齐契约交 `null`・扩展壳 `restoreSnapshot` 补 `path`），`compileLogSnapshot` 的 `note` 登 diverge 而⛔ 抹平（2026-10-28）
 
 > 现读起因：c6ce5cc（qoder R307–R317 合束）入库后接着问 #193 剩三件里的①——`notInScope` 那批臂的**成功支**两壳成对（⛔ 拿假 `Ok` 冒充）。R308 立的两翼尺当时只摆得出闸前拒单；这一批把**写盘族**那七臂摆进射程。

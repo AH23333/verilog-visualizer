@@ -56,6 +56,8 @@ type RpcCase = {
   seed?: Array<{ rel: string; text: string }>;
   deskEnvelope: string[];
   deskData?: string[];
+  /** R319／#193②：嵌套逐字段——点路径→键集；`path[]`＝数组元素的键集（⛔ 空数组过闸）。只长在 ok 且 dataShape 非 null 的案上。 */
+  deskNested?: Record<string, string[]>;
 };
 const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/rpcReplyFaces.json'), 'utf8')) as {
   cases: RpcCase[];
@@ -101,6 +103,20 @@ describe('① 名册自证（⛔ 量过的形状没抄回去・⛔ 让射程变�
         expect((c.expectCode ?? '').trim(), `${c.case}：⛔ 说该回哪颗码＝只比键集会放过"同一颗输入两种拒"`).not.toBe('');
         expect(c.deskData ?? [], `${c.case}：摇头那支⛔ 该有 data 那颗键（缺＝没说，Null＝说了是空）`).toEqual([]);
       }
+      // R319：deskNested 只长在 ok 且 dataShape 非 null 的案上（fail 案没有 data、null 案没有键集可嵌）。
+      if (c.expect !== 'ok' || c.dataShape === 'null') {
+        expect(c.deskNested, `${c.case}：deskNested 只长在 ok 且 dataShape 非 null 的案上`).toBeUndefined();
+      } else {
+        for (const p of Object.keys(c.deskNested ?? {})) {
+          const keys = c.deskNested![p] ?? [];
+          expect(p.trim(), `${c.case}：deskNested 路径空`).not.toBe('');
+          expect(p.split('.').filter(Boolean).length, `${c.case}：deskNested ${p} 路径里没有一颗真段`).toBeGreaterThan(0);
+          expect(keys.length, `${c.case}：deskNested ${p} 空键列＝量了个寂寞`).toBeGreaterThan(0);
+          expect(new Set(keys).size, `${c.case}：deskNested ${p} 重复键＝差集会因顺序而假红`).toBe(keys.length);
+          const head = p.replace(/\[\]$/, '').split('.')[0];
+          expect(c.deskData ?? [], `${c.case}：deskNested ${p} 的首段 ${head} ⛔ 在 deskData＝路径到不了那颗对象`).toContain(head);
+        }
+      }
       for (const s of c.seed ?? []) {
         expect((s?.rel ?? '').trim(), `${c.case}：种档没给落点＝两翼都种不进`).not.toBe('');
         expect(typeof s?.text, `${c.case}：种档 ${s.rel} 没给正文`).toBe('string');
@@ -116,6 +132,9 @@ describe('① 名册自证（⛔ 量过的形状没抄回去・⛔ 让射程变�
     }
     expect(okCount, `${okCount} 颗成功脸：整片⛔ 摆成功＝信封那半颗没证人`).toBeGreaterThanOrEqual(5);
     expect(failCount, `${failCount} 颗拒单：整片⛔ 摆摇头＝码与 hint 没证人`).toBeGreaterThanOrEqual(3);
+    // R319：嵌套维度别悄悄退化成没人用——至少三案真声明（顶层键集那维有了证人，嵌套这维也要有）。
+    const nestedCases = roster.cases.filter((c) => c.deskNested && Object.keys(c.deskNested).length > 0);
+    expect(nestedCases.length, `嵌套逐字段那维只剩 ${nestedCases.length} 案在量＝deskNested 在往「只量顶层」那一头漂`).toBeGreaterThanOrEqual(3);
   });
 
   it('射程自证：RPC_METHODS ⇔（cases 覆盖的方法 ∪ notInScope）两向相等', async () => {
@@ -234,6 +253,38 @@ describe('② 两翼真打：同一颗请求，扩展壳实交 ⇔ 名册记的�
       if (unAllowedDesk.length) {
         fails.push(`${c.case}｜键集分岔：只在桌面 ${unAllowedDesk}（名册 ${sorted(wantEnvelope)}＋${sorted(wantData)} ↔ 扩展壳实交 ${sorted(envKeys)}＋${sorted(dataKeys)}）——要么两边同形，要么进 diverge 并说理由`);
       }
+      // R319／#193②：嵌套逐字段——deskNested 每条路径真走到那颗对象／数组，键集两向比；
+      // `[]` 那族⛔ 空数组过闸（种档要真种出元素，「漏验＝绿」那族）。
+      let nestedOk = true;
+      for (const [p, wantKeys] of Object.entries(c.deskNested ?? {})) {
+        const isElem = p.endsWith('[]');
+        let cur: any = out.data;
+        for (const seg of (isElem ? p.slice(0, -2) : p).split('.').filter(Boolean)) cur = cur?.[seg];
+        if (isElem) {
+          if (!Array.isArray(cur) || cur.length === 0) {
+            fails.push(`${c.case}｜deskNested ${p}：空数组/非数组＝元素键集无从对（种档要真种出元素可比）`);
+            nestedOk = false;
+            continue;
+          }
+          cur.forEach((el: any, j: number) => {
+            const got = el && typeof el === 'object' && !Array.isArray(el) ? Object.keys(el) : [];
+            const m = diff(wantKeys, got);
+            const x = diff(got, wantKeys);
+            if (m.length || x.length) {
+              fails.push(`${c.case}｜deskNested ${p}[${j}] 键集分岔：名册缺 ${m}／扩展壳多 ${x}（扩展壳实交 ${sorted(got)} ↔ 名册 ${sorted(wantKeys)}）`);
+              nestedOk = false;
+            }
+          });
+        } else {
+          const got = cur && typeof cur === 'object' && !Array.isArray(cur) ? Object.keys(cur) : [];
+          const m = diff(wantKeys, got);
+          const x = diff(got, wantKeys);
+          if (m.length || x.length) {
+            fails.push(`${c.case}｜deskNested ${p} 键集分岔：名册缺 ${m}／扩展壳多 ${x}（扩展壳实交 ${sorted(got)} ↔ 名册 ${sorted(wantKeys)}）`);
+            nestedOk = false;
+          }
+        }
+      }
       // 反查过期：允许名单里每一颗现在**确实**还一翼独有（产品已对齐而名单没摘＝下一任读不到分岔会以为还在）。
       const observed = sorted([...deskOnly, ...extOnly]);
       if (observed.join(',') !== sorted(allowed).join(',')) {
@@ -242,7 +293,7 @@ describe('② 两翼真打：同一颗请求，扩展壳实交 ⇔ 名册记的�
       const okShape = !unAllowedExt.length && !unAllowedDesk.length && observed.join(',') === sorted(allowed).join(',');
       const okDown = out.ok === (c.expect === 'ok')
         && (c.expect === 'ok' ? (c.dataShape === 'null' ? out.data === null : dataKeys.length > 0) : out.code === c.expectCode);
-      if (okShape && okDown) done.push(c.case);
+      if (okShape && okDown && nestedOk) done.push(c.case);
       verdicts.push(c.expect === 'ok' ? 'auto' : verdictFor(c.expectCode ?? 'HANDLER_ERROR'));
     }
 

@@ -3021,3 +3021,15 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **读数（本批最终）**：vitest **917/917（66 档，its 颗数不动＝尺数据驱动）**・cargo **153/153**・`build`／`ext:check` rc=0・api:doc 零漂移。⛔ 提交・⛔ push。
 - **队列现读（下一刀）**：**#193**（余＝①里真起窗/spawn 那批 AppHandle 臂的成功支（updateConfig／saveExportFile／revealLastExport／copyToSandbox／importLegacyData／setDocBindings／jumpToSource／agentRun／openDoc）・②回包嵌套逐字段・③真 Tauri IPC 注册与 `emit` 送达（归真机）——R318 收了①的写盘族七臂）→ **#195**（ui 宣称与可达入口逐颗定裁）→ **#201**（这条线的必填与形状两维——非字符串 `docName` 两壳分岔／非数组 `hits` 两壳同坏；裁法＝照那颗解析器口径，显式 `[]` 照收・缺键与类型不合当场 `BAD_REQUEST`＋上账＋`editRefused`）→ **#191** → **#181** → **#161** → 真机待验 **#141／#142／#157／#173／#158**。在册开放**十一颗**（计数随名册现读。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
 
+
+## 8FV. R319：#193 ②的回包嵌套逐字段——rpc 线回包的嵌套键集两壳成对（2026-10-28）
+
+**为什么单独问这维**：R308／R318 那两把尺量的是信封与 data 顶层键集；回包里 ``status.agent.rows[]``、``listSnapshots.versions[]``、getConfig 四节那些**嵌套**对象的键集，从没两壳一起摆到过——顶层对上≠嵌套对上（本刀首跑就量到一颗真偏）。
+
+- **新维＝名册 ``deskNested``**：点路径→键集；``path[]``＝数组元素的键集，两翼都断言**真非空**才比元素（种档要真种出元素——「漏验＝绿」那族的嵌套版）。cargo 臂按路径真走到那颗对象／数组再两向比、vitest 臂同款；①自证同批三格：只长在 ok 且 dataShape 非 null 案・路径首段必须在 deskData（到不了顶层的路径＝聋路径）・嵌套维下界 3 案防退化成「只量顶层」。
+- **名册读数**：20→22 案（新两案：getConfig 档里带一颗拼错的键——``ignored[]`` 真有元素，顺带把 R200/#158 读档原文那道补钉在 rpc 面；listSnapshots 网在场且真过一版——versions[] 元素五键）；status 案补 deskNested（override/grants/audit/agent 四读数＋rows[] 每行 6 键）。
+- **真收的一颗偏（首跑当场量到）**：桌面 ``compile.topModule``／``yosysOptions`` 未设时恒交 **null 在场**，而契约 ``?:string``・webview 类型（``src/lib/host/host.ts``）・扩展壳折叠三方同读「省键」＝桌面单方旧脸（R301 方向：改回包那一侧）⇒ ``fold_vv_settings`` 默认插值跳过 blank_unset 那两颗；显式写空串摘键照旧（两壳同形本就写着）。⚠ 折叠层成对尺（hostConfigFixtures）的比较语义＝「没说」dialect（省键⇄null 同归没说），这颗偏在那一层**天生**量不到——这一刀补的正是装配后那张 wire 脸，与折叠层分层而⛔ 重复。
+- **顺带契约补真两处（api:doc 再生成零漂移）**：getConfig／updateConfig 共用 returns 的 ``agent:{backend:string}`` 补 ``allowShell:boolean``（两壳都交而契约只写一颗）；listSnapshots 的 ``versions:array`` 补元素形状五键。
+- **⛔成对照实登（案注说明，⛔ 强造）**：compileLogSnapshot 的 ``problems[]`` 元素级——扩展壳恒交空档（R202/#159）而桌面透传 problems.json 原文＝元素键集由种档说了算。
+- **读数（本批最终）**：vitest **917/917（66 档）**・cargo **153/153**・``build``／``ext:check`` rc=0・api:doc 零漂移。⛔ 提交・⛔ push。
+- **队列现读（下一刀）**：**#193**（余＝①里真起窗/spawn 那批 AppHandle 臂的成功支（updateConfig／saveExportFile／revealLastExport／copyToSandbox／importLegacyData／setDocBindings／jumpToSource／agentRun／openDoc）・③真 Tauri IPC 注册与 ``emit`` 送达（归真机）——R318 收①的写盘族七臂、R319 收②的回包嵌套）→ **#195**（ui 宣称与可达入口逐颗定裁）→ **#201**（doc 线必填与形状两维——非字符串 docName 两壳分岔／非数组 hits 两壳同坏）→ **#191** → **#181** → **#161** → 真机待验 **#141／#142／#157／#173／#158**。在册开放**十一颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。

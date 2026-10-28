@@ -808,6 +808,10 @@ fn vv_default(kind: &VVKind) -> Value {
 pub(crate) fn fold_vv_settings(raw: &Value) -> (Value, Vec<Value>) {
     let mut out = serde_json::Map::new();
     for s in VV_SPECS {
+        // R319／#193②：`blankMeansUnset` 那两颗字符串项的默认＝「没说」＝键⛔ 在场——契约 `topModule?:string`・
+        // webview 类型（`src/lib/host/host.ts`）・扩展壳折叠三方同读「省键」，null 在场是桌面单方旧脸
+        //（R301 方向＝改回包那一侧）；真设了值才落键，显式写空串也摘键＝与 TS 同形（下面那支照旧）。
+        if matches!(s.kind, VVKind::Str { blank_unset: true, .. }) { continue; }
         let sect = out.entry(s.sect).or_insert_with(|| Value::Object(Default::default()));
         sect.as_object_mut().unwrap().insert(s.field.to_string(), vv_default(&s.kind));
     }
@@ -3381,6 +3385,41 @@ mod write_tests {
                 if !d_missing.is_empty() || !d_extra.is_empty() {
                     fails.push(format!("{label}｜data 键集分岔：契约/名册里查无 ${}／桌面多 ${}（桌面实交 {:?} ↔ 名册 {:?}）",
                         d_missing.join(","), d_extra.join(","), got_data, want_data));
+                }
+                // R319／#193②：嵌套逐字段——名册 `deskNested` 每条点路径在 data 里真可达且键集两向钉死；
+                // `path[]`＝数组元素的键集，⛔ 空数组过闸（种档要真种出元素可比——「漏验＝绿」那族）。
+                let nested = c.get("deskNested").and_then(|v| v.as_object()).cloned().unwrap_or_default();
+                for (path, want_v) in &nested {
+                    let want_keys = declared(want_v);
+                    let is_elem = path.ends_with("[]");
+                    let mut cur = env.get("data").cloned().unwrap_or(Value::Null);
+                    for seg in (if is_elem { &path[..path.len() - 2] } else { path.as_str() }).split('.').filter(|s| !s.is_empty()) {
+                        cur = cur.get(seg).cloned().unwrap_or(Value::Null);
+                    }
+                    if is_elem {
+                        let arr = match cur.as_array() {
+                            Some(a) if !a.is_empty() => a.clone(),
+                            _ => {
+                                fails.push(format!("{label}｜deskNested {path}：空数组/非数组＝元素键集无从对（种档要真种出元素可比）"));
+                                continue;
+                            }
+                        };
+                        for (j, el) in arr.iter().enumerate() {
+                            let got = keys_of(el);
+                            let (m, x) = (diff(&want_keys, &got), diff(&got, &want_keys));
+                            if !m.is_empty() || !x.is_empty() {
+                                fails.push(format!("{label}｜deskNested {path}[{j}] 键集分岔：名册缺 {:?}／桌面多 {:?}", m, x));
+                            }
+                        }
+                    } else if !cur.is_object() {
+                        fails.push(format!("{label}｜deskNested {path}：路径⛔ 可达（交回 {}）", cur));
+                    } else {
+                        let got = keys_of(&cur);
+                        let (m, x) = (diff(&want_keys, &got), diff(&got, &want_keys));
+                        if !m.is_empty() || !x.is_empty() {
+                            fails.push(format!("{label}｜deskNested {path} 键集分岔：名册缺 {:?}／桌面多 {:?}", m, x));
+                        }
+                    }
                 }
             } else {
                 let want_code = c["expectCode"].as_str().unwrap_or("");
