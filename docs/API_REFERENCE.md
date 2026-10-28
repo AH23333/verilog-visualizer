@@ -818,7 +818,7 @@ null
 
 ### `host.agentRun` — Run one agent turn
 
-Run one agent turn (host backend spawns a child process, streams NDJSON back). The gate equivalent differs per shell: the extension uses the workspace-trust gate (untrusted ⇒ NOT_APPROVED), while the desktop has no trust concept and is covered by "the executable never comes over the wire" (R200/#139). Panel and native RPC only; not on mcp
+Run one agent turn (host backend spawns a child process, streams NDJSON back). The gate equivalent differs per shell: the extension uses the workspace-trust gate (untrusted ⇒ NOT_APPROVED); the desktop has no trust concept and is covered by two in-place gates: (1) "the executable never comes over the wire" (R200/#139) and (2) an un-gated posture named by the project itself must first be picked by hand in this window (R309: when `.vscode/settings.json` sets the backend to aider / `permissionMode:"bypassPermissions"` and nobody clicked it in this window, the turn never starts - one error line goes to the screen and one NOT_APPROVED row to the ledger, because a "release" read from a downloaded project means nobody was present to agree; after the panel picked it, turns run as before with no per-turn prompt). Panel and native RPC only; not on mcp
 
 ```json
 {

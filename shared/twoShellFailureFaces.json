@@ -2,8 +2,8 @@
   "_说明": "R304／#197：两壳**失败回包**（`ok:false` 那张信封）的成对名册。尺两颗＝桌面那一翼 `src-tauri/src/mcpserver.rs::failure_envelopes_pair_across_the_two_shells`（逐颗两向钉本档的 `desktopKeys`）＋扩展壳那一翼 `tests/unit/twoShellFailureFaces.test.ts`（真打同一行再比）。颗数由这两把尺现算，⛔ 写死在这里。",
   "_为什么问这一维": "agent 在同一颗非法输入上**读得到什么**决定它下一步怎么修：码／句子／`traceId`／`hint` 少一颗，另一具壳的修法就换一套（#119 那颗 `hint`、#184 那颗空名都是这一族的脸）。成功面的键集由 R303 那把尺罩住了，失败面此前⛔ 有任何尺问过。",
   "_口径": "`line`＝喂给两具壳桥入口镜像的**同一行**请求（`tool`＋`args` 原样进两边，⛔ 按壳换实参；R305 起有**两形**：对象＝那一枪是合法 JSON，字符串＝整行读不懂的那一支——两翼 harness 特判 string 喂原文，⛔ 再包一层 stringify）；`expectCode`＝两边都该回的那颗码；`desktopKeys`＝桌面真打交回的信封顶层键集（由那颗 cargo 尺钉，⛔ 是手抄的旧形状）；`seed`＝这一案种进工程根的档（[{rel,text}]，两翼 harness **先清上一案的种档再种这一案**＝案间⛔ 串味——档闸案种下的档案不清，后面每一案都先撞闸③）；`approve`＝审批预置答案（true＝点头；缺省＝摇头，两壳同默认）；`diverge`＝已登记的分岔（只在某一侧的键，逐颗带理由，并由反查钉着⛔ 过期）。",
-  "_安全口径": "每一案都停在闸门那一拍＝⛔ 起进程・⛔ 弹真审批（台架预置答案：cargo FacesHost.allow／vitest state.modalChoice）。前八案（非 JSON 与七张旧脸）停在解析/登记/面/档/实参/开关各拍＝⛔ 落盘；NOT_APPROVED 案停在「人摇头」；NOT_FOUND／TOO_LARGE 两案**点头之后仍拒在落笔之前**（父目录不在／正文超帽＝六道拒单里落笔之前的那两道）＝⛔ 落盘。哪天某一案开始动盘或动进程，那颗案就⛔ 再算失败面，先改这行话。",
-  "_hint口径": "R304 首跑量到、当批修掉的三张脸＝桌面 `缺必填实参`／`日档形状不合`／`ALLOW_CLOSED` 都⛔ 交 `hint`（扩展壳同码都交）；修法是让句子唯一主人 `gates::hint_for` 接上那三处（其中 handler 抬出的那一支补在**通用 fold 头上**＝一颗盖住所有走 fold 的拒单，⛔ 逐颗再犯）。反方向＝扩展壳 `BAD_REQUEST` 两支此前⛔ 交 `traceId`（桌面交），修＝号由 `toolRegistry::newTraceId` 那颗唯一主人发、并**当场落一行账**（否则那句「回看当日账」对本壳是假话）。R305／#197 ⑤ 收的第四张脸＝扩展壳 ToolError 支的 `hint` 此前**有才带**（handler 抬出的码没带就整颗缺席），桌面同一支走 fold 头恒补——修＝兜底句唯一主人搬进 `shared/hintTable.json`，桌面 `gates::hint_for` 与扩展壳 `mcpBridge`（`shared/hintTable.ts::hintForCode`）同吃一份、恒带。",
+  "_安全口径": "这些请求拒绝业务写入与进程启动；审批由台架预置，不弹真窗口。夹具种档和审计仍会写入测试文件系统，⛔ 把拒绝业务写入说成零落盘。两壳逐案读回审计，按 traceId 配到恰一行，并核 subject/channel/verdict；forbid 标记不得进入回包或审计。扩展壳验证预建 .vv 并等待入队后 flush；这不证明未开户或 IO 故障时也能留下账。",
+  "_hint口径": "R304 首跑量到、当批修掉的三张脸＝桌面 `缺必填实参`／`日档形状不合`／`ALLOW_CLOSED` 都⛔ 交 `hint`（扩展壳同码都交）；修法是让句子唯一主人 `gates::hint_for` 接上那三处（其中 handler 抬出的那一支补在**通用 fold 头上**＝一颗盖住所有走 fold 的拒单，⛔ 逐颗再犯）。反方向＝扩展壳 `BAD_REQUEST` 两支此前⛔ 交 `traceId`（桌面交），修＝号由 `toolRegistry::newTraceId` 那颗唯一主人发、提交同一审计通道异步入队（.vv 已开户且写入成功才可读回；R307 逐案等待并配账，不宣称同步落盘）。R305／#197 ⑤ 收的第四张脸＝扩展壳 ToolError 支的 `hint` 此前**有才带**（handler 抬出的码没带就整颗缺席），桌面同一支走 fold 头恒补——修＝兜底句唯一主人搬进 `shared/hintTable.json`，桌面 `gates::hint_for` 与扩展壳 `mcpBridge`（`shared/hintTable.ts::hintForCode`）同吃一份、恒带。",
   "cases": [
     {
       "case": "tool 名是空串",
@@ -131,7 +131,8 @@
     },
     {
       "case": "整行读不懂（非 JSON）",
-      "line": "not json —— r305",
+      "line": "R307_PRIVATE",
+      "forbid": ["R307_PRIVATE"],
       "expectCode": "BAD_REQUEST",
       "desktopKeys": [
         "code",

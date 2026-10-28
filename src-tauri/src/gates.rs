@@ -344,7 +344,7 @@ pub fn tool_id_by_ref(contract: &Value, method: &str) -> Option<String> {
 
 /// 实参类型判据（#135 的 Rust 镜像；主人＝`shared/apiProbe.ts::argTypeOk`——扩展壳执行闸
 /// `toolRegistry.ts` 与预演同吃那一颗，判据分家＝agent 照 describeTool 说 ready 打一枪仍被拦）。
-/// 射程如实：只判 JSON Schema 的 `type` 那一字（含 `['string','null']` 数组形），⛔ 判范围／枚举／items。
+/// 射程如实：只判 JSON Schema 的 `type` 那一字（含 `['string','null']` 数组形）；嵌套那一层由 `bad_type_paths` 走（R315／#200），⛔ 判范围／枚举。
 /// `null` 单判（serde_json 的 `is_object()` 天然不含 null/数组＝与 JS 那颗三条件同形）；
 /// 未知类型名＝false（镜像 `typeof v === s` 永假的同形——两边对怪声明给同一个"⛔"）。
 pub fn arg_type_ok(v: &Value, t: &Value) -> bool {
@@ -363,6 +363,48 @@ pub fn arg_type_ok(v: &Value, t: &Value) -> bool {
         Value::Array(list) => list.iter().filter_map(|x| x.as_str()).any(one),
         Value::String(s) => one(s),
         _ => false,
+    }
+}
+
+/// 沿 `properties`／`items` 走实参，交回形状对不上的那颗**点路径**（R315／#200 的 Rust 镜像）。
+/// 主人＝`shared/apiProbe.ts::badTypePaths`（扩展壳执行闸与两壳预演同吃那一颗）——判据分家＝agent 照着
+/// `sys.describeTool` 说 ready 打一枪仍被拦。路径词法两侧逐字同形：顶层 `path`・对象内 `config.model`・
+/// 数组元内 `items[].name`（⛔ 下标：同一颗错在不同元里交回同一句话，两壳的账⛔ 能并读）。
+/// 三条照旧：⛔ 说的键（归必填闸说）・未声明 `type` 的键照旧容忍（未知字段容忍＝协议正当语义）・
+/// 一颗自己已经型不合就⛔ 再往里钻（`{config:42}` 报 `config` 而⛔ 报 `config.model`＝一次只说真正坏的那一层）。
+pub fn bad_type_paths(schema: &Value, args: &Value) -> Vec<String> {
+    let mut bad: Vec<String> = Vec::new();
+    walk_type_paths(schema, args, "", &mut bad);
+    bad.sort();
+    bad.dedup();
+    bad
+}
+
+fn walk_type_paths(n: &Value, v: &Value, p: &str, bad: &mut Vec<String>) {
+    if !p.is_empty() {
+        if let Some(t) = n.get("type") {
+            if !arg_type_ok(v, t) {
+                bad.push(p.to_string());
+                return;
+            }
+        }
+    }
+    if let Some(list) = v.as_array() {
+        if let Some(items) = n.get("items") {
+            for el in list {
+                walk_type_paths(items, el, &format!("{p}[]"), bad);
+            }
+        }
+        return;
+    }
+    if !v.is_object() {
+        return;
+    }
+    let Some(props) = n.get("properties").and_then(|x| x.as_object()) else { return };
+    for (k, sub) in props {
+        let Some(val) = v.get(k) else { continue };
+        let path = if p.is_empty() { k.clone() } else { format!("{p}.{k}") };
+        walk_type_paths(sub, val, &path, bad);
     }
 }
 
@@ -410,23 +452,16 @@ pub fn probe(
         .filter(|k| args.and_then(|a| a.get(**k)).is_none())
         .map(|k| k.to_string())
         .collect();
-    // #135：在场实参对 schema 声明的 type（⛔ 判范围/枚举；未声明 type 的键照旧容忍＝未知字段语义正当）。
-    let bad_types: Vec<String> = properties
-        .and_then(|p| p.as_object())
-        .map(|props| {
-            props
-                .iter()
-                .filter(|(k, p)| {
-                    let Some(v) = args.and_then(|a| a.get(k.as_str())) else { return false };
-                    match p.get("type") {
-                        Some(t) => !arg_type_ok(v, t),
-                        None => false,
-                    }
-                })
-                .map(|(k, _)| k.to_string())
-                .collect()
-        })
-        .unwrap_or_default();
+    // #135・R315／#200：在场实参对 schema 声明的 type，并沿 `properties`／`items` 往下走（报点路径 `config.model`）。
+    // 未声明 type 的键照旧容忍＝未知字段语义正当；判据与两壳执行闸同一颗（这颗＝`shared/apiProbe.ts::badTypePaths` 的镜像）。
+    let bad_types: Vec<String> = match (properties, args) {
+        (Some(p), Some(a)) => {
+            let mut holder = serde_json::Map::new();
+            holder.insert("properties".to_string(), p.clone());
+            bad_type_paths(&Value::Object(holder), a)
+        }
+        _ => Vec::new(),
+    };
     // 句子逐字对齐 `shared/apiProbe.ts`（同一颗判据交回两种话＝预演⛔ 能当证据）。
     let mut blockers: Vec<String> = Vec::new();
     if !registered {
@@ -903,6 +938,33 @@ mod tests {
     }
 
     /// R200／#146：闸前预演的**桌面侧**读者——与 vitest `apiProbe.test.ts` 吃同一张
+    /// 深判据自己的腿（R315／#200）：`bad_type_paths` 的路径词法・去重・"⛔ 往里钻"三条各打中一颗。
+    #[test]
+    fn bad_type_paths_walks_nested_and_stops_at_the_first_bad_layer() {
+        let schema = serde_json::json!({
+            "properties": {
+                "items": { "type": "array", "items": { "type": "object", "properties": {
+                    "name": { "type": "string" }, "line": { "type": ["number", "null"] } } } },
+                "config": { "type": "object", "properties": { "model": { "type": "string" } } }
+            }
+        });
+        // 数组元里同一颗错两次＝去重成一条路径（⛔ 下标＝两壳交回的话⛔ 因元号分家）
+        assert_eq!(
+            bad_type_paths(&schema, &serde_json::json!({"items": [{"name": 1}, {"name": 2}]})),
+            vec!["items[].name".to_string()]
+        );
+        // 一颗自己型不合就⛔ 往里钻
+        assert_eq!(bad_type_paths(&schema, &serde_json::json!({"config": 42})), vec!["config".to_string()]);
+        // 顶层与嵌套同时坏＝两条都点名（⛔ 第一颗报完就返回）
+        assert_eq!(
+            bad_type_paths(&schema, &serde_json::json!({"config": {"model": 7}, "items": [{"line": "3"}]})),
+            vec!["config.model".to_string(), "items[].line".to_string()]
+        );
+        // ⛔ 说的那颗⛔ 报（归必填闸说）・未声明的键照旧容忍（未知字段容忍＝协议正当语义）
+        assert!(bad_type_paths(&schema, &serde_json::json!({"whatever": 7})).is_empty());
+        assert!(bad_type_paths(&schema, &serde_json::json!({"items": [{"name": "a.v", "typo": 1}]})).is_empty());
+    }
+
     /// `shared/apiProbeFixtures.json`。案里⛔ 有一案在桌面上红，就是两壳对同一个输入交回了两种话。
     #[test]
     fn probe_matches_shared_fixtures() {

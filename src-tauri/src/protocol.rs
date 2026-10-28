@@ -86,31 +86,7 @@ pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
     match route(&parsed) {
         Route::Doc => doc_channel(&app, &state, &parsed),
         Route::Rpc => {
-            let id = parsed.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string(); // audit-r163a：Rpc 支路有闸有账
-            let method = parsed.get("method").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let args = parsed.get("args").cloned().unwrap_or(Value::Null);
-            let t0 = std::time::Instant::now();
-            let trace = trace_id();
-            // R200／#126：桌面用户面此前只跑必填闸一道。这里把工程 `.vv/api.json` 折进生效账，
-            // 先问闸②（这条端点在这份工程里开不开），再问闸③（档案给不给这位调用方），最后闸③′必填——
-            // 硬序与扩展壳同一条（R200 束2／#116 最后一半：`.vv/api.grants.json` 桌面也真去读了）。
-            let root = project_root(&state);
-            let contract = crate::gates::effective(&root).contract;
-            let grants = crate::gates::grants_effective(&root, &contract);
-            let (verdict, envelope) = match gate_rpc(&method, &args, &contract, &grants) {
-                // 闸②与闸③的下落⛔ 折成一支笔（R200／#137）：一颗字面量 "denied" 会把"这份工程把这条端点
-                //   关了"记成"刚才有人摇了头"——而"下一枪该不该重打"恰是由这两个下落分开决定的（扩展壳
-                //   那侧 SURFACE_DENIED→surface-denied、BAD_ARGS→error，词表正本＝apiAudit 那七值）。
-                Err(e) => (crate::gates::verdict_for(&err_code(&e).unwrap_or("BAD_ARGS")), failure_envelope(&id, &e)),
-                Ok(()) => match dispatch(&app, &state, &method, args.clone()) {
-                    Ok(data) => ("auto", json!({ "vvh": "res", "id": id, "ok": true, "data": data })),
-                    Err(e) => (crate::gates::verdict_for(&err_code(&e).unwrap_or("HANDLER_ERROR")), failure_envelope(&id, &e)),
-                },
-            };
-            let note = envelope.get("error").and_then(|v| v.as_str()).map(|s| s.chars().take(180).collect::<String>()).unwrap_or_default();
-            log(&project_root(&state), &method, verdict, t0.elapsed().as_micros(), &trace, &args, if note.is_empty() { None } else { Some(&note) }, "desktop", "ui");
-            let mut envelope = envelope;
-            if let Some(m) = envelope.as_object_mut() { m.insert("trace".into(), json!(trace)); }  // 人手里那串＝账上那行（§6 桌面侧收编）
+            let envelope = rpc_reply(&project_root(&state), &parsed, &|call, args| call(&app, &state, args));
             let _ = app.emit("vvh-message", envelope);
         }
         // 认不出的信封 kinds 要留痕（静默丢弃＝下一族"改了没反应"从这里长出来）
@@ -385,7 +361,7 @@ fn is_bridge_readable(rel: &str) -> bool {
 
 /// `readSource`：桌面画布自取源码正文（闭包引擎的 `readText` 接的就是这一颗）。
 /// 三道边界逐颗过：消毒（⛔ `..` 逃逸）→ 域界（⛔ 读工程内无关文件）→ 字节帽（⛔ 把大档灌进 JSON 通道冻住画布）。
-fn read_source(state: &State<AppState>, args: Value) -> Result<Value, String> {
+fn read_source(root: &Path, args: Value) -> Result<Value, String> {
     let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
     if raw.is_empty() {
         return Err(errf("BAD_ARGS", "readSource 缺 path"));
@@ -402,7 +378,7 @@ fn read_source(state: &State<AppState>, args: Value) -> Result<Value, String> {
             ),
         ));
     }
-    let path = project_root(state).join(&rel);
+    let path = root.join(&rel);
     let meta = fs::metadata(&path).map_err(|e| errf("NOT_FOUND", format!("源码不存在: {rel}（{e}）")))?;
     if !meta.is_file() {
         return Err(errf("BAD_REQUEST", format!("{rel} 不是普通文件")));
@@ -1922,13 +1898,15 @@ pub(crate) fn legacy_items(args: &Value) -> Result<Vec<(Value, String, String, S
     Ok(out)
 }
 
-/// `shared/apiRequired.json` 的第三段 `argTypes`＝**RPC 线**（桌面用户面）顶层实参的形状表（R234／#169）。
+/// `shared/apiRequired.json` 的第三段 `argTypes`＝**RPC 线**（桌面用户面）实参的形状表（R234／#169・R315／#200 起带嵌套点路径）。
 /// 为什么这条线要自带一张：扩展壳那条线由**执行器**顺手做了同一档（`toolRegistry.ts` 吃 schema 的 `type`），
 /// 而桌面这条线是手写实现体——旧形状各靠自己 `as_str().unwrap_or("")` 兜，"给了但类型不对"就被折成"没给"
 /// （#135 那张册里最坏的一格：`base64` 折成空串 → 解码成功 → 写出 0 字节档还说成功）。
 /// 判据主人＝`gates::arg_type_ok`（MCP 线／预演／这张册＝三条线同一颗尺，⛔ 第三份判据）。
 /// 射程与两壳执行器同口径：只问**在场**实参对得上声明的 `type`（含数组形 `["string","number","boolean"]`），
-/// 未声明的键与未知字段照旧容忍，⛔ 判范围／枚举／`items` 内层。
+/// 未声明的键与未知字段照旧容忍，⛔ 判范围／枚举。
+/// R315／#200 起这张册也带**点路径**（`items[].name`／`config.model`）＝schema 声明得到的嵌套那一层从此真验；
+/// 路径词法与 `shared/apiProbe.ts::badTypePaths`（两壳那颗执行判据）逐字同形——册少一截＝`argTypesRoster` 那颗成对尺红。
 static ARG_TYPES: OnceLock<HashMap<String, Vec<(String, Value)>>> = OnceLock::new();
 fn arg_types_table() -> &'static HashMap<String, Vec<(String, Value)>> {
     ARG_TYPES.get_or_init(|| {
@@ -1950,13 +1928,41 @@ fn arg_types_table() -> &'static HashMap<String, Vec<(String, Value)>> {
     })
 }
 
+/// 名册里那颗**点路径**在实参树里取到的每一颗值（R315／#200）：`items[].name` 把数组里每一颗的 `name` 都展开，
+/// `config.model` 走对象那一跳。取不到＝那颗⛔ 在场（由 `check_required` 与"未知字段容忍"各自说，这里⛔ 重复拒）。
+fn resolve_arg_path<'a>(root: &'a Value, path: &str) -> Vec<&'a Value> {
+    let mut cur: Vec<&'a Value> = vec![root];
+    for seg in path.split('.') {
+        let (key, walk_array) = match seg.strip_suffix("[]") {
+            Some(k) => (k, true),
+            None => (seg, false),
+        };
+        let mut next: Vec<&'a Value> = Vec::new();
+        for v in cur.iter() {
+            let Some(base) = v.get(key) else { continue };
+            if walk_array {
+                if let Some(list) = base.as_array() {
+                    next.extend(list.iter());
+                }
+            } else {
+                next.push(base);
+            }
+        }
+        cur = next;
+        if cur.is_empty() {
+            break;
+        }
+    }
+    cur
+}
+
 /// 形状闸的落点：排在必填**之后**——缺键与错类型是同一条②′的两维，但"没说"那句已由 `check_required`
 /// 说得更准（点名缺哪几颗）；这里只管"说了而说错形状"，两句各说一件事。
 fn check_arg_types(method: &str, args: &Value) -> Result<(), String> {
     let Some(list) = arg_types_table().get(method) else { return Ok(()) };
     let mut bad: Vec<String> = list
         .iter()
-        .filter(|(key, ty)| args.get(key.as_str()).map(|v| !crate::gates::arg_type_ok(v, ty)).unwrap_or(false))
+        .filter(|(key, ty)| resolve_arg_path(args, key).into_iter().any(|v| !crate::gates::arg_type_ok(v, ty)))
         .map(|(key, _)| key.clone())
         .collect();
     if bad.is_empty() {
@@ -2104,27 +2110,51 @@ fn restore_snapshot(state: &State<AppState>, args: Value) -> Result<Value, Strin
     }))
 }
 
-fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value) -> Result<Value, String> {
+type DesktopCall = fn(&AppHandle, &State<'_, AppState>, Value) -> Result<Value, String>;
+
+fn rpc_reply(root: &Path, parsed: &Value, desktop: &dyn Fn(DesktopCall, Value) -> Result<Value, String>) -> Value {
+    let id = parsed.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let method = parsed.get("method").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let args = parsed.get("args").cloned().unwrap_or(Value::Null);
+    let t0 = std::time::Instant::now();
+    let trace = trace_id();
+    let contract = crate::gates::effective(root).contract;
+    let grants = crate::gates::grants_effective(root, &contract);
+    let (verdict, envelope) = match gate_rpc(&method, &args, &contract, &grants) {
+        Err(e) => (crate::gates::verdict_for(&err_code(&e).unwrap_or("BAD_ARGS")), failure_envelope(&id, &e)),
+        Ok(()) => match dispatch(root, &method, args.clone(), desktop) {
+            Ok(data) => ("auto", json!({ "vvh": "res", "id": id, "ok": true, "data": data })),
+            Err(e) => (crate::gates::verdict_for(&err_code(&e).unwrap_or("HANDLER_ERROR")), failure_envelope(&id, &e)),
+        },
+    };
+    let note = envelope.get("error").and_then(|v| v.as_str()).map(|s| s.chars().take(180).collect::<String>()).unwrap_or_default();
+    log(root, &method, verdict, t0.elapsed().as_micros(), &trace, &args, if note.is_empty() { None } else { Some(&note) }, "desktop", "ui");
+    let mut envelope = envelope;
+    if let Some(m) = envelope.as_object_mut() { m.insert("trace".into(), json!(trace)); }
+    envelope
+}
+
+fn dispatch(root: &Path, method: &str, args: Value, desktop: &dyn Fn(DesktopCall, Value) -> Result<Value, String>) -> Result<Value, String> {
     match method {
-        "getConfig" => Ok(get_config(&project_root(state))),
+        "getConfig" => Ok(get_config(root)),
         // R203/#155 第 21 颗：就地改一颗设置（写前验证→JSONC 保形就地编辑→推 configChanged→回新鲜 getConfig）。
-        "updateConfig" => update_config(app, state, args),
+        "updateConfig" => desktop(update_config, args),
         // §4#2 下半颗（R211）：人面（webview）＝原生另存框（save_export_ui）；agent 面（mcpserver
         // 直调 save_export）⛔ 弹框——R170 那把尺反过来也成立：没人在显示器前面，弹的是模态、超时的是 agent。
-        "saveExportFile" => save_export_ui(app, state, args),
+        "saveExportFile" => desktop(save_export_ui, args),
         // R212·§4#2 收尾（一键开目录）：导出成功那条告示条上的按钮打到这——落点由宿主自己记
         // （save_export_ui 写盘成功那一刻），桥上⛔ 收路径＝那道闸收成「根本没有路径可收」。
-        "revealLastExport" => reveal_last_export(state),
+        "revealLastExport" => desktop(|_, state, _| reveal_last_export(state), args),
         // R202/#159：两臂不再是 no-op——桌面没有 workbench 的 Output 面板，那这两样就该落在盘上：
         // 屏幕诊断区此前是唯一副本，关窗就没（#141 现读改口后真欠的那半颗）。
-        "publishProblems" => publish_problems(state, args),
-        "appendOutput" => append_output(state, args),
+        "publishProblems" => desktop(|_, state, args| publish_problems(state, args), args),
+        "appendOutput" => desktop(|_, state, args| append_output(state, args), args),
         // 第 19 颗：留档的出口（人面＝CanvasApp 起手还原；两壳同名臂，扩展壳交空档带真话）。
-        "compileLogSnapshot" => Ok(compile_log_snapshot(state)),
-        "copyToSandbox" => copy_to_sandbox(app, state, args),
-        "importLegacyData" => import_legacy(app, state, args),
-        "getAllBindings" => get_all_bindings(state, args),
-        "setDocBindings" => set_doc_bindings(app, state, args),
+        "compileLogSnapshot" => desktop(|_, state, _| Ok(compile_log_snapshot(state)), args),
+        "copyToSandbox" => desktop(copy_to_sandbox, args),
+        "importLegacyData" => desktop(import_legacy, args),
+        "getAllBindings" => desktop(|_, state, args| get_all_bindings(state, args), args),
+        "setDocBindings" => desktop(set_doc_bindings, args),
         // 跳回源码行（R215/#105）：桌面用系统默认程序真打开那份文件——行号那半桌面跳不动
         // （账上真话），拒单与回包形状见 jump_to_source_at。
         // R161/R162 桌面壳文件桥：home 列文档 + 点开自取（vscodeShell/漂移闸①锁两颗双壳同步在账）。
@@ -2133,34 +2163,34 @@ fn dispatch(app: &AppHandle, state: &State<AppState>, method: &str, args: Value)
         // R172：两颗列表都交 `(清单, 一共几颗, 帽有没有咬下去)` 三颗——键名与扩展壳逐字相同（漂移闸⑯钉），
         // 首页那句"共 {n} 份／这次只读出前 {m} 份"靠这两颗键说话，⛔ 由页面自己数卡片。
         "listDocs" => {
-            let (items, total, truncated) = scan_docs(&project_root(state));
+            let (items, total, truncated) = scan_docs(root);
             Ok(json!({ "docs": items, "total": total, "truncated": truncated }))
         }
         "listSources" => {
-            let (items, total, truncated) = list_sources(&project_root(state));
+            let (items, total, truncated) = list_sources(root);
             Ok(json!({ "sources": items, "total": total, "truncated": truncated }))
         }
-        "readSource" => read_source(state, args),
-        "openDoc" => open_doc(app, state, args),
-        "newDoc" => new_doc(app, state, args),
-        "jumpToSource" => jump_to_source(state, args),
+        "readSource" => read_source(root, args),
+        "openDoc" => desktop(open_doc, args),
+        "newDoc" => desktop(new_doc, args),
+        "jumpToSource" => desktop(|_, state, args| jump_to_source(state, args), args),
         "agentConfig" => {
             // R200／#139：那颗 setter 现在会拒单（线上给 `command`＝拒），所以这里⛔ 再吞掉 Err。
             agent::set_config(args)?;
             Ok(Value::Null)
         }
-        "agentRun" => {
+        "agentRun" => desktop(|app, state, args| {
             let cwd = project_root(state);
             crate::mcpserver::ensure(cwd.clone(), app.clone()); // R163-B：桥先于 agent 起（幂等；扩展壳同工程在服务＝探活让位）。R163-C：带 app＝桥上 requiresApproval 能上屏
             agent::run(app.clone(), cwd, args);
             Ok(json!({ "accepted": true }))
-        }
-        "writeTextFile" => write_text_file(state, args),
+        }, args),
+        "writeTextFile" => desktop(|_, state, args| write_text_file(state, args), args),
         // R289／#191 回退网的消费端：版本清单＋退回一版（两壳同名臂，实体＝`rollback.rs` ／ TS `rollback.ts`）。
-        "listSnapshots" => list_snapshots(state, args),
-        "restoreSnapshot" => restore_snapshot(state, args),
+        "listSnapshots" => desktop(|_, state, args| list_snapshots(state, args), args),
+        "restoreSnapshot" => desktop(|_, state, args| restore_snapshot(state, args), args),
         // R195 第 19 颗：姿态常驻指示的数据源——"在哪颗壳、闸账在不在场"说上屏（§4#15 的最后一格）。
-        "status" => Ok(status_json(&project_root(state), crate::mcpserver::bridge_listening(), crate::approval::pending_count())),
+        "status" => Ok(status_json(root, crate::mcpserver::bridge_listening(), crate::approval::pending_count())),
         // R163-C 第 18 颗：HITL 上屏确认的回执——前端审批卡按"允许/拒绝"打回这里。
         // 摘得到＝结算；摘不到＝那颗已超时/已答过（NOT_FOUND 真话，卡自收）。
         "agentApproval" => {
@@ -2988,10 +3018,10 @@ mod write_tests {
 
     #[test]
     fn the_save_dialog_lives_on_the_ui_face_and_off_the_main_thread() {
-        let own = include_str!("protocol.rs");
+        let own = include_str!("protocol.rs").split("\n#[cfg(test)]").next().unwrap();
         assert!(own.contains("#[tauri::command(async)]"),
             "vvh_request 回主线程＝blocking_save_file 把事件泵堵死（插件文档：blocking 族⛔ 主线程，对话框永远不出）");
-        assert!(own.contains(r#""saveExportFile" => save_export_ui(app, state, args)"#),
+        assert!(own.contains(r#""saveExportFile" => desktop(save_export_ui, args)"#),
             "人面那臂没走原生另存框（§4#2 下半颗复发）");
         let mcp = include_str!("mcpserver.rs");
         assert!(mcp.contains(r#""host.saveExportFile" => crate::protocol::save_export("#),
@@ -3012,7 +3042,7 @@ mod write_tests {
 
     #[test]
     fn reveal_records_only_the_human_face_and_never_waits() {
-        let own = include_str!("protocol.rs");
+        let own = include_str!("protocol.rs").split("\n#[cfg(test)]").next().unwrap();
         // 落点只在人面写盘成功那一刻记（桥上⛔ 收路径＝那道「只许开工程根以内」的闸收成更强的一颗）
         assert!(own.contains("*state.last_export.lock().unwrap() = Some(path.clone());"),
             "人面导出没记落点＝reveal 永远 NOT_FOUND，按钮按了没反应");
@@ -3024,7 +3054,7 @@ mod write_tests {
         assert!(reveal.contains("NOT_FOUND"), "会话里还没导出过＝NOT_FOUND 真话（⛔ 编一颗下落）");
         assert!(reveal.contains(".spawn()"), "reveal 没 spawn explorer＝按钮按了没反应");
         assert!(!reveal.contains(".wait("), "⛔ wait：explorer 的退出码不可信（成功也常回 1），wait 会把假失败报成错");
-        assert!(own.contains(r#""revealLastExport" => reveal_last_export(state)"#),
+        assert!(own.contains(r#""revealLastExport" => desktop(|_, state, _| reveal_last_export(state), args)"#),
             "dispatch 没把按钮那一发路由到 reveal（名册有、臂没有＝桌面壳静默失灵）");
     }
 
@@ -3045,12 +3075,12 @@ mod write_tests {
         assert!(e.contains("nope.v"), "拒单要说出是哪颗文件：{e}");
         // 成功那半 ⛔ 在无头环境 spawn explorer（会真弹窗）——源钉接线三件＋哑巴字面量摘除
         std::fs::write(root.join("top.v"), "module top(); endmodule\n").unwrap();
-        let own = include_str!("protocol.rs");
+        let own = include_str!("protocol.rs").split("\n#[cfg(test)]").next().unwrap();
         let arm = &own[own.find("fn jump_to_source(").unwrap()..own.find("fn dialog_filter").unwrap()];
         assert!(arm.contains(".is_file()"), "在场判断不见了＝拒单/成功两路分岔坏");
         assert!(arm.contains(".spawn()"), "真身没 spawn explorer＝按了没反应（哑巴臂只换了张脸）");
         assert!(!arm.contains(".wait("), "⛔ wait：explorer 退出码不可信（R212 同款）");
-        assert!(own.contains(r#""jumpToSource" => jump_to_source(state, args)"#),
+        assert!(own.contains(r#""jumpToSource" => desktop(|_, state, args| jump_to_source(state, args), args)"#),
             "dispatch 没把那一发路由到真身（名册有、臂还是哑巴＝桌面壳静默失灵）");
         // 反钉的针⛔ 写成整段字面量——本测试自己也进 include_str!（R172 注释尺吃过自己，同族第四次）。
         let dumb = "\"jumpToSource\" => ".to_string() + "Ok(Value::Null)";
@@ -3253,6 +3283,143 @@ mod write_tests {
         assert!(check_required("getConfig", &Value::Null).is_ok(), "无必填颗⛔ 被误伤");
     }
 
+    /// R308／#193：**RPC 线**（webview→宿主）运行时回包键集——桌面那一翼的**两向**钉。
+    /// 扩展壳那一翼住在 `tests/unit/twoShellRpcReplyFaces.test.ts`：两翼吃名册里**同一颗请求**
+    /// （`method`＋`args`＋`seed` 那批工程内档），比的是交回来的顶层键集。
+    /// 为什么这颗要真跑 `rpc_reply` 而⛔ 再写一份形状表：那张脸此前只有**静态方法名对账**问过
+    /// （`tauriMirror`），而人面（画布／首页）每天吃的就是它——名册说一套而实体交另一套，只有真打量得出。
+    /// ⚠ 射程：只摆⛔ 需要 AppHandle/State 的臂＋闸前拒单；那颗 `desktop` 回调**一旦被调到就红**＝
+    ///   ⛔ 用假 `Ok` 糊出一张「原生窗口已验」的脸（真起窗＝真机点验，那半颗在 §6 点验单上挂着）。
+    #[test]
+    fn rpc_line_replies_pair_across_the_two_shells() {
+        let roster: Value = serde_json::from_str(include_str!("../../shared/rpcReplyFaces.json"))
+            .expect("shared/rpcReplyFaces.json ⛔ 合法 json（RPC 线成对尺当场失明）");
+        let cases = roster.get("cases").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        assert!(cases.len() >= 8, "名册读空＝这把尺⛔ 开火（现读 {} 案）", cases.len());
+
+        let keys_of = |v: &Value| -> Vec<String> {
+            v.as_object().map(|m| m.keys().cloned().collect::<Vec<String>>()).unwrap_or_default()
+        };
+        let declared = |v: &Value| -> Vec<String> {
+            v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default()
+        };
+        let diff = |a: &[String], b: &[String]| -> Vec<String> {
+            a.iter().filter(|k| !b.contains(k)).cloned().collect()
+        };
+
+        let mut fails: Vec<String> = Vec::new();
+        let mut done = 0usize;
+        for (i, c) in cases.iter().enumerate() {
+            let label = c.get("case").and_then(|v| v.as_str()).unwrap_or("(无名案)").to_string();
+            let fails_before = fails.len();
+            let root = std::env::temp_dir().join(format!("vv-rpcpair-{}-{}", std::process::id(), trace_id()));
+            fs::create_dir_all(&root).unwrap();
+            for s in c.get("seed").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+                let rel = s.get("rel").and_then(|v| v.as_str()).unwrap_or("");
+                if rel.is_empty() { continue; }
+                let p = root.join(rel);
+                if let Some(d) = p.parent() { fs::create_dir_all(d).unwrap(); }
+                fs::write(&p, s.get("text").and_then(|v| v.as_str()).unwrap_or("")).unwrap();
+            }
+
+            let req_id = format!("req{}", i);
+            let parsed = json!({ "vvh": "req", "id": req_id, "method": c["method"], "args": c["args"].clone() });
+            let touched = std::cell::Cell::new(false);
+            let env = rpc_reply(&root, &parsed, &|_call, _args| {
+                touched.set(true);
+                // ⛔ 在这里现造一颗新码：`tauriMirror` 的码词表尺会把 Rust 侧每一颗 `[API_*]` 收进普查，
+                // 词表外的码＝把「两壳同一张码表」那条纪律在测试里先破掉。这颗哨兵用既有码，正文说清真话。
+                Err(errf("HANDLER_ERROR", "那颗臂要 AppHandle/State＝本片射程外（⛔ 拿假成功凑覆盖）"))
+            });
+            if touched.get() {
+                fails.push(format!("{label}：桌面那一发摸到了宿主动作回调＝名册把射程外的臂摆进了本片"));
+                fs::remove_dir_all(&root).ok();
+                continue;
+            }
+            if env["vvh"] != json!("res") { fails.push(format!("{label}：信封⛔ 是 vvh=res：{env}")); }
+            if env["id"] != json!(req_id.as_str()) { fails.push(format!("{label}：回包没照实带请求那颗 id")); }
+            let trace = env.get("trace").and_then(|v| v.as_str()).unwrap_or("");
+            if trace.len() != 8 || !trace.chars().all(|ch| ch.is_ascii_hexdigit()) {
+                fails.push(format!("{label}：信封缺那颗 8 位十六进制追踪号（人手里那串对不上账）：{trace}"));
+            }
+
+            let want_env = declared(&c["deskEnvelope"]);
+            let got_env = keys_of(&env);
+            let (e_missing, e_extra) = (diff(&want_env, &got_env), diff(&got_env, &want_env));
+            if !e_missing.is_empty() || !e_extra.is_empty() {
+                fails.push(format!("{label}｜信封键集分岔：名册缺 ${}／桌面多 ${}（桌面实交 {:?} ↔ 名册 {:?}）",
+                    e_missing.join(","), e_extra.join(","), got_env, want_env));
+            }
+
+            let want_ok = c["expect"].as_str().unwrap_or("ok") == "ok";
+            if env["ok"] != json!(want_ok) {
+                fails.push(format!("{label}：桌面答了相反的下落（expect={} 而 ok={}，句子：{}）",
+                    want_ok, env["ok"], env["error"].as_str().unwrap_or("")));
+            }
+            if want_ok {
+                let got_data: Vec<String> = match env.get("data") {
+                    Some(v) if v.is_object() => keys_of(v),
+                    Some(v) if v.is_array() => vec![format!("(data 是数组，⛔ 是对象：{} 颗)", v.as_array().map(|a| a.len()).unwrap_or(0))],
+                    _ => Vec::new(),
+                };
+                let want_data = declared(&c["deskData"]);
+                let (d_missing, d_extra) = (diff(&want_data, &got_data), diff(&got_data, &want_data));
+                if !d_missing.is_empty() || !d_extra.is_empty() {
+                    fails.push(format!("{label}｜data 键集分岔：契约/名册里查无 ${}／桌面多 ${}（桌面实交 {:?} ↔ 名册 {:?}）",
+                        d_missing.join(","), d_extra.join(","), got_data, want_data));
+                }
+            } else {
+                let want_code = c["expectCode"].as_str().unwrap_or("");
+                let got_code = env.get("code").and_then(|v| v.as_str()).unwrap_or("");
+                if got_code != want_code {
+                    fails.push(format!("{label}：拒码分岔＝期望 {} 而桌面交 {}（句子：{}）",
+                        want_code, if got_code.is_empty() { "(缺 code)" } else { got_code },
+                        env["error"].as_str().unwrap_or("")));
+                }
+                if env.get("data").is_some() {
+                    fails.push(format!("{label}：摇头那支⛔ 该有 data 这颗键（缺＝没说，Null＝说了是空）"));
+                }
+            }
+
+            // 同号审计：回包那颗 trace 必须在账上对应恰一行，且身份＝桌面用户面（desktop/ui）。
+            let day_file = fs::read_dir(root.join(".vv").join("audit"))
+                .map(|rd| rd.filter_map(|e| e.ok()).map(|e| e.path()).collect::<Vec<_>>())
+                .unwrap_or_default();
+            if day_file.len() != 1 {
+                fails.push(format!("{label}：账目录里应有且只有一张当日档，实读 {} 颗＝这一格的账没法逐行对", day_file.len()));
+            } else {
+                let text = fs::read_to_string(&day_file[0]).unwrap_or_default();
+                let rows: Vec<Value> = text.lines().filter(|l| !l.trim().is_empty())
+                    .filter_map(|l| serde_json::from_str(l).ok()).collect();
+                let hits: Vec<&Value> = rows.iter()
+                    .filter(|r| r.get("traceId").and_then(|v| v.as_str()) == Some(trace))
+                    .collect();
+                if hits.len() != 1 {
+                    fails.push(format!("{label}：回包那颗追踪号在账上命中 {} 行（要恰一颗）", hits.len()));
+                } else {
+                    let want_verdict = if want_ok {
+                        "auto".to_string()
+                    } else {
+                        crate::gates::verdict_for(env.get("code").and_then(|v| v.as_str()).unwrap_or("HANDLER_ERROR")).to_string()
+                    };
+                    for (k, want) in [("subject", "desktop"), ("channel", "ui")] {
+                        if hits[0].get(k).and_then(|v| v.as_str()).unwrap_or("") != want {
+                            fails.push(format!("{label}：账上 {}={} 而人面那一枪要 {}", k, hits[0][k], want));
+                        }
+                    }
+                    if hits[0].get("verdict").and_then(|v| v.as_str()).unwrap_or("") != want_verdict {
+                        fails.push(format!("{label}：账上 verdict={} 与判据主人那颗（{}）不合",
+                            hits[0]["verdict"], want_verdict));
+                    }
+                }
+            }
+            if fails.len() == fails_before { done += 1; }
+            fs::remove_dir_all(&root).ok();
+        }
+        assert!(fails.is_empty(), "RPC 线桌面翼（{} 案里 {} 案当下对上）：\n{}", done, cases.len(), fails.join("\n"));
+        assert_eq!(done, cases.len(), "真打并对上的案数掉到 {}＝这把尺八成聋了", done);
+    }
+
     #[test]
     fn write_text_at_refuses_and_writes_like_the_extension_tool() {
         let root = std::env::temp_dir().join(format!("vv-wt-{}-{}", std::process::id(), trace_id()));
@@ -3365,6 +3532,17 @@ mod write_tests {
         assert!(check_arg_types("updateConfig", &json!({ "key": "sandbox.gridSize", "value": true })).is_ok(), "声明收 boolean，⛔ 误杀");
         assert!(check_arg_types("updateConfig", &json!({ "key": "a", "value": null })).unwrap_err().contains("value"));
         assert!(check_arg_types("saveExportFile", &json!({ "defaultName": "a" })).is_ok(), "没说的那颗归 `check_required` 说，这里⛔ 重复拒");
+        // R315／#200：这张册从此也带**点路径**＝schema 声明得到的嵌套那一层真验（旧口径"只验顶层"＝空头承诺）。
+        assert!(
+            check_arg_types("importLegacyData", &json!({ "items": [{ "name": 42, "content": "x" }] }))
+                .unwrap_err()
+                .contains("items[].name"),
+            "嵌套那颗⛔ 验＝册里声明了而闸管不到（#200 那张脸回来了）"
+        );
+        assert!(check_arg_types("importLegacyData", &json!({ "items": [{ "name": "a.v" }] })).is_ok(), "合法形状的数组元⛔ 被误杀");
+        let nested_bad = check_arg_types("agentConfig", &json!({ "config": 42 })).unwrap_err();
+        assert!(nested_bad.contains("实参类型不合：config（"), "config 自己型不合就该报它这一层，交回的是：{nested_bad}");
+        assert!(!nested_bad.contains("config.model"), "一颗自己已经型不合＝⛔ 再往里钻（一次只说真正坏的那一层，两壳同一句话）");
         assert!(check_arg_types("openDoc", &json!({ "path": "a.djs", "whatever": 7 })).is_ok(), "未知字段容忍＝协议正当语义");
         // 接线：闸必须长在 gate_rpc 上（判据写了⛔ 有人调＝名册 814／793 那一族）。扫描域⛔ 含测试模块。
         let production = include_str!("protocol.rs").split("\n#[cfg(test)]").next().unwrap_or("").to_string();

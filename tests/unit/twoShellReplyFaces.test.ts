@@ -34,7 +34,7 @@ type RosterVariant = { tag: string; args: Record<string, unknown>; mcpKeys?: str
 type RosterEntry = { id: string; how: string; args?: Record<string, unknown>; extPair?: boolean;
   pairWhy?: string; mcpKeys?: string[]; mcpEnvelope?: string[]; variants?: RosterVariant[] };
 const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/desktopReplyFaces.json'), 'utf8')) as
-  { tools: RosterEntry[]; extras: Array<{ id: string; keys: string[] }>; diverge: Array<{ id: string; keys: string[]; why: string }> };
+  { tools: RosterEntry[]; extras: Array<{ id: string; keys: string[]; why: string }>; diverge: Array<{ id: string; keys: string[]; why: string }> };
 const contract = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/api/vv-api.defaults.json'), 'utf8')) as
   { tools: Record<string, { returns?: string }> };
 
@@ -47,6 +47,11 @@ const sorted = (a: string[]) => [...a].sort();
 describe('① 成对射程自证：每颗要么两翼都摆得出，要么写清为什么摆不出', () => {
   it('颗数下界＋名单形状齐（尺聋了先红＝名册 485 那一族）', () => {
     expect(roster.tools.length, '名册读空＝这把尺⛔ 开火').toBeGreaterThanOrEqual(8);
+    expect(new Set(roster.tools.map((t) => t.id)).size, '重复工具不能充当覆盖').toBe(roster.tools.length);
+    const selfCheck = paired.find((t) => t.id === 'sys.selfCheck');
+    expect(selfCheck?.args?.probe, '基础请求应覆盖 probe 缺席').toBeUndefined();
+    expect(selfCheck?.variants?.find((v) => v.tag === 'probe')?.args).toEqual({ probe: { tool: 'bindings.get', args: { doc: '' } } });
+    expect(paired.some((t) => t.id === 'fs.writeTextFile'), '写面不能靠其它读面凑数替代').toBe(true);
     // R306／#193：成对射程从四颗涨到六颗（五读面＋一写面）——掉回 4＝写面那颗又掉了出成对，这颗先红
     expect(paired.length, '成对射程掉到 {} 颗＝两壳键集这维又没人问了'.replace('{}', String(paired.length))).toBeGreaterThanOrEqual(6);
     for (const t of paired) {
@@ -71,19 +76,16 @@ describe('① 成对射程自证：每颗要么两翼都摆得出，要么写清
     }
   });
 
-  it('登记的每一行分岔/桌面专属现在**确实还在名册的桌面翼里**（过期名单＝把闸养瞎）', () => {
-    for (const d of roster.diverge) {
-      const t = roster.tools.find((x) => x.id === d.id);
-      expect(t, `diverge 点了名册没有的颗：${d.id}`).toBeDefined();
-      expect(t!.pairWhy ?? '', `diverge 与 pairWhy 同时在场＝一颗两种下落（要么成对要么摆不出）`).toBe('');
-      expect(d.keys.length, `${d.id}：diverge 那行⛔ 点名任何键＝空豁免`).toBeGreaterThan(0);
-      expect((d.why ?? '').trim(), `${d.id}：diverge 没带理由`).not.toBe('');
-    }
-    for (const e of roster.extras) {
-      const t = roster.tools.find((x) => x.id === e.id);
-      expect(t, `extras 点了名册没有的颗：${e.id}`).toBeDefined();
-      for (const k of e.keys) {
-        expect((t!.mcpKeys ?? []).includes(k), `extras 里那颗 ${k} 已经⛔ 在名册的桌面翼里（该销账或改记）`).toBe(true);
+  it('豁免元数据完整且只指向成对工具；实际差集在真打后反查', () => {
+    for (const rows of [roster.diverge, roster.extras]) {
+      expect(new Set(rows.map((r) => r.id)).size, '同工具的豁免不能重复登记').toBe(rows.length);
+      for (const row of rows) {
+        const t = paired.find((x) => x.id === row.id);
+        expect(t, `豁免指向未成对工具：${row.id}`).toBeDefined();
+        expect(t!.pairWhy ?? '', '成对工具不能同时登记为摆不出').toBe('');
+        expect(row.keys.length, `${row.id}：空豁免`).toBeGreaterThan(0);
+        expect(new Set(row.keys).size, `${row.id}：重复豁免键`).toBe(row.keys.length);
+        expect((row.why ?? '').trim(), `${row.id}：豁免没带理由`).not.toBe('');
       }
     }
   });
@@ -120,6 +122,8 @@ describe('② 两翼真打：同一行 wire，信封与 result 顶层键集成�
     // 每一发都吃**同一行 wire 协议**、各自对照各自的 mcpKeys／mcpEnvelope——条件支在场/缺席是两格不同的证据。
     type Round = { label: string; args: Record<string, unknown>; mcpKeys: string[]; mcpEnvelope: string[] };
     for (const t of paired) {
+      const observedDeskOnly = new Set<string>();
+      const observedExtOnly = new Set<string>();
       const rounds: Round[] = [
         { label: t.id, args: t.args ?? {}, mcpKeys: t.mcpKeys ?? [], mcpEnvelope: t.mcpEnvelope ?? [] },
         ...(t.variants ?? []).map((v) => ({ label: `${t.id}@${v.tag}`, args: v.args, mcpKeys: v.mcpKeys ?? [], mcpEnvelope: v.mcpEnvelope ?? [] })),
@@ -148,8 +152,12 @@ describe('② 两翼真打：同一行 wire，信封与 result 顶层键集成�
         }
 
         const deskKeys = r.mcpKeys;
-        const onlyDesk = sorted(resKeys.length ? deskKeys.filter((k) => !resKeys.includes(k) && !extrasOf(t.id).includes(k)) : []);
-        const onlyExt = sorted(resKeys.filter((k) => !deskKeys.includes(k) && !divOf(t.id).includes(k)));
+        const deskOnly = deskKeys.filter((k) => !resKeys.includes(k));
+        const extOnly = resKeys.filter((k) => !deskKeys.includes(k));
+        deskOnly.forEach((k) => observedDeskOnly.add(k));
+        extOnly.forEach((k) => observedExtOnly.add(k));
+        const onlyDesk = sorted(deskOnly.filter((k) => !extrasOf(t.id).includes(k)));
+        const onlyExt = sorted(extOnly.filter((k) => !divOf(t.id).includes(k)));
         if (onlyDesk.length) {
           fails.push(`${r.label}｜键集分岔：只在桌面 ${onlyDesk}（名册桌面翼 ${sorted(deskKeys)} ↔ 扩展壳实交 ${sorted(resKeys)}）——要么两边同形，要么进 extras 并说理由`);
         }
@@ -158,6 +166,8 @@ describe('② 两翼真打：同一行 wire，信封与 result 顶层键集成�
         }
         if (!onlyDesk.length && !onlyExt.length && !envOnlyExt.length && !envOnlyDesk.length) done.push(r.label);
       }
+      expect(sorted([...observedDeskOnly]), `${t.id}：extras 必须等于实际桌面独有键`).toEqual(sorted(extrasOf(t.id)));
+      expect(sorted([...observedExtOnly]), `${t.id}：diverge 必须等于实际扩展壳独有键`).toEqual(sorted(divOf(t.id)));
     }
     expect(fails, fails.join('\n')).toEqual([]);
     const totalRounds = paired.length + paired.reduce((n, t) => n + (t.variants?.length ?? 0), 0);

@@ -145,9 +145,18 @@ pub fn channel_state(root: &Path) -> Value {
 /// 与扩展壳 R154 定案同维（subject 永远是身份，channel 才是入口；两壳账本并读靠这两颗）。
 /// 三颗失败脸（建目录／开档／写行）各记一笔 `lost`（#117）：吞掉任何一颗＝"账上少了"被说成"没事"。
 pub fn log(root: &Path, tool: &str, verdict: &str, ms: u128, trace: &str, args: &Value, note: Option<&str>, subject: &str, channel: &str) {
+    log_ref(root, tool, tool, verdict, ms, trace, args, note, subject, channel);
+}
+
+/// 同 `log`，只多交一颗 `ref_name`（R310）：扩展壳那行 agent 姿态是 `tool:"host.agentRun"` ＋
+/// `ref:"agent.posture"` **两列不同值**（R188 定的：`ref` 说"这一行念的是哪件事"），而上面那颗把两列
+/// 折成同一颗 ⇒ 桌面想落同一行事实就得要这个入口。⚠ 账本的字段名册⛔ 因此变（还是那十颗键），
+/// 变的只是 `ref` 那一列填什么。
+#[allow(clippy::too_many_arguments)]
+pub fn log_ref(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u128, trace: &str, args: &Value, note: Option<&str>, subject: &str, channel: &str) {
     let (ts, day) = now_iso();
     let line = json!({
-        "ts": ts, "traceId": trace, "tool": tool, "ref": tool,
+        "ts": ts, "traceId": trace, "tool": tool, "ref": ref_name,
         "subject": subject, "channel": channel, "verdict": verdict,
         "ms": ms as f64 / 1000.0, "argsDigest": digest_of(args),
         "configHash": config_hash(root), "note": note.unwrap_or(""),

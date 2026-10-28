@@ -1,0 +1,137 @@
+{
+  "_说明": "R308／#193：**RPC 线**（webview→宿主）运行时回包键集名册。此前量过的两把尺都⛔ 问这条线——`desktopReplyFaces.json`（R302／R303）吃的是 agent 那条 mcp 桥（`{id,tool,args}` → `{id,ok,result}`），`twoShellFailureFaces.json`（R304／#197）同理；而桌面上每天在跑的 `{vvh:'req',method,args}` → `{vvh:'res',id,ok,data}` 那张脸，此前只有**静态方法名对账**（`tauriMirror` 的 KNOWN_DIV）问过，运行时键集从没两壳一起摆到过。人面（画布／首页）吃的就是这张脸，它错了屏幕上直接少一句。",
+  "_判据": "每案两翼各真打**同一颗请求**（`method`＋`args`＋`seed` 那批工程内档）：桌面翼＝`protocol.rs::rpc_reply`（闸→唯一 dispatch→账→信封，⛔ 起窗），扩展壳翼＝`dispatch.ts::dispatchAndReply`（post 先 JSON 往返＝ wire 真形状）。`deskEnvelope`＝桌面信封顶层键、`deskData`＝桌面 `data` 顶层键，两列由 cargo `rpc_line_replies_pair_across_the_two_shells` **两向**钉着（改回包⛔ 改名册＝它先红，改名册⛔ 改回包＝它也先红）。`expect`＝ok 时两壳都⛔ 报错且 `data` 键集对得上；＝fail 时两壳都回 `ok:false`、`code` 都等于 `expectCode`（⛔ 只比键集＝同一颗输入两种拒也绿）。",
+  "_口径": "比的是**顶层键集**这一维，⛔ 是值——两壳各读自己那颗工程根（真 temp 目录 ⇄ 内存盘桩），清单内容与绝对路径本就各报各的真值（#157 定过这句）。值级判据住在别处：桌面＝`source_bridge_only_admits_circuit_language_files`／`real_fixture_scan_separates_the_two_domains`，扩展壳＝`extensionHost`，两壳同规则＝`projectScan`／`compileClosure` 那对夹具。",
+  "_射程": "本片只摆**⛔ 需要 AppHandle/State 的臂＋闸前拒单**。哪颗方法在射程内＝`cases` 里出现过的那些；哪颗⛔ 摆得出＝下面 `notInScope` 逐颗点名带理由——**两列的并集与 `dispatch.ts::RPC_METHODS` 由 vitest 两向对账**（名册⛔ 覆盖而 `notInScope` 也⛔ 点名＝那颗悄悄掉出成对射程，当场红；加一颗 RPC 方法而这边⛔ 表态＝同批红）。那颗 `desktop` 回调一旦被调到，cargo 臂当场红＝⛔ 用假 `Ok` 糊出一张「原生窗口已验」的脸：`notInScope` 里那些臂的**成功支**要接住那颗回调才算数（要么把实体再抽一层，要么真起窗＝§6 点验单那一族）。`agentConfig` 单列：两壳差的⛔ 是回包形状而是**闸**（扩展壳多一道工作区信任闸、桌面⛔ 那个概念），成功那支又只交 `null`＝没键集可量，那一刀归 #195 逐颗定裁。⚠ 闸②端点与闸③档案⛔ 在册：扩展壳那份 `.vv/api.json`／`api.grants.json` 在 **activate 落定**、桌面**逐枪重折**（#174 登记的读取时机分岔），同一份种档两翼不同答＝量的不是形状而是时机。⚠ 本节⛔ 写「共几颗／那 N 臂」那种自指的数——颗数由 `cases`＋`notInScope` 现数（名册 866／812 那一族：清单的颗数与清单本体只改一半＝两者互相说谎）。",
+  "_diverge口径": "`diverge` 每行点名**只在一翼出现**的键＋理由（方向不写死：尺按实际差集反查，过期或方向错都红）。`divergeOk` 是对**所有** `expect:ok` 那几案同一条一维（逐案重复同一句理由＝六行假账，改一颗忘五颗）——尺要每一案都当场量到那颗确实只在一翼，缺一案照红。成功信封的 `trace` 就是这一族：桌面每发都带、扩展壳只 `ToolError` 带，那颗的裁法⛔ 是「抹平」（见那颗的 `why`）。",
+  "cases": [
+    {
+      "case": "getConfig 成功（工程那份 JSONC 真读）",
+      "method": "getConfig", "args": {}, "expect": "ok",
+      "seed": [{ "rel": ".vscode/settings.json", "text": "\uFEFF{ // 编辑器写的注释\n  \"verilogViz.sandbox.gridSize\": 32\n}\n" }],
+      "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
+      "deskData": ["compile", "sandbox", "bindings", "agent", "editorFontSize", "sourceKind", "sourcePath", "sourceError", "ignored", "languageRaw"],
+      "note": "顶层 10 颗＝契约 `host.getConfig.returns` 那列；`sandbox.gridSize` 那颗数走值级判据。⚠ `editorFontSize` 这次量到的只有**键在不在**：两壳都在，权威却不同（扩展壳读宿主 `editor.fontSize`、桌面**恒 null**——它⛔ 有原生编辑器字号可跟），那颗数的语义分岔归值级判据，⛔ 这把尺的维度"
+    },
+    {
+      "case": "listDocs 成功（多层＋跳目录）",
+      "method": "listDocs", "args": {}, "expect": "ok",
+      "seed": [
+        { "rel": "top.djs", "text": "{\"cells\":[]}" },
+        { "rel": "sub/deep/cell.djs", "text": "{\"cells\":[]}" },
+        { "rel": "node_modules/evil.djs", "text": "{\"cells\":[]}" }
+      ],
+      "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
+      "deskData": ["docs", "total", "truncated"],
+      "note": "帽前那颗数与「帽咬没咬」⛔ 由页面自己数卡片（R172）"
+    },
+    {
+      "case": "listSources 成功（三族源码并存）",
+      "method": "listSources", "args": {}, "expect": "ok",
+      "seed": [
+        { "rel": "top.v", "text": "module top; wire [7:0] b; endmodule\n" },
+        { "rel": "src/alu.sv", "text": "module alu; endmodule\n" },
+        { "rel": "src/defs.vh", "text": "`define W 8\n" }
+      ],
+      "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
+      "deskData": ["sources", "total", "truncated"]
+    },
+    {
+      "case": "readSource 成功（嵌套带 BOM）",
+      "method": "readSource", "args": { "path": "src/alu.sv" }, "expect": "ok",
+      "seed": [{ "rel": "src/alu.sv", "text": "\uFEFFmodule alu; endmodule\n" }],
+      "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
+      "deskData": ["name", "content"]
+    },
+    {
+      "case": "status 成功（姿态那 10 颗）",
+      "method": "status", "args": {}, "expect": "ok",
+      "seed": [],
+      "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
+      "deskData": ["shell", "gatesPresent", "bridgeListening", "pendingApprovals", "projectRoot", "projectRootSource", "override", "grants", "audit", "agent"],
+      "note": "值各报各的真身份（vscode ⇄ desktop／workspaceFolder ⇄ 启动档）——这颗问的是**键在不在**，屏幕那句话才拼得出来"
+    },
+    {
+      "case": "readSource 缺 path",
+      "method": "readSource", "args": {}, "expect": "fail", "expectCode": "BAD_ARGS",
+      "seed": [],
+      "deskEnvelope": ["vvh", "id", "ok", "error", "code", "hint", "trace"],
+      "deskData": []
+    },
+    {
+      "case": "readSource 射程外（.txt）",
+      "method": "readSource", "args": { "path": "notes.txt" }, "expect": "fail", "expectCode": "BAD_ARGS",
+      "seed": [{ "rel": "notes.txt", "text": "hello\n" }],
+      "deskEnvelope": ["vvh", "id", "ok", "error", "code", "hint", "trace"],
+      "deskData": [],
+      "note": "编译域 ∪ .djs/.gate 部件之外一律不认——工程内⛔ 是「任意文件都能读」"
+    },
+    {
+      "case": "readSource 查无此档",
+      "method": "readSource", "args": { "path": "gone.v" }, "expect": "fail", "expectCode": "NOT_FOUND",
+      "seed": [],
+      "deskEnvelope": ["vvh", "id", "ok", "error", "code", "hint", "trace"],
+      "deskData": []
+    },
+    {
+      "case": "readSource 的 path 交来数字（实参形状闸）",
+      "method": "readSource", "args": { "path": 42 }, "expect": "fail", "expectCode": "BAD_ARGS",
+      "seed": [],
+      "deskEnvelope": ["vvh", "id", "ok", "error", "code", "hint", "trace"],
+      "deskData": [],
+      "note": "#135 那一族的正面：「说了而说错形状」⛔ 折成「没给」"
+    },
+    {
+      "case": "newDoc 缺必填 name（闸④排在宿主动作之前）",
+      "method": "newDoc", "args": {}, "expect": "fail", "expectCode": "BAD_ARGS",
+      "seed": [],
+      "deskEnvelope": ["vvh", "id", "ok", "error", "code", "hint", "trace"],
+      "deskData": [],
+      "note": "桌面这一臂要 AppHandle——拒单必须**先于**那颗回调发生，尺顺带证明⛔ 摸到原生路"
+    },
+    {
+      "case": "未知方法",
+      "method": "noSuchMethod", "args": {}, "expect": "fail", "expectCode": "NOT_REGISTERED",
+      "seed": [],
+      "deskEnvelope": ["vvh", "id", "ok", "error", "code", "hint", "trace"],
+      "deskData": []
+    },
+    {
+      "case": "agentApproval 摘不到在途审批",
+      "method": "agentApproval", "args": { "approvalId": "not-in-flight", "approved": true }, "expect": "fail", "expectCode": "NOT_FOUND",
+      "seed": [],
+      "deskEnvelope": ["vvh", "id", "ok", "error", "code", "hint", "trace"],
+      "deskData": [],
+      "note": "两壳那句真话不同形但**同一颗码**：桌面＝那颗已超时/已答过（`protocol.rs` 的 `resolve` 摘不到），扩展壳＝本壳压根没有在途审批（HITL 走 VS Code 原生弹窗，`dispatch.ts:642`）。成功那支要一颗真在途的审批＝桌面 `approval` 状态，⛔ 在本片射程"
+    },
+    {
+      "case": "listDocs 的 args 交来数组（必填闸吃 null 那支）",
+      "method": "listDocs", "args": { "whatever": [] }, "expect": "ok",
+      "seed": [{ "rel": "a.djs", "text": "{\"cells\":[]}" }],
+      "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
+      "deskData": ["docs", "total", "truncated"],
+      "note": "未声明的实参键两壳都照旧容忍（闸只问在册那颗）——这颗钉「多一颗键⛔ 把读面打死」"
+    }
+  ],
+  "diverge": [],
+  "notInScope": [
+    { "method": "updateConfig", "why": "写面＋要 AppHandle（改完推 configChanged）" },
+    { "method": "saveExportFile", "why": "人面＝原生另存框（§4#2），⛔ 起窗摆不出成功支；agent 面另有 twoShellFailureFaces 那把尺" },
+    { "method": "revealLastExport", "why": "要宿主记着的落点＋spawn explorer（R212），成功支只在真机" },
+    { "method": "publishProblems", "why": "写盘那颗要 State（R202/#159），回包形状由 docChannel 那族量" },
+    { "method": "appendOutput", "why": "同上：追加 .vv/logs/compile.log 要 State" },
+    { "method": "compileLogSnapshot", "why": "读 State 里那份留档；扩展壳交空档带真话（R202）＝值级分岔已登 §4" },
+    { "method": "copyToSandbox", "why": "写后推 siblings 要 AppHandle；桌面名册 desktopReplyFaces 里也是 excluded" },
+    { "method": "importLegacyData", "why": "同上（X18 身份绑定那张表）" },
+    { "method": "getAllBindings", "why": "要 State 的当前文档链；两壳语义由 bindingsPair 那族夹具管" },
+    { "method": "setDocBindings", "why": "写表＋广播 bindingsChanged 要 AppHandle（R167b）" },
+    { "method": "jumpToSource", "why": "成功支真 spawn explorer（R215/#105）＝真机那一格；拒单支由 protocol.rs 的 jump_to_source_at 臂管" },
+    { "method": "agentConfig", "why": "两壳差的⛔ 是回包形状而是**闸**：扩展壳多一道工作区信任闸（R161）、桌面⛔ 那个概念；成功那支只交 null＝没键集可量。归 #195 逐颗定裁" },
+    { "method": "agentRun", "why": "spawn 子进程＋起桥（R163-B）＝副作用面，成对归真机与 sys.exec 那一族" },
+    { "method": "openDoc", "why": "成功支要开编辑器/推 init；缺实参与查无两支的**码**已由 openDoc 反钉在 tauriMirror（R167f），形状这一维欠" },
+    { "method": "writeTextFile", "why": "写面要 State（快照网）；mcp 面那颗已由 desktopReplyFaces 成对，rpc 面这半颗欠" },
+    { "method": "listSnapshots", "why": "要 State 解析路径；回退网形状由 rollbackFacts 夹具管" },
+    { "method": "restoreSnapshot", "why": "真写盘要 State（R289/#191 消费端）" }
+  ],
+  "divergeOk": { "keys": ["trace"], "why": "成功那一支桌面每发都带追踪号、扩展壳⛔ 带（`extensionHost.test.ts` 逐字钉着 `expect(got[1].trace).toBeUndefined()`）。那颗的裁法⛔ 是抹平：`src/lib/host/vscodeHost.ts` 成功只 `resolve(d.data)`，追踪号只有失败那一支有人读（`hostReject` 把 `d.trace` 折成 `err.traceId`）——多一颗没人读的键⛔ 修好任何东西，把它塞进扩展壳反而拆掉那根钉着的针" }
+}

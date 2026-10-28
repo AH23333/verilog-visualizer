@@ -17,6 +17,9 @@
 //  [7] 全程无 pageerror（每颗页都算）
 //  [8]～[13] R275／#190：绑定表**落不下去**那两张脸的浏览器腿——RPC 面（放一颗部件⇒那张表写不成）
 //        与通道面（点「写全配置」⇒宿主回 `bindingsWriteFailed`）各自上屏＋收条＋正件（两形都关掉时表真落）
+//  [19]～[20] R312／#194：放下一颗门后**立刻**点「退回这一版」（两拍塞进同一次 evaluate＝保证踩在 300ms
+//        debounce 窗口里）⇒ 盘上是退回去那一版、那颗 debounce 被掐住；[20] 是对照臂（同动作⛔ 点退回＝
+//        那一发照旧落盘）。两格缺一不可：只有 [19] 绿，分不清"掐住了"与"那一发压根没排上"＝静默 vacuous。
 const { spawn } = require('child_process');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
@@ -342,6 +345,73 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
       (note6.saved.includes('这条绑定写进了') && note6.saved.includes(TABLE) && !note6.fail && wroteTable)
         ? ok('[18] 绑定写成后屏幕上说得出落点，且那句里的档名⇄宿主真写的那颗相等（红条⛔ 抢位）', `屏上：${note6.saved.slice(0, 60)}`)
         : bad('[18] 那句落点没上屏／与宿主真写的那颗分岔／或把成功说成了失败', JSON.stringify({ note6, tables: ro6.tables }));
+    }
+
+    // ── [19]～[20] R312／#194：「退回」与那发**还没推出去**的自动保存抢盘——浏览器里真按得到的那一拍 ──
+    //   为什么要这两格：R297 落的修法＝退回起手先 `clearTimeout` 那颗 debounce（`src/doc/DocApp.tsx` 的
+    //   `beforeRestore`），静态顺序尺（`snapshotConsumer` ⑤）钉得住"谁先谁后"，钉不住"那一发真存在过"。
+    //   失败模式（修前）＝用户刚挪/放一颗门，300ms 内点了「退回这一版」⇒ 退回写完，那颗 debounce 随后把
+    //   **退回前的画布**推上盘＝动作成功又被撤销（名册 1085 那一族）。
+    //   正件与对照缺一不可：[19] 单独绿⛔ 等于测到了（可能那一发压根没排上＝静默 vacuous）。
+    const VA = JSON.stringify({ cells: [], tag: 'V-A' });
+    const VB = JSON.stringify({ cells: [], tag: 'V-B' });
+    const page7 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page7.on('pageerror', (e) => perr.push('[p7] ' + String(e).slice(0, 180)));
+    page7.on('console', (m) => { if (m.type() === 'error') perr.push('[p7 console] ' + (m.text() || '').slice(0, 140)); });
+    await DH.installFakeHost(page7, { seedId: 'r312race' + Date.now(), docName: DOC, files: { [DOC]: VA, [PART]: PART_JSON } });
+    await DH.bootDoc(page7, PORT);
+    await sleep(600);
+    const pushEdit7 = (content) => page7.evaluate((c) => { window.acquireVsCodeApi().postMessage({ vvh: 'doc', op: 'edit', content: c }); }, content);
+    await pushEdit7(VB); await sleep(700);                 // 覆盖一次＝留下"上一版"那一行（[14] 同一形状）
+    const lib7 = await page7.evaluate(() => [...document.querySelectorAll('button[data-part-name]')].map((b) => b.getAttribute('data-part-name')));
+    const partKey7 = String((lib7.find((t) => t && String(t).toLowerCase().includes('helper')) || ''));
+    if (!partKey7) {
+      bad('[19] 部件库里读不到那颗部件＝这两格量不到', JSON.stringify({ lib7 }));
+      bad('[20] 同上（对照臂摆不出）', JSON.stringify({ lib7 }));
+    } else {
+      // 面板先开好（⛔ 让「退回」那一发去等清单渲染＝窗口会被渲染时间吃掉）
+      await page7.click('[data-snap-open]');
+      await sleep(900);
+      const rows7 = await page7.evaluate(() => [...document.querySelectorAll('[data-snap-row]')].map((r) => r.getAttribute('data-snap-row')));
+      const btns7 = await page7.evaluate(() => [...document.querySelectorAll('[data-snap-restore]')].map((b) => b.getAttribute('data-snap-restore')));
+      const target7 = String((btns7 && btns7.length) ? btns7[btns7.length - 1] : '');
+      const before7 = await DH.fakeHostReadout(page7);
+      // 一次 evaluate 里同时「放一颗门」与「点退回」＝两拍之间只有微秒级，保证踩在 300ms 窗口里
+      const raced = await page7.evaluate((p) => {
+        const place = document.querySelector(`button[data-part-name="${p.key}"]`);
+        const restore = document.querySelector(`[data-snap-restore="${p.snap}"]`);
+        if (!place) return { hit: false, why: '找不到那颗部件按钮' };
+        if (!restore) return { hit: false, why: '清单里那颗退回按钮不在（btns=' + JSON.stringify(p.all) + '）' };
+        const t0 = performance.now();
+        place.click();
+        restore.click();
+        return { hit: true, dt: Math.round(performance.now() - t0) };
+      }, { key: partKey7, snap: target7, all: btns7 });
+      await sleep(1800);                                  // 远超 300ms：那一发没被掐掉就一定落地
+      const ro8 = await DH.fakeHostReadout(page7);
+      const disk7 = String((ro8.files || {})[DOC] || '');
+      const want7 = String((ro8.files || {})[`.vv/snapshots/${target7}/${DOC}`] || '');
+      const lastHasPart = String(ro8.lastEdit || '').includes(partKey7);
+      const restoredOk = (ro8.restores || []).length >= 1;
+      (!raced.hit || !target7 || !want7)
+        ? bad('[19] 现场摆不出（清单里那颗行或那颗槽读不到）', JSON.stringify({ raced, btns: btns7, target: target7, wantLen: want7.length }))
+        : (disk7 === want7 && !lastHasPart && restoredOk)
+          ? ok('[19] 放下一颗门后**立刻**点退回＝盘上是那一份旧文・那颗 debounce 再没把"退回前的画布"推上盘', JSON.stringify({ dt: raced.dt, rows: rows7.length, target: target7, edits: `${before7.edits}→${ro8.edits}`, restores: (ro8.restores || []).length }))
+          : bad('[19] 抢盘没赢：' + (lastHasPart ? '退回之后那颗 debounce 仍把**退回前的画布**写上了盘（＝动作成功又被撤销）' : '盘上⛔ 是那颗槽里的那一份'), JSON.stringify({ disk: disk7.slice(0, 70), want: want7.slice(0, 70), lastHasPart, restoredOk, dt: raced.dt }))
+      // 对照臂：同一颗放置动作、⛔ 点退回 ⇒ 那一发照旧落盘（证明 [19] 掐掉的是真存在过的一发，也证明这颗修法没把自动保存一起掐死）
+      const page8 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      page8.on('pageerror', (e) => perr.push('[p8] ' + String(e).slice(0, 180)));
+      await DH.installFakeHost(page8, { seedId: 'r312ctrl' + Date.now(), docName: DOC, files: { [DOC]: VB, [PART]: PART_JSON } });
+      await DH.bootDoc(page8, PORT);
+      await sleep(600);
+      const before8 = await DH.fakeHostReadout(page8);
+      await page8.evaluate((k) => { const b = document.querySelector(`button[data-part-name="${k}"]`); if (b) b.click(); }, partKey7);
+      await sleep(1200);
+      const ro9 = await DH.fakeHostReadout(page8);
+      const ctrlOk = ro9.edits > before8.edits && String(ro9.lastEdit || '').includes(partKey7);
+      ctrlOk
+        ? ok('[20] 对照臂：同一颗放置动作、没点退回＝那一发真落盘（[19] 掐掉的那发确实存在过・自动保存⛔ 被一起掐死）', JSON.stringify({ edits: `${before8.edits}→${ro9.edits}`, 正文含部件: String(ro9.lastEdit || '').includes(partKey7) }))
+        : bad('[20] 对照臂摆不出＝那颗动作压根没排上 debounce，[19] 的"掐住"是 vacuous', JSON.stringify({ edits: `${before8.edits}→${ro9.edits}`, lastEditHead: String(ro9.lastEdit || '').slice(0, 50) }));
     }
 
     perr.length === 0

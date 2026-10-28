@@ -3,14 +3,16 @@
  *
  * 为什么拿真身而⛔ 再拿正则读文本：R226 对 `required` 用的是文本锚（那时 dispatch 没export那张表），
  * 而"正则解析嵌套对象"这件事本身会错——错在生成器与判据**共用同一颗正则**时，两边一起错就永远绿
- * （名册 793／814 那一族）。现在 `RPC_SCHEMAS` 已 export，判据直接吃运行时对象：只比顶层
- * `properties` 里声明了 `type` 的键（`type` 可以是字符串或数组形），嵌套 `items` 内层⛔ 在射程内
- * （两壳执行器也⛔ 管那一维——预演说得比执行闸宽＝预演⛔ 能当证据）。
+ * （名册 793／814 那一族）。现在 `RPC_SCHEMAS` 已 export，判据直接吃运行时对象。
+ * ⚠ 射程（R315／#200 改口径）：比的是**整条声明过的路径**（顶层 `path`・对象内 `config.model`・数组元内 `items[].name`），
+ * 词法与那颗执行判据同一颗主人（`shared/apiProbe.ts::declaredTypePaths` 与 `badTypePaths` 一起走同一层）——
+ * 名册少了嵌套那一截＝本尺红，而两壳执行闸从此**真验**那一截（⛔ 再出现"schema 说得出、闸管不到"的空头承诺）。
  */
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { RPC_METHODS, RPC_SCHEMAS } from '../../extension/src/dispatch';
+import { declaredTypePaths, type SchemaNode } from '../../shared/apiProbe';
 
 const roster = JSON.parse(readFileSync('shared/apiRequired.json', 'utf8')) as {
   methods: string[];
@@ -18,15 +20,9 @@ const roster = JSON.parse(readFileSync('shared/apiRequired.json', 'utf8')) as {
 };
 const protocol = readFileSync('src-tauri/src/protocol.rs', 'utf8');
 
-/** 真身里"顶层且声明了 type"的那一截——与 `toolRegistry.ts` 那颗闸读的同一层。 */
+/** 真身里"声明了 type 的每一条路径"——与 `badTypePaths` 那颗闸读的同一层（顶层＋嵌套）。 */
 function declaredTypes(method: string): Record<string, string | string[]> {
-  const props = (RPC_SCHEMAS as Record<string, { schema?: { properties?: Record<string, { type?: unknown }> } }>)[method]?.schema?.properties ?? {};
-  const out: Record<string, string | string[]> = {};
-  for (const [k, v] of Object.entries(props)) {
-    const t = v?.type;
-    if (typeof t === 'string' || Array.isArray(t)) out[k] = t as string | string[];
-  }
-  return out;
+  return declaredTypePaths((RPC_SCHEMAS as Record<string, { schema?: SchemaNode }>)[method]?.schema);
 }
 
 describe('argTypes 名册 ⇔ RPC_SCHEMAS 真身（桌面用户面形状闸的那张册）', () => {
@@ -75,5 +71,33 @@ describe('argTypes 名册 ⇔ RPC_SCHEMAS 真身（桌面用户面形状闸的�
     expect(production, '桌面⛔ 再读那颗段＝形状闸只看必填名册').toContain('"argTypes"');
     expect(production, '形状闸⛔ 长在 gate_rpc 上＝写了个⛔ 有人调的判据').toContain('check_arg_types(method, args)');
     expect(production, '判据⛔ 复用那颗主人（第三条线自己写一份＝两壳三套话）').toContain('crate::gates::arg_type_ok(v, ty)');
+  });
+
+  it('⑤ R315／#200：嵌套那一层从此有人验——颗数现数・册里要在・四颗读者都吃那颗深判据', () => {
+    /** 嵌套＝真身声明了 type 而**⛔ 顶层**的那条路径（`config.model`／`items[].name`）。
+     *  R314 那批登记的是"只声明、两壳都⛔ 验"；这一格把它翻成三条正面钉：颗数・在册・接线。 */
+    const nested: string[] = [];
+    for (const m of RPC_METHODS) {
+      for (const [p, t] of Object.entries(declaredTypes(m))) {
+        if (p.includes('.') || p.includes('[]')) nested.push(`${m}:${p}=${JSON.stringify(t)}`);
+      }
+    }
+    console.log(`NESTED-TYPED-PATHS ${nested.length} :: ${nested.join(' | ')}`);
+    expect(nested.length, '一颗嵌套声明都读不到＝这颗格瞎了（或 schema 全扁平了，那 #200 该撤）').toBeGreaterThanOrEqual(15);
+    /** 在册：每条嵌套路径都必须在桌面那张册的同名方法下（缺＝桌面那条线仍只验顶层＝两壳分岔） */
+    const offRoster = nested.filter((s) => {
+      const [m, p] = s.split(':');
+      return !(p.split('=')[0] in (roster.argTypes[m] ?? {}));
+    });
+    expect(offRoster, `这些嵌套路径⛔ 在名册里（桌面那颗 check_arg_types 就验不到它们）：${offRoster.join(' ')}`).toEqual([]);
+    /** 接线：四颗读者都改吃深的那一颗判据（写了判据而⛔ 有人调＝第 0 格假绿） */
+    const production = protocol.split('\n#[cfg(test)]')[0] ?? '';
+    const tsGate = readFileSync('extension/src/toolRegistry.ts', 'utf8');
+    const mcpGate = readFileSync('src-tauri/src/mcpserver.rs', 'utf8');
+    expect(tsGate, '扩展壳执行闸⛔ 再走那条深判据＝嵌套又回到只声明').toContain('badTypePaths(');
+    expect(mcpGate, '桌面 MCP 线⛔ 再走那条深判据＝agent 面只验顶层').toContain('bad_type_paths(');
+    const gatesRs = readFileSync('src-tauri/src/gates.rs', 'utf8');
+    expect(gatesRs, 'Rust 侧那颗深判据不在场＝桌面 MCP 线只能吃顶层（与扩展壳分岔）').toContain('pub fn bad_type_paths(');
+    expect(production, '桌面 RPC 线的册现在带点路径——⛔ 按整串键去 args.get(key) 查＝items[].name 永远查不到＝那颗闸静默全放').toContain('resolve_arg_path(');
   });
 });

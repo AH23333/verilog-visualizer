@@ -19,7 +19,8 @@ import { ensureDirsMeta, getCircuitsSet, completeFromHits } from './sandboxFiles
 import { setActiveSandboxDoc } from './trees';
 import { ProjectStore } from './projectStore';
 import { channelOpen, refreshApiContract } from './apiSurface';   // R200／#140：闸②前半（那条线开没开）——文档通道⛔ 是任何一颗 tool，⛔ 问 canSurface；R242／#174：这条线⛔ 走 `executeTool`，所以自己刷一发生效账
-import { auditToolCall } from './apiAudit';   // 同批：这条线的写面从此与桌面同款进账（旧版扩展壳⛔ 写这一行）
+import { auditToolCall, type AuditVerdict } from './apiAudit';   // 同批：这条线的写面从此与桌面同款进账（旧版扩展壳⛔ 写这一行）
+import { verdictFor } from '../../shared/apiVerdicts';   // R316／#137：这颗拒单的 verdict 也吃那颗主人（⛔ 在调用点手打第二份表）
 import { rootRel } from './verilogDomain';
 import { loadWebviewHtml, webviewRoots } from './webviewAssets';
 
@@ -126,6 +127,15 @@ export class VvDocProvider implements vscode.CustomEditorProvider<VvCircuitDocum
             content: document.content, reason: 'missingContent',
           });
           void vscode.window.showErrorMessage(t('这份画布没被保存：信封没带正文，盘上那份原样保留。'));
+          // R316：这一支从此也上账——桌面同一次坏信封记的是一行 `verdict_for(BAD_ARGS)`（＝`error`）＋那句 why，
+          // 而扩展壳旧形只弹 toast ⇒ `sys.selfCheck` 的 denials 两壳⛔ 能対账（#140 那一族最后一张哑着的脸：
+          // 成功与端点拒都已进账，剩这颗坏信封没进）。那句 why 与桌面逐字同串（同一颗枪两壳交回两种话＝账⛔ 能并读）。
+          const whyMissing = 'doc:edit 信封没带正文（content 缺或不是字符串），已保留盘上那份';
+          auditToolCall(this._context, {
+            ref: 'doc:edit', subject: 'ui', channel: 'doc',
+            verdict: verdictFor('BAD_ARGS') as AuditVerdict, ms: 0,
+            args: { reason: 'missingContent' }, note: whyMissing,
+          });
           return;
         }
         const content = msg.content;

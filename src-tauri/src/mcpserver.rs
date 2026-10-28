@@ -517,10 +517,8 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
     let req: Value = match serde_json::from_str(line) {
         Ok(v) => v,
         Err(e) => {
-            // R305／#197 ③：这一支此前⛔ 交 `traceId` 也⛔ 落账——扩展壳同支两样都交（R304 修的），
-            // 同一颗读不懂的行在两壳一张信封带号可查、一张净身 ⇒ agent 拿那句「回看当日账」在这壳是假话。
-            // 号照旧 `audit::trace_id()` 那颗主人（一颗盖住所有臂），并**当场落一行账**＝那句"查得到"是真话。
-            let msg = format!("请求不是合法的一枪 JSON（id/tool/args 三键）：{e}");
+            // 解析错误可能带请求片段，只保留位置；同号审计仍受 IO 成功与否约束。
+            let msg = format!("[API_BAD_REQUEST] 请求不是合法 JSON（行 {}，列 {}；原文未记录）", e.line(), e.column());
             audit::log(root, "(无 tool)", crate::gates::verdict_for("BAD_REQUEST"), t0.elapsed().as_micros(), &trace, &json!({}), Some(&msg), "agent", "mcp");
             return json!({
                 "id": Value::Null, "ok": false, "code": "BAD_REQUEST",
@@ -588,27 +586,12 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
     }
     // 实参**类型**闸（#135 收口）：在场校验只防「没给」，防不了「给了但类型不对」——扩展壳
     // `toolRegistry.ts` 二波修同族（path:42 经 String() 强转谎报 ok、readAudit limit:"abc" 旁路行帽）。
-    // 判据主人＝`gates::arg_type_ok`（镜像 `shared/apiProbe.ts::argTypeOk`，预演同吃）；
+    // 判据主人＝`gates::bad_type_paths`（镜像 `shared/apiProbe.ts::badTypePaths`，预演同吃；R315／#200 起
+    // 沿 `properties`／`items` 往下走，报的是点路径 `items[].name`——schema 说得出、闸管不到的那一层从此没了）；
     // 句子逐字对齐扩展壳那句——同一颗枪在两壳交回两种话＝账⛔ 能并读。未声明 type 的键照旧容忍
     //（未知字段容忍＝协议正当语义）；范围／枚举两维两壳都⛔ 判（判了＝桌面说得比扩展壳还宽）。
     let dt_schema = (dt.schema)();
-    let bad_types: Vec<&str> = dt_schema
-        .get("properties")
-        .and_then(|p| p.as_object())
-        .map(|props| {
-            props
-                .iter()
-                .filter(|(k, p)| {
-                    let Some(v) = args.get(k.as_str()) else { return false };
-                    match p.get("type") {
-                        Some(t) => !crate::gates::arg_type_ok(v, t),
-                        None => false,
-                    }
-                })
-                .map(|(k, _)| k.as_str())
-                .collect()
-        })
-        .unwrap_or_default();
+    let bad_types = crate::gates::bad_type_paths(&dt_schema, &args);
     if !bad_types.is_empty() {
         let msg = format!("[API_BAD_ARGS] {tool} 实参类型不合：{}（schema 声明的类型对不上）", bad_types.join(", "));
         audit::log(root, &tool, crate::gates::verdict_for("BAD_ARGS"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
@@ -2583,6 +2566,9 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
     /// 的 `familyOf` 同一口径：`other` 族只当"在场"，⛔ 当"类型对"）。
     fn branch_ok(v: &Value, br: &str) -> bool {
         let t = br.trim();
+        if let Some(literal) = t.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')) {
+            return v.as_str() == Some(literal);
+        }
         match t {
             "null" => v.is_null(),
             "string" => v.is_string(),
@@ -2598,9 +2584,38 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         }
     }
 
-    /// 类型联合（`number|null`）任一分支对上就算对。
+    fn top_pieces<'a>(s: &'a str, separator: &str) -> Vec<&'a str> {
+        let mut pieces = Vec::new();
+        let mut start = 0;
+        let mut depth = 0i32;
+        let mut quote = None;
+        let mut escaped = false;
+        for (i, ch) in s.char_indices() {
+            if i < start { continue; }
+            if let Some(q) = quote {
+                if escaped { escaped = false; }
+                else if ch == '\\' { escaped = true; }
+                else if ch == q { quote = None; }
+                continue;
+            }
+            match ch {
+                '\'' | '"' => quote = Some(ch),
+                '<' | '{' | '(' | '[' => depth += 1,
+                '>' | '}' | ')' | ']' => depth -= 1,
+                _ if depth == 0 && s[i..].starts_with(separator) => {
+                    pieces.push(&s[start..i]);
+                    start = i + separator.len();
+                }
+                _ => (),
+            }
+        }
+        pieces.push(&s[start..]);
+        pieces
+    }
+
+    /// 只拆顶层联合，嵌套对象与字面串中的竖线不是分支。
     fn declared_type_ok(v: &Value, ty: &str) -> bool {
-        ty.split('|').any(|b| branch_ok(v, b))
+        top_pieces(ty, "|").iter().any(|b| branch_ok(v, b))
     }
 
     /// 契约／牌那颗 `returns` ⇒ 顶层每颗 `(键名, 类型串, 是条件支)`。
@@ -2611,20 +2626,9 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
     /// （语法正本同上，`keySets()` 把这两族一起排除在 `required` 外）。把它们当"必带"去要回包＝
     /// 把**合规的缺席**判成缺陷；反过来条件支**在场时**必须真是声明那一族，交 `null`＝形状说谎。
     fn top_return_pieces(s: &str) -> Vec<(String, String, bool)> {
-        let first = s.split(" | ").next().unwrap_or("");
-        let mut raw: Vec<String> = Vec::new();
-        let mut depth = 0i32;
-        let mut cur = String::new();
-        for ch in first.chars() {
-            match ch {
-                '<' | '{' | '(' | '[' => { depth += 1; cur.push(ch); }
-                '>' | '}' | ')' | ']' => { depth -= 1; cur.push(ch); }
-                ',' if depth == 0 => { raw.push(cur.clone()); cur = String::new(); }
-                _ => cur.push(ch),
-            }
-        }
-        raw.push(cur.clone());
-        raw.iter().map(|k| {
+        let branches = top_pieces(s, " | ");
+        let first = branches.first().copied().unwrap_or("");
+        top_pieces(first, ",").iter().map(|k| {
             let t = k.trim();
             // 语法两副脸（正本＝`shared/returnsShape.ts`）：行首 `+`＝条件支、**键名尾** `?`＝可缺席。
             // ⚠ 尾标记⛔ 当行首处理：`e?:f` 那颗名字是 `e?` 而⛔ 是 `?e`——旧形只 trim 行首，
@@ -2644,6 +2648,27 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
     /// **必带**那一列（`+`／`?` 条件支摘掉）＝"回包⛔ 得有这颗"的那一维。
     fn required_return_keys(s: &str) -> Vec<String> {
         top_return_pieces(s).into_iter().filter(|(_, _, cond)| !*cond).map(|(n, _, _)| n).collect()
+    }
+
+    #[test]
+    fn reply_type_rejects_non_object_probe_with_nested_union() {
+        let contract = contract_tools();
+        let pieces = top_return_pieces(contract["tools"]["sys.selfCheck"]["returns"].as_str().unwrap());
+        let (_, ty, _) = pieces.iter().find(|(name, _, _)| name == "probe").unwrap();
+        assert!(declared_type_ok(&json!({}), ty));
+        for value in [json!(null), json!(42), json!([])] {
+            assert!(!declared_type_ok(&value, ty), "probe 的嵌套联合放过了非对象：{value}，声明 {ty}");
+        }
+    }
+
+    #[test]
+    fn reply_type_rejects_invalid_enum_members() {
+        let ty = "'ready'|'attention'";
+        assert!(declared_type_ok(&json!("ready"), ty));
+        assert!(declared_type_ok(&json!("attention"), ty));
+        for value in [json!(null), json!(17), json!("unknown")] {
+            assert!(!declared_type_ok(&value, ty), "字符串枚举放过了非法值：{value}");
+        }
     }
 
     /// R301 起手三颗、R302 扩到**全桌面在册**：每颗工具的回包键集要盖住它自己那张牌与契约声明的顶层键，
@@ -2671,7 +2696,11 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         assert!(declared_type_ok(&json!([]), "{id:string}[]"), "对象数组被判成⛔ 是数组＝每颗带 `[]` 的声明都会假红");
         assert!(declared_type_ok(&json!(null), "number|null"), "类型联合的另一支没吃到＝合法 null 被报成谎");
         assert!(!declared_type_ok(&json!(null), "{id:string}"), "声明是张卡而交 null＝这把尺必须红（R303 量到的那颗正是它）");
-        assert!(declared_type_ok(&json!("x"), "'ready'|'attention'"), "认不出的分支⛔ 下结论（未判定＝免判，⛔ 报红＝名册 `other` 族同一口径）");
+        assert!(!declared_type_ok(&json!("x"), "'ready'|'attention'"), "字符串枚举必须属于声明成员");
+        assert!(declared_type_ok(&json!("a|b"), "'a|b'|'c'"));
+        assert!(!declared_type_ok(&json!(null), "'a|b'|'c'"));
+        assert_eq!(top_return_keys("a:{v:'x | y',n:number}, b:string | c:null"), vec!["a", "b"]);
+        assert_eq!(top_return_keys("a:'x,y', b:string"), vec!["a", "b"]);
 
         let fx: Value = serde_json::from_str(include_str!("../../shared/desktopReplyFaces.json"))
             .expect("shared/desktopReplyFaces.json ⛔ 是合法 json（这颗尺的名单正本）");
@@ -2689,8 +2718,14 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         assert!(ghosts.is_empty(), "名册点了桌面⛔ 在册的颗（改名／摘册要同批改名册）：{ghosts:?}");
         let unlisted: Vec<String> = DESKTOP_TOOLS.iter().map(|t| t.id.to_string()).filter(|id| !listed.contains(id)).collect();
         assert!(unlisted.is_empty(), "这些在册工具既没被真打也不在排除名单上＝悄悄掉出射程：{unlisted:?}");
-        assert_eq!(listed.len(), samples.len(), "名册里有重复 id＝颗数会说谎");
+        assert_eq!(listed.iter().collect::<std::collections::HashSet<_>>().len(), samples.len(), "名册里有重复 id＝颗数会说谎");
         assert!(samples.len() >= 8, "射程掉到 {} 颗＝名册被改窄要同批承认（现读注册表全册 {} 颗）", samples.len(), DESKTOP_TOOLS.len());
+        let self_check = samples.iter().find(|s| s["id"] == "sys.selfCheck").unwrap();
+        assert_eq!(self_check["how"], "bridge");
+        assert!(self_check["args"].get("probe").is_none(), "基础请求应覆盖 probe 缺席");
+        let probe = self_check["variants"].as_array().unwrap().iter().find(|v| v["tag"] == "probe").expect("缺 probe 变体");
+        assert_eq!(probe["args"], json!({"probe": {"tool": "bindings.get", "args": {"doc": ""}}}));
+        assert_eq!(samples.iter().find(|s| s["id"] == "fs.writeTextFile").unwrap()["how"], "bridge", "写面不能靠其它读面凑数替代");
 
         let root = std::env::temp_dir().join(format!("vv-facekeys-{}-{}", std::process::id(), audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
@@ -2854,6 +2889,21 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
             assert_eq!(out["ok"], json!(false), "{name}：这一枪本该被拒而它点头了＝失败面根本没测到这一格：{out}");
             let got = out["code"].as_str().unwrap_or("").to_string();
             let want = c["expectCode"].as_str().unwrap_or("").to_string();
+            assert_eq!(out["id"], c["line"].get("id").cloned().unwrap_or(Value::Null), "{name}：id 未原样返回");
+            let trace = out["traceId"].as_str().expect("拒单缺 traceId");
+            assert!(trace.len() == 8 && trace.chars().all(|c| c.is_ascii_hexdigit()), "{name}：traceId 形状错误");
+            assert!(!out["hint"].as_str().unwrap_or("").trim().is_empty(), "{name}：hint 为空");
+            let raw = std::fs::read_to_string(root.join(".vv/audit").join(format!("trace-{}.jsonl", audit::today()))).unwrap();
+            let rows: Vec<Value> = raw.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
+            let matching: Vec<&Value> = rows.iter().filter(|row| row["traceId"] == out["traceId"]).collect();
+            assert_eq!(matching.len(), 1, "{name}：回包号必须对应恰一行审计");
+            assert_eq!(matching[0]["subject"], "agent");
+            assert_eq!(matching[0]["channel"], "mcp");
+            assert_eq!(matching[0]["verdict"], crate::gates::verdict_for(&want));
+            for secret in str_list(&c["forbid"]) {
+                assert!(!raw.contains(&secret), "{name}：请求原文进入审计");
+                assert!(!out.to_string().contains(&secret), "{name}：请求原文进入失败回包");
+            }
             if got != want {
                 let said = out["message"].as_str().unwrap_or("").to_string();
                 drift.push(format!("{name}：码分岔＝期望 {want} 而桌面交 {got}（句子：{said}）"));

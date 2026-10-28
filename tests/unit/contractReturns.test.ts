@@ -58,6 +58,14 @@ describe('① 契约 returns：52 颗全要有，且每一串解析得动', () =
     expect(multi).toEqual(expect.arrayContaining(['compile.hierarchy', 'res.parseFile']));
   });
 
+  it('字符串枚举必须识别成员，非枚举不伪装成枚举', () => {
+    expect(enumLiterals("'ready'|'attention'")).toEqual(['ready', 'attention']);
+    expect(enumLiterals("'resolved'")).toEqual(['resolved']);
+    expect(enumLiterals("''|'x'")).toEqual(['', 'x']);
+    expect(enumLiterals('string|null')).toBeNull();
+    expect(enumLiterals("'ready'|number")).toBeNull();
+  });
+
   it('语法纪律：` | `＝分支、`|`＝类型联合（串里出现"裸 | 紧贴键名"＝写错了一栏的意思）', () => {
     const offenders = IDS.filter((id) => /\+\s|\|\s*\+?\s*\|/.test(contract.tools[id].returns!));
     expect(offenders, `语法可疑（连写竖线／+ 后带空格）：${offenders.join(', ')}`).toEqual([]);

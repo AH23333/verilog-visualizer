@@ -9,8 +9,9 @@
  * 由 `shared/apiProbeFixtures.json` 成对判（vitest `apiProbe.test.ts` ↔ cargo `gates::tests::probe_matches_shared_fixtures`）。
  *
  * ⚠ 射程（要说清，⛔ 假装比实际更宽）：
- *  · `missingArgs` 只查**必填那颗键在不在**；`badTypes`（#135）只查**在场实参对不对 schema 声明的 type**
- *    （含 `['string','null']` 数组形）——**范围／枚举两维两壳都不判**（判了＝预演说得比执行闸还宽）；
+ *  · `missingArgs` 只查**必填那颗键在不在**；`badTypes`（#135・R315／#200 起带嵌套）查**在场实参对不对 schema 声明的 type**
+ *    （含 `['string','null']` 数组形），并沿 `properties`／`items` 往下走——报的是**点路径**（`config.model`／`items[].name`）；
+ *    **范围／枚举两维两壳都不判**（判了＝预演说得比执行闸还宽）；
  *  · blockers 那几句是**给 agent 读的机读话**，与扩展壳逐字同串（同一颗判据交回两种话＝预演⛔ 能当证据）；
  *    用户屏幕上那句话由前端 `t()` 说（宿主拼整句人话＝#143 那一族，本文件⛔ 越界去做它）。
  */
@@ -26,12 +27,12 @@ export interface ProbeCaller {
 export interface ProbeShell {
   registered: boolean;
   required: string[];
-  /** 本壳那颗 schema 的 properties（#135 判类型用；键缺 type＝那颗⛔ 判）。 */
-  properties?: Record<string, { type?: string | string[] }> | null;
+  /** 本壳那颗 schema 的 properties（#135 判类型用；键缺 type＝那颗⛔ 判。R315／#200：值可以自带 `properties`／`items`＝嵌套那一层也走）。 */
+  properties?: Record<string, SchemaNode> | null;
 }
 
 /** 实参类型判据（#135 的主人；扩展壳执行闸 `toolRegistry.ts` 同吃这一颗，Rust 镜像＝`gates::arg_type_ok`）。
- * 射程如实：只判 JSON Schema 的 `type` 那一字（含数组形），⛔ 判范围／枚举／items／additionalProperties。
+ * 射程如实：只判 JSON Schema 的 `type` 那一字（含数组形），⛔ 判范围／枚举／additionalProperties；往下一层由 `badTypePaths` 走（R315／#200）。
  * `null` 单判是 JS 的坑（typeof null==='object'）；未知类型名＝false（镜像 `typeof v === s` 永假的同形）。 */
 export function argTypeOk(v: unknown, t: string | string[]): boolean {
   const one = (s: string): boolean =>
@@ -40,6 +41,53 @@ export function argTypeOk(v: unknown, t: string | string[]): boolean {
       : s === 'object' ? typeof v === 'object' && v !== null && !Array.isArray(v)
         : typeof v === s;
   return Array.isArray(t) ? t.some(one) : one(t);   // dispatch 域有 type:['number','null'] 数组形声明
+}
+
+/** schema 里我关心的那一截（⛔ 判 enum／范围／additionalProperties——两壳同窄，见卷首那颗射程）。 */
+export type SchemaNode = { type?: string | string[]; properties?: Record<string, SchemaNode>; items?: SchemaNode };
+
+/** 沿 `properties`／`items` 走实参，交回**形状对不上的那颗点路径**（R315／#200）。
+ *  路径词法＝两壳与那张名册共用的一句话：顶层 `path`・对象内 `config.model`・数组元内 `items[].name`（⛔ 下标：
+ *  同一颗错在不同元里报同一句，账⛔ 能并读，也⛔ 会让两壳的报错因为下标而分家）。
+ *  三条照旧：⛔ 说的键（归必填闸说）・未声明 `type` 的键照旧容忍（未知字段容忍＝协议正当语义）・
+ *  一颗键自己已经型不合就⛔ 再往里钻（`{config:42}` 报 `config` 而⛔ 报 `config.model`——一次只说真正坏的那一层）。 */
+export function badTypePaths(node: SchemaNode | null | undefined, args: unknown): string[] {
+  const bad = new Set<string>();
+  const walk = (n: SchemaNode | undefined, v: unknown, p: string) => {
+    if (!n) return;
+    if (p !== '' && n.type !== undefined && !argTypeOk(v, n.type)) { bad.add(p); return; }
+    if (Array.isArray(v)) {
+      if (n.items) for (const el of v) walk(n.items, el, `${p}[]`);
+      return;
+    }
+    if (v === null || typeof v !== 'object' || !n.properties) return;
+    for (const [k, sub] of Object.entries(n.properties)) {
+      const val = (v as Record<string, unknown>)[k];
+      if (val === undefined) continue;
+      walk(sub, val, p === '' ? k : `${p}.${k}`);
+    }
+  };
+  walk(node ?? undefined, args, '');
+  return [...bad].sort();
+}
+
+/** 那颗 schema **声明**了 type 的每一条路径（`badTypePaths` 的另一问：这张册该有哪些键）。
+ *  读者＝`tests/unit/argTypesRoster.test.ts` 那颗成对判据（桌面 `shared/apiRequired.json` 的 `argTypes` ⇔ 扩展壳真身）。 */
+export function declaredTypePaths(node: SchemaNode | null | undefined): Record<string, string | string[]> {
+  const out: Record<string, string | string[]> = {};
+  const walk = (n: SchemaNode | undefined, p: string) => {
+    if (!n) return;
+    if (n.properties) {
+      for (const [k, sub] of Object.entries(n.properties)) {
+        const path = p === '' ? k : `${p}.${k}`;
+        if (typeof sub?.type === 'string' || Array.isArray(sub?.type)) out[path] = sub.type as string | string[];
+        walk(sub, path);
+      }
+    }
+    if (n.items) walk(n.items, `${p}[]`);
+  };
+  walk(node ?? undefined, '');
+  return out;
 }
 
 export interface ProbeInput {
@@ -85,10 +133,9 @@ export function gateProbe(
   const { id, caller, shell, contractTool, granted } = input;
   const surfaceOpen = surfaceGlobalOpen(surfacesGlobal, caller.surface) && (contractTool?.surfaces?.includes(caller.surface) ?? false);
   const missingArgs = (shell.required ?? []).filter((k) => input.args?.[k] === undefined);
-  // #135：在场实参对 schema 声明的 type（⛔ 判范围/枚举；未声明 type 的键照旧容忍＝未知字段语义正当）。
-  const badTypes = Object.entries(shell.properties ?? {})
-    .filter(([k, p]) => input.args?.[k] !== undefined && p?.type !== undefined && !argTypeOk(input.args?.[k], p.type as string | string[]))
-    .map(([k]) => k);
+  // #135・R315／#200：在场实参对 schema 声明的 type（⛔ 判范围/枚举；未声明 type 的键照旧容忍＝未知字段语义正当）。
+  //   嵌套那一层也走（`properties`／`items`）——预演说 ready 而执行闸随后拒＝预演⛔ 能当证据，两维必须同一颗尺。
+  const badTypes = badTypePaths({ properties: shell.properties ?? undefined }, input.args);
   const isOwnUi = caller.surface === 'ui' && caller.subject === 'ui' && caller.interactive === true;
   const blockers: string[] = [
     ...(!shell.registered ? [`未登记：registry ⛔ 这颗 id（闸①两半之一）`] : []),

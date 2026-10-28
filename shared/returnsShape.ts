@@ -132,6 +132,6 @@ export function familyOfValue(v: unknown): Family {
 /** 声明成 `'a'|'b'` 的枚举字面串；不是纯枚举就交回 null（⛔ 只比族：族对而枚举漂了同样是谎）。 */
 export function enumLiterals(type: string): string[] | null {
   const parts = type.trim().split('|').map((p) => p.trim());
-  if (!parts.length || !parts.every((p) => /^'[^']*$'$/.test(p))) return null;
+  if (!parts.length || !parts.every((p) => /^'[^']*'$/.test(p))) return null;
   return parts.map((p) => p.slice(1, -1));
 }

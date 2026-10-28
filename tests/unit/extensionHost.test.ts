@@ -607,7 +607,10 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(noKey.ok, 'key 缺席＝X18 之前那种不带身份的旧档形，照旧搬').toBe(true);
     expect(noKey.data).toEqual(['plain.v']);
     const badKey = await rpc(panel, 'importLegacyData', { items: [{ name: 'x', content: 'y', key: 7 }] });
-    expect(String(badKey.error)).toContain('key 要字符串，交来数字');
+    // R315／#200：嵌套那颗键从此由**通用闸**先答（旧口径只验顶层，这句话当时只能由实现体 `optStr` 说）。
+    //   两句同码 BAD_ARGS，而闸这句更准（点名 `items[].key` 而⛔ 光一颗 `key`）；实现体那一档在**声明过的键**上
+    //   从此走不到＝退成第二层防线（在场形状归闸，缺席与整批语义仍归实现体——看上面那颗「缺 content」照旧由它说）。
+    expect(String(badKey.error)).toContain('实参类型不合：items[].key');
     expect(vscode.state.files.size, '被形状闸拦下的这批⛔ 半批留在工程里').toBe(before + 1);
   });
 
@@ -1385,7 +1388,10 @@ describe('`.djs` custom editor（片 5-A2：沙盒真源从 localStorage 迁到�
   });
 
   it('#134：edit 缺正文＝拒这一枪（⛔ 清空文档、⛔ 标脏），显式空串仍照写', async () => {
-    const { doc, panel } = await openDoc('D:/p/画布甲.djs');
+    // R316：这颗格现在也要读账 ⇒ 得给工程**开户**（`apiAudit.auditToolCall` 头上那句 `vvReady` 在没有 `.vv/` 的
+    //   工程里直接把行丢掉，旧版这颗格只读屏幕与盘、从没读账所以没碰到这一层）。那颗 seed 把这条线显式开着，
+    //   ⇒ 这发被拦下的唯一理由就是坏信封本身（⛔ 借端点拒那一支来凑数）。
+    const { doc, panel } = await openDoc('D:/p/画布甲.djs', { 'D:/p/.vv/api.json': '{"surfacesGlobal":{"doc":true}}' });
     const reg = vscode.state.customEditorProviders['verilogViz.doc'];
     const edits: any[] = [];
     reg.provider.onDidChangeCustomDocument!((e: any) => edits.push(e));
@@ -1402,6 +1408,22 @@ describe('`.djs` custom editor（片 5-A2：沙盒真源从 localStorage 迁到�
     expect(reverts.map((m: any) => m.reason)).toEqual(['missingContent', 'missingContent']);
     expect(reverts[0].content).toBe(before);                   // 交回的是磁盘真值
     expect(vscode.state.errorMessages.slice(errsBefore).filter((m: string) => /没带正文/.test(m))).toHaveLength(2);
+
+    // R316：这两发坏信封从此**各有一行账**——桌面同拍记的是 `verdict_for(BAD_ARGS)`（＝`error`）＋那句 why，
+    //   而扩展壳旧形只弹 toast（＝#140 那一族最后一张哑着的脸：成功与端点拒都进账了，坏信封没进）。
+    //   颗数按**这两发**数，⛔ 写"有任何一行"（那会把成功那发也认成拒单＝一颗恒真判据）。
+    await new Promise((r) => setTimeout(r, 5));                       // 审计是 fire-and-forget：先等入缓冲再收（与邻那颗格同一拍）
+    await vscode.commands.executeCommand('verilogViz.auditFlush');
+    const dayR316 = new Date().toISOString().slice(0, 10);
+    const rawR316 = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/.vv/audit/trace-' + dayR316 + '.jsonl').path.toLowerCase())!);
+    const rowsR316 = (rawR316.split('\n').filter(Boolean).map((l: string) => JSON.parse(l) as any) as any[])
+      .filter((r: any) => r.ref === 'doc:edit' && String(r.note ?? '').includes('信封没带正文'));
+    expect(rowsR316.length, '两发坏信封＝账上两行（旧形这两行都⛔ 存在＝桌面记了、屏幕也喊了，而账上零行）').toBe(2);
+    for (const r of rowsR316) {
+      expect(r.verdict, '坏信封那行⛔ 许折成 auto（＝调用方的枪被记成成功，#134 那张脸的账上半边）').toBe('error');
+      expect(r.channel, '这条线的下落要答得出走的哪条端点（#140：旧形记 ui）').toBe('doc');
+      expect(r.subject, '扩展壳这条线的身份＝用户自己在屏幕上点的那一发').toBe('ui');
+    }
 
     panel.fired[0]({ vvh: 'doc', op: 'edit', content: '' });   // 显式空串＝合法的清空，另一形（⛔ 一起拒）
     await new Promise((r) => setTimeout(r, 0));                // R242／#174：这一支现在先问盘（闸②）⇒ 落定晚一拍

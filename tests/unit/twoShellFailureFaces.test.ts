@@ -16,6 +16,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'path';
+import { verdictFor } from '../../shared/apiVerdicts';
+import type { AuditLine } from '../../extension/src/apiAudit';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 type Stub = typeof import('./vscodeApiStub');
@@ -33,6 +35,7 @@ type Row = {
   line: { id?: unknown; tool?: string; args?: unknown } | string;
   expectCode: string;
   desktopKeys: string[];
+  forbid?: string[];
   /** R305：这一案种进工程根的档（两翼 harness 先清上一案的种档再种这一案＝案间⛔ 串味）。 */
   seed?: Array<{ rel: string; text: string }>;
   /** R305：审批预置答案（true＝点头；缺省＝摇头——与桌面 FacesHost 同默认）。 */
@@ -65,8 +68,10 @@ describe('① 名册自证（⛔ 量过的形状没抄回去・⛔ 让射程变�
     expect(dup, `重名的案＝两格互相顶包：${dup.join('/')}`).toEqual([]);
   });
 
-  it('登记的每一行分岔现在**确实还分岔**（过期名单＝把闸养瞎）', () => {
+  it('分岔元数据完整；是否过期由逐案实际差集判定', () => {
+    expect(new Set(roster.diverge.map((d) => d.case)).size).toBe(roster.diverge.length);
     for (const d of roster.diverge) {
+      expect(new Set(d.keys).size).toBe(d.keys.length);
       const c = roster.cases.find((x) => x.case === d.case);
       expect(c, `diverge 点了名册没有的案：${d.case}`).toBeDefined();
       expect(d.keys.length, `${d.case}：diverge 那行⛔ 点名任何键＝空豁免`).toBeGreaterThan(0);
@@ -90,10 +95,14 @@ describe('② 两翼真打：同一行非法请求，扩展壳交回的信封 �
       workspaceFolders: [{ uri: vscode.Uri.file('D:/p'), name: 'p', index: 0 }],
     });
     vscode.seedText('D:/p/top.v', 'module top; endmodule\n');
+    await vscode.workspace.fs.createDirectory(vscode.Uri.file('D:/p/.vv'));
     const ext = await import('../../extension/src/extension');
+    const audit = await import('../../extension/src/apiAudit');
+    audit.__resetAuditForTest();
     ext.activate(ctx() as never);
     await new Promise((r) => setTimeout(r, 0));
     const { handleMcpLine } = await import('../../extension/src/mcpBridge');
+    const traces = new Set<string>();
 
     // R305：名册里出现过的种档落点并集——每一案开打前先全摘掉（案间⛔ 串味：档闸案种下的
     // api.grants.json 不清，后面每一案都先撞闸③＝全部量成同一颗码，尺当场聋）。
@@ -120,14 +129,75 @@ describe('② 两翼真打：同一行非法请求，扩展壳交回的信封 �
       if (out.code !== c.expectCode) {
         fails.push(`${c.case}：码分岔＝期望 ${c.expectCode} 而扩展壳交 ${out.code}（句子：${String(out.message).slice(0, 90)}）`);
       }
+      expect(out.id, c.case).toEqual(typeof c.line === 'string' ? null : c.line.id ?? null);
+      expect(out.traceId, c.case).toMatch(/^[0-9a-f]{8}$/);
+      expect(traces.has(out.traceId), `${c.case}：不同调用复用了追踪号`).toBe(false);
+      traces.add(out.traceId);
+      expect(typeof out.hint === 'string' && out.hint.trim().length > 0, c.case).toBe(true);
+      await audit.auditChannelState(ctx() as never);
+      await audit.flushAudit(ctx() as never);
+      const auditFile = vscode.Uri.file(`D:/p/.vv/audit/trace-${new Date().toISOString().slice(0, 10)}.jsonl`);
+      const raw = new TextDecoder().decode(await vscode.workspace.fs.readFile(auditFile));
+      const rows = raw.trim().split('\n').map((s) => JSON.parse(s) as AuditLine);
+      const matching = rows.filter((r) => r.traceId === out.traceId);
+      expect(matching, `${c.case}：回包号必须对应恰一行审计`).toHaveLength(1);
+      expect(matching[0]).toMatchObject({ subject: 'agent', channel: 'mcp', verdict: verdictFor(c.expectCode) });
+      for (const secret of c.forbid ?? []) {
+        if (raw.includes(secret)) fails.push(`${c.case}：请求原文进入审计`);
+        if (JSON.stringify(out).includes(secret)) fails.push(`${c.case}：请求原文进入失败回包`);
+      }
       const keys = Object.keys(out);
-      const onlyExt = sorted(keys.filter((k) => !c.desktopKeys.includes(k) && !divOf(c.case).includes(k)));
-      const onlyDesk = sorted(c.desktopKeys.filter((k) => !keys.includes(k) && !divOf(c.case).includes(k)));
+      const extOnly = keys.filter((k) => !c.desktopKeys.includes(k));
+      const deskOnly = c.desktopKeys.filter((k) => !keys.includes(k));
+      const stale = divOf(c.case).filter((k) => !extOnly.includes(k) && !deskOnly.includes(k));
+      if (stale.length) fails.push(`${c.case}：过期分岔豁免 ${stale.join(',')}`);
+      const onlyExt = sorted(extOnly.filter((k) => !divOf(c.case).includes(k)));
+      const onlyDesk = sorted(deskOnly.filter((k) => !divOf(c.case).includes(k)));
       if (onlyExt.length || onlyDesk.length) {
         fails.push(`${c.case}｜信封分岔：只在扩展壳 ${onlyExt.join(',')}／只在桌面 ${onlyDesk.join(',')}（扩展壳实交 ${sorted(keys).join(',')} ↔ 名册 ${c.desktopKeys.join(',')}）——要么两边同形，要么进 diverge 并说理由`);
       } else { done += 1; }
     }
     expect(fails, fails.join('\n')).toEqual([]);
     expect(done, `真打并配上对的案数掉到 ${done}＝这把尺八成聋了（名册现读 ${roster.cases.length} 案）`).toBe(roster.cases.length);
+  });
+
+  it.each(['executor-unknown', 'executor-known', 'handler-trace'] as const)('%s：错误回包配到本次账且不泄露异常原文', async (mode) => {
+    process.env.VV_MCP = 'off';
+    vscode.resetMachine({
+      appRoot: 'D:/vv-studio/vscode',
+      workspaceFolders: [{ uri: vscode.Uri.file('D:/p'), name: 'p', index: 0 }],
+    });
+    await vscode.workspace.fs.createDirectory(vscode.Uri.file('D:/p/.vv'));
+    const ext = await import('../../extension/src/extension');
+    const audit = await import('../../extension/src/apiAudit');
+    audit.__resetAuditForTest();
+    ext.activate(ctx() as never);
+    await new Promise((r) => setTimeout(r, 0));
+    const registry = await import('../../extension/src/toolRegistry');
+    const { handleMcpLine } = await import('../../extension/src/mcpBridge');
+    const tool = mode === 'executor-unknown' ? 'no.such.tool' : 'bindings.get';
+    const secret = 'R307_EXECUTOR_PRIVATE';
+    const spy = mode === 'handler-trace'
+      ? vi.spyOn(registry.getTool(tool)!, 'handler').mockRejectedValue(new registry.ToolError('NOT_FOUND', '[API_NOT_FOUND] test failure', 'feedface'))
+      : vi.spyOn(registry, 'executeTool').mockRejectedValue(new Error(secret));
+    try {
+      const out = JSON.parse(await handleMcpLine(ctx() as never, JSON.stringify({ id: { request: 1 }, tool, args: { content: secret } })));
+      expect(out).toMatchObject({ id: { request: 1 }, ok: false, code: mode === 'handler-trace' ? 'NOT_FOUND' : 'HANDLER_ERROR' });
+      expect(out.traceId).toMatch(/^[0-9a-f]{8}$/);
+      expect(out.traceId).not.toBe('feedface');
+      expect(out.hint.trim().length).toBeGreaterThan(0);
+      await audit.auditChannelState(ctx() as never);
+      await audit.flushAudit(ctx() as never);
+      const file = vscode.Uri.file(`D:/p/.vv/audit/trace-${new Date().toISOString().slice(0, 10)}.jsonl`);
+      const raw = new TextDecoder().decode(await vscode.workspace.fs.readFile(file));
+      const rows = raw.trim().split('\n').map((s) => JSON.parse(s) as AuditLine);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ traceId: out.traceId, tool: mode === 'executor-unknown' ? null : tool, subject: 'agent', channel: 'mcp', verdict: 'error' });
+      expect(raw).not.toContain(secret);
+      expect(JSON.stringify(out)).not.toContain(secret);
+    } finally {
+      spy.mockRestore();
+      audit.__resetAuditForTest();
+    }
   });
 });

@@ -1,5 +1,5 @@
 {
-  "_说明": "R163-A：桌面壳必填闸的共享真相（`required`＝**RPC 线**那 24 颗，键是 `host.*` 的裸方法名，与 dispatch RPC_SCHEMAS 的 required 逐颗成对——tauriMirror 钉；R226／#123 起本档另带 `mcp`＝**MCP 线**的必填名册，键是工具全名，与桌面注册表**双向**对账（cargo `mcp_required_roster_is_the_registry`），两线之间那颗故意的分岔（`uri ↔ path`）住 `shared/apiCrossLine.json`；R234／#169 起第三段 `argTypes`＝**RPC 线**的顶层实参形状，读者＝桌面 `protocol.rs::check_arg_types` 与 `tauriMirror` 那格成对判据（⇔ 扩展壳 `RPC_SCHEMAS` 运行时真身）——只列声明了 `type` 的顶层键，⛔ 判范围／枚举／`items` 内层，与两壳执行器同一口径）。射程/跳目录/字节帽⛔ 进这份册（它们的正本在 toolsFs 与 shared/projectScan，Rust 抄字面量、照原例子由 tauriMirror 同值钉）。",
+  "_说明": "R163-A：桌面壳必填闸的共享真相（`required`＝**RPC 线**那 24 颗，键是 `host.*` 的裸方法名，与 dispatch RPC_SCHEMAS 的 required 逐颗成对——tauriMirror 钉；R226／#123 起本档另带 `mcp`＝**MCP 线**的必填名册，键是工具全名，与桌面注册表**双向**对账（cargo `mcp_required_roster_is_the_registry`），两线之间那颗故意的分岔（`uri ↔ path`）住 `shared/apiCrossLine.json`；R234／#169 起第三段 `argTypes`＝**RPC 线**的实参形状表，读者＝桌面 `protocol.rs::check_arg_types` 与 `argTypesRoster` 那格成对判据（⇔ 扩展壳 `RPC_SCHEMAS` 运行时真身）——列**声明了 `type` 的每一条路径**（R315／#200：顶层 `path`・对象内 `config.model`・数组元内 `items[].name`），⛔ 判范围／枚举，与两壳那颗深判据（主人 `shared/apiProbe.ts::badTypePaths`・Rust 镜像 `gates::bad_type_paths`）同一口径）。射程/跳目录/字节帽⛔ 进这份册（它们的正本在 toolsFs 与 shared/projectScan，Rust 抄字面量、照原例子由 tauriMirror 同值钉）。",
   "methods": [
     "getConfig",
     "updateConfig",
@@ -95,16 +95,30 @@
       "mime": "string"
     },
     "publishProblems": {
-      "items": "array"
+      "items": "array",
+      "items[].fileName": "string",
+      "items[].line": [
+        "number",
+        "null"
+      ],
+      "items[].message": "string",
+      "items[].severity": "string"
     },
     "appendOutput": {
       "text": "string"
     },
     "copyToSandbox": {
-      "files": "array"
+      "files": "array",
+      "files[].name": "string",
+      "files[].content": "string"
     },
     "importLegacyData": {
-      "items": "array"
+      "items": "array",
+      "items[].name": "string",
+      "items[].content": "string",
+      "items[].key": "string",
+      "items[].role": "string",
+      "items[].bindings": "object"
     },
     "getAllBindings": {
       "doc": "string"
@@ -119,7 +133,11 @@
     },
     "agentConfig": {
       "backend": "string",
-      "config": "object"
+      "config": "object",
+      "config.model": "string",
+      "config.apiKey": "string",
+      "config.command": "string",
+      "config.permissionMode": "string"
     },
     "agentRun": {
       "sessionId": "string",

@@ -22,7 +22,7 @@ import { canSurface, loadApiContract, refreshApiContract } from './apiSurface';
 import { freshGrants } from './apiGrants';
 import { grantAllows } from '../../shared/apiGrants';   // R240：判定吃主人那颗纯函数，折结果由本执行器现读
 import { auditToolCall, type AuditVerdict } from './apiAudit';
-import { argTypeOk } from '../../shared/apiProbe';
+import { badTypePaths, type SchemaNode } from '../../shared/apiProbe';
 import { verdictFor } from '../../shared/apiVerdicts';
 import { approvalFacts, renderApprovalFacts } from '../../shared/approvalFacts';   // R224／#162：审批那行的事实主人（两壳同吃）
 import { rollbackNoteOf } from '../../shared/rollbackFacts';   // #178 第一件：回退点那句的唯一主人
@@ -177,10 +177,7 @@ export async function executeTool(
   //   未声明 type 的属性/未知字段照旧容忍（JSON-RPC 未知字段容忍＝协议正当语义，深度战役归档在册）。
   //   判据主人＝`shared/apiProbe.ts::argTypeOk`（#135 起预演同吃这一颗——执行闸与预演分家＝agent 照着
   //   describeTool 说 ready 打一枪仍被拦，预演⛔ 能当证据）。
-  const badTypes = Object.entries(def.schema.properties ?? {})
-    .filter(([k, p]) => args?.[k] !== undefined && (p as { type?: string | string[] })?.type
-      && !argTypeOk(args?.[k], (p as { type?: string | string[] }).type as string | string[]))
-    .map(([k]) => k);
+  const badTypes = badTypePaths(def.schema as SchemaNode, args);
   if (badTypes.length) {
     return fail('BAD_ARGS', `[API_BAD_ARGS] ${id} 实参类型不合：${badTypes.join(', ')}（schema 声明的类型对不上）`,
       `badType=${badTypes.join(',')}`,
@@ -239,10 +236,10 @@ export async function executeTool(
   } catch (e) {
     audit('error', String(e instanceof Error ? e.message : e).slice(0, 200));
     // 错误契约 v2 收编（§五"后三颗桥/执行器已有语义"）：handler 世界的错误也一律带码带号——
-    //   ToolError 空号（handler 内部构造拿不到执行器号）补上这颗，调用方手里那串＝账上那行；
+    //   ToolError 的号由本次执行器覆盖，handler 带来的号可能属于另一次调用。
     //   raw throw 折成 HANDLER_ERROR（此前裸抛进桥的泛型 catch＝归责含糊，"过大"读成"工具炸了"）。
     if (e instanceof ToolError) {
-      throw e.traceId ? e : new ToolError(e.code, e.message, traceId, e.hint);
+      throw new ToolError(e.code, e.message, traceId, e.hint);
     }
     throw new ToolError('HANDLER_ERROR',
       `[API_HANDLER_ERROR] ${id} handler 内部抛错：${String(e instanceof Error ? e.message : e).slice(0, 300)}`,

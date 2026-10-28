@@ -173,6 +173,24 @@ pub fn effective_with(picked: Option<AgentConfig>, root: &std::path::Path) -> Ag
     }
 }
 
+/// 账上那一行「这一轮 agent 被给了多大面」的**事实串**（R310 补桌面这一侧）。
+/// 形状与扩展壳那颗逐字对齐（`extension/src/dispatch.ts` 落 `agent.posture` 那行用的就是这四颗键＋
+/// 拼错档位时补的那句原文），⛔ 在这里第二算判断——姿态一律由 `agent_posture` 算，这颗只交事实；
+/// ⛔ 把 prompt／args 带进来（账本⛔ 记原值）。
+fn posture_note(backend_id: &str, p: &Posture, native_tools: bool) -> String {
+    let mut s = format!("backend={} mode={} gated={} nativeTools={}", backend_id, p.mode, p.gated, native_tools);
+    if p.unknown {
+        s.push_str(&format!(" permissionMode⛔ 认识({})", p.requested));
+    }
+    s
+}
+
+/// R309／#139 余半（安全）的判据那颗：**放开姿态＋本窗口⛔ 有人亲手选过**＝工程自带的配置在替用户点头。
+/// ⛔ 读共享状态（`picked` 由调用方交出）＝cargo 能逐颗摆下落（束8 那族"测试碰 `CURRENT` 会读到人家的配置"同口径）。
+fn ungated_without_consent(picked: &Option<AgentConfig>, cfg: &AgentConfig) -> bool {
+    picked.is_none() && !agent_posture(&cfg.backend, cfg).gated
+}
+
 fn backends_table() -> Vec<Value> {
     serde_json::from_str::<Value>(AGENT_BACKENDS_JSON)
         .ok()
@@ -327,7 +345,9 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     let prompt = args.get("prompt").and_then(|v| v.as_str()).unwrap_or("").to_string();
     // 起进程的那一颗与面板念的那一颗是**同一颗**（`effective`＝本窗口按过的 > 工程档点名的 > mock）。
     // ⛔ 在这里再抄一份默认值：那正是"屏幕说 aider 而 spawn 起 mock"的成形处（R200／#115 后半）。
-    let cfg = effective(&cwd);
+    // R309：那颗「本窗口按过」现在**自己也要被问一次**——它是下面那道上屏闸的判据，⛔ 再折进 effective 里看不见。
+    let picked = CURRENT.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    let cfg = effective_with(picked.clone(), &cwd);
 
     // 桌面壳的 agent 面**当下没有闸与账**（PRODUCT_FORM §4#14，现读证据：MCP 桥那根命名管道只有
     // 扩展宿主会 `net.createServer`，src-tauri 里 grep pipe 零命中 ⇒ mcp-server 一起来就连不上并退出，
@@ -339,6 +359,32 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     // 那句放开照样上屏（下面 raw_cli 那一格按 posture 说真话）。
     let posture = agent_posture(&cfg.backend, &cfg);
     let raw_cli = matches!(cfg.backend, AgentBackend::Claude | AgentBackend::Aider);
+
+    // R309／#139 余半（安全）：桌面壳⛔「工作区信任」那颗概念，而**工程自带的那份 `.vscode/settings.json`**
+    // 能把后端点成一颗放开姿态（现读：aider＝`--yes-always` 且它⛔ 接我们的桥 ⇒ 改动全自动同意、
+    // 既不过桥的闸也⛔ 进 .vv/audit 那本账；claude 若被档里写成 `bypassPermissions` 同形）。
+    // 从下载来的工程里读出一颗「放开」＝这一侧没人在场点过头 ⇒ 当场拒起，⛔ 让一句注释替它作保。
+    // 要真用：在本窗口的面板里亲手选一次那颗后端——那一下＝在场同意，之后每轮照旧直跑（⛔ 每轮追问）。
+    if ungated_without_consent(&picked, &cfg) {
+        let why = format!(
+            "⛔ 本轮没起：后端「{}」由**这份工程自己的配置**点名，而它的姿态是放开的（{}）——原生改动不过闸、不进账。桌面壳⛔ 工作区信任那颗概念（R200／#139 定的口径），所以这一发要你先在**本窗口的 AI 助手面板里亲手选一次这颗后端**（那一下＝你本人在场同意），之后照旧直跑。",
+            cfg.backend.id(),
+            posture.mode
+        );
+        crate::audit::log(&cwd, "agentRun", crate::gates::verdict_for("NOT_APPROVED"), 0,
+            &crate::audit::trace_id(), &args, Some(why.as_str()), "desktop", "ui");
+        let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
+            "sessionId": session_id, "type": "error", "message": why,
+        }}));
+        return;
+    }
+
+    // R310／#199：这一轮"给了多大面"从这一刻起**在账上读得到**（扩展壳 R188 已有这一行，桌面此前⛔）。
+    // 挂在拒起之后、spawn 之前＝"没跑的那轮"不会留下一行假装给过面；真起不来（PATH 缺那颗可执行）也已落账，
+    // 因为这一行说的是**宿主交出多大面**，与子进程后来怎样无关（两壳同一口径＝`dispatch.ts` 也是 spawn 前落）。
+    crate::audit::log_ref(&cwd, "agentRun", "agent.posture", "auto", 0,
+        &crate::audit::trace_id(), &json!({}), Some(&posture_note(cfg.backend.id(), &posture, raw_cli)),
+        "desktop", "ui");
 
     let (cmd, cmd_args, api_key_env): (String, Vec<String>, Option<String>) = match cfg.backend {
         AgentBackend::Mock => {
@@ -587,6 +633,71 @@ mod tests {
         let cur = CURRENT.lock().unwrap().clone().expect("CURRENT 该有好配置在场");
         assert_eq!(cur.model.as_deref(), Some("sonnet"));
         assert_eq!(cur.permission_mode, None);
+    }
+
+    /// R309／#139 余半（安全）：桌面壳⛔「工作区信任」那颗概念 ⇒ 工程自带的 `.vscode/settings.json`
+    /// 把后端点成一颗**放开**姿态时，本窗口没人选过＝当场拒起。逐格摆下落（⛔ 碰 `CURRENT`，判据吃实参）：
+    /// ① 放开＋没选过＝拒 ② 放开＋面板选过＝直跑（⛔ 每轮追问＝白多一步） ③ 有闸姿态＝照旧直跑。
+    #[test]
+    fn an_ungated_backend_named_by_the_project_needs_an_in_person_pick() {
+        let none: Option<AgentConfig> = None;
+        let picked = Some(AgentConfig { backend: AgentBackend::Aider, model: None, api_key: None, permission_mode: None });
+        let cfg = |backend: AgentBackend, mode: Option<&str>| AgentConfig {
+            backend, model: None, api_key: None, permission_mode: mode.map(|s| s.to_string()),
+        };
+        assert!(!agent_posture(&AgentBackend::Aider, &cfg(AgentBackend::Aider, None)).gated,
+            "判据的前提：aider 那颗姿态确实是放开的（`--yes-always` 且它⛔ 接我们的桥）");
+        assert!(ungated_without_consent(&none, &cfg(AgentBackend::Aider, None)), "档点名 aider 而本窗口没选过＝拒起");
+        assert!(!ungated_without_consent(&picked, &cfg(AgentBackend::Aider, None)), "面板亲手选过的照旧直跑");
+        assert!(!ungated_without_consent(&none, &cfg(AgentBackend::Claude, None)), "claude 默认档位有闸＝⛔ 追问");
+        assert!(!ungated_without_consent(&none, &cfg(AgentBackend::Mock, None)), "mock 有闸＝⛔ 追问");
+        assert!(ungated_without_consent(&none, &cfg(AgentBackend::Claude, Some("bypassPermissions"))),
+            "档里把 claude 写成 bypassPermissions 同样是替用户点头（⛔ 只挡 aider 一条路）");
+        assert!(!ungated_without_consent(&none, &cfg(AgentBackend::Claude, Some("noSuchMode"))),
+            "名单外的档位回落 default＝有闸那一侧，⛔ 被读成放开、也⛔ 因此拒起（#121 那一族）");
+    }
+
+    /// R310／#199：桌面这一行姿态账——事实串的形状与扩展壳逐字对齐，且**真落盘、读得回来**。
+    /// 两件事分开钉：① `posture_note` 的串（四颗键＋拼错那支照实说原文）；② `log_ref` 把 `ref` 那一列
+    /// 单交 ⇒ 账上是 `tool:"agentRun"` ＋ `ref:"agent.posture"`（扩展壳＝`host.agentRun`／同 ref；
+    /// `tool` 那列的 `host.` 前缀差是 R163-B 起的既有口径，桌面 RPC 行一直写裸方法名）。
+    #[test]
+    fn the_desktop_books_the_same_posture_line_the_extension_shell_does() {
+        let cfg = |backend: AgentBackend, mode: Option<&str>| AgentConfig {
+            backend, model: None, api_key: None, permission_mode: mode.map(|s| s.to_string()),
+        };
+        let note = |backend: AgentBackend, mode: Option<&str>| {
+            // `id` 与 `raw_cli` 先算再交出 `backend`（`cfg` 把它搬进结构体＝之后再 `.id()` 是 E0382）。
+            let id = backend.id().to_string();
+            let raw_cli = matches!(backend, AgentBackend::Claude | AgentBackend::Aider);
+            let c = cfg(backend, mode);
+            posture_note(&id, &agent_posture(&c.backend, &c), raw_cli)
+        };
+        assert_eq!(note(AgentBackend::Claude, None), "backend=claude mode=default gated=true nativeTools=true");
+        assert_eq!(note(AgentBackend::Claude, Some("bypassPermissions")),
+            "backend=claude mode=bypassPermissions gated=false nativeTools=true");
+        assert_eq!(note(AgentBackend::Aider, None), "backend=aider mode=--yes-always gated=false nativeTools=true");
+        assert_eq!(note(AgentBackend::Mock, None), "backend=mock mode=n/a gated=true nativeTools=false");
+        // 拼错的档位：回落 default（有闸），但用户写的**原文**照实说出来——只报"用了 default"＝那道闸看着像⛔ 存在。
+        assert_eq!(note(AgentBackend::Claude, Some("yolo")),
+            "backend=claude mode=default gated=true nativeTools=true permissionMode⛔ 认识(yolo)");
+
+        let root = std::env::temp_dir().join(format!("vv-posture-{}", crate::audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        crate::audit::log_ref(&root, "agentRun", "agent.posture", "auto", 0, "cafe1234",
+            &json!({}), Some(&note(AgentBackend::Aider, None)), "desktop", "ui");
+        let days = std::fs::read_dir(root.join(".vv").join("audit"))
+            .map(|rd| rd.filter_map(|e| e.ok()).map(|e| e.path()).collect::<Vec<_>>()).unwrap_or_default();
+        assert_eq!(days.len(), 1, "账目录里应只有当日那张档，实读 {} 颗", days.len());
+        let row: Value = serde_json::from_str(std::fs::read_to_string(&days[0]).unwrap().trim())
+            .expect("那行要读得回（姿态行自己写坏＝屏幕上永远查不到它）");
+        assert_eq!(row["tool"], json!("agentRun"), "tool 那列写方法名（两壳 RPC 行的既有口径）");
+        assert_eq!(row["ref"], json!("agent.posture"),
+            "ref 那列要说「这一行念的是哪件事」——被旧 `log` 折成方法名＝这一行白落、两壳也配不上");
+        assert_eq!(row["subject"], json!("desktop"));
+        assert_eq!(row["channel"], json!("ui"));
+        assert!(row["note"].as_str().unwrap_or("").contains("gated=false"), "放开那一轮要看得见 gated=false");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// R200／#115 的成对判：两壳吃**同一张** `shared/agentBackends.json` 的 `availabilityCases`。

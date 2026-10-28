@@ -582,7 +582,7 @@
       "ref": "agentRun",
       "returns": "accepted:true",
       "since": "0.5.0",
-      "description": "跑一轮 agent（宿主后端 spawn 子进程、NDJSON 流式回传）。闸的等价物按壳各一颗：扩展壳＝工作区信任闸（未信任 ⇒ NOT_APPROVED），桌面壳⛔ 信任概念、改由「可执行文件⛔ 从线上来」那道挡（R200／#139）。仅面板与原生 RPC，⛔ mcp 面"
+      "description": "跑一轮 agent（宿主后端 spawn 子进程、NDJSON 流式回传）。闸的等价物按壳各一颗：扩展壳＝工作区信任闸（未信任 ⇒ NOT_APPROVED），桌面壳⛔ 信任概念＝两道就地挡：①「可执行文件⛔ 从线上来」（R200／#139）②**工程自带的配置点名的放开姿态要先在本窗口亲手选一次**（R309：`.vscode/settings.json` 把后端写成 aider／`permissionMode:\"bypassPermissions\"` 而本窗口⛔ 有人按过 ⇒ 不起进程，上屏一句 error 并落一行 NOT_APPROVED 的账——从下载来的工程里读出的「放开」等于没人在场点头；面板选过之后照旧直跑，⛔ 每轮追问）。仅面板与原生 RPC，⛔ mcp 面"
     },
     "host.compileLogSnapshot": {
       "perm": "read",

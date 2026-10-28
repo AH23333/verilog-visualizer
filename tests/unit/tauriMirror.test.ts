@@ -300,7 +300,18 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(rsAgent, '桌面上那颗"工程档点名的后端"没了＝面板与进程都只认 mock').toContain('fn effective_with');
     // 成对钉最要紧的一环：**面板念的那颗**与**真起进程的那颗**问的是同一个出口（⛔ 一处问 CURRENT、一处问档）
     expect(rsAgent, 'status 那句⛔ 走 effective＝屏幕上说一套、spawn 干一套').toContain('readout_of(Some(&effective(root)))');
-    expect(rsAgent, 'run() ⛔ 走 effective＝那颗键写在设置里而起的还是 mock').toContain('let cfg = effective(&cwd);');
+    expect(rsAgent, 'run() ⛔ 走那颗折好的出口＝那颗键写在设置里而起的还是 mock').toContain('let cfg = effective_with(picked.clone(), &cwd);');
+    // R309（安全）同批加的一根针：放开姿态＋本窗口⛔ 亲手选过＝不起进程。判据函数存在而⛔ 被 run() 调＝
+    // 那颗闸是画的（R296 那一族「声明得出／⛔ 生产者」），所以钉**调用点**而⛔ 只钉定义。
+    expect(rsAgent, '桌面那颗「放开姿态要先在场点头」⛔ 接在 run() 上＝判据白写').toContain('if ungated_without_consent(&picked, &cfg) {');
+    // R310／#199：账上那一行「这一轮给了多大面」两壳同形状。钉的是**四颗键的字面**＋**两壳各自的调用点**
+    // （只钉函数定义＝那行可以白定义着没人落账，R296 那一族「声明得出／⛔ 生产者」在这里的第二副脸）。
+    expect(read('extension/src/dispatch.ts'), '扩展壳那行的键名漂了＝桌面跟着漂才怪（先看在场不在）')
+      .toContain('note: `backend=${p.backend} mode=${p.mode} gated=${p.gated} nativeTools=${p.nativeTools}`');
+    expect(rsAgent, '桌面的姿态串缺键＝两壳账本并读时对不上（扩展壳四颗在前）').toContain(
+      'format!("backend={} mode={} gated={} nativeTools={}", backend_id, p.mode, p.gated, native_tools)');
+    expect(rsAgent, '桌面⛔ 把那一行落进账（或落点被搬走）＝「有闸有账」这句话在主发货形态又成假的')
+      .toContain('crate::audit::log_ref(&cwd, "agentRun", "agent.posture", "auto", 0,');
     // 扩展壳：启动一次＋配置变化一次（⛔ 只有一处＝改了设置要重启，他那条规矩）；命令与 package.json 成对
     const ext = read('extension/src/extension.ts');
     const hits = ext.split('applyBackendFromSettings(').length - 1;
@@ -400,8 +411,10 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // ①-d（R163-A）：Rpc/Doc 支路的闸账接线在场（trace/log/check_required 缺席＝桌面无闸无账，静默失灵）。
   it('R163-A 桌面 Rpc/Doc 接线在场（无闸无账＝静默失灵）', () => {
     expect(proto, 'Rust ⛔ check_required 闸').toContain('fn check_required');
-    expect(proto, 'Rpc 支路没接账').toContain('log(&project_root(&state)');
-    expect(proto, '信封没带 trace（人手里那串对不上账）').toContain('m.insert("trace".into()');
+    expect(proto, 'Rpc 支路必须调用同一执行体').toContain('rpc_reply(&project_root(&state), &parsed, &|call, args| call(&app, &state, args))');
+    const rpcBody = proto.slice(proto.indexOf('fn rpc_reply('), proto.indexOf('fn dispatch('));
+    expect(rpcBody, 'Rpc 执行体没接账').toContain('log(root, &method, verdict, t0.elapsed().as_micros(), &trace, &args, if note.is_empty() { None } else { Some(&note) }, "desktop", "ui")');
+    expect(rpcBody, '信封没带 trace（人手里那串对不上账）').toContain('m.insert("trace".into()');
     expect(proto, 'doc:edit 没上账').toContain('"doc:edit"');
     expect(proto, 'doc:completeBindings 没上账').toContain('"doc:completeBindings"');
   });
@@ -807,7 +820,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
       .toContain('Ok(json!({ "savedAs": export_display_name(&root, &path), "cancelled": false, "snapshot": snap }))');
     expect(rsUi, '人面回 true ⇒ 落点丢（上半颗复发）').not.toContain('json!(true)');
     expect(proto, 'vvh_request 回主线程＝blocking_save_file 死锁（对话框永远不出）').toContain('#[tauri::command(async)]');
-    expect(proto, '人面那臂没走原生另存框').toContain('"saveExportFile" => save_export_ui(app, state, args)');
+    expect(proto, '人面那臂没走原生另存框').toContain('"saveExportFile" => desktop(save_export_ui, args)');
     expect(read('src-tauri/src/mcpserver.rs'), 'agent 面也弹框＝agent 一发在用户脸上弹模态（R170 复发）')
       .toContain('"host.saveExportFile" => crate::protocol::save_export(');
     // §4#2 收尾（R212·一键开目录）：导出成功告示条上的「打开所在目录」。闸＝无实参（桥上⛔ 传路径），
@@ -824,7 +837,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
       .not.toContain('last_export');
     expect(proto, 'explorer /select 实参没有一颗主人（折反斜杠散写迟早分家）').toContain('fn explorer_select_arg(');
     expect(proto, 'dispatch 没把那一发路由到 reveal（名册有、臂没有＝桌面壳静默失灵）')
-      .toContain('"revealLastExport" => reveal_last_export(state)');
+      .toContain('"revealLastExport" => desktop(|_, state, _| reveal_last_export(state), args)');
     expect(dispatch, '扩展壳没记人面落点（reveal 臂永远 NOT_FOUND）').toContain('lastExportLanding = target.fsPath');
     expect(dispatch, '扩展壳 reveal 没走 workbench 的 revealFileInOS（那才是"亮出来"的主人）')
       .toContain('revealFileInOS');
@@ -988,7 +1001,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // 拒单路径 Rust 侧真打（protocol.rs 测试）；explorer 真开窗＝真机那半，⛔ 无头可证。本闸钉源钉四件。
   it('jumpToSource 桌面臂源钉：哑巴字面量摘除＋真身接线在场（R215/#105）', () => {
     expect(proto, '"jumpToSource" => Ok(Value::Null) 回来了＝「报成功而什么都没做」复发（#105）').not.toContain('"jumpToSource" => Ok(Value::Null)');
-    expect(proto, '真身接线不见了（名册有、臂没有＝桌面壳静默失灵）').toContain('"jumpToSource" => jump_to_source(state, args)');
+    expect(proto, '真身接线不见了（名册有、臂没有＝桌面壳静默失灵）').toContain('"jumpToSource" => desktop(|_, state, args| jump_to_source(state, args), args)');
     const jts = proto.slice(proto.indexOf('fn jump_to_source_at'), proto.indexOf('fn jump_to_source_at') + 900);
     expect(jts.length, '真身抽不出来＝这把尺瞎').toBeGreaterThan(200);
     expect(jts, 'explorer 接线不见了＝按了没反应（哑巴臂只换了张脸）').toContain('Command::new("explorer")');
