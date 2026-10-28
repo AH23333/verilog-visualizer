@@ -316,12 +316,21 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       // 那一格本来会静悄悄写进用户的档（同一族第一颗＝R234 的"册子在册而实现体⛔ 问"）。
       // 写靶＝Workspace（`.vscode/settings.json`）——与桌面同一份店，出处故事两边同句。
       const key = String(args.key ?? '');
+      // R320／#193①：空串 key 在两壳都该是形状拒（BAD_ARGS）——必填闸只管「在场」，空串也算在场，
+      // 这格形状在臂里验（桌面 `update_config_at` 同一句）；旧形这里漏验 ⇒ 空串溜进名册查询回 NOT_FOUND
+      // ＝两壳同一发两种拒（ BAD_ARGS ⇄ NOT_FOUND ），码就分家了。
+      if (!key) {
+        throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] host.updateConfig：key ⛔ 是空串（必填空串也算在场，形状在这里验）', '',
+          'key 要名册内那颗键的真名（getConfig 交回的那批）——空串既不是键名也不是恢复默认的手势');
+      }
       const verdict = validateVVWrite(key, args.value);
       if (!verdict.ok) {
         if (verdict.why === 'unknown') {
-          throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] host.updateConfig：没这颗键（${key}）——名册（现 ${VV_WRITEABLE.length} 颗）外的名字⛔ 写`);
+          throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] host.updateConfig：没这颗键（${key}）——名册（现 ${VV_WRITEABLE.length} 颗）外的名字⛔ 写`, '',
+            '名册外的名字⛔ 写：getConfig 交回的键名照抄一颗；这一发没写任何东西');
         }
-        throw new ToolError('VALUE_REJECTED', `[API_VALUE_REJECTED] host.updateConfig：${key} 没写成（${verdict.why}）`);
+        throw new ToolError('VALUE_REJECTED', `[API_VALUE_REJECTED] host.updateConfig：${key} 没写成（${verdict.why}）`, '',
+          '按错误消息里那档（类型／上下限／名单）改值再写——值没落盘');
       }
       await vscode.workspace.getConfiguration('verilogViz').update(key, verdict.value, vscode.ConfigurationTarget.Workspace);
       // ⛔ 这里再喊一次 broadcastConfigChanged：`update()` 本身会走 extension.ts 那颗
@@ -542,7 +551,9 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       // 回**写的是哪张表**（根相对，`metaPathOf` 一颗主人；`''`＝无名文档，一颗字节没动）。
       // ⛔ 回 null：绑定这张表长在磁盘上，用户看不到路径就只能猜（§4#17 的桌面缺口另案）。
       const table = await setDocBindings(context, String(args.docName || ''), (args.bindings || {}) as Record<string, string>);
-      broadcastBindingsChanged();
+      // R320／#193①：无名文档（table=''）一颗字节没动 ⇒ 一颗推送都不发（与桌面 `write_doc_table_at` 同形：
+      // 没写就说没写——旧形这里照喊 broadcastBindingsChanged()＝活画布白刷一遍，桌面那头却静默＝两壳两种下落）。
+      if (table) broadcastBindingsChanged();
       return table;
     }
 

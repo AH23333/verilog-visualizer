@@ -86,7 +86,7 @@ pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
     match route(&parsed) {
         Route::Doc => doc_channel(&app, &state, &parsed),
         Route::Rpc => {
-            let envelope = rpc_reply(&project_root(&state), &parsed, &|call, args| call(&app, &state, args));
+            let envelope = rpc_reply(&project_root(&state), &parsed, &|op| push_desktop_op(&app, &state, op), &|call, args| call(&app, &state, args));
             let _ = app.emit("vvh-message", envelope);
         }
         // 认不出的信封 kinds 要留痕（静默丢弃＝下一族"改了没反应"从这里长出来）
@@ -472,6 +472,19 @@ fn push_siblings(app: &AppHandle, state: &State<AppState>) {
         "vvh-message",
         json!({ "vvh": "doc", "op": "siblings", "docName": rel, "siblings": siblings_of(&root, &rel) }),
     );
+}
+
+/// R320／#193：写盘族四臂的「写完必推」出口——推送那一半从 AppHandle 臂里拆出来交这颗 op 名，
+/// 信封形状仍在这里一处拼（configChanged/bindingsChanged＝`vvh:'push'` 那两张；siblings＝`push_siblings`）。
+/// 拆的理由：四臂的写＋回包全是根上活（fs＋读回），成功支要进 cargo 成对尺，就得让 dispatch 拿得到
+/// **不带 AppHandle 的那一半**；推送本体（emit 送达）归真机点验（③），这里只保「写完必推」那颗 op 名在场。
+fn push_desktop_op(app: &AppHandle, state: &State<AppState>, op: &str) {
+    match op {
+        "configChanged" => { let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "configChanged" })); }
+        "bindingsChanged" => { let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "bindingsChanged" })); }
+        "siblings" => push_siblings(app, state),
+        other => eprintln!("[vv-host] 未知推送 op：{other}"),
+    }
 }
 
 /// 读盘并以 `{vvh:'doc',op:'init'}` 交回编辑器。siblings＝同仓其余 .djs 全文（部件解析真源）。
@@ -1265,18 +1278,19 @@ fn update_settings_file(root: &Path, key: &str, norm: &Value) -> Result<(), Stri
 /// R203/#155 打错了——是 #155。桌面臂本体：验证 → 文件级改 → 推送 → 回新鲜读数。
 /// 写靶＝`<工程根>/.vscode/settings.json`（与扩展壳 Workspace 靶同一份店）。
 /// ⛔ 走 `write_text_at`：那颗的射程白名单（v/sv/vh/svh/md/txt）根本没有 json——设置档是宿主自己的档。
-fn update_config(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+/// R320／#193：AppHandle 壳溶解——推送那半交 `push("configChanged")`（生产接线＝`push_desktop_op`），
+/// 成功支（真写盘＋回新鲜 getConfig）进 cargo 成对尺。
+fn update_config_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
     let key = args.get("key").and_then(|v| v.as_str()).unwrap_or("");
     if key.is_empty() {
         return Err(errf("BAD_ARGS", "updateConfig 的 key ⛔ 是空串（必填空串也算在场，形状在这里验）"));
     }
     let value = args.get("value").cloned().ok_or_else(|| errf("BAD_ARGS", "updateConfig 缺 value"))?;
     let norm = validate_setting(key, &value)?;
-    let root = project_root(state);
-    update_settings_file(&root, key, &norm)?;
+    update_settings_file(root, key, &norm)?;
     // 活画布重拉（与扩展壳 broadcastConfigChanged 同一颗 op——两壳同形，画布零分叉）。
-    let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "configChanged" }));
-    Ok(get_config(&root))
+    push("configChanged");
+    Ok(get_config(root))
 }
 
 /// **agent 面**（`mcpserver` 的 `host.saveExportFile` 直调）＝没人在显示器前面：⛔ 弹框（R170 反尺），
@@ -1398,8 +1412,8 @@ fn export_display_name(root: &Path, target: &Path) -> String {
     }
 }
 
-pub(crate) fn copy_to_sandbox(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
-    let root = project_root(state);
+/// R320／#193：成功支本体（真写盘＋回落点名清单）——AppHandle 壳溶解，推送交 `push("siblings")`。
+fn copy_to_sandbox_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
     let mut written = Vec::new();
     // R291：写那一圈是一颗一颗走的——第 N 颗撞上盘满／只读／被占用时，前 N-1 颗**已经**在用户的
     // 工程里，而旧那句只说「写入沙盒失败」＝用户读成"这一发没成"，再按一次 `unique_name` 会多出
@@ -1421,12 +1435,18 @@ pub(crate) fn copy_to_sandbox(app: &AppHandle, state: &State<AppState>, args: Va
                 format!("写入沙盒失败: {e}"), requested, &written)))?;
         written.push(final_name.clone());
     }
-    push_siblings(app, state);       // 编译产出的新部件落盘 ⇒ 活画布的部件清单当场跟上了
+    push("siblings");       // 编译产出的新部件落盘 ⇒ 活画布的部件清单当场跟上了
     Ok(json!(written))
 }
 
-pub(crate) fn import_legacy(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
-    let root = project_root(state);
+/// mcp 线（`mcpserver.rs` 的 `host.copyToSandbox`）仍走 AppHandle 面＝这颗薄壳包住 `_at` 本体，
+/// 推送接线＝`push_desktop_op`（零行为差：与 RPC 线同一颗出口）。
+pub(crate) fn copy_to_sandbox(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+    copy_to_sandbox_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)
+}
+
+/// R320／#193：成功支本体（真迁档＋真落表＋回落点名清单）——AppHandle 壳溶解，推送交 `push("siblings")`。
+fn import_legacy_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
     let items = legacy_items(&args)?;
     // R291：同 `copy_to_sandbox`——这一批是**逐颗**落盘＋逐颗写表，中途坏时已落的那几颗必须说得出，
     // 且那句放**句首**。表那一圈的错本来带 `[API_*]` 前缀＝折出那颗码再重贴 `errf`（⛔ 双前缀、
@@ -1483,8 +1503,13 @@ pub(crate) fn import_legacy(app: &AppHandle, state: &State<AppState>, args: Valu
     if !dangling.is_empty() {
         eprintln!("[vv-host] importLegacyData：{} 条旧绑定解不到同批落盘名（旧档里被绑的那颗没一起搬来），已跳过：{}", dangling.len(), dangling.join("、"));
     }
-    push_siblings(app, state);
+    push("siblings");
     Ok(json!(written))
+}
+
+/// mcp 线（`host.importLegacyData`）仍走 AppHandle 面＝这颗薄壳包住 `_at` 本体（零行为差）。
+pub(crate) fn import_legacy(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+    import_legacy_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)
 }
 
 /// 一颗根相对路径的**所在目录**（`a/b/x.djs`→`a/b`；根下的档→`''`）。
@@ -1701,21 +1726,23 @@ fn complete_plan(doc_rel: &str, hits: &[Value], recorded: &dyn Fn(&str, &str) ->
 
 /// 把 bindings 落进**那颗文档所在目录**的表（v0.4 判据＝只覆写本文档条目），回表名；写完广播 `bindingsChanged`。
 /// 一颗主人：画布「部件绑定」对话框（`setDocBindings`）与提示条「写全配置」（`completeBindings`）都走这里。
-fn write_doc_table(app: &AppHandle, state: &State<AppState>, doc_name: &str, incoming: &serde_json::Map<String, Value>) -> Result<String, String> {
+/// R320／#193：AppHandle 壳溶解——无名文档（`''`）**一颗字节不动也一颗推送都不发**（与扩展壳
+/// `setDocBindings` 无名文档交回 `''` 后照旧不广播同形：没写就说没写）。
+fn write_doc_table_at(root: &Path, push: &dyn Fn(&str), doc_name: &str, incoming: &serde_json::Map<String, Value>) -> Result<String, String> {
     let Some(table_rel) = doc_table_rel(doc_name)? else {
         return Ok(String::new());         // 无名文档没资格写表（一颗字节不动，见 `doc_table_rel`）
     };
     // API 面⛔ 再走 `sanitize_rel`（那颗会把坏名改成别的档）；上面 `doc_table_rel` 已用 `api_rel` 拒过同一颗名字。
     let doc_rel = api_rel(doc_name)?;
-    let binding_path = project_root(state).join(&table_rel);
+    let binding_path = root.join(&table_rel);
     let mut obj = read_json(&binding_path).unwrap_or(json!({}));
     if !obj.is_object() {
         obj = json!({});
     }
     let existing = obj.get("bindings").and_then(|b| b.as_object()).cloned().unwrap_or_default();
     obj["bindings"] = Value::Object(doc_layer_write(&existing, &doc_rel, incoming));
-    write_json(&project_root(state), &binding_path, &obj)?;
-    let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "bindingsChanged" }));
+    write_json(root, &binding_path, &obj)?;
+    push("bindingsChanged");
     Ok(table_rel)
 }
 
@@ -1724,11 +1751,17 @@ fn write_doc_table(app: &AppHandle, state: &State<AppState>, doc_name: &str, inc
 /// 与扩展壳吃**同一份** `shared/bindingsFixtures.json` 成对判（旧形状整段替换＝一次放置顶掉同表 5~9 条别档绑定）。
 /// 写完广播 `bindingsChanged`（§4#20）：扩展壳同位置是 `broadcastBindingsChanged()`，
 /// 桌面壳此前⛔ emit ⇒ 活画布看不见自己刚写的表，要刷新才亮。
-pub(crate) fn set_doc_bindings(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+/// R320／#193：AppHandle 壳溶解（成功支进 cargo 成对尺；mcp 线薄壳在下面那颗）。
+fn set_doc_bindings_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
     let doc_name = args.get("docName").and_then(|v| v.as_str()).unwrap_or("");
     let bindings = args.get("bindings").cloned().unwrap_or(json!({}));
     let incoming = bindings.as_object().cloned().unwrap_or_default();
-    Ok(json!(write_doc_table(app, state, doc_name, &incoming)?))
+    Ok(json!(write_doc_table_at(root, push, doc_name, &incoming)?))
+}
+
+/// mcp 线（`host.setDocBindings`）仍走 AppHandle 面＝这颗薄壳包住 `_at` 本体（零行为差）。
+pub(crate) fn set_doc_bindings(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+    set_doc_bindings_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)
 }
 
 /// 桌面壳的「写全配置」（扩展壳 `customEditors` 那条 `op:'completeBindings'` 的对应件）。
@@ -2112,7 +2145,7 @@ fn restore_snapshot_at(root: &Path, args: Value) -> Result<Value, String> {
 
 type DesktopCall = fn(&AppHandle, &State<'_, AppState>, Value) -> Result<Value, String>;
 
-fn rpc_reply(root: &Path, parsed: &Value, desktop: &dyn Fn(DesktopCall, Value) -> Result<Value, String>) -> Value {
+fn rpc_reply(root: &Path, parsed: &Value, push: &dyn Fn(&str), desktop: &dyn Fn(DesktopCall, Value) -> Result<Value, String>) -> Value {
     let id = parsed.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let method = parsed.get("method").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let args = parsed.get("args").cloned().unwrap_or(Value::Null);
@@ -2122,7 +2155,7 @@ fn rpc_reply(root: &Path, parsed: &Value, desktop: &dyn Fn(DesktopCall, Value) -
     let grants = crate::gates::grants_effective(root, &contract);
     let (verdict, envelope) = match gate_rpc(&method, &args, &contract, &grants) {
         Err(e) => (crate::gates::verdict_for(&err_code(&e).unwrap_or("BAD_ARGS")), failure_envelope(&id, &e)),
-        Ok(()) => match dispatch(root, &method, args.clone(), desktop) {
+        Ok(()) => match dispatch(root, &method, args.clone(), push, desktop) {
             Ok(data) => ("auto", json!({ "vvh": "res", "id": id, "ok": true, "data": data })),
             Err(e) => (crate::gates::verdict_for(&err_code(&e).unwrap_or("HANDLER_ERROR")), failure_envelope(&id, &e)),
         },
@@ -2134,11 +2167,13 @@ fn rpc_reply(root: &Path, parsed: &Value, desktop: &dyn Fn(DesktopCall, Value) -
     envelope
 }
 
-fn dispatch(root: &Path, method: &str, args: Value, desktop: &dyn Fn(DesktopCall, Value) -> Result<Value, String>) -> Result<Value, String> {
+fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), desktop: &dyn Fn(DesktopCall, Value) -> Result<Value, String>) -> Result<Value, String> {
     match method {
         "getConfig" => Ok(get_config(root)),
         // R203/#155 第 21 颗：就地改一颗设置（写前验证→JSONC 保形就地编辑→推 configChanged→回新鲜 getConfig）。
-        "updateConfig" => desktop(update_config, args),
+        // R320／#193：写盘族四臂的 AppHandle 壳溶解——推送那半交 `push` 回调（生产＝`push_desktop_op`，
+        // 成对尺里＝记录器），成功支（真写盘/真落表＋回包）两壳成对。
+        "updateConfig" => update_config_at(root, push, args),
         // §4#2 下半颗（R211）：人面（webview）＝原生另存框（save_export_ui）；agent 面（mcpserver
         // 直调 save_export）⛔ 弹框——R170 那把尺反过来也成立：没人在显示器前面，弹的是模态、超时的是 agent。
         "saveExportFile" => desktop(save_export_ui, args),
@@ -2154,10 +2189,10 @@ fn dispatch(root: &Path, method: &str, args: Value, desktop: &dyn Fn(DesktopCall
         "appendOutput" => append_output_at(root, args),
         // 第 19 颗：留档的出口（人面＝CanvasApp 起手还原；两壳同名臂，扩展壳交空档带真话）。
         "compileLogSnapshot" => Ok(compile_log_snapshot_at(root)),
-        "copyToSandbox" => desktop(copy_to_sandbox, args),
-        "importLegacyData" => desktop(import_legacy, args),
+        "copyToSandbox" => copy_to_sandbox_at(root, push, args),
+        "importLegacyData" => import_legacy_at(root, push, args),
         "getAllBindings" => get_all_bindings_at(root, args),
-        "setDocBindings" => desktop(set_doc_bindings, args),
+        "setDocBindings" => set_doc_bindings_at(root, push, args),
         // 跳回源码行（R215/#105）：桌面用系统默认程序真打开那份文件——行号那半桌面跳不动
         // （账上真话），拒单与回包形状见 jump_to_source_at。
         // R161/R162 桌面壳文件桥：home 列文档 + 点开自取（vscodeShell/漂移闸①锁两颗双壳同步在账）。
@@ -3332,7 +3367,10 @@ mod write_tests {
             let req_id = format!("req{}", i);
             let parsed = json!({ "vvh": "req", "id": req_id, "method": c["method"], "args": c["args"].clone() });
             let touched = std::cell::Cell::new(false);
-            let env = rpc_reply(&root, &parsed, &|_call, _args| {
+            // R320／#193①：写盘族四臂溶解后「写完必推」那半从 AppHandle 里拆成了 op 名——这里记下来
+            // 与名册 `deskPush` 对（推送本体＝emit 送达归真机③；这格保的是 op 在场，写完静默＝R167b 那颗事故重演）。
+            let pushes: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+            let env = rpc_reply(&root, &parsed, &|op| pushes.borrow_mut().push(op.to_string()), &|_call, _args| {
                 touched.set(true);
                 // ⛔ 在这里现造一颗新码：`tauriMirror` 的码词表尺会把 Rust 侧每一颗 `[API_*]` 收进普查，
                 // 词表外的码＝把「两壳同一张码表」那条纪律在测试里先破掉。这颗哨兵用既有码，正文说清真话。
@@ -3342,6 +3380,12 @@ mod write_tests {
                 fails.push(format!("{label}：桌面那一发摸到了宿主动作回调＝名册把射程外的臂摆进了本片"));
                 fs::remove_dir_all(&root).ok();
                 continue;
+            }
+            let want_push: Vec<String> = c.get("deskPush").and_then(|v| v.as_array())
+                .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+            let got_push = pushes.borrow().clone();
+            if got_push != want_push {
+                fails.push(format!("{label}｜写完必推分岔：桌面推了 {:?} 而名册要 {:?}", got_push, want_push));
             }
             if env["vvh"] != json!("res") { fails.push(format!("{label}：信封⛔ 是 vvh=res：{env}")); }
             if env["id"] != json!(req_id.as_str()) { fails.push(format!("{label}：回包没照实带请求那颗 id")); }
@@ -3364,27 +3408,40 @@ mod write_tests {
                     want_ok, env["ok"], env["error"].as_str().unwrap_or("")));
             }
             if want_ok {
-                // R318：dataShape:"null" 案＝两壳都交 null（键在信封、值为空）；其余 ok 案 data 必是对象。
-                let null_data = c.get("dataShape").and_then(|v| v.as_str()) == Some("null");
-                let data_is_null = env.get("data").map(|v| v.is_null()).unwrap_or(false);
-                if null_data && !data_is_null {
-                    fails.push(format!("{label}：dataShape=null＝桌面 data 该交 null（实交 {}）",
-                        env.get("data").cloned().unwrap_or(Value::Null)));
-                }
-                if !null_data && !env.get("data").map(|v| v.is_object()).unwrap_or(false) {
-                    fails.push(format!("{label}：ok 那支 data 该是对象（实交 {}）",
-                        env.get("data").cloned().unwrap_or(Value::Null)));
-                }
-                let got_data: Vec<String> = match env.get("data") {
-                    Some(v) if v.is_object() => keys_of(v),
-                    Some(v) if v.is_array() => vec![format!("(data 是数组，⛔ 是对象：{} 颗)", v.as_array().map(|a| a.len()).unwrap_or(0))],
-                    _ => Vec::new(),
-                };
-                let want_data = declared(&c["deskData"]);
-                let (d_missing, d_extra) = (diff(&want_data, &got_data), diff(&got_data, &want_data));
-                if !d_missing.is_empty() || !d_extra.is_empty() {
-                    fails.push(format!("{label}｜data 键集分岔：契约/名册里查无 ${}／桌面多 ${}（桌面实交 {:?} ↔ 名册 {:?}）",
-                        d_missing.join(","), d_extra.join(","), got_data, want_data));
+                // R318：dataShape:"null" 案＝两壳都交 null（键在信封、值为空）；对象案 data 必是对象、键集两向比。
+                // R320／#193①：`"array"`／`"string"` 案＝没有键集可量，**值**就是那张脸——名册 `deskDataExact`
+                // 保序逐字成对（copyToSandbox/importLegacyData 的回落点名清单、setDocBindings 的表名）。
+                let shape = c.get("dataShape").and_then(|v| v.as_str()).unwrap_or("");
+                let data = env.get("data").cloned().unwrap_or(Value::Null);
+                match shape {
+                    "null" => {
+                        if !data.is_null() {
+                            fails.push(format!("{label}：dataShape=null＝桌面 data 该交 null（实交 {}）", data));
+                        }
+                    }
+                    "array" | "string" => {
+                        match c.get("deskDataExact") {
+                            None => fails.push(format!("{label}：dataShape={shape} 的案缺 deskDataExact＝值就是那张脸，⛔ 漏验")),
+                            Some(want) => {
+                                if data != *want {
+                                    fails.push(format!("{label}｜dataShape={shape} 值分岔：名册要 {} 而桌面交 {}", want, data));
+                                }
+                            }
+                        }
+                    }
+                    _ => {
+                        if !data.is_object() {
+                            fails.push(format!("{label}：ok 那支 data 该是对象（实交 {}）", data));
+                        } else {
+                            let got_data = keys_of(&data);
+                            let want_data = declared(&c["deskData"]);
+                            let (d_missing, d_extra) = (diff(&want_data, &got_data), diff(&got_data, &want_data));
+                            if !d_missing.is_empty() || !d_extra.is_empty() {
+                                fails.push(format!("{label}｜data 键集分岔：契约/名册里查无 ${}／桌面多 ${}（桌面实交 {:?} ↔ 名册 {:?}）",
+                                    d_missing.join(","), d_extra.join(","), got_data, want_data));
+                            }
+                        }
+                    }
                 }
                 // R319／#193②：嵌套逐字段——名册 `deskNested` 每条点路径在 data 里真可达且键集两向钉死；
                 // `path[]`＝数组元素的键集，⛔ 空数组过闸（种档要真种出元素可比——「漏验＝绿」那族）。

@@ -1702,3 +1702,11 @@ VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<
 - **口径②：``[]`` 那族⛔ 空数组过闸**。数组元素键集若容许空数组，种档没种出元素也绿＝「漏验＝绿」那族；两翼都断言数组真非空才比元素（dataShape:null 族的嵌套版同一条理：一维的判据写在值域上，⛔ 写在「差集为空」的副作用上）。
 - **口径③：嵌套分岔的裁法照旧问「谁在说谎」，两个方向都裁过**。桌面 ``compile.topModule``／``yosysOptions`` 未设恒交 null 在场——契约 ``?:string``・webview 类型・扩展壳三方同读「省键」⇒ 桌面单方旧脸，R301 方向改桌面（fold 默认跳过 blank_unset 插值，真设了值才落键）；反过来 ``agent.allowShell``＝两壳都交而契约欠声明 ⇒ 补契约（getConfig／updateConfig 共用 returns 同批）。同刀两颗偏两个方向，判据都是「契约＋读者面」，⛔ 是「往哪边抹更省事」。
 - **读数**：见 CHANGELOG R319（vitest 917/917・cargo 153/153・``build``／``ext:check`` rc=0・api:doc 零漂移；its 颗数不动＝尺数据驱动，名册 20→22 案靠 ``cases`` 驱动）。
+
+### ⑤-补124 R320（#193 ①第二批·写盘族四臂）：推送拆成回调后「写完必推」自己要有一维证人（写完静默＝R167b 重演）；值即形状的臂别拿键集冒充；配对⛔ 成为松闸的理由——审批那一拍预置点头而不是放行（2026-10-28）
+
+- **口径①：「写完必推」是成功支的一半，⛔ 是回包的装饰**。写盘族四臂的推送半（emit ``configChanged``/``bindingsChanged``＋``push_siblings``）拆成 ``push: &dyn Fn(&str)`` 回调后，cargo 尺带 push 记录器逐案断言 op 序列（``deskPush`` 两向对）——R167b 那颗事故（壳溶解顺手把推送丢了）的形状就是「回包绿、推送静默」，这一维专抓它。⚠ **桌面翼单侧纪律**：扩展壳的推送走 watcher/sinks（vitest 翼不可观测），⛔ 在那翼冒充成对脸——单侧有尺好过两侧都瞎。
+- **口径②：值即形状的臂（``dataShape:"array"/"string"``），键集那一维天生聋**。copyToSandbox/importLegacyData 回字符串数组、setDocBindings 回字符串——没有顶层键集可比；判据写在值上（``deskDataExact`` 保序逐字两向），数组案断非空字符串列、字符串案连 ``''`` 也是真话（无名文档那张脸）。两翼的尺都显式比，缺 ``deskDataExact``＝「⛔ 漏验」红——⛔ 靠 deskData 空列的副作用放行。
+- **口径③：配对撞上安全闸时，裁的是**测试姿势**而⛔ 是闸**。``host.importLegacyData`` 契约 ``requiresApproval:true``——扩展壳 rpc 线被闸④拦（``NOT_APPROVED``＝realSuite 钉着的设计行为），桌面 rpc 线无审批闸。裁成 ``extModal`` 预置点头（R306 ``modalChoice`` 先例）：弹窗那一拍的分岔由它自己的尺（realSuite D1/D2＋approvalFacts）钉着，本册配**过闸后**的回包脸；isOwnUi 豁免三条件是 R167d 刻意收的，⛔ 为配对松它。自证两向：写了 ``extModal`` 而契约 false＝养瞎键；契约 true 而成功案⛔ 点头＝先红点名。
+- **口径④：失败信封的 ``hint`` 键也是成对的脸**。桌面失败信封恒带 ``gates::hint_for``；扩展壳臂抛两参 ``ToolError`` 不带 hint ⇒ 键集分岔当场量到（updateConfig 三抛）。补法＝arm 具体句（needStr/needArray 先例），桌面下限表照旧兜底——两壳各闸更具体句照旧优先（hintTable 的 _说明 早写着）。
+- **读数**：见 CHANGELOG R320（vitest 917/917・cargo 153/153・``build``／``ext:check`` rc=0・api:doc 零漂移；名册 22→32 案・``notInScope`` 10→6）。

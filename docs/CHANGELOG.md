@@ -7,6 +7,23 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R320（#193 ①第二批·写盘族四臂）：updateConfig/copyToSandbox/importLegacyData/setDocBindings 的 AppHandle 壳溶解——推送半拆成 `push: &dyn Fn(&str)` 回调，成功支两壳成对；首跑量到并真收三颗偏（ext updateConfig 空串 key 的 BAD_ARGS・ext setDocBindings 无名文档静默・ext 三抛缺 hint），`requiresApproval` 颗以 `extModal` 预置点头配过闸后的回包脸（2026-10-28）
+
+> 现读起因：#193 剩①里真要 AppHandle 的那批臂。R318 收的是 State-only 七臂（纯间接层）；这一批轮到**写盘族四臂**——它们的 AppHandle 只为「写完推一把」而存在（emit configChanged/bindingsChanged＋push_siblings），推送半拆成回调后成功支两壳成对，mcp 线（mcpserver 直调三臂）保薄壳零行为差。
+
+- **桌面侧壳溶解**：新 `push_desktop_op(app, state, op)`（`configChanged`/`bindingsChanged` emit＋`"siblings"`→`push_siblings`＋未知 op eprintln）；`rpc_reply`/`dispatch` 加 `push` 参（生产接线＝`vvh_request` 那行 `&|op| push_desktop_op(&app, &state, op)`）；`update_config_at`（无薄壳——mcp 不调）＋`copy_to_sandbox_at`/`import_legacy_at`/`set_doc_bindings_at`（root 直调）＋三颗 AppHandle 薄壳包 `_at`（mcpserver.rs 直调三臂零行为差）；`write_doc_table`→`write_doc_table_at(root, push, …)`。
+- **cargo 尺两件**：① push 记录器（`RefCell<Vec<String>>`）＋`deskPush` 断言（写完静默＝R167b 那颗事故重演当场红）；② ok 分支 `dataShape` match——`"null"`/`"array"|"string"`（deskDataExact 精确比，缺＝「⛔ 漏验」fail）/缺省对象键集两向。
+- **名册三颗新维**：`dataShape:"array"/"string"`＝没有键集可量的那张脸（**值**就是形状——`deskDataExact` 保序逐字两向成对；copyToSandbox/importLegacyData 的落点名清单、setDocBindings 的表名那族，无名文档连 `''` 也是真话）；`deskPush`＝写盘族「写完必推」的 op 序列＝**桌面翼单侧纪律**（推送本体 emit 送达归真机③；扩展壳的推送走 watcher/sinks＝另一族尺的属地，⛔ 在那翼冒充成对脸）；`extModal`＝扩展壳翼对 `requiresApproval:true` 颗预置的那颗点头（只许「允许」，R306 `modalChoice` 先例）——桌面 rpc 线**无审批闸**、扩展壳 rpc 线过 `executeTool` 要 HITL（弹窗那一拍的分岔由 realSuite D1/D2 与 approvalFacts 钉着），本册配的是**过闸后**的回包脸；vitest 翼拿契约 `requiresApproval` **两向自证**（写了 extModal 而契约 false＝养瞎键；契约 true 而成功案⛔ 点头＝先红点名）。
+- **首跑量到并真收的三颗偏（全在扩展壳那翼）**：① updateConfig 空串 key 旧形溜进名册查询回 `NOT_FOUND`，桌面同发 `BAD_ARGS`＝两壳同一发两种拒 ⇒ 补臂内空串形状拒（必填闸只管「在场」，空串也算在场，形状在臂里验）；② setDocBindings 无名文档旧形**无条件广播** `bindingsChanged`，桌面无名文档一颗字节不动也一颗推送不发 ⇒ 改 `if (table)` 才广播（没写就说没写）；③ updateConfig 三抛（BAD_ARGS/NOT_FOUND/VALUE_REJECTED）旧形两参 `ToolError` 不带 hint，而桌面失败信封恒带 `gates::hint_for` ⇒ 键集分岔当场量到，三抛补 arm 具体句（needStr/needArray 同款先例）。
+- **审批那颗的裁法（⛔ 改闸）**：`host.importLegacyData` 契约 `requiresApproval:true`——扩展壳 rpc 线首跑被闸④拦（`NOT_APPROVED`），那是**设计行为**（realSuite 钉着 `gates.needsApproval:true`＝执行器要出 HITL）；裁成 `extModal` 预置点头而不是放开闸（isOwnUi 豁免三条件是 R167d 刻意收的，⛔ 为配对松安全）。
+- **名册读数**：22→32 案（10 新案：updateConfig ok＋fail×3（拼错键 NOT_FOUND・越上限 VALUE_REJECTED・空串 key BAD_ARGS）・copyToSandbox ok＋缺 files・importLegacyData ok＋缺 items・setDocBindings ok＋无名文档）；`notInScope` 10→6（余＝saveExportFile/revealLastExport/jumpToSource/agentConfig/agentRun/openDoc）；现读 ok=20・fail=12・diverge 1（compileLogSnapshot 的 note 照旧）。
+- **tauriMirror 两格同批**：rpc_reply 生产接线改新形（加 push 回调那参）；`set_doc_bindings_at`/`write_doc_table_at` 的 `_at` 抽取＋mcp 薄壳反钉（`set_doc_bindings_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)`＝薄壳⛔ 再自己写表）。
+- **本批⛔ 动**：mcpserver.rs（薄壳保形即描述可解析）・契约（returns/required 早够，api:doc 零漂移）・闸③审批（那一拍的分岔另由自己的尺钉着）。
+- **读数（本批最终）**：vitest **917/917（66 档，its 颗数不动＝尺数据驱动）**・cargo **153/153**・`build`／`ext:check` rc=0・api:doc 零漂移。
+- **落账**：#193 仍 open（余＝①真起窗/spawn 五臂（saveExportFile/revealLastExport/jumpToSource/agentRun/openDoc）＋③真 Tauri IPC 注册与 `emit` 送达归真机——owner 尾注三处现读）；§8FW 新节＋队列行迁入；GATE ⑤-补124。
+
+---
+
 ## [未发布 Unreleased] — R319（#193 ②回包嵌套逐字段）：rpc 线回包的**嵌套**键集两壳成对——名册新维 `deskNested`（点路径→键集・`path[]`＝数组元素），首跑当场量到并收掉桌面 `compile.topModule`／`yosysOptions` 的 null-在场单方旧脸（R301 方向改桌面），顺带契约两处嵌套欠声明补真（`agent.allowShell`・`versions` 元素形状）（2026-10-28）
 
 > 现读起因：#193 剩三件里的②。R308／R318 那两把尺量的是信封与 data **顶层**键集；回包里 `status.agent.rows[]`、`listSnapshots.versions[]`、getConfig 四节那些嵌套对象的键集，从没两壳一起摆到过——顶层对上≠嵌套对上（本刀首跑就量到一颗真偏，正是这句的活证人）。

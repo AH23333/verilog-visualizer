@@ -411,7 +411,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // ①-d（R163-A）：Rpc/Doc 支路的闸账接线在场（trace/log/check_required 缺席＝桌面无闸无账，静默失灵）。
   it('R163-A 桌面 Rpc/Doc 接线在场（无闸无账＝静默失灵）', () => {
     expect(proto, 'Rust ⛔ check_required 闸').toContain('fn check_required');
-    expect(proto, 'Rpc 支路必须调用同一执行体').toContain('rpc_reply(&project_root(&state), &parsed, &|call, args| call(&app, &state, args))');
+    expect(proto, 'Rpc 支路必须调用同一执行体').toContain('rpc_reply(&project_root(&state), &parsed, &|op| push_desktop_op(&app, &state, op), &|call, args| call(&app, &state, args))');
     const rpcBody = proto.slice(proto.indexOf('fn rpc_reply('), proto.indexOf('fn dispatch('));
     expect(rpcBody, 'Rpc 执行体没接账').toContain('log(root, &method, verdict, t0.elapsed().as_micros(), &trace, &args, if note.is_empty() { None } else { Some(&note) }, "desktop", "ui")');
     expect(rpcBody, '信封没带 trace（人手里那串对不上账）').toContain('m.insert("trace".into()');
@@ -795,8 +795,9 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // Rust 半颗：同两臂（按**函数体**问，⛔ 拿全文的 `Ok(Value::Null)` 当反件——那头还有别的 no-op 臂。
     // 收口取 `\n}`＝顶格那颗：内部块都缩进 4 格，用 `\n {4}\}` 会在 `else { … }` 那格就截断——本批第一跑实测）
     const rsSave = /fn save_export[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
-    const rsSet = /fn set_doc_bindings[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
-    const rsTable = /fn write_doc_table[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
+    const rsSet = /fn set_doc_bindings_at[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
+    const rsTable = /fn write_doc_table_at[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
+    const rsSetShell = /pub\(crate\) fn set_doc_bindings\([\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
     expect(rsSave, 'Rust 另存为那颗函数体抽取失配（形状变了要同步改本闸）').not.toBe('');
     expect(rsSet, 'Rust 写表那颗函数体抽取失配').not.toBe('');
     expect(rsSave).toContain('Ok(json!({ "savedAs": final_name, "cancelled": false, "snapshot": snap }))');
@@ -804,7 +805,11 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
       .toContain('let snap = crate::snapshots::write_with_snapshot(&root, &path, bytes.as_slice())');
     // R169：表名的主人从 set_doc_bindings 搬进两路共用的 `write_doc_table`（画布对话框与
     // 「写全配置」都交回同一张表名）——这句按**新形状**问，⛔ 让旧字面串把这条腿判死。
-    expect(rsSet).toContain('write_doc_table(app, state, doc_name, &incoming)');
+    // R320／#193①：两颗都化 `_at` 本体（root＋push 回调），`write_doc_table(app, state, …)` 那颗
+    // 旧签名已随壳溶解退役；mcp 线那颗 AppHandle 薄壳改抱 `set_doc_bindings_at`（零行为差）。
+    expect(rsSet).toContain('write_doc_table_at(root, push, doc_name, &incoming)');
+    expect(rsSetShell, 'Rust 写表那颗 mcp 薄壳抽取失配（形状变了要同步改本闸）').not.toBe('');
+    expect(rsSetShell, 'mcp 线薄壳⛔ 再自己写表＝表名出了第二颗主人').toContain('set_doc_bindings_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)');
     expect(rsTable, 'Rust 落表那颗函数体抽取失配').not.toBe('');
     expect(rsTable).toContain('Ok(table_rel)');
     expect(rsSave, 'Rust 另存为回 true ⇒ 桌面壳那句话永远空').not.toContain('json!(true)');

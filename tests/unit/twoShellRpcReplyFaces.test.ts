@@ -51,13 +51,20 @@ type RpcCase = {
   args?: Record<string, unknown>;
   expect: 'ok' | 'fail';
   expectCode?: string;
-  /** R318：`"null"`＝两壳 data 同交 null 的那张脸（键在信封、值为空）——两翼的尺都显式验 data 真 null。 */
-  dataShape?: 'null';
+  /** R318：`"null"`＝两壳 data 同交 null 的那张脸（键在信封、值为空）——两翼的尺都显式验 data 真 null。
+   *  R320／#193①：`"array"`/`"string"`＝没有键集可量那张脸——**值**就是形状，`deskDataExact` 保序逐字两向成对。 */
+  dataShape?: 'null' | 'array' | 'string';
   seed?: Array<{ rel: string; text: string }>;
   deskEnvelope: string[];
   deskData?: string[];
-  /** R319／#193②：嵌套逐字段——点路径→键集；`path[]`＝数组元素的键集（⛔ 空数组过闸）。只长在 ok 且 dataShape 非 null 的案上。 */
+  /** R319／#193②：嵌套逐字段——点路径→键集；`path[]`＝数组元素的键集（⛔ 空数组过闸）。只长在 ok 且 dataShape 缺省（对象案）的案上。 */
   deskNested?: Record<string, string[]>;
+  /** R320／#193①：dataShape=array/string 案的精确期望（数组案＝保序字符串列；字符串案连 '' 也是真话——无名文档那张脸）。 */
+  deskDataExact?: string[] | string;
+  /** R320：写盘族四臂「写完必推」的 op 序列＝**桌面翼单侧纪律**（cargo 翼记下来与名册两向对；扩展壳的推送走 watcher/sinks＝另一族尺的属地，这翼⛔ 量它）。 */
+  deskPush?: string[];
+  /** R320：扩展壳翼对 `requiresApproval:true` 颗预置的那颗点头（只许「允许」，R306 `modalChoice` 先例）——桌面 rpc 线无审批闸，弹窗那一拍由 realSuite D1/D2 与 approvalFacts 钉着，本册配**过闸后**的回包脸。 */
+  extModal?: string;
 };
 const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/rpcReplyFaces.json'), 'utf8')) as {
   cases: RpcCase[];
@@ -66,7 +73,7 @@ const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/rpcReplyFaces.
   notInScope: Array<{ method: string; why: string }>;
 };
 const contract = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/api/vv-api.defaults.json'), 'utf8')) as
-  { tools: Record<string, { surfaces?: string[] }> };
+  { tools: Record<string, { surfaces?: string[]; requiresApproval?: boolean }> };
 
 const sorted = (a: string[]) => [...a].sort();
 const diff = (a: string[], b: string[]) => a.filter((k) => !b.includes(k));
@@ -95,6 +102,18 @@ describe('① 名册自证（⛔ 量过的形状没抄回去・⛔ 让射程变�
         if (c.dataShape === 'null') {
           // 成对的脸＝两壳同交 null：deskData 该是空列（键集这一维不适用），值这一维由②显式验 data 真 null。
           expect(c.deskData ?? [], `${c.case}：dataShape:null 而 deskData ⛔ 是空列＝那一维该由「data 真 null」来量`).toEqual([]);
+        } else if (c.dataShape === 'array' || c.dataShape === 'string') {
+          // R320：没有键集可量＝值就是那张脸——deskDataExact 必在（数组案要非空字符串列；字符串案连 '' 也是真话＝无名文档那张脸）。
+          expect(c.deskData ?? [], `${c.case}：dataShape=${c.dataShape} 而 deskData 该是空列＝那一维由 deskDataExact 来量`).toEqual([]);
+          expect(c.deskDataExact, `${c.case}：dataShape=${c.dataShape} 缺 deskDataExact＝值就是那张脸，⛔ 漏验`).toBeDefined();
+          if (c.dataShape === 'array') {
+            expect(Array.isArray(c.deskDataExact), `${c.case}：dataShape=array 的 deskDataExact 该是字符串数组`).toBe(true);
+            const items = (c.deskDataExact ?? []) as string[];
+            expect(items.length, `${c.case}：deskDataExact 空数组＝量了个寂寞`).toBeGreaterThan(0);
+            for (const it of items) expect(typeof it, `${c.case}：deskDataExact 元素要字符串`).toBe('string');
+          } else {
+            expect(typeof c.deskDataExact, `${c.case}：dataShape=string 的 deskDataExact 该是字符串`).toBe('string');
+          }
         } else {
           expect((c.deskData ?? []).length, `${c.case}：成功那支⛔ 记 data 顶层键集＝这一格只量了信封`).toBeGreaterThan(0);
         }
@@ -103,9 +122,9 @@ describe('① 名册自证（⛔ 量过的形状没抄回去・⛔ 让射程变�
         expect((c.expectCode ?? '').trim(), `${c.case}：⛔ 说该回哪颗码＝只比键集会放过"同一颗输入两种拒"`).not.toBe('');
         expect(c.deskData ?? [], `${c.case}：摇头那支⛔ 该有 data 那颗键（缺＝没说，Null＝说了是空）`).toEqual([]);
       }
-      // R319：deskNested 只长在 ok 且 dataShape 非 null 的案上（fail 案没有 data、null 案没有键集可嵌）。
-      if (c.expect !== 'ok' || c.dataShape === 'null') {
-        expect(c.deskNested, `${c.case}：deskNested 只长在 ok 且 dataShape 非 null 的案上`).toBeUndefined();
+      // R319：deskNested 只长在 ok 且 dataShape 缺省（对象案）的案上（fail 案没有 data、null 案没有键集可嵌、array/string 案没有对象可嵌）。
+      if (c.expect !== 'ok' || c.dataShape !== undefined) {
+        expect(c.deskNested, `${c.case}：deskNested 只长在 ok 且 dataShape 缺省（对象案）的案上`).toBeUndefined();
       } else {
         for (const p of Object.keys(c.deskNested ?? {})) {
           const keys = c.deskNested![p] ?? [];
@@ -116,6 +135,25 @@ describe('① 名册自证（⛔ 量过的形状没抄回去・⛔ 让射程变�
           const head = p.replace(/\[\]$/, '').split('.')[0];
           expect(c.deskData ?? [], `${c.case}：deskNested ${p} 的首段 ${head} ⛔ 在 deskData＝路径到不了那颗对象`).toContain(head);
         }
+      }
+      // R320：deskPush＝桌面翼单侧纪律——只长在 ok 案（fail 臂写都没写，一颗推送都不该有）；op 名非空且不重复。
+      if (c.deskPush !== undefined) {
+        expect(c.expect, `${c.case}：deskPush 只长在 ok 案（fail 臂一颗推送都不该有）`).toBe('ok');
+        for (const op of c.deskPush) {
+          expect((op ?? '').trim(), `${c.case}：deskPush 空串 op＝记了个寂寞`).not.toBe('');
+        }
+        expect(new Set(c.deskPush).size, `${c.case}：deskPush 重复 op`).toBe(c.deskPush.length);
+      }
+      // R320：extModal 与契约 requiresApproval 两向对——写了 extModal 而契约 false＝养一颗瞎键（那颗点头永远轮不到被问）；
+      // 契约 true 而成功案⛔ 点头＝扩展壳翼必答 NOT_APPROVED，红得出来却说不出是忘点头（这一格先点名）。
+      if (c.extModal !== undefined) {
+        expect(c.extModal, `${c.case}：extModal 只许「允许」（那颗模态框唯一的放行钮，R306 modalChoice 先例）`).toBe('允许');
+        if (c.method !== 'noSuchMethod') {
+          expect(contract.tools[`host.${c.method}`]?.requiresApproval,
+            `${c.case}：写了 extModal 而契约 host.${c.method} ⛔ requiresApproval＝养瞎键`).toBe(true);
+        }
+      } else if (c.method !== 'noSuchMethod' && c.expect === 'ok' && contract.tools[`host.${c.method}`]?.requiresApproval === true) {
+        expect(c.extModal, `${c.case}：host.${c.method} 契约 requiresApproval＝true 而案里没 extModal＝扩展壳翼打不过闸④，先点头`).toBe('允许');
       }
       for (const s of c.seed ?? []) {
         expect((s?.rel ?? '').trim(), `${c.case}：种档没给落点＝两翼都种不进`).not.toBe('');
@@ -135,6 +173,11 @@ describe('① 名册自证（⛔ 量过的形状没抄回去・⛔ 让射程变�
     // R319：嵌套维度别悄悄退化成没人用——至少三案真声明（顶层键集那维有了证人，嵌套这维也要有）。
     const nestedCases = roster.cases.filter((c) => c.deskNested && Object.keys(c.deskNested).length > 0);
     expect(nestedCases.length, `嵌套逐字段那维只剩 ${nestedCases.length} 案在量＝deskNested 在往「只量顶层」那一头漂`).toBeGreaterThanOrEqual(3);
+    // R320：值即形状那维（array/string）与「写完必推」那维别悄悄退化——至少各留真证人。
+    const exactCases = roster.cases.filter((c) => c.dataShape === 'array' || c.dataShape === 'string');
+    expect(exactCases.length, `值即形状那维只剩 ${exactCases.length} 案在量＝deskDataExact 在往「只量键集」那一头漂`).toBeGreaterThanOrEqual(3);
+    const pushCases = roster.cases.filter((c) => (c.deskPush ?? []).length > 0);
+    expect(pushCases.length, `写完必推那维只剩 ${pushCases.length} 案在量＝deskPush 在往「只量回包」那一头漂`).toBeGreaterThanOrEqual(3);
   });
 
   it('射程自证：RPC_METHODS ⇔（cases 覆盖的方法 ∪ notInScope）两向相等', async () => {
@@ -207,6 +250,9 @@ describe('② 两翼真打：同一颗请求，扩展壳实交 ⇔ 名册记的�
     for (const c of roster.cases) {
       for (const rel of seedRels) await vscode.workspace.fs.delete(vscode.Uri.file(`D:/p/${rel}`), { useTrash: false });
       for (const s of c.seed ?? []) vscode.seedText(`D:/p/${s.rel}`, s.text);
+      // R320：requiresApproval 颗在扩展壳 rpc 线要过闸④（HITL）——extModal 预置那颗点头（R306 先例）；
+      // 没写的案这里清成 undefined（上一案点过头⛔ 顺着漏下来＝审批账串味）。
+      vscode.state.modalChoice = c.extModal;
 
       const reqId = `req-${c.case}`;
       const posted: unknown[] = [];
@@ -241,6 +287,15 @@ describe('② 两翼真打：同一颗请求，扩展壳实交 ⇔ 名册记的�
       if (c.expect === 'ok' && c.dataShape === 'null') {
         if (out.data !== null) {
           fails.push(`${c.case}：dataShape:null＝扩展壳 data 该交 null（交回 ${JSON.stringify(out.data)?.slice(0, 90)}）——键在信封、值为空，也是一张要成对的脸`);
+        }
+      } else if (c.expect === 'ok' && (c.dataShape === 'array' || c.dataShape === 'string')) {
+        // R320／#193①：值即形状——deskDataExact 保序逐字（数组比整列、字符串逐字），两翼同一份名册。
+        const want = c.deskDataExact;
+        const same = c.dataShape === 'array'
+          ? Array.isArray(out.data) && JSON.stringify(out.data) === JSON.stringify(want)
+          : typeof out.data === 'string' && out.data === want;
+        if (!same) {
+          fails.push(`${c.case}｜dataShape=${c.dataShape} 值分岔：名册要 ${JSON.stringify(want)} 而扩展壳交 ${JSON.stringify(out.data)?.slice(0, 90)}`);
         }
       } else if (c.expect === 'ok' && dataKeys.length === 0) {
         fails.push(`${c.case}：扩展壳回包的 data ⛔ 是对象＝这一格量不到键集（交回 ${JSON.stringify(out.data)?.slice(0, 90)}）`);
@@ -292,9 +347,18 @@ describe('② 两翼真打：同一颗请求，扩展壳实交 ⇔ 名册记的�
       }
       const okShape = !unAllowedExt.length && !unAllowedDesk.length && observed.join(',') === sorted(allowed).join(',');
       const okDown = out.ok === (c.expect === 'ok')
-        && (c.expect === 'ok' ? (c.dataShape === 'null' ? out.data === null : dataKeys.length > 0) : out.code === c.expectCode);
+        && (c.expect === 'ok'
+          ? (c.dataShape === 'null' ? out.data === null
+            : c.dataShape === 'array'
+              ? Array.isArray(out.data) && JSON.stringify(out.data) === JSON.stringify(c.deskDataExact)
+              : c.dataShape === 'string'
+                ? typeof out.data === 'string' && out.data === c.deskDataExact
+                : dataKeys.length > 0)
+          : out.code === c.expectCode);
       if (okShape && okDown && nestedOk) done.push(c.case);
-      verdicts.push(c.expect === 'ok' ? 'auto' : verdictFor(c.expectCode ?? 'HANDLER_ERROR'));
+      // R320：ok＋extModal 那案过的是闸④的「点头放行」支＝账上 verdict 是 approved（⛔ auto——那颗点头就是账上多出来的一笔事实）；
+      // fail 案过了点头后 handler 照抛 ⇒ catch 侧照 audit('error')，与 verdictFor(BAD_ARGS) 同格。
+      verdicts.push(c.expect === 'ok' ? (c.extModal ? 'approved' : 'auto') : verdictFor(c.expectCode ?? 'HANDLER_ERROR'));
     }
 
     // 每一发都要在账上留下一行（§9.5「每次调用必进账，含被拒」在**人面**这条线上的那一半）。
