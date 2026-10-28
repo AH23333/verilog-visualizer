@@ -270,9 +270,10 @@
     },
     {
       "id": "#201",
-      "state": "open",
+      "state": "closed",
       "title": "`doc` 那条线（⛔ 过通用闸的第四入口）把两支形状**折成没给**：非字符串 `docName` 在扩展壳被消毒成怪名并往那层写表、而桌面退回当前文档＝同一份坏信封两种下落；非数组 `hits` 两壳都折成空批＝回 `bindingsWritten:0` 而账记 auto（#105／#134／#177／#178 那一族）",
-      "owner": "现读（证据在码，⛔ 推测）：扩展壳 `extension/src/customEditors.ts` 那颗 `completeBindings` 支写的是 `String(msg.docName || …)` 与 `Array.isArray(msg.hits) ? msg.hits : []`；桌面 `src-tauri/src/protocol.rs` 同一支写 `docName.as_str().unwrap_or(\"\")` 再退回 `current_doc`。⇒ 两支各有问题：`docName` 那一支是**两壳分岔**（一边把数字或对象消毒成一颗怪名、把绑定表写进那层目录，一边当成没给）；`hits` 那一支是**两壳同坏**（「给了但形状不合」被读成「这批没有」＝报成功而零行可写，与 #178 那颗截断同形）。裁法（安全＞稳定＞性能・不扰正常使用）＝照本仓已落的那颗解析器口径补：显式 `[]` 照收（「这批就是零张」是调用方说得出的真话），缺键与类型不合＝当场 `BAD_REQUEST` 拒单＋上账＋画布那张 `editRefused`（⛔ 静默 no-op、⛔ 让用户自己猜哪颗键打错）；两壳同批改＋成对尺各钉一头。已配＝无（这颗⛔ 是缺陷而⛔ 尺，先落账）；欠＝两壳修法／证人，以及那条线要不要吃通用形状闸（`doc` 线⛔ 走 `executeTool`＝三维只能逐支补，见交接 §8FT）"
+      "owner": "现读（证据在码，⛔ 推测）：扩展壳 `extension/src/customEditors.ts` 那颗 `completeBindings` 支写的是 `String(msg.docName || …)` 与 `Array.isArray(msg.hits) ? msg.hits : []`；桌面 `src-tauri/src/protocol.rs` 同一支写 `docName.as_str().unwrap_or(\"\")` 再退回 `current_doc`。⇒ 两支各有问题：`docName` 那一支是**两壳分岔**（一边把数字或对象消毒成一颗怪名、把绑定表写进那层目录，一边当成没给）；`hits` 那一支是**两壳同坏**（「给了但形状不合」被读成「这批没有」＝报成功而零行可写，与 #178 那颗截断同形）。裁法（安全＞稳定＞性能・不扰正常使用）＝照本仓已落的那颗解析器口径补：显式 `[]` 照收（「这批就是零张」是调用方说得出的真话），缺键与类型不合＝当场 `BAD_REQUEST` 拒单＋上账＋画布那张 `editRefused`（⛔ 静默 no-op、⛔ 让用户自己猜哪颗键打错）；两壳同批改＋成对尺各钉一头。已配＝无（这颗⛔ 是缺陷而⛔ 尺，先落账）；欠＝两壳修法／证人，以及那条线要不要吃通用形状闸（`doc` 线⛔ 走 `executeTool`＝三维只能逐支补，见交接 §8FT）",
+      "closedIn": "R323"
     },
     {
       "id": "#200",

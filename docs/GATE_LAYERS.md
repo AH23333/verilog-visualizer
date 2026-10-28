@@ -1725,3 +1725,12 @@ VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<
 - **口径③：requiresApproval 颗的测试腿，caller 选错＝拒因错位**。fs.writeTextFile 挂 ``requiresApproval:true``：空 uri 过闸②′（在场＋类型）但 CALLER_AGENT 非交互⇒闸④ modal⇒NOT_APPROVED——「args 校验在 HITL 前」只对闸②′成立，⛔ 对 handler 侧的空串检查成立。要验 BAD_ARGS 那张脸就得配能过 HITL 的腿（isOwnUi 豁免＝CALLER_UI），⛔ 指望拒因排序替你选腿。
 - **口径④：helper 的默认 caller 是一颗隐性契约**。``caller ?? CALLER_UI`` 翻成 ``caller ?? CALLER_AGENT`` 前先数清默认腿落在哪几颗 id 上（R322 数清＝默认腿全 17 族、seed 的 grants 绑 'ui'/'mcp:agent' 均不阻 'agent'）——翻转本身零风险的前提是默认腿清单**封闭**，⛔ 是「跑了没红就行」。
 - **读数**：见 CHANGELOG R322（vitest 917/917・cargo 153/153・``build``／``ext:check`` rc=0・api:doc 零漂移；契约 17 行净删・selfClaims 新 claim「20 颗」）。
+
+### ⑤-补127 R323（#201 doc 线必填与形状两维）：「折成没给」是 doc 通道最会撒的谎——两支都当场拒、上账、给画布一张分得出键的脸；「照收」的那半也要问盘面（零张＝零写）；⛔ 走 executeTool 的线每加一颗写面就要自己重扛三维（2026-10-29）
+
+- **口径①：「给了但形状不合」⛔ 读成「这批没有」**。`hits` 非数组被 `unwrap_or_default()`／`Array.isArray()?…:[]` 折成空批 ⇒ 回 `bindingsWritten:0` 而账记 auto——调用方的枪被记成成功（#178 那族「报成功而零行」）。修法两件套：坏形拒单要**分得出哪颗键错**（reason＝badDocName/badHits，⛔ 让用户猜），拒单要**上账＋上屏**（editRefused，⛔ 静默 no-op——屏幕没脸＝用户视角"按了没反应"）。
+- **口径②：消毒＝把坏输入改写成"另一颗看起来像的"再写盘**。`String(123)` → "123" 怪名写表（扩展壳）、`as_str().unwrap_or("")` 退回当前文档（桌面）＝同一份坏信封两种下落。类型不合＝当场拒，⛔ 消毒也⛔ 悄悄退回；「缺键」与「类型不合」分开裁（缺 docName＝没指名＝当前文档，是调用方说得出的真话；给了但不是字符串＝拒）。
+- **口径③：「照收」的那半也要问盘面**。显式 `[]` 照收＝回执 `written:0`＋账 auto——但扩展壳旧形顺手 `writeMeta` 落一颗空表档而桌面不落＝同一发 [] 两种盘面。零张＝零写：落表那步要 `if (plan.length)` 守；「回执对」⛔ 掩盖「盘面分岔」。
+- **口径④：⛔ 走 executeTool 的线，每加一颗写面＝三维（必填/形状/进账）自己重扛一遍**。doc 通道的通用闸不存在——`channelOpen` 只答「线开没开」（闸②前半），形状那维每颗 op 逐支补（R316 edit 支、本批 completeBindings 支）；判据收纯函数（cargo ⛔ 起窗就钉），上账/发脸留在通道臂＝判据可测而副作用可数。
+- **口径⑤：断言「⛔ 动盘」前先问清**谁**会动盘**。`openDoc` 开画布即 `ensureDirsMeta` 建空根表 ⇒ 「文件不存在」是断言不出的（开画布那步就建了）——证**表内容一颗键都没多**（`Object.keys(bindings)` 空），⛔ 证文件存在性。仪器前置（谁先建了什么）写进测试注释，⛔ 让下一颗 # 重踩。
+- **读数**：见 CHANGELOG R323（vitest 918/918・cargo 154/154・``build``／``ext:check`` rc=0・api:doc 零漂移；两壳新格各一）。

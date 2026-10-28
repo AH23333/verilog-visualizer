@@ -1523,6 +1523,60 @@ describe('`.djs` custom editor（片 5-A2：沙盒真源从 localStorage 迁到�
     expect(row?.verdict, '放行那一枪进账＝auto（两壳同一次写盘⛔ 许一种账）').toBe('auto');
   });
 
+  // R323／#201：写全配置那颗信封的两支形状闸。旧形两支都折成没给：`docName` 非字符串被 `String()` 消毒成
+  // 怪名并把表写进那层（桌面却退回当前文档＝同一份坏信封两种下落）；`hits` 缺失或非数组两壳都折成空批
+  // ＝回 `bindingsWritten:0` 而账记 auto（#178 那族「报成功而零行」的 doc 线版本）。新形：拒单＝
+  // `editRefused` 上屏＋`BAD_REQUEST` 上账（⛔ 静默 no-op、⛔ 让用户猜哪颗键打错），显式 `[]` 照收＝零张零写。
+  it('#201：docName 类型不合与 hits 缺失/非数组＝当场拒（editRefused＋账记 error）；显式 [] 照收且回执 written:0、盘上零写', async () => {
+    const { doc, panel } = await openDoc('D:/p/画布甲.djs', { 'D:/p/.vv/api.json': '{"surfacesGlobal":{"doc":true}}' });
+    const before = doc.content;
+    // 开画布本身会 ensureDirsMeta 建那颗空根表（customEditors 那行「建表失败不拦装载」）——所以「⛔ 动盘」
+    // 证的是**表内容一颗键都没多**，⛔ 是文件存在性。
+    const rootTable = vscode.Uri.file('D:/p/.verilogviz.json').path.toLowerCase();
+    const rootBindings = (): string[] => Object.keys((JSON.parse(new TextDecoder().decode(vscode.state.files.get(rootTable)!)) as any).bindings ?? {});
+    expect(rootBindings(), '起手那颗根表是空的＝下面「一颗键都没多」证得了').toEqual([]);
+    panel.fired[0]({ vvh: 'doc', op: 'completeBindings', docName: 123, hits: [{ ctx: '', name: 'u1', file: '部件甲.djs' }] });   // 数字消毒成怪名那一形（旧形会真写表）
+    panel.fired[0]({ vvh: 'doc', op: 'completeBindings', docName: '画布甲.djs' });                                               // hits 缺键
+    panel.fired[0]({ vvh: 'doc', op: 'completeBindings', docName: '画布甲.djs', hits: 'nope' });                                  // 非数组
+    await new Promise((r) => setTimeout(r, 10));
+    const refused = panel.messageLog.filter((m: any) => m.vvh === 'doc' && m.op === 'editRefused' && m.refused === 'completeBindings');
+    expect(refused.map((m: any) => m.reason), '三发坏信封各有一张拒单脸，reason 分得出哪颗键错').toEqual(['badDocName', 'badHits', 'badHits']);
+    expect(panel.messageLog.some((m: any) => m.op === 'bindingsWritten'), '⛔ 一句成功回执＝把坏信封记成「写成了零行」').toBe(false);
+    expect(doc.content).toBe(before);
+    expect(rootBindings(), '怪名那一发旧形会把绑定写进根层表（String(123) → 同层怪名写表）——新形一颗键⛔ 多').toEqual([]);
+
+    // 三发各有一行账：verdict＝error（BAD_REQUEST）、channel＝doc、subject＝ui；note 与桌面逐字同串。
+    await new Promise((r) => setTimeout(r, 5));
+    await vscode.commands.executeCommand('verilogViz.auditFlush');
+    const day = new Date().toISOString().slice(0, 10);
+    const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
+    const rows = (raw.split('\n').filter(Boolean).map((l: string) => JSON.parse(l) as any) as any[])
+      .filter((r: any) => r.ref === 'doc:completeBindings' && r.verdict === 'error');
+    expect(rows.length, '三发坏信封＝账上三行 error（旧形 hits 两支记 auto＝「报成功而零行」的账上半边）').toBe(3);
+    for (const r of rows) {
+      expect(r.channel, '这条线的下落要答得出走的哪条线').toBe('doc');
+      expect(r.subject).toBe('ui');
+    }
+    expect(rows.filter((r: any) => String(r.note ?? '').includes('docName 给了但不是字符串'))).toHaveLength(1);
+    expect(rows.filter((r: any) => String(r.note ?? '').includes('hits 缺失或不是数组'))).toHaveLength(2);
+
+    // 正形照收：显式 [] ＝「这批就是零张」是真话——回执 written:0（画布据此清账＝提示条自灭）、账 auto、
+    // 盘上零写（⛔ 像旧形那样无条件落一颗空 `.verilogviz.json`；桌面同支 `if !plan.is_empty()` 同判）。
+    panel.fired[0]({ vvh: 'doc', op: 'completeBindings', hits: [] });   // docName 缺＝没指名（当前文档），零张照收
+    await new Promise((r) => setTimeout(r, 10));
+    const written = panel.messageLog.filter((m: any) => m.vvh === 'doc' && m.op === 'bindingsWritten');
+    expect(written, '零张也要有回执＝画布据此清账（提示条自灭）').toHaveLength(1);
+    expect(written[0].written).toBe(0);
+    expect(rootBindings(), '零张＝零写：根层表照开画布时那颗空表原样').toEqual([]);
+
+    await new Promise((r) => setTimeout(r, 5));
+    await vscode.commands.executeCommand('verilogViz.auditFlush');
+    const raw2 = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
+    const autoRow = (raw2.split('\n').filter(Boolean).map((l: string) => JSON.parse(l) as any) as any[])
+      .filter((r: any) => r.ref === 'doc:completeBindings' && r.verdict === 'auto').pop();
+    expect(autoRow, '零张照收那一发照旧进账（⛔ 与拒单混同一种 verdict）').toBeTruthy();
+  });
+
   it('#174（R243）：画布那条线也**每一发现读生效账**——中途关掉 `doc` 后下一发保存即被拒，撤掉覆盖档后照旧落盘', async () => {
     // 这一格补的是 #140 那两格的射程外一维：它们各自摆一份**开机就在场**的档（⛔ 重启那一拍⛔ 有证人）。
     // 桌面同一条线每一发重折（`protocol.rs::doc_line_closed` 调 `gates::effective(&root)`），

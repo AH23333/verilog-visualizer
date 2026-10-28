@@ -142,11 +142,31 @@ pub fn doc_act(msg: &Value) -> DocAct<'_> {
     }
 }
 
+/// R323／#201：`completeBindings` 信封的两支形状闸（纯函数——判据收在这儿，`doc_channel` 那臂只管
+/// 上账/发脸，`cargo test` ⛔ 起窗就钉得住）。两支旧形都折成没给：`docName` 给了但⛔ 是字符串
+/// （扩展壳 `String()` 消毒成怪名并把表写进那层，这里却 `as_str().unwrap_or("")` 退回当前文档
+/// ＝同一份坏信封两种下落）；`hits` 缺失或⛔ 是数组（两壳都折成空批＝回 `bindingsWritten:0`
+/// 而账记 auto，#178 那族「报成功而零行」的 doc 线版本）。显式 `[]` 照收（「这批就是零张」是
+/// 调用方说得出的真话）；缺 `docName`／空串也照收（没指名＝当前文档，两壳既有真话）。
+/// 交回 `Some((reason, why))`＝拒单（reason 进 `editRefused` 与账的 digest，why 两壳逐字同串）；`None`＝过关。
+fn complete_bindings_shape_error(msg: &Value) -> Option<(&'static str, String)> {
+    if let Some(v) = msg.get("docName") {
+        if !v.is_string() {
+            return Some(("badDocName", "doc:completeBindings 信封的 docName 给了但不是字符串（旧形两壳一张消毒成怪名写表、一张退回当前文档），已拒这一枪没动盘".to_string()));
+        }
+    }
+    match msg.get("hits") {
+        Some(v) if v.is_array() => None,
+        _ => Some(("badHits", "doc:completeBindings 信封的 hits 缺失或不是数组（「这批就是零张」要显式交 []），已拒这一枪没动盘".to_string())),
+    }
+}
+
 /// 文档通道（`{vvh:'doc', ...}`），词汇与扩展壳 `customEditors.ts` 逐字同一套：
 /// `ready`→宿主推 `init`；`edit`→写盘，写失败→回 `revert`（交磁盘真值，⛔ 让画布揣着一份存不下的内容）；
 /// `completeBindings`→把画布实解真相落进该文档目录层的绑定表，回 `bindingsWritten`。
 /// 出向五颗＝`init`/`revert`/`siblings`/`bindingsWritten`/`editRefused`（名册尺⑮与漂移闸⑥ 钉两壳同一套词）。
-/// ⚠ `editRefused`（R200／#140）＝**策略拒**（闸②前半把这条线关了）：⛔ 动盘、⛔ 走 `revert`——
+/// ⚠ `editRefused`（R200／#140）＝**策略拒**（闸②前半把这条线关了）**或形状拒**（R323／#201：
+/// `completeBindings` 的 `docName`/`hits` 形状不合，reason＝`badDocName`/`badHits`）：⛔ 动盘、⛔ 走 `revert`——
 /// 那一支的语义是"拿磁盘真值盖回画布"，用在策略拒上＝替用户把刚画的工作删了。
 /// ⚠ 这条线自 #140 起**过闸**：`doc:edit` 与 `doc:completeBindings` 落盘前先问 `gates::channel_open(contract,"doc")`。
 /// 闸②的前半（R200／#140）：文档通道那条**线**被工程关掉时，这一枪⛔ 动盘。
@@ -231,6 +251,18 @@ fn doc_channel(app: &AppHandle, state: &State<AppState>, msg: &Value) {
             let trace = trace_id();
             // 这条也是写面（落该文档目录层的绑定表），闸②前半同问（#140）。
             if doc_line_closed(app, state, &trace, "completeBindings", t0.elapsed().as_micros(), &json!({ "reason": "surfaceDenied", "op": "completeBindings" })) {
+                return;
+            }
+            // R323／#201：形状闸——判据收在 `complete_bindings_shape_error`（纯函数），这里只管三件事：
+            // 拒单上屏（`editRefused`，reason 分得出哪颗键错）・上账（`BAD_REQUEST`＝error）・⛔ 动盘
+            // （⛔ 静默 no-op、⛔ 让用户自己猜哪颗键打错——why 两壳逐字同串）。
+            if let Some((reason, why)) = complete_bindings_shape_error(msg) {
+                eprintln!("[vv-host] doc:completeBindings 拒单（{reason}）：{why}");
+                let _ = app.emit("vvh-message", json!({
+                    "vvh": "doc", "op": "editRefused", "refused": "completeBindings",
+                    "reason": reason, "why": why, "trace": trace
+                }));
+                log(&project_root(state), "doc:completeBindings", crate::gates::verdict_for("BAD_REQUEST"), t0.elapsed().as_micros(), &trace, &json!({ "reason": reason, "op": "completeBindings" }), Some(&why), "desktop", "doc");
                 return;
             }
             match complete_bindings(app, state, msg) {
@@ -2300,6 +2332,32 @@ mod envelope_tests {
         assert!(matches!(doc_act(&json!({ "vvh": "doc", "op": "edit" })), DocAct::Edit(None)), "缺正文该读成「没说正文」，⛔ 空文档");
         assert!(matches!(doc_act(&json!({ "vvh": "doc", "op": "edit", "content": 42 })), DocAct::Edit(None)), "类型不合同属坏信封");
         assert!(matches!(doc_act(&json!({ "vvh": "doc", "op": "edit", "content": "" })), DocAct::Edit(Some(""))), "显式空串是合法的清空，⛔ 被拒");
+    }
+
+    #[test]
+    fn a_bad_shape_envelope_is_not_zero_hits() {
+        // R323／#201：`completeBindings` 两支旧形都折成没给——docName 非字符串（扩展壳 `String()` 消毒成
+        // 怪名写表、这里退回当前文档＝同一份坏信封两种下落）与 hits 缺失/非数组（两壳都折成空批＝回
+        // `bindingsWritten:0` 而账记 auto，#178 那族「报成功而零行」）。新形两支都当场拒，reason 分得出哪颗键错。
+        for bad in [json!(123), json!({}), json!([]), json!(null)] {
+            let m = json!({ "vvh": "doc", "op": "completeBindings", "docName": bad, "hits": [] });
+            let (reason, _) = complete_bindings_shape_error(&m)
+                .unwrap_or_else(|| panic!("docName={bad} ⛔ 照收：旧形一张消毒成怪名写表、一张退回当前文档"));
+            assert_eq!(reason, "badDocName");
+        }
+        for m in [
+            json!({ "vvh": "doc", "op": "completeBindings", "docName": "a.djs" }),                // hits 缺键
+            json!({ "vvh": "doc", "op": "completeBindings", "docName": "a.djs", "hits": "nope" }), // 非数组
+            json!({ "vvh": "doc", "op": "completeBindings", "docName": "a.djs", "hits": null }),   // null 也算给了
+        ] {
+            let (reason, _) = complete_bindings_shape_error(&m)
+                .unwrap_or_else(|| panic!("{} ⛔ 照收：旧形折成空批＝回 bindingsWritten:0 而账记 auto", m));
+            assert_eq!(reason, "badHits");
+        }
+        // 正形照收：缺 docName（没指名＝当前文档）、空串 docName、显式空批（「这批就是零张」是真话）。
+        assert!(complete_bindings_shape_error(&json!({ "vvh": "doc", "op": "completeBindings", "hits": [] })).is_none());
+        assert!(complete_bindings_shape_error(&json!({ "vvh": "doc", "op": "completeBindings", "docName": "", "hits": [] })).is_none());
+        assert!(complete_bindings_shape_error(&json!({ "vvh": "doc", "op": "completeBindings", "docName": "a.djs", "hits": [] })).is_none());
     }
 
     // ── R164 桌面编译通路的三颗纯函数／真夹具臂 ─────────────────────────────

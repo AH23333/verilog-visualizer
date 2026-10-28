@@ -499,7 +499,8 @@ async function putBindingsInDir(context: vscode.ExtensionContext, dirRel: string
 /**
  * 「写全配置」的落表面：pairs＝(宿主文档, 实例名, 命中文件)（画布实解真相或宿主模拟）。
  * 判据（跳过/去重/前缀键/按层相对化）住在 `shared/bindingsLayer.completePlan`——桌面壳（Rust）照那颗写镜像，
- * 两壳吃同一份 `shared/bindingsFixtures.json` 成对判。这颗只留 IO：读各宿主的折叠视图 + 一次落表。
+  * 两壳吃同一份 `shared/bindingsFixtures.json` 成对判。这颗只留 IO：读各宿主的折叠视图 + 一次落表。
+  * 零张＝零写（R323／#201）：plan 空（显式 `[]` 照收那一支）⛔ 落表（桌面同支 `if !plan.is_empty()` 同判）。
  * 「已录入⛔ 覆写」按**各宿主文档自身目录链**查表（与编译内核 closureOf 同一把尺）；
  * 旧版只查入口文档链＝深层表里已录的前缀键看不见 ⇒ 用户手写的那条被顶掉。
  */
@@ -519,7 +520,12 @@ export async function completeFromHits(
     const keys = chains.get(ctx) || [];
     return keys.includes(`${ctx}::${inst}`) || keys.includes(inst);   // 该宿主链上已精控/已录入
   });
-  await putBindingsInDir(context, dir, plan);
+  // R323／#201：零张＝零写——plan 空（显式 `[]` 照收那一支）⛔ 再落一颗空表档；桌面同支早有
+  // `if !plan.is_empty()` 守着（旧形这里无条件 writeMeta ⇒ 两壳同一发 [] 一张多出一颗空
+  // `.verilogviz.json`、一张一颗字节⛔ 动）。
+  if (plan.length) {
+    await putBindingsInDir(context, dir, plan);
+  }
   // 交回的串保持**根相对**形状（调用方拿去上屏/记账；表里那颗是本层形状，⛔ 混用）
   return plan.map((e) => {
     const [host, inst] = splitBindingKey(e.key);

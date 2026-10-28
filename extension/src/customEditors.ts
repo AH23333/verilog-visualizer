@@ -164,7 +164,6 @@ export class VvDocProvider implements vscode.CustomEditorProvider<VvCircuitDocum
       // R146 绑定完整性：画布提示条「写全配置」交来**实解真相**（autoHits pairs），
       // 落该文档目录层的 .verilogviz.json；写完回推 bindingsWritten，画布清账重展＝条自灭。
       if (msg.vvh === 'doc' && msg.op === 'completeBindings') {
-        const docName = String(msg.docName || relName(projectRoot(this._context), document.uri));
         // 同一条线的第二颗写面（落该文档目录层的绑定表），闸②前半同问（R200／#140）；生效账也同刷一发（R242／#174）。
         await refreshApiContract(this._context);
         if (!channelOpen('doc')) {
@@ -173,8 +172,26 @@ export class VvDocProvider implements vscode.CustomEditorProvider<VvCircuitDocum
           auditToolCall(this._context, { ref: 'doc:completeBindings', subject: 'ui', channel: 'doc', verdict: 'surface-denied', ms: 0, args: { op: 'completeBindings' }, note: why });
           return;
         }
+        // R323／#201：两支形状闸——`docName` 给了但⛔ 是字符串（旧形 `String()` 把数字消毒成怪名、把表写进
+        // 那层，而桌面退回当前文档＝同一份坏信封两种下落）与 `hits` 缺失或⛔ 是数组（旧形两壳都折成空批
+        // ＝回 `bindingsWritten:0` 而账记 auto，#178 那族「报成功而零行」）。拒单＝`editRefused` 上屏＋
+        // `BAD_REQUEST` 上账（⛔ 静默 no-op、⛔ 让用户猜哪颗键打错，why 与桌面逐字同串）；显式 `[]` 照收
+        // （「这批就是零张」是调用方说得出的真话）；缺 `docName`／空串照收（没指名＝当前文档）。
+        if (msg.docName !== undefined && typeof msg.docName !== 'string') {
+          const why = 'doc:completeBindings 信封的 docName 给了但不是字符串（旧形两壳一张消毒成怪名写表、一张退回当前文档），已拒这一枪没动盘';
+          void document.pushToWebview({ vvh: 'doc', op: 'editRefused', refused: 'completeBindings', reason: 'badDocName', why });
+          auditToolCall(this._context, { ref: 'doc:completeBindings', subject: 'ui', channel: 'doc', verdict: verdictFor('BAD_REQUEST') as AuditVerdict, ms: 0, args: { op: 'completeBindings', reason: 'badDocName' }, note: why });
+          return;
+        }
+        if (!Array.isArray(msg.hits)) {
+          const why = 'doc:completeBindings 信封的 hits 缺失或不是数组（「这批就是零张」要显式交 []），已拒这一枪没动盘';
+          void document.pushToWebview({ vvh: 'doc', op: 'editRefused', refused: 'completeBindings', reason: 'badHits', why });
+          auditToolCall(this._context, { ref: 'doc:completeBindings', subject: 'ui', channel: 'doc', verdict: verdictFor('BAD_REQUEST') as AuditVerdict, ms: 0, args: { op: 'completeBindings', reason: 'badHits' }, note: why });
+          return;
+        }
+        const docName = msg.docName || relName(projectRoot(this._context), document.uri);
         try {
-          const done = await completeFromHits(this._context, docName, Array.isArray(msg.hits) ? msg.hits : []);
+          const done = await completeFromHits(this._context, docName, msg.hits);
           auditToolCall(this._context, { ref: 'doc:completeBindings', subject: 'ui', channel: 'doc', verdict: 'auto', ms: 0, args: { written: done.length } });
           await document.pushToWebview({ vvh: 'doc', op: 'bindingsWritten', written: done.length });
           broadcastBindingsChanged();

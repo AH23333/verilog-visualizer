@@ -7,6 +7,21 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R323（#201 结案·doc 线必填与形状两维）：`completeBindings` 那颗信封的两支形状闸两壳同批落——非字符串 `docName`（旧形扩展壳 `String()` 消毒成怪名写表・桌面退回当前文档＝同一份坏信封两种下落）与 `hits` 缺失/非数组（旧形两壳都折成空批＝回 `bindingsWritten:0` 而账记 auto，#178 那族「报成功而零行」的 doc 线版本）都当场 `BAD_REQUEST` 拒单＋上账＋画布 `editRefused`（⛔ 静默 no-op、⛔ 让用户猜哪颗键打错）；显式 `[]` 照收＝零张零写（顺带收一颗真偏：扩展壳旧形无条件 `writeMeta` 落一颗空表档而桌面 `if !plan.is_empty()` 不落）（2026-10-29）
+
+> 现读起因：doc 通道⛔ 走 `executeTool`——必填/形状/进账三维都⛔ 会被通用闸顺手带上，只能逐支对两壳（R316 收了第三维「坏信封上账」、R200/R242 收了闸②前半，这两支是剩下的两维）。裁法照 #201 owner 预定：显式 `[]` 照收（「这批就是零张」是调用方说得出的真话），缺键与类型不合＝当场 `BAD_REQUEST` 拒单＋上账＋画布那张 `editRefused`。
+
+- **两支形状闸（判据两壳逐字同串）**：`docName` 给了但⛔ 是字符串（数字/对象/数组/null 四形）⇒ `reason:'badDocName'`；`hits` 缺键或⛔ 是数组 ⇒ `reason:'badHits'`；缺 `docName`／空串照收（没指名＝当前文档，两壳既有真话）。拒单三件套：`editRefused`（refused:'completeBindings'，reason 分得出哪颗键错）＋账（`BAD_REQUEST`＝error，digest 记 reason ⛔ 记原值）＋⛔ 动盘。闸序＝闸②前半（surface）在先、形状闸在后（与桌面 edit 臂同序）。
+- **桌面**：判据收在纯函数 `complete_bindings_shape_error`（`protocol.rs`，`doc_act` 旁——`cargo test` ⛔ 起窗就钉得住）；`doc_channel` 的 `CompleteBindings` 臂只管上账/发脸；`doc_channel` 文档注释同批改口（`editRefused`＝策略拒**或形状拒**）。
+- **扩展壳**：`customEditors.ts` 的 `completeBindings` 支两支闸各一段（与 surface 闸同款三件套）；去消毒——`String(msg.docName || …)` ⇒ `msg.docName || relName(…)`（过闸后必为 string/undefined）、`Array.isArray(msg.hits) ? msg.hits : []` ⇒ `msg.hits`（过闸后必为数组）。
+- **顺带收一颗真偏（首跑量到）**：`completeFromHits` 旧形对空 plan 也无条件 `putBindingsInDir` ⇒ 显式 `[]` 照收那一支扩展壳会多落一颗空 `.verilogviz.json`，而桌面 `if !plan.is_empty()` 一颗字节⛔ 动＝两壳同一发 [] 两种盘面。对齐桌面：`if (plan.length)` 才落表（零张＝零写）。
+- **成对尺各钉一头**：cargo `envelope_tests` 新格 `a_bad_shape_envelope_is_not_zero_hits`（纯函数四坏形全拒＋正形三支照收）；vitest `extensionHost.test.ts` 新格 #201（三发坏信封＝三张 `editRefused` 脸按 reason 分得开＋零成功回执＋账上三行 error（channel/doc・subject/ui・note 与桌面逐字同串）＋显式 `[]` 照收回执 `written:0`＋账 auto＋根表零键）。⚠ 首跑量到测试自身的偏：`openDoc` 开画布即 `ensureDirsMeta` 建那颗空根表（「建表失败不拦装载」那行）⇒「⛔ 动盘」证**表内容一颗键都没多**（`Object.keys(bindings)` 空），⛔ 证文件不存在性。
+- **本批⛔ 动**：契约（doc 通道非 tool 面，api:doc 零漂移）・出向词汇（`editRefused` 早就在六颗里，尺⑮照旧）・发送方正常流（DocApp 那发恒 `docName:string + hits:array`，闸零打扰）。
+- **读数（本批最终）**：vitest **918/918（66 档，917→918＝新格一颗）**・cargo **154/154（153→154＝新格一颗）**・`build`／`ext:check` rc=0・api:doc 零漂移（契约未动）。
+- **落账**：**#201 → closed（closedIn R323）**；§8FZ 新节＋队列行迁入（在册 10→9 颗）；GATE ⑤-补127；三处同批。
+
+---
+
 ## [未发布 Unreleased] — R322（#195 结案·ui 宣称与可达入口逐颗定裁）：契约 17 颗摘 `ui`（纯诊断线＋agent 线各有真门）・2 颗保留双证（fs.copyPath/fs.revealInOS）・agentConfig by-design 终局；单测腿 40 直呼点＋四 helper 换腿 CALLER_AGENT（mcp＝真产品线），R243 探针改口（cli caller 证伪）、R187 grab 加 caller 实参（fs.writeTextFile 保 CALLER_UI 过 HITL）（2026-10-28）
 
 > 现读起因：R296/R311 两批把「标 `ui` ⇄ 真有人按得到」的尺立齐（三颗声称层＋下限针＋八格全绿站岗），欠的就是敢动标记——**先配尺后定裁**，本批落裁收口：20 颗宣称里 17 颗的 `ui` 是装饰（桌面人类需求各有别的门、agent 线走 mcp）、2 颗双证保留、agentConfig 的两壳差是闸的 by-design 分岔而非欠账。

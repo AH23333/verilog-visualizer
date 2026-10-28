@@ -3073,3 +3073,16 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **本批⛔ 动**：产品码・闸语义・cargo 翼・mcpserver.rs；api:doc 再生成＋零漂移。
 - **读数（本批最终）**：vitest **917/917（66 档，its 颗数不动）**・cargo **153/153**・``build``/``ext:check`` rc=0・api:doc 零漂移。
 - **队列现读（下一刀）**：**#193**（余＝①真起窗/spawn 五臂的成功支（saveExportFile／revealLastExport／jumpToSource／agentRun／openDoc）・③真 Tauri IPC 注册与 ``emit`` 送达（归真机）——R318 收①的写盘族 State-only 七臂、R319 收②的回包嵌套、R320 收①的写盘族 AppHandle 四臂、R321 收①的闸前拒单四臂）→ **#201**（doc 线必填与形状两维——非字符串 docName 两壳分岔／非数组 hits 两壳同坏）→ **#191** → **#181** → **#161** → 真机待验 **#141／#142／#157／#173／#158**。在册开放**十颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8FZ. R323：#201 结案——doc 线必填与形状两维：`completeBindings` 两支形状闸两壳同批（17→18 空批照收＝零张零写）（2026-10-29）
+
+**为什么现在收**：doc 通道⛔ 走 `executeTool`——三维只能逐支补（R316 收「坏信封上账」、R200/R242 收闸②前半，本批收剩下两维）。裁法照 #201 owner 预定：显式 ``[]`` 照收（零张是真话），缺键与类型不合＝当场 ``BAD_REQUEST`` 拒单＋上账＋画布 ``editRefused``。
+
+- **两支形状闸（判据两壳逐字同串）**：非字符串 ``docName``（旧形扩展壳 ``String()`` 消毒成怪名写表・桌面退回当前文档＝同一份坏信封两种下落）⇒ ``badDocName``；``hits`` 缺失/非数组（旧形两壳都折成空批＝回 ``bindingsWritten:0`` 而账记 auto，#178 那族「报成功而零行」的 doc 线版本）⇒ ``badHits``；缺 ``docName``／空串照收（没指名＝当前文档）。
+- **桌面**：纯函数 ``complete_bindings_shape_error``（cargo ⛔ 起窗就钉）＋``doc_channel`` 臂三件套（editRefused 上屏・BAD_REQUEST 上账・⛔ 动盘）。
+- **扩展壳**：``customEditors.ts`` 两支闸同款三件套＋去消毒（``String()``/``Array.isArray`` 折叠全撤）。
+- **顺带收一颗真偏（首跑量到）**：``completeFromHits`` 空 plan 也无条件落表 ⇒ 扩展壳显式 ``[]`` 那发多一颗空 ``.verilogviz.json`` 而桌面 ``if !plan.is_empty()`` 不落；对齐桌面＝零张零写。
+- **成对尺各钉一头**：cargo ``a_bad_shape_envelope_is_not_zero_hits``（四坏形全拒＋正形三支照收）；vitest #201 新格（三张拒单脸按 reason 分得开＋账三行 error＋``[]`` 照收回执 ``written:0``＋根表零键）。⚠ 仪器自偏照实登：``openDoc`` 开画布即 ``ensureDirsMeta`` 建空根表 ⇒ 「⛔ 动盘」证表内容零键，⛔ 证文件不存在性。
+- **本批⛔ 动**：契约（api:doc 零漂移）・出向词汇（尺⑮照旧）・发送方正常流（DocApp 恒好形，闸零打扰）。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **154/154**・``build``/``ext:check`` rc=0・api:doc 零漂移。
+- **队列现读（下一刀）**：**#193**（余＝①真起窗/spawn 五臂的成功支（saveExportFile／revealLastExport／jumpToSource／agentRun／openDoc）・③真 Tauri IPC 注册与 ``emit`` 送达（归真机）——R318 收①的写盘族 State-only 七臂、R319 收②的回包嵌套、R320 收①的写盘族 AppHandle 四臂、R321 收①的闸前拒单四臂）→ **#191** → **#181** → **#161** → 真机待验 **#141／#142／#157／#173／#158**。在册开放**九颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
