@@ -348,7 +348,7 @@
   ],
   "notInScope": [
     { "method": "revealLastExport", "why": "要宿主记着的落点＋spawn explorer（R212），成功支只在真机；必填表空＝连闸前拒单也摆不出（闸放行后直达臂）" },
-    { "method": "agentConfig", "why": "两壳差的⛔ 是回包形状而是**闸**：扩展壳多一道工作区信任闸（R161）、桌面⛔ 那个概念；成功那支只交 null＝没键集可量。归 #195 逐颗定裁" }
+    { "method": "agentConfig", "why": "两壳差的⛔ 是回包形状而是**闸**：扩展壳多一道工作区信任闸（R161，`dispatch.ts:694`——VS Code 宿主里未信任文件夹⛔ spawn，manifest 的 restrictedUntrustedWorkspaces 横幅只是声明、执行全靠这道闸）、桌面⛔ 那个概念（app 即工作区主人，⭐ 有「外来文件夹可不可信」那道题）——by-design 分岔（R322/#195 定裁终局，⛔ 是欠账）；成功那支只交 null＝没键集可量，留在 notInScope 即终态" }
   ],
   "divergeOk": { "keys": ["trace"], "why": "成功那一支桌面每发都带追踪号、扩展壳⛔ 带（`extensionHost.test.ts` 逐字钉着 `expect(got[1].trace).toBeUndefined()`）。那颗的裁法⛔ 是抹平：`src/lib/host/vscodeHost.ts` 成功只 `resolve(d.data)`，追踪号只有失败那一支有人读（`hostReject` 把 `d.trace` 折成 `err.traceId`）——多一颗没人读的键⛔ 修好任何东西，把它塞进扩展壳反而拆掉那根钉着的针" }
 }

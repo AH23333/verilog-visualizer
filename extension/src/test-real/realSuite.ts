@@ -3,7 +3,8 @@
 // 与 vitest 桩的分工：**这里的 vscode.* 全是真宿主**——真实磁盘/真实 Uri/真实 watcher/
 // 真实回收站（useTrash）/真实命令注册。专门钉「桩保真度债」：copy 静默 no-op、dirs 回填、
 // Uri.parse 形状之类在桩上测不出的差异。
-// 纪律：⛔ modal（HITL/确认弹窗在真机会等人）——本套件全走 CALLER_UI（交互豁免）+ 非模态告示。
+// 纪律：⛔ modal（HITL/确认弹窗在真机会等人）——产品流（fs.*/bindings.*）走 CALLER_UI（交互豁免）+ 非模态告示；
+// 诊断读面（sys.*/res.readProjectFile）R322 起走 CALLER_AGENT（mcp 线＝它们的产品线，ui 面 #195 已裁摘）。
 // 结果：逐步写 `VV_REAL_RESULTS`（JSON）——启动器读它当真值，宿主退出码只作参考。
 // ============================================================================
 import * as assert from 'node:assert/strict';
@@ -12,6 +13,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { executeTool, CALLER_UI } from '../toolRegistry';
+import { CALLER_AGENT } from '../mcpBridge';
 import { registerFilesystemTools } from '../toolsFs';
 import { registerDomainTools } from '../toolsDomain';
 import { registerRpcTools } from '../dispatch';
@@ -57,7 +59,7 @@ export async function run(): Promise<void> {
     } as unknown as vscode.ExtensionContext;
 
   await step('sys.getStatus：真宿主工程根', async () => {
-    const st = await executeTool(ctx, CALLER_UI, 'sys.getStatus', {}) as any;
+    const st = await executeTool(ctx, CALLER_AGENT, 'sys.getStatus', {}) as any;
     // 35＝批次一 10 + 批次二 14 + 阶段三收编的 RPC 9 + 诊断新 2。这颗数⛔ 靠"存在"，它证明的是
     // **真宿主这一条装载线也登记了 `host.*` 那九颗**（漏登记时这里是 26，而 webview 侧照样能用⇒看不见）。
     assert.ok(st.registeredTools >= 35, `registeredTools=${st.registeredTools}`);
@@ -108,14 +110,14 @@ export async function run(): Promise<void> {
   });
 
   await step('sys.listTools：discoverTools 权威 schema', async () => {
-    const out = await executeTool(ctx, CALLER_UI, 'sys.listTools', {}) as any;
+    const out = await executeTool(ctx, CALLER_AGENT, 'sys.listTools', {}) as any;
     const mv = out.tools.find((t: any) => t.id === 'fs.move');
     assert.deepEqual(mv.schema.required, ['src', 'destDir']);
     assert.equal(mv.perm, 'file-write');
   });
 
   await step('sys.selfCheck + sys.describeTool：给 agent 的 D1/D2 两档在真宿主也答得出话', async () => {
-    const out = await executeTool(ctx, CALLER_UI, 'sys.selfCheck', {
+    const out = await executeTool(ctx, CALLER_AGENT, 'sys.selfCheck', {
       probe: { tool: 'fs.rename', args: {} },
     }) as any;
     assert.equal(out.verdict, 'ready', `自检说：${JSON.stringify(out.findings)}`);
@@ -127,7 +129,7 @@ export async function run(): Promise<void> {
     assert.deepEqual(out.drift.pendingHandlers, [], `挂账（契约上账而 handler 未收编）又长出颗数：${out.drift.pendingHandlers.join(', ')}`);
     assert.deepEqual(out.probe.missingArgs, ['uri', 'newName'], '预演必须按同一把 schema.required 尺说缺哪颗实参');
     assert.equal(out.probe.verdict, 'blocked');
-    const d = await executeTool(ctx, CALLER_UI, 'sys.describeTool', {
+    const d = await executeTool(ctx, CALLER_AGENT, 'sys.describeTool', {
       tool: 'host.importLegacyData', surface: 'rpc',
     }) as any;
     // ⚠ 问的是"画布那条线（rpc）能不能打这颗"，所以调用方自己仍用 ui 档——sys.* 刻意⛔ 挂 rpc 面
@@ -189,9 +191,9 @@ export async function run(): Promise<void> {
   });
 
   await step('res.readProjectFile：真读 + 穿越拒', async () => {
-    const r = await executeTool(ctx, CALLER_UI, 'res.readProjectFile', { path: 'gates/fsm.djs' }) as any;
+    const r = await executeTool(ctx, CALLER_AGENT, 'res.readProjectFile', { path: 'gates/fsm.djs' }) as any;
     assert.ok(r.content.includes('cells'));
-    await assert.rejects(executeTool(ctx, CALLER_UI, 'res.readProjectFile', { path: '../escape.v' }));
+    await assert.rejects(executeTool(ctx, CALLER_AGENT, 'res.readProjectFile', { path: '../escape.v' }));
   });
 
   await step('bindings.set：真写目录层 json（同目录裸名）', async () => {
@@ -203,7 +205,7 @@ export async function run(): Promise<void> {
   await step('fs.copyPath + sys.readAudit：真审计账本（写侧↔读侧同口径）', async () => {
     await executeTool(ctx, CALLER_UI, 'fs.copyPath', { uri: jp('gates/fsm.djs') });
     await flushAudit(ctx);
-    const log = await executeTool(ctx, CALLER_UI, 'sys.readAudit', {}) as any;
+    const log = await executeTool(ctx, CALLER_AGENT, 'sys.readAudit', {}) as any;
     assert.equal(log.exists, true, '审计 jsonl 应真落盘');
     assert.ok(log.lines.some((l: any) => l.tool === 'fs.copyPath' && l.verdict === 'auto'));
   });

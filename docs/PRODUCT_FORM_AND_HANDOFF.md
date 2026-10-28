@@ -3059,3 +3059,17 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **本批⛔ 动**：产品码・契约（api:doc 零漂移）・两翼测试码・mcpserver.rs。
 - **读数（本批最终）**：vitest **917/917（66 档，its 颗数不动＝尺数据驱动）**・cargo **153/153**・``build``/``ext:check`` rc=0・api:doc 零漂移。
 - **队列现读（下一刀）**：**#193**（余＝①真起窗/spawn 五臂的成功支（saveExportFile／revealLastExport／jumpToSource／agentRun／openDoc）・③真 Tauri IPC 注册与 ``emit`` 送达（归真机）——R318 收①的写盘族 State-only 七臂、R319 收②的回包嵌套、R320 收①的写盘族 AppHandle 四臂、R321 收①的闸前拒单四臂）→ **#195**（ui 宣称与可达入口逐颗定裁）→ **#201**（doc 线必填与形状两维——非字符串 docName 两壳分岔／非数组 hits 两壳同坏）→ **#191** → **#181** → **#161** → 真机待验 **#141／#142／#157／#173／#158**。在册开放**十一颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8FY. R322：#195 结案——ui 宣称与可达入口逐颗定裁：17 颗摘・2 颗保留双证・agentConfig by-design 终局（2026-10-28）
+
+**为什么现在收**：R296/R311 两批把尺立齐（三颗声称层＋下限针＋八格全绿站岗），欠的就是敢动标记——**先配尺后定裁**，本批落裁收口：裁毕那一刻下限针（被产品 CALLER_UI 调着的颗一颗⛔ 摘）＋差集格（无入口册同步清空）双证人放行。
+
+- **17 颗摘 ``ui``（契约外科手术 17 行净删）**：bindings.explain／circuits.list／compile.closure／compile.hierarchy／project.doctor／res.* 五颗／sys.* 七颗——桌面的人类需求各有别的门（listDocs／status／getConfig／getAllBindings／readSource 等），agent 线照旧 mcp（sys.* 兼 cli）；project.doctor 想要桌面门＝未来带门的批次连标记一起加，⛔ 预支宣称。
+- **2 颗保留双证**：fs.copyPath／fs.revealInOS——层①注册命令＋层③产品调用点双证撑着 ``ui`` 宣称；桌面要不要那两扇门＝桌面产品题。
+- **agentConfig 定裁终局**：两壳差的⛔ 是回包形状而是**闸**——扩展壳多一道工作区信任闸（R161，``dispatch.ts:694``）、桌面⛔ 那个概念（app 即工作区主人）；by-design 分岔写进 ``rpcReplyFaces.json`` notInScope 的 why，⛔ 是欠账。
+- **真机套件六处换腿**：realSuite 的 sys.*/res.readProjectFile 诊断读面 CALLER_UI→CALLER_AGENT——mcp 线才是它们的产品线，真机套件的腿⛔ 是产品宣称的理由，下限针照旧只护产品调用点。
+- **单测腿统一换腿 CALLER_AGENT**：extensionHost.test.ts 的 40 直呼点＋四 helper 换 mcp＝真产品线；R243 探针改口（cli caller 证伪：``surfacesGlobal.cli`` 默认关＋overlay 只许关⇒一律 SURFACE_DENIED；改 seed 关 rpc＋问 rpc 面＋mcp agent 字面量）；R187 grab 加 caller 实参（fs.writeTextFile 挂 requiresApproval＋非交互＝闸④ NOT_APPROVED≠BAD_ARGS⇒保 CALLER_UI 过 HITL）；helper 默认腿翻转（``caller ?? CALLER_AGENT``，默认腿全 17 族）。
+- **名册收口**：``uiSurface.json`` 的 ``无入口`` 册清空＝裁毕常态（格③④仍站岗：后来者标 ui 而⛔ 入口又⛔ 说理由＝当场红）；selfClaims 新 claim「20 颗」（owner=contractUi——后来者动 ui 标记＝这颗先红，名册散文要连着改）。
+- **本批⛔ 动**：产品码・闸语义・cargo 翼・mcpserver.rs；api:doc 再生成＋零漂移。
+- **读数（本批最终）**：vitest **917/917（66 档，its 颗数不动）**・cargo **153/153**・``build``/``ext:check`` rc=0・api:doc 零漂移。
+- **队列现读（下一刀）**：**#193**（余＝①真起窗/spawn 五臂的成功支（saveExportFile／revealLastExport／jumpToSource／agentRun／openDoc）・③真 Tauri IPC 注册与 ``emit`` 送达（归真机）——R318 收①的写盘族 State-only 七臂、R319 收②的回包嵌套、R320 收①的写盘族 AppHandle 四臂、R321 收①的闸前拒单四臂）→ **#201**（doc 线必填与形状两维——非字符串 docName 两壳分岔／非数组 hits 两壳同坏）→ **#191** → **#181** → **#161** → 真机待验 **#141／#142／#157／#173／#158**。在册开放**十颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。

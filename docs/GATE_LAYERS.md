@@ -1717,3 +1717,11 @@ VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<
 - **口径②：notInScope 的理由要跟着必填表走**。revealLastExport／agentConfig 必填表空＝闸放行后直达臂，连闸前拒单这片皮都摆不出——留在 notInScope 且理由写明这层（「必填表空，闸放行后直达臂」），⛔ 让读者以为还有一片没试的拒单皮。
 - **口径③：纯名册批是数据驱动尺的红利，⛔ 是省验证的借口**。两翼的尺都吃同一份名册（vitest 走 ``dispatchAndReply``、cargo 走 ``rpc_reply``），加案零测试代码改动——但验证链照跑全量（vitest 917・cargo 153・build/ext:check・api:doc），首跑全绿照实登「零分岔」（闸本就成对＝R200 束2 硬序＋apiRequired⇄RPC_SCHEMAS 对账的既成果实，本批只是把覆盖伸进去）。
 - **读数**：见 CHANGELOG R321（vitest 917/917・cargo 153/153・``build``／``ext:check`` rc=0・api:doc 零漂移；名册 32→36 案・``notInScope`` 6→2）。
+
+### ⑤-补126 R322（#195 ui 宣称与可达入口逐颗定裁）：宣称层的标记⛔ 靠胆量动——三声称层全绿的尺站着才敢摘；给测试腿换 caller 前先查那颗 caller 的**真放行表**（默认关的总闸＋只许关的 overlay＝cli 证伪）；requiresApproval 颗配非交互 caller＝把 NOT_APPROVED 误读成 BAD_ARGS（2026-10-28）
+
+- **口径①：「标了 ui」是一张可兑现的宣称，摘/留都要证人**。R296/R311 先把尺立齐（三颗声称层＋下限针＋八格），R322 才落裁——顺序⛔ 反：尺没站住就动标记，摘完连「谁当场红」都不知道。裁毕后 ``无入口`` 册清空＝**常态**而非失职：它再长出条目＝有人标了 ui 而⛔ 入口又⛔ 说理由，格③当场红——空册是活着的哨，⛔ 是废弃的表。
+- **口径②：换 caller 腿之前，先读那颗 caller 要过的每一道闸的**生产真相**，⛔ 从词表推**。cli-caller 方案证伪全程：``surfacesGlobal.cli`` 默认 false（契约默认档）＋overlay ``surfacesGlobal`` **只许关**（``apiOverlay.ts`` 只折 false，想开写不进）⇒ cli caller 一律 SURFACE_DENIED——词表里有 ``cli`` ⛔ 等于生产里开得进来。真闸探针要选**那一刻真的对谁都关着**的面（R322 的裁法：seed 关 rpc＋问 rpc 面），「真闸半」与「预演半」才同一发两读数。
+- **口径③：requiresApproval 颗的测试腿，caller 选错＝拒因错位**。fs.writeTextFile 挂 ``requiresApproval:true``：空 uri 过闸②′（在场＋类型）但 CALLER_AGENT 非交互⇒闸④ modal⇒NOT_APPROVED——「args 校验在 HITL 前」只对闸②′成立，⛔ 对 handler 侧的空串检查成立。要验 BAD_ARGS 那张脸就得配能过 HITL 的腿（isOwnUi 豁免＝CALLER_UI），⛔ 指望拒因排序替你选腿。
+- **口径④：helper 的默认 caller 是一颗隐性契约**。``caller ?? CALLER_UI`` 翻成 ``caller ?? CALLER_AGENT`` 前先数清默认腿落在哪几颗 id 上（R322 数清＝默认腿全 17 族、seed 的 grants 绑 'ui'/'mcp:agent' 均不阻 'agent'）——翻转本身零风险的前提是默认腿清单**封闭**，⛔ 是「跑了没红就行」。
+- **读数**：见 CHANGELOG R322（vitest 917/917・cargo 153/153・``build``／``ext:check`` rc=0・api:doc 零漂移；契约 17 行净删・selfClaims 新 claim「20 颗」）。

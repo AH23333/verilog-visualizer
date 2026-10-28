@@ -284,9 +284,10 @@
     },
     {
       "id": "#195",
-      "state": "open",
+      "state": "closed",
       "title": "契约标 `ui` 的工具⇄真入口对账：R296 那两层声称层（注册命令名・桌面臂尾名）看不见**调用点型入口**，R311 已补第三层＋下限针并改掉「`ui` ⛔ 是端点」的错口径；欠的是逐颗定「摘标记」还是「给桌面补 rpc 入口」（`fs.copyPath`／`fs.revealInOS` 这类 surfaces 只有 `ui` 的，在主发货形态连门都⛔ 开）",
-      "owner": "尺＝`tests/unit/uiSurface.test.ts`（R296 起四格：controls 自证抽取不聋・反钉挡住「扫进别的 match 块」・差集⇄名册等式・理由形状；R311 新四格：⑤ 调用点归属＝每颗带 `CALLER_UI` 的档必须归「产品 UI」或「真机套件」一档且两向核对・⑥ **下限针**＝被 `ui` 端点调着的颗必带 `ui`，默认契约也⛔ 许关着 `ui` 总闸・⑦ 层③两向等式＋与「⛔ 入口」互斥＋证据句里那颗档要真含调用点（可反查）・⑧ 桌面⛔ `ui` 端点生产者＝Rust 真调用只有 `rpc` 与 `mcp` 两颗（与 #180 问 `cli` 同判据），本格自带两颗正件防扫描自聋）＋名册＝`shared/uiSurface.json`（`ui端点产品文件`／`ui端点真机套件文件`／`扩展壳UI入口`／`_桌面ui端点`；`_说明`／`_backer`／`_我裁` 三处旧口径同批改口）。颗数⛔ 手打＝由尺现数。⚠ 定裁纪律＝**先配下限针再谈摘/补**：摘掉被 `CALLER_UI` 调着的那颗 id 的 `ui`，闸② `canSurface`（`extension/src/toolRegistry.ts:158`）当场 `SURFACE_DENIED`＝打死扩展壳那批面板与树命令路径（R296 那批「⛔ 入口」里有 5 颗的真入口就是 `extension/src/bindingPanel.ts:50`／`:237` 与 `extension/src/extension.ts:275/289/296/308`）。纯诊断线（`sys.*`・`res.*`）该摘・`project.doctor`／`compile.auditBindings` 那类该给桌面补入口＝产品题逐颗定；摘标记动契约两支＋桌面注册表＋`api:doc` 两遍＋两壳文档，⛔ 与配尺混一批（尺已站立）"
+      "owner": "尺＝`tests/unit/uiSurface.test.ts`（R296 起四格：controls 自证抽取不聋・反钉挡住「扫进别的 match 块」・差集⇄名册等式・理由形状；R311 新四格：⑤ 调用点归属＝每颗带 `CALLER_UI` 的档必须归「产品 UI」或「真机套件」一档且两向核对・⑥ **下限针**＝被 `ui` 端点调着的颗必带 `ui`，默认契约也⛔ 许关着 `ui` 总闸・⑦ 层③两向等式＋与「⛔ 入口」互斥＋证据句里那颗档要真含调用点（可反查）・⑧ 桌面⛔ `ui` 端点生产者＝Rust 真调用只有 `rpc` 与 `mcp` 两颗（与 #180 问 `cli` 同判据），本格自带两颗正件防扫描自聋）＋名册＝`shared/uiSurface.json`（`ui端点产品文件`／`ui端点真机套件文件`／`扩展壳UI入口`／`_桌面ui端点`；`_说明`／`_backer`／`_我裁` 三处旧口径同批改口）。颗数⛔ 手打＝由尺现数。⚠ 定裁纪律＝**先配下限针再谈摘/补**：摘掉被 `CALLER_UI` 调着的那颗 id 的 `ui`，闸② `canSurface`（`extension/src/toolRegistry.ts:158`）当场 `SURFACE_DENIED`＝打死扩展壳那批面板与树命令路径（R296 那批「⛔ 入口」里有 5 颗的真入口就是 `extension/src/bindingPanel.ts:50`／`:237` 与 `extension/src/extension.ts:275/289/296/308`）。纯诊断线（`sys.*`・`res.*`）该摘・`project.doctor`／`compile.auditBindings` 那类该给桌面补入口＝产品题逐颗定；摘标记动契约两支＋桌面注册表＋`api:doc` 两遍＋两壳文档，⛔ 与配尺混一批（尺已站立）",
+      "closedIn": "R322"
     }
   ]
 }

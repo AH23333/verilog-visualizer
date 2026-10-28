@@ -915,12 +915,12 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     vscode.seedText('D:/c1/.vv/api.json', '{}');
     const third = await rpc(vscode.state.panels[0], 'getConfig', {});
     expect(third.ok, '摘掉收窄后下一枪仍被拦＝旧收窄还生效（⛔ 每次从默认账重算的前提破了）：' + JSON.stringify(third)).toBe(true);
-    // 预演读同一刻的账（⛔ "预演说能打、真打被拦"两张脸）：再关 mcp，sys.describeTool 按 surface:'mcp' 的预演要跟真闸同步
-    vscode.seedText('D:/c1/.vv/api.json', JSON.stringify({ surfacesGlobal: { mcp: false } }));
+    // 预演读同一刻的账（⛔ "预演说能打、真打被拦"两张脸）：再关 rpc，sys.describeTool 按 surface:'rpc' 的预演要跟真闸同步
+    vscode.seedText('D:/c1/.vv/api.json', JSON.stringify({ surfacesGlobal: { rpc: false } }));
     const { executeTool } = await import('../../extension/src/toolRegistry');
     const probe: any = await executeTool({ extensionUri: vscode.Uri.file(EXT_DIR) } as any,
-      { surface: 'ui', subject: 'ui', interactive: true }, 'sys.describeTool', { tool: 'host.getConfig', surface: 'mcp' });
-    expect(probe.gates.surfaceGlobalOpen, '契约关了 mcp 总线而预演还说这条线开着＝两张脸').toBe(false);
+      { surface: 'mcp', subject: 'agent', interactive: false }, 'sys.describeTool', { tool: 'host.getConfig', surface: 'rpc' });
+    expect(probe.gates.surfaceGlobalOpen, '契约关了 rpc 总线而预演还说这条线开着＝两张脸').toBe(false);
     // 补两颗分支（R255 并刀：qoder 原另立一格「R241／#174」与本格同判据，现收进本格＝一道判据一份证人）：
     // ① **整份覆盖档撤掉**（读盘失败那一支，⛔ 上面那颗 `{}` 走的是"读到但没内容"）；
     vscode.state.files.delete(vscode.Uri.file('D:/c1/.vv/api.json').path.toLowerCase());
@@ -930,10 +930,10 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     //    `surfaceOpen`（＝总开关 ∧ 那颗自己的集合）要跟着翻，而别的工具⛔ 被连坐。
     vscode.seedText('D:/c1/.vv/api.json', JSON.stringify({ tools: { 'host.getConfig': { surfaces: [] } } }));
     const probe2: any = await executeTool({ extensionUri: vscode.Uri.file(EXT_DIR) } as any,
-      { surface: 'ui', subject: 'ui', interactive: true }, 'sys.describeTool', { tool: 'host.getConfig', surface: 'rpc' });
+      { surface: 'mcp', subject: 'agent', interactive: false }, 'sys.describeTool', { tool: 'host.getConfig', surface: 'rpc' });
     expect(probe2.gates.surfaceOpen, '这颗被裁光 rpc 而预演还说这条线通＝预演读的是上一发的账').toBe(false);
     const probe3: any = await executeTool({ extensionUri: vscode.Uri.file(EXT_DIR) } as any,
-      { surface: 'ui', subject: 'ui', interactive: true }, 'sys.describeTool', { tool: 'host.getAllBindings', surface: 'rpc' });
+      { surface: 'mcp', subject: 'agent', interactive: false }, 'sys.describeTool', { tool: 'host.getAllBindings', surface: 'rpc' });
     expect(probe3.gates.surfaceOpen, '⛔ 一颗裁光就连坐别颗（预演也要说这条线还通）').toBe(true);
   });
 
@@ -1255,9 +1255,10 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     // `apiDoc` 三处**一律读 registry 那颗** ⇒ 往契约 description 里写的"两条下落""帽的口径"没有一位读者
     // （契约 description 只出现在审批文案里，而 read/none 的工具永不审批）。R166/R170 那两次写契约说明＝白写，本批更正。
     await boot({ folders: ['D:/p'] });
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
     const contract = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/api/vv-api.defaults.json'), 'utf8')).tools as Record<string, { description?: string }>;
-    const list: any = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.listTools', {});
+    const list: any = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.listTools', {});
     const host = list.tools.filter((t: any) => String(t.id).startsWith('host.'));
     expect(host.length, 'host.* 一颗都没登记＝这条装载线断了').toBeGreaterThanOrEqual(9);
     const compared = host.filter((t: any) => contract[t.id]?.description);
@@ -1267,7 +1268,7 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
       expect(t.description, `${t.id} 的说明⛔ 等于标题（标题是给 UI 看的那一颗短词）`).not.toBe(t.title);
     }
     // describeTool 那张卡同一颗尺（agent 问"这颗干什么"走的是这一路）
-    const card: any = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.describeTool', { tool: 'host.listSources' });
+    const card: any = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.describeTool', { tool: 'host.listSources' });
     expect(card.card.description).toBe(contract['host.listSources']!.description);
   });
 
@@ -3317,12 +3318,13 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     await boot({ folders: ['D:/a17'], seed: {
       [`D:/a17/.vv/audit/trace-${day}.jsonl`]: '{"verdict":"auto","tool":"fs.copyPath"}\n{"verdict":"error","tool":"fs.delete"}\n',
     } });
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
-    const hyphen = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.readAudit', { date: day }) as any;
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    const hyphen = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.readAudit', { date: day }) as any;
     expect(hyphen.exists).toBe(true);
     expect(hyphen.lines.length).toBe(2);
     // 成对判据（⛔ 只判"归一后读得到"）：两种写法必须交回**同一份**读数
-    const bare = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.readAudit', { date: day.replace(/-/g, '') }) as any;
+    const bare = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.readAudit', { date: day.replace(/-/g, '') }) as any;
     expect(bare).toEqual(hyphen);
   });
 
@@ -3484,9 +3486,10 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
       // 三颗都是"写了但没人读"：`surface`（少个 s）、`ioSchema`（§9.1 那份过期示例教的）、顶层 `unknownTop`
       'D:/p/.vv/api.json': JSON.stringify({ unknownTop: 1, tools: { 'host.getConfig': { surface: ['mcp'], ioSchema: 'schemas/x.json' } } }),
     } });
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
     const RPC = { surface: 'rpc' as const, subject: 'ui', interactive: true };
-    const sc: any = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.selfCheck', {});
+    const sc: any = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.selfCheck', {});
     const r = sc.override.rejects.join(' | ');
     expect(sc.override.present, '覆盖档没被读到＝这三句告警是空话').toBe(true);
     expect(r, `未知字段没被逐颗点名：${r}`).toContain('surface');
@@ -3529,7 +3532,8 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     }));
     await boot({ folders: ['D:/p'], seed: { [`D:/p/.vv/audit/trace-${day}.jsonl`]: rows.join('\n') + '\n' } });
     const { auditToolCall, flushAudit, auditChannelState, AUDIT_ROLL_REF } = await import('../../extension/src/apiAudit');
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
     auditToolCall(ctx(PROD) as never, { ref: 'rollme', subject: 'ui', channel: 'rpc', verdict: 'auto', ms: 1, args: {} });
     await new Promise((r) => setTimeout(r, 0));
     await flushAudit(ctx(PROD) as never);
@@ -3538,7 +3542,7 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect(text).toContain(AUDIT_ROLL_REF);                            // 丢了多少行，账上自己要说
     expect(text).toMatch(/丢弃最旧 \d+ 行/);
     expect((await auditChannelState(ctx(PROD) as never)).lost).toBeGreaterThan(0);
-    const sc: any = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.selfCheck', {});
+    const sc: any = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.selfCheck', {});
     expect(sc.audit.lost).toBeGreaterThan(0);
     expect(String(sc.audit.lastError ?? '')).not.toContain('写盘被挡');  // 上一格的失败⛔ 串到这一格（每例独占账）
     expect(sc.findings.join(' | ')).toMatch(/审计丢账 \d+ 行/);
@@ -3650,18 +3654,19 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
   it('自检·R187：那颗最宽的漏斗——空 uri 与坏路径必须报成"你递的实参不对"（⛔ HANDLER_ERROR）', async () => {
     await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule\n', 'D:/p/.vv/keep.txt': 'x' } });
     const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
     const c = ctx(PROD) as never;
-    const grab = (id: string, args: Record<string, unknown>): Promise<{ ok?: unknown; err?: any }> =>
-      executeTool(c, CALLER_UI, id, args).then((r) => ({ ok: r }), (e) => ({ err: e }));
+    const grab = (id: string, args: Record<string, unknown>, caller: any): Promise<{ ok?: unknown; err?: any }> =>
+      executeTool(c, caller, id, args).then((r) => ({ ok: r }), (e) => ({ err: e }));
 
     // `argUri()` 是每一颗带 uri/path/dir 实参的工具都要过的 helper——它以前裸抛，
     // 于是"你少递了颗路径"在执行器里被折成"工具内部炸了"（R177 那一族的最后一颗，也是射程最宽的一颗）。
-    for (const [id, args] of [
-      ['fs.rename', { uri: '  ', newName: 'x.v' }],
-      ['res.readProjectFile', { path: '' }],
-      ['fs.writeTextFile', { uri: '', content: 'x' }],
+    for (const [id, args, caller] of [
+      ['fs.rename', { uri: '  ', newName: 'x.v' }, CALLER_AGENT],
+      ['res.readProjectFile', { path: '' }, CALLER_AGENT],
+      ['fs.writeTextFile', { uri: '', content: 'x' }, CALLER_UI],
     ] as const) {
-      const r = await grab(id, { ...args });
+      const r = await grab(id, { ...args }, caller);
       expect(r.err?.code, `${id} 的空实参被折成了 ${r.err?.code ?? '成功'}`).toBe('BAD_ARGS');
       expect(String(r.err?.message)).toContain('[API_BAD_ARGS]');
       expect(String(r.err?.hint ?? ''), '拒单不说下一步＝让调用方猜').toBeTruthy();
@@ -3673,7 +3678,7 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
       ['res.readProjectFile', { path: 'C:/Windows/x.v' }, /绝对|盘符/],
     ] as const;
     for (const [id, args, why] of three) {
-      const r = await grab(id, { ...args });
+      const r = await grab(id, { ...args }, CALLER_AGENT);
       expect(r.err?.code, `${id} 的坏路径被折成了 ${r.err?.code ?? '成功'}`).toBe('BAD_ARGS');
       expect(String(r.err?.message), '三种坏路径报同一句泛话＝调用方修不了').toMatch(why);
     }
@@ -3722,8 +3727,9 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
 
   it('批次二·sys.listTools：discoverTools——fs.move 带权威 schema；契约属性齐', async () => {
     await boot({ folders: ['D:/p'] });
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
-    const out = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.listTools', {}) as any;
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    const out = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.listTools', {}) as any;
     expect(out.tools.length).toBeGreaterThanOrEqual(24);
     const mv = out.tools.find((t: any) => t.id === 'fs.move');
     expect(mv.schema.required).toEqual(['src', 'destDir']);
@@ -3736,8 +3742,9 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     await boot({ folders: ['D:/k9'], seed: {
       'D:/k9/.vv/api.json': JSON.stringify({ tools: { 'fs.move': { timeoutMs: 1234, maxConcurrent: 2 } } }),
     } });
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
-    const out = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.listTools', {}) as any;
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    const out = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.listTools', {}) as any;
     const mv = out.tools.find((t: any) => t.id === 'fs.move');
     expect(mv.timeoutMs, '折后 timeoutMs 没上行＝桥的超时分档断了契约源').toBe(1234);
     expect(mv.maxConcurrent, '折后 maxConcurrent 没上行＝并发帽断了契约源').toBe(2);
@@ -3749,13 +3756,14 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
   it('批次二·sys.getStatus + sys.readAudit：状态账 + readLogs 读侧（含未开户形状）', async () => {
     await boot({ folders: ['D:/a'], seed: { 'D:/a/.vv/project.json': '{}', 'D:/a/main.djs': '{"cells":[]}' } });
     const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
-    const st = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.getStatus', {}) as any;
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    const st = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.getStatus', {}) as any;
     expect(st.registeredTools).toBeGreaterThanOrEqual(24);
     expect(st.projectRoot).toContain('D:/a');
     await executeTool(ctx(PROD) as never, CALLER_UI, 'fs.copyPath', { uri: 'D:/a/main.djs' });
     await new Promise((r) => setTimeout(r, 5));
     await vscode.commands.executeCommand('verilogViz.auditFlush');
-    const log = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.readAudit', {}) as any;
+    const log = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.readAudit', {}) as any;
     expect(log.exists).toBe(true);
     expect(log.lines.some((l: any) => l.tool === 'fs.copyPath' && l.verdict === 'auto')).toBe(true);
   });
@@ -3804,10 +3812,11 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
   it('批次二·circuits 族：list 空账 / toggle 翻转进名单 / 翻回', async () => {
     await boot({ folders: ['D:/p'], seed: { 'D:/p/main.djs': '{"cells":[]}' } });
     const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
-    expect((await executeTool(ctx(PROD) as never, CALLER_UI, 'circuits.list', {}) as any).circuits).toEqual([]);
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    expect((await executeTool(ctx(PROD) as never, CALLER_AGENT, 'circuits.list', {}) as any).circuits).toEqual([]);
     const t1 = await executeTool(ctx(PROD) as never, CALLER_UI, 'circuits.toggle', { uri: 'D:/p/main.djs' }) as any;
     expect(t1.isCircuit).toBe(true);
-    expect((await executeTool(ctx(PROD) as never, CALLER_UI, 'circuits.list', {}) as any).circuits).toEqual(['main.djs']);
+    expect((await executeTool(ctx(PROD) as never, CALLER_AGENT, 'circuits.list', {}) as any).circuits).toEqual(['main.djs']);
     const t2 = await executeTool(ctx(PROD) as never, CALLER_UI, 'circuits.toggle', { uri: 'D:/p/main.djs' }) as any;
     expect(t2.isCircuit).toBe(false);
   });
@@ -3818,13 +3827,14 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
       'D:/p/lib/adder.v': 'module adder; endmodule',
       'D:/p/main.djs': '{"cells":[]}',
     } });
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
-    const r = await executeTool(ctx(PROD) as never, CALLER_UI, 'res.readProjectFile', { path: 'lib/adder.v' }) as any;
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    const r = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'res.readProjectFile', { path: 'lib/adder.v' }) as any;
     expect(r.content).toContain('module adder');
-    await expect(executeTool(ctx(PROD) as never, CALLER_UI, 'res.readProjectFile', { path: '../outside.v' })).rejects.toThrow();
-    const l = await executeTool(ctx(PROD) as never, CALLER_UI, 'res.listProject', {}) as any;
+    await expect(executeTool(ctx(PROD) as never, CALLER_AGENT, 'res.readProjectFile', { path: '../outside.v' })).rejects.toThrow();
+    const l = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'res.listProject', {}) as any;
     expect(l.files.map((f: any) => f.name).sort()).toEqual(['lib/adder.v', 'top.v']);   // 根相对（含目录段）
-    const s = await executeTool(ctx(PROD) as never, CALLER_UI, 'res.listSandbox', {}) as any;
+    const s = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'res.listSandbox', {}) as any;
     expect(s.files.map((f: any) => f.name)).toEqual(['main.djs']);
   });
 
@@ -3835,13 +3845,14 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
       'D:/p/.verilogviz.json': JSON.stringify({ bindings: { adder: 'adder.v' } }),
     } });
     const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
-    const c = await executeTool(ctx(PROD) as never, CALLER_UI, 'compile.closure', { uri: 'D:/p/top.v' }) as any;
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    const c = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'compile.closure', { uri: 'D:/p/top.v' }) as any;
     expect(c.topModule).toBe('top');
     expect(c.files).toContain('adder.v');                        // 已显式绑定 ⇒ 定义文件入闭包
     expect(c.bindingErrors ?? []).toEqual([]);
     // 未绑定的对照面：拆表 ⇒ 实例进 bindingErrors（R152：⛔ 同名自动兜底）
     await executeTool(ctx(PROD) as never, CALLER_UI, 'bindings.set', { celltype: 'adder', part: null });
-    const c2 = await executeTool(ctx(PROD) as never, CALLER_UI, 'compile.closure', { uri: 'D:/p/top.v' }) as any;
+    const c2 = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'compile.closure', { uri: 'D:/p/top.v' }) as any;
     expect(c2.files).not.toContain('adder.v');
     expect((c2.bindingErrors ?? []).some((s: string) => s.includes('adder'))).toBe(true);
   });
@@ -3867,17 +3878,18 @@ describe('阶段三·给 agent 的四档深度（D0 全表／D1 单颗预演／D
       'D:/z1/.vv/api.json': JSON.stringify({ tools: { 'host.getAllBindings': { surfaces: [] } } }),   // 工程把这颗的端点裁光
       'D:/z1/main.djs': '{"cells":[]}',
     } });
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
-    const d = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.describeTool', { tool: 'fs.rename' }) as any;
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    const d = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.describeTool', { tool: 'fs.rename' }) as any;
     expect(d.card.schema.properties.uri).toBeTruthy();                       // registry 卡（标题/描述/参数 schema）
     expect(d.contract.perm).toBe('file-write');                              // 契约卡（perm/sideEffects/surfaces/审批）
     expect(d.gates.missingArgs).toEqual(['uri', 'newName']);                  // 必填预演与 executeTool 同一把尺（同一份 schema.required）
     expect(d.gates.verdict).toBe('blocked');
     expect(d.gates.blockers.filter((s: string) => /缺必填实参/.test(s))).toHaveLength(1);
-    const ok = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.describeTool',
+    const ok = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.describeTool',
       { tool: 'fs.rename', args: { uri: 'D:/z1/main.djs', newName: 'x.djs' } }) as any;
     expect(ok.gates.verdict).toBe('ready');                                  // 补齐实参＝预演放行（仍⛔ 执行）
-    const cut = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.describeTool',
+    const cut = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.describeTool',
       { tool: 'host.getAllBindings', surface: 'rpc' }) as any;
     expect(cut.gates.surfaceOpen).toBe(false);                               // 工程覆盖裁光端点，预演当场说得出
     expect(cut.gates.blockers.filter((s: string) => /端点未开放/.test(s))).toHaveLength(1);
@@ -3887,34 +3899,35 @@ describe('阶段三·给 agent 的四档深度（D0 全表／D1 单颗预演／D
     expect(cut.gates.blockers[0]).toContain('契约里这颗的 surfaces');
     // R160 批次三开闸后改判：agent 那条线（mcp）**总闸已开**——sys.selfCheck 在 mcp 面预演＝ready；
     // "总闸关着进不来"的取证位换给 cli（仍关）。放开写面进 mcp＝逐颗显式拍板（vscodeShell ⑤ 锁看着）。
-    const mcp = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.describeTool', { tool: 'sys.selfCheck', surface: 'mcp' }) as any;
+    const mcp = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.describeTool', { tool: 'sys.selfCheck', surface: 'mcp' }) as any;
     expect(mcp.gates.surfaceInTool).toBe(true);
     expect(mcp.gates.surfaceGlobalOpen).toBe(true);
     expect(mcp.gates.verdict).toBe('ready');
-    const cli = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.describeTool', { tool: 'sys.selfCheck', surface: 'cli' }) as any;
+    const cli = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.describeTool', { tool: 'sys.selfCheck', surface: 'cli' }) as any;
     expect(cli.gates.surfaceInTool).toBe(true);
     expect(cli.gates.surfaceGlobalOpen).toBe(false);
     expect(cli.gates.blockers[0]).toContain('surfacesGlobal');
     // 词表外的 surface 实参⛔ 静默采纳（那会把"我写错了"读成"那条线不通"）：回落并如实记一笔
-    const typo = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.describeTool', { tool: 'fs.rename', surface: 'ipc' }) as any;
+    const typo = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.describeTool', { tool: 'fs.rename', surface: 'ipc' }) as any;
     expect(typo.asked.surfaceFallback).toBe(true);
-    expect(typo.asked.surface).toBe('ui');                                   // 按调用方自己那条判
+    expect(typo.asked.surface).toBe('mcp');                                   // 按调用方自己那条判
     expect(typo.gates.surfaceOpen).toBe(true);
-    const ghost = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.describeTool', { tool: 'no.such' }) as any;
+    const ghost = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.describeTool', { tool: 'no.such' }) as any;
     expect(ghost.card).toBeNull();
     expect(ghost.contract).toBeNull();
     expect(ghost.gates.blockers.filter((s: string) => /未登记|契约缺账/.test(s))).toHaveLength(2);   // 闸①双查的两半各说一句
     await flush();
-    const log = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.readAudit', { limit: 200 }) as any;
+    const log = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.readAudit', { limit: 200 }) as any;
     expect(log.lines.filter((l: any) => l.tool === 'fs.rename')).toEqual([]);                       // 正件：预演⛔ 碰 handler
     expect(log.lines.some((l: any) => l.tool === 'sys.describeTool' && l.verdict === 'auto')).toBe(true);
   });
 
   it('D2 sys.selfCheck：挂账⛔ 算故障，而档案告警/覆盖被拒/缓冲三张脸必进 findings', async () => {
     await boot({ folders: ['D:/z2'], seed: { 'D:/z2/.vv/project.json': '{"kind":"project"}' } });
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
     await flush();                                                            // 先清缓冲：pending 不许是别的用例留下的
-    const s = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.selfCheck', { probe: { tool: 'fs.rename', args: {} } }) as any;
+    const s = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.selfCheck', { probe: { tool: 'fs.rename', args: {} } }) as any;
     expect(s.audit.ready).toBe(true);
     expect(s.audit.pending).toBe(0);
     expect(s.drift.registeredOffContract).toEqual([]);                        // 契约说谎那一半＝真故障
@@ -3925,12 +3938,12 @@ describe('阶段三·给 agent 的四档深度（D0 全表／D1 单颗预演／D
     expect(s.probe.verdict).toBe('blocked');                                  // probe＝顺手预演一颗，与 D1 同尺
     expect(s.probe.missingArgs).toEqual(['uri', 'newName']);
 
-    // 档案告警：绑了不存在的 profile＝该调用方 fail-closed；ui 未绑＝照旧放行（所以这颗自检打得响）
+    // 档案告警：绑了不存在的 profile＝该调用方 fail-closed；agent 未绑＝照旧放行（所以这颗自检打得响）
     await boot({ folders: ['D:/z3'], seed: {
       'D:/z3/.vv/project.json': '{"kind":"project"}',
       'D:/z3/.vv/api.grants.json': JSON.stringify({ schemaVersion: '0.3.1', subjects: { 'mcp:agent': 'ghost' }, profiles: {} }),
     } });
-    const g = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.selfCheck', {}) as any;
+    const g = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.selfCheck', {}) as any;
     expect(g.grants.present).toBe(true);
     expect(g.grants.active).toBe(true);
     expect(g.grants.bound['mcp:agent']).toEqual([]);                          // fail-closed 落进读数＝白名单空
@@ -3943,7 +3956,7 @@ describe('阶段三·给 agent 的四档深度（D0 全表／D1 单颗预演／D
       'D:/z4/.vv/project.json': '{"kind":"project"}',
       'D:/z4/.vv/api.json': JSON.stringify({ tools: { 'host.getConfig': { perm: 'write' } } }),
     } });
-    const o = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.selfCheck', {}) as any;
+    const o = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.selfCheck', {}) as any;
     expect(o.override.present).toBe(true);
     expect(o.override.rejects.join('')).toContain('固有属性');
     expect(o.override.narrowed).toBe(false);
@@ -4002,10 +4015,11 @@ describe('R160 批次四 四-1：活体探针（activationTrail / sys.ping / sys
     await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule' } });
     // 桥补点在 activate 尾部的 promise 链上（读覆盖档→起桥）——负载下可能晚于 boot 的那一拍 setTimeout(0)，
     // ⛔ 把"再等一拍"的时序赌注写进逐字序断言（首跑 flake 亲证）；轮询到 bridge 落账或超时，两态都如实。
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
     let r: any;
     for (let i = 0; i < 20; i++) {
-      r = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.ping', {});
+      r = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.ping', {});
       // 轮询到**补点落账**（⛔ 只看 skipped——skipped 在 startMcpBridge 同步体里写，mark 在其后的 .then，两者间有竞）
       if (/^bridge:/.test(String(r.activation.checkpoints[r.activation.checkpoints.length - 1]?.stage || ''))) break;
       await new Promise((res) => setTimeout(res, 10));
@@ -4037,17 +4051,18 @@ describe('R160 批次四 四-1：活体探针（activationTrail / sys.ping / sys
 
   it('sys.ctxSnapshot：编辑器在场报编辑器；webview 抢焦（编辑器=undefined）时 lastTextUri 粘滞照报——null 也是真话', async () => {
     await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule' } });
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
     const doc = await vscode.workspace.openTextDocument(vscode.Uri.file('D:/p/top.v'));
     vscode.state.activeEditor = { document: doc, viewColumn: 1, revealRange: () => { } };
     for (const fn of vscode.state.activeEditorListeners) await fn(vscode.state.activeEditor);   // 真宿主语义：事件驱动 trackLastTextEditor
-    let c = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.ctxSnapshot', {}) as any;
+    let c = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.ctxSnapshot', {}) as any;
     expect(c.activeEditor.path).toContain('top.v');
     expect(c.lastTextUri).toContain('top.v');
     expect(c.compilePanel.open).toBe(true);                    // boot 的自动开面板路（PROD+内置＝弹）
     vscode.state.activeEditor = undefined;                     // webview/custom editor 抢焦＝真宿主语义
     for (const fn of vscode.state.activeEditorListeners) await fn(undefined);
-    c = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.ctxSnapshot', {}) as any;
+    c = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.ctxSnapshot', {}) as any;
     expect(c.activeEditor).toBe(null);
     expect(c.lastTextUri).toContain('top.v');                  // 粘滞不丢（P3 案族）
     expect(Array.isArray(c.visibleTabs)).toBe(true);           // 桩无 tabGroups＝[]，字段必须在
@@ -4055,8 +4070,9 @@ describe('R160 批次四 四-1：活体探针（activationTrail / sys.ping / sys
 
   it('sys.getStatus 扩容：活体四格（activation/bridge/openDocs/lastCompile）齐活且形状如实', async () => {
     await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule' } });
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
-    const g = await executeTool(ctx(PROD) as never, CALLER_UI, 'sys.getStatus', {}) as any;
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    const g = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.getStatus', {}) as any;
     expect(g.activation.done).toBe(true);
     expect(g.bridge).toHaveProperty('listening');
     expect(Array.isArray(g.openDocs)).toBe(true);
@@ -4066,8 +4082,9 @@ describe('R160 批次四 四-1：活体探针（activationTrail / sys.ping / sys
 
 describe('R160 批次四 四-2：绑定链可解释性双枪（bindings.explain / res.readBindingTables）', () => {
   const explain = async (doc: string, instance: string) => {
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
-    return await executeTool(ctx(PROD) as never, CALLER_UI, 'bindings.explain', { doc, instance }) as any;
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    return await executeTool(ctx(PROD) as never, CALLER_AGENT, 'bindings.explain', { doc, instance }) as any;
   };
   it('resolved（前缀键命中）：hit 形状/经路/文件三格如实', async () => {
     await boot({ folders: ['D:/p'], seed: {
@@ -4103,8 +4120,9 @@ describe('R160 批次四 四-2：绑定链可解释性双枪（bindings.explain 
     expect(r.hint).toContain('bindings.set');
     expect(r.hint).toContain('top.v::adder');
     // 与闭包同尺证人：closureOf 对同一现场报 BINDING_MISSING（两枪⛔ 分家）
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
-    const job = await executeTool(ctx(PROD) as never, CALLER_UI, 'compile.closure', { uri: 'D:/p/top.v' }) as any;
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    const job = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'compile.closure', { uri: 'D:/p/top.v' }) as any;
     expect(String((job.bindingErrors || []).join(''))).toContain('BINDING_MISSING');
   });
   it('NO_SUCH_INSTANCE：解析器眼里没这颗⇒点名在场实例', async () => {
@@ -4143,8 +4161,9 @@ describe('R160 批次四 四-2：绑定链可解释性双枪（bindings.explain 
       'D:/p/.verilogviz.json': JSON.stringify({ circuits: ['x.djs'], bindings: { a: 'b.djs' }, mine: 1 }),
       'D:/p/sub/.verilogviz.json': JSON.stringify({ circuits: [], bindings: { 'main.djs::c': 'd.djs' } }),
     } });
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
-    const t = await executeTool(ctx(PROD) as never, CALLER_UI, 'res.readBindingTables', { doc: 'sub/main.djs' }) as any;
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    const t = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'res.readBindingTables', { doc: 'sub/main.djs' }) as any;
     expect(t.chain.map((l: any) => l.dir)).toEqual(['/', 'sub']);
     expect(t.chain[0].exists).toBe(true);
     expect(t.chain[0].extraKeys).toEqual(['mine']);
@@ -4275,8 +4294,9 @@ describe('R157 绑定链六连（2026-10-18 用户绑定链实机投诉）：树
 
 describe('R160 批次四 四-3：解析并呈与层次树（res.parseFile / compile.hierarchy）', () => {
   const call = async (id: string, args: Record<string, unknown>) => {
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
-    return await executeTool(ctx(PROD) as never, CALLER_UI, id, args) as any;
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    return await executeTool(ctx(PROD) as never, CALLER_AGENT, id, args) as any;
   };
 
   it('parseFile 双栏并呈：main 端口/连接结构化、lite 名单——P5 案底（dff 族）当场可见', async () => {
@@ -4404,9 +4424,10 @@ describe('R160 批次四 四-3：解析并呈与层次树（res.parseFile / comp
 });
 
 describe('R160 批次四 四-4：错误契约 v2 九码满表 + project.doctor 聚合', () => {
-  const call = async (id: string, args: Record<string, unknown>) => {
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
-    return executeTool(ctx(PROD) as never, CALLER_UI, id, args) as Promise<any>;
+  const call = async (id: string, args: Record<string, unknown>, caller?: any) => {
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    return executeTool(ctx(PROD) as never, caller ?? CALLER_AGENT, id, args) as Promise<any>;
   };
   const flushAudit = async () => {
     await new Promise((r) => setTimeout(r, 5));
@@ -4435,7 +4456,7 @@ describe('R160 批次四 四-4：错误契约 v2 九码满表 + project.doctor �
 
   it('抛出的错误一律折码补号：traceId＝执行器号＝账上那一行（R187 后触发点是带因的 BAD_ARGS）', async () => {
     await boot({ folders: ['D:/h'], seed: { 'D:/h/.vv/project.json': '{"kind":"project"}' } });
-    const err = await call('fs.copyPath', { uri: '' }).catch((e: any) => e);
+    const err = await call('fs.copyPath', { uri: '' }, { surface: 'ui', subject: 'ui', interactive: true }).catch((e: any) => e);
     // 旧版这一格钉的是 `HANDLER_ERROR`——因为 `argUri` 当时裸抛、执行器只能兜底折码。
     // R187 把那颗归位成 BAD_ARGS 之后，这一格**判据不变的那一维**（号与账）照钉：拒单一律带 traceId，
     // 且账上那一行的 traceId 就是调用方拿到的那一串。`HANDLER_ERROR` 那一码留着当兜底（见下一格的禁项尺）。
@@ -4534,8 +4555,9 @@ describe('R160 批次四 四-4：错误契约 v2 九码满表 + project.doctor �
 
 describe('R160 API 深度战役证人（2026-10-19 真管道 400+ 枪揪出的四族缺陷，修后永久回钉）', () => {
   const call = async (id: string, args: Record<string, unknown>, caller?: any) => {
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
-    return executeTool(ctx(PROD) as never, caller ?? CALLER_UI, id, args) as Promise<any>;
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    return executeTool(ctx(PROD) as never, caller ?? CALLER_AGENT, id, args) as Promise<any>;
   };
   const AGENT_MCP = { surface: 'mcp', subject: 'mcp:agent', interactive: false };
 
@@ -4654,8 +4676,9 @@ describe('R160 API 深度战役证人（2026-10-19 真管道 400+ 枪揪出的�
 
 describe('R160 API 深度战役二波证人（2026-10-19 接手代理：第五族类型闸——String()/Number() 强转谎报 + NaN 帽旁路）', () => {
   const call = async (id: string, args: Record<string, unknown>, caller?: any) => {
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
-    return executeTool(ctx(PROD) as never, caller ?? CALLER_UI, id, args) as Promise<any>;
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    return executeTool(ctx(PROD) as never, caller ?? CALLER_AGENT, id, args) as Promise<any>;
   };
 
   it('必填 string 实参非字符串五形（null/42/{}/["a"]/true）→ BAD_ARGS（修前 String() 强转谎报 ok:true NOT_FOUND，["a"] 还静默收首元素）', async () => {

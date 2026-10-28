@@ -17,17 +17,17 @@
 |---|---|---|---|---|---|---|---|
 | `bindings.audit` | Audit binding integrity | read | none | ui/mcp | — | `bindings.audit` | 0.2.0 |
 | `bindings.complete` | Write complete bindings | config-write | config-write | ui/mcp | — | `bindings.complete` | 0.2.0 |
-| `bindings.explain` | Single-instance resolution trace | read | none | ui/mcp | — | `bindings.explain` | 0.4.0 |
+| `bindings.explain` | Single-instance resolution trace | read | none | mcp | — | `bindings.explain` | 0.4.0 |
 | `bindings.get` | Read bindings | read | none | ui/mcp | — | `bindings.get` | 0.2.0 |
 | `bindings.materialize` | Persist auto-bindings | config-write | config-write | ui/mcp | — | `bindings.materialize` | 0.2.0 |
 | `bindings.set` | Write binding | config-write | config-write | ui/mcp | — | `bindings.set` | 0.2.0 |
-| `circuits.list` | Read circuits list | read | none | ui/mcp | — | `circuits.list` | 0.2.0 |
+| `circuits.list` | Read circuits list | read | none | mcp | — | `circuits.list` | 0.2.0 |
 | `circuits.toggle` | Toggle part role | config-write | config-write | ui/mcp | — | `verilogViz.togglePartRole` | 0.2.0 |
 | `compile.auditBindings` | Audit unregistered instances (read-only) | read | none | ui | — | `verilogViz.auditBindings` | 0.1.0 |
-| `compile.closure` | Dependency closure | read | none | ui/mcp | — | `compile.closure` | 0.2.0 |
+| `compile.closure` | Dependency closure | read | none | mcp | — | `compile.closure` | 0.2.0 |
 | `compile.compileAndShow` | Compile & view circuit | process | process | ui/mcp | — | `verilogViz.compileAndShow` | 0.1.0 |
 | `compile.completeBindings` | Bulk-write bindings (complete the table) | config-write | config-write | ui/mcp | — | `verilogViz.completeBindings` | 0.1.0 |
-| `compile.hierarchy` | Instance hierarchy (same owner as the tree) | read | none | ui/mcp | — | `compile.hierarchy` | 0.4.0 |
+| `compile.hierarchy` | Instance hierarchy (same owner as the tree) | read | none | mcp | — | `compile.hierarchy` | 0.4.0 |
 | `fs.copyPath` | Copy path | read | none | ui | — | `verilogViz.copyPath` | 0.2.0 |
 | `fs.createFile` | Create file | file-write | file-write | ui/mcp | — | `verilogViz.newVerilogFile` | 0.2.0 |
 | `fs.createFolder` | Create folder | file-write | file-write | ui/mcp | — | `verilogViz.newSandboxFolder` | 0.2.0 |
@@ -63,20 +63,20 @@
 | `host.status` | Read the shell's posture | read | none | rpc | — | `status` | 0.5.2 |
 | `host.updateConfig` | Update host config | config-write | config-write | rpc | — | `updateConfig` | 0.5.2 |
 | `host.writeTextFile` | Write a text body (desktop bridge) | file-write | file-write | rpc | — | `writeTextFile` | 0.5.2 |
-| `project.doctor` | Project semantic checkup (kernel aggregation) | read | none | ui/mcp | — | `project.doctor` | 0.4.0 |
-| `res.listProject` | List compile-domain files | read | none | ui/mcp | — | `res.listProject` | 0.2.0 |
-| `res.listSandbox` | List sandbox-domain files | read | none | ui/mcp | — | `res.listSandbox` | 0.2.0 |
-| `res.parseFile` | Parser raw output, side by side | read | none | ui/mcp | — | `res.parseFile` | 0.4.0 |
-| `res.readBindingTables` | Per-layer binding table verbatim | read | none | ui/mcp | — | `res.readBindingTables` | 0.4.0 |
-| `res.readProjectFile` | Read project file | read | none | ui/mcp | — | `res.readProjectFile` | 0.2.0 |
-| `sys.ctxSnapshot` | Host implicit-state snapshot (reported as-is) | read | none | ui/mcp/cli | — | `sys.ctxSnapshot` | 0.4.0 |
-| `sys.describeTool` | Single-tool deep card (with gate pre-run) | read | none | ui/mcp/cli | — | `sys.describeTool` | 0.3.0 |
+| `project.doctor` | Project semantic checkup (kernel aggregation) | read | none | mcp | — | `project.doctor` | 0.4.0 |
+| `res.listProject` | List compile-domain files | read | none | mcp | — | `res.listProject` | 0.2.0 |
+| `res.listSandbox` | List sandbox-domain files | read | none | mcp | — | `res.listSandbox` | 0.2.0 |
+| `res.parseFile` | Parser raw output, side by side | read | none | mcp | — | `res.parseFile` | 0.4.0 |
+| `res.readBindingTables` | Per-layer binding table verbatim | read | none | mcp | — | `res.readBindingTables` | 0.4.0 |
+| `res.readProjectFile` | Read project file | read | none | mcp | — | `res.readProjectFile` | 0.2.0 |
+| `sys.ctxSnapshot` | Host implicit-state snapshot (reported as-is) | read | none | mcp/cli | — | `sys.ctxSnapshot` | 0.4.0 |
+| `sys.describeTool` | Single-tool deep card (with gate pre-run) | read | none | mcp/cli | — | `sys.describeTool` | 0.3.0 |
 | `sys.exec` | 跑一条命令（逃生舱） | process | process | mcp | **HITL** | `shell.exec` | 0.1.0 |
-| `sys.getStatus` | Host status | read | none | ui/mcp/cli | — | `sys.getStatus` | 0.2.0 |
-| `sys.listTools` | Tool discovery | read | none | ui/mcp/cli | — | `sys.listTools` | 0.2.0 |
-| `sys.ping` | Liveness probe | read | none | ui/mcp/cli | — | `sys.ping` | 0.4.0 |
-| `sys.readAudit` | Read call audit | read | none | ui/mcp/cli | — | `sys.readAudit` | 0.2.0 |
-| `sys.selfCheck` | Calling-layer self-check (the agent's first shot) | read | none | ui/mcp/cli | — | `sys.selfCheck` | 0.3.0 |
+| `sys.getStatus` | Host status | read | none | mcp/cli | — | `sys.getStatus` | 0.2.0 |
+| `sys.listTools` | Tool discovery | read | none | mcp/cli | — | `sys.listTools` | 0.2.0 |
+| `sys.ping` | Liveness probe | read | none | mcp/cli | — | `sys.ping` | 0.4.0 |
+| `sys.readAudit` | Read call audit | read | none | mcp/cli | — | `sys.readAudit` | 0.2.0 |
+| `sys.selfCheck` | Calling-layer self-check (the agent's first shot) | read | none | mcp/cli | — | `sys.selfCheck` | 0.3.0 |
 
 ## 工具详情（参数 schema）
 

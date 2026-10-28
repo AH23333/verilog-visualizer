@@ -88,6 +88,13 @@
       "why": "折叠表的非空正件标题"
     },
     {
+      "file": "shared/uiSurface.json",
+      "anchor": "标 `ui` 的 20 颗",
+      "number": 20,
+      "owner": "contractUi",
+      "why": "R322/#195 定裁收口那句：契约里标 ui 的颗数（摘 17 后每颗都有三声称层之一的真入口）——后来者动 ui 标记＝这颗先红，名册散文要连着改"
+    },
+    {
       "file": "README.md",
       "anchor": "名册现读 80 格",
       "number": 80,

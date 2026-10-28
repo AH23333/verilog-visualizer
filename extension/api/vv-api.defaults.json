@@ -344,7 +344,6 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "ui",
         "mcp"
       ],
       "ref": "bindings.explain",
@@ -356,7 +355,6 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "ui",
         "mcp"
       ],
       "ref": "circuits.list",
@@ -379,7 +377,6 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "ui",
         "mcp"
       ],
       "ref": "res.readProjectFile",
@@ -391,7 +388,6 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "ui",
         "mcp"
       ],
       "ref": "res.listProject",
@@ -403,7 +399,6 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "ui",
         "mcp"
       ],
       "ref": "res.listSandbox",
@@ -415,7 +410,6 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "ui",
         "mcp"
       ],
       "ref": "res.readBindingTables",
@@ -427,7 +421,6 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "ui",
         "mcp"
       ],
       "ref": "res.parseFile",
@@ -439,7 +432,6 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "ui",
         "mcp"
       ],
       "ref": "project.doctor",
@@ -451,7 +443,6 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "ui",
         "mcp"
       ],
       "ref": "compile.hierarchy",
@@ -463,7 +454,6 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "ui",
         "mcp"
       ],
       "ref": "compile.closure",
@@ -475,7 +465,6 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "ui",
         "mcp",
         "cli"
       ],
@@ -488,7 +477,6 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "ui",
         "mcp",
         "cli"
       ],
@@ -501,7 +489,6 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "ui",
         "mcp",
         "cli"
       ],
@@ -514,7 +501,6 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "ui",
         "mcp",
         "cli"
       ],
@@ -527,7 +513,6 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "ui",
         "mcp",
         "cli"
       ],
@@ -540,7 +525,6 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "ui",
         "mcp",
         "cli"
       ],
@@ -553,7 +537,6 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "ui",
         "mcp",
         "cli"
       ],

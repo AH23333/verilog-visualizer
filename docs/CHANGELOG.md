@@ -7,6 +7,26 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R322（#195 结案·ui 宣称与可达入口逐颗定裁）：契约 17 颗摘 `ui`（纯诊断线＋agent 线各有真门）・2 颗保留双证（fs.copyPath/fs.revealInOS）・agentConfig by-design 终局；单测腿 40 直呼点＋四 helper 换腿 CALLER_AGENT（mcp＝真产品线），R243 探针改口（cli caller 证伪）、R187 grab 加 caller 实参（fs.writeTextFile 保 CALLER_UI 过 HITL）（2026-10-28）
+
+> 现读起因：R296/R311 两批把「标 `ui` ⇄ 真有人按得到」的尺立齐（三颗声称层＋下限针＋八格全绿站岗），欠的就是敢动标记——**先配尺后定裁**，本批落裁收口：20 颗宣称里 17 颗的 `ui` 是装饰（桌面人类需求各有别的门、agent 线走 mcp）、2 颗双证保留、agentConfig 的两壳差是闸的 by-design 分岔而非欠账。
+
+- **17 颗摘 `ui`（契约 `vv-api.defaults.json` 外科手术，17 行净删）**：bindings.explain／circuits.list／compile.closure／compile.hierarchy／project.doctor／res.* 五颗／sys.* 七颗。定裁依据：桌面的人类需求各有别的门（listDocs／status／getConfig／getAllBindings／readSource 等），agent 线照旧 mcp（sys.* 兼 cli）；`project.doctor` 想要桌面门＝未来带门的批次连标记一起加，⛔ 预支宣称。
+- **2 颗保留双证**：fs.copyPath／fs.revealInOS——层①（`contributes.commands` 注册命令）＋层③（产品文件里 `CALLER_UI` 真调用点）双证撑着 `ui` 宣称；桌面要不要那两扇门＝桌面产品题，⛔ 预支。
+- **agentConfig 定裁终局**：两壳差的⛔ 是回包形状而是**闸**——扩展壳多一道工作区信任闸（R161，`dispatch.ts:694`）、桌面⛔ 那个概念（app 即工作区主人）；by-design 分岔写进 `rpcReplyFaces.json` 的 notInScope why（R322/#195 定裁终局，⛔ 是欠账）；成功支只交 null＝没键集可量。
+- **真机套件六处换腿**：realSuite 的 sys.*/res.readProjectFile 诊断读面 CALLER_UI→CALLER_AGENT——mcp 线才是它们的产品线；真机套件的腿⛔ 是产品宣称的理由，下限针照旧只护产品调用点。
+- **单测腿（extensionHost.test.ts：40 直呼点＋四 helper＋R187 grab＋R243 三探针）**：统一走 CALLER_AGENT（mcp＝真产品线；R311 已裁定套件腿⛔ 算人类入口）。外科手术脚本按原行号 op 表写盘（每 op 校验 find 在场才替换、失配即整盘不写），共 23 插行（4709→4733）。
+- **R243 探针改口（cli-caller 方案证伪）**：`surfacesGlobal.cli` 默认 false（契约默认档实证）＋overlay `surfacesGlobal` 只许关（`apiOverlay.ts:175` 只折 false，想开写不进）⇒ cli caller 一律 SURFACE_DENIED；且旧探针 1 那一刻（mcp 总闸被 seed 关＋cli 默认关＋sys.describeTool 无 ui）对任何 caller 都进不去。改口：seed `{surfacesGlobal:{rpc:false}}`＋args 问 `surface:'rpc'`＋caller 内联 mcp agent 字面量（L898-899 先例体例）；probes 2/3 仅换 caller 字面量；文案/注释 mcp→rpc 同步。
+- **R187 grab 加 caller 实参（一刀切证伪）**：fs.writeTextFile 挂 `requiresApproval:true`——空 uri 过闸②′（在场＋string）但 CALLER_AGENT 非交互⇒闸④ modal⇒NOT_APPROVED≠BAD_ARGS（「args 校验在 HITL 前」只对②′成立，不对 handler 侧空串检查成立）。改口：grab 加必填 `caller` 实参；loop1 三元组显式 caller（fs.rename→AGENT・res.readProjectFile→AGENT・fs.writeTextFile→CALLER_UI 保 isOwnUi 豁免）；loop2 显式传 CALLER_AGENT。
+- **helper 默认腿翻转**：四-3/四-4/深度战役/二波 helper `caller ?? CALLER_UI`→`caller ?? CALLER_AGENT`（默认腿全 17 族；seed 的 grants 绑 'ui'/'mcp:agent' 键均不阻 'agent'——gate ③ 传 `caller.subject` 原值实证）；L4438 fs.copyPath（["ui"] 独面）传内联 ui 字面量（CALLER_UI 不在该作用域）；L3469 R177 create* 循环非 17 族保 CALLER_UI 不动；19 处 destructure 换 mcpBridge import＋4 处 keep+insert（保 CALLER_UI 只插 import）。
+- **D1/D2 收尾**：L3901 `.toBe('ui')`→`.toBe('mcp')`（surfaceFallback 回落面＝caller.surface，toolsDomain targetCaller 实证）；L3928 注释「ui 未绑」→「agent 未绑」。
+- **名册/selfClaims 同批**：`uiSurface.json` 全文收口（`无入口` 册清空＝裁毕常态；格③④仍站岗：后来者标 ui 而⛔ 入口、又⛔ 说理由＝当场红）；selfClaims 新 claim「20 颗」（owner=contractUi，anchor=`标 \`ui\` 的 20 颗`——后来者动 ui 标记＝这颗先红）；bindingTableCaps readTables helper＋contractReturns 两处改读契约新面。
+- **本批⛔ 动**：产品码（闸序/caller 词表零改）・闸语义（摘标记＝对齐现读，⛔ 新承诺）・cargo 翼・mcpserver.rs；api:doc 再生成＋零漂移。
+- **读数（本批最终）**：vitest **917/917（66 档，its 颗数不动＝尺数据驱动）**・cargo **153/153**・`build`／`ext:check` rc=0・api:doc 零漂移。
+- **落账**：**#195 → closed（closedIn R322）**；§8FY 新节＋队列行迁入（在册 11→10 颗）；GATE ⑤-补126；三处同批。
+
+---
+
 ## [未发布 Unreleased] — R321（#193 ①第三批·闸前拒单）：真起窗/spawn 四臂（saveExportFile/jumpToSource/agentRun/openDoc）的必填闸拒单两壳成对——纯名册批（零测试代码改动），`notInScope` 6→2，openDoc 顺带补 R167f 欠的形状那一维（2026-10-28）
 
 > 现读起因：#193 剩①的那句「五臂成功支要真机」里藏着一片不碰 AppHandle 也能成对的皮——必填闸（闸④）排在宿主动作**之前**。四臂必填表非空（`shared/apiRequired.json`），缺必填在两壳都在摸到窗/进程之前拒 ⇒ 拒单可成对而成功支照旧真机（newDoc 那颗先例铺的路，本批把这条路修进真起窗那族）。

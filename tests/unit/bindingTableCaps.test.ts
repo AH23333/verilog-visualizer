@@ -51,7 +51,9 @@ type Out = { chain: Layer[]; truncated: boolean; droppedKeys: number };
 
 async function readTables(args: Record<string, unknown>): Promise<Out> {
   const { executeTool } = await import('../../extension/src/toolRegistry');
-  const r = await executeTool(ctx() as never, { surface: 'ui', subject: 'ui', interactive: true }, 'res.readBindingTables', args) as Out;
+  // R322/#195：res.readBindingTables 已摘 ui——mcp 才是这颗开着的面，测试腿跟着产品线走（套件腿⛔ 算人类入口）
+  const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+  const r = await executeTool(ctx() as never, CALLER_AGENT, 'res.readBindingTables', args) as Out;
   return r;
 }
 

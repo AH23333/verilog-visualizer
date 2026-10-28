@@ -35,6 +35,7 @@ const OWNERS: Record<string, () => number> = {
   contractTotal: () => Object.keys(tools).length,
   contractRpc: () => surfaceCount('rpc'),
   contractMcp: () => surfaceCount('mcp'),
+  contractUi: () => surfaceCount('ui'),
   contractIdempotent: () => Object.values(tools).filter((t) => 'idempotent' in t).length,
   rpcRequired: () => required.methods.length,
   argTypesMethods: () => Object.keys(required.argTypes).length,

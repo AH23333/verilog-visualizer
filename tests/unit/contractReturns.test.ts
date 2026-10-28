@@ -276,18 +276,20 @@ describe('④ 读者：契约那栏真有人念（R171b 的教训——写进账
       extensionMode: 1,
     } as any);
     await new Promise((r) => setTimeout(r, 0));
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    // R322/#195：sys.* 已摘 ui——测试腿走 mcp（CALLER_AGENT，与 realSuite 同腿；套件腿⛔ 算人类入口）
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
     const ctx = {
       subscriptions: [] as any[],
       extensionUri: vscode.Uri.file('D:/vv-studio/vscode/extensions/verilog-visualizer'),
       globalStorageUri: vscode.Uri.file('C:/Users/x/AppData/Roaming/VV/User/globalStorage/local.verilog-visualizer-vscode'),
       extensionMode: 1,
     };
-    const list: any = await executeTool(ctx as never, CALLER_UI, 'sys.listTools', {});
+    const list: any = await executeTool(ctx as never, CALLER_AGENT, 'sys.listTools', {});
     const rowsWithout = (list.tools as any[]).filter((r) => typeof r.returns !== 'string' || !r.returns).map((r) => r.id);
     expect(list.tools.length).toBeGreaterThan(30);
     expect(rowsWithout, `listTools 行里缺 returns：${rowsWithout.join(',')}`).toEqual([]);
-    const card: any = await executeTool(ctx as never, CALLER_UI, 'sys.describeTool', { tool: 'host.listSources' });
+    const card: any = await executeTool(ctx as never, CALLER_AGENT, 'sys.describeTool', { tool: 'host.listSources' });
     expect(card.contract.returns).toContain('sources:string[]');
 
     const { renderApiReference } = await import('../../extension/src/apiDoc');
@@ -316,9 +318,10 @@ describe('④ 读者：契约那栏真有人念（R171b 的教训——写进账
     } as any;
     ext.activate(arg);
     await new Promise((r) => setTimeout(r, 0));
-    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
     const { EN } = await import('../../extension/src/i18n.en');
-    const list: any = await executeTool(arg as never, CALLER_UI, 'sys.listTools', {});
+    const list: any = await executeTool(arg as never, CALLER_AGENT, 'sys.listTools', {});
     const rows = (list.tools as Array<{ id: string, description?: string, returns?: string }>);
     const promiseRe = /返回 \{([^}]*)\}/;
     const checked: string[] = [];
