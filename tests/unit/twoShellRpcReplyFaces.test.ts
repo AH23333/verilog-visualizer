@@ -14,10 +14,12 @@
 // 桌面那一翼的形状＝名册 `deskEnvelope`／`deskData`（`shared/rpcReplyFaces.json`），那两列由 cargo
 // `rpc_line_replies_pair_across_the_two_shells` **两向**钉着（记歪＝那边先红），⛔ 这里手抄。
 //
-// ⚠ 射程：只摆**⛔ 需要 AppHandle/State 的臂＋闸前拒单**——`newDoc` 缺必填那颗**故意**走桌面射程外的臂名，
-// 靠"拒单必须先于宿主动作"这条硬序把那一发挡在回调之前（桌面臂里那颗回调被调到就红＝⛔ 假成功凑覆盖）。
-// 其余臂的运行时成对仍欠——欠哪几颗、为什么摆不出＝名册 `notInScope` 逐颗点名带理由，
-// 且与本档同批由「射程自证」那一格两向钉着（⛔ 静默掉出射程，也⛔ 让名单过期成幽灵）。
+// ⚠ 射程（R318／#193 后）：State-only 那批臂已在两壳各化 root 直调（生产的 root ≡ `project_root(state)`，
+// 零行为差；成功支真写盘/真读盘），本片只摆**真要 AppHandle 的臂＋闸前拒单**——`newDoc` 缺必填那颗**故意**
+// 走桌面射程外的臂名，靠"拒单必须先于宿主动作"这条硬序把那一发挡在回调之前（桌面臂里那颗回调被调到就红＝
+// ⛔ 假成功凑覆盖）。`dataShape:"null"` 案＝两壳同交 null 的那张脸（键在信封、值为空）：两翼都显式验
+// `data` 真 null，⛔ 靠「漏验＝绿」放行。其余臂的运行时成对仍欠——欠哪几颗、为什么摆不出＝名册
+// `notInScope` 逐颗点名带理由，且与本档同批由「射程自证」那一格两向钉着（⛔ 静默掉出射程，也⛔ 让名单过期成幽灵）。
 // 闸②端点与闸③档案同样⛔ 在册：扩展壳那份 `.vv/api.json` 在 activate 落定、桌面逐枪重折（#174 登记的读取时机分岔），两翼不同答＝量的是时机而⛔ 形状。
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -49,6 +51,8 @@ type RpcCase = {
   args?: Record<string, unknown>;
   expect: 'ok' | 'fail';
   expectCode?: string;
+  /** R318：`"null"`＝两壳 data 同交 null 的那张脸（键在信封、值为空）——两翼的尺都显式验 data 真 null。 */
+  dataShape?: 'null';
   seed?: Array<{ rel: string; text: string }>;
   deskEnvelope: string[];
   deskData?: string[];
@@ -86,7 +90,12 @@ describe('① 名册自证（⛔ 量过的形状没抄回去・⛔ 让射程变�
       expect(JSON.stringify(c.deskEnvelope) + JSON.stringify(c.deskData ?? []), `${c.case}：名册里还留着待量占位`).not.toMatch(/待量|TBD/);
       if (c.expect === 'ok') {
         okCount += 1;
-        expect((c.deskData ?? []).length, `${c.case}：成功那支⛔ 记 data 顶层键集＝这一格只量了信封`).toBeGreaterThan(0);
+        if (c.dataShape === 'null') {
+          // 成对的脸＝两壳同交 null：deskData 该是空列（键集这一维不适用），值这一维由②显式验 data 真 null。
+          expect(c.deskData ?? [], `${c.case}：dataShape:null 而 deskData ⛔ 是空列＝那一维该由「data 真 null」来量`).toEqual([]);
+        } else {
+          expect((c.deskData ?? []).length, `${c.case}：成功那支⛔ 记 data 顶层键集＝这一格只量了信封`).toBeGreaterThan(0);
+        }
       } else {
         failCount += 1;
         expect((c.expectCode ?? '').trim(), `${c.case}：⛔ 说该回哪颗码＝只比键集会放过"同一颗输入两种拒"`).not.toBe('');
@@ -210,7 +219,11 @@ describe('② 两翼真打：同一颗请求，扩展壳实交 ⇔ 名册记的�
       if (c.expect === 'fail' && out.code !== c.expectCode) {
         fails.push(`${c.case}：拒码分岔＝期望 ${c.expectCode} 而扩展壳交 ${String(out.code)}（句子：${String(out.error).slice(0, 90)}）`);
       }
-      if (c.expect === 'ok' && dataKeys.length === 0) {
+      if (c.expect === 'ok' && c.dataShape === 'null') {
+        if (out.data !== null) {
+          fails.push(`${c.case}：dataShape:null＝扩展壳 data 该交 null（交回 ${JSON.stringify(out.data)?.slice(0, 90)}）——键在信封、值为空，也是一张要成对的脸`);
+        }
+      } else if (c.expect === 'ok' && dataKeys.length === 0) {
         fails.push(`${c.case}：扩展壳回包的 data ⛔ 是对象＝这一格量不到键集（交回 ${JSON.stringify(out.data)?.slice(0, 90)}）`);
       }
       const unAllowedExt = diff(extOnly, allowed);
@@ -228,7 +241,7 @@ describe('② 两翼真打：同一颗请求，扩展壳实交 ⇔ 名册记的�
       }
       const okShape = !unAllowedExt.length && !unAllowedDesk.length && observed.join(',') === sorted(allowed).join(',');
       const okDown = out.ok === (c.expect === 'ok')
-        && (c.expect === 'ok' ? dataKeys.length > 0 : out.code === c.expectCode);
+        && (c.expect === 'ok' ? (c.dataShape === 'null' ? out.data === null : dataKeys.length > 0) : out.code === c.expectCode);
       if (okShape && okDown) done.push(c.case);
       verdicts.push(c.expect === 'ok' ? 'auto' : verdictFor(c.expectCode ?? 'HANDLER_ERROR'));
     }

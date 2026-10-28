@@ -3008,3 +3008,16 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **读数与未验证**：`pnpm ext:check` rc=0・`#134` 定向 1/1・全量 `pnpm test --maxWorkers=2` **917/917（66 档）**・`pnpm build` rc=0・文档尺六档（含那颗格）292/292。欠：真机那一格（VS Code 里真人递一发坏信封看账）照旧归他。⚠ 我原本还登记了一颗「桌面在未开户工程里是否也记那行」＝收口时已现读答掉：`docs/CONFIG_PROTOCOL.md` 写着既有口径（⛔ 本批引入）——扩展壳只对**开过户**的工程写账（`vvReady`），桌面 `audit::log` 自己建目录逐枪都写 ⇒ 那是**在册分岔**，本批⛔ 翻它、⛔ 立新开放项。⛔ 动契约・⛔ 提交・⛔ push。
 - **队列现读（下一刀）**：**#193**（余＝`notInScope` 那批臂的成功支两壳成对・真 Tauri IPC 与 `emit` 送达）→ **#195**（ui 宣称与可达入口逐颗定裁）→ **#201**（R317 新立：这条线的必填与形状两维——非字符串 `docName` 两壳分岔／非数组 `hits` 两壳同坏＝报成功而零行可写；裁法＝照那颗解析器口径，显式 `[]` 照收・缺键与类型不合当场 `BAD_REQUEST`＋上账＋`editRefused`）→ **#191** → **#181** → **#161** → 真机待验 **#141／#142／#157／#173／#158**。在册开放**十一颗**（计数随名册现读。⚠ R317 那批⛔ 另开一节，只在下一颗 CHANGELOG 的标题里记新立的 #201，队列就落在这一行——本档再新增一节时，这一行即成"当时的现状"，现读要以最新那节为准）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
 
+---
+
+## 8FU. R318：#193 ①的写盘族收口——七颗 State-only 臂化 root 直调，rpc 线成功支两壳成对（2026-10-28）
+
+**为什么单独问这族**：R308 立的 rpc 线两翼尺只摆得出闸前拒单（State-only 臂全落 `notInScope`，理由＝「写盘要 State」）。本批普查量出那句理由已经过期——生产 `vvh_request` 交进 `rpc_reply` 的 root 就是 `project_root(state)`，State 壳是纯转发（零行为差）⇒ dispatch 里化 root 直调后，成功支真写盘/真读盘，两翼吃名册同一颗请求（每案自带 `seed`）。
+
+- **落码**：`src-tauri/src/protocol.rs` 七臂直调 `*_at` 实体（`publish_problems_at`／`append_output_at`／`compile_log_snapshot_at`／`get_all_bindings_at`／`write_text_file_at`／`list_snapshots_at`／`restore_snapshot_at`），State 壳删；两颗键级偏照 R301 方向收——桌面 `append_output_at` 改交 `null`（旧 `{written}`＝单方偏离，契约/扩展壳/webview 类型全写 null 且无人读过那颗数）、扩展壳 `rollback.ts::restoreSnapshot` 补契约声明的 `path`；`compileLogSnapshot` 的 `note` 登名册 `diverge` 而⛔ 抹平（扩展壳真话＝R202/#159）。
+- **名册读数**：`shared/rpcReplyFaces.json` 13→20 案・`notInScope` 17→10（余下全真要 AppHandle）；`diverge` 首次非空；新 `dataShape:"null"` 族（`publishProblems`／`appendOutput` 两壳同交 null）——两翼的尺都**显式**验 data 真 null（cargo `is_null`・vitest `out.data === null`），⛔ 靠 deskData 空列漏验放行；cargo 尺同批给非 null 成功案补「data 该是对象」显式断言。
+- **种子网顺次核过**：`restoreSnapshot` 案种 `.vv/snapshots/index.jsonl`（行 seq:1）＋槽 `1/a.v`，退那一枪自己留 seq 2（⛔ 覆盖种子槽）；`writeTextFile` 新档案 `created:true`・`replacedBytes`/`snapshot` 皆 null（与扩展壳 `writeSourceText` 同口径）；`getAllBindings` 案种根 `.verilogviz.json` 裸键表，两翼同交同一组键。
+- **本批⛔ 动**：契约档（api:doc 零漂移）・mcp 面・webview 消费端。⚠ 照登：`rollback.rs::Version.rel` never-read 警告在 HEAD 已在（c6ce5cc 遗留，非本批引入），⛔ 属本刀。
+- **读数（本批最终）**：vitest **917/917（66 档，its 颗数不动＝尺数据驱动）**・cargo **153/153**・`build`／`ext:check` rc=0・api:doc 零漂移。⛔ 提交・⛔ push。
+- **队列现读（下一刀）**：**#193**（余＝①里真起窗/spawn 那批 AppHandle 臂的成功支（updateConfig／saveExportFile／revealLastExport／copyToSandbox／importLegacyData／setDocBindings／jumpToSource／agentRun／openDoc）・②回包嵌套逐字段・③真 Tauri IPC 注册与 `emit` 送达（归真机）——R318 收了①的写盘族七臂）→ **#195**（ui 宣称与可达入口逐颗定裁）→ **#201**（这条线的必填与形状两维——非字符串 `docName` 两壳分岔／非数组 `hits` 两壳同坏；裁法＝照那颗解析器口径，显式 `[]` 照收・缺键与类型不合当场 `BAD_REQUEST`＋上账＋`editRefused`）→ **#191** → **#181** → **#161** → 真机待验 **#141／#142／#157／#173／#158**。在册开放**十一颗**（计数随名册现读。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+

@@ -1688,3 +1688,10 @@ VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<
 - **口径④：一条⛔ 过通用闸的线，两壳同话只能逐支对**。`doc` 通道⛔ 走 `executeTool`（闸②前半自己问），所以必填／形状／进账这三维都⛔ 会被通用闸顺手带上——本批就是三维里"进账"那一维的空缺被逐支读出来（桌面记、扩展壳只弹 toast）。⛔ 用"这条线有闸"推"这条线的账齐"。
 - **读数**：见 CHANGELOG R316（`pnpm ext:check` rc=0・定向 1/1・全量 917/917・两格负读数照实登：`API_REFERENCE` 那句仍然真・坏信封两壳都⛔ 折空串）。
 
+### ⑤-补122 R318（#193 ①写盘族）：射程排除是欠账清单而⛔ 免检牌——排除理由会随架构漂移过期；回包成 null 也是一张要成对的脸（2026-10-28）
+
+- **口径①：「要 State」那类排除理由，在共用执行体拿到 root 那一刻就过期**。R308 名册把七臂排除在成对射程外，理由是「写盘要 State」；R318 普查量出生产 `vvh_request` 交进 `rpc_reply` 的 root 就是 `project_root(state)` ⇒ State 壳是纯转发（零行为差），dispatch 化 root 直调后成功支真写盘/真读盘两壳成对。⇒ `notInScope` 每行是一颗**待办**（等一条让它过期的架构改动），⛔ 永久豁免；理由句里写依赖（「要 State」）的好处是重审时能机械判——这条还成立吗（GATE_LAYERS ⑤ 那条「豁免要自带声明」的推论）。
+- **口径②：两壳同交 null 也是成对——「漏验＝绿」是假绿**。`publishProblems`／`appendOutput` 两案 data 恒 null：若尺只比键集，`deskData` 空列＋data null 天然过 ⇒ 尺量了「都没说」而冒充「说的一致」。⇒ 新族 `dataShape:"null"`：两翼都**显式**断言 data 真 null（cargo `is_null`・vitest `out.data === null`），同批给非 null 成功案补「data 该是对象」的显式断言——一维的判据要写在**值域**上，⛔ 写在「差集为空」的副作用上。
+- **口径③：键级偏的方向照 R301 裁（改回包对齐牌），但先问「有没有人读那颗数」**。桌面 `appendOutput` 旧交 `{written}`：契约/扩展壳/webview 类型全写 null 且无调用方读过 ⇒ 单方偏离，改回包；扩展壳 `restoreSnapshot` 少交契约声明的 `path`（webview 侧类型早写着）⇒ 补键；`compileLogSnapshot` 的 `note`＝扩展壳真话（R202/#159）⇒ 登 diverge 而⛔ 抹平。同一批三颗键三种裁法，判据都是「契约＋读者面」，⛔ 是「看起来更整齐」。
+- **读数**：见 CHANGELOG R318（vitest 917/917・cargo 153/153・`build`／`ext:check` rc=0・api:doc 零漂移；its 颗数不动＝尺数据驱动，名册 13→20 案靠 `cases` 驱动）。
+

@@ -1594,14 +1594,13 @@ const COMPILE_LOG_CAP: u64 = 256 * 1024;
 
 /// appendOutput 桌面实装：原文追加 .vv/logs/compile.log（"追加的原文（宿主不加工）"口径——
 /// 不添时间戳、不重排；加工归发的那一端，留档只保证不丢）。
-pub(crate) fn append_output(state: &State<AppState>, args: Value) -> Result<Value, String> {
-    append_output_at(&project_root(state), args)
-}
-
+/// R318／#193：回包改回 `null`＝对齐契约——`host.appendOutput.returns` 与扩展壳（Output 面板）、
+/// webview 那头的类型（`Promise<void>`）从来都是 null；旧形 `{written}` 是桌面单方偏离
+/// （R301 方向：牌与契约同文，改回包那一侧），且没有任何调用方读过那颗数。
 pub(crate) fn append_output_at(root: &Path, args: Value) -> Result<Value, String> {
     let text = args.get("text").and_then(|v| v.as_str()).unwrap_or("");
     if text.is_empty() {
-        return Ok(json!({ "written": 0 }));
+        return Ok(Value::Null);
     }
     let dir = logs_dir(root);
     fs::create_dir_all(&dir).map_err(|e| errf("HANDLER_ERROR", format!("留档目录建不出来：{e}")))?;
@@ -1618,15 +1617,11 @@ pub(crate) fn append_output_at(root: &Path, args: Value) -> Result<Value, String
         body = format!("[vv] 前 {cut_at} 字节超帽已裁（留档只保尾部）\n{}", &body[cut_at..]);
     }
     fs::write(&path, body).map_err(|e| errf("HANDLER_ERROR", format!("留档写入失败：{e}")))?;
-    Ok(json!({ "written": text.len() }))
+    Ok(Value::Null)
 }
 
 /// publishProblems 桌面实装：最新快照覆写 .vv/logs/problems.json（"当前诊断态"语义；
 /// 空数组＝清空也照落——清空的态也是态，⛔ 让旧问题在盘上诈尸）。
-pub(crate) fn publish_problems(state: &State<AppState>, args: Value) -> Result<Value, String> {
-    publish_problems_at(&project_root(state), args)
-}
-
 pub(crate) fn publish_problems_at(root: &Path, args: Value) -> Result<Value, String> {
     let items = args.get("items").cloned().unwrap_or_else(|| json!([]));
     if !items.is_array() {
@@ -1640,10 +1635,6 @@ pub(crate) fn publish_problems_at(root: &Path, args: Value) -> Result<Value, Str
 }
 
 /// 第 19 颗：留档现读（两档都缺＝空快照＋archivedAt:null——"没留过"与"留了但空"分得开）。
-fn compile_log_snapshot(state: &State<AppState>) -> Value {
-    compile_log_snapshot_at(&project_root(state))
-}
-
 pub(crate) fn compile_log_snapshot_at(root: &Path) -> Value {
     let dir = logs_dir(root);
     let logp = dir.join("compile.log");
@@ -1661,9 +1652,11 @@ pub(crate) fn compile_log_snapshot_at(root: &Path) -> Value {
     json!({ "log": log, "problems": problems, "archivedAt": archived_at.unwrap_or(Value::Null) })
 }
 
-fn get_all_bindings(state: &State<AppState>, args: Value) -> Result<Value, String> {
+/// getAllBindings 桌面实装（R318：State 壳溶解——生产 root ≡ `project_root(state)`，
+/// 那 4 行间接层零行为差，dispatch 直调本函数）。
+fn get_all_bindings_at(root: &Path, args: Value) -> Result<Value, String> {
     let doc = args.get("doc").and_then(|v| v.as_str()).unwrap_or("");
-    Ok(Value::Object(bindings_chain(&project_root(state), doc)))
+    Ok(Value::Object(bindings_chain(root, doc)))
 }
 
 /// 「写全配置」的落表计划（`shared/bindingsLayer.completePlan` 的镜像；两壳吃同一份 fixtures 成对判）。
@@ -2071,7 +2064,8 @@ pub(crate) fn status_json(root: &Path, bridge_listening: bool, pending_approvals
     })
 }
 
-fn write_text_file(state: &State<AppState>, args: Value) -> Result<Value, String> {
+/// writeTextFile 桌面实装（R318／#193：State 壳溶解——root-only 直调）。
+fn write_text_file_at(root: &Path, args: Value) -> Result<Value, String> {
     let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
     if raw.is_empty() {
         return Err(errf("BAD_ARGS", "writeTextFile 的 path ⛔ 是空串（必填空串也算在场，形状在这里验）"));
@@ -2079,14 +2073,15 @@ fn write_text_file(state: &State<AppState>, args: Value) -> Result<Value, String
     let rel = api_rel(raw)?;
     let content = args.get("content").and_then(|v| v.as_str()).ok_or_else(|| errf("BAD_ARGS", "writeTextFile 的 content ⛔ 不是字符串"))?;
     let overwrite = args.get("overwrite").and_then(|v| v.as_bool()).unwrap_or(false);
-    write_text_at(&project_root(state), &rel, content, overwrite, "writeTextFile")
+    write_text_at(root, &rel, content, overwrite, "writeTextFile")
 }
 
 /// `listSnapshots`（#191 消费端）：这一档留过哪几版。回包把"列出来的颗数"与"帽前那颗数"分开口说，
 /// 并且逐颗验槽在不在（`present`）——⛔ 让界面摆出一颗按下去才知道是空的退路。
-fn list_snapshots(state: &State<AppState>, args: Value) -> Result<Value, String> {
+/// R318／#193：State 壳溶解——root-only 直调。
+fn list_snapshots_at(root: &Path, args: Value) -> Result<Value, String> {
     let rel = api_rel(args.get("path").and_then(|v| v.as_str()).unwrap_or(""))?;
-    let out = crate::rollback::list_versions(&project_root(state), &rel, SCAN_CAP);
+    let out = crate::rollback::list_versions(root, &rel, SCAN_CAP);
     let versions: Vec<Value> = out.versions.iter().map(|v| json!({
         "seq": v.seq, "at": v.at, "oldBytes": v.old_bytes, "newBytes": v.new_bytes, "present": v.present,
     })).collect();
@@ -2099,11 +2094,12 @@ fn list_snapshots(state: &State<AppState>, args: Value) -> Result<Value, String>
 
 /// `restoreSnapshot`（#191 消费端）：把某一版的字节写回原路径。这一枪自己也走网＝当前版不会丢，
 /// 所以"退错了"再退一次就行，⛔ 第二条撤销通道。
-fn restore_snapshot(state: &State<AppState>, args: Value) -> Result<Value, String> {
+/// R318／#193：State 壳溶解——root-only 直调。
+fn restore_snapshot_at(root: &Path, args: Value) -> Result<Value, String> {
     let rel = api_rel(args.get("path").and_then(|v| v.as_str()).unwrap_or(""))?;
     let seq = args.get("seq").and_then(|v| v.as_u64())
         .ok_or_else(|| errf("BAD_ARGS", "restoreSnapshot 缺实参 seq（要退回哪一版）；可退的号问 listSnapshots"))?;
-    let out = crate::rollback::restore(&project_root(state), &rel, seq, SOURCE_READ_CAP_BYTES)?;
+    let out = crate::rollback::restore(root, &rel, seq, SOURCE_READ_CAP_BYTES)?;
     Ok(json!({
         "path": rel, "bytes": out.bytes, "restoredFrom": out.restored_from,
         "snapshot": out.snapshot, "created": out.created,
@@ -2147,13 +2143,16 @@ fn dispatch(root: &Path, method: &str, args: Value, desktop: &dyn Fn(DesktopCall
         "revealLastExport" => desktop(|_, state, _| reveal_last_export(state), args),
         // R202/#159：两臂不再是 no-op——桌面没有 workbench 的 Output 面板，那这两样就该落在盘上：
         // 屏幕诊断区此前是唯一副本，关窗就没（#141 现读改口后真欠的那半颗）。
-        "publishProblems" => desktop(|_, state, args| publish_problems(state, args), args),
-        "appendOutput" => desktop(|_, state, args| append_output(state, args), args),
+        // R318／#193：State 壳溶解——生产的 root 就是 `project_root(state)`，State 壳是纯间接层
+        // （⭐ zero-behavior-diff：`vvh_request` 交进来的 root 与壳内折出的根同源），
+        // 纯根直调后名册的成功支两壳成对（`.vv/logs` 真落盘，⛔ 拿假 Ok 冒充）。
+        "publishProblems" => publish_problems_at(root, args),
+        "appendOutput" => append_output_at(root, args),
         // 第 19 颗：留档的出口（人面＝CanvasApp 起手还原；两壳同名臂，扩展壳交空档带真话）。
-        "compileLogSnapshot" => desktop(|_, state, _| Ok(compile_log_snapshot(state)), args),
+        "compileLogSnapshot" => Ok(compile_log_snapshot_at(root)),
         "copyToSandbox" => desktop(copy_to_sandbox, args),
         "importLegacyData" => desktop(import_legacy, args),
-        "getAllBindings" => desktop(|_, state, args| get_all_bindings(state, args), args),
+        "getAllBindings" => get_all_bindings_at(root, args),
         "setDocBindings" => desktop(set_doc_bindings, args),
         // 跳回源码行（R215/#105）：桌面用系统默认程序真打开那份文件——行号那半桌面跳不动
         // （账上真话），拒单与回包形状见 jump_to_source_at。
@@ -2185,10 +2184,11 @@ fn dispatch(root: &Path, method: &str, args: Value, desktop: &dyn Fn(DesktopCall
             agent::run(app.clone(), cwd, args);
             Ok(json!({ "accepted": true }))
         }, args),
-        "writeTextFile" => desktop(|_, state, args| write_text_file(state, args), args),
+        // R318／#193：三颗 fs 臂同样化 root 直调（State 壳溶解，零行为差——见 publishProblems 那条注）。
+        "writeTextFile" => write_text_file_at(root, args),
         // R289／#191 回退网的消费端：版本清单＋退回一版（两壳同名臂，实体＝`rollback.rs` ／ TS `rollback.ts`）。
-        "listSnapshots" => desktop(|_, state, args| list_snapshots(state, args), args),
-        "restoreSnapshot" => desktop(|_, state, args| restore_snapshot(state, args), args),
+        "listSnapshots" => list_snapshots_at(root, args),
+        "restoreSnapshot" => restore_snapshot_at(root, args),
         // R195 第 19 颗：姿态常驻指示的数据源——"在哪颗壳、闸账在不在场"说上屏（§4#15 的最后一格）。
         "status" => Ok(status_json(root, crate::mcpserver::bridge_listening(), crate::approval::pending_count())),
         // R163-C 第 18 颗：HITL 上屏确认的回执——前端审批卡按"允许/拒绝"打回这里。
@@ -3288,8 +3288,11 @@ mod write_tests {
     /// （`method`＋`args`＋`seed` 那批工程内档），比的是交回来的顶层键集。
     /// 为什么这颗要真跑 `rpc_reply` 而⛔ 再写一份形状表：那张脸此前只有**静态方法名对账**问过
     /// （`tauriMirror`），而人面（画布／首页）每天吃的就是它——名册说一套而实体交另一套，只有真打量得出。
-    /// ⚠ 射程：只摆⛔ 需要 AppHandle/State 的臂＋闸前拒单；那颗 `desktop` 回调**一旦被调到就红**＝
-    ///   ⛔ 用假 `Ok` 糊出一张「原生窗口已验」的脸（真起窗＝真机点验，那半颗在 §6 点验单上挂着）。
+    /// R318／#193 后的射程：State-only 的七臂已化 root 直调（成功支真写盘/真读盘，两壳成对），
+    /// 这里只剩 AppHandle 臂＋闸前拒单；那颗 `desktop` 回调**一旦被调到就红**＝
+    /// ⛔ 用假 `Ok` 糊出一张「原生窗口已验」的脸（真起窗＝真机点验，那半颗在 §6 点验单上挂着）。
+    /// `dataShape:"null"` 案（publishProblems/appendOutput 两壳同交 null）＝键在信封、值为空，
+    /// 也算一张成对的脸：这翼显式验 `data` 真 null（⛔ 假装漏验）。
     #[test]
     fn rpc_line_replies_pair_across_the_two_shells() {
         let roster: Value = serde_json::from_str(include_str!("../../shared/rpcReplyFaces.json"))
@@ -3329,7 +3332,7 @@ mod write_tests {
                 touched.set(true);
                 // ⛔ 在这里现造一颗新码：`tauriMirror` 的码词表尺会把 Rust 侧每一颗 `[API_*]` 收进普查，
                 // 词表外的码＝把「两壳同一张码表」那条纪律在测试里先破掉。这颗哨兵用既有码，正文说清真话。
-                Err(errf("HANDLER_ERROR", "那颗臂要 AppHandle/State＝本片射程外（⛔ 拿假成功凑覆盖）"))
+                Err(errf("HANDLER_ERROR", "那颗臂要真起窗（AppHandle）＝本片射程外（⛔ 拿假成功凑覆盖）"))
             });
             if touched.get() {
                 fails.push(format!("{label}：桌面那一发摸到了宿主动作回调＝名册把射程外的臂摆进了本片"));
@@ -3357,6 +3360,17 @@ mod write_tests {
                     want_ok, env["ok"], env["error"].as_str().unwrap_or("")));
             }
             if want_ok {
+                // R318：dataShape:"null" 案＝两壳都交 null（键在信封、值为空）；其余 ok 案 data 必是对象。
+                let null_data = c.get("dataShape").and_then(|v| v.as_str()) == Some("null");
+                let data_is_null = env.get("data").map(|v| v.is_null()).unwrap_or(false);
+                if null_data && !data_is_null {
+                    fails.push(format!("{label}：dataShape=null＝桌面 data 该交 null（实交 {}）",
+                        env.get("data").cloned().unwrap_or(Value::Null)));
+                }
+                if !null_data && !env.get("data").map(|v| v.is_object()).unwrap_or(false) {
+                    fails.push(format!("{label}：ok 那支 data 该是对象（实交 {}）",
+                        env.get("data").cloned().unwrap_or(Value::Null)));
+                }
                 let got_data: Vec<String> = match env.get("data") {
                     Some(v) if v.is_object() => keys_of(v),
                     Some(v) if v.is_array() => vec![format!("(data 是数组，⛔ 是对象：{} 颗)", v.as_array().map(|a| a.len()).unwrap_or(0))],

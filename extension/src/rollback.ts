@@ -93,8 +93,10 @@ export async function listSnapshotVersions(root: vscode.Uri, rawRel: string, cap
   return { path: rel, versions: rows.slice(0, cap), total, truncated, indexPresent: true, unreadableRows: unreadable, keep: KEEP_SNAPSHOTS };
 }
 
-/** 退回一版：那一版的字节写回原路径，**这一枪自己也走网**（当前版因此不会丢）。 */
-export async function restoreSnapshot(root: vscode.Uri, rawRel: string, seq: number): Promise<{ bytes: number; restoredFrom: number; snapshot: number | null; created: boolean }> {
+/** 退回一版：那一版的字节写回原路径，**这一枪自己也走网**（当前版因此不会丢）。
+ * R318／#193：回包补上契约声明的 `path`（`host.restoreSnapshot.returns`＋webview 侧
+ * `SnapshotRestore` 早写着；旧回包少这颗键＝键集偏离名册，被 RPC 线成对尺当场量出）。 */
+export async function restoreSnapshot(root: vscode.Uri, rawRel: string, seq: number): Promise<{ path: string; bytes: number; restoredFrom: number; snapshot: number | null; created: boolean }> {
   const rel = relOrBadArgs(rawRel, 'restoreSnapshot');
   const segs = rel.split('/').filter(Boolean);
   const badDir = segs.slice(0, -1).find((s) => isExcludedDirName(s));
@@ -125,5 +127,5 @@ export async function restoreSnapshot(root: vscode.Uri, rawRel: string, seq: num
   let onDisk: number | null = null;
   try { onDisk = (await vscode.workspace.fs.stat(target)).size; } catch { onDisk = null; }
   const snapshot = await writeWithSnapshotFs(target, bytes);   // ③ 退这一枪自己也留版
-  return { bytes: bytes.byteLength, restoredFrom: seq, snapshot, created: onDisk === null };
+  return { path: rel, bytes: bytes.byteLength, restoredFrom: seq, snapshot, created: onDisk === null };
 }

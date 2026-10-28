@@ -2,7 +2,7 @@
   "_说明": "R308／#193：**RPC 线**（webview→宿主）运行时回包键集名册。此前量过的两把尺都⛔ 问这条线——`desktopReplyFaces.json`（R302／R303）吃的是 agent 那条 mcp 桥（`{id,tool,args}` → `{id,ok,result}`），`twoShellFailureFaces.json`（R304／#197）同理；而桌面上每天在跑的 `{vvh:'req',method,args}` → `{vvh:'res',id,ok,data}` 那张脸，此前只有**静态方法名对账**（`tauriMirror` 的 KNOWN_DIV）问过，运行时键集从没两壳一起摆到过。人面（画布／首页）吃的就是这张脸，它错了屏幕上直接少一句。",
   "_判据": "每案两翼各真打**同一颗请求**（`method`＋`args`＋`seed` 那批工程内档）：桌面翼＝`protocol.rs::rpc_reply`（闸→唯一 dispatch→账→信封，⛔ 起窗），扩展壳翼＝`dispatch.ts::dispatchAndReply`（post 先 JSON 往返＝ wire 真形状）。`deskEnvelope`＝桌面信封顶层键、`deskData`＝桌面 `data` 顶层键，两列由 cargo `rpc_line_replies_pair_across_the_two_shells` **两向**钉着（改回包⛔ 改名册＝它先红，改名册⛔ 改回包＝它也先红）。`expect`＝ok 时两壳都⛔ 报错且 `data` 键集对得上；＝fail 时两壳都回 `ok:false`、`code` 都等于 `expectCode`（⛔ 只比键集＝同一颗输入两种拒也绿）。",
   "_口径": "比的是**顶层键集**这一维，⛔ 是值——两壳各读自己那颗工程根（真 temp 目录 ⇄ 内存盘桩），清单内容与绝对路径本就各报各的真值（#157 定过这句）。值级判据住在别处：桌面＝`source_bridge_only_admits_circuit_language_files`／`real_fixture_scan_separates_the_two_domains`，扩展壳＝`extensionHost`，两壳同规则＝`projectScan`／`compileClosure` 那对夹具。",
-  "_射程": "本片只摆**⛔ 需要 AppHandle/State 的臂＋闸前拒单**。哪颗方法在射程内＝`cases` 里出现过的那些；哪颗⛔ 摆得出＝下面 `notInScope` 逐颗点名带理由——**两列的并集与 `dispatch.ts::RPC_METHODS` 由 vitest 两向对账**（名册⛔ 覆盖而 `notInScope` 也⛔ 点名＝那颗悄悄掉出成对射程，当场红；加一颗 RPC 方法而这边⛔ 表态＝同批红）。那颗 `desktop` 回调一旦被调到，cargo 臂当场红＝⛔ 用假 `Ok` 糊出一张「原生窗口已验」的脸：`notInScope` 里那些臂的**成功支**要接住那颗回调才算数（要么把实体再抽一层，要么真起窗＝§6 点验单那一族）。`agentConfig` 单列：两壳差的⛔ 是回包形状而是**闸**（扩展壳多一道工作区信任闸、桌面⛔ 那个概念），成功那支又只交 `null`＝没键集可量，那一刀归 #195 逐颗定裁。⚠ 闸②端点与闸③档案⛔ 在册：扩展壳那份 `.vv/api.json`／`api.grants.json` 在 **activate 落定**、桌面**逐枪重折**（#174 登记的读取时机分岔），同一份种档两翼不同答＝量的不是形状而是时机。⚠ 本节⛔ 写「共几颗／那 N 臂」那种自指的数——颗数由 `cases`＋`notInScope` 现数（名册 866／812 那一族：清单的颗数与清单本体只改一半＝两者互相说谎）。",
+  "_射程": "R318／#193 后的射程：State-only 那批臂已在 dispatch 里化 root 直调（生产的 root ≡ `project_root(state)`，零行为差；成功支真写盘/真读盘两壳成对），本片只剩**真要 AppHandle 的臂＋闸前拒单**。哪颗方法在射程内＝`cases` 里出现过的那些；哪颗⛔ 摆得出＝下面 `notInScope` 逐颗点名带理由——**两列的并集与 `dispatch.ts::RPC_METHODS` 由 vitest 两向对账**（名册⛔ 覆盖而 `notInScope` 也⛔ 点名＝那颗悄悄掉出成对射程，当场红；加一颗 RPC 方法而这边⛔ 表态＝同批红）。那颗 `desktop` 回调一旦被调到，cargo 臂当场红＝⛔ 用假 `Ok` 糊出一张「原生窗口已验」的脸：`notInScope` 里那些臂的**成功支**要接住那颗回调才算数（真起窗＝§6 点验单那一族）。`dataShape:\"null\"` 案＝两壳同交 null 的那张脸（键在信封、值为空）：两翼的尺都显式验 `data` 真 null，⛔ 靠「漏验＝绿」放行。`agentConfig` 单列：两壳差的⛔ 是回包形状而是**闸**（扩展壳多一道工作区信任闸、桌面⛔ 那个概念），成功那支又只交 `null`＝没键集可量，那一刀归 #195 逐颗定裁。⚠ 闸②端点与闸③档案⛔ 在册：扩展壳那份 `.vv/api.json`／`api.grants.json` 在 **activate 落定**、桌面**逐枪重折**（#174 登记的读取时机分岔），同一份种档两翼不同答＝量的不是形状而是时机。⚠ 本节⛔ 写「共几颗／那 N 臂」那种自指的数——颗数由 `cases`＋`notInScope` 现数（名册 866／812 那一族：清单的颗数与清单本体只改一半＝两者互相说谎）。",
   "_diverge口径": "`diverge` 每行点名**只在一翼出现**的键＋理由（方向不写死：尺按实际差集反查，过期或方向错都红）。`divergeOk` 是对**所有** `expect:ok` 那几案同一条一维（逐案重复同一句理由＝六行假账，改一颗忘五颗）——尺要每一案都当场量到那颗确实只在一翼，缺一案照红。成功信封的 `trace` 就是这一族：桌面每发都带、扩展壳只 `ToolError` 带，那颗的裁法⛔ 是「抹平」（见那颗的 `why`）。",
   "cases": [
     {
@@ -111,27 +111,88 @@
       "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
       "deskData": ["docs", "total", "truncated"],
       "note": "未声明的实参键两壳都照旧容忍（闸只问在册那颗）——这颗钉「多一颗键⛔ 把读面打死」"
+    },
+    {
+      "case": "writeTextFile 成功（真写盘，新档留网）",
+      "method": "writeTextFile", "args": { "path": "r318-face.v", "content": "module r318_face; endmodule\n" }, "expect": "ok",
+      "seed": [],
+      "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
+      "deskData": ["path", "bytes", "created", "replacedBytes", "snapshot"],
+      "note": "R318／#193：rpc 面这半颗（mcp 面那颗早由 desktopReplyFaces 成对）——新建那支 created:true、replacedBytes/snapshot 都 null（新档透传；⛔ 装饰键恒 null 那族：这两颗只长在真会覆盖既有文件的下落上）；两壳真写各自的工程根"
+    },
+    {
+      "case": "listSnapshots 成功（网在场而版未过）",
+      "method": "listSnapshots", "args": { "path": "a.v" }, "expect": "ok",
+      "seed": [{ "rel": "a.v", "text": "module a; endmodule\n" }],
+      "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
+      "deskData": ["path", "versions", "total", "truncated", "indexPresent", "unreadableRows", "keep"],
+      "note": "七颗键⇄契约 host.listSnapshots.returns；versions 空/total 0 也是真值——这颗问的是两壳同一张清单的脸"
+    },
+    {
+      "case": "restoreSnapshot 成功（真退一版，这一枪自己也走网）",
+      "method": "restoreSnapshot", "args": { "path": "a.v", "seq": 1 }, "expect": "ok",
+      "seed": [
+        { "rel": "a.v", "text": "module newer; endmodule\n" },
+        { "rel": ".vv/snapshots/index.jsonl", "text": "{\"seq\":1,\"rel\":\"a.v\",\"at\":1700000000,\"oldBytes\":0,\"newBytes\":16}\n" },
+        { "rel": ".vv/snapshots/1/a.v", "text": "module old; endmodule\n" }
+      ],
+      "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
+      "deskData": ["path", "bytes", "restoredFrom", "snapshot", "created"],
+      "note": "R318 顺带收的那颗键级偏：扩展壳旧回包少交契约声明的 path（webview 侧 SnapshotRestore 早写着）——补上＝键集两壳同脸；snapshot＝这一枪新留的版号（种子槽 1 之外的第 2 版），值级归回退网自己的夹具"
+    },
+    {
+      "case": "getAllBindings 成功（根表一条）",
+      "method": "getAllBindings", "args": {}, "expect": "ok",
+      "seed": [{ "rel": ".verilogviz.json", "text": "{\"bindings\":{\"alu\":\"parts/alu.djs\"}}" }],
+      "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
+      "deskData": ["alu"],
+      "note": "回包＝裸图（契约 Record<string,string>，⛔ 再包一层）；键集随种档现数——两壳读同一张表交同一组键"
+    },
+    {
+      "case": "publishProblems 成功（空批也照落）",
+      "method": "publishProblems", "args": { "items": [] }, "expect": "ok",
+      "dataShape": "null",
+      "seed": [],
+      "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
+      "deskData": [],
+      "note": "dataShape:null 族＝两壳同交 null（契约 returns=null；扩展壳清空诊断集、桌面落 .vv/logs/problems.json——清空的态也是态，⛔ 让旧问题诈尸）——键在信封、值为空，也是一张成对的脸"
+    },
+    {
+      "case": "appendOutput 成功（追加留档）",
+      "method": "appendOutput", "args": { "text": "R318 追加一行\n" }, "expect": "ok",
+      "dataShape": "null",
+      "seed": [],
+      "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
+      "deskData": [],
+      "note": "R318 收的那颗偏：桌面旧交 {written} 而契约/扩展壳/webview 类型（Promise<void>）从来都是 null＝桌面单方偏离（R301 方向：改回包那一侧）；桌面真落 .vv/logs/compile.log、扩展壳进 Output 面板，回包同交 null"
+    },
+    {
+      "case": "compileLogSnapshot 成功（桌面真读留档）",
+      "method": "compileLogSnapshot", "args": {}, "expect": "ok",
+      "seed": [{ "rel": ".vv/logs/compile.log", "text": "== yosys 第一轮 ==\n" }],
+      "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
+      "deskData": ["log", "problems", "archivedAt"],
+      "note": "扩展壳交空档带真话（note）＝diverge 在册（见 diverge 那列：只在一翼的键点名理由）；桌面真读种下的留档——两壳共有那三颗键同脸"
     }
   ],
-  "diverge": [],
+  "diverge": [
+    {
+      "case": "compileLogSnapshot 成功（桌面真读留档）",
+      "keys": ["note"],
+      "why": "契约 note?:string＝可选键：扩展壳交那句真话「本壳日志住 Output 面板实时」（R202/#159——它⛔ 有留档可读，交空档⭐ 说谎），桌面留档形态⭐ 不需要这句。值级分岔早登 §4，键级这颗在此点名而⭐ 抹平"
+    }
+  ],
   "notInScope": [
     { "method": "updateConfig", "why": "写面＋要 AppHandle（改完推 configChanged）" },
     { "method": "saveExportFile", "why": "人面＝原生另存框（§4#2），⛔ 起窗摆不出成功支；agent 面另有 twoShellFailureFaces 那把尺" },
     { "method": "revealLastExport", "why": "要宿主记着的落点＋spawn explorer（R212），成功支只在真机" },
-    { "method": "publishProblems", "why": "写盘那颗要 State（R202/#159），回包形状由 docChannel 那族量" },
-    { "method": "appendOutput", "why": "同上：追加 .vv/logs/compile.log 要 State" },
-    { "method": "compileLogSnapshot", "why": "读 State 里那份留档；扩展壳交空档带真话（R202）＝值级分岔已登 §4" },
     { "method": "copyToSandbox", "why": "写后推 siblings 要 AppHandle；桌面名册 desktopReplyFaces 里也是 excluded" },
     { "method": "importLegacyData", "why": "同上（X18 身份绑定那张表）" },
-    { "method": "getAllBindings", "why": "要 State 的当前文档链；两壳语义由 bindingsPair 那族夹具管" },
     { "method": "setDocBindings", "why": "写表＋广播 bindingsChanged 要 AppHandle（R167b）" },
     { "method": "jumpToSource", "why": "成功支真 spawn explorer（R215/#105）＝真机那一格；拒单支由 protocol.rs 的 jump_to_source_at 臂管" },
     { "method": "agentConfig", "why": "两壳差的⛔ 是回包形状而是**闸**：扩展壳多一道工作区信任闸（R161）、桌面⛔ 那个概念；成功那支只交 null＝没键集可量。归 #195 逐颗定裁" },
     { "method": "agentRun", "why": "spawn 子进程＋起桥（R163-B）＝副作用面，成对归真机与 sys.exec 那一族" },
-    { "method": "openDoc", "why": "成功支要开编辑器/推 init；缺实参与查无两支的**码**已由 openDoc 反钉在 tauriMirror（R167f），形状这一维欠" },
-    { "method": "writeTextFile", "why": "写面要 State（快照网）；mcp 面那颗已由 desktopReplyFaces 成对，rpc 面这半颗欠" },
-    { "method": "listSnapshots", "why": "要 State 解析路径；回退网形状由 rollbackFacts 夹具管" },
-    { "method": "restoreSnapshot", "why": "真写盘要 State（R289/#191 消费端）" }
+    { "method": "openDoc", "why": "成功支要开编辑器/推 init；缺实参与查无两支的**码**已由 openDoc 反钉在 tauriMirror（R167f），形状这一维欠" }
   ],
   "divergeOk": { "keys": ["trace"], "why": "成功那一支桌面每发都带追踪号、扩展壳⛔ 带（`extensionHost.test.ts` 逐字钉着 `expect(got[1].trace).toBeUndefined()`）。那颗的裁法⛔ 是抹平：`src/lib/host/vscodeHost.ts` 成功只 `resolve(d.data)`，追踪号只有失败那一支有人读（`hostReject` 把 `d.trace` 折成 `err.traceId`）——多一颗没人读的键⛔ 修好任何东西，把它塞进扩展壳反而拆掉那根钉着的针" }
 }

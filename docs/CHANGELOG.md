@@ -7,6 +7,21 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R318（#193 ①写盘族）：rpc 线七颗 State-only 臂化 root 直调＝成功支真写盘/真读盘两壳成对——顺带收两颗键级偏（桌面 `appendOutput` 对齐契约交 `null`・扩展壳 `restoreSnapshot` 补 `path`），`compileLogSnapshot` 的 `note` 登 diverge 而⛔ 抹平（2026-10-28）
+
+> 现读起因：c6ce5cc（qoder R307–R317 合束）入库后接着问 #193 剩三件里的①——`notInScope` 那批臂的**成功支**两壳成对（⛔ 拿假 `Ok` 冒充）。R308 立的两翼尺当时只摆得出闸前拒单；这一批把**写盘族**那七臂摆进射程。
+
+- **普查先量间接层**：生产 `vvh_request` 交进 `rpc_reply` 的 root 就是 `project_root(state)` ⇒ 七颗 State-only 臂（`publishProblems`／`appendOutput`／`compileLogSnapshot`／`getAllBindings`／`writeTextFile`／`listSnapshots`／`restoreSnapshot`）的 State 壳是纯转发。dispatch 里化 root 直调（`*_at` 实体）＝零行为差，State 壳删；成功支从此真写盘/真读盘，两翼吃名册同一颗请求（每案自带 `seed`：快照网・根表・留档）。
+- **名册读数**：13→20 案・`notInScope` 17→10（余下全真要 AppHandle：updateConfig／saveExportFile／revealLastExport／copyToSandbox／importLegacyData／setDocBindings／jumpToSource／agentConfig／agentRun／openDoc）；`diverge` 首次非空＝`compileLogSnapshot` 的 `note`（扩展壳交那句真话＝R202/#159，桌面留档形态⛔ 需要；值级分岔早登 §4，键级这颗登记而⛔ 抹平）。
+- **两颗键级偏照 R301 方向收（改回包那一侧，先问「有没有人读那颗数」）**：① 桌面 `appendOutput` 旧交 `{written}`——契约 `returns`＝null、扩展壳＝null、webview 类型＝`Promise<void>`、无任何调用方读过那颗数 ⇒ 桌面单方偏离，`append_output_at` 改交 `null`；② 扩展壳 `restoreSnapshot` 旧回包少交契约声明的 `path`（webview 侧 `host.ts::SnapshotRestore` 早写着）⇒ `rollback.ts` 返回补 `path: rel`（`dispatch.ts` 那臂透传，⭐ 重建）。
+- **`dataShape:"null"` 新族**：`publishProblems`／`appendOutput` 两案两壳 data 同 null（键在信封、值为空，也是一张成对的脸）——两翼的尺都**显式**验 data 真 null（cargo 臂 `is_null`・vitest 臂 `out.data === null`），⛔ 靠 deskData 空列漏验放行；同批 cargo 尺对非 null 成功案补「data 该是对象」显式断言。
+- **种子网顺次核过**：`restoreSnapshot` 案种索引行 seq:1＋槽 `.vv/snapshots/1/a.v`，退那一枪自己留 seq 2（⛔ 覆盖种子槽）；`writeTextFile` 新档案 `created:true`・`replacedBytes`/`snapshot` 皆 null（新档透传，与扩展壳 `writeSourceText` 同口径）；`getAllBindings` 案种根 `.verilogviz.json` 裸键表，两翼同交同一组键。
+- **本批⛔ 动**：契约档（api:doc 零漂移）・mcp 面（`desktopReplyFaces`／`mcpserver`）・webview 消费端（`Promise<void>`／`SnapshotRestore` 类型本就写着）。
+- **读数（本批最终）**：vitest **917/917（66 档，its 颗数不动＝尺数据驱动）**・cargo **153/153**・`build`／`ext:check` rc=0・api:doc 零漂移。⚠ 照登：`rollback.rs::Version.rel` never-read 警告在 HEAD 已在（c6ce5cc 遗留，非本批引入），⛔ 属本刀。
+- **落账**：#193 仍 open（余＝①里真起窗/spawn 那族的成功支・②回包嵌套逐字段・③真机——owner 尾注三处现读）；§8FU 新节＋队列行迁入；GATE ⑤-补122。
+
+---
+
 ## [未发布 Unreleased] — R317（新立 #201）：`doc` 那条线把两支形状**折成没给**——非字符串 `docName` 扩展壳消毒成怪名往那层写表而桌面退回当前文档，非数组 `hits` 两壳都折成空批＝报 `bindingsWritten:0` 而账记 auto（2026-10-28）
 
 > 现读起因：R316 把那条线的「进账」那一维补上后，接着问同一支信封的另两维（必填与形状）。这条线⛔ 走 `executeTool`（§8FT 记着：三维只能逐支对），所以通用闸那两刀（#135 顶层・R315 嵌套）都管不到它。
