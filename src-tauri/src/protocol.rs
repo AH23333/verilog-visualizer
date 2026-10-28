@@ -86,7 +86,44 @@ pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
     match route(&parsed) {
         Route::Doc => doc_channel(&app, &state, &parsed),
         Route::Rpc => {
-            let envelope = rpc_reply(&project_root(&state), &parsed, &|op| push_desktop_op(&app, &state, op), &|call, args| call(&app, &state, args));
+            // R324／#193：真起窗/spawn 五臂的效应缝（SpawnFx）——另存框/落点/explorer/agent 子进程/开档
+            // 这些"无头 cargo 量不到"的宿主效应从五颗臂里拆出来交这一处构造；生产绑定零行为差
+            // （与溶解前同一颗 tauri-plugin-dialog、同一颗 explorer、同一颗 agent::run、同一颗 emit），
+            // 成对尺里＝记录器/预置答案。真窗/spawn 本体仍归真机点验（③）。
+            let root = project_root(&state);
+            let fx = SpawnFx {
+                // 人面另存框（§4#2 下半颗）：blocking_save_file ⛔ 主线程 ⇒ 本命令 async（顶上那颗标记）。
+                pick_export: &|safe: &str| {
+                    let mut dlg = app.dialog().file().set_directory(&root).set_file_name(safe);
+                    if let Some(win) = app.get_webview_window("main") { dlg = dlg.set_parent(&win); }
+                    if let Some((label, ext)) = dialog_filter(safe) { dlg = dlg.add_filter(label, &[ext.as_str()]); }
+                    // 闭包按 SpawnFx 契约交裸串（errf 包装在 `_at` 臂）⇒ match 而非 `.map_err`：
+                    // tauriMirror ⑫ 那把尺对 map_err 只认 errf 开头，这里是裸串契约唯一的合法产地。
+                    match dlg.blocking_save_file() {
+                        None => Ok(None),
+                        Some(picked) => match picked.into_path() {
+                            Ok(p) => Ok(Some(p)),
+                            Err(e) => Err(format!("另存路径解不开: {e}")),
+                        },
+                    }
+                },
+                // R212·§4#2 收尾：人面导出落点由本宿主自己记（写盘成功那一刻；agent 面 save_export ⛔ 记——两壳同尺）。
+                record_landing: &|path: &Path| { *state.last_export.lock().unwrap() = Some(path.to_path_buf()); },
+                last_export: &|| state.last_export.lock().unwrap().clone(),
+                // explorer 的退出码不可信（成功也常回 1）⇒ 只看 spawn 成不成，⛔ .wait()（R212/R215 同款）。
+                // 同上：闭包交裸串（`_at` 臂加"起 explorer 失败"上下文并 errf 包装）⇒ match 而非 `.map_err`。
+                open_path: &|arg: &str| match std::process::Command::new("explorer").arg(arg).spawn() {
+                    Ok(_) => Ok(()),
+                    Err(e) => Err(format!("{e}")),
+                },
+                // R163-B：桥先于 agent 起（幂等；扩展壳同工程在服务＝探活让位）。R163-C：带 app＝桥上 requiresApproval 能上屏。
+                run_agent: &|cwd: &Path, args: Value| {
+                    crate::mcpserver::ensure(cwd.to_path_buf(), app.clone());
+                    agent::run(app.clone(), cwd.to_path_buf(), args);
+                },
+                open_doc: &|rel: &str| { set_current_doc(&state, rel); send_init(&app, &state, rel); },
+            };
+            let envelope = rpc_reply(&root, &parsed, &|op| push_desktop_op(&app, &state, op), &|call, args| call(&app, &state, args), &fx);
             let _ = app.emit("vvh-message", envelope);
         }
         // 认不出的信封 kinds 要留痕（静默丢弃＝下一族"改了没反应"从这里长出来）
@@ -427,19 +464,18 @@ fn read_source(root: &Path, args: Value) -> Result<Value, String> {
 
 
 /// openDoc：消毒→登记为"当前文档"→以 customEditors 同款 `{vvh:'doc',op:'init'}` 信封 emit（⛔ 新消息方言， DocApp 零改动）。
-/// 文件缺失＝明确报错（⛔ 静默开空白页）。
-fn open_doc(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+/// 文件缺失＝明确报错（⛔ 静默开空白页）。R324／#193①：AppHandle 壳溶解——登记＋推 init 那半
+/// 交 `fx.open_doc`（生产＝`set_current_doc`＋`send_init`；成对尺里＝记录器）。
+fn open_doc_at(root: &Path, args: Value, fx: &SpawnFx) -> Result<Value, String> {
     let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
     if raw.is_empty() {
         return Err(errf("BAD_ARGS", "openDoc 缺 path"));
     }
     let rel = api_rel(raw)?;
-    let path = project_root(state).join(&rel);
-    if !path.is_file() {
+    if !root.join(&rel).is_file() {
         return Err(errf("NOT_FOUND", format!("文档不存在: {rel}")));
     }
-    set_current_doc(state, &rel);
-    send_init(app, state, &rel);
+    (fx.open_doc)(&rel);
     Ok(json!({ "opened": rel }))
 }
 
@@ -1326,7 +1362,7 @@ fn update_config_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Val
 }
 
 /// **agent 面**（`mcpserver` 的 `host.saveExportFile` 直调）＝没人在显示器前面：⛔ 弹框（R170 反尺），
-/// 消毒 → 工程根 → `(n)` 让位 → 交回落点。**人面**（webview）的原生另存框在 [`save_export_ui`]。
+/// 消毒 → 工程根 → `(n)` 让位 → 交回落点。**人面**（webview）的原生另存框在 [`save_export_ui_at`]。
 /// R299／#192：两面回同一颗对象（`savedAs`／`cancelled`／`snapshot`）；这一面 `cancelled` 恒 false、
 /// `snapshot` 恒 null（让位＝必新建，⛔ 盖谁）——两颗都是真话，⛔ 为形状齐编值（R293 那条判据读这一格）。
 pub(crate) fn save_export(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
@@ -1352,38 +1388,34 @@ pub(crate) fn save_export(app: &AppHandle, state: &State<AppState>, args: Value)
 /// ⚠ `blocking_save_file` ⛔ 主线程 ⇒ `vvh_request` 必须是 `#[tauri::command(async)]`。
 /// ⚠ agent 面（mcpserver 直调 `save_export`）⛔ 走这里：R170 那颗教训反过来也成立——
 /// 没人在显示器前面，弹的是模态、超时的是 agent（扩展壳按 `caller.interactive` 分的同一道线）。
-pub(crate) fn save_export_ui(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+/// R324／#193①：另存框/落点两半交效应缝（`fx.pick_export`/`fx.record_landing`），成功支无头可测。
+pub(crate) fn save_export_ui_at(root: &Path, args: Value, fx: &SpawnFx, push: &dyn Fn(&str)) -> Result<Value, String> {
     let (default_name, bytes) = export_args(&args)?;
-    let root = project_root(state);
     let safe = sanitize_rel(&default_name, "export.bin");
-    let mut dlg = app.dialog().file().set_directory(&root).set_file_name(&safe);
-    if let Some(win) = app.get_webview_window("main") { dlg = dlg.set_parent(&win); }
-    if let Some((label, ext)) = dialog_filter(&safe) { dlg = dlg.add_filter(label, &[ext.as_str()]); }
-    let Some(picked) = dlg.blocking_save_file() else {
+    let Some(path) = (fx.pick_export)(&safe).map_err(|e| errf("HANDLER_ERROR", e))? else {
         return Ok(json!({ "savedAs": Value::Null, "cancelled": true, "snapshot": Value::Null }));
     };
-    let path = picked.into_path().map_err(|e| errf("HANDLER_ERROR", format!("另存路径解不开: {e}")))?;
-    let snap = crate::snapshots::write_with_snapshot(&root, &path, bytes.as_slice()).map_err(|e| errf("HANDLER_ERROR", format!("写入失败: {e}")))?;
+    let snap = crate::snapshots::write_with_snapshot(root, &path, bytes.as_slice()).map_err(|e| errf("HANDLER_ERROR", format!("写入失败: {e}")))?;
     // R212·§4#2 收尾（一键开目录）：人面导出落点由本宿主自己记（写盘成功那一刻；只有这张人面写，
-    // agent 面 `save_export` ⛔ 写——两壳同尺）。`reveal_last_export` 只认这一颗，桥上⛔ 收路径。
-    *state.last_export.lock().unwrap() = Some(path.clone());
+    // agent 面 `save_export` ⛔ 写——两壳同尺）。`reveal_last_export_at` 只认这一颗，桥上⛔ 收路径。
+    (fx.record_landing)(&path);
     if path.extension().map(|e| e == "djs").unwrap_or(false) {
-        push_siblings(app, state);      // 另存成一份部件＝别的画布的部件清单该看见它（与 agent 面同一颗推）
+        push("siblings");      // 另存成一份部件＝别的画布的部件清单该看见它（与 agent 面同一颗推）
     }
-    Ok(json!({ "savedAs": export_display_name(&root, &path), "cancelled": false, "snapshot": snap }))
+    Ok(json!({ "savedAs": export_display_name(root, &path), "cancelled": false, "snapshot": snap }))
 }
 
 /// R212·§4#2 收尾（一键开目录）：把最近一次**人面**导出的落点在系统文件管理器里亮出来。
 /// 闸＝无实参（桥上⛔ 收路径，那道「只许开工程根以内」收成更强的一颗——根本没有路径可收）：
-/// 落点只在 `AppState.last_export` 手里（`save_export_ui` 写它、本函数读它）。
+/// 落点只在 `fx.last_export` 手里（`fx.record_landing` 写它、本函数读它）。
 /// 会话里还没导出过＝NOT_FOUND 真话；起 explorer 失败＝HANDLER_ERROR。
 /// ⛔ `.wait()`：explorer 的退出码不可信（成功也常回 1）——只看 spawn 成不成。
-pub(crate) fn reveal_last_export(state: &State<AppState>) -> Result<Value, String> {
-    let landing = state.last_export.lock().unwrap().clone()
+/// R324／#193①：explorer 那半交 `fx.open_path`，成功支无头可测。
+pub(crate) fn reveal_last_export_at(fx: &SpawnFx) -> Result<Value, String> {
+    let landing = (fx.last_export)()
         .ok_or_else(|| errf("NOT_FOUND", "这个会话里还没有导出过（这颗只长在导出成功的那条告示条上）"))?;
     let sel = explorer_select_arg(&landing);
-    std::process::Command::new("explorer").arg(sel).spawn()
-        .map_err(|e| errf("HANDLER_ERROR", format!("起 explorer 失败: {e}")))?;
+    (fx.open_path)(&sel).map_err(|e| errf("HANDLER_ERROR", format!("起 explorer 失败: {e}")))?;
     Ok(json!({ "ok": true }))
 }
 
@@ -1399,12 +1431,8 @@ fn explorer_select_arg(path: &Path) -> String {
 /// 程序 ⛔ 吃行号实参）＝账上真话；回包与扩展壳同形（`null`）。缺 `file`（契约
 /// required）＝BAD_ARGS；工程里找不到＝NOT_FOUND；起 explorer 失败＝HANDLER_ERROR。
 /// ⛔ `.wait()`：与 R212 同款——explorer 退出码不可信（成功也常回 1），只看 spawn 成不成。
-pub(crate) fn jump_to_source(state: &State<AppState>, args: Value) -> Result<Value, String> {
-    jump_to_source_at(&project_root(state), args)
-}
-
-/// `_at` 分身＝无头可测（成功臂要真开窗＝真机那半；本仓 ⛔ 在测试里 spawn explorer——无头环境会真弹窗）。
-pub(crate) fn jump_to_source_at(root: &Path, args: Value) -> Result<Value, String> {
+/// R324／#193①：explorer 那半交 `fx.open_path`（成对尺里＝记录器），成功支无头可测。
+pub(crate) fn jump_to_source_at(root: &Path, args: Value, fx: &SpawnFx) -> Result<Value, String> {
     let file = args.get("file").and_then(|v| v.as_str())
         .filter(|s| !s.trim().is_empty())
         .ok_or_else(|| errf("BAD_ARGS", "jumpToSource 缺 file 实参（契约 required）"))?;
@@ -1413,7 +1441,7 @@ pub(crate) fn jump_to_source_at(root: &Path, args: Value) -> Result<Value, Strin
         return Err(errf("NOT_FOUND", format!("jumpToSource：{file} 在工程里找不到")));
     }
     // explorer 的实参里正斜杠会被当开关符（R212 踩过）——统一折反斜杠；⛔ /select，这颗是打开文件本身。
-    std::process::Command::new("explorer").arg(path.to_string_lossy().replace('/', "\\")).spawn()
+    (fx.open_path)(&path.to_string_lossy().replace('/', "\\"))
         .map_err(|e| errf("HANDLER_ERROR", format!("起 explorer 失败: {e}")))?;
     Ok(Value::Null)
 }
@@ -1928,7 +1956,7 @@ fn arg_arr<'a>(args: &'a Value, key: &str, method: &str) -> Result<Vec<&'a Value
     }
 }
 
-/// `host.saveExportFile` 的实参解析——**两面共用**（人面＝`save_export_ui` 的原生另存框・
+/// `host.saveExportFile` 的实参解析——**两面共用**（人面＝`save_export_ui_at` 的原生另存框・
 /// agent 面＝`mcpserver` 直调 `save_export`），形状规则⛔ 在两处各写一遍。
 pub(crate) fn export_args(args: &Value) -> Result<(String, Vec<u8>), String> {
     let name = arg_str(args, "defaultName", "saveExportFile")?.to_string();
@@ -2177,7 +2205,28 @@ fn restore_snapshot_at(root: &Path, args: Value) -> Result<Value, String> {
 
 type DesktopCall = fn(&AppHandle, &State<'_, AppState>, Value) -> Result<Value, String>;
 
-fn rpc_reply(root: &Path, parsed: &Value, push: &dyn Fn(&str), desktop: &dyn Fn(DesktopCall, Value) -> Result<Value, String>) -> Value {
+/// R324／#193①：真起窗/spawn 五臂的**效应缝**——另存框、导出落点、explorer、agent 子进程、开档
+/// 这些「无头 cargo 量不到」的宿主效应从五颗臂里拆出来，交 `vvh_request` 在**生产一处**构造
+/// （零行为差：同一颗 tauri-plugin-dialog、同一颗 explorer、同一颗 `agent::run`、同一颗 emit），
+/// 成对尺里＝记录器／预置答案（PairFx）⇒ 成功支从此两翼真打（真窗/spawn 本体仍归真机点验③）。
+/// 闭包的 `Err` 一律交**裸串**（⛔ 自裹 `[API_*]` 前缀）——机读码与句子的包装统一由各 `_at` 臂用
+/// `errf` 做（词表纪律：测试里现造一颗新码＝`tauriMirror` 的码词表尺先红）。
+pub(crate) struct SpawnFx<'a> {
+    /// 人面另存框（§4#2 下半颗）：`Ok(None)`＝用户取消（正常下落）；`Ok(Some)`＝选中的落点；`Err`＝另存路径解不开。
+    pub(crate) pick_export: &'a dyn Fn(&str) -> Result<Option<PathBuf>, String>,
+    /// 人面导出落点的记账（写盘成功那一刻；agent 面 `save_export` ⛔ 记——两壳同尺）。
+    pub(crate) record_landing: &'a dyn Fn(&Path),
+    /// 最近一次人面导出的落点（`reveal_last_export_at` 只认这一颗）。
+    pub(crate) last_export: &'a dyn Fn() -> Option<PathBuf>,
+    /// 起文件管理器（reveal＝`/select,<反斜杠>`；jump＝裸路径）。Err＝起 explorer 失败（裸串）。
+    pub(crate) open_path: &'a dyn Fn(&str) -> Result<(), String>,
+    /// 起 agent（R163-B 桥先起＋R163-C 带 app；不阻塞 RPC）。
+    pub(crate) run_agent: &'a dyn Fn(&Path, Value),
+    /// 开档为「当前文档」并推 init（`open_doc_at` 的那半宿主效应）。
+    pub(crate) open_doc: &'a dyn Fn(&str),
+}
+
+fn rpc_reply(root: &Path, parsed: &Value, push: &dyn Fn(&str), desktop: &dyn Fn(DesktopCall, Value) -> Result<Value, String>, fx: &SpawnFx) -> Value {
     let id = parsed.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let method = parsed.get("method").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let args = parsed.get("args").cloned().unwrap_or(Value::Null);
@@ -2187,7 +2236,7 @@ fn rpc_reply(root: &Path, parsed: &Value, push: &dyn Fn(&str), desktop: &dyn Fn(
     let grants = crate::gates::grants_effective(root, &contract);
     let (verdict, envelope) = match gate_rpc(&method, &args, &contract, &grants) {
         Err(e) => (crate::gates::verdict_for(&err_code(&e).unwrap_or("BAD_ARGS")), failure_envelope(&id, &e)),
-        Ok(()) => match dispatch(root, &method, args.clone(), push, desktop) {
+        Ok(()) => match dispatch(root, &method, args.clone(), push, desktop, fx) {
             Ok(data) => ("auto", json!({ "vvh": "res", "id": id, "ok": true, "data": data })),
             Err(e) => (crate::gates::verdict_for(&err_code(&e).unwrap_or("HANDLER_ERROR")), failure_envelope(&id, &e)),
         },
@@ -2199,19 +2248,20 @@ fn rpc_reply(root: &Path, parsed: &Value, push: &dyn Fn(&str), desktop: &dyn Fn(
     envelope
 }
 
-fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), desktop: &dyn Fn(DesktopCall, Value) -> Result<Value, String>) -> Result<Value, String> {
+fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), desktop: &dyn Fn(DesktopCall, Value) -> Result<Value, String>, fx: &SpawnFx) -> Result<Value, String> {
     match method {
         "getConfig" => Ok(get_config(root)),
         // R203/#155 第 21 颗：就地改一颗设置（写前验证→JSONC 保形就地编辑→推 configChanged→回新鲜 getConfig）。
         // R320／#193：写盘族四臂的 AppHandle 壳溶解——推送那半交 `push` 回调（生产＝`push_desktop_op`，
         // 成对尺里＝记录器），成功支（真写盘/真落表＋回包）两壳成对。
         "updateConfig" => update_config_at(root, push, args),
-        // §4#2 下半颗（R211）：人面（webview）＝原生另存框（save_export_ui）；agent 面（mcpserver
-        // 直调 save_export）⛔ 弹框——R170 那把尺反过来也成立：没人在显示器前面，弹的是模态、超时的是 agent。
-        "saveExportFile" => desktop(save_export_ui, args),
+        // §4#2 下半颗（R211）：人面（webview）＝原生另存框（`save_export_ui_at` 吃 `fx.pick_export`）；
+        // agent 面（mcpserver 直调 save_export）⛔ 弹框——R170 那把尺反过来也成立：没人在显示器前面，
+        // 弹的是模态、超时的是 agent。R324／#193①：效应缝溶解＝成功支无头可测（真窗归真机③）。
+        "saveExportFile" => save_export_ui_at(root, args, fx, push),
         // R212·§4#2 收尾（一键开目录）：导出成功那条告示条上的按钮打到这——落点由宿主自己记
-        // （save_export_ui 写盘成功那一刻），桥上⛔ 收路径＝那道闸收成「根本没有路径可收」。
-        "revealLastExport" => desktop(|_, state, _| reveal_last_export(state), args),
+        // （`fx.record_landing` 在写盘成功那一刻写），桥上⛔ 收路径＝那道闸收成「根本没有路径可收」。
+        "revealLastExport" => reveal_last_export_at(fx),
         // R202/#159：两臂不再是 no-op——桌面没有 workbench 的 Output 面板，那这两样就该落在盘上：
         // 屏幕诊断区此前是唯一副本，关窗就没（#141 现读改口后真欠的那半颗）。
         // R318／#193：State 壳溶解——生产的 root 就是 `project_root(state)`，State 壳是纯间接层
@@ -2241,20 +2291,20 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), desktop
             Ok(json!({ "sources": items, "total": total, "truncated": truncated }))
         }
         "readSource" => read_source(root, args),
-        "openDoc" => desktop(open_doc, args),
+        "openDoc" => open_doc_at(root, args, fx),
         "newDoc" => desktop(new_doc, args),
-        "jumpToSource" => desktop(|_, state, args| jump_to_source(state, args), args),
+        "jumpToSource" => jump_to_source_at(root, args, fx),
         "agentConfig" => {
             // R200／#139：那颗 setter 现在会拒单（线上给 `command`＝拒），所以这里⛔ 再吞掉 Err。
             agent::set_config(args)?;
             Ok(Value::Null)
         }
-        "agentRun" => desktop(|app, state, args| {
-            let cwd = project_root(state);
-            crate::mcpserver::ensure(cwd.clone(), app.clone()); // R163-B：桥先于 agent 起（幂等；扩展壳同工程在服务＝探活让位）。R163-C：带 app＝桥上 requiresApproval 能上屏
-            agent::run(app.clone(), cwd, args);
+        "agentRun" => {
+            // R324／#193①：agent 子进程那条效应缝（`fx.run_agent`＝R163-B 桥先起＋R163-C 带 app）——
+            // 不阻塞 RPC（回 `{accepted:true}`），spawn 本体归真机③；成对尺里＝记录器。
+            (fx.run_agent)(root, args);
             Ok(json!({ "accepted": true }))
-        }, args),
+        }
         // R318／#193：三颗 fs 臂同样化 root 直调（State 壳溶解，零行为差——见 publishProblems 那条注）。
         "writeTextFile" => write_text_file_at(root, args),
         // R289／#191 回退网的消费端：版本清单＋退回一版（两壳同名臂，实体＝`rollback.rs` ／ TS `rollback.ts`）。
@@ -3118,8 +3168,13 @@ mod write_tests {
         let own = include_str!("protocol.rs").split("\n#[cfg(test)]").next().unwrap();
         assert!(own.contains("#[tauri::command(async)]"),
             "vvh_request 回主线程＝blocking_save_file 把事件泵堵死（插件文档：blocking 族⛔ 主线程，对话框永远不出）");
-        assert!(own.contains(r#""saveExportFile" => desktop(save_export_ui, args)"#),
+        // R324／#193①：效应缝落地后的接线钉——臂路由到 `_at` 本体（另存框经 fx.pick_export）
+        assert!(own.contains(r#""saveExportFile" => save_export_ui_at(root, args, fx, push)"#),
             "人面那臂没走原生另存框（§4#2 下半颗复发）");
+        // 另存框本体长在生产的效应缝构造里（vvh_request 那一处）；真窗本体归真机③
+        let fx_zone = &own[own.find("let fx = SpawnFx {").expect("生产效应缝构造在场")..own.find("let envelope = rpc_reply").expect("效应缝构造的收口")];
+        assert!(fx_zone.contains("blocking_save_file"),
+            "生产效应缝里另存框本体失踪＝桌面用户导出仍静默落工程根（§4#2 下半颗复发）");
         let mcp = include_str!("mcpserver.rs");
         assert!(mcp.contains(r#""host.saveExportFile" => crate::protocol::save_export("#),
             "agent 面也弹框＝agent 一发在用户脸上弹模态、超时的是 agent（R170 复发）");
@@ -3140,19 +3195,39 @@ mod write_tests {
     #[test]
     fn reveal_records_only_the_human_face_and_never_waits() {
         let own = include_str!("protocol.rs").split("\n#[cfg(test)]").next().unwrap();
-        // 落点只在人面写盘成功那一刻记（桥上⛔ 收路径＝那道「只许开工程根以内」的闸收成更强的一颗）
-        assert!(own.contains("*state.last_export.lock().unwrap() = Some(path.clone());"),
+        // 落点只在人面写盘成功那一刻记（R324／#193① 后＝生产效应缝 record_landing 那一处；
+        // 桥上⛔ 收路径＝那道「只许开工程根以内」的闸收成更强的一颗）
+        assert!(own.contains("*state.last_export.lock().unwrap() = Some("),
             "人面导出没记落点＝reveal 永远 NOT_FOUND，按钮按了没反应");
-        let agent = &own[own.find("fn save_export(").unwrap()..own.find("fn save_export_ui").unwrap()];
+        let agent = &own[own.find("fn save_export(").unwrap()..own.find("fn save_export_ui_at").unwrap()];
         assert!(!agent.contains("last_export"),
             "agent 面也记落点＝按钮揭示的可能是 agent 刚写的那颗（人面才长按钮，两壳同尺）");
-        // reveal 臂：空态真话＋只看 spawn（explorer 的退出码不可信——成功也常回 1）
-        let reveal = &own[own.find("fn reveal_last_export").unwrap()..own.find("fn explorer_select_arg").unwrap()];
+        // reveal 臂：空态真话＋效应走 fx.open_path（explorer 的退出码不可信——成功也常回 1）
+        let reveal = &own[own.find("fn reveal_last_export_at").unwrap()..own.find("fn explorer_select_arg").unwrap()];
         assert!(reveal.contains("NOT_FOUND"), "会话里还没导出过＝NOT_FOUND 真话（⛔ 编一颗下落）");
-        assert!(reveal.contains(".spawn()"), "reveal 没 spawn explorer＝按钮按了没反应");
+        assert!(reveal.contains("(fx.open_path)"), "reveal 没接文件管理器效应＝按钮按了没反应");
         assert!(!reveal.contains(".wait("), "⛔ wait：explorer 的退出码不可信（成功也常回 1），wait 会把假失败报成错");
-        assert!(own.contains(r#""revealLastExport" => desktop(|_, state, _| reveal_last_export(state), args)"#),
+        assert!(own.contains(r#""revealLastExport" => reveal_last_export_at(fx)"#),
             "dispatch 没把按钮那一发路由到 reveal（名册有、臂没有＝桌面壳静默失灵）");
+    }
+
+    // ── R324／#193①：拒单案专用的效应配重——六颗效应全都不该被摸到（摸到＝panic 当场红）。
+    //    fn 项＝'static（闭包给不了），拒单路径根本不该构造任何效应。 ──────────
+    fn dead_pick(_: &str) -> Result<Option<PathBuf>, String> { panic!("拒单案⛔ 摸到另存框") }
+    fn dead_landing(_: &Path) { panic!("拒单案⛔ 摸到落点记录") }
+    fn dead_last() -> Option<PathBuf> { panic!("拒单案⛔ 摸到落点读取") }
+    fn dead_open(_: &str) -> Result<(), String> { panic!("拒单案⛔ 摸到 explorer") }
+    fn dead_agent(_: &Path, _: Value) { panic!("拒单案⛔ 摸到 agent") }
+    fn dead_opendoc(_: &str) { panic!("拒单案⛔ 摸到开档") }
+    fn dead_fx() -> SpawnFx<'static> {
+        SpawnFx {
+            pick_export: &dead_pick,
+            record_landing: &dead_landing,
+            last_export: &dead_last,
+            open_path: &dead_open,
+            run_agent: &dead_agent,
+            open_doc: &dead_opendoc,
+        }
     }
 
     // ── R215/#105/§4#3：jumpToSource 的哑巴臂摘除——拒单那半 cargo 真打，
@@ -3163,27 +3238,184 @@ mod write_tests {
         let root = std::env::temp_dir().join(format!("vv-jts-{}-{}", std::process::id(), crate::audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
         // 缺 file（契约 required）＝BAD_ARGS——⛔ 回 Ok 而「报成功而什么都没做」（#105 那族最坏形状）
-        assert!(jump_to_source_at(&root, json!({})).unwrap_err().starts_with("[API_BAD_ARGS]"));
-        assert!(jump_to_source_at(&root, json!({ "file": "" })).unwrap_err().starts_with("[API_BAD_ARGS]"),
+        assert!(jump_to_source_at(&root, json!({}), &dead_fx()).unwrap_err().starts_with("[API_BAD_ARGS]"));
+        assert!(jump_to_source_at(&root, json!({ "file": "" }), &dead_fx()).unwrap_err().starts_with("[API_BAD_ARGS]"),
             "空串 file 照 BAD_ARGS——⛔ 当「工程根」打开");
         // 工程里找不到＝NOT_FOUND 真话（拒单要说出是哪颗文件）
-        let e = jump_to_source_at(&root, json!({ "file": "nope.v" })).unwrap_err();
+        let e = jump_to_source_at(&root, json!({ "file": "nope.v" }), &dead_fx()).unwrap_err();
         assert!(e.starts_with("[API_NOT_FOUND]"), "找不到文件要拒单：{e}");
         assert!(e.contains("nope.v"), "拒单要说出是哪颗文件：{e}");
         // 成功那半 ⛔ 在无头环境 spawn explorer（会真弹窗）——源钉接线三件＋哑巴字面量摘除
         std::fs::write(root.join("top.v"), "module top(); endmodule\n").unwrap();
         let own = include_str!("protocol.rs").split("\n#[cfg(test)]").next().unwrap();
-        let arm = &own[own.find("fn jump_to_source(").unwrap()..own.find("fn dialog_filter").unwrap()];
+        let arm = &own[own.find("fn jump_to_source_at").unwrap()..own.find("fn dialog_filter").unwrap()];
         assert!(arm.contains(".is_file()"), "在场判断不见了＝拒单/成功两路分岔坏");
-        assert!(arm.contains(".spawn()"), "真身没 spawn explorer＝按了没反应（哑巴臂只换了张脸）");
+        assert!(arm.contains("(fx.open_path)"), "真身没接 explorer 效应＝按了没反应（哑巴臂只换了张脸）");
         assert!(!arm.contains(".wait("), "⛔ wait：explorer 退出码不可信（R212 同款）");
-        assert!(own.contains(r#""jumpToSource" => desktop(|_, state, args| jump_to_source(state, args), args)"#),
+        assert!(own.contains(r#""jumpToSource" => jump_to_source_at(root, args, fx)"#),
             "dispatch 没把那一发路由到真身（名册有、臂还是哑巴＝桌面壳静默失灵）");
         // 反钉的针⛔ 写成整段字面量——本测试自己也进 include_str!（R172 注释尺吃过自己，同族第四次）。
         let dumb = "\"jumpToSource\" => ".to_string() + "Ok(Value::Null)";
         assert!(!own.contains(&dumb),
             "哑巴臂回来了＝「报成功而什么都没做」复发（#105）");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    // ── R324／#193①：真起窗/spawn 五臂的**成功支**——效应缝（SpawnFx）落地后无头也能证
+    // 「成功路径真的摸到了效应」（写盘/落点/推送/explorer 实参/agent/开档＝六记录器），
+    // ⛔ 再靠「desktop 回调被摸到就红」把成功支整片推给真机。真窗/spawn 本体仍归真机③。 ──────────
+
+    #[test]
+    fn spawn_fx_success_paths_reach_the_recorders() {
+        let root = std::env::temp_dir().join(format!("vv-fx-{}-{}", std::process::id(), crate::audit::trace_id()));
+        fs::create_dir_all(&root).unwrap();
+        let payload = r#"{"cells":[]}"#;
+        let b64 = B64.encode(payload.as_bytes());
+
+        // ① saveExportFile 成功：真写盘＋写盘成功那一刻记落点＋.djs 推送＋savedAs 根相对名
+        {
+            let picked = std::cell::RefCell::new(Some(root.join("out.djs")));
+            let landed: std::cell::RefCell<Vec<PathBuf>> = std::cell::RefCell::new(Vec::new());
+            let pushes: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+            let fx = SpawnFx {
+                pick_export: &|_safe: &str| Ok(picked.borrow_mut().take()),
+                record_landing: &|p: &Path| landed.borrow_mut().push(p.to_path_buf()),
+                last_export: &dead_last,
+                open_path: &dead_open,
+                run_agent: &dead_agent,
+                open_doc: &dead_opendoc,
+            };
+            let out = save_export_ui_at(&root, json!({ "base64": b64, "defaultName": "out.djs" }), &fx,
+                &|op| pushes.borrow_mut().push(op.to_string())).unwrap();
+            assert_eq!(out["savedAs"], json!("out.djs"), "根以内＝根相对名（export_display_name 那颗主人）");
+            assert_eq!(out["cancelled"], json!(false));
+            assert!(out["snapshot"].is_null(), "没盖过谁＝null（R293 真话格，⛔ 装饰键恒 null）");
+            assert_eq!(fs::read(root.join("out.djs")).unwrap(), payload.as_bytes(), "成功支要真写盘（⛔ 记录器糊一张假 Ok）");
+            assert_eq!(*landed.borrow(), vec![root.join("out.djs")], "落点要在写盘成功那一刻记进效应缝");
+            assert_eq!(*pushes.borrow(), vec!["siblings".to_string()], "另存成部件＝活画布部件清单要刷（R167b）");
+        }
+
+        // ② 取消＝正常下落：零字节、零落点、零推送（⛔ 报错——前端那句「导出已取消」吃的就是它）
+        {
+            let landed: std::cell::RefCell<Vec<PathBuf>> = std::cell::RefCell::new(Vec::new());
+            let pushes: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+            let fx = SpawnFx {
+                pick_export: &|_safe: &str| Ok(None),
+                record_landing: &|p: &Path| landed.borrow_mut().push(p.to_path_buf()),
+                last_export: &dead_last,
+                open_path: &dead_open,
+                run_agent: &dead_agent,
+                open_doc: &dead_opendoc,
+            };
+            let out = save_export_ui_at(&root, json!({ "base64": b64, "defaultName": "skip.djs" }), &fx,
+                &|op| pushes.borrow_mut().push(op.to_string())).unwrap();
+            assert_eq!(out["savedAs"], Value::Null);
+            assert_eq!(out["cancelled"], json!(true));
+            assert!(out["snapshot"].is_null());
+            assert!(landed.borrow().is_empty(), "取消也记落点＝reveal 会亮出一颗没写成的下落");
+            assert!(pushes.borrow().is_empty(), "取消也推送＝活画布白刷一遍");
+            assert!(!root.join("skip.djs").exists(), "取消那支⛔ 落盘");
+        }
+
+        // ③ reveal 成功：/select 前缀＋反斜杠折算交给 open_path（/select 吃反斜杠——正斜杠会被当开关符）
+        {
+            let opens: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+            let fx = SpawnFx {
+                pick_export: &dead_pick,
+                record_landing: &dead_landing,
+                last_export: &|| Some(root.join("out.djs")),
+                open_path: &|arg: &str| { opens.borrow_mut().push(arg.to_string()); Ok(()) },
+                run_agent: &dead_agent,
+                open_doc: &dead_opendoc,
+            };
+            let out = reveal_last_export_at(&fx).unwrap();
+            assert_eq!(out["ok"], json!(true));
+            let opens = opens.borrow();
+            assert_eq!(opens.len(), 1, "reveal 要真起一次文件管理器");
+            let sel = opens[0].strip_prefix("/select,").expect("/select 前缀失踪＝亮的是目录而不是那颗文件");
+            assert!(!sel.contains('/'), "explorer 把正斜杠当开关符（R212 踩过）");
+            assert!(sel.contains("out.djs"), "选中的要是那次导出的落点");
+        }
+
+        // ④ 空态＝NOT_FOUND 真话且一次 explorer 都不起
+        {
+            let opens: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+            let fx = SpawnFx {
+                pick_export: &dead_pick,
+                record_landing: &dead_landing,
+                last_export: &|| None,
+                open_path: &|arg: &str| { opens.borrow_mut().push(arg.to_string()); Ok(()) },
+                run_agent: &dead_agent,
+                open_doc: &dead_opendoc,
+            };
+            let e = reveal_last_export_at(&fx).unwrap_err();
+            assert!(e.starts_with("[API_NOT_FOUND]"), "会话里还没导出过＝NOT_FOUND 真话（⛔ 编一颗下落）：{e}");
+            assert!(opens.borrow().is_empty(), "空态也起 explorer＝亮的是上一颗会话的旧账");
+        }
+
+        // ⑤ jump 成功：在场闸＋反斜杠折算进 open_path 实参（行号那半桌面跳不动＝账上真话）
+        {
+            fs::write(root.join("top.v"), "module top(); endmodule\n").unwrap();
+            let opens: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+            let fx = SpawnFx {
+                pick_export: &dead_pick,
+                record_landing: &dead_landing,
+                last_export: &dead_last,
+                open_path: &|arg: &str| { opens.borrow_mut().push(arg.to_string()); Ok(()) },
+                run_agent: &dead_agent,
+                open_doc: &dead_opendoc,
+            };
+            let out = jump_to_source_at(&root, json!({ "file": "top.v", "line": 2 }), &fx).unwrap();
+            assert!(out.is_null(), "回包与扩展壳同形（null）");
+            let opens = opens.borrow();
+            assert_eq!(opens.len(), 1, "真身要真起一次系统默认程序");
+            assert!(!opens[0].contains('/'), "explorer 实参里正斜杠会被当开关符（R212 同款）");
+            assert!(opens[0].contains("top.v"), "打开的要是点名的那份源文件");
+        }
+
+        // ⑥ openDoc：在场闸＋fx.open_doc 记 rel；查无＝NOT_FOUND 且开档零增长
+        {
+            fs::write(root.join("a.djs"), payload).unwrap();
+            let opened: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+            let fx = SpawnFx {
+                pick_export: &dead_pick,
+                record_landing: &dead_landing,
+                last_export: &dead_last,
+                open_path: &dead_open,
+                run_agent: &dead_agent,
+                open_doc: &|rel: &str| opened.borrow_mut().push(rel.to_string()),
+            };
+            let out = open_doc_at(&root, json!({ "path": "a.djs" }), &fx).unwrap();
+            assert_eq!(out["opened"], json!("a.djs"));
+            assert_eq!(*opened.borrow(), vec!["a.djs".to_string()], "成功支要真摸到开档效应（登记当前档＋推 init）");
+            let e = open_doc_at(&root, json!({ "path": "nope.djs" }), &fx).unwrap_err();
+            assert!(e.starts_with("[API_NOT_FOUND]"), "文档缺失＝明确报错（⛔ 静默开空白页）：{e}");
+            assert_eq!(opened.borrow().len(), 1, "拒单那支⛔ 摸到开档");
+        }
+
+        // ⑦ agentRun 经 dispatch：效应缝收 (root,args)、desktop 回调⛔ 被摸、回 {accepted:true}
+        {
+            let runs: std::cell::RefCell<Vec<(PathBuf, Value)>> = std::cell::RefCell::new(Vec::new());
+            let fx = SpawnFx {
+                pick_export: &dead_pick,
+                record_landing: &dead_landing,
+                last_export: &dead_last,
+                open_path: &dead_open,
+                run_agent: &|cwd: &Path, a: Value| runs.borrow_mut().push((cwd.to_path_buf(), a)),
+                open_doc: &dead_opendoc,
+            };
+            let touched = std::cell::Cell::new(false);
+            let out = dispatch(&root, "agentRun", json!({ "sessionId": "s1", "prompt": "hi" }),
+                &|_op| panic!("agentRun ⛔ 写盘推送"),
+                &|_call, _args| { touched.set(true); Err(errf("HANDLER_ERROR", "agentRun 的效应该走 fx.run_agent")) }, &fx).unwrap();
+            assert_eq!(out, json!({ "accepted": true }));
+            assert!(!touched.get(), "agentRun 溶解后再摸 desktop 回调＝效应缝成了摆设");
+            let runs = runs.borrow();
+            assert_eq!(runs.len(), 1, "不阻塞 RPC＝同步起一轮（真 spawn 归真机③）");
+            assert_eq!(runs[0].0, root, "agent 的 cwd 要是这颗工程根");
+            assert_eq!(runs[0].1["sessionId"], json!("s1"), "args 原样交效应缝");
+        }
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
@@ -3385,9 +3617,11 @@ mod write_tests {
     /// （`method`＋`args`＋`seed` 那批工程内档），比的是交回来的顶层键集。
     /// 为什么这颗要真跑 `rpc_reply` 而⛔ 再写一份形状表：那张脸此前只有**静态方法名对账**问过
     /// （`tauriMirror`），而人面（画布／首页）每天吃的就是它——名册说一套而实体交另一套，只有真打量得出。
-    /// R318／#193 后的射程：State-only 的七臂已化 root 直调（成功支真写盘/真读盘，两壳成对），
-    /// 这里只剩 AppHandle 臂＋闸前拒单；那颗 `desktop` 回调**一旦被调到就红**＝
-    /// ⛔ 用假 `Ok` 糊出一张「原生窗口已验」的脸（真起窗＝真机点验，那半颗在 §6 点验单上挂着）。
+    /// R318-R321／#193 后的射程：State-only 七臂＋写盘族四臂已化 root 直调（成功支真写盘/真读盘，两壳成对）；
+    /// R324／#193① 起真起窗/spawn 五臂（saveExportFile/revealLastExport/jumpToSource/agentRun/openDoc）
+    /// 的成功支也进射程——桌面翼的宿主效应走 `SpawnFx` 记录器（另存框＝名册 `deskPick` 预置答案、
+    /// `pre` 那批先打种出前置态；真窗/spawn 本体仍归真机§6 点验单③）。这里只剩 newDoc 的 AppHandle 臂
+    /// ＋闸前拒单；那颗 `desktop` 回调**一旦被调到就红**＝⛔ 用假 `Ok` 糊出一张「原生窗口已验」的脸。
     /// `dataShape:"null"` 案（publishProblems/appendOutput 两壳同交 null）＝键在信封、值为空，
     /// 也算一张成对的脸：这翼显式验 `data` 真 null（⛔ 假装漏验）。
     #[test]
@@ -3422,18 +3656,67 @@ mod write_tests {
                 fs::write(&p, s.get("text").and_then(|v| v.as_str()).unwrap_or("")).unwrap();
             }
 
-            let req_id = format!("req{}", i);
-            let parsed = json!({ "vvh": "req", "id": req_id, "method": c["method"], "args": c["args"].clone() });
-            let touched = std::cell::Cell::new(false);
+            // R324／#193①：五臂成功支的桌面翼效应＝SpawnFx 记录器——另存框按名册 `deskPick` 预置答案
+            // （"(取消)"＝用户放弃的正当下落；没预置而臂又真要弹框＝案配错了，红得出来而⛔ 静默当取消），
+            // 落点/explorer/agent/开档＝记录器（真窗/spawn 本体归真机③）。`touched`＝newDoc 那颗
+            // AppHandle 臂的哨兵：一旦被调到就红＝⛔ 拿假成功凑覆盖。
+            let pick_answer: std::cell::RefCell<Option<Option<PathBuf>>> = std::cell::RefCell::new(None);
+            let landed: std::cell::RefCell<Option<PathBuf>> = std::cell::RefCell::new(None);
+            let opens: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+            let runs: std::cell::RefCell<Vec<(PathBuf, Value)>> = std::cell::RefCell::new(Vec::new());
+            let opened: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
             // R320／#193①：写盘族四臂溶解后「写完必推」那半从 AppHandle 里拆成了 op 名——这里记下来
             // 与名册 `deskPush` 对（推送本体＝emit 送达归真机③；这格保的是 op 在场，写完静默＝R167b 那颗事故重演）。
             let pushes: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+            let touched = std::cell::Cell::new(false);
+            let fx = SpawnFx {
+                pick_export: &|safe: &str| match pick_answer.borrow_mut().take() {
+                    None => Err(format!("这案没预置 deskPick（另存框预置答案缺失）: {safe}")),
+                    Some(None) => Ok(None),
+                    Some(Some(p)) => Ok(Some(p)),
+                },
+                record_landing: &|p: &Path| *landed.borrow_mut() = Some(p.to_path_buf()),
+                last_export: &|| landed.borrow().clone(),
+                open_path: &|arg: &str| { opens.borrow_mut().push(arg.to_string()); Ok(()) },
+                run_agent: &|cwd: &Path, a: Value| runs.borrow_mut().push((cwd.to_path_buf(), a)),
+                open_doc: &|rel: &str| opened.borrow_mut().push(rel.to_string()),
+            };
+            let set_pick = |v: Option<&Value>| {
+                *pick_answer.borrow_mut() = match v.and_then(|x| x.as_str()) {
+                    None => None,
+                    Some("(取消)") => Some(None),
+                    Some(name) => Some(Some(root.join(name))),
+                };
+            };
+            // pre：名册 `pre` 那批先打（reveal 要先有一次导出、jump 要先有源码……）——每发都要 ok:true
+            // 才轮到主案：前置态种不出来＝这案量了个寂寞。
+            let mut pre_ok = true;
+            for p in c.get("pre").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+                set_pick(p.get("deskPick"));
+                let parsed = json!({ "vvh": "req", "id": format!("pre{i}"), "method": p["method"], "args": p["args"].clone() });
+                let env = rpc_reply(&root, &parsed, &|op| pushes.borrow_mut().push(op.to_string()), &|_call, _args| {
+                    touched.set(true);
+                    Err(errf("HANDLER_ERROR", "那颗臂要真起窗（AppHandle）＝本片射程外（⛔ 拿假成功凑覆盖）"))
+                }, &fx);
+                if env["ok"] != json!(true) {
+                    fails.push(format!("{label}：pre {} 没打成（{}）＝前置态种不出来，主案量了个寂寞",
+                        p["method"], env["error"].as_str().unwrap_or("")));
+                    pre_ok = false;
+                    break;
+                }
+                pushes.borrow_mut().clear();
+            }
+            if !pre_ok { fs::remove_dir_all(&root).ok(); continue; }
+
+            let req_id = format!("req{}", i);
+            let parsed = json!({ "vvh": "req", "id": req_id, "method": c["method"], "args": c["args"].clone() });
+            set_pick(c.get("deskPick"));
             let env = rpc_reply(&root, &parsed, &|op| pushes.borrow_mut().push(op.to_string()), &|_call, _args| {
                 touched.set(true);
                 // ⛔ 在这里现造一颗新码：`tauriMirror` 的码词表尺会把 Rust 侧每一颗 `[API_*]` 收进普查，
                 // 词表外的码＝把「两壳同一张码表」那条纪律在测试里先破掉。这颗哨兵用既有码，正文说清真话。
                 Err(errf("HANDLER_ERROR", "那颗臂要真起窗（AppHandle）＝本片射程外（⛔ 拿假成功凑覆盖）"))
-            });
+            }, &fx);
             if touched.get() {
                 fails.push(format!("{label}：桌面那一发摸到了宿主动作回调＝名册把射程外的臂摆进了本片"));
                 fs::remove_dir_all(&root).ok();
@@ -3663,7 +3946,7 @@ mod write_tests {
         assert_eq!(
             code.matches(concat!("export_args(&args)", "?")).count(),
             2,
-            "两面各吃一颗：少一面＝形状规则又分家（人面 save_export_ui／agent 面 save_export）"
+            "两面各吃一颗：少一面＝形状规则又分家（人面 save_export_ui_at／agent 面 save_export）"
         );
         for needle in [concat!("sandbox_files(&args)", "?"), concat!("legacy_items(&args)", "?")] {
             assert!(code.contains(needle), "reader 没接进写面：{needle}");

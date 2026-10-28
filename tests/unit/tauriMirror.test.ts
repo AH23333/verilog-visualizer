@@ -411,7 +411,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // ①-d（R163-A）：Rpc/Doc 支路的闸账接线在场（trace/log/check_required 缺席＝桌面无闸无账，静默失灵）。
   it('R163-A 桌面 Rpc/Doc 接线在场（无闸无账＝静默失灵）', () => {
     expect(proto, 'Rust ⛔ check_required 闸').toContain('fn check_required');
-    expect(proto, 'Rpc 支路必须调用同一执行体').toContain('rpc_reply(&project_root(&state), &parsed, &|op| push_desktop_op(&app, &state, op), &|call, args| call(&app, &state, args))');
+    expect(proto, 'Rpc 支路必须调用同一执行体').toContain('rpc_reply(&root, &parsed, &|op| push_desktop_op(&app, &state, op), &|call, args| call(&app, &state, args), &fx)');
     const rpcBody = proto.slice(proto.indexOf('fn rpc_reply('), proto.indexOf('fn dispatch('));
     expect(rpcBody, 'Rpc 执行体没接账').toContain('log(root, &method, verdict, t0.elapsed().as_micros(), &trace, &args, if note.is_empty() { None } else { Some(&note) }, "desktop", "ui")');
     expect(rpcBody, '信封没带 trace（人手里那串对不上账）').toContain('m.insert("trace".into()');
@@ -817,32 +817,39 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // blocking_save_file ⛔ 主线程（插件文档明写；主线程上＝事件泵被堵死、对话框永远不出）⇒
     // vvh_request 必须 command(async)（Tauri 文档：不带 async 的命令在主线程执行）；
     // agent 面（mcpserver 的 host.saveExportFile）⛔ 跟着弹框（R170 反尺：没人在显示器前面）。
-    const rsUi = /fn save_export_ui[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
+    // R324／#193①：另存框/落点两半交 SpawnFx 效应缝——真身（blocking_save_file／落点记账）长在
+    // vvh_request 的 fx 构造区一处（零行为差），`_at` 臂只吃 fx.pick_export／fx.record_landing。
+    const rsUi = /fn save_export_ui_at[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
     expect(rsUi, 'Rust 人面另存那颗函数体抽取失配（形状变了要同步改本闸）').not.toBe('');
-    expect(rsUi, '人面另存框失踪＝桌面用户导出仍静默落工程根（§4#2 下半颗复发）').toContain('blocking_save_file');
+    expect(rsUi, '人面另存臂没接效应缝＝另存框那半没人管').toContain('(fx.pick_export)');
+    expect(rsUi, '人面另存成功没把落点交效应缝记账（写盘成功那一刻记，agent 面⛔ 记）').toContain('(fx.record_landing)');
     expect(rsUi, '取消被报成错＝画布把"用户取消"显示成"导出失败"').toContain('Ok(json!({ "savedAs": Value::Null, "cancelled": true, "snapshot": Value::Null }))');
     expect(rsUi, '人面成功那支⛔ 报落点（R166 那一维⛔ 因对象化而退场）')
-      .toContain('Ok(json!({ "savedAs": export_display_name(&root, &path), "cancelled": false, "snapshot": snap }))');
+      .toContain('Ok(json!({ "savedAs": export_display_name(root, &path), "cancelled": false, "snapshot": snap }))');
     expect(rsUi, '人面回 true ⇒ 落点丢（上半颗复发）').not.toContain('json!(true)');
     expect(proto, 'vvh_request 回主线程＝blocking_save_file 死锁（对话框永远不出）').toContain('#[tauri::command(async)]');
-    expect(proto, '人面那臂没走原生另存框').toContain('"saveExportFile" => desktop(save_export_ui, args)');
+    // 真身那半：fx 构造区（生产一处构造）——原生另存框与落点记账都在场才等于「人面真有那张框」。
+    const fxZone = proto.slice(proto.indexOf('let fx = SpawnFx {'), proto.indexOf('let envelope = rpc_reply'));
+    expect(fxZone.length, 'fx 构造区抽不出来＝这把尺瞎（形状变了要同步改本闸）').toBeGreaterThan(100);
+    expect(fxZone, '原生另存框真身失踪＝桌面用户导出仍静默落工程根（§4#2 下半颗复发）').toContain('blocking_save_file');
+    expect(fxZone, '人面另存成功没记落点＝reveal 永远 NOT_FOUND（按钮按了没反应）')
+      .toContain('*state.last_export.lock().unwrap() = Some(');
+    expect(proto, '人面那臂没走原生另存框（路由到 _at 本体）').toContain('"saveExportFile" => save_export_ui_at(root, args, fx, push)');
     expect(read('src-tauri/src/mcpserver.rs'), 'agent 面也弹框＝agent 一发在用户脸上弹模态（R170 复发）')
       .toContain('"host.saveExportFile" => crate::protocol::save_export(');
     // §4#2 收尾（R212·一键开目录）：导出成功告示条上的「打开所在目录」。闸＝无实参（桥上⛔ 传路径），
     // 落点只在宿主手里（写盘成功那一刻记）；agent 面（save_export）⛔ 记——agent 导出没有那条告示条。
-    const rsReveal = /fn reveal_last_export[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
+    const rsReveal = /fn reveal_last_export_at[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
     expect(rsReveal, 'Rust reveal 那颗函数体抽取失配（形状变了要同步改本闸）').not.toBe('');
     expect(rsReveal, '会话里还没导出过＝NOT_FOUND 真话（⛔ 编一颗下落）').toContain('NOT_FOUND');
-    expect(rsReveal, 'reveal 没 spawn 文件管理器＝按钮按了没反应').toContain('.spawn()');
+    expect(rsReveal, 'reveal 没接文件管理器效应＝按钮按了没反应').toContain('(fx.open_path)');
     expect(rsReveal, '⛔ wait：explorer 退出码不可信（成功也常回 1），wait 会把成功误报成错')
       .not.toContain('.wait(');
-    expect(rsUi, '人面另存成功没记落点＝reveal 永远 NOT_FOUND（按钮按了没反应）')
-      .toContain('*state.last_export.lock().unwrap() = Some(path.clone());');
     expect(rsSave, 'agent 面也记落点＝揭示的可能是 agent 刚写的那颗（人面告示条按钮揭示人面下落）')
       .not.toContain('last_export');
     expect(proto, 'explorer /select 实参没有一颗主人（折反斜杠散写迟早分家）').toContain('fn explorer_select_arg(');
     expect(proto, 'dispatch 没把那一发路由到 reveal（名册有、臂没有＝桌面壳静默失灵）')
-      .toContain('"revealLastExport" => desktop(|_, state, _| reveal_last_export(state), args)');
+      .toContain('"revealLastExport" => reveal_last_export_at(fx)');
     expect(dispatch, '扩展壳没记人面落点（reveal 臂永远 NOT_FOUND）').toContain('lastExportLanding = target.fsPath');
     expect(dispatch, '扩展壳 reveal 没走 workbench 的 revealFileInOS（那才是"亮出来"的主人）')
       .toContain('revealFileInOS');
@@ -1003,13 +1010,15 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   });
 
   // R215/#105/§4#3：jumpToSource 桌面臂不再是「回 Ok(Null) 而什么都没做」的哑巴臂——
-  // 拒单路径 Rust 侧真打（protocol.rs 测试）；explorer 真开窗＝真机那半，⛔ 无头可证。本闸钉源钉四件。
+  // 拒单路径 Rust 侧真打（protocol.rs 测试）；explorer 真开窗＝真机那半，⛔ 无头可证。
+  // R324／#193①：explorer 那半交 SpawnFx 效应缝——真身（Command::new("explorer")）长在
+  // vvh_request 的 fx 构造区一处，`_at` 臂只吃 fx.open_path。本闸钉源钉四件。
   it('jumpToSource 桌面臂源钉：哑巴字面量摘除＋真身接线在场（R215/#105）', () => {
     expect(proto, '"jumpToSource" => Ok(Value::Null) 回来了＝「报成功而什么都没做」复发（#105）').not.toContain('"jumpToSource" => Ok(Value::Null)');
-    expect(proto, '真身接线不见了（名册有、臂没有＝桌面壳静默失灵）').toContain('"jumpToSource" => desktop(|_, state, args| jump_to_source(state, args), args)');
+    expect(proto, '真身接线不见了（名册有、臂没有＝桌面壳静默失灵）').toContain('"jumpToSource" => jump_to_source_at(root, args, fx)');
     const jts = proto.slice(proto.indexOf('fn jump_to_source_at'), proto.indexOf('fn jump_to_source_at') + 900);
     expect(jts.length, '真身抽不出来＝这把尺瞎').toBeGreaterThan(200);
-    expect(jts, 'explorer 接线不见了＝按了没反应（哑巴臂只换了张脸）').toContain('Command::new("explorer")');
+    expect(jts, 'explorer 接线不见了＝按了没反应（哑巴臂只换了张脸）').toContain('(fx.open_path)');
     expect(jts, '在场判断不见了＝拒单/成功两路分岔坏').toContain('.is_file()');
     expect(jts, '⛔ wait：explorer 退出码不可信（R212 同款）').not.toContain('.wait(');
   });

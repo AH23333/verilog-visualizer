@@ -41,6 +41,9 @@ beforeEach(async () => {
 const ctx = () => ({
   subscriptions: [] as any[],
   extensionUri: vscode.Uri.file('D:/vv-studio/vscode/extensions/verilog-visualizer'),
+  // R324／#193①：agentRun 臂读 context.extensionPath 拼 mock 后端的脚本位（dispatch.ts agentRun 那臂）——
+  // 缺了它 runAgent 同步炸＝那一案在扩展壳翼永远打不成。
+  extensionPath: 'D:/vv-studio/vscode/extensions/verilog-visualizer',
   globalStorageUri: vscode.Uri.file('C:/Users/x/AppData/Roaming/VV/User/globalStorage/local.verilog-visualizer-vscode'),
   extensionMode: 1,
 });
@@ -65,6 +68,10 @@ type RpcCase = {
   deskPush?: string[];
   /** R320：扩展壳翼对 `requiresApproval:true` 颗预置的那颗点头（只许「允许」，R306 `modalChoice` 先例）——桌面 rpc 线无审批闸，弹窗那一拍由 realSuite D1/D2 与 approvalFacts 钉着，本册配**过闸后**的回包脸。 */
   extModal?: string;
+  /** R324／#193①：两翼各自预置的另存框答案（桌面＝fx.pick_export・扩展壳＝桩 showSaveDialog）；"(取消)"＝用户放弃的正当下落。 */
+  deskPick?: string;
+  /** R324／#193①：主案之前先真打的那批（每发 ok:true 才轮到主案——reveal 要先有一次导出才有得亮）。 */
+  pre?: Array<{ method: string; args?: Record<string, unknown>; deskPick?: string }>;
 };
 const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/rpcReplyFaces.json'), 'utf8')) as {
   cases: RpcCase[];
@@ -155,6 +162,15 @@ describe('① 名册自证（⛔ 量过的形状没抄回去・⛔ 让射程变�
       } else if (c.method !== 'noSuchMethod' && c.expect === 'ok' && contract.tools[`host.${c.method}`]?.requiresApproval === true) {
         expect(c.extModal, `${c.case}：host.${c.method} 契约 requiresApproval＝true 而案里没 extModal＝扩展壳翼打不过闸④，先点头`).toBe('允许');
       }
+      // R324／#193①：deskPick／pre——另存框预置答案与前置态（两翼各自预置；缺席＝案配错，红得出来）。
+      if (c.deskPick !== undefined) {
+        expect((c.deskPick ?? '').trim(), `${c.case}：deskPick 空串＝另存框答案没说`).not.toBe('');
+      }
+      for (const p of c.pre ?? []) {
+        expect((p.method ?? '').trim(), `${c.case}：pre 没点名要打哪颗方法`).not.toBe('');
+        expect((p.deskPick ?? '').trim(), `${c.case}：pre ${p.method} 缺 deskPick＝两翼的另存框没答案`).not.toBe('');
+        expect(contract.tools[`host.${p.method}`], `${c.case}：pre host.${p.method} 契约查无此颗＝扩展壳那翼打不出来`).toBeDefined();
+      }
       for (const s of c.seed ?? []) {
         expect((s?.rel ?? '').trim(), `${c.case}：种档没给落点＝两翼都种不进`).not.toBe('');
         expect(typeof s?.text, `${c.case}：种档 ${s.rel} 没给正文`).toBe('string');
@@ -237,7 +253,7 @@ describe('② 两翼真打：同一颗请求，扩展壳实交 ⇔ 名册记的�
     audit.__resetAuditForTest();
     ext.activate(ctx() as never);
     await new Promise((r) => setTimeout(r, 0));
-    const { dispatchAndReply } = await import('../../extension/src/dispatch');
+    const { dispatchAndReply, __resetLastExportForTest } = await import('../../extension/src/dispatch');
 
     // 案间⛔ 串味：每一案开打前把名册里出现过的落点全摘掉（上一颗种的 notes.txt 不清，
     // 「射程外」那一案就变成「真读到了」＝尺当场聋）。
@@ -253,6 +269,24 @@ describe('② 两翼真打：同一颗请求，扩展壳实交 ⇔ 名册记的�
       // R320：requiresApproval 颗在扩展壳 rpc 线要过闸④（HITL）——extModal 预置那颗点头（R306 先例）；
       // 没写的案这里清成 undefined（上一案点过头⛔ 顺着漏下来＝审批账串味）。
       vscode.state.modalChoice = c.extModal;
+      // R324／#193①：案间态隔离＋另存框预置——上一案的人面导出落点⛔ 顺着漏下来（空态案要真的空，
+      // dispatch.ts 的 lastExportLanding 是模块态）；deskPick＝这案预置的另存框答案（pre 各自带各的，
+      // 没预置＝undefined＝桩的「用户取消」那格——取消案靠它，其余案根本不走另存框）。
+      __resetLastExportForTest();
+      const setDialog = (pick?: string) => {
+        vscode.state.saveDialogResult = pick && pick !== '(取消)' ? vscode.Uri.file(`D:/p/${pick}`) : undefined;
+      };
+      // pre：名册 `pre` 那批先真打（每发都要 ok:true 才轮到主案——reveal 要先有一次导出才有得亮）。
+      for (const p of c.pre ?? []) {
+        setDialog(p.deskPick);
+        const prePosted: unknown[] = [];
+        await dispatchAndReply(ctx() as never, (m) => prePosted.push(m), { id: `pre-${c.case}`, method: p.method, args: p.args ?? {} });
+        const preOut = JSON.parse(JSON.stringify(prePosted[0] ?? {})) as Record<string, any>;
+        if (preOut.ok !== true) {
+          fails.push(`${c.case}：pre ${p.method} 没打成（${String(preOut.error).slice(0, 90)}）＝前置态种不出来，主案量了个寂寞`);
+        }
+      }
+      setDialog(c.deskPick);
 
       const reqId = `req-${c.case}`;
       const posted: unknown[] = [];
@@ -358,13 +392,21 @@ describe('② 两翼真打：同一颗请求，扩展壳实交 ⇔ 名册记的�
       if (okShape && okDown && nestedOk) done.push(c.case);
       // R320：ok＋extModal 那案过的是闸④的「点头放行」支＝账上 verdict 是 approved（⛔ auto——那颗点头就是账上多出来的一笔事实）；
       // fail 案过了点头后 handler 照抛 ⇒ catch 侧照 audit('error')，与 verdictFor(BAD_ARGS) 同格。
+      // R324：pre 每发也各留一行（都要求 ok:true ⇒ auto）；agentRun ok 案另有一行 posture（R188：这一轮
+      // 给了多大面——verdict auto、channel rpc，dispatch.ts 那臂自己落的账）。
+      for (const _p of c.pre ?? []) verdicts.push('auto');
       verdicts.push(c.expect === 'ok' ? (c.extModal ? 'approved' : 'auto') : verdictFor(c.expectCode ?? 'HANDLER_ERROR'));
+      if (c.method === 'agentRun' && c.expect === 'ok') verdicts.push('auto');
     }
 
     // 每一发都要在账上留下一行（§9.5「每次调用必进账，含被拒」在**人面**这条线上的那一半）。
+    // R324：pre 那批与 agentRun 的 posture 行各算一行——漏算＝名册一加 pre 就假红，多算＝静默没进账的那发被盖过去。
     const rows = (await rpcRows(audit)).slice(rowsBefore);
-    if (rows.length !== roster.cases.length) {
-      fails.push(`账上 rpc 线只多了 ${rows.length} 行（名册现读 ${roster.cases.length} 案）＝有那一发静默没进账`);
+    const totalPres = roster.cases.reduce((n, c) => n + (c.pre?.length ?? 0), 0);
+    const postureRows = roster.cases.filter((c) => c.method === 'agentRun' && c.expect === 'ok').length;
+    const expectedRows = roster.cases.length + totalPres + postureRows;
+    if (rows.length !== expectedRows) {
+      fails.push(`账上 rpc 线只多了 ${rows.length} 行（名册现读 ${roster.cases.length} 案＋pre ${totalPres} 发＋posture ${postureRows} 行）＝有那一发静默没进账`);
     }
     if (sorted(rows.map((r) => r.verdict)).join(',') !== sorted(verdicts).join(',')) {
       fails.push(`账上 verdict 的分布与判据主人（shared/apiVerdicts）对不上：账 ${sorted(rows.map((r) => r.verdict)).join(',')} ↔ 预期 ${sorted(verdicts).join(',')}`);

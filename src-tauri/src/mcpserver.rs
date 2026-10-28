@@ -316,7 +316,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
     DesktopTool {
         id: "host.saveExportFile",
         title: "宿主另存为",
-        description: "把 base64 字节落进工程（桌面 agent 面＝直接落工程根不弹框；人面＝原生另存框，见 protocol::save_export_ui；(n) 让位）。回包三颗各说一件事＝savedAs（落点，取消＝null）／cancelled／snapshot（这次盖掉的旧文留在第几版，没盖过谁＝null）。实体＝protocol::save_export。",
+        description: "把 base64 字节落进工程（桌面 agent 面＝直接落工程根不弹框；人面＝原生另存框，见 protocol::save_export_ui_at；(n) 让位）。回包三颗各说一件事＝savedAs（落点，取消＝null）／cancelled／snapshot（这次盖掉的旧文留在第几版，没盖过谁＝null）。实体＝protocol::save_export。",
         returns: "savedAs:string|null, cancelled:boolean, snapshot:number|null",
         perm: "file-write",
         side_effects: "file-write",
@@ -1754,7 +1754,7 @@ mod tests {
     /// ⚠ 只剩**一颗**有意分岔走下面那份带理由的名单，且名单每颗都反向查"现在确实还分岔"（⛔ 让过期名单把闸养瞎）：
     ///   · `sys.selfCheck`＝两壳各交自己的事实（见那份名单的原文）。
     /// 历史：这里曾有第二颗 `host.saveExportFile`——契约 `string|false` 的 `false` 那支是"用户在保存对话框
-    /// 按了取消"，而弹框只发生在桌面**人面**（`protocol::save_export_ui`，§4#2 下半颗 R211），MCP 面＝agent 直调
+    /// 按了取消"，而弹框只发生在桌面**人面**（`protocol::save_export_ui_at`，§4#2 下半颗 R211），MCP 面＝agent 直调
     /// `save_export` ⛔ 弹框 ⇒ 那一支在 MCP 面永不出现。**R299／#192 把那颗回包拆成三颗字段后，两面形状重新相等**
     /// ⇒ 豁免随之摘掉（留着就是"过期名单把闸养瞎"那一形）。两面各说真话的差别改由字段本身承担：
     /// `cancelled` 在 MCP 面恒 false、`snapshot` 在让位那条路上恒 null。

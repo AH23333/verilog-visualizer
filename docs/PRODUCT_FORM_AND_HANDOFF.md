@@ -3086,3 +3086,15 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **本批⛔ 动**：契约（api:doc 零漂移）・出向词汇（尺⑮照旧）・发送方正常流（DocApp 恒好形，闸零打扰）。
 - **读数（本批最终）**：vitest **918/918（66 档）**・cargo **154/154**・``build``/``ext:check`` rc=0・api:doc 零漂移。
 - **队列现读（下一刀）**：**#193**（余＝①真起窗/spawn 五臂的成功支（saveExportFile／revealLastExport／jumpToSource／agentRun／openDoc）・③真 Tauri IPC 注册与 ``emit`` 送达（归真机）——R318 收①的写盘族 State-only 七臂、R319 收②的回包嵌套、R320 收①的写盘族 AppHandle 四臂、R321 收①的闸前拒单四臂）→ **#191** → **#181** → **#161** → 真机待验 **#141／#142／#157／#173／#158**。在册开放**九颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8GA. R324：#193 ①真起窗/spawn 五臂成功支——SpawnFx 效应缝（宿主效应一处构造零行为差），名册 36→43 案两翼真打（2026-10-29）
+
+**为什么还能收**：R321 收完闸前拒单后，五臂「成功支」里能不靠真机成对的是**宿主效应那一半**——blocking_save_file／落点记账／explorer spawn／agent 子进程／开档从五颗臂拆成 SpawnFx 六字段效应缝（生产＝`vvh_request` 一处构造，与溶解前同一颗 dialog・explorer・agent::run・emit＝零行为差），成对尺里＝记录器／预置答案；真窗/spawn 本体照旧归真机§6 点验单③。
+
+- **桌面（protocol.rs）**：SpawnFx 六字段（pick_export/record_landing/last_export/open_path/run_agent/open_doc）＋五颗 `_at` 臂吃 fx；rpc_reply/dispatch 加 `fx` 参，四薄壳摘除。词表纪律＝闭包按契约交裸串、errf 包装在 `_at` 臂（闭包内 match 而非 `.map_err`——tauriMirror ⑫ 那把尺只认 errf 开头的 map_err，「裸串契约唯一合法产地」写进注释）。
+- **名册 43 案（shared/rpcReplyFaces.json）**：7 新案——saveExportFile 成功（deskPick out.djs・deskPush siblings）／取消（deskPick「(取消)」・deskPush 空列）・revealLastExport 成功（pre 前置真打）／空态（NOT_FOUND・案间态清回初始）・jumpToSource 成功（dataShape:null 两翼显式验真 null）・agentRun 成功（posture 行 verdict auto・channel rpc）・openDoc 成功；`deskPick`（两翼各自预置的另存框答案）／`pre`（主案前先真打、每发 ok:true 才轮到主案）两新维＋`__resetLastExportForTest()` 案间隔离；notInScope 删 revealLastExport（成功支已进）留 agentConfig（R322 by-design 终局）。
+- **两翼台架**：cargo 新格 `spawn_fx_success_paths_reach_the_recorders`（七段）＋重写 pair 测试 `rpc_line_replies_pair_across_the_two_shells`（PairFx RefCell 记录器・set_pick 预置・pre 循环・touched 哨兵）＝**155/155**；vitest ② 真打 43 案（审计计数改 cases＋pre＋posture 行）＝**918/918**。
+- **首跑量到并真收的三颗**：① 扩展壳 revealLastExport 空态 ToolError 缺 hint（桌面 fold 头恒带）⇒ 补 arm 具体 hint 句＝信封键集两壳同脸；② writeSites 锚 #6 随签名同步（`&root`→`root`——`root: &Path` 化后字面锚指错行，②′ 错位当场红）；③ tauriMirror 五颗旧源钉迁新形（rpc_reply 生产接线・rsUi/fxZone 抽取・reveal/jump 的 fx.open_path・routing 新串）。
+- **本批⛔ 动**：契约（api:doc 零漂移）・闸语义・mcpserver.rs 生产码（只改注释）。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155（154→155＝新格一颗）**・`build`／`ext:check` rc=0・api:doc 零漂移。
+- **队列现读（下一刀）**：**#193**（余＝newDoc 的 AppHandle 臂成功支＋③真 Tauri IPC 注册与 `emit` 送达（归真机）——R318 收①写盘族 State-only 七臂、R319 收②回包嵌套、R320 收①写盘族 AppHandle 四臂、R321 收①闸前拒单四臂、R324 收①真起窗/spawn 五臂成功支）→ **#191** → **#181** → **#161** → 真机待验 **#141／#142／#157／#173／#158**。在册开放**九颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。

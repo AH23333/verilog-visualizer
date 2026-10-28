@@ -95,7 +95,7 @@
     {
       "file": "src-tauri/src/protocol.rs",
       "n": 6,
-      "at": "crate::snapshots::write_with_snapshot(&root, &path, bytes.as_slice()).map_err",
+      "at": "crate::snapshots::write_with_snapshot(root, &path, bytes.as_slice()).map_err",
       "what": "saveExportFile（人面：原生另存对话框选中的落点＝可能在工程根之外，那颗⛔ 进网＝snapshots.rs 那一支）",
       "class": "用户文档",
       "net": "done"

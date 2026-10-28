@@ -7,6 +7,20 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R324（#193 余项①·真起窗/spawn 五臂成功支）：桌面宿主效应拆成 SpawnFx 效应缝（另存框/落点/explorer/agent 子进程/开档一处构造・零行为差），RPC 成对名册 36→43 案——saveExportFile 成功/取消・revealLastExport 成功/空态・jumpToSource 成功・agentRun 成功・openDoc 成功两翼真打，deskPick/pre 两新维＋案间态隔离钩 __resetLastExportForTest（2026-10-29）
+
+> 现读起因：R321 收完闸前拒单后，五臂剩下的「成功支」里，能不靠真机成对的其实是**宿主效应那一半**——把 blocking_save_file／落点记账／explorer spawn／agent 子进程／开档从五颗臂里拆出来交一处构造（生产零行为差），成对尺里换成记录器与预置答案，成功支从此两翼真打；真窗/spawn 本体仍归真机§6 点验单③。
+
+- **SpawnFx 效应缝（protocol.rs）**：六字段（pick_export/record_landing/last_export/open_path/run_agent/open_doc）＋五颗 `_at` 臂吃 fx；rpc_reply/dispatch 加 `fx: &SpawnFx` 参，四薄壳摘除；生产构造在 `vvh_request` 一处（与溶解前同一颗 tauri-plugin-dialog・explorer・agent::run・emit，零行为差）。词表纪律＝闭包按契约交裸串、errf 包装在 `_at` 臂（闭包内 match 而非 `.map_err`——tauriMirror ⑫ 只认 errf 开头的 map_err，「裸串契约唯一合法产地」写进注释）。
+- **名册 43 案（shared/rpcReplyFaces.json）**：7 新案——saveExportFile 成功（deskPick out.djs・deskPush siblings）／取消（deskPick「(取消)」・deskPush 空列）；revealLastExport 成功（pre=[saveExportFile] 前置真打）／空态（NOT_FOUND・案间态清回初始）；jumpToSource 成功（dataShape:null 两翼显式验真 null）；agentRun 成功（posture 行 verdict auto・channel rpc）；openDoc 成功。`deskPick`＝两翼各自预置的另存框答案、`pre`＝主案前先真打（每发 ok:true 才轮到主案）；`__resetLastExportForTest()` 案间隔离；notInScope 删 revealLastExport（成功支已进）留 agentConfig（R322 by-design 终局）。
+- **两翼台架**：cargo 新格 `spawn_fx_success_paths_reach_the_recorders` 七段＋重写 pair 测试 `rpc_line_replies_pair_across_the_two_shells`（PairFx RefCell 记录器・set_pick 预置・pre 循环・touched 哨兵）＝**155/155**；vitest ② 真打 43 案（审计计数改 cases＋pre＋posture 行）＝**918/918**。
+- **顺带收的三颗（首跑量到）**：① 扩展壳 revealLastExport 空态 ToolError 缺 hint（桌面 fold 头恒带）⇒ 补 arm 具体 hint 句（信封键集两壳同脸）；② writeSites 锚 #6 随签名同步（`&root`→`root`——签名改 `root: &Path` 后字面锚指错行，②′ 当场红）；③ tauriMirror 五颗旧源钉迁新形（rpc_reply 生产接线・rsUi/fxZone 抽取・reveal/jump 的 fx.open_path・routing 新串）。
+- **本批⛔ 动**：契约（api:doc 零漂移）・闸语义・mcpserver.rs 生产码（只改注释）。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155（154→155＝新格一颗）**・`build`／`ext:check` rc=0・api:doc 零漂移。
+- **落账**：#193 仍 open（余＝newDoc 的 AppHandle 臂成功支＋③真 Tauri IPC 注册与 `emit` 送达归真机——尾注三处现读）；§8GA 新节＋队列行迁入；GATE ⑤-补128；三处同批。
+
+---
+
 ## [未发布 Unreleased] — R323（#201 结案·doc 线必填与形状两维）：`completeBindings` 那颗信封的两支形状闸两壳同批落——非字符串 `docName`（旧形扩展壳 `String()` 消毒成怪名写表・桌面退回当前文档＝同一份坏信封两种下落）与 `hits` 缺失/非数组（旧形两壳都折成空批＝回 `bindingsWritten:0` 而账记 auto，#178 那族「报成功而零行」的 doc 线版本）都当场 `BAD_REQUEST` 拒单＋上账＋画布 `editRefused`（⛔ 静默 no-op、⛔ 让用户猜哪颗键打错）；显式 `[]` 照收＝零张零写（顺带收一颗真偏：扩展壳旧形无条件 `writeMeta` 落一颗空表档而桌面 `if !plan.is_empty()` 不落）（2026-10-29）
 
 > 现读起因：doc 通道⛔ 走 `executeTool`——必填/形状/进账三维都⛔ 会被通用闸顺手带上，只能逐支对两壳（R316 收了第三维「坏信封上账」、R200/R242 收了闸②前半，这两支是剩下的两维）。裁法照 #201 owner 预定：显式 `[]` 照收（「这批就是零张」是调用方说得出的真话），缺键与类型不合＝当场 `BAD_REQUEST` 拒单＋上账＋画布那张 `editRefused`。

@@ -36,6 +36,9 @@ let output: vscode.OutputChannel | undefined;
  *  只有 `saveExportFile` 的**交互臂**写盘成功那一刻写它（agent 臂⛔ 写——两壳同尺：
  *  按钮只长在导出成功的告示条上，agent 的导出没有那条告示条）；`revealLastExport` 只认这一颗。 */
 let lastExportLanding: string | undefined;
+/** R324／#193①：两壳成对尺的案间隔离钩——`revealLastExport` 空态案要在「本会话还没导出过」那格起打，
+ *  而上一颗案的人面导出刚写进这颗模块态（真宿主里＝一颗窗口一份态，测试里＝逐案清回初始）。 */
+export function __resetLastExportForTest(): void { lastExportLanding = undefined; }
 function diag(): vscode.DiagnosticCollection { return (diagnostics ??= vscode.languages.createDiagnosticCollection('Verilog Viz')); }
 function out(): vscode.OutputChannel { return (output ??= vscode.window.createOutputChannel('Verilog Visualizer')); }
 
@@ -382,7 +385,8 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
     // 无实参＝闸的一半（落点只在宿主手里）；会话里还没导出过＝NOT_FOUND 真话。
     case 'revealLastExport': {
       if (!lastExportLanding) {
-        throw new ToolError('NOT_FOUND', '[API_NOT_FOUND] host.revealLastExport：这个会话里还没有导出过（这颗只长在导出成功的那条告示条上）');
+        // R324／#193①：hint 补上＝与桌面 fold 头同一下限（信封键集两壳同脸，见 rpcReplyFaces 成对尺）。
+        throw new ToolError('NOT_FOUND', '[API_NOT_FOUND] host.revealLastExport：这个会话里还没有导出过（这颗只长在导出成功的那条告示条上）', '', '先 host.saveExportFile 导出一次（那颗按钮只长在导出成功的告示条上）');
       }
       await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(lastExportLanding));
       return { ok: true };
