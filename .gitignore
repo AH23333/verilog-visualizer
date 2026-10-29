@@ -77,3 +77,6 @@ src-tauri/.cargo/config.toml
 
 # 桌面壳 dev 期把账写进 src-tauri/.vv/（工程根＝cwd）——运行期账本⛔ 入库（与扩展壳用户工程的 .vv/audit 同一纪律）
 .vv/
+
+# 桌面壳 dev 期真机跑（pnpm app＝工程根钉在 src-tauri）写进 dev 根的配置——r332 真机闸那类写的，⛔ 入库
+src-tauri/.vscode/

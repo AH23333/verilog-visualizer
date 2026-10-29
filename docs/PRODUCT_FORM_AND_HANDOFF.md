@@ -3174,3 +3174,15 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **本批⛔ 动**：生产码零改（五变异全部 `git restore` 还原，与 HEAD 逐字节一致）；契约／i18n／Rust 侧零改。
 - **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 零漂移。
 - **队列现读（下一刀）**：**#193**（余＝③真 Tauri IPC 注册与 `emit` 送达（归真机）——R318–R326 收尽①②两翼＝无头侧射程已收尽、R326 深测轮补 ⑦ 钉牙、R331 普查轮补三镜像档钉牙）→ **#191**（R327 裁量②已落＝真余①桌面（Tauri）真机那一跑（归他））→ **#181**（R329 第 4 轮手工核已落字＝口径本体，永不结）→ **#161**（R330 处方首轮已落＝R318–R326 核毕，下一轮人工核从 R327 起批——R331 这颗普查轮也在下一轮射程里）→ 真机待验 **#141／#142／#157（R328 收『认不到的枚举』证人＝真余真机五格）／#173／#158**。在册开放**九颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8HI. R332：#193 ③真机收——真 Tauri IPC 注册与 emit 送达（r332 真机活闸五证人 5/5 绿；#193 结案・open 9→8）（2026-10-29）
+
+**为什么现在跑**：#193 的余维③（真 Tauri IPC 注册与 emit 送达）从 R318 起反复登记「归真机」——无头尺量不到 core.invoke 那一跳与 app.emit 的送达；用户本批授权「你完全可以自己使用真机测试」⇒ 仪器落下来真跑。
+
+- **活闸**：tests/r332-real-ipc-gate.cjs（⛔ 进 vitest——牙＝真 app 本身，要真机＋真窗）；起法＝`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 带 `--remote-debugging-port=9333` 起 `pnpm app`（tauri dev），闸经 CDP（Node 24 全局 WebSocket・零依赖）找真页面，**页内轮询等 `__TAURI__` 注入**再放证人（首跑抢跑＝NO_GLOBAL_TAURI 的修法）。
+- **五证人（全走真线：webview JS → core.invoke('vvh_request') → Rust → app.emit('vvh-message') → webview 事件监听器）**：[A] status 一往返双证「已注册＋emit 送达」——回执信封回在**事件监听器**＝rpc_reply 后那颗 emit（生产唯一回程）；读数 projectRoot＝src-tauri（tauri dev 的 cwd 钉的 dev 工程根）・source=launchedWith。[B] openDoc→doc init 推送（send_init）＝非回执类 emit 送达＋真开档读盘（dev 根＝src-tauri ⇒ 靶 Cargo.toml：content 436 字符・siblings 0）。[C] 未知方法→ok:false・code=NOT_REGISTERED。[D] updateConfig{compile.autoRecompile:true}（幂等）→ res ok＋push op=configChanged 两路都到（push_desktop_op「写完必推」真机腿）。**5/5 绿**。
+- **写脏免疫（.gitignore 一行）**：dev 期真机跑写进 dev 根的 `src-tauri/.vscode/settings.json`——`.vscode/*` 只锚仓库根罩不住 ⇒ `src-tauri/.vscode/` 进 .gitignore；`.vv/` 既有条已罩。
+- **R292 尺点名豁免**：r332-real-ipc-gate 进 gateRosterGap 的 EXEMPT（真机活闸无真窗可连跑批）——r116 先例：闸档头凭据句＋③形状当场验（首跑这格当场红抓到＝R292 那把尺咬人实录）。
+- **本批⛔ 动**：生产码零改；测试码＝新活闸一档（⛔ 进 vitest）；契约／i18n／Rust 侧零改。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 零漂移。
+- **队列现读（下一刀）**：**#191**（R327 裁量②已落＝真余①桌面（Tauri）真机那一跑——真机授权在场，可直接续做）→ **#181**（R329 第 4 轮手工核已落字＝口径本体，永不结）→ **#161**（R330 处方首轮已落＝R318–R326 核毕，下一轮人工核从 R327 起批——R331/R332 也在下一轮射程里）→ 真机待验 **#141／#142／#157（R328 收『认不到的枚举』证人＝真余真机五格）／#173／#158**。在册开放**八颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。

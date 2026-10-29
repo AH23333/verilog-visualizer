@@ -7,6 +7,18 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R332（#193 结案·③真机收）：真 Tauri IPC 注册与 emit 送达——r332 真机活闸五证人 5/5 绿（真 app・真 WebView2・CDP 直连・零 mock），#193 全颗收口（2026-10-29）
+
+> 起因：用户授权「你完全可以自己使用真机测试」——#193 余下的③（真 Tauri IPC 注册与 emit 送达）从 R318 起只能归真机（无头尺量不到 core.invoke 那一跳与 app.emit 的送达）。本批＝真机活闸落仪器＋真跑收口。
+
+- **活闸（tests/r332-real-ipc-gate.cjs，⛔ 进 vitest——牙＝真 app 本身，要真机＋真窗）**：起法＝`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 带 `--remote-debugging-port=9333` 起 `pnpm app`（tauri dev），闸经 CDP（Node 24 全局 WebSocket・零依赖）找真页面，**页内轮询等 `__TAURI__` 注入**（首跑教训：/json 出现页面≠注入完成，抢跑＝NO_GLOBAL_TAURI）后放五证人。
+- **五证人（全走真线：webview JS → core.invoke('vvh_request') → Rust → app.emit('vvh-message') → webview 事件监听器）**：[A] status 一往返双证「vvh_request 已注册＋emit 送达」——回执信封（vvh:res・ok:true・data・trace）回在**事件监听器**＝protocol.rs rpc_reply 后那颗 emit（生产唯一回程）；读数 projectRoot＝src-tauri（tauri dev 的 cwd 钉的 dev 工程根）・source=launchedWith。[B] openDoc→doc init 推送（send_init）＝非回执类 emit 送达＋真开档读盘——⚠ dev 工程根＝src-tauri，证人靶得在那颗根下（Cargo.toml・content 436 字符・siblings 0）。[C] 未知方法→ok:false・code=NOT_REGISTERED（恒真式闸现形不了这颗＝路由真在跑）。[D] updateConfig{compile.autoRecompile:true}（幂等写）→ res ok＋push op=configChanged 两路都到（push_desktop_op「写完必推」的真机腿）。**5/5 绿**。
+- **写脏免疫（.gitignore 一行）**：证人 D 写进 dev 根的 `src-tauri/.vscode/settings.json`——`.vscode/*` 只锚仓库根罩不住那颗 ⇒ `src-tauri/.vscode/` 进 .gitignore（闸可重跑，写脏须免疫）；`.vv/` 既有条已罩。
+- **R292 尺点名豁免（gateRosterGap EXEMPT＋③形状当场验）**：r332-real-ipc-gate＝真机活闸，run-all 跑批无真窗可连——走 r116 先例：闸档头凭据句「不进 run-all GATES」＋尺里验那句在场＋验 CDP 口真在档里（首跑这格当场红抓到我＝R292 那把尺咬人实录）。
+- **本批⛔ 动**：生产码零改；测试码＝新活闸一档；契约／i18n／Rust 侧零改。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 零漂移。
+- **落账**：#193 结案（closedIn R332，open 9→8）；§8HI；三处同批（名册 state⇄本条标题⇄§8HI 队列行）。
+
 ## [未发布 Unreleased] — R331（R326 教训·全仓钉牙普查轮）：三镜像档全文件源钉全量普查——14 颗无牙钉捞出（自检文本影子 6・注释影子 7・同文双机制 1），钉改「剥 cfg(test) 切片／窗切片／吃档形整行」；五变异修前全绿→修后全红（2026-10-29）
 
 > 现读起因：R326 立的尺（⑤-补130：全文件 toContain 多产地无牙＋新钉必须变异单验）只回头验了那一颗新钉——存量旧钉从没普查过。刀5＝把这条教训推广成普查：全仓测试的全文件源钉逐颗数产地、剔负向哨兵、按 toContain 位置就近映射测试变量，判「在场钉 or 落点钉」，可疑者变异单验。
