@@ -64,12 +64,15 @@ fn project_command(executable: &Path, root: &Path) -> Command {
 
 fn open_project(window: tauri::WebviewWindow) {
     let root = window.state::<AppState>().project_dir.lock().unwrap().clone();
+    eprintln!("[vv-host] open_project enter: root={}", root.display());
     let launch = ProjectLaunch::new(window.app_handle().clone());
     window.dialog().file()
-        .set_parent(&window)
+        // R336 真机实锤：⛔ set_parent——rfd 0.16.1 的 IFileDialog::Show 在异线程拿跨线程 owner 会永挂
+        // （框不开・回调不来・无报错；真机 WM_COMMAND 触发后探针只到 enter、框不出，摘掉即开）。
         .set_directory(root)
         .set_title("在新窗口打开工程")
         .pick_folder(move |selected| {
+            eprintln!("[vv-host] open_project pick callback: selected={}", selected.is_some());
             let Some(selected) = selected else { return; };
             let result = (|| -> Result<(PathBuf, std::process::Child), String> {
                 let root = selected.into_path().map_err(|e| e.to_string())?;
@@ -204,6 +207,7 @@ fn main() {
         })
         .on_menu_event(|app, event| {
             if event.id() == "open-project" {
+                eprintln!("[vv-host] menu event: open-project");
                 if let Some(window) = app.get_webview_window("main") { open_project(window); }
             }
         })

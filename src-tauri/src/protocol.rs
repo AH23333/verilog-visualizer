@@ -94,8 +94,9 @@ pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
             let fx = SpawnFx {
                 // 人面另存框（§4#2 下半颗）：blocking_save_file ⛔ 主线程 ⇒ 本命令 async（顶上那颗标记）。
                 pick_export: &|safe: &str| {
+                    // R336 真机实锤（与 open_project 同一颗病）：⛔ set_parent——本命令 async＝另存框
+                    // 开在非主线程，跨线程 owner 同样把 rfd 的 Show 永挂（框不开・命令无声卡死）。
                     let mut dlg = app.dialog().file().set_directory(&root).set_file_name(safe);
-                    if let Some(win) = app.get_webview_window("main") { dlg = dlg.set_parent(&win); }
                     if let Some((label, ext)) = dialog_filter(safe) { dlg = dlg.add_filter(label, &[ext.as_str()]); }
                     // 闭包按 SpawnFx 契约交裸串（errf 包装在 `_at` 臂）⇒ match 而非 `.map_err`：
                     // tauriMirror ⑫ 那把尺对 map_err 只认 errf 开头，这里是裸串契约唯一的合法产地。

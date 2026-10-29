@@ -3220,3 +3220,16 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **本批⛔ 动**：生产码零改；测试码＝新活闸一档（⛔ 进 vitest）；契约／i18n／Rust 侧零改。
 - **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 零漂移。
 - **队列现读（下一刀）**：**#181**（第 5 轮已落字＝口径本体，永不结——第 6 轮可续）→ **#161**（R330 处方首轮已落＝R318–R326 核毕，下一轮人工核从 R327 起批——R331～R335 也在下一轮射程里）→ 真机待验 **#142／#157（R328 收『认不到的枚举』证人＝真余真机五格）／#173／#158**。在册开放**六颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8HM. R336：#142 真机收——菜单＋原生选目录＋换根第一半的真机那一格（r336 真机活闸七证人 7/7 绿；真机揪出一颗真 bug：set_parent＋rfd 异步线程＝跨线程 owner 把 IFileDialog::Show 永挂；#142 结案・open 6→5）（2026-10-29）
+
+**为什么现在跑**：真机五颗的第二颗（#142）——菜单「工程 → 在新窗口打开工程…」＋原生 pick_folder＋新窗读选中根＋原窗不动，代码侧早落（R200 束5/束6＋束17），欠的只有真窗那一跑；仪器＝Win32/UIA 帮手（真菜单栏・真触发・真驱动原生框）＋CDP。
+
+- **活闸**：tests/r336-real-open-project-gate.cjs（⛔ 进 vitest・不进 run-all GATES——牙＝真 app 本身）＋tests/r336-win32-helper.ps1（Win32 P/Invoke＋UIA；ASCII JSON・UTF-8 带 BOM・[char] 拼字三条防坑）；证人目录 src-tauri/r336-witness-project（src-tauri/r336-* 进 .gitignore 罩住）。
+- **七证人（全走真线）**：[1] 起手干净（恰一颗进程・框不在场・CDP 找到原窗 app.html） [2] 真 Win32 菜单栏（GetMenu/GetMenuString）：「工程 → 在新窗口打开工程…」在场・命令 id=1000・Ctrl+Shift+O 在场 [3] WM_COMMAND 真触发→原生选目录框弹出（#32770「在新窗口打开工程」） [4] 真选证人目录：WM_SETTEXT 灌「文件夹」编辑框（WM_GETTEXT 回读验真）→BM_CLICK 点「选择文件夹」→框关 [5] 新进程（ppid=原）＋新窗标题＝选中目录 [6] CDP 连新窗（同 WebView2 浏览器进程⇒同调试口共 target）：首页 data-home-root＝选中根＋证人源卡在场 [7] 原窗不受影响（原页仍 app.html・根行仍 dev 根・原窗标题不带证人目录・两进程并存）。**7/7 绿**。
+- **真机揪出一颗真 bug（本批生产码唯一改动）**：`set_parent`＋rfd 0.16.1 异步线程＝跨线程 owner 把 `IFileDialog::Show` 永挂——菜单点下去无声死（框不开・回调不来・无报错）。三针 eprintln 探针判别实验实锤：WM_COMMAND 真到（muda 按 id 匹配）・open_project 真进・pick 回调零输出；摘 parent 即开。修法＝open_project（main.rs）与 pick_export（protocol.rs·同病同修——async 命令线程同款跨线程 owner）两处摘 set_parent；代价＝失去模态（框可掉主窗后面），换框能开；阻塞主线程方案弃（会冻 setup 期首页轮询→「没能问到工程目录」可见回归）。
+- **仪器三课（都钉在帮手注释里）**：① IFileDialog 底部经典控件 UIA 全报 Pane・不吃模式（ValuePattern Unsupported）→按 ClassName/Name 找＋WM_SETTEXT/BM_CLICK 直灌；② GetWindowText 跨进程只读缓存恒空→回读走 WM_GETTEXT；③ UIA element 在窗口销毁后 .Current.Name 照样返回不抛→关框探针必须重枚举。
+- **观测（⛔ 阻断，记账）**：真机窗口标题与首页根行带 `\\?\` 前缀（canonicalize 所致；闸比对前剥掉）；真选一次写 app_config_dir（%APPDATA% 的 com.verilogviz.app）的 last-project.json（#157 写臂顺带真验）。
+- **R292 尺点名豁免**：r336-real-open-project-gate 进 gateRosterGap 的 EXEMPT——r332/r333/r335 先例：闸档头凭据句＋③形状当场验。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 零漂移・真机活闸 **7 PASS／0 FAIL**。
+- **队列现读（下一刀）**：**#181**（第 5 轮已落字＝口径本体，永不结——第 6 轮可续）→ **#161**（R330 处方首轮已落＝R318–R326 核毕，下一轮人工核从 R327 起批——R331～R336 也在下一轮射程里）→ 真机待验 **#157（R328 收『认不到的枚举』证人＝真余真机五格）／#173／#158**。在册开放**五颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
