@@ -7,6 +7,18 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R334：#181 第 5 轮手工核（会话任务表逐条对账，HEAD=f70751f）——零冲突＋新对出一颗早期简化已收（工程目录＝cwd→resolve_startup_root R200），本号口径照旧不结（2026-10-29）
+
+> 起因：队列头 #181（口径本体，永不结）——任务表住会话档（.workbuddy/memory/2026-10-20.md）仓库读不到⇒ 尺造不出，这一维只能每轮人工跑一遍；第 4 轮（R329）之后任务表零新账（mtime 2026/10/21），第 5 轮＝纯复核＋补漏。
+
+- **第 5 轮读数（HEAD=f70751f）**：① 任务表本体未动（mtime 2026/10/21 0:36）⇒ 无新账要对；② 分支三支在（agent 现役／extension／main）・`studio/` 保留 ✓；③ agent 闭环档全在库（agentHost／agentRuntime／extension/scripts/mock-agent.mjs／ChatPanel／capabilities/default.json／TAURI_PORT_PLAN）✓；④ strays 三处现读（.workbuddy/＝会话档本尊・docs/mem.txt・test_files/新文件夹/）与表内历史清单相容 ✓。
+- **早期简化逐条现读已全收**：Rust 未编译→cargo 155/155・capabilities 不存在→default.json 在库・saveExportFile 直落→R211 人面原生另存框・jumpToSource no-op→R215 摘除；**本轮新对出一颗**（第 4 轮没点到）：表 L49 第三条「工程目录默认＝运行 pnpm app 时的 cwd」→ main.rs L174/L188 现读＝`resolve_startup_root`（R200／#157・双击 .exe 时 cwd 是 exe 目录不是工程，改用上次挑过的工程顶上＋STARTUP_ROOT_SOURCE 落源）＝这颗简化也早收了。
+- **真机那一族**：表 L85「点开 AI 球发消息实测 agent 闭环」＝在册 #141/#142/#157/#173/#158 一颗没丢；且 R332/R333 之后桌面真机线已有 CDP 活闸仪器（r332/r333 两颗先例），那五颗的验法有现成牙。
+- **dsh 插件设想**＝PRODUCT_FORM §10 未来方向（⛔ 欠账）照旧。
+- **结论**：任务表与仓库现读零冲突；口径照旧——这一维永远靠接手人跑一遍，尺⛔ 造，#181 不结（open 照旧七颗）。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 零漂移。
+- **落账**：#181 note 追【R334 手工核（第 5 轮）】段；§8HK；三处同批（名册⇄本条⇄§8HK 队列行照旧七颗）。
+
 ## [未发布 Unreleased] — R333（#191 结案·①真机收）：桌面（Tauri）真机那一跑——回退网消费端全链真机点验（r333 真机活闸六证人 6/6 绿：真首页文档卡→真导航→真 init→真误清→真按钮／真单子→真退回＋自留版），#191 全颗收口（2026-10-29）
 
 > 起因：#191 真余①（桌面真机那一跑）与 R162 那族文档通道真机点验同一条——真机授权在场（R332 收 #193 之后），仪器续用＝CDP 连真 WebView2 那套，这一批把回退网消费端（「上一版」按钮・版本单・退回）在真桌面 app 里整链点验。
