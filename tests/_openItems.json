@@ -106,9 +106,11 @@
     },
     {
       "id": "#173",
-      "state": "open",
-      "title": "真机欠项：真命名管打一枪跨块中文长正文（分帧那一拍）",
-      "owner": "§6 真机点验单"
+      "state": "closed",
+      "title": "真机欠项：真命名管打一枪跨块中文长正文（分帧那一拍）（真机五格已收＝R338 活闸）",
+      "owner": "§6 真机点验单＋src-tauri/src/mcpserver.rs（serve_loop 双缓冲实例・serve_conn byte 流攒行）＋管名两壳同算法＝extension/src/mcpBridge.ts::pipeNameFor",
+      "closedIn": "R338",
+      "note": "【R338 真机收口】r338 真机活闸收（tests/r338-real-pipe-frame-gate.cjs，自含起真 exe・⛔ 进 vitest・不进 run-all GATES——牙＝真 app 本身）：五格全走真线 5/5 绿——[1] agentRun 起桥：页内真发 agentRun（SpawnFx run_agent 那条生产线：桥先于 agent 起）→ \\\\.\\pipe\\ 冒出真命名管 vv-mcp-<sha1[:12]>・管名＝pipeNameFor(status.projectRoot)（与 mcpBridge.ts／mcp-server.cjs／mcpserver.rs 同算法）・对上 canonicalize(\\\\?\\) 那颗候选（root=\\\\?\\C:\\...\\r338-witness） [2] 活体读数：客户端连上真管前后 status.bridgeListening false→true（LISTENING 那颗 AtomicBool 真机可辨） [3] 慢写跨块中文一枪（本跑主证）：同一颗连接把 {\"id\":\"长中文…🔧…\",\"tool\":\"sys.listTools\"} 一行按 7B/块×12ms 慢写 80 块（558B 行——CJK 三字节与 emoji 四字节必然跨块界）→ 恰一条回包・长中文 id 逐字回（515B 含🔧四字节）・ok:true・tools=11 颗・末块前零完整行（攒行实锤，⛔ 块即行） [4] 坏行折回・连接活到下一枪：半截 JSON → ok:false code=BAD_REQUEST；同一颗连接再打好枪 → ok:true id 回 [5] 一连接一枪＋落账：断开后第二颗客户端立刻再打一枪 ok（双缓冲交接无 231 空窗）＋证人根 .vv/audit/trace-<日>.jsonl 里 sys.listTools×mcp 通道 3 行（枪真落账）。证人目录＝%TEMP%\\deveco\\r338-witness（仓外＝零仓污染）；起手验零 vv-mcp-* 管（probe_alive 让位那一支不混进来）。读数：vitest 918/918（66 档）・cargo 155/155・build/ext:check rc=0・api:doc ×2 rc=0（零漂移）・真机活闸 5 PASS/0 FAIL。"
     },
     {
       "id": "#179",

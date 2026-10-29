@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R338（#173 结案·真机收）：真命名管打一枪跨块中文长正文（分帧那一拍）的真机五格——r338 真机活闸五证人 5/5 绿（起桥真名管／活体读数翻真／慢写跨块中文一枪／坏行折回连接活／重连交接＋落账），#173 全颗收口（2026-10-29）
+
+> 起因：真机五颗的第四颗（#173）——桌面桥那根真命名管（\\.\pipe\vv-mcp-<sha1[:12]>・byte 流＋NDJSON `\n` 分帧归应用层）上跨块中文长正文那一拍；代码侧早有 cargo 真管测试（real_pipe_roundtrip_one_shot_one_reply・real_pipe_answers_the_first_two_agent_shots），扩展壳那侧同族分帧早有真子进程证人（R269／#185・R270／#186），欠的只有真 app 进程里那一枪；仪器＝自含起真 debug exe（带 CDP 口）＋页内真发 agentRun 起桥（SpawnFx 那条生产线）＋node net 直连真管慢写。
+
+- **活闸（tests/r338-real-pipe-frame-gate.cjs，自含起真 exe・⛔ 进 vitest・不进 run-all GATES——牙＝真 app 本身）**：本闸自含起法——1420 没起 vite 就自己起（跑完自己收）＋真 debug exe 以 cwd=证人目录起一次（launchedWith）；证人目录＝%TEMP%\deveco\r338-witness（仓外＝零仓污染）；起手验零 vv-mcp-* 管（有活服务时桌面桥让位＝测的就不是它）。
+- **五证人（全走真线）**：[1] agentRun 起桥：页内真发 agentRun（SpawnFx run_agent 那条生产线：桥先于 agent 起）→ \\.\pipe\ 冒出真命名管・管名＝pipeNameFor(status.projectRoot)（与 mcpBridge.ts／mcp-server.cjs／mcpserver.rs 同算法）・对上 canonicalize(\\?\) 那颗候选。[2] 活体读数：客户端连上真管前后 status.bridgeListening false→true（LISTENING 那颗 AtomicBool 真机可辨）。[3] 慢写跨块中文一枪（本跑主证）：同一颗连接把 {"id":"长中文…🔧…","tool":"sys.listTools"} 一行按 7B/块×12ms 慢写 80 块（558B 行——CJK 三字节与 emoji 四字节必然跨块界）→ 恰一条回包・长中文 id 逐字回（515B 含🔧四字节）・ok:true・tools=11 颗・末块前零完整行（攒行实锤，⛔ 块即行）。[4] 坏行折回・连接活到下一枪：半截 JSON → ok:false code=BAD_REQUEST；同一颗连接再打好枪 → ok:true id 回。[5] 一连接一枪＋落账：断开后第二颗客户端立刻再打一枪 ok（双缓冲交接无 231 空窗）＋证人根 .vv/audit/trace-<日>.jsonl 里 sys.listTools×mcp 通道 3 行（枪真落账）。**5/5 绿**。
+- **R292 尺点名豁免**：r338-real-pipe-frame-gate 进 gateRosterGap 的 EXEMPT——r332/r333/r335/r336/r337 先例：闸档头凭据句＋③形状当场验（含「真命名管」那条新针）。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc ×2 rc=0（零漂移）・真机活闸 **5 PASS／0 FAIL**。
+
 ## [未发布 Unreleased] — R337（#157 结案·真机收）：记住上次工程＋启动根三档回落＋首页说得出哪颗目录的真机五格——r337 真机活闸五证人 5/5 绿（launchedWith／lastProject 读臂／noProjectChosen／自动摆框／写臂本跑真验），#157 全颗收口（2026-10-29）
 
 > 起因：真机五颗的第三颗（#157）——`resolve_startup_root` 三档回落＋last-project.json 读写两臂＋首页 data-home-root 说得出哪颗目录，代码侧早落（R200 束17；『认不到的枚举照原文念』那支证人＝R328 活闸 r195 [20]），欠的只有真窗那一跑；仪器＝真 exe 三种起法各一次＋CDP＋Win32/UIA 帮手（复用 r336 那颗）。

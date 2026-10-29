@@ -28,6 +28,7 @@ const EXEMPT: Record<string, string> = {
   'r335-real-diagnostics-gate': '真机活闸（R335／#141 真机收）：要真 app（tauri dev）＋真 WebView2＋CDP 口起在跑批外面——run-all 无真窗可连；档头逐字写明「不进 run-all GATES」',
   'r336-real-open-project-gate': '真机活闸（R336／#142 真机收）：要真 app（tauri dev）＋真 WebView2＋CDP 口＋真原生选目录框（Win32/UIA 驱动）起在跑批外面——run-all 无真窗可连；档头逐字写明「不进 run-all GATES」',
   'r337-real-startup-root-gate': '真机活闸（R337／#157 真机收）：自含起真 exe＋真 WebView2＋CDP 口＋真 last-project.json＋真原生选目录框（三种起法各起一次）——run-all 无真窗可连；档头逐字写明「不进 run-all GATES」',
+  'r338-real-pipe-frame-gate': '真机活闸（R338／#173 真机收）：自含起真 exe＋真 WebView2＋CDP 口＋真命名管（\\.\pipe\ 里 vv-mcp-* 慢写跨块中文长正文）——run-all 无真窗可连；档头逐字写明「不进 run-all GATES」',
 };
 
 describe('R292·跑批名册差集（-gate 形状的活闸要么在册、要么点名豁免）', () => {
@@ -63,6 +64,10 @@ describe('R292·跑批名册差集（-gate 形状的活闸要么在册、要么�
     const r337 = read('r337-real-startup-root-gate');
     expect(r337, '真机活闸那句"不进 run-all GATES"是它豁免的凭据').toContain('不进 run-all GATES');
     expect(r337, '豁免理由说它要真 CDP 口＝档里得真见那口').toMatch(/--remote-debugging-port/);
+    const r338 = read('r338-real-pipe-frame-gate');
+    expect(r338, '真机活闸那句"不进 run-all GATES"是它豁免的凭据').toContain('不进 run-all GATES');
+    expect(r338, '豁免理由说它要真 CDP 口＝档里得真见那口').toMatch(/--remote-debugging-port/);
+    expect(r338, '豁免理由说它走真命名管＝档里得真见那条管').toMatch(/\\\\\.\\pipe\\/);
   });
 
   it('④豁免名单里⛔ 有死条目（那颗档被删了／改名进了名册，豁免要一起摘）', () => {

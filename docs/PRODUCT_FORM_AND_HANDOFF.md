@@ -3244,3 +3244,13 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **R292 尺点名豁免**：r337-real-startup-root-gate 进 gateRosterGap 的 EXEMPT——r332/r333/r335/r336 先例：闸档头凭据句＋③形状当场验。
 - **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 零漂移・真机活闸 **5 PASS／0 FAIL**。
 - **队列现读（下一刀）**：**#173**（真机欠项：真命名管打一枪跨块中文长正文（分帧那一拍））→ **#158**（发版形态那一跑（真机归他：扩展壳点开「设置与姿态」看那颗拼错的键带着 unknown 上屏））→ **#181**（第 5 轮已落字＝口径本体，永不结——第 6 轮可续）→ **#161**（R330 处方首轮已落＝R318–R326 核毕，下一轮人工核从 R327 起批——R331～R337 也在下一轮射程里）。在册开放**四颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8HO. R338：#173 真机收——真命名管打一枪跨块中文长正文（分帧那一拍）的真机五格（r338 真机活闸五证人 5/5 绿；#173 结案・open 4→3）（2026-10-29）
+
+**为什么现在跑**：真机五颗的第四颗（#173）——桌面桥那根真命名管（\\.\pipe\vv-mcp-<sha1[:12]>・byte 流＋NDJSON `\n` 分帧归应用层）上跨块中文长正文那一拍；代码侧早有 cargo 真管测试（real_pipe_roundtrip_one_shot_one_reply・real_pipe_answers_the_first_two_agent_shots），扩展壳那侧同族分帧早有真子进程证人（R269／#185・R270／#186），欠的只有真 app 进程里那一枪；仪器＝自含起真 debug exe（带 CDP 口）＋页内真发 agentRun 起桥（SpawnFx 那条生产线）＋node net 直连真管慢写。
+
+- **活闸**：tests/r338-real-pipe-frame-gate.cjs（自含起真 exe・⛔ 进 vitest・不进 run-all GATES——牙＝真 app 本身）：证人目录＝%TEMP%\deveco\r338-witness（仓外＝零仓污染）；起手验零 vv-mcp-* 管（probe_alive 让位那一支不混进来）。
+- **五证人（全走真线）**：[1] agentRun 起桥：页内真发 agentRun → \\.\pipe\ 冒出真命名管・管名＝pipeNameFor(status.projectRoot)（两壳同算法・对上 canonicalize(\\?\) 那颗候选） [2] 活体读数：客户端连上真管前后 status.bridgeListening false→true [3] 慢写跨块中文一枪（本跑主证）：7B/块×12ms 慢写 80 块（558B 行——CJK 三字节与 emoji 四字节必然跨块界）→ 恰一条回包・长中文 id 逐字回（515B 含🔧四字节）・ok:true・末块前零完整行 [4] 坏行折回・连接活到下一枪：半截 JSON → ok:false code=BAD_REQUEST；同一颗连接再打好枪 → ok:true [5] 一连接一枪＋落账：断开后第二颗客户端立刻再打一枪 ok（双缓冲交接无 231 空窗）＋证人根 .vv/audit 里 sys.listTools×mcp 3 行。**5/5 绿**。
+- **R292 尺点名豁免**：r338-real-pipe-frame-gate 进 gateRosterGap 的 EXEMPT＋③形状当场验（含真命名管那条针）。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc ×2 rc=0（零漂移）・真机活闸 **5 PASS／0 FAIL**。
+- **队列现读（下一刀）**：**#158**（发版形态那一跑（真机归他：扩展壳点开「设置与姿态」看那颗拼错的键带着 unknown 上屏））→ **#161**（R330 处方首轮已落＝R318–R326 核毕，下一轮人工核从 R327 起批——R327～R338 也在下一轮射程里）→ **#181**（第 5 轮已落字＝口径本体，永不结——第 6 轮可续）。在册开放**三颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
