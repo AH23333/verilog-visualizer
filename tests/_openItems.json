@@ -43,9 +43,11 @@
     },
     {
       "id": "#157",
-      "state": "open",
-      "title": "记住上次工程＋启动根三档回落＋首页说得出哪颗目录：欠真机五格（『认不到的枚举』那支证人已落＝R328 活闸 r195 [20]）",
-      "owner": "§6 真机点验单＋src-tauri/src/main.rs::resolve_startup_root（⚠ R200 登记把主人误写成 project.rs——那颗档从不存在，真身一直在 main.rs；R328 指针纠偏）·『认不到的枚举照原文念』那支的活体证人＝R328 活闸 r195 [20]：注入将来才有的枚举值（futureMode9）照原文念上屏・五句已知文案一句不冒；变异单验＝回落折成「说不清来源」当场红而 [14] 照绿（钉的是那一维）。真余＝真机五格（§6 那一族，与 #141/#142/#158 同批跑）"
+      "state": "closed",
+      "title": "记住上次工程＋启动根三档回落＋首页说得出哪颗目录（真机五格已收＝R337 活闸；『认不到的枚举』那支证人＝R328 活闸 r195 [20]）",
+      "owner": "§6 真机点验单＋src-tauri/src/main.rs::resolve_startup_root（⚠ R200 登记把主人误写成 project.rs——那颗档从不存在，真身一直在 main.rs；R328 指针纠偏）",
+      "closedIn": "R337",
+      "note": "【R337 真机收口】r337 真机活闸收（tests/r337-real-startup-root-gate.cjs，自含起真 exe 三种起法各一次・⛔ 进 vitest・不进 run-all GATES——牙＝真 app 本身；Win32/UIA 帮手复用 r336-win32-helper.ps1）：五格全走真线 5/5 绿——[1] launchedWith 档：真 exe 以 cwd=证人目录起 → status projectRootSource='launchedWith'＋首页 data-home-root＝证人目录＋「启动时带的这颗目录」＋原生窗标题＝那颗目录 [2] lastProject 档（读臂）：last-project.json 指向第二颗证人目录（真在盘上）＋真 exe 以 cwd=exe 目录起（＝双击 .exe 那一档）→ source='lastProject'＋首页＝那颗＋「上次挑的那颗」（首格根行带 \\\\?\\ 前缀＝canonicalize、这格不带＝saved 从档来，两臂出处不同真机上可辨） [3] noProjectChosen 档：last-project.json 撤走＋cwd=exe 目录 → source='noProjectChosen'＋首页＝exe 目录＋「还没选过工程——用菜单…」 [4] 自动摆框：那颗进程起手自己把原生选目录框摆到面前（#32770 在场）——⛔ 要求先发现菜单 [5] 写臂本跑真验：在 [4] 那颗自动框里真挑 [1] 那颗（UIA 填＋点「选择文件夹」）→ last-project.json 真被写成那颗＋新进程（ppid=本格）＋新窗标题＝选中那颗。『认不到的枚举照原文念』那支证人＝R328 活闸 r195 [20]（futureMode9 照原文念・五句已知文案一句不冒）。真机写臂首证＝R336 活闸 [4]（真选一次写 app_config_dir 的 last-project.json）。证人目录＝%TEMP%\\deveco\\r337-witness-*（仓外＝零仓污染）；last-project.json 起手原样备份・finally 原样还原（本跑前后各核对一次）。读数：vitest 918/918（66 档）・cargo 155/155・build/ext:check rc=0・api:doc 零漂移・真机活闸 5 PASS/0 FAIL。"
     },
     {
       "id": "#158",

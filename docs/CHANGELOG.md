@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R337（#157 结案·真机收）：记住上次工程＋启动根三档回落＋首页说得出哪颗目录的真机五格——r337 真机活闸五证人 5/5 绿（launchedWith／lastProject 读臂／noProjectChosen／自动摆框／写臂本跑真验），#157 全颗收口（2026-10-29）
+
+> 起因：真机五颗的第三颗（#157）——`resolve_startup_root` 三档回落＋last-project.json 读写两臂＋首页 data-home-root 说得出哪颗目录，代码侧早落（R200 束17；『认不到的枚举照原文念』那支证人＝R328 活闸 r195 [20]），欠的只有真窗那一跑；仪器＝真 exe 三种起法各一次＋CDP＋Win32/UIA 帮手（复用 r336 那颗）。
+
+- **活闸（tests/r337-real-startup-root-gate.cjs，自含起真 exe・⛔ 进 vitest・不进 run-all GATES——牙＝真 app 本身）**：本闸自含起法——1420 没起 vite 就自己起（跑完自己收）＋三种起法各起一次真 debug exe（带 CDP 口）；证人目录＝`%TEMP%\deveco\r337-witness-launched／r337-witness-last`（仓外＝零仓污染）；last-project.json（%APPDATA% 的 com.verilogviz.app）起手原样备份・finally 原样还原。
+- **五证人（全走真线）**：[1] launchedWith 档：真 exe 以 cwd=证人目录起 → status 回包 `projectRootSource='launchedWith'`＋首页 data-home-root＝证人目录＋「启动时带的这颗目录」＋原生窗标题＝那颗目录。[2] lastProject 档（读臂）：last-project.json 指向第二颗证人目录（真在盘上）＋cwd=exe 目录起（＝双击 `.exe` 那一档）→ `source='lastProject'`＋首页念「上次挑的那颗」。[3] noProjectChosen 档：last-project.json 撤走＋cwd=exe 目录 → `source='noProjectChosen'`＋首页＝exe 目录＋「还没选过工程——用菜单…」。[4] 自动摆框：那颗进程起手自己把原生选目录框摆到面前（#32770 在场）——⛔ 要求先发现菜单。[5] 写臂本跑真验：在 [4] 那颗自动框里真挑 [1] 那颗（UIA 填＋点「选择文件夹」）→ last-project.json 真被写成那颗＋新进程（ppid=本格）＋新窗标题＝选中那颗。
+- **真机可辨的一处出处差异（记账）**：首格根行带 `\\?\` 前缀（resolve 走 canonicalize）、第二格不带（lastProject 的 saved 从档来不 canonicalize）——两臂出处不同在真机上肉眼可辨；比对前剥 `\\?\`（R336 观测的续用）。
+- **R292 尺点名豁免（gateRosterGap EXEMPT＋③形状当场验）**：r337-real-startup-root-gate 走 r332/r333/r335/r336 先例（真机活闸无真窗可连跑批）——闸档头凭据句「不进 run-all GATES」＋尺里验那句在场＋验 CDP 口真在档里。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 零漂移・真机活闸 **5 PASS／0 FAIL**。
+- **落账**：#157 结案（closedIn R337，open 5→4）；§8HN；三处同批（名册 state⇄本条标题⇄§8HN 队列行）。
+
 ## [未发布 Unreleased] — R336（#142 结案·真机收）：菜单＋原生选目录＋换根第一半的真机那一格——r336 真机活闸七证人 7/7 绿（真 Win32 菜单栏→WM_COMMAND 真触发→真选目录→新进程新窗→CDP 读新窗→原窗不动），真机揪出一颗真 bug：set_parent＋rfd 异步线程＝跨线程 owner 把 IFileDialog::Show 永挂（两处摘 set_parent 修），#142 全颗收口（2026-10-29）
 
 > 起因：真机五颗的第二颗（#142）——菜单「工程 → 在新窗口打开工程…」＋原生 pick_folder＋新窗读选中根＋原窗不动，代码侧早落（R200 束5/束6＋束17），欠的只有真窗那一跑；仪器＝Win32/UIA 帮手（真菜单栏・真触发・真驱动原生框）＋CDP。
