@@ -9,9 +9,11 @@
 //  [7][8] R200／#116＋#122：那份 `.vv/api.json` 的三档下落（收窄／没改动／几颗没认）
 //  [9][10] R200／#117：审计现状——lost>0 要上屏，lost==0 那档⛔ 出声（防"永远喊丢账"把警报做成噪声）
 //  [11][12][13] R200／#120 前半：设置面板的三档下落（没认的颗数＋全默认⛔ 冒声＋读不成⛔ 假充空表）
-//  [17][18][19] R203／#155 后半：就地改一颗——写成＝updateConfig 出门＋回包新值上屏；
-//               被拒＝那一行报宿主那句＋值回真值（⛔ 静默回落＝#154 那族"改了没生效"的脸）；
-//               grants 段（授权档案）终于有脸（§8AQ 那半张欠项）。
+ //  [17][18][19] R203／#155 后半：就地改一颗——写成＝updateConfig 出门＋回包新值上屏；
+ //               被拒＝那一行报宿主那句＋值回真值（⛔ 静默回落＝#154 那族"改了没生效"的脸）；
+ //               grants 段（授权档案）终于有脸（§8AQ 那半张欠项）。
+ //  [20] R328／#157：认不到的 `projectRootSource` 值照原文念上屏（五句已知文案一句不冒）——
+ //               R200 登记的那颗「未验证」欠项本批收掉（GATE ⑤ 口径④的活体证人）。
 const { spawn } = require('child_process');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
@@ -81,12 +83,28 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     await UI.boot(page2, APP_URL, { marker: 'a.card' });
     // ── [14] 首页那行「工程目录是哪颗・怎么被选中的」（R200／#157）：两颗读数⛔ 由界面猜，全吃宿主 `status`。
     // 摘掉 `Home.tsx` 里那颗 `<p data-home-root>` ⇒ 这一格当场红（台架 M144 就是验这一维；束15 那种
-    // "只有静态锚"的欠项在这张脸上⛔ 留）。⚠ `projectRootSource` **认不到的值照原文念**那一支⛔ 有活体证人
-    //   （要第三颗注入页才演得到，本批登记＝未验证，⛔ 写进发布说明）。
+    // "只有静态锚"的欠项在这张脸上⛔ 留）。`projectRootSource` **认不到的值照原文念**那一支的活体证人
+    //   ＝下面 [20] 那颗注入页（R200 登记的「未验证」欠项 R328 收掉）。
     await page2.waitForFunction(() => { const e = document.querySelector('[data-home-root]'); return e && e.textContent; }, { timeout: 6000 }).catch(() => { });
     const rootTxt = await page2.evaluate(() => { const e = document.querySelector('[data-home-root]'); return e ? e.textContent : null; });
     if (rootTxt && rootTxt.includes('/tmp/我的 工程') && rootTxt.includes('上次挑的那颗')) ok('[14] 首页念出注入的那颗根与下落', rootTxt);
     else bad('[14] 首页那行没念出注入的根（缺行／只念路径不念下落）', JSON.stringify(rootTxt));
+    // ── [20] R328／#157：「认不到的枚举照原文念」那支的活体证人（R200 登记的未验证欠项本批收掉）。
+    // 注入一颗将来才有的 `projectRootSource`（'futureMode9'——任何一版词典都还没收的那档）⇒
+    // 首页那行必须照原文念出它：静默折成「说不清来源」＝把新加的那一档吃掉（#145 那族回到屏幕）。
+    // 反向断言同批收紧：四句已知下落文案一句都不许冒出来——折成任何一颗默认＝证人瞎。
+    const pageF = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    pageF.on('pageerror', (e) => perr.push('pF:' + String(e).slice(0, 140)));
+    await DH.installFakeHost(pageF, { seedId: 'r328unk' + Date.now(), tauri: true, files: {},
+      status: { shell: 'desktop', gatesPresent: true, bridgeListening: false, pendingApprovals: 0, projectRoot: '/tmp/那颗新根', projectRootSource: 'futureMode9' } });
+    await UI.boot(pageF, APP_URL, { marker: 'a.card' });
+    await pageF.waitForFunction(() => { const e = document.querySelector('[data-home-root]'); return e && e.textContent; }, { timeout: 6000 }).catch(() => { });
+    const rootF = await pageF.evaluate(() => { const e = document.querySelector('[data-home-root]'); return e ? e.textContent : null; });
+    const knownF = ['启动时带的这颗目录', '上次挑的那颗', '还没选过工程', '工作区文件夹', '说不清来源'].filter((w) => (rootF || '').includes(w));
+    if (rootF && rootF.includes('/tmp/那颗新根') && rootF.includes('futureMode9') && knownF.length === 0)
+      ok('[20] 认不到的枚举照原文念（futureMode9 上屏，五句已知文案一句没冒）', rootF);
+    else bad('[20] 认不到的下落被折成默认/吞掉（#145 那族回到屏幕）', JSON.stringify({ rootF, knownF }));
+    await pageF.close();
     await page2.waitForFunction(() => { const e = document.querySelector('[data-vv-status]'); return e && /桥在听/.test(e.textContent || ''); }, { timeout: 5000 }).catch(() => { });
     const b2 = await page2.evaluate(() => { const e = document.querySelector('[data-vv-status]'); return e ? e.textContent : null; });
     if (b2 && b2.includes('桥在听') && b2.includes('在途审批 1')) ok('[2][3] 桥在听＋在途颗数上屏', JSON.stringify(b2));

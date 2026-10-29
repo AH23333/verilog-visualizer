@@ -7,6 +7,21 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R328（#157·『认不到的枚举』活体证人＋owner 指针纠偏）：活闸 r195 新 [20]——注入将来枚举值（futureMode9）照原文念上屏・五句已知文案一句不冒；名册 owner 误写 project.rs（从不存在）纠偏到 main.rs；#157 真余＝真机五格（2026-10-29）
+
+> 现读起因：R200 登记的「认不到的 `projectRootSource` 值照原文念那一支⛔ 活体证人＝未验证」挂到今天（GATE ⑤ 口径④那颗欠项）；同批普查撞见名册 #157 owner 写 `src-tauri/src/project.rs::resolve_startup_root` 而 project.rs 从不存在（真身＝`src-tauri/src/main.rs` L152）——证人落位与指针纠偏同批。
+
+- **活闸新步（r195 [20]）**：`DH.installFakeHost` 注入 `projectRoot:'/tmp/那颗新根'`＋`projectRootSource:'futureMode9'`（任何一版词典都还没收的那档）⇒ 断言 `data-home-root` 照原文念出 `futureMode9`＋根路径，且五句已知文案（启动时带的这颗目录／上次挑的那颗／还没选过工程／工作区文件夹／说不清来源）一句不冒——静默折成默认＝把新加的那一档吃掉（#145 那族），证人瞎一格都不行。
+- **变异单验（R326 纪律）**：Home.tsx 回落支 `?? (s.projectRootSource || t('说不清来源'))` 折成 `?? t('说不清来源')` ⇒ **[20] 当场红**（读数「说不清来源」上屏）而 [14] 照绿（lastProject 是认得的键＝钉的是那一维）；`git restore` 还原复绿 20/20。本批无新字面量钉（证人钉行为非字面量，无多产地风险）。
+- **指针纠偏**：名册 #157 owner `src-tauri/src/project.rs::resolve_startup_root` → `src-tauri/src/main.rs::resolve_startup_root`（⚠ 登记误写——那颗档从不存在，Test-Path 证伪；docPointers 只扫源码注释，名册 JSON 里的指针在它射程外＝这颗谎测试抓不到，本批人工纠）。#157 title 摘「与『认不到的枚举』那支证人」（已落＝r195 [20]）。
+- **改口四处同批**：r195 头注释＋[14] 段注释・GATE_LAYERS ⑤ 口径④（⚠→✅ R328 已收）・CHANGELOG R200 登记行尾追・PRODUCT_FORM §8AT 行尾追＋§8GE 新节。
+- **docPointers 豁免新一行（首跑就抓到我）**：§8GE 引述那条谎指针原文（`src-tauri/src/project.rs::resolve_startup_root`）⇒ 全量首跑 **docPointers ③ 当场红**（「反引号指针指到⛔ 在场的档」——尺有牙的又一次实证，R265 那把没白立）。按先例（`src/App.tsx` 那族「说的正是它没了」）落豁免名册一行：why 写明「R328 指针纠偏的靶子・它从不存在・真身＝main.rs」；复跑 11/11 绿。
+- **本批⛔ 动**：生产码零改（Home.tsx 三进三出＝两次变异一次还原，还原后与 HEAD 逐字节一致）；契约／i18n／Rust 侧全零改。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc **零漂移**（rc=0・API_REFERENCE.md 零改）・r195 单跑 **20 PASS／0 FAIL**（变异窗内 19/1）。
+- **落账**：#157 仍 open（真余＝真机五格，§6 那一族与 #141/#142/#158 同批跑）；§8GE；三处同批。
+
+---
+
 ## [未发布 Unreleased] — R327（#191 ②·裁量落账）：agent 面（mcp）⛔ 开 listSnapshots/restoreSnapshot——回退网是**用户侧**安全网，agent 的每一枪本就自动留版，给 agent 回退权＝把安全网倒过来用；#191 真余＝桌面真机那一跑（归他）（2026-10-29）
 
 > 现读起因：契约里两颗的 `surfaces` 自 R289 起只挂 `rpc`，描述写着「要开随 #192 之后再裁」——#192 已于 R300 结，裁量到期。本批把裁量落字：⛔ 开，理由三条进契约描述与名册，可逆（未来真要开＝单独立项）。
@@ -2034,7 +2049,7 @@ vitest **718/718（48 档）**・cargo **114/0**（＋两颗 Rust 新臂，逐�
 
 **有意留下的窄（登记）**
 - ⛔ 运行时改根（只在新进程换）：MCP 管名一次绑定（`mcpserver.rs` `STARTED`/`pipe_name_for(root)`）、`agentRun` 的 `ensure(cwd)` 会失配 ⇒ 现有"新窗 spawn"才是对的路，那颗 cargo 证人（`project_launch_uses_selected_root_without_changing_parent`）钉着。
-- `projectRootSource` **认不到的值照原文念**那一支⛔ 活体证人（要第三颗注入页才演得到）＝登记**未验证**，⛔ 写进发布说明（名册 850 的口径：验不了的分支要说出来）。
+- `projectRootSource` **认不到的值照原文念**那一支⛔ 活体证人（要第三颗注入页才演得到）＝登记**未验证**，⛔ 写进发布说明（名册 850 的口径：验不了的分支要说出来）——**R328 已收**：活闸 `r195` 新 [20] 注入 `futureMode9` 照原文念上屏（变异单验：折成「说不清来源」当场红）。
 - 本批新加 7 句首页文案进 `src/i18n/en.ts`（成对），`i18n.test` 全量绿；⚠ `.tmpbuild/setpanel-i18n-ruler.py` 那颗尺只数设置面板那两档（`files=2 keys=33`），**⛔ 覆盖首页那七句**——别拿那颗数当"这批文案的尺"。
 
 **Added（证人）**

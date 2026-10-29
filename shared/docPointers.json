@@ -41,7 +41,8 @@
     { "name": "src/App.tsx", "why": "旧 SPA 那颗入口，早已拆成 app／canvas／doc 三入口。PRODUCT_FORM 那三句说的正是「它没了」（r46 碎架的成因与修锚记录）。" },
     { "name": ".vv/env.json", "why": "CONFIG_PROTOCOL §… 那张「计划中的工程侧档」表里的一行，❌ 列＝本版⛔ 落盘；本仓⛔ 拥有它。" },
     { "name": ".vv/runtime.json", "why": "同上那一族：会话状态出现时才建，本版⛔ 该存在。" },
-    { "name": "app_config_dir/last-project.json", "why": "那颗前缀＝宿主配置目录的**占位写法**（Rust 侧由 `app_config_dir()` 现算），⛔ 一颗仓库目录。" }
+    { "name": "app_config_dir/last-project.json", "why": "那颗前缀＝宿主配置目录的**占位写法**（Rust 侧由 `app_config_dir()` 现算），⛔ 一颗仓库目录。" },
+    { "name": "src-tauri/src/project.rs", "why": "R328 指针纠偏的靶子：名册 #157 owner 曾把主人写成这颗档——它**从不存在**（真身＝`src-tauri/src/main.rs` 的 `resolve_startup_root`）。§8GE 那句引述的正是这条登记谎的原文，说的就是「它从不在场」。" }
   ],
   "exemptPrefixes": [
     { "prefix": ".tmpbuild/", "why": "批内探针／台架产物：刻意为 gitignored，那句记的是「当时跑过什么」，⛔ 承诺今天还在盘上。" },
