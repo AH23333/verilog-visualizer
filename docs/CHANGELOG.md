@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R329（#181·会话任务表手工核·第 4 轮）：2026-10-20 会话档逐条对账——早期欠账全结（Rust 编译／capability／saveExportFile 原生框／jumpToSource 哑巴臂）、strays 出身对上、真机族五颗全在册；#181 照旧 open（任务表那一半＝口径而⛔ 欠工，尺⛔ 造）（2026-10-29）
+
+> 现读起因：#181 的口径＝「任务表住在会话档、仓库读不到⇒尺造不出，永远靠接手人跑一遍」——本批把这一轮手工核落字（R282 首核・R290 复核・R292 落缝之后第 4 轮）。
+
+- **对账四条（全对上）**：① strays——mem.txt（早期废纸）与新文件夹/（真机遗物）照旧未提交＝「等用户裁决」未破；alu_top/fsm_controller.djs（1 行 JSON 抖动）已随夹具批 8e486b8 入册不再是 stray。② 早期欠账全结——「Rust 侧仅静态编写未编译」→cargo **155/155**；「capability 目录不存在」→`src-tauri/capabilities/default.json` 在场；「saveExportFile 暂直接落工程目录不弹框」→R211 人面原生另存框（agent 面⛔ 弹＝R170 有意分岔）；「jumpToSource 暂 no-op」→R215/#105 哑巴臂摘除。③ 真机族（点开 AI 球实测 agent 闭环等）＝在册真机待验五颗 **#141/#142/#157/#173/#158**，没有一颗因任务表住会话档而丢失。④ dsh 插件设想＝PRODUCT_FORM §10 未来方向（⛔ 欠账）。
+- **本批⛔ 动**：生产码／测试码／契约全零改（纯手工核落字批）；api:doc 零漂移。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 零漂移。
+- **落账**：#181 仍 open（任务表那一半＝每会话手工核的口径本体，永不结）；§8GF；三处同批。
+
+---
+
 ## [未发布 Unreleased] — R328（#157·『认不到的枚举』活体证人＋owner 指针纠偏）：活闸 r195 新 [20]——注入将来枚举值（futureMode9）照原文念上屏・五句已知文案一句不冒；名册 owner 误写 project.rs（从不存在）纠偏到 main.rs；#157 真余＝真机五格（2026-10-29）
 
 > 现读起因：R200 登记的「认不到的 `projectRootSource` 值照原文念那一支⛔ 活体证人＝未验证」挂到今天（GATE ⑤ 口径④那颗欠项）；同批普查撞见名册 #157 owner 写 `src-tauri/src/project.rs::resolve_startup_root` 而 project.rs 从不存在（真身＝`src-tauri/src/main.rs` L152）——证人落位与指针纠偏同批。
