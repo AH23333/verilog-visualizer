@@ -7,19 +7,20 @@
 // 人面吃的是这张脸：它错了，屏幕上直接少一句。
 //
 // 两翼怎么对齐到**同一张面**：扩展壳＝`dispatch.ts::dispatchAndReply(context, post, msg)`（webview 那条
-// `vvh:'req'` 的唯一回包形状），桌面＝`protocol.rs::rpc_reply(root, parsed, desktop)`（`vvh_request` 的 Rpc 支路
+// `vvh:'req'` 的唯一回包形状），桌面＝`protocol.rs::rpc_reply(root, parsed, fx)`（`vvh_request` 的 Rpc 支路
 // 抽出来的那一颗——闸→**唯一 dispatch**→账→信封，两壳同一条硬序）。post 那颗对象先 `JSON.stringify` 往返：
 // `data: undefined` 这类键**只有过了 wire 才真的消失**，⛔ 拿内存里的对象当形状读数。
 //
 // 桌面那一翼的形状＝名册 `deskEnvelope`／`deskData`（`shared/rpcReplyFaces.json`），那两列由 cargo
 // `rpc_line_replies_pair_across_the_two_shells` **两向**钉着（记歪＝那边先红），⛔ 这里手抄。
 //
-// ⚠ 射程（R318／#193 后）：State-only 那批臂已在两壳各化 root 直调（生产的 root ≡ `project_root(state)`，
-// 零行为差；成功支真写盘/真读盘），本片只摆**真要 AppHandle 的臂＋闸前拒单**——`newDoc` 缺必填那颗**故意**
-// 走桌面射程外的臂名，靠"拒单必须先于宿主动作"这条硬序把那一发挡在回调之前（桌面臂里那颗回调被调到就红＝
-// ⛔ 假成功凑覆盖）。`dataShape:"null"` 案＝两壳同交 null 的那张脸（键在信封、值为空）：两翼都显式验
-// `data` 真 null，⛔ 靠「漏验＝绿」放行。其余臂的运行时成对仍欠——欠哪几颗、为什么摆不出＝名册
-// `notInScope` 逐颗点名带理由，且与本档同批由「射程自证」那一格两向钉着（⛔ 静默掉出射程，也⛔ 让名单过期成幽灵）。
+// ⚠ 射程（R325／#193 后）：State-only 那批臂已在两壳各化 root 直调（生产的 root ≡ `project_root(state)`，
+// 零行为差；成功支真写盘/真读盘），真起窗/spawn 六臂的成功支也进册——桌面翼宿主效应走 `SpawnFx`
+// 效应缝（R325 把最后一颗 AppHandle 臂 newDoc 拆进去后，桌面 `desktop` 回调整颗拆除，再无「回调被
+// 摸到就红」那颗哨兵）；闸前拒单案钉的是**拒单先于**宿主效应这条硬序。`dataShape:"null"` 案＝两壳同交
+// null 的那张脸（键在信封、值为空）：两翼都显式验 `data` 真 null，⛔ 靠「漏验＝绿」放行。还欠哪几颗、
+// 为什么摆不出＝名册 `notInScope` 逐颗点名带理由（现余 agentConfig＝by-design 终局），且与本档同批由
+// 「射程自证」那一格两向钉着（⛔ 静默掉出射程，也⛔ 让名单过期成幽灵）。
 // 闸②端点与闸③档案同样⛔ 在册：扩展壳那份 `.vv/api.json` 在 activate 落定、桌面逐枪重折（#174 登记的读取时机分岔），两翼不同答＝量的是时机而⛔ 形状。
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest';

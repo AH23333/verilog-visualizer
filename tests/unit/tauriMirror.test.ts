@@ -411,7 +411,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // ①-d（R163-A）：Rpc/Doc 支路的闸账接线在场（trace/log/check_required 缺席＝桌面无闸无账，静默失灵）。
   it('R163-A 桌面 Rpc/Doc 接线在场（无闸无账＝静默失灵）', () => {
     expect(proto, 'Rust ⛔ check_required 闸').toContain('fn check_required');
-    expect(proto, 'Rpc 支路必须调用同一执行体').toContain('rpc_reply(&root, &parsed, &|op| push_desktop_op(&app, &state, op), &|call, args| call(&app, &state, args), &fx)');
+    expect(proto, 'Rpc 支路必须调用同一执行体').toContain('rpc_reply(&root, &parsed, &|op| push_desktop_op(&app, &state, op), &fx)');
     const rpcBody = proto.slice(proto.indexOf('fn rpc_reply('), proto.indexOf('fn dispatch('));
     expect(rpcBody, 'Rpc 执行体没接账').toContain('log(root, &method, verdict, t0.elapsed().as_micros(), &trace, &args, if note.is_empty() { None } else { Some(&note) }, "desktop", "ui")');
     expect(rpcBody, '信封没带 trace（人手里那串对不上账）').toContain('m.insert("trace".into()');
@@ -660,6 +660,11 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(dispatch).toContain(`'{"cells":[]}'`);
     expect(proto).toMatch(/format!\("\{raw\}\.djs"\)/);
     expect(dispatch).toMatch(/`\$\{raw\}\.djs`/);
+    // R325／#193①：空串 name 的回落口径两壳同落——扩展壳 `|| 'circuit'` 旧落点本就如此；桌面旧形会把
+    // 空串补成 .djs 在工程根造一颗点缀档（必填闸只管在场，空串也算在场＝形状在臂里管）。
+    expect(proto).toContain('if raw.is_empty() { "circuit" } else { raw }');
+    expect(dispatch).toContain(`(args as any).name || 'circuit'`);
+    expect(proto, '人面建档臂要路由到 _at 本体（desktop 回调已整颗拆除）').toContain('"newDoc" => new_doc_at(root, args, fx)');
   });
 
   // ⑧ 无桥/裸 CLI 那一刻必须**上屏**（两壳都要）。这颗闸管的是"话与实现齐不齐"：

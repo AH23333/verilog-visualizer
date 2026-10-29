@@ -86,7 +86,7 @@ pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
     match route(&parsed) {
         Route::Doc => doc_channel(&app, &state, &parsed),
         Route::Rpc => {
-            // R324／#193：真起窗/spawn 五臂的效应缝（SpawnFx）——另存框/落点/explorer/agent 子进程/开档
+            // R324-R325／#193：真起窗/spawn 六臂的效应缝（SpawnFx）——另存框/落点/explorer/agent 子进程/开档
             // 这些"无头 cargo 量不到"的宿主效应从五颗臂里拆出来交这一处构造；生产绑定零行为差
             // （与溶解前同一颗 tauri-plugin-dialog、同一颗 explorer、同一颗 agent::run、同一颗 emit），
             // 成对尺里＝记录器/预置答案。真窗/spawn 本体仍归真机点验（③）。
@@ -123,7 +123,7 @@ pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
                 },
                 open_doc: &|rel: &str| { set_current_doc(&state, rel); send_init(&app, &state, rel); },
             };
-            let envelope = rpc_reply(&root, &parsed, &|op| push_desktop_op(&app, &state, op), &|call, args| call(&app, &state, args), &fx);
+            let envelope = rpc_reply(&root, &parsed, &|op| push_desktop_op(&app, &state, op), &fx);
             let _ = app.emit("vvh-message", envelope);
         }
         // 认不出的信封 kinds 要留痕（静默丢弃＝下一族"改了没反应"从这里长出来）
@@ -482,19 +482,21 @@ fn open_doc_at(root: &Path, args: Value, fx: &SpawnFx) -> Result<Value, String> 
 /// newDoc（R162 产品闭环）：工程里一颗 `.djs` 都没有时，桌面用户也必须能起一份**真文件**并当场编辑——
 /// 上一版只能把用户推向 localStorage「独立模式」，那份草稿⛔ 进不了工程目录，agent 与版本管理都看不见它。
 /// 名字消毒 + 补 `.djs` + 重名 `(n)` 递增（与 `copyToSandbox` 同一条 `unique_name`），正文＝空画布种子。
-fn new_doc(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
-    let raw = args.get("name").and_then(|v| v.as_str()).unwrap_or("circuit");
+/// R325／#193①：最后一颗 AppHandle 臂溶解——root 直调、开档那半交 `fx.open_doc`（生产＝`set_current_doc`
+/// ＋`send_init`，与 openDoc 同一颗效应缝；成对尺里＝记录器），`desktop`（DesktopCall）回调随之整颗拆除。
+/// 空串 name＝与缺省同落 `circuit`（扩展壳 `|| 'circuit'` 同款；旧形会把 `""` 补成 `".djs"` 在工程根造点缀档）。
+fn new_doc_at(root: &Path, args: Value, fx: &SpawnFx) -> Result<Value, String> {
+    let raw = args.get("name").and_then(|v| v.as_str()).unwrap_or("");
+    let raw = if raw.is_empty() { "circuit" } else { raw };
     let named = if raw.to_lowercase().ends_with(".djs") { raw.to_string() } else { format!("{raw}.djs") };
     let rel = sanitize_rel(&named, "circuit.djs");
-    let root = project_root(state);
-    let final_name = unique_name(&root, &rel);
+    let final_name = unique_name(root, &rel);
     let path = root.join(&final_name);
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
-    crate::snapshots::write_with_snapshot(&root, &path, r#"{"cells":[]}"#.as_bytes()).map_err(|e| errf("HANDLER_ERROR", format!("建文档失败 {final_name}: {e}")))?;
-    set_current_doc(state, &final_name);
-    send_init(app, state, &final_name);
+    crate::snapshots::write_with_snapshot(root, &path, r#"{"cells":[]}"#.as_bytes()).map_err(|e| errf("HANDLER_ERROR", format!("建文档失败 {final_name}: {e}")))?;
+    (fx.open_doc)(&final_name);
     Ok(json!({ "opened": final_name }))
 }
 
@@ -2203,12 +2205,12 @@ fn restore_snapshot_at(root: &Path, args: Value) -> Result<Value, String> {
     }))
 }
 
-type DesktopCall = fn(&AppHandle, &State<'_, AppState>, Value) -> Result<Value, String>;
-
-/// R324／#193①：真起窗/spawn 五臂的**效应缝**——另存框、导出落点、explorer、agent 子进程、开档
-/// 这些「无头 cargo 量不到」的宿主效应从五颗臂里拆出来，交 `vvh_request` 在**生产一处**构造
+/// R324-R325／#193①：真起窗/spawn 六臂的**效应缝**——另存框、导出落点、explorer、agent 子进程、开档
+/// 这些「无头 cargo 量不到」的宿主效应从六颗臂里拆出来，交 `vvh_request` 在**生产一处**构造
 /// （零行为差：同一颗 tauri-plugin-dialog、同一颗 explorer、同一颗 `agent::run`、同一颗 emit），
 /// 成对尺里＝记录器／预置答案（PairFx）⇒ 成功支从此两翼真打（真窗/spawn 本体仍归真机点验③）。
+/// R325 收官：newDoc 的开档那半复用 `open_doc` 同一颗缝，最后一颗 AppHandle 臂（`desktop`／DesktopCall）
+/// 随之整颗拆除——dispatch 里再无宿主壳臂。
 /// 闭包的 `Err` 一律交**裸串**（⛔ 自裹 `[API_*]` 前缀）——机读码与句子的包装统一由各 `_at` 臂用
 /// `errf` 做（词表纪律：测试里现造一颗新码＝`tauriMirror` 的码词表尺先红）。
 pub(crate) struct SpawnFx<'a> {
@@ -2226,7 +2228,7 @@ pub(crate) struct SpawnFx<'a> {
     pub(crate) open_doc: &'a dyn Fn(&str),
 }
 
-fn rpc_reply(root: &Path, parsed: &Value, push: &dyn Fn(&str), desktop: &dyn Fn(DesktopCall, Value) -> Result<Value, String>, fx: &SpawnFx) -> Value {
+fn rpc_reply(root: &Path, parsed: &Value, push: &dyn Fn(&str), fx: &SpawnFx) -> Value {
     let id = parsed.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let method = parsed.get("method").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let args = parsed.get("args").cloned().unwrap_or(Value::Null);
@@ -2236,7 +2238,7 @@ fn rpc_reply(root: &Path, parsed: &Value, push: &dyn Fn(&str), desktop: &dyn Fn(
     let grants = crate::gates::grants_effective(root, &contract);
     let (verdict, envelope) = match gate_rpc(&method, &args, &contract, &grants) {
         Err(e) => (crate::gates::verdict_for(&err_code(&e).unwrap_or("BAD_ARGS")), failure_envelope(&id, &e)),
-        Ok(()) => match dispatch(root, &method, args.clone(), push, desktop, fx) {
+        Ok(()) => match dispatch(root, &method, args.clone(), push, fx) {
             Ok(data) => ("auto", json!({ "vvh": "res", "id": id, "ok": true, "data": data })),
             Err(e) => (crate::gates::verdict_for(&err_code(&e).unwrap_or("HANDLER_ERROR")), failure_envelope(&id, &e)),
         },
@@ -2248,7 +2250,7 @@ fn rpc_reply(root: &Path, parsed: &Value, push: &dyn Fn(&str), desktop: &dyn Fn(
     envelope
 }
 
-fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), desktop: &dyn Fn(DesktopCall, Value) -> Result<Value, String>, fx: &SpawnFx) -> Result<Value, String> {
+fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &SpawnFx) -> Result<Value, String> {
     match method {
         "getConfig" => Ok(get_config(root)),
         // R203/#155 第 21 颗：就地改一颗设置（写前验证→JSONC 保形就地编辑→推 configChanged→回新鲜 getConfig）。
@@ -2292,7 +2294,7 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), desktop
         }
         "readSource" => read_source(root, args),
         "openDoc" => open_doc_at(root, args, fx),
-        "newDoc" => desktop(new_doc, args),
+        "newDoc" => new_doc_at(root, args, fx),
         "jumpToSource" => jump_to_source_at(root, args, fx),
         "agentConfig" => {
             // R200／#139：那颗 setter 现在会拒单（线上给 `command`＝拒），所以这里⛔ 再吞掉 Err。
@@ -3261,9 +3263,10 @@ mod write_tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    // ── R324／#193①：真起窗/spawn 五臂的**成功支**——效应缝（SpawnFx）落地后无头也能证
+    // ── R324-R325／#193①：真起窗/spawn 六臂的**成功支**——效应缝（SpawnFx）落地后无头也能证
     // 「成功路径真的摸到了效应」（写盘/落点/推送/explorer 实参/agent/开档＝六记录器），
-    // ⛔ 再靠「desktop 回调被摸到就红」把成功支整片推给真机。真窗/spawn 本体仍归真机③。 ──────────
+    // ⛔ 再靠「desktop 回调被摸到就红」把成功支整片推给真机——R325 后那颗回调已整颗拆除，
+    // dispatch 里再无宿主壳臂。真窗/spawn 本体仍归真机③。 ──────────
 
     #[test]
     fn spawn_fx_success_paths_reach_the_recorders() {
@@ -3393,7 +3396,8 @@ mod write_tests {
             assert_eq!(opened.borrow().len(), 1, "拒单那支⛔ 摸到开档");
         }
 
-        // ⑦ agentRun 经 dispatch：效应缝收 (root,args)、desktop 回调⛔ 被摸、回 {accepted:true}
+        // ⑦ agentRun 经 dispatch：效应缝收 (root,args)、回 {accepted:true}——R325 后 desktop 参数整颗
+        // 拆除，dispatch 再无宿主壳臂可摸（那颗「被摸到就红」的哨兵随参数一起退役）。
         {
             let runs: std::cell::RefCell<Vec<(PathBuf, Value)>> = std::cell::RefCell::new(Vec::new());
             let fx = SpawnFx {
@@ -3404,16 +3408,38 @@ mod write_tests {
                 run_agent: &|cwd: &Path, a: Value| runs.borrow_mut().push((cwd.to_path_buf(), a)),
                 open_doc: &dead_opendoc,
             };
-            let touched = std::cell::Cell::new(false);
             let out = dispatch(&root, "agentRun", json!({ "sessionId": "s1", "prompt": "hi" }),
-                &|_op| panic!("agentRun ⛔ 写盘推送"),
-                &|_call, _args| { touched.set(true); Err(errf("HANDLER_ERROR", "agentRun 的效应该走 fx.run_agent")) }, &fx).unwrap();
+                &|_op| panic!("agentRun ⛔ 写盘推送"), &fx).unwrap();
             assert_eq!(out, json!({ "accepted": true }));
-            assert!(!touched.get(), "agentRun 溶解后再摸 desktop 回调＝效应缝成了摆设");
             let runs = runs.borrow();
             assert_eq!(runs.len(), 1, "不阻塞 RPC＝同步起一轮（真 spawn 归真机③）");
             assert_eq!(runs[0].0, root, "agent 的 cwd 要是这颗工程根");
             assert_eq!(runs[0].1["sessionId"], json!("s1"), "args 原样交效应缝");
+        }
+
+        // ⑧ newDoc（R325／#193①：最后一颗 AppHandle 臂溶解）：真写盘＋fx.open_doc 收根相对名；
+        //    重名 (n) 递增与空串回落（与缺省同落 circuit——扩展壳 `|| 'circuit'` 同款）都在这条臂里管。
+        {
+            let opened: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+            let fx = SpawnFx {
+                pick_export: &dead_pick,
+                record_landing: &dead_landing,
+                last_export: &dead_last,
+                open_path: &dead_open,
+                run_agent: &dead_agent,
+                open_doc: &|rel: &str| opened.borrow_mut().push(rel.to_string()),
+            };
+            let out = new_doc_at(&root, json!({ "name": "born" }), &fx).unwrap();
+            assert_eq!(out["opened"], json!("born.djs"), "缺 .djs 后缀要补上");
+            assert_eq!(fs::read(root.join("born.djs")).unwrap(), payload.as_bytes(), "空画布种子真落盘（⛔ 记录器糊一张假 Ok）");
+            assert_eq!(*opened.borrow(), vec!["born.djs".to_string()], "建完当场开档（登记当前档＋推 init——与 openDoc 同一颗效应缝）");
+            let out2 = new_doc_at(&root, json!({ "name": "born" }), &fx).unwrap();
+            assert_eq!(out2["opened"], json!("born (2).djs"), "重名走 unique_name 那条 (n) 递增（与 copyToSandbox 同一颗）");
+            assert!(root.join("born (2).djs").is_file(), "递增那颗也要真落盘");
+            let out3 = new_doc_at(&root, json!({ "name": "" }), &fx).unwrap();
+            assert_eq!(out3["opened"], json!("circuit.djs"), "空串 name＝与缺省同落 circuit（旧形会把 \"\" 补成 \".djs\" 点缀档）");
+            assert!(root.join("circuit.djs").is_file());
+            assert_eq!(opened.borrow().len(), 3, "每一发建成都要当场开档");
         }
         let _ = fs::remove_dir_all(&root);
     }
@@ -3618,10 +3644,11 @@ mod write_tests {
     /// 为什么这颗要真跑 `rpc_reply` 而⛔ 再写一份形状表：那张脸此前只有**静态方法名对账**问过
     /// （`tauriMirror`），而人面（画布／首页）每天吃的就是它——名册说一套而实体交另一套，只有真打量得出。
     /// R318-R321／#193 后的射程：State-only 七臂＋写盘族四臂已化 root 直调（成功支真写盘/真读盘，两壳成对）；
-    /// R324／#193① 起真起窗/spawn 五臂（saveExportFile/revealLastExport/jumpToSource/agentRun/openDoc）
+    /// R324-R325／#193① 起真起窗/spawn 六臂（saveExportFile/revealLastExport/jumpToSource/agentRun/openDoc/newDoc）
     /// 的成功支也进射程——桌面翼的宿主效应走 `SpawnFx` 记录器（另存框＝名册 `deskPick` 预置答案、
-    /// `pre` 那批先打种出前置态；真窗/spawn 本体仍归真机§6 点验单③）。这里只剩 newDoc 的 AppHandle 臂
-    /// ＋闸前拒单；那颗 `desktop` 回调**一旦被调到就红**＝⛔ 用假 `Ok` 糊出一张「原生窗口已验」的脸。
+    /// `pre` 那批先打种出前置态；真窗/spawn 本体仍归真机§6 点验单③）。R325 把最后一颗 AppHandle 臂
+    /// （newDoc）也拆进效应缝：`desktop`（DesktopCall）回调整颗拆除——dispatch 里再无宿主壳臂，
+    /// 「回调被摸到就红」那颗哨兵随参数一起退役；剩 agentConfig 单列名册 notInScope（by-design 终局）。
     /// `dataShape:"null"` 案（publishProblems/appendOutput 两壳同交 null）＝键在信封、值为空，
     /// 也算一张成对的脸：这翼显式验 `data` 真 null（⛔ 假装漏验）。
     #[test]
@@ -3656,10 +3683,10 @@ mod write_tests {
                 fs::write(&p, s.get("text").and_then(|v| v.as_str()).unwrap_or("")).unwrap();
             }
 
-            // R324／#193①：五臂成功支的桌面翼效应＝SpawnFx 记录器——另存框按名册 `deskPick` 预置答案
+            // R324／#193①：六臂成功支的桌面翼效应＝SpawnFx 记录器——另存框按名册 `deskPick` 预置答案
             // （"(取消)"＝用户放弃的正当下落；没预置而臂又真要弹框＝案配错了，红得出来而⛔ 静默当取消），
-            // 落点/explorer/agent/开档＝记录器（真窗/spawn 本体归真机③）。`touched`＝newDoc 那颗
-            // AppHandle 臂的哨兵：一旦被调到就红＝⛔ 拿假成功凑覆盖。
+            // 落点/explorer/agent/开档＝记录器（真窗/spawn 本体归真机③）。R325 起 `desktop` 参数整颗拆除：
+            // dispatch 再无宿主壳臂可摸，那颗「被摸到就红」的哨兵随参数一起退役。
             let pick_answer: std::cell::RefCell<Option<Option<PathBuf>>> = std::cell::RefCell::new(None);
             let landed: std::cell::RefCell<Option<PathBuf>> = std::cell::RefCell::new(None);
             let opens: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
@@ -3668,7 +3695,6 @@ mod write_tests {
             // R320／#193①：写盘族四臂溶解后「写完必推」那半从 AppHandle 里拆成了 op 名——这里记下来
             // 与名册 `deskPush` 对（推送本体＝emit 送达归真机③；这格保的是 op 在场，写完静默＝R167b 那颗事故重演）。
             let pushes: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
-            let touched = std::cell::Cell::new(false);
             let fx = SpawnFx {
                 pick_export: &|safe: &str| match pick_answer.borrow_mut().take() {
                     None => Err(format!("这案没预置 deskPick（另存框预置答案缺失）: {safe}")),
@@ -3694,10 +3720,7 @@ mod write_tests {
             for p in c.get("pre").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
                 set_pick(p.get("deskPick"));
                 let parsed = json!({ "vvh": "req", "id": format!("pre{i}"), "method": p["method"], "args": p["args"].clone() });
-                let env = rpc_reply(&root, &parsed, &|op| pushes.borrow_mut().push(op.to_string()), &|_call, _args| {
-                    touched.set(true);
-                    Err(errf("HANDLER_ERROR", "那颗臂要真起窗（AppHandle）＝本片射程外（⛔ 拿假成功凑覆盖）"))
-                }, &fx);
+                let env = rpc_reply(&root, &parsed, &|op| pushes.borrow_mut().push(op.to_string()), &fx);
                 if env["ok"] != json!(true) {
                     fails.push(format!("{label}：pre {} 没打成（{}）＝前置态种不出来，主案量了个寂寞",
                         p["method"], env["error"].as_str().unwrap_or("")));
@@ -3711,17 +3734,7 @@ mod write_tests {
             let req_id = format!("req{}", i);
             let parsed = json!({ "vvh": "req", "id": req_id, "method": c["method"], "args": c["args"].clone() });
             set_pick(c.get("deskPick"));
-            let env = rpc_reply(&root, &parsed, &|op| pushes.borrow_mut().push(op.to_string()), &|_call, _args| {
-                touched.set(true);
-                // ⛔ 在这里现造一颗新码：`tauriMirror` 的码词表尺会把 Rust 侧每一颗 `[API_*]` 收进普查，
-                // 词表外的码＝把「两壳同一张码表」那条纪律在测试里先破掉。这颗哨兵用既有码，正文说清真话。
-                Err(errf("HANDLER_ERROR", "那颗臂要真起窗（AppHandle）＝本片射程外（⛔ 拿假成功凑覆盖）"))
-            }, &fx);
-            if touched.get() {
-                fails.push(format!("{label}：桌面那一发摸到了宿主动作回调＝名册把射程外的臂摆进了本片"));
-                fs::remove_dir_all(&root).ok();
-                continue;
-            }
+            let env = rpc_reply(&root, &parsed, &|op| pushes.borrow_mut().push(op.to_string()), &fx);
             let want_push: Vec<String> = c.get("deskPush").and_then(|v| v.as_array())
                 .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
             let got_push = pushes.borrow().clone();

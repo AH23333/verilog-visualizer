@@ -7,6 +7,20 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R325（#193 余项①·newDoc 的 AppHandle 臂成功支）：最后一颗宿主壳臂溶解——`desktop`／`DesktopCall` 整颗拆除，名册 43→45 案（newDoc 成功＋空串 name 回落），桌面 dispatch 再无宿主壳臂（2026-10-29）
+
+> 现读起因：R324 收完五臂后，`_射程` 明写的余项只剩 newDoc 的 AppHandle 臂（agentConfig＝R322 by-design 终局）。那颗臂的两半里，写盘那半本就是真写面，开档那半（`set_current_doc`＋`send_init`）与 openDoc 同一颗效应——照 SpawnFx 先例拆进 `fx.open_doc`，`desktop` 回调失去最后一颗用户、整颗退役。
+
+- **桌面（protocol.rs）**：`new_doc(app, state, args)` → `new_doc_at(root, args, fx)`——开档那半交 `(fx.open_doc)(&final_name)`（生产＝`set_current_doc`＋`send_init`，与 openDoc 同一颗缝）；`desktop: &dyn Fn(DesktopCall, …)` 参数从 `rpc_reply`／`dispatch` 整颗拆除（`type DesktopCall` 删、生产 `vvh_request` 调用去掉那颗闭包、pair 测试的 `touched` 哨兵随参数退役——dispatch 里再无宿主壳臂，编译期就无回调可摸）。
+- **空串 name 回落对齐（首跑量到）**：`newDoc {name:""}` 两壳曾分岔——扩展壳 `|| 'circuit'` 落 circuit.djs，桌面旧形把空串补成 `".djs"` 在工程根造一颗点缀档（必填闸只管在场、空串也算在场）。本批桌面补 `if raw.is_empty() { "circuit" }` 同落扩展壳；tauriMirror ⑦ 加两壳源钉（`if raw.is_empty()…` ⇄ `(args as any).name || 'circuit'`）＋路由钉 `"newDoc" => new_doc_at(root, args, fx)`。
+- **名册 45 案（shared/rpcReplyFaces.json）**：2 新案——newDoc 成功（`{name:"born"}`・真写盘・`{opened:根相对名}`・缺 .djs 要补）＋空串 name 回落 circuit（⛔ 落成点缀档）；newDoc 缺必填案尾注改口（臂已不再要 AppHandle）；`_射程` 改 R325 收官口径（六臂成功支全进册、desktop 拆除、余 agentConfig 单列）。
+- **两翼台架**：cargo `spawn_fx_success_paths_reach_the_recorders` 加 ⑧ newDoc 段（真写盘逐字・`born (2).djs` 重名递增・空串回落）＋⑦ 段去 touched＝**155/155**；vitest ② 台架零改（案数据驱动，两新案自动真打）＝**918/918**。writeSites 锚 #2 随签名同步（`&root`→`root`）；tauriMirror 旧源钉（rpc_reply 生产接线）迁新形。
+- **本批⛔ 动**：契约（api:doc 零漂移）・闸语义・扩展壳生产码（dispatch.ts 零改——空串回落本就 `|| 'circuit'`）・mcpserver.rs。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 零漂移。
+- **落账**：#193 仍 open（余＝③真 Tauri IPC 注册与 `emit` 送达归真机——无头侧射程已收尽）；§8GB 新节＋队列行迁入；GATE ⑤-补129；三处同批。
+
+---
+
 ## [未发布 Unreleased] — R324（#193 余项①·真起窗/spawn 五臂成功支）：桌面宿主效应拆成 SpawnFx 效应缝（另存框/落点/explorer/agent 子进程/开档一处构造・零行为差），RPC 成对名册 36→43 案——saveExportFile 成功/取消・revealLastExport 成功/空态・jumpToSource 成功・agentRun 成功・openDoc 成功两翼真打，deskPick/pre 两新维＋案间态隔离钩 __resetLastExportForTest（2026-10-29）
 
 > 现读起因：R321 收完闸前拒单后，五臂剩下的「成功支」里，能不靠真机成对的其实是**宿主效应那一半**——把 blocking_save_file／落点记账／explorer spawn／agent 子进程／开档从五颗臂里拆出来交一处构造（生产零行为差），成对尺里换成记录器与预置答案，成功支从此两翼真打；真窗/spawn 本体仍归真机§6 点验单③。

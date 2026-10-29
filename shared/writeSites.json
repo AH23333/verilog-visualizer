@@ -64,7 +64,8 @@
     {
       "file": "src-tauri/src/protocol.rs",
       "n": 2,
-      "at": "crate::snapshots::write_with_snapshot(&root, &path, r#\"",
+      "at": "crate::snapshots::write_with_snapshot(root, &path, r#\"",
+      "atNote": "R325：new_doc 化 root 直调（new_doc_at）后 `&root`→`root`——锚随签名同步（R324 writeSites #6 同族）",
       "what": "新建文档：空画布 `cells:[]` 落盘",
       "class": "用户文档",
       "net": "done"

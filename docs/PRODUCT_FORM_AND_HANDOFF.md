@@ -3098,3 +3098,15 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **本批⛔ 动**：契约（api:doc 零漂移）・闸语义・mcpserver.rs 生产码（只改注释）。
 - **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155（154→155＝新格一颗）**・`build`／`ext:check` rc=0・api:doc 零漂移。
 - **队列现读（下一刀）**：**#193**（余＝newDoc 的 AppHandle 臂成功支＋③真 Tauri IPC 注册与 `emit` 送达（归真机）——R318 收①写盘族 State-only 七臂、R319 收②回包嵌套、R320 收①写盘族 AppHandle 四臂、R321 收①闸前拒单四臂、R324 收①真起窗/spawn 五臂成功支）→ **#191** → **#181** → **#161** → 真机待验 **#141／#142／#157／#173／#158**。在册开放**九颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8GB. R325：#193 ①newDoc 的 AppHandle 臂成功支——最后一颗宿主壳臂溶解（`desktop`／`DesktopCall` 整颗拆除），名册 43→45 案（2026-10-29）
+
+**为什么还能收**：R324 收完五臂后 `_射程` 余项只剩 newDoc 的 AppHandle 臂（agentConfig＝R322 by-design 终局）——写盘那半本就是真写面，开档那半（`set_current_doc`＋`send_init`）与 openDoc 同一颗效应。拆进 `fx.open_doc` 后 `desktop` 回调失去最后一颗用户、整颗退役：桌面 dispatch 从此再无宿主壳臂，`touched` 哨兵随参数退役（编译期就无回调可摸）。
+
+- **桌面（protocol.rs）**：`new_doc` → `new_doc_at(root, args, fx)`——开档那半交 `(fx.open_doc)(&final_name)`（生产＝`set_current_doc`＋`send_init`，与 openDoc 同一颗缝）；`desktop: &dyn Fn(DesktopCall, …)` 从 `rpc_reply`／`dispatch` 签名整颗拆除（`type DesktopCall` 删・生产 `vvh_request` 调用去那颗闭包・pair 测试 `touched` 哨兵退役）。
+- **空串 name 回落对齐（首跑量到）**：`newDoc {name:""}` 两壳曾分岔——扩展壳 `|| 'circuit'` 落 circuit.djs・桌面旧形把空串补成 `".djs"` 在工程根造点缀档（必填闸只管在场、空串也算在场）⇒ 桌面补 `if raw.is_empty() { "circuit" }` 同落，tauriMirror ⑦ 加两壳源钉＋路由钉 `"newDoc" => new_doc_at(root, args, fx)`。
+- **名册 45 案（shared/rpcReplyFaces.json）**：2 新案——newDoc 成功（真写盘・`{opened:根相对名}`・缺 .djs 要补）＋空串 name 回落 circuit（⛔ 落成点缀档）；缺必填案尾注改口（臂已不再要 AppHandle）；`_射程` 改 R325 收官口径。
+- **两翼台架**：cargo `spawn_fx_success_paths_reach_the_recorders` 加 ⑧ newDoc 段（真写盘逐字・`born (2).djs` 重名递增・空串回落）＝**155/155**；vitest ② 台架零改、两新案数据驱动自动真打＝**918/918**。writeSites 锚 #2 随签名同步（`&root`→`root`）；tauriMirror 旧源钉（rpc_reply 生产接线）迁新形。
+- **本批⛔ 动**：契约（api:doc 零漂移）・闸语义・扩展壳生产码（dispatch.ts 零改——空串回落本就 `|| 'circuit'`）・mcpserver.rs。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 零漂移。
+- **队列现读（下一刀）**：**#193**（余＝③真 Tauri IPC 注册与 `emit` 送达（归真机）——R318 收①写盘族 State-only 七臂、R319 收②回包嵌套、R320 收①写盘族 AppHandle 四臂、R321 收①闸前拒单四臂、R324 收①真起窗/spawn 五臂成功支、R325 收①newDoc 的 AppHandle 臂（`desktop` 整颗拆除）＝无头侧射程已收尽）→ **#191** → **#181** → **#161** → 真机待验 **#141／#142／#157／#173／#158**。在册开放**九颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
