@@ -7,6 +7,18 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R326（R325 后深测轮·变异单验三发）：抓到 tauriMirror ⑦ 种子钉无牙——`r#"{"cells":[]}"#` 在 protocol.rs 另有 4 处产地，全文件 `toContain` 本体漂移照绿；钉圈进 `fn new_doc_at` 本体切片后变异复验红（2026-10-29）
+
+> 现读起因：R325 的 ⑦ 四钉没做变异单验就提交了。深测轮把三颗钉逐颗破坏验证：A（拆空串回落）⑧＋⑦ 红・pair 照绿＝口径③盲区实测为真；B（摘 open_doc）⑧ 红；C（种子掺空格）⑧ 红而 **⑦ 照绿**——`toContain` 搜全文件，另 4 处同串产地替本体答到了。
+
+- **变异单验三发（红在点上）**：A 拆空串回落→cargo ⑧ L3439 断言红＋tauriMirror ⑦ 空串源钉红、pair 照绿（⑤-补129 口径③记录的键集盲区实测为真）；B 摘 `(fx.open_doc)`→⑧「建完当场开档」红；C 种子掺一空格→⑧「空画布种子真落盘」红。
+- **抓到并修**：⑦ 种子钉 `expect(proto).toContain('r#"{"cells":[]}"#')` 无牙——protocol.rs 里该串另有 4 处产地（read 回落臂×3＋pair 测试种子，L262/L279/L563/L3275），全文件搜索本体漂移照绿。修＝按 `fn new_doc_at` 唯一定义锚切到下一顶层 `fn `，切片内逐字钉；变异 C 复验红（断言消息「种子要落在 newDoc 本体里」）后还原复绿。⑦ 其余三钉（`format!`・路由・空串）与 dispatch 侧两钉逐处查过：各自文件内唯一，有牙。
+- **生产码零改**：protocol.rs 三次变异均 `git restore` 精确还原（还原后与 e020053 逐字节一致）；dispatch.ts／契约／闸语义本批零改，api:doc 零漂移。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 零漂移。
+- **落账**：GATE ⑤-补130（全文件 toContain 多产地无牙＋新钉必须变异单验）；§8GC；本轮不涉 open # 开合（_openItems 零改）。三处同批。
+
+---
+
 ## [未发布 Unreleased] — R325（#193 余项①·newDoc 的 AppHandle 臂成功支）：最后一颗宿主壳臂溶解——`desktop`／`DesktopCall` 整颗拆除，名册 43→45 案（newDoc 成功＋空串 name 回落），桌面 dispatch 再无宿主壳臂（2026-10-29）
 
 > 现读起因：R324 收完五臂后，`_射程` 明写的余项只剩 newDoc 的 AppHandle 臂（agentConfig＝R322 by-design 终局）。那颗臂的两半里，写盘那半本就是真写面，开档那半（`set_current_doc`＋`send_init`）与 openDoc 同一颗效应——照 SpawnFx 先例拆进 `fx.open_doc`，`desktop` 回调失去最后一颗用户、整颗退役。

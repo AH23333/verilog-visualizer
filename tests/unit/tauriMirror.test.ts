@@ -656,7 +656,12 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // ⑦ `newDoc` 是两份实现（TS 走 workspace.fs，Rust 走 std::fs）——种子正文与补扩展名这两条口径
   //    必须逐字相同，否则"桌面新建的文档在 vscode 壳里打不开"这类分岔只能靠人肉发现。
   it('newDoc 双壳同种子（空画布正文逐字相同＋缺扩展名补 .djs 的口径相同）', () => {
-    expect(proto).toContain('r#"{"cells":[]}"#');   // Rust 侧字面量带 r#""# 前缀，逐字钉
+    // 种子钉要圈进 newDoc 本体：protocol.rs 里 `r#"{"cells":[]}"#` 另有 4 处产地（read 回落臂×3＋pair 测试种子），
+    // 全文件 toContain 在本体漂移时照绿＝无牙钉（R326 深测变异 C 实测抓到）。按 `fn new_doc_at` 唯一定义锚
+    // 切到下一个顶层 `fn `，切片内逐字钉——本体怎么改都逃不出这颗。
+    const ndStart = proto.indexOf('fn new_doc_at');
+    const nd = proto.slice(ndStart, proto.indexOf('\nfn ', ndStart + 1));
+    expect(nd, '种子要落在 newDoc 本体里（本体外的同串产地救不了这颗钉）').toContain('r#"{"cells":[]}"#');
     expect(dispatch).toContain(`'{"cells":[]}'`);
     expect(proto).toMatch(/format!\("\{raw\}\.djs"\)/);
     expect(dispatch).toMatch(/`\$\{raw\}\.djs`/);
