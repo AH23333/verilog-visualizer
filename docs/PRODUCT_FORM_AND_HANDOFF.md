@@ -3152,3 +3152,13 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **本批⛔ 动**：生产码／测试码／契约全零改（纯手工核落字批）；api:doc 零漂移。
 - **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 零漂移。
 - **队列现读（下一刀）**：**#193**（余＝③真 Tauri IPC 注册与 `emit` 送达（归真机）——R318–R326 收尽①②两翼＝无头侧射程已收尽、R326 深测轮补 ⑦ 钉牙）→ **#191**（R327 裁量②已落＝真余①桌面（Tauri）真机那一跑（归他））→ **#181**（R329 第 4 轮手工核已落字＝口径本体，永不结）→ **#161**（刀4 人工按批＝R318–R326 宣称语义核排队中）→ 真机待验 **#141／#142／#157（R328 收『认不到的枚举』证人＝真余真机五格）／#173／#158**。在册开放**九颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8GG. R330：#161 人工按批（处方首轮）——R318–R326 九批顶条宣称逐批现读核验，全真・零假安全陈述捞出（2026-10-29）
+
+**为什么现在跑**：#161 的处方＝「语义真伪那一维⛔ 自动尺，人工按批」（R285 预演定调：48 处宣称几乎全为否定/归属句，机器读不动人话）。本批＝处方首轮执行：最近九批（R318–R326）的顶条宣称拿到今天的码上重问一遍。
+
+- **核验清单（九批全真）**：**R318**——`append_output_at` 双路交 null（空串早退 L1694＋写盘正常路 L1711）・`diverge` 登 compileLogSnapshot note；**R319**——`deskNested` 3 案在册・fold `blank_unset` 跳过 topModule/yosysOptions・契约 `allowShell`＋versions 元素形状两处补真；**R320**——`push_desktop_op` 在场・setDocBindings `if (table)` 才广播・updateConfig 空串 key BAD_ARGS；**R321**——saveExportFile/jumpToSource/agentRun/openDoc 四必填拒单案在册；**R322**——17 颗摘的（bindings.explain／circuits.list／compile.closure／compile.hierarchy／project.doctor／res.*／sys.*）现读全无 ui・ui 面 20 颗＝selfClaims「标 ui 的 20 颗」・agentConfig notInScope by-design 终态；**R323**——`complete_bindings_shape_error` 纯函数・badDocName/badHits 双闸・`if (plan.length)` 落在 `extension/src/sandboxFiles.ts:526`（completeFromHits 本体）；**R324**——SpawnFx 六字段・`__resetLastExportForTest` 落在 `extension/src/dispatch.ts:41`（扩展壳翼会话变量）；**R325**——`DesktopCall` 类型已删（3 处残留全在 `///` 历史叙述＝说的正是「它拆了」）・new_doc_at＋空串回落＋路由三钉・名册 **45 案**・notInScope 只剩 agentConfig；**R326**——种子串 protocol.rs **5 处产地**・⑦ 按 `fn new_doc_at` 锚切片＋断言消息在场。
+- **三处假红旗细读全解**（核验方法论的素材）：DesktopCall 3 处＝doc 注释历史叙述；`__resetLastExportForTest` 不在 protocol.rs＝它在扩展壳翼；`if (plan.length)` 不在 customEditors.ts＝completeFromHits 本体在 sandboxFiles.ts——「宣称的落点」与「宣称的事实」要对齐读，第一跳没找对落点⛔ 等于宣称是假。
+- **本批⛔ 动**：生产码／测试码／契约全零改（纯人工核落字批）；api:doc 零漂移。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 零漂移。
+- **队列现读（下一刀）**：**#193**（余＝③真 Tauri IPC 注册与 `emit` 送达（归真机）——R318–R326 收尽①②两翼＝无头侧射程已收尽、R326 深测轮补 ⑦ 钉牙）→ **#191**（R327 裁量②已落＝真余①桌面（Tauri）真机那一跑（归他））→ **#181**（R329 第 4 轮手工核已落字＝口径本体，永不结）→ **#161**（R330 处方首轮已落＝R318–R326 核毕，下一轮人工核从 R327 起批）→ 真机待验 **#141／#142／#157（R328 收『认不到的枚举』证人＝真余真机五格）／#173／#158**。在册开放**九颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。

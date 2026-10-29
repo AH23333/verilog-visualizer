@@ -7,6 +7,18 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R330（#161·人工按批·处方首轮）：R318–R326 九批顶条宣称逐批现读核验——全真・零假安全陈述捞出；#161 照旧 open（本维＝常设纪律，每轮人工核落字）（2026-10-29）
+
+> 现读起因：#161 的处方＝「语义真伪那一维⛔ 自动尺，人工按批」——R285 预演定调之后本批是首轮执行：把最近九批（R318–R326）的顶条宣称逐批拿到今天的码上重问一遍。
+
+- **核验清单（九批全真）**：**R318**——`append_output_at` 双路交 null（空串早退＋写盘正常路）・`diverge` 登 compileLogSnapshot note（值级分岔登记而⛔ 抹平）；**R319**——`deskNested` 3 案在册・fold `blank_unset` 跳过 topModule/yosysOptions・契约 `allowShell`＋versions 元素形状两处补真；**R320**——`push_desktop_op` 在场・setDocBindings `if (table)` 才广播・updateConfig 空串 key BAD_ARGS；**R321**——saveExportFile/jumpToSource/agentRun/openDoc 四必填拒单案在册；**R322**——17 颗摘的（bindings.explain／circuits.list／compile.closure／compile.hierarchy／project.doctor／res.*／sys.*）现读全无 ui・ui 面 20 颗＝selfClaims「标 ui 的 20 颗」・agentConfig notInScope by-design 终态；**R323**——`complete_bindings_shape_error` 纯函数・badDocName/badHits 双闸・`if (plan.length)` 落在 `extension/src/sandboxFiles.ts:526`；**R324**——SpawnFx 六字段（pick_export/record_landing/last_export/open_path/run_agent/open_doc）・`__resetLastExportForTest` 落在 `extension/src/dispatch.ts:41`（扩展壳翼的会话变量，案间隔离）；**R325**——`DesktopCall` 类型已删（3 处残留全在 `///` 历史叙述＝说的正是「它拆了」）・new_doc_at＋空串回落 circuit＋路由三钉・名册 **45 案**・notInScope 只剩 agentConfig；**R326**——种子串 `r#"{"cells":[]}"#` protocol.rs **5 处产地**（本体 1＋另产地 4）・⑦ 按 `fn new_doc_at` 锚切片＋断言消息「种子要落在 newDoc 本体里」在场。
+- **方法（每批三件套）**：顶条宣称拆成可现读的断言→码/名册/契约逐颗 grep/解析→读数落 #161 note。核验中三处首查像红旗、细读全解：DesktopCall 3 处＝doc 注释历史叙述；`__resetLastExportForTest` 不在 protocol.rs＝它在扩展壳翼（lastExportLanding 是 dispatch.ts 的会话变量）；`if (plan.length)` 不在 customEditors.ts＝completeFromHits 本体在 sandboxFiles.ts。
+- **本批⛔ 动**：生产码／测试码／契约全零改（纯人工核落字批）；api:doc 零漂移。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 零漂移。
+- **落账**：#161 仍 open（本维＝常设纪律，每轮人工核落字——本轮把「上一轮到哪」钉在 R318–R326）；§8GG；三处同批。
+
+---
+
 ## [未发布 Unreleased] — R329（#181·会话任务表手工核·第 4 轮）：2026-10-20 会话档逐条对账——早期欠账全结（Rust 编译／capability／saveExportFile 原生框／jumpToSource 哑巴臂）、strays 出身对上、真机族五颗全在册；#181 照旧 open（任务表那一半＝口径而⛔ 欠工，尺⛔ 造）（2026-10-29）
 
 > 现读起因：#181 的口径＝「任务表住在会话档、仓库读不到⇒尺造不出，永远靠接手人跑一遍」——本批把这一轮手工核落字（R282 首核・R290 复核・R292 落缝之后第 4 轮）。
