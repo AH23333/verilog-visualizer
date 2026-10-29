@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R340（#161 人工按批·第 2 轮）：R327–R339 十三批顶条宣称逐批现读核验——全真・零假安全陈述捞出；#161 照旧 open（本维＝常设纪律，每轮人工核落字）（2026-10-29）
+
+> 现读起因：#161 处方第 2 轮——R330 首轮核完 R318–R326 之后，把 R327–R339 十三批的顶条宣称逐批拿到今天的码上重问一遍。
+
+- **核验清单（十三批全真）**：**R327**——契约 `host.listSnapshots`／`host.restoreSnapshot` 两行 `surfaces:["rpc"]`（vv-api.defaults.json）＝「agent 面（mcp）⛔ 开」的正本・实体两壳同名臂在场（extension/src/rollback.ts⇄src-tauri/src/rollback.rs・protocol.rs 分发臂）；**R328**——r195 活闸 [20] 在场（futureMode9 注入・「五句已知文案一句没冒」＝tests/r195-status-dock-gate.cjs 实码）・名册 #157 owner 纠偏 main.rs 现读在册；**R329**——strays 三处现读全在盘未提交・capabilities/default.json 在场・真机族五颗全在册（现读全 closed）；**R330**——处方首轮自证（产物＝名册 #161 note 落字在场）；**R331**——14 钉三层病型账逐颗对上（tauriMirror 12＋apiVerdicts 1＋approvalFactsPair 1；「均带 R331 注释行」实数吻合）；**R332**——五证人（档内 step 号 1-5）；**R333**——六证人（step 1-6）；**R334**——resolve_startup_root 在 src-tauri/src/main.rs 现读在场；**R335**——六证人（step 1-6・顶条括号五段＝叙述链非计数）；**R336**——七证人（step 1-7）＋两处摘 set_parent 的口径钉在场（main.rs open_project・protocol.rs pick_export 各一条「⛔ set_parent——R336 真机实锤」注释）；**R337**——五证人（step 1-5）；**R338**——五证人（step 1-5）；**R339**——五证人（step 1-5・本会话亲跑 5/5 绿）。
+- **方法（每批三件套）**：顶条宣称拆成可现读的断言→码/契约/名册/闸档逐颗 grep/解析→读数落 #161 note。核验中一处首查像红旗、细读全解：r332/r333/r335 档内 `step(` 调用点实数 10/11/10 超顶条宣称的 5/6/6——细读＝早退分支同号双写（fail 分支＋success 分支各一颗 call site），按号去重恰＝5/6/6，无虚报。
+- **本批⛔ 动**：生产码／测试码／契约全零改（纯人工核落字批）；api:doc 零漂移。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc ×2 rc=0（零漂移）。
+- **落账**：#161 仍 open（本轮把「上一轮到哪」钉在 R327–R339）；§8HQ；三处同批。
+
 ## [未发布 Unreleased] — R339（#158 结案·真机收）：真 VS Code 扩展壳点开「设置与姿态」看那颗拼错的键 sandbox.gridSise 带着 why:'unknown' 上屏（发版形态那一跑）的真机五格——r339 真机活闸五证人 5/5 绿（真窗装载线／SPA 在场／点 ⚙ 开面板／拼错键 why=unknown 上屏主证／净场收尾），#158 全颗收口（2026-10-29）
 
 > 起因：真机五颗的第五颗（#158）——发版形态那一跑：真 VS Code（vv-studio 品牌 exe）扩展壳里点开「设置与姿态」，看那颗拼错的键 `sandbox.gridSise` 带着 `why:'unknown'` 上屏；代码侧两维早收（R262『why:unknown 两壳两张脸』・R263『容器再往里一层』），欠的只有发版形态真机那一跑；仪器＝自含起真 VS Code 品牌扩展壳＋CDP 外壳执行上下文直驱。
