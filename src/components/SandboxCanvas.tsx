@@ -3532,7 +3532,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
             用的是同一对组件（PromptDialog / ConfirmDialog），样式天然一致 */}
         {exprGenOpen && (
           <ExprGenDialog
-            onGenerate={(res, expr, asGate) => {
+            onGenerate={(res, expr, asGate, watch) => {
               setExprGenOpen(false);
               if (asGate) {
                 // R118：表达式直接存部件（上游 isIC 概念的本地化）+ 放实例
@@ -3549,6 +3549,9 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
               const wrap = document.querySelector('[data-sandbox-wrapper]');
               const r = wrap ? wrap.getBoundingClientRect() : { left: 400, top: 400, width: 600, height: 400 };
               if (insertCellsAt(res.cells, r.left + r.width / 2, r.top + r.height / 2, t('已生成表达式：{expr}', { expr }))) setTimeout(() => zoomToFit(), 60);
+              // R343：OpenCircuits「Oscilloscope 输出选项」的本地化——生成后自动开底部波形面板，
+              // 通道＝连线 netname 自动收集（sandboxWaveBridge），拨 Input 即见输出时序。
+              if (watch) setWaveOpen(true);
             }}
             onCancel={() => setExprGenOpen(false)}
           />

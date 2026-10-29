@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R343（借鉴 OpenCircuits·Oscilloscope 半边收口）：表达式生成弹窗加「生成后开波形监视」（默认开）——生成落画布即自动开波形面板，且生成管线把语义名写上连线 netname（Input 扇出线=变量名・级联引用线=被引输出名・进 Output 线=输出名），监视器直读 a/b/c/Y 而非机编 N 号；Clock 半边否决（组合引擎无时序牙）（2026-10-29）
+
+> 起因：FEATURES_BEYOND_PLAN §8 在案唯一登记未做项「Clock/Oscilloscope 输出选项」；用户指示继续开发，选刀＝在案登记项。
+
+- **动作**：`ExprGenDialog` 加「生成后开波形监视」勾选行（存部件模式禁用＋中文提示「部件实例内部网络不在画布上，无可监视通道」）；`SandboxCanvas` onGenerate 增 watch 参——insertCellsAt 成功后 `setWaveOpen(true)`；`exprToCircuit` wire() 增可选名参（门间中线保自动 N 编号，waveBridge 原生去重同名多连线）；`tests/r117-expr-gate.cjs` 就地扩至 11 步（closeWave 净场＋watch 默认开通道收齐 a/b/c/Y＋取消勾选面板保持关＋存部件模式禁用＋无页面异常）。
+- **半边否决（落档）**：Clock——表达式引擎纯组合（无时序元件），波形按 60ms tick 采样不依赖时钟源，孤立 Clock 元件对本特性无贡献，不仿上游加时钟输出选项（FEATURES §8 R343 收口段含此裁定）。
+- **同族复跑**：r118 7/7・r119 7/7・r120 7/7——watch 默认开对同族三闸零干扰，netname 改名零回退。
+- **顺手修正**：FEATURES §7 状态栏 V2b 过期行改现读（r86 静态清单 0 残留＝早已全量中文化）。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc ×2 rc=0（零漂移）。
+- **落账**：§8HT；队列行不动（#161→#181・在册开放两颗）；本轮不涉 open # 开合。
+
 ## [未发布 Unreleased] — R342（仓务·对标库清理）：OpenCircuits 本地克隆（56.6MB・仓外 `D:\Visual Studio Code\Something\OpenCircuits`）删除——评审三针全部指向可删：克隆零独有内容（干净公开克隆・git 工作树零改动・零 stash・可随时从 GitHub 重克隆）＋可借鉴项早已全部落地（R117–R120 表达式→电路・Examples・Onboarding・命令面板）且结论沉淀在 docs/archive/OPEN_CIRCUITS_FEASIBILITY_ANALYSIS.md；删除零副作用已验（docPointers 射程排除 docs/archive/**・outsideRefs 零 OpenCircuits 条目・全仓无尺读该目录），唯一 stale 指针 HANDOVER_P1_P2.md L24 同批补注（原句保留＝只追加不追改）（2026-10-29）
 
 > 起因：用户存储紧张，问对标库克隆还有没有参考价值、没有就删。法律口径照旧＝GPL-3.0 vs 本项目 MIT，只可借鉴设计思想、禁止拷码（分析档 §R9）；未落地项的结论全不指向它：波形查看器走 digitaljs 自带 Monitor・元件替换走 JSON 层改写・手动电路编辑器＝明确否决。

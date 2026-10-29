@@ -517,6 +517,8 @@ export const EN: Record<string, string> = {
   '部件名，如 half_adder': 'Part name, e.g. half_adder',
   '存为部件并放置': 'Save as part and place',
   '生成到画布': 'Generate onto the canvas',
+  '生成后开波形监视': 'Open the waveform monitor after generating',
+  '部件实例内部网络不在画布上，无可监视通道': 'Part instances keep internal nets off the canvas — nothing to monitor',
   '输入部件名称（label / 类型 / 绑定名 / 网络）': 'Search parts (label / type / binding / net)',
   '匹配 {count} 个部件': '{count} parts match',
   '没有匹配的部件': 'No matching parts',

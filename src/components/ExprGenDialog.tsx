@@ -6,7 +6,7 @@ import { expressionToCells, type ExprGenResult } from '../lib/exprToCircuit';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 
 interface ExprGenDialogProps {
-  onGenerate: (res: ExprGenResult, expr: string, asGate: string | null) => void;
+  onGenerate: (res: ExprGenResult, expr: string, asGate: string | null, watch: boolean) => void;
   onCancel: () => void;
 }
 
@@ -17,6 +17,8 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
   const [outName, setOutName] = useState('Y');
   const [gateMode, setGateMode] = useState(false);
   const [gateName, setGateName] = useState('');
+  // R343：OpenCircuits「Oscilloscope 输出选项」的本地化——生成后自动开波形面板（通道＝netname 自动收集）
+  const [watch, setWatch] = useState(true);
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => { const t = setTimeout(() => inputRef.current?.focus(), 0); return () => clearTimeout(t); }, []);
 
@@ -31,7 +33,7 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
 
   const submit = () => {
     if (!ok || !preview.cells || !gateNameOk) return;
-    onGenerate(preview as ExprGenResult, expr.trim(), gateMode ? gateName.trim() : null);
+    onGenerate(preview as ExprGenResult, expr.trim(), gateMode ? gateName.trim() : null, watch);
   };
 
   const box: CSSProperties = {
@@ -81,6 +83,16 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
             {gateMode && (
               <input value={gateName} onChange={(e) => setGateName(e.target.value)} placeholder={t('部件名，如 half_adder')} data-expr-gatename
                 style={{ ...box, flex: 1, padding: '3px 8px', borderColor: gateNameOk ? 'var(--input-border)' : 'var(--danger)' }} />
+            )}
+          </div>
+          {/* R343：「生成后开波形监视」——存部件模式下禁用（部件实例内部网络不在画布上） */}
+          <div className="flex items-center gap-2" data-expr-watch-row>
+            <label className="flex items-center gap-1.5" style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', cursor: gateMode ? 'not-allowed' : 'pointer', opacity: gateMode ? 0.5 : 1 }}>
+              <input type="checkbox" checked={watch} data-expr-watch disabled={gateMode} onChange={(e) => setWatch(e.target.checked)} />
+              {t('生成后开波形监视')}
+            </label>
+            {gateMode && (
+              <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>{t('部件实例内部网络不在画布上，无可监视通道')}</span>
             )}
           </div>
           <div className="flex flex-wrap gap-1.5">

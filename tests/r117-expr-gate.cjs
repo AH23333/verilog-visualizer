@@ -8,7 +8,10 @@
 //  [6] 真仿真对拍：生成 `a&b|c` 后**引擎跑真值表**——8 组输入逐组驱动 Input 器件，
 //      读 Output/Lamp 信号与布尔语义比对（表达式引擎与 digitaljs 引擎两条独立实现路径）
 //  [7] 生成后 Ctrl+Z 撤销：画布回到插入前（复用既有 insertCellsAt 事务）
-//  [8] 全程无页面异常
+//  [8] R343 watch 默认开：生成后波形面板自动开且通道自动收齐（a/b/c/Y）
+//  [9] R343 watch 关：取消勾选 → 生成 → 面板保持关
+//  [10] R343 存部件模式：watch 勾选框禁用（部件实例内部网络不在画布上）
+//  [11] 全程无页面异常
 'use strict';
 const { spawn } = require('child_process');
 const path = require('path');
@@ -165,8 +168,47 @@ const canvasState = (page) => page.evaluate(() => {
     // 撤销掉最近一次生成批（第 [4] 步的 9 器件+8 线）
     nAfter < nBefore ? ok('[7] 生成可撤销（Ctrl+Z 生效）', `${nBefore} → ${nAfter}`) : bad('[7] 撤销', `${nBefore} → ${nAfter}`);
 
-    // [8] 无页面异常
-    errs.length ? bad('[8] 页面异常', errs.slice(0, 3).join(' | ')) : ok('[8] 全程无页面异常');
+    // [8] R343：watch 默认开 → 生成后波形面板自动开，通道自动收齐（a/b/c/Y）
+    const closeWave = async () => {
+      const btn = page.locator('[data-testid="wave-close"]');
+      if (await btn.count()) { await btn.click().catch(() => { }); await sleep(300); }
+    };
+    await closeWave();                       // 前面步骤（watch 默认开）可能已把面板带开——净场
+    await openGen(page);
+    const watchDef = await page.evaluate(() => !!document.querySelector('[data-expr-watch]')?.checked);
+    await setExpr(page, 'a&b|c');
+    await page.locator('[data-expr-go]').click();
+    await sleep(2200);                       // 波形 60ms 轮询补通道
+    const wave = await page.evaluate(() => {
+      const el = document.querySelector('[data-waveform-channels]');
+      const paper = window.__sandboxPaper;
+      const nets = [];
+      if (paper) { const seen = new Set(); for (const lk of paper.model.getLinks()) { const n = lk.get('netname'); if (n && !seen.has(String(n))) { seen.add(String(n)); nets.push(String(n)); } } }
+      return el ? { n: Number(el.getAttribute('data-waveform-channels')) || 0, nets } : null;
+    });
+    (watchDef && wave && wave.n >= 4 && ['a', 'b', 'c', 'Y'].every((x) => wave.nets.includes(x)))
+      ? ok('[8] watch 默认开：生成后波形面板自动开且通道收齐 a/b/c/Y', J(wave))
+      : bad('[8] watch 默认开', `watchDef=${watchDef} wave=${J(wave)}`);
+    await closeWave();
+
+    // [9] R343：watch 关 → 生成后面板保持关
+    await openGen(page);
+    await page.locator('[data-expr-watch]').uncheck();
+    await setExpr(page, 'a&b|c');
+    await page.locator('[data-expr-go]').click();
+    await sleep(1200);
+    const waveClosed = await page.evaluate(() => !document.querySelector('[data-waveform-channels]'));
+    waveClosed ? ok('[9] 取消勾选后生成，波形面板保持关') : bad('[9] watch 关', '面板仍开');
+
+    // [10] R343：存部件模式 → watch 勾选框禁用
+    await openGen(page);
+    await page.locator('[data-expr-gatemode]').check();
+    const watchDisabled = await page.evaluate(() => !!document.querySelector('[data-expr-watch]')?.disabled);
+    await page.keyboard.press('Escape');
+    watchDisabled ? ok('[10] 存部件模式下「生成后开波形」禁用（部件实例内部网络不在画布）') : bad('[10] gate 模式禁用缺失', `disabled=${watchDisabled}`);
+
+    // [11] 无页面异常
+    errs.length ? bad('[11] 页面异常', errs.slice(0, 3).join(' | ')) : ok('[11] 全程无页面异常');
   } catch (e) {
     bad('FATAL', String(e && e.stack || e).slice(0, 300));
   } finally {

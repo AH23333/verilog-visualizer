@@ -270,7 +270,7 @@ function structKey(n: ExprNode): string {
 let cellSeq = 0;
 const nid = (p: string) => `${p}${++cellSeq}`;
 
-interface PlacedRef { cellId: string; outPort: string; bits: number; consumers: number }
+  interface PlacedRef { cellId: string; outPort: string; bits: number; consumers: number; netName?: string }
 
 export function expressionToCircuit(src: string, opts: ExprGenOptions = {}): ExprGenResult | ExprGenError {
   cellSeq = 0;
@@ -349,8 +349,8 @@ export function expressionToCircuit(src: string, opts: ExprGenOptions = {}): Exp
   const constRef = new Map<string, PlacedRef>(); // 0/1 → Constant cell（CSE）
   const sliceRef = new Map<string, PlacedRef>(); // var[msb:lsb] → BusSlice cell（CSE）
   const cse = new Map<string, PlacedRef>();     // 门/拼接结构键 → cell（CSE）
-  const wire = (from: string, fp: string, to: string, tp: string) =>
-    ({ isLink: true, source: { id: from, port: fp }, target: { id: to, port: tp }, netname: `N${cells.length}` });
+  const wire = (from: string, fp: string, to: string, tp: string, name?: string) =>
+    ({ isLink: true, source: { id: from, port: fp }, target: { id: to, port: tp }, netname: name || `N${cells.length}` });
   let leafRow = 0;
   let gateRow = 0;
 
@@ -362,13 +362,13 @@ export function expressionToCircuit(src: string, opts: ExprGenOptions = {}): Exp
         // R120 级联：后续语句可引用前面的输出名（w = {cout, s}）——找到该输出的
       // 驱动 cell 直接扇出，不再新建 Input；未定义名仍按输入变量处理
       const outRef = outputsRef.get(n.ident);
-      if (outRef) { outRef.consumers++; return outRef; }
+      if (outRef) { outRef.consumers++; return { ...outRef, netName: n.ident, consumers: 1 }; }
       let p = placed.get(n.ident);
         if (!p) {
           const id = nid('e');
           cells.push({ id, type: 'Input', position: { x: COL_X(0), y: 90 + leafRow * 70 }, net: n.ident, bits: varBits[n.ident] });
           leafRow++;
-          p = { cellId: id, outPort: 'out', bits: varBits[n.ident], consumers: 0 };
+          p = { cellId: id, outPort: 'out', bits: varBits[n.ident], consumers: 0, netName: n.ident };
           placed.set(n.ident, p);
         }
         p.consumers++;
@@ -386,7 +386,7 @@ export function expressionToCircuit(src: string, opts: ExprGenOptions = {}): Exp
       });
       gateRow++;
       gateCounts.BusSlice = (gateCounts.BusSlice || 0) + 1;
-      cells.push(wire(src.cellId, 'out', id, 'in'));
+      cells.push(wire(src.cellId, 'out', id, 'in', src.netName));
       const p: PlacedRef = { cellId: id, outPort: 'out', bits, consumers: 1 };
       sliceRef.set(key, p);
       return p;
@@ -411,7 +411,7 @@ export function expressionToCircuit(src: string, opts: ExprGenOptions = {}): Exp
       cells.push({ id, type: 'Not', position: { x: COL_X(depth(n)), y: 90 + gateRow * 70 }, bits: c.bits });
       gateRow++;
       gateCounts.Not = (gateCounts.Not || 0) + 1;
-      cells.push(wire(c.cellId, c.outPort, id, 'in'));
+      cells.push(wire(c.cellId, c.outPort, id, 'in', c.netName));
       const p: PlacedRef = { cellId: id, outPort: 'out', bits: c.bits, consumers: 1 };
       cse.set(key, p);
       return p;
@@ -428,7 +428,7 @@ export function expressionToCircuit(src: string, opts: ExprGenOptions = {}): Exp
       // parts[0]（Verilog 最高位）→ in{N-1}；parts[last]（最低位）→ in0
       parts.forEach((p, idx) => {
         const portIdx = parts.length - 1 - idx;
-        cells.push(wire(p.cellId, p.outPort, id, `in${portIdx}`));
+        cells.push(wire(p.cellId, p.outPort, id, `in${portIdx}`, p.netName));
       });
       const p: PlacedRef = { cellId: id, outPort: 'out', bits: total, consumers: 1 };
       cse.set(key, p);
@@ -441,7 +441,7 @@ export function expressionToCircuit(src: string, opts: ExprGenOptions = {}): Exp
     cells.push({ id, type, position: { x: COL_X(depth(n)), y: 90 + gateRow * 70 }, bits, inputs: children.length });
     gateRow++;
     gateCounts[type] = (gateCounts[type] || 0) + 1;
-    children.forEach((c, idx) => cells.push(wire(c.cellId, c.outPort, id, `in${idx + 1}`)));
+    children.forEach((c, idx) => cells.push(wire(c.cellId, c.outPort, id, `in${idx + 1}`, c.netName)));
     const p: PlacedRef = { cellId: id, outPort: 'out', bits, consumers: 1 };
     cse.set(key, p);
     return p;
@@ -454,7 +454,7 @@ export function expressionToCircuit(src: string, opts: ExprGenOptions = {}): Exp
     outputsRef.set(st.out, root);
     const outId = nid('o');
     cells.push({ id: outId, type: 'Output', position: { x: COL_X(maxD + 1), y: 90 + outputs.length * 70 }, net: st.out, bits: root.bits });
-    cells.push(wire(root.cellId, root.outPort, outId, 'in'));
+    cells.push(wire(root.cellId, root.outPort, outId, 'in', st.out));
     outputs.push(st.out);
   });
   const shared = [...cse.values(), ...sliceRef.values(), ...constRef.values()].filter((p) => p.consumers > 1).length;
