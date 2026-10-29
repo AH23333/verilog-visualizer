@@ -3316,3 +3316,13 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **尺与账的收口**：docPointers 活码三处注释改写今日真相＋名册豁免三档＋outsideRefs 一行（`:77` 历史行号指针）；selfClaims 裸数摘；extensionHost 四区摘；gateAnchors agent-entry 死钉清（产品侧钉归 tauriMirror ①-j）；r164 闸 marker 换 `settings-entry`。
 - **读数（本批最终・新基线）**：vitest **904/904（64 档——自 918/66 变更，两档整删）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc ×2 rc=0（零漂移——生成工具数 60＝契约 62−分岔 2）。
 - **队列现读（下一刀）**：**#161**（第 3 轮可续——下一轮射程从 R341 起批）→ **#181**（口径本体，永不结——第 7 轮可续）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8HV. R345：#161 人工按批·第 3 轮——R341–R344 四批顶条宣称逐批现读核验：四批全真・零假安全陈述捞出；R344 顶条一处钉档归属错纠正（「vscodeShell 那颗 not.toContain」真身＝tauriMirror.test.ts L337-339）；r117–r120 四闸亲跑 11/11・7/7・7/7・7/7；#161 照旧 open（本维＝常设纪律，每轮人工核落字）（2026-10-29）
+
+**为什么现在做**：#161 处方第 3 轮——R340 第 2 轮核完 R327–R339 十三批之后，把 R341–R344 四批的顶条宣称逐批拿到今天的码上重问一遍（§8HU 队列行；#161 永不结＝语义真伪那一维 ⛔ 自动尺，处方＝人工按批）。
+
+- **四批全真（逐颗现读）**：R341——表本体 mtime 2026/10/21 0:36:47 未动・分支三支在・agent 闭环档@HEAD=1040138 ls-tree 全在库（agentRuntime 两档其后被 R344 有意摘除＝叙述当时，非假陈述）・strays 与表内口径相容；R342——OpenCircuits 目录不在・a181d2b 纯仓务批属实（只碰三档）・HANDOVER L24 补注在场・outsideRefs 零 OpenCircuits 条目；R343——ExprGenDialog 勾选/禁用/提示（L88-95）・setWaveOpen(true)（L3554）・wire() 可选名参（exprToCircuit.ts L352）・r117–r120 亲跑 11/11・7/7・7/7・7/7・FEATURES §8 收口段＋§7 V2b 行；R344——三档不在盘・RPC_METHODS 22・契约 62/registry 60/apiRequired 24・DESK_ONLY_RPC 五处＋DESK_ONLY_TOOLS・i18n −26/+0・双门控＋agent-entry 在源内。
+- **捞出（一处归属错，纠正）**：R344 顶条（CHANGELOG＋提交信息）「回扩展壳＝vscodeShell 那颗 not.toContain 回归钉先红」——功能宣称真，档名归属错：真身＝tauriMirror.test.ts L337-339（applyBackendFromSettings＋pickBackend 两钉），vscodeShell.test.ts 无此钉。已提交历史⛔ 追改；纠正记录＝CHANGELOG R345 顶条＋#161 note 第 3 轮段。
+- **本批⛔ 动**：生产码／测试码／契约全零改（纯人工核落字批；唯一改动＝#161 note 落字）；api:doc 零漂移。
+- **读数（本批最终）**：vitest 904/904（64 档）・cargo 155/155・`build`／`ext:check` rc=0・api:doc ×2 rc=0（零漂移）。
+- **队列现读（下一刀）**：**#161**（第 4 轮可续——下一轮射程从 R345 起批）→ **#181**（口径本体，永不结——第 7 轮可续）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。

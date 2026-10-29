@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R345（#161 人工按批·第 3 轮）：R341–R344 四批顶条宣称逐批现读核验——四批全真；零假安全陈述、捞出并纠正 R344 顶条一处钉档归属错（「vscodeShell 那颗 not.toContain」真身＝tauriMirror.test.ts L337-339）；r117–r120 四闸亲跑 11/11・7/7・7/7・7/7；#161 照旧 open（本维＝常设纪律，每轮人工核落字）（2026-10-29）
+
+> 现读起因：#161 处方第 3 轮——R340 第 2 轮核完 R327–R339 之后，把 R341–R344 四批的顶条宣称逐批拿到今天的码上重问一遍（§8HU 队列行）。
+
+- **核验清单（四批全真）**：**R341**——表本体 mtime 2026/10/21 0:36:47 现读未动・分支三支在（agent 现役／extension／main）・agent 闭环档@HEAD=1040138 ls-tree 现读全在库（agentHost／agentRuntime／mock-agent.mjs／ChatPanel／CanvasApp／TAURI_PORT_PLAN；agentRuntime 两档其后被 R344 有意摘除＝叙述当时，非假陈述）・strays 三处与表内口径相容；**R342**——OpenCircuits 目录现读不在・a181d2b 只碰三档＝生产码／测试码／契约／名册全零改（纯仓务批属实）・HANDOVER_P1_P2.md L24【R342 注】补注在场（原句保留）・docPointers outsideRefs 零 OpenCircuits 条目（现读六行）；**R343**——ExprGenDialog 勾选＋存部件模式禁用＋中文提示（L88-95）・SandboxCanvas if (watch) setWaveOpen(true)（L3554）・exprToCircuit wire() 可选名参 name?: string（L352・五调用点传 netName）・r117 亲跑 11/11＋r118-multiout 7/7＋r119-bus-expr 7/7＋r120-concat 7/7・FEATURES §8 R343 收口段（L139）＋§7 V2b 现读行（L113）；**R344**——三档不在盘・dispatch RPC_METHODS 22 颗・契约 62／registry 60（生成工具数）／apiRequired 24・DESK_ONLY_RPC 五处在场（tauriMirror／argTypesRoster／vscodeShell／rosterCounts／apiDoc）＋toolsDomain DESK_ONLY_TOOLS・i18n 26 键清零增（git diff −26／+0）・CanvasApp isDesktopShell() 双门控＋agent-entry 在源内。
+- **捞出（一处归属错，本轮纠正）**：R344 顶条（CHANGELOG＋提交信息）写「回扩展壳＝vscodeShell 那颗 not.toContain 回归钉先红」——功能宣称真（钉在场且回扩展壳真会先红），**档名归属错**：真身＝tauriMirror.test.ts L337-339（not.toContain applyBackendFromSettings＋pickBackend 命令两钉），vscodeShell.test.ts 无此钉。已提交历史⛔ 追改，本条即纠正记录；#161 note 同段落字。
+- **方法（三件套照旧）**：顶条宣称拆成可现读的断言→码／契约／名册／闸档逐颗 grep／解析／ls-tree→读数落 #161 note。方法注记：r118–r120 闸档名与轮号错位（multiout／bus-expr／concat），首查 r118-expr-gate.cjs MODULE_NOT_FOUND＝档名拼错非码漂。
+- **本批⛔ 动**：生产码／测试码／契约全零改（纯人工核落字批，唯一改动＝名册 note 落字）；api:doc 零漂移。
+- **读数（本批最终）**：vitest **904/904（64 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc ×2 rc=0（零漂移）。
+- **落账**：#161 note 第 3 轮落字；§8HV；队列行不动（#161→#181・在册开放两颗）；本轮不涉 open # 开合。
+
 ## [未发布 Unreleased] — R344（摘除批·用户硬尺②）：VS Code 扩展壳的 AI 交流面整批摘除——`agentRuntime.ts`／`agentMcp.test.ts`／`agentRuntime.test.ts` 三档删、`dispatch.ts` agentConfig/agentRun 两臂＋RPC_SCHEMAS 两案全摘、`extension.ts` pickBackend 命令全摘；ChatPanel 挂 CanvasApp 改 `isDesktopShell()` 双门控（源内 agent-entry 钉留桌面真机）；契约 62 行不动（桌面 gate_rpc 运行时真吃），差额分岔登记 DESK_ONLY_RPC 四处测试＋apiDoc 生成器分岔句（2026-10-29）
 
 > 起因：用户三条硬尺定形——①扩展走**外部** MCP；②禁止扩展自带 AI 交流框；③扩展与外壳解耦＋可独立打包 vsix。本批执行第②条：扩展壳不再自带任何 agent 运行时与 AI 面入口；桌面壳零碰（agent.rs／ChatPanel／agentApproval／mock-agent.mjs／设置键全留）。
