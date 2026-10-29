@@ -72,7 +72,7 @@ describe('在册开放项 ⇄ 交接档队列（#133）：两处只改一处必�
       expect(r.owner, `${r.id} 的出处⛔ 写行号（行号会漂，R240 那颗 BOM 指针就是这么烂掉的）`).not.toMatch(/：?\s*\d{2,}\s*行/);
       if (r.state === 'closed') expect((r.closedIn ?? '').trim().length, `${r.id} 说已结却没写哪一批结的`).toBeGreaterThan(0);
     }
-    expect(openIds.length, '开放项为 0＝要么真清账了（那队列那行得明说），要么名册被写坏').toBeGreaterThanOrEqual(3);
+    expect(openIds.length, '开放项为 0＝要么真清账了（那队列那行得明说），要么名册被写坏（现读常设两颗：#161 人工核纪律＋#181 口径本体；第三颗常设项再落地时这颗下限要回来对表）').toBeGreaterThanOrEqual(2);
   });
 
   it('② 正向差集：每颗在册开放项都要在最新那条队列里（#133 那颗病：开放项⛔ 排队＝读者当它已结）', () => {

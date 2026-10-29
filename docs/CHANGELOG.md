@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R339（#158 结案·真机收）：真 VS Code 扩展壳点开「设置与姿态」看那颗拼错的键 sandbox.gridSise 带着 why:'unknown' 上屏（发版形态那一跑）的真机五格——r339 真机活闸五证人 5/5 绿（真窗装载线／SPA 在场／点 ⚙ 开面板／拼错键 why=unknown 上屏主证／净场收尾），#158 全颗收口（2026-10-29）
+
+> 起因：真机五颗的第五颗（#158）——发版形态那一跑：真 VS Code（vv-studio 品牌 exe）扩展壳里点开「设置与姿态」，看那颗拼错的键 `sandbox.gridSise` 带着 `why:'unknown'` 上屏；代码侧两维早收（R262『why:unknown 两壳两张脸』・R263『容器再往里一层』），欠的只有发版形态真机那一跑；仪器＝自含起真 VS Code 品牌扩展壳＋CDP 外壳执行上下文直驱。
+
+- **活闸（tests/r339-real-extshell-config-gate.cjs，自含起真 VS Code 扩展壳 exe・⛔ 进 vitest・不进 run-all GATES——牙＝真 exe 本身）**：本闸自含起法——真品牌 exe（D:\vv-studio\vscode\.build\electron\Verilog Visualizer.exe）以「`.`・证人 ws・`ws\main.djs`・`--extensionDevelopmentPath` …」位置参起（cwd＝D:\vv-studio\vscode・`--disable-extension local.verilog-visualizer-vscode` 压 vv-studio 内置旧副本防双载）；证人目录＝%TEMP%\deveco\r339-witness（仓外＝零仓污染）：ws（main.djs・top.v・.vscode/settings.json＝`{"verilogViz":{"sandbox":{"gridSise":8}},"verilogViz.language":"zh-CN"}`——language 在 VV_WRITEABLE 免检）＋profile＋r339-panel.png。
+- **CDP 探路（R339 实验钉死）**：`--remote-debugging-port` 的值被 VS Code argv 吞掉→Electron 自开**随机口**打在 stderr「DevTools listening on ws://127.0.0.1:<口>/」（不带旗标→口不开）；/json 里 webview＝`vscode-webview://` 外壳 iframe（39KB 内联 IPC 壳），真 SPA 在外壳的**嵌套同源子帧**（fake.html），⛔ OOPIF・⛔ setAutoAttach——路线＝连外壳 ws→`Runtime.enable`→收 `executionContextCreated` 上下文→带 contextId `Runtime.evaluate`（实验 H 失败／I 成功）。
+- **五证人（全走真线）**：[1] 真窗＋装载线：stderr 解析出 DevTools 随机口・/json 有「扩展开发宿主」窗・tabs 含 main.djs・vscode-webview 外壳 iframe 出现（面板 autoOpen＝AH233.verilog-visualizer-vscode 真激活）。[2] SPA 在场：外壳上下文里探到 button[data-testid="settings-entry"]（#root 在・title「Verilog Visualizer」）。[3] 点 ⚙ → [data-testid="settings-panel"] 开 →「出处：VS Code 设置（含用户级）」上屏（sourceKind＝host-settings）。[4] 主证：「有 1 颗没认」＋「sandbox.gridSise」＋「没这颗键（拼错？）」（why=unknown 上屏）＋gridSize 行值 16（⛔ 8——拼错那颗⛔ 折进去）＋language zh-CN（免检、⛔ 进没认）。[5] 净场收尾：面板截图存证人目录（PNG 魔数当场验）＋证人 .vscode/settings.json 逐字节未动＋杀树后盘上零 Verilog Visualizer 残留。**5/5 绿**。
+- **R292 尺点名豁免**：r339-real-extshell-config-gate 进 gateRosterGap 的 EXEMPT——r336/r337/r338 先例：闸档头凭据句＋③形状当场验（「不进 run-all GATES」那句＋「--remote-debugging-port」那条针）。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc ×2 rc=0（零漂移）・真机活闸 **5 PASS／0 FAIL**。
+- **落账**：#158 结案（closedIn R339，open 3→2）；§8HP；三处同批（名册 state⇄本条标题⇄§8HP 队列行）。
+
 ## [未发布 Unreleased] — R338（#173 结案·真机收）：真命名管打一枪跨块中文长正文（分帧那一拍）的真机五格——r338 真机活闸五证人 5/5 绿（起桥真名管／活体读数翻真／慢写跨块中文一枪／坏行折回连接活／重连交接＋落账），#173 全颗收口（2026-10-29）
 
 > 起因：真机五颗的第四颗（#173）——桌面桥那根真命名管（\\.\pipe\vv-mcp-<sha1[:12]>・byte 流＋NDJSON `\n` 分帧归应用层）上跨块中文长正文那一拍；代码侧早有 cargo 真管测试（real_pipe_roundtrip_one_shot_one_reply・real_pipe_answers_the_first_two_agent_shots），扩展壳那侧同族分帧早有真子进程证人（R269／#185・R270／#186），欠的只有真 app 进程里那一枪；仪器＝自含起真 debug exe（带 CDP 口）＋页内真发 agentRun 起桥（SpawnFx 那条生产线）＋node net 直连真管慢写。

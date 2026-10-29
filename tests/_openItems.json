@@ -51,9 +51,11 @@
     },
     {
       "id": "#158",
-      "state": "open",
-      "title": "界面语言／设置线余下＝发版形态那一跑（真机归他：扩展壳点开「设置与姿态」看那颗拼错的键带着 unknown 上屏）",
-      "owner": "真机点验单（§6 那一族）・代码侧 R262 收了『`why:'unknown'` 两壳两张脸』那一维（主人 shared/jsonc.ts＋成对夹具 jsoncFixtures.json）、R263 收了『容器再往里那一层』那一维（报出来的相对名带域名）"
+      "state": "closed",
+      "title": "界面语言／设置线余下＝发版形态那一跑（真机归他：扩展壳点开「设置与姿态」看那颗拼错的键带着 unknown 上屏）（真机五格已收＝R339 活闸）",
+      "owner": "真机点验单（§6 那一族）・代码侧 R262 收了『`why:'unknown'` 两壳两张脸』那一维（主人 shared/jsonc.ts＋成对夹具 jsoncFixtures.json）、R263 收了『容器再往里那一层』那一维（报出来的相对名带域名）",
+      "closedIn": "R339",
+      "note": "【R339 真机收口】r339 真机活闸收（tests/r339-real-extshell-config-gate.cjs，自含起真 VS Code 扩展壳品牌 exe・⛔ 进 vitest・不进 run-all GATES——牙＝真 exe 本身）：五格全走真线 5/5 绿——[1] 真窗＋装载线：stderr 解析出 DevTools 随机口（⚠ --remote-debugging-port 的值被 VS Code argv 吞掉，口每次随机只能从 stderr 解析——R339 实验钉死：带旗标→随机口・不带→口不开）・/json 有「扩展开发宿主」窗・tabs 含 main.djs・vscode-webview 外壳 iframe 出现（面板 autoOpen＝扩展真激活） [2] SPA 在场：外壳 Runtime.enable 枚举执行上下文（真 SPA 在外壳的嵌套同源子帧 fake.html 里，⛔ OOPIF・⛔ setAutoAttach——实验 H／I 钉死）→ button[data-testid=\"settings-entry\"] 在场 [3] 点 ⚙ → settings-panel 开 →「出处：VS Code 设置（含用户级）」上屏 [4] 主证：「有 1 颗没认」＋「sandbox.gridSise」＋「没这颗键（拼错？）」（why=unknown 上屏）＋gridSize 行值 16（⛔ 8——拼错那颗⛔ 折进去）＋language zh-CN（VV_WRITEABLE 免检・⛔ 进没认） [5] 净场收尾：面板截图存证人目录（PNG 魔数当场验）＋证人 .vscode/settings.json 逐字节未动＋杀树后盘上零 Verilog Visualizer 残留。证人目录＝%TEMP%\\deveco\\r339-witness（仓外＝零仓污染）：ws（main.djs・top.v・.vscode/settings.json＝{\"verilogViz\":{\"sandbox\":{\"gridSise\":8}},\"verilogViz.language\":\"zh-CN\"}）＋profile＋r339-panel.png。读数：vitest 918/918（66 档）・cargo 155/155・build/ext:check rc=0・api:doc ×2 rc=0（零漂移）・真机活闸 5 PASS/0 FAIL。"
     },
     {
       "id": "#182",

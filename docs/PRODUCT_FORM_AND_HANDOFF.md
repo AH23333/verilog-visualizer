@@ -3254,3 +3254,14 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **R292 尺点名豁免**：r338-real-pipe-frame-gate 进 gateRosterGap 的 EXEMPT＋③形状当场验（含真命名管那条针）。
 - **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc ×2 rc=0（零漂移）・真机活闸 **5 PASS／0 FAIL**。
 - **队列现读（下一刀）**：**#158**（发版形态那一跑（真机归他：扩展壳点开「设置与姿态」看那颗拼错的键带着 unknown 上屏））→ **#161**（R330 处方首轮已落＝R318–R326 核毕，下一轮人工核从 R327 起批——R327～R338 也在下一轮射程里）→ **#181**（第 5 轮已落字＝口径本体，永不结——第 6 轮可续）。在册开放**三颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8HP. R339：#158 真机收——真 VS Code 扩展壳点开「设置与姿态」看那颗拼错的键 sandbox.gridSise 带着 unknown 上屏（发版形态那一跑）的真机五格（r339 真机活闸五证人 5/5 绿；#158 结案・open 3→2）（2026-10-29）
+
+**为什么现在跑**：真机五颗的第五颗（#158）——发版形态那一跑：真 VS Code（vv-studio 品牌 exe）扩展壳里点开「设置与姿态」，看那颗拼错的键 `sandbox.gridSise` 带着 `why:'unknown'` 上屏；代码侧两维早收（R262『why:unknown 两壳两张脸』・R263『容器再往里一层』），欠的只有发版形态真机那一跑；仪器＝自含起真 VS Code 品牌扩展壳（D:\vv-studio\vscode\.build\electron\Verilog Visualizer.exe）＋CDP 外壳执行上下文直驱。
+
+- **活闸**：tests/r339-real-extshell-config-gate.cjs（自含起真 VS Code 扩展壳 exe・⛔ 进 vitest・不进 run-all GATES——牙＝真 exe 本身）：证人目录＝%TEMP%\deveco\r339-witness（仓外＝零仓污染）——ws（main.djs・top.v・.vscode/settings.json＝{"verilogViz":{"sandbox":{"gridSise":8}},"verilogViz.language":"zh-CN"}・language 在 VV_WRITEABLE 免检）＋profile＋r339-panel.png。
+- **CDP 探路（R339 实验钉死）**：`--remote-debugging-port` 的值被 VS Code argv 吞掉→Electron 自开**随机口**打在 stderr「DevTools listening on ws://127.0.0.1:<口>/」（不带旗标→口不开）；/json 里 webview＝`vscode-webview://` 外壳 iframe（39KB 内联 IPC 壳），真 SPA 在外壳的**嵌套同源子帧**（fake.html），⛔ OOPIF・⛔ setAutoAttach——路线＝连外壳 ws→`Runtime.enable`→收 `executionContextCreated` 上下文→带 contextId `Runtime.evaluate`（实验 H 失败／I 成功）。
+- **五证人（全走真线）**：[1] 真窗＋装载线：stderr 解析出 DevTools 随机口・/json 有「扩展开发宿主」窗・tabs 含 main.djs・vscode-webview 外壳 iframe 出现（面板 autoOpen＝AH233.verilog-visualizer-vscode 真激活）。[2] SPA 在场：外壳上下文里探到 button[data-testid="settings-entry"]（#root 在・title「Verilog Visualizer」）。[3] 点 ⚙ → [data-testid="settings-panel"] 开 →「出处：VS Code 设置（含用户级）」上屏（sourceKind＝host-settings）。[4] 主证：「有 1 颗没认」＋「sandbox.gridSise」＋「没这颗键（拼错？）」（why=unknown 上屏）＋gridSize 行值 16（⛔ 8——拼错那颗⛔ 折进去）＋language zh-CN（免检、⛔ 进没认）。[5] 净场收尾：面板截图存证人目录（PNG 魔数当场验）＋证人 .vscode/settings.json 逐字节未动＋杀树后盘上零 Verilog Visualizer 残留。**5/5 绿**。
+- **R292 尺点名豁免**：r339-real-extshell-config-gate 进 gateRosterGap 的 EXEMPT＋③形状当场验（「不进 run-all GATES」那句＋「--remote-debugging-port」那条针）。
+- **读数（本批最终）**：vitest 918/918（66 档）・cargo 155/155・`build`／`ext:check` rc=0・api:doc ×2 rc=0（零漂移）・真机活闸 5 PASS/0 FAIL。
+- **队列现读（下一刀）**：**#161**（R330 处方首轮已落＝R318–R326 核毕，下一轮人工核从 R327 起批——R327～R339 也在下一轮射程里）→ **#181**（第 5 轮已落字＝口径本体，永不结——第 6 轮可续）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
