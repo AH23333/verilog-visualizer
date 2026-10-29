@@ -27,9 +27,11 @@
     },
     {
       "id": "#141",
-      "state": "open",
+      "state": "closed",
+      "closedIn": "R335",
       "title": "桌面诊断那张区欠真机那一格（代码侧两半都在场）",
-      "owner": "§6 真机点验单"
+      "owner": "§6 真机点验单",
+      "note": "【R335 真机收口】r335 真机活闸收（tests/r335-real-diagnostics-gate.cjs，⛔ 进 vitest・不进 run-all GATES——牙＝真 app 本身）：CDP 连真 WebView2，六证人全走真线 6/6 绿——[1] CDP 找到真页面 [2] 证人源码（坏 r335-bad-<run>.v・好 r335-good-<run>.v）落 dev 根→首页真点坏源卡（真 listSources）→index.html?src= 载入→诊断区在场（编译开跑） [3] 失败脸：诊断区自动展开（problems 一非空就 open）＋一条错误点名证人档＋原始 yosys 日志 2216 字符在场＋状态行「错误 1」＋无「上次会话」标注（本轮＝新编译） [4] 盘上留档：<dev 根>/.vv/logs/compile.log 新增 2177 字符含 error（appendOutput 真落——屏幕不再是唯一副本） [5] 重开无参画布→起手还原「上次会话的编译留档（非本轮编译）」上屏＋那条错误照原样回来（problems.json 还原）＋日志在场（R202 束2 真机那一半） [6] 回首页真点好源卡→「错误 0」＋「没有编译问题」＋无「上次会话」＋留档再长 29867 字符含 r335good（成功轮也留档——appendOutput 成功臂同一条）。写脏免疫：src-tauri/r335-*.v 进 .gitignore（证人源码——dev 工程根钉在 src-tauri）。"
     },
     {
       "id": "#142",

@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R335（#141 结案·真机收）：桌面诊断那张区的真机那一格——r335 真机活闸六证人 6/6 绿（真点坏源卡→真失败脸→盘上真留档→真还原脸→真成功轮），#141 全颗收口（2026-10-29）
+
+> 起因：真机五颗的第一颗（#141）——桌面编译诊断区（`data-compile-diagnostics`）代码侧两半（R200 ③诊断出口＋R202 留档还原）都在场，欠的只有真窗那一跑；真机授权在场（R332/R333 之后），仪器续用＝CDP 连真 WebView2 那套。
+
+- **活闸（tests/r335-real-diagnostics-gate.cjs，⛔ 进 vitest・不进 run-all GATES——牙＝真 app 本身）**：证人源码落 dev 根（坏 `r335-bad-<run>.v`＝yosys 语法错・好 `r335-good-<run>.v`＝反相器；`src-tauri/r335-*.v` 进 .gitignore 罩住），六证人全走真线。
+- **六证人**：[1] CDP 找到真页面。[2] 首页真点坏源卡（真 listSources 读到它）→ index.html?src= 载入 → 诊断区在场（webview 内 yosys-wasm 编译开跑）。[3] 失败脸：诊断区自动展开（problems 一非空就 open）＋一条错误点名证人档＋原始 yosys 日志 2216 字符＋状态行「错误 1」＋**无**「上次会话」标注（本轮＝新编译，⛔ 留档诈尸）。[4] 盘上留档：`.vv/logs/compile.log` 新增 2177 字符含 error（appendOutput 真落——屏幕不再是唯一副本）。[5] 重开无参画布 → 起手还原「上次会话的编译留档（非本轮编译）」上屏＋那条错误照原样回来（problems.json 还原）＋日志在场（R202 束2 真机那一半）。[6] 回首页真点好源卡 → 「错误 0」＋「没有编译问题」＋无「上次会话」＋留档再长 29867 字符含 r335good（成功轮也留档——appendOutput 成功臂同一条）。
+- **写脏免疫（.gitignore 一行）**：`src-tauri/r335-*.v`（真机闸证人源码——dev 工程根钉在 src-tauri）；留档落 `.vv/logs/`（.vv/ 既有条已罩）。
+- **R292 尺点名豁免（gateRosterGap EXEMPT＋③形状当场验）**：r335-real-diagnostics-gate 走 r332/r333 先例（真机活闸无真窗可连跑批）——闸档头凭据句「不进 run-all GATES」＋尺里验那句在场＋验 CDP 口真在档里。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 零漂移・真机活闸 **6 PASS／0 FAIL**。
+- **落账**：#141 结案（closedIn R335，open 7→6）；§8HL；三处同批（名册 state⇄本条标题⇄§8HL 队列行）。
+
 ## [未发布 Unreleased] — R334：#181 第 5 轮手工核（会话任务表逐条对账，HEAD=f70751f）——零冲突＋新对出一颗早期简化已收（工程目录＝cwd→resolve_startup_root R200），本号口径照旧不结（2026-10-29）
 
 > 起因：队列头 #181（口径本体，永不结）——任务表住会话档（.workbuddy/memory/2026-10-20.md）仓库读不到⇒ 尺造不出，这一维只能每轮人工跑一遍；第 4 轮（R329）之后任务表零新账（mtime 2026/10/21），第 5 轮＝纯复核＋补漏。
