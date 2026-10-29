@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R333（#191 结案·①真机收）：桌面（Tauri）真机那一跑——回退网消费端全链真机点验（r333 真机活闸六证人 6/6 绿：真首页文档卡→真导航→真 init→真误清→真按钮／真单子→真退回＋自留版），#191 全颗收口（2026-10-29）
+
+> 起因：#191 真余①（桌面真机那一跑）与 R162 那族文档通道真机点验同一条——真机授权在场（R332 收 #193 之后），仪器续用＝CDP 连真 WebView2 那套，这一批把回退网消费端（「上一版」按钮・版本单・退回）在真桌面 app 里整链点验。
+
+- **活闸（tests/r333-real-rollback-gate.cjs，⛔ 进 vitest・不进 run-all GATES——牙＝真 app 本身）**：真夹具 test_files/alu_top/fsm_controller.djs（54871 字节真电路）复制成 dev 根证人档 r333-witness-<run>.djs（.gitignore 罩住），六证人全走真线（webview JS → shim 桥 core.invoke('vvh_request') → Rust → app.emit('vvh-message') → 页面监听）。
+- **六证人**：[1] CDP 找到真页面。[2] 首页真点文档卡（真 listDocs 列出它）→ doc.html?open= 载入 → [data-snap-open] 在场＝页自己的 init 真到（那颗按钮只在 doc 状态立起来后长）。[3] openDoc 重推 init：content===种子（盘上真值过真桥读回・54871 字符）。[4] 误清那一枪：DocApp debounce 同款 {vvh:'doc',op:'edit',content:'{"cells":[]}'} 信封过同一条 shim 桥 → 盘上真被清（12 字节）＝写前快照那一枪真落。[5] 真点「上一版」→ [data-snap-dialog] 开 → 一行在场（total=1・seq=1・old=54871→new=12・present）＝真 listSnapshots UI＋RPC 读数双向对上。[6] 真点「退回这一版」→ 回包 restoredFrom=1・自留版 seq=2・onRestored 的 init content===种子（盘换回来＋画布重载）＋单子重拉后两行＝「退错了还能再退」那句在真机上真。
+- **写脏免疫（.gitignore 一行）**：src-tauri/*.djs 进 .gitignore（真机闸证人档——dev 工程根钉在 src-tauri）；快照落 .vv/snapshots/（.vv/ 既有条已罩）。
+- **R292 尺点名豁免（gateRosterGap EXEMPT＋③形状当场验）**：r333-real-rollback-gate 走 r332 先例（真机活闸无真窗可连跑批）——闸档头凭据句「不进 run-all GATES」＋尺里验那句在场＋验 CDP 口真在档里。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 零漂移・真机活闸 **6 PASS／0 FAIL**。
+- **落账**：#191 结案（closedIn R333，open 8→7）；§8HJ；三处同批（名册 state⇄本条标题⇄§8HJ 队列行）。
+
 ## [未发布 Unreleased] — R332（#193 结案·③真机收）：真 Tauri IPC 注册与 emit 送达——r332 真机活闸五证人 5/5 绿（真 app・真 WebView2・CDP 直连・零 mock），#193 全颗收口（2026-10-29）
 
 > 起因：用户授权「你完全可以自己使用真机测试」——#193 余下的③（真 Tauri IPC 注册与 emit 送达）从 R318 起只能归真机（无头尺量不到 core.invoke 那一跳与 app.emit 的送达）。本批＝真机活闸落仪器＋真跑收口。

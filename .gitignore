@@ -80,3 +80,6 @@ src-tauri/.cargo/config.toml
 
 # 桌面壳 dev 期真机跑（pnpm app＝工程根钉在 src-tauri）写进 dev 根的配置——r332 真机闸那类写的，⛔ 入库
 src-tauri/.vscode/
+
+# 桌面壳 dev 期真机闸的证人档（r333 回退网那一跑：种子复制进 dev 根的 .djs——真机跑证遗物，⛔ 入库）
+src-tauri/*.djs

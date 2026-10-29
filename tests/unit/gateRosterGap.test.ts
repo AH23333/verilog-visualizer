@@ -24,6 +24,7 @@ const EXEMPT: Record<string, string> = {
   'qc-gate': '纯复现／读数档：全档⛔ 打印 PASS/FAIL 判定，`finally` 里恒 `process.exit(0)`＝没下落也退 0——正是 run-all 档头那句"混进来只会污染汇总"',
   'r116-compile-flow-gate': '档头逐字写明「不进 run-all GATES」：默认编译流（旧流 techmap 门阵）下自动 SKIP 退出，8 项判据只在 EXPERIMENTAL_FLOW 改 true 后有效',
   'r332-real-ipc-gate': '真机活闸（R332／#193 ③真机收）：要真 app（tauri dev）＋真 WebView2＋CDP 口起在跑批外面——run-all 无真窗可连；档头逐字写明「不进 run-all GATES」',
+  'r333-real-rollback-gate': '真机活闸（R333／#191 ①真机收）：要真 app（tauri dev）＋真 WebView2＋CDP 口起在跑批外面——run-all 无真窗可连；档头逐字写明「不进 run-all GATES」',
 };
 
 describe('R292·跑批名册差集（-gate 形状的活闸要么在册、要么点名豁免）', () => {
@@ -47,6 +48,9 @@ describe('R292·跑批名册差集（-gate 形状的活闸要么在册、要么�
     const r332 = read('r332-real-ipc-gate');
     expect(r332, '真机活闸那句"不进 run-all GATES"是它豁免的凭据').toContain('不进 run-all GATES');
     expect(r332, '豁免理由说它要真 CDP 口＝档里得真见那口').toMatch(/--remote-debugging-port/);
+    const r333 = read('r333-real-rollback-gate');
+    expect(r333, '真机活闸那句"不进 run-all GATES"是它豁免的凭据').toContain('不进 run-all GATES');
+    expect(r333, '豁免理由说它要真 CDP 口＝档里得真见那口').toMatch(/--remote-debugging-port/);
   });
 
   it('④豁免名单里⛔ 有死条目（那颗档被删了／改名进了名册，豁免要一起摘）', () => {
