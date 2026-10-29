@@ -26,7 +26,7 @@ import { useHostCompile, type CompileJob } from './useHostCompile';
 import { settingsStore } from '../store/settingsStore';
 import { buildViewJson } from '../lib/verilog';
 import { getHost, hostFire, hostId, type HostConfig } from '../lib/host/host';
-import { srcParam, isDesktopShell } from '../lib/host/desktop';
+import { srcParam, isDesktopShell } from '../lib/host/desktop';   // isDesktopShell：R344 AI 面双门控（用户硬尺②：扩展 webview 里⛔ 渲染）
 import { compileSourceViaBridge } from '../lib/bridgeCompile';
 import { notifyReady } from '../lib/host/vscodeHost';
 import { exportSVG, exportCircuitJSON, exportNetlistVerilog, type ExportOutcome } from '../lib/exportUtils';
@@ -502,8 +502,11 @@ export default function CanvasApp() {
         </div>
       )}
 
-      {/* AI 对话入口（最小闭环）：画布右上的浮动按钮 + 右侧面板 */}
-      {!chatOpen && (
+      {/* AI 对话入口（最小闭环）：画布右上的浮动按钮 + 右侧面板。
+          R344（用户硬尺②）：这颗脸**只长在桌面壳**——`isDesktopShell()` 认 `window.__TAURI__`，
+          VS Code 扩展的 webview 里永不渲染（扩展禁止自带 AI 交流框，走外部 MCP）；
+          桌面壳要自己的 AI 交互面（R345 按 TAURI_PORT_PLAN 挂）。 */}
+      {isDesktopShell() && !chatOpen && (
         <button
           onClick={() => setChatOpen(true)}
           data-testid="agent-entry"   // 活闸按这颗认元素（R200 束11：原来 `r164` 的 marker 写的是 `button[title="AI 助手"]`，束10 改文案时整条臂炸在 boot 的 30 s 超时上＝锚点⛔ 吃上屏文案）
@@ -516,7 +519,7 @@ export default function CanvasApp() {
           }}
         >AI</button>
       )}
-      {chatOpen && <ChatPanel onClose={() => setChatOpen(false)} />}
+      {isDesktopShell() && chatOpen && <ChatPanel onClose={() => setChatOpen(false)} />}
 
       {/* R297／#195：这颗画布的「上一版」（右上第一行，坐标与 .djs 页同一颗 `SnapshotEntry`）。
           ⛔ 在没有 ?src= 的那一扇挂：VS Code 壳里那份 .v 由编辑器自己管，画布连根相对名都拿不到——

@@ -3305,3 +3305,14 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **顺手修正**：FEATURES §7 状态栏 V2b 过期行改现读（r86 静态清单 0 残留）。
 - **读数（本批最终）**：vitest 918/918（66 档）・cargo 155/155・`build`／`ext:check` rc=0・api:doc ×2 rc=0（零漂移）。
 - **队列现读（下一刀）**：**#161**（第 3 轮可续——下一轮射程从 R340 起批）→ **#181**（口径本体，永不结——第 7 轮可续）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8HU. R344：摘除批（用户硬尺②）——VS Code 扩展壳的 AI 交流面整批摘除；契约 62 行不动（桌面 gate_rpc 运行时真吃），差额分岔登记 DESK_ONLY_RPC 五处一颗册；桌面壳零碰（2026-10-29）
+
+**为什么现在做**：用户三条硬尺定形——①扩展走**外部** MCP；②禁止扩展自带 AI 交流框；③扩展与外壳解耦＋可独立打包 vsix。本批执行第②条；ChatPanel 三 import（webview 侧）与桌面 agent.rs 全留＝R345 桌面壳自己的 AI 交互面的既有资产。
+
+- **摘了什么**：`extension/src/agentRuntime.ts`／`tests/unit/agentRuntime.test.ts`／`agentMcp.test.ts` 三档 git rm；`dispatch.ts` 两臂＋RPC_SCHEMAS 两案＋status agent 键全摘（RPC_METHODS 22 颗）；`extension.ts` pickBackend 命令＋applyBackendFromSettings 两分支；`CanvasApp.tsx` AI 钮/ChatPanel 挂载改 `isDesktopShell()` 双门控；i18n 孤儿键 26 颗清（零增）；package.json pickBackend 命令（nls 双语同步）。
+- **留了什么（有意）**：契约 `host.agentConfig`／`host.agentRun` 两行（桌面 rpc 线 gate_rpc 经 `tool_id_by_ref`＋`surface_open` 运行时真吃——摘掉＝桌面闸静默空放）⇒**契约 62 vs registry 60 是有意差额**；`apiRequired.json` 24 颗全保；mock-agent.mjs／agentBackends.json／agentBackends.ts／mcpBridge／mcp-server.cjs／agent.rs／mcpserver.rs／protocol.rs／gates.rs／设置键／agentApproval（HITL）／ChatPanel 全留。
+- **分岔登记（⛔ 静默）**：`DESK_ONLY_RPC=['agentConfig','agentRun']` 五处一颗册——tauriMirror ①四向差集／argTypesRoster 两向豁免＋正件／vscodeShell sent 豁免／rosterCounts ④生成工具数主人（契约−分岔）／apiDoc.ts 生成器「桌面独有 2 颗」句；另 toolsDomain selfCheck 的 DESK_ONLY_TOOLS（两颗不进 pendingHandlers 假告警）。回名册红、销账红、掉面红三向都在。
+- **尺与账的收口**：docPointers 活码三处注释改写今日真相＋名册豁免三档＋outsideRefs 一行（`:77` 历史行号指针）；selfClaims 裸数摘；extensionHost 四区摘；gateAnchors agent-entry 死钉清（产品侧钉归 tauriMirror ①-j）；r164 闸 marker 换 `settings-entry`。
+- **读数（本批最终・新基线）**：vitest **904/904（64 档——自 918/66 变更，两档整删）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc ×2 rc=0（零漂移——生成工具数 60＝契约 62−分岔 2）。
+- **队列现读（下一刀）**：**#161**（第 3 轮可续——下一轮射程从 R341 起批）→ **#181**（口径本体，永不结——第 7 轮可续）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。

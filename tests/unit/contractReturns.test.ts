@@ -162,13 +162,13 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     'host.importLegacyData': '写面（迁移落盘）',
     'host.newDoc': '写面（建新档）',
     'host.openDoc': '要活画布宿主（doc 通道归 _dochost 那批格子）',
-    'host.agentConfig': '写面（落 agent 配置）＋信任区拒单那一档另测',
+    'host.agentConfig': 'R344（用户硬尺②）：扩展壳臂摘除＝executeTool 打＝NOT_REGISTERED；契约行留着喂桌面 rpc 线的 gate_rpc（tool_id_by_ref→surface_open），桌面行为归 cargo 那翼',
     'sys.exec': 'R250/#176 逃生舱：写面（起真进程）＋每枪 HITL——回包形状由 extensionHost 的 sys.exec 行为格钉（假宿主下真打一枪 echo）',
     'fs.writeTextFile': '写面（落盘正文）：HITL／射程／帽与回包四颗键由 extensionHost 的 R190 那格真打（盘上读回逐字相等）',
     'host.writeTextFile': '写面（落盘正文·桌面桥）：required/射程拒单与成功落盘由 extensionHost 的 R163-A 那格真打（拒不落盘＋盘上读回逐字＋进账）',
     'host.agentApproval': '回执颗：扩展壳恒 NOT_FOUND（真话形状）由 R163-C 那格真打；桌面在途链归 cargo approval 臂与活验档',
     'host.status': '活体读数面（桥在听/在途审批颗数随运行变）——两次调用可合法不同＝⛔ 进幂等 CALLS 逐格；形状与文案归 cargo status_json 臂＋r195 角标活验档两头钉',
-    'host.agentRun': '回 accepted 但把 agent 真跑起来（fire-and-forget），⛔ 在台架里跑',
+    'host.agentRun': 'R344（用户硬尺②）：扩展壳臂摘除＝fire-and-forget 那杆枪⛔ 再存在；契约行留着喂桌面 rpc 线（同上），真跑归桌面 cargo agent.rs 那翼',
     'host.updateConfig': '写面（改设置档 .vscode/settings.json）：三档拒单（NOT_FOUND/VALUE_REJECTED/坏档拒写）与 Workspace 靶、广播、回包＝getConfig 同形由 extensionHost 的 R203 那格真打；桌面臂的 JSONC 保形由 cargo splice/validate 三格钉',
     'host.revealLastExport': '回 ok:true 但要真 OS 文件管理器窗（归真机点验）；空态 NOT_FOUND 真话与"人面才记落点"由 tauriMirror ⑬ 与 cargo reveal 两臂钉',
     'host.restoreSnapshot': '写面（退回一版＝落笔＋自己也留版）：键名/新版号/退错可再退由 tests/unit/snapshotConsumer.test.ts 的 A③ 在假盘真打，两壳臂在场由该档 B① 钉，桌面臂归 cargo rollback 那组格',
@@ -297,10 +297,13 @@ describe('④ 读者：契约那栏真有人念（R171b 的教训——写进账
     // 只数**那一栏的标签行**（行首 `成功回值（` ），⛔ 数裸词——卷首那句说明里也提到这颗词，
     // 第一跑就被它顶成 53（名册 483「禁项尺的说明正文⛔ 能引用那颗禁项」的同一族）。
     const perTool = (doc.match(/^成功回值（`returns`/gm) ?? []).length;
-    expect(perTool).toBe(IDS.length);
+    // R344（用户硬尺②）：契约仍带 host.agentConfig／host.agentRun 两颗（62）——桌面 rpc 线的
+    // `gate_rpc` 经 `tool_id_by_ref`＋`surface_open(…,"rpc")` 真吃它们；而扩展壳 registry 已摘（60）。
+    // API_REFERENCE 是 registry 驱动的生成物 ⇒ 行数跟 registry，⛔ 再跟契约总颗数。
+    expect(perTool).toBe(list.tools.length);
     // 那一栏的正文形＝```ts 里那颗声明串本体（⛔ 带反引号包裹——我第一版拿 `...` 当针，红了才发现生成物是围栏不是行内码）。
     expect(doc).toContain('sources:string[], total:number, truncated:boolean');
-    expect((doc.match(/```ts/g) ?? []).length).toBe(IDS.length);
+    expect((doc.match(/```ts/g) ?? []).length).toBe(list.tools.length);
   });
 
   it('R196・描述里"返回 {…}"点到的每一颗字段名，英文那句也必须点到（完备尺只查键在不在，⛔ 查这句有没有跟着改）', async () => {

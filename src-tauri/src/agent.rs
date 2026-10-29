@@ -1,5 +1,5 @@
 /**
- * agent 运行时（对应 VS Code 扩展壳的 `extension/src/agentRuntime.ts`）。
+ * agent 运行时（R344 起扩展壳⛔ 自带 AI 面——这份 Rust 侧实现是两壳里唯一的 agent 运行时）。
  *
  * 「可插拔双后端」在桌面壳里同样成立：mock（默认，复用 extension/scripts/mock-agent.mjs，免依赖可演示）/
  * aider（开源免费模型）/ claude（Anthropic）。agent 子进程跑在 Rust 后端（原生拥有 OS 文件系统与 shell），
@@ -38,8 +38,8 @@ pub struct AgentConfig {
 
 static CURRENT: Mutex<Option<AgentConfig>> = Mutex::new(None);
 
-/// `--permission-mode` 认得的档位（与 `extension/src/agentRuntime.ts` 的 `PERMISSION_MODES` **同一份**，
-/// 由 `tauriMirror.test.ts` 那把跨语言尺逐颗钉相等；2026-10-22 现读官方 docs/en/permission-modes）。
+/// `--permission-mode` 认得的档位（R344 起扩展侧同名名单随其 agent 运行时摘除，这颗＝唯一主人；
+/// 2026-10-22 现读官方 docs/en/permission-modes）。
 pub const PERMISSION_MODES: [&str; 6] = ["default", "acceptEdits", "plan", "auto", "dontAsk", "bypassPermissions"];
 
 /// 有闸姿态摘掉的原生工具面（同上，与 TS 那颗 `NATIVE_WRITE_TOOLS` 逐颗相等）。

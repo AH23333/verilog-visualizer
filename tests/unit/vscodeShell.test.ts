@@ -304,6 +304,10 @@ describe('RPC 方法名表对账（前端 ↔ Extension Host）', () => {
   // 就进不了账本（见 extensionHost 的「审计臂②」：幽灵调用必须留一行 not-registered）。
   const roster = /export const RPC_METHODS = \[([\s\S]*?)\] as const;/.exec(host)?.[1] ?? '';
   const handled = [...roster.matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1]).sort();
+  // R344（用户硬尺②）：前端 agentHost 仍调 agentConfig／agentRun（ChatPanel＝桌面壳单侧挂载），
+  // 而扩展壳名册有意摘掉那两颗 ⇒ 两张表**有意**差这两颗——分岔登记在此（与 tauriMirror ①／
+  // argTypesRoster 同一颗册），⛔ 静默：回名册红、前端不再调也红（桌面 ChatPanel 就断粮）。
+  const DESK_ONLY_RPC = ['agentConfig', 'agentRun'];
 
   it('两边都真抽到了名字（⛔ 正则失配造成的"两边都空 ⇒ 相等 ⇒ 绿"）', () => {
     // 9＝片 5-B3 起（getConfig/saveExportFile/publishProblems/appendOutput/copyToSandbox/
@@ -313,12 +317,14 @@ describe('RPC 方法名表对账（前端 ↔ Extension Host）', () => {
     expect(handled.length).toBeGreaterThanOrEqual(9);
   });
 
-  it('两张表逐字相同：前端调的每一颗宿主都认得，宿主认得的每一颗前端都在调', () => {
+  it('两张表逐字相同：前端调的每一颗宿主都认得，宿主认得的每一颗前端都在调（差额＝R344 登记）', () => {
     // ⛔ 只判单向（"dispatch 有的分支多一个也算绿"）⇒ 那张表会攒出没人调的死码，
     //    而死码正是"我以为这条通道通了"的来源。
-    expect(sent.filter((m) => !handled.includes(m))).toEqual([]);
+    expect(sent.filter((m) => !handled.includes(m) && !DESK_ONLY_RPC.includes(m))).toEqual([]);
     expect(handled.filter((m) => !sent.includes(m))).toEqual([]);
-    expect(handled).toEqual(sent);
+    expect(handled.filter((m) => DESK_ONLY_RPC.includes(m)), 'deskOnly 回了扩展名册＝登记过期（该销账）').toEqual([]);
+    expect(DESK_ONLY_RPC.filter((m) => !sent.includes(m)), '前端连桌面那两颗都不再调＝桌面 ChatPanel 断粮').toEqual([]);
+    expect(handled).toEqual(sent.filter((m) => !DESK_ONLY_RPC.includes(m)));
   });
 
   it('名册 ↔ 实现体双向：RPC_METHODS 上有的 dispatchCore 必有一体，switch 里有的必在名册上', () => {
@@ -352,9 +358,14 @@ describe('RPC 方法名表对账（前端 ↔ Extension Host）', () => {
     const idRe = new RegExp(`^(${NS.join('|')})\\.[a-z][A-Za-z]*$`);
     expect(tools.map(({ id }) => id).filter((id) => !idRe.test(id))).toEqual([]);
     expect([...new Set(tools.map(({ id }) => id.split('.')[0]))].sort()).toEqual(NS);
-    // ② rpc surfaces 投影 == dispatch case 表（双向：漏登/幽灵都红）
+    // ② rpc surfaces 投影 == dispatch case 表（双向：漏登/幽灵都红；差额＝R344 deskOnly 登记——
+    //    契约那两颗的 rpc 面是桌面 gate_rpc 的运行时消费，⛔ 从契约摘）
     const rpcRefs = tools.filter(({ t }) => t.surfaces.includes('rpc')).map(({ t }) => t.ref).sort();
-    expect(rpcRefs).toEqual(handled);
+    expect(rpcRefs.filter((r) => !DESK_ONLY_RPC.includes(r))).toEqual(handled);
+    for (const r of DESK_ONLY_RPC) {
+      const ct = tools.find(({ t }) => t.ref === r);
+      expect(ct && ct.t.surfaces.includes('rpc'), r + '：契约 rpc 面掉面＝桌面 gate_rpc 放不出（或该销账）').toBe(true);
+    }
     // ③ ui 投影的 ref 必须指得着一颗真身：命令面板里的 command，或 registry 里真登记了的 handler。
     //    ⛔ 只判"在 commands 里"——那会把工具域（ref＝id）一起判死，历史上正是这条把它写虚的。
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/package.json'), 'utf8'));

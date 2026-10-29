@@ -283,7 +283,8 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
       const pageVs = await browser.newPage();
       pageVs.on('pageerror', (e) => perr.push('[vs] ' + String(e)));
       await DH.installFakeHost(pageVs, { seedId: 'r200-vscode-' + Date.now(), files: seedFiles(), bindings: BINDINGS });
-      await UI.boot(pageVs, CANVAS_URL, { marker: 'button[data-testid="agent-entry"]' });
+      // R344：AI 钮随 isDesktopShell() 门控（扩展壳 webview ⛔ 再渲染 agent-entry）——启动锚换常驻的设置入口。
+      await UI.boot(pageVs, CANVAS_URL, { marker: 'button[data-testid="settings-entry"]' });
       await UI.pushCompile(pageVs, { ...pushed, bindingErrors: ['vscode-error'] });
       await pageVs.waitForFunction(() => window.__vvHost.hist.problems.some((items) => items.some((item) => item.message === 'vscode-error')));
       (await pageVs.locator('[data-compile-diagnostics]').count()) === 0

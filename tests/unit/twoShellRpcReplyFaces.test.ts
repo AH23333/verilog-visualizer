@@ -19,7 +19,8 @@
 // 效应缝（R325 把最后一颗 AppHandle 臂 newDoc 拆进去后，桌面 `desktop` 回调整颗拆除，再无「回调被
 // 摸到就红」那颗哨兵）；闸前拒单案钉的是**拒单先于**宿主效应这条硬序。`dataShape:"null"` 案＝两壳同交
 // null 的那张脸（键在信封、值为空）：两翼都显式验 `data` 真 null，⛔ 靠「漏验＝绿」放行。还欠哪几颗、
-// 为什么摆不出＝名册 `notInScope` 逐颗点名带理由（现余 agentConfig＝by-design 终局），且与本档同批由
+// 为什么摆不出＝名册 `notInScope` 逐颗点名带理由（R344 后已清空：扩展壳摘除 agent 运行时，agentConfig
+// 的旧条目随两案一起出册），且与本档同批由
 // 「射程自证」那一格两向钉着（⛔ 静默掉出射程，也⛔ 让名单过期成幽灵）。
 // 闸②端点与闸③档案同样⛔ 在册：扩展壳那份 `.vv/api.json` 在 activate 落定、桌面逐枪重折（#174 登记的读取时机分岔），两翼不同答＝量的是时机而⛔ 形状。
 // @vitest-environment node
@@ -42,8 +43,8 @@ beforeEach(async () => {
 const ctx = () => ({
   subscriptions: [] as any[],
   extensionUri: vscode.Uri.file('D:/vv-studio/vscode/extensions/verilog-visualizer'),
-  // R324／#193①：agentRun 臂读 context.extensionPath 拼 mock 后端的脚本位（dispatch.ts agentRun 那臂）——
-  // 缺了它 runAgent 同步炸＝那一案在扩展壳翼永远打不成。
+  // R344 前这颗 extensionPath 还喂 agentRun 臂拼 mock 后端脚本位；现在只是保持与真宿主同形（
+  // activate 那族照读它），⛔ 再有哪颗臂真消费它。
   extensionPath: 'D:/vv-studio/vscode/extensions/verilog-visualizer',
   globalStorageUri: vscode.Uri.file('C:/Users/x/AppData/Roaming/VV/User/globalStorage/local.verilog-visualizer-vscode'),
   extensionMode: 1,
@@ -393,21 +394,19 @@ describe('② 两翼真打：同一颗请求，扩展壳实交 ⇔ 名册记的�
       if (okShape && okDown && nestedOk) done.push(c.case);
       // R320：ok＋extModal 那案过的是闸④的「点头放行」支＝账上 verdict 是 approved（⛔ auto——那颗点头就是账上多出来的一笔事实）；
       // fail 案过了点头后 handler 照抛 ⇒ catch 侧照 audit('error')，与 verdictFor(BAD_ARGS) 同格。
-      // R324：pre 每发也各留一行（都要求 ok:true ⇒ auto）；agentRun ok 案另有一行 posture（R188：这一轮
-      // 给了多大面——verdict auto、channel rpc，dispatch.ts 那臂自己落的账）。
+      // R324：pre 每发也各留一行（都要求 ok:true ⇒ auto）。R344：agentRun 的 posture 行随那两案出册——
+      // 扩展壳 rpc 线再无哪颗臂自己多落一行账。
       for (const _p of c.pre ?? []) verdicts.push('auto');
       verdicts.push(c.expect === 'ok' ? (c.extModal ? 'approved' : 'auto') : verdictFor(c.expectCode ?? 'HANDLER_ERROR'));
-      if (c.method === 'agentRun' && c.expect === 'ok') verdicts.push('auto');
     }
 
     // 每一发都要在账上留下一行（§9.5「每次调用必进账，含被拒」在**人面**这条线上的那一半）。
-    // R324：pre 那批与 agentRun 的 posture 行各算一行——漏算＝名册一加 pre 就假红，多算＝静默没进账的那发被盖过去。
+    // R324：pre 那批各算一行——漏算＝名册一加 pre 就假红，多算＝静默没进账的那发被盖过去。
     const rows = (await rpcRows(audit)).slice(rowsBefore);
     const totalPres = roster.cases.reduce((n, c) => n + (c.pre?.length ?? 0), 0);
-    const postureRows = roster.cases.filter((c) => c.method === 'agentRun' && c.expect === 'ok').length;
-    const expectedRows = roster.cases.length + totalPres + postureRows;
+    const expectedRows = roster.cases.length + totalPres;
     if (rows.length !== expectedRows) {
-      fails.push(`账上 rpc 线只多了 ${rows.length} 行（名册现读 ${roster.cases.length} 案＋pre ${totalPres} 发＋posture ${postureRows} 行）＝有那一发静默没进账`);
+      fails.push(`账上 rpc 线只多了 ${rows.length} 行（名册现读 ${roster.cases.length} 案＋pre ${totalPres} 发）＝有那一发静默没进账`);
     }
     if (sorted(rows.map((r) => r.verdict)).join(',') !== sorted(verdicts).join(',')) {
       fails.push(`账上 verdict 的分布与判据主人（shared/apiVerdicts）对不上：账 ${sorted(rows.map((r) => r.verdict)).join(',')} ↔ 预期 ${sorted(verdicts).join(',')}`);

@@ -43,7 +43,8 @@ describe('R260／#92：开发入口⛔ 再要求任何人改仓库里的文件�
   });
 
   it('④ 那颗变量是本仓既有的一族（VV_ 前缀），⛔ 新开第三种命名', () => {
-    const family = read('src-tauri/src/agent.rs') + read('extension/src/agentRuntime.ts');
+    // R344（用户硬尺②）：扩展侧 agent 运行时那半已整颗摘除——这族约定的主人只剩桌面 `agent.rs`（扩展侧 env 键已无消费点）。
+    const family = read('src-tauri/src/agent.rs');
     for (const key of ['VV_AIDER_BIN', 'VV_CLAUDE_BIN']) expect(family, `既有约定里少了 ${key}＝这族改了名，本尺要跟着改`).toContain(key);
     expect(CMD).toMatch(/VV_[A-Z_]+/);
   });

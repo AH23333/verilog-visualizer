@@ -7,6 +7,20 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R344（摘除批·用户硬尺②）：VS Code 扩展壳的 AI 交流面整批摘除——`agentRuntime.ts`／`agentMcp.test.ts`／`agentRuntime.test.ts` 三档删、`dispatch.ts` agentConfig/agentRun 两臂＋RPC_SCHEMAS 两案全摘、`extension.ts` pickBackend 命令全摘；ChatPanel 挂 CanvasApp 改 `isDesktopShell()` 双门控（源内 agent-entry 钉留桌面真机）；契约 62 行不动（桌面 gate_rpc 运行时真吃），差额分岔登记 DESK_ONLY_RPC 四处测试＋apiDoc 生成器分岔句（2026-10-29）
+
+> 起因：用户三条硬尺定形——①扩展走**外部** MCP；②禁止扩展自带 AI 交流框；③扩展与外壳解耦＋可独立打包 vsix。本批执行第②条：扩展壳不再自带任何 agent 运行时与 AI 面入口；桌面壳零碰（agent.rs／ChatPanel／agentApproval／mock-agent.mjs／设置键全留）。
+
+- **产品摘除**：`extension/src/agentRuntime.ts` 整档删（扩展侧 agent 运行时不复存在）；`dispatch.ts` 摘 agentRuntime import／broadcastAgentEvent／RPC_METHODS 两名（22 颗）／status 臂 agent 键／agentConfig+agentRun 两臂／RPC_SCHEMAS 两案（schema 残尸二次补删净）／auditToolCall import；`extension.ts` 摘 pickBackend 命令＋applyBackendFromSettings 两分支（applyBackendFromSettings 若回扩展壳＝`vscodeShell` 那颗 not.toContain 回归钉先红）；`CanvasApp.tsx` AI 钮与 ChatPanel 挂载改 `{isDesktopShell() && …}` 双门控（chatOpen state 留；`data-testid="agent-entry"` 留在源内＝tauriMirror ①-j 钉）；`package.json` 摘 pickBackend 命令（package.nls 双语同步）。
+- **契约有意差额（⛔ 摘）**：`vv-api.defaults.json` 保 host.agentConfig/host.agentRun 两行——桌面 rpc 线 `gate_rpc`（protocol.rs）经 `tool_id_by_ref`＋`surface_open` **运行时真吃契约**，摘掉＝桌面闸静默空放⇒契约 62 vs registry 60；`apiRequired.json` 24 颗全保。
+- **分岔登记（⛔ 静默，五处一颗册）**：`DESK_ONLY_RPC=['agentConfig','agentRun']`——tauriMirror ①（四向差集）／argTypesRoster（登记＋两向豁免＋deskOnly 正件）／vscodeShell（sent 豁免＋回名册红）／rosterCounts ④（生成工具数主人改契约−分岔）；生产侧两处——`apiDoc.ts` 生成器「桌面独有 2 颗」分岔句（⛔ 再落进「dispatch 自己执行」那句谎）＋`toolsDomain.ts` selfCheck 的 DESK_ONLY_TOOLS（两颗不再进 pendingHandlers 假告警——它们是永久有意缺席，⛔ 是挂账待收编）。
+- **i18n 孤儿键 26 颗全清（零增）**：agentRuntime 运行期文案 12 键（后端未知／桥缺席两族／启动失败／越帽／aider 旗标／姿态三句／后端配置／许可档说明）＋agent 注册元数据 5 键＋契约描述 EN 映射 2 键＋pickBackend 命令文案 7 键——桌面壳同臂文案住 Rust 侧（agent.rs），⛔ 吃这张表。
+- **docPointers 收口**：活码三处注释改写今日真相（`mcpBridge.ts`／`agent.rs` 头注＋PERMISSION_MODES 注／`devEntry.test.ts`——agent.rs 那两处原引「tauriMirror 跨语言钉」已随 TS 侧摘除成谎，现写「这颗＝唯一主人」）；名册 exemptNames 加三档（agentRuntime.ts／agentRuntime.test.ts／agentMcp.test.ts——活档历史叙述句⛔ 追改）＋outsideRefs 加一行（PRODUCT_FORM §13 那颗 `:77` 历史行号指针——档摘除后解析⛔ 到＝按库外口径点名归档）。
+- **selfClaims**：rpcReplyFaces `_射程` 本批新句摘裸数（「22 颗／24 颗」——数要么挂主人、要么摘掉；颗数各挂 `dispatch.ts::RPC_METHODS` 与两把尺现算）。
+- **测试手术全绿**：tauriMirror／agentBackends／byteUnits／devEntry／twoShellRpcReplyFaces／argTypesRoster／mcpBridge／contractReturns 八档先收（94/94）；extensionHost 四区（命令表／posture 测／信任闸测／禁项尺名册）摘除＋D2 分岔修；vscodeShell DESK_ONLY_RPC 第三处登记；gateAnchors agent-entry 死钉清（产品侧钉归 tauriMirror ①-j）；r164 编译闸 marker 换 `settings-entry`（agent-entry 钉随摘除批退役）；i18n／docPointers／selfClaims／rosterCounts 收口。
+- **读数（本批最终・新基线）**：vitest **904/904（64 档——基线自 918/66 变更：agentRuntime／agentMcp 两档整删，余测试随摘除手术改）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc ×2 rc=0（零漂移——生成工具数 60＝契约 62−分岔 2）。
+- **落账**：§8HU；队列行不动（#161→#181・在册开放两颗）；本轮不涉 open # 开合。
+
 ## [未发布 Unreleased] — R343（借鉴 OpenCircuits·Oscilloscope 半边收口）：表达式生成弹窗加「生成后开波形监视」（默认开）——生成落画布即自动开波形面板，且生成管线把语义名写上连线 netname（Input 扇出线=变量名・级联引用线=被引输出名・进 Output 线=输出名），监视器直读 a/b/c/Y 而非机编 N 号；Clock 半边否决（组合引擎无时序牙）（2026-10-29）
 
 > 起因：FEATURES_BEYOND_PLAN §8 在案唯一登记未做项「Clock/Oscilloscope 输出选项」；用户指示继续开发，选刀＝在案登记项。

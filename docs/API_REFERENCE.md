@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **62** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
+> apiVersion `0.1.0` · 生成工具数 **60** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -40,8 +40,6 @@
 | `fs.revealInOS` | Reveal in file explorer | read | none | ui | — | `verilogViz.revealInOS` | 0.2.0 |
 | `fs.writeTextFile` | Write text | file-write | file-write | ui/mcp | **HITL** | `fs.writeTextFile` | 0.5.0 |
 | `host.agentApproval` | Approval receipt (desktop card) | read | none | rpc | — | `agentApproval` | 0.5.2 |
-| `host.agentConfig` | Configure the agent backend | config-write | none | rpc | — | `agentConfig` | 0.5.0 |
-| `host.agentRun` | Run one agent turn | process | process | rpc | — | `agentRun` | 0.5.0 |
 | `host.appendOutput` | Write output panel | read | none | rpc | — | `appendOutput` | 0.1.0 |
 | `host.compileLogSnapshot` | Read the compile-log archive (desktop host side) | read | none | rpc | — | `compileLogSnapshot` | 0.5.2 |
 | `host.copyToSandbox` | Compile graph to sandbox | file-write | file-write | rpc/mcp | — | `copyToSandbox` | 0.1.0 |
@@ -760,90 +758,6 @@ R163-C 18th method · approval receipt: a human verdict on the desktop approval 
 
 ```ts
 resolved:boolean
-```
-
-### `host.agentConfig` — Configure the agent backend
-
-Configure the agent backend (mock/aider/claude) — panel and RPC surfaces only; not on mcp (the strongest attack surface outside the trust gate stays closed). ⚠ `config.command` is no longer accepted (R200/#139): the executable comes from a fixed table; to point elsewhere set VV_AIDER_BIN / VV_CLAUDE_BIN in the host process environment (the desktop shell has no workspace-trust concept, so the equivalent is closing the "executable arrives over the wire" path)
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "backend": {
-      "type": "string",
-      "enum": [
-        "mock",
-        "aider",
-        "claude"
-      ],
-      "description": "agent backend; mock = bundled demo (no deps), aider = open-source free models, claude = Anthropic"
-    },
-    "config": {
-      "type": "object",
-      "description": "Backend settings: model (aider; a local Ollama endpoint works) / apiKey (claude) / command (overrides the default) / permissionMode (claude; see its enum — default when unset, which disallows native write tools).",
-      "properties": {
-        "model": {
-          "type": "string"
-        },
-        "apiKey": {
-          "type": "string"
-        },
-        "command": {
-          "type": "string"
-        },
-        "permissionMode": {
-          "type": "string",
-          "enum": [
-            "default",
-            "acceptEdits",
-            "plan",
-            "auto",
-            "dontAsk",
-            "bypassPermissions"
-          ],
-          "description": "Claude permission mode. WARNING: bypassPermissions means \"skips all safety checks\" per the official docs — native tools confirm nothing, bypassing the four gates and the .vv/audit ledger here. The panel says it out loud and a line goes into the ledger as agent.posture."
-        }
-      }
-    }
-  }
-}
-```
-
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
-
-```ts
-null
-```
-
-### `host.agentRun` — Run one agent turn
-
-Run one agent turn (host backend spawns a child process, streams NDJSON back). The gate equivalent differs per shell: the extension uses the workspace-trust gate (untrusted ⇒ NOT_APPROVED); the desktop has no trust concept and is covered by two in-place gates: (1) "the executable never comes over the wire" (R200/#139) and (2) an un-gated posture named by the project itself must first be picked by hand in this window (R309: when `.vscode/settings.json` sets the backend to aider / `permissionMode:"bypassPermissions"` and nobody clicked it in this window, the turn never starts - one error line goes to the screen and one NOT_APPROVED row to the ledger, because a "release" read from a downloaded project means nobody was present to agree; after the panel picked it, turns run as before with no per-turn prompt). Panel and native RPC only; not on mcp
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "sessionId": {
-      "type": "string",
-      "description": "session id for this turn (SPA-generated, used to pair streamed events)"
-    },
-    "prompt": {
-      "type": "string",
-      "description": "the user instruction for the agent"
-    }
-  },
-  "required": [
-    "sessionId",
-    "prompt"
-  ]
-}
-```
-
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
-
-```ts
-accepted:true
 ```
 
 ### `host.appendOutput` — Write output panel
@@ -1759,7 +1673,8 @@ apiVersion:string, schemaVersion:string|null, surfacesGlobal:Record<string,boole
 
 ## 尚未收编（第二批挂账）
 
-- webview RPC：待迁 **0** 颗（契约 rpc 面在册 24 颗已全部走 `executeTool`；名册正本＝`dispatch.ts` 那颗 `RPC_METHODS`，对账锁拿它与契约 rpc 投影双向钉）。
+- webview RPC：待迁 **0** 颗（契约 rpc 面在册 22 颗已全部走 `executeTool`；名册正本＝`dispatch.ts` 那颗 `RPC_METHODS`，对账锁拿它与契约 rpc 投影双向钉）。
+- 桌面独有 **2** 颗（agentConfig / agentRun）——契约行留着喂桌面 `gate_rpc`，扩展壳有意⛔ 设 handler（R344 用户硬尺②：扩展壳⛔ 自带 AI 面；分岔登记＝`tauriMirror` 那颗 deskOnly）。
 - 契约上账、非 rpc 面且⛔ registry handler：**0** 颗（（无））——这几颗现在由命令面板直调 Extension Host 里的实现，绕开 executeTool。
 - 反向（registry 有 handler 而契约⛔ 上账）：**0** 颗（（无））。
 - OS 拖入的字节流写盘（拖拽 writeDropped 内联中）。

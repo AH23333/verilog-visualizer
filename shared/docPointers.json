@@ -42,7 +42,10 @@
     { "name": ".vv/env.json", "why": "CONFIG_PROTOCOL §… 那张「计划中的工程侧档」表里的一行，❌ 列＝本版⛔ 落盘；本仓⛔ 拥有它。" },
     { "name": ".vv/runtime.json", "why": "同上那一族：会话状态出现时才建，本版⛔ 该存在。" },
     { "name": "app_config_dir/last-project.json", "why": "那颗前缀＝宿主配置目录的**占位写法**（Rust 侧由 `app_config_dir()` 现算），⛔ 一颗仓库目录。" },
-    { "name": "src-tauri/src/project.rs", "why": "R328 指针纠偏的靶子：名册 #157 owner 曾把主人写成这颗档——它**从不存在**（真身＝`src-tauri/src/main.rs` 的 `resolve_startup_root`）。§8GE 那句引述的正是这条登记谎的原文，说的就是「它从不在场」。" }
+    { "name": "src-tauri/src/project.rs", "why": "R328 指针纠偏的靶子：名册 #157 owner 曾把主人写成这颗档——它**从不存在**（真身＝`src-tauri/src/main.rs` 的 `resolve_startup_root`）。§8GE 那句引述的正是这条登记谎的原文，说的就是「它从不在场」。" },
+    { "name": "extension/src/agentRuntime.ts", "why": "R344（用户硬尺②）整颗摘除的扩展侧 agent 运行时：活档（PRODUCT_FORM／GATE_LAYERS）那些句子是 R161–R309 当时审阅与闸层叙述的现场记录，⛔ 追改历史句；代码侧引用已随本批改写成今日真相，桌面壳同臂的真身＝`src-tauri/src/agent.rs`。" },
+    { "name": "tests/unit/agentRuntime.test.ts", "why": "同一批摘除的对应单测档：GATE_LAYERS／PRODUCT_FORM 那几句在数当时的闸层账（历史叙述，说的正是它曾经在场）。" },
+    { "name": "agentMcp.test.ts", "why": "同批摘除的跨壳对账单测：PRODUCT_FORM §13 那行 R188 证人的现场记录（历史叙述，⛔ 追改）。" }
   ],
   "exemptPrefixes": [
     { "prefix": ".tmpbuild/", "why": "批内探针／台架产物：刻意为 gitignored，那句记的是「当时跑过什么」，⛔ 承诺今天还在盘上。" },
@@ -80,6 +83,12 @@
       "names": ["2.10.2/config.rs"],
       "where": "cargo registry 缓存里 `tauri` 那颗 crate 的源（目录名就是版本号 ⇒ 天然⛔ 在本仓索引里）。",
       "why": "说的是那份配置结构的字段落点；版本一漂那颗行号就归另一份镜像，所以它只可能被点名、⛔ 可能被现读。"
+    },
+    {
+      "label": "R344 摘除的扩展侧 agent 运行时（历史行号指针）",
+      "names": ["extension/src/agentRuntime.ts"],
+      "where": "曾住本仓 extension/src/，R344（用户硬尺②）整颗摘除——盘上已无这颗档，行号只对得上当时那一版。",
+      "why": "PRODUCT_FORM §13 那颗 `:77` 行号指针是 R162／R188 当时审阅的现场记录，⛔ 追改历史句；档摘除后解析⛔ 到＝按库外口径点名归档（两壳同臂的真身＝`src-tauri/src/agent.rs`）。"
     }
   ]
 }

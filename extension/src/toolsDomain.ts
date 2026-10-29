@@ -986,9 +986,14 @@ registerTool({
       const contractIds = Object.keys(c.tools);
       // 漂移分两颗，⛔ 合成一颗喊"有问题"：registeredOffContract＝契约在说谎（闸①当场拒，真故障）；
       // pendingHandlers＝契约上了账而 handler 还没收编（文档挂账清单，系统照常可用）。
+      // R344（用户硬尺②）分岔登记：契约里 host.agentConfig／host.agentRun 两颗是**桌面独有**面
+      // （桌面 gate_rpc 运行时真吃契约那两行），扩展壳有意⛔ 设 handler——它们⛔ 是「挂账待收编」
+      // （挂账＝文档欠账而系统照常可用；这两颗在扩展壳是永久有意缺席，报进 pendingHandlers＝永远响的假告警）。
+      // 这颗册与 tauriMirror ①／argTypesRoster／vscodeShell 三处测试的 DESK_ONLY_RPC 同一颗，⛔ 静默。
+      const DESK_ONLY_TOOLS = new Set(['host.agentConfig', 'host.agentRun']);
       const drift = {
         registeredOffContract: ids.filter((i) => !c.tools[i]),
-        pendingHandlers: contractIds.filter((i) => !getTool(i)),
+        pendingHandlers: contractIds.filter((i) => !getTool(i) && !DESK_ONLY_TOOLS.has(i)),
       };
       const override = apiOverrideSnapshot();
       const grants = grantsSnapshot();

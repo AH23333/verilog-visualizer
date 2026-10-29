@@ -1,6 +1,6 @@
 {
   "vv.description": "Verilog 可视化与数字电路沙盒（digitaljs 仿真）在 VS Code 内的宿主壳",
-  "vv.untrusted": "不受信任的文件夹下仍可浏览、渲染电路与 Verilog 综合：Yosys/DigitalJS 均为随扩展打包的 WASM，工作区内容只按文本读取。AI 面板的 agent 能力（spawn mock/aider/claude 子进程）与写入工作区需要受信任的文件夹——未信任时会被信任闸拦下。",
+  "vv.untrusted": "不受信任的文件夹下仍可浏览、渲染电路与 Verilog 综合：Yosys/DigitalJS 均为随扩展打包的 WASM，工作区内容只按文本读取。写入工作区（文件工具／导出／外部 MCP 桥）需要受信任的文件夹——未信任时相关调用会被信任闸拦下。（R344：扩展不再自带 AI 面板、不再 spawn agent 后端；外部 agent 经 MCP 接入。）",
   "vv.container.code": "代码编译",
   "vv.container.sandbox": "沙盒编辑",
   "vv.view.codeFiles": "文件",
@@ -69,6 +69,5 @@
     "vv.config.verilogViz.agent.backend": "「AI 助手」面板对接哪一颗 coding agent。名单的主人是 `shared/agentBackends.json`；这台机器跑不动的那几颗仍然列在名单里，旁边写着为什么。要指到别的可执行文件＝在启动 VS Code 的环境里设 `VV_AIDER_BIN`／`VV_CLAUDE_BIN`／`VV_NODE`（线上传命令行一律不收，R200／#139）。",
   "vv.config.verilogViz.agent.backend.label0": "内置 mock（不起外部进程）",
   "vv.config.verilogViz.agent.backend.label1": "Aider 命令行",
-  "vv.config.verilogViz.agent.backend.label2": "Claude Code 命令行",
-  "vv.cmd.verilogViz.agent.pickBackend": "AI 助手：挑选后端"
+  "vv.config.verilogViz.agent.backend.label2": "Claude Code 命令行"
 }

@@ -20,8 +20,9 @@ import { capInfo } from '../../shared/projectScan';
 import { foldVVSettings, validateVVWrite, VV_SPECS, VV_WRITEABLE } from '../../shared/hostConfig';
 import { parseJsonc } from '../../shared/jsonc';   // R262／#158：那份档的格式主人（与桌面 Rust `strip_jsonc` 成对判）
 import { withPartialWrite } from '../../shared/partialWriteFacts';   // R291：批次写面中途坏时那句落点事实（桌面镜像＝`partial_write.rs`，成对判据同一张夹具）
-import { runAgent, setAgentConfig, getAgentState, agentPosture, agentReadout, type AgentConfig, type AgentBackend } from './agentRuntime';
-import { auditToolCall } from './apiAudit';
+// R344（用户硬尺②）：`./agentRuntime` 的 import 随扩展侧 agent 运行时整颗摘除——扩展⛔ 自带 AI 引擎，
+// agent 面只在桌面壳（`agent.rs`）；外部 agent 走 MCP 桥（`mcpBridge.ts`／`mcp/mcp-server.cjs`，与运行时零耦合）。
+// 同批：`auditToolCall` 的 import 随 agentRun 臂摘除（它在本档的唯一用点就是那一臂的 posture 行）。
 import { writeWithSnapshotFs } from './snapshots';   // R280／#179
 import { listSnapshotVersions, restoreSnapshot } from './rollback';   // R289／#191 消费端（两壳同名臂）
 
@@ -126,10 +127,8 @@ export function broadcastBindingsChanged(): void {
   for (const w of sinks) void w.postMessage({ vvh: 'push', op: 'bindingsChanged' });
 }
 
-/** agent 子进程流式事件 → 活画布（ChatPanel 经 onAgentEvent 收）。一条事件一个 push。 */
-export function broadcastAgentEvent(event: unknown): void {
-  for (const w of sinks) void w.postMessage({ vvh: 'push', op: 'agent', event });
-}
+/* R344（用户硬尺②）：`broadcastAgentEvent`（agent 子进程流事件 → 画布）随扩展侧 agent 运行时整颗摘除——
+   扩展壳⛔ 自带 AI 交流框，agent 事件流只在桌面壳有主人（`agent.rs` 自己推 op:'agent'）。 */
 
 /* ============ 六颗能力 ============ */
 
@@ -155,7 +154,8 @@ function sanitizeRelName(raw: unknown, fallback: string): string {
 export const RPC_METHODS = [
   'getConfig', 'updateConfig', 'saveExportFile', 'publishProblems', 'appendOutput', 'copyToSandbox',
   'importLegacyData', 'getAllBindings', 'setDocBindings', 'jumpToSource',
-  'agentConfig', 'agentRun',
+  // R344（用户硬尺②）：`agentConfig`/`agentRun` 两颗从扩展壳名册摘除——扩展⛔ 自带 AI 引擎（spawn 能力一并走），
+  // 名册仍保 22 颗；桌面壳的这两颗臂照旧（protocol.rs），分岔在 tauriMirror 登记为 deskOnly。
   'listDocs', 'openDoc', 'newDoc',
   'listSources', 'readSource', 'writeTextFile', 'agentApproval', 'status', 'compileLogSnapshot',
   'revealLastExport',
@@ -670,9 +670,9 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       const grants = grantsRoster();
       // R200／#117：审计现状进姿态读数——桌面那颗 `status_json` 同键（两壳键集⛔ 同＝§4 老纪律），
       // 桌面角标吃它说一句，扩展壳这边 `sys.selfCheck` 本来就在答同一组数（⛔ 第二份主人，只是换个出口）。
-      // R200／#115：再加一段 `agent`＝"现在哪颗后端在答 ＋ 这台机器跑得动哪几颗"（面板抬头那句"AI 助手"的数据源；
-      // 名册与判据住 `shared/agentBackends.ts`，桌面 `agent.rs::readout` 吃同一份 JSON）。
-      return { shell: 'vscode', gatesPresent: true, bridgeListening: b.listening, pendingApprovals: pendingApprovalCount(), override, grants, audit: await auditChannelState(context), agent: agentReadout(),
+      // R344（用户硬尺②）：扩展壳 status ⛔ 再带 `agent` 段——那段的另一个主人（扩展侧 agent 运行时）本批整颗摘除，
+      // 桌面 `status_json` 仍带 agent（`agent.rs::readout`），这一颗键集差进 rpcReplyFaces 的 `diverge` 登记在案。
+      return { shell: 'vscode', gatesPresent: true, bridgeListening: b.listening, pendingApprovals: pendingApprovalCount(), override, grants, audit: await auditChannelState(context),
         // R200／#157：与桌面 `status_json` 同键——那颗目录**各自报自己的真值**（这边＝工作区文件夹，
         // 桌面那边可能是"启动带的"/"上次挑的"/"还没选"），⛔ 借同桌那颗字的语义（#145 那一族的反面）。
         projectRoot: projectRoot(context).fsPath, projectRootSource: 'workspaceFolder' };
@@ -694,48 +694,9 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       return null;
     }
 
-    // agent：配置后端（mock/aider/claude）+ 跑一轮（spawn 子进程、流式事件经 push 回传，不阻塞 RPC）
-    case 'agentConfig': {
-      // 信任闸（R161 产品形态安全闭环）：agent＝spawn 外部 CLI，未信任文件夹⛔ 跑得——
-      //   manifest 的 restrictedUntrustedWorkspaces 只是给人看的横幅，这一闸才是挡事的（声明与执行两权分立，同 fs.delete 的 HITL 思路）。
-      if (!vscode.workspace.isTrusted) {
-        throw new ToolError('NOT_APPROVED', '[API_NOT_APPROVED] agent：当前工作区不受信任，外部进程不予启动', '', '先对该文件夹执行『Manage Workspace Trust』；画布浏览/编译（Yosys WASM）不受此闸影响');
-      }
-      const b = String(args.backend || 'mock');
-      const backend: AgentBackend = b === 'aider' || b === 'claude' ? b : 'mock';
-      // R200／#139：`config.command` ⛔ 收（那颗原本能原样进 `spawn()` 的可执行位＝任意子进程启动）。
-      // 拒单要说清替代路（环境变量），⛔ 静默收下又⛔ 用它——调用方以为配好了、实际什么都没改，是最难查的那一类。
-      const cfgIn = (args.config || {}) as Record<string, unknown>;
-      if (cfgIn.command !== undefined) {
-        throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] host.agentConfig：实参里那颗 `command` ⛔ 收——可执行文件⛔ 从线上来（R200／#139）。要换路径请在启动宿主的进程环境里设 VV_AIDER_BIN／VV_CLAUDE_BIN（mock 用宿主自身运行时）。', '', '两壳同一刀：桌面 agent.rs::set_config 也拒这一颗');
-      }
-      setAgentConfig(backend, cfgIn as AgentConfig);
-      return null;
-    }
-    case 'agentRun': {
-      // 信任闸（R161 产品形态安全闭环）：agent＝spawn 外部 CLI，未信任文件夹⛔ 跑得——
-      //   manifest 的 restrictedUntrustedWorkspaces 只是给人看的横幅，这一闸才是挡事的（声明与执行两权分立，同 fs.delete 的 HITL 思路）。
-      if (!vscode.workspace.isTrusted) {
-        throw new ToolError('NOT_APPROVED', '[API_NOT_APPROVED] agent：当前工作区不受信任，外部进程不予启动', '', '先对该文件夹执行『Manage Workspace Trust』；画布浏览/编译（Yosys WASM）不受此闸影响');
-      }
-      const cwd = projectRoot(context).fsPath;
-      const extensionPath = context.extensionPath;
-      // R188（§4#13）：这一轮 agent 被给了多大面，**必须进账**。`host.agentRun` 那行只说"跑了一次"，
-      // 而"这一次它手上的原生写面是摘掉的还是 bypassPermissions 全开"才是排障与安全复盘要看的那一句。
-      // 用与 agentRuntime 拼 argv 时同一颗 `agentPosture()`——⛔ 两处各算一次＝屏幕上说的与账上记的对不上。
-      const p = agentPosture(getAgentState().backend, getAgentState().config);
-      auditToolCall(context, {
-        tool: 'host.agentRun', ref: 'agent.posture', subject: caller.subject, channel: caller.surface,
-        verdict: 'auto', ms: 0, args: {},
-        note: `backend=${p.backend} mode=${p.mode} gated=${p.gated} nativeTools=${p.nativeTools}`
-          + (p.unknown ? ` permissionMode⛔ 认识(${p.requested})` : ''),
-      });
-      void runAgent(
-        { sessionId: String(args.sessionId || ''), prompt: String(args.prompt || ''), cwd, extensionPath },
-        broadcastAgentEvent,
-      );
-      return { accepted: true };
-    }
+    /* R344（用户硬尺②）：`agentConfig`/`agentRun` 两臂整颗摘除——扩展壳⛔ 自带 AI 引擎（spawn mock/aider/claude
+       的运行时 `agentRuntime.ts` 同批删除）。桌面壳的同名臂照旧（protocol.rs→agent.rs），两颗臂的分岔在
+       `tests/unit/tauriMirror.test.ts` 登记为 deskOnly（apiRequired 名册仍保 24——桌面 include_str! 吃它）。 */
 
     default:
       // 走到这里＝名册上有这颗而 switch 漏了一体（迁移时的真 bug 形状）。喊得响过"静默返回 undefined"。
@@ -859,28 +820,8 @@ export const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema 
       required: ['file'],
     },
   },
-  agentConfig: {
-    title: '配置 agent 后端',
-    schema: {
-      type: 'object',
-      properties: {
-        backend: { type: 'string', enum: ['mock', 'aider', 'claude'], description: 'agent 后端；mock＝内置演示（免依赖），aider＝开源免费模型，claude＝Anthropic' },
-        config: {
-          type: 'object',
-          description: '后端配置：model（aider 用，可填本地 Ollama 端点）/ apiKey（claude 用）/ command（覆盖默认命令）/ permissionMode（claude 用，见那颗 enum；缺省＝default，原生写面被摘掉）',
-          properties: {
-            model: { type: 'string' },
-            apiKey: { type: 'string' },
-            command: { type: 'string' },
-            // 名单由 `agentRuntime.PERMISSION_MODES` 那一份说了算（2026-10-22 现读官方 docs/en/permission-modes），
-            // ⛔ 在这里另抄一份＝两份真相；对账归 `tests/unit/agentMcp.test.ts` 的 R188 那一档（两壳＋这颗 enum 三份逐颗相等），
-            // 而这两句 description 的英文项由 i18n 完备闸钉（漏翻当场红——本轮就是被它抓出来的）。
-            permissionMode: { type: 'string', enum: ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'], description: 'claude 的许可档。⚠ `bypassPermissions`＝官方说法"skips all safety checks"：原生工具不做任何确认，绕开这里的四道闸与 .vv/audit 账——面板会喊出来，账上也记一行 `agent.posture`' },
-          },
-        },
-      },
-    },
-  },
+  /* R344（用户硬尺②）：`agentConfig`/`agentRun` 两颗 schema 随扩展壳同名臂整颗摘除（桌面壳的必填与实参形状
+     仍由 `shared/apiRequired.json` 的 `methods`/`required`/`argTypes` 三段正本供着——protocol.rs include_str! 吃同一份）。 */
   status: {
     title: '读壳的姿态',
     schema: { type: 'object', properties: {} },
@@ -942,18 +883,6 @@ export const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema 
       type: 'object',
       properties: { path: { type: 'string', description: '根相对路径；射程＝编译域 .v/.sv/.vh ∪ 部件 .djs/.gate，单颗有字节帽' } },
       required: ['path'],
-    },
-  },
-  agentRun: {
-
-    title: '跑一轮 agent',
-    schema: {
-      type: 'object',
-      properties: {
-        sessionId: { type: 'string', description: '本轮会话 id（SPA 生成，用于回传事件配对）' },
-        prompt: { type: 'string', description: '用户给 agent 的指令' },
-      },
-      required: ['sessionId', 'prompt'],
     },
   },
   revealLastExport: {

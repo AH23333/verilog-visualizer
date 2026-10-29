@@ -203,13 +203,6 @@
       "class": "姿态与临时"
     },
     {
-      "file": "extension/src/agentRuntime.ts",
-      "n": 1,
-      "at": "fs.writeFileSync(file, JSON.stringify({",
-      "what": "给外部 agent 的临时 mcp 配置档（桌面那颗的镜像）",
-      "class": "姿态与临时"
-    },
-    {
       "file": "extension/src/apiAudit.ts",
       "n": 1,
       "at": "vscode.workspace.fs.writeFile(file, new TextEncoder().encode(cap.join",

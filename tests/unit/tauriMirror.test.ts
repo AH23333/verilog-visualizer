@@ -1,6 +1,8 @@
 /**
  * R161 双壳漂移闸（ PRODUCT_FORM §1.1 / §4#1-10 的"两壳同一套线协议"从口头契约变闸门）：
- * Tauri 的 Rust 端是 TS 宿主的**手写镜像**（protocol.rs↔dispatch.ts、agent.rs↔agentRuntime.ts、垫片↔webview 信封）。
+ * Tauri 的 Rust 端是 TS 宿主的**手写镜像**（protocol.rs↔dispatch.ts、垫片↔webview 信封）。
+ * R344（用户硬尺②）后 agent.rs 那半边的 TS 镜像（extension/src/agentRuntime.ts）整颗摘除——
+ * 桌面 agent 运行时成**单侧**（分岔登记在① 的 deskOnly 与 rpcReplyFaces 的 diverge），本闸照看桌面那半。
  * vscodeShell 那把锁只管 TS↔TS 两侧，Rust 半边此前无人对账——给宿主加一颗 RPC 而忘补 Rust，桌面壳上就是
  * 静默"按了没反应"。本闸读三份**源码文本**做双向对账（与"名册↔实现体"锁同族思想：⛔ 运行期才炸）。
  * 文件缺失即红（Rust 半边被重构掉也要喊，而不是"扫不到就算绿"）。
@@ -25,27 +27,33 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // 剥掉自检区再钉（与 cargo 自检自己的 `own` 同一剥法：`split("\n#[cfg(test)]")` 取前半）。
   const protoProd = proto.split('\n#[cfg(test)]')[0];
   const rsAgent = read('src-tauri/src/agent.rs');
-  const tsAgent = read('extension/src/agentRuntime.ts');
   const agentHost = read('src/lib/host/agentHost.ts');
   const indexHtml = read('index.html');
   const docHtml = read('doc.html');
   const appHtml = read('app.html');
 
-  // ① 方法集等式：dispatch 的 RPC_METHODS ↔ protocol.rs 的 match "x" => 臂
+  // ① 方法集等式：dispatch 的 RPC_METHODS ↔ protocol.rs 的 match "x" => 臂。
+  // R344（用户硬尺②）：扩展壳摘除 agent 运行时后两壳名册**有意**差两颗（agentConfig/agentRun 只在桌面）——
+  // 分岔登记在此（DESK_ONLY_RPC），⛔ 静默：多差一颗＝红；登记的哪颗桌面不再有＝过期登记也红。
+  const DESK_ONLY_RPC = ['agentConfig', 'agentRun'];
   const roster = [...(dispatch.match(/export const RPC_METHODS = \[([\s\S]*?)\] as const;/)?.[1] ?? '').matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1]);
   expect(roster.length, 'dispatch 名册抽取失败（正则失配＝闸瞎）').toBeGreaterThanOrEqual(10);
   const rustArms = [...(proto.match(/match method \{([\s\S]*?)\n {4}\}/)?.[1] ?? '').matchAll(/"([a-zA-Z]+)" =>/g)].map((m) => m[1]);
   expect(rustArms.length, 'protocol.rs 方法臂抽取失败（match 形状变了要同步改本闸）').toBeGreaterThanOrEqual(10);
-  it('RPC 方法集双壳等式（Rust 少一颗＝桌面壳静默失灵；多一颗＝死码）', () => {
-    expect(rustArms.filter((m) => !roster.includes(m)), 'Rust 多出的臂').toEqual([]);
+  it('RPC 方法集等式：扩展名册 ⊆ Rust 臂，差额恰＝登记在案的两颗（R344）', () => {
+    expect(rustArms.filter((m) => !roster.includes(m) && !DESK_ONLY_RPC.includes(m)), 'Rust 多出的臂（未登记＝扩展壳静默失联）').toEqual([]);
     expect(roster.filter((m) => !rustArms.includes(m)), 'Rust 漏填的 RPC').toEqual([]);
+    expect(DESK_ONLY_RPC.filter((m) => !rustArms.includes(m)), '登记的 deskOnly 不在桌面臂上＝过期登记（该销账）').toEqual([]);
+    expect(roster.filter((m) => DESK_ONLY_RPC.includes(m)), 'deskOnly 那两颗又回到了扩展名册＝登记过期（该销账）').toEqual([]);
   });
 
   // ①-b（R163-A）：必填闸的共享真相——apiRequired.json ↔ dispatch RPC_SCHEMAS.required 逐颗相等（缺＝桌面闸看假册）。
+  // R344：apiRequired.json **不动**（24 颗全保——桌面 protocol.rs/gates.rs 的 include_str! 消费链要吃满），
+  // 扩展名册 22 颗 ⊆ fixture 24 颗，差额恰＝DESK_ONLY_RPC 那两颗（fixture 里留着喂桌面）。
   const reqFixtures = JSON.parse(read('shared/apiRequired.json'));
-  it('fixture 必填表 ↔ RPC_SCHEMAS.required 逐颗相等（R163-A；名册颗数同钉）', () => {
-    expect(roster.length, '名册颗数（R163-A 17＝写正文；R163-C 18＝审批回执；R195 19＝姿态读数；R202 20＝编译留档；R203 21＝就地改设置；R212 22＝一键开目录；R289 23＝版本清单；R289 24＝退回一版）').toBe(24);
-    expect([...reqFixtures.methods].sort(), 'fixture 名册 vs dispatch 名册分家').toEqual([...roster].sort());
+  it('fixture 必填表 ⊇ RPC_SCHEMAS.required 逐颗相等（R163-A；名册颗数同钉；差额＝deskOnly 登记）', () => {
+    expect(roster.length, '扩展名册颗数（R163-A 17＝写正文；R163-C 18＝审批回执；R195 19＝姿态读数；R202 20＝编译留档；R203 21＝就地改设置；R212 22＝一键开目录；R289 23＝版本清单；R289 24＝退回一版；R344 22＝扩展壳摘除 agent 运行时）').toBe(22);
+    expect([...reqFixtures.methods].sort(), 'fixture 名册 vs dispatch 名册∪deskOnly 分家').toEqual([...roster, ...DESK_ONLY_RPC].sort());
     const seg = dispatch.slice(dispatch.indexOf('const RPC_SCHEMAS'), dispatch.indexOf('export function registerRpcTools'));
     expect(seg.length, 'RPC_SCHEMAS 抽不到＝这把尺瞎').toBeGreaterThan(200);
     for (const m of roster as Array<(typeof roster)[number]>) {
@@ -58,6 +66,10 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
       const tsReq = reqRe ? reqRe[1].split(',').map((s) => s.trim().replace(/'/g, '')).filter(Boolean).sort() : [];
       const fixReq = [...((reqFixtures.required as Record<string, string[]>)[m] ?? [])].sort();
       expect(tsReq, m + '：schema 必填与册分家（fix=' + fixReq + ' ts=' + tsReq + '）').toEqual(fixReq);
+    }
+    // R344 反向钉：deskOnly 那两颗的 schema 条目随臂一起摘（留一颗死 schema＝养瞎闸——名册里没有的方法永远轮不到被问）。
+    for (const m of DESK_ONLY_RPC) {
+      expect(seg, m + ' 的 RPC_SCHEMAS 死条目还在＝臂摘了 schema 没摘').not.toContain('\n  ' + m + ': {');
     }
   });
 
@@ -85,25 +97,27 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(Number(rsCap![1]) * Number(rsCap![2]), 'Rust 写帽分家').toBe(tsCap);
   });
 
-  // ①-f（R200／#139）：起外部进程那颗**可执行文件的来路**。桌面壳⛔ "工作区信任"可借（扩展壳那道闸住的是它），
-  // 所以两壳一起把"线上传可执行文件"这条路关掉：表定死三颗，覆盖只走机器本地环境变量。
+  // ①-f（R200／#139）：起外部进程那颗**可执行文件的来路**。R344（用户硬尺②）后扩展壳⛔ 再起 agent 后端
+  // （外部 agent 经 MCP 桥接入＝硬尺①），这颗尺变**桌面单侧**：桌面壳⛔ "工作区信任"可借，所以把
+  // "线上传可执行文件"这条路关掉：表定死三颗，覆盖只走机器本地环境变量。
   // 为什么只有静态对账抓得到：这颗的坏形状是"一边改了键名/一边还留着读 config.command"——跑得通、测得出绿，
   // 只是某一发 RPC 能起任意进程，而那种事⛔ 会在任何一次功能测试里现形。
-  it('agent 可执行文件的来路两壳同形：固定表 + env，⛔ 从线上来（R200／#139）', () => {
-    // 两颗**外部 CLI** 的覆盖键必须逐字同名（换 aider/claude 的安装路径是同一句话，两壳各说一套＝用户按文档设了没生效）。
+  it('agent 可执行文件的来路：桌面固定表 + env，⛔ 从线上来（R200／#139；R344 扩展壳不再起后端）', () => {
+    // 两颗**外部 CLI** 的覆盖键必须逐字在场（换 aider/claude 的安装路径是同一句话，按文档设了没生效）。
     for (const k of ['VV_AIDER_BIN', 'VV_CLAUDE_BIN']) {
-      expect(tsAgent, `扩展壳⛔ 认得 ${k}＝两壳键名分家`).toContain(k);
-      expect(rsAgent, `桌面壳⛔ 认得 ${k}＝两壳键名分家`).toContain(k);
+      expect(rsAgent, `桌面壳⛔ 认得 ${k}＝覆盖键分家`).toContain(k);
     }
-    // ⚠ 一颗**有意的不对称**（登记在此而⛔ 抹平）：外部 CLI 两颗两壳同键名，mock 那颗运行时不同——
-    // 扩展壳跑自家脚本用宿主自身 `process.execPath`（它本来就是 node），桌面壳⛔ 等价物，只能退 `VV_NODE`／PATH 里的 node。
-    // 各钉调用点（⛔ 写"另一边不该出现 VV_NODE"那种话——扩展壳的 MCP 子进程确实按 VV_NODE 起 node，那句是假的）。
-    expect(tsAgent, '扩展壳的 mock 不走宿主自身运行时＝那句登记失效').toContain('cmd = process.execPath;');
+    // ⚠ 一颗**有意的不对称**（登记在此而⛔ 抹平）：外部 CLI 两颗同键名，mock 那颗运行时不同——
+    // 桌面壳⛔ 等价物，只能退 `VV_NODE`／PATH 里的 node。
     expect(rsAgent, '桌面壳的 mock 表里少了 ("VV_NODE", "node")＝打包壳 PATH 不可赌那句没人管了').toContain('("VV_NODE", "node")');
     // 钉调用点（⛔ 只比表：表在而调用点折回线上实参＝闸没了，正是本批之前的那副脸）
     expect(rsAgent, '桌面又出现 `cfg.command`＝线上来的一颗可执行文件又活了').not.toMatch(/cfg\.command/);
-    expect(tsAgent, '扩展又出现 `config.command ||`＝线上来的一颗可执行文件又活了').not.toMatch(/config\.command\s*\|\|/);
-    expect(dispatch, '扩展 dispatch ⛔ 再拒这颗（拒单才说得出替代路，⛔ 静默忽略）').toContain('if (cfgIn.command !== undefined)');
+    // R344 回归禁项：扩展壳 agent 运行时整颗摘除——那颗「拒线上可执行文件才说得出替代路」的臂（旧
+    // `if (cfgIn.command !== undefined)`）随臂一起走了；谁把 runtime 臂搬回来＝这两条当场红。
+    expect(dispatch, '扩展壳 dispatch 又在起 agent 后端（R344 摘除被绕过）').not.toContain('cfgIn');
+    const extMain = read('extension/src/extension.ts');
+    expect(extMain, '扩展壳又 import 起了 agent 运行时（R344 摘除被绕过）').not.toContain("from './agentRuntime'");
+    expect(dispatch, '扩展壳 dispatch 又 import 起了 agent 运行时（R344 摘除被绕过）').not.toContain("from './agentRuntime'");
   });
   // ①-e（R200／#138 的第三对）：`readAudit` 那两颗帽。两颗数一直对齐，而⛔ 一颗尺——
   // 本项为这族记过的脸就是"改一边另一边不会红"（`mcpserver.rs` 文件头那句"帽 500 与契约/扩展壳的 200 分家"
@@ -241,21 +255,19 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
 
   // ①-j（R200／#115）：屏幕上那句"谁在答"。缺陷不是崩而是**说假话**：面板抬头恒定"AI 助手"、每行前缀逐字 `AI:`，
   // 而 `AgentHost.configure` 在 `src/**` 零调用点＝两壳只能跑 mock 罐头。这一族要三件事同时在场：
-  // 名册一份（shared JSON）·两壳读数同键（backend/model/apiKeyPresent/rows）·面板吃读数而⛔ 吃字面量。
-  it('agent 后端读数：名册一份主人、两壳同键、面板那句念的是真值（R200／#115）', () => {
+  // 名册一份（shared JSON）·桌面读数同键（backend/model/apiKeyPresent/rows）·面板吃读数而⛔ 吃字面量。
+  // R344（用户硬尺②）：扩展壳读数臂摘除——status 的 `agent` 段成**桌面独有**（登记分岔：dispatch 侧反转钉）。
+  it('agent 后端读数：名册一份主人、桌面同键、面板那句念的是真值（R200／#115；R344 扩展壳臂摘除）', () => {
     const rsAgent = read('src-tauri/src/agent.rs');
-    const tsAgent = read('extension/src/agentRuntime.ts');
     const panel = read('src/canvas/ChatPanel.tsx');
     const contract = JSON.parse(read('extension/api/vv-api.defaults.json')) as { tools: Record<string, { returns?: string }> };
-    // ① 名册唯一真源：两壳都读那份 JSON（⛔ 各自再列一份后端名——#139 那张可执行表已经吃过一次"两壳两张表"）
-    expect(rsAgent, '桌面不再读 shared 那份名册＝两壳的后端清单又各自漂').toContain('include_str!("../../shared/agentBackends.json")');
-    expect(tsAgent, '扩展壳不再读 shared 那份名册＝同上').toContain("from '../../shared/agentBackends'");
-    // ② 两壳 status 都交 `agent`，且四颗键同名（⛔ 一壳多一壳少＝§4 老纪律）
+    // ① 名册唯一真源：桌面读那份 JSON（⛔ 再列一份后端名——#139 那张可执行表已经吃过一次"两壳两张表"）
+    expect(rsAgent, '桌面不再读 shared 那份名册＝后端清单又要各自漂').toContain('include_str!("../../shared/agentBackends.json")');
+    // ② 桌面 status 交 `agent`，且四颗键同名；R344：扩展壳⛔ 再交（键级分岔登记在 rpcReplyFaces 的 diverge）
     expect(proto, '桌面 status_json ⛔ 转 agent 段').toContain('"agent": crate::agent::readout(root)');
-    expect(dispatch, '扩展壳 status ⛔ 交 agent 段').toContain('agent: agentReadout()');
+    expect(dispatch, '扩展壳 status 又交 agent 段＝R344 登记的分岔过期（该销账或该回滚，⛔ 静默两头对不上）').not.toContain('agent: agentReadout()');
     for (const k of ['backend', 'model', 'apiKeyPresent', 'rows']) {
-      expect(rsAgent, `桌面 readout ⛔ 交 ${k}＝两壳读数分家`).toContain(`"${k}"`);
-      expect(tsAgent, `扩展壳 agentReadout ⛔ 交 ${k}＝两壳读数分家`).toContain(k);
+      expect(rsAgent, `桌面 readout ⛔ 交 ${k}＝读数分家`).toContain(`"${k}"`);
     }
     expect(contract.tools['host.status']?.returns ?? '', '契约 host.status 的 returns ⛔ 带 agent 段＝说明书比实现旧一轮')
       .toContain('agent:{backend:string,model:string|null,apiKeyPresent:boolean,rows:');
@@ -268,18 +280,21 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // ⑤ 那入口的**活闸锚点**成对钉死（R200 束11 的教训）：束10 把 `title` 改名，而 `r164` 的 boot marker 还按
     // `button[title="AI 助手"]` 认元素 ⇒ 整条臂炸在 30 s 超时上、后面八格⛔ 跑到，而 vitest 45/45・cargo 72/0 全绿
     // ＝⛔ 一把尺知道那颗选择器存在。成对钉＝产品那颗锚与仪器那串选择器少任何一颗都要红。
+    // R344：入口按钮改为 `isDesktopShell()` 门控（扩展壳⛔ 再渲染＝硬尺②），r164 走的又是纯 HTTP 画布（无
+    // `__TAURI__`）⇒ boot marker 迁去常驻的 settings-entry（同款 data-testid 钉法）；产品侧两颗 testid 都在。
     const gate164 = read('tests/r164-desktop-compile-gate.cjs');
     expect(read('src/canvas/CanvasApp.tsx'), '入口那颗⛔ 带 data-testid＝活闸只能按上屏文案认元素（#153 那一族）').toContain('data-testid="agent-entry"');
-    expect(gate164, 'r164 的入口 marker 不再钉那颗 data-testid＝它又去吃上屏文案了（改名就炸整档）').toContain(`marker: 'button[data-testid="agent-entry"]'`);
+    expect(gate164, 'r164 的 boot marker 不再钉那颗 data-testid＝它又去吃上屏文案了（改名就炸整档）').toContain(`marker: 'button[data-testid="settings-entry"]'`);
     // ④ 密钥⛔ 外流：读数只交"填了没有"
     expect(rsAgent, '桌面把 apiKey 原值交进了 status（⛔ 上屏⛔ 进账同一条底线）').not.toMatch(/"apiKey":\s/);
-    expect(tsAgent, '扩展壳把 apiKey 原值交进了 status').not.toMatch(/apiKey:\s*current\.config\.apiKey/);
   });
 
   // ①-k（R200／#115 后半）：那颗 `verilogViz.agent.backend` 是不是**真有消费者**——#121／#136 那一族的形状是
-  // "在册、可写、两份文档都说了它，而运行期零消费点"。这颗尺要同时咬住四件事：
-  // 名单三处同文（名册／折叠表／设置说明书）·两壳各自的应用点在场·两壳读的是同一颗折叠出口·扩展那颗命令与 package.json 成对。
-  it('agent.backend：名单三处同文，且两壳都有人真读它（R200／#115 后半）', () => {
+  // "在册、可写、两份文档都说了它，而运行期零消费点"。R344（用户硬尺②）后这颗尺的答案改成**登记在案的单侧**：
+  // 消费者＝桌面壳（同一份工程设置里的那颗键，agent.rs 真起后端时读它）；扩展壳零消费＝**有意的**（硬尺②
+  // 摘除自带 AI 面，⛔ 是 #121 那种"忘了接线"）——所以这颗尺两头都钉：桌面的消费链在场・扩展壳的零消费
+  // 别又悄悄长回来（长回来要么销掉这颗登记、要么红着出来）。
+  it('agent.backend：名单三处同文，桌面壳真读它；扩展壳零消费＝R344 登记（R200／#115 后半）', () => {
     const roster = (JSON.parse(read('shared/agentBackends.json')) as { backends: { id: string }[] }).backends.map((b) => b.id).sort();
     const spec = VV_SPECS.find((s) => s.key === 'agent.backend');
     expect(spec, '折叠表里那颗 agent.backend 不见了＝设置与 status 从此分家').toBeTruthy();
@@ -308,22 +323,20 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // R309（安全）同批加的一根针：放开姿态＋本窗口⛔ 亲手选过＝不起进程。判据函数存在而⛔ 被 run() 调＝
     // 那颗闸是画的（R296 那一族「声明得出／⛔ 生产者」），所以钉**调用点**而⛔ 只钉定义。
     expect(rsAgent, '桌面那颗「放开姿态要先在场点头」⛔ 接在 run() 上＝判据白写').toContain('if ungated_without_consent(&picked, &cfg) {');
-    // R310／#199：账上那一行「这一轮给了多大面」两壳同形状。钉的是**四颗键的字面**＋**两壳各自的调用点**
+    // R310／#199：账上那一行「这一轮给了多大面」桌面侧同形状。钉的是**四颗键的字面**＋**调用点**
     // （只钉函数定义＝那行可以白定义着没人落账，R296 那一族「声明得出／⛔ 生产者」在这里的第二副脸）。
-    expect(read('extension/src/dispatch.ts'), '扩展壳那行的键名漂了＝桌面跟着漂才怪（先看在场不在）')
-      .toContain('note: `backend=${p.backend} mode=${p.mode} gated=${p.gated} nativeTools=${p.nativeTools}`');
-    expect(rsAgent, '桌面的姿态串缺键＝两壳账本并读时对不上（扩展壳四颗在前）').toContain(
+    expect(rsAgent, '桌面的姿态串缺键＝两壳账本并读时对不上（四颗在前）').toContain(
       'format!("backend={} mode={} gated={} nativeTools={}", backend_id, p.mode, p.gated, native_tools)');
     expect(rsAgent, '桌面⛔ 把那一行落进账（或落点被搬走）＝「有闸有账」这句话在主发货形态又成假的')
       .toContain('crate::audit::log_ref(&cwd, "agentRun", "agent.posture", "auto", 0,');
-    // 扩展壳：启动一次＋配置变化一次（⛔ 只有一处＝改了设置要重启，他那条规矩）；命令与 package.json 成对
-    const ext = read('extension/src/extension.ts');
-    const hits = ext.split('applyBackendFromSettings(').length - 1;
-    expect(hits, `扩展壳的应用点只有 ${hits} 处（启动＋配置变化各一处，少一处＝改设置要重启或压根不生效）`).toBeGreaterThanOrEqual(2);
-    expect(ext, '那颗"挑后端"的命令没挂处理函数＝说明书里点了颗按不动的按钮').toContain(`registerCommand('verilogViz.agent.pickBackend'`);
-    expect(JSON.stringify(pkg.contributes.commands), '命令在册但⛔ 注册（或反之）＝两颗不同文的入口名单').toContain('verilogViz.agent.pickBackend');
-    const rt = read('extension/src/agentRuntime.ts');
-    expect(rt, '扩展那颗应用函数⛔ 认名册＝它自己发明第四种资格判断').toContain('backendRow(id)');
+    // R344 扩展翼：零消费＝登记终态。三颗反转钉（谁把扩展侧消费长回来＝当场红，要么先改这颗登记）：
+    // ① dispatch ⛔ 再有 agentRun 姿态行；② extension.ts ⛔ 再有「设置→运行期」那颗应用函数；
+    // ③ package.json ⛔ 再有那颗「挑后端」命令（命令在册而⛔ 注册＝#121 那族的第二副脸）。
+    const extMain = read('extension/src/extension.ts');
+    expect(read('extension/src/dispatch.ts'), '扩展壳又把 agentRun 姿态行落进账＝R344 登记过期').not.toContain('agent.posture');
+    expect(extMain, '扩展壳又接上「设置→运行期」那步（applyBackendFromSettings）＝R344 登记过期').not.toContain('applyBackendFromSettings');
+    expect(extMain, '那颗"挑后端"命令又回来了（硬尺②：扩展壳⛔ 自带 AI 面）').not.toContain(`registerCommand('verilogViz.agent.pickBackend'`);
+    expect(JSON.stringify(pkg.contributes.commands), '命令又在册而⛔ 注册＝两颗不同文的入口名单（R344 该摘净）').not.toContain('verilogViz.agent.pickBackend');
   });
 
   // ①-l（R200／#120 前半）：那张"看得见设置"的脸。这里钉的是三件**各自都会悄悄坏**的事：
@@ -517,17 +530,14 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     }
   });
 
-  // ③ agent 后端集三向等式（SPA 类型面 = TS 执行面 = Rust 执行面）
-  it('AgentBackend 三向同源：mock/aider/claude 一颗不多不少', () => {
-    const t = (s: string, re: RegExp) => [...new Set([...s.matchAll(re)].map((m) => m[1]))].sort();
-    const tsRun = t(tsAgent, /backend === '([a-z]+)'/g);
+  // ③ agent 后端集等式（R344：TS 执行面摘除后＝SPA 类型面 = Rust 执行面两向）
+  it('AgentBackend 两向同源：SPA 类型面 = Rust 执行面，mock/aider/claude 一颗不多不少', () => {
     const spa = [...(agentHost.match(/export type AgentBackend = ([^;]+);/)?.[1] ?? '').matchAll(/'([a-z]+)'/g)].map((m) => m[1]).sort();
     const rustIds = [...new Set([...rsAgent.matchAll(/AgentBackend::(\w+) => "([a-z]+)"/g)].map((m) => m[2]))].sort();
     // R200／#115 后半：`set_config` 那三臂 `Some("aider") => AgentBackend::Aider` 被收成一颗 `from_id`（名册当资格、
     // 枚举臂只做拼法）——这颗尺的针跟着搬到 `from_id` 的反查三臂上（⛔ 让"我改了实现而旧针读空"当成通过）。
     const rustCtor = [...new Set([...rsAgent.matchAll(/"([a-z]+)" => Some\(AgentBackend::(\w+)\)/g)].map((m) => m[1]))].sort();
-    expect(tsRun).toEqual(['aider', 'claude', 'mock']);
-    expect(spa.length ? spa : tsRun, 'SPA 类型联合抽取退化为执行面集合').toEqual(['aider', 'claude', 'mock']);
+    expect(spa, 'SPA 类型联合抽取退化为空集').toEqual(['aider', 'claude', 'mock']);
     expect(rustIds, 'Rust `id()` 那三臂与名册分岔').toEqual(['aider', 'claude', 'mock']);
     expect(rustCtor, 'Rust `from_id` 的反查与 `id()` 不同名＝一颗念得出来、另一颗认不回去').toEqual(['aider', 'claude', 'mock']);
   });
@@ -679,22 +689,19 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(proto, '人面建档臂要路由到 _at 本体（desktop 回调已整颗拆除）').toContain('"newDoc" => new_doc_at(root, args, fx)');
   });
 
-  // ⑧ 无桥/裸 CLI 那一刻必须**上屏**（两壳都要）。这颗闸管的是"话与实现齐不齐"：
+  // ⑧ 无桥/裸 CLI 那一刻必须**上屏**。这颗闸管的是"话与实现齐不齐"：
   //    统一调用层的闸与账只在桥在场时成立；桥缺席而屏上仍显示"agent 正在干活"＝假安全。
   //    旧实现只在 console 留一句 warn（用户与面板都看不见），桌面壳当时更是按构造连不上桥（§4#14）。
-  it('桥缺席＝两壳都把"无闸无账"这句话发到面板（⛔ 只写 console）', () => {
-    const ts = read('extension/src/agentRuntime.ts');
-    expect(ts).toContain('if (!mcpArgs.length) {');
-    expect(ts.slice(ts.indexOf('if (!mcpArgs.length) {'), ts.indexOf('if (!mcpArgs.length) {') + 700)).toContain("type: 'text'");
+  //    R344（用户硬尺②）：扩展壳⛔ 再起 agent 后端 ⇒ 这颗闸变**桌面单侧**（面板＝桌面壳的 ChatPanel）。
+  it('桥缺席＝桌面把"无闸无账"这句话发到面板（⛔ 只写 console；R344 扩展壳不再起后端）', () => {
     const rs = read('src-tauri/src/agent.rs');
     // R188 之后那句不再是"裸 CLI 一律无闸无账"，而是**按姿态现算**（默认档已摘原生写面＝它根本改不了文件）。
     // 这颗闸管的那一维没换：面板上必须出现那句后果，且那句话必须由 posture 派生，⛔ 再是一句硬编常量。
     expect(rs).toContain('let posture_line: Option<String> = if !raw_cli');
     expect(rs).toContain('if let Some(line) = posture_line {');
     expect(rs.slice(rs.indexOf('if let Some(line) = posture_line {'), rs.indexOf('if let Some(line) = posture_line {') + 900)).toContain('"vvh": "push"');
-    expect(rs, 'Rust 又把默认档位硬编回 bypassPermissions＝两壳的安全默认岔开').not.toContain('"bypassPermissions".to_string()');
-    // 两颗壳都点到同一件后果（不写字面等式，写"同不可缺"：两侧正文里都得出现账本路径）
-    expect(ts).toContain('.vv/audit');
+    expect(rs, 'Rust 又把默认档位硬编回 bypassPermissions＝安全默认岔开').not.toContain('"bypassPermissions".to_string()');
+    // 那句话必须点到同一件后果（账本路径＝后果的那颗可核实的落点）
     expect(rs).toContain('.vv/audit');
   });
 

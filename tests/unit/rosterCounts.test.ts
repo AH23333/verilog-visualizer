@@ -49,10 +49,15 @@ describe('R220／#125：当前颗数三源对齐（契约 rpc 面 ＝ 必填名�
     expect([...body].sort()).toEqual(roster);
   });
 
-  it('④生成物那句「生成工具数 N」＝契约 tools 颗数（apiDoc 改了却忘跑 api:doc 时，这颗先红）', () => {
+  it('④生成物那句「生成工具数 N」＝契约 tools 减桌面独有分岔那两颗（apiDoc 改了却忘跑 api:doc 时，这颗先红）', () => {
+    // R344（用户硬尺②）：契约保 host.agentConfig／host.agentRun 两行喂桌面 gate_rpc（62），扩展壳
+    // registry 有意⛔ 设 handler（60）——生成器跟 registry 走，颗数主人＝契约−分岔。
+    // 这颗册与 tauriMirror ①／argTypesRoster／vscodeShell／apiDoc 那几处 DESK_ONLY_RPC 同一颗，⛔ 静默。
+    const DESK_ONLY_RPC = ['host.agentConfig', 'host.agentRun'];
     const ref = readFileSync('docs/API_REFERENCE.md', 'utf8');
     const m = /生成工具数 \*\*(\d+)\*\*/.exec(ref);
     expect(m, 'API_REFERENCE 里那颗「生成工具数」不见了').toBeTruthy();
-    expect(Number(m![1]), `生成物写 ${m![1]}，契约现读 ${Object.keys(contract.tools).length}`).toBe(Object.keys(contract.tools).length);
+    const expected = Object.keys(contract.tools).filter((id) => !DESK_ONLY_RPC.includes(id)).length;
+    expect(Number(m![1]), `生成物写 ${m![1]}，契约现读 ${Object.keys(contract.tools).length}（减桌面独有 ${DESK_ONLY_RPC.length} 颗＝${expected}）`).toBe(expected);
   });
 });

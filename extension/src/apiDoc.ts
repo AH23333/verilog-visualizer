@@ -64,16 +64,24 @@ export function renderApiReference(): string {
   //   本文件的立身之本就是「⛔ 手写文档必漂移」，挂账清单当然也不例外，一律从契约×registry 现算。
   const registeredIds = new Set(tools.map((t) => t.id));
   const contractIds = Object.keys(c.tools);
+  // R344（用户硬尺②）分岔登记：这两颗契约行是**桌面独有**面（桌面 gate_rpc 运行时真吃），扩展壳有意
+  // ⛔ 设 handler——⛔ 落进「还没上 registry，正由 dispatch 自己那层壳执行」那句（那是谎：扩展壳谁也不执行它们）。
+  // 与 tauriMirror ①／argTypesRoster／vscodeShell 三处测试的 DESK_ONLY_RPC 同一颗册，⛔ 静默。
+  const DESK_ONLY_RPC = ['host.agentConfig', 'host.agentRun'];
   const off = (surfaces: string) => contractIds.filter((id) => c.tools[id].surfaces.includes(surfaces) && !registeredIds.has(id));
-  const rpcNoHandler = off('rpc');
-  const uiNoHandler = contractIds.filter((id) => !c.tools[id].surfaces.includes('rpc') && !registeredIds.has(id));
+  const rpcNoHandler = off('rpc').filter((id) => !DESK_ONLY_RPC.includes(id));
+  const deskOnly = off('rpc').filter((id) => DESK_ONLY_RPC.includes(id));
+  const uiNoHandler = contractIds.filter((id) => !c.tools[id].surfaces.includes('rpc') && !registeredIds.has(id) && !DESK_ONLY_RPC.includes(id));
   const handlerOffContract = tools.map((t) => t.id).filter((id) => !contractIds.includes(id));
-  const rpcOnContract = contractIds.filter((id) => c.tools[id].surfaces.includes('rpc'));
+  const rpcOnContract = contractIds.filter((id) => c.tools[id].surfaces.includes('rpc') && !DESK_ONLY_RPC.includes(id));
   // ⚠ 这句话必须**随颗数换说法**：上一版无论 0 颗还是 9 颗都印"闸已在跑（dispatch 入口那份内联四闸）"，
   //   RPC 收编完后它就变成一份不存在实现的说明书——生成物也会说谎，而且说得更权威。
   lines.push(rpcNoHandler.length
     ? `- dispatch 的 **${rpcNoHandler.length}** 颗 webview RPC（${rpcNoHandler.map((s) => s.replace(/^host\./, '')).join(' / ')}）——还没上 registry，正由 dispatch 自己那层壳执行。`
     : `- webview RPC：待迁 **0** 颗（契约 rpc 面在册 ${rpcOnContract.length} 颗已全部走 \`executeTool\`；名册正本＝\`dispatch.ts\` 那颗 \`RPC_METHODS\`，对账锁拿它与契约 rpc 投影双向钉）。`);
+  lines.push(deskOnly.length
+    ? `- 桌面独有 **${deskOnly.length}** 颗（${deskOnly.map((s) => s.replace(/^host\./, '')).join(' / ')}）——契约行留着喂桌面 \`gate_rpc\`，扩展壳有意⛔ 设 handler（R344 用户硬尺②：扩展壳⛔ 自带 AI 面；分岔登记＝\`tauriMirror\` 那颗 deskOnly）。`
+    : `- 桌面独有 RPC：0 颗（deskOnly 分岔登记销账＝这颗册该跟着摘）。`);
   lines.push(`- 契约上账、非 rpc 面且⛔ registry handler：**${uiNoHandler.length}** 颗（${uiNoHandler.map((id) => `${id}→${c.tools[id].ref}`).join(' / ') || '（无）'}）——这几颗现在由命令面板直调 Extension Host 里的实现，绕开 executeTool。`);
   lines.push(`- 反向（registry 有 handler 而契约⛔ 上账）：**${handlerOffContract.length}** 颗（${handlerOffContract.join(' / ') || '（无）'}）。`);
   lines.push('- OS 拖入的字节流写盘（拖拽 writeDropped 内联中）。');

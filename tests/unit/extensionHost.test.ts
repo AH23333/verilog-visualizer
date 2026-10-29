@@ -85,7 +85,6 @@ describe('开局面板：判据真的接在 activate 上（⛔ 只是"纯函数�
     expect(vscode.state.panels.length).toBe(0);
     expect([...vscode.state.commands.keys()].sort()).toEqual([
       'verilogVisualizer.refreshTrees', 'verilogVisualizer.revealProjectDir',
-      'verilogViz.agent.pickBackend',
       'verilogViz.auditBindings', 'verilogViz.auditFlush', 'verilogViz.bindParts', 'verilogViz.compileAndShow',
       'verilogViz.completeBindings', 'verilogViz.copyPath', 'verilogViz.deleteFile',
       'verilogViz.duplicateFile', 'verilogViz.duplicateFolder', 'verilogViz.exportSvg',
@@ -3608,39 +3607,10 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect(sc.audit.total).toBe(401);                                                 // 读侧照实报"文件里有 401 行"，其中一行是标记
   });
 
-  it('自检·R188：跑 agent 之前先把"这一轮它有多大面"记进日档（⛔ 只留下"跑了一次"那种读数）', async () => {
-    await boot({ folders: ['D:/p'], seed: { 'D:/p/.vv/keep.txt': 'x' } });
-    const { executeTool } = await import('../../extension/src/toolRegistry');
-    const { flushAudit } = await import('../../extension/src/apiAudit');
-    const c = ctx(PROD) as never;
-    // 这两颗是 **rpc 面专用**（契约里 `surfaces:["rpc"]`，⛔ mcp＝信任闸外的最强攻击面不对外开放），
-    // 所以 caller 得交 `surface:'rpc'` 而⛔ 用那颗 `CALLER_UI`（第三次于同一格踩到：先问"这颗对哪一面开"再挑钥匙）。
-    const RPC = { surface: 'rpc', subject: 'ui', interactive: true } as const;
-    // ⛔ 用 mock 后端（那会真起一颗 node）：这一格要证的只有"落账"那半颗，所以要一颗⛔ 存在的命令让 spawn 空跑。
-    //   R200／#139 之后这颗⛔ 能从实参给（`config.command` 被 dispatch 拒掉了），改走**环境变量**那颗 seam——
-    //   也正是产品对用户说的唯一一条换路径的路（`VV_CLAUDE_BIN`）。spawn 那一发自己 ENOENT，
-    //   `runAgent` 吐 error 事件而⛔ 抛给调用方；标记行在 spawn 之前就已入账。
-    process.env.VV_CLAUDE_BIN = 'vv-no-such-cli';
-    try {
-      await executeTool(c, RPC, 'host.agentConfig', { backend: 'claude', config: {} });
-      expect(await executeTool(c, RPC, 'host.agentRun', { sessionId: 's1', prompt: 'hi' })).toMatchObject({ accepted: true });
-      await flushAudit(c);
-      const key = [...vscode.state.files.keys()].find((k) => k.includes('trace-'))!;
-      const text = new TextDecoder().decode(vscode.state.files.get(key)!);
-      expect(text, '日档里⛔ agent.posture 那行＝跑完 agent 看不出来它当时有多大面').toContain('agent.posture');
-      expect(text, '默认姿态却记成"全开"＝那句话与安全默认相反').toMatch(/mode=default gated=true/);
-      // 放开那一档同样要说得出（同一颗 `agentPosture()`，⛔ 屏幕上说的与账上记的两处各算一次）
-      await executeTool(c, RPC, 'host.agentConfig', { backend: 'claude', config: { permissionMode: 'bypassPermissions' } });
-      await executeTool(c, RPC, 'host.agentRun', { sessionId: 's2', prompt: 'hi again' });
-      await flushAudit(c);
-      expect(new TextDecoder().decode(vscode.state.files.get(key)!)).toMatch(/mode=bypassPermissions gated=false/);
-    } finally {
-      delete process.env.VV_CLAUDE_BIN;
-    }
-    // #139 那一刀的正件：线上来一颗可执行文件＝当场拒，且说得出替代路（⛔ 静默收下又⛔ 用它）。
-    await expect(executeTool(c, RPC, 'host.agentConfig', { backend: 'claude', config: { command: 'C:/tmp/evil.exe' } }))
-      .rejects.toMatchObject({ code: 'BAD_ARGS', message: expect.stringContaining('VV_CLAUDE_BIN') });
-  });
+  // 自检·R188（跑 agent 前先记 posture 进日档）那测随 R344（用户硬尺②）整颗摘除：扩展壳的
+  // host.agentConfig／host.agentRun 两臂（dispatch.ts）随 AI 面拆除，executeTool 再打＝NOT_REGISTERED；
+  // posture 落账的证人归桌面侧（`agent.rs::log_ref("agentRun", "agent.posture", …)`＋cargo 那翼）。
+  // #139「线上可执行文件当场拒」的正件同批退役：拒绝它的那颗臂已不在扩展壳（桌面臂照有，cargo 钉）。
 
   it('自检·R190：fs.writeTextFile＝agent 唯一的写正文路（HITL 要看得见目标，五张拒单脸各有下一句）', async () => {
     await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule\n', 'D:/p/.vv/keep.txt': 'x' } });
@@ -4533,7 +4503,7 @@ describe('R160 批次四 四-4：错误契约 v2 九码满表 + project.doctor �
     //   那颗是生产零调用的死方法，连 readConfig/saveConfig 一起摘了（#112 裁决＝摘不接）。九码表⛔ 新增码：
     //   没有消费者的码＝"提前发明无消费方字段"同族病。豁免表回到两颗，这段注释就是它的结案记录。
     const files = ['toolRegistry.ts', 'dispatch.ts', 'toolsFs.ts', 'toolsDomain.ts', 'examples.ts',
-      'projectStore.ts', 'sandboxFiles.ts', 'agentRuntime.ts', 'apiSurface.ts', 'apiGrants.ts', 'apiAudit.ts'];
+      'projectStore.ts', 'sandboxFiles.ts', 'apiSurface.ts', 'apiGrants.ts', 'apiAudit.ts'];
     const exempt: Record<string, string[]> = {
       'toolRegistry.ts': ['重复注册'],
       'dispatch.ts': ['[API_NOT_REGISTERED]'],
@@ -4713,21 +4683,10 @@ describe('R160 API 深度战役证人（2026-10-19 真管道 400+ 枪揪出的�
     expect(cs.via).toBe('path');                                                // 真身执行体（stub 面板在场，推送无炸）
   });
 
-  it('R161 产品形态安全闸：host.agentRun/agentConfig 未信任工作区＝NOT_APPROVED（spawn 之前拦，声明⛔ 替代执行闸）', async () => {
-    await boot({ folders: ['D:/w7'], seed: { 'D:/w7/top.v': 'module top; endmodule' } });
-    const RPC_CALLER = { surface: 'rpc' as const, subject: 'ui', interactive: false };
-    (vscode.state as any).workspace = { trusted: false };
-    for (const t of ['host.agentConfig', 'host.agentRun']) {
-      const err = await call(t, t === 'host.agentRun' ? { sessionId: 'x', prompt: 'hi' } : { backend: 'mock' }, RPC_CALLER).catch((e: any) => e);
-      expect(err.code, t + ' 未信任必被拦').toBe('NOT_APPROVED');
-    expect(String(err.hint)).toContain('Workspace Trust');
-    }
-    (vscode.state as any).workspace = { trusted: true };
-    const back = await call('host.agentConfig', { backend: 'mock' }, RPC_CALLER);   // 面板真路径＝rpc 投影（ui 调用会被面闸弹，那是对的）
-    expect(back === null || back === undefined, '受信任放行（dispatch 返回 null 形状）').toBe(true);
-  });
+  // R161 产品形态安全闸（host.agentRun/agentConfig 未信任＝NOT_APPROVED）那测随 R344（用户硬尺②）摘除：
+  // 两颗方法已不在扩展壳 RPC_METHODS（dispatch 臂拆除），再打＝API_NOT_REGISTERED；
+  // 「未信任⛔ spawn」这一维的证人归桌面侧（cargo agent.rs／tauriMirror ③ 反转钉）。
 });
-
 describe('R160 API 深度战役二波证人（2026-10-19 接手代理：第五族类型闸——String()/Number() 强转谎报 + NaN 帽旁路）', () => {
   const call = async (id: string, args: Record<string, unknown>, caller?: any) => {
     const { executeTool } = await import('../../extension/src/toolRegistry');

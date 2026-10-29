@@ -70,7 +70,8 @@ const TID_PIN: Array<{ tid: string; files: string[]; needle?: string }> = [
   { tid: 'sim-pause-toggle', files: ['src/canvas/CanvasToolbar.tsx'] },
   { tid: 'source-recompile', files: ['src/canvas/CanvasToolbar.tsx'] },
   { tid: 'source-name', files: ['src/canvas/CanvasToolbar.tsx'] },
-  { tid: 'agent-entry', files: ['src/canvas/CanvasApp.tsx'] },
+  // R344（用户硬尺②）：agent-entry 钉表条目随活闸换锚清出（r164 boot marker 迁 settings-entry 后零引用
+  // ＝③-c 死钉）；产品侧那颗 data-testid 仍在（桌面壳门控）＝tauriMirror ①-j 钉。
   { tid: 'settings-entry', files: ['src/canvas/SettingsDock.tsx'] },
   { tid: 'settings-panel', files: ['src/canvas/SettingsPanel.tsx'] },
   // r195 的 set-*：SettingsPanel 模板产出（data-testid={`set-${spec.key}`} / set-err-${k}）

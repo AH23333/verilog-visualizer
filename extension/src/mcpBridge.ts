@@ -45,9 +45,10 @@ import { hintForCode } from '../../shared/hintTable';   // R305／#197 ⑤：Too
 /** 传输固化的调用方档案：这条线上⛔ 任何"看起来更像 ui"的身份。 */
 export const CALLER_AGENT: ToolCaller = { surface: 'mcp', subject: 'agent', interactive: false };
 
-/** 单行硬帽与 `\n` 分帧的主人＝`shared/lineFraming.ts`（R270／#186 搬过去：那颗 `extension/src/agentRuntime.ts`
- *  的文件头明写「⛔ 依赖 vscode（保持可被 Node 单测）」，从这颗档 import 会把 vscode 一起带进去）。
- *  搬家的同时同批搬走指它的针（名册 735）：`tests/unit/mcpBridge.test.ts` 那四格现在问 shared 那颗。 */
+/** 单行硬帽与 `\n` 分帧的主人＝`shared/lineFraming.ts`（R270／#186 搬进 shared：原先住在扩展侧的
+ *  agent 运行时那颗档，而这条桥与桌面那条线要吃同一份，⛔ 各自为政；R344 起扩展侧那颗档已整颗
+ *  摘除，这颗 shared 主人身份不变）。搬家的同时同批搬走指它的针（名册 735）：`tests/unit/mcpBridge.test.ts`
+ *  那四格现在问 shared 那颗。 */
 
 /** 工程根 → 管道名（服务端与 mcp-server.cjs 各算一遍必须逐字相同——台架钉死形状）。 */
 export function pipeNameFor(rootFsPath: string): string {

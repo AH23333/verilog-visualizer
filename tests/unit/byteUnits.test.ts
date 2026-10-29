@@ -119,12 +119,10 @@ describe('「标 B 却数 UTF-16」那一族（#170・单位只许一颗主人�
     expect(rs, '桌面那颗帽抽不到＝同上').toBeGreaterThan(0);
     expect(cj, '桥那颗帽抽不到＝它又被人摘了（#185 的坏本体＝入站一行⛔ 帽）').toBeGreaterThan(0);
     expect([rs, cj], `单行硬帽三处分家：主人=${ts} Rust=${rs} 桥=${cj}`).toEqual([ts, ts]);
-    // 两处扩展壳消费者都必须吃那颗主人（⛔ 各自再实现一遍＝#186 那一族的病根）
+    // 扩展壳消费者（R344 后＝mcpBridge 单侧：外部 agent 经 MCP 桥接入＝硬尺①）必须吃那颗主人
+    // （⛔ 各自再实现一遍＝#186 那一族的病根；跑 agent 那条消费者随 extension/src/agentRuntime.ts 整颗摘除）
     const bridge = stripComments(read('extension/src/mcpBridge.ts'));
-    const runtime = stripComments(read('extension/src/agentRuntime.ts'));
     expect(bridge, '命名管道那条不吃主人了＝第二份分帧又长出来').toContain("from '../../shared/lineFraming'");
-    expect(runtime, '跑 agent 那条不吃主人了＝中文正文又被两块写切开（#186 的坏本体）').toContain("from '../../shared/lineFraming'");
-    expect(runtime, '那条又回到自己攒字符串缓冲').toContain('frameLines(outState, d)');
     // 那句拒单文案逐字同文（⛔ 两处各写一遍措辞，#135 那一族）
     const tsMsg = /`单行超 \$\{MAX_LINE\}B 帽`/.test(read('extension/src/mcpBridge.ts'));
     const rsMsg = /"单行超 \{MAX_LINE\}B 帽"/.test(read('src-tauri/src/mcpserver.rs'));

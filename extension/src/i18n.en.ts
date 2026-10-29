@@ -216,8 +216,8 @@ export const EN: Record<string, string> = {
   '§15 discoverTools：全部上账工具的 id/标题/描述/参数 schema/契约属性。agent 必须以它为准，⛔ 靠经验猜签名。': 'discoverTools: every registered tool\'s id/title/description/parameter schema/contract attributes. Agents must rely on this — do not guess signatures from experience.',
   // R171b：`registerRpcTools` 现在把契约那颗 description 交进 registry（旧形状交的是标题）⇒ host.* 那九颗的
   // 说明书第一次真的走到 t() 这一层，于是这份表必须跟着补齐（i18n 完备性闸会逐颗抓）。
-  '配置 agent 后端（mock/aider/claude）——仅面板与 RPC 面，⛔ mcp（信任闸外的最强攻击面不对外开放）。⚠ `config.command` ⛔ 收（R200／#139）：可执行文件由固定表决定，换路径只在宿主进程的环境里设 VV_AIDER_BIN／VV_CLAUDE_BIN（桌面壳⛔ 工作区信任那颗概念，等价物＝关掉"线上传可执行文件"这条路）': 'Configure the agent backend (mock/aider/claude) — panel and RPC surfaces only; not on mcp (the strongest attack surface outside the trust gate stays closed). ⚠ `config.command` is no longer accepted (R200/#139): the executable comes from a fixed table; to point elsewhere set VV_AIDER_BIN / VV_CLAUDE_BIN in the host process environment (the desktop shell has no workspace-trust concept, so the equivalent is closing the "executable arrives over the wire" path)',
-  '跑一轮 agent（宿主后端 spawn 子进程、NDJSON 流式回传）。闸的等价物按壳各一颗：扩展壳＝工作区信任闸（未信任 ⇒ NOT_APPROVED），桌面壳⛔ 信任概念＝两道就地挡：①「可执行文件⛔ 从线上来」（R200／#139）②**工程自带的配置点名的放开姿态要先在本窗口亲手选一次**（R309：`.vscode/settings.json` 把后端写成 aider／`permissionMode:"bypassPermissions"` 而本窗口⛔ 有人按过 ⇒ 不起进程，上屏一句 error 并落一行 NOT_APPROVED 的账——从下载来的工程里读出的「放开」等于没人在场点头；面板选过之后照旧直跑，⛔ 每轮追问）。仅面板与原生 RPC，⛔ mcp 面': 'Run one agent turn (host backend spawns a child process, streams NDJSON back). The gate equivalent differs per shell: the extension uses the workspace-trust gate (untrusted ⇒ NOT_APPROVED); the desktop has no trust concept and is covered by two in-place gates: (1) "the executable never comes over the wire" (R200/#139) and (2) an un-gated posture named by the project itself must first be picked by hand in this window (R309: when `.vscode/settings.json` sets the backend to aider / `permissionMode:"bypassPermissions"` and nobody clicked it in this window, the turn never starts - one error line goes to the screen and one NOT_APPROVED row to the ledger, because a "release" read from a downloaded project means nobody was present to agree; after the panel picked it, turns run as before with no per-turn prompt). Panel and native RPC only; not on mcp',
+  // R344（用户硬尺②）：上面那两句 host.agentConfig／host.agentRun 的契约描述 EN 映射随扩展壳两臂摘除
+  // （registry 不再登记这两颗 ⇒ 描述键零使用点；契约 zh 正文留着喂桌面 gate_rpc，⛔ 吃这张表）。
   'webview→输出面板日志行（无副作用的转述）': 'webview to output-panel log line (a relay with no side effects)',
   // R200·#134：坏信封（`doc edit` 没带正文）被拒时那一句
   '这份画布没被保存：信封没带正文，盘上那份原样保留。': 'This canvas was not saved: the envelope carried no content, so the file on disk stays as it was.',
@@ -270,12 +270,9 @@ export const EN: Record<string, string> = {
   'L6：把一颗编译域源码（根相对 .v/.sv/.vh）编译并把电路推上画布面板；缺省 path＝活动编辑器。与命令面板/编辑器标题按钮同颗执行体（ensurePanel 懒建面板 + 闭包编译 + 推送）。幂等（重推覆盖），返回 {via}。': 'L6: compile one compile-domain source (root-relative .v/.sv/.vh) and push the circuit to the canvas panel; omit path = active editor. Same execution body as the command-palette / editor-title button (lazy panel + closure compile + push). Idempotent (re-push overwrites); returns {via}.',
   '根相对 .v/.sv/.vh；省略＝当前活动文本编辑器': 'root-relative .v/.sv/.vh; omit = current active text editor',
   '编译并查看电路': 'Compile & view circuit',
-  // ===== R161 agent 面注册元数据（host.agentConfig/host.agentRun） =====
-  '配置 agent 后端': 'Configure the agent backend',
-  'agent 后端；mock＝内置演示（免依赖），aider＝开源免费模型，claude＝Anthropic': 'agent backend; mock = bundled demo (no deps), aider = open-source free models, claude = Anthropic',
-  '跑一轮 agent': 'Run one agent turn',
-  '本轮会话 id（SPA 生成，用于回传事件配对）': 'session id for this turn (SPA-generated, used to pair streamed events)',
-  '用户给 agent 的指令': 'the user instruction for the agent',
+  // R344（用户硬尺②）：host.agentConfig／host.agentRun 的注册元数据键（标题/描述/属性描述共八颗）随
+  // 扩展壳两臂与 RPC_SCHEMAS 摘除——这几颗键不再有使用点（孤儿键一并清，⛔ 留着没人吃的映射）；
+  // 桌面壳同臂的文案住 Rust 侧（agent.rs/protocol.rs），⛔ 吃这张表。
   '列工程 .djs 文档': 'List project .djs documents',
   '打开一份 .djs（桌面壳文件桥）': 'Open a .djs document (desktop-shell file bridge)',
   '新建一份 .djs 并打开（桌面壳文件桥）': 'Create and open a .djs document (desktop-shell file bridge)',
@@ -284,30 +281,16 @@ export const EN: Record<string, string> = {
   '根相对档名，缺扩展名自动补 .djs': 'root-relative file name; .djs appended when missing',
   '根相对 .djs 路径': 'root-relative .djs path',
   '根相对路径；射程＝编译域 .v/.sv/.vh ∪ 部件 .djs/.gate，单颗有字节帽': 'root-relative path; scope = compile domain .v/.sv/.vh ∪ parts .djs/.gate, byte-capped per file',
-  '未知 agent 后端：{backend}': 'Unknown agent backend: {backend}',
-  '已按 VV_DISABLE_MCP 摘掉统一调用层桥：本轮 agent 走原生工具，改动不进门禁、不落 .vv/audit。': 'The unified call-layer bridge was detached via VV_DISABLE_MCP: this turn uses the agent\'s native tools, so changes bypass the gates and never land in .vv/audit.',
-  '统一调用层桥不在场（mcp-server 未随包）：本轮 agent 走原生工具，改动不进门禁、不落 .vv/audit。': 'The unified call-layer bridge is absent (mcp-server not bundled): this turn uses the agent\'s native tools, so changes bypass the gates and never land in .vv/audit.',  '启动 agent 失败：{reason}': 'Failed to start agent: {reason}',
-  'agent 后端交回的一行超出 {cap} 字节帽，已掐断这一路。': 'A line from the agent backend exceeded the {cap}-byte cap; this run was cut off.',   // R270／#186
-  'aider 后端本轮走 --yes-always：文件改动自动接受，⛔ 经统一调用层的四道闸，也不落 .vv/audit 账。': 'The aider backend runs with --yes-always this turn: file changes are auto-accepted, go through none of the four gates, and never land in .vv/audit.',
-  '统一调用层桥不在场（mcp-server 未随包），且本轮已收窄原生写面：这一轮 agent 只能读，⛔ 改得了文件。': 'The unified call-layer bridge is absent (mcp-server not bundled) and native write tools are disallowed this turn: the agent can only read, it cannot change any file.',
-  'permissionMode:{requested} ⛔ 在 Claude Code 认得的档位名单里（现读：{list}）；本轮按 {mode} 起。': 'permissionMode "{requested}" is not in the Claude Code mode list (read today: {list}); this turn starts as {mode}.',
-  '本轮已收窄 agent 的原生写面（Edit／Write／NotebookEdit／Bash 一律拒绝）：要改文件请走统一调用层＝有闸有账。': 'Native write tools (Edit/Write/NotebookEdit/Bash) are disallowed this turn: to change files, go through the unified call layer — that is the path with gates and an audit ledger.',
-  '⚠ 本轮 agent 以 bypassPermissions 运行：原生工具不做任何安全确认，改动绕开统一调用层的四道闸，也⛔ 进 .vv/audit 那本账。': 'WARNING: this agent turn runs with bypassPermissions — native tools perform no safety confirmation, changes bypass the four gates of the unified call layer, and they never enter the .vv/audit ledger.',
-  '后端配置：model（aider 用，可填本地 Ollama 端点）/ apiKey（claude 用）/ command（覆盖默认命令）/ permissionMode（claude 用，见那颗 enum；缺省＝default，原生写面被摘掉）': 'Backend settings: model (aider; a local Ollama endpoint works) / apiKey (claude) / command (overrides the default) / permissionMode (claude; see its enum — default when unset, which disallows native write tools).',
-  'claude 的许可档。⚠ `bypassPermissions`＝官方说法"skips all safety checks"：原生工具不做任何确认，绕开这里的四道闸与 .vv/audit 账——面板会喊出来，账上也记一行 `agent.posture`': 'Claude permission mode. WARNING: bypassPermissions means "skips all safety checks" per the official docs — native tools confirm nothing, bypassing the four gates and the .vv/audit ledger here. The panel says it out loud and a line goes into the ledger as agent.posture.',
+  // R344（用户硬尺②）：agent 运行期的十二颗文案键（后端未知／桥缺席／启动失败／越帽／aider 旗标／
+  // 姿态三句／后端配置／许可档说明）随 extension/src/agentRuntime.ts 整颗摘除——零使用点即清；
+  // 桌面壳同臂的文案住 Rust 侧（agent.rs），⛔ 吃这张表。
   '写正文': 'Write text',
   '把整段 UTF-8 正文写进 Verilog 源码或说明文本（覆写式，帽 256KB）；目标已存在要显式 overwrite；.djs／绑定表／.vv/* 一律拒。': 'Write a whole UTF-8 body into a Verilog source or note file (overwrite style, capped at 256KB); an existing target requires an explicit overwrite; .djs / binding tables / .vv/* are always refused.',
   '目标文件（根相对或 fsPath/file: uri，且必须在当前工程内）': 'target file (root-relative, fsPath or file: uri) — must live inside the current project',
   '整段新正文（覆写式；这颗工具⛔ diff／补丁语义）': 'the full new body (overwrite; this tool has no diff/patch semantics)',
-  '目标已在盘上时必须显式给 true＝承认会盖掉现有内容': 'must be explicitly true when the target is already on disk = acknowledging the existing content gets replaced',
-  // R200／#115 后半：命令面板那颗「挑后端」（`verilogViz.agent.pickBackend`）那几句话。
-  '现在就能用': 'ready on this machine',
-  '本机没找到 {bin}（或设 {env}）': 'not found on this machine: {bin} (or set {env})',
-  '挑一颗后端给助手用（名单主人＝shared/agentBackends.json）': 'Pick a backend for the assistant (roster owner = shared/agentBackends.json)',
-  '没能写下后端选择：{msg}': 'Could not save the backend choice: {msg}',
-  '已把 {name} 固定为后端（写到{where}；下一句就用它）': 'Pinned {name} as the backend (written to {where}; the next turn already uses it)',
-  '这份工程': 'this project',
-  '用户全局': 'your user settings',
+   '目标已在盘上时必须显式给 true＝承认会盖掉现有内容': 'must be explicitly true when the target is already on disk = acknowledging the existing content gets replaced',
+  // R344（用户硬尺②）：`verilogViz.agent.pickBackend` 那几句（原 7 键，含「这份工程／用户全局」）随命令
+  // 整颗摘除——扩展壳⛔ 自带 AI 面；这几颗键不再有使用点（孤儿键一并清，⛔ 留着没人吃的映射）。
   // R224／#162：审批弹窗那一行不再由每颗工具自写，改吃 `shared/approvalFacts.ts` 那份事实
   // （`fs.delete`／`host.importLegacyData` 两张旧票只念 description＝看不见目标的允许票）。
   // 键住 shared，两颗字典都必带（i18n 完备闸把 shared 同时算进两颗的使用点＝桌面浮卡同词）。

@@ -82,8 +82,7 @@ describe('MCP 桥·镜像件（正本一颗，extension/mcp 是构建产物）',
     expect(read('extension/sync-webview.js'), 'sync-webview 里⛔ 再自己拷桥').not.toContain('mcpSrc');
     expect(read('.gitignore'), '镜像必须登记为生成物，否则它看着像源码').toContain('extension/mcp/');
   });
-  it('两壳各自的取桥路径仍指到那颗生成物/正本（消费点改名要当场红）', () => {
-    expect(read('extension/src/agentRuntime.ts')).toContain(`path.join(opts.extensionPath, 'mcp', 'mcp-server.cjs')`);
+  it('桌面壳的取桥路径仍指到那颗正本（消费点改名要当场红；R344 后桌面单侧）', () => {
     expect(read('src-tauri/src/agent.rs')).toMatch(/join\("mcp"\)\.join\("mcp-server\.cjs"\)/);
   });
   // R208／#121：桥脚本吃契约旋钮。桥本体在真宿主进程里跑（vitest 打不进 stdio 往返），所以这里钉**接线**：
@@ -102,8 +101,9 @@ describe('MCP 桥·镜像件（正本一颗，extension/mcp 是构建产物）',
     expect(src).toContain('maxConcurrent');
   });
 
-  // R227：那颗桥是**发进包里的可执行文件**（`tauri.conf.json` 的 bundle.resources／`agent.rs` 与
-  // `agentRuntime.ts` 两处 spawn），而全仓⛔ 一颗尺校验过它的语法——R208／#121 把 `acquireSlot`／
+  // R227：那颗桥是**发进包里的可执行文件**（`tauri.conf.json` 的 bundle.resources／`agent.rs` 那处
+  // spawn；R344 后桌面单侧——扩展侧旧 `agentRuntime.ts` 的那处 spawn 随 AI 面整颗摘除），而全仓⛔ 一颗
+  // 尺校验过它的语法——R208／#121 把 `acquireSlot`／
   // `releaseSlot` 插在 `fetchToolMeta` 的原尾之前、留下悬空的两行（`return toolCache;` `}`），
   // 于是 `node --check` 在 HEAD 上就报 `Unexpected token '}'`：两壳的 agent MCP 桥当场起不来，
   // 而上面的接线闸读的是源码文本，照绿。⇒ 语法这一维必须有自己的臂（名册 734／856 的补半：

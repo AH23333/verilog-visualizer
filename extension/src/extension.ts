@@ -37,8 +37,9 @@ import { registerFilesystemTools } from './toolsFs';
 import { registerDomainTools, setCompileRunner } from './toolsDomain';
 import { registerShellTools } from './toolsShell';   // R250／#176：T3 逃生舱独立一档（surfaces 只有 mcp；闸＋审批＋账三件套都走现成链）
 import { registerRpcTools } from './dispatch';
-// R200／#115 后半：那颗「挑后端」的命令与"设置→运行期"那一步（名单主人＝`shared/agentBackends.json`，折叠主人＝`shared/hostConfig.ts`）
-import { agentReadout, applyBackendFromSettings } from './agentRuntime';
+// R344（用户硬尺②）：`./agentRuntime` 的 import（那颗「挑后端」命令与"设置→运行期"那一步）随扩展侧
+// agent 运行时整颗摘除——扩展⛔ 自带 AI 交流框；名单主人 `shared/agentBackends.json` 与折叠主人
+// `shared/hostConfig.ts` 照旧（桌面壳消费）。
 import { startMcpBridge } from './mcpBridge';
 import { markActivationStart, markActivated } from './activationTrail';
 import { hostState } from './hostState';
@@ -334,34 +335,8 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('verilogViz.importFiles', doImport(['v', 'sv', 'djs'])),
     vscode.commands.registerCommand('verilogViz.importVerilogFiles', doImport(['v', 'sv', 'vh'])),
     vscode.commands.registerCommand('verilogViz.importSandboxFiles', doImport(['djs'])),
-    // R200／#115 后半：命令面板那颗「挑后端」＝就地给按钮。⛔ 让用户手写 settings.json，也⛔ 要求重启——
-    // 写的是那颗**已有**的键（`verilogViz.agent.backend`），落点交给上面那颗 `onDidChangeConfiguration` 当场吃进去。
-    // 跑不动的那几颗⛔ 藏起来：摆在名单里、灰着、旁边写为什么（与桌面面板那一份同一套话、同一份名册）。
-    vscode.commands.registerCommand('verilogViz.agent.pickBackend', async () => {
-      const rows = agentReadout().rows;
-      const pick = await vscode.window.showQuickPick(
-        rows.map((r) => ({
-          label: r.label,
-          description: r.available ? t('现在就能用') : t('本机没找到 {bin}（或设 {env}）', { bin: r.bin, env: r.envKey }),
-          detail: r.why,
-          id: r.id,
-          disabled: !r.available,
-        })),
-        { placeHolder: t('挑一颗后端给助手用（名单主人＝shared/agentBackends.json）'), matchOnDescription: true },
-      );
-      if (!pick) return;
-      // `target` 交 undefined＝VS Code 自己按"有工程写工程、没工程写用户"落（真宿主文档里那条默认）；
-      // 那句告示照同一颗判断念，⛔ 报一个我不知道的落点。
-      const hasWorkspace = !!vscode.workspace.workspaceFolders?.length;
-      try {
-        await vscode.workspace.getConfiguration('verilogViz.agent').update('backend', pick.id, hasWorkspace ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global);
-      } catch (e) {
-        // 写不进去要说哪一层挡的（工程只读／被策略锁），⛔ 只回一句"失败了"让用户猜
-        void vscode.window.showWarningMessage(t('没能写下后端选择：{msg}', { msg: String((e as Error)?.message ?? e) }));
-        return;
-      }
-      void vscode.window.showInformationMessage(t('已把 {name} 固定为后端（写到{where}；下一句就用它）', { name: pick.label, where: hasWorkspace ? t('这份工程') : t('用户全局') }));
-    }),
+    // R344（用户硬尺②）：`verilogViz.agent.pickBackend`（命令面板那颗「挑后端」）随扩展侧 agent 面整颗摘除——
+    // 扩展⛔ 自带 AI 交流框；`verilogViz.agent.backend` 那颗**设置键**照旧在册（桌面壳读它，折叠主人 shared/hostConfig.ts）。
     // C9「移动到…」：QuickPick 选目标目录（含「项目根」）→ fs.move 工具（(n) 去重 + G1 随迁）
     vscode.commands.registerCommand('verilogViz.moveTo', async (arg: any) => {
       const uri = menuUri(arg);
@@ -489,20 +464,16 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.window.onDidChangeActiveTextEditor((ed) => { hierarchyTree.refresh(); trackLastTextEditor(ed?.document.uri); }),
     // 设置（contributes.configuration）改了 → 所有活画布各自 patch
     vscode.workspace.onDidChangeConfiguration((e) => {
-      // R200／#115 后半：`verilogViz.agent.backend` 改了**当场**换后端——⛔ 让用户重启一次才生效（他那条规矩），
-      // 也⛔ 让那颗键变成"写了没人吃"（#121／#136 那一族）。面板那句"谁在答"读 `status.agent`，下一读就是新值。
-      if (e.affectsConfiguration('verilogViz.agent.backend')) {
-        applyBackendFromSettings(vscode.workspace.getConfiguration('verilogViz').get('agent.backend'));
-      }
+      // R344（用户硬尺②）：`verilogViz.agent.backend` 改了当场换后端那一拍随扩展侧 agent 运行时摘除——
+      // 扩展壳已无 agent 面在跑（运行时 `agentRuntime.ts` 删），那颗设置键的消费者只剩桌面壳（`agent.rs::effective`）。
       if (e.affectsConfiguration('verilogViz') || e.affectsConfiguration('editor.fontSize')) broadcastConfigChanged();
     }),
     // `.v` 保存 → 画布开着就自动重编译（verilogViz.compile.autoRecompile，默认开）
     vscode.workspace.onDidSaveTextDocument((doc) => { if (doc) void recompileOnSave(context, doc, ensurePanel); }),
   );
   markActivated('commands-watchers');
-  // R200／#115 后半：启动时就把设置里点名的那颗后端吃进运行期（那颗键此前⛔ 有人读＝#121／#136 那一族"写了没人吃"）。
-  // 名单外／缺席一律不动当前那颗；"没认"那句由 `getConfig` 的 `ignored` 上屏（角标与首页已有那一格）。
-  applyBackendFromSettings(vscode.workspace.getConfiguration('verilogViz').get('agent.backend'));
+  // R344（用户硬尺②）：启动时从设置吃后端那一拍随扩展侧 agent 运行时摘除——
+  // 扩展壳已无 agent 运行期；`verilogViz.agent.backend` 的运行期消费者只剩桌面壳（`agent.rs::effective_with`）。
 
   // `.djs` 电路文档 = custom editor（双击即开交互画布，原生软盘保存）
   context.subscriptions.push(

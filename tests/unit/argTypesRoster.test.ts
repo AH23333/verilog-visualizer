@@ -7,6 +7,10 @@
  * ⚠ 射程（R315／#200 改口径）：比的是**整条声明过的路径**（顶层 `path`・对象内 `config.model`・数组元内 `items[].name`），
  * 词法与那颗执行判据同一颗主人（`shared/apiProbe.ts::declaredTypePaths` 与 `badTypePaths` 一起走同一层）——
  * 名册少了嵌套那一截＝本尺红，而两壳执行闸从此**真验**那一截（⛔ 再出现"schema 说得出、闸管不到"的空头承诺）。
+ *
+ * R344（用户硬尺②）：扩展壳摘除 agent 运行时后，`apiRequired.json` **不动**（桌面 include_str! 消费链吃满），
+ * 册里 agentConfig／agentRun 两条 argTypes **有意**只喂桌面——本档的分岔登记与 tauriMirror ① 的
+ * DESK_ONLY_RPC 同款（⛔ 静默：哪颗桌面不再有＝过期登记红；哪颗回了扩展名册＝销账红）。
  */
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
@@ -19,6 +23,9 @@ const roster = JSON.parse(readFileSync('shared/apiRequired.json', 'utf8')) as {
   argTypes: Record<string, Record<string, string | string[]>>;
 };
 const protocol = readFileSync('src-tauri/src/protocol.rs', 'utf8');
+
+// R344 分岔登记（与 tauriMirror ① 的 DESK_ONLY_RPC 同一颗册）：argTypes 册里这两条只喂桌面。
+const DESK_ONLY_RPC = ['agentConfig', 'agentRun'];
 
 /** 真身里"声明了 type 的每一条路径"——与 `badTypePaths` 那颗闸读的同一层（顶层＋嵌套）。 */
 function declaredTypes(method: string): Record<string, string | string[]> {
@@ -34,9 +41,19 @@ describe('argTypes 名册 ⇔ RPC_SCHEMAS 真身（桌面用户面形状闸的�
       .map((m) => `${m}（真身有 ${Object.keys(declaredTypes(m)).length} 颗声明，册里⛔ 这颗方法）`);
     expect(missing, '这些方法的形状只长在扩展壳那侧，桌面⛔ 闸').toEqual([]);
     const extra = Object.entries(roster.argTypes)
-      .filter(([m, props]) => Object.keys(declaredTypes(m)).length === 0 || Object.keys(props).some((k) => !(k in declaredTypes(m))))
+      .filter(([m, props]) => !DESK_ONLY_RPC.includes(m)
+        && (Object.keys(declaredTypes(m)).length === 0 || Object.keys(props).some((k) => !(k in declaredTypes(m)))))
       .map(([m, props]) => `${m}:${Object.keys(props).join(',')}`);
     expect(extra, '册里这些条目在真身里⛔ 对应声明＝桌面会按一张假册拒用户合法的枪').toEqual([]);
+    // R344 正件：deskOnly 那两条还得在册（桌面 check_arg_types 的形状闸吃它们）且桌面真有那两臂。
+    for (const m of DESK_ONLY_RPC) {
+      const props = Object.keys(roster.argTypes[m] ?? {});
+      expect(props.length, m + '：deskOnly 的 argTypes 桌面侧缺册＝形状闸空放').toBeGreaterThan(0);
+      expect(protocol, m + '：登记的 deskOnly 桌面臂不在＝过期登记（该销账）').toContain(`"${m}" =>`);
+    }
+    // 桌面嵌套那一截也照旧在册：agentConfig 的 `config.*` 点路径（扩展壳 schema 摘了，桌面闸还吃它）。
+    expect(Object.keys(roster.argTypes['agentConfig'] ?? {}).some((k) => k.includes('.')),
+      'agentConfig 的 config.* 点路径从册里消失＝桌面 RPC 线的嵌套形状闸静默空放').toBe(true);
   });
 
   it('逐颗比 type（含数组形 union），顺序⛔ 影响', () => {
@@ -61,8 +78,8 @@ describe('argTypes 名册 ⇔ RPC_SCHEMAS 真身（桌面用户面形状闸的�
   it('方法名必须在 `methods` 名册里（打错的名字＝死条目＝那颗闸永远管不到真方法）', () => {
     const dead = Object.keys(roster.argTypes).filter((m) => !roster.methods.includes(m));
     expect(dead, '这些条目是死的：桌面 dispatch ⛔ 会问到它们').toEqual([]);
-    const notRpc = Object.keys(roster.argTypes).filter((m) => !RPC_METHODS.includes(m as typeof RPC_METHODS[number]));
-    expect(notRpc, '册里的方法⛔ 在 RPC 名册里').toEqual([]);
+    const notRpc = Object.keys(roster.argTypes).filter((m) => !RPC_METHODS.includes(m as typeof RPC_METHODS[number]) && !DESK_ONLY_RPC.includes(m));
+    expect(notRpc, '册里的方法⛔ 在 RPC 名册里也⛔ 在 deskOnly 登记里＝死条目').toEqual([]);
   });
 
   it('接线：桌面真吃这张册（`argTypes` 键＋`check_arg_types` 的实参形状判据）', () => {
@@ -83,7 +100,9 @@ describe('argTypes 名册 ⇔ RPC_SCHEMAS 真身（桌面用户面形状闸的�
       }
     }
     console.log(`NESTED-TYPED-PATHS ${nested.length} :: ${nested.join(' | ')}`);
-    expect(nested.length, '一颗嵌套声明都读不到＝这颗格瞎了（或 schema 全扁平了，那 #200 该撤）').toBeGreaterThanOrEqual(15);
+    // R344（用户硬尺②）：agentConfig 的 `config.*` 四条嵌套路径随扩展壳 schema 摘除（15→11；桌面侧
+    // 那四条照旧在册＝apiRequired.argTypes，由 deskOnly 正件那格点着）——下界同步落，⛔ 留旧数养假红。
+    expect(nested.length, '一颗嵌套声明都读不到＝这颗格瞎了（或 schema 全扁平了，那 #200 该撤）').toBeGreaterThanOrEqual(11);
     /** 在册：每条嵌套路径都必须在桌面那张册的同名方法下（缺＝桌面那条线仍只验顶层＝两壳分岔） */
     const offRoster = nested.filter((s) => {
       const [m, p] = s.split(':');
