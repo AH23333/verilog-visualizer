@@ -7,6 +7,18 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R327（#191 ②·裁量落账）：agent 面（mcp）⛔ 开 listSnapshots/restoreSnapshot——回退网是**用户侧**安全网，agent 的每一枪本就自动留版，给 agent 回退权＝把安全网倒过来用；#191 真余＝桌面真机那一跑（归他）（2026-10-29）
+
+> 现读起因：契约里两颗的 `surfaces` 自 R289 起只挂 `rpc`，描述写着「要开随 #192 之后再裁」——#192 已于 R300 结，裁量到期。本批把裁量落字：⛔ 开，理由三条进契约描述与名册，可逆（未来真要开＝单独立项）。
+
+- **裁量三条（落在契约 restoreSnapshot description＋i18n.en 同步）**：① 收益已兑现——agent 每一枪写盘本就自动留版（#179 网：误写不丢数据、用户一键回），agent 自纠用重写即可，回退不是它缺的能力；② 风险方向相反——restore 是「覆盖当前盘面」的写面，用户在 agent 最后一枪之后的手写进度会被 agent 一枪静默盖回旧版（那一枪虽自己也留版可再回，但「agent 无感回退掉人手刚写的东西」＝#194 同族风险方向）；③ 需求侧零证——回退网的产品承诺自 #178/#179 起就是用户侧安全网，消费端＝UI 按钮（#191 代码侧已齐），agent 面从未在那张网的承诺里。
+- **改口五处同批**：契约 `extension/api/vv-api.defaults.json` restoreSnapshot description（「随 #192 一起裁」→「R327 裁量已落＝⛔ 开＋理由」）・`extension/src/i18n.en.ts` 同键同值同步・名册 #191 owner 尾（【R327 裁量已落】段＋真余＝①桌面真机那一跑）・PRODUCT_FORM §8F0 欠项行补指针・§8GD 新节。
+- **本批⛔ 动**：生产码零改（两壳实现体・闸语义・mcpserver.rs 全零改——纯裁量落字批）・契约只动 description（gates canon 只数 surfaces／总闸／审批／旋钮，description ⛔ 计入＝canon 零漂移；`requiresApproval`/`surfaces`/`returns` 一字未动）。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 重生成（restoreSnapshot description 那一行随契约）。
+- **落账**：#191 仍 open（真余＝①桌面（Tauri）真机那一跑，归他）；§8GD；三处同批。
+
+---
+
 ## [未发布 Unreleased] — R326（R325 后深测轮·变异单验三发）：抓到 tauriMirror ⑦ 种子钉无牙——`r#"{"cells":[]}"#` 在 protocol.rs 另有 4 处产地，全文件 `toContain` 本体漂移照绿；钉圈进 `fn new_doc_at` 本体切片后变异复验红（2026-10-29）
 
 > 现读起因：R325 的 ⑦ 四钉没做变异单验就提交了。深测轮把三颗钉逐颗破坏验证：A（拆空串回落）⑧＋⑦ 红・pair 照绿＝口径③盲区实测为真；B（摘 open_doc）⑧ 红；C（种子掺空格）⑧ 红而 **⑦ 照绿**——`toContain` 搜全文件，另 4 处同串产地替本体答到了。
