@@ -1756,3 +1756,11 @@ VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<
 - **口径②：每颗新钉都要过一次变异单验**。R325 的 ⑦ 四钉没做变异单验就提交，种子钉无牙当场漏网；深测三发（A 空串回落拆／B open_doc 摘／C 种子掺空格）才现形。「测试绿了」只证明钉没被现有代码打破，不证明钉能抓住未来的漂移——牙要靠变异红来证。
 - **口径③：变异单验顺带实测盲区记录的真伪**。A 发（空串回落拆掉）下 pair 测试照绿——⑤-补129 口径③写的「键集照绿抓不住值分岔」实测为真；文档写的盲区用变异验一遍，落账才不只是叙述。
 - **读数**：见 CHANGELOG R326（vitest 918/918・cargo 155/155・``build``／``ext:check`` rc=0・api:doc 零漂移）。
+
+### ⑤-补131 R331（R326 教训·全仓普查轮）：无牙钉不止「同串多产地」一族——**自检文本影子**（`#[cfg(test)]` 区自检 assert 引用同文：cargo 自检 own 切生产区自查＝那侧有牙，vitest 读全档被自检文本替答）与**注释影子**（注释/文档叙述提同一名）都替生产本体「答到」；普查存量钉时负向哨兵（`.not.toContain`）要剔除、测试变量跨 it 重赋值要按 toContain 位置就近取最近赋值（2026-10-29）
+
+- **口径①：三层病型**。①自检文本影子——vitest 钉与 cargo 自检读同一颗档，cargo 自检先剥 cfg(test) 再查（`own` 切生产区）＝有牙；vitest 读全档，cfg(test) 区的 assert 文本成了第二产地替生产本体答到（R331 六颗：async・saveExportFile 臂・revealLastExport 臂・jumpToSource 臂・projectRootSource・名册句）。修＝vitest 钉与 cargo 自检同一剥法（protoProd 切生产区）或窗切片。②注释影子——注释/文档叙述提同一名（夹具名・接线名・JSX 属性）替真产地答到（R331 七颗，含 include_str 的注释形）。修＝改钉「吃档形」整行（include_str!・join）／JSX 整形／接线整行。③同文双机制——同一字面量住在两处真机制里（开窗补播 vs 写后广播），钉其中一处时另一处替答（R331 一颗）。修＝圈本体切片（fn 锚→下一顶层 fn）。
+- **口径②：在场钉 vs 落点钉判读**。宣称＝「这机制存在」且任一真实码产地满足＝在场钉，多产地无害（doc:edit 三路 log・customEditors 三路账/拒因・envelope 词表全判✅）；宣称＝「落在那一处」而别处能替答＝无牙须修。comment-presence 宣称（注释本身就是宣称产地）单产地即有牙✅（argsDigest:75「与扩展壳同底线」先例）。
+- **口径③：普查方法论**。存量普查脚本三要件：`.not.toContain` 负向哨兵剔除；测试变量跨 it 重赋值按 toContain 出现位置就近取最近一次赋值（否则大量 0/0/0 假行）；产地分「码/注/测」三层标注（cfg(test) 区标测）后再逐颗人工判读——脚本数数、人判「宣称」。
+- **口径④：edit 组合锚教训**。同文件两行文本完全相同（describe 顶部与 it 内的 `const proto`）时，edit 会命中其一且未必是想要的那颗——helper 落错作用域当场三 it 红 `ReferenceError`；修＝多行组合锚（把相邻行拼进 oldString 保唯一）再插。
+- **读数**：见 CHANGELOG R331（vitest 918/918・cargo 155/155・``build``／``ext:check`` rc=0・api:doc 零漂移）。

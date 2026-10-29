@@ -7,6 +7,21 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R331（R326 教训·全仓钉牙普查轮）：三镜像档全文件源钉全量普查——14 颗无牙钉捞出（自检文本影子 6・注释影子 7・同文双机制 1），钉改「剥 cfg(test) 切片／窗切片／吃档形整行」；五变异修前全绿→修后全红（2026-10-29）
+
+> 现读起因：R326 立的尺（⑤-补130：全文件 toContain 多产地无牙＋新钉必须变异单验）只回头验了那一颗新钉——存量旧钉从没普查过。刀5＝把这条教训推广成普查：全仓测试的全文件源钉逐颗数产地、剔负向哨兵、按 toContain 位置就近映射测试变量，判「在场钉 or 落点钉」，可疑者变异单验。
+
+- **普查（四轮迭代到终版 r331-census4）**：①`.not.toContain` 负向哨兵剔除；②测试变量跨 it 重赋值按 toContain 位置就近取最近一次赋值（`rs`/`src` 重赋值曾致大量 0/0/0 假行）；③多产地逐颗判读——宣称＝「这机制存在」且任一真实码产地满足＝在场钉、多产地无害✅（doc:edit 三路 log・customEditors 三路账/拒因・envelope 词表等），宣称＝「落在那一处」而别处能替答＝无牙。
+- **三层病型（14 颗全落 tauriMirror 12＋apiVerdicts 1＋approvalFactsPair 1）**：①**自检文本影子 6**——protocol.rs `#[cfg(test)]` 区自检 assert 引用同文，vitest 读全档时自检文本替生产本体答到（cargo 侧自检 own 切生产区再查＝那侧有牙；无牙的是 vitest 侧）＝:840 async・:847 saveExportFile 臂・:862 revealLastExport 臂・:1028 jumpToSource 臂・:404 projectRootSource・:1041 名册句；②**注释影子 7**——注释/文档叙述提同一名替真接线答到＝:370 apiProbeFixtures・:900 bindingsFixtures・:901 witness・:704 getAllBindings・:406 data-home-root（Home 注释替真 JSX）＋apiVerdicts:58・approvalFactsPair:132；③**同文双机制 1**——:911 bindingsChanged（L554 开窗补播替 L1880 写后广播答到）。
+- **修法三形（14 处落码，均带 R331 注释行）**：剥 cfg(test) 切生产区（protoProd＝cargo 自检 own 同一剥法）或窗切片（:840 签名前 200 字符窗・:911 complete_bindings 至下一 fn 的 cbZone）／改钉「吃档形」整行（include_str!・join 形）／JSX 整形・接线整行（:406・:704）。
+- **变异单验（修前 5 绿→修后 5 红）**：修前 M1 摘 saveExportFile 臂（→`Ok(Value::Null)`）・M2 摘 async 标记・M3 摘写后广播 emit・M4 gates.rs include_str 置空・M5 Home 摘 data-home-root 属性——五变异下 tauriMirror **33/33 全绿**＝无牙实锤（每步 `git restore` 后复净）；修后同五变异复打→各自咬人（:847/:840/:911/:370/:406 五钉分别红）→还原复绿；三档基线 44/44。
+- **踩坑（edit 锚教训，落 ⑤-补131 口径④）**：tauriMirror 里 describe 顶部与 it 内两行文本全同的 `const proto`——edit 命中了 it 内那颗，protoProd 落错作用域（三 it 红 `ReferenceError`）；修＝it 内还原单行＋describe 顶部「dispatch+proto 两行」组合锚重插。
+- **生产码零改**：五变异全部 `git restore` 精确还原（还原后与 HEAD 逐字节一致）；契约／i18n／Rust 侧本批零改。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 零漂移。
+- **落账**：GATE ⑤-补131（无牙钉三层病型＋普查方法论＋edit 组合锚教训）；§8GH；本轮不涉 open # 开合（_openItems 零改）。三处同批。
+
+---
+
 ## [未发布 Unreleased] — R330（#161·人工按批·处方首轮）：R318–R326 九批顶条宣称逐批现读核验——全真・零假安全陈述捞出；#161 照旧 open（本维＝常设纪律，每轮人工核落字）（2026-10-29）
 
 > 现读起因：#161 的处方＝「语义真伪那一维⛔ 自动尺，人工按批」——R285 预演定调之后本批是首轮执行：把最近九批（R318–R326）的顶条宣称逐批拿到今天的码上重问一遍。

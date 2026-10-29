@@ -129,6 +129,7 @@ describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实
     expect(rust, '登记表又自带 detail 闭包＝两壳两套话的现场').not.toMatch(/^\s*detail:/m);
     expect(rust).toContain('crate::approval::facts_for(&tool, &args)');
     const mirror = readFileSync('src-tauri/src/approval.rs', 'utf8');
-    expect(mirror, 'Rust 侧不再吃那份夹具＝成对判只剩一半').toContain('approvalFactsFixtures.json');
+    // R331：夹具名在模块注释里也出现＝替 include_str 本体答到——改钉「吃档形」那一行。
+    expect(mirror, 'Rust 侧不再吃那份夹具＝成对判只剩一半').toContain('include_str!("../../shared/approvalFactsFixtures.json")');
   });
 });

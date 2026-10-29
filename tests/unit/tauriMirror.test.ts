@@ -20,6 +20,10 @@ const read = (p: string): string => {
 describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协议', () => {
   const dispatch = read('extension/src/dispatch.ts');
   const proto = read('src-tauri/src/protocol.rs');
+  // R331（R326 教训推广）：protocol.rs 全档文本里，`#[cfg(test)]` 自检区会引用同一批字面量——
+  // 全档 toContain 时自检文本替生产本体答到＝无牙（臂被摘而钉仍绿，M1 变异单验实锤）。
+  // 剥掉自检区再钉（与 cargo 自检自己的 `own` 同一剥法：`split("\n#[cfg(test)]")` 取前半）。
+  const protoProd = proto.split('\n#[cfg(test)]')[0];
   const rsAgent = read('src-tauri/src/agent.rs');
   const tsAgent = read('extension/src/agentRuntime.ts');
   const agentHost = read('src/lib/host/agentHost.ts');
@@ -367,7 +371,8 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(tsdom, '扩展壳回到自己手写判据＝两壳两种"为什么被拦"（#146 的根回来）').toContain('gateProbe(c.surfacesGlobal, {');
     expect(tsdom, '扩展壳⛔ 再自己拼那五句句子（主人一份才配叫"预演"）').not.toContain('契约总闸 surfacesGlobal 关着');
     expect(rsGates, '桌面⛔ 有镜像判据（预演⛔ 是主形态上 agent 能问的东西）').toContain('pub fn probe(');
-    expect(rsGates, '桌面镜像吃同一张成对夹具——两壳各跑各的案＝对账⛔ 成立').toContain('apiProbeFixtures.json');
+    // R331：夹具名在正文注释里也出现＝替 include_str 本体答到——改钉「吃档形」那一行。
+    expect(rsGates, '桌面镜像吃同一张成对夹具——两壳各跑各的案＝对账⛔ 成立').toContain('include_str!("../../shared/apiProbeFixtures.json")');
     expect(rsGates, '桌面镜像的句子漂一个词，夹具那一案要当场抓（⛔ 靠注释说"我们同文"）').toContain('端点未开放：闸②按 surface=');
     expect(bridge, '桌面桥的注册表没挂这颗＝agent 还是只能真打一枪才知道被哪道闸拦').toContain('id: "sys.describeTool"');
     expect(bridge, '分发臂缺那颗＝注册表与 match 分家（目录说有、打来⛔ 认得）').toContain('"sys.describeTool" => describe_tool(root, &args)');
@@ -388,7 +393,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // 路径与下落由宿主算（`status` 回包两键），界面只念；启动根的判断收成 `resolve_startup_root` 一颗纯函数。
   it('工程目录那两键＝宿主算·界面念，且启动根那颗纯函数真的被 setup 用上了（R200／#157）', () => {
     const boot = read('src-tauri/src/main.rs');
-    const proto = read('src-tauri/src/protocol.rs');
+  const proto = read('src-tauri/src/protocol.rs');
     const tsdisp = read('extension/src/dispatch.ts');
     const home = read('src/app/Home.tsx');
     const api = JSON.parse(read('extension/api/vv-api.defaults.json')) as any;
@@ -401,9 +406,11 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(boot, '记住失败⛔ 悄悄吞（发版形态下 stderr 没读者）').toContain('但下次启动不会记得这颗目录');
     expect(boot, '什么都没记住时⛔ 自动摆一次选目录框＝把"请去找菜单栏"这道额外步骤留给用户（缺陷）').toContain('if source == RootSource::NoProjectChosen');
     expect(proto, '姿态回包缺那颗目录＝这句话至今只活在窗口标题里（#172 那一族）').toContain('"projectRoot": root.to_string_lossy()');
-    expect(proto, '下落（启动带的／上次挑的／还没选）要说得出，⛔ 让界面猜').toContain('"projectRootSource"');
+    // R331：全档文本里 cargo 测试那一处替生产键答到——剥掉自检区，生产键被摘当场红。
+    expect(protoProd, '下落（启动带的／上次挑的／还没选）要说得出，⛔ 让界面猜').toContain('"projectRootSource"');
     expect(tsdisp, '扩展壳同名臂⛔ 带这两键＝两壳键集分家（§4 老纪律）').toContain('projectRoot: projectRoot(context).fsPath, projectRootSource: ');
-    expect(home, '首页⛔ 念这句话＝屏幕上仍⛔ 一处说得出是哪颗目录').toContain('data-home-root');
+    // R331：头注释提过这颗 testid＝替真 JSX 属性答到——改钉 JSX 那一整形。
+    expect(home, '首页⛔ 念这句话＝屏幕上仍⛔ 一处说得出是哪颗目录').toContain('<p className="d" data-home-root>');
     expect(home, '首页那颗读的是 `status`（⛔ 再开一颗 RPC 面）').toContain('bridgeStatus().then((s: ShellStatus) => { if (live) setRootLine(rootLineFor(s)); })');
     expect(api.tools['host.status'].returns, '契约的 returns ⛔ 补这两颗＝第四份说明书（#124 那一族）').toContain('projectRoot:string, projectRootSource:string');
   });
@@ -701,7 +708,8 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     const glue = read('src/lib/bridgeCompile.ts');
     expect(glue, '画布接线没吃那颗共享引擎＝桌面自算闭包会漂出第二份实现').toContain('buildClosure(');
     expect(glue).toContain('bridgeReadSource');
-    expect(glue, '绑定表要接宿主那颗（R152 权威语义的一半）').toContain('getAllBindings');
+    // R331：头注释提过这名字＝替真接线答到——改钉接线那一整行。
+    expect(glue, '绑定表要接宿主那颗（R152 权威语义的一半）').toContain('bindingsFor: async (doc) => (await getHost()).getAllBindings(doc)');
     const canvas = read('src/canvas/CanvasApp.tsx');
     expect(canvas, '画布⛔ 认 ?src=＝首页那张卡点进去还是空画布').toContain('srcParam()');
     expect(canvas).toContain('compileSourceViaBridge(');
@@ -837,14 +845,19 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(rsUi, '人面成功那支⛔ 报落点（R166 那一维⛔ 因对象化而退场）')
       .toContain('Ok(json!({ "savedAs": export_display_name(root, &path), "cancelled": false, "snapshot": snap }))');
     expect(rsUi, '人面回 true ⇒ 落点丢（上半颗复发）').not.toContain('json!(true)');
-    expect(proto, 'vvh_request 回主线程＝blocking_save_file 死锁（对话框永远不出）').toContain('#[tauri::command(async)]');
+    // R331：全档三处产地（本体／文档注释／自检）互相替答＝无牙——圈到 vvh_request 签名前
+    // 那一小窗（async 属性紧贴签名），摘了标记当场红。
+    const vvhSig = proto.indexOf('pub fn vvh_request');
+    expect(vvhSig, 'vvh_request 签名抽不出来＝这把尺瞎（形状变了要同步改本闸）').toBeGreaterThanOrEqual(0);
+    expect(proto.slice(Math.max(0, vvhSig - 200), vvhSig), 'vvh_request 回主线程＝blocking_save_file 死锁（对话框永远不出）').toContain('#[tauri::command(async)]');
     // 真身那半：fx 构造区（生产一处构造）——原生另存框与落点记账都在场才等于「人面真有那张框」。
     const fxZone = proto.slice(proto.indexOf('let fx = SpawnFx {'), proto.indexOf('let envelope = rpc_reply'));
     expect(fxZone.length, 'fx 构造区抽不出来＝这把尺瞎（形状变了要同步改本闸）').toBeGreaterThan(100);
     expect(fxZone, '原生另存框真身失踪＝桌面用户导出仍静默落工程根（§4#2 下半颗复发）').toContain('blocking_save_file');
     expect(fxZone, '人面另存成功没记落点＝reveal 永远 NOT_FOUND（按钮按了没反应）')
       .toContain('*state.last_export.lock().unwrap() = Some(');
-    expect(proto, '人面那臂没走原生另存框（路由到 _at 本体）').toContain('"saveExportFile" => save_export_ui_at(root, args, fx, push)');
+    // R331：全档文本里自检 assert 引用同文＝替本体答到——剥掉自检区再钉。
+    expect(protoProd, '人面那臂没走原生另存框（路由到 _at 本体）').toContain('"saveExportFile" => save_export_ui_at(root, args, fx, push)');
     expect(read('src-tauri/src/mcpserver.rs'), 'agent 面也弹框＝agent 一发在用户脸上弹模态（R170 复发）')
       .toContain('"host.saveExportFile" => crate::protocol::save_export(');
     // §4#2 收尾（R212·一键开目录）：导出成功告示条上的「打开所在目录」。闸＝无实参（桥上⛔ 传路径），
@@ -858,7 +871,8 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(rsSave, 'agent 面也记落点＝揭示的可能是 agent 刚写的那颗（人面告示条按钮揭示人面下落）')
       .not.toContain('last_export');
     expect(proto, 'explorer /select 实参没有一颗主人（折反斜杠散写迟早分家）').toContain('fn explorer_select_arg(');
-    expect(proto, 'dispatch 没把那一发路由到 reveal（名册有、臂没有＝桌面壳静默失灵）')
+    // R331：自检 assert 引用同文＝替本体答到——剥掉自检区再钉。
+    expect(protoProd, 'dispatch 没把那一发路由到 reveal（名册有、臂没有＝桌面壳静默失灵）')
       .toContain('"revealLastExport" => reveal_last_export_at(fx)');
     expect(dispatch, '扩展壳没记人面落点（reveal 臂永远 NOT_FOUND）').toContain('lastExportLanding = target.fsPath');
     expect(dispatch, '扩展壳 reveal 没走 workbench 的 revealFileInOS（那才是"亮出来"的主人）')
@@ -897,8 +911,11 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(Array.isArray(fx.write) && fx.write.length, 'write 族空').toBeGreaterThanOrEqual(4);
     expect(Array.isArray(fx.fold) && fx.fold.length, 'fold 族空').toBeGreaterThanOrEqual(4);
     // 两颗消费者都点名同一份夹具（少一边＝那一边的成对判据静默消失）
-    expect(proto, 'Rust 臂⛔ 吃夹具（那半壳又变成没人对的镜像）').toContain('bindingsFixtures.json');
-    expect(witness, 'TS 臂⛔ 吃夹具').toContain('bindingsFixtures.json');
+    // R331：夹具名在正文注释（两处）与自检文本里都出现＝替本体答到——改钉「吃档形」那一行
+    // （cargo 臂里真正读夹具的 fs 调用；注释只说「我们同吃」而臂断了时，这颗要当场红）。
+    expect(proto, 'Rust 臂⛔ 吃夹具（那半壳又变成没人对的镜像）').toContain('join("../shared/bindingsFixtures.json")');
+    // R331：头注释提过夹具名＝替本体答到——改钉「吃档形」（那颗 readFileSync 的 join 形）。
+    expect(witness, 'TS 臂⛔ 吃夹具').toContain("join(__dirname, '..', '..', 'shared', 'bindingsFixtures.json')");
     // 扩展壳只许 re-export（禁项按"函数声明"这一形打，⛔ 扫到调用点）
     expect(files).toContain('export { normalizePartName, resolveLayerValue, relFrom, dirChain }');
     for (const name of ['normalizePartName', 'resolveLayerValue', 'relFrom', 'dirChain']) {
@@ -908,7 +925,13 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // Rust 两头都接到判据（写＝doc_layer_write，读＝layer_fold），并真的广播 bindingsChanged（§4#20）
     expect(proto).toContain('doc_layer_write(&existing');
     expect(proto).toContain('layer_fold(&mut merged, &rel, b)');
-    expect(proto, '写完绑定表⛔ 广播 ⇒ 桌面活画布看不见自己刚写的表（§4#20）').toContain('"op": "bindingsChanged"');
+    // R331：全档两处同文 emit（另一处是开窗补播那颗机制）替写后广播答到＝无牙——圈到
+    // complete_bindings 本体（写后广播只住这里），摘了那行当场红。
+    const cbStart = proto.indexOf('fn complete_bindings(');
+    const cbEnd = proto.indexOf('\nfn ', cbStart + 10);
+    const cbZone = cbEnd < 0 ? proto.slice(cbStart) : proto.slice(cbStart, cbEnd);
+    expect(cbZone.length, 'complete_bindings 本体抽不出来＝这把尺瞎（形状变了要同步改本闸）').toBeGreaterThan(500);
+    expect(cbZone, '写完绑定表⛔ 广播 ⇒ 桌面活画布看不见自己刚写的表（§4#20）').toContain('"op": "bindingsChanged"');
     expect(proto, 'Rust 整段替换的老形状回来（obj["bindings"] = bindings）').not.toContain('obj["bindings"] = bindings;');
     // R169 第四族：「写全配置」的落表计划也住判据层，扩展壳只许调 completePlan（⛔ 再留一份 byName 去重）
     expect(Array.isArray(fx.complete) && fx.complete.length, 'complete 族空').toBeGreaterThanOrEqual(5);
@@ -1025,7 +1048,8 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // vvh_request 的 fx 构造区一处，`_at` 臂只吃 fx.open_path。本闸钉源钉四件。
   it('jumpToSource 桌面臂源钉：哑巴字面量摘除＋真身接线在场（R215/#105）', () => {
     expect(proto, '"jumpToSource" => Ok(Value::Null) 回来了＝「报成功而什么都没做」复发（#105）').not.toContain('"jumpToSource" => Ok(Value::Null)');
-    expect(proto, '真身接线不见了（名册有、臂没有＝桌面壳静默失灵）').toContain('"jumpToSource" => jump_to_source_at(root, args, fx)');
+    // R331：自检 assert 引用同文＝替本体答到——剥掉自检区再钉。
+    expect(protoProd, '真身接线不见了（名册有、臂没有＝桌面壳静默失灵）').toContain('"jumpToSource" => jump_to_source_at(root, args, fx)');
     const jts = proto.slice(proto.indexOf('fn jump_to_source_at'), proto.indexOf('fn jump_to_source_at') + 900);
     expect(jts.length, '真身抽不出来＝这把尺瞎').toBeGreaterThan(200);
     expect(jts, 'explorer 接线不见了＝按了没反应（哑巴臂只换了张脸）').toContain('(fx.open_path)');
@@ -1038,7 +1062,8 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   it('写面名册那句两壳同口径：颗数各自由名册算，⛔ 再手打「15 颗」（R236/#171）', () => {
     expect(proto, 'Rust 侧又手打那颗数').not.toContain('15 颗名册');
     expect(dispatch, 'TS 侧又手打那颗数').not.toContain('15 颗名册');
-    expect(proto, 'Rust 那句⛔ 接名册＝名册加了颗而句子还报旧数').toContain('名册（现 {} 颗）外的名字⛔ 写');
+    // R331：自检 assert 引用同文＝替本体答到——剥掉自检区再钉。
+    expect(protoProd, 'Rust 那句⛔ 接名册＝名册加了颗而句子还报旧数').toContain('名册（现 {} 颗）外的名字⛔ 写');
     expect(dispatch, 'TS 那句⛔ 接名册').toContain('名册（现 ${VV_WRITEABLE.length} 颗）外的名字⛔ 写');
     // 两壳共用的那半句逐字同文（⛔ 两种说法＝把用户支去改本来没错的那一维）
     const shared = '颗）外的名字⛔ 写';

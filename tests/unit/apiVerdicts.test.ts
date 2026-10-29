@@ -55,7 +55,8 @@ describe('R210／#137：code→verdict 一份主人，两壳同吃一张夹具',
     const gates = read('src-tauri/src/gates.rs');
     expect(gates, '桌面那张表没了＝镜像断线').toContain('pub fn verdict_for');
     expect(gates, '人摇头那格专指 denied（反面哨兵）').toContain('"NOT_APPROVED" => "denied"');
-    expect(gates, '夹具文件得进桌面镜像的射程（cargo 夹具臂吃它）').toContain('apiVerdictsFixtures.json');
+    // R331：夹具名在 doc 注释里也出现＝替 include_str 本体答到——改钉「吃档形」那一行。
+    expect(gates, '夹具文件得进桌面镜像的射程（cargo 夹具臂吃它）').toContain('include_str!("../../shared/apiVerdictsFixtures.json")');
     const rpc = read('src-tauri/src/protocol.rs');
     expect(rpc, '桌面用户面那条线又不问闸返的码了——把 verdict 折回字面量＝#137 复发')
       .toContain('crate::gates::verdict_for(&err_code(&e).unwrap_or("BAD_ARGS"))');

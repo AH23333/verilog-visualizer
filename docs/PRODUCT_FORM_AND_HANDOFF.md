@@ -3162,3 +3162,15 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **本批⛔ 动**：生产码／测试码／契约全零改（纯人工核落字批）；api:doc 零漂移。
 - **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 零漂移。
 - **队列现读（下一刀）**：**#193**（余＝③真 Tauri IPC 注册与 `emit` 送达（归真机）——R318–R326 收尽①②两翼＝无头侧射程已收尽、R326 深测轮补 ⑦ 钉牙）→ **#191**（R327 裁量②已落＝真余①桌面（Tauri）真机那一跑（归他））→ **#181**（R329 第 4 轮手工核已落字＝口径本体，永不结）→ **#161**（R330 处方首轮已落＝R318–R326 核毕，下一轮人工核从 R327 起批）→ 真机待验 **#141／#142／#157（R328 收『认不到的枚举』证人＝真余真机五格）／#173／#158**。在册开放**九颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8GH. R331：R326 教训推广——全仓 toContain 源钉普查轮：三镜像档 14 颗无牙钉修牙（自检文本影子／注释影子／同文双机制三层病型）；五变异修前全绿→修后全红（2026-10-29）
+
+**为什么现在跑**：R326 只回头验了那一颗新钉（⑦ 种子钉圈进 new_doc_at 本体切片）——⑤-补130 立的尺对存量旧钉从没跑过一遍。刀5＝把这条教训推广成普查：全仓测试的全文件源钉逐颗数产地、剔负向哨兵、按 toContain 位置就近映射测试变量，判「在场钉 or 落点钉」，可疑者变异单验。
+
+- **14 颗无牙钉（tauriMirror 12＋apiVerdicts 1＋approvalFactsPair 1）**：①自检文本影子 6——protocol.rs cfg(test) 区自检 assert 替生产本体答到（vitest 读全档；cargo 自检 own 切生产区自查＝那侧有牙）：:840 async・:847 saveExportFile 臂・:862 revealLastExport 臂・:1028 jumpToSource 臂・:404 projectRootSource・:1041 名册句；②注释影子 7——:370 apiProbeFixtures・:900 bindingsFixtures・:901 witness・:704 getAllBindings・:406 data-home-root（Home 注释替真 JSX）＋apiVerdicts:58・approvalFactsPair:132；③同文双机制 1——:911 bindingsChanged（L554 开窗补播替 L1880 写后广播答到）。
+- **修法三形（均带 R331 注释行）**：protoProd（剥 cfg(test) 切生产区＝cargo 自检 own 同一剥法）／窗切片（:840 签名前 200 字符窗・:911 complete_bindings 至下一 fn 的 cbZone）／吃档形整行（include_str!・join・JSX 整形・接线整行）。
+- **变异单验（R326 纪律双向跑）**：修前 M1–M5（摘臂・摘 async・摘写后广播・置空 include_str・摘 data-home-root）tauriMirror **33/33 全绿**＝无牙实锤；修后同五变异各自咬人（:847/:840/:911/:370/:406 五钉分别红）→`git restore` 还原复绿；三档基线 44/44。
+- **踩坑（edit 锚）**：同文件两行文本全同的 `const proto`（describe 顶部 vs it 内）——protoProd 落错作用域三 it 红 `ReferenceError`；「dispatch+proto 两行」组合锚重插修正（教训落 ⑤-补131 口径④）。
+- **本批⛔ 动**：生产码零改（五变异全部 `git restore` 还原，与 HEAD 逐字节一致）；契约／i18n／Rust 侧零改。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc 零漂移。
+- **队列现读（下一刀）**：**#193**（余＝③真 Tauri IPC 注册与 `emit` 送达（归真机）——R318–R326 收尽①②两翼＝无头侧射程已收尽、R326 深测轮补 ⑦ 钉牙、R331 普查轮补三镜像档钉牙）→ **#191**（R327 裁量②已落＝真余①桌面（Tauri）真机那一跑（归他））→ **#181**（R329 第 4 轮手工核已落字＝口径本体，永不结）→ **#161**（R330 处方首轮已落＝R318–R326 核毕，下一轮人工核从 R327 起批——R331 这颗普查轮也在下一轮射程里）→ 真机待验 **#141／#142／#157（R328 收『认不到的枚举』证人＝真余真机五格）／#173／#158**。在册开放**九颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
