@@ -3284,3 +3284,13 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **口径（照旧）**：任务表本体住会话档、盘上⛔ 那颗全集＝尺造不出；这一维永远靠接手人跑一遍（本轮＝第 6 次），#181 永不结。
 - **读数（本批最终）**：vitest 918/918（66 档）・cargo 155/155・`build`／`ext:check` rc=0・api:doc ×2 rc=0（零漂移）。
 - **队列现读（下一刀）**：**#161**（第 3 轮可续——下一轮射程从 R340 起批）→ **#181**（第 6 轮已落字＝口径本体，永不结——第 7 轮可续）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8HS. R342：仓务·对标库 OpenCircuits 本地克隆删除——评审三针全指向可删（零独有内容／借鉴项全已落地／删除零副作用已验），56.6MB 释放；唯一 stale 指针同批补注（2026-10-29）
+
+**为什么现在删**：用户存储紧张，问 56.6MB 的 OpenCircuits 克隆（仓外 D:\Visual Studio Code\Something\OpenCircuits）还有没有参考价值、没有就删。
+
+- **评审三针**：① 纯净性——干净公开克隆：git 工作树零改动・零 stash・零 untracked/ignored・单本地分支 master＝origin/master@dabae45・remote＝github.com/OpenCircuits/OpenCircuits ⇒ 零独有内容，需要源码随时重克隆拿回；② 收割账——法律口径＝GPL-3.0 vs 本项目 MIT，只可借鉴设计思想、禁止拷码（docs/archive/OPEN_CIRCUITS_FEASIBILITY_ANALYSIS.md §R9）；已落地：R117–R120 布尔表达式→电路（ExprToCircuitPopup 交互面＋ExpressionParser 算法重写为自有实现）・shared/examples.ts（SideNav Examples 模式）・Onboarding 首启引导・命令面板・displayFold 观感；未落地项结论全不指向它：波形查看器走 digitaljs 自带 Monitor（⛔ 照搬其示波器）・元件替换走 JSON 层改写（其 replaceWith ⛔ 可照搬）・手动电路编辑器＝明确否决（改变产品性质）；设计结论本体住在 docs/archive/OPEN_CIRCUITS_FEASIBILITY_ANALYSIS.md——那颗才是资产，克隆不是；③ 删除副作用（已验零）——docPointers _射程明文排除 docs/archive/**（叙述当时，⛔ 承诺今日在场）・outsideRefs 5 条零 OpenCircuits 条目・⑩＝纯文档⇄名册文本对账（无盘上存在性检查）・全仓 grep 仅 docs/archive/HANDOVER_P1_P2.md L24 一处本地路径。
+- **动作**：Remove-Item 递归删除（56.6MB 释放）；HANDOVER_P1_P2.md L24 补注【R342 注】（原句保留＝只追加不追改）。
+- **本批⛔ 动**：生产码／测试码／契约／名册全零改（纯仓务批）。
+- **读数（本批最终）**：vitest 918/918（66 档）・cargo 155/155・`build`／`ext:check` rc=0・api:doc ×2 rc=0（零漂移）。
+- **队列现读（下一刀）**：**#161**（第 3 轮可续——下一轮射程从 R340 起批）→ **#181**（第 6 轮已落字＝口径本体，永不结——第 7 轮可续）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。

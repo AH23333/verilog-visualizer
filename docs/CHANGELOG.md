@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R342（仓务·对标库清理）：OpenCircuits 本地克隆（56.6MB・仓外 `D:\Visual Studio Code\Something\OpenCircuits`）删除——评审三针全部指向可删：克隆零独有内容（干净公开克隆・git 工作树零改动・零 stash・可随时从 GitHub 重克隆）＋可借鉴项早已全部落地（R117–R120 表达式→电路・Examples・Onboarding・命令面板）且结论沉淀在 docs/archive/OPEN_CIRCUITS_FEASIBILITY_ANALYSIS.md；删除零副作用已验（docPointers 射程排除 docs/archive/**・outsideRefs 零 OpenCircuits 条目・全仓无尺读该目录），唯一 stale 指针 HANDOVER_P1_P2.md L24 同批补注（原句保留＝只追加不追改）（2026-10-29）
+
+> 起因：用户存储紧张，问对标库克隆还有没有参考价值、没有就删。法律口径照旧＝GPL-3.0 vs 本项目 MIT，只可借鉴设计思想、禁止拷码（分析档 §R9）；未落地项的结论全不指向它：波形查看器走 digitaljs 自带 Monitor・元件替换走 JSON 层改写・手动电路编辑器＝明确否决。
+
+- **动作**：Remove-Item 递归删除该克隆（56.6MB 释放）；`docs/archive/HANDOVER_P1_P2.md` L24 对标库行补注【R342 注】「本地克隆已删除——结论全沉淀在分析档・需要源码时从 GitHub 重克隆」（原句保留＝archive 叙述当时，只追加不追改）。
+- **本批⛔ 动**：生产码／测试码／契约／名册全零改（纯仓务批）；`_openItems` 零改（open 仍 #161/#181 两颗常设）。
+- **读数（本批最终）**：vitest **918/918（66 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc ×2 rc=0（零漂移）。
+- **落账**：§8HS；队列行不动（#161→#181・在册开放两颗）；本轮不涉 open # 开合。
+
 ## [未发布 Unreleased] — R341（#181 会话任务表手工核·第 6 轮，HEAD=1040138）：.workbuddy/memory/2026-10-20.md 逐条对账——表本体零新账（mtime 2026/10/21 0:36 未动）＋真机族五颗全部真机收口（R335–R339 五连），零冲突；本号口径照旧不结（2026-10-29）
 
 > 现读起因：#181 的周期口径——任务表本体住会话档（.workbuddy/），盘上⛔ 有那颗全集⇒ 尺造不出，每轮接手人跑一遍逐条对账（R282 定口径／R329 第 4 轮／R334 第 5 轮先例）。

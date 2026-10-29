@@ -21,7 +21,7 @@
 | 仓库根 | `D:\Visual Studio Code\Something\verilog-visualizer`（git 仓库，工作区根为 `D:\Visual Studio Code\Something`） |
 | 技术栈 | React 19 + TypeScript + Vite 6 + Tailwind v4（`@tailwindcss/vite`）+ Tauri v2 |
 | 核心链路 | `src/lib/verilog.ts`：Yosys WASM（`public/yosys/yosys.wasm`，版本 0.30）→ `yosys2digitaljs@0.10.3` → `io_ui` → `renameAutoCells` → `src/components/Canvas.tsx` 用 `window.digitaljs.Circuit`（`public/digitaljs.js` UMD，digitaljs 0.14.2 + elkjs 布局）渲染 |
-| 对标库 | `D:\Visual Studio Code\Something\OpenCircuits`（GPL-3.0，**只可借鉴设计思想，禁止拷贝代码**，详见 `OPEN_CIRCUITS_FEASIBILITY_ANALYSIS.md` §R9） |
+| 对标库 | `D:\Visual Studio Code\Something\OpenCircuits`（GPL-3.0，**只可借鉴设计思想，禁止拷贝代码**，详见 `OPEN_CIRCUITS_FEASIBILITY_ANALYSIS.md` §R9）；【R342 注】本地克隆已删除（2026-10-29）——可借鉴结论全沉淀在 `docs/archive/OPEN_CIRCUITS_FEASIBILITY_ANALYSIS.md`，需要源码时从 github.com/OpenCircuits/OpenCircuits 重克隆 |
 | 决策文档 | `OPEN_CIRCUITS_FEASIBILITY_ANALYSIS.md`（可行性分析 + §10 实测记录 + §10.2 已实现清单——**开工前先读 §10**） |
 | 包管理 | pnpm 11。命令：`pnpm dev`（vite, 端口 **1420 固定 strictPort**）/ `pnpm exec tsc --noEmit` / `pnpm exec vite build` / `pnpm tauri dev`（真机） |
 
