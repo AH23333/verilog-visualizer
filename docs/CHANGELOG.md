@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R350（#181 第 8 轮）：会话任务表手工核——表本体 mtime 未动（第 7 轮后零新账）＝第 8 次纯复核＋收对：任务表与仓库现读零冲突；第 7 轮新对出的 Manager 漂移本轮确认已收（R348 已摘 L17 Manager・表 L57/L67 与现读从「漂移」变回「一致」）；复核全绿（分支三支・studio/・闭环六档・strays・早期简化五条・真机族五颗・dsh）；#181 照旧 open（口径本体，永不结）（2026-10-30）
+
+> 现读起因：#181 队列第 2 位（§8HZ 队列行）——任务表住会话档⇒ 盘上⛔ 那颗全集＝尺造不出，这一维永远靠接手人跑一遍（本轮＝第 8 次）。
+
+- **复核（全绿）**：① 表本体 mtime 2026/10/21 0:36:47 现读未动＝第 7 轮之后零新账；② 分支三支在（agent 现役／extension／main）・studio/ 保留；③ strays 三处现读（.workbuddy/＝会话档本尊・docs/mem.txt・test_files/新文件夹/）与表内「等用户裁决」口径相容；④ agent 闭环六档在库（agentHost／extension/scripts/mock-agent.mjs／ChatPanel／vscodeApiStub／TAURI_PORT_PLAN／src-tauri/capabilities/default.json）；⑤ 早期简化五条逐条现读（Rust 未编译→cargo 155/155・capabilities→在库・saveExportFile→R211 人面另存框〔dispatch.ts 注释在场〕・jumpToSource→R215 摘除哑巴臂〔CanvasApp 活臂在场〕・工程目录 cwd→resolve_startup_root〔main.rs 在场〕）；⑥ 表 L85 真机族五颗（#141/#142/#157/#173/#158）仍全收（名册在册开放仅 #161/#181 两颗）；⑦ dsh 设想＝PRODUCT_FORM §10 未来方向（⛔ 欠账）。
+- **本轮收对（第 7 轮新对出的漂移已收）**：表 L57/L67「protocol.rs 去掉未用的 Manager import」vs 第 7 轮时现读 L17 Manager 又在场＝漂移落字；**R348（dcc1e6e）已把 L17 改成 `use tauri::{AppHandle, Emitter, State}`**（Manager 摘净・cargo build 警告 7→6），本轮现读确认——表内该句与现读从「漂移」变回「一致」＝这颗收口。
+- **口径照旧**：任务表住会话档、盘上造不出那颗全集＝尺⛔ 造，这一维永远靠接手人跑一遍（本轮＝第 8 次），#181 不结。
+- **本批⛔ 动**：生产码／测试码／契约全零改（纯核验落字批，唯一改动＝#181 note 落字・文本级手术净 diff 1/1）；读数沿用 R349 亲跑（vitest 904/904〔64 档〕・cargo 155/155）。
+
 ## [未发布 Unreleased] — R349（#161 人工按批·第 5 轮）：R347–R348 两批顶条宣称逐批现读核验——两批宣称全可复现、零假安全陈述捞出；R347 证人复现（tauriMirror L337-339 命中・agentRuntime 不在盘・落账在场）＋读数复现（904/904〔64 档〕・155/155・build/ext:check rc=0・api:doc 零漂移）；R348 复现（protocol.rs L17 摘后形・build 警告恰 6・cargo 155/155）；#161 照旧 open（本维＝常设纪律，每轮人工核落字）（2026-10-30）
 
 > 现读起因：#161 处方第 5 轮——射程从 R347 起批（§8HY 队列行）；R347（517882e）・R348（dcc1e6e）两批的顶条宣称逐批拿到今天的码上重问一遍。

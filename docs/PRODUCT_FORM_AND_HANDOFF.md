@@ -3370,3 +3370,13 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **本批⛔ 动**：生产码／测试码／契约全零改（纯人工核落字批，唯一改动＝#161 note 落字・文本级手术净 diff 1/1）；api:doc 零漂移。
 - **读数（本批亲跑）**：vitest 904/904（64 档）・cargo 155/155・`build`／`ext:check` rc=0・api:doc rc=0（零漂移）。
 - **队列现读（下一刀）**：**#161**（第 6 轮可续——下一轮射程从 R349 起批）→ **#181**（口径本体，永不结——第 8 轮可续）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8I0. R350：#181 第 8 轮——会话任务表手工核：表本体 mtime 未动（第 7 轮后零新账）＝第 8 次纯复核＋收对，任务表与仓库现读零冲突；第 7 轮新对出的 Manager 漂移本轮确认已收（R348 已摘 L17 Manager・表 L57/L67 与现读从「漂移」变回「一致」）；#181 照旧 open（口径本体，永不结）（2026-10-30）
+
+**为什么现在做**：#181 队列第 2 位（§8HZ 队列行）——任务表住会话档 ⇒ 盘上⛔ 那颗全集＝尺造不出，这一维永远靠接手人跑一遍（本轮＝第 8 次）。
+
+- **复核（全绿）**：表本体 mtime 2026/10/21 0:36:47 现读未动＝第 7 轮之后零新账；分支三支在（agent 现役／extension／main）・studio/ 保留；strays 三处现读与表内「等用户裁决」口径相容；agent 闭环六档在库（agentHost／extension/scripts/mock-agent.mjs／ChatPanel／vscodeApiStub／TAURI_PORT_PLAN／src-tauri/capabilities/default.json）；早期简化五条逐条现读（Rust 未编译→cargo 155/155・capabilities→在库・saveExportFile→R211 人面另存框〔dispatch.ts 注释在场〕・jumpToSource→R215 摘除哑巴臂〔CanvasApp 活臂在场〕・工程目录 cwd→resolve_startup_root〔main.rs 在场〕）；表 L85 真机族五颗（#141/#142/#157/#173/#158）仍全收（名册在册开放仅 #161/#181 两颗）；dsh 设想＝PRODUCT_FORM §10 未来方向（⛔ 欠账）。
+- **本轮收对（第 7 轮新对出的漂移已收）**：表 L57/L67「protocol.rs 去掉未用的 Manager import」vs 第 7 轮时现读 L17 Manager 又在场＝漂移落字；R348（dcc1e6e）已把 L17 改成 `use tauri::{AppHandle, Emitter, State}`（Manager 摘净・cargo build 警告 7→6），本轮现读确认——表内该句与现读从「漂移」变回「一致」＝这颗收口。
+- **口径照旧**：任务表住会话档、盘上造不出那颗全集＝尺⛔ 造，这一维永远靠接手人跑一遍（本轮＝第 8 次），#181 不结。
+- **本批⛔ 动**：生产码／测试码／契约全零改（纯核验落字批，唯一改动＝#181 note 落字・文本级手术净 diff 1/1）；读数沿用 R349 亲跑（vitest 904/904〔64 档〕・cargo 155/155）。
+- **队列现读（下一刀）**：R351（cargo dead_code 六颗定性：测试专用码 vs 真死码）→ R352（视 R351 定性收尾）→ R353（**#161** 第 6 轮・射程从 R349 起批）→ #181（第 9 轮可续）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
