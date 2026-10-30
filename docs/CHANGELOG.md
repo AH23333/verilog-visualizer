@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R358（#202 P0 第 4 刀）：欢迎页照 VS Code 欢迎页重排——用户反馈「你还是没按照我说的参考 vscode」的整改首刀：**左对齐两栏**（左＝「开始」＋「最近工程」〔VS Code Start/Recent 列〕，右＝工程内容卡〔源码/文档/工作台〕）退役旧居中卡片流；「开始」＝图标＋文字**链接行列表**（.wrow・lucide 图标・hover 淡底＝VS Code Get Started 语言）退役渐变大按钮（.btn-primary/.btn-ghost＝应用官网的按钮语言⛔ IDE 欢迎页语言）；「最近」行照 VS Code Recent：主行念**工程名**（baseName）＋次行整串路径（muted・overflow-wrap 兜长路径）；窄屏（≤860px）退化单栏；锚连续性：R355-R357 的 data-home-* 锚重排后一颗不少（搬进两栏结构）＋新增 data-home-cols/col-start/col-content 三锚；尺随行：welcomeOpenProject ⑥（.hero/.btn-primary 钉退役改 .wrow/.welcome-cols）＋recentProjects ④（渐变/投影钉改两栏/行形）；新尺 tests/unit/welcomeVscodeLayout.test.ts 4 断言（两栏/链接行＋旧形反钉/最近念工程名/锚连续性）；i18n 补「开始」en 句（2026-10-30）
+
+> 现读起因：用户反馈（2026-10-30）「你还是没按照我说的参考 vscode」＋定向问询裁决＝三项全选（欢迎页照 VS Code 欢迎页・只治活动栏/侧栏交互・工作台全面照 VS Code）＋「现在所有的 UI 都非常不满意」——拆连续刀整改：本刀＝欢迎页；R359＝工作台 chrome 全面照 VS Code（标题栏/菜单/command center/活动栏可点切换折叠/状态栏分区）；R360＝侧栏交互精修（可拖宽度/折叠节/头部动作区）。
+
+- **两栏重排（VS Code Get Started 形）**：`.welcome-cols`＝`grid-template-columns: minmax(280px, 340px) 1fr`・gap 48px・左对齐（.home 撑满 max-width 1080px）；左栏＝「开始」（data-home-hero 节）＋「最近工程」（data-home-recent 节）；右栏＝Verilog 工程/工程文档/工作台卡片区；标题区（h1＋sub）移到两栏之上左对齐；cfgLine/rootLine 脚注保留在底部（data-home-config/data-home-root 锚在）。
+- **「开始」链接行**：`.wrow`（图标 16px＋文字 13.5px・accent 色・hover 淡底圆角）——三行：打开工程文件夹…（FolderOpen・wrow-primary 加粗）／在新窗口打开当前工程目录（ExternalLink・rootPath 在场才画）／进入工作台（LayoutGrid・hash 切换）；反钉：.btn-primary/.btn-ghost 退役⛔ 回潮（新尺②）。
+- **「最近」念工程名**：`baseName(p)`＝basename helper（主行 .recent-name＝目录名＋次行 .recent-path＝整串 muted 小字）；overflow-wrap: anywhere 兜长路径（⛔ 截断成猜谜，R357 口径原样）；行 hover 淡底（退役边框描边＋右移）。
+- **尺随行（两颗）**：welcomeOpenProject ⑥（hero/btn-primary 观感钉→.wrow/.welcome-cols）＋recentProjects ④（渐变/投影/行卡钉→两栏 grid/链接行/VS Code 行形）；新尺 welcomeVscodeLayout 4 断言含**旧形反钉**（btn-primary 在 Home.tsx 与 app.html 双侧禁回潮）。
+- **读数（本批亲跑）**：vitest 924/924（68 档——920 基线＋4 新）＋cargo 156/156（零警告）＋build rc=0（5.46s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋gates:count 81 格
+- **落账**：CHANGELOG R358 顶条（本条）＋PRODUCT_FORM §8I8＋#202 note 补 R358 段；队列现读（下一刀）: #161（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ #181（第 9 轮可续——可对新 strays 正式对账）→ #202（P0 第 5 刀＝R359：工作台 chrome 全面照 VS Code——标题栏＋菜单栏＋command center・活动栏可点切换/折叠侧栏・状态栏左右分区——用户「所有 UI 都不满意」整改第 2 刀）；在册开放三颗。
+
 ## [未发布 Unreleased] — R357（#202 P0 第 3 刀）：最近工程列表＋欢迎页视觉打磨——「记住上次工程」那颗指针落盘的最近工程真读数上屏（Rust 侧 recent-projects.json 环形 10 颗真存储・⛔ 假列表）；与 boot 用的 last-project.json **分档**（boot 恢复逻辑零动＝R200 口径原样）；新 Tauri command `vvh_recent_projects` 挂 generate_handler（⚠ command 面⛔ RPC 面：protocol.rs 名册〔两壳对账锁〕零动）；desktopInvoke 升带回传签名 `Promise<T | undefined>`（桥不在＝resolve(undefined) 静默）；Home「最近工程」区（真读数・空清单不画・每颗行卡点击＝vvh_open_project 带 root 直开・最多列 5 颗）；视觉打磨：hero 主按钮 accent 渐变＋hover 投影・卡片 hover 阴影・recent 行卡（路径整串可见 overflow-wrap:anywhere）；writeSites 名册随行登记 main.rs#2（姿态与临时类：配置目录・⛔ 工程作品）；新尺 tests/unit/recentProjects.test.ts 5 断言（2026-10-30）
 
 > 现读起因：#202 P0 第 3 刀（§8I4 三期切分）——P0 欢迎页重做的收尾刀之一：现代 IDE 欢迎页三件套「打开工程文件夹／最近工程／视觉打磨」补齐第二三件（首件 R355 已落）；最近工程＝VS Code「最近打开」同量级的环形 10 颗，**真存储**而⛔ 编历史（读不到＝那区不画）。

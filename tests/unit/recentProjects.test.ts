@@ -54,11 +54,12 @@ describe('R357／#202：最近工程列表（真存储・分档・command 面）
     expect(desktop, 'desktopInvoke 带回传（桥不在＝resolve(undefined) 静默）').toContain('export function desktopInvoke<T = void>(name: string, args?: Record<string, unknown>): Promise<T | undefined> {');
   });
 
-  it('④ 视觉打磨：hero 主按钮渐变＋卡片 hover 投影＋最近工程行卡样式', () => {
-    expect(appHtml, '主按钮 accent 渐变').toContain('background: linear-gradient(180deg, var(--accent)');
-    expect(appHtml, '卡片 hover 投影').toContain('box-shadow: 0 4px 14px rgba(0,0,0,.18);');
-    expect(appHtml, '最近工程行卡').toContain('.recent-row {');
+  it('④ 视觉打磨（R358 照 VS Code 欢迎页重排后随行）：两栏布局＋链接行＋最近工程行形', () => {
+    expect(appHtml, '两栏布局（左＝开始/最近，右＝内容卡）').toContain('grid-template-columns: minmax(280px, 340px) 1fr;');
+    expect(appHtml, '「开始」链接行（退役渐变大按钮）').toContain('.wrow {');
+    expect(appHtml, '最近工程行（VS Code「最近」形）').toContain('.recent-row {');
     expect(appHtml, '路径整串可见（⛔ 截断成猜谜）').toContain('overflow-wrap: anywhere;');
+    expect(appHtml, '行 hover 淡底（VS Code 观感）').toContain('.recent-row:hover {');
   });
 
   it('⑤ cargo 侧口径测试在场（环形・去重・帽・滤消失四条一钉）', () => {

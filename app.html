@@ -41,33 +41,39 @@
       @media (prefers-color-scheme: light) { :root { --bg: #fafafa; --fg: #1e1e1e; --card: #ffffff; --line: #ddd; --muted: #666; } }
       * { box-sizing: border-box; }
       body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--fg); font: 14px/1.6 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
-             display: flex; flex-direction: column; align-items: center; padding: 48px 24px; }
-      h1 { font-size: 22px; font-weight: 650; margin: 0 0 4px; letter-spacing: .3px; }
-      .sub { color: var(--muted); margin-bottom: 26px; }
-      /* R355／#202：hero＝桌面壳的主入口区（「打开工程文件夹…」此前只有菜单那条暗道）。
-         R357：视觉打磨——主按钮 accent 渐变＋卡片 hover 投影＋最近工程行卡。 */
-      .hero { display: flex; gap: 14px; margin: 0 0 30px; flex-wrap: wrap; justify-content: center; }
-      .btn-primary { background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 82%, #000 18%));
-                      color: #fff; border: none; border-radius: 12px; padding: 13px 28px;
-                      font-size: 15.5px; font-weight: 650; font-family: inherit; cursor: pointer;
-                      box-shadow: 0 1px 3px rgba(0,0,0,.28); transition: filter .15s, transform .15s, box-shadow .15s; }
-      .btn-primary:hover { filter: brightness(1.14); transform: translateY(-1px); box-shadow: 0 3px 10px rgba(0,0,0,.34); }
-      .btn-ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); border-radius: 12px; padding: 13px 18px;
-                   font-size: 13.5px; font-family: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
-      .btn-ghost:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
-      /* R357／#202：最近工程（Rust 侧 recent-projects.json 真读数）——行卡形，路径整串可见（⛔ 截断成猜谜）。 */
-      .recent { width: min(680px, 92vw); margin: 0 0 30px; text-align: left; }
-      .recent-title { font-size: 11.5px; font-weight: 700; letter-spacing: .6px; color: var(--muted);
-                      text-transform: uppercase; margin-bottom: 8px; }
-      .recent-row { display: block; width: 100%; text-align: left; background: var(--card); color: var(--fg);
-                    border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin-bottom: 8px;
-                    font: 13px/1.45 inherit; font-family: inherit; cursor: pointer;
-                    overflow-wrap: anywhere; transition: border-color .15s, transform .15s; }
-      .recent-row:hover { border-color: var(--accent); transform: translateX(2px); }
-      .grid { display: grid; grid-template-columns: repeat(2, minmax(260px, 340px)); gap: 18px; }
-      a.card { display: block; text-decoration: none; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-               padding: 18px 20px; transition: border-color .15s, transform .15s, box-shadow .15s; }
-      a.card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+             display: flex; flex-direction: column; align-items: center; padding: 40px 40px; }
+      /* R358／#202：欢迎页照 VS Code 欢迎页——容器撑满定宽、内容**左对齐**（退役居中卡片流）。 */
+      .home { width: 100%; max-width: 1080px; }
+      .welcome-head { text-align: left; }
+      h1 { font-size: 26px; font-weight: 300; margin: 0 0 4px; letter-spacing: .3px; }
+      .sub { color: var(--muted); margin-bottom: 28px; }
+      /* 两栏：左＝「开始」＋「最近」（VS Code Start/Recent 列），右＝工程内容卡。窄屏退化单栏。 */
+      .welcome-cols { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 48px; align-items: start; text-align: left; }
+      @media (max-width: 860px) { .welcome-cols { grid-template-columns: 1fr; gap: 28px; } }
+      .wsec-title { font-size: 14px; font-weight: 650; margin: 0 0 6px; }
+      .wsec + .wsec { margin-top: 24px; }
+      /* 「开始」/「最近」的链接行（VS Code Get Started 形）：图标＋文字、hover 淡底——退役渐变大按钮。 */
+      .wrow { display: flex; align-items: center; gap: 9px; width: calc(100% + 16px); margin-left: -8px;
+              background: none; border: none; color: var(--accent); padding: 5px 8px; border-radius: 6px;
+              font: 13.5px inherit; font-family: inherit; cursor: pointer; text-align: left;
+              transition: background .12s, color .12s; }
+      .wrow:hover { background: color-mix(in srgb, var(--fg) 9%, transparent); }
+      .wrow-primary { font-weight: 600; }
+      /* R357／#202：最近工程（Rust 侧 recent-projects.json 真读数）。
+         R358：照 VS Code「最近」——主行工程名＋次行整串路径（muted；overflow-wrap 兜长路径⛔ 截断成猜谜）。 */
+      .recent-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; width: calc(100% + 16px); margin-left: -8px;
+                    background: none; border: none; color: var(--accent); padding: 5px 8px; border-radius: 6px;
+                    font: 13.5px inherit; font-family: inherit; cursor: pointer; text-align: left;
+                    transition: background .12s; }
+      .recent-row:hover { background: color-mix(in srgb, var(--fg) 9%, transparent); }
+      .recent-row svg { flex: none; color: var(--muted); }
+      .recent-name { color: var(--fg); font-weight: 550; }
+      .recent-path { flex-basis: 100%; color: var(--muted); font-size: 11.5px; padding-left: 25px;
+                     overflow-wrap: anywhere; }
+      .grid { display: grid; grid-template-columns: repeat(2, minmax(260px, 340px)); gap: 16px; }
+      a.card { display: block; text-decoration: none; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+               padding: 16px 18px; transition: border-color .15s, background .15s; }
+      a.card:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--fg) 3%, var(--card)); }
       b.t { display: block; font-size: 16px; margin-bottom: 6px; }
       .d { color: var(--muted); font-size: 12.5px; min-height: 3.2em; }
       .badge { display: inline-block; font-size: 10.5px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); margin-left: 6px; vertical-align: 1px; }

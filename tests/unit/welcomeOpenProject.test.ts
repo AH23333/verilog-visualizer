@@ -81,10 +81,11 @@ describe('R355／#202：欢迎页主入口（打开工程文件夹）＋首页�
     expect(mainTsx).toContain("import '../index.css';");
   });
 
-  it('⑥ 垫片原样（R355 禁区自查）＋hero 样式落在 app.html 的观感表里', () => {
+  it('⑥ 垫片原样（R355 禁区自查）＋欢迎页观感样式落在 app.html 的观感表里', () => {
     expect(appHtml, '垫片 vvh_request 桥未动').toContain("invoke('vvh_request'");
     expect(appHtml, '垫片 vvh-message 监听未动').toContain("listen('vvh-message'");
-    expect(appHtml, 'hero 观感样式在 <style> 表里（app.html 就是首页观感的样式源）').toContain('.btn-primary');
-    expect(appHtml).toContain('.hero {');
+    // R358：欢迎页照 VS Code 欢迎页重排——「开始」链接行（.wrow）退役旧 .btn-primary 渐变大按钮（随行改钉）。
+    expect(appHtml, '「开始」链接行观感在 <style> 表里（app.html 就是首页观感的样式源）').toContain('.wrow {');
+    expect(appHtml, '两栏布局观感在 <style> 表里').toContain('.welcome-cols {');
   });
 });

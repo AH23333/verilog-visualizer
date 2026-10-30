@@ -3474,3 +3474,16 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **读数（本批亲跑）**：vitest 920/920（67 档——915 基线＋5 新）＋cargo 156/156（零警告＋新测试 `recent_projects_ring_dedupes_caps_and_prunes_missing`）＋build rc=0（11.99s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋定向六尺 65/65＋gates:count 81 格
 - **落账**：CHANGELOG R357 顶条＋§8I7（本节）＋#202 note 补 R357 段。
 - **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 第 4 刀＝R358：AI 面板从画布浮动圆钮迁工作台常驻右栏——用户点名痛点④）；在册开放三颗。
+
+## 8I8. R358（#202 P0 第 4 刀）：欢迎页照 VS Code 欢迎页重排——左对齐两栏（左＝「开始」＋「最近」，右＝工程内容卡）＋链接行语言（.wrow）＋最近行念工程名；用户「你还是没按照我说的参考 vscode」整改首刀（2026-10-30）
+
+**为什么现在做**：用户反馈「你还是没按照我说的参考 vscode」＋定向问询三项全选＋「现在所有的 UI 都非常不满意」——旧欢迎页（居中卡片流＋渐变大按钮）是「应用官网」语言而⛔ IDE 的 Get Started 语言；拆连续刀整改：本刀＝欢迎页，R359＝工作台 chrome，R360＝侧栏交互。
+
+- **两栏**：`.welcome-cols`＝`minmax(280px, 340px) 1fr`・gap 48px・左对齐（.home max-width 1080 撑满）；左栏＝开始（data-home-hero）＋最近工程（data-home-recent）；右栏＝源码/文档/工作台卡片；窄屏 ≤860px 退化单栏；标题区（h1＋sub）两栏之上左对齐。
+- **「开始」＝链接行**（.wrow・lucide 图标＋accent 文字・hover 淡底）：打开工程文件夹…（FolderOpen・wrow-primary）／在新窗口打开当前工程目录（ExternalLink・rootPath 守卫）／进入工作台（LayoutGrid・hash）；**旧形反钉**：.btn-primary/.btn-ghost 退役⛔ 回潮（welcomeVscodeLayout ②双侧钉）。
+- **「最近」念工程名**：baseName 主行（.recent-name）＋整串路径次行（.recent-path・muted・overflow-wrap: anywhere）；hover 淡底。
+- **锚连续性**：data-home-* 锚十五颗全保（cols/col-start/col-content 新增三颗）；tauriMirror:427 bridgeStatus 句零动。
+- **尺随行**：welcomeOpenProject ⑥（.hero/.btn-primary→.wrow/.welcome-cols）＋recentProjects ④（渐变/投影→两栏/行形）；新尺 welcomeVscodeLayout.test.ts 4 断言。
+- **读数（本批亲跑）**：vitest 924/924（68 档）＋cargo 156/156（零警告）＋build rc=0（5.46s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋gates:count 81 格
+- **落账**：CHANGELOG R358 顶条＋§8I8（本节）＋#202 note 补 R358 段
+- **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 第 5 刀＝R359：工作台 chrome 全面照 VS Code——标题栏＋菜单栏＋command center・活动栏可点切换/折叠侧栏・状态栏左右分区——用户「所有 UI 都不满意」整改第 2 刀）；在册开放三颗。

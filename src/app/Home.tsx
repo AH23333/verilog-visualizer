@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
+import { FolderOpen, ExternalLink, LayoutGrid, Folder } from 'lucide-react';
 import { bridgeListDocs, bridgeListSources, bridgeNewDoc, bridgeConfigProvenance, bridgeStatus, desktopInvoke, isDesktopShell, type ConfigProvenance, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { localeSeed } from '../lib/host/locale';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
@@ -25,6 +26,9 @@ const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
 function srcQ(rel: string) { return 'index.html?src=' + encodeURIComponent(rel); }
 /** R355：`\\?\` 前缀（Windows canonicalize 的 verbatim 形态）剥掉再传——spawn 那头收普通路径。 */
 const plainPath = (p: string) => p.replace(/^\\\\\?\\/, '');
+/** R358：最近工程行照 VS Code「最近」——主行念**工程名**（basename），整串路径是第二行的 muted 小字。
+ *  ⛔ 拿整串路径当名字念（VS Code 里「最近」每颗念的是目录名，路径是辅助信息）。 */
+const baseName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() || p;
 
 /**
  * R199／#116：首页那一句"这批设置从哪来"。为什么必须有这句：桌面壳的 `getConfig` 过去交回的是一颗
@@ -148,85 +152,102 @@ export default function Home() {
   };
   return (
     <div className="home">
-      <h1>Verilog Visualizer</h1>
-      <div className="sub">{t('数字电路画布 · 仿真 · 沙盒工作台')}</div>
-      {/* R355／#202：桌面壳主入口（用户点名痛点②）——「打开工程文件夹」此前只有菜单那一条暗道
-          （工程 → 在新窗口打开工程…），首页没有任何一颗按钮。hero 只画给桌面壳（isDesktopShell）：
-          VS Code webview 误载本页时⛔ 出现点了没反应的按钮。 */}
-      {isDesktopShell() && (
-        <div className="hero" data-home-hero>
-          <button className="btn-primary" data-home-open-folder onClick={() => desktopInvoke('vvh_open_project')}>
-            {t('打开工程文件夹…')}
-          </button>
-          {rootPath && (
-            <button className="btn-ghost" data-home-reopen-root
-              onClick={() => desktopInvoke('vvh_open_project', { root: plainPath(rootPath) })}>
-              {t('在新窗口打开当前工程目录')}
-            </button>
+      {/* R358／#202：欢迎页照 VS Code 欢迎页——**左对齐两栏**（左＝「开始」＋「最近」，右＝工程内容卡），
+          退役旧的居中卡片流。锚一颗不少：data-home-* 全保留（活闸族/tauriMirror 咬着）。 */}
+      <header className="welcome-head">
+        <h1>Verilog Visualizer</h1>
+        <div className="sub">{t('数字电路画布 · 仿真 · 沙盒工作台')}</div>
+      </header>
+      <div className="welcome-cols" data-home-cols>
+        {/* 左栏（VS Code 欢迎页的 Start/Recent 列） */}
+        <div className="welcome-left" data-home-col-start>
+          {/* R355／#202：桌面壳主入口（用户点名痛点②）——「打开工程文件夹」此前只有菜单那一条暗道
+              （工程 → 在新窗口打开工程…），首页没有任何一颗按钮。hero 只画给桌面壳（isDesktopShell）：
+              VS Code webview 误载本页时⛔ 出现点了没反应的按钮。
+              R358：照 VS Code「开始」——链接行列表（图标＋文字），退役渐变大按钮。 */}
+          {isDesktopShell() && (
+            <section className="wsec" data-home-hero>
+              <h2 className="wsec-title">{t('开始')}</h2>
+              <button className="wrow wrow-primary" data-home-open-folder onClick={() => desktopInvoke('vvh_open_project')}>
+                <FolderOpen size={16} />{t('打开工程文件夹…')}
+              </button>
+              {rootPath && (
+                <button className="wrow" data-home-reopen-root
+                  onClick={() => desktopInvoke('vvh_open_project', { root: plainPath(rootPath) })}>
+                  <ExternalLink size={16} />{t('在新窗口打开当前工程目录')}
+                </button>
+              )}
+              {/* R356／#202：欢迎态→工作台态（dockview 工作台骨架是 app.html 的第二形态，hash 切换）。 */}
+              <button className="wrow" data-home-workbench onClick={() => { location.hash = 'workbench'; }}>
+                <LayoutGrid size={16} />{t('进入工作台')}
+              </button>
+            </section>
           )}
-          {/* R356／#202：欢迎态→工作台态（dockview 工作台骨架是 app.html 的第二形态，hash 切换）。 */}
-          <button className="btn-ghost" data-home-workbench onClick={() => { location.hash = 'workbench'; }}>
-            {t('进入工作台')}
-          </button>
+          {/* R357／#202：最近工程清单（Rust 侧 recent-projects.json 的真读数；空清单＝不画，⛔ 编历史）。
+              每颗都是「在新窗口打开」那条真通道（vvh_open_project 带 root 直开）。
+              R358：照 VS Code「最近」——主行工程名（baseName）＋次行整串路径（muted）。 */}
+          {recent && recent.length > 0 && (
+            <section className="wsec recent" data-home-recent>
+              <h2 className="wsec-title">{t('最近工程')}</h2>
+              {recent.slice(0, 5).map((r) => (
+                <button key={r} className="recent-row" data-home-recent-item
+                  onClick={() => desktopInvoke('vvh_open_project', { root: plainPath(r) })}>
+                  <Folder size={16} />
+                  <span className="recent-name">{baseName(r)}</span>
+                  <span className="recent-path">{r}</span>
+                </button>
+              ))}
+            </section>
+          )}
         </div>
-      )}
+        {/* 右栏（工程内容卡） */}
+        <div className="welcome-right" data-home-col-content>
+          {sources && (
+            <>
+              <h2 className="sec">{t('Verilog 工程')}</h2>
+              {srcErr ? (
+                <p className="d" data-home-list-error>{t('Verilog 清单没能读出来：')}{srcErr}</p>
+              ) : sources.length === 0 ? (
+                <p className="d">{t('工程目录里还没有 Verilog 源码（.v/.sv/.vh）。放一份进来再回首页，就能选它出图；只想随手画电路就用下面的草稿。')}</p>
+              ) : (
+                <div className="grid">{(allSrc ? sources : sources.slice(0, CARDS_MAX)).map((s) => card(srcQ(s), s, t('读入这份源码并编译出电路'), true))}</div>
+              )}
+              {sources.length > 0 && foot(sources, srcInfo, allSrc, setAllSrc)}
+            </>
+          )}
+          {docs && (
+            <>
+              <h2 className="sec">{t('工程文档')}</h2>
+              {docs.length === 0 ? (
+                <p className="d">
+                  {docsErr
+                    ? <span data-home-list-error>{t('工程文档清单没能读出来：')}{docsErr}</span>
+                    : t('工程目录里还没有电路文档。')}
+                  <button className="plain" onClick={createDoc} disabled={busy}>{t('新建电路文档')}</button>
+                  {err && <span className="d"> {t('失败：')}{err}</span>}
+                </p>
+              ) : (
+                <>
+                  <div className="grid">{(allDocs ? docs : docs.slice(0, CARDS_MAX)).map((d) => card(q(d), d, t('打开并编辑此电路文档'), true))}</div>
+                  {foot(docs, docsInfo, allDocs, setAllDocs)}
+                  <p className="d">
+                    <button className="plain" onClick={createDoc} disabled={busy}>{t('新建电路文档')}</button>
+                  </p>
+                </>
+              )}
+            </>
+          )}
+          <h2 className="sec">{t('工作台')}</h2>
+          <div className="grid">
+            {card('index.html', t('空白编译画布'), t('不带源码进场：电路视图是空的，AI agent 与另存通道在线'))}
+            {card('doc.html#sb', t('本地草稿（独立模式）'), t('不连宿主桥：草稿只存在应用本地，不会写进工程目录，agent 与版本管理看不到它'))}
+          </div>
+        </div>
+      </div>
       {/* R199／#116：设置的出处与"哪几颗没认"上屏（data 锚给假宿主活验档）。 */}
       {cfgLine && <p className="d" data-home-config>{cfgLine}</p>}
       {/* R200／#157：哪颗目录・怎么被选中的（`data-home-root` 给假宿主活验档用）。 */}
       {rootLine && <p className="d" data-home-root>{rootLine}</p>}
-      {/* R357／#202：最近工程清单（Rust 侧 recent-projects.json 的真读数；空清单＝不画，⛔ 编历史）。
-          每颗都是「在新窗口打开」那条真通道（vvh_open_project 带 root 直开）。 */}
-      {recent && recent.length > 0 && (
-        <div className="recent" data-home-recent>
-          <div className="recent-title">{t('最近工程')}</div>
-          {recent.slice(0, 5).map((r) => (
-            <button key={r} className="recent-row" data-home-recent-item
-              onClick={() => desktopInvoke('vvh_open_project', { root: plainPath(r) })}>
-              {r}
-            </button>
-          ))}
-        </div>
-      )}
-      {sources && (
-        <>
-          <h2 className="sec">{t('Verilog 工程')}</h2>
-          {srcErr ? (
-            <p className="d" data-home-list-error>{t('Verilog 清单没能读出来：')}{srcErr}</p>
-          ) : sources.length === 0 ? (
-            <p className="d">{t('工程目录里还没有 Verilog 源码（.v/.sv/.vh）。放一份进来再回首页，就能选它出图；只想随手画电路就用下面的草稿。')}</p>
-          ) : (
-            <div className="grid">{(allSrc ? sources : sources.slice(0, CARDS_MAX)).map((s) => card(srcQ(s), s, t('读入这份源码并编译出电路'), true))}</div>
-          )}
-          {sources.length > 0 && foot(sources, srcInfo, allSrc, setAllSrc)}
-        </>
-      )}
-      {docs && (
-        <>
-          <h2 className="sec">{t('工程文档')}</h2>
-          {docs.length === 0 ? (
-            <p className="d">
-              {docsErr
-                ? <span data-home-list-error>{t('工程文档清单没能读出来：')}{docsErr}</span>
-                : t('工程目录里还没有电路文档。')}
-              <button className="plain" onClick={createDoc} disabled={busy}>{t('新建电路文档')}</button>
-              {err && <span className="d"> {t('失败：')}{err}</span>}
-            </p>
-          ) : (
-            <>
-              <div className="grid">{(allDocs ? docs : docs.slice(0, CARDS_MAX)).map((d) => card(q(d), d, t('打开并编辑此电路文档'), true))}</div>
-              {foot(docs, docsInfo, allDocs, setAllDocs)}
-              <p className="d">
-                <button className="plain" onClick={createDoc} disabled={busy}>{t('新建电路文档')}</button>
-              </p>
-            </>
-          )}
-        </>
-      )}
-      <h2 className="sec">{t('工作台')}</h2>
-      <div className="grid">
-        {card('index.html', t('空白编译画布'), t('不带源码进场：电路视图是空的，AI agent 与另存通道在线'))}
-        {card('doc.html#sb', t('本地草稿（独立模式）'), t('不连宿主桥：草稿只存在应用本地，不会写进工程目录，agent 与版本管理看不到它'))}
-      </div>
       <footer>{t('文档与源码都来自工程目录；独立模式的草稿不写工程文件。')}</footer>
     </div>
   );
