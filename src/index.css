@@ -654,13 +654,47 @@ code[class*="language-"] {
 .sb-rename-btn:hover { color: var(--text) !important; }
 
 /* ============================================================
+   R359／#202：自绘标题栏（VS Code 形・decorations off・两态共用）。
+   左＝菜单栏（真功能下拉）｜中＝command center 形（工程名）｜右＝窗口控制三颗。
+   ⚠ .titlebar/.tb-* 作用域——画布/文档入口⛔ 渲染这些节点，样式⛔ 外溢。
+   ============================================================ */
+.titlebar { position: fixed; top: 0; left: 0; right: 0; height: 36px; z-index: 40;
+            display: flex; align-items: center; gap: 8px; padding: 0 0 0 8px;
+            background: var(--card, #262626); color: var(--fg, #ddd);
+            border-bottom: 1px solid var(--line, #3a3a3a);
+            font-size: 13px; user-select: none; }
+.tb-left { display: flex; align-items: center; gap: 2px; }
+.tb-menu { position: relative; }
+.tb-menu-title { background: none; border: none; color: inherit; font: 13px inherit; font-family: inherit;
+                 padding: 4px 10px; border-radius: 6px; cursor: pointer; }
+.tb-menu-title:hover, .tb-menu-title.tb-menu-open { background: color-mix(in srgb, var(--fg, #ddd) 10%, transparent); }
+.tb-dropdown { position: absolute; top: calc(100% + 4px); left: 0; min-width: 220px; z-index: 50;
+               background: var(--card, #262626); border: 1px solid var(--line, #3a3a3a);
+               border-radius: 8px; padding: 5px; box-shadow: 0 6px 22px rgba(0,0,0,.4); }
+.tb-menu-item { display: block; width: 100%; text-align: left; background: none; border: none;
+                color: inherit; font: 13px inherit; font-family: inherit; padding: 6px 10px;
+                border-radius: 5px; cursor: pointer; }
+.tb-menu-item:hover { background: var(--accent, #4b8cff); color: #fff; }
+.tb-sep { height: 1px; margin: 5px 8px; background: var(--line, #3a3a3a); }
+.tb-command-center { display: flex; align-items: center; gap: 7px; margin: 0 auto; padding: 3px 14px;
+                     border: 1px solid var(--line, #3a3a3a); border-radius: 99px; max-width: 40vw;
+                     color: var(--muted, #8a8a8a); font-size: 12px; cursor: default;
+                     overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tb-right { display: flex; align-items: stretch; align-self: stretch; }
+.tb-win-btn { display: flex; align-items: center; justify-content: center; width: 46px;
+              background: none; border: none; color: inherit; cursor: pointer; }
+.tb-win-btn:hover { background: color-mix(in srgb, var(--fg, #ddd) 10%, transparent); }
+.tb-win-close:hover { background: #c42b1c; color: #fff; }
+
+/* ============================================================
    R356／#202：dockview 工作台骨架（app.html 第二形态——欢迎/工作台双态）。
    五区照 VS Code：活动栏｜侧边栏｜dockview 编辑区｜常驻右 AI 栏｜状态栏。
    ⚠ 全部 .workbench/.wb-* 作用域——画布/文档入口⛔ 渲染这些节点，样式⛔ 外溢。
+   R359：标题栏 36px 让位（body 顶 padding／workbench 高 calc）＋侧栏折叠变体＋状态栏左右分区。
    ============================================================ */
-body.wb-full { display: block; padding: 0; }
+body.wb-full { display: block; padding: 36px 0 0; }
 .workbench {
-  height: 100vh;
+  height: calc(100vh - 36px);
   display: grid;
   grid-template-columns: 48px 240px minmax(0, 1fr) 320px;
   grid-template-rows: minmax(0, 1fr) 26px;
@@ -670,10 +704,20 @@ body.wb-full { display: block; padding: 0; }
   background: var(--bg, #1e1e1e);
   color: var(--fg, #ddd);
 }
+/* R359：侧栏收起（活动栏「资源管理器」再点一次）——列跟着收，⛔ 留一颗空列在那。 */
+.workbench.wb-noside {
+  grid-template-columns: 48px minmax(0, 1fr) 320px;
+  grid-template-areas:
+    "bar editor ai"
+    "bar status status";
+}
 .wb-activitybar { grid-area: bar; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px 0; background: var(--card, #262626); border-right: 1px solid var(--line, #3a3a3a); }
-.wb-activitybar .wb-ab-item { color: var(--muted, #8a8a8a); padding: 4px 0; }
-.wb-activitybar .wb-ab-btn { margin-top: auto; background: none; border: none; color: var(--muted, #8a8a8a); cursor: pointer; padding: 6px; border-radius: 8px; }
+.wb-activitybar .wb-ab-btn { background: none; border: none; color: var(--muted, #8a8a8a); cursor: pointer; padding: 6px; border-radius: 8px; }
 .wb-activitybar .wb-ab-btn:hover { color: var(--fg, #ddd); background: var(--line, #3a3a3a); }
+/* R359：活动栏激活态（VS Code：当前视图那颗亮＋左侧高亮竖条）。 */
+.wb-activitybar .wb-ab-btn.wb-ab-active { color: var(--fg, #ddd); position: relative; }
+.wb-activitybar .wb-ab-btn.wb-ab-active::before { content: ''; position: absolute; left: -10px; top: 4px; bottom: 4px; width: 2px; background: var(--fg, #ddd); }
+.wb-activitybar .wb-ab-btn + .wb-ab-btn { margin-top: 0; }
 .wb-sidebar { grid-area: side; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line, #3a3a3a); padding: 8px 4px 8px 10px; overflow: hidden; }
 .wb-side-title { font-size: 11.5px; font-weight: 700; letter-spacing: .6px; color: var(--muted, #8a8a8a); text-transform: uppercase; padding: 2px 4px 8px; }
 .wb-sidebar .d { font-size: 12px; }
@@ -688,3 +732,6 @@ body.wb-full { display: block; padding: 0; }
 .wb-ai { grid-area: ai; min-height: 0; border-left: 1px solid var(--line, #3a3a3a); padding: 10px 12px; overflow: auto; }
 .wb-ai-title { font-size: 11.5px; font-weight: 700; letter-spacing: .6px; color: var(--muted, #8a8a8a); text-transform: uppercase; padding-bottom: 6px; }
 .wb-statusbar { grid-area: status; display: flex; align-items: center; gap: 14px; padding: 0 12px; font-size: 11.5px; color: var(--muted, #8a8a8a); background: var(--card, #262626); border-top: 1px solid var(--line, #3a3a3a); }
+/* R359：状态栏左右分区（VS Code 形）——左＝工程目录；右＝真颗数读数。 */
+.wb-statusbar .wb-status-left { display: flex; align-items: center; gap: 12px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.wb-statusbar .wb-status-right { margin-left: auto; display: flex; align-items: center; gap: 12px; flex: none; }

@@ -7,6 +7,21 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R359（#202 P0 第 5 刀）：工作台 chrome 全面照 VS Code——自绘标题栏（decorations off）＋原生菜单退役＋活动栏可点切换/折叠侧栏＋状态栏左右分区——用户「你还是没按照我说的参考 vscode」整改第 2 刀（2026-10-30）
+
+> 现读续接：R358 整改首刀治了欢迎页；本刀治工作台 chrome——系统框摘（decorations:false）改自绘标题栏（VS Code 全局标题栏形・两态共用），原生菜单没地方住整段退役，菜单栏自绘只画真功能（⛔ 编「编辑/转到/运行/终端」假菜单），command center 诚实占位（念工程名 basename・真搜索＝P1 cmdk 刀），活动栏从点不动的死图标改真可点（点「资源管理器」开/收侧栏＝VS Code 同一颗图标折叠），状态栏左右分区（右＝真颗数读数）。下一刀 R360＝侧栏交互精修。
+
+- **decorations off＋自绘标题栏**：tauri.conf windows[0] `"decorations": false`；新 `src/app/TitleBar.tsx` 两态共用（fixed 顶 36px）：左＝「文件(F)」「查看(V)」两颗真功能下拉（文件＝打开工程文件夹…/在新窗口打开当前工程目录/关闭窗口；查看＝进入工作台/回到欢迎页）——菜单键带助记符 (F)/(V) 避开共享词表「文件」（sandbox 面板标题英文 'Files' vs 菜单 'File' 同键撞义）；中＝command center 形念工程名 basename（title 提示「命令面板在 P1 接入 cmdk 后可用」——⛔ 画成可点按钮而无动作）；右＝三颗窗口控制→`desktopInvoke('vvh_window_control', { op })`；bridgeStatus 有界轮询（120ms 间隔・4s 帽）。
+- **vvh_window_control command**：main.rs 新 `#[tauri::command] fn vvh_window_control(window, op)`（minimize/maximize〔含还原〕/close 三 op 各答各的错）挂 generate_handler **四颗**（protocol::vvh_request＋vvh_open_project＋vvh_recent_projects＋vvh_window_control）——command 面（桌面壳本地窗操作）⛔ 进 RPC 名册（protocol.rs 反钉）；前端只经 desktopInvoke 摸窗（⛔ 手摸 `__TAURI__`）。
+- **原生菜单整段退役**：menu import 摘・`app.set_menu`/`on_menu_event` 摘・SubmenuBuilder 摘——decorations off 后原生菜单没地方住（会与自绘菜单栏双栏叠罗汉）；「在新窗口打开工程…」的真功能由自绘「文件」菜单顶上（发 vvh_open_project 无 root＝弹目录框＝同路）。
+- **活动栏可点**：Workbench.tsx `sideOpen` state＋`data-workbench-toggle-sidebar`（点「资源管理器」开/收侧栏＝VS Code 同一颗图标折叠）＋`wb-ab-active` 激活态（VS Code 左竖条）＋侧栏条件渲染（`{sideOpen && <aside…}`）＋`wb-noside` 折叠变体（grid 列跟着收，⛔ 留空列）——R356 那两颗点不动的 span 死图标退役反钉（「画在那但点不动」＝假装饰老病灶）。
+- **状态栏左右分区**：`wb-status-left`（工程目录句）＋`wb-status-right`（`{n} 份源码 · {m} 份文档` 真读数来自宿主清单桥・`data-workbench-status-counts` 锚——⛔ 编静态数字）。
+- **让位**：app.html body padding 顶 36px＋index.css `body.wb-full { padding: 36px 0 0; }`＋`.workbench { height: calc(100vh - 36px); }`（⛔ 标题栏盖住状态栏）。
+- **尺随行**：welcomeOpenProject ①（generate_handler 三颗串→四颗＋菜单退役反钉〔stripComments 只咬可执行码——writeSites 同族教训：退役注释写着那颗名字〕）＋②（spawn_project 调用点**恰 2** 断言校准——菜单回调本就走 open_project ⛔ 直调，退役前后都是 2）；recentProjects ①（三颗串→四颗）；workbenchSkeleton ⑤（body.wb-full padding 随 36px）；新尺 tests/unit/workbenchChrome.test.ts 5 断言（①自绘标题栏＋decorations:false ②窗口控制主人＋protocol.rs 反钉 ③原生菜单退役反钉 ④活动栏可点＋假装饰反钉 ⑤状态栏分区＋真读数）。
+- **i18n**：补 9 句（文件(F)/查看(V)/关闭窗口/资源管理器/最小化/最大化/还原/命令面板句/{n} 份源码 · {m} 份文档）——「关闭」复用旧 'Close'（五处模态同义）⛔ 重复键。
+- **读数（本批亲跑）**：vitest 929/929（69 档——924 基线＋5 新）＋cargo 156/156（零警告）＋build rc=0（6.76s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋gates:count 81 格
+- **落账**：CHANGELOG R359 顶条（本条）＋PRODUCT_FORM §8I9＋#202 note 补 R359 段；队列现读（下一刀）: #161（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ #181（第 9 轮可续——可对新 strays 正式对账）→ #202（P0 第 6 刀＝R360：侧栏交互精修——可拖宽度/折叠节/头部动作区；AI 面板迁移〔痛点④〕顺延至工作台 chrome 定形后）；在册开放三颗。
+
 ## [未发布 Unreleased] — R358（#202 P0 第 4 刀）：欢迎页照 VS Code 欢迎页重排——用户反馈「你还是没按照我说的参考 vscode」的整改首刀：**左对齐两栏**（左＝「开始」＋「最近工程」〔VS Code Start/Recent 列〕，右＝工程内容卡〔源码/文档/工作台〕）退役旧居中卡片流；「开始」＝图标＋文字**链接行列表**（.wrow・lucide 图标・hover 淡底＝VS Code Get Started 语言）退役渐变大按钮（.btn-primary/.btn-ghost＝应用官网的按钮语言⛔ IDE 欢迎页语言）；「最近」行照 VS Code Recent：主行念**工程名**（baseName）＋次行整串路径（muted・overflow-wrap 兜长路径）；窄屏（≤860px）退化单栏；锚连续性：R355-R357 的 data-home-* 锚重排后一颗不少（搬进两栏结构）＋新增 data-home-cols/col-start/col-content 三锚；尺随行：welcomeOpenProject ⑥（.hero/.btn-primary 钉退役改 .wrow/.welcome-cols）＋recentProjects ④（渐变/投影钉改两栏/行形）；新尺 tests/unit/welcomeVscodeLayout.test.ts 4 断言（两栏/链接行＋旧形反钉/最近念工程名/锚连续性）；i18n 补「开始」en 句（2026-10-30）
 
 > 现读起因：用户反馈（2026-10-30）「你还是没按照我说的参考 vscode」＋定向问询裁决＝三项全选（欢迎页照 VS Code 欢迎页・只治活动栏/侧栏交互・工作台全面照 VS Code）＋「现在所有的 UI 都非常不满意」——拆连续刀整改：本刀＝欢迎页；R359＝工作台 chrome 全面照 VS Code（标题栏/菜单/command center/活动栏可点切换折叠/状态栏分区）；R360＝侧栏交互精修（可拖宽度/折叠节/头部动作区）。

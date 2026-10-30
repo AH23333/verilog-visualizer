@@ -13,7 +13,7 @@ mod snapshots;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{atomic::{AtomicUsize, Ordering}, Mutex, OnceLock};
-use tauri::{menu::{Menu, MenuItem, SubmenuBuilder}, Manager};
+use tauri::Manager;
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 static PROJECT_LAUNCHES: AtomicUsize = AtomicUsize::new(0);
@@ -113,6 +113,24 @@ fn vvh_open_project(window: tauri::WebviewWindow, root: Option<String>) {
             .title("打开工程失败")
             .kind(MessageDialogKind::Error)
             .show(|_| {});
+    }
+}
+
+/// R359／#202：自绘标题栏的窗口控制通道（decorations off 后系统框摘了，最小化/最大化/关闭
+/// 三颗得有主人）。⚠ command 面（同 `vvh_open_project` 那颗判）⛔ 进 vvh_request 的 RPC 名册。
+#[tauri::command]
+fn vvh_window_control(window: tauri::WebviewWindow, op: String) -> Result<(), String> {
+    match op.as_str() {
+        "minimize" => window.minimize().map_err(|e| e.to_string()),
+        "maximize" => {
+            if window.is_maximized().unwrap_or(false) {
+                window.unmaximize().map_err(|e| e.to_string())
+            } else {
+                window.maximize().map_err(|e| e.to_string())
+            }
+        }
+        "close" => window.close().map_err(|e| e.to_string()),
+        _ => Err(format!("不认的窗口操作：{op}")),
     }
 }
 
@@ -279,11 +297,9 @@ fn main() {
             let (root, source) = resolve_startup_root(&norm(&started_at), &norm(&exe_dir_of_this_process()), saved.as_deref());
             let _ = STARTUP_ROOT_SOURCE.set(source);
             *app.state::<AppState>().project_dir.lock().unwrap() = root.clone();
-            let open = MenuItem::with_id(app, "open-project", "在新窗口打开工程…", true, Some("Ctrl+Shift+O"))?;
-            let project = SubmenuBuilder::new(app, "工程").item(&open).build()?;
-            let menu = Menu::default(app.handle())?;
-            menu.append(&project)?;
-            app.set_menu(menu)?;
+            // R359／#202：原生菜单（Menu/SubmenuBuilder）整段退役——decorations off 后窗口没有
+            // 系统框给原生菜单住，菜单栏改自绘（标题栏「文件/查看」下拉，真功能）；「在新窗口打开
+            // 工程…」那颗的功能由自绘菜单顶上（发 vvh_open_project 无 root＝弹目录框，同路）。
             if let Some(window) = app.get_webview_window("main") {
                 window.set_title(&format!("{} — Verilog Visualizer", root.display()))?;
                 // 什么都没记住那一档：直接把选目录的框摆到用户面前——⛔ 要求他先发现菜单栏里那颗。
@@ -293,13 +309,7 @@ fn main() {
             }
             Ok(())
         })
-        .on_menu_event(|app, event| {
-            if event.id() == "open-project" {
-                eprintln!("[vv-host] menu event: open-project");
-                if let Some(window) = app.get_webview_window("main") { open_project(window); }
-            }
-        })
-        .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects])
+        .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {

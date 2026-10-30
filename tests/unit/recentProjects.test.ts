@@ -29,7 +29,7 @@ describe('R357／#202：最近工程列表（真存储・分档・command 面）
     expect(rsProd, '推入＝去重提最前＋裁帽').toContain('list.retain(|p| p != &opened);');
     expect(rsProd, '消失的颗当场滤掉（清单说的每颗都真开得出来）').toContain('.filter(|p| PathBuf::from(p).is_dir())');
     expect(rsProd, 'command 本体').toContain('#[tauri::command]\nfn vvh_recent_projects(app: tauri::AppHandle) -> Vec<String>');
-    expect(rsProd, '挂进 handler 名册').toContain('generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects]');
+    expect(rsProd, '挂进 handler 名册').toContain('generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control]');
     expect(rsProd, 'spawn 主人里单值与清单各落各的档').toContain('save_last_project(&dir, &opened).err().or_else(|| push_recent_project(&dir, &opened).err())');
     // command 面 vs RPC 面（R355 判的延续）：protocol.rs 名册⛔ 出现这颗。
     const protoProd = read('src-tauri/src/protocol.rs').split('\n#[cfg(test)]')[0];

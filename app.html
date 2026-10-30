@@ -40,8 +40,9 @@
       :root { color-scheme: light dark; --bg: #1e1e1e; --fg: #ddd; --card: #262626; --line: #3a3a3a; --muted: #8a8a8a; --accent: #4b8cff; }
       @media (prefers-color-scheme: light) { :root { --bg: #fafafa; --fg: #1e1e1e; --card: #ffffff; --line: #ddd; --muted: #666; } }
       * { box-sizing: border-box; }
+      /* R359：顶 36px 让位自绘标题栏（fixed 层）——欢迎态的呼吸感保留（40px 侧/底）。 */
       body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--fg); font: 14px/1.6 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
-             display: flex; flex-direction: column; align-items: center; padding: 40px 40px; }
+             display: flex; flex-direction: column; align-items: center; padding: 36px 40px 40px; }
       /* R358／#202：欢迎页照 VS Code 欢迎页——容器撑满定宽、内容**左对齐**（退役居中卡片流）。 */
       .home { width: 100%; max-width: 1080px; }
       .welcome-head { text-align: left; }

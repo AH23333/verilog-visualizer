@@ -27,19 +27,28 @@ describe('R355／#202：欢迎页主入口（打开工程文件夹）＋首页�
 
   it('① vvh_open_project：command 在场・挂进 generate_handler・⛔ 混进 RPC 名册', () => {
     expect(rsProd, 'command 本体（#[tauri::command] 直接压在 fn 上）').toContain('#[tauri::command]\nfn vvh_open_project');
+    // R359：generate_handler 四颗（窗口控制随 R359 自绘标题栏入列）。
     expect(rsProd, '挂进 handler 名册（⛔ 挂了 command 而忘进 generate_handler＝按钮点了没反应）')
-      .toContain('generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects]');
+      .toContain('generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control]');
     // root 缺席＝与菜单同路（挑目录框）；在场＝跳过对话框直开那颗。
     expect(rsProd, 'root=None 分支委托给菜单同款 open_project').toContain('let Some(dir) = root else { open_project(window); return; };');
     expect(rsProd, '不在盘上的目录当面拒（⛔ 静默无操作）').toContain('if !path.is_dir()');
+    // R359：原生菜单整段退役（decorations off 后没地方住；菜单栏自绘——「在新窗口打开工程…」
+    // 那颗的功能由自绘菜单顶上）。退役反钉：那套再回来＝两颗菜单栏叠罗汉。
+    // ⚠ 反钉只咬**可执行码**（writeSites 尺同一族教训：退役说明的注释里写着那颗名字）。
+    const rsCode = rsProd.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+    expect(rsCode.includes('app.set_menu'), '原生菜单（set_menu）回潮——自绘菜单与原生菜单双栏').toBe(false);
+    expect(rsCode.includes('on_menu_event'), 'on_menu_event 回潮——菜单事件没有主人了').toBe(false);
     // command 面与 RPC 面分家：protocol.rs 的 method 名册 ⛔ 出现这颗（对账锁的另一半由 tauriMirror 闸① 钉）。
     const protoProd = read('src-tauri/src/protocol.rs').split('\n#[cfg(test)]')[0];
     expect(protoProd.includes('vvh_open_project'), 'vvh_open_project 混进了 protocol.rs 的 RPC 名册——command 面不该进那张表').toBe(false);
   });
 
-  it('② spawn_project 单主人：菜单回调与 vvh_open_project 共用"开新窗"那半段', () => {
+  it('② spawn_project 单主人：vvh_open_project 与 open_project 挑目录回调共用"开新窗"那半段', () => {
     expect(rsProd, '抽取出的主人本体在场').toMatch(/fn spawn_project\(window: &tauri::WebviewWindow, opened: PathBuf, launch: ProjectLaunch\)/);
-    // 调用点恰两处（open_project 回调＋vvh_open_project）——多一处＝又一处各写一遍，少一处＝有条路没走主人。
+    // 调用点恰两处（vvh_open_project 直开＋open_project 挑目录框回调）——多一处＝又一处各写
+    // 一遍，少一处＝有条路没走主人。（R359 菜单退役⛔ 影响：菜单回调走的本来就是 open_project，
+    // ⛔ 直调 spawn_project——退役前后这颗数都是 2。）
     const calls = rsProd.match(/spawn_project\(&window, /g) ?? [];
     expect(calls.length, `spawn_project 调用点应恰 2 处，现读 ${calls.length}`).toBe(2);
     // 「记住上次工程」只活在这颗主人里（散出去＝迟早只在一头修——R355 抽取的目的本身）。

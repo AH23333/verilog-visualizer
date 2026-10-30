@@ -5,7 +5,7 @@ import 'dockview-react/dist/styles/dockview.css';
 import { Tree, type NodeApi } from 'react-arborist';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
-import { FolderTree, FileText, Bot, House } from 'lucide-react';
+import { FolderTree, FileText, House } from 'lucide-react';
 import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeOpenDoc, bridgeStatus, isDesktopShell, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import Home from './Home';
@@ -60,6 +60,8 @@ export default function Workbench() {
   const [docs, setDocs] = useState<string[] | null>(null);
   const [status, setStatus] = useState<ShellStatus | null>(null);
   const [sideErr, setSideErr] = useState<string | null>(null);
+  // R359／#202：侧栏显隐（活动栏「资源管理器」那颗点开/收起——VS Code 点同一颗图标折叠侧栏）。
+  const [sideOpen, setSideOpen] = useState(true);
   // react-arborist 是虚拟化树：要显式 width/height——侧栏格子真实尺寸用 ResizeObserver 量。
   const sideRef = useRef<HTMLDivElement>(null);
   const [sideSize, setSideSize] = useState<[number, number]>([240, 400]);
@@ -113,32 +115,36 @@ export default function Workbench() {
     { id: 'root:doc', name: t('文档'), children: docs.map((d) => ({ id: `doc:${d}`, name: d })) },
   ];
   return (
-    <div className="workbench" data-workbench-root>
+    <div className={'workbench' + (sideOpen ? '' : ' wb-noside')} data-workbench-root>
+      {/* R359／#202：活动栏可点（VS Code 形）——「资源管理器」那颗点开/收起侧栏（再点一次折叠）；
+          ⛔ 假装饰图标（R356 那两颗点不动的 span 退役；AI 那颗等迁入刀再加真功能）。 */}
       <nav className="wb-activitybar" data-workbench-activitybar>
-        <span className="wb-ab-item"><FolderTree size={22} /></span>
-        <span className="wb-ab-item"><Bot size={22} /></span>
+        <button className={'wb-ab-btn' + (sideOpen ? ' wb-ab-active' : '')} data-workbench-toggle-sidebar
+          title={t('资源管理器')} onClick={() => setSideOpen((v) => !v)}><FolderTree size={22} /></button>
         <button className="wb-ab-btn" title={t('回到欢迎页')} onClick={() => { location.hash = ''; }}><House size={20} /></button>
       </nav>
-      <aside className="wb-sidebar" data-workbench-sidebar ref={sideRef}>
-        <div className="wb-side-title">{t('工程文件')}</div>
-        {sideErr && <p className="d" data-workbench-list-error>{t('清单没能读出来：')}{sideErr}</p>}
-        {tree === null
-          ? <p className="d">{t('读取中…')}</p>
-          : tree.every((n) => (n.children ?? []).length === 0)
-            ? <p className="d">{t('工程目录里还没有可列的文件。')}</p>
-            : (
-              <DndProvider backend={HTML5Backend}>
-                <Tree data={tree} width={sideSize[0]} height={sideSize[1]} onActivate={onActivate} rowHeight={26} indent={16}>
-                  {(p: { node: NodeApi<TreeNode>, style: object, dragHandle?: React.Ref<HTMLDivElement> }) => (
-                    <div className={'wb-node' + (p.node.isLeaf ? '' : ' wb-node-dir')} style={p.style} ref={p.dragHandle}>
-                      {p.node.isLeaf ? <FileText size={14} /> : <FolderTree size={14} />}
-                      <span className="wb-node-name">{p.node.data.name}</span>
-                    </div>
-                  )}
-                </Tree>
-              </DndProvider>
-            )}
-      </aside>
+      {sideOpen && (
+        <aside className="wb-sidebar" data-workbench-sidebar ref={sideRef}>
+          <div className="wb-side-title">{t('工程文件')}</div>
+          {sideErr && <p className="d" data-workbench-list-error>{t('清单没能读出来：')}{sideErr}</p>}
+          {tree === null
+            ? <p className="d">{t('读取中…')}</p>
+            : tree.every((n) => (n.children ?? []).length === 0)
+              ? <p className="d">{t('工程目录里还没有可列的文件。')}</p>
+              : (
+                <DndProvider backend={HTML5Backend}>
+                  <Tree data={tree} width={sideSize[0]} height={sideSize[1]} onActivate={onActivate} rowHeight={26} indent={16}>
+                    {(p: { node: NodeApi<TreeNode>, style: object, dragHandle?: React.Ref<HTMLDivElement> }) => (
+                      <div className={'wb-node' + (p.node.isLeaf ? '' : ' wb-node-dir')} style={p.style} ref={p.dragHandle}>
+                        {p.node.isLeaf ? <FileText size={14} /> : <FolderTree size={14} />}
+                        <span className="wb-node-name">{p.node.data.name}</span>
+                      </div>
+                    )}
+                  </Tree>
+                </DndProvider>
+              )}
+        </aside>
+      )}
       <main className="wb-editor" data-workbench-editor>
         <DockviewReact className="dockview-theme-vs" components={components} onReady={onReady} />
       </main>
@@ -146,8 +152,15 @@ export default function Workbench() {
         <div className="wb-ai-title">{t('AI 面板')}</div>
         <p className="d">{t('AI 面板将从画布的浮动按钮迁入这一栏（R358）；现在仍从画布进入。')}</p>
       </aside>
+      {/* R359／#202：状态栏左右分区（VS Code 形）——左＝工程目录那句；右＝真颗数读数
+          （源码/文档，宿主清单桥的真读数——⛔ 编静态数字）。 */}
       <footer className="wb-statusbar" data-workbench-statusbar>
-        <span>{status?.projectRoot ? t('工程目录：{root}', { root: status.projectRoot }) : t('没能问到工程目录（宿主那头没答）。')}</span>
+        <div className="wb-status-left">
+          <span>{status?.projectRoot ? t('工程目录：{root}', { root: status.projectRoot }) : t('没能问到工程目录（宿主那头没答）。')}</span>
+        </div>
+        <div className="wb-status-right">
+          <span data-workbench-status-counts>{t('{n} 份源码 · {m} 份文档', { n: sources?.length ?? 0, m: docs?.length ?? 0 })}</span>
+        </div>
       </footer>
     </div>
   );

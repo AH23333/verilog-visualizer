@@ -3487,3 +3487,18 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **读数（本批亲跑）**：vitest 924/924（68 档）＋cargo 156/156（零警告）＋build rc=0（5.46s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋gates:count 81 格
 - **落账**：CHANGELOG R358 顶条＋§8I8（本节）＋#202 note 补 R358 段
 - **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 第 5 刀＝R359：工作台 chrome 全面照 VS Code——标题栏＋菜单栏＋command center・活动栏可点切换/折叠侧栏・状态栏左右分区——用户「所有 UI 都不满意」整改第 2 刀）；在册开放三颗。
+
+## 8I9. R359（#202 P0 第 5 刀）：工作台 chrome 全面照 VS Code——自绘标题栏（decorations off＋原生菜单退役）＋活动栏可点切换/折叠侧栏＋状态栏左右分区——用户「你还是没按照我说的参考 vscode」整改第 2 刀（2026-10-30）
+
+**为什么现在做**：R358 治了欢迎页；工作台 chrome 还是旧壳脸（系统框＋原生菜单＋点不动的活动栏死图标＋无分区状态栏）——「所有 UI 都不满意」整改第 2 刀；decorations off 是牵一发动全身的形态决定（原生菜单没地方住→退役→菜单栏自绘→窗口控制自绘→全链立主人）。
+
+- **decorations off**：tauri.conf windows[0] `"decorations": false`——系统框摘；窗口三控制自绘（minimize/maximize/close）走新 `vvh_window_control` command（main.rs・三 op 各答各的错）挂 generate_handler **四颗**——command 面 ⛔ 进 RPC 名册（protocol.rs 反钉）；前端只经 desktopInvoke 摸窗。
+- **自绘标题栏 TitleBar.tsx（新・两态共用）**：fixed 顶 36px；左＝「文件(F)」「查看(V)」真功能菜单（打开工程文件夹…/在新窗口打开当前工程目录/关闭窗口/进入工作台/回到欢迎页）——键带助记符避开共享词表「文件」（sandbox 面板标题 'Files' vs 菜单 'File' 撞键裁决）＋⛔ 编「编辑/转到/运行/终端」假菜单；中＝command center 形念工程名 basename（真搜索＝P1 cmdk 刀・⛔ 假可点）；右＝三颗窗口控制；bridgeStatus 有界轮询（120ms・4s 帽）。
+- **原生菜单整段退役**：menu import/app.set_menu/on_menu_event/SubmenuBuilder 全摘（反钉⛔ 回潮——双菜单栏叠罗汉）；「在新窗口打开工程…」功能由自绘「文件」菜单顶上（vvh_open_project 无 root＝弹目录框＝同路）。
+- **活动栏可点**：`sideOpen` state＋toggle 锚（VS Code 同一颗图标折叠侧栏）＋`wb-ab-active` 左竖条态＋`wb-noside` grid 折叠变体（列跟着收）；R356 两颗点不动的 span 死图标退役反钉。
+- **状态栏左右分区**：左＝工程目录句；右＝`{n} 份源码 · {m} 份文档` 真颗数读数（宿主清单桥・`data-workbench-status-counts` 锚・⛔ 编数字）。
+- **让位**：app.html body 顶 padding 36px＋`body.wb-full { padding: 36px 0 0; }`＋`.workbench { height: calc(100vh - 36px); }`。
+- **尺随行**：welcomeOpenProject ①②（四颗名册・spawn 恰 2 校准〔菜单回调本就走 open_project〕・菜单退役反钉 stripComments 只咬可执行码）＋recentProjects ①＋workbenchSkeleton ⑤；新尺 workbenchChrome.test.ts 5 断言；i18n 补 9 句（「关闭」复用旧 'Close' ⛔ 重复键）。
+- **读数（本批亲跑）**：vitest 929/929（69 档）＋cargo 156/156（零警告）＋build rc=0（6.76s）＋ext:check rc=0＋api:doc rc=0＋gates:count 81 格
+- **落账**：CHANGELOG R359 顶条＋§8I9（本节）＋#202 note 补 R359 段
+- **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 第 6 刀＝R360：侧栏交互精修——可拖宽度/折叠节/头部动作区；AI 面板迁移〔痛点④〕顺延至工作台 chrome 定形后）；在册开放三颗。
