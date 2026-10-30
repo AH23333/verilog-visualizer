@@ -7,6 +7,20 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R363（#202 P0 验收返修刀）：R362 验收四 bug 逐颗根治——文件下拉被裁（overflow:hidden 摘除）＋激活 tab 死规则对位覆写＋源码格行号与 Verilog 四色高亮＋AI 栏死占位句换真通道——用户「初具雏形，还是一堆bug」（2026-10-30）
+
+> 现读起因：R362 五张完成截图交用户验收，判「初具雏形，还是一堆bug」——开验收返修刀：recognize 视觉审计逐区挑 bug（五张各一轮）＋menuProbe／elementFromPoint／computed style 像素探针仲裁，翻出四颗真 bug 全根治。
+
+- **① 文件下拉被整块裁掉（致命——「DOM 在场像素缺席」谜底）**：menuProbe 实测下拉 DOM 在场（x8・y35・240×114）而视觉审计两轮像素缺席——根因＝`.ide-titlebar { overflow: hidden }`：下拉 top≈35px 恰在 35px 标题栏底边之下、被 overflow 整块裁掉（**裁剪压过一切层叠值——z-index 救不了被裁的子孙**）；修＝摘 overflow＋`position: relative; z-index: 40` 层叠位（行高由 grid 行 35px 定死・窗口级裁剪由 .ide-shell 兜底）；修后 elementFromPoint 命中下拉中心（hitInside:true・hitClass=tb-menu-item）＋视觉复审肉眼确认（项／分隔线／无遮挡全在）。
+- **② 激活 tab 无顶线（两层病叠一起）**：`.dv-activegroup-visiblepanel-tab` 类在 dockview 8.8.2 的 DOM 里**不存在**＝死规则（永远不咬——真类是 `.dv-tab.dv-active-tab`）；且 `dockview-theme-vs` 自带 (0,5,0) 特异性的隐形顶线族（拿「激活 tab 底色」画 2px 线＝视觉看不见）＋2px 行底线，低特异覆写全被压（实测 computed 顶线＝rgb(31,31,31) 底色而非强调色）；修＝按主题选择器原样对位＋`.ide-shell` 前缀抬到 (0,7,0)（tab 顶线四条：激活＝`var(--ide-tab-active-top)`、其余透明；行底线两条＝1px `var(--ide-border)`）——复测 computed＝rgb(0,120,212)＝#0078d4。
+- **③ 源码只读格 VS Code 观感补齐**：行号栏（`.vv-ln` 右对齐 muted・`user-select:none`・空行照占一行——行号不跳）＋轻量 Verilog 四色高亮（注释/关键字/数字/字符串＝VS Code Dark+／Light+ 对表色・`tokenizeSource` 单遍正则切词・块注释跨行同 cls 沿行分发・认不出的照默认色——⛔ 假装语法权威）；`sourceLines` 拆行（Monaco 仍是 P1 的刀）。
+- **④ AI 辅助栏死占位句退役**：「AI 面板将从画布的浮动按钮迁入这一栏；现在仍从画布进入。」零按钮＝死内容（假装饰老病灶）→真状态句「AI 助手住在电路画布里：画布上的浮动按钮。」＋真通道钮「打开空白画布（AI 助手在线）」（`data-workbench-open-canvas`・`location.href='index.html'`——index.html 是独立画布入口〔src/canvas/main.tsx 挂载〕非 IdeShell；Home 的 index.html／index.html?src= 卡链复核全活，本刀未动）。
+- **活动栏激活指示像素仲裁（非 bug）**：两轮视觉审计报「资源管理器图标左侧无竖条」→探针实测 `::before` 2px×48px rgb(204,204,204)＋图标 #cccccc（vs 未激活 #868686）真在画＝VS Code Dark Modern 同款形——识别模型漏读 2px 细条＝工具局限非产品债（同 menuProbe 那族仲裁）。
+- **尺**：ideShell ⑤ 随行——`<pre>` 钉退役→行号栏/token 分派/词表三钉＋AI 栏真内容三钉＋死句反钉；新增两颗层叠根因反钉（`.ide-titlebar` overflow:hidden 禁回潮＋死类 `.dv-activegroup-visiblepanel-tab` 禁回潮——负钉走 `stripComments` 只咬可执行码：本尺 :24 同族教训亲历，说明注释里的字样被反钉误触红过一次）。
+- **i18n**：一删两补（删死占位句・补「AI 助手住在电路画布里：画布上的浮动按钮。」＋「打开空白画布（AI 助手在线）」）——双向对齐闸过。
+- **读数（本批亲跑）**：vitest 910/910（65 档）＋cargo 156/156（零警告）＋build rc=0（7.20s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋gates:count 81 格
+- **验收面**：五张复拍截图（dark／light／filemenu／noside／srctab・pageerror/4xx 零）＋探针全绿（auxProbe openCanvas:true・deadSentence:false・menuProbe hitInside:true・srcProbe 行号 1,2,3＋token c6/k30/n18/s0＋顶线 #0078d4）——视觉复审：下拉肉眼可见（含分隔线・无遮挡）・亮色零暗残留・侧栏收起布局无破损
+- **落账**：CHANGELOG R363 顶条（本条）＋PRODUCT_FORM §8I13（尾独立队列弹）＋#202 note 补 R363 段（随修 r362 名册手术吃锚病：「原 R361 编号被本返修刀」句尾「占用）」被 r362 脚本连锚吞掉——本轮复位）；队列现读（下一刀）: #161（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ #181（第 9 轮可续——可对新 strays 正式对账）→ #202（P0 验收返修刀已落＝R363；下一刀候命——复拍截图交用户验收・AI assistant-ui 全套＝P2 顺延）；在册开放三颗。
 ## [未发布 Unreleased] — R362（#202 P0 第 7 刀）：桌面壳可见 UI 全部推翻重做——完全照 VS Code 双主题（Dark Modern 正本・Light Modern 可切）：ide.css 主题正本＋IdeShell 六区框架＋codicons 全套＋无双态路由（四刀合一大提交）（2026-10-30）
 
 > 现读起因：用户推翻重做裁决三拍板——①只重做 app.html 侧可见 UI（Rust／协议名册／桥／扩展壳／垫片全保留；6 套 UI 尺作废重写）；②按 VS Code 规范做＋每阶段截图自查＋完成截图交用户验收；③双主题。四刀（主题令牌／布局框架／标题栏菜单／侧栏编辑区）合一落本颗提交。

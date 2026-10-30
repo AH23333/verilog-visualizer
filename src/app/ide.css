@@ -42,6 +42,11 @@
   --ide-tab-active: #1f1f1f;
   --ide-tab-inactive: #181818;
   --ide-tab-active-top: #0078d4;
+  /* 源码高亮（VS Code Dark+ 对表色） */
+  --vv-tok-comment: #6a9955;
+  --vv-tok-kw: #569cd6;
+  --vv-tok-num: #b5cea8;
+  --vv-tok-str: #ce9178;
   /* misc */
   --ide-close-hover: #c42b1c;
   --ide-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
@@ -71,6 +76,11 @@ html[data-ide-theme='light'] {
   --ide-tab-active: #ffffff;
   --ide-tab-inactive: #f8f8f8;
   --ide-tab-active-top: #005fb8;
+  /* 源码高亮（VS Code Light+ 对表色） */
+  --vv-tok-comment: #008000;
+  --vv-tok-kw: #0000ff;
+  --vv-tok-num: #098658;
+  --vv-tok-str: #a31515;
   --ide-close-hover: #c42b1c;
   --ide-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
 }
@@ -239,6 +249,25 @@ html[data-ide-theme='light'] {
   color: var(--ide-chrome-fg);
 }
 .ide-aux-body { flex: 1 1 auto; overflow: auto; padding: 0 16px 12px; color: var(--ide-chrome-muted); font-size: 12.5px; }
+/* R363：AI 栏真入口钮（去画布那头的活通道——死占位句下面一颗按钮都没有＝假面板）。 */
+.ide-aux-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  background: none;
+  border: 1px solid var(--ide-border-strong);
+  border-radius: 6px;
+  color: var(--ide-link);
+  padding: 7px 12px;
+  margin-top: 12px;
+  font: 12.5px inherit;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.ide-aux-btn:hover { background: var(--ide-list-hover); }
+.ide-aux-btn .codicon { font-size: 15px; flex: none; }
 
 /* ── 状态栏（22px・左＝工程目录・右＝真颗数） ─────────────────────────────────────────── */
 .ide-statusbar {
@@ -267,7 +296,10 @@ html[data-ide-theme='light'] {
   border-bottom: 1px solid var(--ide-border);
   font-size: 13px;
   user-select: none;
-  overflow: hidden;
+  /* R363：⛔ overflow:hidden——它把下拉整块裁掉（menuProbe DOM 在场而像素缺席的元凶）；
+     行高由 grid 行 35px 定死，窗口级裁剪由 .ide-shell 兜底。层叠位抬到 .ide-body 之上＝下拉浮得住。 */
+  position: relative;
+  z-index: 40;
 }
 .tb-left { display: flex; align-items: center; gap: 2px; }
 .tb-menu { position: relative; }
@@ -365,12 +397,16 @@ html[data-ide-theme='light'] {
   --dv-drag-over-background-color: color-mix(in srgb, var(--ide-accent) 24%, transparent);
   --dv-edge-dock-indicator-color: var(--ide-accent);
 }
-/* VS Code tab 形：激活 tab 顶部 1px 强调线＋tab 行底边线（dockview 默认不带这条线）。 */
-.ide-shell .dv-tabs-and-actions-container { border-bottom: 1px solid var(--ide-border); }
-.ide-shell .dv-activegroup-visiblepanel-tab {
-  border-top: 1px solid var(--ide-tab-active-top);
-  margin-top: -1px;
-}
+/* VS Code tab 形：激活 tab 顶部 1px 强调线＋tab 行底边线。
+   ⚠ dockview-theme-vs 自带一族 (0,5,0) 顶线规则（拿「激活 tab 底色」画 2px 线＝视觉隐形）＋2px 行底线——
+   低特异性覆写全被它压住（R363 实测：computed 顶线＝底色而非强调色）；这里按它的选择器原样对位、
+   加 .ide-shell 前缀抬到 (0,7,0) 压回去（ide.css 后载＝同特异性也赢）。 */
+.ide-shell .dockview-theme-vs .dv-groupview.dv-active-group > .dv-tabs-and-actions-container { border-bottom: 1px solid var(--ide-border); }
+.ide-shell .dockview-theme-vs .dv-groupview.dv-inactive-group > .dv-tabs-and-actions-container { border-bottom: 1px solid var(--ide-border); }
+.ide-shell .dockview-theme-vs .dv-groupview.dv-active-group > .dv-tabs-and-actions-container .dv-tab.dv-active-tab { border-top: 1px solid var(--ide-tab-active-top); }
+.ide-shell .dockview-theme-vs .dv-groupview.dv-active-group > .dv-tabs-and-actions-container .dv-tab.dv-inactive-tab { border-top: 1px solid transparent; }
+.ide-shell .dockview-theme-vs .dv-groupview.dv-inactive-group > .dv-tabs-and-actions-container .dv-tab.dv-active-tab { border-top: 1px solid transparent; }
+.ide-shell .dockview-theme-vs .dv-groupview.dv-inactive-group > .dv-tabs-and-actions-container .dv-tab.dv-inactive-tab { border-top: 1px solid transparent; }
 
 /* ── 欢迎页（Home 在 dockview 欢迎格里滚）＋ 源码只读格 ──────────────────────────────── */
 .vv-welcome { height: 100%; overflow: auto; background: var(--ide-editor); color: var(--ide-editor-fg); }
@@ -443,5 +479,12 @@ html[data-ide-theme='light'] {
 .vv-welcome footer { margin-top: 42px; color: var(--ide-editor-muted); font-size: 11.5px; text-align: center; max-width: 680px; }
 .vv-welcome .plain { background: none; border: none; color: var(--ide-editor-muted); font: 11.5px inherit; font-family: inherit; margin-top: 8px; text-decoration: underline; cursor: pointer; }
 .vv-welcome .plain:hover { color: var(--ide-editor-fg); }
-.vv-source { height: 100%; overflow: auto; padding: 12px 16px; background: var(--ide-editor); color: var(--ide-editor-fg); }
-.vv-source pre { margin: 0; font: 12.5px/1.55 Consolas, 'Cascadia Mono', 'JetBrains Mono', monospace; }
+.vv-source { height: 100%; overflow: auto; padding: 12px 0; background: var(--ide-editor); color: var(--ide-editor-fg); }
+/* R363：源码格行号栏＋轻量 Verilog 高亮——VS Code 形（行号右对齐 muted・代码区不折行・四色 token）。 */
+.vv-srcline { display: flex; font: 12.5px/1.55 Consolas, 'Cascadia Mono', 'JetBrains Mono', monospace; white-space: pre; }
+.vv-ln { flex: none; min-width: 52px; padding-right: 18px; text-align: right; color: var(--ide-editor-muted); user-select: none; }
+.vv-code { flex: 1 1 auto; min-width: 0; }
+.vv-tok-c { color: var(--vv-tok-comment); }
+.vv-tok-k { color: var(--vv-tok-kw); }
+.vv-tok-n { color: var(--vv-tok-num); }
+.vv-tok-s { color: var(--vv-tok-str); }

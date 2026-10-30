@@ -3542,3 +3542,19 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **验收面**：五张完成截图（dark/light/filemenu/noside/srctab・pageerror/4xx 零）交用户验收；filemenu 下拉＝menuProbe DOM 探针仲裁在场（x8・y35・240×114——识别模型漏读小浮层＝工具局限非产品债）。
 - **落账**：CHANGELOG R362 顶条＋§8I12（本节）＋#202 note 补 R362 段
 - **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 第 7 刀已落＝R362 推翻重做四刀合一；下一刀候命——完成截图验收返修按反馈开刀・AI assistant-ui 全套＝P2 顺延）；在册开放三颗。
+
+## 8I13. R363（#202 P0 验收返修刀）：R362 验收四 bug 逐颗根治——文件下拉被裁＋激活 tab 死规则＋源码格观感＋AI 栏死句换真通道（2026-10-30）
+
+**为什么现在做**：R362 五张完成截图交用户验收，判「初具雏形，还是一堆bug」——开验收返修刀：视觉审计逐区挑 bug＋menuProbe／elementFromPoint／computed style 像素探针仲裁，四颗真 bug 全根治。
+
+- **①文件下拉被整块裁掉（致命）**：menuProbe DOM 在场（x8・y35・240×114）而像素两轮缺席——根因＝`.ide-titlebar{overflow:hidden}`（下拉 top≈35px 恰在 35px 标题栏底边之下・**裁剪压过一切层叠值**）；修＝摘 overflow＋`position:relative;z-index:40`；修后 elementFromPoint 命中下拉中心（hitInside:true）＋视觉复审肉眼确认（含分隔线・无遮挡）。
+- **②激活 tab 顶线两层病**：`.dv-activegroup-visiblepanel-tab` 类 dockview 8.8.2 DOM 不存在＝死规则（真类＝`.dv-tab.dv-active-tab`）；且 dockview-theme-vs 自带 (0,5,0) 隐形顶线族（拿激活 tab 底色画 2px 线＝视觉隐形）压过 (0,4,0) 覆写（实测 computed＝rgb(31,31,31) 底色）；修＝按主题选择器原样对位＋`.ide-shell` 前缀抬 (0,7,0)（tab 顶线四条＋行底线两条）——复测 computed＝rgb(0,120,212)＝#0078d4。
+- **③源码只读格观感补齐**：行号栏（.vv-ln 右对齐 muted・user-select:none・空行照占——行号不跳）＋轻量 Verilog 四色高亮（Dark+／Light+ 对表色・tokenizeSource 单遍正则切词・块注释跨行同 cls 分发・认不出的照默认色⛔ 假装语法权威）；sourceLines 拆行（Monaco 仍是 P1 的刀）。
+- **④AI 辅助栏死占位句退役**：→真状态句「AI 助手住在电路画布里：画布上的浮动按钮。」＋真通道钮「打开空白画布（AI 助手在线）」（data-workbench-open-canvas・`location.href='index.html'`＝独立画布入口〔src/canvas/main.tsx 挂载〕非 IdeShell——Home 的 index.html／?src= 卡链复核全活，本刀未动）。
+- **活动栏激活指示像素仲裁（非 bug）**：::before 2px×48px rgb(204,204,204)＋图标 #cccccc 真在画（VS Code Dark Modern 同款形）——识别模型漏读 2px 细条＝工具局限非产品债。
+- **尺**：ideShell ⑤ `<pre>` 钉退役→行号/token/AI 真内容钉＋死句反钉＋两颗层叠根因反钉（负钉走 stripComments 只咬可执行码——说明注释里的字样被反钉误触红过一次）；tauriMirror 四钉保活。
+- **i18n**：一删两补（删死占位句・补真状态句＋通道钮句）——双向对齐闸过。
+- **读数（本批亲跑）**：vitest 910/910（65 档）＋cargo 156/156（零警告）＋build rc=0（7.20s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋gates:count 81 格
+- **验收面**：五张复拍截图（dark/light/filemenu/noside/srctab・pageerror/4xx 零）＋探针全绿（auxProbe openCanvas:true・menuProbe hitInside:true・srcProbe 行号 1,2,3＋token c6/k30/n18/s0＋顶线 #0078d4）——视觉复审：下拉肉眼可见・亮色零暗残留・侧栏收起布局无破损。
+- **落账**：CHANGELOG R363 顶条＋§8I13（本节）＋#202 note 补 R363 段（随修 r362 名册手术吃锚病：「原 R361 编号被本返修刀」句尾「占用）」被 r362 脚本连锚吞掉——本轮复位）
+- **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 验收返修刀已落＝R363；下一刀候命——复拍截图交用户验收・AI assistant-ui 全套＝P2 顺延）；在册开放三颗。
