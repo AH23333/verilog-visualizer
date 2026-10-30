@@ -65,7 +65,7 @@ describe('R356／#202：dockview 工作台骨架（五区・真树・AI 栏诚�
     expect(home, '按钮文案').toContain("t('进入工作台')");
     expect(css, 'app 形态（摘首页那套 body padding；R359 顶 36px 让位自绘标题栏）').toContain('body.wb-full { display: block; padding: 36px 0 0; }');
     expect(css, '五区 grid 骨架').toContain('grid-template-areas:');
-    expect(css, '编辑区不吃死宽（dockview 要弹性格）').toContain('grid-template-columns: 48px 240px minmax(0, 1fr) 320px;');
+    expect(css, '编辑区不吃死宽（dockview 要弹性格；R360 侧栏列＝var 可拖宽，默认 240px）').toContain('grid-template-columns: 48px var(--wb-side, 240px) minmax(0, 1fr) 320px;');
     // 工作台样式全部 .workbench/.wb-* 作用域（⛔ 裸类外溢到画布/文档入口）。
     const wbCss = css.slice(css.indexOf('R356／#202'));
     expect(wbCss.match(/^\.workbench \{|^body\.wb-full|^\.wb-[a-z-]+|^\.welcome-pane|^\.source-view/gm)?.length ?? 0,

@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
 import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps } from 'dockview-react';
 import 'dockview-react/dist/styles/dockview.css';
 import { Tree, type NodeApi } from 'react-arborist';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
-import { FolderTree, FileText, House } from 'lucide-react';
+import { FolderTree, FileText, House, ChevronRight, RefreshCw, ChevronsDownUp } from 'lucide-react';
 import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeOpenDoc, bridgeStatus, isDesktopShell, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import Home from './Home';
@@ -17,12 +17,34 @@ import Home from './Home';
  * 浮动圆钮迁入——本刀诚实占位，⛔ 画一套假 AI 装上）＋底状态栏（工程目录）。
  * ⚠ 本组件是 app.html 的**第二形态**（欢迎态＝Home・工作台态＝本组件，`#workbench` hash 切换）——
  * ⛔ 新 html 入口：免动 vite 入口表与 tauriMirror 垫片名册（两壳对账锁）的涟漪。
+ * R360／#202（P0 第 6 刀）：侧栏交互精修——可拖宽度（180–480 夹紧＋localStorage 记住）＋
+ * 源码/文档两节可折叠（VS Code 侧栏 section 形）＋头部动作区（刷新清单/折叠全部——真功能）。
  */
 
 /** 侧边栏树节点（react-arborist 的 data 形状：id 编码种类——`src:`/`doc:` 前缀，激活时分流）。 */
 interface TreeNode { id: string, name: string, children?: TreeNode[] }
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（裁长度：侧栏⛔ 把布局撑破）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
+/** R360：侧栏宽度夹紧域（VS Code 同族：拖太窄树名全截断，拖太宽编辑区没地方住）。 */
+const SIDE_MIN = 180, SIDE_MAX = 480;
+/** R360：侧栏宽度记忆键（UI 临时态走 localStorage——与 last-project.json〔工程态〕分档）。 */
+const SIDE_WIDTH_KEY = 'vvh.wb.sideWidth';
+/** 夹宽（读档与拖拽共用一颗主人——散出去＝两处各夹一遍迟早漂）。 */
+const clampSide = (w: number) => Math.min(SIDE_MAX, Math.max(SIDE_MIN, w));
+
+/** 量一颗元素的真实尺寸（react-arborist 虚拟化树要显式 width/height）；relayoutKey 变化时重挂观察。 */
+function useElementSize<T extends HTMLElement>(relayoutKey?: boolean) {
+  const ref = useRef<T>(null);
+  const [size, setSize] = useState<[number, number]>([220, 300]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setSize([el.clientWidth, el.clientHeight]));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [relayoutKey]);
+  return { ref, size };
+}
 
 /** 源码只读格：点侧栏的源码节点开的 tab（Monaco 编辑器是 P1 的刀——本刀先只读正文，⛔ 假编辑器）。 */
 function SourcePanel(props: IDockviewPanelProps) {
@@ -62,37 +84,66 @@ export default function Workbench() {
   const [sideErr, setSideErr] = useState<string | null>(null);
   // R359／#202：侧栏显隐（活动栏「资源管理器」那颗点开/收起——VS Code 点同一颗图标折叠侧栏）。
   const [sideOpen, setSideOpen] = useState(true);
-  // react-arborist 是虚拟化树：要显式 width/height——侧栏格子真实尺寸用 ResizeObserver 量。
-  const sideRef = useRef<HTMLDivElement>(null);
-  const [sideSize, setSideSize] = useState<[number, number]>([240, 400]);
+  // R360／#202：侧栏宽度可拖（夹紧 180–480）＋localStorage 记住（UI 临时态）。
+  const [sideWidth, setSideWidth] = useState(240);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { // 读档：记过的宽度回放（隐私模式读不进＝用默认宽，⛔ 抛出炸工作台）。
+    try {
+      const v = Number(localStorage.getItem(SIDE_WIDTH_KEY));
+      if (Number.isFinite(v) && v > 0) setSideWidth(clampSide(v));
+    } catch { /* localStorage 不可用＝默认宽 */ }
+  }, []);
+  useEffect(() => { rootRef.current?.style.setProperty('--wb-side', `${Math.round(sideWidth)}px`); }, [sideWidth]);
+  // R360：拖宽（pointer capture——拖出侧栏外也跟手；实时夹紧）。
+  const dragging = useRef(false);
+  const onResizeDown = (e: RPointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragging.current = true;
+  };
+  const onResizeMove = (e: RPointerEvent<HTMLDivElement>) => {
+    if (!dragging.current) return;
+    setSideWidth(clampSide(e.clientX - 48)); // 48＝活动栏宽（拖拽起点基准）。
+  };
+  const onResizeUp = () => {
+    if (!dragging.current) return;
+    dragging.current = false;
+    setSideWidth((w) => { // 落盘最新值（回调版拿拖完的真值，⛔ 拿渲染快照）。
+      try { localStorage.setItem(SIDE_WIDTH_KEY, String(Math.round(w))); } catch { /* 写不进＝内存里还留着 */ }
+      return w;
+    });
+  };
+  // R360：源码/文档两节可折叠（VS Code 侧栏 section 形——节头点击折叠/展开）。
+  const [secOpen, setSecOpen] = useState({ src: true, doc: true });
+  const allOpen = secOpen.src && secOpen.doc;
+  // 桥读数的「卸载后⛔ setState」守卫（轮询与刷新钮共用一颗）。
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
+  /** R360：清单刷新的主人（轮询到位后与头部「刷新」钮共用——⛔ 两处各拉一遍）。 */
+  const reload = () => {
+    if (!getVsCodeApiOrNull()) return;
+    setSideErr(null);
+    bridgeListSources().then((r: SourcesList) => { if (alive.current) setSources(r.sources); })
+      .catch((e) => { if (alive.current) { setSources([]); setSideErr(why(e)); } });
+    bridgeListDocs().then((r: DocsList) => { if (alive.current) setDocs(r.docs); })
+      .catch((e) => { if (alive.current) { setDocs([]); setSideErr(why(e)); } });
+    bridgeStatus().then((s: ShellStatus) => { if (alive.current) setStatus(s); })
+      .catch(() => { if (alive.current) setStatus(null); });
+  };
+  // 桥面读数（与 Home 同款的有界轮询：垫片没亮就等，4 秒后回静态树）。
   useEffect(() => {
-    const el = sideRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setSideSize([el.clientWidth, el.clientHeight]));
-    ro.observe(el);
-    return () => ro.disconnect();
+    if (!isDesktopShell()) { setSources([]); setDocs([]); return; }
+    const poll = setInterval(() => {
+      if (!getVsCodeApiOrNull()) return;
+      clearInterval(poll);
+      reload();
+    }, 120);
+    const kill = setTimeout(() => clearInterval(poll), 4000);
+    return () => { clearInterval(poll); clearTimeout(kill); };
   }, []);
   // R356：工作台是 app 形态（⛔ 首页那套 body padding 48px 陪绑）——进工作台摘 padding，退出去还原。
   useEffect(() => {
     document.body.classList.add('wb-full');
     return () => document.body.classList.remove('wb-full');
-  }, []);
-  // 桥面读数（与 Home 同款的有界轮询：垫片没亮就等，4 秒后回静态树）。
-  useEffect(() => {
-    if (!isDesktopShell()) { setSources([]); setDocs([]); return; }
-    let live = true;
-    const poll = setInterval(() => {
-      if (!getVsCodeApiOrNull()) return;
-      clearInterval(poll);
-      bridgeListSources().then((r: SourcesList) => { if (live) setSources(r.sources); })
-        .catch((e) => { if (live) { setSources([]); setSideErr(why(e)); } });
-      bridgeListDocs().then((r: DocsList) => { if (live) setDocs(r.docs); })
-        .catch((e) => { if (live) { setDocs([]); setSideErr(why(e)); } });
-      bridgeStatus().then((s: ShellStatus) => { if (live) setStatus(s); })
-        .catch(() => { if (live) setStatus(null); });
-    }, 120);
-    const kill = setTimeout(() => clearInterval(poll), 4000);
-    return () => { live = false; clearInterval(poll); clearTimeout(kill); };
   }, []);
   const onReady = (e: DockviewReadyEvent) => {
     setApi(e.api);
@@ -110,12 +161,37 @@ export default function Workbench() {
       bridgeOpenDoc(id.slice(4)).catch(() => { /* 打不开由 doc.html 那头的失败面说——侧栏⛔ 顶替 */ });
     }
   };
-  const tree: TreeNode[] | null = sources === null || docs === null ? null : [
-    { id: 'root:src', name: t('源码'), children: sources.map((s) => ({ id: `src:${s}`, name: s })) },
-    { id: 'root:doc', name: t('文档'), children: docs.map((d) => ({ id: `doc:${d}`, name: d })) },
-  ];
+  // R360：拆节后每节各自一棵平铺树（源码/文档清单本就是平的字符串数组；层级树是后续刀）。
+  const srcTree: TreeNode[] | null = sources === null ? null : sources.map((s) => ({ id: `src:${s}`, name: s }));
+  const docTree: TreeNode[] | null = docs === null ? null : docs.map((d) => ({ id: `doc:${d}`, name: d }));
+  const allEmpty = sources !== null && docs !== null && sources.length === 0 && docs.length === 0;
+  // 节体容器尺寸（虚拟化树要显式高；折叠再展开时 relayoutKey 变化重挂 ResizeObserver）。
+  const srcBox = useElementSize<HTMLDivElement>(secOpen.src);
+  const docBox = useElementSize<HTMLDivElement>(secOpen.doc);
+  /** R360：节渲染（源码/文档两节同构——header 折叠钮＋chevron＋计数；body＝arborist 平铺树）。 */
+  const renderSection = (kind: 'src' | 'doc', treeData: TreeNode[] | null, box: { ref: React.Ref<HTMLDivElement>, size: [number, number] }, name: string) => (
+    <section className="wb-side-section" data-workbench-section={kind}>
+      <button className="wb-sec-head" onClick={() => setSecOpen((v) => ({ src: kind === 'src' ? !v.src : v.src, doc: kind === 'doc' ? !v.doc : v.doc }))}>
+        <ChevronRight size={14} className={'wb-chevron' + (secOpen[kind] ? ' wb-chevron-open' : '')} />
+        <span className="wb-sec-name">{name}</span>
+        <span className="wb-sec-count">{kind === 'src' ? (sources?.length ?? 0) : (docs?.length ?? 0)}</span>
+      </button>
+      {secOpen[kind] && (
+        <div className="wb-sec-body" ref={box.ref}>
+          <Tree data={treeData ?? []} width={box.size[0]} height={box.size[1]} onActivate={onActivate} rowHeight={26} indent={8}>
+            {(p: { node: NodeApi<TreeNode>, style: object, dragHandle?: React.Ref<HTMLDivElement> }) => (
+              <div className={'wb-node' + (p.node.isLeaf ? '' : ' wb-node-dir')} style={p.style} ref={p.dragHandle}>
+                {p.node.isLeaf ? <FileText size={14} /> : <FolderTree size={14} />}
+                <span className="wb-node-name">{p.node.data.name}</span>
+              </div>
+            )}
+          </Tree>
+        </div>
+      )}
+    </section>
+  );
   return (
-    <div className={'workbench' + (sideOpen ? '' : ' wb-noside')} data-workbench-root>
+    <div className={'workbench' + (sideOpen ? '' : ' wb-noside')} data-workbench-root ref={rootRef}>
       {/* R359／#202：活动栏可点（VS Code 形）——「资源管理器」那颗点开/收起侧栏（再点一次折叠）；
           ⛔ 假装饰图标（R356 那两颗点不动的 span 退役；AI 那颗等迁入刀再加真功能）。 */}
       <nav className="wb-activitybar" data-workbench-activitybar>
@@ -124,25 +200,29 @@ export default function Workbench() {
         <button className="wb-ab-btn" title={t('回到欢迎页')} onClick={() => { location.hash = ''; }}><House size={20} /></button>
       </nav>
       {sideOpen && (
-        <aside className="wb-sidebar" data-workbench-sidebar ref={sideRef}>
-          <div className="wb-side-title">{t('工程文件')}</div>
+        <aside className="wb-sidebar" data-workbench-sidebar>
+          {/* R360／#202：头部动作区（VS Code 视图头形）——刷新清单/折叠全部，都是真功能；
+              ⛔ 假菜单（画在那但点不出真东西）。 */}
+          <div className="wb-side-title">
+            <span className="wb-side-name">{t('工程文件')}</span>
+            <button className="wb-side-act" data-workbench-refresh title={t('刷新清单')} onClick={reload}><RefreshCw size={14} /></button>
+            <button className="wb-side-act" data-workbench-collapse-all title={allOpen ? t('全部折叠') : t('展开全部')}
+              onClick={() => setSecOpen(allOpen ? { src: false, doc: false } : { src: true, doc: true })}><ChevronsDownUp size={14} /></button>
+          </div>
           {sideErr && <p className="d" data-workbench-list-error>{t('清单没能读出来：')}{sideErr}</p>}
-          {tree === null
+          {srcTree === null || docTree === null
             ? <p className="d">{t('读取中…')}</p>
-            : tree.every((n) => (n.children ?? []).length === 0)
+            : allEmpty
               ? <p className="d">{t('工程目录里还没有可列的文件。')}</p>
               : (
                 <DndProvider backend={HTML5Backend}>
-                  <Tree data={tree} width={sideSize[0]} height={sideSize[1]} onActivate={onActivate} rowHeight={26} indent={16}>
-                    {(p: { node: NodeApi<TreeNode>, style: object, dragHandle?: React.Ref<HTMLDivElement> }) => (
-                      <div className={'wb-node' + (p.node.isLeaf ? '' : ' wb-node-dir')} style={p.style} ref={p.dragHandle}>
-                        {p.node.isLeaf ? <FileText size={14} /> : <FolderTree size={14} />}
-                        <span className="wb-node-name">{p.node.data.name}</span>
-                      </div>
-                    )}
-                  </Tree>
+                  {renderSection('src', srcTree, srcBox, t('源码'))}
+                  {renderSection('doc', docTree, docBox, t('文档'))}
                 </DndProvider>
               )}
+          {/* R360／#202：可拖宽度手柄（右缘 5px 竖条・pointer capture 跟手・180–480 夹紧＋localStorage 记住）。 */}
+          <div className="wb-side-resizer" data-workbench-side-resizer
+            onPointerDown={onResizeDown} onPointerMove={onResizeMove} onPointerUp={onResizeUp} />
         </aside>
       )}
       <main className="wb-editor" data-workbench-editor>

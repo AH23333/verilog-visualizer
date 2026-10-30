@@ -3502,3 +3502,16 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **读数（本批亲跑）**：vitest 929/929（69 档）＋cargo 156/156（零警告）＋build rc=0（6.76s）＋ext:check rc=0＋api:doc rc=0＋gates:count 81 格
 - **落账**：CHANGELOG R359 顶条＋§8I9（本节）＋#202 note 补 R359 段
 - **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 第 6 刀＝R360：侧栏交互精修——可拖宽度/折叠节/头部动作区；AI 面板迁移〔痛点④〕顺延至工作台 chrome 定形后）；在册开放三颗。
+
+## 8I10. R360（#202 P0 第 6 刀）：侧栏交互精修——可拖宽度（180–480 夹紧＋localStorage 记住）＋源码/文档两节可折叠（VS Code section 形）＋头部动作区（刷新清单/折叠全部）——用户「参考 vscode」整改第 3 刀（2026-10-30）
+
+**为什么现在做**：R359 定了工作台 chrome；侧栏还是死宽 240px＋单棵树无节折叠＋视图头无动作——VS Code 侧栏的三件交互件全缺。
+
+- **可拖宽度**：`.wb-side-resizer` 右缘 5px 手柄（pointer capture 跟手）＋clampSide 单主人（180–480）＋localStorage `vvh.wb.sideWidth`（UI 临时态分档）＋CSS var `--wb-side`（grid 列 `48px var(--wb-side, 240px) minmax(0,1fr) 320px`・根 setProperty・落盘回调版拿真值）。
+- **折叠节**：`secOpen` 两节 state・节头（chevron 旋转＋真颗数计数）・节体＝arborist 平铺树（清单本是平的字符串数组；层级树后续刀）・`useElementSize`（relayoutKey 折叠再展开重挂 RO——虚拟化树显式尺寸）。
+- **头部动作区**：刷新（`reload` 主人＝轮询共用＋`alive` 卸载守卫）＋折叠全部/展开全部（真 toggle）；⛔ 假菜单。
+- **拆节不丢数据链**：源码/文档节树＝清单桥真读数；激活分流原样（src:→只读格・doc:→doc.html）。
+- **尺随行**：workbenchSkeleton ⑤（定宽→var 形）；新尺 workbenchSideInteract.test.ts 4 断言（含定宽旧形反钉＋假菜单反钉）；i18n 3 句。
+- **读数（本批亲跑）**：vitest 933/933（70 档）＋cargo 156/156（零警告）＋build rc=0（11.59s）＋ext:check rc=0＋api:doc rc=0＋gates:count 81 格
+- **落账**：CHANGELOG R360 顶条＋§8I10（本节）＋#202 note 补 R360 段
+- **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 第 7 刀＝R361：AI 面板从画布浮动圆钮迁工作台常驻右栏——用户点名痛点④，工作台 chrome 已定形〔R359＋R360〕）；在册开放三颗。

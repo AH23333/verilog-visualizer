@@ -7,6 +7,19 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R360（#202 P0 第 6 刀）：侧栏交互精修——可拖宽度（180–480 夹紧＋localStorage 记住）＋源码/文档两节可折叠（VS Code section 形）＋头部动作区（刷新清单/折叠全部真功能）——用户「参考 vscode」整改第 3 刀（2026-10-30）
+
+> 现读续接：R359 定了工作台 chrome（标题栏/菜单/活动栏/状态栏）；本刀精修侧栏交互——宽度可拖（VS Code 侧栏拖宽跟手）、源码/文档拆两节各自折叠（VS Code 侧栏 section 形）、视图头动作区（真功能钮）。下一刀 R361＝AI 面板从画布浮动圆钮迁工作台常驻右栏（痛点④——工作台 chrome 已定形）。
+
+- **可拖宽度**：右缘 5px 拖拽手柄（`.wb-side-resizer`・pointer capture 拖出侧栏外也跟手）＋`SIDE_MIN=180`/`SIDE_MAX=480` 夹紧（`clampSide` 单主人——读档与拖拽共用，散出去＝两处各夹一遍迟早漂）＋localStorage 记住（键 `vvh.wb.sideWidth`——UI 临时态与 last-project.json〔工程态〕分档；隐私模式读写不进＝用默认宽，⛔ 抛出炸工作台）＋CSS var `--wb-side`（grid 列 `48px var(--wb-side, 240px) minmax(0,1fr) 320px` 跟走・Workbench 根 `setProperty` 下发・落盘用 setSideWidth 回调版拿拖完真值⛔ 渲染快照）。
+- **折叠节**：源码/文档两节各自可折叠（`secOpen` state〔`{ src: true, doc: true }`〕・节头点击＋ChevronRight 旋转 90°＋真颗数计数）——清单本就是平的字符串数组，节体＝arborist 平铺树各一棵（层级树是后续刀）；`useElementSize` hook（relayoutKey＝折叠再展开时重挂 ResizeObserver——虚拟化树要显式 width/height）。
+- **头部动作区**（VS Code 视图头形・`.wb-side-act`）：刷新清单（`reload` 主人＝轮询到位与刷新钮共用，⛔ 两处各拉一遍；`alive` ref 卸载守卫——轮询与刷新共用一颗）＋折叠全部/展开全部（真 toggle `secOpen`）；⛔ 假菜单（画在那但点不出真东西）。
+- **拆节不丢数据链**：源码节树＝`bridgeListSources` 真读数、文档节树＝`bridgeListDocs` 真读数；激活分流原样（`src:`→只读格去重聚焦・`doc:`→doc.html 编辑器既有主人）。
+- **尺随行**：workbenchSkeleton ⑤（grid 侧栏列定宽 240px→`var(--wb-side, 240px)`）；新尺 tests/unit/workbenchSideInteract.test.ts 4 断言（①手柄＋夹紧主人＋记忆键＋CSS var＋**定宽旧形反钉** ②折叠节（节头/chevron/计数/节体）＋真树 ③动作区（刷新/折叠全部/reload 主人）＋**假菜单反钉** ④真数据桥读数＋激活分流＋样式作用域）。
+- **i18n**：补 3 句（刷新清单/全部折叠/展开全部）。
+- **读数（本批亲跑）**：vitest 933/933（70 档——929 基线＋4 新）＋cargo 156/156（零警告）＋build rc=0（11.59s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋gates:count 81 格
+- **落账**：CHANGELOG R360 顶条（本条）＋PRODUCT_FORM §8I10＋#202 note 补 R360 段；队列现读（下一刀）: #161（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ #181（第 9 轮可续——可对新 strays 正式对账）→ #202（P0 第 7 刀＝R361：AI 面板从画布浮动圆钮迁工作台常驻右栏——用户点名痛点④，工作台 chrome 已定形〔R359＋R360〕）；在册开放三颗。
+
 ## [未发布 Unreleased] — R359（#202 P0 第 5 刀）：工作台 chrome 全面照 VS Code——自绘标题栏（decorations off）＋原生菜单退役＋活动栏可点切换/折叠侧栏＋状态栏左右分区——用户「你还是没按照我说的参考 vscode」整改第 2 刀（2026-10-30）
 
 > 现读续接：R358 整改首刀治了欢迎页；本刀治工作台 chrome——系统框摘（decorations:false）改自绘标题栏（VS Code 全局标题栏形・两态共用），原生菜单没地方住整段退役，菜单栏自绘只画真功能（⛔ 编「编辑/转到/运行/终端」假菜单），command center 诚实占位（念工程名 basename・真搜索＝P1 cmdk 刀），活动栏从点不动的死图标改真可点（点「资源管理器」开/收侧栏＝VS Code 同一颗图标折叠），状态栏左右分区（右＝真颗数读数）。下一刀 R360＝侧栏交互精修。

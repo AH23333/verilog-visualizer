@@ -687,16 +687,17 @@ code[class*="language-"] {
 .tb-win-close:hover { background: #c42b1c; color: #fff; }
 
 /* ============================================================
-   R356／#202：dockview 工作台骨架（app.html 第二形态——欢迎/工作台双态）。
-   五区照 VS Code：活动栏｜侧边栏｜dockview 编辑区｜常驻右 AI 栏｜状态栏。
-   ⚠ 全部 .workbench/.wb-* 作用域——画布/文档入口⛔ 渲染这些节点，样式⛔ 外溢。
-   R359：标题栏 36px 让位（body 顶 padding／workbench 高 calc）＋侧栏折叠变体＋状态栏左右分区。
-   ============================================================ */
+    R356／#202：dockview 工作台骨架（app.html 第二形态——欢迎/工作台双态）。
+    五区照 VS Code：活动栏｜侧边栏｜dockview 编辑区｜常驻右 AI 栏｜状态栏。
+    ⚠ 全部 .workbench/.wb-* 作用域——画布/文档入口⛔ 渲染这些节点，样式⛔ 外溢。
+    R359：标题栏 36px 让位（body 顶 padding／workbench 高 calc）＋侧栏折叠变体＋状态栏左右分区。
+    R360：侧栏宽度 var(--wb-side)（可拖・Workbench 根 setProperty）＋折叠节＋头部动作区＋拖宽手柄。
+    ============================================================ */
 body.wb-full { display: block; padding: 36px 0 0; }
 .workbench {
   height: calc(100vh - 36px);
   display: grid;
-  grid-template-columns: 48px 240px minmax(0, 1fr) 320px;
+  grid-template-columns: 48px var(--wb-side, 240px) minmax(0, 1fr) 320px;
   grid-template-rows: minmax(0, 1fr) 26px;
   grid-template-areas:
     "bar side editor ai"
@@ -718,8 +719,24 @@ body.wb-full { display: block; padding: 36px 0 0; }
 .wb-activitybar .wb-ab-btn.wb-ab-active { color: var(--fg, #ddd); position: relative; }
 .wb-activitybar .wb-ab-btn.wb-ab-active::before { content: ''; position: absolute; left: -10px; top: 4px; bottom: 4px; width: 2px; background: var(--fg, #ddd); }
 .wb-activitybar .wb-ab-btn + .wb-ab-btn { margin-top: 0; }
-.wb-sidebar { grid-area: side; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line, #3a3a3a); padding: 8px 4px 8px 10px; overflow: hidden; }
-.wb-side-title { font-size: 11.5px; font-weight: 700; letter-spacing: .6px; color: var(--muted, #8a8a8a); text-transform: uppercase; padding: 2px 4px 8px; }
+.wb-sidebar { grid-area: side; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line, #3a3a3a); padding: 8px 4px 8px 10px; overflow: hidden; position: relative; }
+.wb-side-title { display: flex; align-items: center; gap: 2px; font-size: 11.5px; font-weight: 700; letter-spacing: .6px; color: var(--muted, #8a8a8a); text-transform: uppercase; padding: 2px 2px 8px; }
+.wb-side-title .wb-side-name { padding: 0 4px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* R360：头部动作区（VS Code 视图头形）——真功能钮（刷新/折叠全部），hover 亮。 */
+.wb-side-title .wb-side-act { background: none; border: none; color: var(--muted, #8a8a8a); cursor: pointer; padding: 3px; border-radius: 5px; flex: none; display: flex; }
+.wb-side-title .wb-side-act:hover { color: var(--fg, #ddd); background: var(--line, #3a3a3a); }
+/* R360：折叠节（VS Code 侧栏 section 形）——节头（chevron＋名＋计数）＋节体（虚拟化树容器）。 */
+.wb-side-section { display: flex; flex-direction: column; flex: 1 1 0; min-height: 72px; }
+.wb-sec-head { display: flex; align-items: center; gap: 4px; background: none; border: none; color: var(--fg, #ddd); cursor: pointer; font-size: 12px; font-weight: 600; padding: 3px 4px; border-radius: 5px; flex: none; }
+.wb-sec-head:hover { background: var(--line, #3a3a3a); }
+.wb-chevron { transition: transform .12s ease; flex: none; color: var(--muted, #8a8a8a); }
+.wb-chevron.wb-chevron-open { transform: rotate(90deg); }
+.wb-sec-head .wb-sec-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.wb-sec-head .wb-sec-count { margin-left: auto; color: var(--muted, #8a8a8a); font-size: 11px; font-weight: 400; }
+.wb-sec-body { flex: 1 1 0; min-height: 0; overflow: auto; }
+/* R360：拖宽手柄（右缘 5px・pointer capture 跟手・hover/拖拽中亮条）。 */
+.wb-side-resizer { position: absolute; top: 0; right: -2px; width: 5px; height: 100%; cursor: col-resize; z-index: 5; }
+.wb-side-resizer:hover, .wb-side-resizer:active { background: var(--line, #5a5a5a); }
 .wb-sidebar .d { font-size: 12px; }
 .wb-node { display: flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; font-size: 13px; padding-right: 8px; }
 .wb-node .wb-node-name { overflow: hidden; text-overflow: ellipsis; }
