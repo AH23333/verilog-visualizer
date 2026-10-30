@@ -128,9 +128,9 @@ html[data-ide-theme='light'] {
 }
 .ide-ab-spacer { flex: 1 1 auto; }
 
-/* ── 侧边栏（默认 240px・可拖 180–480・树行 22px・VS Code section 形） ──────────────────── */
+/* ── 侧边栏（默认 300px〔VS Code 持久化缺省 layout.ts:2879〕・min 170〔sidebarPart.ts:48〕・可拖 170–480・树行 22px・VS Code section 形） ── */
 .ide-sidebar {
-  width: var(--ide-side, 240px);
+  width: var(--ide-side, 300px);
   flex: none;
   display: flex;
   flex-direction: column;
@@ -169,26 +169,33 @@ html[data-ide-theme='light'] {
 .ide-side-act:hover { background: var(--ide-list-hover); }
 .ide-side-section { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 72px; max-height: 60%; }
 .ide-side-section.ide-side-grow { flex: 1 1 0; max-height: none; }
+/* R366：pane 节头照 VS Code paneview.css:25-43 原样——22px 高/行高（--pane-header-size，KEEP IN
+   SYNC paneview.ts:40）、11px bold、标题大写；头本体零 padding（折角箭头自带 margin）。 */
 .ide-sec-head {
   display: flex;
   align-items: center;
-  gap: 4px;
   background: none;
   border: none;
   color: inherit;
   cursor: pointer;
-  font: 700 11px inherit;
   font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
   letter-spacing: 0.3px;
   text-transform: uppercase;
-  padding: 4px 6px 4px 4px;
+  height: 22px;
+  line-height: 22px;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: 0;
   flex: none;
 }
 .ide-sec-head:hover { background: var(--ide-list-hover); }
-.ide-chevron { transition: transform 0.12s ease; flex: none; font-size: 16px; color: var(--ide-chrome-fg); }
+.ide-chevron { transition: transform 0.12s ease; flex: none; font-size: 16px; color: var(--ide-chrome-fg); margin: 0 2px; }
 .ide-chevron.ide-chevron-open { transform: rotate(90deg); }
 .ide-sec-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.ide-sec-count { margin-left: auto; color: var(--ide-chrome-muted); font-size: 11px; font-weight: 400; }
+/* 计数住 actions 槽（paneview.css:64-84——.actions margin-left:auto＋margin-right:8px）。 */
+.ide-sec-count { margin-left: auto; margin-right: 8px; color: var(--ide-chrome-muted); font-size: 11px; font-weight: 400; }
 .ide-sec-body { flex: 1 1 0; min-height: 0; overflow: auto; }
 .ide-side-resizer {
   position: absolute;
@@ -251,29 +258,30 @@ html[data-ide-theme='light'] {
   color: var(--ide-link);
   padding: 7px 12px;
   margin-top: 12px;
-  font: 12.5px inherit;
   font-family: inherit;
+  font-size: 12.5px;
   cursor: pointer;
   text-align: left;
 }
 .ide-aux-btn:hover { background: var(--ide-list-hover); }
 .ide-aux-btn .codicon { font-size: 15px; flex: none; }
 
-/* ── 状态栏（22px・左＝工程目录・右＝真颗数） ─────────────────────────────────────────── */
+/* ── 状态栏（22px・12px・tabular-nums・左＝工程目录・右＝真颗数——statusbarpart.css:6-14,57-64,87-95） ── */
 .ide-statusbar {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 0 12px;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--ide-chrome-fg);
   background: var(--ide-chrome);
   border-top: 1px solid var(--ide-border);
   overflow: hidden;
   white-space: nowrap;
 }
+/* 首末贴角：条本体零 padding（statusbarpart.css:87-95——首/末可见项 label margin 归 0、padding 出 8px）。 */
 .ide-status-left { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ide-status-right { margin-left: auto; display: flex; align-items: center; gap: 12px; flex: none; }
+.ide-status-right { margin-left: auto; display: flex; align-items: center; flex: none; }
+.ide-status-left span, .ide-status-right span { margin: 0; padding: 0 8px; }
 
 /* ── 标题栏（35px・VS Code 自绘形：菜单栏｜command center｜窗口控制） ──────────────────── */
 .ide-titlebar {
@@ -297,8 +305,8 @@ html[data-ide-theme='light'] {
   background: none;
   border: none;
   color: inherit;
-  font: 13px inherit;
   font-family: inherit;
+  font-size: 13px;
   padding: 4px 10px;
   border-radius: 6px;
   cursor: pointer;
@@ -326,8 +334,8 @@ html[data-ide-theme='light'] {
   background: none;
   border: none;
   color: inherit;
-  font: 13px inherit;
   font-family: inherit;
+  font-size: 13px;
   padding: 6px 12px;
   border-radius: 4px;
   cursor: pointer;
@@ -369,8 +377,13 @@ html[data-ide-theme='light'] {
 .tb-win-btn:hover { background: var(--ide-list-hover); }
 .tb-win-close:hover { background: var(--ide-close-hover); color: #ffffff; }
 
-/* ── dockview 皮肤对接（dockview-theme-vs 的 35px tab 形不动，颜色覆写对表 Dark/Light Modern） ── */
+/* ── dockview 皮肤对接（颜色覆写对表 Dark/Light Modern） ── */
 .ide-shell .dockview-theme-vs {
+  /* R366：dockview 8.8.2 的 theme-vs 有两个同名块，后位块把高度压成 20px、字号压成 11px
+     （VS 旧形薄条）——照 VS Code 实测覆写回：tab 高 35（editorTabsControl.ts:105-115）、
+     tab 字号随工作台基底 13px（style.css:48-49）。 */
+  --dv-tabs-and-actions-container-height: 35px;
+  --dv-tabs-and-actions-container-font-size: 13px;
   --dv-group-view-background-color: var(--ide-editor);
   --dv-tabs-and-actions-container-background-color: var(--ide-chrome);
   --dv-activegroup-visiblepanel-tab-background-color: var(--ide-tab-active);
@@ -397,6 +410,10 @@ html[data-ide-theme='light'] {
 .ide-shell .dockview-theme-vs .dv-groupview.dv-active-group > .dv-tabs-and-actions-container .dv-tab.dv-inactive-tab { border-top: 1px solid transparent; }
 .ide-shell .dockview-theme-vs .dv-groupview.dv-inactive-group > .dv-tabs-and-actions-container .dv-tab.dv-active-tab { border-top: 1px solid transparent; }
 .ide-shell .dockview-theme-vs .dv-groupview.dv-inactive-group > .dv-tabs-and-actions-container .dv-tab.dv-inactive-tab { border-top: 1px solid transparent; }
+/* R366：tab 形照 VS Code multieditortabscontrol.css——padding-left 10px（:117-124）＋sizing-fit 定宽
+   120px/min fit-content（:211-215）；高度 35px 由 theme-vs 的 --dv-tabs-and-actions-container-height 出。
+   sizing-shrink（min 80px）一族 dockview 无此形态（溢出走 tabs 容器滚动），不抄。 */
+.ide-shell .dockview-theme-vs .dv-tab { padding-left: 10px; width: 120px; min-width: fit-content; }
 
 /* ── 欢迎页（Home 在 dockview 欢迎格里滚）＋ 源码只读格 ──────────────────────────────── */
 .vv-welcome { height: 100%; overflow: auto; background: var(--ide-editor); color: var(--ide-editor-fg); }
@@ -419,8 +436,8 @@ html[data-ide-theme='light'] {
   color: var(--ide-link);
   padding: 5px 8px;
   border-radius: 6px;
-  font: 13.5px inherit;
   font-family: inherit;
+  font-size: 13.5px;
   cursor: pointer;
   text-align: left;
   transition: background 0.12s;
@@ -440,8 +457,8 @@ html[data-ide-theme='light'] {
   color: var(--ide-link);
   padding: 5px 8px;
   border-radius: 6px;
-  font: 13.5px inherit;
   font-family: inherit;
+  font-size: 13.5px;
   cursor: pointer;
   text-align: left;
   transition: background 0.12s;
@@ -467,7 +484,7 @@ html[data-ide-theme='light'] {
 .vv-welcome a.card b.t { display: block; font-size: 16px; font-weight: 600; margin-bottom: 6px; color: var(--ide-editor-fg); }
 .vv-welcome .d { color: var(--ide-editor-muted); font-size: 12.5px; min-height: 3.2em; }
 .vv-welcome footer { margin-top: 42px; color: var(--ide-editor-muted); font-size: 11.5px; text-align: center; max-width: 680px; }
-.vv-welcome .plain { background: none; border: none; color: var(--ide-editor-muted); font: 11.5px inherit; font-family: inherit; margin-top: 8px; text-decoration: underline; cursor: pointer; }
+.vv-welcome .plain { background: none; border: none; color: var(--ide-editor-muted); font-family: inherit; font-size: 11.5px; margin-top: 8px; text-decoration: underline; cursor: pointer; }
 .vv-welcome .plain:hover { color: var(--ide-editor-fg); }
 /* R364：源码格＝Monaco 编辑器本体（行号/高亮/minimap 由真件出）——宿主只给满格容器，
    滚动归 Monaco（overflow:hidden ⛔ 宿主再滚＝双滚轴）；编辑器底色走 Monaco 主题（vv-dark/vv-light）。 */

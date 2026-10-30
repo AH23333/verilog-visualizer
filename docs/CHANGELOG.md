@@ -7,6 +7,20 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R366（#202 P0 校准刀）：照 R365 正本逐项 CSS 校准——sidebar 300/min 170·pane 节头 22/11px bold 大写·tab 35/padding 10/fit 定宽 120·statusbar tabular-nums/贴角——用户令「你一点一点按照vscode对当前UI改造」（2026-10-30）
+
+> 现读起因：用户令「你一点一点按照vscode对当前UI改造」——增量刀第一刀＝CSS 校准刀（纯样式对齐，数据链不动）；校准值一律照 R365 抄写正本 docs/VSCODE_SOURCE_STUDY.md，上游出处直查快照（sidebarPart.ts/layout.ts/paneview.css/multieditortabscontrol.css/statusbarpart.css）。
+
+- **① sidebar 校准**：默认 240→300（useState(300)＋侧栏 `var(--ide-side, 300px)`）・SIDE_MIN 180→170（SIDE_MAX 480 不动＝自有帽）；三处注释口径同步；拖拽链复核健康（pointerdown→capture→clampSide→localStorage 记忆；探针瞄准教训：resizer `right:-2px` 被侧栏 overflow:hidden 裁 1px，可见段 345–348 中 348 恰是边界像素被编辑区 `.home` 抢走——探针必须瞄 346）。
+- **② pane 节头照 paneview.css 原样**：`.ide-sec-head` height/line-height 22px・longhand `font-size: 11px; font-weight: 700`・uppercase・padding 0・box-sizing；`.ide-chevron { margin: 0 2px }`；`.ide-sec-count { margin-right: 8px }`。
+- **③ tab 校准**：dockview var 覆写 `--dv-tabs-and-actions-container-height: 35px`・`--dv-tabs-and-actions-container-font-size: 13px`；`.dv-tab` 单行覆写 `padding-left: 10px; width: 120px; min-width: fit-content`（照 multieditortabscontrol.css 117-124/211-215 fit 形；sizing-shrink min 80 dockview 无此形态不抄——溢出走容器滚动，实测无撑破）。
+- **④ statusbar 校准**：去容器 padding/gap＋`font-variant-numeric: tabular-nums`＋首末贴角 `.ide-status-left span, .ide-status-right span { margin: 0; padding: 0 8px }`（statusbarpart.css 首末 label padding 8px）。
+- **破案一（探针实测）**：dockview 8.8.2 theme-vs 有两个同名块，后位块把 tab 高压成 20px、字号压 11px——R362 注释「35px 形」一直是误读；本刀覆写回 35/13。
+- **破案二（探针实测）**：`font: 700 11px inherit` 一族 shorthand 混 `inherit`＝整条被浏览器丢弃（节头一直渲染 13px/400 而非 11px/700）——ide.css 全档 7 处全修 longhand（sec-head/tb-menu-title/tb-menu-item/ide-aux-btn/wrow/recent-row/plain）。
+- **尺随行**：ideShell ⑤ clamp/默认钉更新（170・useState(300)）＋负钉 `SIDE_MIN = 180`；⑥新钉（secHead 块 regex 钉 22/22/11/700/uppercase・tab 高 35 var 钉・字号 13 钉・`.dv-tab` 单行钉・statusbar tabular/12px/贴角钉）＋负钉（`padding: 0 12px`・`var(--ide-side, 240px)`・`font:` shorthand 混 `inherit` 族禁回潮）；docPointers outsideRefs 尾加 microsoft/vscode 上游行（names=sidebarPart.ts/layout.ts/paneview.ts）——docPointers 11/11 回绿。
+- **读数（本批亲跑）**：vitest 910/910（65 档）＋cargo 156/156＋build rc=0＋ext:check rc=0＋api:doc rc=0＋gates:count 81 格——落账三件后复跑同绿。
+- **验收面**：探针验收（r366-shots.cjs・PORT 1572）——sideWidth 300→拖 170→reload 记忆 170→清除回 300；secHead 22/22/11px/700/uppercase/pad 0；statusbar 22/12px/tabular-nums/firstSpanPad `0px 8px`；tab w120×h35/padLeft 10px/topColor 暗 rgb(0,120,212)・亮 rgb(0,95,184)；base 13px/18.2px；pageerror/4xx 零；四张截图（dark/light/sidemin/srctab）recognize 视觉自查零异常——交用户验收。
+- **落账**：CHANGELOG R366 顶条（本条）＋PRODUCT_FORM §8I16（尾独立队列弹）＋#202 note 补 R366 段；队列现读（下一刀）: #161（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ #181（第 9 轮可续——可对新 strays 正式对账）→ #202（校准刀已落＝R366；后续刀候命——拟 explorer 层级树〔ExplorerItem 懒模型退役平铺假树〕→watch 事件链〔Rust notify→Tauri event→500ms 防抖→findClosest〕→fileService 抽象层〔IFileService/Provider/capabilities；⛔ RPC 名册随行〕，次序等用户裁决；AI assistant-ui 全套＝P2 顺延）；在册开放三颗。
 ## [未发布 Unreleased] — R365（#202 P0 研读批）：放下队列研读 vscode 源码正本——用户令「你先放下所有内容，仔细学习一遍vscodeUI以及文件系统的实现再说，你直接查源码，直接抄」（2026-10-30）
 
 > 现读起因：用户改令——队列冻结，先研读 vscode 源码本体再开刀。partial＋sparse 克隆 microsoft/vscode main@0d958c41dd9dbfb1da6cff3469d5990b46fa2212（2026-10-30 快照），三路并行解剖（①工作台六件 part ②platform/files 内核 ③explorer 全链），全部结论带 文件:行 出处；正本落 docs/VSCODE_SOURCE_STUDY.md 四节；MIT 合规（结构/常量/样式照抄注明上游出处）。

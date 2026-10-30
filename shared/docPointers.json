@@ -89,6 +89,12 @@
       "names": ["extension/src/agentRuntime.ts"],
       "where": "曾住本仓 extension/src/，R344（用户硬尺②）整颗摘除——盘上已无这颗档，行号只对得上当时那一版。",
       "why": "PRODUCT_FORM §13 那颗 `:77` 行号指针是 R162／R188 当时审阅的现场记录，⛔ 追改历史句；档摘除后解析⛔ 到＝按库外口径点名归档（两壳同臂的真身＝`src-tauri/src/agent.rs`）。"
+    },
+    {
+      "label": "microsoft/vscode 上游源码（R366 校准刀引用的出处行号）",
+      "names": ["sidebarPart.ts", "layout.ts", "paneview.ts", "editorTabsControl.ts"],
+      "where": "microsoft/vscode main@0d958c41dd9dbfb1da6cff3469d5990b46fa2212 的上游文件（本地 sparse 快照在 %TEMP%\\deveco\\vscode-src；研读正本＝docs/VSCODE_SOURCE_STUDY.md）。",
+      "why": "R366 照 VS Code 源码实测值校准 IDE 壳（侧栏 min 170/默认 300・pane 节头 22px・tab 高 35），src/ 与 tests/ 注释里引的行号归上游仓当时那一版，本仓⛔ 拥有那几颗上游档。"
     }
   ]
 }

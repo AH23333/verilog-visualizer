@@ -3583,3 +3583,14 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **抄表判定**：三项重造大头＝侧栏平铺假树→ExplorerItem 懒层级树·三平铺命令→IFileService/Provider 抽象·轮询 reload→watch 事件链；CSS 校准＝sidebar 300/min 170·pane 节头 22·tab 35/padding 10/fit 120/min 80·statusbar 模型；MIT 合规。
 - **本批零码动**：纯研读＋正本落档（docs/VSCODE_SOURCE_STUDY.md 新档）；读数（本批亲跑）：vitest 910/910（65 档）＋cargo 156/156＋build rc=0＋ext:check rc=0＋api:doc rc=0＋gates:count 81 格——正本落档＋落账后复跑同绿。
 - **队列现读（下一刀）**：#161（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ #181（第 9 轮可续——可对新 strays 正式对账）→ #202（研读批已落＝R365；下一刀候命——照抄表开刀：拟①fileService 抽象层〔Tauri provider＋capabilities 位＋resolve 三选项；⛔ RPC 名册随行〕→②explorer 层级树〔ExplorerItem 懒模型退役平铺假树〕→③watch 事件链〔Rust notify→Tauri event→500ms 防抖→findClosest〕→④CSS 校准刀〔sidebar 300/min 170·pane 节头 22/11bold·tab 35/padding 10/fit 120/min 80〕，次序等用户裁决；复拍截图验收＝R364 已交；AI assistant-ui 全套＝P2 顺延）；在册开放三颗
+
+## 8I16. R366（#202 P0 校准刀）：照 R365 正本逐项 CSS 校准——sidebar 300/min 170·pane 节头 22/11px bold 大写·tab 35/padding 10/fit 定宽 120·statusbar tabular-nums/贴角（2026-10-30）
+
+**为什么现在做**：用户令「你一点一点按照vscode对当前UI改造」——增量刀第一刀＝CSS 校准刀（纯样式对齐数据链不动）；校准值一律照 R365 抄写正本 docs/VSCODE_SOURCE_STUDY.md（上游出处直查快照）。
+
+- **四区校准**：①sidebar——默认 240→300〔useState(300)＋css `var(--ide-side, 300px)`〕・SIDE_MIN 180→170〔SIDE_MAX 480 不动＝自有帽〕；②pane 节头照 paneview.css 原样——22/22・longhand 11px/700 大写・padding 0・chevron margin 0 2px・count margin-right 8px；③tab——dockview var 覆写回 35/13〔`--dv-tabs-and-actions-container-height: 35px`＋font-size 13px〕・`.dv-tab` 单行覆写 padding-left 10/width 120/min-width fit-content〔sizing-shrink min 80 dockview 无此形态不抄〕；④statusbar——tabular-nums＋首末贴角 padding 0 8px〔statusbarpart.css〕。
+- **两破案（探针实测）**：①dockview 8.8.2 theme-vs 两个同名块，后位块把 tab 高压 20px、字号 11px——R362 注释「35px 形」一直误读；②`font: 700 11px inherit` 一族 shorthand 混 inherit＝整条被浏览器丢弃（节头一直渲染 13px/400）——ide.css 全档 7 处全修 longhand（sec-head/tb-menu-title/tb-menu-item/ide-aux-btn/wrow/recent-row/plain）。
+- **尺随行**：ideShell ⑤ 170/300 钉＋负钉 `SIDE_MIN = 180`；⑥ secHead regex 钉（22/22/11/700/uppercase）・tab var/字号钉・`.dv-tab` 单行钉・statusbar tabular 贴角钉＋负钉（`padding: 0 12px`・`var(--ide-side, 240px)`・`font:` shorthand 混 inherit 族）；docPointers outsideRefs 尾加 microsoft/vscode 上游行（sidebarPart.ts/layout.ts/paneview.ts）——11/11 回绿。
+- **读数（本批亲跑）**：vitest 910/910（65 档）＋cargo 156/156＋build rc=0＋ext:check rc=0＋api:doc rc=0＋gates:count 81 格——落账三件后复跑同绿。
+- **验收面**：探针验收（r366-shots.cjs・PORT 1572）——sideWidth 300→拖 170→reload 记忆→清除回 300；secHead 22/22/11px/700/uppercase/pad 0；statusbar 22/12px/tabular-nums/贴角 `0px 8px`；tab w120×h35/padLeft 10px/topColor 暗 rgb(0,120,212)・亮 rgb(0,95,184)；pageerror/4xx 零；四张截图（dark/light/sidemin/srctab）recognize 视觉自查零异常——交用户验收。
+- **队列现读（下一刀）**：#161（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ #181（第 9 轮可续——可对新 strays 正式对账）→ #202（校准刀已落＝R366；后续刀候命——拟 explorer 层级树〔ExplorerItem 懒模型退役平铺假树〕→watch 事件链〔Rust notify→Tauri event→500ms 防抖→findClosest〕→fileService 抽象层〔IFileService/Provider/capabilities；⛔ RPC 名册随行〕，次序等用户裁决；AI assistant-ui 全套＝P2 顺延）；在册开放三颗

@@ -7,7 +7,7 @@
  *  ② 最近工程真存储（recent-projects.json 环形 10・与 last-project.json 分档）＋cargo 口径测试在场；
  *  ③ spawn_project 单主人（恰 2 调用点・记住工程恰 1 处）；
  *  ④ 欢迎格（Home）数据链与锚一颗不少（四颗 list/status 桥读数・data-home-* 全锚・最近工程区）；
- *  ⑤ IDE 框架六区＋侧栏交互（可拖 180–480・localStorage 记住・折叠节・刷新/折叠全部＝真功能）；
+ *  ⑤ IDE 框架六区＋侧栏交互（可拖 170–480・默认 300・localStorage 记住・折叠节・刷新/折叠全部＝真功能）；
  *  ⑥ R362 新判：无双态路由（Workbench.tsx ⛔回流）・双主题令牌表＋'vvh.ide.theme' 档位・
  *    图标＝@vscode/codicons（app 壳 ⛔ lucide）・app.html 垫片字节原样・scrollable 退役。
  */
@@ -193,8 +193,11 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(shell).toContain("sources.map((s) => ({ id: `src:${s}`, name: s }))");
     expect(shell).toContain("docs.map((d) => ({ id: `doc:${d}`, name: d }))");
     // 可拖宽度：夹紧主人＋localStorage 记住＋pointer capture＋CSS var。
-    expect(shell, '夹紧域常量').toContain('const SIDE_MIN = 180, SIDE_MAX = 480;');
+    // R366 校准（VS Code 源码实测值）：min 170＝sidebarPart.ts:48 minimumWidth；默认 300＝layout.ts:2879 持久化缺省。
+    expect(shell, '夹紧域常量（min 170＝VS Code sidebarPart.ts:48）').toContain('const SIDE_MIN = 170, SIDE_MAX = 480;');
     expect(shell, '夹宽单主人').toContain('const clampSide = (w: number) => Math.min(SIDE_MAX, Math.max(SIDE_MIN, w));');
+    expect(shell, '侧栏默认宽（VS Code layout.ts:2879 默认 300）').toContain('const [sideWidth, setSideWidth] = useState(300);');
+    expect(shell.includes('SIDE_MIN = 180'), '旧夹紧下界 180 回潮（VS Code 实测 min 170）').toBe(false);
     expect(shell, '宽度记忆键（UI 临时态——与 last-project.json〔工程态〕分档）').toContain("const SIDE_WIDTH_KEY = 'vvh.wb.sideWidth';");
     expect(shell, '读档夹紧回放').toContain('setSideWidth(clampSide(v));');
     expect(shell, '拖拽手柄锚（pointer capture 跟手）').toContain('data-workbench-side-resizer');
@@ -238,7 +241,32 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(ideCss, 'codicons 字体表真被引入').toContain("@import '@vscode/codicons/dist/codicon.css';");
     expect(ideCss, '亮色令牌覆写面').toContain("html[data-ide-theme='light'] {");
     expect(ideCss, '框架度量（标题栏 35px・主体・状态栏 22px——VS Code 真值）').toContain('grid-template-rows: 35px minmax(0, 1fr) 22px;');
-    expect(ideCss, '侧栏宽度列（可拖・默认 240px）').toContain('width: var(--ide-side, 240px);');
+    expect(ideCss, '侧栏宽度列（可拖・默认 300px＝VS Code layout.ts:2879）').toContain('width: var(--ide-side, 300px);');
+    // R366 CSS 校准刀（VS Code 源码实测值——docs/VSCODE_SOURCE_STUDY.md 抄表 1-4 项）：
+    // pane 节头 22px 高/行高・11px bold・大写（paneview.css:25-43；KEEP IN SYNC paneview.ts:40）。
+    const secHeadPin = ideCss.match(/\.ide-sec-head \{[^}]*\}/s)?.[0] ?? '';
+    expect(secHeadPin, '.ide-sec-head 块在场').not.toBe('');
+    expect(secHeadPin, 'pane 节头 22px 高（VS Code --pane-header-size）').toContain('height: 22px;');
+    expect(secHeadPin, 'pane 节头 22px 行高').toContain('line-height: 22px;');
+    expect(secHeadPin, 'pane 节头 11px（⚠ longhand——`font: 700 11px inherit` 那族 shorthand 混 inherit＝整条被浏览器丢弃，字号/字重静默回退，R366 探针实测抓到）').toContain('font-size: 11px;');
+    expect(secHeadPin, 'pane 节头 bold').toContain('font-weight: 700;');
+    expect(secHeadPin, 'pane 节头标题大写').toContain('text-transform: uppercase;');
+    // tab 形：高 35（theme-vs 后位同名块压成 20px 的要覆写回）＋padding-left 10px＋sizing-fit 定宽 120/min fit-content
+    // （editorTabsControl.ts:105-115；multieditortabscontrol.css:117-124,211-215）。
+    expect(ideCss, 'tab 高 35 覆写（dockview theme-vs 后位块实值 20px——R366 探针实测破案，R362 误读为 35）')
+      .toContain('--dv-tabs-and-actions-container-height: 35px;');
+    expect(ideCss, 'tab 字号随基底 13px（theme-vs 后位块压成 11px）').toContain('--dv-tabs-and-actions-container-font-size: 13px;');
+    expect(ideCss, 'tab padding-left 10px＋fit 定宽 120px（VS Code multieditortabscontrol.css）')
+      .toContain('.ide-shell .dockview-theme-vs .dv-tab { padding-left: 10px; width: 120px; min-width: fit-content; }');
+    expect(stripComments(ideCss).match(/\bfont:\s*[^;{}]*inherit[^;{}]*;/), 'font shorthand 混 inherit 回潮（整条被浏览器丢弃＝字号/字重静默回退）').toBe(null);
+    // statusbar：12px・tabular-nums・首末贴角 label padding 8px（statusbarpart.css:57-64,87-95）。
+    const statusbarPin = ideCss.match(/\.ide-statusbar \{[^}]*\}/s)?.[0] ?? '';
+    expect(statusbarPin, '.ide-statusbar 块在场').not.toBe('');
+    expect(statusbarPin, 'statusbar tabular-nums（数字读数等宽不跳）').toContain('font-variant-numeric: tabular-nums;');
+    expect(statusbarPin, 'statusbar 字号 12px').toContain('font-size: 12px;');
+    expect(statusbarPin.match(/padding: 0 12px/), 'statusbar 条级 padding 回潮（首末贴角由 label padding 出）').toBe(null);
+    expect(ideCss, '首末贴角 label padding 8px（statusbarpart.css:87-95）').toContain('.ide-status-left span, .ide-status-right span { margin: 0; padding: 0 8px; }');
+    expect(ideCss.includes('var(--ide-side, 240px)'), '旧侧栏默认 240px 回潮（VS Code 实测默认 300）').toBe(false);
     expect(shell, '主题档位键（app.html 先行脚本读同一颗——⛔ 白闪）').toContain("const THEME_KEY = 'vvh.ide.theme';");
     expect(shell, '亮色档位挂 dataset（令牌表跟着走）').toContain('document.documentElement.dataset.ideTheme = \'light\';');
     expect(shell, '切完即落盘（下次开窗不闪）').toContain('localStorage.setItem(THEME_KEY, next);');

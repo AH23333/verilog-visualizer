@@ -14,7 +14,7 @@ import Home from './Home';
  * R362／#202：桌面壳 IDE 框架主人（推翻重做刀）——app.html 直启这一颗，双态路由死。
  * 六区照 VS Code（Dark Modern 为正本・Light Modern 可切）：
  *   标题栏 35px（TitleBar・decorations off 自绘）＋活动栏 48px（真功能钮：资源管理器/AI 面板/主题）
- *   ＋侧边栏 240px 可拖 180–480（源码/文档两节・react-arborist 真数据树）＋dockview 编辑区
+ *   ＋侧边栏 300px 可拖 170–480（源码/文档两节・react-arborist 真数据树）＋dockview 编辑区
  *   （首格＝欢迎 tab〔Home〕・源码只读格）＋AI 辅助栏（诚实占位）＋状态栏 22px（工程目录・真颗数）。
  * ⚠ 主题档位主人在这里（localStorage 'vvh.ide.theme'＋documentElement.dataset.ideTheme）；
  *   app.html 头部那颗先行脚本在 React 装载前把同一档位提前挂上（⛔ 白闪）。
@@ -25,8 +25,8 @@ import Home from './Home';
 interface TreeNode { id: string, name: string, children?: TreeNode[] }
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（裁长度：侧栏⛔ 把布局撑破）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
-/** 侧栏宽度夹紧域（VS Code 同族：拖太窄树名全截断，拖太宽编辑区没地方住）。 */
-const SIDE_MIN = 180, SIDE_MAX = 480;
+/** 侧栏宽度夹紧域（VS Code 同族：min 170＝sidebarPart.ts:48 minimumWidth；拖太宽编辑区没地方住→480 自有帽）。 */
+const SIDE_MIN = 170, SIDE_MAX = 480;
 /** 侧栏宽度记忆键（UI 临时态走 localStorage——与 last-project.json〔工程态〕分档）。 */
 const SIDE_WIDTH_KEY = 'vvh.wb.sideWidth';
 /** 夹宽（读档与拖拽共用一颗主人——散出去＝两处各夹一遍迟早漂）。 */
@@ -170,8 +170,8 @@ export default function IdeShell() {
   const [sideErr, setSideErr] = useState<string | null>(null);
   // 侧栏显隐（活动栏「资源管理器」那颗点开/收起——VS Code 点同一颗图标折叠侧栏）。
   const [sideOpen, setSideOpen] = useState(true);
-  // 侧栏宽度可拖（夹紧 180–480）＋localStorage 记住（UI 临时态）。
-  const [sideWidth, setSideWidth] = useState(240);
+  // 侧栏宽度可拖（夹紧 170–480）＋localStorage 记住（UI 临时态）；默认 300＝VS Code 持久化缺省（layout.ts:2879）。
+  const [sideWidth, setSideWidth] = useState(300);
   // AI 辅助栏（右侧）：诚实占位可开合（活动栏「AI 面板」那颗／「查看」菜单同一颗 toggle）。
   const [auxOpen, setAuxOpen] = useState(true);
   // R362：主题档位（'dark'＝缺省正本；读档失败＝dark——⛔ 拿异常炸框架）。
@@ -327,7 +327,7 @@ export default function IdeShell() {
                     {renderSection('doc', docTree, docBox, t('文档'))}
                   </DndProvider>
                 )}
-            {/* 可拖宽度手柄（右缘 4px 竖条・pointer capture 跟手・180–480 夹紧＋localStorage 记住）。 */}
+            {/* 可拖宽度手柄（右缘 4px 竖条・pointer capture 跟手・170–480 夹紧＋localStorage 记住）。 */}
             <div className="ide-side-resizer" data-workbench-side-resizer
               onPointerDown={onResizeDown} onPointerMove={onResizeMove} onPointerUp={onResizeUp} />
           </aside>
