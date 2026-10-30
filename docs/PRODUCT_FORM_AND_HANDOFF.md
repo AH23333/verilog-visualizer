@@ -3350,3 +3350,13 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **本批⛔ 动**：生产码／测试码／契约全零改（纯人工核落字批，唯一改动＝#161 note 落字）；api:doc 零漂移。
 - **读数（本批最终）**：vitest 904/904（64 档）・cargo 155/155・`build`／`ext:check` rc=0・api:doc ×2 rc=0（零漂移）。
 - **队列现读（下一刀）**：**#161**（第 5 轮可续——下一轮射程从 R347 起批）→ **#181**（口径本体，永不结——第 8 轮可续）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8HY. R348：protocol.rs L17 摘 `Manager` unused import——R336 遗留警告落刀（R346 第 7 轮新对出的「后续小刀候选」本轮收）；桌面 build 警告 7→6（余 6 颗 dead_code＝测试专用码在 build 模式的 known 脸，⛔ 本批扩）；一行生产码改动；cargo 155/155・vitest 904/904（64 档）亲跑绿（2026-10-30）
+
+**为什么现在做**：R346（#181 第 7 轮）新对出——会话任务表 L57/L67 写「protocol.rs 去掉未用的 Manager import」而现读 L17 Manager 又在场（R171 tauriMirror 批重写时重新引入；R336 时已记「⛔ 扩批」）＝「后续小刀候选」；本轮收这颗。
+
+- **定界**：`cargo build` 现读 7 warnings——目标仅 `unused import: Manager`（唯一 import 类）；余 6 颗 dead_code（`mcp_roster_keys`／`ensure_with`／`accept_instance`／`Client`／`connect・write_message・read_message`／field `rel`）＝测试专用码在非 test build 的 known 脸，另一族⛔ 扩批。
+- **落码**：protocol.rs L17 `use tauri::{AppHandle, Emitter, Manager, State};` → `use tauri::{AppHandle, Emitter, State};`（compiler 认证 unused：protocol.rs 全档无 `app.path()` 调用——`e.path()` 三处＝std 目录项，与 Manager trait 无关）。
+- **跑证**：cargo **155/155** 绿＋`cargo build` 警告 7→**6**（Manager 摘净）；vitest 定向三尺（tauriMirror／docPointers／selfClaims 48/48）无文本钉牵连＋全量 **904/904（64 档）** 绿。
+- **⛔ 动**：测试码／契约／TS 侧全零改；api:doc 零漂移（未涉契约）。
+- **队列现读（下一刀）**：**#161**（第 5 轮可续——射程从 R347 起批）→ **#181**（口径本体，永不结——第 8 轮可续）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。

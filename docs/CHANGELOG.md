@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R348：protocol.rs L17 摘 `Manager` unused import——R336 遗留警告落刀（R346 第 7 轮新对出的「后续小刀候选」本轮收）；桌面 build 警告 7→6（余 6 颗 dead_code＝测试专用码在 build 模式的 known 脸，⛔ 本批扩）；一行生产码改动（`use tauri::{AppHandle, Emitter, Manager, State}`→摘 Manager＝compiler 认证的 unused，protocol.rs 全档无 `app.path()` 调用）；cargo 155/155・vitest 904/904（64 档）亲跑绿（2026-10-30）
+
+> 现读起因：R346（#181 第 7 轮）新对出——表 L57/L67 写「protocol.rs 去掉未用的 Manager import」而现读 L17 Manager 又在场（R171 tauriMirror 批重写时重新引入）＝「后续小刀候选」；本轮收这颗。
+
+- **定界**：`cargo build` 现读 7 warnings——目标仅 `unused import: Manager`（唯一 import 类）；余 6 颗 dead_code（`mcp_roster_keys`／`ensure_with`／`accept_instance`／`Client`／`connect・write_message・read_message`／field `rel`）＝测试专用码在非 test build 的 known 脸，另一族⛔ 扩批。
+- **落码**：protocol.rs L17 `use tauri::{AppHandle, Emitter, Manager, State};` → `use tauri::{AppHandle, Emitter, State};`（compiler 认证：protocol.rs 全档无 `app.path()` 调用——`e.path()` 三处＝std 目录项，与 Manager trait 无关）。
+- **跑证**：cargo **155/155** 绿＋`cargo build` 警告 7→**6**（Manager 摘净）；vitest 定向三尺（tauriMirror／docPointers／selfClaims 48/48）无文本钉牵连＋全量 **904/904（64 档）** 绿。
+- **⛔ 动**：测试码／契约／TS 侧全零改；api:doc 零漂移（未跑＝未涉契约，读数沿用 R347 亲跑）。
+- **读数（本批亲跑）**：cargo 155/155・build 警告 6（Manager 摘净）・vitest 904/904（64 档）。
+
 ## [未发布 Unreleased] — R347（#161 人工按批·第 4 轮）：R345–R346（含 R346 补 f55474f）两批三提交顶条宣称逐批现读核验——宣称全可复现、零假安全陈述捞出；R345 归属错纠正真身（tauriMirror L337-339）行号精确命中・r117–r120 四闸亲跑 11/11・7/7・7/7・7/7 复现・全链读数复现（904/904〔64 档〕・155/155・build/ext:check rc=0・api:doc ×2 零漂移）；R346 补净 diff 1/1 亲验（文本级手术最小形状达成）；#161 照旧 open（本维＝常设纪律，每轮人工核落字）（2026-10-30）
 
 > 现读起因：#161 处方第 4 轮——射程从 R345 起批（§8HW 队列行）；第 3 轮核完 R341–R344 之后，R345（3194326）・R346（6508b95）・R346 补（f55474f）三提交的顶条宣称逐批拿到今天的码上重问一遍。
