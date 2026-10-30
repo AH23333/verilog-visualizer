@@ -3670,3 +3670,10 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - Rust：now_iso 档名日期改 chrono::Local（0.4 已在 lock；ts 仍 UTC 瞬时）；扩展壳：apiAudit 写端/ toolsDomain 读侧×2/realSuite 读侧 → auditDay() 唯一主人；测试 23 处随迁。
 - 读数：vitest 938/938＋cargo 180/180＋ext:check rc=0。
 - **队列现读（下一刀）**：#161（第 7 轮可续——射程从 R355 起批核宣称）→ #181（第 9 轮可续——strays 对账）→ #202（R374 审计日已落；下一刀＝r338 真机复验→pnpm app:build bundle 腿→全量 run-all 83 格；AI assistant-ui 全套＝P2 顺延）；在册开放三颗
+
+## 8I25. R375（#202 P0 验收夜收口）：app:build 整条真跑通（双安装包）＋run-all 83 格 GREEN 78／RED 1（主控收口，2026-10-31）
+
+- **app:build**：test 两腿先行全绿＋tauri build 双包（MSI 9.84 MiB／NSIS 8.77 MiB）——R232 的 UNVERIFIED 摘牌，README 同步。
+- **真机闸族**：r332/r335/r337/r338/r339 全绿（r338 审计日修复真管道闭环）；r336 旧锚在册待重写。
+- **run-all 83 格**：GREEN 78／RED 1（r150 预存＝钉已删 filesWebview，卫生清单）／ENVRED 0／SUSPECT 4（UNVERIFIED 跳过格待收口）。
+- **队列现读（下一刀）**：#161（第 7 轮可续——射程从 R355 起批核宣称）→ #181（第 9 轮可续——strays 对账）→ #202（R375 收口已落；下一刀＝R376 AI 面板 assistant-ui 全套（R354 裁决②转正）→fileService 抽象层→r336 重写→r150 退役裁决；在册开放三颗

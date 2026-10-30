@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R375（#202 P0 验收夜收口）：pnpm app:build 整条真跑通（MSI 9.84 MiB＋NSIS 8.77 MiB＝bundle 腿 UNVERIFIED 摘牌）＋全量 run-all 83 格 GREEN 78／RED 1（r150 预存旧账）——主控收口（2026-10-31）
+
+> 现读起因：真机闸族五连绿后，把 README 自 R232 起挂着 UNVERIFIED 的 bundle 腿与全量回归一次收口。
+
+- **app:build 整条**：pnpm test 938/938＋cargo test 180/180 先行，tauri build 产出 MSI（9.84 MiB）＋NSIS（8.77 MiB）双包——R232 起的 UNVERIFIED 摘牌（README 同步）。
+- **真机闸族（R374 后复验）**：r332 5/5・r335 6/6・r337 5/5・r338 5/5（审计日本地化后真机闭环——闸揪出的 UTC 错位修复经真管道验证）・r339 5/5；r336＝旧锚（钉 R361 已退役的原生菜单）在册待重写。
+- **全量 run-all 83 格（R374 态）**：GREEN 78／RED 1／ENVRED 0／SUSPECT 4（68 分钟）——唯一红＝r150 预存旧账（钉 Wave 2 已删的 filesWebview fold 逻辑，非本夜任何一刀所伤；闸门卫生清单在册）；SUSPECT×4＝r92/r115/r135 的 UNVERIFIED 跳过格（收口待裁决）；新闸 r369（13/13）r370（9/9）r164（30/30）全绿入册。
+- **读数（本批亲跑）**：本地 bundle 备份 vv-backup-r375.bundle；push 仍等用户点头（agent 分支 215+ 笔未推）。
+
 ## [未发布 Unreleased] — R374（#202 P0 审计日刀）：审计账档名 UTC 日→本地日（两壳同语义）——r338 真机闸深夜咬出的潜伏病——主控亲改（2026-10-31）
 
 > 现读起因：r338 真机闸 [5] 红——证人根 .vv/audit 里「今天的账」0 行；取证＝账落在 trace-2026-10-30.jsonl 而本地已是 10-31 06:39。两壳档名都用 UTC 日（一致地错）：UTC+8 的 0-8 点间「今天的账」永远不存在——此前每天白天跑闸/读账都对得上＝潜伏至今。

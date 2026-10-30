@@ -23,7 +23,7 @@
 自带 Code-OSS fork 的独立产品路线已废止；`studio/` 留作历史参考，不再基于它开发。
 
 - **桌面壳（Tauri，`src-tauri/`）** — 每个工程独立进程，窗口标题显示工程路径；标题栏自绘菜单「文件(F) → 打开工程文件夹…」选择目录（原生菜单已随无边框窗退役——R361 在册；`Ctrl+Shift+O` 一说过期），原窗口及在途工作保留。R367 起：电路画布与 .djs 文档以 dockview 面板进工作台（壳内换格，⛔ 整页跳转），Yosys/DigitalJS 全局脚本惰性加载。日常一条 `pnpm app`（官方 `tauri dev`），
-  出安装包 `pnpm app:build`（R232／#165 起这条先跑 `pnpm test` ＋ `cargo test` 再 `tauri build`；本轮⛔ 跑过整条＝bundle 那一腿仍 UNVERIFIED；打开工程的原生界面点验仍待完成）。
+  出安装包 `pnpm app:build`（R232／#165 起这条先跑 `pnpm test` ＋ `cargo test` 再 `tauri build`；R375 起整条真跑通＝MSI 9.84 MiB＋NSIS 8.77 MiB 双包产出，bundle 腿 UNVERIFIED 摘牌；打开工程的原生界面点验仍待完成）。
 - **扩展壳（VS Code，`extension/`）** — 兼容入口，原生 Explorer／Outline／TreeView／custom editor 能力由 VS Code 提供，
   日常 `pnpm app:vscode`（`pnpm build` + 编扩展 + 基座官方 `code.bat --extensionDevelopmentPath`），
   或 `pnpm ext:package` 出 `.vsix` 装进任意一份 VS Code。
