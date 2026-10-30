@@ -3631,3 +3631,14 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **闸**：ideShell ⑨ 六格＋⑤ 改判＋en 9 键＋selfClaims 豁免锚随更＋openItems 队列行补三件套（R368 账本晚跑漏网 4 格一并修绿）。
 - **读数**：vitest 928/928＋tsc rc=0＋eslint 0 error。
 - **队列现读（下一刀）**：#161（第 7 轮可续——射程从 R355 起批核宣称）→ #181（第 9 轮可续——strays 对账）→ #202（R369 文件操作 UI 已落；下一刀 R370 Monaco 解除只读＋Ctrl+S→R371 watch 事件链→快赢批→真机闸族＋app:build；AI assistant-ui 全套＝P2 顺延）；在册开放三颗
+
+## 8I20. R370（#202 P0 编辑器写链刀）：Monaco 解除只读＋脏标记＋Ctrl+S＋先存后编＋改名联动——J 单刀＋L 两颗活闸＋侧栏树高死锁修复（2026-10-31）
+
+**为什么现在做**：审查 P0-2 正主；R367 只读格＝诚实中间态。
+
+- **写链**：readOnly:false；savedVersionId＝model.getVersionId() 唯一真源；● 前缀 tab；Ctrl+S 三层让路（INPUT/TEXTAREA 仅 .monaco-editor 外/isActive）；bridgeWriteTextFile overwrite:true；存败错误脸＋基线/tab 不动（⑩c 切片钉）；先存后编（编译吃盘上版本）。
+- **改名联动**：onSourceRenamed→源码格/画布格 params retarget；树去重按 params.path（dockview 面板 id 只读 dist 实读＝旧 id 查不到会开重复 tab）＋id 撞车守卫。
+- **两颗活闸（L）**：r369-explorer-ops 13 格＋r370-edit-save 9 格；GATES 81→83 全链同步（run-all/README 徽章/README 正文句/selfClaims gateRoster）；_deskhost.cjs 假宿主分层（共盘假 fs）。
+- **死锁修复（闸揪出）**：节 72px/树体 50px 内滚窗→节随内容长＋sidebar 整体滚（VS Code 形）；两闸复跑全绿。
+- **读数**：vitest 934/934＋r369 13/13×多轮＋r370 9/9×多轮＋tsc/eslint rc=0。
+- **队列现读（下一刀）**：#161（第 7 轮可续——射程从 R355 起批核宣称）→ #181（第 9 轮可续——strays 对账）→ #202（R370 写链已落；下一刀 R371 watch 事件链（Rust notify→fsChanged 推送→壳刷新）→快赢批（statusDock 压状态栏/ErrorBoundary i18n）→真机闸族＋app:build；AI assistant-ui 全套＝P2 顺延）；在册开放三颗

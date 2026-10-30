@@ -169,8 +169,9 @@ html[data-ide-theme='light'] {
   display: flex;
 }
 .ide-side-act:hover { background: var(--ide-list-hover); }
-.ide-side-section { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 72px; max-height: 60%; }
-.ide-side-section.ide-side-grow { flex: 1 1 0; max-height: none; }
+/* R370 集成对账（r369 闸实测揪出的死锁）：旧形 min-height 72＋body flex-basis 0 ⇒ 节恒 72px、树体 50px 内滚窗——第 3 行起点不到（elementFromPoint 落到下一节）。改＝节随内容长、溢出交给 sidebar 整体滚（VS Code explorer 形）；arborist 量到内容全高＝行全渲染（200 清单帽内无虚拟化压力）。 */
+.ide-side-section { display: flex; flex-direction: column; flex: 0 0 auto; min-height: 0; }
+.ide-side-section.ide-side-grow { flex: 0 0 auto; max-height: none; }   /* R370：消费点已无（L 实读）；保名防闸引，语义随新形 */
 /* R366：pane 节头照 VS Code paneview.css:25-43 原样——22px 高/行高（--pane-header-size，KEEP IN
    SYNC paneview.ts:40）、11px bold、标题大写；头本体零 padding（折角箭头自带 margin）。 */
 .ide-sec-head {
@@ -232,7 +233,7 @@ html[data-ide-theme='light'] {
 .ide-sec-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* 计数住 actions 槽（paneview.css:64-84——.actions margin-left:auto＋margin-right:8px）。 */
 .ide-sec-count { margin-left: auto; margin-right: 8px; color: var(--ide-chrome-muted); font-size: 11px; font-weight: 400; }
-.ide-sec-body { flex: 1 1 0; min-height: 0; overflow: auto; }
+.ide-sec-body { flex: 0 0 auto; min-height: 0; overflow: visible; }
 /* R368：节尾诚实注（清单帽咬下去时——列出数≠真 total，得说破）。flex none 一行住在量高的
    .ide-sec-body 之外（⛔ 进树体测量盒——注高算进树高＝ResizeObserver 抖）；11px muted＝附件话的份量。 */
 .ide-sec-truncated {

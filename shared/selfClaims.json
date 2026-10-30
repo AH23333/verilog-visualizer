@@ -96,10 +96,10 @@
     },
     {
       "file": "README.md",
-      "anchor": "名册现读 81 格",
-      "number": 81,
+      "anchor": "名册现读 83 格",
+      "number": 83,
       "owner": "gateRoster",
-      "why": "门面那句「全量回归闸门几格」＝`tests/run-all.cjs` 里 `GATES` 那颗名册的颗数（R239：原写 75，加过两颗闸门后⛔ 有人改文档；R245：77→78；R292：78→80＝补登 `r150`/`r202` 两颗有判定而⛔ 在射程的活闸，差集从此由 `tests/unit/gateRosterGap.test.ts` 管）"
+      "why": "门面那句「全量回归闸门几格」＝`tests/run-all.cjs` 里 `GATES` 那颗名册的颗数（R239：原写 75，加过两颗闸门后⛔ 有人改文档；R245：77→78；R292：78→80＝补登 `r150`/`r202` 两颗有判定而⛔ 在射程的活闸，差集从此由 `tests/unit/gateRosterGap.test.ts` 管）；R370：81→83＝补登 r369-explorer-ops（13 格）与 r370-edit-save（9 格）两颗活闸（L 刀交付，run-all GATES 同步登记）"
     }
   ],
   "exempts": [

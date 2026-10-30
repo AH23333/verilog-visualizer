@@ -154,7 +154,9 @@ describe('R204 台账锚闸：活闸选择器纪律（#153）', () => {
   it('④ 菜单/对话框稳定锚（R241/#153）：活闸 data-vv-item 值必须钉在产品源；ok/cancel 二锚必须在三只对话框', () => {
     // 正向：闸里每颗 data-vv-item="<x>"，产品菜单定义处真有 id: '<x>'（ContextMenuItem.id → data-vv-item 渲染链
     //   由 ContextMenu.tsx 钉住）——写个不存在的锚＝运行期静默超时，这里静态抓。
-    const prod = ['src/components/SandboxCanvas.tsx', 'src/canvas/CanvasApp.tsx', 'src/lib/sandboxCellMenu.ts']
+    //   R369/R370（#202）：explorer 右键菜单的 id 全家（explorer-new-file/new-folder/rename/delete/
+    //   copy-path）住 src/app/ExplorerOps.tsx 的 menuItems——r369 那颗活闸按它认项，名单随刀涨。
+    const prod = ['src/components/SandboxCanvas.tsx', 'src/canvas/CanvasApp.tsx', 'src/lib/sandboxCellMenu.ts', 'src/app/ExplorerOps.tsx']
       .map((f) => read(f)).join('\n');
     const dialog = read('src/components/ConfirmDialog.tsx');
     expect(dialog, 'ConfirmDialog ⛔ data-vv-ok 锚（R241 对话框稳定锚失守）').toContain('data-vv-ok');

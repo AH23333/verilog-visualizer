@@ -7,6 +7,19 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R370（#202 P0 编辑器写链刀）：Monaco 解除只读＋脏标记＋Ctrl+S 存盘＋先存后编＋改名联动 retarget——J 代理单刀＋L 号两颗活闸（22 格）＋侧栏树高死锁修复（2026-10-31）
+
+> 现读起因：审查 P0-2 正主（「IDE 连 Ctrl+S 都没有」）——R367 只读格是诚实中间态，写链接通后编辑器才算编辑器。L 号闸手同时交付两颗浏览器活闸并揪出侧栏树高死锁（真产品 bug）。
+
+- **可编辑＋脏标记**：Monaco readOnly:false；savedVersionId 基线＝model.getVersionId()（真源唯一，⛔ React dirty 布尔）；脏＝tab 标题 ● 前缀（VS Code 同形）；创建 effect deps 刻意不含 path——改名 retarget ⛔ 重挂编辑器（未存改动与光标保住）。
+- **Ctrl+S 三层让路**：INPUT 焦点跳过／TEXTAREA 仅在 .monaco-editor 外让路（Monaco 输入面就是 textarea——裸跳过＝编辑器内 Ctrl+S 永远打不响）／props.api.isActive 才接枪（多源码格 ⛔ 一键存两份）；存盘＝bridgeWriteTextFile(path, content, true)（覆盖语义）；成功基线落存盘那刻版本号（在途新敲仍脏 ⛔ 洗白）＋snapshot transient「已保存（留档第 N 版）」；失败错误脸＋tab 仍 ●（⑩c 钉死 catch 切片）。干净 Ctrl+S＝no-op（VS Code 同款）。
+- **先存后编**：「编译并查看电路」脏先存再 requestIdeOpen——编译吃盘上版本，⛔ 静默编旧文。
+- **改名联动**（收 R369 已知局限）：onSourceRenamed 回调→已开源码格 params.path 折行 retarget（savedVersionId 照搬）＋画布格 src 命中同步；**树去重改按 params.path 认格**（dockview 面板 id 只读——dist 实读——retarget 后旧 id 查不到＝会开重复 tab；另加 id 撞车守卫）。
+- **两颗活闸（L 刀）**：r369-explorer-ops（13 格：菜单矩阵/新建/重命名选区/删除两形/拒单错误脸 6s 自退/剪贴板桩/改名联动/反跳页钉）＋r370-edit-save（9 格：真键盘键入脏标记/Ctrl+S 收全文/失败仍 ●/先存后编单时钟 seq/干净 no-op）；GATES 81→83（README 徽章与 selfClaims gateRoster 随涨）；假宿主分层 _deskhost.cjs（desk 族与 DH 共盘 localStorage 假 fs）。
+- **侧栏树高死锁修复（闸揪出）**：min-height 72＋body flex-basis 0 ⇒ 节恒 72px、树体 50px 内滚窗——第 3 行起点不到；改＝节随内容长、溢出交 sidebar 整体滚（VS Code 形）；两闸修后复跑全绿。
+- **读数（本批亲跑）**：vitest 934/934→名册同步后 934/934（65 档，+6=⑩）＋r369 13/13×多轮＋r370 9/9×多轮＋tsc rc=0＋eslint 0 error。
+- **已知边界**：脏判定版本号只涨不退（undo 回原文仍 ●——真源推论）；外部改盘冲突检测＝R371。
+
 ## [未发布 Unreleased] — R369（#202 P0 文件操作 UI 刀）：explorer 右键菜单接 R368 四颗 RPC——新建/重命名/删除/复制路径・展开态三道保持・删除诚实脸——H 代理单刀（2026-10-31）
 
 > 现读起因：R368 宿主四颗 RPC 落地后，explorer 的 UI 消费面是缺口——侧栏有了层级树但⛔ 任何写操作入口（审查 P0-3 的另一半）。VS Code explorer 对表：右键菜单矩阵＋节头动作钮＋操作后树不塌。

@@ -1,0 +1,219 @@
+// R369/R370 两颗活闸共用的**桌面文件族假宿主层**（只伺服这两颗闸；⛔ 替代 _ui.cjs/_dochost.cjs）。
+//
+// 分层纪律照 r164 的先例（「宿主/跑批的现成形状在 _ui.cjs/_dochost.cjs 里不动」）：本层是叠在
+// `DH.installFakeHost` 之上的**第二颗 addInitScript**——包装 `window.__TAURI__.core.invoke`，
+// 把 R368 落的四颗桌面文件 RPC（createFile/createFolder/renamePath/deletePath）＋R370 的
+// writeTextFile 在这层应答（⛔ 透传给底层假宿主——它不认识这几颗，透传＝落进 hist.unknown
+// 再回一条没人等的错误），其余 vvh 调用原样透传＋记账。
+//
+// 为什么能两层共盘：DH 的文件表住 `localStorage['vv-fake-fs']`，listSources/listDocs/readSource
+// 每次**现读**那张表 ⇒ 本层对同一张表落笔，DH 的清单下一次就读到新盘面——「树的刷新」才真的
+// 有东西可刷。⇔ 真宿主：Rust 那头四颗 RPC 与 scan 同盘，语义同构。
+//
+// ⚠ 快照槽住**另一颗键**（'vv-fake-snaps'）：DH 的 listSources 按 `/\.(v|sv|vh)$/i` 过滤，
+//   `.vv/snapshots/<n>/<rel>.v` 恰好以 .v 结尾——混进同一张表会被当成源码列出来（本层第一版
+//   就这么红过）。真快照网的消费端形状已由 r164 [24]（listSnapshots/restoreSnapshot 两臂）＋
+//   cargo 六格钉死；这里只交回包形状（snapshot 序号）。
+//
+// 判据读的是**发出去的字节**（calls 逐发带 args）＋**应答的形状**（replies）＋单一时钟 seq
+// （write/readSource/开格观察共一条时间线——r370「先存后编」的顺序断言吃它）。
+// 拒单注入口＝`window.__vvDesk.fail.<create|folder|rename|remove|write>`（运行时可拨——
+// 同一颗页里先拒后放行是 r370 [d]→[d2] 的活验路径）。
+
+/** 装桌面文件族假宿主层。`spec = { fail?: {create?,folder?,rename?,remove?,write?} }`（初值；运行期拨 window.__vvDesk.fail）。 */
+async function installDeskOps(page, spec) {
+  await page.addInitScript((s) => {
+    const KEY = 'vv-fake-fs';          // 与 _dochost.cjs 的假宿主**同一张盘**
+    const SKEY = 'vv-fake-snaps';      // 快照槽另放（why 见档头）
+    const readFs = () => { try { const r = localStorage.getItem(KEY); return r ? JSON.parse(r) : {}; } catch { return {}; } };
+    const writeFs = (fs) => { try { localStorage.setItem(KEY, JSON.stringify(fs)); } catch { /* 塞不下＝后面读数照旧 */ } };
+    const readSnaps = () => { try { const r = localStorage.getItem(SKEY); return r ? JSON.parse(r) : { seq: 0 }; } catch { return { seq: 0 }; } };
+    const writeSnaps = (sn) => { try { localStorage.setItem(SKEY, JSON.stringify(sn)); } catch { /* 同上 */ } };
+    const desk = { calls: [], replies: [], seq: [], fail: Object.assign({}, (s && s.fail) || {}) };
+    window.__vvDesk = desk;
+    // 覆盖/删除前留一版（形状替身：seq 递增＋旧文进槽）——⇔ 真宿主「写前快照网」的回包维度
+    // （WriteReceipt.snapshot／DeleteReceipt.snapshot：新建＝null，覆盖/非空删＝第几版）。
+    const keepOld = (fs, keys) => {
+      const sn = readSnaps(); sn.seq += 1;
+      const slot = {};
+      for (const k of keys) slot[k] = fs[k];
+      sn[String(sn.seq)] = slot; writeSnaps(sn); return sn.seq;
+    };
+    // 删除回包 removed.dirs：被摘掉的目录段（含 rel 自己；文件删除＝0——祖先段⛔ 计入）。
+    const dirsUnder = (rel, keys) => {
+      const set = new Set();
+      for (const k of keys) {
+        const segs = k.split('/');
+        for (let i = 1; i < segs.length; i++) {
+          const d = segs.slice(0, i).join('/');
+          if (d === rel || d.startsWith(rel + '/')) set.add(d);
+        }
+      }
+      return set.size;
+    };
+    // 空串/绝对/盘符/`..` 一律拒（⇔ 两壳同一颗 badRel 的形状，_dochost.cjs 同款抄件）。
+    const badRel = (raw) => {
+      const rel = String(raw || '').replace(/\\/g, '/');
+      if (!rel || rel.startsWith('/') || /^[a-zA-Z]:/.test(rel) || rel.split('/').includes('..')) return null;
+      return rel;
+    };
+    const DESK = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'writeTextFile'];
+    // 应答走与真壳同一条线：webview 侧 rpc() 认 window 上的 message 事件（tauri 垫片最后也是 dispatch 到这）。
+    const reply = (m, data, err) => setTimeout(() => window.dispatchEvent(new MessageEvent('message',
+      err ? { data: { vvh: 'res', id: m.id, ok: false, error: err } }
+          : { data: { vvh: 'res', id: m.id, ok: true, data } })), 0);
+    const done = (m, method, data) => { desk.replies.push({ method, data }); reply(m, data, null); };
+    const deny = (m, method, err) => { desk.replies.push({ method, err }); reply(m, null, err); };
+    // 收口点：记账＋desk 族就地应答，其余放行。
+    const tapReq = (m) => {
+      if (!m || m.vvh !== 'req' || !m.id) return false;               // false＝⛔ desk 的事，放行
+      const args = m.args || {};
+      desk.calls.push({ method: m.method, args });
+      // 单一时钟：writeTextFile 记 'write'、readSource 记 'read:<path>'（r370 顺序断言的坐标），
+      // 其余按方法名（够轻——本层只关心这几族的先后）。
+      desk.seq.push(m.method === 'writeTextFile' ? 'write'
+        : m.method === 'readSource' ? 'read:' + String(args.path || '')
+        : m.method);
+      if (DESK.indexOf(m.method) < 0) return false;
+      const fail = desk.fail;
+      if (m.method === 'createFile') {
+        const rel = badRel(args.path);
+        if (fail.create) return deny(m, m.method, String(fail.create)) || true;
+        if (rel === null) return deny(m, m.method, `[API_BAD_ARGS] createFile 收到 ${String(args.path)}：空串、绝对路径、盘符或 \`..\` 穿越`) || true;
+        const fs = readFs();
+        if (rel in fs) return deny(m, m.method, `[API_ALREADY_EXISTS] 已存在：${rel}（覆盖走 writeTextFile）`) || true;
+        fs[rel] = typeof args.content === 'string' ? args.content : '';
+        writeFs(fs);
+        return done(m, m.method, { path: rel, bytes: fs[rel].length, created: true, snapshot: null }) || true;
+      }
+      if (m.method === 'createFolder') {
+        const rel = badRel(args.path);
+        if (fail.folder) return deny(m, m.method, String(fail.folder)) || true;
+        if (rel === null) return deny(m, m.method, `[API_BAD_ARGS] createFolder 收到 ${String(args.path)}：空串、绝对路径、盘符或 \`..\` 穿越`) || true;
+        // 目录⛔ 进文件表：真宿主的清单只列文件（protocol.rs scan_in 只 push 扫到的**文件**），
+        // 空夹在树上不现形＝同款语义（树由文件路径段合成）。回包照 CreateFolderReceipt 交。
+        return done(m, m.method, { path: rel, created: true }) || true;
+      }
+      if (m.method === 'renamePath') {
+        const from = badRel(args.from), to = badRel(args.to);
+        if (fail.rename) return deny(m, m.method, String(fail.rename)) || true;
+        if (from === null || to === null) return deny(m, m.method, `[API_BAD_ARGS] renamePath 收到 ${String(args.from)} → ${String(args.to)}：空串、绝对路径、盘符或 \`..\` 穿越`) || true;
+        const fs = readFs();
+        const keys = Object.keys(fs);
+        const isFile = from in fs;
+        const isDir = keys.some((k) => k.startsWith(from + '/'));
+        if (!isFile && !isDir) return deny(m, m.method, `[API_NOT_FOUND] 改名源不在盘上：${from}`) || true;
+        const clash = isFile ? (to in fs) : keys.some((k) => k.startsWith(to + '/'));
+        if (clash) return deny(m, m.method, `[API_BAD_REQUEST] 落点已存在：${to}`) || true;
+        const next = {};
+        for (const k of keys) {
+          if (isFile && k === from) next[to] = fs[k];
+          else if (isDir && k.startsWith(from + '/')) next[to + k.slice(from.length)] = fs[k];
+          else next[k] = fs[k];
+        }
+        writeFs(next);
+        return done(m, m.method, { from, to, rebound: 0, relinked: 0 }) || true;
+      }
+      if (m.method === 'deletePath') {
+        const rel = badRel(args.path);
+        if (fail.remove) return deny(m, m.method, String(fail.remove)) || true;
+        if (rel === null) return deny(m, m.method, `[API_BAD_ARGS] deletePath 收到 ${String(args.path)}：空串、绝对路径、盘符或 \`..\` 穿越`) || true;
+        const fs = readFs();
+        const hit = Object.keys(fs).filter((k) => k === rel || k.startsWith(rel + '/'));
+        if (hit.length === 0) return deny(m, m.method, `[API_NOT_FOUND] 删除目标不在盘上：${rel}`) || true;
+        const files = hit.length;
+        const dirs = dirsUnder(rel, hit);
+        const snapshot = files > 0 ? keepOld(fs, hit) : null;   // 整树先留版再摘（⇔ Rust 删目录那颗网）；空夹无可留＝null＋why
+        for (const k of hit) delete fs[k];
+        writeFs(fs);
+        return done(m, m.method, Object.assign({ path: rel, removed: { files, dirs }, snapshot },
+          snapshot === null ? { snapshotWhy: 'empty-dir' } : {})) || true;
+      }
+      // writeTextFile
+      {
+        const rel = badRel(args.path);
+        if (fail.write) return deny(m, m.method, String(fail.write)) || true;
+        if (rel === null) return deny(m, m.method, `[API_BAD_ARGS] writeTextFile 收到 ${String(args.path)}：空串、绝对路径、盘符或 \`..\` 穿越`) || true;
+        const content = String(args.content == null ? '' : args.content);
+        const fs = readFs();
+        const exists = rel in fs;
+        if (exists && args.overwrite !== true) return deny(m, m.method, `[API_BAD_REQUEST] 已存在而未带 overwrite：${rel}`) || true;
+        const snapshot = exists ? keepOld(fs, [rel]) : null;
+        const replacedBytes = exists ? fs[rel].length : null;
+        fs[rel] = content;
+        writeFs(fs);
+        return done(m, m.method, { path: rel, bytes: content.length, created: !exists, replacedBytes, snapshot }) || true;
+      }
+    };
+    /* 应用到底走哪条路发枪，⛔ 当依据——两条都要收口（本层第一版就栽在这一课）：
+     *  ① acquireVsCodeApi 路线：desktop.ts 是**模块加载即装**（installApprovalDock/installStatusDock
+     *     在 import 期就 getVsCodeApiOrNull()）——bridge() 把**第一次 acquire 到的那颗 api 缓存进模块**，
+     *     而此刻多半还在 DOMContentLoaded 之前＝抓到的是底层假宿主直塞的那颗（app.html 垫片随后才
+     *     替换 acquireVsCodeApi）⇒ 应用全程直发 postMessage，`tauri.core.invoke` 一次都不过。
+     *     ⇒ 替换 window.acquireVsCodeApi：应用第一次 acquire 时拿到的就是包过的 api（记账＋desk 应答，
+     *        其余转手底层）。垫片随后把它换掉也无妨——② 路线接着收。
+     *  ② tauri invoke 路线：应用若在垫片替换**之后**才第一次 acquire（时机赛跑），走的是
+     *     `tauri.core.invoke`——core 取属性在调用期，替换 core 后照样进这层。两颗包装互斥命中
+     *     （直发的 postMessage ⛔ 再进 invoke），⛔ 重复记账。 */
+    let apiWrapped = null;
+    const wrapApi = (real) => ({
+      postMessage: (m) => { if (tapReq(m)) return; real.postMessage(m); },
+      getState: (v) => real.getState(v),
+      setState: (s) => real.setState(s),
+    });
+    let invokeWrapped = false, acquireWrapped = false;
+    const wrapBoth = () => {
+      if (!acquireWrapped && typeof window.acquireVsCodeApi === 'function' && !window.acquireVsCodeApi.__deskTag) {
+        const origAcquire = window.acquireVsCodeApi;
+        const wrapped = () => {
+          if (!apiWrapped) apiWrapped = wrapApi(origAcquire());
+          return apiWrapped;
+        };
+        wrapped.__deskTag = 'desk';
+        window.acquireVsCodeApi = wrapped;
+        acquireWrapped = true;
+      }
+      const tauri = window.__TAURI__;
+      if (!invokeWrapped && tauri && tauri.core && typeof tauri.core.invoke === 'function' && tauri.core.__deskTag !== 'desk') {
+        const orig = tauri.core.invoke.bind(tauri.core);
+        tauri.core = {
+          __deskTag: 'desk',
+          invoke: (cmd, a) => {
+            if (cmd === 'vvh_request' && a && a.msg) {
+              let m = null; try { m = JSON.parse(a.msg); } catch { /* 坏 JSON＝底层那一形，透传 */ }
+              if (m && tapReq(m)) return Promise.resolve();
+            }
+            return orig(cmd, a);
+          },
+        };
+        invokeWrapped = true;
+      }
+      if (!acquireWrapped || (window.__TAURI__ && !invokeWrapped)) setTimeout(wrapBoth, 0);
+    };
+    wrapBoth();
+  }, spec || {});
+}
+
+/** 读桌面层的账（calls/replies/seq/fail）＋与 DH 共盘的那张文件表现读。 */
+async function deskReadout(page) {
+  return page.evaluate(() => {
+    const d = window.__vvDesk;
+    let fs = {};
+    try { const r = localStorage.getItem('vv-fake-fs'); fs = r ? JSON.parse(r) : {}; } catch { fs = {}; }
+    return {
+      calls: d ? d.calls.slice() : [],
+      replies: d ? d.replies.slice() : [],
+      seq: d ? d.seq.slice() : [],
+      fail: d ? Object.assign({}, d.fail) : {},
+      fs,
+    };
+  });
+}
+
+/** 某一颗方法至今被叫了几次（写链 no-op 那格的「调用数没涨」判据用）。 */
+async function deskCallCount(page, method) {
+  const r = await deskReadout(page);
+  return r.calls.filter((c) => c.method === method).length;
+}
+
+module.exports = { installDeskOps, deskReadout, deskCallCount };

@@ -51,6 +51,10 @@ const GATES = ['r7-p1a-wire', 'r11-sim-control', 'r12-export', 'r13-custom-gate'
   'r57-zoom-anchor-gate', 'r60-part-binding-gate', 'r61-dark-label-gate', 'r62-sandbox-speed-gate', 'r65-numbase-gate', 'r68-fanin-gate', 'r71-abort-port-gate', 'r76-sparse-mux-gate', 'r81-line-gate', 'r82-move-def-gate', 'r83-errorcopy-gate', 'r84-binding-gate', 'r85-posfidelity-gate', 'r87-esc-shape-gate', 'r90-single-owner-gate', 'r91-palette-coverage-gate', 'r92-routing-gate', 'r94-dff-polarity-gate', 'r95-signed-toggle-gate', 'r99-ui-unify-gate', 'r113-mirror-rotate-gate', 'r114-const-fold-gate', 'r115-sidebar-align-gate', 'r117-expr-gate', 'r118-multiout-gate', 'r119-bus-expr-gate', 'r120-concat-gate', 'r121-annotation-gate', 'r122-persist-gate', 'r123-cycle-gate', 'r135-svg-export-gate', 'r135-part-search-gate', 'r137-webview-csp-gate', 'r154-dochost-persist-gate', 'r164-desktop-compile-gate',
   'r163c-desktop-approval-gate',
   'r195-status-dock-gate', 'r245-locale-instant-gate', 'selfaudit2-sandbox',
+  // R369/R370（#202）：explorer 文件操作（右键四枪接 R368 四颗桌面 RPC＋复制路径）与源码写链
+  //   （可编辑・脏标记 ● ・Ctrl+S 存盘・先存后编）两颗浏览器活闸。GATES +2 ⇒ 「名册现读 N 格」
+  //   的两处门面（shared/selfClaims.json 的 gateRoster＋README）由主控随涨改（gateRosterGap ⑤ 钉三处同值）。
+  'r369-explorer-ops-gate', 'r370-edit-save-gate',
   // R292 现读补登两颗**有判定而⛔ 在跑批射程**的活闸：`r202`（#159 后半＝起手还原编译留档，8 判）・
   //   `r150`（bundle 完整性兜底＝真机吃的是 dist/extension.cjs 而⛔ src，反引号撕串那族事故 tsc/esbuild/vm 三闸集体失明）。
   // 同批另两颗**照旧⛔ 并**、各有依据：`qc-gate`＝纯复现档（全档⛔ 打印 PASS/FAIL・`finally` 里恒 `process.exit(0)`＝无判定，

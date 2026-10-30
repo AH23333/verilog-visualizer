@@ -5,7 +5,7 @@ import 'dockview-react/dist/styles/dockview.css';
 import { Tree, type NodeApi, type TreeApi } from 'react-arborist';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
-import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeOpenDoc, bridgeStatus, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
+import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeWriteTextFile, bridgeOpenDoc, bridgeStatus, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import CanvasApp from '../canvas/CanvasApp';
 import DocApp from '../doc/DocApp';
@@ -23,7 +23,7 @@ import Home from './Home';
  * 六区照 VS Code（Dark Modern 为正本・Light Modern 可切）：
  *   标题栏 35px（TitleBar・decorations off 自绘）＋活动栏 48px（真功能钮：资源管理器/AI 面板/主题）
  *   ＋侧边栏 300px 可拖 170–480（源码/文档两节・react-arborist 真数据树）＋dockview 编辑区
- *   （首格＝欢迎 tab〔Home〕・源码只读格）＋AI 辅助栏（诚实占位）＋状态栏 22px（工程目录・真颗数）。
+ *   （首格＝欢迎 tab〔Home〕・源码格——R370 起可编辑）＋AI 辅助栏（诚实占位）＋状态栏 22px（工程目录・真颗数）。
  * ⚠ 主题档位主人在这里（localStorage 'vvh.ide.theme'＋documentElement.dataset.ideTheme）；
  *   app.html 头部那颗先行脚本在 React 装载前把同一档位提前挂上（⛔ 白闪）。
  * ⚠ 图标＝@vscode/codicons（VS Code 同款字体）——本文件 ⛔ lucide。
@@ -39,9 +39,18 @@ import Home from './Home';
  *   保持瘦）；节头长出「新建文件/新建文件夹」动作钮（pane actions 形，空节/空态也有真入口）；
  *   树内文件夹展开台账（openDirs Set）＝操作后 reload 树⛔ 塌回全收（onToggle 记账＋
  *   initialOpenState 铺底＋换代 ref 重放——机制 dist 实读见 openDirs 注）。
+ * R370／#202：源码写链（审查 P0-2「IDE 连 Ctrl+S 都没有」的正主）——源码格 readOnly:false
+ *   （只读是 R367 的诚实中间态不是永久需求，改判 why 落 ideShell.test ⑤）＋脏标记（savedVersionId
+ *   基线＝model 版本号唯一真源，tab 标题 `● ` 前缀，存干净回基名）＋Ctrl+S 存盘（bridgeWriteTextFile
+ *   覆盖写；成功 snapshot 回执 transient、失败错误脸上屏＋脏前缀保留——⛔ 洗白）＋「编译并查看电路」
+ *   先存后编（编译吃盘上版本——⛔ 静默编旧文）＋explorer 改名联动（onSourceRenamed 回调：已开源码格/
+ *   画布格 retarget，树去重改按 params.path 认格——面板 id 只读）。外部改写检测＝R371（watch 事件链）
+ *   ——本刀⛔ 做。
  */
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（裁长度：侧栏⛔ 把布局撑破）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
+/** 源码语言分流（.sv/.svh 走 systemverilog——R364 判据；R370 抽一颗主人：建格与改名重指共用）。 */
+const langOf = (p: string) => (/\.(sv|svh)$/i.test(p) ? 'systemverilog' : 'verilog');
 /** 侧栏宽度夹紧域（VS Code 同族：min 170＝sidebarPart.ts:48 minimumWidth；拖太宽编辑区没地方住→480 自有帽）。 */
 const SIDE_MIN = 170, SIDE_MAX = 480;
 /** 侧栏宽度记忆键（UI 临时态走 localStorage——与 last-project.json〔工程态〕分档）。 */
@@ -117,45 +126,140 @@ const loadMonaco = (): Promise<MonacoNs> => (monacoOnce ??= (async () => {
   return monaco;
 })());
 
-/** 源码只读格：点侧栏的源码节点开的 tab——R364 起＝Monaco 编辑器（VS Code 编辑器本体：
- *  行号／Verilog 真语法高亮／minimap／搜索全由真件出；本文件 ⛔ 手搓词表切词）。 */
+/** 源码格：点侧栏的源码节点开的 tab——R364 起＝Monaco 编辑器（VS Code 编辑器本体：
+ *  行号／Verilog 真语法高亮／minimap／搜索全由真件出；本文件 ⛔ 手搓词表切词）。
+ *  R370／#202：写链接通（只读格＝R367 的诚实中间态，退役）——可编辑＋脏标记（tab 标题 `● `
+ *  前缀）＋Ctrl+S 存盘（bridgeWriteTextFile 覆盖写）＋「编译并查看电路」先存后编。 */
 function SourcePanel(props: IDockviewPanelProps) {
   const [body, setBody] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  // R370：存盘两态（DocApp saveErr 同款诚实）——saveErr＝失败脸（住到存成）；note＝成功回执 transient。
+  const [saveErr, setSaveErr] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const path = (props.params as { path?: string } | undefined)?.path ?? '';
   const hostRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<MonacoEditorInstance | null>(null);
+  // R370：脏标记唯一真源＝model 版本号——savedVersionId 是「上次落盘那一刻」的基线（⛔ React
+  // state 再拼 dirty 布尔：内容一动 setState＝全格抖动，基线与真源还可能两处各说各话）。
+  const savedVersionIdRef = useRef<number | null>(null);
+  // tab 基名（初开＝path；改名 retarget 后跟 params.path——脏前缀按它重算）。
+  const baseTitleRef = useRef<string>(path);
+  const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** tab 标题随脏态同步：脏＝`● ` 前缀（VS Code 同形），干净＝回基名。改名 retarget 后也走这颗
+   *  重算（IdeShell 盲 setTitle＝脏前缀洗白——标题主人只有这格，⛔ 两处各写一遍 setTitle）。 */
+  const syncDirtyTitle = useCallback(() => {
+    const model = editorRef.current?.getModel();
+    const dirty = model ? model.getVersionId() !== savedVersionIdRef.current : false;
+    const title = (dirty ? '● ' : '') + baseTitleRef.current;
+    if (props.api.title !== title) props.api.setTitle(title);
+  }, [props.api]);
+  // 存盘回执 transient（6s 自退＋重入重计时；卸载摘计时器——ExplorerOps flash 同形）。
+  const flashNote = useCallback((s: string) => {
+    if (noteTimer.current) clearTimeout(noteTimer.current);
+    setNote(s);
+    noteTimer.current = setTimeout(() => setNote(null), 6000);
+  }, []);
+  useEffect(() => () => { if (noteTimer.current) clearTimeout(noteTimer.current); }, []);
   useEffect(() => {
     if (!path) return;
+    // R370 改名联动：编辑器活着＝IdeShell 的 rename retarget（updateParameters 换 params.path）——
+    // ⛔ 重读盘：改名≠改文，重读＝编辑器重挂（未存改动丢＋光标丢），存盘链下一枪写新路径。
+    // 外部改写检测＝R371（watch 事件链）——本刀⛔ 做冲突检测。
+    if (editorRef.current?.getModel()) return;
     let live = true;
-    setBody(null); setErr(null);
+    setBody(null); setErr(null); setSaveErr(null);
     bridgeReadSource(path)
       .then((r) => { if (live) setBody(r.content); })
       .catch((e) => { if (live) setErr(why(e)); });
     return () => { live = false; };
   }, [path]);
+  // R370：路径变化（唯一通道＝改名 retarget；初次开格编辑器未建，正文到手才走创建 effect）——
+  // 基名跟新 path、标题按版本号重算（脏前缀不洗白），后缀随名可能变了（.v↔.sv）语言跟着重指。
+  useEffect(() => {
+    baseTitleRef.current = path;
+    syncDirtyTitle();
+    const model = editorRef.current?.getModel();
+    if (model) void loadMonaco().then((m) => m.editor.setModelLanguage(model, langOf(path)));
+  }, [path, syncDirtyTitle]);
+  // 存盘主人（Ctrl+S 与「编译并查看电路」共用一颗——⛔ 两处各写一遍落盘链）：
+  //  干净＝no-op（VS Code 同款：没改不写——写同文＝白留一版快照）；
+  //  脏＝bridgeWriteTextFile 覆盖写（overwrite:true＝保存到既有文件——「新建」才是 createFile 的枪）。
+  //  成功：基线落**存盘那一刻**的版本号（在途新敲＝仍脏，前缀不洗白）＋回包 snapshot 一句话带过；
+  //  失败：宿主 why 原文上屏，基线与 tab 前缀都不动（没保住就是没保住——编辑器里那份还在）。
+  //  返回＝「可以编了吗」（干净或存成——先存后编拿它当闸）。
+  const saveDirtyNow = useCallback(async (): Promise<boolean> => {
+    const ed = editorRef.current;
+    const model = ed?.getModel();
+    if (!ed || !model) return true;
+    if (model.getVersionId() === savedVersionIdRef.current) return true;
+    setSaveErr(null);
+    const content = ed.getValue();
+    const versionAtSave = model.getVersionId();
+    try {
+      const receipt = await bridgeWriteTextFile(path, content, true);
+      savedVersionIdRef.current = versionAtSave;
+      syncDirtyTitle();
+      if (receipt.snapshot === null) flashNote(t('已保存。'));
+      else flashNote(t('已保存（留档第 {n} 版）。', { n: receipt.snapshot }));
+      return true;
+    } catch (e) {
+      // 失败：why 原文上屏；基线与 tab 前缀都不碰（洗白＝编谎）。
+      setSaveErr(why(e));
+      return false;
+    }
+  }, [path, flashNote, syncDirtyTitle]);
+  // R370：Ctrl+S 存盘（window keydown，照 CanvasApp Ctrl+F 的挂法）。两层让路：
+  //  ① 普通输入面（对话框 input/下拉）焦点时这枪不归编辑器——⛔ 双层 preventDefault 炸输入；
+  //    Monaco 的输入面本身也是 <textarea>（IME inputarea）——认 .monaco-editor 放行（编辑器里的
+  //    Ctrl+S 恰是主战场，让掉＝快捷键永远打不响）。
+  //  ② 多源码格并存：只存**活动 tab**（props.api.isActive——⛔ 别格的枪这格接＝一键存两份）。
+  //  Monaco 缺省没绑 Ctrl+S＝键冒得到 window；干净＝no-op（不写同文），脏＝存。
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return;
+      const tgt = e.target as HTMLElement | null;
+      if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'SELECT')) return;
+      if (tgt && tgt.tagName === 'TEXTAREA' && !tgt.closest('.monaco-editor')) return;
+      if (!props.api.isActive) return;
+      e.preventDefault();
+      void saveDirtyNow();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [saveDirtyNow, props.api]);
   // 编辑器挂载：正文到手才建（Monaco 动态载入）；卸载即销毁（⛔ 编辑器挂后台）。
+  // ⚠ deps 刻意⛔ path：改名 retarget（updateParameters 换 params.path）⛔ 重挂编辑器——未存改动
+  //   与光标都在这颗实例上；语言重指走 [path] effect 的 setModelLanguage（改后缀改名）。
   useEffect(() => {
     if (body === null) return;
     let live = true;
     let ed: MonacoEditorInstance | null = null;
+    let changeSub: { dispose(): void } | null = null;
     void loadMonaco().then((monaco) => {
       const host = hostRef.current;
       if (!live || !host) return;
       ed = monaco.editor.create(host, {
         value: body,
-        language: /\.(sv|svh)$/i.test(path) ? 'systemverilog' : 'verilog',
+        language: langOf(path),
         theme: document.documentElement.dataset.ideTheme === 'light' ? 'vv-light' : 'vv-dark',
-        readOnly: true,
+        // R370 改判（旧钉「只读格」）：只读是 R367 的诚实中间态不是永久需求——写链（脏标记＋Ctrl+S
+        // 落盘）接通后源码格＝真编辑器；改判 why 落 ideShell.test ⑤/⑩。
+        readOnly: false,
         automaticLayout: true,
         fontFamily: "'Consolas', 'Cascadia Mono', 'JetBrains Mono', monospace",
         fontSize: 14,
         lineHeight: 19,
       });
       editorRef.current = ed;
+      // 已存基线＝建格那一刻的版本号（正文刚从盘上读进来＝干净）；内容一动对基线重算 tab 前缀。
+      const model = ed.getModel();
+      savedVersionIdRef.current = model ? model.getVersionId() : null;
+      changeSub = ed.onDidChangeModelContent(() => syncDirtyTitle());
+      syncDirtyTitle();
     });
-    return () => { live = false; ed?.dispose(); editorRef.current = null; };
-  }, [body, path]);
+    return () => { live = false; changeSub?.dispose(); ed?.dispose(); editorRef.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [body]：path 刻意不进 deps（改名 retarget ⛔ 重挂编辑器，why 见上）
+  }, [body, syncDirtyTitle]);
   // 主题档位跟随：IdeShell 切 dataset，这里盯住属性变化跟着切 Monaco 主题（双主题同源）。
   useEffect(() => {
     const obs = new MutationObserver(() => {
@@ -168,12 +272,20 @@ function SourcePanel(props: IDockviewPanelProps) {
   return (
     <div className="vv-source-pane">
       {/* R367／#202：工具条——「编译并查看电路」把这份源码送上壳内画布格（ideBus 事件，
-          单 current 主人开格；⛔ location.href 整页跳拆壳）。Monaco 挂载点不动（hostRef 仍指 .vv-source）。 */}
+          单 current 主人开格；⛔ location.href 整页跳拆壳）。Monaco 挂载点不动（hostRef 仍指 .vv-source）。
+          R370：先存后编——编译吃的是盘上版本，脏不先存＝静默编旧文（「编译为什么不是我刚改的」
+          那族谎的预防）；存败＝错误脸在源码格说真话，画布不叫。 */}
       <div className="vv-source-head">
-        <button className="vv-source-act" onClick={() => requestIdeOpen({ kind: 'canvas', src: path, name: path })}>
+        <button className="vv-source-act" onClick={async () => {
+          if (await saveDirtyNow()) requestIdeOpen({ kind: 'canvas', src: path, name: path });
+        }}>
           <span className="codicon codicon-circuit-board" />{t('编译并查看电路')}
         </button>
+        {/* R370：存盘回执 transient（6s 自退——DocApp flashNote 同形）。 */}
+        {note && <span data-workbench-source-note>{note}</span>}
       </div>
+      {/* R370：保存失败错误脸（住到存成——基线与 tab 前缀同进退，⛔ 洗白）。 */}
+      {saveErr && <p className="ide-op-error" data-workbench-source-save-error>{t('没能保存（编辑器里这份还没落盘）：')}{saveErr}</p>}
       <div className="vv-source" data-workbench-source ref={hostRef}>
         {err
           ? <p className="d" data-workbench-source-error>{t('源码没能读出来：')}{err}</p>
@@ -417,6 +529,27 @@ export default function IdeShell() {
     }
     api.addPanel({ id: 'doc', component: 'doc', title: name ?? path, params: { path } });
   };
+  // R370／#202：改名联动（收 H 刀已知局限）——explorer 重命名成功后（ExplorerOps onSourceRenamed
+  // 回调）已开的格随迁，⛔ 留死路径：
+  //  源码格 params.path 命中（文件夹改名＝前缀折行，remapDirs 同一套段界纪律）→ updateParameters
+  //  （tab 标题与 savedVersionId 由格内脏标记链重算——IdeShell 盲 setTitle 会把脏前缀洗白）；
+  //  画布格正编译该源（params.src 命中）→ updateParameters＋setTitle（画布无脏态，标题就是路径）。
+  //  doc 格（.djs 单 current）不在本刀射程；外部改写检测＝R371。
+  const onSourceRenamed = (from: string, to: string) => {
+    if (!api) return;
+    const fp = from + '/';
+    const retarget = (p: string) => (p === from ? to : p.startsWith(fp) ? to + p.slice(fp.length) : null);
+    for (const panel of api.panels) {
+      const params = panel.params as { path?: string; src?: string | null } | undefined;
+      if (panel.id.startsWith('src:') && params?.path) {
+        const next = retarget(params.path);
+        if (next) panel.api.updateParameters({ path: next });
+      } else if (panel.id === 'canvas' && params?.src) {
+        const next = retarget(params.src);
+        if (next) { panel.api.updateParameters({ src: next }); panel.api.setTitle(next); }
+      }
+    }
+  };
   // 回欢迎格（HomeLink 的 requestIdeOpen({kind:'welcome'})）：已有欢迎 tab＝focus，没有＝照 onReady 同款补开。
   const openWelcome = () => {
     if (!api) return;
@@ -435,7 +568,7 @@ export default function IdeShell() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [api]：open* 是渲染期闭包，api 一变即重订
   }, [api]);
-  // 侧栏激活分流：源码→只读格（去重：已开的格聚焦）；文档→壳内文档格（单 current 主人 openDoc——
+  // 侧栏激活分流：源码→源码格（去重：已开的格聚焦）；文档→壳内文档格（单 current 主人 openDoc——
   // ⛔ 变化 id 多开 tab；打开失败由 DocPanel 的错误句脸说——侧栏⛔ 顶替）。
   // R368：arborist 对文件夹行同样触发 onActivate（其 handleClick 只 select+activate，不自动
   // toggle）——文件夹 id（dir: 前缀）在这里只做展开/收起；叶子分流（src:/doc: 契约）原样。
@@ -444,9 +577,13 @@ export default function IdeShell() {
     if (id.startsWith('dir:')) { node.toggle(); return; }
     if (id.startsWith('src:')) {
       const path = id.slice(4);
-      const existing = api?.getPanel(id);
+      // R370：去重按 params.path 认格（⛔ 只认面板 id）——改名 retarget 后面板 id 仍是旧
+      // `src:<from>`（dockview 面板 id 只读），改名≠重开；旧名新建同颗文件时 id 撞车（react 层
+      // onDidAddPanel 直接 throw）＝旧格已随改名迁走，新格 id 加序号后缀照开。
+      const existing = api?.panels.find((p) => p.id.startsWith('src:') && (p.params as { path?: string } | undefined)?.path === path);
       if (existing) { existing.focus(); return; }
-      api?.addPanel({ id, component: 'source', title: path, params: { path } });
+      const freshId = api && api.getPanel(id) ? `${id}#${api.panels.length}` : id;
+      api?.addPanel({ id: freshId, component: 'source', title: path, params: { path } });
     } else if (id.startsWith('doc:')) {
       openDoc(id.slice(4));
     }
@@ -534,7 +671,8 @@ export default function IdeShell() {
         {/* R369：本节的文件操作组装器（右键菜单/新建/重命名/删除/复制路径/错误脸住那边）。
             挂在 secOpen 之外——节收起时头部动作钮仍在场，枪⛔ 无人接。 */}
         <ExplorerOps kind={kind} req={opReq} onRequestDone={() => setOpReq(null)} onChanged={reload}
-          projectRoot={status?.projectRoot ?? null} rels={rels} truncated={!!list?.truncated} onDirChange={(from, to) => remapDirs(kind, from, to)} />
+          projectRoot={status?.projectRoot ?? null} rels={rels} truncated={!!list?.truncated} onDirChange={(from, to) => remapDirs(kind, from, to)}
+          onSourceRenamed={kind === 'src' ? onSourceRenamed : undefined} />
       </section>
     );
   };

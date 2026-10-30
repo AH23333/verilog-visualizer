@@ -859,4 +859,9 @@ export const EN: Record<string, string> = {
   '文件夹会连里面的 {n} 颗文件一起删掉。删除前宿主会留一版快照档，但当前界面还没有恢复入口。': 'The folder is deleted together with the {n} file(s) inside. The host keeps a snapshot version before deleting, but this UI has no restore entry yet.',
   '文件夹会连里面的至少 {n} 颗文件一起删掉（清单帽咬着，数不全）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。': 'The folder is deleted together with at least {n} file(s) inside (the list cap bites, so the count is incomplete). The host keeps a snapshot version before deleting, but this UI has no restore entry yet.',
   '这是个空文件夹——整夹删除，没有可留档的内容。': 'This folder is empty — deleting it removes the folder alone; there is no content to snapshot.',
+
+  // ===== R370／#202：源码写链（源码格可编辑・脏标记・Ctrl+S 存盘・先存后编・改名联动） =====
+  '已保存。': 'Saved.',
+  '已保存（留档第 {n} 版）。': 'Saved (snapshot version {n} kept).',
+  '没能保存（编辑器里这份还没落盘）：': 'Could not save (this editor copy is not on disk yet): ',
 };

@@ -29,6 +29,15 @@
  *    展开态保持（openDirs 台账 Set・onToggle 记账・initialOpenState 铺底・换代 ref 幂等重放）＋
  *    复制路径（projectRoot 拼绝对路径・剪贴板双路・失败进错误脸）。
  *    ⑤ 随形态再改判一处（节头单颗 button→div＋动作钮——折叠钮降为 .ide-sec-head-toggle），原地注 why。
+ *  ⑩ R370 扩钉：源码写链（审查 P0-2「IDE 连 Ctrl+S 都没有」的正主）——脏标记（savedVersionId 基线
+ *    ＝model 版本号唯一真源＋onDidChangeModelContent 对比＋tab 标题 `● ` 前缀＋存干净回基名＋
+ *    ⛔ React state 拼 dirty 布尔）＋Ctrl+S（window keydown 照 CanvasApp Ctrl+F 挂法・输入面让路・
+ *    活动 tab 才接枪・干净 no-op）＋存盘链（bridgeWriteTextFile 覆盖写・snapshot 回执 transient・
+ *    失败错误脸＋失败路径⛔ 碰基线/洗标题）＋先存后编（requestIdeOpen 前的保存分支——⛔ 静默编旧文）
+ *    ＋改名联动（ExplorerOps onSourceRenamed 回调→IdeShell retarget 源码格/画布格・树去重按
+ *    params.path 认格）。
+ *    ⑤ 随形态再改判两处（readOnly:true→false＝「只读格」钉改判——why＝R370 写链接通，只读是 R367
+ *    的诚实中间态；语言分流抽 langOf 主人），原地注 why。
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
@@ -176,8 +185,13 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
       .toContain("await import('monaco-editor/languages/definitions/systemverilog/register.js')");
     expect(shell, 'editor worker 配齐（无 worker＝unicode 高亮那族功能暗病）')
       .toContain("await import('monaco-editor/editor/editor.worker.js?worker'");
-    expect(shell, '只读格（⛔ 可编辑的假编辑器）').toContain('readOnly: true,');
-    expect(shell, '语言分流（.sv/.svh 走 systemverilog 注册）').toContain("/\\.(sv|svh)$/i.test(path) ? 'systemverilog' : 'verilog'");
+    // R370 改判（旧钉「只读格（⛔ 可编辑的假编辑器）」＝readOnly:true）：why＝R370 写链接通（可编辑
+    // ＋脏标记＋Ctrl+S 落盘——见 ⑩），只读是 R367 的诚实中间态不是永久需求；「假编辑器」那一半判据
+    // 仍由 Monaco 真件钉（语言注册/主题/worker）与手搓词表/切词器负钉承着，只读那一半随形态退役。
+    expect(shell, '源码格可编辑（R370 改判——写链接通后只读格不再是诚实形）').toContain('readOnly: false,');
+    expect(stripComments(shell).includes('readOnly: true'), '只读格回潮（R370 改判后 ⛔ 复辟）').toBe(false);
+    // R370 改判：语言分流判据抽成 langOf 主人（建格与改名重指共用一颗——⛔ 两处各写一遍）。
+    expect(shell, '语言分流（.sv/.svh 走 systemverilog 注册——R370 抽 langOf 主人）').toContain("/\\.(sv|svh)$/i.test(p) ? 'systemverilog' : 'verilog'");
     expect(shell, 'dockview 面板尺寸跟随（automaticLayout）').toContain('automaticLayout: true,');
     expect(shell, 'Dark+ 对表主题').toContain("defineTheme('vv-dark'");
     expect(shell, 'Light+ 对表主题').toContain("defineTheme('vv-light'");
@@ -691,5 +705,118 @@ describe('R369／#202：⑨ explorer 文件操作（树行右键菜单・新建/
     expect(ideCss9Code, '.ide-sec-head-toggle 样式块在场').toMatch(/\.ide-sec-head-toggle\s*\{/);
     expect(ideCss9Code, '.ide-sec-act 样式块在场').toMatch(/\.ide-sec-act\s*\{/);
     expect(ideCss9Code.match(/\.ide-sec-head-toggle\s*\{[^}]*font-family:\s*inherit;/s), 'toggle 钮逐 longhand 接回字体（R366 教训）').not.toBeNull();
+  });
+});
+
+/**
+ * R370／#202 扩钉（钉十面之⑩）：源码写链——审查 P0-2（「IDE 连 Ctrl+S 都没有」）的正主修复：
+ *   a 脏标记＝savedVersionId 基线（model 版本号唯一真源——⛔ React state 拼 dirty 布尔）＋
+ *     onDidChangeModelContent 对比＋tab 标题 `● ` 前缀（panel.api.setTitle——props.api）＋
+ *     存干净回基名＋标题主人单颗（syncDirtyTitle）・
+ *   b Ctrl+S＝window keydown（照 CanvasApp Ctrl+F 挂法：INPUT/SELECT 让路＋非 Monaco textarea
+ *     让路——Monaco 输入面本身是 textarea，认 .monaco-editor 放行）＋活动 tab 才接枪（多源码格
+ *     并存——⛔ 一键存两份）＋干净 no-op（写同文＝白留一版快照）・
+ *   c 存盘链＝bridgeWriteTextFile(path, content, true) 覆盖写（保存到既有文件——「新建」才是
+ *     createFile 的枪）＋成功 snapshot 回执 transient（「已保存（留档第 N 版）」6s 自退）＋失败
+ *     错误脸上屏＋失败路径⛔ 碰基线/洗标题（洗白＝编谎）・
+ *   d 先存后编：工具条「编译并查看电路」脏则先走同一存盘链再 requestIdeOpen（编译吃盘上版本——
+ *     ⛔ 静默编旧文），存败不叫画布・
+ *   e 改名联动（收 H 刀已知局限）：ExplorerOps onSourceRenamed 回调（仅源码节挂）→ IdeShell
+ *     retarget 已开源码格（params.path 前缀折行——夹带文件夹改名）＋画布格 params.src retarget
+ *     （⛔ 留死路径）＋树去重按 params.path 认格（面板 id 只读，改名≠重开）・
+ *   f en.ts 新键（i18n 完备性闸双向咬着）＋外部改写检测留话（＝R371 watch 事件链——本刀⛔ 做）。
+ * readOnly:false 改判钉落 ⑤（旧钉「只读格」原地改判留 why）。锚纪律同 R369：新锚一律
+ * data-workbench-* 结构锚（本文件自钉），未新增 data-testid。
+ */
+describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘・先存后编・改名联动）', () => {
+  const shell = read('src/app/IdeShell.tsx');
+  const shellCode = stripComments(shell);
+  const ops = read('src/app/ExplorerOps.tsx');
+  const opsCode = stripComments(ops);
+  const en = read('src/i18n/en.ts');
+  // SourcePanel 函数体切片（⑦ panelBody 同形——⛔ 把 IdeShell 本体的 effect 算进来）。
+  const spStart = shellCode.indexOf('function SourcePanel');
+  const spBody = (() => {
+    const ends = ['\nfunction ', '\nconst components', '\nexport default function']
+      .map((m) => shellCode.indexOf(m, spStart + 1))
+      .filter((n) => n > spStart);
+    return shellCode.slice(spStart, ends.length === 0 ? shellCode.length : Math.min(...ends));
+  })();
+
+  it('⑩a 脏标记：savedVersionId 基线（model 版本号唯一真源）＋onDidChangeModelContent 对比＋tab 标题 ● 前缀', () => {
+    expect(spStart, 'SourcePanel 在场（components 的 source 键指着它）').toBeGreaterThan(-1);
+    expect(spBody, '已存基线（上次落盘那一刻的 model 版本号——脏真源唯一）').toContain('savedVersionIdRef');
+    expect(spBody, '基线＝建格那一刻 getVersionId（正文刚从盘上读进来＝干净）')
+      .toContain('savedVersionIdRef.current = model ? model.getVersionId() : null;');
+    expect(spBody, '内容一动对基线重算（onDidChangeModelContent）').toContain('ed.onDidChangeModelContent(() => syncDirtyTitle())');
+    expect(spBody, '脏＝tab 标题加 ● 前缀（panel.api.setTitle——拿 props.api）').toContain("(dirty ? '● ' : '') + baseTitleRef.current");
+    expect(spBody, '标题主人单颗（syncDirtyTitle——⛔ 两处各写 setTitle）').toContain('const syncDirtyTitle = useCallback(');
+    expect(spBody.match(/props\.api\.setTitle\(/g)?.length, 'setTitle 调用恰 1 处（syncDirtyTitle 内）').toBe(1);
+    // ⛔ React state 拼 dirty 布尔（内容一动 setState＝全格抖动，基线与真源两处各说各话）。
+    expect(/\bconst \[dirty\b/.test(spBody), 'React state 拼 dirty 布尔回潮（model 版本号是唯一真源）').toBe(false);
+    // 存干净回原名＝syncDirtyTitle 的 clean 分支（无前缀）；基名跟 params.path（改名 retarget 后
+    // 前缀按新名重算——IdeShell 盲 setTitle＝脏前缀洗白，标题主人只有这格）。
+    expect(spBody, '基名跟 params.path').toContain('baseTitleRef.current = path;');
+    // 改名 retarget ⛔ 重挂编辑器（未存改动与光标都在实例上）——创建 effect deps ⛔ path。
+    expect(/onDidChangeModelContent[\s\S]*\}, \[body, syncDirtyTitle\]\);/.test(spBody), '编辑器创建 effect deps＝[body, syncDirtyTitle]（⛔ path——retarget 不重挂）').toBe(true);
+  });
+
+  it('⑩b Ctrl+S：window keydown（CanvasApp Ctrl+F 挂法）＋输入面让路＋活动 tab 才接枪＋干净 no-op', () => {
+    expect(spBody, '挂 window keydown（照 CanvasApp Ctrl+F 的挂法）').toContain("window.addEventListener('keydown', onKey)");
+    expect(spBody, '卸载摘监听').toContain("window.removeEventListener('keydown', onKey)");
+    expect(spBody, 'Ctrl/Cmd+S 判据').toContain("e.key.toLowerCase() !== 's'");
+    expect(spBody, '对话框输入面让路（⛔ 双层 preventDefault 炸输入）').toContain("tgt.tagName === 'INPUT'");
+    expect(spBody, '非 Monaco 的 textarea 让路（Monaco 输入面本身是 textarea——认 .monaco-editor 放行）')
+      .toContain("!tgt.closest('.monaco-editor')");
+    expect(spBody, '活动 tab 才接枪（多源码格并存——⛔ 别格的枪这格接＝一键存两份）').toContain('props.api.isActive');
+    expect(spBody, 'preventDefault（拦浏览器默认行为）').toContain('e.preventDefault()');
+    expect(spBody, '干净 no-op（VS Code 同款没改不写——写同文＝白留一版快照）')
+      .toContain('getVersionId() === savedVersionIdRef.current');
+  });
+
+  it('⑩c 存盘链：bridgeWriteTextFile 覆盖写＋成功 snapshot 回执 transient＋失败错误脸（基线不动）', () => {
+    expect(spBody, '覆盖写＝保存到既有文件（overwrite:true——⛔ createFile 顶替，那是「新建」的枪）')
+      .toContain('bridgeWriteTextFile(path, content, true)');
+    expect(spBody, '成功基线落存盘那一刻的版本号（在途新敲＝仍脏——前缀不洗白）')
+      .toContain('savedVersionIdRef.current = versionAtSave;');
+    expect(spBody, '成功回执 transient（回包 snapshot 一句话带过）').toContain("t('已保存（留档第 {n} 版）。'");
+    expect(spBody, 'transient 6s 自退（DocApp flashNote 同形）').toContain('setTimeout(() => setNote(null), 6000)');
+    expect(spBody, '失败错误脸锚（data-workbench-source-save-error）').toContain('data-workbench-source-save-error');
+    expect(spBody, '失败诚实话（编辑器里这份还在——DocApp saveErr 同款）').toContain('没能保存（编辑器里这份还没落盘）：');
+    // 失败路径⛔ 碰基线/洗标题（保存失败把 tab 标题洗白＝编谎）：catch 块切片只许 setSaveErr＋return false。
+    const catchIdx = spBody.indexOf('catch (e) {');
+    expect(catchIdx, '存盘 try/catch 在场').toBeGreaterThan(-1);
+    const catchBlock = spBody.slice(catchIdx, spBody.indexOf('return false;', catchIdx));
+    expect(catchBlock.includes('savedVersionIdRef'), '失败路径⛔ 碰基线（没保住就是没保住——脏标记保留）').toBe(false);
+    expect(catchBlock.includes('setTitle'), '失败路径⛔ 洗 tab 标题').toBe(false);
+  });
+
+  it('⑩d 先存后编：「编译并查看电路」脏则先走同一存盘链再 requestIdeOpen（⛔ 静默编旧文）', () => {
+    expect(spBody, 'requestIdeOpen 前的保存分支（同一存盘链——⛔ 两处各写落盘链）').toMatch(/await saveDirtyNow\(\)\) requestIdeOpen/);
+    expect(spBody, '旧形回潮反钉（脏不存直开画布＝静默编旧文——「编译为什么不是我刚改的」那族谎）')
+      .not.toMatch(/onClick=\{\(\) => requestIdeOpen\(/);
+    expect(spBody, '存盘主人单颗（Ctrl+S 与先存后编共用 saveDirtyNow）').toContain('const saveDirtyNow = useCallback(');
+    expect(spBody.match(/saveDirtyNow\(\)/g)?.length, 'saveDirtyNow 调用恰 2 处（Ctrl+S＋先存后编）').toBe(2);
+  });
+
+  it('⑩e 改名联动：ExplorerOps onSourceRenamed 回调→IdeShell retarget 源码格/画布格（⛔ 留死路径）', () => {
+    expect(opsCode, '改名成功回调出口（ExplorerOps——H 刀已知局限收口）').toContain('onSourceRenamed?.(');
+    expect(opsCode, '回调只在成功后调（run 的 onOk 路径——宿主拒单⛔ 走）')
+      .toMatch(/bridgeRenamePath\(d\.from, to\), \(\) => \{ onDirChange\?\.\(d\.from, to\); onSourceRenamed\?\.\(d\.from, to\); \}\)/);
+    expect(shellCode, 'IdeShell 回调主人（onSourceRenamed）').toContain('const onSourceRenamed = (from: string, to: string) => {');
+    expect(shellCode, '已开源码格 retarget（updateParameters——⛔ 重开丢脏）').toContain('panel.api.updateParameters({ path: next })');
+    expect(shellCode, '画布格 retarget（正编译该源 params.src 命中——⛔ 留死路径）').toContain('panel.api.updateParameters({ src: next })');
+    expect(shellCode, '前缀折行（文件夹改名＝其下已开格随迁——remapDirs 同套段界）').toContain('p.startsWith(fp)');
+    expect(shellCode, '回调只挂源码节（doc 改名不进这条链）').toContain("onSourceRenamed={kind === 'src' ? onSourceRenamed : undefined}");
+    // 树去重按 params.path 认格（面板 id 只读——改名 retarget 后 id 仍是旧 src:<from>，改名≠重开）。
+    expect(shellCode, '树去重按 params.path 认格').toContain("(p.params as { path?: string } | undefined)?.path === path");
+    expect(spBody, 'retarget 后基名跟 params.path（标题由格内脏标记链重算）').toContain('baseTitleRef.current = path;');
+  });
+
+  it('⑩f en.ts 新键＋外部改写检测留话（＝R371 watch 事件链——本刀⛔ 做冲突检测）', () => {
+    for (const k of ['已保存。', '已保存（留档第 {n} 版）。', '没能保存（编辑器里这份还没落盘）：']) {
+      expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
+    }
+    expect(shell, '外部改写检测＝R371 留话在场').toContain('外部改写检测＝R371');
   });
 });

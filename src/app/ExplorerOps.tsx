@@ -10,6 +10,8 @@
  * 重命名的主干预选、R241 的 data-vv-ok/cancel 稳定锚都白得）；菜单＝ContextMenu（fixed 定位吃
  * viewport 坐标，.ide-sidebar 没有 contain/transform ⇒ 不构成 fixed 包含块——侧栏里定位正确，
  * 本刀实读核实）。
+ * R370／#202：重命名成功多一路回调 onSourceRenamed → IdeShell（已开的源码格/画布格随迁 retarget
+ * ——收 H 刀「改名后已开格留死路径」的已知局限；本文件只递枪，retarget 与格内脏标记都在 IdeShell 那头）。
  */
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
@@ -90,9 +92,13 @@ interface ExplorerOpsProps {
   /** 台账随操作维护（IdeShell 持有展开 Set）：目录改名＝旧前缀折到新前缀（VS Code：改名的目录
    *  保持开着）；目录删除＝旧前缀整段摘除（连同子目录的台账）。只在**成功后**调。 */
   onDirChange?: (from: string, to: string | null) => void;
+  /** R370：改名成功回调 IdeShell（收 H 刀已知局限）——已开的该路径源码格/画布格随迁 retarget
+   *  （⛔ 留死路径：格里的路径还指着旧名，存盘/编译都打旧枪）。只在**成功后**调；IdeShell 那头
+   *  做前缀折行（文件夹改名＝其下所有已开格随迁）。 */
+  onSourceRenamed?: (from: string, to: string) => void;
 }
 
-export default function ExplorerOps({ kind, req, onRequestDone, onChanged, projectRoot, rels, truncated, onDirChange }: ExplorerOpsProps) {
+export default function ExplorerOps({ kind, req, onRequestDone, onChanged, projectRoot, rels, truncated, onDirChange, onSourceRenamed }: ExplorerOpsProps) {
   /** 右键菜单（目标已定——坐标＋树行 id）。 */
   const [menu, setMenu] = useState<{ x: number; y: number; nodeId: string } | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -172,7 +178,9 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
       run(bridgeNewDoc(v));
     } else if (d.mode === 'rename') {
       const to = d.from.slice(0, d.from.length - d.name.length) + v;
-      run(bridgeRenamePath(d.from, to), () => onDirChange?.(d.from, to));
+      // R370：成功后两路回调——台账（目录展开态随迁）＋改名联动（已开的源码格/画布格 retarget，
+      // ⛔ 留死路径）。都在 run 的成功路径上（宿主拒单＝两路都⛔ 走）。
+      run(bridgeRenamePath(d.from, to), () => { onDirChange?.(d.from, to); onSourceRenamed?.(d.from, to); });
     }
   };
 
