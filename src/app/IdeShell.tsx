@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
 import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps } from 'dockview-react';
 import 'dockview-react/dist/styles/dockview.css';
@@ -10,6 +10,8 @@ import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import CanvasApp from '../canvas/CanvasApp';
 import DocApp from '../doc/DocApp';
 import { requestIdeOpen, onIdeOpen } from './ideBus';
+// R368：侧栏层级树合成器（平铺 relpath → 文件夹/叶子树；叶子 id 契约见 explorerTree.ts 注）。
+import { buildExplorerTree, type ExplorerNode } from './explorerTree';
 import TitleBar from './TitleBar';
 import Home from './Home';
 
@@ -26,10 +28,10 @@ import Home from './Home';
  *   打开走 ideBus 事件总线（requestIdeOpen/onIdeOpen，src/app ⛔ location.href 整页跳拆壳）；
  *   画布编译目标经 setSrcOverride 渲染期覆盖（⛔ URL 参数）；主题类（vscode-dark/light）
  *   documentElement＋body 双挂（垫片按 OS 先挂的类在这里被纠正）。
+ * R368／#202：侧栏平铺假树→真层级树（explorerTree.ts 前端合成——宿主清单桥仍交平铺 relpath，
+ *   ⛔ 新增宿主 RPC）：文件夹行＝chevron＋folder 图标（点行开合走 onActivate 的 dir: 分流）；
+ *   节头计数＝真 total（帽前颗数），truncated 时节尾诚实注（Home 同款措辞键，⛔ 新造第二句）。
  */
-
-/** 侧边栏树节点（react-arborist 的 data 形状：id 编码种类——`src:`/`doc:` 前缀，激活时分流）。 */
-interface TreeNode { id: string, name: string, children?: TreeNode[] }
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（裁长度：侧栏⛔ 把布局撑破）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
 /** 侧栏宽度夹紧域（VS Code 同族：min 170＝sidebarPart.ts:48 minimumWidth；拖太宽编辑区没地方住→480 自有帽）。 */
@@ -40,6 +42,10 @@ const SIDE_WIDTH_KEY = 'vvh.wb.sideWidth';
 const clampSide = (w: number) => Math.min(SIDE_MAX, Math.max(SIDE_MIN, w));
 /** 主题档位记忆键（与 IdeShell 的 toggle 共用；app.html 先行脚本读同一颗）。 */
 const THEME_KEY = 'vvh.ide.theme';
+/** 空清单包（非桌面壳/桥失败两处的落底值——total 0・无帽话；真失败脸由 sideErr 说）。R368 起
+ *  侧栏存整包（SourcesList/DocsList——节头计数要 total、节尾诚实注要 truncated），⛔ 再压成 string[]。 */
+const EMPTY_SOURCES: SourcesList = { sources: [], total: 0, truncated: false };
+const EMPTY_DOCS: DocsList = { docs: [], total: 0, truncated: false };
 
 /** 量一颗元素的真实尺寸（react-arborist 虚拟化树要显式 width/height）；relayoutKey 变化时重挂观察。 */
 function useElementSize<T extends HTMLElement>(relayoutKey?: boolean) {
@@ -216,8 +222,9 @@ const components = { welcome: WelcomePanel, source: SourcePanel, canvas: CanvasP
 
 export default function IdeShell() {
   const [api, setApi] = useState<DockviewApi | null>(null);
-  const [sources, setSources] = useState<string[] | null>(null);
-  const [docs, setDocs] = useState<string[] | null>(null);
+  // R368：侧栏存整包（total/truncated 保留——节头真 total 计数与节尾诚实注的数据源；⛔ 压成 string[]）。
+  const [sources, setSources] = useState<SourcesList | null>(null);
+  const [docs, setDocs] = useState<DocsList | null>(null);
   const [status, setStatus] = useState<ShellStatus | null>(null);
   const [sideErr, setSideErr] = useState<string | null>(null);
   // 侧栏显隐（活动栏「资源管理器」那颗点开/收起——VS Code 点同一颗图标折叠侧栏）。
@@ -275,6 +282,13 @@ export default function IdeShell() {
   // 源码/文档两节可折叠（VS Code 侧栏 section 形——节头点击折叠/展开）。
   const [secOpen, setSecOpen] = useState({ src: true, doc: true });
   const allOpen = secOpen.src && secOpen.doc;
+  // R368：树内文件夹缺省全收（openByDefault false＝VS Code explorer 不自动展开目录）。
+  // 「全部折叠/展开」要**同时**收放树内文件夹：arborist 的 openByDefault 只在挂载建 internal
+  // tree 那一刻读一次，没有事后「全收/全放」的声明式入口——于是 Tree remount（key=treeEpoch 变化
+  // ＝整颗重挂）重放缺省开合。remount 抹掉的折叠态正是这颗按钮要抹掉的东西（真数据树此刻没有
+  // 值得保的持久折叠态）；TreeApi.openAll/closeAll 那条路要对两节各持 ref 且节收起时 ref 悬空，不如重挂直。
+  const [treeOpen, setTreeOpen] = useState(false);
+  const [treeEpoch, setTreeEpoch] = useState(0);
   // 主题切换（「查看」菜单与活动栏栏底那颗共用）：切完即落盘——下次开窗不闪。
   const toggleTheme = () => setTheme((v) => {
     const next = v === 'dark' ? 'light' : 'dark';
@@ -291,16 +305,16 @@ export default function IdeShell() {
   const reload = () => {
     if (!getVsCodeApiOrNull()) return;
     setSideErr(null);
-    bridgeListSources().then((r: SourcesList) => { if (alive.current) setSources(r.sources); })
-      .catch((e) => { if (alive.current) { setSources([]); setSideErr(why(e)); } });
-    bridgeListDocs().then((r: DocsList) => { if (alive.current) setDocs(r.docs); })
-      .catch((e) => { if (alive.current) { setDocs([]); setSideErr(why(e)); } });
+    bridgeListSources().then((r: SourcesList) => { if (alive.current) setSources(r); })
+      .catch((e) => { if (alive.current) { setSources(EMPTY_SOURCES); setSideErr(why(e)); } });
+    bridgeListDocs().then((r: DocsList) => { if (alive.current) setDocs(r); })
+      .catch((e) => { if (alive.current) { setDocs(EMPTY_DOCS); setSideErr(why(e)); } });
     bridgeStatus().then((s: ShellStatus) => { if (alive.current) setStatus(s); })
       .catch(() => { if (alive.current) setStatus(null); });
   };
   // 桥面读数（与 Home 同款的有界轮询：垫片没亮就等，4 秒后回静态树）。
   useEffect(() => {
-    if (!isDesktopShell()) { setSources([]); setDocs([]); return; }
+    if (!isDesktopShell()) { setSources(EMPTY_SOURCES); setDocs(EMPTY_DOCS); return; }
     const poll = setInterval(() => {
       if (!getVsCodeApiOrNull()) return;
       clearInterval(poll);
@@ -360,8 +374,11 @@ export default function IdeShell() {
   }, [api]);
   // 侧栏激活分流：源码→只读格（去重：已开的格聚焦）；文档→壳内文档格（单 current 主人 openDoc——
   // ⛔ 变化 id 多开 tab；打开失败由 DocPanel 的错误句脸说——侧栏⛔ 顶替）。
-  const onActivate = (node: NodeApi<TreeNode>) => {
+  // R368：arborist 对文件夹行同样触发 onActivate（其 handleClick 只 select+activate，不自动
+  // toggle）——文件夹 id（dir: 前缀）在这里只做展开/收起；叶子分流（src:/doc: 契约）原样。
+  const onActivate = (node: NodeApi<ExplorerNode>) => {
     const id = node.id;
+    if (id.startsWith('dir:')) { node.toggle(); return; }
     if (id.startsWith('src:')) {
       const path = id.slice(4);
       const existing = api?.getPanel(id);
@@ -371,37 +388,59 @@ export default function IdeShell() {
       openDoc(id.slice(4));
     }
   };
-  // 拆节后每节各自一棵平铺树（源码/文档清单本就是平的字符串数组；层级树是后续刀）。
-  const srcTree: TreeNode[] | null = sources === null ? null : sources.map((s) => ({ id: `src:${s}`, name: s }));
-  const docTree: TreeNode[] | null = docs === null ? null : docs.map((d) => ({ id: `doc:${d}`, name: d }));
-  const allEmpty = sources !== null && docs !== null && sources.length === 0 && docs.length === 0;
+  // R368：两节的体＝buildExplorerTree 合成的层级树（宿主平铺 relpath → 路径段文件夹，见
+  // explorerTree.ts）。useMemo 包住——依赖 sources/docs **数组身份**：刷新才重建；无关重渲染
+  // （折叠节/切主题/状态栏跳动）拿同一棵树对象，arborist 的折叠态不因 data 换身份被抖掉。
+  const srcTree = useMemo<ExplorerNode[] | null>(() => (sources === null ? null : buildExplorerTree(sources.sources, 'src')), [sources]);
+  const docTree = useMemo<ExplorerNode[] | null>(() => (docs === null ? null : buildExplorerTree(docs.docs, 'doc')), [docs]);
+  const allEmpty = sources !== null && docs !== null && sources.sources.length === 0 && docs.docs.length === 0;
   // 节体容器尺寸（虚拟化树要显式高；折叠再展开时 relayoutKey 变化重挂 ResizeObserver）。
   const srcBox = useElementSize<HTMLDivElement>(secOpen.src);
   const docBox = useElementSize<HTMLDivElement>(secOpen.doc);
-  /** 节渲染（源码/文档两节同构——header 折叠钮＋chevron＋计数；body＝arborist 平铺树）。 */
-  const renderSection = (kind: 'src' | 'doc', treeData: TreeNode[] | null, box: { ref: React.Ref<HTMLDivElement>, size: [number, number] }, name: string) => (
-    <section className="ide-side-section" data-workbench-section={kind}>
-      <button className="ide-sec-head" onClick={() => setSecOpen((v) => ({ src: kind === 'src' ? !v.src : v.src, doc: kind === 'doc' ? !v.doc : v.doc }))}>
-        <span className={'ide-chevron' + (secOpen[kind] ? ' ide-chevron-open' : '')}><span className="codicon codicon-chevron-right" /></span>
-        <span className="ide-sec-name">{name}</span>
-        <span className="ide-sec-count">{kind === 'src' ? (sources?.length ?? 0) : (docs?.length ?? 0)}</span>
-      </button>
-      {secOpen[kind] && (
-        <div className="ide-sec-body" ref={box.ref}>
-          <Tree data={treeData ?? []} width={box.size[0]} height={box.size[1]} onActivate={onActivate} rowHeight={22} indent={8}>
-            {(p: { node: NodeApi<TreeNode>, style: object, dragHandle?: React.Ref<HTMLDivElement> }) => (
-              <div className="ide-node" style={p.style} ref={p.dragHandle}>
-                {p.node.isLeaf
-                  ? <span className={'codicon ' + (kind === 'src' ? 'codicon-file-code' : 'codicon-file')} />
-                  : <span className="codicon codicon-folder" />}
-                <span className="ide-node-name">{p.node.data.name}</span>
-              </div>
+  /** 节渲染（源码/文档两节同构——header 折叠钮＋chevron＋计数；body＝arborist 层级树＋节尾诚实注）。 */
+  const renderSection = (kind: 'src' | 'doc', treeData: ExplorerNode[] | null, box: { ref: React.Ref<HTMLDivElement>, size: [number, number] }, name: string) => {
+    // 整包读数（R368：计数与帽话的数据源——⛔ 压成 string[] 丢 total/truncated）。
+    const list = kind === 'src' ? sources : docs;
+    const rels = list === null ? [] : 'sources' in list ? list.sources : list.docs;
+    return (
+      <section className="ide-side-section" data-workbench-section={kind}>
+        <button className="ide-sec-head" onClick={() => setSecOpen((v) => ({ src: kind === 'src' ? !v.src : v.src, doc: kind === 'doc' ? !v.doc : v.doc }))}>
+          <span className={'ide-chevron' + (secOpen[kind] ? ' ide-chevron-open' : '')}><span className="codicon codicon-chevron-right" /></span>
+          <span className="ide-sec-name">{name}</span>
+          {/* R368：节头计数＝文件总数（宿主 total——帽前真颗数；列出数≠它时由节尾诚实注说破）。 */}
+          <span className="ide-sec-count">{list?.total ?? 0}</span>
+        </button>
+        {secOpen[kind] && (
+          <>
+            <div className="ide-sec-body" ref={box.ref}>
+              {/* key=treeEpoch：「全部折叠/展开」时整颗重挂重放 openByDefault（为什么 remount
+                  见 treeOpen 注）；openByDefault=false＝初始全收（VS Code explorer 不自动展开）。 */}
+              <Tree key={treeEpoch} data={treeData ?? []} width={box.size[0]} height={box.size[1]} onActivate={onActivate} rowHeight={22} indent={8} openByDefault={treeOpen}>
+                {(p: { node: NodeApi<ExplorerNode>, style: object, dragHandle?: React.Ref<HTMLDivElement> }) => (
+                  <div className="ide-node" style={p.style} ref={p.dragHandle}>
+                    {/* 叶子行保持现样（codicon-file-code/file）；文件夹行＝chevron（右向・展开转下，
+                        复用节头 .ide-chevron 形）＋ codicon-folder——点行开合走 onActivate 的 dir: 分流。 */}
+                    {p.node.isLeaf
+                      ? <span className={'codicon ' + (kind === 'src' ? 'codicon-file-code' : 'codicon-file')} />
+                      : <>
+                        <span className={'ide-chevron' + (p.node.isOpen ? ' ide-chevron-open' : '')}><span className="codicon codicon-chevron-right" /></span>
+                        <span className="codicon codicon-folder" />
+                      </>}
+                    <span className="ide-node-name">{p.node.data.name}</span>
+                  </div>
+                )}
+              </Tree>
+            </div>
+            {/* R368：清单帽咬下去时节尾诚实注（Home 同款措辞键——⛔ 新造第二句）。住量高的 body
+                外面（flex none 一行，不进 ResizeObserver 的测量盒——树高不被注撑）。 */}
+            {list?.truncated && (
+              <p className="ide-sec-truncated" data-workbench-truncated>{t('工程里的文件比这更多——宿主这次只读出前 {n} 份（清单帽）。', { n: rels.length })}</p>
             )}
-          </Tree>
-        </div>
-      )}
-    </section>
-  );
+          </>
+        )}
+      </section>
+    );
+  };
   return (
     <div className="ide-shell" data-workbench-root ref={rootRef}>
       <TitleBar sideOpen={sideOpen} auxOpen={auxOpen} onToggleSide={() => setSideOpen((v) => !v)} onToggleAux={() => setAuxOpen((v) => !v)} onToggleTheme={toggleTheme} />
@@ -424,7 +463,12 @@ export default function IdeShell() {
               <span className="ide-side-name">{t('工程文件')}</span>
               <button className="ide-side-act" data-workbench-refresh title={t('刷新清单')} onClick={reload}><span className="codicon codicon-refresh" /></button>
               <button className="ide-side-act" data-workbench-collapse-all title={allOpen ? t('全部折叠') : t('展开全部')}
-                onClick={() => setSecOpen(allOpen ? { src: false, doc: false } : { src: true, doc: true })}><span className="codicon codicon-collapse-all" /></button>
+                onClick={() => {
+                  // R368：两节之外**同时**收放树内文件夹（remount 重放 openByDefault——见 treeOpen 注）。
+                  setSecOpen(allOpen ? { src: false, doc: false } : { src: true, doc: true });
+                  setTreeOpen(!allOpen);
+                  setTreeEpoch((e) => e + 1);
+                }}><span className="codicon codicon-collapse-all" /></button>
             </div>
             {sideErr && <p className="d" data-workbench-list-error>{t('清单没能读出来：')}{sideErr}</p>}
             {srcTree === null || docTree === null
@@ -467,7 +511,9 @@ export default function IdeShell() {
           <span>{status?.projectRoot ? t('工程目录：{root}', { root: status.projectRoot }) : t('没能问到工程目录（宿主那头没答）。')}</span>
         </div>
         <div className="ide-status-right">
-          <span data-workbench-status-counts>{t('{n} 份源码 · {m} 份文档', { n: sources?.length ?? 0, m: docs?.length ?? 0 })}</span>
+          {/* R368：sources/docs 现在存整包——状态栏念「列出数」（侧栏真画出来的；帽前真 total
+              在节头计数与节尾诚实注那两处说）。 */}
+          <span data-workbench-status-counts>{t('{n} 份源码 · {m} 份文档', { n: sources?.sources.length ?? 0, m: docs?.docs.length ?? 0 })}</span>
         </div>
       </footer>
     </div>

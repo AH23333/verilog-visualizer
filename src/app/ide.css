@@ -197,6 +197,15 @@ html[data-ide-theme='light'] {
 /* 计数住 actions 槽（paneview.css:64-84——.actions margin-left:auto＋margin-right:8px）。 */
 .ide-sec-count { margin-left: auto; margin-right: 8px; color: var(--ide-chrome-muted); font-size: 11px; font-weight: 400; }
 .ide-sec-body { flex: 1 1 0; min-height: 0; overflow: auto; }
+/* R368：节尾诚实注（清单帽咬下去时——列出数≠真 total，得说破）。flex none 一行住在量高的
+   .ide-sec-body 之外（⛔ 进树体测量盒——注高算进树高＝ResizeObserver 抖）；11px muted＝附件话的份量。 */
+.ide-sec-truncated {
+  flex: none;
+  margin: 0;
+  padding: 2px 8px 6px 12px;
+  font-size: 11px;
+  color: var(--ide-chrome-muted);
+}
 .ide-side-resizer {
   position: absolute;
   top: 0;
