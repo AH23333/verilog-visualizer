@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R373（#202 QC 加固批）：renamePath 盘改失败回滚表＋deletePath 删档失败折回表——收敛窗口闭合，回滚失败⛔ 吞声——主控亲改（2026-10-31）
+
+> 现读起因：R368 QC 在册的收敛窗口（先动表后动盘）——表迁成功而盘改失败（Windows 文件占用常态）＝表指向新名盘上还是旧名。
+
+- **renamePath**：fs::rename 失败→尽力 migrate_doc_table_for_rename(to→from) 折回→错误句带上「表没折回去」的实情（折不回去也⛔ 吞声；重试整枪收敛不变）。
+- **deletePath（文件支）**：清表前留原表内存镜像；delete_with_snapshot 失败→原表写回（文件与绑定一起保持原状＝真回滚，⛔「表清了档还在」半途态）。
+- **纪律闸教学**：desktop_drops_no_write_outcome 当场咬掉 let _ 吞落盘——回滚失败改为追加进错误句（同一族纪律）。
+- **读数（本批亲跑）**：cargo 180/180＋vitest 938/938。
+
 ## [未发布 Unreleased] — R372（#202 P0 快赢批）：statusDock 壳内抬离状态栏＋ErrorBoundary 兜底脸 i18n——主控亲改（2026-10-31）
 
 - **statusDock 压状态栏（审查 P2-3）**：壳内（body[data-ide-shell=1]）角标 bottom 8→30px 抬到 22px 状态栏之上——原位恰好压住「工程目录：…」那行字；画布/文档独立页无状态栏照旧 8px。

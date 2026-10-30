@@ -2486,7 +2486,19 @@ fn rename_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
     } else {
         (0, 0)
     };
-    fs::rename(&src, &dst).map_err(|e| errf("HANDLER_ERROR", format!("renamePath 没改：{from} → {to}（{e}）")))?;
+    // R373 加固（QC 在册收敛窗口）：表已随迁而盘改失败＝表指向新名、盘上还是旧名（Windows 文件占用
+    // 是常态）。尽力把表折回去再报错——回滚本身再失败也只回原始错误（表已尽力收敛，读端兜底仍在；
+    // 重试整枪仍收敛：重读重折幂等）。
+    if let Err(e) = fs::rename(&src, &dst) {
+        let mut why = format!("renamePath 没改：{from} → {to}（{e}）");
+        if moved + relinked > 0 {
+            // 回滚尽力而为：折不回去也要说出口（R373——⛔ let _ 吞下落，desktop_drops_no_write_outcome 同族纪律）
+            if let Err(re) = migrate_doc_table_for_rename(root, &to, &from) {
+                why.push_str(&format!("；另外绑定表没折回去（{re}）——重试整枪即可收敛"));
+            }
+        }
+        return Err(errf("HANDLER_ERROR", why));
+    }
     if djs_touch {
         push("siblings");
     }
@@ -2512,9 +2524,24 @@ fn delete_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
     let is_dir = path.is_dir();
     if !is_dir {
         let is_doc = ext_of(&rel) == "djs";
+        // R373 加固（QC 在册收敛窗口）：清表先于删档——删档那一腿失败（快照写不成等）时把表按删前
+        // 原样折回，文件与绑定一起保持原状（真回滚，⛔ 只剩"表清了档还在"的半途态）。
+        let original_table = if is_doc { load_meta_table(root, &dir_rel_of(&rel))? } else { None };
+        let original_bindings = original_table.as_ref().map(|(_, _, b)| b.clone());
         let (removed, killed) = if is_doc { cleanup_doc_table_for_delete(root, &rel)? } else { (0, 0) };
-        let seq = crate::snapshots::delete_with_snapshot(root, &path)
-            .map_err(|e| errf("HANDLER_ERROR", format!("deletePath 没删：留档写不成（{e}）——盘上原封不动")))?;
+        let seq = match crate::snapshots::delete_with_snapshot(root, &path) {
+            Ok(seq) => seq,
+            Err(e) => {
+                let mut why = format!("deletePath 没删：留档写不成（{e}）——盘上原封不动");
+                if let (Some((table_path, mut obj, _)), Some(bindings)) = (original_table, original_bindings) {
+                    obj["bindings"] = Value::Object(bindings);
+                    if let Err(re) = write_json(root, &table_path, &obj) {
+                        why.push_str(&format!("；另外绑定表没折回去（{re}）——重试整枪即可收敛"));
+                    }
+                }
+                return Err(errf("HANDLER_ERROR", why));
+            }
+        };
         if is_doc || rel.ends_with(META_FILE) {
             // 本档是 .djs（部件集合变了）或删的就是那张层表本身——绑定视图都要刷。
             push("siblings");

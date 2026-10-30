@@ -3656,3 +3656,10 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - ErrorBoundary：兜底脸三句过 t()＋en 三键（审查 P2-5）。
 - 读数：vitest 938/938＋cargo 180/180。
 - **队列现读（下一刀）**：#161（第 7 轮可续——射程从 R355 起批核宣称）→ #181（第 9 轮可续——strays 对账）→ #202（R371 watch＋R372 快赢已落；下一刀 QC 加固批（rename/delete 先动表后动盘收敛窗口）→真机闸族（r332-r339）＋pnpm app:build bundle 腿验证→全量 run-all 83 格；AI assistant-ui 全套＝P2 顺延）；在册开放三颗
+
+## 8I23. R373（#202 QC 加固批）：rename/delete 收敛窗口闭合——盘改失败折回表、回滚失败说出口（主控亲改，2026-10-31）
+
+- renamePath：盘改失败→尽力反向折表→错误句带实情；deletePath 文件支：清表前留原表镜像，删档失败原表写回（真回滚）。
+- desktop_drops_no_write_outcome 闸当场咬掉 let _ 吞落盘——回滚失败追加进错误句（纪律闸教学一笔）。
+- 读数：cargo 180/180＋vitest 938/938。
+- **队列现读（下一刀）**：#161（第 7 轮可续——射程从 R355 起批核宣称）→ #181（第 9 轮可续——strays 对账）→ #202（R373 加固已落；下一刀＝真机闸族（r332-r339・r336 旧锚在册待重写）→pnpm app:build bundle 腿→全量 run-all 83 格；AI assistant-ui 全套＝P2 顺延）；在册开放三颗
