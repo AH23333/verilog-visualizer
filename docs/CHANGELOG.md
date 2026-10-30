@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R347（#161 人工按批·第 4 轮）：R345–R346（含 R346 补 f55474f）两批三提交顶条宣称逐批现读核验——宣称全可复现、零假安全陈述捞出；R345 归属错纠正真身（tauriMirror L337-339）行号精确命中・r117–r120 四闸亲跑 11/11・7/7・7/7・7/7 复现・全链读数复现（904/904〔64 档〕・155/155・build/ext:check rc=0・api:doc ×2 零漂移）；R346 补净 diff 1/1 亲验（文本级手术最小形状达成）；#161 照旧 open（本维＝常设纪律，每轮人工核落字）（2026-10-30）
+
+> 现读起因：#161 处方第 4 轮——射程从 R345 起批（§8HW 队列行）；第 3 轮核完 R341–R344 之后，R345（3194326）・R346（6508b95）・R346 补（f55474f）三提交的顶条宣称逐批拿到今天的码上重问一遍。
+
+- **R345（#161 第 3 轮）核验全可复现**：① 归属错纠正宣称＝tauriMirror.test.ts L337-339 现读精确在场（not.toContain applyBackendFromSettings＋pickBackend 命令两钉，行号命中）；② r117 亲跑 11/11＋r118-multiout 7/7＋r119-bus-expr 7/7＋r120-concat 7/7；③ R344 证人抽验复现——agentRuntime.ts／agentRuntime.test.ts／agentMcp.ts 三档不在盘・dispatch RPC_METHODS 22 颗；④ 落账在场（#161 note 第 3 轮段・PRODUCT_FORM §8HV・CHANGELOG R345 顶条）；⑤ 读数复现＝vitest 904/904（64 档）・cargo 155/155・build rc=0（8.45s）・ext:check rc=0・api:doc ×2 rc=0 零漂移，与顶条宣称读数一致。
+- **R346（#181 第 7 轮）核验全可复现**：① 表本体 mtime 2026/10/21 0:36:47 现读未动・agent 闭环六档在库・早期简化五条现读（dispatch.ts L37 注释・CanvasApp.tsx L294 活臂・main.rs L155 resolve_startup_root）・protocol.rs L17 Manager 漂移新对出复现（use tauri::{AppHandle, Emitter, Manager, State}）；② openItems ⑤ 曾红（R346 标题「全收」命中 CLAIM_RE）→「已收口」复绿＝本会话亲历；③ 定向七尺 69/69 亲跑两次。
+- **R346 补（f55474f）核验**：净 diff 3194326..HEAD（名册）＝1/1 亲验（只有 #181 note 行＝最小形状达成）・复原后定向七尺 69/69。
+- **本批⛔ 动**：生产码／测试码／契约全零改（纯人工核落字批，唯一改动＝#161 note 落字）；api:doc 零漂移。
+- **读数（本批最终）**：vitest **904/904（64 档）**・cargo **155/155**・`build`／`ext:check` rc=0・api:doc ×2 rc=0（零漂移）。
+- **落账**：#161 note 第 4 轮落字（文本级手术＝R346 补教训执行・净 diff 1/1）；§8HX；队列行不动（#161→#181・在册开放两颗）；本轮不涉 open # 开合。
+
 ## [未发布 Unreleased] — R346（#181 第 7 轮）：会话任务表手工核（.workbuddy/memory/2026-10-20.md）——表本体 mtime 未动（第 6 轮后零新账）＝第 7 次纯复核＋新对：任务表与仓库现读零冲突；agent 闭环六档在库＋表 L15 agentRuntime＝叙述当时在场为真（其后 R344 摘除批有意摘除＝非假陈述）；早期简化五条逐条现读已收口；新对出一颗漂移——表 L57/L67「protocol.rs 去掉未用的 Manager import」vs 现读 protocol.rs L17 Manager 又在场（R171 tauriMirror 重写时重新引入・非表错）；#181 照旧 open（口径本体，永不结）（2026-10-30）
 
 > 现读起因：#181 队列第 2 位（§8HV 队列行）——任务表住会话档⇒ 盘上⛔ 那颗全集＝尺造不出，这一维永远靠接手人跑一遍（本轮＝第 7 次）。
