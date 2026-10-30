@@ -848,4 +848,15 @@ export const EN: Record<string, string> = {
   '这份文档还没落到盘上，因此没有上一版可退。': 'This document has not been written to disk yet, so there is no previous version to restore.',
   // R297／#195：编译画布那颗「上一版」——两页的"还没落到盘上"成因不同，⛔ 共用同一句话
   '这份源码还没落到盘上，因此没有上一版可退。': 'This source file is not on disk yet, so there is no previous version to restore.',
+
+  // ===== R369／#202：explorer 文件操作（侧栏右键菜单——新建/重命名/删除/复制路径） =====
+  '复制路径': 'Copy Path',
+  '操作没能做成：': 'Operation failed: ',
+  '没能问到工程目录，复制不了绝对路径。': 'Could not read the project folder — the absolute path cannot be copied.',
+  '没能写进剪贴板：': 'Could not write to the clipboard: ',
+  '永久删除 {name}？': 'Permanently delete {name}?',
+  '删除前宿主会留一版快照档，但当前界面还没有恢复入口。': 'The host keeps a snapshot version before deleting, but this UI has no restore entry yet.',
+  '文件夹会连里面的 {n} 颗文件一起删掉。删除前宿主会留一版快照档，但当前界面还没有恢复入口。': 'The folder is deleted together with the {n} file(s) inside. The host keeps a snapshot version before deleting, but this UI has no restore entry yet.',
+  '文件夹会连里面的至少 {n} 颗文件一起删掉（清单帽咬着，数不全）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。': 'The folder is deleted together with at least {n} file(s) inside (the list cap bites, so the count is incomplete). The host keeps a snapshot version before deleting, but this UI has no restore entry yet.',
+  '这是个空文件夹——整夹删除，没有可留档的内容。': 'This folder is empty — deleting it removes the folder alone; there is no content to snapshot.',
 };

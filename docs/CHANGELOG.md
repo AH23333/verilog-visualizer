@@ -7,6 +7,18 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R369（#202 P0 文件操作 UI 刀）：explorer 右键菜单接 R368 四颗 RPC——新建/重命名/删除/复制路径・展开态三道保持・删除诚实脸——H 代理单刀（2026-10-31）
+
+> 现读起因：R368 宿主四颗 RPC 落地后，explorer 的 UI 消费面是缺口——侧栏有了层级树但⛔ 任何写操作入口（审查 P0-3 的另一半）。VS Code explorer 对表：右键菜单矩阵＋节头动作钮＋操作后树不塌。
+
+- **右键菜单矩阵**（ExplorerOps.tsx 组装，ContextMenu.tsx 原样复用——侧栏定位实读核实 viewport 坐标直用）：源码/文档叶子＝重命名·删除·复制路径；文件夹＝新建文件·新建文件夹·重命名·删除；节头加「新建文件/新建文件夹」动作钮（空态重构为消息＋两节照画＝空态真入口）。菜单项走 R241 data-vv-item 锚链。
+- **对话框语义**：重命名预填现名主干预选（PromptDialog setSelectionRange 白得 VS Code 行为；同目录改名，跨目录移动＝后续刀）；删除确认框四形各说真话（「删除前宿主会留一版快照档，但当前界面还没有恢复入口」——⛔ 夸大可恢复性；目录颗数从已载清单数出＝无预检往返；空夹对齐宿主 snapshotWhy）；⛔ window.confirm/prompt/alert（负钉五文件）。
+- **展开态三道保持**（arborist 4.0.1 dist 实读选型）：openDirs 台账＋onToggle 记账（读 api.isOpen 的 dispatch 后真值）＋initialOpenState 重挂铺底＋数据换代后 ref 幂等重放；目录改名/删除后 remapDirs 按段界折/摘台账（改名的目录保持开着＝VS Code 同款）。
+- **错误脸**：节尾 transient 行 data-workbench-op-error 6s 自退——宿主拒单（BAD_REQUEST/NOT_FOUND/TOO_LARGE…）why 原文上屏；复制路径＝projectRoot＋Windows 反斜杠＋clipboard→execCommand 双路。
+- **闸随行**：ideShell ⑨ 新六格（调用点/菜单分流 slice 定界＋⛔ 原生弹窗负钉/诚实措辞/展开态四件套/复制路径/节头钮）；⑤ 节头钉随形态改判一处（有账）；en.ts 新键 9 颗；⑤ selfClaims 豁免锚随 README 措辞更新＋openItems 队列行补开放三件套（R368 收口时账本晚于 vitest 跑＝4 格红漏网，本刀一并修绿）。
+- **读数（本批亲跑）**：vitest **928/928**（65 档，+6）＋tsc rc=0＋eslint 0 error。
+- **已知局限（后续刀）**：newDoc 无落点参数（夹内建 .djs 恒落工程根）；重命名已开面板的 tab 参数不联动；ContextMenu 画布令牌亮色档观感债（既有）。
+
 ## [未发布 Unreleased] — R368（#202 P0 文件系统双刀）：宿主文件操作族四颗 RPC（createFile/createFolder/renamePath/deletePath・绑定表随迁不孤儿・删前快照网）＋侧栏真层级树（explorerTree・文件夹优先・真 total＋清单帽诚实注）——三代理并行（F Rust／E explorer worktree／G 闸门）＋主控深度测试 81 格与集成对账（2026-10-31）
 
 > 现读起因：R367 集成刀后按「substance 先于 chrome」推进——审查 P0-4（fs 变更族宿主整族缺失）与 P0-3 的 UI 半边（平铺假树）。施工＝F（Rust 四颗 RPC）、E（explorer 层级树，独立 worktree 隔离深度测试）、G（r164 旧流闸重写）三路并行，主控跑全量回归、逐行 QC、集成收口。

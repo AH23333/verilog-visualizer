@@ -3619,4 +3619,15 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **集成对账（主控亲改）**：ideShell read() 归一 CRLF→LF（autocrlf checkout 炸 ⑤ 字面钉——尺与 checkout 形态脱钩）；HomeLink data-testid=home-link-exit＋TID_PIN 登记（R204 禁 title 文案锚）；README 五处过期更新。
 - **QC 在册待加固**：rename/delete 先动表后动盘的收敛窗口（退化有界・重试收敛；加固＝rename 盘改失败回滚表／delete 先快照后清表）。
 - **读数**：vitest 922/922＋cargo 173/173＋build rc=0＋eslint 0 error＋r164 30/30×3；本地 bundle 备份（push 仍等用户）。
-- **队列现读（下一刀）**：R369＝explorer 文件操作 UI（右键/新建/重命名/删除接四颗 RPC）→ R370＝Monaco 解除只读＋Ctrl+S → R371＝watch 事件链（Rust notify）→ 快赢批（statusDock 压状态栏/ErrorBoundary i18n/? 宿主正主）→ 真机闸族＋app:build bundle 腿验证。
+- **队列现读（下一刀）**：#161（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ #181（第 9 轮可续——可对新 strays 正式对账）→ #202（文件系统双刀已落＝R368；下一刀 R369 explorer 文件操作 UI→R370 Monaco 解除只读＋Ctrl+S→R371 watch 事件链→快赢批→真机闸族＋app:build；AI assistant-ui 全套＝P2 顺延）；在册开放三颗
+
+## 8I19. R369（#202 P0 文件操作 UI 刀）：explorer 右键菜单接 R368 四颗 RPC——新建/重命名/删除/复制路径・展开态三道保持・删除诚实脸（2026-10-31）
+
+**为什么现在做**：R368 宿主四颗 RPC 落地后 UI 消费面缺口——侧栏有了层级树但⛔ 写操作入口。
+
+- **菜单矩阵**（ExplorerOps.tsx＋ContextMenu 复用）：叶子＝重命名/删除/复制路径；文件夹＝新建文件/新建文件夹/重命名/删除；节头动作钮（空态重构＝消息＋两节照画）。新建源码 rel=dir+name（宿主白名单拒单原文上错误脸）；文档节新建＝bridgeNewDoc（无落点参数恒根——局限在册）。
+- **对话框**：重命名主干预选（PromptDialog setSelectionRange）；删除确认四形真话（快照留档但⛔ 界面恢复入口——不夸大）；⛔ 原生弹窗负钉五文件。
+- **展开态三道**：openDirs 台账＋onToggle 真值记账＋initialOpenState 铺底＋换代后 ref 重放；remapDirs 段界折/摘（改名目录保持开）。
+- **闸**：ideShell ⑨ 六格＋⑤ 改判＋en 9 键＋selfClaims 豁免锚随更＋openItems 队列行补三件套（R368 账本晚跑漏网 4 格一并修绿）。
+- **读数**：vitest 928/928＋tsc rc=0＋eslint 0 error。
+- **队列现读（下一刀）**：#161（第 7 轮可续——射程从 R355 起批核宣称）→ #181（第 9 轮可续——strays 对账）→ #202（R369 文件操作 UI 已落；下一刀 R370 Monaco 解除只读＋Ctrl+S→R371 watch 事件链→快赢批→真机闸族＋app:build；AI assistant-ui 全套＝P2 顺延）；在册开放三颗

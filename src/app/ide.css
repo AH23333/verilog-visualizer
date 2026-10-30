@@ -44,6 +44,7 @@
   --ide-tab-active-top: #0078d4;
   /* misc */
   --ide-close-hover: #c42b1c;
+  --ide-error: #f14c4c;
   --ide-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
 }
 html[data-ide-theme='light'] {
@@ -72,6 +73,7 @@ html[data-ide-theme='light'] {
   --ide-tab-inactive: #f8f8f8;
   --ide-tab-active-top: #005fb8;
   --ide-close-hover: #c42b1c;
+  --ide-error: #e51400;
   --ide-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
 }
 
@@ -191,6 +193,40 @@ html[data-ide-theme='light'] {
   flex: none;
 }
 .ide-sec-head:hover { background: var(--ide-list-hover); }
+/* R369：节头重构（div＋动作钮）——标题区降为头内的可点钮（折叠/展开）；button 的默认字体⛔
+   继承，逐 longhand 接回（R366 教训：font shorthand 混 inherit＝整条被浏览器丢弃）。 */
+.ide-sec-head-toggle {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1 1 auto;
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  padding: 0;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+/* R369：节头动作钮（VS Code pane actions 形——16px codicon 住 22px 行，dim 直到 hover）。 */
+.ide-sec-act {
+  display: flex;
+  align-items: center;
+  flex: none;
+  background: none;
+  border: none;
+  color: var(--ide-chrome-muted);
+  cursor: pointer;
+  padding: 2px;
+  margin: 0 2px;
+  font-size: 16px;
+  border-radius: 4px;
+}
+.ide-sec-act:hover { color: var(--ide-chrome-fg); background: var(--ide-list-hover); }
 .ide-chevron { transition: transform 0.12s ease; flex: none; font-size: 16px; color: var(--ide-chrome-fg); margin: 0 2px; }
 .ide-chevron.ide-chevron-open { transform: rotate(90deg); }
 .ide-sec-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -205,6 +241,16 @@ html[data-ide-theme='light'] {
   padding: 2px 8px 6px 12px;
   font-size: 11px;
   color: var(--ide-chrome-muted);
+}
+/* R369：节尾 transient 错误行（宿主拒单原文——6s 自退，DocApp flashNote 同形）。flex none 一行
+   住在量高的 .ide-sec-body 之外（⛔ 进树体测量盒——.ide-sec-truncated 同一条纪律）。 */
+.ide-op-error {
+  flex: none;
+  margin: 0;
+  padding: 2px 8px 6px 12px;
+  font-size: 11px;
+  color: var(--ide-error);
+  overflow-wrap: anywhere;
 }
 .ide-side-resizer {
   position: absolute;

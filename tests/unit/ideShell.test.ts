@@ -22,6 +22,13 @@
  *    （openByDefault＋remount）・truncated 诚实注（data-workbench-truncated＋复用 Home 同款措辞键）。
  *    ⑤ 随形态改判四处（平铺 map 钉→合成器钉・节头计数列出数→真 total・'更多'→'更多…'・
  *    状态栏 .length→.sources.length），改判 why 都在 ⑤ 内原地注。
+ *  ⑨ R369 扩钉：explorer 文件操作（VS Code explorer 对表——R368 四颗 RPC 的消费端正主）——
+ *    树行右键菜单（新建/重命名/删除/复制路径）＋节头动作钮（空节/空态也有真入口）＋四颗 bridge fn
+ *    真调用点＋菜单按节点种类分流（文件夹四项/叶子三项・R241 稳定锚）＋⛔ window.confirm/prompt/alert
+ *    负钉＋删除确认诚实措辞（快照真话・无恢复入口・目录颗数「至少」口径）＋错误脸（6s 自退）＋
+ *    展开态保持（openDirs 台账 Set・onToggle 记账・initialOpenState 铺底・换代 ref 幂等重放）＋
+ *    复制路径（projectRoot 拼绝对路径・剪贴板双路・失败进错误脸）。
+ *    ⑤ 随形态再改判一处（节头单颗 button→div＋动作钮——折叠钮降为 .ide-sec-head-toggle），原地注 why。
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
@@ -225,7 +232,9 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     // 折叠节（VS Code 侧栏 section 形）＋头部动作区（刷新/折叠全部＝真功能；⛔「更多…」假菜单）。
     expect(shell, '节开合 state（两节各自）').toContain('const [secOpen, setSecOpen] = useState({ src: true, doc: true });');
     expect(shell).toContain('data-workbench-section={kind}');
-    expect(shell, '节头点击折叠/展开').toContain('className="ide-sec-head" onClick={() => setSecOpen(');
+    // R369 改判：节头从单颗 button 重构成 div＋两颗动作钮（新建文件/新建文件夹——button 里⛔ 嵌
+    // button，validateDOMNesting 直接报）；折叠/展开降为头内的 .ide-sec-head-toggle 钮，判据随形。
+    expect(shell, '节头点击折叠/展开').toContain('className="ide-sec-head-toggle" onClick={() => setSecOpen(');
     expect(shell, 'chevron 旋转态').toContain("'ide-chevron' + (secOpen[kind] ? ' ide-chevron-open' : '')");
     // R368 改判：节头计数＝文件总数（宿主 total——帽前真颗数；旧判据钉的是列出数 sources.length，
     // 层级树刀起"真颗数"念 total——列出数≠total 时由节尾诚实注说破）。
@@ -540,5 +549,147 @@ describe('R368／#202：⑧ explorer 层级树（侧栏平铺假树→真层级�
     const note = ideCss8.match(/\.ide-sec-truncated\s*\{[^}]*\}/s)?.[0] ?? '';
     expect(note, '.ide-sec-truncated 样式块在场').not.toBe('');
     expect(note, '节尾注 flex none（⛔ 进 ResizeObserver 测量盒）').toContain('flex: none;');
+  });
+});
+
+/**
+ * R369／#202 扩钉（钉九面之⑨）：explorer 文件操作——侧栏层级树配上 VS Code 式右键菜单
+ * （新建/重命名/删除/复制路径），接 R368 宿主落的四颗 RPC（bridgeCreateFile／bridgeCreateFolder／
+ * bridgeRenamePath／bridgeDeletePath）。这是「explorer 右键那一半能力」的正主修复：
+ *   a 四颗 bridge fn 真调用点＋ExplorerOps 组装进两节（IdeShell 只递触发信封——保持瘦）・
+ *   b 菜单按节点种类分流（文件夹四项/叶子三项）＋R241 稳定锚＋ContextMenu/对话框复用＋
+ *     ⛔ window.confirm/prompt/alert 负钉（对话框/菜单全是应用内件）・
+ *   c 删除＝确认框＋诚实措辞（快照真话——⛔ 夸大可恢复性；目录颗数「至少」口径；空夹没有
+ *     可留档内容）＋错误脸（data-workbench-op-error・6s 自退——DocApp flashNote 同形）・
+ *   d 展开态保持（本刀 UX 硬指标：操作完树塌了＝不符合 VS Code 使用习惯）——openDirs 台账
+ *     Set＋onToggle 记账（arborist 真开合后回调）＋initialOpenState 铺底（dist 实读：只在挂载读）
+ *     ＋换代 ref 幂等重放＋收起全部清台账・
+ *   e 复制路径（projectRoot 拼绝对路径・Windows 分隔・剪贴板双路・失败进错误脸）・
+ *   f 节头动作钮（新建文件/新建文件夹——codicon-new-file/new-folder・空节/空态都在场）＋样式配套。
+ * 锚纪律（R204）：本刀新锚一律走 data-workbench-* 结构锚（本文件自钉，⛔ title= 文案锚）；
+ * 未新增 data-testid（TID_PIN ③-c 要求活闸 .cjs 引用，本刀是 unit 静态尺——硬注册＝死钉红）。
+ */
+describe('R369／#202：⑨ explorer 文件操作（树行右键菜单・新建/重命名/删除/复制路径——R368 四颗 RPC 消费端）', () => {
+  const shell = read('src/app/IdeShell.tsx');
+  const shellCode = stripComments(shell);
+  const ops = read('src/app/ExplorerOps.tsx');
+  const opsCode = stripComments(ops);
+  const ideCss9 = read('src/app/ide.css');
+  const ideCss9Code = stripComments(ideCss9);
+  const en = read('src/i18n/en.ts');
+
+  it('⑨a 四颗 RPC 桥有真调用点＋ExplorerOps 进两节（IdeShell 只递触发信封——保持瘦）', () => {
+    for (const fn of ['bridgeCreateFile(', 'bridgeCreateFolder(', 'bridgeRenamePath(', 'bridgeDeletePath(']) {
+      expect(opsCode, `${fn} 调用点（R368 桥面的消费端正主——⛔ 只落桥面没人用＝假修）`).toContain(fn);
+    }
+    expect(opsCode, '文档节「新建文件」＝既有 newDoc 通道（分工：createFile ⛔ .djs）').toContain('bridgeNewDoc(');
+    expect(shellCode, 'IdeShell import ExplorerOps').toContain("from './ExplorerOps'");
+    expect(shellCode, '两节各挂一颗（renderSection 内渲染）').toContain('<ExplorerOps');
+    expect(shellCode, '触发信封的主人（IdeShell 持这一颗触发态）').toContain('useState<ExplorerOpRequest | null>(null)');
+    expect(shellCode, '树行右键递枪').toContain('onContextMenu={(e: RMouseEvent<HTMLDivElement>) =>');
+    expect(shellCode, '节头动作钮直开输入框（direct 枪）').toContain("direct: 'new-file'");
+    expect(shellCode, '节头动作钮直开输入框（direct 枪）').toContain("direct: 'new-folder'");
+    expect(shellCode, '操作成功后的刷新主人＝reload（两节共用一颗）').toContain('onChanged={reload}');
+    expect(shellCode, '工程根（status 桥读数）下传（复制路径拼绝对路径用）').toContain('projectRoot={status?.projectRoot ?? null}');
+  });
+
+  it('⑨b 菜单按节点种类分流（文件夹四项/叶子三项）＋R241 稳定锚＋现成件复用＋⛔ window.confirm/prompt/alert', () => {
+    expect(opsCode, '菜单复用画布现成件（ContextMenu——fixed 定位，.ide-sidebar 非 fixed 包含块）').toContain('<ContextMenu x={menu.x}');
+    expect(opsCode, '输入框复用现成件（PromptDialog——主干预选白得）').toContain('<PromptDialog');
+    expect(opsCode, '确认框复用现成件（ConfirmDialog——data-vv-ok/cancel 锚白得）').toContain('<ConfirmDialog');
+    expect(opsCode, '菜单身份锚（data-menu-id——按它认「弹的是哪张菜单」）').toContain('menuId="explorer-ops"');
+    // 分流（slice 定界——⛔ 永真形状）：dir: 分支四项；叶子分支三项。任务矩阵：文件夹⛔ 复制路径、
+    // 叶子⛔ 新建（新建只长在文件夹与节头）。
+    const dirIdx = opsCode.indexOf("nodeId.startsWith('dir:')");
+    expect(dirIdx, 'dir: 分流在场').toBeGreaterThan(-1);
+    const afterDir = opsCode.indexOf('nodeId.slice(4)', dirIdx);
+    expect(afterDir, '叶子分支在场（叶子 rel＝前缀后那串）').toBeGreaterThan(dirIdx);
+    const dirBranch = opsCode.slice(dirIdx, afterDir);
+    for (const id of ['explorer-new-file', 'explorer-new-folder', 'explorer-rename', 'explorer-delete']) {
+      expect(dirBranch, `文件夹菜单项 ${id}`).toContain(`id: '${id}'`);
+    }
+    expect(dirBranch.includes('explorer-copy-path'), '文件夹菜单⛔ 复制路径（任务矩阵没这项）').toBe(false);
+    const leafBranch = opsCode.slice(afterDir);
+    for (const id of ['explorer-rename', 'explorer-delete', 'explorer-copy-path']) {
+      expect(leafBranch, `叶子菜单项 ${id}`).toContain(`id: '${id}'`);
+    }
+    expect(leafBranch.includes('explorer-new-file'), '叶子菜单⛔ 新建（新建只长在文件夹/节头）').toBe(false);
+    // ⛔ 原生三件套（window.confirm/prompt/alert 以及裸 confirm(/prompt(/alert(——应用内对话框/菜单
+    //   才接得住主题与 R241 锚；成员调用 .confirm( 与 ConfirmDialog( 标识符不咬）。
+    for (const p of ['src/app/IdeShell.tsx', 'src/app/ExplorerOps.tsx', 'src/app/Home.tsx', 'src/app/TitleBar.tsx', 'src/app/main.tsx']) {
+      expect(stripComments(read(p)), `${p} 原生 confirm/prompt/alert 回潮`).not.toMatch(/(?<![.\w])(confirm|prompt|alert)\s*\(/);
+    }
+  });
+
+  it('⑨c 删除＝确认框＋诚实措辞（快照真话・目录颗数「至少」口径・空夹真话）＋错误脸 6s 自退', () => {
+    expect(opsCode, '确认框标题（永久删除 X？）').toContain("t('永久删除 {name}？'");
+    expect(opsCode, '快照真话（⛔ 夸大可恢复性——恢复入口不存在就说没有）').toContain('删除前宿主会留一版快照档，但当前界面还没有恢复入口。');
+    expect(opsCode, '目录颗数讲清（树里数出——无预检往返）').toContain('文件夹会连里面的 {n} 颗文件一起删掉。');
+    expect(opsCode, '帽下颗数＝「至少」口径（⛔ 把下界念成全数）').toContain('文件夹会连里面的至少 {n} 颗文件一起删掉');
+    expect(opsCode, '空夹真话（宿主 snapshotWhy 同款——没有可留档的内容）').toContain('这是个空文件夹——整夹删除，没有可留档的内容。');
+    expect(opsCode, '错误脸锚（data-workbench-op-error）').toContain('data-workbench-op-error');
+    expect(opsCode, '6s 自退（DocApp flashNote 同形）').toContain('setTimeout(() => setOpErr(null), 6000)');
+    expect(opsCode, '卸载摘计时器').toContain('clearTimeout(errTimer.current)');
+    // 样式块与错误色令牌（双主题各一颗——Dark Modern/Light Modern 的 errorForeground 实值）。
+    expect(ideCss9Code, '.ide-op-error 样式块在场').toMatch(/\.ide-op-error\s*\{/);
+    expect(ideCss9, '暗色错误色令牌').toContain('--ide-error: #f14c4c;');
+    expect(ideCss9, '亮色错误色令牌').toContain('--ide-error: #e51400;');
+    // en.ts 新键（i18n 完备性闸双向咬着——缺键/缺译都红）。
+    for (const k of [
+      '复制路径',
+      '操作没能做成：',
+      '没能问到工程目录，复制不了绝对路径。',
+      '没能写进剪贴板：',
+      '永久删除 {name}？',
+      '删除前宿主会留一版快照档，但当前界面还没有恢复入口。',
+      '文件夹会连里面的 {n} 颗文件一起删掉。删除前宿主会留一版快照档，但当前界面还没有恢复入口。',
+      '文件夹会连里面的至少 {n} 颗文件一起删掉（清单帽咬着，数不全）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。',
+      '这是个空文件夹——整夹删除，没有可留档的内容。',
+    ]) {
+      expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
+    }
+  });
+
+  it('⑨d 展开态保持：openDirs 台账 Set＋onToggle 记账＋initialOpenState 铺底＋换代 ref 幂等重放（收起全部清台账）', () => {
+    // 本刀 UX 硬指标：操作后 reload() 换清单，树⛔ 塌回全收（VS Code 使用习惯）。四件套缺一即红：
+    // 台账 Set／onToggle 记账（arborist 真开合后回调——一切开合路径都盖住）／重挂铺底／换代重放。
+    expect(shellCode, '台账主人（Set<string>）').toContain('const [openDirs, setOpenDirs] = useState<Set<string>>(new Set());');
+    expect(shellCode, '两节各持 Tree ref（ref 重放与记账读数的抓手）').toContain('useRef<TreeApi<ExplorerNode> | null>(null)');
+    expect(shellCode, '记账＝onToggle（真开合后回调）').toContain("onToggle={kind === 'src' ? onSrcToggle : onDocToggle}");
+    expect(shellCode, '记账读 api.isOpen（dispatch 之后＝新值）').toContain('api.isOpen(id)');
+    expect(shellCode, '记账只收文件夹（叶子没有开合）').toContain("if (!id.startsWith('dir:')) return;");
+    expect(shellCode, '重挂铺底（arborist 的 initialOpenState 只在挂载读——dist 实读）').toContain('initialOpenState={openMap}');
+    expect(shellCode, '换代重放＝ref 幂等重开（已开＝跳过）').toContain('for (const id of openDirs) if (!api.isOpen(id)) api.open(id, false);');
+    expect(shellCode, '重放判据＝新树身份＋重挂 epoch（换代才跑，⛔ 跟记账互相触发）').toContain('}, [srcTree, docTree, treeEpoch]);');
+    // 收起全部要清台账（否则重挂的 initialOpenState 把刚收起的目录立刻张回来——清错方向＝塌不掉）。
+    expect(shellCode, '收起全部清台账').toContain('if (allOpen) setOpenDirs(new Set());');
+    // 台账随操作维护：目录改名折前缀（改名的目录保持开着——VS Code 同款）、目录删除摘前缀。
+    expect(opsCode, '改名/删除成功后回调台账维护').toContain('onDirChange?.(');
+    expect(shellCode, '台账维护主人（前缀对齐段界折/摘）').toContain('const remapDirs = (kind:');
+  });
+
+  it('⑨e 复制路径：projectRoot 拼绝对路径（Windows 分隔）＋剪贴板双路＋失败进错误脸', () => {
+    // 绝对路径主人：根去尾＋反斜杠拼接＋rel 的 `/` 统一折 `\`（桌面壳正本＝Windows）。
+    expect(opsCode, '拼接符（Windows 分隔）').toContain("+ '\\\\' + ");
+    expect(opsCode, 'rel 折反斜杠').toContain("rel.split('/').join('\\\\')");
+    expect(opsCode, 'async Clipboard 先行').toContain('navigator.clipboard.writeText');
+    expect(opsCode, 'execCommand 兜底（非安全上下文/被拒）').toContain("document.execCommand('copy')");
+    expect(opsCode, '两路全败＝抛（错误脸接——⛔ 静默装成功）').toContain("throw new Error('execCommand(\"copy\") 被拒')");
+    expect(opsCode, '工程根缺席＝错误脸（⛔ 静默）').toContain('没能问到工程目录，复制不了绝对路径。');
+    expect(opsCode, '写剪贴板失败＝错误脸').toContain('没能写进剪贴板：');
+    expect(opsCode, '复制路径只长在叶子菜单').toContain("id: 'explorer-copy-path'");
+  });
+
+  it('⑨f 节头动作钮（新建文件/新建文件夹・空节空态都在场）＋codicon＋样式配套＋空态重构', () => {
+    expect(shellCode, '节头新建文件钮锚').toContain('data-workbench-op-new-file');
+    expect(shellCode, '节头新建文件夹钮锚').toContain('data-workbench-op-new-folder');
+    expect(shell, 'codicon-new-file（VS Code 同款图标字体）').toContain('codicon codicon-new-file');
+    expect(shell, 'codicon-new-folder').toContain('codicon codicon-new-folder');
+    expect(shellCode, '空态也有入口（两节照画——动作钮长在节头上）').toContain('data-workbench-empty');
+    expect(shellCode, '空态消息句保留').toContain('工程目录里还没有可列的文件。');
+    // 样式配套（⑥ 的 font-shorthand 负钉咬全档——新块只能 longhand）。
+    expect(ideCss9Code, '.ide-sec-head-toggle 样式块在场').toMatch(/\.ide-sec-head-toggle\s*\{/);
+    expect(ideCss9Code, '.ide-sec-act 样式块在场').toMatch(/\.ide-sec-act\s*\{/);
+    expect(ideCss9Code.match(/\.ide-sec-head-toggle\s*\{[^}]*font-family:\s*inherit;/s), 'toggle 钮逐 longhand 接回字体（R366 教训）').not.toBeNull();
   });
 });
