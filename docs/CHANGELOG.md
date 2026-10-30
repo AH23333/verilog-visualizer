@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R374（#202 P0 审计日刀）：审计账档名 UTC 日→本地日（两壳同语义）——r338 真机闸深夜咬出的潜伏病——主控亲改（2026-10-31）
+
+> 现读起因：r338 真机闸 [5] 红——证人根 .vv/audit 里「今天的账」0 行；取证＝账落在 trace-2026-10-30.jsonl 而本地已是 10-31 06:39。两壳档名都用 UTC 日（一致地错）：UTC+8 的 0-8 点间「今天的账」永远不存在——此前每天白天跑闸/读账都对得上＝潜伏至今。
+
+- **Rust**：audit.rs now_iso 的档名日期改 chrono::Local（chrono 0.4 已在 lock＝tauri 传递，default-features 只留 clock）；ts 字段保持 UTC ISO 瞬时（Z 形不变，语义不动）。
+- **扩展壳**：apiAudit.ts 写端 slice(0,10)→auditDay()（导出唯一主人 helper）；toolsDomain.ts 读侧两处（readAudit 默认日＋selfCheck 统计读档）随迁；test-real/realSuite.ts 读侧随迁——一行日期语义修正，⛔ 整壳重写（硬边界不破）。
+- **测试随迁**：extensionHost ×20、twoShellFailureFaces ×2、twoShellRpcReplyFaces ×1——全部改引 auditDay()（写端/读端/测试同一颗主人，⛔ 再散 slice(0,10)）。
+- **读数（本批亲跑）**：vitest 938/938（含 extensionHost 261/261）＋cargo 180/180＋ext:check rc=0。
+
 ## [未发布 Unreleased] — R373（#202 QC 加固批）：renamePath 盘改失败回滚表＋deletePath 删档失败折回表——收敛窗口闭合，回滚失败⛔ 吞声——主控亲改（2026-10-31）
 
 > 现读起因：R368 QC 在册的收敛窗口（先动表后动盘）——表迁成功而盘改失败（Windows 文件占用常态）＝表指向新名盘上还是旧名。

@@ -21,3 +21,7 @@ base64 = "0.22"
 # 选型·防抖：二选一里选**手写 mpsc＋时间窗线程**（main.rs::spawn_project_watcher 有完整 why），
 #   ⛔ notify-debouncer-mini/full 全家桶——它的防抖是按路径的，与本需求「合并成一句」的语义错半拍。
 notify = "7"
+# R374／#202：审计账文件名改本地日期（trace-YYYY-MM-DD＝用户的今天）——两壳此前都写 UTC 日，
+# 0-8 点（UTC+8）「今天的账」永远不存在（r338 真机闸当晚咬出）；chrono 0.4 已在 lock（tauri 传递），
+# default-features 关掉只留 clock。ts 字段保持 UTC ISO 瞬时（语义不变，只有档名日期换本地）。
+chrono = { version = "0.4", default-features = false, features = ["clock"] }

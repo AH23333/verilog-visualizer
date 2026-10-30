@@ -59,11 +59,13 @@ fn now_iso() -> (String, String) {
     let t = secs.rem_euclid(86_400);
     (
         format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z", y, m, d, t / 3600, (t % 3600) / 60, t % 60),
-        format!("{:04}-{:02}-{:02}", y, m, d),
+        // R374：档名日期＝**本地**日（用户的今天）——原 civil_from_days 是 UTC 日，0-8 点（UTC+8）
+        // trace-<UTC 日> 与闸/人念的「今天」错位一天（r338 真机闸咬出）；ts 仍是 UTC 瞬时（Z 形不变）。
+        chrono::Local::now().date_naive().format("%Y-%m-%d").to_string(),
     )
 }
 
-/// 当日日期串（UTC）——sys.readAudit 那类"读今天这本账"的工具要知道档名。
+/// 当日日期串（**本地**日＝用户的今天；R374 起）——sys.readAudit 那类"读今天这本账"的工具要知道档名。
 pub fn today() -> String {
     now_iso().1
 }

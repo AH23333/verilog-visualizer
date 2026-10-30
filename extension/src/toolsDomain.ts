@@ -13,6 +13,7 @@
 // 挂账（底座未建，⛔ 装样子）：undo/redo、snapshotState/restoreState（快照栈）、checkPermission
 //   （策略引擎）、subscribe（hook 埋点）、readMemory/writeMemory（记忆存储）、长操作 getStatus 句柄。
 // ============================================================================
+import { auditDay } from './apiAudit';  // R374：档名日期唯一主人（本地日）——读侧与写端同一颗，⛔ 再散 slice(0,10)
 import * as vscode from 'vscode';
 import { registerTool, argUri, getTool, listTools, ToolError, type ToolCaller, type ToolSurface } from './toolRegistry';
 import { broadcastBindingsChanged, projectRoot, vscodeFs } from './dispatch';
@@ -96,7 +97,7 @@ async function readAuditFile(ctx: vscode.ExtensionContext, date: string): Promis
   return { exists: true, date, all: raw.split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return { raw: l }; } }) };
 }
 async function readAuditDay(ctx: vscode.ExtensionContext, rawDate: unknown, rawLimit: unknown) {
-  const input = String(rawDate ?? new Date().toISOString().slice(0, 10));
+  const input = String(rawDate ?? auditDay());
   const date = /^\d{8}$/.test(input) ? `${input.slice(0, 4)}-${input.slice(4, 6)}-${input.slice(6, 8)}` : input;
   // 深度战役修（2026-10-19）：date 白名单——这颗直拼 `trace-<date>.jsonl` 文件名，自由文本＝可拿
   //  exists:true/false 探读工程树内任意 .jsonl 的在场性（读面越出"日档"本职），`?`/`*` 等非法字符还裸抛
@@ -998,7 +999,7 @@ registerTool({
       const override = apiOverrideSnapshot();
       const grants = grantsSnapshot();
       const ch = await auditChannelState(ctx);
-      const day = await readAuditFile(ctx, new Date().toISOString().slice(0, 10));   // 统计吃整档（⛔ 走 agent 那颗 200 行帽）
+      const day = await readAuditFile(ctx, auditDay());   // 统计吃整档（⛔ 走 agent 那颗 200 行帽）
       const byVerdict: Record<string, number> = {};
       // R184：日档里那颗 `audit.roll` 是**记账行**（滚动标记），⛔ 混进"这次调用结果"的统计，
       // 也⛔ 出现在"最近拒单"里——它既⛔ 一次调用，也不属于 verdict 那七值。

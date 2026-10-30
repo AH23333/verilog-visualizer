@@ -13,6 +13,7 @@
 // 两翼＝同一协议的镜像入口：扩展壳 `mcpBridge.ts::handleMcpLine(context, line)` ⇄ 桌面 `mcpserver.rs::handle_line(root, line, host)`。
 // 桌面那一翼的形状住 `shared/twoShellFailureFaces.json`，由 cargo `failure_envelopes_pair_across_the_two_shells` **两向**钉住。
 // @vitest-environment node
+import { auditDay } from '../../extension/src/apiAudit';  // R374：档名日期唯一主人（本地日）
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'path';
@@ -136,7 +137,7 @@ describe('② 两翼真打：同一行非法请求，扩展壳交回的信封 �
       expect(typeof out.hint === 'string' && out.hint.trim().length > 0, c.case).toBe(true);
       await audit.auditChannelState(ctx() as never);
       await audit.flushAudit(ctx() as never);
-      const auditFile = vscode.Uri.file(`D:/p/.vv/audit/trace-${new Date().toISOString().slice(0, 10)}.jsonl`);
+      const auditFile = vscode.Uri.file(`D:/p/.vv/audit/trace-${auditDay()}.jsonl`);
       const raw = new TextDecoder().decode(await vscode.workspace.fs.readFile(auditFile));
       const rows = raw.trim().split('\n').map((s) => JSON.parse(s) as AuditLine);
       const matching = rows.filter((r) => r.traceId === out.traceId);
@@ -188,7 +189,7 @@ describe('② 两翼真打：同一行非法请求，扩展壳交回的信封 �
       expect(out.hint.trim().length).toBeGreaterThan(0);
       await audit.auditChannelState(ctx() as never);
       await audit.flushAudit(ctx() as never);
-      const file = vscode.Uri.file(`D:/p/.vv/audit/trace-${new Date().toISOString().slice(0, 10)}.jsonl`);
+      const file = vscode.Uri.file(`D:/p/.vv/audit/trace-${auditDay()}.jsonl`);
       const raw = new TextDecoder().decode(await vscode.workspace.fs.readFile(file));
       const rows = raw.trim().split('\n').map((s) => JSON.parse(s) as AuditLine);
       expect(rows).toHaveLength(1);

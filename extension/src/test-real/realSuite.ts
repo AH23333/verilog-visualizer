@@ -7,6 +7,7 @@
 // 诊断读面（sys.*/res.readProjectFile）R322 起走 CALLER_AGENT（mcp 线＝它们的产品线，ui 面 #195 已裁摘）。
 // 结果：逐步写 `VV_REAL_RESULTS`（JSON）——启动器读它当真值，宿主退出码只作参考。
 // ============================================================================
+import { auditDay } from '../apiAudit';  // R374：档名日期唯一主人（本地日）
 import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -103,7 +104,7 @@ export async function run(): Promise<void> {
     assert.ok(/^[0-9a-f]{8}$/.test(String(caught.traceId)), `调用方手里那串形状不对：${caught.traceId}`);
     await new Promise((r) => setTimeout(r, 30));          // 审计是 fire-and-forget：等它进缓冲再催落盘
     await flushAudit(ctx);
-    const day = new Date().toISOString().slice(0, 10);
+    const day = auditDay();
     const raw = fs.readFileSync(path.join(root, '.vv', 'audit', `trace-${day}.jsonl`), 'utf8');
     assert.ok(raw.includes(caught.traceId), `账上找不到调用方那串 ${caught.traceId}＝号在落账侧现算，两界永远对不上`);
     assert.ok(raw.includes('"verdict":"not-registered"'), '幽灵 method 那行⛔ 进账＝§9.5「每次调用必进账，含被拒」破了');

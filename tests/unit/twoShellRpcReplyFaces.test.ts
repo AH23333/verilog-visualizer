@@ -24,6 +24,7 @@
 // 「射程自证」那一格两向钉着（⛔ 静默掉出射程，也⛔ 让名单过期成幽灵）。
 // 闸②端点与闸③档案同样⛔ 在册：扩展壳那份 `.vv/api.json` 在 activate 落定、桌面逐枪重折（#174 登记的读取时机分岔），两翼不同答＝量的是时机而⛔ 形状。
 // @vitest-environment node
+import { auditDay } from '../../extension/src/apiAudit';  // R374：档名日期唯一主人（本地日）
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'path';
@@ -424,7 +425,7 @@ describe('② 两翼真打：同一颗请求，扩展壳实交 ⇔ 名册记的�
 async function rpcRows(audit: typeof import('../../extension/src/apiAudit')) {
   await audit.auditChannelState(ctx() as never);
   await audit.flushAudit(ctx() as never);
-  const file = vscode.Uri.file(`D:/p/.vv/audit/trace-${new Date().toISOString().slice(0, 10)}.jsonl`);
+  const file = vscode.Uri.file(`D:/p/.vv/audit/trace-${auditDay()}.jsonl`);
   let raw = '';
   try { raw = new TextDecoder().decode(await vscode.workspace.fs.readFile(file)); } catch { return [] as AuditLine[]; }
   const rows = raw.trim().split('\n').filter(Boolean).map((s) => JSON.parse(s) as AuditLine);

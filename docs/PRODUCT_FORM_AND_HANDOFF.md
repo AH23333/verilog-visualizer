@@ -3663,3 +3663,10 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - desktop_drops_no_write_outcome 闸当场咬掉 let _ 吞落盘——回滚失败追加进错误句（纪律闸教学一笔）。
 - 读数：cargo 180/180＋vitest 938/938。
 - **队列现读（下一刀）**：#161（第 7 轮可续——射程从 R355 起批核宣称）→ #181（第 9 轮可续——strays 对账）→ #202（R373 加固已落；下一刀＝真机闸族（r332-r339・r336 旧锚在册待重写）→pnpm app:build bundle 腿→全量 run-all 83 格；AI assistant-ui 全套＝P2 顺延）；在册开放三颗
+
+## 8I24. R374（#202 P0 审计日刀）：审计档名 UTC→本地日（两壳同语义）——r338 真机闸咬出的潜伏病（主控亲改，2026-10-31）
+
+- 取证：账落 trace-2026-10-30.jsonl 而本地 10-31 06:39——UTC+8 的 0-8 点「今天的账」不存在（白天跑闸都对＝潜伏）。两壳此前同写 UTC（一致地错）；r338 闸用本地日＝把人话编码进尺。
+- Rust：now_iso 档名日期改 chrono::Local（0.4 已在 lock；ts 仍 UTC 瞬时）；扩展壳：apiAudit 写端/ toolsDomain 读侧×2/realSuite 读侧 → auditDay() 唯一主人；测试 23 处随迁。
+- 读数：vitest 938/938＋cargo 180/180＋ext:check rc=0。
+- **队列现读（下一刀）**：#161（第 7 轮可续——射程从 R355 起批核宣称）→ #181（第 9 轮可续——strays 对账）→ #202（R374 审计日已落；下一刀＝r338 真机复验→pnpm app:build bundle 腿→全量 run-all 83 格；AI assistant-ui 全套＝P2 顺延）；在册开放三颗

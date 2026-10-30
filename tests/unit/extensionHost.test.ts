@@ -6,6 +6,7 @@
 // ⚠ 射程（与桩自己那份说明一致）：这里证的是"我们这边的接线对"，⛔ 证 VS Code 那边会这么干——
 //   后者仍归真机点验。
 // @vitest-environment node
+import { auditDay } from '../../extension/src/apiAudit';  // R374：档名日期唯一主人（本地日）——测试与写端同一颗，⛔ 再散 toISOString
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -816,7 +817,7 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(String(cut.error)).toContain('API_NOT_GRANTED');       // 档案没给＝拒（与 SURFACE_DENIED 各归各位）
     await new Promise((r) => setTimeout(r, 5));                   // 审计 fire-and-forget：等它入缓冲再催收
     await vscode.commands.executeCommand('verilogViz.auditFlush');
-    const day = new Date().toISOString().slice(0, 10);
+    const day = auditDay();
     const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/g1/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
     const deny = raw.split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((v: any) => v.ref === 'copyToSandbox').pop();
     expect(deny?.verdict).toBe('not-granted');                    // 账本也记被拒（§9.5 不变量）
@@ -1161,7 +1162,7 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect([true, false, null], 'dirty 折成了字符串: ' + String(rb.dirty)).toContain(rb.dirty);
     await new Promise((r) => setTimeout(r, 5));
     await vscode.commands.executeCommand('verilogViz.auditFlush');
-    const day = new Date().toISOString().slice(0, 10);
+    const day = auditDay();
     // ⚠ 取档按**当场现读的键**（这颗桩存键只把盘符折小写，目录名原样留着）：拿 `.toLowerCase()` 造键
     //   在 `D:/p` 那种小写根上凑巧对得上，一到带大写字母的根（这里是真临时目录）就取不到——
     //   而 `TextDecoder.decode(undefined)` 交回空串＝"账上零行"，把尺聋读成产品坏（名册 483 那一族）。
@@ -1414,7 +1415,7 @@ describe('`.djs` custom editor（片 5-A2：沙盒真源从 localStorage 迁到�
     //   颗数按**这两发**数，⛔ 写"有任何一行"（那会把成功那发也认成拒单＝一颗恒真判据）。
     await new Promise((r) => setTimeout(r, 5));                       // 审计是 fire-and-forget：先等入缓冲再收（与邻那颗格同一拍）
     await vscode.commands.executeCommand('verilogViz.auditFlush');
-    const dayR316 = new Date().toISOString().slice(0, 10);
+    const dayR316 = auditDay();
     const rawR316 = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/.vv/audit/trace-' + dayR316 + '.jsonl').path.toLowerCase())!);
     const rowsR316 = (rawR316.split('\n').filter(Boolean).map((l: string) => JSON.parse(l) as any) as any[])
       .filter((r: any) => r.ref === 'doc:edit' && String(r.note ?? '').includes('信封没带正文'));
@@ -1454,7 +1455,7 @@ describe('`.djs` custom editor（片 5-A2：沙盒真源从 localStorage 迁到�
 
     await new Promise((r) => setTimeout(r, 5));                     // 审计 fire-and-forget：等入缓冲再收
     await vscode.commands.executeCommand('verilogViz.auditFlush');
-    const day = new Date().toISOString().slice(0, 10);
+    const day = auditDay();
     const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
     const rows = raw.split('\n').filter(Boolean).map((l: string) => JSON.parse(l));
     for (const ref of ['doc:edit', 'doc:completeBindings']) {
@@ -1474,7 +1475,7 @@ describe('`.djs` custom editor（片 5-A2：沙盒真源从 localStorage 迁到�
 
     await new Promise((r) => setTimeout(r, 5));
     await vscode.commands.executeCommand('verilogViz.auditFlush');
-    const day = new Date().toISOString().slice(0, 10);
+    const day = auditDay();
     const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
     const row = raw.split('\n').filter(Boolean).map((l: string) => JSON.parse(l)).filter((v: any) => v.ref === 'doc:edit').pop();
     expect(row?.verdict, '放行那一枪进账＝auto（与桌面同款，两壳同一次写盘⛔ 许一种账）').toBe('auto');
@@ -1499,7 +1500,7 @@ describe('`.djs` custom editor（片 5-A2：沙盒真源从 localStorage 迁到�
 
     await new Promise((r) => setTimeout(r, 5));
     await vscode.commands.executeCommand('verilogViz.auditFlush');
-    const day = new Date().toISOString().slice(0, 10);
+    const day = auditDay();
     const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
     const row = raw.split('\n').filter(Boolean).map((l: string) => JSON.parse(l)).filter((v: any) => v.ref === 'doc:completeBindings').pop();
     expect(row?.verdict, '这一跑的下落由**这一跑**算（⛔ 写死 auto）').toBe('error');
@@ -1516,7 +1517,7 @@ describe('`.djs` custom editor（片 5-A2：沙盒真源从 localStorage 迁到�
 
     await new Promise((r) => setTimeout(r, 5));
     await vscode.commands.executeCommand('verilogViz.auditFlush');
-    const day = new Date().toISOString().slice(0, 10);
+    const day = auditDay();
     const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
     const row = raw.split('\n').filter(Boolean).map((l: string) => JSON.parse(l)).filter((v: any) => v.ref === 'doc:completeBindings').pop();
     expect(row?.verdict, '放行那一枪进账＝auto（两壳同一次写盘⛔ 许一种账）').toBe('auto');
@@ -1547,7 +1548,7 @@ describe('`.djs` custom editor（片 5-A2：沙盒真源从 localStorage 迁到�
     // 三发各有一行账：verdict＝error（BAD_REQUEST）、channel＝doc、subject＝ui；note 与桌面逐字同串。
     await new Promise((r) => setTimeout(r, 5));
     await vscode.commands.executeCommand('verilogViz.auditFlush');
-    const day = new Date().toISOString().slice(0, 10);
+    const day = auditDay();
     const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
     const rows = (raw.split('\n').filter(Boolean).map((l: string) => JSON.parse(l) as any) as any[])
       .filter((r: any) => r.ref === 'doc:completeBindings' && r.verdict === 'error');
@@ -2215,7 +2216,7 @@ describe('R137 目录级显式绑定（`.verilogviz.json` 在盘可见、仿 set
     expect(okRes.ok).toBe(true);
     await new Promise((r) => setTimeout(r, 5));                                           // 审计是 fire-and-forget：等它入缓冲
     await vscode.commands.executeCommand('verilogViz.auditFlush');
-    const day = new Date().toISOString().slice(0, 10);
+    const day = auditDay();
     const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/b/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
     const lines = raw.split('\n').filter(Boolean);
     expect(lines.length).toBeGreaterThanOrEqual(1);
@@ -2244,7 +2245,7 @@ describe('R137 目录级显式绑定（`.verilogviz.json` 在盘可见、仿 set
     const passed = await rpc(vscode.state.panels[0], 'importLegacyData', { items: [] });
     expect(passed.ok).toBe(true);
     await vscode.commands.executeCommand('verilogViz.auditFlush');
-    const day = new Date().toISOString().slice(0, 10);
+    const day = auditDay();
     const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/c/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
     const vs = raw.split('\n').filter(Boolean).map((l) => JSON.parse(l));
     // 阶段三后 RPC 与树命令走**同一执行器** ⇒ 幽灵行记的是完整 id（`host.noSuchTool`），
@@ -2269,7 +2270,7 @@ describe('R137 目录级显式绑定（`.verilogviz.json` 在盘可见、仿 set
     expect(res.ok).toBe(true);
     await new Promise((r) => setTimeout(r, 5));
     await vscode.commands.executeCommand('verilogViz.auditFlush');
-    const day = new Date().toISOString().slice(0, 10);
+    const day = auditDay();
     const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/d/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
     const line = JSON.parse(raw.split('\n').filter(Boolean).pop()!);
     expect(line.tool).toBe('host.copyToSandbox');
@@ -2291,7 +2292,7 @@ describe('R137 目录级显式绑定（`.verilogviz.json` 在盘可见、仿 set
     expect(r.data.override).toMatchObject({ present: false });
     expect(r.data.grants).toMatchObject({ present: false, active: false, boundSubjects: [] });
     await vscode.commands.executeCommand('verilogViz.auditFlush');
-    const day = new Date().toISOString().slice(0, 10);
+    const day = auditDay();
     const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/st/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
     expect(raw).toContain('host.status');      // 每读必进账——角标⛔ 轮询的自家防线就在这行账上
   });
@@ -2386,7 +2387,7 @@ describe('R137 目录级显式绑定（`.verilogviz.json` 在盘可见、仿 set
     const got = vscode.state.files.get(vscode.Uri.file('D:/wt/top.v').path.toLowerCase());
     expect(got && new TextDecoder().decode(got)).toBe('module top; endmodule\n');          // 盘上读回逐字（写面真打＝读回为准）
     await vscode.commands.executeCommand('verilogViz.auditFlush');
-    const day = new Date().toISOString().slice(0, 10);
+    const day = auditDay();
     const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/wt/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
     expect(raw).toContain('host.writeTextFile');                                           // §9.5：成功与拒单都进账
   });
@@ -2403,7 +2404,7 @@ describe('R137 目录级显式绑定（`.verilogviz.json` 在盘可见、仿 set
     expect(ok2.ok, '改档后下一枪照旧放行＝生效账还停在开机那一拍').toBe(false);            // 收窄后同一方法＝拒
     await new Promise((r) => setTimeout(r, 5));
     await vscode.commands.executeCommand('verilogViz.auditFlush');
-    const day = new Date().toISOString().slice(0, 10);
+    const day = auditDay();
     const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/e/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
     const vs = raw.split('\n').filter(Boolean).filter((l) => l.includes('"ref":"getAllBindings"')).map((l) => JSON.parse(l));
     expect(vs.length).toBe(2);
@@ -3367,7 +3368,7 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
   });
 
   it('sys.readAudit 的 date 实参归一：交 20261017（上一版 schema 就教这么写）也读到当天那颗连字符档——⛔ 把调用方的笔误伪装成"今天没人调用过"', async () => {
-    const day = new Date().toISOString().slice(0, 10);            // apiAudit.flushAudit 落盘用的就是这颗串
+    const day = auditDay();            // apiAudit.flushAudit 落盘用的就是这颗串
     await boot({ folders: ['D:/a17'], seed: {
       [`D:/a17/.vv/audit/trace-${day}.jsonl`]: '{"verdict":"auto","tool":"fs.copyPath"}\n{"verdict":"error","tool":"fs.delete"}\n',
     } });
@@ -3578,7 +3579,7 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
   });
 
   it('自检·R184③：日档超帽时那颗滚动标记上账，且⛔ 混进 verdict 统计与"最近拒单"', async () => {
-    const day = new Date().toISOString().slice(0, 10);
+    const day = auditDay();
     const rows = Array.from({ length: 520 }, (_, i) => JSON.stringify({
       ts: 'x', traceId: 't' + i, tool: 'sys.ping', ref: 'sys.ping', subject: 'ui', channel: 'rpc',
       verdict: i % 2 ? 'auto' : 'approved', ms: 1, argsDigest: '', configHash: 'h',
@@ -3890,7 +3891,7 @@ describe('阶段三·给 agent 的四档深度（D0 全表／D1 单颗预演／D
     await vscode.commands.executeCommand('verilogViz.auditFlush');
   };
   const dayFile = (root: string) => {
-    const day = new Date().toISOString().slice(0, 10);
+    const day = auditDay();
     const bytes = vscode.state.files.get(vscode.Uri.file(`${root}/.vv/audit/trace-${day}.jsonl`).path.toLowerCase());
     expect(bytes).toBeTruthy();                                              // ⛔ 让"没落盘"读成"零行"
     return new TextDecoder().decode(bytes!).split('\n').filter(Boolean).map((l) => JSON.parse(l));
@@ -4458,7 +4459,7 @@ describe('R160 批次四 四-4：错误契约 v2 九码满表 + project.doctor �
     await vscode.commands.executeCommand('verilogViz.auditFlush');
   };
   const dayFile = (root: string) => {
-    const day = new Date().toISOString().slice(0, 10);
+    const day = auditDay();
     const bytes = vscode.state.files.get(vscode.Uri.file(root + '/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase());
     expect(bytes).toBeTruthy();
     return new TextDecoder().decode(bytes!).split('\n').filter(Boolean).map((l) => JSON.parse(l));
@@ -4604,7 +4605,7 @@ describe('R160 API 深度战役证人（2026-10-19 真管道 400+ 枪揪出的�
   });
 
   it('sys.readAudit date 白名单：日档两形收、自由文本当场拒（旧形＝探读工程内任意 .jsonl 的探雷器）', async () => {
-    const day = new Date().toISOString().slice(0, 10);
+    const day = auditDay();
     await boot({ folders: ['D:/w'], seed: {
       'D:/w/.vv/project.json': '{"kind":"project"}',
       'D:/w/.vv/api.grants.json': JSON.stringify({ subjects: { ui: 'x' }, profiles: { x: ['sys.readAudit'] } }),
@@ -4709,7 +4710,7 @@ describe('R160 API 深度战役二波证人（2026-10-19 接手代理：第五�
   });
 
   it('readAudit limit 非数字（"abc"/"50"）→ BAD_ARGS（修前 Number()=NaN → slice(-NaN)＝从头切，200 行帽旁路整档倒出）', async () => {
-    const day = new Date().toISOString().slice(0, 10);
+    const day = auditDay();
     await boot({ folders: ['D:/w'], seed: {
       'D:/w/.vv/project.json': '{"kind":"project"}',
       'D:/w/.vv/api.grants.json': JSON.stringify({ subjects: { ui: 'x' }, profiles: { x: ['sys.readAudit'] } }),
