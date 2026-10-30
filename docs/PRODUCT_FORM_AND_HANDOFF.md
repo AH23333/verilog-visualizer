@@ -3416,3 +3416,17 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **本批⛔ 动**：生产码／测试码／契约全零改（纯人工核落字批，唯一改动＝#161 note 落字・文本级手术净 diff 1/1）；api:doc 零漂移。
 - **读数（本批亲跑）**：vitest 904/904（64 档）・cargo 155/155・`build` rc=0（10.13s）／`ext:check` rc=0・api:doc rc=0（零漂移）。
 - **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R353 起批）→ **#181**（第 9 轮可续——可对新 strays 正式对账）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8I4. R354（#202 立项）：Tauri 壳重做成轻量类 VS Code 现代 IDE——用户三裁决落盘：①布局＝全套 dockview・②AI 面板＝assistant-ui 全套・③节奏＝三期递进（P0 骨架→P1 编辑器→P2 富渲染）；名册立 open #202；VS Code 扩展壳⛔ 动・三条硬尺不变（2026-10-30）
+
+**为什么现在做**：用户裁决（2026-10-30）——已完成的 Tauri 壳形态「差强人意、完全不像现代 IDE」；点名四痛点：①首页⛔ 滚轮滚动（根因＝src/index.css 顶层的 overflow:hidden）②无「打开工程文件夹」主入口（VS Code「以文件夹打开项目」理念缺席——现读 22 颗 RPC 无 pickFolder，「打开文件夹」只在原生菜单）③打开工程后无侧边栏 ④AI 面板藏在浮动圆钮后。三裁决定向问询拍板（布局/AI 面板/节奏各带推荐，用户全取推荐）。
+
+- **裁决①布局＝全套 dockview**：dockview-react（v8.8.2・零依赖・React 19 兼容）——tabs/groups/drag&drop/floating 全上；工作台骨架照 VS Code：左活动栏＋侧边栏（文件树）＋中多标签编辑区＋右常驻 AI 栏＋底状态栏。
+- **裁决②AI 面板＝assistant-ui 全套**：custom runtime 桥现有 agent NDJSON 事件流（账本 §4#6 原计划）；流式 markdown・工具调用卡片・diff 预览用现成组件；assistant-ui 只进桌面壳（硬尺②照旧——扩展⛔ 自带 AI 交流框）。
+- **裁决③节奏＝三期递进**：P0 骨架＝欢迎页重做（「打开工程文件夹」主入口〔桌面侧新 deskOnly 通道〕＋最近工程＋可滚动修复）＋dockview 工作台骨架＋侧边栏（react-arborist 文件树）＋AI 常驻右栏；P1 编辑器＝Monaco .v 源码编辑（monarch Verilog 语法）＋cmdk 命令面板＋Problems 面板；P2 富渲染＝assistant-ui 接线＋皮肤打磨（Tailwind 4＋shadcn 底座已在 deps）。
+- **库选型现读（全 MIT・React 19 兼容・deps 现读全无・按期装⛔ 一次全装）**：dockview-react 8.8.2・react-arborist 4.0.1・cmdk・monaco-editor・assistant-ui。
+- **禁区照旧**：VS Code 扩展壳 UI ⛔ 动；三条硬尺不变（扩展走外部 MCP・扩展⛔ 自带 AI 交流框・扩展与外壳解耦＋可单独打包 vsix）；每批纪律照旧（定界→落码→改测试→跑证→落账→点名提交）。
+- **顺手收账**：tests/_cellsBaseline.json 补「r352-cargo-warnings-gate: 3」——run-all 格数棘轮（新记即写回）在 R352 提交后一次全量跑里自动落盘，本批收进（3＝r352 闸三格真读数，非手写）。
+- **本批⛔ 动**：生产码/测试码/契约全零改（纯落盘批）；改动面恰 4 档。
+- **读数（本批亲跑）**：vitest 904/904（64 档）＋cargo 155/155＋build rc=0（5.84s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋落账后定向七尺 69/69
+- **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R353 起批：核 R353 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 首刀＝R355：欢迎页重做＋依赖铺底〔dockview-react＋react-arborist 先装〕）。在册开放 **三颗**（计数随名册现读）。⚠ 三处同步（名册 state↔CHANGELOG 标题↔本节队列行）。

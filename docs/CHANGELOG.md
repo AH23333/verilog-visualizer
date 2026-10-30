@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R354（#202 立项）：Tauri 壳重做成轻量类 VS Code 现代 IDE——用户三裁决落盘：①布局＝全套 dockview（dockview-react：活动栏/侧边栏/多标签编辑区/常驻右 AI 栏/状态栏・拖拽停靠/浮动面板）；②AI 面板＝assistant-ui 全套（custom runtime 接现有 agent NDJSON 事件流）；③节奏＝三期递进——P0 骨架（欢迎页重做：「打开工程文件夹」主入口＋最近工程＋可滚动＋dockview 工作台＋侧边栏＋AI 常驻右栏）→P1 编辑器（Monaco .v＋cmdk 命令面板＋Problems）→P2 富渲染（assistant-ui 接线＋皮肤打磨）；名册立 open #202＋§8I4 落正本（防遗忘/漂移的落盘批）；VS Code 扩展壳⛔ 动・三条硬尺不变（外部 MCP・扩展⛔ 自带 AI 交流框・可单独打包 vsix）（2026-10-30）
+> 现读起因：用户裁决（2026-10-30）——已完成的 Tauri 壳形态「差强人意、完全不像现代 IDE」，点名四痛点（首页⛔ 滚〔根因＝src/index.css 顶层的 overflow:hidden〕・无「打开工程文件夹」主入口〔VS Code「以文件夹打开项目」理念缺席〕・无侧边栏・AI 面板藏在浮动圆钮后）；三裁决定向问询后拍板（布局/AI 面板/节奏三问各带推荐项，用户全取推荐）；本批＝纯落盘批——零生产码零测试码改动，把需求正本先钉进名册与交接档，P0 首刀（R355）再动代码。
+- **三裁决（用户定向拍板）**：①布局「全套 dockview」——dockview-react（现读 v8.8.2・54 万月下载・零依赖・peer 支持 React 19）：tabs/groups/drag&drop/floating 全上，工作台骨架照 VS Code（左活动栏＋侧边栏＋中多标签编辑区＋右常驻 AI 栏＋底状态栏）；②AI 面板「assistant-ui 全套」——custom runtime 桥现有 agent NDJSON 事件流（账本 §4#6 原计划），流式 markdown/工具调用卡片/diff 预览用现成组件；③节奏「三期递进」——P0 骨架→P1 编辑器→P2 富渲染，每期期末落真机读数再进下一期。
+- **三期切分（正本＝#202 title＋§8I4）**：P0＝欢迎页重做（「打开工程文件夹」主入口——现读 22 颗 RPC 无 pickFolder，「打开文件夹」现走原生菜单，需桌面侧新 deskOnly 通道＋最近工程列表＋首页可滚动修复）＋dockview 工作台骨架＋侧边栏文件树（react-arborist）＋AI 面板从浮动圆钮改常驻右栏；P1＝Monaco .v 源码编辑器（VS Code 内核＋monarch 自定义 Verilog 语法）＋cmdk 命令面板（Ctrl+Shift+P）＋Problems 面板；P2＝assistant-ui runtime 接线＋皮肤打磨（Tailwind 4＋shadcn 底座已在 deps）。
+- **库选型现读（全 MIT・React 19 兼容・package.json deps 现读全无・按期装⛔ 一次全装）**：dockview-react 8.8.2・react-arborist 4.0.1・cmdk・monaco-editor・assistant-ui。
+- **顺手收账**：tests/_cellsBaseline.json 补「r352-cargo-warnings-gate: 3」一行——run-all 的格数棘轮（新记即写回）在 R352 提交之后的一次全量跑里自动落盘、未随 R352 提交；本批收进（3＝r352 闸三格真读数，非手写）。
+- **本批⛔ 动**：生产码/测试码/契约全零改（纯落盘批）；改动面恰 4 档（名册 #202 append〔文本级手术＋尾锚唯一断言＋round-trip〕＋CHANGELOG R354 顶条＋§8I4 append＋_cellsBaseline.json 棘轮补记行）。
+- **读数（本批亲跑）**：vitest 904/904（64 档）＋cargo 155/155＋build rc=0（5.84s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋落账后定向七尺 69/69
+- **落账**：#202 入册（open・三条硬尺与扩展壳禁区随 title/owner 钉）；§8I4；队列现读（下一刀）: #161（第 7 轮可续——射程从 R353 起批）→ #181（第 9 轮可续——可对新 strays 正式对账）→ #202（P0 首刀＝R355：欢迎页重做＋依赖铺底）；在册开放三颗。
+
 ## [未发布 Unreleased] — R353（#161 人工按批·第 6 轮）：R349–R352 四批顶条宣称逐批现读核验——四批宣称全可复现・零假安全陈述捞出；R349（R347/R348 复现宣称＋落账在场）・R350（表核对第 8 次＋Manager 漂移收口＋表 mtime 复读未动）・R351（cargo build 警告 0 现读复现＋cfg(test) 锚全在场＋Version.rel 摘除现读）・R352（r352 闸 3/3 单跑＋run-all 集成 GREEN・gates:count 81 格・README/selfClaims 门面 81）；全链读数复现（904/904〔64 档〕・155/155・build/ext:check/api:doc rc=0・api:doc 零漂移）；#161 照旧 open（本维＝常设纪律，每轮人工核落字）（2026-10-30）
 
 > 现读起因：#161 处方第 6 轮——射程从 R349 起批（§8I2 队列行）；R349（8376c3a）・R350（9cf3af3）・R351（4a1700c）・R352（d989d20）四批的顶条宣称逐批拿到今天的码上重问一遍。

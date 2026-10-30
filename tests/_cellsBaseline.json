@@ -37,6 +37,7 @@
  "r33-verify": 8,
  "r34-verify": 9,
  "r35-verify": 8,
+ "r352-cargo-warnings-gate": 3,
  "r37-verify": 14,
  "r40-verify": 7,
  "r42-verify": 22,
