@@ -7,6 +7,19 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R367（#202 P0 集成刀）：画布/文档进 dockview 工作台——canvas/doc 两格注册・壳内事件总线 ideBus・src/app 跳页清零・惰性全局 8.6MB 不压壳启动・主题类统一——接手批开「substance 第一刀」，四代理并行按契约分文件落刀（2026-10-31）
+
+> 现读起因：审查批在册两个 P0（点侧栏文档静默无反应——`{vvh:'doc',op:'init'}` 信封在 app.html 窗内无消费者；看图必 `location.href` 整页跳走弃壳）；R366 校准刀落定后按既定次序开工。本刀四并行代理（A lib／B 壳／C 欢迎页／D 闸门）按同一份契约分文件落刀（⛔ 互碰文件），主控集成收口——dockview 原位换参真名＝`updateParameters`（契约笔误 setParameters，随实现纠正）。
+
+- **画布/文档进 dockview**：components 表扩 `{ canvas: CanvasPanel, doc: DocPanel }`；CanvasPanel **渲染体内同步** `setSrcOverride(src)`（早于 CanvasApp 子 effect 读 srcParam）＋ `<CanvasApp key={src ?? ''} />`（换源重挂＝自动重编译）；DocPanel effect [path] 调 `bridgeOpenDoc`（React 子 effect 先于父＝DocApp 的 `{vvh:'doc'}` message 监听先位接得住 init 信封；失败 `setErr` 带宿主原文上屏）；两面板**单实例**（id 字面量 `'canvas'`/`'doc'`，已开＝`panel.api.updateParameters`＋`setTitle`＋focus；宿主 doc 通道单 current，多 tab＝后续刀）。源码格顶加工具条「编译并查看电路」→ 开 canvas 格装该源——「点一份 .v 就出图」首次全程在壳内。
+- **壳内事件总线**：新文件 `src/app/ideBus.ts`（`IDE_OPEN_EVENT='vvh-ide-open'`・`requestIdeOpen`/`onIdeOpen`・canvas/doc/welcome 三档）；Home 源码卡/文档卡/空白画布卡、「新建电路文档」、AI 栏钮、源码格钮、HomeLink（壳内）全改事件分发；`doc.html#sb` 独立卡保留纯锚点（独立模式本就要离壳走 localStorage）；**src/app 可执行码 `location.href` 清零**（闸 ⑦c 反钉）。
+- **惰性全局**：新文件 `src/lib/globals.ts`（`ensureYosys`/`ensureDigitalJS`——UMD 真名 `window.Yosys`＝函数・`window.digitaljs`＝对象〔probe 钉 `.Circuit` 构造器〕；模块级 promise 记忆，失败 reject 带 why 可重试）；`verilog.ts` initYosys 检查前 `await ensureYosys()`（失败折进既有 `YosysCompileError` 诚实面）；`useHostCompile` 编译成功缝 `await ensureDigitalJS()`（数据流最早异步缝，⛔ Canvas effect——防 circuitJson 换代竞态）；**app.html ⛔ 背 8.6MB**（index/doc 既有标签不动）。
+- **主题统一**：IdeShell 主题 effect 同步 documentElement/body 的 `'vscode-dark'`/`'vscode-light'` 类（垫片按 OS 先挂的类被纠正——壳内嵌的画布/文档格从此跟 IDE 主题走）＋ `document.body.dataset.ideShell='1'`（挂载置、卸载清——HomeLink 两态判据）。
+- **尺随行**：`tests/unit/ideShell.test.ts` 14/14（新 ⑦a–⑦h 八格：imports/components 表・渲染体同步 override＋key 串・ideBus 出口・src/app 跳页反钉・面板 id 字面量＋updateParameters・globals 拦缝＋三 html 标签・Home preventDefault＋#sb 锚・主题类＋ideShell 标记・.ide-panel-host contain:layout；闸手影子树预验＋破坏矩阵 6 发全咬后交实现对账）；i18n en 补 3 句（编译并查看电路／文档没能打开：／电路画布）。
+- **读数（本批亲跑）**：vitest 918/918（65 档）＋ build rc=0 ＋ eslint 0 error（14 warning＝既有 no-explicit-any 族）＋ cargo test 156/156＋ [见 §8I17 复核]——四代理交付后主控全量复跑。
+- **验收面**：浏览器 dev 冒烟（空白画布卡→canvas 格装载〔dockview 嵌入＋面板盒 contain〕）已过；真机点验单（tauri dev 手点）：欢迎源码卡→canvas 格出图・侧栏文档→doc 格装载・源码格按钮→出图・切主题→格内跟随——交用户验收。
+- **队列现读（下一刀）**：拟 explorer 层级树→watch 事件链→fileService 抽象层〔⛔ RPC 名册随行〕（次序等用户裁决）；AI assistant-ui 全套＝P2 顺延。
+
 ## [未发布 Unreleased] — R366（#202 P0 校准刀）：照 R365 正本逐项 CSS 校准——sidebar 300/min 170·pane 节头 22/11px bold 大写·tab 35/padding 10/fit 定宽 120·statusbar tabular-nums/贴角——用户令「你一点一点按照vscode对当前UI改造」（2026-10-30）
 
 > 现读起因：用户令「你一点一点按照vscode对当前UI改造」——增量刀第一刀＝CSS 校准刀（纯样式对齐，数据链不动）；校准值一律照 R365 抄写正本 docs/VSCODE_SOURCE_STUDY.md，上游出处直查快照（sidebarPart.ts/layout.ts/paneview.css/multieditortabscontrol.css/statusbarpart.css）。

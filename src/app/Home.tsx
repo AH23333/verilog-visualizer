@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { t } from '../i18n';
 import { bridgeListDocs, bridgeListSources, bridgeNewDoc, bridgeConfigProvenance, bridgeStatus, desktopInvoke, isDesktopShell, type ConfigProvenance, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { localeSeed } from '../lib/host/locale';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
+// R367／#202：应用内打开事件总线（B 刀主人，本文件只消费）——卡片导航/新建文档改发事件，⛔ 整页跳转。
+import { requestIdeOpen, type IdeOpenDetail } from './ideBus';
 function q(rel: string) { return 'doc.html?open=' + encodeURIComponent(rel); }
 /**
  * R200／#157：「现在开的是哪颗目录・它是怎么被选中的」这一句。判据⛔ 由界面猜——两颗读数都吃宿主
@@ -118,12 +120,21 @@ export default function Home() {
     const kill = setTimeout(() => clearInterval(poll), 4000);  // 桥不亮＝回静态卡（桌面壳旧版/异常）
     return () => { live = false; clearInterval(poll); clearTimeout(kill); };
   }, []);
-  const card = (href: string, title: string, desc: string) => (
-    <a key={href} className="card" href={href}>
-      <b className="t">{title}</b>
-      <span className="d">{desc}</span>
-    </a>
-  );
+  // R367／#202：卡片双轨。带 open ⇒ 点下 preventDefault + requestIdeOpen（应用内打开事件，
+  // 壳主换格——⛔ 整页跳转把 IdeShell 拆了重开）；href 照旧保留＝中键新窗／回退面（事件
+  // 没人听时仍是原来的真页面）。无 open ＝ 原锚点行为，一颗不动。
+  const card = (href: string, title: string, desc: string, open?: IdeOpenDetail) => {
+    const go = open; // 局部 const＝窄化跟进闭包（参数窄化老 TS 不保证）。
+    const onOpen = go
+      ? (e: MouseEvent<HTMLAnchorElement>) => { e.preventDefault(); requestIdeOpen(go); }
+      : undefined;
+    return (
+      <a key={href} className="card" href={href} onClick={onOpen}>
+        <b className="t">{title}</b>
+        <span className="d">{desc}</span>
+      </a>
+    );
+  };
   // R172：首页一节的脚注——颗数真话＋展开入口。两节（源码/文档）共用这一颗，⛔ 各写一套措辞。
   // 判据来源＝宿主交回的 `total`/`truncated`（⛔ 由卡片数自己算：卡片数是"这里画得下几颗"而⛔"工程里有几颗"）。
   const CARDS_MAX = 12;
@@ -142,11 +153,13 @@ export default function Home() {
       </>
     );
   };
-  // 新建＝宿主落一份真文件并把画布装上（成功后宿主推 init，本页导航到 doc.html 即接得住）
+  // 新建＝宿主落一份真文件并把画布装上（成功后宿主推 init）。
+  // R367／#202：成功后⛔ location.href 整页跳（把 IdeShell 拆了重开）——改发应用内打开事件，
+  // 壳主换格把这份文档装上；err 脸照旧。
   const createDoc = async () => {
     if (busy) return;
     setBusy(true); setErr(null);
-    try { const r = await bridgeNewDoc('circuit'); location.href = q(r.opened); }
+    try { const r = await bridgeNewDoc('circuit'); requestIdeOpen({ kind: 'doc', path: r.opened }); }
     catch (e) { setErr(String(e)); setBusy(false); }
   };
   return (
@@ -205,7 +218,10 @@ export default function Home() {
               ) : sources.length === 0 ? (
                 <p className="d">{t('工程目录里还没有 Verilog 源码（.v/.sv/.vh）。放一份进来再回首页，就能选它出图；只想随手画电路就用下面的草稿。')}</p>
               ) : (
-                <div className="grid">{(allSrc ? sources : sources.slice(0, CARDS_MAX)).map((s) => card(srcQ(s), s, t('读入这份源码并编译出电路')))}</div>
+                <>
+                  {/* R367：壳内点卡＝应用内打开事件（画布格装这份源码）；href 只喂中键/回退面。 */}
+                  <div className="grid">{(allSrc ? sources : sources.slice(0, CARDS_MAX)).map((s) => card(srcQ(s), s, t('读入这份源码并编译出电路'), { kind: 'canvas', src: s, name: s }))}</div>
+                </>
               )}
               {sources.length > 0 && foot(sources, srcInfo, allSrc, setAllSrc)}
             </>
@@ -223,7 +239,8 @@ export default function Home() {
                 </p>
               ) : (
                 <>
-                  <div className="grid">{(allDocs ? docs : docs.slice(0, CARDS_MAX)).map((d) => card(q(d), d, t('打开并编辑此电路文档')))}</div>
+                  {/* R367：壳内点卡＝应用内打开事件（文档格装这份 .djs）；href 只喂中键/回退面。 */}
+                  <div className="grid">{(allDocs ? docs : docs.slice(0, CARDS_MAX)).map((d) => card(q(d), d, t('打开并编辑此电路文档'), { kind: 'doc', path: d, name: d }))}</div>
                   {foot(docs, docsInfo, allDocs, setAllDocs)}
                   <p className="d">
                     <button className="plain" onClick={createDoc} disabled={busy}>{t('新建电路文档')}</button>
@@ -234,7 +251,10 @@ export default function Home() {
           )}
           <h2 className="sec">{t('工作台')}</h2>
           <div className="grid">
-            {card('index.html', t('空白编译画布'), t('不带源码进场：电路视图是空的，AI agent 与另存通道在线'))}
+            {/* R367：空白画布也改发应用内打开事件（src:null＝不带源码进场），壳主换格。 */}
+            {card('index.html', t('空白编译画布'), t('不带源码进场：电路视图是空的，AI agent 与另存通道在线'), { kind: 'canvas', src: null })}
+            {/* R367：这颗⛔ 传 open——独立模式本就要离开壳走 localStorage（草稿只存应用本地、
+                不写工程目录，宿主桥与版本管理都看不到），跳去独立页 doc.html#sb 是它的本意＝保持纯锚点。 */}
             {card('doc.html#sb', t('本地草稿（独立模式）'), t('不连宿主桥：草稿只存在应用本地，不会写进工程目录，agent 与版本管理看不到它'))}
           </div>
         </div>

@@ -5,8 +5,11 @@ import 'dockview-react/dist/styles/dockview.css';
 import { Tree, type NodeApi } from 'react-arborist';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
-import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeOpenDoc, bridgeStatus, isDesktopShell, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
+import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeOpenDoc, bridgeStatus, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
+import CanvasApp from '../canvas/CanvasApp';
+import DocApp from '../doc/DocApp';
+import { requestIdeOpen, onIdeOpen } from './ideBus';
 import TitleBar from './TitleBar';
 import Home from './Home';
 
@@ -19,6 +22,10 @@ import Home from './Home';
  * ⚠ 主题档位主人在这里（localStorage 'vvh.ide.theme'＋documentElement.dataset.ideTheme）；
  *   app.html 头部那颗先行脚本在 React 装载前把同一档位提前挂上（⛔ 白闪）。
  * ⚠ 图标＝@vscode/codicons（VS Code 同款字体）——本文件 ⛔ lucide。
+ * R367／#202：画布/文档格也进编辑区（dockview 单实例面板：CanvasApp/DocApp 整颗进壳）——
+ *   打开走 ideBus 事件总线（requestIdeOpen/onIdeOpen，src/app ⛔ location.href 整页跳拆壳）；
+ *   画布编译目标经 setSrcOverride 渲染期覆盖（⛔ URL 参数）；主题类（vscode-dark/light）
+ *   documentElement＋body 双挂（垫片按 OS 先挂的类在这里被纠正）。
  */
 
 /** 侧边栏树节点（react-arborist 的 data 形状：id 编码种类——`src:`/`doc:` 前缀，激活时分流）。 */
@@ -145,12 +152,21 @@ function SourcePanel(props: IDockviewPanelProps) {
     return () => obs.disconnect();
   }, []);
   return (
-    <div className="vv-source" data-workbench-source ref={hostRef}>
-      {err
-        ? <p className="d" data-workbench-source-error>{t('源码没能读出来：')}{err}</p>
-        : body === null
-          ? <p className="d">{t('读取中…')}</p>
-          : null}
+    <div className="vv-source-pane">
+      {/* R367／#202：工具条——「编译并查看电路」把这份源码送上壳内画布格（ideBus 事件，
+          单 current 主人开格；⛔ location.href 整页跳拆壳）。Monaco 挂载点不动（hostRef 仍指 .vv-source）。 */}
+      <div className="vv-source-head">
+        <button className="vv-source-act" onClick={() => requestIdeOpen({ kind: 'canvas', src: path, name: path })}>
+          <span className="codicon codicon-circuit-board" />{t('编译并查看电路')}
+        </button>
+      </div>
+      <div className="vv-source" data-workbench-source ref={hostRef}>
+        {err
+          ? <p className="d" data-workbench-source-error>{t('源码没能读出来：')}{err}</p>
+          : body === null
+            ? <p className="d">{t('读取中…')}</p>
+            : null}
+      </div>
     </div>
   );
 }
@@ -160,7 +176,43 @@ function WelcomePanel() {
   return <div className="vv-welcome"><Home /></div>;
 }
 
-const components = { welcome: WelcomePanel, source: SourcePanel };
+/** 画布格（R367／#202）：CanvasApp 整颗进壳。⚠ 渲染体内**同步** setSrcOverride——嵌进面板的窗
+ *  改不了自己的 location.search，编译目标由宿主塞内存覆盖值交（srcParam() 有覆盖直回）；父渲染体
+ *  先于子 effect ⇒ 覆盖必须发生在渲染期（⛔ 塞 effect＝晚一拍，CanvasApp 首帧拿到旧 src）。
+ *  key={src ?? ''}：换源＝旧画布整颗卸掉重挂→CanvasApp 自动重编译新 src；''＝空白画布。 */
+function CanvasPanel(props: IDockviewPanelProps) {
+  const src = (props.params as { src?: string | null } | undefined)?.src ?? null;
+  setSrcOverride(src);
+  return (
+    <div className="ide-panel-host" data-workbench-panel-canvas>
+      <CanvasApp key={src ?? ''} />
+    </div>
+  );
+}
+
+/** 文档格（R367／#202）：DocApp 整颗进壳，装载走宿主原通道——effect [path] 调 bridgeOpenDoc
+ *  （仅桌面壳：getVsCodeApiOrNull 在场才调），失败落错误句脸（why 原句上屏，⛔ 静默白格）。
+ *  ⚠ 子（DocApp）effect 先于父（DocPanel）effect 挂监听 ⇒ 宿主推回的 init 信封接得住；
+ *  StrictMode 双挂下重复调 bridgeOpenDoc 无害（宿主幂等）。 */
+function DocPanel(props: IDockviewPanelProps) {
+  const [err, setErr] = useState<string | null>(null);
+  const path = (props.params as { path?: string } | undefined)?.path ?? '';
+  useEffect(() => {
+    if (!path || !getVsCodeApiOrNull()) return;
+    let live = true;
+    setErr(null);
+    bridgeOpenDoc(path).catch((e) => { if (live) setErr(why(e)); });
+    return () => { live = false; };
+  }, [path]);
+  return (
+    <div className="ide-panel-host" data-workbench-panel-doc>
+      {err && <p className="d" data-workbench-panel-doc-error>{t('文档没能打开：')}{err}</p>}
+      <DocApp />
+    </div>
+  );
+}
+
+const components = { welcome: WelcomePanel, source: SourcePanel, canvas: CanvasPanel, doc: DocPanel };
 
 export default function IdeShell() {
   const [api, setApi] = useState<DockviewApi | null>(null);
@@ -178,9 +230,21 @@ export default function IdeShell() {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try { return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
   });
+  // R367／#202：主题类双挂——'dark'/'light' 两档都把 'vscode-dark'/'vscode-light' 挂上
+  // documentElement 与 body 两处（dockview 面板／子件 useVscodeTheme 认 body 的类；app.html
+  // 垫片先按 OS 挂的那份要在这里被纠正成档位真值）。effect [theme] 挂载也跑＝垫片的类马上被纠。
+  // 同一 effect 顺带置 body[data-ide-shell]='1' 壳标记（HomeLink／样式认壳），卸载清标记。
   useEffect(() => {
+    const on = theme === 'light' ? 'vscode-light' : 'vscode-dark';
+    const off = theme === 'light' ? 'vscode-dark' : 'vscode-light';
     if (theme === 'light') document.documentElement.dataset.ideTheme = 'light';
     else delete document.documentElement.dataset.ideTheme;
+    document.documentElement.classList.remove(off);
+    document.documentElement.classList.add(on);
+    document.body.classList.remove(off);
+    document.body.classList.add(on);
+    document.body.dataset.ideShell = '1';
+    return () => { delete document.body.dataset.ideShell; };
   }, [theme]);
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => { // 读档：记过的宽度回放（隐私模式读不进＝用默认宽，⛔ 抛出炸工作台）。
@@ -249,7 +313,53 @@ export default function IdeShell() {
     setApi(e.api);
     e.api.addPanel({ id: 'welcome', component: 'welcome', title: t('欢迎') });
   };
-  // 侧栏激活分流：源码→只读格（去重：已开的格聚焦）；文档→doc.html 编辑器（既有主人，⛔ 假编辑格）。
+  // R367／#202：单实例面板主人（openCanvas/openDoc/openWelcome）——canvas/doc 的面板 id 恒定
+  // （字面量 'canvas'/'doc'，⛔ 变化 id 再开一格＝多 tab 回潮），已开＝retarget（panel.api.updateParameters
+  // 换参数＋setTitle 换 tab 名）＋focus，面板⛔ 重开。
+  // 单 current：宿主 {vvh:'doc'} 通道是单 current（Rust open_doc_at 只记一颗 current 文档），
+  // 多 doc tab 会互相串台——单 current 语义钉死在这里，多 tab＝后续刀。
+  const openCanvas = (src: string | null, name?: string) => {
+    if (!api) return;
+    const existing = api.getPanel('canvas');
+    if (existing) {
+      existing.api.updateParameters({ src });
+      existing.api.setTitle(name ?? t('电路画布'));
+      existing.focus();
+      return;
+    }
+    api.addPanel({ id: 'canvas', component: 'canvas', title: name ?? t('电路画布'), params: { src } });
+  };
+  const openDoc = (path: string, name?: string) => {
+    if (!api) return;
+    const existing = api.getPanel('doc');
+    if (existing) {
+      existing.api.updateParameters({ path });
+      existing.api.setTitle(name ?? path);
+      existing.focus();
+      return;
+    }
+    api.addPanel({ id: 'doc', component: 'doc', title: name ?? path, params: { path } });
+  };
+  // 回欢迎格（HomeLink 的 requestIdeOpen({kind:'welcome'})）：已有欢迎 tab＝focus，没有＝照 onReady 同款补开。
+  const openWelcome = () => {
+    if (!api) return;
+    const existing = api.getPanel('welcome');
+    if (existing) { existing.focus(); return; }
+    api.addPanel({ id: 'welcome', component: 'welcome', title: t('欢迎') });
+  };
+  // R367／#202：ideBus 订阅（effect [api]——api 未挂时订阅也没处开格；发端都住在壳内的格里，
+  // dockview ready 早于一切可点面）。卸载退订（onIdeOpen 回执原样交还 cleanup——⛔ 泄漏监听）。
+  useEffect(() => {
+    if (!api) return;
+    return onIdeOpen((d) => {
+      if (d.kind === 'canvas') openCanvas(d.src, d.name);
+      else if (d.kind === 'doc') openDoc(d.path, d.name);
+      else openWelcome();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [api]：open* 是渲染期闭包，api 一变即重订
+  }, [api]);
+  // 侧栏激活分流：源码→只读格（去重：已开的格聚焦）；文档→壳内文档格（单 current 主人 openDoc——
+  // ⛔ 变化 id 多开 tab；打开失败由 DocPanel 的错误句脸说——侧栏⛔ 顶替）。
   const onActivate = (node: NodeApi<TreeNode>) => {
     const id = node.id;
     if (id.startsWith('src:')) {
@@ -258,7 +368,7 @@ export default function IdeShell() {
       if (existing) { existing.focus(); return; }
       api?.addPanel({ id, component: 'source', title: path, params: { path } });
     } else if (id.startsWith('doc:')) {
-      bridgeOpenDoc(id.slice(4)).catch(() => { /* 打不开由 doc.html 那头的失败面说——侧栏⛔ 顶替 */ });
+      openDoc(id.slice(4));
     }
   };
   // 拆节后每节各自一棵平铺树（源码/文档清单本就是平的字符串数组；层级树是后续刀）。
@@ -340,10 +450,11 @@ export default function IdeShell() {
             <div className="ide-aux-title">{t('AI 面板')}</div>
             <div className="ide-aux-body">
               {/* R363：诚实真内容——AI 助手住在电路画布里（画布上的浮动按钮），这一栏给出真通道
-                  （⛔ 死占位句＋零按钮＝假面板；assistant-ui 全套＝P2）。 */}
+                  （⛔ 死占位句＋零按钮＝假面板；assistant-ui 全套＝P2）。
+                  R367／#202：通道改走 ideBus（壳内开画布格——⛔ location.href 整页跳拆壳）。 */}
               <p>{t('AI 助手住在电路画布里：画布上的浮动按钮。')}</p>
               <button className="ide-aux-btn" data-workbench-open-canvas
-                onClick={() => { location.href = 'index.html'; }}>
+                onClick={() => requestIdeOpen({ kind: 'canvas', src: null })}>
                 <span className="codicon codicon-link" />{t('打开空白画布（AI 助手在线）')}
               </button>
             </div>

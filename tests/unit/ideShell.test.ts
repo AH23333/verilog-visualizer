@@ -2,7 +2,7 @@
  * R362／#202 闸：桌面壳推翻重做——app.html 直启 IDE 框架（IdeShell・VS Code Dark/Light Modern）。
  * 本尺**取代并承接** R355–R361 六尺（welcomeOpenProject／recentProjects／welcomeVscodeLayout／
  * workbenchChrome／workbenchSkeleton／workbenchSideInteract——双态路由那批判据随形态一起退役，
- * 存活钉一颗不丢）。钉六面：
+ * 存活钉一颗不丢）。钉七面：
  *  ① 四颗 Tauri command 的 Rust 面（本体・generate_handler 名册・⛔ RPC 名册）＋原生菜单退役反钉；
  *  ② 最近工程真存储（recent-projects.json 环形 10・与 last-project.json 分档）＋cargo 口径测试在场；
  *  ③ spawn_project 单主人（恰 2 调用点・记住工程恰 1 处）；
@@ -10,6 +10,12 @@
  *  ⑤ IDE 框架六区＋侧栏交互（可拖 170–480・默认 300・localStorage 记住・折叠节・刷新/折叠全部＝真功能）；
  *  ⑥ R362 新判：无双态路由（Workbench.tsx ⛔回流）・双主题令牌表＋'vvh.ide.theme' 档位・
  *    图标＝@vscode/codicons（app 壳 ⛔ lucide）・app.html 垫片字节原样・scrollable 退役。
+ *  ⑦ R367 扩钉：壳内画布/文档面板（CanvasApp/DocApp 进 dockview・CanvasPanel 渲染体同步 setSrcOverride・
+ *    DocPanel effect 调 bridgeOpenDoc 带失败脸）＋事件总线 ideBus（'vvh-ide-open'・src/app/*.tsx 可执行码
+ *    ⛔ location.href）＋面板单实例（canvas/doc id 恒定・retarget＝updateParameters＋setTitle）＋惰性全局
+ *    （globals.ts・app.html ⛔ 背 8.6MB・index/doc 标签在场）＋欢迎页壳内导航（Home 卡片 preventDefault＋
+ *    requestIdeOpen・#sb 锚保留・HomeLink 两态）＋主题类统一（documentElement/body 的 vscode-dark/light＋
+ *    body[data-ide-shell] 壳标记）＋.ide-panel-host（contain: layout）。
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
@@ -169,8 +175,8 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(shell.includes('vv-srcline'), '手搓行号栏 JSX 回潮').toBe(false);
     // AI 辅助栏＝诚实真内容（R363：说出 AI 真住处＋给去画布的真通道——⛔ 死占位句＋零按钮＝假面板）。
     expect(shell, 'AI 栏说出真住处').toContain('AI 助手住在电路画布里：画布上的浮动按钮。');
-    expect(shell, 'AI 栏真通道锚（去空白画布——AI 在线的那页）').toContain('data-workbench-open-canvas');
-    expect(shell, 'AI 栏真通道目的地（index.html＝空白画布入口）').toContain("location.href = 'index.html'");
+    expect(shell, 'AI 栏真通道锚（壳内画布格——AI 在线的那格）').toContain('data-workbench-open-canvas');
+    expect(stripComments(shell), 'AI 栏真通道＝requestIdeOpen 开壳内画布格（借事件总线同一颗主人；R367 起 location.href 跳页退役——反钉见⑦c）').toMatch(/requestIdeOpen\(\{\s*kind:\s*'canvas'/);
     expect(shell.includes('AI 面板将从画布的浮动按钮迁入这一栏'), '死占位句回潮（说的迁移没发生＝假话）').toBe(false);
     // R363 两颗层叠根因反钉：下拉被裁（DOM 在场像素缺席的元凶）＋激活 tab 死规则。
     // （负钉只咬**可执行码**——本尺 :24 同族教训：说明注释里写着那名字，反钉把它当回潮红牌。）
@@ -299,5 +305,130 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(css.includes('.workbench {'), '旧工作台样式残留在 index.css（死 CSS——现居 ide.css 的 .ide-* 作用域）').toBe(false);
     expect(css.includes('.titlebar {'), '旧标题栏样式残留在 index.css（死 CSS）').toBe(false);
     expect(css.includes('body.wb-full'), '旧 wb-full 形态类残留（死 CSS）').toBe(false);
+  });
+});
+
+/**
+ * R367／#202 扩钉（钉七面之⑦）：壳内画布/文档面板＋事件总线＋惰性全局。
+ * 四把并行刀的对账尺——判据照 R367 契约写，实现落地后主控对账跑绿：
+ *   a 壳内面板（CanvasApp/DocApp 进 dockview）・b 事件总线 ideBus・c location.href 反钉・
+ *   d 面板单实例・e 惰性全局・f 欢迎页壳内导航・g 主题类统一・h .ide-panel-host。
+ */
+describe('R367／#202：壳内画布/文档面板・事件总线・惰性全局（钉七面之⑦）', () => {
+  const shell = read('src/app/IdeShell.tsx');
+  const shellCode = stripComments(shell);
+  const home = read('src/app/Home.tsx');
+  const homeCode = stripComments(home);
+  const homeLinkCode = stripComments(read('src/components/HomeLink.tsx'));
+  const appHtml = read('app.html');
+  const indexHtml = read('index.html');
+  const docHtml = read('doc.html');
+  const ideCss = read('src/app/ide.css');
+  const verilog = read('src/lib/verilog.ts');
+  // ⚠ 两颗 R367 新文件（ideBus.ts/globals.ts）**懒读**——缺席只红消费它的那一格（对账单要逐格红，
+  //   ⛔ describe 层读档一刀切死整份尺）；缺席句报 R367 的名字（read 助手的缺席句还是 R362 口径）。
+
+  it('⑦a 壳内画布/文档面板：CanvasApp/DocApp 进 dockview（components 两键・setSrcOverride 同步缝・DocPanel bridgeOpenDoc＋失败脸）', () => {
+    expect(shell, "import CanvasApp（../canvas/CanvasApp——画布本体进壳）").toContain("import CanvasApp from '../canvas/CanvasApp'");
+    expect(shell, "import DocApp（../doc/DocApp——文档本体进壳）").toContain("import DocApp from '../doc/DocApp'");
+    expect(shellCode, 'components 表含 canvas 键（CanvasPanel）').toMatch(/canvas:\s*CanvasPanel/);
+    expect(shellCode, 'components 表含 doc 键（DocPanel）').toMatch(/doc:\s*DocPanel/);
+    // CanvasPanel：渲染体内**同步**调 setSrcOverride（嵌进面板的窗改不了自己的 location.search，
+    // 编译目标由宿主塞内存覆盖值交——必须早于子件首帧/effect，塞进 effect＝覆盖值晚一拍，首帧拿到旧 src）。
+    const cpStart = shellCode.indexOf('function CanvasPanel');
+    expect(cpStart, 'CanvasPanel 在场（components 的 canvas 键指着它）').toBeGreaterThan(-1);
+    // 面板函数体切片：到下一个顶层 function 或 components 表为止（⛔ 把 IdeShell 本体的 effect 算进来）。
+    const panelBody = (start: number) => {
+      const ends = ['\nfunction ', '\nconst components', '\nexport default function']
+        .map((m) => shellCode.indexOf(m, start + 1))
+        .filter((n) => n > start);
+      return shellCode.slice(start, ends.length === 0 ? shellCode.length : Math.min(...ends));
+    };
+    const cpBody = panelBody(cpStart);
+    const soIdx = cpBody.indexOf('setSrcOverride(');
+    expect(soIdx, 'CanvasPanel 调 setSrcOverride（?src= 的免 URL 覆盖缝）').toBeGreaterThan(-1);
+    const effIdx = cpBody.indexOf('useEffect');
+    expect(effIdx === -1 || soIdx < effIdx, 'setSrcOverride 在渲染体（早于任何 useEffect——塞进 effect＝首帧旧 src）').toBe(true);
+    expect(cpBody, "CanvasApp 以 key={src ?? ''} 重挂（src 换＝旧画布整颗卸，⛔ 复用旧实例残图）").toContain("<CanvasApp key={src ?? ''}");
+    // DocPanel：effect 调 bridgeOpenDoc（宿主装载文档的原通道收进格内）且失败有错误句脸（⛔ 静默白格）。
+    const dpStart = shellCode.indexOf('function DocPanel');
+    expect(dpStart, 'DocPanel 在场').toBeGreaterThan(-1);
+    const dpBody = panelBody(dpStart);
+    expect(dpBody, 'DocPanel effect 调 bridgeOpenDoc').toContain('bridgeOpenDoc(');
+    expect(dpBody, 'DocPanel 失败错误句脸（失败落 state 上屏，⛔ 静默白格）').toMatch(/set\w*Err\(/);
+  });
+
+  it('⑦b 事件总线：ideBus.ts（IDE_OPEN_EVENT・requestIdeOpen・onIdeOpen・IdeOpenDetail 三档）＋壳主订阅', () => {
+    expect(existsSync(join(REPO, 'src/app/ideBus.ts')), 'R367 新文件缺席：src/app/ideBus.ts（并行刀未落盘＝对账不过）').toBe(true);
+    const bus = stripComments(read('src/app/ideBus.ts'));
+    expect(bus, "IDE_OPEN_EVENT 常量＝'vvh-ide-open'").toMatch(/export\s+const\s+IDE_OPEN_EVENT\s*=\s*['"]vvh-ide-open['"]/);
+    expect(bus, 'requestIdeOpen 出口（发＝Home/HomeLink/AI 栏的应用内打开通道）').toMatch(/export\s+(async\s+)?(function|const)\s+requestIdeOpen/);
+    expect(bus, 'onIdeOpen 出口（收＝壳主订阅面）').toMatch(/export\s+(async\s+)?(function|const)\s+onIdeOpen/);
+    expect(bus, 'IdeOpenDetail 类型出口').toMatch(/export\s+(type|interface)\s+IdeOpenDetail/);
+    for (const k of ["'canvas'", "'doc'", "'welcome'"]) {
+      expect(bus.includes(k), `IdeOpenDetail 三档缺一：${k}`).toBe(true);
+    }
+    expect(shellCode, '壳主订阅 onIdeOpen（发的那头有人收货开格——⛔ 无人订阅的死总线）').toContain('onIdeOpen(');
+  });
+
+  it('⑦c 反钉：src/app/*.tsx 可执行码 ⛔ location.href・IdeShell ⛔ index.html 跳页（格进壳后整页跳＝拆壳回潮）', () => {
+    // 只咬可执行码（stripComments）——退役说明的注释里写着那名字不算回潮（本尺 :24 同族守则）。
+    // 现有两处（IdeShell AI 按钮→index.html・Home createDoc→doc.html）R367 全灭；「doc.html#sb」
+    // 独立卡是 <a href> 锚点不是赋值，不在禁列。
+    for (const p of ['src/app/IdeShell.tsx', 'src/app/Home.tsx', 'src/app/TitleBar.tsx', 'src/app/main.tsx']) {
+      expect(stripComments(read(p)).includes('location.href'), `${p} 可执行码 location.href 回潮（壳内导航＝ideBus 事件，⛔ 整页跳拆壳）`).toBe(false);
+    }
+    expect(shellCode.includes('index.html'), "IdeShell ⛔ 'index.html' 跳页回潮（画布格已进壳）").toBe(false);
+  });
+
+  it('⑦d 面板单实例：canvas/doc 面板 id 恒定・retarget＝panel.api.updateParameters＋setTitle（⛔ 变化 id 多 doc tab）', () => {
+    expect(shellCode, "canvas 面板 id 恒定（'canvas' 字面量；变化 id＝多 canvas tab 回潮）").toContain("id: 'canvas'");
+    expect(shellCode, "doc 面板 id 恒定（'doc' 字面量；变化 id＝多 doc tab 回潮）").toContain("id: 'doc'");
+    // R367 集成对账：dockview 8.8 的原位换参真名＝updateParameters（setParameters 不存在于 DockviewPanelApi——契约笔误随实现纠正，判据语义不变）
+    expect(shellCode, 'retarget＝原位换参数（panel.api.updateParameters——面板不重开）').toContain('updateParameters(');
+    expect(shellCode, 'retarget＝tab 名跟着换（setTitle）').toContain('setTitle(');
+    expect(shell, '单 current 语义注释在场（id 恒定・retarget 不重开——防后续刀用变化 id 造成多 doc tab）').toContain('单 current');
+  });
+
+  it('⑦e 惰性全局：globals.ts（ensureYosys/ensureDigitalJS）・verilog.ts 进口拦・app.html ⛔ 背 8.6MB・index/doc 标签在场', () => {
+    expect(existsSync(join(REPO, 'src/lib/globals.ts')), 'R367 新文件缺席：src/lib/globals.ts（并行刀未落盘＝对账不过）').toBe(true);
+    const globals = read('src/lib/globals.ts');
+    expect(globals, 'ensureYosys 出口').toMatch(/export\s+(async\s+)?function\s+ensureYosys/);
+    expect(globals, 'ensureDigitalJS 出口').toMatch(/export\s+(async\s+)?function\s+ensureDigitalJS/);
+    expect(verilog, 'verilog.ts 进 globals 的 ensureYosys').toContain("import { ensureYosys } from './globals'");
+    const eyIdx = verilog.indexOf('await ensureYosys(');
+    const wyIdx = verilog.indexOf('window.Yosys');
+    expect(eyIdx, 'verilog.ts 在场 await ensureYosys()（用到才注——惰性纪律）').toBeGreaterThan(-1);
+    expect(eyIdx < wyIdx, 'ensureYosys 在 window.Yosys 检查之前（先注入后检查——倒挂＝注入永远不生效）').toBe(true);
+    // 惰性纪律＝壳启动不背 8.6MB：app.html 一颗都不带（咬 script 标签——说明注释里提那名字不算回潮）；
+    // index/doc 独立页的标签保持在场。
+    expect(/<script[^>]*digitaljs\.js/.test(appHtml), 'app.html ⛔ 背 digitaljs.js script 标签（≈2.4MB）').toBe(false);
+    expect(/<script[^>]*yosys\.browser\.js/.test(appHtml), 'app.html ⛔ 背 yosys.browser.js script 标签（≈6.2MB）').toBe(false);
+    expect(indexHtml, 'index.html 的 digitaljs.js 标签保持在场（独立画布页要它）').toContain('<script src="/digitaljs.js"></script>');
+    expect(indexHtml, 'index.html 的 yosys.browser.js 标签保持在场（独立画布页要它）').toContain('<script src="/yosys/yosys.browser.js"></script>');
+    expect(docHtml, 'doc.html 的 digitaljs.js 标签保持在场（独立文档页要它）').toContain('<script src="/digitaljs.js"></script>');
+  });
+
+  it('⑦f 欢迎页壳内导航：Home 卡片 preventDefault＋requestIdeOpen・「doc.html#sb」锚保留・HomeLink 两态', () => {
+    expect(homeCode, 'Home 出现 requestIdeOpen（卡片/新建改发应用内打开事件）').toContain('requestIdeOpen');
+    expect(homeCode, '卡片点击 preventDefault（href 只喂中键/回退面）').toContain('preventDefault()');
+    // 咬**可执行码**（homeCode）——注释里提那串不算锚点在场（锚点被改发事件＝红）。
+    expect(homeCode, '「doc.html#sb」独立卡的锚点保留（独立模式本就要离开壳＝纯锚点，不在事件列）').toContain('doc.html#sb');
+    expect(homeLinkCode, "壳内走 requestIdeOpen({kind:'welcome'})（回欢迎格——⛔ 整页跳 app.html 拆壳）").toMatch(/requestIdeOpen\(\{\s*kind:\s*'welcome'\s*\}\)/);
+    expect(homeLinkCode, '壳外保持 href="app.html"（独立页没有壳可回，真跳）').toContain('href="app.html"');
+  });
+
+  it('⑦g 主题统一：IdeShell 同步 documentElement/body 的 vscode-dark/light 类＋body[data-ide-shell] 壳标记', () => {
+    expect(shellCode, "主题类字面量 'vscode-dark' 在场").toContain("'vscode-dark'");
+    expect(shellCode, "主题类字面量 'vscode-light' 在场").toContain("'vscode-light'");
+    expect(shellCode, 'documentElement 挂主题类（dockview 面板/子件跟壳主题走）').toContain('documentElement.classList');
+    expect(shellCode, 'body 也同步主题类（app.html 垫片同款口径——子件/样式认 body）').toContain('document.body.classList');
+    expect(shellCode, '壳标记挂 body（挂载置 1——HomeLink/样式认壳：body[data-ide-shell]）').toMatch(/document\.body\.dataset\.ideShell\s*=\s*['"]1['"]/);
+  });
+
+  it('⑦h 面板容器：ide.css 有 .ide-panel-host 且含 contain: layout（面板内容不外溢重排整壳）', () => {
+    const hostPin = ideCss.match(/\.ide-panel-host\s*\{[^}]*\}/s)?.[0] ?? '';
+    expect(hostPin, '.ide-panel-host 块在场（画布/文档格的宿主容器）').not.toBe('');
+    expect(hostPin, '.ide-panel-host 含 contain: layout').toContain('contain: layout');
   });
 });

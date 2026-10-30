@@ -3593,4 +3593,18 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **尺随行**：ideShell ⑤ 170/300 钉＋负钉 `SIDE_MIN = 180`；⑥ secHead regex 钉（22/22/11/700/uppercase）・tab var/字号钉・`.dv-tab` 单行钉・statusbar tabular 贴角钉＋负钉（`padding: 0 12px`・`var(--ide-side, 240px)`・`font:` shorthand 混 inherit 族）；docPointers outsideRefs 尾加 microsoft/vscode 上游行（sidebarPart.ts/layout.ts/paneview.ts）——11/11 回绿。
 - **读数（本批亲跑）**：vitest 910/910（65 档）＋cargo 156/156＋build rc=0＋ext:check rc=0＋api:doc rc=0＋gates:count 81 格——落账三件后复跑同绿。
 - **验收面**：探针验收（r366-shots.cjs・PORT 1572）——sideWidth 300→拖 170→reload 记忆→清除回 300；secHead 22/22/11px/700/uppercase/pad 0；statusbar 22/12px/tabular-nums/贴角 `0px 8px`；tab w120×h35/padLeft 10px/topColor 暗 rgb(0,120,212)・亮 rgb(0,95,184)；pageerror/4xx 零；四张截图（dark/light/sidemin/srctab）recognize 视觉自查零异常——交用户验收。
+
+## 8I17. R367（#202 P0 集成刀）：画布/文档进 dockview 工作台——canvas/doc 两格注册・壳内事件总线 ideBus・src/app 跳页清零・惰性全局 8.6MB 不压壳启动・主题类统一——四并行代理按契约分文件落刀、主控集成收口（2026-10-31）
+
+**为什么现在做**：审查批（只读，未改码）钉死两个 P0——点侧栏文档静默无反应（`{vvh:'doc',op:'init'}` 信封在 app.html 窗内**无消费者**，IdeShell 只调 `bridgeOpenDoc` 不装机）；看图必 `location.href='index.html'` 整页跳走弃壳。R366 校准后按「substance 先于 chrome」次序开工本刀。施工形态：四并行代理（A lib＝globals/desktop/verilog/useHostCompile；B 壳＝ideBus/IdeShell/ide.css；C 欢迎页＝Home/HomeLink；D 闸门＝ideShell.test.ts）共守一份契约（签名/事件名/面板 id 逐字钉死），主控对账集成。
+
+- **画布/文档进 dockview**：components 表 `{ welcome, source, canvas: CanvasPanel, doc: DocPanel }`；CanvasPanel 渲染体内同步 `setSrcOverride(src)`＋`<CanvasApp key={src ?? ''} />`（渲染体先于子 effect＝覆盖先于 srcParam 读取；key 换源重挂＝自动重编译）；DocPanel effect [path] 调 `bridgeOpenDoc`（子 effect 先挂 `{vvh:'doc'}` 监听→宿主 init 信封接得住；StrictMode 双挂无害——宿主幂等；失败 `setErr(why(e))` 上屏）；两面板单实例（id 字面量 `'canvas'`/`'doc'`，已开＝`panel.api.updateParameters`＋`setTitle`＋focus；宿主 doc 通道**单 current**，多 tab＝后续刀）。SourcePanel 顶加工具条「编译并查看电路」→ 开 canvas 格装该源——「点一份 .v 就出图」首次全程在壳内。
+- **壳内事件总线**：`src/app/ideBus.ts`（`IDE_OPEN_EVENT='vvh-ide-open'`・`requestIdeOpen`/`onIdeOpen`・canvas/doc/welcome 三档，CustomEvent 同步直派）；Home 源码卡→`{kind:'canvas',src:s}`、文档卡→`{kind:'doc',path:d}`、空白画布卡→`{kind:'canvas',src:null}`、新建文档成功→`{kind:'doc'}`、AI 栏钮→`{kind:'canvas',src:null}`、HomeLink 壳内→`{kind:'welcome'}`；`doc.html#sb` 独立卡保留纯锚点（独立模式本就要离壳）；**src/app 可执行码 `location.href` 清零**。
+- **惰性全局**：`src/lib/globals.ts`——`ensureYosys`/`ensureDigitalJS`（UMD 真名 `window.Yosys`＝函数・`window.digitaljs`＝对象〔probe 钉 `.Circuit`〕；模块级 promise 记忆・失败可重试）；`verilog.ts::initYosys` 检查前 `await ensureYosys()`（失败折进既有 `YosysCompileError`）；`useHostCompile` 编译成功缝 `await ensureDigitalJS()`（数据流最早异步缝——⛔ Canvas effect 防 circuitJson 换代竞态）；app.html ⛔ 背 8.6MB（index/doc 既有标签不动）。
+- **主题统一**：IdeShell 主题 effect 同步 documentElement/body 的 `'vscode-dark'`/`'vscode-light'` 类（垫片按 OS 先挂的被纠正——嵌格跟随 IDE 主题）＋`document.body.dataset.ideShell='1'`（HomeLink 两态判据）。
+- **集成对账（主控亲改两处）**：dockview 8.8 面板原位换参真名＝`updateParameters`（契约笔误 `setParameters`——tsc TS2551 当场咬出；闸 ⑦d 随实现纠正，判据语义不变）；i18n en 补 3 句（编译并查看电路／文档没能打开：／电路画布）。
+- **尺随行**：ideShell 14/14（⑦a–⑦h 八格新钉＋⑤ 改判；闸手影子树预验＋破坏矩阵 6 发全咬）；i18n 完备性闸回绿。
+- **读数（本批亲跑）**：vitest 918/918（65 档）＋ build rc=0 ＋ eslint 0 error（14 warning＝既有 no-explicit-any 族）＋ cargo test 156/156。
+- **验收面**：浏览器 dev 冒烟（空白画布卡→canvas 格装载）已过；真机点验单：欢迎源码卡→canvas 格出图・侧栏文档→doc 格装载・源码格按钮→出图・切主题→格内跟随——交用户验收。
+- **队列现读（下一刀）**：拟 explorer 层级树→watch 事件链→fileService 抽象层（次序等用户裁决）；AI assistant-ui 全套＝P2 顺延；在册开放三颗。
 - **队列现读（下一刀）**：#161（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ #181（第 9 轮可续——可对新 strays 正式对账）→ #202（校准刀已落＝R366；后续刀候命——拟 explorer 层级树〔ExplorerItem 懒模型退役平铺假树〕→watch 事件链〔Rust notify→Tauri event→500ms 防抖→findClosest〕→fileService 抽象层〔IFileService/Provider/capabilities；⛔ RPC 名册随行〕，次序等用户裁决；AI assistant-ui 全套＝P2 顺延）；在册开放三颗

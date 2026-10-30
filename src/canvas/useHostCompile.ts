@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   compileVerilog, MissingModulesError, YosysCompileError, validateModuleInterfaces,
 } from '../lib/verilog';
+import { ensureDigitalJS } from '../lib/globals';
 import { hostFire, type ProblemItem } from '../lib/host/host';
 import { bridgeCompileLogSnapshot } from '../lib/host/desktop';
 import { t } from '../i18n';   // S2-7：诊断 message 进面板＝可见面
@@ -134,6 +135,13 @@ export function useHostCompile() {
       }
 
       const result = await compileVerilog(fileList, topModule);
+      if (mySeq !== seqRef.current) return;
+      // R367／#202：digitaljs 全局的缝——编译已成功、JSON 还没交给画布。为什么钉这里
+      // ⛔ Canvas 的 effect：circuitJson 的唯一生产者就是本 hook（Canvas 是它独一份的
+      // 消费者），在这拦住＝挂图时 window.digitaljs 必在场上；且 Canvas 那颗是同步
+      // effect，改成 await 得另引「await 中途 circuitJson 换代」的清台竞态。失败落下面
+      // 的 catch＝Problems/日志拿到一句 why，与编译失败同一张诚实报错面。
+      await ensureDigitalJS();
       if (mySeq !== seqRef.current) return;
       setCircuitJson(result.circuitJson);
       setSrcFileMap(result.srcFileMap ?? {});

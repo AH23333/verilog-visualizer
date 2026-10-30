@@ -487,5 +487,41 @@ html[data-ide-theme='light'] {
 .vv-welcome .plain { background: none; border: none; color: var(--ide-editor-muted); font-family: inherit; font-size: 11.5px; margin-top: 8px; text-decoration: underline; cursor: pointer; }
 .vv-welcome .plain:hover { color: var(--ide-editor-fg); }
 /* R364：源码格＝Monaco 编辑器本体（行号/高亮/minimap 由真件出）——宿主只给满格容器，
-   滚动归 Monaco（overflow:hidden ⛔ 宿主再滚＝双滚轴）；编辑器底色走 Monaco 主题（vv-dark/vv-light）。 */
-.vv-source { height: 100%; overflow: hidden; background: var(--ide-editor); color: var(--ide-editor-fg); }
+   滚动归 Monaco（overflow:hidden ⛔ 宿主再滚＝双滚轴）；编辑器底色走 Monaco 主题（vv-dark/vv-light）。
+   R367：源码格长出工具条 → .vv-source 改吃列 flex 剩高（height:100% 退役——工具条＋满格＝溢出面板）。 */
+.vv-source-pane { height: 100%; min-height: 0; display: flex; flex-direction: column; background: var(--ide-editor); }
+.vv-source { flex: 1 1 auto; min-height: 0; overflow: hidden; background: var(--ide-editor); color: var(--ide-editor-fg); }
+/* R367／#202：源码格工具条——「编译并查看电路」把这份源码送上壳内画布格（ideBus 事件开格）。 */
+.vv-source-head {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--ide-border);
+}
+.vv-source-act {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: 1px solid var(--ide-border-strong);
+  border-radius: 6px;
+  color: var(--ide-link);
+  padding: 4px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.vv-source-act:hover { background: var(--ide-list-hover); }
+.vv-source-act .codicon { font-size: 14px; flex: none; }
+
+/* R367／#202：面板宿主容器（画布/文档格共用）——contain: layout 把面板内的布局/重排圈在盒内，
+   且让 fixed 悬浮件（画布的 AI 浮钮等）的包含块锚回面板盒（⛔ 锚到窗口＝浮出壳外）；
+   overflow:hidden 兜底面板内滚动不外溢整壳。 */
+.ide-panel-host {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  contain: layout;
+  background: var(--ide-editor);
+}

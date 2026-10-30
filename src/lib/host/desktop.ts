@@ -131,8 +131,24 @@ export function bridgeAgentApproval(approvalId: string, approved: boolean): Prom
 export function bridgeWriteTextFile(path: string, content: string, overwrite?: boolean): Promise<WriteReceipt> {
   return rpc<WriteReceipt>('writeTextFile', { path, content, ...(overwrite === undefined ? {} : { overwrite }) });
 }
-/** ?src=<relpath> 参数（home→index.html 的交接口：这颗画布该编译工程里的哪份源码）；无则 null。 */
+/**
+ * R367／#202：`?src=` 的免 URL 覆盖。画布/文档要嵌进 dockview 工作台——嵌进子面板的窗
+ * 改不了自己的 location.search ⇒ 编译目标由宿主塞进内存这颗覆盖值交，URL 正则只兜
+ * 独立开窗的老路。`null`＝撤覆盖、回到 URL 行为；⚠ 判据用 `!== null`（null 是签名
+ * `v: string | null` 里唯一的『没覆盖』哨兵），其余值原样照传——判空/校验是消费点的
+ * 事，这里⛔ 加戏。
+ */
+let srcOverride: string | null = null;
+/** 写 `?src=` 的内存覆盖值（R367／#202）；`null`＝撤覆盖。 */
+export function setSrcOverride(v: string | null): void {
+  srcOverride = v;
+}
+
+/** ?src=<relpath> 参数（home→index.html 的交接口：这颗画布该编译工程里的哪份源码）；无则 null。
+ *  R367／#202：有覆盖值（setSrcOverride 塞过非 null）⇒ 直接返回它，下面的 URL 正则不跑——
+ *  真值主人只有这一处，⛔ 让调用点各自再判一遍覆盖。 */
 export function srcParam(): string | null {
+  if (srcOverride !== null) return srcOverride;
   const m = /[?&]src=([^&]+)/.exec(location.search);
   if (!m) return null;
   try { return decodeURIComponent(m[1]); } catch { return null; }

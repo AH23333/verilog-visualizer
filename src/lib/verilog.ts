@@ -1,4 +1,5 @@
 import { yosys2digitaljs, io_ui } from 'yosys2digitaljs/core';
+import { ensureYosys } from './globals';
 import { normalizeIoLabels, renameAutoCells, assignAutoNetNames } from './verilogCircuit';
 import { parseVerilogModules, parseVerilogInstances, validateModuleInterfaces, stripBom, parseInstantiations, type ValidationError } from './verilogParse';
 import { findNetConflicts, stripExtraDrivers, normalizeStdDffCells, conflictText, PORT_DRIVER_PREFIX, type NetConflict } from './verilogConflicts';
@@ -75,6 +76,10 @@ export async function initYosys(): Promise<YosysModule> {
 
   const logLines: string[] = [];
   initPromise = (async () => {
+    // R367／#202：全局脚本改惰性加载——走到这里说明真有人要综合了，当场把
+    // yosys.browser.js 注上 window（已在场＝立刻 resolve）。下面的原检查保留：
+    // 注入失败/装歪了仍有这句诚实报错兜底。
+    await ensureYosys();
     if (typeof window.Yosys !== 'function') {
       throw new Error('window.Yosys is not available. Ensure yosys.browser.js is loaded.');
     }
