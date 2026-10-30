@@ -2096,6 +2096,11 @@ fn gate_rpc(method: &str, args: &Value, contract: &Value, grants: &crate::gates:
 // 同值由 tauriMirror 三颗钉各管一头——改正本不改这里＝vitest 红，⛔ 靠这里悄悄放宽。
 const SOURCE_WRITE_EXT: [&str; 6] = ["v", "sv", "vh", "svh", "md", "txt"];
 const TEXT_WRITE_CAP: u64 = 256 * 1024;
+// R368（审查 P0-4）：文件操作族四颗的随行帽——递归删除要**整棵树先进快照网**才许删（删了没档比不删更坏），
+// 网吃得下就整棵进（同一颗 seq、一行 index 一颗档），吃不下就整颗拒删（拆成逐档删，每一颗都留版）。
+// 两颗帽都是产品裁量（与 SCAN_CAP 同族的"够用且⛔ 让 .vv/ 长成盘洞"），由 delete_path_at 的拒单句子点名。
+const DELETE_SNAPSHOT_FILES_CAP: usize = 200;
+const DELETE_SNAPSHOT_BYTES_CAP: u64 = 64 * 1024 * 1024;
 // 跳目录名册与"点开头"⛔ 再抄一份——上面 266 行的 SCAN_EXCLUDE_DIRS/is_excluded_dir_name 就是那颗主人（R186 登过册的同款"第二真源"陷阱）。
 
 /// 落一笔正文（六拒＝工程外/跳目录/射程/帽/覆写承认/父目录）。rel 必须已过 api_rel。
@@ -2174,6 +2179,392 @@ fn write_text_file_at(root: &Path, args: Value) -> Result<Value, String> {
     let content = args.get("content").and_then(|v| v.as_str()).ok_or_else(|| errf("BAD_ARGS", "writeTextFile 的 content ⛔ 不是字符串"))?;
     let overwrite = args.get("overwrite").and_then(|v| v.as_bool()).unwrap_or(false);
     write_text_at(root, &rel, content, overwrite, "writeTextFile")
+}
+
+/* ── R368（审查 P0-4）：文件操作族四颗（createFile／createFolder／renamePath／deletePath）────────
+ * 桌面用户面的写枪此前只有 writeTextFile 一颗——建/改/删三族都⛔ 落地（审查 P0-4 的欠账）。
+ * 纪律正本就是上面那颗 `write_text_at`：工程根 confinement（`api_rel` 拒绝对路径／`..`）＋跳目录集
+ * ＋射程白名单＋字节帽＋冲突当面拒＋写前快照；审计行由 `rpc_reply` 统一落（auto／denied 一枪一行），
+ * 这里⛔ 再记一遍。⛔ mcpserver.rs 的 MCP 工具注册表本刀不动——agent 面注册＝另一刀。
+ *
+ * 名册形状：这四颗是 **deskLocal**——只长在桌面 vvh_request 臂上，⛔ 进 `shared/apiRequired.json`
+ * （那本册的 methods／required 与契约 rpc 面由 rosterCounts/argTypesRoster 钉成一张等式，其中
+ * required 那一段的键必须⇔契约里标 rpc 的工具；本族的契约射程归扩展壳 `fs.*` 工具＝MCP/tool 线，
+ * 塞进 required 段就把那头顶红了）。必填与形状由各臂用 `arg_str`/`arg_str_or` 自守（#135 那颗
+ * reader；缺/错型＝BAD_ARGS），`gate_rpc` 对"契约查无此 ref"照旧放行＝桌面自己私有的一条线
+ * （那格注释写在 gate_rpc 头上）。分岔登记＝tests/unit/tauriMirror.test.ts 的 DESK_LOCAL_RPC
+ * ＋tests/unit/vscodeShell.test.ts 的 DESK_ONLY_RPC（桌面桥 `desktop.ts` 是前端唯一调用点）。
+ *
+ * 分工（两颗主人，⛔ 互相顶）：画布文档域 `.djs` 的**新建**走既有 `newDoc`（补扩展名＋重名递增＋
+ * 当场开档——那颗的用户语义是"给我起一份能编辑的画布"，⛔ 塞进这族的"建一颗空档"里）；
+ * 本族对 `.djs` 只管改名/删除（改/删是文件操作，新建不是）。
+ */
+
+/// 跳目录闸的共享件（`write_text_at` 那颗判法收出来给本族共用）：rel 的**目录段**都⛔ 踩跳目录集；
+/// `with_tail`＝终点本身也是目录（建夹／改夹／删夹连末段一起查——落成 `dist` 这类名字的目录＝同一件事）。
+fn refuse_excluded_dirs(rel: &str, label: &str, verb: &str, with_tail: bool) -> Result<(), String> {
+    let segs: Vec<&str> = rel.split('/').filter(|s| !s.is_empty()).collect();
+    let n = segs.len().saturating_sub(if with_tail { 0 } else { 1 });
+    if let Some(d) = segs[..n].iter().find(|s| is_excluded_dir_name(s)) {
+        return Err(errf("BAD_REQUEST", format!(
+            "{label} 没{verb}：「{d}/」在被跳过的目录集里（构建产物与依赖目录⛔ 归本工具改）")));
+    }
+    Ok(())
+}
+
+/// createFile 桌面实装（R368）：空档落盘。拒单照 `write_text_at` 收窄成五道——没有"已在盘上带
+/// overwrite"那一支：已存在**永远**拒（覆盖是 writeTextFile 带 overwrite:true 的活，⛔ 静默顶掉）；
+/// 父目录不在＝拒（建夹是 createFolder 的活，⛔ 隐式建夹）。content 缺席＝空档（显式空串同款）。
+fn create_file_at(root: &Path, args: Value) -> Result<Value, String> {
+    let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
+    if raw.is_empty() {
+        return Err(errf("BAD_ARGS", "createFile 的 path ⛔ 是空串（必填空串也算在场，形状在这里验）"));
+    }
+    let rel = api_rel(raw)?;
+    let content = arg_str_or(&args, "content", "createFile", "")?;
+    refuse_excluded_dirs(&rel, "createFile", "建", false)?;
+    let ext = ext_of(&rel);
+    if ext == "djs" {
+        return Err(errf("BAD_REQUEST", format!(
+            "createFile 没建：.{ext} 是画布文档域——建画布走 newDoc（分工：createFile 只管源码与文本，两颗主人⛔ 互相顶）")));
+    }
+    if !SOURCE_WRITE_EXT.contains(&ext.as_str()) {
+        return Err(errf("BAD_REQUEST", format!(
+            "createFile 没建：.{}⛔ 在写面射程里（只建 {}）",
+            if ext.is_empty() { "(无后缀)".to_string() } else { ext },
+            SOURCE_WRITE_EXT.join("/"))));
+    }
+    let bytes = content.as_bytes();
+    if bytes.len() as u64 > TEXT_WRITE_CAP {
+        return Err(errf("TOO_LARGE", format!("createFile 没建：正文 {} 字节超帽 {}", bytes.len(), TEXT_WRITE_CAP)));
+    }
+    let path = root.join(&rel);
+    if path.exists() {
+        let size = fs::metadata(&path).ok().map(|m| m.len()).unwrap_or(0);
+        return Err(errf("BAD_REQUEST", format!(
+            "createFile 没建：{rel} 已在盘上（{size} 字节）——覆盖那一步走 writeTextFile 带 overwrite:true，⛔ 静默顶掉")));
+    }
+    if let Some(parent) = path.parent() {
+        if !parent.exists() {
+            return Err(errf("NOT_FOUND", format!(
+                "createFile 没建：父目录不在（{}）——建夹是 createFolder 的活，⛔ 隐式建夹", parent.display())));
+        }
+    }
+    // 写前快照＝writeTextFile 那颗网：新建本来不存在 ⇒ 网的第②支（没有上一版可留）⇒ 回包 snapshot=null。
+    crate::snapshots::write_with_snapshot(root, &path, bytes)
+        .map_err(|e| errf("HANDLER_ERROR", format!("createFile 写盘失败：{e}")))?;
+    Ok(json!({ "path": rel, "bytes": bytes.len(), "created": true, "snapshot": Value::Null }))
+}
+
+/// createFolder 桌面实装（R368）：幂等建夹（mkdir -p 式——缺的中间层一起补；重跑同一枪＝ok 且
+/// `created:false`，VS Code 语义）。已被一颗**文件**占名＝拒（目录与文件⛔ 互顶，那⛔ 是幂等能抹平的形状）。
+fn create_folder_at(root: &Path, args: Value) -> Result<Value, String> {
+    let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
+    if raw.is_empty() {
+        return Err(errf("BAD_ARGS", "createFolder 的 path ⛔ 是空串（必填空串也算在场，形状在这里验）"));
+    }
+    let rel = api_rel(raw)?;
+    refuse_excluded_dirs(&rel, "createFolder", "建", true)?;
+    let path = root.join(&rel);
+    if path.is_dir() {
+        // 幂等那格：ok 而盘上一颗字节不动；`created:false`＝"已在"那句真话（审计行照记，verdict auto）。
+        return Ok(json!({ "path": rel, "created": false }));
+    }
+    if path.exists() {
+        return Err(errf("BAD_REQUEST", format!("createFolder 没建：{rel} 已被一颗文件占着——目录与文件同名⛔ 互顶")));
+    }
+    fs::create_dir_all(&path).map_err(|e| errf("HANDLER_ERROR", format!("createFolder 没建：{rel}（{e}）")))?;
+    Ok(json!({ "path": rel, "created": true }))
+}
+
+/* ── 「绑定不孤儿」（R368）：改名/删除一颗 .djs 时它那张层表的随迁 ──────────────────────────
+ * 实读的存储形状（`write_doc_table_at`/`doc_table_rel` 那条线）：表＝**文档所在目录**的一颗
+ * `.verilogviz.json`；bindings 的键＝`{本层宿主名}::{实例}`、值＝**相对那张表所在目录**的部件名
+ * （协议 §5 v0.4）。所以"把表随迁"拆成两件事：
+ *  ① host==本档 的条目（本档自己的绑定）：改名＝搬到新层表（同目录＝原地换 host 名；跨目录＝值按
+ *     新层折——`layer_value`/`resolve_layer_value` 是 doc_layer_write 同一颗折法的主人）；
+ *     删除＝摘除（host 档都没了，条目留下去就是孤儿）。
+ *  ② 同表里**值**指向本档的别档条目（本档被别档当部件绑着）：改名＝值就地改指新落点；删除＝写空值
+ *     （读侧 `layer_fold` 对空值＝取消那一条——v0.4 本来就有的删绑语义，⛔ 留一条指空的值）。
+ * 表在而读不出／bindings 形状坏＝**整颗拒单**（HANDLER_ERROR）：迁一半留孤儿比不改名更贵。
+ * 层表**之外**的别档引用⛔ 随迁：为一次改名去改写全工程每张表＝越权（v0.4 判据＝只动本文档条目），
+ * 那类引用的读端在编译期有显式的"读不到部件"兜底——响的那句真话，好过静默改写别档。
+ */
+/// 读一张层表。`Ok(None)`＝表不在盘上（无绑定可迁，一颗字节不动）；`Err`＝表在而读不出/形状坏——
+/// 调用方整颗拒单。回（表路径，整颗 JSON，bindings 折本）。
+fn load_meta_table(root: &Path, dir: &str) -> Result<Option<(PathBuf, Value, serde_json::Map<String, Value>)>, String> {
+    let rel = meta_path(dir);
+    let path = root.join(&rel);
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let bad = || errf("HANDLER_ERROR", format!(
+        "改名/删除没做成：{rel} 读不出或形状坏——带着一张读不出的绑定表动档会留孤儿条目，先修好那张表"));
+    let obj = read_json(&path).ok_or_else(bad)?;
+    let bindings = match obj.get("bindings") {
+        None => serde_json::Map::new(),                              // 没这段＝没有绑定可迁（写侧同款默认）
+        Some(b) => b.as_object().cloned().ok_or_else(bad)?,          // 有而形状坏＝拒
+    };
+    Ok(Some((path, obj, bindings)))
+}
+
+/// renamePath 的随迁：本档条目搬到新层表＋同表值引用改指。回 (搬了几条, 改指了几条)。
+/// 写序＝新层表先落、旧层表后落（中途写败＝整颗拒、档名未动；重试收敛：重读旧表重折，
+/// 新层表同键同值幂等重插）。同目录改名＝一张表原地换 host 名（只写一次）。
+fn migrate_doc_table_for_rename(root: &Path, from: &str, to: &str) -> Result<(usize, usize), String> {
+    let from_dir = dir_rel_of(from);
+    let Some((table_path, obj, bindings)) = load_meta_table(root, &from_dir)? else {
+        return Ok((0, 0));
+    };
+    let base_from = rel_from(&from_dir, from);
+    let to_dir = dir_rel_of(to);
+    let base_to = rel_from(&to_dir, to);
+    let resolves_to_from = |v: &str| resolve_layer_value(&from_dir, v) == from;
+    let mut moved: Vec<(String, String)> = Vec::new();       // (实例, 根相对部件名)
+    let mut relinked = 0usize;
+    for (k, v) in bindings.iter() {
+        let val = str_of(v);
+        let (host, inst) = split_binding_key(k);
+        if host == base_from {
+            moved.push((inst.to_string(), resolve_layer_value(&from_dir, &val)));
+        } else if resolves_to_from(&val) {
+            relinked += 1;
+        }
+    }
+    if moved.is_empty() && relinked == 0 {
+        return Ok((0, 0));        // 这张表没本档的份——一颗字节不动
+    }
+    // 旧层表折出"剩下的"：本档条目摘走，别档指过来的值改指新落点（仍相对旧表所在目录）。
+    let mut next = serde_json::Map::new();
+    for (k, v) in bindings.iter() {
+        let val = str_of(v);
+        let (host, _) = split_binding_key(k);
+        if host == base_from {
+            continue;
+        }
+        if resolves_to_from(&val) {
+            next.insert(k.clone(), Value::String(rel_from(&from_dir, to)));
+        } else {
+            next.insert(k.clone(), Value::String(val));
+        }
+    }
+    if from_dir == to_dir {
+        // 同层：新 host 名的条目落回同一张表（值不变——同一颗目录作基准）。
+        for (inst, root_rel) in &moved {
+            next.insert(join_binding_key(&base_to, inst), Value::String(layer_value(&to_dir, root_rel)));
+        }
+        let mut obj_out = obj;
+        obj_out["bindings"] = Value::Object(next);
+        write_json(root, &table_path, &obj_out)?;
+        return Ok((moved.len(), relinked));
+    }
+    // 跨层：新层表（可能不存在＝新建）先落；再落旧层表。
+    let (to_path, mut to_obj, mut to_bindings) = match load_meta_table(root, &to_dir)? {
+        None => (root.join(meta_path(&to_dir)), json!({}), serde_json::Map::new()),
+        Some(triple) => triple,
+    };
+    if !to_obj.is_object() {
+        to_obj = json!({});
+    }
+    for (inst, root_rel) in &moved {
+        to_bindings.insert(join_binding_key(&base_to, inst), Value::String(layer_value(&to_dir, root_rel)));
+    }
+    to_obj["bindings"] = Value::Object(to_bindings);
+    write_json(root, &to_path, &to_obj)?;
+    let mut obj_out = obj;
+    obj_out["bindings"] = Value::Object(next);
+    write_json(root, &table_path, &obj_out)?;
+    Ok((moved.len(), relinked))
+}
+
+/// deletePath 的清表：本档条目摘除＋同表值引用写空（读侧取消那一条）。回 (摘了几条, 取消了几条)。
+fn cleanup_doc_table_for_delete(root: &Path, rel: &str) -> Result<(usize, usize), String> {
+    let dir = dir_rel_of(rel);
+    let Some((table_path, obj, bindings)) = load_meta_table(root, &dir)? else {
+        return Ok((0, 0));
+    };
+    let base = rel_from(&dir, rel);
+    let mut next = serde_json::Map::new();
+    let mut removed = 0usize;
+    let mut killed = 0usize;
+    for (k, v) in bindings.iter() {
+        let val = str_of(v);
+        let (host, _) = split_binding_key(k);
+        if host == base {
+            removed += 1;         // 本档自己的绑定＝跟着档走
+            continue;
+        }
+        if resolve_layer_value(&dir, &val) == rel {
+            killed += 1;          // 别档指过来的值＝写空＝读侧取消（layer_fold 的空值语义）
+            next.insert(k.clone(), Value::String(String::new()));
+        } else {
+            next.insert(k.clone(), Value::String(val));
+        }
+    }
+    if removed == 0 && killed == 0 {
+        return Ok((0, 0));
+    }
+    let mut obj_out = obj;
+    obj_out["bindings"] = Value::Object(next);
+    write_json(root, &table_path, &obj_out)?;
+    Ok((removed, killed))
+}
+
+/// 一棵子树的清单（根相对名＋字节数）。帽与深度的判在调用方——这里只把树走直。
+/// ⚠ 只递归真目录（read_dir 的 file_type ⛔ 跟 symlink/junction——盘上的环⛔ 变成死递归）。
+fn walk_subtree(prefix: &str, path: &Path, depth: usize, files: &mut Vec<(String, u64)>, dirs: &mut usize) -> Result<(), String> {
+    if depth > SCAN_DEPTH as usize {
+        return Err(errf("BAD_REQUEST", format!(
+            "{prefix} 下那棵树比盘点深度还深——先手动收浅再动（帽与盘点同一颗：SCAN_DEPTH={SCAN_DEPTH}）")));
+    }
+    let rd = fs::read_dir(path).map_err(|e| errf("HANDLER_ERROR", format!("读 {prefix} 失败：{e}")))?;
+    for e in rd {
+        let e = e.map_err(|e| errf("HANDLER_ERROR", format!("读 {prefix} 失败：{e}")))?;
+        let ft = e.file_type().map_err(|e| errf("HANDLER_ERROR", format!("读 {prefix} 失败：{e}")))?;
+        let name = e.file_name().to_string_lossy().replace('\\', "/");
+        let rel = if prefix.is_empty() { name } else { format!("{prefix}/{name}") };
+        if ft.is_dir() {
+            *dirs += 1;
+            walk_subtree(&rel, &e.path(), depth + 1, files, dirs)?;
+        } else if ft.is_file() {
+            let size = e.metadata().map(|m| m.len()).unwrap_or(0);
+            files.push((rel, size));
+        }
+    }
+    Ok(())
+}
+
+/// renamePath 桌面实装（R368）：工程内改档/改夹名。双端 confinement；from 缺＝NOT_FOUND；
+/// to 已在＝拒（⛔ 静默顶替）；文件改名的 to 后缀要过写面射程＋`.djs`（目录改名没有后缀那一维）。
+/// `.djs` 的层表随档走（「绑定不孤儿」那段注释）；`.djs` 集合变了推 siblings，动了表推 bindingsChanged。
+fn rename_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
+    let from = api_rel(arg_str(&args, "from", "renamePath")?)?;
+    let to = api_rel(arg_str(&args, "to", "renamePath")?)?;
+    if from == to {
+        return Err(errf("BAD_REQUEST", format!("renamePath 没改：from 与 to 是同一颗（{from}）")));
+    }
+    let src = root.join(&from);
+    if !src.exists() {
+        return Err(errf("NOT_FOUND", format!("renamePath 没改：{from} 不在盘上")));
+    }
+    let is_dir = src.is_dir();
+    refuse_excluded_dirs(&from, "renamePath", "改", is_dir)?;
+    refuse_excluded_dirs(&to, "renamePath", "改", is_dir)?;
+    let dst = root.join(&to);
+    if dst.exists() {
+        return Err(errf("BAD_REQUEST", format!(
+            "renamePath 没改：{to} 已在盘上——⛔ 静默顶替（要顶就先明着删/改那颗）")));
+    }
+    if let Some(parent) = dst.parent() {
+        if !parent.exists() {
+            return Err(errf("NOT_FOUND", format!(
+                "renamePath 没改：落点的父目录不在（{}）——建夹是 createFolder 的活，⛔ 隐式建夹", parent.display())));
+        }
+    }
+    if !is_dir {
+        let ext = ext_of(&to);
+        if !(SOURCE_WRITE_EXT.contains(&ext.as_str()) || ext == "djs") {
+            return Err(errf("BAD_REQUEST", format!(
+                "renamePath 没改：.{}⛔ 在写面射程里（只改 {} 加 .djs）",
+                if ext.is_empty() { "(无后缀)".to_string() } else { ext },
+                SOURCE_WRITE_EXT.join("/"))));
+        }
+    }
+    let djs_touch = if is_dir {
+        // 整夹改名：夹里的 .djs 全都换了根相对名（集合变了）——扫一遍才知道要不要推 siblings。
+        // 扫失败（超深树等）按"要推"落：多推一次刷新是便宜的，漏推一次＝画布部件清单悄悄发陈。
+        let mut inner: Vec<(String, u64)> = Vec::new();
+        let mut inner_dirs = 0usize;
+        walk_subtree(&from, &src, 0, &mut inner, &mut inner_dirs)
+            .map(|_| inner.iter().any(|(r, _)| ext_of(r) == "djs"))
+            .unwrap_or(true)
+    } else {
+        ext_of(&from) == "djs" || ext_of(&to) == "djs"
+    };
+    let (moved, relinked) = if !is_dir && ext_of(&from) == "djs" {
+        migrate_doc_table_for_rename(root, &from, &to)?
+    } else {
+        (0, 0)
+    };
+    fs::rename(&src, &dst).map_err(|e| errf("HANDLER_ERROR", format!("renamePath 没改：{from} → {to}（{e}）")))?;
+    if djs_touch {
+        push("siblings");
+    }
+    if moved + relinked > 0 {
+        push("bindingsChanged");
+    }
+    Ok(json!({ "from": from, "to": to, "rebound": moved, "relinked": relinked }))
+}
+
+/// deletePath 桌面实装（R368）：文件/目录皆可（目录＝递归）。删前快照——文件那一版网里在
+/// （索引 newBytes=0，`restore` 按档名退得回来）；目录的树进**同一颗 seq**（一行 index 一颗档）。
+/// 帽咬住了就**整颗拒删**（颗数/字节/树深——拆成逐档删，每一颗都留版；⛔ 删了没档、⛔ 假装留了档；
+/// 空目录没有可留的 ⇒ snapshot:null＋snapshotWhy 说真话）。`.djs` 受「绑定不孤儿」纪律（清表那段）。
+fn delete_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
+    let rel = api_rel(arg_str(&args, "path", "deletePath")?)?;
+    // 跳目录闸放在在场判断**前面**（write_text_at 同序）：名字在跳目录集里＝连「在不在盘上」都⛔ 泄漏；
+    // 末段也查（删的目标可能就是那颗目录本身）。
+    refuse_excluded_dirs(&rel, "deletePath", "删", true)?;
+    let path = root.join(&rel);
+    if !path.exists() {
+        return Err(errf("NOT_FOUND", format!("deletePath 没删：{rel} 不在盘上")));
+    }
+    let is_dir = path.is_dir();
+    if !is_dir {
+        let is_doc = ext_of(&rel) == "djs";
+        let (removed, killed) = if is_doc { cleanup_doc_table_for_delete(root, &rel)? } else { (0, 0) };
+        let seq = crate::snapshots::delete_with_snapshot(root, &path)
+            .map_err(|e| errf("HANDLER_ERROR", format!("deletePath 没删：留档写不成（{e}）——盘上原封不动")))?;
+        if is_doc || rel.ends_with(META_FILE) {
+            // 本档是 .djs（部件集合变了）或删的就是那张层表本身——绑定视图都要刷。
+            push("siblings");
+            if removed + killed > 0 || rel.ends_with(META_FILE) {
+                push("bindingsChanged");
+            }
+        }
+        return Ok(json!({
+            "path": rel, "removed": { "files": 1, "dirs": 0 },
+            "snapshot": seq, "rebound": removed, "relinked": killed,
+        }));
+    }
+    // 目录：先数（颗数/字节/有没有 .djs 与层表），帽住了整颗拒——⛔ 删到一半才发现进不了网。
+    let mut files: Vec<(String, u64)> = Vec::new();
+    let mut dirs = 0usize;
+    walk_subtree(&rel, &path, 0, &mut files, &mut dirs)?;
+    let total_bytes: u64 = files.iter().map(|(_, n)| *n).sum();
+    if files.len() > DELETE_SNAPSHOT_FILES_CAP {
+        return Err(errf("TOO_LARGE", format!(
+            "deletePath 没删：目录里 {} 颗文件超过删前留档帽 {DELETE_SNAPSHOT_FILES_CAP}——拆成逐档删（每一颗都留版），⛔ 删了没档",
+            files.len())));
+    }
+    if total_bytes > DELETE_SNAPSHOT_BYTES_CAP {
+        return Err(errf("TOO_LARGE", format!(
+            "deletePath 没删：目录合计 {total_bytes} 字节超过删前留档帽 {DELETE_SNAPSHOT_BYTES_CAP}——先手动清大件再删，⛔ 删了没档")));
+    }
+    let rels: Vec<PathBuf> = files.iter().map(|(r, _)| PathBuf::from(r)).collect();
+    let seq = if files.is_empty() {
+        fs::remove_dir_all(&path).map_err(|e| errf("HANDLER_ERROR", format!("deletePath 没删：{rel}（{e}）")))?;
+        None
+    } else {
+        Some(crate::snapshots::delete_tree_with_snapshot(root, &path, &rels)
+            .map_err(|e| errf("HANDLER_ERROR", format!("deletePath 没删：留档写不成（{e}）——盘上原封不动")))?)
+    };
+    let touched_djs = files.iter().any(|(r, _)| ext_of(r) == "djs");
+    let touched_table = files.iter().any(|(r, _)| r.ends_with(META_FILE));
+    if touched_djs {
+        push("siblings");
+    }
+    if touched_djs || touched_table {
+        push("bindingsChanged");
+    }
+    let mut out = json!({
+        "path": rel, "removed": { "files": files.len(), "dirs": dirs },
+        "snapshot": seq, "rebound": 0, "relinked": 0,
+    });
+    if seq.is_none() {
+        out["snapshotWhy"] = json!("目录里没有可留档的文件（空目录/纯夹）——没有上一版可留");
+    }
+    Ok(out)
 }
 
 /// `listSnapshots`（#191 消费端）：这一档留过哪几版。回包把"列出来的颗数"与"帽前那颗数"分开口说，
@@ -2310,6 +2701,12 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &Sp
         }
         // R318／#193：三颗 fs 臂同样化 root 直调（State 壳溶解，零行为差——见 publishProblems 那条注）。
         "writeTextFile" => write_text_file_at(root, args),
+        // R368（审查 P0-4）：文件操作族四颗（deskLocal——名册形状、分岔登记与 ⛔MCP 注册表的口径
+        // 见 create_file_at 头上那段；改/删后的 siblings/bindingsChanged 走与写臂同一颗 push 出口）。
+        "createFile" => create_file_at(root, args),
+        "createFolder" => create_folder_at(root, args),
+        "renamePath" => rename_path_at(root, push, args),
+        "deletePath" => delete_path_at(root, push, args),
         // R289／#191 回退网的消费端：版本清单＋退回一版（两壳同名臂，实体＝`rollback.rs` ／ TS `rollback.ts`）。
         "listSnapshots" => list_snapshots_at(root, args),
         "restoreSnapshot" => restore_snapshot_at(root, args),
@@ -4032,6 +4429,7 @@ mod write_tests {
     }
 
     /// R272 证人①：那颗表落不下去时，**调用方拿得到下落**（旧形＝`write_json` 交 `()`、错误被 `let _ =` 吞掉，
+    /// R272 证人①：那颗表落不下去时，**调用方拿得到下落**（旧形＝`write_json` 交 `()`、错误被 `let _ =` 吞掉，
     /// 于是 `setDocBindings` 回 `Ok(表名)`、通道照发 `bindingsWritten written:N`、账照记 `auto`＝三张脸同谎）。
     #[test]
     fn binding_table_write_failure_reaches_the_caller() {
@@ -4069,5 +4467,312 @@ mod write_tests {
         assert!(swallowed.is_empty(), "这些行的落盘下落被丢掉（写不成而调用方一个字都⛔ 知道）：{swallowed:?}");
         let old_shape = "        let _ = fs::write(path, serde_json::to_string_pretty(value).unwrap_or_default());";
         assert!(old_shape.contains("let _ = fs::write("), "反件串自己都不带那颗形状＝谓词聋了");
+    }
+}
+
+/* ── R368（审查 P0-4）：文件操作族四颗的自检 ────────────────────────────────────────────
+ * 形状照 write_tests 的成对夹具（临时工程根、拒单验码、盘上读回）。每颗至少：ok 路＋confinement 拒
+ * ＋白名单拒＋冲突拒；绑定随迁另有专门的案（同层换名／跨层折值／坏表整颗拒）。
+ */
+#[cfg(test)]
+mod file_op_tests {
+    use super::*;
+
+    fn tmp(tag: &str) -> PathBuf {
+        let p = std::env::temp_dir().join(format!("vv-fop-{tag}-{}-{}", std::process::id(), crate::audit::trace_id()));
+        let _ = fs::remove_dir_all(&p);
+        fs::create_dir_all(&p).unwrap();
+        p
+    }
+
+    /// 推送记录器／哑口／哨兵（形状照 write_tests 的 dead_fx 那族：fn 项＝'static）。
+    fn push_sink(_op: &str) {}
+    fn push_panic(op: &str) { panic!("这颗案⛔ 推送（摸到 {op}）"); }
+
+    // ── createFile ────────────────────────────────────────────────────────────
+
+    #[test]
+    fn create_file_writes_a_slot_and_refuses_conflicts_off_roster_names_and_missing_parents() {
+        let root = tmp("cf");
+        // ok 路：带正文与空正文都合法；回包含落点相对名与字节数；新建 snapshot=null（网②支＝没有上一版）。
+        let ok = create_file_at(&root, json!({ "path": "top.v", "content": "module top; endmodule" })).expect("正常建应过");
+        assert_eq!(ok["path"], json!("top.v"));
+        assert_eq!(ok["bytes"], json!(21));
+        assert_eq!(ok["created"], json!(true));
+        assert_eq!(ok["snapshot"], Value::Null);
+        assert_eq!(fs::read_to_string(root.join("top.v")).unwrap(), "module top; endmodule");
+        let empty = create_file_at(&root, json!({ "path": "notes.md" })).expect("content 缺席＝空档是正当下落");
+        assert_eq!(empty["bytes"], json!(0));
+        assert!(root.join("notes.md").is_file());
+        // 冲突拒：已存在永远拒（覆盖走 writeTextFile 带 overwrite），盘上原封不动。
+        let dup = create_file_at(&root, json!({ "path": "top.v", "content": "x" })).unwrap_err();
+        assert!(dup.starts_with("[API_BAD_REQUEST]") && dup.contains("writeTextFile"), "{dup}");
+        assert_eq!(fs::read_to_string(root.join("top.v")).unwrap(), "module top; endmodule", "拒单＝原档一个字节没动");
+        // 白名单拒：射程外、无后缀；.djs 拒并指回 newDoc（分工两颗主人）。
+        assert!(create_file_at(&root, json!({ "path": "a.js" })).unwrap_err().contains("射程"));
+        assert!(create_file_at(&root, json!({ "path": "Makefile" })).unwrap_err().contains("射程"));
+        let djs = create_file_at(&root, json!({ "path": "circuit.djs" })).unwrap_err();
+        assert!(djs.contains("newDoc"), "建画布的活指回 newDoc：{djs}");
+        // 父目录不在＝NOT_FOUND（建夹是 createFolder 的活，⛔ 隐式建夹）。
+        let orphan = create_file_at(&root, json!({ "path": "sub/gone.v" })).unwrap_err();
+        assert!(orphan.starts_with("[API_NOT_FOUND]") && orphan.contains("createFolder"), "{orphan}");
+        // 超帽＝TOO_LARGE（与 writeTextFile 同一颗帽）；跳目录＝拒（依赖目录⛔ 归本工具改）。
+        let big = "x".repeat((TEXT_WRITE_CAP + 1) as usize);
+        assert!(create_file_at(&root, json!({ "path": "big.v", "content": big })).unwrap_err().starts_with("[API_TOO_LARGE]"));
+        assert!(create_file_at(&root, json!({ "path": "node_modules/x.v" })).unwrap_err().contains("跳过"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn create_file_confines_to_the_project_root() {
+        let root = tmp("cfroot");
+        for bad in ["../evil.v", "a/../../evil.v", "C:/evil.v", "/abs/v.v"] {
+            let e = create_file_at(&root, json!({ "path": bad })).unwrap_err();
+            assert!(e.starts_with("[API_BAD_ARGS]"), "{bad} 要被 path 判据拒：{e}");
+            assert!(fs::read_dir(&root).unwrap().next().is_none(), "工程根⛔ 多出东西（{bad}）");
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    // ── createFolder ──────────────────────────────────────────────────────────
+
+    #[test]
+    fn create_folder_is_idempotent_mkdir_p_and_refuses_name_clashes_and_skipped_dirs() {
+        let root = tmp("cdir");
+        // ok 路：缺的中间层一起补（mkdir -p 式）；重跑同一枪＝ok 且 created:false。
+        let ok = create_folder_at(&root, json!({ "path": "src/tb" })).expect("建夹应过");
+        assert_eq!(ok["path"], json!("src/tb"));
+        assert_eq!(ok["created"], json!(true));
+        assert!(root.join("src/tb").is_dir());
+        let again = create_folder_at(&root, json!({ "path": "src/tb" })).expect("幂等＝重跑 ok");
+        assert_eq!(again["created"], json!(false), "已在＝created:false 那句真话");
+        assert_eq!(fs::read_dir(root.join("src/tb")).unwrap().count(), 0, "幂等那格一颗字节不动");
+        // 冲突拒：名字被一颗文件占着＝目录与文件互顶。
+        fs::write(root.join("plain.txt"), "x").unwrap();
+        let clash = create_folder_at(&root, json!({ "path": "plain.txt" })).unwrap_err();
+        assert!(clash.starts_with("[API_BAD_REQUEST]"), "{clash}");
+        // 跳目录拒：末段是目录名也要查（建一颗 dist 夹＝同一件事）；点开头同一条判法。
+        assert!(create_folder_at(&root, json!({ "path": "dist" })).unwrap_err().contains("跳过"));
+        assert!(create_folder_at(&root, json!({ "path": ".mine" })).unwrap_err().contains("跳过"));
+        // confinement。
+        assert!(create_folder_at(&root, json!({ "path": "../outside" })).unwrap_err().starts_with("[API_BAD_ARGS]"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    // ── renamePath ────────────────────────────────────────────────────────────
+
+    #[test]
+    fn rename_moves_a_file_and_refuses_missing_target_conflicts_and_off_roster_names() {
+        let root = tmp("rn");
+        fs::write(root.join("top.v"), "module top; endmodule").unwrap();
+        // ok 路：非 .djs 改名一颗推送都⛔ 发（哨兵闭包盯着）。
+        let ok = rename_path_at(&root, &push_panic, json!({ "from": "top.v", "to": "old-top.v" })).expect("正常改应过");
+        assert_eq!(ok["from"], json!("top.v"));
+        assert_eq!(ok["to"], json!("old-top.v"));
+        assert_eq!(ok["rebound"], json!(0));
+        assert!(!root.join("top.v").exists() && root.join("old-top.v").is_file(), "旧名让位、新名在");
+        assert_eq!(fs::read_to_string(root.join("old-top.v")).unwrap(), "module top; endmodule", "正文原样随迁");
+        // from 缺＝NOT_FOUND；同颗＝拒。
+        assert!(rename_path_at(&root, &push_sink, json!({ "from": "gone.v", "to": "x.v" })).unwrap_err().starts_with("[API_NOT_FOUND]"));
+        assert!(rename_path_at(&root, &push_sink, json!({ "from": "old-top.v", "to": "old-top.v" })).unwrap_err().contains("同一颗"));
+        // 冲突拒：to 已在盘上＝⛔ 静默顶替，被顶那颗原封不动。
+        fs::write(root.join("x.v"), "X").unwrap();
+        let dup = rename_path_at(&root, &push_sink, json!({ "from": "old-top.v", "to": "x.v" })).unwrap_err();
+        assert!(dup.starts_with("[API_BAD_REQUEST]") && dup.contains("顶替"), "{dup}");
+        assert_eq!(fs::read_to_string(root.join("x.v")).unwrap(), "X");
+        // 白名单 on to：射程外拒；.djs 是合法落点；落点的父目录不在＝NOT_FOUND（⛔ 隐式建夹）。
+        assert!(rename_path_at(&root, &push_sink, json!({ "from": "old-top.v", "to": "old-top.js" })).unwrap_err().contains("射程"));
+        assert!(rename_path_at(&root, &push_sink, json!({ "from": "old-top.v", "to": "notes/old-top.djs" })).unwrap_err().starts_with("[API_NOT_FOUND]"));
+        fs::create_dir_all(root.join("notes")).unwrap();
+        rename_path_at(&root, &push_sink, json!({ "from": "old-top.v", "to": "notes/old-top.djs" })).expect("to=.djs 合法");
+        assert!(root.join("notes/old-top.djs").is_file());
+        // confinement（双端）＋跳目录。
+        assert!(rename_path_at(&root, &push_sink, json!({ "from": "notes/old-top.djs", "to": "../out.djs" })).unwrap_err().starts_with("[API_BAD_ARGS]"));
+        assert!(rename_path_at(&root, &push_sink, json!({ "from": "../out.djs", "to": "in.djs" })).unwrap_err().starts_with("[API_BAD_ARGS]"));
+        assert!(rename_path_at(&root, &push_sink, json!({ "from": "x.v", "to": "node_modules/x.v" })).unwrap_err().contains("跳过"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn renaming_a_doc_in_place_migrates_its_entries_and_relinks_value_references() {
+        let root = tmp("rnmig");
+        fs::create_dir_all(root.join("sub")).unwrap();
+        fs::write(root.join("sub/a.djs"), r#"{"cells":[]}"#).unwrap();
+        fs::write(root.join("sub/adder.v"), "module adder; endmodule").unwrap();
+        // 层表（实存形状）：本档条目 a.djs::i1＝adder.v；别档条目 top.djs::u1 的值指向本档。
+        fs::write(root.join("sub/.verilogviz.json"),
+            r#"{"bindings":{"a.djs::i1":"adder.v","top.djs::u1":"a.djs"}}"#).unwrap();
+        let pushed: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+        let sink = |op: &str| pushed.borrow_mut().push(op.to_string());
+        let ok = rename_path_at(&root, &sink, json!({ "from": "sub/a.djs", "to": "sub/b.djs" })).expect("同层改名应过");
+        assert_eq!(ok["rebound"], json!(1), "本档条目跟着换 host 名");
+        assert_eq!(ok["relinked"], json!(1), "别档指过来的值就地改指");
+        let got = pushed.into_inner();
+        assert!(got.contains(&"siblings".to_string()) && got.contains(&"bindingsChanged".to_string()), "{got:?}");
+        let table = read_json(&root.join("sub/.verilogviz.json")).unwrap();
+        assert_eq!(table["bindings"]["b.djs::i1"], json!("adder.v"), "host 名随档走，值不动（同层）");
+        assert_eq!(table["bindings"]["top.djs::u1"], json!("b.djs"), "别档的值改指新落点");
+        assert!(table["bindings"].get("a.djs::i1").is_none(), "旧 host 名⛔ 留孤儿条目");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn moving_a_doc_across_dirs_refolds_values_into_a_new_layer_table() {
+        let root = tmp("rnxdir");
+        fs::create_dir_all(root.join("sub")).unwrap();
+        fs::create_dir_all(root.join("other")).unwrap();
+        fs::write(root.join("sub/a.djs"), r#"{"cells":[]}"#).unwrap();
+        fs::write(root.join("sub/adder.v"), "module adder; endmodule").unwrap();
+        fs::write(root.join("sub/.verilogviz.json"), r#"{"bindings":{"a.djs::i1":"adder.v"}}"#).unwrap();
+        rename_path_at(&root, &push_sink, json!({ "from": "sub/a.djs", "to": "other/b.djs" })).expect("跨层搬应过");
+        // 旧层：本档条目摘走（表还在——别档可能还有份）；新层：表真落盘，值按新层折。
+        let old_table = read_json(&root.join("sub/.verilogviz.json")).unwrap();
+        assert_eq!(old_table["bindings"], json!({}), "旧层⛔ 留孤儿 host 条目");
+        let new_table = read_json(&root.join("other/.verilogviz.json")).expect("新层表要真落盘");
+        assert_eq!(new_table["bindings"]["b.djs::i1"], json!("../sub/adder.v"), "值＝相对新表所在目录");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn renaming_a_doc_with_an_unreadable_table_is_refused_whole() {
+        let root = tmp("rnbad");
+        fs::create_dir_all(root.join("sub")).unwrap();
+        fs::write(root.join("sub/a.djs"), r#"{"cells":[]}"#).unwrap();
+        fs::write(root.join("sub/.verilogviz.json"), "不是 JSON").unwrap();
+        let e = rename_path_at(&root, &push_sink, json!({ "from": "sub/a.djs", "to": "sub/b.djs" })).unwrap_err();
+        assert!(e.starts_with("[API_HANDLER_ERROR]") && e.contains("孤儿"), "{e}");
+        assert!(root.join("sub/a.djs").is_file() && !root.join("sub/b.djs").exists(), "拒单＝档名没动");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn renaming_a_folder_moves_its_tables_with_it_and_pushes_siblings() {
+        let root = tmp("rndir");
+        fs::create_dir_all(root.join("sub")).unwrap();
+        fs::write(root.join("sub/a.djs"), r#"{"cells":[]}"#).unwrap();
+        fs::write(root.join("sub/adder.v"), "m").unwrap();
+        fs::write(root.join("sub/.verilogviz.json"), r#"{"bindings":{"a.djs::i1":"adder.v"}}"#).unwrap();
+        let pushed: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+        let sink = |op: &str| pushed.borrow_mut().push(op.to_string());
+        rename_path_at(&root, &sink, json!({ "from": "sub", "to": "sub2" })).expect("整夹改名应过");
+        assert!(root.join("sub2/a.djs").is_file() && !root.join("sub").exists());
+        let table = read_json(&root.join("sub2/.verilogviz.json")).unwrap();
+        assert_eq!(table["bindings"]["a.djs::i1"], json!("adder.v"), "表随夹走＝host 与值自洽（同一颗目录作基准）");
+        assert!(pushed.into_inner().contains(&"siblings".to_string()), "夹里带了 .djs＝集合变了要推");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    // ── deletePath ────────────────────────────────────────────────────────────
+
+    #[test]
+    fn delete_removes_a_file_into_the_rollback_net_and_the_slot_restores() {
+        let root = tmp("delf");
+        fs::write(root.join("top.v"), "OLD").unwrap();
+        let ok = delete_path_at(&root, &push_sink, json!({ "path": "top.v" })).expect("正常删应过");
+        assert_eq!(ok["removed"]["files"], json!(1));
+        assert_eq!(ok["removed"]["dirs"], json!(0));
+        let seq = ok["snapshot"].as_u64().expect("删＝留了版");
+        assert_eq!(fs::read_to_string(root.join(".vv/snapshots").join(seq.to_string()).join("top.v")).unwrap(), "OLD",
+            "槽里是删前原文");
+        assert!(!root.join("top.v").exists());
+        // 消费端真的认这颗槽：列得出、退得回（删错了退回来＝网的承诺）。
+        let out = crate::rollback::list_versions(&root, "top.v", 50);
+        assert_eq!(out.total, 1);
+        assert!(out.versions.iter().all(|v| v.present));
+        crate::rollback::restore(&root, "top.v", seq, SOURCE_READ_CAP_BYTES).expect("删掉的版要退得回来");
+        assert_eq!(fs::read_to_string(root.join("top.v")).unwrap(), "OLD");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn delete_walks_a_directory_counts_it_and_snapshots_the_tree_under_one_seq() {
+        let root = tmp("deld");
+        fs::create_dir_all(root.join("pkg/deep")).unwrap();
+        fs::create_dir_all(root.join("pkg/empty")).unwrap();
+        fs::write(root.join("pkg/a.v"), "A").unwrap();
+        fs::write(root.join("pkg/deep/b.sv"), "B").unwrap();
+        let ok = delete_path_at(&root, &push_sink, json!({ "path": "pkg" })).expect("目录删应过");
+        assert_eq!(ok["removed"]["files"], json!(2));
+        assert_eq!(ok["removed"]["dirs"], json!(2), "deep 与 empty 都要数进回包");
+        let seq = ok["snapshot"].as_u64().expect("树进了网");
+        assert!(root.join(".vv/snapshots").join(seq.to_string()).join("pkg/a.v").is_file());
+        assert!(root.join(".vv/snapshots").join(seq.to_string()).join("pkg/deep/b.sv").is_file());
+        assert!(!root.join("pkg").exists());
+        assert!(ok.get("snapshotWhy").is_none(), "留了档就⛔ 附「没留档」的 why");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn delete_of_an_empty_dir_says_snapshot_null_with_the_reason() {
+        let root = tmp("dele");
+        fs::create_dir_all(root.join("empty")).unwrap();
+        let ok = delete_path_at(&root, &push_sink, json!({ "path": "empty" })).expect("空目录照删");
+        assert_eq!(ok["snapshot"], Value::Null);
+        assert!(ok["snapshotWhy"].as_str().unwrap().contains("没有可留档"), "没档要说为什么：{ok}");
+        assert!(!root.join("empty").exists());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn delete_refuses_missing_paths_excluded_dirs_deep_trees_and_oversized_trees() {
+        let root = tmp("delx");
+        // 缺＝NOT_FOUND；confinement；跳目录（依赖目录连删也⛔——同一条纪律）。
+        assert!(delete_path_at(&root, &push_sink, json!({ "path": "gone.v" })).unwrap_err().starts_with("[API_NOT_FOUND]"));
+        assert!(delete_path_at(&root, &push_sink, json!({ "path": "../out.v" })).unwrap_err().starts_with("[API_BAD_ARGS]"));
+        assert!(delete_path_at(&root, &push_sink, json!({ "path": "node_modules" })).unwrap_err().contains("跳过"));
+        // 树深帽：比盘点深度还深的树整颗拒（⛔ 删到一半才发现进不了网）。
+        let mut deep = root.join("d");
+        fs::create_dir_all(&deep).unwrap();
+        for _ in 0..=SCAN_DEPTH {
+            deep = deep.join("d");
+            fs::create_dir_all(&deep).unwrap();
+        }
+        assert!(delete_path_at(&root, &push_sink, json!({ "path": "d" })).unwrap_err().contains("盘点深度"));
+        // 颗数帽：整颗拒，盘上原封不动。
+        let big = root.join("many");
+        fs::create_dir_all(&big).unwrap();
+        for i in 0..(DELETE_SNAPSHOT_FILES_CAP + 1) {
+            fs::write(big.join(format!("f{i}.v")), "x").unwrap();
+        }
+        let e = delete_path_at(&root, &push_sink, json!({ "path": "many" })).unwrap_err();
+        assert!(e.starts_with("[API_TOO_LARGE]"), "{e}");
+        assert!(big.is_dir(), "拒删＝盘上原封不动");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn deleting_a_doc_cleans_its_layer_table_instead_of_leaving_orphans() {
+        let root = tmp("deldoc");
+        fs::create_dir_all(root.join("sub")).unwrap();
+        fs::write(root.join("sub/a.djs"), r#"{"cells":[]}"#).unwrap();
+        fs::write(root.join("sub/adder.v"), "m").unwrap();
+        fs::write(root.join("sub/.verilogviz.json"),
+            r#"{"bindings":{"a.djs::i1":"adder.v","top.djs::u1":"a.djs","top.djs::u2":"other.djs"}}"#).unwrap();
+        let pushed: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+        let sink = |op: &str| pushed.borrow_mut().push(op.to_string());
+        let ok = delete_path_at(&root, &sink, json!({ "path": "sub/a.djs" })).expect("删 .djs 应过");
+        assert_eq!(ok["rebound"], json!(1), "本档条目跟着档走");
+        assert_eq!(ok["relinked"], json!(1), "别档指向本档的值＝写空取消");
+        let got = pushed.into_inner();
+        assert!(got.contains(&"siblings".to_string()) && got.contains(&"bindingsChanged".to_string()), "{got:?}");
+        let seq = ok["snapshot"].as_u64().expect("档本体进了网");
+        assert!(root.join(".vv/snapshots").join(seq.to_string()).join("sub/a.djs").is_file());
+        let table = read_json(&root.join("sub/.verilogviz.json")).unwrap();
+        assert!(table["bindings"].get("a.djs::i1").is_none(), "host 档没了条目⛔ 留");
+        assert_eq!(table["bindings"]["top.djs::u1"], json!(""), "指空的值＝读侧取消那一条");
+        assert_eq!(table["bindings"]["top.djs::u2"], json!("other.djs"), "别档自己的绑定⛔ 误伤");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn deleting_a_doc_with_an_unreadable_table_is_refused_and_the_file_stays() {
+        let root = tmp("delbad");
+        fs::create_dir_all(root.join("sub")).unwrap();
+        fs::write(root.join("sub/a.djs"), r#"{"cells":[]}"#).unwrap();
+        fs::write(root.join("sub/.verilogviz.json"), "不是 JSON").unwrap();
+        let e = delete_path_at(&root, &push_sink, json!({ "path": "sub/a.djs" })).unwrap_err();
+        assert!(e.starts_with("[API_HANDLER_ERROR]") && e.contains("孤儿"), "{e}");
+        assert!(root.join("sub/a.djs").is_file(), "拒单＝档没动");
+        let _ = fs::remove_dir_all(&root);
     }
 }

@@ -9,7 +9,7 @@
 [![License MIT](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 [Tauri desktop](./src-tauri/)
 [![React 19](https://img.shields.io/badge/React-19-61dafb)](https://react.dev/)
-[![Gates](https://img.shields.io/badge/regression%20gates-70%2B-brightgreen)](./docs/DEVELOPMENT.md)
+[![Gates](https://img.shields.io/badge/regression%20gates-81-brightgreen)](./docs/DEVELOPMENT.md)
 
 中文 · [English](#introduction-english) ｜ 📚 全部文档见 [docs/README.md](./docs/README.md)
 
@@ -22,7 +22,7 @@
 **Tauri 独立桌面是先发的唯一主形态；VS Code 扩展保留为协议/闸序正本与兼容壳。** 两壳复用同一份前端。
 自带 Code-OSS fork 的独立产品路线已废止；`studio/` 留作历史参考，不再基于它开发。
 
-- **桌面壳（Tauri，`src-tauri/`）** — 每个工程独立进程，窗口标题显示工程路径；原生“工程 → 在新窗口打开工程…”选择目录，原窗口及在途工作保留。日常一条 `pnpm app`（官方 `tauri dev`），
+- **桌面壳（Tauri，`src-tauri/`）** — 每个工程独立进程，窗口标题显示工程路径；标题栏自绘菜单「文件(F) → 打开工程文件夹…」选择目录（原生菜单已随无边框窗退役——R361 在册；`Ctrl+Shift+O` 一说过期），原窗口及在途工作保留。R367 起：电路画布与 .djs 文档以 dockview 面板进工作台（壳内换格，⛔ 整页跳转），Yosys/DigitalJS 全局脚本惰性加载。日常一条 `pnpm app`（官方 `tauri dev`），
   出安装包 `pnpm app:build`（R232／#165 起这条先跑 `pnpm test` ＋ `cargo test` 再 `tauri build`；本轮⛔ 跑过整条＝bundle 那一腿仍 UNVERIFIED；打开工程的原生界面点验仍待完成）。
 - **扩展壳（VS Code，`extension/`）** — 兼容入口，原生 Explorer／Outline／TreeView／custom editor 能力由 VS Code 提供，
   日常 `pnpm app:vscode`（`pnpm build` + 编扩展 + 基座官方 `code.bat --extensionDevelopmentPath`），
@@ -46,6 +46,12 @@ Rust 端是 TS 端的手写镜像 ⇒ 由常驻漂移闸 [`tests/unit/tauriMirro
 **版本线**（同日裁定）：`main` ＝ **无 agent 功能**那份，已推到 `819563d`（R135）；往后的提交都走**新分支 `agent`**（本地，⛔ 未推；他令分支名⛔ 带中文 ⇒ 口径名「agent版」落到 ref 上叫 `agent`）。
 
 诚实版进度：
+- ✅ **桌面壳可见 UI 已推翻重做成类 VS Code 六区工作台**（R362–R366／#202）：自绘标题栏＋真功能菜单（文件/查看）＋活动栏＋可拖侧栏＋dockview 编辑区＋AI 栏＋状态栏，Dark/Light Modern 双主题；R366 照 microsoft/vscode 源码实测值校准像素（sidebar 300/min 170・tab 35 等，出处见 `docs/VSCODE_SOURCE_STUDY.md`）。
+- ✅ **画布与文档已进工作台**（R367）：dockview 单实例面板承载电路画布与 .djs 文档——点 .v「编译并查看电路」、点 .djs 装载、回欢迎格全部壳内换格完成（`src/app` 整页跳转清零，闸门反钉）；Yosys/DigitalJS ≈8.6MB 全局脚本改惰性加载，壳启动零增量。浏览器冒烟已过；**真机点验单待走**（源码卡出图／文档装载／主题跟随）。
+- ✅ **侧栏已是真层级树**（R368）：`explorerTree.ts` 由平铺 relpath 合成文件夹节点（叶子 id 契约不变），文件夹优先排序、折叠/展开、真 total 计数＋清单帽诚实注。
+- ✅ **宿主文件操作族四颗 RPC 已落**（R368）：`createFile`/`createFolder`/`renamePath`/`deletePath`（confinement/白名单/写前快照网/审计全纪律；.djs 改名删除**绑定表随迁不孤儿**）——桥面已通，**explorer 右键/新建等 UI 消费是下一刀**；watch 事件链未动。
+- ⬜ **类 VS Code 文件系统还欠两件**（R365 抄表在册）：文件操作的 UI 消费面（右键菜单/新建/重命名/删除接上那四颗 RPC）、watch 事件链（外部改文件侧栏不自动刷新）；另 `.djs` 之外扩展名域界（宿主只列 4 种）待 fileService 抽象层统一。
+- ⬜ **AI 面板 assistant-ui 全套＝P2 顺延**（R354 裁决②在册）：当前 AI 栏给出的是去画布的真通道，不是常驻对话面。
 - ✅ **两颗壳都跑得起来（各自有真机读数）**：桌面壳 dev 链 2026-10-21 实测通
   （`pnpm dev` → Vite ready :1420 → `cargo run Finished` → `target\debug\verilog-visualizer.exe` 拉起、无报错输出）；
   扩展壳走基座官方启动脚本，2026-10-13 真跑通（窗口标题 `Verilog Visualizer - demo - Verilog Visualizer Dev`）。
@@ -123,7 +129,7 @@ app:vscode   = pnpm build && pnpm -C extension build && <基座>\scripts\code.ba
 - **基座那"一次性的一大堆"不用你敲**：官方 `code.bat` 自己会跑 `build/lib/preLaunch.ts`
   ⇒ 缺 `node_modules` 就 `npm ci`、缺 Electron 就 `npm run electron`、缺 `out/` 就 `npm run compile`，
   还会把基座需要的内置扩展拉下来（首次几十分钟，之后直接就开）。
-- **打开工程**：在本仓运行 `pnpm app` 后，选原生菜单“工程 → 在新窗口打开工程…”（`Ctrl+Shift+O`）。不需要把本项目的包管理命令带到用户工程里运行。
+- **打开工程**：在本仓运行 `pnpm app` 后，点标题栏菜单「文件(F) → 打开工程文件夹…」（原生菜单已随无边框窗退役，`Ctrl+Shift+O` 说法过期）。不需要把本项目的包管理命令带到用户工程里运行。
   R200／#157 起：挑过的那颗工程会记在系统应用配置目录的 `last-project.json` 里，下次**双击桌面程序**直接开在它上面；什么都没记住时（安装目录里没有工程）程序**直接把选目录框摆出来**，不需要你先发现那条菜单。那颗档消失／读不成＝当作没记住（不会开在一个不存在的路径上），记不进去时会当面说一句、这一窗照开。首页那一行「工程目录：… （上次挑的那颗／启动时带的这颗目录／还没选过工程）」念的是**绝对路径**，两颗读数都由宿主交（扩展壳那边报工作区文件夹）。
   新窗口使用所选目录，旧窗口不换根、不迁移未完成操作；取消选择不改变任何工程。开发构建在原窗关闭后为仍在运行的新工程保留监管进程，最后一个新工程退出后释放（原生点验待完成）；主动停止开发服务仍会影响全部开发窗口，不能视作安装版行为。扩展壳使用 `File → Open Folder`。
 - **设置放哪儿（R199：两颗壳读同一份，桌面壳⛔ 再交回一份写死的默认值）**：那 16 颗 `verilogViz.*`（顶层模块、
@@ -182,7 +188,7 @@ node tests/r84-mutate.cjs --check   # 变异台架：验证闸门在功能坏掉
 
 ## 技术栈 / Tech Stack
 
-Tauri 2（Rust 宿主，独立桌面＝先发主形态）· VS Code 扩展壳（WebviewPanel + esbuild，兼容壳）· React 19 · TypeScript (strict) · Vite 7 · DigitalJS · Yosys WASM · yosys2digitaljs · JointJS(@joint/core) · elkjs · CodeMirror 6
+Tauri 2（Rust 宿主，独立桌面＝先发主形态）· VS Code 扩展壳（WebviewPanel + esbuild，兼容壳）· React 19 · TypeScript (strict) · Vite 7 · Monaco Editor（源码格）· dockview（工作台编辑区）· @vscode/codicons · DigitalJS · Yosys WASM · yosys2digitaljs · JointJS(@joint/core) · elkjs
 
 ## 许可 / License
 

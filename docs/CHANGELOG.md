@@ -7,6 +7,18 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R368（#202 P0 文件系统双刀）：宿主文件操作族四颗 RPC（createFile/createFolder/renamePath/deletePath・绑定表随迁不孤儿・删前快照网）＋侧栏真层级树（explorerTree・文件夹优先・真 total＋清单帽诚实注）——三代理并行（F Rust／E explorer worktree／G 闸门）＋主控深度测试 81 格与集成对账（2026-10-31）
+
+> 现读起因：R367 集成刀后按「substance 先于 chrome」推进——审查 P0-4（fs 变更族宿主整族缺失）与 P0-3 的 UI 半边（平铺假树）。施工＝F（Rust 四颗 RPC）、E（explorer 层级树，独立 worktree 隔离深度测试）、G（r164 旧流闸重写）三路并行，主控跑全量回归、逐行 QC、集成收口。
+
+- **宿主文件操作族（F 刀）**：`createFile`（白名单同 writeTextFile 一颗主人・.djs 专拒指路 newDoc・已存在拒/父不在拒 ⛔ 隐式建夹）、`createFolder`（幂等 mkdir -p・文件占名拒）、`renamePath`（双端 confinement・to 已在拒・**绑定表随迁**：本档条目搬新层/同层换 host 名・别档指来的值就地改指；表读不出＝整颗拒单 ⛔ 迁一半留孤儿）、`deletePath`（文件/目录递归・**删前整树进快照网才许删**〔帽咬住＝整颗拒 ⛔ 删了没档〕・.djs 清表＋同表引用写空〔读侧取消〕）；登记形状＝deskLocal（⛔ 进 shared/apiRequired——契约面射程归扩展壳 fs.* 工具，tauriMirror 新 DESK_LOCAL 类别双端钉）；写点进 writeSites、selfClaims 随行。cargo **173/173**（+17：file_op_tests 14＋snapshots 3）。
+- **侧栏真层级树（E 刀，worktree 隔离）**：新 `src/app/explorerTree.ts`——平铺 relpath 合成文件夹节点（叶子 id 契约 `src:`/`doc:` 逐字保留；文件夹 `dir:` 前缀不撞）・**文件夹优先**排序・防御（`.`/`..` 段整条跳、`__proto__` 段 Map 挡）；节头计数改真 total＋`truncated` 诚实注；折叠/展开同拨树（arborist openByDefault 只在建树读 ⇒ epoch remount）；⑤ 四判据随形态改写（有账）＋⑧ 新四格（含 buildExplorerTree 行为钉）。
+- **r164 桌面编译闸重写（G 刀）**：旧流锚（点卡跳 index.html 等图）随 R367 退役——整档重写到壳内流，30 格（≥旧 27，逐格去向表在闸头）：新增反跳页钉/同面板换源重挂/源码格按钮链/侧栏点文档格四格；E 刀合并后回锅升层级树锚（逐层走·末段精确等值·行型判别）。**三连跑 30/30**。调闸破案五条入档（dockview 非激活面板 DOM 摘出・tab 激活要真鼠标・`__djsDebug` 卸载残留・ResizeObserver 异步重排・推单收口判定）。
+- **主控深度测试（R367 态全量 run-all 81 格）**：GREEN 73／RED 3／ENVRED 1／SUSPECT 4。验尸：r164＝旧流锚（本刀重写收口）；r150＝**预存在红**（钉 Wave 2 已删除的 filesWebview fold 逻辑——闸门卫生清单，r44/r62 实测已绿＝mem.txt 旧账过期）；SUSPECT×4＝UNVERIFIED 格待收口（r92×4/r115×6/r135×1）。68 分钟/81 格。
+- **集成对账（主控亲改四处）**：ideShell `read()` 归一 CRLF→LF（autocrlf checkout 把 E 刀 LF 合并落地转 CRLF，⑤ 的 `\n` 字面钉当场炸——读入口归一＝尺与 checkout 形态脱钩）；HomeLink 加 `data-testid="home-link-exit"`＋r164 [10] 锚随迁＋gateAnchors TID_PIN 登记（R204 禁 title 文案锚）；README 五处过期更新（原生菜单/Ctrl+Shift+O/CodeMirror/闸数 81/诚实版进度）。
+- **QC 在册待加固**：rename/delete 均「先动表后动盘」——表迁成功而盘改失败留收敛窗口（退化有界：读端兜底＋重试收敛；加固批＝rename 盘改失败回滚表/delete 先快照后清表）。
+- **读数（本批亲跑）**：vitest **922/922**（65 档，+2＝⑧ 行为钉）＋cargo **173/173**＋build rc=0＋eslint 0 error＋r164 30/30×3；本地 bundle 备份 vv-backup-r368pre.bundle（push 仍等用户点头）。
+
 ## [未发布 Unreleased] — R367（#202 P0 集成刀）：画布/文档进 dockview 工作台——canvas/doc 两格注册・壳内事件总线 ideBus・src/app 跳页清零・惰性全局 8.6MB 不压壳启动・主题类统一——接手批开「substance 第一刀」，四代理并行按契约分文件落刀（2026-10-31）
 
 > 现读起因：审查批在册两个 P0（点侧栏文档静默无反应——`{vvh:'doc',op:'init'}` 信封在 app.html 窗内无消费者；看图必 `location.href` 整页跳走弃壳）；R366 校准刀落定后按既定次序开工。本刀四并行代理（A lib／B 壳／C 欢迎页／D 闸门）按同一份契约分文件落刀（⛔ 互碰文件），主控集成收口——dockview 原位换参真名＝`updateParameters`（契约笔误 setParameters，随实现纠正）。

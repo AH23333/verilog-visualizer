@@ -1,31 +1,54 @@
 // R164 新增闸门：**桌面壳的编译通路**（选一份 .v ⇒ 出图）在浏览器里用假宿主跑通整条产品路径。
+// R368 整档重写：锚从**已退役的旧跳页流**搬到 R367 的壳内流（点卡不再 location.href 整页跳走，
+// 而是卡片 preventDefault + ideBus 事件 → dockview 开「画布格」，CanvasApp 整颗进壳；
+// 编译目标经 setSrcOverride 渲染期覆盖，URL 恒 app.html；编译仍走 compileSourceViaBridge→Yosys WASM）。
+// 这份重写同时就是「编译进面板」的深度验证：出图必须长在 `[data-workbench-panel-canvas]` 那颗格子里。
 //
-// 为什么要有这颗：`shared/compileClosure.ts` 把闭包引擎搬成两颗壳共用的主人之后，桌面壳还缺
-// 两颗 fs 原语（`listSources`/`readSource`）与画布那根接线。只补"引擎搬家"看起来像做完了，
-// 而用户那句"选一份 Verilog 看电路"在独立桌面上此前⛔ 发生过一次（PRODUCT_FORM §4#12）。
-// 真机那侧要点 `pnpm app` 才能验（已登记 §6 点验单），但**协议与判断**这两层能在浏览器里真判：
-// `tests/_dochost.cjs` 那颗假宿主按 `dispatch.ts`/`protocol.rs` 的同一条线协议说话，
-// 文件表＝仓里**真夹具**（alu 家族 7 颗源、5 层例化）。测的是 CanvasApp + 引擎 + yosys-wasm 本体。
+// ── 退役账（R368，改判留痕）────────────────────────────────────────────────────
+//  · 旧 [2a]「点卡后地址交接口对（?src= 带根相对名）」**退役**：它测的只是"整页跳到
+//    index.html?src=…"这件事本身——R367 起这件事在产品里就是⛔ 该发生的（跳页＝拆壳回潮，
+//    src/app 可执行码 location.href 清零是 R367 的反钉）。?src= 只剩 href 存根（中键新窗/回退面）。
+//    其语义由**新 [2a] 反跳页钉**（URL 仍是 app.html＋画布格在场＋画布 tab 选中）与
+//    [7b]/[25]（换源走 ideBus 事件、tab/chip 跟着换，⛔ 过地址栏）顶上——判据没有消失，是换了主人。
+//  · 其余 26 格全部保留，锚按新流改位（逐格去向见各行注释与交付报告）：
+//    [2b] 挂载锚 a[href="app.html"]（独立画布页的 HomeLink）→ `[data-workbench-panel-canvas]`；
+//    [16] 几何锚（app.html 链接/[data-vv-status] 状态角标）→ `[data-workbench-editor]`/`[data-workbench-statusbar]`；
+//    [10] doc.html?open= 独立页 → 壳内文档格的 `[data-workbench-panel-doc-error]` 错误脸；
+//    [23][24] 独立画布页（index.html?src=）→ 壳内第二窗（app.html 点卡进格）。
 //
-//  [1] 首页（app.html）在假宿主下列出那颗 .v 卡（`listSources` 的调用点真把卡铺出来了）
-//  [2] 点卡 ⇒ 地址交接口对（index.html?src=…）⇒ 画布真出图（走 DOM，⛔ 调内部 API）
-//  [3] 闭包**跨文件**读全 7 颗源（reads 集合等式）＋一颗都没落进"宿主不认识的调用"
-//  [4] 屏幕上说得出这张图来自哪颗文件（源名 chip 逐字）
+//  [1] 首页（欢迎格）在假宿主下列出那颗 .v 卡（`listSources` 的调用点真把卡铺出来了；
+//      身份＝href 存根带源码名——标题文案里跟着"推荐"徽标字，⛔ 拿文案当身份）
+//  [2a] R368 新钉：点欢迎源码卡 ⇒ **URL 仍是 app.html**（反跳页钉）＋ `data-workbench-panel-canvas`
+//      在场 ＋ dockview 画布 tab 出现且选中（tab 名＝卡片随事件带去的源名；`电路画布` 是 src:null
+//      那档〔AI 栏/空白画布卡〕的默认名）
+//  [2b] 画布格内编译真的发生：假宿主 readSource/getAllBindings 喂闭包 → Yosys WASM 真综合 →
+//      **格内**出现 digitaljs 电路元素（.joint-cell；⛔ 只认格内 DOM——retarget 重挂后全局
+//      __djsDebug 可能还指着上一颗已拆的 paper）
+//  [3] 闭包**跨文件**读全 7 颗源（reads 集合等式）＋一颗都没落进"宿主不认识的调用"＋全绑定⛔ 被拦
+//  [4] 屏幕上说得出这张图来自哪颗文件（工具条源名 chip 逐字）
 //  [5] 「重新编译」那颗就地按钮点得响：这一按**重新读了整轮闭包**（宿主侧新增 reads ≥ 文件数），
 //      判据⛔ 停在"画布上还有图"——那叠图可能是上一轮留下的（桌面用户⛔ 刷新/重开应用）
-//  [6] 成对判据：同一批源经**宿主推送**那条老路（pushCompile）出的电路与自取源这条新路**逐颗相等**
-//  [7] 反向臂：绑定表为空 ⇒ 同一条新路⛔ 出图，而那句话**既上送宿主、又上屏画布**（桌面壳的 Problems 是 no-op，⛔ 只剩屏幕那半）
+//  [6] 成对判据：同一批源经**宿主推送**那条老路（pushCompile）出的电路与自取源新路**逐颗相等**
+//      （R368 收紧：先等成功那发的 publishProblems 落账＝这一轮真收口，⛔ 拿上一轮的旧图充数）
+//  [7] 反向臂：绑定表为空 ⇒ 同一条新路⛔ 出图，那句话**既上送宿主、又上屏画布格**（壳内 retarget
+//      到坏源；Problems 在壳内是 publishProblems，⛔ 只剩屏幕那半）
+//  [7b] R368 新格：点回好源卡 ⇒ **同一画布面板**换源重挂（单实例 retarget：面板颗数恒 1、tab/chip
+//      换回、新电路颗数与首编一致）——顺带把 [20] 的自取源目标就位
+//  [15]–[23] 持久诊断：全文、键盘、最小窗口、真实 WASM 失败/恢复、双语、分壳、警告与桥拒绝。
+//  [25] R368 新格：侧栏点源码 ⇒ 源码格（Monaco）真装载 ⇒ 工具条「编译并查看电路」⇒ 换源重挂
+//      （同一面板 id、新电路：tab/chip/编译日志三处都换主人）
+//  [26] R368 新格：侧栏点文档 ⇒ `data-workbench-panel-doc` 在场（DocApp 整颗挂载，假宿主的
+//      listDocs/openDoc 假回包装得上），且画布格并存——两格并存的壳
+//  [24] R297／#195：桌面**编译画布**那颗「上一版」在场——按下去真把那份 .v 退回第 1 版，且画布格
+//      里的电路跟着变（这一枪自己也留版＝还能再退）
 //  [8] 全程无 pageerror、无 4xx/5xx 资源（唯一豁免＝浏览器隐式 /favicon.ico，豁免条件写在档里）
 //  [9] R167a：`listSources`/`listDocs` 被宿主拒 ⇒ 首页说"清单没能读出来"，⛔ 顶成"工程里没有源码"
-// [10] R167a：`openDoc` 被宿主拒（那颗档不在盘上）⇒ 画布那句"正在载入…"换成真话，且「‹ 首页」出路在场
-// [11] R172：工程里 15 份文档 ⇒ 首页先画 12 张卡**并把"共 15 份"说出来**，点「展开其余 3 份」后 15 张全在
-//      （桌面壳打开 .djs 的唯一入口就是这张卡——旧形状⛔ 说颗数，第 13 份在屏幕上等于不存在）
-// [12] R172：宿主交回 `truncated`（清单帽咬下去）⇒ 屏幕上必须说"共 4 份、只读出前 3 份"
+//  [10] R167a：`openDoc` 被宿主拒 ⇒ 壳内文档格的错误脸把真话说出来，URL ⛔ 跳页、出路（欢迎 tab/
+//      HomeLink）在场——桌面壳只有一扇窗，吞掉这一发＝把用户关在"正在载入…"里
+//  [11] R172：工程里 15 份文档 ⇒ 首页先画 12 张卡**并把"共 15 份"说出来**，点「展开其余 3 份」后 15 张全在
+//  [12] R172：宿主交回 `truncated`（清单帽咬下去）⇒ 屏幕上必须说"共 4 份、只读出前 3 份"
 //      ⚠ 这里⛔ 用真帽（200 颗演不起，也⛔ 为此把帽做成产品参数）；那颗帽的真值表归 `shared/scanFixtures.json` 的 cap 族
-//      （两颗都是"宿主那句话被咽掉"那一族：桌面壳只有一扇窗，⛔ 把用户关在一颗永远转圈的加载页里）
-// [15]–[23] 持久诊断：全文、键盘、最小窗口、真实 WASM 失败/恢复、双语、分壳、警告与桥拒绝。
-// [24] R297／#195：桌面**编译画布**那颗「上一版」在场——按下去真把那份 .v 退回第 1 版，且画布上的电路
-//      跟着变（这张画布⛔ 宿主重推 init，退回生效唯一的可见证据就是"重编译一遍"；这一枪自己也留版＝还能再退）。
+//  [13][14] R199／#116：设置的出处、哪几颗没认（带为什么）上屏；缺档那一档说"用的是默认值"——两档⛔ 糊成一句
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -34,9 +57,9 @@ const PW = require(path.join(ROOT, 'node_modules/playwright-core'));
 const UI = require('./_ui.cjs');
 const DH = require('./_dochost.cjs');
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const PORT = 1568;
+const PORT = 1599;   // R368：旧闸 1568 退役（跳页流那颗），换一颗全新不冲突的
 const APP_URL = `http://localhost:${PORT}/app.html`;
-const CANVAS_URL = `http://localhost:${PORT}/index.html`;
+const CANVAS_URL = `http://localhost:${PORT}/index.html`;   // 只剩 [21] 分壳那一格还用独立画布页（VS Code 壳那侧的形状）
 try { process.on('exit', () => UI.reapViteByPort(PORT)); } catch { }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -63,32 +86,153 @@ const BINDINGS = {
   counter: 'examples/test_counter_behavioral.v',
 };
 const rd = (name) => fs.readFileSync(path.join(ROOT, 'test_files', 'examples', name), 'utf8');
-const seedFiles = () => Object.fromEntries(Object.entries(FIXTURE).map(([rel, name]) => [rel, rd(name)]));
+/** 主窗假盘＝闭包 7 颗 ＋ [7] 那颗缺绑定的坏源 ＋ [26] 那颗侧栏文档。闭包集**恒等** FIXTURE（top_neg ⛔ 混进 [3a] 的等式）。 */
+const seedFiles = () => Object.assign(
+  Object.fromEntries(Object.entries(FIXTURE).map(([rel, name]) => [rel, rd(name)])),
+  { 'examples/top_neg.v': rd('test_top.v'), 'parts/demo.djs': '{"cells":[]}' },
+);
 const uniq = (a) => [...new Set(a)].sort();
+const hrefOf = (rel) => `index.html?src=${encodeURIComponent(rel)}`;
+const docHrefOf = (rel) => `doc.html?open=${encodeURIComponent(rel)}`;
 
 let pass = 0, fail = 0;
 const ok = (n, d) => { pass++; console.log(`  PASS  ${n}${d ? ' — ' + d : ''}`); };
 const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}`); };
 
+/* ── R368 本地 helper（只伺服这颗闸；宿主/跑批的现成形状在 _ui.cjs/_dochost.cjs 里不动）────── */
+
+/** 每颗新 page 的脏账监听（pageerror/console.error/4xx5xx 全记账，账本归 [8] 那格统一判）。 */
+const wire = (p, tag, perr, net) => {
+  p.on('pageerror', (e) => perr.push(`[${tag}] ` + String(e).slice(0, 180)));
+  p.on('console', (m) => { if (m.type() === 'error') perr.push(`[${tag} console] ` + (m.text() || '').slice(0, 120) + ' @' + String((m.location() || {}).url || '?').replace(/^https?:\/\/[^/]+/, '').slice(0, 80)); });
+  p.on('response', (r) => { if (r.status() >= 400) net.push(`[${tag}] ` + r.status() + ' ' + r.url().replace(/^https?:\/\/[^/]+/, '')); });
+};
+
+/** 壳读数：URL 形态＋两种面板盒颗数＋dockview tab 清单与激活者（R368 新流的锚全在这颗里）。 */
+const shellReadout = (page) => page.evaluate(() => ({
+  path: location.pathname,
+  canvasPanels: document.querySelectorAll('[data-workbench-panel-canvas]').length,
+  docPanels: document.querySelectorAll('[data-workbench-panel-doc]').length,
+  tabs: [...document.querySelectorAll('.dockview-theme-vs .dv-tab')].map((n) => (n.textContent || '').trim()),
+  activeTab: ((document.querySelector('.dockview-theme-vs .dv-tab.dv-active-tab') || {}).textContent || '').trim(),
+}));
+
+/** 点欢迎页那颗卡（身份＝href 存根，照旧）。壳内流的点法＝DOM click：React 合成事件里
+ *  preventDefault＋requestIdeOpen（⛔ 点 href 导航——那正是本闸要抓的跳页回潮）。 */
+const clickCard = (page, href) => page.evaluate((w) => {
+  const a = [...document.querySelectorAll('a.card')].find((x) => String(x.getAttribute('href') || '') === w);
+  if (!a) return false;
+  a.click();
+  return true;
+}, href);
+
+/** 点 dockview 里名字含 text 的那颗 tab（回欢迎格＝壳内流的"出路"，替代旧流的跳回 app.html）。
+ *  ⚠ 必须**真鼠标**：dockview 的 tab 激活听的是 pointer/mousedown 序，element.click() 只派 click
+ *  ＝激活静默不发生（本闸第一跑实测：点完欢迎 tab 再找卡，卡一颗都找不到——面板还挂在旧 tab 上）。
+ *  nth＝同名 tab 取第几颗（源码格与画布格可能同标题）。 */
+const clickTab = async (page, text, nth = 0) => {
+  const pt = await page.evaluate(({ t, n }) => {
+    const tabs = [...document.querySelectorAll('.dockview-theme-vs .dv-tab')].filter((el) => (el.textContent || '').includes(t));
+    const el = tabs[n];
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }, { t: text, n: nth });
+  if (!pt) return false;
+  await page.mouse.click(pt.x, pt.y);
+  return true;
+};
+
+/** 点侧栏树的一颗叶子（kind='src'|'doc'，rel＝根相对名）——R368 E 刀后侧栏＝react-arborist
+ *  **真层级树**（explorerTree.ts 合成）：行名＝路径**末段**（⛔ 全 relpath——行上只画最后一段）、
+ *  文件夹行带 chevron（`ide-chevron-open`＝已展开）、openByDefault=false 初始全收 ⇒ 走到叶子
+ *  要**先点开沿途文件夹**（点行＝onActivate 的 dir: 分流＝toggle；已开的⛔ 再点＝会收回去）。
+ *  ⚠ 子行渲染在点击后异步出现，每层等行真到场再走下一层；找不到时红名带「停在哪一层」。 */
+const clickSideNode = async (page, kind, rel) => {
+  const res = await page.evaluate(async ({ k, segs }) => {
+    const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+    const sec = document.querySelector(`[data-workbench-section="${k}"]`);
+    if (!sec) return { ok: false, why: `节缺席：${k}` };
+    const rows = () => [...sec.querySelectorAll('.ide-node')];
+    // 行匹配按**末段名**＋行型（文件夹行有 codicon-folder，叶子行没有）——同节内两行同名才算撞。
+    const rowOf = (name, wantDir) => rows().find((x) => {
+      const nm = x.querySelector('.ide-node-name');
+      if (!nm || (nm.textContent || '').trim() !== name) return false;
+      return wantDir ? !!x.querySelector('.codicon-folder') : !x.querySelector('.codicon-folder');
+    });
+    const exists = (name) => rows().some((x) => ((x.querySelector('.ide-node-name') || {}).textContent || '').trim() === name);
+    for (let i = 0; i < segs.length - 1; i++) {
+      const dir = rowOf(segs[i], true);
+      if (!dir) return { ok: false, why: `文件夹行找不到：${segs[i]}（已见 [${rows().map((r) => ((r.querySelector('.ide-node-name') || {}).textContent || '').trim()).join(', ')}]）` };
+      if (!dir.querySelector('.ide-chevron.ide-chevron-open')) {
+        dir.click();
+        // 子行异步渲染：等下一层的那颗行真出现（有界，只认存在——⛔ 在这层带行型：
+        // 下一颗常是叶子，上轮第一版在这儿拿"文件夹行"的型去等叶子＝永远等不到的假超时）
+        let seen = false;
+        for (let w = 0; w < 20 && !seen; w++) { await nap(120); seen = exists(segs[i + 1]); }
+        if (!seen) return { ok: false, why: `点开「${segs[i]}」后子行没出现：${segs[i + 1]}` };
+      }
+    }
+    const leaf = rowOf(segs[segs.length - 1], false);
+    if (!leaf) return { ok: false, why: '叶子行找不到（沿途已展开）：' + segs.join('/') };
+    leaf.click();
+    return { ok: true };
+  }, { k: kind, segs: rel.split('/') });
+  return !!res && res.ok === true ? true : (console.log(`        (clickSideNode miss: ${(res && res.why) || JSON.stringify(res)})`), false);
+};
+
+/** 格内电路读数（DOM 真值）：画布格里的 joint-cell 颗数。⛔ 只认格内——retarget 重挂／编译失败清台后，
+ *  window.__djsDebug 还指着上一颗已拆掉的 paper（Canvas 卸载不摘这颗 DEV 钩），读全局会把旧图数进新格。 */
+const panelJointCells = (page) => page.evaluate(() => document.querySelectorAll('[data-workbench-panel-canvas] .joint-cell').length);
+
+/** 回欢迎格并点一颗卡（tab 真鼠标激活→卡片 DOM click；各 3 发——dockview 激活/重挂有一拍的
+ *  时序缝，第一跑 [7b] 就在缝上红过；红名必须带上"当时壳在哪"的现场，⛔ 让下一轮靠猜）。 */
+const gotoWelcomeAndClick = async (page, href, tag) => {
+  let last = '';
+  for (let i = 0; i < 3; i++) {
+    await clickTab(page, '欢迎');
+    await sleep(150);
+    if (await clickCard(page, href)) return true;
+    last = JSON.stringify(await shellReadout(page)) + ' welcomeMounted=' + (await page.evaluate(() => !!document.querySelector('.vv-welcome')).catch(() => '?'));
+    await sleep(400);
+  }
+  bad(tag + ' 回欢迎格点卡三发都没成', last.slice(0, 380));
+  return false;
+};
+
+/** 等一次「换源重挂」的编译收口：新 instance 的源名 chip 上屏（工具条只在有电路时渲染＝编译成功的产物）
+ *  ＋格内 joint-cell 真出现。⚠ 全局 canvasReadout 在重挂窗口期会读到旧 paper（见 panelJointCells 注），
+ *  所以收口判据先吃这两颗，颗数等读数再补。⚠ chip 恒不变的那路（[6] 推单，无重挂）⛔ 用这颗——
+ *  条件立即可满足＝假收口；那一路要等宿主 problems 落账＋两帧 rAF。 */
+async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
+  const dl = Date.now() + timeout;
+  for (;;) {
+    const r = await page.evaluate((w) => ({
+      chip: ((document.querySelector('[data-testid="source-name"]') || {}).textContent || '').trim(),
+      joint: document.querySelectorAll('[data-workbench-panel-canvas] .joint-cell').length,
+    }), wantChip);
+    if ((r.chip === wantChip && r.joint >= 1) || Date.now() > dl) return r;
+    await sleep(700);
+  }
+}
+
 (async () => {
   let server, browser, fatal = null;
   const perr = [];
-  const net = [];      // 4xx/5xx 一律记账：那颗"画布没出图"如果根因是 yosys 引擎⛔ 载进来，红名必须说得出这一句
+  const net = [];      // 4xx/5xx 一律记账：那颗"画布格没出图"如果根因是 yosys 引擎⛔ 载进来，红名必须说得出这一句
   try {
-    for (const rel of Object.keys(FIXTURE)) {
-      if (!fs.existsSync(path.join(ROOT, 'test_files', rel))) { fatal = `真夹具缺席：test_files/${rel}（搬动 .v 要同步改这颗档的表）`; break; }
+    for (const rel of Object.values(FIXTURE)) {
+      if (!fs.existsSync(path.join(ROOT, 'test_files', 'examples', rel))) { fatal = `真夹具缺席：test_files/examples/${rel}（搬动 .v 要同步改这颗档的表）`; break; }
     }
     if (!fatal) {
       server = spawn(process.execPath, [path.join(ROOT, 'node_modules/vite/bin/vite.js'), '--port', String(PORT), '--strictPort'], { windowsHide: true, cwd: ROOT, stdio: 'pipe' });
       const dl = Date.now() + 40000; while (Date.now() < dl) { try { const r = await fetch(APP_URL); if (r.ok) break; } catch { } await sleep(500); }
       browser = await PW.chromium.launch({ executablePath: EDGE, headless: true });
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-      page.on('pageerror', (e) => perr.push(String(e).slice(0, 180)));
-      page.on('console', (m) => { if (m.type() === 'error') perr.push('[console] ' + (m.text() || '').slice(0, 120) + ' @' + String((m.location() || {}).url || '?').replace(/^https?:\/\/[^/]+/, '').slice(0, 80)); });
-      page.on('response', (r) => { if (r.status() >= 400) net.push(r.status() + ' ' + r.url().replace(/^https?:\/\/[^/]+/, '')); });
+      wire(page, 'p1', perr, net);
       await DH.installFakeHost(page, { seedId: 'r164' + Date.now(), tauri: true, files: seedFiles(), bindings: BINDINGS });
 
-      // ── [1] 首页把 .v 铺成卡（那颗卡的**身份**由 href 里的源码名决定，⛔ 拿标题文案当身份——
+      // ── [1] 欢迎格把 .v 铺成卡（那颗卡的**身份**由 href 存根里的源码名决定，⛔ 拿标题文案当身份——
       //    标题里还跟着那颗「推荐」徽标的文字，比文案就会把自家尺判成产品坏）──
       await UI.boot(page, APP_URL, { marker: 'a.card' });
       // 失败时要把"哪半颗没到"一起报出来：桥装没装／垫片走的是哪份／宿主答没答／页面渲染了哪几节（⛔ 让下一轮靠猜）
@@ -97,38 +241,40 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
         reqs: (window.__vvHost && window.__vvHost.hist.reqs.slice()) || [], unknown: (window.__vvHost && window.__vvHost.hist.unknown.slice()) || [],
         secs: [...document.querySelectorAll('h2.sec')].map((n) => n.textContent),
       }));
-      const hrefWant = `index.html?src=${encodeURIComponent(ENTRY)}`;
-      const cardHref = await page.evaluate((w) => {
+      const hrefWant = hrefOf(ENTRY);
+      const cardTitle = await page.evaluate((w) => {
         const a = [...document.querySelectorAll('a.card')].find((x) => String(x.getAttribute('href') || '') === w);
         return a ? String(a.querySelector('.t')?.textContent || '').trim() : null;
       }, hrefWant);
-      cardHref
-        ? ok('[1] 首页列出工程源码卡（身份＝href 带那颗根相对名）', `${hrefWant} → ${cardHref}`)
-        : bad('[1] 首页没把 .v 铺成卡', JSON.stringify({ hrefWant, diag: diag1 }).slice(0, 460));
+      cardTitle
+        ? ok('[1] 欢迎格列出工程源码卡（身份＝href 存根带那颗根相对名）', `${hrefWant} → ${cardTitle}`)
+        : bad('[1] 欢迎格没把 .v 铺成卡', JSON.stringify({ hrefWant, diag: diag1 }).slice(0, 460));
 
-      // ── [2] 点那颗卡：交接口对，且画布真出图 ──
-      await page.evaluate((w) => {
-        const a = [...document.querySelectorAll('a.card')].find((x) => String(x.getAttribute('href') || '') === w);
-        if (a) a.click();
-      }, hrefWant);
+      // ── [2a] 点那颗卡：R367 壳内流——URL 恒 app.html（反跳页钉）＋画布格在场＋画布 tab 选中 ──
+      (await clickCard(page, hrefWant)) || bad('[2a] 那颗卡点不到', hrefWant);
       try {
-        // 挂载标记⛔ 用 `[data-canvas-toolbar]`：那颗工具条只在有电路时渲染（CanvasApp 的 `hasCircuit`），
-        // 拿它当"画布挂出来了"就会把"还没出图"读成"没挂载"。用桌面壳那颗回首页角标（HomeLink，只认 `a[href="app.html"]`）。
-        await page.waitForFunction((sel) => !!document.querySelector(sel), 'a[href="app.html"]', { timeout: 30000 });
+        // 挂载标记＝R367 的面板盒（CanvasPanel 渲染体），⛔ 再用旧流的 a[href="app.html"]（独立页 HomeLink，
+        // 壳内那颗是 button——壳内等它＝把"进了新流"读成"没挂载"）。
+        await page.waitForFunction(() => !!document.querySelector('[data-workbench-panel-canvas]'), null, { timeout: 30000 });
       } catch (e) {
-        // 报出"点完之后屏幕在哪"——停在 app.html＝那颗 click 没导航；到了 index.html 而⛔ 工具条＝挂载炸
-        const where = await page.evaluate(() => ({ href: location.href, root: ((document.querySelector('#root') || {}).textContent || '').slice(0, 160), cards: document.querySelectorAll('a.card').length }));
-        bad('[2a] 点了卡而画布没挂出来', JSON.stringify(where).slice(0, 320));
+        const where = await page.evaluate(() => ({
+          href: location.href, root: ((document.querySelector('#root') || {}).textContent || '').slice(0, 160),
+          cards: document.querySelectorAll('a.card').length, panels: document.querySelectorAll('[data-workbench-panel-canvas]').length,
+        }));
+        bad('[2a] 点了卡而画布格没挂出来', JSON.stringify(where).slice(0, 320));
         throw e;
       }
-      const landed = String(await page.evaluate(() => location.href));
-      (/index\.html\?src=examples%2Falu_top\.v$/i.test(landed) || /index\.html\?src=examples\/alu_top\.v$/i.test(landed))
-        ? ok('[2a] 点卡后地址交接口对（?src= 带根相对名）', landed.split('/').pop())
-        : bad('[2a] 点卡没把源码名交给画布', landed);
+      const sh1 = await shellReadout(page);
+      (sh1.path.endsWith('app.html') && !/index\.html/.test(sh1.path) && sh1.canvasPanels === 1 && sh1.activeTab.includes(ENTRY))
+        ? ok('[2a] 点卡不跳页：URL 仍是 app.html，画布格在场，dockview 画布 tab 选中且名字带上那份源', JSON.stringify({ path: sh1.path, activeTab: sh1.activeTab, tabs: sh1.tabs }))
+        : bad('[2a] 反跳页钉失守（跳了页／面板缺席／tab 未选中）', JSON.stringify(sh1).slice(0, 320));
+
+      // ── [2b] 画布格内编译真的发生：闭包自取源 → Yosys WASM → digitaljs 电路元素长在格子里 ──
       const c1 = await UI.waitCompiled(page, { minCells: 1 });
-      c1.status === 'compiled'
-        ? ok('[2b] 桌面自取源这条路出图了（此前⛔ 发生过一次）', `器件 ${c1.cells} 颗`)
-        : bad('[2b] 选了源码而画布没出图', JSON.stringify(c1));
+      const joint1 = await panelJointCells(page);
+      (c1.status === 'compiled' && joint1 >= 1)
+        ? ok('[2b] 画布格内编译真的发生（自取源→Yosys WASM→digitaljs 电路元素在格内）', `器件 ${c1.cells} 颗／格内 joint-cell ${joint1} 颗`)
+        : bad('[2b] 选了源码而画布格没出图（或图没长在格内）', JSON.stringify({ ...c1, joint1 }));
 
       // ── [3][4] 读的是**假宿主发出去的字节**：闭包跨文件读了哪几颗 ──
       const ro1 = await DH.fakeHostReadout(page);
@@ -173,37 +319,50 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
       }
 
       // ── [6] 成对判据：同一批源，老那条"宿主推单"的路与新路逐颗相等 ──
+      //    R368 收紧：先等成功那发的 publishProblems([]) 落账（这一轮真收口），⛔ 让 waitCompiled
+      //    在重挂窗口期拿上一轮的旧图充数（两轮颗数本来就相等＝那格会假绿）。
       const pushed = { files: Object.entries(FIXTURE).map(([rel, name]) => ({ name: rel, content: rd(name) })), topModule: 'alu_top', entryName: ENTRY };
+      const beforePush = (await DH.fakeHostReadout(page)).problems;
       await UI.pushCompile(page, pushed);
-      const c3 = await UI.waitCompiled(page, { minCells: 1 });
-      (c3.status === 'compiled' && c3.cells === c2.cells)
+      await page.waitForFunction((b) => window.__vvHost.hist.problems.length > b, beforePush, { timeout: 60000 });
+      // 成功那发的 publishProblems([]) 在 setCircuitJson 之后＝这一轮真收口；再让 React 把新 paper 铺完两帧
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const c3 = await UI.canvasReadout(page);
+      const pairJoint = await panelJointCells(page);
+      (c3.cells === c2.cells && pairJoint >= 1)
         ? ok('[6] 两条入口给的电路逐颗相等（新路⛔ 少带一颗文件/一段正文）', `两条都是 ${c3.cells} 颗`)
-        : bad('[6] 自取源那条路与宿主推单那条路出的图不等', JSON.stringify({ self: c2.cells, push: c3.cells, pushStatus: c3.status }));
+        : bad('[6] 自取源那条路与宿主推单那条路出的图不等', JSON.stringify({ self: c2.cells, push: c3.cells, joint: pairJoint, notice: c3.notice.slice(0, 80) }));
 
-      // ── [7] 反向臂：绑定表空 ⇒ 同一条新路必须拦下并说清缺哪颗 ──
-      const page2 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-      page2.on('pageerror', (e) => perr.push('[p2] ' + String(e).slice(0, 180)));
-      page2.on('console', (m) => { if (m.type() === 'error') perr.push('[p2 console] ' + (m.text() || '').slice(0, 120) + ' @' + String((m.location() || {}).url || '?').replace(/^https?:\/\/[^/]+/, '').slice(0, 80)); });
-      page2.on('response', (r) => { if (r.status() >= 400) net.push('p2 ' + r.status() + ' ' + r.url().replace(/^https?:\/\/[^/]+/, '')); });
-      await DH.installFakeHost(page2, {
-        seedId: 'r164neg' + Date.now(),
-        tauri: true,
-        files: { 'examples/top_neg.v': rd('test_top.v') },       // 例化了 sub_module，而这张表里没录
-        bindings: {},
-      });
-      await page2.goto(`${CANVAS_URL}?src=examples%2Ftop_neg.v`, { waitUntil: 'domcontentloaded' });
-      await page2.waitForFunction((sel) => !!document.querySelector(sel), 'a[href="app.html"]', { timeout: 30000 });
-      const neg = await UI.waitCompiled(page2, { minCells: 1, tries: 12, napMs: 500 });
-      const roNeg = await DH.fakeHostReadout(page2);
-      const first = (roNeg.problemItems[0] || {}).message || '';
-      // 宿主上送与画布短提示都保留；持久诊断由后面的长错误用例独立验证。
-      (neg.cells === 0 && /BINDING_MISSING/.test(first) && /sub_module/.test(first) && /BINDING_MISSING/.test(neg.notice || ''))
-        ? ok('[7] 未录入绑定 ⇒ 新路同老路一样拦下（画布清台 + 那句话同时上送与上屏）', `${first.slice(0, 60)} / 屏上：${String(neg.notice).slice(0, 60)}`)
-        : bad('[7] 缺绑定的夹具没被拦下，或那句话没上屏', JSON.stringify({ cells: neg.cells, notice: String(neg.notice).slice(0, 120), items: roNeg.problemItems.length, first: first.slice(0, 100) }));
+      // ── [7] 反向臂：绑定表空 ⇒ 同一条新路必须拦下并说清缺哪颗（壳内 retarget 到坏源那颗卡）──
+      const negHref = hrefOf('examples/top_neg.v');
+      if (!(await gotoWelcomeAndClick(page, negHref, '[7]'))) throw new Error('[7] 前置失败');
+      // 那句话**上屏**（新 instance 的提示条）＋**上送宿主**（publishProblems）＋格内真清台（⛔ 旧图 DOM 残留）。
+      let negNotice = '', negFirst = '', negJoint = -1, negOK = false;
+      for (let i = 0; i < 40 && !negOK; i++) {
+        negNotice = await page.evaluate(() => ((document.querySelector('[data-canvas-notice]') || {}).textContent || '').trim());
+        const roNeg = await DH.fakeHostReadout(page);
+        negFirst = (roNeg.problemItems.find((p) => /BINDING_MISSING/.test(p.message || '')) || {}).message || '';
+        negJoint = await panelJointCells(page);
+        negOK = /BINDING_MISSING/.test(negNotice) && /sub_module/.test(negFirst) && negJoint === 0;
+        if (!negOK) await sleep(500);
+      }
+      negOK
+        ? ok('[7] 未录入绑定 ⇒ 新路同老路一样拦下（画布格清台 + 那句话同时上送与上屏）', `${negFirst.slice(0, 60)} / 屏上：${negNotice.slice(0, 60)}`)
+        : bad('[7] 缺绑定的夹具没被拦下，或那句话没上屏/旧图残留', JSON.stringify({ negJoint, notice: negNotice.slice(0, 120), first: negFirst.slice(0, 100) }).slice(0, 300));
 
+      // ── [7b] R368 新格：点回好源卡 ⇒ 同一面板换源重挂（retarget 正面演一遍；[20] 的自取源目标也就位）──
+      if (!(await gotoWelcomeAndClick(page, hrefWant, '[7b]'))) throw new Error('[7b] 前置失败');
+      const back = await waitRetargetCompiled(page, ENTRY);
+      const sh7b = await shellReadout(page);
+      const cBack = await UI.canvasReadout(page);
+      (back.chip === ENTRY && back.joint >= 1 && sh7b.canvasPanels === 1 && sh7b.activeTab.includes(ENTRY) && cBack.cells === c2.cells)
+        ? ok('[7b] 点回源码卡＝同一画布面板换源重挂（单实例 retarget，新电路颗数与首编一致）', `器件 ${cBack.cells} 颗／面板 ${sh7b.canvasPanels} 颗／tab ${sh7b.activeTab}`)
+        : bad('[7b] 换源重挂没走 retarget（面板重开/新电路没出/tab 没换）', JSON.stringify({ back, sh7b, cells: cBack.cells, want: c2.cells }).slice(0, 340));
+
+      // ── [15] 持久诊断：提示消失后两条完整诊断仍在，真实行号/无行号分开且正文不执行 HTML ──
       const messages = ['[BINDING_MISSING] ' + 'long-detail '.repeat(80) + '<img src=x onerror="window.__diagInjected=true">', 'second-file-error'];
       await UI.pushCompile(page, { ...pushed, bindingErrors: messages, bindingAnchors: [{ file: ENTRY, line: 17 }, { file: 'examples/alu_core.v', line: null }] });
-      await page.waitForFunction(() => document.querySelectorAll('[data-compile-problem]').length === 2);
+      await page.waitForFunction(() => document.querySelectorAll('[data-compile-problem]').length === 2, null, { timeout: 30000 });
       await page.waitForFunction(() => !document.querySelector('[data-canvas-notice]'), null, { timeout: 10000 });
       const diagnostic = await page.evaluate(() => ({
         open: document.querySelector('[data-compile-diagnostics]').open,
@@ -217,6 +376,9 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
         ? ok('[15] 提示消失后两条完整诊断仍在，真实行号/无行号分开且正文不执行 HTML')
         : bad('[15] 持久诊断内容或锚点不对', JSON.stringify(diagnostic).slice(0, 400));
 
+      // ── [16] 键盘折叠/展开可用，800×600 时诊断区在编辑区里、不压状态栏、与重编钮互不遮挡 ──
+      //    （R368 改锚：旧流比的是独立页的 app.html 链接/[data-vv-status] 角标；壳内流的邻居＝
+      //    编辑区容器与壳状态栏——面板盒 overflow:hidden，压线/出界都会在这一格现形。）
       const summary = page.locator('[data-compile-diagnostics] > summary');
       await summary.focus();
       await summary.press('Enter');
@@ -224,27 +386,45 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
       await summary.press('Enter');
       await page.waitForFunction(() => document.querySelector('[data-compile-diagnostics]').open);
       await page.setViewportSize({ width: 800, height: 600 });
-      const fit = await page.evaluate(() => {
-        const panel = document.querySelector('[data-compile-diagnostics]').getBoundingClientRect();
-        const home = document.querySelector('a[href="app.html"]').getBoundingClientRect();
-        const retry = document.querySelector('[data-testid="source-recompile"]').getBoundingClientRect();
-        const dock = document.querySelector('[data-vv-status]').getBoundingClientRect();
-        return panel.left >= 0 && panel.right <= innerWidth && panel.bottom <= dock.top
-          && home.bottom <= panel.top && retry.bottom <= panel.top && document.documentElement.scrollWidth <= innerWidth;
+      // ⚠ resize 后⛔ 立刻量：壳的 CSS 区（状态栏/编辑区容器）当帧就位，而 dockview 的面板重排走
+      //   ResizeObserver（异步）——第三跑就是新旧坐标混着量的（panel.t=629 在 600 高的窗里）。
+      //   等面板矩形连读两次不变（画面停稳）再判，⛔ 固定睡眠赌时序。
+      const measureFit = () => page.evaluate(() => {
+        const g = (sel) => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect() : null; };
+        const panel = g('[data-compile-diagnostics]'), editor = g('[data-workbench-editor]'), sb = g('[data-workbench-statusbar]');
+        const retry = g('[data-testid="source-recompile"]');
+        return {
+          panel: panel && { l: Math.round(panel.left), r: Math.round(panel.right), t: Math.round(panel.top), b: Math.round(panel.bottom) },
+          editor: editor && { l: Math.round(editor.left), r: Math.round(editor.right) },
+          sbTop: sb ? Math.round(sb.top) : null, retryBottom: retry ? Math.round(retry.bottom) : null,
+          scrollW: document.documentElement.scrollWidth, iw: innerWidth, ih: innerHeight,
+        };
       });
-      fit ? ok('[16] 键盘折叠/展开可用，800×600 时首页/重编/状态条互不遮挡') : bad('[16] 最小窗口布局发生遮挡');
-      await page.screenshot({ path: path.join(ROOT, '.tmpbuild/r200f-diagnostics-long.png') });
+      let fit = await measureFit(), prev = JSON.stringify(fit);
+      for (let i = 0; i < 24; i++) {
+        await sleep(250);
+        fit = await measureFit();
+        const key = JSON.stringify(fit);
+        if (key === prev) break;
+        prev = key;
+      }
+      const fitOk = !!fit.panel && !!fit.editor && fit.sbTop !== null
+        && fit.panel.l >= fit.editor.l - 1 && fit.panel.r <= fit.editor.r + 1 && fit.panel.b <= fit.sbTop + 1
+        && (fit.retryBottom === null || fit.retryBottom <= fit.panel.t + 1) && fit.scrollW <= fit.iw;
+      fitOk ? ok('[16] 键盘折叠/展开可用，800×600 时诊断区住在编辑区里、不压壳状态栏、与重编钮互不遮挡') : bad('[16] 壳内最小窗口布局发生遮挡/出界', JSON.stringify(fit));
+      await page.setViewportSize({ width: 1440, height: 900 });
 
+      // ── [17] 七文件工程的端口预检错误及完整日志上屏 ──
       const portFiles = pushed.files.map((file) => file.name === ENTRY ? { ...file, content: file.content.replace('.op_a(op_a)', '.missing_port(op_a)') } : file);
       if (portFiles[0].content === pushed.files[0].content) throw new Error('invalid-port fixture did not change');
       await UI.pushCompile(page, { ...pushed, files: portFiles });
-      await page.waitForFunction(() => /missing_port/.test(document.querySelector('[data-compile-problem]')?.textContent || ''));
+      await page.waitForFunction(() => /missing_port/.test(document.querySelector('[data-compile-problem]')?.textContent || ''), null, { timeout: 60000 });
       await page.locator('[data-compile-log] > summary').click();
       const portLog = await page.locator('[data-compile-log] pre').textContent();
       /Module Interface Validation Errors/.test(portLog) && /missing_port/.test(portLog)
         ? ok('[17] 七文件工程的端口预检错误及完整日志上屏') : bad('[17] 预检日志缺失', portLog.slice(0, 200));
-      await page.screenshot({ path: path.join(ROOT, '.tmpbuild/r200f-diagnostics-interface.png') });
 
+      // ── [18] 真 Yosys 语法错误有持久问题与可展开的原始日志 ──
       const syntaxFiles = pushed.files.map((file) => file.name === ENTRY ? { ...file, content: file.content.replace('endmodule', 'assign broken = ;\nendmodule') } : file);
       if (syntaxFiles[0].content === pushed.files[0].content) throw new Error('syntax fixture did not change');
       const publicationsBeforeSyntax = (await DH.fakeHostReadout(page)).problems;
@@ -257,69 +437,119 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
         log: document.querySelector('[data-compile-log] pre').textContent,
       }));
       syntax.rows.length > 0 && syntax.visibleLog && /syntax error/i.test(syntax.log)
-        ? ok('[18] 真 Yosys 语法错误有持久问题与可展开的原始日志') : bad('[18] Yosys 错误出口缺失', JSON.stringify(syntax));
-      await page.screenshot({ path: path.join(ROOT, '.tmpbuild/r200f-diagnostics-yosys.png') });
+        ? ok('[18] 真 Yosys 语法错误有持久问题与可展开的原始日志') : bad('[18] Yosys 错误出口缺失', JSON.stringify(syntax).slice(0, 300));
 
+      // ── [19] 诊断区英文标签与计数已翻译 ──
       await page.evaluate(async () => { (await import('/src/i18n/index.ts')).setLocaleForTest('en'); });
       await UI.pushCompile(page, { ...pushed, bindingErrors: ['English diagnostic'], bindingAnchors: [{ file: ENTRY, line: null }] });
-      await page.waitForFunction(() => /Errors 1 · Warnings 0/.test(document.querySelector('[data-compile-diagnostics]')?.textContent || ''));
+      await page.waitForFunction(() => /Errors 1 · Warnings 0/.test(document.querySelector('[data-compile-diagnostics]')?.textContent || ''), null, { timeout: 60000 });
       const english = await page.locator('[data-compile-diagnostics]').textContent();
       /Compile diagnostics/.test(english) && /Compile log/.test(english) && !/[\u3400-\u9fff]/.test(english)
         ? ok('[19] 诊断区英文标签与计数已翻译') : bad('[19] 英文诊断仍夹中文', english.slice(0, 240));
       await page.evaluate(async () => { (await import('/src/i18n/index.ts')).setLocaleForTest('zh-CN'); });
+
+      // ── [20] 失败态重编按钮重读真实闭包，出图后旧问题和旧日志清空 ──
+      //    （selfSrc＝[7b] retarget 回的 ENTRY：那颗按钮编的是自取源这条路，⛔ 是推单。）
       const beforeRecovery = await DH.fakeHostReadout(page);
       await page.click('[data-testid="source-recompile"]');
       await page.waitForFunction((before) => window.__vvHost.hist.problems.length > before, beforeRecovery.problems, { timeout: 60000 });
       const recovered = await UI.canvasReadout(page);
       const recoveredHost = await DH.fakeHostReadout(page);
       const latestProblems = await page.evaluate(() => window.__vvHost.hist.problems.at(-1));
-      const recoveredLog = await page.locator('[data-compile-log] pre').textContent();
       const recoveredCount = await page.locator('[data-compile-diagnostics] [role="status"]').textContent();
-      recovered.cells === c2.cells && recoveredHost.reads.length >= beforeRecovery.reads.length + Object.keys(FIXTURE).length
+      const recoveredLog = await page.locator('[data-compile-log] pre').textContent();
+      const recoveredJoint = await panelJointCells(page);
+      recovered.cells === c2.cells && recoveredJoint >= 1 && recoveredHost.reads.length >= beforeRecovery.reads.length + Object.keys(FIXTURE).length
         && latestProblems.length === 0 && recoveredCount === '错误 0 · 警告 0'
         && (await page.locator('[data-compile-problem]').count()) === 0 && !/English diagnostic|syntax error/i.test(recoveredLog)
-        ? ok('[20] 失败态重编按钮重读真实闭包，出图后旧问题和旧日志清空') : bad('[20] 错误恢复没有替换旧状态', JSON.stringify({ recovered, latestProblems, recoveredCount, recoveredLog }));
+        ? ok('[20] 失败态重编按钮重读真实闭包，出图后旧问题和旧日志清空') : bad('[20] 错误恢复没有替换旧状态', JSON.stringify({ recovered, recoveredJoint, latestProblems, recoveredCount, recoveredLog: recoveredLog.slice(0, 120) }));
 
-      const pageVs = await browser.newPage();
-      pageVs.on('pageerror', (e) => perr.push('[vs] ' + String(e)));
-      await DH.installFakeHost(pageVs, { seedId: 'r200-vscode-' + Date.now(), files: seedFiles(), bindings: BINDINGS });
-      // R344：AI 钮随 isDesktopShell() 门控（扩展壳 webview ⛔ 再渲染 agent-entry）——启动锚换常驻的设置入口。
-      await UI.boot(pageVs, CANVAS_URL, { marker: 'button[data-testid="settings-entry"]' });
-      await UI.pushCompile(pageVs, { ...pushed, bindingErrors: ['vscode-error'] });
-      await pageVs.waitForFunction(() => window.__vvHost.hist.problems.some((items) => items.some((item) => item.message === 'vscode-error')));
-      (await pageVs.locator('[data-compile-diagnostics]').count()) === 0
-        ? ok('[21] VS Code 继续上送原生 Problems，不叠加桌面诊断区') : bad('[21] 桌面诊断区侵入扩展壳');
+      // ── [26] R368 新格：侧栏点文档 ⇒ 壳内文档格（DocApp 整颗挂载），画布格并存且状态保留 ──
+      //    ⚠ 顺序在 [25] 前：此刻画布 tab 名仍＝ENTRY（源码格还没开过、无同名 tab）⇒ 点回去那半颗锚唯一。
+      //    ⚠ dockview 把**非激活**面板的 DOM 从文档里摘下（组件仍挂着、状态保留）⇒「并存」的判据＝
+      //      tab 清单颗数＋点回去后面板盒复现＋chip 仍是 ENTRY，⛔ 用 querySelector 数两种面板盒。
+      //    （侧栏长在 dockview 外面＝任何激活 tab 下都够得着，⛔ 先绕回欢迎格再点树。）
+      if (!(await clickSideNode(page, 'doc', 'parts/demo.djs'))) { bad('[26] 侧栏文档节点点不到（树形状变了）', 'parts/demo.djs'); throw new Error('[26] 前置失败'); }
+      await page.waitForFunction(() => {
+        const p = document.querySelector('[data-workbench-panel-doc]');
+        return !!p && (!!p.querySelector('[data-sandbox-sidebar]') || !!p.querySelector('[data-sandbox-wrapper]'));
+      }, null, { timeout: 30000 });
+      const shD = await shellReadout(page);
+      const roD = await DH.fakeHostReadout(page);
+      const docHalf = shD.docPanels === 1 && shD.tabs.some((t) => t.includes('parts/demo.djs'))
+        && roD.reqs.includes('openDoc') && roD.reqs.includes('listDocs');
+      // 回画布格：面板盒复现＋chip 仍是 ENTRY＝文档格没把画布格拆掉（两格并存、各自状态保留）
+      (await clickTab(page, ENTRY)) || (() => { bad('[26] 画布 tab 点不回去', ENTRY); throw new Error('[26] 前置失败'); })();
+      await page.waitForFunction(() => !!document.querySelector('[data-workbench-panel-canvas]'), null, { timeout: 15000 });
+      const shD2 = await shellReadout(page);
+      const chipD2 = await page.evaluate(() => ((document.querySelector('[data-testid="source-name"]') || {}).textContent || '').trim());
+      (docHalf && shD2.canvasPanels === 1 && chipD2 === ENTRY && shD2.tabs.length === 3 && shD2.path.endsWith('app.html'))
+        ? ok('[26] 侧栏点文档 ⇒ 文档格在场（DocApp 真挂载·openDoc 假回包装上了），画布格并存且状态保留', `tabs=${JSON.stringify(shD2.tabs)}／回画布 chip=${chipD2}`)
+        : bad('[26] 文档格没挂出（或挤掉了画布格/宿主回包没被吃/状态没留住）', JSON.stringify({ shD, shD2, chipD2, openDoc: roD.reqs.includes('openDoc'), listDocs: roD.reqs.includes('listDocs') }).slice(0, 380));
 
+      // ── [25] R368 新格：源码格（Monaco）工具条「编译并查看电路」⇒ 换源重挂（同一面板 id、新电路）──
+      //    （侧栏长在 dockview 外面＝画布格激活态下直接点树，⛔ 绕欢迎格。）
+      if (!(await clickSideNode(page, 'src', 'examples/multiplier.v'))) { bad('[25] 侧栏源码节点点不到（树形状变了）', 'examples/multiplier.v'); throw new Error('[25] 前置失败'); }
+      await page.waitForFunction(() => !!document.querySelector('[data-workbench-source]'), null, { timeout: 15000 });
+      // Monaco 本体真挂出来（R364 教训：dev 转译慢，等确定性锚 ⛔ 睡赌时序）＝源码格真的装上了那份源
+      await page.waitForSelector('[data-workbench-source] .monaco-editor', { timeout: 60000 });
+      await page.click('.vv-source-act');   // 「编译并查看电路」：ideBus 事件 → 画布格 retarget
+      const mult = await waitRetargetCompiled(page, 'examples/multiplier.v');
+      const shM = await shellReadout(page);
+      const cM = await UI.canvasReadout(page);
+      const logM = await page.evaluate(() => (document.querySelector('[data-compile-log] pre') || {}).textContent || '');
+      (mult.chip === 'examples/multiplier.v' && mult.joint >= 1 && shM.canvasPanels === 1 && shM.activeTab.includes('examples/multiplier.v')
+        && cM.cells >= 1 && /Compiling 'multiplier'/.test(logM))
+        ? ok('[25] 源码格「编译并查看电路」⇒ 同一面板换源重挂：新电路出图，tab/chip/编译日志三处都换了主人', `器件 ${cM.cells} 颗／tab ${shM.activeTab}`)
+        : bad('[25] 换源重挂没发生（面板数/新电路/tab/chip/日志缺一）', JSON.stringify({ mult, shM, cells: cM.cells, logHead: logM.slice(0, 100) }).slice(0, 380));
+
+      // ── [22] 有名网多驱动仍出图，警告逐条显示且不冒充编译失败（画布格此刻在激活态＝DOM 在文档里）──
       const beforeWarning = (await DH.fakeHostReadout(page)).problems;
       await UI.pushCompile(page, { files: [{ name: 'r56_conflict_named.v', content: rd('r56_conflict_named.v') }], topModule: 'r56_conflict_named', entryName: 'r56_conflict_named.v' });
       await page.waitForFunction((before) => window.__vvHost.hist.problems.length > before, beforeWarning, { timeout: 60000 });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       const warning = await page.evaluate(() => ({
         latest: window.__vvHost.hist.problems.at(-1),
         rows: [...document.querySelectorAll('[data-compile-problem] > div')].map((e) => e.textContent),
-        count: document.querySelector('[data-compile-diagnostics] [role="status"]').textContent,
-        open: document.querySelector('[data-compile-diagnostics]').open,
+        count: ((document.querySelector('[data-compile-diagnostics] [role="status"]') || {}).textContent || null),
+        open: !!document.querySelector('[data-compile-diagnostics]') && document.querySelector('[data-compile-diagnostics]').open,
       }));
+      const warningJoint = await panelJointCells(page);
       warning.latest.length > 0 && warning.latest.every((p) => p.severity === 'warning') && warning.open
         && JSON.stringify(warning.rows) === JSON.stringify(warning.latest.map((p) => p.message))
-        && warning.count === `错误 0 · 警告 ${warning.latest.length}` && (await UI.canvasReadout(page)).cells > 0
-        ? ok('[22] 有名网多驱动仍出图，警告逐条显示且不冒充编译失败') : bad('[22] 警告展示不对', JSON.stringify(warning));
+        && warning.count === `错误 0 · 警告 ${warning.latest.length}` && warningJoint > 0
+        ? ok('[22] 有名网多驱动仍出图，警告逐条显示且不冒充编译失败') : bad('[22] 警告展示不对', JSON.stringify({ ...warning, warningJoint }).slice(0, 340));
 
+      // ── [21] R344/R367：扩展壳（独立画布页、无 __TAURI__）继续上送原生 Problems，不叠加桌面诊断区 ──
+      const pageVs = await browser.newPage();
+      wire(pageVs, 'vs', perr, net);
+      await DH.installFakeHost(pageVs, { seedId: 'r200-vscode-' + Date.now(), files: seedFiles(), bindings: BINDINGS });
+      await UI.boot(pageVs, CANVAS_URL, { marker: 'button[data-testid="settings-entry"]' });
+      await UI.pushCompile(pageVs, { ...pushed, bindingErrors: ['vscode-error'] });
+      await pageVs.waitForFunction(() => window.__vvHost.hist.problems.some((items) => items.some((item) => item.message === 'vscode-error')), null, { timeout: 30000 });
+      (await pageVs.locator('[data-compile-diagnostics]').count()) === 0
+        ? ok('[21] VS Code 继续上送原生 Problems，不叠加桌面诊断区') : bad('[21] 桌面诊断区侵入扩展壳');
+      await pageVs.close();
+
+      // ── [23] 编译前绑定查询被拒后全文仍在，且保留就地重编入口（壳内第二窗：点卡进格）──
       const pageBridge = await browser.newPage({ viewport: { width: 800, height: 600 } });
-      pageBridge.on('pageerror', (e) => perr.push('[bridge] ' + String(e)));
+      wire(pageBridge, 'bridge', perr, net);
       const bridgeError = '[API_FORBIDDEN] getAllBindings ' + 'full-bridge-detail '.repeat(40);
       await DH.installFakeHost(pageBridge, { seedId: 'r200-bridge-' + Date.now(), tauri: true, files: seedFiles(), failBindings: bridgeError });
-      await pageBridge.goto(`${CANVAS_URL}?src=${encodeURIComponent(ENTRY)}`, { waitUntil: 'domcontentloaded' });
-      await pageBridge.waitForFunction(() => !!document.querySelector('[data-canvas-notice]'));
+      await UI.boot(pageBridge, APP_URL, { marker: 'a.card' });
+      await clickCard(pageBridge, hrefWant);
+      await pageBridge.waitForFunction(() => !!document.querySelector('[data-workbench-panel-canvas]'), null, { timeout: 30000 });
+      await pageBridge.waitForFunction(() => !!document.querySelector('[data-canvas-notice]'), null, { timeout: 30000 });
       await pageBridge.waitForFunction(() => !document.querySelector('[data-canvas-notice]'), null, { timeout: 10000 });
       const bridgeDiagnostic = await pageBridge.locator('[data-compile-diagnostics]').textContent({ timeout: 3000 }).catch(() => '');
       bridgeDiagnostic.includes(bridgeError) && (await pageBridge.locator('[data-testid="source-recompile"]').isVisible())
         ? ok('[23] 编译前绑定查询被拒后全文仍在，且保留就地重编入口') : bad('[23] 编译前桥错误仍只活在短提示', bridgeDiagnostic.slice(0, 200));
+      await pageBridge.close();
 
       // ── [9] R167a：列清单被宿主拒了 ⇒ 屏幕上要说"没读出来"，⛔ 念成"工程里没有 .v" ──
       // 这两句话是**不同的事实**：一句让用户去找文件（他没做错什么），一句让他去看桥/盘。
-      // 上一版 `.catch(() => setSources([]))` 把宿主那句带 `[API_*]` 的话咽掉 ⇒ 永远念第二句。
       const pageH = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-      pageH.on('pageerror', (e) => perr.push('[pH] ' + String(e).slice(0, 180)));
+      wire(pageH, 'pH', perr, net);
       await DH.installFakeHost(pageH, {
         seedId: 'r167afail' + Date.now(), tauri: true,
         files: { 'examples/top_x.v': rd('test_top.v') },
@@ -334,55 +564,58 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
       (/listSources/.test(homeTxt.srcErr) && !homeTxt.emptySaid)
         ? ok('[9] 清单读不出来时屏幕上说的是这句话（⛔ 顶成"工程里没有源码"）', homeTxt.srcErr.slice(0, 70))
         : bad('[9] 列清单失败被念成"没有文件"或那句话没上屏', JSON.stringify(homeTxt).slice(0, 300));
+      await pageH.close();
 
-      // ── [10] R167a：openDoc 被宿主拒 ⇒ 画布那句"正在载入…"必须换成真话，且出得去 ──
-      // 桌面壳只有一扇窗：吞掉这一发就是把用户关在一颗永远转圈的加载页里（⛔ 让他 F5）。
+      // ── [10] R167a：openDoc 被宿主拒 ⇒ 壳内文档格的错误脸把真话说出来，且出得去 ──
+      // 桌面壳只有一扇窗：吞掉这一发就是把用户关在一颗永远转圈的"正在载入"里（⛔ 让他 F5）。
+      // R368 改锚：doc.html?open= 独立页的 [data-doc-open-error] → 壳内 DocPanel 的
+      // [data-workbench-panel-doc-error]；出路从「‹ 首页」跳页改成欢迎 tab 还在＋HomeLink 钮（壳内发事件）。
       const pageD = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-      pageD.on('pageerror', (e) => perr.push('[pD] ' + String(e).slice(0, 180)));
+      wire(pageD, 'pD', perr, net);
       await DH.installFakeHost(pageD, {
         seedId: 'r167adoc' + Date.now(), tauri: true,
         files: { 'sub/alive.djs': '{"cells":[]}' },   // ⛔ 预置 docName：宿主此刻没开着任何档（照 Rust 的 `open_doc=None`）
+        failOpen: '[API_NOT_FOUND] 文档不存在: sub/alive.djs（模拟：那颗档不在盘上）',
       });
-      await pageD.goto(`${DH.DOC_URL(PORT)}?open=sub%2Fgone.djs`, { waitUntil: 'domcontentloaded' });
-      const docShown = await pageD.waitForFunction(() => {
-        const e = document.querySelector('[data-doc-open-error]');
-        return e ? (e.textContent || '') : null;
-      }, null, { timeout: 20000 }).then((h) => h.jsonValue()).catch(() => null);
-      const homeLink = await pageD.locator('a[href="app.html"]').count();
-      (docShown && /文档不存在/.test(String(docShown)) && homeLink > 0)
-        ? ok('[10] 开档被拒那句话上屏，且给得出「‹ 首页」这条路', `${String(docShown).slice(0, 60)} / 出口 ${homeLink} 颗`)
-        : bad('[10] 开档失败没上屏或没有出路', JSON.stringify({ docShown: String(docShown).slice(0, 120), homeLink }).slice(0, 300));
+      await UI.boot(pageD, APP_URL, { marker: 'a.card' });
+      (await clickCard(pageD, docHrefOf('sub/alive.djs'))) || bad('[10] 文档卡点不到', docHrefOf('sub/alive.djs'));
+      await pageD.waitForFunction(() => !!document.querySelector('[data-workbench-panel-doc-error]'), null, { timeout: 20000 }).catch(() => { });
+      const docErr = await pageD.evaluate(() => ((document.querySelector('[data-workbench-panel-doc-error]') || {}).textContent || '').trim());
+      const shDoc = await shellReadout(pageD);
+      const homeLinkExit = await pageD.evaluate(() => !!document.querySelector('[data-testid="home-link-exit"]'));
+      (/文档不存在/.test(docErr) && shDoc.path.endsWith('app.html') && (shDoc.tabs.some((t) => t.includes('欢迎')) || homeLinkExit))
+        ? ok('[10] 开档被拒那句话上屏（文档格错误脸），URL 不跳页且出路在场', `${docErr.slice(0, 60)} / tabs=${JSON.stringify(shDoc.tabs)}`)
+        : bad('[10] 开档失败没上屏或没有出路（或跳了页）', JSON.stringify({ docErr: docErr.slice(0, 120), shDoc, homeLinkExit }).slice(0, 320));
+      await pageD.close();
 
       // ── [11] R172：工程里 15 份文档 ⇒ 首页画 12 张卡**并说得出"共 15 份"**，点一下才全出来 ──
-      // 这颗判的是可达性：桌面壳打开 .djs 的唯一入口就是这张卡，旧形状⛔ 说颗数⇒第 13 份在屏幕上不存在。
       const pageM = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-      pageM.on('pageerror', (e) => perr.push('[pM] ' + String(e).slice(0, 180)));
+      wire(pageM, 'pM', perr, net);
       const manyDocs = {};
       for (let i = 0; i < 15; i++) manyDocs[`p/part${i}.djs`] = '{"cells":[]}';
       await DH.installFakeHost(pageM, { seedId: 'r172many' + Date.now(), tauri: true, files: manyDocs });
       await UI.boot(pageM, APP_URL, { marker: 'a.card' });
       const DOC_CARD = 'a.card[href*="open="]';   // 只数"工程文档"那一节：首页另有两张静态卡也带 `a.card`（第一跑数进来了⇒14/17）
-      const before = await pageM.evaluate((sel) => ({
+      const before11 = await pageM.evaluate((sel) => ({
         cards: document.querySelectorAll(sel).length,
         count: (document.querySelector('[data-home-count]') || {}).textContent || '',
         moreBtn: !!document.querySelector('[data-home-more] button'),
       }), DOC_CARD);
-      const after = before.moreBtn
+      const after11 = before11.moreBtn
         ? await pageM.evaluate((sel) => { document.querySelector('[data-home-more] button').click(); return new Promise((r) => setTimeout(() => r({
             cards: document.querySelectorAll(sel).length,
             count: (document.querySelector('[data-home-count]') || {}).textContent || '',
             still: !!document.querySelector('[data-home-more]'),
           }), 300)); }, DOC_CARD)
         : { cards: -1, count: '', still: true };
-      (before.cards === 12 && /共 15 份/.test(before.count) && /这里列出 12 份/.test(before.count) && after.cards === 15 && !after.still)
-        ? ok('[11] 15 份文档：首页先列 12 张卡而**颗数说得出**，点「展开其余 3 份」后 15 张全在', `前 ${before.cards} 张／后 ${after.cards} 张`)
-        : bad('[11] 只显示前 12 份却没说共几份，或那颗展开按钮没把剩下的铺出来', JSON.stringify({ before, after }).slice(0, 320));
+      (before11.cards === 12 && /共 15 份/.test(before11.count) && /这里列出 12 份/.test(before11.count) && after11.cards === 15 && !after11.still)
+        ? ok('[11] 15 份文档：首页先列 12 张卡而**颗数说得出**，点「展开其余 3 份」后 15 张全在', `前 ${before11.cards} 张／后 ${after11.cards} 张`)
+        : bad('[11] 只显示前 12 份却没说共几份，或那颗展开按钮没把剩下的铺出来', JSON.stringify({ before: before11, after: after11 }).slice(0, 320));
+      await pageM.close();
 
       // ── [12] R172：宿主只读出前 N 份（清单帽）⇒ 屏幕上必须说这一句 ──
-      // ⚠ 这里⛔ 用真帽（200 颗空档演不起，也⛔ 为此把帽做成参数＝测试专用形状）；判的是"那句结构在场"，
-      //   颗数由假宿主交回的 total/truncated 决定——两颗键的语义由 `shared/scanFixtures.json` 的 cap 族成对判。
       const pageC = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-      pageC.on('pageerror', (e) => perr.push('[pC] ' + String(e).slice(0, 180)));
+      wire(pageC, 'pC', perr, net);
       await DH.installFakeHost(pageC, {
         seedId: 'r172cap' + Date.now(), tauri: true, capDocs: 3,
         files: { 'p/a.djs': '{"cells":[]}', 'p/b.djs': '{"cells":[]}', 'p/c.djs': '{"cells":[]}', 'p/d.djs': '{"cells":[]}' },
@@ -396,12 +629,11 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
       (capTxt.cards === 3 && /只读出前 3 份/.test(capTxt.capSaid) && /共 4 份/.test(capTxt.count))
         ? ok('[12] 清单帽咬下去时屏幕上说得出"共 4 份、只读出前 3 份"（⛔ 让用户以为工程里就三颗）', capTxt.capSaid.slice(0, 60))
         : bad('[12] 截断没上屏或那颗数不对', JSON.stringify(capTxt).slice(0, 300));
+      await pageC.close();
 
       // ── [13] R199／#116：桌面首页要说清"这批设置从哪来、哪几颗没认" ──
-      // 缺陷形状：桌面壳那颗 `getConfig` 交回的是一颗**写死的字面量**（⛔ 读盘），于是用户改了设置
-      // 既没生效也看不出来——屏幕上那 14 颗开关是假权威。现在宿主带 `sourceKind`／`ignored`，界面必须念出来。
       const pageCfg = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-      pageCfg.on('pageerror', (e) => perr.push('[pCfg] ' + String(e).slice(0, 180)));
+      wire(pageCfg, 'pCfg', perr, net);
       await DH.installFakeHost(pageCfg, {
         seedId: 'r199cfg' + Date.now(), tauri: true,
         files: { 'examples/top_y.v': rd('test_top.v') },
@@ -418,11 +650,11 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
       (/\.vscode\/settings\.json/.test(cfgTxt.line) && /2 颗没认/.test(cfgTxt.line) && /sandbox\.gridSize\(range\)/.test(cfgTxt.line))
         ? ok('[13] 设置的出处与"有 2 颗没认（带为什么）"一起上屏（⛔ 让用户以为改了）', cfgTxt.line.slice(0, 96))
         : bad('[13] 首页没说出设置出处或那颗忽略名单', JSON.stringify(cfgTxt).slice(0, 300));
+      await pageCfg.close();
 
       // ── [14] 同一行在"工程里没那份文件"那一档必须说"用的是默认值" ──
-      // 两档下落⛔ 糊成同一句话：那句"设置来自 .vscode/settings.json"若在缺档时说出口，就是又一次假权威。
       const pageCfg2 = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-      pageCfg2.on('pageerror', (e) => perr.push('[pCfg2] ' + String(e).slice(0, 180)));
+      wire(pageCfg2, 'pCfg2', perr, net);
       await DH.installFakeHost(pageCfg2, {
         seedId: 'r199cfg2' + Date.now(), tauri: true,
         files: { 'examples/top_z.v': rd('test_top.v') },
@@ -438,14 +670,14 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
       (/默认值/.test(cfg2.line) && !/没认/.test(cfg2.line) && !perr.some((x) => /pCfg2/.test(x)))
         ? ok('[14] 缺档那一档说得出"这轮用的都是默认值"（与 [13] 两档分得开）', cfg2.line.slice(0, 96))
         : bad('[14] 缺档那一档没上屏，或那句话与"设置来自那份文件"混成一句', JSON.stringify(cfg2).slice(0, 300));
+      await pageCfg2.close();
 
       // ── [24] R297／#195：桌面编译画布那颗「上一版」在场，按下去把那份 .v 退回去**并重新编译一遍** ──
       // 为什么单独一格：写前快照网早就罩在 .v 上（agent 走 `fs.writeTextFile` 覆盖前先留一版），可那张脸
       // 上这颗钮只长在 `.djs` 页＝用户按不到。这张画布的正文由画布**现读**（不像 doc 有宿主重推一份 init），
-      // 所以"退回真生效"唯一的可见证据＝盘上正文换了 **且** 画布上的电路跟着变（＝`onRestored: runSelfCompile`）。
+      // 所以"退回真生效"唯一的可见证据＝盘上正文换了 **且** 画布格里的电路跟着变（＝`onRestored: runSelfCompile`）。
       const pageSnap = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-      pageSnap.on('pageerror', (e) => perr.push('[pSnap] ' + String(e).slice(0, 180)));
-      pageSnap.on('console', (m) => { if (m.type() === 'error') perr.push('[pSnap console] ' + (m.text() || '').slice(0, 120)); });
+      wire(pageSnap, 'pSnap', perr, net);
       const snapFiles = seedFiles();
       const snapGood = snapFiles[ENTRY];
       const snapBad = snapGood.replace('endmodule', 'assign broken = ;\nendmodule');
@@ -458,8 +690,9 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
           '.vv/snapshots/index.jsonl': JSON.stringify({ seq: 1, at: Date.now(), rel: ENTRY, oldBytes: snapGood.length, newBytes: snapBad.length }) + '\n',
         }),
       });
-      await pageSnap.goto(`${CANVAS_URL}?src=${encodeURIComponent(ENTRY)}`, { waitUntil: 'domcontentloaded' });
-      await pageSnap.waitForFunction((sel) => !!document.querySelector(sel), 'a[href="app.html"]', { timeout: 30000 });
+      await UI.boot(pageSnap, APP_URL, { marker: 'a.card' });
+      await clickCard(pageSnap, hrefWant);
+      await pageSnap.waitForFunction(() => !!document.querySelector('[data-workbench-panel-canvas]'), null, { timeout: 30000 });
       // 坏这一版要**编完**才算读数（没编完的"画布上没电路"什么都证明不了）：诊断行或提示条，有界等 30 s
       let failedBefore = false;
       try {
@@ -467,9 +700,9 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
           || String((document.querySelector('[data-canvas-notice]') || {}).textContent || '').trim() !== '', null, { timeout: 30000 });
         failedBefore = true;
       } catch { }
-      const snapBefore = await UI.canvasReadout(pageSnap);
+      const snapBeforeJoint = await panelJointCells(pageSnap);
       const snapMounted = await pageSnap.evaluate(() => !!document.querySelector('[data-snap-open]'));
-      let snapList = { rows: [], btns: 0 }, snapR0 = {}, diskOk = false, snapAfter = { cells: -1, notice: '' }, snapRows2 = [];
+      let snapList = { rows: [], btns: 0 }, snapR0 = {}, diskOk = false, snapAfterJoint = -1, snapCells = -1, snapRows2 = [];
       if (snapMounted) {
         await pageSnap.click('[data-snap-open]');
         await pageSnap.waitForFunction(() => !!document.querySelector('[data-snap-row]'), null, { timeout: 15000 });
@@ -478,26 +711,29 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
           btns: document.querySelectorAll('[data-snap-restore]').length,
         }));
         await pageSnap.click('[data-snap-restore="1"]');
-        // ⚠ 这里⛔ 用 `UI.waitCompiled`：那颗桩的提前退出条件里有"屏上有提示条"那一维，
-        //   而这一格**起手就是靠那条失败提示确认"坏那一版编完了"**——拿它当退出条件＝0.7 s 就交回 cells=0，
-        //   把我的产品腿读成红（名册 1089：等待桩的退出条件⛔ 与被等那一维同形）。只认电路颗数，自己逐拍问。
-        for (let i = 0; i < 60 && snapAfter.cells < 1; i++) {
+        // ⚠ 这里⛔ 用 `UI.waitCompiled`：那颗桩读全局 __djsDebug——坏这一版从头到尾没挂出过 Canvas，
+        //   这颗钩子压根没人设过，读数恒 0；而且等待桩的退出条件里有"屏上有提示条"那一维，
+        //   而这一格起手就是靠那条失败提示确认"坏那一版编完了"（名册 1089：等待桩的退出条件⛔ 与被等那一维同形）。
+        //   只认格内 joint-cell，自己逐拍问。
+        for (let i = 0; i < 60 && snapAfterJoint < 1; i++) {
           await sleep(700);
-          snapAfter = await UI.canvasReadout(pageSnap);
+          snapAfterJoint = await panelJointCells(pageSnap);
         }
+        snapCells = (await UI.canvasReadout(pageSnap)).cells;
         const roSnap = await DH.fakeHostReadout(pageSnap);
         snapR0 = (roSnap.restores || [])[0] || {};
         diskOk = roSnap.files && roSnap.files[ENTRY] === snapGood;
         snapRows2 = await pageSnap.evaluate(() => [...document.querySelectorAll('[data-snap-row]')].map((r) => r.getAttribute('data-snap-row')));
       }
-      (snapMounted && failedBefore && snapBefore.cells === 0 && snapList.rows.join() === '1' && snapList.btns === 1
-        && snapR0.rel === ENTRY && snapR0.seq === 1 && snapR0.snapshot === 2 && diskOk && snapAfter.cells >= 1 && snapRows2.length === 2)
+      (snapMounted && failedBefore && snapBeforeJoint === 0 && snapList.rows.join() === '1' && snapList.btns === 1
+        && snapR0.rel === ENTRY && snapR0.seq === 1 && snapR0.snapshot === 2 && diskOk && snapAfterJoint >= 1 && snapCells >= 1 && snapRows2.length === 2)
         ? ok('[24] 那颗「上一版」在场・按下去真把 .v 退回去，而这一枪自己也留版⇒退完还能再退',
-          JSON.stringify({ cells: [snapBefore.cells, snapAfter.cells], restores: [snapR0], rows: snapRows2 }))
+          JSON.stringify({ joint: [snapBeforeJoint, snapAfterJoint], cells: snapCells, restores: [snapR0], rows: snapRows2 }))
         : bad('[24] 桌面画布的「上一版」那一腿下落不对', JSON.stringify({
-          snapMounted, failedBefore, cells: [snapBefore.cells, snapAfter.cells], notice: String(snapAfter.notice).slice(0, 70),
+          snapMounted, failedBefore, joint: [snapBeforeJoint, snapAfterJoint], cells: snapCells,
           list: snapList, snapR0, diskOk, snapRows2,
         }).slice(0, 480));
+      await pageSnap.close();
 
       // 豁免（自带声明的硬规则）：浏览器**隐式**去要 /favicon.ico，dev 服务器上没那颗文件＝404。
       // 桌面壳的窗口图标由 `src-tauri/icons` 定，与这条页面请求无关 ⇒ 只免这一形，其余 4xx/error 照旧红。

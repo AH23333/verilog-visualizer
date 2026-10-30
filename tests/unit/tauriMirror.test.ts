@@ -36,15 +36,22 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // R344（用户硬尺②）：扩展壳摘除 agent 运行时后两壳名册**有意**差两颗（agentConfig/agentRun 只在桌面）——
   // 分岔登记在此（DESK_ONLY_RPC），⛔ 静默：多差一颗＝红；登记的哪颗桌面不再有＝过期登记也红。
   const DESK_ONLY_RPC = ['agentConfig', 'agentRun'];
+  // R368（审查 P0-4）：桌面文件操作族＝**deskLocal**——只长在桌面 vvh_request 臂上，连 shared/apiRequired.json
+  // 都⛔ 进（那本册 methods／required 与契约 rpc 面是一张三方等式，required 段的键必须⇔契约标 rpc 的工具，
+  // 而本族的契约射程归扩展壳 fs.* 工具＝MCP/tool 线；塞进 required 段＝把那头顶红）。必填/形状由桌面臂内
+  // arg_str／arg_str_or 自守（#135 那颗 reader），gate_rpc 对「契约查无此 ref」照旧放行＝桌面私有线。
+  // 过期登记两头红：臂摘了登记还在、或登记了臂没有。
+  const DESK_LOCAL_RPC = ['createFile', 'createFolder', 'renamePath', 'deletePath'];
   const roster = [...(dispatch.match(/export const RPC_METHODS = \[([\s\S]*?)\] as const;/)?.[1] ?? '').matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1]);
   expect(roster.length, 'dispatch 名册抽取失败（正则失配＝闸瞎）').toBeGreaterThanOrEqual(10);
   const rustArms = [...(proto.match(/match method \{([\s\S]*?)\n {4}\}/)?.[1] ?? '').matchAll(/"([a-zA-Z]+)" =>/g)].map((m) => m[1]);
   expect(rustArms.length, 'protocol.rs 方法臂抽取失败（match 形状变了要同步改本闸）').toBeGreaterThanOrEqual(10);
   it('RPC 方法集等式：扩展名册 ⊆ Rust 臂，差额恰＝登记在案的两颗（R344）', () => {
-    expect(rustArms.filter((m) => !roster.includes(m) && !DESK_ONLY_RPC.includes(m)), 'Rust 多出的臂（未登记＝扩展壳静默失联）').toEqual([]);
+    expect(rustArms.filter((m) => !roster.includes(m) && !DESK_ONLY_RPC.includes(m) && !DESK_LOCAL_RPC.includes(m)), 'Rust 多出的臂（未登记＝扩展壳静默失联）').toEqual([]);
     expect(roster.filter((m) => !rustArms.includes(m)), 'Rust 漏填的 RPC').toEqual([]);
     expect(DESK_ONLY_RPC.filter((m) => !rustArms.includes(m)), '登记的 deskOnly 不在桌面臂上＝过期登记（该销账）').toEqual([]);
     expect(roster.filter((m) => DESK_ONLY_RPC.includes(m)), 'deskOnly 那两颗又回到了扩展名册＝登记过期（该销账）').toEqual([]);
+    expect(DESK_LOCAL_RPC.filter((m) => !rustArms.includes(m)), '登记的 deskLocal 不在桌面臂上＝过期登记（该销账）').toEqual([]);
   });
 
   // ①-b（R163-A）：必填闸的共享真相——apiRequired.json ↔ dispatch RPC_SCHEMAS.required 逐颗相等（缺＝桌面闸看假册）。

@@ -42,6 +42,8 @@ const TITLE_ALLOW: Array<{ file: string; needle: string; why: string }> = [
 
 // —— ③ 成对钉表：testid → 产品文件（每处都必须在场）；模板钉用 needle 指认 ——
 const TID_PIN: Array<{ tid: string; files: string[]; needle?: string }> = [
+  // R368：r164 重写刀的壳内出路锚（title 文案锚被 R204 ② 禁令咬掉后落 testid；钉 HomeLink 壳内那颗钮）。
+  { tid: 'home-link-exit', files: ['src/components/HomeLink.tsx'] },
   { tid: 'sim-toggle', files: ['src/components/SandboxToolbar.tsx'] },
   { tid: 'sim-step', files: ['src/components/SandboxToolbar.tsx', 'src/canvas/CanvasToolbar.tsx'] },
   { tid: 'sim-reset', files: ['src/components/SandboxToolbar.tsx'] },

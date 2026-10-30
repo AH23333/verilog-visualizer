@@ -142,6 +142,15 @@
       "net": "done"
     },
     {
+      "file": "src-tauri/src/protocol.rs",
+      "n": 12,
+      "at": "write_with_snapshot(root, &path, bytes)",
+      "what": "createFile：新建一颗空档落盘（新建本来不存在＝网②支没有上一版，回包 snapshot=null）",
+      "class": "用户文档",
+      "net": "done",
+      "why": "R368（审查 P0-4）文件操作族"
+    },
+    {
       "file": "src-tauri/src/snapshots.rs",
       "n": 1,
       "at": "Err(_) => return fs::write(path, bytes)",
@@ -176,6 +185,24 @@
     {
       "file": "src-tauri/src/snapshots.rs",
       "n": 5,
+      "at": "fs::write(&slot, &old)?",
+      "what": "删除网口：删前那份原文落进槽（写不成＝整颗拒删，盘上原封不动）",
+      "class": "写盘适配器",
+      "net": "done",
+      "why": "网本体支路（R368 删除面＝delete_with_snapshot，R284 同一条三例外线）"
+    },
+    {
+      "file": "src-tauri/src/snapshots.rs",
+      "n": 6,
+      "at": "fs::write(&slot, &old)?",
+      "what": "递归删除网口：同一颗 seq 下逐档留版（一行 index 一颗档，restore 按 rel 逐颗退）",
+      "class": "写盘适配器",
+      "net": "done",
+      "why": "网本体支路（R368 递归删除面＝delete_tree_with_snapshot）"
+    },
+    {
+      "file": "src-tauri/src/snapshots.rs",
+      "n": 7,
       "at": "OpenOptions::new()",
       "what": "索引一行（`.vv/snapshots/index.jsonl`・失败只出声⛔ 改判那一枪的下落）",
       "class": "台架留档",
@@ -475,7 +502,7 @@
     },
     {
       "file": "src-tauri/src/snapshots.rs",
-      "n": 6,
+      "n": 8,
       "at": "if let Err(e) = fs::write(dir.join(INDEX_NAME)",
       "what": "索引随剪：活窗外行清出 index.jsonl（写不成只闷在落盘失败里——槽都删了，索引行⛔ 再骗人）",
       "class": "写盘适配器",

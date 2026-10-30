@@ -31,7 +31,9 @@ const REPO = join(__dirname, '..', '..');
 const read = (p: string): string => {
   const f = join(REPO, p);
   expect(existsSync(f), `R362 文件缺席：${p}（被重构掉＝要么同步改本闸，要么恢复文件）`).toBe(true);
-  return readFileSync(f, 'utf8');
+  // R368 集成对账：autocrlf=true 的 checkout 会把 merge 落地的文件转成 CRLF（E 刀 worktree LF 合并
+  // 进主树当场把 ⑤ 的 `\n` 字面钉炸红）——读入口统一归一 CRLF→LF，尺的判据从此与 checkout 形态无关。
+  return readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 };
 /** 普查只咬**可执行码**（writeSites 尺同一族教训：退役说明的注释里写着那颗名字，反钉把它当回潮红牌）。 */
 const stripComments = (src: string): string => src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1');

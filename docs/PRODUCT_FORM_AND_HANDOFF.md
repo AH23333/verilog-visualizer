@@ -3608,3 +3608,15 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **验收面**：浏览器 dev 冒烟（空白画布卡→canvas 格装载）已过；真机点验单：欢迎源码卡→canvas 格出图・侧栏文档→doc 格装载・源码格按钮→出图・切主题→格内跟随——交用户验收。
 - **队列现读（下一刀）**：拟 explorer 层级树→watch 事件链→fileService 抽象层（次序等用户裁决）；AI assistant-ui 全套＝P2 顺延；在册开放三颗。
 - **队列现读（下一刀）**：#161（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ #181（第 9 轮可续——可对新 strays 正式对账）→ #202（校准刀已落＝R366；后续刀候命——拟 explorer 层级树〔ExplorerItem 懒模型退役平铺假树〕→watch 事件链〔Rust notify→Tauri event→500ms 防抖→findClosest〕→fileService 抽象层〔IFileService/Provider/capabilities；⛔ RPC 名册随行〕，次序等用户裁决；AI assistant-ui 全套＝P2 顺延）；在册开放三颗
+## 8I18. R368（#202 P0 文件系统双刀）：宿主文件操作族四颗 RPC＋侧栏真层级树——三代理并行＋主控深度测试 81 格、集成对账（2026-10-31）
+
+**为什么现在做**：R367 后按「substance 先于 chrome」推进——审查 P0-4（fs 变更族宿主整族缺失＝explorer 右键那一半结构性没有）＋P0-3 UI 半边（平铺假树）。施工＝F（Rust）/E（worktree 隔离 explorer）/G（r164 闸重写）三路并行，主控全量回归＋逐行 QC＋收口。
+
+- **宿主四颗 RPC（deskLocal 登记）**：createFile（白名单同 writeTextFile 一颗主人・.djs 专拒指路 newDoc・已存在拒/父不在拒⛔隐式建夹・写前快照网）；createFolder（幂等 mkdir -p・文件占名拒）；renamePath（双端 confinement・to 已在拒・**绑定表随迁**：本档条目搬新层/同层换 host・别档引用就地改指・表读不出＝整颗拒⛔迁一半留孤儿）；deletePath（文件/目录递归・**删前整树进快照网才许删**〔颗数/字节/树深三帽咬住＝整颗拒⛔删了没档〕・.djs 清表＋同表引用写空〔读侧取消〕）。登记形状＝deskLocal（⛔进 apiRequired——契约面射程归扩展壳 fs.* 工具；tauriMirror 新 DESK_LOCAL 类别＋vscodeShell DES_RPC 合表）；写点进 writeSites；MCP 工具注册表⛔动（agent 面＝另一刀）。
+- **侧栏真层级树**：explorerTree.ts 合成文件夹节点（叶子 id 契约 src:/doc: 逐字保留・dir: 前缀不撞・文件夹优先・. / .. 段整条跳・__proto__ 段 Map 挡）；真 total 计数＋truncated 诚实注；折叠/展开同拨树（epoch remount）；⑤ 四判据随形态改写＋⑧ 新四格（行为钉）。
+- **r164 重写**：旧流锚（点卡跳页）随 R367 退役——重写到壳内流 30 格（≥27 逐格去向在闸头）＋反跳页钉/换源重挂/源码格按钮链/文档格四新格；E 合并后回锅升层级树锚；三连跑 30/30；调闸破案五条入档。
+- **深度测试（R367 态 run-all 81 格，68 分钟）**：GREEN 73／RED 3／ENVRED 1／SUSPECT 4——r164＝旧流锚（本刀收口）；r150＝预存在红（钉 Wave 2 已删除的 filesWebview fold——闸门卫生清单）；r44/r62 实测已绿（mem.txt 旧账过期）；SUSPECT×4＝UNVERIFIED 待收口。
+- **集成对账（主控亲改）**：ideShell read() 归一 CRLF→LF（autocrlf checkout 炸 ⑤ 字面钉——尺与 checkout 形态脱钩）；HomeLink data-testid=home-link-exit＋TID_PIN 登记（R204 禁 title 文案锚）；README 五处过期更新。
+- **QC 在册待加固**：rename/delete 先动表后动盘的收敛窗口（退化有界・重试收敛；加固＝rename 盘改失败回滚表／delete 先快照后清表）。
+- **读数**：vitest 922/922＋cargo 173/173＋build rc=0＋eslint 0 error＋r164 30/30×3；本地 bundle 备份（push 仍等用户）。
+- **队列现读（下一刀）**：R369＝explorer 文件操作 UI（右键/新建/重命名/删除接四颗 RPC）→ R370＝Monaco 解除只读＋Ctrl+S → R371＝watch 事件链（Rust notify）→ 快赢批（statusDock 压状态栏/ErrorBoundary i18n/? 宿主正主）→ 真机闸族＋app:build bundle 腿验证。

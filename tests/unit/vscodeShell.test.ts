@@ -307,7 +307,12 @@ describe('RPC 方法名表对账（前端 ↔ Extension Host）', () => {
   // R344（用户硬尺②）：前端 agentHost 仍调 agentConfig／agentRun（ChatPanel＝桌面壳单侧挂载），
   // 而扩展壳名册有意摘掉那两颗 ⇒ 两张表**有意**差这两颗——分岔登记在此（与 tauriMirror ①／
   // argTypesRoster 同一颗册），⛔ 静默：回名册红、前端不再调也红（桌面 ChatPanel 就断粮）。
+  // R368（审查 P0-4）：文件操作族四颗＝**deskLocal**——同为桌面单侧（desktop.ts 是唯一调用点，
+  // 扩展壳的建/改/删走自己的 fs.* 工具＝toolRegistry 线），且⛔ 进契约（连 shared/apiRequired.json
+  // 都⛔ 进；why 在 tauriMirror ① 的 DESK_LOCAL_RPC）⇒ 下面那格「契约 rpc 面掉面」的正件只问 deskOnly。
   const DESK_ONLY_RPC = ['agentConfig', 'agentRun'];
+  const DESK_LOCAL_RPC = ['createFile', 'createFolder', 'renamePath', 'deletePath'];
+  const DESK_RPC = [...DESK_ONLY_RPC, ...DESK_LOCAL_RPC];
 
   it('两边都真抽到了名字（⛔ 正则失配造成的"两边都空 ⇒ 相等 ⇒ 绿"）', () => {
     // 9＝片 5-B3 起（getConfig/saveExportFile/publishProblems/appendOutput/copyToSandbox/
@@ -320,11 +325,11 @@ describe('RPC 方法名表对账（前端 ↔ Extension Host）', () => {
   it('两张表逐字相同：前端调的每一颗宿主都认得，宿主认得的每一颗前端都在调（差额＝R344 登记）', () => {
     // ⛔ 只判单向（"dispatch 有的分支多一个也算绿"）⇒ 那张表会攒出没人调的死码，
     //    而死码正是"我以为这条通道通了"的来源。
-    expect(sent.filter((m) => !handled.includes(m) && !DESK_ONLY_RPC.includes(m))).toEqual([]);
+    expect(sent.filter((m) => !handled.includes(m) && !DESK_RPC.includes(m))).toEqual([]);
     expect(handled.filter((m) => !sent.includes(m))).toEqual([]);
-    expect(handled.filter((m) => DESK_ONLY_RPC.includes(m)), 'deskOnly 回了扩展名册＝登记过期（该销账）').toEqual([]);
-    expect(DESK_ONLY_RPC.filter((m) => !sent.includes(m)), '前端连桌面那两颗都不再调＝桌面 ChatPanel 断粮').toEqual([]);
-    expect(handled).toEqual(sent.filter((m) => !DESK_ONLY_RPC.includes(m)));
+    expect(handled.filter((m) => DESK_RPC.includes(m)), 'deskOnly 回了扩展名册＝登记过期（该销账）').toEqual([]);
+    expect(DESK_RPC.filter((m) => !sent.includes(m)), '前端连桌面单侧那批都不再调＝桌面 ChatPanel 断粮').toEqual([]);
+    expect(handled).toEqual(sent.filter((m) => !DESK_RPC.includes(m)));
   });
 
   it('名册 ↔ 实现体双向：RPC_METHODS 上有的 dispatchCore 必有一体，switch 里有的必在名册上', () => {

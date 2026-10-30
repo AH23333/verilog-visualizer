@@ -131,6 +131,38 @@ export function bridgeAgentApproval(approvalId: string, approved: boolean): Prom
 export function bridgeWriteTextFile(path: string, content: string, overwrite?: boolean): Promise<WriteReceipt> {
   return rpc<WriteReceipt>('writeTextFile', { path, content, ...(overwrite === undefined ? {} : { overwrite }) });
 }
+
+/* ── R368（审查 P0-4）：文件操作族四颗（deskLocal——只长在桌面 vvh_request 臂上）──────────
+ * 名册形状与 why 见 protocol.rs::create_file_at 头上那段（⛔ 进 shared/apiRequired.json 的理由、
+ * 分岔登记在 tauriMirror 的 DESK_LOCAL_RPC 与 vscodeShell 那把锁的 DESK_ONLY_RPC）。
+ * 分工（两颗主人）：建画布文档 .djs 走 bridgeNewDoc；这四颗管源码/文本的建、夹的建、改名与删除。
+ * ⛔ 动 UI：调用点归 E 刀/后续刀消费，本刀只交桥面。
+ */
+
+/** `createFile` 回包（命名 interface——泛型实参⛔ 带分号会被「前端调用表」那把尺的抽取截断，先例＝SourceBody 注）。 */
+export interface CreateFileReceipt { path: string, bytes: number, created: boolean, snapshot: number | null }
+/** 新建一颗工程内空档（射程＝writeTextFile 同一张白名单；已存在＝拒——覆盖走 bridgeWriteTextFile）。 */
+export function bridgeCreateFile(path: string, content?: string): Promise<CreateFileReceipt> {
+  return rpc<CreateFileReceipt>('createFile', { path, ...(content === undefined ? {} : { content }) });
+}
+/** `createFolder` 回包：`created:false`＝幂等重跑（mkdir -p 式，已在＝ok）。 */
+export interface CreateFolderReceipt { path: string, created: boolean }
+/** 新建一层目录（缺的中间层一起补；重跑同一枪 ok——VS Code 语义）。 */
+export function bridgeCreateFolder(path: string): Promise<CreateFolderReceipt> {
+  return rpc<CreateFolderReceipt>('createFolder', { path });
+}
+/** `renamePath` 回包：`rebound`＝随档搬走的绑定条目数、`relinked`＝就地改指的值引用数（.djs 的层表随迁）。 */
+export interface RenameReceipt { from: string, to: string, rebound: number, relinked: number }
+/** 工程内改档/改夹名（to 已在＝拒、to 的后缀要过写面射程＋.djs；改 .djs 时绑定表随档走，⛔ 留孤儿表）。 */
+export function bridgeRenamePath(from: string, to: string): Promise<RenameReceipt> {
+  return rpc<RenameReceipt>('renamePath', { from, to });
+}
+/** `deletePath` 回包：`removed`＝数出来的颗数（目录＝递归）；`snapshot`＝删前留的第几版（空目录＝null＋why）。 */
+export interface DeleteReceipt { path: string, removed: { files: number, dirs: number }, snapshot: number | null, snapshotWhy?: string }
+/** 删一颗档/一层目录（目录＝整树先进快照网再摘；删 .djs 时绑定表同步清干净，⛔ 留孤儿条目）。 */
+export function bridgeDeletePath(path: string): Promise<DeleteReceipt> {
+  return rpc<DeleteReceipt>('deletePath', { path });
+}
 /**
  * R367／#202：`?src=` 的免 URL 覆盖。画布/文档要嵌进 dockview 工作台——嵌进子面板的窗
  * 改不了自己的 location.search ⇒ 编译目标由宿主塞进内存这颗覆盖值交，URL 正则只兜

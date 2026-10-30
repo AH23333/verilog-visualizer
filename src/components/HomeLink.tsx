@@ -28,6 +28,7 @@ export default function HomeLink() {
     return (
       <button
         type="button"
+        data-testid="home-link-exit"
         title={t('回到启动首页（工程文档列表）')}
         style={badgeStyle}
         onClick={() => requestIdeOpen({ kind: 'welcome' })}

@@ -69,6 +69,56 @@ pub(crate) fn write_with_snapshot(root: &Path, path: &Path, bytes: &[u8]) -> Res
     Ok(Some(seq))
 }
 
+/// 删除面的网口（R368／审查 P0-4，桌面文件操作族的 deletePath 用）：把一颗**将被删除**的文件的
+/// 现字节留进网里——与 `write_with_snapshot` 同一张网、同三条例外，只是"落新文"那一步换成"摘掉这颗"：
+///  ① 工程根之外：直删（那颗⛔ 是这颗工程的账，同①理由）。
+///  ② 本来不存在：没有上一版可留（调用方先以 NOT_FOUND 拒过，这里是网自己的兜底）。
+///  ③ 快照写不成 ⇒ 整颗拒删：删了而没快照＝不可恢复，比不删更坏。
+/// 索引行的 `newBytes`＝0（删＝换成空）；消费端 `restore` 按槽写字节回原路径＝"删错了"退得回来。
+pub(crate) fn delete_with_snapshot(root: &Path, path: &Path) -> Result<Option<u64>, std::io::Error> {
+    // ① 工程根之外：直删（那颗⛔ 是这颗工程的账）。
+    let rel = match path.strip_prefix(root) {
+        Ok(r) => r.to_path_buf(),
+        Err(_) => { fs::remove_file(path)?; return Ok(None); }
+    };
+    // ② 本来不存在：没有上一版可留。
+    if !path.exists() {
+        return Ok(None);
+    }
+    let old = fs::read(path)?;
+    let seq = next_seq(root);
+    let slot = root_of_snapshots(root).join(seq.to_string()).join(&rel);
+    if let Some(parent) = slot.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    // ③ 快照写不成 ⇒ 整颗拒删（盘上原封不动）。
+    fs::write(&slot, &old)?;
+    record_index(root, seq, &rel, old.len(), 0);
+    prune(root);
+    fs::remove_file(path)?;
+    Ok(Some(seq))
+}
+
+/// 递归删除的网口（R368）：**同一个 seq** 下给树里每颗档各留一版（槽形＝网本体的 `seq/rel`，
+/// 一行 index 一颗档；`list_versions`/`restore` 本来就按 rel 消费＝逐档可退，网的槽形没为此加一维）。
+/// 先把整棵树留完、再删树；中途留不成 ⇒ `Err`＝整颗拒删（已留的槽是多余而真实的版，⛔ 幽灵行）。
+/// `rels`＝树内每颗档的**根相对名**（调用方先数过、验过帽——帽的裁量归调用方，这里只管留与删）。
+pub(crate) fn delete_tree_with_snapshot(root: &Path, base: &Path, rels: &[PathBuf]) -> Result<u64, std::io::Error> {
+    let seq = next_seq(root);
+    for rel in rels {
+        let old = fs::read(root.join(rel))?;
+        let slot = root_of_snapshots(root).join(seq.to_string()).join(rel);
+        if let Some(parent) = slot.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(&slot, &old)?;
+        record_index(root, seq, rel, old.len(), 0);
+    }
+    prune(root);
+    fs::remove_dir_all(base)?;
+    Ok(seq)
+}
+
 /// 索引一行＝`.vv/snapshots/index.jsonl`（"哪一版・什么时候・哪颗档・换掉几字节"）。
 /// 失败只出声：那一枪已经写成了，⛔ 事后把成功改写成失败（那正是 R272 修掉的那类谎）。
 fn record_index(root: &Path, seq: u64, rel: &Path, old_bytes: usize, new_bytes: usize) {
@@ -221,6 +271,52 @@ mod tests {
         let hit = root.join(".vv/snapshots/1/deep/x.v");
         assert!(hit.is_file(), "深层那颗的快照要留住目录形状，读者才认得出那是哪一颗");
         assert_eq!(fs::read_to_string(&hit).unwrap(), "1");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    // ── R368（审查 P0-4）：删除面的网口 ──────────────────────────────────────────
+
+    #[test]
+    fn delete_keeps_the_old_bytes_and_removes_the_file() {
+        let root = tmp("del");
+        fs::write(root.join("top.v"), "OLD").unwrap();
+        let seq = delete_with_snapshot(&root, &root.join("top.v")).unwrap().expect("在盘的档被删＝留了版");
+        let snap = root.join(".vv/snapshots").join(seq.to_string()).join("top.v");
+        assert_eq!(fs::read_to_string(&snap).unwrap(), "OLD", "槽里必须是删掉前那份原文");
+        assert!(!root.join("top.v").exists(), "删＝文件真的没了");
+        let index = fs::read_to_string(root.join(".vv/snapshots/index.jsonl")).unwrap();
+        assert!(index.contains("\"newBytes\":0"), "删那一版的 newBytes＝0（换成空）：{index}");
+        assert!(index.contains("top.v"), "红名要点名 rel：{index}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn delete_snapshot_failure_refuses_the_delete() {
+        // `.vv/snapshots` 被一颗同名**文件**占住 ⇒ 槽写不成＝整颗拒删（删了没档比不删更坏）。
+        let root = tmp("delblock");
+        fs::create_dir_all(root.join(".vv")).unwrap();
+        fs::write(root.join(".vv").join("snapshots"), "not a dir").unwrap();
+        fs::write(root.join("top.v"), "KEEP").unwrap();
+        assert!(delete_with_snapshot(&root, &root.join("top.v")).is_err(), "快照写不成＝拒删");
+        assert_eq!(fs::read_to_string(root.join("top.v")).unwrap(), "KEEP", "拒删＝盘上原封不动");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn tree_delete_keeps_every_file_under_one_seq() {
+        let root = tmp("deltree");
+        fs::create_dir_all(root.join("sub/deeper")).unwrap();
+        fs::write(root.join("sub/a.v"), "A").unwrap();
+        fs::write(root.join("sub/deeper/b.v"), "B").unwrap();
+        let rels = vec![PathBuf::from("sub/a.v"), PathBuf::from("sub/deeper/b.v")];
+        let seq = delete_tree_with_snapshot(&root, &root.join("sub"), &rels).unwrap();
+        assert!(!root.join("sub").exists(), "留完之后整棵树才摘");
+        for (rel, body) in [("sub/a.v", "A"), ("sub/deeper/b.v", "B")] {
+            let slot = root.join(".vv/snapshots").join(seq.to_string()).join(rel);
+            assert_eq!(fs::read_to_string(&slot).unwrap(), body, "{rel} 的槽要留住删前原文");
+        }
+        let index = fs::read_to_string(root.join(".vv/snapshots/index.jsonl")).unwrap();
+        assert_eq!(index.lines().count(), 2, "一行 index 一颗档（消费端按 rel 逐颗可退）：{index}");
         let _ = fs::remove_dir_all(&root);
     }
 }
