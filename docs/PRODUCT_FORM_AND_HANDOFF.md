@@ -3360,3 +3360,13 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **跑证**：cargo **155/155** 绿＋`cargo build` 警告 7→**6**（Manager 摘净）；vitest 定向三尺（tauriMirror／docPointers／selfClaims 48/48）无文本钉牵连＋全量 **904/904（64 档）** 绿。
 - **⛔ 动**：测试码／契约／TS 侧全零改；api:doc 零漂移（未涉契约）。
 - **队列现读（下一刀）**：**#161**（第 5 轮可续——射程从 R347 起批）→ **#181**（口径本体，永不结——第 8 轮可续）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8HZ. R349：#161 人工按批·第 5 轮——R347–R348 两批顶条宣称逐批现读核验：两批宣称全可复现・零假安全陈述捞出；R347 证人复现（tauriMirror L337-339 命中・agentRuntime 不在盘・落账在场）＋读数复现；R348 复现（protocol.rs L17 摘后形・build 警告恰 6・cargo 155/155）；#161 照旧 open（本维＝常设纪律，每轮人工核落字）（2026-10-30）
+
+**为什么现在做**：#161 处方第 5 轮——射程从 R347 起批（§8HY 队列行）；R347（517882e）・R348（dcc1e6e）两批的顶条宣称逐批拿到今天的码上重问一遍。
+
+- **R347 核验全可复现**：tauriMirror.test.ts L337-339 两钉现读命中・agentRuntime.ts 现读不在盘・落账在场（#161 note 第 4 轮段・CHANGELOG R347 顶条・§8HX）・读数复现＝vitest 904/904（64 档）・cargo 155/155・build rc=0（6.52s）・ext:check rc=0・api:doc 零漂移。
+- **R348 核验全可复现**：protocol.rs L17 现读＝`use tauri::{AppHandle, Emitter, State}`（Manager 已摘）・cargo build 警告恰 6（Manager unused 摘净・余 6 颗 dead_code 在场）・cargo 155/155・落账在场（CHANGELOG R348 顶条・§8HY）。
+- **本批⛔ 动**：生产码／测试码／契约全零改（纯人工核落字批，唯一改动＝#161 note 落字・文本级手术净 diff 1/1）；api:doc 零漂移。
+- **读数（本批亲跑）**：vitest 904/904（64 档）・cargo 155/155・`build`／`ext:check` rc=0・api:doc rc=0（零漂移）。
+- **队列现读（下一刀）**：**#161**（第 6 轮可续——下一轮射程从 R349 起批）→ **#181**（口径本体，永不结——第 8 轮可续）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
