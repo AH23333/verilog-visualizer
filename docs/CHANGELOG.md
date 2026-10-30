@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R351：cargo dead_code 六颗定性收口——五颗＝测试专用码挂 `#[cfg(test)]`（`mcp_roster_keys`〔gates.rs・对账尺〕・`ensure_with`〔mcpserver.rs・windows 台架口＋非 windows 空臂整对摘〕・`accept_instance`〔win_pipe 一步式〕・`Client`＋专属 impl 块〔测试往返客户端〕）；一颗＝真死码摘除（rollback.rs `Version.rel`：生产消费端 protocol.rs `listSnapshots` 的 json 映射不带 rel・tests 也没读＝填进来没人消费）；cargo build 警告 **6→0（零警告）**；零行为差（cargo 155/155・vitest 904/904〔64 档〕・ext:check／api:doc rc=0・api:doc 零漂移）（2026-10-30）
+
+> 现读起因：R348 收 Manager 后余六颗 dead_code（§8HY 分界「测试专用码 known 脸」待定界）——本轮逐颗 grep 调用者定性：**调用方全在 `#[cfg(test)] mod tests` 内（mcpserver.rs L1341 起）＝测试专用码**；唯 `Version.rel`（rollback.rs:20）生产映射（protocol.rs L2185-2187 五键 json 不含 rel）与 tests 双盲＝真死码。
+
+- **五颗测试专用码挂 `#[cfg(test)]`**：① `mcp_roster_keys`（gates.rs:549——唯一调用方＝mcpserver 对账测试 `mcp_required_has_one_owner_the_roster`）；② `ensure_with`（mcpserver.rs:916→`#[cfg(all(test, windows))]`——唯一调用方＝windows 台架测试 `ensure_brings_the_bridge_up_for_real`；**非 windows 空臂整对摘**：tests 里没有人不带 `#[cfg(windows)]` 调它）；③ `accept_instance`（win_pipe 的 create+wait 一步式——调用方 L2376/2432/2466 全在 windows 测试内）；④＋⑤ `Client` struct 与专属 impl 块（`connect`/`write_message`/`read_message`——impl 引用 cfg(test) 的类型必须同 cfg，否则非 test 构建编译错；调用方 L2390/2486/2527 全在 tests 内）。
+- **一颗真死码摘除**：`rollback.rs` `Version.rel` 字段＋填充处——生产消费端（protocol.rs `list_snapshots_at` 的 json 映射）回包带的是调用方自己那颗 `path`，`Version.rel` 恒等于入参 rel＝冗余字段；tests 也没读这颗字段；整颗摘掉（`got_rel` 的过滤比较仍在・⛔ 动）。
+- **零行为差**：五颗挂 cfg(test) 后 `cargo test` 全量照跑（155/155——测试里照常可调）；`Version.rel` 摘除＝纯结构体字段删除（生产 json 五键映射不变）；vitest 904/904（64 档）・ext:check rc=0・api:doc rc=0 零漂移。
+- **读数（本批亲跑）**：cargo build **警告 0**（R336 起 7 颗→R348 摘 Manager 余 6→本轮 0）・cargo **155/155**・vitest **904/904（64 档）**・`ext:check`／`api:doc` rc=0。
+- **改动面**：3 档＋14/−6（gates.rs・mcpserver.rs・rollback.rs）；生产路径零改（win_pipe 生产臂＝`create_instance`/`probe_alive`/`wait_connect`/`read_message`/`write_message` 均在生产 serve_loop 照用・⛔ 动）；本轮不涉 open # 开合。
+
 ## [未发布 Unreleased] — R350（#181 第 8 轮）：会话任务表手工核——表本体 mtime 未动（第 7 轮后零新账）＝第 8 次纯复核＋收对：任务表与仓库现读零冲突；第 7 轮新对出的 Manager 漂移本轮确认已收（R348 已摘 L17 Manager・表 L57/L67 与现读从「漂移」变回「一致」）；复核全绿（分支三支・studio/・闭环六档・strays・早期简化五条・真机族五颗・dsh）；#181 照旧 open（口径本体，永不结）（2026-10-30）
 
 > 现读起因：#181 队列第 2 位（§8HZ 队列行）——任务表住会话档⇒ 盘上⛔ 那颗全集＝尺造不出，这一维永远靠接手人跑一遍（本轮＝第 8 次）。

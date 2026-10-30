@@ -14,10 +14,11 @@ use std::fs;
 use std::path::Path;
 
 /// 一版＝索引里的一行＋那颗槽在不在盘上。
+/// R351：`rel` 字段摘除——生产消费端（protocol.rs 的 `listSnapshots` 映射）回包带的是调用方
+/// 自己那颗 `path`，tests 也没读这颗字段＝真死码（填进来没人消费），整颗摘掉。
 pub(crate) struct Version {
     pub seq: u64,
     pub at: u64,
-    pub rel: String,
     pub old_bytes: u64,
     pub new_bytes: u64,
     pub present: bool,
@@ -61,7 +62,6 @@ pub(crate) fn list_versions(root: &Path, rel: &str, cap: usize) -> ListOut {
         rows.push(Version {
             seq,
             at: parsed.get("at").and_then(|v| v.as_u64()).unwrap_or(0),
-            rel: got_rel.to_string(),
             old_bytes: parsed.get("oldBytes").and_then(|v| v.as_u64()).unwrap_or(0),
             new_bytes: parsed.get("newBytes").and_then(|v| v.as_u64()).unwrap_or(0),
             present: slot_path(root, seq, rel).is_file(),

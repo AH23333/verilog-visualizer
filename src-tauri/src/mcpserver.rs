@@ -912,15 +912,15 @@ pub fn ensure(root: PathBuf, app: AppHandle) {
 
 /// 泛化入口（测试口）：宿主由 factory 现造——生产走 TauriHost（ensure），
 /// 台架走 FakeHost（预置审批答案），⛔ 逼测试造 AppHandle（造不出来）。
-#[cfg(windows)]
+/// R351：测试专用码——唯一调用方在本档 tests（windows 台架），挂 `#[cfg(test)]` 摘出生产构建的
+/// dead_code 警告；非 windows 空臂随之整对摘（tests 里没有人不带 `#[cfg(windows)]` 调它）。
+#[cfg(all(test, windows))]
 pub(crate) fn ensure_with(root: PathBuf, factory: fn(PathBuf) -> Box<dyn BridgeHost + Send>) {
     if STARTED.swap(true, Ordering::SeqCst) {
         return;
     }
     std::thread::spawn(move || serve_loop_generic(root, factory));
 }
-#[cfg(not(windows))]
-pub(crate) fn ensure_with(_root: PathBuf, _factory: fn(PathBuf) -> Box<dyn BridgeHost + Send>) {}
 
 #[cfg(windows)]
 mod win_pipe {
@@ -1014,7 +1014,9 @@ mod win_pipe {
         }
     }
 
-    /// create+wait 一步式（测试用；serve_loop 走双缓冲不用这颗）。
+    /// create+wait 一步式（测试用；serve_loop 走双缓冲不用这颗）。R351：挂 `#[cfg(test)]`
+    /// 摘出生产构建的 dead_code 警告（调用方全在本档 tests 的 windows 台架里）。
+    #[cfg(test)]
     pub fn accept_instance(pipe: &str, buf: u32) -> io::Result<Pipe> {
         let p = create_instance(pipe, buf)?;
         match p.wait_connect() {
@@ -1045,7 +1047,11 @@ mod win_pipe {
     }
 
     /// 客户端（测试往返用；形状＝mcp-server.cjs 的 callPipe：连上→写一枪→读一回→断）。
+    /// R351：测试专用码——struct 与专属 impl 块一起挂 `#[cfg(test)]`（impl 引用 cfg(test) 的类型
+    /// 必须同 cfg，否则非 test 构建编译错），摘出生产构建的 dead_code 警告。
+    #[cfg(test)]
     pub struct Client(Pipe);
+    #[cfg(test)]
     impl Client {
         pub fn connect(pipe: &str) -> io::Result<Client> {
             let w = wide(pipe);

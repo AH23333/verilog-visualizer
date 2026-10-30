@@ -546,6 +546,8 @@ pub fn mcp_required(tool: &str) -> &'static [String] {
 /// 名册里在册的工具 id（排序）——给"名册 ⇔ 桌面登记表"那颗对账尺用。
 /// ⚠ 这颗出口⛔ 省：`mcp_required` 对「不在册」与「在册但必填为空」都交回空片，只对账尺要分得开这两种，
 /// 否则那颗尺退化成"数颗数"（名册 341 那族：恒真的判据要问"什么输入会让它响"）。
+/// R351：唯一调用方＝mcpserver 的对账测试（测试专用码）——挂 `#[cfg(test)]` 摘出生产构建的 dead_code 警告。
+#[cfg(test)]
 pub fn mcp_roster_keys() -> Vec<String> {
     let mut keys: Vec<String> = mcp_table().keys().cloned().collect();
     keys.sort();

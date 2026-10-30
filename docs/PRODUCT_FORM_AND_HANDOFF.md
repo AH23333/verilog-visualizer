@@ -3380,3 +3380,14 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **口径照旧**：任务表住会话档、盘上造不出那颗全集＝尺⛔ 造，这一维永远靠接手人跑一遍（本轮＝第 8 次），#181 不结。
 - **本批⛔ 动**：生产码／测试码／契约全零改（纯核验落字批，唯一改动＝#181 note 落字・文本级手术净 diff 1/1）；读数沿用 R349 亲跑（vitest 904/904〔64 档〕・cargo 155/155）。
 - **队列现读（下一刀）**：R351（cargo dead_code 六颗定性：测试专用码 vs 真死码）→ R352（视 R351 定性收尾）→ R353（**#161** 第 6 轮・射程从 R349 起批）→ #181（第 9 轮可续）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8I1. R351：cargo dead_code 六颗定性收口——五颗＝测试专用码挂 `#[cfg(test)]`（mcp_roster_keys・ensure_with〔非 windows 空臂整对摘〕・accept_instance・Client＋专属 impl 块）；一颗＝真死码摘除（rollback::Version.rel——生产 json 映射与 tests 双盲）；cargo build 警告 6→0（零警告）；零行为差（cargo 155/155・vitest 904/904〔64 档〕・ext:check／api:doc rc=0）（2026-10-30）
+
+**为什么现在做**：R348 收 Manager 后余六颗 dead_code（§8HY 分界「测试专用码 known 脸」待定界）——本轮逐颗 grep 调用者定性后落刀。
+
+- **定性方法**：逐颗 grep 调用者——`mcp_roster_keys`（gates.rs:549）唯一调用方＝mcpserver 对账测试（L2265）；`ensure_with`（mcpserver.rs:916）唯一调用方＝windows 台架测试（L2512）；`accept_instance`（L1018）调用方 L2376/2432/2466 全在 windows 测试；`Client`＋三方法（L1048-1063）调用方 L2390/2486/2527 全在 tests——**mcpserver.rs 的 tests 模块从 L1341 `#[cfg(test)]` 延伸到文件尾**，以上调用方全数落在 cfg(test) 内＝测试专用码。唯 `Version.rel`（rollback.rs:20）生产消费端（protocol.rs `list_snapshots_at` L2185-2187）json 映射五键不含 rel・tests 也没读＝真死码。
+- **修法**：五颗挂 `#[cfg(test)]`（`ensure_with`＝`#[cfg(all(test, windows))]`＋非 windows 空臂整对摘——tests 里没有人不带 `#[cfg(windows)]` 调它；`Client` 的专属 impl 块必须同 cfg——impl 引用 cfg(test) 的类型，否则非 test 构建编译错）；`Version.rel` 字段＋填充处整颗摘（`got_rel` 过滤比较仍在・⛔ 动）。
+- **零行为差**：`cargo test` 全量照跑（155/155——测试里照常可调）；生产 json 映射不变；vitest 904/904（64 档）・ext:check rc=0・api:doc rc=0 零漂移。
+- **读数（本批亲跑）**：cargo build **警告 0**（R336 起 7 颗→R348 摘 Manager 余 6→本轮 0）・cargo 155/155・vitest 904/904（64 档）・`ext:check`／`api:doc` rc=0。
+- **改动面**：3 档＋14/−6（gates.rs・mcpserver.rs・rollback.rs）；生产路径零改（win_pipe 生产臂 create_instance/probe_alive/wait_connect/read_message/write_message 在 serve_loop 照用・⛔ 动）；本轮不涉 open # 开合。
+- **队列现读（下一刀）**：R352（视 R351 定性收尾——六颗已全落，候选另选刀）→ R353（**#161** 第 6 轮・射程从 R349 起批）→ #181（第 9 轮可续）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
