@@ -7,6 +7,20 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R362（#202 P0 第 7 刀）：桌面壳可见 UI 全部推翻重做——完全照 VS Code 双主题（Dark Modern 正本・Light Modern 可切）：ide.css 主题正本＋IdeShell 六区框架＋codicons 全套＋无双态路由（四刀合一大提交）（2026-10-30）
+
+> 现读起因：用户推翻重做裁决三拍板——①只重做 app.html 侧可见 UI（Rust／协议名册／桥／扩展壳／垫片全保留；6 套 UI 尺作废重写）；②按 VS Code 规范做＋每阶段截图自查＋完成截图交用户验收；③双主题。四刀（主题令牌／布局框架／标题栏菜单／侧栏编辑区）合一落本颗提交。
+
+- **ide.css 新建（主题与样式正本）**：codicons import＋`:root`＝Dark Modern 令牌正本＋`html[data-ide-theme='light']` Light Modern 覆写；六区 grid（`grid-template-rows: 35px minmax(0, 1fr) 22px;`・侧栏 `width: var(--ide-side, 240px);`）；index.css 截断 111 行（旧 Workbench 样式整段退役）；app 壳 lucide 全退役（⛔ 回潮——新尺⑥反钉）。
+- **IdeShell.tsx 新建（六区框架・单入口）**：TitleBar(35px)＋ActivityBar(48px)＋SideBar(240px・可拖 180–480〔SIDE_MIN/SIDE_MAX・clampSide 单主人・`vvh.wb.sideWidth` 记忆・setPointerCapture〕)＋dockview 编辑区（welcome＝Home／源码只读 tab）＋AI 辅助栏（常驻右栏・toggle・默认开——痛点④结构位已给）＋StatusBar(22px)；无双态路由（`#workbench` hash 死・Workbench.tsx 删除・main.tsx 直挂 IdeShell）；reload 单主人・secOpen 折叠节沿用。
+- **TitleBar 重写＋Home 微手术**：codicons 菜单（文件/查看・主题切换勾态）・窗口控制・drag region；Home 图标换 codicon；i18n 三删一补（删 推荐／进入工作台／回到欢迎页・补 切换主题）——双向对齐闸过。
+- **主题档位**：localStorage `vvh.ide.theme`・IdeShell＝档位主人・app.html 先行防白闪脚本（app.html 重写但垫片脚本块字节原样——新尺⑥咬）。
+- **StrictMode 活守卫 bug（实测抓到修掉）**：`useEffect(() => () => { alive.current = false; }, [])` 只挂 cleanup 的 useRef 守卫被 main.tsx `<StrictMode>` 开发态模拟卸载永久关死——桥读数全被静默丢弃・侧栏永远「读取中…」（假宿主 reqs 全 10 条 ok＝问题纯在客户端守卫）；修＝effect 体再武装（`useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, [])`）＋尺钉；截图脚本教训：关浮层 ⛔ `page.click('body')`（会砸中欢迎页工程卡跳编辑器页）→点标题栏惰性拖拽面。
+- **尺**：6 旧尺作废（recentProjects／welcomeOpenProject／welcomeVscodeLayout／workbenchChrome／workbenchSideInteract／workbenchSkeleton）→新 tests/unit/ideShell.test.ts 六面钉（①四颗 Tauri command＋名册反钉 ②最近工程真存储＋分档 ③spawn_project 单主人 ④欢迎格数据链与锚 ⑤六区框架＋侧栏交互 ⑥R362 新判：无双态路由・双主题档位・codicons・垫片原样・scrollable 退役）；tauriMirror 四钉保活。
+- **读数（本批亲跑）**：vitest 910/910（65 档——70 档−6 旧尺＋1 新尺；断言 933→910）＋cargo 156/156（零警告）＋build rc=0＋ext:check rc=0＋api:doc rc=0（零漂移）＋gates:count 81 格；StrictMode 修后复跑：vitest 910/910・build rc=0・r164 闸 27/27・r163c 闸 9/9
+- **验收面**：五张完成截图（dark／light／filemenu／noside／srctab・pageerror/4xx 零）交用户验收；filemenu 下拉＝menuProbe DOM 探针仲裁在场（x8・y35・240×114——识别模型漏读小浮层＝工具局限非产品债）
+- **落账**：CHANGELOG R362 顶条（本条）＋PRODUCT_FORM §8I12（尾独立队列弹）＋#202 note 补 R362 段；队列现读（下一刀）: #161（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ #181（第 9 轮可续——可对新 strays 正式对账）→ #202（P0 第 7 刀已落＝R362 推翻重做四刀合一；下一刀候命——完成截图验收返修按反馈开刀・AI assistant-ui 全套＝P2 顺延）；在册开放三颗。
+
 ## [未发布 Unreleased] — R361（#202 P0 返修刀）：R359/R360 逻辑破绽自查返修——标题栏拖拽面（decorations off 后窗口终于动得了）＋wb-ai 陈旧批次承诺句退役——用户「你自己检查这是否符合逻辑吧」（2026-10-30）
 
 > 现读起因：用户「我不想骂你，你自己检查这是否符合逻辑吧」——自查 R359/R360 三破绽全认：①致命——`decorations: false` 摘了系统框却没给窗口任何拖拽手段（TitleBar 无 drag region、无双击最大化——**窗口在屏幕上动不了**，「照 VS Code」却丢了标题栏最基本的功能）；②wb-ai 占位句钉着「迁入这一栏（R358）」——R358 早过完且已被整改重排成欢迎页刀，UI 在向用户撒谎（workbenchSkeleton ③ 尺还在保护这句谎言）；③R359 落账「i18n 补 9 句」对账错（实为 8 句——列项 8 颗，句数写 9，自相矛盾）。

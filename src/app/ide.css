@@ -1,0 +1,447 @@
+/* ============================================================
+   R362／#202：桌面壳 IDE 视觉地基——全面照 VS Code（Dark Modern 为正本・Light Modern 可切）。
+   用户终裁「整个 UI 全部推翻重做」：token 度量全部对表 VS Code 工作台真值——
+   标题栏 35px・活动栏 48px・tab 35px・状态栏 22px・基准 13px Segoe UI・树行 22px・侧栏默认 240px。
+   ⚠ 本表只作用 .ide-* / .vv-* 作用域＋:root 令牌——画布/文档入口（index.css）⛔ 渲染这些节点。
+   ⚠ 图标＝@vscode/codicons 官方字体（VS Code 同款观感；⛔ lucide 混进 app 壳）。
+   ============================================================ */
+@import '@vscode/codicons/dist/codicon.css';
+
+/* ── 主题令牌：暗色（Dark Modern）＝缺省；亮色（Light Modern）＝html[data-ide-theme='light'] 覆写。
+      切换主人＝IdeShell（localStorage 'vvh.ide.theme'＋documentElement.dataset.ideTheme），
+      app.html 头部那颗先行脚本在 React 装载前就把档位挂上（⛔ 白闪）。 ─────────────────── */
+:root {
+  color-scheme: dark;
+  /* chrome 面（标题栏/活动栏/状态栏/tab 条） */
+  --ide-chrome: #181818;
+  --ide-chrome-fg: #cccccc;
+  --ide-chrome-muted: #9d9d9d;
+  --ide-chrome-inactive: #868686;
+  /* 编辑器与内容面 */
+  --ide-editor: #1f1f1f;
+  --ide-editor-fg: #cccccc;
+  --ide-editor-muted: #9d9d9d;
+  /* 强调与选择 */
+  --ide-accent: #0078d4;
+  --ide-accent-fg: #ffffff;
+  --ide-link: #4daafc;
+  /* 边与分隔 */
+  --ide-border: #2b2b2b;
+  --ide-border-strong: #454545;
+  /* 列表（侧栏树/菜单行） */
+  --ide-list-hover: #2a2d2e;
+  --ide-list-active: #04395e;
+  --ide-list-inactive-sel: #37373d;
+  /* 输入/菜单浮层 */
+  --ide-input: #313131;
+  --ide-menu: #1f1f1f;
+  --ide-menu-border: #454545;
+  --ide-menu-selected: #0078d4;
+  --ide-menu-selected-fg: #ffffff;
+  /* tab */
+  --ide-tab-active: #1f1f1f;
+  --ide-tab-inactive: #181818;
+  --ide-tab-active-top: #0078d4;
+  /* misc */
+  --ide-close-hover: #c42b1c;
+  --ide-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+html[data-ide-theme='light'] {
+  color-scheme: light;
+  --ide-chrome: #f8f8f8;
+  --ide-chrome-fg: #3b3b3b;
+  --ide-chrome-muted: #616161;
+  --ide-chrome-inactive: #868686;
+  --ide-editor: #ffffff;
+  --ide-editor-fg: #3b3b3b;
+  --ide-editor-muted: #616161;
+  --ide-accent: #005fb8;
+  --ide-accent-fg: #ffffff;
+  --ide-link: #005fb8;
+  --ide-border: #e5e5e5;
+  --ide-border-strong: #cecece;
+  --ide-list-hover: #e8e8e8;
+  --ide-list-active: #cfe4fb;
+  --ide-list-inactive-sel: #e4e6f1;
+  --ide-input: #ffffff;
+  --ide-menu: #ffffff;
+  --ide-menu-border: #cecece;
+  --ide-menu-selected: #005fb8;
+  --ide-menu-selected-fg: #ffffff;
+  --ide-tab-active: #ffffff;
+  --ide-tab-inactive: #f8f8f8;
+  --ide-tab-active-top: #005fb8;
+  --ide-close-hover: #c42b1c;
+  --ide-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+}
+
+/* ── 框架骨架：标题栏 35px ＋ 主体（活动栏｜侧栏｜编辑区｜AI 辅栏）＋ 状态栏 22px ────────── */
+.ide-shell {
+  height: 100vh;
+  display: grid;
+  grid-template-rows: 35px minmax(0, 1fr) 22px;
+  background: var(--ide-chrome);
+  color: var(--ide-chrome-fg);
+  font: 13px/1.4 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+.ide-body { display: flex; min-height: 0; min-width: 0; }
+.ide-editor-host { flex: 1 1 auto; min-width: 0; min-height: 0; position: relative; }
+.ide-editor-host > * { width: 100%; height: 100%; }
+
+/* ── 活动栏（48px・VS Code 形：图标 24px 居中・激活亮＋左竖条・底部放全局钮） ─────────────── */
+.ide-activitybar {
+  width: 48px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  background: var(--ide-chrome);
+  border-right: 1px solid var(--ide-border);
+  overflow: hidden;
+}
+.ide-ab-btn {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--ide-chrome-inactive);
+  cursor: pointer;
+  font-size: 24px; /* codicon 24px＝VS Code 活动栏图标尺寸 */
+}
+.ide-ab-btn:hover { color: var(--ide-chrome-fg); }
+.ide-ab-btn.ide-ab-active { color: var(--ide-chrome-fg); }
+.ide-ab-btn.ide-ab-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--ide-chrome-fg);
+}
+.ide-ab-spacer { flex: 1 1 auto; }
+
+/* ── 侧边栏（默认 240px・可拖 180–480・树行 22px・VS Code section 形） ──────────────────── */
+.ide-sidebar {
+  width: var(--ide-side, 240px);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--ide-chrome);
+  border-right: 1px solid var(--ide-border);
+  position: relative;
+  overflow: hidden;
+}
+.ide-side-title {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 35px;
+  flex: none;
+  padding: 0 8px 0 20px;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--ide-chrome-fg);
+  white-space: nowrap;
+}
+.ide-side-title .ide-side-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ide-side-act {
+  background: none;
+  border: none;
+  color: var(--ide-chrome-fg);
+  cursor: pointer;
+  padding: 4px;
+  font-size: 16px;
+  border-radius: 5px;
+  flex: none;
+  display: flex;
+}
+.ide-side-act:hover { background: var(--ide-list-hover); }
+.ide-side-section { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 72px; max-height: 60%; }
+.ide-side-section.ide-side-grow { flex: 1 1 0; max-height: none; }
+.ide-sec-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font: 700 11px inherit;
+  font-family: inherit;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  padding: 4px 6px 4px 4px;
+  flex: none;
+}
+.ide-sec-head:hover { background: var(--ide-list-hover); }
+.ide-chevron { transition: transform 0.12s ease; flex: none; font-size: 16px; color: var(--ide-chrome-fg); }
+.ide-chevron.ide-chevron-open { transform: rotate(90deg); }
+.ide-sec-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ide-sec-count { margin-left: auto; color: var(--ide-chrome-muted); font-size: 11px; font-weight: 400; }
+.ide-sec-body { flex: 1 1 0; min-height: 0; overflow: auto; }
+.ide-side-resizer {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  width: 4px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 5;
+}
+.ide-side-resizer:hover, .ide-side-resizer:active { background: var(--ide-accent); }
+.ide-node {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 22px;
+  height: 22px;
+  padding-right: 8px;
+  color: var(--ide-chrome-fg);
+}
+.ide-node:hover { background: var(--ide-list-hover); }
+.ide-node .ide-node-name { overflow: hidden; text-overflow: ellipsis; }
+.ide-node .codicon { font-size: 16px; color: var(--ide-chrome-fg); flex: none; }
+
+/* ── AI 辅助栏（右侧・可开合・诚实占位） ─────────────────────────────────────────────── */
+.ide-aux {
+  width: 300px;
+  flex: none;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ide-chrome);
+  border-left: 1px solid var(--ide-border);
+  overflow: hidden;
+}
+.ide-aux-title {
+  display: flex;
+  align-items: center;
+  height: 35px;
+  flex: none;
+  padding: 0 16px;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--ide-chrome-fg);
+}
+.ide-aux-body { flex: 1 1 auto; overflow: auto; padding: 0 16px 12px; color: var(--ide-chrome-muted); font-size: 12.5px; }
+
+/* ── 状态栏（22px・左＝工程目录・右＝真颗数） ─────────────────────────────────────────── */
+.ide-statusbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px;
+  font-size: 12px;
+  color: var(--ide-chrome-fg);
+  background: var(--ide-chrome);
+  border-top: 1px solid var(--ide-border);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ide-status-left { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ide-status-right { margin-left: auto; display: flex; align-items: center; gap: 12px; flex: none; }
+
+/* ── 标题栏（35px・VS Code 自绘形：菜单栏｜command center｜窗口控制） ──────────────────── */
+.ide-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding-left: 8px;
+  background: var(--ide-chrome);
+  color: var(--ide-chrome-fg);
+  border-bottom: 1px solid var(--ide-border);
+  font-size: 13px;
+  user-select: none;
+  overflow: hidden;
+}
+.tb-left { display: flex; align-items: center; gap: 2px; }
+.tb-menu { position: relative; }
+.tb-menu-title {
+  background: none;
+  border: none;
+  color: inherit;
+  font: 13px inherit;
+  font-family: inherit;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.tb-menu-title:hover, .tb-menu-title.tb-menu-open { background: var(--ide-list-hover); }
+.tb-dropdown {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  min-width: 240px;
+  z-index: 50;
+  background: var(--ide-menu);
+  color: var(--ide-editor-fg);
+  border: 1px solid var(--ide-menu-border);
+  border-radius: 6px;
+  padding: 5px;
+  box-shadow: var(--ide-shadow);
+}
+.tb-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  color: inherit;
+  font: 13px inherit;
+  font-family: inherit;
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tb-menu-item:hover { background: var(--ide-menu-selected); color: var(--ide-menu-selected-fg); }
+.tb-menu-item .codicon { font-size: 16px; flex: none; }
+.tb-menu-item .tb-menu-check { width: 16px; flex: none; }
+.tb-sep { height: 1px; margin: 5px 8px; background: var(--ide-menu-border); }
+.tb-command-center {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 auto;
+  padding: 3px 14px;
+  border: 1px solid var(--ide-border-strong);
+  border-radius: 99px;
+  max-width: 38vw;
+  color: var(--ide-chrome-muted);
+  font-size: 12px;
+  cursor: default;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tb-cc-name { overflow: hidden; text-overflow: ellipsis; }
+.tb-right { display: flex; align-items: stretch; align-self: stretch; }
+.tb-win-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 16px;
+}
+.tb-win-btn:hover { background: var(--ide-list-hover); }
+.tb-win-close:hover { background: var(--ide-close-hover); color: #ffffff; }
+
+/* ── dockview 皮肤对接（dockview-theme-vs 的 35px tab 形不动，颜色覆写对表 Dark/Light Modern） ── */
+.ide-shell .dockview-theme-vs {
+  --dv-group-view-background-color: var(--ide-editor);
+  --dv-tabs-and-actions-container-background-color: var(--ide-chrome);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--ide-tab-active);
+  --dv-activegroup-visiblepanel-tab-color: var(--ide-editor-fg);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--ide-tab-inactive);
+  --dv-activegroup-hiddenpanel-tab-color: var(--ide-chrome-muted);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--ide-tab-inactive);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--ide-chrome-inactive);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--ide-tab-inactive);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--ide-chrome-inactive);
+  --dv-separator-border: var(--ide-border);
+  --dv-icon-hover-background-color: var(--ide-list-hover);
+  --dv-tabs-container-scrollbar-color: var(--ide-chrome-muted);
+  --dv-drag-over-background-color: color-mix(in srgb, var(--ide-accent) 24%, transparent);
+  --dv-edge-dock-indicator-color: var(--ide-accent);
+}
+/* VS Code tab 形：激活 tab 顶部 1px 强调线＋tab 行底边线（dockview 默认不带这条线）。 */
+.ide-shell .dv-tabs-and-actions-container { border-bottom: 1px solid var(--ide-border); }
+.ide-shell .dv-activegroup-visiblepanel-tab {
+  border-top: 1px solid var(--ide-tab-active-top);
+  margin-top: -1px;
+}
+
+/* ── 欢迎页（Home 在 dockview 欢迎格里滚）＋ 源码只读格 ──────────────────────────────── */
+.vv-welcome { height: 100%; overflow: auto; background: var(--ide-editor); color: var(--ide-editor-fg); }
+.vv-welcome .home { width: 100%; max-width: 1080px; padding: 28px 36px 48px; }
+.vv-welcome .welcome-head { text-align: left; }
+.vv-welcome h1 { font-size: 26px; font-weight: 300; margin: 0 0 4px; letter-spacing: 0.3px; color: var(--ide-editor-fg); }
+.vv-welcome .sub { color: var(--ide-editor-muted); margin-bottom: 28px; }
+.vv-welcome .welcome-cols { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 48px; align-items: start; text-align: left; }
+@media (max-width: 860px) { .vv-welcome .welcome-cols { grid-template-columns: 1fr; gap: 28px; } }
+.vv-welcome .wsec-title { font-size: 14px; font-weight: 650; margin: 0 0 6px; color: var(--ide-editor-fg); }
+.vv-welcome .wsec + .wsec { margin-top: 24px; }
+.vv-welcome .wrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: calc(100% + 16px);
+  margin-left: -8px;
+  background: none;
+  border: none;
+  color: var(--ide-link);
+  padding: 5px 8px;
+  border-radius: 6px;
+  font: 13.5px inherit;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s;
+}
+.vv-welcome .wrow:hover { background: var(--ide-list-hover); }
+.vv-welcome .wrow .codicon { font-size: 16px; flex: none; }
+.vv-welcome .wrow-primary { font-weight: 600; }
+.vv-welcome .recent-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  width: calc(100% + 16px);
+  margin-left: -8px;
+  background: none;
+  border: none;
+  color: var(--ide-link);
+  padding: 5px 8px;
+  border-radius: 6px;
+  font: 13.5px inherit;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s;
+}
+.vv-welcome .recent-row:hover { background: var(--ide-list-hover); }
+.vv-welcome .recent-row .codicon { flex: none; color: var(--ide-editor-muted); }
+.vv-welcome .recent-name { color: var(--ide-editor-fg); font-weight: 550; }
+.vv-welcome .recent-path { flex-basis: 100%; color: var(--ide-editor-muted); font-size: 11.5px; padding-left: 25px; overflow-wrap: anywhere; }
+.vv-welcome h2.sec { font-size: 15px; font-weight: 600; color: var(--ide-editor-fg); margin: 0 0 10px; }
+.vv-welcome .grid { display: grid; grid-template-columns: repeat(2, minmax(260px, 340px)); gap: 16px; }
+@media (max-width: 720px) { .vv-welcome .grid { grid-template-columns: minmax(260px, 92vw); } }
+.vv-welcome a.card {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  background: color-mix(in srgb, var(--ide-editor-fg) 3%, var(--ide-editor));
+  border: 1px solid var(--ide-border);
+  border-radius: 8px;
+  padding: 16px 18px;
+  transition: border-color 0.15s, background 0.15s;
+}
+.vv-welcome a.card:hover { border-color: color-mix(in srgb, var(--ide-accent) 55%, var(--ide-border)); background: color-mix(in srgb, var(--ide-accent) 6%, var(--ide-editor)); }
+.vv-welcome a.card b.t { display: block; font-size: 16px; font-weight: 600; margin-bottom: 6px; color: var(--ide-editor-fg); }
+.vv-welcome .d { color: var(--ide-editor-muted); font-size: 12.5px; min-height: 3.2em; }
+.vv-welcome footer { margin-top: 42px; color: var(--ide-editor-muted); font-size: 11.5px; text-align: center; max-width: 680px; }
+.vv-welcome .plain { background: none; border: none; color: var(--ide-editor-muted); font: 11.5px inherit; font-family: inherit; margin-top: 8px; text-decoration: underline; cursor: pointer; }
+.vv-welcome .plain:hover { color: var(--ide-editor-fg); }
+.vv-source { height: 100%; overflow: auto; padding: 12px 16px; background: var(--ide-editor); color: var(--ide-editor-fg); }
+.vv-source pre { margin: 0; font: 12.5px/1.55 Consolas, 'Cascadia Mono', 'JetBrains Mono', monospace; }

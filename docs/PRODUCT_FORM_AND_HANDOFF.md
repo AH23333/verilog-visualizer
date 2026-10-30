@@ -3470,7 +3470,7 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **Home「最近工程」区**：真读数（`Array.isArray` 守卫）・空清单＝区不画・行卡 `data-home-recent`/`data-home-recent-item`・点击＝`vvh_open_project` 带 root 直开（plainPath 剥 `\\?\`）・显示帽 5 颗・i18n 补「最近工程」en 句。
 - **视觉打磨（app.html `<style>`）**：主按钮 accent 渐变＋hover 亮度/上浮/投影；btn-ghost hover 淡 accent 底；卡片 hover 投影；recent 行卡 hover 描边＋右移＋`overflow-wrap: anywhere`（路径整串可见⛔ 截断成猜谜）。
 - **writeSites 名册随行**：`main.rs#2`（recent-projects.json 落盘）文本级手术登记——「姿态与临时」类（上次工程指针同族：配置目录・⛔ 工程作品・⛔ 罩进回退网）；类 why 随行补「最近工程清单」。
-- **新尺**：`tests/unit/recentProjects.test.ts` 5 断言（Rust 真落盘＋command 挂载＋名册分家／分档・boot 零动／Home 真读数・空清单不画・带回传／视觉四钉／cargo 口径测试在场）。
+- **新尺**：`tests/unit/ideShell.test.ts` 5 断言（Rust 真落盘＋command 挂载＋名册分家／分档・boot 零动／Home 真读数・空清单不画・带回传／视觉四钉／cargo 口径测试在场）——R362 推翻重做起本尺由 ideShell.test.ts 承接（原 recentProjects.test.ts 随六尺退役）。
 - **读数（本批亲跑）**：vitest 920/920（67 档——915 基线＋5 新）＋cargo 156/156（零警告＋新测试 `recent_projects_ring_dedupes_caps_and_prunes_missing`）＋build rc=0（11.99s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋定向六尺 65/65＋gates:count 81 格
 - **落账**：CHANGELOG R357 顶条＋§8I7（本节）＋#202 note 补 R357 段。
 - **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 第 4 刀＝R358：AI 面板从画布浮动圆钮迁工作台常驻右栏——用户点名痛点④）；在册开放三颗。
@@ -3527,3 +3527,18 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **读数（本批亲跑）**：vitest 933/933（70 档）＋cargo 156/156（零警告）＋build rc=0（13.05s）＋ext:check rc=0＋api:doc rc=0＋gates:count 81 格
 - **落账**：CHANGELOG R361 顶条＋§8I11（本节）＋#202 note 补 R361 段
 - **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 第 7 刀＝R362：AI 面板从画布浮动圆钮迁工作台常驻右栏——用户点名痛点④；原 R361 编号被本返修刀占用）；在册开放三颗。
+
+## 8I12. R362（#202 P0 第 7 刀）：桌面壳可见 UI 全部推翻重做——完全照 VS Code 双主题（Dark Modern 正本・Light Modern 可切）——四刀合一大提交（2026-10-30）
+
+**为什么现在做**：用户推翻重做裁决三拍板——①只重做 app.html 侧可见 UI（Rust／协议名册／桥／扩展壳／垫片全保留・6 套 UI 尺作废重写）；②按 VS Code 规范做＋每阶段截图自查＋完成截图交用户验收；③双主题。
+
+- **ide.css（主题与样式正本）**：codicons import＋`:root`（Dark Modern 正本）＋`html[data-ide-theme='light']` 覆写；六区 grid（`grid-template-rows: 35px minmax(0, 1fr) 22px;`・`width: var(--ide-side, 240px);`）；index.css 截断 111 行；app 壳 lucide 全退役（新尺⑥反钉）。
+- **IdeShell.tsx（六区框架・单入口）**：TitleBar(35px)＋ActivityBar(48px)＋SideBar(240px・可拖 180–480・clampSide 单主人・`vvh.wb.sideWidth` 记忆)＋dockview 编辑区（welcome＝Home／源码只读 tab）＋AI 辅助栏（常驻右栏・toggle・默认开——痛点④结构位）＋StatusBar(22px)；无双态路由（`#workbench` hash 死・Workbench.tsx 删除）。
+- **TitleBar 重写＋Home 微手术**：codicons 菜单（文件/查看・主题切换勾态）・窗口控制・drag region；i18n 三删一补（删 推荐／进入工作台／回到欢迎页・补 切换主题）。
+- **主题档位**：localStorage `vvh.ide.theme`・IdeShell＝档位主人・app.html 先行防白闪脚本（垫片脚本块字节原样）。
+- **StrictMode 活守卫 bug（实测修掉）**：只挂 cleanup 的 useRef 守卫被 `<StrictMode>` 开发态模拟卸载永久关死——桥读数全被静默丢弃・侧栏永远「读取中…」；修＝effect 体再武装＋尺钉；截图脚本教训：关浮层 ⛔ `page.click('body')`（砸中欢迎页工程卡跳编辑器页）→点标题栏惰性拖拽面。
+- **尺**：6 旧尺作废（recentProjects／welcomeOpenProject／welcomeVscodeLayout／workbenchChrome／workbenchSideInteract／workbenchSkeleton）→新 ideShell.test.ts 六面钉（①四颗 command＋名册反钉 ②最近工程真存储＋分档 ③spawn_project 单主人 ④欢迎格数据链与锚 ⑤六区框架＋侧栏交互 ⑥R362 新判：无双态路由・双主题档位・codicons・垫片原样・scrollable 退役）；tauriMirror 四钉保活。
+- **读数（本批亲跑）**：vitest 910/910（65 档——70 档−6 旧尺＋1 新尺）＋cargo 156/156（零警告）＋build rc=0＋ext:check rc=0＋api:doc rc=0（零漂移）＋gates:count 81 格；StrictMode 修后复跑：vitest 910/910・build rc=0・r164 闸 27/27・r163c 闸 9/9
+- **验收面**：五张完成截图（dark/light/filemenu/noside/srctab・pageerror/4xx 零）交用户验收；filemenu 下拉＝menuProbe DOM 探针仲裁在场（x8・y35・240×114——识别模型漏读小浮层＝工具局限非产品债）。
+- **落账**：CHANGELOG R362 顶条＋§8I12（本节）＋#202 note 补 R362 段
+- **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 第 7 刀已落＝R362 推翻重做四刀合一；下一刀候命——完成截图验收返修按反馈开刀・AI assistant-ui 全套＝P2 顺延）；在册开放三颗。

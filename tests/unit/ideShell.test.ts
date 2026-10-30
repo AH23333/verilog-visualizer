@@ -1,0 +1,243 @@
+/**
+ * R362／#202 闸：桌面壳推翻重做——app.html 直启 IDE 框架（IdeShell・VS Code Dark/Light Modern）。
+ * 本尺**取代并承接** R355–R361 六尺（welcomeOpenProject／recentProjects／welcomeVscodeLayout／
+ * workbenchChrome／workbenchSkeleton／workbenchSideInteract——双态路由那批判据随形态一起退役，
+ * 存活钉一颗不丢）。钉六面：
+ *  ① 四颗 Tauri command 的 Rust 面（本体・generate_handler 名册・⛔ RPC 名册）＋原生菜单退役反钉；
+ *  ② 最近工程真存储（recent-projects.json 环形 10・与 last-project.json 分档）＋cargo 口径测试在场；
+ *  ③ spawn_project 单主人（恰 2 调用点・记住工程恰 1 处）；
+ *  ④ 欢迎格（Home）数据链与锚一颗不少（四颗 list/status 桥读数・data-home-* 全锚・最近工程区）；
+ *  ⑤ IDE 框架六区＋侧栏交互（可拖 180–480・localStorage 记住・折叠节・刷新/折叠全部＝真功能）；
+ *  ⑥ R362 新判：无双态路由（Workbench.tsx ⛔回流）・双主题令牌表＋'vvh.ide.theme' 档位・
+ *    图标＝@vscode/codicons（app 壳 ⛔ lucide）・app.html 垫片字节原样・scrollable 退役。
+ */
+import { describe, it, expect } from 'vitest';
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+const REPO = join(__dirname, '..', '..');
+const read = (p: string): string => {
+  const f = join(REPO, p);
+  expect(existsSync(f), `R362 文件缺席：${p}（被重构掉＝要么同步改本闸，要么恢复文件）`).toBe(true);
+  return readFileSync(f, 'utf8');
+};
+/** 普查只咬**可执行码**（writeSites 尺同一族教训：退役说明的注释里写着那颗名字，反钉把它当回潮红牌）。 */
+const stripComments = (src: string): string => src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+
+describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观感・推翻重做）', () => {
+  const rs = read('src-tauri/src/main.rs');
+  const rsProd = rs.split('\n#[cfg(test)]')[0];
+  const rsCode = stripComments(rsProd);
+  const protoProd = read('src-tauri/src/protocol.rs').split('\n#[cfg(test)]')[0];
+  const conf = JSON.parse(read('src-tauri/tauri.conf.json'));
+  const home = read('src/app/Home.tsx');
+  const shell = read('src/app/IdeShell.tsx');
+  const tb = read('src/app/TitleBar.tsx');
+  const mainTsx = read('src/app/main.tsx');
+  const appHtml = read('app.html');
+  const css = read('src/index.css');
+  const ideCss = read('src/app/ide.css');
+  const desktop = read('src/lib/host/desktop.ts');
+  const pkg = JSON.parse(read('package.json'));
+
+  it('① 四颗 Tauri command 的 Rust 面＋名册＋菜单退役反钉（command 面 ⛔ RPC 名册）', () => {
+    expect(conf.app.windows[0].decorations, 'tauri.conf 摘系统框（decorations:false）').toBe(false);
+    // vvh_open_project：root 缺席＝挑目录框；在场＝直开那颗。
+    expect(rsProd, 'command 本体（#[tauri::command] 直接压在 fn 上）').toContain('#[tauri::command]\nfn vvh_open_project');
+    expect(rsProd, 'root=None 分支委托给菜单同款 open_project').toContain('let Some(dir) = root else { open_project(window); return; };');
+    expect(rsProd, '不在盘上的目录当面拒（⛔ 静默无操作）').toContain('if !path.is_dir()');
+    // vvh_recent_projects 与 vvh_window_control 两颗 command 本体。
+    expect(rsProd, '最近工程 command 本体').toContain('#[tauri::command]\nfn vvh_recent_projects(app: tauri::AppHandle) -> Vec<String>');
+    expect(rsProd, '窗口控制 command 本体（三颗操作各答各的错）').toContain('#[tauri::command]\nfn vvh_window_control(window: tauri::WebviewWindow, op: String) -> Result<(), String> {');
+    expect(rsProd, '三颗操作的分发（minimize/maximize[含还原]）').toContain('"minimize" => window.minimize()');
+    expect(rsProd).toContain('"close" => window.close()');
+    // 四颗一起挂进 handler 名册（挂了 command 而忘进 generate_handler＝按钮点了没反应）。
+    expect(rsProd, '挂进 handler 名册').toContain('generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control]');
+    // command 面 ⛔ 混进 RPC 名册（名册是两壳镜像的对账锁——桌面本地窗操作进名册＝VS Code 那头被迫答"不支持"）。
+    for (const c of ['vvh_open_project', 'vvh_recent_projects', 'vvh_window_control']) {
+      expect(protoProd.includes(c), `${c} 混进了 protocol.rs 的 RPC 名册`).toBe(false);
+    }
+    // 原生菜单退役反钉（decorations off 后没地方住——自绘菜单与原生菜单双栏叠罗汉）。
+    expect(rsCode.includes('app.set_menu'), '原生菜单（set_menu）回潮').toBe(false);
+    expect(rsCode.includes('on_menu_event'), '菜单事件监听回潮——没有主人的事件').toBe(false);
+    expect(rsCode.includes('SubmenuBuilder'), '原生菜单构建器残留（死 import/死码）').toBe(false);
+    // 前端只经 desktopInvoke 摸窗口控制（R166 纪律：⛔ 手摸 __TAURI__）。
+    expect(tb, '前端走 command 面（minimize）').toContain("desktopInvoke('vvh_window_control', { op: 'minimize' })");
+    expect(tb).toContain("desktopInvoke('vvh_window_control', { op: 'maximize' })");
+    expect(tb).toContain("desktopInvoke('vvh_window_control', { op: 'close' })");
+  });
+
+  it('② 最近工程真存储（环形 10・去重提最前・滤消失）＋与 boot 单值档分档＋cargo 口径在场', () => {
+    expect(rsProd, '清单档名（环形 10 颗）').toContain('config_dir.join("recent-projects.json")');
+    expect(rsProd, '帽常量').toContain('const RECENT_PROJECTS_CAP: usize = 10;');
+    expect(rsProd, '推入＝去重提最前＋裁帽').toContain('list.retain(|p| p != &opened);');
+    expect(rsProd, '消失的颗当场滤掉（清单说的每颗都真开得出来）').toContain('.filter(|p| PathBuf::from(p).is_dir())');
+    expect(rsProd, 'spawn 主人里单值与清单各落各的档').toContain('save_last_project(&dir, &opened).err().or_else(|| push_recent_project(&dir, &opened).err())');
+    expect(rsProd, 'boot 单值档名原样').toContain('config_dir.join("last-project.json")');
+    expect(rsProd, 'load_last_project 的 is_dir 防消失口径原样').toContain('path.is_dir().then_some(path)');
+    const bootPin = rsProd.match(/fn load_last_project\(config_dir: &Path\) -> Option<PathBuf> \{[\s\S]*?\n\}/)?.[0] ?? '';
+    expect(bootPin.includes('recent'), 'load_last_project 被塞进了 recent 的逻辑——分档判被绕开').toBe(false);
+    // cargo 侧口径测试在场（环形・去重・帽・滤消失四条一钉）。
+    expect(rs, 'cfg(test) 区的口径测试').toContain('fn recent_projects_ring_dedupes_caps_and_prunes_missing()');
+    expect(rs, '去重提最前断言').toContain('最近＝最前，重复颗提位而⛔ 双记');
+    expect(rs, '帽断言').toContain('清单长度压在帽上');
+  });
+
+  it('③ spawn_project 单主人（开新窗那半段恰 2 调用点・记住工程恰 1 处）', () => {
+    expect(rsProd, '抽取出的主人本体在场').toMatch(/fn spawn_project\(window: &tauri::WebviewWindow, opened: PathBuf, launch: ProjectLaunch\)/);
+    const calls = rsProd.match(/spawn_project\(&window, /g) ?? [];
+    expect(calls.length, `spawn_project 调用点应恰 2 处（直开＋挑目录回调），现读 ${calls.length}`).toBe(2);
+    expect(rsProd.match(/save_last_project\(&dir, &opened\)/g)?.length, 'save_last_project 调用应只此 1 处（主人内）').toBe(1);
+    expect(rsProd.match(/project_command\(&executable, &opened\)\.spawn\(\)/g)?.length, 'project_command().spawn() 应只此 1 处（主人内）').toBe(1);
+  });
+
+  it('④ 欢迎格（Home）数据链与锚一颗不少（四颗桥读数・data-home-* 全锚・最近工程区）', () => {
+    // 数据链：清单/状态桥读数（⛔ 硬编码假树＝假权威老病灶）。
+    expect(home).toContain('bridgeListSources');
+    expect(home).toContain('bridgeListDocs');
+    expect(desktop, 'desktopInvoke 的主人（__TAURI__ 访问收口处；带回传）').toContain('export function desktopInvoke<T = void>(name: string, args?: Record<string, unknown>): Promise<T | undefined> {');
+    // 主入口两颗（R355）：都发 vvh_open_project・只画给桌面壳・⛔ 从句子里反解析路径。
+    expect(home).toContain("desktopInvoke('vvh_open_project')");
+    expect(home).toContain("desktopInvoke('vvh_open_project', { root: plainPath(rootPath) })");
+    expect(home).toContain('data-home-open-folder');
+    expect(home).toContain('data-home-reopen-root');
+    expect(home).toContain('isDesktopShell() && (');
+    expect(home).toContain('{rootPath && (');
+    expect(home).toContain('const [rootPath, setRootPath] = useState<string | null>(null);');
+    // 最近工程区（R357：真读数・空清单不画・行点击直开・显示帽 5 颗）。
+    expect(home, '清单读数走 command 面').toContain("desktopInvoke<string[]>('vvh_recent_projects')");
+    expect(home, '读数守卫（⛔ 拿非数组当清单）').toContain('Array.isArray(r) ? r : []');
+    expect(home, '空清单不画（⛔ 编历史）').toContain('{recent && recent.length > 0 && (');
+    expect(home, '行点击＝在新窗口打开那颗（带 root 的真通道）').toContain("desktopInvoke('vvh_open_project', { root: plainPath(r) })");
+    expect(home, '最多列 5 颗（10 颗环形清单的显示帽）').toContain('recent.slice(0, 5)');
+    expect(home, 'basename helper（「最近」念工程名，整串路径是次行 muted）').toContain('const baseName = (p: string) => p.split(/[\\\\/]/).filter(Boolean).pop() || p;');
+    expect(home).toContain('<span className="recent-name">{baseName(r)}</span>');
+    expect(home).toContain('<span className="recent-path">{r}</span>');
+    // 两栏结构（R358：左＝开始/最近，右＝内容卡——VS Code Get Started 形）。
+    expect(home).toContain('className="welcome-cols" data-home-cols');
+    expect(home).toContain('className="welcome-left" data-home-col-start');
+    expect(home).toContain('className="welcome-right" data-home-col-content');
+    expect(home).toContain('className="welcome-head"');
+    // 锚的连续性：data-home-* 全锚（R355–R358 的一颗不少；data-home-workbench 随双态路由退役）。
+    for (const anchor of [
+      'data-home-cols', 'data-home-col-start', 'data-home-col-content',
+      'data-home-hero', 'data-home-open-folder', 'data-home-reopen-root',
+      'data-home-recent', 'data-home-recent-item',
+      'data-home-config', 'data-home-root', 'data-home-count', 'data-home-more', 'data-home-truncated', 'data-home-list-error',
+    ]) {
+      expect(home.includes(anchor), `欢迎格锚被弄丢：${anchor}（活闸族/tauriMirror 咬着）`).toBe(true);
+    }
+    // 旧形反钉：「应用官网」那套按钮语言⛔ 回潮。
+    expect(home.includes('btn-primary'), '旧 .btn-primary 大按钮回潮').toBe(false);
+    expect(home.includes('btn-ghost'), '旧 .btn-ghost 回潮').toBe(false);
+  });
+
+  it('⑤ IDE 框架六区＋侧栏交互：dockview/arborist 真用上・真数据树・可拖宽・折叠节・真功能钮', () => {
+    // 库真用上（⛔ 只装不用）。
+    expect(pkg.dependencies['dockview-react'], 'dockview-react 在 deps').toBeTruthy();
+    expect(pkg.dependencies['react-arborist'], 'react-arborist 在 deps').toBeTruthy();
+    expect(pkg.dependencies['@vscode/codicons'], '@vscode/codicons 在 deps（VS Code 同款图标字体）').toBeTruthy();
+    expect(shell, 'DockviewReact 组件真被渲染').toContain('DockviewReact className="dockview-theme-vs"');
+    expect(shell, 'dockview 主题样式真被引入').toContain("import 'dockview-react/dist/styles/dockview.css'");
+    expect(shell, '虚拟化树用 react-arborist').toContain("from 'react-arborist'");
+    expect(shell, 'arborist 的 dnd peer 真接上').toContain("from 'react-dnd-html5-backend'");
+    // 六区锚（标题栏在 TitleBar・活动栏/侧边栏/编辑区/AI 辅助栏/状态栏在 IdeShell）。
+    for (const anchor of ['data-workbench-root', 'data-workbench-activitybar', 'data-workbench-sidebar', 'data-workbench-editor', 'data-workbench-ai', 'data-workbench-statusbar']) {
+      expect(shell.includes(anchor), `六区锚缺：${anchor}`).toBe(true);
+    }
+    // 欢迎格＝Home 整颗复用（欢迎页的锚一颗不少）；源码格＝只读（Monaco 是 P1 的刀）。
+    expect(shell, '欢迎格＝Home 整颗复用').toContain('<Home />');
+    expect(shell.includes('monaco'), 'Monaco ⛔ 提前混进本刀（P1 的刀）').toBe(false);
+    expect(shell, '源码格只读展示').toMatch(/<pre>\{body \?\? t\('读取中…'\)\}<\/pre>/);
+    // AI 辅助栏＝诚实占位（R362 起 AI 面板迁入是后续刀——⛔ 画一套假 AI 装上）。
+    expect(shell, 'AI 栏占位句要说出真状态（现在从哪进）').toContain('AI 面板将从画布的浮动按钮迁入这一栏；现在仍从画布进入。');
+    // 侧栏树数据来自宿主清单桥＋激活分流（src:→只读格/doc:→doc.html 编辑器主人）。
+    expect(shell).toContain('bridgeListSources().then((r: SourcesList)');
+    expect(shell).toContain('bridgeListDocs().then((r: DocsList)');
+    expect(shell).toContain('bridgeReadSource(path)');
+    expect(shell).toContain('bridgeOpenDoc(');
+    expect(shell).toContain("if (id.startsWith('src:')) {");
+    expect(shell).toContain("} else if (id.startsWith('doc:')) {");
+    expect(shell).toContain("sources.map((s) => ({ id: `src:${s}`, name: s }))");
+    expect(shell).toContain("docs.map((d) => ({ id: `doc:${d}`, name: d }))");
+    // 可拖宽度：夹紧主人＋localStorage 记住＋pointer capture＋CSS var。
+    expect(shell, '夹紧域常量').toContain('const SIDE_MIN = 180, SIDE_MAX = 480;');
+    expect(shell, '夹宽单主人').toContain('const clampSide = (w: number) => Math.min(SIDE_MAX, Math.max(SIDE_MIN, w));');
+    expect(shell, '宽度记忆键（UI 临时态——与 last-project.json〔工程态〕分档）').toContain("const SIDE_WIDTH_KEY = 'vvh.wb.sideWidth';");
+    expect(shell, '读档夹紧回放').toContain('setSideWidth(clampSide(v));');
+    expect(shell, '拖拽手柄锚（pointer capture 跟手）').toContain('data-workbench-side-resizer');
+    expect(shell, 'pointer capture（拖出侧栏外也跟手）').toContain('e.currentTarget.setPointerCapture(e.pointerId);');
+    expect(shell, '拖拽实时夹紧（48＝活动栏宽）').toContain('setSideWidth(clampSide(e.clientX - 48));');
+    expect(shell, '落盘最新值（回调版拿拖完的真值，⛔ 渲染快照）').toContain('setSideWidth((w) => {');
+    expect(shell).toContain('localStorage.setItem(SIDE_WIDTH_KEY, String(Math.round(w)));');
+    expect(shell, '宽度经 CSS var 下发').toContain("rootRef.current?.style.setProperty('--ide-side', `${Math.round(sideWidth)}px`);");
+    // 折叠节（VS Code 侧栏 section 形）＋头部动作区（刷新/折叠全部＝真功能；⛔「更多…」假菜单）。
+    expect(shell, '节开合 state（两节各自）').toContain('const [secOpen, setSecOpen] = useState({ src: true, doc: true });');
+    expect(shell).toContain('data-workbench-section={kind}');
+    expect(shell, '节头点击折叠/展开').toContain('className="ide-sec-head" onClick={() => setSecOpen(');
+    expect(shell, 'chevron 旋转态').toContain("'ide-chevron' + (secOpen[kind] ? ' ide-chevron-open' : '')");
+    expect(shell, '节头计数（真颗数）').toContain('className="ide-sec-count">{kind === \'src\' ? (sources?.length ?? 0) : (docs?.length ?? 0)}');
+    expect(shell, '刷新钮锚（真 reload）').toContain('data-workbench-refresh');
+    expect(shell, '折叠全部钮锚（真 toggle secOpen）').toContain('data-workbench-collapse-all');
+    expect(shell, '折叠全部＝真 toggle（全开⇄全收）').toContain('setSecOpen(allOpen ? { src: false, doc: false } : { src: true, doc: true })');
+    expect(shell, 'reload 主人（轮询与刷新钮共用——⛔ 两处各拉一遍）').toContain('const reload = () => {');
+    expect(shell, '轮询到位走 reload 主人').toContain('clearInterval(poll);\n      reload();');
+    expect(shell, '卸载守卫（轮询与刷新共用一颗）').toContain('const alive = useRef(true);');
+    // StrictMode 守卫再武装：main.tsx 包着 <StrictMode>，开发态把 effect 走一遍模拟卸载再重挂——
+    // 只挂 cleanup 的 ref 守卫会被那次模拟卸载永久关死（桥读数全部静默丢弃、侧栏永远「读取中…」，R362 实测抓到）。
+    expect(shell, 'alive 守卫 effect 体里复位（StrictMode 模拟卸载后重挂回来还能活）')
+      .toContain('useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);');
+    expect(shell.includes('更多'), '「更多…」假菜单（画在那但点不出真东西）').toBe(false);
+    // 状态栏左右分区：左＝工程目录句；右＝真颗数读数（⛔ 编静态数字）。
+    expect(shell).toContain('data-workbench-status-counts');
+    expect(shell).toContain("t('{n} 份源码 · {m} 份文档', { n: sources?.length ?? 0, m: docs?.length ?? 0 })");
+  });
+
+  it('⑥ R362 新判：无双态路由・双主题档位・codicons・垫片原样・scrollable 退役', () => {
+    // 双态路由死：main.tsx 直挂 IdeShell（Workbench.tsx ⛔回流・hash 路由 ⛔回潮）。
+    expect(mainTsx, 'bootLocale 挂着（渲染前问一次宿主语言）').toContain('bootLocale()');
+    expect(mainTsx, 'ide.css 真被加载（html 有了令牌而表没被加载＝白挂）').toContain("import './ide.css';");
+    expect(mainTsx, 'IdeShell 直挂（欢迎页是编辑区 tab，⛔ 双态）').toContain('<IdeShell />');
+    expect(mainTsx.includes('workbench'), 'hash 双态路由回潮（workbench 字样回流 main.tsx）').toBe(false);
+    expect(existsSync(join(REPO, 'src/app/Workbench.tsx')), 'Workbench.tsx 落了盘——双态尸块回流').toBe(false);
+    expect(read('vite.config.ts').includes('workbench.html'), '⛔ 长出了新 html 入口（vite 入口表）').toBe(false);
+    expect(existsSync(join(REPO, 'workbench.html')), '⛔ workbench.html 落了盘').toBe(false);
+    // 双主题：ide.css 令牌表（dark 正本＋light 覆写）＋档位主人（IdeShell 写・app.html 先行脚本读）。
+    expect(ideCss, 'codicons 字体表真被引入').toContain("@import '@vscode/codicons/dist/codicon.css';");
+    expect(ideCss, '亮色令牌覆写面').toContain("html[data-ide-theme='light'] {");
+    expect(ideCss, '框架度量（标题栏 35px・主体・状态栏 22px——VS Code 真值）').toContain('grid-template-rows: 35px minmax(0, 1fr) 22px;');
+    expect(ideCss, '侧栏宽度列（可拖・默认 240px）').toContain('width: var(--ide-side, 240px);');
+    expect(shell, '主题档位键（app.html 先行脚本读同一颗——⛔ 白闪）').toContain("const THEME_KEY = 'vvh.ide.theme';");
+    expect(shell, '亮色档位挂 dataset（令牌表跟着走）').toContain('document.documentElement.dataset.ideTheme = \'light\';');
+    expect(shell, '切完即落盘（下次开窗不闪）').toContain('localStorage.setItem(THEME_KEY, next);');
+    expect(appHtml, '先行脚本读同一颗档位键').toContain("localStorage.getItem('vvh.ide.theme')");
+    // 图标＝codicons（app 壳四文件 ⛔ lucide）；窗口控制/主题/搜索都是真 codicon 类名。
+    for (const p of ['src/app/IdeShell.tsx', 'src/app/TitleBar.tsx', 'src/app/Home.tsx', 'src/app/main.tsx']) {
+      expect(read(p).includes("from 'lucide-react'"), `${p} 还在混 lucide 图标（app 壳＝codicons 一族）`).toBe(false);
+    }
+    expect(tb, '窗口控制＝codicons（chrome-*）').toContain('codicon codicon-chrome-minimize');
+    expect(tb).toContain('codicon codicon-chrome-close');
+    expect(tb, 'command center＝codicon search').toContain('codicon codicon-search');
+    expect(shell, '活动栏＝codicons（资源管理器）').toContain('codicon codicon-files');
+    expect(shell, '活动栏＝codicons（AI 面板）').toContain('codicon codicon-hubot');
+    expect(shell, '活动栏栏底＝codicons（主题切换）').toContain('codicon codicon-color-mode');
+    // 标题栏：拖拽面＝Tauri 内建 drag region（⛔ 裸 div 摆那＝窗口动不了；⛔ 自写 mousedown 拖拽）。
+    expect(tb, '标题栏＝拖拽面（deep：非交互子树全可拖）').toContain('<div className="ide-titlebar" data-titlebar-root data-tauri-drag-region="deep">');
+    expect(tb.includes('onMouseDown'), '自写 mousedown 拖拽（IPC 往返丢 mouseup）').toBe(false);
+    expect(tb, '菜单只有真功能（键带助记符避开共享词表「文件」）').toContain("menu('file', t('文件(F)'), fileMenu)");
+    expect(tb, '查看菜单（真 toggle＋切换主题）').toContain("menu('view', t('查看(V)'), viewMenu)");
+    expect(tb.includes('<button className="tb-command-center'), 'command center 画成可点按钮而无动作＝假交互').toBe(false);
+    expect(tb, '自绘「文件」菜单顶上打开工程入口').toContain("{ label: t('打开工程文件夹…'), action: () => desktopInvoke('vvh_open_project') }");
+    expect(tb, '「查看」菜单真 toggle（资源管理器带勾态）').toContain("{ label: t('资源管理器'), action: onToggleSide, checked: sideOpen }");
+    expect(tb, '「查看」菜单真 toggle（AI 面板带勾态）').toContain("{ label: t('AI 面板'), action: onToggleAux, checked: auxOpen }");
+    expect(tb, '「查看」菜单主题入口').toContain("{ label: t('切换主题'), action: onToggleTheme }");
+    // app.html：垫片字节原样（tauriMirror 闸②逐字钉同一块）＋scrollable 退役（IDE 全视口，面板内滚）。
+    expect(appHtml, '垫片 vvh_request 桥未动').toContain("invoke('vvh_request'");
+    expect(appHtml, '垫片 vvh-message 监听未动').toContain("listen('vvh-message'");
+    expect(appHtml.includes('class="scrollable"'), 'scrollable 类回潮（滚动已收进 .vv-welcome 面板）').toBe(false);
+    expect(css.includes('html.scrollable'), 'scrollable 分流规则残留在 index.css（死 CSS）').toBe(false);
+    expect(css.includes('.workbench {'), '旧工作台样式残留在 index.css（死 CSS——现居 ide.css 的 .ide-* 作用域）').toBe(false);
+    expect(css.includes('.titlebar {'), '旧标题栏样式残留在 index.css（死 CSS）').toBe(false);
+    expect(css.includes('body.wb-full'), '旧 wb-full 形态类残留（死 CSS）').toBe(false);
+  });
+});

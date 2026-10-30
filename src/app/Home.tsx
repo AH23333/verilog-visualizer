@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
-import { FolderOpen, ExternalLink, LayoutGrid, Folder } from 'lucide-react';
 import { bridgeListDocs, bridgeListSources, bridgeNewDoc, bridgeConfigProvenance, bridgeStatus, desktopInvoke, isDesktopShell, type ConfigProvenance, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { localeSeed } from '../lib/host/locale';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
@@ -119,9 +118,9 @@ export default function Home() {
     const kill = setTimeout(() => clearInterval(poll), 4000);  // 桥不亮＝回静态卡（桌面壳旧版/异常）
     return () => { live = false; clearInterval(poll); clearTimeout(kill); };
   }, []);
-  const card = (href: string, title: string, desc: string, rec?: boolean) => (
+  const card = (href: string, title: string, desc: string) => (
     <a key={href} className="card" href={href}>
-      <b className="t">{title}{rec && <span className="badge rec">{t('推荐')}</span>}</b>
+      <b className="t">{title}</b>
       <span className="d">{desc}</span>
     </a>
   );
@@ -169,18 +168,14 @@ export default function Home() {
             <section className="wsec" data-home-hero>
               <h2 className="wsec-title">{t('开始')}</h2>
               <button className="wrow wrow-primary" data-home-open-folder onClick={() => desktopInvoke('vvh_open_project')}>
-                <FolderOpen size={16} />{t('打开工程文件夹…')}
+                <span className="codicon codicon-folder-opened" />{t('打开工程文件夹…')}
               </button>
               {rootPath && (
                 <button className="wrow" data-home-reopen-root
                   onClick={() => desktopInvoke('vvh_open_project', { root: plainPath(rootPath) })}>
-                  <ExternalLink size={16} />{t('在新窗口打开当前工程目录')}
+                  <span className="codicon codicon-link" />{t('在新窗口打开当前工程目录')}
                 </button>
               )}
-              {/* R356／#202：欢迎态→工作台态（dockview 工作台骨架是 app.html 的第二形态，hash 切换）。 */}
-              <button className="wrow" data-home-workbench onClick={() => { location.hash = 'workbench'; }}>
-                <LayoutGrid size={16} />{t('进入工作台')}
-              </button>
             </section>
           )}
           {/* R357／#202：最近工程清单（Rust 侧 recent-projects.json 的真读数；空清单＝不画，⛔ 编历史）。
@@ -192,7 +187,7 @@ export default function Home() {
               {recent.slice(0, 5).map((r) => (
                 <button key={r} className="recent-row" data-home-recent-item
                   onClick={() => desktopInvoke('vvh_open_project', { root: plainPath(r) })}>
-                  <Folder size={16} />
+                  <span className="codicon codicon-folder" />
                   <span className="recent-name">{baseName(r)}</span>
                   <span className="recent-path">{r}</span>
                 </button>
@@ -210,7 +205,7 @@ export default function Home() {
               ) : sources.length === 0 ? (
                 <p className="d">{t('工程目录里还没有 Verilog 源码（.v/.sv/.vh）。放一份进来再回首页，就能选它出图；只想随手画电路就用下面的草稿。')}</p>
               ) : (
-                <div className="grid">{(allSrc ? sources : sources.slice(0, CARDS_MAX)).map((s) => card(srcQ(s), s, t('读入这份源码并编译出电路'), true))}</div>
+                <div className="grid">{(allSrc ? sources : sources.slice(0, CARDS_MAX)).map((s) => card(srcQ(s), s, t('读入这份源码并编译出电路')))}</div>
               )}
               {sources.length > 0 && foot(sources, srcInfo, allSrc, setAllSrc)}
             </>
@@ -228,7 +223,7 @@ export default function Home() {
                 </p>
               ) : (
                 <>
-                  <div className="grid">{(allDocs ? docs : docs.slice(0, CARDS_MAX)).map((d) => card(q(d), d, t('打开并编辑此电路文档'), true))}</div>
+                  <div className="grid">{(allDocs ? docs : docs.slice(0, CARDS_MAX)).map((d) => card(q(d), d, t('打开并编辑此电路文档')))}</div>
                   {foot(docs, docsInfo, allDocs, setAllDocs)}
                   <p className="d">
                     <button className="plain" onClick={createDoc} disabled={busy}>{t('新建电路文档')}</button>

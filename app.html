@@ -1,9 +1,21 @@
 <!doctype html>
-<html lang="zh-CN" class="scrollable">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Verilog Visualizer · 启动 Start</title>
+    <title>Verilog Visualizer</title>
+    <!-- R362／#202：主题档位先行——IdeShell 是档位主人（localStorage 'vvh.ide.theme'＋dataset.ideTheme），
+         这颗脚本只做一件事：React 装载前把同一颗档位提前挂上（⛔ 白闪一整屏再翻色）。
+         ⚠ 与下面那颗 Tauri 垫片互不相干（各自独立，⛔ 收成一颗共享脚本）。 -->
+    <script>
+      (function () {
+        var light = false;
+        try { light = localStorage.getItem('vvh.ide.theme') === 'light'; } catch (e) { }
+        if (light) document.documentElement.dataset.ideTheme = 'light';
+        document.documentElement.style.background = light ? '#f8f8f8' : '#181818';
+      })();
+    </script>
+    <style>body { margin: 0; }</style>
     <!-- Tauri 垫片：与 index.html／doc.html 同款（⚠ 这颗入口此前**没有**它）。
          为什么必须补：首页那两节工程卡（`listDocs`／R164 的 `listSources`）走的是同一条 vvh RPC 线，
          而 `Home.tsx` 的桥探测读 `window.acquireVsCodeApi`——app.html ⛔ 垫片 ⇒ 桌面壳里那颗探测
@@ -36,57 +48,10 @@
         else init();
       })();
     </script>
-    <style>
-      :root { color-scheme: light dark; --bg: #1e1e1e; --fg: #ddd; --card: #262626; --line: #3a3a3a; --muted: #8a8a8a; --accent: #4b8cff; }
-      @media (prefers-color-scheme: light) { :root { --bg: #fafafa; --fg: #1e1e1e; --card: #ffffff; --line: #ddd; --muted: #666; } }
-      * { box-sizing: border-box; }
-      /* R359：顶 36px 让位自绘标题栏（fixed 层）——欢迎态的呼吸感保留（40px 侧/底）。 */
-      body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--fg); font: 14px/1.6 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
-             display: flex; flex-direction: column; align-items: center; padding: 36px 40px 40px; }
-      /* R358／#202：欢迎页照 VS Code 欢迎页——容器撑满定宽、内容**左对齐**（退役居中卡片流）。 */
-      .home { width: 100%; max-width: 1080px; }
-      .welcome-head { text-align: left; }
-      h1 { font-size: 26px; font-weight: 300; margin: 0 0 4px; letter-spacing: .3px; }
-      .sub { color: var(--muted); margin-bottom: 28px; }
-      /* 两栏：左＝「开始」＋「最近」（VS Code Start/Recent 列），右＝工程内容卡。窄屏退化单栏。 */
-      .welcome-cols { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 48px; align-items: start; text-align: left; }
-      @media (max-width: 860px) { .welcome-cols { grid-template-columns: 1fr; gap: 28px; } }
-      .wsec-title { font-size: 14px; font-weight: 650; margin: 0 0 6px; }
-      .wsec + .wsec { margin-top: 24px; }
-      /* 「开始」/「最近」的链接行（VS Code Get Started 形）：图标＋文字、hover 淡底——退役渐变大按钮。 */
-      .wrow { display: flex; align-items: center; gap: 9px; width: calc(100% + 16px); margin-left: -8px;
-              background: none; border: none; color: var(--accent); padding: 5px 8px; border-radius: 6px;
-              font: 13.5px inherit; font-family: inherit; cursor: pointer; text-align: left;
-              transition: background .12s, color .12s; }
-      .wrow:hover { background: color-mix(in srgb, var(--fg) 9%, transparent); }
-      .wrow-primary { font-weight: 600; }
-      /* R357／#202：最近工程（Rust 侧 recent-projects.json 真读数）。
-         R358：照 VS Code「最近」——主行工程名＋次行整串路径（muted；overflow-wrap 兜长路径⛔ 截断成猜谜）。 */
-      .recent-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; width: calc(100% + 16px); margin-left: -8px;
-                    background: none; border: none; color: var(--accent); padding: 5px 8px; border-radius: 6px;
-                    font: 13.5px inherit; font-family: inherit; cursor: pointer; text-align: left;
-                    transition: background .12s; }
-      .recent-row:hover { background: color-mix(in srgb, var(--fg) 9%, transparent); }
-      .recent-row svg { flex: none; color: var(--muted); }
-      .recent-name { color: var(--fg); font-weight: 550; }
-      .recent-path { flex-basis: 100%; color: var(--muted); font-size: 11.5px; padding-left: 25px;
-                     overflow-wrap: anywhere; }
-      .grid { display: grid; grid-template-columns: repeat(2, minmax(260px, 340px)); gap: 16px; }
-      a.card { display: block; text-decoration: none; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px;
-               padding: 16px 18px; transition: border-color .15s, background .15s; }
-      a.card:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--fg) 3%, var(--card)); }
-      b.t { display: block; font-size: 16px; margin-bottom: 6px; }
-      .d { color: var(--muted); font-size: 12.5px; min-height: 3.2em; }
-      .badge { display: inline-block; font-size: 10.5px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); margin-left: 6px; vertical-align: 1px; }
-      .badge.rec { color: #7dc87d; border-color: #3e5a3e; }
-      footer { margin-top: 42px; color: var(--muted); font-size: 11.5px; text-align: center; max-width: 680px; }
-      .plain { background: none; border: none; color: var(--muted); font-size: 11.5px; margin-top: 8px; text-decoration: underline; cursor: pointer; }
-      @media (max-width: 720px) { .grid { grid-template-columns: minmax(260px, 92vw); } }
-    </style>
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/app/main.tsx"></script>
   </body>
-  
+
 </html>
