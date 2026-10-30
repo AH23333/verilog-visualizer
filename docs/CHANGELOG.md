@@ -7,6 +7,18 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R346（#181 第 7 轮）：会话任务表手工核（.workbuddy/memory/2026-10-20.md）——表本体 mtime 未动（第 6 轮后零新账）＝第 7 次纯复核＋新对：任务表与仓库现读零冲突；agent 闭环六档在库＋表 L15 agentRuntime＝叙述当时在场为真（其后 R344 摘除批有意摘除＝非假陈述）；早期简化五条逐条现读已收口；新对出一颗漂移——表 L57/L67「protocol.rs 去掉未用的 Manager import」vs 现读 protocol.rs L17 Manager 又在场（R171 tauriMirror 重写时重新引入・非表错）；#181 照旧 open（口径本体，永不结）（2026-10-30）
+
+> 现读起因：#181 队列第 2 位（§8HV 队列行）——任务表住会话档⇒ 盘上⛔ 那颗全集＝尺造不出，这一维永远靠接手人跑一遍（本轮＝第 7 次）。
+
+- **复核（全绿）**：① 表本体 mtime 2026/10/21 0:36:47 现读未动＝第 6 轮之后零新账；② 分支三支在（agent 现役／extension／main）・studio/ 保留 ✓；③ strays 三处现读（.workbuddy/＝会话档本尊・docs/mem.txt・test_files/新文件夹/）与表内「等用户裁决」口径相容 ✓；④ dsh 设想＝PRODUCT_FORM §10 未来方向（⛔ 欠账）✓。
+- **agent 闭环档现读**：agentHost／extension/scripts/mock-agent.mjs／ChatPanel／vscodeApiStub／TAURI_PORT_PLAN／src-tauri/capabilities/default.json **六档在库** ✓；表 L15 列的 extension/src/agentRuntime.ts＝**叙述当时在场为真**、其后被 R344 摘除批有意摘除（AI 交流面撤出扩展壳＝用户硬尺②），与 R345 第 3 轮 #161 同口径（叙述当时非假陈述）。
+- **早期简化五条逐条现读全收**：Rust 未编译→cargo 155/155・capabilities 不存在→在库・saveExportFile 直落→R211 人面另存框（dispatch.ts L37 注释）・jumpToSource no-op→R215 摘除哑巴臂（CanvasApp.tsx L294 活臂在场）・工程目录 cwd→resolve_startup_root（main.rs L155）。
+- **真机族**：表 L85 五颗（#141/#142/#157/#173/#158）第 6 轮已对真机收口（R335–R339 五颗活闸）——本轮复核名册在册开放仅 #161/#181 两颗＝五颗仍全收 ✓。
+- **本轮新对出一颗漂移（非表错）**：表 L57/L67 写「protocol.rs 去掉未用的 Manager import」→ 现读 protocol.rs L17 `use tauri::{AppHandle, Emitter, Manager, State}` Manager 又在场（cargo 155/155 带此警告过＝R336 已在册记「⛔ 扩批」）。定性：表叙述＝当时旧身 protocol.rs 真删过；现读身＝R171 tauriMirror 批重写时重新引入——叙述当时非假陈述，这颗 unused 警告可作后续小刀候选。
+- **口径照旧**：任务表住会话档、盘上造不出那颗全集＝尺⛔ 造，这一维永远靠接手人跑一遍（本轮＝第 7 次），#181 不结。
+- **读数（本批）**：vitest／cargo 读数沿用 R345 全链（本批纯核验落字批，生产码／测试码零改）；落账后定向复跑见落账行。
+
 ## [未发布 Unreleased] — R345（#161 人工按批·第 3 轮）：R341–R344 四批顶条宣称逐批现读核验——四批全真；零假安全陈述、捞出并纠正 R344 顶条一处钉档归属错（「vscodeShell 那颗 not.toContain」真身＝tauriMirror.test.ts L337-339）；r117–r120 四闸亲跑 11/11・7/7・7/7・7/7；#161 照旧 open（本维＝常设纪律，每轮人工核落字）（2026-10-29）
 
 > 现读起因：#161 处方第 3 轮——R340 第 2 轮核完 R327–R339 之后，把 R341–R344 四批的顶条宣称逐批拿到今天的码上重问一遍（§8HU 队列行）。

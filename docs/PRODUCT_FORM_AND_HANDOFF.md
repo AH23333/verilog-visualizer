@@ -3326,3 +3326,16 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **本批⛔ 动**：生产码／测试码／契约全零改（纯人工核落字批；唯一改动＝#161 note 落字）；api:doc 零漂移。
 - **读数（本批最终）**：vitest 904/904（64 档）・cargo 155/155・`build`／`ext:check` rc=0・api:doc ×2 rc=0（零漂移）。
 - **队列现读（下一刀）**：**#161**（第 4 轮可续——下一轮射程从 R345 起批）→ **#181**（口径本体，永不结——第 7 轮可续）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8HW. R346：#181 第 7 轮（口径本体，永不结）——会话任务表手工核：表本体 mtime 未动（第 6 轮后零新账）＝第 7 次纯复核＋新对；任务表与仓库现读零冲突；新对出一颗漂移（表 L57/L67「protocol.rs 去掉 Manager import」vs 现读 L17 Manager 又在场＝R171 重写重新引入・非表错・后续小刀候选）；#181 照旧 open（2026-10-30）
+
+**为什么现在做**：#181 队列第 2 位（§8HV 队列行）——任务表住会话档（.workbuddy/memory/2026-10-20.md）、盘上⛔ 那颗全集＝尺造不出，这一维永远靠接手人跑一遍（本轮＝第 7 次；尺⛔ 造・口径落字）。
+
+- **复核（全绿）**：表本体 mtime 2026/10/21 0:36:47 现读未动＝第 6 轮之后零新账・分支三支在（agent 现役／extension／main）・studio/ 保留・strays 三处与「等用户裁决」口径相容・dsh 设想＝§10 未来方向（⛔ 欠账）。
+- **agent 闭环档**：agentHost／extension/scripts/mock-agent.mjs／ChatPanel／vscodeApiStub／TAURI_PORT_PLAN／src-tauri/capabilities/default.json 六档在库；表 L15 agentRuntime＝叙述当时在场为真、其后 R344 摘除批有意摘除（用户硬尺②），与 R345 #161 第 3 轮同口径。
+- **早期简化五条全收**：Rust 未编译→cargo 155/155・capabilities→在库・saveExportFile→R211 另存框（dispatch.ts L37）・jumpToSource→R215 摘除哑巴臂（CanvasApp.tsx L294 活臂）・工程目录 cwd→resolve_startup_root（main.rs L155）。
+- **真机族**：表 L85 五颗（#141/#142/#157/#173/#158）第 6 轮已对真机收口（R335–R339）——本轮复核名册在册开放仅 #161/#181 两颗＝五颗仍全收。
+- **新对出一颗漂移（非表错）**：表 L57/L67「protocol.rs 去掉未用的 Manager import」vs 现读 protocol.rs L17 `use tauri::{AppHandle, Emitter, Manager, State}`——表叙述＝当时旧身真删过；现读身＝R171 tauriMirror 批重写时重新引入（cargo 带警告过＝R336 已记「⛔ 扩批」）。这颗 unused 警告＝后续小刀候选（⛔ 本批扩）。
+- **口径照旧**：任务表住会话档、盘上造不出全集＝尺⛔ 造，这一维永远靠接手人跑一遍（本轮＝第 7 次），#181 不结。
+- **读数（本批）**：vitest／cargo 沿用 R345 全链（904/904〔64 档〕／155/155）；本批纯核验落字批，生产码／测试码零改。
+- **队列现读（下一刀）**：**#161**（第 4 轮可续——射程从 R345 起批）→ **#181**（口径本体，永不结——第 8 轮可续）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
