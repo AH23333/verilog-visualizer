@@ -3558,3 +3558,17 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **验收面**：五张复拍截图（dark/light/filemenu/noside/srctab・pageerror/4xx 零）＋探针全绿（auxProbe openCanvas:true・menuProbe hitInside:true・srcProbe 行号 1,2,3＋token c6/k30/n18/s0＋顶线 #0078d4）——视觉复审：下拉肉眼可见・亮色零暗残留・侧栏收起布局无破损。
 - **落账**：CHANGELOG R363 顶条＋§8I13（本节）＋#202 note 补 R363 段（随修 r362 名册手术吃锚病：「原 R361 编号被本返修刀」句尾「占用）」被 r362 脚本连锚吞掉——本轮复位）
 - **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 验收返修刀已落＝R363；下一刀候命——复拍截图交用户验收・AI assistant-ui 全套＝P2 顺延）；在册开放三颗。
+
+## 8I14. R364（#202 P0 试点刀）：源码格换 Monaco 编辑器本体——用户质问「现成库/转 electron」→ A 路线可证伪试点五死标准全达（2026-10-30）
+
+**为什么现在做**：用户信任断裂（「你的推荐总是那么美好，但实际情况又总是差劲」「我不敢给你做选择」）＋质问「你难道真的找不到现成的项目或者工具库吗…你是不是觉得转electron好点」——对策＝把推荐变可证伪试点：五条死标准先立后动，任一不达即 revert 回 d4f8bf3，产出即证据。
+
+- **裁决**：A 路线（Tauri＋Monaco）。Electron 否决——它给的是 Node fs 不是 IDE：Monaco 在 Tauri webview 同跑，转 Electron＝Rust 后端／协议／156 cargo 测试全弃重写。真正现成件对账：已在用 dockview（布局）／react-arborist（树）／codicons；手搓过的只有编辑器面（本刀换掉）和文件树数据链（Tauri 模式必须走 Rust command，桥已建好有测试盖着）。
+- **①手搓四色退役→Monaco 本体**：R363 词表／切词／行号 JSX 整段删；行号／Verilog 真语法高亮／minimap／搜索全由 VS Code 的编辑器真件出。
+- **②loadMonaco 单次装载主人**：动态 import（首屏零增量）；.v→verilog／.sv→systemverilog 双 id 注册（monaco 0.57 definitions 路径）；editor worker 配齐；vv-dark／vv-light 对表 Dark+／Light+。
+- **③SourcePanel 重写**：readOnly・automaticLayout 跟 dockview・MutationObserver 盯 data-ide-theme 跟切主题・卸载即 dispose。
+- **④装配病一颗真抓真修**：MonacoEnvironment 裸引用＝ReferenceError（declare global 只是类型层，运行时不存在——pageerror 探针咬到）→ globalThis 走位。
+- **⑤monaco 0.57 深路径**：exports 把 "./*.js" 映射 "./esm/vs/*.js"——剥 esm/vs 前缀（editor/editor.api.js・languages/definitions/systemverilog/register.js・editor/editor.worker.js?worker）。
+- **死标准读数（五条全达）**：首屏 +743 B（CSS −615 B）・Monaco 按需 ≈805 KB gz 一次性（只源码 tab 首开时载）・探针全绿（行号 1,2,3／Dark+ token 色／底色 rgb(31,31,31)↔rgb(255,255,255)／minimap 96px／顶线 #0078d4/#005fb8 无回退／pageerror 零）・VL 暗色六项全过亮色过・vitest 910/910＋cargo 156/156＋build rc=0（13.35s）・ext:check rc=0・api:doc rc=0・81 格。
+- **尺**：ideShell ⑤改写（Monaco 挂载十一钉＋手搓四色五反钉——词表／切词／行号 JSX／死 CSS／死令牌）；探针教训 ⛔ 固定睡眠赌时序（vite dev 按需转译 monaco 模块图长过 1.6s→假阴性）→ waitForSelector 确定性等。
+- **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 试点刀已落＝R364；下一刀候命：复拍截图交用户验收・AI assistant-ui 全套＝P2 顺延）；在册开放三颗。

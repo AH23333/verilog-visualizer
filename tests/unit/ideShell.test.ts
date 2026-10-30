@@ -145,13 +145,28 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     for (const anchor of ['data-workbench-root', 'data-workbench-activitybar', 'data-workbench-sidebar', 'data-workbench-editor', 'data-workbench-ai', 'data-workbench-statusbar']) {
       expect(shell.includes(anchor), `六区锚缺：${anchor}`).toBe(true);
     }
-    // 欢迎格＝Home 整颗复用（欢迎页的锚一颗不少）；源码格＝只读（Monaco 是 P1 的刀）。
+    // 欢迎格＝Home 整颗复用（欢迎页的锚一颗不少）。
     expect(shell, '欢迎格＝Home 整颗复用').toContain('<Home />');
-    expect(shell.includes('monaco'), 'Monaco ⛔ 提前混进本刀（P1 的刀）').toBe(false);
-    // R363：源码格行号栏＋轻量 Verilog 四色高亮（VS Code 观感；⛔ 假编辑器照旧不装）。
-    expect(shell, '行号栏渲染（右对齐 muted）').toContain('<span className="vv-ln">{l.n}</span>');
-    expect(shell, '四色 token 分派在场').toContain("const cls = m[1] || m[2] ? 'vv-tok-c'");
-    expect(shell, 'Verilog 关键字词表在场').toContain('const VERILOG_KEYWORDS = new Set([');
+    // R364：源码格＝Monaco 编辑器本体（VS Code 的编辑器——行号/真语法/minimap 全由真件出，
+    // R363 手搓四色权宜退役）。动态 import＝欢迎页首屏零增量（源码格开了才载）。
+    expect(pkg.dependencies['monaco-editor'], 'monaco-editor 在 deps').toBeTruthy();
+    expect(shell, 'Monaco API 动态载入（首屏零增量）').toContain("await import('monaco-editor/editor/editor.api.js')");
+    expect(shell, 'Verilog 语言注册（monaco 0.57 definitions 路径——.v/.sv 双 id 同源 tokenizer）')
+      .toContain("await import('monaco-editor/languages/definitions/systemverilog/register.js')");
+    expect(shell, 'editor worker 配齐（无 worker＝unicode 高亮那族功能暗病）')
+      .toContain("await import('monaco-editor/editor/editor.worker.js?worker'");
+    expect(shell, '只读格（⛔ 可编辑的假编辑器）').toContain('readOnly: true,');
+    expect(shell, '语言分流（.sv/.svh 走 systemverilog 注册）').toContain("/\\.(sv|svh)$/i.test(path) ? 'systemverilog' : 'verilog'");
+    expect(shell, 'dockview 面板尺寸跟随（automaticLayout）').toContain('automaticLayout: true,');
+    expect(shell, 'Dark+ 对表主题').toContain("defineTheme('vv-dark'");
+    expect(shell, 'Light+ 对表主题').toContain("defineTheme('vv-light'");
+    expect(shell, 'Dark+ 注释对表色').toContain("foreground: '6A9955'");
+    expect(shell, 'Light+ 注释对表色').toContain("foreground: '008000'");
+    expect(shell, '编辑器卸载即销毁（⛔ 挂后台泄漏）').toContain('ed?.dispose();');
+    expect(shell, '主题档位跟随（MutationObserver 盯 dataset 切 Monaco 主题）').toContain("attributeFilter: ['data-ide-theme']");
+    expect(shell.includes('VERILOG_KEYWORDS'), '手搓 Verilog 词表回潮（Monaco 真语法在位——词表＝假装权威）').toBe(false);
+    expect(shell.includes('tokenizeSource'), '手搓切词器回潮').toBe(false);
+    expect(shell.includes('vv-srcline'), '手搓行号栏 JSX 回潮').toBe(false);
     // AI 辅助栏＝诚实真内容（R363：说出 AI 真住处＋给去画布的真通道——⛔ 死占位句＋零按钮＝假面板）。
     expect(shell, 'AI 栏说出真住处').toContain('AI 助手住在电路画布里：画布上的浮动按钮。');
     expect(shell, 'AI 栏真通道锚（去空白画布——AI 在线的那页）').toContain('data-workbench-open-canvas');
@@ -165,6 +180,9 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(ideCssCode, '激活 tab 顶线对位覆写（特异性 0,7,0 压过 theme-vs 的隐形顶线族）')
       .toContain('.ide-shell .dockview-theme-vs .dv-groupview.dv-active-group > .dv-tabs-and-actions-container .dv-tab.dv-active-tab { border-top: 1px solid var(--ide-tab-active-top); }');
     expect(ideCssCode.includes('.dv-activegroup-visiblepanel-tab'), '死类回潮（dockview DOM 里没有这类——规则永远不咬）').toBe(false);
+    // R364：手搓源码 CSS 退役反钉（死 CSS/死令牌——Monaco 主题接管源码格配色）。
+    expect(ideCssCode.includes('.vv-srcline'), '手搓行号 CSS 残留（死 CSS）').toBe(false);
+    expect(ideCssCode.includes('--vv-tok-'), '手搓四色令牌残留（死令牌）').toBe(false);
     // 侧栏树数据来自宿主清单桥＋激活分流（src:→只读格/doc:→doc.html 编辑器主人）。
     expect(shell).toContain('bridgeListSources().then((r: SourcesList)');
     expect(shell).toContain('bridgeListDocs().then((r: DocsList)');

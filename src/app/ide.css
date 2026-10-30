@@ -42,11 +42,6 @@
   --ide-tab-active: #1f1f1f;
   --ide-tab-inactive: #181818;
   --ide-tab-active-top: #0078d4;
-  /* 源码高亮（VS Code Dark+ 对表色） */
-  --vv-tok-comment: #6a9955;
-  --vv-tok-kw: #569cd6;
-  --vv-tok-num: #b5cea8;
-  --vv-tok-str: #ce9178;
   /* misc */
   --ide-close-hover: #c42b1c;
   --ide-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
@@ -76,11 +71,6 @@ html[data-ide-theme='light'] {
   --ide-tab-active: #ffffff;
   --ide-tab-inactive: #f8f8f8;
   --ide-tab-active-top: #005fb8;
-  /* 源码高亮（VS Code Light+ 对表色） */
-  --vv-tok-comment: #008000;
-  --vv-tok-kw: #0000ff;
-  --vv-tok-num: #098658;
-  --vv-tok-str: #a31515;
   --ide-close-hover: #c42b1c;
   --ide-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
 }
@@ -479,12 +469,6 @@ html[data-ide-theme='light'] {
 .vv-welcome footer { margin-top: 42px; color: var(--ide-editor-muted); font-size: 11.5px; text-align: center; max-width: 680px; }
 .vv-welcome .plain { background: none; border: none; color: var(--ide-editor-muted); font: 11.5px inherit; font-family: inherit; margin-top: 8px; text-decoration: underline; cursor: pointer; }
 .vv-welcome .plain:hover { color: var(--ide-editor-fg); }
-.vv-source { height: 100%; overflow: auto; padding: 12px 0; background: var(--ide-editor); color: var(--ide-editor-fg); }
-/* R363：源码格行号栏＋轻量 Verilog 高亮——VS Code 形（行号右对齐 muted・代码区不折行・四色 token）。 */
-.vv-srcline { display: flex; font: 12.5px/1.55 Consolas, 'Cascadia Mono', 'JetBrains Mono', monospace; white-space: pre; }
-.vv-ln { flex: none; min-width: 52px; padding-right: 18px; text-align: right; color: var(--ide-editor-muted); user-select: none; }
-.vv-code { flex: 1 1 auto; min-width: 0; }
-.vv-tok-c { color: var(--vv-tok-comment); }
-.vv-tok-k { color: var(--vv-tok-kw); }
-.vv-tok-n { color: var(--vv-tok-num); }
-.vv-tok-s { color: var(--vv-tok-str); }
+/* R364：源码格＝Monaco 编辑器本体（行号/高亮/minimap 由真件出）——宿主只给满格容器，
+   滚动归 Monaco（overflow:hidden ⛔ 宿主再滚＝双滚轴）；编辑器底色走 Monaco 主题（vv-dark/vv-light）。 */
+.vv-source { height: 100%; overflow: hidden; background: var(--ide-editor); color: var(--ide-editor-fg); }

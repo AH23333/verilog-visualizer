@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
 import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps } from 'dockview-react';
 import 'dockview-react/dist/styles/dockview.css';
@@ -48,60 +48,62 @@ function useElementSize<T extends HTMLElement>(relayoutKey?: boolean) {
   return { ref, size };
 }
 
-/** R363：轻量 Verilog 高亮词表（Monaco 是后续刀——本刀先让源码格长得像 VS Code：行号栏＋四色；
- *  ⛔ 自称语法权威——认不出的字一律默认色，词表只覆盖常用关键字号）。 */
-const VERILOG_KEYWORDS = new Set([
-  'module', 'endmodule', 'parameter', 'localparam', 'input', 'output', 'inout',
-  'wire', 'reg', 'logic', 'integer', 'real', 'time', 'genvar',
-  'always', 'always_comb', 'always_ff', 'always_latch', 'initial', 'final', 'assign',
-  'begin', 'end', 'fork', 'join', 'join_any', 'join_none',
-  'function', 'endfunction', 'task', 'endtask',
-  'if', 'else', 'case', 'casex', 'casez', 'endcase', 'default',
-  'for', 'while', 'repeat', 'forever', 'generate', 'endgenerate',
-  'posedge', 'negedge', 'and', 'or', 'not', 'nand', 'nor', 'xor', 'xnor', 'buf',
-]);
-/** 一颗 token：cls 空＝默认色（块注释可跨行——拆行时同一颗 cls 沿行分发）。 */
-interface SrcTok { text: string, cls: string }
-/** 单遍正则切词：块注释（含未收尾尾段）｜行注释｜字符串｜十进制｜进制字面量（'hFF 那族）｜标识符。 */
-const SRC_TOK_RE = /(\/\*[\s\S]*?(?:\*\/|$))|(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*"?)|(\d[\d_]*)|('[sS]?[hHbBoOdD][0-9a-fA-FxXzZ_?]+)|([A-Za-z_$][A-Za-z0-9_$]*)/g;
-/** 切词→分色（注释/字符串/数字/关键字四类；其余照原样念——轻量高亮 ⛔ 假装权威）。 */
-function tokenizeSource(src: string): SrcTok[] {
-  const toks: SrcTok[] = [];
-  let last = 0;
-  SRC_TOK_RE.lastIndex = 0;
-  let m: RegExpExecArray | null;
-  while ((m = SRC_TOK_RE.exec(src)) !== null) {
-    if (m[0] === '') { SRC_TOK_RE.lastIndex += 1; continue; } // 零宽安全（认不出≠死循环）
-    if (m.index > last) toks.push({ text: src.slice(last, m.index), cls: '' });
-    const cls = m[1] || m[2] ? 'vv-tok-c'
-      : m[3] ? 'vv-tok-s'
-      : m[4] || m[5] ? 'vv-tok-n'
-      : VERILOG_KEYWORDS.has(m[6] ?? '') ? 'vv-tok-k' : '';
-    toks.push({ text: m[0], cls });
-    last = m.index + m[0].length;
-  }
-  if (last < src.length) toks.push({ text: src.slice(last), cls: '' });
-  return toks;
-}
-/** token 流拆成行（空行＝空 token 数组照占一行——行号不跳）。 */
-function sourceLines(body: string): { n: number, toks: SrcTok[] }[] {
-  const lines: { n: number, toks: SrcTok[] }[] = [{ n: 1, toks: [] }];
-  for (const tk of tokenizeSource(body)) {
-    const parts = tk.text.split('\n');
-    for (let i = 0; i < parts.length; i++) {
-      if (i > 0) lines.push({ n: lines.length + 1, toks: [] });
-      if (parts[i] !== '') lines[lines.length - 1].toks.push({ text: parts[i], cls: tk.cls });
-    }
-  }
-  return lines;
-}
+/** R364：Monaco（VS Code 编辑器本体）单次装载主人——源码格开了才载（动态 import＝欢迎页首屏
+ *  零增量）；语言注册走 monaco 0.57 的 definitions 路径（.v→verilog／.sv→systemverilog 双 id
+ *  同源 tokenizer）；editor worker 一次配齐（无 worker＝unicode 高亮那族功能暗病）；
+ *  双主题对表 VS Code Dark+／Light+ 只定义一次。 */
+type MonacoNs = typeof import('monaco-editor/editor/editor.api.js');
+type MonacoEditorInstance = import('monaco-editor/editor/editor.api.js').editor.IStandaloneCodeEditor;
+let monacoOnce: Promise<MonacoNs> | null = null;
+const loadMonaco = (): Promise<MonacoNs> => (monacoOnce ??= (async () => {
+  const { default: EditorWorker } = await import('monaco-editor/editor/editor.worker.js?worker');
+  // ⚠ MonacoEnvironment 只是类型层的 declare global（运行时这名字还不存在）——裸引用＝ReferenceError，走 globalThis。
+  if (!globalThis.MonacoEnvironment) globalThis.MonacoEnvironment = { getWorker: () => new EditorWorker() };
+  const monaco = await import('monaco-editor/editor/editor.api.js');
+  await import('monaco-editor/languages/definitions/systemverilog/register.js');
+  monaco.editor.defineTheme('vv-dark', {
+    base: 'vs-dark', inherit: true,
+    rules: [
+      { token: 'comment', foreground: '6A9955' },
+      { token: 'keyword', foreground: '569CD6' },
+      { token: 'number', foreground: 'B5CEA8' },
+      { token: 'string', foreground: 'CE9178' },
+    ],
+    colors: {
+      'editor.background': '#1f1f1f',
+      'editor.foreground': '#cccccc',
+      'editorLineNumber.foreground': '#6e7681',
+      'editorLineNumber.activeForeground': '#cccccc',
+      'editor.selectionBackground': '#264f78',
+    },
+  });
+  monaco.editor.defineTheme('vv-light', {
+    base: 'vs', inherit: true,
+    rules: [
+      { token: 'comment', foreground: '008000' },
+      { token: 'keyword', foreground: '0000FF' },
+      { token: 'number', foreground: '098658' },
+      { token: 'string', foreground: 'A31515' },
+    ],
+    colors: {
+      'editor.background': '#ffffff',
+      'editor.foreground': '#3b3b3b',
+      'editorLineNumber.foreground': '#6e7681',
+      'editorLineNumber.activeForeground': '#3b3b3b',
+      'editor.selectionBackground': '#add6ff',
+    },
+  });
+  return monaco;
+})());
 
-/** 源码只读格：点侧栏的源码节点开的 tab（Monaco 编辑器是 P1 的刀——本刀先只读正文，
- *  R363 补 VS Code 观感：行号栏＋轻量 Verilog 四色高亮；⛔ 假编辑器）。 */
+/** 源码只读格：点侧栏的源码节点开的 tab——R364 起＝Monaco 编辑器（VS Code 编辑器本体：
+ *  行号／Verilog 真语法高亮／minimap／搜索全由真件出；本文件 ⛔ 手搓词表切词）。 */
 function SourcePanel(props: IDockviewPanelProps) {
   const [body, setBody] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const path = (props.params as { path?: string } | undefined)?.path ?? '';
+  const hostRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<MonacoEditorInstance | null>(null);
   useEffect(() => {
     if (!path) return;
     let live = true;
@@ -111,21 +113,44 @@ function SourcePanel(props: IDockviewPanelProps) {
       .catch((e) => { if (live) setErr(why(e)); });
     return () => { live = false; };
   }, [path]);
-  const lines = useMemo(() => (body === null ? null : sourceLines(body)), [body]);
+  // 编辑器挂载：正文到手才建（Monaco 动态载入）；卸载即销毁（⛔ 编辑器挂后台）。
+  useEffect(() => {
+    if (body === null) return;
+    let live = true;
+    let ed: MonacoEditorInstance | null = null;
+    void loadMonaco().then((monaco) => {
+      const host = hostRef.current;
+      if (!live || !host) return;
+      ed = monaco.editor.create(host, {
+        value: body,
+        language: /\.(sv|svh)$/i.test(path) ? 'systemverilog' : 'verilog',
+        theme: document.documentElement.dataset.ideTheme === 'light' ? 'vv-light' : 'vv-dark',
+        readOnly: true,
+        automaticLayout: true,
+        fontFamily: "'Consolas', 'Cascadia Mono', 'JetBrains Mono', monospace",
+        fontSize: 14,
+        lineHeight: 19,
+      });
+      editorRef.current = ed;
+    });
+    return () => { live = false; ed?.dispose(); editorRef.current = null; };
+  }, [body, path]);
+  // 主题档位跟随：IdeShell 切 dataset，这里盯住属性变化跟着切 Monaco 主题（双主题同源）。
+  useEffect(() => {
+    const obs = new MutationObserver(() => {
+      if (!editorRef.current) return;
+      void loadMonaco().then((m) => m.editor.setTheme(document.documentElement.dataset.ideTheme === 'light' ? 'vv-light' : 'vv-dark'));
+    });
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ide-theme'] });
+    return () => obs.disconnect();
+  }, []);
   return (
-    <div className="vv-source" data-workbench-source>
+    <div className="vv-source" data-workbench-source ref={hostRef}>
       {err
         ? <p className="d" data-workbench-source-error>{t('源码没能读出来：')}{err}</p>
-        : lines === null
+        : body === null
           ? <p className="d">{t('读取中…')}</p>
-          : lines.map((l) => (
-            <div className="vv-srcline" key={l.n}>
-              <span className="vv-ln">{l.n}</span>
-              <span className="vv-code">{l.toks.map((tk, i) => (tk.cls
-                ? <span className={tk.cls} key={i}>{tk.text}</span>
-                : tk.text))}</span>
-            </div>
-          ))}
+          : null}
     </div>
   );
 }

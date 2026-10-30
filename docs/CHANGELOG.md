@@ -7,6 +7,18 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R364（#202 P0 试点刀）：源码格换 Monaco 编辑器本体——用户质问「你难道真的找不到现成的项目或者工具库吗…你是不是觉得转electron好点」→ 拍板 A 路线（Tauri＋Monaco）可证伪试点：五条死标准先立后动（2026-10-30）
+
+> 现读起因：用户对本会话「推荐美好、现实差劲」的信任断裂——「我不敢给你做选择，你总是让我失望」。对策＝把推荐变成可证伪试点：死标准先立（任一不达即 revert 回 d4f8bf3），产出即证据。Electron 否决：它给的是 Node fs 不是 IDE——Monaco 在 Tauri webview 同跑；转 Electron＝Rust 后端／协议／156 cargo 测试全弃重写。
+
+- **① 手搓四色权宜退役**：R363 的词表／切词／行号 JSX 整段删（轻量高亮「认不出的字照默认色」＝假装语法权威）→ 源码格＝Monaco 编辑器本体（VS Code 的编辑器——行号／Verilog 真语法高亮／minimap／搜索全由真件出）。
+- **② loadMonaco 单次装载主人**：动态 import＝欢迎页首屏零增量（源码格开了才载）；语言注册走 monaco 0.57 definitions 路径（.v→verilog／.sv→systemverilog 双 id 同源 tokenizer）；editor worker 一次配齐（无 worker＝unicode 高亮那族功能暗病）；vv-dark／vv-light 双主题对表 VS Code Dark+／Light+ 只定义一次。
+- **③ SourcePanel 重写**：readOnly 只读格・automaticLayout 跟 dockview 面板尺寸・MutationObserver 盯 data-ide-theme 跟切 Monaco 主题（双主题同源）・卸载即 dispose（⛔ 编辑器挂后台）。
+- **④ 装配真病一颗当场抓当场修**：MonacoEnvironment 裸引用＝ReferenceError（declare global 只是类型层，运行时这名字不存在——pageerror 探针咬到）→ globalThis 走位。
+- **⑤ monaco 0.57 深路径破案**：package.json 的 exports 把 "./*.js" 映射 "./esm/vs/*.js"——深路径必须剥 esm/vs 前缀（monaco-editor/editor/editor.api.js・monaco-editor/languages/definitions/systemverilog/register.js・monaco-editor/editor/editor.worker.js?worker）；带前缀＝双拼 esm/vs 静默解析失败。
+- **死标准读数（五条全达）**：①首屏增量 app 入口 541,363→542,106 B＝+743 B（动态 import 引用＋装载胶水；CSS 反而 −615 B）②Monaco 按需 chunk 一次性 ≈805 KB gz（editor.api 705＋worker 83＋editor css 14＋systemverilog 2.7——只源码 tab 首开时载，桌面盘读无网耗）③探针全绿：行号 1,2,3・Dark+ token rgb(106,153,85)/rgb(86,156,214)・底色 rgb(31,31,31)↔亮 rgb(255,255,255)・minimap 96px・tab 顶线 #0078d4/#005fb8（R362 修复无回退）・pageerror/4xx 零④VL 复审：暗色源码 tab 六项全过（行号 1-43・三色高亮・minimap・底色统一・顶线・无破损）・亮色过（纯白底无暗残留）⑤vitest 910/910（65 档）＋cargo 156/156＋build rc=0（13.35s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋gates:count 81 格。
+- **尺随行**：ideShell ⑤ 改写——Monaco 挂载钉族十一钉（deps／api 动态载入／语言注册／worker／只读／语言分流／automaticLayout／双主题 defineTheme／对表色／dispose／MutationObserver）＋手搓四色反钉五钉（词表／切词／行号 JSX／死 CSS／死令牌）；探针脚本教训：⛔ 固定睡眠赌时序（dev 态 vite 按需转译 monaco 模块图比 1.6s 长——首轮复拍 monaco:false 假阴性）→ waitForSelector('.monaco-editor') 确定性等。
+- **落账**：CHANGELOG R364 顶条（本条）＋PRODUCT_FORM §8I14（尾独立队列弹）＋#202 note 补 R364 段；队列现读（下一刀）: #161（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ #181（第 9 轮可续——可对新 strays 正式对账）→ #202（P0 试点刀已落＝R364；下一刀候命：复拍截图交用户验收・AI assistant-ui 全套＝P2 顺延）；在册开放三颗。
 ## [未发布 Unreleased] — R363（#202 P0 验收返修刀）：R362 验收四 bug 逐颗根治——文件下拉被裁（overflow:hidden 摘除）＋激活 tab 死规则对位覆写＋源码格行号与 Verilog 四色高亮＋AI 栏死占位句换真通道——用户「初具雏形，还是一堆bug」（2026-10-30）
 
 > 现读起因：R362 五张完成截图交用户验收，判「初具雏形，还是一堆bug」——开验收返修刀：recognize 视觉审计逐区挑 bug（五张各一轮）＋menuProbe／elementFromPoint／computed style 像素探针仲裁，翻出四颗真 bug 全根治。
