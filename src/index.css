@@ -22,6 +22,17 @@ html, body, #root {
   text-rendering: optimizeLegibility;
 }
 
+/* R355／#202：首页（app.html）要能滚轮滚动——三入口共用这份表，滚动按入口分流：
+   app.html 的 <html class="scrollable"> 命中这组（用户点名痛点①）；画布/文档入口照旧全屏锁定
+   （`overflow: hidden` 那组不动——画布交互要整面）。特异性 `html.scrollable` > `html` 故稳赢。 */
+html.scrollable,
+html.scrollable body,
+html.scrollable #root {
+  height: auto;
+  min-height: 100%;
+  overflow-y: auto;
+}
+
 /* ============================================================
    Theme tokens —— 全量重映射到 webview 原生 --vscode-* 变量
    （用户裁决 2026-10-14：弃旧观感，统一 workbench 风格）。

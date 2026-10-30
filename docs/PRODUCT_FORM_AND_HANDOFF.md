@@ -3430,3 +3430,18 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **本批⛔ 动**：生产码/测试码/契约全零改（纯落盘批）；改动面恰 4 档。
 - **读数（本批亲跑）**：vitest 904/904（64 档）＋cargo 155/155＋build rc=0（5.84s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋落账后定向七尺 69/69
 - **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R353 起批：核 R353 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 首刀＝R355：欢迎页重做＋依赖铺底〔dockview-react＋react-arborist 先装〕）。在册开放 **三颗**（计数随名册现读）。⚠ 三处同步（名册 state↔CHANGELOG 标题↔本节队列行）。
+
+## 8I5. R355（#202 P0 首刀）：欢迎页重做第一刀——痛点①②开治（首页滚动分流修复＋「打开工程文件夹」hero 主入口）＋依赖铺底（dockview-react/react-arborist/react-dnd×2）；新 Tauri command vvh_open_project（command 面⛔ RPC 名册）＋spawn_project 单主人抽取（2026-10-30）
+
+**为什么现在做**：#202 P0 首刀（§8I4 三期切分）。用户点名四痛点先治前两颗：①首页⛔ 滚——根因＝src/index.css 顶层 overflow:hidden（画布交互要整面而首页陪绑）；②无「打开工程文件夹」主入口——此前只有菜单「工程 → 在新窗口打开工程…」一条暗道。依赖两颗（dockview-react/react-arborist）随本刀先装（#202 note 钉的「P0 首刀装这两颗」），P0 第 2 刀（R356 dockview 工作台骨架）即用。
+
+- **滚动修复＝入口分流而非全摘**：app.html 的 `<html>` 挂 `scrollable` 类；index.css 在基础锁后补 `html.scrollable` 一组（height:auto・min-height:100%・overflow-y:auto；特异性 html.scrollable>html 稳赢）；画布/文档入口的全屏锁原样（分流⛔ 改成全摘——画布交互要整面）；main.tsx 本就引 index.css——挂类即生效。
+- **hero 主入口**：两颗按钮——「打开工程文件夹…」（root 缺席→Rust 弹原生选目录框，与菜单同路）＋「在新窗口打开当前工程目录」（带 root 直开；`\\?\` verbatim 前缀剥掉再传）；hero 只画给桌面壳（isDesktopShell 包裹）；root 本体另存 rootPath state（⛔ 从 rootLine 句子反解析）。
+- **command 面 vs RPC 面（本刀架构判）**：vvh_open_project 走 Tauri command 而⛔ 第 23 颗 RPC——名册（vvh_request 的 method 表）是两壳镜像的对账锁，桌面壳本地窗操作进名册＝VS Code 那头被迫答「不支持」；新尺①反钉（protocol.rs ⛔ 出现 vvh_open_project）。
+- **spawn_project 单主人**：「拿到目录→开新窗」半段（project_command spawn＋save_last_project＋child 等待线程）抽成一颗 fn——菜单回调与 vvh_open_project 共用；新尺②钉调用点恰 2・save_last_project 恰 1・project_command().spawn() 恰 1；project_command 的 shell/继承参数禁令（cargo 测试）原位。
+- **desktopInvoke 收主人**：window.__TAURI__ 只许 desktop.ts 摸（R166 纪律）——本批初稿把 helper 写在 Home.tsx 被 tauriMirror ⑫ 圈当场红牌（闸门在工作），收主人后全绿；tauriMirror:427 bridgeStatus 句形钉随行更新（同行多设一颗 rootPath）。
+- **禁区全保**：app.html 垫片原样（新尺⑥自查）・Home 六锚＋bridgeListSources/Docs 原样（新尺④钉）・VS Code 扩展壳零改。
+- **新尺**：tests/unit/welcomeOpenProject.test.ts 6 断言（command 挂载/名册分家/spawn_project 单主人/hero 双按钮/滚动分流两面/垫片自查）。
+- **读数（本批亲跑）**：vitest 910/910（65 档）＋cargo 155/155（零警告）＋build rc=0（13.38s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋定向七尺 69/69＋gates:count 81 格
+- **落账**：CHANGELOG R355 顶条＋§8I5（本节）＋#202 note 补 R355 段；队列现读（下一刀）: #161（第 7 轮可续）→ #181（第 9 轮可续）→ #202（P0 第 2 刀＝R356：dockview 工作台骨架——活动栏/侧边栏/多标签编辑区/AI 常驻右栏/状态栏）；在册开放三颗。
+- **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 第 2 刀＝R356：dockview 工作台骨架——活动栏/侧边栏/多标签编辑区/AI 常驻右栏/状态栏）；在册开放三颗。

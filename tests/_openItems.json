@@ -308,7 +308,7 @@
       "state": "open",
       "title": "Tauri 壳重做成轻量类 VS Code 现代 IDE（用户 2026-10-30 三裁决落盘）：①布局＝全套 dockview（活动栏/侧边栏/多标签编辑区/常驻右 AI 栏/状态栏・拖拽停靠）；②AI 面板＝assistant-ui 全套（custom runtime 接现有 agent NDJSON 事件流）；③节奏＝三期递进——P0 骨架（欢迎页重做：「打开工程文件夹」主入口＋最近工程＋可滚动＋dockview 工作台＋侧边栏＋AI 常驻右栏）→P1 编辑器（Monaco .v 源码编辑＋cmdk 命令面板＋Problems 面板）→P2 富渲染（assistant-ui 接线＋皮肤打磨）；用户点名痛点：首页⛔ 滚轮滚动（根因＝src/index.css 顶层的 overflow:hidden）・无「打开工程文件夹」主入口（现读 22 颗 RPC 无 pickFolder・现走原生菜单）・打开工程后无侧边栏・AI 面板藏在浮动圆钮后",
       "owner": "正本＝docs/PRODUCT_FORM_AND_HANDOFF.md §8I4（三裁决＋三期切分＋库选型全文）；库选型现读（全 MIT・React 19 兼容・package.json deps 现读全无・按期装⛔ 一次全装）：dockview-react 8.8.2・react-arborist 4.0.1・cmdk・monaco-editor・assistant-ui；依赖底座已在 deps：Tailwind 4＋shadcn 组合（radix-slot/cva/clsx/tailwind-merge/lucide-react）；「打开工程文件夹」主入口需桌面侧新 deskOnly 通道（现读 22 颗 RPC 无 pickFolder，「打开文件夹」现走原生菜单）；VS Code 扩展壳⛔ 动（三条硬尺不变：扩展走外部 MCP・扩展⛔ 自带 AI 交流框・可单独打包 vsix）",
-      "note": "【R354 立项】纯落盘批：用户裁决当日入册＋交接档落正本（防后续遗忘/漂移）；P0 首刀＝R355（欢迎页重做＋依赖铺底——dockview-react 与 react-arborist 先装）；⛔ 一次全装依赖；桌面工作台新入口与既有四入口（app/index/doc/gates）的关系在 R355 定界时定；三期各期末各落真机读数再进下一期"
+      "note": "【R354 立项】纯落盘批：用户裁决当日入册＋交接档落正本（防后续遗忘/漂移）；P0 首刀＝R355（欢迎页重做＋依赖铺底——dockview-react 与 react-arborist 先装）；⛔ 一次全装依赖；桌面工作台新入口与既有四入口（app/index/doc/gates）的关系在 R355 定界时定；三期各期末各落真机读数再进下一期；【R355】P0 首刀已落：痛点①②开治（滚动分流＋hero 主入口）＋依赖四颗装（dockview-react/react-arborist/react-dnd×2，只装未引）＋新 Tauri command vvh_open_project（command 面⛔ RPC 名册）＋spawn_project 单主人抽取＋新尺 welcomeOpenProject 6 断言；读数 910/910（65 档）・155/155・build/ext:check/api:doc rc=0・七尺 69/69・81 格；P0 第 2 刀＝R356：dockview 工作台骨架（活动栏/侧边栏/多标签编辑区/AI 常驻右栏/状态栏）"
     }
   ]
 }

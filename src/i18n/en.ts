@@ -668,6 +668,8 @@ export const EN: Record<string, string> = {
   '工作台': 'Studios',
   '工程目录里还没有电路文档。': 'No circuit documents in this project folder yet.',
   '新建电路文档': 'New circuit document',
+  '打开工程文件夹…': 'Open project folder…',
+  '在新窗口打开当前工程目录': 'Open the current project folder in a new window',
   '失败：': 'Failed: ',
   'Verilog 工程': 'Verilog sources',
   '工程目录里还没有 Verilog 源码（.v/.sv/.vh）。放一份进来再回首页，就能选它出图；只想随手画电路就用下面的草稿。': 'No Verilog sources (.v/.sv/.vh) in this project folder yet. Drop one in and come back to the start page to compile it, or use the standalone draft below to just draw circuits.',

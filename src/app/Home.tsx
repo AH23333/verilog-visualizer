@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
-import { bridgeListDocs, bridgeListSources, bridgeNewDoc, bridgeConfigProvenance, bridgeStatus, isDesktopShell, type ConfigProvenance, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
+import { bridgeListDocs, bridgeListSources, bridgeNewDoc, bridgeConfigProvenance, bridgeStatus, desktopInvoke, isDesktopShell, type ConfigProvenance, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { localeSeed } from '../lib/host/locale';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 function q(rel: string) { return 'doc.html?open=' + encodeURIComponent(rel); }
@@ -23,6 +23,8 @@ function rootLineFor(s: ShellStatus): string {
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（裁一下长度：首页那一行⛔ 把布局撑破）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
 function srcQ(rel: string) { return 'index.html?src=' + encodeURIComponent(rel); }
+/** R355：`\\?\` 前缀（Windows canonicalize 的 verbatim 形态）剥掉再传——spawn 那头收普通路径。 */
+const plainPath = (p: string) => p.replace(/^\\\\\?\\/, '');
 
 /**
  * R199／#116：首页那一句"这批设置从哪来"。为什么必须有这句：桌面壳的 `getConfig` 过去交回的是一颗
@@ -82,6 +84,9 @@ export default function Home() {
   // R200／#157：现在开的是**哪颗目录**、它是怎么被选中的——此前这句只活在窗口标题里，
   // 屏幕上（尤其双击 `.exe` 进来的那次）⛔ 一处说得出（#172 那一族：看得见东西说不出出处）。
   const [rootLine, setRootLine] = useState<string | null>(null);
+  // R355／#202：目录本体另存一颗（`rootLine` 只存成句的话）——「在新窗口打开当前工程目录」
+  // 那颗按钮要拿**路径本身**发 `vvh_open_project`（⛔ 从句子里反解析：句子是给人念的，不是机器协议）。
+  const [rootPath, setRootPath] = useState<string | null>(null);
   useEffect(() => {
     if (!isDesktopShell()) { setDocs([]); setSources([]); return; }
     let live = true;
@@ -98,7 +103,7 @@ export default function Home() {
       bridgeConfigProvenance().then((c: ConfigProvenance) => { if (live) setCfgLine(provenanceLine(c)); })
         .catch(() => { if (live) setCfgLine(t('没能问到设置的出处（宿主那头没答）。')); });
       // R200／#157：工程目录那一行（读不到⛔ 拦下首页其余部分，同上面那颗的规矩）。
-      bridgeStatus().then((s: ShellStatus) => { if (live) setRootLine(rootLineFor(s)); })
+      bridgeStatus().then((s: ShellStatus) => { if (live) { setRootLine(rootLineFor(s)); setRootPath(s.projectRoot || null); } })
         .catch(() => { if (live) setRootLine(t('没能问到工程目录（宿主那头没答）。')); });
     }, 120);
     const kill = setTimeout(() => clearInterval(poll), 4000);  // 桥不亮＝回静态卡（桌面壳旧版/异常）
@@ -139,6 +144,22 @@ export default function Home() {
     <div className="home">
       <h1>Verilog Visualizer</h1>
       <div className="sub">{t('数字电路画布 · 仿真 · 沙盒工作台')}</div>
+      {/* R355／#202：桌面壳主入口（用户点名痛点②）——「打开工程文件夹」此前只有菜单那一条暗道
+          （工程 → 在新窗口打开工程…），首页没有任何一颗按钮。hero 只画给桌面壳（isDesktopShell）：
+          VS Code webview 误载本页时⛔ 出现点了没反应的按钮。 */}
+      {isDesktopShell() && (
+        <div className="hero" data-home-hero>
+          <button className="btn-primary" data-home-open-folder onClick={() => desktopInvoke('vvh_open_project')}>
+            {t('打开工程文件夹…')}
+          </button>
+          {rootPath && (
+            <button className="btn-ghost" data-home-reopen-root
+              onClick={() => desktopInvoke('vvh_open_project', { root: plainPath(rootPath) })}>
+              {t('在新窗口打开当前工程目录')}
+            </button>
+          )}
+        </div>
+      )}
       {/* R199／#116：设置的出处与"哪几颗没认"上屏（data 锚给假宿主活验档）。 */}
       {cfgLine && <p className="d" data-home-config>{cfgLine}</p>}
       {/* R200／#157：哪颗目录・怎么被选中的（`data-home-root` 给假宿主活验档用）。 */}

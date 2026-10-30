@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="scrollable">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -43,7 +43,15 @@
       body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--fg); font: 14px/1.6 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
              display: flex; flex-direction: column; align-items: center; padding: 48px 24px; }
       h1 { font-size: 22px; font-weight: 650; margin: 0 0 4px; letter-spacing: .3px; }
-      .sub { color: var(--muted); margin-bottom: 36px; }
+      .sub { color: var(--muted); margin-bottom: 26px; }
+      /* R355／#202：hero＝桌面壳的主入口区（「打开工程文件夹…」此前只有菜单那条暗道）。 */
+      .hero { display: flex; gap: 14px; margin: 0 0 30px; flex-wrap: wrap; justify-content: center; }
+      .btn-primary { background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 12px 24px;
+                      font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer; transition: filter .15s, transform .15s; }
+      .btn-primary:hover { filter: brightness(1.12); transform: translateY(-1px); }
+      .btn-ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 18px;
+                   font-size: 13.5px; font-family: inherit; cursor: pointer; transition: border-color .15s; }
+      .btn-ghost:hover { border-color: var(--accent); }
       .grid { display: grid; grid-template-columns: repeat(2, minmax(260px, 340px)); gap: 18px; }
       a.card { display: block; text-decoration: none; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 12px;
                padding: 18px 20px; transition: border-color .15s, transform .15s; }

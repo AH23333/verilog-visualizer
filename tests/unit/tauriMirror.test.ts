@@ -424,7 +424,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(tsdisp, '扩展壳同名臂⛔ 带这两键＝两壳键集分家（§4 老纪律）').toContain('projectRoot: projectRoot(context).fsPath, projectRootSource: ');
     // R331：头注释提过这颗 testid＝替真 JSX 属性答到——改钉 JSX 那一整形。
     expect(home, '首页⛔ 念这句话＝屏幕上仍⛔ 一处说得出是哪颗目录').toContain('<p className="d" data-home-root>');
-    expect(home, '首页那颗读的是 `status`（⛔ 再开一颗 RPC 面）').toContain('bridgeStatus().then((s: ShellStatus) => { if (live) setRootLine(rootLineFor(s)); })');
+    expect(home, '首页那颗读的是 `status`（⛔ 再开一颗 RPC 面）').toContain('bridgeStatus().then((s: ShellStatus) => { if (live) { setRootLine(rootLineFor(s)); setRootPath(s.projectRoot || null); } })');
     expect(api.tools['host.status'].returns, '契约的 returns ⛔ 补这两颗＝第四份说明书（#124 那一族）').toContain('projectRoot:string, projectRootSource:string');
   });
 

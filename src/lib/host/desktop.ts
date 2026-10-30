@@ -148,6 +148,18 @@ export function isDesktopShell(): boolean {
   return !!(window as any).__TAURI__;
 }
 
+/**
+ * R355／#202：首页→Rust 的桌面本地通道（Tauri command 面，⛔ 走 vvh_request 那张 RPC 名册）。
+ * 为什么⛔ 塞进名册：那张表是两壳镜像的对账锁（两壳各自实现每一颗 method），桌面壳本地窗
+ * 操作进名册＝VS Code 那头也被迫答"不支持"。command 面与 RPC 面分家是 `vvh_request`
+ * 立项时就定下的规矩。`(window as any).__TAURI__` 只许这颗主人摸（R166 同款纪律）。
+ * 桥不在（VS Code webview 误载/浏览器预览）＝静默无操作：调用方只画给桌面壳。
+ */
+export function desktopInvoke(name: string, args?: Record<string, unknown>): void {
+  const tauri = (window as any).__TAURI__;
+  tauri?.core?.invoke?.(name, args ?? {});
+}
+
 // R163-C：桌面壳审批浮卡——**模块加载即装**（import 这颗桥的窗＝要用宿主 RPC 的窗，审批该看得见）。
 // ⛔ 让调用方各自记得 install：漏一处＝那条线上 agent 的写面永远等不到人（fail-closed 超时拒，安全但没人知道为什么）。
 installApprovalDock();

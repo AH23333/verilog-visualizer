@@ -62,6 +62,61 @@ fn project_command(executable: &Path, root: &Path) -> Command {
     command
 }
 
+/// 拿到一颗要开的工程目录之后的全部副作用：spawn 新进程・记住"上次工程"・挂 child 等待线程。
+/// 菜单那颗 `open_project`（挑完目录）与首页那颗 `vvh_open_project`（按钮直开）共用这半段——
+/// 两处各写一遍＝"记住上次工程"那一半迟早只在一头修（R355／#202 抽的主人）。
+fn spawn_project(window: &tauri::WebviewWindow, opened: PathBuf, launch: ProjectLaunch) -> Result<(), String> {
+    let executable = std::env::current_exe().map_err(|e| e.to_string())?;
+    // 文档、审批与 MCP 桥持有本进程的根；新工程不能改写这份归属。
+    let mut child = project_command(&executable, &opened).spawn().map_err(|e| e.to_string())?;
+    // R200／#157：挑过的那颗要落盘——否则双击 `.exe` 每次都回到 exe 那颗目录，
+    // "双击即用"这句永远差半颗。写不成⛔ 悄悄吞（发版形态下 stderr 没读者）：
+    // 这一窗照开，但那句话得当面说——用户该知道"下次不会记得"。
+    let forgot = match window.app_handle().path().app_config_dir() {
+        Ok(dir) => save_last_project(&dir, &opened).err(),
+        Err(e) => Some(e.to_string()),
+    };
+    if let Some(error) = forgot {
+        window.dialog().message(format!("这次已经打开，但下次启动不会记得这颗目录：\n{error}"))
+            .parent(window)
+            .title("记住上次工程没成功")
+            .kind(MessageDialogKind::Warning)
+            .show(|_| {});
+    }
+    std::thread::spawn(move || {
+        if let Err(e) = child.wait() { eprintln!("[vv-host] project process: {e}"); }
+        drop(launch);
+    });
+    Ok(())
+}
+
+/// 首页「打开工程文件夹…」按钮的桌面通道（R355／#202）：`root` 缺席＝弹原生选目录框（与菜单同路）；
+/// `root` 在场＝跳过对话框直接开那颗（「在新窗口打开当前工程目录」那颗按钮——VS Code 的
+/// 「以文件夹打开项目」理念在首页的入口）。⚠ 这颗是 Tauri command 而⛔ 第 23 颗 RPC：
+/// 名册（vvh_request 的 method 表）是两壳镜像的对账锁，桌面壳本地窗操作走 command 面
+/// ⛔ 进那张名册（同 `vvh_request` 本身：command 面 vs RPC 面）。
+#[tauri::command]
+fn vvh_open_project(window: tauri::WebviewWindow, root: Option<String>) {
+    let Some(dir) = root else { open_project(window); return; };
+    let path = PathBuf::from(&dir);
+    if !path.is_dir() {
+        window.dialog().message(format!("那颗目录不在盘上，没法开：\n{dir}"))
+            .parent(&window)
+            .title("打开工程失败")
+            .kind(MessageDialogKind::Error)
+            .show(|_| {});
+        return;
+    }
+    let launch = ProjectLaunch::new(window.app_handle().clone());
+    if let Err(error) = spawn_project(&window, path, launch) {
+        window.dialog().message(format!("工程未能打开，原窗口不受影响。\n{error}"))
+            .parent(&window)
+            .title("打开工程失败")
+            .kind(MessageDialogKind::Error)
+            .show(|_| {});
+    }
+}
+
 fn open_project(window: tauri::WebviewWindow) {
     let root = window.state::<AppState>().project_dir.lock().unwrap().clone();
     eprintln!("[vv-host] open_project enter: root={}", root.display());
@@ -73,40 +128,28 @@ fn open_project(window: tauri::WebviewWindow) {
         .set_title("在新窗口打开工程")
         .pick_folder(move |selected| {
             eprintln!("[vv-host] open_project pick callback: selected={}", selected.is_some());
-            let Some(selected) = selected else { return; };
-            let result = (|| -> Result<(PathBuf, std::process::Child), String> {
-                let root = selected.into_path().map_err(|e| e.to_string())?;
-                let executable = std::env::current_exe().map_err(|e| e.to_string())?;
-                // 文档、审批与 MCP 桥持有本进程的根；新工程不能改写这份归属。
-                let child = project_command(&executable, &root).spawn().map_err(|e| e.to_string())?;
-                Ok((root, child))
+            let Some(selected) = selected else { drop(launch); return; };
+            let result = (|| -> Result<PathBuf, String> {
+                selected.into_path().map_err(|e| e.to_string())
             })();
             match result {
-                Ok((opened, mut child)) => {
-                    // R200／#157：挑过的那颗要落盘——否则双击 `.exe` 每次都回到 exe 那颗目录，
-                    // "双击即用"这句永远差半颗。写不成⛔ 悄悄吞（发版形态下 stderr 没读者）：
-                    // 这一窗照开，但那句话得当面说——用户该知道"下次不会记得"。
-                    let forgot = match window.app_handle().path().app_config_dir() {
-                        Ok(dir) => save_last_project(&dir, &opened).err(),
-                        Err(e) => Some(e.to_string()),
-                    };
-                    if let Some(error) = forgot {
-                        window.dialog().message(format!("这次已经打开，但下次启动不会记得这颗目录：\n{error}"))
+                Ok(opened) => {
+                    if let Err(error) = spawn_project(&window, opened, launch) {
+                        window.dialog().message(format!("工程未能打开，原窗口不受影响。\n{error}"))
                             .parent(&window)
-                            .title("记住上次工程没成功")
-                            .kind(MessageDialogKind::Warning)
+                            .title("打开工程失败")
+                            .kind(MessageDialogKind::Error)
                             .show(|_| {});
                     }
-                    std::thread::spawn(move || {
-                        if let Err(e) = child.wait() { eprintln!("[vv-host] project process: {e}"); }
-                        drop(launch);
-                    });
                 }
-                Err(error) => window.dialog().message(format!("工程未能打开，原窗口不受影响。\n{error}"))
-                    .parent(&window)
-                    .title("打开工程失败")
-                    .kind(MessageDialogKind::Error)
-                    .show(|_| {}),
+                Err(error) => {
+                    drop(launch);
+                    window.dialog().message(format!("工程未能打开，原窗口不受影响。\n{error}"))
+                        .parent(&window)
+                        .title("打开工程失败")
+                        .kind(MessageDialogKind::Error)
+                        .show(|_| {});
+                }
             }
         });
 }
@@ -211,7 +254,7 @@ fn main() {
                 if let Some(window) = app.get_webview_window("main") { open_project(window); }
             }
         })
-        .invoke_handler(tauri::generate_handler![protocol::vvh_request])
+        .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
