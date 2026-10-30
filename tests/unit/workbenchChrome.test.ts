@@ -42,6 +42,10 @@ describe('R359／#202：工作台 chrome 照 VS Code（自绘标题栏・菜单�
     expect(tb, '查看菜单（形态切换）').toContain("menu('view', t('查看(V)'), viewMenu)");
     expect(tb.includes('<button className="tb-command-center'), 'command center 画成可点按钮而无动作＝假交互').toBe(false);
     expect(css, '标题栏样式（fixed 顶・36px）').toContain('.titlebar { position: fixed; top: 0;');
+    // R361 返修：decorations off 后窗口必须有拖拽面——data-tauri-drag-region="deep"（Tauri 内建：
+    // 拖空白移动窗口・双击 toggle 最大化・按钮天然阻断）。⛔ 裸 div 摆那（窗口在屏幕上动不了＝逻辑破绽）。
+    expect(tb, '标题栏＝拖拽面（deep：非交互子树全可拖——按钮/菜单被 Tauri 判定天然阻断）').toContain('<div className="titlebar" data-titlebar-root data-tauri-drag-region="deep">');
+    expect(tb.includes('onMouseDown'), '自写 mousedown 拖拽（⛔ Tauri 内建 drag region 才是路——IPC 往返丢 mouseup）').toBe(false);
   });
 
   it('② 窗口控制有主人：vvh_window_control command 挂 handler・前端只经 desktopInvoke', () => {

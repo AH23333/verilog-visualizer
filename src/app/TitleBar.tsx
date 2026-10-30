@@ -69,7 +69,10 @@ export default function TitleBar({ mode }: { mode: 'home' | 'workbench' }) {
     </div>
   );
   return (
-    <div className="titlebar" data-titlebar-root>
+    // R361 返修：data-tauri-drag-region="deep"＝Tauri 内建拖拽面（decorations off 后窗口唯一移动手段）——
+    // 拖空白移动窗口・双击空白 toggle 最大化/还原（drag.js 内建 internal_toggle_maximize）；按钮/菜单等
+    // 可点元素被 Tauri 判定天然阻断（点了不拖）——⛔ 自写 mousedown 拖拽（IPC 往返丢 mouseup，跟手性差）。
+    <div className="titlebar" data-titlebar-root data-tauri-drag-region="deep">
       <div className="tb-left">
         {menu('file', t('文件(F)'), fileMenu)}
         {menu('view', t('查看(V)'), viewMenu)}

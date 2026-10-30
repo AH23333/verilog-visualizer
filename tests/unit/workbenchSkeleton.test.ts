@@ -2,7 +2,7 @@
  * R356／#202（P0 第 2 刀）闸：dockview 工作台骨架——用户裁决①「全套 dockview」的骨架刀。
  * 钉三面：①五区骨架真的用 dockview-react＋react-arborist 搭（⛔ 假骨架＝div 画个样子）；
  * ②侧边栏树接**真数据**（listSources/listDocs/readSource 桥——⛔ 硬编码假树＝「假权威」老病灶）；
- * ③AI 常驻右栏本刀是**诚实占位**（R358 才从浮动圆钮迁入——⛔ 画一套假 AI 装上）。
+ * ③AI 常驻右栏本刀是**诚实占位**（后续刀才从浮动圆钮迁入——⛔ 画一套假 AI 装上）。
  * 双态判据：工作台＝app.html 第二形态（#workbench hash 切换）——⛔ 新 html 入口
  * （那要动 vite 入口表＋tauriMirror 垫片名册两壳对账锁，涟漪⛔ 值）。
  */
@@ -45,7 +45,7 @@ describe('R356／#202：dockview 工作台骨架（五区・真树・AI 栏诚�
   });
 
   it('③ AI 常驻右栏＝诚实占位（R358 迁入前⛔ 画假 AI）；源码格＝只读（Monaco 是 P1 的刀）', () => {
-    expect(wb, 'AI 栏占位句要说出真状态（迁入批次＋现在从哪进）').toContain('AI 面板将从画布的浮动按钮迁入这一栏（R358）');
+    expect(wb, 'AI 栏占位句要说出真状态（现在从哪进）——R361 返修：删批次号承诺（「（R358）」早被打脸，再写批次号还会陈旧）').toContain('AI 面板将从画布的浮动按钮迁入这一栏；现在仍从画布进入。');
     expect(wb.includes('monaco'), 'Monaco ⛔ 提前混进本刀（P1 的刀）').toBe(false);
     expect(wb, '源码格只读展示').toMatch(/<pre>\{body \?\? t\('读取中…'\)\}<\/pre>/);
   });

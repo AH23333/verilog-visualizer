@@ -675,7 +675,7 @@ export const EN: Record<string, string> = {
   '欢迎': 'Welcome',
   '工程文件': 'Project files',
   'AI 面板': 'AI panel',
-  'AI 面板将从画布的浮动按钮迁入这一栏（R358）；现在仍从画布进入。': 'The AI panel will move from the canvas floating button into this column (R358); for now it is still reached from the canvas.',
+  'AI 面板将从画布的浮动按钮迁入这一栏；现在仍从画布进入。': 'The AI panel will move from the canvas floating button into this column; for now it is still reached from the canvas.',
   '工程目录：{root}': 'Project folder: {root}',
   '工程目录里还没有可列的文件。': 'No files to list in this project folder yet.',
   '源码': 'Sources',

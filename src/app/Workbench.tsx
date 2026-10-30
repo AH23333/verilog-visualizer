@@ -230,7 +230,7 @@ export default function Workbench() {
       </main>
       <aside className="wb-ai" data-workbench-ai>
         <div className="wb-ai-title">{t('AI 面板')}</div>
-        <p className="d">{t('AI 面板将从画布的浮动按钮迁入这一栏（R358）；现在仍从画布进入。')}</p>
+        <p className="d">{t('AI 面板将从画布的浮动按钮迁入这一栏；现在仍从画布进入。')}</p>
       </aside>
       {/* R359／#202：状态栏左右分区（VS Code 形）——左＝工程目录那句；右＝真颗数读数
           （源码/文档，宿主清单桥的真读数——⛔ 编静态数字）。 */}

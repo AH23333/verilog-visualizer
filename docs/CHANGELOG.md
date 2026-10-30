@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R361（#202 P0 返修刀）：R359/R360 逻辑破绽自查返修——标题栏拖拽面（decorations off 后窗口终于动得了）＋wb-ai 陈旧批次承诺句退役——用户「你自己检查这是否符合逻辑吧」（2026-10-30）
+
+> 现读起因：用户「我不想骂你，你自己检查这是否符合逻辑吧」——自查 R359/R360 三破绽全认：①致命——`decorations: false` 摘了系统框却没给窗口任何拖拽手段（TitleBar 无 drag region、无双击最大化——**窗口在屏幕上动不了**，「照 VS Code」却丢了标题栏最基本的功能）；②wb-ai 占位句钉着「迁入这一栏（R358）」——R358 早过完且已被整改重排成欢迎页刀，UI 在向用户撒谎（workbenchSkeleton ③ 尺还在保护这句谎言）；③R359 落账「i18n 补 9 句」对账错（实为 8 句——列项 8 颗，句数写 9，自相矛盾）。
+
+- **标题栏拖拽面（①的修）**：`.titlebar` 根加 `data-tauri-drag-region="deep"`——Tauri 2.12.4 `drag.js` 内建：拖空白移动窗口・双击空白 toggle 最大化/还原（`internal_toggle_maximize`）・按钮/菜单等可点元素天然阻断（CLICKABLE_TAGS 判定——点了不拖）；`deep`＝非交互子树全可拖（titlebar 空隙＋command center 都能拖窗）。⛔ 自写 mousedown 拖拽（IPC 往返丢 mouseup，跟手性差——Tauri 内建才是路）；权限：`core:default` 已盖（capabilities 零动——cargo witness 测试 156/156 亲跑绿）。
+- **陈旧承诺句退役（②的修）**：Workbench wb-ai 占位句「AI 面板将从画布的浮动按钮迁入这一栏（R358）；现在仍从画布进入。」→ 删批次号「迁入这一栏；现在仍从画布进入。」——**批次承诺已被 R358 重排打脸一次，再写批次号还会陈旧；不写＝永不陈旧**；workbenchSkeleton ③ 断言随行＋i18n 键随行。
+- **对账错认账（③）**：R359 落账「i18n 补 9 句」实为 8 句——历史条目不改（CHANGELOG 是批次记录），本条认账；R360 落账「3 句」核实无误。
+- **尺**：workbenchChrome ① 补两断言（deep 拖拽面在场＋`onMouseDown` 自写拖拽反钉）；workbenchSkeleton ③ 随行（陈旧句→无批次句）。
+- **读数（本批亲跑）**：vitest 933/933（70 档）＋cargo 156/156（零警告）＋build rc=0（13.05s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋gates:count 81 格
+- **落账**：CHANGELOG R361 顶条（本条）＋PRODUCT_FORM §8I11＋#202 note 补 R361 段；队列现读（下一刀）: #161（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ #181（第 9 轮可续——可对新 strays 正式对账）→ #202（P0 第 7 刀＝R362：AI 面板从画布浮动圆钮迁工作台常驻右栏——用户点名痛点④；原 R361 编号被本返修刀占用）；在册开放三颗。
+
 ## [未发布 Unreleased] — R360（#202 P0 第 6 刀）：侧栏交互精修——可拖宽度（180–480 夹紧＋localStorage 记住）＋源码/文档两节可折叠（VS Code section 形）＋头部动作区（刷新清单/折叠全部真功能）——用户「参考 vscode」整改第 3 刀（2026-10-30）
 
 > 现读续接：R359 定了工作台 chrome（标题栏/菜单/活动栏/状态栏）；本刀精修侧栏交互——宽度可拖（VS Code 侧栏拖宽跟手）、源码/文档拆两节各自折叠（VS Code 侧栏 section 形）、视图头动作区（真功能钮）。下一刀 R361＝AI 面板从画布浮动圆钮迁工作台常驻右栏（痛点④——工作台 chrome 已定形）。
