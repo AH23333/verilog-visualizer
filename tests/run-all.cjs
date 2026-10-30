@@ -57,6 +57,9 @@ const GATES = ['r7-p1a-wire', 'r11-sim-control', 'r12-export', 'r13-custom-gate'
   //   正是上面那句"混进来只会污染汇总"）；`r116-compile-flow-gate`＝**档头逐字写明**「不进 run-all GATES」，
   //   默认编译流下自动 SKIP（改 true 才手动跑）。这四颗的差集由 `tests/unit/gateRosterGap.test.ts` 钉住（⛔ 再靠人想起来）。
   'r150-bundle-gate', 'r202-compile-log-restore-gate',
+  // R352：cargo build 警告数棘轮——R336 起 7 颗走 R348（Manager）＋R351（六颗）清零后，这颗数从此有闸
+  //   （R171 曾把摘掉的 Manager 带回来＝没人盯的读数会回流）；增量热构建几秒，cargo 是本项目硬依赖。
+  'r352-cargo-warnings-gate',
   'qc-audit', 'qc-audit2', 'qc-paused', 'qc-preview', 'qc-realuser'];
 const only = process.argv.slice(2);
 const list = only.length ? only : GATES;

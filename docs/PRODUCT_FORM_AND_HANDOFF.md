@@ -3391,3 +3391,16 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **读数（本批亲跑）**：cargo build **警告 0**（R336 起 7 颗→R348 摘 Manager 余 6→本轮 0）・cargo 155/155・vitest 904/904（64 档）・`ext:check`／`api:doc` rc=0。
 - **改动面**：3 档＋14/−6（gates.rs・mcpserver.rs・rollback.rs）；生产路径零改（win_pipe 生产臂 create_instance/probe_alive/wait_connect/read_message/write_message 在 serve_loop 照用・⛔ 动）；本轮不涉 open # 开合。
 - **队列现读（下一刀）**：R352（视 R351 定性收尾——六颗已全落，候选另选刀）→ R353（**#161** 第 6 轮・射程从 R349 起批）→ #181（第 9 轮可续）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8I2. R352：cargo build 零警告棘轮立闸——新闸 tests/r352-cargo-warnings-gate.cjs（3 格：构建退码・逐行 warning 数〔summary 排除〕・双读数对账）挂进 run-all GATES 名册（81 格）；同批同步两处门面（README「名册现读 80→81 格」＋shared/selfClaims.json 对应 claim——gateRosterGap ⑤・selfClaims ① 双红→复绿）；新 strays 现读在场（docs/ARCHITECTURE_DEEP_DIVE.html・docs/arch-diagrams/＝会话外产物・⛔ 入库等用户裁决）；零行为差（cargo 155/155・vitest 904/904〔64 档〕・ext:check／api:doc rc=0）（2026-10-30）
+
+**为什么现在做**：R351 清零后「cargo build 零警告」仍是一次性读数——R171 曾把早先摘掉的 Manager 带回来（R346 第 7 轮对出・R348 收）＝警告数没人盯会回流；这颗闸把零警告变成倒退即红的棘轮。
+
+- **新闸 r352-cargo-warnings-gate.cjs（3 格・单跑亲证 3/3）**：① 真跑 `cargo build`（cwd=src-tauri・退码必须 0——构建失败先红不谈警告）；② 主证＝逐行数 `warning:` 行（排除 summary 行——单走一份读数）＝0 且 summary 也说 0（summary 缺席＝干净构建按行判）；③ 双读数对账＝逐行数⇄summary 一致才认。
+- **挂进 run-all GATES（名册 81 格）**：cargo 是本项目硬依赖（src-tauri）・增量热构建几秒；`gates:count` 现读合计 **81 格**。
+- **两处门面同步（加闸即改・双红复绿）**：gateRosterGap ⑤＋selfClaims ① 初跑双红——同批改 README「名册现读 80 格」→「**81 格**」＋`shared/selfClaims.json` 的 README claim（anchor＋number 80→81）；改后定向 8 档 74/74 绿。
+- **新 strays 现读在场（⛔ 入库・等用户裁决）**：`docs/ARCHITECTURE_DEEP_DIVE.html`・`docs/arch-diagrams/`——本会话（R349–R351）期间冒出的会话外产物，与 `.workbuddy/`・`docs/mem.txt`・`test_files/新文件夹/` 同口径＝stray 不入库；#181 第 9 轮表核对时正式对账。
+- **零行为差**：纯测试基建批——生产码零改；cargo 155/155・vitest 904/904（64 档）・ext:check rc=0・api:doc rc=0 零漂移。
+- **读数（本批亲跑）**：r352 闸 3/3・gates:count 81 格・定向 8 档 74/74・全量 vitest 904/904（64 档）・cargo 155/155・`ext:check`／`api:doc` rc=0。
+- **改动面**：4 档（tests/r352-cargo-warnings-gate.cjs 新增・tests/run-all.cjs GATES 行・README.md 门面句・shared/selfClaims.json claim）；本轮不涉 open # 开合。
+- **队列现读（下一刀）**：**R353（#161 第 6 轮・射程从 R349 起批：核 R349–R352 宣称）** → #181（第 9 轮可续——可对新 strays 正式对账）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。

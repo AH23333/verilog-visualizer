@@ -7,6 +7,18 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R352：cargo build 零警告棘轮立闸——新闸 `tests/r352-cargo-warnings-gate.cjs`（3 格：构建退码 0・逐行 warning 数＝0〔summary 行排除单走一份读数〕・逐行↔summary 双读数对账）挂进 run-all GATES 名册（81 格・R171 Manager 回流教训＝没人盯的读数会回流）；同批同步两处门面：README「名册现读 80→81 格」＋shared/selfClaims.json 对应 claim（gateRosterGap ⑤・selfClaims ① 双红→改后复绿）；新 strays 现读在场（docs/ARCHITECTURE_DEEP_DIVE.html・docs/arch-diagrams/＝会话外产物・⛔ 入库等用户裁决）；零行为差（cargo 155/155・vitest 904/904〔64 档〕・ext:check／api:doc rc=0）（2026-10-30）
+
+> 现读起因：R351 清零后「cargo build 零警告」仍是一次性读数——R171 曾把早先摘掉的 Manager 带回来（R346 第 7 轮对出・R348 收）＝警告数没人盯会回流；这颗闸把零警告变成倒退即红的棘轮。
+
+- **新闸 `r352-cargo-warnings-gate.cjs`（3 格・全绿）**：① 真跑 `cargo build`（cwd=src-tauri・退码必须 0——构建失败先红不谈警告）；② 主证＝逐行数 `warning:` 行（**排除 summary 行**`warning: `pkg` …`——单走一份读数）＝0 且 summary（`generated N warnings`）也说 0（summary 缺席＝干净构建按行判）；③ 双读数对账＝逐行数⇄summary 一致才认。单跑亲证 3 pass／0 fail。
+- **挂进 run-all GATES**（名册 81 格）：cargo 是本项目硬依赖（src-tauri）・增量热构建几秒；`gates:count` 现读合计 **81 格**（R352 一格新进）。
+- **两处门面同步（加闸即改・双红复绿）**：gateRosterGap ⑤（名册颗数⇄selfClaims 门面句）＋selfClaims ①（README claim 逐颗）初跑双红——同批改：README「名册现读 80 格」→「**81 格**」＋`shared/selfClaims.json` 的 README claim（anchor＋number 80→81）；改后定向 8 档 74/74 绿（七尺＋gateRosterGap）。
+- **新 strays 现读在场（⛔ 入库・等用户裁决）**：`docs/ARCHITECTURE_DEEP_DIVE.html`・`docs/arch-diagrams/`——本会话（R349–R351）期间冒出的会话外产物，与 `.workbuddy/`・`docs/mem.txt`・`test_files/新文件夹/` 同口径＝stray 不入库；#181 第 9 轮表核对时正式对账。
+- **零行为差**：纯测试基建批——生产码零改（r352 是闸脚本・run-all 是测试编排・README/selfClaims 是门面文档）；cargo 155/155・vitest 904/904（64 档）・ext:check rc=0・api:doc rc=0 零漂移。
+- **读数（本批亲跑）**：r352 闸 3/3・gates:count 81 格・定向 8 档 74/74・全量 vitest 904/904（64 档）・cargo 155/155・`ext:check`／`api:doc` rc=0。
+- **改动面**：4 档（tests/r352-cargo-warnings-gate.cjs 新增・tests/run-all.cjs GATES 行・README.md 门面句・shared/selfClaims.json claim）；本轮不涉 open # 开合。
+
 ## [未发布 Unreleased] — R351：cargo dead_code 六颗定性收口——五颗＝测试专用码挂 `#[cfg(test)]`（`mcp_roster_keys`〔gates.rs・对账尺〕・`ensure_with`〔mcpserver.rs・windows 台架口＋非 windows 空臂整对摘〕・`accept_instance`〔win_pipe 一步式〕・`Client`＋专属 impl 块〔测试往返客户端〕）；一颗＝真死码摘除（rollback.rs `Version.rel`：生产消费端 protocol.rs `listSnapshots` 的 json 映射不带 rel・tests 也没读＝填进来没人消费）；cargo build 警告 **6→0（零警告）**；零行为差（cargo 155/155・vitest 904/904〔64 档〕・ext:check／api:doc rc=0・api:doc 零漂移）（2026-10-30）
 
 > 现读起因：R348 收 Manager 后余六颗 dead_code（§8HY 分界「测试专用码 known 脸」待定界）——本轮逐颗 grep 调用者定性：**调用方全在 `#[cfg(test)] mod tests` 内（mcpserver.rs L1341 起）＝测试专用码**；唯 `Version.rel`（rollback.rs:20）生产映射（protocol.rs L2185-2187 五键 json 不含 rel）与 tests 双盲＝真死码。
