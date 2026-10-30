@@ -158,6 +158,10 @@ export default function Home() {
               {t('在新窗口打开当前工程目录')}
             </button>
           )}
+          {/* R356／#202：欢迎态→工作台态（dockview 工作台骨架是 app.html 的第二形态，hash 切换）。 */}
+          <button className="btn-ghost" data-home-workbench onClick={() => { location.hash = 'workbench'; }}>
+            {t('进入工作台')}
+          </button>
         </div>
       )}
       {/* R199／#116：设置的出处与"哪几颗没认"上屏（data 锚给假宿主活验档）。 */}

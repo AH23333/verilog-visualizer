@@ -3445,3 +3445,17 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **读数（本批亲跑）**：vitest 910/910（65 档）＋cargo 155/155（零警告）＋build rc=0（13.38s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋定向七尺 69/69＋gates:count 81 格
 - **落账**：CHANGELOG R355 顶条＋§8I5（本节）＋#202 note 补 R355 段；队列现读（下一刀）: #161（第 7 轮可续）→ #181（第 9 轮可续）→ #202（P0 第 2 刀＝R356：dockview 工作台骨架——活动栏/侧边栏/多标签编辑区/AI 常驻右栏/状态栏）；在册开放三颗。
 - **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 第 2 刀＝R356：dockview 工作台骨架——活动栏/侧边栏/多标签编辑区/AI 常驻右栏/状态栏）；在册开放三颗。
+
+## 8I6. R356（#202 P0 第 2 刀）：dockview 工作台骨架——五区照 VS Code（活动栏/侧边栏真数据文件树/dockview 编辑区/常驻右 AI 栏占位/状态栏）；架构判＝app.html 双态而非新入口（2026-10-30）
+
+**为什么现在做**：#202 P0 第 2 刀（§8I4 三期切分）——用户裁决①「布局＝全套 dockview」的骨架刀；痛点③「打开工程后无侧边栏」从这刀起治（侧边栏文件树真接工程数据）；痛点④（AI 面板）的迁移排 R358。
+
+- **双态判（#202 note 悬账定界）**：工作台＝app.html 第二形态（`#workbench` hash・hashchange 零重载）而⛔ 新 html 入口——新入口要动 vite 入口表＋tauriMirror 垫片名册（两壳对账锁）的涟漪⛔ 值；双态零涟漪且欢迎/工作台共享同一垫片与桥；main.tsx Shell 路由（欢迎态＝Home／工作台态＝Workbench）。
+- **五区**：grid-template-areas（bar/side/editor/ai/status）；活动栏（lucide 图标＋回到欢迎页）；侧边栏＝react-arborist 虚拟化树（ResizeObserver 量格子・DndProvider/HTML5Backend）；编辑区＝DockviewReact（dockview-theme-vs 主题・欢迎格＝Home 整颗复用・源码只读格 readSource・tab 去重聚焦）；AI 右栏＝诚实占位（R358 迁入・⛔ 假 AI）；状态栏＝工程目录。
+- **真数据⛔ 假树**：树＝bridgeListSources＋bridgeListDocs 合成；源码节点→只读格；文档节点→bridgeOpenDoc（doc.html 主人）；新尺②钉四颗桥。
+- **样式作用域**：.workbench/.wb-* 全作用域（新尺⑤数锚≥10）；body.wb-full 进工作台摘 padding、退出还原（cleanup）。
+- **禁区全保**：Home 只加 hero 第三按钮（六锚全在）・垫片零改・扩展壳零改・Rust 零改。
+- **新尺**：workbenchSkeleton.test.ts 5 断言（库真用上/五区真骨架/诚实占位＋Monaco 反钉/双态反钉〔workbench.html ⛔ 落盘〕/样式作用域）。
+- **读数（本批亲跑）**：vitest 915/915（66 档）＋cargo 155/155（零警告）＋build rc=0（12.55s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋定向七尺 69/69＋gates:count 81 格
+- **落账**：CHANGELOG R356 顶条＋§8I6（本节）＋#202 note 补 R356 段（含双态定界句）；队列现读（下一刀）: #161（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ #181（第 9 轮可续——可对新 strays 正式对账）→ #202（P0 第 3 刀＝R357：欢迎页视觉打磨＋最近工程列表——「记住上次工程」落盘的最近工程真读数上屏）；在册开放三颗。
+- **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 第 3 刀＝R357：欢迎页视觉打磨＋最近工程列表——「记住上次工程」落盘的最近工程真读数上屏）；在册开放三颗。

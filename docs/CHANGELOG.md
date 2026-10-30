@@ -7,6 +7,19 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R356（#202 P0 第 2 刀）：dockview 工作台骨架——用户裁决①「全套 dockview」的骨架刀；五区照 VS Code（左活动栏＋侧边栏〔react-arborist 文件树・真数据接 listSources/listDocs/readSource 桥〕＋中多标签编辑区〔dockview-react・dockview-theme-vs 主题・首格欢迎页＝Home 整颗复用・源码只读格〕＋右常驻 AI 栏〔诚实占位：R358 才从浮动圆钮迁入・⛔ 假 AI〕＋底状态栏〔工程目录〕）；架构判＝双态而非新入口：工作台是 app.html 的第二形态（欢迎态＝Home／工作台态＝Workbench・#workbench hash 切换・hashchange 监听零重载）——⛔ 新 html 入口（免动 vite 入口表＋tauriMirror 垫片名册两壳对账锁的涟漪）；#202 note 那颗「工作台与既有四入口的关系」悬账就此定界；Home hero 加第三颗按钮「进入工作台」（data-home-workbench）；进入工作台摘 body padding（body.wb-full）・退出还原；Monaco ⛔ 提前混入（P1 的刀）；新尺 workbenchSkeleton.test.ts 5 断言（库真用上/五区真骨架/诚实占位/双态反钉〔workbench.html ⛔ 落盘〕/样式作用域锁死）（2026-10-30）
+
+> 现读起因：#202 P0 第 2 刀（§8I4 三期切分）——用户裁决①「布局＝全套 dockview」的骨架落地：用户点名痛点③「打开工程后无侧边栏」从这刀起治（侧边栏文件树已真接工程数据）；痛点④（AI 面板藏浮动圆钮后）的迁移在 R358。
+
+- **双态判（架构）**：工作台＝app.html 第二形态（`#workbench` hash）而⛔ 新 html 入口——新入口要动 vite 入口表＋tauriMirror 垫片名册（两壳对账锁）；双态零涟漪且欢迎页/工作台共享同一垫片与桥。#202 note 悬账「工作台与既有四入口（app/index/doc/gates）的关系」定界：app.html 内双态。
+- **五区骨架**：`grid-template-areas`（bar/side/editor/ai/status・VS Code 形）；活动栏（lucide 图标＋「回到欢迎页」）・侧边栏（react-arborist 虚拟化树・ResizeObserver 量格子・DndProvider 接 HTML5Backend）・编辑区（DockviewReact・`dockview-theme-vs` 主题・onReady 开欢迎格）・AI 右栏・状态栏。
+- **真数据⛔ 假树**：侧栏树＝`bridgeListSources()`＋`bridgeListDocs()` 合成（源码/文档两根）；源码节点激活→`bridgeReadSource` 只读格（dockview tab 去重：已开聚焦）；文档节点激活→`bridgeOpenDoc`（doc.html 编辑器主人，⛔ 假编辑格）；新尺②钉四颗桥全在场。
+- **AI 右栏＝诚实占位**：占位句说出真状态（「将从画布的浮动按钮迁入这一栏（R358）；现在仍从画布进入」）——⛔ 画一套假 AI 装上（假权威老病灶）；新尺③钉。
+- **样式作用域**：`.workbench`/`.wb-*` 全作用域（新尺⑤数锚≥10），画布/文档入口⛔ 外溢；`body.wb-full` 进工作台摘首页那套 body padding、退出还原（useEffect cleanup）。
+- **禁区全保**：Home 主体零动（只加 hero 第三颗按钮・六锚全在）；app.html 垫片零改；VS Code 扩展壳零改；`project_command`/`vvh_open_project` 零改。
+- **读数（本批亲跑）**：vitest 915/915（66 档——910 基线＋5 新）＋cargo 155/155（零警告）＋build rc=0（12.55s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋定向七尺 69/69＋gates:count 81 格
+- **落账**：CHANGELOG R356 顶条（本条）＋PRODUCT_FORM §8I6＋#202 note 补 R356 段（含双态定界句）；队列现读（下一刀）: #161（第 7 轮可续）→ #181（第 9 轮可续）→ #202（P0 第 3 刀＝R357：欢迎页视觉打磨＋最近工程列表——「记住上次工程」那颗落盘的最近工程真读数上屏）；在册开放三颗。
+
 ## [未发布 Unreleased] — R355（#202 P0 首刀）：欢迎页重做第一刀——「打开工程文件夹」主入口＋首页滚动修复＋依赖铺底；用户点名痛点①②开治：滚动根因（src/index.css 顶层 overflow:hidden）入口分流修复（app.html 挂 scrollable 类＋index.css 补 html.scrollable 一组，画布/文档入口的全屏锁原样不动）；Home hero 区两颗按钮（「打开工程文件夹…」root 缺席→Rust 弹原生选目录框；「在新窗口打开当前工程目录」带 root 直开）；Rust 侧新 Tauri command vvh_open_project(root: Option<String>) 挂 generate_handler（⚠ command 面⛔ RPC 面：protocol.rs 的 method 名册〔两壳对账锁〕一颗未动）；「拿到目录→开新窗」半段抽成 spawn_project 单主人（菜单回调与 command 共用：「记住上次工程」＋child 等待只此一处）；desktopInvoke 收进 desktop.ts（window.__TAURI__ 只许那颗主人摸，R166 纪律）；Home 加 rootPath state（⛔ 从 rootLine 句子反解析路径）；hero 只画给桌面壳；依赖铺底：dockview-react・react-arborist・react-dnd・react-dnd-html5-backend（P0 后续刀用，本刀只装未引）；禁区全保（app.html 垫片原样・Home 六锚＋bridgeListSources/Docs 原样・project_command shell 禁令原位）；新尺 tests/unit/welcomeOpenProject.test.ts 6 断言；tauriMirror:427 的 bridgeStatus 句形钉随行更新（2026-10-30）
 
 > 现读起因：#202 P0 首刀（§8I4 三期切分）——用户点名四痛点先治前两颗：首页⛔ 滚（root cause＝src/index.css 顶层 overflow:hidden——画布交互要整面而首页陪绑）＋无「打开工程文件夹」主入口（此前只有菜单「工程 → 在新窗口打开工程…」一条暗道，VS Code「以文件夹打开项目」理念缺席）。
