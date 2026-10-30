@@ -1,4 +1,5 @@
 ﻿import { Component, type ReactNode } from 'react';
+import { t } from '../i18n';   // R372：兜底脸也过 i18n（审查 P2-5——硬编码英文三句）
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -52,7 +53,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
         >
           <div style={{ fontSize: 'var(--fs-xxl)', opacity: 0.3 }}>!</div>
           <h2 style={{ fontSize: 'var(--fs-xxl)', fontWeight: 600 }}>
-            Something went wrong
+            {t('应用遇到了意外错误')}
           </h2>
           <p
             style={{
@@ -63,8 +64,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
               lineHeight: 1.6,
             }}
           >
-            The application encountered an unexpected error. This may be caused by
-            invalid Verilog syntax or a rendering issue.
+            {t('这可能是 Verilog 语法无效或渲染问题导致的。详情见下方错误信息。')}
           </p>
           {this.state.error && (
             <pre
@@ -99,7 +99,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
               cursor: 'pointer',
             }}
           >
-            Try Again
+            {t('重试')}
           </button>
         </div>
       );

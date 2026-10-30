@@ -44,7 +44,8 @@ export default function TitleBar({ sideOpen, auxOpen, onToggleSide, onToggleAux,
     window.addEventListener('click', close);
     return () => window.removeEventListener('click', close);
   }, [open]);
-  const plain = (p: string) => p.replace(/^\\\\\?\\/, '');
+  /* R371：正主已修（main.rs strip_verbatim），代擦留作防御。 */
+const plain = (p: string) => p.replace(/^\\\\\?\\/, '');
   const fileMenu: MenuEntry[] = [
     { label: t('打开工程文件夹…'), action: () => desktopInvoke('vvh_open_project') },
     ...(rootPath ? [{ label: t('在新窗口打开当前工程目录'), action: () => desktopInvoke('vvh_open_project', { root: plain(rootPath) }) }] : []),

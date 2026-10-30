@@ -3642,3 +3642,17 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **死锁修复（闸揪出）**：节 72px/树体 50px 内滚窗→节随内容长＋sidebar 整体滚（VS Code 形）；两闸复跑全绿。
 - **读数**：vitest 934/934＋r369 13/13×多轮＋r370 9/9×多轮＋tsc/eslint rc=0。
 - **队列现读（下一刀）**：#161（第 7 轮可续——射程从 R355 起批核宣称）→ #181（第 9 轮可续——strays 对账）→ #202（R370 写链已落；下一刀 R371 watch 事件链（Rust notify→fsChanged 推送→壳刷新）→快赢批（statusDock 压状态栏/ErrorBoundary i18n）→真机闸族＋app:build；AI assistant-ui 全套＝P2 顺延）；在册开放三颗
+
+## 8I21. R371（#202 P0 watch 刀）：notify 7＋固定尾窗防抖→fsChanged→壳自动刷新＋strip_verbatim 正主修（K 单刀，2026-10-31）
+
+- **watcher**：notify 7.0.0＋手写 mpsc 固定尾窗 400ms（⛔debouncer 按路径/⛔滑窗自续）；.vv/.git 段过滤＋Access 事件族拒；emit 与 configChanged 同通道；每进程一颗监视点。
+- **前端**：IdeShell 只认 fsChanged 一张→300ms 防抖走既有 reload 主人。
+- **strip_verbatim**：norm() 剥 \?\（UNC 形处理）——管名两侧同哈希＝修掉「agent 永连不上桌面桥」真病灶；前端代擦降级防御（注释已落 Home/TitleBar）。
+- **读数**：cargo 180/180（+7 fs_watch_tests）＋vitest 938/938（+⑪四格）＋tsc rc=0＋零新警告。
+
+## 8I22. R372（#202 P0 快赢批）：statusDock 壳内抬离状态栏＋ErrorBoundary i18n（主控亲改，2026-10-31）
+
+- statusDock：壳内 bottom 30px（审查 P2-3——原 8px 压住工程目录那行）；独立页原位。
+- ErrorBoundary：兜底脸三句过 t()＋en 三键（审查 P2-5）。
+- 读数：vitest 938/938＋cargo 180/180。
+- **队列现读（下一刀）**：#161（第 7 轮可续——射程从 R355 起批核宣称）→ #181（第 9 轮可续——strays 对账）→ #202（R371 watch＋R372 快赢已落；下一刀 QC 加固批（rename/delete 先动表后动盘收敛窗口）→真机闸族（r332-r339）＋pnpm app:build bundle 腿验证→全量 run-all 83 格；AI assistant-ui 全套＝P2 顺延）；在册开放三颗

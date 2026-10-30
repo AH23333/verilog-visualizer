@@ -68,7 +68,10 @@ export function installStatusDock(): void {
     if (!document.body || host) return;
     host = document.createElement('div');
     host.setAttribute('data-vv-status', '');
-    host.style.cssText = 'position:fixed;left:10px;bottom:8px;z-index:2200;font:11px/1.4 system-ui,-apple-system,sans-serif;'
+    // R372：壳内（IdeShell 有 22px 状态栏）角标抬到状态栏之上——原 bottom:8px 恰好压住『工程目录：…』
+    // 那行字（审查 P2-3）；画布/文档独立页没有状态栏，原位不动。
+    const inShell = document.body.dataset.ideShell === '1';
+    host.style.cssText = 'position:fixed;left:10px;bottom:' + (inShell ? '30px' : '8px') + ';z-index:2200;font:11px/1.4 system-ui,-apple-system,sans-serif;'
       + 'color:#8b93a3;background:rgba(18,21,28,.72);border:1px solid #2c313c;border-radius:6px;padding:3px 9px;'
       + 'pointer-events:none;user-select:none;opacity:.85';
     host.textContent = t('正在问宿主我在哪颗壳…');

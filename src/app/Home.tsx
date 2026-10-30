@@ -26,6 +26,7 @@ function rootLineFor(s: ShellStatus): string {
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
 function srcQ(rel: string) { return 'index.html?src=' + encodeURIComponent(rel); }
 /** R355：`\\?\` 前缀（Windows canonicalize 的 verbatim 形态）剥掉再传——spawn 那头收普通路径。 */
+/* R371：\\?\ 正主已在 main.rs strip_verbatim 修掉——这颗代擦降级为防御（verbatim 再泄漏也不上屏），后续刀可摘。 */
 const plainPath = (p: string) => p.replace(/^\\\\\?\\/, '');
 /** R358：最近工程行照 VS Code「最近」——主行念**工程名**（basename），整串路径是第二行的 muted 小字。
  *  ⛔ 拿整串路径当名字念（VS Code 里「最近」每颗念的是目录名，路径是辅助信息）。 */
