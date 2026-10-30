@@ -153,11 +153,12 @@ export function isDesktopShell(): boolean {
  * 为什么⛔ 塞进名册：那张表是两壳镜像的对账锁（两壳各自实现每一颗 method），桌面壳本地窗
  * 操作进名册＝VS Code 那头也被迫答"不支持"。command 面与 RPC 面分家是 `vvh_request`
  * 立项时就定下的规矩。`(window as any).__TAURI__` 只许这颗主人摸（R166 同款纪律）。
- * 桥不在（VS Code webview 误载/浏览器预览）＝静默无操作：调用方只画给桌面壳。
+ * 桥不在（VS Code webview 误载/浏览器预览）＝回一颗已 resolve 的 undefined（调用方
+ * 只画给桌面壳，空档静默）；R357 起带回传（`vvh_recent_projects` 要读清单）。
  */
-export function desktopInvoke(name: string, args?: Record<string, unknown>): void {
+export function desktopInvoke<T = void>(name: string, args?: Record<string, unknown>): Promise<T | undefined> {
   const tauri = (window as any).__TAURI__;
-  tauri?.core?.invoke?.(name, args ?? {});
+  return tauri?.core?.invoke?.(name, args ?? {}) ?? Promise.resolve(undefined);
 }
 
 // R163-C：桌面壳审批浮卡——**模块加载即装**（import 这颗桥的窗＝要用宿主 RPC 的窗，审批该看得见）。

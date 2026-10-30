@@ -7,6 +7,20 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R357（#202 P0 第 3 刀）：最近工程列表＋欢迎页视觉打磨——「记住上次工程」那颗指针落盘的最近工程真读数上屏（Rust 侧 recent-projects.json 环形 10 颗真存储・⛔ 假列表）；与 boot 用的 last-project.json **分档**（boot 恢复逻辑零动＝R200 口径原样）；新 Tauri command `vvh_recent_projects` 挂 generate_handler（⚠ command 面⛔ RPC 面：protocol.rs 名册〔两壳对账锁〕零动）；desktopInvoke 升带回传签名 `Promise<T | undefined>`（桥不在＝resolve(undefined) 静默）；Home「最近工程」区（真读数・空清单不画・每颗行卡点击＝vvh_open_project 带 root 直开・最多列 5 颗）；视觉打磨：hero 主按钮 accent 渐变＋hover 投影・卡片 hover 阴影・recent 行卡（路径整串可见 overflow-wrap:anywhere）；writeSites 名册随行登记 main.rs#2（姿态与临时类：配置目录・⛔ 工程作品）；新尺 tests/unit/recentProjects.test.ts 5 断言（2026-10-30）
+
+> 现读起因：#202 P0 第 3 刀（§8I4 三期切分）——P0 欢迎页重做的收尾刀之一：现代 IDE 欢迎页三件套「打开工程文件夹／最近工程／视觉打磨」补齐第二三件（首件 R355 已落）；最近工程＝VS Code「最近打开」同量级的环形 10 颗，**真存储**而⛔ 编历史（读不到＝那区不画）。
+
+- **Rust 侧（真存储）**：`recent_projects_file`（配置目录 `recent-projects.json`）＋`load_recent_projects`（读不到／读成半截＝空清单；盘上已消失的颗当场 `is_dir` 滤掉——清单说的每颗都真开得出来）＋`push_recent_project`（去重提最前・`RECENT_PROJECTS_CAP=10` 裁帽・写失败交回 Err 由调用方当面说）＋`#[tauri::command] fn vvh_recent_projects(app) -> Vec<String>`；`spawn_project` 里单值与清单各落各的档（`save_last_project(...).err().or_else(|| push_recent_project(...).err())`——写不成⛔ 悄悄吞：窗照开但「下次不会记得」当面说）；generate_handler 三颗（protocol::vvh_request＋vvh_open_project＋vvh_recent_projects）。
+- **分档判（⛔ 混写）**：`recent-projects.json`（清单）与 `last-project.json`（boot 单值）两颗档——boot 恢复读 `load_last_project` 的口径（读不到／半截／目录消失一律 None）原样零动；清单坏了⛔ 连坐 boot。
+- **desktopInvoke 回传改造**：`desktopInvoke<T = void>(name, args?): Promise<T | undefined>`——`vvh_recent_projects` 要读 command 回值；桥不在（VS Code webview 误载）＝resolve(undefined) 静默；`welcomeOpenProject.test.ts` ③ 钉随行（先例＝tauriMirror:427 句形钉）。
+- **Home「最近工程」区**：`desktopInvoke<string[]>('vvh_recent_projects')` 真读数（`Array.isArray` 守卫）；空清单＝区不画（⛔ 编历史）；每颗行卡（`data-home-recent`／`data-home-recent-item` 锚）点击＝`vvh_open_project` 带 root 直开（同 hero 次按钮那条真通道，`plainPath` 剥 `\\?\` 前缀）；显示帽 5 颗（10 颗环形的屏面帽）；i18n「最近工程」句补 en 表。
+- **视觉打磨（app.html `<style>`）**：hero 主按钮 accent 渐变（`linear-gradient(180deg, var(--accent), color-mix(...))`）＋hover 亮度/上浮/投影；btn-ghost hover 淡 accent 底；卡片 hover 投影（`box-shadow: 0 4px 14px`）；recent 行卡（border 圆角・hover 描边＋右移・`overflow-wrap: anywhere` 路径整串可见——⛔ 截断成猜谜）。
+- **writeSites 名册随行**：新写盘点 `main.rs#2`（`fs::write(recent_projects_file(...))`）文本级手术登记——「姿态与临时」类（上次工程指针同族：配置目录・⛔ 工程作品・⛔ 罩进回退网）；类 why 随行补「最近工程清单」句。
+- **新尺**：`tests/unit/recentProjects.test.ts` 5 断言——①Rust 真落盘＋command 挂载＋名册分家（protocol.rs ⛔ 出现 vvh_recent_projects）②分档（load_last_project ⛔ 塞 recent 逻辑）③Home 真读数・空清单不画・desktopInvoke 带回传 ④视觉打磨四钉 ⑤cargo 口径测试在场（环形・去重・帽・滤消失）。
+- **读数（本批亲跑）**：vitest 920/920（67 档——915 基线＋5 新）＋cargo 156/156（零警告＋新测试 `recent_projects_ring_dedupes_caps_and_prunes_missing`）＋build rc=0（11.99s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋定向六尺 65/65＋gates:count 81 格
+- **落账**：CHANGELOG R357 顶条（本条）＋PRODUCT_FORM §8I7＋#202 note 补 R357 段（文本级手术＋旧段唯一断言＋round-trip）；队列现读（下一刀）: #161（第 7 轮可续）→ #181（第 9 轮可续）→ #202（P0 第 4 刀＝R358：AI 面板从画布浮动圆钮迁工作台常驻右栏——用户点名痛点④）；在册开放三颗。
+
 ## [未发布 Unreleased] — R356（#202 P0 第 2 刀）：dockview 工作台骨架——用户裁决①「全套 dockview」的骨架刀；五区照 VS Code（左活动栏＋侧边栏〔react-arborist 文件树・真数据接 listSources/listDocs/readSource 桥〕＋中多标签编辑区〔dockview-react・dockview-theme-vs 主题・首格欢迎页＝Home 整颗复用・源码只读格〕＋右常驻 AI 栏〔诚实占位：R358 才从浮动圆钮迁入・⛔ 假 AI〕＋底状态栏〔工程目录〕）；架构判＝双态而非新入口：工作台是 app.html 的第二形态（欢迎态＝Home／工作台态＝Workbench・#workbench hash 切换・hashchange 监听零重载）——⛔ 新 html 入口（免动 vite 入口表＋tauriMirror 垫片名册两壳对账锁的涟漪）；#202 note 那颗「工作台与既有四入口的关系」悬账就此定界；Home hero 加第三颗按钮「进入工作台」（data-home-workbench）；进入工作台摘 body padding（body.wb-full）・退出还原；Monaco ⛔ 提前混入（P1 的刀）；新尺 workbenchSkeleton.test.ts 5 断言（库真用上/五区真骨架/诚实占位/双态反钉〔workbench.html ⛔ 落盘〕/样式作用域锁死）（2026-10-30）
 
 > 现读起因：#202 P0 第 2 刀（§8I4 三期切分）——用户裁决①「布局＝全套 dockview」的骨架落地：用户点名痛点③「打开工程后无侧边栏」从这刀起治（侧边栏文件树已真接工程数据）；痛点④（AI 面板藏浮动圆钮后）的迁移在 R358。

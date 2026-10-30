@@ -87,6 +87,9 @@ export default function Home() {
   // R355／#202：目录本体另存一颗（`rootLine` 只存成句的话）——「在新窗口打开当前工程目录」
   // 那颗按钮要拿**路径本身**发 `vvh_open_project`（⛔ 从句子里反解析：句子是给人念的，不是机器协议）。
   const [rootPath, setRootPath] = useState<string | null>(null);
+  // R357／#202：最近工程清单（Rust 侧 `recent-projects.json` 的真读数——⛔ 编历史：读不到＝空，
+  // 那区就不画）。空档＝null（读数未到），读到了哪怕是空数组也照画（桌面壳首启的真实状态）。
+  const [recent, setRecent] = useState<string[] | null>(null);
   useEffect(() => {
     if (!isDesktopShell()) { setDocs([]); setSources([]); return; }
     let live = true;
@@ -105,6 +108,9 @@ export default function Home() {
       // R200／#157：工程目录那一行（读不到⛔ 拦下首页其余部分，同上面那颗的规矩）。
       bridgeStatus().then((s: ShellStatus) => { if (live) { setRootLine(rootLineFor(s)); setRootPath(s.projectRoot || null); } })
         .catch(() => { if (live) setRootLine(t('没能问到工程目录（宿主那头没答）。')); });
+      // R357／#202：最近工程清单（command 面直读；4 秒帽内桥不亮＝空——那区不画，⛔ 编历史）。
+      desktopInvoke<string[]>('vvh_recent_projects').then((r) => { if (live) setRecent(Array.isArray(r) ? r : []); })
+        .catch(() => { if (live) setRecent([]); });
     }, 120);
     const kill = setTimeout(() => clearInterval(poll), 4000);  // 桥不亮＝回静态卡（桌面壳旧版/异常）
     return () => { live = false; clearInterval(poll); clearTimeout(kill); };
@@ -168,6 +174,19 @@ export default function Home() {
       {cfgLine && <p className="d" data-home-config>{cfgLine}</p>}
       {/* R200／#157：哪颗目录・怎么被选中的（`data-home-root` 给假宿主活验档用）。 */}
       {rootLine && <p className="d" data-home-root>{rootLine}</p>}
+      {/* R357／#202：最近工程清单（Rust 侧 recent-projects.json 的真读数；空清单＝不画，⛔ 编历史）。
+          每颗都是「在新窗口打开」那条真通道（vvh_open_project 带 root 直开）。 */}
+      {recent && recent.length > 0 && (
+        <div className="recent" data-home-recent>
+          <div className="recent-title">{t('最近工程')}</div>
+          {recent.slice(0, 5).map((r) => (
+            <button key={r} className="recent-row" data-home-recent-item
+              onClick={() => desktopInvoke('vvh_open_project', { root: plainPath(r) })}>
+              {r}
+            </button>
+          ))}
+        </div>
+      )}
       {sources && (
         <>
           <h2 className="sec">{t('Verilog 工程')}</h2>

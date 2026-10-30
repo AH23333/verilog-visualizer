@@ -28,7 +28,7 @@ describe('R355／#202：欢迎页主入口（打开工程文件夹）＋首页�
   it('① vvh_open_project：command 在场・挂进 generate_handler・⛔ 混进 RPC 名册', () => {
     expect(rsProd, 'command 本体（#[tauri::command] 直接压在 fn 上）').toContain('#[tauri::command]\nfn vvh_open_project');
     expect(rsProd, '挂进 handler 名册（⛔ 挂了 command 而忘进 generate_handler＝按钮点了没反应）')
-      .toContain('generate_handler![protocol::vvh_request, vvh_open_project]');
+      .toContain('generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects]');
     // root 缺席＝与菜单同路（挑目录框）；在场＝跳过对话框直开那颗。
     expect(rsProd, 'root=None 分支委托给菜单同款 open_project').toContain('let Some(dir) = root else { open_project(window); return; };');
     expect(rsProd, '不在盘上的目录当面拒（⛔ 静默无操作）').toContain('if !path.is_dir()');
@@ -50,7 +50,8 @@ describe('R355／#202：欢迎页主入口（打开工程文件夹）＋首页�
 
   it('③ hero 两颗按钮：都在场・都发 vvh_open_project・只画给桌面壳', () => {
     // `(window as any).__TAURI__` 只许 desktop.ts 那颗主人摸（R166 纪律；tauriMirror ⑫ 圈也在钉）。
-    expect(read('src/lib/host/desktop.ts'), 'desktopInvoke 的主人（__TAURI__ 访问收口处）').toContain('export function desktopInvoke(name: string, args?: Record<string, unknown>): void');
+    // R357：签名带回传（vvh_recent_projects 要读清单）——桥不在＝resolve(undefined) 静默。
+    expect(read('src/lib/host/desktop.ts'), 'desktopInvoke 的主人（__TAURI__ 访问收口处；R357 起带回传）').toContain('export function desktopInvoke<T = void>(name: string, args?: Record<string, unknown>): Promise<T | undefined> {');
     expect(home, '主按钮（打开工程文件夹…）').toContain("desktopInvoke('vvh_open_project')");
     expect(home, '次按钮（重开当前工程目录）带 root 参数').toContain("desktopInvoke('vvh_open_project', { root: plainPath(rootPath) })");
     expect(home).toContain('data-home-open-folder');

@@ -69,11 +69,10 @@ fn spawn_project(window: &tauri::WebviewWindow, opened: PathBuf, launch: Project
     let executable = std::env::current_exe().map_err(|e| e.to_string())?;
     // 文档、审批与 MCP 桥持有本进程的根；新工程不能改写这份归属。
     let mut child = project_command(&executable, &opened).spawn().map_err(|e| e.to_string())?;
-    // R200／#157：挑过的那颗要落盘——否则双击 `.exe` 每次都回到 exe 那颗目录，
-    // "双击即用"这句永远差半颗。写不成⛔ 悄悄吞（发版形态下 stderr 没读者）：
-    // 这一窗照开，但那句话得当面说——用户该知道"下次不会记得"。
+    // R200／#157＋R357／#202：单值（boot 恢复）与清单（首页「最近工程」）各落各的档。
+    // 写不成⛔ 悄悄吞（发版形态下 stderr 没读者）：这一窗照开，但那句话得当面说——用户该知道"下次不会记得"。
     let forgot = match window.app_handle().path().app_config_dir() {
-        Ok(dir) => save_last_project(&dir, &opened).err(),
+        Ok(dir) => save_last_project(&dir, &opened).err().or_else(|| push_recent_project(&dir, &opened).err()),
         Err(e) => Some(e.to_string()),
     };
     if let Some(error) = forgot {
@@ -178,6 +177,52 @@ fn load_last_project(config_dir: &Path) -> Option<PathBuf> {
     path.is_dir().then_some(path)
 }
 
+/// R357／#202：最近工程清单的帽——环形 10 颗（VS Code「最近打开」同量级；再多＝没人翻的尾巴）。
+const RECENT_PROJECTS_CAP: usize = 10;
+
+/// R357／#202：最近工程清单落**另一颗档**（`recent-projects.json`）——与 `last-project.json` 分档：
+/// 那颗是 boot 恢复用的单值（R200 钉死的形态），这颗是清单；⛔ 混写一份（boot 那半逻辑零动＝老口径原样）。
+fn recent_projects_file(config_dir: &Path) -> PathBuf {
+    config_dir.join("recent-projects.json")
+}
+
+/// 读最近工程清单：读不到／读成半截＝空清单（首页那区就不画——⛔ 拿编的清单冒充历史）；
+/// 盘上已消失的颗当场滤掉（清单说的每颗都得真开得出来）。
+fn load_recent_projects(config_dir: &Path) -> Vec<String> {
+    let raw = std::fs::read_to_string(recent_projects_file(config_dir))
+        .unwrap_or_else(|_| "{ \"projects\": [] }".to_string());
+    let parsed: serde_json::Value = serde_json::from_str(&raw).unwrap_or(serde_json::json!({ "projects": [] }));
+    parsed.get("projects")
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter()
+            .filter_map(|x| x.as_str().map(|s| s.to_string()))
+            .filter(|p| PathBuf::from(p).is_dir())
+            .collect())
+        .unwrap_or_default()
+}
+
+/// 推入一颗：去重提到最前、越界裁到帽；写失败交回 Err（调用方决定说不说）。
+fn push_recent_project(config_dir: &Path, root: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(config_dir).map_err(|e| format!("建配置目录失败：{e}"))?;
+    let mut list = load_recent_projects(config_dir);
+    let opened = root.to_string_lossy().to_string();
+    list.retain(|p| p != &opened);
+    list.insert(0, opened);
+    list.truncate(RECENT_PROJECTS_CAP);
+    let body = serde_json::json!({ "projects": list }).to_string();
+    std::fs::write(recent_projects_file(config_dir), body).map_err(|e| format!("写最近工程档失败：{e}"))
+}
+
+/// 首页「最近工程」区的数据通道（R357／#202）——command 面（同 `vvh_open_project` 那颗判：
+/// 桌面壳本地窗操作 ⛔ 进 vvh_request 的 RPC 名册）。
+#[tauri::command]
+fn vvh_recent_projects(app: tauri::AppHandle) -> Vec<String> {
+    match app.path().app_config_dir() {
+        Ok(dir) => load_recent_projects(&dir),
+        Err(_) => Vec::new(),
+    }
+}
+
 /// 启动根是哪一种下落——界面要跟着说人话，⛔ 让用户自己猜"为什么我看到的是安装目录"。
 /// 这颗 once 由 `setup` 在窗口起来之前钉死，`protocol::status_json` 读它（⛔ 再开一颗 RPC 面：
 /// 同一颗姿态回包多带两键就够，两壳同键＝§4 老纪律）。
@@ -254,7 +299,7 @@ fn main() {
                 if let Some(window) = app.get_webview_window("main") { open_project(window); }
             }
         })
-        .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project])
+        .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
@@ -281,6 +326,42 @@ mod project_tests {
         assert_eq!(command.get_program(), executable.as_os_str());
         assert_eq!(command.get_current_dir(), Some(root.as_path()));
         assert_eq!(command.get_args().count(), 0);
+    }
+
+    /// R357／#202：最近工程清单的四条口径——环形去重提最前・越界裁帽・消失的颗滤掉・读不到＝空。
+    #[test]
+    fn recent_projects_ring_dedupes_caps_and_prunes_missing() {
+        let dir = std::env::temp_dir().join(format!("vv-recent-{}", audit::trace_id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // 真目录三颗（load 的 is_dir 过滤要吃得到）＋一颗「会消失的」。
+        let a = dir.join("proj-a"); let b = dir.join("proj-b"); let c = dir.join("proj-c");
+        let ghost = dir.join("proj-ghost");
+        for p in [&a, &b, &c, &ghost] { std::fs::create_dir_all(p).unwrap(); }
+        // 环形：a→b→a（去重提最前）→c。
+        for p in [&a, &b, &a, &c] { push_recent_project(&dir, p).unwrap(); }
+        let list = load_recent_projects(&dir);
+        assert_eq!(list, vec![c.to_string_lossy().to_string(), a.to_string_lossy().to_string(), b.to_string_lossy().to_string()],
+            "最近＝最前，重复颗提位而⛔ 双记");
+        // 消失的颗再读时滤掉。
+        std::fs::remove_dir_all(&ghost).unwrap();
+        push_recent_project(&dir, &ghost).unwrap();       // 推一颗刚删的：落盘了但下次读要滤。
+        std::fs::remove_dir_all(&dir.join("recent-projects.json")).unwrap_or(());  // ⚠ ghost 那次已带进档——重推一颗真颗让档回来再看过滤。
+        push_recent_project(&dir, &b).unwrap();
+        let list = load_recent_projects(&dir);
+        assert!(list.iter().all(|p| PathBuf::from(p).is_dir()), "清单里每颗都得真在盘上");
+        assert!(!list.iter().any(|p| p.contains("ghost")), "消失的颗滤掉");
+        // 帽：RECENT_PROJECTS_CAP 颗封顶（多推几颗真目录压过去）。
+        for i in 0..(RECENT_PROJECTS_CAP + 3) {
+            let p = dir.join(format!("cap-{}", i));
+            std::fs::create_dir_all(&p).unwrap();
+            push_recent_project(&dir, &p).unwrap();
+        }
+        assert_eq!(load_recent_projects(&dir).len(), RECENT_PROJECTS_CAP, "清单长度压在帽上");
+        // 读不到档＝空清单（⛔ 编历史）。
+        let empty = std::env::temp_dir().join(format!("vv-recent-missing-{}", audit::trace_id()));
+        assert_eq!(load_recent_projects(&empty), Vec::<String>::new());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

@@ -3459,3 +3459,18 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **读数（本批亲跑）**：vitest 915/915（66 档）＋cargo 155/155（零警告）＋build rc=0（12.55s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋定向七尺 69/69＋gates:count 81 格
 - **落账**：CHANGELOG R356 顶条＋§8I6（本节）＋#202 note 补 R356 段（含双态定界句）；队列现读（下一刀）: #161（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ #181（第 9 轮可续——可对新 strays 正式对账）→ #202（P0 第 3 刀＝R357：欢迎页视觉打磨＋最近工程列表——「记住上次工程」落盘的最近工程真读数上屏）；在册开放三颗。
 - **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 第 3 刀＝R357：欢迎页视觉打磨＋最近工程列表——「记住上次工程」落盘的最近工程真读数上屏）；在册开放三颗。
+
+## 8I7. R357（#202 P0 第 3 刀）：最近工程列表（真存储）＋欢迎页视觉打磨——recent-projects.json 环形 10 颗与 last-project.json 分档；desktopInvoke 升带回传；新 command vvh_recent_projects（command 面）（2026-10-30）
+
+**为什么现在做**：#202 P0 第 3 刀（§8I4 三期切分）——P0 欢迎页三件套补齐第二三件：最近工程（首件「打开工程文件夹」R355 已落）＋视觉打磨；最近工程＝**真存储**（Rust 侧环形清单）而⛔ 假列表——编出来的历史比没有历史更坏（假权威老病灶）。
+
+- **真存储（Rust）**：`recent-projects.json`（配置目录）；`load_recent_projects`（读不到／半截＝空清单；消失颗 `is_dir` 当场滤掉——清单说的每颗都真开得出来）；`push_recent_project`（去重提最前・`RECENT_PROJECTS_CAP=10` 环形帽・写失败交回 Err）；`vvh_recent_projects` command 挂 generate_handler（三颗：protocol::vvh_request＋vvh_open_project＋vvh_recent_projects）；⚠ command 面⛔ RPC 面——protocol.rs 名册（两壳对账锁）零动（R355 判的延续）。
+- **分档判（⛔ 混写）**：`recent-projects.json`（清单）与 `last-project.json`（boot 单值）两颗档——boot 恢复（`load_last_project`：读不到／半截／目录消失一律 None＝R200 口径）零动；清单坏了⛔ 连坐 boot。`spawn_project` 里 `save_last_project(...).err().or_else(|| push_recent_project(...).err())` 各落各的。
+- **desktopInvoke 回传**：`desktopInvoke<T = void>(name, args?): Promise<T | undefined>`——`vvh_recent_projects` 要读回值；桥不在（VS Code webview 误载）＝resolve(undefined) 静默；welcomeOpenProject ③ 钉随行。
+- **Home「最近工程」区**：真读数（`Array.isArray` 守卫）・空清单＝区不画・行卡 `data-home-recent`/`data-home-recent-item`・点击＝`vvh_open_project` 带 root 直开（plainPath 剥 `\\?\`）・显示帽 5 颗・i18n 补「最近工程」en 句。
+- **视觉打磨（app.html `<style>`）**：主按钮 accent 渐变＋hover 亮度/上浮/投影；btn-ghost hover 淡 accent 底；卡片 hover 投影；recent 行卡 hover 描边＋右移＋`overflow-wrap: anywhere`（路径整串可见⛔ 截断成猜谜）。
+- **writeSites 名册随行**：`main.rs#2`（recent-projects.json 落盘）文本级手术登记——「姿态与临时」类（上次工程指针同族：配置目录・⛔ 工程作品・⛔ 罩进回退网）；类 why 随行补「最近工程清单」。
+- **新尺**：`tests/unit/recentProjects.test.ts` 5 断言（Rust 真落盘＋command 挂载＋名册分家／分档・boot 零动／Home 真读数・空清单不画・带回传／视觉四钉／cargo 口径测试在场）。
+- **读数（本批亲跑）**：vitest 920/920（67 档——915 基线＋5 新）＋cargo 156/156（零警告＋新测试 `recent_projects_ring_dedupes_caps_and_prunes_missing`）＋build rc=0（11.99s）＋ext:check rc=0＋api:doc rc=0（零漂移）＋定向六尺 65/65＋gates:count 81 格
+- **落账**：CHANGELOG R357 顶条＋§8I7（本节）＋#202 note 补 R357 段。
+- **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 第 4 刀＝R358：AI 面板从画布浮动圆钮迁工作台常驻右栏——用户点名痛点④）；在册开放三颗。

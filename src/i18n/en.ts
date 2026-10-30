@@ -683,6 +683,7 @@ export const EN: Record<string, string> = {
   '读取中…': 'Loading…',
   '源码没能读出来：': 'Could not read this source: ',
   '清单没能读出来：': 'Could not read the file list: ',
+  '最近工程': 'Recent projects',
   '失败：': 'Failed: ',
   'Verilog 工程': 'Verilog sources',
   '工程目录里还没有 Verilog 源码（.v/.sv/.vh）。放一份进来再回首页，就能选它出图；只想随手画电路就用下面的草稿。': 'No Verilog sources (.v/.sv/.vh) in this project folder yet. Drop one in and come back to the start page to compile it, or use the standalone draft below to just draw circuits.',

@@ -28,7 +28,7 @@
     },
     "姿态与临时": {
       "covered": false,
-      "why": "上次工程指针、给外部 agent 的临时 mcp 配置——都在配置目录/临时目录，⛔ 工程作品"
+      "why": "上次工程指针、最近工程清单（R357）、给外部 agent 的临时 mcp 配置——都在配置目录/临时目录，⛔ 工程作品"
     },
     "编辑器内置备份": {
       "covered": false,
@@ -200,6 +200,13 @@
       "n": 1,
       "at": "std::fs::write(last_project_file(config_dir), body)",
       "what": "上次工程指针（配置目录）",
+      "class": "姿态与临时"
+    },
+    {
+      "file": "src-tauri/src/main.rs",
+      "n": 2,
+      "at": "std::fs::write(recent_projects_file(config_dir), body)",
+      "what": "最近工程清单（R357／#202：环形 10 颗，首页「最近工程」的真读数源；配置目录、⛔ 工程作品）",
       "class": "姿态与临时"
     },
     {
