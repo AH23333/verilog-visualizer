@@ -3404,3 +3404,15 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **读数（本批亲跑）**：r352 闸 3/3・gates:count 81 格・定向 8 档 74/74・全量 vitest 904/904（64 档）・cargo 155/155・`ext:check`／`api:doc` rc=0。
 - **改动面**：4 档（tests/r352-cargo-warnings-gate.cjs 新增・tests/run-all.cjs GATES 行・README.md 门面句・shared/selfClaims.json claim）；本轮不涉 open # 开合。
 - **队列现读（下一刀）**：**R353（#161 第 6 轮・射程从 R349 起批：核 R349–R352 宣称）** → #181（第 9 轮可续——可对新 strays 正式对账）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
+
+## 8I3. R353：#161 人工按批·第 6 轮——R349–R352 四批顶条宣称逐批现读核验：四批宣称全可复现・零假安全陈述捞出；R349（R347/R348 复现宣称＋落账在场）・R350（表核对第 8 次＋Manager 漂移收口＋表 mtime 复读未动）・R351（cargo build 警告 0 现读复现＋cfg(test) 锚全在场＋Version.rel 摘除现读）・R352（r352 闸 3/3 单跑＋run-all 集成 GREEN・gates:count 81 格・README/selfClaims 门面 81）；全链读数复现（904/904〔64 档〕・155/155・build/ext:check/api:doc rc=0・api:doc 零漂移）；#161 照旧 open（本维＝常设纪律，每轮人工核落字）（2026-10-30）
+
+**为什么现在做**：#161 处方第 6 轮——射程从 R349 起批（§8I2 队列行）；R349（8376c3a）・R350（9cf3af3）・R351（4a1700c）・R352（d989d20）四批的顶条宣称逐批拿到今天的码上重问一遍。
+
+- **R349 核验全可复现**：落账在场（#161 note 第 5 轮段・CHANGELOG R349 顶条・PRODUCT_FORM §8HZ）；R347/R348 复现宣称本会话第 5 轮亲跑＝全可复现（tauriMirror L337-339 命中・agentRuntime 不在盘・protocol.rs L17 摘后形・cargo build 警告恰 6 当时现读）。
+- **R350 核验全可复现**：落账在场（#181 note 第 8 轮段・CHANGELOG R350 顶条・PRODUCT_FORM §8I0）；Manager 漂移收口宣称＝protocol.rs L17 摘后形现读（R348 收）；表本体 mtime 2026/10/21 0:36:47 复读未动。
+- **R351 核验全可复现**：cargo build 警告 0 现读复现（本轮亲跑＝0）；cfg(test) 锚全在场（gates.rs L550・mcpserver.rs L917/1019/1052/1054）；Version.rel 摘除现读（struct 五字段无 rel・填充处无 rel・got_rel 过滤比较仍在）；落账在场（CHANGELOG R351 顶条・PRODUCT_FORM §8I1）。
+- **R352 核验全可复现**：r352 闸单跑 3/3 ✓・run-all 集成跑 GREEN（pass=3 fail=0）✓；gates:count 81 格 ✓；README「名册现读 81 格」＋selfClaims claim（number 81・anchor「名册现读 81 格」）✓；落账在场（CHANGELOG R352 顶条・PRODUCT_FORM §8I2）；新 strays（docs/ARCHITECTURE_DEEP_DIVE.html・docs/arch-diagrams/）现读在场且⛔ 入库 ✓。
+- **本批⛔ 动**：生产码／测试码／契约全零改（纯人工核落字批，唯一改动＝#161 note 落字・文本级手术净 diff 1/1）；api:doc 零漂移。
+- **读数（本批亲跑）**：vitest 904/904（64 档）・cargo 155/155・`build` rc=0（10.13s）／`ext:check` rc=0・api:doc rc=0（零漂移）。
+- **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R353 起批）→ **#181**（第 9 轮可续——可对新 strays 正式对账）。在册开放**两颗**（计数随名册现读）。⚠ 三处同批（名册 state⇄CHANGELOG 标题⇄本节队列）。
