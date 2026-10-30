@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R365（#202 P0 研读批）：放下队列研读 vscode 源码正本——用户令「你先放下所有内容，仔细学习一遍vscodeUI以及文件系统的实现再说，你直接查源码，直接抄」（2026-10-30）
+
+> 现读起因：用户改令——队列冻结，先研读 vscode 源码本体再开刀。partial＋sparse 克隆 microsoft/vscode main@0d958c41dd9dbfb1da6cff3469d5990b46fa2212（2026-10-30 快照），三路并行解剖（①工作台六件 part ②platform/files 内核 ③explorer 全链），全部结论带 文件:行 出处；正本落 docs/VSCODE_SOURCE_STUDY.md 四节；MIT 合规（结构/常量/样式照抄注明上游出处）。
+
+- **① 工作台 UI 解剖**：装配链＝Workbench.renderWorkbench 按固定序建 8 part 容器→SerializableGrid 尺寸引擎（proportionalLayout:false）；高度速查：titlebar 35（commandCenter/WCO 开；否则 30）·statusbar 22·part 头 35·pane 节头 22（11px bold 大写，KEEP IN SYNC）·tab 35（compact 22/modernUI 32/modernUICompact 28）·activitybar 宽 48（动作高 48/图标 24/badge 9px 圆角 20）·sidebar min 170/默认 300·窗口最小 400×270·空窗 1200×800/工作区窗 1440×900；主题色标识符全清单（ACTIVITY_BAR_*/TITLE_BAR_*/STATUS_BAR_*/SIDE_BAR_*/TAB_*/EDITOR_GROUP_*）；z-index 全表（overlay 12>滚动条 11>活动底边 10>tabs 边框 9>sticky 8>活动顶边 6>组边框 5>tab 0）。
+- **② 文件系统架构（platform/files）**：IFileService 接口面全清单（注册/路由·stat/resolve·读/写·watch 四族）＋IFileSystemProvider＋capabilities 位表（FileReadWrite=1<<1…FileAppend=1<<19，helper 全套）＋resolve() 组装 IFileStat 树全流（withProvider 激活→stat→resolveTo 三叉树→recurse 判定→toFileStat 递归；etag＝mtime.toString(29)+size.toString(31)）＋watch 全链（请求 hash 去重·全量列表重放式同步·parcel 事件映射→75ms 聚合→coalesce 抵消→500 条/200ms 节流扇出·correlationId 区分全局/定向）＋错误码三层规范化（errno→FileSystemProviderErrorCode→FileOperationResult）。
+- **③ explorer 全链**：ExplorerItem 懒模型（URI 节点·children @memoize Map·isDirectoryResolved 守门·forgetChildren 原子全刷·findClosest 定位）＋WorkbenchCompressibleAsyncDataTree 五大件（Delegate 22px 行高/DataSource 懒 getChildren/Renderer inline 编辑/FileDragAndDrop/FilesFilter）＋refresh 流（watch 事件 500ms 防抖·「父已解析才关心 ADD」·原子操作走 onDidRunOperation 增量路径不动全树）＋命令清单（新建/重命名/删除/剪贴/粘贴增量命名——全收敛 applyBulkEdit 获 undo）＋打开链（树上点击→editorService.openEditor，目录点击只折叠）＋拖放判据（copy/move 只看修饰键，无同盘/跨盘检测）。
+- **④ 抄表（偏差清单＋开刀次序拟）**：十大偏差——三项重造大头（侧栏平铺假树 vs ExplorerItem 懒层级树·三平铺命令无抽象 vs IFileService/Provider/capabilities·轮询 reload vs watch 事件链）＋CSS 校准项（sidebar 默认 300/min 170·pane 节头 22/11bold·tab 35/padding-left 10/fit 定宽 120/min 80·statusbar tabular-nums/优先级模型）；开刀次序拟四刀：①fileService 抽象层（TS 侧接口照抄＋Tauri provider 只读三件·listSources/listDocs 退役走 provider·⛔ RPC 名册随行）→②explorer 层级树（ExplorerItem 懒模型退役平铺假树）→③watch 事件链（Rust notify→Tauri event→500ms 防抖→findClosest→只 updateChildren 受影响父）→④CSS 校准刀——次序等用户裁决。
+- **读数（本批亲跑）**：vitest 910/910（65 档）＋cargo 156/156＋build rc=0＋ext:check rc=0＋api:doc rc=0（零漂移）＋gates:count 81 格——正本落档＋落账三件后复跑同绿。
+- **落账**：CHANGELOG R365 顶条（本条）＋PRODUCT_FORM §8I15（尾独立队列弹）＋#202 note 补 R365 段；队列现读（下一刀）: #161（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ #181（第 9 轮可续——可对新 strays 正式对账）→ #202（研读批已落＝R365；下一刀候命——照抄表开刀：拟①fileService 抽象层→②explorer 层级树→③watch 事件链→④CSS 校准刀，等用户裁决次序；复拍截图验收＝R364 已交；AI assistant-ui 全套＝P2 顺延）；在册开放三颗。
 ## [未发布 Unreleased] — R364（#202 P0 试点刀）：源码格换 Monaco 编辑器本体——用户质问「你难道真的找不到现成的项目或者工具库吗…你是不是觉得转electron好点」→ 拍板 A 路线（Tauri＋Monaco）可证伪试点：五条死标准先立后动（2026-10-30）
 
 > 现读起因：用户对本会话「推荐美好、现实差劲」的信任断裂——「我不敢给你做选择，你总是让我失望」。对策＝把推荐变成可证伪试点：死标准先立（任一不达即 revert 回 d4f8bf3），产出即证据。Electron 否决：它给的是 Node fs 不是 IDE——Monaco 在 Tauri webview 同跑；转 Electron＝Rust 后端／协议／156 cargo 测试全弃重写。

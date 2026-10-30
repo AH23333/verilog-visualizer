@@ -3572,3 +3572,14 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **死标准读数（五条全达）**：首屏 +743 B（CSS −615 B）・Monaco 按需 ≈805 KB gz 一次性（只源码 tab 首开时载）・探针全绿（行号 1,2,3／Dark+ token 色／底色 rgb(31,31,31)↔rgb(255,255,255)／minimap 96px／顶线 #0078d4/#005fb8 无回退／pageerror 零）・VL 暗色六项全过亮色过・vitest 910/910＋cargo 156/156＋build rc=0（13.35s）・ext:check rc=0・api:doc rc=0・81 格。
 - **尺**：ideShell ⑤改写（Monaco 挂载十一钉＋手搓四色五反钉——词表／切词／行号 JSX／死 CSS／死令牌）；探针教训 ⛔ 固定睡眠赌时序（vite dev 按需转译 monaco 模块图长过 1.6s→假阴性）→ waitForSelector 确定性等。
 - **队列现读（下一刀）**：**#161**（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ **#181**（第 9 轮可续——可对新 strays 正式对账）→ **#202**（P0 试点刀已落＝R364；下一刀候命：复拍截图交用户验收・AI assistant-ui 全套＝P2 顺延）；在册开放三颗。
+
+## 8I15. R365（#202 P0 研读批）：放下队列研读 vscode 源码正本——用户令「你先放下所有内容，仔细学习一遍vscodeUI以及文件系统的实现再说，你直接查源码，直接抄」（2026-10-30）
+
+**为什么现在做**：用户改令——冻结队列，先研读 vscode 源码本体再开刀；研读产出即「抄写正本」，后续 UI/文件系统开刀一律先对正本再动手（正本与上游漂移时先修正本再动刀）。
+
+- **源码版本锚**：microsoft/vscode main@0d958c41dd9dbfb1da6cff3469d5990b46fa2212（2026-10-30 14:52:45 +0100）；partial（--filter=blob:none --depth 1）＋sparse（workbench/browser·workbench/common·platform/files·contrib/files·base/browser/ui）；快照本地 %TEMP%\deveco\vscode-src；正本自足（三报告内联，快照亡佚按 commit 重拉）。
+- **研读方式**：三路并行解剖全带 文件:行 出处；三报告均「只报实读，禁止臆测」；版本注记——main 快照中 fetchChildrenMemo/refreshCancellation 已不存在，按实读报。
+- **正本四节**：①六件 part 解剖（装配链 SerializableGrid·高度速查 titlebar 35/30·statusbar 22·part 头 35·pane 节头 22〔11px bold 大写〕·tab 35〔compact 22/modernUI 32〕·activitybar 48·sidebar min 170/默认 300·主题色标识符全清单·z-index 全表）②platform/files（IFileService 接口面·capabilities 位表·resolve 三选项·watch 全链·错误码三层）③explorer 全链（ExplorerItem 懒模型·isDirectoryResolved 守门·refresh 500ms 防抖·bulkEdit 收敛＋undo·copy/move 只看修饰键）④抄表（十大偏差＋开刀次序拟四刀）。
+- **抄表判定**：三项重造大头＝侧栏平铺假树→ExplorerItem 懒层级树·三平铺命令→IFileService/Provider 抽象·轮询 reload→watch 事件链；CSS 校准＝sidebar 300/min 170·pane 节头 22·tab 35/padding 10/fit 120/min 80·statusbar 模型；MIT 合规。
+- **本批零码动**：纯研读＋正本落档（docs/VSCODE_SOURCE_STUDY.md 新档）；读数（本批亲跑）：vitest 910/910（65 档）＋cargo 156/156＋build rc=0＋ext:check rc=0＋api:doc rc=0＋gates:count 81 格——正本落档＋落账后复跑同绿。
+- **队列现读（下一刀）**：#161（第 7 轮可续——下一轮射程从 R355 起批：核 R355 宣称）→ #181（第 9 轮可续——可对新 strays 正式对账）→ #202（研读批已落＝R365；下一刀候命——照抄表开刀：拟①fileService 抽象层〔Tauri provider＋capabilities 位＋resolve 三选项；⛔ RPC 名册随行〕→②explorer 层级树〔ExplorerItem 懒模型退役平铺假树〕→③watch 事件链〔Rust notify→Tauri event→500ms 防抖→findClosest〕→④CSS 校准刀〔sidebar 300/min 170·pane 节头 22/11bold·tab 35/padding 10/fit 120/min 80〕，次序等用户裁决；复拍截图验收＝R364 已交；AI assistant-ui 全套＝P2 顺延）；在册开放三颗
