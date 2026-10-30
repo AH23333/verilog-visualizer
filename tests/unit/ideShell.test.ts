@@ -820,3 +820,88 @@ describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘
     expect(shell, '外部改写检测＝R371 留话在场').toContain('外部改写检测＝R371');
   });
 });
+
+/**
+ * R371／#202 扩钉（钉十一面之⑪）：watch 事件链（外部改盘 → 壳自动刷新——审查 P1-3
+ * 「清单无 watcher」的正主修复）＋`\\?\` verbatim 路径正主修（前端两处 plainPath 代擦的同根病灶）：
+ *   a Rust：notify 钉 7.x（Cargo.toml 选型 why）＋手写 mpsc＋时间窗（固定尾窗 300–500ms，
+ *     ⛔ 滑窗饿死；⛔ debouncer 全家桶）＋监视点＝project_dir（递归・setup 接线）＋emit
+ *     `{vvh:'push',op:'fsChanged'}`（推送先例同通道）；
+ *   b Rust 过滤：.vv/.git **路径段**过滤（自写自触发死循环的正主——⛔ 前缀 indexOf 误杀
+ *     .gitignore）＋写族事件过滤（读事件⛔ 过——读→刷新→再读的环）＋cargo 口径单测在场；
+ *   c Rust norm：canonicalize 后剥 verbatim（`\\?\UNC\` 同族）——窗口标题/status.projectRoot/
+ *     MCP 管道名（pipe_name_for 的输入）回普通路径；单测三案在场；
+ *   d 前端：IdeShell 只认 `{vvh:'push',op:'fsChanged'}` 的 window message 监听（R367 面板/doc
+ *     通道同族过滤形状）→ 300ms 防抖调既有 reload 主人（⛔ 第二套清单拉取）＋卸载摘监听/计时器；
+ *   e ⛔ 动 doc 通道（revert 语义是 .djs 既有线）・⛔ watcher 里写盘・前端 Home/TitleBar 的
+ *     代擦两处⛔ 本刀碰（主控并行在改——正主修后留作防御，后续刀摘）。
+ */
+describe('R371／#202：⑪ watch 事件链（外部改盘→壳自动刷新）＋\\?\\ verbatim 正主修', () => {
+  const rs = read('src-tauri/src/main.rs');
+  const rsProd = rs.split('\n#[cfg(test)]')[0];
+  const rsCode = stripComments(rsProd);
+  const cargoToml = read('src-tauri/Cargo.toml');
+  const shell = read('src/app/IdeShell.tsx');
+  const shellCode = stripComments(shell);
+
+  it('⑪a Rust：notify 7.x＋手写 mpsc＋时间窗主人＋监视点接线＋fsChanged 推送（推送先例同通道）', () => {
+    expect(cargoToml, 'notify 钉 7.x（选型 why 在 Cargo.toml 注释里）').toContain('notify = "7"');
+    expect(cargoToml, '防抖二选一的 why（手写 mpsc＋时间窗 vs debouncer 全家桶）').toContain('notify-debouncer');
+    expect(cargoToml, '选型注记挂 R371').toContain('R371');
+    expect(rsCode, 'watcher 线程主人').toContain('fn spawn_project_watcher(app: tauri::AppHandle, root: PathBuf) {');
+    expect(rsCode, '递归 watch（整棵工程）').toContain('watcher.watch(&root, RecursiveMode::Recursive)');
+    expect(rsProd, 'setup 接线（project_dir 定下就起 watcher——每进程一颗）').toContain('spawn_project_watcher(app.handle().clone(), root.clone());');
+    // 合并窗：固定尾窗常量＋⛔ 滑窗的 why 在场（选型注释密度）。
+    expect(rsCode).toMatch(/const FS_MERGE_WINDOW: std::time::Duration = std::time::Duration::from_millis\(\d+\);/);
+    expect(rsProd, '窗形 why（⛔ 滑窗——每事件续期＝连写饿死不发）').toContain('⛔ 滑窗');
+    expect(rsProd, '线程形状 why（notify 回调线程 → mpsc → 收账线程；emit 线程安全性有出处）').toContain('收账线程');
+    expect(rsCode, '推送信封＝推送先例同形（vvh:push／op:fsChanged）').toContain('json!({ "vvh": "push", "op": "fsChanged" })');
+    expect(rsCode, '推送通道＝vvh-message（与 configChanged 同一张）').toContain('app.emit("vvh-message"');
+  });
+
+  it('⑪b Rust 过滤：.vv/.git 路径段过滤＋写族事件过滤＋cargo 口径单测在场', () => {
+    expect(rsCode, '过滤主人①（路径段）').toContain('fn watched_path_is_noise(p: &Path) -> bool {');
+    expect(rsCode, '过滤主人②（事件族）').toContain('fn watched_event_is_change(kind: &EventKind) -> bool {');
+    // 段相等判（.gitignore/.vvc ⛔ 陪葬——前缀 indexOf 形回潮即红）。
+    expect(rsCode, '.vv 段相等').toContain('eq_ignore_ascii_case(".vv")');
+    expect(rsCode, '.git 段相等').toContain('eq_ignore_ascii_case(".git")');
+    // 写族过滤：读事件⛔ 过（读→刷新→再读的环断在事件族上）。
+    expect(rsCode, '写族判（Create/Modify/Remove）').toContain('EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_)');
+    // cargo 侧口径测试在场（file_op_tests 形——纯函数×真断言，⛔ 永真）。
+    expect(rs, '段过滤三案（噪/非噪）').toContain('fn noise_filter_matches_whole_segments_only()');
+    expect(rs, '读事件反钉在场').toContain('读事件⛔ 过');
+    expect(rs, '事件族口径').toContain('fn change_filter_admits_write_families_and_denies_reads()');
+    expect(rs, '合并窗口径（开一次・并账・到点一发・清台）').toContain('fn merge_window_opens_once_per_burst_and_emits_once()');
+    expect(rs, '窗宽契约钉（300–500ms）').toContain('fn merge_window_stays_inside_the_300_500ms_contract()');
+  });
+
+  it('⑪c Rust norm 正主修：剥 verbatim（UNC 同族）＋单测三案——标题/status.projectRoot/MCP 管道名回普通路径', () => {
+    // norm 本体＝canonicalize 后过 strip 主人（⛔ 两处各写一遍剥法）。
+    expect(rsCode, 'norm 走 strip 主人').toContain('strip_verbatim(path.canonicalize().unwrap_or_else(|_| path.to_path_buf()))');
+    expect(rsCode, 'strip 主人在场').toContain('fn strip_verbatim(p: PathBuf) -> PathBuf {');
+    expect(rsCode, 'UNC verbatim 分支（\\\\?\\UNC\\ → \\\\server\\share）').toContain('strip_prefix(r"\\\\?\\UNC\\")');
+    expect(rsCode, '普通 verbatim 分支').toContain('strip_prefix(r"\\\\?\\")');
+    // 单测三案（verbatim/UNC/普通）＋真目录案在场。
+    expect(rs, 'verbatim/UNC/普通三案').toContain('fn strip_verbatim_yields_plain_windows_and_unc_paths()');
+    expect(rs, '真目录案（Windows canonicalize 后⛔ 带 verbatim）').toContain('fn norm_returns_a_plain_path_for_a_real_directory()');
+    expect(rs, 'canonicalize 失败落回案').toContain('fn norm_falls_back_to_the_original_when_it_cannot_canonicalize()');
+    // why 注记：管道名那半病灶要点名（verbatim 进哈希＝两壳各算各的管）。
+    expect(rsProd, '管名病灶 why 在场').toContain('pipe_name_for');
+  });
+
+  it('⑪d 前端：fsChanged 监听（R367 过滤形状字面）→300ms 防抖调既有 reload 主人＋卸载摘干净', () => {
+    expect(shellCode, '挂 window message 监听（垫片把 vvh-message 转 window message）').toContain("window.addEventListener('message', onFsChanged)");
+    expect(shellCode, '卸载摘监听（⛔ 泄漏）').toContain("window.removeEventListener('message', onFsChanged)");
+    // 过滤形状＝R367 面板/doc 通道同族字面（只认这一张——⛔ 万能口）。
+    expect(shellCode, "过滤形状字面（只认 vvh:'push'＋op:'fsChanged'）").toContain("d.vvh !== 'push' || d.op !== 'fsChanged'");
+    expect(shellCode, '桌面壳才挂（非桌面壳⛔ 空转）').toContain('if (!isDesktopShell()) return;');
+    // 防抖链：重入清计时器＋300ms 后调**既有** reload 主人（⛔ 另写第二套清单拉取）。
+    expect(shellCode.match(/clearTimeout\(timer\)/g)?.length, '清计时器恰 2 处（重入防抖＋卸载收尾）').toBe(2);
+    expect(shellCode, '防抖目标＝reload 主人（⛔ 第二套清单拉取回潮）').toContain('timer = setTimeout(reload, 300);');
+    // ⛔ 动 doc 通道：监听体只报「工程变了」——revert 语义是 .djs 既有线（切片判，⛔ 全文件误伤）。
+    const fsIdx = shellCode.indexOf('const onFsChanged');
+    expect(fsIdx, 'onFsChanged 主人在场').toBeGreaterThan(-1);
+    const fsBody = shellCode.slice(fsIdx, shellCode.indexOf("}, []);", fsIdx));
+    expect(fsBody.includes("'doc'"), 'fsChanged 监听⛔ 摸 doc 通道（revert 语义是 .djs 既有线）').toBe(false);
+  });
+});

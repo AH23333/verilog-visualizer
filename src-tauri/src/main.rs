@@ -13,7 +13,11 @@ mod snapshots;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{atomic::{AtomicUsize, Ordering}, Mutex, OnceLock};
-use tauri::Manager;
+// R371／#202：watch 事件链（notify 7——Cargo.toml 有选型 why；EventKind/RecursiveMode 进
+// 过滤 helper 与 watch 装点，Watcher trait 是 .watch 方法的家）。
+use notify::{EventKind, RecursiveMode, Watcher};
+// Emitter＝R371 watcher 收账线程 emit `fsChanged` 那颗 trait（本档此前没有 emit 面——protocol.rs 自带）。
+use tauri::{Emitter, Manager};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 static PROJECT_LAUNCHES: AtomicUsize = AtomicUsize::new(0);
@@ -268,8 +272,30 @@ pub fn resolve_startup_root(cwd: &Path, exe_dir: &Path, saved: Option<&Path>) ->
     }
 }
 
+/// R371／#202 正主修：canonicalize 后剥 `\\?\` verbatim 前缀（Windows 的 canonicalize 交回的
+/// 就是 verbatim 形态）。效果＝三处吃 `project_dir` 的读数全部回到**普通路径**：
+///   ① 窗口标题（setup 那颗 `set_title`）；
+///   ② `status.projectRoot`（protocol.rs::status_json——前端 Home.tsx 的 plainPath 与
+///      TitleBar.tsx 的 plain 两处代擦从此冗余；两处已在场，留作防御，后续刀摘）；
+///   ③ MCP 管道名（mcpserver::ensure 的根 → `pipe_name_for` 的输入）：verbatim 串进哈希＝
+///      桌面壳算的管名与 node 侧（`mcp/mcp-server.cjs::pipeNameFor` 吃普通路径）各算各的——
+///      agent 永远连不上桌面桥。这就是前端两处代擦同根的真病灶。
+/// `\\?\UNC\server\share` → `\\server\share`（UNC verbatim 同族剥法）。
 fn norm(path: &Path) -> PathBuf {
-    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
+    strip_verbatim(path.canonicalize().unwrap_or_else(|_| path.to_path_buf()))
+}
+
+/// 剥 verbatim 前缀的纯半颗（norm 与单测共用一颗主人——⛔ 两处各写一遍）。canonicalize 失败
+/// 落回原串的案也过这里：原串若本就带 verbatim（调用方带来的）照样剥；普通路径原样通过。
+fn strip_verbatim(p: PathBuf) -> PathBuf {
+    let s = p.to_string_lossy();
+    if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
+    if let Some(rest) = s.strip_prefix(r"\\?\") {
+        return PathBuf::from(rest);
+    }
+    p
 }
 
 fn exe_dir_of_this_process() -> PathBuf {
@@ -277,6 +303,133 @@ fn exe_dir_of_this_process() -> PathBuf {
         .ok()
         .and_then(|p| p.parent().map(|d| d.to_path_buf()))
         .unwrap_or_else(|| PathBuf::from("."))
+}
+
+// ── R371／#202：工程文件 watch 事件链（外部改盘 → 壳自动刷新——审查 P1-3「清单无 watcher」正主）──
+//
+// 选型·防抖：二选一里选**手写 mpsc＋时间窗线程**，⛔ notify-debouncer-mini/full——
+//   ① 需求语义是把一堆事件**重整成一句**「工程变了」（连串保存/构建只发一发）；debouncer 族
+//      防的是**按路径**的抖（每颗路径各一个窗），20 颗文件连写照样回 20 发，还得再叠一层合并
+//      ——两层不如一层；
+//   ② .vv/.git 过滤必须在进窗**之前**（自家写 .vv 若进窗＝窗被自家续着＋自触发死循环；
+//      debouncer 的过滤钩子跑在它内部线程，时序不可控）；
+//   ③ 少拉一整族依赖（Cargo.toml 同款判）。
+// 窗形＝**固定尾窗**（首事件开窗，窗内事件只并账，到点发一发）：⛔ 滑窗（每事件续期）——
+//   构建器连写 30s＝永远续窗＝饿死不发。窗宽 400ms（任务契约 300–500ms，单测钉在域内）。
+// 线程形状：notify 回调线程 → mpsc → 本函数起的收账线程（合并窗＋emit）。emit 的线程安全性
+//   不是口头记忆：protocol.rs vvh_request 顶上那颗 why 明写「Mutex 状态、fs、emit 全是线程
+//   安全件」（命令本体 async＝非主线程），mcpserver 的管道连接线程（TauriHost 持 AppHandle）
+//   早就从非主线程 emit——同一先例。
+// ⛔ 本线程只读事件＋emit：任何写盘动作（哪怕记账）都是自触发死循环的种子。
+const FS_MERGE_WINDOW: std::time::Duration = std::time::Duration::from_millis(400);
+
+/// 过滤①：路径在 .vv/（自家账目目录——自写自触发的死循环正主）或 .git/ 之下。
+/// 按**路径段**相等判（⛔ 前缀 indexOf：`.gitignore`/`.vvc` 那些合法文件⛔ 陪葬）。
+fn watched_path_is_noise(p: &Path) -> bool {
+    p.ancestors().any(|a| {
+        let name = a.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        name.eq_ignore_ascii_case(".vv") || name.eq_ignore_ascii_case(".git")
+    })
+}
+
+/// 过滤②：只认写族事件（Create/Modify/Remove）。Access（读）在某些后端（inotify/PollWatcher）
+/// 会真发——「读→刷新→再读」的死循环要从事件族上掐死（Windows 的 ReadDirectoryChangesW 本就
+/// 不报读，这颗是跨平台防御；读清单/读文档⇒fsChanged⇒再读的那种环就断在这）。
+fn watched_event_is_change(kind: &EventKind) -> bool {
+    matches!(kind, EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_))
+}
+
+/// 合并窗的纯芯（`now` 由调用方注入——单测⏱ 免真睡；真实收账循环喂 Instant::now()）。
+/// 首事件开窗；窗内事件只并账（open 返回 false）；到点关窗放行那一发。
+struct MergeWindow {
+    opened_at: Option<std::time::Instant>,
+}
+
+impl MergeWindow {
+    /// 首事件开窗＝true（调用方随即进等待循环）；窗已开＝false（窗内事件只并账）。
+    fn open(&mut self, now: std::time::Instant) -> bool {
+        if self.opened_at.is_some() {
+            return false;
+        }
+        self.opened_at = Some(now);
+        true
+    }
+    /// 窗到点＝true 并清台（放行那一发）；未到点＝false（台还开着，事件继续并账）。
+    fn closed(&mut self, now: std::time::Instant) -> bool {
+        match self.opened_at {
+            Some(t) if now >= t + FS_MERGE_WINDOW => {
+                self.opened_at = None;
+                true
+            }
+            _ => false,
+        }
+    }
+    /// 窗还剩多久（收账线程 recv_timeout 用）；没开窗＝零（recv_timeout(0) 立即超时＝死等不了）。
+    fn remaining(&self, now: std::time::Instant) -> std::time::Duration {
+        match self.opened_at {
+            Some(t) => (t + FS_MERGE_WINDOW).saturating_duration_since(now),
+            None => std::time::Duration::ZERO,
+        }
+    }
+    /// 强制关窗（通道断/到点收尾用——台不干净＝下一发永远开不了窗）。
+    fn close(&mut self) {
+        self.opened_at = None;
+    }
+}
+
+/// 起工程文件 watcher：监视点＝AppState.project_dir（每进程一颗工程＝每进程一颗 watcher，
+/// spawn_project 的新进程 setup 天然各自一颗；主窗 dev 根＝src-tauri 也照 watch——⛔ 特判
+/// 「这是开发目录就别看」）。递归整棵工程；事件重整为一句「工程变了」→ emit
+/// `{vvh:'push',op:'fsChanged'}`（与 push_desktop_op 的 configChanged 同通道同形——前端
+/// 照 R367 面板/doc 通道的过滤形状接）。watcher 必须活着监视才有效——它住本线程局部变量，
+/// 线程不退＝监视不断（进程退出随进程收）。
+fn spawn_project_watcher(app: tauri::AppHandle, root: PathBuf) {
+    std::thread::spawn(move || {
+        let (tx, rx) = std::sync::mpsc::channel::<Result<notify::Event, notify::Error>>();
+        let mut watcher = match notify::recommended_watcher(move |res: Result<notify::Event, notify::Error>| {
+            let _ = tx.send(res);
+        }) {
+            Ok(w) => w,
+            Err(e) => {
+                eprintln!("[vv-host] 工程 watcher 起不来（自动刷新缺席，其余功能不受影响）: {e}");
+                return;
+            }
+        };
+        if let Err(e) = watcher.watch(&root, RecursiveMode::Recursive) {
+            eprintln!("[vv-host] 工程 watcher 挂不上 {:?}（自动刷新缺席）: {e}", root);
+            return;
+        }
+        let mut window = MergeWindow { opened_at: None };
+        loop {
+            match rx.recv() {
+                Ok(Ok(event)) => {
+                    // 事件→重整为一句「工程变了」：写族事件打在至少一颗非 .vv/.git 路径上才算数。
+                    let relevant =
+                        watched_event_is_change(&event.kind) && event.paths.iter().any(|p| !watched_path_is_noise(p));
+                    if !relevant || !window.open(std::time::Instant::now()) {
+                        continue;
+                    }
+                    // 开了新窗：等到点（窗内事件只并账——连串保存/构建只发一发）；到点发一发。
+                    loop {
+                        let now = std::time::Instant::now();
+                        if window.closed(now) {
+                            break;
+                        }
+                        match rx.recv_timeout(window.remaining(now)) {
+                            Ok(_) => {}
+                            Err(_) => {
+                                window.close();
+                                break;
+                            } // 到点/通道断——收尾关窗
+                        }
+                    }
+                    let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "fsChanged" }));
+                }
+                Ok(Err(e)) => eprintln!("[vv-host] watch 事件读错（等下一发）: {e}"),
+                Err(_) => break, // sender 掉了＝watcher 没了：线程收工（watcher 随函数尾 drop）
+            }
+        }
+    });
 }
 
 fn main() {
@@ -297,6 +450,10 @@ fn main() {
             let (root, source) = resolve_startup_root(&norm(&started_at), &norm(&exe_dir_of_this_process()), saved.as_deref());
             let _ = STARTUP_ROOT_SOURCE.set(source);
             *app.state::<AppState>().project_dir.lock().unwrap() = root.clone();
+            // R371／#202：工程文件 watcher（每进程一颗——外部改盘 → fsChanged 推送 → 壳自动刷新）。
+            // project_dir 在本进程生命周期内不变（spawn 新进程＝各自一颗，见 AppState 注），起在
+            // setup＝监视点钉的就是这颗根。
+            spawn_project_watcher(app.handle().clone(), root.clone());
             // R359／#202：原生菜单（Menu/SubmenuBuilder）整段退役——decorations off 后窗口没有
             // 系统框给原生菜单住，菜单栏改自绘（标题栏「文件/查看」下拉，真功能）；「在新窗口打开
             // 工程…」那颗的功能由自绘菜单顶上（发 vvh_open_project 无 root＝弹目录框，同路）。
@@ -525,5 +682,95 @@ mod project_tests {
             assert!(used.iter().any(|m| m == plugin),
                 "capabilities 发了 `{got}`，而 webview 侧⛔ 按得到 `{plugin}.`＝白给前端开一扇门（宿主内调用不吃 ACL，补发⛔ 等于加固）");
         }
+    }
+}
+
+/// R371／#202 的单测（照 file_op_tests 的形：纯函数×真临时目录；⏱ 由调用方注入——⛔ 真睡）。
+#[cfg(test)]
+mod fs_watch_tests {
+    use super::*;
+
+    // ── norm／strip_verbatim：verbatim・UNC・普通三案 ──────────────────────────
+
+    #[test]
+    fn strip_verbatim_yields_plain_windows_and_unc_paths() {
+        // verbatim 盘形 → 普通盘形（窗口标题/status.projectRoot/管道名回普通路径的正主）。
+        assert_eq!(strip_verbatim(PathBuf::from(r"\\?\D:\工程 x\v")), PathBuf::from(r"D:\工程 x\v"));
+        // UNC verbatim → 普通 UNC（同族剥法——网络盘的 canonicalize 交的就是这形）。
+        assert_eq!(strip_verbatim(PathBuf::from(r"\\?\UNC\server\share\a.v")), PathBuf::from(r"\\server\share\a.v"));
+        // 普通两案原样通过（Windows 盘形与 posix 绝对路径——剥错＝把好路径咬坏）。
+        assert_eq!(strip_verbatim(PathBuf::from(r"D:\plain\path")), PathBuf::from(r"D:\plain\path"));
+        assert_eq!(strip_verbatim(PathBuf::from(r"\\server\share\a.v")), PathBuf::from(r"\\server\share\a.v"));
+        assert_eq!(strip_verbatim(PathBuf::from("/home/u/p")), PathBuf::from("/home/u/p"));
+    }
+
+    #[test]
+    fn norm_falls_back_to_the_original_when_it_cannot_canonicalize() {
+        // 不在盘上的路径＝原样落回（canonicalize 失败分支）；带 verbatim 的原串照样剥（纯半颗吃两头）。
+        let ghost = PathBuf::from(format!(r"D:\vv-norm-ghost-{}", audit::trace_id()));
+        assert_eq!(norm(&ghost), ghost);
+        assert_eq!(norm(Path::new(r"\\?\D:\vv-no-such")), PathBuf::from(r"D:\vv-no-such"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn norm_returns_a_plain_path_for_a_real_directory() {
+        let dir = std::env::temp_dir().join(format!("vv-norm-{}", audit::trace_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let got = norm(&dir);
+        assert!(!got.to_string_lossy().starts_with(r"\\?\"), "verbatim 前缀必须剥掉: {}", got.display());
+        assert_eq!(got, strip_verbatim(dir.canonicalize().unwrap()), "剥完应是同一颗目录（verbatim 的普通形）");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    // ── 过滤 helpers ──────────────────────────────────────────────────────────
+
+    #[test]
+    fn noise_filter_matches_whole_segments_only() {
+        // .vv/.git 任一层都算噪（自家账目与版本控制——自写自触发死循环的正主）。
+        for p in [".vv/audit/trace.jsonl", ".git/objects/ab/cd", "sub/.vv/x", "a/b/.git/config"] {
+            assert!(watched_path_is_noise(Path::new(p)), "{p} 该算噪");
+        }
+        // 段相等才咬：.gitignore/.vvc/普通源码都⛔ 陪葬（前缀 indexOf 形会把这批误杀）。
+        for p in [".gitignore", ".vvc", "top.v", ".gitmodules", "docs/.github.md"] {
+            assert!(!watched_path_is_noise(Path::new(p)), "{p} ⛔ 算噪");
+        }
+    }
+
+    #[test]
+    fn change_filter_admits_write_families_and_denies_reads() {
+        use notify::event::{AccessKind, CreateKind, DataChange, ModifyKind, RemoveKind};
+        assert!(watched_event_is_change(&EventKind::Create(CreateKind::File)));
+        assert!(watched_event_is_change(&EventKind::Modify(ModifyKind::Data(DataChange::Any))));
+        assert!(watched_event_is_change(&EventKind::Remove(RemoveKind::File)));
+        assert!(!watched_event_is_change(&EventKind::Access(AccessKind::Read)), "读事件⛔ 过（读→刷新→再读死循环）");
+        assert!(!watched_event_is_change(&EventKind::Other), "Other（溢出/杂）⛔ 过");
+    }
+
+    // ── 合并窗（固定尾窗；now 注入免真睡） ────────────────────────────────────
+
+    #[test]
+    fn merge_window_opens_once_per_burst_and_emits_once() {
+        let t0 = std::time::Instant::now();
+        let mut w = MergeWindow { opened_at: None };
+        assert_eq!(w.remaining(t0), std::time::Duration::ZERO, "没开窗＝零（recv_timeout(0) 立刻超时收尾）");
+        // 首事件开窗；连串后续事件只并账（⛔ 每事件续窗——滑窗饿死形）。
+        assert!(w.open(t0));
+        assert_eq!(w.remaining(t0), FS_MERGE_WINDOW, "窗刚开 remaining＝窗宽");
+        assert!(!w.open(t0 + std::time::Duration::from_millis(1)));
+        assert!(!w.open(t0 + std::time::Duration::from_millis(399)));
+        // 未到点⛔ 放行。
+        assert!(!w.closed(t0 + std::time::Duration::from_millis(399)));
+        // 到点放行一发并清台；再来的事件能开下一窗（台不干净＝永远开不了窗的死锁案）。
+        assert!(w.closed(t0 + std::time::Duration::from_millis(400)));
+        assert!(w.open(t0 + std::time::Duration::from_millis(401)));
+        assert!(w.closed(t0 + std::time::Duration::from_millis(801)));
+        assert_eq!(w.remaining(t0 + std::time::Duration::from_millis(801)), std::time::Duration::ZERO, "关窗后 remaining＝零");
+    }
+
+    #[test]
+    fn merge_window_stays_inside_the_300_500ms_contract() {
+        let ms = FS_MERGE_WINDOW.as_millis();
+        assert!((300..=500).contains(&ms), "合并窗钉在 300–500ms 契约内，现读 {ms}ms");
     }
 }

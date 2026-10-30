@@ -14,3 +14,10 @@ tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision"] }
 base64 = "0.22"
+# R371／#202：工程文件 watch（外部改盘 → 壳自动刷新——审查 P1-3「清单无 watcher」正主）。
+# 选型·版本：钉 7.x 稳定线（⛔ 6＝两主之前的旧线；⛔ 8＝本任务之外的新线）——recommended_watcher
+#   的 API 与 6 同形（mpsc 一发即用），而 Windows 后端（ReadDirectoryChangesW）在 7 线收敛了
+#   递归目录事件族的老毛病；本机 rustc 1.99 / rsproxy 镜像都在档。
+# 选型·防抖：二选一里选**手写 mpsc＋时间窗线程**（main.rs::spawn_project_watcher 有完整 why），
+#   ⛔ notify-debouncer-mini/full 全家桶——它的防抖是按路径的，与本需求「合并成一句」的语义错半拍。
+notify = "7"

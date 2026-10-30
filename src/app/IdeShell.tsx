@@ -44,8 +44,12 @@ import Home from './Home';
  *   基线＝model 版本号唯一真源，tab 标题 `● ` 前缀，存干净回基名）＋Ctrl+S 存盘（bridgeWriteTextFile
  *   覆盖写；成功 snapshot 回执 transient、失败错误脸上屏＋脏前缀保留——⛔ 洗白）＋「编译并查看电路」
  *   先存后编（编译吃盘上版本——⛔ 静默编旧文）＋explorer 改名联动（onSourceRenamed 回调：已开源码格/
- *   画布格 retarget，树去重改按 params.path 认格——面板 id 只读）。外部改写检测＝R371（watch 事件链）
- *   ——本刀⛔ 做。
+ *   画布格 retarget，树去重改按 params.path 认格——面板 id 只读）。外部改写检测＝R371（watch 事件链）。
+ * R371／#202：watch 事件链（审查 P1-3「清单无 watcher」正主的壳侧接点）——宿主 notify watcher 盯
+ *   AppState.project_dir（递归；.vv/ 与 .git/ 段在那头滤掉），外部改盘重整为一句
+ *   `{vvh:'push',op:'fsChanged'}` 推送（推送先例同通道）→ 本壳 300ms 防抖调既有 reload()（清单层
+ *   自动刷新；⛔ 第二套清单拉取）。外部改写检测＝R371（watch 事件链）——清单层本刀接通；源码格内
+ *   的冲突检测（编辑器脏态与盘上新文对账）仍⛔＝后续刀。
  */
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（裁长度：侧栏⛔ 把布局撑破）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
@@ -497,6 +501,30 @@ export default function IdeShell() {
     }, 120);
     const kill = setTimeout(() => clearInterval(poll), 4000);
     return () => { clearInterval(poll); clearTimeout(kill); };
+  }, []);
+  // R371／#202：watch 事件链的壳侧接点（审查 P1-3「清单无 watcher」正主的消费端）——宿主
+  // notify watcher 盯工程根（.vv/.git 已在那头滤掉），把外部改盘重整为一句
+  // `{vvh:'push',op:'fsChanged'}` 推到 vvh-message（垫片转 window message，与 configChanged
+  // 同通道）。这里照 R367 面板/doc 通道的过滤形状（DocApp 的 `d.vvh === 'push' && d.op ===
+  // 'bindingsChanged'` 同族）只认这一张 → 300ms 防抖调**既有** reload 主人（⛔ 另写第二套
+  // 清单拉取；已有轮询/手动刷新链不动）。宿主那头已有 400ms 合并窗，这 300ms 只垫 webview
+  // 内连发的第二道；⛔ 动 doc 通道（revert 语义是 .djs 既有线——watch 链只报「工程变了」）。
+  // 卸载摘监听与计时器（⛔ 泄漏监听）。
+  useEffect(() => {
+    if (!isDesktopShell()) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onFsChanged = (e: MessageEvent) => {
+      const d = e.data as { vvh?: string; op?: string } | null;
+      if (!d || d.vvh !== 'push' || d.op !== 'fsChanged') return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(reload, 300);
+    };
+    window.addEventListener('message', onFsChanged);
+    return () => {
+      window.removeEventListener('message', onFsChanged);
+      if (timer) clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- effect []：reload 是渲染期闭包（alive/桥读数都是稳定件），挂一次
   }, []);
   const onReady = (e: DockviewReadyEvent) => {
     setApi(e.api);
