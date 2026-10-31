@@ -3802,6 +3802,8 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 
 ## 8ID. R399（静态采集批·仅查不修）：I1 根因闭环——懒加载缝只挂编译链，文档链裸调引擎必崩（2026-10-31）
 
+- **队列现读（下一刀）**：先补采真窗剩余面（源码编辑器/输出 tab/菜单栏/Ctrl+P/活动栏——候前台让出或你说可置顶）→ 齐后开 I1+I2+I9 一束（文档链过 ensureDigitalJS 缝＋错误页出口）；I3 三查随后；在册题面照报：#202（主战役照主控）／#203（MAP 波次＝I4/I8）／#161（人工逐批）／#181（每会话手工核）。⚠ 两处只改一处必红。⛔ push。
+
 - **真窗采集暂停一次**：重启实例后前台被用户游戏全屏占住——⛔ 动他人窗口，转静态路（本批全 git grep/盘上核对，零窗口输入）。
 - **I1 定根因（静态证据链三段闭环）**：① `globals.ts` 头注原话＝digitaljs+yosys ≈8.6MB 从 index.html eager 搬进"用到才注"（R367），**app.html 一颗不带**；② 缝只挂在 `useHostCompile:144 await ensureDigitalJS()`；③ 文档渲染 `Canvas.tsx:654 new window.digitaljs.Circuit(...)` 同步裸调、DocApp/Canvas 都⛔ import ensure——没先编译开文档必崩，与真窗案发现场（`reading 'Circuit'`）逐字吻合。资产本身健康（public/dist digitaljs.js 2333KB 在盘）。修复方向已记台账（文档链过缝/守卫＋降级），**未动**。
 - **I9 入账（P0 随 I1）**：ErrorBoundary 错误页只有"重试"、⛔ 返回/关闭出口（grep 零命中）＋重试空枪＝用户锁死只能杀进程——真窗亲证。
