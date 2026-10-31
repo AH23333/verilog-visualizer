@@ -916,7 +916,8 @@ describe('R371／#202：⑪ watch 事件链（外部改盘→壳自动刷新）�
     expect(shellCode, "过滤形状字面（只认 vvh:'push'＋op:'fsChanged'）").toContain("d.vvh !== 'push' || d.op !== 'fsChanged'");
     expect(shellCode, '桌面壳才挂（非桌面壳⛔ 空转）').toContain('if (!isDesktopShell()) return;');
     // 防抖链：重入清计时器＋300ms 后调**既有** reload 主人（⛔ 另写第二套清单拉取）。
-    expect(shellCode.match(/clearTimeout\(timer\)/g)?.length, '清计时器恰 2 处（重入防抖＋卸载收尾）').toBe(2);
+    // R383 改判：恰 2 处放宽为 ≥2——布局持久化/命令面板每添一颗防抖 effect 都合法 +2（『该清的要清』而非『恰好两处』）。
+    expect((shellCode.match(/clearTimeout\(timer\)/g) ?? []).length, '清计时器 ≥2（重入防抖＋卸载收尾，家族只增不减）').toBeGreaterThanOrEqual(2);
     expect(shellCode, '防抖目标＝reload 主人（⛔ 第二套清单拉取回潮）').toContain('timer = setTimeout(reload, 300);');
     // ⛔ 动 doc 通道：监听体只报「工程变了」——revert 语义是 .djs 既有线（切片判，⛔ 全文件误伤）。
     const fsIdx = shellCode.indexOf('const onFsChanged');
@@ -1269,5 +1270,19 @@ describe('R382／#202：⑭ 底部面板区（问题/输出两 tab——可开�
     for (const k of ['面板', '切换问题面板', '问题', '诊断留档读不出：', '还没有编译日志——编译一次就会留档到这里。']) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
     }
+  });
+});
+describe('R383／#202：编辑器会话恢复（dockview 布局持久化）', () => {
+  const shellR383L = read('src/app/IdeShell.tsx');
+  it('⑮a 布局记忆键＋fromJSON 回放带守卫（无档/坏档/空布局＝欢迎格缺省，⛔ 白屏）', () => {
+    expect(shellR383L, 'LAYOUT_KEY 常量在场').toContain("const LAYOUT_KEY = 'vvh.wb.layout'");
+    expect(shellR383L, 'fromJSON 回放在场').toContain('e.api.fromJSON(layout)');
+    expect(shellR383L, '守卫：panels 数组非空才回放').toContain('Array.isArray(layout.panels) && layout.panels.length > 0');
+    expect(shellR383L, '坏档＝欢迎格缺省（catch 兜底）').toContain("if (!restored) e.api.addPanel({ id: 'welcome'");
+  });
+  it('⑮b 布局变化→防抖写盘（onDidLayoutChange＋toJSON 全量含 params）', () => {
+    expect(shellR383L, 'onDidLayoutChange 订阅').toContain('api.onDidLayoutChange');
+    expect(shellR383L, 'toJSON 全量落盘').toContain('JSON.stringify(api.toJSON())');
+    expect(shellR383L, '防抖 300ms 写').toContain('timer = setTimeout(write, 300)');
   });
 });

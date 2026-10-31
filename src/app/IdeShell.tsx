@@ -92,6 +92,8 @@ const PANEL_HEIGHT_KEY = 'vvh.wb.panelHeight';
 const clampPanel = (h: number) => Math.min(PANEL_MAX, Math.max(PANEL_MIN, h));
 /** 主题档位记忆键（与 IdeShell 的 toggle 共用；app.html 先行脚本读同一颗）。 */
 const THEME_KEY = 'vvh.ide.theme';
+/** R383：编辑器布局记忆键（面板/params 全量——会话恢复的主人）。 */
+const LAYOUT_KEY = 'vvh.wb.layout';
 /** 空清单包（非桌面壳/桥失败两处的落底值——total 0・无帽话；真失败脸由 sideErr 说）。R368 起
  *  侧栏存整包（SourcesList/DocsList——节头计数要 total、节尾诚实注要 truncated），⛔ 再压成 string[]。 */
 const EMPTY_SOURCES: SourcesList = { sources: [], total: 0, truncated: false };
@@ -587,7 +589,20 @@ export default function IdeShell() {
   }, []);
   const onReady = (e: DockviewReadyEvent) => {
     setApi(e.api);
-    e.api.addPanel({ id: 'welcome', component: 'welcome', title: t('欢迎') });
+    // R383：会话恢复（VS Code 基本功）——上次布局存 localStorage，重开窗原样回放（params 一并回＝
+    // 源码格/画布格自动重编译重装载）。无档/坏档/空布局＝欢迎格缺省（⛔ 白屏）；⛔ 回放审计面板。
+    let restored = false;
+    try {
+      const saved = localStorage.getItem(LAYOUT_KEY);
+      if (saved) {
+        const layout = JSON.parse(saved);
+        if (layout && typeof layout === 'object' && Array.isArray(layout.panels) && layout.panels.length > 0) {
+          e.api.fromJSON(layout);
+          restored = true;
+        }
+      }
+    } catch { restored = false; }   // 坏档＝当没存过（⛔ 抛出炸壳）
+    if (!restored) e.api.addPanel({ id: 'welcome', component: 'welcome', title: t('欢迎') });
   };
   // R381／#202：命令面板＋文件快开（cmdk）——双模（Ctrl+Shift+P 命令／Ctrl+P 文件）；键表全走既有真通道。
   const [palette, setPalette] = useState<{ open: boolean; mode: PaletteMode }>({ open: false, mode: 'commands' });
@@ -703,6 +718,20 @@ export default function IdeShell() {
       else openWelcome();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [api]：open* 是渲染期闭包，api 一变即重订
+  }, [api]);
+  // R383：布局变化→300ms 防抖写 localStorage（fromJSON 回放用；toJSON 全量含 params）。
+  useEffect(() => {
+    if (!api) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const write = (): void => {
+      try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(api.toJSON())); } catch { /* 写不进＝内存里还留着 */ }
+    };
+    const ev = api.onDidLayoutChange(() => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(write, 300);
+    });
+    write();
+    return () => { if (timer) clearTimeout(timer); ev.dispose(); };
   }, [api]);
   // 侧栏激活分流：源码→源码格（去重：已开的格聚焦）；文档→壳内文档格（单 current 主人 openDoc——
   // ⛔ 变化 id 多开 tab；打开失败由 DocPanel 的错误句脸说——侧栏⛔ 顶替）。

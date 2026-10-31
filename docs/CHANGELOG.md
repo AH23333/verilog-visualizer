@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R383（#202 P0 会话恢复刀）：dockview 布局持久化（toJSON 防抖落盘＋fromJSON 守卫回放＝重开窗恢复上次 tab）——主控亲改＋真机验证（2026-10-31）
+
+> 现读起因：审查 P2-1（布局不持久化＝重开窗只剩欢迎 tab）——仿制清单「VS Code 基本功」。
+
+- **写链**：api.onDidLayoutChange→300ms 防抖→toJSON 全量（含 params＝源码格/画布格的 src/path 一并回）写 localStorage vvh.wb.layout。
+- **读链**：onReady 先试 fromJSON——守卫三道（档在场/JSON 可解/panels 数组非空）任一不满足＝欢迎格缺省（⛔ 白屏、⛔ 坏档炸壳）。
+- **真机验证**：种布局档→重载→tab 由 fromJSON 回放（非缺省新建）＋写回链路活着。
+- **闸随行**：ideShell ⑮ 两格（LAYOUT_KEY/fromJSON 守卫/onDidLayoutChange 防抖写）；「清计时器恰 2 处」钉放宽为 ≥2（每添一颗防抖 effect 合法 +2——『该清的要清』而非『恰好两处』，改判有账）。
+- **读数（本批亲跑）**：vitest **957/957**（+⑮两格）＋tsc rc=0＋build rc=0。
+
 ## [未发布 Unreleased] — R382（#202 P0 底部面板区刀）：VS Code 面板区仿制——编辑区下方面板（问题/输出两 tab・拖高 100-400・Ctrl+J 四路开关・编译完成窗口事件）——Q 代理单刀＋主控真机点验（2026-10-31）
 
 > 现读起因：仿制清单最大一块——VS Code 的 Problems/Output 面板区；此前诊断只活在画布格内。

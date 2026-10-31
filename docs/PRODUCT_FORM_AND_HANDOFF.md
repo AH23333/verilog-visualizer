@@ -3724,3 +3724,10 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - 真机点验：装载/两 tab/空态/Ctrl+J/刷新钮全通。
 - 读数：vitest 955/955＋tsc/build rc=0。
 - **队列现读（下一刀）**：#161 → #181 → #202（R382 面板区已落；候命＝仿制清单余项（全文件列示〔域界需裁决〕/编辑器 tab 恢复会话/命令面板参数化命令）→fileService 抽象层→r336 重写→push（等用户））；在册开放三颗
+
+## 8I32. R383（#202 P0 会话恢复刀）：dockview 布局持久化（审查 P2-1 正主，主控亲改＋真机验证，2026-10-31）
+
+- 写链：onDidLayoutChange→300ms 防抖→toJSON 全量（params 一并回）→localStorage vvh.wb.layout；读链：onReady fromJSON 三道守卫（无档/坏档/空布局＝欢迎格缺省）。
+- 真机验证：种档→重载→fromJSON 回放（tab 由存档恢复）＋写回活着。
+- 闸：⑮ 两格＋「清计时器恰 2 处」放宽 ≥2（改判有账）。读数：vitest 957/957＋tsc/build rc=0。
+- **队列现读（下一刀）**：#161 → #181 → #202（R383 会话恢复已落；候命＝仿制清单余项（全文件列示〔域界需裁决〕/r336 重写/diff 预览卡（等 agent 事件扩形））→fileService 抽象层→push（等用户））；在册开放三颗
