@@ -41,7 +41,9 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // 而本族的契约射程归扩展壳 fs.* 工具＝MCP/tool 线；塞进 required 段＝把那头顶红）。必填/形状由桌面臂内
   // arg_str／arg_str_or 自守（#135 那颗 reader），gate_rpc 对「契约查无此 ref」照旧放行＝桌面私有线。
   // 过期登记两头红：臂摘了登记还在、或登记了臂没有。
-  const DESK_LOCAL_RPC = ['createFile', 'createFolder', 'renamePath', 'deletePath'];
+  // R386（#202 三栏资源管理器·宿主数据源）添三颗：childrenOf（懒加载一目录）／copyPath（字节级拷贝）／
+  // setDocRole（部件角色写 doc meta 表）——同一条 deskLocal 纪律（R368 形）。
+  const DESK_LOCAL_RPC = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'childrenOf', 'copyPath', 'setDocRole'];
   const roster = [...(dispatch.match(/export const RPC_METHODS = \[([\s\S]*?)\] as const;/)?.[1] ?? '').matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1]);
   expect(roster.length, 'dispatch 名册抽取失败（正则失配＝闸瞎）').toBeGreaterThanOrEqual(10);
   const rustArms = [...(proto.match(/match method \{([\s\S]*?)\n {4}\}/)?.[1] ?? '').matchAll(/"([a-zA-Z]+)" =>/g)].map((m) => m[1]);
@@ -80,15 +82,19 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     }
   });
 
-  // ①-c（R163-A）：写正文的桌面镜像——射程/跳目录/帽三颗与 TS 正本同值（pathFixtures 同法成对判；Rust 抄⛔ 走样）。
-  it('R163-A 写正文镜像三颗同值（SOURCE_WRITE_EXT·SCAN_EXCLUDE_DIRS·TEXT_WRITE_CAP）', () => {
+  // ①-c（R163-A；R386 改判）：跳目录/帽两颗仍与 TS 正本同值（pathFixtures 同法成对判；Rust 抄⛔ 走样）。
+  // ⚠ 射程那颗 R386 **撤了**：桌面写面六扩展名白名单不再存在——统一文件栏点开任意文本文件都要可编辑
+  //（.json 配置档是头号正主——仿 VS Code 装扩展后的效果），白名单原来承担的"域界保护"转移给了
+  // `readSource`/`listSources` 的域过滤（编译画布只认 VERILOG_EXT，cargo `the_domain_filters_still_guard…`
+  // 量这条转移）。扩展壳 fs.writeTextFile 工具（MCP/tool 线）的白名单照旧＝toolsFs 正本不动；
+  // 桌面这半边改成**反复活钉**：射程白名单⛔ 再长回来（回来了＝那刀的域界转移被绕过）。
+  it('R163-A 写正文镜像两颗同值（SCAN_EXCLUDE_DIRS·TEXT_WRITE_CAP）＋R386 射程白名单已撤（反复活钉）', () => {
     const toolsFsSrc = read('extension/src/toolsFs.ts');
     let mres = /export const SOURCE_WRITE_EXT = \[([^\]]*)\]/.exec(toolsFsSrc);
-    expect(mres !== null, 'toolsFs 射程抽不到＝闸瞎').toBe(true);
-    const tsExts = mres![1].split(',').map((s) => s.trim().replace(/'/g, '')).filter(Boolean).sort();
-    const rsExts = /const SOURCE_WRITE_EXT: \[[^\]]*\] = \[([^\]]*)\]/.exec(proto);
-    expect(rsExts, 'Rust ⛔ 射程镜像').not.toBe(null);
-    expect(rsExts![1].split(',').map((s) => s.trim().replace(/"/g, '')).filter(Boolean).sort(), 'Rust 射程分家').toEqual(tsExts);
+    expect(mres !== null, 'toolsFs 射程正本抽不到＝闸瞎（扩展壳工具线没放宽，正本必须还在）').toBe(true);
+    const rsExts = /const SOURCE_WRITE_EXT[^=]*=/.exec(proto);
+    expect(rsExts, '桌面写面又长出射程白名单＝R386 撤除被绕过（域界保护已转移给 readSource/listSources 的域过滤）').toBe(null);
+    expect(protoProd, 'Rust 生产域里 SOURCE_WRITE_EXT 字面回来了＝白名单换了个名字继续设防').not.toContain('SOURCE_WRITE_EXT');
     const ps = read('shared/projectScan.ts');
     mres = /export const SCAN_EXCLUDE_DIRS[^=]*= \[([^\]]*)\]/.exec(ps);
     expect(mres !== null, 'projectScan 跳目录正本抽不到').toBe(true);

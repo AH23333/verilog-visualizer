@@ -310,8 +310,10 @@ describe('RPC 方法名表对账（前端 ↔ Extension Host）', () => {
   // R368（审查 P0-4）：文件操作族四颗＝**deskLocal**——同为桌面单侧（desktop.ts 是唯一调用点，
   // 扩展壳的建/改/删走自己的 fs.* 工具＝toolRegistry 线），且⛔ 进契约（连 shared/apiRequired.json
   // 都⛔ 进；why 在 tauriMirror ① 的 DESK_LOCAL_RPC）⇒ 下面那格「契约 rpc 面掉面」的正件只问 deskOnly。
+  // R386（#202 三栏资源管理器·宿主数据源）添三颗：childrenOf／copyPath／setDocRole——桥面由
+  // R387 并行刀先落（desktop.ts 的 bridgeChildrenOf/bridgeCopyPath/bridgeSetDocRole），同一条 deskLocal 纪律。
   const DESK_ONLY_RPC = ['agentConfig', 'agentRun'];
-  const DESK_LOCAL_RPC = ['createFile', 'createFolder', 'renamePath', 'deletePath'];
+  const DESK_LOCAL_RPC = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'childrenOf', 'copyPath', 'setDocRole'];
   const DESK_RPC = [...DESK_ONLY_RPC, ...DESK_LOCAL_RPC];
 
   it('两边都真抽到了名字（⛔ 正则失配造成的"两边都空 ⇒ 相等 ⇒ 绿"）', () => {

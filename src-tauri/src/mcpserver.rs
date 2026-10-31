@@ -281,7 +281,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
     DesktopTool {
         id: "fs.writeTextFile",
         title: "写正文",
-        description: "把整段 UTF-8 正文写进 Verilog 源码或说明文本（覆写式，帽 256KB）；目标已存在要显式 overwrite；.djs／绑定表／.vv/* 一律拒。实体＝protocol::write_text_at（与 RPC 桥那颗同一实现体）。",
+        description: "把整段 UTF-8 正文写进工程内任意文本档（覆写式，帽 256KB；R386 起扩展名不限——.json 配置档照写）；目标已存在要显式 overwrite；被跳过的目录（构建产物/依赖目录）仍拒。实体＝protocol::write_text_at（与 RPC 桥那颗同一实现体）。",
         returns: "uri:string, bytes:number, created:boolean, replacedBytes:number|null, snapshot:number|null",
         perm: "file-write",
         side_effects: "file-write",

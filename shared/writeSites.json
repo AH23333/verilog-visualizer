@@ -151,6 +151,15 @@
       "why": "R368（审查 P0-4）文件操作族"
     },
     {
+      "file": "src-tauri/src/protocol.rs",
+      "n": 13,
+      "at": "write_with_snapshot(root, &dst, &bytes)",
+      "what": "copyPath：字节级拷贝落盘（落点新建＝网②支；盖旧＝网①支先留被顶那颗的原字节——盖前快照照网）",
+      "class": "用户文档",
+      "net": "done",
+      "why": "R386（#202 三栏资源管理器·全量文件系统语义）"
+    },
+    {
       "file": "src-tauri/src/snapshots.rs",
       "n": 1,
       "at": "Err(_) => return fs::write(path, bytes)",

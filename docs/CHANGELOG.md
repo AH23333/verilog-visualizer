@@ -7,6 +7,18 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R386（#202 P0 宿主文件系统扩展刀）：childrenOf 全量懒目录＋copyPath 字节复制＋createFile/writeTextFile/renamePath 白名单放宽（全文件系统语义）＋setDocRole 部件绑定——U 代理单刀（2026-10-31）
+
+> 现读起因：用户裁决——explorer 全文件列示含 .json 配置文件、**完全不排除目录**、完整复刻扩展在 VS Code 的文件系统（增删改/部件绑定）；白名单的域界保护责任转移 listSources/readSource（专测钉这条转移）。
+
+- **childrenOf { path }**（懒加载一目录——VS Code ExplorerItem 懒模型同构）：path=''＝根；⛔ 目录排除＝全量（.git/node_modules 照列）；回包 dirs/files/truncated（帽 5000 只咬回包）；目录前＋大小写不敏；审计 auto。
+- **copyPath**：字节级无扩展名限制（读源字节→write_with_snapshot 落盘＝盖旧支天然过网）；64MB 帽；overwrite 显式才盖（盖前快照）；.djs 拷贝推 siblings、副本不带身份（扩展壳 duplicateFile 同款）。
+- **放宽三处**：createFile/writeTextFile 撤六扩展名白名单（任意扩展；.djs 仍专拒指路 newDoc——createFile）；renamePath 撤 to 白名单（VS Code F2 语义）；桌面 MCP 桥 fs.writeTextFile 随实现体同步放宽（注册表卡片改真话）；**扩展壳 toolsFs 白名单没动**（域外射程）。
+- **绑定随迁升级三维**：bindings moved/relinked＋**roles 条目随迁**（同层换键/跨层搬表/回包 rolesMoved/rolesRemoved）。
+- **setDocRole { doc, role }**：role 存储实读结论＝扩展壳存根表 circuits 排除名单、桌面从没存过 role（send_init 只有 name+content）⇒ 落**本层 .verilogviz.json 新增 roles 段**（缺席＝part 同扩展壳缺省；手编段/绑定段一颗不抹——测试钉）；send_init/push_siblings 回填 role；写完推 siblings。
+- **登记/尺随行**：DESK_LOCAL_RPC 增三颗（tauriMirror/vscodeShell）；writeSites 补 #13；tauriMirror ①-c 改判（SOURCE_WRITE_EXT 等式废除→toolsFs 正本仍在＋桌面域⛔再现白名单的反钉）；cargo 旧断言改判有账；新 cargo 测 12 颗。
+- **读数（U 亲跑）**：cargo **192/192**（+12）＋cargo build 零警告＋vitest 968/968＋tsc rc=0。
+
 ## [未发布 Unreleased] — R385（#202 P0 tab 交互刀）：编辑器 tab 右键菜单（关闭/关闭其他/关闭右侧/全部关闭）＋中键关闭——dockview 8.8 dist 实读裁决 API——R 代理单刀（2026-10-31）
 
 > 现读起因：仿制清单——VS Code 编辑器 tab 的两件招牌交互。
