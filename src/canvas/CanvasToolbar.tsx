@@ -51,8 +51,8 @@ export default function CanvasToolbar({
   return (
     <div
       style={{
-        position: 'absolute', top: 8, left: 8, zIndex: 20,
-        display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', flexShrink: 0,
+        position: 'absolute', top: 8, left: 8, right: 8, zIndex: 20,
+        display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden', flexShrink: 0,
         padding: '4px 10px', background: 'var(--surface)',
         border: '1px solid var(--border)', borderRadius: 'var(--radius-md)',
         boxShadow: '0 2px 8px var(--vscode-widget-shadow, rgba(0,0,0,0.18))',
