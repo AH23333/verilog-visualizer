@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R400（静态采集批二·仅查不修）：I3 根因闭环——宿主窗没挂 status 应答环（R367 删 desktop.ts 入口遗留双重断线）（2026-10-31）
+
+- statusDock→rpc('status') 对岸无人接：installDesktopBridge 唯一挂点在子窗工厂（protocol.rs:278），宿主窗 index.html 的 desktop.ts script 被 R367 删、app-boot 也不引——**R195 真窗验过的角标被 R367 拆了，969 单测+假宿主闸全拦不住**（闸走 _dochost 自答不经真桥）＝"修那个坏这个"教科书案例。
+- 补采：.v 走 textarea 不碰引擎（I1 独 djs 链）；BottomPanel 源 bridgeCompileLogSnapshot 与 status 断环无关。
+- 台账九条、两条 P0 根因闭环。击破序：束一 I1+I2+I9 → 束二 I3 → 真窗复验销行。⛔ 零修复。见 §8IE。⛔ push。
+
+---
+
 ## [未发布 Unreleased] — R399（静态采集批·仅查不修）：I1 根因闭环——R367 懒加载缝只挂编译链，文档链 654 行裸调引擎＝没编译开文档必崩（2026-10-31）
 
 - 真窗采集因用户前台占用（游戏全屏）⛔ 打扰，转静态：globals.ts 头注（app.html 一颗不带）＋useHostCompile:144 唯一缝＋Canvas:654 同步裸调三段闭环；资产健康（dist 2333KB）。
