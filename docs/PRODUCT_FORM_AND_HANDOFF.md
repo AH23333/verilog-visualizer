@@ -3677,3 +3677,12 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **真机闸族**：r332/r335/r337/r338/r339 全绿（r338 审计日修复真管道闭环）；r336 旧锚在册待重写。
 - **run-all 83 格**：GREEN 78／RED 1（r150 预存＝钉已删 filesWebview，卫生清单）／ENVRED 0／SUSPECT 4（UNVERIFIED 跳过格待收口）。
 - **队列现读（下一刀）**：#161（第 7 轮可续——射程从 R355 起批核宣称）→ #181（第 9 轮可续——strays 对账）→ #202（R375 收口已落；下一刀＝R376 AI 面板 assistant-ui 全套（R354 裁决②转正）→fileService 抽象层→r336 重写→r150 退役裁决；在册开放三颗
+
+## 8I26. R376（#202 P0 AI 面板刀）：assistant-ui 全套转正（R354 裁决②）——custom runtime 桥 NDJSON＋六型翻译＋工具卡（M 单刀＋主控真机点验，2026-10-31）
+
+- 依赖：assistant-ui react 0.15.32＋react-markdown 0.14.24（React 19 官方兼容档零冲突）。
+- Runtime：useLocalRuntime＋async 生成器桥 agentHost.run onEvent→applyAgentEvent 六型翻译→yield 快照（core :893 实读）；maxSteps:1；未收口卡折真话。
+- 三面现成 primitive＋AgentToolCard；HITL 浮卡正主不动（面板只放在途数真值行）；ChatPanel 两张脸注释。
+- 真机 CDP 点验：装载/composer/mock 全链六型渲染/pageErrors 零。
+- 读数：vitest 945/945＋tsc/build rc=0＋eslint 0 error。P2 尾巴：diff 预览卡/后端下拉/停止＝停显示。
+- **队列现读（下一刀）**：#161（第 7 轮可续）→ #181（第 9 轮可续）→ #202（R376 AI 面板已落＝裁决②兑现；下一刀＝AI 面板 P2 尾巴（diff 卡/后端下拉）＋r150 退役裁决＋fileService 抽象层＋r336 重写）；在册开放三颗

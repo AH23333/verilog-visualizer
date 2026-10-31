@@ -7,6 +7,18 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R376（#202 P0 AI 面板刀）：assistant-ui 全套转正（R354 裁决②）——custom runtime 桥 agent NDJSON・六型事件翻译・工具卡・HITL 状态行——M 代理单刀＋主控真机全链点验（2026-10-31）
+
+> 现读起因：substance 三刀（画布进壳/编辑器写链/文件操作/watch）落定后，R354 裁决②（AI 面板 assistant-ui 全套，此前 P2 顺延）是产品最后一大缺口——壳右栏还是 R363 的跳画布占位。
+
+- **依赖**：@assistant-ui/react 0.15.32＋@assistant-ui/react-markdown 0.14.24（peer ^18||^19＝官方兼容档，⛔ --force 零冲突；装后 build 过了才动工）。
+- **Runtime 桥**：useLocalRuntime＋custom adapter＝async 生成器（发话→agentHost.run(prompt,{onEvent})→NDJSON 事件 applyAgentEvent 六型翻译〔text 流式并入/tool_use pending 卡/shell 结果按 command 补卡/file_edit 成卡（内容折 600 字）/error ⚠ 进流/done 收口〕→yield 全量快照〔dist 实读 core :893＝空 initialContent 拼接即替换〕）；maxSteps:1 防僵尸续跑；未收口在途卡折真话。
+- **三面全用现成 primitive**：MarkdownTextPrimitive（smooth 关＝到什么渲染什么）＋MessagePrimitive.Parts tools Fallback＝AgentToolCard＋Thread/Composer primitives；HITL 正主仍是浮卡——面板只放「{n} 颗在途审批」真值状态行（三触发纪律，⛔ 轮询）。
+- **诚实边界**：status 问不出/无 agent 段/browser 窗各说各的真话；「谁在答」念名册 label；画布浮动 ChatPanel 原样保留（同一通道两张脸，注释写明）；通道钮搬进面板底（ideBus 同一颗主人）。
+- **真机全链点验（主控 CDP）**：面板装载＋composer 在场＋「谁在答」念出 mock 后端 label＋发送「你好」→六型事件全渲染（文本回复＋shell 卡退出码 0＋file_edit 卡＋done）＋pageErrors 零。
+- **读数（M 亲跑）**：vitest **945/945**（+⑫七格）＋tsc rc=0＋build rc=0（app chunk 1.21MB≈assistant-ui 增量 ~197KB gz，懒切分＝P2）＋eslint 0 error。
+- **P2 尾巴（在册）**：diff 预览卡（file_edit 只有新内容＝诚实折卡先行）/后端切换下拉未搬/「停止」停显示非停进程（agentHost 无取消通道）。
+
 ## [未发布 Unreleased] — R375（#202 P0 验收夜收口）：pnpm app:build 整条真跑通（MSI 9.84 MiB＋NSIS 8.77 MiB＝bundle 腿 UNVERIFIED 摘牌）＋全量 run-all 83 格 GREEN 78／RED 1（r150 预存旧账）——主控收口（2026-10-31）
 
 > 现读起因：真机闸族五连绿后，把 README 自 R232 起挂着 UNVERIFIED 的 bundle 腿与全量回归一次收口。

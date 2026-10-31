@@ -38,6 +38,15 @@
  *    params.path 认格）。
  *    ⑤ 随形态再改判两处（readOnly:true→false＝「只读格」钉改判——why＝R370 写链接通，只读是 R367
  *    的诚实中间态；语言分流抽 langOf 主人），原地注 why。
+ *  ⑫ R376 扩钉：AI 面板 assistant-ui 全套（R354 用户裁决②「AI 面板＝assistant-ui 全套：custom
+ *    runtime 接现有 agent NDJSON 事件流；流式 markdown/工具调用卡片用现成组件」）——AIPanel.tsx
+ *    在场＋IdeShell AI 栏整颗换装（保持瘦）＋assistant-ui 两颗依赖真用上＋runtime 桥形状
+ *    （useLocalRuntime＋ChatModelAdapter＋getAgentHost().run＋onEvent 喂块＋NDJSON 六型翻译）＋
+ *    流式 markdown（MarkdownTextPrimitive）＋工具卡（tools.Fallback 现成位）＋HITL 边界
+ *    （在途审批状态行读 pendingApprovals 指路浮卡＋⛔ 重做审批 UI）＋诚实边界（问不出说问不出・
+ *    browser 无 runtime 直说・失败 ⚠ 进流——⛔ 假流式）＋占位句退役反钉（en 键随葬）＋
+ *    两张脸注（与画布 ChatPanel 同一 agent 通道）＋en 新键。
+ *    ⑤ 随形态再改判一处（R363「AI 栏说出真住处＋通道钮」三钉退役→AIPanel 整颗换装钉），原地注 why。
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
@@ -202,10 +211,9 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(shell.includes('VERILOG_KEYWORDS'), '手搓 Verilog 词表回潮（Monaco 真语法在位——词表＝假装权威）').toBe(false);
     expect(shell.includes('tokenizeSource'), '手搓切词器回潮').toBe(false);
     expect(shell.includes('vv-srcline'), '手搓行号栏 JSX 回潮').toBe(false);
-    // AI 辅助栏＝诚实真内容（R363：说出 AI 真住处＋给去画布的真通道——⛔ 死占位句＋零按钮＝假面板）。
-    expect(shell, 'AI 栏说出真住处').toContain('AI 助手住在电路画布里：画布上的浮动按钮。');
-    expect(shell, 'AI 栏真通道锚（壳内画布格——AI 在线的那格）').toContain('data-workbench-open-canvas');
-    expect(stripComments(shell), 'AI 栏真通道＝requestIdeOpen 开壳内画布格（借事件总线同一颗主人；R367 起 location.href 跳页退役——反钉见⑦c）').toMatch(/requestIdeOpen\(\{\s*kind:\s*'canvas'/);
+    // AI 辅助栏＝AIPanel 整颗（R376 改判：assistant-ui 真对话面转正——R363 的占位句「AI 助手住在
+    // 电路画布里」与独苗通道钮随裁决②退役；改判 why 与新形全钉移师⑫，⑤ 只钉结构位与整颗换装）。
+    expect(stripComments(shell), 'AI 栏＝AIPanel 整颗（R376 改判——占位句/独苗钮退役）').toContain('<AIPanel />');
     expect(shell.includes('AI 面板将从画布的浮动按钮迁入这一栏'), '死占位句回潮（说的迁移没发生＝假话）').toBe(false);
     // R363 两颗层叠根因反钉：下拉被裁（DOM 在场像素缺席的元凶）＋激活 tab 死规则。
     // （负钉只咬**可执行码**——本尺 :24 同族教训：说明注释里写着那名字，反钉把它当回潮红牌。）
@@ -903,5 +911,129 @@ describe('R371／#202：⑪ watch 事件链（外部改盘→壳自动刷新）�
     expect(fsIdx, 'onFsChanged 主人在场').toBeGreaterThan(-1);
     const fsBody = shellCode.slice(fsIdx, shellCode.indexOf("}, []);", fsIdx));
     expect(fsBody.includes("'doc'"), 'fsChanged 监听⛔ 摸 doc 通道（revert 语义是 .djs 既有线）').toBe(false);
+  });
+});
+
+/**
+ * R376／#202 扩钉（钉十二面之⑫）：AI 面板 assistant-ui 全套（R354 用户裁决②转正——壳右栏的
+ * 假占位换成真 AI 对话面）：
+ *   a AIPanel.tsx 在场＋IdeShell AI 栏整颗换装（保持瘦：runtime 桥/事件翻译/状态行都在 AIPanel）＋
+ *     占位句「AI 助手住在电路画布里」退役反钉（IdeShell/AIPanel 可执行码⛔ 回潮・en.ts 死键随葬）＋
+ *     「打开空白画布」真通道钮随行（搬进 AIPanel 底部——两张脸断链＝红）；
+ *   b assistant-ui 两颗依赖真用上（package.json deps＋AIPanel import 面——⛔ 只装不用）；
+ *   c runtime 桥形状（useLocalRuntime custom runtime＋ChatModelAdapter＋getAgentHost().run 既有桥面
+ *     真调用＋onEvent 事件喂块＋NDJSON 六型翻译——text 增量/tool_use 在途卡/shell 补结果/
+ *     file_edit 成卡/error ⚠ 进流/done 收口——ChatPanel 同一套形状＝两张脸一个真源）；
+ *   d 流式 markdown（MarkdownTextPrimitive）＋工具卡（MessagePrimitive.Parts tools.Fallback 现成位）
+ *     ＋消息/线程/输入三面都是现成 primitive（⛔ 手搓第二套渲染）；
+ *   e HITL 边界（在途审批状态行 data-workbench-ai-approvals 读 pendingApprovals 真读数指路浮卡＋
+ *     审批刷新照 statusDock 三触发纪律＋⛔ bridgeAgentApproval/data-vv-approval 回潮＝重做审批 UI）；
+ *   f 诚实边界（status 问不出照说・宿主没报 agent 段照说・browser 无 runtime 直说＋输入面停用・
+ *     失败原句 ⚠ 进流——⛔ 假流式・⛔ 假输入框）；
+ *   g 两张脸注在场（与画布浮动 ChatPanel 同一 agent 通道——刻意保留的 why，咬原文）＋en 新键
+ *     （完备性闸双向咬着）。
+ * 锚纪律同 R369/R370：新锚一律 data-workbench-ai-* 结构锚（本 describe 自钉）；ide.css 白名单外——
+ * 面板样式内联（引用 --ide-* 令牌），⛔ 在 ide.css 长新块。
+ */
+describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对话面）', () => {
+  const shell = read('src/app/IdeShell.tsx');
+  const shellCode = stripComments(shell);
+  const en = read('src/i18n/en.ts');
+  const pkg = JSON.parse(read('package.json'));
+  // R376 新文件懒读（⑦/⑧ 同族守则：缺席只红消费它的 it——⛔ describe 层一刀切死整份尺）。
+  const readPanel = () => read('src/app/AIPanel.tsx');
+
+  it('⑫a AIPanel 在场＋IdeShell AI 栏整颗换装＋占位句退役反钉（en 死键随葬）＋通道钮随行', () => {
+    const panelCode = stripComments(readPanel());
+    expect(shellCode, "IdeShell import AIPanel（./AIPanel——AI 栏本体出这颗新文件）").toContain("import AIPanel from './AIPanel'");
+    expect(shellCode, 'AI 栏渲染 AIPanel 整颗（ IdeShell 保持瘦）').toContain('<AIPanel />');
+    expect(shellCode, 'AI 栏切换钮照旧（auxOpen——活动栏/「查看」菜单同一颗）').toContain('setAuxOpen((v) => !v)');
+    // 占位句退役反钉（只咬可执行码——⑨ 同族守则：退役 why 的注释里写着那串不算回潮）。
+    expect(panelCode.includes('住在电路画布里'), '占位句回潮（AIPanel 可执行码——那句已随 assistant-ui 转正退役）').toBe(false);
+    expect(en.includes("'AI 助手住在电路画布里：画布上的浮动按钮。':"), 'en.ts 死键随葬失败（留着＝孤儿键，完备性闸同罪）').toBe(false);
+    // 通道钮搬进 AIPanel 底部（同一 agent 通道两张脸之间的真通道——⛔ 从面板里消失＝断链）。
+    expect(panelCode, '去画布的真通道钮（data-workbench-open-canvas——R363 锚随行）').toContain('data-workbench-open-canvas');
+    expect(panelCode, '通道钮＝requestIdeOpen 开壳内画布格（ideBus 同一颗主人——⛔ location.href 跳页）').toMatch(/requestIdeOpen\(\{\s*kind:\s*'canvas'/);
+  });
+
+  it('⑫b assistant-ui 两颗依赖真用上（package.json deps＋AIPanel import 面——⛔ 只装不用）', () => {
+    expect(pkg.dependencies['@assistant-ui/react'], '@assistant-ui/react 在 deps').toBeTruthy();
+    expect(pkg.dependencies['@assistant-ui/react-markdown'], '@assistant-ui/react-markdown 在 deps').toBeTruthy();
+    const panel = readPanel();
+    expect(panel, "runtime/primitives 出 '@assistant-ui/react'").toContain("from '@assistant-ui/react'");
+    expect(panel, "流式 markdown 出 '@assistant-ui/react-markdown'").toContain("from '@assistant-ui/react-markdown'");
+    // React 19 兼容凭据（装的时候就该验——peer 名单写进 why，别靠 --force 硬装蒙混）。
+    expect(panel, 'React 19 兼容 why（peer ^18||^19 实读——⛔ --force 硬装）').toContain('peer');
+  });
+
+  it('⑫c runtime 桥形状：useLocalRuntime custom runtime＋ChatModelAdapter＋agentHost 既有桥面真调用＋NDJSON 六型翻译', () => {
+    const panel = stripComments(readPanel());
+    expect(panel, 'custom runtime＝useLocalRuntime（assistant-ui 的桥口）').toContain('useLocalRuntime(');
+    expect(panel, 'ChatModelAdapter 形状（run＝async 生成器——增量喂块的正主）').toContain('ChatModelAdapter');
+    expect(panel, '既有桥面真调用（getAgentHost()——两壳同一颗收口，⛔ 第二套启动路）').toContain('getAgentHost()');
+    expect(panel, 'agent 一轮＝host.run（prompt 进既有 spawn 链）').toContain('.run(');
+    expect(panel, 'NDJSON 事件喂块（onEvent——agentHost 的消费面）').toContain('onEvent');
+    // 六型翻译（ChatPanel onEvent 分支对表——两张脸一个真源；缺一型＝那型事件在面板上失明）。
+    for (const k of ["case 'text'", "case 'tool_use'", "case 'shell'", "case 'file_edit'", "case 'error'", "case 'done'"]) {
+      expect(panel, `事件翻译缺 ${k}`).toContain(k);
+    }
+    expect(panel, 'tool_use → tool-call part（现成组件位的形状——⛔ 手搓第二套）').toContain("'tool-call'");
+    expect(panel, '流式增量并入文本块（⛔ 每事件另起一块＝流碎）').toContain("last.text + (e.text ?? '')");
+    expect(panel, 'prompt＝最后一颗用户消息的真文本').toContain('lastUserText');
+  });
+
+  it('⑫d 流式 markdown＋工具卡＋消息/线程/输入三面（现成 primitive——⛔ 手搓第二套渲染）', () => {
+    const panel = stripComments(readPanel());
+    expect(panel, '流式 markdown＝MarkdownTextPrimitive（@assistant-ui/react-markdown）').toContain('MarkdownTextPrimitive');
+    expect(panel, '工具卡＝tools.Fallback 现成组件位').toContain('tools: { Fallback: AgentToolCard }');
+    expect(panel, '消息块＝MessagePrimitive.Parts').toContain('MessagePrimitive.Parts');
+    expect(panel, '线程面＝ThreadPrimitive').toContain('ThreadPrimitive.');
+    expect(panel, '输入面＝ComposerPrimitive（Send/Cancel 现成件——⛔ 手搓发送链）').toContain('ComposerPrimitive.');
+    expect(panel, '用户/助手分流＝ThreadPrimitive.Messages components').toContain('components={{ UserMessage, AssistantMessage }}');
+  });
+
+  it('⑫e HITL 边界：在途审批状态行（pendingApprovals 真读数指路浮卡）＋⛔ 重做审批 UI 回潮', () => {
+    const panel = stripComments(readPanel());
+    expect(panel, '审批状态行锚（data-workbench-ai-approvals）').toContain('data-workbench-ai-approvals');
+    expect(panel, '在途数＝宿主真读数（status.pendingApprovals——⛔ 编数）').toContain('pendingApprovals');
+    // 指路不重做：审批 UI 正主＝approvalClient 浮卡（desktop.ts 自装、全窗可见）——面板里长出
+    // 第二套（发审批回执/画审批卡）＝双头审批，红。
+    expect(panel.includes('bridgeAgentApproval'), 'bridgeAgentApproval 调用点回潮（审批回执只归浮卡——面板只指路）').toBe(false);
+    expect(panel.includes('data-vv-approval'), 'data-vv-approval 审批卡回潮（浮卡的正主形状⛔ 第二张）').toBe(false);
+    // 刷新纪律照 statusDock：op=approval（审批卡上下）＋op=agent done/error（一轮收尾）——⛔ 轮询。
+    expect(panel, "审批卡上下触发（op:'approval'）").toContain("d.op === 'approval'");
+    expect(panel, "agent 一轮收尾触发（op:'agent'）").toContain("d.op === 'agent'");
+    expect(panel.includes('setInterval'), '定时轮询回潮（status 每读必进账 §9.5——轮询＝账本灌水）').toBe(false);
+  });
+
+  it('⑫f 诚实边界：问不出照说・宿主没报照说・browser 无 runtime 直说＋失败 ⚠ 进流（⛔ 假流式・假输入框）', () => {
+    const panel = stripComments(readPanel());
+    expect(panel, 'status 读失败的脸（问不出本身上屏——statusDock 同款）').toContain('agent 读数：问不出（status 读取失败）。');
+    expect(panel, '宿主没报 agent 段的脸（⛔ 折回编一句「已就绪」）').toContain('后端读数没报出来（宿主没这一段）。');
+    expect(panel, 'browser 无 runtime 直说（⛔ 假输入框）').toContain('这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。');
+    expect(panel, '无 runtime＝输入面真停用（disabled 传到 Composer.Input）').toContain('disabled={noHost}');
+    expect(panel, '失败原句进流（⚠ 前缀——ChatPanel 同款；⛔ 静默吞）').toContain('⚠ ${');
+    // 谁在答＝宿主真值（名册 label 是数据——ChatPanel 同款口径，⛔ 恒写「AI」）。
+    expect(panel, '谁在答念名册 label（agent.rows 找 backend 那颗）').toContain("agent.rows.find((r) => r.id === agent.backend)?.label ?? agent.backend");
+    expect(panel, "读不到＝「未知后端」（ChatPanel 同款——⛔ 退回写「AI」）").toContain("t('未知后端')");
+  });
+
+  it('⑫g 两张脸注在场＋en 新键（完备性闸双向咬着）', () => {
+    // 两张脸注是刻意保留的 why（与画布浮动 ChatPanel 同一 agent 通道）——咬**原文**（含注释），⛔ stripComments。
+    const panelRaw = readPanel();
+    expect(panelRaw, '两张脸注（同一 agent 通道两张脸——ChatPanel 原样保留的 why）').toContain('同一 agent 通道的两张脸');
+    const en = read('src/i18n/en.ts');
+    for (const k of [
+      'agent 读数：问不出（status 读取失败）。',
+      '后端读数没报出来（宿主没这一段）。',
+      '这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。',
+      '{n} 颗在途审批——审批浮卡在屏幕右下角，等人在那点头。',
+      '退出码 {n}',
+      '这一轮在结果回来前就结束了。',
+      '（这轮没有输出。）',
+      '停止',
+    ]) {
+      expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
+    }
   });
 });

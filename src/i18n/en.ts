@@ -672,8 +672,19 @@ export const EN: Record<string, string> = {
   '欢迎': 'Welcome',
   '工程文件': 'Project files',
   'AI 面板': 'AI panel',
-  'AI 助手住在电路画布里：画布上的浮动按钮。': 'The AI assistant lives in the circuit canvas: the floating button on the canvas.',
+  // R376／#202：占位句「AI 助手住在电路画布里：画布上的浮动按钮。」随 assistant-ui 面板转正退役
+  // （键随葬——留着＝孤儿键，完备性闸会咬）；「打开空白画布（AI 助手在线）」仍在场——那颗通道钮
+  // 搬进了 AIPanel 底部（同一 agent 通道两张脸之间的真通道）。
   '打开空白画布（AI 助手在线）': 'Open the blank canvas (AI assistant live)',
+  // ===== R376／#202 AI 面板（AIPanel——assistant-ui 全套） =====
+  'agent 读数：问不出（status 读取失败）。': 'Agent readout: unavailable (status read failed).',
+  '后端读数没报出来（宿主没这一段）。': 'The backend readout did not come through (the host does not report it).',
+  '这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。': 'This window has no agent runtime (browser preview) — run agents from the desktop shell or the VS Code shell.',
+  '{n} 颗在途审批——审批浮卡在屏幕右下角，等人在那点头。': '{n} approval(s) pending — the approval card floats at the bottom-right of the screen, waiting for a decision.',
+  '退出码 {n}': 'exit code {n}',
+  '这一轮在结果回来前就结束了。': 'This turn ended before its result came back.',
+  '（这轮没有输出。）': '(No output this turn.)',
+  '停止': 'Stop',
   '工程目录：{root}': 'Project folder: {root}',
   '工程目录里还没有可列的文件。': 'No files to list in this project folder yet.',
   '源码': 'Sources',

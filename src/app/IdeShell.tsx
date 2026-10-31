@@ -17,6 +17,9 @@ import { buildExplorerTree, type ExplorerNode } from './explorerTree';
 import ExplorerOps, { type ExplorerOpRequest } from './ExplorerOps';
 import TitleBar from './TitleBar';
 import Home from './Home';
+// R376／#202：AI 面板本体（assistant-ui custom runtime 桥 agentHost 的 NDJSON 事件流——
+// runtime 桥/事件翻译/审批状态行都住 AIPanel.tsx，本文件保持瘦）。
+import AIPanel from './AIPanel';
 
 /**
  * R362／#202：桌面壳 IDE 框架主人（推翻重做刀）——app.html 直启这一颗，双态路由死。
@@ -50,6 +53,11 @@ import Home from './Home';
  *   `{vvh:'push',op:'fsChanged'}` 推送（推送先例同通道）→ 本壳 300ms 防抖调既有 reload()（清单层
  *   自动刷新；⛔ 第二套清单拉取）。外部改写检测＝R371（watch 事件链）——清单层本刀接通；源码格内
  *   的冲突检测（编辑器脏态与盘上新文对账）仍⛔＝后续刀。
+ * R376／#202：AI 面板转正（R354 用户裁决②「assistant-ui 全套」）——右栏 data-workbench-ai 从
+ *   诚实占位换成 AIPanel 真对话面（useLocalRuntime custom runtime 桥 agentHost 的 NDJSON 事件流・
+ *   流式 markdown＝@assistant-ui/react-markdown・工具调用卡＝Parts tools.Fallback 现成件；
+ *   runtime 桥/事件翻译/审批状态行住 AIPanel.tsx，本文件保持瘦）；画布浮动 ChatPanel 原样——
+ *   两处是同一 agent 通道的两张脸；HITL 审批仍走既有浮卡（approvalClient），面板只放指路状态行。
  */
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（裁长度：侧栏⛔ 把布局撑破）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
@@ -761,16 +769,10 @@ export default function IdeShell() {
         {auxOpen && (
           <aside className="ide-aux" data-workbench-ai>
             <div className="ide-aux-title">{t('AI 面板')}</div>
-            <div className="ide-aux-body">
-              {/* R363：诚实真内容——AI 助手住在电路画布里（画布上的浮动按钮），这一栏给出真通道
-                  （⛔ 死占位句＋零按钮＝假面板；assistant-ui 全套＝P2）。
-                  R367／#202：通道改走 ideBus（壳内开画布格——⛔ location.href 整页跳拆壳）。 */}
-              <p>{t('AI 助手住在电路画布里：画布上的浮动按钮。')}</p>
-              <button className="ide-aux-btn" data-workbench-open-canvas
-                onClick={() => requestIdeOpen({ kind: 'canvas', src: null })}>
-                <span className="codicon codicon-link" />{t('打开空白画布（AI 助手在线）')}
-              </button>
-            </div>
+            {/* R376／#202：面板内容＝AIPanel 整颗（assistant-ui 真对话面——R363 占位句随裁决②退役，
+                「打开空白画布」通道钮搬进了 AIPanel 底部：画布浮动 ChatPanel 与本面板是同一 agent
+                通道的两张脸，那颗钮是两张脸之间的真通道）。auxOpen 切换照旧（活动栏/「查看」菜单）。 */}
+            <AIPanel />
           </aside>
         )}
       </div>
