@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R385（#202 P0 tab 交互刀）：编辑器 tab 右键菜单（关闭/关闭其他/关闭右侧/全部关闭）＋中键关闭——dockview 8.8 dist 实读裁决 API——R 代理单刀（2026-10-31）
+
+> 现读起因：仿制清单——VS Code 编辑器 tab 的两件招牌交互。
+
+- **dist 实读裁决**：dockview 内建右键菜单基建在场但缺省未配＋label 硬编码英文＋内建 closeAll 只关本 group≠「全部关闭」→ 自建委托＋ContextMenu.tsx 三用；中键关闭内建没有（bundle button===1 零命中）；onDidMouseEvent 8.8.0 不存在（任务书举例 API 实读否定）；tab DOM dataset.tabPanelId＝panel id 正路。
+- **中键关闭**：容器委托（.ide-editor-main）button===1＋preventDefault＋api.getPanel(id).api.close()。
+- **右键菜单**：四项 VS Code 顺序——关闭其他/关闭右侧以 panel.group.panels 为界（⛔ 全窗混杀，filter/slice 快照纪律）；关闭右侧无右侧＝禁用不隐藏（dockview 内建/VS Code 同款）；全部关闭＝[...api.panels] 全窗含浮动组；R383 布局落盘自动接住（onDidRemovePanel→layoutChange 既有链）。
+- **r83 退役账归档**：R379 只落了三闸改写，r83 五格退役的档头账随本批一并归档（tests/r83-errorcopy-gate.cjs 退役注已在档）。
+- **读数（R＋主控亲跑）**：vitest **964/964**（+⑰四格）＋tsc rc=0＋build rc=0＋ideShell 60/60。
+
 ## [未发布 Unreleased] — R384（#202 P0 跳源码行刀）：问题面板行可点＝跳源码行（VS Code Problems 交互）——ideBus src 档扩 line＋openSource 透传＋SourcePanel reveal（挂起兑现）——主控亲改（2026-10-31）
 
 > 现读起因：R382 底面板三列可读但⛔ 跳转（旧注「跳转锚在画布诊断区」）——VS Code Problems 的招牌交互（点行→开文件到那行）在仿制清单上。

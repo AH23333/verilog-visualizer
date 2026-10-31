@@ -3,6 +3,13 @@
 //
 // 修前的实锤（卷五 s1 截图）：门级网表拒编译之后，画布中央整段是英文
 //   「Compilation error」/「Interface validation failed: 4 error(s)」/「No problems. Code is clean.」。
+//
+// R380 退役账（2026-10-31）：本闸 5 格 UNVERIFIED（[2b][4b][6][7][7b]）的判据对象＝旧 React UI 的
+// 状态栏/OutputPanel（App.tsx/OutputPanel.tsx 那批句子主人）——R362 推翻重做时随旧 UI 整体退役，
+// 诊断文字的新主人是 CanvasApp/useHostCompile/verilogParse（日志自证）。五格按 r92/r115/r135 同款
+// 纪律退役（⛔ 无声删除）；错误文案的中文在屏判据由编译诊断区现役锚承担。复活条件＝那批句子
+// 有了新屏面主人（届时从 git 历史抄格重写）。
+
 // 这一轮已把它们换进中文（App.tsx / OutputPanel.tsx 各若干处）。
 //
 // 臂（射程各自说清）：

@@ -902,4 +902,10 @@ export const EN: Record<string, string> = {
   '已保存。': 'Saved.',
   '已保存（留档第 {n} 版）。': 'Saved (snapshot version {n} kept).',
   '没能保存（编辑器里这份还没落盘）：': 'Could not save (this editor copy is not on disk yet): ',
+
+  // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
+  // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
+  '关闭其他': 'Close Others',
+  '关闭右侧': 'Close to the Right',
+  '全部关闭': 'Close All',
 };

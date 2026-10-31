@@ -23,6 +23,9 @@ import Home from './Home';
 import AIPanel from './AIPanel';
 // R382／#202：底面板本体（问题/输出两 tab——数据链/刷新三触发/分工 why 都在那颗文件头注）。
 import BottomPanel from './BottomPanel';
+// R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单四项）——委托与菜单组装住 TabMenu.tsx，
+// 本壳只递 dockview api＋.ide-editor-main 容器 ref（ExplorerOps 同款「主人持触发」分工）。
+import TabMenu from './TabMenu';
 
 /**
  * R362／#202：桌面壳 IDE 框架主人（推翻重做刀）——app.html 直启这一颗，双态路由死。
@@ -432,6 +435,9 @@ export default function IdeShell() {
     return () => { delete document.body.dataset.ideShell; };
   }, [theme]);
   const rootRef = useRef<HTMLDivElement>(null);
+  // R385：dockview 编辑区容器 ref（TabMenu 的中键/右键事件委托挂点——只盖编辑区 tab，底面板
+  //   自绘 tab 不吃这套；容器与 api 都递给 TabMenu，监听在那头挂/摘）。
+  const editorHostRef = useRef<HTMLDivElement>(null);
   useEffect(() => { // 读档：记过的宽度/面板高回放（隐私模式读不进＝用默认值，⛔ 抛出炸工作台）。
     try {
       const v = Number(localStorage.getItem(SIDE_WIDTH_KEY));
@@ -915,7 +921,7 @@ export default function IdeShell() {
         {/* R382：编辑区变纵向 flex 列＝上半 dockview 编辑区＋下半底面板（panelOpen 收起时 main 独占；
             面板挂/卸即 BottomPanel 的①号触发——开＝读宿主留档）。resizer 是面板上缘 4px 横条。 */}
         <div className="ide-editor-host" data-workbench-editor>
-          <div className="ide-editor-main">
+          <div className="ide-editor-main" ref={editorHostRef}>
             <DockviewReact className="dockview-theme-vs" components={components} onReady={onReady} />
           </div>
           {panelOpen && (
@@ -949,6 +955,10 @@ export default function IdeShell() {
       </footer>
       {/* R381：命令面板/文件快开（cmdk Dialog——Esc 关、上下导航自带） */}
       <CommandPalette open={palette.open} mode={palette.mode} commands={paletteCommands} files={paletteFiles} onClose={() => setPalette((v) => ({ ...v, open: false }))} />
+      {/* R385：编辑器 tab 交互（中键关闭＋右键菜单四项——委托/菜单住 TabMenu）。关格全走
+          panel.api.close() → dockview structure layout change → R383 既有 onDidLayoutChange
+          防抖落盘链自动接住（dist 实读 onDidRemovePanel→"structure"）——⛔ 第二套写盘。 */}
+      <TabMenu api={api} containerRef={editorHostRef} />
     </div>
   );
 }

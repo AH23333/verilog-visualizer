@@ -1306,3 +1306,52 @@ describe('R384／#202：问题行点击跳源码行（VS Code Problems 交互）
     expect(bpL, 'line=null 不可点（cursor default）').toContain("p.line === null ? 'default' : 'pointer'");
   });
 });
+describe('R385／#202：⑰ 编辑器 tab 交互（中键关闭＋tab 右键菜单——关闭/关闭其他/关闭右侧/全部关闭）', () => {
+  const shellL = read('src/app/IdeShell.tsx');
+  const tabMenuL = read('src/app/TabMenu.tsx');
+  const enL = read('src/i18n/en.ts');
+  it('⑰a 中键关闭＝容器事件委托（closest(.dv-tab)→dataset panel id→api.getPanel→api.close；只认 button===1 且防浏览器默认）', () => {
+    // dockview 8.8.0 dist 实读：内建没有中键关闭（bundle `button === 1` 零命中）——委托自建；
+    // .dv-tab 元素带 dataset.tabPanelId = panel.id（tab 元素自身 id 是自增 dv-tab-N，⛔ 当 panel id）。
+    expect(tabMenuL, '委托认 .dv-tab').toContain("closest('.dv-tab')");
+    expect(tabMenuL, 'panel id 从 dataset.tabPanelId 取（tab.ts 实读的契约）').toContain('tab.dataset.tabPanelId');
+    expect(tabMenuL, '只认中键（button===1）').toContain('e.button !== 1');
+    expect(tabMenuL, '防浏览器默认（中键自动滚动）').toContain('e.preventDefault()');
+    expect(tabMenuL, '收口＝panel.api.close()').toContain('api.getPanel(id)?.api.close()');
+    expect(shellL, 'IdeShell 挂 TabMenu（api＋容器 ref 递入——委托住 TabMenu，壳保持瘦）').toContain('containerRef={editorHostRef}');
+  });
+  it('⑰b 右键菜单四项（VS Code 顺序）＋ContextMenu 三用复用＋R241 稳定锚＋menuId 身份锚', () => {
+    expect(tabMenuL, 'ContextMenu 复用（画布→侧栏 R369→tab 本刀第三处——⛔ 重造菜单皮）').toContain("import ContextMenu, { type ContextMenuItem } from '../components/ContextMenu'");
+    expect(tabMenuL, '菜单身份锚（data-menu-id 渲染链由 ContextMenu.tsx 钉住）').toContain('menuId="ide-tab-menu"');
+    // 四项照 VS Code 顺序与语义；稳定锚 id＝活闸认项的唯一依据（R241——⛔ 按上屏文案）。
+    expect(tabMenuL).toContain("id: 'tab-close'");
+    expect(tabMenuL).toContain("id: 'tab-close-others'");
+    expect(tabMenuL).toContain("id: 'tab-close-right'");
+    expect(tabMenuL).toContain("id: 'tab-close-all'");
+    const closeIdx = tabMenuL.indexOf("id: 'tab-close'");
+    const othersIdx = tabMenuL.indexOf("id: 'tab-close-others'");
+    const rightIdx = tabMenuL.indexOf("id: 'tab-close-right'");
+    const allIdx = tabMenuL.indexOf("id: 'tab-close-all'");
+    expect(closeIdx, 'VS Code 顺序：关闭 → 关闭其他 → 关闭右侧 → 全部关闭').toBeGreaterThan(-1);
+    expect(othersIdx).toBeGreaterThan(closeIdx);
+    expect(rightIdx).toBeGreaterThan(othersIdx);
+    expect(allIdx).toBeGreaterThan(rightIdx);
+    expect(tabMenuL, '右键 preventDefault（吃浏览器原生菜单——dockview 内建菜单缺省未配不 preventDefault，dist 实读）').toContain('e.preventDefault()');
+    expect(tabMenuL, '四项 run 全走 dockview API（panel.api.close 收口——⛔ 自写第二套关格）').toContain('api.close()');
+  });
+  it('⑰c group 界定：关闭其他/关闭右侧以该 tab 所在 group.panels 为界（⛔ 全窗混杀）；全部关闭才走 api.panels；快照后再逐格关', () => {
+    // dockview 8.8.0 dist 实读：IDockviewPanel.group.panels＝tab 顺序数组；内建 closeOthers/closeRight
+    // 同以 group.panels 为界（buildBuiltInTabItem）——本刀语义与之同型。
+    expect(tabMenuL, '关闭其他＝group 维度 filter（⛔ api.panels.filter 混杀别的 group）').toMatch(/group\.panels\.filter\(/);
+    expect(tabMenuL, '关闭右侧＝group 维度切片').toMatch(/group\.panels\.slice\(/);
+    expect(tabMenuL, '全部关闭＝全窗所有 panel（api.panels 跨 group 含浮动组——内建 closeAll 只关本组，语义不符故自建）').toMatch(/\.\.\.api\.panels/);
+    expect(tabMenuL, '右侧无 tab＝项禁用不隐藏（VS Code/dockview 内建 closeRight 同款——菜单形状稳定）').toMatch(/id: 'tab-close-right'.*disabled: true|disabled: idx === -1 \|\| right\.length === 0/);
+    expect(tabMenuL, '快照纪律（group.panels 是活 getter，边遍历边关＝数组变形——内建 closeRight 同款 filter/slice 快照）').toMatch(/const (others|right) = /);
+  });
+  it('⑰d en 新键（关闭其他/关闭右侧/全部关闭——VS Code 官方用词）；「关闭」复用现键（⛔ 二次添加）', () => {
+    expect(enL).toContain("'关闭其他': 'Close Others'");
+    expect(enL).toContain("'关闭右侧': 'Close to the Right'");
+    expect(enL).toContain("'全部关闭': 'Close All'");
+    expect(enL.match(/'关闭': '/g), '「关闭」在册恰一次（复用现键——多出一处＝重造）').toHaveLength(1);
+  });
+});

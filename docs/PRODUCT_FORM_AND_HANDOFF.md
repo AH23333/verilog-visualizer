@@ -3737,3 +3737,11 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - ideBus src 档扩 line；openSource 透传（已有格 updateParameters/新格 params）；SourcePanel reveal（params.line 变化→revealLineInCenter＋挂起兑现）；BottomPanel 行可点（line 非空才可点）。
 - 闸：⑯ 三格＋⑫j/⑭c 改判有账。读数：vitest 960/960＋tsc/build rc=0。
 - **队列现读（下一刀）**：#161 → #181 → #202（R384 已落；候命＝R385 tab 右键菜单+中键关闭→fileService 抽象层→r336 重写→push（等用户））；在册开放三颗
+
+## 8I34. R385（#202 P0 tab 交互刀）：tab 右键菜单＋中键关闭——dockview 8.8 dist 实读裁决（R 单刀，2026-10-31）
+
+- dist 实读：内建菜单缺省未配＋英文硬编码＋closeAll 语义不符→ContextMenu.tsx 三用；中键内建没有→容器委托；tabPanelId＝panel id 正路。
+- 四项 VS Code 顺序＋group 界定（⛔ 全窗混杀）＋禁用不隐藏＋快照纪律；R383 落盘自动接住。
+- r83 退役账归档（五格 UNVERIFIED 的档头账随批落）。
+- 读数：vitest 964/964＋tsc/build rc=0＋ideShell 60/60。
+- **队列现读（下一刀）**：#161 → #181 → #202（R385 tab 交互已落；候命＝fileService 抽象层／explorer 全文件列示（域界需裁决）／r336 重写／diff 预览卡→push（等用户））；在册开放三颗
