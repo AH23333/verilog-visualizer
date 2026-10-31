@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R402（复验收口刀）：r401 活闸 3/3——I3/I4 销行、I1 半销（I11 续账）、I10 起窗僵尸态教训入账（2026-10-31）
+
+- 用户两破纠路："不要前台测试"→CDP；"起窗都是挂起僵尸态"→ start /min 直 spawn 死路（I10 入账）。正道回仓内先例：playwright headless＋假宿主，新闸 r401-live-window-gate（GATES 在册）。
+- 闸三断言：角标真说话（I3 挂环活证）・面板电路六颗（I4）・双击 10s 无崩（I1 主症状）——画布长出断言没兑现＝开格姿势 I11 续账，降级如实注、⛔ 放水绿。I9 活闸复验候 I11。
+- 队列：I11→I5 待答→I8 按 MAP。见 §8IG。⛔ push。
+
+---
+
 ## [未发布 Unreleased] — R401（击破束一二三连刀）：I1 引擎门闸＋I3 挂回应答环＋I4 面板业务六颗＋I9 错误页出口＋I7 清场（2026-10-31）
 
 - I1（真窗头号尸）：Canvas 加 engineReady 门闸（ensureDigitalJS 缝＋守卫＋依赖重跑），工作台内联渲染不再裸 new；I9/I2：错误页补「重新加载窗口」真出口；I3：app/main.tsx 挂回 desktop.ts（R367 断线合上，角标/浮卡随自装）；I4：ideBus 新缝 VV_CANVAS_CMD＋面板「电路」六颗＋CanvasApp 接收（compile 重放最近真源、无输入说真话）；I7：r333 尾清本轮＋现存残骸删（gitignored 测试产物）。

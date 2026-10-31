@@ -54,7 +54,7 @@ const GATES = ['r7-p1a-wire', 'r11-sim-control', 'r12-export', 'r13-custom-gate'
   // R369/R370（#202）：explorer 文件操作（右键四枪接 R368 四颗桌面 RPC＋复制路径）与源码写链
   //   （可编辑・脏标记 ● ・Ctrl+S 存盘・先存后编）两颗浏览器活闸。GATES +2 ⇒ 「名册现读 N 格」
   //   的两处门面（shared/selfClaims.json 的 gateRoster＋README）由主控随涨改（gateRosterGap ⑤ 钉三处同值）。
-  'r369-explorer-ops-gate', 'r370-edit-save-gate',
+  'r369-explorer-ops-gate', 'r401-live-window-gate', 'r370-edit-save-gate',
   // R292 现读补登两颗**有判定而⛔ 在跑批射程**的活闸：`r202`（#159 后半＝起手还原编译留档，8 判）・
   //   `r150`（bundle 完整性兜底＝真机吃的是 dist/extension.cjs 而⛔ src，反引号撕串那族事故 tsc/esbuild/vm 三闸集体失明）。
   // 同批另两颗**照旧⛔ 并**、各有依据：`qc-gate`＝纯复现档（全档⛔ 打印 PASS/FAIL・`finally` 里恒 `process.exit(0)`＝无判定，
