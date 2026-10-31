@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R379（#202 P0 闸术清障刀）：r92/r115/r135 三闸 UNVERIFIED 清零（R362 旧锚重写/退役有账）＋颗数棘轮上调——P 代理单刀＋主控复验（2026-10-31）
+
+> 现读起因：最终 run-all 仅剩 SUSPECT×4（13 格 UNVERIFIED）——验尸全是 R362 推翻重做的旧锚（旧 React 编译侧左栏/SettingsPanel/代码视图按钮已退役），与 r164 同病同治。
+
+- **r92（4 格）**：wireStyle 下拉没死是搬家了——现主人 SettingsDock→SettingsPanel（set-${spec.key} 模板＋名册 enumOf）；改锚后走真 UI 全链（UI→updateConfig→configChanged→settingsStore→Canvas 订阅）；[2] 改走 doc.html 生产主人＋真「复制到沙盒」链；[4] 静态臂改现主人三件套；旧主人退役账入档头。
+- **r115（6 格→两族各自对表裁决）**：旧「六组 css 全等」前提随 R362 死——沙盒三组（SandboxSidebar 11px/600 uppercase）与 IDE 壳节头（R366 按 paneview.css 校准 22px/700）本就两族；「拉平互比＝把校准判红」、「整格退役＝丢两份证人」⇒ 族内互等＋各守各的头形 literal；[4]/[6] 退役有账（对账对象已随旧 UI 退役）；[7] 90px 滑条契约跨族保留实测 90/90。
+- **r135（1 格）**：[5] 负对照改锚 IDE 壳 Monaco 源码格——牙齿加满（先开画布格再验 INPUT/TEXTAREA 让路分流，空页空枪⛔）。
+- **读数（P＋主控亲跑）**：三闸连跑两遍 0 UNVERIFIED（r92 5/5・r115 6/6・r135 9/9）＋run-all 分片 GREEN 3/3＋vitest 948/948＋build rc=0；颗数 82 不变；格数棘轮 r92 1→5・r115 2→6・r135 8→9（_cellsBaseline 只上调合规）；TID_PIN 补 set-sandbox.wireStyle。
+
 ## [未发布 Unreleased] — R378（#202 P0 夜战读数批）：最终全量 run-all 82 格＝GREEN 78／RED 0／ENVRED 0／SUSPECT 4（UNVERIFIED 跳过格待收口）——红格清零（2026-10-31）
 
 - R367–R377 十一刀全量重跑：红格清零（r150 退役后唯一预存红消失）；新闸 r369/r370/r164 与既有 75 格全绿；SUSPECT×4＝r92/r115/r135 的 UNVERIFIED 跳过格（收口三选一待裁决）。

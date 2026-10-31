@@ -7,7 +7,10 @@
 //   [2] 输入的查询词命中行数 == 模型里同一类型器件的颗数（成对判据，⛔ 只数 DOM 行数会被"全列出来"洗绿）
 //   [3] 点一行 → 那颗 cell 拿到 `.sm-selected`、弹窗关闭、矩形进入 paper 可视区
 //   [4] **先把选中清掉**，再走键盘路径（Ctrl+F → 打字 → Enter）⇒ 仍落到那条命中（Enter 走 hits[0]）
-//   [5] 反向对照：代码视图里 Ctrl+F 归编辑器查找，⛔ 弹部件搜索（分流判据的另一半）
+//   [5] 反向对照：源码编辑器聚焦时 Ctrl+F 归编辑器查找，⛔ 弹部件搜索（分流判据的另一半）
+//       ——R379 改锚：旧「代码」视图按钮随旧 React UI 退役（R362 推翻重做），编译侧代码视图的正主
+//       ＝IDE 壳（app.html）的 Monaco 源码格；牙齿要全：画布格也在场（CanvasApp 的 Ctrl+F 监听
+//       活着），焦点在编辑器（TEXTAREA）里那一枪必须被 onKey 的让路分流放给 Monaco 查找。
 //   [6]～[9] 沙盒那四格同上（源经总线换宿主：⛔ 拿到编译模式那份旧源）
 //
 // ⚠ 查询词不写死 'And'：从模型里取**当前最多的那种 type** 当查询词，两模式各自现算，
@@ -20,9 +23,11 @@ const PW = require(path.join(ROOT, 'node_modules/playwright-core'));
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const PORT = 1802;
 try { process.on('exit', () => require('./_ui.cjs').reapViteByPort(PORT)); } catch { }
-const URL = `http://localhost:${PORT}/`;
+const URL = `http://localhost:${PORT}/index.html`;
 const URL_GATE = `http://localhost:${PORT}/gates.html`;
+const URL_APP = `http://localhost:${PORT}/app.html`;
 const UI = require('./_ui.cjs');
+const DH = require('./_dochost.cjs');
 // R155 fileStore 削皮：编译＝index.html + 宿主推送单；沙盒＝gates.html 的 SandboxCanvas
 const { pushCompile, waitCompiled } = UI;
 // 夹具按末段名解析（test_files/ 会被用户在产品里整理）：见 tests/fixtures.cjs
@@ -203,25 +208,71 @@ async function suite(page, tag, mode) {
       await suite(page, 'c', 'compile');
     }
 
-    // ---- [5] 反向对照：代码视图里 Ctrl+F 归编辑器查找，不弹部件搜索 ----
-    const codeBtn = page.locator('button:has-text("代码")').first();
-    if (!(await codeBtn.count())) skip('[5] 反向对照：代码视图里 Ctrl+F 不弹部件搜索', '找不到「代码」视图按钮');
-    else {
-      await codeBtn.click().catch(() => { });
-      await sleep(800);
-      const cm = page.locator('.cm-content').first();
-      if (!(await cm.count())) skip('[5] 反向对照：代码视图里 Ctrl+F 不弹部件搜索', '代码视图没出现 .cm-content');
-      else {
-        await cm.click();
+    // ---- [5] 反向对照：源码编辑器（app.html 的 Monaco 源码格）聚焦时 Ctrl+F 归编辑器查找，⛔ 弹部件搜索 ----
+    // 旧锚点 button:has-text("代码") 随旧 React UI 退役（R362）⇒ 正主＝IDE 壳源码格。牙齿要全：
+    // 先把画布格也开出来（CanvasApp 的 Ctrl+F 监听在场），再聚焦 Monaco 打那一枪——
+    // onKey 对 INPUT/TEXTAREA/SELECT 的让路分流（CanvasApp Ctrl+F 挂点）是这格真正钉住的东西。
+    {
+      const pageIde = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      pageIde.on('pageerror', (e) => errors.push('[ide]' + String(e).slice(0, 150)));
+      try {
+        await DH.installFakeHost(pageIde, { seedId: 'r135-' + Date.now(), tauri: true, files: { 'r135neg.v': rd('adder.v') } });
+        await UI.boot(pageIde, URL_APP, { marker: 'a.card' });
+        // 侧栏点源码行 → 源码格（Monaco）；行名是数据值（文件名，非文案锚）
+        await pageIde.waitForFunction(() => !!document.querySelector('[data-workbench-section="src"] .ide-node'), null, { timeout: 30000 });
+        const row = await pageIde.evaluate(() => {
+          const el = [...document.querySelectorAll('[data-workbench-section="src"] .ide-node')]
+            .find((x) => ((x.querySelector('.ide-node-name') || {}).textContent || '').trim() === 'r135neg.v');
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        });
+        if (!row) throw new Error('侧栏没列出 r135neg.v（清单桥/树行断了）');
+        await pageIde.mouse.click(row.x, row.y);
+        await pageIde.waitForSelector('[data-workbench-source] .monaco-editor', { timeout: 60000 });
+        await pageIde.waitForFunction(() => document.querySelectorAll('[data-workbench-source] .view-line').length > 0, null, { timeout: 30000 });
+        // 画布格也开出来（「编译并查看电路」＝.vv-source-act 结构锚，r370 同款）——Ctrl+F 监听要在场
+        await pageIde.click('.vv-source-act');
+        await pageIde.waitForSelector('[data-workbench-panel-canvas]', { timeout: 30000 });
+        // 回源码 tab（dockview 激活听真鼠标——r164/r370 的教训），再点进 Monaco 让它拿焦点
+        const tab = await pageIde.evaluate(() => {
+          const el = [...document.querySelectorAll('.dockview-theme-vs .dv-tab')].find((x) => (x.textContent || '').includes('r135neg.v'));
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        });
+        if (!tab) throw new Error('源码 tab 点不回去（dockview 形状变了）');
+        await pageIde.mouse.click(tab.x, tab.y);
+        await sleep(500);
+        const line = await pageIde.evaluate(() => {
+          const el = document.querySelector('[data-workbench-source] .view-line');
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { x: r.left + Math.min(60, r.width / 2), y: r.top + r.height / 2 };
+        });
+        if (!line) throw new Error('Monaco 行渲染不出来（.view-line 空）');
+        await pageIde.mouse.click(line.x, line.y);
         await sleep(400);
-        await page.keyboard.press('Control+f');
-        await sleep(600);
-        const e5 = await page.evaluate(DIALOG);
-        const panel = await page.evaluate(() => !!document.querySelector('.cm-panel, .cm-panel-search, [class*="cm-search"]'));
+        const inEditor = await pageIde.evaluate(() => {
+          const a = document.activeElement;
+          return !!(a && a.closest && a.closest('.monaco-editor'));
+        });
+        if (!inEditor) throw new Error('焦点没进 Monaco（activeElement 不在 .monaco-editor 里）——负对照会是空枪');
+        await pageIde.keyboard.press('Control+f');
+        await sleep(800);
+        const e5 = await pageIde.evaluate(DIALOG);
+        const find = await pageIde.evaluate(() => {
+          const w = document.querySelector('[data-workbench-source] .monaco-editor .find-widget');
+          return w ? getComputedStyle(w).display !== 'none' : false;
+        });
         !e5.open
-          ? ok('[5] 反向对照：编辑器聚焦时 Ctrl+F **不**弹部件搜索（分流判据的另一半成立，⛔ 只在画布有效）',
-            `部件搜索弹窗=${e5.open}｜CodeMirror 查找面板=${panel}`)
+          ? ok('[5] 反向对照：源码编辑器（Monaco 源码格）聚焦时 Ctrl+F **不**弹部件搜索（画布格在场、TEXTAREA 让路分流成立）',
+            `部件搜索弹窗=${e5.open}｜Monaco 查找挂出=${find}｜画布格=开`)
           : bad('[5] 反向对照：编辑器聚焦时不应弹部件搜索', J(e5));
+      } catch (e) {
+        bad('[5] 反向对照：源码编辑器聚焦时 Ctrl+F 不弹部件搜索', `夹具没走到开枪那一步：${String((e && e.message) || e).slice(0, 160)}`);
+      } finally {
+        await pageIde.close().catch(() => { });
       }
     }
 

@@ -79,6 +79,8 @@ const TID_PIN: Array<{ tid: string; files: string[]; needle?: string }> = [
   // r195 的 set-*：SettingsPanel 模板产出（data-testid={`set-${spec.key}`} / set-err-${k}）
   { tid: 'set-compile.noFlatten', files: ['src/canvas/SettingsPanel.tsx'], needle: 'set-${spec.key}' },
   { tid: 'set-sandbox.gridSize', files: ['src/canvas/SettingsPanel.tsx'], needle: 'set-${spec.key}' },
+  // R379 收口：r92 的走线下拉改锚——旧 data-wire-style 随旧 React 设置面板退役，现主人按写面名册渲染
+  { tid: 'set-sandbox.wireStyle', files: ['src/canvas/SettingsPanel.tsx'], needle: 'set-${spec.key}' },
   { tid: 'set-err-compile.noFlatten', files: ['src/canvas/SettingsPanel.tsx'], needle: 'set-err-${k}' },
   { tid: 'set-err-sandbox.gridSize', files: ['src/canvas/SettingsPanel.tsx'], needle: 'set-err-${k}' },
   // R245（#172 应用内即时换档）：语言那颗的控件与当屏生效实证句（r245 活闸引用）
