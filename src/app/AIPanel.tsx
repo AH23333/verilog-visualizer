@@ -391,10 +391,11 @@ function AgentToolCard(props: ToolCallMessagePartProps) {
           {shown}
         </pre>
       )}
-      {isEdit && typeof res?.old === 'string' && typeof res.content === 'string' && (
+      {isEdit && typeof res?.old === 'string' && typeof res.content === 'string' && res.old.length + res.content.length <= 200000 && (
         <div data-workbench-ai-diff>
           {(() => {
             // R391：jsdiff 行级 patch——＋绿/－红底色行；默认折 8 行、「展开 diff」看全量（对照线只在真旧文在场时画）。
+            // 200KB 守卫（R391 自检补）：readAnyText 帽 2MB——大文件 diffLines 会秒级阻塞 JS 线程；超限＝内容卡照旧（诚实，⛔ 卡死整面板）。
             const hunks = diffLines(res.old ?? '', res.content ?? '');
             const rows: Array<{ kind: 'add' | 'del' | 'ctx'; text: string }> = [];
             for (const h of hunks) {
