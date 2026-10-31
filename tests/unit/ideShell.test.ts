@@ -1151,3 +1151,123 @@ describe('R381／#202：命令面板＋文件快开（cmdk 双模）', () => {
     expect(stripComments(shellR381L), '面板真渲染进壳').toContain('<CommandPalette');
   });
 });
+
+/**
+ * R382／#202 扩钉（钉十四面之⑭）：底部面板区（VS Code 面板形——编辑区下半可开合/可拖高的
+ * 「问题/输出」两 tab；仿制清单上最大的一块）：
+ *   a 壳布局与开关四路：ide-editor-host 变纵向 flex 列（上半 .ide-editor-main＝dockview、下半
+ *     .ide-bottom-panel＝BottomPanel 整颗）＋活动栏「面板」钮（codicon-layout-panel）＋「查看」菜单
+ *     「切换问题面板」（TitleBar 真 toggle 带勾态）＋命令面板 view.panel＋全局键表 Ctrl+J・
+ *   b 高度：默认 200・可拖 100–400（PANEL_MIN/PANEL_MAX＋clampPanel 单主人＋pointer capture＋
+ *     回调版落盘 'vvh.wb.panelHeight'＋CSS var --ide-panel-h 下发——侧栏 resizer 同款手法）・
+ *   c 数据链（诚实版）：唯一数据源＝bridgeCompileLogSnapshot（宿主 .vv/logs 留档）＋刷新三触发
+ *     （挂载/手动刷新钮/vv-compile-done 窗口事件——共用 refresh 主人）＋两 tab（问题行＝icon＋
+ *     文件:行＋消息三列・空态／输出＝等宽滚动区）＋读失败错误脸（诊断留档读不出：why——⛔ 静默
+ *     空面板装没事）・
+ *   d ⛔ 重复诊断渲染：画布格内诊断区（data-compile-diagnostics）原样保留（锚真行号跳转的
+ *     「编译现场」）；底面板＝壳级总览（⛔ 自跑编译・⛔ 碰画布活 problems state）——分工注在场・
+ *   e useHostCompile 编译收口派发 vv-compile-done（detail.problems＝数量・⛔ 跨窗注在场）・
+ *   f en 新键（i18n 完备性闸双向咬着之外这里点名在场）。
+ * 锚纪律同 R369/R376：新锚一律 data-workbench-panel-* 结构锚（本 describe 自钉）；⛔ 新增
+ * data-testid（TID_PIN ③-c 只收活闸 .cjs 引用的颗）。
+ */
+describe('R382／#202：⑭ 底部面板区（问题/输出两 tab——可开合/可拖高）', () => {
+  const shell = read('src/app/IdeShell.tsx');
+  const shellCode = stripComments(shell);
+  const tb = read('src/app/TitleBar.tsx');
+  const tbCode = stripComments(tb);
+  const ideCss = read('src/app/ide.css');
+  const ideCssCode = stripComments(ideCss);
+  const en = read('src/i18n/en.ts');
+  const compile = read('src/canvas/useHostCompile.ts');
+  const compileCode = stripComments(compile);
+  // R382 新文件懒读（⑦/⑧ 同族守则：缺席只红消费它的 it——⛔ describe 层一刀切死整份尺）。
+  const readPanel = () => read('src/app/BottomPanel.tsx');
+
+  it('⑭a 壳布局与开关四路（纵向 flex 列・活动栏钮・「查看」菜单・命令面板 view.panel・Ctrl+J）', () => {
+    expect(shellCode, "IdeShell import BottomPanel（./BottomPanel——面板本体出这颗新文件）").toContain("import BottomPanel from './BottomPanel'");
+    expect(shellCode, '面板真渲染进壳').toContain('<BottomPanel />');
+    // 纵向 flex 列：上半 .ide-editor-main（dockview 编辑区）＋下半 .ide-bottom-panel——面板收起时 main 独占。
+    expect(shellCode, '编辑区上半＝.ide-editor-main 包住 dockview').toContain('className="ide-editor-main"');
+    expect(shellCode, '编辑区下半＝.ide-bottom-panel（data-workbench-panel-area）').toContain('data-workbench-panel-area');
+    expect(ideCssCode.match(/\.ide-editor-host \{[^}]*\}/)?.[0] ?? '', '.ide-editor-host 变纵向 flex 列').toContain('flex-direction: column;');
+    expect(ideCssCode, '.ide-editor-main 剩高（面板收起＝编辑区独占）').toContain('.ide-editor-main { flex: 1 1 auto; min-height: 0; position: relative; }');
+    // 活动栏「面板」钮（codicon-layout-panel＝@vscode/codicons 真名）。
+    expect(shellCode, '活动栏面板钮锚（data-workbench-toggle-panel）').toContain('data-workbench-toggle-panel');
+    expect(shell, '活动栏＝codicon-layout-panel').toContain('codicon codicon-layout-panel');
+    // 开关四路同一颗 panelOpen：活动栏钮／TitleBar 回调／命令面板 run／Ctrl+J——恰 4 处 toggle。
+    expect(shellCode.match(/setPanelOpen\(\(v\) => !v\)/g)?.length, 'setPanelOpen toggle 恰 4 处（活动栏/TitleBar 回调/命令面板/Ctrl+J）').toBe(4);
+    expect(shellCode, '全局键表 Ctrl+J（VS Code 缺省＝面板开关）').toContain("k === 'j'");
+    expect(tbCode, '「查看」菜单「切换问题面板」（真 toggle 带勾态）').toContain("{ label: t('切换问题面板'), action: onTogglePanel, checked: panelOpen }");
+    expect(shellCode, 'TitleBar 下传面板勾态（panelOpen/onTogglePanel 两颗 prop）').toContain('panelOpen={panelOpen}');
+    expect(shellCode, '命令清单加「切换问题面板」（view.panel・Ctrl+J 键位展示）')
+      .toContain("{ id: 'view.panel', group: t('视图'), title: t('切换问题面板'), keybinding: 'Ctrl+J', run: () => setPanelOpen((v) => !v) }");
+  });
+
+  it('⑭b 面板高度：默认 200・可拖 100–400・pointer capture・localStorage 记忆・CSS var 下发', () => {
+    expect(shellCode, '夹紧域常量（默认 200＝仿制清单口径・100–400 自有帽）').toContain('const PANEL_MIN = 100, PANEL_MAX = 400;');
+    expect(shellCode, '夹高单主人（clampSide 同款纪律——散出去＝两处各夹一遍迟早漂）')
+      .toContain('const clampPanel = (h: number) => Math.min(PANEL_MAX, Math.max(PANEL_MIN, h));');
+    expect(shellCode, '高度记忆键（UI 临时态——与侧栏宽度同档分档）').toContain("const PANEL_HEIGHT_KEY = 'vvh.wb.panelHeight';");
+    expect(shellCode, '默认高 200').toContain('const [panelHeight, setPanelHeight] = useState(200);');
+    expect(shellCode, '读档夹紧回放').toContain('setPanelHeight(clampPanel(v));');
+    expect(shellCode, '拖高抓手锚（pointer capture 跟手——侧栏 resizer 同款手法）').toContain('data-workbench-panel-resizer');
+    expect(shellCode, 'pointer capture（拖出面板外也跟手）').toMatch(/data-workbench-panel-resizer[\s\S]{0,200}onPointerDown/);
+    expect(shellCode, 'delta 量法（起点高−dy——⛔ 再算面板在窗口里的绝对几何，那套几何一改版就漂）')
+      .toContain('setPanelHeight(clampPanel(st.h - (e.clientY - st.y)));');
+    expect(shellCode, '落盘最新值（回调版真值，照侧栏）').toContain('setPanelHeight((h) => {');
+    expect(shellCode).toContain('localStorage.setItem(PANEL_HEIGHT_KEY, String(Math.round(h)));');
+    expect(shellCode, '高度经 CSS var 下发').toContain("rootRef.current?.style.setProperty('--ide-panel-h', `${Math.round(panelHeight)}px`);");
+    expect(ideCssCode, '面板高度吃同一颗 CSS var（默认 200）').toContain('height: var(--ide-panel-h, 200px);');
+    expect(ideCssCode, '拖高抓手 row-resize').toContain('cursor: row-resize;');
+  });
+
+  it('⑭c BottomPanel 结构与数据链（两 tab/三列行/空态/刷新钮/三触发/读失败错误脸）', () => {
+    const bp = readPanel();
+    const bpCode = stripComments(bp);
+    expect(bpCode, '唯一数据源＝bridgeCompileLogSnapshot（宿主 .vv/logs 留档——上次编译的真档）').toContain('bridgeCompileLogSnapshot()');
+    // 两 tab（问题/输出）——tab 锚双值（VS Code 面板横排）。
+    for (const v of ['problems', 'output']) {
+      expect(bpCode, `tab 锚 ${v}`).toContain(`data-workbench-panel-tab="${v}"`);
+    }
+    expect(bpCode, '刷新钮锚（② 号触发）').toContain('data-workbench-panel-refresh');
+    expect(bpCode, '刷新钮 codicon').toContain('codicon codicon-refresh');
+    expect(bpCode, '问题行＝icon（severity 分流 codicon-error/warning）').toContain("p.severity === 'error' ? 'codicon-error' : 'codicon-warning'");
+    expect(bpCode, '文件:行列（line=null 只念文件名）').toContain("{p.fileName}{p.line === null ? '' : `:${p.line}`}");
+    expect(bpCode, '消息列在场').toContain('data-workbench-panel-row');
+    expect(bpCode, '空态（留档无问题＝说真话）').toContain('data-workbench-panel-empty');
+    expect(bpCode, '输出 tab＝等宽滚动区').toContain('data-workbench-panel-log');
+    expect(bpCode, '读失败错误脸（⛔ 静默空面板装没事）').toContain('data-workbench-panel-error');
+    // 三触发共用 refresh 主人（⛔ 各拉一遍）：①挂载即读 ②手动刷新钮 ③vv-compile-done 窗口事件。
+    expect(bpCode, '①挂载触发（IdeShell panelOpen 挂/卸本面板——开＝读）').toContain('useEffect(() => { refresh(); }, [refresh]);');
+    expect(bpCode.match(/onClick=\{refresh\}/g)?.length, '②刷新钮真接 refresh 主人').toBe(1);
+    expect(bpCode, '③窗口事件监听（useHostCompile 收口派发的 vv-compile-done）').toContain("window.addEventListener('vv-compile-done', onDone)");
+    expect(bpCode, '卸载摘监听（⛔ 泄漏监听）').toContain("window.removeEventListener('vv-compile-done', onDone)");
+    // 失败真话：snap 一并清空＋错误脸（⛔ 拿上一次的旧档装作新读）＋卸载守卫（alive 同族）。
+    expect(bpCode, '失败＝snap 一并清空').toContain('setSnap(null); setErr(why(e));');
+    expect(bp, '卸载守卫 effect 体里复位（IdeShell alive 同款——StrictMode 模拟卸载后重挂回来还能活）')
+      .toContain('useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);');
+    // ⛔ 假动作/第二套通道反钉：面板只读留档桥——⛔ 自跑编译、⛔ 碰 hostFire 活通道、⛔ ideBus 开格
+    //（stripComments 只咬可执行码——头注 why 里写着那串不算回潮）。
+    expect(bpCode.includes('compileVerilog'), '底面板自跑编译回潮（编译是画布那颗引擎的事）').toBe(false);
+    expect(bpCode.includes('hostFire'), '底面板碰 hostFire 活通道回潮（它只读留档）').toBe(false);
+    expect(bpCode.includes('requestIdeOpen'), '底面板 ideBus 开格回潮（壳级总览——跳转锚在画布诊断区）').toBe(false);
+  });
+
+  it('⑭d 分工与编译收口派发（CanvasApp 诊断区原样・vv-compile-done 收口一颗主人・⛔ 跨窗）＋en 新键', () => {
+    // ⛔ 重复诊断渲染：画布格内诊断区原样保留（它锚真行号跳转＝「编译现场」；本刀⛔ 碰 CanvasApp）。
+    expect(read('src/canvas/CanvasApp.tsx'), '画布格诊断区仍在（data-compile-diagnostics——底面板是壳级总览，不是替代）').toContain('data-compile-diagnostics');
+    // 分工注在场（同一族 problems 数据两处消费——画布＝活态、底面板＝留档态；咬原文，⛔ stripComments）。
+    expect(readPanel(), 'BottomPanel 头注分工注').toContain('两处消费同一族 problems 数据');
+    // 派发钉：编译收口处 window.dispatchEvent（detail.problems＝本轮最终清单颗数）。
+    expect(compileCode, '编译收口派发 vv-compile-done')
+      .toContain("window.dispatchEvent(new CustomEvent('vv-compile-done', { detail: { problems: problems.length } }))");
+    expect(compileCode, '收口判据＝compiling 翻 false（成功/异常/绑定拦下/接口拦下四条结算路一颗主人盖住）')
+      .toContain('if (wasCompiling.current && !compiling)');
+    expect(compile, '⛔ 跨窗注在场（同窗口两格共享——跨窗走 hostFire/宿主推送那族通道）').toContain('⛔ 跨窗');
+    // en 新键（本刀点名——完备性闸双向咬着之外这里再钉在场）。
+    for (const k of ['面板', '切换问题面板', '问题', '诊断留档读不出：', '还没有编译日志——编译一次就会留档到这里。']) {
+      expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
+    }
+  });
+});

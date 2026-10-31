@@ -187,5 +187,20 @@ export function useHostCompile() {
     }
   }, []);
 
+  // R382／#202：编译收口的窗口内信号——同窗的壳底面板（BottomPanel）听这一枪去重读宿主留档。
+  // 为什么收在 effect 一颗主人：compile 的四条结算路（成功／异常 catch／绑定拦下／接口预检拦下）
+  // 都以「setProblems＋setCompiling(false)」同批收口，compiling 翻 false 那一拍 problems 已是本轮
+  // 最终清单——detail.problems 就是那颗数（面板拿它只当信号载荷，真值以 .vv/logs 档为准）。
+  // ⛔ 跨窗：这只发在本窗 window 上（同窗口两格共享——画布独立页没人听＝无害）；跨窗同步走
+  // hostFire／宿主推送那族通道，window 事件⛔ 兼任那颗差事。起手还原留档（restored）不走这枪
+  // （wasCompiling 本来就是 false——留档不是「这轮编译完了」）。
+  const wasCompiling = useRef(false);
+  useEffect(() => {
+    if (wasCompiling.current && !compiling) {
+      window.dispatchEvent(new CustomEvent('vv-compile-done', { detail: { problems: problems.length } }));
+    }
+    wasCompiling.current = compiling;
+  }, [compiling, problems]);
+
   return { compiling, circuitJson, srcFileMap, netlistVerilog, problems, yosysLog, restored, compile };
 }

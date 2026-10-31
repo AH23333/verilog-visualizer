@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R382（#202 P0 底部面板区刀）：VS Code 面板区仿制——编辑区下方面板（问题/输出两 tab・拖高 100-400・Ctrl+J 四路开关・编译完成窗口事件）——Q 代理单刀＋主控真机点验（2026-10-31）
+
+> 现读起因：仿制清单最大一块——VS Code 的 Problems/Output 面板区；此前诊断只活在画布格内。
+
+- **布局**：editor-host 纵向列＝上半 dockview＋下半面板（默认开 200px，拖高 100-400 delta 量法＋localStorage 记忆）；活动栏「面板」钮＋查看菜单「切换问题面板」＋命令面板 view.panel＋Ctrl+J——四路同一颗 panelOpen（闸钉恰 4 处）。
+- **BottomPanel.tsx**：两 tab 横排（问题带颗数角标）；问题 tab 三列可读（severity 图标/文件:行/消息）；输出 tab 等宽滚动；刷新钮。warning 新令牌 --ide-warning 双主题。
+- **数据链（诚实版）**：bridgeCompileLogSnapshot 唯一真源（宿主留档）；刷新三触发（打开/手动钮/vv-compile-done 窗口事件——useHostCompile 收口一颗主人派发，wasCompiling 判据盖四条结算路；⛔ 跨窗注在场）；读失败说真话；⛔ 重复渲染——画布诊断区原样保留（分工注两处）。
+- **真机点验（主控 CDP）**：面板装载＋两 tab＋空态「没有编译问题。」＋Ctrl+J 收起/展开＋刷新钮在场。
+- **读数（Q 亲跑）**：vitest **955/955**（+⑭四格）＋tsc rc=0＋build rc=0＋eslint 0 error。
+
 ## [未发布 Unreleased] — R381（#202 P0 命令面板刀）：cmdk 双模（Ctrl+Shift+P 命令／Ctrl+P 文件快开）＋三键底座＋中框变真钮——主控亲改＋真机全链点验（2026-10-31）
 
 > 现读起因：command center 自 R359 是死的 div（title 自认「P1 接入 cmdk 后可用」）——北极星「仿制 VS Code 装上扩展后的效果」下，命令面板是招牌交互，转正。

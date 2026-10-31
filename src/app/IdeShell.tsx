@@ -21,6 +21,8 @@ import Home from './Home';
 // R376／#202：AI 面板本体（assistant-ui custom runtime 桥 agentHost 的 NDJSON 事件流——
 // runtime 桥/事件翻译/审批状态行都住 AIPanel.tsx，本文件保持瘦）。
 import AIPanel from './AIPanel';
+// R382／#202：底面板本体（问题/输出两 tab——数据链/刷新三触发/分工 why 都在那颗文件头注）。
+import BottomPanel from './BottomPanel';
 
 /**
  * R362／#202：桌面壳 IDE 框架主人（推翻重做刀）——app.html 直启这一颗，双态路由死。
@@ -62,6 +64,15 @@ import AIPanel from './AIPanel';
  * R377／#202：ideBus 第四档 kind:'src'（AI 面板 file_edit 卡的「在源码格打开」）——源码格打开
  *   抽成 openSource 主人（H 刀按 params.path 认格/去重的逻辑原样搬），侧栏激活与总线来件共用这一颗；
  *   ideBus.ts 详注见那边。
+ * R382／#202：底部面板区（VS Code 面板形——仿制清单最大一块）：ide-editor-host 变纵向 flex 列＝
+ *   上半 .ide-editor-main（dockview 编辑区）＋下半 .ide-bottom-panel（BottomPanel 整颗——两 tab：
+ *   问题＝宿主留档 problems 清单／输出＝yosysLog 等宽滚动区）。面板可开合（活动栏「面板」钮＋
+ *   「查看」菜单「切换问题面板」＋命令面板 view.panel＋Ctrl+J 全局键位——四路同一颗 panelOpen）
+ *   可拖高（上缘 resizer・pointer capture・100–400 夹紧・localStorage 'vvh.wb.panelHeight' 记忆
+ *   ——侧栏 resizer 同款手法）。数据链＝bridgeCompileLogSnapshot（宿主 .vv/logs 留档），编译收口
+ *   由 useHostCompile 派发 vv-compile-done 窗口事件（同窗口两格共享——⛔ 跨窗）触发面板重读。
+ *   画布格内诊断区原样保留（锚真行号跳转的「编译现场」），底面板＝壳级总览——两处分工见
+ *   BottomPanel 头注。
  */
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（裁长度：侧栏⛔ 把布局撑破）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
@@ -73,6 +84,12 @@ const SIDE_MIN = 170, SIDE_MAX = 480;
 const SIDE_WIDTH_KEY = 'vvh.wb.sideWidth';
 /** 夹宽（读档与拖拽共用一颗主人——散出去＝两处各夹一遍迟早漂）。 */
 const clampSide = (w: number) => Math.min(SIDE_MAX, Math.max(SIDE_MIN, w));
+/** R382：底面板高度夹紧域（默认 200＝仿制清单口径；100–400 自有帽——拖太高编辑区没地方住）。 */
+const PANEL_MIN = 100, PANEL_MAX = 400;
+/** 底面板高度记忆键（UI 临时态走 localStorage——与侧栏宽度同档分档）。 */
+const PANEL_HEIGHT_KEY = 'vvh.wb.panelHeight';
+/** 夹高（读档与拖拽共用一颗主人——clampSide 同款纪律）。 */
+const clampPanel = (h: number) => Math.min(PANEL_MAX, Math.max(PANEL_MIN, h));
 /** 主题档位记忆键（与 IdeShell 的 toggle 共用；app.html 先行脚本读同一颗）。 */
 const THEME_KEY = 'vvh.ide.theme';
 /** 空清单包（非桌面壳/桥失败两处的落底值——total 0・无帽话；真失败脸由 sideErr 说）。R368 起
@@ -369,6 +386,10 @@ export default function IdeShell() {
   const [sideWidth, setSideWidth] = useState(300);
   // AI 辅助栏（右侧）：诚实占位可开合（活动栏「AI 面板」那颗／「查看」菜单同一颗 toggle）。
   const [auxOpen, setAuxOpen] = useState(true);
+  // R382：底面板（问题/输出）显隐＋高度——开合四路同一颗 panelOpen（活动栏「面板」钮／「查看」
+  // 菜单「切换问题面板」／命令面板 view.panel／Ctrl+J 全局键位）；高度可拖 100–400（见 resizer）。
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelHeight, setPanelHeight] = useState(200);
   // R362：主题档位（'dark'＝缺省正本；读档失败＝dark——⛔ 拿异常炸框架）。
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try { return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
@@ -390,13 +411,18 @@ export default function IdeShell() {
     return () => { delete document.body.dataset.ideShell; };
   }, [theme]);
   const rootRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { // 读档：记过的宽度回放（隐私模式读不进＝用默认宽，⛔ 抛出炸工作台）。
+  useEffect(() => { // 读档：记过的宽度/面板高回放（隐私模式读不进＝用默认值，⛔ 抛出炸工作台）。
     try {
       const v = Number(localStorage.getItem(SIDE_WIDTH_KEY));
       if (Number.isFinite(v) && v > 0) setSideWidth(clampSide(v));
     } catch { /* localStorage 不可用＝默认宽 */ }
+    try {
+      const v = Number(localStorage.getItem(PANEL_HEIGHT_KEY));
+      if (Number.isFinite(v) && v > 0) setPanelHeight(clampPanel(v));
+    } catch { /* localStorage 不可用＝默认高 */ }
   }, []);
   useEffect(() => { rootRef.current?.style.setProperty('--ide-side', `${Math.round(sideWidth)}px`); }, [sideWidth]);
+  useEffect(() => { rootRef.current?.style.setProperty('--ide-panel-h', `${Math.round(panelHeight)}px`); }, [panelHeight]);
   // 拖宽（pointer capture——拖出侧栏外也跟手；实时夹紧）。
   const dragging = useRef(false);
   const onResizeDown = (e: RPointerEvent<HTMLDivElement>) => {
@@ -413,6 +439,27 @@ export default function IdeShell() {
     setSideWidth((w) => { // 落盘最新值（回调版拿拖完的真值，⛔ 拿渲染快照）。
       try { localStorage.setItem(SIDE_WIDTH_KEY, String(Math.round(w))); } catch { /* 写不进＝内存里还留着 */ }
       return w;
+    });
+  };
+  // R382：底面板拖高（上缘横条・pointer capture 照侧栏 resizer 同款手法）。量法＝delta：高度＝
+  // 起点高−（现 y−起点 y），往上拖＝加高——布局偏移变了也算得对（⛔ 再算一遍面板在窗口里的
+  // 绝对几何，那套几何一改版就漂）；实时夹紧 100–400，落盘照侧栏（回调版真值）。
+  const panelDrag = useRef<{ y: number; h: number } | null>(null);
+  const onPanelResizeDown = (e: RPointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    panelDrag.current = { y: e.clientY, h: panelHeight };
+  };
+  const onPanelResizeMove = (e: RPointerEvent<HTMLDivElement>) => {
+    const st = panelDrag.current;
+    if (!st) return;
+    setPanelHeight(clampPanel(st.h - (e.clientY - st.y)));
+  };
+  const onPanelResizeUp = () => {
+    if (!panelDrag.current) return;
+    panelDrag.current = null;
+    setPanelHeight((h) => {
+      try { localStorage.setItem(PANEL_HEIGHT_KEY, String(Math.round(h))); } catch { /* 写不进＝内存里还留着 */ }
+      return h;
     });
   };
   // 源码/文档两节可折叠（VS Code 侧栏 section 形——节头点击折叠/展开）。
@@ -552,6 +599,7 @@ export default function IdeShell() {
       if (e.shiftKey && k === 'p') { e.preventDefault(); setPalette({ open: true, mode: 'commands' }); }
       else if (!e.shiftKey && k === 'p') { e.preventDefault(); setPalette({ open: true, mode: 'files' }); }
       else if (!e.shiftKey && k === 'b') { e.preventDefault(); setSideOpen((v) => !v); }   // VS Code 缺省 Ctrl+B＝侧栏开关
+      else if (!e.shiftKey && k === 'j') { e.preventDefault(); setPanelOpen((v) => !v); }  // R382：VS Code 缺省 Ctrl+J＝面板开关
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -563,6 +611,7 @@ export default function IdeShell() {
     { id: 'doc.new', group: t('工程'), title: t('新建电路文档'), run: () => { void bridgeNewDoc('circuit').then((r) => requestIdeOpen({ kind: 'doc', path: r.opened })); } },
     { id: 'view.explorer', group: t('视图'), title: t('切换资源管理器'), keybinding: 'Ctrl+B', run: () => setSideOpen((v) => !v) },
     { id: 'view.aux', group: t('视图'), title: t('切换 AI 面板'), run: () => setAuxOpen((v) => !v) },
+    { id: 'view.panel', group: t('视图'), title: t('切换问题面板'), keybinding: 'Ctrl+J', run: () => setPanelOpen((v) => !v) },
     { id: 'view.theme', group: t('视图'), title: t('切换主题'), run: () => toggleTheme() },
     { id: 'view.canvas', group: t('视图'), title: t('打开空白画布'), run: () => requestIdeOpen({ kind: 'canvas', src: null }) },
     { id: 'window.minimize', group: t('窗口'), title: t('最小化'), run: () => desktopInvoke('vvh_window_control', { op: 'minimize' }) },
@@ -758,7 +807,7 @@ export default function IdeShell() {
   };
   return (
     <div className="ide-shell" data-workbench-root ref={rootRef}>
-      <TitleBar sideOpen={sideOpen} auxOpen={auxOpen} onToggleSide={() => setSideOpen((v) => !v)} onToggleAux={() => setAuxOpen((v) => !v)} onToggleTheme={toggleTheme} onOpenPalette={() => openPalette('commands')} />
+      <TitleBar sideOpen={sideOpen} auxOpen={auxOpen} panelOpen={panelOpen} onToggleSide={() => setSideOpen((v) => !v)} onToggleAux={() => setAuxOpen((v) => !v)} onTogglePanel={() => setPanelOpen((v) => !v)} onToggleTheme={toggleTheme} onOpenPalette={() => openPalette('commands')} />
       <div className="ide-body">
         {/* 活动栏（48px・真功能钮）：资源管理器 toggle／AI 面板 toggle／栏底主题切换——⛔ 假装饰图标。 */}
         <nav className="ide-activitybar" data-workbench-activitybar>
@@ -766,6 +815,9 @@ export default function IdeShell() {
             title={t('资源管理器')} onClick={() => setSideOpen((v) => !v)}><span className="codicon codicon-files" /></button>
           <button className={'ide-ab-btn' + (auxOpen ? ' ide-ab-active' : '')} data-workbench-toggle-aux
             title={t('AI 面板')} onClick={() => setAuxOpen((v) => !v)}><span className="codicon codicon-hubot" /></button>
+          {/* R382：底面板 toggle（codicon-layout-panel＝@vscode/codicons 真名——活动栏四路开关之一）。 */}
+          <button className={'ide-ab-btn' + (panelOpen ? ' ide-ab-active' : '')} data-workbench-toggle-panel
+            title={t('面板')} onClick={() => setPanelOpen((v) => !v)}><span className="codicon codicon-layout-panel" /></button>
           <div className="ide-ab-spacer" />
           <button className="ide-ab-btn" data-ide-toggle-theme title={t('切换主题')} onClick={toggleTheme}>
             <span className="codicon codicon-color-mode" />
@@ -807,8 +859,19 @@ export default function IdeShell() {
               onPointerDown={onResizeDown} onPointerMove={onResizeMove} onPointerUp={onResizeUp} />
           </aside>
         )}
+        {/* R382：编辑区变纵向 flex 列＝上半 dockview 编辑区＋下半底面板（panelOpen 收起时 main 独占；
+            面板挂/卸即 BottomPanel 的①号触发——开＝读宿主留档）。resizer 是面板上缘 4px 横条。 */}
         <div className="ide-editor-host" data-workbench-editor>
-          <DockviewReact className="dockview-theme-vs" components={components} onReady={onReady} />
+          <div className="ide-editor-main">
+            <DockviewReact className="dockview-theme-vs" components={components} onReady={onReady} />
+          </div>
+          {panelOpen && (
+            <section className="ide-bottom-panel" data-workbench-panel-area>
+              <BottomPanel />
+              <div className="ide-panel-resizer" data-workbench-panel-resizer
+                onPointerDown={onPanelResizeDown} onPointerMove={onPanelResizeMove} onPointerUp={onPanelResizeUp} />
+            </section>
+          )}
         </div>
         {auxOpen && (
           <aside className="ide-aux" data-workbench-ai>

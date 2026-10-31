@@ -9,18 +9,20 @@ import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
  * 左＝菜单栏（真功能下拉：「文件」「查看」——⛔ 编 VS Code 那排「编辑/转到/运行/终端」假菜单）｜
  * 中＝command center 形（工程名・真搜索＝P1 的 cmdk 刀，本刀诚实占位：⛔ 画成可点按钮而无动作）｜
  * 右＝窗口控制三颗（vvh_window_control command）。
- * 「查看」菜单＝真 toggle（资源管理器/AI 面板带勾态）＋切换主题（IdeShell 主题档位主人）。
+ * 「查看」菜单＝真 toggle（资源管理器/AI 面板/底面板〔R382「切换问题面板」〕带勾态）＋切换主题（IdeShell 主题档位主人）。
  * ⚠ `window.__TAURI__` 只经 desktop.ts 的 desktopInvoke 摸（R166 纪律）；图标＝@vscode/codicons（⛔ lucide）。
  */
 
 /** 「文件」「查看」两颗菜单的项——每颗都是真功能（⛔ 假菜单项）；checked＝「查看」那排 toggle 的勾态。 */
 interface MenuEntry { label: string, action?: () => void, separator?: boolean, checked?: boolean }
 
-export default function TitleBar({ sideOpen, auxOpen, onToggleSide, onToggleAux, onToggleTheme, onOpenPalette }: {
+export default function TitleBar({ sideOpen, auxOpen, panelOpen, onToggleSide, onToggleAux, onTogglePanel, onToggleTheme, onOpenPalette }: {
   sideOpen: boolean,
   auxOpen: boolean,
+  panelOpen: boolean,          // R382：底面板（问题/输出）勾态——IdeShell 的 panelOpen 同一颗
   onToggleSide: () => void,
   onToggleAux: () => void,
+  onTogglePanel: () => void,   // R382：与活动栏「面板」钮／命令面板 view.panel／Ctrl+J 同一颗 toggle
   onToggleTheme: () => void,
   onOpenPalette: () => void,   // R381：中框点击＝开命令面板（VS Code 同款；Ctrl+Shift+P 同一颗）
 }) {
@@ -57,6 +59,7 @@ const plain = (p: string) => p.replace(/^\\\\\?\\/, '');
   const viewMenu: MenuEntry[] = [
     { label: t('资源管理器'), action: onToggleSide, checked: sideOpen },
     { label: t('AI 面板'), action: onToggleAux, checked: auxOpen },
+    { label: t('切换问题面板'), action: onTogglePanel, checked: panelOpen },   // R382：底面板（问题/输出两 tab）
     { label: '', separator: true },
     { label: t('切换主题'), action: onToggleTheme },
   ];

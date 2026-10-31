@@ -1,0 +1,126 @@
+/**
+ * R382／#202：底部面板区本体（VS Code 面板形——编辑区下半，两 tab：问题／输出；样式住 ide.css）。
+ *
+ * 数据链（诚实版）：唯一数据源＝bridgeCompileLogSnapshot()（桌面宿主 .vv/logs 的编译留档——
+ * 「上次编译」的真档）。⛔ 面板自己不跑编译（compileVerilog 是画布那颗引擎）、⛔ 碰画布格那份
+ * 活 problems state——本面板是**壳级总览**（留档态），画布格内的诊断区（data-compile-diagnostics）
+ * 原样保留：它锚着真行号跳转，是「编译现场」。两处消费同一族 problems 数据（画布＝活态、
+ * 这里＝留档态），分工的另一半见 useHostCompile 头上的 restored 注。
+ *
+ * 刷新三触发（共用一颗 refresh 主人——⛔ 各拉一遍）：
+ *   ① 面板打开＝挂载拉一遍（IdeShell 的 panelOpen 挂/卸本面板——收起＝歇着，开＝读真档）；
+ *   ② 头部手动刷新钮（codicon-refresh）；
+ *   ③ 编译完成窗口事件 vv-compile-done（useHostCompile 编译收口处 dispatch——同窗口两格共享的
+ *     窗口内信号；画布独立页无人听＝无害；⛔ 跨窗——跨窗同步走 hostFire／宿主推送那族通道）。
+ * 收到信号后重读留档（detail.problems 只是信号载荷，真值以 .vv/logs 档为准——档案才是真源）。
+ *
+ * 快照读取失败＝面板说真话（「诊断留档读不出：why」上屏——⛔ 静默空面板装没事）。
+ * 锚纪律（R204/R369 同族）：新锚一律 data-workbench-panel-* 结构锚；⛔ 新增 data-testid（TID_PIN
+ * 只收活闸 .cjs 引用的颗）。图标＝@vscode/codicons（⛔ lucide 混进 app 壳）。
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { bridgeCompileLogSnapshot, type CompileLogSnapshot } from '../lib/host/desktop';
+import { t } from '../i18n';
+
+/** 宿主那句带 `[API_*]` 的失败串原样上屏（IdeShell why 同款主人——裁长度防把面板撑破）。 */
+const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
+
+/** 留档 problems 的窄化形（与 useHostCompile 起手还原同族判据——宿主档案是外来数据，
+ *  缺字段/型不对＝跳过那颗；severity 非 'warning' 一律按 error 收，别让脏值炸渲染）。 */
+interface PanelProblem { fileName: string; line: number | null; message: string; severity: 'error' | 'warning' }
+const narrowProblems = (raw: unknown[]): PanelProblem[] => {
+  const out: PanelProblem[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const it = item as { fileName?: unknown; line?: unknown; message?: unknown; severity?: unknown };
+    if (typeof it.fileName !== 'string' || typeof it.message !== 'string') continue;
+    out.push({
+      fileName: it.fileName,
+      line: typeof it.line === 'number' ? it.line : null,
+      message: it.message,
+      severity: it.severity === 'warning' ? 'warning' as const : 'error' as const,
+    });
+  }
+  return out;
+};
+
+export default function BottomPanel() {
+  const [tab, setTab] = useState<'problems' | 'output'>('problems');
+  const [snap, setSnap] = useState<CompileLogSnapshot | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  // 桥回包的「卸载后⛔ setState」守卫（IdeShell alive 同款——收面板那拍在途回包不许炸）。
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+
+  /** 刷新主人（三触发共用一颗）。失败：snap 一并清空＋错误脸说真话——⛔ 拿上一次的旧档装作新读。 */
+  const refresh = useCallback(() => {
+    setErr(null);
+    bridgeCompileLogSnapshot()
+      .then((s) => { if (alive.current) setSnap(s); })
+      .catch((e) => { if (alive.current) { setSnap(null); setErr(why(e)); } });
+  }, []);
+
+  // ① 面板打开＝挂载读一遍（IdeShell panelOpen 控制 mount——开面板即见最新留档）。
+  useEffect(() => { refresh(); }, [refresh]);
+  // ③ 编译完成窗口事件（useHostCompile 收口 dispatch 的 vv-compile-done——窗口内信号，⛔ 跨窗）。
+  useEffect(() => {
+    const onDone = () => refresh();
+    window.addEventListener('vv-compile-done', onDone);
+    return () => window.removeEventListener('vv-compile-done', onDone);
+  }, [refresh]);
+
+  const problems = narrowProblems(snap?.problems ?? []);
+  return (
+    <div className="vv-bp" data-workbench-panel-root>
+      {/* tab 条照 VS Code 面板横排（问题/输出）＋右上动作槽（刷新——② 号触发）。 */}
+      <div className="vv-bp-head">
+        <div className="vv-bp-tabs">
+          <button className={'vv-bp-tab' + (tab === 'problems' ? ' vv-bp-tab-active' : '')}
+            data-workbench-panel-tab="problems" onClick={() => setTab('problems')}>
+            {t('问题')}
+            {problems.length > 0 && <span className="vv-bp-badge" data-workbench-panel-badge>{problems.length}</span>}
+          </button>
+          <button className={'vv-bp-tab' + (tab === 'output' ? ' vv-bp-tab-active' : '')}
+            data-workbench-panel-tab="output" onClick={() => setTab('output')}>
+            {t('输出')}
+          </button>
+        </div>
+        <div className="vv-bp-actions">
+          <button className="vv-bp-act" data-workbench-panel-refresh title={t('刷新')} onClick={refresh}>
+            <span className="codicon codicon-refresh" />
+          </button>
+        </div>
+      </div>
+      {tab === 'problems' ? (
+        <div className="vv-bp-body" data-workbench-panel-body>
+          {err ? (
+            <p className="vv-bp-error" data-workbench-panel-error>{t('诊断留档读不出：')}{err}</p>
+          ) : problems.length === 0 ? (
+            <p className="vv-bp-empty" data-workbench-panel-empty>{t('没有编译问题。')}</p>
+          ) : (
+            /* 壳级总览行：icon（severity）＋文件:行＋消息 三列可读——⛔ 假装能跳（跳转锚在画布诊断区）。 */
+            <ol className="vv-bp-list" data-workbench-panel-list>
+              {problems.map((p, i) => (
+                <li key={i} className="vv-bp-row" data-workbench-panel-row>
+                  <span className={'codicon ' + (p.severity === 'error' ? 'codicon-error' : 'codicon-warning')} />
+                  <span className="vv-bp-file">{p.fileName}{p.line === null ? '' : `:${p.line}`}</span>
+                  <span className="vv-bp-msg">{p.message}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      ) : (
+        <div className="vv-bp-body" data-workbench-panel-body>
+          {err ? (
+            <p className="vv-bp-error" data-workbench-panel-error>{t('诊断留档读不出：')}{err}</p>
+          ) : snap?.log ? (
+            <pre className="vv-bp-log" data-workbench-panel-log>{snap.log}</pre>
+          ) : (
+            <p className="vv-bp-empty" data-workbench-panel-empty>{t('还没有编译日志——编译一次就会留档到这里。')}</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

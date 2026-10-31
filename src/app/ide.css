@@ -45,6 +45,7 @@
   /* misc */
   --ide-close-hover: #c42b1c;
   --ide-error: #f14c4c;
+  --ide-warning: #cca700;   /* R382：面板问题行 warning 图标（editorWarning.foreground Dark Modern 实值） */
   --ide-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
 }
 html[data-ide-theme='light'] {
@@ -74,6 +75,7 @@ html[data-ide-theme='light'] {
   --ide-tab-active-top: #005fb8;
   --ide-close-hover: #c42b1c;
   --ide-error: #e51400;
+  --ide-warning: #bf8803;   /* R382：同上（Light Modern 实值） */
   --ide-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
 }
 
@@ -89,8 +91,11 @@ html[data-ide-theme='light'] {
   overflow: hidden;
 }
 .ide-body { display: flex; min-height: 0; min-width: 0; }
-.ide-editor-host { flex: 1 1 auto; min-width: 0; min-height: 0; position: relative; }
-.ide-editor-host > * { width: 100%; height: 100%; }
+/* R382：编辑区变纵向 flex 列＝上半 .ide-editor-main（dockview 编辑区）＋下半 .ide-bottom-panel
+   （底面板・可开合/可拖高——面板收起时 main 独占，观感与旧形无异）。 */
+.ide-editor-host { flex: 1 1 auto; min-width: 0; min-height: 0; position: relative; display: flex; flex-direction: column; }
+.ide-editor-main { flex: 1 1 auto; min-height: 0; position: relative; }
+.ide-editor-main > * { width: 100%; height: 100%; }
 
 /* ── 活动栏（48px・VS Code 形：图标 24px 居中・激活亮＋左竖条・底部放全局钮） ─────────────── */
 .ide-activitybar {
@@ -608,3 +613,119 @@ html[data-ide-theme='light'] {
 .vv-palette .vv-palette-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vv-palette .vv-palette-kb { flex: none; font-size: 11px; color: var(--ide-chrome-muted); }
 .vv-palette [cmdk-empty] { padding: 12px; font-size: 13px; color: var(--ide-chrome-muted); }
+
+/* ── R382／#202：底部面板区（问题/输出两 tab——VS Code 面板形：tab 条 35px・右上动作槽・本体编辑器底色。
+      高度由 IdeShell 的 --ide-panel-h 下发（默认 200・可拖 100–400・localStorage 'vvh.wb.panelHeight'）。 ── */
+.ide-bottom-panel {
+  height: var(--ide-panel-h, 200px);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  position: relative;
+  background: var(--ide-editor);
+  border-top: 1px solid var(--ide-border);
+}
+/* 拖高抓手（上缘 4px 横条・pointer capture 跟手・夹紧与落盘主人住 IdeShell——侧栏 resizer 同款手法）。 */
+.ide-panel-resizer {
+  position: absolute;
+  top: -2px;
+  left: 0;
+  right: 0;
+  height: 4px;
+  cursor: row-resize;
+  z-index: 5;
+}
+.ide-panel-resizer:hover, .ide-panel-resizer:active { background: var(--ide-accent); }
+.vv-bp { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+/* tab 条（VS Code 面板横排：大写 11px・激活＝全色字＋底部 1px 强调线；角标＝问题颗数）。 */
+.vv-bp-head {
+  display: flex;
+  align-items: center;
+  height: 35px;
+  flex: none;
+  background: var(--ide-chrome);
+  border-bottom: 1px solid var(--ide-border);
+}
+.vv-bp-tabs { display: flex; align-items: stretch; height: 100%; min-width: 0; overflow: hidden; }
+.vv-bp-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  color: var(--ide-chrome-muted);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+.vv-bp-tab:hover { color: var(--ide-chrome-fg); }
+.vv-bp-tab.vv-bp-tab-active {
+  color: var(--ide-editor-fg);
+  box-shadow: inset 0 -1px 0 var(--ide-tab-active-top);   /* 激活下划线（panelTitle.activeBorder 同形） */
+}
+.vv-bp-badge {
+  min-width: 14px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--ide-input);
+  color: var(--ide-chrome-fg);
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 14px;
+  text-align: center;
+}
+.vv-bp-actions { margin-left: auto; display: flex; align-items: center; padding-right: 6px; }
+.vv-bp-act {
+  display: flex;
+  background: none;
+  border: none;
+  color: var(--ide-chrome-muted);
+  cursor: pointer;
+  padding: 4px;
+  font-size: 16px;
+  border-radius: 5px;
+}
+.vv-bp-act:hover { color: var(--ide-chrome-fg); background: var(--ide-list-hover); }
+.vv-bp-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background: var(--ide-editor);
+  color: var(--ide-editor-fg);
+  padding: 4px 0;
+}
+.vv-bp-list { margin: 0; padding: 0; list-style: none; }
+/* 壳级总览行（icon＋文件:行＋消息 三列——跳转锚在画布格诊断区，这里只求三列可读）。 */
+.vv-bp-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 3px 14px;
+  font-size: 13px;
+  line-height: 19px;
+}
+.vv-bp-row:hover { background: var(--ide-list-hover); }
+.vv-bp-row .codicon { font-size: 14px; flex: none; }
+.vv-bp-row .codicon-error { color: var(--ide-error); }
+.vv-bp-row .codicon-warning { color: var(--ide-warning); }
+.vv-bp-file { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ide-editor-muted); }
+.vv-bp-msg { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; color: var(--ide-editor-fg); }
+.vv-bp-empty { margin: 0; padding: 8px 14px; font-size: 13px; color: var(--ide-editor-muted); }
+.vv-bp-error { margin: 0; padding: 8px 14px; font-size: 13px; color: var(--ide-error); overflow-wrap: anywhere; }
+/* 输出 tab＝yosysLog 等宽滚动区（滚动归 .vv-bp-body；pre 只管排版）。 */
+.vv-bp-log {
+  margin: 0;
+  padding: 8px 14px;
+  font-family: 'Consolas', 'Cascadia Mono', 'JetBrains Mono', monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

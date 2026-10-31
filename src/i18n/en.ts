@@ -712,6 +712,12 @@ export const EN: Record<string, string> = {
   '没有匹配的项': 'No matching items',
   '切换资源管理器': 'Toggle Explorer',
   '切换 AI 面板': 'Toggle AI Panel',
+  // R382／#202：底部面板区（问题/输出两 tab——活动栏钮/「查看」菜单/命令面板/BottomPanel 空态与错误脸）
+  '面板': 'Panel',
+  '切换问题面板': 'Toggle Problems Panel',
+  '问题': 'Problems',
+  '诊断留档读不出：': 'Could not read the compile diagnostics archive: ',
+  '还没有编译日志——编译一次就会留档到这里。': 'No compile log yet — run one compile and it will be archived here.',
   '打开空白画布': 'Open Blank Canvas',
   '命令面板（Ctrl+Shift+P）': 'Command Palette (Ctrl+Shift+P)',
   '文档没能打开：': 'Could not open this document: ',
