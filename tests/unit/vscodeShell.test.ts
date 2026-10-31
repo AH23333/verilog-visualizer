@@ -313,7 +313,7 @@ describe('RPC 方法名表对账（前端 ↔ Extension Host）', () => {
   // R386（#202 三栏资源管理器·宿主数据源）添三颗：childrenOf／copyPath／setDocRole——桥面由
   // R387 并行刀先落（desktop.ts 的 bridgeChildrenOf/bridgeCopyPath/bridgeSetDocRole），同一条 deskLocal 纪律。
   const DESK_ONLY_RPC = ['agentConfig', 'agentRun'];
-  const DESK_LOCAL_RPC = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'childrenOf', 'copyPath', 'setDocRole'];
+  const DESK_LOCAL_RPC = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'childrenOf', 'copyPath', 'setDocRole', 'readAnyText'];   // R388：统一栏域外文本读
   const DESK_RPC = [...DESK_ONLY_RPC, ...DESK_LOCAL_RPC];
 
   it('两边都真抽到了名字（⛔ 正则失配造成的"两边都空 ⇒ 相等 ⇒ 绿"）', () => {

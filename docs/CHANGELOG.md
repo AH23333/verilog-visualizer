@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R388（#202 P0 任意文本读刀）：readAnyText 桥（统一文件栏域外文本可开可编——.json/Cargo.toml 等读写成对）——主控亲改（2026-10-31）
+
+> 现读起因：统一文件栏列了 .json 等配置文件，但 readSource 域界只认编译域＋.djs——域外文件点击＝编辑器格错误脸（V 刀诚实脸退路）。用户明令 .json 要能编辑。
+
+- **Rust readAnyText { path }**：任意扩展名（confinement 照族）＋2MB 帽＋二进制拒（前 8KB NUL 探针——⛔ 冒充文本）＋审计 auto；只读臂（写仍走 writeTextFile——R386 已放宽任意扩展名＝读写成对，⛔ 第二套写面）。
+- **desktop.ts** bridgeReadAnyText（deskLocal 家族）＋SourcePanel 读分流（isVerilogPath/.djs/.gate→readSource；域外→readAnyText）＋langOf 回落 plaintext（.json→json 高亮——⛔ 冒充 verilog）。
+- **登记**：tauriMirror/vscodeShell DESK_LOCAL_RPC 增 readAnyText。
+- **读数（本批亲跑）**：vitest **968/968**＋cargo **192/192**＋tsc rc=0＋build rc=0。
+- **在账**：真机探针（readAnyText RPC 端到端＋统一树点行开格）待复跑——探针自身回包键名/滚动时序两处假设修正后未再跑（上下文收口）。
+
 ## [未发布 Unreleased] — R387（#202 P0 三栏资源管理器刀）：资源管理器（全量懒树）＋编译源码＋沙盒文档三节＋多选/多文件拖拽＋复制剪切粘贴＋部件绑定菜单——V 代理单刀（2026-10-31）
 
 > 现读起因：用户裁决——仿 VS Code 装扩展的三栏（自带全量文件栏＋插件编译/沙盒两栏）＋完整文件交互（多选拖拽/粘贴/部件绑定）。

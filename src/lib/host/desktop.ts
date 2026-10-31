@@ -182,6 +182,12 @@ export interface ChildrenList { path: string, dirs: ChildrenDirEntry[], files: C
 export function bridgeChildrenOf(path: string): Promise<ChildrenList> {
   return rpc<ChildrenList>('childrenOf', { path });
 }
+/** `readAnyText` 回包（命名 interface——先例同上）。 */
+export interface AnyTextBody { name: string, content: string }
+/** 任意文本读（R388——统一文件栏域外文件：.json/Cargo.toml 等 readSource 域外扩展名；二进制宿主拒／2MB 帽）。 */
+export function bridgeReadAnyText(path: string): Promise<AnyTextBody> {
+  return rpc<AnyTextBody>('readAnyText', { path });
+}
 /** `copyPath` 回包（命名 interface——先例同上）。 */
 export interface CopyReceipt { path: string, bytes: number }
 /** 字节复制（无扩展名限制——.json/.png 照拷；目录能否整夹拷由宿主臂定，拒单 why 原文进错误脸）。

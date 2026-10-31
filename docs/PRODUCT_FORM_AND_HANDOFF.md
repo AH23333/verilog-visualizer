@@ -3745,3 +3745,9 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - r83 退役账归档（五格 UNVERIFIED 的档头账随批落）。
 - 读数：vitest 964/964＋tsc/build rc=0＋ideShell 60/60。
 - **队列现读（下一刀）**：#161 → #181 → #202（R385 tab 交互已落；候命＝fileService 抽象层／explorer 全文件列示（域界需裁决）／r336 重写／diff 预览卡→push（等用户））；在册开放三颗
+
+## 8I35. R388（#202 P0 任意文本读刀）：readAnyText 桥（统一栏域外文本可开可编，主控亲改，2026-10-31）
+
+- Rust：readAnyText（任意扩展/confinement/2MB 帽/NUL 二进制拒/审计）；desktop bridgeReadAnyText；SourcePanel 读分流（域内 readSource/域外 readAnyText）＋langOf 回落 plaintext；DESK_LOCAL_RPC 增读桥。
+- 读数：vitest 968/968＋cargo 192/192＋tsc/build rc=0。在账：真机探针复跑（探针自身两处假设修正后未再跑）。
+- **队列现读（下一刀）**：#161 → #181 → #202（R388 已落＝统一栏点开可编成对；候命＝真机探针复跑→fileService 抽象层→r336 重写→diff 预览卡→push（等用户））；在册开放三颗

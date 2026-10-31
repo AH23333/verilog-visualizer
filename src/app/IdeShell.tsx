@@ -5,10 +5,11 @@ import 'dockview-react/dist/styles/dockview.css';
 import { Tree, type NodeApi, type TreeApi } from 'react-arborist';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
-import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeWriteTextFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, desktopInvoke, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
+import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeReadAnyText, bridgeWriteTextFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, desktopInvoke, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import CanvasApp from '../canvas/CanvasApp';
 import CommandPalette, { type PaletteItem, type PaletteMode } from './CommandPalette';   // R381：命令面板＋文件快开（cmdk）
+import { isVerilogPath } from '../../shared/verilogDomain';   // R388：读分流域界主人（shared 唯一一份）
 import DocApp from '../doc/DocApp';
 import { requestIdeOpen, onIdeOpen } from './ideBus';
 // R368：侧栏层级树合成器（平铺 relpath → 文件夹/叶子树；叶子 id 契约见 explorerTree.ts 注）。
@@ -209,7 +210,12 @@ function SourcePanel(props: IDockviewPanelProps) {
     if (editorRef.current?.getModel()) return;
     let live = true;
     setBody(null); setErr(null); setSaveErr(null);
-    bridgeReadSource(path)
+    // R388 读分流：编译域文件（.v/.sv/.vh＋.djs/.gate）走 readSource（域内真源，绑定锚语义在）；
+    // 统一文件栏的**域外文本**（.json/Cargo.toml/md…）走 readAnyText（R388 任意文本读——写侧
+    // writeTextFile R386 已放宽任意扩展名＝读写成对）。二进制/超帽＝宿主拒单原样上屏（诚实脸）。
+    const domainFile = isVerilogPath(path) || /\.(djs|gate)$/i.test(path);
+    const read = domainFile ? bridgeReadSource(path) : bridgeReadAnyText(path);
+    read
       .then((r) => { if (live) setBody(r.content); })
       .catch((e) => { if (live) setErr(why(e)); });
     return () => { live = false; };

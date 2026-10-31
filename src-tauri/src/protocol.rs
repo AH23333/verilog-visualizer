@@ -2679,10 +2679,36 @@ fn delete_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
 /// 单目录 childrenOf 帽（R386）：一枪交回的条目数上限。产品裁量（与 SCAN_CAP 同族——够用且
 /// ⛔ 把 node_modules 一层灌爆 webview）；帽只咬**回包**，盘上一个字节不多读少读，超帽＝
 /// `truncated:true` 照样回前 5000（诚实那半句由前端念）。
+const READ_ANY_BYTES_CAP: u64 = 2 * 1024 * 1024;   // R388：任意文本读帽（2MB——源码/配置量级，二进制大件⛔）
 const DIR_CHILDREN_CAP: usize = 5000;
 /// copyPath 的字节帽（R386）：复制过网要整颗读进内存（盖前快照照网那一支），帽与删面同族
 /// （DELETE_SNAPSHOT_BYTES_CAP＝64MB——"够用且⛔ 让网长成盘洞"的同一条裁量）。
 const COPY_BYTES_CAP: u64 = 64 * 1024 * 1024;
+
+/// readAnyText 桌面实装（R388）：统一文件栏域外文本读——任意扩展名（confinement 照族），
+/// 2MB 帽＋二进制拒（前 8KB 含 NUL＝不冒充文本）；审计 auto。只读臂（写仍走 writeTextFile，
+/// R386 已放宽任意扩展名——读写成对，⛔ 第二套写面）。
+fn read_any_text(root: &Path, args: Value) -> Result<Value, String> {
+    let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
+    if raw.is_empty() {
+        return Err(errf("BAD_ARGS", "readAnyText 的 path ⛔ 是空串（根目录是目录不是文件）"));
+    }
+    let rel = api_rel(raw)?;
+    let path = root.join(&rel);
+    if !path.is_file() {
+        return Err(errf("NOT_FOUND", format!("readAnyText 没读：{rel} 不是文件（目录走 childrenOf）")));
+    }
+    let meta = fs::metadata(&path).map_err(|e| errf("HANDLER_ERROR", format!("readAnyText 没读：{rel}（{e}）")))?;
+    if meta.len() > READ_ANY_BYTES_CAP {
+        return Err(errf("TOO_LARGE", format!("readAnyText 没读：{rel} 共 {} 字节超帽 {READ_ANY_BYTES_CAP}（大文件⛔ 文本预览）", meta.len())));
+    }
+    let bytes = fs::read(&path).map_err(|e| errf("HANDLER_ERROR", format!("readAnyText 没读：{rel}（{e}）")))?;
+    if bytes[..bytes.len().min(8192)].contains(&0) {
+        return Err(errf("BAD_REQUEST", format!("readAnyText 没读：{rel} 是二进制文件——文本编辑器⛔ 冒充能看")));
+    }
+    let content = String::from_utf8_lossy(&bytes).into_owned();
+    Ok(json!({ "name": rel, "content": content }))
+}
 
 /// childrenOf 桌面实装（R386）：**懒加载一目录**——VS Code ExplorerItem 懒模型同构（展开一层取一层，
 /// 本 RPC ⛔ 递归＝symlink 环天然死不了递归；readdir 的 file_type 只判 is_dir/is_file，符号链接
@@ -2953,6 +2979,9 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &Sp
             Ok(json!({ "sources": items, "total": total, "truncated": truncated }))
         }
         "readSource" => read_source(root, args),
+        // R388：统一文件栏任意文本读（.json/Cargo.toml 等域外文件——readSource 只认编译域＋.djs，
+        // 统一树点开域外文本文件要走这颗；二进制当场拒（NUL 探针），⛔ 冒充文本。
+        "readAnyText" => read_any_text(root, args),
         "openDoc" => open_doc_at(root, args, fx),
         "newDoc" => new_doc_at(root, args, fx),
         "jumpToSource" => jump_to_source_at(root, args, fx),
