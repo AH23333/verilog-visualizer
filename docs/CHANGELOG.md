@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R401（击破束一二三连刀）：I1 引擎门闸＋I3 挂回应答环＋I4 面板业务六颗＋I9 错误页出口＋I7 清场（2026-10-31）
+
+- I1（真窗头号尸）：Canvas 加 engineReady 门闸（ensureDigitalJS 缝＋守卫＋依赖重跑），工作台内联渲染不再裸 new；I9/I2：错误页补「重新加载窗口」真出口；I3：app/main.tsx 挂回 desktop.ts（R367 断线合上，角标/浮卡随自装）；I4：ideBus 新缝 VV_CANVAS_CMD＋面板「电路」六颗＋CanvasApp 接收（compile 重放最近真源、无输入说真话）；I7：r333 尾清本轮＋现存残骸删（gitignored 测试产物）。
+- 新文案 10 对过完备闸（首跑咬孤儿一枚＝没包 t()，补使用点非删键）。四面绿：vitest 969/969・build 0・r369 13/13・r370 9/9・cargo 194/194。
+- **⚠ 真窗复验挂起**：新实例已起但用户游戏全屏——按纪律不抢前台；I1/I3/I4/I9 销行候真窗一点。见 §8IF。⛔ push。
+
+---
+
 ## [未发布 Unreleased] — R400（静态采集批二·仅查不修）：I3 根因闭环——宿主窗没挂 status 应答环（R367 删 desktop.ts 入口遗留双重断线）（2026-10-31）
 
 - statusDock→rpc('status') 对岸无人接：installDesktopBridge 唯一挂点在子窗工厂（protocol.rs:278），宿主窗 index.html 的 desktop.ts script 被 R367 删、app-boot 也不引——**R195 真窗验过的角标被 R367 拆了，969 单测+假宿主闸全拦不住**（闸走 _dochost 自答不经真桥）＝"修那个坏这个"教科书案例。

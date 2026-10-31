@@ -228,7 +228,9 @@ async function main() {
   try { ws.close(); } catch { /* 收尾不揪 */ }
 }
 
+// R401／I7：收口清本轮证人档（旧设计只"起手清上一轮"——跑完留档会在用户树里现形）
 main().then(() => {
+  try { fs.unlinkSync(path.join(DEV_ROOT, docName)); } catch { /* 清不掉＝下一轮起手兜底 */ }
   console.log(`${pass} PASS / ${fail} FAIL`);
   process.exit(fail === 0 ? 0 : 1);
 }).catch((e) => {

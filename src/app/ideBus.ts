@@ -36,3 +36,15 @@ export function onIdeOpen(handler: (d: IdeOpenDetail) => void): () => void {
   window.addEventListener(IDE_OPEN_EVENT, h);
   return () => window.removeEventListener(IDE_OPEN_EVENT, h);
 }
+
+// R401／I4：全局命令→画布格的广播缝（面板/快捷键都走这颗，⛔ 第二套路由）。
+export const VV_CANVAS_CMD = 'vv-canvas-cmd';
+export type CanvasCmd = 'compile' | 'exportSvg' | 'exportJson' | 'exportNetlist' | 'simToggle' | 'simStep';
+export function requestCanvasCmd(cmd: CanvasCmd): void {
+  window.dispatchEvent(new CustomEvent(VV_CANVAS_CMD, { detail: { cmd } }));
+}
+export function onCanvasCmd(h: (cmd: CanvasCmd) => void): () => void {
+  const fn = (ev: Event) => h((ev as CustomEvent).detail.cmd);
+  window.addEventListener(VV_CANVAS_CMD, fn);
+  return () => window.removeEventListener(VV_CANVAS_CMD, fn);
+}

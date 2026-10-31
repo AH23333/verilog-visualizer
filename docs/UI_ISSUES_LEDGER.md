@@ -4,14 +4,14 @@
 
 | # | 级别 | 症状（用户视角） | 证据 | 根因线索（仅诊断未修） | 状态 |
 |---|------|----------------|------|----------------------|------|
-| I1 | **P0** | **双击打开电路文档＝整个应用崩**（ErrorBoundary 全屏"应用遇到了意外错误"） | 真窗复现×1（2026-10-31 10:2x，点沙盒文档 r333-witness djs）；969 单测/活闸全绿**都没拦住** | 报错 `Cannot read properties of undefined (reading 'Circuit')` ⇔ `src/lib/digitaljs.d.ts` 的 `Circuit: new(json,opts)`——**digitaljs 引擎全局在真窗里 undefined**（wasm/资产在 tauri 窗口加载断链的嫌疑最大）；那颗 djs 本身健康（54KB/106 cells/JSON 可解析） | ☐ 待击破 |
-| I2 | **P0**（随 I1） | 错误页上"重试"按钮空枪——点了仍是错误页 | 真窗亲点×1 | 重试未重载引擎/未回欢迎页；ErrorBoundary 的 reset 在崩溃源（模块级 undefined）下必然复崩 | ☐ |
+| I1 | **P0** | **双击打开电路文档＝整个应用崩**（ErrorBoundary 全屏"应用遇到了意外错误"） | 真窗复现×1（2026-10-31 10:2x，点沙盒文档 r333-witness djs）；969 单测/活闸全绿**都没拦住** | 报错 `Cannot read properties of undefined (reading 'Circuit')` ⇔ `src/lib/digitaljs.d.ts` 的 `Circuit: new(json,opts)`——**digitaljs 引擎全局在真窗里 undefined**（wasm/资产在 tauri 窗口加载断链的嫌疑最大）；那颗 djs 本身健康（54KB/106 cells/JSON 可解析） | **已修待真窗复验（R401）**：Canvas 引擎门闸（engineReady＋ensureDigitalJS＋依赖数组）——束二挂环后真窗验 |
+| I2 | **P0**（随 I1） | 错误页上"重试"按钮空枪——点了仍是错误页 | 真窗亲点×1 | 重试未重载引擎/未回欢迎页；ErrorBoundary 的 reset 在崩溃源（模块级 undefined）下必然复崩 | ☐ 随 I1 复验 |
 | I3 | P1 | 状态栏常年显示"姿态读数：问不出（status 读取失败）" | 真窗两时点（开窗即见、崩溃后仍在） | status RPC 真窗读挂——假宿主闸 A 级≠真窗 A 级的活例（R396 口径） | ☐ |
-| I4 | P1 | 命令面板只有 12 颗框架命令——编译/导出/仿真/绑定等业务命令**零入口** | 真窗 Ctrl+Shift+P 实拍（清单在册：工程3+视图5+窗口3+1） | paletteCommands 硬编框架颗；MAP W1 由推断升实证 | ☐ |
+| I4 | P1 | 命令面板只有 12 颗框架命令——编译/导出/仿真/绑定等业务命令**零入口** | 真窗 Ctrl+Shift+P 实拍（清单在册：工程3+视图5+窗口3+1） | paletteCommands 硬编框架颗；MAP W1 由推断升实证 | **已修待真窗复验（R401）**：面板补电路组六颗（compile/sim×2/export×3）经 ideBus 新缝 VV_CANVAS_CMD 广播，CanvasApp 接收重放 |
 | I5 | P2 | AI 面板是**独立 OS 浮窗**（自带标题栏/最大化），不在 dockview 布局区 | 真窗截图 | 与 #202 裁决一"布局全套 dockview"对不上形——**先问主控是否故意**再定击破 | ☐ 待裁决 |
 | I6 | P2 | 窗口焦点脆：真窗自动化每次操作前须先 switch，否则键击打进别的窗（实测 Ctrl+Shift+P 落到 Zed） | 本巡检过程实录 | 桌面壳无"点击置顶/防误触"约束＋多窗并存；影响后续一切真窗验证的写法 | ☐ 记验证方法论 |
-| I7 | P2 | 测试残骸进用户树：工程根里躺着 `r333-witness-*.djs`（54KB 见证档），欢迎页"最近工程"还恢复了 src-tauri 当工程目录 | 真窗树＋dls 盘上（src-tauri/r333-witness-1793255797043.djs） | R399 修正：`.gitignore:85 src-tauri/*.djs` 已挡 git 视野✓——问题是**盘上残骸**（活闸跑完不清场）＋会话恢复把 src-tauri 当工程根吃了；击破＝跑毕清场钩子＋恢复校验 | ☐ |
-| I9 | **P0**（随 I1） | 崩溃页只有一枚"重试"，**无"返回欢迎页/关闭"出口**——重试又立刻复崩＝用户被锁死只能杀进程 | 真窗亲证：点重试×1 仍错误页；`ErrorBoundary.tsx` grep 返回/重载/close 全⛔ | 出口颗缺失；与 I2 同束修（重试语义＝先清崩溃源或回安全页） | ☐ |
+| I7 | P2 | 测试残骸进用户树：工程根里躺着 `r333-witness-*.djs`（54KB 见证档），欢迎页"最近工程"还恢复了 src-tauri 当工程目录 | 真窗树＋dls 盘上（src-tauri/r333-witness-1793255797043.djs） | R399 修正：`.gitignore:85 src-tauri/*.djs` 已挡 git 视野✓——问题是**盘上残骸**（活闸跑完不清场）＋会话恢复把 src-tauri 当工程根吃了；击破＝跑毕清场钩子＋恢复校验 | **已修（R401）**：r333 闸尾清本轮＋现存残骸已删（恢复校验＝下一轮起手兜底已有） |
+| I9 | **P0**（随 I1） | 崩溃页只有一枚"重试"，**无"返回欢迎页/关闭"出口**——重试又立刻复崩＝用户被锁死只能杀进程 | 真窗亲证：点重试×1 仍错误页；`ErrorBoundary.tsx` grep 返回/重载/close 全⛔ | 出口颗缺失；与 I2 同束修（重试语义＝先清崩溃源或回安全页） | **已修待真窗复验（R401）**：错误页加「重新加载窗口」出口（location.reload）；重试语义随 I1 门闸根治 |
 | I8 | 面账 | MAP 六颗实缺＋jsonValidation 整面＋C 级未验项（详见 TAURI_PARITY_MAP.md W1-W4） | 静态对账（R395/R396） | — | ☐ 按波次 |
 
 ## 击破顺序（建议，逐条来、每条全绿再下一条）

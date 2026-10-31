@@ -8,7 +8,8 @@ import { HTML5Backend } from 'react-dnd-html5-backend';
 import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeReadAnyText, bridgeWriteTextFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, desktopInvoke, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import CanvasApp from '../canvas/CanvasApp';
-import CommandPalette, { type PaletteItem, type PaletteMode } from './CommandPalette';   // R381：命令面板＋文件快开（cmdk）
+import CommandPalette, { type PaletteItem, type PaletteMode } from './CommandPalette';
+import { requestCanvasCmd } from './ideBus';   // R401／I4   // R381：命令面板＋文件快开（cmdk）
 import { isVerilogPath } from '../../shared/verilogDomain';   // R388：读分流域界主人（shared 唯一一份）
 import DocApp from '../doc/DocApp';
 import { requestIdeOpen, onIdeOpen } from './ideBus';
@@ -678,6 +679,13 @@ export default function IdeShell() {
     { id: 'window.minimize', group: t('窗口'), title: t('最小化'), run: () => desktopInvoke('vvh_window_control', { op: 'minimize' }) },
     { id: 'window.maximize', group: t('窗口'), title: t('最大化/还原'), run: () => desktopInvoke('vvh_window_control', { op: 'maximize' }) },
     { id: 'window.close', group: t('窗口'), title: t('关闭窗口'), run: () => desktopInvoke('vvh_window_control', { op: 'close' }) },
+    // R401／I4：业务命令入面板（经广播缝转给活动画布格；格不在场＝画布自己像话说"没画布"）。
+    { id: 'canvas.compile', group: t('电路'), title: t('编译并展示'), keybinding: 'Ctrl+F5', run: () => requestCanvasCmd('compile') },
+    { id: 'canvas.simToggle', group: t('电路'), title: t('仿真：暂停/继续'), run: () => requestCanvasCmd('simToggle') },
+    { id: 'canvas.simStep', group: t('电路'), title: t('仿真：步进一拍'), keybinding: 'F7', run: () => requestCanvasCmd('simStep') },
+    { id: 'canvas.exportSvg', group: t('电路'), title: t('导出 SVG'), run: () => requestCanvasCmd('exportSvg') },
+    { id: 'canvas.exportJson', group: t('电路'), title: t('导出电路 JSON'), run: () => requestCanvasCmd('exportJson') },
+    { id: 'canvas.exportNetlist', group: t('电路'), title: t('导出网表 Verilog'), run: () => requestCanvasCmd('exportNetlist') },
   ];
   // 文件快开清单＝源码/文档整包（真 total 清单，⛔ 自己另拉第二套）。
   const paletteFiles: PaletteItem[] = [

@@ -22,6 +22,7 @@ import { useSnapshots } from '../hooks/useSnapshots';      // R297：列版／�
 import HomeLink from '../components/HomeLink';
 import CanvasToolbar from './CanvasToolbar';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
+import { onCanvasCmd } from '../app/ideBus';   // R401／I4：命令面板业务颗的接收缝
 import { useHostCompile, type CompileJob } from './useHostCompile';
 import { settingsStore } from '../store/settingsStore';
 import { buildViewJson } from '../lib/verilog';
@@ -227,6 +228,25 @@ export default function CanvasApp() {
     }
   }, [circuitJson, entryBase, flash]);
 
+  // R401／I4：命令面板的业务颗经 ideBus 广播到这里（compile 走"没有编译输入"的诚实拒单——
+  // 真源推送那路带 files，面板这颗只重放最近一次；sim/export 直接吃现成 handler）。
+  useEffect(() => {
+    const off = onCanvasCmd((cmd) => {
+      switch (cmd) {
+        case 'compile':
+          if (!lastJobRef.current) { flash(t('没有编译输入——先在 .v 编辑器里点「编译并查看电路」。')); return; }
+          runCompileJob(lastJobRef.current);
+          break;
+        case 'simToggle': setSimPaused((p) => !p); break;
+        case 'simStep': canvasRef.current?.stepOnce(); break;
+        case 'exportSvg': doExportSvg(); break;
+        case 'exportJson': doExportJson(); break;
+        case 'exportNetlist': doExportNetlist(); break;
+      }
+    });
+    return off;
+  }, [runCompileJob, doExportSvg, doExportJson, doExportNetlist, flash]);
+
   // ---- B1：旧版 localStorage 档（fileStore/sandboxStore）→ 工作区真文件的一次性迁移 ----
   const [legacyItems, setLegacyItems] = useState(() => collectLegacyItems());
   const handleMigrateLegacy = useCallback(async () => {
@@ -241,6 +261,7 @@ export default function CanvasApp() {
     }
   }, [legacyItems, flash]);
 
+  const lastJobRef = useRef<CompileJob | null>(null);   // R401／I4：面板 compile 颗重放最近一次真源推送
   // ---- 宿主单向推送（compile/sim/export/configChanged）----
   useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
@@ -250,7 +271,8 @@ export default function CanvasApp() {
       if (!d || d.vvh !== 'push') return;
       switch (d.op) {
         case 'compile':
-          runCompileJob({ files: (d.files as any) || [], topModule: d.topModule || '', entryName: d.entryName || 'circuit', bindingErrors: (d.bindingErrors as any) || undefined, bindingAnchors: (d.bindingAnchors as any) || undefined });
+          lastJobRef.current = { files: (d.files as any) || [], topModule: d.topModule || '', entryName: d.entryName || 'circuit', bindingErrors: (d.bindingErrors as any) || undefined, bindingAnchors: (d.bindingAnchors as any) || undefined } as CompileJob;
+          runCompileJob(lastJobRef.current);
           break;
         case 'sim':
           if (d.action === 'togglePause') setSimPaused((p) => !p);

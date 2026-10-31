@@ -86,7 +86,13 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
               {this.state.error.message}
             </pre>
           )}
-          <button
+                    <button
+            onClick={() => window.location.reload()}
+            style={{ padding: '8px 20px', background: 'var(--surface)', color: 'var(--text-primary)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', fontSize: 'var(--fs-md)', fontWeight: 500, cursor: 'pointer', }}
+          >
+            {t('重新加载窗口')}
+          </button>
+<button
             onClick={this.handleReset}
             style={{
               padding: '8px 20px',

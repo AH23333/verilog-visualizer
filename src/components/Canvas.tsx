@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useCallback, forwardRef, useImperativeHandle } from 'react';
+﻿import { useEffect, useRef, useCallback, useState, forwardRef, useImperativeHandle } from 'react';   // useState：R401／I1 引擎门闸
 import { foldArithConstants } from '../lib/displayFold';
 import { serializePaperJson } from '../lib/sandboxSerialize';
 import { settingsStore } from '../store/settingsStore';
@@ -8,6 +8,8 @@ import { setSimInterval } from '../lib/simClock';
 import { partSearchRegistry, collectPartHits } from '../lib/partSearch';
 import { getWaveChannels, getWaveSample } from '../lib/sandboxWaveBridge';
 import { probeSubcircuitAt } from '../lib/canvasProbe';
+import { ensureDigitalJS } from '../lib/globals';
+import { t } from '../i18n';   // R401：引擎失败句过 i18n（完备闸孤儿键当场补使用点）   // R401／I1：文档链过引擎缝（app.html 不带 digitaljs，裸 new 必崩）
 /**
  * 取器件的输出信号向量。digitaljs 把 `outputSignals` 存在 **attributes** 上，
  * 直接读 `cell.outputSignals` 恒为 undefined —— 于是「单步」拨不动时钟、
@@ -148,6 +150,14 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
   { circuitJson, theme, onError, locked, paused, speedMs, onRunningChange, onSourceJump, onReady, onTick, onPreviewSubcircuit },
   ref
 ) {
+  // R401／I1：digitaljs 引擎门闸——app.html 一颗不带（R367 懒加载），旧版这里同步 new 必崩（真窗 I1）。
+  const [engineReady, setEngineReady] = useState(() => typeof (window as any).digitaljs?.Circuit === 'function');
+  useEffect(() => {
+    if (engineReady) return;
+    let live = true;
+    ensureDigitalJS().then(() => { if (live) setEngineReady(true); }, () => { if (live) onError?.(t('渲染引擎加载失败——文档只读不落盘，可关窗重试')); });
+    return () => { live = false; };
+  }, [engineReady]);
   const containerRef = useRef<HTMLDivElement>(null);
   const circuitRef = useRef<any | null>(null);
   const paperRef = useRef<any | null>(null);
@@ -581,7 +591,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
   // Initialize or update circuit
   useEffect(() => {
     const el = containerRef.current;
-    if (!el || !circuitJson) return;
+    if (!el || !circuitJson || !engineReady) return;   // R401：引擎没到＝等，到了本 effect 重跑
 
     if (circuitRef.current) {
       try { circuitRef.current.stop?.(); } catch {}
@@ -994,7 +1004,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         paperRef.current = null;
       }
     };
-  }, [circuitJson, onError, fitToWindow, applyThemeToPaper, applyFixed, clearSourceHighlight]);
+  }, [circuitJson, onError, fitToWindow, applyThemeToPaper, applyFixed, clearSourceHighlight, engineReady]);
 
   // ---- 部件搜索（Ctrl+F 画布聚焦时，App 层 PartSearchDialog 经 bus 现取这棵源）----
   // ⚠ 必须在 paper 就绪后注册、随画布重建同源注销：画布一卸，源跟着走，

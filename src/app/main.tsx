@@ -9,6 +9,7 @@ import { LocaleLive } from '../i18n/useLocale';
 import { bootLocale } from '../lib/host/locale';
 import '../index.css';
 import './ide.css';
+import '../lib/host/desktop';   // R401／I3：宿主窗(app.html)挂回 vvh_request 应答环——R367 删了入口后 status 无人接（I3 根因）；审批浮卡/姿态角标随模块尾自装
 // R200／束22／#158：渲染前**有界地**问一次宿主那颗语言设置（桌面壳 ≤400ms・问不到照旧 zh-CN）。
 // R245／#172：画上之后也要会翻——LocaleLive 订阅换档（⛔ 重载/⛔ remount）。
 

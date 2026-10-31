@@ -3820,3 +3820,13 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **⛔ 本批零修复**。真窗未探面剩：源码编辑器实开/输出 tab 实点/菜单栏/Ctrl+P/活动栏逐图标——候前台让出。
 - **队列现读（下一刀）**：击破束一＝I1+I2+I9（文档链 ensureDigitalJS＋ErrorBoundary 出口）→束二＝I3（挂回应答环）→真窗复验销行；主战役 #202 照主控、#203（I4/I8）、#161、#181 在册。⚠ 两处只改一处必红。⛔ push。
 
+## 8IF. R401（击破束一二三连刀·I1/I2/I3/I4/I7/I9）：引擎门闸＋挂回应答环＋面板业务颗（2026-10-31）
+
+- **I1（P0 头号）修**：`Canvas.tsx` 加引擎门闸——engineReady 态（先探 `digitaljs?.Circuit`）＋未就绪走 `ensureDigitalJS()`（失败 onError 像话句过 i18n）＋构造 effect 加 `!engineReady return` 守卫与依赖（就绪自动重跑）。文档工作台内联渲染不再裸调引擎。
+- **I9/I2 修**：ErrorBoundary 错误页补「重新加载窗口」按钮（location.reload＝webview 里真出口，治"锁死只能杀进程"）；重试空枪的病根（引擎缺）随 I1 消。
+- **I3 修**：`src/app/main.tsx` 补 `import ../lib/host/desktop`——宿主窗（app.html）挂回 vvh_request 应答环（R367 删入口造成的双重断线，一条 import 缝合上；审批浮卡/姿态角标随模块尾自装）。
+- **I4 修**：ideBus 新缝 `VV_CANVAS_CMD`（requestCanvasCmd/onCanvasCmd）＋paletteCommands 补「电路」组六颗（编译并展示 Ctrl+F5・仿真暂停/步进 F7・导出 SVG/JSON/网表）＋CanvasApp 接收（compile 吃 lastJobRef 重放最近真源推送、无输入说真话拒单）。⚠ 新文案 10 对全过 i18n 完备闸（首跑咬孤儿键一枚＝Canvas 那句没包 t()——当场补使用点，⛔ 删键迁就）。
+- **I7 修**：r333 真机闸尾清本轮证人档（旧设计只"起手清上一轮"）＋现存残骸 `src-tauri/r333-witness-1793255797043.djs` 已删（测试产物、gitignored）。
+- **读数（四面全绿）**：vitest **969/969（65 档）**・`pnpm build` rc=0・活闸 r369 **13/13**＋r370 **9/9**・cargo **194/194**。**⚠ 真窗复验挂起**：新包实例已重启（pid 23280）但用户游戏全屏占前台——按采集纪律不抢——I1/I3/I4/I9 的销行要等真窗一点（开文档不崩/角标说话/面板六颗/错误页出口），候用户让出或授权置顶。
+- **队列现读（下一刀）**：真窗复验销行（挂起中）→ I5 待答（AI 浮窗故意?）→ I8 按 MAP（W2 树补齐/W3 缺脸/W4 校验档）。⚠ 两处只改一处必红。⛔ push。
+
