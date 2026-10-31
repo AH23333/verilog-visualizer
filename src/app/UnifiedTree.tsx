@@ -1,0 +1,289 @@
+/**
+ * R387／#202：三栏①「资源管理器」——当前打开文件夹的**全量**文件树（仿 VS Code 装扩展后侧栏的
+ * 第一节，排「编译源码」「沙盒文档」两节之前）。与 R368 两节（buildExplorerTree 平铺合成）的
+ * 本质分岔：**懒加载**——childrenOf 一次只取一目录的直接子层（⛔ 一次拉全仓：node_modules 会炸，
+ * 懒是硬要求），树数据由目录缓存派生：
+ *   缓存＝cacheRef（Map<dirRel, ChildrenList>，''＝工程根）＋cacheVersion 计数器驱动重派生；
+ *   展开未载目录 → onToggle 链 fetchDir(rel) → 并入缓存 → useMemo 重派生该层；
+ *   刷新（侧栏「刷新清单」reloadSignal／节头刷新钮 refreshTick）＝清缓存重取根；
+ *   文件操作/拖拽后的失效＝invalidateDirs（目录前缀摘除＋重取已载层）——ExplorerOps 的 onChanged
+ *   与本组件 onMove 都汇到这一颗（⛔ 第二套刷新）。
+ * 多选＋拖拽＝react-arborist 4.0.1 自带（dist 实读裁决，⛔ 自管 Set）：
+ *   - 多选：DefaultRow 的 node.handleClick 已处理 Ctrl/Meta（selectMulti）与 Shift（selectContiguous），
+ *     Ctrl+A 全选在 DefaultContainer——本组件只提供 `selection` 快照（右键那一刻 tree.selectedIds）
+ *     给菜单信封，行渲染吃 node.isSelected（arborist 自重渲染）。
+ *   - 拖拽：行天生 drag source＋drop target（RowContainer 接 useDragHook/useDropHook）；拖选中行＝
+ *     dragIds 带全选集（drag-hook.js：`tree.isSelected(node.id) ? Array.from(ids) : [node.id]`——
+ *     多选拖必须全带，天然满足）；落点经 computeDrop → onMove({ dragIds, parentId, index })，
+ *     index===null＝落在目录正中（highlight cursor）、否则＝行间线（落进该父目录）；拖目录进自己
+ *     子树由 arborist canDrop 先挡（tree-api.js：isDescendant 拒）——本组件再挡一道诚实报错。
+ *     视觉反馈＝内置拖拽预览（DefaultDragPreview：行影＋多选计数角标）＋落点行 willReceiveDrop
+ *     高亮（.ide-node-drop）＋行间线光标（DefaultCursor 自带内联样式）。
+ * 文件点击分流：.djs→文档格（onOpenDoc），其余→编辑器格（onOpenFile→IdeShell.openSource——
+ *   ⛔ 前端预判域界：readSource 射程只认编译域＋.djs（protocol.rs is_bridge_readable），域外文件
+ *   点击＝源码格把宿主 why 原文亮成诚实脸（「红灯上报①」的裁决退路）。
+ * ⚠ 本文件⛔ import IdeShell（回环）——量高的 useElementSize 在此复制一份（原版注释见 IdeShell）。
+ */
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type MouseEvent as RMouseEvent } from 'react';
+import { Tree, type NodeApi, type TreeApi } from 'react-arborist';
+import { t } from '../i18n';
+import { bridgeChildrenOf, bridgeRenamePath } from '../lib/host/desktop';
+import ExplorerOps, { type ExplorerOpRequest } from './ExplorerOps';
+import { relOfUnifiedDir, relOfUnifiedId, relOfUnifiedLeaf, type UnifiedNode } from './explorerTree';
+
+/** 宿主那句带 `[API_*]` 的失败串原样上屏（IdeShell 的 why 同款 160——⛔ import 回环，就地复制）。 */
+const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
+/** 目录路径 → 父目录（''＝根；'a/b' → 'a'）。 */
+const parentDirOf = (rel: string) => (rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '');
+/** 文件图标按扩展名分流（codicons——.djs 电路文档/编译域源码/json/markdown/其余通用文件）。 */
+const iconOf = (rel: string) => {
+  if (/\.djs$/i.test(rel)) return 'codicon-circuit-board';
+  if (/\.(v|sv|svh|vh)$/i.test(rel)) return 'codicon-file-code';
+  if (/\.json$/i.test(rel)) return 'codicon-json';
+  if (/\.md$/i.test(rel)) return 'codicon-markdown';
+  return 'codicon-file';
+};
+/** 量一颗元素的真实尺寸（react-arborist 虚拟化树要显式 width/height；IdeShell 同款，⛔ import 回环）。 */
+function useElementSize<T extends HTMLElement>(relayoutKey?: boolean) {
+  const ref = useRef<T>(null);
+  const [size, setSize] = useState<[number, number]>([220, 300]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setSize([el.clientWidth, el.clientHeight]));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [relayoutKey]);
+  return { ref, size };
+}
+
+interface UnifiedTreeProps {
+  /** 节开合（IdeShell 的 secOpen.u——侧栏「折叠全部」三节同收放，主人住在壳）。 */
+  open: boolean;
+  onToggleOpen: () => void;
+  /** remount 重放折叠态（「折叠全部」——R368 treeEpoch 同款机制：arborist 的 openByDefault 只在
+   *  挂载建树那一刻读，key 换代＝整颗重挂回全收）。缓存活在 Tree 外（cacheRef），重挂不重拉。 */
+  treeEpoch: number;
+  /** 清缓存重取根（侧栏「刷新清单」reload() bump 这颗——与节头刷新钮 refreshTick 汇合同一 effect）。 */
+  reloadSignal: number;
+  /** 工程根（复制路径拼绝对路径用——透传给 ExplorerOps）。 */
+  projectRoot: string | null;
+  /** 文件点击的格分流（IdeShell 的 openSource/openDoc 主人——⛔ 两处各写一遍开格链）。 */
+  onOpenFile: (rel: string) => void;
+  onOpenDoc: (rel: string) => void;
+  /** 改名成功回调（ExplorerOps 透传——已开的源码格/画布格随迁 retarget，R370 同款）。 */
+  onSourceRenamed?: (from: string, to: string) => void;
+}
+
+export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSignal, projectRoot, onOpenFile, onOpenDoc, onSourceRenamed }: UnifiedTreeProps) {
+  /** 目录缓存（''＝根）——ref＋版本计数：缓存突变走 cacheRef.current（同步可读，粘贴让位命名要
+   *  现场查同层实名）＋bumpCache() 递增计数触发派生重算（⛔ setState 存 Map：突变要在事件链里
+   *  同步可见，异步 setState 的旧值会让让位命名撞车）。 */
+  const cacheRef = useRef(new Map<string, import('../lib/host/desktop').ChildrenList>());
+  const [cacheEpoch, bumpCache] = useReducer((n: number) => n + 1, 0);
+  const treeApi = useRef<TreeApi<UnifiedNode> | null>(null);
+  const [opReq, setOpReq] = useState<ExplorerOpRequest | null>(null);
+  /** 节尾 transient 错误脸（加载失败/拖拽失败——6s 自退，ExplorerOps flash 同形）。 */
+  const [err, setErr] = useState<string | null>(null);
+  const errTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flash = useCallback((s: string) => {
+    if (errTimer.current) clearTimeout(errTimer.current);
+    setErr(s);
+    errTimer.current = setTimeout(() => setErr(null), 6000);
+  }, []);
+  useEffect(() => () => { if (errTimer.current) clearTimeout(errTimer.current); }, []);
+  /** 在途去重（arborist 对同目录的开合链/StrictMode 双 effect 都可能重复拉——inflight 挡住）。 */
+  const inflight = useRef(new Set<string>());
+  const fetchDir = useCallback((rel: string, force = false) => {
+    if (!force && (cacheRef.current.has(rel) || inflight.current.has(rel))) return;
+    inflight.current.add(rel);
+    bridgeChildrenOf(rel)
+      .then((c) => {
+        inflight.current.delete(rel);
+        cacheRef.current.set(rel, c);
+        bumpCache();
+      })
+      .catch((e) => {
+        inflight.current.delete(rel);
+        flash(t('此目录没能读出来：') + why(e));
+        bumpCache();
+      });
+  }, [flash]);
+  // 刷新＝清缓存重取根（reloadSignal＝侧栏「刷新清单」；refreshTick＝节头刷新钮——同一 effect 汇合）。
+  const [refreshTick, setRefreshTick] = useState(0);
+  useEffect(() => {
+    cacheRef.current.clear();
+    fetchDir('', true);
+  }, [reloadSignal, refreshTick, fetchDir]);
+  /** 文件操作/拖拽后的失效链（ExplorerOps onChanged 与本组件 onMove 的共同落点）：目录前缀摘除
+   *  （段界对齐 'sub' ⛔ 咬到 'subx'）＋已载层重取（可见目录保持可见）；['']＝全清（刷新菜单项）。 */
+  const invalidateDirs = useCallback((dirs: string[]) => {
+    if (dirs.length === 0) return;
+    if (dirs.includes('')) {
+      cacheRef.current.clear();
+      fetchDir('', true);
+      return;
+    }
+    const dropped: string[] = [];
+    for (const d of dirs) {
+      const pfx = d + '/';
+      for (const k of [...cacheRef.current.keys()]) {
+        if (k === d || k.startsWith(pfx)) { dropped.push(k); cacheRef.current.delete(k); }
+      }
+    }
+    bumpCache();
+    for (const k of dropped) fetchDir(k, true);
+  }, [fetchDir]);
+  /** 树数据派生（缓存 → UnifiedNode[]；未载目录＝children [] 占位——internal 行照画，展开那一刻
+   *  onToggle 去拉）。节头计数＝根层列出数（懒树没有全仓 total 可念——诚实注在截断目录的 note 行）。 */
+  const { treeData, rootCount } = useMemo(() => {
+    const build = (rel: string): UnifiedNode[] => {
+      const c = cacheRef.current.get(rel);
+      if (!c) return [];
+      const out: UnifiedNode[] = [];
+      for (const d of c.dirs) out.push({ id: `dir:u:${d.rel}`, name: d.name, children: build(d.rel) });
+      for (const f of c.files) out.push({ id: `u:${f.rel}`, name: f.name });
+      if (c.truncated) out.push({ id: `note:${rel}`, name: '', note: true, noteCount: c.dirs.length + c.files.length });
+      return out;
+    };
+    const root = cacheRef.current.get('');
+    return { treeData: build(''), rootCount: root ? root.dirs.length + root.files.length : 0 };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 依赖＝缓存版本计数（cacheRef 刻意⛔ 进 deps——ref 恒等）
+  }, [cacheEpoch, reloadSignal]);
+  /** 展开链：arborist 真开合后回调（dist 实读：dispatch 在前）——开且未载 → 拉；合 → no-op。 */
+  const onToggle = useCallback((id: string) => {
+    if (!id.startsWith('dir:u:')) return;
+    if (treeApi.current?.isOpen(id)) fetchDir(relOfUnifiedDir(id));
+  }, [fetchDir]);
+  /** 点击分流：诚实注伪行⛔ 激活；目录＝toggle（R368 同款——arborist handleClick 只 select+activate）；
+   *  文件＝.djs→文档格、其余→编辑器格（⛔ 前端预判域界——域外＝源码格里的宿主诚实脸，见头注）。 */
+  const onActivate = (node: NodeApi<UnifiedNode>) => {
+    const id = node.id;
+    if (id.startsWith('note:')) return;
+    if (id.startsWith('dir:u:')) { node.toggle(); return; }
+    if (id.startsWith('u:')) {
+      const rel = relOfUnifiedLeaf(id);
+      if (/\.djs$/i.test(rel)) onOpenDoc(rel);
+      else onOpenFile(rel);
+    }
+  };
+  /** 拖拽落点（arborist onMove——dragIds 已带全选集，见头注）：逐颗 renamePath 到目标目录/末段；
+   *  原位 no-op；拖目录进自己子树＝诚实报错（arborist canDrop 先挡，这颗是第二道）；失败收集进
+   *  错误脸（⛔ 一颗失败全停）；成功后失效各源父目录＋目标目录。 */
+  const onMove = (args: { dragIds: string[]; parentId: string | null }) => {
+    const target = args.parentId ? relOfUnifiedDir(args.parentId) : '';
+    const dirs = new Set<string>([target]);
+    void (async () => {
+      const failures: string[] = [];
+      for (const id of args.dragIds) {
+        const rel = relOfUnifiedId(id);
+        if (rel === null || id.startsWith('note:')) continue;
+        const name = rel.split('/').pop() || rel;
+        const to = target ? `${target}/${name}` : name;
+        if (to === rel) continue; // 原位拖放＝no-op（VS Code 同款）。
+        if (rel === target || (target + '/').startsWith(rel + '/')) {
+          failures.push(`${name}：${t('不能把文件夹移进它自己里面。')}`);
+          continue;
+        }
+        try {
+          await bridgeRenamePath(rel, to);
+          dirs.add(parentDirOf(rel));
+        } catch (e) {
+          failures.push(`${name}：${why(e)}`);
+        }
+      }
+      if (failures.length > 0) flash(t('有 {n} 颗没能移动：', { n: failures.length }) + failures.slice(0, 3).join('；') + (failures.length > 3 ? '…' : ''));
+      invalidateDirs([...dirs]);
+    })();
+  };
+  // 节体容器尺寸（虚拟化树要显式高；折叠再展开时 relayoutKey 变化重挂 ResizeObserver）。
+  const box = useElementSize<HTMLDivElement>(open);
+  /** 行右键：未选中的行先认选（VS Code 同款——右键即选中），多选集快照进菜单信封；stopPropagation
+   *  挡掉容器的空白右键（Tree onContextMenu）——行菜单与空白菜单两枪分家。 */
+  const rowContext = (e: RMouseEvent<HTMLDivElement>, node: NodeApi<UnifiedNode>) => {
+    if (!node.isSelected && !node.data.note) treeApi.current?.select(node.id);
+    setOpReq({
+      kind: 'u',
+      nodeId: node.data.id,
+      x: e.clientX,
+      y: e.clientY,
+      selection: [...(treeApi.current?.selectedIds ?? [])],
+    });
+  };
+  /** 空白右键（容器兜底——行右键已 stopPropagation）：nodeId null＝空白/节根菜单。 */
+  const blankContext = (e: RMouseEvent) => {
+    e.preventDefault();
+    setOpReq({ kind: 'u', nodeId: null, x: e.clientX, y: e.clientY, selection: [...(treeApi.current?.selectedIds ?? [])] });
+  };
+  /** 诚实注伪行：不可选/不可拖（BoolFunc<T>＝按 data 判——arborist isSelectable/isDraggable 的禁用口）。 */
+  const noteGuard = useCallback((d: UnifiedNode) => !!d.note, []);
+  /** 行渲染（R368 的 .ide-node 形＋本刀增量：截断注伪行/落点高亮/图标分流/aria-selected 多选底色）。 */
+  const renderRow = (p: { node: NodeApi<UnifiedNode>; style: CSSProperties; dragHandle?: (el: HTMLDivElement | null) => void }) => {
+    const n = p.node;
+    const cls = 'ide-node' + (n.data.note ? ' ide-node-note' : '') + (n.willReceiveDrop ? ' ide-node-drop' : '');
+    return (
+      <div className={cls} style={p.style} ref={p.dragHandle} data-workbench-u-node={n.data.id}
+        onContextMenu={(e: RMouseEvent<HTMLDivElement>) => {
+          e.preventDefault();
+          e.stopPropagation();
+          // 诚实注伪行没有文件操作（对「只列出前 n 项」那句话做重命名＝荒谬）——只吃浏览器菜单。
+          if (!n.data.note) rowContext(e, n);
+        }}>
+        {n.data.note
+          ? <span className="codicon codicon-info" />
+          : n.isLeaf
+            ? <span className={'codicon ' + iconOf(n.id.slice(2))} />
+            : <>
+              <span className={'ide-chevron' + (n.isOpen ? ' ide-chevron-open' : '')}><span className="codicon codicon-chevron-right" /></span>
+              <span className="codicon codicon-folder" />
+            </>}
+        <span className="ide-node-name">
+          {n.data.note ? t('此目录的清单被截断——只列出前 {n} 项。', { n: n.data.noteCount ?? 0 }) : n.data.name}
+        </span>
+      </div>
+    );
+  };
+  return (
+    <section className="ide-side-section" data-workbench-section="u">
+      {/* 节头（R369 pane actions 形同款）：标题区＝折叠钮（主人 secOpen.u 在 IdeShell——「折叠全部」
+          三节同收放），右侧动作钮＝新建×2（direct 枪）＋刷新（清缓存重取根——懒树的刷新钮）；
+          头右键＝空白/节根菜单（新建×2/粘贴/刷新）。 */}
+      <div className="ide-sec-head" onContextMenu={blankContext}>
+        <button className="ide-sec-head-toggle" onClick={onToggleOpen}>
+          <span className={'ide-chevron' + (open ? ' ide-chevron-open' : '')}><span className="codicon codicon-chevron-right" /></span>
+          <span className="ide-sec-name">{t('资源管理器')}</span>
+          {/* 计数＝根层列出数（懒树无全仓 total——真话说的是「根层此刻列出的」，截断由 note 行说破）。 */}
+          <span className="ide-sec-count">{rootCount}</span>
+        </button>
+        <button className="ide-sec-act" data-workbench-op-new-file title={t('新建文件')}
+          onClick={() => setOpReq({ kind: 'u', nodeId: null, direct: 'new-file' })}><span className="codicon codicon-new-file" /></button>
+        <button className="ide-sec-act" data-workbench-op-new-folder title={t('新建文件夹')}
+          onClick={() => setOpReq({ kind: 'u', nodeId: null, direct: 'new-folder' })}><span className="codicon codicon-new-folder" /></button>
+        <button className="ide-sec-act" data-workbench-u-refresh title={t('刷新')}
+          onClick={() => setRefreshTick((n) => n + 1)}><span className="codicon codicon-refresh" /></button>
+      </div>
+      {open && (
+        <div className="ide-sec-body" ref={box.ref}>
+          {/* key=treeEpoch：「折叠全部」remount 重放全收（缓存不动，重开已载目录不再拉——见 treeEpoch 注）；
+              openByDefault **恒 false**＝目录缺省全收（VS Code explorer 同款）。⚠ 侧栏「展开全部」
+              （treeOpen=true 时 src/doc 两节 openByDefault 跟开）在统一树**不跟**——跟随＝逐层 fetchDir
+              灌满 node_modules（懒是硬要求）；统一树的「展开」永远是用户点开一层拉一层。
+              onMove＝拖拽收口；noteGuard 把截断注伪行排除在多选/拖拽之外。 */}
+          <Tree key={treeEpoch} ref={treeApi} data={treeData} width={box.size[0]} height={box.size[1]}
+            rowHeight={22} indent={8} openByDefault={false}
+            onActivate={onActivate} onToggle={onToggle} onMove={onMove}
+            disableSelect={noteGuard} disableDrag={noteGuard}
+            onContextMenu={blankContext}>
+            {renderRow}
+          </Tree>
+        </div>
+      )}
+      {err && <p className="ide-op-error" data-workbench-u-error>{err}</p>}
+      {/* 本节的文件操作组装器（kind 'u'：右键/空白菜单、新建/重命名/删除/复制剪切粘贴/部件角色——
+          组装/发枪/错误脸都住 ExplorerOps，本组件只递触发信封与失效链——R369「主人持触发」分工）。
+          onChanged 递目录提示（undefined＝无需失效——role 切换不动盘面清单）。 */}
+      <ExplorerOps kind="u" req={opReq} onRequestDone={() => setOpReq(null)} onChanged={(dirs) => invalidateDirs(dirs ?? [])}
+        projectRoot={projectRoot} rels={[]} truncated={false} onSourceRenamed={onSourceRenamed} />
+    </section>
+  );
+}

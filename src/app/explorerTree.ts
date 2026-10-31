@@ -14,6 +14,30 @@
 export interface ExplorerNode { id: string; name: string; children?: ExplorerNode[] }
 
 /**
+ * R387／#202：三栏①「资源管理器」的树节点（懒加载全量树）。与 ExplorerNode 的两处分岔：
+ *  - id 前缀族独立：叶子 `u:<relpath>`、文件夹 `dir:u:<dirpath>`（dirOfId(id,'u') 与 R369 的
+ *    `dir:<kind>:<path>` 同一套段式——kind 段填 'u'）、截断诚实注 `note:<dirpath>`（伪行，
+ *    不可选/不可拖/不可激活）。三族与 `src:`/`doc:`/`dir:src`/`dir:doc` 互不撞。
+ *  - `children` 由**目录缓存**派生（UnifiedTree 的 Map<dirRel, ChildrenList>）：目录未载＝空数组
+ *    占位（arborist 认非数组 children＝internal 行——文件夹图标与开合箭头照画，展开那一刻
+ *    onToggle 链去拉 childrenOf，拉到即并入缓存重派生）；`note`＝诚实注伪行的记号，
+ *    `noteCount`＝该目录列出的项数（注文案由渲染期 t() 现算——语言切换即时翻面）。
+ */
+export interface UnifiedNode { id: string; name: string; children?: UnifiedNode[]; note?: boolean; noteCount?: number }
+
+/** 统一树叶 id → 根相对路径（`u:<rel>` → `<rel>`）。 */
+export function relOfUnifiedLeaf(id: string): string { return id.slice(2); }
+/** 统一树目录 id → 根相对路径（`dir:u:<dir>` → `<dir>`；dirOfId(id,'u') 的显式形）。 */
+export function relOfUnifiedDir(id: string): string { return id.slice(6); }
+/** 统一树三族 id（叶子/目录/诚实注）→ 根相对路径；不是统一树的 id（src:/doc: 两族）＝null。 */
+export function relOfUnifiedId(id: string): string | null {
+  if (id.startsWith('u:')) return relOfUnifiedLeaf(id);
+  if (id.startsWith('dir:u:')) return relOfUnifiedDir(id);
+  if (id.startsWith('note:')) return id.slice(5);
+  return null;
+}
+
+/**
  * 同层排序 comparator：**文件夹优先**、其余大小写不敏感字母序——VS Code explorer 缺省形
  * （files explorer 的 sortOrder 缺省 foldersNestsFiles：目录排前，同级内按名称不区分大小写）。
  * 文件夹判据＝children 数组在场（本文件不变量：文件夹恒带 children——哪怕空；叶子⛔ 带）。

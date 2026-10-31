@@ -259,7 +259,9 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(shell).toContain('localStorage.setItem(SIDE_WIDTH_KEY, String(Math.round(w)));');
     expect(shell, '宽度经 CSS var 下发').toContain("rootRef.current?.style.setProperty('--ide-side', `${Math.round(sideWidth)}px`);");
     // 折叠节（VS Code 侧栏 section 形）＋头部动作区（刷新/折叠全部＝真功能；⛔「更多…」假菜单）。
-    expect(shell, '节开合 state（两节各自）').toContain('const [secOpen, setSecOpen] = useState({ src: true, doc: true });');
+    // R387 改判：两节→**三节**（'u'＝资源管理器全量懒树、缺省展开＝仿装扩展后缺省视图）——
+    // secOpen 三键，其余判据（节头 toggle/chevron 形）不随形变。
+    expect(shell, '节开合 state（三节各自——R387 起 u/src/doc）').toContain('const [secOpen, setSecOpen] = useState({ u: true, src: true, doc: true });');
     expect(shell).toContain('data-workbench-section={kind}');
     // R369 改判：节头从单颗 button 重构成 div＋两颗动作钮（新建文件/新建文件夹——button 里⛔ 嵌
     // button，validateDOMNesting 直接报）；折叠/展开降为头内的 .ide-sec-head-toggle 钮，判据随形。
@@ -270,7 +272,8 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(shell, '节头计数（真 total）').toContain('className="ide-sec-count">{list?.total ?? 0}');
     expect(shell, '刷新钮锚（真 reload）').toContain('data-workbench-refresh');
     expect(shell, '折叠全部钮锚（真 toggle secOpen）').toContain('data-workbench-collapse-all');
-    expect(shell, '折叠全部＝真 toggle（全开⇄全收）').toContain('setSecOpen(allOpen ? { src: false, doc: false } : { src: true, doc: true })');
+    // R387 改判：三节同收放（u/src/doc 三键——见上方节开合 state 那颗改判注）。
+    expect(shell, '折叠全部＝真 toggle（全开⇄全收）').toContain('setSecOpen(allOpen ? { u: false, src: false, doc: false } : { u: true, src: true, doc: true })');
     expect(shell, 'reload 主人（轮询与刷新钮共用——⛔ 两处各拉一遍）').toContain('const reload = () => {');
     expect(shell, '轮询到位走 reload 主人').toContain('clearInterval(poll);\n      reload();');
     expect(shell, '卸载守卫（轮询与刷新共用一颗）').toContain('const alive = useRef(true);');
@@ -643,7 +646,12 @@ describe('R369／#202：⑨ explorer 文件操作（树行右键菜单・新建/
       expect(dirBranch, `文件夹菜单项 ${id}`).toContain(`id: '${id}'`);
     }
     expect(dirBranch.includes('explorer-copy-path'), '文件夹菜单⛔ 复制路径（任务矩阵没这项）').toBe(false);
-    const leafBranch = opsCode.slice(afterDir);
+    // R387 改判：叶子分支原以『文件尾』为界——R387 三节刀把统一树菜单（ExplorerOps 扩形的新成员
+    //   unifiedMenuItems）排进同一文件后，界失去了意义；改切到 unifiedMenuItems 定义处（R369 两节
+    //   菜单函数本体）。统一树的新项归 ⑱ 尺管，这颗钉只守 R369 两节的形状。
+    const leafBranchEnd = opsCode.indexOf('unifiedMenuItems');
+    expect(leafBranchEnd, 'R369 菜单函数与统一树菜单函数都在场').toBeGreaterThan(afterDir);
+    const leafBranch = opsCode.slice(afterDir, leafBranchEnd);
     for (const id of ['explorer-rename', 'explorer-delete', 'explorer-copy-path']) {
       expect(leafBranch, `叶子菜单项 ${id}`).toContain(`id: '${id}'`);
     }
@@ -821,8 +829,10 @@ describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘
 
   it('⑩e 改名联动：ExplorerOps onSourceRenamed 回调→IdeShell retarget 源码格/画布格（⛔ 留死路径）', () => {
     expect(opsCode, '改名成功回调出口（ExplorerOps——H 刀已知局限收口）').toContain('onSourceRenamed?.(');
+    // R387 改判：run 第三参多了一颗可选的失效目录提示（统一树的增量失效链——src/doc 缺席照旧），
+    // 正则尾从 `\}\)` 放宽到 `\}`（回调链本体判据不变——宿主拒单⛔ 走的口径原样）。
     expect(opsCode, '回调只在成功后调（run 的 onOk 路径——宿主拒单⛔ 走）')
-      .toMatch(/bridgeRenamePath\(d\.from, to\), \(\) => \{ onDirChange\?\.\(d\.from, to\); onSourceRenamed\?\.\(d\.from, to\); \}\)/);
+      .toMatch(/bridgeRenamePath\(d\.from, to\), \(\) => \{ onDirChange\?\.\(d\.from, to\); onSourceRenamed\?\.\(d\.from, to\); \}/);
     expect(shellCode, 'IdeShell 回调主人（onSourceRenamed）').toContain('const onSourceRenamed = (from: string, to: string) => {');
     expect(shellCode, '已开源码格 retarget（updateParameters——⛔ 重开丢脏）').toContain('panel.api.updateParameters({ path: next })');
     expect(shellCode, '画布格 retarget（正编译该源 params.src 命中——⛔ 留死路径）').toContain('panel.api.updateParameters({ src: next })');
@@ -1353,5 +1363,175 @@ describe('R385／#202：⑰ 编辑器 tab 交互（中键关闭＋tab 右键菜�
     expect(enL).toContain("'关闭右侧': 'Close to the Right'");
     expect(enL).toContain("'全部关闭': 'Close All'");
     expect(enL.match(/'关闭': '/g), '「关闭」在册恰一次（复用现键——多出一处＝重造）').toHaveLength(1);
+  });
+});
+
+/**
+ * R387／#202 扩钉（钉十八面之⑱）：资源管理器三栏＋完整文件系统交互（仿 VS Code 装扩展侧栏）——
+ *   a 三节结构：①资源管理器（全量文件树・**缺省展开**・自含节＝UnifiedTree 新文件）②编译源码
+ *     ③沙盒文档（两老节更名）——顺序照 VS Code、三节各自折叠/计数・
+ *   b 懒加载 childrenOf 链：三颗新桥（childrenOf/copyPath/setDocRole——deskLocal 家族・method 名
+ *     逐字照并行契约）＋UnifiedTree 目录缓存（Map<dirRel, ChildrenList>）＋展开未载目录取子层＋
+ *     刷新＝清缓存重取根＋操作/拖拽后的**目录级失效链**（前缀摘除＋已载层重取）＋
+ *     ⛔ 一次拉全仓负钉（bridgeListSources/ListDocs 不进统一树）＋截断目录诚实注（note 伪行）・
+ *   c 多选＋多选拖拽（react-arborist 4.0.1 内建——dist 实读裁决，⛔ 自管 Set）：Ctrl/Shift 点选由
+ *     DefaultRow 的 handleClick 出（组件只递 selection 快照进菜单信封）；拖选中行＝dragIds 带
+ *     全选集（drag-hook.js），onMove 逐颗 renamePath、失败收集、拖目录进自己子树第二道闸、
+ *     note 伪行禁选禁拖、落点行 willReceiveDrop 高亮・
+ *   d 粘贴语义（照 VS Code）：模块级剪贴板（窗口内一致——跨窗＝后续刀）；cut＝renamePath 保持
+ *     原名（撞名＝拒单进收集）、copy＝copyPath＋让位命名「name 副本」「name 副本 (n)」（VS Code
+ *     incrementFileName 本地化 copy 后缀＋仓内 C4 ` (n)` 先例）；多文件**逐颗走**失败收集
+ *     （⛔ 一颗失败全停）；cut 粘后清剪贴板；空白/节头菜单（新建×2/粘贴/刷新）＋.djs 部件绑定
+ *     菜单（bridgeSetDocRole 调用点）＋多选删除一颗确认框＋en 新键。
+ * 锚纪律同 R369/R376/R382：新锚一律 data-workbench-* 结构锚（本 describe 自钉）；未新增 data-testid。
+ */
+describe('R387／#202：⑱ 资源管理器三栏（全量懒树・多选拖拽・复制剪切粘贴・部件绑定）', () => {
+  const shell = read('src/app/IdeShell.tsx');
+  const shellCode = stripComments(shell);
+  // R387 新文件**懒读**（⑦/⑧ 同族守则：缺席只红消费它的 it——⛔ describe 层一刀切死整份尺）。
+  const readUnified = () => read('src/app/UnifiedTree.tsx');
+  const readTreeTs = () => read('src/app/explorerTree.ts');
+  const desktop = read('src/lib/host/desktop.ts');
+  const ops = read('src/app/ExplorerOps.tsx');
+  const opsCode = stripComments(ops);
+  const ideCss18 = read('src/app/ide.css');
+  const en = read('src/i18n/en.ts');
+
+  it('⑱a 三节结构：资源管理器在上（u→src→doc）＋缺省展开＋开格分流＋两老节更名（编译源码/沙盒文档）', () => {
+    const u = stripComments(readUnified());
+    // 节顺序：UnifiedTree 节在 renderSection('src') 之前（VS Code explorer＝文件树最上）。
+    const uIdx = shellCode.indexOf('<UnifiedTree');
+    const srcIdx = shellCode.indexOf("renderSection('src'");
+    expect(uIdx, '资源管理器节挂进侧栏').toBeGreaterThan(-1);
+    expect(srcIdx).toBeGreaterThan(uIdx);
+    expect(shellCode, '统一树 wiring（节开合主人＋remount 计数＋刷新计数）').toContain('treeEpoch={treeEpoch}');
+    expect(shellCode).toContain('reloadSignal={uReload}');
+    expect(shellCode, '开格分流：文件→源码格主人（openSource——⛔ 第二套开格链）').toContain('onOpenFile={(rel) => openSource(rel)}');
+    expect(shellCode, '开格分流：.djs→文档格主人（openDoc）').toContain('onOpenDoc={(rel) => openDoc(rel)}');
+    expect(shellCode, '改名联动透传（统一树节也挂——R370 链不分节）').toContain('onSourceRenamed={onSourceRenamed}');
+    // 三节缺省开合：'u' 在 useState 初值里且为 true（⑤ 已钉三键形状——这里钉「缺省展开」的语义位）。
+    expect(shellCode, "资源管理器节 toggle（主人＝secOpen.u——「折叠全部」三节同收放）").toContain('onToggleOpen={() => setSecOpen((v) => ({ ...v, u: !v.u }))}');
+    // 两老节更名（任务口径：②「编译源码」③「沙盒文档」）。
+    expect(shellCode, "②节名").toContain("renderSection('src', srcTree, srcBox, t('编译源码'))");
+    expect(shellCode, "③节名").toContain("renderSection('doc', docTree, docBox, t('沙盒文档'))");
+    // 统一节自含：section 锚＋节头（toggle/计数）＋刷新钮锚＋错误脸锚＋ExplorerOps kind 'u' 挂载。
+    expect(u, '节锚 data-workbench-section="u"').toContain('data-workbench-section="u"');
+    expect(u, '节头 toggle（折叠/展开）').toContain('className="ide-sec-head-toggle"');
+    expect(u, '节头计数（根层列出数——懒树无全仓 total，真话口径见注）').toContain('<span className="ide-sec-count">{rootCount}</span>');
+    expect(u, '刷新钮锚（清缓存重取根）').toContain('data-workbench-u-refresh');
+    expect(u, '错误脸锚').toContain('data-workbench-u-error');
+    expect(u, "ExplorerOps kind 'u' 挂载（触发信封/失效链递入——R369 分工）").toContain('<ExplorerOps kind="u"');
+    // 样式配套：多选底色/落点高亮/截断注伪行（⑥ font-shorthand 负钉咬全档——新块只能 longhand）。
+    expect(ideCss18, '多选底色（aria-selected——arborist 渲染链）').toContain(".ide-node[aria-selected='true']");
+    expect(ideCss18, '落点行高亮（willReceiveDrop）').toContain('.ide-node.ide-node-drop');
+    expect(ideCss18, '截断注伪行样式').toContain('.ide-node.ide-node-note');
+    expect(en).toContain("'编译源码': 'Compiled Sources'");
+    expect(en).toContain("'沙盒文档': 'Sandbox Documents'");
+  });
+
+  it('⑱b 懒加载 childrenOf 链：三颗新桥 method 逐字＋目录缓存＋展开取子层＋刷新＝清缓存重取根＋⛔ 一次拉全仓负钉', () => {
+    const u = stripComments(readUnified());
+    // 三颗新桥（deskLocal 家族——U 刀 R386 已在宿主落臂＋两册登记；method 名⛔ 改名）。
+    expect(desktop, 'childrenOf 桥（懒加载一目录直接子层）').toContain("rpc<ChildrenList>('childrenOf'");
+    expect(desktop, 'copyPath 桥（字节复制・无扩展名限制）').toContain("rpc<CopyReceipt>('copyPath'");
+    expect(desktop, 'setDocRole 桥（.djs 部件绑定）').toContain("rpc<DocRoleReceipt>('setDocRole'");
+    // 缓存形状：Map<dirRel, ChildrenList>（''＝根）＋版本计数驱动派生（useMemo 重派生）。
+    expect(u, '目录缓存（ref＋同步可读——让位命名要现场查同层实名）').toContain('cacheRef = useRef(new Map<string, import(\'../lib/host/desktop\').ChildrenList>())');
+    expect(u, '树数据派生（useMemo）').toContain('const { treeData, rootCount } = useMemo(');
+    // 展开链：onToggle 真开合后回调（dispatch 在前）→ 开且未载 → fetchDir(rel)。
+    expect(u, '展开未载目录→取子层（onToggle→fetchDir）').toContain('if (treeApi.current?.isOpen(id)) fetchDir(relOfUnifiedDir(id));');
+    expect(u, '在途去重（cacheRef/inflight 双挡——StrictMode 双 effect 也⛔ 重复拉）').toContain('inflight.current.has(rel)');
+    // 刷新＝清缓存重取根（reloadSignal＝侧栏「刷新清单」bump；refreshTick＝节头刷新钮）。
+    expect(u, '清缓存').toContain('cacheRef.current.clear();');
+    expect(u, '重取根').toContain("fetchDir('', true)");
+    // 操作/拖拽后的失效链：目录前缀摘除（段界对齐）＋已载层重取＋['']＝全清。
+    expect(u, '失效链前缀摘除（段界对齐——\'sub\' ⛔ 咬 \'subx\'）').toContain('k.startsWith(pfx)');
+    expect(u, "全清语义（['']＝刷新菜单项的枪）").toContain("dirs.includes('')");
+    // ⛔ 一次拉全仓负钉：统一树⛔ 吃 listSources/listDocs（那是编译域清单桥——全量树只能懒）。
+    expect(u.includes('bridgeListSources'), '⛔ 一次拉全仓回潮（listSources 进统一树＝node_modules 炸侧栏）').toBe(false);
+    expect(u.includes('bridgeListDocs'), '⛔ 一次拉全仓回潮（listDocs）').toBe(false);
+    // 截断诚实注：note 伪行（per-dir——「此目录超帽只列前 n 项」的诚实话住渲染期 t()）。
+    expect(u, '诚实注文案').toContain("t('此目录的清单被截断——只列出前 {n} 项。'");
+    expect(u, '诚实注禁选禁拖（BoolFunc data 判——arborist isSelectable/isDraggable 的禁用口）').toContain('disableSelect={noteGuard}');
+    expect(u).toContain('disableDrag={noteGuard}');
+    // explorerTree.ts 的统一树 id 契约（三族与前两节不撞）。
+    const treeTs = stripComments(readTreeTs());
+    expect(treeTs, 'UnifiedNode 出口').toMatch(/export\s+interface\s+UnifiedNode\s*\{/);
+    expect(treeTs, '三族 id 译码（u:/dir:u:/note:）').toMatch(/export\s+function\s+relOfUnifiedId\s*\(/);
+    expect(u, 'onMove 挂进 Tree（拖拽收口）').toContain('onMove={onMove}');
+  });
+
+  it('⑱c 多选＋多选拖拽：selection 快照进菜单信封＋onMove dragIds 全选集逐颗 renamePath＋失败收集＋自我子树闸', () => {
+    const u = stripComments(readUnified());
+    // 多选＝arborist 内建（DefaultRow handleClick 的 Ctrl/Meta/Shift——dist 实读，⛔ 自管 Set）；
+    // 组件侧两件事：右键先认选（VS Code 同款）＋把 selectedIds 快照递进信封（多文件操作的射程）。
+    expect(u, '右键未选中行先认选（VS Code 同款）').toContain('treeApi.current?.select(node.id)');
+    expect(u, '多选集快照进信封').toContain('selection: [...(treeApi.current?.selectedIds ?? [])]');
+    // 拖拽＝dragIds 已带全选集（drag-hook.js：拖选中行＝Array.from(ids)）——onMove 逐颗走。
+    expect(u, 'onMove 吃全选集（⛔ 单文件拖拽回潮）').toContain('for (const id of args.dragIds)');
+    expect(u, '逐颗 renamePath（from→to＝目标目录/末段）').toContain('bridgeRenamePath(rel, to)');
+    expect(u, '失败收集（⛔ 一颗失败全停）').toContain('failures.push(');
+    expect(u, '失败脸（点名＋余数）').toContain("t('有 {n} 颗没能移动：'");
+    expect(u, '拖目录进自己子树＝第二道闸（arborist canDrop 先挡——诚实报错兜底）').toContain("t('不能把文件夹移进它自己里面。')");
+    expect(u, '原位拖放 no-op（VS Code 同款）').toContain('if (to === rel) continue;');
+    // 拖拽成功后的失效＝各源父目录＋目标目录（缓存的目录级失效链——⛔ 第二套刷新）。
+    expect(u, '失效目录汇总').toContain('invalidateDirs([...dirs])');
+    // 落点视觉反馈：行高亮（willReceiveDrop→.ide-node-drop）——线光标/拖拽预览由 arborist 内建出。
+    expect(u, '落点行高亮（willReceiveDrop）').toContain('n.willReceiveDrop');
+    // note 伪行⛔ 进拖拽/多选（disableDrag noteGuard 已在 ⑱b——这里钉激活分流守卫）。
+    expect(u, '诚实注伪行⛔ 激活').toContain("if (id.startsWith('note:')) return;");
+    expect(u, '目录行点击＝toggle（R368 同款分流）').toContain("if (id.startsWith('dir:u:')) { node.toggle(); return; }");
+    expect(u, '.djs→文档格（其余→编辑器格——⛔ 前端预判域界）').toContain('/\\.djs$/i.test(rel)');
+  });
+
+  it('⑱d 粘贴语义：模块级剪贴板＋cut=renamePath/copy=copyPath＋让位命名「副本 (n)」＋多文件失败收集＋role 菜单＋en 新键', () => {
+    // 剪贴板＝模块级单例（三节一颗——实例 state 互不可见＝跨节断粮；⛔ 进宿主：跨窗＝后续刀）。
+    expect(opsCode, '剪贴板形状（copy/cut＋路径集）').toContain("let clip: { mode: 'copy' | 'cut'; paths: string[] } | null = null;");
+    expect(opsCode, '粘贴可用态＝开菜单那一刻的剪贴板快照（⛔ 恒可用）').toContain('disabled: !clip');
+    // 粘贴语义：cut＝renamePath 保持原名；copy＝copyPath＋让位命名。
+    expect(opsCode, 'cut＝renamePath（移动保持原名——撞名＝拒单进收集，⛔ 原名让位）').toContain('go: () => bridgeRenamePath(p, to)');
+    expect(opsCode, 'copy＝copyPath').toContain('go: () => bridgeCopyPath(p, to)');
+    expect(opsCode, '让位命名主人（conflictFreeCopyName）').toMatch(/function\s+conflictFreeCopyName\s*\(/);
+    expect(opsCode, '首撞→「name 副本」（VS Code incrementFileName 本地化 copy 后缀）').toContain("${base} ${t('副本')}${ext}");
+    expect(opsCode, '再撞→「name 副本 (n)」（仓内 C4 ` (n)` 先例）').toContain("while (taken.has(`${base} ${t('副本')} (${n})${ext}`)) n++;");
+    expect(opsCode, '落点同层实名对表（childrenOf 直读——让位命名要对表现场）').toContain('bridgeChildrenOf(dir)');
+    // 多文件逐颗走、失败收集（⛔ 一颗失败全停）；cut 粘后清剪贴板（VS Code 同款）。
+    expect(opsCode, '粘贴失败脸（点名＋余数）').toContain("t('有 {n} 颗没能粘贴：'");
+    expect(opsCode, 'cut 粘后清剪贴板').toContain("clip = null;");
+    // 空白/节头菜单（nodeId=null）：新建×2／粘贴／刷新（['']＝全清重取根）。
+    expect(opsCode, '空白/节根分流（nodeId null）').toContain('if (nodeId === null)');
+    expect(opsCode, '空白菜单刷新（全清语义）').toContain("action: () => onChanged([''])");
+    for (const id of ['explorer-paste', 'explorer-refresh', 'explorer-copy', 'explorer-cut']) {
+      expect(opsCode, `统一树菜单项 ${id}`).toContain(`id: '${id}'`);
+    }
+    // .djs 部件绑定菜单（bridgeSetDocRole 调用点——R387 并行契约第四颗的消费端）。
+    expect(opsCode, '设为部件枪').toContain("bridgeSetDocRole(rel, 'part')");
+    expect(opsCode, '取消部件枪').toContain("bridgeSetDocRole(rel, 'circuit')");
+    for (const id of ['explorer-role-part', 'explorer-role-circuit']) {
+      expect(opsCode, `role 菜单锚 ${id}`).toContain(`id: '${id}'`);
+    }
+    expect(opsCode, 'role 项只长在 .djs（域界判据——⛔ 全体文件摆死项）').toContain('/\\.djs$/i.test(rel)');
+    // 多选删除：一颗确认框（VS Code 同款）＋逐颗失败收集。
+    expect(opsCode, '多选删除标题').toContain("t('永久删除选中的 {n} 项？'");
+    expect(opsCode, '多选删除失败脸').toContain("t('有 {n} 颗没能删除：'");
+    // 多选复制路径（多路径换行拼——VS Code 同款）。
+    expect(opsCode, '多路径复制').toContain('copyAbsMany(');
+    // en 新键（i18n 完备性闸双向咬着之外这里点名在场）。
+    for (const k of [
+      '副本',
+      '设为部件',
+      '取消部件',
+      '此目录的清单被截断——只列出前 {n} 项。',
+      '不能把文件夹移进它自己里面。',
+      '有 {n} 颗没能移动：',
+      '有 {n} 颗没能粘贴：',
+      '有 {n} 颗没能删除：',
+      '永久删除选中的 {n} 项？',
+      '文件夹会连里面的 {n} 项一起删掉（直读清单）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。',
+      '文件夹会连里面的至少 {n} 项一起删掉（目录清单帽咬着，数不全）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。',
+      '文件夹会整夹删掉（清单没能读出，数不清里面有几项）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。',
+    ]) {
+      expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
+    }
   });
 });

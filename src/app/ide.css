@@ -283,6 +283,13 @@ html[data-ide-theme='light'] {
 .ide-node:hover { background: var(--ide-list-hover); }
 .ide-node .ide-node-name { overflow: hidden; text-overflow: ellipsis; }
 .ide-node .codicon { font-size: 16px; color: var(--ide-chrome-fg); flex: none; }
+/* R387：多选底色（arborist 多选给行挂 aria-selected="true"——VS Code list.activeSelection 同族实值
+   --ide-list-active）；拖拽落点行高亮（willReceiveDrop——目录正中可入的高亮，VS Code 同语义）。 */
+.ide-node[aria-selected='true'] { background: var(--ide-list-active); }
+.ide-node.ide-node-drop { background: var(--ide-list-active); outline: 1px solid var(--ide-accent); outline-offset: -1px; }
+/* R387：截断诚实注伪行（ UnifiedTree 的 note: 行——附件话份量 11px muted，⛔ 抢正主文件的观感）。 */
+.ide-node.ide-node-note { color: var(--ide-chrome-muted); font-size: 11px; cursor: default; }
+.ide-node.ide-node-note .codicon { font-size: 14px; color: var(--ide-chrome-muted); }
 
 /* ── AI 辅助栏（右侧・可开合・诚实占位） ─────────────────────────────────────────────── */
 .ide-aux {

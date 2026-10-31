@@ -163,6 +163,38 @@ export interface DeleteReceipt { path: string, removed: { files: number, dirs: n
 export function bridgeDeletePath(path: string): Promise<DeleteReceipt> {
   return rpc<DeleteReceipt>('deletePath', { path });
 }
+
+/* ── R387／#202：资源管理器三栏（①「资源管理器」＝工程**全量**文件树）四颗桥（deskLocal 家族）────
+ * U 刀并行落宿主（protocol.rs 臂），签名逐字照并行契约、⛔ 改名；⛔ 本刀动 src-tauri——只交桥面，
+ * 消费端住 UnifiedTree.tsx／ExplorerOps.tsx（explorer 树与右键菜单的正主）。命名 interface 的纪律
+ * 同 SourceBody 注：泛型实参里⛔ 带分号，会被「前端调用表」那把尺（vscodeShell 闸的 rpc 正则）截断。
+ */
+
+/** `childrenOf` 回包里的目录条目（命名 interface——先例＝SourceBody 注）。 */
+export interface ChildrenDirEntry { name: string, rel: string }
+/** `childrenOf` 回包里的文件条目（`size`＝字节——排序宿主已做，size 只是给将来留着）。 */
+export interface ChildrenFileEntry { name: string, rel: string, size: number }
+/** `childrenOf` 回包（命名 interface——先例同上）。 */
+export interface ChildrenList { path: string, dirs: ChildrenDirEntry[], files: ChildrenFileEntry[], truncated: boolean }
+/** 懒加载一目录的**直接子层**（path=''＝工程根；一次一层——⛔ 一次拉全仓，node_modules 会炸，懒是硬要求）。
+ *  全量不排除：.json／node_modules／隐藏档等一切照交（listSources 的编译域界在这颗**不适用**——
+ *  资源管理器＝文件树不是源码清单）；`truncated`＝该目录超过宿主清单帽（帽值宿主定），树节自己诚实注。 */
+export function bridgeChildrenOf(path: string): Promise<ChildrenList> {
+  return rpc<ChildrenList>('childrenOf', { path });
+}
+/** `copyPath` 回包（命名 interface——先例同上）。 */
+export interface CopyReceipt { path: string, bytes: number }
+/** 字节复制（无扩展名限制——.json/.png 照拷；目录能否整夹拷由宿主臂定，拒单 why 原文进错误脸）。
+ *  `overwrite` 缺席＝目标已在即拒——「name 副本」「name (1)」让位命名是消费端（ExplorerOps 粘贴）的事。 */
+export function bridgeCopyPath(from: string, to: string, overwrite?: boolean): Promise<CopyReceipt> {
+  return rpc<CopyReceipt>('copyPath', { from, to, ...(overwrite === undefined ? {} : { overwrite }) });
+}
+/** `setDocRole` 回包（命名 interface——先例同上）。 */
+export interface DocRoleReceipt { doc: string, role: string }
+/** .djs 文档角色（'part'＝绑成部件〔门注册表按文件名认〕；'circuit'＝退回普通电路文档）。 */
+export function bridgeSetDocRole(doc: string, role: 'part' | 'circuit'): Promise<DocRoleReceipt> {
+  return rpc<DocRoleReceipt>('setDocRole', { doc, role });
+}
 /**
  * R367／#202：`?src=` 的免 URL 覆盖。画布/文档要嵌进 dockview 工作台——嵌进子面板的窗
  * 改不了自己的 location.search ⇒ 编译目标由宿主塞进内存这颗覆盖值交，URL 正则只兜

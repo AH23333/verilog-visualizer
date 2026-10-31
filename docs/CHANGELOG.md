@@ -7,6 +7,18 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R387（#202 P0 三栏资源管理器刀）：资源管理器（全量懒树）＋编译源码＋沙盒文档三节＋多选/多文件拖拽＋复制剪切粘贴＋部件绑定菜单——V 代理单刀（2026-10-31）
+
+> 现读起因：用户裁决——仿 VS Code 装扩展的三栏（自带全量文件栏＋插件编译/沙盒两栏）＋完整文件交互（多选拖拽/粘贴/部件绑定）。
+
+- **三节侧栏**（顺序照 VS Code）：「资源管理器」（新，UnifiedTree.tsx 自含节，缺省展开）＋「编译源码」＋「沙盒文档」；三节各自折叠/计数；折叠全部三节同收放。
+- **懒树**：childrenOf 按目录懒取（缓存 Map＋useReducer 版本派生；inflight 去重；刷新=清缓存重取根；突变后 invalidateDirs 前缀摘除重取）；**⛔ 一次拉全仓**（负钉）；截断目录=树内诚实注（禁选禁拖）；「展开全部」对统一树刻意不跟（灌 node_modules，注在 JSX）。
+- **多选＋拖拽**（arborist 4.0.1 dist 实读选型——⛔ 自管 Set/自写 dnd）：DefaultRow handleClick 自带 Ctrl/Meta/Shift/Ctrl+A 多选；拖选中行 dragIds 自动带全选集（drag-hook.js:27）；onMove 收口＋canDrop 目录进自己子树第二道闸；落点高亮＋多选计数角标。
+- **粘贴语义**（照 VS Code）：剪贴板模块级单例（三节一颗）；cut=逐颗 renamePath、copy=逐颗 copyPath＋让位命名「name 副本」→「name 副本 (n)」（C4 先例）；多文件失败收集制（⛔ 一颗失败全停）；cut 粘后清剪贴板。
+- **role 菜单**：.djs 行「设为部件/取消部件」→bridgeSetDocRole。
+- **红灯对账**（两颗，收尾销案）：readSource 域外文件=编辑器格诚实脸（why 原文上屏，未加第五颗桥）；vscodeShell DESK_LOCAL_RPC 登记由 R386 随行落。
+- **读数（V 亲跑）**：vitest 968/968（+⑱四格）＋tsc rc=0＋build rc=0＋eslint 0 error；改判 ⑤/⑨b/⑩e 有账。
+
 ## [未发布 Unreleased] — R386（#202 P0 宿主文件系统扩展刀）：childrenOf 全量懒目录＋copyPath 字节复制＋createFile/writeTextFile/renamePath 白名单放宽（全文件系统语义）＋setDocRole 部件绑定——U 代理单刀（2026-10-31）
 
 > 现读起因：用户裁决——explorer 全文件列示含 .json 配置文件、**完全不排除目录**、完整复刻扩展在 VS Code 的文件系统（增删改/部件绑定）；白名单的域界保护责任转移 listSources/readSource（专测钉这条转移）。

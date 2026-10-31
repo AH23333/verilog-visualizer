@@ -908,4 +908,23 @@ export const EN: Record<string, string> = {
   '关闭其他': 'Close Others',
   '关闭右侧': 'Close to the Right',
   '全部关闭': 'Close All',
+
+  // ===== R387／#202：资源管理器三栏（全量懒树＋完整文件系统交互） =====
+  // 「复制/剪切/粘贴/刷新/资源管理器」复用现键（上方在册——⛔ 二次添加）。
+  '编译源码': 'Compiled Sources',
+  '沙盒文档': 'Sandbox Documents',
+  '副本': 'copy',
+  '设为部件': 'Bind as Part',
+  '取消部件': 'Unbind Part',
+  '此目录的清单被截断——只列出前 {n} 项。': "This folder's listing was truncated — showing only the first {n} entries.",
+  '此目录没能读出来：': 'Could not read this folder: ',
+  '粘贴目标目录没能读出来：': 'Could not read the paste target folder: ',
+  '不能把文件夹移进它自己里面。': 'A folder cannot be moved into itself.',
+  '有 {n} 颗没能移动：': '{n} item(s) could not be moved: ',
+  '有 {n} 颗没能粘贴：': '{n} item(s) could not be pasted: ',
+  '有 {n} 颗没能删除：': '{n} item(s) could not be deleted: ',
+  '永久删除选中的 {n} 项？': 'Permanently delete the {n} selected item(s)?',
+  '文件夹会连里面的 {n} 项一起删掉（直读清单）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。': 'The folder is deleted together with the {n} entries inside (direct listing). The host keeps a snapshot version before deleting, but this UI has no restore entry yet.',
+  '文件夹会连里面的至少 {n} 项一起删掉（目录清单帽咬着，数不全）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。': 'The folder is deleted together with at least {n} entries inside (the folder-listing cap bites, so the count is incomplete). The host keeps a snapshot version before deleting, but this UI has no restore entry yet.',
+  '文件夹会整夹删掉（清单没能读出，数不清里面有几项）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。': 'The folder is deleted whole (its listing could not be read, so the count inside is unknown). The host keeps a snapshot version before deleting, but this UI has no restore entry yet.',
 };

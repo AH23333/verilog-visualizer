@@ -12,13 +12,30 @@
  * 本刀实读核实）。
  * R370／#202：重命名成功多一路回调 onSourceRenamed → IdeShell（已开的源码格/画布格随迁 retarget
  * ——收 H 刀「改名后已开格留死路径」的已知局限；本文件只递枪，retarget 与格内脏标记都在 IdeShell 那头）。
+ * R387／#202：三栏扩形（kind 'u'＝统一树「资源管理器」）——
+ *  - 行菜单升满（VS Code explorer 对表）：新建文件/新建文件夹（落点＝目录行本身/文件行的父目录）＋
+ *    重命名（多选⛔——单选才可用，VS Code 同款）＋删除（**多选整集**一颗确认框）＋复制路径（多路径
+ *    换行拼，VS Code 同款）＋复制/剪切/**粘贴**＋ .djs 专属「设为部件/取消部件」（bridgeSetDocRole）；
+ *  - 空白/节头菜单（nodeId=null）：新建文件/新建文件夹/粘贴/刷新（刷新＝onChanged([''])全清重取根）；
+ *  - **剪贴板**＝模块级单例（copy/cut＋根相对路径集）：三节各挂一颗本组件，实例 state 互不可见＝
+ *    跨节复制粘贴断粮；模块级＝同一窗口三节一颗剪贴板（任务口径「窗口内一致即可」）。⛔ 进宿主：
+ *    VS Code 的跨窗系统剪贴板＝后续刀（OS 剪贴板只装文本，装不了「剪切」态）。读取时机＝开菜单
+ *    那一刻（menuItems 渲染期读）——快照语义与 VS Code 相同。
+ *  - **粘贴语义**（照 VS Code）：目标目录先 childrenOf 直读同层实名（让位命名要对表现场）；
+ *    cut＝逐颗 renamePath（**原名让位⛔**——移动保持原名，撞名＝宿主拒单进错误脸收集）；
+ *    copy＝逐颗 copyPath（撞名→「name 副本」→「name 副本 (n)」自动让位——VS Code incrementFileName
+ *    的本地化 copy 后缀语义＋仓内 C4 ` (n)` 去重先例〔sandboxStore.getUniqueName〕）；
+ *    多文件**逐颗走**，失败收集进错误脸（⛔ 一颗失败全停）；cut 粘贴成后清剪贴板（VS Code 同款）。
+ *  - 删除＝多选一颗确认框（标题「永久删除选中的 {n} 项？」）；统一树的目录颗数＝childrenOf
+ *    **直读清单**（直接子层——递归数⛔ node_modules 会炸；帽咬着＝「至少」口径；读不出＝诚实说数不清）。
  */
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import ContextMenu, { type ContextMenuItem } from '../components/ContextMenu';
 import PromptDialog from '../components/PromptDialog';
 import ConfirmDialog from '../components/ConfirmDialog';
-import { bridgeCreateFile, bridgeCreateFolder, bridgeNewDoc, bridgeRenamePath, bridgeDeletePath } from '../lib/host/desktop';
+import { bridgeChildrenOf, bridgeCopyPath, bridgeCreateFile, bridgeCreateFolder, bridgeNewDoc, bridgeRenamePath, bridgeDeletePath, bridgeSetDocRole } from '../lib/host/desktop';
+import { relOfUnifiedId } from './explorerTree';
 
 /** 宿主拒单原文上屏（裁长度——侧栏⛔ 把布局撑破；IdeShell 的 why 同款 160）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
@@ -26,6 +43,9 @@ const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
 /** 绝对路径拼接（复制路径用）：工程根本就带 Windows 反斜杠，rel 是宿主交的 `/` 形——统一折成 `\`。
  *  （桌面壳正本＝Windows；真有非 Windows 桌面版那天再按壳分流。） */
 const absPath = (root: string, rel: string) => root.replace(/[\\/]+$/, '') + '\\' + rel.split('/').join('\\');
+
+/** rel → 父目录（''＝根；'a/b.v' → 'a'）。统一树失效链的目录提示用。 */
+const parentDirOf = (rel: string) => (rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '');
 
 /** 写剪贴板：async Clipboard 先行；被拒/缺席（非安全上下文）＝execCommand 老路兜底；
  *  两路全败＝抛（调用方错误脸接——⛔ 静默装成功）。 */
@@ -42,65 +62,96 @@ async function copyText(s: string): Promise<void> {
   if (!ok) throw new Error('execCommand("copy") 被拒');
 }
 
-/** 节点 id → 末段名（重命名预填＋确认框标题）。叶子 `src:sub/top.v`→`top.v`；文件夹
- *  `dir:src:sub/deep`→`deep`（第二个 `:` 之后才是路径——kind 段自己也带一个冒号）。 */
+/** 节点 id → 末段名（重命名预填＋确认框标题）。叶子 `src:sub/top.v`→`top.v`、`u:sub/top.v`→`top.v`
+ *  （前缀＝首个 `:` 之前——src:/doc:/u: 三族同式）；文件夹 `dir:src:sub/deep`→`deep`
+ *  （第二个 `:` 之后才是路径——kind 段自己也带一个冒号）。 */
 const nameOfId = (id: string) => {
-  const path = id.startsWith('dir:') ? id.slice(id.indexOf(':', 4) + 1) : id.slice(4);
+  const path = id.startsWith('dir:') ? id.slice(id.indexOf(':', 4) + 1) : id.slice(id.indexOf(':') + 1);
   return path.split('/').pop() || path;
 };
 
 /** 路径 → 末段名（删除确认框标题用——那边手里是根相对路径不是树 id）。 */
 const nameOfPath = (rel: string) => rel.split('/').pop() || rel;
 
-/** `dir:<kind>:<dirpath>` → dirpath（右键菜单的落点目录）。 */
-const dirOfId = (id: string, kind: 'src' | 'doc') => id.slice(kind.length + 5);
+/** `dir:<kind>:<dirpath>` → dirpath（右键菜单的落点目录）。R387 起 kind 含 'u'（统一树）。 */
+const dirOfId = (id: string, kind: 'src' | 'doc' | 'u') => id.slice(kind.length + 5);
 
-/** 触发信封：IdeShell 持有（树行右键/节头动作钮往这里递一枪），本组件接住后组装菜单/对话框。 */
+/**
+ * R387：explorer 剪贴板（**模块级**单例——why 见文件头注）。let 直改不进 React state：
+ * 「粘贴」项的可用态以开菜单那一刻的快照为准（VS Code 同款），开菜单即重渲染＝读数必新鲜。
+ */
+let clip: { mode: 'copy' | 'cut'; paths: string[] } | null = null;
+
+/**
+ * R387：复制粘贴的让位命名（照 VS Code）：不撞名＝原名；撞名→「name 副本.ext」；再撞→
+ * 「name 副本 (1).ext」起号（仓内 C4 ` (n)` 去重先例＝sandboxStore.getUniqueName 的同式循环）。
+ * 扩展名保原样（lastIndexOf '.'，dot>0 才算文件——`.djs` 这类点首名按目录式整名加后缀）。
+ */
+function conflictFreeCopyName(name: string, taken: Set<string>): string {
+  if (!taken.has(name)) return name;
+  const dot = name.lastIndexOf('.');
+  const isFile = dot > 0;
+  const base = isFile ? name.slice(0, dot) : name;
+  const ext = isFile ? name.slice(dot) : '';
+  const first = `${base} ${t('副本')}${ext}`;
+  if (!taken.has(first)) return first;
+  let n = 1;
+  while (taken.has(`${base} ${t('副本')} (${n})${ext}`)) n++;
+  return `${base} ${t('副本')} (${n})${ext}`;
+}
+
+/** 触发信封：IdeShell（src/doc 两节）/UnifiedTree（统一树）持有（树行右键/节头动作钮/空白右键往
+ *  这里递一枪），本组件接住后组装菜单/对话框。 */
 export interface ExplorerOpRequest {
-  /** 哪一节（两节各挂一颗 ExplorerOps——非本节的枪此处不接）。 */
-  kind: 'src' | 'doc';
-  /** 树行 id；null＝节根动作（节头/空态动作钮）。id 契约见 explorerTree.ts：
-   *  `src:<rel>`／`doc:<rel>`／`dir:<kind>:<dirpath>`。 */
+  /** 哪一节（三节各挂一颗 ExplorerOps——非本节的枪此处不接）。'u'＝R387 统一树「资源管理器」。 */
+  kind: 'src' | 'doc' | 'u';
+  /** 树行 id；null＝节根/空白（统一树的空白菜单）。id 契约见 explorerTree.ts：
+   *  `src:<rel>`／`doc:<rel>`／`dir:<kind>:<dirpath>`／（'u' 节另有两个族）`u:<rel>`、`note:<dir>`。 */
   nodeId: string | null;
   /** direct＝跳过菜单直开输入框（节头动作钮——VS Code pane actions 行为）；缺席＝右键弹菜单。 */
   direct?: 'new-file' | 'new-folder';
   /** 右键的 viewport 坐标（ContextMenu 是 fixed 定位）。 */
   x?: number;
   y?: number;
+  /** R387：统一树的多选集快照（右键那一刻 tree.selectedIds——多文件删除/复制/剪切/拖拽的射程）。
+   *  src/doc 两节单选，缺席＝[nodeId]。 */
+  selection?: string[];
 }
 
 /** 四族操作的对话框形态（同一时刻至多一张——互斥 state）。 */
 type DialogState =
   | { mode: 'new-file' | 'new-doc' | 'new-folder'; dir: string | null }  // dir＝落点目录（null＝节根/工程根）
   | { mode: 'rename'; from: string; name: string }                       // from＝根相对现路径；name＝现名（末段，PromptDialog 预选主干用）
-  | { mode: 'delete'; target: string; isDir: boolean; count: number };   // target＝根相对路径；count＝树里数出的文件颗数（目录用）
+  | { mode: 'delete'; targets: string[]; isDir: boolean; count: number; cap: boolean }; // R387：targets＝多选整集；count<0＝直读清单没读出（诚实「数不清」）；cap＝直读帽咬着（「至少」口径）
 
 interface ExplorerOpsProps {
-  kind: 'src' | 'doc';
-  /** IdeShell 的触发信封（右键/节头钮）。 */
+  kind: 'src' | 'doc' | 'u';
+  /** 触发信封（右键/节头钮/空白右键）。 */
   req: ExplorerOpRequest | null;
-  /** 枪已接住（IdeShell 清触发态——同一枪⛔ 接两次）。 */
+  /** 枪已接住（宿主清触发态——同一枪⛔ 接两次）。 */
   onRequestDone: () => void;
-  /** 操作成功后的清单刷新主人（IdeShell.reload——两节共用一颗）。 */
-  onChanged: () => void;
+  /** 操作成功后的刷新主人：src/doc＝IdeShell.reload（全量清单，忽略目录提示）；'u'＝UnifiedTree
+   *  的缓存失效链（按目录提示增量）。R387 起带目录提示（失效哪几层——⛔ 全量重拉 node_modules）。 */
+  onChanged: (dirs?: string[]) => void;
   /** 工程根（status 桥读数——复制路径拼绝对路径用；缺席＝错误脸说真话）。 */
   projectRoot: string | null;
-  /** 该节此刻的平铺清单（目录删除确认框的颗数从这数——无预检往返；帽咬着＝「至少」口径）。 */
+  /** 该节此刻的平铺清单（src/doc 目录删除确认框的颗数从这数——无预检往返；帽咬着＝「至少」口径）。
+   *  'u' 节不传（懒树无全量清单——统一树目录颗数＝删除确认打开那一刻 childrenOf 直读）。 */
   rels: string[];
   /** 清单帽态（true＝颗数是下界，确认框说「至少」）。 */
   truncated: boolean;
-  /** 台账随操作维护（IdeShell 持有展开 Set）：目录改名＝旧前缀折到新前缀（VS Code：改名的目录
-   *  保持开着）；目录删除＝旧前缀整段摘除（连同子目录的台账）。只在**成功后**调。 */
+  /** 台账随操作维护（IdeShell 持有展开 Set，src/doc 两节）：目录改名＝旧前缀折到新前缀（VS Code：
+   *  改名的目录保持开着）；目录删除＝旧前缀整段摘除（连同子目录的台账）。只在**成功后**调。 */
   onDirChange?: (from: string, to: string | null) => void;
   /** R370：改名成功回调 IdeShell（收 H 刀已知局限）——已开的该路径源码格/画布格随迁 retarget
    *  （⛔ 留死路径：格里的路径还指着旧名，存盘/编译都打旧枪）。只在**成功后**调；IdeShell 那头
-   *  做前缀折行（文件夹改名＝其下所有已开格随迁）。 */
+   *  做前缀折行（文件夹改名＝其下所有已开格随迁）。R387 起统一树节也挂（改名联动不分节）。 */
   onSourceRenamed?: (from: string, to: string) => void;
 }
 
 export default function ExplorerOps({ kind, req, onRequestDone, onChanged, projectRoot, rels, truncated, onDirChange, onSourceRenamed }: ExplorerOpsProps) {
-  /** 右键菜单（目标已定——坐标＋树行 id）。 */
-  const [menu, setMenu] = useState<{ x: number; y: number; nodeId: string } | null>(null);
+  /** 右键菜单（目标已定——坐标＋树行 id/null＋多选集快照）。R387 起 nodeId 可 null（统一树空白菜单）。 */
+  const [menu, setMenu] = useState<{ x: number; y: number; nodeId: string | null; selection: string[] } | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
   // 节尾 transient 错误脸（DocApp flashNote 同形：6s 自退＋重入重计时；卸载摘计时器）。
   const [opErr, setOpErr] = useState<string | null>(null);
@@ -112,30 +163,108 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
   };
   useEffect(() => () => { if (errTimer.current) clearTimeout(errTimer.current); }, []);
 
-  /** 发枪：成＝先落台账再刷新清单（树自己变＝反馈，⛔ 成功横幅）；败＝宿主拒单原文进错误脸。 */
-  const run = (p: Promise<unknown>, onOk?: () => void) => {
-    p.then(() => { onOk?.(); onChanged(); }).catch((e) => flash(why(e)));
+  /** 发枪：成＝先落台账/联动再刷新（树自己变＝反馈，⛔ 成功横幅）；败＝宿主拒单原文进错误脸。
+   *  R387：dirs＝失效目录提示（'u' 节的增量失效链；src/doc 缺席＝全量 reload）。 */
+  const run = (p: Promise<unknown>, onOk?: () => void, dirs?: string[]) => {
+    p.then(() => { onOk?.(); onChanged(dirs); }).catch((e) => flash(why(e)));
+  };
+  /** R387：多文件批量发枪（统一树粘贴用）——逐颗走、失败收集（⛔ 一颗失败全停）；返回失败清单
+   *  （闪脸归调用方——字面量键在调用方，i18n 完备性闸扫字面量）＋失效目录汇总照递
+   *  （dirs＝目标＋各源父层，由调用方算好递进）。 */
+  const runMany = async (items: Array<{ label: string; go: () => Promise<unknown> }>, dirs: string[]) => {
+    const failures: string[] = [];
+    for (const it of items) {
+      try { await it.go(); }
+      catch (e) { failures.push(`${it.label}：${why(e)}`); }
+    }
+    onChanged(dirs);
+    return failures;
   };
 
   // 触发信封接枪：direct＝直开输入框（节头/空态动作钮）；否则摆菜单。接住即清（⛔ 同一枪接两次）。
   // 别节递来的枪也要把我这张还开着的菜单收掉（菜单只能有一张，否则叠罗汉）。
+  // R387：'u' 节 nodeId=null（空白/节根右键）也摆菜单——两节菜单只从行右键来（nodeId 恒在场）。
   useEffect(() => {
     if (!req || req.kind !== kind) { if (req) setMenu(null); return; }
-    if (req.direct === 'new-file') setDialog({ mode: kind === 'src' ? 'new-file' : 'new-doc', dir: null });
+    if (req.direct === 'new-file') setDialog({ mode: kind === 'doc' ? 'new-doc' : 'new-file', dir: null });
     else if (req.direct === 'new-folder') setDialog({ mode: 'new-folder', dir: null });
-    else if (req.nodeId) setMenu({ x: req.x ?? 8, y: req.y ?? 8, nodeId: req.nodeId });
+    else if (req.nodeId || kind === 'u') setMenu({ x: req.x ?? 8, y: req.y ?? 8, nodeId: req.nodeId, selection: req.selection ?? [] });
     onRequestDone();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [req]：onRequestDone 是父渲染期闭包，req 一变即重接
   }, [req]);
 
-  /** 目录删除确认框的颗数（清单数出来——无预检往返；帽咬着＝下界，措辞走「至少」口径）。 */
+  /** 目录删除确认框的颗数（src/doc：清单数出来——无预检往返；帽咬着＝下界，措辞走「至少」口径）。 */
   const countUnder = (dir: string) => {
     const p = dir + '/';
     return rels.filter((r) => r.startsWith(p) && r.length > p.length).length;
   };
 
-  /** 右键菜单项（按节点种类分流——文件夹四项/叶子三项）。id＝R241 稳定锚（`data-vv-item` 渲染链
-   *  由 ContextMenu.tsx 钉住），活闸/本刀⑨尺都按它认项，⛔ 按上屏文案认。 */
+  /** R387：多选集 → 统一树路径对（isDir 判据随 id 族走——dir:u: 前缀＝目录）。note: 伪行⛔ 是
+   *  操作对象（disableSelect 已挡它进 selectedIds——这颗是第二道；relOfUnifiedId 认得它的 rel，
+   *  滤掉＝对「只列出前 n 项」那句话做删除/复制＝荒谬）。 */
+  const unifiedSelInfo = (selection: string[]): Array<{ rel: string; isDir: boolean }> => {
+    const out: Array<{ rel: string; isDir: boolean }> = [];
+    for (const id of selection) {
+      if (id.startsWith('note:')) continue;
+      const rel = relOfUnifiedId(id);
+      if (rel !== null) out.push({ rel, isDir: id.startsWith('dir:u:') });
+    }
+    return out;
+  };
+
+  /** R387：统一树删除确认（目录颗数＝childrenOf 直读直接子层——递归数⛔ node_modules 会炸；
+   *  帽咬着＝「至少」口径；读不出＝count -1＝诚实「数不清」）。多选＝一颗确认框删全选集。 */
+  const openUnifiedDelete = async (selInfo: Array<{ rel: string; isDir: boolean }>) => {
+    if (selInfo.length === 0) return;
+    if (selInfo.length > 1) { setDialog({ mode: 'delete', targets: selInfo.map((s) => s.rel), isDir: false, count: 1, cap: false }); return; }
+    const { rel, isDir } = selInfo[0];
+    if (!isDir) { setDialog({ mode: 'delete', targets: [rel], isDir: false, count: 1, cap: false }); return; }
+    setDialog({ mode: 'delete', targets: [rel], isDir: true, count: -1, cap: false });   // 直读回来前先摆「数不清」——读成即原地换真话
+    try {
+      const c = await bridgeChildrenOf(rel);
+      setDialog({ mode: 'delete', targets: [rel], isDir: true, count: c.dirs.length + c.files.length, cap: c.truncated });
+    } catch { /* 直读失败＝保住「数不清」那句话（⛔ 假装数清） */ }
+  };
+
+  /** R387：复制路径（多路径＝换行拼——VS Code 同款；工程根缺席/写剪贴板失败＝错误脸，⛔ 静默）。 */
+  const copyAbsMany = async (relsToCopy: string[]) => {
+    if (!projectRoot) { flash(t('没能问到工程目录，复制不了绝对路径。')); return; }
+    try { await copyText(relsToCopy.map((r) => absPath(projectRoot, r)).join('\n')); }
+    catch (e) { flash(t('没能写进剪贴板：') + why(e)); }
+  };
+
+  /** R387：粘贴主人（语义见文件头注）。dir＝落点目录（''＝工程根）。 */
+  const pasteInto = async (dir: string) => {
+    if (!clip) return;
+    const c = clip;
+    let taken: Set<string>;
+    try {
+      const listing = await bridgeChildrenOf(dir);
+      taken = new Set<string>([...listing.dirs.map((d) => d.name), ...listing.files.map((f) => f.name)]);
+    } catch (e) { flash(t('粘贴目标目录没能读出来：') + why(e)); return; }
+    const items: Array<{ label: string; go: () => Promise<unknown> }> = [];
+    const srcParents: string[] = [];
+    for (const p of c.paths) {
+      const name = nameOfPath(p);
+      if (c.mode === 'cut') {
+        const to = dir ? `${dir}/${name}` : name;
+        if (to === p) continue;   // 原位剪切粘贴＝no-op（VS Code 同款）。
+        srcParents.push(parentDirOf(p));
+        items.push({ label: name, go: () => bridgeRenamePath(p, to) });   // 移动保持原名——撞名＝宿主拒单进收集（⛔ 原名让位）
+      } else {
+        const to = conflictFreeCopyName(name, taken);
+        taken.add(to);
+        items.push({ label: name, go: () => bridgeCopyPath(p, to) });
+      }
+    }
+    const failures = await runMany(items, [dir, ...srcParents]);
+    if (failures.length > 0) flash(t('有 {n} 颗没能粘贴：', { n: failures.length }) + failures.slice(0, 3).join('；') + (failures.length > 3 ? '…' : ''));
+    if (c.mode === 'cut' && clip === c) clip = null;   // 剪切粘贴成后清剪贴板（VS Code 同款；copy 保留）。
+  };
+
+  /** 右键菜单项（按节点种类分流——R369 两节保持 R369 形；统一树走 unifiedMenuItems）。
+   *  id＝R241 稳定锚（`data-vv-item` 渲染链由 ContextMenu.tsx 钉住），活闸/本刀⑨尺都按它认项，
+   *  ⛔ 按上屏文案认。 */
   const menuItems = (nodeId: string): ContextMenuItem[] => {
     if (nodeId.startsWith('dir:')) {
       const dir = dirOfId(nodeId, kind);
@@ -146,7 +275,7 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
         { id: 'explorer-new-folder', label: t('新建文件夹'), action: () => setDialog({ mode: 'new-folder', dir }) },
         { label: '---' },
         { id: 'explorer-rename', label: t('重命名'), action: () => setDialog({ mode: 'rename', from: dir, name }) },
-        { id: 'explorer-delete', label: t('删除'), danger: true, action: () => setDialog({ mode: 'delete', target: dir, isDir: true, count: countUnder(dir) }) },
+        { id: 'explorer-delete', label: t('删除'), danger: true, action: () => setDialog({ mode: 'delete', targets: [dir], isDir: true, count: countUnder(dir), cap: truncated }) },
       ];
     }
     // 叶子（源码/文档同构）：重命名/删除/复制路径。.djs 的绑定表随迁（renamePath 的 rebound/relinked）
@@ -154,24 +283,63 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
     const rel = nodeId.slice(4);
     return [
       { id: 'explorer-rename', label: t('重命名'), action: () => setDialog({ mode: 'rename', from: rel, name: nameOfId(nodeId) }) },
-      { id: 'explorer-delete', label: t('删除'), danger: true, action: () => setDialog({ mode: 'delete', target: rel, isDir: false, count: 1 }) },
-      { id: 'explorer-copy-path', label: t('复制路径'), action: () => { void copyAbs(rel); } },
+      { id: 'explorer-delete', label: t('删除'), danger: true, action: () => setDialog({ mode: 'delete', targets: [rel], isDir: false, count: 1, cap: false }) },
+      { id: 'explorer-copy-path', label: t('复制路径'), action: () => { void copyAbsMany([rel]); } },
     ];
   };
 
-  /** 复制绝对路径（工程根缺席/写剪贴板失败＝错误脸，⛔ 静默装成功）。 */
-  const copyAbs = async (rel: string) => {
-    if (!projectRoot) { flash(t('没能问到工程目录，复制不了绝对路径。')); return; }
-    try { await copyText(absPath(projectRoot, rel)); }
-    catch (e) { flash(t('没能写进剪贴板：') + why(e)); }
+  /**
+   * R387：统一树（'u' 节）菜单——行/空白同一颗组装（nodeId=null＝空白/节头）。行菜单升满
+   * （VS Code explorer 对表，语义见文件头注）；「粘贴」可用态＝开菜单那一刻的剪贴板快照。
+   */
+  const unifiedMenuItems = (nodeId: string | null, selection: string[]): ContextMenuItem[] => {
+    const selInfo = unifiedSelInfo(selection.length > 0 ? selection : nodeId ? [nodeId] : []);
+    if (nodeId === null) {
+      // 空白/节头（VS Code explorer 空白右键形）：新建×2／粘贴（落工程根）／刷新（全清重取根）。
+      return [
+        { id: 'explorer-new-file', label: t('新建文件'), action: () => setDialog({ mode: 'new-file', dir: null }) },
+        { id: 'explorer-new-folder', label: t('新建文件夹'), action: () => setDialog({ mode: 'new-folder', dir: null }) },
+        { label: '---' },
+        { id: 'explorer-paste', label: t('粘贴'), disabled: !clip, action: () => { void pasteInto(''); } },
+        { id: 'explorer-refresh', label: t('刷新'), action: () => onChanged(['']) },
+      ];
+    }
+    const isDir = nodeId.startsWith('dir:u:');
+    const rel = isDir ? dirOfId(nodeId, 'u') : relOfUnifiedId(nodeId) ?? '';
+    const targetDir = isDir ? rel : parentDirOf(rel);
+    const multi = selInfo.length > 1;
+    const relsOf = selInfo.map((s) => s.rel);
+    const items: ContextMenuItem[] = [
+      { id: 'explorer-new-file', label: t('新建文件'), action: () => setDialog({ mode: 'new-file', dir: targetDir }) },
+      { id: 'explorer-new-folder', label: t('新建文件夹'), action: () => setDialog({ mode: 'new-folder', dir: targetDir }) },
+      { label: '---' },
+      { id: 'explorer-rename', label: t('重命名'), disabled: multi, action: () => setDialog({ mode: 'rename', from: rel, name: nameOfId(nodeId) }) },
+      { id: 'explorer-delete', label: t('删除'), danger: true, action: () => { void openUnifiedDelete(selInfo); } },
+      { label: '---' },
+      { id: 'explorer-copy-path', label: t('复制路径'), action: () => { void copyAbsMany(relsOf); } },
+      { id: 'explorer-copy', label: t('复制'), action: () => { clip = { mode: 'copy', paths: relsOf }; } },
+      { id: 'explorer-cut', label: t('剪切'), action: () => { clip = { mode: 'cut', paths: relsOf }; } },
+      { id: 'explorer-paste', label: t('粘贴'), disabled: !clip, action: () => { void pasteInto(targetDir); } },
+    ];
+    // .djs 专属：部件绑定（bridgeSetDocRole——'part'＝进部件注册表〔门注册表按文件名认〕，
+    // 'circuit'＝退回普通电路文档）。角色不动的盘面清单⇒无失效目录提示。
+    if (!isDir && /\.djs$/i.test(rel)) {
+      items.push(
+        { label: '---' },
+        { id: 'explorer-role-part', label: t('设为部件'), action: () => run(bridgeSetDocRole(rel, 'part')) },
+        { id: 'explorer-role-circuit', label: t('取消部件'), action: () => run(bridgeSetDocRole(rel, 'circuit')) },
+      );
+    }
+    return items;
   };
 
-  /** 输入框提交（新建/重命名）。⚠ 重命名只做**同目录**改名（to＝原目录＋新名）；跨目录移动
-   *  ＝后续刀（宿主 renamePath 本就拒落点父目录缺席，误填路径由 why 原文说破）。 */
+  /** 输入框提交（新建/重命名）。⚠ 重命名只做**同目录**改名（to＝原目录＋新名）；跨目录移动＝拖拽
+   *  （UnifiedTree.onMove——renamePath 逐颗）与剪切粘贴。 */
   const commit = (d: DialogState, v: string) => {
     if (d.mode === 'new-file' || d.mode === 'new-folder') {
       const rel = d.dir ? `${d.dir}/${v}` : v;
-      run(d.mode === 'new-file' ? bridgeCreateFile(rel) : bridgeCreateFolder(rel));
+      const dirs = kind === 'u' ? [d.dir ?? ''] : undefined;
+      run(d.mode === 'new-file' ? bridgeCreateFile(rel) : bridgeCreateFolder(rel), undefined, dirs);
     } else if (d.mode === 'new-doc') {
       // R369 局限：newDoc 没有落点参数（恒落工程根——Home 同款通道），夹内建文档＝后续刀。
       // 它还会推 open_doc（壳内此刻没人接＝无副作用）；建档后由用户在文档节点开。
@@ -180,15 +348,43 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
       const to = d.from.slice(0, d.from.length - d.name.length) + v;
       // R370：成功后两路回调——台账（目录展开态随迁）＋改名联动（已开的源码格/画布格 retarget，
       // ⛔ 留死路径）。都在 run 的成功路径上（宿主拒单＝两路都⛔ 走）。
-      run(bridgeRenamePath(d.from, to), () => { onDirChange?.(d.from, to); onSourceRenamed?.(d.from, to); });
+      // R387：统一树节也要失效新旧两父层＋联动已开格（改名联动不分节）。
+      const dirs = kind === 'u' ? [parentDirOf(d.from), parentDirOf(to)] : undefined;
+      run(bridgeRenamePath(d.from, to), () => { onDirChange?.(d.from, to); onSourceRenamed?.(d.from, to); }, dirs);
+    } else if (d.mode === 'delete') {
+      if (d.targets.length === 1) {
+        const dirs = kind === 'u' ? [parentDirOf(d.targets[0])] : undefined;
+        run(bridgeDeletePath(d.targets[0]), () => { if (d.isDir) onDirChange?.(d.targets[0], null); }, dirs);
+      } else {
+        // R387：多选删除——逐颗走、失败收集（runMany）；目录删除的台账摘除按颗补（成功一颗摘一层）。
+        void (async () => {
+          const items = d.targets.map((tg) => ({ label: nameOfPath(tg), go: () => bridgeDeletePath(tg) }));
+          const failures: string[] = [];
+          const okDirs = new Set<string>();
+          for (let i = 0; i < items.length; i++) {
+            try { await items[i].go(); if (d.isDir) onDirChange?.(d.targets[i], null); okDirs.add(parentDirOf(d.targets[i])); }
+            catch (e) { failures.push(`${items[i].label}：${why(e)}`); }
+          }
+          if (failures.length > 0) flash(t('有 {n} 颗没能删除：', { n: failures.length }) + failures.slice(0, 3).join('；') + (failures.length > 3 ? '…' : ''));
+          onChanged([...okDirs]);
+        })();
+      }
     }
   };
 
-  /** 删除确认框的正文（四形各一句真话——⛔ 夸大可恢复性：快照档有、恢复入口没有）。 */
+  /** 删除确认框的正文（各形一句真话——⛔ 夸大可恢复性：快照档有、恢复入口没有）。
+   *  src/doc＝R369 全量清单口径（颗文件）；'u'＝直读直接子层口径（项——递归数⛔ node_modules 会炸）。 */
   const deleteMessage = (d: Extract<DialogState, { mode: 'delete' }>) => {
+    if (d.targets.length > 1) return t('删除前宿主会留一版快照档，但当前界面还没有恢复入口。');
     if (!d.isDir) return t('删除前宿主会留一版快照档，但当前界面还没有恢复入口。');
     if (d.count === 0) return t('这是个空文件夹——整夹删除，没有可留档的内容。');
-    return truncated
+    if (kind === 'u') {
+      if (d.count < 0) return t('文件夹会整夹删掉（清单没能读出，数不清里面有几项）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。');
+      return d.cap
+        ? t('文件夹会连里面的至少 {n} 项一起删掉（目录清单帽咬着，数不全）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。', { n: d.count })
+        : t('文件夹会连里面的 {n} 项一起删掉（直读清单）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。', { n: d.count });
+    }
+    return d.cap
       ? t('文件夹会连里面的至少 {n} 颗文件一起删掉（清单帽咬着，数不全）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。', { n: d.count })
       : t('文件夹会连里面的 {n} 颗文件一起删掉。删除前宿主会留一版快照档，但当前界面还没有恢复入口。', { n: d.count });
   };
@@ -199,16 +395,18 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
           .ide-sec-truncated 同一条纪律：⛔ 进树体测量盒）。 */}
       {opErr && <p className="ide-op-error" data-workbench-op-error>{t('操作没能做成：')}{opErr}</p>}
       {menu && (
-        <ContextMenu x={menu.x} y={menu.y} menuId="explorer-ops" items={menuItems(menu.nodeId)} onClose={() => setMenu(null)} />
+        <ContextMenu x={menu.x} y={menu.y} menuId="explorer-ops" onClose={() => setMenu(null)}
+          items={kind === 'u' ? unifiedMenuItems(menu.nodeId, menu.selection) : menuItems(menu.nodeId ?? '')} />
       )}
       {dialog && dialog.mode !== 'delete' && (
         <PromptDialog
           // key 按形态+落点：连开两张同形对话框时强制重挂（PromptDialog 的 defaultValue/预选只在挂载读）。
           key={`${dialog.mode}:${'dir' in dialog ? dialog.dir : dialog.from}`}
           title={dialog.mode === 'rename' ? t('重命名') : dialog.mode === 'new-folder' ? t('新建文件夹') : t('新建文件')}
-          // 缺省名：源码 new_file.v（宿主写面射程 v/sv/vh/svh/md/txt——用户敲别的后缀＝宿主拒单原文
-          // 进错误脸，⛔ 前端自设白名单第二权威）；文档 newDoc 补 .djs；夹 new_folder。
-          defaultValue={dialog.mode === 'rename' ? dialog.name : dialog.mode === 'new-folder' ? 'new_folder' : dialog.mode === 'new-doc' ? 'circuit' : 'new_file.v'}
+          // 缺省名：统一树 new_file.txt（任意扩展名已放开——白名单让位给宿主拒单）；源码 new_file.v
+          // （宿主写面射程 v/sv/vh/svh/md/txt——用户敲别的后缀＝宿主拒单原文进错误脸，⛔ 前端自设
+          // 白名单第二权威）；文档 newDoc 补 .djs；夹 new_folder。
+          defaultValue={dialog.mode === 'rename' ? dialog.name : dialog.mode === 'new-folder' ? 'new_folder' : dialog.mode === 'new-doc' ? 'circuit' : kind === 'u' ? 'new_file.txt' : 'new_file.v'}
           confirmLabel={t('确定')}
           onAccept={(v) => { commit(dialog, v); setDialog(null); }}
           onCancel={() => setDialog(null)}
@@ -217,12 +415,13 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
       {dialog?.mode === 'delete' && (
         <ConfirmDialog
           danger
-          title={t('永久删除 {name}？', { name: nameOfPath(dialog.target) })}
+          // 多选＝「选中的 {n} 项」（VS Code 同款一颗确认框删全选集）；单选＝原名。
+          title={dialog.targets.length > 1 ? t('永久删除选中的 {n} 项？', { n: dialog.targets.length }) : t('永久删除 {name}？', { name: nameOfPath(dialog.targets[0]) })}
           message={deleteMessage(dialog)}
-          detail={dialog.target}
+          detail={dialog.targets.length > 1 ? dialog.targets.slice(0, 3).join('、') + (dialog.targets.length > 3 ? '…' : '') : dialog.targets[0]}
           confirmLabel={t('删除')}
           // 回包里的 removed 数量事后不必展示（任务契约）——树的刷新就是反馈。
-          onAccept={() => { run(bridgeDeletePath(dialog.target), () => { if (dialog.isDir) onDirChange?.(dialog.target, null); }); setDialog(null); }}
+          onAccept={() => { commit(dialog, ''); setDialog(null); }}
           onCancel={() => setDialog(null)}
         />
       )}

@@ -16,6 +16,9 @@ import { buildExplorerTree, type ExplorerNode } from './explorerTree';
 // R369：explorer 文件操作组装器（右键菜单/新建/重命名/删除/复制路径——四颗 RPC 的消费端住那边，
 // IdeShell 只递触发信封与刷新主人，保持瘦）。
 import ExplorerOps, { type ExplorerOpRequest } from './ExplorerOps';
+// R387／#202：三栏①「资源管理器」本体（全量懒加载文件树——childrenOf 逐层取＋arborist 内建多选/拖拽；
+// 缓存/失效链/右键信封都自含在那颗文件里，本壳只递开格分流与节开合主人）。
+import UnifiedTree from './UnifiedTree';
 import TitleBar from './TitleBar';
 import Home from './Home';
 // R376／#202：AI 面板本体（assistant-ui custom runtime 桥 agentHost 的 NDJSON 事件流——
@@ -489,9 +492,10 @@ export default function IdeShell() {
       return h;
     });
   };
-  // 源码/文档两节可折叠（VS Code 侧栏 section 形——节头点击折叠/展开）。
-  const [secOpen, setSecOpen] = useState({ src: true, doc: true });
-  const allOpen = secOpen.src && secOpen.doc;
+  // 三节可折叠（VS Code 侧栏 section 形——节头点击折叠/展开）。R387 起三节：'u'＝资源管理器（全量
+  // 文件树，**缺省展开**＝仿装扩展后的缺省视图）、'src'＝编译源码、'doc'＝沙盒文档。
+  const [secOpen, setSecOpen] = useState({ u: true, src: true, doc: true });
+  const allOpen = secOpen.u && secOpen.src && secOpen.doc;
   // R368：树内文件夹缺省全收（openByDefault false＝VS Code explorer 不自动展开目录）。
   // 「全部折叠/展开」要**同时**收放树内文件夹：arborist 的 openByDefault 只在挂载建 internal
   // tree 那一刻读一次，没有事后「全收/全放」的声明式入口——于是 Tree remount（key=treeEpoch 变化
@@ -566,10 +570,13 @@ export default function IdeShell() {
   //   侧栏永远「读取中…」）；effect 体里先复位＝重挂后守卫重新武装，真卸载照旧关死。
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  /** 清单刷新的主人（轮询到位后与头部「刷新」钮共用——⛔ 两处各拉一遍）。 */
+  /** 清单刷新的主人（轮询到位后与头部「刷新」钮共用——⛔ 两处各拉一遍）。R387：资源管理器节的
+   *  「清缓存重取根」也汇到这颗（uReload 计数递增→UnifiedTree 的缓存 effect——⛔ 第二套刷新入口）。 */
+  const [uReload, setUReload] = useState(0);
   const reload = () => {
     if (!getVsCodeApiOrNull()) return;
     setSideErr(null);
+    setUReload((n) => n + 1);
     bridgeListSources().then((r: SourcesList) => { if (alive.current) setSources(r); })
       .catch((e) => { if (alive.current) { setSources(EMPTY_SOURCES); setSideErr(why(e)); } });
     bridgeListDocs().then((r: DocsList) => { if (alive.current) setDocs(r); })
@@ -808,7 +815,7 @@ export default function IdeShell() {
             一颗可点钮（折叠/展开），右侧两颗动作钮＝该节根目录的「新建」真入口（空节/空态也有——
             ⛔ 假装饰图标）。为什么重构：button 里⛔ 嵌 button（validateDOMNesting 直接报）。 */}
         <div className="ide-sec-head">
-          <button className="ide-sec-head-toggle" onClick={() => setSecOpen((v) => ({ src: kind === 'src' ? !v.src : v.src, doc: kind === 'doc' ? !v.doc : v.doc }))}>
+          <button className="ide-sec-head-toggle" onClick={() => setSecOpen((v) => ({ ...v, [kind]: !v[kind] }))}>
             <span className={'ide-chevron' + (secOpen[kind] ? ' ide-chevron-open' : '')}><span className="codicon codicon-chevron-right" /></span>
             <span className="ide-sec-name">{name}</span>
             {/* R368：节头计数＝文件总数（宿主 total——帽前真颗数；列出数≠它时由节尾诚实注说破）。 */}
@@ -893,7 +900,7 @@ export default function IdeShell() {
                   // R368：两节之外**同时**收放树内文件夹（remount 重放 openByDefault——见 treeOpen 注）。
                   // R369：收起那半要清空展开台账（否则重挂的 initialOpenState 会把刚收起的目录立刻
                   //   张回来）；放开那半不动（treeOpen=true 全开——台账只记「显式开过」的，语义仍自洽）。
-                  setSecOpen(allOpen ? { src: false, doc: false } : { src: true, doc: true });
+                  setSecOpen(allOpen ? { u: false, src: false, doc: false } : { u: true, src: true, doc: true });
                   setTreeOpen(!allOpen);
                   if (allOpen) setOpenDirs(new Set());
                   setTreeEpoch((e) => e + 1);
@@ -908,8 +915,14 @@ export default function IdeShell() {
                       零动作）。消息句仍在（念完就完——两节的头紧随其后）。 */}
                   {allEmpty && <p className="d" data-workbench-empty>{t('工程目录里还没有可列的文件。')}</p>}
                   <DndProvider backend={HTML5Backend}>
-                    {renderSection('src', srcTree, srcBox, t('源码'))}
-                    {renderSection('doc', docTree, docBox, t('文档'))}
+                    {/* R387：三节照 VS Code 顺序——①资源管理器（全量懒树・自含节：缓存/失效链/右键信封
+                        都住 UnifiedTree，本壳只递节开合主人＋开格分流＋刷新计数）②编译源码③沙盒文档。 */}
+                    <UnifiedTree open={secOpen.u} onToggleOpen={() => setSecOpen((v) => ({ ...v, u: !v.u }))}
+                      treeEpoch={treeEpoch} reloadSignal={uReload} projectRoot={status?.projectRoot ?? null}
+                      onOpenFile={(rel) => openSource(rel)} onOpenDoc={(rel) => openDoc(rel)}
+                      onSourceRenamed={onSourceRenamed} />
+                    {renderSection('src', srcTree, srcBox, t('编译源码'))}
+                    {renderSection('doc', docTree, docBox, t('沙盒文档'))}
                   </DndProvider>
                 </>
               )}
