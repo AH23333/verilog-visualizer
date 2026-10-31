@@ -3758,3 +3758,11 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - 误诊纠正：「R386/R388 后冷启动 RPC 死锁」撤销——hide() 后 WebView2 挂起事件投递＝验证方法自伤；boot 期 RPC 审计行在＝用户正常使用不受影响。allow-hide 已入 capabilities（allow-show 未入）。
 - 读数：vitest 968/968＋tsc/build rc=0。
 - **队列现读（下一刀）**：#161 → #181 → #202（候命＝真窗用户验收（R386-R388 全链）→fileService 抽象层→r336 重写→diff 预览卡→push（等用户））；在册开放三颗
+
+## 8I37. R391（#202 P0 diff 预览卡刀）：AI 面板 file_edit 卡升级——mock 事件带真旧文＋jsdiff 行级 diff 卡（主控亲改，2026-10-31）
+
+- mock 事件扩形：file_edit 带 old（演示场景新旧都归 mock＝诚实）；agent.rs Value 直传天然透传。
+- AIPanel：old 透传 result＋jsdiff（现成库）行级 diff 卡（＋绿/－红・独立折页 diffExpanded）；无 old＝内容卡兼容。
+- 闸：⑫k 一格＋⑫i 反钉翻案＋result 扩形改判；en 新键 2。
+- 读数：vitest 969/969＋tsc/build rc=0。
+- **队列现读（下一刀）**：#161 → #181 → #202（R391 diff 卡已落＝R377 P2 尾巴清零；候命＝fileService 抽象层→r336 重写→push（等用户））；在册开放三颗

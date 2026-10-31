@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R391（#202 P0 diff 预览卡刀）：AI 面板 file_edit 卡升级——mock 事件带真旧文＋jsdiff 行级 diff 卡（＋绿/－红底色・独立折页）——主控亲改（2026-10-31）
+
+> 现读起因：R377 的 P2 尾巴（「diff 预览卡等 agent 事件扩形」）——mock 自备旧文即诚实可画（演示场景里新旧都归 mock 一样诚实）；真后端（aider 原生吐 diff）由 passthrough 天然接。
+
+- **mock 事件扩形**：file_edit 带 `old`（编辑前 counter.v 全文——演示场景里新旧都归 mock 一样诚实）；agent.rs 走 Value 直传＝多余字段天然透传（实读 :505）。
+- **AIPanel**：翻译层 result 加 old 透传；AgentToolCard file_edit 分支——old 在场＝jsdiff（现成库，⛔ 手搓 LCS）行级 diff 卡（＋绿/－红底色行、默认折 8 行、「展开 diff（共 {n} 行）」独立折页 diffExpanded）；无 old＝内容卡照旧（旧后端兼容）。
+- **事故自纠**：闸脚本变量串写（en 内容误写进 ideShell.test.ts）——git checkout HEAD 恢复 1537 行正本后重打 ⑫k（⛔ 手写补丁脚本变量串行，git 恢复是正解）。
+- **闸随行**：⑫k 一格（jsdiff 真库/old 透传/独立折页/底色/mock 旧文/无 old 兼容）；⑫i 的「diff 回潮反钉」随 R391 翻案退役（正钉在 ⑫k）；「file_edit 全文进 result」钉随扩形改判（＋old）；en 新键 2。
+- **读数（本批亲跑）**：vitest **969/969**（+⑫k）＋tsc rc=0＋build rc=0。
+
 ## [未发布 Unreleased] — R390（#202 P0 验证方法修正批）：统一树视口再改判（节体有界＋内滚——arborist 虚拟化反馈环真病修复）＋「启动 RPC 死锁」误诊纠正（2026-10-31）
 
 > 现读起因：真窗 diag 实证统一树只渲染前 15 项且滚不动（用户「没几个有效」的直接来源之二）；随后全 RPC 超时被误判「启动死锁」——实为验证方法自伤（hide() 后 WebView2 挂起事件投递，我自己藏窗再测＝必然超时；show() 被 ACL 拦无法对照，补 allow-show 前⛔ 再下「死锁」结论）。

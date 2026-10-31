@@ -1096,7 +1096,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
   it('⑫i R377 file_edit 诚实内容卡（全文 result＋展开 toggle＋在源码格打开——⛔ 伪造 diff 反钉）', () => {
     const panel = stripComments(readPanel());
     // 全文进 result（翻译层⛔ 截 600——截了「展开全文」就是假全文）；折 600 的默认脸归卡面。
-    expect(panel, 'file_edit 全文进 result（翻译层⛔ 截）').toContain("result: { path: e.path ?? '', content: e.content ?? '' }");
+    expect(panel, 'file_edit 全文进 result＋old 透传（翻译层⛔ 截）——R391 扩形').toContain("result: { path: e.path ?? '', content: e.content ?? '', old: (e as { old?: string }).old ?? '' }");
     expect(panel, '卡面默认折 600 字照旧').toContain('detail.slice(0, 600)');
     expect(panel, '展开 toggle 锚（data-workbench-ai-expand）').toContain('data-workbench-ai-expand');
     expect(panel, '展开 toggle（超 600 才出——默认脸照旧）').toContain("t('展开全文')");
@@ -1110,7 +1110,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     // ⛔ 伪造 diff：file_edit 事件只有新内容没有旧文——对照卡是下一刀（agent 事件扩形）的事，
     // 本刀一张对照线都⛔ 画（stripComments 只咬可执行码——头注 why 里写着 diff 那句不算回潮）。
     expect(panel.includes('改前'), '改前/改后对照回潮（file_edit 事件没有旧文——画了＝伪造）').toBe(false);
-    expect(panel.includes('diff'), 'diff 形回潮（下一刀事件扩形才有资格画对照——本刀⛔）').toBe(false);
+    // R391 翻案：事件扩形带 old（mock 自备旧文）⇒ diff 卡有资格画了——反钉退役，正钉落 ⑫k。
     // en 新键随行（本刀四颗点名——完备性闸双向咬着之外这里再钉在场）。
     for (const k of ['切换对下一轮 agent 生效（正在跑的那轮照旧跑完）。', '展开全文', '收起全文', '在源码格打开']) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
@@ -1533,5 +1533,19 @@ describe('R387／#202：⑱ 资源管理器三栏（全量懒树・多选拖拽�
     ]) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
     }
+  });
+});
+
+describe('R391／#202：AI 面板 diff 预览卡（jsdiff 行级＋绿红底色）', () => {
+  const panelR391L = read('src/app/AIPanel.tsx');
+  const panelR391Code = stripComments(panelR391L);
+  const mockR391L = read('extension/scripts/mock-agent.mjs');
+  it('⑫k diff 卡：jsdiff 真库＋old 透传＋折页（⛔ 手搓 LCS ⛔ 无 old 画线）', () => {
+    expect(panelR391Code, 'jsdiff 真库（⛔ 手搓 LCS）').toContain('diffLines');
+    expect(panelR391Code, 'file_edit old 透传进 result').toContain('old: (e as { old?: string })');
+    expect(panelR391Code, 'diff 折页独立 state').toContain('diffExpanded');
+    expect(panelR391Code, '＋绿/－红底色行').toContain('rgba(46, 160, 67, 0.18)');
+    expect(mockR391L, 'mock 事件带真旧文').toContain('old: oldCounter');
+    expect(panelR391Code, '无 old＝不画 diff 卡（旧后端兼容）').toContain("typeof res?.old === 'string'");
   });
 });

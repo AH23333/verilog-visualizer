@@ -63,6 +63,7 @@ import { getAgentHost, type AgentBackend, type AgentEvent } from '../lib/host/ag
 import { bridgeStatus, type ShellStatus } from '../lib/host/desktop';
 import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
+import { diffLines } from 'diff';   // R391：行级 diff（现成库 jsdiff——⛔ 手搓 LCS）
 import { requestIdeOpen } from './ideBus';
 
 /** 消息块形状＝ChatModelRunResult 的 content 元素（从出口类型折出来——⛔ 再抄一份形状）。 */
@@ -127,7 +128,7 @@ function applyAgentEvent(parts: ChatPart[], e: AgentEvent): void {
       parts.push({
         type: 'tool-call', toolCallId: `tc${++toolSeq}`, toolName: 'file_edit',
         args: { path: e.path ?? '' }, argsText: JSON.stringify(e.path ?? ''),
-        result: { path: e.path ?? '', content: e.content ?? '' },
+        result: { path: e.path ?? '', content: e.content ?? '', old: (e as { old?: string }).old ?? '' },
       });
       break;
     }
@@ -327,15 +328,17 @@ function MarkdownText() {
  *  超 600 出「展开全文/收起全文」toggle（展开＝pre 的 120px 高帽一并摘掉——帽还在＝假全文）；
  *  源码域路径（isVerilogPath＝shared/verilogDomain 域界主人——.v/.sv/.vh 之外 readSource 的域
  *  门不开，按钮给了也只会喂出错误脸，⛔ 摆点不动的死按钮）加「在源码格打开」小钮（ideBus 第四档
- *  kind:'src'，IdeShell 的 openSource 收——侧栏激活同一颗）。⛔ 伪造 diff：file_edit 事件只有
- *  新内容没有旧文，对照卡是下一刀（agent 事件扩形）的事——这里一张对照线都不画。 */
+ *  kind:'src'，IdeShell 的 openSource 收——侧栏激活同一颗）。
+ *  R391：事件带 old（编辑前全文——mock 自备；真后端原生给）⇒ jsdiff 行级 diff 卡（＋绿/－红），
+ *  默认折 8 行、展开看全 patch；无 old＝内容卡照旧（旧后端兼容，⛔ 伪造对照线）。 */
 function AgentToolCard(props: ToolCallMessagePartProps) {
   const { toolName, args, result, isPreliminary, isError } = props;
   const [expanded, setExpanded] = useState(false);
+  const [diffExpanded, setDiffExpanded] = useState(false);   // R391：diff 卡自己的折页（与内容卡折页分家）
   const arg = args as { command?: unknown; path?: unknown } | undefined;
   const command = typeof arg?.command === 'string' ? arg.command : '';
   const path = typeof arg?.path === 'string' ? arg.path : '';
-  const res = (result ?? null) as { stdout?: string; stderr?: string; exitCode?: number; content?: string; path?: string; why?: string } | null;
+  const res = (result ?? null) as { stdout?: string; stderr?: string; exitCode?: number; content?: string; path?: string; why?: string; old?: string } | null;
   const pending = isPreliminary === true || result === undefined;
   const isEdit = toolName === 'file_edit';
   const detail = res
@@ -387,6 +390,38 @@ function AgentToolCard(props: ToolCallMessagePartProps) {
         <pre style={{ margin: 0, padding: '3px 8px', borderTop: '1px solid var(--ide-border)', maxHeight: expanded ? 'none' : 120, overflow: 'auto', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontFamily: "Consolas, 'Cascadia Mono', monospace", fontSize: 11.5 }}>
           {shown}
         </pre>
+      )}
+      {isEdit && typeof res?.old === 'string' && typeof res.content === 'string' && (
+        <div data-workbench-ai-diff>
+          {(() => {
+            // R391：jsdiff 行级 patch——＋绿/－红底色行；默认折 8 行、「展开 diff」看全量（对照线只在真旧文在场时画）。
+            const hunks = diffLines(res.old ?? '', res.content ?? '');
+            const rows: Array<{ kind: 'add' | 'del' | 'ctx'; text: string }> = [];
+            for (const h of hunks) {
+              const kind = h.added ? 'add' : h.removed ? 'del' : 'ctx';
+              for (const line of h.value.replace(/\n$/, '').split('\n')) rows.push({ kind, text: (h.added ? '+ ' : h.removed ? '- ' : '  ') + line });
+            }
+            const visible = expanded ? rows : rows.slice(0, 8);
+            return (
+              <>
+                {visible.map((row, i) => (
+                  <div key={i} style={{
+                    padding: '0 8px', fontSize: 11.5, fontFamily: "Consolas, 'Cascadia Mono', monospace", whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
+                    background: row.kind === 'add' ? 'rgba(46, 160, 67, 0.18)' : row.kind === 'del' ? 'rgba(248, 81, 73, 0.15)' : 'transparent',
+                    color: row.kind === 'del' ? 'var(--ide-error, #f85149)' : 'inherit',
+                  }}>{row.text}</div>
+                ))}
+                {rows.length > 8 && (
+                  <div style={{ padding: '2px 8px' }}>
+                    <button data-workbench-ai-diff-toggle onClick={() => setDiffExpanded((v) => !v)} style={{ ...miniBtnStyle }}>
+                      {diffExpanded ? t('收起 diff') : t('展开 diff（共 {n} 行）', { n: rows.length })}
+                    </button>
+                  </div>
+                )}
+              </>
+            );
+          })()}
+        </div>
       )}
     </div>
   );

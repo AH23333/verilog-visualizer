@@ -15,7 +15,9 @@ const emit = (obj) => process.stdout.write(JSON.stringify(obj) + '\n');
   await sleep(200);
   emit({ type: 'shell', command: 'iverilog -o tb counter_tb.v counter.v', stdout: 'counter_tb.v: OK\ncounter.v: OK\n', exitCode: 0 });
   await sleep(200);
-  emit({ type: 'file_edit', path: 'counter.v', content: '// 已按建议优化（示例）\nmodule counter(...);\nendmodule\n' });
+  // R391：diff 预览卡要真旧文——mock 自备「编辑前」counter.v（演示场景里新旧都归 mock 一样诚实）。
+  const oldCounter = "module counter(\n  input wire clk,\n  input wire rst_n,\n  output reg [7:0] count\n);\nalways @(posedge clk or negedge rst_n) begin\n  if (!rst_n) count <= 8'd0;\n  else count <= count + 8'd1;\nend\nendmodule\n";
+  emit({ type: 'file_edit', path: 'counter.v', old: oldCounter, content: '// 已按建议优化（示例）\nmodule counter(...);\nendmodule\n' });
   await sleep(200);
   emit({ type: 'text', text: '已生成并仿真 counter.v，波形可在画布波形面板查看。\n' });
   await sleep(150);
