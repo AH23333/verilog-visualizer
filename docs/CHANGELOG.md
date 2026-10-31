@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R384（#202 P0 跳源码行刀）：问题面板行可点＝跳源码行（VS Code Problems 交互）——ideBus src 档扩 line＋openSource 透传＋SourcePanel reveal（挂起兑现）——主控亲改（2026-10-31）
+
+> 现读起因：R382 底面板三列可读但⛔ 跳转（旧注「跳转锚在画布诊断区」）——VS Code Problems 的招牌交互（点行→开文件到那行）在仿制清单上。
+
+- **ideBus src 档扩 line**：{kind:'src'; path; name?; line?}——第四档加参，⛔ 新通道。
+- **openSource 透传**：带 line 参——已有格＝updateParameters({path, line})；新格 params 带 line。
+- **SourcePanel reveal**：params.line 一变→revealLineInCenter＋setPosition；编辑器未就绪＝pendingLineRef 挂起、建格那刻兑现（正文异步装载的时序缝）。
+- **BottomPanel 行可点**：line 非空才可点（cursor 切换）——⛔ 伪造：line=null 的行（文件级诊断）不可点；R382 的「⛔ 假装能跳」反钉随本刀翻案（闸 ⑭c 改判有账）。
+- **闸随行**：⑯ 三格（bus line 形/openSource 透传/reveal+挂起）＋⑫j/⑭c 两处改判有账；en 补「点击跳到源码行」。
+- **读数（本批亲跑）**：vitest **960/960**（+⑯三格）＋tsc rc=0＋build rc=0。
+
 ## [未发布 Unreleased] — R383（#202 P0 会话恢复刀）：dockview 布局持久化（toJSON 防抖落盘＋fromJSON 守卫回放＝重开窗恢复上次 tab）——主控亲改＋真机验证（2026-10-31）
 
 > 现读起因：审查 P2-1（布局不持久化＝重开窗只剩欢迎 tab）——仿制清单「VS Code 基本功」。

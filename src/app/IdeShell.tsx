@@ -291,10 +291,29 @@ function SourcePanel(props: IDockviewPanelProps) {
       savedVersionIdRef.current = model ? model.getVersionId() : null;
       changeSub = ed.onDidChangeModelContent(() => syncDirtyTitle());
       syncDirtyTitle();
+      // R384：建格晚于跳转请求（正文异步装载）——挂起的那行在这里兑现。
+      if (pendingLineRef.current !== null) {
+        ed.revealLineInCenter(pendingLineRef.current);
+        ed.setPosition({ lineNumber: pendingLineRef.current, column: 1 });
+        pendingLineRef.current = null;
+      }
     });
     return () => { live = false; changeSub?.dispose(); ed?.dispose(); editorRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [body]：path 刻意不进 deps（改名 retarget ⛔ 重挂编辑器，why 见上）
   }, [body, syncDirtyTitle]);
+  // R384：问题行点击→跳源码行——params.line 一变就 reveal（编辑器没建好＝挂起，建格那刻兑现）。
+  const line = (props.params as { path?: string; line?: number } | undefined)?.line ?? null;
+  const pendingLineRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (line === null) return;
+    const ed = editorRef.current;
+    if (ed) {
+      ed.revealLineInCenter(line);
+      ed.setPosition({ lineNumber: line, column: 1 });
+    } else {
+      pendingLineRef.current = line;
+    }
+  }, [line, body]);
   // 主题档位跟随：IdeShell 切 dataset，这里盯住属性变化跟着切 Monaco 主题（双主题同源）。
   useEffect(() => {
     const obs = new MutationObserver(() => {
@@ -668,16 +687,21 @@ export default function IdeShell() {
   // R377／#202：源码格打开主人（ideBus 第四档 kind:'src' 的收端）——侧栏激活与 AI 面板 file_edit
   // 工具卡的「在源码格打开」共用这一颗（⛔ 两处各写一遍格 id/去重＝迟早漂成两种开格）。
   // H 刀的格 id 逻辑原样搬：单实例不靠恒定 id（源码格可多开）而按 params.path 认格。
-  const openSource = (path: string) => {
+  const openSource = (path: string, line?: number) => {
     if (!api) return;
     // R370：去重按 params.path 认格（⛔ 只认面板 id）——改名 retarget 后面板 id 仍是旧
     // `src:<from>`（dockview 面板 id 只读），改名≠重开；旧名新建同颗文件时 id 撞车（react 层
     // onDidAddPanel 直接 throw）＝旧格已随改名迁走，新格 id 加序号后缀照开。
     const existing = api.panels.find((p) => p.id.startsWith('src:') && (p.params as { path?: string } | undefined)?.path === path);
-    if (existing) { existing.focus(); return; }
+    if (existing) {
+      // R384：带 line 的跳转（问题行点击）——retarget params 让格内 Monaco reveal 到那行
+      if (line !== undefined) existing.api.updateParameters({ path, line });
+      existing.focus();
+      return;
+    }
     const id = `src:${path}`;
     const freshId = api.getPanel(id) ? `${id}#${api.panels.length}` : id;
-    api.addPanel({ id: freshId, component: 'source', title: path, params: { path } });
+    api.addPanel({ id: freshId, component: 'source', title: path, params: { path, ...(line === undefined ? {} : { line }) } });
   };
   // R370／#202：改名联动（收 H 刀已知局限）——explorer 重命名成功后（ExplorerOps onSourceRenamed
   // 回调）已开的格随迁，⛔ 留死路径：
@@ -714,7 +738,7 @@ export default function IdeShell() {
     return onIdeOpen((d) => {
       if (d.kind === 'canvas') openCanvas(d.src, d.name);
       else if (d.kind === 'doc') openDoc(d.path, d.name);
-      else if (d.kind === 'src') openSource(d.path); // R377：AI 工具卡「在源码格打开」来这（openSource 同一颗）
+      else if (d.kind === 'src') openSource(d.path, d.line); // R377/R384：AI 工具卡与问题行点击来这（line＝目标行）
       else openWelcome();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [api]：open* 是渲染期闭包，api 一变即重订

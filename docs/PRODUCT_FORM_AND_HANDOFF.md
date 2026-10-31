@@ -3731,3 +3731,9 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - 真机验证：种档→重载→fromJSON 回放（tab 由存档恢复）＋写回活着。
 - 闸：⑮ 两格＋「清计时器恰 2 处」放宽 ≥2（改判有账）。读数：vitest 957/957＋tsc/build rc=0。
 - **队列现读（下一刀）**：#161 → #181 → #202（R383 会话恢复已落；候命＝仿制清单余项（全文件列示〔域界需裁决〕/r336 重写/diff 预览卡（等 agent 事件扩形））→fileService 抽象层→push（等用户））；在册开放三颗
+
+## 8I33. R384（#202 P0 跳源码行刀）：问题面板行可点＝跳源码行（VS Code Problems 交互，主控亲改，2026-10-31）
+
+- ideBus src 档扩 line；openSource 透传（已有格 updateParameters/新格 params）；SourcePanel reveal（params.line 变化→revealLineInCenter＋挂起兑现）；BottomPanel 行可点（line 非空才可点）。
+- 闸：⑯ 三格＋⑫j/⑭c 改判有账。读数：vitest 960/960＋tsc/build rc=0。
+- **队列现读（下一刀）**：#161 → #181 → #202（R384 已落；候命＝R385 tab 右键菜单+中键关闭→fileService 抽象层→r336 重写→push（等用户））；在册开放三颗

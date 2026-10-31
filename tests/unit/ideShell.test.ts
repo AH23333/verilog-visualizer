@@ -1109,10 +1109,10 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
 
   it('⑫j R377 ideBus 第四档 kind:\'src\'＋IdeShell openSource 主人（侧栏与总线同一颗）', () => {
     const bus = read('src/app/ideBus.ts');
-    expect(bus, '第四档形状（{kind:\'src\'; path}——本刀正当扩形，闸随行）').toContain("{ kind: 'src'; path: string; name?: string }");
+    expect(bus, '第四档形状（R384 扩 line）').toContain("{ kind: 'src'; path: string; name?: string; line?: number }")
     expect(bus, '档数注随行（三档→四档）').toContain('四档');
-    expect(shellCode, '订阅分流补 src 档（IdeShell 收端）').toContain("else if (d.kind === 'src') openSource(d.path);");
-    expect(shellCode, 'openSource 主人在场（H 刀格 id 逻辑的收口）').toContain('const openSource = (path: string)');
+    expect(shellCode, '订阅分流补 src 档（IdeShell 收端）——R384 起 line 透传').toContain("else if (d.kind === 'src') openSource(d.path, d.line);");
+    expect(shellCode, 'openSource 主人在场（H 刀格 id 逻辑的收口）——R384 起带 line 参').toContain('const openSource = (path: string, line?: number)');
     expect(shellCode, '去重按 params.path 认格（R370 逻辑原样——⛔ 只认面板 id）').toContain("(p.params as { path?: string } | undefined)?.path === path");
     // 侧栏激活委派同一颗（⛔ 两处各写格 id/去重＝迟早漂成两种开格）——onActivate 的 src 分支只余一行委派。
     const actIdx = shellCode.indexOf('const onActivate');
@@ -1252,7 +1252,7 @@ describe('R382／#202：⑭ 底部面板区（问题/输出两 tab——可开�
     //（stripComments 只咬可执行码——头注 why 里写着那串不算回潮）。
     expect(bpCode.includes('compileVerilog'), '底面板自跑编译回潮（编译是画布那颗引擎的事）').toBe(false);
     expect(bpCode.includes('hostFire'), '底面板碰 hostFire 活通道回潮（它只读留档）').toBe(false);
-    expect(bpCode.includes('requestIdeOpen'), '底面板 ideBus 开格回潮（壳级总览——跳转锚在画布诊断区）').toBe(false);
+    expect(bpCode.includes('requestIdeOpen'), 'R384 翻案：底面板问题行可点跳源码行（ideBus src 档带 line——VS Code Problems 交互）').toBe(true);
   });
 
   it('⑭d 分工与编译收口派发（CanvasApp 诊断区原样・vv-compile-done 收口一颗主人・⛔ 跨窗）＋en 新键', () => {
@@ -1284,5 +1284,25 @@ describe('R383／#202：编辑器会话恢复（dockview 布局持久化）', ()
     expect(shellR383L, 'onDidLayoutChange 订阅').toContain('api.onDidLayoutChange');
     expect(shellR383L, 'toJSON 全量落盘').toContain('JSON.stringify(api.toJSON())');
     expect(shellR383L, '防抖 300ms 写').toContain('timer = setTimeout(write, 300)');
+  });
+});
+describe('R384／#202：问题行点击跳源码行（VS Code Problems 交互）', () => {
+  const shellL = read('src/app/IdeShell.tsx');
+  const busL = read('src/app/ideBus.ts');
+  const bpL = read('src/app/BottomPanel.tsx');
+  it('⑯a ideBus src 档带 line；openSource 透传（新格 params＋已有格 updateParameters）', () => {
+    expect(busL, 'src 档带 line').toContain('line?: number');
+    expect(shellL, 'openSource 带 line 参').toContain('const openSource = (path: string, line?: number)');
+    expect(shellL, '已有格＝updateParameters({ path, line })').toContain('existing.api.updateParameters({ path, line })');
+    expect(shellL, '新格 params 带 line').toContain('...(line === undefined ? {} : { line })');
+    expect(shellL, '总线分流透传 line').toContain('openSource(d.path, d.line)');
+  });
+  it('⑯b SourcePanel reveal：params.line 变化→revealLineInCenter；编辑器未就绪＝挂起兑现', () => {
+    expect(shellL, 'revealLineInCenter 在场').toContain('revealLineInCenter');
+    expect(shellL, '挂起兑现（pendingLineRef）').toContain('pendingLineRef.current = null');
+  });
+  it('⑯c BottomPanel 行可点：line 非空才可点＋走 ideBus（⛔ 越权通道）', () => {
+    expect(bpL, '行 onClick 走 ideBus').toContain("requestIdeOpen({ kind: 'src', path: p.fileName, line: p.line })");
+    expect(bpL, 'line=null 不可点（cursor default）').toContain("p.line === null ? 'default' : 'pointer'");
   });
 });

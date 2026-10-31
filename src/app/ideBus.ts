@@ -21,7 +21,7 @@ export const IDE_OPEN_EVENT = 'vvh-ide-open';
 export type IdeOpenDetail =
   | { kind: 'canvas'; src: string | null; name?: string }
   | { kind: 'doc'; path: string; name?: string }
-  | { kind: 'src'; path: string; name?: string }
+  | { kind: 'src'; path: string; name?: string; line?: number }
   | { kind: 'welcome' };
 
 /** 发一发「应用内打开」：同步直派给当前所有订阅者。壳主没订阅＝来件丢——发端都住在壳内的

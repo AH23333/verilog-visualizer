@@ -707,6 +707,7 @@ export const EN: Record<string, string> = {
   '窗口': 'Window',
   '命令面板': 'Command Palette',
   '转到文件': 'Go to File',
+  '点击跳到源码行': 'Click to jump to source line',
   '按名称转到文件…': 'Go to file by name…',
   '键入命令名…': 'Type a command name…',
   '没有匹配的项': 'No matching items',

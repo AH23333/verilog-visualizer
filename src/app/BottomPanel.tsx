@@ -18,6 +18,7 @@
  * 锚纪律（R204/R369 同族）：新锚一律 data-workbench-panel-* 结构锚；⛔ 新增 data-testid（TID_PIN
  * 只收活闸 .cjs 引用的颗）。图标＝@vscode/codicons（⛔ lucide 混进 app 壳）。
  */
+import { requestIdeOpen } from './ideBus';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { bridgeCompileLogSnapshot, type CompileLogSnapshot } from '../lib/host/desktop';
 import { t } from '../i18n';
@@ -98,10 +99,13 @@ export default function BottomPanel() {
           ) : problems.length === 0 ? (
             <p className="vv-bp-empty" data-workbench-panel-empty>{t('没有编译问题。')}</p>
           ) : (
-            /* 壳级总览行：icon（severity）＋文件:行＋消息 三列可读——⛔ 假装能跳（跳转锚在画布诊断区）。 */
+            /* 壳级总览行：icon（severity）＋文件:行＋消息 三列可读——R384 起行可点＝跳源码行（VS Code Problems 交互；旧「⛔ 假装能跳」随 ideBus src 档扩 line 翻案）。 */
             <ol className="vv-bp-list" data-workbench-panel-list>
               {problems.map((p, i) => (
-                <li key={i} className="vv-bp-row" data-workbench-panel-row>
+                <li key={i} className="vv-bp-row" data-workbench-panel-row
+                  role="button" title={t('点击跳到源码行')}
+                  style={{ cursor: p.line === null ? 'default' : 'pointer' }}
+                  onClick={() => { if (p.line !== null) requestIdeOpen({ kind: 'src', path: p.fileName, line: p.line }); }}>
                   <span className={'codicon ' + (p.severity === 'error' ? 'codicon-error' : 'codicon-warning')} />
                   <span className="vv-bp-file">{p.fileName}{p.line === null ? '' : `:${p.line}`}</span>
                   <span className="vv-bp-msg">{p.message}</span>
