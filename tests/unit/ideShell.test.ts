@@ -341,9 +341,12 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(shell, '活动栏＝codicons（资源管理器）').toContain('codicon codicon-files');
     expect(shell, '活动栏＝codicons（AI 面板）').toContain('codicon codicon-hubot');
     expect(shell, '活动栏栏底＝codicons（主题切换）').toContain('codicon codicon-color-mode');
-    // 标题栏：拖拽面＝Tauri 内建 drag region（⛔ 裸 div 摆那＝窗口动不了；⛔ 自写 mousedown 拖拽）。
-    expect(tb, '标题栏＝拖拽面（deep：非交互子树全可拖）').toContain('<div className="ide-titlebar" data-titlebar-root data-tauri-drag-region="deep">');
-    expect(tb.includes('onMouseDown'), '自写 mousedown 拖拽（IPC 往返丢 mouseup）').toBe(false);
+    // 标题栏：拖拽＝手动 startDragging（R380 改判——drag-region 只看 e.target 本身，标题栏被三块子件
+    // 铺满 ⇒ 可拖面≈0，用户实测拖不动；startDragging 是一次性原生调用，旧「mousedown 自写拖拽丢
+    // mouseup」的顾虑不适用于它——那是指自己追 move 的写法）。
+    expect(tb, '标题栏拖拽＝startDragging（抓交互件外任意点）').toContain('getCurrentWindow().startDragging()');
+    expect(tb, '拖拽排除交互件（closest 门）').toContain("el.closest('button, .tb-menu, [data-titlebar-command-center], a, input, select, textarea')");
+    expect(tb, '双击空白 toggle 最大化').toContain("desktopInvoke('vvh_window_control', { op: 'maximize' })");
     expect(tb, '菜单只有真功能（键带助记符避开共享词表「文件」）').toContain("menu('file', t('文件(F)'), fileMenu)");
     expect(tb, '查看菜单（真 toggle＋切换主题）').toContain("menu('view', t('查看(V)'), viewMenu)");
     expect(tb.includes('<button className="tb-command-center'), 'command center 画成可点按钮而无动作＝假交互').toBe(false);

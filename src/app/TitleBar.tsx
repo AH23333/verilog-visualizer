@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { getCurrentWindow } from '@tauri-apps/api/window';   // R380：真拖拽（startDragging——VS Code 同款抓哪儿都能拖）
 import { t } from '../i18n';
 import { bridgeStatus, desktopInvoke, isDesktopShell, type ShellStatus } from '../lib/host/desktop';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
@@ -79,10 +80,24 @@ const plain = (p: string) => p.replace(/^\\\\\?\\/, '');
       )}
     </div>
   );
+  // R380 拖拽正主：data-tauri-drag-region 的判定只看 e.target 本身——标题栏被菜单/中框/按钮
+  // 三块子件铺满 ⇒ 可拖面≈0（用户实测拖不动）。改手动 startDragging（VS Code 同款）：抓除交互件外的
+  // 任意点都能拖；双击空白 toggle 最大化。core:default 已含 core:window:allow-start-dragging。
+  const dragGap = (target: EventTarget | null): boolean => {
+    const el = target as HTMLElement | null;
+    if (!el) return false;
+    return !el.closest('button, .tb-menu, [data-titlebar-command-center], a, input, select, textarea');
+  };
+  const onBarPointerDown = (e: React.PointerEvent<HTMLDivElement>): void => {
+    if (e.button !== 0 || !dragGap(e.target)) return;
+    getCurrentWindow().startDragging().catch((err: unknown) => { console.error('[TitleBar] startDragging 被拒：', err); });   // ⛔ 吞声——ACL 拒单要说出口
+  };
+  const onBarDoubleClick = (e: React.MouseEvent<HTMLDivElement>): void => {
+    if (!dragGap(e.target)) return;
+    desktopInvoke('vvh_window_control', { op: 'maximize' });
+  };
   return (
-    // 拖拽面＝Tauri 内建（decorations off 后窗口唯一移动手段）：拖空白移动窗口・双击空白 toggle
-    // 最大化/还原；按钮/菜单等可点元素被 Tauri 判定天然阻断（点了不拖）——⛔ 自写 mousedown 拖拽。
-    <div className="ide-titlebar" data-titlebar-root data-tauri-drag-region="deep">
+    <div className="ide-titlebar" data-titlebar-root onPointerDown={onBarPointerDown} onDoubleClick={onBarDoubleClick}>
       <div className="tb-left">
         {menu('file', t('文件(F)'), fileMenu)}
         {menu('view', t('查看(V)'), viewMenu)}

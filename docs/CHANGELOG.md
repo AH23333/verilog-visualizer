@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R380（#202 P0 拖拽正主）：标题栏手动 startDragging——drag-region 判定只看 e.target 本身、标题栏被子件铺满＝可拖面≈0（用户实测拖不动）＋ACL 补授权＋失败出声——主控亲改＋真机实拖验证（2026-10-31）
+
+> 现读起因：用户验收原话「连窗口都没法拖动」——R361 曾判「窗口动不了」为致命并修过一轮（drag-region），但 R380 真机复验仍拖不动＝上轮修法没打中真病灶。
+
+- **病灶**：data-tauri-drag-region 的判定只看鼠标命中的那颗元素本身（"deep" 非有效语法）——标题栏被菜单/中框/窗口钮三块子件铺满 ⇒ 裸可拖面≈0；且 core:default ⛔ 含 allow-start-dragging（ACL 拒单被 void 吞声）。
+- **修法（VS Code 同款）**：onPointerDown→getCurrentWindow().startDragging()（一次性原生调用）；dragGap closest 门排除 button/.tb-menu/中框/input；双击空白 toggle 最大化；capabilities 补 core:window:allow-start-dragging；startDragging 拒单 console.error 出声（⛔ 吞声纪律）。
+- **真机验证（SendInput 实拖）**：窗口 outer 位移 (+154,+66)＝拖动成立；CDP 探针 handler fired/button0/gap true 全通。
+- **读数（本批亲跑）**：vitest 948/948（⑥ 拖拽钉改判三钉）＋tsc rc=0＋build rc=0。
+
 ## [未发布 Unreleased] — R379（#202 P0 闸术清障刀）：r92/r115/r135 三闸 UNVERIFIED 清零（R362 旧锚重写/退役有账）＋颗数棘轮上调——P 代理单刀＋主控复验（2026-10-31）
 
 > 现读起因：最终 run-all 仅剩 SUSPECT×4（13 格 UNVERIFIED）——验尸全是 R362 推翻重做的旧锚（旧 React 编译侧左栏/SettingsPanel/代码视图按钮已退役），与 r164 同病同治。
