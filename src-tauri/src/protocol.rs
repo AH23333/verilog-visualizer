@@ -4821,7 +4821,7 @@ mod file_op_tests {
         assert_eq!(fs::read_to_string(root.join("top.v")).unwrap(), "module top; endmodule", "拒单＝原档一个字节没动");
         // R386 放宽：扩展名任意（.json/.abc/无后缀都行——用户明令全文件系统；域界保护转移给
         // readSource/listSources 的域过滤，why 在 write_text_at 头上那段）。
-        let js = create_file_at(&root, json!({ "path": "a.js" })).expect("R386：.js 要能建");
+        create_file_at(&root, json!({ "path": "a.js" })).expect("R386：.js 要能建");
         assert!(root.join("a.js").is_file());
         let mk = create_file_at(&root, json!({ "path": "Makefile" })).expect("R386：无后缀也要能建");
         assert_eq!(mk["bytes"], json!(0));
@@ -5097,7 +5097,8 @@ mod file_op_tests {
 }
 
 /* ── R386（#202 三栏资源管理器·宿主数据源）：懒树／拷贝／放宽／部件角色 ─────────────────────
- * 全部 root 直调（State 壳溶解先例）＋推送记录器哨兵（file_op_tests 同族）——⛔ 起窗可证。
+ * 全部 root 直调（State 壳溶解先例）——⛔ 起窗可证。本组全读案（childrenOf/readAnyText），
+ * 无推送断言——file_op_tests 的推送哨兵不抄（抄了＝死码警告）。
  */
 #[cfg(test)]
 mod explorer_tests {
@@ -5109,12 +5110,9 @@ mod explorer_tests {
         fs::create_dir_all(&p).unwrap();
         p
     }
-    fn push_sink(_op: &str) {}
-    fn push_panic(op: &str) { panic!("这颗案⛔ 推送（摸到 {op}）"); }
 
     // ── childrenOf（三案）────────────────────────────────────────────────────
 
-    #[test]
     #[test]
     fn read_any_text_reads_any_text_but_refuses_ledger_and_dot_dirs() {
         // R390 自检补闸的两案：.vv/（审计账/快照）与 .git 内部⛔ 文本预览；普通任意扩展照读。
@@ -5136,7 +5134,8 @@ mod explorer_tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-        fn children_of_lists_one_level_full_sorted_dirs_first_case_insensitive() {
+    #[test]
+    fn children_of_lists_one_level_full_sorted_dirs_first_case_insensitive() {
         let root = tmp("ch1");
         fs::create_dir_all(root.join("Zeta")).unwrap();
         fs::create_dir_all(root.join("apple")).unwrap();

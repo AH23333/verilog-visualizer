@@ -889,16 +889,18 @@ describe('R371／#202：⑪ watch 事件链（外部改盘→壳自动刷新）�
     expect(rsCode, '推送通道＝vvh-message（与 configChanged 同一张）').toContain('app.emit("vvh-message"');
   });
 
-  it('⑪b Rust 过滤：.vv/.git 路径段过滤＋写族事件过滤＋cargo 口径单测在场', () => {
+  it('⑪b Rust 过滤：噪声段名册（.vv/.git＋R394 构建产物/依赖三颗）过滤＋写族事件过滤＋cargo 口径单测在场', () => {
     expect(rsCode, '过滤主人①（路径段）').toContain('fn watched_path_is_noise(p: &Path) -> bool {');
     expect(rsCode, '过滤主人②（事件族）').toContain('fn watched_event_is_change(kind: &EventKind) -> bool {');
-    // 段相等判（.gitignore/.vvc ⛔ 陪葬——前缀 indexOf 形回潮即红）。
-    expect(rsCode, '.vv 段相等').toContain('eq_ignore_ascii_case(".vv")');
-    expect(rsCode, '.git 段相等').toContain('eq_ignore_ascii_case(".git")');
+    // 段名册判（.gitignore/.vvc ⛔ 陪葬——前缀 indexOf 形回潮即红）；R394：构建产物/依赖三颗
+    // （node_modules/dist/target）入册——cargo/pnpm 搅动＝fsChanged 风暴⇒reload 洪流（R393 取证二）。
+    expect(rsCode, '噪声段名册（五颗显式・大小写不敏）').toContain('matches!(name.to_ascii_lowercase().as_str(), ".vv" | ".git" | "node_modules" | "dist" | "target")');
+    expect(rsProd, '⛔ is_excluded_dir_name 的 why（点前缀全排除会误伤 .vscode/settings.json）').toContain('显式名册（⛔ is_excluded_dir_name');
     // 写族过滤：读事件⛔ 过（读→刷新→再读的环断在事件族上）。
     expect(rsCode, '写族判（Create/Modify/Remove）').toContain('EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_)');
     // cargo 侧口径测试在场（file_op_tests 形——纯函数×真断言，⛔ 永真）。
     expect(rs, '段过滤三案（噪/非噪）').toContain('fn noise_filter_matches_whole_segments_only()');
+    expect(rs, 'R394 构建产物/依赖案（三颗入册＋.vscode/.gitignore 照旧非噪）').toContain('fn noise_filter_covers_build_and_dependency_dirs()');
     expect(rs, '读事件反钉在场').toContain('读事件⛔ 过');
     expect(rs, '事件族口径').toContain('fn change_filter_admits_write_families_and_denies_reads()');
     expect(rs, '合并窗口径（开一次・并账・到点一发・清台）').toContain('fn merge_window_opens_once_per_burst_and_emits_once()');

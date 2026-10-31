@@ -323,12 +323,18 @@ fn exe_dir_of_this_process() -> PathBuf {
 // ⛔ 本线程只读事件＋emit：任何写盘动作（哪怕记账）都是自触发死循环的种子。
 const FS_MERGE_WINDOW: std::time::Duration = std::time::Duration::from_millis(400);
 
-/// 过滤①：路径在 .vv/（自家账目目录——自写自触发的死循环正主）或 .git/ 之下。
+/// 过滤①：路径在 .vv/（自家账目目录——自写自触发的死循环正主）、.git/ 之下，或
+/// target/・node_modules/・dist/（构建产物/依赖——cargo/pnpm 搅动＝fsChanged 风暴）之内。
 /// 按**路径段**相等判（⛔ 前缀 indexOf：`.gitignore`/`.vvc` 那些合法文件⛔ 陪葬）。
 fn watched_path_is_noise(p: &Path) -> bool {
+    // R394：降噪扩到构建产物/依赖目录（target/node_modules/dist——cargo/pnpm 搅动＝fsChanged 风暴
+    // ⇒ reload 洪流＝右键/拖拽「点了没反应」的体感来源，审计账实测每秒 3-4 行连发）。
+    // 与统一树「列示全量」分治：列示不排除（用户明令），**事件**降噪＝VS Code watcherExclude 同款。
     p.ancestors().any(|a| {
         let name = a.file_name().and_then(|n| n.to_str()).unwrap_or("");
-        name.eq_ignore_ascii_case(".vv") || name.eq_ignore_ascii_case(".git")
+        // 显式名册（⛔ is_excluded_dir_name——那颗把一切点前缀算排除，会误伤 .vscode/settings.json
+        // 的配置重载与 .gitignore 这类真用户档）：.vv/.git 两颗账目/元数据目录＋构建产物/依赖三颗。
+        matches!(name.to_ascii_lowercase().as_str(), ".vv" | ".git" | "node_modules" | "dist" | "target")
     })
 }
 
@@ -724,6 +730,19 @@ mod fs_watch_tests {
     }
 
     // ── 过滤 helpers ──────────────────────────────────────────────────────────
+
+    #[test]
+    fn noise_filter_covers_build_and_dependency_dirs() {
+        // R394：target/node_modules/dist 的搅动＝fsChanged 风暴源（审计账实测每秒 3-4 行连发）——
+        // 三颗显式入册；.vscode/.gitignore 照旧**不是**噪声（settings 重载与真用户档要触发刷新）。
+        let mk = |segs: &[&str]| segs.iter().map(|s| Path::new(s)).collect::<PathBuf>();
+        assert!(watched_path_is_noise(&mk(&["target", "debug", "foo.rs"])));
+        assert!(watched_path_is_noise(&mk(&["node_modules", "x", "y.js"])));
+        assert!(watched_path_is_noise(&mk(&["dist", "app.html"])));
+        assert!(!watched_path_is_noise(&mk(&[".vscode", "settings.json"])), "settings 重载要能触发刷新");
+        assert!(!watched_path_is_noise(&mk(&[".gitignore"])));
+        assert!(!watched_path_is_noise(&mk(&["src", "main.rs"])));
+    }
 
     #[test]
     fn noise_filter_matches_whole_segments_only() {

@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R394（#202 P0 watch 降噪刀）：watched_path_is_noise 名册扩构建产物三颗（node_modules/dist/target）——R393 取证二「真产品病」正主修＋断刀现场收口——主控亲改（2026-10-31）
+
+- **降噪正主**：R371 watcher 盯工程根递归——dev 根含 target//node_modules/ 搅动→fsChanged 风暴→reload 洪流（R393 取证二实测每秒 3-4 行连发＝常驻 RPC 洪流＋「点了没反应」体感来源）；修＝**事件路径段名册五颗显式**（.vv/.git/node_modules/dist/target），⛔ is_excluded_dir_name（点前缀全排除会误伤 .vscode/settings.json 配置重载与 .gitignore）；与统一树「列示全量」分治（列示不排除＝用户裁决，事件降噪＝VS Code watcherExclude 同款）。
+- **测试**：noise_filter_covers_build_and_dependency_dirs（target/debug・node_modules/x/y.js・dist/app.html 噪；.vscode/settings.json・.gitignore・src/main.rs 非噪）。
+- **断刀修复四处**（中断现场收口）：main.rs 新测试双 `#[test]` 去重＋旧测试 noise_filter_matches_whole_segments_only 复挂属性（丢属性＝真丢测试）＋watched_path_is_noise doc 注释同步五颗口径；protocol.rs explorer_tests 双 `#[test]` 去重＋children_of_lists… 死测试复活（从不跑→真跑）＋死哨兵 push_sink/push_panic 退役＋死绑定 `let js` 摘。
+- **⑪b 钉更新（ideShell.test.ts）**：eq_ignore_ascii_case 两钉退役→matches! 五颗名册钉＋rsProd why 钉（显式名册 ⛔ is_excluded_dir_name）＋新旧测试名钉。
+- **读数（本批亲跑）**：cargo **194/194 零警告**（`-- --list` 名册 194 唯一无双计；对 R392 账面 193＝双 dup 幻影各 −1＋两颗死测试复活＋新降噪测试）＋vitest **969/969**＋build rc=0＋ext:check rc=0＋api:doc rc=0＋gates 82 格。
+
 ## [未发布 Unreleased] — R393（#202 P0 深度自检批二·在册）：真窗取证二则——后台窗事件挂起（探针方法论极限）＋watcher 事件风暴→reload 洪流（真产品病在册待修）——主控取证（2026-10-31）
 
 - **取证一（方法论上限）**：后台/隐藏窗的 WebView2 挂起事件投递——审计账铁证分发毫秒级完成（verdict auto 全记）但页面监听收不到＝**后台窗 RPC 探针⛔ 作为验收手段**；真窗前台使用时投递正常（boot 加载树实证）。
