@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R396（实测复核刀·零产品码）：用户令账面降级——本会话对"已推进"全部重验，MAP 立 A/B/C 证据级（2026-10-31）
+
+- 实测五面（非引用账面）：vitest 969/969 真绿・r369 13/13・r370 9/9（活闸亲跑）・build rc=0・cargo 194/194・IdeShell 挂载 10 组件全非孤儿（SettingsPanel 走 SettingsDock 合理）。
+- TAURI_PARITY_MAP 状态全打证据级：A＝活闸证・B＝在盘+接线无行为证・C=只有名字⛔ 算已有；R395"主骨在差缝隙"定性按新口径改口＝"主骨有 B 级证据、A 级仅 explorer/编辑保存两链"。
+- 口径固定：每波开工前重跑对应实测、⛔ 把任何账当现状；真窗（pnpm app＋CDP）列 W0 待用户在场。见 §8FB。⛔ push。
+
+---
 ## [未发布 Unreleased] — R394（#202 P0 watch 降噪刀）：watched_path_is_noise 名册扩构建产物三颗（node_modules/dist/target）——R393 取证二「真产品病」正主修＋断刀现场收口——主控亲改（2026-10-31）
 
 - **降噪正主**：R371 watcher 盯工程根递归——dev 根含 target//node_modules/ 搅动→fsChanged 风暴→reload 洪流（R393 取证二实测每秒 3-4 行连发＝常驻 RPC 洪流＋「点了没反应」体感来源）；修＝**事件路径段名册五颗显式**（.vv/.git/node_modules/dist/target），⛔ is_excluded_dir_name（点前缀全排除会误伤 .vscode/settings.json 配置重载与 .gitignore）；与统一树「列示全量」分治（列示不排除＝用户裁决，事件降噪＝VS Code watcherExclude 同款）。

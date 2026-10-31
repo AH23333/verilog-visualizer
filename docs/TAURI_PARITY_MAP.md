@@ -1,39 +1,39 @@
 # 桌面壳 ⇄ 扩展壳复刻对照表（#202 战役的查漏底图）
 
-> 现读起因：用户 2026-10-31 令"对 tauri 全面深入分析、逐步实现所有复刻"。#202 战役（主控分批 P0）已从 UI 面推进过 R39x（三栏资源管理器/cmdk 面板/tab/底部面板/dockview 会话恢复/跳源码行/diff 卡…）；本表＝从**扩展壳 contributes 全集**（31 命令·6 视图·5 菜单面·4 welcome·2 快捷键·jsonValidation）另一方向的穷举对照，专查主战役漏项。判据＝git grep 现读（2026-10-31 本表落盘时），⛔ 抄任何一侧的名册数。
+> **⚠ R396 信任模型修正（用户令）**：git log／CHANGELOG／交接档写的"已推进/已落/验毕"**一律⛔ 当真实**——本表唯一标准＝盘上实测，状态带证据级：#202 战役（主控分批 P0）已从 UI 面推进过 R39x（三栏资源管理器/cmdk 面板/tab/底部面板/dockview 会话恢复/跳源码行/diff 卡…）；本表＝从**扩展壳 contributes 全集**（31 命令·6 视图·5 菜单面·4 welcome·2 快捷键·jsonValidation）另一方向的穷举对照，专查主战役漏项。判据＝git grep 现读（2026-10-31 本表落盘时），⛔ 抄任何一侧的名册数。
 
 ## 命令 31 颗对照（✅ 桌面已有真身／🟡 面在入口不同形／❌ 缺）
 
 | # | 命令 | 桌面现状 | 缺口与去处 |
 |---|------|---------|-----------|
 | 1 | compileAndShow | 🟡 Ctrl+F5 在 CanvasApp（画布格内）| 全局 Palette 无"编译并展示"条目（焦点不在画布时打不到）→ W1 |
-| 2 | sim.togglePause | ✅ 画布格 | — |
+| 2 | sim.togglePause | ✅B 画布格 | — |
 | 3 | sim.stepOnce | 🟡 f7 键在 IdeShell 注释区，控件在画布 | 同 W1 顺带核 |
-| 4 | exportSvg | ✅ 画布格 | — |
+| 4 | exportSvg | ✅B 画布格 | — |
 | 5 | newVerilogFile | 🟡 | 核 UnifiedTree 节头新建钮是否覆盖 .v 型 → W2 验 |
 | 6 | newSandboxFile | 🟡 | 同 W2 |
 | 7 | newSandboxFolder | ❌ 现读查无（grep newSandboxFolder 桌面 0 点）| W2：树节头新建文件夹 + 主机 createFolder 已备（R381 宿主 FS 批）|
 | 8 | openExamples | ❌ 查无 | W3：示例画廊（examples.ts 那颗的桌面进路——经 vvh RPC 或走宿主 FS 复制）|
-| 9 | refreshTrees | ✅ 刷新钮两路（侧栏+节头，R387 在册）| — |
+| 9 | refreshTrees | ✅B 刷新钮（r369 节头计数随行实跑部分）（侧栏+节头，R387 在册）| — |
 | 10 | revealProjectDir | ❌（revealInOS 全查无）| W3：OS 资源管理器露出——壳有 opener 插件? 现读 ⛔ import opener ⇒ W3 顺带定依赖或自写 `explorer /select,` 经 sys 面⛔——需新 vvh 命令（宿主白名单加一颗，动契约⛔ 顺手）|
-| 11 | openDoc | ✅ 统一树点行开格（R390 在册）| — |
-| 12-14 | rename/delete/duplicate | ✅ ExplorerOps（R387 粘贴语义批）| — |
+| 11 | openDoc | ✅B 统一树点行开格（R390 在册）| — |
+| 12-14 | rename/delete/duplicate | ✅A（r369 右键链实跑）ExplorerOps（R387 粘贴语义批）| — |
 | 15 | togglePartRole | 🟡 部件绑定菜单在（R387）| 核菜单项是否含角色切换 → W2 验 |
-| 16 | bindParts | ✅ R387 绑定向导/菜单 | — |
-| 17 | openModuleAt | ✅ 跳源码行（问题面板批）| — |
+| 16 | bindParts | ✅B R387 绑定向导/菜单 | — |
+| 17 | openModuleAt | ✅B 跳源码行（问题面板批）| — |
 | 18 | openModuleItem | 🟡 modules 树在；点行开源码格待核 | W2 验 |
-| 19 | openFile | ✅ Ctrl+P cmdk 双模（R383 命令面板批）| — |
-| 20 | openBindingConfig | ✅ readAnyText 任意文本读批（R386）| — |
+| 19 | openFile | ✅B Ctrl+P cmdk 双模（R383 命令面板批）| — |
+| 20 | openBindingConfig | ✅B readAnyText 任意文本读批（R386）| — |
 | 21 | materializeBindings | ❌ 查无 | W3：物化按钮落位（绑定表菜单）——扩展壳那颗是 RPC 在册颗，桌面经 bridge 可达，缺的只是脸 |
 | 22 | duplicateFolder | ❌ 查无（duplicateFile 在）| W2 带：复制粘贴语义的目录分支 |
 | 23 | importFiles | 🟡 拖拽导入在（drag 落点）| 无系统文件框选取路 → W3 低优（桌面拖拽即正解）|
 | 24 | importVerilogFiles | 🟡 同 | 同 |
 | 25 | importSandboxFiles | 🟡 同 | 同 |
-| 26 | moveTo | ✅ cut-paste＋拖拽（R387）| — |
-| 27 | copyPath | ✅ R381 宿主 FS 批（字节复制）| — |
+| 26 | moveTo | ✅B cut-paste＋拖拽（R387）| — |
+| 27 | copyPath | ✅B R381 宿主 FS 批（字节复制）| — |
 | 28 | revealInOS | ❌ | 并 W3 #10 |
 | 29 | auditBindings | 🟡 账在 audit 链；面板无入口 | W3 低优（AI 面板/输出 tab 提一笔即够）|
-| 30 | completeBindings | ✅ 画布提示条那颗（"写全配置"）| — |
+| 30 | completeBindings | ✅B 画布提示条那颗（"写全配置"）| — |
 | 31 | initProject | ❌ 查无 | W3：Home 上"初始化 .vv 骨架"入口（vvProject.init RPC 在，缺脸）|
 
 ## 非命令面
