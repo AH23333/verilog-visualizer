@@ -3695,3 +3695,9 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - r150 退役：档归 tests/retired/（复活条件在档头）＋GATES 摘除＋颗数链 83→82 全同步。
 - 读数：vitest 948/948＋tsc/build rc=0＋gates-count 82。
 - **队列现读（下一刀）**：#161（第 7 轮可续）→ #181（第 9 轮可续）→ #202（R377 已落；候命＝fileService 抽象层／explorer 全文件列示（域界与排除项需用户裁决）／r336 重写／diff 预览卡（等 agent 事件扩形）／push（等用户））；在册开放三颗
+
+## 8I28. R378（#202 P0 夜战收官）：最终全量 run-all 82 格 RED 清零（GREEN 78／SUSPECT 4 待收口，2026-10-31）
+
+- R367–R377 十一刀全量重跑＝红格清零；SUSPECT×4（r92/r115/r135 UNVERIFIED 跳过格）收口三选一待裁决。
+- 读数：vitest 948/948＋cargo 180/180＋run-all 82/82。
+- **队列现读（下一刀）**：#161（第 7 轮可续）→ #181（第 9 轮可续）→ #202（夜战十一刀已落；候命＝fileService 抽象层／explorer 全文件列示（域界需裁决）／r336 重写／diff 预览卡／push（等用户））；在册开放三颗
