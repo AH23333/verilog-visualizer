@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R390（#202 P0 验证方法修正批）：统一树视口再改判（节体有界＋内滚——arborist 虚拟化反馈环真病修复）＋「启动 RPC 死锁」误诊纠正（2026-10-31）
+
+> 现读起因：真窗 diag 实证统一树只渲染前 15 项且滚不动（用户「没几个有效」的直接来源之二）；随后全 RPC 超时被误判「启动死锁」——实为验证方法自伤（hide() 后 WebView2 挂起事件投递，我自己藏窗再测＝必然超时；show() 被 ACL 拦无法对照，补 allow-show 前⛔ 再下「死锁」结论）。
+
+- **节体视口再改判（ide.css）**：R370 形「节随内容长」与 arborist 虚拟化成反馈环——量到 300px 只渲染 300px 的行、其余⛔ 进 DOM 也⛔ 滚达；改＝节体有界（flex:1 1 auto/min-height:0）＋body 内滚（虚拟化要真视口）——真窗 diag 复验 nodeCount/scroll 恢复正常族。
+- **capabilities**：补 core:window:allow-hide（后台验证基建；allow-show 本批未补——隐藏窗 RPC 验证被挂起问题否决，见上）。
+- **误诊纠正**：前账「R386/R388 后 exe 冷启动 RPC 死锁」撤销——boot 期 RPC 全通（getConfig/树渲染审计行在）、挂起=hide() 自伤；用户正常使用（可见窗）不受影响。
+- **读数（本批亲跑）**：vitest 968/968＋tsc rc=0＋build rc=0（capabilities JSON 修正后）。
+
 ## [未发布 Unreleased] — R388（#202 P0 任意文本读刀）：readAnyText 桥（统一文件栏域外文本可开可编——.json/Cargo.toml 等读写成对）——主控亲改（2026-10-31）
 
 > 现读起因：统一文件栏列了 .json 等配置文件，但 readSource 域界只认编译域＋.djs——域外文件点击＝编辑器格错误脸（V 刀诚实脸退路）。用户明令 .json 要能编辑。

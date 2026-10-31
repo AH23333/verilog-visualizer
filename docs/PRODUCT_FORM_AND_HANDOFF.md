@@ -3751,3 +3751,10 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - Rust：readAnyText（任意扩展/confinement/2MB 帽/NUL 二进制拒/审计）；desktop bridgeReadAnyText；SourcePanel 读分流（域内 readSource/域外 readAnyText）＋langOf 回落 plaintext；DESK_LOCAL_RPC 增读桥。
 - 读数：vitest 968/968＋cargo 192/192＋tsc/build rc=0。在账：真机探针复跑（探针自身两处假设修正后未再跑）。
 - **队列现读（下一刀）**：#161 → #181 → #202（R388 已落＝统一栏点开可编成对；候命＝真机探针复跑→fileService 抽象层→r336 重写→diff 预览卡→push（等用户））；在册开放三颗
+
+## 8I36. R390（#202 P0 验证方法修正批）：统一树视口再改判（arborist 反馈环真病）＋「启动死锁」误诊纠正（主控亲改，2026-10-31）
+
+- 节体视口：R370「随内容长」×arborist 虚拟化＝反馈环（前 15 项后⛔ 进 DOM⛔ 滚达）→有界＋内滚（min-height:0 解 L 死锁，⛔ 连坐内容长）。
+- 误诊纠正：「R386/R388 后冷启动 RPC 死锁」撤销——hide() 后 WebView2 挂起事件投递＝验证方法自伤；boot 期 RPC 审计行在＝用户正常使用不受影响。allow-hide 已入 capabilities（allow-show 未入）。
+- 读数：vitest 968/968＋tsc/build rc=0。
+- **队列现读（下一刀）**：#161 → #181 → #202（候命＝真窗用户验收（R386-R388 全链）→fileService 抽象层→r336 重写→diff 预览卡→push（等用户））；在册开放三颗
