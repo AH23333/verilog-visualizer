@@ -174,9 +174,12 @@ html[data-ide-theme='light'] {
   display: flex;
 }
 .ide-side-act:hover { background: var(--ide-list-hover); }
-/* R370 集成对账（r369 闸实测揪出的死锁）：旧形 min-height 72＋body flex-basis 0 ⇒ 节恒 72px、树体 50px 内滚窗——第 3 行起点不到（elementFromPoint 落到下一节）。改＝节随内容长、溢出交给 sidebar 整体滚（VS Code explorer 形）；arborist 量到内容全高＝行全渲染（200 清单帽内无虚拟化压力）。 */
-.ide-side-section { display: flex; flex-direction: column; flex: 0 0 auto; min-height: 0; }
-.ide-side-section.ide-side-grow { flex: 0 0 auto; max-height: none; }   /* R370：消费点已无（L 实读）；保名防闸引，语义随新形 */
+/* R390 再改判（真窗 diag 实证）：R370 形「节随内容长」与 arborist 虚拟化成反馈环——量到 300px 就只渲染
+   300px 的行，其余行⛔ 进 DOM 也⛔ 滚达（统一树只看得见前 15 项＝用户报「没几个有效」的直接来源之一）。
+   正解＝节体回到**有界视口**（arborist 虚拟化需要真视口）＋各自内滚：展开的节分摊侧栏高、收起的让位；
+   死锁（L 揪出的 50px）的病根是 min-height:72＋basis 0——用 min-height:0 即解，⛔ 连坐内容长。 */
+.ide-side-section { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.ide-side-section.ide-side-grow { flex: 1 1 auto; }   /* R390：语义随新形（有界分摊） */
 /* R366：pane 节头照 VS Code paneview.css:25-43 原样——22px 高/行高（--pane-header-size，KEEP IN
    SYNC paneview.ts:40）、11px bold、标题大写；头本体零 padding（折角箭头自带 margin）。 */
 .ide-sec-head {
@@ -238,7 +241,7 @@ html[data-ide-theme='light'] {
 .ide-sec-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* 计数住 actions 槽（paneview.css:64-84——.actions margin-left:auto＋margin-right:8px）。 */
 .ide-sec-count { margin-left: auto; margin-right: 8px; color: var(--ide-chrome-muted); font-size: 11px; font-weight: 400; }
-.ide-sec-body { flex: 0 0 auto; min-height: 0; overflow: visible; }
+.ide-sec-body { flex: 1 1 0; min-height: 0; overflow: auto; }   /* R390：有界视口（虚拟化要真视口＋内滚达行） */
 /* R368：节尾诚实注（清单帽咬下去时——列出数≠真 total，得说破）。flex none 一行住在量高的
    .ide-sec-body 之外（⛔ 进树体测量盒——注高算进树高＝ResizeObserver 抖）；11px muted＝附件话的份量。 */
 .ide-sec-truncated {
