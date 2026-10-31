@@ -5,9 +5,10 @@ import 'dockview-react/dist/styles/dockview.css';
 import { Tree, type NodeApi, type TreeApi } from 'react-arborist';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
-import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeWriteTextFile, bridgeOpenDoc, bridgeStatus, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
+import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeWriteTextFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, desktopInvoke, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import CanvasApp from '../canvas/CanvasApp';
+import CommandPalette, { type PaletteItem, type PaletteMode } from './CommandPalette';   // R381：命令面板＋文件快开（cmdk）
 import DocApp from '../doc/DocApp';
 import { requestIdeOpen, onIdeOpen } from './ideBus';
 // R368：侧栏层级树合成器（平铺 relpath → 文件夹/叶子树；叶子 id 契约见 explorerTree.ts 注）。
@@ -541,6 +542,38 @@ export default function IdeShell() {
     setApi(e.api);
     e.api.addPanel({ id: 'welcome', component: 'welcome', title: t('欢迎') });
   };
+  // R381／#202：命令面板＋文件快开（cmdk）——双模（Ctrl+Shift+P 命令／Ctrl+P 文件）；键表全走既有真通道。
+  const [palette, setPalette] = useState<{ open: boolean; mode: PaletteMode }>({ open: false, mode: 'commands' });
+  const openPalette = (mode: PaletteMode): void => setPalette({ open: true, mode });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (!(e.ctrlKey && !e.altKey)) return;
+      const k = e.key.toLowerCase();
+      if (e.shiftKey && k === 'p') { e.preventDefault(); setPalette({ open: true, mode: 'commands' }); }
+      else if (!e.shiftKey && k === 'p') { e.preventDefault(); setPalette({ open: true, mode: 'files' }); }
+      else if (!e.shiftKey && k === 'b') { e.preventDefault(); setSideOpen((v) => !v); }   // VS Code 缺省 Ctrl+B＝侧栏开关
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  // 命令清单＝只列真命令（每颗 run 接既有通道——⛔ 假菜单项，R359 在册教训）。
+  const paletteCommands: PaletteItem[] = [
+    { id: 'project.open', group: t('工程'), title: t('打开工程文件夹…'), run: () => desktopInvoke('vvh_open_project') },
+    ...(status?.projectRoot ? [{ id: 'project.reopen', group: t('工程'), title: t('在新窗口打开当前工程目录'), run: () => desktopInvoke('vvh_open_project', { root: status?.projectRoot }) }] : []),
+    { id: 'doc.new', group: t('工程'), title: t('新建电路文档'), run: () => { void bridgeNewDoc('circuit').then((r) => requestIdeOpen({ kind: 'doc', path: r.opened })); } },
+    { id: 'view.explorer', group: t('视图'), title: t('切换资源管理器'), keybinding: 'Ctrl+B', run: () => setSideOpen((v) => !v) },
+    { id: 'view.aux', group: t('视图'), title: t('切换 AI 面板'), run: () => setAuxOpen((v) => !v) },
+    { id: 'view.theme', group: t('视图'), title: t('切换主题'), run: () => toggleTheme() },
+    { id: 'view.canvas', group: t('视图'), title: t('打开空白画布'), run: () => requestIdeOpen({ kind: 'canvas', src: null }) },
+    { id: 'window.minimize', group: t('窗口'), title: t('最小化'), run: () => desktopInvoke('vvh_window_control', { op: 'minimize' }) },
+    { id: 'window.maximize', group: t('窗口'), title: t('最大化/还原'), run: () => desktopInvoke('vvh_window_control', { op: 'maximize' }) },
+    { id: 'window.close', group: t('窗口'), title: t('关闭窗口'), run: () => desktopInvoke('vvh_window_control', { op: 'close' }) },
+  ];
+  // 文件快开清单＝源码/文档整包（真 total 清单，⛔ 自己另拉第二套）。
+  const paletteFiles: PaletteItem[] = [
+    ...(sources?.sources ?? []).map((s) => ({ id: 'file:' + s, group: t('源码'), title: s, run: () => requestIdeOpen({ kind: 'src', path: s, name: s }) })),
+    ...(docs?.docs ?? []).map((d) => ({ id: 'doc:' + d, group: t('文档'), title: d, run: () => requestIdeOpen({ kind: 'doc', path: d, name: d }) })),
+  ];
   // R367／#202：单实例面板主人（openCanvas/openDoc/openWelcome）——canvas/doc 的面板 id 恒定
   // （字面量 'canvas'/'doc'，⛔ 变化 id 再开一格＝多 tab 回潮），已开＝retarget（panel.api.updateParameters
   // 换参数＋setTitle 换 tab 名）＋focus，面板⛔ 重开。
@@ -725,7 +758,7 @@ export default function IdeShell() {
   };
   return (
     <div className="ide-shell" data-workbench-root ref={rootRef}>
-      <TitleBar sideOpen={sideOpen} auxOpen={auxOpen} onToggleSide={() => setSideOpen((v) => !v)} onToggleAux={() => setAuxOpen((v) => !v)} onToggleTheme={toggleTheme} />
+      <TitleBar sideOpen={sideOpen} auxOpen={auxOpen} onToggleSide={() => setSideOpen((v) => !v)} onToggleAux={() => setAuxOpen((v) => !v)} onToggleTheme={toggleTheme} onOpenPalette={() => openPalette('commands')} />
       <div className="ide-body">
         {/* 活动栏（48px・真功能钮）：资源管理器 toggle／AI 面板 toggle／栏底主题切换——⛔ 假装饰图标。 */}
         <nav className="ide-activitybar" data-workbench-activitybar>
@@ -798,6 +831,8 @@ export default function IdeShell() {
           <span data-workbench-status-counts>{t('{n} 份源码 · {m} 份文档', { n: sources?.sources.length ?? 0, m: docs?.docs.length ?? 0 })}</span>
         </div>
       </footer>
+      {/* R381：命令面板/文件快开（cmdk Dialog——Esc 关、上下导航自带） */}
+      <CommandPalette open={palette.open} mode={palette.mode} commands={paletteCommands} files={paletteFiles} onClose={() => setPalette((v) => ({ ...v, open: false }))} />
     </div>
   );
 }

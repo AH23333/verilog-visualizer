@@ -16,12 +16,13 @@ import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 /** 「文件」「查看」两颗菜单的项——每颗都是真功能（⛔ 假菜单项）；checked＝「查看」那排 toggle 的勾态。 */
 interface MenuEntry { label: string, action?: () => void, separator?: boolean, checked?: boolean }
 
-export default function TitleBar({ sideOpen, auxOpen, onToggleSide, onToggleAux, onToggleTheme }: {
+export default function TitleBar({ sideOpen, auxOpen, onToggleSide, onToggleAux, onToggleTheme, onOpenPalette }: {
   sideOpen: boolean,
   auxOpen: boolean,
   onToggleSide: () => void,
   onToggleAux: () => void,
   onToggleTheme: () => void,
+  onOpenPalette: () => void,   // R381：中框点击＝开命令面板（VS Code 同款；Ctrl+Shift+P 同一颗）
 }) {
   const [open, setOpen] = useState<'file' | 'view' | null>(null);
   const [rootPath, setRootPath] = useState<string | null>(null);
@@ -102,12 +103,12 @@ const plain = (p: string) => p.replace(/^\\\\\?\\/, '');
         {menu('file', t('文件(F)'), fileMenu)}
         {menu('view', t('查看(V)'), viewMenu)}
       </div>
-      {/* command center 形：念工程名（basename）——真搜索/命令面板＝P1 的 cmdk 刀，本刀⛔ 假可点。 */}
-      <div className="tb-command-center" data-titlebar-command-center
-        title={t('命令面板在 P1 接入 cmdk 后可用')}>
+      {/* command center 形：念工程名（basename）——R381 起可点＝开命令面板（Ctrl+Shift+P 同一颗；⛔ 死 div 回潮）。 */}
+      <button className="tb-command-center" data-titlebar-command-center
+        title={t('命令面板（Ctrl+Shift+P）')} onClick={onOpenPalette}>
         <span className="codicon codicon-search" />
         <span className="tb-cc-name">{rootPath ? rootPath.split(/[\\/]/).filter(Boolean).pop() : 'Verilog Visualizer'}</span>
-      </div>
+      </button>
       <div className="tb-right">
         <button className="tb-win-btn" data-titlebar-minimize title={t('最小化')}
           onClick={() => desktopInvoke('vvh_window_control', { op: 'minimize' })}><span className="codicon codicon-chrome-minimize" /></button>

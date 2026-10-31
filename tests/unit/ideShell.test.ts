@@ -349,7 +349,9 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(tb, '双击空白 toggle 最大化').toContain("desktopInvoke('vvh_window_control', { op: 'maximize' })");
     expect(tb, '菜单只有真功能（键带助记符避开共享词表「文件」）').toContain("menu('file', t('文件(F)'), fileMenu)");
     expect(tb, '查看菜单（真 toggle＋切换主题）').toContain("menu('view', t('查看(V)'), viewMenu)");
-    expect(tb.includes('<button className="tb-command-center'), 'command center 画成可点按钮而无动作＝假交互').toBe(false);
+    // R381 改判：command center 从死 div 变真钮——点击开命令面板（R359「⛔ 假可点」的历史随 cmdk 落地翻案）。
+    expect(tb, 'command center＝真钮开命令面板（R381）').toContain("onClick={onOpenPalette}");
+    expect(tb.includes('命令面板在 P1 接入 cmdk 后可用'), '死占位 title 退役（⛔ 回潮）').toBe(false);
     expect(tb, '自绘「文件」菜单顶上打开工程入口').toContain("{ label: t('打开工程文件夹…'), action: () => desktopInvoke('vvh_open_project') }");
     expect(tb, '「查看」菜单真 toggle（资源管理器带勾态）').toContain("{ label: t('资源管理器'), action: onToggleSide, checked: sideOpen }");
     expect(tb, '「查看」菜单真 toggle（AI 面板带勾态）').toContain("{ label: t('AI 面板'), action: onToggleAux, checked: auxOpen }");
@@ -1117,5 +1119,35 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     const actBody = shellCode.slice(actIdx, actEnd + 40);
     expect(actBody, '侧栏 src 分支委派 openSource').toContain('openSource(id.slice(4))');
     expect(actBody, '侧栏 src 分支⛔ 再长 addPanel（格 id/去重住 openSource 一颗）').not.toContain('addPanel');
+  });
+});
+
+describe('R381／#202：命令面板＋文件快开（cmdk 双模）', () => {
+  // 顶层 describe 自读（read 是模块级主人；命名 R381L 避开任何外层 describe 的局部作用域）
+  const shellR381L = read('src/app/IdeShell.tsx');
+  const tbR381L = read('src/app/TitleBar.tsx');
+  const cp = read('src/app/CommandPalette.tsx');
+  const cpCode = stripComments(cp);
+  it('⑬a 面板在场：cmdk 双模（Command.Dialog open/onOpenChange・Empty・Group heading）＋真 run（⛔ 假动作）', () => {
+    expect(cpCode, 'cmdk 库真用上').toContain("from 'cmdk'");
+    expect(cpCode, '双模显式分（files/commands）').toContain("props.mode === 'files'");
+    expect(cpCode, 'Empty 空态在场（cmdk 自带）').toContain('Command.Empty');
+    expect(cpCode, 'Group heading 分组在场').toContain('Command.Group');
+    expect(cpCode, 'onSelect 关面板再 run（⛔ 面板留在屏上）').toContain('props.onClose(); item.run()');
+  });
+  it('⑬b IdeShell 键表：Ctrl+Shift+P/Ctrl+P/Ctrl+B 三键＋真命令清单（⛔ 假项）', () => {
+    const shellCode = stripComments(shellR381L);
+    expect(shellCode, 'Ctrl+Shift+P＝命令模').toContain("e.shiftKey && k === 'p'");
+    expect(shellCode, 'Ctrl+P＝文件模').toContain("!e.shiftKey && k === 'p'");
+    expect(shellCode, 'Ctrl+B＝侧栏 toggle（VS Code 缺省）').toContain("k === 'b'");
+    expect(shellCode, '命令接真通道：打开工程').toContain("desktopInvoke('vvh_open_project')");
+    expect(shellCode, '文件快开走 ideBus src 档').toContain("kind: 'src', path: s");
+    expect(shellCode, '文件快开走 ideBus doc 档').toContain("kind: 'doc', path: d");
+  });
+  it('⑬c 中框真钮：点击开面板＋死占位 title 退役', () => {
+    const tbCode = stripComments(tbR381L);
+    expect(tbCode, '中框 onClick＝onOpenPalette').toContain('onClick={onOpenPalette}');
+    expect(tbR381L.includes('命令面板在 P1 接入 cmdk 后可用'), '死占位 title ⛔ 回潮').toBe(false);
+    expect(stripComments(shellR381L), '面板真渲染进壳').toContain('<CommandPalette');
   });
 });

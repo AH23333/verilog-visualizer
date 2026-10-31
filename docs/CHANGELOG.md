@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R381（#202 P0 命令面板刀）：cmdk 双模（Ctrl+Shift+P 命令／Ctrl+P 文件快开）＋三键底座＋中框变真钮——主控亲改＋真机全链点验（2026-10-31）
+
+> 现读起因：command center 自 R359 是死的 div（title 自认「P1 接入 cmdk 后可用」）——北极星「仿制 VS Code 装上扩展后的效果」下，命令面板是招牌交互，转正。
+
+- **双模**：commands 模（Ctrl+Shift+P）＝只列真命令（打开工程/在新窗口重开当前根/新建电路文档/切换资源管理器〔Ctrl+B〕/切换 AI 面板/切换主题/打开空白画布/窗口三钮——每颗 run 接既有通道，⛔ 假菜单项）；files 模（Ctrl+P）＝源码/文档整包快开（走 ideBus src/doc 档，零新通道）。
+- **cmdk 1.1.1**（Radix 系）：Esc 关/上下导航/模糊过滤自带（⛔ 手搓键盘状态机）；组序＝首现序；行右键位展示。
+- **键表**：全局 keydown 三键（Ctrl+Shift+P/Ctrl+P/Ctrl+B——preventDefault；Monaco 焦点不拦）；中框变真钮（onClick＝onOpenPalette，死占位 title 退役＋孤儿 en 键随葬）。
+- **真机点验（CDP）**：Ctrl+Shift+P 开 commands 模→输入「主题」过滤命中→回车执行＝面板关＋主题真翻 light；Ctrl+P＝files 模列 4 份真文件；pageErrors 零。
+- **闸随行**：ideShell ⑬ 三格（⑬a cmdk 双模结构＋真 run／⑬b 三键＋真通道／⑬c 中框真钮＋死占位反钉）；⑥ command center 钉改判（R359「⛔ 假可点」随 cmdk 落地翻案，账在档）；en 新键 11＋孤儿随葬。
+- **读数（本批亲跑）**：vitest **951/951**（+⑬三格）＋tsc rc=0＋build rc=0。
+
 ## [未发布 Unreleased] — R380（#202 P0 拖拽正主）：标题栏手动 startDragging——drag-region 判定只看 e.target 本身、标题栏被子件铺满＝可拖面≈0（用户实测拖不动）＋ACL 补授权＋失败出声——主控亲改＋真机实拖验证（2026-10-31）
 
 > 现读起因：用户验收原话「连窗口都没法拖动」——R361 曾判「窗口动不了」为致命并修过一轮（drag-region），但 R380 真机复验仍拖不动＝上轮修法没打中真病灶。
