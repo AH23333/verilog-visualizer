@@ -47,6 +47,13 @@
  *    browser 无 runtime 直说・失败 ⚠ 进流——⛔ 假流式）＋占位句退役反钉（en 键随葬）＋
  *    两张脸注（与画布 ChatPanel 同一 agent 通道）＋en 新键。
  *    ⑤ 随形态再改判一处（R363「AI 栏说出真住处＋通道钮」三钉退役→AIPanel 整颗换装钉），原地注 why。
+ *  ⑫ R377 扩钉（本刀，R376 在册两条 P2 尾巴）：后端下拉搬进壳面板（「谁在答」行旁——选项＝名册
+ *    真值 status.agent.rows・available 照实标・切换＝getAgentHost().configure 既有通道〔ChatPanel
+ *    同款 agentConfig〕・成功后再读一次 status〔⛔ 轮询〕・「下一轮生效」真语义注在场）＋
+ *    file_edit 诚实内容卡（全文进 result〔翻译层⛔ 截 600〕＋展开/收起全文 toggle＋isVerilogPath
+ *    域界门槛的「在源码格打开」）＋ideBus 第四档 kind:'src'（IdeShell 抽 openSource 主人——侧栏
+ *    激活与总线来件同一颗）＋⛔ 伪造 diff 反钉（file_edit 事件只有新内容没有旧文，对照卡是下一刀
+ *    agent 事件扩形的事）。
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
@@ -932,6 +939,19 @@ describe('R371／#202：⑪ watch 事件链（外部改盘→壳自动刷新）�
  *     失败原句 ⚠ 进流——⛔ 假流式・⛔ 假输入框）；
  *   g 两张脸注在场（与画布浮动 ChatPanel 同一 agent 通道——刻意保留的 why，咬原文）＋en 新键
  *     （完备性闸双向咬着）。
+ *   h R377 后端下拉搬进壳面板（「谁在答」行旁）：选项＝名册真值 status.agent.rows（agentBackends.json
+ *     真源的宿主读数，⛔ 前端自列第二份名册）・当前值＝宿主真值・available 照实标（disabled＋title
+ *     说为什么——R200 同款）・切换＝getAgentHost().configure(id, {}) 既有通道（ChatPanel 同款
+ *     RPC agentConfig，⛔ 第二套切换路）・成功后再读一次 status（「谁在答」由真值刷新）・失败脸
+ *     （⛔ 吞声）・「下一轮生效」真语义注（agent.rs::run 每轮 spawn 现读 CURRENT——⛔ 热切谎称）。
+ *   i R377 file_edit 诚实内容卡：全文进 result（翻译层⛔ 截 600——截了「展开全文」就是假全文）・
+ *     卡面默认折 600 照旧＋展开/收起 toggle（展开＝120px 高帽一并摘）・「在源码格打开」门槛＝
+ *     isVerilogPath（shared/verilogDomain 域界主人——⛔ 前端自列扩展名第二权威；md/txt/svh 的
+ *     readSource 域门不开，按钮给了也只会喂错误脸）＋requestIdeOpen kind:'src'・⛔ 伪造 diff 反钉
+ *     （file_edit 事件只有新内容没有旧文——对照卡等下一刀 agent 事件扩形，本刀一张对照线⛔ 画）。
+ *   j R377 ideBus 第四档 kind:'src'（{kind:'src'; path}——本刀正当扩形）＋IdeShell 抽 openSource
+ *     主人：订阅分流补 src 档・侧栏 onActivate 的 src 分支委派同一颗（H 刀按 params.path 认格/
+ *     去重的逻辑只住一颗——⛔ 两处各写格 id 迟早漂成两种开格）。
  * 锚纪律同 R369/R370：新锚一律 data-workbench-ai-* 结构锚（本 describe 自钉）；ide.css 白名单外——
  * 面板样式内联（引用 --ide-* 令牌），⛔ 在 ide.css 长新块。
  */
@@ -1035,5 +1055,64 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     ]) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
     }
+  });
+
+  it('⑫h R377 后端下拉搬进壳面板（谁在答行旁——名册真值＋ChatPanel 同款通道＋切换后真读刷新）', () => {
+    const panel = stripComments(readPanel());
+    expect(panel, '下拉锚（data-workbench-ai-backend——⑫ 锚纪律：data-workbench-ai-*）').toContain('data-workbench-ai-backend');
+    // 选项＝名册真源的宿主读数（status.agent.rows）——⛔ 前端自列 mock/aider/claude 第二份名册。
+    expect(panel, '选项＝名册真值（agent.rows map）').toContain('(agent?.rows ?? []).map(');
+    expect(panel, '当前值＝宿主真值（agent.backend——⛔ 本地 state 先行假装切成）').toContain("value={agent?.backend ?? ''}");
+    expect(panel, '可用性照实标（跑不动的选项 disabled——⛔ 藏起来，R200 同款）').toContain('disabled={!r.available}');
+    expect(panel, '不可选要说得出为什么（title why｜本机没找到——R200 同款诚实）').toContain("t('本机没找到 {bin}（或设 {env}）'");
+    // 切换＝ChatPanel 同款既有通道（getAgentHost().configure——RPC agentConfig），⛔ 第二套切换路。
+    expect(panel, '切换走既有通道（configure(id, {})——ChatPanel 同款）').toMatch(/getAgentHost\(\)\)\.configure\(id as AgentBackend, \{\}\)/);
+    // 切换成功后再读一次 status（「谁在答」由真值刷新——ChatPanel「切换后再问一次」同款；
+    // 轮询反钉 ⑫e 已咬全面板，这里不再放第二颗 setInterval 钉）。
+    expect(panel, '切换成功后再读 status（⛔ 本地改 state 假装切成）').toMatch(/await refresh\(\);[\s\S]{0,80}setNote\(t\('已切到/);
+    expect(panel, '换后端失败脸（⛔ 吞声）').toContain("t('换后端失败：{msg}'");
+    // 切换真语义注（agent.rs 实读：每轮 spawn 现读 CURRENT＝下一轮生效，正在跑的那轮照旧——
+    // ⛔ 谎称热切）——头注咬原文＋select title 上屏说真话。
+    expect(readPanel(), '切换真语义注在场（每轮 spawn 现读——头注 why）').toContain('每轮 spawn 时现读');
+    expect(panel, '「下一轮生效」上屏（select title 说真话）').toContain("t('切换对下一轮 agent 生效（正在跑的那轮照旧跑完）。')");
+  });
+
+  it('⑫i R377 file_edit 诚实内容卡（全文 result＋展开 toggle＋在源码格打开——⛔ 伪造 diff 反钉）', () => {
+    const panel = stripComments(readPanel());
+    // 全文进 result（翻译层⛔ 截 600——截了「展开全文」就是假全文）；折 600 的默认脸归卡面。
+    expect(panel, 'file_edit 全文进 result（翻译层⛔ 截）').toContain("result: { path: e.path ?? '', content: e.content ?? '' }");
+    expect(panel, '卡面默认折 600 字照旧').toContain('detail.slice(0, 600)');
+    expect(panel, '展开 toggle 锚（data-workbench-ai-expand）').toContain('data-workbench-ai-expand');
+    expect(panel, '展开 toggle（超 600 才出——默认脸照旧）').toContain("t('展开全文')");
+    expect(panel, '收起 toggle').toContain("t('收起全文')");
+    expect(panel, '展开＝120px 高帽一并摘（帽还在＝假全文）').toContain("maxHeight: expanded ? 'none' : 120");
+    // 「在源码格打开」：门槛＝域界主人（isVerilogPath）——md/txt/svh 的 readSource 域门不开，
+    // 按钮给了也只会喂错误脸（⛔ 摆点不动的死按钮）；发枪走 ideBus 第四档。
+    expect(panel, '域界主人判（isVerilogPath——⛔ 前端自列扩展名第二权威）').toContain('isVerilogPath(path)');
+    expect(panel, 'ideBus src 档真发（requestIdeOpen kind:\'src\'）').toMatch(/requestIdeOpen\(\{\s*kind:\s*'src',\s*path \}\)/);
+    expect(panel, '开格钮锚（data-workbench-ai-open-src）').toContain('data-workbench-ai-open-src');
+    // ⛔ 伪造 diff：file_edit 事件只有新内容没有旧文——对照卡是下一刀（agent 事件扩形）的事，
+    // 本刀一张对照线都⛔ 画（stripComments 只咬可执行码——头注 why 里写着 diff 那句不算回潮）。
+    expect(panel.includes('改前'), '改前/改后对照回潮（file_edit 事件没有旧文——画了＝伪造）').toBe(false);
+    expect(panel.includes('diff'), 'diff 形回潮（下一刀事件扩形才有资格画对照——本刀⛔）').toBe(false);
+    // en 新键随行（本刀四颗点名——完备性闸双向咬着之外这里再钉在场）。
+    for (const k of ['切换对下一轮 agent 生效（正在跑的那轮照旧跑完）。', '展开全文', '收起全文', '在源码格打开']) {
+      expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
+    }
+  });
+
+  it('⑫j R377 ideBus 第四档 kind:\'src\'＋IdeShell openSource 主人（侧栏与总线同一颗）', () => {
+    const bus = read('src/app/ideBus.ts');
+    expect(bus, '第四档形状（{kind:\'src\'; path}——本刀正当扩形，闸随行）').toContain("{ kind: 'src'; path: string; name?: string }");
+    expect(bus, '档数注随行（三档→四档）').toContain('四档');
+    expect(shellCode, '订阅分流补 src 档（IdeShell 收端）').toContain("else if (d.kind === 'src') openSource(d.path);");
+    expect(shellCode, 'openSource 主人在场（H 刀格 id 逻辑的收口）').toContain('const openSource = (path: string)');
+    expect(shellCode, '去重按 params.path 认格（R370 逻辑原样——⛔ 只认面板 id）').toContain("(p.params as { path?: string } | undefined)?.path === path");
+    // 侧栏激活委派同一颗（⛔ 两处各写格 id/去重＝迟早漂成两种开格）——onActivate 的 src 分支只余一行委派。
+    const actIdx = shellCode.indexOf('const onActivate');
+    const actEnd = shellCode.indexOf("openDoc(id.slice(4));", actIdx);
+    const actBody = shellCode.slice(actIdx, actEnd + 40);
+    expect(actBody, '侧栏 src 分支委派 openSource').toContain('openSource(id.slice(4))');
+    expect(actBody, '侧栏 src 分支⛔ 再长 addPanel（格 id/去重住 openSource 一颗）').not.toContain('addPanel');
   });
 });

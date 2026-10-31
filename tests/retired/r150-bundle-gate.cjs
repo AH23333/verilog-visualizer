@@ -1,3 +1,8 @@
+/* R377 退役（2026-10-31）：本闸钉的 fold 逻辑/data-vvd/acquireVsCodeApi 骨件属 filesWebview webview 时代——
+ * 该件随 R2xx「文件系统原生树化」整颗删除（⛔ 复活在 mem.txt 在册），此闸自那时起预存红（RUN-ALL 每轮都报）。
+ * 「bundle 完整性」的意图由 ext:check（tsc+esbuild）与 vscodeShell 尺继续承担。原档留档于此，⛔ 无声删除。
+ * 复活条件＝webview 文件面回来（届时从本档抄骨件清单重写）。
+ */
 // R150b bundle 完整性闸门：真机加载的是 dist/extension.cjs，不是 src——esbuild 构建后
 // 核 webview 注入脚本的关键骨件全在（反引号撕串事故里 tsc/esbuild/vm三闸集体失明，这颗兜底）。
 const { spawnSync } = require('child_process');

@@ -3686,3 +3686,12 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - 真机 CDP 点验：装载/composer/mock 全链六型渲染/pageErrors 零。
 - 读数：vitest 945/945＋tsc/build rc=0＋eslint 0 error。P2 尾巴：diff 预览卡/后端下拉/停止＝停显示。
 - **队列现读（下一刀）**：#161（第 7 轮可续）→ #181（第 9 轮可续）→ #202（R376 AI 面板已落＝裁决②兑现；下一刀＝AI 面板 P2 尾巴（diff 卡/后端下拉）＋r150 退役裁决＋fileService 抽象层＋r336 重写）；在册开放三颗
+
+## 8I27. R377（#202 P0 AI 面板收尾刀）：后端下拉（下一轮生效真语义）＋file_edit 诚实内容卡＋ideBus 第四档 src＋r150 退役（N＋主控，2026-10-31）
+
+- 后端下拉：名册真值选项＋agentConfig 通道（ChatPanel 同款）＋下一轮生效真语义上屏（agent.rs :355 实读）；切换后再读 status。
+- ideBus：{kind:'src'} 第四档＋openSource 主人抽取（认格/去重一处真源）。
+- file_edit 卡：展开全文 toggle＋isVerilogPath 把关的「在源码格打开」＋⛔ 伪 diff 双钉。
+- r150 退役：档归 tests/retired/（复活条件在档头）＋GATES 摘除＋颗数链 83→82 全同步。
+- 读数：vitest 948/948＋tsc/build rc=0＋gates-count 82。
+- **队列现读（下一刀）**：#161（第 7 轮可续）→ #181（第 9 轮可续）→ #202（R377 已落；候命＝fileService 抽象层／explorer 全文件列示（域界与排除项需用户裁决）／r336 重写／diff 预览卡（等 agent 事件扩形）／push（等用户））；在册开放三颗

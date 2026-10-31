@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R377（#202 P0 AI 面板收尾刀）：后端切换下拉进壳面板（真语义＝下一轮生效）＋file_edit 诚实内容卡（展开全文＋源码域打开钮）＋ideBus 第四档 src＋r150 旧闸退役——N 代理＋主控退役裁决（2026-10-31）
+
+> 现读起因：R376 在册 P2 尾巴清尾＋闸门卫生首批（r150 预存红三周余）。
+
+- **后端下拉**：AIPanel 头部一颗——选项念 status.agent.rows 名册真值（available 照实标）；通道＝ChatPanel 同款 agentConfig；**真语义实读 agent.rs＝下一轮生效**（每轮 spawn 现读 CURRENT——正在跑的照旧跑完），select title 上屏说真话；切换成功再读一次 status（⛔ 轮询），失败脸上屏。
+- **ideBus 第四档**：{kind:'src'; path}——H 刀按 params.path 认格逻辑抽成 openSource 主人（侧栏 onActivate 委派＋总线分流＝两处一个真源）。
+- **file_edit 诚实内容卡**：默认折 600 照旧＋「展开全文」toggle（展开摘 120px 高帽——帽在＝假全文）＋「在源码格打开」钮（isVerilogPath 域界主人把关——md/txt 的 readSource 域门不开，给了只会喂错误脸＝诚实收窄）；**⛔ 伪造 diff**（file_edit 只有新内容——diff 等 agent 事件扩形，头注卡注双钉）。
+- **r150 退役**：钉的 fold/data-vvd/acquireVsCodeApi 骨件属 filesWebview webview 时代（Wave 2 整删、全仓零踪）——预存红三周余；档归 tests/retired/（复活条件在档头），GATES 摘除，颗数链 83→82 全同步（gates-count/README 徽章/README 正文句/selfClaims gateRoster）。
+- **读数（N＋主控亲跑）**：vitest **948/948**（+⑫h/i/j 三格）＋tsc rc=0＋build rc=0＋eslint 0 error＋gates-count 82。
+
 ## [未发布 Unreleased] — R376（#202 P0 AI 面板刀）：assistant-ui 全套转正（R354 裁决②）——custom runtime 桥 agent NDJSON・六型事件翻译・工具卡・HITL 状态行——M 代理单刀＋主控真机全链点验（2026-10-31）
 
 > 现读起因：substance 三刀（画布进壳/编辑器写链/文件操作/watch）落定后，R354 裁决②（AI 面板 assistant-ui 全套，此前 P2 顺延）是产品最后一大缺口——壳右栏还是 R363 的跳画布占位。

@@ -58,6 +58,9 @@ import AIPanel from './AIPanel';
  *   流式 markdown＝@assistant-ui/react-markdown・工具调用卡＝Parts tools.Fallback 现成件；
  *   runtime 桥/事件翻译/审批状态行住 AIPanel.tsx，本文件保持瘦）；画布浮动 ChatPanel 原样——
  *   两处是同一 agent 通道的两张脸；HITL 审批仍走既有浮卡（approvalClient），面板只放指路状态行。
+ * R377／#202：ideBus 第四档 kind:'src'（AI 面板 file_edit 卡的「在源码格打开」）——源码格打开
+ *   抽成 openSource 主人（H 刀按 params.path 认格/去重的逻辑原样搬），侧栏激活与总线来件共用这一颗；
+ *   ideBus.ts 详注见那边。
  */
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（裁长度：侧栏⛔ 把布局撑破）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
@@ -565,6 +568,20 @@ export default function IdeShell() {
     }
     api.addPanel({ id: 'doc', component: 'doc', title: name ?? path, params: { path } });
   };
+  // R377／#202：源码格打开主人（ideBus 第四档 kind:'src' 的收端）——侧栏激活与 AI 面板 file_edit
+  // 工具卡的「在源码格打开」共用这一颗（⛔ 两处各写一遍格 id/去重＝迟早漂成两种开格）。
+  // H 刀的格 id 逻辑原样搬：单实例不靠恒定 id（源码格可多开）而按 params.path 认格。
+  const openSource = (path: string) => {
+    if (!api) return;
+    // R370：去重按 params.path 认格（⛔ 只认面板 id）——改名 retarget 后面板 id 仍是旧
+    // `src:<from>`（dockview 面板 id 只读），改名≠重开；旧名新建同颗文件时 id 撞车（react 层
+    // onDidAddPanel 直接 throw）＝旧格已随改名迁走，新格 id 加序号后缀照开。
+    const existing = api.panels.find((p) => p.id.startsWith('src:') && (p.params as { path?: string } | undefined)?.path === path);
+    if (existing) { existing.focus(); return; }
+    const id = `src:${path}`;
+    const freshId = api.getPanel(id) ? `${id}#${api.panels.length}` : id;
+    api.addPanel({ id: freshId, component: 'source', title: path, params: { path } });
+  };
   // R370／#202：改名联动（收 H 刀已知局限）——explorer 重命名成功后（ExplorerOps onSourceRenamed
   // 回调）已开的格随迁，⛔ 留死路径：
   //  源码格 params.path 命中（文件夹改名＝前缀折行，remapDirs 同一套段界纪律）→ updateParameters
@@ -600,6 +617,7 @@ export default function IdeShell() {
     return onIdeOpen((d) => {
       if (d.kind === 'canvas') openCanvas(d.src, d.name);
       else if (d.kind === 'doc') openDoc(d.path, d.name);
+      else if (d.kind === 'src') openSource(d.path); // R377：AI 工具卡「在源码格打开」来这（openSource 同一颗）
       else openWelcome();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [api]：open* 是渲染期闭包，api 一变即重订
@@ -612,14 +630,7 @@ export default function IdeShell() {
     const id = node.id;
     if (id.startsWith('dir:')) { node.toggle(); return; }
     if (id.startsWith('src:')) {
-      const path = id.slice(4);
-      // R370：去重按 params.path 认格（⛔ 只认面板 id）——改名 retarget 后面板 id 仍是旧
-      // `src:<from>`（dockview 面板 id 只读），改名≠重开；旧名新建同颗文件时 id 撞车（react 层
-      // onDidAddPanel 直接 throw）＝旧格已随改名迁走，新格 id 加序号后缀照开。
-      const existing = api?.panels.find((p) => p.id.startsWith('src:') && (p.params as { path?: string } | undefined)?.path === path);
-      if (existing) { existing.focus(); return; }
-      const freshId = api && api.getPanel(id) ? `${id}#${api.panels.length}` : id;
-      api?.addPanel({ id: freshId, component: 'source', title: path, params: { path } });
+      openSource(id.slice(4)); // R377：格 id/去重逻辑住 openSource（ideBus src 档同一颗——⛔ 两处各写）
     } else if (id.startsWith('doc:')) {
       openDoc(id.slice(4));
     }

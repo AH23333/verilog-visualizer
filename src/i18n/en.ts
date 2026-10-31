@@ -685,6 +685,12 @@ export const EN: Record<string, string> = {
   '这一轮在结果回来前就结束了。': 'This turn ended before its result came back.',
   '（这轮没有输出。）': '(No output this turn.)',
   '停止': 'Stop',
+  // ===== R377／#202 AI 面板收尾（后端下拉搬进壳面板＋file_edit 诚实内容卡） =====
+  // 换后端四键（'换后端'/'在读…'/'本机没找到…'/'已切到…'/'换后端失败…'）R200 起在场，⛔ 重复登记。
+  '切换对下一轮 agent 生效（正在跑的那轮照旧跑完）。': 'Takes effect on the NEXT agent turn — a turn already running keeps its backend to the end.',
+  '展开全文': 'Show full content',
+  '收起全文': 'Collapse',
+  '在源码格打开': 'Open in source editor',
   '工程目录：{root}': 'Project folder: {root}',
   '工程目录里还没有可列的文件。': 'No files to list in this project folder yet.',
   '源码': 'Sources',

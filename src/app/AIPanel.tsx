@@ -25,13 +25,28 @@
  * type=done/error）——⛔ 轮询（status 每读必进账 §9.5，定时轮询＝账本灌水）。
  *
  * 局限（本刀在册）：「停止」＝停本面板这轮的显示（abortSignal 断在渲染层）；agent 子进程照宿主
- * 语义跑完——agentHost 没有取消通道（ChatPanel 连停止钮都没有，同一局限）。file_edit 的 diff
- * 预览卡（改前/改后对照）＝P2 尾巴，本轮先出内容卡。
+ * 语义跑完——agentHost 没有取消通道（ChatPanel 连停止钮都没有，同一局限）。
+ *
+ * R377／#202（R376 在册的两条 P2 尾巴收掉）：
+ *  · 后端下拉搬进面板头（「谁在答」行旁）——名册/可用性照实念 status.agent.rows（agentBackends.json
+ *    那份真源的宿主读数），切换走 ChatPanel 同款既有通道 `getAgentHost().configure(id, {})`（RPC
+ *    `agentConfig`；桌面 Rust 侧 protocol.rs:2718 → agent.rs::set_config——扩展壳 R344 起两臂摘除、
+ *    browser 档 reject，本面板只挂在桌面壳）。切换真语义（agent.rs 实读）：`CURRENT` 是窗口进程内存里
+ *    的静态，**每轮 spawn 时现读**（agent.rs::run → effective_with＝本窗口按过的 > 工程档点名的 >
+ *    内置 mock）——所以切换是「下一轮生效」⛔ 热切：正在跑的那轮子进程照旧跑完，下一轮起才用新后端；
+ *    R309 的「放开姿态要人在场点头」也是这一颗（选一次＝在场同意，之后每轮照旧直跑）。
+ *    刷新纪律：起手一次＋审批卡上下＋agent 一轮收尾之外，**切换成功后再读一次**（ChatPanel 同款
+ *    「切换后再问一次」）——⛔ 轮询（status 每读必进账 §9.5）。
+ *  · file_edit 工具卡升级成诚实内容卡：全文原样进 result（翻译层⛔ 再截 600——截了「展开全文」
+ *    就是假全文），卡面默认折 600 字照旧＋「展开全文/收起全文」toggle＋源码域路径（isVerilogPath＝
+ *    shared/verilogDomain 的域界主人）加「在源码格打开」小钮（ideBus 第四档 kind:'src'——IdeShell
+ *    的 openSource 收，侧栏激活同一颗）。**⛔ 伪造 diff**：file_edit 事件只有新内容没有旧文，
+ *    改前/改后对照卡是下一刀（agent 事件扩形带旧文）的事，本刀一张对照线都不画。
  * 依赖：@assistant-ui/react 0.15.32＋@assistant-ui/react-markdown 0.14.24——两颗 peer 名单实读都
  * 写 `react ^18 || ^19`（本仓 React 19.1）＝官方兼容档，pnpm 装**未用 --force**（peer 零冲突）。
  * 样式：ide.css 在白名单外——本面板样式内联（引用 --ide-* 令牌，双主题自动跟随；ChatPanel 同族做法）。
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AssistantRuntimeProvider,
   ComposerPrimitive,
@@ -44,8 +59,9 @@ import {
   type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { MarkdownTextPrimitive } from '@assistant-ui/react-markdown';
-import { getAgentHost, type AgentEvent } from '../lib/host/agentHost';
+import { getAgentHost, type AgentBackend, type AgentEvent } from '../lib/host/agentHost';
 import { bridgeStatus, type ShellStatus } from '../lib/host/desktop';
+import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
 import { requestIdeOpen } from './ideBus';
 
@@ -66,8 +82,9 @@ function pendingToolIndex(parts: readonly ChatPart[], command: string): number {
 /**
  * NDJSON AgentEvent → 消息块的翻译主人（六型照 ChatPanel 的 onEvent 分支对表——两张脸一个真源）：
  *  text＝流式增量（并入最后一块文本）・tool_use＝先出「在途」卡（tool-call part、result 缺席）・
- *  shell＝结果补进同 command 的在途卡（没有在途卡＝自成完成卡）・file_edit＝完成卡（内容先折 600 字）・
- *  error＝⚠ 文本进流・done＝无事（终态由 host.run 的 Promise resolve 收口）。
+ *  shell＝结果补进同 command 的在途卡（没有在途卡＝自成完成卡）・file_edit＝完成卡（全文进 result，
+ *  折 600 字的默认脸归卡面——R377 起）・error＝⚠ 文本进流・done＝无事（终态由 host.run 的 Promise
+ *  resolve 收口）。
  */
 function applyAgentEvent(parts: ChatPart[], e: AgentEvent): void {
   switch (e.type) {
@@ -105,11 +122,12 @@ function applyAgentEvent(parts: ChatPart[], e: AgentEvent): void {
       break;
     }
     case 'file_edit': {
-      const content = e.content ?? '';
+      // R377：全文原样进 result（R376 在这里截 600＝「展开全文」就成了假全文——折页收口归卡面）。
+      // 事件只带新内容（旧文不在场）⇒ 对照卡是下一刀 agent 事件扩形的事，这里⛔ 画任何对照线。
       parts.push({
         type: 'tool-call', toolCallId: `tc${++toolSeq}`, toolName: 'file_edit',
         args: { path: e.path ?? '' }, argsText: JSON.stringify(e.path ?? ''),
-        result: { path: e.path ?? '', content: content.length > 600 ? content.slice(0, 600) + '…' : content },
+        result: { path: e.path ?? '', content: e.content ?? '' },
       });
       break;
     }
@@ -194,11 +212,17 @@ const statusRowStyle: React.CSSProperties = {
 
 /**
  * 状态行（statusDock 的读数风格搬进面板）：谁在答（宿主 agent 读数的 label——名字是数据⛔ 再
- * t() 一遍，ChatPanel 同款）＋在途审批 N 指路浮卡。读不出/没报都照真说——⛔ 编「已就绪」。
+ * t() 一遍，ChatPanel 同款）＋后端下拉（R377 从 ChatPanel 搬进来——名册/可用性照实念，
+ * 跑不动的选项⛔ 藏起来而是摆出来说清为什么）＋在途审批 N 指路浮卡。读不出/没报都照真说——
+ * ⛔ 编「已就绪」。
  */
 function AgentStatusRow() {
   const [status, setStatus] = useState<ShellStatus | null>(null);
   const [failed, setFailed] = useState(false);
+  // 换后端回执（R377）：成功＝transient（6s 自退，ExplorerOps flash 同形）；失败脸住到下一次再试
+  // ——切换没做成这件事就还在，脸先走＝吞声（⛔ 静默吞失败）。
+  const [note, setNote] = useState<string | null>(null);
+  const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refresh = useCallback(async (): Promise<void> => {
     try { setStatus(await bridgeStatus()); setFailed(false); } catch { setFailed(true); }
   }, []);
@@ -215,22 +239,62 @@ function AgentStatusRow() {
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
   }, [refresh]);
+  // 卸载摘计时器（ExplorerOps flash 同款——⛔ 泄漏计时器）。
+  useEffect(() => () => { if (noteTimer.current) clearTimeout(noteTimer.current); }, []);
   const agent = status?.agent ?? null;
   const speaker = agent ? (agent.rows.find((r) => r.id === agent.backend)?.label ?? agent.backend) : t('未知后端');
   const pending = status?.pendingApprovals ?? 0;
+  // R377：换后端＝ChatPanel 同款既有通道 `configure(id, {})`（RPC agentConfig——真语义见头注：
+  // 桌面 Rust 侧每轮 spawn 现读，切换对下一轮生效）。成功后**再读一次 status**（ChatPanel 的
+  // 「切换后再问一次」同款——「谁在答」由真值刷新，⛔ 本地先改 state 假装切成了）。
+  const switchBackend = async (id: string): Promise<void> => {
+    const name = agent?.rows.find((r) => r.id === id)?.label ?? id;
+    if (noteTimer.current) clearTimeout(noteTimer.current);
+    try {
+      await (await getAgentHost()).configure(id as AgentBackend, {});
+      await refresh();
+      setNote(t('已切到 {name}（本窗口内有效）', { name }));
+      noteTimer.current = setTimeout(() => setNote(null), 6000);
+    } catch (err) {
+      setNote(`⚠ ${t('换后端失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
+    }
+  };
   return (
     <div style={statusRowStyle} data-workbench-ai-status>
-      {failed
-        ? t('agent 读数：问不出（status 读取失败）。')
-        : status && !status.agent
-          ? t('后端读数没报出来（宿主没这一段）。')
-          : <>{t('助手')} · {speaker}</>}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <span style={{ flex: '1 1 auto', minWidth: 0 }}>
+          {failed
+            ? t('agent 读数：问不出（status 读取失败）。')
+            : status && !status.agent
+              ? t('后端读数没报出来（宿主没这一段）。')
+              : <>{t('助手')} · {speaker}</>}
+        </span>
+        {/* R377 后端下拉：选项＝名册真源（status.agent.rows），available 照实标（disabled＋title 说
+            为什么——ChatPanel 同款）；读不出＝「在读…」一颗假选项停在那（⛔ 编一个当前后端）。 */}
+        <select
+          data-workbench-ai-backend
+          aria-label={t('换后端')}
+          value={agent?.backend ?? ''}
+          disabled={!agent}
+          onChange={(e) => void switchBackend(e.target.value)}
+          title={t('切换对下一轮 agent 生效（正在跑的那轮照旧跑完）。')}
+          style={{ flex: 'none', maxWidth: '55%', fontSize: 11, padding: '1px 4px', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
+        >
+          {!agent && <option value="">{t('在读…')}</option>}
+          {(agent?.rows ?? []).map((r) => (
+            <option key={r.id} value={r.id} disabled={!r.available} title={r.available ? r.why : `${r.why}｜${t('本机没找到 {bin}（或设 {env}）', { bin: r.bin, env: r.envKey })}`}>
+              {r.label}{r.available ? '' : ` · ${t('本机没找到')}`}
+            </option>
+          ))}
+        </select>
+      </div>
       {pending > 0 && (
         <div data-workbench-ai-approvals style={{ marginTop: 2, color: '#f0a35e' }}>
           <span className="codicon codicon-shield" style={{ fontSize: 12, marginRight: 4 }} />
           {t('{n} 颗在途审批——审批浮卡在屏幕右下角，等人在那点头。', { n: pending })}
         </div>
       )}
+      {note && <div style={{ marginTop: 2, overflowWrap: 'anywhere', color: note.startsWith('⚠') ? 'var(--ide-error)' : 'var(--ide-chrome-muted)' }}>{note}</div>}
     </div>
   );
 }
@@ -258,17 +322,35 @@ function MarkdownText() {
   );
 }
 
-/** 工具调用卡（tools.Fallback 现成组件位——toolName 分流图标，pending/结果/退出码照真念）。 */
+/** 工具调用卡（tools.Fallback 现成组件位——toolName 分流图标，pending/结果/退出码照真念）。
+ *  R377：file_edit 分支＝诚实内容卡——result 里是**全文**（翻译层不再截），默认折 600 字照旧，
+ *  超 600 出「展开全文/收起全文」toggle（展开＝pre 的 120px 高帽一并摘掉——帽还在＝假全文）；
+ *  源码域路径（isVerilogPath＝shared/verilogDomain 域界主人——.v/.sv/.vh 之外 readSource 的域
+ *  门不开，按钮给了也只会喂出错误脸，⛔ 摆点不动的死按钮）加「在源码格打开」小钮（ideBus 第四档
+ *  kind:'src'，IdeShell 的 openSource 收——侧栏激活同一颗）。⛔ 伪造 diff：file_edit 事件只有
+ *  新内容没有旧文，对照卡是下一刀（agent 事件扩形）的事——这里一张对照线都不画。 */
 function AgentToolCard(props: ToolCallMessagePartProps) {
   const { toolName, args, result, isPreliminary, isError } = props;
+  const [expanded, setExpanded] = useState(false);
   const arg = args as { command?: unknown; path?: unknown } | undefined;
   const command = typeof arg?.command === 'string' ? arg.command : '';
   const path = typeof arg?.path === 'string' ? arg.path : '';
   const res = (result ?? null) as { stdout?: string; stderr?: string; exitCode?: number; content?: string; path?: string; why?: string } | null;
   const pending = isPreliminary === true || result === undefined;
-  const detail = res ? [res.stdout, res.stderr].filter(Boolean).join('\n') || res.content || res.why || '' : '';
-  const shown = detail.length > 600 ? detail.slice(0, 600) + '…' : detail;
+  const isEdit = toolName === 'file_edit';
+  const detail = res
+    ? isEdit
+      ? (res.content ?? '') // file_edit：正文就是内容卡本体（stdout/stderr 对它⛔ 在场——不走 shell 那条拼接）
+      : [res.stdout, res.stderr].filter(Boolean).join('\n') || res.why || ''
+    : '';
+  const folded = !expanded && detail.length > 600;
+  const shown = folded ? detail.slice(0, 600) + '…' : detail;
   const icon = toolName === 'file_edit' ? 'codicon-file-code' : toolName === 'shell' ? 'codicon-terminal' : 'codicon-tools';
+  const miniBtnStyle: React.CSSProperties = {
+    flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '1px 8px', fontSize: 11,
+    background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)',
+    borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit',
+  };
   return (
     <div data-workbench-ai-tool={toolName}
       style={{ border: '1px solid var(--ide-border-strong)', borderRadius: 6, margin: '4px 0', fontSize: 12, overflow: 'hidden' }}>
@@ -278,14 +360,31 @@ function AgentToolCard(props: ToolCallMessagePartProps) {
         {pending && <span style={{ color: 'var(--ide-chrome-muted)' }}>{t('运行中…')}</span>}
         {isError && <span style={{ color: 'var(--ide-error)' }}>⚠</span>}
         {typeof res?.exitCode === 'number' && <span style={{ color: 'var(--ide-chrome-muted)' }}>{t('退出码 {n}', { n: res.exitCode })}</span>}
+        {isEdit && detail.length > 600 && (
+          <button data-workbench-ai-expand onClick={() => setExpanded((v) => !v)} style={{ ...miniBtnStyle, marginLeft: 'auto' }}>
+            <span className={'codicon ' + (expanded ? 'codicon-chevron-up' : 'codicon-chevron-down')} style={{ fontSize: 12 }} />
+            {expanded ? t('收起全文') : t('展开全文')}
+          </button>
+        )}
       </div>
       {(command || path) && (
-        <div style={{ padding: '3px 8px', fontFamily: "Consolas, 'Cascadia Mono', monospace", whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-          {command ? `$ ${command}` : t('编辑文件 {path}', { path })}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '3px 8px', flexWrap: 'wrap' }}>
+          <span style={{ flex: '1 1 auto', minWidth: 0, fontFamily: "Consolas, 'Cascadia Mono', monospace", whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+            {command ? `$ ${command}` : t('编辑文件 {path}', { path })}
+          </span>
+          {isEdit && path && isVerilogPath(path) && (
+            <button data-workbench-ai-open-src
+              onClick={() => requestIdeOpen({ kind: 'src', path })}
+              title={t('在源码格打开')}
+              style={miniBtnStyle}>
+              <span className="codicon codicon-go-to-file" style={{ fontSize: 12 }} />
+              {t('在源码格打开')}
+            </button>
+          )}
         </div>
       )}
       {shown && (
-        <pre style={{ margin: 0, padding: '3px 8px', borderTop: '1px solid var(--ide-border)', maxHeight: 120, overflow: 'auto', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontFamily: "Consolas, 'Cascadia Mono', monospace", fontSize: 11.5 }}>
+        <pre style={{ margin: 0, padding: '3px 8px', borderTop: '1px solid var(--ide-border)', maxHeight: expanded ? 'none' : 120, overflow: 'auto', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontFamily: "Consolas, 'Cascadia Mono', monospace", fontSize: 11.5 }}>
           {shown}
         </pre>
       )}

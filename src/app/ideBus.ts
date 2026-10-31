@@ -15,10 +15,13 @@
 /** 事件名（window CustomEvent 总线唯一频道；收发两头共用这一颗常量，⛔ 两处各写串）。 */
 export const IDE_OPEN_EVENT = 'vvh-ide-open';
 
-/** 打开请求三档：canvas（编译画布，src=null＝空白画布）／doc（电路文档）／welcome（回欢迎格）。 */
+/** 打开请求四档：canvas（编译画布，src=null＝空白画布）／doc（电路文档）／
+ *  src（源码格——R377／#202 第四档：AI 面板 file_edit 工具卡的「在源码格打开」从这过，
+ *  与侧栏激活共用 IdeShell 同一颗 openSource〔H 刀的格 id/去重逻辑〕）／welcome（回欢迎格）。 */
 export type IdeOpenDetail =
   | { kind: 'canvas'; src: string | null; name?: string }
   | { kind: 'doc'; path: string; name?: string }
+  | { kind: 'src'; path: string; name?: string }
   | { kind: 'welcome' };
 
 /** 发一发「应用内打开」：同步直派给当前所有订阅者。壳主没订阅＝来件丢——发端都住在壳内的

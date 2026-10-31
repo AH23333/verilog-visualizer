@@ -48,7 +48,7 @@ const GATES = ['r7-p1a-wire', 'r11-sim-control', 'r12-export', 'r13-custom-gate'
   'r26-verify', 'r27-verify', 'r30-verify', 'r31-verify', 'r32-verify', 'r33-verify', 'r34-verify', 'r35-verify',
   'r37-verify', 'r40-verify', 'r42-verify', 'r43e-verify', 'r44-verify', 'r46-menu-parity',
   'r48-verify', 'r49-parity', 'r50-ui-sim', 'r53-fsm-gate', 'r55-memports-gate', 'r56-conflict-gate',
-  'r57-zoom-anchor-gate', 'r60-part-binding-gate', 'r61-dark-label-gate', 'r62-sandbox-speed-gate', 'r65-numbase-gate', 'r68-fanin-gate', 'r71-abort-port-gate', 'r76-sparse-mux-gate', 'r81-line-gate', 'r82-move-def-gate', 'r83-errorcopy-gate', 'r84-binding-gate', 'r85-posfidelity-gate', 'r87-esc-shape-gate', 'r90-single-owner-gate', 'r91-palette-coverage-gate', 'r92-routing-gate', 'r94-dff-polarity-gate', 'r95-signed-toggle-gate', 'r99-ui-unify-gate', 'r113-mirror-rotate-gate', 'r114-const-fold-gate', 'r115-sidebar-align-gate', 'r117-expr-gate', 'r118-multiout-gate', 'r119-bus-expr-gate', 'r120-concat-gate', 'r121-annotation-gate', 'r122-persist-gate', 'r123-cycle-gate', 'r135-svg-export-gate', 'r135-part-search-gate', 'r137-webview-csp-gate', 'r154-dochost-persist-gate', 'r164-desktop-compile-gate',
+  'r57-zoom-anchor-gate', 'r60-part-binding-gate', 'r61-dark-label-gate', 'r62-sandbox-speed-gate', 'r65-numbase-gate', 'r68-fanin-gate', 'r71-abort-port-gate', 'r76-sparse-mux-gate', 'r81-line-gate', 'r82-move-def-gate', 'r83-errorcopy-gate', 'r84-binding-gate', 'r85-posfidelity-gate', 'r87-esc-shape-gate', 'r90-single-owner-gate', 'r91-palette-coverage-gate', 'r92-routing-gate', 'r94-dff-polarity-gate', 'r95-signed-toggle-gate', 'r99-ui-unify-gate', 'r113-mirror-rotate-gate', 'r114-const-fold-gate', 'r115-sidebar-align-gate', 'r117-expr-gate', 'r118-multiout-gate', 'r119-bus-expr-gate', 'r120-concat-gate', 'r121-annotation-gate', 'r122-persist-gate', 'r123-cycle-gate', 'r135-svg-export-gate', 'r135-part-search-gate', 'r137-webview-csp-gate', 'r154-dochost-persist-gate', 'r164-desktop-compile-gate', // r150-bundle-gate 已退役（tests/retired/——钉已删 filesWebview，R377 有账）
   'r163c-desktop-approval-gate',
   'r195-status-dock-gate', 'r245-locale-instant-gate', 'selfaudit2-sandbox',
   // R369/R370（#202）：explorer 文件操作（右键四枪接 R368 四颗桌面 RPC＋复制路径）与源码写链
@@ -60,7 +60,7 @@ const GATES = ['r7-p1a-wire', 'r11-sim-control', 'r12-export', 'r13-custom-gate'
   // 同批另两颗**照旧⛔ 并**、各有依据：`qc-gate`＝纯复现档（全档⛔ 打印 PASS/FAIL・`finally` 里恒 `process.exit(0)`＝无判定，
   //   正是上面那句"混进来只会污染汇总"）；`r116-compile-flow-gate`＝**档头逐字写明**「不进 run-all GATES」，
   //   默认编译流下自动 SKIP（改 true 才手动跑）。这四颗的差集由 `tests/unit/gateRosterGap.test.ts` 钉住（⛔ 再靠人想起来）。
-  'r150-bundle-gate', 'r202-compile-log-restore-gate',
+  'r202-compile-log-restore-gate',
   // R352：cargo build 警告数棘轮——R336 起 7 颗走 R348（Manager）＋R351（六颗）清零后，这颗数从此有闸
   //   （R171 曾把摘掉的 Manager 带回来＝没人盯的读数会回流）；增量热构建几秒，cargo 是本项目硬依赖。
   'r352-cargo-warnings-gate',
