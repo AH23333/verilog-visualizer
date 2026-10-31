@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R392（#202 P0 深度自检批一）：readAnyText 补跳目录闸（.vv/ 审计账与 .git 内部⛔ 文本预览——家族纪律破口自纠）＋自检两测——主控亲改（2026-10-31）
+
+> 现读起因：深度自检扫出——R388 的 readAnyText 漏了家族都有的跳目录闸（写侧 write_text_at/copyPath/renamePath/deletePath 全有，读侧独漏）＝编辑器可开 .vv/ 审计账与 .git 内部档（完整性破口，虽只读不写）。
+
+- **补闸**：refuse_excluded_dirs（with_tail=false——树照列不排除＝用户裁决不变，**打开**吃诚实 why；列示与打开分治）。
+- **测**：read_any_text_reads_any_text_but_refuses_ledger_and_dot_dirs（任意扩展照读＋.vv/.git 两案拒）。
+- **读数（本批亲跑）**：cargo 193/193（+1）。
+
 ## [未发布 Unreleased] — R391（#202 P0 diff 预览卡刀）：AI 面板 file_edit 卡升级——mock 事件带真旧文＋jsdiff 行级 diff 卡（＋绿/－红底色・独立折页）——主控亲改（2026-10-31）
 
 > 现读起因：R377 的 P2 尾巴（「diff 预览卡等 agent 事件扩形」）——mock 自备旧文即诚实可画（演示场景里新旧都归 mock 一样诚实）；真后端（aider 原生吐 diff）由 passthrough 天然接。

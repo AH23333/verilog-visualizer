@@ -2694,6 +2694,10 @@ fn read_any_text(root: &Path, args: Value) -> Result<Value, String> {
         return Err(errf("BAD_ARGS", "readAnyText 的 path ⛔ 是空串（根目录是目录不是文件）"));
     }
     let rel = api_rel(raw)?;
+    // R390 自检补闸（家族纪律）：统一文件栏**列示**不排除（用户明令），但编辑器**打开**账本档
+    // （.vv/ 审计账/快照、.git 内部）＝完整性破口——读侧与写侧同闸（写侧 write_text_at 本就有）。
+    // 树里照列（列示归用户裁决），点了吃一句诚实 why。
+    refuse_excluded_dirs(&rel, "readAnyText", "读", false)?;
     let path = root.join(&rel);
     if !path.is_file() {
         return Err(errf("NOT_FOUND", format!("readAnyText 没读：{rel} 不是文件（目录走 childrenOf）")));
@@ -5111,7 +5115,28 @@ mod explorer_tests {
     // ── childrenOf（三案）────────────────────────────────────────────────────
 
     #[test]
-    fn children_of_lists_one_level_full_sorted_dirs_first_case_insensitive() {
+    #[test]
+    fn read_any_text_reads_any_text_but_refuses_ledger_and_dot_dirs() {
+        // R390 自检补闸的两案：.vv/（审计账/快照）与 .git 内部⛔ 文本预览；普通任意扩展照读。
+        let root = tmp("rat1");
+        fs::create_dir_all(root.join(".vv/audit")).unwrap();
+        fs::create_dir_all(root.join(".git/objects")).unwrap();
+        fs::write(root.join(".vv/audit/trace-x.jsonl"), "{\"ts\":1}").unwrap();
+        fs::write(root.join(".git/config"), "[core]").unwrap();
+        fs::write(root.join("Cargo.toml"), "[package]").unwrap();
+        fs::write(root.join("notes.md"), "# hi").unwrap();
+        let ok = read_any_text(&root, json!({ "path": "Cargo.toml" })).expect("任意扩展照读");
+        assert_eq!(ok["content"], json!("[package]"));
+        let r1 = read_any_text(&root, json!({ "path": ".vv/audit/trace-x.jsonl" }));
+        assert!(r1.is_err(), "审计账⛔ 文本预览（完整性）");
+        let r2 = read_any_text(&root, json!({ "path": ".git/config" }));
+        assert!(r2.is_err(), ".git 内部⛔ 文本预览");
+        let r3 = read_any_text(&root, json!({ "path": "notes.md" }));
+        assert!(r3.is_ok(), ".md 照读");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+        fn children_of_lists_one_level_full_sorted_dirs_first_case_insensitive() {
         let root = tmp("ch1");
         fs::create_dir_all(root.join("Zeta")).unwrap();
         fs::create_dir_all(root.join("apple")).unwrap();
