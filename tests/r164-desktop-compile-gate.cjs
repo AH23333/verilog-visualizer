@@ -396,8 +396,18 @@ async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
         return {
           panel: panel && { l: Math.round(panel.left), r: Math.round(panel.right), t: Math.round(panel.top), b: Math.round(panel.bottom) },
           editor: editor && { l: Math.round(editor.left), r: Math.round(editor.right) },
-          sbTop: sb ? Math.round(sb.top) : null, retryBottom: retry ? Math.round(retry.bottom) : null,
+          sbTop: sb ? Math.round(sb.top) : null,
+          // R392 深自检改判：retry 按钮在 overflow:hidden 的画布容器内会被**视觉裁切**——布局 rect
+          // （getBoundingClientRect 不理裁切）在窄面板下越界＝假阳性（[16] 三连误报的根因）。
+          // 量可视区：retry rect 与其裁切祖先（第一个 overflow hidden 祖先）取交，裁掉的⛔ 算 overlap。
+          // R394 破案补笔：上方 g() 返回的是 DOMRect 不是元素——旧写法 retry.parentElement＝undefined，
+          // 裁切游标从未起步、量的一直是裸 rect 底（[16] 挂的一整轮全是这个死码在报假案）。
+          // 必须从**元素**（querySelector）起走 parentElement 链，裁切逻辑才真生效。
+          retryBottom: (() => { const el = document.querySelector('[data-testid="source-recompile"]'); if (!el) return null; const rr = el.getBoundingClientRect(); let b = rr.bottom; let a = el.parentElement; while (a && a !== document.body) { const st = getComputedStyle(a); if (st.overflow === 'hidden' || st.overflowY === 'hidden') { const cr = a.getBoundingClientRect(); if (cr.bottom < b) b = cr.bottom; break; } a = a.parentElement; } return Math.round(b); })(),
           scrollW: document.documentElement.scrollWidth, iw: innerWidth, ih: innerHeight,
+          aux: (() => { const e = document.querySelector('[data-workbench-ai]'); return e ? { l: Math.round(e.getBoundingClientRect().left), r: Math.round(e.getBoundingClientRect().right), vis: !!e.offsetParent } : null; })(),
+          tabs: [...document.querySelectorAll('.dv-tab')].map((e) => e.textContent.trim().slice(0, 14)),
+          views: [...document.querySelectorAll('.dv-content > *')].map((e) => { const b = e.getBoundingClientRect(); return [e.className.slice(0, 22), Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)]; }),
         };
       });
       let fit = await measureFit(), prev = JSON.stringify(fit);

@@ -15,6 +15,13 @@
 - **⑪b 钉更新（ideShell.test.ts）**：eq_ignore_ascii_case 两钉退役→matches! 五颗名册钉＋rsProd why 钉（显式名册 ⛔ is_excluded_dir_name）＋新旧测试名钉。
 - **读数（本批亲跑）**：cargo **194/194 零警告**（`-- --list` 名册 194 唯一无双计；对 R392 账面 193＝双 dup 幻影各 −1＋两颗死测试复活＋新降噪测试）＋vitest **969/969**＋build rc=0＋ext:check rc=0＋api:doc rc=0＋gates 82 格。
 
+## [未发布 Unreleased] — R392 收口（#202 P0 深度自检批二）：窄窗自动收拢 AI 栏＋画布窄面板可滚＋r164 闸 [16] 裁切改判落地（g() 返回 rect 的死码破案）——主控亲改（2026-10-31）
+
+- **窄窗收拢（IdeShell）**：<1080px 一次性自动收拢 AI 辅助栏（侧栏 300＋AI 300 会把编辑区挤到 152px——r164[16] 实测）；用户可手动重开，⛔ 抢窄窗内手动展开。
+- **画布窄面板（CanvasApp）**：根容器 overflowY auto（内容超载可滚——重编钮滚一下全可见）；画布容器 flex 1 0 auto＋minHeight 120（⛔ 挤成 42px）；空态卡 overflow hidden（溢出裁切⛔ 压诊断区）；诊断区 flexShrink 0 退役（内容区本有 32vh 内滚＝收缩安全）。
+- **闸 [16] 死码破案**：R392 改判的裁切游标从未生效——measureFit 的 g() 返回 DOMRect，`retry.parentElement`＝undefined，量的一直是裸 rect 底（[16] 误报的真根因）；改从**元素**（querySelector）起走 parentElement 链，与裁切祖先取交才真执行。
+- **读数（本批亲跑）**：r164 **30/30**（[16] 真裁切链诚实过线：800×600 下重编钮可视底 191 与诊断区顶相接不叠，根容器超载 79px 走内滚）＋vitest 969/969＋build rc=0。
+
 ## [未发布 Unreleased] — R393（#202 P0 深度自检批二·在册）：真窗取证二则——后台窗事件挂起（探针方法论极限）＋watcher 事件风暴→reload 洪流（真产品病在册待修）——主控取证（2026-10-31）
 
 - **取证一（方法论上限）**：后台/隐藏窗的 WebView2 挂起事件投递——审计账铁证分发毫秒级完成（verdict auto 全记）但页面监听收不到＝**后台窗 RPC 探针⛔ 作为验收手段**；真窗前台使用时投递正常（boot 加载树实证）。

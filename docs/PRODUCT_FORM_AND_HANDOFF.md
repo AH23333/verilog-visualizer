@@ -3766,3 +3766,10 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - 闸：⑫k 一格＋⑫i 反钉翻案＋result 扩形改判；en 新键 2。
 - 读数：vitest 969/969＋tsc/build rc=0。
 - **队列现读（下一刀）**：#161 → #181 → #202（R391 diff 卡已落＝R377 P2 尾巴清零；候命＝fileService 抽象层→r336 重写→push（等用户））；在册开放三颗
+## 8I38. R394＋R392 收口（#202 P0）：watch 事件降噪（R393 取证二正主修）＋深度自检批二收口——窄窗收拢 AI 栏・画布窄面板可滚・r164 闸 [16] 死码破案（主控亲改，2026-10-31）
+
+- watch 降噪：watched_path_is_noise 名册五颗显式（.vv/.git/node_modules/dist/target——⛔ is_excluded_dir_name，点前缀全排除会误伤 .vscode/settings.json 配置重载与 .gitignore）；fsChanged 风暴→reload 洪流＝R393 取证二「点了没反应」体感根因；与统一树「列示全量」分治（事件降噪＝VS Code watcherExclude 同款）。
+- 深度自检批二收口：IdeShell <1080px 一次性收拢 AI 栏（手动重开不抢）；CanvasApp 根容器 overflowY auto＋画布容器 flex 1 0 auto/minHeight 120＋空态卡 overflow hidden；诊断区 flexShrink 0 退役（32vh 内滚＝收缩安全）。
+- r164 闸 [16] 死码破案：measureFit 的 g() 返回 DOMRect——裁切游标 retry.parentElement＝undefined，R392 改判从未生效（[16] 误报真根因）；改从元素起走链，可视底 191 与诊断区顶相接不叠。
+- 读数：cargo 194/194 零警告（-- --list 名册 194 唯一）＋vitest 969/969＋r164 30/30＋build/ext:check/api:doc rc=0＋gates 82 格。
+- **队列现读（下一刀）**：#161 → #181 → #202（R393 取证二降噪已落（R394）＋深度自检批二收口；候命＝fileService 抽象层→r336 重写→push（等用户））；在册开放三颗

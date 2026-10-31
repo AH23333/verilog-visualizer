@@ -366,10 +366,10 @@ export default function CanvasApp() {
   const closeContextMenu = useCallback(() => setContextMenu(null), []);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', overflow: 'hidden' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', overflowY: 'auto', overflowX: 'hidden' }}>
     <div
       ref={canvasContainerRef}
-      style={{ position: 'relative', width: '100%', flex: 1, minHeight: 0, overflow: 'hidden' }}
+      style={{ position: 'relative', width: '100%', flex: '1 0 auto', minHeight: 120, overflow: 'hidden' }}
       onContextMenu={(e) => e.preventDefault()}
     >
       <HomeLink />
@@ -391,7 +391,7 @@ export default function CanvasApp() {
             onPreviewSubcircuit={(cj, nm) => setPreviewSub({ circuit: cj, name: nm })}
           />
         ) : (
-          <div className="flex flex-col justify-center items-center h-full gap-5 select-none"
+          <div className="flex flex-col justify-center items-center h-full gap-5 select-none overflow-hidden"
             style={{ color: 'var(--text-secondary)', background: 'var(--canvas-bg)' }}>
             <div style={{ opacity: 0.15, display: 'flex' }}>
               {compiling
@@ -594,10 +594,11 @@ export default function CanvasApp() {
         <PartSearchDialog open onClose={() => setPartSearchOpen(false)} getSource={() => partSearchRegistry.get()} />
       )}
     </div>
+    {/* R392：诊断区⛔ flexShrink 0——窄面板下 230px 硬顶把画布容器挤到 42px、重编钮溢出压诊断区（r164[16] 实测）；内容区本有 32vh 内滚＝收缩安全。 */}
     {isDesktopShell() && yosysLog && (
       <details data-compile-diagnostics open={diagnosticsOpen}
         onToggle={(event) => setDiagnosticsOpen(event.currentTarget.open)}
-        style={{ flexShrink: 0, marginBottom: 36, background: 'var(--panel-bg)', color: 'var(--text)', borderTop: '1px solid var(--border)', fontSize: 'var(--fs-sm)' }}>
+        style={{ marginBottom: 36, background: 'var(--panel-bg)', color: 'var(--text)', borderTop: '1px solid var(--border)', fontSize: 'var(--fs-sm)' }}>
         <summary className="px-3 py-2 cursor-pointer" style={{ overflowWrap: 'anywhere' }}>
           <span className="font-semibold">{t('编译诊断')}</span>
           {' · '}

@@ -419,6 +419,14 @@ export default function IdeShell() {
   const [sideWidth, setSideWidth] = useState(300);
   // AI 辅助栏（右侧）：诚实占位可开合（活动栏「AI 面板」那颗／「查看」菜单同一颗 toggle）。
   const [auxOpen, setAuxOpen] = useState(true);
+  // R392 深度自检补：窄窗（<1080px）自动收拢 AI 栏——侧栏 300＋AI 栏 300 会把编辑区挤到 152px
+  // （r164[16] 实测：空态溢出压诊断区）。一次性收拢（用户可手动重开）；⛔ 抢窄窗内用户的手动展开。
+  useEffect(() => {
+    const collapse = (): void => { if (window.innerWidth < 1080) setAuxOpen(false); };
+    collapse();
+    window.addEventListener('resize', collapse);
+    return () => window.removeEventListener('resize', collapse);
+  }, []);
   // R382：底面板（问题/输出）显隐＋高度——开合四路同一颗 panelOpen（活动栏「面板」钮／「查看」
   // 菜单「切换问题面板」／命令面板 view.panel／Ctrl+J 全局键位）；高度可拖 100–400（见 resizer）。
   const [panelOpen, setPanelOpen] = useState(true);
