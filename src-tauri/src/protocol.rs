@@ -2358,6 +2358,12 @@ pub(crate) fn materialize_bindings_at(root: &Path, push: &dyn Fn(&str), args: Va
     Ok(json!({ "done": done }))
 }
 
+/// mcp 线（`bindings.materialize`）＝这颗薄壳包住 `_at` 本体（与 set_doc_bindings 同一模式，零行为差）：
+/// 根取 `project_root(state)`、固化后的 `bindingsChanged` 经 `push_desktop_op` 上屏。
+pub(crate) fn materialize_bindings(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+    materialize_bindings_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)
+}
+
 // ── R163-A 桌面壳的闸与账 ──────────────────────────────────────────────
 // 必填名册只吃一份册（`shared/apiRequired.json`⚠ 相对 src-tauri 两层）——TS 侧的正本
 // 是 `dispatch.ts` 的 RPC_SCHEMAS[m].schema.required，对账归 tauriMirror（与 pathFixtures 同法的成对判据）。

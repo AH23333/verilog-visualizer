@@ -40,10 +40,10 @@
     },
     {
       "file": "src-tauri/src/mcpserver.rs",
-      "anchor": "assert_eq!(tools.len(), 11,",
-      "number": 11,
+      "anchor": "assert_eq!(tools.len(), 12,",
+      "number": 12,
       "owner": "desktopRegistry",
-      "why": "桌面 MCP 桥在册表：assert 的字面数⇔源里真在那儿的条目数（两头互为 redundancy）"
+      "why": "桌面 MCP 桥在册表：assert 的字面数⇔源里真在那儿的条目数（两头互为 redundancy；R407/W3 步② 11→12＝bindings.materialize 上桌）"
     },
     {
       "file": "shared/hostConfig.ts",

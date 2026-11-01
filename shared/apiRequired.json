@@ -176,6 +176,9 @@
     "sys.listTools": [],
     "sys.readAudit": [],
     "bindings.get": [],
+    "bindings.materialize": [
+      "doc"
+    ],
     "sys.selfCheck": [],
     "fs.writeTextFile": [
       "uri",

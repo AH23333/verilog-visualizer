@@ -200,6 +200,12 @@ fn schema_bindings_get() -> Value {
     })
 }
 
+fn schema_materialize() -> Value {
+    json!({ "type": "object", "properties": {
+        "doc": { "type": "string", "description": "根相对文档路径（.djs＝同目录/根同名打分，.v＝依赖闭包）" }
+    } })   // R407／W3：`required` 归名册（apiRequired.json 的 mcp 段＝["doc"]），这里⛔ 手写第二份
+}
+
 fn schema_describe_tool() -> Value {
     serde_json::json!({
         "type": "object",
@@ -314,6 +320,19 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         schema: schema_set_bindings,
     },
     DesktopTool {
+        // R407·W3 步②（§8IJ）：bindings 族写面第二颗上桌——title/description 逐字抄扩展壳
+        // toolsDomain 那颗，perm/sideEffects/requiresApproval/returns 逐颗抄契约
+        // （`registry_authorization_matches_the_contract`＋tauriMirror ①-e 两把尺逐颗对）。
+        id: "bindings.materialize",
+        title: "固化自动绑定",
+        description: "把「未录入且能自动同名命中」的解析写进文档目录表（.djs=同目录/根同名打分，.v=依赖闭包）；已记录⛔ 动。返回固化条目。",
+        returns: "done:string[]",
+        perm: "config-write",
+        side_effects: "config-write",
+        requires_approval: false,
+        schema: schema_materialize,
+    },
+    DesktopTool {
         id: "host.saveExportFile",
         title: "宿主另存为",
         description: "把 base64 字节落进工程（桌面 agent 面＝直接落工程根不弹框；人面＝原生另存框，见 protocol::save_export_ui_at；(n) 让位）。回包三颗各说一件事＝savedAs（落点，取消＝null）／cancelled／snapshot（这次盖掉的旧文留在第几版，没盖过谁＝null）。实体＝protocol::save_export。",
@@ -387,6 +406,7 @@ impl BridgeHost for TauriHost {
             "fs.writeTextFile" => write_text_tool(&self.root, args),
             "host.copyToSandbox" => crate::protocol::copy_to_sandbox(&self.app, &state, args.clone()),
             "host.setDocBindings" => crate::protocol::set_doc_bindings(&self.app, &state, args.clone()),
+            "bindings.materialize" => crate::protocol::materialize_bindings(&self.app, &state, args.clone()),
             "host.saveExportFile" => crate::protocol::save_export(&self.app, &state, args.clone()),
             "host.importLegacyData" => crate::protocol::import_legacy(&self.app, &state, args.clone()),
             "sys.exec" => run_shell(&self.root, args),
@@ -629,7 +649,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
         //   逃生舱⛔ 打得响，而 R254 那颗开关格三档全停在审批前后、量不到这一跳（名册 466"下一跳还执行得到吗"）。
         //   补这颗的静态尺＝`every_registry_tool_has_a_dispatch_arm`（注册表颗名逐颗问分发）。
-        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" => {
+        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "bindings.materialize" => {
             host.write_tool(&tool, &args).map_err(|e| (err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e))
         }
         _ => Err(("HANDLER_ERROR".into(), "在册而⛔ 分发臂（注册表与 match 分家）".into())),
@@ -1405,8 +1425,10 @@ mod tests {
     }
 
     /// R305／#197：失败面成对尺（`failure_envelopes_pair_across_the_two_shells`）的台架宿主。
-    /// 与 FakeHost 的差只有一条：`fs.writeTextFile` 走**生产实现体** `write_text_tool`——NOT_FOUND／TOO_LARGE
-    /// 两案量的必须是生产那条六拒路（点头后仍拒在落笔之前），⛔ 在台架里养第二套拒单＝量到的是尺自己。
+    /// 与 FakeHost 的差只有一条：`fs.writeTextFile` 与 `bindings.materialize` 走**生产实现体**——NOT_FOUND／TOO_LARGE
+    /// 两案量的必须是生产那条六拒路（点头后仍拒在落笔之前），⛔ 在台架里养第二套拒单＝量到的是尺自己；
+    /// R407/W3 步②起 materialize 那臂接 `materialize_bindings_at`（步① 抽 `_at` 的兑现：root＋push 两参，
+    /// ⛔ AppHandle——生产那跳由 TauriHost::write_tool 的 `materialize_bindings` 薄壳补）。
     /// 审批照 FakeHost 口径（预置答案点头/摇头，seen 留话柄）；其余写面颗照旧⛔ 落盘。
     struct FacesHost {
         allow: bool,
@@ -1425,7 +1447,8 @@ mod tests {
             self.writes.push(t.to_string());
             match t {
                 "fs.writeTextFile" => write_text_tool(&self.root, a),
-                other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile 生产臂，其余写面颗⛔ 落盘"))),
+                "bindings.materialize" => crate::protocol::materialize_bindings_at(&self.root, &|_| {}, a.clone()),
+                other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile／bindings.materialize 生产臂，其余写面颗⛔ 落盘"))),
             }
         }
     }
@@ -1654,7 +1677,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 11, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱");
+        assert_eq!(tools.len(), 12, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）");
     }
 
     /// R229／#125：注册表的**读写切分**从此由这颗臂量，⛔ 再让注释当那本账。
@@ -1667,7 +1690,7 @@ mod tests {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
         assert_eq!(read, 5, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用");
-        assert_eq!(write, 6, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec）");
+        assert_eq!(write, 7, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
         assert!(DESKTOP_TOOLS.iter().all(|t| t.perm == "read" || t.perm == "file-write" || t.perm == "config-write" || t.perm == "process"),
@@ -2270,7 +2293,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 11, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）");
+        assert_eq!(ids.len(), 12, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());
