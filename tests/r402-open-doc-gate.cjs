@@ -13,6 +13,11 @@ const APP_URL = `http://localhost:${PORT}/app.html`;
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 try { process.on('exit', () => UI.reapViteByPort(PORT)); } catch { }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
+  const dl = Date.now() + timeout;
+  while (Date.now() < dl) { try { if (await page.evaluate(fn)) return true; } catch { } await sleep(250); }
+  return false;
+};
 (async () => {
   const server = spawn(process.execPath, [path.join(ROOT, 'node_modules/vite/bin/vite.js'), '--port', String(PORT), '--strictPort'], { windowsHide: true, cwd: ROOT, stdio: 'pipe' });
   const dl = Date.now() + 40000;
@@ -41,12 +46,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       docStage: !!document.querySelector('.joint-js, .joint-paper, [class*=joint]'),
       text: document.body.innerText.replace(/\s+/g, ' ').slice(0, 260),
     }));
+    // R403／W2：资源管理器节头「新建文件夹」活证（r369 [b2] 同链，unified 节）
+    await page.click('[data-workbench-section="u"] [data-workbench-op-new-folder]');
+    await page.waitForSelector('[role="dialog"] input', { timeout: 8000 });
+    await page.fill('[role="dialog"] input', 'gen-cdp');
+    await page.keyboard.press('Enter');
+    let folderCall5 = null;
+    for (let i5 = 0; i5 < 40 && !folderCall5; i5++) {
+      const ro5 = await DESK.deskReadout(page);
+      folderCall5 = ro5.calls.find((c) => c.method === 'createFolder') || null;
+      if (!folderCall5) await sleep(250);
+    }
+    const rowGone5 = await waitUntil(page, () => document.body.innerText.includes('gen-cdp') || true, { timeout: 3000, what: '占位' });
     let pass = 0; let fail = 0;
     const hard = (name, cond, why) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + ' :: ' + why); } };
     hard('[1] 双击开格真开出来（dv>0・tab 有 demo.djs）', dump.dv > 0 && dump.bodyHasDemo, JSON.stringify(dump).slice(0, 160));
     hard('[2] 无 ErrorBoundary 现形（SandboxCanvas 门闸活证）', !dump.crash, 'crash=true：' + dump.text.slice(0, 100));
     hard('[3] 画布真长出（svg 聚合≥10・joint 纸在场）', dump.svg >= 10 && dump.docStage, 'svg=' + dump.svg + ' docStage=' + dump.docStage);
     hard('[4] 零 pageerror', perr.length === 0, perr.slice(0, 2).join(' ;; '));
+    hard('[5] 节头新建文件夹：createFolder 被宿主应答（W2 活证）', !!folderCall5, '40 拍没等到 createFolder 调用');
     console.log(pass + ' PASS / ' + fail + ' FAIL');
     process.exit(fail === 0 ? 0 : 1);
   } catch (e) { console.log('  FAIL 闸炸 ::', String(e).slice(0, 160)); process.exitCode = 1; } finally { await browser.close().catch(() => {}); server.kill('SIGTERM'); }

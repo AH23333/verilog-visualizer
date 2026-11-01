@@ -3848,3 +3848,11 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **纪律入库**："活闸断言对象必须真发生"——无崩的绿要问"格开了吗"；同姿势脚本 A 通 B 不通时**抄工作形不修差异**（r402 转正即此法）。
 - **队列现读（下一刀）**：I5（AI 浮窗形态待答）→ I8 按 MAP（W2 树补齐/W3 缺脸三张/W4 校验档）；在册题面照报：#202（主战役照主控）／#203（MAP 波次）／#161（人工逐批口径）／#181（每会话手工核）。⚠ 两处只改一处必红。⛔ push。
 
+## 8II. R404（W2 验证刀）：r402 加 [5] 新建夹活证 5/5——MAP 一颗❌翻✅，教训"命令名⊔功能面"（2026-10-31）
+
+- **W2 现状核（盘上实读）**：UnifiedTree 节头 new-file/new-folder 钮俱在（r369 [b2] 已证 src 节链）；宿主 createFolder 真身 17 处在（R381 宿主 FS 批）；ExplorerOps 有 rename/copy 族。**MAP 旧判 newSandboxFolder"❌查无"是只 grep 扩展壳命令名、没 grep 桌面钮链——命令名⊔功能面**（同名两事的镜像变体，教训入库）。
+- **r402 加 [5]**：unified 节头新建夹 direct 枪 → dialog 输入 gen-cdp → Enter → DESK.deskReadout 等 createFolder 应答 40 拍——**5/5 全绿**（转正闸第二次加断言；waitUntil 工具函数转正时漏带、当场补）。
+- **MAP 随验**：#7 newSandboxFolder ❌→✅A；#15 togglePartRole 维持 🟡（SandboxCanvas 有"角色"字样，等价性候深验）；I8 实缺收缩为五颗。
+- **读数**：r402 5/5・全量见提交注。togglePartRole 深验/duplicateFolder 目录分支/openExamples/initProject 脸/materializeBindings 脸/jsonValidation 档＝W3/W4 后续波。
+- **⛔ 队列现读（下一刀）**：W3 三张缺脸（materializeBindings 按钮/initProject 入口/openExamples 画廊——颗小链长，先做 materializeBindings）；I5 待答；在册题面 #202/#203/#161/#181 照报。⚠ 两处只改一处必红。⛔ push。
+

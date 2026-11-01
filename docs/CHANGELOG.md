@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R404（W2 验证刀）：r402 加 [5] 新建夹活证 5/5——MAP newSandboxFolder 翻✅，"命令名⊔功能面"教训入库（2026-10-31）
+
+- W2 现状核：UnifiedTree 节头新建钮俱在＋宿主 createFolder 17 处＋r369 已证 src 节链——MAP 旧判"❌查无"系只 grep 命令名没 grep 钮链（同名两事镜像变体）。
+- r402 [5]：unified 节头 direct 枪→dialog→Enter→createFolder 应答 40 拍等到，5/5 全绿（waitUntil 转正漏带当场补）。MAP #7 翻✅A、#15 维持🟡候深验、I8 实缺收缩五颗。
+- 队列：W3 三缺脸（materializeBindings 先）→W4 校验档；I5 待答。见 §8II。⛔ push。
+
+---
+
 ## [未发布 Unreleased] — R403（I1 真根治刀）：SandboxCanvas 漏网门闸＋r402 转正 4/4——"假绿闸"案立此存照（2026-10-31）
 
 - 破案：R401 修错组件（DocApp 开格真身＝SandboxCanvas 1590 裸读引擎）；且 r401 旧 [3]"10s 无崩"PASS 系格没开的假绿（诊断版实锤仍 crash）——两案并记入台账 I1/I11。

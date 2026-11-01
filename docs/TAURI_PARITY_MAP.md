@@ -12,13 +12,13 @@
 | 4 | exportSvg | ✅B 画布格 | — |
 | 5 | newVerilogFile | 🟡 | 核 UnifiedTree 节头新建钮是否覆盖 .v 型 → W2 验 |
 | 6 | newSandboxFile | 🟡 | 同 W2 |
-| 7 | newSandboxFolder | ❌ 现读查无（grep newSandboxFolder 桌面 0 点）| W2：树节头新建文件夹 + 主机 createFolder 已备（R381 宿主 FS 批）|
+| 7 | newSandboxFolder | ✅A（R404 活证）：资源管理器节头新建夹钮真枪 createFolder 被宿主应答（r402 闸 [5]）——MAP 旧判"查无"系只 grep 命令名没 grep 钮链，教训：命令名⊔功能面 |
 | 8 | openExamples | ❌ 查无 | W3：示例画廊（examples.ts 那颗的桌面进路——经 vvh RPC 或走宿主 FS 复制）|
 | 9 | refreshTrees | ✅B 刷新钮（r369 节头计数随行实跑部分）（侧栏+节头，R387 在册）| — |
 | 10 | revealProjectDir | ❌（revealInOS 全查无）| W3：OS 资源管理器露出——壳有 opener 插件? 现读 ⛔ import opener ⇒ W3 顺带定依赖或自写 `explorer /select,` 经 sys 面⛔——需新 vvh 命令（宿主白名单加一颗，动契约⛔ 顺手）|
 | 11 | openDoc | ✅B 统一树点行开格（R390 在册）| — |
 | 12-14 | rename/delete/duplicate | ✅A（r369 右键链实跑）ExplorerOps（R387 粘贴语义批）| — |
-| 15 | togglePartRole | 🟡 部件绑定菜单在（R387）| 核菜单项是否含角色切换 → W2 验 |
+| 15 | togglePartRole | 🟡B SandboxCanvas 右键有"角色"字样（grep 现读）——是否等价扩展壳那颗，候 W2 深验（本轮未动）|
 | 16 | bindParts | ✅B R387 绑定向导/菜单 | — |
 | 17 | openModuleAt | ✅B 跳源码行（问题面板批）| — |
 | 18 | openModuleItem | 🟡 modules 树在；点行开源码格待核 | W2 验 |
