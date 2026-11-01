@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R410（W3① 落账）：initProject 桌面整链收口——MAP #31 销行＋台账 I8 再收缩＋PF §8IM（2026-11-01）
+
+- 提交 `577cdc0`（消息标 R409/W3①，批次号落账定 R410——两号同指这一刀）：Home「初始化 .vv 骨架」整链＝protocol.rs 宿主腿（VV_PROJECT_JSON/VV_GITIGNORE 字面模板——serde_json 无 preserve_order 实证⇒⛔ json! 组装防键重排与扩展壳 stringify 分家；init_project_at 幂等：exists→kept/write_with_snapshot→created；.vv 在跳目录集＝有意不走 refuse_excluded_dirs，头注明写）＋dispatch 臂（deskLocal）＋desktop.ts 桥（InitProjectReceipt＋bridgeInitProject）＋Home 脸（四 state；noProjectChosen 诚实收起——该档 rootPath＝exe 安装目录，⛔ 假入口把 .vv 建进安装目录）＋i18n 三键。
+- 语义主人＝扩展壳 vvProject.ts（协议 v0.3.1 §3/§12.5，命令 verilogViz.initProject）；cargo file_op_tests 两案钉真值（首跑骨架/幂等二跑字节不动；手编老形状一字不碰）＋ideShell R409a/R409b（+2 档）；writeSites 名册 protocol.rs #13 新写盘点登记＋copyPath #13→#14 顺移；extensionHost 负普查白名单扩 protocol.rs（写出点两处）；r402 [7] Home 活证＋rowMat6 bbox 有界重试（boundingBox 重查撞树刷新重渲染瞬空＝赛跑影子，300ms×6 仍空才算真败）。
+- 台账 I8 再收缩（initProject 脸销——剩实缺三颗：openExamples/revealInOS/duplicateFolder）；MAP #31 销行✅＋W3 波次行随迁。
+- 读数全绿（亲跑）：vitest 975/975（66 档，+2）・cargo 202/202（+2）・build+ext:check rc0・r401 2/2・r402 7/7（[7] 新活证）・r164 30/30・r369 13/13・r370 9/9。⛔ push。
+
+---
+
 ## [未发布 Unreleased] — R408（I5 归位刀）：AI 面板归位 dockview 右坞——固定列退役・用户裁决「归位」（2026-11-01）
 
 - 提交 `1be00e5`（消息标 R407/I5，批次号落账定 R408——两号同指这一刀）：AIPanelDock 面板格（components 'ai'＋.ide-ai-dock＋data-workbench-ai 锚随面板走）＋addAuxPanel 补开主人（onReady 常驻补齐与 toggleAux 共用：右坞落位＋组宽 320 setSize）；dockview 外固定列（.ide-aux aside＋auxOpen state）退役——开合真源＝面板在场与否（onDidLayoutChange tick 只当重渲染拍子，每渲染从 api 现读，⛔ 第二颗 React state）；R392 窄窗（<1080）收拢随形改 close 面板；palette view.aux/活动栏/TitleBar 三路同接 toggleAux。

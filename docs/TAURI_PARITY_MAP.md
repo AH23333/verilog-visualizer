@@ -34,7 +34,7 @@
 | 28 | revealInOS | ❌ | 并 W3 #10 |
 | 29 | auditBindings | 🟡 账在 audit 链；面板无入口 | W3 低优（AI 面板/输出 tab 提一笔即够）|
 | 30 | completeBindings | ✅B 画布提示条那颗（"写全配置"）| — |
-| 31 | initProject | ❌ 查无 | W3：Home 上"初始化 .vv 骨架"入口（vvProject.init RPC 在，缺脸）|
+| 31 | initProject | ✅B R409 桌面整链：Home「初始化 .vv 骨架」入口＋宿主腿（§8IM）| — |
 
 ## 非命令面
 - **视图 6 颗**：✅ 三栏批全落（code 三节 + 部件库 + 两 hierarchy 以 UnifiedTree＋两节合成——差"模块视图"以树内层呈现否＝W2 核）.
@@ -46,7 +46,7 @@
 ## 波次（#203 的子账，逐波销）
 - **W1 全局编译入口**：Palette 加 compileAndShow 颗（经统一总线派给活动画布格；无画布时置灰说真话）。
 - **W2 树操作补齐**：新建文件夹节头钮＋duplicateFolder（目录复制＝宿主 FS 批 copy 递归核）＋"打开示例"面板可裁入 W3；顺带验 5/6/15/18 四项成色。
-- **W3 缺脸的在册 RPC**：materializeBindings ✅（R407 整链六步落，§8IK）＋initProject 入口＋示例画廊＋revealInOS（reveal 需宿主白名单新命令＝动契约，单束另议）。
+- **W3 缺脸的在册 RPC**：materializeBindings ✅（R407 整链六步落，§8IK）＋initProject ✅（R409 桌面整链落，§8IM）＋示例画廊＋revealInOS（reveal 需宿主白名单新命令＝动契约，单束另议）。
 - **W4 jsonValidation 轻量档**：四颗 schema 的保存前校验＋问题面板落行。
 
 > ⚠ 本表随 #202 各批推进要**跟着重读**（判据＝grep 现读，⛔ 抄上表结论当现状）；每波落账在本表销行＋CHANGELOG 记 R 号。

@@ -3884,3 +3884,17 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **读数（全链绿，本批亲跑）**：vitest **973/973（66 档，+2）**・cargo **200/200**・build+ext:check rc0・r164 **30/30**（三 FAIL 修后全绿）・r369 **13/13**・r370 **9/9**・r401 **2/2**・r402 **6/6**。
 - **队列现读（下一刀）**：W3 余链 initProject→openExamples（先小后大）。在册题面 #202/#203/#161/#181 照报。⚠ 两处只改一处必红。⛔ push。
 
+## 8IM. R410（W3①）：initProject 桌面整链——Home「初始化 .vv 骨架」・宿主腿＋桥＋脸＋活闸（2026-11-01）
+
+- **账面破谎**：MAP #31 账面称「RPC 在」——盘上桌面侧查无（账面⛔ 当真实）。代码提交 `577cdc0`（消息标 R409/W3①——批次号落账时定 R410，两号同指这一刀）。
+- **语义主人**：扩展壳 `extension/src/vvProject.ts`（协议 v0.3.1 §3/§12.5，命令 `verilogViz.initProject`）——幂等建 .vv 骨架两件（project.json 声明档＋.gitignore 规则表），已存在一颗不覆只补缺，回 `{created, kept}`。
+- **宿主腿**：protocol.rs `VV_PROJECT_JSON`/`VV_GITIGNORE` 字面模板常量（serde_json 无 preserve_order 实证⇒⛔ json! 组装——键会字母重排，与扩展壳 stringify 插入序分家＝两壳两份字节）＋`init_project_at`（create_folder_at 后；create_dir_all .vv＋逐 targets exists→kept / write_with_snapshot→created）＋dispatch 臂（deskLocal，materializeBindings 后）。⚠ `.vv` 在跳目录集（点开头另判）＝**有意**不走 refuse_excluded_dirs：目标是协议两颗常量非用户输入；用户路径族（createFile/createFolder）照旧拒 `.vv/`，头注明写。
+- **桥＋登记＋口径**：desktop.ts `InitProjectReceipt`＋`bridgeInitProject()`（注释避 project.json 字面量＝负普查射程外）；tauriMirror/vscodeShell DESK_LOCAL_RPC 各加 'initProject'；extensionHost 负普查白名单扩 protocol.rs＋尺注「写出点两处」（protocol.rs＝第二写出点，白名单自身逻辑允许，⛔ 撤尺）；CONFIG_PROTOCOL §9.1 写者句改两写出腿；GATE_LAYERS 口径④白名单描述同步。
+- **脸**：Home.tsx 四 state（rootSource/initLine/initErr/initBusy；bridgeStatus 接 rootSource）＋hero 按钮 `data-home-init`（codicon-json）＋`rootSource === 'noProjectChosen'` ⇒ `data-home-init-none` **诚实收起**（该档 rootPath＝exe 安装目录——照常放行＝.vv 建进安装目录；收起换实话，⛔ 假入口）＋结果/失败行 `data-home-init-note`；i18n en 三键。
+- **写盘点名册**：writeSites.json protocol.rs **#13** init_project_at 新写盘点登记（at 锚 text.as_bytes，class 工程元数据，net done）＋copyPath **#13→#14** 顺移（新调用插在 copy_path_at 前，n 序号随插入顺延——②′ 逐颗对锚当红：册上 #13 的旧锚对不上现读 #13 行）。
+- **测试钉**：ideShell ④ 锚数组加 data-home-init/-note/-none＋尾新 describe「W3／R409」R409a（宿主臂/模板/回包/cargo 两案在场/桥/四 state/收起/登记两处）＋R409b（语义主人在场＋负普查白名单 String.raw 钉）；cargo file_op_tests 两案（首跑 created 两件/schemaVersion/kind/maxDepth 8/⛔ bindings/头前 paths 序/规则表逐行；二跑 kept＋字节不动；手编老形状 bindings.defaults.resolution 一字不碰只补 gitignore）；_deskhost DESK 加 initProject 形状替身（共盘 vv-fake-fs：缺补 created/已在 kept，⛔ mock 二写幂等真值）。
+- **活闸**：r402 **[7]** Home 活证（boot 后点按钮＋deskReadout 轮询 initCall7＋waitUntil 已就绪注行）；随刀加 rowMat6 bbox **有界重试**（waitFor 可见判过之后 boundingBox 重查撞上树刷新重渲染瞬空＝赛跑影子——300ms×6 仍空才算真败；右键坐标本来就要求行在场，⛔ 弱断言）。
+- **台账随迁**：I8 再收缩（initProject 脸销——剩实缺三颗 openExamples/revealInOS/duplicateFolder）；MAP #31 销行✅＋W3 波次行随迁。
+- **读数（全链绿，本批亲跑）**：vitest **975/975（66 档，+2）**・cargo **202/202（+2）**・build+ext:check rc0・r401 **2/2**・r402 **7/7**（[7] 新活证）・r164 **30/30**・r369 **13/13**・r370 **9/9**。
+- **队列现读（下一刀）**：W3 余链 openExamples（示例画廊——先小后大序里最后一小颗）。在册题面 #202/#203/#161/#181 照报。⚠ 两处只改一处必红。⛔ push。
+
