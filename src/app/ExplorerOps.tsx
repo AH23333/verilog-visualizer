@@ -28,13 +28,19 @@
  *    多文件**逐颗走**，失败收集进错误脸（⛔ 一颗失败全停）；cut 粘贴成后清剪贴板（VS Code 同款）。
  *  - 删除＝多选一颗确认框（标题「永久删除选中的 {n} 项？」）；统一树的目录颗数＝childrenOf
  *    **直读清单**（直接子层——递归数⛔ node_modules 会炸；帽咬着＝「至少」口径；读不出＝诚实说数不清）。
+ * W3／R407（步④）：绑定表菜单脸——可绑域行（isBindablePath 同域：.djs／.v/.sv/.vh）长「固化
+ *  自动绑定」（bridgeMaterializeBindings——bindings.materialize 的桌面脸）：把「未录入且同名自动
+ *  命中」的解析固化进文档目录表（已记录⛔ 动——宿主语义）。结果（固化清单或「没有需要固化的」）
+ *  进节尾 transient 注行（.ide-op-note・中性・6s 自退・DocApp flashNote 同形）；有固化 ⇒ 失效文档
+ *  目录（目录表落那层）。域界问 shared/verilogDomain 的 isBindablePath（R388 主人，⛔ 二写）。
  */
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import ContextMenu, { type ContextMenuItem } from '../components/ContextMenu';
 import PromptDialog from '../components/PromptDialog';
 import ConfirmDialog from '../components/ConfirmDialog';
-import { bridgeChildrenOf, bridgeCopyPath, bridgeCreateFile, bridgeCreateFolder, bridgeNewDoc, bridgeRenamePath, bridgeDeletePath, bridgeSetDocRole } from '../lib/host/desktop';
+import { bridgeChildrenOf, bridgeCopyPath, bridgeCreateFile, bridgeCreateFolder, bridgeNewDoc, bridgeRenamePath, bridgeDeletePath, bridgeSetDocRole, bridgeMaterializeBindings } from '../lib/host/desktop';
+import { isBindablePath } from '../../shared/verilogDomain';
 import { relOfUnifiedId } from './explorerTree';
 
 /** 宿主拒单原文上屏（裁长度——侧栏⛔ 把布局撑破；IdeShell 的 why 同款 160）。 */
@@ -161,7 +167,16 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
     setOpErr(s);
     errTimer.current = setTimeout(() => setOpErr(null), 6000);
   };
-  useEffect(() => () => { if (errTimer.current) clearTimeout(errTimer.current); }, []);
+  // W3／R407 步④：节尾 transient 注行（中性——固化结果那句；与错误脸分家：红条记损失要留住，
+  // 这条记落点看过就该让位。DocApp flashNote 同形：6s 自退＋重入重计时）。
+  const [opNote, setOpNote] = useState<string | null>(null);
+  const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flashNote = (s: string) => {
+    if (noteTimer.current) clearTimeout(noteTimer.current);
+    setOpNote(s);
+    noteTimer.current = setTimeout(() => setOpNote(null), 6000);
+  };
+  useEffect(() => () => { if (errTimer.current) clearTimeout(errTimer.current); if (noteTimer.current) clearTimeout(noteTimer.current); }, []);
 
   /** 发枪：成＝先落台账/联动再刷新（树自己变＝反馈，⛔ 成功横幅）；败＝宿主拒单原文进错误脸。
    *  R387：dirs＝失效目录提示（'u' 节的增量失效链；src/doc 缺席＝全量 reload）。 */
@@ -231,6 +246,19 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
     if (!projectRoot) { flash(t('没能问到工程目录，复制不了绝对路径。')); return; }
     try { await copyText(relsToCopy.map((r) => absPath(projectRoot, r)).join('\n')); }
     catch (e) { flash(t('没能写进剪贴板：') + why(e)); }
+  };
+
+  /** W3／R407 步④：固化自动绑定（bridgeMaterializeBindings——bindings.materialize 的桌面脸）。
+   *  结果（固化清单/没有需要固化的）进节尾注行；有固化 ⇒ 失效文档目录（目录表落那层——树里那张
+   *  .verilogviz.json 自己变就是反馈）；宿主拒单（读不到/坏 json/坏 doc）＝错误脸原文（run 同款）。 */
+  const materialize = async (rel: string) => {
+    try {
+      const r = await bridgeMaterializeBindings(rel);
+      flashNote(r.done.length
+        ? t('已固化 {count} 条自动绑定进该目录的 {file}：{list}', { count: r.done.length, file: '.verilogviz.json', list: r.done.slice(0, 3).join('、') }) + (r.done.length > 3 ? '…' : '')
+        : t('没有需要固化的自动绑定（未录入的要么已按记录走，要么无同名可解）。'));
+      if (r.done.length > 0) onChanged([parentDirOf(rel)]);
+    } catch (e) { flash(why(e)); }
   };
 
   /** R387：粘贴主人（语义见文件头注）。dir＝落点目录（''＝工程根）。 */
@@ -321,14 +349,18 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
       { id: 'explorer-cut', label: t('剪切'), action: () => { clip = { mode: 'cut', paths: relsOf }; } },
       { id: 'explorer-paste', label: t('粘贴'), disabled: !clip, action: () => { void pasteInto(targetDir); } },
     ];
-    // .djs 专属：部件绑定（bridgeSetDocRole——'part'＝进部件注册表〔门注册表按文件名认〕，
-    // 'circuit'＝退回普通电路文档）。角色不动的盘面清单⇒无失效目录提示。
-    if (!isDir && /\.djs$/i.test(rel)) {
-      items.push(
-        { label: '---' },
-        { id: 'explorer-role-part', label: t('设为部件'), action: () => run(bridgeSetDocRole(rel, 'part')) },
-        { id: 'explorer-role-circuit', label: t('取消部件'), action: () => run(bridgeSetDocRole(rel, 'circuit')) },
-      );
+    // 绑定域专属块（!isDir）：可绑域行（isBindablePath——.djs／.v/.sv/.vh）长「固化自动绑定」
+    // （W3 步④）；.djs 再长角色两颗（R387——bridgeSetDocRole：'part'＝进部件注册表〔门注册表
+    // 按文件名认〕，'circuit'＝退回普通电路文档；角色不动的盘面清单⇒无失效目录提示）。
+    if (!isDir && isBindablePath(rel)) {
+      items.push({ label: '---' });
+      if (/\.djs$/i.test(rel)) {
+        items.push(
+          { id: 'explorer-role-part', label: t('设为部件'), action: () => run(bridgeSetDocRole(rel, 'part')) },
+          { id: 'explorer-role-circuit', label: t('取消部件'), action: () => run(bridgeSetDocRole(rel, 'circuit')) },
+        );
+      }
+      items.push({ id: 'explorer-materialize', label: t('固化自动绑定'), action: () => { void materialize(rel); } });
     }
     return items;
   };
@@ -393,6 +425,9 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
     <>
       {/* 节尾 transient 错误行（宿主拒单原文——6s 自退；住量高的 .ide-sec-body 之外，
           .ide-sec-truncated 同一条纪律：⛔ 进树体测量盒）。 */}
+      {/* W3 步④：节尾 transient 注行（中性——固化结果那句，6s 自退；与错误脸同住量高的
+          .ide-sec-body 之外，⛔ 进树体测量盒——.ide-sec-truncated 同一条纪律）。 */}
+      {opNote && <p className="ide-op-note" data-workbench-op-note>{opNote}</p>}
       {opErr && <p className="ide-op-error" data-workbench-op-error>{t('操作没能做成：')}{opErr}</p>}
       {menu && (
         <ContextMenu x={menu.x} y={menu.y} menuId="explorer-ops" onClose={() => setMenu(null)}

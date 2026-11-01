@@ -261,6 +261,16 @@ html[data-ide-theme='light'] {
   color: var(--ide-error);
   overflow-wrap: anywhere;
 }
+/* W3／R407 步④：节尾 transient 注行（中性——固化结果/空结果那句，6s 自退）。与 .ide-op-error
+   同住量高的 .ide-sec-body 之外（⛔ 进树体测量盒——同一条纪律）；红条记损失，这条记落点。 */
+.ide-op-note {
+  flex: none;
+  margin: 0;
+  padding: 2px 8px 6px 12px;
+  font-size: 11px;
+  color: var(--ide-chrome-muted);
+  overflow-wrap: anywhere;
+}
 .ide-side-resizer {
   position: absolute;
   top: 0;

@@ -936,4 +936,10 @@ export const EN: Record<string, string> = {
   '文件夹会连里面的 {n} 项一起删掉（直读清单）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。': 'The folder is deleted together with the {n} entries inside (direct listing). The host keeps a snapshot version before deleting, but this UI has no restore entry yet.',
   '文件夹会连里面的至少 {n} 项一起删掉（目录清单帽咬着，数不全）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。': 'The folder is deleted together with at least {n} entries inside (the folder-listing cap bites, so the count is incomplete). The host keeps a snapshot version before deleting, but this UI has no restore entry yet.',
   '文件夹会整夹删掉（清单没能读出，数不清里面有几项）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。': 'The folder is deleted whole (its listing could not be read, so the count inside is unknown). The host keeps a snapshot version before deleting, but this UI has no restore entry yet.',
+
+  // ===== W3／R407：绑定表菜单脸（统一树「固化自动绑定」——bindings.materialize 桌面脸） =====
+  // 三句译照抄扩展壳 i18n.en.ts（同文同义——两壳一个动作一个说法）。
+  '固化自动绑定': 'Persist auto-bindings',
+  '已固化 {count} 条自动绑定进该目录的 {file}：{list}': 'Persisted {count} auto-bindings into {file} of this folder: {list}',
+  '没有需要固化的自动绑定（未录入的要么已按记录走，要么无同名可解）。': 'No auto-bindings to persist (unrecorded ones either follow their records or have no same-name resolution).',
 };

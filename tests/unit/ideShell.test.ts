@@ -1541,13 +1541,49 @@ describe('R387／#202：⑱ 资源管理器三栏（全量懒树・多选拖拽�
 describe('R391／#202：AI 面板 diff 预览卡（jsdiff 行级＋绿红底色）', () => {
   const panelR391L = read('src/app/AIPanel.tsx');
   const panelR391Code = stripComments(panelR391L);
-  const mockR391L = read('extension/scripts/mock-agent.mjs');
+    const mockR391L = read('extension/scripts/mock-agent.mjs');
   it('⑫k diff 卡：jsdiff 真库＋old 透传＋折页（⛔ 手搓 LCS ⛔ 无 old 画线）', () => {
-    expect(panelR391Code, 'jsdiff 真库（⛔ 手搓 LCS）').toContain('diffLines');
-    expect(panelR391Code, 'file_edit old 透传进 result').toContain('old: (e as { old?: string })');
-    expect(panelR391Code, 'diff 折页独立 state').toContain('diffExpanded');
-    expect(panelR391Code, '＋绿/－红底色行').toContain('rgba(46, 160, 67, 0.18)');
-    expect(mockR391L, 'mock 事件带真旧文').toContain('old: oldCounter');
-    expect(panelR391Code, '无 old＝不画 diff 卡（旧后端兼容）').toContain("typeof res?.old === 'string'");
+      expect(panelR391Code, 'jsdiff 真库（⛔ 手搓 LCS）').toContain('diffLines');
+      expect(panelR391Code, 'file_edit old 透传进 result').toContain('old: (e as { old?: string })');
+      expect(panelR391Code, 'diff 折页独立 state').toContain('diffExpanded');
+      expect(panelR391Code, '＋绿/－红底色行').toContain('rgba(46, 160, 67, 0.18)');
+      expect(mockR391L, 'mock 事件带真旧文').toContain('old: oldCounter');
+      expect(panelR391Code, '无 old＝不画 diff 卡（旧后端兼容）').toContain("typeof res?.old === 'string'");
+    });
+  });
+
+/**
+ * W3／R407（步④）：bindings.materialize 桌面脸——统一树可绑域行的「固化自动绑定」菜单项
+ * （bridgeMaterializeBindings 的消费端）。步①②③（protocol 本体／名册注册表棘轮／桥＋deskLocal 臂）
+ * 已各自入账；这把尺只守 UI 消费端形状：菜单项＋域界主人＋注行脸＋en 键。
+ */
+describe('W3／R407：bindings.materialize 桌面脸（固化自动绑定——菜单项＋transient 注行）', () => {
+  const ops = read('src/app/ExplorerOps.tsx');
+  const opsCode = stripComments(ops);
+  const ideCssW3 = read('src/app/ide.css');
+  const en = read('src/i18n/en.ts');
+
+  it('④a 菜单脸：可绑域行（isBindablePath 主人）长「固化自动绑定」＋桥真调用点＋注行脸＋en 键', () => {
+    // 域界问 shared 主人（R388 纪律——⛔ 在菜单里二写正则第二权威）。
+    expect(opsCode, '域界主人（isBindablePath——R388 唯一一份）').toContain('isBindablePath(rel)');
+    // 桥真调用点（步③ 桥面的消费端正主——⛔ 只落桥面没人用＝假修）。
+    expect(opsCode, '桥真调用点').toContain('bridgeMaterializeBindings(rel)');
+    expect(opsCode, '菜单项锚（data-vv-item 渲染链——R241 稳定锚族）').toContain("id: 'explorer-materialize'");
+    // 成功反馈：结果（固化清单/没有需要固化的）进节尾注行（中性・6s 自退——与错误脸分家：
+    // 红条记损失，这条记落点）；有固化 ⇒ 失效文档目录（目录表落那层——树里那张表自己变就是反馈）。
+    expect(opsCode, '结果进注行（flashNote）').toContain('flashNote(r.done.length');
+    expect(opsCode, '有固化才失效文档目录').toContain('if (r.done.length > 0) onChanged([parentDirOf(rel)]);');
+    expect(opsCode, '注行渲染（data-workbench-op-note）').toContain('data-workbench-op-note');
+    expect(ideCssW3, '.ide-op-note 样式（中性色——与 .ide-op-error 分家）').toContain('.ide-op-note');
+    // .djs 角色两颗仍在绑定域块内（步④ 重组不变质——R387 的钉继续咬）。
+    expect(opsCode, 'role 项仍只长在 .djs（域界判据）').toContain('/\\.djs$/i.test(rel)');
+    // en 新键（i18n 完备性闸双向咬着之外这里点名在场——译句照抄扩展壳同文）。
+    for (const k of [
+      '固化自动绑定',
+      '已固化 {count} 条自动绑定进该目录的 {file}：{list}',
+      '没有需要固化的自动绑定（未录入的要么已按记录走，要么无同名可解）。',
+    ]) {
+      expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
+    }
   });
 });
