@@ -3860,6 +3860,7 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 
 - **侦察真测**（开工前盘上核对，避免按 MAP 旧句当"加个按钮"开刀）：`bindings.materialize` ⛔ 桌面 vvh 名册（apiRequired mcp 段现读 11 颗：sys.describeTool/listTools/readAudit/selfCheck/exec、bindings.get、fs.writeTextFile、host.copyToSandbox/setDocBindings/saveExportFile/importLegacyData）；desktop.ts 桥函数面 18 颗亦无。⇒ W3 三缺脸（materializeBindings/initProject/openExamples）全部是**宿主实现＋名册＋桥＋脸**的整链，非 UI 单点。
 - **MAP #21 行改判注**；整链刀开工序（给下一任）：① protocol.rs 实现（物化逻辑参考扩展壳 toolsDomain/sandboxFiles 那颗＋桌面已有 setDocBindings 写表链）② apiRequired mcp 段＋契约颗 surfaces＋两壳注册表（R216 名册对账尺自咬）③ desktop.ts bridge ④ ExplorerOps/绑定表菜单脸＋i18n ⑤ 活闸（r402 加断言或新闸）⑥ 门面随迁。一颗一停，全链绿再下一颗。
+- **R405 补测（handler 本体读毕）**：indings.materialize 实现＝双分支——djs 支（扫 Subcircuit celltype→同目录/根同名打分→经 materializeBindings helper 写目录层表，复用 setBindingInDir 语义）＋v 支（closureOf 依赖闭包＋parseVerilogInstances 实例名集→写表）；Rust 移植需先移植 helper＋parse-lite＝**中大型刀**，本会话预算尽、诚实停刀不硬开（半道挂起比不开更坏——R216 教训族）。下一任从 ① 起步时先读 	oolsDomain.ts 该 handler＋sandboxFiles.ts::setBindingInDir/materializeBindings 两函数。
 - **本会话累计战果（账面对账盘上）**：I1/I2/I3/I4/I7/I11 销、r401/r402 两活闸入 GATES（84 格）、MAP 两颗翻正（#7✅A、#21 改判整链）、台账 11 条全带证据级——桌面复刻战役从"账面推进"转成"每条都有盘上真值"。剩：I5 待答、W3 整链刀（本段登记）、W4 校验档、#161/#181 口径活。
 - **⛔ 队列现读（下一刀）**：W3 整链刀①（materializeBindings 宿主实现起）；I5（AI 浮窗形态）仍等你一句话。在册题面 #202/#203/#161/#181 照报。⚠ 两处只改一处必红。⛔ push。
 
