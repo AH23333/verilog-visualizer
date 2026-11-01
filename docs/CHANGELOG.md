@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R403（I1 真根治刀）：SandboxCanvas 漏网门闸＋r402 转正 4/4——"假绿闸"案立此存照（2026-10-31）
+
+- 破案：R401 修错组件（DocApp 开格真身＝SandboxCanvas 1590 裸读引擎）；且 r401 旧 [3]"10s 无崩"PASS 系格没开的假绿（诊断版实锤仍 crash）——两案并记入台账 I1/I11。
+- 修：SandboxCanvas 同款门闸三处（deps 插错位被 tsc 当场抓回）；新闸 r402-open-doc-gate 由已证通诊断版转正：格真开出（dv>0）/无崩/svg≥10・joint 在场/零 pageerror——**4/4 活证**；r401 [3] 移交注（cmdk overlay 挡双击＝其内开不了格的真相）。
+- GATES +r402＝84 格（README/selfClaims 门面随迁，gateRosterGap 咬合复绿）。r401 2/2・全量 969/969・tsc ✓。纪律入库：活闸断言对象必须真发生；同形脚本一通不通＝抄工作形不修差异。见 §8IH。⛔ push。
+
+---
+
 ## [未发布 Unreleased] — R402（复验收口刀）：r401 活闸 3/3——I3/I4 销行、I1 半销（I11 续账）、I10 起窗僵尸态教训入账（2026-10-31）
 
 - 用户两破纠路："不要前台测试"→CDP；"起窗都是挂起僵尸态"→ start /min 直 spawn 死路（I10 入账）。正道回仓内先例：playwright headless＋假宿主，新闸 r401-live-window-gate（GATES 在册）。

@@ -150,7 +150,7 @@ app:vscode   = pnpm build && pnpm -C extension build && <基座>\scripts\code.ba
 ```bash
 pnpm dev                 # 纯浏览器预览 → http://localhost:1420（⛔ 宿主落盘，导出退化为 <a download>）
 pnpm -C extension check  # tsc + esbuild（改 extension/src/** 后先看它）
-node tests/run-all.cjs   # 全量回归闸门（headless Edge，名册现读 83 格）
+node tests/run-all.cjs   # 全量回归闸门（headless Edge，名册现读 84 格）
 # ⛔ 再用基座那条 gulp 打包线（`npm run gulp vscode-win32-x64-min`）——它属于已废止的 fork 路线（§4#10）；
 #    桌面安装包＝`pnpm app:build`（先 `pnpm test` ＋ `cargo test`，再官方 tauri build），扩展壳安装物＝`pnpm ext:package` 出 .vsix（同样先 typecheck ＋ 测试）。
 ```

@@ -3839,3 +3839,12 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **⛔ 真窗（桌面 exe）复验仍未做**——I10 教训在册：要真窗需用户在场正常起窗（`pnpm app`），或永久以 r401 headless 闸为准。
 - **队列现读（下一刀）**：I11（headless 开格姿势研究＋画布长出断言补硬＋I9 崩溃页活闸复验）；在册题面照报：#202（主战役照主控）／#203（MAP 波次＝台账 I4 已半、W2/W3/W4 续）／#161（正文真伪＝人工逐批口径）／#181（每会话手工核）；I5（AI 浮窗形态）待答。⚠ 两处只改一处必红。⛔ push。
 
+## 8IH. R403（I1 真根治刀）：SandboxCanvas 漏网门闸＋r402 转正活证——"假绿闸"案立此存照（2026-10-31）
+
+- **破案链（全程信盘）**：R401 的 Canvas 门闸修完，headless 诊断版实锤**双击开格仍崩**（reading 'Circuit'）——DocApp 开格真身是 **SandboxCanvas**（1590 裸读 window.digitaljs），R401 修错了组件；且 **r401 闸旧 [3]"10s 无崩"当时 PASS＝格根本没开出来的假绿**（断言对象没发生）。两案并记：漏网根因＋假绿闸。
+- **修**：SandboxCanvas 同款引擎门闸三处（engineReady state＋ensure effect＋build-paper effect guard＋deps）；deps 插错位（`},engineReady, [`）tsc 当场抓回——写进正确数组位）。
+- **r402-open-doc-gate 转正**（已证通的诊断版＋断言化）：[1] 格真开出（dv>0・tab demo.djs）[2] 无 ErrorBoundary [3] svg≥10・joint 纸在场 [4] 零 pageerror——**4/4 活证 I1 真修**；r401 [3] 移交注（其面板前置的 cmdk overlay 挡双击＝r401 里开不了格的真相，分工归位：r401 管角标/面板、r402 专管开格链）。GATES +r402＝84 格；README/selfClaims 门面随迁（gateRosterGap 咬合复绿）。
+- **读数**：r402 4/4・r401 2/2・全量 vitest **969/969**・tsc ✓（build 随前卷 dist 已新）。
+- **纪律入库**："活闸断言对象必须真发生"——无崩的绿要问"格开了吗"；同姿势脚本 A 通 B 不通时**抄工作形不修差异**（r402 转正即此法）。
+- **队列现读（下一刀）**：I5（AI 浮窗形态待答）→ I8 按 MAP（W2 树补齐/W3 缺脸三张/W4 校验档）；在册题面照报：#202（主战役照主控）／#203（MAP 波次）／#161（人工逐批口径）／#181（每会话手工核）。⚠ 两处只改一处必红。⛔ push。
+

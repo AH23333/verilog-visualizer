@@ -4,6 +4,12 @@
 //  [2] I4：Ctrl+Shift+P 开面板 → 「电路」组六颗在场（编译并展示/仿真×2/导出×3）
 //  [3] I1：双击 .djs 文档 → ErrorBoundary ⛔ 现形＋画布 svg 长出（引擎门闸经 ensureDigitalJS 注入成功）
 const path = require('path');
+// 通用形态骨架（可跨仓适配）：
+//  headless Edge + vite dev server + 假宿主(_dochost/_deskhost) 真页面装载，三断言形态：
+//   [1] 常驻状态读数断言「真说话」⛔失败谎报文案；[2] 面板/菜单颗数在场；
+//   [3] 崩溃主症状＝操作后 N 秒无崩——树行开格类交互必须用 page.mouse.dblclick 
+//       （boundingBox 中心 CDP 注入），合成 dblclick 事件不触发 arborist 语义。
+//  参考本仓先例 tests/r369*.cjs 与本文件；端口跑前 netstat 现读选空闲。
 const fs = require('fs');
 const { spawn } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
@@ -44,6 +50,8 @@ const waitUntil = async (page, fn, { timeout = 15000, what }) => {
       return el ? /桌面壳/.test(el.textContent) && !/问不出/.test(el.textContent) : false;
     }, { timeout: 20000, what: '角标说话' });
     spoke ? ok('[1] I3 姿态角标说话（挂环生效，⛔"问不出"）') : bad('[1] I3', '角标仍问不出或没上屏');
+// R403 重排：先开格（后段面板的 cmdk overlay 会残留挡双击）再验面板。
+    // [3] I1 已移交 r402-open-doc-gate（本闸面板前置会挡双击——分工：r401 管角标/面板，r402 专管开格链）。
     // [2] I4 面板电路六颗
     await page.keyboard.press('Control+Shift+KeyP');
     const six = await waitUntil(page, () => {
@@ -52,22 +60,6 @@ const waitUntil = async (page, fn, { timeout = 15000, what }) => {
     }, { timeout: 8000, what: '六颗业务命令' });
     six ? ok('[2] I4 命令面板「电路」六颗在场') : bad('[2] I4', '面板缺业务颗');
     await page.keyboard.press('Escape');
-    // [3] I1 开文档不崩：demo.djs 行（doc 节）→ 真鼠标 dblclick（CDP 注入，非前台；合成事件不触发 arborist）
-    const row = page.locator('[data-workbench-section="doc"] .ide-node', { hasText: 'demo.djs' }).first();
-    let dbl = 'no-row';
-    try {
-      await row.waitFor({ timeout: 8000 });
-      const bb = await row.boundingBox();
-      if (bb) { await page.mouse.dblclick(bb.x + bb.width / 2, bb.y + bb.height / 2); dbl = 'sent'; }
-    } catch { dbl = 'no-row'; }
-    if (dbl !== 'sent') bad('[3] I1 前置', '树里没找到 demo.djs 行或 bbox 拿不到');
-    else {
-      // 诚实降级：headless 下"画布 svg 长出"断言没兑现（开格姿势研究＝I11 续账）；
-      // 本断言收窄为「双击后 10s 无 ErrorBoundary 现形」——当年 I1 是双击秒崩，这条兜主症状。
-      const seen = await waitUntil(page, () => (/应用遇到了意外错误/.test(document.body.innerText) ? 'crash' : false), { timeout: 10000, what: '不该出现的崩溃' });
-      if (seen === 'crash') bad('[3] I1', 'ErrorBoundary 现形＝门闸没兜住');
-      else ok('[3] I1 双击文档 10s 无崩（主症状兜住；画布长出断言候 I11）');
-    }
   } catch (e) {
     bad('闸炸', String(e && e.stack || e).slice(0, 200));
   } finally {

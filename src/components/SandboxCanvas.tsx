@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { serializeGraphCells } from '../lib/sandboxSerialize';
+import { ensureDigitalJS } from '../lib/globals';   // R403
 import { ctorParams, normalizeGroups } from '../lib/deviceParams';
 import { applyWireStyle } from '../lib/wireRouting';
 import { setSimInterval } from '../lib/simClock';
@@ -114,6 +115,15 @@ interface Props {
 
 function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, onToggleSidebar, onExitSandbox, doc, gatesEpoch }: Props) {
   const circuitRef = useRef<any>(null);
+  // R403／I1 真根治：app.html 不带 digitaljs，本组件 build-paper effect 裸读 window.digitaljs 必崩
+  //（R401 只修了 Canvas.tsx——DocApp 开格走的是本组件，取证版诊断实锤漏网）。同款门闸：就绪才建纸，注入完自动重跑。
+  const [engineReady, setEngineReady] = useState(() => typeof (window as any).digitaljs?.Circuit === 'function');
+  useEffect(() => {
+    if (engineReady) return;
+    let live = true;
+    ensureDigitalJS().then(() => { if (live) setEngineReady(true); }, () => { if (live) console.error('[vv-sandbox] 渲染引擎加载失败——画布暂不建纸，切档/重载可重试'); });
+    return () => { live = false; };
+  }, [engineReady]);
   const paperRef = useRef<any>(null);
   const selectionRef = useRef<Set<string>>(new Set());
   const setSelectionRef = useRef<(ids: string[]) => void>(() => {});
@@ -1567,7 +1577,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
 
   // (Re)build paper when active file changes
   useEffect(() => {
-    if (!activeFile) return;
+    if (!activeFile || !engineReady) return;   // R403：引擎没到＝不建纸（就绪后本 effect 重跑）
     const root = wrapperRef.current;
     if (!root) return;
     const digitaljs = (window as any).digitaljs;
@@ -2411,7 +2421,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       partSearchRegistry.unregister(partSource);
       paper.remove();
     };
-  }, [activeFile?.id, spawnCell, resetNonce, selectAll, copySelection, deleteSelection,
+  }, [engineReady, activeFile?.id, spawnCell, resetNonce, selectAll, copySelection, deleteSelection,
       pasteClipboard, duplicateSelection, rotateSelection, alignSelection, distributeSelection,
       nudgeSelection, undo, redo, resetView, commit, rebuildFromJson, zoomBy, zoomToFit,
       openCellMenu, openLinkMenu, openBlankMenu, showToast, ensureSimRunning]);
