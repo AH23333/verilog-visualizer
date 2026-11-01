@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R407（W3 整链刀）：bindings.materialize 桌面全链六步落——生产本体→名册/棘轮→deskLocal 桥→菜单脸＋i18n→r402 [6] 活闸→两壳成对翻对（2026-11-01）
+
+- 六步六提交（§8IJ 序一颗一停全链绿）：① protocol.rs materialize_bindings_at 生产本体＋parse-lite 手写镜像＋成对夹具 parseLiteFixtures 14 案两壳各吃 ② apiRequired mcp 段 11→12＋mcpserver 三棘轮 12/7/12＋desktopReplyFaces bridge 真打（extPair=false 带 pairWhy）③ deskLocal 桥四文件批（⛔ 全 RPC 线＝扩展侧死码＋required⇔rpc 面等式顶死）④ 统一树右键「固化自动绑定」菜单脸＋i18n（域界问 isBindablePath〔R388 主人〕＋opNote 注行与错误脸分家＋ideShell ④a 七钉）⑤ r402 [6] 活证（真发宿主边界＋注行「已固化」上屏；_deskhost 形状替身 ⛔ mock 二写物化语义）⑥ desktopReplyFaces 成对翻对（extPair=true＋args 'r407-face.v'→'top.v' 种子内可成＋pairWhy 拆除；两翼同形 {done:[]}，成对射程 6→7 颗）。
+- MAP #21 销行✅；台账 I8 实缺收缩五→四（剩 openExamples/revealInOS/initProject 脸/duplicateFolder）；W3 余链 initProject→openExamples。落账 §8IK。
+- 读数全绿（亲跑）：vitest 971/971（66 档）・cargo 200/200・build+ext:check rc0・r401 2/2・r402 6/6。⛔ push。
+
+---
 ## [未发布 Unreleased] — R406（接手文档束）：docs/HANDOFF_NEXT.md 落盘——本会话全部侦察结论与问题 consolidated 成一页（2026-10-31）
 
 - 七节：会话链（HEAD 权威锚）/问题台账 11 条状态表/基线五连复跑清单（每波开工先跑）/W3 整链刀备料（起步必读两函数+六步序+预算判断）/关键位置图十档/踩坑自查表十条/在册四题面+I5 待答。

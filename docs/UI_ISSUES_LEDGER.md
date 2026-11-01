@@ -12,7 +12,7 @@
 | I6 | P2 | 窗口焦点脆：真窗自动化每次操作前须先 switch，否则键击打进别的窗（实测 Ctrl+Shift+P 落到 Zed） | 本巡检过程实录 | 桌面壳无"点击置顶/防误触"约束＋多窗并存；影响后续一切真窗验证的写法 | ☐ 记验证方法论 |
 | I7 | P2 | 测试残骸进用户树：工程根里躺着 `r333-witness-*.djs`（54KB 见证档），欢迎页"最近工程"还恢复了 src-tauri 当工程目录 | 真窗树＋dls 盘上（src-tauri/r333-witness-1793255797043.djs） | R399 修正：`.gitignore:85 src-tauri/*.djs` 已挡 git 视野✓——问题是**盘上残骸**（活闸跑完不清场）＋会话恢复把 src-tauri 当工程根吃了；击破＝跑毕清场钩子＋恢复校验 | **已修（R401）**：r333 闸尾清本轮＋现存残骸已删 |
 | I9 | **P0**（随 I1） | 崩溃页只有一枚"重试"，**无"返回欢迎页/关闭"出口**——重试又立刻复崩＝用户被锁死只能杀进程 | 真窗亲证：点重试×1 仍错误页；`ErrorBoundary.tsx` grep 返回/重载/close 全⛔ | 出口颗缺失；与 I2 同束修（重试语义＝先清崩溃源或回安全页） | **已修（R401）代码级**：错误页加「重新加载窗口」出口（诊断版 dump 文本亲见按钮上屏）；构造崩溃的活闸级复验候补低优 |
-| I8 | 面账 | MAP 实缺清点 R404 随验收缩：newSandboxFolder 翻✅A（r402 [5] 活证）——剩实缺五颗（openExamples/revealInOS/materializeBindings 脸/initProject 脸/duplicateFolder）＋jsonValidation 整面＋togglePartRole 深验 | 静态对账＋r402 活证 | W3/W4 按波次 | ☐ 收缩后按波次 |
+| I8 | 面账 | MAP 实缺清点 R407 随 W3 整链刀收缩：materializeBindings 全链销（六步活证：r402 [6]＋两壳成对翻对）——剩实缺四颗（openExamples/revealInOS/initProject 脸/duplicateFolder）＋jsonValidation 整面＋togglePartRole 深验 | 静态对账＋r402 活证 | W3/W4 按波次 | ☐ 收缩后按波次 |
 | I10 | P2 | **起窗方法论**：`start /min` 直 spawn debug exe＝webview 挂起僵尸态（App switch 报 not found、CDP 起了又死）；正解＝playwright headless＋假宿主活闸路（r401 先例），要真窗须用户在场正常起 | 本会话实录（R401/402 之间） | — | ✔ 记方法论（r401 闸已走通 headless 路） |
 | I11 | P1 | ~~开格姿势研究~~ **破案（R403）**：格开不出来不是姿势问题——是 r401 闸面板前置的 cmdk overlay 挡双击＋真凶 I1 的 SandboxCanvas 漏网（修后 r402 一发即开）；教训升格：**活闸断言必须钉"断言对象真发生"（dv>0），无崩≠开格**——r401 [3] 假绿案入册 | r401 假绿→诊断版→r402 转正全程 | — | ✔ 结案（r402 转正＝开格活证） |
 

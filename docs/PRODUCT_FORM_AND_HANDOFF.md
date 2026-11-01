@@ -3864,3 +3864,12 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **本会话累计战果（账面对账盘上）**：I1/I2/I3/I4/I7/I11 销、r401/r402 两活闸入 GATES（84 格）、MAP 两颗翻正（#7✅A、#21 改判整链）、台账 11 条全带证据级——桌面复刻战役从"账面推进"转成"每条都有盘上真值"。剩：I5 待答、W3 整链刀（本段登记）、W4 校验档、#161/#181 口径活。
 - **队列现读（下一刀）**：W3 整链刀①（materializeBindings 宿主实现起）；I5（AI 浮窗形态）仍等你一句话。在册题面 #202/#203/#161/#181 照报。⚠ 两处只改一处必红。⛔ push。
 
+## 8IK. R407（W3 整链刀）：bindings.materialize 桌面全链六步落——生产本体→名册/棘轮→deskLocal 桥→菜单脸＋i18n→r402 [6] 活闸→两壳成对翻对（2026-11-01）
+
+- **六步六提交（§8IJ 序一颗一停，全链绿再下一颗）**：① `34d6514` protocol.rs materialize_bindings_at 生产本体（闭包 BFS＋同名打分＋固化前缀键＋bindingsChanged 广播一次；判据逐字镜像扩展壳 toolsDomain:222/sandboxFiles:462；parse-lite 手写镜像＋成对夹具 shared/parseLiteFixtures.json 14 案两壳各吃一遍）② `cdbe2f5` 名册/注册表/棘轮批（apiRequired mcp 段 11→12＋mcpserver 三棘轮 tools_list 11→12／write 6→7／mcp_required 11→12＋desktopReplyFaces bridge 真打 extPair=false 带 pairWhy「待③④」）③ `a8543b6` deskLocal 路线定案（⛔ 全 RPC 线：扩展壳固化走命令直调 executeTool＝扩展侧死码＋required 键⇔契约 rpc 面等式顶死——四文件批 protocol.rs dispatch 臂＋desktop.ts bridgeMaterializeBindings/MaterializeReceipt＋tauriMirror/vscodeShell DESK_LOCAL_RPC 登记）④ `fe704e2` 菜单脸＋i18n（ExplorerOps 绑定域菜单块：域界问 isBindablePath〔shared/verilogDomain，R388 主人，⛔ 菜单二写正则第二权威〕；opNote 注行与错误脸分家＝红条记损失这条记落点，6s 自退；en 三键照抄扩展壳 i18n.en.ts；ideShell.test ④a 七钉）⑤ `6b9dda7` r402 加 [6] 活闸（右键「固化自动绑定」→materializeBindings 真发到宿主边界→回包 receipt 驱动注行「已固化」上屏；_deskhost materializeBindings 形状替身〔⛔ mock 二写物化语义，真值分工＝cargo materialize_tests 钉语义、本闸钉 UI 线到宿主边界〕＋childrenOf 应答补齐＝统一树行首次进活闸射程）⑥ `20e1079` 两壳成对翻对收口（desktopReplyFaces extPair=false→true＋pairWhy 兑现拆除＋args 'r407-face.v'→'top.v'——成对真打用名册 args 同一行 wire，种子外文档会 NOT_FOUND 拒单＝ok:false 走不到实体；两翼同形 {done:[]}：桌面 FacesHost 空根闭包读不到⇒done:[]、扩展壳种子根 'top.v::a1' 已录⇒已录⛔动；判据五向全过，成对射程 6→7 颗）。
+- **域界与文案纪律（步④）**：isBindablePath 单权威（.svh 排除同 VERILOG_EXT=[v,sv,vh]）；⑱d 域界钉（`/\.djs$/i.test(rel)`）保形；「.verilogviz.json」前端字面只是告示文案位（sandboxFiles 在 extension/ 内 webview ⛔ 引＝两壳解耦，Rust 两边 META_FILE 相等归 protocol.rs ⑬ 漂移闸）。
+- **门面核对（步⑥ 随迁）**：selfClaims 唯 W3 句＝desktopRegistry 11→12（步② 已同步）；「84 格」＝run-all 闸本数（r402 加断言不加闸本）不迁；README/GATE_LAYERS 无 materialize 过期句；HANDOFF_NEXT＝R395–R405 会话快照（其 §3 明令基线复测为准，快照刷新归会话收口另整，⛔ 半更新混会话）。
+- **读数（全链绿，本批亲跑）**：vitest **971/971（66 档）**・cargo **200/200**・build+ext:check rc0・r401 **2/2**・r402 **6/6**（基线 5+[6]）。
+- **W3 余两链**：initProject（vvProject.init RPC 在，缺 Home 脸）＋openExamples（示例画廊）——各自独立整链、规模小于本刀；revealInOS 动契约单束另议。
+- **队列现读（下一刀）**：W3 余链 initProject→openExamples（先小后大）；I5（AI 浮窗形态）仍等你一句话。在册题面 #202/#203/#161/#181 照报。⚠ 两处只改一处必红。⛔ push。
+

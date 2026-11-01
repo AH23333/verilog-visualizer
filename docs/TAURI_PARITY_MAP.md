@@ -24,7 +24,7 @@
 | 18 | openModuleItem | 🟡 modules 树在；点行开源码格待核 | W2 验 |
 | 19 | openFile | ✅B Ctrl+P cmdk 双模（R383 命令面板批）| — |
 | 20 | openBindingConfig | ✅B readAnyText 任意文本读批（R386）| — |
-| 21 | materializeBindings | ❌ 查无——**R405 真测改判：不止缺脸**：`bindings.materialize` ⛔ 在桌面 vvh 名册（mcp 段现读 11 颗无此名），链路＝protocol.rs 实现＋名册＋bridge＋菜单＋活闸＝整链刀（独立登记，⛔ 当"加个按钮"开） |
+| 21 | materializeBindings | ✅A（R407/W3 整链六步落，§8IK）：protocol.rs materialize_bindings_at 生产本体（步①）＋桌面 vvh 名册 mcp 段 12 颗（步②）＋desktop.ts 桥 deskLocal（步③）＋统一树右键「固化自动绑定」菜单脸（步④）＋r402 闸 [6] 活证（步⑤）＋两壳成对翻对（步⑥，成对射程 7 颗）| — |
 | 22 | duplicateFolder | ❌ 查无（duplicateFile 在）| W2 带：复制粘贴语义的目录分支 |
 | 23 | importFiles | 🟡 拖拽导入在（drag 落点）| 无系统文件框选取路 → W3 低优（桌面拖拽即正解）|
 | 24 | importVerilogFiles | 🟡 同 | 同 |
@@ -46,7 +46,7 @@
 ## 波次（#203 的子账，逐波销）
 - **W1 全局编译入口**：Palette 加 compileAndShow 颗（经统一总线派给活动画布格；无画布时置灰说真话）。
 - **W2 树操作补齐**：新建文件夹节头钮＋duplicateFolder（目录复制＝宿主 FS 批 copy 递归核）＋"打开示例"面板可裁入 W3；顺带验 5/6/15/18 四项成色。
-- **W3 缺脸的在册 RPC**：materializeBindings 按钮＋initProject 入口＋示例画廊＋revealInOS（reveal 需宿主白名单新命令＝动契约，单束另议）。
+- **W3 缺脸的在册 RPC**：materializeBindings ✅（R407 整链六步落，§8IK）＋initProject 入口＋示例画廊＋revealInOS（reveal 需宿主白名单新命令＝动契约，单束另议）。
 - **W4 jsonValidation 轻量档**：四颗 schema 的保存前校验＋问题面板落行。
 
 > ⚠ 本表随 #202 各批推进要**跟着重读**（判据＝grep 现读，⛔ 抄上表结论当现状）；每波落账在本表销行＋CHANGELOG 记 R 号。
