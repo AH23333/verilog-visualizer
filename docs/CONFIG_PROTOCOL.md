@@ -267,7 +267,7 @@
 ### 9.1 两份档：产品账 `vv-api.defaults.json` 与工程收窄 `.vv/api.json`（kind:"api"，✅ 提交）
 
 ⚠ **先说读者会抄错的这颗**：本文代码块一律标 `jsonc`，行首那些 `//` 是**写给读者看的**，⛔ 本文的格式约定。
-会被真读的只有两份——`.vv/api.json` 与 `.vv/api.grants.json`（第三份 `.vv/project.json` 由 `vvProject.ts` 在首跑写出，
+会被真读的只有两份——`.vv/api.json` 与 `.vv/api.grants.json`（第三份 `.vv/project.json` 的首跑写出腿有两处：扩展壳 `vvProject.ts`（命令 verilogViz.initProject）与桌面壳 `protocol.rs::init_project_at`（W3／R409 起），
 运行期**两壳⛔ 有人读它**：`project.json` 在 `src/`／`extension/src/`／`src-tauri/src/` 现读只有写出点与「无需初始化」状态文案——
 **#148 已裁决（2026-10-25）＝声明档口径**：零读者是设计现况而⛔ 缺陷，接线随首个真消费者（compileProfiles/阶段二），
 负普查尺钉在 `extensionHost.test.ts`（接线那天它会红＝提醒同批改本档 §B 行／§5 条5／本处三处口径并撤尺）。

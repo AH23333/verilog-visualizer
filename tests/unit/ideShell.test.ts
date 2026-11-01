@@ -168,6 +168,7 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     for (const anchor of [
       'data-home-cols', 'data-home-col-start', 'data-home-col-content',
       'data-home-hero', 'data-home-open-folder', 'data-home-reopen-root',
+      'data-home-init', 'data-home-init-note', 'data-home-init-none',
       'data-home-recent', 'data-home-recent-item',
       'data-home-config', 'data-home-root', 'data-home-count', 'data-home-more', 'data-home-truncated', 'data-home-list-error',
     ]) {
@@ -1636,5 +1637,51 @@ describe('R407／I5：AI 面板归位 dockview 右坞（固定列退役——用
     expect(cssI5, '.ide-ai-dock 面板体样式在场').toContain('.ide-ai-dock');
     // .ide-aux-btn 保留（AIPanel 入口钮的既有消费者——归位不禁它的脸）。
     expect(cssI5, '.ide-aux-btn 保留（AIPanel 消费者）').toContain('.ide-aux-btn');
+  });
+});
+
+/**
+ * W3／R409·#31：initProject 桌面整链（TAURI_PARITY_MAP #31——账面称「RPC 在」是谎：盘上桌面侧
+ * 查无 initProject，本刀补宿主腿＋桥＋Home 脸全链）。语义主人＝扩展壳 vvProject.ts（命令
+ * verilogViz.initProject，协议 v0.3.1 §3/§12.5：幂等建 .vv 骨架两件，已存在一颗不覆只补缺，
+ * 回 {created, kept}）；桌面 init_project_at 是镜像腿（deskLocal，R368 形——⛔ 进契约名册，
+ * 分岔登记 DESK_LOCAL_RPC 两处）。#148 口径不动：.vv/project.json 仍是声明档（零读者），
+ * 负普查白名单只是加第二写出点（⛔ 撤尺）。
+ */
+describe('W3／R409：initProject 桌面整链（Home「初始化 .vv 骨架」——宿主腿＋桥＋诚实脸）', () => {
+  const home409 = stripComments(read('src/app/Home.tsx'));
+  const desktop409 = read('src/lib/host/desktop.ts');
+  const proto409 = read('src-tauri/src/protocol.rs');
+
+  it('R409a 全链钉：宿主臂＋本体（字面模板）＋桥（命名 interface）＋Home 脸（按钮/幂等报告/诚实收起）＋登记两处', () => {
+    // 宿主腿：deskLocal 臂＋本体。⚠ 模板是字面串而⛔ json! 组装——serde_json 没开 preserve_order，
+    // 组装键会被按字母重排，与扩展壳 JSON.stringify 的插入序分家＝两壳写出两份不同字节。
+    expect(proto409, 'dispatch 臂（deskLocal）').toContain('"initProject" => init_project_at(root),');
+    expect(proto409, '声明档字面模板').toContain('const VV_PROJECT_JSON: &str =');
+    expect(proto409, '规则表字面模板').toContain('const VV_GITIGNORE: &str =');
+    expect(proto409, '幂等报告回包').toContain('json!({ "created": created, "kept": kept })');
+    expect(proto409, 'cargo 口径测试在场（首跑/幂等）').toContain('fn init_project_creates_the_skeleton_and_is_idempotent()');
+    expect(proto409, 'cargo 口径测试在场（已有不碰）').toContain('fn init_project_never_touches_existing_files()');
+    // 桥：命名 interface（⛔ 泛型实参带分号——「前端调用表」尺的抽取截断，先例＝SourceBody 注）＋rpc 面。
+    expect(desktop409, '回包 interface').toContain('export interface InitProjectReceipt { created: string[], kept: string[] }');
+    expect(desktop409, '桥面（deskLocal 家族）').toContain('export function bridgeInitProject(): Promise<InitProjectReceipt> {');
+    // Home 脸：按钮锚＋根来源判据（诚实脸）＋幂等报告上屏＋收起档说实话。
+    expect(home409, '按钮锚').toContain('data-home-init');
+    expect(home409, '根来源 state（诚实脸判据）').toContain('const [rootSource, setRootSource] = useState<string | null>(null);');
+    expect(home409, 'status 读数接 rootSource').toContain('setRootSource(s.projectRootSource ??');
+    expect(home409, 'noProjectChosen 收起（⛔ 把 .vv 建进 exe 安装目录）').toContain("rootSource === 'noProjectChosen' ?");
+    expect(home409, '收起档说实话').toContain('data-home-init-none');
+    expect(home409, '幂等报告上屏').toContain('data-home-init-note');
+    expect(home409, '回话句（created/kept 幂等报告）').toContain("t('.vv 骨架已就绪：新建 {c} 件，保留 {k} 件'");
+    // 登记两处（deskLocal 分岔登记——⛔ 静默：登记过期两头红）。
+    expect(read('tests/unit/tauriMirror.test.ts'), 'tauriMirror DESK_LOCAL_RPC 登记').toContain("'initProject']");
+    expect(read('tests/unit/vscodeShell.test.ts'), 'vscodeShell DESK_LOCAL_RPC 登记').toContain("'initProject']");
+  });
+
+  it('R409b 语义主人与负普查口径：扩展壳 vvProject.ts 仍是正本＋白名单＝写出点两处（⛔ 撤尺）', () => {
+    // 语义正本（扩展壳命令）不动：协议⑥两案（extensionHost）照旧咬它；桌面是镜像腿。
+    expect(read('extension/src/vvProject.ts'), '语义主人在场').toContain('export async function initProject(');
+    // 负普查白名单扩成两写出点（protocol.rs＝第二写出腿）；零读者口径照旧（#148 裁决不动）。
+    expect(read('tests/unit/extensionHost.test.ts'), '负普查白名单（第二写出点）').toContain(String.raw`/[/\\](vvProject\.ts|extension\.ts|i18n\.en\.ts|protocol\.rs)$/`);
   });
 });

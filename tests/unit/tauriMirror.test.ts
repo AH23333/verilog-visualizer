@@ -43,7 +43,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // 过期登记两头红：臂摘了登记还在、或登记了臂没有。
   // R386（#202 三栏资源管理器·宿主数据源）添三颗：childrenOf（懒加载一目录）／copyPath（字节级拷贝）／
   // setDocRole（部件角色写 doc meta 表）——同一条 deskLocal 纪律（R368 形）。
-  const DESK_LOCAL_RPC = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'childrenOf', 'copyPath', 'setDocRole', 'readAnyText', 'materializeBindings'];   // W3／R407：绑定固化（扩展壳走命令直调 executeTool，⛔ webview RPC）
+  const DESK_LOCAL_RPC = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'childrenOf', 'copyPath', 'setDocRole', 'readAnyText', 'materializeBindings', 'initProject'];   // W3／R407：绑定固化（扩展壳走命令直调 executeTool，⛔ webview RPC）；W3／R409：.vv 骨架初始化（扩展壳走命令 verilogViz.initProject）
   const roster = [...(dispatch.match(/export const RPC_METHODS = \[([\s\S]*?)\] as const;/)?.[1] ?? '').matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1]);
   expect(roster.length, 'dispatch 名册抽取失败（正则失配＝闸瞎）').toBeGreaterThanOrEqual(10);
   const rustArms = [...(proto.match(/match method \{([\s\S]*?)\n {4}\}/)?.[1] ?? '').matchAll(/"([a-zA-Z]+)" =>/g)].map((m) => m[1]);
@@ -437,7 +437,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(tsdisp, '扩展壳同名臂⛔ 带这两键＝两壳键集分家（§4 老纪律）').toContain('projectRoot: projectRoot(context).fsPath, projectRootSource: ');
     // R331：头注释提过这颗 testid＝替真 JSX 属性答到——改钉 JSX 那一整形。
     expect(home, '首页⛔ 念这句话＝屏幕上仍⛔ 一处说得出是哪颗目录').toContain('<p className="d" data-home-root>');
-    expect(home, '首页那颗读的是 `status`（⛔ 再开一颗 RPC 面）').toContain('bridgeStatus().then((s: ShellStatus) => { if (live) { setRootLine(rootLineFor(s)); setRootPath(s.projectRoot || null); } })');
+    expect(home, '首页那颗读的是 `status`（⛔ 再开一颗 RPC 面）').toContain('bridgeStatus().then((s: ShellStatus) => { if (live) { setRootLine(rootLineFor(s)); setRootPath(s.projectRoot || null); setRootSource(s.projectRootSource ?? \'\'); } })');
     expect(api.tools['host.status'].returns, '契约的 returns ⛔ 补这两颗＝第四份说明书（#124 那一族）').toContain('projectRoot:string, projectRootSource:string');
   });
 

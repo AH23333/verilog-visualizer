@@ -1,6 +1,6 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 import { t } from '../i18n';
-import { bridgeListDocs, bridgeListSources, bridgeNewDoc, bridgeConfigProvenance, bridgeStatus, desktopInvoke, isDesktopShell, type ConfigProvenance, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
+import { bridgeListDocs, bridgeListSources, bridgeNewDoc, bridgeConfigProvenance, bridgeStatus, bridgeInitProject, desktopInvoke, isDesktopShell, type ConfigProvenance, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { localeSeed } from '../lib/host/locale';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 // R367／#202：应用内打开事件总线（B 刀主人，本文件只消费）——卡片导航/新建文档改发事件，⛔ 整页跳转。
@@ -93,6 +93,14 @@ export default function Home() {
   // R355／#202：目录本体另存一颗（`rootLine` 只存成句的话）——「在新窗口打开当前工程目录」
   // 那颗按钮要拿**路径本身**发 `vvh_open_project`（⛔ 从句子里反解析：句子是给人念的，不是机器协议）。
   const [rootPath, setRootPath] = useState<string | null>(null);
+  // W3／R409·#31：根的**来源**另存一颗——「初始化 .vv 骨架」那颗按钮的诚实脸判据：
+  // `noProjectChosen` 档下 rootPath＝exe 安装目录（那颗目录⛔ 是用户的工程），照常放行＝把 .vv
+  // 建进安装目录——按钮收起说真话，⛔ 编一颗能按的假入口。
+  const [rootSource, setRootSource] = useState<string | null>(null);
+  // W3／R409·#31：初始化那一枪的回话（null＝还没发过枪）。成功＝created/kept 幂等报告那句。
+  const [initLine, setInitLine] = useState<string | null>(null);
+  const [initErr, setInitErr] = useState<string | null>(null);
+  const [initBusy, setInitBusy] = useState(false);
   // R357／#202：最近工程清单（Rust 侧 `recent-projects.json` 的真读数——⛔ 编历史：读不到＝空，
   // 那区就不画）。空档＝null（读数未到），读到了哪怕是空数组也照画（桌面壳首启的真实状态）。
   const [recent, setRecent] = useState<string[] | null>(null);
@@ -112,7 +120,7 @@ export default function Home() {
       bridgeConfigProvenance().then((c: ConfigProvenance) => { if (live) setCfgLine(provenanceLine(c)); })
         .catch(() => { if (live) setCfgLine(t('没能问到设置的出处（宿主那头没答）。')); });
       // R200／#157：工程目录那一行（读不到⛔ 拦下首页其余部分，同上面那颗的规矩）。
-      bridgeStatus().then((s: ShellStatus) => { if (live) { setRootLine(rootLineFor(s)); setRootPath(s.projectRoot || null); } })
+      bridgeStatus().then((s: ShellStatus) => { if (live) { setRootLine(rootLineFor(s)); setRootPath(s.projectRoot || null); setRootSource(s.projectRootSource ?? ''); } })
         .catch(() => { if (live) setRootLine(t('没能问到工程目录（宿主那头没答）。')); });
       // R357／#202：最近工程清单（command 面直读；4 秒帽内桥不亮＝空——那区不画，⛔ 编历史）。
       desktopInvoke<string[]>('vvh_recent_projects').then((r) => { if (live) setRecent(Array.isArray(r) ? r : []); })
@@ -163,6 +171,17 @@ export default function Home() {
     try { const r = await bridgeNewDoc('circuit'); requestIdeOpen({ kind: 'doc', path: r.opened }); }
     catch (e) { setErr(String(e)); setBusy(false); }
   };
+  // W3／R409·#31：初始化 .vv 骨架（宿主幂等——已存在一颗不覆只补缺；回话＝created/kept 报告，
+  // 扩展壳同语义主人 `verilogViz.initProject` 命令，两壳各一条首跑写出腿）。
+  const initProject = async () => {
+    if (initBusy) return;
+    setInitBusy(true); setInitErr(null);
+    try {
+      const r = await bridgeInitProject();
+      setInitLine(t('.vv 骨架已就绪：新建 {c} 件，保留 {k} 件', { c: r.created.length, k: r.kept.length }));
+    } catch (e) { setInitErr(String(e)); }
+    setInitBusy(false);
+  };
   return (
     <div className="home">
       {/* R358／#202：欢迎页照 VS Code 欢迎页——**左对齐两栏**（左＝「开始」＋「最近」，右＝工程内容卡），
@@ -190,6 +209,17 @@ export default function Home() {
                   <span className="codicon codicon-link" />{t('在新窗口打开当前工程目录')}
                 </button>
               )}
+              {/* W3／R409·#31：「初始化 .vv 骨架」。noProjectChosen 档下 rootPath＝exe 安装目录——
+                  照常放行＝把 .vv 建进安装目录；那档收起按钮、说实话（⛔ 一颗按了就写错地方的假入口）。 */}
+              {rootSource === 'noProjectChosen' ? (
+                <p className="d" data-home-init-none>{t('还没挑工程目录——先「打开工程文件夹…」')}</p>
+              ) : rootSource !== null && (
+                <button className="wrow" data-home-init onClick={initProject} disabled={initBusy}>
+                  <span className="codicon codicon-json" />{t('初始化 .vv 骨架')}
+                </button>
+              )}
+              {initLine && <p className="d" data-home-init-note>{initLine}</p>}
+              {initErr && <p className="d" data-home-init-note>{t('失败：')}{initErr}</p>}
             </section>
           )}
           {/* R357／#202：最近工程清单（Rust 侧 recent-projects.json 的真读数；空清单＝不画，⛔ 编历史）。

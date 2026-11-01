@@ -1020,7 +1020,7 @@ VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<
 - **口径①：裁给「声明档」，⛔ 是「补读者」。** 三案对号：**(a) 接线**＝给无人要的维度长配置管线，犯「字段随首个真消费者立项」（CONFIG_PROTOCOL §11 原则）与 ⑤-补42 口径②（⛔ 急着长新键）；**(b) 停写**＝白拆阶段二锚点＋§12.5 规则表＋init 契约零收益；**(c) 改口径**＝唯一与在册原则全数同向的那案。零读者从「登记待裁」改判「设计现况」：接线随 compileProfiles（首个真消费者）立项。
 - **口径②：设计规则晚于工件 ⇒ 工件迁，⛔ 是规则让步。** d6943f5 的「顶层、⛔ bindings.*」有真实理由（与域 C 的 bindings 真源避名），b64690e 只是没回头对齐。**零读者时代＝迁移最便宜的时刻**：writer 模板／schema／测试断言三处从 `bindings.defaults.resolution` 迁顶层；老档（盘上已写的）兼容照验——schema 保留 `bindings` 分支标「已弃」，initProject 幂等 ⛔ 碰已存档（手编神圣），手编测试的夹具故意留老形状＝兼钉「老档不被迁移动」。
 - **口径③：镜像句全灭。** 「maxDepth 唯一出处=8 对齐实现」「↔ collectInstanceHits 常量」两句都是「对齐了一颗不存在的实现」——文档 §5 条5 补「今日这颗 8 是声明值（零读者、无实现可对齐）」，代码/测试注释同批改口。接线那天起「唯一出处」才生效（§9.1 那句同步）。
-- **口径④：负普查尺＝接线那天的闹钟，⛔ 是常驻禁令。** 新 vitest 格扫 `src/`＋`extension/src/`＋`src-tauri/src/` 三棵树（.ts/.tsx/.rs）的 `project.json` 提及，白名单＝写出点（vvProject.ts）＋「无需初始化」文案（extension.ts／i18n.en.ts），`last-project.json`（桌面 main.rs）显式豁免。阶段二接线＝这格红，红＝同批改 CONFIG_PROTOCOL §B 行／§5 条5／§9.1 三处口径并撤尺——与 gateAnchors 的 dismiss 禁令同一手法（静态抓「悄悄接线忘了改口径」）。
+- **口径④：负普查尺＝接线那天的闹钟，⛔ 是常驻禁令。** 新 vitest 格扫 `src/`＋`extension/src/`＋`src-tauri/src/` 三棵树（.ts/.tsx/.rs）的 `project.json` 提及，白名单＝写出点两处（扩展壳 vvProject.ts＋桌面壳 protocol.rs〔W3／R409 起 init_project_at 臂〕）＋「无需初始化」文案（extension.ts／i18n.en.ts），`last-project.json`（桌面 main.rs）显式豁免。阶段二接线＝这格红，红＝同批改 CONFIG_PROTOCOL §B 行／§5 条5／§9.1 三处口径并撤尺——与 gateAnchors 的 dismiss 禁令同一手法（静态抓「悄悄接线忘了改口径」）。
 - **仪器账**：vitest extensionHost 档 236→237（+1 负普查尺；协议⑥两格改口＋夹具留老形状兼钉兼容）。⛔ 加新尺（run-all/CMDS）、零 `tests/*.cjs` 改动（台架 77 格不涉）。
 - **读数**：收口链那几颗数记在 **CHANGELOG R207** 那节（本档⛔ 复述一遍会过期的数）。
 

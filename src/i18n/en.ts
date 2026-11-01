@@ -669,6 +669,10 @@ export const EN: Record<string, string> = {
   '新建电路文档': 'New circuit document',
   '打开工程文件夹…': 'Open project folder…',
   '在新窗口打开当前工程目录': 'Open the current project folder in a new window',
+  // W3／R409·#31：Home「初始化 .vv 骨架」入口（桌面壳）。
+  '初始化 .vv 骨架': 'Initialize the .vv skeleton',
+  '还没挑工程目录——先「打开工程文件夹…」': 'No project folder picked yet — "Open project folder…" first',
+  '.vv 骨架已就绪：新建 {c} 件，保留 {k} 件': '.vv skeleton ready: {c} created, {k} kept',
   '欢迎': 'Welcome',
   '工程文件': 'Project files',
   'AI 面板': 'AI panel',

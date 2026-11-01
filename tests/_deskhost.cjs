@@ -57,7 +57,7 @@ async function installDeskOps(page, spec) {
       if (!rel || rel.startsWith('/') || /^[a-zA-Z]:/.test(rel) || rel.split('/').includes('..')) return null;
       return rel;
     };
-    const DESK = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'writeTextFile', 'materializeBindings', 'childrenOf'];
+    const DESK = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'writeTextFile', 'materializeBindings', 'childrenOf', 'initProject'];
     // 应答走与真壳同一条线：webview 侧 rpc() 认 window 上的 message 事件（tauri 垫片最后也是 dispatch 到这）。
     const reply = (m, data, err) => setTimeout(() => window.dispatchEvent(new MessageEvent('message',
       err ? { data: { vvh: 'res', id: m.id, ok: false, error: err } }
@@ -164,6 +164,21 @@ async function installDeskOps(page, spec) {
         if (!(rel in fs)) return deny(m, m.method, `[API_NOT_FOUND] 文档读不到：${rel}`) || true;
         if (/\.djs$/i.test(rel)) { try { JSON.parse(fs[rel]); } catch (e) { return deny(m, m.method, `[HANDLER_ERROR] 文档不是合法电路 json：${rel}（${e}）`) || true; } }
         return done(m, m.method, { done: (desk.matDone || []).slice() }) || true;
+      }
+      // W3／R409：Home「初始化 .vv 骨架」的宿主腿——**形状替身**（⛔ 在 mock 里二写幂等语义的真值：
+      // 真语义＝protocol.rs init_project_at〔写盘＋快照网〕，真值归 cargo file_op_tests 两案）。
+      // 这里只对与 DH 共盘那张文件表交回包形状：缺那两件就补进表（回 created 清单）、已在就
+      // kept（一颗不覆）——⇔ InitProjectReceipt。
+      if (m.method === 'initProject') {
+        if (fail.init) return deny(m, m.method, String(fail.init)) || true;
+        const fs = readFs();
+        const created = []; const kept = [];
+        for (const rel of ['.vv/project.json', '.vv/.gitignore']) {
+          if (rel in fs) kept.push(rel);
+          else { fs[rel] = ''; created.push(rel); }
+        }
+        writeFs(fs);
+        return done(m, m.method, { created, kept }) || true;
       }
       // writeTextFile
       {

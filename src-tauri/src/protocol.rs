@@ -2677,7 +2677,7 @@ fn write_text_file_at(root: &Path, args: Value) -> Result<Value, String> {
  * reader；缺/错型＝BAD_ARGS），`gate_rpc` 对"契约查无此 ref"照旧放行＝桌面自己私有的一条线
  * （那格注释写在 gate_rpc 头上）。分岔登记＝tests/unit/tauriMirror.test.ts 的 DESK_LOCAL_RPC
  * ＋tests/unit/vscodeShell.test.ts 的 DESK_LOCAL_RPC（桌面桥 `desktop.ts` 是前端唯一调用点；
- * R386 起本族添 childrenOf/copyPath/setDocRole 三颗——登记两处已同步）。
+ * R386 起本族添 childrenOf/copyPath/setDocRole 三颗，W3／R409 再添 initProject 一颗——登记两处已同步）。
  *
  * 分工（两颗主人，⛔ 互相顶）：画布文档域 `.djs` 的**新建**走既有 `newDoc`（补扩展名＋重名递增＋
  * 当场开档——那颗的用户语义是"给我起一份能编辑的画布"，⛔ 塞进这族的"建一颗空档"里）；
@@ -2754,6 +2754,70 @@ fn create_folder_at(root: &Path, args: Value) -> Result<Value, String> {
     }
     fs::create_dir_all(&path).map_err(|e| errf("HANDLER_ERROR", format!("createFolder 没建：{rel}（{e}）")))?;
     Ok(json!({ "path": rel, "created": true }))
+}
+
+/// .vv/project.json 模板（W3／R409）。⚠ 写成**字面模板**而⛔ 用 `json!`＋`to_string_pretty` 组装：
+/// serde_json 没开 preserve_order ⇒ 组装键会被按字母重排，而扩展壳 `vvProject.ts` 走
+/// `JSON.stringify(PROJECT_JSON, null, 2)`＝插入序——两壳会写出两份不同字节（镜像判据＝逐字节）。
+const VV_PROJECT_JSON: &str = r#"{
+  "schemaVersion": "0.3.1",
+  "kind": "project",
+  "$schema": "../schemas/vv-project.schema.json",
+  "meta": {
+    "name": "",
+    "description": ""
+  },
+  "paths": {
+    "outDir": "build",
+    "cacheDir": ".vv/cache"
+  },
+  "resolution": {
+    "searchOrder": [
+      "sameFolder",
+      "root",
+      "global"
+    ],
+    "maxDepth": 8,
+    "allowSelfReference": false
+  }
+}
+"#;
+
+/// .vv/.gitignore 模板（CONFIG_PROTOCOL §12.5 规则表——本机/易失不提交，结构化共识保持提交）。
+const VV_GITIGNORE: &str = "# verilog-visualizer 本机/易失配置（CONFIG_PROTOCOL §12.5）——结构化共识保持提交
+env.json
+runtime.json
+cache/
+agent/
+audit/
+";
+
+/// initProject 桌面实装（W3／R409·deskLocal，R368 形——名册/登记口径见 create_file_at 头上那段）。
+/// 语义主人＝扩展壳 `extension/src/vvProject.ts`（协议 v0.3.1 §3/§12.5，命令 `verilogViz.initProject`）：
+/// 幂等建 .vv/ 骨架两件——已存在的文件**一颗不覆**（手编内容神圣），只补缺；回 `{created, kept}`
+/// （根相对名）。后续阶段文件（env.json/api.grants.json/branch-B 目录）⛔ 提前创建。
+/// ⚠ `.vv` 在跳目录集里（点开头另判）——这里**有意**不走 `refuse_excluded_dirs`：目标是协议自己
+/// 的两颗常量，⛔ 是用户输入；用户路径那族（createFile/createFolder）照旧拒 `.vv/`，两不混淆。
+fn init_project_at(root: &Path) -> Result<Value, String> {
+    let vv = root.join(".vv");
+    fs::create_dir_all(&vv).map_err(|e| errf("HANDLER_ERROR", format!("initProject 没建：.vv/ 建不成（{e}）")))?;
+    let targets: [(&str, &str); 2] = [
+        (".vv/project.json", VV_PROJECT_JSON),
+        (".vv/.gitignore", VV_GITIGNORE),
+    ];
+    let mut created: Vec<&str> = Vec::new();
+    let mut kept: Vec<&str> = Vec::new();
+    for (rel, text) in targets {
+        let path = root.join(rel);
+        if path.exists() {
+            kept.push(rel);
+            continue;
+        }
+        crate::snapshots::write_with_snapshot(root, &path, text.as_bytes())
+            .map_err(|e| errf("HANDLER_ERROR", format!("initProject 没建：{rel} 写盘失败（{e}）")))?;
+        created.push(rel);
+    }
+    Ok(json!({ "created": created, "kept": kept }))
 }
 
 /* ── 「绑定不孤儿」（R368）：改名/删除一颗 .djs 时它那张层表的随迁 ──────────────────────────
@@ -3462,6 +3526,10 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &Sp
         // 扩展壳的固化走命令直调 executeTool（verilogViz.materializeBindings）⛔ 经 webview RPC ⇒
         // 这颗臂是桌面资源管理器右键「固化绑定」的宿主腿；有固化 ⇒ bindingsChanged 经 push 上屏。
         "materializeBindings" => materialize_bindings_at(root, push, args),
+        // W3／R409 步①（#31）：Home「初始化 .vv 骨架」入口的宿主腿（deskLocal，R368 形——名册口径见
+        // create_file_at 头上那段）。扩展壳走命令 verilogViz.initProject（vvProject.ts＝语义主人）
+        // ⛔ 经 webview RPC ⇒ 这颗臂只伺服桌面首页那颗按钮；幂等回 {created, kept}。
+        "initProject" => init_project_at(root),
         // R289／#191 回退网的消费端：版本清单＋退回一版（两壳同名臂，实体＝`rollback.rs` ／ TS `rollback.ts`）。
         "listSnapshots" => list_snapshots_at(root, args),
         "restoreSnapshot" => restore_snapshot_at(root, args),
@@ -5322,6 +5390,53 @@ mod file_op_tests {
         assert!(create_folder_at(&root, json!({ "path": ".mine" })).unwrap_err().contains("跳过"));
         // confinement。
         assert!(create_folder_at(&root, json!({ "path": "../outside" })).unwrap_err().starts_with("[API_BAD_ARGS]"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    // ── initProject（W3／R409·#31）───────────────────────────────────────────
+    // 镜像判据＝extension/src/vvProject.ts（语义主人）：首跑建两件、幂等二跑零新建、已有档一字不碰。
+
+    #[test]
+    fn init_project_creates_the_skeleton_and_is_idempotent() {
+        let root = tmp("vvinit");
+        // 首跑：两件全新建，回包 created 交相对名清单。
+        let r1 = init_project_at(&root).expect("首跑应过");
+        assert_eq!(r1["created"], json!([".vv/project.json", ".vv/.gitignore"]));
+        assert_eq!(r1["kept"], json!([]));
+        // project.json：声明档那套锚（#148 裁决——resolution 在顶层、maxDepth:8 是声明值、⛔ bindings.*）。
+        let raw = fs::read_to_string(root.join(".vv/project.json")).unwrap();
+        let pj: Value = serde_json::from_str(&raw).expect("写出的 project.json 得是合法 json");
+        assert_eq!(pj["schemaVersion"], json!("0.3.1"));
+        assert_eq!(pj["kind"], json!("project"));
+        assert_eq!(pj["resolution"]["maxDepth"], json!(8));
+        assert_eq!(pj["resolution"]["searchOrder"], json!(["sameFolder", "root", "global"]));
+        assert_eq!(pj["paths"]["cacheDir"], json!(".vv/cache"));
+        assert!(pj.get("bindings").is_none(), "2026-10-25 迁移后新档 ⛔ 再写 bindings.*");
+        assert!(raw.find("\"schemaVersion\"").unwrap() < raw.find("\"paths\"").unwrap(), "头在前（写序契约）");
+        // .gitignore：§12.5 规则表逐行在场。
+        let gi = fs::read_to_string(root.join(".vv/.gitignore")).unwrap();
+        for line in ["env.json", "runtime.json", "cache/", "agent/", "audit/"] {
+            assert!(gi.contains(line), "规则表缺行：{line}");
+        }
+        // 二跑：幂等——created 清空、kept 两件、盘上一颗字节不动。
+        let r2 = init_project_at(&root).expect("幂等重跑应过");
+        assert_eq!(r2["created"], json!([]));
+        assert_eq!(r2["kept"], json!([".vv/project.json", ".vv/.gitignore"]));
+        assert_eq!(fs::read_to_string(root.join(".vv/project.json")).unwrap(), raw, "幂等＝一颗字节不动");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn init_project_never_touches_existing_files() {
+        let root = tmp("vvkeep");
+        // 已有手编 project.json（老形状 bindings.defaults.resolution 也照验）＝一字不碰，只补缺那件。
+        let mine = "{\n  \"schemaVersion\": \"0.3.1\",\n  \"bindings\": { \"defaults\": { \"resolution\": { \"maxDepth\": 6 } } }\n}\n";
+        fs::create_dir_all(root.join(".vv")).unwrap();
+        fs::write(root.join(".vv/project.json"), mine).unwrap();
+        let r = init_project_at(&root).expect("补缺应过");
+        assert_eq!(r["created"], json!([".vv/.gitignore"]), "只补缺那件");
+        assert_eq!(r["kept"], json!([".vv/project.json"]));
+        assert_eq!(fs::read_to_string(root.join(".vv/project.json")).unwrap(), mine, "已有档一字不碰（手编内容神圣）");
         let _ = fs::remove_dir_all(&root);
     }
 

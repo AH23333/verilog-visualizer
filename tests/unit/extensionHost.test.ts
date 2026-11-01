@@ -776,9 +776,10 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
 
   it('协议⑥#148 裁决钉：project.json＝声明档——两壳运行期零读者（新读者＝同批改 CONFIG_PROTOCOL 三处口径并撤这把尺）', () => {
     // #148 裁决（GATE_LAYERS ⑤-补45）：.vv/project.json 由 initProject 首跑写出，src/·extension/src/·src-tauri/src
-    // 三棵树零读者＝设计现况。在场白名单＝写出点（vvProject.ts）＋「无需初始化」状态文案（extension.ts／i18n.en.ts）。
+    // 三棵树零读者＝设计现况。在场白名单＝写出点两处（扩展壳 vvProject.ts 命令＋桌面壳 protocol.rs 的
+    // init_project_at 臂——W3／R409 起两壳各有首跑写出腿，⇔ 状态文案 extension.ts／i18n.en.ts）。
     // 阶段二接线那天这把尺会红——红＝提醒同批改 §B 行／§5 条5／§9.1 那三处口径，并把它撤掉。
-    const allowFile = /[/\\](vvProject\.ts|extension\.ts|i18n\.en\.ts)$/;
+    const allowFile = /[/\\](vvProject\.ts|extension\.ts|i18n\.en\.ts|protocol\.rs)$/;
     const offenders: string[] = [];
     const walk = (dir: string): void => {
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

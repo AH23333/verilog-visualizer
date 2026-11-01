@@ -31,6 +31,19 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     await DESK.installDeskOps(page, {});
     await UI.boot(page, APP_URL, { marker: 'a.card' });
     await sleep(2000);
+    // W3／R409·#31：Home「初始化 .vv 骨架」活证——按钮在场（fake status 报 projectRoot 而
+    // 无 noProjectChosen ⇒ 放行档）＋点击后 initProject rpc 真发到宿主边界（deskReadout 记账）＋
+    // 回包 receipt 驱动「.vv 骨架已就绪」上屏（data-home-init-note）。⚠ 物化真语义（幂等写盘
+    // ＋快照网）的真值归 cargo file_op_tests 两案；本闸只钉 UI 线到宿主边界这一段（假绿闸教训：
+    // 断言对象必须真发生——这里真发生的是那发 rpc 和那条上屏）。
+    await page.click('[data-home-init]');
+    let initCall7 = null;
+    for (let i7 = 0; i7 < 40 && !initCall7; i7++) {
+      const ro7 = await DESK.deskReadout(page);
+      initCall7 = ro7.calls.find((c) => c.method === 'initProject') || null;
+      if (!initCall7) await sleep(250);
+    }
+    const initNote7 = await waitUntil(page, () => { const el = document.querySelector('[data-home-init-note]'); return !!el && /已就绪/.test(el.textContent || ''); }, { timeout: 8000 });
     const row = page.locator('.ide-node', { hasText: 'demo.djs' }).first();
     await row.waitFor({ timeout: 8000 });
     const bb = await row.boundingBox();
@@ -66,7 +79,10 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     await page.evaluate(() => { window.__vvDesk.matDone = ['alu → alu.djs']; });
     const rowMat6 = page.locator('[data-workbench-section="u"] .ide-node', { hasText: 'demo.djs' }).first();
     await rowMat6.waitFor({ timeout: 8000 });
-    const bbMat6 = await rowMat6.boundingBox();
+    // bbox 有界重试：行可见判过之后 boundingBox() 重查的那一瞬可能撞上树刷新的重渲染（节点换替）
+    // ——null 只是赛跑的影子，⛔ 行真没了。300ms×6 次仍拿不到才算真败（右键坐标本来就要求行在场）。
+    let bbMat6 = await rowMat6.boundingBox();
+    for (let r6 = 0; r6 < 6 && !bbMat6; r6++) { await sleep(300); bbMat6 = await rowMat6.boundingBox(); }
     await page.mouse.click(bbMat6.x + bbMat6.width / 2, bbMat6.y + bbMat6.height / 2, { button: 'right' });
     await page.waitForSelector('[data-context-menu][data-menu-id="explorer-ops"] [data-vv-item="explorer-materialize"]', { timeout: 8000 });
     await page.click('[data-context-menu][data-menu-id="explorer-ops"] [data-vv-item="explorer-materialize"]');
@@ -85,6 +101,7 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     hard('[4] 零 pageerror', perr.length === 0, perr.slice(0, 2).join(' ;; '));
     hard('[5] 节头新建文件夹：createFolder 被宿主应答（W2 活证）', !!folderCall5, '40 拍没等到 createFolder 调用');
     hard('[6] 统一树右键「固化自动绑定」：materializeBindings 真发到宿主＋注行上屏（W3 活证）', !!matCall6 && matCall6.args && matCall6.args.doc === 'demo.djs' && noteShown6, 'call=' + JSON.stringify(matCall6).slice(0, 90) + ' note=' + noteShown6);
+    hard('[7] Home「初始化 .vv 骨架」：initProject 真发到宿主＋幂等报告上屏（W3／R409 活证）', !!initCall7 && initNote7, 'call=' + JSON.stringify(initCall7).slice(0, 90) + ' note=' + initNote7);
     console.log(pass + ' PASS / ' + fail + ' FAIL');
     process.exit(fail === 0 ? 0 : 1);
   } catch (e) { console.log('  FAIL 闸炸 ::', String(e).slice(0, 160)); process.exitCode = 1; } finally { await browser.close().catch(() => {}); server.kill('SIGTERM'); }

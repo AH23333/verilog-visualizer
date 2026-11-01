@@ -211,6 +211,16 @@ export interface MaterializeReceipt { done: string[] }
 export function bridgeMaterializeBindings(doc: string): Promise<MaterializeReceipt> {
   return rpc<MaterializeReceipt>('materializeBindings', { doc });
 }
+/** `initProject` 回包（命名 interface——先例＝SourceBody 注）。`created`/`kept`＝根相对名清单（幂等报告）。 */
+export interface InitProjectReceipt { created: string[], kept: string[] }
+/**
+ * 初始化 .vv/ 工程骨架（W3／R409·deskLocal 家族）：幂等建声明档＋规则表两件（.vv/ 下），
+ * 已存在一颗不覆只补缺。语义主人＝扩展壳 `vvProject.ts`（命令 verilogViz.initProject）；
+ * 桌面镜像＝宿主 `init_project_at`。消费端住 Home「初始化 .vv 骨架」按钮。
+ */
+export function bridgeInitProject(): Promise<InitProjectReceipt> {
+  return rpc<InitProjectReceipt>('initProject', {});
+}
 /**
  * R367／#202：`?src=` 的免 URL 覆盖。画布/文档要嵌进 dockview 工作台——嵌进子面板的窗
  * 改不了自己的 location.search ⇒ 编译目标由宿主塞进内存这颗覆盖值交，URL 正则只兜

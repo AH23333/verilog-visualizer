@@ -153,6 +153,16 @@
     {
       "file": "src-tauri/src/protocol.rs",
       "n": 13,
+      "at": "write_with_snapshot(root, &path, text.as_bytes())",
+      "atNote": "W3／R409：initProject 桌面镜像腿挂网后新锚（语义主人＝扩展壳 vvProject.ts 那颗）",
+      "what": "initProject：.vv 骨架初始化（声明档 project.json＋规则表 .gitignore 落盘；骨架新建⇒网②支；已存在一颗不覆只记账 kept）",
+      "class": "工程元数据",
+      "net": "done",
+      "why": "网彩本体（骨架新建⇒网②支透传）"
+    },
+    {
+      "file": "src-tauri/src/protocol.rs",
+      "n": 14,
       "at": "write_with_snapshot(root, &dst, &bytes)",
       "what": "copyPath：字节级拷贝落盘（落点新建＝网②支；盖旧＝网①支先留被顶那颗的原字节——盖前快照照网）",
       "class": "用户文档",
