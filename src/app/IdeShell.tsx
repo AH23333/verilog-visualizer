@@ -81,6 +81,11 @@ import TabMenu from './TabMenu';
  *   由 useHostCompile 派发 vv-compile-done 窗口事件（同窗口两格共享——⛔ 跨窗）触发面板重读。
  *   画布格内诊断区原样保留（锚真行号跳转的「编译现场」），底面板＝壳级总览——两处分工见
  *   BottomPanel 头注。
+ * R407／I5（用户裁决「归位 dockview」）：AI 面板从 dockview 外固定列（.ide-aux aside）归位进
+ *   dockview 布局区＝右坞面板（component 'ai'——拖拽停靠/R383 布局持久化自动带上）；「常驻右栏」
+ *   ＝宽窗缺省开（onReady 缺它才补开）、窄窗（<1080px）收拢照旧；开合真源＝面板在场与否
+ *   （auxOpen 每渲染从 api 现读＋onDidLayoutChange tick 强制重渲染——⛔ 第二颗 React state：
+ *   面板也能从 tab 关闭钮关，state 必与真值失同步）。
  */
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（裁长度：侧栏⛔ 把布局撑破）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
@@ -98,6 +103,11 @@ const PANEL_MIN = 100, PANEL_MAX = 400;
 const PANEL_HEIGHT_KEY = 'vvh.wb.panelHeight';
 /** 夹高（读档与拖拽共用一颗主人——clampSide 同款纪律）。 */
 const clampPanel = (h: number) => Math.min(PANEL_MAX, Math.max(PANEL_MIN, h));
+/** R407／I5：AI 面板的 dockview 面板 id（恒定——api.getPanel 认格/toggleAux 判在场同一颗）。 */
+const AI_PANEL_ID = 'ai';
+/** R407／I5：AI 右坞组宽（320：含 tab 头；拖拽随时可改——setSize 只管「补开那一刻」的初始宽；
+ *  dockview 8.8 面板分组尺寸入口＝panel.api.group.api.setSize）。 */
+const AI_PANEL_WIDTH = 320;
 /** 主题档位记忆键（与 IdeShell 的 toggle 共用；app.html 先行脚本读同一颗）。 */
 const THEME_KEY = 'vvh.ide.theme';
 /** R383：编辑器布局记忆键（面板/params 全量——会话恢复的主人）。 */
@@ -405,7 +415,28 @@ function DocPanel(props: IDockviewPanelProps) {
   );
 }
 
-const components = { welcome: WelcomePanel, source: SourcePanel, canvas: CanvasPanel, doc: DocPanel };
+/** AI 面板格（R407／I5 归位）：AIPanel 整颗进 dockview 右坞（data-workbench-ai 锚随面板走——
+ *  r164 [16] 的 aux 诊断字段照读得到）；面板体满高（.ide-ai-dock），内容样式都住 AIPanel。 */
+function AIPanelDock() {
+  return (
+    <div className="ide-ai-dock" data-workbench-ai>
+      <AIPanel />
+    </div>
+  );
+}
+
+/** R407／I5：AI 面板右坞补开主人（onReady 常驻补齐与 toggleAux 补开共用——⛔ 两处各写一遍
+ *  addPanel/setSize：落位（活动面板右侧）与组宽（320）漂了就是两种 AI 栏）。已在场＝no-op
+ *  （关了重开走用户拖过的持久布局，⛔ 补开路径覆盖）。 */
+const addAuxPanel = (dock: DockviewApi): void => {
+  if (dock.getPanel(AI_PANEL_ID)) return;
+  const anchor = dock.activePanel ?? dock.panels[0];
+  if (!anchor) return;
+  dock.addPanel({ id: AI_PANEL_ID, component: 'ai', title: t('AI 面板'), position: { referencePanel: anchor.id, direction: 'right' } })
+    .api.group.api.setSize({ width: AI_PANEL_WIDTH });
+};
+
+const components = { welcome: WelcomePanel, source: SourcePanel, canvas: CanvasPanel, doc: DocPanel, ai: AIPanelDock };
 
 export default function IdeShell() {
   const [api, setApi] = useState<DockviewApi | null>(null);
@@ -418,16 +449,34 @@ export default function IdeShell() {
   const [sideOpen, setSideOpen] = useState(true);
   // 侧栏宽度可拖（夹紧 170–480）＋localStorage 记住（UI 临时态）；默认 300＝VS Code 持久化缺省（layout.ts:2879）。
   const [sideWidth, setSideWidth] = useState(300);
-  // AI 辅助栏（右侧）：诚实占位可开合（活动栏「AI 面板」那颗／「查看」菜单同一颗 toggle）。
-  const [auxOpen, setAuxOpen] = useState(true);
-  // R392 深度自检补：窄窗（<1080px）自动收拢 AI 栏——侧栏 300＋AI 栏 300 会把编辑区挤到 152px
-  // （r164[16] 实测：空态溢出压诊断区）。一次性收拢（用户可手动重开）；⛔ 抢窄窗内用户的手动展开。
+  // R407／I5（用户裁决「归位 dockview」）：AI 面板开合真源＝dockview 面板在场与否——⛔ 第二颗
+  // React state（面板也能从 tab 关闭钮关＝state 必失同步）；onDidLayoutChange 的 tick 只是强制
+  // 重渲染的拍子（面板增删都走它），真值每渲染从 api 现读。
+  const [auxTick, setAuxTick] = useState(0);
+  const auxOpen = auxTick >= 0 && !!api?.getPanel(AI_PANEL_ID);
   useEffect(() => {
-    const collapse = (): void => { if (window.innerWidth < 1080) setAuxOpen(false); };
+    if (!api) return;
+    const ev = api.onDidLayoutChange(() => setAuxTick((n) => n + 1));
+    return () => ev.dispose();
+  }, [api]);
+  /** 开/合 AI 面板（活动栏/「查看」菜单/命令面板三路同一颗主人）：在场＝关（末块关掉＝dockview
+   *  自动收组）；不在场＝右坞补开（addAuxPanel——onReady 常驻补齐同一颗）。 */
+  const toggleAux = () => {
+    if (!api) return;
+    const existing = api.getPanel(AI_PANEL_ID);
+    if (existing) { existing.api.close(); return; }
+    addAuxPanel(api);
+  };
+  // R392 深度自检补（R407／I5 随归位改形）：窄窗（<1080px）收拢 AI 面板——侧栏 300＋AI 坞 320 会
+  // 把编辑区挤扁（r164[16] 实测：空态溢出压诊断区）。一次性收拢（用户可手动重开）；⛔ 抢窄窗内
+  // 用户的手动展开（收拢只在「变窄那一刻」关一次）。起窗缺省开不开由 onReady 的同判据定。
+  useEffect(() => {
+    if (!api) return;
+    const collapse = (): void => { if (window.innerWidth < 1080) api.getPanel(AI_PANEL_ID)?.api.close(); };
     collapse();
     window.addEventListener('resize', collapse);
     return () => window.removeEventListener('resize', collapse);
-  }, []);
+  }, [api]);
   // R382：底面板（问题/输出）显隐＋高度——开合四路同一颗 panelOpen（活动栏「面板」钮／「查看」
   // 菜单「切换问题面板」／命令面板 view.panel／Ctrl+J 全局键位）；高度可拖 100–400（见 resizer）。
   const [panelOpen, setPanelOpen] = useState(true);
@@ -650,6 +699,15 @@ export default function IdeShell() {
       }
     } catch { restored = false; }   // 坏档＝当没存过（⛔ 抛出炸壳）
     if (!restored) e.api.addPanel({ id: 'welcome', component: 'welcome', title: t('欢迎') });
+    // R407／I5：AI 面板归位 dockview——「常驻右栏」＝宽窗缺省开：归位前的旧布局档没这颗面板
+    // （addAuxPanel 在场＝no-op 不会撞已恢复的 ai 格）、窄窗不补开（R392 同判据）。
+    if (window.innerWidth >= 1080) {
+      const mainPanel = e.api.activePanel ?? e.api.panels[0];   // addPanel 会把活动面板拨成 ai——先记编辑区那颗。
+      addAuxPanel(e.api);
+      // 起窗活动面回到编辑区（AI 坞是停靠面不是编辑面：键盘/新面板落位语义都该落在编辑区——
+      // 留成 ai＝r164[2a] 那族「点卡开的格不在活动组」失守）。
+      mainPanel?.focus();
+    }
   };
   // R381／#202：命令面板＋文件快开（cmdk）——双模（Ctrl+Shift+P 命令／Ctrl+P 文件）；键表全走既有真通道。
   const [palette, setPalette] = useState<{ open: boolean; mode: PaletteMode }>({ open: false, mode: 'commands' });
@@ -672,7 +730,7 @@ export default function IdeShell() {
     ...(status?.projectRoot ? [{ id: 'project.reopen', group: t('工程'), title: t('在新窗口打开当前工程目录'), run: () => desktopInvoke('vvh_open_project', { root: status?.projectRoot }) }] : []),
     { id: 'doc.new', group: t('工程'), title: t('新建电路文档'), run: () => { void bridgeNewDoc('circuit').then((r) => requestIdeOpen({ kind: 'doc', path: r.opened })); } },
     { id: 'view.explorer', group: t('视图'), title: t('切换资源管理器'), keybinding: 'Ctrl+B', run: () => setSideOpen((v) => !v) },
-    { id: 'view.aux', group: t('视图'), title: t('切换 AI 面板'), run: () => setAuxOpen((v) => !v) },
+    { id: 'view.aux', group: t('视图'), title: t('切换 AI 面板'), run: () => toggleAux() },
     { id: 'view.panel', group: t('视图'), title: t('切换问题面板'), keybinding: 'Ctrl+J', run: () => setPanelOpen((v) => !v) },
     { id: 'view.theme', group: t('视图'), title: t('切换主题'), run: () => toggleTheme() },
     { id: 'view.canvas', group: t('视图'), title: t('打开空白画布'), run: () => requestIdeOpen({ kind: 'canvas', src: null }) },
@@ -697,6 +755,17 @@ export default function IdeShell() {
   // 换参数＋setTitle 换 tab 名）＋focus，面板⛔ 重开。
   // 单 current：宿主 {vvh:'doc'} 通道是单 current（Rust open_doc_at 只记一颗 current 文档），
   // 多 doc tab 会互相串台——单 current 语义钉死在这里，多 tab＝后续刀。
+  /** R407／I5：编辑面板落位主人——AI 面板归位 dockview 后它所在的组是右坞停靠面，新编辑面板 ⛔
+   *  落进去（AI 栏吞编辑 tab＝归位变形成「编辑区旁多一列编辑区」）。活动面板不是 ai ⇒ 照旧落
+   *  活动组；是 ai ⇒ 落第一个非 ai 面板所在的组（welcome 优先——起窗形）；全空（只剩 AI 坞）⇒
+   *  null（addPanel 不带 position，dockview 落唯一组）。 */
+  const editorAnchorPanel = (): string | null => {
+    if (!api) return null;
+    const active = api.activePanel;
+    if (active && active.id !== AI_PANEL_ID) return active.id;
+    const fallback = api.getPanel('welcome') ?? api.panels.find((p) => p.id !== AI_PANEL_ID);
+    return fallback ? fallback.id : null;
+  };
   const openCanvas = (src: string | null, name?: string) => {
     if (!api) return;
     const existing = api.getPanel('canvas');
@@ -706,7 +775,8 @@ export default function IdeShell() {
       existing.focus();
       return;
     }
-    api.addPanel({ id: 'canvas', component: 'canvas', title: name ?? t('电路画布'), params: { src } });
+    const anchor = editorAnchorPanel();
+    api.addPanel({ id: 'canvas', component: 'canvas', title: name ?? t('电路画布'), params: { src }, ...(anchor ? { position: { referencePanel: anchor } } : {}) });
   };
   const openDoc = (path: string, name?: string) => {
     if (!api) return;
@@ -717,7 +787,8 @@ export default function IdeShell() {
       existing.focus();
       return;
     }
-    api.addPanel({ id: 'doc', component: 'doc', title: name ?? path, params: { path } });
+    const anchor = editorAnchorPanel();
+    api.addPanel({ id: 'doc', component: 'doc', title: name ?? path, params: { path }, ...(anchor ? { position: { referencePanel: anchor } } : {}) });
   };
   // R377／#202：源码格打开主人（ideBus 第四档 kind:'src' 的收端）——侧栏激活与 AI 面板 file_edit
   // 工具卡的「在源码格打开」共用这一颗（⛔ 两处各写一遍格 id/去重＝迟早漂成两种开格）。
@@ -736,7 +807,9 @@ export default function IdeShell() {
     }
     const id = `src:${path}`;
     const freshId = api.getPanel(id) ? `${id}#${api.panels.length}` : id;
-    api.addPanel({ id: freshId, component: 'source', title: path, params: { path, ...(line === undefined ? {} : { line }) } });
+    // R407／I5：源码格同走 editorAnchorPanel 落位主人（⛔ 落进 AI 坞的组）。
+    const anchor = editorAnchorPanel();
+    api.addPanel({ id: freshId, component: 'source', title: path, params: { path, ...(line === undefined ? {} : { line }) }, ...(anchor ? { position: { referencePanel: anchor } } : {}) });
   };
   // R370／#202：改名联动（收 H 刀已知局限）——explorer 重命名成功后（ExplorerOps onSourceRenamed
   // 回调）已开的格随迁，⛔ 留死路径：
@@ -764,7 +837,8 @@ export default function IdeShell() {
     if (!api) return;
     const existing = api.getPanel('welcome');
     if (existing) { existing.focus(); return; }
-    api.addPanel({ id: 'welcome', component: 'welcome', title: t('欢迎') });
+    const anchor = editorAnchorPanel();
+    api.addPanel({ id: 'welcome', component: 'welcome', title: t('欢迎'), ...(anchor ? { position: { referencePanel: anchor } } : {}) });
   };
   // R367／#202：ideBus 订阅（effect [api]——api 未挂时订阅也没处开格；发端都住在壳内的格里，
   // dockview ready 早于一切可点面）。卸载退订（onIdeOpen 回执原样交还 cleanup——⛔ 泄漏监听）。
@@ -895,14 +969,14 @@ export default function IdeShell() {
   };
   return (
     <div className="ide-shell" data-workbench-root ref={rootRef}>
-      <TitleBar sideOpen={sideOpen} auxOpen={auxOpen} panelOpen={panelOpen} onToggleSide={() => setSideOpen((v) => !v)} onToggleAux={() => setAuxOpen((v) => !v)} onTogglePanel={() => setPanelOpen((v) => !v)} onToggleTheme={toggleTheme} onOpenPalette={() => openPalette('commands')} />
+      <TitleBar sideOpen={sideOpen} auxOpen={auxOpen} panelOpen={panelOpen} onToggleSide={() => setSideOpen((v) => !v)} onToggleAux={toggleAux} onTogglePanel={() => setPanelOpen((v) => !v)} onToggleTheme={toggleTheme} onOpenPalette={() => openPalette('commands')} />
       <div className="ide-body">
         {/* 活动栏（48px・真功能钮）：资源管理器 toggle／AI 面板 toggle／栏底主题切换——⛔ 假装饰图标。 */}
         <nav className="ide-activitybar" data-workbench-activitybar>
           <button className={'ide-ab-btn' + (sideOpen ? ' ide-ab-active' : '')} data-workbench-toggle-sidebar
             title={t('资源管理器')} onClick={() => setSideOpen((v) => !v)}><span className="codicon codicon-files" /></button>
           <button className={'ide-ab-btn' + (auxOpen ? ' ide-ab-active' : '')} data-workbench-toggle-aux
-            title={t('AI 面板')} onClick={() => setAuxOpen((v) => !v)}><span className="codicon codicon-hubot" /></button>
+            title={t('AI 面板')} onClick={toggleAux}><span className="codicon codicon-hubot" /></button>
           {/* R382：底面板 toggle（codicon-layout-panel＝@vscode/codicons 真名——活动栏四路开关之一）。 */}
           <button className={'ide-ab-btn' + (panelOpen ? ' ide-ab-active' : '')} data-workbench-toggle-panel
             title={t('面板')} onClick={() => setPanelOpen((v) => !v)}><span className="codicon codicon-layout-panel" /></button>
@@ -967,17 +1041,9 @@ export default function IdeShell() {
             </section>
           )}
         </div>
-        {auxOpen && (
-          <aside className="ide-aux" data-workbench-ai>
-            <div className="ide-aux-title">{t('AI 面板')}</div>
-            {/* R376／#202：面板内容＝AIPanel 整颗（assistant-ui 真对话面——R363 占位句随裁决②退役，
-                「打开空白画布」通道钮搬进了 AIPanel 底部：画布浮动 ChatPanel 与本面板是同一 agent
-                通道的两张脸，那颗钮是两张脸之间的真通道）。auxOpen 切换照旧（活动栏/「查看」菜单）。 */}
-            <AIPanel />
-          </aside>
-        )}
-      </div>
-      {/* 状态栏左右分区（VS Code 形）——左＝工程目录那句；右＝真颗数读数（宿主清单桥，⛔ 编静态数字）。 */}
+        {/* R407／I5：AI 面板已归位 dockview 右坞（AIPanelDock——components 'ai'）；dockview 外的
+            固定列（.ide-aux aside）随归位退役——⛔ 留着＝同一颗 AIPanel 两处各挂一份。 */}
+      </div>      {/* 状态栏左右分区（VS Code 形）——左＝工程目录那句；右＝真颗数读数（宿主清单桥，⛔ 编静态数字）。 */}
       <footer className="ide-statusbar" data-workbench-statusbar>
         <div className="ide-status-left">
           <span>{status?.projectRoot ? t('工程目录：{root}', { root: status.projectRoot }) : t('没能问到工程目录（宿主那头没答）。')}</span>

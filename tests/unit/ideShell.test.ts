@@ -985,7 +985,9 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     const panelCode = stripComments(readPanel());
     expect(shellCode, "IdeShell import AIPanel（./AIPanel——AI 栏本体出这颗新文件）").toContain("import AIPanel from './AIPanel'");
     expect(shellCode, 'AI 栏渲染 AIPanel 整颗（ IdeShell 保持瘦）').toContain('<AIPanel />');
-    expect(shellCode, 'AI 栏切换钮照旧（auxOpen——活动栏/「查看」菜单同一颗）').toContain('setAuxOpen((v) => !v)');
+    // R407／I5 归位改判：切换主人从固定列 state（setAuxOpen）换成 dockview 面板开关（toggleAux
+    // ——活动栏/「查看」菜单/命令面板三路同一颗；详钉在尾 describe「R407／I5」）。
+    expect(shellCode, 'AI 栏切换钮照旧同一颗主人（toggleAux）').toContain('const toggleAux = () =>');
     // 占位句退役反钉（只咬可执行码——⑨ 同族守则：退役 why 的注释里写着那串不算回潮）。
     expect(panelCode.includes('住在电路画布里'), '占位句回潮（AIPanel 可执行码——那句已随 assistant-ui 转正退役）').toBe(false);
     expect(en.includes("'AI 助手住在电路画布里：画布上的浮动按钮。':"), 'en.ts 死键随葬失败（留着＝孤儿键，完备性闸同罪）').toBe(false);
@@ -1585,5 +1587,54 @@ describe('W3／R407：bindings.materialize 桌面脸（固化自动绑定——�
     ]) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
     }
+  });
+});
+
+/**
+ * R407／I5（用户裁决「归位 dockview」）：AI 面板从 dockview 外固定列（.ide-aux aside）归位进
+ * dockview 布局区＝右坞面板（component 'ai'——拖拽停靠/R383 布局持久化自动带上）；「常驻右栏」
+ * ＝宽窗缺省开（onReady 缺它才补开）＋窄窗（<1080px）收拢照旧；开合真源＝面板在场与否
+ * （⛔ 第二颗 React state：面板也能从 tab 关闭钮关，state 必失同步——onDidLayoutChange tick
+ * 强制重渲染＋每渲染从 api 现读）。
+ */
+describe('R407／I5：AI 面板归位 dockview 右坞（固定列退役——用户裁决「归位」）', () => {
+  const shellL = read('src/app/IdeShell.tsx');
+  const shellCodeI5 = stripComments(shellL);
+  const cssI5 = read('src/app/ide.css');
+
+  it('I5a 面板格＋补开主人＋开合真源（在场派生——⛔ 第二颗 React state）', () => {
+    // 面板格：AIPanel 整颗进 dockview（wrapper 保 data-workbench-ai 锚——r164 [16] 诊断照读）。
+    expect(shellCodeI5, 'AIPanelDock wrapper（data-workbench-ai 锚随面板走）').toContain('data-workbench-ai>');
+    expect(shellCodeI5, 'components 注册 ai 格').toContain('ai: AIPanelDock');
+    expect(shellCodeI5, '面板体样式类（.ide-ai-dock）').toContain('className="ide-ai-dock"');
+    // 补开主人（onReady 常驻补齐与 toggleAux 补开共用——⛔ 两处各写一遍 addPanel/setSize）。
+    expect(shellCodeI5, '补开主人（addAuxPanel）').toContain('const addAuxPanel = (dock: DockviewApi): void =>');
+    expect(shellCodeI5, '右坞落位（活动面板右侧）').toContain("position: { referencePanel: anchor.id, direction: 'right' }");
+    expect(shellCodeI5, '组宽 320（dockview 分组尺寸入口）').toContain('.api.group.api.setSize({ width: AI_PANEL_WIDTH })');
+    // onReady 常驻补齐：宽窗缺省开（R392 同判据 1080）＋补开后活动面回编辑区（addPanel 会把
+    // 活动面板拨成 ai——留着＝点卡开的格不在活动组）。
+    expect(shellCodeI5, 'onReady 宽窗补开').toContain('addAuxPanel(e.api);');
+    expect(shellCodeI5, '补开后活动面回编辑区（mainPanel?.focus()）').toContain('mainPanel?.focus();');
+    // 编辑面板落位主人：新编辑面板 ⛔ 落进 AI 坞的组（归位后 ai 组是停靠面——落进去＝AI 栏吞
+    // 编辑 tab，r164[2a]/[25] 实测失守形）。
+    expect(shellCodeI5, '编辑面板落位主人（editorAnchorPanel）').toContain('const editorAnchorPanel = (): string | null =>');
+    expect(shellCodeI5, '落位主人排掉 AI 坞（非 ai 面板兜底）').toContain('api.panels.find((p) => p.id !== AI_PANEL_ID)');
+    expect(shellCodeI5, 'canvas/doc/source 落位走主人（position referencePanel）').toContain('position: { referencePanel: anchor }');
+    // 开合真源＝面板在场（tick 只是强制重渲染的拍子——真值每渲染从 api 现读）。
+    expect(shellCodeI5, 'auxOpen 从 api 现读派生').toContain('!!api?.getPanel(AI_PANEL_ID)');
+    expect(shellCodeI5, '布局变化 tick（onDidLayoutChange）').toContain('api.onDidLayoutChange(() => setAuxTick((n) => n + 1))');
+    // 三路同一颗主人：在场关（tab 关闭钮同路径）/不在场补开。
+    expect(shellCodeI5, '开合主人（toggleAux）').toContain('const toggleAux = () =>');
+    // R392 窄窗收拢随归位改形：面板 close（判据照旧 <1080）。
+    expect(shellCodeI5, '窄窗收拢（<1080 close）').toContain('if (window.innerWidth < 1080) api.getPanel(AI_PANEL_ID)?.api.close();');
+  });
+
+  it('I5b 固定列退役反钉（aside/.ide-aux 族——⛔ 留着＝同一颗 AIPanel 两处各挂一份）', () => {
+    expect(shellCodeI5.includes('className="ide-aux"'), '固定列 aside 回潮（IdeShell 可执行码）').toBe(false);
+    expect(shellCodeI5.includes('setAuxOpen'), 'setAuxOpen 死码残留（固定列 state 已随归位退役）').toBe(false);
+    expect(cssI5.includes('.ide-aux {'), '.ide-aux 固定列样式回潮（ide.css）').toBe(false);
+    expect(cssI5, '.ide-ai-dock 面板体样式在场').toContain('.ide-ai-dock');
+    // .ide-aux-btn 保留（AIPanel 入口钮的既有消费者——归位不禁它的脸）。
+    expect(cssI5, '.ide-aux-btn 保留（AIPanel 消费者）').toContain('.ide-aux-btn');
   });
 });
