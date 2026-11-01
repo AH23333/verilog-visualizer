@@ -3854,5 +3854,5 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **r402 加 [5]**：unified 节头新建夹 direct 枪 → dialog 输入 gen-cdp → Enter → DESK.deskReadout 等 createFolder 应答 40 拍——**5/5 全绿**（转正闸第二次加断言；waitUntil 工具函数转正时漏带、当场补）。
 - **MAP 随验**：#7 newSandboxFolder ❌→✅A；#15 togglePartRole 维持 🟡（SandboxCanvas 有"角色"字样，等价性候深验）；I8 实缺收缩为五颗。
 - **读数**：r402 5/5・全量见提交注。togglePartRole 深验/duplicateFolder 目录分支/openExamples/initProject 脸/materializeBindings 脸/jsonValidation 档＝W3/W4 后续波。
-- **⛔ 队列现读（下一刀）**：W3 三张缺脸（materializeBindings 按钮/initProject 入口/openExamples 画廊——颗小链长，先做 materializeBindings）；I5 待答；在册题面 #202/#203/#161/#181 照报。⚠ 两处只改一处必红。⛔ push。
+- **队列现读（下一刀）**：W3 三张缺脸（materializeBindings 按钮/initProject 入口/openExamples 画廊——颗小链长，先做 materializeBindings）；I5 待答；在册题面 #202/#203/#161/#181 照报。⚠ 两处只改一处必红。⛔ push。
 
