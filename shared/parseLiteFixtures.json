@@ -1,0 +1,89 @@
+{
+  "why": "verilogParseLite 的成对判据（正本＝shared/verilogParseLite.ts，镜像＝src-tauri/src/protocol.rs 的 W3/R407 那块）：vitest（tests/unit/parseLite.test.ts）与 cargo test（protocol.rs 的 parse_lite_fixture_parity 臂）各吃一遍同一份。钉的全是现行语义——含两条如实钉住的盲区（⛔ 认字符串字面量、未闭合块注释⛔ 抹）：要改语义先改这里，两边一起红再动正本。",
+  "cases": [
+    {
+      "name": "基本形：模块与例化各归各，行/块注释先抹",
+      "source": "// 头注\nmodule top(a, b);\n  input a, b;\n  wire w;\n  half u1 (.x(a), .y(b), .s(w));\nendmodule\n/* 块注释里的 dead u9 (x); */\nmodule half(x, y, s, c);\nendmodule",
+      "modules": ["top", "half"],
+      "instances": ["half"]
+    },
+    {
+      "name": "原语表是字面量匹配：and/or 挡掉、And 照收（大小写不折）",
+      "source": "module m();\n  and g1 (a, b);\n  or g2 (a, b);\n  And g3 (a, b);\nendmodule",
+      "modules": ["m"],
+      "instances": ["And"]
+    },
+    {
+      "name": "R160 批1问题E：add/sub ⛔ 是原语，照收",
+      "source": "module m();\n  add u1 (a, b, c);\n  sub u2 (a, b, c);\nendmodule",
+      "modules": ["m"],
+      "instances": ["add", "sub"]
+    },
+    {
+      "name": "本文件已定义模块挡的是**实例名**（第二颗捕获组）：sub sub (…) 被挡、sub u1 (…) 照收",
+      "source": "module top();\n  sub sub (a);\n  sub u1 (b);\nendmodule\nmodule sub(x);\nendmodule",
+      "modules": ["top", "sub"],
+      "instances": ["sub"]
+    },
+    {
+      "name": "参数化例化：扁平 #(8) 认、嵌套 #(.W(8)) ⛔ 认（[^)]* 迈不过第二层括号——现行语义）",
+      "source": "module m();\n  MyMod #(8) u1 (x);\n  Nested #(.W(8)) u2 (x);\nendmodule",
+      "modules": ["m"],
+      "instances": ["MyMod"]
+    },
+    {
+      "name": "模块头两种形：`module x;`（分号收）与 `module y #(P=8) (a);`（参数组后括号收）都认",
+      "source": "module top;\nendmodule\nmodule m2 #(P=8) (a);\nendmodule",
+      "modules": ["top", "m2"],
+      "instances": []
+    },
+    {
+      "name": "去重保序：首见序（B 重复只记一次，位置在首见处）",
+      "source": "module m();\n  B u1 ();\n  A u2 ();\n  B u3 ();\n  C u4 ();\nendmodule",
+      "modules": ["m"],
+      "instances": ["B", "A", "C"]
+    },
+    {
+      "name": "词边界：endmodule 里那颗 module ⛔ 算；modules 不是关键字，作首词照收（如实钉住）",
+      "source": "module m();\n  xmodule y (a);\nendmodule\nmodules top();\nendmodules",
+      "modules": ["m"],
+      "instances": ["xmodule", "modules"]
+    },
+    {
+      "name": "多行例化：\\s+ 迈得动换行",
+      "source": "module m();\n  Big\n    u1\n    (a, b);\nendmodule",
+      "modules": ["m"],
+      "instances": ["Big"]
+    },
+    {
+      "name": "$ 进模块名/实例名（[\\w$]）",
+      "source": "module m$x(a);\nendmodule\nmodule top();\n  mod$1 u1 (a);\nendmodule",
+      "modules": ["m$x", "top"],
+      "instances": ["mod$1"]
+    },
+    {
+      "name": "⛔ 认字符串字面量（正则的盲区）：$display 里的 `mod u1 (` 照样收",
+      "source": "module m();\n  always $display(\"mod u1 (x)\");\nendmodule",
+      "modules": ["m"],
+      "instances": ["mod"]
+    },
+    {
+      "name": "未闭合块注释⛔ 抹（照 JS 正则：找不到 */ 就没这颗替换）——里面的例化照收（如实钉住）",
+      "source": "module m();\n  ok u1 (a);\nendmodule\n/* 未闭合\nhidden u2 (b);",
+      "modules": ["m"],
+      "instances": ["ok", "hidden"]
+    },
+    {
+      "name": "参数组后直接分号（无端口表）：`module q #(8);` 认",
+      "source": "module q #(8);\nendmodule",
+      "modules": ["q"],
+      "instances": []
+    },
+    {
+      "name": "例化第二词直连括号 `A B(x)` 认；单词紧贴括号 `foo(y)` ⛔ 认（缺 \\s+）",
+      "source": "module m();\n  A B(x);\n  foo(y);\nendmodule",
+      "modules": ["m"],
+      "instances": ["A"]
+    }
+  ]
+}

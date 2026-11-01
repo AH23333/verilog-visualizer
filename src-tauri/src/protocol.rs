@@ -1920,6 +1920,444 @@ fn complete_bindings(app: &AppHandle, state: &State<AppState>, msg: &Value) -> R
     Ok(plan.len())
 }
 
+/* ─────────────────────────────────────────────────────────────────────────────
+ * W3／R407（问题台账 I8 第一颗）：`bindings.materialize` 的桌面宿主件。
+ *
+ * 扩展壳正本＝`toolsDomain.ts` 的 `bindings.materialize` handler（两分支的实例收集）
+ * ＋`sandboxFiles.ts::materializeBindings`（已录入⛔ 动、前缀键落表、返回固化条目）。
+ * 桌面此前查无此件 ⇒ 同一按钮在两颗壳里一颗能落表一颗没反应（名册/契约/桥/菜单脸随后几步接上）。
+ *
+ * 依赖面全部已有镜像可复用：`bindings_chain`（＝bindingsForFile 链合并）、`set_binding_in_dir`、
+ * `rel_from`/`layer_value`、`scan_rels`、`get_config`（compile.topModule）。本块新写四族：
+ *  ① verilogParseLite 的 Rust 镜像（手写扫描，⛔ 引 regex 依赖）——由 `shared/parseLiteFixtures.json`
+ *     与 vitest（tests/unit/parseLite.test.ts）成对判；
+ *  ② `.djs` 部件的两颗抽取（闭包用的「Subcircuit 例化集」＝djsToVerilog 合成体被 parse 的等价抽取；
+ *     物化用的「celltype 集」＝toolsDomain 同滤）；
+ *  ③ `.v` 支的依赖闭包实例扫描（buildClosure 的等价抽取：只收实例集＋顶层名，
+ *     bindingErrors/anchors/refs 物化⛔ 消费故⛔ 计算）；
+ *  ④ `materialize_bindings_at` 本体（两分支＋`bindingsChanged` 广播）。
+ * ───────────────────────────────────────────────────────────────────────────── */
+
+/// `shared/verilogParseLite.VERILOG_LITE_PRIMITIVES` 的镜像（字面量表：`And`/`ADD` ⛔ 在表上）。
+const VERILOG_LITE_PRIMITIVES: [&str; 32] = [
+    "and", "or", "not", "nand", "nor", "xor", "xnor", "buf", "bufif0", "bufif1",
+    "notif0", "notif1", "module", "endmodule", "input", "output",
+    "inout", "wire", "reg", "assign", "always", "initial", "if", "else", "case",
+    "endcase", "begin", "end", "posedge", "negedge", "parameter", "localparam",
+];
+
+/// JS `\s` 的字符集。⚠ 与 Rust `char::is_whitespace` 有两颗分岔：JS 收 `\u{feff}`、⛔ 收 `\u{85}`——
+/// 照 JS 抄（正则的 `\s` 是那一族，两壳要同一把）。
+fn is_js_space(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | '\u{a0}' | '\u{1680}'
+        | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
+}
+
+/// TS 正则的 `[\w$]`（\w＝ASCII 集；Rust 的 `\w` 默认带 Unicode，⛔ 用）。
+fn is_word_dollar(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_' || c == '$'
+}
+
+/// TS 正则 ident 首字符类 `[A-Za-z_]`：⛔ `$`、⛔ 数字（`\b` 判据用 `[\w$]` 那把，两把别混）。
+fn is_ident_start(c: char) -> bool {
+    c.is_ascii_alphabetic() || c == '_'
+}
+
+/// `is_word_dollar` 的字节形：`i+6` 这类定长偏移会落在多字节字符中间（⛔ char 切片），
+/// 而任何 ≥0x80 的首字节都非 ASCII word 字符 ⇒ 字节判据与字符判据同答案。
+fn is_word_dollar_byte(x: u8) -> bool {
+    x.is_ascii_alphanumeric() || x == b'_' || x == b'$'
+}
+
+/// `stripComments` 镜像：`//…`（行内）与**有闭合的** `/*…*/` 抹成一颗空格。
+/// ⛔ 认字符串字面量——与 TS 同一颗正则同一条盲区（夹具 `$display("mod u1 (")` 案钉的就是它）。
+fn strip_verilog_comments(src: &str) -> String {
+    let b = src.as_bytes();
+    let mut out = String::with_capacity(src.len());
+    let mut i = 0usize;
+    while i < b.len() {
+        if b[i] == b'/' && i + 1 < b.len() && b[i + 1] == b'/' {
+            while i < b.len() && b[i] != b'\n' { i += 1; }
+            out.push(' ');
+        } else if b[i] == b'/' && i + 1 < b.len() && b[i + 1] == b'*' {
+            match src[i + 2..].find("*/") {
+                Some(k) => { i += 2 + k + 2; out.push(' '); }
+                None => { out.push('/'); i += 1; }      // 未闭合＝没这颗替换（照 JS 正则），后面照扫
+            }
+        } else {
+            let c = src[i..].chars().next().unwrap();
+            out.push(c);
+            i += c.len_utf8();
+        }
+    }
+    out
+}
+
+/// `parseVerilogModules` 镜像（`\bmodule\s+(ID)\s*(?:#\s*\([^)]*\)\s*)?[(;]`，去重保序）。
+/// 手写扫描不丢回溯：ID 满收后要么直吃 `[; (]`、要么走 `#` 组——更短的 ID 后面跟的还是 ID 字符
+/// （`[; (]` ∩ `[\w$]` ＝ ∅）⇒ 满收是唯一活路，正则回溯无第二结果。
+fn parse_verilog_modules(src: &str) -> Vec<String> {
+    let cleaned = strip_verilog_comments(src);
+    let b = cleaned.as_bytes();
+    let mut out: Vec<String> = Vec::new();
+    let mut i = 0usize;
+    while i < b.len() {
+        let after_ok = i + 6 <= b.len();
+        let boundary_before = i == 0 || !is_word_dollar(cleaned[..i].chars().next_back().unwrap());
+        let boundary_after = i + 6 >= b.len() || !is_word_dollar_byte(b[i + 6]);
+        if after_ok && boundary_before && boundary_after && cleaned[i..].starts_with("module") {
+            let mut j = i + 6;
+            let ws = j;
+            while j < b.len() { let c = cleaned[j..].chars().next().unwrap(); if is_js_space(c) { j += c.len_utf8(); } else { break; } }
+            if j > ws && j < b.len() && is_ident_start(cleaned[j..].chars().next().unwrap()) {
+                let id_from = j;
+                while j < b.len() { let c = cleaned[j..].chars().next().unwrap(); if is_word_dollar(c) { j += c.len_utf8(); } else { break; } }
+                let id = cleaned[id_from..j].to_string();
+                let mut k = j;
+                while k < b.len() { let c = cleaned[k..].chars().next().unwrap(); if is_js_space(c) { k += c.len_utf8(); } else { break; } }
+                // 可选 `#\s*\([^)]*\)\s*`，尾随 `[; (]`
+                let mut hit: Option<usize> = None;
+                if k < b.len() && b[k] == b'#' {
+                    let mut m = k + 1;
+                    while m < b.len() { let c = cleaned[m..].chars().next().unwrap(); if is_js_space(c) { m += c.len_utf8(); } else { break; } }
+                    if m < b.len() && b[m] == b'(' {
+                        m += 1;
+                        while m < b.len() && b[m] != b')' { m += 1; }       // [^)]*：字节级安全（')' 是 ASCII）
+                        if m < b.len() {
+                            m += 1;
+                            while m < b.len() { let c = cleaned[m..].chars().next().unwrap(); if is_js_space(c) { m += c.len_utf8(); } else { break; } }
+                            if m < b.len() && (b[m] == b'(' || b[m] == b';') { hit = Some(m); }
+                        }
+                    }
+                } else if k < b.len() && (b[k] == b'(' || b[k] == b';') {
+                    hit = Some(k);
+                }
+                if let Some(end) = hit {
+                    if !out.iter().any(|x| *x == id) { out.push(id); }
+                    i = end + 1;        // 正则 exec 吃到匹配尾（含那颗 `[; (]`）
+                    continue;
+                }
+            }
+        }
+        i += cleaned[i..].chars().next().unwrap().len_utf8();
+    }
+    out
+}
+
+/// `parseVerilogInstances` 镜像（`\b(ID)\s+(?:#\s*\([^)]*\)\s*)?(ID)\s*\(`）：
+/// 原语表挡**第一颗**（模块名）、本文件已定义模块挡**第二颗**（实例名）——`sub sub (…)` 被挡的是
+/// 实例名撞了本文件模块名。去重保序；命中吃到 `(` 为止（global exec 的消费语义）。
+fn parse_verilog_instances(src: &str) -> Vec<String> {
+    let cleaned = strip_verilog_comments(src);
+    let defined: Vec<String> = parse_verilog_modules(src);
+    let b = cleaned.as_bytes();
+    let mut out: Vec<String> = Vec::new();
+    let mut i = 0usize;
+    while i < b.len() {
+        let c0 = cleaned[i..].chars().next().unwrap();
+        if is_ident_start(c0) && (i == 0 || !is_word_dollar(cleaned[..i].chars().next_back().unwrap())) {
+            let id1_from = i;
+            let mut j = i + c0.len_utf8();
+            while j < b.len() { let c = cleaned[j..].chars().next().unwrap(); if is_word_dollar(c) { j += c.len_utf8(); } else { break; } }
+            let id1 = &cleaned[id1_from..j];
+            let ws = j;
+            while j < b.len() { let c = cleaned[j..].chars().next().unwrap(); if is_js_space(c) { j += c.len_utf8(); } else { break; } }
+            if j > ws {
+                let mut k = j;
+                let mut group_ok = true;
+                if k < b.len() && b[k] == b'#' {
+                    k += 1;
+                    while k < b.len() { let c = cleaned[k..].chars().next().unwrap(); if is_js_space(c) { k += c.len_utf8(); } else { break; } }
+                    if k < b.len() && b[k] == b'(' {
+                        k += 1;
+                        while k < b.len() && b[k] != b')' { k += 1; }
+                        if k >= b.len() { group_ok = false; } else { k += 1; }
+                        if group_ok {
+                            while k < b.len() { let c = cleaned[k..].chars().next().unwrap(); if is_js_space(c) { k += c.len_utf8(); } else { break; } }
+                        }
+                    } else {
+                        group_ok = false;      // `#` 后不是 `(` ⇒ 组走不通（正则跳过组后 ID 撞 '#' 也⛔ 行）
+                    }
+                }
+                if group_ok && k < b.len() && is_ident_start(cleaned[k..].chars().next().unwrap()) {
+                    let c2 = cleaned[k..].chars().next().unwrap();
+                    let id2_from = k;
+                    let mut m = k + c2.len_utf8();
+                    while m < b.len() { let c = cleaned[m..].chars().next().unwrap(); if is_word_dollar(c) { m += c.len_utf8(); } else { break; } }
+                    let id2 = &cleaned[id2_from..m];
+                    while m < b.len() { let c = cleaned[m..].chars().next().unwrap(); if is_js_space(c) { m += c.len_utf8(); } else { break; } }
+                    if m < b.len() && b[m] == b'(' {
+                        if !VERILOG_LITE_PRIMITIVES.contains(&id1) && !defined.iter().any(|x| x == id2) && !out.iter().any(|x| x == id1) {
+                            out.push(id1.to_string());
+                        }
+                        i = m + 1;
+                        continue;
+                    }
+                }
+            }
+        }
+        i += c0.len_utf8();
+    }
+    out
+}
+
+/// `shared/compileClosure.normalizeRel` 镜像：`a/./b`、`a/../b`、反斜杠 → 干净的 '/' 相对名。
+fn normalize_rel(p: &str) -> String {
+    let mut out: Vec<&str> = Vec::new();
+    let flat = p.replace('\\', "/");
+    for seg in flat.split('/') {
+        if seg.is_empty() || seg == "." { continue; }
+        if seg == ".." {
+            if !out.is_empty() && out.last() != Some(&"..") { out.pop(); } else { out.push(".."); }
+            continue;
+        }
+        out.push(seg);
+    }
+    out.join("/")
+}
+
+/// `shared/djsVerilog.ident` 镜像：trim → 非 `[A-Za-z0-9_$]` 折 `_` → 空＝`net` → 数字开头补 `n_`。
+fn js_ident(raw: &str) -> String {
+    let mut s: String = raw.trim().chars().map(|c| if is_word_dollar(c) { c } else { '_' }).collect();
+    if s.is_empty() { s.push_str("net"); }
+    if s.starts_with(|c: char| c.is_ascii_digit()) { s = format!("n_{s}"); }
+    s
+}
+
+/// JS 真值（`c && …`/`c.isLink`/`c.celltype` 那三处判空的 Rust 对面）。
+fn js_truthy(v: &Value) -> bool {
+    match v {
+        Value::Null | Value::Bool(false) => false,
+        Value::Number(n) => n.as_f64().map(|f| f != 0.0 && !f.is_nan()).unwrap_or(true),
+        Value::String(s) => !s.is_empty(),
+        _ => true,
+    }
+}
+
+/// `djsVerilog.SUPPORTED` 镜像（Input/Output/Lamp + 七门 + Constant/Dff/Clock/Subcircuit；Annotation 忽略）。
+const DJS_SUPPORTED: [&str; 14] = [
+    "Input", "Output", "Lamp", "And", "Or", "Not", "Xor", "Nand", "Nor", "Xnor",
+    "Constant", "Dff", "Clock", "Subcircuit",
+];
+
+/// 闭包里 `.djs/.gate` 部件那颗的**实例清单**（＝「djsToVerilog 合成体 → parseVerilogInstances」的等价抽取）。
+/// `None`＝那颗部件转换有错（djsToVerilog 任一 errors ⇒ closureOf 整颗丢弃合成体）⇒ 零贡献。
+/// 为什么走等价抽取而⛔ 在 Rust 再写一份 Verilog 生成器：合成体被 parse 出来的实例**恰好只有**
+/// Subcircuit 那行的 `ident(celltype)`——门原语行全是 `and gN (…)`＝原语表挡掉、assign/always/initial
+/// 长不出 `ID ID (` 形，线/端口名零贡献。错误门槛同样逐条：不支持器件（含无 type 的颗）、
+/// celltype 空、缺内部图 ⇒ 整颗 `None`；`!id` 的 Subcircuit 静默跳过（body 循环的守卫在前）。
+fn djs_part_instances(doc: &Value) -> Option<Vec<String>> {
+    let empty: Vec<Value> = Vec::new();
+    let cells: &Vec<Value> = doc.get("cells").and_then(|v| v.as_array()).unwrap_or(&empty);
+    let mut has_error = false;
+    for c in cells {                                        // 第一遍：支持表查错（先于 id 守卫——无 id 的颗照查）
+        if !js_truthy(c) { continue; }
+        if js_truthy(c.get("isLink").unwrap_or(&Value::Null)) { continue; }
+        let t = str_of(c.get("type").unwrap_or(&Value::Null));
+        if t == "Annotation" { continue; }
+        if !DJS_SUPPORTED.contains(&t.as_str()) { has_error = true; }
+    }
+    let mut out: Vec<String> = Vec::new();
+    for c in cells {                                        // 第二遍：Subcircuit 例化集
+        if !js_truthy(c) { continue; }
+        if js_truthy(c.get("isLink").unwrap_or(&Value::Null)) { continue; }
+        if str_of(c.get("type").unwrap_or(&Value::Null)) != "Subcircuit" { continue; }
+        if c.get("id").map(|v| !js_truthy(v)).unwrap_or(true) { continue; }
+        let ct = str_of(c.get("celltype").unwrap_or(&Value::Null)).trim().to_string();
+        if ct.is_empty() { has_error = true; continue; }
+        let inner = c.get("subcircuitGraph").and_then(|g| g.get("cells")).and_then(|v| v.as_array()).map(|a| {
+            a.iter().any(|n| str_of(n.get("type").unwrap_or(&Value::Null)) == "Input" || str_of(n.get("type").unwrap_or(&Value::Null)) == "Output")
+        }).unwrap_or(false);
+        if !inner { has_error = true; continue; }
+        let idd = js_ident(&ct);
+        if !out.contains(&idd) { out.push(idd); }
+    }
+    if has_error { return None; }
+    Some(out)
+}
+
+/// toolsDomain `.djs` 支的 celltype 收集镜像：cells 里 `type==='Subcircuit'` 且 celltype 真值的
+/// `String(celltype)` 去重保序。⚠ 与闭包那颗两码事：无 isLink 门槛、无内部图门槛、**不**走 ident——
+/// 逐字照抄 handler 那两行 filter/map。
+fn djs_celltypes(doc: &Value) -> Vec<String> {
+    let empty: Vec<Value> = Vec::new();
+    let cells: &Vec<Value> = doc.get("cells").and_then(|v| v.as_array()).unwrap_or(&empty);
+    let mut out: Vec<String> = Vec::new();
+    for c in cells {
+        if str_of(c.get("type").unwrap_or(&Value::Null)) != "Subcircuit" { continue; }
+        let ctv = c.get("celltype").unwrap_or(&Value::Null);
+        if !js_truthy(ctv) { continue;
+        }
+        let ct = str_of(ctv);
+        if !out.contains(&ct) { out.push(ct); }
+    }
+    out
+}
+
+/// `ProjectStore.collect(['djs'])` 的镜像（materialize `.djs` 支的名册口径）。
+/// ⚠ 与 `scan_rels` **两把尺**：这里只跳 `node_modules`＋点开头目录（⛔ `dist`/`target`）、深 16、
+/// 软链整支跳、⛔ 排序——只供 `contains` 用。正本＝`extension/src/projectStore.ts::collect`。
+fn sandbox_roster(root: &Path) -> Vec<String> {
+    fn walk(dir: &Path, prefix: &str, depth: u8, out: &mut Vec<String>) {
+        if depth == 0 { return; }
+        let Ok(rd) = fs::read_dir(dir) else { return };
+        for e in rd.flatten() {
+            let Ok(ft) = e.file_type() else { continue };
+            if ft.is_symlink() { continue; }                // 目录环/外锚：不走进也不上报
+            let name = e.file_name().to_string_lossy().to_string();
+            let rel = format!("{prefix}{name}");
+            if ft.is_dir() {
+                if name == "node_modules" || name.starts_with('.') { continue; }
+                walk(&e.path(), &format!("{rel}/"), depth - 1, out);
+            } else if ext_of(&rel) == "djs" {
+                out.push(rel);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(root, "", 16, &mut out);
+    out
+}
+
+/// `compilePanel.scanDefs` 镜像：全工程编译域文件的 模块名→定义文件 索引。
+/// **先见者赢**（`if (!map.has(mod)) set`），清单序＝`scan_rels` 的 UTF-8 字节序——重名模块两壳解析到同一颗。
+fn scan_defs(root: &Path) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    for rel in scan_rels(root, &VERILOG_EXT) {
+        let Ok(text) = fs::read_to_string(root.join(&rel)) else { continue };
+        for m in parse_verilog_modules(&text) {
+            if !out.iter().any(|(k, _)| *k == m) { out.push((m, rel.clone())); }
+        }
+    }
+    out
+}
+
+/// 剥**一颗**尾 `.djs`/`.gate`（大小写不折）——JS `partRel.replace(/\.(djs|gate)$/i, '')` 的镜像（无 `+`，⛔ 连剥）。
+fn strip_djs_gate_tail(s: &str) -> &str {
+    let lower = s.to_lowercase();
+    if lower.ends_with(".djs") { &s[..s.len() - 4] }
+    else if lower.ends_with(".gate") { &s[..s.len() - 5] }
+    else { s }
+}
+
+/// `verilogDomain.stripVerilogExt(basename(entry))` 那级兜底：剥域扩展名，无域扩展原样。
+fn strip_verilog_ext_of(name: &str) -> String {
+    let e = ext_of(name);
+    if VERILOG_EXT.contains(&e.as_str()) { name[..name.len() - e.len() - 1].to_string() } else { name.to_string() }
+}
+
+/// `.v` 支的依赖闭包实例扫描（`shared/compileClosure.buildClosure` 的等价抽取）：
+/// 只收「闭包里出现过哪些实例名＋顶层名」；bindingErrors/anchors/refs 物化**⛔ 消费**故⛔ 计算。
+/// 语义照抄：R152 绑定即权威（没录的实例⛔ 追）、R145 前缀键两形（文件名::实例 → 宿主::实例 → 裸键）、
+/// `.djs/.gate` 部件按合成体等价抽取递归（子部件按部件所在目录的表解析）、环守卫＝`seen`/`synth_seen` 小写集。
+/// 保序＝BFS 首见序——物化的写入次序与 `done[]` 顺序都吃它。
+fn closure_instances(root: &Path, entry: &str) -> (Vec<String>, String) {
+    struct Node { name: String, owner_rel: String, inst_override: Option<Vec<String>>, synthetic: bool }
+    let entry = normalize_rel(entry);
+    let mut seen: std::collections::HashSet<String> = [entry.to_lowercase()].into_iter().collect();
+    let mut synth_seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut bind_cache: HashMap<String, serde_json::Map<String, Value>> = HashMap::new();
+    let mut inst: Vec<String> = Vec::new();
+    let mut entry_text = String::new();                 // JS `if (!entryText)`：第一颗**非空**正文才算（空入口的旧怪癖，照抄）
+    let mut queue: std::collections::VecDeque<Node> = std::collections::VecDeque::new();
+    queue.push_back(Node { name: entry.clone(), owner_rel: entry.clone(), inst_override: None, synthetic: false });
+    while let Some(item) = queue.pop_front() {
+        let (content, instances) = if item.synthetic {
+            (String::new(), item.inst_override.unwrap_or_default())
+        } else {
+            let Ok(text) = fs::read_to_string(root.join(&item.name)) else { continue };
+            let insts = parse_verilog_instances(&text);
+            (text, insts)
+        };
+        if entry_text.is_empty() { entry_text = content; }
+        for i in &instances { if !inst.contains(i) { inst.push(i.clone()); } }
+        let ovs_dir = dir_rel_of(&item.owner_rel);
+        let ovs = bind_cache.entry(ovs_dir).or_insert_with(|| {
+            let d = dir_rel_of(&item.owner_rel);
+            // JS `bindingsFor(dir ? `${dir}/_` : '_')`：根层那颗⛔ 带前导斜杠（api_rel 拒）
+            let doc_probe = if d.is_empty() { "_".to_string() } else { format!("{d}/_") };
+            bindings_chain(root, &doc_probe)
+        });
+        for i in instances {
+            let k1 = format!("{}{KEY_SEP}{i}", item.name);
+            let k2 = format!("{}{KEY_SEP}{i}", item.owner_rel);
+            let Some(ov) = ovs.get(&k1).or_else(|| ovs.get(&k2)).or_else(|| ovs.get(&i)) else { continue };
+            let ov = str_of(ov);
+            let ov_ext = ext_of(&ov);
+            if VERILOG_EXT.contains(&ov_ext.as_str()) {
+                let def_rel = normalize_rel(&ov);
+                let Ok(def_text) = fs::read_to_string(root.join(&def_rel)) else { continue };
+                if !parse_verilog_modules(&def_text).iter().any(|m| *m == i) { continue; }
+                let key = def_rel.to_lowercase();
+                if seen.contains(&key) { continue; }
+                seen.insert(key);
+                queue.push_back(Node { name: def_rel.clone(), owner_rel: def_rel, inst_override: None, synthetic: false });
+            } else if ov_ext == "djs" || ov_ext == "gate" {
+                let part_rel = normalize_rel(&ov);
+                let gen_name = format!("{}.{}.v", strip_djs_gate_tail(&part_rel), i);
+                let key = gen_name.to_lowercase();
+                if synth_seen.contains(&key) { continue; }
+                synth_seen.insert(key);
+                let Ok(json_text) = fs::read_to_string(root.join(&part_rel)) else { continue };
+                let Ok(doc) = serde_json::from_str::<Value>(&json_text) else { continue };
+                let Some(over) = djs_part_instances(&doc) else { continue };      // 转换有错 ⇒ closureOf 整颗丢弃
+                queue.push_back(Node { name: gen_name, owner_rel: part_rel, inst_override: Some(over), synthetic: true });
+            }
+            // 别的绑定目标形状（SCHEMA_INVALID）⇒ bindingErrors 一路，物化⛔ 消费，跳过
+        }
+    }
+    let cfg = get_config(root);
+    let cfg_top = cfg.get("compile").and_then(|c| c.get("topModule")).and_then(|v| v.as_str()).unwrap_or("");
+    let top_module = if !cfg_top.is_empty() {
+        cfg_top.to_string()
+    } else {
+        parse_verilog_modules(&entry_text).first().cloned().unwrap_or_else(|| strip_verilog_ext_of(&entry))
+    };
+    (inst, top_module)
+}
+
+/// `bindings.materialize`（W3／R407）：把「未录入且能自动同名命中」的解析固化进文档目录表。
+/// 返回 `{ done: [...] }`（条目形 `名 → 部件基名`，与扩展壳同文）；有固化 ⇒ 广播 `bindingsChanged`。
+/// 判据逐字镜像扩展壳：已录入（裸键或 `docRel::名` 前缀键）⛔ 动；固化产**前缀键**
+/// （宿主段相对本层，R158／协议 §5 v0.4——裸键＝全局规则，⛔ 机器发明）；`.v` 支⛔ 把自己录成部件。
+pub(crate) fn materialize_bindings_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
+    let raw_doc = str_of(args.get("doc").unwrap_or(&Value::Null));
+    let doc_rel = api_rel(&raw_doc)?;
+    let dir = dir_rel_of(&doc_rel);
+    let recorded = bindings_chain(root, &doc_rel);
+    let mut done: Vec<String> = Vec::new();
+    if ext_of(&doc_rel) == "djs" {
+        let json_text = fs::read_to_string(root.join(&doc_rel))
+            .map_err(|e| errf("NOT_FOUND", format!("文档读不到：{doc_rel}（{e}）")))?;
+        let doc: Value = serde_json::from_str(&json_text)
+            .map_err(|e| errf("HANDLER_ERROR", format!("文档不是合法电路 json：{doc_rel}（{e}）")))?;
+        let roster = sandbox_roster(root);
+        for n in djs_celltypes(&doc) {
+            if recorded.contains_key(n.as_str()) || recorded.contains_key(format!("{doc_rel}{KEY_SEP}{n}").as_str()) { continue; }
+            let hit = if !dir.is_empty() && roster.contains(&format!("{dir}/{n}.djs")) {
+                format!("{dir}/{n}.djs")
+            } else if roster.contains(&format!("{n}.djs")) {
+                format!("{n}.djs")
+            } else { continue };
+            set_binding_in_dir(root, &dir, &format!("{}{KEY_SEP}{n}", rel_from(&dir, &doc_rel)), &hit)?;
+            done.push(format!("{n} → {}", hit.rsplit('/').next().unwrap_or(&hit)));
+        }
+    } else {
+        let (mut inst, top_module) = closure_instances(root, &doc_rel);
+        inst.retain(|i| *i != top_module);                       // 顶层名⛔ 当实例固化
+        let defs = scan_defs(root);
+        for n in &inst {
+            if recorded.contains_key(n.as_str()) || recorded.contains_key(format!("{doc_rel}{KEY_SEP}{n}").as_str()) { continue; }
+            let Some((_, def_rel)) = defs.iter().find(|(m, _)| m == n) else { continue };
+            if def_rel == &doc_rel { continue; }                  // ⛔ 把自己录成部件
+            set_binding_in_dir(root, &dir, &format!("{}{KEY_SEP}{n}", rel_from(&dir, &doc_rel)), def_rel)?;
+            done.push(format!("{n} → {}", def_rel.rsplit('/').next().unwrap_or(def_rel)));
+        }
+    }
+    if !done.is_empty() { push("bindingsChanged"); }
+    Ok(json!({ "done": done }))
+}
+
 // ── R163-A 桌面壳的闸与账 ──────────────────────────────────────────────
 // 必填名册只吃一份册（`shared/apiRequired.json`⚠ 相对 src-tauri 两层）——TS 侧的正本
 // 是 `dispatch.ts` 的 RPC_SCHEMAS[m].schema.required，对账归 tauriMirror（与 pathFixtures 同法的成对判据）。
@@ -5433,3 +5871,162 @@ mod relax_role_tests {
         let _ = fs::remove_dir_all(&root);
     }
 }
+
+#[cfg(test)]
+mod materialize_tests {
+    use super::*;
+
+    fn temp_root(tag: &str) -> PathBuf {
+        let p = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../.tmpbuild/rust-materialize-{tag}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&p);
+        fs::create_dir_all(&p).expect("临时工程根建不出来");
+        p
+    }
+
+    /// W3／R407 成对判据：`shared/parseLiteFixtures.json` 的 Rust 这半颗（vitest 那半颗＝tests/unit/parseLite.test.ts）。
+    /// 改一边不改另一边 ⇒ 两头各红一头（bindingsFixtures／scanFixtures 同法）。
+    #[test]
+    fn parse_lite_fixture_parity() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/parseLiteFixtures.json");
+        let raw = fs::read_to_string(&path).expect("读不到 shared/parseLiteFixtures.json（改路径要同步改这里）");
+        let fx: Value = serde_json::from_str(&raw).expect("parseLiteFixtures.json ⛔ 是合法 json");
+        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+        assert!(cases.len() >= 14, "夹具一颗都没有＝这臂空跑");
+        for c in cases {
+            let name = c["name"].as_str().unwrap_or("?");
+            let src = c["source"].as_str().unwrap();
+            let want_m: Vec<&str> = c["modules"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+            let want_i: Vec<&str> = c["instances"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+            assert_eq!(parse_verilog_modules(src), want_m, "modules · {name}");
+            assert_eq!(parse_verilog_instances(src), want_i, "instances · {name}");
+        }
+    }
+
+    /// `.djs` 支：同目录/根同名打分、已录入（裸键）⛔ 动、前缀键落本层表、有固化才广播。
+    #[test]
+    fn materialize_djs_branch_scores_and_skips_recorded() {
+        let root = temp_root("djs");
+        fs::create_dir_all(root.join("a")).unwrap();
+        let doc = json!({ "cells": [
+            { "id": "s1", "type": "Subcircuit", "celltype": "Alpha" },
+            { "id": "s2", "type": "Subcircuit", "celltype": "Beta" },
+            { "id": "s3", "type": "Subcircuit", "celltype": "Gamm" },
+            { "id": "g1", "type": "And" },
+        ]});
+        fs::write(root.join("a/canvas.djs"), serde_json::to_string(&doc).unwrap()).unwrap();
+        fs::write(root.join("a/Alpha.djs"), r#"{"cells":[]}"#).unwrap();
+        fs::write(root.join("Beta.djs"), r#"{"cells":[]}"#).unwrap();
+        fs::write(root.join(META_FILE), r#"{"bindings":{"Beta":"kept.djs"}}"#).unwrap();
+        let pushes: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+        let sink = |op: &str| pushes.borrow_mut().push(op.to_string());
+        let out = materialize_bindings_at(&root, &sink, json!({ "doc": "a/canvas.djs" })).unwrap();
+        assert_eq!(out["done"], json!(["Alpha → Alpha.djs"]), "同目录命中落表；Beta 已录入⛔ 动、Gamm 无件⛔ 落");
+        let table: Value = serde_json::from_str(&fs::read_to_string(root.join("a").join(META_FILE)).unwrap()).unwrap();
+        assert_eq!(table["bindings"]["canvas.djs::Alpha"], json!("Alpha.djs"), "前缀键（宿主段相对本层）＋值按本层相对");
+        assert_eq!(table["bindings"].as_object().unwrap().len(), 1, "只落这一条");
+        assert_eq!(pushes.into_inner(), ["bindingsChanged".to_string()], "有固化 ⇒ 广播一次");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// `.v` 支：闭包沿已录入绑定下钻收嵌套实例、defs 解析、⛔ 顶已录入那条、BFS 序。
+    #[test]
+    fn materialize_v_branch_follows_closure_and_defs() {
+        let root = temp_root("v");
+        fs::create_dir_all(root.join("lib")).unwrap();
+        fs::write(root.join("top.v"), "module top();\n  Sub1 u1 ();\n  Sub2 u2 ();\nendmodule\n").unwrap();
+        fs::write(root.join("lib/sub1.v"), "module Sub1();\n  Inner u3 ();\nendmodule\n").unwrap();
+        fs::write(root.join("Sub2.v"), "module Sub2(); endmodule\n").unwrap();
+        fs::write(root.join("Inner.v"), "module Inner(); endmodule\n").unwrap();
+        fs::write(root.join(META_FILE), r#"{"bindings":{"top.v::Sub1":"lib/sub1.v"}}"#).unwrap();
+        let pushes: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+        let sink = |op: &str| pushes.borrow_mut().push(op.to_string());
+        let out = materialize_bindings_at(&root, &sink, json!({ "doc": "top.v" })).unwrap();
+        assert_eq!(out["done"], json!(["Sub2 → Sub2.v", "Inner → Inner.v"]),
+            "Sub1 已录入⛔ 动；Inner 是闭包经 lib/sub1.v 收来的（BFS 序：Sub2 先、Inner 后）");
+        let table: Value = serde_json::from_str(&fs::read_to_string(root.join(META_FILE)).unwrap()).unwrap();
+        assert_eq!(table["bindings"]["top.v::Sub1"], json!("lib/sub1.v"), "已录入那条一颗字节没动");
+        assert_eq!(table["bindings"]["top.v::Sub2"], json!("Sub2.v"));
+        assert_eq!(table["bindings"]["top.v::Inner"], json!("Inner.v"));
+        assert_eq!(table["bindings"].as_object().unwrap().len(), 3);
+        assert_eq!(pushes.into_inner().len(), 1);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// `.v` 支的 `.djs` 部件：合成体等价抽取收内层 Subcircuit；部件有错 ⇒ 整颗零贡献（closureOf 同判）。
+    #[test]
+    fn materialize_v_branch_djs_part_and_error_gate() {
+        let root = temp_root("vdjs");
+        fs::write(root.join("top.v"), "module top();\n  P1 u1 ();\nendmodule\n").unwrap();
+        fs::write(root.join("part.djs"), r#"{"cells":[
+            {"id":"i1","type":"Input","net":"a"},
+            {"id":"o1","type":"Output","net":"y"},
+            {"id":"s1","type":"Subcircuit","celltype":"Deep","subcircuitGraph":{"cells":[{"type":"Input","net":"x"},{"type":"Output","net":"z"}]}}
+        ]}"#).unwrap();
+        fs::write(root.join("Deep.v"), "module Deep(); endmodule\n").unwrap();
+        fs::write(root.join(META_FILE), r#"{"bindings":{"top.v::P1":"part.djs"}}"#).unwrap();
+        let out = materialize_bindings_at(&root, &|_| {}, json!({ "doc": "top.v" })).unwrap();
+        assert_eq!(out["done"], json!(["Deep → Deep.v"]), "闭包经 .djs 部件收内层 Subcircuit（合成体等价抽取）");
+        // 反件：部件里有不支持器件 ⇒ djsToVerilog 有错 ⇒ closureOf 整颗丢弃 ⇒ 内层零贡献
+        let root2 = temp_root("vdjs2");
+        fs::write(root2.join("top.v"), "module top();\n  P1 u1 ();\nendmodule\n").unwrap();
+        fs::write(root2.join("part.djs"), r#"{"cells":[
+            {"id":"i1","type":"Input","net":"a"},
+            {"id":"m1","type":"Memory"},
+            {"id":"s1","type":"Subcircuit","celltype":"Deep","subcircuitGraph":{"cells":[{"type":"Input","net":"x"},{"type":"Output","net":"z"}]}}
+        ]}"#).unwrap();
+        fs::write(root2.join("Deep.v"), "module Deep(); endmodule\n").unwrap();
+        fs::write(root2.join(META_FILE), r#"{"bindings":{"top.v::P1":"part.djs"}}"#).unwrap();
+        let pushes2: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+        let sink2 = |op: &str| pushes2.borrow_mut().push(op.to_string());
+        let out2 = materialize_bindings_at(&root2, &sink2, json!({ "doc": "top.v" })).unwrap();
+        assert_eq!(out2["done"], json!([]), "部件转换有错 ⇒ 整颗合成体⛔ 计入（P1 已录入、Deep 零贡献）");
+        assert!(pushes2.into_inner().is_empty(), "零固化 ⇒ �零广播（没写就说没写）");
+        let _ = fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&root2);
+    }
+
+    /// 顶层名三段链：配置（compile.topModule）→ 入口首 module → 入口名剥域扩展；⛔ 把自己录成部件。
+    #[test]
+    fn materialize_v_branch_topmodule_config_and_self_skip() {
+        // ① 配置定顶层 ⇒ 那颗实例是顶层，⛔ 固化；无配置 ⇒ 入口首 module 是顶层，实例照固化
+        let root = temp_root("vtop");
+        fs::create_dir_all(root.join(".vscode")).unwrap();
+        fs::write(root.join(".vscode/settings.json"), r#"{"verilogViz":{"compile.topModule":"second"}}"#).unwrap();
+        fs::write(root.join("second.v"), "module second();\nendmodule\n").unwrap();
+        fs::write(root.join("top.v"), "module aaa();\n  second u1 ();\nendmodule\n").unwrap();
+        let pushes: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+        let sink = |op: &str| pushes.borrow_mut().push(op.to_string());
+        let out = materialize_bindings_at(&root, &sink, json!({ "doc": "top.v" })).unwrap();
+        assert_eq!(out["done"], json!([]), "compile.topModule=second ⇒ 实例 second 是顶层，⛔ 固化");
+        assert!(pushes.into_inner().is_empty());
+        let root3 = temp_root("vcfg0");
+        fs::write(root3.join("second.v"), "module second();\nendmodule\n").unwrap();
+        fs::write(root3.join("top.v"), "module aaa();\n  second u1 ();\nendmodule\n").unwrap();
+        let out3 = materialize_bindings_at(&root3, &|_| {}, json!({ "doc": "top.v" })).unwrap();
+        assert_eq!(out3["done"], json!(["second → second.v"]), "无配置 ⇒ 顶层＝入口首 module（aaa）⇒ second 是实例，照固化");
+        // ② ⛔ 把自己录成部件：同文件定义的模块被当实例收进来了，解析回本文档 ⇒ 跳
+        let root2 = temp_root("vself");
+        fs::write(root2.join("top.v"), "module top();\n  A u1 ();\nendmodule\nmodule A();\nendmodule\n").unwrap();
+        let out2 = materialize_bindings_at(&root2, &|_| {}, json!({ "doc": "top.v" })).unwrap();
+        assert_eq!(out2["done"], json!([]), "同文件定义的 A 解回自己 ⇒ ⛔ 把自己录成部件");
+        let _ = fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&root2);
+        let _ = fs::remove_dir_all(&root3);
+    }
+
+    /// 坏实参照 api_rel 那把尺拒；缺 doc＝形状闸；读不到的 `.djs`＝NOT_FOUND 真话。
+    #[test]
+    fn materialize_refuses_bad_doc_args() {
+        let root = temp_root("vbad");
+        for bad in ["", "../x.djs", "/abs.djs", "c:/x.djs"] {
+            let e = materialize_bindings_at(&root, &|_| {}, json!({ "doc": bad })).unwrap_err();
+            assert!(e.starts_with("[API_BAD_ARGS]"), "{bad} 要被拒（api_rel 那把尺）：{e}");
+        }
+        let missing = materialize_bindings_at(&root, &|_| {}, json!({})).unwrap_err();
+        assert!(missing.starts_with("[API_BAD_ARGS]"), "缺 doc＝形状闸拦：{missing}");
+        let nf = materialize_bindings_at(&root, &|_| {}, json!({ "doc": "gone.djs" })).unwrap_err();
+        assert!(nf.starts_with("[API_NOT_FOUND]"), "读不到要说读不到：{nf}");
+        let _ = fs::remove_dir_all(&root);
+    }
+}
+
