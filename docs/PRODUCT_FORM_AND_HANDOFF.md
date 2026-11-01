@@ -3873,3 +3873,14 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **W3 余两链**：initProject（vvProject.init RPC 在，缺 Home 脸）＋openExamples（示例画廊）——各自独立整链、规模小于本刀；revealInOS 动契约单束另议。
 - **队列现读（下一刀）**：W3 余链 initProject→openExamples（先小后大）；I5（AI 浮窗形态）仍等你一句话。在册题面 #202/#203/#161/#181 照报。⚠ 两处只改一处必红。⛔ push。
 
+## 8IL. R408（I5 归位刀）：AI 面板归位 dockview 右坞——AIPanelDock 面板格・固定列退役・连带两修（2026-11-01）
+
+- **裁决兑现**：台账 I5「AI 面板是独立 OS 浮窗」→ 用户裁决「**归位 dockview 常驻右栏**」（question 工具当面定）。代码提交 `1be00e5`（消息标 R407/I5——批次号落账时定 R408，两号同指这一刀）。
+- **归位形状**：AIPanelDock 面板格（components 'ai'＋.ide-ai-dock＋data-workbench-ai 锚随面板走——r164 [16] aux 诊断字段照读）＋addAuxPanel 补开主人（onReady 常驻补齐与 toggleAux 补开共用一颗：右坞落位 {referencePanel, direction:'right'}＋组宽 320 `panel.api.group.api.setSize`——dockview 8.8 面板分组尺寸唯一入口，dist 实读 :11744/:11756/:12101）。
+- **开合真源改形**：dockview 外固定列（.ide-aux aside＋auxOpen state）退役；真源＝面板在场与否——auxTick 经 onDidLayoutChange 只当强制重渲染的拍子，真值每渲染 `!!api?.getPanel('ai')` 现读（⛔ 第二颗 React state：面板也能从 tab 关闭钮关＝state 必失同步）；R392 窄窗（<1080）收拢随形改 close 面板；ide.css .ide-aux 族删（.ide-aux-btn 保＝AIPanel 既有消费者）；palette view.aux/活动栏/TitleBar 三路同接 toggleAux（TitleBar props auxOpen/onToggleAux 名不变＝:360 钉不碎）。
+- **连带两修（r164 活闸实测暴露——第一版三 FAIL 的根因）**：① onReady 补开后活动面回编辑区（addPanel 会把活动面板拨成 ai——留成 ai＝后续点卡开的格全落错组，[2a][7b][25] activeTab「欢迎」失守）→ `mainPanel?.focus()`；② editorAnchorPanel 编辑面板落位主人（canvas/doc/source/welcome 四路 addPanel 带 position.referencePanel：活动面板不是 ai ⇒ 照旧落活动组；是 ai ⇒ 落第一个非 ai 面板所在组——⛔ AI 坞吞编辑 tab 变形成「编辑区旁多一列编辑区」）。
+- **测试锚迁移**：ideShell.test ⑫a :988 setAuxOpen 钉随固定列退役改钉 toggleAux；尾新 describe「R407／I5」I5a（补开/派生/落位主人正钉）＋I5b（aside 退役＋setAuxOpen 死码＋`.ide-aux {` 样式反钉）；:191 六区锚/:986/:987/:345/:360 全保形（data-workbench-ai 锚随面板走＋`<AIPanel />` 字面在 wrapper）。
+- **台账随迁**：I5 销行（用户裁决「归位」）；I8 实缺清单不变（本刀非 MAP 面）。
+- **读数（全链绿，本批亲跑）**：vitest **973/973（66 档，+2）**・cargo **200/200**・build+ext:check rc0・r164 **30/30**（三 FAIL 修后全绿）・r369 **13/13**・r370 **9/9**・r401 **2/2**・r402 **6/6**。
+- **队列现读（下一刀）**：W3 余链 initProject→openExamples（先小后大）。在册题面 #202/#203/#161/#181 照报。⚠ 两处只改一处必红。⛔ push。
+

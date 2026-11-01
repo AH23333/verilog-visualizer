@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R408（I5 归位刀）：AI 面板归位 dockview 右坞——固定列退役・用户裁决「归位」（2026-11-01）
+
+- 提交 `1be00e5`（消息标 R407/I5，批次号落账定 R408——两号同指这一刀）：AIPanelDock 面板格（components 'ai'＋.ide-ai-dock＋data-workbench-ai 锚随面板走）＋addAuxPanel 补开主人（onReady 常驻补齐与 toggleAux 共用：右坞落位＋组宽 320 setSize）；dockview 外固定列（.ide-aux aside＋auxOpen state）退役——开合真源＝面板在场与否（onDidLayoutChange tick 只当重渲染拍子，每渲染从 api 现读，⛔ 第二颗 React state）；R392 窄窗（<1080）收拢随形改 close 面板；palette view.aux/活动栏/TitleBar 三路同接 toggleAux。
+- 归位连带两修（r164 活闸实测暴露，第一版三 FAIL 的根因）：① onReady 补开后活动面回编辑区（addPanel 会把活动面板拨成 ai——留成 ai＝点卡开的格落错组，[2a][7b][25] activeTab 失守）；② editorAnchorPanel 编辑面板落位主人（canvas/doc/source/welcome 四路 addPanel 带 position.referencePanel——⛔ AI 坞吞编辑 tab）。
+- 台账 I5 销行（用户裁决「归位 dockview 常驻右栏」）；ideShell.test ⑫a :988 改钉 toggleAux＋尾新 describe I5a/I5b（+2 档）。
+- 读数全绿（亲跑）：vitest 973/973（66 档）・cargo 200/200・build+ext:check rc0・r164 30/30・r369 13/13・r370 9/9・r401 2/2・r402 6/6。⛔ push。
+
+---
+
 ## [未发布 Unreleased] — R407（W3 整链刀）：bindings.materialize 桌面全链六步落——生产本体→名册/棘轮→deskLocal 桥→菜单脸＋i18n→r402 [6] 活闸→两壳成对翻对（2026-11-01）
 
 - 六步六提交（§8IJ 序一颗一停全链绿）：① protocol.rs materialize_bindings_at 生产本体＋parse-lite 手写镜像＋成对夹具 parseLiteFixtures 14 案两壳各吃 ② apiRequired mcp 段 11→12＋mcpserver 三棘轮 12/7/12＋desktopReplyFaces bridge 真打（extPair=false 带 pairWhy）③ deskLocal 桥四文件批（⛔ 全 RPC 线＝扩展侧死码＋required⇔rpc 面等式顶死）④ 统一树右键「固化自动绑定」菜单脸＋i18n（域界问 isBindablePath〔R388 主人〕＋opNote 注行与错误脸分家＋ideShell ④a 七钉）⑤ r402 [6] 活证（真发宿主边界＋注行「已固化」上屏；_deskhost 形状替身 ⛔ mock 二写物化语义）⑥ desktopReplyFaces 成对翻对（extPair=true＋args 'r407-face.v'→'top.v' 种子内可成＋pairWhy 拆除；两翼同形 {done:[]}，成对射程 6→7 颗）。
