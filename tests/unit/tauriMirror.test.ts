@@ -43,7 +43,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // 过期登记两头红：臂摘了登记还在、或登记了臂没有。
   // R386（#202 三栏资源管理器·宿主数据源）添三颗：childrenOf（懒加载一目录）／copyPath（字节级拷贝）／
   // setDocRole（部件角色写 doc meta 表）——同一条 deskLocal 纪律（R368 形）。
-  const DESK_LOCAL_RPC = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'childrenOf', 'copyPath', 'setDocRole', 'readAnyText'];
+  const DESK_LOCAL_RPC = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'childrenOf', 'copyPath', 'setDocRole', 'readAnyText', 'materializeBindings'];   // W3／R407：绑定固化（扩展壳走命令直调 executeTool，⛔ webview RPC）
   const roster = [...(dispatch.match(/export const RPC_METHODS = \[([\s\S]*?)\] as const;/)?.[1] ?? '').matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1]);
   expect(roster.length, 'dispatch 名册抽取失败（正则失配＝闸瞎）').toBeGreaterThanOrEqual(10);
   const rustArms = [...(proto.match(/match method \{([\s\S]*?)\n {4}\}/)?.[1] ?? '').matchAll(/"([a-zA-Z]+)" =>/g)].map((m) => m[1]);

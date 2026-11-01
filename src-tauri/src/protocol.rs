@@ -3457,6 +3457,11 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &Sp
         "childrenOf" => children_of_at(root, args),
         "copyPath" => copy_path_at(root, push, args),
         "setDocRole" => set_doc_role_at(root, push, args),
+        // W3／R407 步③（整链刀）：绑定固化接上桌面的 vvh_request 线（deskLocal，R368 形——名册口径见
+        // create_file_at 头上那段）。实现体与 mcp 线同一颗 `materialize_bindings_at`（步① 抽出的 _at）；
+        // 扩展壳的固化走命令直调 executeTool（verilogViz.materializeBindings）⛔ 经 webview RPC ⇒
+        // 这颗臂是桌面资源管理器右键「固化绑定」的宿主腿；有固化 ⇒ bindingsChanged 经 push 上屏。
+        "materializeBindings" => materialize_bindings_at(root, push, args),
         // R289／#191 回退网的消费端：版本清单＋退回一版（两壳同名臂，实体＝`rollback.rs` ／ TS `rollback.ts`）。
         "listSnapshots" => list_snapshots_at(root, args),
         "restoreSnapshot" => restore_snapshot_at(root, args),

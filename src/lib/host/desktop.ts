@@ -201,6 +201,16 @@ export interface DocRoleReceipt { doc: string, role: string }
 export function bridgeSetDocRole(doc: string, role: 'part' | 'circuit'): Promise<DocRoleReceipt> {
   return rpc<DocRoleReceipt>('setDocRole', { doc, role });
 }
+/** `materializeBindings` 回包（命名 interface——先例＝SourceBody 注）。`done`＝固化条目（形「名 → 部件基名」）。 */
+export interface MaterializeReceipt { done: string[] }
+/**
+ * 固化自动绑定（W3／R407·deskLocal 家族）：把「未录入且能自动同名命中」的解析写进文档目录表。
+ * 实现体＝宿主侧与 mcp 线同一颗 `materialize_bindings_at`；已录入⛔ 动、有固化⇒宿主广播 bindingsChanged。
+ * 消费端住 ExplorerOps（资源管理器右键「固化绑定」的接线，步④）。
+ */
+export function bridgeMaterializeBindings(doc: string): Promise<MaterializeReceipt> {
+  return rpc<MaterializeReceipt>('materializeBindings', { doc });
+}
 /**
  * R367／#202：`?src=` 的免 URL 覆盖。画布/文档要嵌进 dockview 工作台——嵌进子面板的窗
  * 改不了自己的 location.search ⇒ 编译目标由宿主塞进内存这颗覆盖值交，URL 正则只兜
