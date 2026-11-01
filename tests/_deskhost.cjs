@@ -3,8 +3,8 @@
 // 分层纪律照 r164 的先例（「宿主/跑批的现成形状在 _ui.cjs/_dochost.cjs 里不动」）：本层是叠在
 // `DH.installFakeHost` 之上的**第二颗 addInitScript**——包装 `window.__TAURI__.core.invoke`，
 // 把 R368 落的四颗桌面文件 RPC（createFile/createFolder/renamePath/deletePath）＋R370 的
-// writeTextFile 在这层应答（⛔ 透传给底层假宿主——它不认识这几颗，透传＝落进 hist.unknown
-// 再回一条没人等的错误），其余 vvh 调用原样透传＋记账。
+// writeTextFile＋W3／R407 的 materializeBindings 在这层应答（⛔ 透传给底层假宿主——它不认识
+// 这几颗，透传＝落进 hist.unknown 再回一条没人等的错误），其余 vvh 调用原样透传＋记账。
 //
 // 为什么能两层共盘：DH 的文件表住 `localStorage['vv-fake-fs']`，listSources/listDocs/readSource
 // 每次**现读**那张表 ⇒ 本层对同一张表落笔，DH 的清单下一次就读到新盘面——「树的刷新」才真的
@@ -17,7 +17,7 @@
 //
 // 判据读的是**发出去的字节**（calls 逐发带 args）＋**应答的形状**（replies）＋单一时钟 seq
 // （write/readSource/开格观察共一条时间线——r370「先存后编」的顺序断言吃它）。
-// 拒单注入口＝`window.__vvDesk.fail.<create|folder|rename|remove|write>`（运行时可拨——
+// 拒单注入口＝`window.__vvDesk.fail.<create|folder|rename|remove|write|mat>`（运行时可拨——
 // 同一颗页里先拒后放行是 r370 [d]→[d2] 的活验路径）。
 
 /** 装桌面文件族假宿主层。`spec = { fail?: {create?,folder?,rename?,remove?,write?} }`（初值；运行期拨 window.__vvDesk.fail）。 */
@@ -29,7 +29,7 @@ async function installDeskOps(page, spec) {
     const writeFs = (fs) => { try { localStorage.setItem(KEY, JSON.stringify(fs)); } catch { /* 塞不下＝后面读数照旧 */ } };
     const readSnaps = () => { try { const r = localStorage.getItem(SKEY); return r ? JSON.parse(r) : { seq: 0 }; } catch { return { seq: 0 }; } };
     const writeSnaps = (sn) => { try { localStorage.setItem(SKEY, JSON.stringify(sn)); } catch { /* 同上 */ } };
-    const desk = { calls: [], replies: [], seq: [], fail: Object.assign({}, (s && s.fail) || {}) };
+    const desk = { calls: [], replies: [], seq: [], fail: Object.assign({}, (s && s.fail) || {}), matDone: [] };
     window.__vvDesk = desk;
     // 覆盖/删除前留一版（形状替身：seq 递增＋旧文进槽）——⇔ 真宿主「写前快照网」的回包维度
     // （WriteReceipt.snapshot／DeleteReceipt.snapshot：新建＝null，覆盖/非空删＝第几版）。
@@ -57,7 +57,7 @@ async function installDeskOps(page, spec) {
       if (!rel || rel.startsWith('/') || /^[a-zA-Z]:/.test(rel) || rel.split('/').includes('..')) return null;
       return rel;
     };
-    const DESK = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'writeTextFile'];
+    const DESK = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'writeTextFile', 'materializeBindings', 'childrenOf'];
     // 应答走与真壳同一条线：webview 侧 rpc() 认 window 上的 message 事件（tauri 垫片最后也是 dispatch 到这）。
     const reply = (m, data, err) => setTimeout(() => window.dispatchEvent(new MessageEvent('message',
       err ? { data: { vvh: 'res', id: m.id, ok: false, error: err } }
@@ -128,6 +128,42 @@ async function installDeskOps(page, spec) {
         writeFs(fs);
         return done(m, m.method, Object.assign({ path: rel, removed: { files, dirs }, snapshot },
           snapshot === null ? { snapshotWhy: 'empty-dir' } : {})) || true;
+      }
+      // W3／R407 步⑤随行：统一树懒根（childrenOf）在这层的应答——此前活闸环境没人应它＝'u' 节
+      // 树体恒空（r402 [6] 首次把统一树行拉进活闸射程）。从与 DH 共盘那张文件表现读目录**直接子层**
+      // （平表列直接子层＝平凡语义，⛔ 二写产品逻辑）；''＝工程根；truncated 恒 false（假盘小，
+      // 清单帽咬不到——帽语义的真值归 cargo explorer_tests）。
+      if (m.method === 'childrenOf') {
+        const raw = String(args.path == null ? '' : args.path);
+        const rel = raw === '' ? '' : badRel(raw);
+        if (fail.children) return deny(m, m.method, String(fail.children)) || true;
+        if (rel === null) return deny(m, m.method, `[API_BAD_ARGS] childrenOf 收到 ${raw}：空串外的路径走了盘符或 \`..\` 穿越`) || true;
+        const fs = readFs();
+        const prefix = rel ? rel + '/' : '';
+        const dirs = new Map(); const files = [];
+        for (const k of Object.keys(fs)) {
+          if (prefix && !k.startsWith(prefix)) continue;
+          const rest = prefix ? k.slice(prefix.length) : k;
+          if (!rest) continue;
+          const i = rest.indexOf('/');
+          if (i < 0) files.push({ name: rest, rel: k, size: String(fs[k]).length });
+          else if (!dirs.has(rest.slice(0, i))) dirs.set(rest.slice(0, i), { name: rest.slice(0, i), rel: prefix + rest.slice(0, i) });
+        }
+        return done(m, m.method, { path: rel, dirs: [...dirs.values()], files, truncated: false }) || true;
+      }
+      // W3／R407：统一树右键「固化自动绑定」的宿主腿——**形状替身**（⛔ 在 mock 里二写物化语义：
+      // 真语义＝protocol.rs materialize_bindings_at，写目录表＋bindingsChanged 广播的真值归 cargo
+      // materialize_tests 有固化⇒广播一次那格）。这里只交回包形状：doc 没落盘＝拒（镜像真分支
+      // 第一错 NOT_FOUND）；.djs 坏 json＝拒（第二错 HANDLER_ERROR）；其余回 done 清单
+      // （window.__vvDesk.matDone 运行期可脚本——活闸要验「已固化 N 条」注行就得喂非空清单）。
+      if (m.method === 'materializeBindings') {
+        const rel = badRel(args.doc);
+        if (fail.mat) return deny(m, m.method, String(fail.mat)) || true;
+        if (rel === null) return deny(m, m.method, `[API_BAD_ARGS] materializeBindings 收到 ${String(args.doc)}：空串、绝对路径、盘符或 \`..\` 穿越`) || true;
+        const fs = readFs();
+        if (!(rel in fs)) return deny(m, m.method, `[API_NOT_FOUND] 文档读不到：${rel}`) || true;
+        if (/\.djs$/i.test(rel)) { try { JSON.parse(fs[rel]); } catch (e) { return deny(m, m.method, `[HANDLER_ERROR] 文档不是合法电路 json：${rel}（${e}）`) || true; } }
+        return done(m, m.method, { done: (desk.matDone || []).slice() }) || true;
       }
       // writeTextFile
       {
