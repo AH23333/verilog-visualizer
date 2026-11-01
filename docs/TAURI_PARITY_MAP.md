@@ -24,7 +24,7 @@
 | 18 | openModuleItem | 🟡 modules 树在；点行开源码格待核 | W2 验 |
 | 19 | openFile | ✅B Ctrl+P cmdk 双模（R383 命令面板批）| — |
 | 20 | openBindingConfig | ✅B readAnyText 任意文本读批（R386）| — |
-| 21 | materializeBindings | ❌ 查无 | W3：物化按钮落位（绑定表菜单）——扩展壳那颗是 RPC 在册颗，桌面经 bridge 可达，缺的只是脸 |
+| 21 | materializeBindings | ❌ 查无——**R405 真测改判：不止缺脸**：`bindings.materialize` ⛔ 在桌面 vvh 名册（mcp 段现读 11 颗无此名），链路＝protocol.rs 实现＋名册＋bridge＋菜单＋活闸＝整链刀（独立登记，⛔ 当"加个按钮"开） |
 | 22 | duplicateFolder | ❌ 查无（duplicateFile 在）| W2 带：复制粘贴语义的目录分支 |
 | 23 | importFiles | 🟡 拖拽导入在（drag 落点）| 无系统文件框选取路 → W3 低优（桌面拖拽即正解）|
 | 24 | importVerilogFiles | 🟡 同 | 同 |

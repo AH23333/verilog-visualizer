@@ -3856,3 +3856,10 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **读数**：r402 5/5・全量见提交注。togglePartRole 深验/duplicateFolder 目录分支/openExamples/initProject 脸/materializeBindings 脸/jsonValidation 档＝W3/W4 后续波。
 - **队列现读（下一刀）**：W3 三张缺脸（materializeBindings 按钮/initProject 入口/openExamples 画廊——颗小链长，先做 materializeBindings）；I5 待答；在册题面 #202/#203/#161/#181 照报。⚠ 两处只改一处必红。⛔ push。
 
+## 8IJ. R405（W3 开工前侦察·零改动收口）：三颗"缺脸"实为缺宿主实现——整链刀登记，预算见底不开大炮（2026-10-31）
+
+- **侦察真测**（开工前盘上核对，避免按 MAP 旧句当"加个按钮"开刀）：`bindings.materialize` ⛔ 桌面 vvh 名册（apiRequired mcp 段现读 11 颗：sys.describeTool/listTools/readAudit/selfCheck/exec、bindings.get、fs.writeTextFile、host.copyToSandbox/setDocBindings/saveExportFile/importLegacyData）；desktop.ts 桥函数面 18 颗亦无。⇒ W3 三缺脸（materializeBindings/initProject/openExamples）全部是**宿主实现＋名册＋桥＋脸**的整链，非 UI 单点。
+- **MAP #21 行改判注**；整链刀开工序（给下一任）：① protocol.rs 实现（物化逻辑参考扩展壳 toolsDomain/sandboxFiles 那颗＋桌面已有 setDocBindings 写表链）② apiRequired mcp 段＋契约颗 surfaces＋两壳注册表（R216 名册对账尺自咬）③ desktop.ts bridge ④ ExplorerOps/绑定表菜单脸＋i18n ⑤ 活闸（r402 加断言或新闸）⑥ 门面随迁。一颗一停，全链绿再下一颗。
+- **本会话累计战果（账面对账盘上）**：I1/I2/I3/I4/I7/I11 销、r401/r402 两活闸入 GATES（84 格）、MAP 两颗翻正（#7✅A、#21 改判整链）、台账 11 条全带证据级——桌面复刻战役从"账面推进"转成"每条都有盘上真值"。剩：I5 待答、W3 整链刀（本段登记）、W4 校验档、#161/#181 口径活。
+- **⛔ 队列现读（下一刀）**：W3 整链刀①（materializeBindings 宿主实现起）；I5（AI 浮窗形态）仍等你一句话。在册题面 #202/#203/#161/#181 照报。⚠ 两处只改一处必红。⛔ push。
+

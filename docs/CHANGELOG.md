@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R405（W3 开工前侦察·零改动）：三颗"缺脸"实为缺宿主实现——整链刀登记入册（2026-10-31）
+
+- 盘上真测：bindings.materialize 不在桌面 vvh 名册（mcp 段 11 颗现读）＋desktop.ts 桥 18 颗无——W3 三缺脸（materialize/initProject/openExamples）全是"宿主实现＋名册＋桥＋脸"整链，⛔ 当"加个按钮"开刀；MAP #21 改判注。
+- 整链刀开工序六步登记 §8IJ（实现→名册契约→桥→脸+i18n→活闸→门面随迁，一颗一停全链绿）。
+- 会话战果对账：I1/I2/I3/I4/I7/I11 销・r401/r402 入 GATES 84 格・MAP 两颗翻正・台账 11 条全带证据级。剩 I5 待答/W3 整链/W4 校验档。零代码改动。⛔ push。
+
+---
+
 ## [未发布 Unreleased] — R404（W2 验证刀）：r402 加 [5] 新建夹活证 5/5——MAP newSandboxFolder 翻✅，"命令名⊔功能面"教训入库（2026-10-31）
 
 - W2 现状核：UnifiedTree 节头新建钮俱在＋宿主 createFolder 17 处＋r369 已证 src 节链——MAP 旧判"❌查无"系只 grep 命令名没 grep 钮链（同名两事镜像变体）。
