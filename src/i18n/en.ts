@@ -936,6 +936,17 @@ export const EN: Record<string, string> = {
   '关闭右侧': 'Close to the Right',
   '全部关闭': 'Close All',
 
+  // ===== R422：脏标签关闭确认（closeGuard 三选 dialog；「取消」复用现键） =====
+  '未保存的改动': 'Unsaved Changes',
+  '{name} 有未保存的改动，关闭前要先保存吗？': '{name} has unsaved changes. Save before closing?',
+  '保存并关闭': 'Save & Close',
+  '不保存关闭': "Don't Save",
+  '没能保存——已停止关闭（编辑器里那份还在）。': 'Save failed — the close was aborted (your editor copy is still there).',
+
+  // ===== R422：IdeShell 键位真绑 + 画布命令回执（字面量在 IdeShell.tsx，同批提交） =====
+  '关闭当前编辑器': 'Close Current Editor',
+  '当前没有打开的画布格——命令没人接。': 'No canvas panel is open — nothing received this command.',
+
   // ===== R387／#202：资源管理器三栏（全量懒树＋完整文件系统交互） =====
   // 「复制/剪切/粘贴/刷新/资源管理器」复用现键（上方在册——⛔ 二次添加）。
   '编译源码': 'Compiled Sources',

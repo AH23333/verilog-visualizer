@@ -40,11 +40,23 @@ export function onIdeOpen(handler: (d: IdeOpenDetail) => void): () => void {
 // R401／I4：全局命令→画布格的广播缝（面板/快捷键都走这颗，⛔ 第二套路由）。
 export const VV_CANVAS_CMD = 'vv-canvas-cmd';
 export type CanvasCmd = 'compile' | 'exportSvg' | 'exportJson' | 'exportNetlist' | 'simToggle' | 'simStep';
-export function requestCanvasCmd(cmd: CanvasCmd): void {
-  window.dispatchEvent(new CustomEvent(VV_CANVAS_CMD, { detail: { cmd } }));
+/**
+ * 发画布命令（R401）。R422 起返回**有没有人接**：CustomEvent 派发是同步的——onCanvasCmd
+ * 收货时当场调 detail.ack()；画布格没开＝没有监听者，ack 永不触发，返回 false。
+ * 调用方（命令面板/全局键）拿到 false 要给出明确反馈（⛔ 无声失败），⛔ 自动开画布的黑魔法。
+ */
+export function requestCanvasCmd(cmd: CanvasCmd): boolean {
+  let acked = false;
+  window.dispatchEvent(new CustomEvent(VV_CANVAS_CMD, { detail: { cmd, ack: () => { acked = true; } } }));
+  return acked;
 }
 export function onCanvasCmd(h: (cmd: CanvasCmd) => void): () => void {
-  const fn = (ev: Event) => h((ev as CustomEvent).detail.cmd);
+  const fn = (ev: Event): void => {
+    const d = (ev as CustomEvent).detail as { cmd: CanvasCmd; ack?: () => void } | undefined;
+    if (!d) return;
+    d.ack?.();
+    h(d.cmd);
+  };
   window.addEventListener(VV_CANVAS_CMD, fn);
   return () => window.removeEventListener(VV_CANVAS_CMD, fn);
 }

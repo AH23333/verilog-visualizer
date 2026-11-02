@@ -33,6 +33,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import type { DockviewApi } from 'dockview-react';
 import ContextMenu, { type ContextMenuItem } from '../components/ContextMenu';
 import { t } from '../i18n';
+import { closePanelsGuarded } from './closeGuard';
 
 /** 右键菜单触发态：viewport 坐标（ContextMenu 是 fixed 定位）＋被点的 panel id。
  *  ⛔ 把 panel 对象存进 state：run 时按 id 现查（面板可能在菜单开着时被关掉——id 查不到＝菜单自散）。 */
@@ -65,7 +66,10 @@ export default function TabMenu({ api, containerRef }: { api: DockviewApi | null
       // 只有可关闭的才关：本壳四格（源码/画布/文档/欢迎）都可关——欢迎格关了 R383 布局照样
       // 恢复/缺省新建（onReady 缺省 welcome 先例在档）；dockview pinnedTabs 未启用（无钉住态、
       // 无「不可关」的第二类格），故 id 查得到就关。日后若开 pinnedTabs，这里要补 isPinned 挡枪。
-      api.getPanel(id)?.api.close();
+      // R422：收口仍是 dockview api.close()，但脏格（标题 ●）先过 closeGuard 弹问（保存并关闭/
+      // 不保存关闭/取消），⛔ 中键一按直接丢数据。执行器里按 id 重查（dialog 等待期间格可能已变）。
+      const p = api.getPanel(id);
+      if (p) void closePanelsGuarded([p], () => { api.getPanel(id)?.api.close(); });
     };
     // 右键菜单：dockview 内建菜单缺省未配（show() 早退，⛔ preventDefault 也⛔ stopPropagation——
     // dist 实读），事件原样冒上来；这里 preventDefault 吃掉浏览器原生菜单，两条链不打架。
@@ -95,17 +99,20 @@ export default function TabMenu({ api, containerRef }: { api: DockviewApi | null
     const others = panel.group.panels.filter((p) => p !== panel);
     const right = panel.group.panels.slice(idx + 1);
     items = [
-      { id: 'tab-close', label: t('关闭'), action: () => panel.api.close() },
+      // R422：四项全过 closeGuard——脏格（标题 ●）逐个弹问（一颗一 dialog），取消/保存不成＝
+      // 中止整批；干净格直关。收口仍是 dockview api.close()（执行器内按 id 重查快照，
+      // dialog 等待期间格可能已被别的链关掉）。
+      { id: 'tab-close', label: t('关闭'), action: () => { void closePanelsGuarded([panel], () => panel.api.close()); } },
       // 关闭其他：同 group 其余全关（⛔ 把别的 group 的格也关了）。仅剩一格时 no-op 不禁用——
       // VS Code/dockview 内建同款（dist buildBuiltInTabItem 的 closeOthers 无 disabled 分支）。
-      { id: 'tab-close-others', label: t('关闭其他'), action: () => { for (const p of others) api.getPanel(p.id)?.api.close(); } },
+      { id: 'tab-close-others', label: t('关闭其他'), action: () => { void closePanelsGuarded(others, (p) => api.getPanel(p.id)?.api.close()); } },
       // 关闭右侧：同 group 该 tab 右侧全关。无右侧 tab＝**禁用不隐藏**——VS Code 与 dockview 内建
       // closeRight 同款（dist：index >= group.panels.length - 1 时 disabled）：菜单形状稳定，
       // 隐藏＝每次右键菜单项跳位（肌肉记忆炸）；灰着＝看得见够不着，语义诚实。
-      { id: 'tab-close-right', label: t('关闭右侧'), disabled: idx === -1 || right.length === 0, action: () => { for (const p of right) api.getPanel(p.id)?.api.close(); } },
+      { id: 'tab-close-right', label: t('关闭右侧'), disabled: idx === -1 || right.length === 0, action: () => { void closePanelsGuarded(right, (p) => api.getPanel(p.id)?.api.close()); } },
       // 全部关闭：全窗**所有** panel（api.panels 跨 group 含浮动组）——⛔ 误用 group.panels（那
       // 是内建 'closeAll' 的语义，只关本组）。展开快照再逐格关（边遍历边关＝数组变形）。
-      { id: 'tab-close-all', label: t('全部关闭'), action: () => { for (const p of [...api.panels]) api.getPanel(p.id)?.api.close(); } },
+      { id: 'tab-close-all', label: t('全部关闭'), action: () => { void closePanelsGuarded([...api.panels], (p) => api.getPanel(p.id)?.api.close()); } },
     ];
   }
 

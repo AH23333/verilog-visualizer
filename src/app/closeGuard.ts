@@ -1,0 +1,181 @@
+/**
+ * R422 脏标签关闭守卫：关闭带未保存改动（标题 `● ` 前缀）的格前弹三选确认
+ * （保存并关闭／不保存关闭／取消），⛔ 静默丢数据。
+ *
+ * 为什么不是 dockview 的 onWillClosePanel（工单原设想）：dockview 8.8.0 dist 实读——
+ *   · DockviewPanelApi 只有 onDidAdd/onDidRemove/onDidChangeTitle 等事后事件，⛔ 任何
+ *     可取消的 WillClose；DockviewComponent 有 onWillMutateLayout（事后通知、不带 panel、不可拦）。
+ *   · 默认 tab 的 ×＝`.dv-default-tab-action` 上的 click 监听（bundle：`if (ev.defaultPrevented)
+ *     return; params.api.close()`），tab 条键盘 Delete/Backspace 走 _closeTab → panel.api.close()。
+ *   ⇒ 唯一拦截点＝宿主容器**捕获层**（先于目标自身监听触发）：脏格 preventDefault＋
+ *     stopPropagation 后转本守卫；干净格原样放行（⛔ 自写第二套关格——收口仍是 dockview api.close()）。
+ *
+ * 脏真源：IdeShell SourcePanel 的 syncDirtyTitle（model.getVersionId() vs savedVersionIdRef）
+ *   投到标题的 `● ` 前缀——本守卫读那颗投影，⛔ 另立第二份脏账。
+ * 保存路径：逐字复用现成 Ctrl+S（window keydown 主人＝SourcePanel 自己）——focus 该格后派
+ *   合成 Ctrl+S，轮询标题 ● 消失即落盘完成（⛔ 绕过保存账直写盘；保存不成＝不关＋如实报）。
+ * 批量关闭（关闭全部/右侧/其他）：脏格逐个弹（一颗一 dialog），取消/保存失败＝中止整批
+ *   （VS Code 语义：Cancel 停掉整个关闭操作），干净格直关不弹。
+ */
+import type { DockviewApi, IDockviewPanel } from 'dockview-react';
+import { t } from '../i18n';
+import { showNotice } from './notice';
+
+/** 脏真源在标题上的投影前缀（SourcePanel syncDirtyTitle 写、本守卫读）。 */
+const DIRTY_MARK = '● ';
+
+export type CloseChoice = 'save' | 'discard' | 'cancel';
+/** 收口执行器：调用方给（TabMenu 用 api.getPanel 重查防 dialog 等待期间格已变形），缺省＝dockview 直关。 */
+export type CloseExecutor = (panel: IDockviewPanel) => void;
+
+/** 该格是否有未保存改动（读标题 `● ` 投影——真源见文件头）。 */
+export function isDirtyPanel(panel: IDockviewPanel): boolean {
+  return (panel.api.title ?? '').startsWith(DIRTY_MARK);
+}
+
+function panelName(panel: IDockviewPanel): string {
+  return (panel.api.title ?? panel.id).replace(DIRTY_MARK, '');
+}
+
+// ── 三选 dialog（纯 DOM 命令式——守卫被 dockview 捕获层与 TabMenu 两处复用，
+//    ⛔ 走 React state 往返；皮与 approvalClient/statusDock 同族：内联样式＋--ide-* 令牌带回落）──
+
+let dialogQueue: Promise<unknown> = Promise.resolve();
+
+/** 串行弹问（两脏格同被点 × ＝两 dialog 排队，⛔ 叠罗汉）。 */
+function askDirtyClose(name: string): Promise<CloseChoice> {
+  const run = dialogQueue.then(() => openDialog(name));
+  dialogQueue = run.catch(() => undefined);
+  return run;
+}
+
+function openDialog(name: string): Promise<CloseChoice> {
+  return new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.setAttribute('data-vv-close-guard', '');
+    overlay.setAttribute('role', 'alertdialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', t('未保存的改动'));
+    overlay.style.cssText =
+      'position:fixed;inset:0;z-index:40000;display:flex;align-items:center;justify-content:center;' +
+      'background:rgba(0,0,0,.45);font:13px -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;';
+    const box = document.createElement('div');
+    box.style.cssText =
+      'min-width:340px;max-width:560px;padding:14px 16px;border-radius:6px;' +
+      'background:var(--ide-chrome,#12151c);border:1px solid var(--ide-border,#2c313c);' +
+      'color:var(--ide-chrome-fg,#d8dee9);box-shadow:0 8px 28px rgba(0,0,0,.5);';
+    const msg = document.createElement('div');
+    msg.style.cssText = 'line-height:1.5;margin-bottom:14px;word-break:break-all;';
+    msg.textContent = t('{name} 有未保存的改动，关闭前要先保存吗？', { name });
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;';
+    const mkBtn = (label: string, primary: boolean): HTMLButtonElement => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.style.cssText =
+        'padding:4px 12px;border-radius:3px;cursor:pointer;font:inherit;' +
+        (primary
+          ? 'background:var(--ide-accent,#3a7afe);border:1px solid var(--ide-accent,#3a7afe);color:#fff;'
+          : 'background:transparent;border:1px solid var(--ide-border,#2c313c);color:var(--ide-chrome-fg,#d8dee9);');
+      return b;
+    };
+    const finish = (choice: CloseChoice): void => {
+      document.removeEventListener('keydown', onEsc, true);
+      overlay.remove();
+      resolve(choice);
+    };
+    const onEsc = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      finish('cancel');
+    };
+    const saveBtn = mkBtn(t('保存并关闭'), true);
+    const discardBtn = mkBtn(t('不保存关闭'), false);
+    const cancelBtn = mkBtn(t('取消'), false);
+    saveBtn.addEventListener('click', () => finish('save'));
+    discardBtn.addEventListener('click', () => finish('discard'));
+    cancelBtn.addEventListener('click', () => finish('cancel'));
+    row.append(saveBtn, discardBtn, cancelBtn);
+    box.append(msg, row);
+    overlay.append(box);
+    document.addEventListener('keydown', onEsc, true);
+    document.body.appendChild(overlay);
+    saveBtn.focus();
+  });
+}
+
+// ── 保存：复用 Ctrl+S 真路径（⛔ 直写盘旁路）──
+
+/** focus 该格→派合成 Ctrl+S（SourcePanel 的 window keydown 主人收货落盘）→轮询标题 ● 消失。 */
+async function savePanelViaCtrlS(panel: IDockviewPanel): Promise<boolean> {
+  panel.focus();
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true }));
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    if (!isDirtyPanel(panel)) return true;
+    await new Promise((r) => window.setTimeout(r, 80));
+  }
+  return !isDirtyPanel(panel);
+}
+
+// ── 对外：批量关闭（逐个脏格弹问；取消/保存不成＝中止整批）──
+
+export async function closePanelsGuarded(
+  panels: IDockviewPanel[],
+  close: CloseExecutor = (p) => p.api.close(),
+): Promise<void> {
+  for (const panel of panels) {
+    if (!isDirtyPanel(panel)) {
+      close(panel);
+      continue;
+    }
+    const choice = await askDirtyClose(panelName(panel));
+    if (choice === 'cancel') return;
+    if (choice === 'save') {
+      if (!(await savePanelViaCtrlS(panel))) {
+        showNotice(t('没能保存——已停止关闭（编辑器里那份还在）。'));
+        return;
+      }
+    }
+    close(panel);
+  }
+}
+
+// ── 接线：dockview × 钮与 tab 条键盘关闭的捕获层拦截（IdeShell 在 onReady 附近装一次）──
+
+function panelOfTabEl(api: DockviewApi, el: Element): IDockviewPanel | undefined {
+  const tab = el.closest('.dv-tab');
+  const id = tab ? (tab as HTMLElement).dataset.tabPanelId : undefined;
+  return id ? api.getPanel(id) : undefined;
+}
+
+export function installCloseGuard(api: DockviewApi, host: HTMLElement): () => void {
+  const onClick = (e: MouseEvent): void => {
+    const tgt = e.target as Element | null;
+    const action = tgt?.closest?.('.dv-default-tab-action');
+    if (!action) return;
+    const panel = panelOfTabEl(api, action);
+    if (!panel || !isDirtyPanel(panel)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void closePanelsGuarded([panel]);
+  };
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+    const tgt = e.target as Element | null;
+    if (!tgt?.closest?.('.dv-tab')) return;
+    const panel = panelOfTabEl(api, tgt);
+    if (!panel || !isDirtyPanel(panel)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void closePanelsGuarded([panel]);
+  };
+  host.addEventListener('click', onClick, true);
+  host.addEventListener('keydown', onKey, true);
+  return () => {
+    host.removeEventListener('click', onClick, true);
+    host.removeEventListener('keydown', onKey, true);
+  };
+}

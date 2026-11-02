@@ -10,10 +10,12 @@ import { isReadonlyConfigDoc, isCheckableConfigDoc, notesToMarks } from '../lib/
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import CanvasApp from '../canvas/CanvasApp';
 import CommandPalette, { type PaletteItem, type PaletteMode } from './CommandPalette';
-import { requestCanvasCmd } from './ideBus';   // R401／I4   // R381：命令面板＋文件快开（cmdk）
+import { requestCanvasCmd, type CanvasCmd } from './ideBus';   // R401／I4   // R381：命令面板＋文件快开（cmdk）
 import { isVerilogPath } from '../../shared/verilogDomain';   // R388：读分流域界主人（shared 唯一一份）
 import DocApp from '../doc/DocApp';
 import { requestIdeOpen, onIdeOpen } from './ideBus';
+import { showNotice } from './notice';   // R422：命令没人接时的明确反馈（⛔ 无声失败）
+import { closePanelsGuarded, installCloseGuard } from './closeGuard';   // R422：脏关闭确认守卫
 // R417／W4 收尾：配置档告警的问题面板活账（每拍 marks 入账＋编辑器卸载收走；store 本体住 configProblems.ts）。
 import { publishConfigProblems, clearConfigProblems } from './configProblems';
 // R368：侧栏层级树合成器（平铺 relpath → 文件夹/叶子树；叶子 id 契约见 explorerTree.ts 注）。
@@ -474,6 +476,12 @@ const addAuxPanel = (dock: DockviewApi): void => {
 
 const components = { welcome: WelcomePanel, source: SourcePanel, canvas: CanvasPanel, doc: DocPanel, ai: AIPanelDock };
 
+/** R422：画布命令派发＋没人接时明确反馈——requestCanvasCmd 同步回"有没有监听者"（CustomEvent
+ *  派发是同步的，onCanvasCmd 收货当场 ack）。⛔ 无声失败，⛔ 自动开画布的黑魔法：先说清，开画布是用户自己的事。 */
+const dispatchCanvasCmd = (cmd: CanvasCmd): void => {
+  if (!requestCanvasCmd(cmd)) showNotice(t('当前没有打开的画布格——命令没人接。'));
+};
+
 export default function IdeShell() {
   const [api, setApi] = useState<DockviewApi | null>(null);
   // R368：侧栏存整包（total/truncated 保留——节头真 total 计数与节尾诚实注的数据源；⛔ 压成 string[]）。
@@ -750,16 +758,20 @@ export default function IdeShell() {
   const openPalette = (mode: PaletteMode): void => setPalette({ open: true, mode });
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
+      // R422：F7 单键＝仿真步进（命令面板展示的键位必须真按得动——⛔ 假承诺；键表与清单同源）。
+      if (e.key === 'F7' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) { e.preventDefault(); dispatchCanvasCmd('simStep'); return; }
       if (!(e.ctrlKey && !e.altKey)) return;
       const k = e.key.toLowerCase();
       if (e.shiftKey && k === 'p') { e.preventDefault(); setPalette({ open: true, mode: 'commands' }); }
       else if (!e.shiftKey && k === 'p') { e.preventDefault(); setPalette({ open: true, mode: 'files' }); }
       else if (!e.shiftKey && k === 'b') { e.preventDefault(); setSideOpen((v) => !v); }   // VS Code 缺省 Ctrl+B＝侧栏开关
       else if (!e.shiftKey && k === 'j') { e.preventDefault(); setPanelOpen((v) => !v); }  // R382：VS Code 缺省 Ctrl+J＝面板开关
+      else if (!e.shiftKey && k === 'w') { e.preventDefault(); const ap = api?.activePanel; if (ap) void closePanelsGuarded([ap]); }   // R422：Ctrl+W＝关当前格（脏格走 closeGuard 确认链）
+      else if (!e.shiftKey && k === 'f5') { e.preventDefault(); dispatchCanvasCmd('compile'); }   // R422：Ctrl+F5＝编译并展示（面板在册键位）
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [api]);
   // 命令清单＝只列真命令（每颗 run 接既有通道——⛔ 假菜单项，R359 在册教训）。
   const paletteCommands: PaletteItem[] = [
     { id: 'project.open', group: t('工程'), title: t('打开工程文件夹…'), run: () => desktopInvoke('vvh_open_project') },
@@ -768,18 +780,20 @@ export default function IdeShell() {
     { id: 'view.explorer', group: t('视图'), title: t('切换资源管理器'), keybinding: 'Ctrl+B', run: () => setSideOpen((v) => !v) },
     { id: 'view.aux', group: t('视图'), title: t('切换 AI 面板'), run: () => toggleAux() },
     { id: 'view.panel', group: t('视图'), title: t('切换问题面板'), keybinding: 'Ctrl+J', run: () => setPanelOpen((v) => !v) },
+    { id: 'editor.close', group: t('视图'), title: t('关闭当前编辑器'), keybinding: 'Ctrl+W', run: () => { const ap = api?.activePanel; if (ap) void closePanelsGuarded([ap]); } },
     { id: 'view.theme', group: t('视图'), title: t('切换主题'), run: () => toggleTheme() },
     { id: 'view.canvas', group: t('视图'), title: t('打开空白画布'), run: () => requestIdeOpen({ kind: 'canvas', src: null }) },
     { id: 'window.minimize', group: t('窗口'), title: t('最小化'), run: () => desktopInvoke('vvh_window_control', { op: 'minimize' }) },
     { id: 'window.maximize', group: t('窗口'), title: t('最大化/还原'), run: () => desktopInvoke('vvh_window_control', { op: 'maximize' }) },
     { id: 'window.close', group: t('窗口'), title: t('关闭窗口'), run: () => desktopInvoke('vvh_window_control', { op: 'close' }) },
-    // R401／I4：业务命令入面板（经广播缝转给活动画布格；格不在场＝画布自己像话说"没画布"）。
-    { id: 'canvas.compile', group: t('电路'), title: t('编译并展示'), keybinding: 'Ctrl+F5', run: () => requestCanvasCmd('compile') },
-    { id: 'canvas.simToggle', group: t('电路'), title: t('仿真：暂停/继续'), run: () => requestCanvasCmd('simToggle') },
-    { id: 'canvas.simStep', group: t('电路'), title: t('仿真：步进一拍'), keybinding: 'F7', run: () => requestCanvasCmd('simStep') },
-    { id: 'canvas.exportSvg', group: t('电路'), title: t('导出 SVG'), run: () => requestCanvasCmd('exportSvg') },
-    { id: 'canvas.exportJson', group: t('电路'), title: t('导出电路 JSON'), run: () => requestCanvasCmd('exportJson') },
-    { id: 'canvas.exportNetlist', group: t('电路'), title: t('导出网表 Verilog'), run: () => requestCanvasCmd('exportNetlist') },
+    // R401／I4：业务命令入面板（经广播缝转给活动画布格）。R422：格不在场＝requestCanvasCmd 回 false
+    //   → showNotice 明确出声（⛔ 无声失败；旧注"画布自己像话说没画布"实读不成立——没人订阅时什么都没说）。
+    { id: 'canvas.compile', group: t('电路'), title: t('编译并展示'), keybinding: 'Ctrl+F5', run: () => dispatchCanvasCmd('compile') },
+    { id: 'canvas.simToggle', group: t('电路'), title: t('仿真：暂停/继续'), run: () => dispatchCanvasCmd('simToggle') },
+    { id: 'canvas.simStep', group: t('电路'), title: t('仿真：步进一拍'), keybinding: 'F7', run: () => dispatchCanvasCmd('simStep') },
+    { id: 'canvas.exportSvg', group: t('电路'), title: t('导出 SVG'), run: () => dispatchCanvasCmd('exportSvg') },
+    { id: 'canvas.exportJson', group: t('电路'), title: t('导出电路 JSON'), run: () => dispatchCanvasCmd('exportJson') },
+    { id: 'canvas.exportNetlist', group: t('电路'), title: t('导出网表 Verilog'), run: () => dispatchCanvasCmd('exportNetlist') },
   ];
   // 文件快开清单＝源码/文档整包（真 total 清单，⛔ 自己另拉第二套）。
   const paletteFiles: PaletteItem[] = [
@@ -901,6 +915,15 @@ export default function IdeShell() {
     });
     write();
     return () => { if (timer) clearTimeout(timer); ev.dispose(); };
+  }, [api]);
+  // R422：脏关闭守卫接线——dockview 8.8.0 ⛔ 可取消的关闭事件（工单原设想的 onWillClosePanel 实读
+  //   dist 不存在；× ＝.dv-default-tab-action 的 click→api.close，tab 条键盘 Delete/Backspace 走
+  //   _closeTab）⇒ 在编辑容器装捕获层拦截（installCloseGuard：脏格 preventDefault 转三选确认，
+  //   干净格原样放行）。卸载摘监听；api 未就绪时不装（onReady 之后才有容器内 DOM）。
+  useEffect(() => {
+    const host = editorHostRef.current;
+    if (!api || !host) return;
+    return installCloseGuard(api, host);
   }, [api]);
   // 侧栏激活分流：源码→源码格（去重：已开的格聚焦）；文档→壳内文档格（单 current 主人 openDoc——
   // ⛔ 变化 id 多开 tab；打开失败由 DocPanel 的错误句脸说——侧栏⛔ 顶替）。

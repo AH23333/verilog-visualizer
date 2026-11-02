@@ -63,6 +63,9 @@ async function refresh(): Promise<void> {
 
 export function installStatusDock(): void {
   if (installed || typeof window === 'undefined') return;
+  // R422：这枚角标是开发调试浮层（VS Code 没有这种东西）——生产构建⛔ 上屏。
+  // ⚠ 活闸 r195-status-dock-gate 走 vite dev server（import.meta.env.DEV＝true），不受此闸影响。
+  if (!import.meta.env.DEV) return;
   installed = true;
   const mount = () => {
     if (!document.body || host) return;
@@ -71,8 +74,9 @@ export function installStatusDock(): void {
     // R372：壳内（IdeShell 有 22px 状态栏）角标抬到状态栏之上——原 bottom:8px 恰好压住『工程目录：…』
     // 那行字（审查 P2-3）；画布/文档独立页没有状态栏，原位不动。
     const inShell = document.body.dataset.ideShell === '1';
+    // R422：硬编码色换 --ide-* 令牌（壳内由 installThemeTokens 注入；画布/文档页无这些变量→回落原值）。
     host.style.cssText = 'position:fixed;left:10px;bottom:' + (inShell ? '30px' : '8px') + ';z-index:2200;font:11px/1.4 system-ui,-apple-system,sans-serif;'
-      + 'color:#8b93a3;background:rgba(18,21,28,.72);border:1px solid #2c313c;border-radius:6px;padding:3px 9px;'
+      + 'color:var(--ide-chrome-muted,#8b93a3);background:var(--ide-chrome,rgba(18,21,28,.72));border:1px solid var(--ide-border,#2c313c);border-radius:6px;padding:3px 9px;'
       + 'pointer-events:none;user-select:none;opacity:.85';
     host.textContent = t('正在问宿主我在哪颗壳…');
     document.body.appendChild(host);

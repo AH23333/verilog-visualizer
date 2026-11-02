@@ -33,6 +33,7 @@ export default function TitleBar({ sideOpen, auxOpen, panelOpen, onToggleSide, o
 }) {
   const [open, setOpen] = useState<'file' | 'view' | null>(null);
   const [rootPath, setRootPath] = useState<string | null>(null);
+  const [maximized, setMaximized] = useState(false);   // R422：最大化钮图标态（⛔ 静态写死 chrome-maximize 的谎）
   // 工程名（command center 那格念 basename）：bridgeStatus 有界轮询到桥亮为止（同 Home 那套口径）。
   useEffect(() => {
     if (!isDesktopShell()) return;
@@ -53,6 +54,19 @@ export default function TitleBar({ sideOpen, auxOpen, panelOpen, onToggleSide, o
     window.addEventListener('click', close);
     return () => window.removeEventListener('click', close);
   }, [open]);
+  // R422：最大化图标态——Rust 侧 vvh_window_control 真 toggle 窗口，前端此前写死 chrome-maximize（假）。
+  //   订 Tauri onResized（最大化/还原都动尺寸）同步 isMaximized()；⛔ 轮询 IPC。非桌面壳（浏览器 dev）无 Tauri 窗口 API ⇒ 不订。
+  useEffect(() => {
+    if (!isDesktopShell()) return;
+    let live = true;
+    const win = getCurrentWindow();
+    const sync = (): void => {
+      win.isMaximized().then((v) => { if (live) setMaximized(v); }).catch(() => undefined);   // ⛔ 吞错＝图标停在缺省态（可接受的降级，非无声失败——窗没真变）
+    };
+    sync();
+    const un = win.onResized(sync);
+    return () => { live = false; void un.then((f) => f()).catch(() => undefined); };
+  }, []);
   const fileMenu: MenuEntry[] = [
     { label: t('打开工程文件夹…'), action: () => desktopInvoke('vvh_open_project') },
     ...(rootPath ? [{ label: t('在新窗口打开当前工程目录'), action: () => desktopInvoke('vvh_open_project', { root: plain(rootPath) }) }] : []),
@@ -119,7 +133,7 @@ export default function TitleBar({ sideOpen, auxOpen, panelOpen, onToggleSide, o
         <button className="tb-win-btn" data-titlebar-minimize title={t('最小化')}
           onClick={() => desktopInvoke('vvh_window_control', { op: 'minimize' })}><span className="codicon codicon-chrome-minimize" /></button>
         <button className="tb-win-btn" data-titlebar-maximize title={t('最大化/还原')}
-          onClick={() => desktopInvoke('vvh_window_control', { op: 'maximize' })}><span className="codicon codicon-chrome-maximize" /></button>
+          onClick={() => desktopInvoke('vvh_window_control', { op: 'maximize' })}><span className={`codicon codicon-${maximized ? 'chrome-restore' : 'chrome-maximize'}`} /></button>
         <button className="tb-win-btn tb-win-close" data-titlebar-close title={t('关闭')}
           onClick={() => desktopInvoke('vvh_window_control', { op: 'close' })}><span className="codicon codicon-chrome-close" /></button>
       </div>
