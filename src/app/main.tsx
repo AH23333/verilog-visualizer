@@ -7,9 +7,13 @@ import IdeShell from './IdeShell';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { LocaleLive } from '../i18n/useLocale';
 import { bootLocale } from '../lib/host/locale';
+import { installThemeTokens } from './themeTokens';
 import '../index.css';
 import './ide.css';
 import '../lib/host/desktop';   // R401／I3：宿主窗(app.html)挂回 vvh_request 应答环——R367 删了入口后 status 无人接（I3 根因）；审批浮卡/姿态角标随模块尾自装
+// 批次 A-1：主题令牌层装载——渲染前同步注入 <style id="vv-theme-tokens">（--vv-* 值表＋--ide-* 别名）；
+// app.html 先行脚本已按档位把 html 底色挂上，这里补全整套令牌（⛔ 白闪不变）。
+installThemeTokens();
 // R200／束22／#158：渲染前**有界地**问一次宿主那颗语言设置（桌面壳 ≤400ms・问不到照旧 zh-CN）。
 // R245／#172：画上之后也要会翻——LocaleLive 订阅换档（⛔ 重载/⛔ remount）。
 

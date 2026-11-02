@@ -34,6 +34,8 @@ import BottomPanel from './BottomPanel';
 // R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单四项）——委托与菜单组装住 TabMenu.tsx，
 // 本壳只递 dockview api＋.ide-editor-main 容器 ref（ExplorerOps 同款「主人持触发」分工）。
 import TabMenu from './TabMenu';
+// 批次 A-1：主题 token 管线单一真源（themeTokens.ts 同喂 CSS 变量层与 Monaco 双主题）。
+import { monacoThemeData } from './themeTokens';
 
 /**
  * R362／#202：桌面壳 IDE 框架主人（推翻重做刀）——app.html 直启这一颗，双态路由死。
@@ -147,38 +149,9 @@ const loadMonaco = (): Promise<MonacoNs> => (monacoOnce ??= (async () => {
   if (!globalThis.MonacoEnvironment) globalThis.MonacoEnvironment = { getWorker: () => new EditorWorker() };
   const monaco = await import('monaco-editor/editor/editor.api.js');
   await import('monaco-editor/languages/definitions/systemverilog/register.js');
-  monaco.editor.defineTheme('vv-dark', {
-    base: 'vs-dark', inherit: true,
-    rules: [
-      { token: 'comment', foreground: '6A9955' },
-      { token: 'keyword', foreground: '569CD6' },
-      { token: 'number', foreground: 'B5CEA8' },
-      { token: 'string', foreground: 'CE9178' },
-    ],
-    colors: {
-      'editor.background': '#1f1f1f',
-      'editor.foreground': '#cccccc',
-      'editorLineNumber.foreground': '#6e7681',
-      'editorLineNumber.activeForeground': '#cccccc',
-      'editor.selectionBackground': '#264f78',
-    },
-  });
-  monaco.editor.defineTheme('vv-light', {
-    base: 'vs', inherit: true,
-    rules: [
-      { token: 'comment', foreground: '008000' },
-      { token: 'keyword', foreground: '0000FF' },
-      { token: 'number', foreground: '098658' },
-      { token: 'string', foreground: 'A31515' },
-    ],
-    colors: {
-      'editor.background': '#ffffff',
-      'editor.foreground': '#3b3b3b',
-      'editorLineNumber.foreground': '#6e7681',
-      'editorLineNumber.activeForeground': '#3b3b3b',
-      'editor.selectionBackground': '#add6ff',
-    },
-  });
+  // 批次 A-1：双主题值表住 themeTokens.ts（与壳层 CSS 令牌同源——⛔ 此处再手写一套色值）。
+  monaco.editor.defineTheme('vv-dark', monacoThemeData('dark'));
+  monaco.editor.defineTheme('vv-light', monacoThemeData('light'));
   return monaco;
 })());
 

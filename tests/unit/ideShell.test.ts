@@ -59,6 +59,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { publishConfigProblems, clearConfigProblems, snapshotConfigProblems, subscribeConfigProblems } from '../../src/app/configProblems';   // R417：活账单例真跑（用完收尾——⛔ 留脏账给别家 describe）
+import { buildThemeCss, monacoThemeData, THEME_TOKENS, LEGACY_ALIASES } from '../../src/app/themeTokens';   // 批次 A-1：token registry 契约真跑（纯函数——⛔ 依赖 DOM）
 
 const REPO = join(__dirname, '..', '..');
 const read = (p: string): string => {
@@ -220,8 +221,8 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(shell, 'dockview 面板尺寸跟随（automaticLayout）').toContain('automaticLayout: true,');
     expect(shell, 'Dark+ 对表主题').toContain("defineTheme('vv-dark'");
     expect(shell, 'Light+ 对表主题').toContain("defineTheme('vv-light'");
-    expect(shell, 'Dark+ 注释对表色').toContain("foreground: '6A9955'");
-    expect(shell, 'Light+ 注释对表色').toContain("foreground: '008000'");
+    expect(read('src/app/themeTokens.ts'), 'Dark+ 注释对表色（批次 A-1：值表迁 registry）').toContain("foreground: '6A9955'");
+    expect(read('src/app/themeTokens.ts'), 'Light+ 注释对表色（批次 A-1：值表迁 registry）').toContain("foreground: '008000'");
     expect(shell, '编辑器卸载即销毁（⛔ 挂后台泄漏）').toContain('ed?.dispose();');
     expect(shell, '主题档位跟随（MutationObserver 盯 dataset 切 Monaco 主题）').toContain("attributeFilter: ['data-ide-theme']");
     expect(shell.includes('VERILOG_KEYWORDS'), '手搓 Verilog 词表回潮（Monaco 真语法在位——词表＝假装权威）').toBe(false);
@@ -311,7 +312,7 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(existsSync(join(REPO, 'workbench.html')), '⛔ workbench.html 落了盘').toBe(false);
     // 双主题：ide.css 令牌表（dark 正本＋light 覆写）＋档位主人（IdeShell 写・app.html 先行脚本读）。
     expect(ideCss, 'codicons 字体表真被引入').toContain("@import '@vscode/codicons/dist/codicon.css';");
-    expect(ideCss, '亮色令牌覆写面').toContain("html[data-ide-theme='light'] {");
+    expect(read('src/app/themeTokens.ts'), '亮色令牌覆写面（批次 A-1：值表迁 registry——buildThemeCss 产出）').toContain("html[data-ide-theme='light'] {");
     expect(ideCss, '框架度量（标题栏 35px・主体・状态栏 22px——VS Code 真值）').toContain('grid-template-rows: 35px minmax(0, 1fr) 22px;');
     expect(ideCss, '侧栏宽度列（可拖・默认 300px＝VS Code layout.ts:2879）').toContain('width: var(--ide-side, 300px);');
     // R366 CSS 校准刀（VS Code 源码实测值——docs/VSCODE_SOURCE_STUDY.md 抄表 1-4 项）：
@@ -683,8 +684,7 @@ describe('R369／#202：⑨ explorer 文件操作（树行右键菜单・新建/
     expect(opsCode, '卸载摘计时器').toContain('clearTimeout(errTimer.current)');
     // 样式块与错误色令牌（双主题各一颗——Dark Modern/Light Modern 的 errorForeground 实值）。
     expect(ideCss9Code, '.ide-op-error 样式块在场').toMatch(/\.ide-op-error\s*\{/);
-    expect(ideCss9, '暗色错误色令牌').toContain('--ide-error: #f14c4c;');
-    expect(ideCss9, '亮色错误色令牌').toContain('--ide-error: #e51400;');
+    expect(read('src/app/themeTokens.ts'), '错误色令牌两档实值（批次 A-1：值表迁 registry）').toContain("'--vv-error': { dark: '#f14c4c', light: '#e51400' },");
     // en.ts 新键（i18n 完备性闸双向咬着——缺键/缺译都红）。
     for (const k of [
       '复制路径',
@@ -1558,7 +1558,8 @@ describe('R391／#202：AI 面板 diff 预览卡（jsdiff 行级＋绿红底色�
       expect(panelR391Code, 'jsdiff 真库（⛔ 手搓 LCS）').toContain('diffLines');
       expect(panelR391Code, 'file_edit old 透传进 result').toContain('old: (e as { old?: string })');
       expect(panelR391Code, 'diff 折页独立 state').toContain('diffExpanded');
-      expect(panelR391Code, '＋绿/－红底色行').toContain('rgba(46, 160, 67, 0.18)');
+      expect(panelR391Code, '＋绿/－红底色行（批次 A-1：色值迁 registry——此处钉 token 消费）').toContain('var(--vv-diff-add-bg)');
+      expect(THEME_TOKENS['--vv-diff-add-bg'].dark, '＋绿底色实值仍对表（搬家 ⛔ 改设计）').toBe('rgba(46, 160, 67, 0.18)');
       expect(mockR391L, 'mock 事件带真旧文').toContain('old: oldCounter');
       expect(panelR391Code, '无 old＝不画 diff 卡（旧后端兼容）').toContain("typeof res?.old === 'string'");
     });
@@ -2098,5 +2099,55 @@ describe('W2／R419：duplicateFolder 目录分支——copyPath 递归核＋活
     expect(host419, '形状替身臂在场（帽/两段式/快照网 ⛔ 二写——真值归 cargo copy_path 那两案）')
       .toContain("if (m.method === 'copyPath')");
     expect(read('tests/r402-open-doc-gate.cjs'), '活闸 [15] 腿在场').toContain("hard('[15]");
+  });
+});
+
+/* 批次 A-1／#202：主题 token 管线契约——单一真源三消费（CSS 变量层／--ide-* 别名层／Monaco 主题）。
+   本块**真跑 registry 纯函数**（非读码字符串钉）：同源判据＝monacoThemeData 的颜色值逐颗等于
+   THEME_TOKENS 同档值（R364 起 Monaco 与壳两层手写色各说各话的病根在此收口）。 */
+describe('批次 A-1：主题 token 管线（themeTokens.ts 单一真源）', () => {
+  it('① buildThemeCss：两档覆写面＋别名层一颗不漏', () => {
+    const css = buildThemeCss();
+    expect(css, '暗色 :root 面').toContain(':root {');
+    expect(css, '亮色覆写面（档位属性名 ⛔ 动——app.html 先行脚本与 IdeShell dataset 咬它）').toContain("html[data-ide-theme='light'] {");
+    expect(css, 'color-scheme 两档随表（原生滚动条/表单配色跟档）').toContain('color-scheme: dark;');
+    expect(css, 'color-scheme 亮色档').toContain('color-scheme: light;');
+    expect(css, '暗色 chrome 值＝迁移前 ide.css 现读值').toContain('--vv-bg-chrome: #181818;');
+    expect(css, '亮色 chrome 值＝迁移前 ide.css 现读值').toContain('--vv-bg-chrome: #f8f8f8;');
+    for (const legacy of Object.keys(LEGACY_ALIASES)) {
+      expect(css, `别名层缺 ${legacy}（ide.css/存量内联消费落空＝样式哑火）`).toContain(`${legacy}: var(`);
+    }
+    expect(css, '--ide-error 别名指向新 token').toContain('--ide-error: var(--vv-error);');
+  });
+  it('② Monaco 与壳同源：theme 颜色＝令牌值（一处定义两处消费）', () => {
+    const dark = monacoThemeData('dark');
+    const light = monacoThemeData('light');
+    expect(dark.base).toBe('vs-dark');
+    expect(light.base).toBe('vs');
+    expect(dark.colors['editor.background'], 'Monaco 底色与壳 --vv-bg-editor 同源').toBe(THEME_TOKENS['--vv-bg-editor'].dark);
+    expect(light.colors['editor.background'], '亮档同源').toBe(THEME_TOKENS['--vv-bg-editor'].light);
+    expect(dark.colors['editor.foreground']).toBe(THEME_TOKENS['--vv-fg-editor'].dark);
+    expect(dark.colors['editorLineNumber.foreground']).toBe(THEME_TOKENS['--vv-fg-linenum'].dark);
+    expect(dark.colors['editorLineNumber.activeForeground']).toBe(THEME_TOKENS['--vv-fg-editor'].dark);
+    expect(dark.colors['editor.selectionBackground']).toBe(THEME_TOKENS['--vv-editor-selection'].dark);
+    expect(light.colors['editor.selectionBackground']).toBe(THEME_TOKENS['--vv-editor-selection'].light);
+    expect(dark.rules.map((r) => r.token), '语法四型在册').toEqual(['comment', 'keyword', 'number', 'string']);
+  });
+  it('③ 值纪律：两档实值＝迁移前现读值（搬家 ⛔ 改设计）', () => {
+    expect(THEME_TOKENS['--vv-error']).toEqual({ dark: '#f14c4c', light: '#e51400' });
+    expect(THEME_TOKENS['--vv-warning']).toEqual({ dark: '#cca700', light: '#bf8803' });
+    expect(THEME_TOKENS['--vv-accent']).toEqual({ dark: '#0078d4', light: '#005fb8' });
+    expect(THEME_TOKENS['--vv-link']).toEqual({ dark: '#4daafc', light: '#005fb8' });
+    expect(THEME_TOKENS['--vv-bg-list-active']).toEqual({ dark: '#04395e', light: '#cfe4fb' });
+    expect(THEME_TOKENS['--vv-fg-linenum']).toEqual({ dark: '#6e7681', light: '#6e7681' });
+  });
+  it('④ 装载链：main.tsx 渲染前同步注入・先行脚本链原样（⛔ 白闪）', () => {
+    const mainTsx = read('src/app/main.tsx');
+    expect(mainTsx, '令牌层装载调用在场').toContain('installThemeTokens();');
+    expect(mainTsx.indexOf('installThemeTokens();'), '注入早于 createRoot（同步顶层——⛔ 等 bootLocale 再挂）')
+      .toBeLessThan(mainTsx.indexOf('createRoot('));
+    const appHtml = read('app.html');
+    expect(appHtml, '先行脚本读同一颗档位键').toContain("localStorage.getItem('vvh.ide.theme')");
+    expect(appHtml, '先行脚本挂同一颗属性（data-ide-theme——registry 覆写面咬它）').toContain('dataset.ideTheme');
   });
 });

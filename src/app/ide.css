@@ -7,77 +7,11 @@
    ============================================================ */
 @import '@vscode/codicons/dist/codicon.css';
 
-/* ── 主题令牌：暗色（Dark Modern）＝缺省；亮色（Light Modern）＝html[data-ide-theme='light'] 覆写。
+/* ── 主题令牌：值表已迁 themeTokens.ts（批次 A-1：单一真源，同喂 Monaco）——
+      本表只消费 var：--ide-* 旧名与 :root/color-scheme 两档覆写都由 main.tsx 装载时
+      installThemeTokens() 注入的 <style id="vv-theme-tokens"> 产出（含别名层 --ide-*: var(--vv-*)）。
       切换主人＝IdeShell（localStorage 'vvh.ide.theme'＋documentElement.dataset.ideTheme），
       app.html 头部那颗先行脚本在 React 装载前就把档位挂上（⛔ 白闪）。 ─────────────────── */
-:root {
-  color-scheme: dark;
-  /* chrome 面（标题栏/活动栏/状态栏/tab 条） */
-  --ide-chrome: #181818;
-  --ide-chrome-fg: #cccccc;
-  --ide-chrome-muted: #9d9d9d;
-  --ide-chrome-inactive: #868686;
-  /* 编辑器与内容面 */
-  --ide-editor: #1f1f1f;
-  --ide-editor-fg: #cccccc;
-  --ide-editor-muted: #9d9d9d;
-  /* 强调与选择 */
-  --ide-accent: #0078d4;
-  --ide-accent-fg: #ffffff;
-  --ide-link: #4daafc;
-  /* 边与分隔 */
-  --ide-border: #2b2b2b;
-  --ide-border-strong: #454545;
-  /* 列表（侧栏树/菜单行） */
-  --ide-list-hover: #2a2d2e;
-  --ide-list-active: #04395e;
-  --ide-list-inactive-sel: #37373d;
-  /* 输入/菜单浮层 */
-  --ide-input: #313131;
-  --ide-menu: #1f1f1f;
-  --ide-menu-border: #454545;
-  --ide-menu-selected: #0078d4;
-  --ide-menu-selected-fg: #ffffff;
-  /* tab */
-  --ide-tab-active: #1f1f1f;
-  --ide-tab-inactive: #181818;
-  --ide-tab-active-top: #0078d4;
-  /* misc */
-  --ide-close-hover: #c42b1c;
-  --ide-error: #f14c4c;
-  --ide-warning: #cca700;   /* R382：面板问题行 warning 图标（editorWarning.foreground Dark Modern 实值） */
-  --ide-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-}
-html[data-ide-theme='light'] {
-  color-scheme: light;
-  --ide-chrome: #f8f8f8;
-  --ide-chrome-fg: #3b3b3b;
-  --ide-chrome-muted: #616161;
-  --ide-chrome-inactive: #868686;
-  --ide-editor: #ffffff;
-  --ide-editor-fg: #3b3b3b;
-  --ide-editor-muted: #616161;
-  --ide-accent: #005fb8;
-  --ide-accent-fg: #ffffff;
-  --ide-link: #005fb8;
-  --ide-border: #e5e5e5;
-  --ide-border-strong: #cecece;
-  --ide-list-hover: #e8e8e8;
-  --ide-list-active: #cfe4fb;
-  --ide-list-inactive-sel: #e4e6f1;
-  --ide-input: #ffffff;
-  --ide-menu: #ffffff;
-  --ide-menu-border: #cecece;
-  --ide-menu-selected: #005fb8;
-  --ide-menu-selected-fg: #ffffff;
-  --ide-tab-active: #ffffff;
-  --ide-tab-inactive: #f8f8f8;
-  --ide-tab-active-top: #005fb8;
-  --ide-close-hover: #c42b1c;
-  --ide-error: #e51400;
-  --ide-warning: #bf8803;   /* R382：同上（Light Modern 实值） */
-  --ide-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
-}
 
 /* ── 框架骨架：标题栏 35px ＋ 主体（活动栏｜侧栏｜编辑区｜AI 辅栏）＋ 状态栏 22px ────────── */
 .ide-shell {
@@ -442,7 +376,7 @@ html[data-ide-theme='light'] {
   font-size: 16px;
 }
 .tb-win-btn:hover { background: var(--ide-list-hover); }
-.tb-win-close:hover { background: var(--ide-close-hover); color: #ffffff; }
+.tb-win-close:hover { background: var(--ide-close-hover); color: var(--vv-fg-on-accent); }
 
 /* ── dockview 皮肤对接（颜色覆写对表 Dark/Light Modern） ── */
 .ide-shell .dockview-theme-vs {
@@ -599,7 +533,7 @@ html[data-ide-theme='light'] {
   width: 600px; max-width: 90vw; max-height: 420px; z-index: 3000;
   background: var(--ide-chrome); color: var(--ide-chrome-fg);
   border: 1px solid var(--ide-border); border-radius: 6px; overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--vv-shadow-palette);
 }
 .vv-palette [cmdk-input] {
   width: 100%; box-sizing: border-box; padding: 8px 12px; border: none; outline: none;

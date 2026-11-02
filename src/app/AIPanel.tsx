@@ -290,7 +290,7 @@ function AgentStatusRow() {
         </select>
       </div>
       {pending > 0 && (
-        <div data-workbench-ai-approvals style={{ marginTop: 2, color: '#f0a35e' }}>
+        <div data-workbench-ai-approvals style={{ marginTop: 2, color: 'var(--vv-fg-ai-approval)' }}>
           <span className="codicon codicon-shield" style={{ fontSize: 12, marginRight: 4 }} />
           {t('{n} 颗在途审批——审批浮卡在屏幕右下角，等人在那点头。', { n: pending })}
         </div>
@@ -408,8 +408,8 @@ function AgentToolCard(props: ToolCallMessagePartProps) {
                 {visible.map((row, i) => (
                   <div key={i} style={{
                     padding: '0 8px', fontSize: 11.5, fontFamily: "Consolas, 'Cascadia Mono', monospace", whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
-                    background: row.kind === 'add' ? 'rgba(46, 160, 67, 0.18)' : row.kind === 'del' ? 'rgba(248, 81, 73, 0.15)' : 'transparent',
-                    color: row.kind === 'del' ? 'var(--ide-error, #f85149)' : 'inherit',
+                    background: row.kind === 'add' ? 'var(--vv-diff-add-bg)' : row.kind === 'del' ? 'var(--vv-diff-del-bg)' : 'transparent',
+                    color: row.kind === 'del' ? 'var(--vv-error)' : 'inherit',
                   }}>{row.text}</div>
                 ))}
                 {rows.length > 8 && (
