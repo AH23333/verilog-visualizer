@@ -256,6 +256,44 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     // reveal 到行的真值归格内 Monaco——R384 那条链 [12] 已真过）。
     await page.locator('[data-workbench-panel-row-config]', { hasText: '.vv/project.json' }).first().click();
     const projActive13 = await waitUntil(page, () => ((document.querySelector('.dv-tab.dv-active-tab') || {}).textContent || '').includes('project.json'), { timeout: 8000 });
+    // W2／R418·MAP#15 深验：统一树 .djs 右键「设为部件／取消部件」活证——成对动词两颗在场
+    // （data-vv-item 稳定锚）＋点「设为部件」＝setDocRole 真发到宿主边界（deskReadout 记账
+    // {doc, role:'part'}）＋回包 receipt 被吃掉（错误脸零）。反钉（同是可绑域只差 .djs）：
+    // examples/example_and.v（[8] 成功腿落的那颗）右键只长「固化自动绑定」⛔ 长角色两颗
+    // ——角色是画布域的身份（isBindablePath 分流之后再走 .djs 那一刀）。
+    // ⚠ roles 写层表＋siblings 推送＋拒单四臂的真值归 cargo set_doc_role 两案；本闸只钉
+    //   UI 线到宿主边界这一段（假绿闸教训：断言对象必须真发生）。
+    const perr14 = perr.length;
+    const roleRow14 = page.locator('[data-workbench-section="u"] .ide-node', { hasText: 'demo.djs' }).first();
+    await roleRow14.waitFor({ timeout: 8000 });
+    let bb14 = await roleRow14.boundingBox();
+    for (let r14 = 0; r14 < 6 && !bb14; r14++) { await sleep(300); bb14 = await roleRow14.boundingBox(); }
+    await page.mouse.click(bb14.x + bb14.width / 2, bb14.y + bb14.height / 2, { button: 'right' });
+    await page.waitForSelector('[data-context-menu][data-menu-id="explorer-ops"] [data-vv-item="explorer-role-part"]', { timeout: 8000 });
+    await page.waitForSelector('[data-context-menu][data-menu-id="explorer-ops"] [data-vv-item="explorer-role-circuit"]', { timeout: 8000 });
+    await page.click('[data-context-menu][data-menu-id="explorer-ops"] [data-vv-item="explorer-role-part"]');
+    let roleCall14 = null;
+    for (let i14 = 0; i14 < 40 && !roleCall14; i14++) {
+      const ro14 = await DESK.deskReadout(page);
+      roleCall14 = ro14.calls.find((c) => c.method === 'setDocRole') || null;
+      if (!roleCall14) await sleep(250);
+    }
+    const roleOk14 = roleCall14 ? (await DESK.deskReadout(page)).replies.some((r) => r.method === 'setDocRole' && r.data && r.data.doc === 'demo.djs' && r.data.role === 'part') : false;
+    const roleErrClean14 = await waitUntil(page, () => ![...document.querySelectorAll('[data-workbench-op-error]')].some((el) => el.offsetParent !== null), { timeout: 10000 });
+    // 反钉：本腿自造一颗 .v（节头「新建文件」钮→createFile→根层刷新——[8] 落的 examples 夹
+    // 不经刷新进不了懒根树，⛔ 依赖那颗时序），右键 walk.v——固化在场、角色两颗 ⛔ 在场。
+    await page.click('[data-workbench-section="u"] [data-workbench-op-new-file]');
+    await page.waitForSelector('[role="dialog"] input', { timeout: 8000 });
+    await page.fill('[role="dialog"] input', 'walk.v');
+    await page.keyboard.press('Enter');
+    const vRowShown14 = await waitUntil(page, () => [...document.querySelectorAll('[data-workbench-section="u"] .ide-node-name')].some((n) => (n.textContent || '').trim() === 'walk.v'), { timeout: 8000 });
+    const vRow14 = page.locator('[data-workbench-section="u"] .ide-node', { hasText: 'walk.v' }).first();
+    let vbb14 = await vRow14.boundingBox();
+    for (let r14b = 0; r14b < 6 && !vbb14; r14b++) { await sleep(300); vbb14 = await vRow14.boundingBox(); }
+    await page.mouse.click(vbb14.x + vbb14.width / 2, vbb14.y + vbb14.height / 2, { button: 'right' });
+    await page.waitForSelector('[data-context-menu][data-menu-id="explorer-ops"] [data-vv-item="explorer-materialize"]', { timeout: 8000 });
+    const vRoleAbsent14 = await page.evaluate(() => !document.querySelector('[data-context-menu][data-menu-id="explorer-ops"] [data-vv-item="explorer-role-part"]')
+      && !document.querySelector('[data-context-menu][data-menu-id="explorer-ops"] [data-vv-item="explorer-role-circuit"]'));
     let pass = 0; let fail = 0;
     const hard = (name, cond, why) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + ' :: ' + why); } };
     hard('[1] 双击开格真开出来（dv>0・tab 有 demo.djs）', dump.dv > 0 && dump.bodyHasDemo, JSON.stringify(dump).slice(0, 160));
@@ -271,6 +309,7 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     hard('[11] 那两颗配置档在源码格两张脸：失败腿＝"红线读不到"上屏＋只读那一句在场；成功腿＝readAnyText 到宿主＋checkConfigText 交的是编辑器正文＋屏幕上长出红色波浪线（W3／R415 活证）', !!cfgErrShown11 && !!roRo11 && !!cfgCall11 && bodyFed11 && !!cfgCall11b && readAny11 && !!squiggle11, 'errFace=' + cfgErrShown11 + ' readonly=' + roRo11 + ' callA=' + JSON.stringify(cfgCall11 && cfgCall11.args).slice(0, 80) + ' callB=' + JSON.stringify(cfgCall11b && cfgCall11b.args).slice(0, 50) + ' readAny=' + readAny11 + ' squiggle=' + squiggle11);
     hard('[12] 层表可编辑脸（roles 词错＝黄线，无只读句）＋声明档只读脸（坏 JSON＝红线）（W4／R416 活证）', metaSquiggle12 && metaNoRo12 && !!metaCall12 && metaFed12 && projSquiggle12 && projRo12 && !!projCall12, 'metaSq=' + metaSquiggle12 + ' metaNoRo=' + metaNoRo12 + ' metaCall=' + JSON.stringify(metaCall12 && metaCall12.args).slice(0, 70) + ' projSq=' + projSquiggle12 + ' projRo=' + projRo12 + ' projCall=' + JSON.stringify(projCall12 && projCall12.args).slice(0, 60));
     hard('[13] 问题面板落行：配置档告警长成面板行（≥3 行・声明档行在场・徽章计数）＋点行开到那颗档（W4／R417 活证）', cfgRows13 && !!projRowText13 && badge13 >= 3 && projActive13, 'rows=' + cfgRows13 + ' projRow=' + !!projRowText13 + ' badge=' + badge13 + ' active=' + projActive13);
+    hard('[14] 统一树 .djs 右键角色两颗：「设为部件」真发 setDocRole 到宿主（doc/role 实参・回包被吃・错误脸零）＋.v 行反钉只长固化 ⛔ 长角色（W2·MAP#15 深验活证）', !!roleCall14 && roleCall14.args.doc === 'demo.djs' && roleCall14.args.role === 'part' && roleOk14 && roleErrClean14 && vRowShown14 && vRoleAbsent14 && perr.length === perr14, 'call=' + JSON.stringify(roleCall14).slice(0, 90) + ' ok=' + roleOk14 + ' errClean=' + roleErrClean14 + ' vRow=' + vRowShown14 + ' vRoleAbsent=' + vRoleAbsent14 + ' perr+=' + (perr.length - perr14));
     console.log(pass + ' PASS / ' + fail + ' FAIL');
     process.exit(fail === 0 ? 0 : 1);
   } catch (e) { console.log('  FAIL 闸炸 ::', String(e).slice(0, 160)); process.exitCode = 1; } finally { await browser.close().catch(() => {}); server.kill('SIGTERM'); }

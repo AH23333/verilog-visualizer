@@ -57,7 +57,7 @@ async function installDeskOps(page, spec) {
       if (!rel || rel.startsWith('/') || /^[a-zA-Z]:/.test(rel) || rel.split('/').includes('..')) return null;
       return rel;
     };
-    const DESK = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'writeTextFile', 'materializeBindings', 'childrenOf', 'initProject', 'openExamples', 'revealPath', 'revealProjectDir', 'checkConfigText', 'readAnyText'];
+    const DESK = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'writeTextFile', 'materializeBindings', 'childrenOf', 'initProject', 'openExamples', 'revealPath', 'revealProjectDir', 'checkConfigText', 'readAnyText', 'setDocRole'];
     // 应答走与真壳同一条线：webview 侧 rpc() 认 window 上的 message 事件（tauri 垫片最后也是 dispatch 到这）。
     const reply = (m, data, err) => setTimeout(() => window.dispatchEvent(new MessageEvent('message',
       err ? { data: { vvh: 'res', id: m.id, ok: false, error: err } }
@@ -305,6 +305,25 @@ async function installDeskOps(page, spec) {
           return done(m, m.method, { kind: 'meta', notes }) || true;
         }
         return deny(m, m.method, `[API_BAD_ARGS] checkConfigText 没做：${rel} 不是那几颗配置档（.vv/api.json・.vv/api.grants.json・.vv/project.json・任意目录的 .verilogviz.json）`) || true;
+      }
+      // W2／R418·MAP#15 深验随行：统一树 .djs 右键「设为部件／取消部件」的宿主腿——**形状替身**
+      // （真语义＝protocol.rs::set_doc_role_at：写本层表 roles 段＋缺席表建一张＋写完推 siblings；
+      // 拒单四臂〔role 词表／非 .djs／跳过的目录集／盘上不在〕＋写盘的真值归 cargo set_doc_role 那两案
+      // 〔set_doc_role_writes_the_roles_section…＋set_doc_role_refuses_bad_role…〕——
+      // 这里⛔ 二写 roles 落盘，只交回包形状 ⇔ desktop.ts 的 DocRoleReceipt＋真宿主回包的 table 字段）。
+      // 域界校验照真宿主同一副（词表只认 part|circuit・只认 .djs・不在假盘＝NOT_FOUND——
+      // 镜像真分支第一错，materializeBindings 同款纪律）；fail.role 是活闸喂失败脸的注入口。
+      if (m.method === 'setDocRole') {
+        if (fail.role) return deny(m, m.method, String(fail.role)) || true;
+        const rel = badRel(args.doc);
+        if (rel === null) return deny(m, m.method, `[API_BAD_ARGS] setDocRole 收到 ${String(args.doc)}：空串、绝对路径、盘符或 \`..\` 穿越`) || true;
+        const role = String(args.role || '');
+        if (role !== 'part' && role !== 'circuit') return deny(m, m.method, `[API_BAD_ARGS] setDocRole 的 role 只认 "part"|"circuit"（收到 ${role}）`) || true;
+        if (!/\.djs$/i.test(rel)) return deny(m, m.method, `[API_BAD_REQUEST] setDocRole 只认画布文档 .djs（收到 ${rel}）——部件角色是画布域的身份`) || true;
+        const fs = readFs();
+        if (!(rel in fs)) return deny(m, m.method, `[API_NOT_FOUND] setDocRole 没设：${rel} 不在盘上`) || true;
+        const dir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
+        return done(m, m.method, { doc: rel, role, table: dir ? dir + '/.verilogviz.json' : '.verilogviz.json' }) || true;
       }
       if (m.method === 'openExamples') {
         if (fail.example) return deny(m, m.method, String(fail.example)) || true;

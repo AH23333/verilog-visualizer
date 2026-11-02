@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R418（W2 顺带腿）：togglePartRole 深验——桌面角色链等价判据落账＋活证补腿（2026-11-02）
+
+- **MAP #15 旧判过时**（🟡B「SandboxCanvas 右键有角色字样」＝R362 推翻前的旧 grep）：现读 SandboxCanvas 无角色入口；桌面角色链实在**统一树 .djs 右键两颗**（ExplorerOps R387 落）——深验首课再证「账面⛔ 当真实」。
+- **等价性三判全立**：①功能面等价——两侧都能把 .djs 标/取消 part 角色（扩展壳一颗 toggle 命令・桌面两颗菜单）＋角色喂画布打分管（getCircuitsSet→customEditors・doc_role_of→siblings role）；②**载体偏差＝在案裁决**（protocol.rs doc_role_of 头注：扩展壳存项目根表 `circuits` 排除名单〔缺省全 part〕・桌面存本层表 `roles` 正向 map〔缺席＝part〕——同档两字段两壳各读各的互不串账，改回摆裁决的改动点〔doc_role_of＋set_doc_role_at 两颗函数〕已书面标注）；③形差在案——扩展壳 sandboxFiles:245 一颗 toggle 的 why（⛔ 互斥两颗都常驻菜单的观测歧义）管不到桌面那对（「设为部件」/「取消部件」＝**成对动词**，动作独立成立且 setDocRole 幂等，非互斥同文案对）。
+- **缺腿＝活证，本批补**：_deskhost DESK 名册添 `setDocRole`＋**形状替身臂**（域界照真宿主同一副：role 词表只认 part|circuit・只认 .djs・不在假盘 NOT_FOUND・fail.role 注入口；⛔ 二写 roles 落盘/siblings 推送——真值归 cargo `set_doc_role_writes_…`＋`set_doc_role_refuses_…` 两案）；r402 新 **[14]**：.djs 右键两颗在场（data-vv-item 稳定锚）＋点「设为部件」＝setDocRole 真发宿主边界 {doc, role:'part'}＋回包被吃・错误脸零＋**.v 行反钉**（本腿自造 walk.v——节头新建文件→根层刷新；首版想点 [8] 落的 examples 夹，懒根不经刷新进不了树，改自造不依赖那颗时序；同是可绑域只差 .djs：只长「固化自动绑定」⛔ 长角色两颗）。
+- **测试面**：ideShell R418a（桌面脸两颗＋.djs 分流锚）/R418b（载体偏差头注在案＋替身臂＋活闸腿锚）。
+- **台账**：PF §8IU・MAP #15 🟡→✅＋W2 行随迁（顺带验剩 5/6/18 三项）・HANDOFF I8 与基线读数随迁。
+- 读数（本批亲跑）：cargo **208/208**・vitest **1003/1003（67 档）**・`pnpm build`＋`ext:check` rc0・r401 2/2・r402 **14/14**・r164 30/30・r369 13/13・r370 9/9。
+
+---
+
 ## [未发布 Unreleased] — R417（W4 收尾）：问题面板落行——配置档告警长成问题面板的行（模块级活账 store）（2026-11-02）
 
 - **为什么是 store 而⛔ 又一条窗口事件**：告警产在**开着的源码格**里（600ms 防抖每拍 checkConfigText→notesToMarks），问题面板随 panelOpen 挂/卸——面板收着的那阵子事件就丢（编辑器还开着、检查照跑）。新档 `src/app/configProblems.ts`＝模块级单例（Map＋listener Set；publish/clear/snapshot/subscribe 四颗 API）：面板挂载＝snapshot 全量＋订阅跟进；编辑器卸载（tab 关掉）＝clear 收走那颗的行（VS Code 同款语义：文件关了，诊断就不在面板上）；没在账上的 clear＝无害 no-op（⛔ 空通知惊扰订阅者）。

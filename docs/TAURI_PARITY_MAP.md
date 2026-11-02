@@ -18,7 +18,7 @@
 | 10 | revealProjectDir | ✅A（R412 树里那颗＋R413 工程根那颗，§8IO／§8IP）| 路线改口兑现：机制⛔ 新写——`reveal_path_at` 交调用方指名的**根相对名**（判据＝现成的 `api_rel`，⛔ 用建议名那颗 `sanitize_rel`＝#112① 的分工）、`reveal_project_dir_at` **无实参**（root 归宿主拿，与 `revealLastExport` 同款更强的闸），效应都走 `explorer_select_arg`／裸路径＋`fx.open_path`（R212 那两条腿）。脸＝统一树与旧分节树各一颗「在文件管理器里显示」＋Home 一颗「打开工程目录」（多选灰掉，⛔ 默默只亮第一颗；`noProjectChosen` 那档两颗都收起＝⛔ 假入口）；活闸 r402 **[9]/[10]** 各两张脸。**屏幕上真开出那扇 OS 窗＝真机点验那一格**（假浏览器里没有 OS）。Cargo.toml／package.json 现读⛔ `plugin-opener`（ideShell R412b 反钉）|
 | 11 | openDoc | ✅B 统一树点行开格（R390 在册）| — |
 | 12-14 | rename/delete/duplicate | ✅A（r369 右键链实跑）ExplorerOps（R387 粘贴语义批）| — |
-| 15 | togglePartRole | 🟡B SandboxCanvas 右键有"角色"字样（grep 现读）——是否等价扩展壳那颗，候 W2 深验（本轮未动）|
+| 15 | togglePartRole | ✅A（R418 深验销，§8IU）：旧判「SandboxCanvas 右键有角色字样」系 R362 推翻前旧 grep——现读 SandboxCanvas 无角色入口，桌面脸＝统一树 .djs 右键**成对动词两颗**（设为部件/取消部件，R387 落）；**载体偏差＝在案裁决**（doc_role_of 头注：扩展壳存项目根表 `circuits` 排除名单・桌面存本层表 `roles` 正向 map，两壳各读各的字段互不串账，改回摆的改动点已标注）；形差在案（扩展壳一颗 toggle〔消互斥观测歧义〕・桌面两颗成对动词自释非互斥对）；证据＝cargo 两案（写 roles 段＋siblings 读回＋拒单四臂）＋单元名册（ideShell 桥・DESK_LOCAL_RPC 两份）＋活证 r402 [14]（.v 行反钉：只长固化 ⛔ 长角色）| — |
 | 16 | bindParts | ✅B R387 绑定向导/菜单 | — |
 | 17 | openModuleAt | ✅B 跳源码行（问题面板批）| — |
 | 18 | openModuleItem | 🟡 modules 树在；点行开源码格待核 | W2 验 |
@@ -45,7 +45,7 @@
 
 ## 波次（#203 的子账，逐波销）
 - **W1 全局编译入口**：Palette 加 compileAndShow 颗（经统一总线派给活动画布格；无画布时置灰说真话）。
-- **W2 树操作补齐**：新建文件夹节头钮＋duplicateFolder（目录复制＝宿主 FS 批 copy 递归核）＋"打开示例"面板可裁入 W3；顺带验 5/6/15/18 四项成色。
+- **W2 树操作补齐**：新建文件夹节头钮＋duplicateFolder（目录复制＝宿主 FS 批 copy 递归核）＋"打开示例"面板可裁入 W3；顺带验 5/6/18 三项成色（#15 R418 已销）。
 - **W3 缺脸的在册 RPC**：materializeBindings ✅（R407 整链六步落，§8IK）＋initProject ✅（R409 桌面整链落，§8IM）＋示例画廊 ✅（R411 桌面整链落，§8IN——「三颗缺脸实为缺宿主实现」那一族到此收官）＋revealInOS ✅（R412 桌面门落，§8IO——deskLocal 接现成 explorer 腿，⛔ 动契约・⛔ 引插件：MAP #10 那句"这条路要动契约"⛔ 当事实念）。
 - **W4 jsonValidation 轻量档**：✅ 收官（R415 两颗＋R416 两颗＝4 颗 schema 的编辑器红线全落，回执 per-note 严重度；层表那张脸＝真编辑器「保存前校验」正主；R417 问题面板落行＝「问题」tab 的行与波浪线同一颗 marks——模块级活账 store，两源互不遮，行可点跳档）。
 

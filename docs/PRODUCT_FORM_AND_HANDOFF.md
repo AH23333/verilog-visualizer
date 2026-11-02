@@ -3989,3 +3989,12 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **读数（本批亲跑）**：cargo **208/208**・vitest **1001/1001（67 档）**・`pnpm build`＋`ext:check` rc0・r401 2/2・r402 **13/13**・r164 30/30・r369 13/13・r370 9/9。
 - **队列现读（下一刀）**：W4 收官 ⇒ 下一刀＝togglePartRole 深验（W2 顺带腿）→ duplicateFolder 目录分支；#202 主战役照主控；#203 波次账随销（W4 本批收官）；#161 人工逐批口径；#181 每会话手工核。在册四颗＝#202／#203／#161／#181。⚠ 两处只改一处必红。⛔ push。
 
+## 8IU. R418（W2 顺带腿）：togglePartRole 深验——桌面角色链等价判据落账＋活证补腿（2026-11-02）
+
+- **本节为何存在**：MAP #15 旧判 🟡B「SandboxCanvas 右键有『角色』字样——候 W2 深验」——账面过时（R362 推翻前的旧 grep）：现读 SandboxCanvas 无角色入口，桌面角色链实在**统一树 .djs 右键成对动词两颗**（ExplorerOps R387 落）。深验三判全立、缺的活证本批补齐——MAP #15 销。
+- **等价性三判**：①功能面等价——两侧都能把 .djs 标/取消 part 角色＋角色喂画布打分管（扩展壳 getCircuitsSet→customEditors；桌面 doc_role_of→siblings role）；②**载体偏差＝在案裁决**（protocol.rs doc_role_of 头注：扩展壳存**项目根**表 `circuits` 排除名单〔缺省全 part〕，桌面存**本档所在目录**表 `roles` 正向 map〔缺席＝part〕——同档两字段两壳各读各的互不串账，改回摆裁决的改动点〔doc_role_of＋set_doc_role_at 两颗函数〕已书面标注）；③形差在案——扩展壳 sandboxFiles 一颗 toggle 的 why（⛔ 互斥两颗都常驻菜单的观测歧义）管不到桌面那对（「设为部件」/「取消部件」＝**成对动词**，动作独立成立且 setDocRole 幂等，非互斥同文案对）。
+- **活证补腿**：_deskhost DESK 名册添 `setDocRole`＋**形状替身臂**（域界照真宿主同一副：role 词表 part|circuit・只认 .djs・不在假盘 NOT_FOUND・fail.role 注入口；⛔ 二写 roles 落盘/siblings 推送——真值归 cargo `set_doc_role_writes_…`＋`set_doc_role_refuses_…` 两案）；r402 新 **[14]**：.djs 右键两颗在场（data-vv-item 稳定锚）＋点「设为部件」＝setDocRole 真发宿主边界 {doc, role:'part'}＋回包被吃・错误脸零＋**.v 行反钉**（本腿自造 walk.v——节头新建文件→根层刷新；首版想点 [8] 落的 examples 夹，懒根不经刷新进不了树，改自造不依赖那颗时序；同是可绑域只差 .djs：只长「固化自动绑定」⛔ 长角色两颗）。
+- **测试面**：ideShell R418a（桌面脸两颗＋.djs 分流锚）/R418b（载体偏差头注在案＋替身臂＋活闸腿锚）。
+- **读数（本批亲跑）**：cargo **208/208**・vitest **1003/1003（67 档）**・`pnpm build`＋`ext:check` rc0・r401 2/2・r402 **14/14**・r164 30/30・r369 13/13・r370 9/9。
+- **队列现读（下一刀）**：togglePartRole 深验已销 ⇒ 下一刀＝duplicateFolder 目录分支（MAP 那行的目录腿）；#202 主战役照主控；#203 波次账随销（W2 顺带腿本批销一颗）；#161 人工逐批口径；#181 每会话手工核。在册四颗＝#202／#203／#161／#181。⚠ 两处只改一处必红。⛔ push。
+

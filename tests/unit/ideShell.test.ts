@@ -2041,3 +2041,31 @@ describe('W4／R417：问题面板落行——配置档告警长成问题面板�
     expect(read('tests/r402-open-doc-gate.cjs'), '活闸 [13] 腿在场').toContain("hard('[13]");
   });
 });
+
+describe('W2／R418：togglePartRole 深验——桌面角色链等价判据落账＋活证锚（MAP #15）', () => {
+  // MAP#15 旧判「SandboxCanvas 右键有『角色』字样」系 R362 推翻前的旧 grep——现读 SandboxCanvas
+  // 无角色入口；桌面脸＝统一树 .djs 右键**成对动词两颗**（R387 落）。深验三判：
+  // ①功能面等价（两侧都能标/取消 part 角色＋角色喂画布打分管：扩展壳 getCircuitsSet→customEditors・
+  //   桌面 doc_role_of→siblings role）；②载体偏差＝**在案裁决**（扩展壳存项目根表 circuits 排除名单・
+  //   桌面存本层表 roles 正向 map——两壳各读各的字段互不串账，改回摆裁决的改动点已书面标注）；
+  // ③形差在案（扩展壳一颗 toggle〔其 why 是消「互斥两颗都常驻」的观测歧义〕・桌面两颗成对动词自释
+  //   非互斥对——那条 why 管不到它）。缺的是活证——R418 补：替身臂＋r402 [14]。
+  const ops418 = stripComments(read('src/app/ExplorerOps.tsx'));
+  const host418 = read('tests/_deskhost.cjs');
+
+  it('R418a 桌面脸两颗＋域分流：.djs 长角色两颗（part/circuit 各一发）・成对动词非互斥对', () => {
+    expect(ops418, '「设为部件」那颗（data-vv-item 稳定锚——活闸按此认项）')
+      .toContain("{ id: 'explorer-role-part', label: t('设为部件'), action: () => run(bridgeSetDocRole(rel, 'part')) }");
+    expect(ops418, '「取消部件」那颗走 circuit').toContain("{ id: 'explorer-role-circuit', label: t('取消部件'), action: () => run(bridgeSetDocRole(rel, 'circuit')) }");
+    expect(ops418, '角色两颗长在 .djs 那一刀（isBindablePath 分流之后再分流——源码档⛔ 参与）')
+      .toContain('if (/\\.djs$/i.test(rel)) {');
+  });
+
+  it('R418b 载体偏差在案＋替身臂＋活闸腿：书面 why 头注在场・替身 ⛔ 二写 roles 落盘・[14] 腿在册', () => {
+    const proto418 = read('src-tauri/src/protocol.rs');
+    expect(proto418, '存储偏差的书面 why（doc_role_of 头注正本——深验判据②的书证）').toContain('互不串账');
+    expect(host418, '形状替身臂在场（写盘/siblings/拒单四臂的真值归 cargo set_doc_role 两案）')
+      .toContain("if (m.method === 'setDocRole')");
+    expect(read('tests/r402-open-doc-gate.cjs'), '活闸 [14] 腿在场').toContain("hard('[14]");
+  });
+});
