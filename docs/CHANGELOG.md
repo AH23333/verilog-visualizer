@@ -7,6 +7,18 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R417（W4 收尾）：问题面板落行——配置档告警长成问题面板的行（模块级活账 store）（2026-11-02）
+
+- **为什么是 store 而⛔ 又一条窗口事件**：告警产在**开着的源码格**里（600ms 防抖每拍 checkConfigText→notesToMarks），问题面板随 panelOpen 挂/卸——面板收着的那阵子事件就丢（编辑器还开着、检查照跑）。新档 `src/app/configProblems.ts`＝模块级单例（Map＋listener Set；publish/clear/snapshot/subscribe 四颗 API）：面板挂载＝snapshot 全量＋订阅跟进；编辑器卸载（tab 关掉）＝clear 收走那颗的行（VS Code 同款语义：文件关了，诊断就不在面板上）；没在账上的 clear＝无害 no-op（⛔ 空通知惊扰订阅者）。
+- **一笔真源两处消费**：IdeShell runCheck `.then` 把 notesToMarks 提出成 `const marks` 一颗 → 先 `publishConfigProblems` 入账、后 `setModelMarkers` 画线——面板⛔ 自己再发一枪 checkConfigText＝第二份判据；catch 腿⛔ publish（旧 markers/旧行照留＝Monaco 一致语义）。Monaco markers 直读方案已否：`monaco.editor.create` 的匿名 model 映射不到 path。
+- **两源互不遮**（BottomPanel 头注「唯一数据源」改两源分工注）：源①编译留档照旧（读失败错误脸时配置行照显示）；配置行在前留档行在后；徽章＝两源合计；空态＝两源皆空才说「没有问题。」。**i18n 首跑抓的一颗**：旧键「没有编译问题。」并非本面板独占——画布诊断区（CanvasApp）那处在用，两键并存（差点按账面独占误删成缺英文项红脸）。
+- **行可点**：配置行锚 `data-workbench-panel-row-config`，点击→`requestIdeOpen({kind:'src', path, line})`→openSource 既有格 updateParameters＋focus（R384 那条链现成；reveal 真值归格内 Monaco）。
+- **测试面**：ideShell R417a（store 四颗真跑——单例用完收尾，⛔ 留脏账给别家 describe）/R417b（接线：marks 单颗变量・publish 紧挨画线・卸载 clear）/R417c（双源分工・锚・徽章・空态・面板侧旧键反钉）；⑭ 头注与 ⑭c 标签随迁「源①」（口径随形态）；r402 新 **[13]**（行 ≥3・声明档行在场・徽章计数・点行 active tab 换名——照 [12] 的 offsetParent 纪律收窄可见性）。
+- **台账**：PF §8IT・MAP #43/#50 随迁（4 条 schema 红线＋问题面板落行全落——W4 收官）・HANDOFF I8 与基线读数随迁。
+- 读数（本批亲跑）：cargo **208/208**・vitest **1001/1001（67 档）**・`pnpm build`＋`ext:check` rc0・r401 2/2・r402 **13/13**・r164 30/30・r369 13/13・r370 9/9。
+
+---
+
 ## [未发布 Unreleased] — R416（W4 后半）：另两颗 schema 的红线——层表（任意层）＋声明档（#148），回执演进 per-note（2026-11-02）
 
 - **为什么动回执形状**：api/grants 的坏＝整份⛔ 生效，`{notes[], ineffective}` 那颗顶层布尔盖得住；层表不然——`bindings_chain` 整层静默跳过（红）与 `doc_role_of` 把 "Circuit" 降成 part（黄）**同帧共存** ⇒ 严重度折进每句 `{message, error}`（原顶层 `ineffective` 退役），deskLocal 非契约演进合法。四臂（api/grants/meta/project）共用一颗 `let note` 闭包钉形状，⛔ 各拼各的。

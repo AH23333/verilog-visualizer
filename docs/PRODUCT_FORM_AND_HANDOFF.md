@@ -3978,3 +3978,14 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **读数（本批亲跑）**：cargo **208/208**・vitest **998/998（67 档）**・`pnpm build`＋`ext:check` rc0・r401 2/2・r402 **12/12**・r164 30/30・r369 13/13・r370 9/9。
 - **队列现读（下一刀）**：W4 收尾＝问题面板落行（R417——BottomPanel 现读唯一数据源是编译日志快照，问题清单要长出自己的宿主读数；§8I31 那颗「问题」tab 的真数据源）；再后＝togglePartRole 深验＋duplicateFolder 目录分支；#202 主战役照主控；#203 波次账随销；#161 人工逐批口径；#181 每会话手工核。在册四颗＝#202／#203／#161／#181。⚠ 两处只改一处必红。⛔ push。
 
+## 8IT. R417（W4 收尾）：问题面板落行——配置档告警长成「问题」tab 的行（2026-11-02）
+
+- **本节为何存在**：§8IS 收完 4 颗 schema 的编辑器红线，MAP #43 那条还剩半句——「问题」tab 现读唯一数据源是编译日志快照（bridgeCompileLogSnapshot），配置档的红黄线只活在 Monaco 波浪线里、面板上没有行。本刀＝W4 收官。
+- **为什么是 store 而⛔ 又一条窗口事件**：告警产在**开着的源码格**里（600ms 防抖每拍 checkConfigText→notesToMarks），问题面板随 panelOpen 挂/卸——面板收着的那阵子事件就丢（编辑器还开着、检查照跑）。模块级单例 `src/app/configProblems.ts`（Map＋listener Set；publish/clear/snapshot/subscribe 四颗 API）把这笔账常驻内存：面板挂载＝snapshot 全量＋订阅跟进；编辑器卸载（tab 关掉）＝clear 收走那颗的行（VS Code 同款语义：文件关了，诊断就不在面板上）；没在账上的 clear＝无害 no-op。
+- **一笔真源两处消费**：runCheck `.then` 里提出 `const marks = notesToMarks(text, r.notes)` 一颗 → 先 publishConfigProblems 入账、后 setModelMarkers 画线——同一颗 marks；面板⛔ 自己再发一枪 checkConfigText＝第二份判据。catch 腿⛔ publish（旧 markers/旧行照留＝Monaco 一致语义）。Monaco markers 直读方案已否：`monaco.editor.create` 的匿名 model 映射不到 path。
+- **两源互不遮**：源①编译留档照旧（读失败错误脸时配置行照显示）；配置行在前留档行在后；徽章＝两源合计；空态＝两源皆空才说「没有问题。」——旧键「没有编译问题。」仍归画布诊断区那处在用（两键并存；i18n 完备性闸双向咬口首跑抓的正是这颗：账面以为旧键只此一处）。
+- **行可点**：`data-workbench-panel-row-config` 行点击→`requestIdeOpen({kind:'src', path, line})`→openSource 既有格 updateParameters＋focus（R384 那条链现成；reveal 真值归格内 Monaco）。
+- **测试面**：ideShell R417a（store 四颗真跑·单例用完收尾）/R417b（接线：marks 单颗变量·publish 紧挨画线·卸载 clear）/R417c（双源分工·锚·徽章·空态·面板侧旧键反钉）；⑭ 头注与 ⑭c 标签随迁「源①」；r402 新 **[13]**（行 ≥3・声明档行在场・徽章计数・点行 active tab 换名——照 [12] 的 offsetParent 纪律）。
+- **读数（本批亲跑）**：cargo **208/208**・vitest **1001/1001（67 档）**・`pnpm build`＋`ext:check` rc0・r401 2/2・r402 **13/13**・r164 30/30・r369 13/13・r370 9/9。
+- **队列现读（下一刀）**：W4 收官 ⇒ 下一刀＝togglePartRole 深验（W2 顺带腿）→ duplicateFolder 目录分支；#202 主战役照主控；#203 波次账随销（W4 本批收官）；#161 人工逐批口径；#181 每会话手工核。在册四颗＝#202／#203／#161／#181。⚠ 两处只改一处必红。⛔ push。
+

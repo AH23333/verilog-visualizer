@@ -58,6 +58,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { publishConfigProblems, clearConfigProblems, snapshotConfigProblems, subscribeConfigProblems } from '../../src/app/configProblems';   // R417：活账单例真跑（用完收尾——⛔ 留脏账给别家 describe）
 
 const REPO = join(__dirname, '..', '..');
 const read = (p: string): string => {
@@ -1183,7 +1184,8 @@ describe('R381／#202：命令面板＋文件快开（cmdk 双模）', () => {
  *     「切换问题面板」（TitleBar 真 toggle 带勾态）＋命令面板 view.panel＋全局键表 Ctrl+J・
  *   b 高度：默认 200・可拖 100–400（PANEL_MIN/PANEL_MAX＋clampPanel 单主人＋pointer capture＋
  *     回调版落盘 'vvh.wb.panelHeight'＋CSS var --ide-panel-h 下发——侧栏 resizer 同款手法）・
- *   c 数据链（诚实版）：唯一数据源＝bridgeCompileLogSnapshot（宿主 .vv/logs 留档）＋刷新三触发
+ *   c 数据链（诚实版）：源①＝bridgeCompileLogSnapshot（宿主 .vv/logs 留档；R417 起另有源②＝
+ *     配置档告警活账——判据见文末 R417 describe）＋刷新三触发
  *     （挂载/手动刷新钮/vv-compile-done 窗口事件——共用 refresh 主人）＋两 tab（问题行＝icon＋
  *     文件:行＋消息三列・空态／输出＝等宽滚动区）＋读失败错误脸（诊断留档读不出：why——⛔ 静默
  *     空面板装没事）・
@@ -1248,7 +1250,7 @@ describe('R382／#202：⑭ 底部面板区（问题/输出两 tab——可开�
   it('⑭c BottomPanel 结构与数据链（两 tab/三列行/空态/刷新钮/三触发/读失败错误脸）', () => {
     const bp = readPanel();
     const bpCode = stripComments(bp);
-    expect(bpCode, '唯一数据源＝bridgeCompileLogSnapshot（宿主 .vv/logs 留档——上次编译的真档）').toContain('bridgeCompileLogSnapshot()');
+    expect(bpCode, '源①＝bridgeCompileLogSnapshot（宿主 .vv/logs 留档——上次编译的真档；R417 起另有源②活账）').toContain('bridgeCompileLogSnapshot()');
     // 两 tab（问题/输出）——tab 锚双值（VS Code 面板横排）。
     for (const v of ['problems', 'output']) {
       expect(bpCode, `tab 锚 ${v}`).toContain(`data-workbench-panel-tab="${v}"`);
@@ -1978,5 +1980,64 @@ describe('W4／R416：另两颗 schema 的红线——层表 `.verilogviz.json`�
     expect(host416, '替身回执 per-note（与 desktop.ts 同形）').toContain('const note = (message, error) => ({ message, error });');
     // 活闸 [12]：层表那张可编辑脸＋告警线真上屏（r402 [11] 钉的是 `.vv` 族只读脸那族）。
     expect(read('tests/r402-open-doc-gate.cjs'), '活闸 [12] 腿在场').toContain("hard('[12]");
+  });
+});
+
+describe('W4／R417：问题面板落行——配置档告警长成问题面板的行（活账 store）', () => {
+  // R415/R416 把告警画进 Monaco 波浪线就停了：问题面板那 tab 还只认编译留档，配置档的红黄线
+  // 在面板上没有行——VS Code「Problems 视图」那半缺着。R417 补**落行**：告警产在开着的源码格
+  // 里（面板可能收着——窗口事件会丢）⇒ 模块级单例 store 常驻这笔账（挂载＝snapshot＋订阅；
+  // tab 关掉＝那颗的行收走），面板与 Monaco 同吃一颗 marks（⛔ 面板自己再发一枪 checkConfigText）。
+  const shell417 = read('src/app/IdeShell.tsx');
+  const bp417 = read('src/app/BottomPanel.tsx');
+  const en417 = read('src/i18n/en.ts');
+
+  it('R417a 活账四颗真跑：publish 整批换新・snapshot 全量・订阅即收・clear 收走且无账不惊扰', () => {
+    publishConfigProblems('.verilogviz.json', [{ line: 3, column: 1, endColumn: 9, message: '甲', error: false }]);
+    publishConfigProblems('.vv/project.json', [{ line: 1, column: 1, endColumn: 2, message: '乙', error: true }]);
+    expect(snapshotConfigProblems().length, '两颗档各进账').toBe(2);
+    expect(snapshotConfigProblems()[0], '行形折进 path（marks 的 column 折掉）')
+      .toEqual({ path: '.verilogviz.json', line: 3, message: '甲', error: false });
+    const seen: number[] = [];
+    const unsub = subscribeConfigProblems(() => seen.push(seen.length));
+    publishConfigProblems('.verilogviz.json', [{ line: 5, column: 1, endColumn: 4, message: '丙', error: true }]);
+    expect(seen.length, '订阅即收').toBe(1);
+    expect(snapshotConfigProblems().find((r) => r.path === '.verilogviz.json')?.line, '同颗再 publish＝整批换新（⛔ 追加）').toBe(5);
+    clearConfigProblems('.vv/project.json');
+    expect(snapshotConfigProblems().length, 'clear 收走那颗').toBe(1);
+    const before = seen.length;
+    clearConfigProblems('.vv/project.json');
+    expect(seen.length, '没在账上的 clear＝no-op（⛔ 空通知惊扰订阅者）').toBe(before);
+    unsub();
+    publishConfigProblems('.verilogviz.json', []);
+    expect(seen.length, '退订后⛔ 再收').toBe(before);
+    clearConfigProblems('.verilogviz.json');   // 收尾：单例⛔ 留脏账给别家 describe
+    expect(snapshotConfigProblems().length).toBe(0);
+  });
+
+  it('R417b IdeShell 接线：同一颗 marks 先入账后画线（一笔真源两处消费）＋tab 关掉行下架', () => {
+    const shell417c = stripComments(shell417);
+    expect(shell417c, '接线 import').toContain("import { publishConfigProblems, clearConfigProblems } from './configProblems';");
+    expect(shell417c, 'marks 单颗变量（⛔ 两处各算一遍）').toContain('const marks = notesToMarks(text, r.notes);');
+    expect(shell417c, '入账紧挨画线（同一颗 marks——先 publish 后 setModelMarkers）')
+      .toMatch(/publishConfigProblems\(path, marks\);\s*monaco\.editor\.setModelMarkers\(mm, 'vv-config', marks\.map/);
+    expect(shell417c, '编辑器卸载＝那颗的行随之下架').toMatch(/clearConfigProblems\(path\);/);
+  });
+
+  it('R417c BottomPanel 双源分工：活账挂载即读＋订阅跟进・配置行锚与可点跳档・徽章两源合计・空态两源皆空才说没有', () => {
+    const bp417c = stripComments(bp417);
+    expect(bp417c, '配置行锚（活闸按此数行）').toContain('data-workbench-panel-row-config');
+    expect(bp417c, '挂载初值＝snapshot（面板收着的那阵子账在模块层活着）').toContain('useState<ConfigProblemRow[]>(() => snapshotConfigProblems())');
+    expect(bp417c, '订阅活账（回执直交 cleanup）').toContain('useEffect(() => subscribeConfigProblems(() => setCfgRows(snapshotConfigProblems())), []);');
+    expect(bp417c, '配置行可点＝开那颗档跳那行').toContain("requestIdeOpen({ kind: 'src', path: c.path, line: c.line })");
+    expect(bp417c, '徽章＝两源合计').toMatch(/problems\.length \+ cfgRows\.length/);
+    expect(bp417c, '空态＝两源皆空才说没有').toMatch(/cfgRows\.length === 0 && problems\.length === 0/);
+    // i18n 双向无孤儿：面板空态换新键；旧键「没有编译问题。」仍归画布诊断区那处在用（两键并存，
+    // CanvasApp:650 的空态是编译语境＝旧键在那才是准确的——本刀⛔ 顺带改画布那张脸）。
+    expect(en417, '新键进英文表').toContain("'没有问题。': 'No problems.',");
+    expect(en417, '旧键仍在表（画布诊断区的用项）').toContain("'没有编译问题。': 'No compile issues.',");
+    expect(stripComments(bp417).includes("'没有编译问题。'"), '面板换键后⛔ 再用旧键').toBe(false);
+    // 活闸 [13] 腿在册（钉"行真上了屏・徽章真计数・点行真开到那颗档"）。
+    expect(read('tests/r402-open-doc-gate.cjs'), '活闸 [13] 腿在场').toContain("hard('[13]");
   });
 });

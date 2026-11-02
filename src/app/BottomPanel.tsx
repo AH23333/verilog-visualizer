@@ -1,11 +1,15 @@
 /**
  * R382／#202：底部面板区本体（VS Code 面板形——编辑区下半，两 tab：问题／输出；样式住 ide.css）。
  *
- * 数据链（诚实版）：唯一数据源＝bridgeCompileLogSnapshot()（桌面宿主 .vv/logs 的编译留档——
- * 「上次编译」的真档）。⛔ 面板自己不跑编译（compileVerilog 是画布那颗引擎）、⛔ 碰画布格那份
- * 活 problems state——本面板是**壳级总览**（留档态），画布格内的诊断区（data-compile-diagnostics）
- * 原样保留：它锚着真行号跳转，是「编译现场」。两处消费同一族 problems 数据（画布＝活态、
- * 这里＝留档态），分工的另一半见 useHostCompile 头上的 restored 注。
+ * 数据链（诚实版）——两个数据源各管一段，互不遮（一方失败另一方照显示）：
+ *   ① 编译留档＝bridgeCompileLogSnapshot()（桌面宿主 .vv/logs 的编译留档——「上次编译」的
+ *      真档）。⛔ 面板自己不跑编译（compileVerilog 是画布那颗引擎）、⛔ 碰画布格那份活
+ *      problems state——本面板是**壳级总览**（留档态），画布格内的诊断区（data-compile-diagnostics）
+ *      原样保留：它锚着真行号跳转，是「编译现场」。两处消费同一族 problems 数据（画布＝活态、
+ *      这里＝留档态），分工的另一半见 useHostCompile 头上的 restored 注。
+ *   ② 配置档告警活账＝configProblems 那本模块级 store（R417：开着的配置档源码格里每拍
+ *      checkConfigText 算出的 marks——与 Monaco 波浪线同一颗真源；面板收着的那阵子账在
+ *      模块层活着，挂载那一刻 snapshot 拿全量＋订阅跟进）。配置行在前、留档行在后。
  *
  * 刷新三触发（共用一颗 refresh 主人——⛔ 各拉一遍）：
  *   ① 面板打开＝挂载拉一遍（IdeShell 的 panelOpen 挂/卸本面板——收起＝歇着，开＝读真档）；
@@ -19,6 +23,7 @@
  * 只收活闸 .cjs 引用的颗）。图标＝@vscode/codicons（⛔ lucide 混进 app 壳）。
  */
 import { requestIdeOpen } from './ideBus';
+import { snapshotConfigProblems, subscribeConfigProblems, type ConfigProblemRow } from './configProblems';   // R417·源②：配置档告警活账
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { bridgeCompileLogSnapshot, type CompileLogSnapshot } from '../lib/host/desktop';
 import { t } from '../i18n';
@@ -49,6 +54,8 @@ export default function BottomPanel() {
   const [tab, setTab] = useState<'problems' | 'output'>('problems');
   const [snap, setSnap] = useState<CompileLogSnapshot | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  // R417·源②：配置档告警活账——挂载初值＝snapshot（面板收着的那阵子账在模块层活着）。
+  const [cfgRows, setCfgRows] = useState<ConfigProblemRow[]>(() => snapshotConfigProblems());
   // 桥回包的「卸载后⛔ setState」守卫（IdeShell alive 同款——收面板那拍在途回包不许炸）。
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -69,6 +76,8 @@ export default function BottomPanel() {
     window.addEventListener('vv-compile-done', onDone);
     return () => window.removeEventListener('vv-compile-done', onDone);
   }, [refresh]);
+  // R417·源②：活账订阅跟进（回执直交 cleanup＝退订一颗不漏）。
+  useEffect(() => subscribeConfigProblems(() => setCfgRows(snapshotConfigProblems())), []);
 
   const problems = narrowProblems(snap?.problems ?? []);
   return (
@@ -79,7 +88,7 @@ export default function BottomPanel() {
           <button className={'vv-bp-tab' + (tab === 'problems' ? ' vv-bp-tab-active' : '')}
             data-workbench-panel-tab="problems" onClick={() => setTab('problems')}>
             {t('问题')}
-            {problems.length > 0 && <span className="vv-bp-badge" data-workbench-panel-badge>{problems.length}</span>}
+            {problems.length + cfgRows.length > 0 && <span className="vv-bp-badge" data-workbench-panel-badge>{problems.length + cfgRows.length}</span>}
           </button>
           <button className={'vv-bp-tab' + (tab === 'output' ? ' vv-bp-tab-active' : '')}
             data-workbench-panel-tab="output" onClick={() => setTab('output')}>
@@ -94,13 +103,27 @@ export default function BottomPanel() {
       </div>
       {tab === 'problems' ? (
         <div className="vv-bp-body" data-workbench-panel-body>
-          {err ? (
+          {err && (
             <p className="vv-bp-error" data-workbench-panel-error>{t('诊断留档读不出：')}{err}</p>
-          ) : problems.length === 0 ? (
-            <p className="vv-bp-empty" data-workbench-panel-empty>{t('没有编译问题。')}</p>
+          )}
+          {cfgRows.length === 0 && problems.length === 0 ? (
+            err ? null : (
+              <p className="vv-bp-empty" data-workbench-panel-empty>{t('没有问题。')}</p>
+            )
           ) : (
             /* 壳级总览行：icon（severity）＋文件:行＋消息 三列可读——R384 起行可点＝跳源码行（VS Code Problems 交互；旧「⛔ 假装能跳」随 ideBus src 档扩 line 翻案）。 */
             <ol className="vv-bp-list" data-workbench-panel-list>
+              {/* R417·源②在前：配置档告警行（活账——IdeShell 每拍 marks 与 Monaco 波浪线同一颗
+                  真源；行可点＝开那颗档跳那行；留档读失败时这族照显示——两源互不遮）。 */}
+              {cfgRows.map((c, i) => (
+                <li key={'cfg' + i} className="vv-bp-row" data-workbench-panel-row data-workbench-panel-row-config
+                  role="button" title={t('点击跳到源码行')} style={{ cursor: 'pointer' }}
+                  onClick={() => requestIdeOpen({ kind: 'src', path: c.path, line: c.line })}>
+                  <span className={'codicon ' + (c.error ? 'codicon-error' : 'codicon-warning')} />
+                  <span className="vv-bp-file">{c.path}:{c.line}</span>
+                  <span className="vv-bp-msg">{c.message}</span>
+                </li>
+              ))}
               {problems.map((p, i) => (
                 <li key={i} className="vv-bp-row" data-workbench-panel-row
                   role="button" title={t('点击跳到源码行')}

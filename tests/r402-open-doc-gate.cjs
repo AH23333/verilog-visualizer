@@ -241,6 +241,21 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     const projRo12 = await waitUntil(page, () => [...document.querySelectorAll('[data-workbench-source-config-readonly]')].some((el) => el.offsetParent !== null), { timeout: 5000 });
     const ro12b = await DESK.deskReadout(page);
     const projCall12 = ro12b.calls.filter((c) => c.method === 'checkConfigText' && c.args && c.args.path === '.vv/project.json').pop() || null;
+    // W4／R417·MAP#43/#50 收尾：[11]/[12] 那几发 checkConfigText 的告警这回长成问题面板的行
+    // （活账住 configProblems 那本模块级 store：面板默认随壳开着、挂载即读全量＋订阅跟进）。
+    // ⚠ 哪一行/什么严重度＝真值归 tests/unit/configMarks.test.ts＋cargo 那两案，本闸钉
+    //   "行真上了屏・徽章真计数・点行真开到那颗档"三件活事。面板在 dockview 之外常驻
+    //   （panelOpen 默认开），但照旧按 offsetParent 收窄（[12] 那课同款——防旧 DOM 假绿）。
+    const cfgRows13 = await waitUntil(page, () => [...document.querySelectorAll('[data-workbench-panel-row-config]')].filter((el) => el.offsetParent !== null).length >= 3, { timeout: 12000 });
+    const projRowText13 = await page.evaluate(() => {
+      const el = [...document.querySelectorAll('[data-workbench-panel-row-config]')].find((el) => (el.textContent || '').includes('.vv/project.json') && el.offsetParent !== null);
+      return el ? (el.textContent || '') : '';
+    });
+    const badge13 = await page.evaluate(() => { const b = document.querySelector('[data-workbench-panel-badge]'); return b ? Number((b.textContent || '').trim()) || 0 : 0; });
+    // 点行＝开到那颗档：点声明档那行 → 既有源码格 retarget＋focus（active tab 换成那颗档；
+    // reveal 到行的真值归格内 Monaco——R384 那条链 [12] 已真过）。
+    await page.locator('[data-workbench-panel-row-config]', { hasText: '.vv/project.json' }).first().click();
+    const projActive13 = await waitUntil(page, () => ((document.querySelector('.dv-tab.dv-active-tab') || {}).textContent || '').includes('project.json'), { timeout: 8000 });
     let pass = 0; let fail = 0;
     const hard = (name, cond, why) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + ' :: ' + why); } };
     hard('[1] 双击开格真开出来（dv>0・tab 有 demo.djs）', dump.dv > 0 && dump.bodyHasDemo, JSON.stringify(dump).slice(0, 160));
@@ -255,6 +270,7 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     hard('[10] Home「打开工程目录」：那颗在欢迎页上还站着时两发真发到宿主（失败腿上屏・成功发⛔ 带路径实参）（W3／R413 活证）', !!dirBtn10 && dirErrNote10 && !!dirCall10 && dirOk10 && JSON.stringify(dirCall10.args) === '{}', 'btn=' + !!dirBtn10 + ' errNote=' + dirErrNote10 + ' call=' + JSON.stringify(dirCall10 && dirCall10.args) + ' ok=' + dirOk10);
     hard('[11] 那两颗配置档在源码格两张脸：失败腿＝"红线读不到"上屏＋只读那一句在场；成功腿＝readAnyText 到宿主＋checkConfigText 交的是编辑器正文＋屏幕上长出红色波浪线（W3／R415 活证）', !!cfgErrShown11 && !!roRo11 && !!cfgCall11 && bodyFed11 && !!cfgCall11b && readAny11 && !!squiggle11, 'errFace=' + cfgErrShown11 + ' readonly=' + roRo11 + ' callA=' + JSON.stringify(cfgCall11 && cfgCall11.args).slice(0, 80) + ' callB=' + JSON.stringify(cfgCall11b && cfgCall11b.args).slice(0, 50) + ' readAny=' + readAny11 + ' squiggle=' + squiggle11);
     hard('[12] 层表可编辑脸（roles 词错＝黄线，无只读句）＋声明档只读脸（坏 JSON＝红线）（W4／R416 活证）', metaSquiggle12 && metaNoRo12 && !!metaCall12 && metaFed12 && projSquiggle12 && projRo12 && !!projCall12, 'metaSq=' + metaSquiggle12 + ' metaNoRo=' + metaNoRo12 + ' metaCall=' + JSON.stringify(metaCall12 && metaCall12.args).slice(0, 70) + ' projSq=' + projSquiggle12 + ' projRo=' + projRo12 + ' projCall=' + JSON.stringify(projCall12 && projCall12.args).slice(0, 60));
+    hard('[13] 问题面板落行：配置档告警长成面板行（≥3 行・声明档行在场・徽章计数）＋点行开到那颗档（W4／R417 活证）', cfgRows13 && !!projRowText13 && badge13 >= 3 && projActive13, 'rows=' + cfgRows13 + ' projRow=' + !!projRowText13 + ' badge=' + badge13 + ' active=' + projActive13);
     console.log(pass + ' PASS / ' + fail + ' FAIL');
     process.exit(fail === 0 ? 0 : 1);
   } catch (e) { console.log('  FAIL 闸炸 ::', String(e).slice(0, 160)); process.exitCode = 1; } finally { await browser.close().catch(() => {}); server.kill('SIGTERM'); }

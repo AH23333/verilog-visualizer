@@ -763,6 +763,7 @@ export const EN: Record<string, string> = {
   '错误 {errors} · 警告 {warnings}': 'Errors {errors} · Warnings {warnings}',
   '错误': 'Error',
   '警告': 'Warning',
+  '没有问题。': 'No problems.',
   '没有编译问题。': 'No compile issues.',
   '编译日志': 'Compile log',
   // R202·#159 束2：起手还原的留档在诊断区两处的诚实标注（summary＋log details）

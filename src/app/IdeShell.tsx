@@ -14,6 +14,8 @@ import { requestCanvasCmd } from './ideBus';   // R401／I4   // R381：命令�
 import { isVerilogPath } from '../../shared/verilogDomain';   // R388：读分流域界主人（shared 唯一一份）
 import DocApp from '../doc/DocApp';
 import { requestIdeOpen, onIdeOpen } from './ideBus';
+// R417／W4 收尾：配置档告警的问题面板活账（每拍 marks 入账＋编辑器卸载收走；store 本体住 configProblems.ts）。
+import { publishConfigProblems, clearConfigProblems } from './configProblems';
 // R368：侧栏层级树合成器（平铺 relpath → 文件夹/叶子树；叶子 id 契约见 explorerTree.ts 注）。
 import { buildExplorerTree, type ExplorerNode } from './explorerTree';
 // R369：explorer 文件操作组装器（右键菜单/新建/重命名/删除/复制路径——四颗 RPC 的消费端住那边，
@@ -347,7 +349,11 @@ function SourcePanel(props: IDockviewPanelProps) {
             .then((r) => {
               const mm = ed?.getModel();
               if (!live || !mm || myId !== chkSeq) return;   // 卸载竞态／已有更新的一拍在途：⛔ 画旧读数的线
-              monaco.editor.setModelMarkers(mm, 'vv-config', notesToMarks(text, r.notes).map((k) => ({
+              // R417／W4 收尾：同一颗 marks 两处消费——问题面板的活账（configProblems 那本
+              // store）先入账、Monaco 波浪线后画；面板⛔ 自己再发一枪 checkConfigText＝第二份判据。
+              const marks = notesToMarks(text, r.notes);
+              publishConfigProblems(path, marks);
+              monaco.editor.setModelMarkers(mm, 'vv-config', marks.map((k) => ({
                 severity: k.error ? monaco.MarkerSeverity.Error : monaco.MarkerSeverity.Warning,
                 message: k.message,
                 startLineNumber: k.line,
@@ -372,7 +378,7 @@ function SourcePanel(props: IDockviewPanelProps) {
         pendingLineRef.current = null;
       }
     });
-    return () => { live = false; changeSub?.dispose(); markSub?.dispose(); if (markTimer) clearTimeout(markTimer); ed?.dispose(); editorRef.current = null; };
+    return () => { live = false; changeSub?.dispose(); markSub?.dispose(); if (markTimer) clearTimeout(markTimer); clearConfigProblems(path); ed?.dispose(); editorRef.current = null; };   // R417：tab 关掉＝那颗的告警行随之下架（没在账上＝no-op）
     // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [body]：path 刻意不进 deps（改名 retarget ⛔ 重挂编辑器，why 见上）
   }, [body, syncDirtyTitle]);
   // R384：问题行点击→跳源码行——params.line 一变就 reveal（编辑器没建好＝挂起，建格那刻兑现）。
