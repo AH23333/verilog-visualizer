@@ -639,6 +639,14 @@ pub fn api_rel(raw: &str) -> Result<String, String> {
     if rel.split('/').any(|s| s == "..") {
         return Err(errf("BAD_ARGS", format!("路径实参含 `..` 穿越段：{rel}；去掉 `..` 从工程根写完整相对路径（两壳同规则，桌面壳⛔ 悄悄改写）")));
     }
+    // R414（现读补的闸）：整串空白那颗⛔ 当"合法相对名"放过。Windows 把路尾空格当规范化丢掉，
+    // `root.join("   ")` 的 `exists()` 交回 **true＝工程根本身**（cargo 现读，见那颗根命名案），
+    // 于是"一句空白"点名整棵工程：`deletePath` 那条腿会走进删树机械（这次靠 walk_subtree 报错才没端掉，
+    // 而报错那颗把调用方的实参错报成 `[API_HANDLER_ERROR] 内部炸了`＝R177 那一族的错归因）。
+    if rel.trim().is_empty() {
+        return Err(errf("BAD_ARGS", format!(
+            "路径实参整串是空白：{rel:?}；要工程根本身没有这颗工具（点名一颗在册档名，如 top.v、tb/counter.v）")));
+    }
     Ok(rel)
 }
 
@@ -1463,6 +1471,81 @@ pub(crate) fn reveal_last_export_at(fx: &SpawnFx) -> Result<Value, String> {
 /// 统一折成反斜杠。落点在写盘那一刻记下 ⇒ 这里⛔ 走 canonicalize（`\\?\` 前缀 explorer 反而不认）。
 fn explorer_select_arg(path: &Path) -> String {
     format!("/select,{}", path.to_string_lossy().replace('/', "\\"))
+}
+
+/// R413／MAP#10 后半颗（工程目录那一颗）：在系统文件管理器里**打开当前工程根**。
+/// 这颗是扩展壳 `verilogVisualizer.revealProjectDir` 命令（⛔ 在契约＝命令面）的桌面孪生，
+/// 与 `revealLastExport` 同一族更强的闸：**桥上⛔ 收路径**——根本没有路径可收，root 由宿主自己拿。
+/// 与树里那颗（`reveal_path_at`＝`fs.revealInOS` 的孪生）是两件事：那颗把一颗东西**选出来**（`/select,`），
+/// 这颗打开那层目录本身（裸路径＝explorer 的"进这一层"形，与 jumpToSource 同一条腿）。
+/// 工程根不在盘上＝NOT_FOUND 真话（扩展壳那边顺手 createDirectory，桌面⛔ 替用户建一棵他没见过目录）。
+pub(crate) fn reveal_project_dir_at(root: &Path, fx: &SpawnFx) -> Result<Value, String> {
+    if !root.exists() {
+        return Err(errf("NOT_FOUND", format!("revealProjectDir 没做：工程根不在盘上（{}）", root.to_string_lossy())));
+    }
+    (fx.open_path)(&root.to_string_lossy().replace('/', "\\"))
+        .map_err(|e| errf("HANDLER_ERROR", format!("revealProjectDir 起文件管理器失败: {e}")))?;
+    Ok(json!({ "ok": true, "path": root.to_string_lossy() }))
+}
+
+/// R412／MAP#10（桌面 reveal 门）：把工程里**这一颗**在系统文件管理器里亮出来。
+/// 机制⛔ 新写：`explorer_select_arg`＋`fx.open_path` 两颗早已为 `reveal_last_export_at`（R212）在服务，
+/// 本臂只把"路径从哪来"这一维从「宿主自己记的落点」换成「调用方交根相对名」——
+/// MAP #10 旧句「这条路要新写 vvh 命令＝动契约／要引 opener 插件」就是这么被现读否掉的。
+/// 路径判据走 `api_rel` 而⛔ `sanitize_rel`：这颗是**调用方指名要亮哪一颗**（R192／#112① 那条分工——
+/// 丢段＝拿一颗他没点过的东西去操作还回 `ok:true`）。`trim().is_empty()` 那一格另有理由：
+/// Windows 把路末尾空格当规范化丢掉，`root.join("   ")` 折回**工程根本身**（cargo 当场抓到过一次，
+/// 见下面那颗测试的 dead_open panic），⛔ 一句空名字把整棵工程目录亮出去。
+/// ⛔ `.wait()`：explorer 退出码不可信（成功也常回 1）——只看 spawn 成不成（R212 同款）。
+pub(crate) fn reveal_path_at(root: &Path, args: &Value, fx: &SpawnFx) -> Result<Value, String> {
+    let raw = arg_str(args, "path", "revealPath")?;
+    let rel = api_rel(raw)?;
+    if rel.trim().is_empty() {
+        return Err(errf("BAD_ARGS", format!(
+            "revealPath 没做：「{raw}」整串是空白——要的是工程根以内的相对名（例：examples/example_and.v）")));
+    }
+    let target = root.join(&rel);
+    if !target.exists() {
+        return Err(errf("NOT_FOUND", format!("revealPath 没做：{rel} 在工程里查无（可能被改名或删掉了）")));
+    }
+    (fx.open_path)(&explorer_select_arg(&target))
+        .map_err(|e| errf("HANDLER_ERROR", format!("revealPath 起文件管理器失败: {e}")))?;
+    // 回包说得出亮的是哪一颗（R166 写面口径：落点由宿主交回，前端⛔ 自算）。
+    Ok(json!({ "ok": true, "path": rel }))
+}
+
+/// R415／W4 前半（桌面编辑器给那两颗配置档画红线的那条腿）：把**编辑器里那份正文**交回真判据折一遍。
+/// 判据⛔ 在这里重写一份——`gates::fold_api_overlay`／`gates::fold_api_grants` 正是运行期读盘时用的
+/// 那两颗纯函数，编辑器只是提前一步把同一句话说给人看。为什么⛔ 让静态 schema 当判据：
+/// `tests/unit/contractSchemas.test.ts` 文件头记着 R175 那颗事故——"编辑器里那句红线就是产品对用户
+/// 说的话"，而那份红线当时（和现在）与运行期各说各话（本机⛔ ajv＝那四颗 schema 从没被验证器真跑过）。
+/// 一张牌交两颗档（⛔ 两张形状）：`{kind, notes[], ineffective}`。`ineffective`＝**这份正文一句话都不会生效**：
+/// api.json 是坏 json（运行期沿用默认账），grants 是在场却没生效（＝闸③ 对所有人都不存在，R181 的形状）。
+/// UI 侧的严重度只看这颗布尔，⛔ 去匹配中文告警句（按上屏文案认形状＝#153 那一族：改一句人就瞎）。
+/// 这颗⛔ 写盘、⛔ 动任何生效账——纯读数腿（读 defaults＋工程根那两颗档只为拿在册 id 词表，落点上一颗字都不放）；
+/// deskLocal＝⛔ 进契约，与 `sys.selfCheck` 同一族，只是提前到保存之前。
+pub(crate) fn check_config_text_at(root: &Path, args: &Value) -> Result<Value, String> {
+    let rel = api_rel(arg_str(args, "path", "checkConfigText")?)?;
+    let text = arg_str(args, "text", "checkConfigText")?;
+    // 域界交回唯一主人 `config_doc_kind`（R415 自我纠正：首版在这两处各写一遍"末段匹配"，
+    // 于是 `sub/.vv/api.json` 也算配置档——可运行期只 join 工程根那一份，对它折一次＝报的是
+    // 另一颗档的话，红线本身是假告警）。
+    match config_doc_kind(&rel) {
+        Some("api") => {
+            let fold = crate::gates::fold_api_overlay(Some(text));
+            // 坏 json 那一格由这颗腿自己判一次语法（⛔ 拿 `rejects` 的措辞去猜"是不是解析砸了"）。
+            let ineffective = serde_json::from_str::<Value>(text).is_err();
+            Ok(json!({ "kind": "api", "notes": fold.rejects, "ineffective": ineffective }))
+        }
+        Some("grants") => {
+            // 白名单里的名字要对着**生效契约**那组 id 查（R181：一次打字错误把整道闸废掉＝fail-open）。
+            let contract = crate::gates::effective(root).contract;
+            let g = crate::gates::fold_api_grants(&crate::gates::tool_ids_of(&contract), Some(text));
+            Ok(json!({ "kind": "grants", "notes": g.notes, "ineffective": g.present && !g.active }))
+        }
+        _ => Err(errf("BAD_ARGS", format!(
+            "checkConfigText 没做：{rel} 不是工程根那两颗配置档（运行期只读 .vv/api.json 与 .vv/api.grants.json，子层里同名那颗它不看）"))),
+    }
 }
 
 /// R215/#105/§4#3：桌面 `jumpToSource` 从哑巴臂（回 `Ok(Null)` 而什么都没做＝「报成功
@@ -2820,6 +2903,51 @@ fn init_project_at(root: &Path) -> Result<Value, String> {
     Ok(json!({ "created": created, "kept": kept }))
 }
 
+/// W3／R411（MAP #8·示例画廊）的宿主腿：把**前端交来的那一份示例正文**落到工程根的 `examples/` 里。
+///
+/// 为什么正文由前端交而⛔ 在这里再存一份：目录本体＝`shared/examples.ts` 的 `VERILOG_EXAMPLES`
+/// （TS 侧唯一主人，扩展壳 `examples.ts::openExamples` 也读它）。Rust 再抄一遍就是本项目一直在清的
+/// 那族"两份实现各说各话"（同名两义、改一边忘另一边）。代价是这颗臂收到的是**调用方给的正文**——
+/// 所以纪律一条⛔ 减：路径／跳目录／字节帽／冲突／写前快照全走 `write_text_at` 那颗既有主人
+/// （与 `fs.writeTextFile` 同一套六道拒单），本函数只加三件事：
+///  ① 名字只取**最后一段**且必须 `.v`——带 `/` 的实参＝想让我写到别处去（消毒丢段＝拿一颗他没要求的
+///     档去写，#112 那格的同族），这里当场点名拒；
+///  ② 空正文拒（示例正文为空＝前端那份数据坏了，⛔ 落一颗 0 字节的档进工程还说成功＝#135 那一族最坏的一颗）；
+///  ③ 重名走 `unique_name` 让位（与 createFile／另存同一条 `(n)` 规则），所以传给写手的 `overwrite`
+///     恒 false 而⛔ 会撞冲突那一支——让位是**新建**语义，⛔ 盖掉用户已经改过的那份示例。
+/// 打开与编译⛔ 在这颗臂里做：扩展壳那两步（showTextDocument + compileAndShow）在桌面上归 SPA 的现成进路，
+/// 宿主只交回落点（R166／#167 口径：写面必须说得出落点）。
+fn open_examples_at(root: &Path, args: &Value) -> Result<Value, String> {
+    let raw = arg_str(args, "fileName", "openExamples")?;
+    let source = arg_str(args, "source", "openExamples")?;
+    let base = raw.replace('\\', "/");
+    let base = base.rsplit('/').next().unwrap_or("").to_string();
+    let safe = sanitize_rel(&base, "");
+    if safe.is_empty() || safe.contains('/') {
+        return Err(errf("BAD_ARGS", format!(
+            "openExamples 没写：fileName 得是一颗裸档名（例：example_and.v），交来的是「{base}」")));
+    }
+    // 域界交回现成那颗主人：`VERILOG_EXT` 是 `shared/verilogDomain.ts` 的 Rust 镜像（`list_sources`／
+    // `strip_verilog_ext_of` 同一族）。⛔ 在这里手写 `.v`——清单 `shared/examples.ts` 两壳共读，
+    // 将来加一颗 `.sv` 示例＝扩展壳照写、桌面照拒（那颗 TS 档头警告的"少改一遍＝同一动作两种答案"）。
+    let dot = safe.rfind('.').map(|i| safe[i + 1..].to_lowercase()).unwrap_or_default();
+    if !VERILOG_EXT.contains(&dot.as_str()) {
+        return Err(errf("BAD_ARGS", format!(
+            "openExamples 没写：「{safe}」不在编译域里（示例只该落 .{}），交来的是「{safe}」",
+            VERILOG_EXT.join("/."))));
+    }
+    if source.trim().is_empty() {
+        return Err(errf("BAD_ARGS", format!(
+            "openExamples 没写：{safe} 的正文是空的——空正文＝那份示例数据本身坏了，⛔ 落一颗 0 字节的档进工程再回成功")));
+    }
+    let dir = root.join("examples");
+    if !dir.exists() {
+        fs::create_dir_all(&dir).map_err(|e| errf("HANDLER_ERROR", format!("openExamples 没写：examples/ 建不成（{e}）")))?;
+    }
+    let rel = unique_name(root, &format!("examples/{safe}"));
+    write_text_at(root, &rel, source, false, "openExamples")
+}
+
 /* ── 「绑定不孤儿」（R368）：改名/删除一颗 .djs 时它那张层表的随迁 ──────────────────────────
  * 实读的存储形状（`write_doc_table_at`/`doc_table_rel` 那条线）：表＝**文档所在目录**的一颗
  * `.verilogviz.json`；bindings 的键＝`{本层宿主名}::{实例}`、值＝**相对那张表所在目录**的部件名
@@ -3193,6 +3321,17 @@ const DIR_CHILDREN_CAP: usize = 5000;
 /// （DELETE_SNAPSHOT_BYTES_CAP＝64MB——"够用且⛔ 让网长成盘洞"的同一条裁量）。
 const COPY_BYTES_CAP: u64 = 64 * 1024 * 1024;
 
+/// 工程根那两颗**请用户自己写**的配置档（域界唯一主人：`==` 那两名，子层同名那颗运行期不看——
+/// `gates::effective`／`gates::grants_effective` 都只 join 根上那一份）。两个消费者共用这颗：
+/// `read_any_text`（R415 的读侧例外）与 `check_config_text_at`（红线那颗读数腿）。
+fn config_doc_kind(rel: &str) -> Option<&'static str> {
+    match rel.replace('\\', "/").to_lowercase().as_str() {
+        ".vv/api.json" => Some("api"),
+        ".vv/api.grants.json" => Some("grants"),
+        _ => None,
+    }
+}
+
 /// readAnyText 桌面实装（R388）：统一文件栏域外文本读——任意扩展名（confinement 照族），
 /// 2MB 帽＋二进制拒（前 8KB 含 NUL＝不冒充文本）；审计 auto。只读臂（写仍走 writeTextFile，
 /// R386 已放宽任意扩展名——读写成对，⛔ 第二套写面）。
@@ -3205,7 +3344,13 @@ fn read_any_text(root: &Path, args: Value) -> Result<Value, String> {
     // R390 自检补闸（家族纪律）：统一文件栏**列示**不排除（用户明令），但编辑器**打开**账本档
     // （.vv/ 审计账/快照、.git 内部）＝完整性破口——读侧与写侧同闸（写侧 write_text_at 本就有）。
     // 树里照列（列示归用户裁决），点了吃一句诚实 why。
-    refuse_excluded_dirs(&rel, "readAnyText", "读", false)?;
+    // R415 那半颗例外：`.vv/api.json`／`.vv/api.grants.json` 是本项**明令用户去改**的那两颗
+    // （2641 那句"要放开就改那份档"就是当场指路），而桌面此前连打开都做不到＝说明书让人去改一颗
+    // 壳里看不见的档。例外只放**读**：写侧那颗闸逐字不动（审计账/快照/grants 的完整性还靠它），
+    // 所以编辑器把这两颗呈成只读＋一句 why（⛔ 给一张存不下来的可编辑脸＝R367 只读假象的反面）。
+    if config_doc_kind(&rel).is_none() {
+        refuse_excluded_dirs(&rel, "readAnyText", "读", false)?;
+    }
     let path = root.join(&rel);
     if !path.is_file() {
         return Err(errf("NOT_FOUND", format!("readAnyText 没读：{rel} 不是文件（目录走 childrenOf）")));
@@ -3462,6 +3607,15 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &Sp
         // R212·§4#2 收尾（一键开目录）：导出成功那条告示条上的按钮打到这——落点由宿主自己记
         // （`fx.record_landing` 在写盘成功那一刻写），桥上⛔ 收路径＝那道闸收成「根本没有路径可收」。
         "revealLastExport" => reveal_last_export_at(fx),
+        // R412／MAP#10（桌面 reveal 门）：同一颗 explorer 腿，只是路径改由调用方交**根相对名**。
+        // deskLocal＝⛔ 进契约・⛔ 上 agent 面（R170 反尺反过来也成立：没人坐在屏幕前时弹资源管理器窗
+        // ＝给看不见的观众开模态），所以这颗⛔ 出现在 sys.listTools 那张目录里。
+        "revealPath" => reveal_path_at(root, &args, fx),
+        // R413／MAP#10 后半颗：打开工程根那一层（无实参＝root 由宿主拿，与 revealLastExport 同款闸）。
+        "revealProjectDir" => reveal_project_dir_at(root, fx),
+        // R415／W4 前半：把编辑器里那份**没落盘的正文**交回运行期那两颗 fold 折一遍（纯读数腿——
+        // ⛔ 动盘、⛔ 动生效账；deskLocal＝⛔ 进契约）。红线的句子与角标／`sys.selfCheck` 同源。
+        "checkConfigText" => check_config_text_at(root, &args),
         // R202/#159：两臂不再是 no-op——桌面没有 workbench 的 Output 面板，那这两样就该落在盘上：
         // 屏幕诊断区此前是唯一副本，关窗就没（#141 现读改口后真欠的那半颗）。
         // R318／#193：State 壳溶解——生产的 root 就是 `project_root(state)`，State 壳是纯间接层
@@ -3530,6 +3684,11 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &Sp
         // create_file_at 头上那段）。扩展壳走命令 verilogViz.initProject（vvProject.ts＝语义主人）
         // ⛔ 经 webview RPC ⇒ 这颗臂只伺服桌面首页那颗按钮；幂等回 {created, kept}。
         "initProject" => init_project_at(root),
+        // W3／R411（MAP #8·示例画廊）：桌面首页那颗画廊的宿主腿（deskLocal，R368 形——名册与 ⛔ 进 apiRequired
+        // 的口径见 create_file_at 头上那段）。扩展壳走命令 QuickPick（verilogViz.openExamples → examples.ts）
+        // ⛔ 经 webview RPC ⇒ 这颗臂只伺服桌面；示例目录本体留在前端（`shared/examples.ts` 唯一主人），
+        // 宿主只把交来的正文落进 examples/（六道拒单与写前快照走 `write_text_at` 那颗现成主人）。
+        "openExamples" => open_examples_at(root, &args),
         // R289／#191 回退网的消费端：版本清单＋退回一版（两壳同名臂，实体＝`rollback.rs` ／ TS `rollback.ts`）。
         "listSnapshots" => list_snapshots_at(root, args),
         "restoreSnapshot" => restore_snapshot_at(root, args),
@@ -4451,6 +4610,183 @@ mod write_tests {
             run_agent: &dead_agent,
             open_doc: &dead_opendoc,
         }
+    }
+
+    // ── R412／MAP#10：桌面 reveal 门（同一颗 explorer 腿，路径改由调用方交根相对名）──────
+    // 拒单那半 cargo 真打；成功那半"explorer 真开窗"只有真机量得到（§6 点验单同 R212 那一格），
+    // 这里能证的是：效应交到了 `fx.open_path` 那颗缝上、实参是 `/select,`＋反斜杠、回包说得出亮的是哪颗。
+    #[test]
+    fn reveal_path_highlights_inside_the_root_and_speaks_truth_when_absent() {
+        let root = std::env::temp_dir().join(format!("vv-reveal-{}-{}", std::process::id(), crate::audit::trace_id()));
+        std::fs::create_dir_all(root.join("examples")).unwrap();
+        std::fs::write(root.join("examples/and.v"), "module and; endmodule\n").unwrap();
+        // ① 拒单三支⛔ 构造任何效应（dead_fx 的每颗闭包都会 panic＝真针）
+        assert!(reveal_path_at(&root, &json!({}), &dead_fx()).unwrap_err().starts_with("[API_BAD_ARGS]"),
+            "缺 path＝BAD_ARGS（各臂自守的必填，#135 reader）");
+        assert!(reveal_path_at(&root, &json!({ "path": "   " }), &dead_fx()).unwrap_err().starts_with("[API_BAD_ARGS]"),
+            "整串空白＝BAD_ARGS。Windows 把路末尾空格当规范化丢掉⇒ `root.join(\"   \")` 折回工程根本身，\
+             ⛔ 一句空名字把整棵工程目录亮出去（这颗臂初稿就被这条抓到——见上面那段头注）");
+        let cross = reveal_path_at(&root, &json!({ "path": "../../Windows/System32" }), &dead_fx()).unwrap_err();
+        assert!(cross.starts_with("[API_BAD_ARGS]") && cross.contains(".."),
+            "点名要根外那颗＝当场拒（api_rel），⛔ 丢段换成一颗他没点过的东西：{cross}");
+        assert!(reveal_path_at(&root, &json!({ "path": "D:/elsewhere/x.v" }), &dead_fx()).unwrap_err().starts_with("[API_BAD_ARGS]"),
+            "绝对路径／带盘符＝当场拒（⛔ 亮工程外的东西）");
+        assert!(reveal_path_at(&root, &json!({ "path": "gone.v" }), &dead_fx()).unwrap_err().starts_with("[API_NOT_FOUND]"),
+            "查无＝NOT_FOUND 真话（⛔ 拿上一颗旧账顶上去）");
+        // ② 成功支：文件与目录都走同一颗 `/select,`（＝扩展壳 revealFileInOS 那张脸的形状）
+        let opens: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+        let fx = SpawnFx {
+            pick_export: &dead_pick,
+            record_landing: &dead_landing,
+            last_export: &dead_last,
+            open_path: &|arg: &str| { opens.borrow_mut().push(arg.to_string()); Ok(()) },
+            run_agent: &dead_agent,
+            open_doc: &dead_opendoc,
+        };
+        let out = reveal_path_at(&root, &json!({ "path": "examples/and.v" }), &fx).unwrap();
+        assert_eq!(out["ok"], json!(true));
+        assert_eq!(out["path"], json!("examples/and.v"), "回包要说得出亮的是哪颗（R166 落点口径）");
+        let dir = reveal_path_at(&root, &json!({ "path": "examples" }), &fx).unwrap();
+        assert_eq!(dir["path"], json!("examples"));
+        let opened = opens.borrow();
+        assert_eq!(opened.len(), 2, "两颗都要真起一次文件管理器（哑巴臂＝按了没反应）");
+        for arg in opened.iter() {
+            let sel = arg.strip_prefix("/select,").unwrap_or_else(|| panic!("/select 前缀失踪＝亮的不是那颗东西：{arg}"));
+            assert!(!sel.contains('/'), "explorer 把正斜杠当开关符（R212 踩过）：{sel}");
+            assert!(sel.starts_with(&root.to_string_lossy().replace('/', "\\")), "选中的必须是工程根以内那颗：{sel}");
+        }
+        // ③ 起不动＝HANDLER_ERROR 原话，⛔ 折成成功
+        let boom = SpawnFx {
+            pick_export: &dead_pick,
+            record_landing: &dead_landing,
+            last_export: &dead_last,
+            open_path: &|_: &str| Err("explorer 起不动".to_string()),
+            run_agent: &dead_agent,
+            open_doc: &dead_opendoc,
+        };
+        let e = reveal_path_at(&root, &json!({ "path": "examples/and.v" }), &boom).unwrap_err();
+        assert!(e.starts_with("[API_HANDLER_ERROR]") && e.contains("起不动"), "起失败要说得出哪一步：{e}");
+        // ④ 调用点钉住：臂真把 fx 递下去（只定义本体⛔ 接进 dispatch＝另一张哑巴脸）
+        let own = include_str!("protocol.rs").split("\n#[cfg(test)]").next().unwrap();
+        assert!(own.contains("\"revealPath\" => reveal_path_at(root, &args, fx),"), "revealPath 没接进 dispatch 臂＝门没开");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    // ── R413／MAP#10 后半颗：打开工程根那一层（无实参那颗，同款"桥上⛔ 收路径"的闸）──────
+    #[test]
+    fn reveal_project_dir_opens_the_root_itself_and_speaks_truth_when_absent() {
+        let root = std::env::temp_dir().join(format!("vv-reveal-dir-{}-{}", std::process::id(), crate::audit::trace_id()));
+        assert!(!root.exists(), "这颗案要的就是「那棵目录还没被建起来」那一发");
+        assert!(reveal_project_dir_at(&root, &dead_fx()).unwrap_err().starts_with("[API_NOT_FOUND]"),
+            "根不在盘上＝NOT_FOUND 真话，且⛔ 顺手替用户建一棵他没见过目录（扩展壳那边 createDirectory，桌面⛔ 跟）");
+        std::fs::create_dir_all(&root).unwrap();
+        let opens: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+        let fx = SpawnFx {
+            pick_export: &dead_pick,
+            record_landing: &dead_landing,
+            last_export: &dead_last,
+            open_path: &|arg: &str| { opens.borrow_mut().push(arg.to_string()); Ok(()) },
+            run_agent: &dead_agent,
+            open_doc: &dead_opendoc,
+        };
+        let out = reveal_project_dir_at(&root, &fx).unwrap();
+        assert_eq!(out["ok"], json!(true));
+        assert_eq!(out["path"], json!(root.to_string_lossy()), "回包要说得出开的是哪一层（R166 口径）");
+        let opened = opens.borrow();
+        assert_eq!(opened.len(), 1, "要真起一次文件管理器");
+        assert!(!opened[0].starts_with("/select,"), "这颗开的是那一层**本身**＝裸路径；`/select,` 那形是树里那颗（revealPath）");
+        assert!(!opened[0].contains('/'), "explorer 吃反斜杠（R212 踩过）：{}", opened[0]);
+        let boom = SpawnFx {
+            pick_export: &dead_pick,
+            record_landing: &dead_landing,
+            last_export: &dead_last,
+            open_path: &|_: &str| Err("起不动".to_string()),
+            run_agent: &dead_agent,
+            open_doc: &dead_opendoc,
+        };
+        let e = reveal_project_dir_at(&root, &boom).unwrap_err();
+        assert!(e.starts_with("[API_HANDLER_ERROR]") && e.contains("起不动"), "起失败要说得出哪一步：{e}");
+        let own = include_str!("protocol.rs").split("\n#[cfg(test)]").next().unwrap();
+        assert!(own.contains("\"revealProjectDir\" => reveal_project_dir_at(root, fx),"), "没接进 dispatch 臂＝门没开");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    // ── R414（现读定案）：`deletePath` 点名工程根那一族的三道闸 ──────────────────────────
+    // 这颗案的第一跑是**读数**（三条都打了 `--nocapture`），读数交回后才写成钉子。三条现读：
+    //   ① `path:"."`  → `[API_BAD_REQUEST] …「./」在被跳过的目录集里`（挡它的是跳目录闸，非专门闸——
+    //      ⛔ 把这当成"根安全"的根据：那条集是**按名字**认的，换一颗不在集里的写法就穿过）
+    //   ② `path:"   "`→ 修前 `[API_HANDLER_ERROR] 读     失败：系统找不到指定的路径 (os error 3)`
+    //      ＝它**过了 exists()**（现读 `root.join("   ").exists()==true`：Windows 把路尾空格当规范化丢掉，
+    //      那串指回工程根本身），一路走进删树机械，只靠 walk_subtree 报错才没端掉整棵工程；
+    //      而且把调用方的实参错报成"工具内部炸了"＝R177 那一族的错归因。⇒ 现在 `api_rel` 当场 BAD_ARGS。
+    //   ③ `path:""`   → `[API_BAD_ARGS] 路径实参为空` ✓ 原本就有。
+    #[test]
+    fn delete_path_refuses_naming_the_project_root_itself() {
+        let root = std::env::temp_dir().join(format!("vv-delroot-{}-{}", std::process::id(), crate::audit::trace_id()));
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        std::fs::write(root.join("sub/a.v"), "module a; endmodule\n").unwrap();
+        let push = |_s: &str| {};
+        // 前提那颗针：这台 Windows/std 把尾空格折回工程根。红＝前提变了（归一化不再吞尾空格），
+        // 那时要重读这颗闸的必要性，⛔ 顺手把闸删了——句子里的错归因那一半照旧成立。
+        assert!(root.join("   ").exists(), "前提变了：`root.join(\"   \")` 不再折回工程根（这颗闸的射程要重读，⛔ 顺手删闸）");
+        let dot = delete_path_at(&root, &push, json!({ "path": "." })).unwrap_err();
+        assert!(dot.starts_with("[API_BAD_REQUEST]") && dot.contains("跳过的目录集"), "读数①：{dot}");
+        let ws = delete_path_at(&root, &push, json!({ "path": "   " })).unwrap_err();
+        assert!(ws.starts_with("[API_BAD_ARGS]") && ws.contains("空白"),
+            "读数②修后：整串空白＝BAD_ARGS（⛔ 走进删树机械、⛔ 错报成内部炸）：{ws}");
+        let empty = delete_path_at(&root, &push, json!({ "path": "" })).unwrap_err();
+        assert!(empty.starts_with("[API_BAD_ARGS]"), "读数③：{empty}");
+        assert!(root.exists() && root.join("sub/a.v").exists(), "三发都⛔ 动到盘——点名工程根＝端掉整棵工程（回退网也只剩一层壳）");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    // ── R415／W4 前半：编辑器正文交回真判据（两颗 fold）折一遍——纯读数腿，⛔ 动盘 ──────────
+    #[test]
+    fn check_config_text_speaks_the_runtime_judge_and_touches_no_disk() {
+        let root = std::env::temp_dir().join(format!("vv-cfgtxt-{}-{}", std::process::id(), crate::audit::trace_id()));
+        std::fs::create_dir_all(root.join(".vv")).unwrap();
+        let on_disk = r#"{"kind":"vv-api-overlay","tools":{"fs.rename":{"surfaces":["mcp"]}}}"#;
+        std::fs::write(root.join(".vv/api.json"), on_disk).unwrap();
+        // ① 合法且没野字段＝空列且 ineffective=false（正面那颗：⛔ 把"我没看懂"报成"你有错"＝R175 那族误指控）
+        let ok = check_config_text_at(&root, &json!({ "path": ".vv/api.json", "text": on_disk })).unwrap();
+        assert_eq!(ok["kind"], json!("api"));
+        assert_eq!(ok["notes"].as_array().unwrap().len(), 0, "合法覆盖档⛔ 有告警：{}", ok["notes"]);
+        assert_eq!(ok["ineffective"], json!(false), "这份正文是会生效的，⛔ 报成红：{}", ok);
+        // ② 野字段＝逐颗点名，句子来自运行期那颗 fold（编辑器⛔ 另写一套措辞＝两份说明书）
+        let wild = check_config_text_at(&root, &json!({ "path": ".vv/api.json", "text": r#"{"nope":1}"# })).unwrap();
+        let notes = wild["notes"].as_array().unwrap();
+        assert_eq!(notes.len(), 1, "野顶层字段要点名一颗：{notes:?}");
+        assert!(notes[0].as_str().unwrap().contains("nope"), "告警要说得出那颗名字：{}", notes[0]);
+        assert_eq!(wild["ineffective"], json!(false), "野字段被忽略但这份档⛔ 整个不生效——严重度⛔ 升级：{}", wild);
+        // ③ 坏 json＝一句真话 + ineffective（运行期沿用默认账＝用户改的一句没落地）
+        let broken = check_config_text_at(&root, &json!({ "path": ".vv/api.json", "text": r#"{"tools":"# })).unwrap();
+        assert!(broken["notes"].as_array().unwrap().iter().any(|n| n.as_str().unwrap().contains("解析失败")), "{}", broken["notes"]);
+        assert_eq!(broken["ineffective"], json!(true), "坏 json＝整份⛔ 生效（UI 侧严重度只看这颗，⛔ 匹配人话＝#153 那一族）");
+        // ④ grants 形状不对＝ineffective 那一格要亮（在场却没生效＝闸③ 对所有人都不存在＝R181 的形状）
+        let g = check_config_text_at(&root, &json!({ "path": ".vv/api.grants.json", "text": r#"{"nope":1}"# })).unwrap();
+        assert_eq!(g["kind"], json!("grants"));
+        assert_eq!(g["ineffective"], json!(true), "grants 读不出＝整道闸⛔ 存在，这一格⛔ 静默：{}", g);
+        assert!(!g["notes"].as_array().unwrap().is_empty(), "还要说得出为什么：{}", g["notes"]);
+        // ⑤ 一份合法 grants（档案名带一颗野工具 id）＝点名而⛔ 亮红（那道闸还在，只是那颗 id 认不得）
+        let good = check_config_text_at(&root, &json!({ "path": ".vv/api.grants.json",
+            "text": r#"{"subjects":{"agent":"coding"},"profiles":{"coding":["fs.readSource","no.such.tool"]}}"# })).unwrap();
+        assert_eq!(good["ineffective"], json!(false), "白名单里一颗野 id⛔ 把整道闸判成不存在：{}", good);
+        assert!(!good["notes"].as_array().unwrap().is_empty(), "野 id 要点名：{}", good["notes"]);
+        // ⑥ 一颗不在射程的档＝当场拒（⛔ 拿默认账给一颗 .djs 画红线＝把画布文档当配置档管）
+        assert!(check_config_text_at(&root, &json!({ "path": "top.djs", "text": "{}" })).unwrap_err().starts_with("[API_BAD_ARGS]"));
+        // ⑥-b（R415 自我纠正）：**子层里同名的那颗**也当场拒——运行期只 join 工程根那一份
+        // （`gates::effective`／`gates::grants_effective`），首版那两处 `ends_with` 会把 `sub/.vv/api.json`
+        // 当配置档折一次＝报的是另一颗档的话，而红线本身是假告警。
+        let nested = check_config_text_at(&root, &json!({ "path": "sub/.vv/api.json", "text": on_disk })).unwrap_err();
+        assert!(nested.starts_with("[API_BAD_ARGS]") && nested.contains("工程根"),
+            "读数⑥-b：域界没收在根上＝对一颗运行期从不看的档画线：{nested}");
+        // ⑦ ⛔ 写盘：交进去的是缓冲，盘上那份一个字不变（读数腿而⛔ 写腿——写走 writeTextFile；
+        //    读盘那一维是**必要**的：grants 的在册 id 词表来自主人 `gates::effective(root)`，⛔ 在这另抄一本册）
+        assert_eq!(fs::read_to_string(root.join(".vv/api.json")).unwrap(), on_disk);
+        // ⑧ 调用点钉住：臂真接进 dispatch（只定义本体＝编辑器那头永远拿不到回包）
+        let own = include_str!("protocol.rs").split("\n#[cfg(test)]").next().unwrap();
+        assert!(own.contains("\"checkConfigText\" => check_config_text_at(root, &args),"), "checkConfigText 没接进臂＝红线⛔ 会亮");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     // ── R215/#105/§4#3：jumpToSource 的哑巴臂摘除——拒单那半 cargo 真打，
@@ -5440,6 +5776,51 @@ mod file_op_tests {
         let _ = fs::remove_dir_all(&root);
     }
 
+    /// W3／R411（MAP #8·示例画廊宿主腿）：这颗臂只管"落到该落的地方"——落点・`(n)` 让位・三颗拒单各打中一颗。
+    /// 目录本体在前端（`shared/examples.ts`），所以这里验的是**纪律**而⛔ 内容真伪：
+    /// 逃目录的实参只取末段（⛔ 借一颗示例写到 examples/ 之外）・空正文当场拒（⛔ 落一颗 0 字节档回成功）。
+    /// 域界那一维另有一正一负：`.txt` 拒・`.sv` 收——判据走现成的 `VERILOG_EXT`（`shared/verilogDomain.ts`
+    /// 的 Rust 镜像），⛔ 在这颗臂里手抄副域界（手抄的那份比扩展壳严＝同一动作两种答案＝#191/#147 那一族）。
+    #[test]
+    fn open_examples_writes_under_examples_dir_and_refuses_bad_envelopes() {
+        let root = tmp("ex");
+        let src = "module example_and; endmodule\n";
+        let ok = open_examples_at(&root, &json!({ "fileName": "example_and.v", "source": src })).expect("正常一发示例应过");
+        assert_eq!(ok["path"], json!("examples/example_and.v"), "写面要说得出落点（R166／#167 口径）");
+        assert_eq!(ok["created"], json!(true), "首跑＝新建（`write_text_at` 那颗主人交的形状）");
+        assert_eq!(ok["bytes"], json!(src.len()), "字节数由写手算，这里⛔ 另数一遍");
+        assert_eq!(fs::read_to_string(root.join("examples/example_and.v")).unwrap(), src);
+        // 重名＝让位（新建语义），⛔ 顶替用户可能已经改过的那一份示例
+        fs::write(root.join("examples/example_and.v"), "user edited").unwrap();
+        let twice = open_examples_at(&root, &json!({ "fileName": "example_and.v", "source": src })).expect("让位应过");
+        assert_eq!(twice["path"], json!("examples/example_and (2).v"), "第二颗另起一名（unique_name 同一颗主人）");
+        assert_eq!(twice["created"], json!(true));
+        assert_eq!(fs::read_to_string(root.join("examples/example_and.v")).unwrap(), "user edited", "让位⛔ 盖掉已有那份");
+        // 带路径的实参＝想写到别处：只取末段，结果仍落在 examples/ 之内（丢段⛔ 跟随写手的 confinement）
+        let esc = open_examples_at(&root, &json!({ "fileName": "../../outside/evil.v", "source": "module e;\n" }))
+            .expect("取末段后照落 examples/");
+        assert_eq!(esc["path"], json!("examples/evil.v"));
+        assert!(!root.join("outside").exists() && !root.join("evil.v").exists(), "⛔ 逃出 examples/");
+        // 三颗拒单（都⛔ 落在盘上）
+        // 域外那颗＝当场拒，且句子说得出域界由谁报（那颗名册交回 `VERILOG_EXT`，⛔ 手打一遍 .v/.sv/.vh）
+        let bad = open_examples_at(&root, &json!({ "fileName": "notes.txt", "source": "x\n" })).unwrap_err();
+        assert!(bad.starts_with("[API_BAD_ARGS]") && bad.contains("v/.sv/.vh"), "域外要拒且说得出要什么：{bad}");
+        assert!(!root.join("examples/notes.txt").exists());
+        // 域内另一族＝照收。这颗钉子保的是"桌面与扩展壳认同一副域界"：手抄的 .v-only 判据会让
+        // `.sv` 示例只在桌面被拒（shared/examples.ts 两壳共读那一族＝同一动作两种答案）。
+        let sv = open_examples_at(&root, &json!({ "fileName": "example_seq.sv", "source": "module example_seq; endmodule\n" }))
+            .expect(".sv 在编译域内，桌面⛔ 比扩展壳严");
+        assert_eq!(sv["path"], json!("examples/example_seq.sv"));
+        assert!(fs::read_to_string(root.join("examples/example_seq.sv")).unwrap().starts_with("module example_seq"));
+        let blank = open_examples_at(&root, &json!({ "fileName": "blank.v", "source": "   " })).unwrap_err();
+        assert!(blank.starts_with("[API_BAD_ARGS]"), "空正文＝那份示例数据坏了：{blank}");
+        assert!(!root.join("examples/blank.v").exists(), "拒单那颗⛔ 留在工程里");
+        let missing = open_examples_at(&root, &json!({ "fileName": "no-source.v" })).unwrap_err();
+        assert!(missing.starts_with("[API_BAD_ARGS]"), "缺 source＝各臂自守的必填（#135 reader）：{missing}");
+        assert!(!root.join("examples/no-source.v").exists());
+        let _ = fs::remove_dir_all(&root);
+    }
+
     // ── renamePath ────────────────────────────────────────────────────────────
 
     #[test]
@@ -5678,12 +6059,19 @@ mod explorer_tests {
     // ── childrenOf（三案）────────────────────────────────────────────────────
 
     #[test]
-    fn read_any_text_reads_any_text_but_refuses_ledger_and_dot_dirs() {
+    fn read_any_text_reads_the_two_config_docs_but_refuses_the_ledger_and_dot_dirs() {
         // R390 自检补闸的两案：.vv/（审计账/快照）与 .git 内部⛔ 文本预览；普通任意扩展照读。
+        // R415 补的那半颗：工程根那两颗**请用户自己写**的配置档照读（红线要落在编辑器里），
+        // 例外只有那两名——同目录里别的（project.json／logs／audit）与子层同名那颗仍拒。
         let root = tmp("rat1");
         fs::create_dir_all(root.join(".vv/audit")).unwrap();
         fs::create_dir_all(root.join(".git/objects")).unwrap();
+        fs::create_dir_all(root.join("sub/.vv")).unwrap();
         fs::write(root.join(".vv/audit/trace-x.jsonl"), "{\"ts\":1}").unwrap();
+        fs::write(root.join(".vv/project.json"), "{\"a\":1}").unwrap();
+        fs::write(root.join(".vv/api.json"), "{\"surfacesGlobal\":{\"rpc\":false}}").unwrap();
+        fs::write(root.join(".vv/api.grants.json"), "{\"profiles\":{}}").unwrap();
+        fs::write(root.join("sub/.vv/api.json"), "{}").unwrap();
         fs::write(root.join(".git/config"), "[core]").unwrap();
         fs::write(root.join("Cargo.toml"), "[package]").unwrap();
         fs::write(root.join("notes.md"), "# hi").unwrap();
@@ -5695,6 +6083,21 @@ mod explorer_tests {
         assert!(r2.is_err(), ".git 内部⛔ 文本预览");
         let r3 = read_any_text(&root, json!({ "path": "notes.md" }));
         assert!(r3.is_ok(), ".md 照读");
+        // R415 正件：那两颗配置档开得了（此前⛔ 打得开＝说明书让用户去改一颗壳里看不见的档）。
+        let api = read_any_text(&root, json!({ "path": ".vv/api.json" })).expect("那颗配置档照读");
+        assert!(api["content"].as_str().unwrap().contains("surfacesGlobal"), "回包正文＝盘上那份：{api}");
+        assert_eq!(api["name"], json!(".vv/api.json"), "回包名＝交来的那颗名（⛔ 折成别的形状）");
+        assert!(read_any_text(&root, json!({ "path": ".vv/api.grants.json" })).is_ok(), "授权档也照读（红线要指得出它）");
+        // 反向三件：例外⛔ 长成整棵 `.vv/`／⛔ 长成末段匹配（子层那颗运行期不看）。
+        assert!(read_any_text(&root, json!({ "path": ".vv/project.json" })).is_err(), "同目录里那颗骨架⛔ 例外（例外只有两名）");
+        assert!(read_any_text(&root, json!({ "path": ".vv/logs/compile.log" })).is_err(), "日志⛔ 例外");
+        assert!(read_any_text(&root, json!({ "path": "sub/.vv/api.json" })).is_err(), "子层同名那颗⛔ 例外（运行期只 join 工程根那一份）");
+        // 大小写那一维：Windows 上 `.VV\API.JSON` 是同一颗文件，例外也认得（域界那颗主人折小写）。
+        assert!(read_any_text(&root, json!({ "path": ".VV/API.json" })).is_ok(), "同颗文件的大小写形也照读");
+        // 例外只放**读**：写侧那颗闸逐字不动（放了＝fs.writeTextFile 能改授权档＝agent 能拆自己的闸）。
+        let w = write_text_at(&root, ".vv/api.json", "{}", true, "writeTextFile");
+        let werr = w.unwrap_err();
+        assert!(werr.starts_with("[API_BAD_REQUEST]"), "写面那颗跳目录闸⛔ 跟着例外：{werr}");
         let _ = fs::remove_dir_all(&root);
     }
 

@@ -7,6 +7,74 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R415（W4 前半）：桌面编辑器给那两颗配置档画红线——判据＝运行期那对 fold・⛔ 静态 schema（MAP #43/#50 随迁）（2026-11-02）
+
+- 本刀＝R411→R415 收口批的最后一批，五批一并提交；⛔ push（无明令）。qoder 会话中断在 docPointers ③ 那颗红上（三颗反引号指针悬空＝口径④「目录名＋档名」那族只能落⑤同批登记，本批补上豁免＋why）；本会话接手补完、全链实测、落账、提交。
+- **判据＝运行期 fold，⛔ 静态 schema**：`checkConfigText`（deskLocal ⛔ 进契约・纯读数腿 ⛔ 写盘）把**编辑器里那份正文**交给与读盘时同一对 fold（`gates::fold_api_overlay`／`gates::fold_api_grants` ⇄ `shared/apiOverlay.ts`／`shared/apiGrants.ts` 的孪生）——四颗 schema 从没被验证器真跑过（`contractSchemas.test.ts` 文件头自己写着本机⛔ ajv），R175 事故＝红线与运行期各说各话，⛔ 再拿 schema 当判据。
+- **域界收工程根（一处自我纠正）**：首版两处各写"末段匹配"（`sub/.vv/api.json` 也算）——可运行期那两颗主人只 join 工程根那一份，对不参与的档画线＝假告警。域界交回唯一主人 `config_doc_kind`（`==` 两名），`read_any_text` 的读侧例外腿与 `check_config_text_at` 共用恰这一颗（两壳同一副口径）。
+- **落点判据⛔ 认句子结构**（`src/lib/configMarks.ts`，本仓第一颗纯落点档）：句里"被点名的那颗"只认三种包裹形状（`「x」`／`["x"]`／带点 id）；取**最长**候选找行（短名字先入句≠先是该修的地方）；没点名/不在场＝挂第 1 行——⛔ 编一个像模像样的行号（假精确比挂头上更误导）。严重度只看 `ineffective` 那颗布尔（⛔ 匹配中文告警文案＝#153 族）。
+- **那张脸**：两颗档呈**只读**＋档头一句 why（写侧跳目录闸逐字不动——例外只放读；此前桌面连打开都做不到＝说明书让人去改一颗壳里看不见的档）；`renderValidationDecorations:'on'` 那颗＝只读格默认⛔ 画校验线，不写明＝整条红线腿在真机上安静地什么都没画；600ms 防抖＋逐枪编号（旧拍应答整颗丢掉＝⛔ 把上一拍的话画到新正文）；读数腿自己炸＝错误脸上屏（⛔ 悄悄清成"没有错"＝假绿）。
+- **测试面**：`tests/unit/configMarks.test.ts`（域界/落点/严重度/包裹形，用真 `foldApiOverlay`／`foldApiGrants` ⛔ 手抄文案）＋ideShell R415a/b/c（全链钉・生命周期三件・readAnyText 浏览器腿——R388 漏的那条）＋cargo 案（读数腿说运行期判据且⛔ 碰盘＋嵌套反例：`check_config_text_at` 对子层同名那颗 BAD_ARGS）＋r402 **[11]**（两张脸：失败腿"红线读不到"上屏＋只读句在场；成功腿 readAnyText 真到宿主＋交的是编辑器正文＋屏幕上真长出红波浪——哪一行/多红归 configMarks＋cargo 那 pair，闸只钉"这一发真到宿主＋有线上屏"）。
+- **台账**：PF §8IR・MAP #43（4 条里两颗翻 ✅A，剩 `.verilogviz.json`／project.json 两颗 schema）/#50 随迁・HANDOFF I8 与基线读数随迁。
+- 读数（本批亲跑）：cargo **207/207**・vitest **993/993（67 档）**・`pnpm build`＋`ext:check` rc0・r401 2/2・r402 **11/11**・r164 30/30・r369 13/13・r370 9/9。
+
+---
+
+## [未发布 Unreleased] — R414（W3⑤ 收尾）：一句空白点名整棵工程——`api_rel` 中央补闸（两壳＋成对夹具）＋三形读数定案（2026-11-02）
+
+- qoder 会话完成时未单独提交（该会话无授权），随 R411→R415 收口批一并提交（见 R415 条目）。⛔ push。
+- **怎么摸到的**：R412 那颗桌面 reveal 臂初稿用 `sanitize_rel` 消毒调用方指名的路径，cargo 的 `dead_fx`（每颗闭包都 panic）当场响过一次——"拒单那一发真起了一次 explorer"，但当时我⛔ 能说是哪一发（Node 的 `existsSync` 对同一串返 false，不敢凭推理归责）。R413 交回 `api_rel` 后，本刀把这三形一次量完（`--nocapture` 读数）再写成钉子。
+- **三条读数**：① `path:"."` → `[API_BAD_REQUEST] …「./」在被跳过的目录集里`（挡它的是**跳目录集顺手**，专门闸⛔ 存在——本批⛔ 顺手扩射程，把这条写进 §8IQ／⑤-补132 口径②给下一刀）。② `path:"   "` → 修前 `[API_HANDLER_ERROR] 读 失败：系统找不到指定的路径 (os error 3)`，因为 `root.join("   ").exists()` **现读＝true**（Windows 把路尾空格当规范化丢掉⇒ 那串指回**工程根本身**）：一句空白过了在场闸、一路走进 `deletePath` 的删树机械，只靠 `walk_subtree` 报错才没端掉整棵工程，而那句报错还把调用方的实参错报成"工具内部炸了"（R177 那一族的错归因）。③ `path:""` → `[API_BAD_ARGS] 路径实参为空` ✓ 原本就有。
+- **修法＝交回中央那颗主人**：`api_rel` 加 `rel.trim().is_empty()` ⇒ BAD_ARGS（Rust 侧一处，覆盖 readSource／writeTextFile／deletePath／renamePath／copyPath／setDocRole／materialize／revealPath 全族），扩展壳 `projectStore.sanitizeRel` 同规一条，`shared/pathFixtures.json` 加一颗 `refuse` 案（现读 13 案）——两壳各吃同一张表（tauriMirror／vscodeShell／cargo 三处读者全绿＝成对判⛔ 一边改一边不改）。
+- **探针留成会自己响的针**：那颗 cargo 案先断言**前提**（`root.join("   ").exists()` 仍为 true），前提哪天变了就红在这里、⛔ 让人顺手把闸删了；再断三形的错误码与"盘上一颗没动"。
+- **台账**：GATE_LAYERS ⑤-补132（三条口径：路径实参按"谁在指名"选主人／`"."` 的安全是 incidental／登记尺⛔ 钉名单尾巴字面）・PF §8IQ 新节（含 §8IO 那句悬案的结案指针）。
+- 读数（本批亲跑）：cargo **206/206**・`pnpm ext:check` rc0・tauriMirror＋vscodeShell＋extensionHost＋ideShell **395/395**。
+
+---
+
+## [未发布 Unreleased] — R413（W3⑤ 落账）：`revealProjectDir` 无实参那颗＋登记尺第二次去化石——MAP #10 那行的名字本身结掉（2026-11-02）
+
+- qoder 会话完成时未单独提交（该会话无授权），随 R411→R415 收口批一并提交（见 R415 条目）。⛔ push。
+- **为什么补这一刀**：MAP #10 那行的名字是 `revealProjectDir`（扩展壳那颗命令 `verilogVisualizer.revealProjectDir`，⛔ 在契约＝命令面）。R412 落的是 `fs.revealInOS` 的孪生（把一颗东西**选出来**），把这行标 ✅ 就是拿相邻功能顶账——§8IO 自己记了那颗半颗，本刀结掉。
+- **两颗的分别**：`reveal_path_at`＝`/select,<那颗>`；`reveal_project_dir_at`＝**裸路径**（进这一层本身，与 `jumpToSource` 同一条腿）。共用现成的 `fx.open_path`，⛔ 新机制・⛔ 动契约・⛔ 引 opener 插件。
+- **无实参＝那道闸更强**：root 由宿主自己拿（与 `revealLastExport` 同族：根本没有路径可收）。⛔ 顺手 `createDirectory` 替用户在没点过的地方造东西（扩展壳那边有那半颗是它的宿主能力）＝根不在盘上直接 NOT_FOUND 真话。ideShell R413a 反钉那颗臂里⛔ `arg_str(`。
+- **脸**：Home 那行工程目录旁一颗「打开工程目录」（`data-home-reveal-dir`／失败注行 `data-home-reveal-note`），与「初始化 .vv 骨架」**共用同一道** `noProjectChosen` 闸＝那一档 rootPath 是 exe 安装目录，给它一颗"打开工程目录"＝把安装目录当用户的工程亮出去＝⛔ 假入口。
+- **登记尺第二次去化石（这次是上一批我自己立的尺）**：R412 把 `DESK_LOCAL_RPC` 的两颗**尾巴字面**换成 `deskRoster()`（按名问），却给假宿主那份 `DESK` 留下了 `'openExamples', 'revealPath']` 这种尾串——R413 一追加就把它顶红。三处全改 `deskHostRoster(name)`。写进册的一句：**新立一颗尺要问它会不会被自己下一刀顶红**——`在册？` 活得过追加，`尾巴长什么样？` 活不过。
+- **④ 锚名册补账**：`data-home-examples`／`-example`／`-examples-note`（R411）＋`-reveal-dir`／`-reveal-note`（R413）入册——不入册的锚，改天被顺手删掉没人喊。
+- **活闸**：r402 **[10]**（10 PASS / 0 FAIL），两张脸都在"欢迎页还站着"那段窗口里吃（R411 的顺序教训现读写着）；成功那一发断言**实参是空对象**（`JSON.stringify(args) === '{}'`）＝这颗真无实参，⛔ 前端偷偷替我拼路径。⚠ 那扇 OS 窗在这台假浏览器里⛔ 存在＝真机点验那一格（与点验单同族那几条一起欠着）。
+- **⛔ 顶账的教训也进了册**：§8IP 初稿把点验单那三个号写进队列行，`openItems` ③/④ 当场报"回潮＋颗数不等"（7≠4）——队列尺按 `#\d+` 逐颗认号，⛔ 在同一行里提已结号（同族第一犯记在 R315，这次隔了一批再犯＝那句教训的射程要包括"顺手在同行举例"）。
+- 读数（本批亲跑・定向）：cargo **205/205**・`pnpm build`＋`ext:check` rc0・ideShell＋i18n＋tauriMirror＋vscodeShell＋openItems **162/162**・r402 **10/10**。合批全量见下一颗。
+- 合批全量（本档最后一次改字之后那一跑）：vitest **980/980（66 档）**・cargo **205/205**・`pnpm api:doc` 零漂移。
+
+---
+
+## [未发布 Unreleased] — R412（W3④ 落账）：桌面 reveal 门＋登记尺去化石——MAP #10 销行・I8 收半（2026-11-02）
+
+- qoder 会话完成时未单独提交（该会话无授权），随 R411→R415 收口批一并提交（见 R415 条目）。⛔ push。
+- **路线兑现**：R411 把 MAP #10 那句「reveal 需新 vvh 命令＝动契约／要引 `tauri-plugin-opener`」现读否掉后，本刀按 **deskLocal 图案**接上门：protocol.rs `reveal_path_at(root, args, fx)`（臂 `"revealPath"` 紧挨 `revealLastExport`）＋desktop.ts `RevealReceipt`/`bridgeRevealPath`＋`ExplorerOps` 两张树各一颗「在文件管理器里显示」＋i18n 一键。效应那半⛔ 新写——复用 `explorer_select_arg`（`/` 折成 `\` 喂 `/select`）＋`SpawnFx.open_path`（explorer 退出码不可信＝只看 spawn 成不成，R212 同款）。
+- **自查改口（同族第二犯）**：臂初稿用 `sanitize_rel` 消毒那颗路径实参——那把主人管的是**输入框里的建议名**（新建/导入/另存），而这颗是**调用方指名要亮哪一颗**。`api_rel` 的头注逐字写着分工（丢段＝拿一颗他没点过的东西去操作还回 `ok:true`，R192／#112① 就是为这个改的口）。cargo 首跑被 `dead_fx` 那颗针当场抓回（拒单三支里有一发射到了 explorer＝真起了一次窗），改判据为 `api_rel` 并补一颗空白名闸（`rel.trim().is_empty()`）后，三支全部在碰盘之前拒掉。⚠ 归责留一句真话：那一发到底是哪一支，本批⛔ 单独钉（Node 的 `existsSync` 对同一串返 false，两种 API 的归一化不一致＝这颗⛔ 凭推理断言）；能钉的是**现在三支都⛔ 摸效应**。
+- **登记尺去化石**（仪器债，第三次为追加而红）：`ideShell` 里 R409a/R411a 那四颗钉的是 `DESK_LOCAL_RPC` 的**尾巴字面**（`'initProject', 'openExamples']` 那种串），每追加一颗就得改一轮字面——尺本来的意思是「两处登记同一份名单」。现换成 `deskRoster()`：正则取出两份名单逐字比对＋问这批那颗在不在两份里，尾巴字面退役（各批原址留有改口说明）。
+- **两张脸的活闸**：r402 **[9]**＝统一树右键那颗——失败腿拨 `fail.reveal`，宿主原文进**现成那颗**错误脸（`data-workbench-op-error`）；成功腿放开后再点一次，断言的是那一发真发到宿主边界＋**回包交回点的那颗名**（`path === 'demo.djs'`）。⚠ 屏幕上真开出那扇 OS 窗这台假浏览器证不了（没有 OS）＝真机点验那一格，账上明写⛔ 混成"已验"。多选那颗＝灰掉（⛔ 默默只亮第一颗＝屏幕上出现的不是用户点的那一堆）。
+- **⛔ 进契约**那颗也有针：`ideShell` R412a 反钉 `shared/apiRequired.json` ⛔ 出现 `revealPath`（deskLocal 的边界＝agent 面拿不到这颗；R170 反尺＝没人坐在屏幕前时弹资源管理器窗）。R412b 另钉三档依赖⛔ 冒出 opener（`protocol.rs` 头注里那个词是**引**旧那句，所以判的是 `plugin-opener`＋Cargo.toml＋package.json 三处）。
+- **台账随迁**：MAP #10 ❌→✅A＋W3 波次行四颗全 ✅；`HANDOFF_NEXT` 台账 I8 收半（剩 jsonValidation／togglePartRole 深验／duplicateFolder 目录分支／reveal 的真机那一格）＋§3 基线那颗 r402 8/8→9/9＋§4 那节由"三颗已收官"翻成"四颗已收官・⛔ 再当主菜"＋卷首那句「I5 等你答」按 R408 已裁决改口。
+- 读数（本批亲跑・定向）：cargo **204/204**・`pnpm build`＋`ext:check` rc0・ideShell＋i18n＋tauriMirror＋vscodeShell **155/155**・r402 **9 PASS / 0 FAIL**・合批全量见下一颗。
+- 合批全量（本档最后一次改字之后那一跑）：vitest **979/979（66 档）**・cargo **204/204**・`pnpm api:doc` 零漂移。
+
+---
+
+## [未发布 Unreleased] — R411（W3③ 落账）：openExamples 桌面整链＋两处自查改口——MAP #8 销行・W3 三颗收官・MAP #10 路线改口（2026-11-01）
+
+- qoder 会话完成时未单独提交（该会话无授权），随 R411→R415 收口批一并提交（见 R415 条目）。⛔ push。
+- Home 示例画廊整链＝protocol.rs `open_examples_at`（桌面本地臂，dispatch 排在 initProject 后）＋desktop.ts `bridgeOpenExamples`（回包复用现成那颗 `WriteReceipt`＝⛔ 为这条线另声明一张形状，两张迟早漂）＋Home 脸（画廊一节每颗一枚钮 `data-home-example`，成功后走**两档现成进路** `requestIdeOpen` src＋canvas ⇔ 扩展壳 showTextDocument＋compileAndShow）＋i18n 两键。落盘复用 `write_text_at`（六道拒单＋写前快照同一实现体）、让位复用 `unique_name`（与 createFile／另存同一条规则）⇒ 本刀⛔ 新增写盘点（writeSites 名册那颗数不动）。
+- 清单主人仍只有 `shared/examples.ts` 一颗：ideShell R411b 反钉 Rust 侧与 Home 侧都⛔ 抄第二份示例名册（抄了＝下次加示例只改一处，另一处静默过期＝#153/#166/#177 那一族）。
+- **自查改口一（域界）**：新臂初稿手抄 `.v`-only 判据＝给域界添了第四份写法，而且比主人窄（正主＝`shared/verilogDomain.ts` 的 `VERILOG_EXT`，那颗档头逐字警告"域界加一颗 `.vh` 就要改三遍，少改一遍＝同一动作两种答案"；Rust 侧镜像＝`protocol.rs` 的 `VERILOG_EXT` 常量，`list_sources`／`strip_verilog_ext_of` 同一族）。四件套同批改：判据挂回现成那颗・cargo 补一正一负（`.txt` 拒・`.sv` 收）・`_deskhost` 假宿主换同一副域界（假宿主比真宿主严＝活闸这棵树绿、真机那棵树红＝#167e 那一族）・ideShell 反钉 `ends_with(".v")` ⛔ 回来。
+- **自查改口二（首页三张脸的失败话）**：createDoc／initProject／openExample 三处原本裸 `String(e)` 上屏，而同一颗档头那颗 `why()` 才是这句的主人（宿主原话＋160 颗帽，理由逐字写着"首页那一行⛔ 把布局撑破"）——三处现都交回主人，并反钉裸写法⛔ 长回来。动手前 grep 过全仓：没一颗针咬着旧形状⇒零连带改口。
+- 活闸 r402 加第 **[8]** 格（两张脸各钉一头，⛔ 拿"钮按下去有反应"当成功证据）：⚠ 顺序教训——新腿起初排在双击开格**之前**，成功那一支抢走画布格（dockview 只留活动视图）把原本绿的 [3] `docStage` 挤红；现排到全闸最后一格，并先用壳自己那颗出口（`data-testid="home-link-exit"`）回欢迎页（回不去就⛔ 有钮可按，那颗 `home` 在场判据也进断言，不留没被问的读数）。失败腿点末颗・成功腿点首颗（同一颗＝撞让位那一支，让位真值归 cargo）。
+- **路线改口（MAP #10・本刀⛔ 动代码）**：那句「reveal 需新 vvh 命令＝宿主白名单加一颗＝动契约，或先定 opener 依赖」被现读否掉——`protocol.rs::explorer_select_arg`（把 `/` 折成 `\` 喂 `/select`）＋`reveal_last_export_at`＋`SpawnFx.open_path` 早已在房内，`revealLastExport` 更早在 apiRequired 的 RPC 名册⇒ 下一刀按 deskLocal 图案接同一颗腿（登记随迁：I8／HANDOFF §4 那节由"主菜"改形状记录）。
+- 读数（本批亲跑）：cargo **203/203**・vitest **977/977（66 档）**・`pnpm build`＋`pnpm ext:check` rc0・`pnpm api:doc` 零漂移（deskLocal ⛔ 进契约，生成物不动）・r402 **8 PASS / 0 FAIL**・ideShell＋i18n 定向 **94/94**。
+
+---
+
 ## [未发布 Unreleased] — R410（W3① 落账）：initProject 桌面整链收口——MAP #31 销行＋台账 I8 再收缩＋PF §8IM（2026-11-01）
 
 - 提交 `577cdc0`（消息标 R409/W3①，批次号落账定 R410——两号同指这一刀）：Home「初始化 .vv 骨架」整链＝protocol.rs 宿主腿（VV_PROJECT_JSON/VV_GITIGNORE 字面模板——serde_json 无 preserve_order 实证⇒⛔ json! 组装防键重排与扩展壳 stringify 分家；init_project_at 幂等：exists→kept/write_with_snapshot→created；.vv 在跳目录集＝有意不走 refuse_excluded_dirs，头注明写）＋dispatch 臂（deskLocal）＋desktop.ts 桥（InitProjectReceipt＋bridgeInitProject）＋Home 脸（四 state；noProjectChosen 诚实收起——该档 rootPath＝exe 安装目录，⛔ 假入口把 .vv 建进安装目录）＋i18n 三键。

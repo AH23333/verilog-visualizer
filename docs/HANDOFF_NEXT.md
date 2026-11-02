@@ -15,21 +15,21 @@
 | I9 | 🔶 半 | 错误页"重新加载窗口"已上屏（诊断 dump 亲见）；构造崩溃级活闸候补 |
 | I11 | ✅ 结案 | 破案＝非姿势问题是 overlay 挡＋漏网根因；转正 r402 |
 | **I5** | ☐ **等你一句话** | AI 面板独立 OS 浮窗 vs dockview 布局区——故意还是归位？ |
-| **I8** | ☐ | MAP 收缩后剩：W3 整链刀（见 §4）＋W4 jsonValidation 轻量档＋#15 togglePartRole 深验＋duplicateFolder 目录分支 |
+| **I8** | 🔶 半 | W3 那三颗缺脸的整链已收官（materializeBindings R407・initProject R409・openExamples R411）＋reveal 两颗都落（R412 树里那颗・R413 工程根那颗＝MAP #10 那行的名字本身；MAP #10 那句「这条路要动契约」⛔ 当事实，机制早在房内）＋W4 前半已落（R415：两颗运行期配置档的编辑器红线，判据＝运行期那对 fold ⛔ 静态 schema）；剩：W4 后半（`.verilogviz.json`／project.json 两颗 schema＋问题面板落行）＋#15 togglePartRole 深验＋duplicateFolder 目录分支＋reveal 那两扇 OS 窗的**真机点验**那一格 |
 | I6/I10 | 📋 方法论 | 真窗自动化必先置顶；`start /min` 直 spawn＝僵尸态，headless 假宿主是正道 |
 
 ## 3. 基线（每波开工前重跑这几条，⛔ 抄上表当现状）
 ```
-node .tmpbuild/run_vitest.cjs        # 账面 969/969（65 档）
-cd src-tauri && cargo test           # 194/194
+node .tmpbuild/run_vitest.cjs        # 账面 993/993（67 档）
+cd src-tauri && cargo test           # 207/207
 pnpm -s build && pnpm ext:check      # rc=0
 node tests/r401-live-window-gate.cjs # 2/2（角标+面板六颗）
-node tests/r402-open-doc-gate.cjs    # 5/5（开格真开出/无崩/svg≥10/零pageerror/新建夹）
+node tests/r402-open-doc-gate.cjs    # 11/11（开格/无崩/svg≥10/零pageerror/新建夹/固化/initProject/示例画廊/reveal 两颗/配置档红线两张脸）
 ```
 GATES 名册现读 **84 格**（README 门面/selfClaims 三处咬合）。
 
-## 4. W3 整链刀（下一任主菜）——R405 侦察已备料
-**真测结论**：materializeBindings/initProject/openExamples 三颗"缺脸"实为**缺宿主实现**（`bindings.materialize` 不在桌面 vvh 名册——apiRequired mcp 段现读 11 颗；desktop.ts 桥 18 函数无）。
+## 4. W3 整链刀——R405 备料・四颗已收官（本节留作该族形状记录，⛔ 再当主菜开刀）
+**真测结论**（R405 当时的读数，⛔ 当现状念）：materializeBindings/initProject/openExamples 三颗"缺脸"实为**缺宿主实现**（`bindings.materialize` 不在桌面 vvh 名册——apiRequired mcp 段当时现读 11 颗，R407 落料后为 12；desktop.ts 桥当时 18 函数无）。**现读**：三颗整链各自收官（materializeBindings R407・initProject R409・openExamples R411，逐颗见 PF §8IK／§8IM／§8IN）⇒ 本节六步序**⛔ 再当主菜开刀**，只作同形图案的参考；下一颗同形题＝revealInOS 桌面门（R412）——MAP #10 旧句「这条路要动契约」已被现读否掉（`explorer_select_arg`＋`SpawnFx.open_path` 早在房内），交接档那句⛔ 当事实念。
 **起步必读**（动手前先精读）：`extension/src/toolsDomain.ts` 的 `bindings.materialize` handler（djs 支＝Subcircuit celltype 扫描＋同目录/根同名打分＋`materializeBindings` helper 写目录表；v 支＝`closureOf` 依赖闭包＋`parseVerilogInstances` 实例集）＋`extension/src/sandboxFiles.ts::setBindingInDir`。
 **六步序**（一颗一停，全链绿再下一颗）：① protocol.rs 实现（含 helper/parse-lite 移植）→② apiRequired mcp 段＋契约颗＋两壳注册表（R216 对账尺自咬）→③ desktop.ts bridge→④ ExplorerOps 菜单脸＋i18n 两本→⑤ 活闸（r402 加断言或转正诊断版）→⑥ 门面随迁（README/claims）。
 **预算判断**：中大型刀——新会话开，别在余量里硬启（本会话侦察后诚实停刀的实录在 §8IJ）。
@@ -41,4 +41,4 @@ GATES 名册现读 **84 格**（README 门面/selfClaims 三处咬合）。
 ① 账面"已推进"≠真实（I1 假销案：修错组件＋假绿闸双案）→ 断言对象必须真发生；② 命令名⊔功能面（MAP"查无"只 grep 命令名）；③ 同形脚本一通不通＝抄工作形不修差异（r402 转正法）；④ 卷号/号列先现读全档（8FB 撞号被幂等预检静默跳过＝改了等于没改；#183 被占改立 #191）；⑤ 队列行字头是尺正则的一部分（⛔ 前缀弄坏一次）；⑥ PS 禁内嵌引号内容、消息落盘走 -F、`\m` 转义吞路径；⑦ 桩 resetMachine 的 workspaceFolders 要 uri 对象形；⑧ 全局 split/join 会打过界（NET 常量被顺手改）；⑨ 新文案先包 t() 再进表（孤儿键）；⑩ 起窗复验走 headless 假宿主，别碰用户前台。
 
 ## 7. 在册开放四题面
-**#202** 主战役（照主控节奏）｜**#203**＝本文 I8/MAP 波次（W3→W4）｜**#161** 正文真伪维＝人工逐批口径（机器读不动人话，R285 预演定案）｜**#181** 任务表手工核＝每会话接手跑一遍｜**I5** 等你答。⛔ push 等明令。
+**#202** 主战役（照主控节奏）｜**#203**＝本文 I8/MAP 波次（W3→W4）｜**#161** 正文真伪维＝人工逐批口径（机器读不动人话，R285 预演定案）｜**#181** 任务表手工核＝每会话接手跑一遍｜**I5** 已按用户裁决结案（R408「归位 dockview 右坞」，⛔ 再当待答项念）。⛔ push 等明令。

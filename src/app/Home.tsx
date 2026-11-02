@@ -1,10 +1,13 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 import { t } from '../i18n';
-import { bridgeListDocs, bridgeListSources, bridgeNewDoc, bridgeConfigProvenance, bridgeStatus, bridgeInitProject, desktopInvoke, isDesktopShell, type ConfigProvenance, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
+import { bridgeListDocs, bridgeListSources, bridgeNewDoc, bridgeConfigProvenance, bridgeStatus, bridgeInitProject, bridgeOpenExamples, bridgeRevealProjectDir, desktopInvoke, isDesktopShell, type ConfigProvenance, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { localeSeed } from '../lib/host/locale';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 // R367／#202：应用内打开事件总线（B 刀主人，本文件只消费）——卡片导航/新建文档改发事件，⛔ 整页跳转。
 import { requestIdeOpen, type IdeOpenDetail } from './ideBus';
+// W3／R411·MAP#8：示例目录的**唯一主人**＝shared/examples.ts（扩展壳那颗 QuickPick 读同一份）——
+// 桌面侧⛔ 再抄一份清单，也⛔ 让 Rust 再抄一份（同名两义/改一边忘另一边那族）。
+import { VERILOG_EXAMPLES } from '../../shared/examples';
 function q(rel: string) { return 'doc.html?open=' + encodeURIComponent(rel); }
 /**
  * R200／#157：「现在开的是哪颗目录・它是怎么被选中的」这一句。判据⛔ 由界面猜——两颗读数都吃宿主
@@ -101,6 +104,11 @@ export default function Home() {
   const [initLine, setInitLine] = useState<string | null>(null);
   const [initErr, setInitErr] = useState<string | null>(null);
   const [initBusy, setInitBusy] = useState(false);
+  // W3／R411·MAP#8：示例画廊那一族读数。`exampleBusy`＝**正在写入的那颗档名**（null＝没在写）——
+  // 按下一颗就把整排钮按住：⛔ 连点三颗＝同一拍里三发写盘，回话只能显示最后一颗（假成功的形状）。
+  const [exampleBusy, setExampleBusy] = useState<string | null>(null);
+  const [exampleLine, setExampleLine] = useState<string | null>(null);
+  const [exampleErr, setExampleErr] = useState<string | null>(null);
   // R357／#202：最近工程清单（Rust 侧 `recent-projects.json` 的真读数——⛔ 编历史：读不到＝空，
   // 那区就不画）。空档＝null（读数未到），读到了哪怕是空数组也照画（桌面壳首启的真实状态）。
   const [recent, setRecent] = useState<string[] | null>(null);
@@ -169,7 +177,7 @@ export default function Home() {
     if (busy) return;
     setBusy(true); setErr(null);
     try { const r = await bridgeNewDoc('circuit'); requestIdeOpen({ kind: 'doc', path: r.opened }); }
-    catch (e) { setErr(String(e)); setBusy(false); }
+    catch (e) { setErr(why(e)); setBusy(false); }
   };
   // W3／R409·#31：初始化 .vv 骨架（宿主幂等——已存在一颗不覆只补缺；回话＝created/kept 报告，
   // 扩展壳同语义主人 `verilogViz.initProject` 命令，两壳各一条首跑写出腿）。
@@ -179,8 +187,36 @@ export default function Home() {
     try {
       const r = await bridgeInitProject();
       setInitLine(t('.vv 骨架已就绪：新建 {c} 件，保留 {k} 件', { c: r.created.length, k: r.kept.length }));
-    } catch (e) { setInitErr(String(e)); }
+    } catch (e) { setInitErr(why(e)); }
     setInitBusy(false);
+  };
+  // R413／MAP#10 后半颗：打开**当前工程根**那一层（宿主那颗无实参臂＝root 归宿主拿，桥⛔ 传路径）。
+  // 与「初始化 .vv 骨架」共用同一道 `noProjectChosen` 闸：那一档的 rootPath＝exe 安装目录，
+  // 给它一颗"打开工程目录"＝把安装目录当用户的工程亮出去＝⛔ 假入口（R409 同款裁量）。
+  // 成功＝屏幕上真多出一扇文件管理器（⛔ 一条"已打开"横幅＝看不见的那一侧⛔ 有证人）；失败＝宿主原句走现成那颗 `why()`。
+  const [revealDirBusy, setRevealDirBusy] = useState(false);
+  const [revealDirErr, setRevealDirErr] = useState<string | null>(null);
+  const revealProjectDir = async () => {
+    if (revealDirBusy) return;
+    setRevealDirBusy(true); setRevealDirErr(null);
+    try { await bridgeRevealProjectDir(); } catch (e) { setRevealDirErr(why(e)); }
+    setRevealDirBusy(false);
+  };
+  // W3／R411·MAP#8：示例画廊——点一颗 → 交宿主落 `examples/`（**重名让位由宿主回包说**，前端⛔ 自算 `(n)`：
+  // 那颗主人＝protocol.rs::unique_name，与 createFile／另存同一条）→ 再走两档**现成**进路：
+  // 源码格（⇔ 扩展壳 showTextDocument）与编译画布（⇔ compileAndShow，CanvasApp 的 key={src} 首帧自动编译）。
+  // 失败＝宿主原句上屏（⛔ 静默、⛔ "按了没反应"＝#153/#166 那一族）；裁剪走现成那颗 `why()`，
+  // 首页这三张脸（新建/骨架/示例）共用同一位主人＝同一长度上限，⛔ 各裁各的。
+  const openExample = async (fileName: string, source: string) => {
+    if (exampleBusy !== null) return;
+    setExampleBusy(fileName); setExampleErr(null);
+    try {
+      const r = await bridgeOpenExamples(fileName, source);
+      requestIdeOpen({ kind: 'src', path: r.path, name: r.path });
+      requestIdeOpen({ kind: 'canvas', src: r.path, name: r.path });
+      setExampleLine(t('示例已写入 {p}：{b} 字节', { p: r.path, b: r.bytes }));
+    } catch (e) { setExampleErr(why(e)); }
+    setExampleBusy(null);
   };
   return (
     <div className="home">
@@ -220,7 +256,32 @@ export default function Home() {
               )}
               {initLine && <p className="d" data-home-init-note>{initLine}</p>}
               {initErr && <p className="d" data-home-init-note>{t('失败：')}{initErr}</p>}
+              {/* R413／MAP#10 后半颗：工程根那一层的出口（同一道 noProjectChosen 闸，⛔ 假入口） */}
+              {rootSource !== null && rootSource !== 'noProjectChosen' && (
+                <button className="wrow" data-home-reveal-dir onClick={revealProjectDir} disabled={revealDirBusy}>
+                  <span className="codicon codicon-folder-opened" />{t('打开工程目录')}
+                </button>
+              )}
+              {revealDirErr && <p className="d" data-home-reveal-note>{t('失败：')}{revealDirErr}</p>}
             </section>
+          )}
+          {/* W3／R411·MAP#8：示例画廊（桌面此前查无进路）。清单主人＝`shared/examples.ts`——
+              与扩展壳那颗 QuickPick 读**同一份**（⛔ 在这里列第二份名字，也⛔ 让 Rust 再抄一份），
+              每颗按下＝宿主写盘 → 回真落点 → 开源码格＋编译画布（两档现成进路）。
+              正文长度与让位名⛔ 在前端算：都由宿主回包说（六道拒单＋快照网同一实现体）。
+              与 hero 同一道 `isDesktopShell()` 闸＝那颗按钮只有桌面壳按得动（扩展壳⛔ 出现点了没反应的入口）。 */}
+          {isDesktopShell() && (
+          <section className="wsec" data-home-examples>
+            <h2 className="wsec-title">{t('示例电路')}</h2>
+            {VERILOG_EXAMPLES.map((e) => (
+              <button key={e.fileName} className="wrow" data-home-example={e.fileName} title={e.description}
+                disabled={exampleBusy !== null} onClick={() => void openExample(e.fileName, e.source)}>
+                {e.title}<span className="d">{exampleBusy === e.fileName ? t('写入中…') : e.fileName}</span>
+              </button>
+            ))}
+            {exampleLine && <p className="d" data-home-examples-note>{exampleLine}</p>}
+            {exampleErr && <p className="d" data-home-examples-note>{t('失败：')}{exampleErr}</p>}
+          </section>
           )}
           {/* R357／#202：最近工程清单（Rust 侧 recent-projects.json 的真读数；空清单＝不画，⛔ 编历史）。
               每颗都是「在新窗口打开」那条真通道（vvh_open_project 带 root 直开）。

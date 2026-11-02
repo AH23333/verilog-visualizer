@@ -13,6 +13,11 @@
     { "in": "/etc/passwd", "refuse": true, "why": "绝对路径" },
     { "in": "C:/Windows/x.v", "refuse": true, "why": "盘符（POSIX 归一后仍是 C:/…）" },
     { "in": "C:\\Windows\\x.v", "refuse": true, "why": "盘符＋反斜杠" },
-    { "in": "", "refuse": true, "why": "空实参" }
+    { "in": "", "refuse": true, "why": "空实参" },
+  {
+    "in": "   ",
+    "refuse": true,
+    "why": "整串空白（R414 现读补的闸）：Windows 把路尾空格当规范化丢掉 ⇒ join(root,'   ') 指回工程根本身（Rust 侧 exists() 现读交回 true）；放过去＝一句空白点名整棵工程"
+  }
   ]
 }

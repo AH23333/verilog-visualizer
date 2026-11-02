@@ -66,6 +66,11 @@ export function sanitizeRel(name: string): string {
     '按工程根相对给（如 top.v、tb/counter.v）；在册的名字问 res.listProject／res.listSandbox，工程外的文件不在 API 面射程内');
   if (rel.split('/').some((seg) => seg === '..')) throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] 路径实参含 \`..\` 穿越段：${rel}`, '',
     '去掉 `..`，从工程根写完整相对路径（穿越一律拒，防写出工程外）；在册的名字问 res.listProject／res.listSandbox');
+  // R414（现读补的闸）：整串空白那颗⛔ 当"合法相对名"放过。Windows 把路尾空格当规范化丢掉，
+  // `join(root, '   ')` 指回**工程根本身**（Rust 侧 cargo 现读 `exists()` 交回 true），放过去＝一句空白点名整棵工程。
+  // 与 Rust `api_rel` 同一条规则、同一张 `shared/pathFixtures.json` 表（两壳各跑一遍＝成对判）。
+  if (!rel.trim()) throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] 路径实参整串是空白：${JSON.stringify(rel)}`, '',
+    '要工程根本身没有这颗工具（点名一颗在册档名，如 top.v、tb/counter.v）；在册的名字问 res.listProject／res.listSandbox');
   return rel;
 }
 

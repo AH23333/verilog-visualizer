@@ -39,7 +39,7 @@ import { t } from '../i18n';
 import ContextMenu, { type ContextMenuItem } from '../components/ContextMenu';
 import PromptDialog from '../components/PromptDialog';
 import ConfirmDialog from '../components/ConfirmDialog';
-import { bridgeChildrenOf, bridgeCopyPath, bridgeCreateFile, bridgeCreateFolder, bridgeNewDoc, bridgeRenamePath, bridgeDeletePath, bridgeSetDocRole, bridgeMaterializeBindings } from '../lib/host/desktop';
+import { bridgeChildrenOf, bridgeCopyPath, bridgeCreateFile, bridgeCreateFolder, bridgeNewDoc, bridgeRenamePath, bridgeDeletePath, bridgeSetDocRole, bridgeMaterializeBindings, bridgeRevealPath } from '../lib/host/desktop';
 import { isBindablePath } from '../../shared/verilogDomain';
 import { relOfUnifiedId } from './explorerTree';
 
@@ -248,6 +248,16 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
     catch (e) { flash(t('没能写进剪贴板：') + why(e)); }
   };
 
+  /** W3／R412·MAP#10：在系统文件管理器里亮出这一颗（bridgeRevealPath——桌面本地臂 revealPath）。
+   *  指的名**原样交出去**，判据在宿主那颗 `api_rel`（R192／#112① 的分工：调用方指名要哪一颗，
+   *  ⛔ 丢段换一颗相似的顶上还回 ok:true）；explorer 由宿主起（`explorer_select_arg`＋`fx.open_path`
+   *  ＝R212 那两条腿，本刀⛔ 新写机制・⛔ 动契约・⛔ 引 opener 插件）。
+   *  ⚠ 屏幕上到底开出那扇 OS 窗⛔ 是这一层能证的（假浏览器里没有 OS）＝真机点验那一格；
+   *  这里能钉的是那一发真发到宿主边界＋拒单时宿主原文进现成那颗错误脸（⛔ "按了没反应"）。 */
+  const reveal = async (rel: string) => {
+    try { await bridgeRevealPath(rel); } catch (e) { flash(why(e)); }
+  };
+
   /** W3／R407 步④：固化自动绑定（bridgeMaterializeBindings——bindings.materialize 的桌面脸）。
    *  结果（固化清单/没有需要固化的）进节尾注行；有固化 ⇒ 失效文档目录（目录表落那层——树里那张
    *  .verilogviz.json 自己变就是反馈）；宿主拒单（读不到/坏 json/坏 doc）＝错误脸原文（run 同款）。 */
@@ -313,6 +323,8 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
       { id: 'explorer-rename', label: t('重命名'), action: () => setDialog({ mode: 'rename', from: rel, name: nameOfId(nodeId) }) },
       { id: 'explorer-delete', label: t('删除'), danger: true, action: () => setDialog({ mode: 'delete', targets: [rel], isDir: false, count: 1, cap: false }) },
       { id: 'explorer-copy-path', label: t('复制路径'), action: () => { void copyAbsMany([rel]); } },
+      // R412／MAP#10：与「复制路径」同一族（都是"这东西在盘上哪儿"），差别是交宿主亮出来。
+      { id: 'explorer-reveal', label: t('在文件管理器里显示'), action: () => { void reveal(rel); } },
     ];
   };
 
@@ -345,6 +357,9 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
       { id: 'explorer-delete', label: t('删除'), danger: true, action: () => { void openUnifiedDelete(selInfo); } },
       { label: '---' },
       { id: 'explorer-copy-path', label: t('复制路径'), action: () => { void copyAbsMany(relsOf); } },
+      // R412／MAP#10：亮一颗（explorer 一次只能选一颗，多选＝灰掉——与「重命名」同一颗 `multi` 判据，
+      // ⛔ 默默只亮第一颗＝屏幕上出现的不是用户点的那一堆）。
+      { id: 'explorer-reveal', label: t('在文件管理器里显示'), disabled: multi, action: () => { void reveal(rel); } },
       { id: 'explorer-copy', label: t('复制'), action: () => { clip = { mode: 'copy', paths: relsOf }; } },
       { id: 'explorer-cut', label: t('剪切'), action: () => { clip = { mode: 'cut', paths: relsOf }; } },
       { id: 'explorer-paste', label: t('粘贴'), disabled: !clip, action: () => { void pasteInto(targetDir); } },

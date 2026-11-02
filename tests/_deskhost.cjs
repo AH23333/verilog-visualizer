@@ -17,7 +17,7 @@
 //
 // 判据读的是**发出去的字节**（calls 逐发带 args）＋**应答的形状**（replies）＋单一时钟 seq
 // （write/readSource/开格观察共一条时间线——r370「先存后编」的顺序断言吃它）。
-// 拒单注入口＝`window.__vvDesk.fail.<create|folder|rename|remove|write|mat>`（运行时可拨——
+// 拒单注入口＝`window.__vvDesk.fail.<create|folder|rename|remove|write|mat|cfg>`（运行时可拨——
 // 同一颗页里先拒后放行是 r370 [d]→[d2] 的活验路径）。
 
 /** 装桌面文件族假宿主层。`spec = { fail?: {create?,folder?,rename?,remove?,write?} }`（初值；运行期拨 window.__vvDesk.fail）。 */
@@ -57,7 +57,7 @@ async function installDeskOps(page, spec) {
       if (!rel || rel.startsWith('/') || /^[a-zA-Z]:/.test(rel) || rel.split('/').includes('..')) return null;
       return rel;
     };
-    const DESK = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'writeTextFile', 'materializeBindings', 'childrenOf', 'initProject'];
+    const DESK = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'writeTextFile', 'materializeBindings', 'childrenOf', 'initProject', 'openExamples', 'revealPath', 'revealProjectDir', 'checkConfigText', 'readAnyText'];
     // 应答走与真壳同一条线：webview 侧 rpc() 认 window 上的 message 事件（tauri 垫片最后也是 dispatch 到这）。
     const reply = (m, data, err) => setTimeout(() => window.dispatchEvent(new MessageEvent('message',
       err ? { data: { vvh: 'res', id: m.id, ok: false, error: err } }
@@ -179,6 +179,118 @@ async function installDeskOps(page, spec) {
         }
         writeFs(fs);
         return done(m, m.method, { created, kept }) || true;
+      }
+      // W3／R411·MAP#8：Home 示例画廊的宿主腿——**形状替身**（真语义＝protocol.rs::open_examples_at：
+      // 末段只取一颗／必须 .v／空正文当场拒＋examples/ 落盘＋unique_name 让位＋写前快照，
+      // 那些真值归 cargo file_op_tests 那一案；这里⛔ 二写幂等/让位的判据，只对与 DH 共盘那张
+      // 文件表交回 WriteReceipt 形状（⇔ desktop.ts 的 bridgeOpenExamples 声明），让位名在此算出
+      // 是为了活闸能看到"第二颗另起一名"这条下落，而⛔ 假装它是产品规则的主人）。
+      // W3／R412·MAP#10：reveal 门（桌面本地臂 revealPath 的形状替身）。
+      // 判据与真宿主同一副（api_rel：空／绝对／盘符／`..` 当场拒，⛔ 丢段换成一颗他没点过的），
+      // 差别只有一处且是刻意的：真壳那一刻起的是 explorer，这里把"亮出去"记进 desk.revealed——
+      // 活闸要钉的是**那一发真发到宿主边界＋指的名原样交回**，而不是屏幕上有没有开出一扇 OS 窗（OS 窗归真机点验）。
+      // R413／MAP#10 后半颗：打开工程根那一层（无实参那颗——root 归宿主，桥⛔ 收路径）。
+      // 这里回的是那颗**假根**（与本闸 seed 进 status 的 projectRoot 同一串，⛔ 冒充真机绝对路径）：
+      // 活闸钉的是"那一发真发到宿主边界＋回包有人读"，那扇 OS 窗⛔ 在这台假浏览器里存在（归真机点验）。
+      if (m.method === 'revealProjectDir') {
+        if (fail.revealDir) return deny(m, m.method, String(fail.revealDir)) || true;
+        return done(m, m.method, { ok: true, path: 'D:/i11' }) || true;
+      }
+      if (m.method === 'revealPath') {
+        if (fail.reveal) return deny(m, m.method, String(fail.reveal)) || true;
+        const raw = String((args && args.path) || '');
+        const rel = raw.replace(/\\/g, '/').replace(/^\/+/, '');
+        if (!raw || raw.trim() === '' || rel === '' || /^[a-zA-Z]:\//.test(rel) || rel.split('/').includes('..')) {
+          return deny(m, m.method, `[API_BAD_ARGS] revealPath 没做：路径实参要工程根以内的相对名，交来「${raw}」`) || true;
+        }
+        const tab = readFs();
+        const hit = rel in tab || Object.keys(tab).some((k) => k.startsWith(rel + '/'));
+        if (!hit) return deny(m, m.method, `[API_NOT_FOUND] revealPath 没做：${rel} 在工程里查无`) || true;
+        desk.revealed = (desk.revealed || []).concat([rel]);
+        return done(m, m.method, { ok: true, path: rel }) || true;
+      }
+      // R415 随行（R388 那颗的缺腿补上）：readAnyText 此前在假宿主⛔ 应答＝统一栏域外文本读整条线
+      // 从没有过浏览器腿（只有两处登记＋静态钉）。这臂照真宿主 `read_any_text` 的判法逐颗对：
+      // 跳目录集（点开头 ∪ node_modules/dist/target）⇒ BAD_REQUEST，**唯独**那两颗配置档例外（R415
+      // 的读侧例外——写侧那颗闸两壳都⛔ 动）；不在表＝NOT_FOUND；超 2MB＝TOO_LARGE；前 8KB 含 NUL＝二进制拒。
+      if (m.method === 'readAnyText') {
+        const raw = String((args && args.path) || '');
+        if (raw === '') return deny(m, m.method, '[API_BAD_ARGS] readAnyText 的 path ⛔ 是空串（根目录是目录不是文件）') || true;
+        const rel = badRel(raw);
+        if (rel === null || rel.trim() === '') {
+          return deny(m, m.method, `[API_BAD_ARGS] readAnyText 收到「${raw}」：要工程根以内的相对名（绝对／盘符／\`..\`／整串空白都拒）`) || true;
+        }
+        const isCfg = ['.vv/api.json', '.vv/api.grants.json'].includes(rel.toLowerCase());
+        if (!isCfg) {
+          const hit = rel.split('/').slice(0, -1).find((s) => s.startsWith('.') || ['node_modules', 'dist', 'target'].includes(s));
+          if (hit) return deny(m, m.method, `[API_BAD_REQUEST] readAnyText 没读：「${hit}/」在被跳过的目录集里（构建产物与依赖目录⛔ 归本工具改）`) || true;
+        }
+        const tab = readFs();
+        if (!(rel in tab)) return deny(m, m.method, `[API_NOT_FOUND] readAnyText 没读：${rel} 不是文件（目录走 childrenOf）`) || true;
+        const content = String(tab[rel]);
+        if (content.length > 2 * 1024 * 1024) return deny(m, m.method, `[API_TOO_LARGE] readAnyText 没读：${rel} 超帽`) || true;
+        if (content.slice(0, 8192).includes('\u0000')) return deny(m, m.method, `[API_BAD_REQUEST] readAnyText 没读：${rel} 是二进制文件——文本编辑器⛔ 冒充能看`) || true;
+        return done(m, m.method, { name: rel, content }) || true;
+      }
+      // R415／W4 前半：编辑器正文 → 运行期判据（桌面臂 checkConfigText 的**形状替身**）。
+      // 真判据＝protocol.rs::check_config_text_at（把正文交 gates::fold_api_overlay／fold_api_grants 折），
+      // 那句话的真值归 cargo 那一案 `check_config_text_speaks_the_runtime_judge_and_touches_no_disk`——
+      // 这里⛔ 二写那两颗 fold 的词表（OVERLAY_TOP_KEYS／固有属性／契约在册 id：抄一份＝第二份说明书，
+      // 且假宿主比真宿主"更能说"＝#167e 那一族）。替身只对**三件活闸要钉的事**负责：
+      // ① 域界与实参校验与真宿主同一副（只认那两颗档・空白／绝对／盘符／`..` 当场拒）；
+      // ② `ineffective` 的口径＝"这份正文一句都不会生效"（api＝坏 json；grants＝坏 json 或形状不对），
+      //    合法正文 ⇒ notes 空＋ineffective false＝与真宿主同一张脸（合法覆盖本来就没有 reject 可说）；
+      // ③ 回包形状 ⇔ desktop.ts 的 ConfigTextReceipt。
+      // 那句 notes 文案是**替身句**：活闸只数颗数／看严重度／看落点，⛔ 匹配它的字（#153 那一族）。
+      if (m.method === 'checkConfigText') {
+        if (fail.cfg) return deny(m, m.method, String(fail.cfg)) || true;
+        const raw = String((args && args.path) || '');
+        const text = String((args && args.text) || '');
+        const rel = badRel(raw);
+        if (rel === null || rel.trim() === '') {
+          return deny(m, m.method, `[API_BAD_ARGS] checkConfigText 没做：路径实参要工程根以内的相对名，交来「${raw}」`) || true;
+        }
+        const norm = rel.replace(/\\/g, '/').toLowerCase();
+        let broken = false;
+        try { JSON.parse(text); } catch { broken = true; }
+        if (norm === '.vv/api.json') {
+          return done(m, m.method, {
+            kind: 'api',
+            notes: broken ? ['正文不是合法 JSON：整份沿用默认账（替身句）'] : [],
+            ineffective: broken,
+          }) || true;
+        }
+        if (norm === '.vv/api.grants.json') {
+          // 真宿主这里还要拿**生效契约**那组在册 id 查白名单（R181：一次打字错误把整道闸废掉）；
+          // 假盘上那本册不在本层射程 ⇒ 只折"整份失效"那一格，ghost id 那条线归 cargo 那一案。
+          let shape = false;
+          try { const v = JSON.parse(text); shape = !!(v && v.subjects && v.profiles); } catch { shape = false; }
+          const dead = broken || !shape;
+          return done(m, m.method, {
+            kind: 'grants',
+            notes: dead ? ['api.grants.json 读不出一张能用的档表：那道自设的闸其实不生效（替身句）'] : [],
+            ineffective: dead,
+          }) || true;
+        }
+        return deny(m, m.method, `[API_BAD_ARGS] checkConfigText 没做：${rel} 不是工程根那两颗配置档（运行期只读 .vv/api.json 与 .vv/api.grants.json）`) || true;
+      }
+      if (m.method === 'openExamples') {
+        if (fail.example) return deny(m, m.method, String(fail.example)) || true;
+        const raw = String((args && args.fileName) || '');
+        const src = args && args.source;
+        const base = (raw.replace(/\\/g, '/').split('/').pop() || '');
+        // 域界与真宿主同一副（正主＝shared/verilogDomain.ts 的 VERILOG_EXT，真壳那边是 protocol.rs 里的镜像常量）：
+        // 假宿主⛔ 比真宿主严（多收/少收一种扩展名＝活闸在这棵树绿、真机在那棵树红＝#167e 那一族）。
+        const VER = ['v', 'sv', 'vh'];
+        const dot = ((base.match(/\.([A-Za-z0-9]+)$/) || ['', ''])[1] || '').toLowerCase();
+        if (!base || !VER.includes(dot)) return deny(m, m.method, `[API_BAD_ARGS] openExamples 没写：「${base}」不在编译域里（示例只该落 .v/.sv/.vh），交来「${raw}」`) || true;
+        if (typeof src !== 'string' || src.trim() === '') return deny(m, m.method, '[API_BAD_ARGS] openExamples 没写：正文是空的（那颗示例数据坏了）') || true;
+        const tab = readFs();
+        let rel = 'examples/' + base;
+        for (let i = 2; rel in tab; i++) rel = 'examples/' + base.replace(/\.[A-Za-z0-9]+$/, '') + ` (${i}).` + dot;
+        tab[rel] = src;
+        writeFs(tab);
+        return done(m, m.method, { path: rel, bytes: src.length, created: true, replacedBytes: null, snapshot: null }) || true;
       }
       // writeTextFile
       {

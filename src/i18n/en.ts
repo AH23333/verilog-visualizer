@@ -673,6 +673,10 @@ export const EN: Record<string, string> = {
   '初始化 .vv 骨架': 'Initialize the .vv skeleton',
   '还没挑工程目录——先「打开工程文件夹…」': 'No project folder picked yet — "Open project folder…" first',
   '.vv 骨架已就绪：新建 {c} 件，保留 {k} 件': '.vv skeleton ready: {c} created, {k} kept',
+  // W3／R411·MAP#8：Home 示例画廊（桌面壳；清单主人＝shared/examples.ts，与扩展壳那颗 QuickPick 同一份）。
+  '示例电路': 'Example circuits',
+  // ⚠「写入中…」这张表里早有主人（下方既有键）——⛔ 同一颗键在一张对象字面量里写两遍（TS1117），这里直接吃现成的。
+  '示例已写入 {p}：{b} 字节': 'Example written to {p}: {b} bytes',
   '欢迎': 'Welcome',
   '工程文件': 'Project files',
   'AI 面板': 'AI panel',
@@ -902,6 +906,15 @@ export const EN: Record<string, string> = {
 
   // ===== R369／#202：explorer 文件操作（侧栏右键菜单——新建/重命名/删除/复制路径） =====
   '复制路径': 'Copy Path',
+  // R412／MAP#10：桌面 reveal 门（宿主起 explorer；那颗桌面本地臂⛔ 进契约＝agent 面没有这一发）
+  '在文件管理器里显示': 'Reveal in File Explorer',
+  // R413／MAP#10 后半颗：Home 那行工程目录的出口（无实参那颗——root 归宿主拿）
+  '打开工程目录': 'Open Project Folder',
+  // R415／W4 前半：读数腿炸了那一格（红线画不出来≠你没有错）
+  '红线读不到：': 'Cannot read the in-editor checks:',
+  // W3／R415：那两颗配置档在桌面壳只读那一句（写侧跳目录闸的 why＋已有那颗 reveal 的路径，⛔ 新机制）。
+  '这颗档在桌面壳里只读：写那一侧的闸保护同一棵树里的审计账与授权档。红线照样画；要改就右键这颗→「在文件管理器里显示」。':
+    'This file is read-only in the desktop shell: the write-side skip-directory guard protects the audit ledger and the grants file in the same tree. The in-editor checks still appear; to edit it, right-click this file → “Reveal in File Explorer”.',
   '操作没能做成：': 'Operation failed: ',
   '没能问到工程目录，复制不了绝对路径。': 'Could not read the project folder — the absolute path cannot be copied.',
   '没能写进剪贴板：': 'Could not write to the clipboard: ',

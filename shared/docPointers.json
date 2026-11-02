@@ -45,7 +45,8 @@
     { "name": "src-tauri/src/project.rs", "why": "R328 指针纠偏的靶子：名册 #157 owner 曾把主人写成这颗档——它**从不存在**（真身＝`src-tauri/src/main.rs` 的 `resolve_startup_root`）。§8GE 那句引述的正是这条登记谎的原文，说的就是「它从不在场」。" },
     { "name": "extension/src/agentRuntime.ts", "why": "R344（用户硬尺②）整颗摘除的扩展侧 agent 运行时：活档（PRODUCT_FORM／GATE_LAYERS）那些句子是 R161–R309 当时审阅与闸层叙述的现场记录，⛔ 追改历史句；代码侧引用已随本批改写成今日真相，桌面壳同臂的真身＝`src-tauri/src/agent.rs`。" },
     { "name": "tests/unit/agentRuntime.test.ts", "why": "同一批摘除的对应单测档：GATE_LAYERS／PRODUCT_FORM 那几句在数当时的闸层账（历史叙述，说的正是它曾经在场）。" },
-    { "name": "agentMcp.test.ts", "why": "同批摘除的跨壳对账单测：PRODUCT_FORM §13 那行 R188 证人的现场记录（历史叙述，⛔ 追改）。" }
+    { "name": "agentMcp.test.ts", "why": "同批摘除的跨壳对账单测：PRODUCT_FORM §13 那行 R188 证人的现场记录（历史叙述，⛔ 追改）。" },
+    { "name": "sub/.vv/api.json", "why": "R415 反例夹具：子层里同名的那颗配置档——运行期 fold 只 join 工程根那一份（gates::effective／gates::grants_effective），给它画红线＝对不参与的档假告警；configMarks／protocol 那几处注释与测试念它说的正是「⛔ 该认它」，本仓刻意⛔ 拥有这颗档（口径④的形状刻意⛔ 含它：带目录前缀的非点开头相对名，按口径⑤同批登记）。" }
   ],
   "exemptPrefixes": [
     { "prefix": ".tmpbuild/", "why": "批内探针／台架产物：刻意为 gitignored，那句记的是「当时跑过什么」，⛔ 承诺今天还在盘上。" },

@@ -1764,3 +1764,10 @@ VS Code 的 `getConfiguration` 会把 `"8"` 这种字符串照原样交给 `get<
 - **口径③：普查方法论**。存量普查脚本三要件：`.not.toContain` 负向哨兵剔除；测试变量跨 it 重赋值按 toContain 出现位置就近取最近一次赋值（否则大量 0/0/0 假行）；产地分「码/注/测」三层标注（cfg(test) 区标测）后再逐颗人工判读——脚本数数、人判「宣称」。
 - **口径④：edit 组合锚教训**。同文件两行文本完全相同（describe 顶部与 it 内的 `const proto`）时，edit 会命中其一且未必是想要的那颗——helper 落错作用域当场三 it 红 `ReferenceError`；修＝多行组合锚（把相邻行拼进 oldString 保唯一）再插。
 - **读数**：见 CHANGELOG R331（vitest 918/918・cargo 155/155・``build``／``ext:check`` rc=0・api:doc 零漂移）。
+
+### ⑤-补132 R414（W3⑤ 那三批的收尾轮）：调用方**指名**的路径实参⛔ 用「建议名」那颗消毒——三形读数定案：`.` 靠跳目录集 incidental 挡住／`"   "` 现读 `exists()`＝true 一路走进删树机械还把实参错报成内部炸／`""` 早有闸。判据交回 `api_rel` 一份（两壳＋同一张 `pathFixtures` 表加一颗 refuse 案），登记尺⛔ 钉名单尾巴字面（2026-11-02）
+
+- **口径①：路径实参按"谁在指名"选主人，⛔ 按"它长什么样"选**。`api_rel`＝调用方点名要读／写／开／删哪一颗（坏形状当场拒）；`sanitize_rel`＝输入框里的**建议名**（丢段＋fallback＋`(n)` 让位才是对的）。R412 那颗桌面 reveal 臂初稿拿错了后者，R413 探针量出同一族在 `deletePath` 上的后果：整串空白那颗过了 `exists()`（Windows 把路尾空格当规范化丢掉⇒ `root.join("   ")` 折回**工程根本身**），一路走到删树机械，只靠 `walk_subtree` 报错才没端掉整棵工程——而报错形状是 `[API_HANDLER_ERROR] 读 失败`＝把调用方的实参错报成"工具内部炸了"（R177 那一族的错归因）。修＝中央那颗 `api_rel` 加 `rel.trim().is_empty()` 拒（两壳同改＋`shared/pathFixtures.json` 加一颗 `refuse` 案，成对判两遍各绿）。
+- **口径②：`path:"."` 那颗现在是跳目录集顺手挡的（读数是 `[API_BAD_REQUEST] …「./」在被跳过的目录集里`），⛔ 把这当成"根安全"的根据**——那条集按**名字**认，换一颗不在集里的写法就穿过。真要"不许点名整棵工程"，得专门一颗闸；本批⛔ 顺手扩射程（探针已把这层写成账，下一刀接手时有读数可依，⛔ 从零猜）。
+- **口径③：登记类尺⛔ 钉名单的尾巴字面**。`'initProject', 'openExamples']` 那种串，每追加一颗就红一次（R409→R411→R412→R413 共三次为追加而红，其中一次只隔一个批次——新立的尺自己也犯）。判据本来的意思是"两处登记同一份名单"⇒ 换成按名问（`deskRoster(want)`／`deskHostRoster(want)`：正则取出名单→两份逐字比对→问那颗在不在）。**写一颗新尺时先问：它会不会被我下一刀顶红？** `在册？` 活得过追加，`尾巴长什么样？` 活不过。
+- **读数**：见 CHANGELOG R414（cargo 206/206・`build`／`ext:check` rc=0・tauriMirror＋vscodeShell＋extensionHost＋ideShell 定向 395/395）。

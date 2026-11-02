@@ -169,6 +169,10 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
       'data-home-cols', 'data-home-col-start', 'data-home-col-content',
       'data-home-hero', 'data-home-open-folder', 'data-home-reopen-root',
       'data-home-init', 'data-home-init-note', 'data-home-init-none',
+      // R411（示例画廊）与 R413（工程根那层）的锚补进这份名册：这颗尺保的是"活闸族/tauriMirror
+      // 咬着的那颗锚不许被顺手删"——新脸不入册＝改天删掉也没人喊。
+      'data-home-examples', 'data-home-example', 'data-home-examples-note',
+      'data-home-reveal-dir', 'data-home-reveal-note',
       'data-home-recent', 'data-home-recent-item',
       'data-home-config', 'data-home-root', 'data-home-count', 'data-home-more', 'data-home-truncated', 'data-home-list-error',
     ]) {
@@ -205,8 +209,11 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     // R370 改判（旧钉「只读格（⛔ 可编辑的假编辑器）」＝readOnly:true）：why＝R370 写链接通（可编辑
     // ＋脏标记＋Ctrl+S 落盘——见 ⑩），只读是 R367 的诚实中间态不是永久需求；「假编辑器」那一半判据
     // 仍由 Monaco 真件钉（语言注册/主题/worker）与手搓词表/切词器负钉承着，只读那一半随形态退役。
-    expect(shell, '源码格可编辑（R370 改判——写链接通后只读格不再是诚实形）').toContain('readOnly: false,');
-    expect(stripComments(shell).includes('readOnly: true'), '只读格回潮（R370 改判后 ⛔ 复辟）').toBe(false);
+    // R415 半格回改（⛔ 当成"只读回潮"）：那两颗配置档**确实**只读——写侧那颗跳目录闸整棵 `.vv/` 挡着
+    // （审计账＋授权档同一棵树，R390 补闸原文），给一张存不下来的可编辑脸＝让人按下 Ctrl+S 才吃错。
+    // 判据因此从"⛔ 有 readOnly:true"改成"只读由 isConfigDoc 定，别的档一律可编辑"。
+    expect(shell, '只读那颗由域界主人定（⛔ 写死 true/false——两处各写一遍会漂）').toContain('readOnly: isConfigDoc(path),');
+    expect(stripComments(shell).includes('readOnly: true'), '全域只读格回潮（R370 改判后⛔ 复辟；只读只许发给那两颗配置档）').toBe(false);
     // R370 改判：语言分流判据抽成 langOf 主人（建格与改名重指共用一颗——⛔ 两处各写一遍）。
     expect(shell, '语言分流（.sv/.svh 走 systemverilog 注册——R370 抽 langOf 主人）').toContain("/\\.(sv|svh)$/i.test(p) ? 'systemverilog' : 'verilog'");
     expect(shell, 'dockview 面板尺寸跟随（automaticLayout）').toContain('automaticLayout: true,');
@@ -1648,6 +1655,143 @@ describe('R407／I5：AI 面板归位 dockview 右坞（固定列退役——用
  * 分岔登记 DESK_LOCAL_RPC 两处）。#148 口径不动：.vv/project.json 仍是声明档（零读者），
  * 负普查白名单只是加第二写出点（⛔ 撤尺）。
  */
+describe('W3／R411：示例画廊桌面整链（MAP#8——宿主腿＋桥＋Home 脸；清单主人仍只有 `shared/examples.ts` 一颗）', () => {
+  const home411 = stripComments(read('src/app/Home.tsx'));
+  const desktop411 = read('src/lib/host/desktop.ts');
+  const proto411 = read('src-tauri/src/protocol.rs');
+
+  it('R411a 全链钉：deskLocal 臂＋本体（复用写手与让位主人）＋桥（复用 WriteReceipt）＋Home 两档现成进路＋登记两处＋假宿主应答', () => {
+    // 宿主腿：臂＋本体。⚠ 本刀⛔ 再写一套六道拒单——落盘走 `write_text_at`（工程根 confinement／跳目录／
+    // 字节帽／冲突／写前快照同一实现体），让位名走 `unique_name`（与 createFile・另存同一条规则）。
+    expect(proto411, 'dispatch 臂（deskLocal）').toContain('"openExamples" => open_examples_at(root, &args),');
+    expect(proto411, '本体在').toContain('fn open_examples_at(root: &Path, args: &Value) -> Result<Value, String> {');
+    expect(proto411, '写盘复用现成主人').toContain('write_text_at(root, &rel, source, false, "openExamples")');
+    expect(proto411, '让位名复用现成主人').toContain('unique_name(root, &format!("examples/{safe}"))');
+    expect(proto411, 'cargo 行为案在场（落点・让位・三拒）').toContain('fn open_examples_writes_under_examples_dir_and_refuses_bad_envelopes()');
+    // 域界（R411 自查改口）：这颗臂⛔ 自己抄一副 `.v`——正主＝`shared/verilogDomain.ts` 的 VERILOG_EXT，
+    // Rust 侧那份镜像是 protocol.rs 的 `VERILOG_EXT` 常量（list_sources／strip_verilog_ext_of 同一族）。
+    // 手抄那份比扩展壳严＝将来 shared/examples.ts 加一颗 .sv，桌面照拒而 QuickPick 照写＝同一动作两种答案。
+    expect(proto411, '域界交回现成那颗 VERILOG_EXT').toContain('if !VERILOG_EXT.contains(&dot.as_str()) {');
+    expect(proto411, '⛔ 第四份手抄的 .v-only 域界判据').not.toContain('ends_with(".v")');
+    expect(read('tests/_deskhost.cjs'), '假宿主与真壳同一副域界（⛔ 假宿主比真宿主严＝#167e 那一族）').toContain("const VER = ['v', 'sv', 'vh'];");
+    // 首页三张脸（新建/骨架/示例）的失败串都交回现成那颗裁剪主人 `why()`，⛔ 各写一份裸 String(e)。
+    expect(home411, '失败那句⛔ 第三份裸上屏写法').not.toMatch(/set(E|InitE|ExampleE)rr\(String\(e\)\)/);
+    // 桥：⛔ 为这条线另声明一张回包形状（同一实现体交回的就是 WriteReceipt＝第二份形状迟早漂）。
+    expect(desktop411, '桥面复用 WriteReceipt').toContain('export function bridgeOpenExamples(fileName: string, source: string): Promise<WriteReceipt> {');
+    // Home 脸：清单只 import 现成那份主人；打开与编译各走 ideBus 一档（⇔ 扩展壳 showTextDocument＋compileAndShow）。
+    expect(home411, '清单主人只读 shared 那份').toContain("import { VERILOG_EXAMPLES } from '../../shared/examples';");
+    expect(home411, '每颗一枚钮的锚').toContain('data-home-example={e.fileName}');
+    expect(home411, '注行锚（落点与失败都上这一行）').toContain('data-home-examples-note');
+    expect(home411, '打开＝现成 src 档').toContain("requestIdeOpen({ kind: 'src', path: r.path, name: r.path });");
+    expect(home411, '编译＝现成 canvas 档').toContain("requestIdeOpen({ kind: 'canvas', src: r.path, name: r.path });");
+    expect(home411, '⛔ 前端自算 (n) 让位（那颗主人＝宿主）').not.toMatch(/ \(\d\)/);
+    expect(deskRoster('openExamples'), '两份 DESK_LOCAL_RPC 逐字相同・openExamples 都在（⛔ 钉尾巴字面，见 deskRoster 头注）').toBe(true);
+    expect(deskHostRoster('openExamples'), '假宿主名册在册（按名问，⛔ 钉尾巴）').toBe(true);
+    expect(read('tests/_deskhost.cjs'), '假宿主应答臂（形状替身）在').toContain("if (m.method === 'openExamples')");
+  });
+
+  it('R411b 那份示例名册⛔ 被抄成第二份＋两张脸的话都有英文项', () => {
+    // 正名册＝`shared/examples.ts`（扩展壳 QuickPick 与桌面画廊共读）。抄进 Rust 或抄进 UI，
+    // 下一次加示例就只改一处＝另一处静默过期（#153/#166/#177 那一族"两份实现各说各话"）。
+    expect(stripComments(proto411), 'Rust 侧⛔ 那份清单的第二份实现').not.toContain('VERILOG_EXAMPLES');
+    expect(home411, 'Home ⛔ 硬编码示例档名清单').not.toContain('example_half_adder');
+    expect(home411, 'Home ⛔ 硬编码示例标题').not.toContain('与门（门级）');
+    const en411 = read('src/i18n/en.ts');
+    expect(en411, '抬头有英文项').toContain("'示例电路': 'Example circuits'");
+    expect(en411, '落点句带 {p} 与 {b} 两颗槽').toContain("'示例已写入 {p}：{b} 字节'");
+  });
+});
+
+/** W3／R412：读两份 `DESK_LOCAL_RPC` 名册，逐字比对＋问"这批新登记那颗在不在两份里"。
+ *  为什么⛔ 再钉数组尾巴的字面：R409/R411/R412 三次追加，每次都让**上一批**那两颗化石钉变红，
+ *  修法是每次去改字面（＝把登记顺延一次，尺却在原地不动），那颗尺保的从来是"两处登记不分岔"，
+ *  而字面尾串把它错变成了"名单不许再加东西"。这里按判据本来的意思问。 */
+function deskRoster(want?: string): boolean {
+  const grab = (p: string) => {
+    const m = read(p).match(/const DESK_LOCAL_RPC = \[([^\]]*)\]/);
+    return m ? m[1].replace(/\s+/g, '') : null;
+  };
+  const a = grab('tests/unit/tauriMirror.test.ts');
+  const b = grab('tests/unit/vscodeShell.test.ts');
+  if (a === null || b === null || a !== b) return false;
+  return want === undefined || a.includes(`'${want}'`);
+}
+
+/** 同一族第二处：假宿主（`tests/_deskhost.cjs`）那份 `DESK` 名册问法一样——在册＝按名问，
+ *  ⛔ 钉尾巴字面（R412a 初稿就犯了一次：追加 revealProjectDir 把 `'...','revealPath']` 那颗顶红）。 */
+function deskHostRoster(want: string): boolean {
+  const m = read('tests/_deskhost.cjs').match(/const DESK = \[([^\]]*)\]/);
+  return !!m && m[1].replace(/\s+/g, '').includes(`'${want}'`);
+}
+
+describe('W3／R412：桌面 reveal 门（MAP#10——复用 R212 那两条 explorer 腿・⛔ 动契约・⛔ 引插件）', () => {
+  const proto412 = read('src-tauri/src/protocol.rs');
+  const desktop412 = read('src/lib/host/desktop.ts');
+  const ops412 = stripComments(read('src/app/ExplorerOps.tsx'));
+
+  it('R412a 全链钉：臂＋本体（判据走现成 api_rel・效应走现成 open_path）＋桥＋两张菜单脸＋登记三处＋⛔ 进契约', () => {
+    expect(proto412, 'dispatch 臂（deskLocal）').toContain('"revealPath" => reveal_path_at(root, &args, fx),');
+    expect(proto412, '本体在').toContain('fn reveal_path_at(root: &Path, args: &Value, fx: &SpawnFx) -> Result<Value, String> {');
+    // 路径判据交回现成那颗 `api_rel`（R192／#112① 的分工：调用方**指名**要哪一颗＝⛔ 丢段改写）。
+    // 本刀初稿用的是 `sanitize_rel`——那是**输入框建议名**那一族的主人，两条规矩⛔ 合并（头注明写）。
+    expect(proto412, '判据走现成的 api_rel').toContain('let rel = api_rel(raw)?;');
+    const armBody = proto412.slice(proto412.indexOf('fn reveal_path_at'), proto412.indexOf('fn dialog_filter'));
+    expect(armBody, '⛔ 在指名那颗的臂里改用建议名消毒').not.toContain('sanitize_rel');
+    expect(armBody, '空白名⛔ 摸盘（Windows 把尾空格当规范化丢掉，会折回工程根）').toContain('rel.trim().is_empty()');
+    expect(armBody, 'explorer 腿复用现成那颗（⛔ 新写机制）').toContain('(fx.open_path)(&explorer_select_arg(&target))');
+    expect(armBody, '查无＝NOT_FOUND 真话').toContain('在工程里查无');
+    expect(proto412, 'cargo 行为案在场（拒单⛔ 摸效应＋成功支实参形状）')
+      .toContain('fn reveal_path_highlights_inside_the_root_and_speaks_truth_when_absent()');
+    expect(desktop412, '桥面（命名 interface，先例＝InitProjectReceipt）')
+      .toContain('export function bridgeRevealPath(path: string): Promise<RevealReceipt> {');
+    // 脸：统一树与旧分节树各一颗（少一处＝那一棵树上这颗功能不存在，而账面说"门开了"）。
+    expect((ops412.match(/id: 'explorer-reveal'/g) || []).length, '两张树各一颗 reveal 项').toBe(2);
+    expect(ops412, '多选灰掉（⛔ 默默只亮第一颗）').toContain('disabled: multi, action: () => { void reveal(rel); }');
+    expect(ops412, '失败交回现成那颗错误脸＋现成裁剪主人').toContain('catch (e) { flash(why(e)); }');
+    expect(read('shared/apiRequired.json'), 'deskLocal＝⛔ 进契约（agent 面有这颗＝R170 反尺）').not.toContain('revealPath');
+    expect(deskRoster('revealPath'), '两份 DESK_LOCAL_RPC 逐字相同・这批那颗都在').toBe(true);
+    expect(deskHostRoster('revealPath'), '假宿主名册在册（按名问，⛔ 钉尾巴）').toBe(true);
+    expect(read('tests/_deskhost.cjs'), '假宿主应答臂在').toContain("if (m.method === 'revealPath')");
+    expect(read('src/i18n/en.ts'), '那颗项有英文项').toContain("'在文件管理器里显示': 'Reveal in File Explorer'");
+  });
+
+  it('R412b 两壳各按其宿主能力面（扩展壳＝workbench revealFileInOS・桌面＝explorer 腿），⛔ 为此加第三颗公共抽象', () => {
+    // 这颗尺保的是"路线改口"本身：MAP #10 旧句写着要新命令／要引插件，盘上那两条腿早在服务 R212 那颗。
+    // （⛔ 拿裸词 `opener` 判——protocol.rs 的头注里就**引**着旧那句，判的是依赖声明那颗。）
+    expect(proto412, '桌面这颗⛔ 引 opener 插件').not.toContain('plugin-opener');
+    expect(read('src-tauri/Cargo.toml'), 'Cargo 依赖里⛔ opener').not.toContain('opener');
+    expect(read('package.json'), '前端依赖里也⛔ opener').not.toContain('opener');
+    expect(read('extension/src/toolsFs.ts'), '扩展壳那颗仍走 workbench').toContain("executeCommand('revealFileInOS'");
+  });
+});
+
+describe('W3／R413：工程根那一层（MAP#10 那行的名字本身——无实参那颗・root 归宿主）', () => {
+  const proto413 = read('src-tauri/src/protocol.rs');
+  const home413 = stripComments(read('src/app/Home.tsx'));
+
+  it('R413a 全链钉：臂＋本体（裸路径形・无实参）＋桥＋Home 那颗共用同一道闸＋登记两处＋⛔ 进契约', () => {
+    expect(proto413, 'dispatch 臂（deskLocal）').toContain('"revealProjectDir" => reveal_project_dir_at(root, fx),');
+    expect(proto413, '本体在').toContain('fn reveal_project_dir_at(root: &Path, fx: &SpawnFx) -> Result<Value, String> {');
+    // 无实参＝那道闸比"只许开工程根以内"更强：根本没有路径可收（与 revealLastExport 同族）。
+    const dirArm = proto413.slice(proto413.indexOf('fn reveal_project_dir_at'), proto413.indexOf('fn reveal_path_at'));
+    expect(dirArm, '⛔ 收 path 实参（root 归宿主拿）').not.toContain('arg_str(');
+    expect(dirArm, '开的是那一层**本身**＝裸路径交 open_path（`/select,` 那形归树里那颗）')
+      .toContain('(fx.open_path)(&root.to_string_lossy().replace(');
+    expect(dirArm, '根不在盘上＝NOT_FOUND 真话').toContain('工程根不在盘上');
+    expect(proto413, 'cargo 行为案在场').toContain('fn reveal_project_dir_opens_the_root_itself_and_speaks_truth_when_absent()');
+    expect(read('src/lib/host/desktop.ts'), '桥（无实参那颗）').toContain('export function bridgeRevealProjectDir(): Promise<RevealReceipt> {');
+    expect(home413, 'Home 那颗的锚').toContain('data-home-reveal-dir');
+    expect(home413, '失败那句走现成的裁剪主人').toContain('setRevealDirErr(why(e))');
+    // 同一道闸：noProjectChosen 那档 rootPath＝exe 安装目录——两颗（骨架/开目录）都得收起（⛔ 假入口）。
+    expect((home413.match(/noProjectChosen/g) || []).length, '两颗脸共用同一道诚实闸（≥2 处判定）').toBeGreaterThanOrEqual(2);
+    expect(read('shared/apiRequired.json'), 'deskLocal＝⛔ 进契约').not.toContain('revealProjectDir');
+    expect(deskRoster('revealProjectDir'), '两份 DESK_LOCAL_RPC 逐字相同・这颗在两份里').toBe(true);
+    expect(deskHostRoster('revealProjectDir'), '假宿主名册在册（按名问，⛔ 钉尾巴）').toBe(true);
+    expect(read('tests/_deskhost.cjs'), '假宿主应答臂在').toContain("if (m.method === 'revealProjectDir')");
+    expect(read('src/i18n/en.ts'), '那颗钮有英文项').toContain("'打开工程目录': 'Open Project Folder'");
+  });
+});
+
 describe('W3／R409：initProject 桌面整链（Home「初始化 .vv 骨架」——宿主腿＋桥＋诚实脸）', () => {
   const home409 = stripComments(read('src/app/Home.tsx'));
   const desktop409 = read('src/lib/host/desktop.ts');
@@ -1674,8 +1818,9 @@ describe('W3／R409：initProject 桌面整链（Home「初始化 .vv 骨架」�
     expect(home409, '幂等报告上屏').toContain('data-home-init-note');
     expect(home409, '回话句（created/kept 幂等报告）').toContain("t('.vv 骨架已就绪：新建 {c} 件，保留 {k} 件'");
     // 登记两处（deskLocal 分岔登记——⛔ 静默：登记过期两头红）。
-    expect(read('tests/unit/tauriMirror.test.ts'), 'tauriMirror DESK_LOCAL_RPC 登记').toContain("'initProject']");
-    expect(read('tests/unit/vscodeShell.test.ts'), 'vscodeShell DESK_LOCAL_RPC 登记').toContain("'initProject']");
+    // 尾行字面⛔ 再当锚（R411 添 openExamples 时这颗红过一次，R412 添 revealPath 又红一次——
+    //   每次都靠"把化石钉改新"续命，而尺本来要问的是「两处登记同一份名单」⇒ 交 deskRoster 那颗）。
+    expect(deskRoster('initProject'), '两份 DESK_LOCAL_RPC 逐字相同・initProject 都在').toBe(true);
   });
 
   it('R409b 语义主人与负普查口径：扩展壳 vvProject.ts 仍是正本＋白名单＝写出点两处（⛔ 撤尺）', () => {
@@ -1683,5 +1828,96 @@ describe('W3／R409：initProject 桌面整链（Home「初始化 .vv 骨架」�
     expect(read('extension/src/vvProject.ts'), '语义主人在场').toContain('export async function initProject(');
     // 负普查白名单扩成两写出点（protocol.rs＝第二写出腿）；零读者口径照旧（#148 裁决不动）。
     expect(read('tests/unit/extensionHost.test.ts'), '负普查白名单（第二写出点）').toContain(String.raw`/[/\\](vvProject\.ts|extension\.ts|i18n\.en\.ts|protocol\.rs)$/`);
+  });
+});
+
+describe('W3／R415：编辑器给那两颗配置档画红线（MAP#43／#50——判据＝运行期那对 fold，⛔ 静态 schema・⛔ 动契约）', () => {
+  const proto415 = read('src-tauri/src/protocol.rs');
+  const desk415 = read('src/lib/host/desktop.ts');
+  const shell415 = read('src/app/IdeShell.tsx');
+  const marks415 = read('src/lib/configMarks.ts');
+  const arm415 = proto415.slice(proto415.indexOf('fn check_config_text_at'), proto415.indexOf('/// R215/#105'));
+
+  it('R415a 全链钉：臂＋本体（判据交现成两颗 fold・域界收在工程根）＋桥＋落点档＋订阅生命周期＋登记三处', () => {
+    expect(proto415, 'dispatch 臂（deskLocal）').toContain('"checkConfigText" => check_config_text_at(root, &args),');
+    expect(proto415, '本体在').toContain('fn check_config_text_at(root: &Path, args: &Value) -> Result<Value, String> {');
+    expect(arm415, '路径判据交回现成那颗 api_rel（与 revealPath／写面一族同一颗主人）')
+      .toContain('let rel = api_rel(arg_str(args, "path", "checkConfigText")?)?;');
+    expect(arm415, 'api.json 那句交 gates::fold_api_overlay（＝运行期读盘用的同一颗纯函数）')
+      .toContain('crate::gates::fold_api_overlay(Some(text))');
+    expect(arm415, 'grants 那句交 gates::fold_api_grants＋在册 id 由 gates::effective 交').toContain('crate::gates::fold_api_grants(');
+    expect(arm415, '域界交回唯一主人 config_doc_kind（⛔ 在这两颗消费者里各写一遍匹配串').toContain('match config_doc_kind(&rel) {');
+    expect((proto415.match(/fn config_doc_kind\(/g) || []).length, '域界定义恰一颗（两处消费者共用＝R415 首版那种"各写一遍末段匹配"的回潮面）').toBe(1);
+    expect(proto415, '读侧那颗消费者真问这颗（两颗配置档在桌面此前连打开都做不到＝说明书让用户去改一颗壳里看不见的档）')
+      .toContain('if config_doc_kind(&rel).is_none() {\n        refuse_excluded_dirs(&rel, "readAnyText", "读", false)?;');
+    // 例外只放**读**：写面那颗闸（write_text_at 自己那句 is_excluded_dir_name）⛔ 跟着例外——
+    // 跳目录集为的是同一棵树里的审计账与授权档（R390 补闸原文），一放开＝agent 侧 fs.writeTextFile 能改授权档。
+    const write415 = proto415.slice(proto415.indexOf('fn write_text_at'), proto415.indexOf('fn create_file_at'));
+    expect(write415, '写面那颗闸还在').toContain('is_excluded_dir_name(s)');
+    expect(write415, '例外⛔ 泄漏到写面（放了＝那颗安全缝没了）').not.toContain('config_doc_kind');
+    expect(arm415, '首版那种"末段匹配"的域界回潮＝对运行期从不看的子层档画假红线').not.toContain('.ends_with(".vv/api.json")');
+    expect(arm415, '严重度那颗由语法判一次，⛔ 拿 rejects 的措辞去猜').toContain('serde_json::from_str::<Value>(text).is_err()');
+    expect(proto415, 'cargo 行为案在场（八组判据＋⑥-b 子层拒单）')
+      .toContain('fn check_config_text_speaks_the_runtime_judge_and_touches_no_disk()');
+    expect(desk415, '桥面（命名 interface，先例＝RevealReceipt／InitProjectReceipt）')
+      .toContain('export function bridgeCheckConfigText(path: string, text: string): Promise<ConfigTextReceipt> {');
+    expect(marks415, '落点主人导出三件（域界／行号／成组的线）')
+      .toContain('export function notesToMarks(text: string, notes: readonly string[], ineffective: boolean): ConfigMark[] {');
+    expect(shell415, '源码格真吃那颗落点档').toContain("import { isConfigDoc, notesToMarks } from '../lib/configMarks';");
+    expect(shell415, 'markers 有自家那颗 owner（⛔ 抢别的 owner 的槽＝互相抹线）')
+      .toContain("monaco.editor.setModelMarkers(mm, 'vv-config'");
+    expect(shell415, '失败脸上屏那颗锚（活闸咬它）').toContain('data-workbench-source-config-error');
+    expect(deskRoster('checkConfigText'), '两份 DESK_LOCAL_RPC 逐字相同・这颗在两份里').toBe(true);
+    expect(deskHostRoster('checkConfigText'), '假宿主名册在册（按名问，⛔ 钉尾巴）').toBe(true);
+    expect(read('shared/apiRequired.json'), 'deskLocal＝⛔ 进契约（agent 面有这颗＝R170 反尺）').not.toContain('checkConfigText');
+    expect(read('src/i18n/en.ts'), '那句失败脸前缀有英文项').toContain("'红线读不到：': 'Cannot read the in-editor checks:'");
+  });
+
+  it('R415b 生命周期三件・域界只走那颗主人・严重度只看那颗布尔（⛔ 匹配上屏文案＝#153 那一族）', () => {
+    // ① 一开格就折一次＋每敲 600ms 一次：⛔ 每键一枪（每枪＝一次跨 webview 边界的 RPC＋宿主把整档折一遍），
+    //    也⛔ 等用户按保存才发现"我改的这句不生效"。仓里⛔ 现成的 debounce 常数主人（那几颗 6000 是提示自退），
+    //    这颗 600 就地写死是本格的节拍，不做旋钮（没需求＝不加参数）。
+    expect(shell415, '建格那刻先折一次').toContain('runCheck();');
+    expect(shell415, '重算走 debounce').toContain('markTimer = setTimeout(runCheck, 600);');
+    expect(shell415, 'debounce 前先撤上一拍（⛔ 排一队列）').toContain('if (markTimer) clearTimeout(markTimer);');
+    // ② 卸载／换代：订阅与定时器都要收（漏一颗＝格关了还在往旧 model 上画）。
+    expect(shell415, '清理行带上这两颗').toContain('markSub?.dispose(); if (markTimer) clearTimeout(markTimer);');
+    // ③ 晚到的应答整颗丢掉：按旧正文算出的行号画到新正文上＝把上一拍的话指给用户看。
+    expect(shell415, '逐枪编号＋旧读数丢弃').toContain('if (!live || !mm || myId !== chkSeq) return;');
+    expect(shell415, '失败脸同样只报最新那一拍').toContain('if (live && myId === chkSeq) setCfgErr(why(e));');
+    // ④ 域界只在 SPA 问那颗主人：三处调用＝只读／是否发那一枪／只读那句上屏，全走同一颗 isConfigDoc
+    //    （⛔ 第四处＝口径开始漂；也⛔ 任何一处自己写匹配串）。
+    expect(shell415, '只读那颗也走域界主人').toContain('readOnly: isConfigDoc(path),');
+    expect((shell415.match(/isConfigDoc\(path\)/g) || []).length, '域界调用三处（只读＋那一枪＋那句脸），⛔ 第四处').toBe(3);
+    // ④-b 只读那张脸：先说清"这颗在壳里存不回去"＋已有的那颗 reveal 路径（⛔ 让人按下 Ctrl+S 才吃错）。
+    expect(shell415, '只读那句上屏那颗锚（活闸咬它）').toContain('data-workbench-source-config-readonly');
+    expect(shell415, '只读与"⛔ 画线"是连体的：Monaco 默认 renderValidationDecorations=editable＝只读格里安静地什么都不画')
+      .toContain("renderValidationDecorations: 'on',");
+    // ⑤ 严重度的唯一来源＝宿主那颗布尔；落点档⛔ 认句子内容。
+    expect(marks415, 'error 只看 ineffective').toContain('error: ineffective');
+    expect(stripComments(marks415), '落点档里⛔ 出现任何告警原话（认文案＝第二份说明书，改一句就瞎）')
+      .not.toContain('解析失败');
+    for (const vocab of ['OVERLAY_TOP_KEYS', 'surfacesGlobal', 'GRANTS_FAIL_OPEN_TAIL', 'jsonValidation']) {
+      expect(stripComments(marks415) + stripComments(shell415), `判据词表⛔ 在 SPA 侧复写：${vocab}`).not.toContain(vocab);
+    }
+    // ⑥ 假宿主⛔ 比真宿主松（域界两处同款）；那句 notes 文案是替身，活闸⛔ 匹配它的字。
+    const host415 = read('tests/_deskhost.cjs');
+    expect(host415, '假宿主同款域界（收在工程根）').toContain("if (norm === '.vv/api.json')");
+    expect(host415, '假宿主把"能画多少线"交回真主人（⛔ 在这里二写 fold 词表）').toContain('形状替身');
+  });
+
+  it('R415c 那扇开档的门补腿：readAnyText 从登记了却⛔ 没人应答（R388 漏的浏览器腿）到假宿主真答＋cargo 咬那两条例外', () => {
+    // R388 把 readAnyText 登进两份 DESK_LOCAL_RPC，却⛔ 给假宿主那颗臂——于是这条线从来没有活闸腿，
+    // 静态钉全绿而"打开一颗域外档"这件事在浏览器里从没发生过（本仓那一族：登记≠被跑过）。
+    // R415 要用这扇门看那两颗配置档，当场抓到；补臂的判法逐颗照真宿主 `read_any_text`（⛔ 比真宿主宽）。
+    const host415c = read('tests/_deskhost.cjs');
+    expect(host415c, '假宿主臂在').toContain("if (m.method === 'readAnyText')");
+    expect(deskHostRoster('readAnyText'), '假宿主名册在册（按名问）').toBe(true);
+    expect(deskRoster('readAnyText'), '两份 DESK_LOCAL_RPC 逐字相同・这颗也在两份里').toBe(true);
+    expect(host415c, '跳目录集照真宿主（点开头 ∪ 那三颗名字）').toContain("['node_modules', 'dist', 'target']");
+    expect(host415c, '例外只有那两颗（子层同名⛔ 例外——与 config_doc_kind 同一副）').toContain("['.vv/api.json', '.vv/api.grants.json']");
+    // 真宿主那一案要咬得住"例外只放读"这一维（⛔ 让案只在旧口径上绿）。
+    expect(proto415, 'cargo 那一案改口成"例外两颗"的形状在场')
+      .toContain('fn read_any_text_reads_the_two_config_docs_but_refuses_the_ledger_and_dot_dirs()');
   });
 });

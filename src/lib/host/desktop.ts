@@ -221,6 +221,59 @@ export interface InitProjectReceipt { created: string[], kept: string[] }
 export function bridgeInitProject(): Promise<InitProjectReceipt> {
   return rpc<InitProjectReceipt>('initProject', {});
 }
+
+/**
+ * W3／R411（MAP #8·示例画廊）的桌面桥：把**前端那份示例正文**交宿主落进 `examples/`，回包＝那颗
+ * 现成的 `WriteReceipt`（宿主腿内含 `write_text_at` 同一实现体＝六道拒单＋写前快照，落点/字节/是否新建
+ * 都在那五颗键里）——⛔ 为这条线另声明一张形状（那是"两份实现各说各话"的起手式）。
+ * 目录本体＝`shared/examples.ts`（TS 侧唯一主人，扩展壳 `examples.ts::openExamples` 也读它），所以
+ * 正文由这里交过去而⛔ 在 Rust 再抄一份；宿主只回真落点，打开与编译走 `requestIdeOpen` 那两档现成进路。
+ * @param fileName 裸档名（例 `example_and.v`）——宿主只取末段，且那颗名要在**编译域**里
+ *                 （判据＝`protocol.rs` 的 `VERILOG_EXT`，与 `listSources` 同一颗；⛔ 在这里另写一份 `.v`）
+ * @param source   示例正文；空正文＝那颗数据坏了，宿主当场 BAD_ARGS（⛔ 落一颗 0 字节档回成功）
+ */
+export function bridgeOpenExamples(fileName: string, source: string): Promise<WriteReceipt> {
+  return rpc<WriteReceipt>('openExamples', { fileName, source });
+}
+
+/** W3／R412·MAP#10：在系统文件管理器里把工程里那一颗亮出来（桌面本地臂 `revealPath`）。
+ *  机制⛔ 新写：宿主侧复用 `reveal_last_export_at`（R212）那两条腿——`explorer_select_arg`＋`fx.open_path`，
+ *  这颗只是把"路径从哪来"换成调用方指名。⛔ 递绝对路径／`..`：判据＝`protocol.rs::api_rel`
+ *  （R192／#112① 那条分工——指名要哪一颗的实参⛔ 悄悄改写，与 `readSource` 同规）。
+ *  agent 面⛔ 有这颗（deskLocal＝⛔ 进契约，R170 反尺：没人坐在屏幕前时弹资源管理器窗）。 */
+export interface RevealReceipt {
+  ok: true;
+  /** 宿主实际亮出去的那颗（根相对名，回包说＝⛔ 前端自己拼绝对路径） */
+  path: string;
+}
+export function bridgeRevealPath(path: string): Promise<RevealReceipt> {
+  return rpc<RevealReceipt>('revealPath', { path });
+}
+
+/** R413／MAP#10 后半颗：打开**当前工程根**那一层（桌面本地臂 `revealProjectDir`＝扩展壳
+ *  `verilogVisualizer.revealProjectDir` 那颗命令的孪生，⛔ 在契约＝命令面）。
+ *  ⛔ 传路径：root 由宿主自己拿（与 `revealLastExport` 同款更强的闸——根本没有路径可收）。
+ *  与上一颗的分别是 explorer 的形状：那颗 `/select,<东西>`（把一颗选出来），这颗裸路径（进这一层）。 */
+export function bridgeRevealProjectDir(): Promise<RevealReceipt> {
+  return rpc<RevealReceipt>('revealProjectDir', {});
+}
+
+/** R415／W4 前半：把编辑器里那份**还没落盘的正文**交回宿主那两颗运行期 fold 折一遍
+ *  （桌面本地臂 `checkConfigText`＝`gates::fold_api_overlay`／`fold_api_grants` 的读数腿）。
+ *  判据⛔ 在 SPA 复写一份：回包里的句子就是角标／`sys.selfCheck` 念的那几句（两份说明书＝#124 那一族）。
+ *  deskLocal＝⛔ 进契约（agent 拿不到这颗，它也只读缓冲、⛔ 写盘、⛔ 改生效账——读 defaults 那半是
+ *  拿在册 id 词表所必需，归 `gates::effective` 那颗主人，这里⛔ 另开一本册）。 */
+export interface ConfigTextReceipt {
+  kind: 'api' | 'grants';
+  /** 逐颗点名的告警（合法且没野字段＝空数组）。 */
+  notes: string[];
+  /** 这份正文一句话都不会生效（api＝坏 json；grants＝在场却没生效＝闸③ 整个不存在）。
+   *  UI 的严重度只看这颗布尔，⛔ 去匹配中文告警句（#153 那一族：按上屏文案认形状＝改一句人就瞎）。 */
+  ineffective: boolean;
+}
+export function bridgeCheckConfigText(path: string, text: string): Promise<ConfigTextReceipt> {
+  return rpc<ConfigTextReceipt>('checkConfigText', { path, text });
+}
 /**
  * R367／#202：`?src=` 的免 URL 覆盖。画布/文档要嵌进 dockview 工作台——嵌进子面板的窗
  * 改不了自己的 location.search ⇒ 编译目标由宿主塞进内存这颗覆盖值交，URL 正则只兜

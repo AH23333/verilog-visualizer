@@ -43,7 +43,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // 过期登记两头红：臂摘了登记还在、或登记了臂没有。
   // R386（#202 三栏资源管理器·宿主数据源）添三颗：childrenOf（懒加载一目录）／copyPath（字节级拷贝）／
   // setDocRole（部件角色写 doc meta 表）——同一条 deskLocal 纪律（R368 形）。
-  const DESK_LOCAL_RPC = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'childrenOf', 'copyPath', 'setDocRole', 'readAnyText', 'materializeBindings', 'initProject'];   // W3／R407：绑定固化（扩展壳走命令直调 executeTool，⛔ webview RPC）；W3／R409：.vv 骨架初始化（扩展壳走命令 verilogViz.initProject）
+  const DESK_LOCAL_RPC = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'childrenOf', 'copyPath', 'setDocRole', 'readAnyText', 'materializeBindings', 'initProject', 'openExamples', 'revealPath', 'revealProjectDir', 'checkConfigText'];   // W3／R407：绑定固化（扩展壳走命令直调 executeTool，⛔ webview RPC）；W3／R409：.vv 骨架初始化（扩展壳走命令 verilogViz.initProject）；W3／R411：示例画廊落盘（扩展壳走命令 verilogViz.openExamples＋QuickPick）；W3／R412：桌面 reveal 门（扩展壳那颗是 fs.revealInOS 工具→workbench revealFileInOS；桌面⛔ 引 opener 插件也⛔ 动契约——`explorer_select_arg`＋`fx.open_path` 两条腿 R212 就架好了）；R413：打开工程根那一层（MAP#10 那行的名字本身——同一颗腿的**裸路径**形・无实参＝root 归宿主拿）
   const roster = [...(dispatch.match(/export const RPC_METHODS = \[([\s\S]*?)\] as const;/)?.[1] ?? '').matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1]);
   expect(roster.length, 'dispatch 名册抽取失败（正则失配＝闸瞎）').toBeGreaterThanOrEqual(10);
   const rustArms = [...(proto.match(/match method \{([\s\S]*?)\n {4}\}/)?.[1] ?? '').matchAll(/"([a-zA-Z]+)" =>/g)].map((m) => m[1]);

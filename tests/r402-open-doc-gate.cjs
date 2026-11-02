@@ -27,7 +27,16 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
   const perr = [];
   page.on('pageerror', (e) => perr.push(String(e.message).slice(0, 140)));
   try {
-    await DH.installFakeHost(page, { seedId: 'i11b' + Date.now(), tauri: true, files: { 'demo.djs': '{"cells":[]}' }, status: { projectRoot: 'D:\\i11' } });
+    // R415 随行：多塞那两颗配置档进共盘表（`.vv/api.json` 故意写成坏 JSON＝运行期一句都不会生效；
+    // `.vv/api.grants.json` 缺 subjects/profiles 两张表＝闸③ 整个不存在）。两发的正文都由编辑器递给宿主。
+    await DH.installFakeHost(page, {
+      seedId: 'i11b' + Date.now(), tauri: true, status: { projectRoot: 'D:\\i11' },
+      files: {
+        'demo.djs': '{"cells":[]}',
+        '.vv/api.json': '{\n  "surfacesGlobal": { "rpc": true },\n  "ghostKey": 1,\n}\n',
+        '.vv/api.grants.json': '{"nope":1}',
+      },
+    });
     await DESK.installDeskOps(page, {});
     await UI.boot(page, APP_URL, { marker: 'a.card' });
     await sleep(2000);
@@ -44,6 +53,31 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
       if (!initCall7) await sleep(250);
     }
     const initNote7 = await waitUntil(page, () => { const el = document.querySelector('[data-home-init-note]'); return !!el && /已就绪/.test(el.textContent || ''); }, { timeout: 8000 });
+    // W3／R413·MAP#10 后半颗：Home「打开工程目录」那颗（无实参＝root 归宿主）。
+    // ⚠ 与示例画廊同在那一段"欢迎页还站着"的窗口里吃——排在 [8] 之后就撞上 R411 那条教训
+    //   （[8] 成功那一支会开格把欢迎页挤下去，钮已经不在这张脸上了）。
+    // 两张脸：失败腿拨 fail.revealDir→宿主那句上错误注行；成功腿放开后再点→那一发真发到宿主边界**且⛔ 带路径实参**。
+    // ⚠ 屏幕上真开出那扇文件管理器⛔ 是这台假浏览器能证的（没有 OS）＝真机点验那一格。
+    const dirBtn10 = await page.$('[data-home-reveal-dir]');
+    await page.evaluate(() => { const d = window.__vvDesk; if (d) d.fail.revealDir = '[API_NOT_FOUND] 假宿主：工程根不在盘上（活闸喂的失败脸）'; });
+    let dirErrNote10 = false;
+    if (dirBtn10) {
+      await dirBtn10.click();
+      for (let i10a = 0; i10a < 40 && !dirErrNote10; i10a++) {
+        dirErrNote10 = await page.evaluate(() => { const el = document.querySelector('[data-home-reveal-note]'); return !!el && /不在盘上/.test(el.textContent || ''); });
+        if (!dirErrNote10) await sleep(250);
+      }
+    }
+    await page.evaluate(() => { const d = window.__vvDesk; if (d) delete d.fail.revealDir; });
+    const dirBtn10b = await page.$('[data-home-reveal-dir]');
+    if (dirBtn10b) await dirBtn10b.click();
+    let dirCall10 = null; let dirOk10 = false;
+    for (let i10 = 0; i10 < 40 && !(dirCall10 && dirOk10); i10++) {
+      const ro10 = await DESK.deskReadout(page);
+      dirCall10 = ro10.calls.find((c) => c.method === 'revealProjectDir') || null;
+      dirOk10 = ro10.replies.some((r) => r.method === 'revealProjectDir' && r.data && r.data.ok === true);
+      if (!dirOk10) await sleep(250);
+    }
     const row = page.locator('.ide-node', { hasText: 'demo.djs' }).first();
     await row.waitFor({ timeout: 8000 });
     const bb = await row.boundingBox();
@@ -93,6 +127,97 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
       if (!matCall6) await sleep(250);
     }
     const noteShown6 = await waitUntil(page, () => { const el = document.querySelector('[data-workbench-op-note]'); return !!el && /已固化/.test(el.textContent || ''); }, { timeout: 8000 });
+    // W3／R411·MAP#8：Home 示例画廊活证——两张脸各钉一头（⛔ 拿"钮按下去有反应"当成功证据）。
+    //   成功脸＝openExamples 真发到宿主边界（deskReadout 记账＝落点由宿主回包说，⛔ 前端自算）
+    //          ＋共盘表长出 examples/*.v ＋**那颗落点名上了屏**（源码格的标题就是路径＝R166 的"落到哪"）。
+    //   失败脸＝拨 fail.example 再点最后一颗：那一支没开格，欢迎页还在，注行必须说出宿主那句原话。
+    //   ⚠ 让位与另外两颗拒（非 .v／空正文）的真值归 cargo 那一案——那三档在这台假浏览器里摆不出。
+    // ⚠ 本排在这台假浏览器的**最后一格**：成功那一支会抢源码格＋画布格，把 demo.djs 那两格挤下去
+    //   （dockview 只留活动视图＝现读：排在 [1]~[4] 之前时 [3] 的 docStage 照红）。
+    // ⚠ 先吃失败脸再吃成功脸：成功后欢迎页被开格让位（注行那张脸已经不在了），
+    //   把注行断言排在成功之后就等于测一张已经不在脸上的表情。
+    //   两支点**不同**的钮：失败腿点末颗、成功腿点首颗（＝example_and.v，落点名要上屏）。
+    await page.locator('[data-testid="home-link-exit"]').first().click();
+    const backHome8 = await waitUntil(page, () => document.querySelectorAll('button[data-home-example]').length > 0, { timeout: 8000 });
+    await page.evaluate(() => { const d = window.__vvDesk; if (d) d.fail.example = '[API_BAD_ARGS] 假宿主拒这一发（活闸喂的失败脸）'; });
+    let exFailNote8 = false;
+    const exBtns8f = await page.$$('button[data-home-example]');
+    if (exBtns8f.length > 0) {
+      await exBtns8f[exBtns8f.length - 1].click();
+      for (let i8a = 0; i8a < 40 && !exFailNote8; i8a++) {
+        exFailNote8 = await page.evaluate(() => { const el = document.querySelector('[data-home-examples-note]'); return !!el && /拒这一发/.test(el.textContent || ''); });
+        if (!exFailNote8) await sleep(250);
+      }
+    }
+    await page.evaluate(() => { const d = window.__vvDesk; if (d) delete d.fail.example; });
+    // 成功脸：放开开关后点首颗（⛔ 重复同一颗＝撞让位那一支）
+    const exBtns8 = await page.$$('button[data-home-example]');
+    if (exBtns8.length > 0) await exBtns8[0].click();
+    let exCall8 = null; let exFs8 = {};
+    for (let i8 = 0; i8 < 40 && !exCall8; i8++) {
+      const ro8 = await DESK.deskReadout(page);
+      exCall8 = ro8.calls.find((c) => c.method === 'openExamples') || null;
+      exFs8 = ro8.fs || {};
+      if (!exCall8) await sleep(250);
+    }
+    const exWrote8 = Object.keys(exFs8).filter((k) => /^examples\/[^/]+\.v$/.test(k));
+    const exOnScreen8 = await waitUntil(page, () => (document.body.textContent || '').includes('examples/example_and.v'), { timeout: 8000 });
+    // W3／R412·MAP#10：统一树右键「在文件管理器里显示」两张脸（⛔ 拿"菜单项在场"当成功证据）。
+    //   失败腿＝拨 fail.reveal：宿主那句原文要进**现成那颗**错误脸（data-workbench-op-error）；
+    //   成功腿＝放开后再点一次：那一发真发到宿主边界＋**回包交回点的那颗名**（⛔ 前端自拼绝对路径）。
+    //   ⚠ 屏幕上真开出那扇 OS 窗⛔ 是这台假浏览器能证的（这里没有 OS）＝真机点验那一格；本闸钉 RPC 那一段。
+    const revealOnce9 = async () => {
+      const rowRev9 = page.locator('[data-workbench-section="u"] .ide-node', { hasText: 'demo.djs' }).first();
+      await rowRev9.waitFor({ timeout: 8000 });
+      let bb9 = await rowRev9.boundingBox();
+      for (let r9 = 0; r9 < 6 && !bb9; r9++) { await sleep(300); bb9 = await rowRev9.boundingBox(); }
+      await page.mouse.click(bb9.x + bb9.width / 2, bb9.y + bb9.height / 2, { button: 'right' });
+      await page.waitForSelector('[data-context-menu][data-menu-id="explorer-ops"] [data-vv-item="explorer-reveal"]', { timeout: 8000 });
+      await page.click('[data-context-menu][data-menu-id="explorer-ops"] [data-vv-item="explorer-reveal"]');
+    };
+    await page.evaluate(() => { const d = window.__vvDesk; if (d) d.fail.reveal = '[API_NOT_FOUND] 假宿主查无这一颗（活闸喂的失败脸）'; });
+    await revealOnce9();
+    let revCall9 = 0;
+    for (let i9 = 0; i9 < 40 && revCall9 < 1; i9++) {
+      const ro9 = await DESK.deskReadout(page);
+      revCall9 = ro9.calls.filter((c) => c.method === 'revealPath').length;
+      if (!revCall9) await sleep(250);
+    }
+    const revErr9 = await waitUntil(page, () => { const el = document.querySelector('[data-workbench-op-error]'); return !!el && /查无这一颗/.test(el.textContent || ''); }, { timeout: 8000 });
+    await page.evaluate(() => { const d = window.__vvDesk; if (d) delete d.fail.reveal; });
+    await revealOnce9();
+    const revReplies9 = [];
+    for (let i9b = 0; i9b < 40; i9b++) {
+      const ro9b = await DESK.deskReadout(page);
+      revReplies9.length = 0;
+      ro9b.replies.filter((r) => r.method === 'revealPath').forEach((r) => revReplies9.push(r));
+      if (revReplies9.length >= 2) break;
+      await sleep(250);
+    }
+    const revPaths9 = revReplies9.length ? (await DESK.deskReadout(page)).calls.filter((c) => c.method === 'revealPath').map((c) => c.args && c.args.path) : [];
+    const revOk9 = revReplies9.find((r) => r.data && r.data.ok === true) || null;
+    // W3／R415·MAP#43/#50：那两颗配置档在源码格里的红线两张脸（⛔ 把"接了线"当"画得出线"）。
+    //   失败腿＝拨 fail.cfg 再点开 .vv/api.json：读数腿炸了要说得出炸（⛔ 演成"这颗档没毛病"）＋
+    //            只读那一句在场（写侧那颗跳目录闸的 why，⛔ 让人按下 Ctrl+S 才发现存不了）。
+    //   成功腿＝放开后点第二颗（api.grants.json）：readAnyText 真发到宿主（R388 那颗臂此前⛔ 任何浏览器腿）＋
+    //            checkConfigText 交的是**编辑器里那份正文**＋屏幕上真长出红色波浪线（只读格默认⛔ 画线，
+    //            那颗 renderValidationDecorations:'on' 就是为这一格写的——摘掉它这里必红）。
+    // ⚠ 哪一行／什么严重度由谁定＝真值归 tests/unit/configMarks.test.ts＋cargo 那一案；本闸钉"这一发真到宿主＋有线上屏"。
+    await page.locator('[data-workbench-section="u"] .ide-node', { hasText: '.vv' }).first().click();
+    await waitUntil(page, () => [...document.querySelectorAll('[data-workbench-section="u"] .ide-node-name')].some((n) => (n.textContent || '').trim() === 'api.json'), { timeout: 10000 });
+    await page.evaluate(() => { const d = window.__vvDesk; if (d) d.fail.cfg = '[API_BAD_ARGS] 假宿主拒这一发（活闸喂的失败脸）'; });
+    await page.locator('[data-workbench-section="u"] .ide-node', { hasText: 'api.json' }).first().click();
+    const cfgErrShown11 = await waitUntil(page, () => { const el = document.querySelector('[data-workbench-source-config-error]'); return !!el && /拒这一发/.test(el.textContent || ''); }, { timeout: 12000 });
+    const roRo11 = await waitUntil(page, () => !!document.querySelector('[data-workbench-source-config-readonly]'), { timeout: 5000 });
+    const ro11a = await DESK.deskReadout(page);
+    const cfgCall11 = ro11a.calls.filter((c) => c.method === 'checkConfigText' && c.args && c.args.path === '.vv/api.json').pop() || null;
+    await page.evaluate(() => { const d = window.__vvDesk; if (d) delete d.fail.cfg; });
+    await page.locator('[data-workbench-section="u"] .ide-node', { hasText: 'api.grants.json' }).first().click();
+    const squiggle11 = await waitUntil(page, () => document.querySelectorAll('[data-workbench-source] .squiggly-error').length > 0, { timeout: 12000 });
+    const ro11b = await DESK.deskReadout(page);
+    const cfgCall11b = ro11b.calls.filter((c) => c.method === 'checkConfigText' && c.args && c.args.path === '.vv/api.grants.json').pop() || null;
+    const readAny11 = ro11b.calls.some((c) => c.method === 'readAnyText');
+    const bodyFed11 = !!cfgCall11 && /surfacesGlobal/.test(String(cfgCall11.args.text));
     let pass = 0; let fail = 0;
     const hard = (name, cond, why) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + ' :: ' + why); } };
     hard('[1] 双击开格真开出来（dv>0・tab 有 demo.djs）', dump.dv > 0 && dump.bodyHasDemo, JSON.stringify(dump).slice(0, 160));
@@ -102,6 +227,10 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     hard('[5] 节头新建文件夹：createFolder 被宿主应答（W2 活证）', !!folderCall5, '40 拍没等到 createFolder 调用');
     hard('[6] 统一树右键「固化自动绑定」：materializeBindings 真发到宿主＋注行上屏（W3 活证）', !!matCall6 && matCall6.args && matCall6.args.doc === 'demo.djs' && noteShown6, 'call=' + JSON.stringify(matCall6).slice(0, 90) + ' note=' + noteShown6);
     hard('[7] Home「初始化 .vv 骨架」：initProject 真发到宿主＋幂等报告上屏（W3／R409 活证）', !!initCall7 && initNote7, 'call=' + JSON.stringify(initCall7).slice(0, 90) + ' note=' + initNote7);
+    hard('[8] Home 示例画廊：openExamples 真发到宿主＋落点上屏＋共盘表长出那颗档；失败脸注行说得出宿主那句（W3／R411 活证）', !!exCall8 && exOnScreen8 && exWrote8.length === 1 && exFailNote8 && backHome8, 'home=' + backHome8 + ' call=' + JSON.stringify(exCall8 && exCall8.args).slice(0, 60) + ' screen=' + exOnScreen8 + ' wrote=' + JSON.stringify(exWrote8) + ' failNote=' + exFailNote8);
+    hard('[9] 统一树右键「在文件管理器里显示」：revealPath 两发真发到宿主边界（失败＝宿主原文进现成错误脸・成功＝回包交回点的那颗名）（W3／R412 活证）', revCall9 >= 1 && revErr9 && !!revOk9 && revOk9.data.path === 'demo.djs' && revPaths9.filter((p) => p === 'demo.djs').length >= 2, 'call=' + revCall9 + ' err=' + revErr9 + ' ok=' + JSON.stringify(revOk9 && revOk9.data) + ' paths=' + JSON.stringify(revPaths9));
+    hard('[10] Home「打开工程目录」：那颗在欢迎页上还站着时两发真发到宿主（失败腿上屏・成功发⛔ 带路径实参）（W3／R413 活证）', !!dirBtn10 && dirErrNote10 && !!dirCall10 && dirOk10 && JSON.stringify(dirCall10.args) === '{}', 'btn=' + !!dirBtn10 + ' errNote=' + dirErrNote10 + ' call=' + JSON.stringify(dirCall10 && dirCall10.args) + ' ok=' + dirOk10);
+    hard('[11] 那两颗配置档在源码格两张脸：失败腿＝"红线读不到"上屏＋只读那一句在场；成功腿＝readAnyText 到宿主＋checkConfigText 交的是编辑器正文＋屏幕上长出红色波浪线（W3／R415 活证）', !!cfgErrShown11 && !!roRo11 && !!cfgCall11 && bodyFed11 && !!cfgCall11b && readAny11 && !!squiggle11, 'errFace=' + cfgErrShown11 + ' readonly=' + roRo11 + ' callA=' + JSON.stringify(cfgCall11 && cfgCall11.args).slice(0, 80) + ' callB=' + JSON.stringify(cfgCall11b && cfgCall11b.args).slice(0, 50) + ' readAny=' + readAny11 + ' squiggle=' + squiggle11);
     console.log(pass + ' PASS / ' + fail + ' FAIL');
     process.exit(fail === 0 ? 0 : 1);
   } catch (e) { console.log('  FAIL 闸炸 ::', String(e).slice(0, 160)); process.exitCode = 1; } finally { await browser.close().catch(() => {}); server.kill('SIGTERM'); }
