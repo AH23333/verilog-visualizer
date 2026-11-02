@@ -16,6 +16,11 @@ import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 /** 「文件」「查看」两颗菜单的项——每颗都是真功能（⛔ 假菜单项）；checked＝「查看」那排 toggle 的勾态。 */
 interface MenuEntry { label: string, action?: () => void, separator?: boolean, checked?: boolean }
 
+/* R371：正主已修（main.rs strip_verbatim），代擦留作防御。R421 测试面：两颗纯 helper 提到模块级
+   （行为逐字不变）——`plain` 擦 `\\?\` verbatim 前缀、`projectBasename` 念工程名（command center 那格）。 */
+export const plain = (p: string) => p.replace(/^\\\\\?\\/, '');
+export const projectBasename = (root: string): string => root.split(/[\\/]/).filter(Boolean).pop() || root;
+
 export default function TitleBar({ sideOpen, auxOpen, panelOpen, onToggleSide, onToggleAux, onTogglePanel, onToggleTheme, onOpenPalette }: {
   sideOpen: boolean,
   auxOpen: boolean,
@@ -48,8 +53,6 @@ export default function TitleBar({ sideOpen, auxOpen, panelOpen, onToggleSide, o
     window.addEventListener('click', close);
     return () => window.removeEventListener('click', close);
   }, [open]);
-  /* R371：正主已修（main.rs strip_verbatim），代擦留作防御。 */
-const plain = (p: string) => p.replace(/^\\\\\?\\/, '');
   const fileMenu: MenuEntry[] = [
     { label: t('打开工程文件夹…'), action: () => desktopInvoke('vvh_open_project') },
     ...(rootPath ? [{ label: t('在新窗口打开当前工程目录'), action: () => desktopInvoke('vvh_open_project', { root: plain(rootPath) }) }] : []),
@@ -110,7 +113,7 @@ const plain = (p: string) => p.replace(/^\\\\\?\\/, '');
       <button className="tb-command-center" data-titlebar-command-center
         title={t('命令面板（Ctrl+Shift+P）')} onClick={onOpenPalette}>
         <span className="codicon codicon-search" />
-        <span className="tb-cc-name">{rootPath ? rootPath.split(/[\\/]/).filter(Boolean).pop() : 'Verilog Visualizer'}</span>
+        <span className="tb-cc-name">{rootPath ? projectBasename(rootPath) : 'Verilog Visualizer'}</span>
       </button>
       <div className="tb-right">
         <button className="tb-win-btn" data-titlebar-minimize title={t('最小化')}

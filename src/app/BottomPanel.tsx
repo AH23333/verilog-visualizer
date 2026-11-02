@@ -34,7 +34,7 @@ const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
 /** 留档 problems 的窄化形（与 useHostCompile 起手还原同族判据——宿主档案是外来数据，
  *  缺字段/型不对＝跳过那颗；severity 非 'warning' 一律按 error 收，别让脏值炸渲染）。 */
 interface PanelProblem { fileName: string; line: number | null; message: string; severity: 'error' | 'warning' }
-const narrowProblems = (raw: unknown[]): PanelProblem[] => {
+export const narrowProblems = (raw: unknown[]): PanelProblem[] => {
   const out: PanelProblem[] = [];
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue;

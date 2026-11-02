@@ -48,10 +48,10 @@ const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
 
 /** 绝对路径拼接（复制路径用）：工程根本就带 Windows 反斜杠，rel 是宿主交的 `/` 形——统一折成 `\`。
  *  （桌面壳正本＝Windows；真有非 Windows 桌面版那天再按壳分流。） */
-const absPath = (root: string, rel: string) => root.replace(/[\\/]+$/, '') + '\\' + rel.split('/').join('\\');
+export const absPath = (root: string, rel: string) => root.replace(/[\\/]+$/, '') + '\\' + rel.split('/').join('\\');
 
 /** rel → 父目录（''＝根；'a/b.v' → 'a'）。统一树失效链的目录提示用。 */
-const parentDirOf = (rel: string) => (rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '');
+export const parentDirOf = (rel: string) => (rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '');
 
 /** 写剪贴板：async Clipboard 先行；被拒/缺席（非安全上下文）＝execCommand 老路兜底；
  *  两路全败＝抛（调用方错误脸接——⛔ 静默装成功）。 */
@@ -71,16 +71,16 @@ async function copyText(s: string): Promise<void> {
 /** 节点 id → 末段名（重命名预填＋确认框标题）。叶子 `src:sub/top.v`→`top.v`、`u:sub/top.v`→`top.v`
  *  （前缀＝首个 `:` 之前——src:/doc:/u: 三族同式）；文件夹 `dir:src:sub/deep`→`deep`
  *  （第二个 `:` 之后才是路径——kind 段自己也带一个冒号）。 */
-const nameOfId = (id: string) => {
+export const nameOfId = (id: string) => {
   const path = id.startsWith('dir:') ? id.slice(id.indexOf(':', 4) + 1) : id.slice(id.indexOf(':') + 1);
   return path.split('/').pop() || path;
 };
 
 /** 路径 → 末段名（删除确认框标题用——那边手里是根相对路径不是树 id）。 */
-const nameOfPath = (rel: string) => rel.split('/').pop() || rel;
+export const nameOfPath = (rel: string) => rel.split('/').pop() || rel;
 
 /** `dir:<kind>:<dirpath>` → dirpath（右键菜单的落点目录）。R387 起 kind 含 'u'（统一树）。 */
-const dirOfId = (id: string, kind: 'src' | 'doc' | 'u') => id.slice(kind.length + 5);
+export const dirOfId = (id: string, kind: 'src' | 'doc' | 'u') => id.slice(kind.length + 5);
 
 /**
  * R387：explorer 剪贴板（**模块级**单例——why 见文件头注）。let 直改不进 React state：
@@ -93,7 +93,7 @@ let clip: { mode: 'copy' | 'cut'; paths: string[] } | null = null;
  * 「name 副本 (1).ext」起号（仓内 C4 ` (n)` 去重先例＝sandboxStore.getUniqueName 的同式循环）。
  * 扩展名保原样（lastIndexOf '.'，dot>0 才算文件——`.djs` 这类点首名按目录式整名加后缀）。
  */
-function conflictFreeCopyName(name: string, taken: Set<string>): string {
+export function conflictFreeCopyName(name: string, taken: Set<string>): string {
   if (!taken.has(name)) return name;
   const dot = name.lastIndexOf('.');
   const isFile = dot > 0;

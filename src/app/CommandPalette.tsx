@@ -23,6 +23,18 @@ export interface PaletteItem {
 
 export type PaletteMode = 'commands' | 'files';
 
+/** 按分组聚合（cmdk 的 Group 要同名聚一颗；组序＝首现序——VS Code 的分组排序观感）。
+ *  R421 测试面：从组件体提出成模块级纯函数（行为逐字不变），单测⛔ 起 DOM/cmdk 也能钉分组语义。 */
+export function groupPaletteItems(items: PaletteItem[]): Array<{ name: string; items: PaletteItem[] }> {
+  const groups: Array<{ name: string; items: PaletteItem[] }> = [];
+  for (const item of items) {
+    const g = groups.find((x) => x.name === item.group);
+    if (g) g.items.push(item);
+    else groups.push({ name: item.group, items: [item] });
+  }
+  return groups;
+}
+
 export default function CommandPalette(props: {
   open: boolean;
   mode: PaletteMode;
@@ -31,13 +43,7 @@ export default function CommandPalette(props: {
   onClose: () => void;
 }) {
   const items = props.mode === 'files' ? props.files : props.commands;
-  // 按分组聚合（cmdk 的 Group 要同名聚一颗；组序＝首现序——VS Code 的分组排序观感）
-  const groups: Array<{ name: string; items: PaletteItem[] }> = [];
-  for (const item of items) {
-    const g = groups.find((x) => x.name === item.group);
-    if (g) g.items.push(item);
-    else groups.push({ name: item.group, items: [item] });
-  }
+  const groups = groupPaletteItems(items);
   return (
     <Command.Dialog
       open={props.open}

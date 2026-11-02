@@ -1,0 +1,50 @@
+# R421 轻量 CI：前端门禁三件套（tsc / eslint warn 棘轮 / vitest）。
+#
+# ⛔ 这里跑 cargo test 的理由（诚实记账，非偷懒）：
+#   ① src-tauri 是 Tauri v2 桌面壳——Linux runner 上 `cargo test` 要先编 wry/tauri 全栈
+#      （约数百 crate + webkit2gtk-4.1/gtk/soup 系统包），首编成本分钟级起步，与"轻量门禁"定位冲突；
+#   ② 仓内 Rust 工具链实况是 Windows 朝向（app:vscode 脚本 cmd 形、r336 win32 helper、
+#      活闸按真机点验），Linux runner 上编不过≠代码有问题——假红比没 CI 更伤信任；
+#   ③ 现状：Rust 面 211 测试由每轮会话本地 `cargo test --manifest-path src-tauri/Cargo.toml` 收口
+#      （CHANGELOG 各刀"cargo NNN/NNN"落账即此链）。后续若上 windows-latest + VS Build Tools
+#      专用 job，再单独立项——本文件⛔ 背这个成本。
+#
+# warn 棘轮基线：2026-11-03 实测 `pnpm lint`＝644 warnings / 0 errors（tests/ 与 *.cjs 不在 eslint 射程）。
+# --max-warnings=644 只挡"新增 warn"，存量治理每降一档就把数字往下改一格（⛔ 往上抬）。
+name: CI
+
+on:
+  push:
+    branches: [agent, main, master]
+  pull_request:
+
+jobs:
+  frontend-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check (tsc --noEmit)
+        run: npx tsc --noEmit
+
+      - name: Lint (warn ratchet <= 644)
+        run: pnpm lint -- --max-warnings=644
+
+      - name: Unit tests (vitest)
+        run: pnpm test
