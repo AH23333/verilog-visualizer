@@ -6,6 +6,7 @@
  *  ⑧行号那一维⛔ 越档尾（R266 补上 #183 的前半）・⑨那一维自己的正反件。
  *  ⑩库外那一维（R277 落 #183 的口径：解析⛔ 到的行号指针逐颗要由名册点名"住在哪个仓／哪颗依赖"，两向差集＋正反件）
  *  ⑪同名多颗那一维（R277：末段有两颗以上＝必须带目录前缀指认，⛔ 让读者猜是哪一颗）。
+ *  ⑫行长闸非空转（超长夹具行整行跳过匹配，防裸正则二次方回溯；被跳的档要点名）。
  * 名册＝`shared/docPointers.json`（`_口径` 说清五档解析，`_射程` 说清⛔ 吃哪一族）。
  * ⚠ 本文件自己⛔ 许出现「反引号＋ASCII 档名」或「档名＋行号」的形状——它住在被治语料里；反件串一律由 B 拼出来（名册 993／995 那一族：守卫查的串进了正文＝恒过）。
  */
@@ -62,6 +63,11 @@ const POINTER = /`([A-Za-z0-9_.\-/\\]+\.(?:ts|tsx|rs|cjs|mjs|json|md))((?:::[A-Z
 /** 行号指针那一族（R266）：反引号内或裸写的 `档名:行号`／`档名#L行号`，只问"那颗档有没有那么长" */
 const LINE_PTR = /([A-Za-z0-9_.\-/\\]+\.(?:ts|tsx|rs|cjs|mjs|json|md))[:#]L?(\d+)/g;
 
+/** 行长闸：超长夹具行（如 2MB 写帽样本那一颗单行）参与裸正则匹配会引发二次方回溯（全量实测挂死 25 分钟+）——
+ *  超过阈值的行整行跳过不做指针匹配；⛔ 静默跳过＝谁被闸住了要点名，由 ⑫ 钉住。 */
+const LONG_LINE = 4096;
+const LONG_SKIPPED = new Set<string>();
+
 type Kind = 'exact' | 'base' | 'literal' | 'nameExempt' | 'prefixExempt' | 'dangling';
 type Row = { site: string; raw: string; base: string; kind: Kind; resolved?: string; missSym?: string[] };
 type LineRow = { site: string; base: string; line: number; total?: number; verdict: 'ok' | 'past' | 'unresolved' };
@@ -81,13 +87,16 @@ function resolveSingle(base: string): string | undefined {
 function scanLines(text: string, site: string): LineRow[] {
   const body = stripFences(text);
   const rows: LineRow[] = [];
-  for (const m of body.matchAll(LINE_PTR)) {
-    const base = m[1].replace(/\\/g, '/').replace(/^\.\//, '');
-    const line = Number(m[2]);
-    const resolved = resolveSingle(base);
-    if (!resolved) { rows.push({ site, base, line, verdict: 'unresolved' }); continue; }
-    const total = lineCount(resolved);
-    rows.push({ site, base, line, total, verdict: line <= total ? 'ok' : 'past' });
+  for (const ln of body.split(/\r\n|\r|\n/)) {
+    if (ln.length > LONG_LINE) { LONG_SKIPPED.add(site); continue; }
+    for (const m of ln.matchAll(LINE_PTR)) {
+      const base = m[1].replace(/\\/g, '/').replace(/^\.\//, '');
+      const line = Number(m[2]);
+      const resolved = resolveSingle(base);
+      if (!resolved) { rows.push({ site, base, line, verdict: 'unresolved' }); continue; }
+      const total = lineCount(resolved);
+      rows.push({ site, base, line, total, verdict: line <= total ? 'ok' : 'past' });
+    }
   }
   return rows;
 }
@@ -96,7 +105,12 @@ function scanLines(text: string, site: string): LineRow[] {
 function scan(text: string, site: string): Row[] {
   const body = stripFences(text);
   const rows: Row[] = [];
-  for (const m of body.matchAll(POINTER)) {
+  const ms: RegExpExecArray[] = [];
+  for (const ln of body.split(/\r\n|\r|\n/)) {
+    if (ln.length > LONG_LINE) { LONG_SKIPPED.add(site); continue; }
+    for (const m of ln.matchAll(POINTER)) ms.push(m);
+  }
+  for (const m of ms) {
     const base = m[1].replace(/\\/g, '/').replace(/^\.\//, '');
     const syms = m[2].split('::').filter(Boolean);
     let kind: Kind;
@@ -231,5 +245,9 @@ describe('R265／#161 半边：活档的档名指针必须指到真在仓库里�
     const ambiguous = LINE_ROWS.filter((r) => r.verdict === 'unresolved' && (byBase.get(basename(r.base)) ?? []).length >= 2);
     const bad = [...new Set(ambiguous.map((r) => `${r.base}（候选 ${(byBase.get(basename(r.base)) ?? []).join(' , ')}）`))];
     expect(bad, `这些行号指针只写末段，读者认不出是哪一颗（指认落点＝带目录前缀的精确名）：\n${bad.join('\n')}`).toEqual([]);
+  });
+
+  it('⑫行长闸非空转：那颗超长夹具行必须被闸住（⛔ 有人把"跳过"读成"没扫"＝被跳的档逐颗点名在这里）', () => {
+    expect([...LONG_SKIPPED], '被行长闸跳过的档必须点名现在真在场的那颗超长行夹具').toContain('shared/twoShellFailureFaces.json');
   });
 });
