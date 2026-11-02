@@ -294,6 +294,38 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     await page.waitForSelector('[data-context-menu][data-menu-id="explorer-ops"] [data-vv-item="explorer-materialize"]', { timeout: 8000 });
     const vRoleAbsent14 = await page.evaluate(() => !document.querySelector('[data-context-menu][data-menu-id="explorer-ops"] [data-vv-item="explorer-role-part"]')
       && !document.querySelector('[data-context-menu][data-menu-id="explorer-ops"] [data-vv-item="explorer-role-circuit"]'));
+    // W2／R419·MAP#22：duplicateFolder 目录分支活证——统一树「复制→粘贴」的目录腿（[14] 的
+    // walk.v 落盘那一下顺带把懒根刷了一道 ⇒ examples 夹行〔[8] 落的〕这回在根层现形）。
+    //   examples 夹行右键 explorer-copy（clip 只进内存——屏幕无反馈是 VS Code 同款）→
+    //   demo.djs 行右键 explorer-paste（落点＝其父层根）→ pasteInto copy 支：
+    //   conflictFreeCopyName（taken 现读 childrenOf('')）让位出「examples 副本」→
+    //   bridgeCopyPath 单发真到宿主边界 → 回包被吃（错误脸零）→ 树刷新后副本夹行现形。
+    // ⚠ 整夹递归核/两段式验帽/⛔ merge/快照网的真值归 cargo copy_path 那两案；本闸只钉
+    //   UI 线到宿主边界这一段（[14] 同款纪律：断言对象必须真发生）。
+    const perr15 = perr.length;
+    const exRow15 = page.locator('[data-workbench-section="u"] .ide-node', { hasText: 'examples' }).first();
+    await exRow15.waitFor({ timeout: 8000 });
+    let bb15 = await exRow15.boundingBox();
+    for (let r15 = 0; r15 < 6 && !bb15; r15++) { await sleep(300); bb15 = await exRow15.boundingBox(); }
+    await page.mouse.click(bb15.x + bb15.width / 2, bb15.y + bb15.height / 2, { button: 'right' });
+    await page.waitForSelector('[data-context-menu][data-menu-id="explorer-ops"] [data-vv-item="explorer-copy"]', { timeout: 8000 });
+    await page.click('[data-context-menu][data-menu-id="explorer-ops"] [data-vv-item="explorer-copy"]');
+    // demo.djs 行坐标现拿（[14] 之后树又刷过一道——旧坐标会漂）。
+    const pasteRow15 = page.locator('[data-workbench-section="u"] .ide-node', { hasText: 'demo.djs' }).first();
+    let pbb15 = await pasteRow15.boundingBox();
+    for (let r15b = 0; r15b < 6 && !pbb15; r15b++) { await sleep(300); pbb15 = await pasteRow15.boundingBox(); }
+    await page.mouse.click(pbb15.x + pbb15.width / 2, pbb15.y + pbb15.height / 2, { button: 'right' });
+    await page.waitForSelector('[data-context-menu][data-menu-id="explorer-ops"] [data-vv-item="explorer-paste"]', { timeout: 8000 });
+    await page.click('[data-context-menu][data-menu-id="explorer-ops"] [data-vv-item="explorer-paste"]');
+    let copyCall15 = null;
+    for (let i15 = 0; i15 < 40 && !copyCall15; i15++) {
+      const ro15 = await DESK.deskReadout(page);
+      copyCall15 = ro15.calls.find((c) => c.method === 'copyPath') || null;
+      if (!copyCall15) await sleep(250);
+    }
+    const copyOk15 = copyCall15 ? (await DESK.deskReadout(page)).replies.some((r) => r.method === 'copyPath' && r.data && r.data.path === 'examples 副本' && r.data.files === 1) : false;
+    const dupRowShown15 = await waitUntil(page, () => [...document.querySelectorAll('[data-workbench-section="u"] .ide-node-name')].some((n) => (n.textContent || '').trim() === 'examples 副本'), { timeout: 10000 });
+    const copyErrClean15 = await waitUntil(page, () => ![...document.querySelectorAll('[data-workbench-op-error]')].some((el) => el.offsetParent !== null), { timeout: 10000 });
     let pass = 0; let fail = 0;
     const hard = (name, cond, why) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + ' :: ' + why); } };
     hard('[1] 双击开格真开出来（dv>0・tab 有 demo.djs）', dump.dv > 0 && dump.bodyHasDemo, JSON.stringify(dump).slice(0, 160));
@@ -310,6 +342,7 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     hard('[12] 层表可编辑脸（roles 词错＝黄线，无只读句）＋声明档只读脸（坏 JSON＝红线）（W4／R416 活证）', metaSquiggle12 && metaNoRo12 && !!metaCall12 && metaFed12 && projSquiggle12 && projRo12 && !!projCall12, 'metaSq=' + metaSquiggle12 + ' metaNoRo=' + metaNoRo12 + ' metaCall=' + JSON.stringify(metaCall12 && metaCall12.args).slice(0, 70) + ' projSq=' + projSquiggle12 + ' projRo=' + projRo12 + ' projCall=' + JSON.stringify(projCall12 && projCall12.args).slice(0, 60));
     hard('[13] 问题面板落行：配置档告警长成面板行（≥3 行・声明档行在场・徽章计数）＋点行开到那颗档（W4／R417 活证）', cfgRows13 && !!projRowText13 && badge13 >= 3 && projActive13, 'rows=' + cfgRows13 + ' projRow=' + !!projRowText13 + ' badge=' + badge13 + ' active=' + projActive13);
     hard('[14] 统一树 .djs 右键角色两颗：「设为部件」真发 setDocRole 到宿主（doc/role 实参・回包被吃・错误脸零）＋.v 行反钉只长固化 ⛔ 长角色（W2·MAP#15 深验活证）', !!roleCall14 && roleCall14.args.doc === 'demo.djs' && roleCall14.args.role === 'part' && roleOk14 && roleErrClean14 && vRowShown14 && vRoleAbsent14 && perr.length === perr14, 'call=' + JSON.stringify(roleCall14).slice(0, 90) + ' ok=' + roleOk14 + ' errClean=' + roleErrClean14 + ' vRow=' + vRowShown14 + ' vRoleAbsent=' + vRoleAbsent14 + ' perr+=' + (perr.length - perr14));
+    hard('[15] 统一树目录「复制→粘贴」：examples 夹右键复制＋demo.djs 行粘贴＝copyPath 真发到宿主（from/to 实参・回包 files 报整拷颗数被吃）＋树刷新后「examples 副本」夹行现形・错误脸零（W2·MAP#22 深验活证）', !!copyCall15 && copyCall15.args.from === 'examples' && copyCall15.args.to === 'examples 副本' && copyOk15 && dupRowShown15 && copyErrClean15 && perr.length === perr15, 'call=' + JSON.stringify(copyCall15 && copyCall15.args).slice(0, 90) + ' ok=' + copyOk15 + ' dupRow=' + dupRowShown15 + ' errClean=' + copyErrClean15 + ' perr+=' + (perr.length - perr15));
     console.log(pass + ' PASS / ' + fail + ' FAIL');
     process.exit(fail === 0 ? 0 : 1);
   } catch (e) { console.log('  FAIL 闸炸 ::', String(e).slice(0, 160)); process.exitCode = 1; } finally { await browser.close().catch(() => {}); server.kill('SIGTERM'); }

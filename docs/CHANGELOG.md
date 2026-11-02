@@ -7,6 +7,19 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R419（W2）：duplicateFolder 目录分支——copyPath 宿主递归核＋活证补腿（2026-11-02）
+
+- **MAP #22 旧判过时**（「❌ 查无」＝过时 grep）：扩展壳 duplicateFolder 一直在——extension.ts:328 命令→toolsFs.ts:85 工具→sandboxFiles.ts:393 实现（`x`→`x 副本 (n)` 让名・fs.copy 递归・副本含 .djs 才 ensureDirMeta）。真缺口在**宿主侧**：copyPath 原拒目录＝pasteInto copy 支对夹行发不出去——W2 裁决句「目录复制＝宿主 FS 批 copy 递归核」的正读＝copy_path_at 长目录递归支。
+- **目录支语义**（protocol.rs copy_path_at）：to 已在（任何形）＝整单拒 **⛔ merge**（目录支无 overwrite——VS Code 粘贴同名目录拒而不合并）；**两段式**先 walk_subtree 收清单验帽（颗数帽 `COPY_FILES_CAP`=400 新常量・单颗 `COPY_BYTES_CAP`・深度＝walk_subtree 的 SCAN_DEPTH）后落盘——中途帽炸＝整单拒 ⛔ 半成品；逐颗 `write_with_snapshot`（新落点＝网②支）；夹内任一 .djs＝推 siblings（renamePath 整夹同款判法）；回执带 `files` 颗数（文件支带 `replacedBytes` 原样）。pasteInto/desktop.ts **零改动**（copy 支照发 copyPath，宿主现递归）。
+- **等价判据（MAP #22 销形）**：扩展壳命令脸「复制文件夹」（同目录自动副本）⇔ 桌面 copy→paste（VS Code 形，同目录＝conflictFreeCopyName 让位出「x 副本」同效）；已知形差在案：扩展壳 ensureDirMeta 预铺空表 vs 桌面不预铺（X19 精神一致——表只在绑定落地时长）。
+- **缺腿＝活证，本批补**：_deskhost DESK 名册添 `copyPath`＋**形状替身臂**（拒单臂照真宿主同一副：from==to「同一颗」・不在盘 NOT_FOUND・文件落点已在没带 overwrite:true 拒・目录落点已在整单拒 ⛔ merge；平表前缀重写＝平凡语义〔childrenOf 先例〕；⛔ 二写帽/两段式/快照网——真值归 cargo 两案）；r402 新 **[15]**：examples 夹行右键复制＋demo.djs 行粘贴＝copyPath 真发宿主边界 {from:'examples', to:'examples 副本'}＋回包 files 报整拷颗数被吃・错误脸零＋树刷新后「examples 副本」夹行现形。
+- **写点名册随迁**（writeSites 闸首跑抓的两颗，名册正本 shared/writeSites.json）：copyPath 目录支新写点＝protocol.rs **#14**（anchor 随行序让位给新行）；文件支原条目挪 **#15** 原文照抄——R271「新增写路径要当场归类」纪律的活例。
+- **测试面**：cargo 旧案目录拒臂翻面（`copy_path_refuses_…`）＋新案 `copy_path_duplicates_a_folder_recursively_and_pushes_siblings_for_djs`（递归逐颗・siblings 推送・无 .djs 夹 ⛔ 惊扰・超帽整单拒 ⛔ 半成品）；ideShell R419a（宿主递归核在案：头注随迁＋颗数帽常量＋desktop.ts 注随迁＋旧案翻面）/R419b（替身臂＋递归真值案＋活闸腿锚）。
+- **台账**：PF §8IV・MAP #22 ❌→✅＋W2 行随迁・HANDOFF I8 与基线读数随迁。
+- 读数（本批亲跑）：cargo **209/209**・vitest **1005/1005（67 档）**・`pnpm build`＋`ext:check` rc0・r401 2/2・r402 **15/15**・r164 30/30・r369 13/13・r370 9/9。
+
+---
+
 ## [未发布 Unreleased] — R418（W2 顺带腿）：togglePartRole 深验——桌面角色链等价判据落账＋活证补腿（2026-11-02）
 
 - **MAP #15 旧判过时**（🟡B「SandboxCanvas 右键有角色字样」＝R362 推翻前的旧 grep）：现读 SandboxCanvas 无角色入口；桌面角色链实在**统一树 .djs 右键两颗**（ExplorerOps R387 落）——深验首课再证「账面⛔ 当真实」。

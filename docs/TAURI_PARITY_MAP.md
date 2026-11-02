@@ -25,7 +25,7 @@
 | 19 | openFile | ✅B Ctrl+P cmdk 双模（R383 命令面板批）| — |
 | 20 | openBindingConfig | ✅B readAnyText 任意文本读批（R386）| — |
 | 21 | materializeBindings | ✅A（R407/W3 整链六步落，§8IK）：protocol.rs materialize_bindings_at 生产本体（步①）＋桌面 vvh 名册 mcp 段 12 颗（步②）＋desktop.ts 桥 deskLocal（步③）＋统一树右键「固化自动绑定」菜单脸（步④）＋r402 闸 [6] 活证（步⑤）＋两壳成对翻对（步⑥，成对射程 7 颗）| — |
-| 22 | duplicateFolder | ❌ 查无（duplicateFile 在）| W2 带：复制粘贴语义的目录分支 |
+| 22 | duplicateFolder | ✅A（R419 销，§8IV）：旧判「❌ 查无」系过时 grep——扩展壳 duplicateFolder 一直在（extension.ts:328 命令→sandboxFiles.ts:393：`x`→`x 副本 (n)` 让名・fs.copy 递归・副本含 .djs 才 ensureDirMeta）；真缺口在宿主侧＝copy_path_at 长目录递归支（R419：to 已在整单拒 ⛔ merge・两段式验帽〔COPY_FILES_CAP/COPY_BYTES_CAP〕后落盘・逐颗 write_with_snapshot・夹内 .djs 推 siblings）；等价判据＝扩展壳命令脸「复制文件夹」⇔ 桌面 copy→paste（VS Code 形，conflictFreeCopyName 让位「x 副本」同效）；已知形差在案（扩展壳 ensureDirMeta 预铺空表 vs 桌面不预铺——X19 精神一致）；证据＝cargo 两案（旧案目录臂翻面＋`copy_path_duplicates_a_folder_…` 递归真值）＋写点名册 #14/#15（writeSites 随迁）＋活证 r402 [15]（复制粘贴整链到宿主边界＋副本夹行现形）| — |
 | 23 | importFiles | 🟡 拖拽导入在（drag 落点）| 无系统文件框选取路 → W3 低优（桌面拖拽即正解）|
 | 24 | importVerilogFiles | 🟡 同 | 同 |
 | 25 | importSandboxFiles | 🟡 同 | 同 |
@@ -45,7 +45,7 @@
 
 ## 波次（#203 的子账，逐波销）
 - **W1 全局编译入口**：Palette 加 compileAndShow 颗（经统一总线派给活动画布格；无画布时置灰说真话）。
-- **W2 树操作补齐**：新建文件夹节头钮＋duplicateFolder（目录复制＝宿主 FS 批 copy 递归核）＋"打开示例"面板可裁入 W3；顺带验 5/6/18 三项成色（#15 R418 已销）。
+- **W2 树操作补齐**：新建文件夹节头钮＋"打开示例"面板可裁入 W3；顺带验 5/6/18 三项成色（#15 R418・#22 R419 已销）。
 - **W3 缺脸的在册 RPC**：materializeBindings ✅（R407 整链六步落，§8IK）＋initProject ✅（R409 桌面整链落，§8IM）＋示例画廊 ✅（R411 桌面整链落，§8IN——「三颗缺脸实为缺宿主实现」那一族到此收官）＋revealInOS ✅（R412 桌面门落，§8IO——deskLocal 接现成 explorer 腿，⛔ 动契约・⛔ 引插件：MAP #10 那句"这条路要动契约"⛔ 当事实念）。
 - **W4 jsonValidation 轻量档**：✅ 收官（R415 两颗＋R416 两颗＝4 颗 schema 的编辑器红线全落，回执 per-note 严重度；层表那张脸＝真编辑器「保存前校验」正主；R417 问题面板落行＝「问题」tab 的行与波浪线同一颗 marks——模块级活账 store，两源互不遮，行可点跳档）。
 

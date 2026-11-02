@@ -190,8 +190,8 @@ export function bridgeReadAnyText(path: string): Promise<AnyTextBody> {
 }
 /** `copyPath` 回包（命名 interface——先例同上）。 */
 export interface CopyReceipt { path: string, bytes: number }
-/** 字节复制（无扩展名限制——.json/.png 照拷；目录能否整夹拷由宿主臂定，拒单 why 原文进错误脸）。
- *  `overwrite` 缺席＝目标已在即拒——「name 副本」「name (1)」让位命名是消费端（ExplorerOps 粘贴）的事。 */
+/** 字节复制（无扩展名限制——.json/.png 照拷；目录整夹递归＝宿主 copyPath 递归核（R419），拒单 why 原文进错误脸）。
+ *  `overwrite` 缺席＝目标已在即拒（目录支无 overwrite：落点已在＝整单拒 ⛔ merge）——「name 副本」「name (1)」让位命名是消费端（ExplorerOps 粘贴）的事。 */
 export function bridgeCopyPath(from: string, to: string, overwrite?: boolean): Promise<CopyReceipt> {
   return rpc<CopyReceipt>('copyPath', { from, to, ...(overwrite === undefined ? {} : { overwrite }) });
 }

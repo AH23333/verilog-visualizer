@@ -57,7 +57,7 @@ async function installDeskOps(page, spec) {
       if (!rel || rel.startsWith('/') || /^[a-zA-Z]:/.test(rel) || rel.split('/').includes('..')) return null;
       return rel;
     };
-    const DESK = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'writeTextFile', 'materializeBindings', 'childrenOf', 'initProject', 'openExamples', 'revealPath', 'revealProjectDir', 'checkConfigText', 'readAnyText', 'setDocRole'];
+    const DESK = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'writeTextFile', 'materializeBindings', 'childrenOf', 'copyPath', 'initProject', 'openExamples', 'revealPath', 'revealProjectDir', 'checkConfigText', 'readAnyText', 'setDocRole'];
     // 应答走与真壳同一条线：webview 侧 rpc() 认 window 上的 message 事件（tauri 垫片最后也是 dispatch 到这）。
     const reply = (m, data, err) => setTimeout(() => window.dispatchEvent(new MessageEvent('message',
       err ? { data: { vvh: 'res', id: m.id, ok: false, error: err } }
@@ -128,6 +128,44 @@ async function installDeskOps(page, spec) {
         writeFs(fs);
         return done(m, m.method, Object.assign({ path: rel, removed: { files, dirs }, snapshot },
           snapshot === null ? { snapshotWhy: 'empty-dir' } : {})) || true;
+      }
+      // R386 文件支＋R419／W2·MAP#22 目录支随行：copyPath 的宿主腿——**形状替身**（真语义＝
+      // protocol.rs::copy_path_at：文件＝字节级盖旧过快照网；目录＝整夹递归核——两段式先收清单
+      // 验帽〔颗数 COPY_FILES_CAP/单颗 COPY_BYTES_CAP/深度 SCAN_DEPTH〕后落盘、逐颗
+      // write_with_snapshot、夹内任一 .djs 推 siblings；那些真值归 cargo copy_path 那两案
+      // 〔copy_path_refuses_missing_source…＋copy_path_duplicates_a_folder_recursively…〕——
+      // 这里⛔ 二写帽/两段式/快照网，只对与 DH 共盘那张文件表交回包形状 ⇔ 真宿主两支的回执
+      // 〔文件支带 replacedBytes；目录支带 files 且 created 恒 true〕）。平表前缀重写＝平凡语义
+      // （childrenOf 先例）；拒单臂照真宿主同一副：from==to「同一颗」／不在盘 NOT_FOUND／
+      // 文件落点已在没带 overwrite:true 拒／目录落点已在整单拒 ⛔ merge（目录支无 overwrite）。
+      if (m.method === 'copyPath') {
+        const from = badRel(args.from), to = badRel(args.to);
+        if (fail.copy) return deny(m, m.method, String(fail.copy)) || true;
+        if (from === null || to === null) return deny(m, m.method, `[API_BAD_ARGS] copyPath 收到 ${String(args.from)} → ${String(args.to)}：空串、绝对路径、盘符或 \`..\` 穿越`) || true;
+        if (from === to) return deny(m, m.method, `[API_BAD_REQUEST] copyPath 没拷：from 与 to 是同一颗（${from}）`) || true;
+        const fs = readFs();
+        const keys = Object.keys(fs);
+        const isFile = from in fs;
+        const isDir = !isFile && keys.some((k) => k.startsWith(from + '/'));
+        if (!isFile && !isDir) return deny(m, m.method, `[API_NOT_FOUND] copyPath 没拷：${from} 不在盘上`) || true;
+        if (isFile) {
+          const existed = to in fs;
+          if (existed && args.overwrite !== true) return deny(m, m.method, `[API_BAD_REQUEST] copyPath 没拷：${to} 已在盘上而这次没带 overwrite:true——⛔ 静默顶掉`) || true;
+          const replacedBytes = existed ? String(fs[to]).length : null;
+          fs[to] = fs[from];
+          writeFs(fs);
+          return done(m, m.method, { path: to, from, to, bytes: String(fs[to]).length, created: !existed, replacedBytes, snapshot: null }) || true;
+        }
+        const clash = (to in fs) || keys.some((k) => k.startsWith(to + '/'));
+        if (clash) return deny(m, m.method, `[API_BAD_REQUEST] copyPath 没拷：${to} 已在盘上——目录整拷的落点⛔ merge（换个名字，或先删掉旧的）`) || true;
+        let files = 0; let total = 0;
+        for (const k of keys) {
+          if (!k.startsWith(from + '/')) continue;
+          fs[to + k.slice(from.length)] = fs[k];
+          files += 1; total += String(fs[k]).length;
+        }
+        writeFs(fs);
+        return done(m, m.method, { path: to, from, to, bytes: total, created: true, files, snapshot: null }) || true;
       }
       // W3／R407 步⑤随行：统一树懒根（childrenOf）在这层的应答——此前活闸环境没人应它＝'u' 节
       // 树体恒空（r402 [6] 首次把统一树行拉进活闸射程）。从与 DH 共盘那张文件表现读目录**直接子层**

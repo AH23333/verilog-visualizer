@@ -163,8 +163,17 @@
     {
       "file": "src-tauri/src/protocol.rs",
       "n": 14,
+      "at": "write_with_snapshot(root, &target, bytes)",
+      "what": "copyPath 目录支：整夹递归逐颗落盘（R419——新落点＝网②支；to 已在＝整单拒 ⛔ merge；两段式验帽后落盘）",
+      "class": "用户文档",
+      "net": "done",
+      "why": "R419（W2·MAP#22 duplicateFolder 目录分支——宿主 FS 批 copy 递归核）"
+    },
+    {
+      "file": "src-tauri/src/protocol.rs",
+      "n": 15,
       "at": "write_with_snapshot(root, &dst, &bytes)",
-      "what": "copyPath：字节级拷贝落盘（落点新建＝网②支；盖旧＝网①支先留被顶那颗的原字节——盖前快照照网）",
+      "what": "copyPath 文件支：字节级拷贝落盘（落点新建＝网②支；盖旧＝网①支先留被顶那颗的原字节——盖前快照照网）",
       "class": "用户文档",
       "net": "done",
       "why": "R386（#202 三栏资源管理器·全量文件系统语义）"

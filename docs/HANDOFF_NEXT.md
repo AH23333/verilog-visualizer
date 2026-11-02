@@ -15,16 +15,16 @@
 | I9 | 🔶 半 | 错误页"重新加载窗口"已上屏（诊断 dump 亲见）；构造崩溃级活闸候补 |
 | I11 | ✅ 结案 | 破案＝非姿势问题是 overlay 挡＋漏网根因；转正 r402 |
 | **I5** | ☐ **等你一句话** | AI 面板独立 OS 浮窗 vs dockview 布局区——故意还是归位？ |
-| **I8** | 🔶 尾巴 | W3 三颗缺脸整链收官（materializeBindings R407・initProject R409・openExamples R411）＋reveal 两颗都落（R412/R413）＋W4 收官（R415/R416 4 颗 schema 编辑器红线——判据＝运行期主人 ⛔ 静态 schema，回执 per-note；R417 问题面板落行——「问题」tab 长出配置档告警的行，模块级活账 store〔configProblems.ts〕与 Monaco 波浪线同一颗 marks，行可点跳档，§8IT）＋R418 togglePartRole 深验销（MAP #15——桌面脸＝统一树 .djs 右键两颗・载体偏差在案〔doc_role_of 头注〕・活证 r402 [14]，§8IU）；剩：duplicateFolder 目录分支＋reveal 那两扇 OS 窗的**真机点验**那一格 |
+| **I8** | 🔶 尾巴 | W3 三颗缺脸整链收官（materializeBindings R407・initProject R409・openExamples R411）＋reveal 两颗都落（R412/R413）＋W4 收官（R415/R416 4 颗 schema 编辑器红线——判据＝运行期主人 ⛔ 静态 schema，回执 per-note；R417 问题面板落行——「问题」tab 长出配置档告警的行，模块级活账 store〔configProblems.ts〕与 Monaco 波浪线同一颗 marks，行可点跳档，§8IT）＋R418 togglePartRole 深验销（MAP #15——桌面脸＝统一树 .djs 右键两颗・载体偏差在案〔doc_role_of 头注〕・活证 r402 [14]，§8IU）＋R419 duplicateFolder 目录分支销（MAP #22——宿主 copy_path_at 长目录递归支〔⛔ merge・两段式验帽・逐颗过快照网〕・活证 r402 [15]，§8IV）；剩：reveal 那两扇 OS 窗的**真机点验**那一格 |
 | I6/I10 | 📋 方法论 | 真窗自动化必先置顶；`start /min` 直 spawn＝僵尸态，headless 假宿主是正道 |
 
 ## 3. 基线（每波开工前重跑这几条，⛔ 抄上表当现状）
 ```
-node .tmpbuild/run_vitest.cjs        # 账面 1003/1003（67 档）
-cd src-tauri && cargo test           # 208/208
+node .tmpbuild/run_vitest.cjs        # 账面 1005/1005（67 档）
+cd src-tauri && cargo test           # 209/209
 pnpm -s build && pnpm ext:check      # rc=0
 node tests/r401-live-window-gate.cjs # 2/2（角标+面板六颗）
-node tests/r402-open-doc-gate.cjs    # 14/14（开格/无崩/svg≥10/零pageerror/新建夹/固化/initProject/示例画廊/reveal 两颗/配置档红线两张脸/层表可编辑脸+声明档只读脸/问题面板落行+点行开档/角色两颗 setDocRole 真发+.v 行反钉）
+node tests/r402-open-doc-gate.cjs    # 15/15（开格/无崩/svg≥10/零pageerror/新建夹/固化/initProject/示例画廊/reveal 两颗/配置档红线两张脸/层表可编辑脸+声明档只读脸/问题面板落行+点行开档/角色两颗 setDocRole 真发+.v 行反钉/目录复制粘贴 copyPath 递归+副本夹行现形）
 ```
 GATES 名册现读 **84 格**（README 门面/selfClaims 三处咬合）。
 

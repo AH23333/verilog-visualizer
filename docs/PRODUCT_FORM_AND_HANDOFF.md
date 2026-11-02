@@ -3998,3 +3998,14 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **读数（本批亲跑）**：cargo **208/208**・vitest **1003/1003（67 档）**・`pnpm build`＋`ext:check` rc0・r401 2/2・r402 **14/14**・r164 30/30・r369 13/13・r370 9/9。
 - **队列现读（下一刀）**：togglePartRole 深验已销 ⇒ 下一刀＝duplicateFolder 目录分支（MAP 那行的目录腿）；#202 主战役照主控；#203 波次账随销（W2 顺带腿本批销一颗）；#161 人工逐批口径；#181 每会话手工核。在册四颗＝#202／#203／#161／#181。⚠ 两处只改一处必红。⛔ push。
 
+## 8IV. R419（W2）：duplicateFolder 目录分支——copyPath 宿主递归核＋活证补腿（2026-11-02）
+
+- **本节为何存在**：MAP #22 旧判「❌ 查无（duplicateFile 在）」系过时 grep——扩展壳 duplicateFolder 一直在（extension.ts:328 命令→toolsFs.ts:85 工具→sandboxFiles.ts:393：`x`→`x 副本 (n)` 让名・fs.copy 递归・副本含 .djs 才 ensureDirMeta〔hasDjsUnder 深度 8・.djs-only＝X19/R153〕）。真缺口在**宿主侧**：copyPath 原拒目录（「目录搬家用 createFolder＋逐颗 copyPath」）但没人编排那个「逐颗」＝pasteInto copy 支对夹行发不出去。W2 裁决句「目录复制＝宿主 FS 批 copy 递归核」的正读＝copy_path_at 长目录递归支——MAP #22 销。
+- **目录支语义**：to 已在（任何形）＝整单拒 **⛔ merge**（目录支无 overwrite——VS Code 粘贴同名目录拒而不合并）；**两段式**先 walk_subtree 收清单验帽（颗数帽 `COPY_FILES_CAP`=400 新常量・单颗 `COPY_BYTES_CAP`・深度＝walk_subtree 的 SCAN_DEPTH）后落盘——中途帽炸＝整单拒 ⛔ 半成品；逐颗 `write_with_snapshot`（新落点＝网②支）；夹内任一 .djs＝推 siblings（renamePath 整夹同款判法）；回执带 `files` 颗数（文件支带 `replacedBytes` 原样）。pasteInto/desktop.ts **零改动**（copy 支照发 copyPath，宿主现递归）。
+- **等价判据**：扩展壳命令脸「复制文件夹」（同目录自动副本）⇔ 桌面 copy→paste（VS Code 形，同目录＝conflictFreeCopyName 让位出「x 副本」同效）；已知形差在案：扩展壳 ensureDirMeta 预铺空表 vs 桌面不预铺（X19 精神一致——表只在绑定落地时长）。
+- **写点名册随迁**（writeSites 闸首跑抓的两颗，正本 shared/writeSites.json）：copyPath 目录支新写点＝protocol.rs **#14**（anchor 随行序让位给新行——行序在前）；文件支原条目挪 **#15** 原文照抄。R271「新增写路径要当场归类」纪律的活例。
+- **活证补腿**：_deskhost DESK 名册添 `copyPath`＋**形状替身臂**（拒单臂照真宿主同一副：from==to「同一颗」・不在盘 NOT_FOUND・文件落点已在没带 overwrite:true 拒・目录落点已在整单拒 ⛔ merge；平表前缀重写＝平凡语义〔childrenOf 先例〕；⛔ 二写帽/两段式/快照网——真值归 cargo 两案）；r402 新 **[15]**：examples 夹行右键复制＋demo.djs 行粘贴＝copyPath 真发宿主边界 {from:'examples', to:'examples 副本'}＋回包 files 报整拷颗数被吃・错误脸零＋树刷新后「examples 副本」夹行现形（[14] 的 walk.v 落盘那一下顺带把懒根刷了一道 ⇒ examples 夹行现成在场）。
+- **测试面**：cargo 旧案目录拒臂翻面（`copy_path_refuses_…`：adir→occupied 拒「已在」）＋新案 `copy_path_duplicates_a_folder_recursively_and_pushes_siblings_for_djs`（递归逐颗・siblings 推送・无 .djs 夹 ⛔ 惊扰〔push_panic〕・夹内超帽 TOO_LARGE 整单拒 ⛔ 半成品）；ideShell R419a（宿主递归核在案：头注随迁＋颗数帽常量＋desktop.ts 注随迁＋旧案翻面）/R419b（替身臂＋递归真值案＋活闸腿锚）。
+- **读数（本批亲跑）**：cargo **209/209**・vitest **1005/1005（67 档）**・`pnpm build`＋`ext:check` rc0・r401 2/2・r402 **15/15**・r164 30/30・r369 13/13・r370 9/9。
+- **队列现读（下一刀）**：duplicateFolder 目录分支已销 ⇒ 下一刀＝reveal 真机点验（MAP reveal 那行的尾巴——OS 窗那扇活闸证不了）→ 顺带验 5/6/18 三项成色；#202 主战役照主控；#203 波次账随销（W2 本批销一颗）；#161 人工逐批口径；#181 每会话手工核。在册四颗＝#202／#203／#161／#181。⚠ 两处只改一处必红。⛔ push。
+

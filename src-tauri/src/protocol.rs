@@ -3393,6 +3393,9 @@ const DIR_CHILDREN_CAP: usize = 5000;
 /// copyPath 的字节帽（R386）：复制过网要整颗读进内存（盖前快照照网那一支），帽与删面同族
 /// （DELETE_SNAPSHOT_BYTES_CAP＝64MB——"够用且⛔ 让网长成盘洞"的同一条裁量）。
 const COPY_BYTES_CAP: u64 = 64 * 1024 * 1024;
+/// copyPath 目录整拷的颗数帽（R419）：两段式先把整夹清单读进内存——夹比树深更能藏东西，
+/// 棵数先封顶（帽与 SCAN_CAP/删面同族的"够用且防失控"裁量）。
+const COPY_FILES_CAP: usize = 400;
 
 /// 四颗**请用户自己写**的配置档（域界唯一主人）。两个消费者共用这颗：`read_any_text`
 /// （R415 的读侧例外）与 `check_config_text_at`（红线那颗读数腿）。
@@ -3510,7 +3513,8 @@ fn children_of_at(root: &Path, args: Value) -> Result<Value, String> {
 
 /// copyPath 桌面实装（R386）：工程内字节级拷贝（VS Code `FileService.copy` 语义）。
 /// **无扩展名限制**（.json/.png 皆可——全量文件系统）；双端 confinement＋跳目录闸；from 缺＝
-/// NOT_FOUND；from==to 拒；目录＝拒（字节级拷贝只管文件，目录搬家用 createFolder＋逐颗 copyPath）；
+/// NOT_FOUND；from==to 拒；**目录＝整夹递归拷**（R419／W2·MAP#22 的裁决落点：「宿主 FS 批
+/// copy 递归核」——两段式先收清单验帽后落盘，to 已在＝整单拒 ⛔ merge，目录支无 overwrite）；
 /// to 已在＝overwrite:true 才盖，**盖前快照照网**（旧落点先进回退网再落新字节＝fs::copy 的
 /// 字节语义＋网的第①支），缺省拒。副本不带身份：roles/bindings ⛔ 随拷（扩展壳 duplicateFile
 /// 同款裁量——身份跟着"那一档"走，⛔ 跟着字节走）。
@@ -3526,9 +3530,60 @@ fn copy_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, 
     refuse_excluded_dirs(&to, "copyPath", "拷", false)?;
     let src = root.join(&from);
     let src_meta = fs::metadata(&src).map_err(|e| errf("NOT_FOUND", format!("copyPath 没拷：{from} 不在盘上（{e}）")))?;
+    let dst = root.join(&to);
     if src_meta.is_dir() {
-        return Err(errf("BAD_REQUEST", format!(
-            "copyPath 没拷：{from} 是目录——这颗只管字节级拷文件；目录拷贝＝createFolder＋逐颗 copyPath")));
+        // 目录支（R419）：整夹递归拷。to 已在（任何形）＝整单拒——⛔ merge、目录支无 overwrite
+        // （VS Code 粘贴同名目录＝拒而不合并；文件支的 overwrite 只管单文件字节盖旧）。
+        // 两段式：先 walk 收清单＋读字节验帽（深度帽＝walk_subtree 的 SCAN_DEPTH、单颗
+        // COPY_BYTES_CAP、颗数 COPY_FILES_CAP），全过才落盘——中途帽炸＝整单拒 ⛔ 半成品。
+        // 落盘逐颗走 write_with_snapshot（新落点＝网②支；整夹新建没有"盖旧"那一支）。
+        // 夹内任一 .djs＝集合变了推 siblings（整夹扫一遍才知道——renamePath 整夹改名同款判法）。
+        if let Some(parent) = dst.parent() {
+            if !parent.exists() {
+                return Err(errf("NOT_FOUND", format!(
+                    "copyPath 没拷：落点的父目录不在（{}）——建夹是 createFolder 的活，⛔ 隐式建夹", parent.display())));
+            }
+        }
+        if dst.exists() {
+            return Err(errf("BAD_REQUEST", format!(
+                "copyPath 没拷：{to} 已在盘上——目录整拷的落点⛔ merge（换个名字，或先删掉旧的）")));
+        }
+        let mut files: Vec<(String, u64)> = Vec::new();
+        let mut dirs_seen: usize = 0;
+        walk_subtree(&from, &src, 0, &mut files, &mut dirs_seen)?;
+        if files.len() > COPY_FILES_CAP {
+            return Err(errf("TOO_LARGE", format!(
+                "copyPath 没拷：{from} 里有 {} 颗文件超过整拷颗数帽 {COPY_FILES_CAP}——先拆大夹（帽与删面同族的裁量）", files.len())));
+        }
+        let from_prefix = format!("{from}/");
+        let mut total: u64 = 0;
+        let mut plan: Vec<(String, Vec<u8>)> = Vec::new();
+        for (rel, size) in &files {
+            if *size > COPY_BYTES_CAP {
+                return Err(errf("TOO_LARGE", format!(
+                    "copyPath 没拷：{from} 里的 {rel} 有 {size} 字节超过拷贝帽 {COPY_BYTES_CAP}——先拆大件（帽与删面同族的产品裁量）")));
+            }
+            let bytes = fs::read(root.join(rel))
+                .map_err(|e| errf("HANDLER_ERROR", format!("copyPath 读源失败：{rel}（{e}）")))?;
+            total += bytes.len() as u64;
+            plan.push((rel.strip_prefix(&from_prefix).unwrap_or(rel).to_string(), bytes));
+        }
+        fs::create_dir_all(&dst).map_err(|e| errf("HANDLER_ERROR", format!("copyPath 建落点目录失败：{e}")))?;
+        for (rest, bytes) in &plan {
+            let target = dst.join(rest);
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent).map_err(|e| errf("HANDLER_ERROR", format!("copyPath 建子目录失败：{e}")))?;
+            }
+            crate::snapshots::write_with_snapshot(root, &target, bytes)
+                .map_err(|e| errf("HANDLER_ERROR", format!("copyPath 落盘失败：{e}")))?;
+        }
+        if files.iter().any(|(rel, _)| ext_of(rel) == "djs") || ext_of(&to) == "djs" {
+            push("siblings");
+        }
+        return Ok(json!({
+            "path": to, "from": from, "to": to, "bytes": total, "created": true,
+            "files": files.len(), "snapshot": null,
+        }));
     }
     if src_meta.len() > COPY_BYTES_CAP {
         return Err(errf("TOO_LARGE", format!(
@@ -6387,13 +6442,16 @@ mod copy_path_tests {
         let root = tmp("cp3");
         fs::create_dir_all(root.join("node_modules")).unwrap();
         fs::create_dir_all(root.join("adir")).unwrap();
+        fs::write(root.join("adir/a.txt"), "A").unwrap();
         fs::write(root.join("a.txt"), "A").unwrap();
-        // from 缺＝NOT_FOUND；from==to 拒；目录＝拒（字节级只管文件）。
+        fs::write(root.join("occupied"), "O").unwrap();
+        // from 缺＝NOT_FOUND；from==to 拒；目录整拷的落点已在＝整单拒（⛔ merge——递归真拷
+        // 与帽的案见 copy_path_duplicates_a_folder_recursively_and_pushes_siblings_for_djs）。
         assert!(copy_path_at(&root, &push_sink, json!({ "from": "gone.txt", "to": "x.txt" })).unwrap_err().starts_with("[API_NOT_FOUND]"));
         let self_copy = copy_path_at(&root, &push_sink, json!({ "from": "a.txt", "to": "a.txt" })).unwrap_err();
         assert!(self_copy.starts_with("[API_BAD_REQUEST]") && self_copy.contains("同一颗"), "{self_copy}");
-        let dir = copy_path_at(&root, &push_sink, json!({ "from": "adir", "to": "adir2" })).unwrap_err();
-        assert!(dir.starts_with("[API_BAD_REQUEST]") && dir.contains("目录"), "{dir}");
+        let dir = copy_path_at(&root, &push_sink, json!({ "from": "adir", "to": "occupied" })).unwrap_err();
+        assert!(dir.starts_with("[API_BAD_REQUEST]") && dir.contains("已在"), "{dir}");
         // 跳目录闸（双端）＋confinement（双端）。
         assert!(copy_path_at(&root, &push_sink, json!({ "from": "a.txt", "to": "node_modules/x.txt" })).unwrap_err().contains("跳过"));
         assert!(copy_path_at(&root, &push_sink, json!({ "from": "node_modules/x.txt", "to": "y.txt" })).unwrap_err().contains("跳过"));
@@ -6420,6 +6478,42 @@ mod copy_path_tests {
         assert_eq!(doc_role_of(&root, "src.djs", &mut HashMap::new()), "circuit", "源档自己的角色原封不动");
         let table = read_json(&root.join(META_FILE)).unwrap();
         assert!(table["roles"].get("copy.djs").is_none(), "副本⛔ 在表里留身份条目");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn copy_path_duplicates_a_folder_recursively_and_pushes_siblings_for_djs() {
+        // R419／W2·MAP#22：目录整拷＝「宿主 FS 批 copy 递归核」——两段式（先清单验帽后落盘）、
+        // 落点已在整单拒 ⛔ merge、夹内任一 .djs 推 siblings、帽炸＝整单拒 ⛔ 半成品。
+        let root = tmp("cp5");
+        fs::create_dir_all(root.join("tree/sub/deep")).unwrap();
+        fs::write(root.join("tree/a.txt"), "A").unwrap();
+        fs::write(root.join("tree/sub/b.djs"), r#"{"cells":[]}"#).unwrap();
+        fs::write(root.join("tree/sub/deep/c.txt"), "C").unwrap();
+        let pushed: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+        let sink = |op: &str| pushed.borrow_mut().push(op.to_string());
+        let receipt = copy_path_at(&root, &sink, json!({ "from": "tree", "to": "tree 副本" }))
+            .expect("整夹递归拷应过");
+        assert_eq!(receipt["files"], json!(3), "回执报整拷颗数");
+        assert_eq!(receipt["bytes"], json!(1 + 12 + 1), "回报字节总和（a.txt+b.djs+c.txt）");
+        assert!(pushed.borrow().contains(&"siblings".to_string()), "夹内有 .djs＝集合变了写完必推");
+        assert_eq!(fs::read_to_string(root.join("tree 副本/a.txt")).unwrap(), "A", "浅层逐颗落");
+        assert_eq!(fs::read_to_string(root.join("tree 副本/sub/b.djs")).unwrap(), r#"{"cells":[]}"#, "夹内 .djs 字节原样");
+        assert_eq!(fs::read_to_string(root.join("tree 副本/sub/deep/c.txt")).unwrap(), "C", "深层逐颗落（子夹跟着建）");
+        assert_eq!(fs::read_to_string(root.join("tree/sub/deep/c.txt")).unwrap(), "C", "源树原封不动");
+        // 无 .djs 的夹＝集合没变 ⛔ 惊扰推送。
+        fs::create_dir_all(root.join("plain")).unwrap();
+        fs::write(root.join("plain/x.txt"), "X").unwrap();
+        copy_path_at(&root, &push_panic, json!({ "from": "plain", "to": "plain2" }))
+            .expect("无 .djs 夹整拷应过且 ⛔ 推送");
+        assert!(fs::read_to_string(root.join("plain2/x.txt")).unwrap() == "X");
+        // 夹内单颗超帽＝整单拒且 ⛔ 半成品（落点夹一颗不落）。
+        let big = vec![b'x'; (COPY_BYTES_CAP + 1) as usize];
+        fs::create_dir_all(root.join("bigdir")).unwrap();
+        fs::write(root.join("bigdir/big.bin"), &big).unwrap();
+        let capped = copy_path_at(&root, &push_sink, json!({ "from": "bigdir", "to": "bigdir2" })).unwrap_err();
+        assert!(capped.starts_with("[API_TOO_LARGE]") && capped.contains("拆大件"), "{capped}");
+        assert!(!root.join("bigdir2").exists(), "整单拒＝两段式先验帽后落盘，⛔ 半成品");
         let _ = fs::remove_dir_all(&root);
     }
 }

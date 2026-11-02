@@ -2069,3 +2069,34 @@ describe('W2／R418：togglePartRole 深验——桌面角色链等价判据落�
     expect(read('tests/r402-open-doc-gate.cjs'), '活闸 [14] 腿在场').toContain("hard('[14]");
   });
 });
+
+describe('W2／R419：duplicateFolder 目录分支——copyPath 递归核＋活证锚（MAP #22）', () => {
+  // MAP#22 旧判「❌ 查无」系过时 grep：扩展壳 duplicateFolder 一直在（extension.ts 命令→
+  // sandboxFiles.ts 实现——`x`→`x 副本 (n)`・fs.copy 递归・副本含 .djs 才 ensureDirMeta）。
+  // 桌面缺口在宿主侧：copyPath 原拒目录＝pasteInto copy 支对夹行发不出去。W2 裁决句
+  // 「目录复制＝宿主 FS 批 copy 递归核」的正读＝copy_path_at 长目录递归支（to 已在整单拒
+  // ⛔ merge・两段式先收清单验帽后落盘〔颗数 COPY_FILES_CAP/单颗 COPY_BYTES_CAP〕・
+  // 逐颗 write_with_snapshot・夹内任一 .djs 推 siblings）。等价判据：扩展壳命令脸
+  // 「复制文件夹」（同目录自动副本）⇔ 桌面 copy→paste（VS Code 形，同目录＝「x 副本」同效）；
+  // 已知形差在案：扩展壳 ensureDirMeta 预铺空表 vs 桌面不预铺（X19 精神一致——表只在绑定落地时长）。
+  const host419 = read('tests/_deskhost.cjs');
+  const proto419 = read('src-tauri/src/protocol.rs');
+
+  it('R419a 宿主递归核在案：目录支头注＋颗数帽常量＋desktop.ts 注随迁＋拒单案翻面', () => {
+    expect(proto419, 'copy_path_at 头注随迁（目录＝整夹递归拷——W2·MAP#22 裁决落点）')
+      .toContain('目录＝整夹递归拷');
+    expect(proto419, '整拷颗数帽常量在册（两段式的第一道闸）').toContain('const COPY_FILES_CAP: usize = 400;');
+    expect(read('src/lib/host/desktop.ts'), '桥面注随迁（递归核归宿主——目录支语义一句话）')
+      .toContain('目录整夹递归＝宿主 copyPath 递归核（R419）');
+    expect(proto419, '旧案目录拒臂翻面（to 已在＝整单拒——⛔ merge，与「目录一律拒」那版划清）')
+      .toContain('copy_path_refuses_missing_source_self_copy_dirs_and_off_limit_targets');
+  });
+
+  it('R419b 替身臂＋递归真值案＋活闸腿：平表前缀重写替身・cargo 目录案在册・[15] 腿在册', () => {
+    expect(proto419, 'cargo 递归真值案（两段式/帽/⛔ merge/siblings 推送的真值正本）')
+      .toContain('copy_path_duplicates_a_folder_recursively_and_pushes_siblings_for_djs');
+    expect(host419, '形状替身臂在场（帽/两段式/快照网 ⛔ 二写——真值归 cargo copy_path 那两案）')
+      .toContain("if (m.method === 'copyPath')");
+    expect(read('tests/r402-open-doc-gate.cjs'), '活闸 [15] 腿在场').toContain("hard('[15]");
+  });
+});
