@@ -258,18 +258,17 @@ export function bridgeRevealProjectDir(): Promise<RevealReceipt> {
   return rpc<RevealReceipt>('revealProjectDir', {});
 }
 
-/** R415／W4 前半：把编辑器里那份**还没落盘的正文**交回宿主那两颗运行期 fold 折一遍
- *  （桌面本地臂 `checkConfigText`＝`gates::fold_api_overlay`／`fold_api_grants` 的读数腿）。
+/** R415／W4 前半→R416 扩全：把编辑器里那份**还没落盘的正文**交回宿主那几颗运行期主人折一遍
+ *  （桌面本地臂 `checkConfigText`——api/grants 交 `gates::fold_api_overlay`／`fold_api_grants`，
+ *  层表／声明档交 `bindings_chain`／`doc_role_of` 那族读侧主人的形状）。
  *  判据⛔ 在 SPA 复写一份：回包里的句子就是角标／`sys.selfCheck` 念的那几句（两份说明书＝#124 那一族）。
  *  deskLocal＝⛔ 进契约（agent 拿不到这颗，它也只读缓冲、⛔ 写盘、⛔ 改生效账——读 defaults 那半是
  *  拿在册 id 词表所必需，归 `gates::effective` 那颗主人，这里⛔ 另开一本册）。 */
 export interface ConfigTextReceipt {
-  kind: 'api' | 'grants';
-  /** 逐颗点名的告警（合法且没野字段＝空数组）。 */
-  notes: string[];
-  /** 这份正文一句话都不会生效（api＝坏 json；grants＝在场却没生效＝闸③ 整个不存在）。
-   *  UI 的严重度只看这颗布尔，⛔ 去匹配中文告警句（#153 那一族：按上屏文案认形状＝改一句人就瞎）。 */
-  ineffective: boolean;
+  kind: 'api' | 'grants' | 'meta' | 'project';
+  /** 逐颗点名的告警（合法且没毛病＝空数组）；R416 起**每句带自己的严重度**（层表可以同帧
+   *  一段坏形红＋几个词错黄——顶层一颗布尔盖不住，原 `ineffective` 位折进每句的 error）。 */
+  notes: { message: string; error: boolean }[];
 }
 export function bridgeCheckConfigText(path: string, text: string): Promise<ConfigTextReceipt> {
   return rpc<ConfigTextReceipt>('checkConfigText', { path, text });

@@ -15,16 +15,16 @@
 | I9 | 🔶 半 | 错误页"重新加载窗口"已上屏（诊断 dump 亲见）；构造崩溃级活闸候补 |
 | I11 | ✅ 结案 | 破案＝非姿势问题是 overlay 挡＋漏网根因；转正 r402 |
 | **I5** | ☐ **等你一句话** | AI 面板独立 OS 浮窗 vs dockview 布局区——故意还是归位？ |
-| **I8** | 🔶 半 | W3 那三颗缺脸的整链已收官（materializeBindings R407・initProject R409・openExamples R411）＋reveal 两颗都落（R412 树里那颗・R413 工程根那颗＝MAP #10 那行的名字本身；MAP #10 那句「这条路要动契约」⛔ 当事实，机制早在房内）＋W4 前半已落（R415：两颗运行期配置档的编辑器红线，判据＝运行期那对 fold ⛔ 静态 schema）；剩：W4 后半（`.verilogviz.json`／project.json 两颗 schema＋问题面板落行）＋#15 togglePartRole 深验＋duplicateFolder 目录分支＋reveal 那两扇 OS 窗的**真机点验**那一格 |
+| **I8** | 🔶 半 | W3 那三颗缺脸的整链已收官（materializeBindings R407・initProject R409・openExamples R411）＋reveal 两颗都落（R412 树里那颗・R413 工程根那颗＝MAP #10 那行的名字本身）＋W4 的 4 颗 schema 编辑器红线全落（R415 两颗＋R416 层表/声明档两颗——判据＝运行期主人 ⛔ 静态 schema，回执 per-note；层表那张脸＝真编辑器）；剩：问题面板落行（R417——问题清单长出自己的宿主读数，BottomPanel 现读唯一数据源是编译日志快照）＋#15 togglePartRole 深验＋duplicateFolder 目录分支＋reveal 那两扇 OS 窗的**真机点验**那一格 |
 | I6/I10 | 📋 方法论 | 真窗自动化必先置顶；`start /min` 直 spawn＝僵尸态，headless 假宿主是正道 |
 
 ## 3. 基线（每波开工前重跑这几条，⛔ 抄上表当现状）
 ```
-node .tmpbuild/run_vitest.cjs        # 账面 993/993（67 档）
-cd src-tauri && cargo test           # 207/207
+node .tmpbuild/run_vitest.cjs        # 账面 998/998（67 档）
+cd src-tauri && cargo test           # 208/208
 pnpm -s build && pnpm ext:check      # rc=0
 node tests/r401-live-window-gate.cjs # 2/2（角标+面板六颗）
-node tests/r402-open-doc-gate.cjs    # 11/11（开格/无崩/svg≥10/零pageerror/新建夹/固化/initProject/示例画廊/reveal 两颗/配置档红线两张脸）
+node tests/r402-open-doc-gate.cjs    # 12/12（开格/无崩/svg≥10/零pageerror/新建夹/固化/initProject/示例画廊/reveal 两颗/配置档红线两张脸/层表可编辑脸+声明档只读脸）
 ```
 GATES 名册现读 **84 格**（README 门面/selfClaims 三处咬合）。
 

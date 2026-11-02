@@ -40,13 +40,13 @@
 - **视图 6 颗**：✅ 三栏批全落（code 三节 + 部件库 + 两 hierarchy 以 UnifiedTree＋两节合成——差"模块视图"以树内层呈现否＝W2 核）.
 - **welcome 4 条**：✅ Home.tsx 自有形（桌面走首页卡而非节内嵌 welcome——形状不同形算完成）.
 - **keybindings 2 颗**：✅ Ctrl+F5/f7 在；桌面自加 Ctrl+B/Ctrl+J/Ctrl+Shift+P/Ctrl+P ✓.
-- **jsonValidation 4 条**：🔶 半——桌面编辑器那两颗运行期配置档（`.vv/api.json`／`.vv/api.grants.json`）红线已落（R415：判据＝宿主 `checkConfigText` 交回的运行期 fold 读数，⛔ 静态 schema——`contractSchemas.test.ts` 本机⛔ ajv＋R175 事故；活证 r402 [11]）；剩 `.verilogviz.json`／project.json 两颗 schema＋问题面板落行 → **W4 后半**。
+- **jsonValidation 4 条**：🔶 大半——4 颗 schema 的编辑器红线**全落**（R415 两颗 `.vv/api.json`／`.vv/api.grants.json`＋R416 两颗层表 `.verilogviz.json`〔任意层〕／project.json〔#148：只画坏 JSON〕——判据一律＝宿主 `checkConfigText` 交回的运行期主人读数 ⛔ 静态 schema，回执 per-note `{message,error}`；活证 r402 [11]＋[12]）；剩**问题面板落行**（R417——BottomPanel 现读唯一数据源是编译日志快照）。
 - **languages/grammars**：✅ 语法高亮自绘在（不依 monaco）。
 
 ## 波次（#203 的子账，逐波销）
 - **W1 全局编译入口**：Palette 加 compileAndShow 颗（经统一总线派给活动画布格；无画布时置灰说真话）。
 - **W2 树操作补齐**：新建文件夹节头钮＋duplicateFolder（目录复制＝宿主 FS 批 copy 递归核）＋"打开示例"面板可裁入 W3；顺带验 5/6/15/18 四项成色。
 - **W3 缺脸的在册 RPC**：materializeBindings ✅（R407 整链六步落，§8IK）＋initProject ✅（R409 桌面整链落，§8IM）＋示例画廊 ✅（R411 桌面整链落，§8IN——「三颗缺脸实为缺宿主实现」那一族到此收官）＋revealInOS ✅（R412 桌面门落，§8IO——deskLocal 接现成 explorer 腿，⛔ 动契约・⛔ 引插件：MAP #10 那句"这条路要动契约"⛔ 当事实念）。
-- **W4 jsonValidation 轻量档**：🔶 前半已落（R415：两颗运行期配置档的编辑器红线，判据＝运行期那对 fold ⛔ 静态 schema）；后半＝剩两颗 schema（`.verilogviz.json`／project.json）保存前校验＋问题面板落行。
+- **W4 jsonValidation 轻量档**：🔶 大半已落（R415 两颗＋R416 两颗——4 颗 schema 的编辑器红线全落，回执 per-note 严重度；层表那张脸＝真编辑器「保存前校验」正主）；剩问题面板落行（R417：问题清单要长出自己的宿主读数，⛔ 拿编译日志快照顶账）。
 
 > ⚠ 本表随 #202 各批推进要**跟着重读**（判据＝grep 现读，⛔ 抄上表结论当现状）；每波落账在本表销行＋CHANGELOG 记 R 号。

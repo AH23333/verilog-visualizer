@@ -220,7 +220,7 @@ async function installDeskOps(page, spec) {
         if (rel === null || rel.trim() === '') {
           return deny(m, m.method, `[API_BAD_ARGS] readAnyText 收到「${raw}」：要工程根以内的相对名（绝对／盘符／\`..\`／整串空白都拒）`) || true;
         }
-        const isCfg = ['.vv/api.json', '.vv/api.grants.json'].includes(rel.toLowerCase());
+        const isCfg = ['.vv/api.json', '.vv/api.grants.json', '.vv/project.json'].includes(rel.toLowerCase());
         if (!isCfg) {
           const hit = rel.split('/').slice(0, -1).find((s) => s.startsWith('.') || ['node_modules', 'dist', 'target'].includes(s));
           if (hit) return deny(m, m.method, `[API_BAD_REQUEST] readAnyText 没读：「${hit}/」在被跳过的目录集里（构建产物与依赖目录⛔ 归本工具改）`) || true;
@@ -232,14 +232,17 @@ async function installDeskOps(page, spec) {
         if (content.slice(0, 8192).includes('\u0000')) return deny(m, m.method, `[API_BAD_REQUEST] readAnyText 没读：${rel} 是二进制文件——文本编辑器⛔ 冒充能看`) || true;
         return done(m, m.method, { name: rel, content }) || true;
       }
-      // R415／W4 前半：编辑器正文 → 运行期判据（桌面臂 checkConfigText 的**形状替身**）。
-      // 真判据＝protocol.rs::check_config_text_at（把正文交 gates::fold_api_overlay／fold_api_grants 折），
-      // 那句话的真值归 cargo 那一案 `check_config_text_speaks_the_runtime_judge_and_touches_no_disk`——
-      // 这里⛔ 二写那两颗 fold 的词表（OVERLAY_TOP_KEYS／固有属性／契约在册 id：抄一份＝第二份说明书，
-      // 且假宿主比真宿主"更能说"＝#167e 那一族）。替身只对**三件活闸要钉的事**负责：
-      // ① 域界与实参校验与真宿主同一副（只认那两颗档・空白／绝对／盘符／`..` 当场拒）；
-      // ② `ineffective` 的口径＝"这份正文一句都不会生效"（api＝坏 json；grants＝坏 json 或形状不对），
-      //    合法正文 ⇒ notes 空＋ineffective false＝与真宿主同一张脸（合法覆盖本来就没有 reject 可说）；
+      // R415／W4 前半→R416 扩全：编辑器正文 → 运行期判据（桌面臂 checkConfigText 的**形状替身**）。
+      // 真判据＝protocol.rs::check_config_text_at（api/grants 交 gates::fold_api_overlay／fold_api_grants 折；
+      // 层表/声明档交 bindings_chain／doc_role_of 那族读侧主人的形状），那句话的真值归 cargo 那两案
+      // （`check_config_text_speaks_the_runtime_judge_and_touches_no_disk`＋
+      //  `check_config_text_judges_the_layer_table_and_the_declaration_doc`）——
+      // 这里⛔ 二写那些主人的词表（OVERLAY_TOP_KEYS／固有属性／契约在册 id／part-circuit：抄一份＝
+      // 第二份说明书，且假宿主比真宿主"更能说"＝#167e 那一族）。替身只对**三件活闸要钉的事**负责：
+      // ① 域界与实参校验与真宿主同一副（.vv 族只认根上三名・层表按末段名认任意层・空白／绝对／盘符／`..` 当场拒）；
+      // ② 每句告警带自己的严重度（R416 起 per-note `{message,error}`，顶层 `ineffective` 已折进去：
+      //    api＝坏 json 全红；grants＝坏 json 或形状不对全红；层表＝段坏红／roles 值词表黄），
+      //    合法正文 ⇒ notes 空＝与真宿主同一张脸（合法覆盖本来就没有 reject 可说）；
       // ③ 回包形状 ⇔ desktop.ts 的 ConfigTextReceipt。
       // 那句 notes 文案是**替身句**：活闸只数颗数／看严重度／看落点，⛔ 匹配它的字（#153 那一族）。
       if (m.method === 'checkConfigText') {
@@ -251,28 +254,57 @@ async function installDeskOps(page, spec) {
           return deny(m, m.method, `[API_BAD_ARGS] checkConfigText 没做：路径实参要工程根以内的相对名，交来「${raw}」`) || true;
         }
         const norm = rel.replace(/\\/g, '/').toLowerCase();
+        // 域界与真宿主同一副（正主＝protocol.rs::config_doc_kind）：`.vv` 族 `==` 只认根上三名；
+        // 层表按**末段名**认（任意一层一张——meta_path）。假宿主⛔ 比真宿主严（#167e 那一族）。
         let broken = false;
-        try { JSON.parse(text); } catch { broken = true; }
+        let parsed = null;
+        try { parsed = JSON.parse(text); } catch { broken = true; }
+        const note = (message, error) => ({ message, error });
         if (norm === '.vv/api.json') {
           return done(m, m.method, {
             kind: 'api',
-            notes: broken ? ['正文不是合法 JSON：整份沿用默认账（替身句）'] : [],
-            ineffective: broken,
+            notes: broken ? [note('正文不是合法 JSON：整份沿用默认账（替身句）', true)] : [],
           }) || true;
         }
         if (norm === '.vv/api.grants.json') {
           // 真宿主这里还要拿**生效契约**那组在册 id 查白名单（R181：一次打字错误把整道闸废掉）；
           // 假盘上那本册不在本层射程 ⇒ 只折"整份失效"那一格，ghost id 那条线归 cargo 那一案。
-          let shape = false;
-          try { const v = JSON.parse(text); shape = !!(v && v.subjects && v.profiles); } catch { shape = false; }
+          const shape = !!(parsed && parsed.subjects && parsed.profiles);
           const dead = broken || !shape;
           return done(m, m.method, {
             kind: 'grants',
-            notes: dead ? ['api.grants.json 读不出一张能用的档表：那道自设的闸其实不生效（替身句）'] : [],
-            ineffective: dead,
+            notes: dead ? [note('api.grants.json 读不出一张能用的档表：那道自设的闸其实不生效（替身句）', true)] : [],
           }) || true;
         }
-        return deny(m, m.method, `[API_BAD_ARGS] checkConfigText 没做：${rel} 不是工程根那两颗配置档（运行期只读 .vv/api.json 与 .vv/api.grants.json）`) || true;
+        if (norm === '.vv/project.json') {
+          return done(m, m.method, {
+            kind: 'project',
+            notes: broken ? [note('声明档读不出：首个真消费者上线那天撞上（替身句）', true)] : [],
+          }) || true;
+        }
+        if (norm.split('/').pop() === '.verilogviz.json') {
+          // 层表替身：只折活闸要钉的那几格（坏 JSON 红／bindings・roles 段坏红／roles 值词表黄），
+          // 真判据的完整词表与措辞归 protocol.rs 那颗正主（cargo 那一案逐句对）。
+          const notes = [];
+          if (broken) {
+            notes.push(note('这张层表读不出：读侧整层当没有，改名/删除整颗拒单（替身句）', true));
+          } else {
+            if (parsed && 'bindings' in parsed && (typeof parsed.bindings !== 'object' || parsed.bindings === null || Array.isArray(parsed.bindings))) {
+              notes.push(note('bindings 段不是对象表：读侧整段当没有（替身句）', true));
+            }
+            if (parsed && 'roles' in parsed) {
+              if (typeof parsed.roles !== 'object' || parsed.roles === null || Array.isArray(parsed.roles)) {
+                notes.push(note('roles 段不是对象表：这层角色一句不生效（替身句）', true));
+              } else {
+                for (const [k, v] of Object.entries(parsed.roles)) {
+                  if (v !== 'part' && v !== 'circuit') notes.push(note(`roles 里「${k}」的值不在 part/circuit 词表里：按缺省 part 落（替身句）`, false));
+                }
+              }
+            }
+          }
+          return done(m, m.method, { kind: 'meta', notes }) || true;
+        }
+        return deny(m, m.method, `[API_BAD_ARGS] checkConfigText 没做：${rel} 不是那几颗配置档（.vv/api.json・.vv/api.grants.json・.vv/project.json・任意目录的 .verilogviz.json）`) || true;
       }
       if (m.method === 'openExamples') {
         if (fail.example) return deny(m, m.method, String(fail.example)) || true;

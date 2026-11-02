@@ -3966,3 +3966,15 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **读数（本批亲跑）**：cargo **207/207**・vitest **993/993（67 档）**・`pnpm build`＋`ext:check` rc0・r401 2/2・r402 **11/11**・r164 30/30・r369 13/13・r370 9/9。
 - **队列现读（下一刀）**：W4 后半＝剩两颗 schema（`.verilogviz.json`／project.json）保存前校验＋问题面板落行；#202 主战役照主控；#161 人工逐批口径；#181 每会话手工核。在册四颗＝#202／#203／#161／#181。⚠ 两处只改一处必红。⛔ push。
 
+## 8IS. R416（W4 后半）：另两颗 schema 的红线——层表（任意层）＋声明档（#148 裁决），回执演进 per-note（2026-11-02）
+
+- **本节为何存在**：§8IR 收了 `.vv/api.json`／`.vv/api.grants.json` 那两颗；MAP #43 的 4 条 `jsonValidation` 还剩两颗——层表 `.verilogviz.json` 与声明档 `.vv/project.json`。判据照旧＝运行期主人 ⛔ 静态 schema；本批把回执形状从 `{notes[], ineffective}` 演进成 **per-note**：`{kind, notes:[{message,error}]}`。
+- **为什么顶层那颗布尔必须退役**：api/grants 的坏＝整份⛔ 生效，一颗布尔盖得住；层表不然——`bindings_chain` 整层静默跳过（红）与 `doc_role_of` 把 "Circuit" 降成 part（黄）**同帧共存**，一颗顶层布尔会把黄那句染成红（或反之）。严重度折进每句＝同帧各挂各的行各亮各的颜色。
+- **层表判据＝三颗读侧主人＋写侧拒单**（`check_config_text_at` meta 臂，⛔ 碰盘——只吃编辑器里的正文）：坏 JSON＝红（读侧整层跳过＋写侧整颗拒单「先修好那张表」，两个主人同一句话进红线）；`bindings` 段形状坏＝红（整段当没有）；`roles` 段形状坏＝红（这层角色全死）；roles 值∉part/circuit 词表（大小写也算）＝**黄**逐颗点名（这层按缺省 part 落）。段名进句子用「」裹上——落点那侧只认三种包裹形，裸词挂不上它自己的行（首跑 vitest 抓的正是这颗）。
+- **声明档只画坏 JSON**（#148 裁决＝两壳运行期零读者）：接线随首个真消费者；⛔ 替未接线的消费者说形状话（对一颗没人读的档报"你有错"＝假告警）。#148 那把零读者尺照旧咬——IdeShell 里提及它要绕开 `project.json` 字面量（本批一处注释改口即为此）。
+- **域界两副⛔ 摆成一副**：`.vv` 族三名 `==` 工程根那一份（`gates::effective` 只 join 根）；层表按**末段名**认任意层（`meta_path` 每层一张、`bindings_chain` 逐层各读各的）——两副都是运行期读出来的形状，`config_doc_kind` 一颗定义两名消费者共用（check 臂＋read 例外腿）；`.git` 里的层表照拒（运行期从不走到那）。
+- **层表那张脸＝真编辑器**（与 `.vv` 族只读脸分别）：它不在被挡的 `.vv/` 树里＝可编辑可保存，"保存前校验"的正主；`isReadonlyConfigDoc`（三名）与 `isCheckableConfigDoc`（三名＋任意层末段）两副谓词分家。
+- **测试面**：cargo 新案 `check_config_text_judges_the_layer_table_and_the_declaration_doc`（红黄同帧／任意层／⛔ 碰盘）＋read_any_text 案改名扩例外；configMarks.test 全重写（两副域界拆谓词）；ideShell R416a/b/c；r402 新 [12]（层表可编辑脸黄线无只读句＋声明档只读脸红线——DOM 断言按 offsetParent 收窄：dockview 隐藏非激活 tab，旧 tab 的 DOM 留在树上）。
+- **读数（本批亲跑）**：cargo **208/208**・vitest **998/998（67 档）**・`pnpm build`＋`ext:check` rc0・r401 2/2・r402 **12/12**・r164 30/30・r369 13/13・r370 9/9。
+- **队列现读（下一刀）**：W4 收尾＝问题面板落行（R417——BottomPanel 现读唯一数据源是编译日志快照，问题清单要长出自己的宿主读数；§8I31 那颗「问题」tab 的真数据源）；再后＝togglePartRole 深验＋duplicateFolder 目录分支；#202 主战役照主控；#203 波次账随销；#161 人工逐批口径；#181 每会话手工核。在册四颗＝#202／#203／#161／#181。⚠ 两处只改一处必红。⛔ push。
+

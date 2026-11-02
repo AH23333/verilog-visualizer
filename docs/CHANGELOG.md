@@ -7,6 +7,19 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R416（W4 后半）：另两颗 schema 的红线——层表（任意层）＋声明档（#148），回执演进 per-note（2026-11-02）
+
+- **为什么动回执形状**：api/grants 的坏＝整份⛔ 生效，`{notes[], ineffective}` 那颗顶层布尔盖得住；层表不然——`bindings_chain` 整层静默跳过（红）与 `doc_role_of` 把 "Circuit" 降成 part（黄）**同帧共存** ⇒ 严重度折进每句 `{message, error}`（原顶层 `ineffective` 退役），deskLocal 非契约演进合法。四臂（api/grants/meta/project）共用一颗 `let note` 闭包钉形状，⛔ 各拼各的。
+- **层表判据＝读侧主人＋写侧拒单**（meta 臂 ⛔ 读盘——只吃编辑器正文）：坏 JSON＝红（读侧整层跳过＋写侧「先修好那张表」拒单，两个主人同一句话）；`bindings`／`roles` 段形状坏＝红（整段当没有）；roles 值∉part/circuit 词表（大小写也算）＝**黄**逐颗点名名与值。段名进句子用「」裹上＝落点那侧只认三种包裹形（首跑 vitest 抓的正是裸词挂不上行这颗）。
+- **声明档只画坏 JSON**（#148 裁决＝两壳运行期零读者）：⛔ 替未接线的消费者说形状话；#148 零提及尺照旧咬——IdeShell 一处注释改口绕开 `project.json` 字面量。
+- **域界两副⛔ 摆成一副**：`.vv` 族三名 `==` 工程根（gates 只 join 根那份）；层表按**末段名**认任意层（`meta_path` 每层一张・逐层各读各的）——两副都是运行期形状，`config_doc_kind` 一颗定义共用（check 臂＋read 例外腿）；`.git` 里同名照拒。层表那张脸＝真编辑器（不在被挡的 `.vv/` 树里），`isReadonlyConfigDoc` 与 `isCheckableConfigDoc` 两副谓词分家。
+- **包络闸顺修**：测试码里 `.verilogviz.json` 字面量改走 `meta_path`/`META_FILE` 拼变量（包络闸钉「字面量全档恰一主」，测试码再写一份＝第二真源）；check `_` 臂 deny 句补回「工程根」字样（R415 案读数⑥-b 的锚）。
+- **测试面**：cargo 新案 `check_config_text_judges_the_layer_table_and_the_declaration_doc`（红黄同帧／任意层／⛔ 碰盘八组）＋read_any_text 案改名扩三例外＋层表读数；configMarks.test 全重写（域界拆谓词／落点／per-note 正主场景／词表禁抄）；ideShell R416a/b/c；r402 新 **[12]**（层表可编辑脸黄线＋声明档只读脸红线——DOM 断言按 `offsetParent` 收窄：dockview 隐藏非激活 tab，旧 tab DOM 留树上）；_deskhost 替身四臂 per-note。
+- **台账**：PF §8IS・MAP #43（4 条 schema 红线全落，剩问题面板落行）/#50 随迁・HANDOFF I8 与基线读数随迁。
+- 读数（本批亲跑）：cargo **208/208**・vitest **998/998（67 档）**・`pnpm build`＋`ext:check` rc0・r401 2/2・r402 **12/12**・r164 30/30・r369 13/13・r370 9/9。
+
+---
+
 ## [未发布 Unreleased] — R415（W4 前半）：桌面编辑器给那两颗配置档画红线——判据＝运行期那对 fold・⛔ 静态 schema（MAP #43/#50 随迁）（2026-11-02）
 
 - 本刀＝R411→R415 收口批的最后一批，五批一并提交；⛔ push（无明令）。qoder 会话中断在 docPointers ③ 那颗红上（三颗反引号指针悬空＝口径④「目录名＋档名」那族只能落⑤同批登记，本批补上豁免＋why）；本会话接手补完、全链实测、落账、提交。

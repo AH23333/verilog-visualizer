@@ -1514,37 +1514,110 @@ pub(crate) fn reveal_path_at(root: &Path, args: &Value, fx: &SpawnFx) -> Result<
     Ok(json!({ "ok": true, "path": rel }))
 }
 
-/// R415／W4 前半（桌面编辑器给那两颗配置档画红线的那条腿）：把**编辑器里那份正文**交回真判据折一遍。
-/// 判据⛔ 在这里重写一份——`gates::fold_api_overlay`／`gates::fold_api_grants` 正是运行期读盘时用的
-/// 那两颗纯函数，编辑器只是提前一步把同一句话说给人看。为什么⛔ 让静态 schema 当判据：
+/// R415／W4 前半→R416 扩全（桌面编辑器给四颗配置档画红线的那条腿）：把**编辑器里那份正文**
+/// 交回真判据折一遍。判据⛔ 在这里重写一份——api／grants 两臂交 `gates::fold_api_overlay`／
+/// `gates::fold_api_grants`（运行期读盘用的同一对纯函数）；层表／声明档两臂的判据也是**读侧那几颗
+/// 主人**的形状（`bindings_chain` 的整层静默跳过、`doc_role_of` 的整段当没有与 part/circuit 词表、
+/// `load_meta_table` 的拒单句），编辑器只是提前一步把同一句话说给人看。为什么⛔ 让静态 schema 当判据：
 /// `tests/unit/contractSchemas.test.ts` 文件头记着 R175 那颗事故——"编辑器里那句红线就是产品对用户
 /// 说的话"，而那份红线当时（和现在）与运行期各说各话（本机⛔ ajv＝那四颗 schema 从没被验证器真跑过）。
-/// 一张牌交两颗档（⛔ 两张形状）：`{kind, notes[], ineffective}`。`ineffective`＝**这份正文一句话都不会生效**：
-/// api.json 是坏 json（运行期沿用默认账），grants 是在场却没生效（＝闸③ 对所有人都不存在，R181 的形状）。
-/// UI 侧的严重度只看这颗布尔，⛔ 去匹配中文告警句（按上屏文案认形状＝#153 那一族：改一句人就瞎）。
-/// 这颗⛔ 写盘、⛔ 动任何生效账——纯读数腿（读 defaults＋工程根那两颗档只为拿在册 id 词表，落点上一颗字都不放）；
-/// deskLocal＝⛔ 进契约，与 `sys.selfCheck` 同一族，只是提前到保存之前。
+/// 一张牌交四颗档（⛔ 四张形状）：`{kind, notes: [{message, error}]}`——**每句告警带自己的严重度**
+/// （R416 由 R415 的 `{notes[], ineffective}` 演进：层表可以同帧有一段坏形（红）与几个角色词打错（黄），
+/// 顶层一颗布尔盖不住两句不同颜色的话；原 `ineffective` 位＝api／grants 两臂"整份⛔ 生效"，折进每句的 `error`）。
+/// 这颗⛔ 写盘、⛔ 动任何生效账——纯读数腿（api／grants 两臂读 defaults＋工程根只为拿在册 id 词表；
+/// 层表／声明档两臂连盘都不读：那两颗判据只吃**正文**）；deskLocal＝⛔ 进契约，与 `sys.selfCheck`
+/// 同一族，只是提前到保存之前。
 pub(crate) fn check_config_text_at(root: &Path, args: &Value) -> Result<Value, String> {
     let rel = api_rel(arg_str(args, "path", "checkConfigText")?)?;
     let text = arg_str(args, "text", "checkConfigText")?;
     // 域界交回唯一主人 `config_doc_kind`（R415 自我纠正：首版在这两处各写一遍"末段匹配"，
     // 于是 `sub/.vv/api.json` 也算配置档——可运行期只 join 工程根那一份，对它折一次＝报的是
     // 另一颗档的话，红线本身是假告警）。
+    // 每句告警的形状由这颗钉一（⛔ 四臂各拼各的）：{message, error}。
+    let note = |message: String, error: bool| json!({ "message": message, "error": error });
     match config_doc_kind(&rel) {
         Some("api") => {
             let fold = crate::gates::fold_api_overlay(Some(text));
             // 坏 json 那一格由这颗腿自己判一次语法（⛔ 拿 `rejects` 的措辞去猜"是不是解析砸了"）。
             let ineffective = serde_json::from_str::<Value>(text).is_err();
-            Ok(json!({ "kind": "api", "notes": fold.rejects, "ineffective": ineffective }))
+            let notes: Vec<Value> = fold.rejects.iter().map(|s| note(s.clone(), ineffective)).collect();
+            Ok(json!({ "kind": "api", "notes": notes }))
         }
         Some("grants") => {
             // 白名单里的名字要对着**生效契约**那组 id 查（R181：一次打字错误把整道闸废掉＝fail-open）。
             let contract = crate::gates::effective(root).contract;
             let g = crate::gates::fold_api_grants(&crate::gates::tool_ids_of(&contract), Some(text));
-            Ok(json!({ "kind": "grants", "notes": g.notes, "ineffective": g.present && !g.active }))
+            let dead = g.present && !g.active;
+            let notes: Vec<Value> = g.notes.iter().map(|s| note(s.clone(), dead)).collect();
+            Ok(json!({ "kind": "grants", "notes": notes }))
+        }
+        Some("meta") => {
+            // 层表那两颗读侧主人的形状（⛔ 在这里发明第二份判据）：
+            //  · `bindings_chain`：整表读不出＝**整层静默跳过**（改了不生效）；`bindings` 段在
+            //    而形状坏＝**整段静默跳过**（`and_then(as_object)` 那一支）。
+            //  · `doc_role_of`：`roles` 段在而形状坏＝**整段当没有**（这层角色条目全死）；值只认
+            //    "part"／"circuit" 两词（`Some("circuit")` 那一支），其余——含大小写打错的 "Circuit"——
+            //    静默降成 part（改了照样不生效，只是比整段跳过便宜一档）。
+            //  写侧 `load_meta_table`（改名/删除的随迁）：表在而读不出／`bindings` 形状坏＝整颗拒单
+            //  （「先修好那张表」）——坏形不止"不生效"，还把改名/删除一并卡死，这两句要进红线。
+            //  段名进句子用「」裹上：落点那侧只认「x」／["x"]／带点 id 三种包裹形，裸词认不出
+            //  ＝段坏那句挂不上它自己的行（configMarks ③正主场景钉的就是这一格）。
+            let mut notes: Vec<Value> = Vec::new();
+            match serde_json::from_str::<Value>(text) {
+                Err(_) => notes.push(note(
+                    "这张层表读不出（坏 JSON）：读侧（绑定折叠／角色解析）整层当没有——改了不会生效；改名/删除会整颗拒单「先修好那张表」".to_string(),
+                    true,
+                )),
+                Ok(obj) => {
+                    if let Some(b) = obj.get("bindings") {
+                        if !b.is_object() {
+                            notes.push(note(
+                                "「bindings」段要一张 {\"宿主::实例\": \"部件\"} 的对象表：这形状读侧整段当没有（改了不生效），改名/删除会整颗拒单「先修好那张表」".to_string(),
+                                true,
+                            ));
+                        }
+                    }
+                    match obj.get("roles") {
+                        Some(r) => match r.as_object() {
+                            None => notes.push(note(
+                                "「roles」段要一张 {\"本层相对名\": \"part\"|\"circuit\"} 的对象表：这形状读侧整段当没有——这层的角色条目一句都不生效".to_string(),
+                                true,
+                            )),
+                            Some(m) => {
+                                for (k, v) in m {
+                                    let word = v.as_str();
+                                    if word != Some("part") && word != Some("circuit") {
+                                        let shown = word.map(|s| s.to_string()).unwrap_or_else(|| v.to_string());
+                                        notes.push(note(
+                                            format!("roles 里「{k}」的值「{shown}」不在 part/circuit 词表里：运行期按缺省 part 落（doc_role_of 只认这两个词，大小写也算错）"),
+                                            false,
+                                        ));
+                                    }
+                                }
+                            }
+                        },
+                        None => {}
+                    }
+                }
+            }
+            Ok(json!({ "kind": "meta", "notes": notes }))
+        }
+        Some("project") => {
+            // 声明档（#148 裁决＝两壳运行期零读者，接线随首个真消费者 compileProfiles/阶段二）。
+            // 红线只画**坏 JSON** 这一颗客观事实（扩展壳那侧用户可编辑它，首个消费者上线那天这份
+            // 坏档会当场撞上去）；⛔ 替未接线的消费者说话（resolution 顶层那类形状判据＝接线那天的活，
+            // 在这里长出来＝对一颗没人读的档报"你有错"）。
+            let mut notes: Vec<Value> = Vec::new();
+            if serde_json::from_str::<Value>(text).is_err() {
+                notes.push(note(
+                    "声明档读不出（坏 JSON）：眼下运行期零读者（#148——接线随首个真消费者），坏着它，消费者上线第一天就会撞上".to_string(),
+                    true,
+                ));
+            }
+            Ok(json!({ "kind": "project", "notes": notes }))
         }
         _ => Err(errf("BAD_ARGS", format!(
-            "checkConfigText 没做：{rel} 不是工程根那两颗配置档（运行期只读 .vv/api.json 与 .vv/api.grants.json，子层里同名那颗它不看）"))),
+            "checkConfigText 没做：{rel} 不是那几颗配置档（工程根的 .vv/api.json・.vv/api.grants.json・.vv/project.json，或任意目录那颗层表 .verilogviz.json；子层里同名那颗它不看）"))),
     }
 }
 
@@ -3321,15 +3394,25 @@ const DIR_CHILDREN_CAP: usize = 5000;
 /// （DELETE_SNAPSHOT_BYTES_CAP＝64MB——"够用且⛔ 让网长成盘洞"的同一条裁量）。
 const COPY_BYTES_CAP: u64 = 64 * 1024 * 1024;
 
-/// 工程根那两颗**请用户自己写**的配置档（域界唯一主人：`==` 那两名，子层同名那颗运行期不看——
-/// `gates::effective`／`gates::grants_effective` 都只 join 根上那一份）。两个消费者共用这颗：
-/// `read_any_text`（R415 的读侧例外）与 `check_config_text_at`（红线那颗读数腿）。
+/// 四颗**请用户自己写**的配置档（域界唯一主人）。两个消费者共用这颗：`read_any_text`
+/// （R415 的读侧例外）与 `check_config_text_at`（红线那颗读数腿）。
+/// ⚠ 两副域界都是运行期读出来的形状，⛔ 在这里摆成一副：
+///  · `.vv` 族三名（api／api.grants／project）＝`==` 只认工程根那一份——`gates::effective`／
+///    `gates::grants_effective`（与 #148 的声明档）都只 join `<工程根>/.vv/…`，子层同名那颗运行期不看；
+///  · 层表 `.verilogviz.json`＝按**末段名**认（任意一层都有一张：`meta_path` 拼的就是
+///    `<目录>/.verilogviz.json`，`bindings_chain`／`doc_role_of` 从文档所在目录逐层各读各的那张）。
 fn config_doc_kind(rel: &str) -> Option<&'static str> {
-    match rel.replace('\\', "/").to_lowercase().as_str() {
-        ".vv/api.json" => Some("api"),
-        ".vv/api.grants.json" => Some("grants"),
-        _ => None,
+    let norm = rel.replace('\\', "/").to_lowercase();
+    match norm.as_str() {
+        ".vv/api.json" => return Some("api"),
+        ".vv/api.grants.json" => return Some("grants"),
+        ".vv/project.json" => return Some("project"),
+        _ => {}
     }
+    if norm.rsplit('/').next() == Some(META_FILE) {
+        return Some("meta");
+    }
+    None
 }
 
 /// readAnyText 桌面实装（R388）：统一文件栏域外文本读——任意扩展名（confinement 照族），
@@ -3346,9 +3429,14 @@ fn read_any_text(root: &Path, args: Value) -> Result<Value, String> {
     // 树里照列（列示归用户裁决），点了吃一句诚实 why。
     // R415 那半颗例外：`.vv/api.json`／`.vv/api.grants.json` 是本项**明令用户去改**的那两颗
     // （2641 那句"要放开就改那份档"就是当场指路），而桌面此前连打开都做不到＝说明书让人去改一颗
-    // 壳里看不见的档。例外只放**读**：写侧那颗闸逐字不动（审计账/快照/grants 的完整性还靠它），
-    // 所以编辑器把这两颗呈成只读＋一句 why（⛔ 给一张存不下来的可编辑脸＝R367 只读假象的反面）。
-    if config_doc_kind(&rel).is_none() {
+    // 壳里看不见的档。R416 扩到第三名 `.vv/project.json`（声明档——扩展壳那侧用户可编，桌面照读、
+    // 呈只读脸）。例外只放**读**：写侧那颗闸逐字不动（审计账/快照/grants 的完整性还靠它），
+    // 所以编辑器把 `.vv` 族这几颗呈成只读＋一句 why（⛔ 给一张存不下来的可编辑脸＝R367 只读假象的反面）。
+    // 层表 `.verilogviz.json` 例外**不需要**：它不在 `.vv/` 那棵被挡的树里（refuse_excluded_dirs
+    // 只挡目录段）——任意层的层表照读照写＝真正"保存前校验"的那颗；但进了跳过目录的那颗
+    // （如 `.git/.verilogviz.json`）照样拒——运行期从不走到那（bindings_chain 只沿真实目录链）。
+    let kind = config_doc_kind(&rel);
+    if kind.is_none() || kind == Some("meta") {
         refuse_excluded_dirs(&rel, "readAnyText", "读", false)?;
     }
     let path = root.join(&rel);
@@ -4747,31 +4835,31 @@ mod write_tests {
         std::fs::create_dir_all(root.join(".vv")).unwrap();
         let on_disk = r#"{"kind":"vv-api-overlay","tools":{"fs.rename":{"surfaces":["mcp"]}}}"#;
         std::fs::write(root.join(".vv/api.json"), on_disk).unwrap();
-        // ① 合法且没野字段＝空列且 ineffective=false（正面那颗：⛔ 把"我没看懂"报成"你有错"＝R175 那族误指控）
+        // ① 合法且没野字段＝空列（正面那颗：⛔ 把"我没看懂"报成"你有错"＝R175 那族误指控）
         let ok = check_config_text_at(&root, &json!({ "path": ".vv/api.json", "text": on_disk })).unwrap();
         assert_eq!(ok["kind"], json!("api"));
         assert_eq!(ok["notes"].as_array().unwrap().len(), 0, "合法覆盖档⛔ 有告警：{}", ok["notes"]);
-        assert_eq!(ok["ineffective"], json!(false), "这份正文是会生效的，⛔ 报成红：{}", ok);
+        assert!(ok.get("ineffective").is_none(), "R416 起回执是 per-note 形状（顶层那颗布尔已折进每句的 error）：{}", ok);
         // ② 野字段＝逐颗点名，句子来自运行期那颗 fold（编辑器⛔ 另写一套措辞＝两份说明书）
         let wild = check_config_text_at(&root, &json!({ "path": ".vv/api.json", "text": r#"{"nope":1}"# })).unwrap();
         let notes = wild["notes"].as_array().unwrap();
         assert_eq!(notes.len(), 1, "野顶层字段要点名一颗：{notes:?}");
-        assert!(notes[0].as_str().unwrap().contains("nope"), "告警要说得出那颗名字：{}", notes[0]);
-        assert_eq!(wild["ineffective"], json!(false), "野字段被忽略但这份档⛔ 整个不生效——严重度⛔ 升级：{}", wild);
-        // ③ 坏 json＝一句真话 + ineffective（运行期沿用默认账＝用户改的一句没落地）
+        assert!(notes[0]["message"].as_str().unwrap().contains("nope"), "告警要说得出那颗名字：{}", notes[0]["message"]);
+        assert_eq!(notes[0]["error"], json!(false), "野字段被忽略但这份档⛔ 整个不生效——严重度⛔ 升级：{notes:?}");
+        // ③ 坏 json＝一句真话＋整份红（运行期沿用默认账＝用户改的一句没落地）
         let broken = check_config_text_at(&root, &json!({ "path": ".vv/api.json", "text": r#"{"tools":"# })).unwrap();
-        assert!(broken["notes"].as_array().unwrap().iter().any(|n| n.as_str().unwrap().contains("解析失败")), "{}", broken["notes"]);
-        assert_eq!(broken["ineffective"], json!(true), "坏 json＝整份⛔ 生效（UI 侧严重度只看这颗，⛔ 匹配人话＝#153 那一族）");
-        // ④ grants 形状不对＝ineffective 那一格要亮（在场却没生效＝闸③ 对所有人都不存在＝R181 的形状）
+        assert!(broken["notes"].as_array().unwrap().iter().any(|n| n["message"].as_str().unwrap().contains("解析失败")), "{}", broken["notes"]);
+        assert!(broken["notes"].as_array().unwrap().iter().all(|n| n["error"] == json!(true)), "坏 json＝每句都是红的（R415 的 ineffective 折进每句：改了没落地这件事⛔ 用黄色糊过去）");
+        // ④ grants 形状不对＝整份红（在场却没生效＝闸③ 对所有人都不存在＝R181 的形状）
         let g = check_config_text_at(&root, &json!({ "path": ".vv/api.grants.json", "text": r#"{"nope":1}"# })).unwrap();
         assert_eq!(g["kind"], json!("grants"));
-        assert_eq!(g["ineffective"], json!(true), "grants 读不出＝整道闸⛔ 存在，这一格⛔ 静默：{}", g);
         assert!(!g["notes"].as_array().unwrap().is_empty(), "还要说得出为什么：{}", g["notes"]);
+        assert!(g["notes"].as_array().unwrap().iter().all(|n| n["error"] == json!(true)), "grants 读不出＝整道闸⛔ 存在，这一格⛔ 静默：{}", g["notes"]);
         // ⑤ 一份合法 grants（档案名带一颗野工具 id）＝点名而⛔ 亮红（那道闸还在，只是那颗 id 认不得）
         let good = check_config_text_at(&root, &json!({ "path": ".vv/api.grants.json",
             "text": r#"{"subjects":{"agent":"coding"},"profiles":{"coding":["fs.readSource","no.such.tool"]}}"# })).unwrap();
-        assert_eq!(good["ineffective"], json!(false), "白名单里一颗野 id⛔ 把整道闸判成不存在：{}", good);
         assert!(!good["notes"].as_array().unwrap().is_empty(), "野 id 要点名：{}", good["notes"]);
+        assert!(good["notes"].as_array().unwrap().iter().all(|n| n["error"] == json!(false)), "白名单里一颗野 id⛔ 把整道闸判成不存在：{}", good["notes"]);
         // ⑥ 一颗不在射程的档＝当场拒（⛔ 拿默认账给一颗 .djs 画红线＝把画布文档当配置档管）
         assert!(check_config_text_at(&root, &json!({ "path": "top.djs", "text": "{}" })).unwrap_err().starts_with("[API_BAD_ARGS]"));
         // ⑥-b（R415 自我纠正）：**子层里同名的那颗**也当场拒——运行期只 join 工程根那一份
@@ -4786,6 +4874,58 @@ mod write_tests {
         // ⑧ 调用点钉住：臂真接进 dispatch（只定义本体＝编辑器那头永远拿不到回包）
         let own = include_str!("protocol.rs").split("\n#[cfg(test)]").next().unwrap();
         assert!(own.contains("\"checkConfigText\" => check_config_text_at(root, &args),"), "checkConfigText 没接进臂＝红线⛔ 会亮");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    // ── R416／W4 后半：层表＋声明档两臂——判据逐颗对读侧主人，任意层认得出，⛔ 碰盘 ──────────
+    #[test]
+    fn check_config_text_judges_the_layer_table_and_the_declaration_doc() {
+        let root = std::env::temp_dir().join(format!("vv-cfgtxt2-{}-{}", std::process::id(), crate::audit::trace_id()));
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        // 盘上故意放一张**好**层表：这颗腿只吃**编辑器里的正文**（层表/声明档两臂连盘都不读＝
+        // 顺带读盘＝读数腿长出第二只手；根上那颗 `.verilogviz.json` 干脆不落盘＝顺手证了这一维）。
+        std::fs::write(root.join("sub/.verilogviz.json"), r#"{"bindings":{"a.djs::i":"b.djs"},"roles":{"a.djs":"part"}}"#).unwrap();
+        // ① 好层表（任意一层——`sub/` 那张）＝零告警（⛔ 把"我没看懂"报成"你有错"）。
+        let ok = check_config_text_at(&root, &json!({ "path": "sub/.verilogviz.json",
+            "text": r#"{"bindings":{"a.djs::i":"b.djs"},"roles":{"a.djs":"part"}}"# })).unwrap();
+        assert_eq!(ok["kind"], json!("meta"));
+        assert_eq!(ok["notes"].as_array().unwrap().len(), 0, "合法层表⛔ 有告警：{}", ok["notes"]);
+        // ② 坏 JSON＝红（根上那颗不在盘上也照答＝层表臂⛔ 读盘）：读侧整层静默跳过＋写侧整颗拒单，
+        //    两个主人同一句话。（路径实参走 `meta_path` 拼——包络闸钉着那颗名字字面量全档恰一主，
+        //    测试码里再写一份＝第二真源。）
+        let broken = check_config_text_at(&root, &json!({ "path": meta_path(""), "text": r#"{"roles":"# })).unwrap();
+        let ns = broken["notes"].as_array().unwrap();
+        assert_eq!(ns.len(), 1, "坏 JSON 就一句（整份的事，行号=1 由落点那侧兜底）：{ns:?}");
+        assert_eq!(ns[0]["error"], json!(true), "读侧整层跳过＋写侧拒单＝红：{ns:?}");
+        assert!(ns[0]["message"].as_str().unwrap().contains("拒单"), "写侧那句「先修好那张表」要进红线：{}", ns[0]["message"]);
+        // ③ bindings 段形状坏＝红（`bindings_chain` 整段当没有＋`load_meta_table` 拒单）。
+        let b = check_config_text_at(&root, &json!({ "path": meta_path(""), "text": r#"{"bindings":[1]}"# })).unwrap();
+        assert_eq!(b["notes"][0]["error"], json!(true), "段坏＝这层绑定整段不生效：{}", b["notes"]);
+        // ④ roles 段形状坏＝红（`doc_role_of` 整段当没有——这层角色条目全死）。
+        let r = check_config_text_at(&root, &json!({ "path": meta_path(""), "text": r#"{"roles":7}"# })).unwrap();
+        assert_eq!(r["notes"][0]["error"], json!(true), "roles 段坏＝这层角色一句不生效：{}", r["notes"]);
+        // ⑤ roles 值打错（大小写也算）＝**黄**（这层按缺省 part 落，其余条目照常）——R416 把
+        //    `ineffective` 演进成 per-note 的正主场景：同一张表一段坏形（红）与一个错词（黄）要能同帧共存。
+        let mixed = check_config_text_at(&root, &json!({ "path": "sub/.verilogviz.json",
+            "text": r#"{"bindings":"not-a-table","roles":{"a.djs":"Circuit","b.djs":"part"}}"# })).unwrap();
+        let mn = mixed["notes"].as_array().unwrap();
+        assert_eq!(mn.len(), 2, "一段坏形＋一个错词＝两句各带各的严重度：{mn:?}");
+        assert_eq!(mn.iter().filter(|n| n["error"] == json!(true)).count(), 1, "bindings 段坏＝红，恰好一句：{mn:?}");
+        let warn = mn.iter().find(|n| n["error"] == json!(false)).unwrap();
+        assert!(warn["message"].as_str().unwrap().contains("a.djs") && warn["message"].as_str().unwrap().contains("Circuit"),
+            "黄那句要同时点出名与值（落点那侧拿名字找行）：{}", warn["message"]);
+        // ⑥ 声明档：坏 JSON＝红（首个真消费者上线那天撞上）；好档＝零告警（⛔ 替未接线的消费者说话）。
+        let pbad = check_config_text_at(&root, &json!({ "path": ".vv/project.json", "text": "{" })).unwrap();
+        assert_eq!(pbad["kind"], json!("project"));
+        assert_eq!(pbad["notes"][0]["error"], json!(true), "坏声明档＝红：{}", pbad["notes"]);
+        let pok = check_config_text_at(&root, &json!({ "path": ".vv/project.json",
+            "text": r#"{"resolution":"top","maxDepth":8}"# })).unwrap();
+        assert_eq!(pok["notes"].as_array().unwrap().len(), 0, "形状判据＝接线那天的活，这里⛔ 先替它说：{}", pok["notes"]);
+        // ⑦ 域界反钉：`.vv` 族只认根上那一份（子层同名那颗运行期不看）。
+        assert!(check_config_text_at(&root, &json!({ "path": "sub/.vv/project.json", "text": "{}" })).unwrap_err().starts_with("[API_BAD_ARGS]"));
+        // ⑧ ⛔ 碰盘：盘上那张好层表一个字不变（这颗只吃正文——盘上那份是主人的，不是这条读数腿的）。
+        assert!(fs::read_to_string(root.join("sub/.verilogviz.json")).unwrap().contains(r#""a.djs::i""#),
+            "层表臂顺手动了盘＝读数腿长出写脚");
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -6059,10 +6199,12 @@ mod explorer_tests {
     // ── childrenOf（三案）────────────────────────────────────────────────────
 
     #[test]
-    fn read_any_text_reads_the_two_config_docs_but_refuses_the_ledger_and_dot_dirs() {
+    fn read_any_text_reads_the_config_docs_but_refuses_the_ledger_and_dot_dirs() {
         // R390 自检补闸的两案：.vv/（审计账/快照）与 .git 内部⛔ 文本预览；普通任意扩展照读。
-        // R415 补的那半颗：工程根那两颗**请用户自己写**的配置档照读（红线要落在编辑器里），
-        // 例外只有那两名——同目录里别的（project.json／logs／audit）与子层同名那颗仍拒。
+        // R415 补的那半颗：工程根那两颗**请用户自己写**的配置档照读（红线要落在编辑器里）；
+        // R416 扩到第三名（project.json）＋层表 `.verilogviz.json`（任意一层一张——它不在
+        // `.vv/` 那棵被挡的树里，本来就读得开写得上）。例外只 `.vv` 族三名——同目录里别的
+        // （logs／audit）与子层同名那颗仍拒。
         let root = tmp("rat1");
         fs::create_dir_all(root.join(".vv/audit")).unwrap();
         fs::create_dir_all(root.join(".git/objects")).unwrap();
@@ -6072,6 +6214,8 @@ mod explorer_tests {
         fs::write(root.join(".vv/api.json"), "{\"surfacesGlobal\":{\"rpc\":false}}").unwrap();
         fs::write(root.join(".vv/api.grants.json"), "{\"profiles\":{}}").unwrap();
         fs::write(root.join("sub/.vv/api.json"), "{}").unwrap();
+        fs::write(root.join(meta_path("")), "{\"bindings\":{}}").unwrap();
+        fs::write(root.join("sub/.verilogviz.json"), "{\"roles\":{}}").unwrap();
         fs::write(root.join(".git/config"), "[core]").unwrap();
         fs::write(root.join("Cargo.toml"), "[package]").unwrap();
         fs::write(root.join("notes.md"), "# hi").unwrap();
@@ -6088,10 +6232,14 @@ mod explorer_tests {
         assert!(api["content"].as_str().unwrap().contains("surfacesGlobal"), "回包正文＝盘上那份：{api}");
         assert_eq!(api["name"], json!(".vv/api.json"), "回包名＝交来的那颗名（⛔ 折成别的形状）");
         assert!(read_any_text(&root, json!({ "path": ".vv/api.grants.json" })).is_ok(), "授权档也照读（红线要指得出它）");
+        // R416 正件：声明档（第三名例外）＋层表（任意一层——它本来就不在被挡的树里）。
+        let proj = read_any_text(&root, json!({ "path": ".vv/project.json" })).expect("声明档照读（扩展壳那侧用户可编）");
+        assert_eq!(proj["content"], json!("{\"a\":1}"), "回包正文＝盘上那份：{proj}");
+        assert!(read_any_text(&root, json!({ "path": "sub/.verilogviz.json" })).is_ok(), "子层的层表照读（bindings_chain 逐层各读各的那张）");
         // 反向三件：例外⛔ 长成整棵 `.vv/`／⛔ 长成末段匹配（子层那颗运行期不看）。
-        assert!(read_any_text(&root, json!({ "path": ".vv/project.json" })).is_err(), "同目录里那颗骨架⛔ 例外（例外只有两名）");
         assert!(read_any_text(&root, json!({ "path": ".vv/logs/compile.log" })).is_err(), "日志⛔ 例外");
         assert!(read_any_text(&root, json!({ "path": "sub/.vv/api.json" })).is_err(), "子层同名那颗⛔ 例外（运行期只 join 工程根那一份）");
+        assert!(read_any_text(&root, json!({ "path": "sub/.vv/project.json" })).is_err(), "声明档的例外也只在根上那颗");
         // 大小写那一维：Windows 上 `.VV\API.JSON` 是同一颗文件，例外也认得（域界那颗主人折小写）。
         assert!(read_any_text(&root, json!({ "path": ".VV/API.json" })).is_ok(), "同颗文件的大小写形也照读");
         // 例外只放**读**：写侧那颗闸逐字不动（放了＝fs.writeTextFile 能改授权档＝agent 能拆自己的闸）。

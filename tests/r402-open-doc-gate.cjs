@@ -29,12 +29,16 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
   try {
     // R415 随行：多塞那两颗配置档进共盘表（`.vv/api.json` 故意写成坏 JSON＝运行期一句都不会生效；
     // `.vv/api.grants.json` 缺 subjects/profiles 两张表＝闸③ 整个不存在）。两发的正文都由编辑器递给宿主。
+    // R416 随行：层表 `.verilogviz.json`（roles 值 "Circuit" 大小写打错＝运行期按缺省 part 落＝黄线）
+    // ＋声明档 `.vv/project.json`（坏 JSON＝红线——#148 零读者，首个真消费者上线那天撞上）。
     await DH.installFakeHost(page, {
       seedId: 'i11b' + Date.now(), tauri: true, status: { projectRoot: 'D:\\i11' },
       files: {
         'demo.djs': '{"cells":[]}',
         '.vv/api.json': '{\n  "surfacesGlobal": { "rpc": true },\n  "ghostKey": 1,\n}\n',
         '.vv/api.grants.json': '{"nope":1}',
+        '.vv/project.json': '{ "resolution": ',
+        '.verilogviz.json': '{"roles": {"demo.djs": "Circuit"}}',
       },
     });
     await DESK.installDeskOps(page, {});
@@ -218,6 +222,25 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     const cfgCall11b = ro11b.calls.filter((c) => c.method === 'checkConfigText' && c.args && c.args.path === '.vv/api.grants.json').pop() || null;
     const readAny11 = ro11b.calls.some((c) => c.method === 'readAnyText');
     const bodyFed11 = !!cfgCall11 && /surfacesGlobal/.test(String(cfgCall11.args.text));
+    // W4／R416·MAP#43/#50 后半：层表 `.verilogviz.json`＝**可编辑**那颗（它不在 `.vv/` 那棵被挡的
+    // 树里＝"保存前校验"正主）＋roles 值打错＝**黄**线（doc_role_of 只认 part/circuit，按缺省 part 落）；
+    // 声明档 `.vv/project.json`（#148 两壳运行期零读者）＝只读脸＋坏 JSON 红线。
+    // ⚠ 源码格按 params.path 各开各的 tab（openSource 去重认 path）——旧 tab 的 DOM 还在树上
+    //   （dockview 隐藏而⛔ 卸载），缺席断言/严重度断言必须按**可见性**收窄（offsetParent），
+    //   否则 [11] 那格 api.grants 的红线会把 [12] 的"声明档红线"假绿掉。
+    // ⚠ 哪一行/什么严重度由谁定＝真值归 tests/unit/configMarks.test.ts＋cargo 那两案；
+    //   本闸钉"那一发真到宿主＋黄线/红线各上各的屏＋两张脸（可编辑/只读）各是各的"。
+    await page.locator('[data-workbench-section="u"] .ide-node', { hasText: '.verilogviz.json' }).first().click();
+    const metaSquiggle12 = await waitUntil(page, () => [...document.querySelectorAll('[data-workbench-source] .squiggly-warning')].some((el) => el.offsetParent !== null), { timeout: 12000 });
+    const metaNoRo12 = await page.evaluate(() => ![...document.querySelectorAll('[data-workbench-source-config-readonly]')].some((el) => el.offsetParent !== null));
+    const ro12a = await DESK.deskReadout(page);
+    const metaCall12 = ro12a.calls.filter((c) => c.method === 'checkConfigText' && c.args && c.args.path === '.verilogviz.json').pop() || null;
+    const metaFed12 = !!metaCall12 && /Circuit/.test(String(metaCall12.args.text));
+    await page.locator('[data-workbench-section="u"] .ide-node', { hasText: 'project.json' }).first().click();
+    const projSquiggle12 = await waitUntil(page, () => [...document.querySelectorAll('[data-workbench-source] .squiggly-error')].some((el) => el.offsetParent !== null), { timeout: 12000 });
+    const projRo12 = await waitUntil(page, () => [...document.querySelectorAll('[data-workbench-source-config-readonly]')].some((el) => el.offsetParent !== null), { timeout: 5000 });
+    const ro12b = await DESK.deskReadout(page);
+    const projCall12 = ro12b.calls.filter((c) => c.method === 'checkConfigText' && c.args && c.args.path === '.vv/project.json').pop() || null;
     let pass = 0; let fail = 0;
     const hard = (name, cond, why) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + ' :: ' + why); } };
     hard('[1] 双击开格真开出来（dv>0・tab 有 demo.djs）', dump.dv > 0 && dump.bodyHasDemo, JSON.stringify(dump).slice(0, 160));
@@ -231,6 +254,7 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     hard('[9] 统一树右键「在文件管理器里显示」：revealPath 两发真发到宿主边界（失败＝宿主原文进现成错误脸・成功＝回包交回点的那颗名）（W3／R412 活证）', revCall9 >= 1 && revErr9 && !!revOk9 && revOk9.data.path === 'demo.djs' && revPaths9.filter((p) => p === 'demo.djs').length >= 2, 'call=' + revCall9 + ' err=' + revErr9 + ' ok=' + JSON.stringify(revOk9 && revOk9.data) + ' paths=' + JSON.stringify(revPaths9));
     hard('[10] Home「打开工程目录」：那颗在欢迎页上还站着时两发真发到宿主（失败腿上屏・成功发⛔ 带路径实参）（W3／R413 活证）', !!dirBtn10 && dirErrNote10 && !!dirCall10 && dirOk10 && JSON.stringify(dirCall10.args) === '{}', 'btn=' + !!dirBtn10 + ' errNote=' + dirErrNote10 + ' call=' + JSON.stringify(dirCall10 && dirCall10.args) + ' ok=' + dirOk10);
     hard('[11] 那两颗配置档在源码格两张脸：失败腿＝"红线读不到"上屏＋只读那一句在场；成功腿＝readAnyText 到宿主＋checkConfigText 交的是编辑器正文＋屏幕上长出红色波浪线（W3／R415 活证）', !!cfgErrShown11 && !!roRo11 && !!cfgCall11 && bodyFed11 && !!cfgCall11b && readAny11 && !!squiggle11, 'errFace=' + cfgErrShown11 + ' readonly=' + roRo11 + ' callA=' + JSON.stringify(cfgCall11 && cfgCall11.args).slice(0, 80) + ' callB=' + JSON.stringify(cfgCall11b && cfgCall11b.args).slice(0, 50) + ' readAny=' + readAny11 + ' squiggle=' + squiggle11);
+    hard('[12] 层表可编辑脸（roles 词错＝黄线，无只读句）＋声明档只读脸（坏 JSON＝红线）（W4／R416 活证）', metaSquiggle12 && metaNoRo12 && !!metaCall12 && metaFed12 && projSquiggle12 && projRo12 && !!projCall12, 'metaSq=' + metaSquiggle12 + ' metaNoRo=' + metaNoRo12 + ' metaCall=' + JSON.stringify(metaCall12 && metaCall12.args).slice(0, 70) + ' projSq=' + projSquiggle12 + ' projRo=' + projRo12 + ' projCall=' + JSON.stringify(projCall12 && projCall12.args).slice(0, 60));
     console.log(pass + ' PASS / ' + fail + ' FAIL');
     process.exit(fail === 0 ? 0 : 1);
   } catch (e) { console.log('  FAIL 闸炸 ::', String(e).slice(0, 160)); process.exitCode = 1; } finally { await browser.close().catch(() => {}); server.kill('SIGTERM'); }

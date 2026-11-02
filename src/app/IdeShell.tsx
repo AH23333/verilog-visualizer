@@ -6,7 +6,7 @@ import { Tree, type NodeApi, type TreeApi } from 'react-arborist';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeReadAnyText, bridgeWriteTextFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, bridgeCheckConfigText, desktopInvoke, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
-import { isConfigDoc, notesToMarks } from '../lib/configMarks';   // R415／W4 前半：那两颗配置档的红线（判据在宿主，这里只管落点）
+import { isReadonlyConfigDoc, isCheckableConfigDoc, notesToMarks } from '../lib/configMarks';   // R415→R416：四颗配置档的红线（判据在宿主，这里只管落点）
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import CanvasApp from '../canvas/CanvasApp';
 import CommandPalette, { type PaletteItem, type PaletteMode } from './CommandPalette';
@@ -307,11 +307,13 @@ function SourcePanel(props: IDockviewPanelProps) {
         theme: document.documentElement.dataset.ideTheme === 'light' ? 'vv-light' : 'vv-dark',
         // R370 改判（旧钉「只读格」）：只读是 R367 的诚实中间态不是永久需求——写链（脏标记＋Ctrl+S
         // 落盘）接通后源码格＝真编辑器；改判 why 在 ideShell.test ⑤/⑩。
-        // R415 那半格例外＝两颗配置档（`.vv/api.json`／`.vv/api.grants.json`）：跳目录闸把**写侧**
-        // 整棵 `.vv/` 挡着（审计账与授权档住在同一棵树，那颗闸保的是它自己——R390 补闸的原文），
-        // 所以这里给的是**看得懂、但存不回去**的一颗：⛔ 给一张按 Ctrl+S 才说"存不了"的可编辑脸，
-        // 一律呈成只读＋档头一句 why（写链要接进来＝先给那颗闸长出"调用方身份"的证据，登记在 #202 后半）。
-        readOnly: isConfigDoc(path),
+        // R415 那半格例外＝`.vv` 族三名（api.json／api.grants.json＋#148 那颗声明档——R416 扩入）：
+        // 跳目录闸把**写侧**整棵 `.vv/` 挡着（审计账与授权档住在同一棵树，那颗闸保的是它自己——
+        // R390 补闸的原文），所以这里给的是**看得懂、但存不回去**的一颗：⛔ 给一张按 Ctrl+S 才说
+        // "存不了"的可编辑脸，一律呈成只读＋档头一句 why（写链要接进来＝先给那颗闸长出"调用方身份"
+        // 的证据，登记在 #202 后半）。层表 `.verilogviz.json`（R416）⛔ 在这名单里——它不在被挡的
+        // 树里，是真编辑器（"保存前校验"正主）。
+        readOnly: isReadonlyConfigDoc(path),
         // R415 随行（读 Monaco 的选项默认值读出来的，⛔ 靠"线应该画得上"猜）：那颗默认是
         // `editable`＝只读格里**不画**校验波浪线。两颗配置档正好落在那张只读脸上，
         // 不写明这颗＝整条红线腿在真机上安静地什么都没画（本仓那一族："接线全绿而屏幕上没有"）。
@@ -327,11 +329,12 @@ function SourcePanel(props: IDockviewPanelProps) {
       savedVersionIdRef.current = model ? model.getVersionId() : null;
       changeSub = ed.onDidChangeModelContent(() => syncDirtyTitle());
       syncDirtyTitle();
-      // R415／W4 前半：那两颗配置档（`.vv/api.json`／`.vv/api.grants.json`）一开格就画线，
-      // 之后每敲 600ms 折一次——⛔ 每键一枪，也⛔ 等用户按保存才发现"我改的这句不会生效"。
-      // 判据⛔ 在这里复写：宿主那颗 `checkConfigText` 交回的 notes/ineffective 就是运行期读盘时
-      // 同一对 fold（`fold_api_overlay`／`fold_api_grants`）算出来的句子；本格只管**落到哪一行**与多红。
-      if (isConfigDoc(path)) {
+      // R415／W4 前半→R416 扩全：四颗配置档（`.vv` 三名＋任意目录的层表 `.verilogviz.json`）一开格
+      // 就画线，之后每敲 600ms 折一次——⛔ 每键一枪，也⛔ 等用户按保存才发现"我改的这句不会生效"。
+      // 判据⛔ 在这里复写：宿主那颗 `checkConfigText` 交回的 notes 就是运行期读盘时同一批主人
+      // （api/grants 那对 fold；层表的 bindings_chain／doc_role_of）算出来的句子；本格只管**落到
+      // 哪一行**与多红（R416 起每句告警带自己的严重度，⛔ 在这再猜）。
+      if (isCheckableConfigDoc(path)) {
         // 逐枪编号：600ms 那拍与上一拍的应答谁先到没有保证——按**旧正文**算出的行号画到**新正文**上
         // ＝把上一拍的话指给用户看（本仓那一族："报的是上一条的值"）。晚到的应答整颗丢掉，等下一拍。
         let chkSeq = 0;
@@ -344,7 +347,7 @@ function SourcePanel(props: IDockviewPanelProps) {
             .then((r) => {
               const mm = ed?.getModel();
               if (!live || !mm || myId !== chkSeq) return;   // 卸载竞态／已有更新的一拍在途：⛔ 画旧读数的线
-              monaco.editor.setModelMarkers(mm, 'vv-config', notesToMarks(text, r.notes, r.ineffective).map((k) => ({
+              monaco.editor.setModelMarkers(mm, 'vv-config', notesToMarks(text, r.notes).map((k) => ({
                 severity: k.error ? monaco.MarkerSeverity.Error : monaco.MarkerSeverity.Warning,
                 message: k.message,
                 startLineNumber: k.line,
@@ -413,9 +416,10 @@ function SourcePanel(props: IDockviewPanelProps) {
       {saveErr && <p className="ide-op-error" data-workbench-source-save-error>{t('没能保存（编辑器里这份还没落盘）：')}{saveErr}</p>}
       {/* R415：读数腿炸了＝画不出红线，明说这一格（⛔ 把"我读不到"演成"你没有错"） */}
       {cfgErr && <p className="ide-op-error" data-workbench-source-config-error>{t('红线读不到：')}{cfgErr}</p>}
-      {/* R415：那两颗配置档在本壳只读（写侧那颗跳目录闸为的是同一棵树里的审计账与授权档），
-          先把这件事说明白再让人去按 Ctrl+S——指的那条路是树上已经有的那颗钮，⛔ 编一条新机制。 */}
-      {isConfigDoc(path) && <p className="d" data-workbench-source-config-readonly>{t('这颗档在桌面壳里只读：写那一侧的闸保护同一棵树里的审计账与授权档。红线照样画；要改就右键这颗→「在文件管理器里显示」。')}</p>}
+      {/* R415：`.vv` 族三名在本壳只读（写侧那颗跳目录闸为的是同一棵树里的审计账与授权档——
+          R416 声明档并入），先把这件事说明白再让人去按 Ctrl+S——指的那条路是树上已经有的那颗钮，
+          ⛔ 编一条新机制。层表⛔ 在这（可编辑——"保存前校验"正主）。 */}
+      {isReadonlyConfigDoc(path) && <p className="d" data-workbench-source-config-readonly>{t('这颗档在桌面壳里只读：写那一侧的闸保护同一棵树里的审计账与授权档。红线照样画；要改就右键这颗→「在文件管理器里显示」。')}</p>}
       <div className="vv-source" data-workbench-source ref={hostRef}>
         {err
           ? <p className="d" data-workbench-source-error>{t('源码没能读出来：')}{err}</p>

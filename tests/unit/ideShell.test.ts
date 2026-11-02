@@ -209,10 +209,10 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     // R370 改判（旧钉「只读格（⛔ 可编辑的假编辑器）」＝readOnly:true）：why＝R370 写链接通（可编辑
     // ＋脏标记＋Ctrl+S 落盘——见 ⑩），只读是 R367 的诚实中间态不是永久需求；「假编辑器」那一半判据
     // 仍由 Monaco 真件钉（语言注册/主题/worker）与手搓词表/切词器负钉承着，只读那一半随形态退役。
-    // R415 半格回改（⛔ 当成"只读回潮"）：那两颗配置档**确实**只读——写侧那颗跳目录闸整棵 `.vv/` 挡着
+    // R415 半格回改（⛔ 当成"只读回潮"）：`.vv` 族那几颗配置档**确实**只读——写侧那颗跳目录闸整棵 `.vv/` 挡着
     // （审计账＋授权档同一棵树，R390 补闸原文），给一张存不下来的可编辑脸＝让人按下 Ctrl+S 才吃错。
-    // 判据因此从"⛔ 有 readOnly:true"改成"只读由 isConfigDoc 定，别的档一律可编辑"。
-    expect(shell, '只读那颗由域界主人定（⛔ 写死 true/false——两处各写一遍会漂）').toContain('readOnly: isConfigDoc(path),');
+    // 判据因此从"⛔ 有 readOnly:true"改成"只读由 isReadonlyConfigDoc 定，别的档一律可编辑"。
+    expect(shell, '只读那颗由域界主人定（⛔ 写死 true/false——两处各写一遍会漂）').toContain('readOnly: isReadonlyConfigDoc(path),');
     expect(stripComments(shell).includes('readOnly: true'), '全域只读格回潮（R370 改判后⛔ 复辟；只读只许发给那两颗配置档）').toBe(false);
     // R370 改判：语言分流判据抽成 langOf 主人（建格与改名重指共用一颗——⛔ 两处各写一遍）。
     expect(shell, '语言分流（.sv/.svh 走 systemverilog 注册——R370 抽 langOf 主人）').toContain("/\\.(sv|svh)$/i.test(p) ? 'systemverilog' : 'verilog'");
@@ -1849,7 +1849,7 @@ describe('W3／R415：编辑器给那两颗配置档画红线（MAP#43／#50—�
     expect(arm415, '域界交回唯一主人 config_doc_kind（⛔ 在这两颗消费者里各写一遍匹配串').toContain('match config_doc_kind(&rel) {');
     expect((proto415.match(/fn config_doc_kind\(/g) || []).length, '域界定义恰一颗（两处消费者共用＝R415 首版那种"各写一遍末段匹配"的回潮面）').toBe(1);
     expect(proto415, '读侧那颗消费者真问这颗（两颗配置档在桌面此前连打开都做不到＝说明书让用户去改一颗壳里看不见的档）')
-      .toContain('if config_doc_kind(&rel).is_none() {\n        refuse_excluded_dirs(&rel, "readAnyText", "读", false)?;');
+      .toContain('let kind = config_doc_kind(&rel);');
     // 例外只放**读**：写面那颗闸（write_text_at 自己那句 is_excluded_dir_name）⛔ 跟着例外——
     // 跳目录集为的是同一棵树里的审计账与授权档（R390 补闸原文），一放开＝agent 侧 fs.writeTextFile 能改授权档。
     const write415 = proto415.slice(proto415.indexOf('fn write_text_at'), proto415.indexOf('fn create_file_at'));
@@ -1861,9 +1861,9 @@ describe('W3／R415：编辑器给那两颗配置档画红线（MAP#43／#50—�
       .toContain('fn check_config_text_speaks_the_runtime_judge_and_touches_no_disk()');
     expect(desk415, '桥面（命名 interface，先例＝RevealReceipt／InitProjectReceipt）')
       .toContain('export function bridgeCheckConfigText(path: string, text: string): Promise<ConfigTextReceipt> {');
-    expect(marks415, '落点主人导出三件（域界／行号／成组的线）')
-      .toContain('export function notesToMarks(text: string, notes: readonly string[], ineffective: boolean): ConfigMark[] {');
-    expect(shell415, '源码格真吃那颗落点档').toContain("import { isConfigDoc, notesToMarks } from '../lib/configMarks';");
+    expect(marks415, '落点主人导出四件（域界两副／行号／per-note／成组的线）')
+      .toContain('export function notesToMarks(text: string, notes: readonly ConfigNote[]): ConfigMark[] {');
+    expect(shell415, '源码格真吃那颗落点档').toContain("import { isReadonlyConfigDoc, isCheckableConfigDoc, notesToMarks } from '../lib/configMarks';");
     expect(shell415, 'markers 有自家那颗 owner（⛔ 抢别的 owner 的槽＝互相抹线）')
       .toContain("monaco.editor.setModelMarkers(mm, 'vv-config'");
     expect(shell415, '失败脸上屏那颗锚（活闸咬它）').toContain('data-workbench-source-config-error');
@@ -1885,16 +1885,17 @@ describe('W3／R415：编辑器给那两颗配置档画红线（MAP#43／#50—�
     // ③ 晚到的应答整颗丢掉：按旧正文算出的行号画到新正文上＝把上一拍的话指给用户看。
     expect(shell415, '逐枪编号＋旧读数丢弃').toContain('if (!live || !mm || myId !== chkSeq) return;');
     expect(shell415, '失败脸同样只报最新那一拍').toContain('if (live && myId === chkSeq) setCfgErr(why(e));');
-    // ④ 域界只在 SPA 问那颗主人：三处调用＝只读／是否发那一枪／只读那句上屏，全走同一颗 isConfigDoc
-    //    （⛔ 第四处＝口径开始漂；也⛔ 任何一处自己写匹配串）。
-    expect(shell415, '只读那颗也走域界主人').toContain('readOnly: isConfigDoc(path),');
-    expect((shell415.match(/isConfigDoc\(path\)/g) || []).length, '域界调用三处（只读＋那一枪＋那句脸），⛔ 第四处').toBe(3);
+    // ④ 域界只在 SPA 问那颗主人（R416 起两副）：只读脸那两处走 isReadonlyConfigDoc、那一枪走
+    //    isCheckableConfigDoc（含可编辑的层表）——⛔ 任何一处自己写匹配串（口径开始漂＝假告警那族）。
+    expect(shell415, '只读那颗也走域界主人').toContain('readOnly: isReadonlyConfigDoc(path),');
+    expect((shell415.match(/isReadonlyConfigDoc\(path\)/g) || []).length, '只读域界调用两处（readOnly＋那句脸），⛔ 第三处').toBe(2);
+    expect((shell415.match(/isCheckableConfigDoc\(path\)/g) || []).length, '那一枪的域界恰一处（层表可编辑也照样画线）').toBe(1);
     // ④-b 只读那张脸：先说清"这颗在壳里存不回去"＋已有的那颗 reveal 路径（⛔ 让人按下 Ctrl+S 才吃错）。
     expect(shell415, '只读那句上屏那颗锚（活闸咬它）').toContain('data-workbench-source-config-readonly');
     expect(shell415, '只读与"⛔ 画线"是连体的：Monaco 默认 renderValidationDecorations=editable＝只读格里安静地什么都不画')
       .toContain("renderValidationDecorations: 'on',");
-    // ⑤ 严重度的唯一来源＝宿主那颗布尔；落点档⛔ 认句子内容。
-    expect(marks415, 'error 只看 ineffective').toContain('error: ineffective');
+    // ⑤ 严重度的唯一来源＝宿主回执每句自带的 error；落点档⛔ 认句子内容。
+    expect(marks415, 'error 逐句来自回执（R416 起 per-note——⛔ 在 SPA 再猜）').toContain('error: n.error');
     expect(stripComments(marks415), '落点档里⛔ 出现任何告警原话（认文案＝第二份说明书，改一句就瞎）')
       .not.toContain('解析失败');
     for (const vocab of ['OVERLAY_TOP_KEYS', 'surfacesGlobal', 'GRANTS_FAIL_OPEN_TAIL', 'jsonValidation']) {
@@ -1915,9 +1916,67 @@ describe('W3／R415：编辑器给那两颗配置档画红线（MAP#43／#50—�
     expect(deskHostRoster('readAnyText'), '假宿主名册在册（按名问）').toBe(true);
     expect(deskRoster('readAnyText'), '两份 DESK_LOCAL_RPC 逐字相同・这颗也在两份里').toBe(true);
     expect(host415c, '跳目录集照真宿主（点开头 ∪ 那三颗名字）').toContain("['node_modules', 'dist', 'target']");
-    expect(host415c, '例外只有那两颗（子层同名⛔ 例外——与 config_doc_kind 同一副）').toContain("['.vv/api.json', '.vv/api.grants.json']");
+    expect(host415c, '例外 `.vv` 族三名（子层同名⛔ 例外——与 config_doc_kind 同一副；R416 扩入声明档）')
+      .toContain("['.vv/api.json', '.vv/api.grants.json', '.vv/project.json']");
     // 真宿主那一案要咬得住"例外只放读"这一维（⛔ 让案只在旧口径上绿）。
-    expect(proto415, 'cargo 那一案改口成"例外两颗"的形状在场')
-      .toContain('fn read_any_text_reads_the_two_config_docs_but_refuses_the_ledger_and_dot_dirs()');
+    expect(proto415, 'cargo 那一案改口成"例外三名＋层表"的形状在场')
+      .toContain('fn read_any_text_reads_the_config_docs_but_refuses_the_ledger_and_dot_dirs()');
+  });
+});
+
+describe('W4／R416：另两颗 schema 的红线——层表 `.verilogviz.json`（任意层）＋声明档 `.vv/project.json`（#148）', () => {
+  // R415 把回执长成 `{notes[], ineffective}` 时只有 api/grants 两臂——一颗顶层布尔盖得住那两颗
+  // （它们的坏＝整份⛔ 生效）。层表不然：`bindings_chain` 整层跳过（红）与 `doc_role_of` 把
+  // "Circuit" 降成 part（黄）可以同帧共存 ⇒ R416 把严重度折进每句 `{message, error}`（原顶层
+  // `ineffective` 退役）。声明档两壳运行期零读者（#148 裁决）⇒ 只画坏 JSON 那颗客观事实。
+  const proto416 = read('src-tauri/src/protocol.rs');
+  const desk416 = read('src/lib/host/desktop.ts');
+  const marks416 = read('src/lib/configMarks.ts');
+  const shell416 = read('src/app/IdeShell.tsx');
+  const host416 = read('tests/_deskhost.cjs');
+  const arm416 = proto416.slice(proto416.indexOf('fn check_config_text_at'), proto416.indexOf('/// R215/#105'));
+  const kind416 = proto416.slice(proto416.indexOf('fn config_doc_kind'), proto416.indexOf('/// read_anyText'));
+
+  it('R416a 域界两副各照运行期主人：`.vv` 族 `==` 根上三名・层表按末段名认任意层（⛔ 摆成一副）', () => {
+    expect(kind416, '声明档进 `.vv` 族（== 根上那一份）').toContain('".vv/project.json" => return Some("project"),');
+    expect(kind416, '层表按末段名认（meta_path 任意一层一张——用 META_FILE 那颗正本，⛔ 第二种拼法）')
+      .toContain('if norm.rsplit(\'/\').next() == Some(META_FILE) {');
+    expect((proto416.match(/fn config_doc_kind\(/g) || []).length, '域界定义仍恰一颗（两名消费者共用）').toBe(1);
+    // 层表进了跳过目录（.git/.vv 那棵）照样拒读：运行期从不到那（bindings_chain 只沿真实目录链），
+    // 例外⛔ 顺带把完整性闸放宽一颗。
+    const rat416 = proto416.slice(proto416.indexOf('fn read_any_text'), proto416.indexOf('/// childrenOf'));
+    expect(rat416, '层表照过跳目录闸（例外只给 `.vv` 族三名）').toContain('if kind.is_none() || kind == Some("meta") {');
+  });
+
+  it('R416b 两臂判据＝读侧主人的形状＋回执 per-note：一段坏形（红）与一个词错（黄）同帧共存', () => {
+    expect(arm416, '层表臂在场').toContain('Some("meta") => {');
+    expect(arm416, '声明档臂在场').toContain('Some("project") => {');
+    // 判据逐颗对主人：写侧拒单那句（load_meta_table「先修好那张表」）要进红线；词表降级那句
+    // （doc_role_of 只认 part/circuit）是黄。句子引用的是主人自己的话，⛔ 另编一套。
+    expect(arm416, '写侧拒单句进红线（改名/删除被卡死这件事要说）').toContain('先修好那张表');
+    expect(arm416, 'roles 值词表降级＝黄（这层按缺省 part 落）').toContain('不在 part/circuit 词表里');
+    // per-note 形状：回执钉一 `{kind, notes:[{message,error}]}`，顶层 `ineffective` 退役。
+    expect(arm416, '每句告警由这颗钉一形状（⛔ 四臂各拼各的）')
+      .toContain('let note = |message: String, error: bool| json!({ "message": message, "error": error });');
+    expect(arm416, 'api 臂把 R415 的 ineffective 折进每句').toContain('fold.rejects.iter().map(|s| note(s.clone(), ineffective))');
+    expect(arm416, 'grants 臂同款折进').toContain('g.notes.iter().map(|s| note(s.clone(), dead))');
+    expect(arm416, '层表臂⛔ 读盘（只吃正文——盘上那份是主人的）').not.toContain('read_json');
+    expect(desk416, '桥面回执随迁（kind 四名＋per-note）').toContain("kind: 'api' | 'grants' | 'meta' | 'project';");
+    expect(desk416, 'notes 每句带自己的严重度').toContain('notes: { message: string; error: boolean }[];');
+    expect(marks416, '落点档出 ConfigNote（命名 interface——desk 桥同形）').toContain('export interface ConfigNote {');
+    expect(shell416, '消费点随迁（⛔ 还带第三实参）').toContain('notesToMarks(text, r.notes)');
+  });
+
+  it('R416c 两颗 cargo 行为案＋假宿主四臂＋活闸 [12] 腿在册', () => {
+    expect(proto416, 'cargo 层表/声明档案在场（红黄同帧＋任意层＋⛔ 碰盘）')
+      .toContain('fn check_config_text_judges_the_layer_table_and_the_declaration_doc()');
+    expect(proto416, 'R415 那案翻面成 per-note 读数（⛔ 只在旧口径上绿）')
+      .toContain('assert!(ok.get("ineffective").is_none()');
+    // 假宿主四臂：`.vv` 三名 `==`＋层表按末段名；回执同形 per-note。
+    expect(host416, '声明档替身臂').toContain("if (norm === '.vv/project.json')");
+    expect(host416, '层表替身臂（任意层）').toContain("if (norm.split('/').pop() === '.verilogviz.json')");
+    expect(host416, '替身回执 per-note（与 desktop.ts 同形）').toContain('const note = (message, error) => ({ message, error });');
+    // 活闸 [12]：层表那张可编辑脸＋告警线真上屏（r402 [11] 钉的是 `.vv` 族只读脸那族）。
+    expect(read('tests/r402-open-doc-gate.cjs'), '活闸 [12] 腿在场').toContain("hard('[12]");
   });
 });
