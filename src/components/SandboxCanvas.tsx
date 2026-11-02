@@ -35,10 +35,9 @@ import { DffPortsModal } from './DffPortsModal';
 import { FsmTableModal } from './FsmTableModal';
 import { MemPortsModal } from './MemPortsModal';
 import IOPanel, { type IOHost } from './IOPanel';
-import PromptDialog from './PromptDialog';
+import { showInput, showConfirm } from '../app/quickInput/quickInputService';
 import PartSearchDialog from './PartSearchDialog';
 import ExprGenDialog from './ExprGenDialog';
-import ConfirmDialog from './ConfirmDialog';
 import {
   ANNOTATION_TYPE, NOTE_DEFAULT_W, NOTE_DEFAULT_H, noteMetrics,
   registerAnnotation, makeAnnotationCell, isAnnotation, ANNOTATION_CSS, fitAnnotationToText,
@@ -331,41 +330,21 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   const [fileSelIds, setFileSelIds] = useState<Set<string>>(new Set());
   const [fileClipboard, setFileClipboard] = useState<{ ids: string[]; cut: boolean } | null>(null);
   // R101：文件系统的「重命名 / 新建 / 删除确认」一律走**弹窗**，照抄编译模式
-  // （编译侧用 PromptDialog / ConfirmDialog，菜单里不内联输入；早前沙盒是菜单内联
-  //   input 或树内行内 input，与编译不一致）。这里把两个弹窗 Promise 化，菜单
-  //  action 直接 `await`，写法与 App.tsx 的 askPrompt/askConfirm 一致。
-  const [fsPrompt, setFsPrompt] = useState<{
-    title: string; label?: string; defaultValue?: string; placeholder?: string;
-    confirmLabel?: string; validate?: (v: string) => string | null;
-  } | null>(null);
-  const [fsConfirm, setFsConfirm] = useState<{
-    title: string; message: string; detail?: string; confirmLabel?: string; danger?: boolean;
-  } | null>(null);
-  const fsPromptRes = useRef<((v: string | null) => void) | null>(null);
-  const fsConfirmRes = useRef<((v: boolean) => void) | null>(null);
+  // 批次B：弹窗实现上收 QuickInput 服务层（showInput/showConfirm）——本组件不再自持对话框
+  //   state，askFs/askFsConfirm 降为薄封装（保留旧签名，调用点⛔ 动）。anchor＝title，
+  //   渲染成 data-fs-dialog（沙盒 Playwright 闸门 _ui.cjs 按它定位弹窗）。
   const askFs = useCallback((o: {
     title: string; label?: string; defaultValue?: string; placeholder?: string;
     confirmLabel?: string; validate?: (v: string) => string | null;
-  }) => new Promise<string | null>((res) => {
-    fsPromptRes.current = res;
-    setFsPrompt(o);
-  }), []);
+  }) => showInput({
+    title: o.title, prompt: o.label, value: o.defaultValue, placeHolder: o.placeholder,
+    confirmLabel: o.confirmLabel, validate: o.validate, anchor: o.title,
+  }).then((v) => v ?? null), []);
   const askFsConfirm = useCallback((o: {
     title: string; message: string; detail?: string; confirmLabel?: string; danger?: boolean;
-  }) => new Promise<boolean>((res) => {
-    fsConfirmRes.current = res;
-    setFsConfirm(o);
+  }) => showConfirm({
+    title: o.title, message: o.message, detail: o.detail, confirmLabel: o.confirmLabel, danger: o.danger,
   }), []);
-  const closeFsPrompt = useCallback((v: string | null) => {
-    setFsPrompt(null);
-    const r = fsPromptRes.current; fsPromptRes.current = null;
-    if (r) r(v);
-  }, []);
-  const closeFsConfirm = useCallback((v: boolean) => {
-    setFsConfirm(null);
-    const r = fsConfirmRes.current; fsConfirmRes.current = null;
-    if (r) r(v);
-  }, []);
   const importInputRef = useRef<HTMLInputElement>(null);
   const refreshFolders = useCallback(() => setFolders(sandboxStore.getFolders()), []);
 
@@ -3564,31 +3543,6 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
               if (watch) setWaveOpen(true);
             }}
             onCancel={() => setExprGenOpen(false)}
-          />
-        )}
-        {fsPrompt && (
-          <div data-fs-dialog={fsPrompt.title}>
-            <PromptDialog
-              title={fsPrompt.title}
-              label={fsPrompt.label}
-              defaultValue={fsPrompt.defaultValue || ''}
-              placeholder={fsPrompt.placeholder}
-              confirmLabel={fsPrompt.confirmLabel || t('确定')}
-              validate={fsPrompt.validate}
-              onAccept={(v) => closeFsPrompt(v)}
-              onCancel={() => closeFsPrompt(null)}
-            />
-          </div>
-        )}
-        {fsConfirm && (
-          <ConfirmDialog
-            title={fsConfirm.title}
-            message={fsConfirm.message}
-            detail={fsConfirm.detail}
-            confirmLabel={fsConfirm.confirmLabel || t('确定')}
-            danger={fsConfirm.danger}
-            onAccept={() => closeFsConfirm(true)}
-            onCancel={() => closeFsConfirm(false)}
           />
         )}
         {fileBindingId && (() => {

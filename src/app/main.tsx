@@ -4,6 +4,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import IdeShell from './IdeShell';
+import QuickInputLayer from './quickInput/QuickInputLayer';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { LocaleLive } from '../i18n/useLocale';
 import { bootLocale } from '../lib/host/locale';
@@ -21,7 +22,7 @@ void bootLocale().finally(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <ErrorBoundary>
-        <LocaleLive render={() => <IdeShell />} />
+        <LocaleLive render={() => (<><IdeShell /><QuickInputLayer /></>)} />
       </ErrorBoundary>
     </StrictMode>,
   );

@@ -1,0 +1,174 @@
+/**
+ * R4xx／批次B：QuickInput / 对话框服务层——VS Code `quickInputService` + `dialogService` 的本地化。
+ *
+ * 为什么有这颗文件：项目里 10+ 颗对话框各自手写（PromptDialog/ConfirmDialog 被 ExplorerOps、
+ * SandboxCanvas 各抄一遍 state 机 + close 回调 + key 重挂），没有「一键调用、任意位置可用、
+ * 键盘全流程」的统一服务。这里落三颗一等 API：
+ *   · showInput   单行输入（校验 / 占位符 / 默认值 / 主干预选）→ Promise<string | undefined>
+ *   · showConfirm 确认框（danger / detail）→ Promise<boolean>
+ *   · showPick    列表选择（模糊过滤 / 上下 / 回车 / ESC）→ Promise<T | undefined>
+ * 取消（ESC / 遮罩点击）一律 resolve 一个「空值」（input/pick＝undefined、confirm＝false），
+ * 调用方 `if (v === undefined) return;` 即「用户没选」——与 VS Code 语义一致。
+ *
+ * 接线纪律（⛔ 撞车）：服务是**模块级单例**，UI 由 <QuickInputLayer>（portal 到 body）订阅渲染；
+ * 调用方只管 `await showXxx(...)`，⛔ 各自持对话框 state。挂载点＝src/app/main.tsx 一行渲染入口
+ * （⛔ 动 IdeShell.tsx——它正被主题 token 那一路改写）。
+ */
+
+// ── 选项契约 ──────────────────────────────────────────────────────────────
+
+export interface InputBoxOptions {
+  /** 标题（可省——VS Code 的 quick input 常无标题）。 */
+  title?: string;
+  /** 输入框上方的说明文字（label）。 */
+  prompt?: string;
+  /** 默认值（进框即选中主干，见 selectBasename）。 */
+  value?: string;
+  placeHolder?: string;
+  /** 确认钮文案（缺省走 t('确定')）。 */
+  confirmLabel?: string;
+  /** 取消钮文案（缺省走 t('取消')）。 */
+  cancelLabel?: string;
+  /** 返回错误信息＝保持打开并红字提示；返回 null＝接受。入参已 trim 非空。 */
+  validate?: (value: string) => string | null;
+  /** 重命名式预选：聚焦后只选中主干（扩展名留外面）。缺省 true（有扩展名时）。 */
+  selectBasename?: boolean;
+  /** 可选稳定锚（渲染成 data-fs-dialog=<值>）——沙盒 Playwright 闸门按它定位弹窗。 */
+  anchor?: string;
+}
+
+export interface ConfirmBoxOptions {
+  title: string;
+  message: string;
+  detail?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  /** 危险操作＝红色确认钮 + 警示图标。 */
+  danger?: boolean;
+  anchor?: string;
+}
+
+/** showPick 的候选项：id 唯一（作 React key / 命中判定），label 主文案。 */
+export interface QuickPickItem {
+  id: string;
+  label: string;
+  description?: string;
+  detail?: string;
+}
+
+export interface PickBoxOptions<T extends QuickPickItem> {
+  title?: string;
+  placeHolder?: string;
+  items: T[];
+  /** 过滤匹配范围：只 label（缺省）／label+description。 */
+  matchOn?: 'label' | 'labelDescription';
+  anchor?: string;
+}
+
+// ── 纯函数：VS Code 风模糊过滤（可单测，无 DOM） ──────────────────────────
+
+/**
+ * 子序列模糊匹配打分：query 的每个字符按序在 text 里找；命中首字符 / 连续命中 / 词首命中加权。
+ * 返回分数（越大越靠前），不命中返回 -1。大小写不敏感。
+ */
+export function fuzzyScore(text: string, query: string): number {
+  if (!query) return 0;
+  const hay = text.toLowerCase();
+  const needle = query.toLowerCase();
+  let score = 0;
+  let prev = -2;
+  let h = 0;
+  for (let n = 0; n < needle.length; n++) {
+    const c = needle[n];
+    const at = hay.indexOf(c, h);
+    if (at < 0) return -1;
+    score += 1;
+    if (at === prev + 1) score += 3;                 // 连续命中
+    if (at === 0 || /[\s_\-.(/]/.test(hay[at - 1])) score += 2; // 词首
+    if (text[at] === query[n]) score += 1;           // 大小写完全一致
+    prev = at;
+    h = at + 1;
+  }
+  return score;
+}
+
+/** 过滤 + 按分排序（同分保原序）。query 空＝原样全返。 */
+export function fuzzyFilter<T extends QuickPickItem>(items: T[], query: string, matchOn: 'label' | 'labelDescription' = 'label'): T[] {
+  if (!query.trim()) return items;
+  const scored = items.map((it, i) => {
+    const s = Math.max(fuzzyScore(it.label, query), matchOn === 'labelDescription' ? fuzzyScore(it.description ?? '', query) : -1);
+    return { it, i, s };
+  }).filter((x) => x.s >= 0);
+  scored.sort((a, b) => (b.s - a.s) || (a.i - b.i));
+  return scored.map((x) => x.it);
+}
+
+// ── 模块级单例存储 + 请求队列 ─────────────────────────────────────────────
+
+type Req =
+  | { id: number; kind: 'input'; o: InputBoxOptions; resolve: (v: string | undefined) => void }
+  | { id: number; kind: 'confirm'; o: ConfirmBoxOptions; resolve: (v: boolean) => void }
+  | { id: number; kind: 'pick'; o: PickBoxOptions<QuickPickItem>; resolve: (v: QuickPickItem | undefined) => void };
+
+type Value = string | boolean | QuickPickItem | undefined;
+
+const queue: Req[] = [];
+const listeners = new Set<() => void>();
+let head: Req | null = null;
+let seq = 0;
+
+function notify(): void {
+  head = queue[0] ?? null;
+  for (const l of listeners) l();
+}
+
+/** 订阅（useSyncExternalStore 的出向那半）；交回退订闭包。 */
+export function subscribeQuickInput(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+/** 当前队首请求（无＝null）。快照稳定引用——同一 head 多次读回同一对象。 */
+export function getActiveRequest(): Req | null {
+  return head;
+}
+
+/** 结算队首：出队 → 通知（露出下一颗）→ resolve。layer 键盘/按钮回调走这颗。 */
+export function finishRequest(req: Req, value: Value): void {
+  const i = queue.indexOf(req);
+  if (i >= 0) queue.splice(i, 1);
+  notify();
+  switch (req.kind) {
+    case 'input': req.resolve(typeof value === 'string' ? value : undefined); break;
+    case 'confirm': req.resolve(value === true); break;
+    case 'pick': req.resolve(value && typeof value === 'object' ? (value as QuickPickItem) : undefined); break;
+  }
+}
+
+// Promise 执行器同步跑＝resolve 当场塞进 req，finishRequest 结算时触发（⛔ 第二层包装）。
+
+// ── 三颗一等 API ─────────────────────────────────────────────────────────
+
+/** 弹单行输入；确认回字符串，取消回 undefined。 */
+export function showInput(o: InputBoxOptions): Promise<string | undefined> {
+  return new Promise<string | undefined>((resolve) => {
+    queue.push({ id: ++seq, kind: 'input', o, resolve });
+    notify();
+  });
+}
+
+/** 弹确认框；确认回 true，取消回 false。 */
+export function showConfirm(o: ConfirmBoxOptions): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    queue.push({ id: ++seq, kind: 'confirm', o, resolve });
+    notify();
+  });
+}
+
+/** 弹列表选择；选中回该项，取消回 undefined。 */
+export function showPick<T extends QuickPickItem>(o: PickBoxOptions<T>): Promise<T | undefined> {
+  return new Promise<T | undefined>((resolve) => {
+    queue.push({ id: ++seq, kind: 'pick', o: o as PickBoxOptions<QuickPickItem>, resolve: resolve as (v: QuickPickItem | undefined) => void });
+    notify();
+  });
+}

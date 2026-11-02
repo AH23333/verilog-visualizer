@@ -1,0 +1,207 @@
+/**
+ * QuickInput 服务层的渲染面——订阅模块级单例队列的队首，portal 到 body 渲染。
+ * 风格与既有 modal 对齐：遮罩 `var(--bg-overlay)`・面板 `var(--menu-bg)`・z-[2100]・
+ * data-vv-ok / data-vv-cancel 稳定锚（R241 家族，Playwright 闸门认它）。键盘全流程：
+ *   input   Enter 提交・ESC 取消・Tab 焦点不逃逸
+ *   confirm Enter 确认・ESC 取消・Tab 焦点不逃逸
+ *   pick    ↑/↓ 移动・Enter 选中・ESC 取消・随敲随模糊过滤
+ * 挂载点＝src/app/main.tsx（⛔ 动 IdeShell.tsx）。
+ */
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as RKeyboardEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { TriangleAlert } from 'lucide-react';
+import { t } from '../../i18n';
+import {
+  finishRequest, getActiveRequest, subscribeQuickInput, fuzzyFilter,
+  type InputBoxOptions, type ConfirmBoxOptions, type PickBoxOptions, type QuickPickItem,
+} from './quickInputService';
+
+/** 面板内焦点陷阱：Tab 只在弹窗可聚焦元素间循环，⛔ 逃逸到遮罩后的应用。 */
+function trapTab(e: RKeyboardEvent, panelRef: { current: HTMLElement | null }): void {
+  if (e.key !== 'Tab' || !panelRef.current) return;
+  const nodes = panelRef.current.querySelectorAll<HTMLElement>(
+    'input,button,[tabindex]:not([tabindex="-1"])',
+  );
+  if (nodes.length === 0) return;
+  const first = nodes[0];
+  const last = nodes[nodes.length - 1];
+  const active = document.activeElement;
+  if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+}
+
+const overlayStyle: CSSProperties = { background: 'var(--bg-overlay)' };
+const panelStyle: CSSProperties = { background: 'var(--menu-bg)', borderColor: 'var(--border)' };
+const inputStyle: CSSProperties = {
+  background: 'var(--input-bg)', color: 'var(--text)', border: '1px solid var(--input-border)',
+  borderRadius: 'var(--radius-md)', padding: '7px 10px', fontSize: 'var(--fs-md)', outline: 'none', width: '100%',
+};
+const btnGhost: CSSProperties = { background: 'transparent', borderColor: 'var(--border)', color: 'var(--text-secondary)' };
+
+function InputView({ o, onDone }: { o: InputBoxOptions; onDone: (v: string | undefined) => void }) {
+  const [value, setValue] = useState(o.value ?? '');
+  const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      if (o.selectBasename !== false) {
+        const v = el.value;
+        const dot = v.lastIndexOf('.');
+        el.setSelectionRange(0, dot > 0 ? dot : v.length);
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [o.selectBasename]);
+
+  const submit = () => {
+    const trimmed = value.trim();
+    if (!trimmed) { setError(t('名称不能为空。')); return; }
+    const err = o.validate?.(trimmed) ?? null;
+    if (err) { setError(err); return; }
+    onDone(trimmed);
+  };
+
+  return (
+    <div className="fixed inset-0 z-[2100] flex items-center justify-center" style={overlayStyle} onClick={() => onDone(undefined)}>
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-label={o.title ?? o.prompt ?? 'input'}
+        data-fs-dialog={o.anchor}
+        className="animate-fade-in w-[400px] max-w-[92vw] rounded-xl border shadow-2xl" style={panelStyle}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onDone(undefined); } trapTab(e, panelRef); }}>
+        <div className="px-5 pt-4 pb-2">
+          {o.title && <span className="text-[var(--fs-lg)] font-semibold" style={{ color: 'var(--text)' }}>{o.title}</span>}
+        </div>
+        <div className="px-5 pb-4 flex flex-col gap-2">
+          {o.prompt && <label className="text-[var(--fs-sm)]" style={{ color: 'var(--text-secondary)' }}>{o.prompt}</label>}
+          <input
+            ref={inputRef}
+            value={value}
+            placeholder={o.placeHolder}
+            style={{ ...inputStyle, borderColor: error ? 'var(--danger)' : 'var(--input-border)' }}
+            onChange={(e) => { setValue(e.target.value); setError(null); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }}
+          />
+          {error && <span className="text-[var(--fs-sm)]" style={{ color: 'var(--danger)' }}>{error}</span>}
+          <div className="flex justify-end gap-2 mt-2">
+            <button data-vv-cancel="" onClick={() => onDone(undefined)}
+              className="px-4 h-[28px] rounded-md border cursor-pointer text-[var(--fs-md)]" style={btnGhost}>
+              {o.cancelLabel ?? t('取消')}
+            </button>
+            <button data-vv-ok="" onClick={submit}
+              className="px-4 h-[28px] rounded-md border-0 cursor-pointer text-[var(--fs-md)] font-semibold text-white"
+              style={{ background: 'var(--accent)' }}>
+              {o.confirmLabel ?? t('确定')}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ConfirmView({ o, onDone }: { o: ConfirmBoxOptions; onDone: (v: boolean) => void }) {
+  const okRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { const timer = setTimeout(() => okRef.current?.focus(), 0); return () => clearTimeout(timer); }, []);
+
+  return (
+    <div className="fixed inset-0 z-[2100] flex items-center justify-center" style={overlayStyle} onClick={() => onDone(false)}>
+      <div ref={panelRef} role="alertdialog" aria-modal="true" aria-label={o.title}
+        data-quick-confirm={o.anchor ?? ''}
+        className="animate-fade-in w-[420px] max-w-[92vw] rounded-xl border shadow-2xl" style={panelStyle}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') { e.preventDefault(); onDone(false); }
+          else if (e.key === 'Enter' && e.target === panelRef.current) { e.preventDefault(); onDone(true); }
+          trapTab(e, panelRef);
+        }}>
+        <div className="px-5 pt-4 pb-1 flex items-center gap-2.5">
+          {o.danger && <TriangleAlert size={17} style={{ color: 'var(--danger)', flexShrink: 0 }} />}
+          <span className="text-[var(--fs-lg)] font-semibold" style={{ color: 'var(--text)' }}>{o.title}</span>
+        </div>
+        <div className="px-5 pb-4">
+          <p className="text-[var(--fs-md)] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>{o.message}</p>
+          {o.detail && <p className="text-[var(--fs-sm)] mt-1.5 mb-0 font-mono break-all" style={{ color: 'var(--text-muted)' }}>{o.detail}</p>}
+          <div className="flex justify-end gap-2 mt-4">
+            <button data-vv-cancel="" onClick={() => onDone(false)}
+              className="px-4 h-[28px] rounded-md border cursor-pointer text-[var(--fs-md)]" style={btnGhost}>
+              {o.cancelLabel ?? t('取消')}
+            </button>
+            <button data-vv-ok="" ref={okRef} onClick={() => onDone(true)}
+              className="px-4 h-[28px] rounded-md border-0 cursor-pointer text-[var(--fs-md)] font-semibold text-white"
+              style={{ background: o.danger ? 'var(--danger)' : 'var(--accent)' }}>
+              {o.confirmLabel ?? t('确定')}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>; onDone: (v: T | undefined) => void }) {
+  const [query, setQuery] = useState('');
+  const [index, setIndex] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const items = useMemo(() => fuzzyFilter(o.items, query, o.matchOn ?? 'label'), [o.items, query, o.matchOn]);
+
+  useEffect(() => { const timer = setTimeout(() => inputRef.current?.focus(), 0); return () => clearTimeout(timer); }, []);
+  useEffect(() => { setIndex((i) => Math.min(Math.max(0, i), Math.max(0, items.length - 1))); }, [items.length]);
+
+  const pick = (it: T | undefined) => onDone(it);
+  const onKey = (e: RKeyboardEvent) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setIndex((i) => Math.min(i + 1, items.length - 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setIndex((i) => Math.max(i - 1, 0)); }
+    else if (e.key === 'Enter') { e.preventDefault(); pick(items[index]); }
+    else if (e.key === 'Escape') { e.preventDefault(); pick(undefined); }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[2100] flex items-center justify-center" style={overlayStyle} onClick={() => pick(undefined)}>
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-label={o.title ?? 'pick'}
+        data-quick-pick={o.anchor ?? ''}
+        className="animate-fade-in w-[420px] max-w-[92vw] rounded-xl border shadow-2xl flex flex-col overflow-hidden" style={panelStyle}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => trapTab(e, panelRef)}>
+        {o.title && <div className="px-4 pt-3 pb-1"><span className="text-[var(--fs-md)] font-semibold" style={{ color: 'var(--text)' }}>{o.title}</span></div>}
+        <div className="px-3 py-2" style={{ borderBottom: '1px solid var(--border)' }}>
+          <input ref={inputRef} value={query} placeholder={o.placeHolder} style={inputStyle}
+            onChange={(e) => { setQuery(e.target.value); setIndex(0); }} onKeyDown={onKey} />
+        </div>
+        <div className="overflow-y-auto" style={{ maxHeight: 320 }}>
+          {items.length === 0
+            ? <div className="px-4 py-6 text-center text-[var(--fs-md)]" style={{ color: 'var(--text-muted)' }}>{t('没有匹配的项')}</div>
+            : items.map((it, i) => (
+              <button key={it.id} data-quick-pick-item={it.id} onClick={() => pick(it)}
+                onMouseEnter={() => setIndex(i)}
+                className="w-full text-left px-4 py-2 cursor-pointer border-0 block"
+                style={{ background: i === index ? 'var(--surface-hover)' : 'transparent', color: 'var(--text)' }}>
+                <span className="text-[var(--fs-md)]" style={{ fontWeight: 500 }}>{it.label}</span>
+                {it.description && <span className="ml-2 text-[var(--fs-sm)]" style={{ color: 'var(--text-muted)' }}>{it.description}</span>}
+                {it.detail && <div className="text-[var(--fs-sm)] font-mono break-all" style={{ color: 'var(--text-muted)' }}>{it.detail}</div>}
+              </button>
+            ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ActiveView({ req }: { req: NonNullable<ReturnType<typeof getActiveRequest>> }): ReactNode {
+  if (req.kind === 'input') return <InputView o={req.o} onDone={(v) => finishRequest(req, v)} />;
+  if (req.kind === 'confirm') return <ConfirmView o={req.o} onDone={(v) => finishRequest(req, v)} />;
+  return <PickView o={req.o} onDone={(v) => finishRequest(req, v)} />;
+}
+
+/** 服务层渲染入口：挂到 main.tsx（portal 到 body，⛔ 占布局）。 */
+export default function QuickInputLayer(): ReactNode {
+  const active = useSyncExternalStore(subscribeQuickInput, getActiveRequest, getActiveRequest);
+  if (!active) return null;
+  return createPortal(<ActiveView key={active.id} req={active} />, document.body);
+}
