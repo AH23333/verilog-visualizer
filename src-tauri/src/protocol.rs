@@ -12,7 +12,7 @@ use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use serde_json::{json, Value};
 use std::fs;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_dialog::DialogExt;
@@ -2729,7 +2729,11 @@ fn gate_rpc(method: &str, args: &Value, contract: &Value, grants: &crate::gates:
 }
 
 // 写正文的桌面镜像：与扩展壳 `fs.writeTextFile`（toolsFs）同一套拒单——**跳目录／帽**两颗照旧
-// 与正本同值（SCAN_EXCLUDE_DIRS ← projectScan·帽同读 256KB，tauriMirror 钉同值）；**射程那颗 R386 撤了**：
+// 与正本同值（SCAN_EXCLUDE_DIRS ← projectScan；tauriMirror 钉同值）；**射程那颗 R386 撤了**：
+// ⚠ 写帽已从 256KB 提到 2MB 与读帽对齐（读写不对称的"打得开・改得动・存不了"：300KB 的档
+// readAnyText/readSource 2MB 吃得下、Ctrl+S 走这颗 256KB 当场 TOO_LARGE）。两壳同修（toolsFs 正本
+// 同值），⛔ 只抬桌面一头（漂移闸①-c 钉的就是两颗同值）。错误码形状⛔ 变：超帽仍 TOO_LARGE，
+// 句子仍由 `write_text_at` 点名"{} 字节超帽 {}"（读数随常量走，⛔ 第二套说明书）。
 // 用户令＝统一文件栏点开任意文本文件都要可编辑（.json 配置档是头号正主——仿 VS Code 装扩展后的效果）。
 // ⚠ 为什么敢撤：白名单原来承担的"域界保护"**转移**给了域过滤——编译画布的读通道 `readSource`
 // 仍只认 `is_bridge_readable`（编译域 ∪ 沙盒域），`listSources` 仍只列 VERILOG_EXT：工程里与电路
@@ -2737,7 +2741,7 @@ fn gate_rpc(method: &str, args: &Value, contract: &Value, grants: &crate::gates:
 // ⚠ 扩展壳那颗 fs.writeTextFile 工具（MCP/tool 线）的白名单**照旧**＝toolsFs 正本不动，桌面⛔ 再镜像它
 //（tauriMirror ①-c 改判成"反复活钉"：桌面写面⛔ 再长出射程白名单）。MCP 桥这颗与 RPC 同一实现体
 //（mcpserver::fs.writeTextFile → write_text_at），放宽随实现体走＝桌面 agent 也读得动 .json 配置。
-const TEXT_WRITE_CAP: u64 = 256 * 1024;
+const TEXT_WRITE_CAP: u64 = 2048 * 1024;   // 2MB＝读帽档（SOURCE_READ_CAP_BYTES·READ_ANY_BYTES_CAP 同值）；写成 2048*1024 让漂移闸①-c 的两因子乘积完整读出
 // R368（审查 P0-4）：文件操作族四颗的随行帽——递归删除要**整棵树先进快照网**才许删（删了没档比不删更坏），
 // 网吃得下就整棵进（同一颗 seq、一行 index 一颗档），吃不下就整颗拒删（拆成逐档删，每一颗都留版）。
 // 两颗帽都是产品裁量（与 SCAN_CAP 同族的"够用且⛔ 让 .vv/ 长成盘洞"），由 delete_path_at 的拒单句子点名。
@@ -3714,20 +3718,83 @@ pub(crate) struct SpawnFx<'a> {
     pub(crate) open_doc: &'a dyn Fn(&str),
 }
 
+// ── panic 兜底（两层）：全局 hook 落日志 ＋ dispatch 入口 catch_unwind 回信封 ──────────────
+// 为什么两层各管一头：hook 是**留痕层**——所有线程（watcher・agent・doc 通道・RPC）panic 都
+// 落一行 `<工程根>/.vv/logs/panic-<本地日>.jsonl`（与 `.vv/audit/trace-*.jsonl` 同树不同档，
+// ⛔ 互相覆写；档名族与 compile.log/problems.json 同目录同住）；catch_unwind 是**信封层**——
+// RPC 这一路的 panic 不再让 task 静默死掉，前端拿到 HOST_PANIC 回执（带 payload 摘要＋trace），
+// ⛔ 干等 20 秒超时（vscodeHost 那颗定时器）。hook 在 catch_unwind 展开**之前**触发 ⇒ 一次
+// RPC panic 落一行日志・回一封信封・审计账一行（verdict=error），三处各就各位。
+static PANIC_LOG_ROOT: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
+
+/// setup 钉一次工程根（project_dir 在进程生命周期内不变，main.rs::AppState 注）；
+/// 钉不上（⛔ 工程启动即 panic）＝hook 退化成只 stderr 留痕——兜底自己⛔ 再 panic（双 panic＝abort）。
+pub(crate) fn note_panic_root(root: &Path) {
+    if let Ok(mut g) = PANIC_LOG_ROOT.lock() { *g = Some(root.to_path_buf()); }
+}
+
+/// panic payload 折成可读串（两种常见形 `&str`/`String`；别的类型如实说，⛔ 冒充 payload 内容）。
+fn panic_payload_str(payload: &(dyn std::any::Any + Send)) -> String {
+    if let Some(s) = payload.downcast_ref::<&str>() { (*s).to_string() }
+    else if let Some(s) = payload.downcast_ref::<String>() { s.clone() }
+    else { "<payload 非字符串>".to_string() }
+}
+
+/// 装全局 panic hook（main 顶上一颗；⛔ 在单测里装完不还原——harness 的默认 hook 是报失败的地基）。
+pub(crate) fn install_panic_hook() {
+    std::panic::set_hook(Box::new(|info| {
+        let thread = std::thread::current().name().unwrap_or("<unnamed>").to_string();
+        let location = info.location()
+            .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
+            .unwrap_or_else(|| "<unknown>".to_string());
+        let payload = panic_payload_str(info.payload());
+        eprintln!("[vv-host] panic: thread={thread} at {location}: {payload}");
+        let root = match PANIC_LOG_ROOT.lock().ok().and_then(|g| g.clone()) {
+            Some(r) => r,
+            None => return,   // 没钉根＝盘上无处落，stderr 那一行已经说了。
+        };
+        let line = json!({
+            "ts": chrono::Utc::now().to_rfc3339(),
+            "thread": thread, "location": location, "payload": payload,
+        }).to_string();
+        let dir = logs_dir(&root);
+        if fs::create_dir_all(&dir).is_err() { return; }
+        let path = dir.join(format!("panic-{}.jsonl", crate::audit::today()));
+        if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(&path) {
+            let _ = writeln!(f, "{line}");
+        }
+    }));
+}
+
 fn rpc_reply(root: &Path, parsed: &Value, push: &dyn Fn(&str), fx: &SpawnFx) -> Value {
     let id = parsed.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let method = parsed.get("method").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let args = parsed.get("args").cloned().unwrap_or(Value::Null);
     let t0 = std::time::Instant::now();
     let trace = trace_id();
-    let contract = crate::gates::effective(root).contract;
-    let grants = crate::gates::grants_effective(root, &contract);
-    let (verdict, envelope) = match gate_rpc(&method, &args, &contract, &grants) {
-        Err(e) => (crate::gates::verdict_for(&err_code(&e).unwrap_or("BAD_ARGS")), failure_envelope(&id, &e)),
-        Ok(()) => match dispatch(root, &method, args.clone(), push, fx) {
-            Ok(data) => ("auto", json!({ "vvh": "res", "id": id, "ok": true, "data": data })),
-            Err(e) => (crate::gates::verdict_for(&err_code(&e).unwrap_or("HANDLER_ERROR")), failure_envelope(&id, &e)),
-        },
+    // dispatch 入口的兜底闸：闸账折叠＋gate_rpc＋handler 整段进 catch_unwind（闸那半也可能 panic
+    // ——effective 读盘折表，⛔ 只包 handler 半截留半截裸）。AssertUnwindSafe 的理由：闭包经
+    // push/fx 六臂够到 AppState 的 Mutex（内部可变性），编译器证不了 UnwindSafe；而 panic 后
+    // 被毒化的那颗锁，下一枪 lock().unwrap() 照样 panic ⇒ 仍被这一层接住折成 HOST_PANIC——
+    // 退化但诚实的脸（⛔ 改成 abort：那会让整个壳陪葬，正是本缺陷的反面）。
+    let guarded = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let contract = crate::gates::effective(root).contract;
+        let grants = crate::gates::grants_effective(root, &contract);
+        match gate_rpc(&method, &args, &contract, &grants) {
+            Err(e) => (crate::gates::verdict_for(&err_code(&e).unwrap_or("BAD_ARGS")), failure_envelope(&id, &e)),
+            Ok(()) => match dispatch(root, &method, args.clone(), push, fx) {
+                Ok(data) => ("auto", json!({ "vvh": "res", "id": id, "ok": true, "data": data })),
+                Err(e) => (crate::gates::verdict_for(&err_code(&e).unwrap_or("HANDLER_ERROR")), failure_envelope(&id, &e)),
+            },
+        }
+    }));
+    let (verdict, envelope) = match guarded {
+        Ok(pair) => pair,
+        Err(payload) => {
+            let summary: String = panic_payload_str(payload.as_ref()).chars().take(300).collect();
+            let e = errf("HOST_PANIC", format!("宿主处理这枪时 panic：{summary}（现场见 .vv/logs/panic-*.jsonl，对账拿 trace）"));
+            (crate::gates::verdict_for("HOST_PANIC"), failure_envelope(&id, &e))
+        }
     };
     let note = envelope.get("error").and_then(|v| v.as_str()).map(|s| s.chars().take(180).collect::<String>()).unwrap_or_default();
     log(root, &method, verdict, t0.elapsed().as_micros(), &trace, &args, if note.is_empty() { None } else { Some(&note) }, "desktop", "ui");
@@ -3848,6 +3915,11 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &Sp
                 Err(errf("NOT_FOUND", "那颗审批不在途（已答过/已超时/id 错）——浮卡自收，⛔ 重复结算"))
             }
         }
+        // panic 兜底（任务二）的测试探针：cfg(test) ⇒ 生产二进制里⛔ 这颗。名字带下划线＝
+        // tauriMirror 的 `"([a-zA-Z]+)" =>` 臂抽取天然对它失明（⛔ 污染两壳名册等式）；
+        // 契约查无此 ref ⇒ gate_rpc 放过、check_required 无册 ⇒ 打到这颗臂当场 panic 正主。
+        #[cfg(test)]
+        "__panic_probe" => { panic!("vv-panic-probe-payload") }
         _ => Err(unknown_method(method)),
     }
 }
@@ -4755,6 +4827,33 @@ mod write_tests {
         }
     }
 
+    // ── panic 兜底（任务二）：信封层＋留痕层，无头 cargo 量得到 ──────────────────────
+    #[test]
+    fn dispatch_panic_becomes_host_panic_envelope_and_lands_in_vv_logs() {
+        let root = std::env::temp_dir().join(format!("vv-panic-{}-{}", std::process::id(), trace_id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        note_panic_root(&root);
+        let prev = std::panic::take_hook();
+        install_panic_hook();
+        let env = rpc_reply(&root,
+            &json!({ "vvh": "req", "id": "pp1", "method": "__panic_probe", "args": {} }),
+            &|_op| {}, &dead_fx());
+        std::panic::set_hook(prev);
+        assert_eq!(env["code"], json!("HOST_PANIC"), "panic 要回结构化信封（⛔ 静默死＝前端干等 20s）: {env}");
+        assert_eq!(env["id"], json!("pp1"), "信封要对着这一枪的 id（前端的等待者才接得住）");
+        assert!(env["error"].as_str().unwrap().contains("vv-panic-probe-payload"), "信封要带 payload 摘要");
+        assert!(env["trace"].is_string(), "信封要带 trace（前端拿它对账 .vv/audit）");
+        let raw = fs::read_to_string(logs_dir(&root).join(format!("panic-{}.jsonl", crate::audit::today())))
+            .expect("panic hook 要落一行 .vv/logs/panic-<本地日>.jsonl");
+        assert!(raw.contains("vv-panic-probe-payload"), "日志行要带 payload");
+        assert!(raw.contains("protocol.rs"), "日志行要带位置（file:line:col）");
+        let audit_raw = fs::read_to_string(root.join(".vv").join("audit").join(format!("trace-{}.jsonl", crate::audit::today())))
+            .expect("HOST_PANIC 这一枪审计账也要有行（终结『没回执』）");
+        assert!(audit_raw.contains("HOST_PANIC"), "审计 note 要折出错误码：{audit_raw}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
     // ── R412／MAP#10：桌面 reveal 门（同一颗 explorer 腿，路径改由调用方交根相对名）──────
     // 拒单那半 cargo 真打；成功那半"explorer 真开窗"只有真机量得到（§6 点验单同 R212 那一格），
     // 这里能证的是：效应交到了 `fx.open_path` 那颗缝上、实参是 `/select,`＋反斜杠、回包说得出亮的是哪颗。
@@ -5658,6 +5757,10 @@ mod write_tests {
         assert!(write_text_at(&root, "node_modules/x.v", "x", false, "writeTextFile").expect_err("依赖目录要拒").contains("跳过"));
         assert!(write_text_at(&root, ".gitly/x.v", "x", false, "writeTextFile").expect_err("点开头目录要拒").contains("跳过"));
         assert!(write_text_at(&root, "sub/gone.v", "x", false, "writeTextFile").expect_err("父目录不在要喊住").starts_with("[API_NOT_FOUND]"));
+        // 读写帽对齐（任务一）钉：旧 256KB 写帽下这格＝"打得开・改得动・存不了"正主（读帽 2MB
+        // 吃得下、写帽当场拒）。现在 300KB 要写得进；而帽⛔ 拆——2MB+1 照样 TOO_LARGE（错误码语义不变）。
+        let mid = "x".repeat(300 * 1024);
+        assert_eq!(write_text_at(&root, "mid.v", &mid, false, "writeTextFile").expect("300KB 在读写帽（2MB）以内要写得进")["bytes"], json!(mid.len()));
         let big = "x".repeat((TEXT_WRITE_CAP + 1) as usize);
         assert!(write_text_at(&root, "big.v", &big, false, "writeTextFile").expect_err("超帽要拒").starts_with("[API_TOO_LARGE]"));
         fs::remove_dir_all(&root).ok();

@@ -439,10 +439,16 @@ fn spawn_project_watcher(app: tauri::AppHandle, root: PathBuf) {
 }
 
 fn main() {
+    // panic 兜底·留痕层（任务二）：所有线程的 panic 都落 `.vv/logs/panic-<本地日>.jsonl`＋stderr；
+    // RPC 路的信封层兜底在 protocol.rs::rpc_reply 的 catch_unwind（HOST_PANIC）。
+    protocol::install_panic_hook();
     let started_at = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        // 任务三：窗口尺寸/位置/最大化态持久化（档落 app_config_dir/.window-state.json，
+        // 关窗落盘・建窗还原——1280×800 那份配置从此只是**首次启动**的默认脸）。
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(AppState {
             project_dir: Mutex::new(started_at.clone()),
             open_doc: Mutex::new(None),
@@ -456,6 +462,8 @@ fn main() {
             let (root, source) = resolve_startup_root(&norm(&started_at), &norm(&exe_dir_of_this_process()), saved.as_deref());
             let _ = STARTUP_ROOT_SOURCE.set(source);
             *app.state::<AppState>().project_dir.lock().unwrap() = root.clone();
+            // panic 兜底·留痕层的落点根（本进程 project_dir 不再变，见 AppState 注）。
+            protocol::note_panic_root(&root);
             // R371／#202：工程文件 watcher（每进程一颗——外部改盘 → fsChanged 推送 → 壳自动刷新）。
             // project_dir 在本进程生命周期内不变（spawn 新进程＝各自一颗，见 AppState 注），起在
             // setup＝监视点钉的就是这颗根。

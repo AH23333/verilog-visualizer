@@ -11,6 +11,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+# 任务三：窗口尺寸/位置/最大化态持久化（v2 官方插件；纯 Rust 侧注册，webview ⛔ 按它 ⇒ capabilities 不动）。
+tauri-plugin-window-state = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision"] }
 base64 = "0.22"

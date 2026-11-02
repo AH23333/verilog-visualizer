@@ -3661,7 +3661,7 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
       [{ uri: 'dist/gen.v', content: 'z\n' }, 'BAD_REQUEST'],
       [{ uri: 'D:/other/gen.v', content: 'z\n' }, 'BAD_REQUEST'],
       [{ uri: 'nope/gen.v', content: 'z\n' }, 'NOT_FOUND'],
-      [{ uri: 'big.v', content: 'a'.repeat(256 * 1024 + 1) }, 'TOO_LARGE'],
+      [{ uri: 'big.v', content: 'a'.repeat(2048 * 1024 + 1) }, 'TOO_LARGE'],   // 写帽 2MB（与读帽对齐）；超帽那颗仍要报 TOO_LARGE——帽没拆
     ] as const) {
       const r = await grab({ ...args });
       expect(r.err?.code, `${JSON.stringify(args)} 那张脸报了 ${r.err?.code ?? '成功'}`).toBe(code);

@@ -14,11 +14,11 @@
 //   桌面下限表 `gates::hint_for`；⛔ 压成一层。夹具里的 `hintRequired` 钉的是"每码必有非空
 //   hint"这颗全称命题（桌面侧由 cargo 夹具臂断言）。
 
-/** 两壳拒单码的并集：扩展 `ToolError['code']` ∪ 桌面 `errf` 码表（`IO_ERROR` 仅桌面，`VALUE_REJECTED` 两壳同用）。 */
+/** 两壳拒单码的并集：扩展 `ToolError['code']` ∪ 桌面 `errf` 码表（`IO_ERROR` 仅桌面，`VALUE_REJECTED` 两壳同用，`HOST_PANIC` 仅桌面＝dispatch 入口 catch_unwind 折出的那格）。 */
 export type ApiErrorCode =
   | 'NOT_REGISTERED' | 'SURFACE_DENIED' | 'NOT_GRANTED' | 'NOT_APPROVED'
   | 'BAD_ARGS' | 'BAD_REQUEST' | 'NOT_FOUND' | 'VALUE_REJECTED' | 'TOO_LARGE'
-  | 'IO_ERROR' | 'HANDLER_ERROR' | 'ALLOW_CLOSED';
+  | 'IO_ERROR' | 'HANDLER_ERROR' | 'ALLOW_CLOSED' | 'HOST_PANIC';
 
 /** 拒单码 → 审计 verdict（#137 那张表的全量形）。 */
 export const CODE_VERDICTS: Record<ApiErrorCode, string> = {
@@ -36,6 +36,10 @@ export const CODE_VERDICTS: Record<ApiErrorCode, string> = {
   // 但**码**自成一格：账上那句 [API_*] 机读码要分得开「人摇了头」与「闸本来就锁着」。
   ALLOW_CLOSED: 'denied',
   HANDLER_ERROR: 'error',
+  // 桌面 dispatch 入口 catch_unwind 折出的那格（宿主 handler panic＝工具内部炸的更狠形：task 本来会静默死）
+  // ——verdict 与 HANDLER_ERROR 同档 `error`，但**码**自成一格：账上分得开「handler 交了错」与「线程当场塌了」，
+  // 现场细节在 `.vv/logs/panic-<本地日>.jsonl`（位置/payload/线程名），对账拿信封里的 trace。
+  HOST_PANIC: 'error',
 };
 
 /** 折一颗码；未知码落 `error`（与两壳"兜底一律 error"同档——新码没进表＝先落 error 再补表，⛔ 瞎猜一格）。 */

@@ -70,6 +70,12 @@
       "hintRequired": true
     },
     {
+      "name": "宿主 handler panic＝error（桌面 catch_unwind 折的信封；现场见 .vv/logs/panic-*.jsonl）",
+      "code": "HOST_PANIC",
+      "verdict": "error",
+      "hintRequired": true
+    },
+    {
       "name": "未知码回落＝error（新码没进表＝先落 error 再补表，⛔ 瞎猜一格）",
       "code": "SOME_NEW_CODE",
       "verdict": "error",

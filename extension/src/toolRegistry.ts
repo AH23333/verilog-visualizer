@@ -82,7 +82,8 @@ export function __resetRegistryForTest(): void { registry.clear(); }
 export class ToolError extends Error {
   // R252／#177：ALLOW_CLOSED＝T3 开关拦的结构性拒绝（与「人没点头」分格，靠机读码）。
   constructor(readonly code: 'NOT_REGISTERED' | 'SURFACE_DENIED' | 'NOT_GRANTED' | 'NOT_APPROVED' | 'BAD_ARGS'
-    | 'NOT_FOUND' | 'VALUE_REJECTED' | 'TOO_LARGE' | 'HANDLER_ERROR' | 'BAD_REQUEST' | 'ALLOW_CLOSED', message: string,
+    | 'NOT_FOUND' | 'VALUE_REJECTED' | 'TOO_LARGE' | 'HANDLER_ERROR' | 'BAD_REQUEST' | 'ALLOW_CLOSED'
+    | 'HOST_PANIC', message: string,
     readonly traceId: string = '', readonly hint?: string) { super(message); }
 }
 

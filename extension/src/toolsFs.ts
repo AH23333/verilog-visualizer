@@ -23,8 +23,10 @@ const uriOut = (u: vscode.Uri): { uri: string } => ({ uri: u.fsPath.replace(/\\/
 /** `fs.writeTextFile` 的射程：Verilog 源码＋说明文本（R190）。结构化那份真相⛔ 从这里写——见那颗工具里的注释。
  *  R163-A 导出＝桌面桥 `host.writeTextFile`（dispatch）共用这一颗主人，⛔ 两处各写一份。 */
 export const SOURCE_WRITE_EXT = ['v', 'sv', 'vh', 'svh', 'md', 'txt'];
-/** 正文帽＝与读那一族同一档（现读 `res.parseFile` 用 256KB），写这一侧⛔ 更大＝一次调用把整盘内存搬进文件。 */
-const TEXT_WRITE_CAP = 256 * 1024;
+/** 正文帽＝与读那一族同一档（本壳读帽正本 `SOURCE_READ_CAP_BYTES`＝2MB）。
+ *  旧值 256KB 与读帽不对称：300KB 的档编辑器打得开（走 2MB 读帽）、Ctrl+S 走这颗当场 TOO_LARGE
+ *  ＝"打得开・改得动・存不了"。提到 2MB 与读帽对齐；Rust 镜像同值由 tauriMirror ①-c 钉。 */
+const TEXT_WRITE_CAP = 2048 * 1024;
 
 /** 上账入口（activate 调一次；重复调用幂等跳过）。 */
 export function registerFilesystemTools(): void {

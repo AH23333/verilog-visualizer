@@ -35,7 +35,12 @@
           document.body.classList.add(cls);
           window.acquireVsCodeApi = function () {
             return {
-              postMessage: function (msg) { tauri.core.invoke('vvh_request', { msg: JSON.stringify(msg) }); },
+              postMessage: function (msg) {
+                // 任务二闭环（前端侧唯一一处）：invoke 本身被拒（IPC/序列化层炸）时⛔ 留悬挂 promise——
+                // 业务失败另有信封接收者，这一句只兜"连命令都没进去"的那种死法，控制台留一行可读的。
+                var p = tauri.core.invoke('vvh_request', { msg: JSON.stringify(msg) });
+                if (p && p.catch) p.catch(function (e) { console.error('[vv-bridge] vvh_request invoke 失败:', e); });
+              },
               getState: function () { return {}; },
               setState: function () {},
             };

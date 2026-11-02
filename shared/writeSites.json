@@ -179,6 +179,13 @@
       "why": "R386（#202 三栏资源管理器·全量文件系统语义）"
     },
     {
+      "file": "src-tauri/src/protocol.rs",
+      "n": 16,
+      "at": "OpenOptions::new()",
+      "what": "panic 留痕一行落 `.vv/logs/panic-<本地日>.jsonl`（全局 hook 那一发：位置/payload/线程名；写不成＝闷声退化成只 stderr，⛔ 兜底自己再 panic）",
+      "class": "诊断留档"
+    },
+    {
       "file": "src-tauri/src/snapshots.rs",
       "n": 1,
       "at": "Err(_) => return fs::write(path, bytes)",
