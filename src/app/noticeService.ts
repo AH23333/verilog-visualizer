@@ -12,15 +12,28 @@
  *   · 帽 MAX_VISIBLE＝5：超了挤最旧（VS Code 通知堆同样有界——⛔ 无界堆叠）。
  *   · 自动退缺省 6000ms（R422 行为原样）；点击关＝dismiss；句柄 closed 在退场时 resolve。
  * 纯逻辑无 DOM（node 里可跑真单测）；颜色语义归渲染层（severity 只是数据）。
+ *
+ * 批次⑤（用户裁决：收编——一致性 > API 最小）：加 action（按钮文案+回调）与 sticky（不自退）
+ *   两颗可选项，SandboxCanvas 的第二套浮动提示（data-sandbox-toast）迁入本服务。
+ *   向后兼容＝现有调用点零改动照常工作（新字段全可选、缺省行为逐字不变）；
+ *   ⛔ 悬挂回调：快照里的 run 带守卫——提示被挤掉/关闭/自退后调 run＝no-op，
+ *   dismiss 时同时摘掉 Entry 上的回调引用（捕获的上下文早释放）。
  */
 
 export type NoticeSeverity = 'info' | 'warn' | 'error';
 
+/** 提示上的一颗按钮（R213 沙盒 toast 同款形）：渲染层点击＝run 后 dismiss。 */
+export interface NoticeAction { label: string; run: () => void }
+
 export interface NoticeOptions {
   /** 缺省 info；error/warn 由渲染层换边框警示色（走 --ide-* 令牌带回落）。 */
   severity?: NoticeSeverity;
-  /** 自动退时长（ms），缺省 6000。 */
+  /** 自动退时长（ms），缺省 6000；sticky＝true 时不生效（⛔ 计时）。 */
   timeoutMs?: number;
+  /** 批次⑤：带一颗动作钮（只有导出成功这类「来得及点」的场合用）。 */
+  action?: NoticeAction;
+  /** 批次⑤：不自退——挂在栈上直到用户点击关/句柄 dismiss/被帽挤。 */
+  sticky?: boolean;
 }
 
 /** showNotice 的句柄：dismiss 即撤（closed 随之 resolve）；重复 dismiss＝no-op。 */
@@ -35,10 +48,18 @@ export interface NoticeSnapshot {
   id: number;
   text: string;
   severity: NoticeSeverity;
+  /** 批次⑤：动作钮（label + 守卫过的 run——Entry 已不在队＝no-op，⛔ 退场后回调还能响）。 */
+  action?: { label: string; run: () => void };
 }
 
-interface Entry extends NoticeSnapshot {
-  timer: ReturnType<typeof setTimeout>;
+interface Entry {
+  id: number;
+  text: string;
+  severity: NoticeSeverity;
+  /** 原始回调（快照里的 run 是带守卫的包装；dismiss 时摘掉＝不留悬挂捕获）。 */
+  action?: NoticeAction;
+  /** sticky＝null 计时器（⛔ 挂一个永不响的空 setTimeout 装样子）。 */
+  timer: ReturnType<typeof setTimeout> | null;
   resolveClosed: () => void;
   closed: Promise<void>;
 }
@@ -52,7 +73,12 @@ const listeners = new Set<() => void>();
 let seq = 0;
 
 function rebuild(): void {
-  snapshot = entries.map((e) => ({ id: e.id, text: e.text, severity: e.severity }));
+  snapshot = entries.map((e) => ({
+    id: e.id, text: e.text, severity: e.severity,
+    ...(e.action
+      ? { action: { label: e.action.label, run: () => { if (entries.some((x) => x.id === e.id)) e.action?.run(); } } }
+      : {}),
+  }));
 }
 
 function notify(): void {
@@ -75,7 +101,8 @@ export function dismissNotice(id: number): void {
   const i = entries.findIndex((e) => e.id === id);
   if (i < 0) return;
   const [e] = entries.splice(i, 1);
-  clearTimeout(e.timer);
+  if (e.timer) clearTimeout(e.timer);
+  e.action = undefined;   // 批次⑤：摘回调（守卫已让悬挂调用 no-op，这里连捕获链也早断）
   rebuild();
   notify();
   e.resolveClosed();
@@ -88,12 +115,14 @@ export function dismissNotice(id: number): void {
 export function showNotice(text: string, options: NoticeOptions = {}): NoticeHandle {
   const severity = options.severity ?? 'info';
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const sticky = options.sticky ?? false;
 
   const dup = entries.find((e) => e.text === text);
   if (dup) {
-    clearTimeout(dup.timer);
+    if (dup.timer) clearTimeout(dup.timer);
     dup.severity = severity;
-    dup.timer = setTimeout(() => dismissNotice(dup.id), timeoutMs);
+    dup.action = options.action;   // 重入以最新 options 为准（sticky/action 同理——一句一钮不叠影）
+    dup.timer = sticky ? null : setTimeout(() => dismissNotice(dup.id), timeoutMs);
     rebuild();
     notify();
     return { id: dup.id, dismiss: () => dismissNotice(dup.id), closed: dup.closed };
@@ -103,8 +132,8 @@ export function showNotice(text: string, options: NoticeOptions = {}): NoticeHan
   const closed = new Promise<void>((res) => { resolveClosed = res; });
   const id = ++seq;
   const entry: Entry = {
-    id, text, severity, closed,
-    timer: setTimeout(() => dismissNotice(id), timeoutMs),
+    id, text, severity, action: options.action, closed,
+    timer: sticky ? null : setTimeout(() => dismissNotice(id), timeoutMs),
     resolveClosed,
   };
   entries.push(entry);

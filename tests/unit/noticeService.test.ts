@@ -120,3 +120,67 @@ describe('noticeService 订阅与 severity', () => {
     expect(getActiveNotices()[0].severity).toBe('info');
   });
 });
+
+describe('批次⑤ noticeService：action + sticky（SandboxCanvas toast 收编的两块新选项）', () => {
+  it('①向后兼容：不带新字段的旧调用＝缺省行为逐字不变（6000ms 自退、无钮）', () => {
+    vi.useFakeTimers();
+    showNotice('旧调用点原样');
+    expect(getActiveNotices()[0].action).toBeUndefined();
+    vi.advanceTimersByTime(5999);
+    expect(getActiveNotices()).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(getActiveNotices()).toHaveLength(0);
+  });
+  it('②sticky＝不自退（100 秒后还在场）；dismiss 照撤', () => {
+    vi.useFakeTimers();
+    const h = showNotice('SVG 已导出：C:/tmp/a.svg', { sticky: true });
+    vi.advanceTimersByTime(100_000);
+    expect(getActiveNotices()).toHaveLength(1);
+    h.dismiss();
+    expect(getActiveNotices()).toHaveLength(0);
+  });
+  it('③action 进快照（label 可读、run 在场时真调）', () => {
+    const calls: string[] = [];
+    showNotice('导出成功', { action: { label: '打开所在目录', run: () => calls.push('reveal') } });
+    const it0 = getActiveNotices()[0];
+    expect(it0.action?.label).toBe('打开所在目录');
+    it0.action?.run();
+    expect(calls).toEqual(['reveal']);
+  });
+  it('④⛔ 悬挂回调：三条退场路（dismiss/自退/被挤）后旧快照 run＝no-op', () => {
+    vi.useFakeTimers();
+    const calls: string[] = [];
+    const a = showNotice('甲', { action: { label: 'x', run: () => calls.push('甲') } });
+    const snapA = getActiveNotices().find((n) => n.text === '甲')!;
+    snapA.action?.run();
+    expect(calls).toEqual(['甲']);
+    a.dismiss();
+    snapA.action?.run();                       // 手动关后＝no-op
+    const b = showNotice('乙', { timeoutMs: 100, action: { label: 'y', run: () => calls.push('乙') } });
+    const snapB = getActiveNotices().find((n) => n.text === '乙')!;
+    vi.advanceTimersByTime(100);
+    snapB.action?.run();                       // 自退后＝no-op
+    void b;
+    const c = showNotice('丙', { action: { label: 'z', run: () => calls.push('丙') } });
+    const snapC = getActiveNotices().find((n) => n.text === '丙')!;
+    for (let i = 0; i < 8; i++) showNotice(`挤${i}`);   // 丙被帽挤（有界堆叠）
+    snapC.action?.run();                       // 被挤后＝no-op
+    void c;
+    expect(calls).toEqual(['甲']);             // 只有在场那一次真响了
+  });
+  it('⑤同文案重入以最新 options 为准：action 可上可摘，sticky 转普通＝重新计时', () => {
+    vi.useFakeTimers();
+    const calls: string[] = [];
+    showNotice('导出', { sticky: true, action: { label: '开目录', run: () => calls.push('x') } });
+    expect(getActiveNotices()[0].action?.label).toBe('开目录');
+    showNotice('导出');                        // 重入不带钮不带 sticky
+    expect(getActiveNotices()).toHaveLength(1);
+    expect(getActiveNotices()[0].action).toBeUndefined();
+    vi.advanceTimersByTime(5999);
+    expect(getActiveNotices()).toHaveLength(1);
+    vi.advanceTimersByTime(1);                 // sticky 撤了＝按缺省 6000 自退
+    expect(getActiveNotices()).toHaveLength(0);
+    getActiveNotices();
+    expect(calls).toEqual([]);
+  });
+});

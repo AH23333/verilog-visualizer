@@ -66,7 +66,27 @@ function sync(): void {
       nodes.set(it.id, node);
     }
     node.setAttribute('role', it.severity === 'error' ? 'alert' : 'status');
-    node.textContent = it.text;
+    // 批次⑤：文案+可选动作钮（SandboxCanvas toast 收编形）。每次同步重挂内件（⛔ 旧钮的
+    // 过期闭包留在 DOM）；run 已带服务层守卫，点击＝run 后 dismiss（VS Code 通知钮同款）。
+    node.replaceChildren();
+    const span = document.createElement('span');
+    span.textContent = it.text;
+    node.appendChild(span);
+    if (it.action) {
+      const btn = document.createElement('button');
+      btn.setAttribute('data-vv-notice-action', '');
+      btn.textContent = it.action.label;
+      btn.style.cssText =
+        'margin-left:10px;padding:2px 10px;border:none;border-radius:4px;cursor:pointer;' +
+        'font:600 12px/1.4 inherit;color:var(--ide-button-fg,#fff);' +
+        'background:var(--ide-button-bg,#0e639c);white-space:nowrap;';
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();   // ⛔ 连带整颗的点击关
+        it.action?.run();
+        dismissNotice(it.id);
+      });
+      node.appendChild(btn);
+    }
     node.style.border = '1px solid ' + borderColor(it.severity);
   }
   for (const [id, node] of nodes) {
