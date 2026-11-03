@@ -50,6 +50,8 @@
  "r37-verify": 14,
  "r370-edit-save-gate": 9,
  "r40-verify": 7,
+ "r401-live-window-gate": 1,
+ "r402-open-doc-gate": 1,
  "r42-verify": 22,
  "r43e-verify": 6,
  "r44-verify": 9,
