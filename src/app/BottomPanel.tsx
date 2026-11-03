@@ -24,7 +24,7 @@
  */
 import { requestIdeOpen } from './ideBus';
 import { snapshotConfigProblems, subscribeConfigProblems, type ConfigProblemRow } from './configProblems';   // R417·源②：配置档告警活账
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { bridgeCompileLogSnapshot, type CompileLogSnapshot } from '../lib/host/desktop';
 import { t } from '../i18n';
 
@@ -56,6 +56,15 @@ export default function BottomPanel() {
   const [err, setErr] = useState<string | null>(null);
   // R417·源②：配置档告警活账——挂载初值＝snapshot（面板收着的那阵子账在模块层活着）。
   const [cfgRows, setCfgRows] = useState<ConfigProblemRow[]>(() => snapshotConfigProblems());
+  // 批次③ a11y：tab 间 ←→ 切换并移焦（VS Code 面板 tab 同款——两颗钮互为环绕对面）。
+  const tabRefs = useRef<Record<'problems' | 'output', HTMLButtonElement | null>>({ problems: null, output: null });
+  const onTabKey = (e: RKeyboardEvent): void => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const next = tab === 'problems' ? 'output' : 'problems';
+    setTab(next);
+    tabRefs.current[next]?.focus();
+  };
   // 桥回包的「卸载后⛔ setState」守卫（IdeShell alive 同款——收面板那拍在途回包不许炸）。
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -84,25 +93,29 @@ export default function BottomPanel() {
     <div className="vv-bp" data-workbench-panel-root>
       {/* tab 条照 VS Code 面板横排（问题/输出）＋右上动作槽（刷新——② 号触发）。 */}
       <div className="vv-bp-head">
-        <div className="vv-bp-tabs">
+        <div className="vv-bp-tabs" role="tablist" aria-label={t('面板')}>
           <button className={'vv-bp-tab' + (tab === 'problems' ? ' vv-bp-tab-active' : '')}
-            data-workbench-panel-tab="problems" onClick={() => setTab('problems')}>
+            ref={(el) => { tabRefs.current.problems = el; }}
+            role="tab" id="vv-bp-tab-problems" aria-selected={tab === 'problems'} aria-controls="vv-bp-body"
+            data-workbench-panel-tab="problems" onClick={() => setTab('problems')} onKeyDown={onTabKey}>
             {t('问题')}
             {problems.length + cfgRows.length > 0 && <span className="vv-bp-badge" data-workbench-panel-badge>{problems.length + cfgRows.length}</span>}
           </button>
           <button className={'vv-bp-tab' + (tab === 'output' ? ' vv-bp-tab-active' : '')}
-            data-workbench-panel-tab="output" onClick={() => setTab('output')}>
+            ref={(el) => { tabRefs.current.output = el; }}
+            role="tab" id="vv-bp-tab-output" aria-selected={tab === 'output'} aria-controls="vv-bp-body"
+            data-workbench-panel-tab="output" onClick={() => setTab('output')} onKeyDown={onTabKey}>
             {t('输出')}
           </button>
         </div>
         <div className="vv-bp-actions">
-          <button className="vv-bp-act" data-workbench-panel-refresh title={t('刷新')} onClick={refresh}>
+          <button className="vv-bp-act" data-workbench-panel-refresh title={t('刷新')} aria-label={t('刷新')} onClick={refresh}>
             <span className="codicon codicon-refresh" />
           </button>
         </div>
       </div>
       {tab === 'problems' ? (
-        <div className="vv-bp-body" data-workbench-panel-body>
+        <div className="vv-bp-body" data-workbench-panel-body role="tabpanel" id="vv-bp-body" aria-labelledby="vv-bp-tab-problems">
           {err && (
             <p className="vv-bp-error" data-workbench-panel-error>{t('诊断留档读不出：')}{err}</p>
           )}
@@ -138,7 +151,7 @@ export default function BottomPanel() {
           )}
         </div>
       ) : (
-        <div className="vv-bp-body" data-workbench-panel-body>
+        <div className="vv-bp-body" data-workbench-panel-body role="tabpanel" id="vv-bp-body" aria-labelledby="vv-bp-tab-output">
           {err ? (
             <p className="vv-bp-error" data-workbench-panel-error>{t('诊断留档读不出：')}{err}</p>
           ) : snap?.log ? (
