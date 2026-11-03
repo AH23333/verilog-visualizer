@@ -698,7 +698,7 @@ ok:true
 
 ### `fs.writeTextFile` — Write text
 
-Write a whole UTF-8 body into a Verilog source or note file (overwrite style, capped at 256KB); an existing target requires an explicit overwrite; .djs / binding tables / .vv/* are always refused.
+Write a whole UTF-8 body into a Verilog source or note file (overwrite style, capped at 2MB); an existing target requires an explicit overwrite; .djs / binding tables / .vv/* are always refused.
 
 ```json
 {

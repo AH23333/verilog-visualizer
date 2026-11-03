@@ -285,7 +285,7 @@ export const EN: Record<string, string> = {
   // 姿态三句／后端配置／许可档说明）随 extension/src/agentRuntime.ts 整颗摘除——零使用点即清；
   // 桌面壳同臂的文案住 Rust 侧（agent.rs），⛔ 吃这张表。
   '写正文': 'Write text',
-  '把整段 UTF-8 正文写进 Verilog 源码或说明文本（覆写式，帽 256KB）；目标已存在要显式 overwrite；.djs／绑定表／.vv/* 一律拒。': 'Write a whole UTF-8 body into a Verilog source or note file (overwrite style, capped at 256KB); an existing target requires an explicit overwrite; .djs / binding tables / .vv/* are always refused.',
+  '把整段 UTF-8 正文写进 Verilog 源码或说明文本（覆写式，帽 2MB）；目标已存在要显式 overwrite；.djs／绑定表／.vv/* 一律拒。': 'Write a whole UTF-8 body into a Verilog source or note file (overwrite style, capped at 2MB); an existing target requires an explicit overwrite; .djs / binding tables / .vv/* are always refused.',
   '目标文件（根相对或 fsPath/file: uri，且必须在当前工程内）': 'target file (root-relative, fsPath or file: uri) — must live inside the current project',
   '整段新正文（覆写式；这颗工具⛔ diff／补丁语义）': 'the full new body (overwrite; this tool has no diff/patch semantics)',
    '目标已在盘上时必须显式给 true＝承认会盖掉现有内容': 'must be explicitly true when the target is already on disk = acknowledging the existing content gets replaced',

@@ -169,7 +169,7 @@ export function registerFilesystemTools(): void {
   // `bindings.set`／`bindings.complete`、`.vv/*` 归配置层），从这颗工具写下去就是绕开那些主人的纪律 ⇒ 拒。
   registerTool({
     id: 'fs.writeTextFile', title: '写正文',
-    description: '把整段 UTF-8 正文写进 Verilog 源码或说明文本（覆写式，帽 256KB）；目标已存在要显式 overwrite；.djs／绑定表／.vv/* 一律拒。',
+    description: '把整段 UTF-8 正文写进 Verilog 源码或说明文本（覆写式，帽 2MB）；目标已存在要显式 overwrite；.djs／绑定表／.vv/* 一律拒。',
     schema: {
       type: 'object',
       properties: {

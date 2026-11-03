@@ -199,12 +199,27 @@ fn complete_bindings_shape_error(msg: &Value) -> Option<(&'static str, String)> 
     }
 }
 
+/// R423（写帽批次欠账①）：doc 通道 `edit` 信封的**字节帽**闸——判据收在这颗纯函数（与
+/// `complete_bindings_shape_error` 同款：`cargo test` ⛔ 起窗就钉得住），`doc_channel` 那臂只管
+/// 拒单上屏/上账/⛔ 动盘。帽复用手动写那一族的同一颗 `TEXT_WRITE_CAP`（⛔ 第二套数字）：旧形这条线
+/// **无帽**——同一份正文走手动写线（`write_text_at`）会被 `[API_TOO_LARGE]` 拒，走自动保存却直接写盘
+/// ＝"手动被拒、自动却过"的分裂。超帽回 `editRefused`（reason=`tooLarge`），why 点名实到字节数与
+/// 上限两颗数（DocApp 的 editRefused 兜底条逐字上屏，用户要看得见"超了多少、帽在哪"）。
+fn doc_edit_cap_reject(content: &str) -> Option<String> {
+    let bytes = content.as_bytes().len() as u64;
+    if bytes > TEXT_WRITE_CAP {
+        return Some(format!("doc:edit 没写：正文 {} 字节超帽 {}（与手动保存同帽），盘上那份原样保留、你画的还在画布上", bytes, TEXT_WRITE_CAP));
+    }
+    None
+}
+
 /// 文档通道（`{vvh:'doc', ...}`），词汇与扩展壳 `customEditors.ts` 逐字同一套：
 /// `ready`→宿主推 `init`；`edit`→写盘，写失败→回 `revert`（交磁盘真值，⛔ 让画布揣着一份存不下的内容）；
 /// `completeBindings`→把画布实解真相落进该文档目录层的绑定表，回 `bindingsWritten`。
 /// 出向五颗＝`init`/`revert`/`siblings`/`bindingsWritten`/`editRefused`（名册尺⑮与漂移闸⑥ 钉两壳同一套词）。
 /// ⚠ `editRefused`（R200／#140）＝**策略拒**（闸②前半把这条线关了）**或形状拒**（R323／#201：
-/// `completeBindings` 的 `docName`/`hits` 形状不合，reason＝`badDocName`/`badHits`）：⛔ 动盘、⛔ 走 `revert`——
+/// `completeBindings` 的 `docName`/`hits` 形状不合，reason＝`badDocName`/`badHits`）**或帽拒**（R423：
+/// `edit` 正文超 `TEXT_WRITE_CAP`，reason＝`tooLarge`，与手动保存同帽）：⛔ 动盘、⛔ 走 `revert`——
 /// 那一支的语义是"拿磁盘真值盖回画布"，用在策略拒上＝替用户把刚画的工作删了。
 /// ⚠ 这条线自 #140 起**过闸**：`doc:edit` 与 `doc:completeBindings` 落盘前先问 `gates::channel_open(contract,"doc")`。
 /// 闸②的前半（R200／#140）：文档通道那条**线**被工程关掉时，这一枪⛔ 动盘。
@@ -266,6 +281,18 @@ fn doc_channel(app: &AppHandle, state: &State<AppState>, msg: &Value) {
                 log(&project_root(state), "doc:edit", crate::gates::verdict_for("BAD_ARGS"), t0.elapsed().as_micros(), &trace, &json!({ "reason": "missingContent" }), Some(why), "desktop", "doc");
                 return;
             };
+            // R423（写帽批次欠账①）：自动保存与手动保存同帽（`doc_edit_cap_reject`，同一颗 TEXT_WRITE_CAP）。
+            // 超帽＝拒（`editRefused` reason=`tooLarge`），⛔ 动盘、⛔ revert——盖回磁盘真值＝替用户把
+            // 刚画的删了；拒的语义与策略/形状拒那两支同一套（判据问在 create_dir_all **之前**，⛔ 留空目录）。
+            if let Some(why) = doc_edit_cap_reject(content) {
+                eprintln!("[vv-host] 拒写 {rel}: {why}");
+                let _ = app.emit("vvh-message", json!({
+                    "vvh": "doc", "op": "editRefused", "refused": "edit", "reason": "tooLarge",
+                    "why": why, "trace": trace
+                }));
+                log(&project_root(state), "doc:edit", crate::gates::verdict_for("TOO_LARGE"), t0.elapsed().as_micros(), &trace, &json!({ "reason": "tooLarge", "bytes": content.len() }), Some(&why), "desktop", "doc");
+                return;
+            }
             if let Some(parent) = path.parent() {
                 let _ = fs::create_dir_all(parent);
             }
@@ -2734,6 +2761,13 @@ fn gate_rpc(method: &str, args: &Value, contract: &Value, grants: &crate::gates:
 // readAnyText/readSource 2MB 吃得下、Ctrl+S 走这颗 256KB 当场 TOO_LARGE）。两壳同修（toolsFs 正本
 // 同值），⛔ 只抬桌面一头（漂移闸①-c 钉的就是两颗同值）。错误码形状⛔ 变：超帽仍 TOO_LARGE，
 // 句子仍由 `write_text_at` 点名"{} 字节超帽 {}"（读数随常量走，⛔ 第二套说明书）。
+// ⚠ R423（写帽批次欠账①）收掉 doc 线的分裂：`doc:edit`（画布自动保存）现与这颗**同帽**
+// （判据在纯函数 `doc_edit_cap_reject`，超帽回 `editRefused` reason=`tooLarge`、why 点名两颗数）。
+// **残余无帽写通道**（登记在此，⛔ 再让它成为下一轮漂移源）：
+//   · 扩展壳画布保存走 VS Code `saveCustomDocument`/`As`/`backup`（customEditors.ts → `writeWithSnapshotFs`
+//     直写，无帽）——那一壳手动/自动同一条线，⛔"手动拒/自动过"的分裂，故⛔ 在此加帽（帽的主人不搬家）。
+//   · `saveExportFile` 两面（`save_export`/`save_export_ui_at`）写的是导出产物（svg/png/bin），无字节帽——
+//     正文帽不辖导出件；要收这一族另立批次登记。
 // 用户令＝统一文件栏点开任意文本文件都要可编辑（.json 配置档是头号正主——仿 VS Code 装扩展后的效果）。
 // ⚠ 为什么敢撤：白名单原来承担的"域界保护"**转移**给了域过滤——编译画布的读通道 `readSource`
 // 仍只认 `is_bridge_readable`（编译域 ∪ 沙盒域），`listSources` 仍只列 VERILOG_EXT：工程里与电路
@@ -5764,6 +5798,19 @@ mod write_tests {
         let big = "x".repeat((TEXT_WRITE_CAP + 1) as usize);
         assert!(write_text_at(&root, "big.v", &big, false, "writeTextFile").expect_err("超帽要拒").starts_with("[API_TOO_LARGE]"));
         fs::remove_dir_all(&root).ok();
+    }
+
+    /// R423（写帽批次欠账①）：doc:edit（画布自动保存）与手动保存**同帽**——帽不是第二套数字
+    /// （就是 `TEXT_WRITE_CAP` 那颗常量，边界判据与 `write_text_at` 同为 `>`），拒单句子同时点名
+    /// 实到字节数与上限（DocApp 的 editRefused 兜底条把 why 逐字上屏，用户要看得见"超了多少、帽在哪"）。
+    #[test]
+    fn doc_edit_cap_shares_the_manual_write_ceiling_and_names_both_numbers() {
+        // 帽内照过：300KB＝手动写那颗"打得开・改得动・存不了"案的正主尺寸，doc 线同档放行。
+        assert_eq!(doc_edit_cap_reject(&"x".repeat(300 * 1024)), None, "300KB 在帽内要放行");
+        assert_eq!(doc_edit_cap_reject(&"x".repeat(TEXT_WRITE_CAP as usize)), None, "恰好到帽＝过（与手动写同判据 `>`）");
+        let why = doc_edit_cap_reject(&"x".repeat(TEXT_WRITE_CAP as usize + 1)).expect("帽+1 要拒");
+        assert!(why.contains("2097153") && why.contains("2097152"), "两颗数都要点名（实到/上限）：{why}");
+        assert!(why.contains("超帽") && why.contains("原样保留") && why.contains("还在画布上"), "要说清盘上没动、画布还在：{why}");
     }
 
     /// R200／#135 收尾：桌面**用户面**写面的实参形状 reader——「没说」「说了 null」「说了数字」与
