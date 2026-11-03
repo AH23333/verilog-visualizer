@@ -1,0 +1,122 @@
+/**
+ * R424／批次①：通知服务层纯逻辑单测（无 DOM——状态机可脱离渲染真跑；
+ * 渲染面 notice.ts 的堆叠/点击关归真机那格，与 QuickInputLayer 同一纪律）。
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  showNotice, dismissNotice, getActiveNotices, subscribeNotices,
+} from '../../src/app/noticeService';
+
+afterEach(() => {
+  // 模块级单例——逐颗撤净再进下一颗用例（⛔ 跨用例残留计时器）。
+  for (const n of getActiveNotices()) dismissNotice(n.id);
+  vi.useRealTimers();
+});
+
+describe('noticeService 队列（多颗不互吞）', () => {
+  it('showNotice：入队即快照可见，默认 severity=info', () => {
+    const h = showNotice('第一句');
+    const items = getActiveNotices();
+    expect(items).toHaveLength(1);
+    expect(items[0].text).toBe('第一句');
+    expect(items[0].severity).toBe('info');
+    expect(items[0].id).toBe(h.id);
+  });
+
+  it('不同文案互不吞（R422 单槽顶掉的正是这条）', () => {
+    showNotice('没能保存——已停止关闭（编辑器里那份还在）。');
+    showNotice('当前没有打开的画布格——命令没人接。');
+    expect(getActiveNotices().map((n) => n.text)).toEqual([
+      '没能保存——已停止关闭（编辑器里那份还在）。',
+      '当前没有打开的画布格——命令没人接。',
+    ]);
+  });
+
+  it('同文案重入＝重计时不堆第二颗（watch 抖动去重）', () => {
+    vi.useFakeTimers();
+    showNotice('盘上这份文件读不出来了');
+    vi.advanceTimersByTime(4000);
+    showNotice('盘上这份文件读不出来了');   // 重入：还是那颗，计时重开
+    expect(getActiveNotices()).toHaveLength(1);
+    vi.advanceTimersByTime(4000);           // 距第二枪 4s——⛔ 被第一枪的旧计时误退
+    expect(getActiveNotices()).toHaveLength(1);
+    vi.advanceTimersByTime(2000);           // 距第二枪 6s → 自退
+    expect(getActiveNotices()).toHaveLength(0);
+  });
+
+  it('超帽挤最旧（有界堆叠——⛔ 无界刷屏）', () => {
+    const first = showNotice('第 1 句');
+    for (let i = 2; i <= 6; i++) showNotice(`第 ${i} 句`);
+    const items = getActiveNotices();
+    expect(items).toHaveLength(5);
+    expect(items[0].text).toBe('第 2 句');   // 最旧被挤
+    expect(items.map((n) => n.text)).not.toContain('第 1 句');
+    void first;
+  });
+});
+
+describe('noticeService 退场（自动退/dismiss/closed）', () => {
+  it('缺省 6000ms 自退（R422 行为原样）', () => {
+    vi.useFakeTimers();
+    showNotice('会自己走');
+    vi.advanceTimersByTime(5999);
+    expect(getActiveNotices()).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(getActiveNotices()).toHaveLength(0);
+  });
+
+  it('timeoutMs 自定义', () => {
+    vi.useFakeTimers();
+    showNotice('短句', { timeoutMs: 1000 });
+    vi.advanceTimersByTime(1000);
+    expect(getActiveNotices()).toHaveLength(0);
+  });
+
+  it('dismiss 即撤；重复 dismiss＝no-op（⛔ 误伤后来同位者）', () => {
+    const h = showNotice('手动关');
+    h.dismiss();
+    expect(getActiveNotices()).toHaveLength(0);
+    const other = showNotice('另一颗');
+    h.dismiss();                              // 旧句柄再按＝no-op
+    expect(getActiveNotices().map((n) => n.text)).toEqual(['另一颗']);
+    other.dismiss();
+  });
+
+  it('closed：dismiss／自动退／被挤 三条路都 resolve', async () => {
+    vi.useFakeTimers();
+    const a = showNotice('被手动撤');
+    a.dismiss();
+    await expect(a.closed).resolves.toBeUndefined();
+
+    const b = showNotice('等自退');
+    vi.advanceTimersByTime(6000);
+    await expect(b.closed).resolves.toBeUndefined();
+
+    const c = showNotice('会被挤');
+    for (let i = 0; i < 5; i++) showNotice(`垫句 ${i}`);
+    await expect(c.closed).resolves.toBeUndefined();
+  });
+});
+
+describe('noticeService 订阅与 severity', () => {
+  it('subscribe：入队/退场各通知一次；退订后不收', () => {
+    let calls = 0;
+    const off = subscribeNotices(() => { calls++; });
+    const h = showNotice('x');
+    expect(calls).toBe(1);
+    h.dismiss();
+    expect(calls).toBe(2);
+    off();
+    const h2 = showNotice('y');
+    expect(calls).toBe(2);
+    h2.dismiss();
+  });
+
+  it('severity 进快照；同文案重入可就地升级', () => {
+    showNotice('读不出来了', { severity: 'error' });
+    expect(getActiveNotices()[0].severity).toBe('error');
+    showNotice('读不出来了');   // 重入（默认 info）——同一颗，不堆第二颗
+    expect(getActiveNotices()).toHaveLength(1);
+    expect(getActiveNotices()[0].severity).toBe('info');
+  });
+});
