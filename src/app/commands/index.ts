@@ -20,13 +20,15 @@ export function ensureCommandsRegistered(): void {
   booted = true;
 }
 
-/** palette 数据源投影：可见命令 → PaletteItem（分组名/标题已翻译，键位按平台格式化）。 */
+/** palette 数据源投影：可见命令 → PaletteItem（分组名/标题已翻译，键位按平台格式化；
+ *  批次②：isChecked 也上 palette 脸——勾态⛔ 只住菜单，面板里 toggle 命令同款呈现〔VS Code 行为〕）。 */
 export function toPaletteItems(ctx: CommandContext, platform: Platform = currentPlatform()): PaletteItem[] {
   return listVisible(ctx).map((d) => ({
     id: d.id,
     group: d.category(),
     title: d.title(),
     ...(d.keybinding ? { keybinding: formatAccelerator(d.keybinding, platform) } : {}),
+    ...(d.isChecked ? { checked: d.isChecked(ctx) } : {}),
     run: () => d.run(ctx),
   }));
 }
