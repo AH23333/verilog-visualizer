@@ -36,7 +36,8 @@
  *  进节尾 transient 注行（.ide-op-note・中性・6s 自退・DocApp flashNote 同形）；有固化 ⇒ 失效文档
  *  目录（目录表落那层）。域界问 shared/verilogDomain 的 isBindablePath（R388 主人，⛔ 二写）。
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useTransientNote } from '../hooks/useTransientNote';
 import { t } from '../i18n';
 import ContextMenu, { type ContextMenuItem } from '../components/ContextMenu';
 import { showInput, showConfirm, type ConfirmBoxOptions } from './quickInput/quickInputService';
@@ -160,24 +161,12 @@ interface ExplorerOpsProps {
 export default function ExplorerOps({ kind, req, onRequestDone, onChanged, projectRoot, rels, truncated, onDirChange, onSourceRenamed }: ExplorerOpsProps) {
   /** 右键菜单（目标已定——坐标＋树行 id/null＋多选集快照）。R387 起 nodeId 可 null（统一树空白菜单）。 */
   const [menu, setMenu] = useState<{ x: number; y: number; nodeId: string | null; selection: string[] } | null>(null);
-  // 节尾 transient 错误脸（DocApp flashNote 同形：6s 自退＋重入重计时；卸载摘计时器）。
-  const [opErr, setOpErr] = useState<string | null>(null);
-  const errTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flash = (s: string) => {
-    if (errTimer.current) clearTimeout(errTimer.current);
-    setOpErr(s);
-    errTimer.current = setTimeout(() => setOpErr(null), 6000);
-  };
+  // 节尾 transient 错误脸（R424 批次①：手搓 ×5 收编进 useTransientNote 唯一实现——
+  // 6s 自退/重入重计时/卸载摘计时器都住在 hook，这里只留两张脸的分家语义）。
+  const { note: opErr, flashNote: flash } = useTransientNote();
   // W3／R407 步④：节尾 transient 注行（中性——固化结果那句；与错误脸分家：红条记损失要留住，
-  // 这条记落点看过就该让位。DocApp flashNote 同形：6s 自退＋重入重计时）。
-  const [opNote, setOpNote] = useState<string | null>(null);
-  const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flashNote = (s: string) => {
-    if (noteTimer.current) clearTimeout(noteTimer.current);
-    setOpNote(s);
-    noteTimer.current = setTimeout(() => setOpNote(null), 6000);
-  };
-  useEffect(() => () => { if (errTimer.current) clearTimeout(errTimer.current); if (noteTimer.current) clearTimeout(noteTimer.current); }, []);
+  // 这条记落点看过就该让位——各挂各的 hook 实例，计时互不干扰）。
+  const { note: opNote, flashNote } = useTransientNote();
 
   /** 发枪：成＝先落台账/联动再刷新（树自己变＝反馈，⛔ 成功横幅）；败＝宿主拒单原文进错误脸。
    *  R387：dirs＝失效目录提示（'u' 节的增量失效链；src/doc 缺席＝全量 reload）。 */

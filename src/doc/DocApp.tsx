@@ -18,6 +18,7 @@ import { bridgeOpenDoc, openParam } from '../lib/host/desktop';
 import HomeLink from '../components/HomeLink';
 import SnapshotEntry from '../components/SnapshotEntry';   // R289／#191 回退网消费端那张脸（R297 起两块画布挂同一颗）
 import { useSnapshots } from '../hooks/useSnapshots';            // R297／#195 后半：列版／退回那套状态的**唯一主人**（编译画布是第二张脸）
+import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
 import SettingsDock from '../canvas/SettingsDock';   // R200／#120 前半：只读设置脸——文档画布与编译画布挂**同一颗**（⛔ 两处各写一遍）
 import { sandboxStore, type SandboxFile } from '../store/sandboxStore';
 import { settingsStore } from '../store/settingsStore';
@@ -71,14 +72,7 @@ export default function DocApp() {
   const [bindFail, setBindFail] = useState<string | null>(null);
   // R299／#192：绑定**写成了**也要说得出落点（契约 `host.setDocBindings` 的 returns 明说那颗＝那张表的根相对名，
   // 而画布此前整颗丢掉＝放了⛔ 有人读的键）。这条是中性提示、自己退（红条那句⛔ 自动消失，因为它记的是损失）。
-  const [bindNote, setBindNote] = useState<string | null>(null);
-  const noteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flashNote = useCallback((s: string) => {
-    if (noteTimerRef.current) clearTimeout(noteTimerRef.current);
-    setBindNote(s);
-    noteTimerRef.current = setTimeout(() => setBindNote(null), 6000);
-  }, []);
-  useEffect(() => () => { if (noteTimerRef.current) clearTimeout(noteTimerRef.current); }, []);
+  const { note: bindNote, flashNote } = useTransientNote();   // R424 批次①：手搓 ×5 收编进唯一实现
   useEffect(() => {
     const p = openParam();
     if (!p || getVsCodeApiOrNull() == null) return;

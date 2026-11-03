@@ -46,7 +46,7 @@
  * 写 `react ^18 || ^19`（本仓 React 19.1）＝官方兼容档，pnpm 装**未用 --force**（peer 零冲突）。
  * 样式：ide.css 在白名单外——本面板样式内联（引用 --ide-* 令牌，双主题自动跟随；ChatPanel 同族做法）。
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AssistantRuntimeProvider,
   ComposerPrimitive,
@@ -65,6 +65,7 @@ import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
 import { diffLines } from 'diff';   // R391：行级 diff（现成库 jsdiff——⛔ 手搓 LCS）
 import { requestIdeOpen } from './ideBus';
+import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
 
 /** 消息块形状＝ChatModelRunResult 的 content 元素（从出口类型折出来——⛔ 再抄一份形状）。 */
 type ChatPart = NonNullable<ChatModelRunResult['content']>[number];
@@ -220,10 +221,10 @@ const statusRowStyle: React.CSSProperties = {
 function AgentStatusRow() {
   const [status, setStatus] = useState<ShellStatus | null>(null);
   const [failed, setFailed] = useState(false);
-  // 换后端回执（R377）：成功＝transient（6s 自退，ExplorerOps flash 同形）；失败脸住到下一次再试
+  // 换后端回执（R377）：成功＝transient（6s 自退）；失败脸住到下一次再试
   // ——切换没做成这件事就还在，脸先走＝吞声（⛔ 静默吞失败）。
-  const [note, setNote] = useState<string | null>(null);
-  const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // R424 批次①：两态收编进 useTransientNote（flashNote＝自退／holdNote＝留住）。
+  const { note, flashNote, holdNote } = useTransientNote();
   const refresh = useCallback(async (): Promise<void> => {
     try { setStatus(await bridgeStatus()); setFailed(false); } catch { setFailed(true); }
   }, []);
@@ -240,8 +241,6 @@ function AgentStatusRow() {
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
   }, [refresh]);
-  // 卸载摘计时器（ExplorerOps flash 同款——⛔ 泄漏计时器）。
-  useEffect(() => () => { if (noteTimer.current) clearTimeout(noteTimer.current); }, []);
   const agent = status?.agent ?? null;
   const speaker = agent ? (agent.rows.find((r) => r.id === agent.backend)?.label ?? agent.backend) : t('未知后端');
   const pending = status?.pendingApprovals ?? 0;
@@ -250,14 +249,12 @@ function AgentStatusRow() {
   // 「切换后再问一次」同款——「谁在答」由真值刷新，⛔ 本地先改 state 假装切成了）。
   const switchBackend = async (id: string): Promise<void> => {
     const name = agent?.rows.find((r) => r.id === id)?.label ?? id;
-    if (noteTimer.current) clearTimeout(noteTimer.current);
     try {
       await (await getAgentHost()).configure(id as AgentBackend, {});
       await refresh();
-      setNote(t('已切到 {name}（本窗口内有效）', { name }));
-      noteTimer.current = setTimeout(() => setNote(null), 6000);
+      flashNote(t('已切到 {name}（本窗口内有效）', { name }));
     } catch (err) {
-      setNote(`⚠ ${t('换后端失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
+      holdNote(`⚠ ${t('换后端失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
     }
   };
   return (

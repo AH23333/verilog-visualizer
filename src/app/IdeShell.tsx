@@ -15,6 +15,7 @@ import { isVerilogPath } from '../../shared/verilogDomain';   // R388：读分�
 import DocApp from '../doc/DocApp';
 import { requestIdeOpen, onIdeOpen } from './ideBus';
 import { showNotice } from './notice';   // R422：命令没人接时的明确反馈（⛔ 无声失败）
+import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
 import { closePanelsGuarded, installCloseGuard } from './closeGuard';   // R422：脏关闭确认守卫
 // R423／#202 后半：外部改动冲突检测——判据＋总线住 externalChange.ts（纯逻辑可单测），
 // 三选一摆框走 quickInput 服务的 showPick（showConfirm 两颗钮装不下三档）。
@@ -187,7 +188,8 @@ function SourcePanel(props: IDockviewPanelProps) {
   const [err, setErr] = useState<string | null>(null);
   // R370：存盘两态（DocApp saveErr 同款诚实）——saveErr＝失败脸（住到存成）；note＝成功回执 transient。
   const [saveErr, setSaveErr] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+  // R424 批次①：成功/重载回执 transient 收编进 useTransientNote（手搓 ×5 的唯一实现）。
+  const { note, flashNote } = useTransientNote();
   // R415：读数腿自己炸了＝红线画不出来。那一格要说实话（⛔ 悄悄清成"没有错"＝假绿）。
   const [cfgErr, setCfgErr] = useState<string | null>(null);
   const path = (props.params as { path?: string } | undefined)?.path ?? '';
@@ -208,7 +210,6 @@ function SourcePanel(props: IDockviewPanelProps) {
   const suppressDirtySyncRef = useRef(false);
   // tab 基名（初开＝path；改名 retarget 后跟 params.path——脏前缀按它重算）。
   const baseTitleRef = useRef<string>(path);
-  const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** tab 标题随脏态同步：脏＝`● ` 前缀（VS Code 同形），干净＝回基名。改名 retarget 后也走这颗
    *  重算（IdeShell 盲 setTitle＝脏前缀洗白——标题主人只有这格，⛔ 两处各写一遍 setTitle）。 */
   const syncDirtyTitle = useCallback(() => {
@@ -218,13 +219,6 @@ function SourcePanel(props: IDockviewPanelProps) {
     const title = (dirty ? '● ' : '') + baseTitleRef.current;
     if (props.api.title !== title) props.api.setTitle(title);
   }, [props.api]);
-  // 存盘回执 transient（6s 自退＋重入重计时；卸载摘计时器——ExplorerOps flash 同形）。
-  const flashNote = useCallback((s: string) => {
-    if (noteTimer.current) clearTimeout(noteTimer.current);
-    setNote(s);
-    noteTimer.current = setTimeout(() => setNote(null), 6000);
-  }, []);
-  useEffect(() => () => { if (noteTimer.current) clearTimeout(noteTimer.current); }, []);
   // R423：读盘主人（初读／保存前对账／watch 拍三条腿共用同一分流判据——⛔ 三处各写一遍）。
   // R388 读分流：编译域文件（.v/.sv/.vh＋.djs/.gate）走 readSource（域内真源，绑定锚语义在）；
   // 统一文件栏的**域外文本**（.json/Cargo.toml/md…）走 readAnyText（R388 任意文本读——写侧

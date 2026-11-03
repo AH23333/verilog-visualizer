@@ -684,8 +684,10 @@ describe('R369／#202：⑨ explorer 文件操作（树行右键菜单・新建/
     expect(opsCode, '帽下颗数＝「至少」口径（⛔ 把下界念成全数）').toContain('文件夹会连里面的至少 {n} 颗文件一起删掉');
     expect(opsCode, '空夹真话（宿主 snapshotWhy 同款——没有可留档的内容）').toContain('这是个空文件夹——整夹删除，没有可留档的内容。');
     expect(opsCode, '错误脸锚（data-workbench-op-error）').toContain('data-workbench-op-error');
-    expect(opsCode, '6s 自退（DocApp flashNote 同形）').toContain('setTimeout(() => setOpErr(null), 6000)');
-    expect(opsCode, '卸载摘计时器').toContain('clearTimeout(errTimer.current)');
+    expect(opsCode, 'transient 收编进 useTransientNote（R424 批次①——⛔ 手搓计时器回潮）').toContain('useTransientNote()');
+    const hookCode9 = stripComments(read('src/hooks/useTransientNote.ts'));
+    expect(hookCode9, '6s 自退唯一实现住 hook').toContain('setTimeout(() => setNote(null), timeoutMs)');
+    expect(hookCode9, '卸载摘计时器唯一实现住 hook').toContain('useEffect(() => cancel, [cancel])');
     // 样式块与错误色令牌（双主题各一颗——Dark Modern/Light Modern 的 errorForeground 实值）。
     expect(ideCss9Code, '.ide-op-error 样式块在场').toMatch(/\.ide-op-error\s*\{/);
     expect(read('src/app/themeTokens.ts'), '错误色令牌两档实值（批次 A-1：值表迁 registry）').toContain("'--vv-error': { dark: '#f14c4c', light: '#e51400' },");
@@ -821,7 +823,11 @@ describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘
     expect(spBody, '成功基线落存盘那一刻的版本号（在途新敲＝仍脏——前缀不洗白）')
       .toContain('savedVersionIdRef.current = versionAtSave;');
     expect(spBody, '成功回执 transient（回包 snapshot 一句话带过）').toContain("t('已保存（留档第 {n} 版）。'");
-    expect(spBody, 'transient 6s 自退（DocApp flashNote 同形）').toContain('setTimeout(() => setNote(null), 6000)');
+    expect(spBody, 'transient 收编进 useTransientNote（R424 批次①）').toContain('useTransientNote()');
+    // 五颗手搓收编防回潮：四文件可执行码⛔ 再手搓「setTimeout(() => set…(null), 6000)」计时器。
+    for (const p of ['src/app/IdeShell.tsx', 'src/app/ExplorerOps.tsx', 'src/doc/DocApp.tsx', 'src/app/AIPanel.tsx']) {
+      expect(stripComments(read(p)), `${p} 手搓 transient 回潮`).not.toMatch(/setTimeout\(\(\) => set\w+\(null\), 6000\)/);
+    }
     expect(spBody, '失败错误脸锚（data-workbench-source-save-error）').toContain('data-workbench-source-save-error');
     expect(spBody, '失败诚实话（编辑器里这份还在——DocApp saveErr 同款）').toContain('没能保存（编辑器里这份还没落盘）：');
     // 失败路径⛔ 碰基线/洗标题（保存失败把 tab 标题洗白＝编谎）：catch 块切片只许 setSaveErr＋return false。
@@ -1121,7 +1127,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     expect(panel, '切换走既有通道（configure(id, {})——ChatPanel 同款）').toMatch(/getAgentHost\(\)\)\.configure\(id as AgentBackend, \{\}\)/);
     // 切换成功后再读一次 status（「谁在答」由真值刷新——ChatPanel「切换后再问一次」同款；
     // 轮询反钉 ⑫e 已咬全面板，这里不再放第二颗 setInterval 钉）。
-    expect(panel, '切换成功后再读 status（⛔ 本地改 state 假装切成）').toMatch(/await refresh\(\);[\s\S]{0,80}setNote\(t\('已切到/);
+    expect(panel, '切换成功后再读 status（⛔ 本地改 state 假装切成）').toMatch(/await refresh\(\);[\s\S]{0,80}flashNote\(t\('已切到/);   // R424 批次①：回执上屏搬 useTransientNote
     expect(panel, '换后端失败脸（⛔ 吞声）').toContain("t('换后端失败：{msg}'");
     // 切换真语义注（agent.rs 实读：每轮 spawn 现读 CURRENT＝下一轮生效，正在跑的那轮照旧——
     // ⛔ 谎称热切）——头注咬原文＋select title 上屏说真话。
