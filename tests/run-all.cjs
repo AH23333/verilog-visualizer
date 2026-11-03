@@ -82,6 +82,9 @@ for (const g of list) {
     // windowsHide（用户裁决：跑批禁弹控制台窗——每格一个窗会干扰用机且易误关杀进程）
     const r = spawnSync('node', [file], { cwd: ROOT, encoding: 'utf8', timeout: 900000, maxBuffer: 64 * 1024 * 1024, windowsHide: true });
   const reaped = reap(port);
+  // 批次⑨教训（跑批⑧复跑实证）：上一闸的 Edge/vite 子进程回收与下一闸起服重叠 ⇒ 连续 `page.goto: Timeout`
+  //   假红（r26-r34/r43e/r44 块内全红、单跑全绿）。格间固定静默 5s，把竞争压回单发水位。⛔ 删这行＝回到掷硬币。
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000);
   const out = (r.stdout || '') + '\n' + (r.stderr || '');
   fs.writeFileSync(path.join(LOGDIR, g + '.log'), out, 'utf8');
   const lines = out.split('\n');
