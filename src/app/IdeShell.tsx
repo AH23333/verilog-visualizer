@@ -16,6 +16,9 @@ import DocApp from '../doc/DocApp';
 import { requestIdeOpen, onIdeOpen } from './ideBus';
 import { showNotice } from './notice';   // R422：命令没人接时的明确反馈（⛔ 无声失败）
 import { closePanelsGuarded, installCloseGuard } from './closeGuard';   // R422：脏关闭确认守卫
+// 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
+import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, currentPlatform, type CommandContext } from './commands';
+import SettingsPanel from '../canvas/SettingsPanel';
 // R417／W4 收尾：配置档告警的问题面板活账（每拍 marks 入账＋编辑器卸载收走；store 本体住 configProblems.ts）。
 import { publishConfigProblems, clearConfigProblems } from './configProblems';
 // R368：侧栏层级树合成器（平铺 relpath → 文件夹/叶子树；叶子 id 契约见 explorerTree.ts 注）。
@@ -482,6 +485,9 @@ const dispatchCanvasCmd = (cmd: CanvasCmd): void => {
   if (!requestCanvasCmd(cmd)) showNotice(t('当前没有打开的画布格——命令没人接。'));
 };
 
+// 批次 A1：名册装载即注册（幂等——StrictMode 双挂/重复 import 不重注；冲突/重复 id 首次即抛，⛔ 静默带病上岗）。
+ensureCommandsRegistered();
+
 export default function IdeShell() {
   const [api, setApi] = useState<DockviewApi | null>(null);
   // R368：侧栏存整包（total/truncated 保留——节头真 total 计数与节尾诚实注的数据源；⛔ 压成 string[]）。
@@ -756,45 +762,46 @@ export default function IdeShell() {
   // R381／#202：命令面板＋文件快开（cmdk）——双模（Ctrl+Shift+P 命令／Ctrl+P 文件）；键表全走既有真通道。
   const [palette, setPalette] = useState<{ open: boolean; mode: PaletteMode }>({ open: false, mode: 'commands' });
   const openPalette = (mode: PaletteMode): void => setPalette({ open: true, mode });
+  // 批次 A2：设置面开合（settings.open 命令〔Mod+,〕／活动栏齿轮／「文件」菜单三路同一颗 settingsOpen）。
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // 批次 A1：命令上下文——每渲染重建（壳态真源仍在本组件，注册表⛔ 反向 import 壳），ctxRef 持最新：
+  // 全局 keydown 只挂一次，经 ctxRef 现读（⛔ 把 api/status 焊进闭包＝旧值漂移）。
+  const ctx: CommandContext = {
+    projectRoot: status?.projectRoot ?? null,
+    sideOpen, auxOpen, panelOpen,
+    openProject: () => desktopInvoke('vvh_open_project'),
+    reopenProject: () => desktopInvoke('vvh_open_project', { root: status?.projectRoot }),
+    newDoc: () => { void bridgeNewDoc('circuit').then((r) => requestIdeOpen({ kind: 'doc', path: r.opened })); },
+    toggleSide: () => setSideOpen((v) => !v),
+    toggleAux,
+    togglePanel: () => setPanelOpen((v) => !v),
+    toggleTheme,
+    openBlankCanvas: () => requestIdeOpen({ kind: 'canvas', src: null }),
+    closeActivePanel: () => { const ap = api?.activePanel; if (ap) void closePanelsGuarded([ap]); },   // R422：脏格走 closeGuard 确认链
+    canvasCmd: dispatchCanvasCmd,
+    openPalette,
+    openSettings: () => setSettingsOpen(true),
+    windowControl: (op) => desktopInvoke('vvh_window_control', { op }),
+  };
+  const ctxRef = useRef(ctx);
+  ctxRef.current = ctx;
+  // 批次 A1：全局单一 keydown——键位解析走注册表（resolveKeybinding：global 作用域＋when 过滤＋
+  // priority 裁决）。旧手写 if 链（R381/R422 的 7 键）退役：palette 展示的键位与真拦截从此同源
+  //（⛔ 两套真相——「面板写着 Ctrl+B 却没人拦」那族病的根治）。editor.save 标 scope:'local'
+  // 不在这里拦（真拦截＝SourcePanel 自己的 window keydown，closeGuard 合成派发依赖那颗）。
   useEffect(() => {
+    const platform = currentPlatform();
     const onKey = (e: KeyboardEvent): void => {
-      // R422：F7 单键＝仿真步进（命令面板展示的键位必须真按得动——⛔ 假承诺；键表与清单同源）。
-      if (e.key === 'F7' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) { e.preventDefault(); dispatchCanvasCmd('simStep'); return; }
-      if (!(e.ctrlKey && !e.altKey)) return;
-      const k = e.key.toLowerCase();
-      if (e.shiftKey && k === 'p') { e.preventDefault(); setPalette({ open: true, mode: 'commands' }); }
-      else if (!e.shiftKey && k === 'p') { e.preventDefault(); setPalette({ open: true, mode: 'files' }); }
-      else if (!e.shiftKey && k === 'b') { e.preventDefault(); setSideOpen((v) => !v); }   // VS Code 缺省 Ctrl+B＝侧栏开关
-      else if (!e.shiftKey && k === 'j') { e.preventDefault(); setPanelOpen((v) => !v); }  // R382：VS Code 缺省 Ctrl+J＝面板开关
-      else if (!e.shiftKey && k === 'w') { e.preventDefault(); const ap = api?.activePanel; if (ap) void closePanelsGuarded([ap]); }   // R422：Ctrl+W＝关当前格（脏格走 closeGuard 确认链）
-      else if (!e.shiftKey && k === 'f5') { e.preventDefault(); dispatchCanvasCmd('compile'); }   // R422：Ctrl+F5＝编译并展示（面板在册键位）
+      const cmd = resolveKeybinding(e, ctxRef.current, platform);
+      if (!cmd) return;
+      e.preventDefault();
+      cmd.run(ctxRef.current);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [api]);
-  // 命令清单＝只列真命令（每颗 run 接既有通道——⛔ 假菜单项，R359 在册教训）。
-  const paletteCommands: PaletteItem[] = [
-    { id: 'project.open', group: t('工程'), title: t('打开工程文件夹…'), run: () => desktopInvoke('vvh_open_project') },
-    ...(status?.projectRoot ? [{ id: 'project.reopen', group: t('工程'), title: t('在新窗口打开当前工程目录'), run: () => desktopInvoke('vvh_open_project', { root: status?.projectRoot }) }] : []),
-    { id: 'doc.new', group: t('工程'), title: t('新建电路文档'), run: () => { void bridgeNewDoc('circuit').then((r) => requestIdeOpen({ kind: 'doc', path: r.opened })); } },
-    { id: 'view.explorer', group: t('视图'), title: t('切换资源管理器'), keybinding: 'Ctrl+B', run: () => setSideOpen((v) => !v) },
-    { id: 'view.aux', group: t('视图'), title: t('切换 AI 面板'), run: () => toggleAux() },
-    { id: 'view.panel', group: t('视图'), title: t('切换问题面板'), keybinding: 'Ctrl+J', run: () => setPanelOpen((v) => !v) },
-    { id: 'editor.close', group: t('视图'), title: t('关闭当前编辑器'), keybinding: 'Ctrl+W', run: () => { const ap = api?.activePanel; if (ap) void closePanelsGuarded([ap]); } },
-    { id: 'view.theme', group: t('视图'), title: t('切换主题'), run: () => toggleTheme() },
-    { id: 'view.canvas', group: t('视图'), title: t('打开空白画布'), run: () => requestIdeOpen({ kind: 'canvas', src: null }) },
-    { id: 'window.minimize', group: t('窗口'), title: t('最小化'), run: () => desktopInvoke('vvh_window_control', { op: 'minimize' }) },
-    { id: 'window.maximize', group: t('窗口'), title: t('最大化/还原'), run: () => desktopInvoke('vvh_window_control', { op: 'maximize' }) },
-    { id: 'window.close', group: t('窗口'), title: t('关闭窗口'), run: () => desktopInvoke('vvh_window_control', { op: 'close' }) },
-    // R401／I4：业务命令入面板（经广播缝转给活动画布格）。R422：格不在场＝requestCanvasCmd 回 false
-    //   → showNotice 明确出声（⛔ 无声失败；旧注"画布自己像话说没画布"实读不成立——没人订阅时什么都没说）。
-    { id: 'canvas.compile', group: t('电路'), title: t('编译并展示'), keybinding: 'Ctrl+F5', run: () => dispatchCanvasCmd('compile') },
-    { id: 'canvas.simToggle', group: t('电路'), title: t('仿真：暂停/继续'), run: () => dispatchCanvasCmd('simToggle') },
-    { id: 'canvas.simStep', group: t('电路'), title: t('仿真：步进一拍'), keybinding: 'F7', run: () => dispatchCanvasCmd('simStep') },
-    { id: 'canvas.exportSvg', group: t('电路'), title: t('导出 SVG'), run: () => dispatchCanvasCmd('exportSvg') },
-    { id: 'canvas.exportJson', group: t('电路'), title: t('导出电路 JSON'), run: () => dispatchCanvasCmd('exportJson') },
-    { id: 'canvas.exportNetlist', group: t('电路'), title: t('导出网表 Verilog'), run: () => dispatchCanvasCmd('exportNetlist') },
-  ];
+  }, []);
+  // 命令清单＝注册表投影（批次 A1：⛔ 硬编码数组——palette/菜单/键位三处消费同一张名册 definitions.ts）。
+  const paletteCommands: PaletteItem[] = toPaletteItems(ctx);
   // 文件快开清单＝源码/文档整包（真 total 清单，⛔ 自己另拉第二套）。
   const paletteFiles: PaletteItem[] = [
     ...(sources?.sources ?? []).map((s) => ({ id: 'file:' + s, group: t('源码'), title: s, run: () => requestIdeOpen({ kind: 'src', path: s, name: s }) })),
@@ -1028,7 +1035,8 @@ export default function IdeShell() {
   };
   return (
     <div className="ide-shell" data-workbench-root ref={rootRef}>
-      <TitleBar sideOpen={sideOpen} auxOpen={auxOpen} panelOpen={panelOpen} onToggleSide={() => setSideOpen((v) => !v)} onToggleAux={toggleAux} onTogglePanel={() => setPanelOpen((v) => !v)} onToggleTheme={toggleTheme} onOpenPalette={() => openPalette('commands')} />
+      {/* 批次 A1：菜单不再收八颗散装 props——TitleBar 拿 ctx，「文件/查看」两项由注册表派生。 */}
+      <TitleBar ctx={ctx} />
       <div className="ide-body">
         {/* 活动栏（48px・真功能钮）：资源管理器 toggle／AI 面板 toggle／栏底主题切换——⛔ 假装饰图标。 */}
         <nav className="ide-activitybar" data-workbench-activitybar>
@@ -1042,6 +1050,10 @@ export default function IdeShell() {
           <div className="ide-ab-spacer" />
           <button className="ide-ab-btn" data-ide-toggle-theme title={t('切换主题')} onClick={toggleTheme}>
             <span className="codicon codicon-color-mode" />
+          </button>
+          {/* 批次 A2：设置入口——与 settings.open 命令〔Mod+,〕、「文件」菜单同一颗 openSettings（⛔ 第二套开法）。 */}
+          <button className="ide-ab-btn" data-workbench-open-settings title={t('设置')} onClick={ctx.openSettings}>
+            <span className="codicon codicon-gear" />
           </button>
         </nav>
         {sideOpen && (
@@ -1113,6 +1125,16 @@ export default function IdeShell() {
           <span data-workbench-status-counts>{t('{n} 份源码 · {m} 份文档', { n: sources?.sources.length ?? 0, m: docs?.docs.length ?? 0 })}</span>
         </div>
       </footer>
+      {/* 批次 A2：设置面——settings.open〔Mod+,〕／活动栏齿轮／「文件」菜单三路同一颗 settingsOpen。
+          SettingsPanel 画布侧整颗复用（localStorage vv-settings ↔ 宿主 config 的 applyHostConfig 桥接
+          链住它自身——⛔ 在壳侧重搭第二套设置真相）；点遮罩关闭，面板内点击不外泄。 */}
+      {settingsOpen && (
+        <div className="ide-settings-overlay" data-workbench-settings-overlay onClick={() => setSettingsOpen(false)}>
+          <div onClick={(e) => e.stopPropagation()}>
+            <SettingsPanel onClose={() => setSettingsOpen(false)} />
+          </div>
+        </div>
+      )}
       {/* R381：命令面板/文件快开（cmdk Dialog——Esc 关、上下导航自带） */}
       <CommandPalette open={palette.open} mode={palette.mode} commands={paletteCommands} files={paletteFiles} onClose={() => setPalette((v) => ({ ...v, open: false }))} />
       {/* R385：编辑器 tab 交互（中键关闭＋右键菜单四项——委托/菜单住 TabMenu）。关格全走

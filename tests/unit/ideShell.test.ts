@@ -365,10 +365,14 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     // R381 改判：command center 从死 div 变真钮——点击开命令面板（R359「⛔ 假可点」的历史随 cmdk 落地翻案）。
     expect(tb, 'command center＝真钮开命令面板（R381）').toContain("onClick={onOpenPalette}");
     expect(tb.includes('命令面板在 P1 接入 cmdk 后可用'), '死占位 title 退役（⛔ 回潮）').toBe(false);
-    expect(tb, '自绘「文件」菜单顶上打开工程入口').toContain("{ label: t('打开工程文件夹…'), action: () => desktopInvoke('vvh_open_project') }");
-    expect(tb, '「查看」菜单真 toggle（资源管理器带勾态）').toContain("{ label: t('资源管理器'), action: onToggleSide, checked: sideOpen }");
-    expect(tb, '「查看」菜单真 toggle（AI 面板带勾态）').toContain("{ label: t('AI 面板'), action: onToggleAux, checked: auxOpen }");
-    expect(tb, '「查看」菜单主题入口').toContain("{ label: t('切换主题'), action: onToggleTheme }");
+    // 批次 A1：两级菜单不再手写数组——TitleBar＝注册表投影（项/勾态/分节线住名册 definitions.ts）。
+    expect(tb, '「文件」菜单＝注册表派生').toContain("toMenuEntries('file', ctx)");
+    expect(tb, '「查看」菜单＝注册表派生').toContain("toMenuEntries('view', ctx)");
+    const defsMenu = stripComments(read('src/app/commands/definitions.ts'));
+    expect(defsMenu, '打开工程入口在册（file 组真 RPC 走 ctx）').toContain("run: (ctx) => ctx.openProject()");
+    expect(defsMenu, '资源管理器 toggle 勾态咬 ctx.sideOpen').toContain('isChecked: (ctx) => ctx.sideOpen');
+    expect(defsMenu, 'AI 面板 toggle 勾态咬 ctx.auxOpen').toContain('isChecked: (ctx) => ctx.auxOpen');
+    expect(defsMenu, '主题入口在册（view 组尾段）').toContain("run: (ctx) => ctx.toggleTheme()");
     // app.html：垫片字节原样（tauriMirror 闸②逐字钉同一块）＋scrollable 退役（IDE 全视口，面板内滚）。
     expect(appHtml, '垫片 vvh_request 桥未动').toContain("invoke('vvh_request'");
     expect(appHtml, '垫片 vvh-message 监听未动').toContain("listen('vvh-message'");
@@ -1159,12 +1163,15 @@ describe('R381／#202：命令面板＋文件快开（cmdk 双模）', () => {
     expect(cpCode, 'Group heading 分组在场').toContain('Command.Group');
     expect(cpCode, 'onSelect 关面板再 run（⛔ 面板留在屏上）').toContain('props.onClose(); item.run()');
   });
-  it('⑬b IdeShell 键表：Ctrl+Shift+P/Ctrl+P/Ctrl+B 三键＋真命令清单（⛔ 假项）', () => {
+  it('⑬b 键位＝注册表真绑（批次 A1：旧手写 if 链退役——全局处理器只认 resolveKeybinding）', () => {
     const shellCode = stripComments(shellR381L);
-    expect(shellCode, 'Ctrl+Shift+P＝命令模').toContain("e.shiftKey && k === 'p'");
-    expect(shellCode, 'Ctrl+P＝文件模').toContain("!e.shiftKey && k === 'p'");
-    expect(shellCode, 'Ctrl+B＝侧栏 toggle（VS Code 缺省）').toContain("k === 'b'");
-    expect(shellCode, '命令接真通道：打开工程').toContain("desktopInvoke('vvh_open_project')");
+    const defsCode = stripComments(read('src/app/commands/definitions.ts'));
+    expect(shellCode, '全局 keydown 走注册表解析（⛔ 回潮手写 k=== 链）').toContain('resolveKeybinding(e, ctxRef.current, platform)');
+    expect(shellCode.includes("k === 'p'"), '手写字面键表 ⛔ 回潮').toBe(false);
+    expect(defsCode, 'Ctrl+Shift+P＝命令模在册').toContain("base: 'Mod+Shift+P'");
+    expect(defsCode, 'Ctrl+P＝文件模在册').toContain("base: 'Mod+P'");
+    expect(defsCode, 'Ctrl+B＝侧栏 toggle（VS Code 缺省）在册').toContain("base: 'Mod+B'");
+    expect(shellCode, '命令接真通道：打开工程（ctx.openProject）').toContain("desktopInvoke('vvh_open_project')");
     expect(shellCode, '文件快开走 ideBus src 档').toContain("kind: 'src', path: s");
     expect(shellCode, '文件快开走 ideBus doc 档').toContain("kind: 'doc', path: d");
   });
@@ -1199,8 +1206,6 @@ describe('R381／#202：命令面板＋文件快开（cmdk 双模）', () => {
 describe('R382／#202：⑭ 底部面板区（问题/输出两 tab——可开合/可拖高）', () => {
   const shell = read('src/app/IdeShell.tsx');
   const shellCode = stripComments(shell);
-  const tb = read('src/app/TitleBar.tsx');
-  const tbCode = stripComments(tb);
   const ideCss = read('src/app/ide.css');
   const ideCssCode = stripComments(ideCss);
   const en = read('src/i18n/en.ts');
@@ -1220,13 +1225,16 @@ describe('R382／#202：⑭ 底部面板区（问题/输出两 tab——可开�
     // 活动栏「面板」钮（codicon-layout-panel＝@vscode/codicons 真名）。
     expect(shellCode, '活动栏面板钮锚（data-workbench-toggle-panel）').toContain('data-workbench-toggle-panel');
     expect(shell, '活动栏＝codicon-layout-panel').toContain('codicon codicon-layout-panel');
-    // 开关四路同一颗 panelOpen：活动栏钮／TitleBar 回调／命令面板 run／Ctrl+J——恰 4 处 toggle。
-    expect(shellCode.match(/setPanelOpen\(\(v\) => !v\)/g)?.length, 'setPanelOpen toggle 恰 4 处（活动栏/TitleBar 回调/命令面板/Ctrl+J）').toBe(4);
-    expect(shellCode, '全局键表 Ctrl+J（VS Code 缺省＝面板开关）').toContain("k === 'j'");
-    expect(tbCode, '「查看」菜单「切换问题面板」（真 toggle 带勾态）').toContain("{ label: t('切换问题面板'), action: onTogglePanel, checked: panelOpen }");
-    expect(shellCode, 'TitleBar 下传面板勾态（panelOpen/onTogglePanel 两颗 prop）').toContain('panelOpen={panelOpen}');
-    expect(shellCode, '命令清单加「切换问题面板」（view.panel・Ctrl+J 键位展示）')
-      .toContain("{ id: 'view.panel', group: t('视图'), title: t('切换问题面板'), keybinding: 'Ctrl+J', run: () => setPanelOpen((v) => !v) }");
+    // 批次 A1：四路归二——活动栏钮＋ctx.togglePanel（TitleBar 菜单/palette view.panel/Mod+J 键位
+    // 全是注册表投影，最终都咬这一颗 ctx；散装回调数组退役，恰 2 处 toggle）。
+    expect(shellCode.match(/setPanelOpen\(\(v\) => !v\)/g)?.length, 'setPanelOpen toggle 恰 2 处（活动栏钮/ctx.togglePanel）').toBe(2);
+    const defsCode = stripComments(read('src/app/commands/definitions.ts'));
+    expect(defsCode, 'Ctrl+J＝面板开关（VS Code 缺省）在册').toContain("base: 'Mod+J'");
+    expect(defsCode, '「查看」菜单「切换问题面板」＝名册项（勾态主人 isChecked(ctx)）')
+      .toContain("title: () => t('切换问题面板')");
+    expect(defsCode, 'view.panel 勾态咬 ctx.panelOpen（与活动栏/键位同一颗 bool）').toContain('isChecked: (ctx) => ctx.panelOpen');
+    expect(shellCode, 'TitleBar 改收 ctx（⛔ 散装 bool/回调 props 回潮）').toContain('<TitleBar ctx={ctx} />');
+    expect(defsCode, '命令清单「切换问题面板」在册（view.panel・Mod+J）').toContain("id: 'view.panel'");
   });
 
   it('⑭b 面板高度：默认 200・可拖 100–400・pointer capture・localStorage 记忆・CSS var 下发', () => {

@@ -3,6 +3,8 @@ import { getCurrentWindow } from '@tauri-apps/api/window';   // R380：真拖拽
 import { t } from '../i18n';
 import { bridgeStatus, desktopInvoke, isDesktopShell, type ShellStatus } from '../lib/host/desktop';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
+// 批次 A1：两级菜单不再手写两份数组——「文件/查看」项由命令注册表派生（勾态/when/分节线都在名册声明）。
+import { toMenuEntries, type CommandContext } from './commands';
 
 /**
  * R362／#202：自绘标题栏（35px・VS Code Dark Modern 形・decorations off 后系统框退役）——IdeShell 框架的一行：
@@ -10,6 +12,8 @@ import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
  * 中＝command center 形（工程名・真搜索＝P1 的 cmdk 刀，本刀诚实占位：⛔ 画成可点按钮而无动作）｜
  * 右＝窗口控制三颗（vvh_window_control command）。
  * 「查看」菜单＝真 toggle（资源管理器/AI 面板/底面板〔R382「切换问题面板」〕带勾态）＋切换主题（IdeShell 主题档位主人）。
+ * 批次 A1：props 从八颗散装（三 bool＋四回调＋palette 回调）收成一颗 ctx——菜单项＝注册表投影，
+ * 与命令面板/全局键位同一张名册（⛔ 第二份菜单真相：R422 之前菜单/数组/键表三处各写各的）。
  * ⚠ `window.__TAURI__` 只经 desktop.ts 的 desktopInvoke 摸（R166 纪律）；图标＝@vscode/codicons（⛔ lucide）。
  */
 
@@ -21,16 +25,7 @@ interface MenuEntry { label: string, action?: () => void, separator?: boolean, c
 export const plain = (p: string) => p.replace(/^\\\\\?\\/, '');
 export const projectBasename = (root: string): string => root.split(/[\\/]/).filter(Boolean).pop() || root;
 
-export default function TitleBar({ sideOpen, auxOpen, panelOpen, onToggleSide, onToggleAux, onTogglePanel, onToggleTheme, onOpenPalette }: {
-  sideOpen: boolean,
-  auxOpen: boolean,
-  panelOpen: boolean,          // R382：底面板（问题/输出）勾态——IdeShell 的 panelOpen 同一颗
-  onToggleSide: () => void,
-  onToggleAux: () => void,
-  onTogglePanel: () => void,   // R382：与活动栏「面板」钮／命令面板 view.panel／Ctrl+J 同一颗 toggle
-  onToggleTheme: () => void,
-  onOpenPalette: () => void,   // R381：中框点击＝开命令面板（VS Code 同款；Ctrl+Shift+P 同一颗）
-}) {
+export default function TitleBar({ ctx }: { ctx: CommandContext }) {
   const [open, setOpen] = useState<'file' | 'view' | null>(null);
   const [rootPath, setRootPath] = useState<string | null>(null);
   const [maximized, setMaximized] = useState(false);   // R422：最大化钮图标态（⛔ 静态写死 chrome-maximize 的谎）
@@ -67,19 +62,12 @@ export default function TitleBar({ sideOpen, auxOpen, panelOpen, onToggleSide, o
     const un = win.onResized(sync);
     return () => { live = false; void un.then((f) => f()).catch(() => undefined); };
   }, []);
-  const fileMenu: MenuEntry[] = [
-    { label: t('打开工程文件夹…'), action: () => desktopInvoke('vvh_open_project') },
-    ...(rootPath ? [{ label: t('在新窗口打开当前工程目录'), action: () => desktopInvoke('vvh_open_project', { root: plain(rootPath) }) }] : []),
-    { label: '', separator: true },
-    { label: t('关闭窗口'), action: () => desktopInvoke('vvh_window_control', { op: 'close' }) },
-  ];
-  const viewMenu: MenuEntry[] = [
-    { label: t('资源管理器'), action: onToggleSide, checked: sideOpen },
-    { label: t('AI 面板'), action: onToggleAux, checked: auxOpen },
-    { label: t('切换问题面板'), action: onTogglePanel, checked: panelOpen },   // R382：底面板（问题/输出两 tab）
-    { label: '', separator: true },
-    { label: t('切换主题'), action: onToggleTheme },
-  ];
+  // 批次 A1：两颗菜单＝注册表投影（menu 字段声明归属与排序；when 过滤〔如 project.reopen 要有工程〕、
+  // 勾态〔isChecked〕、分节线〔separatorBefore〕都在名册那颗纯函数里——本文件⛔ 再列一遍菜单真相）。
+  const fileMenu: MenuEntry[] = toMenuEntries('file', ctx);
+  const viewMenu: MenuEntry[] = toMenuEntries('view', ctx);
+  // R381：中框点击＝开命令面板（VS Code 同款；Ctrl+Shift+P 经注册表走同一颗 workbench.paletteCommands）。
+  const onOpenPalette = (): void => ctx.openPalette('commands');
   const menu = (id: 'file' | 'view', title: string, entries: MenuEntry[]) => (
     <div className="tb-menu" key={id}>
       <button className={'tb-menu-title' + (open === id ? ' tb-menu-open' : '')}

@@ -669,3 +669,14 @@
   overflow-wrap: anywhere;
   user-select: text;
 }
+
+/* ── 批次 A2：设置覆盖层 ─────────────────────────────────────────────
+   SettingsPanel（画布侧整颗复用）自带 box＝absolute right/top/bottom——覆盖层给一个
+   fixed 全壳参照系；点遮罩关闭、面板内 stopPropagation（IdeShell 渲染）。
+   层叠：1000＝在 dockview/菜单之上、cmdk palette(3000)/QuickInput(2100)/closeGuard(40000) 之下。 */
+.ide-settings-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0, 0, 0, 0.25);
+}
