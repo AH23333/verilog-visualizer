@@ -130,3 +130,79 @@ describe('Yosys runtime ownership', () => {
     expect(failed.cause).toBe(cause);
   });
 });
+
+// ⑧-1：`compile.yosysOptions` / `compile.noOpt` 接线（用户裁决：接到拼装处，⛔ 自由文本入命令）
+describe('Synthesis options wiring (⑧-1)', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.clearAllMocks();
+  });
+
+  function installRecordingYosys() {
+    const state = { argv: [] as string[][], script: '', disk: new Map<string, string>() };
+    const factory = vi.fn(async (options: { print?: (message: string) => void; printErr?: (message: string) => void }) => {
+      const stdout = options.print;
+      const stderr = options.printErr;
+      return {
+        FS: {
+          writeFile: (path: string, content: string) => state.disk.set(path, content),
+          readFile: (path: string) => {
+            if (!state.disk.has(path)) throw new Error(`File not found: ${path}`);
+            return state.disk.get(path)!;
+          },
+          unlink: (path: string) => state.disk.delete(path),
+          readdir: () => [...state.disk.keys()],
+        },
+        callMain: (args: string[]) => {
+          state.argv.push([...args]);
+          state.script = state.disk.get('/script.ys') ?? '';
+          stdout?.('recording synthesis');
+          stderr?.('Finished synthesis');
+          state.disk.set('/output.json', JSON.stringify({ modules: { top: { ports: {}, cells: {}, netnames: {} } } }));
+          state.disk.set('/output_netlist.v', 'module top; endmodule');
+        },
+      };
+    });
+    vi.stubGlobal('window', { Yosys: factory });
+    return state;
+  }
+
+  it('parseYosysOptions：只收 -D define，其余 token 全进 rejected（⛔ 拼进命令）', async () => {
+    const { parseYosysOptions } = await import('../../src/lib/verilog');
+    expect(parseYosysOptions(undefined)).toEqual({ argv: [], rejected: [] });
+    expect(parseYosysOptions('-D FOO=1 -DBAR -DQ=42')).toEqual({ argv: ['-D', 'FOO=1', '-DBAR', '-DQ=42'], rejected: [] });
+    expect(parseYosysOptions('-s pwn.ys; rm -rf / -D 1BAD=x')).toEqual({
+      argv: [],
+      rejected: ['-s', 'pwn.ys;', 'rm', '-rf', '/', '-D 1BAD=x'],
+    });
+    expect(parseYosysOptions('-D')).toEqual({ argv: [], rejected: ['-D'] });
+    expect(parseYosysOptions('-D FOO')).toEqual({ argv: ['-D', 'FOO'], rejected: [] });
+  });
+
+  it('默认（⛔ synthesis）＝今天的基线：四颗 opt、argv 只带脚本', async () => {
+    const state = installRecordingYosys();
+    const { compileVerilog } = await import('../../src/lib/verilog');
+    const result = await compileVerilog(files('BASE'));
+    expect(state.argv[0]).toEqual(['/script.ys']);
+    expect(state.script.split('\n').filter((l) => l === 'opt')).toHaveLength(4);
+    expect(state.script).not.toContain('opt_clean');
+    expect(result.yosysOptionsIgnored).toEqual([]);
+  });
+
+  it('noOpt=true ⇒ 四颗 opt 全换固定字面量 opt_clean（⛔ 其它形状）', async () => {
+    const state = installRecordingYosys();
+    const { compileVerilog } = await import('../../src/lib/verilog');
+    await compileVerilog(files('NOOPT'), undefined, { noOpt: true });
+    const lines = state.script.split('\n');
+    expect(lines.filter((l) => l === 'opt')).toHaveLength(0);
+    expect(lines.filter((l) => l === 'opt_clean')).toHaveLength(4);
+  });
+
+  it('yosysOptions 的合法 define 进 argv（脚本文件之前），非法 token 丢弃并回报表', async () => {
+    const state = installRecordingYosys();
+    const { compileVerilog } = await import('../../src/lib/verilog');
+    const result = await compileVerilog(files('DEF'), undefined, { yosysOptions: '-D SIM=1 -q pwn`whoami`.ys' });
+    expect(state.argv[0]).toEqual(['-D', 'SIM=1', '/script.ys']);
+    expect(result.yosysOptionsIgnored).toEqual(['-q', 'pwn`whoami`.ys']);
+  });
+});

@@ -779,6 +779,8 @@ export const EN: Record<string, string> = {
   // R202·#159 束2：起手还原的留档在诊断区两处的诚实标注（summary＋log details）
   '上次会话的编译留档（非本轮编译）': 'Compile log archived from the previous session (not from this compile)',
   '查看下方诊断，修改源码或绑定后重新编译。': 'Check the diagnostics below, fix the source or bindings, then recompile.',
+  // ⑧-1：yosysOptions 白名单外 token 被丢弃的上屏句（⛔ 静默吞）
+  '[yosysOptions] 只接受 -D 名[=值] 定义，已忽略：{list}': '[yosysOptions] only -D name[=value] defines are accepted; ignored: {list}',
   // R200·#134：宿主拒写一颗没带正文的 doc 信封（画布被盖回磁盘真值）那一句
   '这次保存被拒：信封没带正文，盘上那份原样保留。': 'This save was refused: the envelope carried no content, so the file on disk stays as it was.',
   '回到启动首页（工程文档列表）': 'Back to the start page (project documents)',

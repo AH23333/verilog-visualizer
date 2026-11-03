@@ -12,7 +12,7 @@ import {
   compileVerilog, MissingModulesError, YosysCompileError, validateModuleInterfaces,
 } from '../lib/verilog';
 import { ensureDigitalJS } from '../lib/globals';
-import { hostFire, type ProblemItem } from '../lib/host/host';
+import { hostFire, getHost, type ProblemItem } from '../lib/host/host';
 import { bridgeCompileLogSnapshot } from '../lib/host/desktop';
 import { t } from '../i18n';   // S2-7：诊断 message 进面板＝可见面
 
@@ -134,7 +134,13 @@ export function useHostCompile() {
         return;
       }
 
-      const result = await compileVerilog(fileList, topModule);
+      // ⑧-1：合成选项**现拉**宿主折叠配置（两壳同一条 getConfig 通路；⛔ 拿开机那份 cfgRef 旧快照
+      // 当"用户没改"——与上面顶层名那颗同一口径）。拉不到＝⛔ 选项＝今天的默认行为。
+      const hostCfg = await getHost().then((h) => h.getConfig()).catch(() => null);
+      if (mySeq !== seqRef.current) return;
+      const synthesis = hostCfg?.compile;
+
+      const result = await compileVerilog(fileList, topModule, synthesis);
       if (mySeq !== seqRef.current) return;
       // R367／#202：digitaljs 全局的缝——编译已成功、JSON 还没交给画布。为什么钉这里
       // ⛔ Canvas 的 effect：circuitJson 的唯一生产者就是本 hook（Canvas 是它独一份的
@@ -147,6 +153,10 @@ export function useHostCompile() {
       setSrcFileMap(result.srcFileMap ?? {});
       setNetlistVerilog(result.netlistVerilog);
       setYosysLog((prev) => prev + '\n' + result.yosysLog);
+      // ⑧-1：`compile.yosysOptions` 白名单外的 token＝被丢弃的输入，⛔ 静默——进诊断日志上屏
+      if (result.yosysOptionsIgnored.length) {
+        setYosysLog((prev) => prev + '\n' + t('[yosysOptions] 只接受 -D 名[=值] 定义，已忽略：{list}', { list: result.yosysOptionsIgnored.join('  ') }) + '\n');
+      }
       hostFire('Failed to append output', (h) => h.appendOutput(result.yosysLog));
       if (result.netConflicts?.length) {
         // 多驱动冲突：已剥掉多余驱动照常出图，但必须说出来（行号给不出就 null）

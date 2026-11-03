@@ -9,14 +9,14 @@
 
 | 键 | 桌面壳 | 扩展壳 | 判 |
 |---|---|---|---|
-| `compile.yosysOptions` | ⛔ 无行为读者（仅类型/默认值 `desktop.ts:38`） | ⛔ 无（`closureOf` 只读 topModule；yosys 调用 `verilog.ts:26` 只拼 `-s top`） | **假功能**：输入框能写字，写完没人看 |
-| `compile.noFlatten` | ⛔ 无 | ⛔ 无（仅 package.json 声明 + nls 文案） | **假功能**：勾了不改变任何行为 |
-| `compile.noOpt` | ⛔ 无 | ⛔ 无（同上） | **假功能**：同上 |
+| `compile.yosysOptions` | ✅ ⑧-1 接线：画布 `useHostCompile` 现拉折叠 `compile` → `verilog.ts::parseYosysOptions` **白名单折成 argv**（只收 `-D 名[=值]` define），拼在脚本文件前交 `callMain`（数组进、不经 shell）；非法 token 丢弃并进诊断日志上屏 | ✅ 同左（两壳共用同一颗画布引擎 `compileVerilog`，yosys 调用路径都在 ⇒ 无壳需撤项） | **已接线**（证人：`verilogRuntime.test.ts` ⑧-1 组） |
+| `compile.noFlatten` | ⏸ ⑧-1 挂方案：现流从不跑 `flatten` ⇒ true＝今天；要让它真会动，唯一诚实映射是 false⇒脚本追加固定 `flatten`，但这要求**默认翻面 false→true**（否则 1187 测基线与 subcircuits 下钻全翻）。翻默认要同步 `src-tauri/src/protocol.rs` 的 VV_SPECS Rust 镜像——该文件正被他人在途改动 ⇒ **撞车停手，待撞车解除或另裁** | 同左 | **待裁决（方案已列）** |
+| `compile.noOpt` | ✅ ⑧-1 接线：true ⇒ 旧流四颗 `opt` 全换**固定字面量** `opt_clean`（上游 yosys2digitaljs 对 `optimize:false` 的同款映射：不做优化、只清线）；默认 false＝逐字节同今天 | 同左 | **已接线**（同上证人） |
 | `compile.autoRecompile` | ⛔ 无读者，且桌面**根本没有**保存→自动重编译通路（grep `save.*recompile/autoCompile` 零命中） | ✅ 真读者 `compilePanel.ts:137` | **半接线**：桌面侧开关在场、功能缺席 |
 
 其余 13 颗均有真读者（抽查证据在案）：`topModule`（verilog.ts:26／compilePanel.ts:61）、`gridSize/snapToGrid/defaultBits/autoStartSim`（SandboxCanvas.tsx:573-613）、`showGrid/wireStyle/simSpeedMs`（SandboxCanvas.tsx:1526-1551）、`foldConstants`（displayFold.ts:60）、`bindings.policy`（CanvasApp.tsx:205／DocApp.tsx:51）、`agent.backend`（agent.rs:150／ChatPanel.tsx:166）、`agent.allowShell`（mcpserver.rs:624／toolRegistry.ts:194）、`language`（webviewAssets.ts:43 + SettingsPanel applyLanguageSetting）。
 
-**处置候选**（待裁决，二选一/颗）：接上行为（yosys 脚本真吃这三颗 + 桌面补自动重编译通路），或**从名册退役**（settingsSchema 同步摘，⛔ 留"能写没人读"的开关过年）。
+**处置记录**（批次⑧ 用户裁决：接线、⛔ 删——删＝砍能力）：`yosysOptions`/`noOpt` 已接进 `verilog.ts` 拼装处（白名单/固定字面量，⛔ 自由文本入命令）；`noFlatten` 因需翻默认＋`protocol.rs` 在途撞车而挂方案（见上行）；`autoRecompile` 桌面侧走⑧-2 补通路。两壳共用画布引擎，均有 yosys 调用路径 ⇒ 无设置项需从壳撤。
 
 ## 2. 快捷键冲突未裁决（MAP #31）
 - `auditBindings`（`verilogViz.bindings.audit`）**至今从未真跑**——`bindings.policy` 的 strict/warn/quiet 三档到底咬不咬，没有证人。出处：MAP:67。

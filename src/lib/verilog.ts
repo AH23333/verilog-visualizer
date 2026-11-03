@@ -32,6 +32,8 @@ interface EmscriptenFS {
 export interface CompileResult {
   circuitJson: Record<string, unknown>;
   yosysLog: string;
+  /** ⑧-1：`compile.yosysOptions` 里未通过白名单校验、被丢弃的 token（⛔ 静默吞——调用方要上屏） */
+  yosysOptionsIgnored: string[];
   /** Synthesized gate-level netlist from `write_verilog` (null if unavailable) */
   netlistVerilog: string | null;
   /** Raw yosys write_json output (cached for future signal-tracing / goto-def features) */
@@ -114,13 +116,56 @@ export async function initYosys(): Promise<YosysModule> {
 
 
 /**
+ * ⑧-1：`verilogViz.compile.*` 的合成选项（画布从宿主折叠配置现拉后转交）。
+ * 两颗都只许映射成**固定字面量**，⛔ 把设置里的自由文本拼进命令行／脚本（注入面）。
+ */
+export interface SynthesisOptions {
+  /** `compile.yosysOptions`：只收 `-D 名[=值]` define（白名单见 `parseYosysOptions`），其余整颗丢弃并回报表 */
+  yosysOptions?: string;
+  /** `compile.noOpt`：true ⇒ 旧流四颗 `opt` 全换成固定字面量 `opt_clean`（上游 yosys2digitaljs `optimize:false` 的同款映射：不做优化、只清线） */
+  noOpt?: boolean;
+}
+
+/** `-D名[=值]` 一体式（yosys CLI 接受 `-DNAME=VALUE`） */
+const DEFINE_INLINE = /^-D([A-Za-z_][A-Za-z0-9_]*)(=[A-Za-z0-9_]+)?$/;
+/** `-D` 后随的 `名[=值]` */
+const DEFINE_SPLIT = /^[A-Za-z_][A-Za-z0-9_]*(=[A-Za-z0-9_]+)?$/;
+
+/**
+ * 把设置里的 `yosysOptions` 自由串折成**经过白名单校验的 argv 数组**（⑧-1 裁决：⛔ 原样拼命令）。
+ * 只认 Verilog define（`-D NAME[=VAL]`／`-DNAME[=VAL]`）——这是该设置唯一站得住的用途
+ * （给 `ifdef` 开特征开关）；其余 token（脚本名、`-s`、shell 元字符…）一律进 `rejected`，
+ * 由调用方报给用户，⛔ 静默。返回的是数组（callMain 走 argv，不经 shell），⛔ 字符串拼接。
+ */
+export function parseYosysOptions(raw: string | undefined): { argv: string[]; rejected: string[] } {
+  const argv: string[] = [];
+  const rejected: string[] = [];
+  if (!raw) return { argv, rejected };
+  const tokens = String(raw).split(/\s+/).filter(Boolean);
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    if (tok === '-D') {
+      const next = tokens[++i];
+      if (next !== undefined && DEFINE_SPLIT.test(next)) argv.push('-D', next);
+      else rejected.push(next === undefined ? '-D' : `-D ${next}`);
+      continue;
+    }
+    if (DEFINE_INLINE.test(tok)) { argv.push(tok); continue; }
+    rejected.push(tok);
+  }
+  return { argv, rejected };
+}
+
+/**
  * Compile all Verilog files together, with optional top-level module override.
  * @param files - All Verilog files to compile
  * @param topModule - Optional top-level module name (uses auto-top if not specified)
+ * @param synthesis - ⑧-1 接线：`compile.yosysOptions` / `compile.noOpt`（⛔ 自由文本入命令）
  */
 export async function compileVerilog(
   files: { name: string; content: string }[],
-  topModule?: string
+  topModule?: string,
+  synthesis?: SynthesisOptions
 ): Promise<CompileResult> {
   if (files.length === 0) {
     throw new YosysCompileError('No Verilog files to compile.', '');
@@ -183,6 +228,11 @@ export async function compileVerilog(
   const hierarchyCmd = topModule
     ? `hierarchy -top ${topModule}`
     : 'hierarchy -auto-top';
+  // ⑧-1 接线（用户裁决：假功能⛔ 删、要接进拼装处；布尔只许映射固定字面量）：
+  // · `noOpt` ⇒ 旧流四颗 `opt` 全换固定字面量 `opt_clean`（上游 yosys2digitaljs 对 optimize:false 的同款映射）
+  // · `yosysOptions` ⇒ 白名单折成 argv（只收 -D define），拼在脚本文件**前面**——callMain 走数组、不经 shell
+  const optPass = synthesis?.noOpt ? 'opt_clean' : 'opt';
+  const synOpts = parseYosysOptions(synthesis?.yosysOptions);
   // 实验开关（编译期常量）：官方流研究/联调用；false = 旧流（与全量闸门基线一致）
   const EXPERIMENTAL_FLOW = false;
   const script = EXPERIMENTAL_FLOW
@@ -205,13 +255,13 @@ export async function compileVerilog(
         readCmds,
         hierarchyCmd,
         'proc',
-        'opt',
+        optPass,
         'fsm',
-        'opt',
+        optPass,
         'memory',
-        'opt',
+        optPass,
         'techmap',
-        'opt',
+        optPass,
         'write_json ' + jsonFile,
         'write_verilog ' + netlistFile,
       ].join('\n');
@@ -220,7 +270,7 @@ export async function compileVerilog(
 
   // Run Yosys
   try {
-    mod.callMain([scriptFile]);
+    mod.callMain([...synOpts.argv, scriptFile]);
   } catch (err: any) {
     yosysModule = null;
     initPromise = null;
@@ -313,7 +363,7 @@ export async function compileVerilog(
     assignAutoNetNames(digitaljsCircuit);
     normalizeIoLabels(digitaljsCircuit);
     renameAutoCells(digitaljsCircuit);
-    return { circuitJson: digitaljsCircuit, yosysLog: fullLog, netlistVerilog, yosysJson: yosysOutput, srcFileMap, netConflicts: conflictsReported };
+    return { circuitJson: digitaljsCircuit, yosysLog: fullLog, netlistVerilog, yosysJson: yosysOutput, srcFileMap, netConflicts: conflictsReported, yosysOptionsIgnored: synOpts.rejected };
   } catch (error) {
     if (error instanceof MissingModulesError || error instanceof YosysCompileError) throw error;
     throw new YosysCompileError(
