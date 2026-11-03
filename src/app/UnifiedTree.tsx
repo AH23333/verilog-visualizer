@@ -24,12 +24,13 @@
  *   点击＝源码格把宿主 why 原文亮成诚实脸（「红灯上报①」的裁决退路）。
  * ⚠ 本文件⛔ import IdeShell（回环）——量高的 useElementSize 在此复制一份（原版注释见 IdeShell）。
  */
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type MouseEvent as RMouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type DragEvent as RDragEvent, type MouseEvent as RMouseEvent } from 'react';
 import { Tree, type NodeApi, type TreeApi } from 'react-arborist';
 import { t } from '../i18n';
-import { bridgeChildrenOf, bridgeRenamePath } from '../lib/host/desktop';
-import ExplorerOps, { type ExplorerOpRequest } from './ExplorerOps';
-import { relOfUnifiedDir, relOfUnifiedId, relOfUnifiedLeaf, type UnifiedNode } from './explorerTree';
+import { bridgeChildrenOf, bridgeCopyPath, bridgeDeletePath, bridgeRenamePath } from '../lib/host/desktop';
+import ExplorerOps, { conflictFreeCopyName, type ExplorerOpRequest } from './ExplorerOps';
+import { dragTargetPath, isDescendantTarget, relOfUnifiedDir, relOfUnifiedId, relOfUnifiedLeaf, type UnifiedNode } from './explorerTree';
+import { showPick } from './quickInput/quickInputService';
 // 取父目录只许转发主人（r90 单主闸：⛔ 本文件再手写形状）。
 import { parentDir as parentDirOf } from '../lib/vpath';
 
@@ -109,19 +110,26 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
         bumpCache();
       });
   }, [flash]);
-  // 刷新＝清缓存重取根（reloadSignal＝侧栏「刷新清单」；refreshTick＝节头刷新钮——同一 effect 汇合）。
-  const [refreshTick, setRefreshTick] = useState(0);
-  useEffect(() => {
+  /** 清缓存重取：根＋**全部已载层**（可见目录保持可见——r421 抓的真 bug：旧 '' 支只重取根，
+   *  展开中的目录被清成空白＝「根层文件移动/刷新后，开着的文件夹行内容凭空消失」——ghost 行
+   *  的反面：真行没了。刷新链（reloadSignal/refreshTick）与 invalidateDirs(['']) 共用这一颗）。 */
+  const clearAndRefetch = useCallback(() => {
+    const had = [...cacheRef.current.keys()];
     cacheRef.current.clear();
     fetchDir('', true);
-  }, [reloadSignal, refreshTick, fetchDir]);
+    for (const k of had) if (k !== '') fetchDir(k, true);
+  }, [fetchDir]);
+  // 刷新＝清缓存重取根＋已载层（reloadSignal＝侧栏「刷新清单」；refreshTick＝节头刷新钮——同一 effect 汇合）。
+  const [refreshTick, setRefreshTick] = useState(0);
+  useEffect(() => {
+    clearAndRefetch();
+  }, [reloadSignal, refreshTick, clearAndRefetch]);
   /** 文件操作/拖拽后的失效链（ExplorerOps onChanged 与本组件 onMove 的共同落点）：目录前缀摘除
-   *  （段界对齐 'sub' ⛔ 咬到 'subx'）＋已载层重取（可见目录保持可见）；['']＝全清（刷新菜单项）。 */
+   *  （段界对齐 'sub' ⛔ 咬到 'subx'）＋已载层重取（可见目录保持可见）；['']＝全清重取（见上）。 */
   const invalidateDirs = useCallback((dirs: string[]) => {
     if (dirs.length === 0) return;
     if (dirs.includes('')) {
-      cacheRef.current.clear();
-      fetchDir('', true);
+      clearAndRefetch();
       return;
     }
     const dropped: string[] = [];
@@ -133,7 +141,7 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
     }
     bumpCache();
     for (const k of dropped) fetchDir(k, true);
-  }, [fetchDir]);
+  }, [fetchDir, clearAndRefetch]);
   /** 树数据派生（缓存 → UnifiedNode[]；未载目录＝children [] 占位——internal 行照画，展开那一刻
    *  onToggle 去拉）。节头计数＝根层列出数（懒树没有全仓 total 可念——诚实注在截断目录的 note 行）。 */
   const { treeData, rootCount } = useMemo(() => {
@@ -167,32 +175,84 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
       else onOpenFile(rel);
     }
   };
-  /** 拖拽落点（arborist onMove——dragIds 已带全选集，见头注）：逐颗 renamePath 到目标目录/末段；
-   *  原位 no-op；拖目录进自己子树＝诚实报错（arborist canDrop 先挡，这颗是第二道）；失败收集进
-   *  错误脸（⛔ 一颗失败全停）；成功后失效各源父目录＋目标目录。 */
+  /* ── R421／批次⑫-A：拖拽语义（Ctrl=复制/Shift=移动 VS Code 口径・同名询问・非法目标禁止光标）──
+   * arborist 的 onMove 回调⛔ 带键态——容器 capture dragover 记最后一发（drop 在 dragover 之后，
+   * 落锤那一刻的修饰键即此值）；被拖 rels＝行 dragstart 记（arborist dragIds 同式：选中＝全选集、
+   * 未选中＝仅本颗）；nodrop 类＝DOM 直写（光标态⛔ 参与渲染语义，⛔ 进 state）。 */
+  const dragMod = useRef<{ ctrl: boolean; shift: boolean } | null>(null);
+  const draggingRels = useRef<string[] | null>(null);
+  const nodropRow = useRef<HTMLElement | null>(null);
+  const clearNodrop = useCallback(() => {
+    if (nodropRow.current) { nodropRow.current.classList.remove('ide-node-nodrop'); nodropRow.current = null; }
+  }, []);
+  /** 拖拽落点（arborist onMove——dragIds 已带全选集，见头注）：逐颗移动到目标目录（Ctrl＝复制）；
+   *  原位 no-op；拖目录进自己子树＝诚实报错（arborist canDrop 先挡＝⛔ 走到这，这道是共盘/换宿主
+   *  后的第二道护栏）；**同名冲突＝showPick 询问覆盖/重命名/取消（⛔ 静默）**——覆盖只给文件→文件
+   *  （目录覆盖＝merge 语义本刀⛔）；覆盖移动＝copy(overwrite)+删源（⛔ 先删目标再移：移失败＝目标
+   *  丢，copy+删失败面＝至多多一份拷贝）；取消/Esc＝跳该颗（树不动）；失败收集进错误脸（⛔ 一颗
+   *  失败全停）；成功后失效各源父目录＋目标目录（失败颗照样重取＝视觉回滚——⛔ arborist 本地
+   *  乐观移动，drop() 只回调 onMove，树数据恒由缓存派生，RPC 没成＝树根本不动）。 */
   const onMove = (args: { dragIds: string[]; parentId: string | null }) => {
+    const mod = dragMod.current;
+    dragMod.current = null;
+    const copy = !!mod?.ctrl; // Ctrl＝复制；Shift/无键＝移动（VS Code 口径缺省移动）。
     const target = args.parentId ? relOfUnifiedDir(args.parentId) : '';
-    const dirs = new Set<string>([target]);
     void (async () => {
       const failures: string[] = [];
+      const dirs = new Set<string>([target]);
+      // 目标层实名直读（冲突预检要现场真值——同 ExplorerOps 粘贴让位的直读先例；读不出＝⛔ 预检，
+      // 撞名由宿主拒单进错误脸，⛔ 拿旧缓存冒充同层清单）。
+      let existing: Map<string, 'dir' | 'file'> | null = null;
+      try {
+        const c = await bridgeChildrenOf(target);
+        existing = new Map([
+          ...c.dirs.map((d): [string, 'dir'] => [d.name, 'dir']),
+          ...c.files.map((f): [string, 'file'] => [f.name, 'file']),
+        ]);
+      } catch { /* 预检缺位＝宿主兜底（见上） */ }
       for (const id of args.dragIds) {
         const rel = relOfUnifiedId(id);
         if (rel === null || id.startsWith('note:')) continue;
         const name = rel.split('/').pop() || rel;
-        const to = target ? `${target}/${name}` : name;
+        let to = dragTargetPath(rel, target);
         if (to === rel) continue; // 原位拖放＝no-op（VS Code 同款）。
-        if (rel === target || (target + '/').startsWith(rel + '/')) {
+        if (isDescendantTarget(rel, target)) {
           failures.push(`${name}：${t('不能把文件夹移进它自己里面。')}`);
           continue;
         }
+        let overwrite = false;
+        const hit = existing?.get(name);
+        if (hit) {
+          const canOverwrite = !id.startsWith('dir:u:') && hit === 'file';
+          const renamed = conflictFreeCopyName(name, new Set(existing?.keys() ?? []));
+          const pick = await showPick({
+            title: t('目标目录已有同名项「{name}」——要覆盖、重命名还是取消？', { name }),
+            items: [
+              ...(canOverwrite ? [{ id: 'overwrite', label: t('覆盖'), description: to }] : []),
+              { id: 'rename', label: t('重命名'), description: dragTargetPath(renamed, target) },
+              { id: 'cancel', label: t('取消') },
+            ],
+            anchor: 'drag-conflict',
+          });
+          if (!pick || pick.id === 'cancel') continue; // 取消/Esc＝跳该颗（⛔ 任何 RPC、树不动）。
+          if (pick.id === 'overwrite') overwrite = true;
+          else to = dragTargetPath(renamed, target);
+        }
         try {
-          await bridgeRenamePath(rel, to);
+          if (copy) await bridgeCopyPath(rel, to, overwrite ? true : undefined);
+          else if (overwrite) {
+            await bridgeCopyPath(rel, to, true);
+            await bridgeDeletePath(rel);
+          } else await bridgeRenamePath(rel, to);
           dirs.add(parentDirOf(rel));
         } catch (e) {
           failures.push(`${name}：${why(e)}`);
         }
       }
-      if (failures.length > 0) flash(t('有 {n} 颗没能移动：', { n: failures.length }) + failures.slice(0, 3).join('；') + (failures.length > 3 ? '…' : ''));
+      if (failures.length > 0) {
+        flash((copy ? t('有 {n} 颗没能复制：', { n: failures.length }) : t('有 {n} 颗没能移动：', { n: failures.length }))
+          + failures.slice(0, 3).join('；') + (failures.length > 3 ? '…' : ''));
+      }
       invalidateDirs([...dirs]);
     })();
   };
@@ -217,12 +277,21 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
   };
   /** 诚实注伪行：不可选/不可拖（BoolFunc<T>＝按 data 判——arborist isSelectable/isDraggable 的禁用口）。 */
   const noteGuard = useCallback((d: UnifiedNode) => !!d.note, []);
+  /** R421：落点守卫（disableDrop 签名与 disableSelect/disableDrag 不同——吃 {parentNode,dragNodes,index}
+   *  信封）：截断注伪行⛔ 当落点（onMove 拿 note: id 截目录路径的旧洞，从源头堵死）。 */
+  const dropGuard = useCallback((a: { parentNode: NodeApi<UnifiedNode> }) => !!a.parentNode.data.note, []);
   /** 行渲染（R368 的 .ide-node 形＋本刀增量：截断注伪行/落点高亮/图标分流/aria-selected 多选底色）。 */
   const renderRow = (p: { node: NodeApi<UnifiedNode>; style: CSSProperties; dragHandle?: (el: HTMLDivElement | null) => void }) => {
     const n = p.node;
     const cls = 'ide-node' + (n.data.note ? ' ide-node-note' : '') + (n.willReceiveDrop ? ' ide-node-drop' : '');
     return (
       <div className={cls} style={p.style} ref={p.dragHandle} data-workbench-u-node={n.data.id}
+        onDragStart={() => {
+          // 被拖集＝arborist dragIds 同式（选中＝全选集、未选中＝仅本颗）——nodrop 视觉的判据源。
+          const ids = n.isSelected ? [...(treeApi.current?.selectedIds ?? [])] : [n.data.id];
+          draggingRels.current = ids.map(relOfUnifiedId).filter((r): r is string => r !== null);
+        }}
+        onDragEnd={() => { draggingRels.current = null; clearNodrop(); }}
         onContextMenu={(e: RMouseEvent<HTMLDivElement>) => {
           e.preventDefault();
           e.stopPropagation();
@@ -263,16 +332,32 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
           onClick={() => setRefreshTick((n) => n + 1)}><span className="codicon codicon-refresh" /></button>
       </div>
       {open && (
-        <div className="ide-sec-body" ref={box.ref}>
+        <div className="ide-sec-body" ref={box.ref}
+          onDragOverCapture={(e: RDragEvent<HTMLDivElement>) => {
+            // 修饰键记账（onMove 读最后一发）＋非法目标禁止光标（拖目录进自己/自己子树、拖进截断注
+            // 伪行——arborist canDrop/disableDrop 已⛔ 落，这颗是 hover 期的视觉诚实：⛔ 高亮着可落、
+            // 落下去报错）。判据只咬目录行与注行：文件行作落点＝按 index 落进其父目录，合法。
+            dragMod.current = { ctrl: e.ctrlKey, shift: e.shiftKey };
+            const row = (e.target as HTMLElement).closest?.('[data-workbench-u-node]') as HTMLElement | null;
+            if (!row || row === nodropRow.current) return;
+            clearNodrop();
+            const id = row.getAttribute('data-workbench-u-node') ?? '';
+            const dragged = draggingRels.current;
+            const invalid = id.startsWith('note:')
+              || (id.startsWith('dir:u:') && !!dragged?.some((d) => isDescendantTarget(d, relOfUnifiedDir(id))));
+            if (invalid) { row.classList.add('ide-node-nodrop'); nodropRow.current = row; }
+          }}
+          onDragEndCapture={() => { draggingRels.current = null; dragMod.current = null; clearNodrop(); }}>
           {/* key=treeEpoch：「折叠全部」remount 重放全收（缓存不动，重开已载目录不再拉——见 treeEpoch 注）；
               openByDefault **恒 false**＝目录缺省全收（VS Code explorer 同款）。⚠ 侧栏「展开全部」
               （treeOpen=true 时 src/doc 两节 openByDefault 跟开）在统一树**不跟**——跟随＝逐层 fetchDir
               灌满 node_modules（懒是硬要求）；统一树的「展开」永远是用户点开一层拉一层。
-              onMove＝拖拽收口；noteGuard 把截断注伪行排除在多选/拖拽之外。 */}
+              onMove＝拖拽收口；noteGuard 把截断注伪行排除在多选/拖拽之外（disableDrop 同判——注行
+              当落点＝onMove 拿 note: id 截目录路径的旧洞，R421 一并堵上）。 */}
           <Tree key={treeEpoch} ref={treeApi} data={treeData} width={box.size[0]} height={box.size[1]}
             rowHeight={22} indent={8} openByDefault={false}
             onActivate={onActivate} onToggle={onToggle} onMove={onMove}
-            disableSelect={noteGuard} disableDrag={noteGuard}
+            disableSelect={noteGuard} disableDrag={noteGuard} disableDrop={dropGuard}
             onContextMenu={blankContext}>
             {renderRow}
           </Tree>

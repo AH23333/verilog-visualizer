@@ -38,6 +38,24 @@ export function relOfUnifiedId(id: string): string | null {
 }
 
 /**
+ * R421／批次⑫-A：拖拽落点的目标路径计算（移动/复制同式——UnifiedTree.onMove 的唯一算式）。
+ * 末段名取自 rel；targetDir=''（工程根）＝落点即根层。原位判据＝返回值 === rel（调用方 no-op）。
+ */
+export function dragTargetPath(rel: string, targetDir: string): string {
+  const name = rel.split('/').pop() || rel;
+  return targetDir ? `${targetDir}/${name}` : name;
+}
+
+/**
+ * R421／拖拽循环护栏：把 `rel`（拖动的目录/文件）落进 `targetDir` 是否＝落进它自己或它的子树。
+ * 段界对齐判据：'sub' 挡 'sub/deep'（子树）与 'sub' 本身，⛔ 咬 'subx'（同前缀兄弟目录——
+ * 'subx/'.startsWith('sub/') 为 false）。文件颗对任何目录都 false（'top.v/' 开不了头）。
+ */
+export function isDescendantTarget(rel: string, targetDir: string): boolean {
+  return rel === targetDir || (targetDir + '/').startsWith(rel + '/');
+}
+
+/**
  * 同层排序 comparator：**文件夹优先**、其余大小写不敏感字母序——VS Code explorer 缺省形
  * （files explorer 的 sortOrder 缺省 foldersNestsFiles：目录排前，同级内按名称不区分大小写）。
  * 文件夹判据＝children 数组在场（本文件不变量：文件夹恒带 children——哪怕空；叶子⛔ 带）。

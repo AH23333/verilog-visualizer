@@ -1002,6 +1002,11 @@ export const EN: Record<string, string> = {
   '文件夹会连里面的至少 {n} 项一起删掉（目录清单帽咬着，数不全）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。': 'The folder is deleted together with at least {n} entries inside (the folder-listing cap bites, so the count is incomplete). The host keeps a snapshot version before deleting, but this UI has no restore entry yet.',
   '文件夹会整夹删掉（清单没能读出，数不清里面有几项）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。': 'The folder is deleted whole (its listing could not be read, so the count inside is unknown). The host keeps a snapshot version before deleting, but this UI has no restore entry yet.',
 
+  // ===== R421／批次⑫-A：资源管理器拖拽（Ctrl 复制/同名询问——「重命名/取消/副本」复用现键） =====
+  '覆盖': 'Overwrite',
+  '目标目录已有同名项「{name}」——要覆盖、重命名还是取消？': 'An item named "{name}" already exists in the destination — overwrite, rename, or cancel?',
+  '有 {n} 颗没能复制：': '{n} item(s) could not be copied: ',
+
   // ===== W3／R407：绑定表菜单脸（统一树「固化自动绑定」——bindings.materialize 桌面脸） =====
   // 三句译照抄扩展壳 i18n.en.ts（同文同义——两壳一个动作一个说法）。
   '固化自动绑定': 'Persist auto-bindings',

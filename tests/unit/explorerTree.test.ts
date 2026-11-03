@@ -8,6 +8,7 @@ import { describe, it, expect } from 'vitest';
 import {
   buildExplorerTree, compareExplorerNodes,
   relOfUnifiedLeaf, relOfUnifiedDir, relOfUnifiedId,
+  dragTargetPath, isDescendantTarget,
   type ExplorerNode,
 } from '../../src/app/explorerTree';
 
@@ -114,5 +115,27 @@ describe('平铺 relpath → 层级树（buildExplorerTree）', () => {
 
   it('⑮空清单＝空树（⛔ 抛）', () => {
     expect(buildExplorerTree([], 'src')).toEqual([]);
+  });
+});
+
+describe('拖拽落点算式与循环护栏（R421／批次⑫-A——UnifiedTree.onMove 的两颗纯函数主人）', () => {
+  it('⑯dragTargetPath：末段名落进目标目录／根层（target=\'\'）／原位判据', () => {
+    expect(dragTargetPath('top.v', 'sub')).toBe('sub/top.v');
+    expect(dragTargetPath('sub/top.v', 'sub/deep')).toBe('sub/deep/top.v');
+    expect(dragTargetPath('sub/alpha.v', '')).toBe('alpha.v');           // 拖回根层
+    expect(dragTargetPath('sub/deep/x.v', 'sub')).toBe('sub/x.v');
+    expect(dragTargetPath('top.v', '')).toBe('top.v');                    // 原位＝返回值===rel（调用方 no-op）
+    expect(dragTargetPath('sub', 'sub/deep')).toBe('sub/deep/sub');       // 目录颗同式（取末段名）
+  });
+
+  it('⑰isDescendantTarget：自己/直系子/隔代孙＝真；同前缀兄弟⛔ 咬（段界对齐）', () => {
+    expect(isDescendantTarget('sub', 'sub')).toBe(true);                  // 拖进自己
+    expect(isDescendantTarget('sub', 'sub/deep')).toBe(true);             // 直系子目录
+    expect(isDescendantTarget('sub', 'sub/deep/inner')).toBe(true);       // 隔代孙
+    expect(isDescendantTarget('sub', 'subx')).toBe(false);                // 同前缀兄弟——段界判据
+    expect(isDescendantTarget('sub', 'subx/deep')).toBe(false);
+    expect(isDescendantTarget('top.v', '')).toBe(false);                  // 文件颗对根层
+    expect(isDescendantTarget('sub/top.v', 'sub')).toBe(false);           // 原位移动不算循环
+    expect(isDescendantTarget('deep', 'sub/deep')).toBe(false);           // 末段撞名不同 rel——⛔ 误挡
   });
 });

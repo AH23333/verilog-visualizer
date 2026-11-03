@@ -234,6 +234,9 @@
    --ide-list-active）；拖拽落点行高亮（willReceiveDrop——目录正中可入的高亮，VS Code 同语义）。 */
 .ide-node[aria-selected='true'] { background: var(--ide-list-active); }
 .ide-node.ide-node-drop { background: var(--ide-list-active); outline: 1px solid var(--ide-accent); outline-offset: -1px; }
+/* R421：拖拽悬停非法落点（目录进自己/自己子树、截断注伪行）——禁止光标（arborist canDrop 已⛔ 落，
+   这颗是 hover 期的视觉诚实：⛔ 高亮着可落、落下去报错）。类由 UnifiedTree 容器 capture 直写 DOM。 */
+.ide-node.ide-node-nodrop { cursor: not-allowed; }
 /* R387：截断诚实注伪行（ UnifiedTree 的 note: 行——附件话份量 11px muted，⛔ 抢正主文件的观感）。 */
 .ide-node.ide-node-note { color: var(--ide-chrome-muted); font-size: 11px; cursor: default; }
 .ide-node.ide-node-note .codicon { font-size: 14px; color: var(--ide-chrome-muted); }
