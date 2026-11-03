@@ -30,11 +30,11 @@ import { t } from '../i18n';
 import { bridgeChildrenOf, bridgeRenamePath } from '../lib/host/desktop';
 import ExplorerOps, { type ExplorerOpRequest } from './ExplorerOps';
 import { relOfUnifiedDir, relOfUnifiedId, relOfUnifiedLeaf, type UnifiedNode } from './explorerTree';
+// 取父目录只许转发主人（r90 单主闸：⛔ 本文件再手写形状）。
+import { parentDir as parentDirOf } from '../lib/vpath';
 
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（IdeShell 的 why 同款 160——⛔ import 回环，就地复制）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
-/** 目录路径 → 父目录（''＝根；'a/b' → 'a'）。 */
-const parentDirOf = (rel: string) => (rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '');
 /** 文件图标按扩展名分流（codicons——.djs 电路文档/编译域源码/json/markdown/其余通用文件）。 */
 const iconOf = (rel: string) => {
   if (/\.djs$/i.test(rel)) return 'codicon-circuit-board';

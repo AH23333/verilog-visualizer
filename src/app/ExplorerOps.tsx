@@ -43,6 +43,7 @@ import ContextMenu, { type ContextMenuItem } from '../components/ContextMenu';
 import { showInput, showConfirm, type ConfirmBoxOptions } from './quickInput/quickInputService';
 import { bridgeChildrenOf, bridgeCopyPath, bridgeCreateFile, bridgeCreateFolder, bridgeNewDoc, bridgeRenamePath, bridgeDeletePath, bridgeSetDocRole, bridgeMaterializeBindings, bridgeRevealPath } from '../lib/host/desktop';
 import { isBindablePath } from '../../shared/verilogDomain';
+import { parentDir } from '../lib/vpath';
 import { relOfUnifiedId } from './explorerTree';
 
 /** 宿主拒单原文上屏（裁长度——侧栏⛔ 把布局撑破；IdeShell 的 why 同款 160）。 */
@@ -52,8 +53,9 @@ const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
  *  （桌面壳正本＝Windows；真有非 Windows 桌面版那天再按壳分流。） */
 export const absPath = (root: string, rel: string) => root.replace(/[\\/]+$/, '') + '\\' + rel.split('/').join('\\');
 
-/** rel → 父目录（''＝根；'a/b.v' → 'a'）。统一树失效链的目录提示用。 */
-export const parentDirOf = (rel: string) => (rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '');
+/** rel → 父目录（''＝根；'a/b.v' → 'a'）。统一树失效链的目录提示用。
+ *  主人＝src/lib/vpath.ts::parentDir（r90 单主闸：本文件⛔ 再手写形状，只许转发）。 */
+export const parentDirOf = parentDir;
 
 /** 写剪贴板：async Clipboard 先行；被拒/缺席（非安全上下文）＝execCommand 老路兜底；
  *  两路全败＝抛（调用方错误脸接——⛔ 静默装成功）。 */
