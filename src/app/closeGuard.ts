@@ -38,7 +38,9 @@ export function isDirtyPanel(panel: IDockviewPanel): boolean {
 }
 
 function panelName(panel: IDockviewPanel): string {
-  return (panel.api.title ?? panel.id).replace(DIRTY_MARK, '');
+  // 审查顺带修：只剥**前缀**脏标记——⛔ 不限位 replace：文件名合法含「● 」时显示名被错咬。
+  const title = panel.api.title ?? panel.id;
+  return title.startsWith(DIRTY_MARK) ? title.slice(DIRTY_MARK.length) : title;
 }
 
 // ── 三选 dialog（纯 DOM 命令式——守卫被 dockview 捕获层与 TabMenu 两处复用，
