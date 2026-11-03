@@ -137,5 +137,8 @@ describe('拖拽落点算式与循环护栏（R421／批次⑫-A——UnifiedTre
     expect(isDescendantTarget('top.v', '')).toBe(false);                  // 文件颗对根层
     expect(isDescendantTarget('sub/top.v', 'sub')).toBe(false);           // 原位移动不算循环
     expect(isDescendantTarget('deep', 'sub/deep')).toBe(false);           // 末段撞名不同 rel——⛔ 误挡
+    // 审查顺带修：大小写无关（Windows 不区分大小写——Sub 拖进 sub 必须拦住）
+    expect(isDescendantTarget('Sub', 'sub')).toBe(true);
+    expect(isDescendantTarget('Sub', 'sub/Deep')).toBe(true);
   });
 });

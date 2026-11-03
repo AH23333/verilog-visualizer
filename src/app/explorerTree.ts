@@ -50,9 +50,13 @@ export function dragTargetPath(rel: string, targetDir: string): string {
  * R421／拖拽循环护栏：把 `rel`（拖动的目录/文件）落进 `targetDir` 是否＝落进它自己或它的子树。
  * 段界对齐判据：'sub' 挡 'sub/deep'（子树）与 'sub' 本身，⛔ 咬 'subx'（同前缀兄弟目录——
  * 'subx/'.startsWith('sub/') 为 false）。文件颗对任何目录都 false（'top.v/' 开不了头）。
+ * 审查顺带修：大小写无关——Windows 文件系统不区分大小写，`Sub` 拖进 `sub` 旧判据拦不住
+ * （靠宿主兜底报错＝错误脸而非事前禁落）。
  */
 export function isDescendantTarget(rel: string, targetDir: string): boolean {
-  return rel === targetDir || (targetDir + '/').startsWith(rel + '/');
+  const r = rel.toLowerCase();
+  const t = targetDir.toLowerCase();
+  return r === t || (t + '/').startsWith(r + '/');
 }
 
 /**
