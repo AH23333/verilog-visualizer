@@ -192,7 +192,10 @@ function SandboxSidebar({
                 onRootContextMenu={handleRootCtx}
                 onMoveFiles={handleMoveFiles}
                 onMoveFolder={(path, newPath) => {
-                  sandboxStore.moveFolder(path, newPath);
+                  // 审查 N1：按回值说话——守卫拦下（拖进自己/自己后代）时 moveFolder 静默 no-op，
+                  // 旧码无条件报「已移动」＝谎报成功。
+                  const moved = sandboxStore.moveFolder(path, newPath);
+                  if (!moved) { showToast(t('不能把文件夹移进它自己里面。')); return; }
                   if (activeFile?.id) setActiveFile(sandboxStore.get(activeFile.id));
                   syncAfterFsOp();
                   showToast(t('已移动文件夹 {from} → {to}', { from: path, to: newPath }));

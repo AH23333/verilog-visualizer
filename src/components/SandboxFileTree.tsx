@@ -98,6 +98,11 @@ export default function SandboxFileTree({
   const [dragOverFolder, setDragOverFolder] = useState<string | null>(null);
   const [dragOverRoot, setDragOverRoot] = useState(false);
   const dragDepth = useRef(0);
+  // 审查 N1：被拖文件夹路径的拖拽期共享态——dragover 事件读不到 getData（HTML5 安全限制，
+  // 只有 drop 能读），非法落点（拖到自己/自己后代）的 hover 判据只能从这里取。dragstart 写、
+  // onDragEnd 清。⛔ 判不了＝旧码对任何文件夹行都给 dropEffect='move'＋虚线高亮＝可落假脸，
+  // 落下去 moveFolder 守卫静默 no-op 而 Sidebar 照旧报「已移动」。
+  const draggingFolderRef = useRef<string | null>(null);
   // 本地重命名输入（hover 铅笔按钮进入）
   const [localRename, setLocalRename] = useState<{ key: string; value: string } | null>(null);
 
@@ -113,6 +118,7 @@ export default function SandboxFileTree({
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData(DRAG_MIME, JSON.stringify({ type, ids, path }));
     e.dataTransfer.setData('text/plain', '');
+    draggingFolderRef.current = type === 'folder' ? (path ?? null) : null;
   };
 
   const readDrop = (e: React.DragEvent) => {
@@ -129,7 +135,8 @@ export default function SandboxFileTree({
   const applyDrop = (d: any, targetFolder: string) => {
     if (!d) return;
     if (d.type === 'files') onMoveFiles(d.ids, targetFolder);
-    else if (d.type === 'folder' && d.path !== targetFolder) {
+    // 审查 N1 双保险：拖到自己/自己后代⛔ 落（hover 层已挡，这道挡合成事件/边界漏网）。
+    else if (d.type === 'folder' && d.path !== targetFolder && !targetFolder.startsWith(d.path + '/')) {
       const name = d.path.split('/').pop() || d.path;
       onMoveFolder(d.path, targetFolder ? `${targetFolder}/${name}` : name);
     }
@@ -138,6 +145,10 @@ export default function SandboxFileTree({
   const folderDragProps = (path: string) => ({
     onDragOver: (e: React.DragEvent) => {
       if (!e.dataTransfer.types.includes(DRAG_MIME)) return;
+      // 审查 N1：拖到自己/自己后代＝非法落点——⛔ preventDefault（浏览器不发 drop＝not-allowed
+      // 光标白拿）、⛔ 高亮（可落假脸）。
+      const dragging = draggingFolderRef.current;
+      if (dragging && (path === dragging || path.startsWith(dragging + '/'))) return;
       e.preventDefault(); e.stopPropagation();
       e.dataTransfer.dropEffect = 'move';
       setDragOverFolder(path);
@@ -150,7 +161,7 @@ export default function SandboxFileTree({
     },
   });
 
-  const onDragEnd = () => { setDragOverFolder(null); setDragOverRoot(false); dragDepth.current = 0; };
+  const onDragEnd = () => { setDragOverFolder(null); setDragOverRoot(false); dragDepth.current = 0; draggingFolderRef.current = null; };
 
   const inputStyle: React.CSSProperties = {
     flex: 1, minWidth: 0, background: 'var(--input-bg)', color: 'var(--text)',

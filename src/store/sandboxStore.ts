@@ -362,9 +362,10 @@ export const sandboxStore = {
     saveAll(files);
   },
 
-  /** 移动整个文件夹（含子文件夹与其下文件） */
-  moveFolder(oldPath: string, newPath: string) {
-    if (!oldPath || !newPath || oldPath === newPath || newPath.startsWith(oldPath + '/')) return;
+  /** 移动整个文件夹（含子文件夹与其下文件）。
+   *  回传是否真动了（审查 N1：守卫拦下＝false——调用方 toast 按回值说话，⛔ 无条件报「已移动」）。 */
+  moveFolder(oldPath: string, newPath: string): boolean {
+    if (!oldPath || !newPath || oldPath === newPath || newPath.startsWith(oldPath + '/')) return false;
     const files = loadAll();
     const prefix = oldPath + '/';
     for (const f of Object.values(files)) {
@@ -372,6 +373,7 @@ export const sandboxStore = {
     }
     saveAll(files);
     saveFolders(loadFolders().map((p) => (p === oldPath ? newPath : p.startsWith(prefix) ? newPath + '/' + p.slice(prefix.length) : p)));
+    return true;
   },
 
   /** 把某个文件复制一份到 folder（'' = 根目录），返回新文件 */
