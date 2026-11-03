@@ -90,6 +90,12 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
 
   it('① 四颗 Tauri command 的 Rust 面＋名册＋菜单退役反钉（command 面 ⛔ RPC 名册）', () => {
     expect(conf.app.windows[0].decorations, 'tauri.conf 摘系统框（decorations:false）').toBe(false);
+    // R421／批次⑫-A：dragDropEnabled 必须显式 false——Tauri 缺省 true＝webview 关掉自带拖放处理、
+    // 改发 Tauri 自己的 drag-drop 事件（本壳⛔ 消费那颗事件，全仓 grep 无 onDragDropEvent），于是
+    // 页内 HTML5 拖拽（react-dnd/arborist 的资源管理器移动/复制）在真窗口里整族起不了拖＝用户报
+    // "缺最基本的拖拽"的根因。false＝把拖放交回 webview，页内 DnD 复活（浏览器假宿主测不到这颗，
+    // 由本配置钉＋r421 产品腿两半合证）。
+    expect(conf.app.windows[0].dragDropEnabled, 'tauri.conf 缺 dragDropEnabled:false——缺省 true 会掐死资源管理器页内拖拽（r421 根因）').toBe(false);
     // vvh_open_project：root 缺席＝挑目录框；在场＝直开那颗。
     expect(rsProd, 'command 本体（#[tauri::command] 直接压在 fn 上）').toContain('#[tauri::command]\nfn vvh_open_project');
     expect(rsProd, 'root=None 分支委托给菜单同款 open_project').toContain('let Some(dir) = root else { open_project(window); return; };');

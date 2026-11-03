@@ -53,6 +53,7 @@
  "r401-live-window-gate": 2,
  "r402-open-doc-gate": 16,
  "r42-verify": 22,
+ "r421-explorer-drag-gate": 2,
  "r43e-verify": 6,
  "r44-verify": 9,
  "r46-menu-parity": 9,
