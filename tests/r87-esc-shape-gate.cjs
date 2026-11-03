@@ -21,12 +21,13 @@ const J = (o) => JSON.stringify(o);
 let pass = 0, fail = 0;
 const ok = (n, d) => { pass++; console.log(`  PASS  ${n}${d ? ' — ' + d : ''}`); };
 const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}`); };
-const TOTAL_FLOOR = 10;   // 波次四现场回读（2026-10-18，R150 退役 + PhaseC 拆分之后）：Esc 族 10 处
-                          // （8 处弹窗收口 + 2 处射程外：随 paper 重建那颗、MemoryViewModal 那颗）；
-                          // 旧 13 里 3 处随 ExamplesDialog/SearchDialog/SettingsPanel/ShortcutsHelpDialog 退役消亡，
-                          // BusWidthDialog/RebindDialog 两颗是拆分新增。低于这个数＝"删监听冒充修好",不许静默变绿。
-                          // 批次B 对账：ConfirmDialog 退役（颗并进 QuickInput 服务层）＋QuickInputLayer
-                          // onKeyDown 形 3 处 ⇒ 现场 13 处；下界仍 10（点名臂 [4] 才是精确尺）。
+const TOTAL_FLOOR = 12;   // 现场回读（2026-11-03 对账）：Esc 族共 13 处＝8 处弹窗收口（BusWidth/ContextMenu/
+                          // DffPorts/FsmTable/MemPorts/PartSearch/Rebind/SnapshotDialog）＋QuickInputLayer
+                          // onKeyDown 3 处＋2 处射程外（随 paper 重建那颗、MemoryViewModal 那颗）。
+                          // 下界取 现场−1＝12：故意留"删一颗仍过线"的缝——删一颗由点名臂 [4] 精确咬
+                          // （r87-mutate 的 MB 臂义＝[1] 必须保持绿）；删两颗以上才轮到本下界兜底。
+                          // 历史：波次四 10 处（R150 退役＋PhaseC 拆分后）→ 批次B 并入 QuickInput 3 颗→
+                          // 本轮点名 SnapshotDialog（颗本就在现场计数里，缺的是名册点名）并把下界收紧到 12。
 
 const files = fs.readdirSync(path.join(ROOT, 'src/components')).filter((f) => f.endsWith('.tsx')).map((f) => `src/components/${f}`);
 // 批次B：QuickInput 服务层渲染面也在射程。它的 Esc 处理＝React onKeyDown（每渲染重绑，构造上无
@@ -125,9 +126,12 @@ for (const rel of walkDir('src')) {
 // 波次四对账：ExamplesDialog/SearchDialog/SettingsPanel/ShortcutsHelpDialog/SandboxCanvas(位宽颗) 已随
 //   R150 退役 / PhaseC 拆分搬家；点名制不变——谁的颗点名谁（BusWidth/Rebind 为新一批）。
 // 批次B：ConfirmDialog 退役（删除确认并进 QuickInput 服务层）——颗改钉 QuickInputLayer 的 3 处 onKeyDown。
+// 2026-11-03 补洞：SnapshotDialog.tsx:32 有收口 Esc 监听（主扫描早已计入现场 13），但一直不在名册——
+// 删掉它四臂仍全绿（点名洞，批次B 收尾自查发现）。已补点名；下界同步按实读现场 13 收紧到 12。
 const ROSTER = {
   'BusWidthDialog.tsx': 1, 'ContextMenu.tsx': 1, 'DffPortsModal.tsx': 1,
   'FsmTableModal.tsx': 1, 'MemPortsModal.tsx': 1, 'PartSearchDialog.tsx': 1, 'RebindDialog.tsx': 1,
+  'SnapshotDialog.tsx': 1,
   'QuickInputLayer.tsx': 3,
 };
 const fixedByFile = {};

@@ -9,6 +9,10 @@
 // 诊断文字的新主人是 CanvasApp/useHostCompile/verilogParse（日志自证）。五格按 r92/r115/r135 同款
 // 纪律退役（⛔ 无声删除）；错误文案的中文在屏判据由编译诊断区现役锚承担。复活条件＝那批句子
 // 有了新屏面主人（届时从 git 历史抄格重写）。
+// R380 账执行记录（2026-11-03，批次B 收尾）：[4b] 臂码已删（连同 ZH 常量）。执行前实读：五句中文
+// 仅 '没有问题。' 存活（BottomPanel 空态＋en.ts 词典值），其余四句全 src 零命中 ⇒ 4/5 阈值永不可达，
+// 双缺档守卫恒 skip＝判据已死的臂，按"宁可显式退役，不留恒 skip 臂在名册"删除。
+// ⚠ [2b] 是同款死臂（无条件 skip）——本轮未获授权动它，保留在此待账。
 
 // 这一轮已把它们换进中文（App.tsx / OutputPanel.tsx 各若干处）。
 //
@@ -52,7 +56,7 @@ const EN = [
   'Press F5 to compile. Check Output panel for details.',
   'Not compiled',
 ];
-const ZH = ['没有问题', '还没有输出', '接口校验未通过', '编译出错', '按 F5'];
+// [4b] 用的 ZH 五句清单已随臂退役删除（2026-11-03，why 见头注 R380 账执行记录）。
 
 /** 屏幕上有没有出现某句英文（整页 innerText，含状态条/画布占位/面板） */
 const screenHas = (page, needles) => page.evaluate((list) => {
@@ -169,14 +173,10 @@ const screenHasChinese = (page) => page.evaluate(() => /[一-鿿]/.test(document
     const parts = ['Code is clean', 'No output yet', 'validation failed', 'No problems'].filter((s) => joined.includes(s));
     (whole.length === 0 && parts.length === 0 ? ok : bad)('[4] 这几句英文在源码里绝迹（整句与关键子串各查一遍，防换词绕过）',
       `整句命中=${J(whole)} 子串命中=${J(parts)}（扫过 ${presentFiles.length} 颗 src 文件）`);
-    const hasZh = ZH.filter((s) => joined.includes(s));
-    // 那五句中文的宿主（OutputPanel 空态 + 状态栏）已整颗退役 ⇒ 源码里本来就没有它们，
-    // 这一臂今天够不着判据（⛔ 把"文件没了"记成产品坏了，也⛔ 记成通过）。
-    (hasZh.length >= 4 ? ok
-      : (!fs.existsSync(path.join(ROOT, 'src/App.tsx')) && !fs.existsSync(path.join(ROOT, 'src/components/OutputPanel.tsx')) ? skip : bad))(
-      '[4b] 对应中文确实在源码里（不是把句子删了冒充修好）',
-      `命中 ${hasZh.length}/${ZH.length}：${J(hasZh)}｜那五句的主人 App.tsx / OutputPanel.tsx 已随旧 UI 删除，` +
-      `新屏上唯一的中文字出口是 ${J(presentFiles.filter((f) => /CanvasApp|useHostCompile|verilogParse/.test(f)).map((f) => path.basename(f)))}`);
+    // [4b] 已显式退役（2026-11-03，R380 账执行到位；why 见头注执行记录）：原臂＝"对应五句中文确实在
+    // 源码里（不是把句子删了冒充修好）"。原靶＝App.tsx / OutputPanel.tsx 的状态栏+OutputPanel 空态；
+    // 两颗宿主已随旧 UI 删除，五句实读仅 '没有问题。' 存活 ⇒ 4/5 阈值永不可达，恒 skip 的死臂
+    // ⛔ 留在名册里冒充"在册待验"。复活条件＝那批句子有了新屏面主人（届时从 git 历史抄臂重写）。
 
     // ===== [6] 状态栏那句反馈语按**句式**验（V2b 的射程：不列禁字清单）=====
     // ⚠ 只读那颗 `[data-status-message]`，不能扫整页 innerText：编辑器里就是 Verilog 源码，
