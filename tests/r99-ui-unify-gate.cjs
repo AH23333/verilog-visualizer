@@ -82,8 +82,7 @@ const menuClick = async (page, label) => {
       if (rr) rects.push(rr);
     }
     if (rects.length < 2) { console.log('★没凑齐两颗 And 的屏幕矩形');   console.log('\n===== 结果: ' + pass + ' pass, ' + fail + ' fail =====');
-  process.exit(fail > 0 ? 1 : 0);
-  process.exit(0); }
+  process.exit(fail > 0 ? 1 : 0); }   // 批次⑧：摘掉其后不可达的死线 `process.exit(0);`（85 已 exit，永不落到）
     const minX = Math.min(...rects.map((r) => r.x - r.w / 2)) - 10, minY = Math.min(...rects.map((r) => r.y - r.h / 2)) - 10;
     const maxX = Math.max(...rects.map((r) => r.x + r.w / 2)) + 10, maxY = Math.max(...rects.map((r) => r.y + r.h / 2)) + 10;
     await page.mouse.move(minX, minY);

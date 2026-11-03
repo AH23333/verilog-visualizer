@@ -19,9 +19,17 @@
 **处置记录**（批次⑧ 用户裁决：接线、⛔ 删——删＝砍能力）：`yosysOptions`/`noOpt` 已接进 `verilog.ts` 拼装处（白名单/固定字面量，⛔ 自由文本入命令）；`noFlatten` 因需翻默认＋`protocol.rs` 在途撞车而挂方案（见上行）；`autoRecompile` 桌面侧走⑧-2 补通路。两壳共用画布引擎，均有 yosys 调用路径 ⇒ 无设置项需从壳撤。
 
 ## 2. 快捷键冲突未裁决（MAP #31）
-- `auditBindings`（`verilogViz.bindings.audit`）**至今从未真跑**——`bindings.policy` 的 strict/warn/quiet 三档到底咬不咬，没有证人。出处：MAP:67。
+- ~~`auditBindings`（`verilogViz.bindings.audit`）**至今从未真跑**~~ ⇒ **批次⑧-3 更正并真跑**：
+  账面两处失真——①常驻证人早有：`extensionHost.test.ts:2761` 起整条宿主链（命令→executeTool→
+  `collectInstanceHitsFull` BFS）并断言 hits＋写全落表，一直在跑；②`bindings.policy` 现读＝**两档**
+  `auto|strict`（`gateSystem.ts:135-137`），⛔ "strict/warn/quiet 三档"。
+  本批一次性真跑实际输出（内存假盘 top.djs：adder 已录／counter 未录）：
+  `{"hits":[{"ctx":"top.djs","name":"counter","file":"parts/counter.djs"}],"truncated":false,"unexpanded":0}`
+  ——已录不吃账、未录同名兜底进账，语义对。
+  **余留真差距**（照实挂账）：桌面壳无 audit 入口（MAP #29「面板无入口」）；strict 档行为分支
+  （`gateSystem.ts:171`）只有 manual-notes 手点〔OK·A/D〕，⛔ 常驻单测证人。
 - 后果：冲突"已裁决"（#180 把 F5 让给运行活动件）只立了字据，没立证人。
-- **处置候选**：给 auditBindings 补真机闸（跑一次、落一份"当前键位表 + 冲突清单"快照进档），⛔ 让"从未跑过"的臂继续在册充绿。
+- **处置候选**（键位快照那半仍成立）：落一份"当前键位表 + 冲突清单"快照进档。
 
 ## 3. 错误提示带可操作动作（action）——能力已具备、调用点没用上
 - `noticeService` 已支持 `action:{label,run}`（批次⑤加，`noticeService.ts:25-37`；渲染 `notice.ts:69-89`），但：
@@ -46,8 +54,14 @@
 - **处置候选**：先定产品口径（要不要多窗），再谈闸。
 
 ## 7. 闸面可信度余债（批次⑥顺带盘出）
-- **在册判定档恒 `process.exit(0)` 共 7 颗**：r16-ports:176、r18-verify:320、r19-verify:344、r20-verify:207、r21-verify:268、r22-verify:172、r99-ui-unify-gate:86——打过 FAIL 单跑仍回 0，复跑命令骗人（run-all 靠逐行 FAIL 判红才没漏）。r17 已修（48773e1），同款照修。
-- **GATE_LAYERS §④ 幽灵清理**：摘 5 行 vite 预热死引用（r60/r65/r68/r71/r76）+ 改 r90 注释（不改判据，只清幽灵）。出处：GATE_LAYERS:77-79。
+- **在册判定档恒 `process.exit(0)` 共 7 颗** ⇒ **批次⑧-3 全修（零退役）**：r18-r22 退出码改随 fail 下落
+  （r18 的 NOVERDICT 腿 fail=0 照旧回 0 不误伤）；r16（名册外测量档）加 fatal 旗标——FATAL 落 exit=1；
+  r99 的 :86 实为不可达死线（:85 已 fail-based exit），摘线即清。**反向自证七颗全真红**：逐颗指错
+  浏览器目标真跑（r16/r18 走 `EDGE_PATH` 环境变量、r19-r22/r99 临时改 EDGE 常量跑完即原），当场 FATAL/FAIL
+  且 exit=1，临时改动全部还原（git diff 复核只剩退出码 hunk）。r17 先例 48773e1。
+- **GATE_LAYERS §④ 幽灵清理** ⇒ **批次⑧-3 现读销账**：盘上逐颗 grep，那 5 行预热死引用**早已不在**
+  （r60/r65/r68/r71/r76 档内 `fileStore` = 0 命中）、r90 注释也已自注「当日读数」——幽灵＝文档账面滞后，
+  非盘上真有死引用；GATE_LAYERS.md §④ 待办两笔照真身勾销。
 - **全量 run-all 净读数**：本窗只真跑了 4 把 + 定向；84 格全量跑批（约半小时）未做——GATE_LAYERS 的 61 RED 族谱是 2026-10-18 旧账，现状⛔ 当事实念。
 - **vitest 文件数差**：本窗读数 82 文件/1187 测，批次②汇总曾记 83 文件——测试数一致，文件数差 1，待查（可能某档被合并/改名）。
 

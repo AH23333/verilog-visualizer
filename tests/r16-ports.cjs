@@ -10,6 +10,7 @@ const EDGE = process.env.EDGE_PATH || 'C:/Program Files (x86)/Microsoft/Edge/App
 const PORT = 1431;
 const URL = `http://localhost:${PORT}/`;
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+let fatal = false;   // 批次⑧：测量档旧版 FATAL 后仍 exit(0)＝崩了也装绿；FATAL 必须落 exit=1
 async function waitForServer(t = 15000) {
   const d = Date.now() + t;
   while (Date.now() < d) { try { const r = await fetch(URL); if (r.ok) return true; } catch {} await sleep(500); }
@@ -171,8 +172,10 @@ async function boot(page) {
     await browser.close();
   } catch (e) {
     console.log('FATAL', String(e));
+    fatal = true;
   } finally {
     try { server?.kill('SIGKILL'); } catch {}
-    process.exit(0);
+    // 批次⑧假绿收口（同 r17 先例 48773e1）：旧版恒 exit(0)——FATAL 崩了单跑仍回 0 骗复跑的人。
+    process.exit(fatal ? 1 : 0);
   }
 })();

@@ -169,5 +169,8 @@ const clickBody = async (page, id) => {
     console.log(`\n===== R22 DONE: ${pass} pass, ${fail} fail =====`);
     await browser.close();
   } catch (e) { console.log('FATAL', String(e)); fail++; }
-  finally { try { server?.kill('SIGKILL'); } catch {} process.exit(0); }
+  finally { try { server?.kill('SIGKILL'); } catch {}
+    // 批次⑧假绿收口（同 r17 先例 48773e1）：旧版恒 `process.exit(0)`——打过 FAIL 单跑仍回 0，
+    // 复跑命令的人会被骗（run-all 靠逐行 FAIL 判红才没漏）。退出码必须跟 fail 走。
+    process.exit(fail > 0 ? 1 : 0); }
 })();
