@@ -825,7 +825,9 @@ describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘
     expect(spBody, '失败错误脸锚（data-workbench-source-save-error）').toContain('data-workbench-source-save-error');
     expect(spBody, '失败诚实话（编辑器里这份还在——DocApp saveErr 同款）').toContain('没能保存（编辑器里这份还没落盘）：');
     // 失败路径⛔ 碰基线/洗标题（保存失败把 tab 标题洗白＝编谎）：catch 块切片只许 setSaveErr＋return false。
-    const catchIdx = spBody.indexOf('catch (e) {');
+    // R423 改锚：saveDirtyNow 之前多了「落盘前对账」的 catch（读腿炸＝明说一句再照旧写）——
+    // 切片锚从**写盘调用之后**找第一个 catch（那才是存盘失败脸），⛔ 拿全文件第一个 catch 当它。
+    const catchIdx = spBody.indexOf('catch (e) {', spBody.indexOf('bridgeWriteTextFile(path, content, true)'));
     expect(catchIdx, '存盘 try/catch 在场').toBeGreaterThan(-1);
     const catchBlock = spBody.slice(catchIdx, spBody.indexOf('return false;', catchIdx));
     expect(catchBlock.includes('savedVersionIdRef'), '失败路径⛔ 碰基线（没保住就是没保住——脏标记保留）').toBe(false);
@@ -856,11 +858,25 @@ describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘
     expect(spBody, 'retarget 后基名跟 params.path（标题由格内脏标记链重算）').toContain('baseTitleRef.current = path;');
   });
 
-  it('⑩f en.ts 新键＋外部改写检测留话（＝R371 watch 事件链——本刀⛔ 做冲突检测）', () => {
-    for (const k of ['已保存。', '已保存（留档第 {n} 版）。', '没能保存（编辑器里这份还没落盘）：']) {
+  it('⑩f R423 外部改动冲突检测接线＋en.ts 新键（留话「本刀⛔ 做冲突检测」退役——断言搬到真链上）', () => {
+    for (const k of ['已保存。', '已保存（留档第 {n} 版）。', '没能保存（编辑器里这份还没落盘）：',
+      '{name} 在盘上已被外部修改', '保留我的版本', '丢弃我的改动并重新加载', '重新加载当前文件']) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
     }
-    expect(shell, '外部改写检测＝R371 留话在场').toContain('外部改写检测＝R371');
+    // 留话退役（带注释的原文件里判——stripComments 后注释本就不在，假绿判据⛔ 用）；R423 头注随行。
+    expect(shell, '「本刀⛔ 做冲突检测」留话退役（R423 后半接通）').not.toContain('本刀⛔ 做冲突检测');
+    expect(shell, 'R423 头注条目在场').toContain('R423');
+    // 源码格接线钉：基线指纹・watch 拍订阅・保存前摆框・重载保光标/滚动・整写压脏闪。
+    expect(spBody, '基线内容指纹 ref 在场（对账真源）').toContain('baselineFpRef');
+    expect(spBody, 'watch 拍订阅（onFsTick 消费端）').toContain('onFsTick(');
+    expect(spBody, '手动重载订阅（onSourceReload 消费端・只接活动格）').toContain('onSourceReload(');
+    expect(spBody, '保存前对账摆三选一（showPick——⛔ 静默盖）').toContain('showPick(conflictPickOptions(');
+    expect(spBody, '重载保光标/滚动（saveViewState/restoreViewState）').toContain('ed.saveViewState()');
+    expect(spBody, '重载整写期间压脏重算（⛔ 中途闪 ●）').toContain('suppressDirtySyncRef.current = true;');
+    expect(spBody, '弹窗在显不叠第二张（标需再核实）').toContain('if (askOpenRef.current) { recheckRef.current = true; return; }');
+    // 壳侧：fsChanged 扇出第二腿＋ctx.reloadActiveSource（ack 总线，没人接＝notice）。
+    expect(shellCode, 'fsChanged 消费端扇出 notifyFsTick').toContain('notifyFsTick();');
+    expect(shellCode, 'ctx.reloadActiveSource＝ack 失败给明确反馈（⛔ 无声失败）').toContain('reloadActiveSource: () => { if (!requestSourceReload()) showNotice(');
   });
 });
 
@@ -949,6 +965,9 @@ describe('R371／#202：⑪ watch 事件链（外部改盘→壳自动刷新）�
     expect(fsIdx, 'onFsChanged 主人在场').toBeGreaterThan(-1);
     const fsBody = shellCode.slice(fsIdx, shellCode.indexOf("}, []);", fsIdx));
     expect(fsBody.includes("'doc'"), 'fsChanged 监听⛔ 摸 doc 通道（revert 语义是 .djs 既有线）').toBe(false);
+    // R423：消费端扇出第二腿——清单层照旧防抖刷清单，源码格层 notifyFsTick 广播各自对账。
+    expect(fsBody, 'notifyFsTick 在 onFsChanged 监听体内').toContain('notifyFsTick();');
+    expect(fsBody, '既有 300ms 防抖 reload 链原样（⛔ 本刀动它）').toContain('timer = setTimeout(reload, 300);');
   });
 });
 

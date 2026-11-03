@@ -39,6 +39,7 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     toggleSide: rec('toggleSide'), toggleAux: rec('toggleAux'), togglePanel: rec('togglePanel'),
     toggleSearchView: rec('toggleSearchView'), openSearchView: rec('openSearchView'),
     toggleTheme: rec('toggleTheme'), openBlankCanvas: rec('openBlankCanvas'), closeActivePanel: rec('closeActivePanel'),
+    reloadActiveSource: rec('reloadActiveSource'),   // R423：editor.reload
     canvasCmd: () => undefined, openPalette: () => undefined, openSettings: rec('openSettings'),
     windowControl: () => undefined,
     ...over, calls,

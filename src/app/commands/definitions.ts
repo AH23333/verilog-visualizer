@@ -187,6 +187,14 @@ export const IDE_COMMANDS: CommandDef[] = [
     hidden: true,
     run: (ctx) => ctx.openPalette('files'),
   },
+  // ── R423：手动重载（palette-only⛔ 键位——给「重新加载」配键位撞谁都不值当；路由走 ack 总线，
+  //    没接住＝ctx.reloadActiveSource 内部 showNotice，⛔ 无声失败——canvasCmd 同族纪律）──
+  {
+    id: 'editor.reload',
+    title: () => t('重新加载当前文件'),
+    category: () => t('编辑器'),
+    run: (ctx) => ctx.reloadActiveSource(),
+  },
   // ── 局部作用域登记（真拦截＝SourcePanel 的 window keydown 主人；closeGuard 合成 Ctrl+S 依赖那颗）──
   {
     id: 'editor.save',

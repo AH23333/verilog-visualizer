@@ -933,6 +933,19 @@ export const EN: Record<string, string> = {
   '已保存。': 'Saved.',
   '已保存（留档第 {n} 版）。': 'Saved (snapshot version {n} kept).',
   '没能保存（编辑器里这份还没落盘）：': 'Could not save (this editor copy is not on disk yet): ',
+  // R423／#202 后半：外部改动冲突检测（三选一摆框・重载回执・读腿诚实脸・editor.reload）。
+  '{name} 在盘上已被外部修改': '{name} was modified on disk by something outside the editor',
+  '保留我的版本': 'Keep my version',
+  '丢弃我的改动并重新加载': 'Discard my changes and reload',
+  '直接保存（覆盖盘上外部改动）': 'Save as-is (overwrites the external change on disk)',
+  '不重载；盘上那份保持原样': "Don't reload; leave the disk copy as it is",
+  '编辑器里未保存的改动会丢失': 'Unsaved edits in the editor will be lost',
+  '下次改动还会再问': 'You will be asked again on the next change',
+  '盘上这份文件读不出来了（可能已被删除或替换）：': 'Cannot read this file from disk (it may have been deleted or replaced): ',
+  '{name} 盘上已被外部修改，已重新加载。': '{name} was modified on disk; reloaded.',
+  '{name} 已重新加载。': '{name} reloaded.',
+  '没有可重载的活动源码格。': 'No active source editor to reload.',
+  '重新加载当前文件': 'Reload Current File',
 
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。

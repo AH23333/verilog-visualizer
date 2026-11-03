@@ -44,6 +44,8 @@ export interface CommandContext {
   toggleTheme(): void;
   openBlankCanvas(): void;
   closeActivePanel(): void;
+  /** R423：editor.reload——请求活动源码格重读盘上（ack 总线；没人接＝调用方给明确反馈）。 */
+  reloadActiveSource(): void;
   canvasCmd(cmd: CanvasCmd): void;
   openPalette(mode: PaletteMode): void;
   openSettings(): void;

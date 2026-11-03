@@ -16,6 +16,10 @@ import DocApp from '../doc/DocApp';
 import { requestIdeOpen, onIdeOpen } from './ideBus';
 import { showNotice } from './notice';   // R422：命令没人接时的明确反馈（⛔ 无声失败）
 import { closePanelsGuarded, installCloseGuard } from './closeGuard';   // R422：脏关闭确认守卫
+// R423／#202 后半：外部改动冲突检测——判据＋总线住 externalChange.ts（纯逻辑可单测），
+// 三选一摆框走 quickInput 服务的 showPick（showConfirm 两颗钮装不下三档）。
+import { showPick, type QuickPickItem } from './quickInput/quickInputService';
+import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoice, conflictPickOptions, notifyFsTick, onFsTick, requestSourceReload, onSourceReload, type ConflictChoice } from './externalChange';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, currentPlatform, type CommandContext } from './commands';
 import SettingsPanel from '../canvas/SettingsPanel';
@@ -76,7 +80,7 @@ import { monacoThemeData } from './themeTokens';
  *   AppState.project_dir（递归；.vv/ 与 .git/ 段在那头滤掉），外部改盘重整为一句
  *   `{vvh:'push',op:'fsChanged'}` 推送（推送先例同通道）→ 本壳 300ms 防抖调既有 reload()（清单层
  *   自动刷新；⛔ 第二套清单拉取）。外部改写检测＝R371（watch 事件链）——清单层本刀接通；源码格内
- *   的冲突检测（编辑器脏态与盘上新文对账）仍⛔＝后续刀。
+ *   的冲突检测（编辑器脏态与盘上新文对账）＝R423 后半接通（见 R423 条目）。
  * R376／#202：AI 面板转正（R354 用户裁决②「assistant-ui 全套」）——右栏 data-workbench-ai 从
  *   诚实占位换成 AIPanel 真对话面（useLocalRuntime custom runtime 桥 agentHost 的 NDJSON 事件流・
  *   流式 markdown＝@assistant-ui/react-markdown・工具调用卡＝Parts tools.Fallback 现成件；
@@ -99,11 +103,20 @@ import { monacoThemeData } from './themeTokens';
  *   ＝宽窗缺省开（onReady 缺它才补开）、窄窗（<1080px）收拢照旧；开合真源＝面板在场与否
  *   （auxOpen 每渲染从 api 现读＋onDidLayoutChange tick 强制重渲染——⛔ 第二颗 React state：
  *   面板也能从 tab 关闭钮关，state 必与真值失同步）。
+ * R423／#202 后半：外部改动冲突检测（盘点「最容易炸」第 2 条——外部改动被静默覆盖正主）——watch 拍
+ *   不再只刷清单：壳主 notifyFsTick 广播，每颗源码格读盘对账**基线内容指纹**（externalChange.ts：
+ *   长度＋FNV-1a；宿主读 RPC 只回 {name,content}⛔ mtime 通道，内容指纹顺带免疫同秒精度坑＋自家写盘
+ *   回环）——干净缓冲自动重载（saveViewState/restoreViewState 保光标/滚动），脏缓冲摆三选一
+ *   （showPick：保留我的版本／丢弃我的改动并重新加载／取消——showConfirm 两颗钮装不下三档，ESC＝取消）；
+ *   Ctrl+S 落盘前先对账再问（⛔ 静默盖）；抖动纪律＝400ms 窗＋在途单腿＋弹窗在显不叠加（答完补核一拍）；
+ *   新命令 editor.reload（palette-only⛔ 键位；ack 总线，没人接＝showNotice⛔ 无声失败）。
  */
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（裁长度：侧栏⛔ 把布局撑破）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
 /** 源码语言分流（.sv/.svh 走 systemverilog——R364 判据；R370 抽一颗主人：建格与改名重指共用）。 */
 const langOf = (p: string) => (/\.(sv|svh)$/i.test(p) ? 'systemverilog' : 'verilog');
+/** R423：路径基名（三选一文案点名文件——⛔ 无名的通用告警框）。 */
+const baseOf = (p: string) => p.split(/[\\/]/).pop() ?? p;
 /** 侧栏宽度夹紧域（VS Code 同族：min 170＝sidebarPart.ts:48 minimumWidth；拖太宽编辑区没地方住→480 自有帽）。 */
 const SIDE_MIN = 170, SIDE_MAX = 480;
 /** 侧栏宽度记忆键（UI 临时态走 localStorage——与 last-project.json〔工程态〕分档）。 */
@@ -183,12 +196,23 @@ function SourcePanel(props: IDockviewPanelProps) {
   // R370：脏标记唯一真源＝model 版本号——savedVersionId 是「上次落盘那一刻」的基线（⛔ React
   // state 再拼 dirty 布尔：内容一动 setState＝全格抖动，基线与真源还可能两处各说各话）。
   const savedVersionIdRef = useRef<number | null>(null);
+  // R423：对账基线＝上次认得的盘上内容指纹（null＝没对过账——初读失败时保存前无从对账，照旧写）。
+  const baselineFpRef = useRef<string | null>(null);
+  // R423：watch 拍的并发账——inFlight＝读腿在途；askOpen＝框已摆着（⛔ 叠第二张）；
+  // recheck＝框在显时又来一拍 → 答完 force 补核一次；lastCheckAt＝400ms 抖动窗主人。
+  const checkInFlightRef = useRef(false);
+  const askOpenRef = useRef(false);
+  const recheckRef = useRef(false);
+  const lastCheckAtRef = useRef(0);
+  // R423：重载整写时压脏重算（setValue 会 bump 版本号——⛔ 中途闪一枪 ●）。
+  const suppressDirtySyncRef = useRef(false);
   // tab 基名（初开＝path；改名 retarget 后跟 params.path——脏前缀按它重算）。
   const baseTitleRef = useRef<string>(path);
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** tab 标题随脏态同步：脏＝`● ` 前缀（VS Code 同形），干净＝回基名。改名 retarget 后也走这颗
    *  重算（IdeShell 盲 setTitle＝脏前缀洗白——标题主人只有这格，⛔ 两处各写一遍 setTitle）。 */
   const syncDirtyTitle = useCallback(() => {
+    if (suppressDirtySyncRef.current) return;   // R423：重载整写期间不闪 ●（基线随后一并对齐）
     const model = editorRef.current?.getModel();
     const dirty = model ? model.getVersionId() !== savedVersionIdRef.current : false;
     const title = (dirty ? '● ' : '') + baseTitleRef.current;
@@ -201,24 +225,51 @@ function SourcePanel(props: IDockviewPanelProps) {
     noteTimer.current = setTimeout(() => setNote(null), 6000);
   }, []);
   useEffect(() => () => { if (noteTimer.current) clearTimeout(noteTimer.current); }, []);
+  // R423：读盘主人（初读／保存前对账／watch 拍三条腿共用同一分流判据——⛔ 三处各写一遍）。
+  // R388 读分流：编译域文件（.v/.sv/.vh＋.djs/.gate）走 readSource（域内真源，绑定锚语义在）；
+  // 统一文件栏的**域外文本**（.json/Cargo.toml/md…）走 readAnyText（R388 任意文本读——写侧
+  // writeTextFile R386 已放宽任意扩展名＝读写成对）。二进制/超帽＝宿主拒单原样上屏（诚实脸）。
+  const readDisk = useCallback(async (): Promise<string> => {
+    const domainFile = isVerilogPath(path) || /\.(djs|gate)$/i.test(path);
+    const r = domainFile ? await bridgeReadSource(path) : await bridgeReadAnyText(path);
+    return r.content;
+  }, [path]);
+  // R423：重载主人——saveViewState/restoreViewState 保光标/滚动（「别让用户正在读的地方跳走」的
+  // 自动重载纪律）；suppressDirtySync 防整写中途闪 ●；基线＝版本号＋内容指纹一起落。
+  const doReloadFromDisk = useCallback(async (noteText: string): Promise<void> => {
+    const ed = editorRef.current;
+    const model = ed?.getModel();
+    if (!ed || !model) return;
+    try {
+      const disk = await readDisk();
+      if (editorRef.current !== ed) return;   // 卸载竞态：⛔ 往已销毁的编辑器整写
+      const view = ed.saveViewState();
+      suppressDirtySyncRef.current = true;
+      ed.setValue(disk);
+      suppressDirtySyncRef.current = false;
+      savedVersionIdRef.current = model.getVersionId();
+      baselineFpRef.current = fingerprint(disk);
+      syncDirtyTitle();
+      ed.restoreViewState(view);
+      flashNote(noteText);
+    } catch (e) {
+      showNotice(t('盘上这份文件读不出来了（可能已被删除或替换）：') + why(e));
+    }
+  }, [readDisk, syncDirtyTitle, flashNote]);
   useEffect(() => {
     if (!path) return;
     // R370 改名联动：编辑器活着＝IdeShell 的 rename retarget（updateParameters 换 params.path）——
     // ⛔ 重读盘：改名≠改文，重读＝编辑器重挂（未存改动丢＋光标丢），存盘链下一枪写新路径。
-    // 外部改写检测＝R371（watch 事件链）——本刀⛔ 做冲突检测。
+    // R423：外部改写对账不走这颗 effect（重读盘≠重挂编辑器）——watch 拍腿住在下面的 onFsTick 订阅。
     if (editorRef.current?.getModel()) return;
     let live = true;
     setBody(null); setErr(null); setSaveErr(null);
-    // R388 读分流：编译域文件（.v/.sv/.vh＋.djs/.gate）走 readSource（域内真源，绑定锚语义在）；
-    // 统一文件栏的**域外文本**（.json/Cargo.toml/md…）走 readAnyText（R388 任意文本读——写侧
-    // writeTextFile R386 已放宽任意扩展名＝读写成对）。二进制/超帽＝宿主拒单原样上屏（诚实脸）。
-    const domainFile = isVerilogPath(path) || /\.(djs|gate)$/i.test(path);
-    const read = domainFile ? bridgeReadSource(path) : bridgeReadAnyText(path);
-    read
-      .then((r) => { if (live) setBody(r.content); })
+    baselineFpRef.current = null;
+    readDisk()
+      .then((content) => { if (live) { baselineFpRef.current = fingerprint(content); setBody(content); } })
       .catch((e) => { if (live) setErr(why(e)); });
     return () => { live = false; };
-  }, [path]);
+  }, [path, readDisk]);
   // R370：路径变化（唯一通道＝改名 retarget；初次开格编辑器未建，正文到手才走创建 effect）——
   // 基名跟新 path、标题按版本号重算（脏前缀不洗白），后缀随名可能变了（.v↔.sv）语言跟着重指。
   useEffect(() => {
@@ -241,9 +292,27 @@ function SourcePanel(props: IDockviewPanelProps) {
     setSaveErr(null);
     const content = ed.getValue();
     const versionAtSave = model.getVersionId();
+    // R423：落盘前对账——盘上指纹≠基线＝外部改过，**先问再盖**（⛔ 静默覆盖）。
+    // 读腿炸（被删/换成目录/权限）＝明说一句再照旧尝试写——⛔ 因读腿炸而拦保存＝新病（写腿自会报真错）。
+    // 没基线（初读就没成）＝无从对账，照旧写。
+    if (baselineFpRef.current !== null) {
+      try {
+        const disk = await readDisk();
+        if (fingerprint(disk) !== baselineFpRef.current) {
+          const sel = await showPick(conflictPickOptions(baseOf(path), 'save'));
+          const outcome = resolveConflictChoice(sel?.id as ConflictChoice | undefined, 'save');
+          if (outcome === 'reload-abort-save') { void doReloadFromDisk(t('{name} 盘上已被外部修改，已重新加载。', { name: baseOf(path) })); return false; }
+          if (outcome === 'abort-save') return false;
+          // overwrite-save＝用户显式选的覆盖（不是静默盖）——继续落盘。
+        }
+      } catch (e) {
+        showNotice(t('盘上这份文件读不出来了（可能已被删除或替换）：') + why(e));
+      }
+    }
     try {
       const receipt = await bridgeWriteTextFile(path, content, true);
       savedVersionIdRef.current = versionAtSave;
+      baselineFpRef.current = fingerprint(content);   // R423：基线＝刚写的内容（watcher 自家回声拍＝同指纹＝none，⛔ 自家写盘误报）
       syncDirtyTitle();
       if (receipt.snapshot === null) flashNote(t('已保存。'));
       else flashNote(t('已保存（留档第 {n} 版）。', { n: receipt.snapshot }));
@@ -253,7 +322,7 @@ function SourcePanel(props: IDockviewPanelProps) {
       setSaveErr(why(e));
       return false;
     }
-  }, [path, flashNote, syncDirtyTitle]);
+  }, [path, flashNote, syncDirtyTitle, readDisk, doReloadFromDisk]);
   // R370：Ctrl+S 存盘（window keydown，照 CanvasApp Ctrl+F 的挂法）。两层让路：
   //  ① 普通输入面（对话框 input/下拉）焦点时这枪不归编辑器——⛔ 双层 preventDefault 炸输入；
   //    Monaco 的输入面本身也是 <textarea>（IME inputarea）——认 .monaco-editor 放行（编辑器里的
@@ -381,6 +450,78 @@ function SourcePanel(props: IDockviewPanelProps) {
       pendingLineRef.current = { line, column };
     }
   }, [line, column, body]);
+  // R423：watch 拍对账（壳主 notifyFsTick 的消费端——每颗源码格自己读盘比基线指纹；推送不带路径，
+  // 逐个问是唯一的办法）。抖动纪律：400ms 窗（shouldRunCheck）＋在途单腿（checkInFlightRef——在途
+  // 那趟读天然读到最新盘态，连发不吃第二趟）＋弹窗在显⛔ 叠第二张（askOpenRef → recheckRef：答完
+  // force 补核一拍）。干净缓冲＝直接重载（保光标/滚动）；脏缓冲＝三选一摆框。
+  useEffect(() => {
+    if (!path) return;
+    let live = true;
+    const checkDisk = async (force: boolean): Promise<void> => {
+      if (!live) return;
+      const ed = editorRef.current;
+      const model = ed?.getModel();
+      if (!ed || !model) return;                                        // 编辑器没建好/已卸＝没可对账
+      if (askOpenRef.current) { recheckRef.current = true; return; }     // ⛔ 叠第二张框——标「需再核实」
+      if (checkInFlightRef.current) return;
+      const now = Date.now();
+      if (!force) {
+        if (!shouldRunCheck(now, lastCheckAtRef.current)) return;
+        lastCheckAtRef.current = now;
+      }
+      checkInFlightRef.current = true;
+      let disk: string;
+      try {
+        disk = await readDisk();
+      } catch (e) {
+        checkInFlightRef.current = false;
+        if (live) showNotice(t('盘上这份文件读不出来了（可能已被删除或替换）：') + why(e));
+        return;                                                         // 基线不动：读不出来≠盘上变了
+      }
+      checkInFlightRef.current = false;
+      if (!live) return;
+      const fp = fingerprint(disk);
+      const dirty = model.getVersionId() !== savedVersionIdRef.current;  // 脏态在读盘**之后**现读（读腿在途时用户敲了字＝⛔ 当干净整写盖掉）
+      const action = decideExternalAction({ dirty, same: fp === baselineFpRef.current });
+      if (action === 'none') { if (recheckRef.current) { recheckRef.current = false; void checkDisk(true); } return; }
+      if (action === 'reload') await doReloadFromDisk(t('{name} 盘上已被外部修改，已重新加载。', { name: baseOf(path) }));
+      else if (action === 'ask') {
+        askOpenRef.current = true;
+        let sel: QuickPickItem | undefined;
+        try { sel = await showPick(conflictPickOptions(baseOf(path), 'watch')); }
+        finally { askOpenRef.current = false; }
+        if (!live) return;
+        const outcome = resolveConflictChoice(sel?.id as ConflictChoice | undefined, 'watch');
+        if (outcome === 'acknowledge') baselineFpRef.current = fp;      // 已知晓盘上这份：后续保存不再拦问
+        else if (outcome === 'reload') await doReloadFromDisk(t('{name} 盘上已被外部修改，已重新加载。', { name: baseOf(path) }));
+        // noop＝不动（下次拍再问）
+      }
+      if (recheckRef.current) { recheckRef.current = false; void checkDisk(true); }
+    };
+    const off = onFsTick(() => void checkDisk(false));
+    return () => { live = false; off(); };
+  }, [path, readDisk, doReloadFromDisk]);
+  // R423：手动重载（editor.reload 命令→ack 总线）。只接活动格（Ctrl+S「⛔ 一键存两格」同款纪律）；
+  // 干净＝静默重读，脏＝也摆三选一（keep＝noop——用户就是想看编辑器里这份；盘上有没有变都照实重载）。
+  useEffect(() => {
+    if (!path) return;
+    let live = true;
+    const off = onSourceReload((ack) => {
+      if (!props.api.isActive) return;
+      ack();
+      const model = editorRef.current?.getModel();
+      if (!model) return;
+      if (model.getVersionId() === savedVersionIdRef.current) { void doReloadFromDisk(t('{name} 已重新加载。', { name: baseOf(path) })); return; }
+      void (async () => {
+        const sel = await showPick(conflictPickOptions(baseOf(path), 'manual'));
+        if (!live) return;
+        if (resolveConflictChoice(sel?.id as ConflictChoice | undefined, 'manual') === 'reload') {
+          await doReloadFromDisk(t('{name} 已重新加载。', { name: baseOf(path) }));
+        }
+      })();
+    });
+    return () => { live = false; off(); };
+  }, [path, props.api, doReloadFromDisk]);
   // 主题档位跟随：IdeShell 切 dataset，这里盯住属性变化跟着切 Monaco 主题（双主题同源）。
   useEffect(() => {
     const obs = new MutationObserver(() => {
@@ -752,6 +893,7 @@ export default function IdeShell() {
       if (!d || d.vvh !== 'push' || d.op !== 'fsChanged') return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(reload, 300);
+      notifyFsTick();   // R423：清单层刷清单，源码格层各自对账（推送不带路径——每格读盘比基线，抖动闸住在各格）
     };
     window.addEventListener('message', onFsChanged);
     return () => {
@@ -809,6 +951,8 @@ export default function IdeShell() {
     toggleTheme,
     openBlankCanvas: () => requestIdeOpen({ kind: 'canvas', src: null }),
     closeActivePanel: () => { const ap = api?.activePanel; if (ap) void closePanelsGuarded([ap]); },   // R422：脏格走 closeGuard 确认链
+    // R423：editor.reload——ack 总线形（没接住＝明确反馈，⛔ 无声失败）。
+    reloadActiveSource: () => { if (!requestSourceReload()) showNotice(t('没有可重载的活动源码格。')); },
     canvasCmd: dispatchCanvasCmd,
     openPalette,
     openSettings: () => setSettingsOpen(true),
