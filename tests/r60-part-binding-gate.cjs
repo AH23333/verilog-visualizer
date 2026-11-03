@@ -112,10 +112,12 @@ async function customCatItems(page, at) {
     // 这颗取"画布右下角那个点"此前**裸读**全局＝批内那一跑正是炸在这里（pass=0，一格没判成）：
     // 换文档之后 paper 还没建起来，读到的就是 undefined。先等，再取；等不到就判红并交出现场。
     const readyHost = await awaitPaper(page);
-    const host = readyHost ? await page.evaluate(() => {
-      const p = window.__sandboxPaper; const r = p.el.getBoundingClientRect();
-      return { x: Math.round(r.left + r.width - 40), y: Math.round(r.top + r.height - 40) };
-    }) : null;
+    // r60 回归修复（批次⑤ d1f0056 引入）：浮动提示收编进 noticeService 全局栈（fixed right:16px;bottom:34px），
+    // 存部件的 2.8s toast 恰好罩住旧落点「paper 右下角-40px」——右键 mousedown 被通知卡吃掉、菜单不开，
+    // [1] 假红成 null，[2] 点不到、[5] 级联红（afterDel<base+1 是没放，不是图塌）。产品侧通知遮罩合 VS Code 语义不动；
+    // 闸面改用 _ui.cjs::blankCanvasPoint（天然避开通知栈/面板遮罩/器件）。
+    let host = null;
+    if (readyHost) { try { host = await UI.blankCanvasPoint(page); } catch { host = null; } }
     if (!host) {
       bad('[1] 两处清单立刻出现它', '画布 20 秒没挂回来，取不到右键落点＝' + JSON.stringify(await paperState(page)));
       // ⛔ 这里 process.exit(1)：那会跳过 `finally`，把 Edge 与 vite 进程留在屏幕上（名册 743/759 同一族）。
@@ -178,7 +180,10 @@ async function customCatItems(page, at) {
     }, NAME);
     await sleep(900);
     const rows2 = await partRows(page, NAME);
-    const cat2 = await customCatItems(page, host);
+    // [2] 已把一颗实例放在旧落点上，删除 toast 又正挂右下角：重取空白点（同 [1] 的道理，⛔ 压在器件/通知上开菜单）。
+    let host4 = host;
+    try { const p4 = await UI.blankCanvasPoint(page); if (p4) host4 = p4; } catch { /* 取不到守旧点 */ }
+    const cat2 = await customCatItems(page, host4);
     const cat2Items = cat2 ? (cat2.items || ['（「自定义门」分类整块没了）']) : ['（右键菜单没打开）'];
     const gone = rows2 === 0 && (!cat2 || !cat2.items || !cat2.items.some((l) => l.includes(NAME)));
     (gone ? ok : bad)('[4] 删掉部件文件后，左栏与右键都立刻不再有它',
