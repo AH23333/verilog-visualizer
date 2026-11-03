@@ -9,10 +9,16 @@
 // 诊断文字的新主人是 CanvasApp/useHostCompile/verilogParse（日志自证）。五格按 r92/r115/r135 同款
 // 纪律退役（⛔ 无声删除）；错误文案的中文在屏判据由编译诊断区现役锚承担。复活条件＝那批句子
 // 有了新屏面主人（届时从 git 历史抄格重写）。
-// R380 账执行记录（2026-11-03，批次B 收尾）：[4b] 臂码已删（连同 ZH 常量）。执行前实读：五句中文
-// 仅 '没有问题。' 存活（BottomPanel 空态＋en.ts 词典值），其余四句全 src 零命中 ⇒ 4/5 阈值永不可达，
-// 双缺档守卫恒 skip＝判据已死的臂，按"宁可显式退役，不留恒 skip 臂在名册"删除。
-// ⚠ [2b] 是同款死臂（无条件 skip）——本轮未获授权动它，保留在此待账。
+// R380 账执行记录（2026-11-03，批次B 收尾）：五臂臂码**全部删除**（[4b] 连同 ZH 常量；[2b] 连同
+// retiredPhrases 现读；[6] 连同 grab/samples/offenders；[7][7b] 连同 litByFile/apiGone/zh2b）。
+// 实查依据（都是"判据已死、恒 skip"，按"宁可显式退役，⛔ 留恒 skip 臂在名册"办）：
+//   [4b] 五句中文仅 '没有问题。' 存活（BottomPanel 空态＋en.ts 词典值），其余四句全 src 零命中
+//        ⇒ 4/5 阈值永不可达；原靶＝App.tsx / OutputPanel.tsx（状态栏＋OutputPanel 空态）。
+//   [2b] 三句旧措辞（接口校验未通过/编译出错/按 F5）的宿主两颗文件已不在仓里，臂体＝无条件 skip()；
+//   [6]  `[data-status-message]` 锚全 src **零命中**（本轮 grep 实查）⇒ samples 恒 null、恒走 skip；
+//   [7]/[7b] `setMessage(` 全 src **零命中**（同款实查）⇒ apiGone 恒真、两臂恒 skip。
+// 本脚本现存五臂（[1][2][3][4][5]）全部实跑；退役臂由 tests/unit/gateArmSelfCheck.test.ts 的
+// RETIRED 登记表钉住⛔ 复活（复活即测试红）。
 
 // 这一轮已把它们换进中文（App.tsx / OutputPanel.tsx 各若干处）。
 //
@@ -23,14 +29,11 @@
 //   [3] PROBLEMS 列表里四行行号互不相同且等于 8/9/10/11 —— 这是 V1 的修复**在屏幕上**的再证一次
 //       （r81 钉的是结构化字段，那一臂看不见渲染层）；
 //   [4] 形状闸门：源码里不许再出现那四句英文（整句 + 关键子串两种措辞各咬一次，防换词绕过）。
-//   [6] 句式·屏幕层：状态栏那颗 `[data-status-message]` 上**显示出来的**句子不许是整句英文
-//       （采样两颗时刻：错误态那句＋点 PROBLEMS 跳行之后那句）。⛔ 不扫整页——整页含 Verilog 源码，
-//       那样判据恒红。
-//   [7] 句式·源码层：**生产侧文件集合**（`App.tsx` + 组件 + `src/hooks/*`）里 `setMessage(...)` 实参
-//       按同一条句式规则数出来必须是 0 句英文（V2b 的完整射程＝50 处，见 docs/PROJECT_DEEP_REVIEW §卷六；
-//       摘取器与 [6] 共用 `_ui.cjs` 一份）。⚠ 集合含 hooks 是 R136 补的：R132 把编译管线搬进
-//       `useCompilePipeline.ts` 后，只扫 App.tsx 会让这一格**看不见搬家后的句子**（假绿灯）。
-//       ⚠ `Compiling...` 这类**单词句**不在句式规则射程内（规则要 ≥2 个单词），但这一批也一并改成了中文。
+//       ⚠ 2026-11-03 起射程**排除 `src/i18n/**`**：i18n 搬家后词典存的是用户可见句子的英文译体
+//       （en.ts 的 `'没有问题。': 'No problems.'` 是合法词典值），本臂判据针对的是"源码里硬编码的
+//       用户可见句子"、⛔ 词典本体——不排除＝真机每次假红。排除只缩词典这一族，其余 src 全量照扫；
+//       反向自证（禁句写进非 i18n 文件必须仍咬红）在批次B 收尾的临时树仿真里跑过（2026-11-03）。
+//   （[2b][4b][6][7][7b] 五臂已按 R380 账显式退役——原射程与实查依据见上方执行记录，⛔ 再照旧文加回。）
 const { spawn } = require('child_process');
 const path = require('path'); const fs = require('fs');
 const ROOT = path.resolve(__dirname, '..');
@@ -133,15 +136,7 @@ const screenHasChinese = (page) => page.evaluate(() => /[一-鿿]/.test(document
     (st && st.status === 'error' && hit2.length === 0 && eng2.length === 0 && zh2 && msgs.length > 0 && msgEng.length === 0 ? ok : bad)(
       '[2] 门级网表拒编译后：屏幕与交给宿主的问题单都是中文（英文残留为零）',
       `status=${J(st && st.status)} 英文=${J(hit2)} 整句英文=${J(eng2)} 中文=${zh2} 问题单英文句=${J(msgEng)}`);
-    // ⚠ 那三句**具体措辞**（'接口校验未通过'/'编译出错'/'按 F5'）的主人是旧 OutputPanel 与状态栏，
-    // 两颗都随旧 React UI 退役了（`src/App.tsx`、`src/components/OutputPanel.tsx` 已不在仓里）
-    // ⇒ 新屏幕上没有任何一颗控件承载它们，这一臂不作数（照本档 skip 的口径登记）。
-    const retiredPhrases = await page.evaluate((list) => {
-      const t = (document.body.innerText || '').replace(/\s+/g, ' ');
-      return list.filter((s) => t.includes(s));
-    }, ['接口校验未通过', '编译出错', '按 F5']);
-    skip('[2b] 旧三句措辞（接口校验未通过 / 编译出错 / 按 F5）在屏幕上可见',
-      `命中=${J(retiredPhrases)}｜那三句的宿主（OutputPanel/状态栏）已退役，问题单现在由 workbench 渲染`);
+    // [2b] 已显式退役（2026-11-03，R380 账；原臂＝三句旧措辞在屏可见，宿主已删、臂体无条件 skip——why 见头注执行记录）。
 
     // PROBLEMS 的行号（宿主 RPC 载荷层再证一次 V1：workbench 就是把这份 items 画进 PROBLEMS 的）
     const items = st && st.items ? st.items : [];
@@ -163,7 +158,7 @@ const screenHasChinese = (page) => page.evaluate(() => /[一-鿿]/.test(document
       for (const e of fs.readdirSync(abs, { withFileTypes: true })) {
         const p = rel + '/' + e.name;
         if (e.isDirectory()) { walkSrc(p, acc); continue; }
-        if (/[.](ts|tsx|js)$/.test(e.name)) acc.push(p);
+        if (/[.](ts|tsx|js)$/.test(e.name) && !p.startsWith('src/i18n/')) acc.push(p);   // 2026-11-03 排除词典射程，why 见头注 [4] 注
       }
       return acc;
     };
@@ -171,43 +166,26 @@ const screenHasChinese = (page) => page.evaluate(() => /[一-鿿]/.test(document
     const joined = presentFiles.map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
     const whole = EN.filter((s) => joined.includes(s));
     const parts = ['Code is clean', 'No output yet', 'validation failed', 'No problems'].filter((s) => joined.includes(s));
+    // 反向自证·一：逐条列出**射程内**命中禁句的位置（正常＝空数组；非空即点名到文件，⛔ 只报个数）
+    const hitSites = presentFiles.filter((f) => {
+      const s = fs.readFileSync(path.join(ROOT, f), 'utf8');
+      return whole.some((w) => s.includes(w)) || parts.some((q) => s.includes(q));
+    });
     (whole.length === 0 && parts.length === 0 ? ok : bad)('[4] 这几句英文在源码里绝迹（整句与关键子串各查一遍，防换词绕过）',
-      `整句命中=${J(whole)} 子串命中=${J(parts)}（扫过 ${presentFiles.length} 颗 src 文件）`);
+      `整句命中=${J(whole)} 子串命中=${J(parts)} 命中位置=${J(hitSites)}（扫过 ${presentFiles.length} 颗 src 文件，射程已排 src/i18n）`);
     // [4b] 已显式退役（2026-11-03，R380 账执行到位；why 见头注执行记录）：原臂＝"对应五句中文确实在
     // 源码里（不是把句子删了冒充修好）"。原靶＝App.tsx / OutputPanel.tsx 的状态栏+OutputPanel 空态；
     // 两颗宿主已随旧 UI 删除，五句实读仅 '没有问题。' 存活 ⇒ 4/5 阈值永不可达，恒 skip 的死臂
     // ⛔ 留在名册里冒充"在册待验"。复活条件＝那批句子有了新屏面主人（届时从 git 历史抄臂重写）。
 
-    // ===== [6] 状态栏那句反馈语按**句式**验（V2b 的射程：不列禁字清单）=====
-    // ⚠ 只读那颗 `[data-status-message]`，不能扫整页 innerText：编辑器里就是 Verilog 源码，
-    //   整页必然含英文句子（那样判据恒红，等于没有判据）。
-    const grab = () => page.evaluate(() => (document.querySelector('[data-status-message]') || {}).textContent ?? null);
-    const samples = [{ at: '接口校验失败后', text: await grab() }];
-    const offenders = samples.filter((s) => s.text && UI.isEnglishSentence(s.text));
-    console.log('  [状态栏采样]', J(samples));
-    (samples.every((s) => !s.text) ? skip : offenders.length === 0 ? ok : bad)(
-      '[6] 状态栏实际显示出来的那句话里没有"整句英文"（采样两颗时刻）',
-      samples.every((s) => !s.text) ? '一颗都没读到（`[data-status-message]` 锚点或前置不对，不作数）'
-        : `采样=${J(samples.map((s) => s.text))} 违例=${J(offenders.map((o) => o.text))}`);
-
-    // ===== [7] 源码层同一条句式规则：`setMessage(...)` 里不许再留整句英文 =====
-    //   与 [6] 配对：[6] 管"看得见的"，[7] 管"躲在没被走到的分支里"的（那一族屏幕闸门看不见）。
-    const litByFile = presentFiles.map((f) => ({
-      f, hits: UI.setMessageLiterals(fs.readFileSync(path.join(ROOT, f), 'utf8')),
-    }));
-    const lit = litByFile.reduce((n, x) => n + x.hits.length, 0);
-    const apiGone = !/setMessage\(/.test(joined);
-    (apiGone ? skip : lit === 0 ? ok : bad)(
-      '[7] 生产侧（App + 组件 + 编译 hooks）里 setMessage 的实参按句式数出来是 0 句英文（V2b 全量）',
-      apiGone ? `整棵 src/ 的 ${presentFiles.length} 颗生产侧文件里共 0 处 \`setMessage(\`：那颗状态栏出口随旧 React UI 退役，这条句式尺今天没有被测对象`
-        : `命中 ${lit} 处：${J(litByFile.filter((x) => x.hits.length).slice(0, 5).map((x) => `${x.f}@${x.hits[0].line}:${x.hits[0].text}`))}｜扫过 ${presentFiles.length} 颗文件`);
-    const zh2b = ['正在编译', '已保存文件', '剪贴板', '仿真运行中', '已跳到', '缺少模块实现', '浏览模式', '高亮'];
-    const gotZh = zh2b.filter((w) => joined.includes(w));
-    (gotZh.length === zh2b.length ? ok : apiGone ? skip : bad)('[7b] 对应中文确实在源码里（不是把句子删了冒充修好）',
-      `命中 ${gotZh.length}/${zh2b.length}，缺=${J(zh2b.filter((w) => !gotZh.includes(w)))}（扫过 ${presentFiles.length} 颗 src 文件${apiGone ? '；那批句子原本住在已退役的状态栏/OutputPanel' : ''}）`);
+    // [6] 已显式退役（2026-11-03，R380 账；原臂＝状态栏 `[data-status-message]` 在屏句式——锚点全 src
+    // 零命中 ⇒ 恒 skip 死臂；why 与实查见头注执行记录）。
+    // [7]/[7b] 已显式退役（2026-11-03，R380 账；原臂＝setMessage 实参句式尺＋对应中文在场——
+    // `setMessage(` 全 src 零命中 ⇒ apiGone 恒真、两臂恒 skip；why 与实查见头注执行记录）。
 
     (perr.length ? bad : ok)('[5] 全程无页面异常', perr.slice(0, 3).join(' | '));
     console.log(`\n===== 结果: ${pass} pass, ${fail} fail, ${unverified} 未验证 =====`);
+    console.log(`===== 臂账: 本脚本实跑 ${pass + fail + unverified} 臂／已退役 5 臂（[2b][4b][6][7][7b]，why 见头注 R380 执行记录） =====`);
     await browser.close();
     process.exit(fail > 0 ? 1 : 0);
   } catch (e) {
