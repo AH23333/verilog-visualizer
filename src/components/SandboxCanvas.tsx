@@ -36,6 +36,7 @@ import { FsmTableModal } from './FsmTableModal';
 import { MemPortsModal } from './MemPortsModal';
 import IOPanel, { type IOHost } from './IOPanel';
 import { showInput, showConfirm } from '../app/quickInput/quickInputService';
+import { showNotice } from '../app/notice';   // 批次⑤收编：浮动提示唯一实现（⛔ 第二套 toast）
 import PartSearchDialog from './PartSearchDialog';
 import ExprGenDialog from './ExprGenDialog';
 import {
@@ -207,9 +208,9 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   const [gateError, setGateError] = useState<string | null>(null);
   const [deleteGateId, setDeleteGateId] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; title: string; items: ContextMenuItem[]; menuId?: string } | null>(null);
-  // R213·§4#2 收尾补口：toast 从纯文本升成可带一颗按钮（「打开所在目录」只长在导出成功那条上）。
-  // sticky＝不走 2.8s 自动消失（用户来得及点）；其余 60+ 处 showToast 调用点零改动（纯文本臂照旧自动消失）。
-  const [toast, setToast] = useState<{ text: string; sticky?: boolean; action?: { label: string; run: () => void } } | null>(null);
+  // 批次⑤收编（用户裁决：一致性 > API 最小）：第二套浮动提示（data-sandbox-toast）退役——
+  // 纯文本臂走 showToast→noticeService（2800ms 自退逐字保留，60+ 调用点零改动）；
+  // R213 的 sticky/action 语义由 showNotice({sticky, action}) 原样承接（实现住服务层）。
   const [drc, setDrc] = useState<DrcIssue[]>([]);
   const [settings, setSettings] = useState<SandboxSettings>(() => settingsStore.getSandboxSettings());
   const [innerCell, setInnerCell] = useState<any>(null);
@@ -292,7 +293,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     }
     setGates([...parts, ...legacy]);
   }, []);
-  const showToast = useCallback((msg: string) => setToast({ text: msg }), []);
+  const showToast = useCallback((msg: string) => { showNotice(msg, { timeoutMs: 2800 }); }, []);   // 批次⑤：唯一实现＝noticeService（2.8s 自退逐字保留）
   /**
    * M4 用部件即自动写配置：把「绑定名（celltype）→ 部件文件」记进**当前电路**的显式绑定。
    * 放置自定义部件成功后调用——本次解析结果当场显式化，日后同名部件漂移也不会换实现
@@ -568,11 +569,6 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     }
   }, [showToast]);
 
-  useEffect(() => {
-    if (!toast || toast.sticky) return;
-    const t = setTimeout(() => setToast(null), 2800);
-    return () => clearTimeout(t);
-  }, [toast]);
 
   useEffect(() => settingsStore.subscribe(() => setSettings(settingsStore.getSandboxSettings())), []);
 
@@ -2488,21 +2484,23 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         // R213·§4#2 收尾补口：导出成功的 toast 加「打开所在目录」（CanvasApp 告示条同款，§8BK 开放小口收口）。
         // sticky＝用户来得及点；桥上⛔ 传路径（revealLastExport 无实参），落点只在宿主手里；
         // 浏览器档没有系统文件管理器＝不长钮。网表那臂走 <a download>（没有宿主落点）⛔ 挂这颗钮。
-        setToast({
-          text: t('SVG 已导出：{path}', { path: r.savedAs })
+        showNotice(
+          t('SVG 已导出：{path}', { path: r.savedAs })
             // R299／#192：覆盖掉的那一份被网留下了就说出来（与编译画布那句同一串文案＝同一个 i18n 键，
             // ⛔ 两处各造一句）；`snapshot` 为 null＝这一档没盖过谁（或浏览器下载那一档宿主⛔ 那张网）。
             + (r.snapshot !== null ? t('（覆盖了那份档，旧文留在第 {n} 版）', { n: r.snapshot }) : ''),
-          sticky: true,
-          action: hostId() === 'vscode' ? {
-            label: t('打开所在目录'),
-            run: () => {
-              setToast(null);
-              getHost().then((h) => h.revealLastExport()).catch((e) =>
-                showToast(t('打开所在目录失败：') + String((e as Error)?.message || e).slice(0, 140)));
-            },
-          } : undefined,
-        });
+          {
+            sticky: true,
+            // 批次⑤：钮的「点了先关」归渲染层（run 后 dismiss）；退场后回调由服务层守卫成 no-op。
+            action: hostId() === 'vscode' ? {
+              label: t('打开所在目录'),
+              run: () => {
+                getHost().then((h) => h.revealLastExport()).catch((e) =>
+                  showToast(t('打开所在目录失败：') + String((e as Error)?.message || e).slice(0, 140)));
+              },
+            } : undefined,
+          },
+        );
       }
       else if (r.notSaved === 'cancelled') showToast(t('导出已取消（没有写文件）。'));
       else if (r.notSaved === 'noCircuit') showToast(t('画布尚未就绪，没有可导出的图形。'));
@@ -3396,23 +3394,6 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
             </div>
           );
         })()}
-        {toast && (
-          <div data-sandbox-toast style={{ position: 'absolute', left: '50%', bottom: 24, transform: 'translateX(-50%)',
-            background: 'var(--vscode-errorForeground, rgba(239,68,68,0.95))',
-            color: 'var(--vscode-button-foreground, #fff)', padding: '7px 14px', borderRadius: 6,
-            fontSize: 'var(--fs-xs)', zIndex: 30, maxWidth: '80%', boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))',
-            display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span>{toast.text}</span>
-            {toast.action && (
-              <button onClick={toast.action.run} style={{
-                padding: '2px 10px', border: 'none', borderRadius: 6, cursor: 'pointer',
-                background: 'var(--vscode-button-background, var(--accent))',
-                color: 'var(--vscode-button-foreground, #fff)', fontWeight: 600, fontSize: 'var(--fs-xs)',
-                whiteSpace: 'nowrap',
-              }}>{toast.action.label}</button>
-            )}
-          </div>
-        )}
         {innerCell && (
           <SandboxExpandModal
             cell={innerCell}
