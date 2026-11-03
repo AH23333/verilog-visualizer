@@ -36,7 +36,7 @@ import { FsmTableModal } from './FsmTableModal';
 import { MemPortsModal } from './MemPortsModal';
 import IOPanel, { type IOHost } from './IOPanel';
 import { showInput, showConfirm } from '../app/quickInput/quickInputService';
-import { showNotice } from '../app/notice';   // 批次⑤收编：浮动提示唯一实现（⛔ 第二套 toast）
+import { showNotice, type NoticeOptions } from '../app/notice';   // 批次⑤收编：浮动提示唯一实现（⛔ 第二套 toast）
 import PartSearchDialog from './PartSearchDialog';
 import ExprGenDialog from './ExprGenDialog';
 import {
@@ -293,7 +293,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     }
     setGates([...parts, ...legacy]);
   }, []);
-  const showToast = useCallback((msg: string) => { showNotice(msg, { timeoutMs: 2800 }); }, []);   // 批次⑤：唯一实现＝noticeService（2.8s 自退逐字保留）
+  const showToast = useCallback((msg: string, opts?: NoticeOptions) => { showNotice(msg, { timeoutMs: 2800, ...opts }); }, []);   // 批次⑤：唯一实现＝noticeService（2.8s 自退逐字保留）；批次⑩：opts 透传＝action/sticky 漏斗开闸
   /**
    * M4 用部件即自动写配置：把「绑定名（celltype）→ 部件文件」记进**当前电路**的显式绑定。
    * 放置自定义部件成功后调用——本次解析结果当场显式化，日后同名部件漂移也不会换实现
@@ -2504,7 +2504,9 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       }
       else if (r.notSaved === 'cancelled') showToast(t('导出已取消（没有写文件）。'));
       else if (r.notSaved === 'noCircuit') showToast(t('画布尚未就绪，没有可导出的图形。'));
-      else showToast(t('SVG 导出失败：') + String(r.why || '').slice(0, 60));
+      // 批次⑩ action 漏斗：失败当场给一颗「重试」（带钮＝sticky，⛔ 2.8s 自退把钮带走）。
+      else showToast(t('SVG 导出失败：') + String(r.why || '').slice(0, 60),
+        { sticky: true, action: { label: t('重试'), run: () => handleExportSvg() } });
     });
   };
 
@@ -2523,7 +2525,9 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast(t('综合网表已导出：') + name + '.v');
     } catch (e: any) {
-      showToast(t('综合网表导出失败：') + String(e?.message || e).slice(0, 60));
+      // 批次⑩ action 漏斗：网表导出是同步 try/catch，失败同样挂「重试」。
+      showToast(t('综合网表导出失败：') + String(e?.message || e).slice(0, 60),
+        { sticky: true, action: { label: t('重试'), run: () => handleExportNetlist() } });
     }
   };
 
@@ -2613,7 +2617,11 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     }
     const cellsSnap = resolveDefCells(gate.name, scopeRef.current);
     if (!cellsSnap?.cells?.length) {
-      showToast(t('部件「{name}」内容为空或已损坏，请打开编辑后重新保存', { name: gate.name }));
+      // 批次⑩ action 漏斗：「请打开编辑」当场给腿——挂「打开部件」切到该部件文件去修
+      // （模式同 handleNew :2413；找不到实体＝档外部件，退回纯文案）。
+      const pf = sandboxStore.list().find((f) => f.role === 'part' && f.name === `${gate.folder ? gate.folder + '/' : ''}${gate.name}.djs`);
+      showToast(t('部件「{name}」内容为空或已损坏，请打开编辑后重新保存', { name: gate.name }),
+        pf ? { sticky: true, action: { label: t('打开部件'), run: () => { sandboxStore.setActiveId(pf.id); setActiveFile(pf); } } } : undefined);
       return;
     }
     try {

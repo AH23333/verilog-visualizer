@@ -56,6 +56,7 @@ export const EN: Record<string, string> = {
   // R299／#192：另存框里盖掉了别人的档 ⇒ 旧文被写前快照网留下，那句版号从此上屏（两颗画布共用这一句）
   '（覆盖了那份档，旧文留在第 {n} 版）': ' (overwrote that file; the old copy is kept as version {n})',
   '打开所在目录': 'Reveal in file explorer',
+  '打开部件': 'Open Part',
   '打开所在目录失败：': 'Could not reveal in file explorer: ',
   '导出已取消（没有写文件）。': 'Export cancelled (no file was written).',
   '导出失败：': 'Export failed: ',

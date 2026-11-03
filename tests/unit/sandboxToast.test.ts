@@ -27,8 +27,13 @@ describe('批次⑤：SandboxCanvas toast 收编', () => {
     expect(sb).not.toContain('const [toast');
   });
   it('②showToast＝薄接 noticeService（2800ms 自退逐字保留＝60+ 调用点行为不变）', () => {
-    expect(sb).toContain(`import { showNotice } from '../app/notice';`);
-    expect(sb).toContain('const showToast = useCallback((msg: string) => { showNotice(msg, { timeoutMs: 2800 }); }, []);');
+    expect(sb).toContain(`import { showNotice, type NoticeOptions } from '../app/notice';`);
+    expect(sb).toContain('const showToast = useCallback((msg: string, opts?: NoticeOptions) => { showNotice(msg, { timeoutMs: 2800, ...opts }); }, []);');
+  });
+  it('④批次⑩ action 漏斗：三处失败臂挂钮（重试×2、打开部件×1），带钮臂一律 sticky（⛔ 2.8s 自退把钮带走）', () => {
+    expect(sb).toContain("{ sticky: true, action: { label: t('重试'), run: () => handleExportSvg() } }");
+    expect(sb).toContain("{ sticky: true, action: { label: t('重试'), run: () => handleExportNetlist() } }");
+    expect(sb).toContain("action: { label: t('打开部件')");
   });
   it('③R213 导出成功臂：sticky+action 原样承接（钮的「点了先关」归渲染层）', () => {
     expect(sb).toContain('showNotice(');
