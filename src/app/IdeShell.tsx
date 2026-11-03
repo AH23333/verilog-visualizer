@@ -22,11 +22,11 @@ import DocApp from '../doc/DocApp';
 import { requestIdeOpen, onIdeOpen } from './ideBus';
 import { showNotice } from './notice';   // R422：命令没人接时的明确反馈（⛔ 无声失败）
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
-import { closePanelsGuarded, installCloseGuard } from './closeGuard';   // R422：脏关闭确认守卫
+import { closePanelsGuarded, installCloseGuard, isCloseGuardDialogOpen } from './closeGuard';   // R422：脏关闭确认守卫（批次④：在场标志供对账腿让路）
 // R423／#202 后半：外部改动冲突检测——判据＋总线住 externalChange.ts（纯逻辑可单测），
 // 三选一摆框走 quickInput 服务的 showPick（showConfirm 两颗钮装不下三档）。
 import { showPick, type QuickPickItem } from './quickInput/quickInputService';
-import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoice, conflictPickOptions, notifyFsTick, onFsTick, requestSourceReload, onSourceReload, type ConflictChoice } from './externalChange';
+import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoice, conflictPickOptions, notifyFsTick, onFsTick, requestSourceReload, onSourceReload, classifyDiskError, diskGoneMessage, type ConflictChoice, type DiskErrorKind } from './externalChange';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, currentPlatform, type CommandContext } from './commands';
 import SettingsPanel from '../canvas/SettingsPanel';
@@ -120,6 +120,12 @@ import { monacoThemeData } from './themeTokens';
  */
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（裁长度：侧栏⛔ 把布局撑破）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
+/** 批次④：初读炸的脸——三态（删/目录/二进制）给「编辑器里那份还在＋保存会怎样」的实话，
+ *  判不出（unknown/tooLarge）沿用旧句＋原始报错（⛔ 拿本地化 OS 串糊用户，⛔ 裁掉诚实腿）。 */
+const openErrMsg = (raw: string): string => {
+  const k = classifyDiskError(raw);
+  return (k === 'deleted' || k === 'directory' || k === 'binary') ? diskGoneMessage(k, raw) : t('源码没能读出来：') + raw;
+};
 /** 源码语言分流（.sv/.svh 走 systemverilog——R364 判据；R370 抽一颗主人：建格与改名重指共用）。 */
 const langOf = (p: string) => (/\.(sv|svh)$/i.test(p) ? 'systemverilog' : 'verilog');
 /** R423：路径基名（三选一文案点名文件——⛔ 无名的通用告警框）。 */
@@ -234,6 +240,20 @@ function SourcePanel(props: IDockviewPanelProps) {
     const r = domainFile ? await bridgeReadSource(path) : await bridgeReadAnyText(path);
     return r.content;
   }, [path]);
+  // 批次④：读腿炸的三态降级——latch（已弹 toast 的 kind）防同态连拍刷 toast（旧病：任一文件落盘
+  // 触发 fsChanged → 被删的开格每拍重弹一遍）；横幅 state 常驻说真话，读成功即撤。
+  const [diskGone, setDiskGone] = useState<{ kind: DiskErrorKind; msg: string } | null>(null);
+  const diskGoneLatchedRef = useRef<DiskErrorKind | null>(null);
+  const reportDiskGone = useCallback((e: unknown): void => {
+    const w = why(e);
+    const kind = classifyDiskError(w);
+    const msg = diskGoneMessage(kind, w);
+    setDiskGone({ kind, msg });
+    if (diskGoneLatchedRef.current !== kind) {
+      diskGoneLatchedRef.current = kind;
+      showNotice(msg, { severity: 'error' });
+    }
+  }, []);
   // R423：重载主人——saveViewState/restoreViewState 保光标/滚动（「别让用户正在读的地方跳走」的
   // 自动重载纪律）；suppressDirtySync 防整写中途闪 ●；基线＝版本号＋内容指纹一起落。
   const doReloadFromDisk = useCallback(async (noteText: string): Promise<void> => {
@@ -253,9 +273,9 @@ function SourcePanel(props: IDockviewPanelProps) {
       ed.restoreViewState(view);
       flashNote(noteText);
     } catch (e) {
-      showNotice(t('盘上这份文件读不出来了（可能已被删除或替换）：') + why(e), { severity: 'error' });
+      reportDiskGone(e);
     }
-  }, [readDisk, syncDirtyTitle, flashNote]);
+  }, [readDisk, syncDirtyTitle, flashNote, reportDiskGone]);
   useEffect(() => {
     if (!path) return;
     // R370 改名联动：编辑器活着＝IdeShell 的 rename retarget（updateParameters 换 params.path）——
@@ -306,7 +326,7 @@ function SourcePanel(props: IDockviewPanelProps) {
           // overwrite-save＝用户显式选的覆盖（不是静默盖）——继续落盘。
         }
       } catch (e) {
-        showNotice(t('盘上这份文件读不出来了（可能已被删除或替换）：') + why(e), { severity: 'error' });
+        reportDiskGone(e);   // 批次④：三态实话（latch 已同态＝横幅在脸⛔ 再刷 toast）；写腿照旧自报真错
       }
     }
     try {
@@ -322,7 +342,7 @@ function SourcePanel(props: IDockviewPanelProps) {
       setSaveErr(why(e));
       return false;
     }
-  }, [path, flashNote, syncDirtyTitle, readDisk, doReloadFromDisk]);
+  }, [path, flashNote, syncDirtyTitle, readDisk, doReloadFromDisk, reportDiskGone]);
   // R370：Ctrl+S 存盘（window keydown，照 CanvasApp Ctrl+F 的挂法）。两层让路：
   //  ① 普通输入面（对话框 input/下拉）焦点时这枪不归编辑器——⛔ 双层 preventDefault 炸输入；
   //    Monaco 的输入面本身也是 <textarea>（IME inputarea）——认 .monaco-editor 放行（编辑器里的
@@ -462,7 +482,7 @@ function SourcePanel(props: IDockviewPanelProps) {
       const ed = editorRef.current;
       const model = ed?.getModel();
       if (!ed || !model) return;                                        // 编辑器没建好/已卸＝没可对账
-      if (askOpenRef.current) { recheckRef.current = true; return; }     // ⛔ 叠第二张框——标「需再核实」
+      if (askOpenRef.current || isCloseGuardDialogOpen()) { recheckRef.current = true; return; }   // ⛔ 叠第二张框（批次④：closeGuard dialog 在场＝模态互斥）——标「需再核实」
       if (checkInFlightRef.current) return;
       const now = Date.now();
       if (!force) {
@@ -475,11 +495,12 @@ function SourcePanel(props: IDockviewPanelProps) {
         disk = await readDisk();
       } catch (e) {
         checkInFlightRef.current = false;
-        if (live) showNotice(t('盘上这份文件读不出来了（可能已被删除或替换）：') + why(e), { severity: 'error' });
+        if (live) reportDiskGone(e);   // 批次④：三态实话＋latch（同态连拍⛔ 刷 toast，横幅常驻）
         return;                                                         // 基线不动：读不出来≠盘上变了
       }
       checkInFlightRef.current = false;
       if (!live) return;
+      setDiskGone(null); diskGoneLatchedRef.current = null;             // 读回来了＝撤横幅撤 latch（下次再炸重新报）
       const fp = fingerprint(disk);
       const dirty = model.getVersionId() !== savedVersionIdRef.current;  // 脏态在读盘**之后**现读（读腿在途时用户敲了字＝⛔ 当干净整写盖掉）
       const action = decideExternalAction({ dirty, same: fp === baselineFpRef.current });
@@ -500,7 +521,7 @@ function SourcePanel(props: IDockviewPanelProps) {
     };
     const off = onFsTick(() => void checkDisk(false));
     return () => { live = false; off(); };
-  }, [path, readDisk, doReloadFromDisk]);
+  }, [path, readDisk, doReloadFromDisk, reportDiskGone]);
   // R423：手动重载（editor.reload 命令→ack 总线）。只接活动格（Ctrl+S「⛔ 一键存两格」同款纪律）；
   // 干净＝静默重读，脏＝也摆三选一（keep＝noop——用户就是想看编辑器里这份；盘上有没有变都照实重载）。
   useEffect(() => {
@@ -550,13 +571,15 @@ function SourcePanel(props: IDockviewPanelProps) {
       {saveErr && <p className="ide-op-error" data-workbench-source-save-error>{t('没能保存（编辑器里这份还没落盘）：')}{saveErr}</p>}
       {/* R415：读数腿炸了＝画不出红线，明说这一格（⛔ 把"我读不到"演成"你没有错"） */}
       {cfgErr && <p className="ide-op-error" data-workbench-source-config-error>{t('红线读不到：')}{cfgErr}</p>}
+      {/* 批次④：盘上这份读不回来了（删/目录/二进制）——常驻横幅（toast 会自退，这脸不撤到读回为止）。 */}
+      {diskGone && <p className="ide-op-error" data-workbench-source-disk-gone>{diskGone.msg}</p>}
       {/* R415：`.vv` 族三名在本壳只读（写侧那颗跳目录闸为的是同一棵树里的审计账与授权档——
           R416 声明档并入），先把这件事说明白再让人去按 Ctrl+S——指的那条路是树上已经有的那颗钮，
           ⛔ 编一条新机制。层表⛔ 在这（可编辑——"保存前校验"正主）。 */}
       {isReadonlyConfigDoc(path) && <p className="d" data-workbench-source-config-readonly>{t('这颗档在桌面壳里只读：写那一侧的闸保护同一棵树里的审计账与授权档。红线照样画；要改就右键这颗→「在文件管理器里显示」。')}</p>}
       <div className="vv-source" data-workbench-source ref={hostRef}>
         {err
-          ? <p className="d" data-workbench-source-error>{t('源码没能读出来：')}{err}</p>
+          ? <p className="d" data-workbench-source-error>{openErrMsg(err)}</p>
           : body === null
             ? <p className="d">{t('读取中…')}</p>
             : null}
