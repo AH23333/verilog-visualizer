@@ -250,6 +250,10 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
             await bridgeDeletePath(rel);
           } else await bridgeRenamePath(rel, to);
           dirs.add(parentDirOf(rel));
+          // 审查 P2：批量拖的冲突预检随推进更新——第一颗落定后目标层已多一颗，下一颗同名必须
+          // 撞进询问（⛔ 拿拖拽开始时的旧清单当真值：第二颗直接撞宿主拒单进错误脸）。
+          // 覆盖＝to 即原名，set 幂等无变化；重命名/普通落定把新名挂账。
+          existing?.set(to.split('/').pop() || to, id.startsWith('dir:u:') ? 'dir' : 'file');
         } catch (e) {
           failures.push(`${name}：${why(e)}`);
         }
