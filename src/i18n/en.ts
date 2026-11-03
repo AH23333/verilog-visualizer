@@ -742,6 +742,10 @@ export const EN: Record<string, string> = {
   '切换主题': 'Toggle theme',
   '最小化': 'Minimize',
   '最大化/还原': 'Maximize / Restore',
+  // 批次 A1／A2：命令注册表新键（settings.open 的类别、editor.save 的组别与标题——键位串走展示⛔ 进字典）。
+  '首选项': 'Preferences',
+  '编辑器': 'Editor',
+  '保存当前文件': 'Save Current File',
   '{n} 份源码 · {m} 份文档': '{n} sources · {m} documents',
   '刷新清单': 'Refresh list',
   '全部折叠': 'Collapse all',

@@ -1,0 +1,42 @@
+/**
+ * 批次 A1：命令注册表的壳侧门面（boot 注册幂等＋三处消费的投影：palette／菜单／键位解析）。
+ *
+ * 消费面：IdeShell（全局 keydown＋paletteCommands 数据源＋ctx）、TitleBar（两级菜单派生）。
+ * 投影全在渲染期调（t() 当次翻译＋formatAccelerator 按平台格式化）——⛔ 模块装载期冻结译文。
+ */
+import type { PaletteItem } from '../CommandPalette';
+import {
+  type CommandContext, type MenuProjection,
+  registerCommands, listVisible, menuProjections,
+} from './registry';
+import { type Platform, currentPlatform, formatAccelerator } from './keybindings';
+import { IDE_COMMANDS } from './definitions';
+
+let booted = false;
+/** boot 注册（幂等——StrictMode 双挂/重复 import 都 no-op；真重复 id 在首次注册已按纪律抛）。 */
+export function ensureCommandsRegistered(): void {
+  if (booted) return;
+  registerCommands(IDE_COMMANDS);
+  booted = true;
+}
+
+/** palette 数据源投影：可见命令 → PaletteItem（分组名/标题已翻译，键位按平台格式化）。 */
+export function toPaletteItems(ctx: CommandContext, platform: Platform = currentPlatform()): PaletteItem[] {
+  return listVisible(ctx).map((d) => ({
+    id: d.id,
+    group: d.category(),
+    title: d.title(),
+    ...(d.keybinding ? { keybinding: formatAccelerator(d.keybinding, platform) } : {}),
+    run: () => d.run(ctx),
+  }));
+}
+
+/** TitleBar 菜单投影（'file'/'view'；勾态/分节线/when 过滤都在 registry 那颗纯函数里）。 */
+export function toMenuEntries(group: 'file' | 'view', ctx: CommandContext): MenuProjection[] {
+  return menuProjections(group, ctx);
+}
+
+export { currentPlatform, formatAccelerator };
+export { resolveKeybinding, runCommand, getCommand, allCommands, detectConflicts, isEnabled } from './registry';
+export type { CommandContext, CommandDef, MenuProjection } from './registry';
+export type { KeyBindingSpec, Platform } from './keybindings';

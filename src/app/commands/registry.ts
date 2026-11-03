@@ -1,0 +1,188 @@
+/**
+ * 批次 A1：命令注册表（桌面壳命令的唯一真源——纯逻辑，⛔ React/DOM 依赖，node 单测直跑）。
+ *
+ * 为什么有这颗文件：R422 之前命令散在三处真相——IdeShell 渲染期硬编码 17 条数组（keybinding
+ * 只是展示文本）、TitleBar 手写两份 MenuEntry[]、真按键拦截又是第四份 if 链。加一条命令要改
+ * 三处、删一条要改三处、键位漂了没人知道。这里收成一颗表：每条命令自带 id/标题/类别/键位/
+ * when 条件/作用域/菜单位置/run，palette・菜单・全局键处理器全是它的投影——一份声明三处消费。
+ *
+ * i18n 口径：title/category 存**惰性 thunk**（`() => t('…')`），投影时当次翻译——语言档切完
+ * 即换（⛔ 模块装载期冻结译文）；thunk 里的 t('字面量') 同时喂 i18n 完备性闸的字面量扫描。
+ *
+ * 作用域：'global'（缺省）＝全局 keydown 处理器会拦；'local'＝只登记键位（冲突账/palette
+ * 展示算它一份），真拦截住在局部监听的主人手里（如 SourcePanel 的 Ctrl+S）——全局处理器
+ * ⛔ 碰它（双触发＝一键两动作）。
+ *
+ * 冲突纪律：同平台解析后同键＋同 whenKey 且无优先级差＝注册即抛（⛔ 静默先到先得——那是
+ * 「键位时灵时不灵」的温床）；要共存就显式给 priority，resolveKeybinding 按 priority 降序裁决。
+ */
+import type { CanvasCmd } from '../ideBus';
+import type { PaletteMode } from '../CommandPalette';
+import {
+  type KeyBindingSpec, type KeyEventLike, type Platform,
+  effectiveAccelerator, parseAccelerator, matchesKeyEvent,
+} from './keybindings';
+
+/** 命令执行上下文（每渲染由宿主重建——ctxRef 持最新；run/menu/when 都只经这一颗摸壳态，注册表本体⛔ import 壳）。 */
+export interface CommandContext {
+  projectRoot: string | null;
+  sideOpen: boolean;
+  auxOpen: boolean;
+  panelOpen: boolean;
+  openProject(): void;
+  reopenProject(): void;
+  newDoc(): void;
+  toggleSide(): void;
+  toggleAux(): void;
+  togglePanel(): void;
+  toggleTheme(): void;
+  openBlankCanvas(): void;
+  closeActivePanel(): void;
+  canvasCmd(cmd: CanvasCmd): void;
+  openPalette(mode: PaletteMode): void;
+  openSettings(): void;
+  windowControl(op: 'minimize' | 'maximize' | 'close'): void;
+}
+
+/** 菜单位置（group＝TitleBar 两级菜单归属；order＝组内排序；separatorBefore＝项前分节线）。 */
+export interface MenuPlacement { group: 'file' | 'view'; order?: number; separatorBefore?: boolean }
+
+/** 一颗命令的完整声明。 */
+export interface CommandDef {
+  id: string;
+  /** 标题（惰性 i18n——投影时翻译）。 */
+  title: () => string;
+  /** 类别＝palette 分组名（惰性 i18n）。 */
+  category: () => string;
+  /** 键位声明（缺省＝无键）。 */
+  keybinding?: KeyBindingSpec;
+  /** 'local'＝键位真拦截住局部监听（本表只登记），缺省 'global'。 */
+  scope?: 'global' | 'local';
+  /** 不进 palette 清单（工作台内部件如「打开命令面板」本身）。 */
+  hidden?: boolean;
+  /** 上下文谓词（假＝不进 palette/菜单、键不触发）。 */
+  when?: (ctx: CommandContext) => boolean;
+  /** when 条件的身份串（冲突裁决用——同键同 whenKey 才算撞；不同 whenKey＝各管各的场景）。 */
+  whenKey?: string;
+  /** 同键冲突时的裁决（大者先；缺省 0）。 */
+  priority?: number;
+  /** 菜单勾态（toggle 类命令）。 */
+  isChecked?: (ctx: CommandContext) => boolean;
+  /** TitleBar 菜单位置（缺省＝不进菜单）。 */
+  menu?: MenuPlacement;
+  run: (ctx: CommandContext) => void;
+}
+
+/** 注册表本体（Map 保插入序——palette 分组首现序与菜单 order 排序都从这出发）。 */
+let store = new Map<string, CommandDef>();
+
+/** 一颗键位串的冲突分组键（平台解析后的全等指纹）。 */
+const bindingKey = (def: CommandDef, platform: Platform): string => {
+  if (!def.keybinding) return '';
+  const b = parseAccelerator(effectiveAccelerator(def.keybinding, platform), platform);
+  return `${b.ctrl ? 'C' : ''}${b.meta ? 'M' : ''}${b.alt ? 'A' : ''}${b.shift ? 'S' : ''}:${b.key}`;
+};
+
+/** 纯函数冲突扫描（注册时跑一遍，单测也直跑这颗）：同键＋同 whenKey 且 top-2 优先级不分离＝冲突。 */
+export function detectConflicts(defs: readonly CommandDef[], platform: Platform): Array<{ key: string; ids: string[] }> {
+  const groups = new Map<string, CommandDef[]>();
+  for (const d of defs) {
+    if (!d.keybinding) continue;
+    const k = `${bindingKey(d, platform)}|${d.whenKey ?? ''}`;
+    const arr = groups.get(k);
+    if (arr) arr.push(d); else groups.set(k, [d]);
+  }
+  const out: Array<{ key: string; ids: string[] }> = [];
+  for (const [k, arr] of groups) {
+    if (arr.length < 2) continue;
+    const sorted = [...arr].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
+    if ((sorted[0].priority ?? 0) === (sorted[1].priority ?? 0)) out.push({ key: k, ids: arr.map((d) => d.id) });
+  }
+  return out;
+}
+
+/** 注册一批命令（boot 调；重复 id 或同平台冲突＝抛——⛔ 静默覆盖/先到先得）。
+ *  原子性：先对着「现有＋新批」的假想表验完（id/冲突）才落账——抛了⛔ 留半张名册带病上岗。 */
+export function registerCommands(defs: readonly CommandDef[]): void {
+  const next = new Map(store);
+  for (const d of defs) {
+    if (next.has(d.id)) throw new Error(`命令 id 重复：${d.id}`);
+    next.set(d.id, d);
+  }
+  const all = [...next.values()];
+  for (const p of ['win32', 'darwin', 'linux'] as Platform[]) {
+    const conflicts = detectConflicts(all, p);
+    if (conflicts.length > 0) {
+      throw new Error(`键位冲突（平台 ${p}）：${conflicts.map((c) => `${c.key} ← ${c.ids.join(', ')}`).join('；')}`);
+    }
+  }
+  store = next;
+}
+
+/** 测试面：清空注册表（⛔ 生产路径调用）。 */
+export function resetCommandsForTest(): void { store = new Map(); }
+
+export function getCommand(id: string): CommandDef | undefined { return store.get(id); }
+
+export function allCommands(): CommandDef[] { return [...store.values()]; }
+
+/** 该命令此刻在此上下文是否可用（when 缺省＝恒真）。 */
+export function isEnabled(def: CommandDef, ctx: CommandContext): boolean {
+  return def.when ? def.when(ctx) : true;
+}
+
+/** palette 数据源：非 hidden 且 when 通过（顺序＝注册序，分组由消费端 groupPaletteItems 按首现序聚）。 */
+export function listVisible(ctx: CommandContext): CommandDef[] {
+  return allCommands().filter((d) => !d.hidden && isEnabled(d, ctx));
+}
+
+/** 全局键处理器数据源：keydown → 命令（只 global 作用域、when 通过；同键按 priority 降序裁决，无匹配＝null）。 */
+export function resolveKeybinding(e: KeyEventLike, ctx: CommandContext, platform: Platform): CommandDef | null {
+  const hits: CommandDef[] = [];
+  for (const d of store.values()) {
+    if (d.scope === 'local' || !d.keybinding) continue;
+    if (!matchesKeyEvent(parseAccelerator(effectiveAccelerator(d.keybinding, platform), platform), e)) continue;
+    if (!isEnabled(d, ctx)) continue;
+    hits.push(d);
+  }
+  if (hits.length === 0) return null;
+  hits.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
+  return hits[0];
+}
+
+/** 按 id 执行（run 前的 when 检查由调用方投影保证；这颗给「程序化触发」用——菜单/palette 的 action 走它）。 */
+export function runCommand(id: string, ctx: CommandContext): boolean {
+  const def = store.get(id);
+  if (!def || !isEnabled(def, ctx)) return false;
+  def.run(ctx);
+  return true;
+}
+
+/** 菜单投影项（TitleBar 的 MenuEntry 形状——label 已翻译，action 闭包含 ctx；separator 项无 action）。 */
+export interface MenuProjection { label: string; action?: () => void; separator?: boolean; checked?: boolean }
+
+/** 某颗菜单（file/view）的项：when 过滤＋order 升序（同 order 保注册序）＋separatorBefore 透传。 */
+export function menuDefs(group: 'file' | 'view', ctx: CommandContext): CommandDef[] {
+  return allCommands()
+    .filter((d) => d.menu?.group === group && isEnabled(d, ctx))
+    .sort((a, b) => (a.menu?.order ?? 0) - (b.menu?.order ?? 0));
+}
+
+export function menuProjections(group: 'file' | 'view', ctx: CommandContext): MenuProjection[] {
+  const out: MenuProjection[] = [];
+  for (const d of menuDefs(group, ctx)) {
+    // 分节线＝独立投影项（TitleBar 的 menu() 把 separator 项画成 .tb-sep——⛔ 挂在命令项自身）。
+    // 首项的 separatorBefore 跳过（顶部分节线是悬空线）；连续两条折叠（when 滤空中间项后的毛边）。
+    if (d.menu?.separatorBefore && out.length > 0 && !out[out.length - 1].separator) {
+      out.push({ label: '', separator: true });
+    }
+    out.push({
+      label: d.title(),
+      action: () => d.run(ctx),
+      ...(d.isChecked ? { checked: d.isChecked(ctx) } : {}),
+    });
+  }
+  // 尾分节线摘除（when 滤掉了线后的项＝悬空线）。
+  while (out.length > 0 && out[out.length - 1].separator) out.pop();
+  return out;
+}

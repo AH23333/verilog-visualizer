@@ -1,0 +1,184 @@
+/**
+ * 批次 A1／A2：桌面壳命令名册（唯一真源——palette 清单、TitleBar 两级菜单、全局键位三处消费都从这张表派生）。
+ *
+ * 为什么是表而不是散数组：R422 之前「展示键位」（IdeShell 17 条数组的 keybinding 字段）与
+ * 「真拦截」（手写 if 链）是两套真相，加一条命令要改三处。这里一条声明带齐 id/标题/类别/键位/
+ * when/作用域/菜单位置/run，展示与执行共用同一颗——键位从「写着好看」变「真按得动」。
+ *
+ * ⚠ title/category 是惰性 thunk（投影时 t() 翻译，语言档切完即换）；thunk 里的 t('字面量')
+ *   同时喂 i18n 完备性闸的字面量扫描——⛔ 改成存变量再过 t()（闸扫不到＝孤儿键红闸）。
+ * ⚠ run 只经 ctx 摸壳态（本文件⛔ import desktop/ideBus 运行时——注册表住纯层，node 单测直跑）。
+ * ⚠ editor.save＝scope:'local'：真拦截住 SourcePanel 自己的 window keydown（closeGuard 的
+ *   合成 Ctrl+S 派发依赖那颗监听）——这里登记键位只为冲突账与「局部作用域」在册，全局处理器⛔ 碰它。
+ */
+import { t } from '../../i18n';
+import type { CommandDef } from './registry';
+
+/** 名册（注册序＝palette 分组首现序；菜单序走 menu.order）。 */
+export const IDE_COMMANDS: CommandDef[] = [
+  // ── 工程 ──
+  {
+    id: 'project.open',
+    title: () => t('打开工程文件夹…'),
+    category: () => t('工程'),
+    menu: { group: 'file', order: 10 },
+    run: (ctx) => ctx.openProject(),
+  },
+  {
+    id: 'project.reopen',
+    title: () => t('在新窗口打开当前工程目录'),
+    category: () => t('工程'),
+    when: (ctx) => !!ctx.projectRoot,
+    whenKey: 'projectRoot',
+    menu: { group: 'file', order: 20 },
+    run: (ctx) => ctx.reopenProject(),
+  },
+  {
+    id: 'doc.new',
+    title: () => t('新建电路文档'),
+    category: () => t('工程'),
+    run: (ctx) => ctx.newDoc(),
+  },
+  // ── 视图（toggle 三颗带勾态；键位全真绑）──
+  {
+    id: 'view.explorer',
+    title: () => t('切换资源管理器'),
+    category: () => t('视图'),
+    keybinding: { base: 'Mod+B' },
+    isChecked: (ctx) => ctx.sideOpen,
+    menu: { group: 'view', order: 10 },
+    run: (ctx) => ctx.toggleSide(),
+  },
+  {
+    id: 'view.aux',
+    title: () => t('切换 AI 面板'),
+    category: () => t('视图'),
+    isChecked: (ctx) => ctx.auxOpen,
+    menu: { group: 'view', order: 20 },
+    run: (ctx) => ctx.toggleAux(),
+  },
+  {
+    id: 'view.panel',
+    title: () => t('切换问题面板'),
+    category: () => t('视图'),
+    keybinding: { base: 'Mod+J' },
+    isChecked: (ctx) => ctx.panelOpen,
+    menu: { group: 'view', order: 30 },
+    run: (ctx) => ctx.togglePanel(),
+  },
+  {
+    id: 'editor.close',
+    title: () => t('关闭当前编辑器'),
+    category: () => t('视图'),
+    keybinding: { base: 'Mod+W' },
+    run: (ctx) => ctx.closeActivePanel(),
+  },
+  {
+    id: 'view.theme',
+    title: () => t('切换主题'),
+    category: () => t('视图'),
+    menu: { group: 'view', order: 50, separatorBefore: true },
+    run: (ctx) => ctx.toggleTheme(),
+  },
+  {
+    id: 'view.canvas',
+    title: () => t('打开空白画布'),
+    category: () => t('视图'),
+    run: (ctx) => ctx.openBlankCanvas(),
+  },
+  // ── 窗口 ──
+  {
+    id: 'window.minimize',
+    title: () => t('最小化'),
+    category: () => t('窗口'),
+    run: (ctx) => ctx.windowControl('minimize'),
+  },
+  {
+    id: 'window.maximize',
+    title: () => t('最大化/还原'),
+    category: () => t('窗口'),
+    run: (ctx) => ctx.windowControl('maximize'),
+  },
+  {
+    id: 'window.close',
+    title: () => t('关闭窗口'),
+    category: () => t('窗口'),
+    menu: { group: 'file', order: 60, separatorBefore: true },
+    run: (ctx) => ctx.windowControl('close'),
+  },
+  // ── 电路（画布广播缝——没人接时 ctx.canvasCmd 内部 showNotice，⛔ 无声失败）──
+  {
+    id: 'canvas.compile',
+    title: () => t('编译并展示'),
+    category: () => t('电路'),
+    keybinding: { base: 'Mod+F5' },
+    run: (ctx) => ctx.canvasCmd('compile'),
+  },
+  {
+    id: 'canvas.simToggle',
+    title: () => t('仿真：暂停/继续'),
+    category: () => t('电路'),
+    run: (ctx) => ctx.canvasCmd('simToggle'),
+  },
+  {
+    id: 'canvas.simStep',
+    title: () => t('仿真：步进一拍'),
+    category: () => t('电路'),
+    keybinding: { base: 'F7' },
+    run: (ctx) => ctx.canvasCmd('simStep'),
+  },
+  {
+    id: 'canvas.exportSvg',
+    title: () => t('导出 SVG'),
+    category: () => t('电路'),
+    run: (ctx) => ctx.canvasCmd('exportSvg'),
+  },
+  {
+    id: 'canvas.exportJson',
+    title: () => t('导出电路 JSON'),
+    category: () => t('电路'),
+    run: (ctx) => ctx.canvasCmd('exportJson'),
+  },
+  {
+    id: 'canvas.exportNetlist',
+    title: () => t('导出网表 Verilog'),
+    category: () => t('电路'),
+    run: (ctx) => ctx.canvasCmd('exportNetlist'),
+  },
+  // ── A2：设置入口（VS Code 习惯 Mod+,；菜单落「文件」组底＝Win/Linux 的 File▸Preferences 形）──
+  {
+    id: 'settings.open',
+    title: () => t('设置'),
+    category: () => t('首选项'),
+    keybinding: { base: 'Mod+,' },
+    menu: { group: 'file', order: 40, separatorBefore: true },
+    run: (ctx) => ctx.openSettings(),
+  },
+  // ── 工作台内部件（palette 不列自身；键位真绑走全局处理器）──
+  {
+    id: 'workbench.paletteCommands',
+    title: () => t('命令面板'),
+    category: () => t('视图'),
+    keybinding: { base: 'Mod+Shift+P' },
+    hidden: true,
+    run: (ctx) => ctx.openPalette('commands'),
+  },
+  {
+    id: 'workbench.paletteFiles',
+    title: () => t('转到文件'),
+    category: () => t('视图'),
+    keybinding: { base: 'Mod+P' },
+    hidden: true,
+    run: (ctx) => ctx.openPalette('files'),
+  },
+  // ── 局部作用域登记（真拦截＝SourcePanel 的 window keydown 主人；closeGuard 合成 Ctrl+S 依赖那颗）──
+  {
+    id: 'editor.save',
+    title: () => t('保存当前文件'),
+    category: () => t('编辑器'),
+    keybinding: { base: 'Mod+S' },
+    scope: 'local',
+    hidden: true,
+    run: () => undefined,   // 全局处理器按 scope 永不派发到这；执行住局部监听
+  },
+];
