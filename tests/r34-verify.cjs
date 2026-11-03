@@ -41,6 +41,9 @@ const subCount = (page) => page.evaluate(
 (async () => {
   let server, browser;
   try {
+    // 启动清场（照 r12）：上一跑残留的 vite 占着 1491 时，本跑 --strictPort 起不来，
+    // waitForServer 却会被半死的旧服务喂绿 ⇒ goto 在挂起的旧进程上超时（批次⑥真机踩到）。
+    try { require('child_process').execSync(`powershell -Command "Get-NetTCPConnection -LocalPort ${PORT} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }"`); } catch {}
     server = spawn(process.execPath, [require('path').join(__dirname, '..', 'node_modules/vite/bin/vite.js'), '--port', String(PORT), '--strictPort'], { windowsHide: true, cwd: PROJECT_ROOT, stdio: 'pipe' });
     await waitForServer();
     browser = await PLAYWRIGHT.chromium.launch({ executablePath: EDGE, headless: true });
@@ -311,12 +314,9 @@ const subCount = (page) => page.evaluate(
     ] });
     await page.evaluate((j) => localStorage.setItem('verilog-viz-import-clipboard', j), pasteJson);
     const cntBefore = await page.evaluate(() => window.__sandboxPaper.model.getCells().length);
-    // 找一个确定不在任何器件/连线上的空白点（画布右下角往内 60px）
-    const blankPt = await page.evaluate(() => {
-      const w = document.querySelector('[data-sandbox-wrapper]');
-      const r = w.getBoundingClientRect();
-      return { x: r.right - 70, y: r.bottom - 70 };
-    });
+    // 空白点走共用夹具：它认 [data-vv-notice-stack]（右下角）让路——[8] 那颗提示还挂着时，
+    // 自算的"右下角内缩 70px"正砸在提示上，右键打不到画布 ⇒ 菜单不弹（批次⑥真机跑出来的裂口）。
+    const blankPt = await UI.blankCanvasPoint(page);
     await page.mouse.click(blankPt.x, blankPt.y, { button: 'right' }); await sleep(450);
     const dbgMenu = await page.evaluate(() => {
       const menus = Array.from(document.querySelectorAll('div'))
