@@ -971,7 +971,6 @@ export default function IdeShell() {
   useEffect(() => {
     if (!isDesktopShell() || !status?.projectRoot) return;
     runQuickWalk();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [projectRoot]：runQuickWalk 只摸 ref/setState，随根挂载即够
   }, [status?.projectRoot]);
   const openPalette = (mode: PaletteMode): void => {
     // 脏（fsChanged 来过）才重走——增量化刷新（⛔ 每次开面板都重走全树）。
