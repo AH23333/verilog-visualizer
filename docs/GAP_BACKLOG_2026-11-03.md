@@ -1,0 +1,67 @@
+# 新差距盘点 · backlog（批次⑦，2026-11-03 现读）
+
+> 性质：**只出清单，先不动手**。来源＝既有盘点档（`UI_ISSUES_LEDGER.md`、`TAURI_PARITY_MAP.md`、`PROJECT_DEEP_REVIEW_2026-10-05.md`、`GATE_LAYERS.md`、`HANDOFF_NEXT.md`）里**尚未做**的条目 + 本轮实地抽查（每条带证据）。
+> 排序尺＝**用户可感知 × 风险**（假功能最伤信任，排最前）。台账里已销行（✅/已修/R 号落）的一律**不再抄**；台账落后于现实的，单列在 §8。
+
+## 1. 设置项有开关但代码没读（假功能面，最伤信任）★必盘项
+
+设置页名册主人＝`shared/hostConfig.ts` 的 `VV_SPECS`（16 颗折叠项）+ `language`，共 **17 颗**；`SettingsPanel.tsx` 逐颗出控件。逐颗核生产读者后：
+
+| 键 | 桌面壳 | 扩展壳 | 判 |
+|---|---|---|---|
+| `compile.yosysOptions` | ⛔ 无行为读者（仅类型/默认值 `desktop.ts:38`） | ⛔ 无（`closureOf` 只读 topModule；yosys 调用 `verilog.ts:26` 只拼 `-s top`） | **假功能**：输入框能写字，写完没人看 |
+| `compile.noFlatten` | ⛔ 无 | ⛔ 无（仅 package.json 声明 + nls 文案） | **假功能**：勾了不改变任何行为 |
+| `compile.noOpt` | ⛔ 无 | ⛔ 无（同上） | **假功能**：同上 |
+| `compile.autoRecompile` | ⛔ 无读者，且桌面**根本没有**保存→自动重编译通路（grep `save.*recompile/autoCompile` 零命中） | ✅ 真读者 `compilePanel.ts:137` | **半接线**：桌面侧开关在场、功能缺席 |
+
+其余 13 颗均有真读者（抽查证据在案）：`topModule`（verilog.ts:26／compilePanel.ts:61）、`gridSize/snapToGrid/defaultBits/autoStartSim`（SandboxCanvas.tsx:573-613）、`showGrid/wireStyle/simSpeedMs`（SandboxCanvas.tsx:1526-1551）、`foldConstants`（displayFold.ts:60）、`bindings.policy`（CanvasApp.tsx:205／DocApp.tsx:51）、`agent.backend`（agent.rs:150／ChatPanel.tsx:166）、`agent.allowShell`（mcpserver.rs:624／toolRegistry.ts:194）、`language`（webviewAssets.ts:43 + SettingsPanel applyLanguageSetting）。
+
+**处置候选**（待裁决，二选一/颗）：接上行为（yosys 脚本真吃这三颗 + 桌面补自动重编译通路），或**从名册退役**（settingsSchema 同步摘，⛔ 留"能写没人读"的开关过年）。
+
+## 2. 快捷键冲突未裁决（MAP #31）
+- `auditBindings`（`verilogViz.bindings.audit`）**至今从未真跑**——`bindings.policy` 的 strict/warn/quiet 三档到底咬不咬，没有证人。出处：MAP:67。
+- 后果：冲突"已裁决"（#180 把 F5 让给运行活动件）只立了字据，没立证人。
+- **处置候选**：给 auditBindings 补真机闸（跑一次、落一份"当前键位表 + 冲突清单"快照进档），⛔ 让"从未跑过"的臂继续在册充绿。
+
+## 3. 错误提示带可操作动作（action）——能力已具备、调用点没用上
+- `noticeService` 已支持 `action:{label,run}`（批次⑤加，`noticeService.ts:25-37`；渲染 `notice.ts:69-89`），但：
+  - `SandboxCanvas` 的 `showToast` 封装写死 `showNotice(msg,{timeoutMs:2800})`，**不带 action**（SandboxCanvas.tsx:294-296）——该文件全部错误/提示路径都从这颗漏斗走，等于整个沙盒的提示都"只有文案没有出路"。
+  - 已用上的仅成功路径代表（SVG 导出"打开所在目录"，SandboxCanvas.tsx:2482-2489）。
+- **处置候选**：给"有可操作出路"的错误逐颗补 action（导出失败→看日志/重试；绑定解析失败→打开配置档——问题面板行已能点跳档，R417，接上即可）。
+
+## 4. 菜单/右键菜单 vs VS Code 对齐（MAP 残余）
+- W0-W4 波次已收官（R407-R419），MAP 上仍挂的：
+  - `importFile/importWiring/importNetlist` 走**系统文件选择器**（MAP:56-58，W3 低优）——与 VS Code 的原生文件对话框习惯有差，属"载体差"非"缺脸"。
+  - `auditBindings` 面板入口（MAP:67）——见 §2。
+- 右键菜单本体（画布/文件树/部件）r34/r17/r46 族有活闸看着，无未做条目。
+
+## 5. 状态栏真反映状态
+- I3（"姿态读数：问不出"）已销（R403 后一行 import 合上，HANDOFF:12）——**不再抄**。
+- 现读余留：状态栏左＝工程目录或"没能问到工程目录"、右＝sources/docs 列出数（IdeShell.tsx:1416-1423），数据源为真 `bridgeStatus` 订阅，形状可信；**但"列出数"是否随编译/文件变更实时刷新**未证（更新触发链＝approval/agent done/error，statusDock.ts:64-90，⛔ 轮询）。
+- **处置候选**：给"编译完成后状态栏数字变了"补一颗真机断言。
+
+## 6. 多窗口/多标签
+- I5（AI 面板独立 OS 浮窗）已按用户裁决结案＝归位 dockview 右坞（R408，HANDOFF:43）——**不再抄**。
+- 未盘（本轮查无证据面）：①应用级多窗（开第二颗 IDE 窗）在桌面壳是否存在及其状态同步——现读只见 OS 资源管理器窗（revealInOS），**查无应用多窗**；②"同一文件⛔ 开两格"已有 r34 [7] 证人（沙盒 .djs）；③编译侧 .v 的 tab 防重、跨窗 tab 迁移——**无证人**。
+- **处置候选**：先定产品口径（要不要多窗），再谈闸。
+
+## 7. 闸面可信度余债（批次⑥顺带盘出）
+- **在册判定档恒 `process.exit(0)` 共 7 颗**：r16-ports:176、r18-verify:320、r19-verify:344、r20-verify:207、r21-verify:268、r22-verify:172、r99-ui-unify-gate:86——打过 FAIL 单跑仍回 0，复跑命令骗人（run-all 靠逐行 FAIL 判红才没漏）。r17 已修（48773e1），同款照修。
+- **GATE_LAYERS §④ 幽灵清理**：摘 5 行 vite 预热死引用（r60/r65/r68/r71/r76）+ 改 r90 注释（不改判据，只清幽灵）。出处：GATE_LAYERS:77-79。
+- **全量 run-all 净读数**：本窗只真跑了 4 把 + 定向；84 格全量跑批（约半小时）未做——GATE_LAYERS 的 61 RED 族谱是 2026-10-18 旧账，现状⛔ 当事实念。
+- **vitest 文件数差**：本窗读数 82 文件/1187 测，批次②汇总曾记 83 文件——测试数一致，文件数差 1，待查（可能某档被合并/改名）。
+
+## 8. 台账滞后于现实（账面收口面）
+- `UI_ISSUES_LEDGER.md:16` I5 仍挂 ☐"等你一句话"，而 `HANDOFF_NEXT.md:43` 已记 R408 结案——**正本档没销行**。
+- `UI_ISSUES_LEDGER.md:19` I8 尾巴写"剩三颗缺脸+jsonValidation+togglePartRole"，实际 R411/R412/R419/R415-417/R418 全落，只剩 reveal 真机点验（r420 在途，⛔ 重复动）。
+- `TAURI_PARITY_MAP.md:34` #10 revealInOS 仍标 ❌"并入W3"，同档 :49 已写 ✅（R412 落）——表尾没回刷。
+- `PROJECT_DEEP_REVIEW` 欠账册：T-2/T-1 已闭；**T-3**（HierarchyViewer/ModulePanel 把外部模块清单当实例清单用）现状未复核；**T-4** 跨模式绑定弹窗双档**等他裁决**（DEEP_REVIEW:158）；**T-5** 导出"永远白底浅器件"供贴文档的调色映射**等他裁决**（DEEP_REVIEW:159-160）。
+
+## 9. 排序总览（用户可感知 × 风险，高→低）
+1. §1 设置假功能 3 颗 + 半接线 1 颗（看得见、点得动、没效果＝信任直伤）
+2. §2 auditBindings 从未真跑（快捷键"已裁决"无证人）
+3. §7 闸面余债（假绿面，工程可信度地基；exit-0 七颗是现成的同款裂口）
+4. §3 错误提示无出路（可感知，但多数路径有文案，痛感次一档）
+5. §8 台账销行收口（骗下一个读档的人，HANDOFF §6① 已立过案）
+6. §5 状态栏刷新证人 / §6 多窗口口径（先定产品口径再动）
+7. §4 MAP 残余低优（载体差，非缺功能）
