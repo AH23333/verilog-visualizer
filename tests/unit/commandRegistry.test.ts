@@ -34,9 +34,10 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
   const calls: string[] = [];
   const rec = (name: string) => () => { calls.push(name); };
   return {
-    projectRoot: null, sideOpen: false, auxOpen: false, panelOpen: false,
+    projectRoot: null, sideOpen: false, auxOpen: false, panelOpen: false, sideView: 'explorer' as const,
     openProject: rec('openProject'), reopenProject: rec('reopenProject'), newDoc: rec('newDoc'),
     toggleSide: rec('toggleSide'), toggleAux: rec('toggleAux'), togglePanel: rec('togglePanel'),
+    toggleSearchView: rec('toggleSearchView'), openSearchView: rec('openSearchView'),
     toggleTheme: rec('toggleTheme'), openBlankCanvas: rec('openBlankCanvas'), closeActivePanel: rec('closeActivePanel'),
     canvasCmd: () => undefined, openPalette: () => undefined, openSettings: rec('openSettings'),
     windowControl: () => undefined,

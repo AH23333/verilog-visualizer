@@ -8,6 +8,8 @@ mod mcpserver;
 mod protocol;
 mod partial_write;
 mod rollback;
+// 批次 C1：工程内全文搜索（`searchInProject` 臂的实现体——走树/匹配/预算帽全在那颗文件）。
+mod search;
 mod snapshots;
 
 use std::path::{Path, PathBuf};

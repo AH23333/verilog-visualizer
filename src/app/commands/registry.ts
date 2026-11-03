@@ -29,12 +29,18 @@ export interface CommandContext {
   sideOpen: boolean;
   auxOpen: boolean;
   panelOpen: boolean;
+  /** 批次 C1：侧栏当前视图档位（搜索视图 toggle 勾态的判据）。 */
+  sideView: 'explorer' | 'search';
   openProject(): void;
   reopenProject(): void;
   newDoc(): void;
   toggleSide(): void;
   toggleAux(): void;
   togglePanel(): void;
+  /** 批次 C1：view.search——收起/切到搜索档（活动栏同一颗的键盘路）。 */
+  toggleSearchView(): void;
+  /** 批次 C1：search.focus〔Ctrl+Shift+F〕——开搜索档并把光标拉回输入框。 */
+  openSearchView(): void;
   toggleTheme(): void;
   openBlankCanvas(): void;
   closeActivePanel(): void;

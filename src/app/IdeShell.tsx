@@ -29,6 +29,9 @@ import ExplorerOps, { type ExplorerOpRequest } from './ExplorerOps';
 // R387／#202：三栏①「资源管理器」本体（全量懒加载文件树——childrenOf 逐层取＋arborist 内建多选/拖拽；
 // 缓存/失效链/右键信封都自含在那颗文件里，本壳只递开格分流与节开合主人）。
 import UnifiedTree from './UnifiedTree';
+// 批次 C1：侧栏「搜索」视图本体（输入框/三开关/分组结果/截断话都住 SearchView.tsx，
+// 本壳只递会话态与跳转分流——ExplorerOps/UnifiedTree 同款「主人持触发」分工）。
+import SearchView, { EMPTY_SEARCH_SESSION, type SearchSession } from './SearchView';
 import TitleBar from './TitleBar';
 import Home from './Home';
 // R376／#202：AI 面板本体（assistant-ui custom runtime 桥 agentHost 的 NDJSON 事件流——
@@ -105,6 +108,8 @@ const langOf = (p: string) => (/\.(sv|svh)$/i.test(p) ? 'systemverilog' : 'veril
 const SIDE_MIN = 170, SIDE_MAX = 480;
 /** 侧栏宽度记忆键（UI 临时态走 localStorage——与 last-project.json〔工程态〕分档）。 */
 const SIDE_WIDTH_KEY = 'vvh.wb.sideWidth';
+/** 批次 C1：侧栏当前视图档位记忆键（'explorer'／'search'——UI 临时态，与侧宽同档分档）。 */
+const SIDE_VIEW_KEY = 'vvh.wb.sideView';
 /** 夹宽（读档与拖拽共用一颗主人——散出去＝两处各夹一遍迟早漂）。 */
 const clampSide = (w: number) => Math.min(SIDE_MAX, Math.max(SIDE_MIN, w));
 /** R382：底面板高度夹紧域（默认 200＝仿制清单口径；100–400 自有帽——拖太高编辑区没地方住）。 */
@@ -349,29 +354,33 @@ function SourcePanel(props: IDockviewPanelProps) {
           markTimer = setTimeout(runCheck, 600);
         });
       }
-      // R384：建格晚于跳转请求（正文异步装载）——挂起的那行在这里兑现。
+      // R384：建格晚于跳转请求（正文异步装载）——挂起的那行在这里兑现（C1 起列号一起兑现）。
       if (pendingLineRef.current !== null) {
-        ed.revealLineInCenter(pendingLineRef.current);
-        ed.setPosition({ lineNumber: pendingLineRef.current, column: 1 });
+        const g = pendingLineRef.current;
         pendingLineRef.current = null;
+        ed.revealLineInCenter(g.line);
+        ed.setPosition({ lineNumber: g.line, column: g.column });
       }
     });
     return () => { live = false; changeSub?.dispose(); markSub?.dispose(); if (markTimer) clearTimeout(markTimer); clearConfigProblems(path); ed?.dispose(); editorRef.current = null; };   // R417：tab 关掉＝那颗的告警行随之下架（没在账上＝no-op）
     // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [body]：path 刻意不进 deps（改名 retarget ⛔ 重挂编辑器，why 见上）
   }, [body, syncDirtyTitle]);
   // R384：问题行点击→跳源码行——params.line 一变就 reveal（编辑器没建好＝挂起，建格那刻兑现）。
-  const line = (props.params as { path?: string; line?: number } | undefined)?.line ?? null;
-  const pendingLineRef = useRef<number | null>(null);
+  // 批次 C1：搜索命中带 column（字符列，1 起；缺省 1＝老行跳形状）——column 进 deps：
+  // 同一行两处命中，只变列也要重定位（⛔ 只盯 line 会把第二枪当重复吞掉）。
+  const line = (props.params as { path?: string; line?: number; column?: number } | undefined)?.line ?? null;
+  const column = (props.params as { path?: string; line?: number; column?: number } | undefined)?.column ?? 1;
+  const pendingLineRef = useRef<{ line: number; column: number } | null>(null);
   useEffect(() => {
     if (line === null) return;
     const ed = editorRef.current;
     if (ed) {
       ed.revealLineInCenter(line);
-      ed.setPosition({ lineNumber: line, column: 1 });
+      ed.setPosition({ lineNumber: line, column });
     } else {
-      pendingLineRef.current = line;
+      pendingLineRef.current = { line, column };
     }
-  }, [line, body]);
+  }, [line, column, body]);
   // 主题档位跟随：IdeShell 切 dataset，这里盯住属性变化跟着切 Monaco 主题（双主题同源）。
   useEffect(() => {
     const obs = new MutationObserver(() => {
@@ -499,6 +508,24 @@ export default function IdeShell() {
   const [sideOpen, setSideOpen] = useState(true);
   // 侧栏宽度可拖（夹紧 170–480）＋localStorage 记住（UI 临时态）；默认 300＝VS Code 持久化缺省（layout.ts:2879）。
   const [sideWidth, setSideWidth] = useState(300);
+  // 批次 C1：侧栏视图档位（'explorer'＝工程文件／'search'＝全文搜索）——档位记 localStorage
+  // （与侧宽同档分档；读档失败＝explorer，⛔ 拿异常炸框架＝theme 同款）。
+  const [sideView, setSideView] = useState<'explorer' | 'search'>(() => {
+    try { return localStorage.getItem(SIDE_VIEW_KEY) === 'search' ? 'search' : 'explorer'; } catch { return 'explorer'; }
+  });
+  useEffect(() => { try { localStorage.setItem(SIDE_VIEW_KEY, sideView); } catch { /* 临时态存不上＝算了（侧宽同款） */ } }, [sideView]);
+  // 搜索会话（输入/开关/回包/错误/busy）主人住这里——SearchView 随侧栏折叠与视图切换卸载重挂，
+  // 状态若存视图本地＝每次展开丢输入和结果（用户点名要的那条纪律）。
+  const [searchSession, setSearchSession] = useState<SearchSession>(EMPTY_SEARCH_SESSION);
+  const searchPatch = (patch: Partial<SearchSession>) => setSearchSession((p) => ({ ...p, ...patch }));
+  // 聚焦信号：search.focus 每按一次 +1（已在搜索面时再按也把光标拉回输入框——SearchView 认这颗）。
+  const [searchFocusTick, setSearchFocusTick] = useState(0);
+  const openSearchView = () => { setSideView('search'); setSideOpen(true); setSearchFocusTick((v) => v + 1); };
+  const toggleSearchView = () => {
+    if (sideOpen && sideView === 'search') { setSideOpen(false); return; }   // 点同一颗收起侧栏＝VS Code 形
+    setSideView('search');
+    setSideOpen(true);
+  };
   // R407／I5（用户裁决「归位 dockview」）：AI 面板开合真源＝dockview 面板在场与否——⛔ 第二颗
   // React state（面板也能从 tab 关闭钮关＝state 必失同步）；onDidLayoutChange 的 tick 只是强制
   // 重渲染的拍子（面板增删都走它），真值每渲染从 api 现读。
@@ -769,12 +796,16 @@ export default function IdeShell() {
   const ctx: CommandContext = {
     projectRoot: status?.projectRoot ?? null,
     sideOpen, auxOpen, panelOpen,
+    sideView,
     openProject: () => desktopInvoke('vvh_open_project'),
     reopenProject: () => desktopInvoke('vvh_open_project', { root: status?.projectRoot }),
     newDoc: () => { void bridgeNewDoc('circuit').then((r) => requestIdeOpen({ kind: 'doc', path: r.opened })); },
     toggleSide: () => setSideOpen((v) => !v),
     toggleAux,
     togglePanel: () => setPanelOpen((v) => !v),
+    // 批次 C1：搜索视图两路（view.search 走 toggle＝收起/切档；search.focus 走 open＝开＋聚焦）。
+    toggleSearchView,
+    openSearchView,
     toggleTheme,
     openBlankCanvas: () => requestIdeOpen({ kind: 'canvas', src: null }),
     closeActivePanel: () => { const ap = api?.activePanel; if (ap) void closePanelsGuarded([ap]); },   // R422：脏格走 closeGuard 确认链
@@ -867,6 +898,17 @@ export default function IdeShell() {
     // R407／I5：源码格同走 editorAnchorPanel 落位主人（⛔ 落进 AI 坞的组）。
     const anchor = editorAnchorPanel();
     api.addPanel({ id: freshId, component: 'source', title: path, params: { path, ...(line === undefined ? {} : { line }) }, ...(anchor ? { position: { referencePanel: anchor } } : {}) });
+  };
+
+  // 批次 C1：搜索命中跳转＝行跳走 openSource 主人（⛔ 第二套格 id/去重逻辑），列由随后
+  // 一颗**整包** updateParameters 补上（dockview 的 updateParameters 语义不押注合并/替换——
+  // 每次都给全 {path,line,column} 三键，两种语义下落都成立）。格按 params.path 现找：
+  // 上一行 openSource 已同步建好/认好格，这里必有所属面板。
+  const jumpToHit = (path: string, line: number, column: number) => {
+    openSource(path, line);
+    if (!api) return;
+    const p = api.panels.find((x) => x.id.startsWith('src:') && (x.params as { path?: string } | undefined)?.path === path);
+    p?.api.updateParameters({ path, line, column });
   };
   // R370／#202：改名联动（收 H 刀已知局限）——explorer 重命名成功后（ExplorerOps onSourceRenamed
   // 回调）已开的格随迁，⛔ 留死路径：
@@ -1040,8 +1082,11 @@ export default function IdeShell() {
       <div className="ide-body">
         {/* 活动栏（48px・真功能钮）：资源管理器 toggle／AI 面板 toggle／栏底主题切换——⛔ 假装饰图标。 */}
         <nav className="ide-activitybar" data-workbench-activitybar>
-          <button className={'ide-ab-btn' + (sideOpen ? ' ide-ab-active' : '')} data-workbench-toggle-sidebar
-            title={t('资源管理器')} onClick={() => setSideOpen((v) => !v)}><span className="codicon codicon-files" /></button>
+          <button className={'ide-ab-btn' + (sideOpen && sideView === 'explorer' ? ' ide-ab-active' : '')} data-workbench-toggle-sidebar
+            title={t('资源管理器')} onClick={() => { if (sideView !== 'explorer') { setSideView('explorer'); setSideOpen(true); } else setSideOpen((v) => !v); }}><span className="codicon codicon-files" /></button>
+          {/* 批次 C1：搜索视图真按钮（VS Code 同位同形）——点同一颗收起侧栏；search.focus〔Ctrl+Shift+F〕走 openSearchView（开＋聚焦）。 */}
+          <button className={'ide-ab-btn' + (sideOpen && sideView === 'search' ? ' ide-ab-active' : '')} data-workbench-toggle-search
+            title={t('搜索')} onClick={toggleSearchView}><span className="codicon codicon-search" /></button>
           <button className={'ide-ab-btn' + (auxOpen ? ' ide-ab-active' : '')} data-workbench-toggle-aux
             title={t('AI 面板')} onClick={toggleAux}><span className="codicon codicon-hubot" /></button>
           {/* R382：底面板 toggle（codicon-layout-panel＝@vscode/codicons 真名——活动栏四路开关之一）。 */}
@@ -1058,21 +1103,31 @@ export default function IdeShell() {
         </nav>
         {sideOpen && (
           <aside className="ide-sidebar" data-workbench-sidebar>
-            {/* 头部动作区（VS Code 视图头形）——刷新清单/折叠全部，都是真功能；⛔ 假菜单。 */}
+            {/* 头部动作区（VS Code 视图头形）——刷新清单/折叠全部是 explorer 档的真功能；
+                搜索档头只换名（⛔ 把「刷新清单」挂到搜索头上＝假动作）。 */}
             <div className="ide-side-title">
-              <span className="ide-side-name">{t('工程文件')}</span>
-              <button className="ide-side-act" data-workbench-refresh title={t('刷新清单')} onClick={reload}><span className="codicon codicon-refresh" /></button>
-              <button className="ide-side-act" data-workbench-collapse-all title={allOpen ? t('全部折叠') : t('展开全部')}
-                onClick={() => {
-                  // R368：两节之外**同时**收放树内文件夹（remount 重放 openByDefault——见 treeOpen 注）。
-                  // R369：收起那半要清空展开台账（否则重挂的 initialOpenState 会把刚收起的目录立刻
-                  //   张回来）；放开那半不动（treeOpen=true 全开——台账只记「显式开过」的，语义仍自洽）。
-                  setSecOpen(allOpen ? { u: false, src: false, doc: false } : { u: true, src: true, doc: true });
-                  setTreeOpen(!allOpen);
-                  if (allOpen) setOpenDirs(new Set());
-                  setTreeEpoch((e) => e + 1);
-                }}><span className="codicon codicon-collapse-all" /></button>
+              <span className="ide-side-name">{sideView === 'search' ? t('搜索') : t('工程文件')}</span>
+              {sideView === 'explorer' && (
+                <>
+                  <button className="ide-side-act" data-workbench-refresh title={t('刷新清单')} onClick={reload}><span className="codicon codicon-refresh" /></button>
+                  <button className="ide-side-act" data-workbench-collapse-all title={allOpen ? t('全部折叠') : t('展开全部')}
+                    onClick={() => {
+                      // R368：两节之外**同时**收放树内文件夹（remount 重放 openByDefault——见 treeOpen 注）。
+                      // R369：收起那半要清空展开台账（否则重挂的 initialOpenState 会把刚收起的目录立刻
+                      //   张回来）；放开那半不动（treeOpen=true 全开——台账只记「显式开过」的，语义仍自洽）。
+                      setSecOpen(allOpen ? { u: false, src: false, doc: false } : { u: true, src: true, doc: true });
+                      setTreeOpen(!allOpen);
+                      if (allOpen) setOpenDirs(new Set());
+                      setTreeEpoch((e) => e + 1);
+                    }}><span className="codicon codicon-collapse-all" /></button>
+                </>
+              )}
             </div>
+            {sideView === 'search' ? (
+              <SearchView session={searchSession} onPatch={searchPatch} focusTick={searchFocusTick}
+                onOpenHit={jumpToHit} />
+            ) : (
+              <>
             {sideErr && <p className="d" data-workbench-list-error>{t('清单没能读出来：')}{sideErr}</p>}
             {srcTree === null || docTree === null
               ? <p className="d">{t('读取中…')}</p>
@@ -1093,6 +1148,8 @@ export default function IdeShell() {
                   </DndProvider>
                 </>
               )}
+              </>
+            )}
             {/* 可拖宽度手柄（右缘 4px 竖条・pointer capture 跟手・170–480 夹紧＋localStorage 记住）。 */}
             <div className="ide-side-resizer" data-workbench-side-resizer
               onPointerDown={onResizeDown} onPointerMove={onResizeMove} onPointerUp={onResizeUp} />

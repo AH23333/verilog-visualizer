@@ -49,6 +49,22 @@ export const IDE_COMMANDS: CommandDef[] = [
     menu: { group: 'view', order: 10 },
     run: (ctx) => ctx.toggleSide(),
   },
+  // ── 批次 C1：全局搜索（view.search＝菜单/面板的切档路；search.focus＝Ctrl+Shift+F 开＋聚焦）──
+  {
+    id: 'view.search',
+    title: () => t('切换搜索视图'),
+    category: () => t('视图'),
+    isChecked: (ctx) => ctx.sideOpen && ctx.sideView === 'search',
+    menu: { group: 'view', order: 12 },
+    run: (ctx) => ctx.toggleSearchView(),
+  },
+  {
+    id: 'search.focus',
+    title: () => t('在工程中搜索'),
+    category: () => t('搜索'),
+    keybinding: { base: 'Mod+Shift+F' },
+    run: (ctx) => ctx.openSearchView(),
+  },
   {
     id: 'view.aux',
     title: () => t('切换 AI 面板'),

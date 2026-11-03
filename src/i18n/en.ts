@@ -975,4 +975,22 @@ export const EN: Record<string, string> = {
   '固化自动绑定': 'Persist auto-bindings',
   '已固化 {count} 条自动绑定进该目录的 {file}：{list}': 'Persisted {count} auto-bindings into {file} of this folder: {list}',
   '没有需要固化的自动绑定（未录入的要么已按记录走，要么无同名可解）。': 'No auto-bindings to persist (unrecorded ones either follow their records or have no same-name resolution).',
+
+  // ===== 批次 C1：全局搜索（侧栏搜索视图＋search.focus／view.search 命令） =====
+  '搜索': 'Search',
+  '切换搜索视图': 'Toggle Search View',
+  '在工程中搜索': 'Search in project',
+  '区分大小写': 'Match case',
+  '正则表达式': 'Use regular expression',
+  '全词匹配': 'Match whole word',
+  '搜索中…': 'Searching…',
+  '搜索没能跑起来：': 'Search could not run: ',
+  '工程里没有命中。': 'No hits in the project.',
+  '{n} 处命中 · {m} 份文件': '{n} hit(s) across {m} file(s)',
+  '{n} 处 · {m} 行': '{n} hit(s) · {m} line(s)',
+  '第 {n} 行，第 {c} 列': 'Line {n}, column {c}',
+  '命中太多——这次只回前 {n} 处（命中帽）。': 'Too many hits — this pass returned only the first {n} (match cap).',
+  '含命中的文件太多——这次只回前 {n} 份（文件帽）。': 'Too many files with hits — this pass returned only the first {n} (file cap).',
+  '工程太大——只翻了前 {n} 份文件就停了（扫描帽）。': 'The project is too large — only the first {n} files were scanned (scan cap).',
+  '工程太大——读取量到帽，只翻了 {n} 份文件（字节帽）。': 'The project is too large — the read budget ran out after {n} files (byte cap).',
 };

@@ -273,6 +273,43 @@ export interface ConfigTextReceipt {
 export function bridgeCheckConfigText(path: string, text: string): Promise<ConfigTextReceipt> {
   return rpc<ConfigTextReceipt>('checkConfigText', { path, text });
 }
+
+/* ── 批次 C1：工程内全文搜索（deskLocal 家族）──────────────────────────────────────
+ * 宿主实现体＝`src-tauri/src/search.rs`（走树＋降噪跳读＋四颗预算帽＋线性时间 regex）。
+ * 扩展壳的对应物是 workbench 内建搜索（⛔ 经 webview RPC＝不进契约，名册见 tauriMirror 的
+ * DESK_LOCAL_RPC）。列/长度都是**字符列**（1 起），超长行文本由宿主折帽并标 textTruncated。
+ */
+
+/** `searchInProject` 回包里的一处命中（命名 interface——泛型实参⛔ 带分号，先例＝SourceBody 注）。 */
+export interface SearchHitRow {
+  /** 行号（1 起）。 */
+  line: number;
+  /** 命中起点列（1 起，字符列）。 */
+  col: number;
+  /** 命中长度（字符数）。 */
+  len: number;
+  /** 命中行文本（宿主折帽后，可能截短）。 */
+  text: string;
+  /** 行文本被 SEARCH_LINE_CHARS_CAP 截短（高亮越界由前端钳，见 searchLogic）。 */
+  textTruncated: boolean;
+}
+/** 一颗文件的命中组（file＝根相对名，'/' 分隔）。 */
+export interface SearchFileRow { file: string; hits: SearchHitRow[] }
+/** `searchInProject` 回包。`truncatedReason`＝"match"|"file"|"scan"|"bytes"|null——
+ *  哪颗帽咬下去点名哪颗（⛔ 把"没搜完"演成"没有更多"）。 */
+export interface SearchReceipt {
+  results: SearchFileRow[];
+  matchCount: number;
+  truncated: boolean;
+  truncatedReason: string | null;
+  scannedFiles: number;
+}
+/** 搜索开关（三颗都缺省 false＝VS Code 缺省档：不敏感、字面量、不全词）。 */
+export interface SearchOptions { caseSensitive: boolean; regex: boolean; wholeWord: boolean }
+/** 全文搜索一枪（空查询⛔ 发——宿主 BAD_ARGS 拒，前端自己先拦＝⛔ 拿整仓灌通道）。 */
+export function bridgeSearchInProject(query: string, opts: SearchOptions): Promise<SearchReceipt> {
+  return rpc<SearchReceipt>('searchInProject', { query, caseSensitive: opts.caseSensitive, regex: opts.regex, wholeWord: opts.wholeWord });
+}
 /**
  * R367／#202：`?src=` 的免 URL 覆盖。画布/文档要嵌进 dockview 工作台——嵌进子面板的窗
  * 改不了自己的 location.search ⇒ 编译目标由宿主塞进内存这颗覆盖值交，URL 正则只兜
