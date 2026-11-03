@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';   // R380：真拖拽（startDragging——VS Code 同款抓哪儿都能拖）
 import { t } from '../i18n';
 import { bridgeStatus, desktopInvoke, isDesktopShell, type ShellStatus } from '../lib/host/desktop';
@@ -24,6 +24,19 @@ interface MenuEntry { label: string, action?: () => void, separator?: boolean, c
    （行为逐字不变）——`plain` 擦 `\\?\` verbatim 前缀、`projectBasename` 念工程名（command center 那格）。 */
 export const plain = (p: string) => p.replace(/^\\\\\?\\/, '');
 export const projectBasename = (root: string): string => root.split(/[\\/]/).filter(Boolean).pop() || root;
+
+/** 批次③ a11y：菜单行键盘裁决（VS Code 菜单行为——↑↓ 环绕、Home/End 首尾；其余键 null＝不动）。
+ *  cur<0（焦点不在行上）＝ArrowDown→0、ArrowUp→末。纯函数上提给单测直跑（R421 同款测试面）。 */
+export function menuNavIndex(key: string, cur: number, n: number): number | null {
+  if (n <= 0) return null;
+  switch (key) {
+    case 'ArrowDown': return cur < 0 ? 0 : (cur + 1) % n;
+    case 'ArrowUp': return cur < 0 ? n - 1 : (cur - 1 + n) % n;
+    case 'Home': return 0;
+    case 'End': return n - 1;
+    default: return null;
+  }
+}
 
 export default function TitleBar({ ctx }: { ctx: CommandContext }) {
   const [open, setOpen] = useState<'file' | 'view' | null>(null);
@@ -68,18 +81,48 @@ export default function TitleBar({ ctx }: { ctx: CommandContext }) {
   const viewMenu: MenuEntry[] = toMenuEntries('view', ctx);
   // R381：中框点击＝开命令面板（VS Code 同款；Ctrl+Shift+P 经注册表走同一颗 workbench.paletteCommands）。
   const onOpenPalette = (): void => ctx.openPalette('commands');
+  // 批次③ a11y：菜单键盘链（VS Code 行为——标题钮 ↓/Enter 开且焦点进首行；行内 ↑↓/Home/End 环绕、
+  // ←→ 跳相邻菜单并开之、Esc 关且焦点**归还标题钮**；⛔ 发明新交互）。
+  const titleRefs = useRef<Record<'file' | 'view', HTMLButtonElement | null>>({ file: null, view: null });
+  const dropRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    dropRef.current?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus();
+  }, [open]);
+  const focusableRows = (): HTMLButtonElement[] =>
+    Array.from(dropRef.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') ?? []);
+  const onMenuKeys = (e: RKeyboardEvent): void => {
+    if (e.key === 'Escape') {
+      const k = open;
+      setOpen(null);
+      if (k) titleRefs.current[k]?.focus();   // 焦点归还触发件（硬指标——⛔ 关完掉回 body）
+      return;
+    }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      setOpen(open === 'file' ? 'view' : 'file');   // 换菜单＝开对面那颗，effect 把焦点送进首行（VS Code 同款）
+      return;
+    }
+    const rows = focusableRows();
+    const next = menuNavIndex(e.key, rows.indexOf(document.activeElement as HTMLButtonElement), rows.length);
+    if (next !== null) { e.preventDefault(); rows[next]?.focus(); }
+  };
   const menu = (id: 'file' | 'view', title: string, entries: MenuEntry[]) => (
     <div className="tb-menu" key={id}>
       <button className={'tb-menu-title' + (open === id ? ' tb-menu-open' : '')}
-        onClick={(e) => { e.stopPropagation(); setOpen(open === id ? null : id); }}>
+        ref={(el) => { titleRefs.current[id] = el; }}
+        aria-haspopup="menu" aria-expanded={open === id}
+        onClick={(e) => { e.stopPropagation(); setOpen(open === id ? null : id); }}
+        onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(id); } }}>
         {title}
       </button>
       {open === id && (
-        <div className="tb-dropdown" data-titlebar-menu={id}>
+        <div className="tb-dropdown" data-titlebar-menu={id} ref={dropRef} role="menu" aria-label={title} onKeyDown={onMenuKeys}>
           {entries.map((entry, i) => entry.separator
-            ? <div className="tb-sep" key={`sep${i}`} />
+            ? <div className="tb-sep" key={`sep${i}`} role="separator" />
             : (
               <button className="tb-menu-item" key={entry.label}
+                role={entry.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+                aria-checked={entry.checked}
                 onClick={() => { setOpen(null); entry.action?.(); }}>
                 <span className={'tb-menu-check' + (entry.checked ? ' codicon codicon-check' : '')} />
                 {entry.label}
@@ -113,16 +156,17 @@ export default function TitleBar({ ctx }: { ctx: CommandContext }) {
       </div>
       {/* command center 形：念工程名（basename）——R381 起可点＝开命令面板（Ctrl+Shift+P 同一颗；⛔ 死 div 回潮）。 */}
       <button className="tb-command-center" data-titlebar-command-center
-        title={t('命令面板（Ctrl+Shift+P）')} onClick={onOpenPalette}>
+        title={t('命令面板（Ctrl+Shift+P）')} aria-label={t('命令面板（Ctrl+Shift+P）')} onClick={onOpenPalette}>
         <span className="codicon codicon-search" />
         <span className="tb-cc-name">{rootPath ? projectBasename(rootPath) : 'Verilog Visualizer'}</span>
       </button>
       <div className="tb-right">
-        <button className="tb-win-btn" data-titlebar-minimize title={t('最小化')}
+        {/* 批次③：图标钮给可读名（title 只喂鼠标；读屏认 aria-label——VS Code 窗口钮同款语义）。 */}
+        <button className="tb-win-btn" data-titlebar-minimize title={t('最小化')} aria-label={t('最小化')}
           onClick={() => desktopInvoke('vvh_window_control', { op: 'minimize' })}><span className="codicon codicon-chrome-minimize" /></button>
-        <button className="tb-win-btn" data-titlebar-maximize title={t('最大化/还原')}
+        <button className="tb-win-btn" data-titlebar-maximize title={t('最大化/还原')} aria-label={t('最大化/还原')}
           onClick={() => desktopInvoke('vvh_window_control', { op: 'maximize' })}><span className={`codicon codicon-${maximized ? 'chrome-restore' : 'chrome-maximize'}`} /></button>
-        <button className="tb-win-btn tb-win-close" data-titlebar-close title={t('关闭')}
+        <button className="tb-win-btn tb-win-close" data-titlebar-close title={t('关闭')} aria-label={t('关闭')}
           onClick={() => desktopInvoke('vvh_window_control', { op: 'close' })}><span className="codicon codicon-chrome-close" /></button>
       </div>
     </div>
