@@ -3,8 +3,7 @@ import { t } from '../i18n';
 import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps } from 'dockview-react';
 import 'dockview-react/dist/styles/dockview.css';
 import { Tree, type NodeApi, type TreeApi } from 'react-arborist';
-import { DndProvider } from 'react-dnd';
-import { HTML5Backend } from 'react-dnd-html5-backend';
+import { useDragDropManager, useDrop } from 'react-dnd';
 import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeReadAnyText, bridgeWriteTextFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, bridgeCheckConfigText, bridgeChildrenOf, desktopInvoke, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { isReadonlyConfigDoc, isCheckableConfigDoc, notesToMarks } from '../lib/configMarks';   // R415→R416：四颗配置档的红线（判据在宿主，这里只管落点）
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
@@ -34,6 +33,7 @@ import SettingsPanel from '../canvas/SettingsPanel';
 import { publishConfigProblems, clearConfigProblems } from './configProblems';
 // R368：侧栏层级树合成器（平铺 relpath → 文件夹/叶子树；叶子 id 契约见 explorerTree.ts 注）。
 import { buildExplorerTree, type ExplorerNode } from './explorerTree';
+import { clearDraggingLeaves, getDraggingLeaves, isDocRel } from './dragOpen';
 // R369：explorer 文件操作组装器（右键菜单/新建/重命名/删除/复制路径——四颗 RPC 的消费端住那边，
 // IdeShell 只递触发信封与刷新主人，保持瘦）。
 import ExplorerOps, { type ExplorerOpRequest } from './ExplorerOps';
@@ -926,7 +926,7 @@ export default function IdeShell() {
       window.removeEventListener('message', onFsChanged);
       if (timer) clearTimeout(timer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- effect []：reload 是渲染期闭包（alive/桥读数都是稳定件），挂一次
+    // effect []：reload 是渲染期闭包（alive/桥读数都是稳定件），挂一次
   }, []);
   const onReady = (e: DockviewReadyEvent) => {
     setApi(e.api);
@@ -1148,6 +1148,43 @@ export default function IdeShell() {
     const p = api.panels.find((x) => x.id.startsWith('src:') && (x.params as { path?: string } | undefined)?.path === path);
     p?.api.updateParameters({ path, line, column });
   };
+  // R421／批次⑫-A③：拖到编辑区＝打开（VS Code 同款）——正统接线＝编辑区 host 注册为 react-dnd
+  // 真 drop target（accept:'NODE'＝react-arborist 缺省拖拽类型串）。根因（HTML5BackendImpl
+  // .handleTopDragOver）：页内拖拽进行中，「脚下无 target」的区域会被它的 window 冒泡监听写
+  // dropEffect='none'＝浏览器压根不发 drop（host 自己 preventDefault 挡不住——它写在后头）。
+  // 注册真 target＝canDrop 真＝写 'move'，drop 链自然通；旧方案（window 泡尾 fixup 抢写
+  // dropEffect）已废——抢一个字段不是设计契约，运行时读数还自相矛盾。
+  // ⚠ DndProvider 上提 main.tsx 根：侧栏拖源与本 target 必须共用同一 manager（两颗 Provider
+  //   的 monitor 互不通信；HTML5Backend 同一 root 第二实例直接 throw）。
+  // ⚠ 三颗 Tree 都吃 dndManager＝根 Provider 那颗（useDragDropManager 现取）：react-arborist 的
+  //   TreeProvider 内建 DndProvider（getDndProviderProps：无 dndManager 就 {backend:HTML5Backend}
+  //   自造），而 react-dnd 的全局单例在 StrictMode 效应清理里会被 refCount 归零置 null——树比根
+  //   Provider **晚挂载**（数据到位才渲染）时内建那颗就另造第二个 HTML5Backend 实例＝
+  //   "Cannot have two HTML5 backends" 崩壳（探针实锤）。dndManager 共享＝arborist 自家测试
+  //   文件认证的正统模式（"shared external DndProvider + dndManager prop"）。
+  const dndManager = useDragDropManager();
+  // 只认页内拖拽态（dragOpen 共享模块，UnifiedTree dragstart 写入）：外部文件拖入 leaves 空＝
+  // canDrop false＝⛔ 抢那条链（原行为不变）。
+  // ⚠ drop 落手用 ref 承载：openDoc/openSource 是普通函数（每渲染重建，首帧 api 还是 null）——
+  //   useDrop deps [] 若锁死首帧闭包，落那一刻就是死链。
+  const editorDropFnRef = useRef<() => void>(() => { });
+  editorDropFnRef.current = () => {
+    const rels = getDraggingLeaves();
+    if (rels.length === 0) return;
+    clearDraggingLeaves();
+    for (const rel of rels) {
+      if (isDocRel(rel)) openDoc(rel);
+      else openSource(rel);
+    }
+  };
+  const editorDropRef = useRef<HTMLDivElement>(null);
+  const [{ isOver: editorDragOver }, editorDropTarget] = useDrop(() => ({
+    accept: 'NODE',
+    canDrop: () => getDraggingLeaves().length > 0,
+    drop: () => { editorDropFnRef.current(); },
+    collect: (m) => ({ isOver: m.isOver() && m.canDrop() }),
+  }), []);
+  editorDropTarget(editorDropRef);
   // R370／#202：改名联动（收 H 刀已知局限）——explorer 重命名成功后（ExplorerOps onSourceRenamed
   // 回调）已开的格随迁，⛔ 留死路径：
   //  源码格 params.path 命中（文件夹改名＝前缀折行，remapDirs 同一套段界纪律）→ updateParameters
@@ -1276,6 +1313,7 @@ export default function IdeShell() {
                   R369：ref/onToggle/initialOpenState 三件套＝展开台账的记账与重挂铺底（见 openDirs 注）。 */}
               <Tree key={treeEpoch} ref={kind === 'src' ? srcTreeApi : docTreeApi} data={treeData ?? []} width={box.size[0]} height={box.size[1]}
                 onActivate={onActivate} onToggle={kind === 'src' ? onSrcToggle : onDocToggle} initialOpenState={openMap}
+                dndManager={dndManager}
                 rowHeight={22} indent={8} openByDefault={treeOpen}>
                 {(p: { node: NodeApi<ExplorerNode>, style: object, dragHandle?: React.Ref<HTMLDivElement> }) => (
                   <div className="ide-node" style={p.style} ref={p.dragHandle}
@@ -1378,16 +1416,16 @@ export default function IdeShell() {
                   {/* R369：全空也画两节——节头动作钮在场＝空态也有「新建」真入口（⛔ 只剩一句消息
                       零动作）。消息句仍在（念完就完——两节的头紧随其后）。 */}
                   {allEmpty && <p className="d" data-workbench-empty>{t('工程目录里还没有可列的文件。')}</p>}
-                  <DndProvider backend={HTML5Backend}>
-                    {/* R387：三节照 VS Code 顺序——①资源管理器（全量懒树・自含节：缓存/失效链/右键信封
-                        都住 UnifiedTree，本壳只递节开合主人＋开格分流＋刷新计数）②编译源码③沙盒文档。 */}
-                    <UnifiedTree open={secOpen.u} onToggleOpen={() => setSecOpen((v) => ({ ...v, u: !v.u }))}
-                      treeEpoch={treeEpoch} reloadSignal={uReload} projectRoot={status?.projectRoot ?? null}
-                      onOpenFile={(rel) => openSource(rel)} onOpenDoc={(rel) => openDoc(rel)}
-                      onSourceRenamed={onSourceRenamed} />
-                    {renderSection('src', srcTree, srcBox, t('编译源码'))}
-                    {renderSection('doc', docTree, docBox, t('沙盒文档'))}
-                  </DndProvider>
+                  {/* R387：三节照 VS Code 顺序——①资源管理器（全量懒树・自含节：缓存/失效链/右键信封
+                      都住 UnifiedTree，本壳只递节开合主人＋开格分流＋刷新计数）②编译源码③沙盒文档。
+                      R421／批次⑫-A③：DndProvider 上提 main.tsx 根（树拖源与编辑区落点共用 manager）。 */}
+                  <UnifiedTree open={secOpen.u} onToggleOpen={() => setSecOpen((v) => ({ ...v, u: !v.u }))}
+                    treeEpoch={treeEpoch} reloadSignal={uReload} projectRoot={status?.projectRoot ?? null}
+                    dndManager={dndManager}
+                    onOpenFile={(rel) => openSource(rel)} onOpenDoc={(rel) => openDoc(rel)}
+                    onSourceRenamed={onSourceRenamed} />
+                  {renderSection('src', srcTree, srcBox, t('编译源码'))}
+                  {renderSection('doc', docTree, docBox, t('沙盒文档'))}
                 </>
               )}
               </>
@@ -1399,7 +1437,14 @@ export default function IdeShell() {
         )}
         {/* R382：编辑区变纵向 flex 列＝上半 dockview 编辑区＋下半底面板（panelOpen 收起时 main 独占；
             面板挂/卸即 BottomPanel 的①号触发——开＝读宿主留档）。resizer 是面板上缘 4px 横条。 */}
-        <div className="ide-editor-host" data-workbench-editor>
+        {/* R421／批次⑫-A③：拖到编辑区＝打开（VS Code 同款）——host 是 react-dnd 真 target
+            （useDrop 接线见上 editorDropFnRef；accept:'NODE'＝arborist 缺省拖拽类型串）。
+            只认页内统一树拖拽态（dragOpen 共享模块，UnifiedTree dragstart 写入）：外部文件拖入
+            leaves 空＝canDrop false＝⛔ 抢那条链（原行为不变）。落点整块 host＝标签区＋编辑区
+            空白都收；.djs→文档格、其余→源码格（onActivate 同分流——isDocRel 一颗主人）；
+            目录颗在源侧已滤（拖文件夹进编辑区＝no-op）。视觉提示＝isOver 时虚线描边轻提示。 */}
+        <div className={editorDragOver ? 'ide-editor-host ide-editor-dropover' : 'ide-editor-host'}
+          data-workbench-editor ref={editorDropRef}>
           <div className="ide-editor-main" ref={editorHostRef}>
             <DockviewReact className="dockview-theme-vs" components={components} onReady={onReady} />
           </div>

@@ -202,6 +202,21 @@ const deskCalls = async (page, method) => {
       ? ok('[6] 同名冲突→取消：⛔ 任何新 RPC＋源行纹丝不动', `rpcΔ=${rpcAfter6 - rpcBefore6}`)
       : bad('[6] 取消腿没守住', JSON.stringify({ shown6, rpcBefore6, rpcAfter6, still6 }));
 
+    // ── [7] 拖文件行到编辑区＝打开：clash2.v → .ide-editor-host → readSource 链真发 ──
+    // ⚠ 真 dragTo 独证（合成事件⛔ 当产品腿——测不到原生拖放链的落点分发）。诊断期的教训正本：
+    //   HTML5Backend 对「拖拽中但脚下无 react-dnd target」的区域写 dropEffect='none'＝浏览器
+    //   压根不发 drop；正解＝编辑区注册真 target（useDrop accept:'NODE'，DndProvider 上提根），
+    //   ⛔ window 泡尾抢写 dropEffect 的 fixup——抢字段不是设计契约。
+    const src = uRow(page, 'u:clash2.v');
+    await src.scrollIntoViewIfNeeded();
+    await src.dragTo(page.locator('[data-workbench-editor]'), { timeout: 8000 });
+    await sleep(700);
+    const rd7 = await deskCalls(page, 'readSource');
+    const opened7 = await page.evaluate(() => !!document.querySelector('[data-workbench-source]'));
+    (rd7.some((a) => a.path === 'clash2.v') && opened7)
+      ? ok('[7] 拖文件行到编辑区＝打开：readSource 收到 clash2.v＋源码格真挂出', JSON.stringify(rd7))
+      : bad('[7] 拖到编辑区没开格（共享拖拽态没写/editor host 没接 drop/readSource 没发）', JSON.stringify({ rd7, opened7 }));
+
     // ── [8] 屏幕之外：pageerror/4xx 记账（豁免＝浏览器隐式 /favicon.ico，口径照 r164）──
     const isImplicitFavicon = (s) => /404[\s\S]*\/favicon\.ico/.test(s);
     const realErr = perr.filter((s) => !isImplicitFavicon(s));

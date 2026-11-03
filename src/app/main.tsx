@@ -3,6 +3,8 @@
  *  欢迎页不再是「一态」——它是编辑区里的第一颗 tab（VS Code 的 Get Started 也是一颗 tab）。 */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { DndProvider } from 'react-dnd';
+import { HTML5Backend } from 'react-dnd-html5-backend';
 import IdeShell from './IdeShell';
 import QuickInputLayer from './quickInput/QuickInputLayer';
 import ErrorBoundary from '../components/ErrorBoundary';
@@ -22,7 +24,10 @@ void bootLocale().finally(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <ErrorBoundary>
-        <LocaleLive render={() => (<><IdeShell /><QuickInputLayer /></>)} />
+        {/* R421／批次⑫-A③：DndProvider 上提到根——侧栏树的拖源（react-arborist 内建）与编辑区
+            落点（IdeShell useDrop）必须共用同一 manager：两颗 Provider 的 monitor 互不通信，
+            且 HTML5Backend 对同一 root 的第二实例直接 throw（drop 永远对不上号＝拖到编辑区没反应）。 */}
+        <LocaleLive render={() => (<><DndProvider backend={HTML5Backend}><IdeShell /></DndProvider><QuickInputLayer /></>)} />
       </ErrorBoundary>
     </StrictMode>,
   );

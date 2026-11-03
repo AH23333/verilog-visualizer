@@ -199,7 +199,12 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(shell, 'DockviewReact 组件真被渲染').toContain('DockviewReact className="dockview-theme-vs"');
     expect(shell, 'dockview 主题样式真被引入').toContain("import 'dockview-react/dist/styles/dockview.css'");
     expect(shell, '虚拟化树用 react-arborist').toContain("from 'react-arborist'");
-    expect(shell, 'arborist 的 dnd peer 真接上').toContain("from 'react-dnd-html5-backend'");
+    // R421／批次⑫-A③：dnd peer 接线搬家——HTML5Backend 上提 main.tsx 根 DndProvider（拖源与编辑区
+    //   落点共用同一 manager，两颗 Provider 的 monitor 互不通信＝拖到编辑区没反应的根因）；壳侧改用
+    //   useDrop/useDragDropManager（从 'react-dnd'）。两处各钉各的，⛔ 只看一处漏另一处。
+    expect(shell, 'arborist 的 dnd peer 真接上（壳用 useDrop/useDragDropManager）').toContain("from 'react-dnd'");
+    expect(mainTsx, 'R421：HTML5Backend 真被根 Provider 引入').toContain("from 'react-dnd-html5-backend'");
+    expect(mainTsx, 'R421：DndProvider 真包住 IdeShell').toContain('<DndProvider backend={HTML5Backend}><IdeShell /></DndProvider>');
     // 六区锚（标题栏在 TitleBar・活动栏/侧边栏/编辑区/AI 辅助栏/状态栏在 IdeShell）。
     for (const anchor of ['data-workbench-root', 'data-workbench-activitybar', 'data-workbench-sidebar', 'data-workbench-editor', 'data-workbench-ai', 'data-workbench-statusbar']) {
       expect(shell.includes(anchor), `六区锚缺：${anchor}`).toBe(true);

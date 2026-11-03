@@ -24,13 +24,14 @@
  *   点击＝源码格把宿主 why 原文亮成诚实脸（「红灯上报①」的裁决退路）。
  * ⚠ 本文件⛔ import IdeShell（回环）——量高的 useElementSize 在此复制一份（原版注释见 IdeShell）。
  */
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type DragEvent as RDragEvent, type MouseEvent as RMouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ComponentProps, type CSSProperties, type DragEvent as RDragEvent, type MouseEvent as RMouseEvent } from 'react';
 import { Tree, type NodeApi, type TreeApi } from 'react-arborist';
 import { t } from '../i18n';
 import { bridgeChildrenOf, bridgeCopyPath, bridgeDeletePath, bridgeRenamePath } from '../lib/host/desktop';
 import ExplorerOps, { conflictFreeCopyName, type ExplorerOpRequest } from './ExplorerOps';
 import { dragTargetPath, isDescendantTarget, relOfUnifiedDir, relOfUnifiedId, relOfUnifiedLeaf, type UnifiedNode } from './explorerTree';
 import { showPick } from './quickInput/quickInputService';
+import { clearDraggingLeaves, isDocRel, setDraggingLeaves } from './dragOpen';
 // 取父目录只许转发主人（r90 单主闸：⛔ 本文件再手写形状）。
 import { parentDir as parentDirOf } from '../lib/vpath';
 
@@ -74,9 +75,13 @@ interface UnifiedTreeProps {
   onOpenDoc: (rel: string) => void;
   /** 改名成功回调（ExplorerOps 透传——已开的源码格/画布格随迁 retarget，R370 同款）。 */
   onSourceRenamed?: (from: string, to: string) => void;
+  /** R421／批次⑫-A③：共享 react-dnd manager（IdeShell 从根 DndProvider 现取递入）。arborist 的
+   *  TreeProvider 内建 DndProvider——不给 dndManager 它就自造 HTML5Backend 第二实例＝崩壳
+   *  （why 全注见 IdeShell 那颗）。 */
+  dndManager?: ComponentProps<typeof Tree<UnifiedNode>>['dndManager'];
 }
 
-export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSignal, projectRoot, onOpenFile, onOpenDoc, onSourceRenamed }: UnifiedTreeProps) {
+export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSignal, projectRoot, dndManager, onOpenFile, onOpenDoc, onSourceRenamed }: UnifiedTreeProps) {
   /** 目录缓存（''＝根）——ref＋版本计数：缓存突变走 cacheRef.current（同步可读，粘贴让位命名要
    *  现场查同层实名）＋bumpCache() 递增计数触发派生重算（⛔ setState 存 Map：突变要在事件链里
    *  同步可见，异步 setState 的旧值会让让位命名撞车）。 */
@@ -171,7 +176,7 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
     if (id.startsWith('dir:u:')) { node.toggle(); return; }
     if (id.startsWith('u:')) {
       const rel = relOfUnifiedLeaf(id);
-      if (/\.djs$/i.test(rel)) onOpenDoc(rel);
+      if (isDocRel(rel)) onOpenDoc(rel);
       else onOpenFile(rel);
     }
   };
@@ -290,8 +295,10 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
           // 被拖集＝arborist dragIds 同式（选中＝全选集、未选中＝仅本颗）——nodrop 视觉的判据源。
           const ids = n.isSelected ? [...(treeApi.current?.selectedIds ?? [])] : [n.data.id];
           draggingRels.current = ids.map(relOfUnifiedId).filter((r): r is string => r !== null);
+          // A③：树叶 rel 进共享态（IdeShell 编辑区落点读这颗＝拖到编辑区打开；目录/注伪行⛔ 进）。
+          setDraggingLeaves(ids.filter((id) => id.startsWith('u:')).map(relOfUnifiedLeaf));
         }}
-        onDragEnd={() => { draggingRels.current = null; clearNodrop(); }}
+        onDragEnd={() => { draggingRels.current = null; clearNodrop(); clearDraggingLeaves(); }}
         onContextMenu={(e: RMouseEvent<HTMLDivElement>) => {
           e.preventDefault();
           e.stopPropagation();
@@ -347,7 +354,7 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
               || (id.startsWith('dir:u:') && !!dragged?.some((d) => isDescendantTarget(d, relOfUnifiedDir(id))));
             if (invalid) { row.classList.add('ide-node-nodrop'); nodropRow.current = row; }
           }}
-          onDragEndCapture={() => { draggingRels.current = null; dragMod.current = null; clearNodrop(); }}>
+          onDragEndCapture={() => { draggingRels.current = null; dragMod.current = null; clearNodrop(); clearDraggingLeaves(); }}>
           {/* key=treeEpoch：「折叠全部」remount 重放全收（缓存不动，重开已载目录不再拉——见 treeEpoch 注）；
               openByDefault **恒 false**＝目录缺省全收（VS Code explorer 同款）。⚠ 侧栏「展开全部」
               （treeOpen=true 时 src/doc 两节 openByDefault 跟开）在统一树**不跟**——跟随＝逐层 fetchDir
@@ -355,6 +362,7 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
               onMove＝拖拽收口；noteGuard 把截断注伪行排除在多选/拖拽之外（disableDrop 同判——注行
               当落点＝onMove 拿 note: id 截目录路径的旧洞，R421 一并堵上）。 */}
           <Tree key={treeEpoch} ref={treeApi} data={treeData} width={box.size[0]} height={box.size[1]}
+            dndManager={dndManager}
             rowHeight={22} indent={8} openByDefault={false}
             onActivate={onActivate} onToggle={onToggle} onMove={onMove}
             disableSelect={noteGuard} disableDrag={noteGuard} disableDrop={dropGuard}
