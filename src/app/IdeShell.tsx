@@ -1314,6 +1314,9 @@ export default function IdeShell() {
               <Tree key={treeEpoch} ref={kind === 'src' ? srcTreeApi : docTreeApi} data={treeData ?? []} width={box.size[0]} height={box.size[1]}
                 onActivate={onActivate} onToggle={kind === 'src' ? onSrcToggle : onDocToggle} initialOpenState={openMap}
                 dndManager={dndManager}
+                // 审查 P1：DndProvider 上提根后三树共用 manager——本两树没有 onMove（从不收口拖拽），
+                // 缺省 disableDrop＝外来拖行悬上画可落假脸、松手白展开目标夹（arborist drop 尾无条件 open）。
+                disableDrop={() => true}
                 rowHeight={22} indent={8} openByDefault={treeOpen}>
                 {(p: { node: NodeApi<ExplorerNode>, style: object, dragHandle?: React.Ref<HTMLDivElement> }) => (
                   <div className="ide-node" style={p.style} ref={p.dragHandle}

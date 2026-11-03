@@ -283,8 +283,15 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
   /** 诚实注伪行：不可选/不可拖（BoolFunc<T>＝按 data 判——arborist isSelectable/isDraggable 的禁用口）。 */
   const noteGuard = useCallback((d: UnifiedNode) => !!d.note, []);
   /** R421：落点守卫（disableDrop 签名与 disableSelect/disableDrag 不同——吃 {parentNode,dragNodes,index}
-   *  信封）：截断注伪行⛔ 当落点（onMove 拿 note: id 截目录路径的旧洞，从源头堵死）。 */
-  const dropGuard = useCallback((a: { parentNode: NodeApi<UnifiedNode> }) => !!a.parentNode.data.note, []);
+   *  信封）：截断注伪行⛔ 当落点（onMove 拿 note: id 截目录路径的旧洞，从源头堵死）。
+   *  审查 P1：dragNodes 空＝这拖发自**别颗树**（DndProvider 上提根后三树共用 manager——src/doc 树/
+   *  编辑区起拖拖到本树）。本树的 onMove 只认自家 dragIds，外来落＝松手什么都没干成却白发一发
+   *  bridgeChildrenOf 预检 RPC＋无谓 invalidateDirs，且 arborist drop() 尾无条件 open(parentId)＝
+   *  目标文件夹莫名其妙展开——⛔ 给可落假脸，直接拒（not-allowed 光标由 arborist 画）。 */
+  const dropGuard = useCallback((a: { parentNode: NodeApi<UnifiedNode>; dragNodes: NodeApi<UnifiedNode>[] }) => {
+    if (a.dragNodes.length === 0) return true;
+    return !!a.parentNode.data.note;
+  }, []);
   /** 行渲染（R368 的 .ide-node 形＋本刀增量：截断注伪行/落点高亮/图标分流/aria-selected 多选底色）。 */
   const renderRow = (p: { node: NodeApi<UnifiedNode>; style: CSSProperties; dragHandle?: (el: HTMLDivElement | null) => void }) => {
     const n = p.node;
