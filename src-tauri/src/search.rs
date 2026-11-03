@@ -84,6 +84,22 @@ fn build_matcher(query: &str, regex_on: bool, case_sensitive: bool, whole_word: 
 fn walk_files(dir: &Path, prefix: &str, depth: u8, out: &mut Vec<String>, scan_capped: &mut bool) {
     if depth == 0 || out.len() >= SEARCH_SCAN_FILES_CAP {
         if out.len() >= SEARCH_SCAN_FILES_CAP { *scan_capped = true; }
+        // 审查 P5：深度帽咬下去也要诚实——旧码 depth==0 直接 return，不设任何标志，
+        // truncatedReason 推不出＝深树命中被静默丢、`truncated:false` 对用户谎称"搜完了"
+        // （本档头明写的纪律：「⛔ 把"没搜完"演成"没有更多"」）。目录里还有射程内内容
+        // （非排除目录／非点开头文件）才置旗；只含排除目录/点档的空走不算截断。
+        else if let Ok(mut rd) = fs::read_dir(dir) {
+            let has_in_scope = rd.any(|e| {
+                let e = match e { Ok(x) => x, Err(_) => return false };
+                let name = e.file_name().to_string_lossy().to_string();
+                match e.file_type() {
+                    Ok(t) if t.is_dir() => !is_excluded_dir_name(&name),
+                    Ok(t) if t.is_file() => !name.starts_with('.'),
+                    _ => false,
+                }
+            });
+            if has_in_scope { *scan_capped = true; }
+        }
         return;
     }
     let rd = match fs::read_dir(dir) {
@@ -365,6 +381,9 @@ mod tests {
         let r = search_at(&root, &q("needle", json!({}))).unwrap();
         let files: Vec<&str> = r["results"].as_array().unwrap().iter().map(|f| f["file"].as_str().unwrap()).collect();
         assert_eq!(files, vec!["d/x.v"], "越深的那颗⛔ 进射程（SEARCH_DEPTH 同 SCAN_DEPTH）");
+        // 审查 P5：深度帽咬下必须诚实点名（本测试旧形只钉结果集＝把静默钉成期望）。
+        assert_eq!(r["truncated"].as_bool().unwrap(), true, "深树有射程外内容＝truncated 必须真");
+        assert_eq!(r["truncatedReason"], json!("scan"), "深度帽归 scan 一族（走树收集阶段的截断）");
         let _ = fs::remove_dir_all(&root);
     }
 
