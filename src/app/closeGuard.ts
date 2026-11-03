@@ -135,7 +135,7 @@ export async function closePanelsGuarded(
     if (choice === 'cancel') return;
     if (choice === 'save') {
       if (!(await savePanelViaCtrlS(panel))) {
-        showNotice(t('没能保存——已停止关闭（编辑器里那份还在）。'));
+        showNotice(t('没能保存——已停止关闭（编辑器里那份还在）。'), { severity: 'error' });
         return;
       }
     }

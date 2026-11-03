@@ -253,7 +253,7 @@ function SourcePanel(props: IDockviewPanelProps) {
       ed.restoreViewState(view);
       flashNote(noteText);
     } catch (e) {
-      showNotice(t('盘上这份文件读不出来了（可能已被删除或替换）：') + why(e));
+      showNotice(t('盘上这份文件读不出来了（可能已被删除或替换）：') + why(e), { severity: 'error' });
     }
   }, [readDisk, syncDirtyTitle, flashNote]);
   useEffect(() => {
@@ -306,7 +306,7 @@ function SourcePanel(props: IDockviewPanelProps) {
           // overwrite-save＝用户显式选的覆盖（不是静默盖）——继续落盘。
         }
       } catch (e) {
-        showNotice(t('盘上这份文件读不出来了（可能已被删除或替换）：') + why(e));
+        showNotice(t('盘上这份文件读不出来了（可能已被删除或替换）：') + why(e), { severity: 'error' });
       }
     }
     try {
@@ -475,7 +475,7 @@ function SourcePanel(props: IDockviewPanelProps) {
         disk = await readDisk();
       } catch (e) {
         checkInFlightRef.current = false;
-        if (live) showNotice(t('盘上这份文件读不出来了（可能已被删除或替换）：') + why(e));
+        if (live) showNotice(t('盘上这份文件读不出来了（可能已被删除或替换）：') + why(e), { severity: 'error' });
         return;                                                         // 基线不动：读不出来≠盘上变了
       }
       checkInFlightRef.current = false;
@@ -632,7 +632,7 @@ const components = { welcome: WelcomePanel, source: SourcePanel, canvas: CanvasP
 /** R422：画布命令派发＋没人接时明确反馈——requestCanvasCmd 同步回"有没有监听者"（CustomEvent
  *  派发是同步的，onCanvasCmd 收货当场 ack）。⛔ 无声失败，⛔ 自动开画布的黑魔法：先说清，开画布是用户自己的事。 */
 const dispatchCanvasCmd = (cmd: CanvasCmd): void => {
-  if (!requestCanvasCmd(cmd)) showNotice(t('当前没有打开的画布格——命令没人接。'));
+  if (!requestCanvasCmd(cmd)) showNotice(t('当前没有打开的画布格——命令没人接。'), { severity: 'warn' });
 };
 
 // 批次 A1：名册装载即注册（幂等——StrictMode 双挂/重复 import 不重注；冲突/重复 id 首次即抛，⛔ 静默带病上岗）。
@@ -952,7 +952,7 @@ export default function IdeShell() {
     openBlankCanvas: () => requestIdeOpen({ kind: 'canvas', src: null }),
     closeActivePanel: () => { const ap = api?.activePanel; if (ap) void closePanelsGuarded([ap]); },   // R422：脏格走 closeGuard 确认链
     // R423：editor.reload——ack 总线形（没接住＝明确反馈，⛔ 无声失败）。
-    reloadActiveSource: () => { if (!requestSourceReload()) showNotice(t('没有可重载的活动源码格。')); },
+    reloadActiveSource: () => { if (!requestSourceReload()) showNotice(t('没有可重载的活动源码格。'), { severity: 'warn' }); },
     canvasCmd: dispatchCanvasCmd,
     openPalette,
     openSettings: () => setSettingsOpen(true),
