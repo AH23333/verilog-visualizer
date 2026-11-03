@@ -39,7 +39,7 @@ export function onIdeOpen(handler: (d: IdeOpenDetail) => void): () => void {
 
 // R401／I4：全局命令→画布格的广播缝（面板/快捷键都走这颗，⛔ 第二套路由）。
 export const VV_CANVAS_CMD = 'vv-canvas-cmd';
-export type CanvasCmd = 'compile' | 'exportSvg' | 'exportJson' | 'exportNetlist' | 'simToggle' | 'simStep';
+export type CanvasCmd = 'compile' | 'exportSvg' | 'exportJson' | 'exportNetlist' | 'simToggle' | 'simStep' | 'auditBindings';
 /**
  * 发画布命令（R401）。R422 起返回**有没有人接**：CustomEvent 派发是同步的——onCanvasCmd
  * 收货时当场调 detail.ack()；画布格没开＝没有监听者，ack 永不触发，返回 false。

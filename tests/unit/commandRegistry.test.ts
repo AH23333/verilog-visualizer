@@ -237,6 +237,17 @@ describe('g 名册完整性（IDE_COMMANDS——批次 A1+A2 落地的账）', (
     resolveKeybinding(ev(',', { ctrl: true }), c, currentPlatform())?.run(c);
     expect(c.calls).toEqual(['openSettings']);
   });
+  it('backlog §2 尾巴：bindings.audit 在册（电路类・⛔ 键位・run 走 canvasCmd 广播缝）', () => {
+    resetCommandsForTest();
+    registerCommands(IDE_COMMANDS);
+    const a = getCommand('bindings.audit');
+    expect(a, 'bindings.audit 在册').toBeTruthy();
+    expect(a?.category()).toBe('电路');
+    expect(a?.keybinding).toBeUndefined();
+    const cmds: string[] = [];
+    runCommand('bindings.audit', mkCtx({ canvasCmd: (cmd) => { cmds.push(cmd); } }));
+    expect(cmds).toEqual(['auditBindings']);
+  });
   it('editor.save＝局部作用域登记（全局处理器⛔ 拦它——closeGuard 合成 Ctrl+S 依赖 SourcePanel 监听）', () => {
     resetCommandsForTest();
     registerCommands(IDE_COMMANDS);

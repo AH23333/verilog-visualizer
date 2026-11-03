@@ -161,6 +161,14 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('电路'),
     run: (ctx) => ctx.canvasCmd('exportNetlist'),
   },
+  // backlog §2 尾巴：部件绑定按需审计（doc/沙盒画布接收臂——0 颗＝正面确认、N 颗＝warn sticky＋doc 模式带「写全配置」；
+  // 编译画布＝诚实拒单；画布格没开＝IdeShell ack-less warn——同族纪律 ⛔ 无声失败）
+  {
+    id: 'bindings.audit',
+    title: () => t('审计部件绑定'),
+    category: () => t('电路'),
+    run: (ctx) => ctx.canvasCmd('auditBindings'),
+  },
   // ── A2：设置入口（VS Code 习惯 Mod+,；菜单落「文件」组底＝Win/Linux 的 File▸Preferences 形）──
   {
     id: 'settings.open',

@@ -97,6 +97,22 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
       docStage: !!document.querySelector('.joint-js, .joint-paper, [class*=joint]'),
       text: document.body.innerText.replace(/\s+/g, ' ').slice(0, 260),
     }));
+    // backlog §2 尾巴：「审计部件绑定」命令的 doc 画布接收臂活证——vv-canvas-cmd 广播真接到
+    // SandboxCanvas（onCanvasCmd 当场 ack）＋审计结果上屏（[data-vv-notice] 那句审计文案）。
+    // demo.djs 种子 cells:[] ⇒ 0 命中 ⇒ 正面确认那句（确定性・⛔ 依赖部件表摆数据）。
+    // ⚠ 必须排在 [8] 之前：examples 成功支会抢画布格（dockview 只留活动视图）——那之后监听者
+    //   就⛔ 是这颗 doc 画布了。看见即点击摘掉那颗 notice（⛔ 留它罩后续格的落点——r60 那课）。
+    const auditShown16 = await page.evaluate(async () => {
+      let acked = false;
+      window.dispatchEvent(new CustomEvent('vv-canvas-cmd', { detail: { cmd: 'auditBindings', ack: () => { acked = true; } } }));
+      if (!acked) return 'noack';
+      for (let i = 0; i < 30; i++) {
+        const el = [...document.querySelectorAll('[data-vv-notice]')].find((n) => (n.textContent || '').includes('部件绑定审计'));
+        if (el) { el.click(); return 'shown'; }
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return 'none';
+    });
     // R403／W2：资源管理器节头「新建文件夹」活证（r369 [b2] 同链，unified 节）
     await page.click('[data-workbench-section="u"] [data-workbench-op-new-folder]');
     await page.waitForSelector('[role="dialog"] input', { timeout: 8000 });
@@ -343,6 +359,7 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     hard('[13] 问题面板落行：配置档告警长成面板行（≥3 行・声明档行在场・徽章计数）＋点行开到那颗档（W4／R417 活证）', cfgRows13 && !!projRowText13 && badge13 >= 3 && projActive13, 'rows=' + cfgRows13 + ' projRow=' + !!projRowText13 + ' badge=' + badge13 + ' active=' + projActive13);
     hard('[14] 统一树 .djs 右键角色两颗：「设为部件」真发 setDocRole 到宿主（doc/role 实参・回包被吃・错误脸零）＋.v 行反钉只长固化 ⛔ 长角色（W2·MAP#15 深验活证）', !!roleCall14 && roleCall14.args.doc === 'demo.djs' && roleCall14.args.role === 'part' && roleOk14 && roleErrClean14 && vRowShown14 && vRoleAbsent14 && perr.length === perr14, 'call=' + JSON.stringify(roleCall14).slice(0, 90) + ' ok=' + roleOk14 + ' errClean=' + roleErrClean14 + ' vRow=' + vRowShown14 + ' vRoleAbsent=' + vRoleAbsent14 + ' perr+=' + (perr.length - perr14));
     hard('[15] 统一树目录「复制→粘贴」：examples 夹右键复制＋demo.djs 行粘贴＝copyPath 真发到宿主（from/to 实参・回包 files 报整拷颗数被吃）＋树刷新后「examples 副本」夹行现形・错误脸零（W2·MAP#22 深验活证）', !!copyCall15 && copyCall15.args.from === 'examples' && copyCall15.args.to === 'examples 副本' && copyOk15 && dupRowShown15 && copyErrClean15 && perr.length === perr15, 'call=' + JSON.stringify(copyCall15 && copyCall15.args).slice(0, 90) + ' ok=' + copyOk15 + ' dupRow=' + dupRowShown15 + ' errClean=' + copyErrClean15 + ' perr+=' + (perr.length - perr15));
+    hard('[16] 「审计部件绑定」广播真接到 doc 画布接收臂：ack 当场＋审计结果上屏（backlog §2 尾巴活证）', auditShown16 === 'shown', 'audit=' + auditShown16);
     console.log(pass + ' PASS / ' + fail + ' FAIL');
     process.exit(fail === 0 ? 0 : 1);
   } catch (e) { console.log('  FAIL 闸炸 ::', String(e).slice(0, 160)); process.exitCode = 1; } finally { await browser.close().catch(() => {}); server.kill('SIGTERM'); }

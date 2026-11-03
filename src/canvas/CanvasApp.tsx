@@ -270,6 +270,10 @@ export default function CanvasApp() {
         case 'exportSvg': doExportSvg(); break;
         case 'exportJson': doExportJson(); break;
         case 'exportNetlist': doExportNetlist(); break;
+        case 'auditBindings':
+          // backlog §2 尾巴：编译画布真没有部件绑定可审——诚实拒单（⛔ 无声 ack 骗过命令回执）。
+          flash(t('编译画布没有部件绑定可审——请在电路文档画布里发起审计。'));
+          break;
       }
     });
     return off;

@@ -2150,6 +2150,16 @@ describe('W2／R419：duplicateFolder 目录分支——copyPath 递归核＋活
   });
 });
 
+describe('backlog §2 尾巴：bindings.audit 桌面壳入口——名册＋广播缝＋两头接收臂＋活证腿', () => {
+  it('缝/名册/双臂/[16] 全在册（串钉——跑通语义归 commandRegistry.test.ts g 段＋r402 [16]）', () => {
+    expect(read('src/app/ideBus.ts'), 'CanvasCmd 联合含 auditBindings').toContain("'auditBindings'");
+    expect(read('src/app/commands/definitions.ts'), 'bindings.audit 在册').toContain("id: 'bindings.audit'");
+    expect(read('src/components/SandboxCanvas.tsx'), 'doc/沙盒画布接收臂在场').toContain("cmd !== 'auditBindings'");
+    expect(read('src/canvas/CanvasApp.tsx'), '编译画布诚实拒单臂在场（⛔ 无声 ack）').toContain("case 'auditBindings'");
+    expect(read('tests/r402-open-doc-gate.cjs'), '活闸 [16] 腿在场').toContain("hard('[16]");
+  });
+});
+
 /* 批次 A-1／#202：主题 token 管线契约——单一真源三消费（CSS 变量层／--ide-* 别名层／Monaco 主题）。
    本块**真跑 registry 纯函数**（非读码字符串钉）：同源判据＝monacoThemeData 的颜色值逐颗等于
    THEME_TOKENS 同档值（R364 起 Monaco 与壳两层手写色各说各话的病根在此收口）。 */

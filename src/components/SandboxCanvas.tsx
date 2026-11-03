@@ -37,6 +37,7 @@ import { MemPortsModal } from './MemPortsModal';
 import IOPanel, { type IOHost } from './IOPanel';
 import { showInput, showConfirm } from '../app/quickInput/quickInputService';
 import { showNotice, type NoticeOptions } from '../app/notice';   // 批次⑤收编：浮动提示唯一实现（⛔ 第二套 toast）
+import { onCanvasCmd } from '../app/ideBus';   // backlog §2 尾巴：「审计部件绑定」命令的接收缝（bindings.audit→ideBus 广播→本组件臂）
 import PartSearchDialog from './PartSearchDialog';
 import ExprGenDialog from './ExprGenDialog';
 import {
@@ -294,6 +295,22 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     setGates([...parts, ...legacy]);
   }, []);
   const showToast = useCallback((msg: string, opts?: NoticeOptions) => { showNotice(msg, { timeoutMs: 2800, ...opts }); }, []);   // 批次⑤：唯一实现＝noticeService（2.8s 自退逐字保留）；批次⑩：opts 透传＝action/sticky 漏斗开闸
+  // backlog §2 尾巴：桌面壳「审计部件绑定」命令的画布接收臂（bindings.audit→ideBus 广播→这里）。
+  // 审计口径＝R146 横幅同款：现画布 cells＋当下绑定表实时审（doc 模式直吃 doc.initialBindings——
+  // ⛔ 走 effect 喂的模块快照，那条链落后两拍）。⛔ 无声：0 颗＝正面确认上屏，N 颗＝warn sticky，
+  // doc 模式另挂「写全配置」钮（与横幅 action 同源＝doc.onFixBindings）。
+  useEffect(() => {
+    const off = onCanvasCmd((cmd) => {
+      if (cmd !== 'auditBindings') return;
+      const cells = (paperRef.current?.model.getCells() ?? []).map((c: any) => ({ type: c.get('type'), celltype: c.get('celltype') }));
+      const hits = getBindingAudit(cells, docRef.current?.initialBindings ?? undefined);
+      if (!hits.length) { showToast(t('部件绑定审计：当前画布没有靠同名兜底、未录入配置的实例。'), { timeoutMs: 3500 }); return; }
+      const d = docRef.current;
+      showToast(t('部件绑定审计：{count} 个子部件实例靠同名兜底、未录入配置。', { count: hits.length }),
+        { severity: 'warn', sticky: true, action: d?.onFixBindings ? { label: t('写全配置'), run: () => { d.onFixBindings?.(hits); } } : undefined });
+    });
+    return off;
+  }, [showToast]);
   /**
    * M4 用部件即自动写配置：把「绑定名（celltype）→ 部件文件」记进**当前电路**的显式绑定。
    * 放置自定义部件成功后调用——本次解析结果当场显式化，日后同名部件漂移也不会换实现
