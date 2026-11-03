@@ -137,7 +137,13 @@ export function showNotice(text: string, options: NoticeOptions = {}): NoticeHan
     resolveClosed,
   };
   entries.push(entry);
-  while (entries.length > MAX_VISIBLE) dismissNotice(entries[0].id);
+  // 审查 P3：挤帽⛔ 不分 sticky——批次⑩接的「失败→重试」action 臂全靠 sticky 保住按钮，
+  // 瞬时连发 5+ 条普通 toast 就把重试入口无声挤走。优先挤最旧的非 sticky（timer!==null）；
+  // 全队都是 sticky 才挤最旧那颗（那是真没处放了——sticky 本就要求用户亲手关）。
+  while (entries.length > MAX_VISIBLE) {
+    const victim = entries.find((e) => e.timer !== null) ?? entries[0];
+    dismissNotice(victim.id);
+  }
   rebuild();
   notify();
   return { id: entry.id, dismiss: () => dismissNotice(entry.id), closed: entry.closed };
