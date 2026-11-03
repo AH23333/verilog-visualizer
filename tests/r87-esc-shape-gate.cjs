@@ -25,8 +25,15 @@ const TOTAL_FLOOR = 10;   // 波次四现场回读（2026-10-18，R150 退役 + 
                           // （8 处弹窗收口 + 2 处射程外：随 paper 重建那颗、MemoryViewModal 那颗）；
                           // 旧 13 里 3 处随 ExamplesDialog/SearchDialog/SettingsPanel/ShortcutsHelpDialog 退役消亡，
                           // BusWidthDialog/RebindDialog 两颗是拆分新增。低于这个数＝"删监听冒充修好",不许静默变绿。
+                          // 批次B 对账：ConfirmDialog 退役（颗并进 QuickInput 服务层）＋QuickInputLayer
+                          // onKeyDown 形 3 处 ⇒ 现场 13 处；下界仍 10（点名臂 [4] 才是精确尺）。
 
 const files = fs.readdirSync(path.join(ROOT, 'src/components')).filter((f) => f.endsWith('.tsx')).map((f) => `src/components/${f}`);
+// 批次B：QuickInput 服务层渲染面也在射程。它的 Esc 处理＝React onKeyDown（每渲染重绑，构造上无
+// 「依赖表吃父现成回调」病——主扫描的 addEventListener 判据看不见它），下面按 `e.key === 'Escape'`
+// 出现数单独计入点名臂 [4]；主扫描仍扫此文件＝⛔ 谁把 Esc 退回 window 监听＋依赖表带回调，照样抓。
+const QI_FILE = 'src/app/quickInput/QuickInputLayer.tsx';
+files.push(QI_FILE);
 function effectBlocks(src) {
   const out = [];
   for (let i = src.indexOf('useEffect('); i >= 0; i = src.indexOf('useEffect(', i + 1)) {
@@ -66,8 +73,11 @@ for (const f of files) {
     else out.push({ site, dep });
   }
 }
-const total = viol.length + fixed.length + out.length;
-console.log(`  [现场] Esc 关窗族共 ${total} 处：违规 ${viol.length}／已收口 ${fixed.length}／射程外 ${out.length}`);
+// 批次B：QuickInput 的 onKeyDown 形 Esc 计数（现 3 处：input/confirm/pick）。⛔ 与主扫描双计：
+// 病态形（若回潮）用 `ev.key` 写比较、经主扫描进 viol/fixed 桶，本计数只认 `e.key === 'Escape'`。
+const qiEsc = (fs.readFileSync(path.join(ROOT, QI_FILE), 'utf8').match(/e\.key === 'Escape'/g) || []).length;
+const total = viol.length + fixed.length + out.length + qiEsc;
+console.log(`  [现场] Esc 关窗族共 ${total} 处：违规 ${viol.length}／已收口 ${fixed.length + qiEsc}（含 QuickInput onKeyDown ${qiEsc}）／射程外 ${out.length}`);
 for (const v of viol) console.log(`    ★违规 ${v.site} 依赖表=${J(v.dep)}`);
 for (const v of fixed) console.log(`    已收口 ${v.site}`);
 for (const v of out) console.log(`    射程外 ${v.site} 依赖表=${J(v.dep)}`);
@@ -114,12 +124,15 @@ for (const rel of walkDir('src')) {
 // 按"哪个文件该有几处"逐颗点名 —— ⛔ 不钉行号（搬动就漂），也不钉那颗效果的变量名。
 // 波次四对账：ExamplesDialog/SearchDialog/SettingsPanel/ShortcutsHelpDialog/SandboxCanvas(位宽颗) 已随
 //   R150 退役 / PhaseC 拆分搬家；点名制不变——谁的颗点名谁（BusWidth/Rebind 为新一批）。
+// 批次B：ConfirmDialog 退役（删除确认并进 QuickInput 服务层）——颗改钉 QuickInputLayer 的 3 处 onKeyDown。
 const ROSTER = {
-  'BusWidthDialog.tsx': 1, 'ConfirmDialog.tsx': 1, 'ContextMenu.tsx': 1, 'DffPortsModal.tsx': 1,
+  'BusWidthDialog.tsx': 1, 'ContextMenu.tsx': 1, 'DffPortsModal.tsx': 1,
   'FsmTableModal.tsx': 1, 'MemPortsModal.tsx': 1, 'PartSearchDialog.tsx': 1, 'RebindDialog.tsx': 1,
+  'QuickInputLayer.tsx': 3,
 };
 const fixedByFile = {};
 for (const v of fixed) fixedByFile[v.site.split(':')[0]] = (fixedByFile[v.site.split(':')[0]] || 0) + 1;
+fixedByFile['QuickInputLayer.tsx'] = (fixedByFile['QuickInputLayer.tsx'] || 0) + qiEsc;   // 批次B：onKeyDown 形并进点名
 const rosterBad = Object.entries(ROSTER).filter(([f, n]) => (fixedByFile[f] || 0) !== n)
   .map(([f, n]) => `${f} 该 ${n} 处、实扫 ${fixedByFile[f] || 0}`);
 (rosterBad.length === 0 ? ok : bad)(
