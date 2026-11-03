@@ -1,10 +1,22 @@
 import { useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';   // R380：真拖拽（startDragging——VS Code 同款抓哪儿都能拖）
+
 import { t } from '../i18n';
 import { bridgeStatus, desktopInvoke, isDesktopShell, type ShellStatus } from '../lib/host/desktop';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 // 批次 A1：两级菜单不再手写两份数组——「文件/查看」项由命令注册表派生（勾态/when/分节线都在名册声明）。
 import { toMenuEntries, type CommandContext } from './commands';
+
+/** 真·窗口 API 在场判定：getCurrentWindow 读 `__TAURI_INTERNALS__.metadata.currentWindow`（v2 内管），
+ *  而假宿主只 mock `__TAURI__`（invoke 形状）——isDesktopShell 认前者，窗口内管缺席 ⇒ 批次⑧ 九颗
+ *  假宿主闸（r164/r163c/r195/r369/r370/r401/r402/r115/r135）当场炸壳的共因。本文件所有
+ *  getCurrentWindow 调用点⛔ 裸调，先过这道闸（真桌面壳内管必在场，判定不改变桌面行为）。 */
+const hasWindowApi = (): boolean => {
+  try {
+    return !!(window as unknown as { __TAURI_INTERNALS__?: { metadata?: { currentWindow?: { label?: string } } } })
+      .__TAURI_INTERNALS__?.metadata?.currentWindow;
+  } catch { return false; }
+};
 
 /**
  * R362／#202：自绘标题栏（35px・VS Code Dark Modern 形・decorations off 后系统框退役）——IdeShell 框架的一行：
@@ -65,7 +77,7 @@ export default function TitleBar({ ctx }: { ctx: CommandContext }) {
   // R422：最大化图标态——Rust 侧 vvh_window_control 真 toggle 窗口，前端此前写死 chrome-maximize（假）。
   //   订 Tauri onResized（最大化/还原都动尺寸）同步 isMaximized()；⛔ 轮询 IPC。非桌面壳（浏览器 dev）无 Tauri 窗口 API ⇒ 不订。
   useEffect(() => {
-    if (!isDesktopShell()) return;
+    if (!isDesktopShell() || !hasWindowApi()) return;   // 假宿主无窗口内管（见 hasWindowApi 档头）
     let live = true;
     const win = getCurrentWindow();
     const sync = (): void => {
@@ -141,7 +153,7 @@ export default function TitleBar({ ctx }: { ctx: CommandContext }) {
     return !el.closest('button, .tb-menu, [data-titlebar-command-center], a, input, select, textarea');
   };
   const onBarPointerDown = (e: React.PointerEvent<HTMLDivElement>): void => {
-    if (e.button !== 0 || !dragGap(e.target)) return;
+    if (e.button !== 0 || !dragGap(e.target) || !hasWindowApi()) return;
     getCurrentWindow().startDragging().catch((err: unknown) => { console.error('[TitleBar] startDragging 被拒：', err); });   // ⛔ 吞声——ACL 拒单要说出口
   };
   const onBarDoubleClick = (e: React.MouseEvent<HTMLDivElement>): void => {
