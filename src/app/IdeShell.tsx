@@ -5,13 +5,19 @@ import 'dockview-react/dist/styles/dockview.css';
 import { Tree, type NodeApi, type TreeApi } from 'react-arborist';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
-import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeReadAnyText, bridgeWriteTextFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, bridgeCheckConfigText, desktopInvoke, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
+import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeReadAnyText, bridgeWriteTextFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, bridgeCheckConfigText, bridgeChildrenOf, desktopInvoke, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { isReadonlyConfigDoc, isCheckableConfigDoc, notesToMarks } from '../lib/configMarks';   // R415→R416：四颗配置档的红线（判据在宿主，这里只管落点）
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import CanvasApp from '../canvas/CanvasApp';
 import CommandPalette, { type PaletteItem, type PaletteMode } from './CommandPalette';
 import { requestCanvasCmd, type CanvasCmd } from './ideBus';   // R401／I4   // R381：命令面板＋文件快开（cmdk）
 import { isVerilogPath } from '../../shared/verilogDomain';   // R388：读分流域界主人（shared 唯一一份）
+// 批次②：quick-open 文件域大脑（走树预算帽/MRU/rank 纯逻辑住 quickOpen.ts，本壳只接线）。
+import {
+  walkQuickOpenFiles, parseMru, touchMruList, mruWeight,
+  QUICKOPEN_MRU_KEY, QUICKOPEN_FILE_CAP, QUICKOPEN_DIR_CAP, type QuickOpenScan,
+} from './quickOpen';
+import { SCAN_DEPTH } from '../../shared/projectScan';   // 深度帽话术（判据正本＝projectScan，⛔ 第二把尺）
 import DocApp from '../doc/DocApp';
 import { requestIdeOpen, onIdeOpen } from './ideBus';
 import { showNotice } from './notice';   // R422：命令没人接时的明确反馈（⛔ 无声失败）
@@ -638,6 +644,8 @@ export default function IdeShell() {
   const [sources, setSources] = useState<SourcesList | null>(null);
   const [docs, setDocs] = useState<DocsList | null>(null);
   const [status, setStatus] = useState<ShellStatus | null>(null);
+  // 批次②：fsChanged 拨脏——quick-open 缓存在下次开面板时重走（增量化：⛔ 每拍事件后台重走全树）。
+  const quickDirty = useRef(true);
   const [sideErr, setSideErr] = useState<string | null>(null);
   // 侧栏显隐（活动栏「资源管理器」那颗点开/收起——VS Code 点同一颗图标折叠侧栏）。
   const [sideOpen, setSideOpen] = useState(true);
@@ -887,6 +895,7 @@ export default function IdeShell() {
       if (!d || d.vvh !== 'push' || d.op !== 'fsChanged') return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(reload, 300);
+      quickDirty.current = true;   // 批次②：走树缓存同拨脏（下次开 files 模重走）
       notifyFsTick();   // R423：清单层刷清单，源码格层各自对账（推送不带路径——每格读盘比基线，抖动闸住在各格）
     };
     window.addEventListener('message', onFsChanged);
@@ -924,7 +933,51 @@ export default function IdeShell() {
   };
   // R381／#202：命令面板＋文件快开（cmdk）——双模（Ctrl+Shift+P 命令／Ctrl+P 文件）；键表全走既有真通道。
   const [palette, setPalette] = useState<{ open: boolean; mode: PaletteMode }>({ open: false, mode: 'commands' });
-  const openPalette = (mode: PaletteMode): void => setPalette({ open: true, mode });
+  // 批次②：quick-open 文件域＝walkQuickOpenFiles（childrenOf 全树走＋四预算帽＋truncatedReason 点名）——
+  // 旧数据源（listSources/listDocs 编译域两份清单）退役：帽咬 200 颗在面板脸上不吭声、域外文件快开查无此件。
+  const paletteRef = useRef(palette);
+  paletteRef.current = palette;
+  const quickRef = useRef<{ files: string[]; scan: QuickOpenScan | null }>({ files: [], scan: null });
+  const quickRunId = useRef(0);
+  const [quickTick, setQuickTick] = useState(0);   // 缓存版本号（onBatch 节流＋走树收口拨）
+  const [mruList, setMruList] = useState<string[]>(() => { try { return parseMru(localStorage.getItem(QUICKOPEN_MRU_KEY)); } catch { return []; } });
+  const recordMru = (id: string): void => setMruList((prev) => {
+    const next = touchMruList(prev, id);
+    try { localStorage.setItem(QUICKOPEN_MRU_KEY, JSON.stringify(next)); } catch { /* 写不进＝本窗内仍生效（THEME_KEY 同档） */ }
+    return next;
+  });
+  const runQuickWalk = (): void => {
+    const my = ++quickRunId.current;
+    quickRef.current = { files: [], scan: null };
+    quickDirty.current = false;
+    let coalesce: ReturnType<typeof setTimeout> | null = null;
+    void walkQuickOpenFiles((p) => bridgeChildrenOf(p), {
+      onBatch: (b) => {
+        if (my !== quickRunId.current) return;   // 换根/重走＝旧腿的回流照丢（⛔ 旧根清单灌新根）
+        quickRef.current.files.push(...b);
+        // 面板开着才拨 tick，且 150ms 合流（⛔ 每波全量重排——用户没在看时走树零渲染）。
+        if (paletteRef.current.open && paletteRef.current.mode === 'files' && !coalesce) {
+          coalesce = setTimeout(() => { coalesce = null; setQuickTick((n) => n + 1); }, 150);
+        }
+      },
+      isCancelled: () => my !== quickRunId.current,
+    }).then((scan) => {
+      if (my !== quickRunId.current) return;
+      quickRef.current.scan = scan;
+      setQuickTick((n) => n + 1);
+    });
+  };
+  // 预热走树：工程根就位即开走（VS Code 文件索引同款——按下 Ctrl+P 时清单已在；换根＝旧腿按 runId 自灭）。
+  useEffect(() => {
+    if (!isDesktopShell() || !status?.projectRoot) return;
+    runQuickWalk();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [projectRoot]：runQuickWalk 只摸 ref/setState，随根挂载即够
+  }, [status?.projectRoot]);
+  const openPalette = (mode: PaletteMode): void => {
+    // 脏（fsChanged 来过）才重走——增量化刷新（⛔ 每次开面板都重走全树）。
+    if (mode === 'files' && isDesktopShell() && status?.projectRoot && quickDirty.current) runQuickWalk();
+    setPalette({ open: true, mode });
+  };
   // 批次 A2：设置面开合（settings.open 命令〔Mod+,〕／活动栏齿轮／「文件」菜单三路同一颗 settingsOpen）。
   const [settingsOpen, setSettingsOpen] = useState(false);
   // 批次 A1：命令上下文——每渲染重建（壳态真源仍在本组件，注册表⛔ 反向 import 壳），ctxRef 持最新：
@@ -969,13 +1022,38 @@ export default function IdeShell() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-  // 命令清单＝注册表投影（批次 A1：⛔ 硬编码数组——palette/菜单/键位三处消费同一张名册 definitions.ts）。
-  const paletteCommands: PaletteItem[] = toPaletteItems(ctx);
-  // 文件快开清单＝源码/文档整包（真 total 清单，⛔ 自己另拉第二套）。
-  const paletteFiles: PaletteItem[] = [
-    ...(sources?.sources ?? []).map((s) => ({ id: 'file:' + s, group: t('源码'), title: s, run: () => requestIdeOpen({ kind: 'src', path: s, name: s }) })),
-    ...(docs?.docs ?? []).map((d) => ({ id: 'doc:' + d, group: t('文档'), title: d, run: () => requestIdeOpen({ kind: 'doc', path: d, name: d }) })),
-  ];
+  // 命令清单＝注册表投影（批次 A1：⛔ 硬编码数组——palette/菜单/键位三处消费同一张名册 definitions.ts；
+  // 批次②：isChecked 上脸〔toPaletteItems 投影〕＋MRU 加权〔与文件同账——命令面板也抬「最近用过」〕）。
+  const paletteCommands: PaletteItem[] = toPaletteItems(ctx).map((it) => ({
+    ...it,
+    weight: mruWeight(it.id, mruList),
+    run: () => { recordMru(it.id); it.run(); },
+  }));
+  // 文件快开清单＝走树缓存（批次②：真实文件树——⛔ 编译域清单冒充完整；.djs 走 doc 档、
+  // 其余走 src 档〔SourcePanel 域分流：域内 readSource／域外 readAnyText，R388 既有〕）。
+  const paletteFiles: PaletteItem[] = useMemo(() => quickRef.current.files.map((rel) => {
+    const id = 'file:' + rel;
+    const isDoc = /\.djs$/i.test(rel);
+    return {
+      id,
+      group: isDoc ? t('文档') : t('文件'),
+      title: rel,
+      weight: mruWeight(id, mruList),
+      run: () => { recordMru(id); requestIdeOpen(isDoc ? { kind: 'doc', path: rel, name: rel } : { kind: 'src', path: rel, name: rel }); },
+    };
+  }),
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- quickTick＝缓存版本号（onBatch/走树收口拨），mruList＝台账版本
+  [quickTick, mruList]);
+  // 诚实注脚（search.rs 纪律的脸）：盘点中＝「已见几颗」；帽咬＝点名哪颗——⛔ 静默截断冒充完整。
+  const quickScan = quickRef.current.scan;
+  const quickNotice = !isDesktopShell() ? undefined
+    : !quickScan ? (quickRef.current.files.length > 0 ? t('文件清单盘点中（已见 {n} 颗）…', { n: quickRef.current.files.length }) : undefined)
+      : quickScan.truncated
+        ? quickScan.truncatedReason === 'files' ? t('工程很大——快开清单只盘到前 {n} 颗（文件帽 {cap}）。', { n: quickScan.files.length, cap: QUICKOPEN_FILE_CAP })
+          : quickScan.truncatedReason === 'dirs' ? t('工程很大——快开清单只走了 {n} 个目录就停了（目录帽 {cap}）。', { n: quickScan.visitedDirs, cap: QUICKOPEN_DIR_CAP })
+            : quickScan.truncatedReason === 'depth' ? t('有目录深过 {d} 层——快开清单没进那下面（深度帽）。', { d: SCAN_DEPTH })
+              : t('有目录超过宿主单目录清单帽——快开清单里那层只读出前一部分。')
+        : undefined;
   // R367／#202：单实例面板主人（openCanvas/openDoc/openWelcome）——canvas/doc 的面板 id 恒定
   // （字面量 'canvas'/'doc'，⛔ 变化 id 再开一格＝多 tab 回潮），已开＝retarget（panel.api.updateParameters
   // 换参数＋setTitle 换 tab 名）＋focus，面板⛔ 重开。
@@ -1331,7 +1409,7 @@ export default function IdeShell() {
         </div>
       )}
       {/* R381：命令面板/文件快开（cmdk Dialog——Esc 关、上下导航自带） */}
-      <CommandPalette open={palette.open} mode={palette.mode} commands={paletteCommands} files={paletteFiles} onClose={() => setPalette((v) => ({ ...v, open: false }))} />
+      <CommandPalette open={palette.open} mode={palette.mode} commands={paletteCommands} files={paletteFiles} notice={quickNotice} onClose={() => setPalette((v) => ({ ...v, open: false }))} />
       {/* R385：编辑器 tab 交互（中键关闭＋右键菜单四项——委托/菜单住 TabMenu）。关格全走
           panel.api.close() → dockview structure layout change → R383 既有 onDidLayoutChange
           防抖落盘链自动接住（dist 实读 onDidRemovePanel→"structure"）——⛔ 第二套写盘。 */}

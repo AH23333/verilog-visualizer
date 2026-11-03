@@ -1197,8 +1197,22 @@ describe('R381／#202：命令面板＋文件快开（cmdk 双模）', () => {
     expect(defsCode, 'Ctrl+P＝文件模在册').toContain("base: 'Mod+P'");
     expect(defsCode, 'Ctrl+B＝侧栏 toggle（VS Code 缺省）在册').toContain("base: 'Mod+B'");
     expect(shellCode, '命令接真通道：打开工程（ctx.openProject）').toContain("desktopInvoke('vvh_open_project')");
-    expect(shellCode, '文件快开走 ideBus src 档').toContain("kind: 'src', path: s");
-    expect(shellCode, '文件快开走 ideBus doc 档').toContain("kind: 'doc', path: d");
+    expect(shellCode, '文件快开走 ideBus src 档').toContain("kind: 'src', path: rel");
+    expect(shellCode, '文件快开走 ideBus doc 档').toContain("kind: 'doc', path: rel");
+  });
+  it('⑬d 批次②：双模数据源全真（命令＝注册表投影+勾态上脸；文件＝全树走＋预算帽点名＋防抖排序）', () => {
+    const shellCode = stripComments(shellR381L);
+    expect(shellCode, '文件域＝quickOpen 走树（⛔ 编译域清单冒充完整回潮）').toContain('walkQuickOpenFiles');
+    expect(shellCode.includes("id: 'file:' + s"), '旧 listSources 映射构造 ⛔ 回潮').toBe(false);
+    expect(shellCode, 'fsChanged 拨脏＝下次开面板重走（增量化刷新）').toContain('quickDirty.current = true');
+    expect(shellCode, 'MRU 台账持久化键在场').toContain('QUICKOPEN_MRU_KEY');
+    expect(shellCode, '诚实注脚递给面板').toContain('notice={quickNotice}');
+    expect(cpCode, '过滤收回自家（⛔ cmdk 缺省全量重扫）').toContain('shouldFilter={false}');
+    expect(cpCode, '输入防抖接线（⛔ 每键全量重排）').toContain('QUICKOPEN_DEBOUNCE_MS');
+    expect(cpCode, '排序＝rankQuickOpenItems（fuzzy+MRU+渲染预算）').toContain('rankQuickOpenItems');
+    expect(cpCode, '勾态上脸＝codicon-check（TitleBar 菜单同款手法）').toContain('codicon-check');
+    expect(cpCode, '截断/盘点注脚挂载点在场').toContain('data-workbench-quickopen-notice');
+    expect(stripComments(read('src/app/commands/index.ts')), 'isChecked 投影进 palette（⛔ 勾态只住菜单）').toContain('d.isChecked(ctx)');
   });
   it('⑬c 中框真钮：点击开面板＋死占位 title 退役', () => {
     const tbCode = stripComments(tbR381L);

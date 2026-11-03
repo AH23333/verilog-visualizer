@@ -701,7 +701,7 @@ export const EN: Record<string, string> = {
   '在源码格打开': 'Open in source editor',
   '工程目录：{root}': 'Project folder: {root}',
   '工程目录里还没有可列的文件。': 'No files to list in this project folder yet.',
-  '源码': 'Sources',
+  // 批次②：'源码' 键退役——快开文件域换全树走树后唯一使用点消失（完备性闸点名孤儿；⛔ 留孤儿装有人用）。
   '文档': 'Documents',
   '读取中…': 'Loading…',
   '源码没能读出来：': 'Could not read this source: ',
@@ -719,6 +719,12 @@ export const EN: Record<string, string> = {
   '展开 diff（共 {n} 行）': 'Expand diff ({n} lines)',
   '收起 diff': 'Collapse diff',
   '按名称转到文件…': 'Go to file by name…',
+  // 批次②：quick-open 诚实注脚（盘点中/四帽点名——search.rs 纪律的脸；⛔ 静默截断冒充完整）。
+  '文件清单盘点中（已见 {n} 颗）…': 'Indexing files… ({n} so far)',
+  '工程很大——快开清单只盘到前 {n} 颗（文件帽 {cap}）。': 'Large project — quick open indexed only the first {n} files (file cap {cap}).',
+  '工程很大——快开清单只走了 {n} 个目录就停了（目录帽 {cap}）。': 'Large project — quick open stopped after {n} directories (directory cap {cap}).',
+  '有目录深过 {d} 层——快开清单没进那下面（深度帽）。': 'Some directories are deeper than {d} levels — quick open did not descend into them (depth cap).',
+  '有目录超过宿主单目录清单帽——快开清单里那层只读出前一部分。': 'A directory exceeded the host per-directory listing cap — quick open only read part of it.',
   '键入命令名…': 'Type a command name…',
   '没有匹配的项': 'No matching items',
   '切换资源管理器': 'Toggle Explorer',
