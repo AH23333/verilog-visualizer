@@ -879,7 +879,8 @@ describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘
     expect(spBody, '保存前对账摆三选一（showPick——⛔ 静默盖）').toContain('showPick(conflictPickOptions(');
     expect(spBody, '重载保光标/滚动（saveViewState/restoreViewState）').toContain('ed.saveViewState()');
     expect(spBody, '重载整写期间压脏重算（⛔ 中途闪 ●）').toContain('suppressDirtySyncRef.current = true;');
-    expect(spBody, '弹窗在显不叠第二张（标需再核实）').toContain('if (askOpenRef.current) { recheckRef.current = true; return; }');
+    // 批次④：同判据加宽——closeGuard dialog 在场也走「标需再核实」让路（两套模态⛔ 同时出）。
+    expect(spBody, '弹窗在显不叠第二张（标需再核实）').toContain('if (askOpenRef.current || isCloseGuardDialogOpen()) { recheckRef.current = true; return; }');
     // 壳侧：fsChanged 扇出第二腿＋ctx.reloadActiveSource（ack 总线，没人接＝notice）。
     expect(shellCode, 'fsChanged 消费端扇出 notifyFsTick').toContain('notifyFsTick();');
     expect(shellCode, 'ctx.reloadActiveSource＝ack 失败给明确反馈（⛔ 无声失败）').toContain('reloadActiveSource: () => { if (!requestSourceReload()) showNotice(');
