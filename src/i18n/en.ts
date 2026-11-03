@@ -948,6 +948,10 @@ export const EN: Record<string, string> = {
   '编辑器里未保存的改动会丢失': 'Unsaved edits in the editor will be lost',
   '下次改动还会再问': 'You will be asked again on the next change',
   '盘上这份文件读不出来了（可能已被删除或替换）：': 'Cannot read this file from disk (it may have been deleted or replaced): ',
+  // 批次④：读腿炸的三态实话（判据＝externalChange.classifyDiskError 咬 os error 编号）
+  '这份文件在盘上已经没有了（被删或改名）——编辑器里那份还在，保存会把它重新建出来。': 'This file is gone from disk (deleted or renamed) — your editor copy is still here; saving will recreate it.',
+  '这个路径现在是目录、不是文件——编辑器里那份还在，保存会失败。': 'This path is now a directory, not a file — your editor copy is still here; saving will fail.',
+  '这份现在是二进制文件，文本读不回来——编辑器里那份还在；保存会用文本盖掉它。': 'This file is now binary and cannot be read as text — your editor copy is still here; saving would overwrite it with text.',
   '{name} 盘上已被外部修改，已重新加载。': '{name} was modified on disk; reloaded.',
   '{name} 已重新加载。': '{name} reloaded.',
   '没有可重载的活动源码格。': 'No active source editor to reload.',

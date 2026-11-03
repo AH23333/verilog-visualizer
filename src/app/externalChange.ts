@@ -23,6 +23,40 @@
 import { t } from '../i18n';
 import type { PickBoxOptions, QuickPickItem } from './quickInput/quickInputService';
 
+// ── 批次④：读腿炸的三态判定（文件被删／换成目录／变二进制）──────────────
+//
+// 判据来源＝宿主回包的 OS 错误尾注：Rust std 的 io::Error Display 恒带 `(os error N)`，
+// 与系统语言无关（中文 Windows 上消息本体会本地化，编号不会）——所以尺咬编号不咬句子。
+//   os error 2  ＝找不到文件（被删/改名）；os error 5＝拒绝访问（Windows 读目录的形）；
+//   os error 21＝Is a directory（Unix 读目录的形）；`stream did not contain valid UTF-8`＝
+//   std 自产（域内 .v 变二进制）；宿主自家「是二进制文件」句（readAnyText NUL 探针拒单）与
+//   `[API_TOO_LARGE]`/超帽＝自家产、本地化免疫。⚠ 21 含 "os error 2" 前缀——\b 定界防串咬。
+
+export type DiskErrorKind = 'deleted' | 'directory' | 'binary' | 'tooLarge' | 'unknown';
+
+export function classifyDiskError(whyText: string): DiskErrorKind {
+  if (whyText.includes('是二进制文件') || whyText.includes('valid UTF-8')) return 'binary';
+  if (whyText.includes('[API_TOO_LARGE]') || whyText.includes('超帽')) return 'tooLarge';
+  if (/\bos error 5\b/.test(whyText) || /\bos error 21\b/.test(whyText)) return 'directory';
+  if (/\bos error 2\b/.test(whyText)) return 'deleted';
+  return 'unknown';
+}
+
+/** 三态各给一句「编辑器里那份还在＋保存会发生什么」的实话（⛔ 拿 OS 原文糊用户）；
+ *  判不出（unknown/tooLarge）＝沿用旧通用句＋原始报错附后（诚实腿不裁）。 */
+export function diskGoneMessage(kind: DiskErrorKind, whyText: string): string {
+  switch (kind) {
+    case 'deleted':
+      return t('这份文件在盘上已经没有了（被删或改名）——编辑器里那份还在，保存会把它重新建出来。');
+    case 'directory':
+      return t('这个路径现在是目录、不是文件——编辑器里那份还在，保存会失败。');
+    case 'binary':
+      return t('这份现在是二进制文件，文本读不回来——编辑器里那份还在；保存会用文本盖掉它。');
+    default:
+      return t('盘上这份文件读不出来了（可能已被删除或替换）：') + whyText;
+  }
+}
+
 // ── 内容指纹 ─────────────────────────────────────────────────────────────
 
 /** FNV-1a 32bit（offset basis 2166136261、prime 16777619；Math.imul 保 32bit 回绕）。 */
