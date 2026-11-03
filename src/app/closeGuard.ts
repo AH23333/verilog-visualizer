@@ -20,6 +20,10 @@
 import type { DockviewApi, IDockviewPanel } from 'dockview-react';
 import { t } from '../i18n';
 import { showNotice } from './notice';
+// 批次④：与 quickInput 模态互斥——外部改动三选一（showPick，z2100）与本守卫 dialog（z40000）
+// 同时出＝用户被夹住（焦点互抢、底下那张看不见还得答）。守卫侧两条腿：开自己前先等 quickInput 空闲；
+// 合成 Ctrl+S 的等待轮询在用户正对着冲突框做决定时⛔ 计超时（误报「没能保存」）。
+import { getActiveRequest, subscribeQuickInput } from './quickInput/quickInputService';
 
 /** 脏真源在标题上的投影前缀（SourcePanel syncDirtyTitle 写、本守卫读）。 */
 const DIRTY_MARK = '● ';
@@ -41,10 +45,24 @@ function panelName(panel: IDockviewPanel): string {
 //    ⛔ 走 React state 往返；皮与 approvalClient/statusDock 同族：内联样式＋--ide-* 令牌带回落）──
 
 let dialogQueue: Promise<unknown> = Promise.resolve();
+// 批次④：本守卫 dialog 在场标志（消费端＝IdeShell 的 watch 对账腿——它开着时⛔ 再摆三选一）。
+let dialogVisible = false;
+export function isCloseGuardDialogOpen(): boolean { return dialogVisible; }
 
-/** 串行弹问（两脏格同被点 × ＝两 dialog 排队，⛔ 叠罗汉）。 */
+/** quickInput 队列空闲才放行（队首结算后 getActiveRequest 回 null＝下一颗也没排着）。 */
+function whenQuickInputIdle(): Promise<void> {
+  if (!getActiveRequest()) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const un = subscribeQuickInput(() => {
+      if (!getActiveRequest()) { un(); resolve(); }
+    });
+  });
+}
+
+/** 串行弹问（两脏格同被点 × ＝两 dialog 排队，⛔ 叠罗汉；批次④：排队腿先等 quickInput 空闲——
+ *  外部改动冲突框开着时本 dialog⛔ 压上去）。 */
 function askDirtyClose(name: string): Promise<CloseChoice> {
-  const run = dialogQueue.then(() => openDialog(name));
+  const run = dialogQueue.then(async () => { await whenQuickInputIdle(); return openDialog(name); });
   dialogQueue = run.catch(() => undefined);
   return run;
 }
@@ -83,6 +101,7 @@ function openDialog(name: string): Promise<CloseChoice> {
     const finish = (choice: CloseChoice): void => {
       document.removeEventListener('keydown', onEsc, true);
       overlay.remove();
+      dialogVisible = false;
       resolve(choice);
     };
     const onEsc = (e: KeyboardEvent): void => {
@@ -102,19 +121,23 @@ function openDialog(name: string): Promise<CloseChoice> {
     overlay.append(box);
     document.addEventListener('keydown', onEsc, true);
     document.body.appendChild(overlay);
+    dialogVisible = true;
     saveBtn.focus();
   });
 }
 
 // ── 保存：复用 Ctrl+S 真路径（⛔ 直写盘旁路）──
 
-/** focus 该格→派合成 Ctrl+S（SourcePanel 的 window keydown 主人收货落盘）→轮询标题 ● 消失。 */
+/** focus 该格→派合成 Ctrl+S（SourcePanel 的 window keydown 主人收货落盘）→轮询标题 ● 消失。
+ *  批次④：保存链可能摆出外部改动三选一（save 语境）——用户还在框前做决定时⛔ 计超时
+ *  （5s 到点误报「没能保存」，答完却真存了＝两张皮）；框结算后（保存成/中止）再按常理收口。 */
 async function savePanelViaCtrlS(panel: IDockviewPanel): Promise<boolean> {
   panel.focus();
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true }));
-  const deadline = Date.now() + 5000;
-  while (Date.now() < deadline) {
+  let deadline = Date.now() + 5000;
+  while (Date.now() < deadline || getActiveRequest()) {
     if (!isDirtyPanel(panel)) return true;
+    if (getActiveRequest()) deadline = Math.max(deadline, Date.now() + 5000);
     await new Promise((r) => window.setTimeout(r, 80));
   }
   return !isDirtyPanel(panel);
