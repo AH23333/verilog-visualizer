@@ -11,6 +11,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import GateHarness from "./GateHarness";
+import QuickInputLayer from "../app/quickInput/QuickInputLayer";
 import ErrorBoundary from "../components/ErrorBoundary";
 import { LocaleLive } from "../i18n/useLocale";
 import "../index.css";
@@ -22,7 +23,7 @@ initLocale();   // i18n：宿主 meta → 缺省 zh-CN（I18N_DESIGN §一）
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <ErrorBoundary>
-      <LocaleLive render={() => <GateHarness />} />
+      <LocaleLive render={() => (<><GateHarness /><QuickInputLayer /></>)} />
     </ErrorBoundary>
   </React.StrictMode>,
 );

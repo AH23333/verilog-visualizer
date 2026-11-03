@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import DocApp from "./DocApp";
+import QuickInputLayer from "../app/quickInput/QuickInputLayer";
 import ErrorBoundary from "../components/ErrorBoundary";
 import { LocaleLive } from "../i18n/useLocale";
 import "../index.css";
@@ -12,7 +13,7 @@ import { bootLocale } from "../lib/host/locale";
 void bootLocale().finally(() => ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <ErrorBoundary>
-      <LocaleLive render={() => <DocApp />} />
+      <LocaleLive render={() => (<><DocApp /><QuickInputLayer /></>)} />
     </ErrorBoundary>
   </React.StrictMode>,
 ));
