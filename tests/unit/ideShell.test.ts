@@ -644,10 +644,10 @@ describe('R369／#202：⑨ explorer 文件操作（树行右键菜单・新建/
     expect(shellCode, '工程根（status 桥读数）下传（复制路径拼绝对路径用）').toContain('projectRoot={status?.projectRoot ?? null}');
   });
 
-  it('⑨b 菜单按节点种类分流（文件夹四项/叶子三项）＋R241 稳定锚＋现成件复用＋⛔ window.confirm/prompt/alert', () => {
+  it('⑨b 菜单按节点种类分流（文件夹四项/叶子三项）＋R241 稳定锚＋对话框走 QuickInput 服务层＋⛔ window.confirm/prompt/alert', () => {
     expect(opsCode, '菜单复用画布现成件（ContextMenu——fixed 定位，.ide-sidebar 非 fixed 包含块）').toContain('<ContextMenu x={menu.x}');
-    expect(opsCode, '输入框复用现成件（PromptDialog——主干预选白得）').toContain('<PromptDialog');
-    expect(opsCode, '确认框复用现成件（ConfirmDialog——data-vv-ok/cancel 锚白得）').toContain('<ConfirmDialog');
+    expect(opsCode, '输入框走 QuickInput 服务层（showInput——主干预选白得）').toContain('showInput(');
+    expect(opsCode, '确认框走 QuickInput 服务层（showConfirm——data-vv-ok/cancel 锚白得）').toContain('showConfirm(');
     expect(opsCode, '菜单身份锚（data-menu-id——按它认「弹的是哪张菜单」）').toContain('menuId="explorer-ops"');
     // 分流（slice 定界——⛔ 永真形状）：dir: 分支四项；叶子分支三项。任务矩阵：文件夹⛔ 复制路径、
     // 叶子⛔ 新建（新建只长在文件夹与节头）。

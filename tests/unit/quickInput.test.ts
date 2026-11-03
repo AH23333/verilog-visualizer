@@ -75,6 +75,19 @@ describe('quickInput 服务层 store（模块级单例队列）', () => {
     await expect(p2).resolves.toBeUndefined();
   });
 
+  it('showConfirm.update：原地换文案（两段式删除「数不清→真话」），已结算＝no-op ⛔ 复活', async () => {
+    const h = showConfirm({ title: '永久删除 a/？', message: '数不清里面有几项' });
+    h.update({ message: '会连里面的 3 项一起删掉' });
+    const req = getActiveRequest();
+    expect(req?.kind).toBe('confirm');
+    if (req?.kind === 'confirm') expect(req.o.message).toBe('会连里面的 3 项一起删掉');
+    finishRequest(req!, true);
+    await expect(h).resolves.toBe(true);
+    // 结算后再 update＝no-op（⛔ 把已关的框弹回来）
+    h.update({ message: '不该再出现' });
+    expect(getActiveRequest()).toBeNull();
+  });
+
   it('subscribe：入队与结算各通知一次（快照变即回调）', () => {
     let calls = 0;
     const off = subscribeQuickInput(() => { calls++; });

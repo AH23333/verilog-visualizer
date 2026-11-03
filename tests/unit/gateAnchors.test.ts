@@ -160,9 +160,10 @@ describe('R204 台账锚闸：活闸选择器纪律（#153）', () => {
     //   copy-path）住 src/app/ExplorerOps.tsx 的 menuItems——r369 那颗活闸按它认项，名单随刀涨。
     const prod = ['src/components/SandboxCanvas.tsx', 'src/canvas/CanvasApp.tsx', 'src/lib/sandboxCellMenu.ts', 'src/app/ExplorerOps.tsx']
       .map((f) => read(f)).join('\n');
-    const dialog = read('src/components/ConfirmDialog.tsx');
-    expect(dialog, 'ConfirmDialog ⛔ data-vv-ok 锚（R241 对话框稳定锚失守）').toContain('data-vv-ok');
-    expect(dialog, 'ConfirmDialog ⛔ data-vv-cancel 锚').toContain('data-vv-cancel');
+    // 批次B：ConfirmDialog 已并入 QuickInput 服务层——ok/cancel 锚改钉渲染面（QuickInputLayer）。
+    const dialog = read('src/app/quickInput/QuickInputLayer.tsx');
+    expect(dialog, 'QuickInputLayer ⛔ data-vv-ok 锚（R241 对话框稳定锚失守）').toContain('data-vv-ok');
+    expect(dialog, 'QuickInputLayer ⛔ data-vv-cancel 锚').toContain('data-vv-cancel');
     // R244（#153 第二子）：FileBinding / BusWidth 的确定·取消同族补锚——改按钮文案不再炸 r84/r30/r31。
     const fileBinding = read('src/components/SandboxFileBindingDialog.tsx');
     expect(fileBinding, 'SandboxFileBindingDialog ⛔ data-vv-ok/data-vv-cancel（R244）').toMatch(/data-vv-ok[\s\S]*data-vv-cancel|data-vv-cancel[\s\S]*data-vv-ok/);

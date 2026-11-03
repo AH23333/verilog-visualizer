@@ -157,11 +157,30 @@ export function showInput(o: InputBoxOptions): Promise<string | undefined> {
   });
 }
 
+/** showConfirm 的句柄：await 即结果；update 原地换文案——两段式删除确认（先摆「数不清」，
+ *  直读回来换真话）靠它，⛔ 关旧弹新（焦点/选区不闪）。请求已结算（用户已答/已取消）＝
+ *  no-op（⛔ 复活一张已关的框——旧 React-state 形态「取消后计数回来又重弹」的隐性 bug 随迁收掉）。 */
+export interface ConfirmRequestHandle extends Promise<boolean> {
+  update(patch: Partial<ConfirmBoxOptions>): void;
+}
+
 /** 弹确认框；确认回 true，取消回 false。 */
-export function showConfirm(o: ConfirmBoxOptions): Promise<boolean> {
-  return new Promise<boolean>((resolve) => {
-    queue.push({ id: ++seq, kind: 'confirm', o, resolve });
+export function showConfirm(o: ConfirmBoxOptions): ConfirmRequestHandle {
+  let reqId = 0;
+  const promise = new Promise<boolean>((resolve) => {
+    reqId = ++seq;
+    queue.push({ id: reqId, kind: 'confirm', o, resolve });
     notify();
+  });
+  return Object.assign(promise, {
+    update(patch: Partial<ConfirmBoxOptions>): void {
+      const i = queue.findIndex((r) => r.id === reqId);
+      if (i < 0) return;
+      const r = queue[i];
+      if (r.kind !== 'confirm') return;
+      queue[i] = { ...r, o: { ...r.o, ...patch } };
+      notify();
+    },
   });
 }
 
