@@ -30,6 +30,17 @@ function trapTab(e: RKeyboardEvent, panelRef: { current: HTMLElement | null }): 
   else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
 }
 
+/** 焦点归还主人（批次③ a11y 硬指标——VS Code quick-input 关掉后焦点回触发元素）：
+ *  **首渲染**（DOM 改动前）记下当时焦点——⛔ 放 effect 里记（各 View 的延时 focus 已把焦点抢走，
+ *  记到的＝弹框自己）；卸载时原件还在文档才归还（触发钮可能已随重渲染消失＝跳过，⛔ 空转）。 */
+function useFocusReturn(id: number) {
+  const prev = useRef<Element | null>(typeof document !== 'undefined' ? document.activeElement : null);
+  useEffect(() => () => {
+    const el = prev.current as HTMLElement | null;
+    if (el && document.contains(el) && typeof el.focus === 'function') el.focus();
+  }, [id]);
+}
+
 const overlayStyle: CSSProperties = { background: 'var(--bg-overlay)' };
 const panelStyle: CSSProperties = { background: 'var(--menu-bg)', borderColor: 'var(--border)' };
 const inputStyle: CSSProperties = {
@@ -77,16 +88,19 @@ function InputView({ o, onDone }: { o: InputBoxOptions; onDone: (v: string | und
           {o.title && <span className="text-[var(--fs-lg)] font-semibold" style={{ color: 'var(--text)' }}>{o.title}</span>}
         </div>
         <div className="px-5 pb-4 flex flex-col gap-2">
-          {o.prompt && <label className="text-[var(--fs-sm)]" style={{ color: 'var(--text-secondary)' }}>{o.prompt}</label>}
+          {o.prompt && <label htmlFor="qi-input" className="text-[var(--fs-sm)]" style={{ color: 'var(--text-secondary)' }}>{o.prompt}</label>}
           <input
+            id="qi-input"
             ref={inputRef}
             value={value}
             placeholder={o.placeHolder}
+            aria-invalid={error ? 'true' : undefined}
+            aria-describedby={error ? 'qi-error' : undefined}
             style={{ ...inputStyle, borderColor: error ? 'var(--danger)' : 'var(--input-border)' }}
             onChange={(e) => { setValue(e.target.value); setError(null); }}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }}
           />
-          {error && <span className="text-[var(--fs-sm)]" style={{ color: 'var(--danger)' }}>{error}</span>}
+          {error && <span id="qi-error" role="alert" className="text-[var(--fs-sm)]" style={{ color: 'var(--danger)' }}>{error}</span>}
           <div className="flex justify-end gap-2 mt-2">
             <button data-vv-cancel="" onClick={() => onDone(undefined)}
               className="px-4 h-[28px] rounded-md border cursor-pointer text-[var(--fs-md)]" style={btnGhost}>
@@ -171,14 +185,19 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
         onKeyDown={(e) => trapTab(e, panelRef)}>
         {o.title && <div className="px-4 pt-3 pb-1"><span className="text-[var(--fs-md)] font-semibold" style={{ color: 'var(--text)' }}>{o.title}</span></div>}
         <div className="px-3 py-2" style={{ borderBottom: '1px solid var(--border)' }}>
+          {/* 批次③：组合框语义照 cmdk/WAI-ARIA 档——input＝combobox 指 listbox，活动行走
+              aria-activedescendant（焦点恒住输入框，⛔ 每拍把 DOM 焦点搬列表行）。 */}
           <input ref={inputRef} value={query} placeholder={o.placeHolder} style={inputStyle}
+            role="combobox" aria-expanded="true" aria-controls="qi-list" aria-autocomplete="list"
+            aria-activedescendant={items[index] ? `qi-opt-${items[index]!.id}` : undefined}
             onChange={(e) => { setQuery(e.target.value); setIndex(0); }} onKeyDown={onKey} />
         </div>
-        <div className="overflow-y-auto" style={{ maxHeight: 320 }}>
+        <div id="qi-list" role="listbox" aria-label={o.title ?? 'pick'} className="overflow-y-auto" style={{ maxHeight: 320 }}>
           {items.length === 0
             ? <div className="px-4 py-6 text-center text-[var(--fs-md)]" style={{ color: 'var(--text-muted)' }}>{t('没有匹配的项')}</div>
             : items.map((it, i) => (
-              <button key={it.id} data-quick-pick-item={it.id} onClick={() => pick(it)}
+              <button key={it.id} id={`qi-opt-${it.id}`} role="option" aria-selected={i === index}
+                data-quick-pick-item={it.id} onClick={() => pick(it)}
                 onMouseEnter={() => setIndex(i)}
                 className="w-full text-left px-4 py-2 cursor-pointer border-0 block"
                 style={{ background: i === index ? 'var(--surface-hover)' : 'transparent', color: 'var(--text)' }}>
@@ -194,6 +213,7 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
 }
 
 function ActiveView({ req }: { req: NonNullable<ReturnType<typeof getActiveRequest>> }): ReactNode {
+  useFocusReturn(req.id);   // 批次③：三模（input/confirm/pick）共用一颗归还主人（key＝req.id 换请求重记）
   if (req.kind === 'input') return <InputView o={req.o} onDone={(v) => finishRequest(req, v)} />;
   if (req.kind === 'confirm') return <ConfirmView o={req.o} onDone={(v) => finishRequest(req, v)} />;
   return <PickView o={req.o} onDone={(v) => finishRequest(req, v)} />;
