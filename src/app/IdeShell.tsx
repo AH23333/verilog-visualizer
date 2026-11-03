@@ -1298,21 +1298,25 @@ export default function IdeShell() {
         {/* 活动栏（48px・真功能钮）：资源管理器 toggle／AI 面板 toggle／栏底主题切换——⛔ 假装饰图标。 */}
         <nav className="ide-activitybar" data-workbench-activitybar>
           <button className={'ide-ab-btn' + (sideOpen && sideView === 'explorer' ? ' ide-ab-active' : '')} data-workbench-toggle-sidebar
-            title={t('资源管理器')} onClick={() => { if (sideView !== 'explorer') { setSideView('explorer'); setSideOpen(true); } else setSideOpen((v) => !v); }}><span className="codicon codicon-files" /></button>
+            title={t('资源管理器')} aria-label={t('资源管理器')} aria-expanded={sideOpen && sideView === 'explorer'}
+            onClick={() => { if (sideView !== 'explorer') { setSideView('explorer'); setSideOpen(true); } else setSideOpen((v) => !v); }}><span className="codicon codicon-files" /></button>
           {/* 批次 C1：搜索视图真按钮（VS Code 同位同形）——点同一颗收起侧栏；search.focus〔Ctrl+Shift+F〕走 openSearchView（开＋聚焦）。 */}
           <button className={'ide-ab-btn' + (sideOpen && sideView === 'search' ? ' ide-ab-active' : '')} data-workbench-toggle-search
-            title={t('搜索')} onClick={toggleSearchView}><span className="codicon codicon-search" /></button>
+            title={t('搜索')} aria-label={t('搜索')} aria-expanded={sideOpen && sideView === 'search'}
+            onClick={toggleSearchView}><span className="codicon codicon-search" /></button>
           <button className={'ide-ab-btn' + (auxOpen ? ' ide-ab-active' : '')} data-workbench-toggle-aux
-            title={t('AI 面板')} onClick={toggleAux}><span className="codicon codicon-hubot" /></button>
+            title={t('AI 面板')} aria-label={t('AI 面板')} aria-expanded={auxOpen}
+            onClick={toggleAux}><span className="codicon codicon-hubot" /></button>
           {/* R382：底面板 toggle（codicon-layout-panel＝@vscode/codicons 真名——活动栏四路开关之一）。 */}
           <button className={'ide-ab-btn' + (panelOpen ? ' ide-ab-active' : '')} data-workbench-toggle-panel
-            title={t('面板')} onClick={() => setPanelOpen((v) => !v)}><span className="codicon codicon-layout-panel" /></button>
+            title={t('面板')} aria-label={t('面板')} aria-expanded={panelOpen}
+            onClick={() => setPanelOpen((v) => !v)}><span className="codicon codicon-layout-panel" /></button>
           <div className="ide-ab-spacer" />
-          <button className="ide-ab-btn" data-ide-toggle-theme title={t('切换主题')} onClick={toggleTheme}>
+          <button className="ide-ab-btn" data-ide-toggle-theme title={t('切换主题')} aria-label={t('切换主题')} onClick={toggleTheme}>
             <span className="codicon codicon-color-mode" />
           </button>
           {/* 批次 A2：设置入口——与 settings.open 命令〔Mod+,〕、「文件」菜单同一颗 openSettings（⛔ 第二套开法）。 */}
-          <button className="ide-ab-btn" data-workbench-open-settings title={t('设置')} onClick={ctx.openSettings}>
+          <button className="ide-ab-btn" data-workbench-open-settings title={t('设置')} aria-label={t('设置')} onClick={ctx.openSettings}>
             <span className="codicon codicon-gear" />
           </button>
         </nav>
