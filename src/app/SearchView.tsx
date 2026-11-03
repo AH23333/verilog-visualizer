@@ -78,6 +78,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
           ref={inputRef}
           className="ide-search-input"
           data-workbench-search-input
+          aria-label={t('在工程中搜索')}
           placeholder={t('在工程中搜索')}
           value={session.query}
           onChange={(e) => onPatch({ query: e.target.value })}
@@ -85,13 +86,13 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
         />
         <div className="ide-search-toggles">
           <button type="button" className={'ide-search-toggle' + (session.opts.caseSensitive ? ' ide-search-toggle-on' : '')}
-            title={t('区分大小写')} data-workbench-search-case onClick={() => toggle('caseSensitive')}>
+            title={t('区分大小写')} aria-label={t('区分大小写')} aria-pressed={session.opts.caseSensitive} data-workbench-search-case onClick={() => toggle('caseSensitive')}>
             <span className="codicon codicon-case-sensitive" /></button>
           <button type="button" className={'ide-search-toggle' + (session.opts.regex ? ' ide-search-toggle-on' : '')}
-            title={t('正则表达式')} data-workbench-search-regex onClick={() => toggle('regex')}>
+            title={t('正则表达式')} aria-label={t('正则表达式')} aria-pressed={session.opts.regex} data-workbench-search-regex onClick={() => toggle('regex')}>
             <span className="codicon codicon-regex" /></button>
           <button type="button" className={'ide-search-toggle' + (session.opts.wholeWord ? ' ide-search-toggle-on' : '')}
-            title={t('全词匹配')} data-workbench-search-word onClick={() => toggle('wholeWord')}>
+            title={t('全词匹配')} aria-label={t('全词匹配')} aria-pressed={session.opts.wholeWord} data-workbench-search-word onClick={() => toggle('wholeWord')}>
             <span className="codicon codicon-whole-word" /></button>
         </div>
       </div>
