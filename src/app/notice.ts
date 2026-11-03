@@ -27,6 +27,9 @@ function ensureRoot(): HTMLDivElement {
   if (root) return root;
   root = document.createElement('div');
   root.setAttribute('data-vv-notice-stack', '');
+  // 批次③ a11y：持久 aria-live 活区（toast 结点的 role 是 insert 之后才挂的，单靠隐式 aria-live
+  // 在部分读屏里不播报——容器常驻 polite 兜底；VS Code 通知同款做法）。
+  root.setAttribute('aria-live', 'polite');
   root.style.cssText =
     'position:fixed;right:16px;bottom:34px;z-index:41000;display:flex;flex-direction:column;' +
     'align-items:flex-end;gap:6px;pointer-events:none;';
