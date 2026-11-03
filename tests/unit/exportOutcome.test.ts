@@ -107,7 +107,11 @@ describe('R213：沙盒导出 toast 的「打开所在目录」接线', () => {
     expect(src).toContain('sticky: true');
     expect(src).toContain('h.revealLastExport()');
     expect(src, 'hostId 门丢了＝浏览器档也长出一颗按了必败的钮').toContain("hostId() === 'vscode'");
-    expect(src, 'sticky 门丢了＝2.8s 后按钮跟着 toast 一起消失，来不及点').toContain('if (!toast || toast.sticky) return;');
+    // 批次⑤搬家：toast 收编进 noticeService 后，sticky 不自退的门住在服务层（本地 effect 退役）——
+    // 断言随实现搬家（⛔ 删）：调用点传 sticky:true（上一行）＋服务层见 sticky 就不挂计时器。
+    const svc = readFileSync(resolve(__dirname, '../../src/app/noticeService.ts'), 'utf8');
+    expect(svc, 'sticky 门丢了＝按钮跟着提示一起消失，来不及点').toContain('timer: sticky ? null : setTimeout(() => dismissNotice(id), timeoutMs),');
+    expect(svc, '重入臂的 sticky 门同搬').toContain('dup.timer = sticky ? null : setTimeout(() => dismissNotice(dup.id), timeoutMs);');
   });
   it('网表那臂走 <a download>（没有宿主落点）⛔ 挂这颗钮', () => {
     const net = src.slice(src.indexOf('const handleExportNetlist'), src.indexOf('const handleExportNetlist') + 900);
