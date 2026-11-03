@@ -46,7 +46,7 @@ interface Entry extends NoticeSnapshot {
 const DEFAULT_TIMEOUT_MS = 6000;
 const MAX_VISIBLE = 5;
 
-let entries: Entry[] = [];
+const entries: Entry[] = [];
 let snapshot: readonly NoticeSnapshot[] = [];
 const listeners = new Set<() => void>();
 let seq = 0;
