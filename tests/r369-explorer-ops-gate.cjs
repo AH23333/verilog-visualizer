@@ -25,6 +25,11 @@
 //      ＝重读就是重挂，重挂就把未存改动弄丢）＋树刷新后新名在
 //  [f] 复制路径 → navigator.clipboard 桩收调用（page.addInitScript 桩），值＝projectRoot 折反斜杠
 //      拼出的绝对路径（absPath 正本在 ExplorerOps，这里那颗是闸门侧抄件）
+//  [s1][s2] 状态栏刷新证人（backlog §5 处置：⛔ 拿"形状对"冒充"会刷新"）——
+//      s1 产品操作链：增删改的 onChanged＝IdeShell.reload 已把颗数带到盘真相（主人在 ExplorerOps:144）；
+//      s2 外部改动链：直改共盘表＝watcher 眼里的盘变，先验 900ms 内颗数⛔ 动（无轮询实锤），
+//         再补一发 {vvh:'push',op:'fsChanged'}（watcher 本体归 cargo ⑪a 钉），颗数必须跟上
+//         （push→300ms 防抖→reload→上屏 这条消费链的活体证人）。
 //  [h] 反跳页钉：全程 URL 恒 app.html（各格采样，⛔ 跳页回潮）
 //  [8] 全程无 pageerror、无 4xx/5xx 资源（唯一豁免＝浏览器隐式 /favicon.ico，口径照 r164）
 const { spawn } = require('child_process');
@@ -408,6 +413,33 @@ const waitUntil = async (page, fn, { timeout = 15000, what = '条件' } = {}) =>
         ? ok('[d2] 删除目录：确认框「永久删除 sub？」说得出连 2 颗文件 → deletePath 收到 {path:"sub"} → 回包 removed 汇报（files 2/dirs 2，递归含子夹）→ 整夹消失（计数→2）',
           JSON.stringify(delReply2.data))
         : bad('[d2] 删除目录那一枪下落不对', JSON.stringify({ cf2: String(cf2).slice(0, 160), delCall2: delCall2 && delCall2.args, delReply2, gone2, cntD2 }).slice(0, 360));
+      await sampleUrl(page);
+
+      // ── [s1][s2] 状态栏刷新证人（backlog §5）：产品操作链与外部改动链分开验，⛔ 混成一句"形状对" ──
+      const sbRead = () => page.evaluate(() => ((document.querySelector('[data-workbench-status-counts]') || {}).textContent || '').trim());
+      const sbNum = (s, kind) => { const m = String(s).match(new RegExp('(\\d+)\\s*份' + kind)); return m ? +m[1] : null; };
+      const truthSrc = Object.keys((await DESK.deskReadout(page)).fs).filter((k) => /\.(v|sv|vh)$/i.test(k)).length;
+      const sbS0 = await sbRead();
+      (sbNum(sbS0, '源码') === truthSrc && sbNum(sbS0, '文档') !== null)
+        ? ok('[s1] 状态栏随产品增删改已对上盘真相（onChanged＝reload 的刷新腿活着：盘 ' + truthSrc + ' 颗源码＝念 ' + sbNum(sbS0, '源码') + ' 颗）', sbS0)
+        : bad('[s1] 产品操作后状态栏颗数与盘不符（reload 腿断了？）', JSON.stringify({ sbS0, truthSrc }).slice(0, 300));
+      // 外部改动＝直改与假宿主共盘那张表（产品毫不知情——watcher 在真机就是看盘干活，推送本体归 cargo ⑪a）。
+      await page.evaluate(() => {
+        const f = JSON.parse(localStorage.getItem('vv-fake-fs') || '{}');
+        f['witness' + (Date.now() % 100000) + '.v'] = 'module w;\nendmodule\n';
+        localStorage.setItem('vv-fake-fs', JSON.stringify(f));
+      });
+      await sleep(900);   // 比防抖宽三倍：颗数若自己动了＝有轮询，s2 的"推送才刷新"就成谎
+      const sbStale = await sbRead();
+      await page.evaluate(() => window.dispatchEvent(new MessageEvent('message', { data: { vvh: 'push', op: 'fsChanged' } })));
+      let sbPushed = null;
+      for (let i = 0; i < 40 && !sbPushed; i++) {
+        const s = await sbRead();
+        if (sbNum(s, '源码') === truthSrc + 1) sbPushed = s; else await sleep(250);
+      }
+      (sbNum(sbStale, '源码') === truthSrc && sbPushed)
+        ? ok('[s2] 外部改动⛔ 偷偷上屏（900ms 颗数不动＝无轮询实锤）＋fsChanged 推送一到 ' + truthSrc + '→' + (truthSrc + 1) + ' 份——push→300ms 防抖→reload→上屏 消费链活体通', JSON.stringify({ sbStale, sbPushed }).slice(0, 300))
+        : bad('[s2] 外部改动刷新链不通（推送没被吃/颗数没跟上/或有轮询偷跑）', JSON.stringify({ sbStale, sbPushed, want: truthSrc + 1 }).slice(0, 300));
       await sampleUrl(page);
 
       // ── [g] 改名已打开的源码：源码格 params 换新路径，编辑器仍同一实例（标题/正文/reads 三样判）──
