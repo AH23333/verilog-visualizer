@@ -31,7 +31,7 @@
 | 25 | importSandboxFiles | 🟡 同 | 同 |
 | 26 | moveTo | ✅B cut-paste＋拖拽（R387）| — |
 | 27 | copyPath | ✅B R381 宿主 FS 批（字节复制）| — |
-| 28 | revealInOS | ❌ | 并 W3 #10 |
+| 28 | revealInOS | ✅A（R412 桌面门落，§8IO：deskLocal 接现成 explorer 腿，⛔ 动契约・⛔ 引插件——旧句"这条路要动契约"⛔ 当事实念；⑧-4 回刷：本行曾滞后于 :49 波次账挂 ❌） | —（尾巴＝真机点验，候 r420 在途档） |
 | 29 | auditBindings | 🟡 账在 audit 链；面板无入口 | W3 低优（AI 面板/输出 tab 提一笔即够）|
 | 30 | completeBindings | ✅B 画布提示条那颗（"写全配置"）| — |
 | 31 | initProject | ✅B R409 桌面整链：Home「初始化 .vv 骨架」入口＋宿主腿（§8IM）| — |

@@ -66,9 +66,12 @@
 - **vitest 文件数差**：本窗读数 82 文件/1187 测，批次②汇总曾记 83 文件——测试数一致，文件数差 1，待查（可能某档被合并/改名）。
 
 ## 8. 台账滞后于现实（账面收口面）
-- `UI_ISSUES_LEDGER.md:16` I5 仍挂 ☐"等你一句话"，而 `HANDOFF_NEXT.md:43` 已记 R408 结案——**正本档没销行**。
-- `UI_ISSUES_LEDGER.md:19` I8 尾巴写"剩三颗缺脸+jsonValidation+togglePartRole"，实际 R411/R412/R419/R415-417/R418 全落，只剩 reveal 真机点验（r420 在途，⛔ 重复动）。
-- `TAURI_PARITY_MAP.md:34` #10 revealInOS 仍标 ❌"并入W3"，同档 :49 已写 ✅（R412 落）——表尾没回刷。
+- ~~I5 仍挂 ☐~~ ⇒ **⑧-4 现读：本笔即账面骗人**——`UI_ISSUES_LEDGER.md` I5 行（现读 :11）早已写
+  **已修（R408）**、击破顺序行也已划掉；批次⑦抄的是过期行号（:16 现属 I6）。无账可改，照实销。
+- `UI_ISSUES_LEDGER.md` I8 ⇒ **⑧-4 已销行**：处置列回刷为波次全收官（openExamples R411／revealInOS R412／
+  jsonValidation R415-417／togglePartRole R418／duplicateFolder R419），唯一尾巴＝reveal 真机点验（候 r420）。
+- `TAURI_PARITY_MAP.md:34` #28 revealInOS ⇒ **⑧-4 已回刷**：❌"并 W3 #10"→ ✅A（R412 §8IO），
+  尾巴（真机点验候 r420）写进处置列，与 :49 波次账对齐。
 - `PROJECT_DEEP_REVIEW` 欠账册：T-2/T-1 已闭；**T-3**（HierarchyViewer/ModulePanel 把外部模块清单当实例清单用）现状未复核；**T-4** 跨模式绑定弹窗双档**等他裁决**（DEEP_REVIEW:158）；**T-5** 导出"永远白底浅器件"供贴文档的调色映射**等他裁决**（DEEP_REVIEW:159-160）。
 
 ## 9. 排序总览（用户可感知 × 风险，高→低）
