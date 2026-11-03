@@ -23,6 +23,8 @@ import HomeLink from '../components/HomeLink';
 import CanvasToolbar from './CanvasToolbar';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { onCanvasCmd } from '../app/ideBus';   // R401／I4：命令面板业务颗的接收缝
+import { onFsTick } from '../app/externalChange';   // ⑧-2：watch 拍广播（fsChanged 单腿的 webview 内总线）
+import { createAutoRecompile, type AutoRecompileHandle } from './autoRecompile';   // ⑧-2：保存→自动重编译的闸
 import { useHostCompile, type CompileJob } from './useHostCompile';
 import { settingsStore } from '../store/settingsStore';
 import { buildViewJson } from '../lib/verilog';
@@ -154,6 +156,32 @@ export default function CanvasApp() {
     }, selfSrc);
   }, [selfSrc, runCompileJob]);
   useEffect(() => { if (selfSrc) void runSelfCompile(); }, [selfSrc]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- ⑧-2：桌面壳「保存 → 自动重编译」（用户裁决补的通路；扩展壳先例＝compilePanel.recompileOnSave）。
+  //      事件源＝fsChanged 单腿（R371 watcher：壳内保存落盘与外部改盘都经它＝裁决的"含外部改动重载"）。
+  //      三闸+指纹住 autoRecompile.ts（纯逻辑、单测真跑）；这里只接线。
+  //      扩展壳⛔ 走这条（宿主侧 recompileOnSave 已有一腿＝双触发）；browser 宿主无 watcher，天然零拍。----
+  const compilingRef = useRef(false);
+  const autoRecompileRef = useRef<AutoRecompileHandle | null>(null);
+  useEffect(() => {
+    compilingRef.current = compiling;
+    if (!compiling) autoRecompileRef.current?.onCompileEnd();   // 闸2 落沿：攒着的补跑
+  }, [compiling]);
+  useEffect(() => {
+    if (!selfSrc || !isDesktopShell()) return;
+    const handle = createAutoRecompile({
+      isOn: () => getHost().then((h) => h.getConfig()).then((c) => c.compile?.autoRecompile ?? true).catch(() => true),
+      isCompiling: () => compilingRef.current,
+      recompute: async () => {
+        const cfg = await getHost().then((h) => h.getConfig()).catch(() => cfgRef.current);
+        return compileSourceViaBridge(selfSrc, cfg).catch(() => null);
+      },
+      push: (job) => runCompileJob(job, selfSrc),
+    });
+    autoRecompileRef.current = handle;
+    const off = onFsTick(() => handle.tick());
+    return () => { off(); handle.dispose(); autoRecompileRef.current = null; };
+  }, [selfSrc, runCompileJob]);
 
   // ---- R297／#195 后半：这张画布也给出「上一版」（`.djs` 那页 R289 就有，`.v` 这边直到今天） ----
   // 网早就罩在 .v 上：agent 走 `fs.writeTextFile` 改源码时，写前那一份本来就被留在 `.vv/snapshots/`，
