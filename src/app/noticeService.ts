@@ -117,12 +117,16 @@ export function showNotice(text: string, options: NoticeOptions = {}): NoticeHan
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const sticky = options.sticky ?? false;
 
-  const dup = entries.find((e) => e.text === text);
+  // 审查 N2：去重键＝text+severity（⛔ 只按 text——error 会被一句同文案的 info 重入降级）。
+  const dup = entries.find((e) => e.text === text && e.severity === severity);
   if (dup) {
     if (dup.timer) clearTimeout(dup.timer);
-    dup.severity = severity;
-    dup.action = options.action;   // 重入以最新 options 为准（sticky/action 同理——一句一钮不叠影）
-    dup.timer = sticky ? null : setTimeout(() => dismissNotice(dup.id), timeoutMs);
+    // 审查 N2：action/sticky **只在显式提供时覆盖**——旧码 `dup.action = options.action` 会让
+    // 没带 action 的同文案重入把原按钮抹成 undefined；`sticky ?? false` 重计时会把 sticky 常驻
+    // 变成 6 秒自退。三条承诺（钮在、驻留在、级别在）⛔ 被一句路过重入推翻。
+    if (options.action !== undefined) dup.action = options.action;
+    const effSticky = options.sticky ?? (dup.timer === null);
+    dup.timer = effSticky ? null : setTimeout(() => dismissNotice(dup.id), timeoutMs);
     rebuild();
     notify();
     return { id: dup.id, dismiss: () => dismissNotice(dup.id), closed: dup.closed };

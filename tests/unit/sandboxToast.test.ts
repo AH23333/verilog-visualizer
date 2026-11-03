@@ -7,9 +7,10 @@
  *   ③ 闸面：所有 .cjs 的 [data-sandbox-toast] 选择器搬至 [data-vv-notice]（码面零活引用；
  *      注释里提退役名不算）。
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { showNotice, dismissNotice, getActiveNotices } from '../../src/app/noticeService';
 
 const REPO = join(__dirname, '..', '..');
 const read = (p: string): string => {
@@ -61,5 +62,54 @@ describe('批次⑤：渲染层锚 + 闸面选择器搬家', () => {
     expect(stripComments(read('tests/r12-export.cjs'))).toContain('[data-vv-notice]');
     expect(stripComments(read('tests/r17-verify.cjs'))).toContain('[data-vv-notice]');
     expect(stripComments(read('tests/r34-verify.cjs'))).toContain('[data-vv-notice]');
+  });
+});
+
+// 审查 P3+N2 行为钉（真跑服务状态机，⛔ 源码文本钉——挤帽/重入覆盖是运行时语义）：
+//   P3：MAX_VISIBLE=5 挤帽优先挤非 sticky（sticky 的「失败→重试」钮⛔ 被瞬时连发挤走）；
+//   N2：去重键＝text+severity（error ⛔ 被同文案 info 降级）；重入时 action/sticky 只在显式提供时覆盖。
+describe('审查 P3+N2：noticeService 挤帽与去重重入', () => {
+  afterEach(() => {
+    for (const n of getActiveNotices()) dismissNotice(n.id);
+    vi.useRealTimers();
+  });
+  it('P3：sticky 不被普通项挤帽（6 颗入场＝最旧普通走，sticky 留）', () => {
+    vi.useFakeTimers();
+    showNotice('钉住', { sticky: true });
+    for (let i = 0; i < 5; i++) showNotice(`普通${i}`);
+    const texts = getActiveNotices().map((n) => n.text);
+    expect(texts).toContain('钉住');
+    expect(texts).not.toContain('普通0');   // 最旧的非 sticky 被挤
+    expect(texts).toContain('普通4');
+    expect(getActiveNotices().length).toBe(5);
+  });
+  it('P3：全队皆 sticky 才挤最旧 sticky（真没处放）', () => {
+    vi.useFakeTimers();
+    for (let i = 0; i < 6; i++) showNotice(`常驻${i}`, { sticky: true });
+    const texts = getActiveNotices().map((n) => n.text);
+    expect(texts).not.toContain('常驻0');
+    expect(texts).toContain('常驻5');
+  });
+  it('N2：同文案重入不带 action＝原按钮不被抹掉', () => {
+    vi.useFakeTimers();
+    showNotice('带钮', { action: { label: '重试', run: () => { } } });
+    showNotice('带钮');   // 路过重入（无 action）
+    const n = getActiveNotices().find((x) => x.text === '带钮');
+    expect(n?.action?.label, 'action 被同文案重入抹掉').toBe('重试');
+  });
+  it('N2：sticky 常驻不被同文案自退调用变成 6 秒消失', () => {
+    vi.useFakeTimers();
+    showNotice('常驻句', { sticky: true });
+    showNotice('常驻句');   // 不带 sticky 的重入
+    vi.advanceTimersByTime(7000);
+    expect(getActiveNotices().map((n) => n.text), 'sticky 被重入降级成自退').toContain('常驻句');
+  });
+  it('N2：去重键＝text+severity——error 不被同文案 info 降级（两颗并存）', () => {
+    vi.useFakeTimers();
+    showNotice('同句', { severity: 'error' });
+    showNotice('同句');   // info 缺省
+    const hits = getActiveNotices().filter((x) => x.text === '同句');
+    expect(hits.length, 'error 与 info 应两颗并存（⛔ 后者把前者降级）').toBe(2);
+    expect(hits.some((x) => x.severity === 'error')).toBe(true);
   });
 });
