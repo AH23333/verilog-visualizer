@@ -131,7 +131,8 @@ function ConfirmView({ o, onDone }: { o: ConfirmBoxOptions; onDone: (v: boolean)
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === 'Escape') { e.preventDefault(); onDone(false); }
-          else if (e.key === 'Enter' && e.target === panelRef.current) { e.preventDefault(); onDone(true); }
+          // Enter＝聚焦按钮的原生 click 承接（mount 即 focus 确认钮，L124）——审查 N4：原「Enter &&
+          // e.target===panelRef」分支是死码（panel 无 tabIndex 永不获焦），已删。
           trapTab(e, panelRef);
         }}>
         <div className="px-5 pt-4 pb-1 flex items-center gap-2.5">
