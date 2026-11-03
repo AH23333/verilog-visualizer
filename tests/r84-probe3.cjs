@@ -81,7 +81,7 @@ const PB = 'PrB' + ST;
         canvas: window.__sandboxPaper ? window.__sandboxPaper.model.getCells().filter((c) => !c.isLink()).map((c) => ({
           id: String(c.id), type: String(c.get('type')), celltype: String(c.get('celltype') || ''), ports: (c.getPorts?.() || []).length,
         })) : null,
-        toast: (document.querySelector('[data-sandbox-toast]') || {}).textContent ?? null,
+        toast: Array.from(document.querySelectorAll('[data-vv-notice]')).map((n) => n.textContent).join(' | ') || null,
         chg: window.__chg, chgInfo: window.__chgInfo,
       };
     });

@@ -121,7 +121,7 @@ const SUB = 'r84psub';
         rows: dlg ? Array.from(dlg.querySelectorAll('tbody tr')).map((tr) => Array.from(tr.querySelectorAll('td')).map((td) => (td.textContent || '').trim())) : null,
         canvas: window.__sandboxPaper ? window.__sandboxPaper.model.getCells().filter((c) => !c.isLink() && String(c.get('type')) === 'Subcircuit')
           .map((c) => ({ id: String(c.id), celltype: String(c.get('celltype') || ''), ports: (c.getPorts?.() || []).length })) : null,
-        toast: (document.querySelector('[data-sandbox-toast]') || {}).textContent ?? null,
+        toast: Array.from(document.querySelectorAll('[data-vv-notice]')).map((n) => n.textContent).join(' | ') || null,
       };
     });
     console.log('  [换绑后] 方式=', how, J(post));

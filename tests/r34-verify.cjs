@@ -88,7 +88,7 @@ const subCount = (page) => page.evaluate(
     // ===== [1] 放置 BAD（重复 net 的门）=====
     await page.locator('[data-sandbox-sidebar] button:has-text("BAD")').first().click(); await sleep(800);
     const s1 = await subCount(page);
-    const toastText = await page.evaluate(() => document.querySelector('[data-sandbox-toast]')?.textContent || '');
+    const toastText = await page.evaluate(() => Array.from(document.querySelectorAll('[data-vv-notice]')).map((n) => n.textContent).join(' | '));
     // 正常门也放一个，保证非重复场景未回归
     await page.locator('[data-sandbox-sidebar] button:has-text("G1")').first().click(); await sleep(700);
     const s2 = await subCount(page);

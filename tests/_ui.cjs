@@ -348,7 +348,7 @@ async function blankCanvasPoint(page) {
       const px = Math.round(r.left + r.width * fx), py = Math.round(r.top + r.height * fy);
       const el = document.elementFromPoint(px, py);
       if (!el || !wrap.contains(el)) continue;
-      if (el.closest('[data-bus-width-dialog],[data-waveform-channels],[data-context-menu],[data-sandbox-toast]')) continue;
+      if (el.closest('[data-bus-width-dialog],[data-waveform-channels],[data-context-menu],[data-vv-notice-stack]')) continue;
       if (el.closest('.joint-cell,[model-id]')) continue;
       return { x: px, y: py };
     }
@@ -432,11 +432,15 @@ async function setSandboxPref(page, key, want) {
   return { key, from: r.from, to: r.value, landed: r.landed };
 }
 
-/** 读那颗 2.8 秒就消失的沙盒提示条（读不到返回 null，让调用方自己决定算不算数） */
+/** 读壳级提示栈（批次⑤收编：data-sandbox-toast 退役，唯一实现＝noticeService/notice.ts——
+ *  多颗可堆叠，全部文案拼接返回（调用方按 includes 判定）；读不到返回 null，让调用方自己决定算不算数 */
 async function toastText(page) {
-  const t = page.locator('[data-sandbox-toast]');
-  if (!(await t.count())) return null;
-  return (await t.first().textContent()) ?? null;
+  const t = page.locator('[data-vv-notice]');
+  const n = await t.count();
+  if (!n) return null;
+  const parts = [];
+  for (let i = 0; i < n; i++) parts.push((await t.nth(i).textContent()) ?? '');
+  return parts.join(' | ');
 }
 
 /**

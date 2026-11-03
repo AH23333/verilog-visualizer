@@ -260,8 +260,8 @@ async function boot(page) {
     await dragWire(coords.btnIds[1], 'out', coords.lampId, 'in');
     const l2 = await page.evaluate(() => window.__sandboxPaper.model.getLinks().length);
     const toastText = await page.evaluate(() => {
-      const t = document.querySelector('[data-sandbox-toast]');
-      return t ? t.textContent : null;
+      const ns = document.querySelectorAll('[data-vv-notice]');
+      return ns.length ? Array.from(ns).map((n) => n.textContent).join(' | ') : null;
     });
     console.log('    第一条线后 links =', l1, ' 第二条线后 links =', l2, ' toast =', JSON.stringify(toastText));
     (l1 === 1 && l2 === 1) ? ok('[6] 第二个开关接同一输入被拒绝', `links 保持 ${l2}`)
