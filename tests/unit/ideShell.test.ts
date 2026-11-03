@@ -296,9 +296,10 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(shell.includes('更多…'), '「更多…」假菜单（画在那但点不出真东西）').toBe(false);
     // 状态栏左右分区：左＝工程目录句；右＝真颗数读数（⛔ 编静态数字）。
     expect(shell).toContain('data-workbench-status-counts');
-    // R368 改判：sources/docs 现在存整包（SourcesList/DocsList）——列出数从 .length 挪到
-    // .sources/.docs；状态栏念列出数（侧栏真画出来的），帽前真 total 住在节头计数＋节尾诚实注。
-    expect(shell).toContain("t('{n} 份源码 · {m} 份文档', { n: sources?.sources.length ?? 0, m: docs?.docs.length ?? 0 })");
+    // 批次⑪-a 真实性复核（改判 R368「状态栏念列出数」）：状态栏念宿主 total（帽前真颗数・与节头
+    // 同源——帽咬下去⛔ 少报）；null＝盘点中那张脸（⛔ 报 0 充盘过了）。活证＝r369 [s3] 帽真值证人。
+    expect(shell).toContain("t('{n} 份源码 · {m} 份文档', { n: sources.total, m: docs.total })");
+    expect(shell, '盘点中 pending 脸（两桥未答⛔ 报 0）').toContain("t('正在盘点工程清单…')");
   });
 
   it('⑥ R362 新判：无双态路由・双主题档位・codicons・垫片原样・scrollable 退役', () => {

@@ -655,6 +655,7 @@ export const EN: Record<string, string> = {
   // ⛔ 由界面猜（认不到的值照原文念出来，静默折成"不知道"＝把新加的那档吃掉）。
   '工程目录：{root}（{how}）': 'Project folder: {root} ({how})',
   '没能问到工程目录（宿主那头没答）。': 'Could not ask the host which project folder is open.',
+  '正在盘点工程清单…': 'Scanning the project inventory…',
   '启动时带的这颗目录': 'the folder this process was started in',
   '上次挑的那颗': 'the folder you picked last time',
   '还没选过工程——用菜单「工程 → 在新窗口打开工程…」挑一颗': 'no project chosen yet — use Project → Open Project in a New Window…',

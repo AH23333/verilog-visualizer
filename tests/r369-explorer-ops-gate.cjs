@@ -30,6 +30,8 @@
 //      s2 外部改动链：直改共盘表＝watcher 眼里的盘变，先验 900ms 内颗数⛔ 动（无轮询实锤），
 //         再补一发 {vvh:'push',op:'fsChanged'}（watcher 本体归 cargo ⑪a 钉），颗数必须跟上
 //         （push→300ms 防抖→reload→上屏 这条消费链的活体证人）。
+//  [s3] 状态栏帽真值证人（批次⑪-a 真实性复核）：运行时拨假宿主 capSources 让清单帽真咬——
+//      节尾诚实注上屏为证（那次 reload 真落地），状态栏必须仍念帽前真颗数（⛔ 少报成列出数）。
 //  [h] 反跳页钉：全程 URL 恒 app.html（各格采样，⛔ 跳页回潮）
 //  [8] 全程无 pageerror、无 4xx/5xx 资源（唯一豁免＝浏览器隐式 /favicon.ico，口径照 r164）
 const { spawn } = require('child_process');
@@ -440,6 +442,32 @@ const waitUntil = async (page, fn, { timeout = 15000, what = '条件' } = {}) =>
       (sbNum(sbStale, '源码') === truthSrc && sbPushed)
         ? ok('[s2] 外部改动⛔ 偷偷上屏（900ms 颗数不动＝无轮询实锤）＋fsChanged 推送一到 ' + truthSrc + '→' + (truthSrc + 1) + ' 份——push→300ms 防抖→reload→上屏 消费链活体通', JSON.stringify({ sbStale, sbPushed }).slice(0, 300))
         : bad('[s2] 外部改动刷新链不通（推送没被吃/颗数没跟上/或有轮询偷跑）', JSON.stringify({ sbStale, sbPushed, want: truthSrc + 1 }).slice(0, 300));
+      await sampleUrl(page);
+
+      // ── [s3] 状态栏帽真值证人（批次⑪-a）：运行时拨 cap（_dochost 的 __vvState 与 seed 同一颗
+      //    对象——改 __vvState.capSources＝handler 现读）让清单帽真咬下去。判"帽落地"用节尾诚实注而⛔ 用
+      //    颗数——没帽时列出数与 total 同数，颗数断言分不出那次 reload 吃没吃；注行＝reload 吃了
+      //    一份截断清单的实锤。注上屏后状态栏必须仍念帽前真颗数（⛔ 少报成 2）。
+      //    ⚠ ⛔ 把帽留给后续格：验完拨回 0＋再推一发＋等注行消失（树回全量）才走。
+      const truthNow = Object.keys((await DESK.deskReadout(page)).fs).filter((k) => /\.(v|sv|vh)$/i.test(k)).length;
+      await page.evaluate(() => { if (window.__vvState) window.__vvState.capSources = 2; });
+      await page.evaluate(() => window.dispatchEvent(new MessageEvent('message', { data: { vvh: 'push', op: 'fsChanged' } })));
+      let capLanded = false;
+      for (let i = 0; i < 40 && !capLanded; i++) {
+        capLanded = await page.evaluate(() => { const el = document.querySelector('[data-workbench-truncated]'); return !!el && /只读出前 2 份/.test(el.textContent || ''); });
+        if (!capLanded) await sleep(250);
+      }
+      const sbCap = capLanded ? await sbRead() : null;
+      await page.evaluate(() => { if (window.__vvState) window.__vvState.capSources = 0; });
+      await page.evaluate(() => window.dispatchEvent(new MessageEvent('message', { data: { vvh: 'push', op: 'fsChanged' } })));
+      let capGone = false;
+      for (let i = 0; i < 40 && !capGone; i++) {
+        capGone = await page.evaluate(() => !document.querySelector('[data-workbench-truncated]'));
+        if (!capGone) await sleep(250);
+      }
+      (capLanded && sbNum(sbCap, '源码') === truthNow && capGone)
+        ? ok('[s3] 帽真咬（宿主只列 2・节尾注上屏＝截断清单的 reload 真落地）——状态栏仍念帽前真颗数 ' + truthNow + '（⛔ 少报成列出数）＋帽拨回注行消失树回全量', JSON.stringify({ sbCap, truthNow }).slice(0, 300))
+        : bad('[s3] 帽真值链不通（帽没落地/状态栏少报成列出数/树没回全量）', JSON.stringify({ capLanded, sbCap, want: truthNow, capGone }).slice(0, 360));
       await sampleUrl(page);
 
       // ── [g] 改名已打开的源码：源码格 params 换新路径，编辑器仍同一实例（标题/正文/reads 三样判）──

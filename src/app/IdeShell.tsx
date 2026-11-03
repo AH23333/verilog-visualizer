@@ -1419,9 +1419,11 @@ export default function IdeShell() {
           <span>{status?.projectRoot ? t('工程目录：{root}', { root: status.projectRoot }) : t('没能问到工程目录（宿主那头没答）。')}</span>
         </div>
         <div className="ide-status-right">
-          {/* R368：sources/docs 现在存整包——状态栏念「列出数」（侧栏真画出来的；帽前真 total
-              在节头计数与节尾诚实注那两处说）。 */}
-          <span data-workbench-status-counts>{t('{n} 份源码 · {m} 份文档', { n: sources?.sources.length ?? 0, m: docs?.docs.length ?? 0 })}</span>
+          {/* 批次⑪-a 真实性复核（改判 R368 的「念列出数」口径）：状态栏念宿主 total——帽前真颗数、
+              与节头计数同源。旧口径帽咬下去时少报（列出 2・真 5 却念 2），和最醒目的位置说工程规模的
+              职责相抵；帽话由节尾诚实注说破（R368 现成）。null＝两桥还没答＝⛔ 报 0 充「盘过了」，
+              盘点中那张脸自己说（失败脸由 sideErr 说、落底 EMPTY 的 total 0 才是真 0）。活证＝r369 [s3]。 */}
+          <span data-workbench-status-counts>{(sources === null || docs === null) ? t('正在盘点工程清单…') : t('{n} 份源码 · {m} 份文档', { n: sources.total, m: docs.total })}</span>
         </div>
       </footer>
       {/* 批次 A2：设置面——settings.open〔Mod+,〕／活动栏齿轮／「文件」菜单三路同一颗 settingsOpen。

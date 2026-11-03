@@ -64,6 +64,9 @@ async function installFakeHost(page, seed) {
       Object.assign(mem, fs);
     };
     const hist = { reqs: [], reads: [], exports: [], tables: [], completes: [], edits: [], problems: [], outputs: [], docMessages: [], unknown: [], approvals: [], restores: [] };
+    // 批次⑪-a：__vvState 与 seed 同一颗对象——window.__vvState.capSources 运行时可拨，
+    // 下面各 handler 现读的 s.* 跟着变（帽真值证人 r369 [s3] 用；⛔ 整颗换掉——换了 handler 读不到旧字段）。
+    window.__vvState = s;
     window.__vvHost = { files: readFs(), docName: s.docName, hist, get lastEdit() { return hist.edits.length ? hist.edits[hist.edits.length - 1] : null; } };
     // 出向通道按**壳**分岔：VS Code 那侧是直接 window message；桌面壳那侧必须走垫片注册的
     // `listen('vvh-message')`（`index.html`/`doc.html` 里那段真代码），否则我测的是我自己写的形状。

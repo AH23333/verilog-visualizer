@@ -338,6 +338,10 @@ async function menuSet(page, label, value, at = null) {
  * ⚠ 别写死坐标：波形面板一开就把窗口下沿整条盖住，器件又总是落在视口中心 ——
  * r24 拿 (1150,760) 去右键，点进的其实是波形面板，菜单根本没开（locator 等 30 s 超时）。
  * 这里按「点在哪」判定：不在遮罩/面板/菜单里，也不在任何器件上。
+ * ⚠ 避让名单三族都齐了才谈得上稳：遮罩/面板・器件・**通知栈**（[data-vv-notice-stack]）。
+ * 通知栈那族是 r60 [1] 的运行时取证实锤：noticeService 卡住右下角（fixed・z 41000），
+ * toast 在场时同点右键被它吃掉——「菜单开不出」⛔ 是产品坏，是落点被占。改这条名单的
+ * 人请把理由写在这颗头部（⛔ 只写在某个消费闸里）——下一个人踩的是同一颗坑。
  */
 async function blankCanvasPoint(page) {
   const pt = await page.evaluate(() => {
