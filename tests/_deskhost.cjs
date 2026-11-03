@@ -1,4 +1,4 @@
-// R369/R370 两颗活闸共用的**桌面文件族假宿主层**（只伺服这两颗闸；⛔ 替代 _ui.cjs/_dochost.cjs）。
+// R369/R370 两颗活闸共用的**桌面文件族假宿主层**（批次⑨起还伺服 r115/r135/r163c/r164/r195——统一树 childrenOf 懒加载腿需要本层；⛔ 替代 _ui.cjs/_dochost.cjs）。
 //
 // 分层纪律照 r164 的先例（「宿主/跑批的现成形状在 _ui.cjs/_dochost.cjs 里不动」）：本层是叠在
 // `DH.installFakeHost` 之上的**第二颗 addInitScript**——包装 `window.__TAURI__.core.invoke`，

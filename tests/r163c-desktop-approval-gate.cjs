@@ -22,6 +22,10 @@ const ROOT = path.resolve(__dirname, '..');
 const PW = require(path.join(ROOT, 'node_modules/playwright-core'));
 const UI = require('./_ui.cjs');
 const DH = require('./_dochost.cjs');
+// 统一树懒加载腿会发 childrenOf——DH 底座不认识 ⇒ pageerror 脏页（r369/r370 同款形状）：补 DESK 桌面文件族层。
+const DESK = require('./_deskhost.cjs');
+const _dhFakeHost = DH.installFakeHost.bind(DH);
+DH.installFakeHost = async (page, spec) => { await _dhFakeHost(page, spec); await DESK.installDeskOps(page, {}); };
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const PORT = 1573;
 const APP_URL = `http://localhost:${PORT}/app.html`;

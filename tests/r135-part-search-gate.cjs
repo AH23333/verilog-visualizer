@@ -28,6 +28,10 @@ const URL_GATE = `http://localhost:${PORT}/gates.html`;
 const URL_APP = `http://localhost:${PORT}/app.html`;
 const UI = require('./_ui.cjs');
 const DH = require('./_dochost.cjs');
+// 统一树懒加载腿会发 childrenOf——DH 底座不认识 ⇒ pageerror 脏页（r369/r370 同款形状）：补 DESK 桌面文件族层。
+const DESK = require('./_deskhost.cjs');
+const _dhFakeHost = DH.installFakeHost.bind(DH);
+DH.installFakeHost = async (page, spec) => { await _dhFakeHost(page, spec); await DESK.installDeskOps(page, {}); };
 // R155 fileStore 削皮：编译＝index.html + 宿主推送单；沙盒＝gates.html 的 SandboxCanvas
 const { pushCompile, waitCompiled } = UI;
 // 夹具按末段名解析（test_files/ 会被用户在产品里整理）：见 tests/fixtures.cjs
