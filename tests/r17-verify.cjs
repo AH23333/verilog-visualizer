@@ -276,6 +276,8 @@ async function boot(page) {
     fail++;
   } finally {
     try { server?.kill('SIGKILL'); } catch {}
-    process.exit(0);
+    // 批次⑥反向自证抓出的假绿：旧版恒 `process.exit(0)`——打过 FAIL 单跑仍回 0，
+    // 复跑命令的人会被骗（run-all 靠逐行 FAIL 判红才没漏）。退出码必须跟 fail 走。
+    process.exit(fail > 0 ? 1 : 0);
   }
 })();
