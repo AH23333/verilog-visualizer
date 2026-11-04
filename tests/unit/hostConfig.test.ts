@@ -10,7 +10,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { foldVVSettings, vvDefaults, VV_SPECS } from '../../shared/hostConfig';
+import { foldVVSettings, vvDefaults, VV_SPECS, VV_WRITE_ONLY } from '../../shared/hostConfig';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const fx = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/hostConfigFixtures.json'), 'utf8'));
@@ -80,9 +80,16 @@ describe('② 表本体 == `extension/package.json` 那份说明书（改一处�
     expect(VV_SPECS.filter((s) => s.enumOf || s.min !== undefined).length, '钉了名单/上下限的那几颗⛔ 是零').toBeGreaterThanOrEqual(4);
   });
 
-  it('说明书里⛔ 经这张表的键只有 language 一颗（多一颗＝有新键没接）', () => {
+  it('说明书里⛔ 经这张表的键各有下落（多一颗没下落＝有新键没接）', () => {
     const covered = new Set(VV_SPECS.map((s) => PREFIX + s.key));
-    const left = Object.keys(props).filter((k) => !covered.has(k));
-    expect(left, '说明书里有新键没进折叠表').toEqual(['verilogViz.language']);
+    const left = Object.keys(props).filter((k) => !covered.has(k)).sort();
+    expect(left, '说明书里有新键没进折叠表').toEqual(['verilogViz.language', 'verilogViz.mcp.allowOutsideProject']);
+    // 下落逐颗给凭据（⛔ 只列名单——名册外的键必须说得出"谁读它"）：
+    // · `language`＝写面名册（updateConfig 收它、回包住 `languageRaw`）；
+    // · `mcp.allowOutsideProject`＝扩展壳自家直读的 MCP 围栏键（缺省 true＝逃生舱开，⛔ 归画布折叠值管）。
+    expect(VV_WRITE_ONLY.map((s) => PREFIX + s.key), 'language 的写面下落（VV_WRITE_ONLY）').toContain('verilogViz.language');
+    const registrySrc = fs.readFileSync(path.join(ROOT, 'extension/src/toolRegistry.ts'), 'utf8');
+    expect(registrySrc, 'allowOutsideProject 的读者下落（每枪现读这颗，⛔ 启动旧快照）').toContain("get<boolean>('mcp.allowOutsideProject')");
+    expect(covered.has('verilogViz.mcp.allowOutsideProject'), 'MCP 围栏键混进折叠表（画布⛔ 该读它）').toBe(false);
   });
 });

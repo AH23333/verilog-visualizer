@@ -61,14 +61,14 @@
     },
     {
       "file": "shared/hostConfig.ts",
-      "anchor": "17 颗里经 `getConfig` 上屏的 16 颗",
-      "number": 17,
+      "anchor": "18 颗里经 `getConfig` 上屏的 16 颗",
+      "number": 18,
       "owner": "contributesKeys",
-      "why": "编辑器 declare 的那批键数（同一句里另一颗数由 foldRoster 管，见下一条）"
+      "why": "编辑器 declare 的那批键数（17→18＝并行线加 `mcp.allowOutsideProject`；同一句里另一颗数由 foldRoster 管，见下一条）"
     },
     {
       "file": "shared/hostConfig.ts",
-      "anchor": "17 颗里经 `getConfig` 上屏的 16 颗",
+      "anchor": "18 颗里经 `getConfig` 上屏的 16 颗",
       "number": 16,
       "owner": "foldRoster",
       "why": "同一句的折叠数"
@@ -221,6 +221,26 @@
     {
       "file": "tests/unit/mcpBridge.test.ts",
       "anchor": "该有 2 颗回包",
+      "reason": "同上"
+    },
+    {
+      "file": "tests/unit/mcpBridge.test.ts",
+      "anchor": "该有 6 颗回包",
+      "reason": "本档断言目标＋插值（同 3 颗/2 颗那族）"
+    },
+    {
+      "file": "tests/unit/mcpBridge.test.ts",
+      "anchor": "该有 4 颗回包",
+      "reason": "同上"
+    },
+    {
+      "file": "tests/unit/mcpBridge.test.ts",
+      "anchor": "应回 2 颗（-32800",
+      "reason": "本档断言目标＋插值（同 3 颗/2 颗那族）"
+    },
+    {
+      "file": "tests/unit/mcpBridge.test.ts",
+      "anchor": "立碑截胡＋ping＝2 颗",
       "reason": "同上"
     },
     {

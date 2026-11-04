@@ -1,5 +1,5 @@
 /**
- * `verilogViz.*` 那 17 颗设置的**折叠主人**（R199／#116）。
+ * `verilogViz.*` 那 18 颗设置的**折叠主人**（R199／#116）。
  *
  * 为什么要有这颗文件：桌面壳的 `getConfig` 过去交回的是一颗**写死的 json! 字面量**（读盘 0 颗），
  * 而扩展壳那颗读 `vscode.workspace.getConfiguration('verilogViz')`——于是同一份工程里，
@@ -49,7 +49,7 @@ export interface VVSpec {
   blankMeansUnset?: boolean;
 }
 
-/** 表本体：17 颗里经 `getConfig` 上屏的 16 颗（`language` 见上面那颗 ⚠；R252 加 agent.allowShell）。 */
+/** 表本体：18 颗里经 `getConfig` 上屏的 16 颗（`language` 见上面那颗 ⚠；`mcp.allowOutsideProject`＝扩展壳自家直读的 MCP 围栏键，⛔ 进画布折叠值；R252 加 agent.allowShell）。 */
 export const VV_SPECS: readonly VVSpec[] = [
   { key: 'compile.topModule', section: 'compile', type: 'string', def: '', blankMeansUnset: true },
   { key: 'compile.yosysOptions', section: 'compile', type: 'string', def: '', blankMeansUnset: true },

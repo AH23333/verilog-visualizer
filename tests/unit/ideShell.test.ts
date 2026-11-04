@@ -105,8 +105,8 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(rsProd, '窗口控制 command 本体（三颗操作各答各的错）').toContain('#[tauri::command]\nfn vvh_window_control(window: tauri::WebviewWindow, op: String) -> Result<(), String> {');
     expect(rsProd, '三颗操作的分发（minimize/maximize[含还原]）').toContain('"minimize" => window.minimize()');
     expect(rsProd).toContain('"close" => window.close()');
-    // 四颗一起挂进 handler 名册（挂了 command 而忘进 generate_handler＝按钮点了没反应）。
-    expect(rsProd, '挂进 handler 名册').toContain('generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control]');
+    // 五颗一起挂进 handler 名册（挂了 command 而忘进 generate_handler＝按钮点了没反应）。
+    expect(rsProd, '挂进 handler 名册').toContain('generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control, swap_project_root]');
     // command 面 ⛔ 混进 RPC 名册（名册是两壳镜像的对账锁——桌面本地窗操作进名册＝VS Code 那头被迫答"不支持"）。
     for (const c of ['vvh_open_project', 'vvh_recent_projects', 'vvh_window_control']) {
       expect(protoProd.includes(c), `${c} 混进了 protocol.rs 的 RPC 名册`).toBe(false);
@@ -150,9 +150,9 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(home).toContain('bridgeListSources');
     expect(home).toContain('bridgeListDocs');
     expect(desktop, 'desktopInvoke 的主人（__TAURI__ 访问收口处；带回传）').toContain('export function desktopInvoke<T = void>(name: string, args?: Record<string, unknown>): Promise<T | undefined> {');
-    // 主入口两颗（R355）：都发 vvh_open_project・只画给桌面壳・⛔ 从句子里反解析路径。
-    expect(home).toContain("desktopInvoke('vvh_open_project')");
-    expect(home).toContain("desktopInvoke('vvh_open_project', { root: plainPath(rootPath) })");
+    // 主入口两颗（R355→批次⑭）：都走那颗共用开窗决策臂（openProjectWindow 带 root；在哪扇窗＝window.openFoldersInNewWindow 说了算）。
+    expect(home).toContain('openProjectWindow()');
+    expect(home).toContain('openProjectWindow(plainPath(rootPath))');
     expect(home).toContain('data-home-open-folder');
     expect(home).toContain('data-home-reopen-root');
     expect(home).toContain('isDesktopShell() && (');
@@ -162,7 +162,7 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(home, '清单读数走 command 面').toContain("desktopInvoke<string[]>('vvh_recent_projects')");
     expect(home, '读数守卫（⛔ 拿非数组当清单）').toContain('Array.isArray(r) ? r : []');
     expect(home, '空清单不画（⛔ 编历史）').toContain('{recent && recent.length > 0 && (');
-    expect(home, '行点击＝在新窗口打开那颗（带 root 的真通道）').toContain("desktopInvoke('vvh_open_project', { root: plainPath(r) })");
+    expect(home, '行点击＝走那颗共用开窗决策臂（带 root；批次⑭）').toContain('openProjectWindow(plainPath(r))');
     expect(home, '最多列 5 颗（10 颗环形清单的显示帽）').toContain('recent.slice(0, 5)');
     expect(home, 'basename helper（「最近」念工程名，整串路径是次行 muted）').toContain('const baseName = (p: string) => p.split(/[\\\\/]/).filter(Boolean).pop() || p;');
     expect(home).toContain('<span className="recent-name">{baseName(r)}</span>');
@@ -926,9 +926,10 @@ describe('R371／#202：⑪ watch 事件链（外部改盘→壳自动刷新）�
     expect(cargoToml, 'notify 钉 7.x（选型 why 在 Cargo.toml 注释里）').toContain('notify = "7"');
     expect(cargoToml, '防抖二选一的 why（手写 mpsc＋时间窗 vs debouncer 全家桶）').toContain('notify-debouncer');
     expect(cargoToml, '选型注记挂 R371').toContain('R371');
-    expect(rsCode, 'watcher 线程主人').toContain('fn spawn_project_watcher(app: tauri::AppHandle, root: PathBuf) {');
-    expect(rsCode, '递归 watch（整棵工程）').toContain('watcher.watch(&root, RecursiveMode::Recursive)');
-    expect(rsProd, 'setup 接线（project_dir 定下就起 watcher——每进程一颗）').toContain('spawn_project_watcher(app.handle().clone(), root.clone());');
+    expect(rsCode, 'watcher 线程主人（§6-B：拥有权随 ProjectWatcher 交回调用方——换根要能据此回滚）').toContain("fn spawn_project_watcher(root: PathBuf, on_change: impl Fn() + Send + 'static) -> Result<ProjectWatcher, String> {");
+    expect(rsCode, '递归 watch（整棵工程；§6-B 起挂不上＝Err 交回调用方据此回滚）').toContain('watcher\n        .watch(&root, RecursiveMode::Recursive)');
+    expect(rsProd, 'setup 接线（project_dir 定下就起 watcher——emit 闭包交进 on_change）').toContain('match spawn_project_watcher(root.clone(), {');
+    expect(rsProd, '拥有权落 AppState.project_watcher（⛔ 起完就丢——drop＝stop 会当场掐死）').toContain('Ok(watcher) => *app.state::<AppState>().project_watcher.lock().unwrap() = Some(watcher)');
     // 合并窗：固定尾窗常量＋⛔ 滑窗的 why 在场（选型注释密度）。
     expect(rsCode).toMatch(/const FS_MERGE_WINDOW: std::time::Duration = std::time::Duration::from_millis\(\d+\);/);
     expect(rsProd, '窗形 why（⛔ 滑窗——每事件续期＝连写饿死不发）').toContain('⛔ 滑窗');
@@ -1209,7 +1210,8 @@ describe('R381／#202：命令面板＋文件快开（cmdk 双模）', () => {
     expect(defsCode, 'Ctrl+Shift+P＝命令模在册').toContain("base: 'Mod+Shift+P'");
     expect(defsCode, 'Ctrl+P＝文件模在册').toContain("base: 'Mod+P'");
     expect(defsCode, 'Ctrl+B＝侧栏 toggle（VS Code 缺省）在册').toContain("base: 'Mod+B'");
-    expect(shellCode, '命令接真通道：打开工程（ctx.openProject）').toContain("desktopInvoke('vvh_open_project')");
+    expect(shellCode, '命令接真通道：打开工程走那颗共用决策主人（批次⑭：⛔ 直调 command 各开各的）').toContain('openProject: () => { void openProjectWindow().then(reportOpenWindow); }');
+    expect(read('src/app/openWindowDecision.ts'), '真通道住在决策主人里（无 root＝挑目录框・有 root＝直开）').toContain("desktopInvoke('vvh_open_project', root ? { root } : {})");
     expect(shellCode, '文件快开走 ideBus src 档').toContain("kind: 'src', path: rel");
     expect(shellCode, '文件快开走 ideBus doc 档').toContain("kind: 'doc', path: rel");
   });
