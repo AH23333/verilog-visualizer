@@ -340,15 +340,16 @@ async function main() {
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const cwd = args.cwd || process.cwd();
   const emit = (obj) => { process.stdout.write(JSON.stringify(obj) + '\n'); };
-  const fail = (msg) => { emit(tagSession({ type: 'error', message: msg }, '')); process.exit(1); };
+  // 翻译器先于一切 fail 路径声明（启动期错误也要带 sessionId——空 sid 会被前端 run 过滤整颗丢弃
+  // ＝「聊天窗是哑的」的又一形，r423 真机批实锤）。
+  const tr = makeTranslator();
+  let busy = false;
+  const fail = (msg) => { emit(tagSession({ type: 'error', message: msg }, tr.ctx.sessionId)); process.exit(1); };
 
   const bin = resolveOpencodeBin({ repoRoot });
   const port = await findFreePort();
   const baseUrl = `http://127.0.0.1:${port}`;
   const config = buildOpencodeConfig({ cwd, nodeBin: args.nodeBin, mcpBridge: args.mcpBridge });
-  // 翻译器先于 server 回调声明（exit 回调会念 tr.ctx——TDZ 不是风格问题是真炸）。
-  const tr = makeTranslator();
-  let busy = false;
 
   let server;
   try {

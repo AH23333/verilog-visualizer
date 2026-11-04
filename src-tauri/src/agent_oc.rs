@@ -26,6 +26,11 @@ struct OcSidecar {
     stdin: std::process::ChildStdin,
     /// 这颗 sidecar 看的是哪个工程根（换根后旧 sidecar 必须重建——⛔ 拿旧根的会话改新根）
     root: PathBuf,
+    /// 当前/上一轮的前端 sessionId：读线程给**空 sid 事件**回填用——sidecar 启动期错误
+    /// （server 起不来等）发生在它读到 prompt 之前，天然空 sid，而前端 run 过滤按 sid 收——
+    /// 空 sid＝错误被整颗丢弃＝「聊天窗是哑的」的又一形（r423 真机批实锤）。Rust 知道
+    /// 当前轮 sid，回填是它的事。
+    last_sid: std::sync::Arc<Mutex<String>>,
 }
 
 static OC: Mutex<Option<OcSidecar>> = Mutex::new(None);
@@ -81,6 +86,7 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
     let stdout = child.stdout.take().ok_or("sidecar stdout 管道缺席")?;
     let stderr = child.stderr.take();
     let pid = child.id();
+    let last_sid = std::sync::Arc::new(Mutex::new(String::new()));
 
     // stderr 兜底：sidecar 的 console 噪声（⛔ 上屏——真错误它自己会走 error 事件）
     if let Some(mut err) = stderr {
@@ -94,10 +100,11 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
         });
     }
 
-    // stdout 读线程：逐行 NDJSON → ready 吞（握手读数）→ 其余原样 emit 上屏。
-    // EOF＝sidecar 断了：清单例（**按 pid 对身份**——换根重建的新单例在场时⛔ 误清）
-    // ＋error 事件（下一轮 ensure 重建，⛔ 静默重启）。
+    // stdout 读线程：逐行 NDJSON → ready 吞（握手读数）→ 空 sid 回填 last_sid（见 OcSidecar 注）
+    // → 其余原样 emit 上屏。EOF＝sidecar 断了：清单例（**按 pid 对身份**——换根重建的新单例
+    // 在场时⛔ 误清）＋error 事件（下一轮 ensure 重建，⛔ 静默重启）。
     let app2 = app.clone();
+    let last_sid_reader = std::sync::Arc::clone(&last_sid);
     std::thread::spawn(move || {
         let reader = BufReader::new(stdout);
         for line in reader.lines() {
@@ -110,11 +117,19 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
                 continue;
             }
             match serde_json::from_str::<Value>(t) {
-                Ok(e) => {
-                    let etype = e.get("type").and_then(|v| v.as_str()).unwrap_or("");
-                    if !should_forward(etype) {
+                Ok(mut e) => {
+                    let etype = e.get("type").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    if !should_forward(&etype) {
                         eprintln!("[vv-agent-oc] {}", t);
                         continue;
+                    }
+                    // 空 sid 回填（sidecar 启动期错误的天然形状——见 OcSidecar::last_sid 注）
+                    let sid_empty = e.get("sessionId").and_then(|v| v.as_str()).map(|s| s.is_empty()).unwrap_or(true);
+                    if sid_empty {
+                        let cur = last_sid_reader.lock().unwrap_or_else(|p| p.into_inner()).clone();
+                        if let Some(obj) = e.as_object_mut() {
+                            obj.insert("sessionId".to_string(), Value::String(cur));
+                        }
                     }
                     let _ = app2.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "agent", "event": e }));
                 }
@@ -128,16 +143,17 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
                 *guard = None;
             }
         }
+        let last = last_sid_reader.lock().unwrap_or_else(|p| p.into_inner()).clone();
         let _ = app2.emit(
             "vvh-message",
             serde_json::json!({ "vvh": "push", "op": "agent", "event": {
-                "sessionId": "", "type": "error",
+                "sessionId": last, "type": "error",
                 "message": "opencode sidecar 连接中断——下一轮会重新拉起（本轮上下文随进程丢失）",
             }}),
         );
     });
 
-    Ok(OcSidecar { child, stdin, root: root.to_path_buf() })
+    Ok(OcSidecar { child, stdin, root: root.to_path_buf(), last_sid })
 }
 
 /// ensure 单例：在场且活着且同根 ⇒ 复用；否则重建（旧那颗先杀——换根后⛔ 拿旧会话改新工程）。
@@ -190,6 +206,13 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "agent", "event": {
                 "sessionId": session_id, "type": "error", "message": e,
             }}));
+            return;
+        }
+        // 写入成功＝当前轮归属这颗 sidecar（last_sid 是读线程给空 sid 事件回填的唯一数据源）
+        if let Ok(mut guard) = OC.lock() {
+            if let Some(s) = guard.as_mut() {
+                *s.last_sid.lock().unwrap_or_else(|p| p.into_inner()) = session_id;
+            }
         }
     });
 }
