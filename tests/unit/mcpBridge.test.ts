@@ -880,6 +880,116 @@ describe('N1（2026-11-04）：tools/list 的 MCP annotations 从契约折（保
   }, 20000);
 });
 
+describe('N3（2026-11-04）：notifications/cancelled 最小取消——断等待⛔ 撤销执行', () => {
+  const BRIDGE = path.join(ROOT, 'mcp', 'mcp-server.cjs');
+
+  it('cancelled 命中在途枪 → 立即回 -32800（文案说清"放弃等待⛔ 撤销执行"）＋同 id 零双回＋桥不死', async () => {
+    const req = createRequire(path.join(ROOT, 'noop.js'));
+    const { pipeNameFor } = req(BRIDGE) as { pipeNameFor: (p: string) => string };
+    const project = path.resolve(os.tmpdir(), 'vv-n3-bridge-cancel-proj');
+    const server = net.createServer((sock) => {
+      sock.on('error', () => { /* */ });
+      sock.on('data', (d) => {
+        let m: { id: number; tool: string };
+        try { m = JSON.parse(String(d).split('\n')[0]); } catch { return; }
+        if (m.tool === 'sys.listTools') { sock.write(JSON.stringify({ id: m.id, ok: true, result: { tools: [] } }) + '\n'); return; }
+        setTimeout(() => { if (!sock.destroyed) sock.write(JSON.stringify({ id: m.id, ok: true, result: { late: true } }) + '\n'); }, 600);   // echo.slow：600ms 才回
+      });
+    });
+    await new Promise<void>((res, rej) => { server.once('error', rej); server.listen(pipeNameFor(project), () => res()); });
+    const child = spawn(process.execPath, [BRIDGE, '--project', project], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const rows: Array<{ id: number | null; error?: { code: number; message: string }; result?: unknown }> = [];
+    let outBuf = '';
+    const got = new Promise<void>((res) => {
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (chunk: string) => {
+        outBuf += chunk;
+        let nl = -1;
+        while ((nl = outBuf.indexOf('\n')) >= 0) {
+          const line = outBuf.slice(0, nl).trim();
+          outBuf = outBuf.slice(nl + 1);
+          if (line) rows.push(JSON.parse(line));
+        }
+        if (rows.length >= 2) res();
+      });
+    });
+    try {
+      const t0 = Date.now();
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'echo.slow', arguments: {} } }) + '\n');
+      await new Promise((r) => setTimeout(r, 150));   // 枪已在途（假宿主 600ms 才回），此刻取消它
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 1 } }) + '\n');
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 99 } }) + '\n');   // 不存在的 id＝应静默
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'ping' }) + '\n');
+      await Promise.race([got, new Promise((res) => setTimeout(res, 9000))]);
+      expect(rows.length, `应回 2 颗（-32800＋ping；requestId=99 那颗静默），现读 ${rows.length}`).toBe(2);
+      expect(rows[0].id).toBe(1);
+      expect(rows[0].error?.code, '被截胡的枪按 -32800 结算').toBe(-32800);
+      expect(rows[0].error?.message, '文案必须说清"放弃等待⛔ 撤销执行，副作用可能已落"').toContain('放弃等待');
+      expect(rows[0].error?.message).toContain('⛔ 是撤销执行');
+      expect(rows[0].error?.message).toContain('副作用');
+      const ms = Date.now() - t0;
+      expect(ms, '截胡后应**立即**回（⛔ 等到下游 600ms 那一拍）').toBeLessThan(500);
+      expect(rows.filter((r) => r.id === 1).length, `同一 id 只许回一颗（截胡枪⛔ 双回）：${JSON.stringify(rows)}`).toBe(1);
+      expect(rows[1], '取消一颗⛔ 掀翻桥：ping 照答').toMatchObject({ id: 2, result: {} });
+      // 下游那颗 600ms 的迟到回包到不了客户端（管已断）——再等一拍确认零回包
+      const n2 = rows.length;
+      await new Promise((r) => setTimeout(r, 700));
+      expect(rows.length, '截胡后下游迟到回包不许再冒到客户端').toBe(n2);
+    } finally {
+      child.kill();
+      server.close();
+    }
+  }, 20000);
+
+  it('cancelled 先于登记（fetchToolMeta 拉清单的前置窗口）→ 立碑截胡回 -32800，⛔ 静默漏取', async () => {
+    const req = createRequire(path.join(ROOT, 'noop.js'));
+    const { pipeNameFor } = req(BRIDGE) as { pipeNameFor: (p: string) => string };
+    const project = path.resolve(os.tmpdir(), 'vv-n3-bridge-tomb-proj');
+    const server = net.createServer((sock) => {
+      sock.on('error', () => { /* */ });
+      sock.on('data', (d) => {
+        let m: { id: number; tool: string };
+        try { m = JSON.parse(String(d).split('\n')[0]); } catch { return; }
+        if (m.tool === 'sys.listTools') { setTimeout(() => { if (!sock.destroyed) sock.write(JSON.stringify({ id: m.id, ok: true, result: { tools: [] } }) + '\n'); }, 400); return; }   // 清单压 400ms＝窗口
+        setTimeout(() => { if (!sock.destroyed) sock.write(JSON.stringify({ id: m.id, ok: true, result: { late: true } }) + '\n'); }, 600);
+      });
+    });
+    await new Promise<void>((res, rej) => { server.once('error', rej); server.listen(pipeNameFor(project), () => res()); });
+    const child = spawn(process.execPath, [BRIDGE, '--project', project], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const rows: Array<{ id: number | null; error?: { code: number; message: string }; result?: unknown }> = [];
+    let outBuf = '';
+    const got = new Promise<void>((res) => {
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (chunk: string) => {
+        outBuf += chunk;
+        let nl = -1;
+        while ((nl = outBuf.indexOf('\n')) >= 0) {
+          const line = outBuf.slice(0, nl).trim();
+          outBuf = outBuf.slice(nl + 1);
+          if (line) rows.push(JSON.parse(line));
+        }
+        if (rows.length >= 2) res();
+      });
+    });
+    try {
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'echo.slow', arguments: {} } }) + '\n');
+      await new Promise((r) => setTimeout(r, 100));   // 清单还没回（400ms 窗）＝枪未登记，cancelled 先到
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 1 } }) + '\n');
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'ping' }) + '\n');
+      await Promise.race([got, new Promise((res) => setTimeout(res, 9000))]);
+      expect(rows.length, `立碑截胡＋ping＝2 颗，现读 ${rows.length}`).toBe(2);
+      // ⚠ 顺序不假设：ping 在第二 chunk 里立刻结算，-32800 要等清单回来、登记那一刻才发
+      const shot = rows.find((r) => r.id === 1);
+      expect(shot?.error?.code, '先到先碑，⛔ 静默漏取（漏取＝枪照跑，取消白说）').toBe(-32800);
+      expect(rows.filter((r) => r.id === 1).length, '同 id 零双回').toBe(1);
+      expect(rows.find((r) => r.id === 2)).toMatchObject({ id: 2, result: {} });
+    } finally {
+      child.kill();
+      server.close();
+    }
+  }, 20000);
+});
+
 describe('D9（2026-11-04 审计）：双开让位必须落账；占管不答挑战＝疑似假冒醒目告警', () => {
   async function startOwnBridge() {
     delete process.env.VV_MCP;
