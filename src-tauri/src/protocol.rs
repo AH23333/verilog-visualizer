@@ -821,7 +821,7 @@ fn has_ext(s: &str) -> bool {
 
 /// 部件名归一：`a.djs.djs`→`a.djs`、`adder.v`→原样（强套 `.djs` 尾＝"绑了没反应"真根源）、
 /// `plain`→`plain.djs`、空串原样交回（调用方据此判这颗没值）。
-fn normalize_part_name(part: &str) -> String {
+pub(crate) fn normalize_part_name(part: &str) -> String {
     let segs: Vec<&str> = part.split('/').filter(|s| !s.is_empty()).collect();
     if segs.is_empty() { return part.to_string(); }
     let last = collapse_djs_tail(segs[segs.len() - 1]);
@@ -831,7 +831,7 @@ fn normalize_part_name(part: &str) -> String {
 }
 
 /// 本层目录 + 可能含 `../` 的相对值 → 根相对（`.` 丢、`..` 回退）。
-fn resolve_layer_value(dir: &str, value: &str) -> String {
+pub(crate) fn resolve_layer_value(dir: &str, value: &str) -> String {
     let mut out: Vec<&str> = Vec::new();
     let head = format!("{dir}/");                     // ⚔ 借位要落在 let 上：内联 `format!` 的临时值在 for 之前就没了
     for s in head.split('/').chain(value.split('/')).filter(|s| !s.is_empty()) {
@@ -2261,7 +2261,7 @@ fn strip_verilog_comments(src: &str) -> String {
 /// `parseVerilogModules` 镜像（`\bmodule\s+(ID)\s*(?:#\s*\([^)]*\)\s*)?[(;]`，去重保序）。
 /// 手写扫描不丢回溯：ID 满收后要么直吃 `[; (]`、要么走 `#` 组——更短的 ID 后面跟的还是 ID 字符
 /// （`[; (]` ∩ `[\w$]` ＝ ∅）⇒ 满收是唯一活路，正则回溯无第二结果。
-fn parse_verilog_modules(src: &str) -> Vec<String> {
+pub(crate) fn parse_verilog_modules(src: &str) -> Vec<String> {
     let cleaned = strip_verilog_comments(src);
     let b = cleaned.as_bytes();
     let mut out: Vec<String> = Vec::new();
@@ -2312,7 +2312,7 @@ fn parse_verilog_modules(src: &str) -> Vec<String> {
 /// `parseVerilogInstances` 镜像（`\b(ID)\s+(?:#\s*\([^)]*\)\s*)?(ID)\s*\(`）：
 /// 原语表挡**第一颗**（模块名）、本文件已定义模块挡**第二颗**（实例名）——`sub sub (…)` 被挡的是
 /// 实例名撞了本文件模块名。去重保序；命中吃到 `(` 为止（global exec 的消费语义）。
-fn parse_verilog_instances(src: &str) -> Vec<String> {
+pub(crate) fn parse_verilog_instances(src: &str) -> Vec<String> {
     let cleaned = strip_verilog_comments(src);
     let defined: Vec<String> = parse_verilog_modules(src);
     let b = cleaned.as_bytes();
@@ -2444,7 +2444,7 @@ fn djs_part_instances(doc: &Value) -> Option<Vec<String>> {
 /// toolsDomain `.djs` 支的 celltype 收集镜像：cells 里 `type==='Subcircuit'` 且 celltype 真值的
 /// `String(celltype)` 去重保序。⚠ 与闭包那颗两码事：无 isLink 门槛、无内部图门槛、**不**走 ident——
 /// 逐字照抄 handler 那两行 filter/map。
-fn djs_celltypes(doc: &Value) -> Vec<String> {
+pub(crate) fn djs_celltypes(doc: &Value) -> Vec<String> {
     let empty: Vec<Value> = Vec::new();
     let cells: &Vec<Value> = doc.get("cells").and_then(|v| v.as_array()).unwrap_or(&empty);
     let mut out: Vec<String> = Vec::new();

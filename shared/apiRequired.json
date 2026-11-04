@@ -203,6 +203,10 @@
     "res.readBindingTables": [],
     "compile.closure": [
       "uri"
+    ],
+    "bindings.explain": [
+      "doc",
+      "instance"
     ]
   }
 }
