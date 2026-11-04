@@ -96,10 +96,10 @@
     },
     {
       "file": "README.md",
-      "anchor": "名册现读 85 格",
-      "number": 85,
+      "anchor": "名册现读 86 格",
+      "number": 86,
       "owner": "gateRoster",
-      "why": "门面那句「全量回归闸门几格」＝`tests/run-all.cjs` 里 `GATES` 那颗名册的颗数（R239：原写 75，加过两颗闸门后⛔ 有人改文档；R245：77→78；R292：78→80＝补登 `r150`/`r202` 两颗有判定而⛔ 在射程的活闸，差集从此由 `tests/unit/gateRosterGap.test.ts` 管）；R370：81→83＝补登 r369-explorer-ops（13 格）与 r370-edit-save（9 格）两颗活闸（L 刀交付，run-all GATES 同步登记）；R377：83→82＝r150-bundle-gate 退役（钉 Wave 2 已删的 filesWebview fold——预存红三周余，档归 tests/retired/ 有账）；R421：84→85＝补登 r421-explorer-drag-gate（资源管理器拖拽活闸，现读 2 格〔拖移腿＋脏账豁免〕，随 A②/A③ 续格）"
+      "why": "门面那句「全量回归闸门几格」＝`tests/run-all.cjs` 里 `GATES` 那颗名册的颗数（R239：原写 75，加过两颗闸门后⛔ 有人改文档；R245：77→78；R292：78→80＝补登 `r150`/`r202` 两颗有判定而⛔ 在射程的活闸，差集从此由 `tests/unit/gateRosterGap.test.ts` 管）；R370：81→83＝补登 r369-explorer-ops（13 格）与 r370-edit-save（9 格）两颗活闸（L 刀交付，run-all GATES 同步登记）；R377：83→82＝r150-bundle-gate 退役（钉 Wave 2 已删的 filesWebview fold——预存红三周余，档归 tests/retired/ 有账）；R421：84→85＝补登 r421-explorer-drag-gate（资源管理器拖拽活闸，现读 2 格〔拖移腿＋脏账豁免〕，随 A②/A③ 续格）；Agent 地基线批①：85→86＝补登 r422-oc-agent-approval-gate（opencode 审批浮卡链 7 格）"
     }
   ],
   "exempts": [

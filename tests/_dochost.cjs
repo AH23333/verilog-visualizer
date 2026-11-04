@@ -63,7 +63,7 @@ async function installFakeHost(page, seed) {
       Object.keys(mem).forEach((k) => delete mem[k]);
       Object.assign(mem, fs);
     };
-    const hist = { reqs: [], reads: [], exports: [], tables: [], completes: [], edits: [], problems: [], outputs: [], docMessages: [], unknown: [], approvals: [], restores: [] };
+    const hist = { reqs: [], reads: [], exports: [], tables: [], completes: [], edits: [], problems: [], outputs: [], docMessages: [], unknown: [], approvals: [], restores: [], invokes: [] };
     // 批次⑪-a：__vvState 与 seed 同一颗对象——window.__vvState.capSources 运行时可拨，
     // 下面各 handler 现读的 s.* 跟着变（帽真值证人 r369 [s3] 用；⛔ 整颗换掉——换了 handler 读不到旧字段）。
     window.__vvState = s;
@@ -359,13 +359,22 @@ async function installFakeHost(page, seed) {
     };
     // R163-C：审批事件推入口（真壳＝Rust approval::request 经 emit；这里由闸门脚本点名触发）
     window.__vvHost.pushApproval = (ev) => emit({ vvh: 'push', op: 'approval', event: ev });
+    // Agent 地基线：opencode 事件流推入口（真壳＝agent_oc.rs 读线程 emit op:agent；
+    // sidecar 翻译层已由 vitest 钉过，本面只管「事件到屏」那半程）
+    window.__vvHost.pushAgentEvent = (ev) => emit({ vvh: 'push', op: 'agent', event: ev });
     window.acquireVsCodeApi = () => api;                  // VS Code 那侧：SPA 直接 acquire 这颗
     if (s.tauri) {
       // 桌面壳形状：⛔ 把 `api` 直接塞给 SPA，而是让 `index.html`/`doc.html` 里那段**真垫片**跑起来
       // （出向 `core.invoke('vvh_request', {msg: JSON.stringify(...)})`，入向 `event.listen('vvh-message')`）。
       // 于是这颗闸门量的是装机那份桥——"两壳同源"里最容易只测一半的那一半。
       window.__TAURI__ = {
-        core: { invoke: (cmd, a) => { if (cmd === 'vvh_request' && a && a.msg) { try { api.postMessage(JSON.parse(a.msg)); } catch { /* 坏 JSON＝真宿主那句 bad json，闸门里⛔ 有这一形 */ } } return Promise.resolve(); } },
+        // Agent 地基线：vvh_request 之外的 tauri command（agent_oc_reply 等）记入 hist.invokes——
+        // 审批浮卡的应答链闸按这叠读数断言（旧形静默 resolve＝应答发了没发没人知道）。
+        core: { invoke: (cmd, a) => {
+          if (cmd === 'vvh_request' && a && a.msg) { try { api.postMessage(JSON.parse(a.msg)); } catch { /* 坏 JSON＝真宿主那句 bad json，闸门里⛔ 有这一形 */ } return Promise.resolve(); }
+          hist.invokes.push({ cmd, args: a || {} });
+          return Promise.resolve();
+        } },
         event: { listen: (name, cb) => { if (name === 'vvh-message') subs.push(cb); return Promise.resolve(); } },
       };
     }

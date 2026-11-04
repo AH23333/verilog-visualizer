@@ -1,0 +1,237 @@
+/**
+ * Agent 地基线（批①）：opencode sidecar 翻译层的证人（纯函数直测——主循环守卫使 import ⛔ 带起服务）。
+ *
+ * 钉什么：opencode SSE 32 型里我们消费的每一型的**翻译形**（delta 出字、tool 四态、approval 折 facts、
+ * diff 合成 file_edit、idle→done、error 族），以及**降级链**（delta 缺席、diff 对不上、参数超帽）。
+ * 反向自证＝本档的写法：每型逐字段断言（不是快照）——摘掉任何一条翻译支，对应格当场红（尺不聋）。
+ */
+import { describe, it, expect } from 'vitest';
+import {
+  makeTranslator, summarizeToolInput, parseListening, resolveOpencodeBin, buildOpencodeConfig, tagSession,
+  parseModelId, resolveModel,
+} from '../../sidecar/opencode-agent.mjs';
+
+const textPart = (text: string, delta?: string) => ({
+  type: 'message.part.updated',
+  properties: { part: { type: 'text', text }, ...(delta === undefined ? {} : { delta }) },
+});
+
+const toolPart = (callID: string, tool: string, state: Record<string, unknown>) => ({
+  type: 'message.part.updated',
+  properties: { part: { type: 'tool', callID, tool, state } },
+});
+
+describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
+  it('text：delta 直发；全量更新 diff 出增量；diff 不出＝吞（⛔ 重发整段＝重字）', () => {
+    const tr = makeTranslator();
+    expect(tr.translate(textPart('你好', '你好'))).toEqual([{ type: 'text', text: '你好' }]);
+    expect(tr.translate(textPart('你好，世', '，世'))).toEqual([{ type: 'text', text: '，世' }]);
+    // delta 缺席的全量更新：前缀对得上 ⇒ 只发增量
+    expect(tr.translate(textPart('你好，世界'))).toEqual([{ type: 'text', text: '界' }]);
+    // 再来一颗同文全量（无新增）⇒ 吞
+    expect(tr.translate(textPart('你好，世界'))).toEqual([]);
+    // delta 空串＝没有增量
+    expect(tr.translate(textPart('你好，世界', ''))).toEqual([]);
+  });
+
+  it('text：多颗 part 各算各的增量（闭包按累计文推进——跨 part 串味＝回答吃字）', () => {
+    const tr = makeTranslator();
+    expect(tr.translate(textPart('A', 'A'))).toEqual([{ type: 'text', text: 'A' }]);
+    expect(tr.translate(textPart('AB', 'B'))).toEqual([{ type: 'text', text: 'B' }]);
+    expect(tr.translate(textPart('ABC', 'C'))).toEqual([{ type: 'text', text: 'C' }]);
+  });
+
+  it('tool pending 吞／running 首发（pending 的 input 未流全——冒烟实证：此时发卡参数是空串，前端按 command 配对 completed 会失败）', () => {
+    const tr = makeTranslator();
+    // pending：参数还在累积 ⇒ 吞（⛔ 一刷一张空卡）
+    expect(tr.translate(toolPart('c1', 'bash', { status: 'pending', input: {} }))).toEqual([]);
+    // running：input 完整 ⇒ 首发 tool_use
+    expect(tr.translate(toolPart('c1', 'bash', { status: 'running', input: { command: 'ls -la' } })))
+      .toEqual([{ type: 'tool_use', tool: 'bash', command: 'ls -la' }]);
+    // running 重复更新（title/metadata 刷新）⇒ ⛔ 再发一张
+    expect(tr.translate(toolPart('c1', 'bash', { status: 'running', input: { command: 'ls -la' } }))).toEqual([]);
+    // 另一颗 callID 照发
+    expect(tr.translate(toolPart('c2', 'grep', { status: 'running', input: { pattern: 'module' } })))
+      .toEqual([{ type: 'tool_use', tool: 'grep', command: 'module' }]);
+  });
+
+  it('tool completed：bash→shell（stdout/exitCode=0）；非编辑族→shell（工具名进 command）', () => {
+    const tr = makeTranslator();
+    expect(tr.translate(toolPart('c1', 'bash', { status: 'completed', input: { command: 'ls' }, output: 'a.v\nb.v' })))
+      .toEqual([{ type: 'shell', command: 'ls', stdout: 'a.v\nb.v', stderr: '', exitCode: 0 }]);
+    expect(tr.translate(toolPart('c2', 'grep', { status: 'completed', input: { pattern: 'module' }, output: '3 hits' })))
+      .toEqual([{ type: 'shell', command: 'module', stdout: '3 hits', stderr: '', exitCode: 0 }]);
+  });
+
+  it('tool completed：edit＋diff 已至 ⇒ file_edit 带 old/content；diff 未至 ⇒ 挂账，session.diff 找补', () => {
+    const tr = makeTranslator();
+    // ① diff 先行
+    expect(tr.translate({
+      type: 'session.diff',
+      properties: { diff: [{ file: 'src/top.v', before: 'module top;', after: 'module top; // v2' }] },
+    })).toEqual([]);
+    expect(tr.translate(toolPart('c1', 'edit', { status: 'completed', input: { filePath: 'src/top.v' }, output: 'edited' })))
+      .toEqual([{ type: 'file_edit', path: 'src/top.v', content: 'module top; // v2', old: 'module top;' }]);
+
+    // ② completed 先行（挂账）⇒ diff 到后找补放出
+    expect(tr.translate(toolPart('c2', 'write', { status: 'completed', input: { filePath: 'docs/note.md' }, output: 'written' })))
+      .toEqual([]);
+    expect(tr.translate({
+      type: 'session.diff',
+      properties: { diff: [{ file: 'docs/note.md', before: '', after: '# hello' }] },
+    })).toEqual([{ type: 'file_edit', path: 'docs/note.md', content: '# hello', old: '' }]);
+  });
+
+  it('file_edit 挂账兜底：flushPending 直发 old=空串（诚实内容卡——⛔ 伪造 diff）', () => {
+    const tr = makeTranslator();
+    tr.translate(toolPart('c9', 'edit', { status: 'completed', input: { filePath: 'x.v' }, output: 'EDIT OK' }));
+    expect(tr.flushPending()).toEqual([{ type: 'file_edit', path: 'x.v', content: 'EDIT OK', old: '' }]);
+    expect(tr.flushPending()).toEqual([]); // 清过了＝⛔ 重发
+  });
+
+  it('tool error：shell stderr＋exitCode=1（失败可读——⛔ 静默吞）', () => {
+    const tr = makeTranslator();
+    expect(tr.translate(toolPart('c1', 'bash', { status: 'error', input: { command: 'rm -rf /' }, error: 'permission denied' })))
+      .toEqual([{ type: 'shell', command: 'rm -rf /', stdout: '', stderr: 'permission denied', exitCode: 1 }]);
+  });
+
+  it('approval：edit 折 writeTextFile（字节数＝after 长度）；bash 折 exec；其余 none＋title 照念', () => {
+    const tr = makeTranslator();
+    // edit：diff 缓存命中 ⇒ 字节数真值
+    tr.translate({
+      type: 'session.diff',
+      properties: { diff: [{ file: 'a.v', before: '', after: 'module a; endmodule' }] },
+    });
+    const editAsk = tr.translate({
+      type: 'permission.updated',
+      properties: { id: 'perm-1', type: 'edit', title: 'Edit a.v', metadata: { filePath: 'a.v' } },
+    });
+    expect(editAsk).toEqual([{
+      type: 'approval', approvalId: 'perm-1', tool: 'edit', title: 'Edit a.v', pattern: '',
+      facts: { kind: 'writeTextFile', target: 'a.v', bytes: 'module a; endmodule'.length, overwrite: true },
+    }]);
+    // bash：命令句（160 帽——长命令⛔ 挤进一张票）
+    const bashAsk = tr.translate({
+      type: 'permission.updated',
+      properties: { id: 'perm-2', type: 'bash', title: 'Run shell', metadata: { command: 'git status' } },
+    });
+    expect(bashAsk).toEqual([{
+      type: 'approval', approvalId: 'perm-2', tool: 'bash', title: 'Run shell', pattern: '',
+      facts: { kind: 'exec', command: 'git status' },
+    }]);
+    // external_directory（项目外）：折不出事实 ⇒ none＋title 归卡面
+    const outsideAsk = tr.translate({
+      type: 'permission.updated',
+      properties: { id: 'perm-3', type: 'external_directory', title: 'Access files outside project', pattern: '/etc/**' },
+    });
+    expect(outsideAsk).toEqual([{
+      type: 'approval', approvalId: 'perm-3', tool: 'external_directory', title: 'Access files outside project', pattern: '/etc/**',
+      facts: { kind: 'none' },
+    }]);
+  });
+
+  it('idle→done；session.error→error（name＋原文）；旁观型一律吞', () => {
+    const tr = makeTranslator();
+    expect(tr.translate({ type: 'session.idle', properties: { sessionID: 's1' } }))
+      .toEqual([{ type: 'done', exitCode: 0 }]);
+    expect(tr.translate({
+      type: 'session.error',
+      properties: { error: { name: 'ProviderAuthError', data: { message: 'invalid api key' } } },
+    })).toEqual([{ type: 'error', message: 'ProviderAuthError: invalid api key' }]);
+    // 旁观族：第一批一律吞（⛔ 折成文本冒充回答／⛔ 双源刷新）
+    for (const ev of [
+      { type: 'server.connected', properties: {} },
+      { type: 'session.status', properties: { sessionID: 's1', status: { type: 'busy' } } },
+      { type: 'todo.updated', properties: { sessionID: 's1', todos: [] } },
+      { type: 'file.edited', properties: { file: 'a.v' } },
+      { type: 'message.updated', properties: { info: {} } },
+      { type: 'lsp.updated', properties: {} },
+      { type: 'permission.replied', properties: { sessionID: 's1', permissionID: 'p1', response: 'once' } },
+    ]) {
+      expect(tr.translate(ev), `${ev.type} 该吞`).toEqual([]);
+    }
+  });
+
+  it('resetRound：新一轮清上轮残留（在途工具卡与累计文 ⛔ 跨轮串味）', () => {
+    const tr = makeTranslator();
+    tr.translate(textPart('abc', 'abc'));
+    tr.translate(toolPart('c1', 'bash', { status: 'running', input: { command: 'ls' } }));
+    tr.resetRound();
+    // 同一 callID 新一轮照发（集合已清）
+    expect(tr.translate(toolPart('c1', 'bash', { status: 'running', input: { command: 'ls' } })))
+      .toEqual([{ type: 'tool_use', tool: 'bash', command: 'ls' }]);
+    // 累计文已清 ⇒ 新全量从头发
+    expect(tr.translate(textPart('x', 'x'))).toEqual([{ type: 'text', text: 'x' }]);
+  });
+
+  it('参数摘要：分流＋200 帽（巨参数 ⛔ 撑爆 NDJSON 单行）', () => {
+    expect(summarizeToolInput('bash', { command: 'npm test' })).toBe('npm test');
+    expect(summarizeToolInput('edit', { filePath: 'src/a.v' })).toBe('src/a.v');
+    expect(summarizeToolInput('write', { filePath: 'b.md' })).toBe('b.md');
+    expect(summarizeToolInput('read', { filePath: 'c.ts' })).toBe('c.ts');
+    expect(summarizeToolInput('grep', { pattern: 'module\\s+top' })).toBe('module\\s+top');
+    expect(summarizeToolInput('glob', { pattern: '**/*.v' })).toBe('**/*.v');
+    expect(summarizeToolInput('webfetch', { url: 'https://x' })).toBe('https://x');
+    expect(summarizeToolInput('oddtool', { whatever: 1 })).toBe('oddtool');
+    const long = summarizeToolInput('bash', { command: 'x'.repeat(500) });
+    expect(long.length).toBe(201);
+    expect(long.endsWith('…')).toBe(true);
+  });
+
+  it('tagSession：id 只贴不造（id 归 prompt 命令）', () => {
+    expect(tagSession({ type: 'text', text: 'a' }, 's42')).toEqual({ sessionId: 's42', type: 'text', text: 'a' });
+  });
+
+  it('role 过滤：user 的 text part 吞（它的话已在线程里——回放＝双份）；assistant 照出；message.removed 清账', () => {
+    const tr = makeTranslator();
+    // message.updated 先记 role（冒烟实证：user 的 part 不吞＝用户的话被当 assistant 输出回放一遍）
+    expect(tr.translate({ type: 'message.updated', properties: { info: { id: 'm1', role: 'user' } } })).toEqual([]);
+    expect(tr.translate({ type: 'message.updated', properties: { info: { id: 'm2', role: 'assistant' } } })).toEqual([]);
+    const userText = { type: 'message.part.updated', properties: { part: { type: 'text', text: 'hi', messageID: 'm1' }, delta: 'hi' } };
+    expect(tr.translate(userText)).toEqual([]);
+    const asstText = { type: 'message.part.updated', properties: { part: { type: 'text', text: 'hello', messageID: 'm2' }, delta: 'hello' } };
+    expect(tr.translate(asstText)).toEqual([{ type: 'text', text: 'hello' }]);
+    // role 未知（message.updated 没见过）⇒ 放行（赌 assistant——迟到误吞＝出不了字，冒烟抓得住）
+    const unknown = { type: 'message.part.updated', properties: { part: { type: 'text', text: 'z', messageID: 'm9' }, delta: 'z' } };
+    expect(tr.translate(unknown)).toEqual([{ type: 'text', text: 'z' }]);
+    // message.removed 清账：同 id 再来按未知放行
+    expect(tr.translate({ type: 'message.removed', properties: { messageID: 'm1' } })).toEqual([]);
+    expect(tr.translate(userText)).toEqual([{ type: 'text', text: 'hi' }]);
+  });
+
+  it('模型解析：env＞argv＞内嵌默认；"provider/model" 第一个斜杠分家', () => {
+    expect(resolveModel({ env: { VV_OPENCODE_MODEL: 'google/gemini-2.5-pro' } as NodeJS.ProcessEnv, argvModel: 'x/y' }))
+      .toEqual({ providerID: 'google', modelID: 'gemini-2.5-pro' });
+    expect(resolveModel({ env: {} as NodeJS.ProcessEnv, argvModel: 'anthropic/claude-sonnet-5' }))
+      .toEqual({ providerID: 'anthropic', modelID: 'claude-sonnet-5' });
+    const dflt = resolveModel({ env: {} as NodeJS.ProcessEnv, argvModel: '' });
+    expect(dflt?.providerID).toBe('opencode');
+    expect(dflt?.modelID.length).toBeGreaterThan(0);
+    expect(parseModelId('noslash')).toBeNull();
+    expect(parseModelId('/leading')).toBeNull();
+  });
+
+  it('parseListening：listening 行折 URL；杂讯交 null', () => {
+    expect(parseListening('opencode server listening on http://127.0.0.1:4096')).toBe('http://127.0.0.1:4096');
+    expect(parseListening('some other line')).toBeNull();
+  });
+
+  it('resolveOpencodeBin：VV_OPENCODE_BIN 决定性＞仓 node_modules＞PATH', () => {
+    expect(resolveOpencodeBin({ env: { VV_OPENCODE_BIN: ' D:/oc/opencode.exe ' } as NodeJS.ProcessEnv, repoRoot: 'C:/nope' }))
+      .toBe('D:/oc/opencode.exe'); // env 是决定性的（两侧空白按没设处理——Command::new("") 是 ENOENT）
+    const got = resolveOpencodeBin({ env: {} as NodeJS.ProcessEnv, repoRoot: 'C:/nope-not-exist' });
+    expect(got).toBe('opencode'); // 仓内没有 ⇒ PATH 名（spawn 失败的文案归 sidecar 喊）
+  });
+
+  it('buildOpencodeConfig：权限三档落位（项目内 allow／项目外 ask）＋MCP 桥缺席不挂（诚实降级）', () => {
+    const withBridge = buildOpencodeConfig({ cwd: 'D:/proj', nodeBin: 'node', mcpBridge: 'D:/repo/mcp/mcp-server.cjs' });
+    expect(withBridge.permission).toEqual({
+      edit: 'allow', write: 'allow', bash: 'allow', external_directory: 'ask', doom_loop: 'ask',
+    });
+    expect(withBridge.mcpServers).toEqual({
+      'verilog-visualizer': { command: 'node', args: ['D:/repo/mcp/mcp-server.cjs', '--project', 'D:/proj'] },
+    });
+    const bare = buildOpencodeConfig({ cwd: 'D:/proj', nodeBin: 'node', mcpBridge: '' });
+    expect('mcpServers' in bare).toBe(false); // 桥缺席＝配置里不挂（⛔ 挂个死路径＝server 启动报错还找不到北）
+  });
+});

@@ -31,6 +31,7 @@ const EXEMPT: Record<string, string> = {
   'r338-real-pipe-frame-gate': '真机活闸（R338／#173 真机收）：自含起真 exe＋真 WebView2＋CDP 口＋真命名管（\\\\.\\pipe\\ 里 vv-mcp-* 慢写跨块中文长正文）——run-all 无真窗可连；档头逐字写明「不进 run-all GATES」',
   'r339-real-extshell-config-gate': '真机活闸（R339／#158 真机收）：自含起真 VS Code（vv-studio 品牌 exe，⛔ tauri）＋真扩展宿主＋CDP 口（stderr 解析随机口）＋webview 外壳执行上下文直驱——run-all 无真窗可连；档头逐字写明「不进 run-all GATES」',
   'r420-reveal-real-machine-gate': '真机活闸（R420／MAP#10 尾巴）：会在这台机器上真开 tauri 窗＋两扇 explorer 窗（Shell COM 枚举 HWND/LocationURL/SelectedItems 点验 reveal 两扇 OS 窗）——headless/CI 形⛔ 跑；档头逐字写明「⛔ 不进 run-all 名册」',
+  'r423-real-oc-agent-gate': '真机活闸（Agent 地基线·批①）：要真 app（tauri dev）＋真 WebView2＋CDP 口＋真 sidecar＋真 zen 模型端点——run-all 无真窗可连且跑批⛔ 真打模型；档头逐字写明「不进 run-all GATES」',
 };
 
 describe('R292·跑批名册差集（-gate 形状的活闸要么在册、要么点名豁免）', () => {
@@ -78,6 +79,10 @@ describe('R292·跑批名册差集（-gate 形状的活闸要么在册、要么�
     expect(r420, '真机活闸那句"不进 run-all 名册"是它豁免的凭据').toContain('不进 run-all 名册');
     expect(r420, '豁免理由说它真开 OS 窗＝档里得真见 Shell COM 枚举那手').toMatch(/Shell\.Application/);
     expect(r420, '豁免理由说它走真 CDP 口＝档里得真见那口').toMatch(/--remote-debugging-port/);
+    const r423 = read('r423-real-oc-agent-gate');
+    expect(r423, '真机活闸那句"不进 run-all GATES"是它豁免的凭据').toContain('不进 run-all GATES');
+    expect(r423, '豁免理由说它走真 CDP 口＝档里得真见那口').toMatch(/--remote-debugging-port/);
+    expect(r423, '豁免理由说它走真 sidecar＋真模型＝档里得真见 opencode 二进制前置读数').toMatch(/opencode-ai/);
   });
 
   it('④豁免名单里⛔ 有死条目（那颗档被删了／改名进了名册，豁免要一起摘）', () => {

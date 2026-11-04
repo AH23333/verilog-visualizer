@@ -58,6 +58,11 @@ const GATES = ['r7-p1a-wire', 'r11-sim-control', 'r12-export', 'r13-custom-gate'
   // R421／批次⑫-A：资源管理器拖拽活闸（拖移收口＝renamePath 落盘＋源行消失；真壳那半由
   //   tauri.conf dragDropEnabled:false 配置钉合证——workbenchChrome①/ideShell① 钉在 vitest）。
   'r421-explorer-drag-gate',
+  // Agent 地基线·批①：opencode 审批浮卡链（op:agent approval 事件→同款浮卡→agent_oc_reply
+  //   command；与 MCP 桥 op:approval 老通道并存不串线——第六格专钉）。
+  //   ⚠ 本数组区注释里⛔ 出现右方括号：gates-count/gateRosterGap 的非贪婪正则吃第一个就截断
+  //   （初版带 [6］＝r422 与之后 7 颗全没数到，现读 78 当场咬出；次版警告里自己又带——两连踩）。
+  'r422-oc-agent-approval-gate',
   // R292 现读补登两颗**有判定而⛔ 在跑批射程**的活闸：`r202`（#159 后半＝起手还原编译留档，8 判）・
   //   `r150`（bundle 完整性兜底＝真机吃的是 dist/extension.cjs 而⛔ src，反引号撕串那族事故 tsc/esbuild/vm 三闸集体失明）。
   // 同批另两颗**照旧⛔ 并**、各有依据：`qc-gate`＝纯复现档（全档⛔ 打印 PASS/FAIL・`finally` 里恒 `process.exit(0)`＝无判定，
