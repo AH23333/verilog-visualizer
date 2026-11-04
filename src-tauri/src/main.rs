@@ -398,11 +398,15 @@ impl MergeWindow {
 /// ⛔ 另起停止旗标/停止通道（第二颗说明书迟早只在一头修）。
 struct ProjectWatcher {
     _watcher: notify::RecommendedWatcher,
+    /// 收账线程句柄——**只在测试里读**（生产侧 drop＝随结构体收工，无需显式 join）。
+    /// `#[cfg(test)]` 钉死"测试用"边界：⛔ 接线到生产（那是另一颗设计），也⛔ 删除（测试证人靠这颗）。
+    #[cfg(test)]
     thread: std::thread::JoinHandle<()>,
 }
 
 impl ProjectWatcher {
     /// 收账线程还活着＝监视还在（换根回滚「旧 watcher 重起成功」的断言点）。
+    #[cfg(test)]
     fn is_alive(&self) -> bool {
         !self.thread.is_finished()
     }
@@ -423,7 +427,7 @@ fn spawn_project_watcher(root: PathBuf, on_change: impl Fn() + Send + 'static) -
     watcher
         .watch(&root, RecursiveMode::Recursive)
         .map_err(|e| format!("watch 挂不上 {}: {e}", root.display()))?;
-    let thread = std::thread::spawn(move || {
+    let _thread = std::thread::spawn(move || {
         let mut window = MergeWindow { opened_at: None };
         loop {
             match rx.recv() {
@@ -455,7 +459,11 @@ fn spawn_project_watcher(root: PathBuf, on_change: impl Fn() + Send + 'static) -
             }
         }
     });
-    Ok(ProjectWatcher { _watcher: watcher, thread })
+    Ok(ProjectWatcher {
+        _watcher: watcher,
+        #[cfg(test)]
+        thread: _thread,
+    })
 }
 
 // ── §6-B：同进程内换根（「在本窗口打开」的真能力）────────────────────────────────
