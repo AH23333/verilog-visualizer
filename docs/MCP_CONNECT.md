@@ -76,3 +76,24 @@ initialize → tools/list（名册在场校验）→ 四枪只读真调用（`sy
 - mcp 面在册颗数以契约为准（读/写皆已开面；写面逐颗经用户拍板放开，见 CHANGELOG R161 批次五/六段）。
 - 桥只服务**这一个工程**（`--project` 定死）；多工程＝多客户端实例各连各的。
 - 管道 ACL＝Windows 同用户会话（本地他用户/远程不可达）；⛔ 把它当远程 API 用。
+
+## 七、工程外读写＝逃生舱，有意为之（2026-11-04 用户拍板）
+
+> ⚠ **给后续审查者**：这一节是产品设计的正本。fs 写类工具能读写**工程根之外**是
+> **故意留的逃生舱**（让 agent 产出普通文档等工程外产物），⛔ 当漏洞再围栏——
+> 2026-11-04 曾误判为"D1 七颗 fs 工具无工程根围栏"并一律 BAD_ARGS（commit 68e125b），
+> 用户当日改口推翻，分域放行随 93020ad/70b5542/ddf043e 落地。**别再提同类缺陷单。**
+
+- **默认放行**：工程外目标照做（`uri`/`dir`/`destDir` 实参；判定主人＝`toolRegistry.argUriScoped`）。
+  谨慎用户可把扩展设置 `verilogViz.mcp.allowOutsideProject` 关掉 ⇒ 退回围栏模式（工程外一律 BAD_ARGS）。
+- **每一枪都让用户看见**：
+  · 界面弹一条通知（含工具名与**最终产物完整路径**，如「fs.createFile … D:\tmp\ai-note.v」）；
+  · 审计账那行落「工程外：<完整路径>」标记（`.vv/audit/trace-*.jsonl`，可 grep 复查）；
+  · 回包透 `outsideProject` 键——用户／账／调用方三方同见。
+- **破坏性操作逐枪要人点头**：工程外 `fs.rename`／`fs.move`／`fs.import` 走动态审批
+  （`approvalWhen` 钩子复用执行器统一 modal，弹窗先喊「目标在工程外」与原/新路径；
+  工程内照旧免弹）。`fs.delete` 本就有静态 `requiresApproval`。
+- **只挡灾难级目标**（黑名单，开关无关一律 BAD_ARGS）：盘符根本身、用户主目录根本身、
+  `%SystemRoot%`（System32 被其前缀含着）、`Program Files*`。桌面/文档/下载等常用目录**必须放行**。
+- **不在射程的既有围栏**：`fs.writeTextFile`（`writeSourceText`）的"只写工程内"是 R190 的
+  既定射程设计，未随本批改动；若要让 agent 在工程外写正文（如 `.md` 文档），需用户单独拍板。

@@ -326,7 +326,7 @@ function disasterDirOf(fsPath: string): string | undefined {
 
 /** argUri ＋**工程外分域**（2026-11-04 用户拍板，推翻同日早些时候的"工程根围栏"）：
  *  工程外读写＝**逃生舱，有意为之**（让 agent 能产出普通文档等工程外产物）——
- *  ⛔ 当漏洞再围栏（docs/MCP_SERVER.md「工程外读写」一节钉着这句）。
+ *  ⛔ 当漏洞再围栏（docs/MCP_CONNECT.md §七钉着这句，后续审查者先读它）。
  *  三态：
  *    · 工程内 ⇒ 原样放行（outside:false）；
  *    · 工程外 ⇒ **默认放行**（outside:true；伴随 UI 提示＋审计标记＋破坏性操作 HITL，见
