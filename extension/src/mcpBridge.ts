@@ -115,14 +115,14 @@ export async function handleMcpLine(context: vscode.ExtensionContext, line: stri
 function probePipe(pipe: string): Promise<'dead' | 'alive' | 'alien'> {
   return new Promise((res) => {
     const s = net.connect(pipe);
-    let buf = Buffer.alloc(0);
+    let buf: Buffer = Buffer.alloc(0);
     let settled = false;
     const done = (v: 'dead' | 'alive' | 'alien'): void => { if (!settled) { settled = true; s.destroy(); res(v); } };
     s.setTimeout(1500);
     s.once('connect', () => s.write(JSON.stringify({ id: 0, tool: 'sys.ping', args: {} }) + '\n'));
     s.once('error', () => done('dead'));
     s.once('timeout', () => done('alien'));   // 连得上但 1.5s 不应答＝有东西占着却不是本桥
-    s.on('data', (d) => {
+    s.on('data', (d: Buffer) => {
       buf = Buffer.concat([buf, d]);
       const nl = buf.indexOf(0x0a);
       if (nl < 0) return;
