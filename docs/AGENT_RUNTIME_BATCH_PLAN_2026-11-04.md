@@ -347,3 +347,41 @@ idle 事件丢/scratch 文件蒸发，已停跑）；④WebView2 起窗三形态
    opencode 会话的现实下成立；批③多会话恢复落地时序数模型要随会话映射重议。
 4. **C: 磁盘临界**（os error 112 实录）——审计/影子/名册的写面都可能撞上「写不出」，全部走诚实失败
    （why 上名册/上屏），⛔ 静默降级；磁盘恢复前不再跑重型验证（用户硬指令 2026-11-04）。
+
+---
+
+## 九、批②第三块落地笔记：会话恢复与持久化（2026-11-04 静态定稿·验证 deferred）
+
+> **状态**：代码面落地（静态）；验证档已写未跑（磁盘临界，用户硬指令）。待验证清单见 §9.3。
+> **设计一句话**：opencode 的会话本来就在它自己的磁盘存储里——恢复是「读到并续上」，
+> 不是「再造一套存储」；屏幕上那条线程则走 assistant-ui 的 `adapters.history` 现成槽位。
+
+### 9.1 落地面（静态可查）
+
+| 件 | 落点 | 形状 |
+|---|---|---|
+| sidecar 启动恢复 | `opencode-agent.mjs::main` | 起服后先 `GET /session` → `pickResumeSession`（纯函数：directory 归一〔正斜杠/去尾斜杠/win32 压大小写〕过滤本目录＋`time.updated`/id 字典序取最近）→ 复用那颗续跑；没有才 `POST /session` 新建。ready 带 `resumed` 布尔＋人话（「恢复会话 ses_xxx——重开前的话头还在」）。revert 状态随会话在 server 侧持久——块②回滚点跨重启语义闭环 |
+| 检查点名册跨重启 | `agent_oc.rs` 两 command | `agent_oc_checkpoints(root?)`＋`agent_oc_rewind(root?, id, mode)` 都吃前端 `status.projectRoot`：sidecar 没起也能读名册（按根读盘）；会话档回滚**现场拉起** sidecar（ensure）→ resume 续上同一会话 → cp.ocSession 对得上 → revert 成立。**重启后回滚全档可用**（块②的「会话断」判定因此只在真换会话时咬人）。`sidecar_up=false` 时名册照常返回（`session_alive=false`），UI 显「待拉起」chip，会话钮保持可点（结果由 command 仲裁，失败可读） |
+| 线程持久化 | `src/app/threadStore.ts`（新）＋AIPanel `adapters:{history}` | localStorage 一颗键（一窗一工程）；`load` 只在存档根＝当前根才灌（换根/他窗＝诚实清空，⛔ 冒充）；append/update＝同 id upsert；delete＝摘 entries＋head 回拨；写失败 console.warn（⛔ 静默丢）；坏档＝当没有（⛔ 一颗坏 JSON 炸面板） |
+| 截枝穿透 | `CheckpointDock` | 回滚截枝 `import()` 后 `saveNow()` 全量重写存档——runtime 会不会为我们的 import 补发 history delete 属它的内部裁量 ⛔ 赌（赌输＝刷新后剪掉的消息回魂） |
+
+### 9.2 静态门禁
+
+| 门禁 | 读数 |
+|---|---|
+| `tsc --noEmit` | 0 错误（唯一红＝他线 sandboxPerf.test.ts `dirs.length` 自己写劈，⛔ 替他人修） |
+
+### 9.3 待验证清单（磁盘恢复后一次性补）
+
+- [ ] `vitest run tests/unit/opencodeBridge.test.ts`（pickResumeSession 两格：本目录最近/归一与 null 族）
+- [ ] `vitest run tests/unit/threadStore.test.ts`（四格：append-load 回路/update+delete/根守卫清空/坏档+saveNow 穿透）
+- [ ] cargo 定向（agent_oc 两命令新参形状编译已过；无新逻辑测试——逻辑都在 ts 侧）
+- [ ] **r427 假宿主闸（待写）**：page.reload 前后线程一致（持久化生效）＋截枝后 reload 不回魂
+- [ ] **r428 真机闸（待写）**：发一轮→杀 app→重开⇒①线程原样灌回 ②ready 报「恢复会话」③名册旧行 sessionAlive=true（sidecar resume 闭环）④重启后对旧检查点「仅会话」回滚成立
+- [ ] 全量门禁复跑（run-all 89 格——r427 入册后）
+
+### 9.4 设计偏差（诚实清单）
+
+1. **opencode 会话按 directory 过滤**——`GET /session` 全量返回（含别工程），过滤靠 sidecar（directory 归一）；server 若按 cwd 自滤则我们的过滤是无害双保险。
+2. **线程与模型上下文是「两瓣一合」**：屏幕线程＝localStorage（我们存）；模型记忆＝opencode 磁盘（它存）。两边都从同一段真实对话派生，⛔ 互相当真源；极端不一致（用户手删 localStorage）＝屏幕空而模型记得——诚实可接受（用户视角＝新窗口新话头，模型侧下次会话恢复照旧）。
+3. **reload 触发源**（他线写盘→vite 整页重载）会让内存态闪断——持久化之后线程秒回；这同时是 §8.3「恒 running」鬼影的根治（reload 后 runtime 全新、history 灌回）。
