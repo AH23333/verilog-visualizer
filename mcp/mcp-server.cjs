@@ -209,7 +209,21 @@ process.stdin.on('data', async (chunk) => {
       } else if (method === 'tools/list') {
         reply(id, { tools: await fetchToolMeta() });
       } else if (method === 'tools/call') {
-        const name = String(params && params.name);
+        // D6①（2026-11-04 审计，P12 格实锤）：无 id 的 tools/call＝信封残缺的 Request，
+        // ⛔ 是通知——MCP 的通知命名空间是 notifications/*，tools/call 不在其列。旧形照执行
+        // 且回一颗无 id 的包（mock 账上有 notify-call＝副作用真发生了，agent 却拿不到结果）。
+        // 按 JSON-RPC §5（Invalid Request 且 id 无法归属 ⇒ id:null）拒，**不执行**。
+        if (id === undefined) {
+          replyErr(null, -32600, 'tools/call 必须带 id（它不是通知——MCP 的通知住 notifications/*）；这一枪没执行');
+          continue;
+        }
+        // D6②（T2/T3 格实锤）：旧形 `String(params && params.name)` 把 "undefined"/"123" 当工具名
+        // 送下游（mock 账上 {"tool":"undefined"}）——params.name 非字符串＝Invalid params，按 §5 回 -32602。
+        if (!params || typeof params.name !== 'string' || !params.name) {
+          replyErr(id, -32602, 'Invalid params：tools/call 要 params.name（非空字符串）＋可选 params.arguments 对象');
+          continue;
+        }
+        const name = params.name;
         try { await fetchToolMeta(); } catch { /* 清单拉不到＝退回默认超时/无帽，⛔ 因元数据失败挡死正调用 */ }
         // R208／#121：超时三档优先级＝契约 timeoutMs（工程折后的）＞审批 10 分钟窗口＞默认 30s。
         // 手抄字面量只剩回落位（此前是唯一来源＝#118 第三实例）；正本＝生效契约那两颗旋钮。

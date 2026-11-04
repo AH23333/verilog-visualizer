@@ -682,6 +682,65 @@ describe('D4／D5（2026-11-04 审计）：元数据缓存自愈与拒单 hint �
   }, 20000);
 });
 
+describe('D6／D8（2026-11-04 审计）：协议收束与文案', () => {
+  const BRIDGE = path.join(ROOT, 'mcp', 'mcp-server.cjs');
+  type Row = { id: number | null; result?: { content?: Array<{ text: string }> }; error?: { code: number; message: string } };
+
+  it('D6：无 id 的 tools/call 按 -32600 拒且⛔ 执行；name 非字符串按 -32602 拒（⛔ 把 "undefined" 送下游）', async () => {
+    const req = createRequire(path.join(ROOT, 'noop.js'));
+    const { pipeNameFor } = req(BRIDGE) as { pipeNameFor: (p: string) => string };
+    const project = path.resolve(os.tmpdir(), 'vv-d6-bridge-proto-proj');
+    const forwarded: string[] = [];
+    const server = net.createServer((sock) => {
+      sock.on('error', () => { /* 桥掐线＝必然 ECONNRESET */ });
+      sock.on('data', (d) => {
+        let msg: { id: number; tool: string };
+        try { msg = JSON.parse(String(d).split('\n')[0]); } catch { return; }
+        forwarded.push(msg.tool);
+        if (msg.tool === 'sys.listTools') { sock.write(JSON.stringify({ id: msg.id, ok: true, result: { tools: [] } }) + '\n'); return; }
+        sock.write(JSON.stringify({ id: msg.id, ok: true, result: { tool: msg.tool } }) + '\n');
+      });
+    });
+    await new Promise<void>((res, rej) => { server.once('error', rej); server.listen(pipeNameFor(project), () => res()); });
+    const child = spawn(process.execPath, [BRIDGE, '--project', project], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const rows: Row[] = [];
+    let outBuf = '';
+    const got = new Promise<void>((res) => {
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (chunk: string) => {
+        outBuf += chunk;
+        let nl = -1;
+        while ((nl = outBuf.indexOf('\n')) >= 0) {
+          const line = outBuf.slice(0, nl).trim();
+          outBuf = outBuf.slice(nl + 1);
+          if (line) rows.push(JSON.parse(line) as Row);
+        }
+        if (rows.length >= 4) res();
+      });
+    });
+    try {
+      child.stdin.write([
+        JSON.stringify({ jsonrpc: '2.0', method: 'tools/call', params: { name: 'fs.delete', arguments: { uri: 'x.v' } } }),   // 无 id ⇒ -32600 且⛔ 执行
+        JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 123, arguments: {} } }),              // name 非字符串 ⇒ -32602
+        JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call' }),                                                    // 缺 params ⇒ -32602
+        JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'echo.ok', arguments: { text: 'hi' } } }),   // 对照：正常枪照走
+      ].join('\n') + '\n');
+      await Promise.race([got, new Promise((res) => setTimeout(res, 9000))]);
+      expect(rows.length, `4 枪该有 4 颗回包，现读 ${rows.length}`).toBe(4);
+      expect(rows[0].error?.code, '无 id 的 tools/call＝信封残缺的 Request，按 §5 拒').toBe(-32600);
+      expect(rows[0].id, 'id 无法归属 ⇒ id:null').toBeNull();
+      expect(rows[0].error?.message).toContain('没执行');
+      expect(rows[1].error?.code, 'name=123 不许 String() 成 "123" 送下游').toBe(-32602);
+      expect(rows[2].error?.code, '缺 params 不许折成 "undefined" 送下游').toBe(-32602);
+      expect(rows[3].result?.content?.[0]?.text, '对照枪：正常 name 照走下游').toContain('echo.ok');
+      expect(forwarded.filter((t) => t !== 'sys.listTools'), '三颗坏枪一颗都不许到下游（P12 实锤：旧形真执行了 notify-call）').toEqual(['echo.ok']);
+    } finally {
+      child.kill();
+      server.close();
+    }
+  }, 20000);
+});
+
 describe('R269／#185：发进包里那颗桥的**入站**分帧＝攒字节到换行才解码・一行有帽（旧形＝`setEncoding` 每块各解一次＋⛔ 帽）', () => {
   const BRIDGE = path.join(ROOT, 'mcp', 'mcp-server.cjs');
   const req = createRequire(path.join(ROOT, 'noop.js'));
