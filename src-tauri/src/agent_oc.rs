@@ -38,6 +38,45 @@ struct OcSidecar {
     /// 本会话已发出的 prompt 数＝下一条用户消息在 server 会话里的序号（检查点的
     /// user_ordinal 数据源；revert 落定后读线程回拨到回滚点）。
     prompt_count: u64,
+    /// 模型名册缓存（块④：ready 行随行的 server /provider 现读结果——面板 datalist 的
+    /// 真源；agent_oc_models command 与 op:'agentModels' 推送都吃这份）。
+    roster: std::sync::Arc<Mutex<OcRoster>>,
+}
+
+/// sidecar ready 行随行的名册段（块④；字段缺席＝默认空——老 sidecar 不带这段也能对上）。
+#[derive(Debug, Clone, Default, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct OcRoster {
+    pub models: Vec<OcModelOption>,
+    pub default_model: String,
+    pub models_error: String,
+}
+
+/// 名册一颗（与 sidecar OcModelOption 同形——camelCase 一条线到前端；字段缺席默认兜住——
+/// sidecar 是老版本/半截行时⛔ 整份名册陪葬，那颗缺的字段按 false 念）。
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct OcModelOption {
+    pub id: String,
+    pub label: String,
+    pub connected: bool,
+    pub is_default: bool,
+}
+
+impl Default for OcModelOption {
+    fn default() -> Self {
+        OcModelOption { id: String::new(), label: String::new(), connected: false, is_default: false }
+    }
+}
+
+/// `agent_oc_models` 的交出形：缓存名册＋sidecar 在跑否（没在跑＝名册还没现读过，照实说）。
+#[derive(Debug, Clone, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OcModelsView {
+    pub models: Vec<OcModelOption>,
+    pub default_model: String,
+    pub models_error: String,
+    pub sidecar_up: bool,
 }
 
 static OC: Mutex<Option<OcSidecar>> = Mutex::new(None);
@@ -105,6 +144,7 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
     let pid = child.id();
     let last_sid = std::sync::Arc::new(Mutex::new(String::new()));
     let oc_session = std::sync::Arc::new(Mutex::new(String::new()));
+    let roster = std::sync::Arc::new(Mutex::new(OcRoster::default()));
 
     // stderr 兜底：sidecar 的 console 噪声（⛔ 上屏——真错误它自己会走 error 事件）
     if let Some(mut err) = stderr {
@@ -124,6 +164,7 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
     let app2 = app.clone();
     let last_sid_reader = std::sync::Arc::clone(&last_sid);
     let oc_session_reader = std::sync::Arc::clone(&oc_session);
+    let roster_reader = std::sync::Arc::clone(&roster);
     let root_reader = root.to_path_buf();
     std::thread::spawn(move || {
         let reader = BufReader::new(stdout);
@@ -145,6 +186,15 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
                             if let Some(id) = e.get("ocSession").and_then(|v| v.as_str()) {
                                 *oc_session_reader.lock().unwrap_or_else(|p| p.into_inner()) = id.to_string();
                             }
+                            // 块④：名册段摘进缓存＋推面板（datalist 现读——推送让「sidecar
+                            // 后于面板起」的常态拿到名册；agent_oc_models 管「面板后开」的补握）。
+                            // 老 sidecar 不带这段＝空名册（serde default），⛔ 当错误喊。
+                            let r: OcRoster = serde_json::from_value(e.clone()).unwrap_or_default();
+                            *roster_reader.lock().unwrap_or_else(|p| p.into_inner()) = r.clone();
+                            let _ = app2.emit("vvh-message", serde_json::json!({
+                                "vvh": "push", "op": "agentModels",
+                                "models": r.models, "defaultModel": r.default_model, "modelsError": r.models_error,
+                            }));
                         }
                         eprintln!("[vv-agent-oc] {}", t);
                         continue;
@@ -209,7 +259,7 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
         );
     });
 
-    Ok(OcSidecar { child, stdin, root: root.to_path_buf(), last_sid, oc_session, prompt_count: 0 })
+    Ok(OcSidecar { child, stdin, root: root.to_path_buf(), last_sid, oc_session, prompt_count: 0, roster })
 }
 
 /// ensure 单例：在场且活着且同根 ⇒ 复用；否则重建（旧那颗先杀——换根后⛔ 拿旧会话改新工程）。
@@ -343,6 +393,21 @@ pub fn agent_oc_reply(_app: AppHandle, approval_id: String, response: String) ->
 pub fn agent_oc_abort(_app: AppHandle) -> Result<(), String> {
     let line = serde_json::json!({ "cmd": "abort" }).to_string() + "\n";
     write_running(&line)
+}
+
+/// tauri command（块④）：模型名册的**补握**——sidecar ready 时名册已推送（op:'agentModels'），
+/// 但面板可能比 sidecar 后开（或推送漏在重载间隙），起手照 invoke 一次拿缓存。sidecar 没在跑
+/// ＝名册还没现读过：sidecarUp=false＋全空，前端照实说「发第一条消息后现读」（⛔ 编一份）。
+#[tauri::command]
+pub fn agent_oc_models() -> OcModelsView {
+    let guard = OC.lock().unwrap_or_else(|p| p.into_inner());
+    match guard.as_ref() {
+        Some(s) => {
+            let r = s.roster.lock().unwrap_or_else(|p| p.into_inner()).clone();
+            OcModelsView { models: r.models, default_model: r.default_model, models_error: r.models_error, sidecar_up: true }
+        }
+        None => OcModelsView::default(),
+    }
 }
 
 // ── 批②第二块：checkpoint 名册与三档回滚 ─────────────────────────────────────
@@ -542,5 +607,29 @@ mod tests {
         for t in ["text", "tool_use", "shell", "file_edit", "error", "done", "approval"] {
             assert!(should_forward(t), "{t} 该转发");
         }
+    }
+
+    /// ready 名册段（块④）的 serde 对形：camelCase 全段对得上；老 sidecar 不带这段＝全默认
+    /// （⛔ 当错误喊）；单颗缺字段（connected/isDefault 缺席）也按默认兜住。
+    #[test]
+    fn ready_roster_parses_and_absent_segment_defaults_empty() {
+        let v = serde_json::json!({
+            "type": "ready", "ocSession": "ses_1",
+            "models": [
+                { "id": "opencode/deepseek-v4.1-flash-free", "label": "opencode / DeepSeek V4.1 Flash", "connected": true, "isDefault": true },
+                { "id": "openai/gpt-5.2", "label": "OpenAI / GPT-5.2" },
+            ],
+            "defaultModel": "opencode/deepseek-v4.1-flash-free",
+            "modelsError": "",
+        });
+        let r: OcRoster = serde_json::from_value(v).unwrap_or_default();
+        assert_eq!(r.models.len(), 2);
+        assert_eq!(r.models[0].id, "opencode/deepseek-v4.1-flash-free");
+        assert!(r.models[0].connected && r.models[0].is_default);
+        assert!(!r.models[1].connected && !r.models[1].is_default); // 缺席字段默认 false
+        assert_eq!(r.default_model, "opencode/deepseek-v4.1-flash-free");
+        // 老 sidecar：ready 里压根没有名册段 ⇒ 全默认空（⛔ 当错误——面板会说「还没现读过」）
+        let old: OcRoster = serde_json::from_value(serde_json::json!({ "type": "ready", "ocSession": "ses_1" })).unwrap_or_default();
+        assert!(old.models.is_empty() && old.default_model.is_empty() && old.models_error.is_empty());
     }
 }
