@@ -29,10 +29,10 @@ export interface OpenProjectOutcome {
   rememberWhy?: string;
 }
 
-/** 把勾了「记住」的档位写回 settings.json 顶层（保形编辑；档不在＝新建一颗）。 */
-async function rememberWindowMode(kind: OpenKind, choice: 'newWindow' | 'currentWindow'): Promise<string | undefined> {
+/** 把档位写回 settings.json 顶层（保形编辑；档不在＝新建一颗）。
+ *  两个读者：询问框勾「记住」＝`modeForRememberedChoice` 折出来的档；设置页＝用户直接挑的档。 */
+export async function writeWindowMode(kind: OpenKind, mode: OpenWindowMode): Promise<string | undefined> {
   const spec = findWindowOpenSpec(kind);
-  const mode: OpenWindowMode = modeForRememberedChoice(choice);
   try {
     let text = '{}\n';
     try { text = (await bridgeReadAnyText(SETTINGS_REL)).content; } catch { /* 没那份档＝从空对象起 */ }
@@ -41,6 +41,11 @@ async function rememberWindowMode(kind: OpenKind, choice: 'newWindow' | 'current
   } catch (e) {
     return String((e as Error)?.message ?? e).slice(0, 120);
   }
+}
+
+/** 勾了「记住」＝把选择折成档位再写。 */
+async function rememberWindowMode(kind: OpenKind, choice: 'newWindow' | 'currentWindow'): Promise<string | undefined> {
+  return writeWindowMode(kind, modeForRememberedChoice(choice));
 }
 
 /**

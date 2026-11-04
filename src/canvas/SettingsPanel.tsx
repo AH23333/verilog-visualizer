@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react';
 import {
-  bridgeConfigProvenance, bridgeStatus, bridgeUpdateConfig,
+  bridgeConfigProvenance, bridgeStatus, bridgeUpdateConfig, isDesktopShell,
   type ConfigProvenance, type ShellStatus,
 } from '../lib/host/desktop';
 import { VV_WRITEABLE, writableLanding, type VVWritableSpec } from '../../shared/hostConfig';
+// 批次⑭／§6-B：开窗模式那一族（`window.*` 命名空间，⛔ 归 verilogViz 折叠表）——桌面壳读写走
+// `readAnyText`/`writeTextFile` 直改 `.vscode/settings.json` 顶层（与询问框勾「记住」同一颗写主人）。
+import { VV_WINDOW_OPEN_MODE } from '../../shared/hostConfig';
+import type { OpenKind, OpenWindowMode } from '../../shared/windowOpenMode';
+import { loadWindowOpenModes } from '../app/windowOpenModeReader';
+import { writeWindowMode } from '../app/openWindowDecision';
 import { localeSeed } from '../lib/host/locale';
 import { applyLanguageSetting, t } from '../i18n';
 
@@ -123,6 +129,43 @@ function Control({ spec, v, busy, commit }: {
   return <DraftField spec={spec} v={v} busy={busy} commit={commit} />;
 }
 
+/**
+ * 批次⑭／§6-B：开窗模式那一族（`window.openFoldersInNewWindow` / `openFilesInNewWindow`）。
+ * ⚠ 只画桌面壳：这两颗住 VS Code 自家 `window.` 命名空间（⛔ 归 verilogViz 折叠表），桌面读写走
+ * `readAnyText`/`writeTextFile` 直改 `.vscode/settings.json` 顶层（与询问框勾「记住」同一颗写主人）；
+ * 扩展壳里那颗由 VS Code 宿主自家兑现＝⛔ 在这张面板摆第二张脸（同名两义那族）。
+ */
+function WindowOpenRows() {
+  const [modes, setModes] = useState<{ folder: OpenWindowMode; file: OpenWindowMode } | null>(null);
+  const [why, setWhy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<OpenKind | null>(null);
+  useEffect(() => { if (isDesktopShell()) void loadWindowOpenModes().then(setModes); }, []);
+  if (!isDesktopShell() || !modes) return null;
+  const pick = async (kind: OpenKind, value: OpenWindowMode): Promise<void> => {
+    setBusy(kind); setWhy(null);
+    const e = await writeWindowMode(kind, value);
+    if (e) setWhy(e); else setModes((m) => (m ? { ...m, [kind]: value } : m));
+    setBusy(null);
+  };
+  return (
+    <div style={{ borderBottom: '1px solid var(--vscode-panel-border, rgba(128,128,128,.35))', padding: '8px 10px' }} data-testid="set-window-open">
+      <div style={{ fontWeight: 600 }}>{t('窗口')}</div>
+      {VV_WINDOW_OPEN_MODE.map((s) => (
+        <div key={s.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginTop: 4 }}>
+          <code>{s.key}</code>
+          <select value={modes[s.kind]} disabled={busy === s.kind}
+            style={{ fontSize: 'var(--vscode-font-size, 13px)', padding: '2px 4px', maxWidth: 160 }}
+            onChange={(e) => void pick(s.kind, e.target.value as OpenWindowMode)}>
+            {s.enumOf.map((o) => <option key={o} value={o}>{o}</option>)}
+          </select>
+        </div>
+      ))}
+      <div style={{ opacity: 0.8, marginTop: 4 }}>{t('在哪一扇窗打开：on＝新窗、off＝本窗、prompt＝每次问。桌面壳「本窗」需同窗换根（宿主侧未落地）＝选中会明示后改走新窗。')}</div>
+      {why ? <div data-testid="set-window-why" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('被拒：{msg}', { msg: why })}</div> : null}
+    </div>
+  );
+}
+
 export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const [cfg, setCfg] = useState<ConfigProvenance | null>(null);
   const [st, setSt] = useState<ShellStatus | null>(null);
@@ -215,6 +258,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                 </div>
               ))}
             </div>
+            <WindowOpenRows />
           </>
         )}
         {st?.agent && (
