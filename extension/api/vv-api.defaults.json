@@ -451,6 +451,17 @@
       "idempotent": true,
       "since": "0.4.0"
     },
+    "graph.read": {
+      "perm": "read",
+      "sideEffects": "none",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "graph.read",
+      "returns": "ok:true, path:string, bytes:number, cells:{id:string,type:string,celltype:string|null,bits:number,net:string|null,label:string|null,ports:{name:string,dir:'in'|'out',bits:number}[]}[], nets:{name:string,bits:number,members:{cell:string,port:string}[],drivers:{cell:string,port:string}[]}[], subcircuits:{instance:string,celltype:string,chain:string}[], unknownPorts:string[], truncated:boolean, total:number, basis:{path:string,bytes:number,parser:string}, +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string",
+      "idempotent": true,
+      "since": "0.6.0"
+    },
     "project.doctor": {
       "perm": "read",
       "sideEffects": "none",

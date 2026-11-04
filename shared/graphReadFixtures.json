@@ -1,0 +1,1549 @@
+{
+  "why": "graph.read 内核的成对判据（正本＝shared/graphModel.ts，镜像＝src-tauri/src/protocol.rs 的 graph_read_* 族）：vitest（tests/unit/graphModel.test.ts）与 cargo test（graph_read_fixture_parity）各吃一遍同一份。黄金 .djs 住 tests/golden/graph-read/（half_adder/two_level 手写最小、full_adder＝真画布档拷贝）。期望值由 TS 正本现跑生成（tests/.tmp-mcp-audit/gen-graph-read-fixtures.cjs）＝钉现行语义；要改语义先改这里，两边一起红再动正本。",
+  "cases": [
+    {
+      "name": "半加器（手写最小黄金）·缺省 shallow",
+      "file": "half_adder.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "half_adder.djs",
+        "bytes": 1396,
+        "basis": {
+          "path": "half_adder.djs",
+          "bytes": 1396,
+          "parser": "graphModel/1"
+        },
+        "cells": [
+          {
+            "id": "in_a",
+            "type": "Input",
+            "celltype": null,
+            "bits": 1,
+            "net": "a",
+            "label": "a",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "in_b",
+            "type": "Input",
+            "celltype": null,
+            "bits": 1,
+            "net": "b",
+            "label": "b",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "xor1",
+            "type": "Xor",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "xor1",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "and1",
+            "type": "And",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "and1",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "out_s",
+            "type": "Output",
+            "celltype": null,
+            "bits": 1,
+            "net": "s",
+            "label": "s",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "out_c",
+            "type": "Output",
+            "celltype": null,
+            "bits": 1,
+            "net": "c",
+            "label": "c",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          }
+        ],
+        "nets": [
+          {
+            "name": "a",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "in_a",
+                "port": "out"
+              },
+              {
+                "cell": "xor1",
+                "port": "in1"
+              },
+              {
+                "cell": "and1",
+                "port": "in1"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "in_a",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "b",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "in_b",
+                "port": "out"
+              },
+              {
+                "cell": "xor1",
+                "port": "in2"
+              },
+              {
+                "cell": "and1",
+                "port": "in2"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "in_b",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "c",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "out_c",
+                "port": "in"
+              },
+              {
+                "cell": "and1",
+                "port": "out"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "and1",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "s",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "out_s",
+                "port": "in"
+              },
+              {
+                "cell": "xor1",
+                "port": "out"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "xor1",
+                "port": "out"
+              }
+            ]
+          }
+        ],
+        "subcircuits": [],
+        "unknownPorts": [],
+        "total": 10,
+        "truncated": false
+      }
+    },
+    {
+      "name": "全加器（test_files 真画布档拷贝）·缺省",
+      "file": "full_adder.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "full_adder.djs",
+        "bytes": 12356,
+        "basis": {
+          "path": "full_adder.djs",
+          "bytes": 12356,
+          "parser": "graphModel/1"
+        },
+        "cells": [
+          {
+            "id": "dev0",
+            "type": "Input",
+            "celltype": null,
+            "bits": 1,
+            "net": "a",
+            "label": "a",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "dev1",
+            "type": "Input",
+            "celltype": null,
+            "bits": 1,
+            "net": "b",
+            "label": "b",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "dev2",
+            "type": "Input",
+            "celltype": null,
+            "bits": 1,
+            "net": "cin",
+            "label": "cin",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "dev3",
+            "type": "Output",
+            "celltype": null,
+            "bits": 1,
+            "net": "sum",
+            "label": "sum",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "dev4",
+            "type": "Output",
+            "celltype": null,
+            "bits": 1,
+            "net": "cout",
+            "label": "cout",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "AUTO_1",
+            "type": "Xor",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "AUTO_1",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "AUTO_2",
+            "type": "Xor",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "AUTO_2",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "AUTO_3",
+            "type": "And",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "AUTO_3",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "AUTO_4",
+            "type": "And",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "AUTO_4",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "AUTO_5",
+            "type": "Or",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "AUTO_5",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          }
+        ],
+        "nets": [
+          {
+            "name": "a",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "dev0",
+                "port": "out"
+              },
+              {
+                "cell": "AUTO_1",
+                "port": "in1"
+              },
+              {
+                "cell": "AUTO_3",
+                "port": "in1"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "dev0",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "and_ab",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "AUTO_3",
+                "port": "out"
+              },
+              {
+                "cell": "AUTO_5",
+                "port": "in1"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "AUTO_3",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "and_xc",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "AUTO_4",
+                "port": "out"
+              },
+              {
+                "cell": "AUTO_5",
+                "port": "in2"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "AUTO_4",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "b",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "dev1",
+                "port": "out"
+              },
+              {
+                "cell": "AUTO_1",
+                "port": "in2"
+              },
+              {
+                "cell": "AUTO_3",
+                "port": "in2"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "dev1",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "cin",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "dev2",
+                "port": "out"
+              },
+              {
+                "cell": "AUTO_2",
+                "port": "in2"
+              },
+              {
+                "cell": "AUTO_4",
+                "port": "in2"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "dev2",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "cout",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "dev4",
+                "port": "in"
+              },
+              {
+                "cell": "AUTO_5",
+                "port": "out"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "AUTO_5",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "sum",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "dev3",
+                "port": "in"
+              },
+              {
+                "cell": "AUTO_2",
+                "port": "out"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "AUTO_2",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "xor_ab",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "AUTO_1",
+                "port": "out"
+              },
+              {
+                "cell": "AUTO_2",
+                "port": "in1"
+              },
+              {
+                "cell": "AUTO_4",
+                "port": "in1"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "AUTO_1",
+                "port": "out"
+              }
+            ]
+          }
+        ],
+        "subcircuits": [],
+        "unknownPorts": [],
+        "total": 18,
+        "truncated": false
+      }
+    },
+    {
+      "name": "两层图·expand=none（Subcircuit 不透明＝unknownPorts）",
+      "file": "two_level.djs",
+      "args": {
+        "expand": "none"
+      },
+      "expect": {
+        "ok": true,
+        "path": "two_level.djs",
+        "bytes": 2372,
+        "basis": {
+          "path": "two_level.djs",
+          "bytes": 2372,
+          "parser": "graphModel/1"
+        },
+        "cells": [
+          {
+            "id": "in_a",
+            "type": "Input",
+            "celltype": null,
+            "bits": 1,
+            "net": "a",
+            "label": "a",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "in_b",
+            "type": "Input",
+            "celltype": null,
+            "bits": 1,
+            "net": "b",
+            "label": "b",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "ha1",
+            "type": "Subcircuit",
+            "celltype": "half_adder",
+            "bits": 1,
+            "net": null,
+            "label": "ha1",
+            "ports": []
+          },
+          {
+            "id": "out_s",
+            "type": "Output",
+            "celltype": null,
+            "bits": 1,
+            "net": "s",
+            "label": "s",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "out_c",
+            "type": "Output",
+            "celltype": null,
+            "bits": 1,
+            "net": "c",
+            "label": "c",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          }
+        ],
+        "nets": [
+          {
+            "name": "a",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "in_a",
+                "port": "out"
+              },
+              {
+                "cell": "ha1",
+                "port": "a"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "in_a",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "b",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "in_b",
+                "port": "out"
+              },
+              {
+                "cell": "ha1",
+                "port": "b"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "in_b",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "c",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "out_c",
+                "port": "in"
+              },
+              {
+                "cell": "ha1",
+                "port": "c"
+              }
+            ],
+            "drivers": []
+          },
+          {
+            "name": "s",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "out_s",
+                "port": "in"
+              },
+              {
+                "cell": "ha1",
+                "port": "s"
+              }
+            ],
+            "drivers": []
+          }
+        ],
+        "subcircuits": [
+          {
+            "instance": "ha1",
+            "celltype": "half_adder",
+            "chain": "ha1"
+          }
+        ],
+        "unknownPorts": [
+          "ha1"
+        ],
+        "total": 10,
+        "truncated": false
+      }
+    },
+    {
+      "name": "两层图·缺省 shallow（嵌图推端口，⛔ 内联）",
+      "file": "two_level.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "two_level.djs",
+        "bytes": 2372,
+        "basis": {
+          "path": "two_level.djs",
+          "bytes": 2372,
+          "parser": "graphModel/1"
+        },
+        "cells": [
+          {
+            "id": "in_a",
+            "type": "Input",
+            "celltype": null,
+            "bits": 1,
+            "net": "a",
+            "label": "a",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "in_b",
+            "type": "Input",
+            "celltype": null,
+            "bits": 1,
+            "net": "b",
+            "label": "b",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "ha1",
+            "type": "Subcircuit",
+            "celltype": "half_adder",
+            "bits": 1,
+            "net": null,
+            "label": "ha1",
+            "ports": [
+              {
+                "name": "a",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "b",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "s",
+                "dir": "out",
+                "bits": 1
+              },
+              {
+                "name": "c",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "out_s",
+            "type": "Output",
+            "celltype": null,
+            "bits": 1,
+            "net": "s",
+            "label": "s",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "out_c",
+            "type": "Output",
+            "celltype": null,
+            "bits": 1,
+            "net": "c",
+            "label": "c",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          }
+        ],
+        "nets": [
+          {
+            "name": "a",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "in_a",
+                "port": "out"
+              },
+              {
+                "cell": "ha1",
+                "port": "a"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "in_a",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "b",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "in_b",
+                "port": "out"
+              },
+              {
+                "cell": "ha1",
+                "port": "b"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "in_b",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "c",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "out_c",
+                "port": "in"
+              },
+              {
+                "cell": "ha1",
+                "port": "c"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "ha1",
+                "port": "c"
+              }
+            ]
+          },
+          {
+            "name": "s",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "out_s",
+                "port": "in"
+              },
+              {
+                "cell": "ha1",
+                "port": "s"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "ha1",
+                "port": "s"
+              }
+            ]
+          }
+        ],
+        "subcircuits": [
+          {
+            "instance": "ha1",
+            "celltype": "half_adder",
+            "chain": "ha1"
+          }
+        ],
+        "unknownPorts": [],
+        "total": 10,
+        "truncated": false
+      }
+    },
+    {
+      "name": "两层图·expand=full（内层内联＋端口搭桥）",
+      "file": "two_level.djs",
+      "args": {
+        "expand": "full"
+      },
+      "expect": {
+        "ok": true,
+        "path": "two_level.djs",
+        "bytes": 2372,
+        "basis": {
+          "path": "two_level.djs",
+          "bytes": 2372,
+          "parser": "graphModel/1"
+        },
+        "cells": [
+          {
+            "id": "in_a",
+            "type": "Input",
+            "celltype": null,
+            "bits": 1,
+            "net": "a",
+            "label": "a",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "in_b",
+            "type": "Input",
+            "celltype": null,
+            "bits": 1,
+            "net": "b",
+            "label": "b",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "ha1",
+            "type": "Subcircuit",
+            "celltype": "half_adder",
+            "bits": 1,
+            "net": null,
+            "label": "ha1",
+            "ports": [
+              {
+                "name": "a",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "b",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "s",
+                "dir": "out",
+                "bits": 1
+              },
+              {
+                "name": "c",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "ha1/in_a",
+            "type": "Input",
+            "celltype": null,
+            "bits": 1,
+            "net": "a",
+            "label": "a",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "ha1/in_b",
+            "type": "Input",
+            "celltype": null,
+            "bits": 1,
+            "net": "b",
+            "label": "b",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "ha1/xor1",
+            "type": "Xor",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "xor1",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "ha1/and1",
+            "type": "And",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "and1",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "ha1/out_s",
+            "type": "Output",
+            "celltype": null,
+            "bits": 1,
+            "net": "s",
+            "label": "s",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "ha1/out_c",
+            "type": "Output",
+            "celltype": null,
+            "bits": 1,
+            "net": "c",
+            "label": "c",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "out_s",
+            "type": "Output",
+            "celltype": null,
+            "bits": 1,
+            "net": "s",
+            "label": "s",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "out_c",
+            "type": "Output",
+            "celltype": null,
+            "bits": 1,
+            "net": "c",
+            "label": "c",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          }
+        ],
+        "nets": [
+          {
+            "name": "a",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "in_a",
+                "port": "out"
+              },
+              {
+                "cell": "ha1/in_a",
+                "port": "out"
+              },
+              {
+                "cell": "ha1/xor1",
+                "port": "in1"
+              },
+              {
+                "cell": "ha1/and1",
+                "port": "in1"
+              },
+              {
+                "cell": "ha1",
+                "port": "a"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "in_a",
+                "port": "out"
+              },
+              {
+                "cell": "ha1/in_a",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "b",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "in_b",
+                "port": "out"
+              },
+              {
+                "cell": "ha1/in_b",
+                "port": "out"
+              },
+              {
+                "cell": "ha1/xor1",
+                "port": "in2"
+              },
+              {
+                "cell": "ha1/and1",
+                "port": "in2"
+              },
+              {
+                "cell": "ha1",
+                "port": "b"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "in_b",
+                "port": "out"
+              },
+              {
+                "cell": "ha1/in_b",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "c",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "ha1/out_c",
+                "port": "in"
+              },
+              {
+                "cell": "out_c",
+                "port": "in"
+              },
+              {
+                "cell": "ha1/and1",
+                "port": "out"
+              },
+              {
+                "cell": "ha1",
+                "port": "c"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "ha1/and1",
+                "port": "out"
+              },
+              {
+                "cell": "ha1",
+                "port": "c"
+              }
+            ]
+          },
+          {
+            "name": "s",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "ha1/out_s",
+                "port": "in"
+              },
+              {
+                "cell": "out_s",
+                "port": "in"
+              },
+              {
+                "cell": "ha1/xor1",
+                "port": "out"
+              },
+              {
+                "cell": "ha1",
+                "port": "s"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "ha1/xor1",
+                "port": "out"
+              },
+              {
+                "cell": "ha1",
+                "port": "s"
+              }
+            ]
+          }
+        ],
+        "subcircuits": [
+          {
+            "instance": "ha1",
+            "celltype": "half_adder",
+            "chain": "ha1"
+          }
+        ],
+        "unknownPorts": [],
+        "total": 16,
+        "truncated": false
+      }
+    },
+    {
+      "name": "include 收窄：只要 nets",
+      "file": "half_adder.djs",
+      "args": {
+        "include": [
+          "nets"
+        ]
+      },
+      "expect": {
+        "ok": true,
+        "path": "half_adder.djs",
+        "bytes": 1396,
+        "basis": {
+          "path": "half_adder.djs",
+          "bytes": 1396,
+          "parser": "graphModel/1"
+        },
+        "nets": [
+          {
+            "name": "a",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "in_a",
+                "port": "out"
+              },
+              {
+                "cell": "xor1",
+                "port": "in1"
+              },
+              {
+                "cell": "and1",
+                "port": "in1"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "in_a",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "b",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "in_b",
+                "port": "out"
+              },
+              {
+                "cell": "xor1",
+                "port": "in2"
+              },
+              {
+                "cell": "and1",
+                "port": "in2"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "in_b",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "c",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "out_c",
+                "port": "in"
+              },
+              {
+                "cell": "and1",
+                "port": "out"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "and1",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "s",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "out_s",
+                "port": "in"
+              },
+              {
+                "cell": "xor1",
+                "port": "out"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "xor1",
+                "port": "out"
+              }
+            ]
+          }
+        ],
+        "subcircuits": [],
+        "unknownPorts": [],
+        "total": 10,
+        "truncated": false
+      }
+    },
+    {
+      "name": "include 收窄：cells 不带 ports",
+      "file": "half_adder.djs",
+      "args": {
+        "include": [
+          "cells"
+        ]
+      },
+      "expect": {
+        "ok": true,
+        "path": "half_adder.djs",
+        "bytes": 1396,
+        "basis": {
+          "path": "half_adder.djs",
+          "bytes": 1396,
+          "parser": "graphModel/1"
+        },
+        "cells": [
+          {
+            "id": "in_a",
+            "type": "Input",
+            "celltype": null,
+            "bits": 1,
+            "net": "a",
+            "label": "a"
+          },
+          {
+            "id": "in_b",
+            "type": "Input",
+            "celltype": null,
+            "bits": 1,
+            "net": "b",
+            "label": "b"
+          },
+          {
+            "id": "xor1",
+            "type": "Xor",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "xor1"
+          },
+          {
+            "id": "and1",
+            "type": "And",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "and1"
+          },
+          {
+            "id": "out_s",
+            "type": "Output",
+            "celltype": null,
+            "bits": 1,
+            "net": "s",
+            "label": "s"
+          },
+          {
+            "id": "out_c",
+            "type": "Output",
+            "celltype": null,
+            "bits": 1,
+            "net": "c",
+            "label": "c"
+          }
+        ],
+        "subcircuits": [],
+        "unknownPorts": [],
+        "total": 10,
+        "truncated": false
+      }
+    }
+  ]
+}

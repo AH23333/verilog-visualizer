@@ -856,7 +856,7 @@ mod tests {
     fn defaults_roster_is_what_the_fixtures_assume() {
         let d = defaults();
         let tools = d["tools"].as_object().cloned().unwrap_or_default();
-        assert_eq!(tools.len(), 64, "产品账颗数变了＝夹具的点名词要一起过一遍（R203＝58：57＋updateConfig；R212＝59：58＋revealLastExport；R250＝60：59＋sys.exec/#176 逃生舱；R289＝62：60＋listSnapshots/restoreSnapshot＝#191 消费端；N4＝63：62＋fs.appendTextFile；N2＝64：63＋res.searchProject——两颗均**扩展壳独有**，桌面 MCP 注册表无臂（与 fs.delete 同款先例：⛔ 为凑数造半颗），两壳差异由 vitest tauriMirror 的『契约档位∩桌面名册』那格兜着）");
+        assert_eq!(tools.len(), 65, "产品账颗数变了＝夹具的点名词要一起过一遍（R203＝58：57＋updateConfig；R212＝59：58＋revealLastExport；R250＝60：59＋sys.exec/#176 逃生舱；R289＝62：60＋listSnapshots/restoreSnapshot＝#191 消费端；N4＝63：62＋fs.appendTextFile；N2＝64：63＋res.searchProject——两颗均**扩展壳独有**，桌面 MCP 注册表无臂（与 fs.delete 同款先例：⛔ 为凑数造半颗），两壳差异由 vitest tauriMirror 的『契约档位∩桌面名册』那格兜着；2026-11-04 §2.3 第一梯队 15/15＝65：64＋graph.read——**两壳同臂**（共享 graphModel 内核＋桌面 Rust 镜像））");
         assert_eq!(d["surfacesGlobal"]["cli"], json!(false), "cli 那颗总开关⛔ 是关着的（#124 那批判过·不成立的那颗正件）");
         let appr: Vec<String> = tools.iter()
             .filter(|(_, t)| t["requiresApproval"].as_bool() == Some(true))

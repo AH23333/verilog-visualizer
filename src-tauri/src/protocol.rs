@@ -3032,6 +3032,430 @@ pub(crate) fn parse_instantiations(src: &str) -> Vec<MainInst> {
     out
 }
 
+// ──────────────────── graph.read 内核镜像（`shared/graphModel.ts`）────────────────────
+// 语义正本在 TS 那颗；这里逐颗镜像（静态词表/嵌图推导/并查集/钉名优先级/帽与截断）。
+// 成对判据＝`shared/graphReadFixtures.json`＋`tests/golden/graph-read/*.djs`
+//（cargo `graph_read_fixture_parity` × vitest `graphModel.test.ts` 各吃一遍——改一边不改另一边＝两头各红一头）。
+// ⚠ 两颗引擎差在册：Rust 侧 serde_json 对象键序＝字母序（JSON 字节数与键序无关⇒帽判决同）；
+//    字符串排序＝UTF-8 字节序（TS＝UTF-16 码元序，BMP 内一致）。
+
+/// `bitsOf`：`Number(c.bits) > 0 ? Number(c.bits) : 1`（JS Number 折叠含数字串/布尔/null 语义）。
+fn graph_bits_of(c: &Value) -> i64 {
+    let n = js_num(c.get("bits").cloned().unwrap_or(Value::Null));
+    if n > 0.0 { n as i64 } else { 1 }
+}
+
+/// JS `Number(x)` 的最小镜像（只喂 `>`/`floor` 判据）：数字串折、true=1、null/缺席=0、其它=NaN。
+fn js_num(v: Value) -> f64 {
+    match v {
+        Value::Number(n) => n.as_f64().unwrap_or(f64::NAN),
+        Value::String(s) => s.trim().parse::<f64>().unwrap_or(f64::NAN),
+        Value::Bool(b) => if b { 1.0 } else { 0.0 },
+        Value::Null => 0.0,
+        _ => f64::NAN,
+    }
+}
+
+fn gstr(v: Option<&Value>) -> String {
+    match v { Some(x) => str_of(x), None => String::new() }
+}
+
+/// 静态端口词表（`staticPorts` 镜像）：None＝词表外/动态支。(name, dir, bits)
+fn graph_static_ports(c: &Value) -> Option<Vec<(String, &'static str, i64)>> {
+    let t = gstr(c.get("type"));
+    let b = graph_bits_of(c);
+    match t.as_str() {
+        "Input" => Some(vec![("out".into(), "out", b)]),
+        "Output" | "Lamp" => Some(vec![("in".into(), "in", b)]),
+        "Not" => Some(vec![("in".into(), "in", b), ("out".into(), "out", b)]),
+        "And" | "Or" | "Xor" | "Nand" | "Nor" | "Xnor" => {
+            let ni = js_num(c.get("inputs").cloned().unwrap_or(Value::Null));
+            let n = if ni > 0.0 { ni.floor() as i64 } else { 2 };
+            let mut ps: Vec<(String, &'static str, i64)> = (1..=n).map(|i| (format!("in{i}"), "in", b)).collect();
+            ps.push(("out".into(), "out", b));
+            Some(ps)
+        }
+        "Constant" | "Clock" => Some(vec![("out".into(), "out", b)]),
+        "Dff" => Some(vec![("in".into(), "in", b), ("clk".into(), "in", 1), ("out".into(), "out", b)]),
+        "Annotation" => Some(vec![]),   // 词表内的纯注释盒＝空端口（⛔ 进 unknownPorts）
+        _ => None,
+    }
+}
+
+/// IO 排序尺（`sortedIO` 镜像）：order → y → x。
+fn graph_sorted_io(mut arr: Vec<Value>) -> Vec<Value> {
+    let num = |c: &Value, k: &str| js_num(c.get(k).cloned().unwrap_or(Value::Null));
+    arr.sort_by(|a, b| {
+        let key = |c: &Value| (num(c, "order"), num(&c.get("position").cloned().unwrap_or(Value::Null), "y"), num(&c.get("position").cloned().unwrap_or(Value::Null), "x"));
+        let (ka, kb) = (key(a), key(b));
+        // JS 的 `-` 比较：NaN 归 0（`Number(x) || 0`）
+        let z = |v: f64| if v.is_nan() { 0.0 } else { v };
+        z(ka.0).partial_cmp(&z(kb.0)).unwrap_or(std::cmp::Ordering::Equal)
+            .then(z(ka.1).partial_cmp(&z(kb.1)).unwrap_or(std::cmp::Ordering::Equal))
+            .then(z(ka.2).partial_cmp(&z(kb.2)).unwrap_or(std::cmp::Ordering::Equal))
+    });
+    arr
+}
+
+/// `subcircuitPorts` 镜像：嵌图 IO（sortedIO 序）→ 实例端口（内 Input＝in、内 Output＝out）；
+/// 无名内层 IO 跳过（连线按名寻址⛔ 可达＝djsVerilog 同款）；全跳光/嵌图缺 ⇒ None（unknownPorts）。
+fn graph_subcircuit_ports(c: &Value) -> Option<Vec<(String, &'static str, i64)>> {
+    let inner = c.get("subcircuitGraph").and_then(|g| g.get("cells")).and_then(|x| x.as_array())?;
+    if inner.is_empty() { return None; }
+    let ios: Vec<Value> = inner.iter().filter(|n| {
+        let t = gstr(n.get("type"));
+        t == "Input" || t == "Output"
+    }).cloned().collect();
+    let mut out: Vec<(String, &'static str, i64)> = Vec::new();
+    for p in graph_sorted_io(ios) {
+        let name = gstr(p.get("net")).trim().to_string();
+        if name.is_empty() { continue; }
+        out.push((name, if gstr(p.get("type")) == "Input" { "in" } else { "out" }, graph_bits_of(&p)));
+    }
+    if out.is_empty() { None } else { Some(out) }
+}
+
+/// 并查集（djsVerilog 同款分组语义；根选取⛔ 影响分组结果）。
+struct GraphUnion {
+    parent: std::collections::HashMap<String, String>,
+}
+impl GraphUnion {
+    fn find(&mut self, k: &str) -> String {
+        if !self.parent.contains_key(k) {
+            self.parent.insert(k.to_string(), k.to_string());
+            return k.to_string();
+        }
+        let mut r = k.to_string();
+        while self.parent.get(&r).unwrap() != &r { r = self.parent.get(&r).unwrap().clone(); }
+        let mut c = k.to_string();
+        while self.parent.get(&c).unwrap() != &r {
+            let n = self.parent.get(&c).unwrap().clone();
+            self.parent.insert(c, n.clone());
+            c = n;
+        }
+        r
+    }
+    fn union(&mut self, a: &str, b: &str) {
+        let ra = self.find(a);
+        let rb = self.find(b);
+        if ra != rb { self.parent.insert(ra, rb); }
+    }
+}
+
+/// graph.read 的帽/实参拒单（arm 折信封：TooLarge→TOO_LARGE、BadArgs→BAD_ARGS）。
+#[derive(Debug)]
+pub(crate) enum GraphFail {
+    TooLarge(String),
+    BadArgs(String),
+}
+
+/// `flatten` 镜像：none/shallow/full 三档平图化。
+/// 交回（devices＝id 已按 chain 前缀, links＝full 时端点已前缀, subs, unknown, portsById）。
+#[allow(clippy::type_complexity)]
+fn graph_flatten(cells: &[Value], expand: &str) -> Result<(Vec<Value>, Vec<Value>, Vec<(String, String, String)>, Vec<String>, std::collections::HashMap<String, Vec<(String, &'static str, i64)>>), GraphFail> {
+    const CELL_CAP: usize = 20000;
+    const LINK_CAP: usize = 40000;
+    let mut devices: Vec<Value> = Vec::new();
+    let mut links: Vec<Value> = Vec::new();
+    let mut subs: Vec<(String, String, String)> = Vec::new();
+    let mut unknown: Vec<String> = Vec::new();
+    let mut ports_by_id: std::collections::HashMap<String, Vec<(String, &'static str, i64)>> = std::collections::HashMap::new();
+
+    fn walk<'a>(
+        list: &'a [Value], chain: &str,
+        devices: &mut Vec<Value>, links: &mut Vec<Value>,
+        subs: &mut Vec<(String, String, String)>, unknown: &mut Vec<String>,
+        ports_by_id: &mut std::collections::HashMap<String, Vec<(String, &'static str, i64)>>,
+        expand: &str,
+    ) -> Result<(), GraphFail> {
+        for c in list {
+            if !c.is_object() { continue; }
+            if c.get("isLink").map(|v| js_truthy(v)).unwrap_or(false) {
+                // 内层连线端点 id 同步前缀（⛔ 原样进平图＝内层 id 撞顶层/悬空——two_level full 案钉）
+                if chain.is_empty() {
+                    links.push(c.clone());
+                } else {
+                    let pre = |e: Option<&Value>| -> Value {
+                        match e {
+                            Some(v) if v.is_object() && v.get("id").is_some() => {
+                                let mut o = v.clone();
+                                o.as_object_mut().unwrap().insert("id".into(), json!(format!("{chain}/{}", gstr(v.get("id")))));
+                                o
+                            }
+                            _ => e.cloned().unwrap_or(Value::Null),
+                        }
+                    };
+                    let mut lc = c.clone();
+                    lc.as_object_mut().unwrap().insert("source".into(), pre(c.get("source")));
+                    lc.as_object_mut().unwrap().insert("target".into(), pre(c.get("target")));
+                    links.push(lc);
+                }
+                continue;
+            }
+            let raw_id = gstr(c.get("id"));
+            let id = if chain.is_empty() { raw_id } else { format!("{chain}/{raw_id}") };
+            let rec = if chain.is_empty() { c.clone() } else {
+                let mut r = c.clone();
+                r.as_object_mut().unwrap().insert("id".into(), json!(id.clone()));
+                r
+            };
+            devices.push(rec);
+            if gstr(c.get("type")) == "Subcircuit" {
+                let ct = gstr(c.get("celltype")).trim().to_string();
+                subs.push((id.clone(), ct, id.clone()));
+                if expand == "none" {
+                    unknown.push(id);
+                    continue;
+                }
+                match graph_subcircuit_ports(c) {
+                    Some(sp) => { ports_by_id.insert(id.clone(), sp); }
+                    None => unknown.push(id.clone()),
+                }
+                if expand == "full" && ports_by_id.contains_key(&id) {
+                    let inner = c.get("subcircuitGraph").and_then(|g| g.get("cells")).and_then(|x| x.as_array()).cloned().unwrap_or_default();
+                    walk(&inner, &id, devices, links, subs, unknown, ports_by_id, expand)?;
+                    if devices.len() + links.len() > CELL_CAP + LINK_CAP {
+                        return Err(GraphFail::TooLarge(format!("图超帽：full 展开到「{id}」时总量破线（帽 cells {CELL_CAP}／links {LINK_CAP}）——⛔ 截断冒充全图；换 shallow/none 或收敛工程")));
+                    }
+                }
+                continue;
+            }
+            match graph_static_ports(c) {
+                Some(sp) => { ports_by_id.insert(id.clone(), sp); }
+                None => unknown.push(id.clone()),
+            }
+        }
+        Ok(())
+    }
+    walk(cells, "", &mut devices, &mut links, &mut subs, &mut unknown, &mut ports_by_id, expand)?;
+    Ok((devices, links, subs, unknown, ports_by_id))
+}
+
+/// `graphReadReply` 镜像：文本进、回包出（verdict 支也在内）；帽/词表外抛 GraphFail。
+pub(crate) fn graph_read_reply(path: &str, bytes: usize, text: &str, expand_v: Option<&Value>, include_v: Option<&Value>) -> Result<Value, GraphFail> {
+    const CELL_CAP: usize = 20000;
+    const LINK_CAP: usize = 40000;
+    const REPLY_CAP: usize = 65536;
+    let expand = match expand_v {
+        None => "shallow".to_string(),
+        Some(v) => {
+            let s = gstr(Some(v));
+            if !["none", "shallow", "full"].contains(&s.as_str()) {
+                return Err(GraphFail::BadArgs(format!("graph.read 的 expand 词表外：{}（只认 none/shallow/full，缺省 shallow）", serde_json::to_string(v).unwrap_or_default())));
+            }
+            s
+        }
+    };
+    let include: Option<Vec<String>> = match include_v {
+        None => None,
+        Some(v) => {
+            let arr = v.as_array();
+            let ok = arr.map(|a| a.iter().all(|x| x.as_str().map(|s| ["cells", "nets", "ports"].contains(&s)).unwrap_or(false))).unwrap_or(false);
+            if !ok {
+                return Err(GraphFail::BadArgs("graph.read 的 include 只收 ('cells'|'nets'|'ports')[] 子集（⛔ 串/散件）".to_string()));
+            }
+            Some(arr.unwrap().iter().map(|x| gstr(Some(x))).collect())
+        }
+    };
+
+    let parsed: Value = match serde_json::from_str::<Value>(text) {
+        Ok(p) => p,
+        Err(e) => return Ok(json!({ "path": path, "verdict": "PARSE_ERROR",
+            "hint": format!("JSON 解析失败：{}", e.to_string().chars().take(160).collect::<String>()) })),
+    };
+    let cells = match parsed.get("cells").and_then(|c| c.as_array()) {
+        Some(a) => a.clone(),
+        None => return Ok(json!({ "path": path, "verdict": "PARSE_ERROR", "hint": "顶层没有 cells 数组" })),
+    };
+    let raw_devices = cells.iter().filter(|c| c.is_object() && !c.get("isLink").map(|v| js_truthy(v)).unwrap_or(false)).count();
+    let raw_links = cells.iter().filter(|c| c.is_object() && c.get("isLink").map(|v| js_truthy(v)).unwrap_or(false)).count();
+    if raw_devices > CELL_CAP || raw_links > LINK_CAP {
+        return Err(GraphFail::TooLarge(format!("图超帽：cells={raw_devices}／links={raw_links}（帽 {CELL_CAP}/{LINK_CAP}）——⛔ 截断冒充全图；分批读或先精简")));
+    }
+
+    let (devices, links, subs, unknown, ports_by_id) = graph_flatten(&cells, &expand)?;
+    if devices.len() > CELL_CAP || links.len() > LINK_CAP {
+        return Err(GraphFail::TooLarge(format!("图超帽（展开后）：cells={}／links={}（帽 {CELL_CAP}/{LINK_CAP}）", devices.len(), links.len())));
+    }
+
+    // ── 并查集建 net（djsVerilog 同款：IO 恒登记＋连线端点登记＋优先钉名；keys_order 保插入序＝TS Map 语义） ──
+    let key_of = |id: &str, port: &str| format!("{id}::{port}");
+    let mut u = GraphUnion { parent: std::collections::HashMap::new() };
+    let mut keys_order: Vec<String> = Vec::new();
+    let mut bits_by_key: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+    let mut register = |k: String, b: i64, keys_order: &mut Vec<String>, bits_by_key: &mut std::collections::HashMap<String, i64>| {
+        if !bits_by_key.contains_key(&k) { keys_order.push(k.clone()); }
+        let cur = bits_by_key.get(&k).copied().unwrap_or(1);
+        bits_by_key.insert(k, cur.max(b));
+    };
+    // ⚠ TS 的 IO 登记是「恒置 bitsOf」（⛔ max）而连线登记是 max-bump——两处语义不同，逐字镜像
+    let io_devs: Vec<&Value> = devices.iter().filter(|c| { let t = gstr(c.get("type")); t == "Input" || t == "Output" }).collect();
+    for c in &io_devs {
+        if c.get("id").is_none() { continue; }
+        let port = if gstr(c.get("type")) == "Input" { "out" } else { "in" };
+        let k = key_of(&gstr(c.get("id")), port);
+        if !bits_by_key.contains_key(&k) { keys_order.push(k.clone()); }
+        bits_by_key.insert(k, graph_bits_of(c));
+    }
+    for lk in &links {
+        let sid = gstr(lk.get("source").and_then(|s| s.get("id")));
+        let sport = gstr(lk.get("source").and_then(|s| s.get("port")));
+        let tid = gstr(lk.get("target").and_then(|t| t.get("id")));
+        let tport = gstr(lk.get("target").and_then(|t| t.get("port")));
+        if !sid.is_empty() && !tid.is_empty() && !sport.is_empty() && !tport.is_empty() {
+            u.union(&key_of(&sid, &sport), &key_of(&tid, &tport));
+        }
+        let b = js_num(lk.get("bits").cloned().unwrap_or(Value::Null));
+        let b = if b > 0.0 { b as i64 } else { 1 };
+        if !sid.is_empty() && !sport.is_empty() { register(key_of(&sid, &sport), b, &mut keys_order, &mut bits_by_key); }
+        if !tid.is_empty() && !tport.is_empty() { register(key_of(&tid, &tport), b, &mut keys_order, &mut bits_by_key); }
+    }
+    // full 搭桥：实例端口 ∪ 内层 IO 端口（电学上同一颗节点）
+    if expand == "full" {
+        for (inst, _ct, _chain) in &subs {
+            if !ports_by_id.contains_key(inst) { continue; }
+            let host = devices.iter().find(|d| gstr(d.get("id")) == *inst);
+            let inner: Vec<Value> = host.and_then(|h| h.get("subcircuitGraph")).and_then(|g| g.get("cells")).and_then(|x| x.as_array()).cloned().unwrap_or_default();
+            for p in &inner {
+                let t = gstr(p.get("type"));
+                if t != "Input" && t != "Output" { continue; }
+                let pn = gstr(p.get("net")).trim().to_string();
+                if pn.is_empty() || p.get("id").is_none() { continue; }
+                let inner_key = key_of(&format!("{inst}/{}", gstr(p.get("id"))), if t == "Input" { "out" } else { "in" });
+                register(inner_key.clone(), graph_bits_of(p), &mut keys_order, &mut bits_by_key);
+                u.union(&key_of(inst, &pn), &inner_key);
+            }
+        }
+    }
+
+    // rootBits（首现序＝TS Map 插入序 ⇒ root_order 另记）
+    let mut root_order: Vec<String> = Vec::new();
+    let mut root_bits: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+    for k in &keys_order {
+        let r = u.find(k);
+        if !root_bits.contains_key(&r) { root_order.push(r.clone()); }
+        let cur = root_bits.get(&r).copied().unwrap_or(1);
+        root_bits.insert(r, cur.max(bits_by_key.get(k).copied().unwrap_or(1)));
+    }
+    // 钉名：顶层 IO（sortedIO）→ 内层 IO（遇序）→ 连线 netname → net_N
+    let ident = |raw: &str| -> String {
+        let mut s: String = raw.trim().chars().map(|c| if is_word_dollar(c) { c } else { '_' }).collect();
+        if s.is_empty() { s = "net".to_string(); }
+        if s.starts_with(|c: char| c.is_ascii_digit()) { s = format!("n_{s}"); }
+        s
+    };
+    let pin_name = |c: &Value, fallback: &str| -> String {
+        let n = gstr(c.get("net")).trim().to_string();
+        if n.is_empty() { fallback.to_string() } else { n }
+    };
+    let mut root_name: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let (mut auto_in, mut auto_out, mut auto_net) = (0i64, 0i64, 0i64);
+    let mut name_group = |c: &Value, port: &str, nm: String, u: &mut GraphUnion, root_name: &mut std::collections::HashMap<String, String>| {
+        if c.get("id").is_none() { return; }
+        let r = u.find(&key_of(&gstr(c.get("id")), port));
+        root_name.entry(r).or_insert_with(|| ident(&nm));
+    };
+    let top_ios: Vec<Value> = io_devs.iter().filter(|c| !gstr(c.get("id")).contains('/')).map(|c| (*c).clone()).collect();
+    for c in graph_sorted_io(top_ios.iter().filter(|c| gstr(c.get("type")) == "Input").cloned().collect()) {
+        auto_in += 1; name_group(&c, "out", pin_name(&c, &format!("in{auto_in}")), &mut u, &mut root_name);
+    }
+    for c in graph_sorted_io(top_ios.iter().filter(|c| gstr(c.get("type")) == "Output").cloned().collect()) {
+        auto_out += 1; name_group(&c, "in", pin_name(&c, &format!("out{auto_out}")), &mut u, &mut root_name);
+    }
+    for c in io_devs.iter().filter(|c| gstr(c.get("id")).contains('/')) {
+        if gstr(c.get("type")) == "Input" { auto_in += 1; name_group(c, "out", pin_name(c, &format!("in{auto_in}")), &mut u, &mut root_name); }
+        else { auto_out += 1; name_group(c, "in", pin_name(c, &format!("out{auto_out}")), &mut u, &mut root_name); }
+    }
+    for lk in &links {
+        let nn = gstr(lk.get("netname"));
+        if nn.is_empty() || lk.get("source").and_then(|s| s.get("id")).is_none() || lk.get("source").and_then(|s| s.get("port")).is_none() { continue; }
+        let r = u.find(&key_of(&gstr(lk.get("source").and_then(|s| s.get("id"))), &gstr(lk.get("source").and_then(|s| s.get("port")))));
+        if !root_name.contains_key(&r) { root_name.insert(r, ident(&nn)); }
+    }
+    for r in &root_order {
+        if !root_name.contains_key(r) {
+            auto_net += 1;
+            root_name.insert(r.clone(), format!("net_{auto_net}"));
+        }
+    }
+
+    let dir_of = |cell: &str, port: &str| -> Option<&'static str> {
+        ports_by_id.get(cell)?.iter().find(|p| p.0 == port).map(|p| p.1)
+    };
+    let mut nets: Vec<Value> = Vec::new();
+    let mut by_root: std::collections::HashMap<String, Vec<(String, String)>> = std::collections::HashMap::new();
+    for k in &keys_order {
+        let r = u.find(k);
+        let mut it = k.splitn(2, "::");
+        let (cell, port) = (it.next().unwrap_or("").to_string(), it.next().unwrap_or("").to_string());
+        by_root.entry(r).or_default().push((cell, port));
+    }
+    for (r, members) in by_root {
+        nets.push(json!({
+            "name": root_name.get(&r).cloned().unwrap_or_default(),
+            "bits": root_bits.get(&r).copied().unwrap_or(1),
+            "members": members.iter().map(|(c, p)| json!({ "cell": c, "port": p })).collect::<Vec<Value>>(),
+            "drivers": members.iter().filter(|(c, p)| dir_of(c, p) == Some("out")).map(|(c, p)| json!({ "cell": c, "port": p })).collect::<Vec<Value>>(),
+        }));
+    }
+    nets.sort_by(|a, b| gstr(a.get("name")).cmp(&gstr(b.get("name"))));
+
+    let cells_out: Vec<Value> = devices.iter().map(|c| json!({
+        "id": gstr(c.get("id")),
+        "type": gstr(c.get("type")),
+        "celltype": if c.get("celltype").is_some() { json!(gstr(c.get("celltype"))) } else { Value::Null },
+        "bits": graph_bits_of(c),
+        "net": if c.get("net").is_some() { json!(gstr(c.get("net"))) } else { Value::Null },
+        "label": if c.get("label").is_some() { json!(gstr(c.get("label"))) } else { Value::Null },
+        "ports": ports_by_id.get(&gstr(c.get("id"))).cloned().unwrap_or_default().iter().map(|(n, d, b)| json!({ "name": n, "dir": d, "bits": b })).collect::<Vec<Value>>(),
+    })).collect();
+
+    let counts = (cells_out.len(), nets.len(), subs.len());
+    // `total`＝顶层三段截前总颗数（**number**＝compile.hierarchy/project.doctor 同族——同名异型尺在册）；
+    // 分段颗数进 note（截断时才说），⛔ 再塞一颗对象键。
+    let total = json!(counts.0 + counts.1 + counts.2);
+    let basis = json!({ "path": path, "bytes": bytes, "parser": "graphModel/1" });
+    let mut out = json!({ "ok": true, "path": path, "bytes": bytes, "basis": basis });
+    let with_cells = include.as_ref().map(|s| s.iter().any(|x| x == "cells")).unwrap_or(true);
+    let with_ports = include.as_ref().map(|s| s.iter().any(|x| x == "ports")).unwrap_or(true);
+    if with_cells {
+        let cs: Vec<Value> = if with_ports { cells_out.clone() } else {
+            cells_out.iter().map(|c| { let mut o = c.clone(); o.as_object_mut().unwrap().remove("ports"); o }).collect()
+        };
+        out.as_object_mut().unwrap().insert("cells".into(), json!(cs));
+    }
+    let with_nets = include.as_ref().map(|s| s.iter().any(|x| x == "nets")).unwrap_or(true);
+    if with_nets { out.as_object_mut().unwrap().insert("nets".into(), json!(nets)); }
+    out.as_object_mut().unwrap().insert("subcircuits".into(), json!(subs.iter().map(|(i, ct, ch)| json!({ "instance": i, "celltype": ct, "chain": ch })).collect::<Vec<Value>>()));
+    out.as_object_mut().unwrap().insert("unknownPorts".into(), json!(unknown));
+    out.as_object_mut().unwrap().insert("total".into(), total.clone());
+    out.as_object_mut().unwrap().insert("truncated".into(), json!(false));
+
+    // 回包帽 64KB：截最长顶层数组折半留头（len>1 才候选），旗标/note 先进包再量
+    let jlen = |v: &Value| serde_json::to_string(v).map(|s| s.len()).unwrap_or(0);
+    if jlen(&out) > REPLY_CAP {
+        out.as_object_mut().unwrap().insert("truncated".into(), json!(true));
+        out.as_object_mut().unwrap().insert("note".into(), json!(format!(
+            "按 64KB 帽截断（截前 cells={}/nets={}/subcircuits={}/unknownPorts={}——⛔ 把截断当全图；用 include/expand 收敛重打）",
+            counts.0, counts.1, counts.2, unknown.len())));
+        loop {
+            let mut best: Option<String> = None;
+            let mut best_len = 0usize;
+            for k in ["cells", "nets", "subcircuits", "unknownPorts"] {
+                if let Some(a) = out.get(k).and_then(|v| v.as_array()) {
+                    if a.len() > 1 && a.len() > best_len { best_len = a.len(); best = Some(k.to_string()); }
+                }
+            }
+            let Some(k) = best else { break };
+            let arr = out.get_mut(&k).and_then(|v| v.as_array_mut()).unwrap();
+            let keep = arr.len().div_ceil(2);
+            arr.truncate(keep);
+            if jlen(&out) <= REPLY_CAP { break; }
+        }
+    }
+    Ok(out)
+}
+
 /// `shared/compileClosure.normalizeRel` 镜像：`a/./b`、`a/../b`、反斜杠 → 干净的 '/' 相对名。
 fn normalize_rel(p: &str) -> String {
     let mut out: Vec<&str> = Vec::new();
@@ -7747,6 +8171,28 @@ mod materialize_tests {
             // ④ instances（main 版两 Pass：折叠文本＋行扫）
             let want_i: Vec<&str> = c["instances"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
             assert_eq!(parse_verilog_instances_main(src), want_i, "instances · {name}");
+        }
+    }
+
+    /// §2.3 第一梯队 15/15 的成对判据：`shared/graphReadFixtures.json` ＋ `tests/golden/graph-read/*.djs`
+    /// 的 Rust 这半颗（vitest 那半颗＝tests/unit/graphModel.test.ts）。黄金档现读＋`graph_read_reply`
+    /// 现算，与 TS 正本生成的期望**逐键逐格**对（serde Value 等值＝键序无关、数组有序）。
+    #[test]
+    fn graph_read_fixture_parity() {
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let fx: Value = serde_json::from_str(&fs::read_to_string(base.join("shared/graphReadFixtures.json"))
+            .expect("读不到 shared/graphReadFixtures.json（改路径要同步改这里）")).expect("graphReadFixtures.json ⛔ 是合法 json");
+        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+        assert!(cases.len() >= 7, "夹具一颗都没有＝这臂空跑");
+        for c in cases {
+            let name = c["name"].as_str().unwrap_or("?");
+            let file = c["file"].as_str().unwrap();
+            let raw = fs::read(base.join("tests/golden/graph-read").join(file))
+                .unwrap_or_else(|_| panic!("黄金档 {file} 读不到 · {name}"));
+            let text = String::from_utf8_lossy(&raw);
+            let got = graph_read_reply(file, raw.len(), &text, c["args"].get("expand"), c["args"].get("include"))
+                .unwrap_or_else(|e| panic!("{name}：内核抛拒单（夹具案不该有）: {e:?}"));
+            assert_eq!(got, c["expect"], "回包逐格对拍 · {name}（语义漂了＝改一边没改另一边）");
         }
     }
 

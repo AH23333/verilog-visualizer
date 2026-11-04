@@ -246,6 +246,14 @@ fn schema_parse_file() -> Value {
     // R226／#123：`required: ["path"]` 归名册（apiRequired.json 的 mcp 段），这里⛔ 手写第二份
 }
 
+fn schema_graph_read() -> Value {
+    json!({ "type": "object", "properties": {
+        "path": { "type": "string", "description": "根相对 .djs" },
+        "expand": { "type": "string", "enum": ["none", "shallow", "full"], "description": "缺省 shallow：Subcircuit 由嵌图推端口但⛔ 内联；none＝不透明（进 unknownPorts）；full＝递归内联" },
+        "include": { "type": "array", "items": { "type": "string", "enum": ["cells", "nets", "ports"] }, "description": "收窄回包段（缺省全交）；ports 管 cells 里的端口表" },
+    } })   // R226／#123：required:["path"] 归名册
+}
+
 fn schema_materialize() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对文档路径（.djs＝同目录/根同名打分，.v＝依赖闭包）" }
@@ -587,6 +595,19 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         side_effects: "none",
         requires_approval: false,
         schema: schema_parse_file,
+    },
+    DesktopTool {
+        // 2026-11-04 §2.3 第一梯队 15/15（设计稿 §3.0 地基颗，契约第 65 颗——同批加行）。
+        // 实体＝protocol::graph_read_reply（shared/graphModel.ts 的逐颗镜像；黄金样例对拍＝
+        // cargo graph_read_fixture_parity × vitest graphModel.test.ts 同一份 graphReadFixtures.json）。
+        id: "graph.read",
+        title: "读电路图（结构化网表）",
+        description: "把一颗 .djs 沙盒电路读成结构化图：cells（含推导端口）/nets（并查集分组＋drivers）/subcircuits（层次索引）/unknownPorts（词表外如实报，⛔ 猜）。expand＝none/shallow(缺省)/full（full 把嵌图内层以前缀 id 内联进平图＋实例端口搭桥）；include 收窄 sections（cells/nets/ports）。帽：cells≤20000/links≤40000 超帽 TOO_LARGE 带实测数（⛔ 截断冒充全图）；回包 64KB 二分截＋truncated/total/note。内核＝shared/graphModel.ts 与桌面 Rust 镜像同一份语义（黄金样例对拍在 tests/golden/graph-read/）。幂等只读。⚠ 拒单两族在册：BAD_EXT/NOT_FOUND/PARSE_ERROR＝ok:true 的 verdict 支（读面家族先例）；TOO_LARGE/穿越 BAD_ARGS＝错误信封（词表内码）。",
+        returns: "ok:true, path:string, bytes:number, cells:{id:string,type:string,celltype:string|null,bits:number,net:string|null,label:string|null,ports:{name:string,dir:'in'|'out',bits:number}[]}[], nets:{name:string,bits:number,members:{cell:string,port:string}[],drivers:{cell:string,port:string}[]}[], subcircuits:{instance:string,celltype:string,chain:string}[], unknownPorts:string[], truncated:boolean, total:number, basis:{path:string,bytes:number,parser:string}, +note:string",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_graph_read,
     },
 ];
 
@@ -1455,6 +1476,32 @@ fn res_parse_file(root: &Path, args: &Value) -> Result<Value, (String, String)> 
     })))
 }
 
+/// `graph.read`（mcp 面）：读 .djs 成结构化图。实体＝protocol::graph_read_reply（`shared/graphModel.ts`
+/// 逐颗镜像——静态词表/嵌图推导/并查集/钉名/帽全在那颗里）。判序与扩展壳同：穿越＝BAD_ARGS 信封
+/// （api_rel）→ 词表外扩展＝ok:true 的 BAD_EXT verdict 支 → 读不到＝NOT_FOUND verdict 支 →
+/// 内核（PARSE_ERROR verdict 支在内核里）→ 帽/词表外实参＝GraphFail 折信封（TOO_LARGE/BAD_ARGS）。
+fn graph_read_json(root: &Path, args: &Value) -> Result<Value, (String, String)> {
+    let rel = crate::protocol::api_rel(args.get("path").and_then(|v| v.as_str()).unwrap_or(""))
+        .map_err(|e| ("BAD_ARGS".to_string(), e))?;
+    if !rel.to_lowercase().ends_with(".djs") {
+        return Ok(json!({ "path": rel, "verdict": "BAD_EXT",
+            "hint": "graph.read 只收 .djs（沙盒电路档）；.v 的解析走 res.parseFile，其他文本走 res.readProjectFile" }));
+    }
+    let raw = match std::fs::read(root.join(&rel)) {
+        Ok(b) => b,
+        Err(_) => {
+            return Ok(json!({ "path": rel, "verdict": "NOT_FOUND",
+                "hint": format!("读不到「{rel}」——路径按根相对给；res.listSandbox 可列真名") }));
+        }
+    };
+    let text = String::from_utf8_lossy(&raw);
+    crate::protocol::graph_read_reply(&rel, raw.len(), &text, args.get("expand"), args.get("include"))
+        .map_err(|e| match e {
+            crate::protocol::GraphFail::TooLarge(m) => ("TOO_LARGE".to_string(), crate::protocol::errf("TOO_LARGE", m)),
+            crate::protocol::GraphFail::BadArgs(m) => ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m)),
+        })
+}
+
 /// JSON 回包的 UTF-8 字节数（＝TS 侧 `jsonUtf8Bytes(JSON.stringify(...))` 同义——键序⛔ 影响长度）。
 /// compile.hierarchy 64KB／project.doctor 128KB／res.parseFile 256KB 三顶帽共用这一颗（⛔ 再数 UTF-16 位）。
 fn json_bytes(v: &Value) -> usize {
@@ -1893,6 +1940,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         "res.readProjectFile" => res_read_project_file(root, &args),
         "res.readBindingTables" => res_read_binding_tables(root, &args),
         "res.parseFile" => res_parse_file(root, &args),
+        "graph.read" => graph_read_json(root, &args),
         "compile.closure" => compile_closure_json(root, &args),
         "bindings.explain" => bindings_explain_json(root, &args),
         "bindings.audit" => bindings_audit_json(root, &args),
@@ -2953,7 +3001,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 26, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile");
+        assert_eq!(tools.len(), 27, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -3634,6 +3682,81 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// 第一梯队 15/15（graph.read＝契约第 65 颗，两壳同臂）：主格（cells/nets/drivers/键集）＋
+    /// expand 三档（none 不透明进 unknownPorts／shallow 嵌图推端口／full 内联搭桥）＋include 收窄＋
+    /// 四支拒单（BAD_EXT/NOT_FOUND/PARSE_ERROR＝ok:true verdict 支；词表外 expand＝BAD_ARGS 信封）＋
+    /// TOO_LARGE 帽格（20001 颗 cells 实测数进文案）。反向自证：摘臂＝分发尺红；名册差颗＝faces 尺红；
+    /// 语义差＝graph_read_fixture_parity（黄金对拍）先红＋本格红。
+    #[test]
+    fn graph_read_reads_the_netlist_honestly() {
+        let root = std::env::temp_dir().join(format!("vv-gr-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        // 最小两层档：顶层 in_a + ha1(Subcircuit 嵌 half 图) + out_s
+        let two_level = r#"{"cells":[{"id":"in_a","type":"Input","bits":1,"net":"a","order":0,"position":{"x":1,"y":1}},{"id":"ha1","type":"Subcircuit","celltype":"half","subcircuitGraph":{"cells":[{"id":"i1","type":"Input","bits":1,"net":"a","order":0,"position":{"x":1,"y":1}},{"id":"g1","type":"Xor","bits":1,"inputs":2},{"id":"o1","type":"Output","bits":1,"net":"s","order":1,"position":{"x":9,"y":1}},{"id":"w1","type":"Wire","isLink":true,"source":{"id":"i1","port":"out"},"target":{"id":"g1","port":"in1"}},{"id":"w2","type":"Wire","isLink":true,"source":{"id":"g1","port":"out"},"target":{"id":"o1","port":"in"}}]}},{"id":"out_s","type":"Output","bits":1,"net":"s","order":1,"position":{"x":9,"y":1}},{"id":"t1","type":"Wire","isLink":true,"source":{"id":"in_a","port":"out"},"target":{"id":"ha1","port":"a"}},{"id":"t2","type":"Wire","isLink":true,"source":{"id":"ha1","port":"s"},"target":{"id":"out_s","port":"in"},"netname":"s"}]}"#;
+        std::fs::write(root.join("two.djs"), two_level).unwrap();
+        std::fs::write(root.join("bad.djs"), "not json").unwrap();
+        std::fs::write(root.join("top.v"), "module top; endmodule").unwrap();
+        let fire = |args: &str| -> Value {
+            serde_json::from_str(&handle_line(&root, &format!(r#"{{"id":1,"tool":"graph.read","args":{args}}}"#), &mut fake(true))).unwrap()
+        };
+        // 主格·缺省 shallow：键集＋Subcircuit 端口推导＋drivers
+        let out = fire(r#"{"path":"two.djs"}"#);
+        assert_eq!(out["ok"], json!(true), "{}", out);
+        let r = &out["result"];
+        assert_eq!(r["ok"], json!(true));
+        let mut keys: Vec<&str> = r.as_object().unwrap().keys().map(|s| s.as_str()).collect();
+        keys.sort();
+        assert_eq!(keys, vec!["basis", "bytes", "cells", "nets", "ok", "path", "subcircuits", "total", "truncated", "unknownPorts"], "键集: {r}");
+        assert_eq!(r["truncated"], json!(false));
+        assert_eq!(r["total"], json!(6), "total＝三段截前总颗数（number 族＝hierarchy/doctor 同族）");
+        assert_eq!(r["basis"]["parser"], json!("graphModel/1"));
+        assert_eq!(r["unknownPorts"], json!([]));
+        let ha1 = r["cells"].as_array().unwrap().iter().find(|c| c["id"] == json!("ha1")).unwrap();
+        assert_eq!(ha1["ports"], json!([{ "name": "a", "dir": "in", "bits": 1 }, { "name": "s", "dir": "out", "bits": 1 }]), "嵌图推端口（内 Input＝in／内 Output＝out）: {ha1}");
+        assert_eq!(r["subcircuits"], json!([{ "instance": "ha1", "celltype": "half", "chain": "ha1" }]));
+        let nets = r["nets"].as_array().unwrap();
+        let net_a = nets.iter().find(|n| n["name"] == json!("a")).unwrap();
+        assert_eq!(net_a["drivers"], json!([{ "cell": "in_a", "port": "out" }]), "a 的驱动＝顶层 Input");
+        let net_s = nets.iter().find(|n| n["name"] == json!("s")).unwrap();
+        assert_eq!(net_s["drivers"], json!([{ "cell": "ha1", "port": "s" }]), "shallow：实例端口是驱动位");
+        // expand=none：Subcircuit 不透明 ⇒ unknownPorts 如实报
+        let none = fire(r#"{"path":"two.djs","expand":"none"}"#);
+        assert_eq!(none["result"]["unknownPorts"], json!(["ha1"]));
+        assert_eq!(none["result"]["cells"].as_array().unwrap().iter().find(|c| c["id"] == json!("ha1")).unwrap()["ports"], json!([]));
+        // expand=full：内层内联（前缀 id）＋搭桥（net a 含顶层/实例口/内层器件）
+        let full = fire(r#"{"path":"two.djs","expand":"full"}"#);
+        let fr = &full["result"];
+        assert_eq!(fr["total"], json!(9), "6 cells（3 顶层＋3 内层）＋2 nets＋1 sub＝截前总颗数");
+        let fa = fr["nets"].as_array().unwrap().iter().find(|n| n["name"] == json!("a")).unwrap();
+        let fa_members: Vec<String> = fa["members"].as_array().unwrap().iter().map(|m| format!("{}::{}", m["cell"].as_str().unwrap(), m["port"].as_str().unwrap())).collect();
+        assert!(fa_members.contains(&"ha1::a".to_string()) && fa_members.contains(&"ha1/i1::out".to_string()) && fa_members.contains(&"ha1/g1::in1".to_string()),
+            "搭桥＝实例端口 ∪ 内层 IO ∪ 内层下游: {fa_members:?}");
+        // include 收窄：只要 nets ⇒ cells 缺席
+        let inc = fire(r#"{"path":"two.djs","include":["nets"]}"#);
+        assert!(inc["result"].get("cells").is_none());
+        assert!(inc["result"]["nets"].is_array());
+        // 四支拒单
+        assert_eq!(fire(r#"{"path":"top.v"}"#)["result"]["verdict"], json!("BAD_EXT"));
+        assert_eq!(fire(r#"{"path":"ghost.djs"}"#)["result"]["verdict"], json!("NOT_FOUND"));
+        assert_eq!(fire(r#"{"path":"bad.djs"}"#)["result"]["verdict"], json!("PARSE_ERROR"));
+        let bad_expand = fire(r#"{"path":"two.djs","expand":"deep"}"#);
+        assert_eq!(bad_expand["code"], json!("BAD_ARGS"), "词表外 expand＝信封拒单: {bad_expand}");
+        // TOO_LARGE 帽格：20001 颗器件（实测数进文案；⛔ 截断冒充全图）
+        let mut many = String::from(r#"{"cells":["#);
+        for i in 0..20001 {
+            if i > 0 { many.push(','); }
+            many.push_str(&format!(r#"{{"id":"d{i}","type":"Input","bits":1,"net":"n{i}"}}"#));
+        }
+        many.push_str(",");
+        many.push_str(r#"{"id":"w0","type":"Wire","isLink":true,"source":{"id":"d0","port":"out"},"target":{"id":"d1","port":"in"}}]}"#);
+        std::fs::write(root.join("huge.djs"), many).unwrap();
+        let huge = fire(r#"{"path":"huge.djs"}"#);
+        assert_eq!(huge["ok"], json!(false));
+        assert_eq!(huge["code"], json!("TOO_LARGE"));
+        assert!(huge["message"].as_str().unwrap().contains("cells=20001"), "实测数进文案: {}", huge["message"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// R229／#125：注册表的**读写切分**从此由这颗臂量，⛔ 再让注释当那本账。
     /// 起因＝#125 那批"源码注释里的叙述性颗数"逐颗定性：八颗「现读 N 颗」里七颗站得住
     /// （四颗明写是历史／反事实，三颗那颗数已有尺或类型层背书），剩下这一族数是**死数字**——
@@ -3643,7 +3766,7 @@ mod tests {
     fn registry_read_write_split_is_measured_not_narrated() {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
-        assert_eq!(read, 19, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot）");
+        assert_eq!(read, 20, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋graph.read）");
         assert_eq!(write, 7, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
@@ -4247,7 +4370,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 26, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile）");
+        assert_eq!(ids.len(), 27, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());

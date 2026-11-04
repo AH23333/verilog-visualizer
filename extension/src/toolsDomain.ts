@@ -31,6 +31,7 @@ import * as mainParse from '../../shared/verilogParse';
 import { closureOf, scanDefs, lastJobInfo, getLastTextUri } from './compilePanel';
 import { apiOverrideSnapshot, loadApiContract } from './apiSurface';
 import { isExcludedDirName } from '../../shared/projectScan';   // res.searchProject 的目录排除尺（与走树/事件同一把）
+import { graphReadReply, verdictBranch as graphVerdictBranch, GraphTooLarge, GraphBadArgs } from '../../shared/graphModel';   // graph.read 内核（两壳同一颗主人；桌面镜像＝protocol::graph_read_reply）
 import { gateProbe } from '../../shared/apiProbe';   // R200／#146：闸前预演的判据主人（桌面桥 `sys.describeTool` 吃同一张成对夹具）
 import { t, tSchema } from './i18n';   // i18n：运行时错误串直译；注册表元数据存中文、渲染层 t(动态)（I18N_DESIGN §二）
 import { grantsSnapshot } from './apiGrants';
@@ -475,6 +476,39 @@ export function registerDomainTools(): void {
           note: '三张跳表的差集＝"同一颗词被一颗表当原语跳掉、被另一颗表放过"的分岔名单（P5 案底；dff 族在册）',
         },
       });
+    },
+  });
+
+  /* ============ 2026-11-04 §2.3 第一梯队 15/15：graph.read（设计稿 §3.0 的地基颗） ============ */
+  registerTool({
+    id: 'graph.read', title: '读电路图（结构化网表）',
+    description: '把一颗 .djs 沙盒电路读成结构化图：cells（含推导端口）/nets（并查集分组＋drivers）/subcircuits（层次索引）/unknownPorts（词表外如实报，⛔ 猜）。'
+      + 'expand＝none/shallow(缺省)/full（full 把嵌图内层以前缀 id 内联进平图＋实例端口搭桥）；include 收窄 sections（cells/nets/ports）。'
+      + '帽：cells≤20000/links≤40000 超帽 TOO_LARGE 带实测数（⛔ 截断冒充全图）；回包 64KB 二分截＋truncated/total/note。'
+      + '内核＝shared/graphModel.ts（与桌面 Rust 镜像同一份语义；黄金样例对拍在 tests/golden/graph-read/）。幂等只读。',
+    schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: '根相对 .djs' },
+        expand: { type: 'string', enum: ['none', 'shallow', 'full'], description: "缺省 shallow：Subcircuit 由嵌图推端口但⛔ 内联；none＝不透明（进 unknownPorts）；full＝递归内联" },
+        include: { type: 'array', items: { type: 'string', enum: ['cells', 'nets', 'ports'] }, description: '收窄回包段（缺省全交）；ports 管 cells 里的端口表' },
+      },
+      required: ['path'],
+    },
+    handler: async (ctx, a) => {
+      const rel = relOrBadArgs(String(a.path));
+      if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'graph.read 只收 .djs（沙盒电路档）；.v 的解析走 res.parseFile，其他文本走 res.readProjectFile');
+      const root = projectRoot(ctx);
+      let raw: Uint8Array;
+      try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
+      catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
+      try {
+        return graphReadReply(rel, raw.byteLength, new TextDecoder().decode(raw), { expand: a.expand, include: a.include });
+      } catch (e) {
+        if (e instanceof GraphTooLarge) throw new ToolError('TOO_LARGE', e.message, '', '图太大：用 dir 分批或先精简；帽值＝设计稿 §3.0（cells 20000／links 40000）');
+        if (e instanceof GraphBadArgs) throw new ToolError('BAD_ARGS', e.message, '', 'expand/include 词表见 sys.describeTool graph.read 的卡');
+        throw e;
+      }
     },
   });
 

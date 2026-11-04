@@ -108,6 +108,9 @@ describe('② 两翼真打：同一行 wire，信封与 result 顶层键集成�
     vscode.seedText('D:/p/top.v', 'module top; adder a1(); endmodule\n');
     vscode.seedText('D:/p/adder.v', 'module adder; endmodule\n');
     vscode.seedText('D:/p/.verilogviz.json', JSON.stringify({ circuits: [], bindings: { 'top.v::a1': 'adder.v' } }));
+    // 第一梯队 15/15（graph.read）：扩展壳翼的 .djs 种子＝名册条目 seed 的同一份（两边种同一份＝_判据那条纪律；
+    // 桌面翼由 cargo 尺按条目现种）。内容＝名册 `graph.read` 条目的 half.djs 逐字。
+    vscode.seedText('D:/p/half.djs', '{"cells":[{"id":"in_a","type":"Input","bits":1,"net":"a","order":0,"position":{"x":10,"y":10}},{"id":"xor1","type":"Xor","bits":1,"inputs":2,"position":{"x":100,"y":30}},{"id":"out_s","type":"Output","bits":1,"net":"s","order":1,"position":{"x":200,"y":30}},{"id":"w1","type":"Wire","bits":1,"isLink":true,"source":{"id":"in_a","port":"out"},"target":{"id":"xor1","port":"in1"}},{"id":"w2","type":"Wire","bits":1,"isLink":true,"source":{"id":"xor1","port":"out"},"target":{"id":"out_s","port":"in"},"netname":"s"}]}');
     // R306／#193：写面那颗（fs.writeTextFile）过闸④要人点头——桩的模态答案预置「允许」；
     // 读面那几颗根本不会被问，预置只是让写面那一发走得进实体（⛔ 走到实体＝那格根本没测到）。
     vscode.state.modalChoice = '允许';

@@ -73,9 +73,11 @@ describe('① 契约 returns：52 颗全要有，且每一串解析得动', () =
 });
 
 describe('② 同名异型对账（一颗顶层键名在多颗工具里归成不同族）', () => {
-  // 现读名单＝这三颗是**已知历史形状**，各自的原因写在旁边；⛔ 新增同名异型＝这里必响。
+  // 现读名单＝这四颗是**已知历史形状**，各自的原因写在旁边；⛔ 新增同名异型＝这里必响。
   // ⚠ 这一格是"钉死现况＋拒绝劣化"，⛔ 是"统一形状"的通行证：统一＝改回包＝破调用方，本轮⛔ 做。
-  const KNOWN = ['files', 'hits', 'written'];
+  // cells（2026-11-04 graph.read 上桌）：number 族＝res.parseFile/bindings.explain 的「cells 颗数」计数；
+  //   array 族＝graph.read 的「cells 逐颗读出」清单（.djs 文件格式自己的键名＝回包照用）——计数/清单两读各有在册先例，登记在册。
+  const KNOWN = ['cells', 'files', 'hits', 'written'];
 
   const famsOfKey = () => {
     const map: Record<string, Record<string, string[]>> = {};
@@ -148,6 +150,8 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     ['project.doctor', {}],
     ['res.listProject', {}], ['res.listSandbox', {}], ['res.readBindingTables', {}],
     ['res.parseFile', { path: 'top.v' }], ['res.readProjectFile', { path: 'top.v' }],
+    // 第一梯队 15/15：只读幂等——直接真打一枪（空 cells 的 demo/x.djs＝成功支空图，键名⇔契约 returns 第一支）
+    ['graph.read', { path: 'demo/x.djs' }],
     // N2（2026-11-04）：只读幂等——直接真打一枪（回包五键⇔契约 returns；信号 'adder' 在 seed 的 top.v 里）
     ['res.searchProject', { query: 'adder' }],
     ['fs.copyPath', { uri: 'D:/p/top.v' }],

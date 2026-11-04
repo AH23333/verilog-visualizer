@@ -207,6 +207,9 @@
     "res.parseFile": [
       "path"
     ],
+    "graph.read": [
+      "path"
+    ],
     "compile.closure": [
       "uri"
     ],
