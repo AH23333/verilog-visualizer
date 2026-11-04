@@ -46,7 +46,8 @@ const DRAG_MIME = 'application/x-sandbox-fs';
 interface FolderNode { name: string; path: string; children: Map<string, FolderNode>; files: SandboxFile[] }
 
 /** 由文件 + 文件夹路径构建嵌套结构（与 Sidebar.buildFolderTree 同语义） */
-function buildFolderTree(files: SandboxFile[], folders: string[]): FolderNode {
+// 审查 C6：导出＝让 perf 探针（tests/unit/sandboxPerf.test.ts）量真身，⛔ 抄件漂移。
+export function buildFolderTree(files: SandboxFile[], folders: string[]): FolderNode {
   const root: FolderNode = { name: '', path: '', children: new Map(), files: [] };
   for (const folderPath of folders) {
     const parts = folderPath.split('/');
