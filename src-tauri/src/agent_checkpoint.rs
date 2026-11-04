@@ -1,0 +1,374 @@
+﻿//! Agent 地基线·批②第二块：**checkpoint 的 git 影子面**（每条用户消息＝一个检查点）。
+//!
+//! 为什么是「影子 commit」而不是动用户的 git 状态：检查点要罩住的是**工作树全量**
+//! （agent 的 edit/write＋bash 工具的 sys.exec 副作用＋用户自己在两轮之间的手改），
+//! 但用户的 HEAD／index／暂存区一毫米都不许被碰上——所以全程走 plumbing：
+//! `GIT_INDEX_FILE=<.vv 里的临时索引> git add -A` → `write-tree` → `commit-tree`（父＝上一颗
+//! 影子 commit）→ `update-ref refs/vv/agent-checkpoints`。对象落在用户仓库的对象库里
+//! （去重白赚），ref 收在 `refs/vv/*` 名下（透明可查，⛔ 动分支）。
+//!
+//! 三条纪律（都对应一类真伤害）：
+//!  ① `.vv/` **永不进影子 commit**：里面住着快照网（20 版 × n 档，每轮复制＝盘洞）、审计账
+//!     （append-only 的账被回滚＝毁证）与检查点名册自己（名册回滚＝自己咬尾巴）。排除靠
+//!     `add` 的 pathspec 与恢复侧的过滤器**双道**（单靠一边＝名册被 checkout 盖掉）。
+//!  ② **非 git 工程＝诚实降级**：影子 commit 起不来不拦 prompt（检查点照样记，sha=null
+//!     带 why）；代码回滚在那颗上给出可读拒句，⛔ 静默跳过（rollbackFacts.rs 同款口径）。
+//!  ③ 恢复＝`read-tree <sha>`（临时索引）＋`checkout-index -fa`（盖回工作树）＋
+//!     `status --porcelain -z -uall` 扫「检查点之后新建」扫成未跟踪清单逐颗删（`-uall`＝
+//!     按文件列，⛔ 目录折叠——折叠形态下 `git clean` 一族会带走目录里被 ignore 的档）。
+//!     用户的真索引自始至终不在场（临时索引），误伤面＝工作树，而工作树的每一版都在
+//!     影子链上（ref 链不剪）。
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+/// 影子 ref（对象落用户仓库、ref 收 refs/vv 名下——用户 `git log` 看不见，refs 可查）。
+pub const SHADOW_REF: &str = "refs/vv/agent-checkpoints";
+/// 名册档（`.vv/` 下；布局与 snapshots 网同族）。
+pub const RECORDS_NAME: &str = "agent-checkpoints.json";
+/// 临时索引（GIT_INDEX_FILE；⛔ 碰用户真索引＝影子面的第一纪律）。
+const TEMP_INDEX_NAME: &str = "agent-cp.index";
+/// 名册帽：够退「最近这一段」，⛔ 让名册长成第二本账（git 侧对象不剪——链在 ref 上）。
+const KEEP_CHECKPOINTS: usize = 50;
+
+/// 一颗检查点（`.vv/agent-checkpoints.json` 里的一行）。
+/// `user_ordinal`＝这颗检查点**之前那条**用户消息在会话里的序号（第 i 颗＝第 i 条用户消息
+/// 发出**前**的工作树）——会话回滚就按它定位 opencode 侧的 revert 边界。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Checkpoint {
+    pub id: u64,
+    pub user_ordinal: u64,
+    /// 记录时 sidecar 的 opencode 会话 id——重启/崩溃换新会话后，旧检查点的**会话**回滚
+    /// 不可达（新会话里没有那些消息），名册靠这颗标出「会话已断」而⛔ 装能退。
+    pub oc_session: String,
+    /// 影子 commit（非 git ／ git 失败＝None，why 带原因——⛔ 空串冒充）。
+    pub sha: Option<String>,
+    pub why: Option<String>,
+    pub at: u64,
+    /// 触发这条消息的前 80 字（让人认得出这是哪一颗）。
+    pub prompt: String,
+}
+
+#[derive(Debug, Default)]
+pub struct RestoreReport {
+    /// 盖回/补回的文件颗数（read-tree 后索引里的颗数）。
+    pub restored: usize,
+    /// 摘掉的「检查点之后新建」文件颗数。
+    pub removed: usize,
+}
+
+fn now_millis() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+fn clip(s: &str, n: usize) -> String {
+    s.chars().take(n).collect()
+}
+
+/// git 调用壳：cwd＝工程根，可挂临时索引；非零＝Err（命令行＋stderr 尾 200 字，⛔ 吞码）。
+/// commit-tree 的身份一律用合成名义（⛔ 借用户的 user.name/email——影子 commit 是程序记的账，
+/// 署用户的名＝假发票；同时兜住「仓库没配身份」那族——检查点照常能记，⛔ 为此降级）。
+fn git(root: &Path, args: &[&str], temp_index: bool) -> Result<String, String> {
+    let mut cmd = Command::new("git");
+    cmd.current_dir(root).args(args)
+        .env("GIT_AUTHOR_NAME", "vv-agent-checkpoint")
+        .env("GIT_AUTHOR_EMAIL", "vv-agent-checkpoint@localhost")
+        .env("GIT_COMMITTER_NAME", "vv-agent-checkpoint")
+        .env("GIT_COMMITTER_EMAIL", "vv-agent-checkpoint@localhost");
+    if temp_index {
+        cmd.env("GIT_INDEX_FILE", root.join(".vv").join(TEMP_INDEX_NAME));
+    }
+    let out = cmd
+        .output()
+        .map_err(|e| format!("git 起不来（{}）：{e}——代码检查点要 git 在 PATH 上", args.join(" ")))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        return Err(format!("git {} 失败（{}）：{}", args.join(" "), out.status, clip(err.trim(), 200)));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).trim_end().to_string())
+}
+
+/// `.vv/` 排除判定（正斜杠归一后比前缀——恢复侧的第二道，第一道是 add 的 pathspec）。
+pub fn is_vv_internal(rel: &str) -> bool {
+    let r = rel.replace('\\', "/");
+    r == ".vv" || r.starts_with(".vv/")
+}
+
+/// `status --porcelain -z -uall` 的未跟踪段解析（纯函数）：`?? <path>\0` 逐帧，
+/// `-z` 下路径不转义（⛔ 解 quoted-printable——那是非 -z 形态的坑）。
+pub fn parse_untracked_z(porcelain: &str) -> Vec<String> {
+    porcelain
+        .split('\0')
+        .filter_map(|frame| frame.strip_prefix("?? "))
+        .map(|p| p.to_string())
+        .collect()
+}
+
+/// 影子 commit：工作树全量（`.vv/` 除外、.gitignore 照尊）→ commit-tree 链上影子 ref。
+/// 交回 sha；Err＝这一步没产生 commit（why 已说人话），调用方把 why 记进名册照旧放行 prompt。
+pub fn shadow_commit(root: &Path, message: &str) -> Result<String, String> {
+    let inside = git(root, &["rev-parse", "--is-inside-work-tree"], false)
+        .map_err(|e| format!("工程不在 git 仓库里（影子 commit 无的放矢）：{e}"))?;
+    if inside.trim() != "true" {
+        return Err("工程不在 git 仓库里（影子 commit 无的放矢）".to_string());
+    }
+    fs::create_dir_all(root.join(".vv")).map_err(|e| format!(".vv 目录建不成：{e}"))?;
+    let tree = capture_tree(root)?;
+    // 父＝ref 现指的上一颗（首颗无父；ref 缺席不算错误）
+    let parent = git(root, &["rev-parse", "--verify", SHADOW_REF], false).ok();
+    let mut args = vec!["commit-tree", &tree];
+    if let Some(p) = parent.as_deref().filter(|s| !s.is_empty()) {
+        args.push("-p");
+        args.push(p);
+    }
+    args.push("-m");
+    args.push(message);
+    let sha = git(root, &args, false)?;
+    if sha.is_empty() {
+        return Err("git commit-tree 交回空 sha（对象库写出问题）".to_string());
+    }
+    git(root, &["update-ref", SHADOW_REF, &sha], false)?;
+    Ok(sha)
+}
+
+/// 捕一棵树（add＋write-tree，不 commit）——「仅会话」回滚的 T0 现文保全用：
+/// opencode 的 revert 自己会还原文档（它的快照），而我们只要会话回、文档不动 ⇒
+/// 先捕 T0，revert 落定后再把工作树盖回 T0。
+pub fn capture_tree(root: &Path) -> Result<String, String> {
+    fs::create_dir_all(root.join(".vv")).map_err(|e| format!(".vv 目录建不成：{e}"))?;
+    // 排除两道的第一道：pathspec 排除 .vv（⛔ 快照网/审计/名册进影子＝盘洞＋自己咬尾巴）
+    git(root, &["add", "-A", "--", ".", ":(exclude).vv"], true)?;
+    let tree = git(root, &["write-tree"], true)?;
+    if tree.is_empty() {
+        return Err("git write-tree 交回空树 sha".to_string());
+    }
+    Ok(tree)
+}
+
+/// 把工作树盖回某颗树（sha＝commit 或 tree）：read-tree（临时索引）→ checkout-index -fa
+/// → 未跟踪扫描删掉「检查点之后新建」。⛔ 动用户 index/HEAD；工作树每一版在影子链上可查。
+pub fn restore_from_tree(root: &Path, treeish: &str) -> Result<RestoreReport, String> {
+    fs::create_dir_all(root.join(".vv")).map_err(|e| format!(".vv 目录建不成：{e}"))?;
+    git(root, &["read-tree", treeish], true)?;
+    let listed = git(root, &["ls-files"], true)?;
+    let restored = listed.lines().filter(|l| !l.is_empty()).count();
+    git(root, &["checkout-index", "-f", "-a"], true)?;
+    // 「检查点之后新建」＝此刻未跟踪（临时索引＝检查点全量，忽略档照 gitignore 不列出）
+    let status = git(root, &["status", "--porcelain", "-z", "-uall"], true)?;
+    let mut removed = 0usize;
+    for rel in parse_untracked_z(&status) {
+        if is_vv_internal(&rel) {
+            continue; // 第二道：名册/快照/审计一颗都不许动
+        }
+        let target = root.join(&rel);
+        if target.is_file() {
+            fs::remove_file(&target).map_err(|e| format!("摘掉新建档 {rel} 失败：{e}"))?;
+            removed += 1;
+            prune_empty_parents(root, target.parent());
+        }
+    }
+    Ok(RestoreReport { restored, removed })
+}
+
+/// 删完档后顺手收空目录（收到根或非空即止；⛔ 碰 .vv——它不归影子管）。
+fn prune_empty_parents(root: &Path, mut dir: Option<&Path>) {
+    while let Some(d) = dir {
+        if d == root || is_vv_internal(&d.strip_prefix(root).unwrap_or(d).to_string_lossy()) {
+            break;
+        }
+        if fs::remove_dir(d).is_err() {
+            break; // 非空（或不可删）＝收工
+        }
+        dir = d.parent();
+    }
+}
+
+// ── 名册（`.vv/agent-checkpoints.json`）─────────────────────────────────────────
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RecordsFile {
+    version: u32,
+    checkpoints: Vec<Checkpoint>,
+}
+
+fn records_path(root: &Path) -> PathBuf {
+    root.join(".vv").join(RECORDS_NAME)
+}
+
+/// 读名册。缺席＝空（还没记过）；**读不懂＝挪 .corrupt 另起**（⛔ 静默当空——坏掉的名册
+/// 是证据，留着给人看），挪失败才空着手继续（名册面照旧活）。
+pub fn load_checkpoints(root: &Path) -> Vec<Checkpoint> {
+    let path = records_path(root);
+    let raw = match fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(_) => return vec![],
+    };
+    match serde_json::from_str::<RecordsFile>(&raw) {
+        Ok(f) => f.checkpoints,
+        Err(e) => {
+            let corrupt = root.join(".vv").join(format!("agent-checkpoints.corrupt-{}.json", now_millis()));
+            let _ = fs::rename(&path, &corrupt);
+            eprintln!("[vv-agent-oc] 检查点名册读不懂（{e}），已挪到 {} 另起", corrupt.display());
+            vec![]
+        }
+    }
+}
+
+/// 追加一颗（帽 `KEEP_CHECKPOINTS`＝名册只留最近这一段；git 侧对象不剪，链在 ref 上）。
+/// Err＝名册没落盘——那一轮的检查点只剩影子 commit（⛔ 拦 prompt：发话的权利比记账重要，
+/// 但失败要喊出来，调用方负责把这句变可读上屏/日志）。
+pub fn append_checkpoint(root: &Path, cp: Checkpoint) -> Result<(), String> {
+    let mut list = load_checkpoints(root);
+    list.push(cp);
+    if list.len() > KEEP_CHECKPOINTS {
+        let drop = list.len() - KEEP_CHECKPOINTS;
+        list.drain(..drop);
+    }
+    let file = RecordsFile { version: 1, checkpoints: list };
+    let body = serde_json::to_string_pretty(&file).map_err(|e| format!("名册序列化失败：{e}"))?;
+    fs::create_dir_all(root.join(".vv")).map_err(|e| format!(".vv 目录建不成：{e}"))?;
+    fs::write(records_path(root), body).map_err(|e| format!("检查点名册落盘失败：{e}"))
+}
+
+/// 下一颗 id（名册最大 id＋1——⛔ 用长度：剪帽后长度会回退，id 必须单调）。
+pub fn next_id(list: &[Checkpoint]) -> u64 {
+    list.iter().map(|c| c.id).max().unwrap_or(0) + 1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tmp(tag: &str) -> PathBuf {
+        let p = std::env::temp_dir().join(format!("vvcp-{}-{}", tag, std::process::id()));
+        let _ = fs::remove_dir_all(&p);
+        fs::create_dir_all(&p).unwrap();
+        p
+    }
+
+    fn have_git() -> bool {
+        Command::new("git").arg("--version").output().map(|o| o.status.success()).unwrap_or(false)
+    }
+
+    fn git_ok(root: &Path, args: &[&str]) -> String {
+        let out = Command::new("git").current_dir(root).args(args).output().unwrap();
+        assert!(out.status.success(), "git {:?} 失败：{}", args, String::from_utf8_lossy(&out.stderr));
+        String::from_utf8_lossy(&out.stdout).trim_end().to_string()
+    }
+
+    // ── 纯函数格 ────────────────────────────────────────────────────────────
+
+    #[test]
+    fn porcelain_z_picks_only_untracked() {
+        let z = "?? a.v\0 M b.v\0?? deep/x.v\0?? .vv/snapshots/1/a.v\0R  old\0new\0";
+        let got = parse_untracked_z(z);
+        assert_eq!(got, vec!["a.v", "deep/x.v", ".vv/snapshots/1/a.v"], "只收 ?? 帧（-z 无转义）");
+    }
+
+    #[test]
+    fn vv_internal_filter_normalizes_slashes() {
+        assert!(is_vv_internal(".vv"));
+        assert!(is_vv_internal(".vv/snapshots/1/a.v"));
+        assert!(is_vv_internal(".vv\\agent-checkpoints.json"), "Windows 反斜杠也要认");
+        assert!(!is_vv_internal("a.v"));
+        assert!(!is_vv_internal("src/.vvx"), "前缀误伤：.vvx 不是 .vv");
+    }
+
+    #[test]
+    fn records_roundtrip_and_cap() {
+        let root = tmp("records");
+        assert!(load_checkpoints(&root).is_empty(), "没记过＝空名册");
+        for i in 1..=(KEEP_CHECKPOINTS + 5) {
+            append_checkpoint(&root, Checkpoint {
+                id: i as u64, user_ordinal: i as u64, oc_session: "ses_x".into(),
+                sha: Some(format!("sha{i}")), why: None, at: i as u64, prompt: format!("p{i}"),
+            }).unwrap();
+        }
+        let list = load_checkpoints(&root);
+        assert_eq!(list.len(), KEEP_CHECKPOINTS, "名册戴帽");
+        assert_eq!(list.last().unwrap().prompt, format!("p{}", KEEP_CHECKPOINTS + 5));
+        assert_eq!(next_id(&list), (KEEP_CHECKPOINTS + 6) as u64, "id 单调不随剪帽回退");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn corrupt_records_are_moved_aside_not_silenced() {
+        let root = tmp("corrupt");
+        fs::create_dir_all(root.join(".vv")).unwrap();
+        fs::write(root.join(".vv").join(RECORDS_NAME), "这不是 JSON").unwrap();
+        assert!(load_checkpoints(&root).is_empty());
+        let moved = fs::read_dir(root.join(".vv")).unwrap()
+            .flatten().any(|e| e.file_name().to_string_lossy().starts_with("agent-checkpoints.corrupt-"));
+        assert!(moved, "坏名册要挪 .corrupt 留证，⛔ 静默当空");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    // ── 真 git 格（git 缺席＝跳过，⛔ 装绿） ─────────────────────────────────
+
+    #[test]
+    fn shadow_commit_and_restore_roundtrip() {
+        if !have_git() { eprintln!("git 不在 PATH，跳过真 git 格"); return; }
+        let root = tmp("git");
+        git_ok(&root, &["init", "-q"]);
+        git_ok(&root, &["config", "user.email", "vv@test"]);
+        git_ok(&root, &["config", "user.name", "vv"]);
+        // 现场：已跟踪 a.v＋未跟踪 b.v＋.vv 内部档＋被 ignore 的档
+        fs::write(root.join("a.v"), "A1").unwrap();
+        git_ok(&root, &["add", "a.v"]);
+        git_ok(&root, &["commit", "-q", "-m", "init"]);
+        fs::write(root.join("b.v"), "B1").unwrap();
+        fs::create_dir_all(root.join(".vv/snapshots/1")).unwrap();
+        fs::write(root.join(".vv/snapshots/1/a.v"), "网里的版本").unwrap();
+        fs::write(root.join("ignored.bin"), "IGN").unwrap();
+        fs::write(root.join(".gitignore"), "ignored.bin\n").unwrap();
+
+        let head_before = git_ok(&root, &["rev-parse", "HEAD"]);
+        let sha1 = shadow_commit(&root, "cp1").expect("首颗影子 commit");
+        // ① .vv 与 ignore 档都不进影子树
+        let tree = git_ok(&root, &["ls-tree", "-r", &sha1, "--name-only"]);
+        assert!(tree.contains("a.v") && tree.contains("b.v"), "跟踪＋未跟踪都要罩：{tree}");
+        assert!(!tree.contains(".vv"), ".vv 永不进影子：{tree}");
+        assert!(!tree.contains("ignored.bin"), "ignore 档照尊：{tree}");
+        // ② 用户真 git 状态一毫米没动（HEAD 还指 init、真索引没有 b.v）
+        assert_eq!(git_ok(&root, &["rev-parse", "HEAD"]), head_before, "用户 HEAD 不许被影子面碰");
+        let staged = git_ok(&root, &["ls-files"]);
+        assert!(!staged.contains("b.v"), "影子面⛔ 碰用户真索引：{staged}");
+
+        // 第二轮前：改 a.v、新建 c.v、删 b.v → 第二颗影子
+        fs::write(root.join("a.v"), "A2").unwrap();
+        fs::write(root.join("c.v"), "C2").unwrap();
+        fs::remove_file(root.join("b.v")).unwrap();
+        let sha2 = shadow_commit(&root, "cp2").expect("第二颗影子 commit");
+        assert_ne!(sha1, sha2, "两颗独立 commit");
+        assert_eq!(git_ok(&root, &["rev-parse", &format!("{sha2}^")]), sha1, "影子链父子相连");
+
+        // 第三轮又动了一轮（a.v→A3、新建 d.v），然后回滚到第二颗
+        fs::write(root.join("a.v"), "A3").unwrap();
+        fs::write(root.join("d.v"), "D3").unwrap();
+        let rep = restore_from_tree(&root, &sha2).expect("回滚到 cp2");
+        assert_eq!(fs::read_to_string(root.join("a.v")).unwrap(), "A2", "改过的档盖回检查点那版");
+        assert_eq!(fs::read_to_string(root.join("c.v")).unwrap(), "C2", "检查点时在场的档还在");
+        assert!(!root.join("b.v").exists(), "cp2 时删掉的档不回魂");
+        assert!(!root.join("d.v").exists(), "检查点之后新建的档被摘掉");
+        assert_eq!(fs::read_to_string(root.join(".vv/snapshots/1/a.v")).unwrap(), "网里的版本", ".vv 内部一根汗毛不动");
+        assert_eq!(fs::read_to_string(root.join("ignored.bin")).unwrap(), "IGN", "ignore 档不动");
+        assert!(rep.restored >= 2 && rep.removed == 1, "报告读数诚实：{rep:?}");
+        // 用户真 git 还是一毫米没动（工作树本来就该被回滚改写——真不变量＝索引/HEAD 没碰）
+        assert_eq!(git_ok(&root, &["diff", "--cached", "--name-only"]), "", "用户真索引不许被影子面碰");
+        assert_eq!(git_ok(&root, &["ls-files"]), "a.v", "真索引名册一颗不多");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn non_git_project_degrades_readably() {
+        if !have_git() { eprintln!("git 不在 PATH，跳过"); return; }
+        let root = tmp("nogit");
+        let err = shadow_commit(&root, "cp").unwrap_err();
+        assert!(err.contains("不在 git 仓库"), "非 git 要给可读 why：{err}");
+        let _ = fs::remove_dir_all(&root);
+    }
+}

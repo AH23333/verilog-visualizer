@@ -31,9 +31,26 @@ struct OcSidecar {
     /// 空 sid＝错误被整颗丢弃＝「聊天窗是哑的」的又一形（r423 真机批实锤）。Rust 知道
     /// 当前轮 sid，回填是它的事。
     last_sid: std::sync::Arc<Mutex<String>>,
+    /// sidecar 里 server 会话的 id（ready 行带来，读线程填）——批②第二块：检查点名册
+    /// 按它标「这颗检查点属不属于当前会话」（sidecar 重启＝新会话，旧检查点的会话回滚
+    /// 必须可读地拒，⛔ 装能退）。
+    oc_session: std::sync::Arc<Mutex<String>>,
+    /// 本会话已发出的 prompt 数＝下一条用户消息在 server 会话里的序号（检查点的
+    /// user_ordinal 数据源；revert 落定后读线程回拨到回滚点）。
+    prompt_count: u64,
 }
 
 static OC: Mutex<Option<OcSidecar>> = Mutex::new(None);
+
+/// 会话回滚落定后要补的那一枪代码恢复（批②第二块）：opencode 的 revert 会连带还原文件
+/// （它的快照语义 "restoring the previous state"），而我们要么保住现文（仅会话）、要么
+/// 盖回检查点影子（两者）——恢复必须排在 revert **之后**，所以挂账等 rewound 事件落手。
+/// `error(context="revert")` 到＝挂账清掉（⛔ 留到下一次 rewound 误补一枪）。
+struct PendingRestore {
+    tree: String,
+    root: PathBuf,
+}
+static PENDING_RESTORE: Mutex<Option<PendingRestore>> = Mutex::new(None);
 
 /// sidecar 脚本解析（纯函数两支路，注入 exists 供单测）：打包 resource 优先，dev 退仓内。
 /// 形状照 agent.rs::mock_script 先例（resources/dev 两副脸）。
@@ -87,6 +104,7 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
     let stderr = child.stderr.take();
     let pid = child.id();
     let last_sid = std::sync::Arc::new(Mutex::new(String::new()));
+    let oc_session = std::sync::Arc::new(Mutex::new(String::new()));
 
     // stderr 兜底：sidecar 的 console 噪声（⛔ 上屏——真错误它自己会走 error 事件）
     if let Some(mut err) = stderr {
@@ -100,11 +118,13 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
         });
     }
 
-    // stdout 读线程：逐行 NDJSON → ready 吞（握手读数）→ 空 sid 回填 last_sid（见 OcSidecar 注）
-    // → 其余原样 emit 上屏。EOF＝sidecar 断了：清单例（**按 pid 对身份**——换根重建的新单例
-    // 在场时⛔ 误清）＋error 事件（下一轮 ensure 重建，⛔ 静默重启）。
+    // stdout 读线程：逐行 NDJSON → ready 吞（握手读数＋摘 ocSession 进单例）→ rewound 补代码面
+    // → 空 sid 回填 last_sid（见 OcSidecar 注）→ 其余原样 emit 上屏。EOF＝sidecar 断了：清单例
+    // （**按 pid 对身份**——换根重建的新单例在场时⛔ 误清）＋error 事件（下一轮 ensure 重建，⛔ 静默重启）。
     let app2 = app.clone();
     let last_sid_reader = std::sync::Arc::clone(&last_sid);
+    let oc_session_reader = std::sync::Arc::clone(&oc_session);
+    let root_reader = root.to_path_buf();
     std::thread::spawn(move || {
         let reader = BufReader::new(stdout);
         for line in reader.lines() {
@@ -120,8 +140,43 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
                 Ok(mut e) => {
                     let etype = e.get("type").and_then(|v| v.as_str()).unwrap_or("").to_string();
                     if !should_forward(&etype) {
+                        // ready 握手：ocSession 摘进单例（检查点名册的「会话已断」判定数据源）
+                        if etype == "ready" {
+                            if let Some(id) = e.get("ocSession").and_then(|v| v.as_str()) {
+                                *oc_session_reader.lock().unwrap_or_else(|p| p.into_inner()) = id.to_string();
+                            }
+                        }
                         eprintln!("[vv-agent-oc] {}", t);
                         continue;
+                    }
+                    // rewound＝会话回滚落定（批②第二块）：先补挂账的代码恢复（恢复必须排在
+                    // revert 之后——opencode 会连带还原文件），回拨 prompt_count，再合并事件上屏。
+                    if etype == "rewound" {
+                        let user_ord = e.get("userOrdinal").and_then(|v| v.as_u64()).unwrap_or(0);
+                        let pend = PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner()).take();
+                        if let Some(p) = pend {
+                            match crate::agent_checkpoint::restore_from_tree(&p.root, &p.tree) {
+                                Ok(rep) => {
+                                    e["code"] = serde_json::json!({ "restored": rep.restored, "removed": rep.removed });
+                                }
+                                Err(err) => {
+                                    e["codeError"] = Value::String(err);
+                                }
+                            }
+                        }
+                        if let Ok(mut g) = OC.lock() {
+                            if let Some(s) = g.as_mut() {
+                                if s.child.id() == pid {
+                                    s.prompt_count = user_ord.saturating_sub(1);
+                                }
+                            }
+                        }
+                        let _ = app2.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "agent", "event": e }));
+                        continue;
+                    }
+                    // revert 失败：挂账清掉（⛔ 留到下一次 rewound 误补一枪），错误原句照上上屏
+                    if etype == "error" && e.get("context").and_then(|v| v.as_str()) == Some("revert") {
+                        let _ = PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner()).take();
                     }
                     // 空 sid 回填（sidecar 启动期错误的天然形状——见 OcSidecar::last_sid 注）
                     let sid_empty = e.get("sessionId").and_then(|v| v.as_str()).map(|s| s.is_empty()).unwrap_or(true);
@@ -137,6 +192,7 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
                     eprintln!("[vv-agent-oc] 丢下 sidecar 的坏行: {}", &t[..t.len().min(200)]);
                 }
             }
+            let _ = &root_reader; // 读线程目前用不到根（restore 的根在挂账里自带），留位防误删
         }
         if let Ok(mut guard) = OC.lock() {
             if guard.as_ref().map(|s| s.child.id()) == Some(pid) {
@@ -153,7 +209,7 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
         );
     });
 
-    Ok(OcSidecar { child, stdin, root: root.to_path_buf(), last_sid })
+    Ok(OcSidecar { child, stdin, root: root.to_path_buf(), last_sid, oc_session, prompt_count: 0 })
 }
 
 /// ensure 单例：在场且活着且同根 ⇒ 复用；否则重建（旧那颗先杀——换根后⛔ 拿旧会话改新工程）。
@@ -196,7 +252,10 @@ fn write_running(line: &str) -> Result<(), String> {
     write_locked(&mut guard, line)
 }
 
-/// agent.rs 的 Opencode 臂入口：每轮 prompt＝ensure＋写一行（⛔ 阻塞 RPC——与 agent::run 同款 detach）。
+/// agent.rs 的 Opencode 臂入口：每轮 prompt＝ensure＋**记检查点**＋写一行（⛔ 阻塞 RPC——与 agent::run 同款 detach）。
+/// 批②第二块：检查点必须抢在这轮发话**之前**落（影子罩的是「这轮之前的工作树」——agent 的
+/// 编辑与 bash 的副作用都在其后）。影子/名册失败**不拦发话**（发话的权利比记账重要），
+/// 但 why 记进名册＋日志喊出来（⛔ 静默——回滚时才说没有检查点＝迟到的谎）。
 pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     let session_id = args.get("sessionId").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let prompt = args.get("prompt").and_then(|v| v.as_str()).unwrap_or("").to_string();
@@ -208,15 +267,60 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             cmd["model"] = Value::String(model);
         }
         let line = cmd.to_string() + "\n";
+        // 检查点在发话前落：ensure（sidecar 起来才有 oc_session）→ 名册记账 → 写 prompt
+        if let Err(e) = ensure(&app, &cwd) {
+            let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "agent", "event": {
+                "sessionId": session_id, "type": "error", "message": e,
+            }}));
+            return;
+        }
+        {
+            let (oc_session, user_ordinal) = {
+                let guard = OC.lock().unwrap_or_else(|p| p.into_inner());
+                match guard.as_ref() {
+                    Some(s) => (
+                        s.oc_session.lock().unwrap_or_else(|p| p.into_inner()).clone(),
+                        s.prompt_count + 1,
+                    ),
+                    None => (String::new(), 1),
+                }
+            };
+            let list = crate::agent_checkpoint::load_checkpoints(&cwd);
+            let id = crate::agent_checkpoint::next_id(&list);
+            let (sha, why) = match crate::agent_checkpoint::shadow_commit(&cwd, &format!("vv-agent checkpoint #{id}")) {
+                Ok(s) => (Some(s), None),
+                Err(e) => {
+                    eprintln!("[vv-agent-oc] 检查点影子没落成（名册照记、发话照发）：{e}");
+                    (None, Some(e.chars().take(160).collect()))
+                }
+            };
+            let cp = crate::agent_checkpoint::Checkpoint {
+                id,
+                user_ordinal,
+                oc_session,
+                sha,
+                why,
+                at: std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_millis() as u64)
+                    .unwrap_or(0),
+                prompt: prompt.chars().take(80).collect(),
+            };
+            if let Err(e) = crate::agent_checkpoint::append_checkpoint(&cwd, cp) {
+                eprintln!("[vv-agent-oc] 检查点名册没记下（发话照发）：{e}");
+            }
+        }
         if let Err(e) = write_line(&app, &cwd, &line) {
             let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "agent", "event": {
                 "sessionId": session_id, "type": "error", "message": e,
             }}));
             return;
         }
-        // 写入成功＝当前轮归属这颗 sidecar（last_sid 是读线程给空 sid 事件回填的唯一数据源）
+        // 写入成功＝当前轮归属这颗 sidecar（last_sid 是读线程给空 sid 事件回填的唯一数据源）；
+        // prompt_count 同步进一（下一条用户消息的序号＝名册里下一颗检查点的 user_ordinal）。
         if let Ok(mut guard) = OC.lock() {
             if let Some(s) = guard.as_mut() {
+                s.prompt_count += 1;
                 *s.last_sid.lock().unwrap_or_else(|p| p.into_inner()) = session_id;
             }
         }
@@ -239,6 +343,138 @@ pub fn agent_oc_reply(_app: AppHandle, approval_id: String, response: String) ->
 pub fn agent_oc_abort(_app: AppHandle) -> Result<(), String> {
     let line = serde_json::json!({ "cmd": "abort" }).to_string() + "\n";
     write_running(&line)
+}
+
+// ── 批②第二块：checkpoint 名册与三档回滚 ─────────────────────────────────────
+
+/// 名册一颗给前端的脸（内部 sha/ocSession 不出面——前端只要「能不能退、为什么」）。
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckpointView {
+    pub id: u64,
+    pub user_ordinal: u64,
+    pub at: u64,
+    pub prompt: String,
+    /// 代码档可退（影子 commit 在场；false 时 why 带原因——非 git／影子失败两族）
+    pub code_available: bool,
+    pub why: Option<String>,
+    /// 会话档可退（检查点属于当前 sidecar 的 server 会话；重启换会话＝false）
+    pub session_alive: bool,
+}
+
+/// tauri command：检查点名册（新→旧）。sidecar 未起＝空（检查点随对话记，没对话没有根——
+/// 批③会话恢复落地后再补「冷启动也读得到」）。
+#[tauri::command]
+pub fn agent_oc_checkpoints() -> Vec<CheckpointView> {
+    let guard = OC.lock().unwrap_or_else(|p| p.into_inner());
+    let Some(s) = guard.as_ref() else { return vec![] };
+    let root = s.root.clone();
+    let cur_oc = s.oc_session.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    let mut list = crate::agent_checkpoint::load_checkpoints(&root);
+    list.sort_by(|a, b| b.id.cmp(&a.id));
+    list.iter()
+        .map(|c| CheckpointView {
+            id: c.id,
+            user_ordinal: c.user_ordinal,
+            at: c.at,
+            prompt: c.prompt.clone(),
+            code_available: c.sha.is_some(),
+            why: c.why.clone(),
+            session_alive: !c.oc_session.is_empty() && c.oc_session == cur_oc,
+        })
+        .collect()
+}
+
+/// tauri command：三档回滚。`mode` ∈ session（仅会话）／code（仅代码）／both（两者）。
+///  · 仅代码＝同步恢复（工作树盖回检查点影子），结果随 rewound 事件上屏＋返回值报数；
+///  · 仅会话／两者＝先挂账（PENDING_RESTORE）再发 revert——恢复必须排在 revert **之后**
+///    （opencode 会连带还原文件），落定由读线程合并 rewound 事件上屏，所以返回值是「已发出」。
+/// 仅会话的挂账树＝现捕 T0（保现文）；两者的挂账树＝检查点影子 sha。
+#[tauri::command]
+pub fn agent_oc_rewind(app: AppHandle, id: u64, mode: String) -> Result<String, String> {
+    if !["session", "code", "both"].contains(&mode.as_str()) {
+        return Err(format!("agent_oc_rewind：mode 只认 session/code/both，交回的是 {mode}"));
+    }
+    let (root, cur_oc) = {
+        let guard = OC.lock().unwrap_or_else(|p| p.into_inner());
+        match guard.as_ref() {
+            Some(s) => (s.root.clone(), s.oc_session.lock().unwrap_or_else(|p| p.into_inner()).clone()),
+            None => return Err("opencode 还没跑起来——检查点随对话记，先发起一轮对话".to_string()),
+        }
+    };
+    let list = crate::agent_checkpoint::load_checkpoints(&root);
+    let cp = list
+        .iter()
+        .find(|c| c.id == id)
+        .ok_or_else(|| format!("没有第 {id} 号检查点（名册共 {} 颗——名册帽 {}）", list.len(), 50))?;
+    let needs_code = mode != "session";
+    let needs_session = mode != "code";
+    if needs_code && cp.sha.is_none() {
+        return Err(format!(
+            "第 {id} 号检查点没有代码影子（{}）——代码回滚不可用；会话档不受影响",
+            cp.why.clone().unwrap_or_else(|| "原因没记下".to_string())
+        ));
+    }
+    // 「回滚本身可再回滚」：动代码面之前，先把**现文**保全成一颗影子 commit 并记进名册
+    // （user_ordinal=0＝纯代码保全哨兵——不代表任何消息前态，会话档对它恒停用）。
+    // 保全没落成 ⇒ 本枪拒动（丢了现文的回滚＝不可回滚的回滚，比不回滚更坏；⛔ 静默放行）。
+    if needs_code {
+        let safety_sha = crate::agent_checkpoint::shadow_commit(&root, &format!("vv-agent pre-rewind safety before #{id}"))
+            .map_err(|e| format!("回滚前的现文保全没落成，本枪没动：{e}"))?;
+        let safety = crate::agent_checkpoint::Checkpoint {
+            id: crate::agent_checkpoint::next_id(&list),
+            user_ordinal: 0,
+            oc_session: cur_oc.clone(),
+            sha: Some(safety_sha),
+            why: None,
+            at: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0),
+            prompt: format!("（回滚 #{id} 前的自动保全——只能退代码）"),
+        };
+        crate::agent_checkpoint::append_checkpoint(&root, safety)
+            .map_err(|e| format!("回滚前的保全名册没记下，本枪没动：{e}"))?;
+    }
+    if needs_session {
+        if cp.user_ordinal == 0 {
+            return Err(format!("第 {id} 号是回滚前的自动保全（纯代码）——没有会话边界可退，只能退代码"));
+        }
+        if cp.oc_session.is_empty() || cp.oc_session != cur_oc {
+            return Err(format!(
+                "第 {id} 号检查点属于上一个 opencode 会话（sidecar 重启过，会话随进程走了）——只能回滚代码"
+            ));
+        }
+        // 挂账树的取法：两者＝检查点影子（盖回当时）；仅会话＝现捕 T0（保住现文，
+        // ⛔ 让 opencode 的 revert 把文件连带还原了而我们看着不管——那是「仅会话」的反面）
+        let tree = if mode == "both" {
+            cp.sha.clone().unwrap_or_default()
+        } else {
+            crate::agent_checkpoint::capture_tree(&root)
+                .map_err(|e| format!("仅会话回滚要先兜住代码面（git 捕 T0），兜不住：{e}"))?
+        };
+        *PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner()) =
+            Some(PendingRestore { tree, root: root.clone() });
+        let line = serde_json::json!({ "cmd": "revert", "cpId": id, "userOrdinal": cp.user_ordinal }).to_string() + "\n";
+        if let Err(e) = write_running(&line) {
+            *PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner()) = None;
+            return Err(e);
+        }
+        return Ok(format!(
+            "会话回滚已发出（退到第 {} 条用户消息之前），落定后聊天流里报读数——{}。",
+            cp.user_ordinal,
+            if mode == "both" { "代码面随后盖回检查点影子" } else { "代码面保住现文不动" }
+        ));
+    }
+    let rep = crate::agent_checkpoint::restore_from_tree(&root, cp.sha.as_deref().unwrap_or_default())?;
+    let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "agent", "event": {
+        "type": "rewound", "cpId": id, "sessionId": "",
+        "code": { "restored": rep.restored, "removed": rep.removed },
+    }}));
+    Ok(format!(
+        "代码已回滚到第 {id} 号检查点：盖回 {} 颗档、摘掉 {} 颗「检查点之后新建」档（会话不动）。",
+        rep.restored, rep.removed
+    ))
 }
 
 #[cfg(test)]
