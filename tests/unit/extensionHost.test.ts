@@ -3864,6 +3864,62 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect(vscode.state.warnMessages.length).toBeGreaterThan(warns4);
   });
 
+  it('自检·N4：fs.appendTextFile——追加不覆盖／超帽拒／并发两枪不互踩／与 write 同一套射程纪律', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/log.md': 'line1\n', 'D:/p/.vv/keep.txt': 'x' } });
+    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const c = ctx(PROD) as never;
+    const diskText = (p: string) => {
+      const b = vscode.state.files.get(vscode.Uri.file(p).path.toLowerCase());
+      return b === undefined ? null : new TextDecoder().decode(b);
+    };
+
+    // ①追加不覆盖：旧文原样在，新段接尾；回包报总长与本枪增量
+    const r1: any = await executeTool(c, CALLER_UI, 'fs.appendTextFile', { uri: 'D:/p/log.md', content: 'line2\n' });
+    expect(r1).toMatchObject({ appended: 6, created: false });
+    expect(r1.bytes, '总长＝旧 6＋新 6').toBe(12);
+    expect(diskText('D:/p/log.md'), '追加⛔ 吃掉旧文').toBe('line1\nline2\n');
+
+    // ②目标不在＝新建（created:true、snapshot:null）；父目录不在＝NOT_FOUND（⛔ 顺手建目录）
+    const r2: any = await executeTool(c, CALLER_UI, 'fs.appendTextFile', { uri: 'D:/p/new.md', content: 'hello' });
+    expect(r2).toMatchObject({ appended: 5, created: true, snapshot: null });
+    expect(diskText('D:/p/new.md')).toBe('hello');
+    const noParent: any = await executeTool(c, CALLER_UI, 'fs.appendTextFile', { uri: 'D:/p/nope/x.md', content: 'x' }).catch((e) => e);
+    expect(noParent?.code).toBe('NOT_FOUND');
+
+    // ③超帽拒：旧文帽内、追加后超帽＝TOO_LARGE（与 write 同一颗帽）
+    const big = 'a'.repeat(2048 * 1024 - 1);
+    await executeTool(c, CALLER_UI, 'fs.appendTextFile', { uri: 'D:/p/big.md', content: big });
+    const over: any = await executeTool(c, CALLER_UI, 'fs.appendTextFile', { uri: 'D:/p/big.md', content: 'xy' }).catch((e) => e);
+    expect(over?.code, '追加后超帽必须拒').toBe('TOO_LARGE');
+    expect(String(over?.message)).toContain('追加');
+
+    // ④射程纪律与 write 同张脸（工程外／.djs／被跳过的目录）——拒单念的是 fs.appendTextFile 自己的名
+    for (const [args, code] of [
+      [{ uri: 'D:/other/x.md', content: 'x' }, 'BAD_REQUEST'],
+      [{ uri: 'D:/p/scene.djs', content: 'x' }, 'BAD_REQUEST'],
+      [{ uri: 'D:/p/dist/x.md', content: 'x' }, 'BAD_REQUEST'],
+    ] as const) {
+      const r: any = await executeTool(c, CALLER_UI, 'fs.appendTextFile', args).catch((e) => e);
+      expect(r?.code, `${JSON.stringify(args)} 那张脸`).toBe(code);
+      expect(String(r?.message), '拒单要念自己的名字（与 write 共用射程判据但各报各的）').toContain('fs.appendTextFile');
+    }
+
+    // ⑤并发两枪不互踩：读-拼-写三步⛔ 原子，串行链保「各自完整、顺序不定、零丢失」
+    await Promise.all([
+      executeTool(c, CALLER_UI, 'fs.appendTextFile', { uri: 'D:/p/log.md', content: 'A\n' }),
+      executeTool(c, CALLER_UI, 'fs.appendTextFile', { uri: 'D:/p/log.md', content: 'B\n' }),
+    ]);
+    const tail = diskText('D:/p/log.md')!;
+    expect(tail!.startsWith('line1\nline2\n'), '并发把①②的存量踩了').toBe(true);
+    const after = tail!.slice('line1\nline2\n'.length);
+    expect(['A\nB\n', 'B\nA\n'], `两枪各自完整（顺序不定但零丢失），实得 ${JSON.stringify(after)}`).toContain(after);
+
+    // ⑥requiresApproval 同 write 口径：agent 面无票＝NOT_APPROVED（弹窗那句看得见目标）
+    const denied: any = await executeTool(c, { surface: 'mcp', subject: 'agent', interactive: false } as never, 'fs.appendTextFile', { uri: 'D:/p/log.md', content: 'z' }).catch((e) => e);
+    expect(denied?.code).toBe('NOT_APPROVED');
+    expect(vscode.state.warnMessages.join('\n')).toContain('fs.appendTextFile');
+  });
+
   it('headless 全链：agent 形状的字符串实参走 fs.move——绑定随迁 + bindingsChanged 广播', async () => {
     await boot({ folders: ['D:/p'], seed: {
       'D:/p/.verilogviz.json': JSON.stringify({ bindings: { fsm: 'fsm.djs' } }),

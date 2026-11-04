@@ -283,6 +283,18 @@
       "returns": "uri:string, bytes:number, created:boolean, replacedBytes:number|null, snapshot:number|null",
       "since": "0.5.0"
     },
+    "fs.appendTextFile": {
+      "perm": "file-write",
+      "sideEffects": "file-write",
+      "surfaces": [
+        "ui",
+        "mcp"
+      ],
+      "ref": "fs.appendTextFile",
+      "requiresApproval": true,
+      "returns": "uri:string, bytes:number, appended:number, created:boolean, snapshot:number|null",
+      "since": "0.6.0"
+    },
     "bindings.get": {
       "perm": "read",
       "sideEffects": "none",

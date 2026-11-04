@@ -889,6 +889,7 @@ export const EN: Record<string, string> = {
   '（这颗工具没交代细节）': '(no details given for this tool)',
   '写入 {target}（{bytes} 字节）；这次带了 overwrite＝目标已在盘上会被盖掉': 'Writing {target} ({bytes} bytes); this call carries overwrite, so an existing file gets replaced',
   '写入 {target}（{bytes} 字节）；这次没带 overwrite＝目标已在盘上会被当场拒（不盖档）': 'Writing {target} ({bytes} bytes); overwrite is not set, so an existing file makes this refuse instead of replacing',
+  '追加到 {target} 末尾（{bytes} 字节）；不覆盖既有内容': 'Appending to the end of {target} ({bytes} bytes); existing content is NOT overwritten',
   '删除 {target}（进回收站；指向它的绑定与电路名随清）': 'Deleting {target} (goes to the recycle bin; bindings and circuit names pointing at it get cleaned up)',
   '搬入 {count} 颗旧档（共 {bytes} 字节）：{names}': 'Importing {count} legacy save(s) as real project files ({bytes} bytes total): {names}',
   '将在工程根跑这条：{command}': 'Runs this at the project root: {command}',

@@ -319,4 +319,11 @@ export const EN: Record<string, string> = {
   'API 工具「{id}」已在工程外执行：{path}': 'API tool "{id}" was executed outside the project: {path}',
   // ===== 2026-11-04 逃生舱动态审批（D1-改 R3：工程外破坏性操作逐枪要人点头） =====
   '目标在工程外（逃生舱）：{detail}': 'Target is OUTSIDE the project (escape hatch): {detail}',
+
+  // ===== N4（2026-11-04）：fs.appendTextFile 注册表元数据＋审批事实句 =====
+  '追加到 {target} 末尾（{bytes} 字节）；不覆盖既有内容': 'Append to the end of {target} ({bytes} bytes); existing content is NOT overwritten',
+  '追加正文': 'Append Text',
+  '把一段 UTF-8 正文追加到 Verilog 源码或说明文本**末尾**（⛔ 覆盖既有内容；目标不在＝新建，父目录不在＝拒；追加后总长帽 2MB；.djs／绑定表／.vv/* 一律拒，与 fs.writeTextFile 同一套射程纪律；非幂等⛔ 盲重放）。':
+    'Append a UTF-8 segment to the END of a Verilog source or note file (never overwrites existing content; missing file is created, missing parent dir is refused; total length after append capped at 2MB; .djs / binding tables / .vv/* are refused — same reach discipline as fs.writeTextFile; non-idempotent, do not blind-replay).',
+  '追加的正文段（原样接到末尾；要换行自己带 \\n）': 'Segment to append verbatim at the end (bring your own \\n for a newline)',
 };

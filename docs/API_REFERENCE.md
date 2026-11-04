@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **60** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
+> apiVersion `0.1.0` · 生成工具数 **61** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -28,6 +28,7 @@
 | `compile.compileAndShow` | Compile & view circuit | process | process | ui/mcp | — | `verilogViz.compileAndShow` | 0.1.0 |
 | `compile.completeBindings` | Bulk-write bindings (complete the table) | config-write | config-write | ui/mcp | — | `verilogViz.completeBindings` | 0.1.0 |
 | `compile.hierarchy` | Instance hierarchy (same owner as the tree) | read | none | mcp | — | `compile.hierarchy` | 0.4.0 |
+| `fs.appendTextFile` | Append Text | file-write | file-write | ui/mcp | **HITL** | `fs.appendTextFile` | 0.6.0 |
 | `fs.copyPath` | Copy path | read | none | ui | — | `verilogViz.copyPath` | 0.2.0 |
 | `fs.createFile` | Create file | file-write | file-write | ui/mcp | — | `verilogViz.newVerilogFile` | 0.2.0 |
 | `fs.createFolder` | Create folder | file-write | file-write | ui/mcp | — | `verilogViz.newSandboxFolder` | 0.2.0 |
@@ -408,6 +409,36 @@ L4 (P3): entry (root-relative .v) as root, fully expanded into a flat table with
 
 ```ts
 entry:string, root:string, depthCap:number, total:number, truncated:boolean, nodes:{chain:string,instance:string,module:string,defFile:string|null,line:number|null,depth:number}[], +note:string | entry:string, verdict:'BAD_EXT'|'NOT_FOUND', hint:string
+```
+
+### `fs.appendTextFile` — Append Text
+
+Append a UTF-8 segment to the END of a Verilog source or note file (never overwrites existing content; missing file is created, missing parent dir is refused; total length after append capped at 2MB; .djs / binding tables / .vv/* are refused — same reach discipline as fs.writeTextFile; non-idempotent, do not blind-replay).
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "uri": {
+      "type": "string",
+      "description": "target file (root-relative, fsPath or file: uri) — must live inside the current project"
+    },
+    "content": {
+      "type": "string",
+      "description": "Segment to append verbatim at the end (bring your own \\n for a newline)"
+    }
+  },
+  "required": [
+    "uri",
+    "content"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+uri:string, bytes:number, appended:number, created:boolean, snapshot:number|null
 ```
 
 ### `fs.copyPath` — Copy path

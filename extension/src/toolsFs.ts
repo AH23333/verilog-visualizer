@@ -217,6 +217,27 @@ export function registerFilesystemTools(): void {
       return { ...uriOut(target), bytes: res.bytes, created: res.created, replacedBytes: res.replacedBytes, snapshot: res.snapshot };
     },
   });
+
+  // N4（2026-11-04）：append＝write 的姊妹路。⛔ 盲重放（重放＝同一段再追一遍＝翻倍）——
+  // 契约 idempotent ⛔ 给；超时/打断后想确认落没落，sys.readAudit 按 traceId 查账再定。
+  registerTool({
+    id: 'fs.appendTextFile', title: '追加正文',
+    description: '把一段 UTF-8 正文追加到 Verilog 源码或说明文本**末尾**（⛔ 覆盖既有内容；目标不在＝新建，父目录不在＝拒；追加后总长帽 2MB；.djs／绑定表／.vv/* 一律拒，与 fs.writeTextFile 同一套射程纪律；非幂等⛔ 盲重放）。',
+    schema: {
+      type: 'object',
+      properties: {
+        uri: { type: 'string', description: '目标文件（根相对或 fsPath/file: uri，且必须在当前工程内）' },
+        content: { type: 'string', description: '追加的正文段（原样接到末尾；要换行自己带 \\n）' },
+      },
+      required: ['uri', 'content'],
+    },
+    handler: async (ctx, a) => {
+      const root = projectRoot(ctx);
+      const target = argUri(a.uri, root);
+      const res = await appendSourceText(root, rootRel(root, target), String(a.content ?? ''));
+      return { ...uriOut(target), ...res };
+    },
+  });
 }
 
 /**
@@ -224,28 +245,34 @@ export function registerFilesystemTools(): void {
  * （dispatch.ts）调同一颗，⛔ 出现第二套射程判断＝两壳分家的开始（vscodeShell 名册锁与 extensionHost
  * 的 R190 真打格各钉一头）。rel＝rootRel 折出的根相对名（根外的折回绝对形状，第一道拦下）。
  */
-export async function writeSourceText(root: vscode.Uri, rel: string, content: string, overwrite: boolean): Promise<{ bytes: number; created: boolean; replacedBytes: number | null; snapshot: number | null }> {
+/** 射程判定（writeSourceText 与 appendSourceText 共一颗主人）：工程外／被跳过目录／后缀三张脸。
+ *  文案带 toolId——两颗工具的拒单各说各的名（⛔ 共用成一张脸＝agent 分不清是哪颗拒的）。 */
+function assertSourceWriteTarget(root: vscode.Uri, rel: string, toolId: string): { segs: string[]; target: vscode.Uri; ext: string } {
       const segs = rel.split('/');
       const target = vscode.Uri.joinPath(root, ...segs);
-      const base = segs[segs.length - 1] ?? '';
       // 根外＝绝对形状（`rootRel` 对根外的 Uri 折回绝对路径，见那颗函数文件头）
       if (rel.startsWith('..') || rel.startsWith('/') || /^[a-zA-Z]:/.test(rel)) {
         throw new ToolError('BAD_REQUEST',
-          `[API_BAD_REQUEST] fs.writeTextFile 没写：目标在工程外（${rel}）`, '',
+          `[API_BAD_REQUEST] ${toolId} 没写：目标在工程外（${rel}）`, '',
           '这颗工具只写当前工程内的文件；要改工程外的文件，先把那个文件夹开成工作区');
       }
       const badDir = segs.slice(0, -1).find((s) => isExcludedDirName(s));
       if (badDir) {
         throw new ToolError('BAD_REQUEST',
-          `[API_BAD_REQUEST] fs.writeTextFile 没写：目标在被跳过的目录「${badDir}/」里（构建产物与依赖目录⛔ 归本工具改）`, '',
+          `[API_BAD_REQUEST] ${toolId} 没写：目标在被跳过的目录「${badDir}/」里（构建产物与依赖目录⛔ 归本工具改）`, '',
           '写工程源码树内的路径，如 top.v、tb/counter.v');
       }
-      const ext = (base.match(/\.([A-Za-z0-9]+)$/) ?? ['', ''])[1].toLowerCase();
+      const ext = (segs[segs.length - 1].match(/\.([A-Za-z0-9]+)$/) ?? ['', ''])[1].toLowerCase();
       if (!SOURCE_WRITE_EXT.includes(ext)) {
         throw new ToolError('BAD_REQUEST',
-          `[API_BAD_REQUEST] fs.writeTextFile 没写：.${ext || '(无后缀)'}⛔ 在这颗工具的射程里（只写 ${SOURCE_WRITE_EXT.join('/')}）`, '',
+          `[API_BAD_REQUEST] ${toolId} 没写：.${ext || '(无后缀)'}⛔ 在这颗工具的射程里（只写 ${SOURCE_WRITE_EXT.join('/')}）`, '',
           '画布文档（.djs）请用编辑器保存那颗；绑定表（.verilogviz.json）请用 bindings.set 或 bindings.complete；工程配置（.vv/*）归配置层');
       }
+      return { segs, target, ext };
+}
+
+export async function writeSourceText(root: vscode.Uri, rel: string, content: string, overwrite: boolean): Promise<{ bytes: number; created: boolean; replacedBytes: number | null; snapshot: number | null }> {
+      const { segs, target } = assertSourceWriteTarget(root, rel, 'fs.writeTextFile');
       const bytes = new TextEncoder().encode(content);
       if (bytes.byteLength > TEXT_WRITE_CAP) {
         throw new ToolError('TOO_LARGE',
@@ -268,4 +295,47 @@ export async function writeSourceText(root: vscode.Uri, rel: string, content: st
       }
       const snap = await writeWithSnapshotFs(target, bytes);   // R280／#179：旧版先留 .vv/snapshots（桌面 fs.writeTextFile 同位）
       return { bytes: bytes.byteLength, created: onDisk === null, replacedBytes: onDisk, snapshot: snap };
+}
+
+/** `fs.appendTextFile` 实体（N4，2026-11-04）：追加＝读旧→拼接→整段走 `writeWithSnapshotFs`
+ *  （快照回退网与 fs.writeTextFile 同口径；射程三张脸与父目录闸也同——`assertSourceWriteTarget`）。
+ *  并发锁 per-rel：「读-拼-写」三步⛔ 原子——同档两枪并发会互踩丢字节（后读的那枪拿着旧
+ *  尾巴覆盖先写的那枪）。串行链兑现「两枪各自完整，顺序不确定但零丢失」。
+ *  ⚠ 仓库现状没有 .tmp+rename 原子写——`writeWithSnapshotFs` 的原子性＝快照可回，⛔ 自己发明第二套。 */
+const appendChains = new Map<string, Promise<unknown>>();
+export async function appendSourceText(root: vscode.Uri, rel: string, content: string): Promise<{ bytes: number; appended: number; created: boolean; snapshot: number | null }> {
+  const prev = appendChains.get(rel) ?? Promise.resolve();
+  const next = prev.catch(() => undefined).then(() => appendSourceTextLocked(root, rel, content));
+  appendChains.set(rel, next);
+  try {
+    return await next;
+  } finally {
+    if (appendChains.get(rel) === next) appendChains.delete(rel);   // 链尾才摘（⛔ 把别人的下一棒摘掉）
+  }
+}
+async function appendSourceTextLocked(root: vscode.Uri, rel: string, content: string): Promise<{ bytes: number; appended: number; created: boolean; snapshot: number | null }> {
+      const { segs, target } = assertSourceWriteTarget(root, rel, 'fs.appendTextFile');
+      const add = new TextEncoder().encode(content);
+      let old: Uint8Array | null = null;
+      try { old = await vscode.workspace.fs.readFile(target); } catch { old = null; }
+      const total = (old?.byteLength ?? 0) + add.byteLength;
+      if (total > TEXT_WRITE_CAP) {
+        throw new ToolError('TOO_LARGE',
+          `[API_TOO_LARGE] fs.appendTextFile 没写：追加 ${add.byteLength} 字节后总长 ${total} 超帽 ${TEXT_WRITE_CAP}`, '',
+          '分段追加，或先 res.readProjectFile 读回来瘦身；整颗大文件不属于这颗工具的用法');
+      }
+      if (old === null) {
+        // 新建那一枪与 write 同招：父目录必须在（⛔ 顺手建目录——路径打错就在这里喊住）
+        const parent = vscode.Uri.joinPath(root, ...segs.slice(0, -1));
+        try { await vscode.workspace.fs.stat(parent); } catch {
+          throw new ToolError('NOT_FOUND',
+            `[API_NOT_FOUND] fs.appendTextFile 没写：目标不在且父目录也不在（${segs.slice(0, -1).join('/') || rel}）`, '',
+            '先用 fs.createFolder 建那一层目录，或把内容追加到已存在的文件里');
+        }
+      }
+      const merged = new Uint8Array(total);
+      if (old) merged.set(old, 0);
+      merged.set(add, old?.byteLength ?? 0);
+      const snap = await writeWithSnapshotFs(target, merged);
+      return { bytes: total, appended: add.byteLength, created: old === null, snapshot: snap };
 }

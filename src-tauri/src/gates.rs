@@ -856,12 +856,12 @@ mod tests {
     fn defaults_roster_is_what_the_fixtures_assume() {
         let d = defaults();
         let tools = d["tools"].as_object().cloned().unwrap_or_default();
-        assert_eq!(tools.len(), 62, "产品账颗数变了＝夹具的点名词要一起过一遍（R203＝58：57＋updateConfig；R212＝59：58＋revealLastExport；R250＝60：59＋sys.exec/#176 逃生舱；R289＝62：60＋listSnapshots/restoreSnapshot＝#191 消费端）");
+        assert_eq!(tools.len(), 63, "产品账颗数变了＝夹具的点名词要一起过一遍（R203＝58：57＋updateConfig；R212＝59：58＋revealLastExport；R250＝60：59＋sys.exec/#176 逃生舱；R289＝62：60＋listSnapshots/restoreSnapshot＝#191 消费端；N4＝63：62＋fs.appendTextFile——**扩展壳独有**，桌面 MCP 注册表无臂（与 fs.delete 同款先例：⛔ 为凑数造半颗），两壳差异由 vitest tauriMirror 的『契约档位∩桌面名册』那格兜着）");
         assert_eq!(d["surfacesGlobal"]["cli"], json!(false), "cli 那颗总开关⛔ 是关着的（#124 那批判过·不成立的那颗正件）");
         let appr: Vec<String> = tools.iter()
             .filter(|(_, t)| t["requiresApproval"].as_bool() == Some(true))
             .map(|(k, _)| k.clone()).collect();
-        assert_eq!(appr.len(), 4, /* R250/#176：三颗＋sys.exec（T3 逃生舱，R197 那族的正主）＝四颗 */ "要点头的颗数变了");
+        assert_eq!(appr.len(), 5, /* R250/#176：三颗＋sys.exec（T3 逃生舱，R197 那族的正主）＝四颗；N4：＋fs.appendTextFile（追加落盘，与 writeTextFile 同口径要点头）＝五颗 */ "要点头的颗数变了");
         assert_eq!(tools["host.copyToSandbox"]["surfaces"].as_array().unwrap().len(), 2);
         assert_eq!(tools["host.getConfig"]["surfaces"], json!(["rpc"]));
         // #121 的哨兵：两颗旋钮今天⛔ 有实例。哪天实现了消费点，这条要改成"有实例"并同批翻夹具 case 7/8。
