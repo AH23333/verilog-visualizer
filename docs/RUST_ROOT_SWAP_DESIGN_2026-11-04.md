@@ -98,13 +98,18 @@ fn swap_project_root(window: WebviewWindow, app: AppHandle, new_root: PathBuf)
 - 同上但选「取消」→ ⛔ 换根 → 状态栏仍 A 根、脏文档还在。
 - 选一个不存在的根 → toast「换根失败：root-not-readable，保留旧根」→ 状态栏仍 A 根。
 
-## 7. 落地后接真清单（批次⑭ 已挂账）
+## 7. 落地后接真清单（批次⑮ 已接真）
 
-- [ ] `src/app/openWindowDecision.ts::openProjectWindow` 在「本窗」臂改调 `swap_project_root`（当前是 `vvh_open_project` 诚实回退）。
-- [ ] 前端 `fsChanged` 总线加 `root-swapped` 事件处理（清 dockview、重拉树、重置沙盒、重载设置、刷标题）。
-- [ ] closeGuard 前置（换根前走 `closePanelsGuarded`）。
-- [ ] 单测 + 集成闸 + 真机闸（§6 三组）。
-- [ ] backlog §6-B 销账（本批已改「已拆分」，落地后改「已入账」）。
+- [x] `src/app/openWindowDecision.ts::openProjectWindow` 在「本窗」臂改调 `swap_project_root`（诚实回退腿保留：桥/命令不在场＝旧壳，明示再走新窗；另「打开工程文件夹」弹框路径 TS 拿不到＝同走回退，待接回路径的选框 RPC）。
+- [x] 前端 `fsChanged` 总线加 `root-swapped` 事件处理（IdeShell `applyRootSwap`：先关所有格→补 welcome→`setSrcOverride(null)`→搜索清零→`quickDirty`→`reload()`；`root-swap-failed` 不重置＝旧根原样）。
+- [x] closeGuard 前置（换根前走 `closePanelsGuarded`——挂钩 `registerRootSwapHooks` 由 IdeShell 注册，只拦脏格，取消＝不换根）。
+- [x] 单测 + 集成闸（`tests/unit/rootSwap.test.ts` 5 段＝四码文案映射＋码名册与 Rust 对账；`windowOpenMode.test.ts` ⑦⑧＝决策臂顺序＋重置序列源码钉）。**真机闸 blocked**：需两颗工程 A/B 实跑（§6 真机三组），本批⛔ 真机——复现步骤见下。
+- [x] backlog §6-B 销账（「已拆分」→「已入账」）。
+
+### 真机闸复现步骤（blocked，留给能跑真机的一线）
+1. 起两颗工程 A/B；开 A → 改 A 一颗 .djs 留脏 → 菜单「重开当前根」→ 选 B 路径 → closeGuard 弹三选一 → 选「保存」→ 换根成功 → 状态栏显示 B 根、UnifiedTree 列 B 文件、A 的 .djs 已存盘但不在树里。
+2. 同上但选「取消」→ ⛔ 换根 → 状态栏仍 A 根、脏文档还在。
+3. 选一个不存在的根 → 提示「换根失败：…（旧根原样保留，一切照常）」→ 状态栏仍 A 根。
 
 ## 8. 风险与未决
 
