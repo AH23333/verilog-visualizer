@@ -319,6 +319,19 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         requires_approval: false,
         schema: schema_self_check,
     },
+    DesktopTool {
+        // 2026-11-04 §2.3 第一梯队 11/15。这颗同时是**两壳互探的握手挑战**（扩展壳 mcpBridge::probePipe
+        // D9 拿 sys.ping 验占管的是不是本桥——桌面臂上桌前它吃到的是 NOT_REGISTERED 信封， `'ok' in r`
+        // 侥幸算 alive；现在回的是正经 ok:true）。
+        id: "sys.ping",
+        title: "活体探针",
+        description: "L0 半毫秒探针：宿主活着没、活到哪一步、MCP 桥听没听、挂了多久。零实参零副作用，agent 进门第一枪。⚠ 桌面诚实值（在册）：activation 无 VS Code 式检查点账＝checkpoints 恒 []、done:true＝桥能应答即宿主已起、uptimeMs＝桥起表至今（OnceLock；台架直打＝首次读数起算）；bridge.pipe＝listening 时才报（与扩展壳「门在哪只在门开着时说」同义），conns＝serve_conn 实时进出计数，skipped＝双开让位时如实交原因否则 null。",
+        returns: "alive:true, activation:{done:boolean,failedAfter:string|null,checkpoints:{stage:string,atMs:number,err?:string}[],uptimeMs:number}, bridge:{listening:boolean,pipe:string|null,conns:number,skipped:string|null}",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_empty,
+    },
     // ── R163-C 写面五颗：id/required/perm/sideEffects/requiresApproval 逐颗**抄自**扩展壳契约。
     // ⚠ R197 的教训：这颗"抄"字第一次没有对账尺兜着——三颗字段抄漂了，其中
     // `host.importLegacyData` 抄成 requires_approval:false＝**契约要人点头而桌面直接放行**（fail-open），
@@ -1422,6 +1435,32 @@ fn published_schema(id: &str, mut s: Value) -> Value {
     s
 }
 
+/// `sys.ping`（mcp 面）＝牌与契约那颗 `{alive, activation, bridge}`——活体探针，零实参零副作用。
+/// 桌面诚实值（名册注释在册）：activation 没有 VS Code 式检查点账——`done:true`＝桥能应答即宿主已起、
+/// `checkpoints:[]`＝桌面壳 activate 没有分段账本可抄（⛔ 编几颗假里程碑充数）；`uptimeMs`＝BRIDGE_T0 至今。
+/// bridge 四键＝LISTENING／YIELDED／CONNS 三颗原子账＋pipe_name_for（pipe 只在 listening 时报＝
+/// 扩展壳「门在哪只在门开着时说」同义；让位时 skipped 如实交原因）。
+fn sys_ping_json(root: &Path) -> Value {
+    let listening = bridge_listening();
+    json!({
+        "alive": true,
+        "activation": {
+            "done": true,
+            "failedAfter": Value::Null,
+            "checkpoints": [],
+            "uptimeMs": BRIDGE_T0.get_or_init(std::time::Instant::now).elapsed().as_millis(),
+        },
+        "bridge": {
+            "listening": listening,
+            "pipe": if listening { json!(pipe_name_for(&root.to_string_lossy())) } else { Value::Null },
+            "conns": CONNS.load(Ordering::Relaxed),
+            "skipped": if !listening && YIELDED.load(Ordering::Relaxed) {
+                json!("双开让位（管道已有活服务——扩展壳/另一实例在接待这个工程）")
+            } else { Value::Null },
+        },
+    })
+}
+
 /// 桌面注册表的对外目录。
 /// ⚠ `surfaces` 逐颗从**生效契约**取（R200／#151）——旧版给每颗硬写 `["mcp"]`，于是工程把某颗的 mcp 面裁掉之后
 /// **目录照报可用**、真打一枪才被闸②拒成 `surface-denied`：那句"哪条端点现在通"只有打过才知道，
@@ -1574,6 +1613,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
     }
     let outcome: Result<Value, (String, String)> = match tool.as_str() {
         "sys.listTools" => Ok(tools_list_json(&contract)),
+        "sys.ping" => Ok(sys_ping_json(root)),
         "sys.readAudit" => read_audit(root, &args),
         "sys.describeTool" => describe_tool(root, &args),
         "sys.selfCheck" => Ok(self_check(root, &args)),
@@ -1855,6 +1895,14 @@ fn read_audit(root: &Path, args: &Value) -> Result<Value, (String, String)> {
 
 static STARTED: AtomicBool = AtomicBool::new(false);
 static LISTENING: AtomicBool = AtomicBool::new(false);
+/// 双开让位账（sys.ping/getStatus 的 bridge.skipped）：serve_loop 探活命中＝管上是别人（扩展壳/另一实例），
+/// 本壳让位这件事此前只有一行 stderr——桥上读数从此有据（与扩展壳 bridgeState.skipped 同族）。
+static YIELDED: AtomicBool = AtomicBool::new(false);
+/// 挂着几条 agent 线（serve_conn 进出各一笔；sys.ping/getStatus 的 bridge.conns 读这颗）。
+static CONNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// 桥的起表时刻（activation.uptimeMs 的正本）：生产＝ensure 起桥那一拍；台架直打 handle_line＝首次读数起算
+/// （get_or_init 兜底＝台架没桥也交得出真话，⛔ 造假起点）。
+static BRIDGE_T0: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
 /// 桥的活体读数（sys.getStatus 那族以后可接；测试也读这颗判"起了没"）。
 pub fn bridge_listening() -> bool {
@@ -1867,6 +1915,7 @@ pub fn ensure(root: PathBuf, app: AppHandle) {
     if STARTED.swap(true, Ordering::SeqCst) {
         return;
     }
+    BRIDGE_T0.get_or_init(std::time::Instant::now);
     if !cfg!(windows) {
         eprintln!("[vv-mcp] 桌面桥的命名管道服务⛔ 跨平台实现（posix 构建＝桥缺席，§6 点验单在册）");
         return;
@@ -1883,6 +1932,7 @@ pub(crate) fn ensure_with(root: PathBuf, factory: fn(PathBuf) -> Box<dyn BridgeH
     if STARTED.swap(true, Ordering::SeqCst) {
         return;
     }
+    BRIDGE_T0.get_or_init(std::time::Instant::now);
     std::thread::spawn(move || serve_loop_generic(root, factory));
 }
 
@@ -2043,6 +2093,7 @@ fn serve_loop(root: PathBuf, app: AppHandle) {
 fn serve_loop_generic(root: PathBuf, make_host: impl Fn(PathBuf) -> Box<dyn BridgeHost + Send> + Send + 'static) {
     let pipe = pipe_name_for(&root.to_string_lossy());
     if win_pipe::probe_alive(&pipe) {
+        YIELDED.store(true, Ordering::Relaxed);   // 让位上账（桥上读数 sys.ping/getStatus 的 skipped 吃这颗）
         eprintln!("[vv-mcp] 管道已有活服务（扩展壳在服务这个工程？），桌面桥让位: {pipe}");
         return;
     }
@@ -2088,6 +2139,13 @@ fn serve_loop_generic(root: PathBuf, make_host: impl Fn(PathBuf) -> Box<dyn Brid
 
 #[cfg(windows)]
 fn serve_conn(conn: win_pipe::Pipe, mut host: Box<dyn BridgeHost + Send>, root: PathBuf) {
+    // conns 进出各一笔（sys.ping/getStatus 的 bridge.conns 正本）——三条 return 路全靠 guard 兜，⛔ 手写三处减
+    struct ConnGuard;
+    impl Drop for ConnGuard {
+        fn drop(&mut self) { CONNS.fetch_sub(1, Ordering::Relaxed); }
+    }
+    CONNS.fetch_add(1, Ordering::Relaxed);
+    let _guard = ConnGuard;
     // byte 流＋\n 分帧——缓冲/溢出掐线的形状与 mcpBridge.ts 的 data 回调逐句同形（那颗尺＝`take_lines`）。
     let mut buf = vec![0u8; 65536];
     let mut pending: Vec<u8> = Vec::new();
@@ -2621,7 +2679,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 22, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-21 颗 circuits.list/res.*/compile.*/bindings.explain+audit；第 22 颗 project.doctor");
+        assert_eq!(tools.len(), 23, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23 颗 sys.ping");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -3101,6 +3159,43 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// 第一梯队 11/15（sys.ping）：活体探针的诚实值逐格——activation 无 VS Code 式分段账
+    /// （done:true＝桥能应答即宿主已起、checkpoints 恒 []＝⛔ 编假里程碑）；bridge 四键类型钉
+    /// （LISTENING/CONNS 是进程级原子账：同进程别的台架可能已把桥真起过 ⇒ 钉类型与联动，
+    /// ⛔ 钉死值）。反向自证：摘臂＝分发尺红；名册差颗＝faces 尺红；键/形状错＝本格红。
+    #[test]
+    fn sys_ping_reports_honest_bridge_state() {
+        let root = std::env::temp_dir().join(format!("vv-ping-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"sys.ping","args":{}}"#, &mut fake(true))).unwrap();
+        // 信封带 ok 键＝扩展壳 probePipe 的握手挑战判据（`'ok' in r`）——这颗回包同时是两壳互探的活证
+        assert_eq!(out["ok"], json!(true), "{}", out);
+        let r = &out["result"];
+        let mut keys: Vec<&str> = r.as_object().unwrap().keys().map(|s| s.as_str()).collect();
+        keys.sort();
+        assert_eq!(keys, vec!["activation", "alive", "bridge"], "键集＝契约那三颗: {r}");
+        assert_eq!(r["alive"], json!(true));
+        // activation：桌面诚实值逐字钉（⛔ 学扩展壳编检查点）
+        assert_eq!(r["activation"]["done"], json!(true));
+        assert!(r["activation"]["failedAfter"].is_null());
+        assert_eq!(r["activation"]["checkpoints"], json!([]));
+        assert!(r["activation"]["uptimeMs"].as_u64().is_some(), "uptimeMs 是毫秒数: {}", r["activation"]);
+        // bridge：四键在场；listening 是布尔、conns 是数；pipe/skipped 的联动钉（⛔ 钉死值＝进程级原子账）
+        let b = &r["bridge"];
+        for k in ["listening", "pipe", "conns", "skipped"] {
+            assert!(b.get(k).is_some(), "bridge 缺 {k}: {b}");
+        }
+        assert!(b["listening"].is_boolean());
+        assert!(b["conns"].as_u64().is_some());
+        if b["listening"] == json!(true) {
+            assert_eq!(b["pipe"], json!(pipe_name_for(&root.to_string_lossy())), "门开着就要说门在哪");
+            assert!(b["skipped"].is_null());
+        } else {
+            assert!(b["pipe"].is_null(), "门没开⛔ 报门址（扩展壳同义）");
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// R229／#125：注册表的**读写切分**从此由这颗臂量，⛔ 再让注释当那本账。
     /// 起因＝#125 那批"源码注释里的叙述性颗数"逐颗定性：八颗「现读 N 颗」里七颗站得住
     /// （四颗明写是历史／反事实，三颗那颗数已有尺或类型层背书），剩下这一族数是**死数字**——
@@ -3110,7 +3205,7 @@ mod tests {
     fn registry_read_write_split_is_measured_not_narrated() {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
-        assert_eq!(read, 15, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 五颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor）");
+        assert_eq!(read, 16, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 五颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping）");
         assert_eq!(write, 7, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
@@ -3714,7 +3809,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 22, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋bindings.explain/audit＋compile.hierarchy＋project.doctor）");
+        assert_eq!(ids.len(), 23, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());
