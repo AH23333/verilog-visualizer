@@ -806,6 +806,80 @@ describe('D6／D8（2026-11-04 审计）：协议收束与文案', () => {
   }, 20000);
 });
 
+describe('N1（2026-11-04）：tools/list 的 MCP annotations 从契约折（保守映射，⛔ 虚假安全感）', () => {
+  const BRIDGE = path.join(ROOT, 'mcp', 'mcp-server.cjs');
+
+  it('对账：mcp 面 39 颗逐颗断言映射结果（契约正本 ⇔ 桥的 annotationsFor 同一颗尺）', () => {
+    const req = createRequire(path.join(ROOT, 'noop.js'));
+    const { annotationsFor, DESTRUCTIVE_TOOLS } = req(BRIDGE) as {
+      annotationsFor: (t: Record<string, unknown>) => Record<string, boolean>;
+      DESTRUCTIVE_TOOLS: Set<string>;
+    };
+    const contract = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/api/vv-api.defaults.json'), 'utf8')) as {
+      tools: Record<string, { perm?: string; sideEffects?: string; idempotent?: boolean; surfaces?: string[] }>;
+    };
+    const mcpTools = Object.entries(contract.tools).filter(([, t]) => (t.surfaces || []).includes('mcp'));
+    expect(mcpTools.length, 'mcp 面名册颗数漂移（对账基线 39；变了＝本尺射程要重数）').toBe(39);
+    expect([...DESTRUCTIVE_TOOLS].sort(), '破坏名册漂移').toEqual(['fs.delete', 'fs.move', 'fs.writeTextFile', 'sys.exec']);
+    for (const [id, t] of mcpTools) {
+      const a = annotationsFor({ id, ...t });
+      expect(!!a.readOnlyHint, `${id} readOnlyHint 与 perm/sideEffects 分家`).toBe(t.perm === 'read' && t.sideEffects === 'none');
+      expect(!!a.destructiveHint, `${id} destructiveHint 越出名册（虚假安全感／谎报破坏）`).toBe(DESTRUCTIVE_TOOLS.has(id));
+      expect(!!a.idempotentHint, `${id} idempotentHint 与契约 idempotent 分家`).toBe(t.idempotent === true);
+      expect(!!a.openWorldHint, `${id} openWorldHint 只许 sys.exec 一颗`).toBe(id === 'sys.exec');
+      // 标了 readOnly 又标 destructive＝自相矛盾的卡，⛔ 发出
+      expect(!(a.readOnlyHint && a.destructiveHint), `${id} 同时标只读与破坏＝自相矛盾`).toBe(true);
+    }
+  });
+
+  it('端到端：真桥进程 tools/list 回包逐颗带 annotations（假宿主卡片→agent 手里同形）', async () => {
+    const req = createRequire(path.join(ROOT, 'noop.js'));
+    const { pipeNameFor } = req(BRIDGE) as { pipeNameFor: (p: string) => string };
+    const project = path.resolve(os.tmpdir(), 'vv-n1-bridge-annot-proj');
+    const cards = [
+      { id: 'res.getX', title: '只读', description: '甲', perm: 'read', sideEffects: 'none', requiresApproval: false, idempotent: true, returns: '{}', surfaces: ['mcp'], schema: { type: 'object', properties: {} } },
+      { id: 'fs.delete', title: '删除', description: '乙', perm: 'file-write', sideEffects: 'file-write', requiresApproval: true, returns: '{}', surfaces: ['mcp'], schema: { type: 'object', properties: {} } },
+    ];
+    const server = net.createServer((sock) => {
+      sock.on('error', () => { /* */ });
+      sock.on('data', (d) => {
+        try {
+          const m = JSON.parse(String(d).split('\n')[0]) as { id: number };
+          sock.write(JSON.stringify({ id: m.id, ok: true, result: { tools: cards } }) + '\n');
+        } catch { /* */ }
+      });
+    });
+    await new Promise<void>((res, rej) => { server.once('error', rej); server.listen(pipeNameFor(project), () => res()); });
+    const child = spawn(process.execPath, [BRIDGE, '--project', project], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const rows: Array<{ id: number; result?: { tools?: Array<{ name: string; annotations?: Record<string, boolean> }> } }> = [];
+    let outBuf = '';
+    const got = new Promise<void>((res) => {
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (chunk: string) => {
+        outBuf += chunk;
+        let nl = -1;
+        while ((nl = outBuf.indexOf('\n')) >= 0) {
+          const line = outBuf.slice(0, nl).trim();
+          outBuf = outBuf.slice(nl + 1);
+          if (line) rows.push(JSON.parse(line));
+        }
+        if (rows.length >= 1) res();
+      });
+    });
+    try {
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) + '\n');
+      await Promise.race([got, new Promise((res) => setTimeout(res, 9000))]);
+      const tools = rows[0]?.result?.tools ?? [];
+      const byName = new Map(tools.map((t) => [t.name, t.annotations ?? {}]));
+      expect(byName.get('res.getX'), '只读幂等那颗的三标').toEqual({ readOnlyHint: true, idempotentHint: true });
+      expect(byName.get('fs.delete'), '破坏那颗只标 destructive（requiresApproval 是另一维，⛔ 混进 annotations）').toEqual({ destructiveHint: true });
+    } finally {
+      child.kill();
+      server.close();
+    }
+  }, 20000);
+});
+
 describe('D9（2026-11-04 审计）：双开让位必须落账；占管不答挑战＝疑似假冒醒目告警', () => {
   async function startOwnBridge() {
     delete process.env.VV_MCP;

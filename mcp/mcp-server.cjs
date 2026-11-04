@@ -73,7 +73,23 @@ function takeInbound(state, chunk) {
   if (state.pending.byteLength > MAX_LINE * 2) { stalled = true; state.pending = Buffer.alloc(0); }
   return { lines, overs, stalled };
 }
-module.exports = { pipeNameFor, takeInbound, MAX_LINE };
+// N1（2026-11-04）：tools/list 的 MCP `annotations` 从**契约**折（⛔ 第二份工具账）。
+// 保守规则（用户拍板，防"标错造成虚假安全感"）：
+//   readOnlyHint ⇔ perm=read ∧ sideEffects=none（一颗不满足就不标，⛔ "看着像只读"）；
+//   destructiveHint 只给真破坏四颗——fs.delete/fs.move（删源）/fs.writeTextFile（覆写）/sys.exec；
+//     fs.rename／fs.import 的**工程外**破坏面由 approvalWhen 动态 HITL 兜着，静态卡⛔ 标
+//     （标了＝工程内日常 rename 被谎报成破坏，告警疲劳）；
+//   idempotentHint ⇔ 契约 idempotent=true；openWorldHint 只给 sys.exec（唯一通外面世界的颗）。
+const DESTRUCTIVE_TOOLS = new Set(['fs.delete', 'fs.move', 'fs.writeTextFile', 'sys.exec']);
+function annotationsFor(t) {
+  const a = {};
+  if (t.perm === 'read' && t.sideEffects === 'none') a.readOnlyHint = true;
+  if (DESTRUCTIVE_TOOLS.has(t.id)) a.destructiveHint = true;
+  if (t.idempotent === true) a.idempotentHint = true;
+  if (t.id === 'sys.exec') a.openWorldHint = true;
+  return a;
+}
+module.exports = { pipeNameFor, takeInbound, MAX_LINE, annotationsFor, DESTRUCTIVE_TOOLS };
 if (require.main !== module) return;   // 被 require＝只取算法，⛔ 起服务/吃 stdin
 const argv = process.argv.slice(2);
 let project = null;
@@ -143,7 +159,7 @@ async function fetchToolMeta() {
       maxConcurrent: Number.isInteger(t.maxConcurrent) && t.maxConcurrent >= 1 ? t.maxConcurrent : undefined,
     }]));
     toolCache = tools.filter((t) => (t.surfaces || []).includes('mcp'))
-      .map((t) => ({ name: t.id, title: t.title, description: `${t.description || ''}（perm=${t.perm}；sideEffects=${t.sideEffects}${t.requiresApproval ? '；须用户批准' : ''}；回值=${t.returns || '未声明'}）`, inputSchema: t.schema }));
+      .map((t) => ({ name: t.id, title: t.title, description: `${t.description || ''}（perm=${t.perm}；sideEffects=${t.sideEffects}${t.requiresApproval ? '；须用户批准' : ''}；回值=${t.returns || '未声明'}）`, inputSchema: t.schema, annotations: annotationsFor(t) }));
   }
   return toolCache;
 }
