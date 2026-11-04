@@ -204,6 +204,13 @@ fn schema_read_project_file() -> Value {
     json!({ "type": "object", "properties": { "path": { "type": "string", "description": "根相对路径" } } })
 }
 
+fn schema_read_binding_tables() -> Value {
+    json!({ "type": "object", "properties": {
+        "doc": { "type": "string", "description": "根相对文档路径" },
+        "dir": { "type": "string", "description": "或只给目录（该目录到根的链）" },
+    } })
+}
+
 fn schema_materialize() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对文档路径（.djs＝同目录/根同名打分，.v＝依赖闭包）" }
@@ -397,6 +404,18 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         schema: schema_empty,
     },
     DesktopTool {
+        // 2026-11-04 §2.3 第一梯队 5/15。实体＝capBindingTable 镜像＋meta_table_at 逐层读；
+        // 穿越闸＝api_rel（扩展壳此颗漏 sanitizeRel＝`..` 可读工程外——桌面⛔ 跟着漏，分岔在册）。
+        id: "res.readBindingTables",
+        title: "逐层绑定表原文",
+        description: "L3：给 doc（或 dir）＝从根到该目录链上每一层 `.verilogviz.json` 的**原文**（bindings.get 只给合并结果；这里看得见每层 circuits/bindings/协议外键）。单表帽 32KB／200 键：被截那一层如实交 bindingsTotal/bindingsIncluded/bindingsBytes/capHit（哪一顶帽真的绑住了它），顶层再给 truncated＋droppedKeys。幂等只读。",
+        returns: "chain:{dir:string,path:string,exists:boolean,circuits?:string[],bindings?:Record<string,unknown>,bindingsTotal?:number,bindingsIncluded?:number,bindingsBytes?:number,capHit?:string,extraKeys?:string[]}[], truncated:boolean, droppedKeys:number",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_read_binding_tables,
+    },
+    DesktopTool {
         // 2026-11-04 §2.3 第一梯队 4/15。三码归位与扩展壳同脸（穿越 BAD_ARGS〈api_rel，pathFixtures 成对〉、
         // 查无 NOT_FOUND、目录 BAD_ARGS、超帽 TOO_LARGE 2MB）；文案逐字抄扩展壳那颗（两壳同句＝账可并读）。
         id: "res.readProjectFile",
@@ -556,6 +575,95 @@ fn res_read_project_file(root: &Path, args: &Value) -> Result<Value, (String, St
     let bytes = std::fs::read(&path)
         .map_err(|e| ("HANDLER_ERROR".to_string(), crate::protocol::errf("HANDLER_ERROR", format!("读 {rel} 失败：{e}"))))?;
     Ok(json!({ "path": rel, "size": meta.len(), "content": String::from_utf8_lossy(&bytes) }))
+}
+
+/// `res.readBindingTables` 那张**单表帽**的两颗数（正本＝扩展壳 toolsDomain.ts 同名常数；帽值对账见
+/// 本颗的行为格与 tauriMirror 既有口径）。字节一律按 JSON 序列化的 UTF-8 长度数（jsonUtf8Bytes 同义）。
+const BINDING_TABLE_BYTES_CAP: usize = 32 * 1024;
+const BINDING_TABLE_KEY_CAP: usize = 200;
+
+/// `capBindingTable` 镜像：一层的绑定表按帽切，交回看得懂的截断（哪顶帽真绑住了它）。
+/// 先咬字节帽：超 32KB → 键超 200 先切到 200（capHit='keys'）；仍超则折半到装得下（capHit='bytes'）。
+/// ⚠ 键序＝serde_json 的排序序（与桌面 bindings.get 既有口径一致；扩展壳按文件插入序——>200 键
+///   边缘两壳切出的**子集**可能不同，颗数与字节数两壳同值；这格分岔与 bindings.get 同批登记在册）。
+fn cap_binding_table(bindings: &serde_json::Map<String, Value>) -> (serde_json::Map<String, Value>, usize, usize, usize, Option<&'static str>) {
+    let byte_len = |o: &serde_json::Map<String, Value>| serde_json::to_string(&Value::Object(o.clone())).map(|s| s.len()).unwrap_or(0);
+    let keys: Vec<String> = bindings.keys().cloned().collect();
+    let slice = |n: usize| -> serde_json::Map<String, Value> {
+        keys.iter().take(n).map(|k| (k.clone(), bindings.get(k).cloned().unwrap_or(Value::Null))).collect()
+    };
+    let mut take = keys.len();
+    let mut cap_hit: Option<&'static str> = None;
+    if byte_len(&slice(take)) > BINDING_TABLE_BYTES_CAP {
+        if take > BINDING_TABLE_KEY_CAP {
+            take = BINDING_TABLE_KEY_CAP;
+            cap_hit = Some("keys");
+        }
+        while take > 1 && byte_len(&slice(take)) > BINDING_TABLE_BYTES_CAP {
+            take = ((take + 1) / 2).max(1);        // Math.ceil(take/2) 的整数形
+            cap_hit = Some("bytes");
+        }
+    }
+    let kept = slice(take);
+    let bytes = byte_len(&kept);
+    (kept, keys.len(), take, bytes, cap_hit)
+}
+
+/// `res.readBindingTables`（mcp 面）：链上每一层 `.verilogviz.json` 的原文（bindings.get 只给合并结果）。
+/// doc（或 dir）→ dirChain **逆序**＝根→文档目录逐层读；表缺席那层交 exists:false（⛔ 当错误）。
+/// 穿越闸＝api_rel 同一条规则（`..` 段会把链拉进工程外——这格与扩展壳**分岔在册**：扩展壳此颗漏了
+/// sanitizeRel（joinPath 会顺着 `..` 读工程外），桌面⛔ 跟着漏；分岔点＝坏实参在桌面吃 BAD_ARGS）。
+fn res_read_binding_tables(root: &Path, args: &Value) -> Result<Value, (String, String)> {
+    let doc = match args.get("doc").and_then(|v| v.as_str()) {
+        Some(d) => d.to_string(),
+        None => match args.get("dir") {
+            // `${dir}/_`；dir 显式空串时 TS 拼出 '/_'（dirChain 等价于 '_'），这里直给 '_'
+            //（api_rel 拒前导 '/'——同一颗链两种拼法在 TS 同义，取能过闸的那颗）。
+            Some(d) => {
+                let d = crate::protocol::str_of(d);
+                if d.is_empty() { "_".to_string() } else { format!("{d}/_") }
+            }
+            None => "_".to_string(),
+        },
+    };
+    let doc = crate::protocol::api_rel(&doc).map_err(|e| ("BAD_ARGS".to_string(), e))?;
+    // dirChain(doc) 逆序＝根→文档目录（近层在后，与合并序同向）
+    let mut chain: Vec<String> = Vec::new();
+    let mut cur = crate::protocol::dir_rel_of(&doc);
+    loop {
+        chain.push(cur.clone());
+        if cur.is_empty() { break; }
+        cur = match cur.rfind('/') { Some(i) => cur[..i].to_string(), None => String::new() };
+    }
+    chain.reverse();
+    let mut layers: Vec<Value> = Vec::new();
+    let mut truncated = false;
+    let mut dropped = 0usize;
+    for dir in &chain {
+        let label = if dir.is_empty() { "/".to_string() } else { dir.clone() };
+        let path = crate::protocol::meta_path(dir);
+        let Some(meta) = crate::protocol::meta_table_at(root, dir) else {
+            layers.push(json!({ "dir": label, "path": path, "exists": false }));
+            continue;
+        };
+        let bindings = meta.get("bindings").and_then(|b| b.as_object()).cloned().unwrap_or_default();
+        let (kept, total, included, bytes, cap_hit) = cap_binding_table(&bindings);
+        if included < total {
+            truncated = true;
+            dropped += total - included;
+        }
+        let circuits = meta.get("circuits").and_then(|c| c.as_array()).cloned().unwrap_or_default();
+        let extra_keys: Vec<String> = meta.as_object().map(|o| {
+            o.keys().filter(|k| k.as_str() != "circuits" && k.as_str() != "bindings").cloned().collect()
+        }).unwrap_or_default();
+        layers.push(json!({
+            "dir": label, "path": path, "exists": true, "circuits": circuits,
+            "bindings": Value::Object(kept),
+            "bindingsTotal": total, "bindingsIncluded": included, "bindingsBytes": bytes,
+            "capHit": cap_hit, "extraKeys": extra_keys,
+        }));
+    }
+    Ok(json!({ "chain": layers, "truncated": truncated, "droppedKeys": dropped }))
 }
 
 /// 从失败串首折机读码（与 protocol::err_code 同形——两壳/两模块各一份⛔ 值得共享，十行纯函数）。
@@ -750,6 +858,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         "res.listProject" => Ok(res_list_tree_json(root, &crate::protocol::VERILOG_EXT)),
         "res.listSandbox" => Ok(res_list_tree_json(root, &crate::protocol::SANDBOX_EXT)),
         "res.readProjectFile" => res_read_project_file(root, &args),
+        "res.readBindingTables" => res_read_binding_tables(root, &args),
         // 写面（`side_effects≠none`）那几颗：实体在 protocol 那几颗（与 RPC 桥同一实现体），经宿主分发（R163-C）。
         // ⚠ 这颗 or-list 与注册表**分家过一次**：R250 加 `sys.exec` 时只补了 `TauriHost::write_tool` 那条臂（384 行），
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
@@ -1783,7 +1892,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 16, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-16 颗 circuits.list/res.listProject/listSandbox/readProjectFile");
+        assert_eq!(tools.len(), 17, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-17 颗 circuits.list/res.*/readBindingTables");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -1875,6 +1984,46 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// 第一梯队 5/15（res.readBindingTables）：逐层原文＋截断信号逐格钉。反向自证：摘臂＝分发尺红；
+    /// 名册差颗＝faces 尺红；链序/帽值/capHit/穿越闸错＝本格红。
+    #[test]
+    fn res_read_binding_tables_layers_and_caps() {
+        let root = std::env::temp_dir().join(format!("vv-rbt-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        std::fs::write(root.join(".verilogviz.json"), r#"{"circuits":["c.djs"],"bindings":{"top.v::a1":"adder.v"},"kind":"root-meta"}"#).unwrap();
+        // 档一：doc='sub/x.djs' → 链＝[根, sub]（根→近）；sub 无表＝exists:false
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"res.readBindingTables","args":{"doc":"sub/x.djs"}}"#, &mut fake(true))).unwrap();
+        assert_eq!(out["ok"], json!(true));
+        let chain = out["result"]["chain"].as_array().unwrap();
+        assert_eq!(chain.len(), 2, "链＝根→文档目录两层: {}", out["result"]);
+        assert_eq!(chain[0]["dir"], json!("/"));
+        assert_eq!(chain[0]["path"], json!(".verilogviz.json"));
+        assert_eq!(chain[0]["exists"], json!(true));
+        assert_eq!(chain[0]["capHit"], json!(null), "没咬帽＝capHit null（键在场）");
+        assert_eq!(chain[0]["extraKeys"], json!(["kind"]), "协议外键要报名字");
+        assert_eq!(chain[1]["dir"], json!("sub"));
+        assert_eq!(chain[1]["path"], json!("sub/.verilogviz.json"));
+        assert_eq!(chain[1]["exists"], json!(false));
+        assert_eq!(out["result"]["truncated"], json!(false));
+        assert_eq!(out["result"]["droppedKeys"], json!(0));
+        // 档二：键帽——250 键 × 140B 值（全量 ~37KB 咬字节帽 → 切 200 键后 ~29.8KB 装得下 ⇒ capHit='keys'；
+        // 键帽只在字节帽溢出的那支里才被问——短值 250 键（~3KB）是⛔ 截的，那颗形状由档一顶 capHit:null 钉）
+        let fat = "x".repeat(140);
+        let big: serde_json::Map<String, Value> = (0..250).map(|i| (format!("k{i:03}"), json!(fat))).collect();
+        std::fs::write(root.join(".verilogviz.json"), serde_json::to_string(&json!({ "bindings": big })).unwrap()).unwrap();
+        let out2: Value = serde_json::from_str(&handle_line(&root, r#"{"id":2,"tool":"res.readBindingTables","args":{}}"#, &mut fake(true))).unwrap();
+        let layer = &out2["result"]["chain"][0];
+        assert_eq!(layer["bindingsTotal"], json!(250));
+        assert_eq!(layer["bindingsIncluded"], json!(200), "键帽 200 先咬");
+        assert_eq!(layer["capHit"], json!("keys"));
+        assert_eq!(out2["result"]["truncated"], json!(true));
+        assert_eq!(out2["result"]["droppedKeys"], json!(50));
+        // 档三：穿越——`..` 段会把链拉进工程外，桌面吃 BAD_ARGS（与扩展壳的分岔在名册在册）
+        let esc: Value = serde_json::from_str(&handle_line(&root, r#"{"id":3,"tool":"res.readBindingTables","args":{"dir":"../../etc"}}"#, &mut fake(true))).unwrap();
+        assert_eq!(esc["code"], json!("BAD_ARGS"), "穿越必须拒（⛔ 顺链读工程外）: {esc}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// R229／#125：注册表的**读写切分**从此由这颗臂量，⛔ 再让注释当那本账。
     /// 起因＝#125 那批"源码注释里的叙述性颗数"逐颗定性：八颗「现读 N 颗」里七颗站得住
     /// （四颗明写是历史／反事实，三颗那颗数已有尺或类型层背书），剩下这一族数是**死数字**——
@@ -1884,7 +2033,7 @@ mod tests {
     fn registry_read_write_split_is_measured_not_narrated() {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
-        assert_eq!(read, 9, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res.listProject/listSandbox/readProjectFile）");
+        assert_eq!(read, 10, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 五颗）");
         assert_eq!(write, 7, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
@@ -2488,7 +2637,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 16, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋circuits.list＋res.listProject/listSandbox/readProjectFile）");
+        assert_eq!(ids.len(), 17, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋circuits.list＋res 五颗）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());

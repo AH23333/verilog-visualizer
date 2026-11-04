@@ -199,6 +199,7 @@
     "res.listSandbox": [],
     "res.readProjectFile": [
       "path"
-    ]
+    ],
+    "res.readBindingTables": []
   }
 }

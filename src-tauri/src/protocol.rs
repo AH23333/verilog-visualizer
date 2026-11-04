@@ -1878,7 +1878,7 @@ pub(crate) fn import_legacy(app: &AppHandle, state: &State<AppState>, args: Valu
 }
 
 /// 一颗根相对路径的**所在目录**（`a/b/x.djs`→`a/b`；根下的档→`''`）。
-fn dir_rel_of(rel: &str) -> String {
+pub(crate) fn dir_rel_of(rel: &str) -> String {
     match rel.rfind('/') {
         Some(i) => rel[..i].to_string(),
         None => String::new(),
@@ -1886,7 +1886,7 @@ fn dir_rel_of(rel: &str) -> String {
 }
 
 /// `dir` 层那张表的路径（根相对）。名字正本＝`META_FILE`，⛔ 在这里拼出第二种形状。
-fn meta_path(dir: &str) -> String {
+pub(crate) fn meta_path(dir: &str) -> String {
     if dir.is_empty() { META_FILE.to_string() } else { format!("{dir}/{META_FILE}") }
 }
 
