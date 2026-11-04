@@ -384,6 +384,15 @@ async function installFakeHost(page, seed) {
         // 审批浮卡的应答链闸按这叠读数断言（旧形静默 resolve＝应答发了没发没人知道）。
         core: { invoke: (cmd, a) => {
           if (cmd === 'vvh_request' && a && a.msg) { try { api.postMessage(JSON.parse(a.msg)); } catch { /* 坏 JSON＝真宿主那句 bad json，闸门里⛔ 有这一形 */ } return Promise.resolve(); }
+          // 批②第二块：检查点名册与三档回滚（真身＝Rust agent_oc 的 git 影子面；假宿主只演调用面——
+          // 名册由 s.checkpoints 喂，回滚结果由 s.rewindFail/s.rewindMsg 演失败/成功，rewound 事件
+          // 仍走 __vvHost.pushAgentEvent 推回＝「落定才截枝」那半程在闸里真演）。
+          if (cmd === 'agent_oc_checkpoints') { hist.invokes.push({ cmd, args: a || {} }); return Promise.resolve(s.checkpoints || []); }
+          if (cmd === 'agent_oc_rewind') {
+            hist.invokes.push({ cmd, args: a || {} });
+            if (s.rewindFail) return Promise.reject(new Error(String(s.rewindFail)));
+            return Promise.resolve(s.rewindMsg || '已回滚。');
+          }
           hist.invokes.push({ cmd, args: a || {} });
           return Promise.resolve();
         } },
