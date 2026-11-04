@@ -13,7 +13,7 @@ import { TriangleAlert } from 'lucide-react';
 import { t } from '../../i18n';
 import {
   finishRequest, getActiveRequest, subscribeQuickInput, fuzzyFilter,
-  type InputBoxOptions, type ConfirmBoxOptions, type PickBoxOptions, type QuickPickItem,
+  type InputBoxOptions, type ConfirmBoxOptions, type PickBoxOptions, type QuickPickItem, type PickRememberResult,
 } from './quickInputService';
 
 /** 面板内焦点陷阱：Tab 只在弹窗可聚焦元素间循环，⛔ 逃逸到遮罩后的应用。 */
@@ -159,9 +159,10 @@ function ConfirmView({ o, onDone }: { o: ConfirmBoxOptions; onDone: (v: boolean)
   );
 }
 
-function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>; onDone: (v: T | undefined) => void }) {
+function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>; onDone: (v: T | PickRememberResult<T> | undefined) => void }) {
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
+  const [remember, setRemember] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const items = useMemo(() => fuzzyFilter(o.items, query, o.matchOn ?? 'label'), [o.items, query, o.matchOn]);
@@ -169,7 +170,12 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
   useEffect(() => { const timer = setTimeout(() => inputRef.current?.focus(), 0); return () => clearTimeout(timer); }, []);
   useEffect(() => { setIndex((i) => Math.min(Math.max(0, i), Math.max(0, items.length - 1))); }, [items.length]);
 
-  const pick = (it: T | undefined) => onDone(it);
+  // 批次⑭：`rememberLabel` 设了＝结算交 `{item, remember}`；⛔ 设了而裸项回（调用方拿不到勾没勾）。
+  // Esc/遮罩取消＝undefined（⛔ 折成任何默认项——询问框的取消＝这件事没发生，同 VS Code）。
+  const pick = (it: T | undefined) => {
+    if (it === undefined) { onDone(undefined); return; }
+    onDone(o.rememberLabel ? { item: it, remember } : it);
+  };
   const onKey = (e: RKeyboardEvent) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setIndex((i) => Math.min(i + 1, items.length - 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setIndex((i) => Math.max(i - 1, 0)); }
@@ -208,6 +214,14 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
               </button>
             ))}
         </div>
+        {/* 批次⑭：「记住我的选择」复选框（设了 rememberLabel 才画；⛔ 设了而裸项回）。 */}
+        {o.rememberLabel && (
+          <div className="px-4 py-2 flex items-center gap-2" style={{ borderTop: '1px solid var(--border)' }}>
+            <input type="checkbox" id="qi-remember" checked={remember} data-quick-remember
+              onChange={(e) => setRemember(e.target.checked)} style={{ accentColor: 'var(--accent)' }} />
+            <label htmlFor="qi-remember" className="text-[var(--fs-sm)]" style={{ color: 'var(--text-secondary)', cursor: 'pointer' }}>{o.rememberLabel}</label>
+          </div>
+        )}
       </div>
     </div>
   );

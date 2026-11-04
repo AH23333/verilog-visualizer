@@ -1030,4 +1030,15 @@ export const EN: Record<string, string> = {
   '含命中的文件太多——这次只回前 {n} 份（文件帽）。': 'Too many files with hits — this pass returned only the first {n} (file cap).',
   '工程太大——只翻了前 {n} 份文件就停了（扫描帽）。': 'The project is too large — only the first {n} files were scanned (scan cap).',
   '工程太大——读取量到帽，只翻了 {n} 份文件（字节帽）。': 'The project is too large — the read budget ran out after {n} files (byte cap).',
+
+  // ===== 批次⑭／§6-B：开窗决策（window.openFoldersInNewWindow / openFilesInNewWindow） =====
+  '在新窗口打开': 'Open in New Window',
+  '开一扇新窗装这份工程': 'Open a new window for this project',
+  '在本窗口打开': 'Open in Current Window',
+  '换掉当前窗口的工程根': 'Replace the current window’s project root',
+  '打开工程文件夹': 'Open Project Folder',
+  '打开工程': 'Open Project',
+  '记住我的选择，不再询问': 'Remember my choice and don’t ask again',
+  '本窗口打开暂未支持（同窗换根待宿主侧落地），已在新窗口打开。': 'Open in current window is not yet supported (in-window root swap awaits the host side); opened in a new window instead.',
+  '记住的选择没写成（{e}）': 'Failed to save the remembered choice ({e})',
 };

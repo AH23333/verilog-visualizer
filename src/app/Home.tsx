@@ -5,6 +5,8 @@ import { localeSeed } from '../lib/host/locale';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 // R367／#202：应用内打开事件总线（B 刀主人，本文件只消费）——卡片导航/新建文档改发事件，⛔ 整页跳转。
 import { requestIdeOpen, type IdeOpenDetail } from './ideBus';
+// 批次⑭／§6-B：开工程的"在哪扇窗"决策臂（最近项目/打开文件夹/重开当前根共用，⛔ 各写一套）。
+import { openProjectWindow, type OpenProjectOutcome } from './openWindowDecision';
 // W3／R411·MAP#8：示例目录的**唯一主人**＝shared/examples.ts（扩展壳那颗 QuickPick 读同一份）——
 // 桌面侧⛔ 再抄一份清单，也⛔ 让 Rust 再抄一份（同名两义/改一边忘另一边那族）。
 import { VERILOG_EXAMPLES } from '../../shared/examples';
@@ -112,6 +114,12 @@ export default function Home() {
   // R357／#202：最近工程清单（Rust 侧 `recent-projects.json` 的真读数——⛔ 编历史：读不到＝空，
   // 那区就不画）。空档＝null（读数未到），读到了哪怕是空数组也照画（桌面壳首启的真实状态）。
   const [recent, setRecent] = useState<string[] | null>(null);
+  // 批次⑭／§6-B：开窗决策那句（诚实回退／记住没写成；null＝没话要说）。
+  const [openLine, setOpenLine] = useState<string | null>(null);
+  const reportOpen = (r: OpenProjectOutcome): void => {
+    const bits = [r.honest, r.rememberWhy ? t('记住的选择没写成（{e}）', { e: r.rememberWhy }) : ''].filter(Boolean);
+    setOpenLine(bits.length ? bits.join('；') : null);
+  };
   useEffect(() => {
     if (!isDesktopShell()) { setDocs([]); setSources([]); return; }
     let live = true;
@@ -236,15 +244,17 @@ export default function Home() {
           {isDesktopShell() && (
             <section className="wsec" data-home-hero>
               <h2 className="wsec-title">{t('开始')}</h2>
-              <button className="wrow wrow-primary" data-home-open-folder onClick={() => desktopInvoke('vvh_open_project')}>
+              <button className="wrow wrow-primary" data-home-open-folder onClick={() => void openProjectWindow().then(reportOpen)}>
                 <span className="codicon codicon-folder-opened" />{t('打开工程文件夹…')}
               </button>
               {rootPath && (
                 <button className="wrow" data-home-reopen-root
-                  onClick={() => desktopInvoke('vvh_open_project', { root: plainPath(rootPath) })}>
+                  onClick={() => void openProjectWindow(plainPath(rootPath)).then(reportOpen)}>
                   <span className="codicon codicon-link" />{t('在新窗口打开当前工程目录')}
                 </button>
               )}
+              {/* 批次⑭／§6-B：开窗决策那句（诚实回退／记住没写成）。 */}
+              {openLine && <div className="recent-path" data-home-open-note style={{ marginTop: 6 }}>{openLine}</div>}
               {/* W3／R409·#31：「初始化 .vv 骨架」。noProjectChosen 档下 rootPath＝exe 安装目录——
                   照常放行＝把 .vv 建进安装目录；那档收起按钮、说实话（⛔ 一颗按了就写错地方的假入口）。 */}
               {rootSource === 'noProjectChosen' ? (
@@ -284,14 +294,14 @@ export default function Home() {
           </section>
           )}
           {/* R357／#202：最近工程清单（Rust 侧 recent-projects.json 的真读数；空清单＝不画，⛔ 编历史）。
-              每颗都是「在新窗口打开」那条真通道（vvh_open_project 带 root 直开）。
+              每颗走那颗共用开窗决策臂（openProjectWindow 带 root；在哪扇窗＝window.openFoldersInNewWindow 说了算）。
               R358：照 VS Code「最近」——主行工程名（baseName）＋次行整串路径（muted）。 */}
           {recent && recent.length > 0 && (
             <section className="wsec recent" data-home-recent>
               <h2 className="wsec-title">{t('最近工程')}</h2>
               {recent.slice(0, 5).map((r) => (
                 <button key={r} className="recent-row" data-home-recent-item
-                  onClick={() => desktopInvoke('vvh_open_project', { root: plainPath(r) })}>
+                  onClick={() => void openProjectWindow(plainPath(r)).then(reportOpen)}>
                   <span className="codicon codicon-folder" />
                   <span className="recent-name">{baseName(r)}</span>
                   <span className="recent-path">{r}</span>

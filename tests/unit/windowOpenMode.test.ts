@@ -61,7 +61,21 @@ describe('window.openFoldersInNewWindow/openFilesInNewWindow 决策主人（批�
     expect(setTopLevelJsonString('{}', 'window.openFoldersInNewWindow', 'on')).toBe('{\n  "window.openFoldersInNewWindow": "on"\n}');
     expect(setTopLevelJsonString('', 'window.openFoldersInNewWindow', 'on')).toBe('{\n  "window.openFoldersInNewWindow": "on"\n}\n');
     // 插完的档 parseJsonc 真读得回那颗（写读两头对得上）
-    expect(readWindowOpenMode(parseJsonc(got).value, 'folder')).toBe('off');
-    expect(readWindowOpenMode(parseJsonc(ins).value, 'file')).toBe('on');
+    const fold = (s: string): unknown => { const r = parseJsonc(s); return r.ok ? r.value : null; };
+    expect(readWindowOpenMode(fold(got), 'folder')).toBe('off');
+    expect(readWindowOpenMode(fold(ins), 'file')).toBe('on');
+  });
+
+  it('⑥ 三入口共用那颗臂（源码钉：开项目的腿只走 openProjectWindow，⛔ 再各写一套直调 vvh_open_project）', () => {
+    const read = (p: string) => readFileSync(join(__dirname, '..', '..', p), 'utf8');
+    const home = read('src/app/Home.tsx');
+    const ide = read('src/app/IdeShell.tsx');
+    expect(home).toContain("from './openWindowDecision'");
+    expect(ide).toContain("from './openWindowDecision'");
+    // 最近项目行／打开文件夹钮／重开当前根（Home 三处）＋菜单 openProject/reopenProject（IdeShell 两处）
+    expect((home.match(/openProjectWindow\(/g) ?? []).length).toBe(3);
+    expect((ide.match(/openProjectWindow\(/g) ?? []).length).toBe(2);
+    expect(home, '开项目的腿⛔ 再有直调').not.toContain("desktopInvoke('vvh_open_project'");
+    expect(ide, '开项目的腿⛔ 再有直调').not.toContain("desktopInvoke('vvh_open_project'");
   });
 });

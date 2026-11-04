@@ -63,7 +63,13 @@ export interface PickBoxOptions<T extends QuickPickItem> {
   /** 过滤匹配范围：只 label（缺省）／label+description。 */
   matchOn?: 'label' | 'labelDescription';
   anchor?: string;
+  /** 批次⑭：列表脚下一颗「记住我的选择」复选框（文案＝这一行）。设了它＝结算交回的是
+   *  `PickRememberResult`（勾没勾随结果走）；⛔ 设了它而拿 `showPick` 收（那颗只认裸项）。 */
+  rememberLabel?: string;
 }
+
+/** 带复选框那一族的结算形状：`item`＝选中的那颗，`remember`＝「记住我的选择」勾没勾。 */
+export interface PickRememberResult<T> { item: T; remember: boolean }
 
 // ── 纯函数：VS Code 风模糊过滤（可单测，无 DOM） ──────────────────────────
 
@@ -108,9 +114,9 @@ export function fuzzyFilter<T extends QuickPickItem>(items: T[], query: string, 
 type Req =
   | { id: number; kind: 'input'; o: InputBoxOptions; resolve: (v: string | undefined) => void }
   | { id: number; kind: 'confirm'; o: ConfirmBoxOptions; resolve: (v: boolean) => void }
-  | { id: number; kind: 'pick'; o: PickBoxOptions<QuickPickItem>; resolve: (v: QuickPickItem | undefined) => void };
+  | { id: number; kind: 'pick'; o: PickBoxOptions<QuickPickItem>; resolve: (v: QuickPickItem | PickRememberResult<QuickPickItem> | undefined) => void };
 
-type Value = string | boolean | QuickPickItem | undefined;
+type Value = string | boolean | QuickPickItem | PickRememberResult<QuickPickItem> | undefined;
 
 const queue: Req[] = [];
 const listeners = new Set<() => void>();
@@ -141,7 +147,9 @@ export function finishRequest(req: Req, value: Value): void {
   switch (req.kind) {
     case 'input': req.resolve(typeof value === 'string' ? value : undefined); break;
     case 'confirm': req.resolve(value === true); break;
-    case 'pick': req.resolve(value && typeof value === 'object' ? (value as QuickPickItem) : undefined); break;
+    // 裸项（showPick）与 `{item, remember}`（showPickWithRemember）都从这一臂过：调用方的 resolve
+    // 各自窄化（泛型实参在 API 边界钉），这里只认"对象＝有结算、undefined/布尔/串＝没选"。
+    case 'pick': req.resolve(value && typeof value === 'object' ? (value as QuickPickItem | PickRememberResult<QuickPickItem>) : undefined); break;
   }
 }
 
@@ -187,7 +195,18 @@ export function showConfirm(o: ConfirmBoxOptions): ConfirmRequestHandle {
 /** 弹列表选择；选中回该项，取消回 undefined。 */
 export function showPick<T extends QuickPickItem>(o: PickBoxOptions<T>): Promise<T | undefined> {
   return new Promise<T | undefined>((resolve) => {
-    queue.push({ id: ++seq, kind: 'pick', o: o as PickBoxOptions<QuickPickItem>, resolve: resolve as (v: QuickPickItem | undefined) => void });
+    queue.push({ id: ++seq, kind: 'pick', o: o as PickBoxOptions<QuickPickItem>, resolve: (v) => resolve(v && 'item' in v ? (v.item as T) : (v as T | undefined)) });
+    notify();
+  });
+}
+
+/**
+ * 批次⑭：带「记住我的选择」复选框的列表选择。选中回 `{item, remember}`，取消（Esc/遮罩）回 undefined
+ * ——⛔ 把取消折成任何一颗默认项（询问框的取消＝这件事没发生，同 VS Code）。
+ */
+export function showPickWithRemember<T extends QuickPickItem>(o: PickBoxOptions<T> & { rememberLabel: string }): Promise<PickRememberResult<T> | undefined> {
+  return new Promise<PickRememberResult<T> | undefined>((resolve) => {
+    queue.push({ id: ++seq, kind: 'pick', o: o as PickBoxOptions<QuickPickItem>, resolve: (v) => resolve(v && 'item' in v ? (v as PickRememberResult<T>) : undefined) });
     notify();
   });
 }

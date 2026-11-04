@@ -20,6 +20,7 @@ import { SCAN_DEPTH } from '../../shared/projectScan';   // 深度帽话术（�
 import DocApp from '../doc/DocApp';
 import { requestIdeOpen, onIdeOpen } from './ideBus';
 import { showNotice } from './notice';   // R422：命令没人接时的明确反馈（⛔ 无声失败）
+import { openProjectWindow, type OpenProjectOutcome } from './openWindowDecision';   // 批次⑭／§6-B：开工程走那颗共用决策
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
 import { closePanelsGuarded, installCloseGuard, isCloseGuardDialogOpen } from './closeGuard';   // R422：脏关闭确认守卫（批次④：在场标志供对账腿让路）
 // R423／#202 后半：外部改动冲突检测——判据＋总线住 externalChange.ts（纯逻辑可单测），
@@ -1002,14 +1003,21 @@ export default function IdeShell() {
   };
   // 批次 A2：设置面开合（settings.open 命令〔Mod+,〕／活动栏齿轮／「文件」菜单三路同一颗 settingsOpen）。
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // 批次⑭／§6-B：开窗决策那句上屏（诚实回退／记住没写成；取消＝⛔ 说话）。
+  const reportOpenWindow = (r: OpenProjectOutcome): void => {
+    if (r.canceled) return;
+    const bits = [r.honest, r.rememberWhy ? t('记住的选择没写成（{e}）', { e: r.rememberWhy }) : ''].filter(Boolean);
+    if (bits.length) showNotice(bits.join('；'), { severity: 'warn' });
+  };
   // 批次 A1：命令上下文——每渲染重建（壳态真源仍在本组件，注册表⛔ 反向 import 壳），ctxRef 持最新：
   // 全局 keydown 只挂一次，经 ctxRef 现读（⛔ 把 api/status 焊进闭包＝旧值漂移）。
   const ctx: CommandContext = {
     projectRoot: status?.projectRoot ?? null,
     sideOpen, auxOpen, panelOpen,
     sideView,
-    openProject: () => desktopInvoke('vvh_open_project'),
-    reopenProject: () => desktopInvoke('vvh_open_project', { root: status?.projectRoot }),
+    // 批次⑭／§6-B：开工程两臂走那颗共用决策（⛔ 直调 vvh_open_project 各开各的）；诚实回退那句上屏。
+    openProject: () => { void openProjectWindow().then(reportOpenWindow); },
+    reopenProject: () => { void openProjectWindow(status?.projectRoot ?? undefined).then(reportOpenWindow); },
     newDoc: () => { void bridgeNewDoc('circuit').then((r) => requestIdeOpen({ kind: 'doc', path: r.opened })); },
     toggleSide: () => setSideOpen((v) => !v),
     toggleAux,
