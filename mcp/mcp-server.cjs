@@ -21,8 +21,24 @@ const net = require('net');
 const crypto = require('crypto');
 const os = require('os');
 const path = require('path');
+const fs = require('fs');
 
 const PROTOCOL_VERSION = '2024-11-05';
+
+// D8②（2026-11-04 审计）：serverInfo.version 不再硬编码（旧形 '0.1.0' 与包版长期漂移——
+// agent 按它判断能力面，报错了没人知道是哪颗桥）。正本＝**名字匹配**的那颗 package.json：
+// 正本桥在 mcp/ 下（../package.json）、sync-mcp 的镜像在 extension/mcp/ 下（../../package.json），
+// 两处各自上溯，⛔ 在这里抄字面量（抄＝第二真源＝再漂一次）。
+function bridgeVersion() {
+  for (const rel of ['../package.json', '../../package.json']) {
+    try {
+      const j = JSON.parse(fs.readFileSync(path.join(__dirname, rel), 'utf8'));
+      if (j && j.name === 'verilog-visualizer' && typeof j.version === 'string') return j.version;
+    } catch { /* 候选不在就试下一颗 */ }
+  }
+  return '0.0.0-unknown';
+}
+const BRIDGE_VERSION = bridgeVersion();
 
 // 与 mcpBridge.pipeNameFor 逐字同算法（台架锁双向钉；改一处必改两处+跑锁）。
 // ⚠ 导出给台架 require——主循环守卫在下面（require ⛔ 带起服务）。
@@ -88,7 +104,10 @@ function callPipe(tool, args, timeoutMs) {
     s.setTimeout(ms);
     s.once('error', (e) => reject(new Error(e.code === 'ENOENT' || e.code === 'ECONNREFUSED'
       ? `连不上 ${PIPE}——该工程没在基座里开（或 mcp 开关关着）。把 ${project} 打开再试。` : String(e.message))));
-    s.once('timeout', () => { s.destroy(); reject(new Error(`${tool} 超时（${Math.round(ms / 1000)}s${ms > 30000 ? '——HITL 弹窗仍未有人点允许' : ''}）`)); });
+    // D8①：亚秒超时按毫秒报——`Math.round(300/1000)=0`，契约 timeoutMs=300 的挂死枪
+    // 曾实打实回出「超时（0s）」（report2 B1 格实录），看着像"没等就拒"。
+    const span = ms < 1000 ? `${ms}ms` : `${Math.round(ms / 1000)}s`;
+    s.once('timeout', () => { s.destroy(); reject(new Error(`${tool} 超时（${span}${ms > 30000 ? '——HITL 弹窗仍未有人点允许' : ''}）`)); });
     s.once('connect', () => s.write(req));
     s.on('data', (d) => {
       buf = Buffer.concat([buf, d]);
@@ -201,7 +220,7 @@ process.stdin.on('data', async (chunk) => {
     const { id, method, params } = msg;
     try {
       if (method === 'initialize') {
-        reply(id, { protocolVersion: PROTOCOL_VERSION, capabilities: { tools: {} }, serverInfo: { name: 'verilog-visualizer', version: '0.1.0' } });
+        reply(id, { protocolVersion: PROTOCOL_VERSION, capabilities: { tools: {} }, serverInfo: { name: 'verilog-visualizer', version: BRIDGE_VERSION } });
       } else if (method === 'notifications/initialized' || (method || '').startsWith('notifications/')) {
         // 通知不回包（JSON-RPC：无 id）
       } else if (method === 'ping') {

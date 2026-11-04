@@ -749,6 +749,61 @@ describe('D6／D8（2026-11-04 审计）：协议收束与文案', () => {
       server.close();
     }
   }, 20000);
+
+  it('D8：亚秒超时按毫秒报（⛔ 再回「超时（0s）」）；serverInfo.version 随 package.json（⛔ 硬编码 0.1.0 漂移）', async () => {
+    const req = createRequire(path.join(ROOT, 'noop.js'));
+    const { pipeNameFor } = req(BRIDGE) as { pipeNameFor: (p: string) => string };
+    const project = path.resolve(os.tmpdir(), 'vv-d8-bridge-ms-proj');
+    const server = net.createServer((sock) => {
+      sock.on('error', () => { /* 桥掐线＝必然 ECONNRESET */ });
+      sock.on('data', (d) => {
+        let msg: { id: number; tool: string };
+        try { msg = JSON.parse(String(d).split('\n')[0]); } catch { return; }
+        if (msg.tool === 'sys.listTools') {
+          // 契约旋钮 timeoutMs=300（B1 格那颗挂死枪的形状）；echo.hang 永不回包
+          sock.write(JSON.stringify({ id: msg.id, ok: true, result: { tools: [
+            { id: 'echo.hang', title: '挂死', description: '永不回包', perm: 'read', sideEffects: 'none', requiresApproval: false, returns: '{}', surfaces: ['mcp'], timeoutMs: 300, schema: { type: 'object', properties: {} } },
+          ] } }) + '\n');
+          return;
+        }
+        /* echo.hang：零回包＝挂死 */
+      });
+    });
+    await new Promise<void>((res, rej) => { server.once('error', rej); server.listen(pipeNameFor(project), () => res()); });
+    const child = spawn(process.execPath, [BRIDGE, '--project', project], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const rows: Array<{ id: number; result?: { serverInfo?: { version?: string } }; error?: { code: number; message: string } }> = [];
+    let outBuf = '';
+    const t0 = Date.now();
+    const got = new Promise<void>((res) => {
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (chunk: string) => {
+        outBuf += chunk;
+        let nl = -1;
+        while ((nl = outBuf.indexOf('\n')) >= 0) {
+          const line = outBuf.slice(0, nl).trim();
+          outBuf = outBuf.slice(nl + 1);
+          if (line) rows.push(JSON.parse(line));
+        }
+        if (rows.length >= 2) res();
+      });
+    });
+    try {
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize' }) + '\n');
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'echo.hang', arguments: {} } }) + '\n');
+      await Promise.race([got, new Promise((res) => setTimeout(res, 9000))]);
+      expect(rows.length, `两颗回包（initialize＋超时拒），现读 ${rows.length}`).toBe(2);
+      const wantVer = (JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as { version: string }).version;
+      expect(rows[0].result?.serverInfo?.version, 'serverInfo.version 必须现读 package.json（硬编码＝漂移源）').toBe(wantVer);
+      expect(rows[1].error?.code).toBe(-32603);
+      expect(rows[1].error?.message, '亚秒超时要按毫秒报').toContain('300ms');
+      expect(rows[1].error?.message, '「超时（0s）」那句实录文案不许再现（report2 B1）').not.toContain('（0s）');
+      const waited = Date.now() - t0;
+      expect(waited, '300ms 的窗得真等（报 ms 但秒拒＝另一张假脸）').toBeGreaterThanOrEqual(250);
+    } finally {
+      child.kill();
+      server.close();
+    }
+  }, 20000);
 });
 
 describe('R269／#185：发进包里那颗桥的**入站**分帧＝攒字节到换行才解码・一行有帽（旧形＝`setEncoding` 每块各解一次＋⛔ 帽）', () => {
