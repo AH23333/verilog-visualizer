@@ -51,20 +51,31 @@ let dialogQueue: Promise<unknown> = Promise.resolve();
 let dialogVisible = false;
 export function isCloseGuardDialogOpen(): boolean { return dialogVisible; }
 
-/** quickInput 队列空闲才放行（队首结算后 getActiveRequest 回 null＝下一颗也没排着）。 */
-function whenQuickInputIdle(): Promise<void> {
-  if (!getActiveRequest()) return Promise.resolve();
-  return new Promise<void>((resolve) => {
+/** quickInput 队列空闲才放行（队首结算后 getActiveRequest 回 null＝下一颗也没排着）。
+ *  审查 C2：加超时兜底——旧形只等订阅通知，队首若因渲染面异常永不结算（QuickInputLayer 没挂上/
+ *  崩了），这颗 Promise 永挂 ⇒ dialogQueue 卡死 ⇒ **后续所有脏格关闭守卫静默失效**（点 × 没反应）。
+ *  交回 false＝等到超时也没空闲（调用方继续流程并如实告知——关闭守卫的职责是保数据，
+ *  不是陪一颗死框永远等下去）。 */
+const QUICK_INPUT_IDLE_TIMEOUT_MS = 30_000;
+export function whenQuickInputIdle(timeoutMs: number = QUICK_INPUT_IDLE_TIMEOUT_MS): Promise<boolean> {
+  if (!getActiveRequest()) return Promise.resolve(true);
+  return new Promise<boolean>((resolve) => {
     const un = subscribeQuickInput(() => {
-      if (!getActiveRequest()) { un(); resolve(); }
+      if (!getActiveRequest()) { clearTimeout(timer); un(); resolve(true); }
     });
+    const timer = setTimeout(() => { un(); resolve(false); }, timeoutMs);
   });
 }
 
 /** 串行弹问（两脏格同被点 × ＝两 dialog 排队，⛔ 叠罗汉；批次④：排队腿先等 quickInput 空闲——
  *  外部改动冲突框开着时本 dialog⛔ 压上去）。 */
 function askDirtyClose(name: string): Promise<CloseChoice> {
-  const run = dialogQueue.then(async () => { await whenQuickInputIdle(); return openDialog(name); });
+  const run = dialogQueue.then(async () => {
+    const idle = await whenQuickInputIdle();
+    // 超时仍继续弹（保数据是守卫的本职），但要如实说「刚才有颗框等它不 answer」——⛔ 静默压栈。
+    if (!idle) showNotice(t('另一个对话框 30 秒没回应，已照常弹出关闭确认——若它还挂在屏幕上，请重开窗口。'), { severity: 'warn' });
+    return openDialog(name);
+  });
   dialogQueue = run.catch(() => undefined);
   return run;
 }
