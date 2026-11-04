@@ -4,9 +4,11 @@
  * 两颗隔三层组件，⛔ 透传回调链；ExplorerOps 剪贴板同款先例（同窗口一份，跨窗天然隔离＝
  * 页内拖拽本来就出不了这个 webview）。
  * 只装**统一树叶（文件）rel**：目录行/注伪行在 dragstart 就被滤掉（拖文件夹到编辑区＝no-op，
- * VS Code 同款）；外部文件拖入⛔ 走这条链（desk 侧 files 事件另一回事）——editor host 判据
- * 「页内拖拽态非空」才 preventDefault，缺省不吞外部拖放。
+ * VS Code 同款）；外部文件拖入⛔ 走这条链——由窗级兜底接管（见 installExternalDropGuard）。
  */
+import { showNotice } from './notice';
+import { t } from '../i18n';
+
 let leafRels: string[] = [];
 
 /** UnifiedTree 行 dragstart 写（树叶 rel 数组；⛔ 含目录/注伪行）。 */
@@ -19,3 +21,31 @@ export function clearDraggingLeaves(): void { leafRels = []; }
 /** 点击/拖放开格分流判据（统一树 onActivate 与 editor host onDrop 的同一颗主人）：
  *  .djs＝画布文档格，其余＝源码格。域外文件＝源码格里的宿主诚实脸（「红灯上报①」退路同款）。 */
 export function isDocRel(rel: string): boolean { return /\.djs$/i.test(rel); }
+
+/** 审查 C1：外部 OS 文件拖入的窗级兜底。tauri.conf `dragDropEnabled:false`（页内 HTML5 拖拽的前提）
+ *  ⇒ wry 不注册文件落点接管，WebView2 缺省行为＝**导航到 file://**（整个 SPA 卸载、未保存工作全丢）。
+ *  本文件旧注释曾写「外部文件拖入……desk 侧 files 事件另一回事」——修复前全仓现读：src 与 src-tauri
+ *  两侧 grep `onDragDropEvent|file-drop|onFileDrop` 零命中，那颗消费端**不存在**（未真机复现导航，
+ *  但缺省导航是 WebView2 文档行为，拦一道是 VS Code/Electron 同款防线）。
+ *  判据＝`dataTransfer.types` 含 `Files`（页内拖拽只有自定义 MIME，恒不含——editor host 的 useDrop
+ *  链不受影响）；拦法＝dragover 期 preventDefault＋`dropEffect='none'`（not-allowed 光标＝诚实
+ *  「不能落」，非法落点的 VS Code 同款脸），drop 再兜一道＋一句告知。返回拆卸闭包（测试用）。 */
+export function installExternalDropGuard(host: Pick<Window, 'addEventListener' | 'removeEventListener'>): () => void {
+  const isOsFileDrag = (e: Event): boolean => {
+    const dt = (e as DragEvent).dataTransfer;
+    return !!dt && Array.from(dt.types).includes('Files');
+  };
+  const onDragOver = (e: Event): void => {
+    if (!isOsFileDrag(e)) return;
+    e.preventDefault();   // ⛔ WebView2 缺省导航（导航＝卸载整窗）
+    (e as DragEvent).dataTransfer!.dropEffect = 'none';
+  };
+  const onDrop = (e: Event): void => {
+    if (!isOsFileDrag(e)) return;
+    e.preventDefault();
+    showNotice(t('暂不支持把系统文件直接拖进窗口——请先把文件拷进工程目录，再从侧栏资源管理器打开。'), { severity: 'warn' });
+  };
+  host.addEventListener('dragover', onDragOver);
+  host.addEventListener('drop', onDrop);
+  return () => { host.removeEventListener('dragover', onDragOver); host.removeEventListener('drop', onDrop); };
+}

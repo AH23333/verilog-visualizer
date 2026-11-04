@@ -1039,6 +1039,8 @@ export const EN: Record<string, string> = {
   '覆盖': 'Overwrite',
   '目标目录已有同名项「{name}」——要覆盖、重命名还是取消？': 'An item named "{name}" already exists in the destination — overwrite, rename, or cancel?',
   '有 {n} 颗没能复制：': '{n} item(s) could not be copied: ',
+  // 审查 C1：外部 OS 文件拖入窗级兜底（dragOpen.installExternalDropGuard）的告知文案
+  '暂不支持把系统文件直接拖进窗口——请先把文件拷进工程目录，再从侧栏资源管理器打开。': 'Dropping files from the OS into this window is not supported — copy the file into the project folder first, then open it from the sidebar explorer.',
 
   // ===== W3／R407：绑定表菜单脸（统一树「固化自动绑定」——bindings.materialize 桌面脸） =====
   // 三句译照抄扩展壳 i18n.en.ts（同文同义——两壳一个动作一个说法）。
