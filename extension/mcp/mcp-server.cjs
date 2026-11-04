@@ -21,8 +21,24 @@ const net = require('net');
 const crypto = require('crypto');
 const os = require('os');
 const path = require('path');
+const fs = require('fs');
 
 const PROTOCOL_VERSION = '2024-11-05';
+
+// D8②（2026-11-04 审计）：serverInfo.version 不再硬编码（旧形 '0.1.0' 与包版长期漂移——
+// agent 按它判断能力面，报错了没人知道是哪颗桥）。正本＝**名字匹配**的那颗 package.json：
+// 正本桥在 mcp/ 下（../package.json）、sync-mcp 的镜像在 extension/mcp/ 下（../../package.json），
+// 两处各自上溯，⛔ 在这里抄字面量（抄＝第二真源＝再漂一次）。
+function bridgeVersion() {
+  for (const rel of ['../package.json', '../../package.json']) {
+    try {
+      const j = JSON.parse(fs.readFileSync(path.join(__dirname, rel), 'utf8'));
+      if (j && j.name === 'verilog-visualizer' && typeof j.version === 'string') return j.version;
+    } catch { /* 候选不在就试下一颗 */ }
+  }
+  return '0.0.0-unknown';
+}
+const BRIDGE_VERSION = bridgeVersion();
 
 // 与 mcpBridge.pipeNameFor 逐字同算法（台架锁双向钉；改一处必改两处+跑锁）。
 // ⚠ 导出给台架 require——主循环守卫在下面（require ⛔ 带起服务）。
@@ -57,7 +73,23 @@ function takeInbound(state, chunk) {
   if (state.pending.byteLength > MAX_LINE * 2) { stalled = true; state.pending = Buffer.alloc(0); }
   return { lines, overs, stalled };
 }
-module.exports = { pipeNameFor, takeInbound, MAX_LINE };
+// N1（2026-11-04）：tools/list 的 MCP `annotations` 从**契约**折（⛔ 第二份工具账）。
+// 保守规则（用户拍板，防"标错造成虚假安全感"）：
+//   readOnlyHint ⇔ perm=read ∧ sideEffects=none（一颗不满足就不标，⛔ "看着像只读"）；
+//   destructiveHint 只给真破坏四颗——fs.delete/fs.move（删源）/fs.writeTextFile（覆写）/sys.exec；
+//     fs.rename／fs.import 的**工程外**破坏面由 approvalWhen 动态 HITL 兜着，静态卡⛔ 标
+//     （标了＝工程内日常 rename 被谎报成破坏，告警疲劳）；
+//   idempotentHint ⇔ 契约 idempotent=true；openWorldHint 只给 sys.exec（唯一通外面世界的颗）。
+const DESTRUCTIVE_TOOLS = new Set(['fs.delete', 'fs.move', 'fs.writeTextFile', 'sys.exec']);
+function annotationsFor(t) {
+  const a = {};
+  if (t.perm === 'read' && t.sideEffects === 'none') a.readOnlyHint = true;
+  if (DESTRUCTIVE_TOOLS.has(t.id)) a.destructiveHint = true;
+  if (t.idempotent === true) a.idempotentHint = true;
+  if (t.id === 'sys.exec') a.openWorldHint = true;
+  return a;
+}
+module.exports = { pipeNameFor, takeInbound, MAX_LINE, annotationsFor, DESTRUCTIVE_TOOLS };
 if (require.main !== module) return;   // 被 require＝只取算法，⛔ 起服务/吃 stdin
 const argv = process.argv.slice(2);
 let project = null;
@@ -78,24 +110,37 @@ const PIPE = pipeNameFor(project);
  *  `host.saveExportFile` 不审批却在实现体里弹原生保存对话框 ⇒ agent 那一发既没人回答又只等 30s（弹窗留在用户屏幕上）。
  *  现在实现体按 `caller.interactive` 分流（非交互＝落工程根＋`(n)` 让位并回落点名，与桌面壳同形），
  *  地基由 `extensionHost.test` 那颗「会挂人的弹窗都要归 caller.interactive 看守」的尺钉住（新长一颗没归类的弹窗当场红）。 */
-function callPipe(tool, args, timeoutMs) {
+function callPipe(tool, args, timeoutMs, onSocket) {
   const ms = timeoutMs || 30000;
   return new Promise((resolve, reject) => {
     const s = net.connect(PIPE);
+    if (onSocket) onSocket(s);   // N3：把 socket 交登记簿（cancelled 要断的就是它）
     let buf = Buffer.alloc(0);   // R238／#170：攒**字节**，到换行才解码——旧形每块各 `d.toString('utf8')`，
                                  // 一颗中文被两块管道写切开＝两个 U+FFFD＝agent 读到的中文模块名/说明被静默改坏
     const req = JSON.stringify({ id: Date.now(), tool, args: args || {} }) + '\n';
     s.setTimeout(ms);
     s.once('error', (e) => reject(new Error(e.code === 'ENOENT' || e.code === 'ECONNREFUSED'
       ? `连不上 ${PIPE}——该工程没在基座里开（或 mcp 开关关着）。把 ${project} 打开再试。` : String(e.message))));
-    s.once('timeout', () => { s.destroy(); reject(new Error(`${tool} 超时（${Math.round(ms / 1000)}s${ms > 30000 ? '——HITL 弹窗仍未有人点允许' : ''}）`)); });
+    // D8①：亚秒超时按毫秒报——`Math.round(300/1000)=0`，契约 timeoutMs=300 的挂死枪
+    // 曾实打实回出「超时（0s）」（report2 B1 格实录），看着像"没等就拒"。
+    const span = ms < 1000 ? `${ms}ms` : `${Math.round(ms / 1000)}s`;
+    s.once('timeout', () => { s.destroy(); reject(new Error(`${tool} 超时（${span}${ms > 30000 ? '——HITL 弹窗仍未有人点允许' : ''}）`)); });
     s.once('connect', () => s.write(req));
     s.on('data', (d) => {
       buf = Buffer.concat([buf, d]);
       const nl = buf.indexOf(0x0a);
       if (nl >= 0) { s.destroy(); try { resolve(JSON.parse(buf.subarray(0, nl).toString('utf8'))); } catch (e) { reject(e); } }
     });
-    s.on('close', () => { if (buf.length === 0) reject(new Error('管道无回包即断开')); });
+    // D2（2026-11-04 审计）：旧形只在 `buf.length===0` 时 reject——下游写**半行**（无 \n）即断连时
+    // close 在这里哑掉，而空闲超时随 socket 死亡不再响 ⇒ 这一枪 Promise 永久悬挂，
+    // agent 侧等到自己的超时也拿不到回包（T15 格实测：3.5s 观察窗零回包，而桥整体还活着）。
+    // ⇒ close 时凡未结算的一律 reject（已结算的 reject 是 no-op，Promise 状态固化）；
+    // 残帧**不试解析**——半颗 JSON 拼不出合法回包，试解析＝把截断的结果当成功交付。
+    s.on('close', () => {
+      reject(new Error(buf.length === 0
+        ? '管道无回包即断开'
+        : `管道写来 ${buf.length} 字节残帧（无换行）即断开——那一枪作废（残帧不试解析，重发请整枪重打）`));
+    });
   });
 }
 
@@ -104,6 +149,12 @@ let approvalSet = null;   // 契约 requiresApproval 的 id 集合（tools/call 
 let knobMap = null;       // 契约折后旋钮 id → { timeoutMs?, maxConcurrent? }（R208／#121：超时与并发帽的契约源）
 const running = new Map();   // 工具名 → 在跑颗数（maxConcurrent 帽的账）
 const queued = new Map();    // 工具名 → 等位者 FIFO（帽满先记账再等位，⛔ 丢枪）
+// N3（2026-11-04）：in-flight 登记簿——JSON-RPC id → {sock}。notifications/cancelled 的
+// requestId 命中即断管（那颗枪的等待随 D2 的 close→reject 立刻结束）。**最小取消**：
+// 断的是**等待**，⛔ 是执行——下游 handler 没有 AbortSignal（用户拍板不做），副作用可能已落。
+const inflight = new Map();
+const cancelledShots = new Set();   // 被截胡的 id：-32800 已回，外层 catch ⛔ 再发第二颗
+const cancelTomb = new Set();       // cancelled 比登记先到的 id（fetchToolMeta 前置窗口）：登记那一刻立刻自我截胡——⛔ 竞态成"静默漏取"
 async function fetchToolMeta() {
   if (!toolCache) {
     const r = await callPipe('sys.listTools', {});
@@ -115,7 +166,7 @@ async function fetchToolMeta() {
       maxConcurrent: Number.isInteger(t.maxConcurrent) && t.maxConcurrent >= 1 ? t.maxConcurrent : undefined,
     }]));
     toolCache = tools.filter((t) => (t.surfaces || []).includes('mcp'))
-      .map((t) => ({ name: t.id, title: t.title, description: `${t.description || ''}（perm=${t.perm}；sideEffects=${t.sideEffects}${t.requiresApproval ? '；须用户批准' : ''}；回值=${t.returns || '未声明'}）`, inputSchema: t.schema }));
+      .map((t) => ({ name: t.id, title: t.title, description: `${t.description || ''}（perm=${t.perm}；sideEffects=${t.sideEffects}${t.requiresApproval ? '；须用户批准' : ''}；回值=${t.returns || '未声明'}）`, inputSchema: t.schema, annotations: annotationsFor(t) }));
   }
   return toolCache;
 }
@@ -142,6 +193,15 @@ function releaseSlot(name) {
 }
 
 // ---- MCP stdio：换行分隔 JSON-RPC 2.0（stdin 进、stdout 出；stderr 只放人读日志） ----
+// D3（2026-11-04 审计，T22c 格实锤）：客户端中途消失（stdout 断管）时，下一发回包写在断管上
+// ⇒ 未捕获 EPIPE ⇒ 桥以 code=1 崩（`throw er; // Unhandled 'error' event`），在途枪连同服务面一起死。
+// MCP stdio 惯例：客户端没了＝这颗桥的存在意义没了 ⇒ 干净 exit(0)；
+// 其他写错误＝真故障 ⇒ 记 stderr 后 exit(1)（⛔ 静默吊着——父进程得知道这颗桥已经回不了包）。
+process.stdout.on('error', (e) => {
+  if (e && e.code === 'EPIPE') process.exit(0);
+  process.stderr.write(`[vv-mcp] stdout 写出错（${(e && e.code) || e}）——桥退出\n`);
+  process.exit(1);
+});
 function send(msg) { process.stdout.write(JSON.stringify(msg) + '\n'); }
 function reply(id, result) { send({ jsonrpc: '2.0', id, result }); }
 function replyErr(id, code, message) { send({ jsonrpc: '2.0', id, error: { code, message } }); }
@@ -183,7 +243,24 @@ process.stdin.on('data', async (chunk) => {
     const { id, method, params } = msg;
     try {
       if (method === 'initialize') {
-        reply(id, { protocolVersion: PROTOCOL_VERSION, capabilities: { tools: {} }, serverInfo: { name: 'verilog-visualizer', version: '0.1.0' } });
+        reply(id, { protocolVersion: PROTOCOL_VERSION, capabilities: { tools: {} }, serverInfo: { name: 'verilog-visualizer', version: BRIDGE_VERSION } });
+      } else if (method === 'notifications/cancelled') {
+        // N3：最小取消——命中在途枪即断管（它的等待立刻结束）＋回 -32800。
+        // 文案必须说清：**这是放弃等待，⛔ 是撤销执行**——下游那一枪可能已落副作用。
+        const rid = params && typeof params === 'object'
+          ? (params.requestId ?? params.id) : undefined;
+        const hit = rid !== undefined ? inflight.get(rid) : undefined;
+        if (hit) {
+          inflight.delete(rid);
+          cancelledShots.add(rid);
+          if (hit.sock) hit.sock.destroy();
+          replyErr(rid, -32800,
+            `已放弃等待（notifications/cancelled 收到 requestId=${JSON.stringify(rid)}）。注意：这是放弃等待，⛔ 是撤销执行——下游那一枪可能已落副作用；重打或追问前先查证那一枪的下落`);
+        } else if (rid !== undefined) {
+          // 取消比登记先到（tools/call 还在 fetchToolMeta 拉清单的前置窗口）＝立碑——
+          // 那颗枪登记的一刻自我截胡；⛔ 当"无此枪"静默漏取（静默＝枪照跑，取消白说）。
+          cancelTomb.add(rid);
+        }
       } else if (method === 'notifications/initialized' || (method || '').startsWith('notifications/')) {
         // 通知不回包（JSON-RPC：无 id）
       } else if (method === 'ping') {
@@ -191,7 +268,21 @@ process.stdin.on('data', async (chunk) => {
       } else if (method === 'tools/list') {
         reply(id, { tools: await fetchToolMeta() });
       } else if (method === 'tools/call') {
-        const name = String(params && params.name);
+        // D6①（2026-11-04 审计，P12 格实锤）：无 id 的 tools/call＝信封残缺的 Request，
+        // ⛔ 是通知——MCP 的通知命名空间是 notifications/*，tools/call 不在其列。旧形照执行
+        // 且回一颗无 id 的包（mock 账上有 notify-call＝副作用真发生了，agent 却拿不到结果）。
+        // 按 JSON-RPC §5（Invalid Request 且 id 无法归属 ⇒ id:null）拒，**不执行**。
+        if (id === undefined) {
+          replyErr(null, -32600, 'tools/call 必须带 id（它不是通知——MCP 的通知住 notifications/*）；这一枪没执行');
+          continue;
+        }
+        // D6②（T2/T3 格实锤）：旧形 `String(params && params.name)` 把 "undefined"/"123" 当工具名
+        // 送下游（mock 账上 {"tool":"undefined"}）——params.name 非字符串＝Invalid params，按 §5 回 -32602。
+        if (!params || typeof params.name !== 'string' || !params.name) {
+          replyErr(id, -32602, 'Invalid params：tools/call 要 params.name（非空字符串）＋可选 params.arguments 对象');
+          continue;
+        }
+        const name = params.name;
         try { await fetchToolMeta(); } catch { /* 清单拉不到＝退回默认超时/无帽，⛔ 因元数据失败挡死正调用 */ }
         // R208／#121：超时三档优先级＝契约 timeoutMs（工程折后的）＞审批 10 分钟窗口＞默认 30s。
         // 手抄字面量只剩回落位（此前是唯一来源＝#118 第三实例）；正本＝生效契约那两颗旋钮。
@@ -206,16 +297,39 @@ process.stdin.on('data', async (chunk) => {
           ? Math.max(knob.timeoutMs || 0, APPROVAL_WINDOW_MS)
           : (knob.timeoutMs || 30000);
         await acquireSlot(name);
+        // 立碑自查：cancelled 在 fetchToolMeta 窗口里先到＝登记这一刻立刻截胡，⛔ 漏取
+        // （这颗枪根本没发出＝没有后续 reject 要拦，⛔ 进 cancelledShots 白占一颗）
+        if (cancelTomb.delete(id)) {
+          replyErr(id, -32800,
+            `已放弃等待（notifications/cancelled 收到 requestId=${JSON.stringify(id)}）。注意：这是放弃等待，⛔ 是撤销执行——下游那一枪可能已落副作用；重打或追问前先查证那一枪的下落`);
+          releaseSlot(name);
+          continue;
+        }
+        const tracker = { sock: null };
+        inflight.set(id, tracker);   // N3：登记在途——cancelled 的靶
         try {
-          const r = await callPipe(name, (params && params.arguments) || {}, ms);
+          const r = await callPipe(name, (params && params.arguments) || {}, ms, (s) => { tracker.sock = s; });
+          if (!inflight.has(id)) continue;   // N3：已被 cancelled 截胡（-32800 回过），⛔ 第二颗回包
+          // D4（2026-11-04 审计，T20 格实锤）：toolCache/approvalSet/knobMap 旧形终身固化——下游
+          // 清单变了（契约裁面／审批档改），桥还把旧清单发给 agent（下游 6→7 颗，桥照报 6 颗）。
+          // 自愈触发＝与元数据直接矛盾的两类拒单：SURFACE_DENIED（这颗在 mcp 面被裁＝清单失真）、
+          // NOT_APPROVED（这颗的审批档与桥记账对不上＝分档超时算错的同源信号）。invalidate＝
+          // 本枪照实回包（拒单是真下落），**下一枪**重拉清单。⛔ 给 cache 上 TTL——定时刷新在
+          // "没变"时白付 RTT，在"变了"时还有整段窗口照发旧账；事件驱动才是正解。
+          if (!r.ok && (r.code === 'SURFACE_DENIED' || r.code === 'NOT_APPROVED')) {
+            toolCache = null; approvalSet = null; knobMap = null;
+          }
           reply(id, r.ok
             ? { content: [{ type: 'text', text: JSON.stringify(r.result, null, 2) }] }
-            : { content: [{ type: 'text', text: `[${r.code}] ${r.message}（traceId=${r.traceId || '-'}）` }], isError: true });
-        } finally { releaseSlot(name); }   // 帽的账恒清：回包/超时/炸都走这里，⛔ 漏放＝名额漏死
+            // D5：下游信封的 hint（错误契约 v2"去哪修"那句，R305 起扩展侧恒带）必须到 agent 手里——
+            // 旧形只拼 code+message+traceId，hint 整颗丢在桥这侧＝agent 被拒了不知道下一步打哪颗。
+            : { content: [{ type: 'text', text: `[${r.code}] ${r.message}（traceId=${r.traceId || '-'}）${r.hint ? `\n→ ${r.hint}` : ''}` }], isError: true });
+        } finally { inflight.delete(id); releaseSlot(name); }   // 帽的账恒清：回包/超时/炸都走这里，⛔ 漏放＝名额漏死
       } else if (id !== undefined) {
         replyErr(id, -32601, `方法不支持：${method}`);
       }
     } catch (e) {
+      if (cancelledShots.delete(id)) continue;   // N3：截胡枪（-32800 已回）的断管 reject 落到这——⛔ 第二颗
       if (id !== undefined) replyErr(id, -32603, String(e && e.message ? e.message : e));
       process.stderr.write(`[vv-mcp] ${method} 失败：${e && e.message ? e.message : e}\n`);
     }
