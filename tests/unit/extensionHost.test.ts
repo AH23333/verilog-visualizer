@@ -3710,58 +3710,79 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     }
   });
 
-  it('自检·D1：七颗写类 fs 工具全表吃工程根围栏（绝对路径＋../ 逃逸全拒，工程内照放；新工具默认继承的源码钉）', async () => {
-    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule\n' } });
+  it('自检·D1-改：逃生舱分域——工程外默认放行（用户拍板＝设计，⛔ 再围栏）；灾难黑名单与开关是唯二拒绝面', async () => {
+    await boot({ folders: ['D:/p'], seed: {
+      'D:/p/top.v': 'module top; endmodule\n',
+      'D:/other/a.v': 'module a; endmodule\n',
+      'D:/other/parts/x.djs': '{"cells":[]}',
+      'D:/other/imp/.keep': '',
+      'D:/other/gates/.keep': '',
+    } });
     const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
     const c = ctx(PROD) as never;
     const grab = (id: string, args: Record<string, unknown>): Promise<{ ok?: unknown; err?: any }> =>
       executeTool(c, CALLER_UI, id, args).then((r) => ({ ok: r }), (e) => ({ err: e }));
 
-    // ①全表拒单：七颗（全部 requiresApproval:false＝agent 零人手直达）逐个用工程外绝对路径打，
-    //   每张脸都得是 BAD_ARGS＋明说"绝对路径在工程外"＋自带 hint（一张放行＝围栏漏一颗）。
-    //   fs.import 那颗围的是 destDir——sources 天然在工程外（语义＝把外部文件复制进来），⛔ 误围。
+    // ①全表放行（逃生舱语义）：七颗写类工具逐个打工程外常规目标（D:/other＝"别人的文档目录"），
+    //   全部照做——这是 2026-11-04 用户拍板的设计（agent 要能产出普通文档），⛔ 再当漏洞围栏。
+    //   fs.import 的 sources 天然在工程外（语义本体），destDir 工程外同样放行。
     const ABS = 'D:/other';
     const cases: Array<[string, Record<string, unknown>]> = [
       ['fs.rename', { uri: `${ABS}/a.v`, newName: 'b.v' }],
-      ['fs.move', { src: `${ABS}/a.v`, destDir: 'D:/p' }],
-      ['fs.move', { src: 'D:/p/top.v', destDir: ABS }],
-      ['fs.duplicateFile', { uri: `${ABS}/a.v` }],
-      ['fs.duplicateFolder', { uri: ABS }],
-      ['fs.import', { destDir: ABS, sources: ['D:/p/top.v'] }],
-      ['fs.createFile', { dir: ABS, name: 'a' }],
-      ['fs.createFolder', { dir: ABS, name: 'a' }],
+      ['fs.move', { src: `${ABS}/b.v`, destDir: `${ABS}/gates` }],
+      ['fs.duplicateFile', { uri: `${ABS}/gates/b.v` }],
+      ['fs.duplicateFolder', { uri: `${ABS}/parts` }],
+      ['fs.import', { destDir: `${ABS}/imp`, sources: ['D:/p/top.v'] }],
+      ['fs.createFile', { dir: `${ABS}/docs`, name: 'report' }],
+      ['fs.createFolder', { dir: ABS, name: 'newdir' }],
     ];
     for (const [id, args] of cases) {
       const r = await grab(id, args);
-      expect(r.err?.code, `${id} ${JSON.stringify(args)} 被放行或报错脸（${r.err?.code ?? '成功'}）＝D1 围栏漏这颗`).toBe('BAD_ARGS');
-      expect(String(r.err?.message), `${id} 的拒单没认出"绝对路径在工程外"这张脸`).toContain('绝对路径且在工程外');
-      expect(String(r.err?.hint ?? ''), `${id} 拒单没带下一步`).toBeTruthy();
+      expect(r.err, `${id} ${JSON.stringify(args)} 被拒（${r.err?.code} ${r.err?.message ?? ''}）＝逃生舱被误围`).toBeUndefined();
+      expect(r.ok, `${id} 工程外放行却没做成`).toBeTruthy();
     }
-    // ②../ 逃逸同样全表形状（抽查两颗代表：一颗 uri 类、一颗 dir 类）
-    for (const [id, args] of [
-      ['fs.duplicateFile', { uri: '../p2/a.v' }],
-      ['fs.createFolder', { dir: '..', name: 'escape' }],
-    ] as const) {
-      const r = await grab(id, args);
-      expect(r.err?.code, `${id} 的 ../ 逃逸被放行＝围栏漏这颗`).toBe('BAD_ARGS');
-      expect(String(r.err?.message)).toContain('穿出工程根');
-    }
-    // ③工程内对照放行（围栏⛔ 把合法的也拦了＝另一张假绿脸）
-    const ok: any = (await grab('fs.duplicateFile', { uri: 'D:/p/top.v' })).ok;
-    expect(String(ok?.uri), '工程内合法调用被围栏误伤').toMatch(/top \(\d+\)\.v$/);
 
-    // ④继承钉（源码级）：toolsFs.ts 在册七颗的 handler 段必须吃 argUriInRoot——
-    //   "只改 argUri 一处"会让读类工具被误伤、新工具照旧裸奔；围栏的默认继承由这一格钉住。
-    //   fs.writeTextFile 走 writeSourceText 自带的同招三态拒（R190），不在此册。
+    // ②灾难级黑名单（唯一拒绝面，开关开不开都拒）：盘符根本身／系统目录及其之下／主目录根本身
+    const os = await import('node:os');
+    const windir = String(process.env.SystemRoot || 'C:/Windows').replace(/\\/g, '/');
+    for (const [dir, face] of [
+      ['D:/', '盘符根本身'],
+      [windir, '系统目录'],
+      [`${windir}/System32/drivers`, '系统目录'],   // 在其之下同样命中
+      [os.homedir(), '主目录根本身'],
+    ] as const) {
+      const r = await grab('fs.createFolder', { dir, name: 'x' });
+      expect(r.err?.code, `${dir} 竟被放行＝黑名单漏了`).toBe('BAD_ARGS');
+      expect(String(r.err?.message), `${dir} 那张脸`).toContain(face);
+      expect(String(r.err?.message)).toContain('逃生舱');
+      expect(String(r.err?.hint ?? ''), '黑名单拒单也要给下一步').toBeTruthy();
+    }
+    // 桌面/文档/下载必须放行（用户原话）——主目录"根本身"被拒，其下常用目录照做
+    const docsDir = `${os.homedir().replace(/\\/g, '/')}/Documents`;
+    const docs = await grab('fs.createFolder', { dir: docsDir, name: 'vv-escape-ok' });
+    expect(docs.err, '桌面/文档/下载等常用目录必须放行（黑名单只挡主目录根本身）').toBeUndefined();
+
+    // ③开关关掉＝退回围栏（给谨慎用户的选择），工程内对照照放
+    vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = false;
+    const off = await grab('fs.duplicateFile', { uri: `${ABS}/gates/b.v` });
+    expect(off.err?.code, '开关关着工程外该拒').toBe('BAD_ARGS');
+    expect(String(off.err?.message)).toContain('allowOutsideProject');
+    const inside: any = (await grab('fs.duplicateFile', { uri: 'D:/p/top.v' })).ok;
+    expect(String(inside?.uri), '围栏模式误伤工程内').toMatch(/top \(\d+\)\.v$/);
+    vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = true;
+
+    // ④继承钉（源码级）：toolsFs.ts 在册七颗的 handler 段必须吃 argUriScoped——
+    //   新增带路径实参的工具拿路径时两颗 helper 并排（argUri／argUriScoped），默认该吃这颗；
+    //   裸吃 argUri ＝绕过黑名单与开关。fs.writeTextFile 走 writeSourceText 自带的射程纪律（R190），不在此册。
     const src = fs.readFileSync(path.join(ROOT, 'extension/src/toolsFs.ts'), 'utf8');
-    const FENCED = ['fs.rename', 'fs.move', 'fs.duplicateFile', 'fs.duplicateFolder', 'fs.import', 'fs.createFile', 'fs.createFolder'];
-    for (const id of FENCED) {
+    const SCOPED = ['fs.rename', 'fs.move', 'fs.duplicateFile', 'fs.duplicateFolder', 'fs.import', 'fs.createFile', 'fs.createFolder'];
+    for (const id of SCOPED) {
       const seg = src.split(`id: '${id}'`)[1]?.split("registerTool({")[0] ?? '';
       expect(seg, `${id} 的注册段找不到（名册钉失效）`).toBeTruthy();
-      expect(seg, `${id} 的 handler 没吃 argUriInRoot＝围栏被绕过/没继承`).toContain('argUriInRoot(');
+      expect(seg, `${id} 的 handler 没吃 argUriScoped＝分域判定被绕过`).toContain('argUriScoped(');
     }
-    // 颗数对账：7 颗工具 8 处调用（fs.move 围 src＋destDir 两颗）——少一处当场红
-    expect(src.match(/argUriInRoot\(/g)?.length, '围栏调用颗数变了（fs.move 是两颗：src 与 destDir 同罪）').toBe(8);
+    // 颗数对账：7 颗工具 8 处调用（fs.move 判 src＋destDir 两颗）——少一处当场红
+    expect(src.match(/argUriScoped\(/g)?.length, '分域判定调用颗数变了（fs.move 是两颗：src 与 destDir 同判）').toBe(8);
   });
 
   it('headless 全链：agent 形状的字符串实参走 fs.move——绑定随迁 + bindingsChanged 广播', async () => {

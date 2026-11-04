@@ -295,27 +295,37 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(r.result.surfacesGlobal.mcp).toBe(true);
     expect(r.result.projectRoot).toBe('D:/p');
   });
-  // D1（2026-11-04 扩展 MCP 面审计）：写类 fs 工具全部 requiresApproval:false＝agent 零人手直达，
-  // 而 uri/dir/destDir 实参经 argUri 原样放行绝对路径、实现体零 root 判定＝工程根围栏形同虚设。
-  // 这两格＝"请求→响应原文"的可复现拒单证据（MCP 面，发现缺陷的那一端）。
-  it('D1① 绝对路径拒单：fs.move 源在工程外 → BAD_ARGS＋明说"绝对路径在工程外"（⛔ 静默搬人文件）', async () => {
-    const r = await line({ id: 30, tool: 'fs.move', args: { src: 'D:/other/secret.v', destDir: 'D:/p' } });
-    expect(r.ok, `工程外绝对路径竟被放行：${JSON.stringify(r)}`).toBe(false);
-    expect(r.code).toBe('BAD_ARGS');
-    expect(r.message, '拒单要说出是哪一种坏形状（绝对／穿越两脸⛔ 折一句泛话）').toContain('绝对路径且在工程外');
-    expect(r.message).toContain('src');
-    expect(r.hint, '拒单自带下一步（错误契约 v2）').toBeTruthy();
-    // destDir 那颗同样围（把工程内文件搬进工程外目录＝偷出去）
-    const r2 = await line({ id: 31, tool: 'fs.move', args: { src: 'D:/p/top.v', destDir: 'C:/Windows/Temp' } });
-    expect(r2.code, 'destDir 在工程外也得拒').toBe('BAD_ARGS');
-    expect(r2.message).toContain('destDir');
+  // D1（2026-11-04 扩展 MCP 面审计 → **用户拍板改判**）：工程外读写＝逃生舱，有意为之
+  // （让 agent 产出普通文档），⛔ 当漏洞围栏。唯一拒绝面＝灾难级黑名单；谨慎用户可关
+  // verilogViz.mcp.allowOutsideProject 退回围栏。破坏性操作（rename/move/import）的
+  // 工程外 HITL 在 R3 那颗证人（extensionHost 自检·D1-改）。
+  it('D1① 逃生舱：工程外常规目标（`D:/other`）默认放行——这是产品设计，⛔ 再当漏洞', async () => {
+    vscode.seedText('D:/other/docs/note.md', 'hello');
+    const r = await line({ id: 30, tool: 'fs.duplicateFile', args: { uri: 'D:/other/docs/note.md' } });
+    expect(r.ok, `工程外常规目标该放行（逃生舱）：${JSON.stringify(r)}`).toBe(true);
+    expect(String(r.result.uri)).toContain('D:/other/docs/');
   });
-  it('D1② 工程外相对路径拒单：`../` 逃逸 → BAD_ARGS＋明说"穿出工程根"（⛔ joinPath 规范化后真逃出）', async () => {
-    const r = await line({ id: 32, tool: 'fs.createFolder', args: { dir: '../outside', name: 'x' } });
-    expect(r.ok, `../ 逃逸竟被放行：${JSON.stringify(r)}`).toBe(false);
-    expect(r.code).toBe('BAD_ARGS');
-    expect(r.message).toContain('穿出工程根');
-    expect(r.message).toContain('../outside');
+  it('D1② 灾难级黑名单：盘符根／系统目录／主目录根本身一律 BAD_ARGS（开关开不开都拒）；开关关掉＝退回围栏', async () => {
+    const windir = String(process.env.SystemRoot || 'C:/Windows').replace(/\\/g, '/');
+    for (const [dir, face] of [
+      ['D:/', '盘符根本身'],
+      [`${windir}/System32`, '系统目录'],
+    ] as const) {
+      const r = await line({ id: 31, tool: 'fs.createFolder', args: { dir, name: 'x' } });
+      expect(r.ok, `${dir} 竟被放行＝黑名单漏了`).toBe(false);
+      expect(r.code).toBe('BAD_ARGS');
+      expect(r.message, `${dir} 那张脸`).toContain(face);
+      expect(r.message).toContain('逃生舱');
+    }
+    // 开关关掉 ⇒ 常规工程外也拒（围栏模式），工程内照放（对照）
+    vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = false;
+    vscode.seedText('D:/other/docs/note.md', 'hello');
+    const off = await line({ id: 32, tool: 'fs.duplicateFile', args: { uri: 'D:/other/docs/note.md' } });
+    expect(off.code, '开关关着工程外该拒').toBe('BAD_ARGS');
+    expect(off.message).toContain('allowOutsideProject');
+    vscode.seedText('D:/p/top.v', 'module top; endmodule\n');
+    const inside = await line({ id: 33, tool: 'fs.duplicateFile', args: { uri: 'D:/p/top.v' } });
+    expect(inside.ok, '围栏模式误伤工程内合法调用').toBe(true);
   });
 });
 
@@ -474,8 +484,8 @@ describe('D2／D3（2026-11-04 扩展 MCP 面审计）：下游断连形态与�
   const BRIDGE = path.join(ROOT, 'mcp', 'mcp-server.cjs');
   type Row = { id: number | null; result?: unknown; error?: { code: number; message: string } };
 
-  /** 起真桥进程连到 `server` 那颗假宿主管，喂 lines，有界收 want 颗回包后交回（名册 490/492 口径）。 */
-  async function runBridge(server: net.Server, project: string, lines: string[], want: number, budgetMs = 9000) {
+  /** 起真桥进程连到 project 那颗假宿主管，喂 lines，有界收 want 颗回包后交回（名册 490/492 口径）。 */
+  async function runBridge(project: string, lines: string[], want: number, budgetMs = 9000) {
     const child = spawn(process.execPath, [BRIDGE, '--project', project], { stdio: ['pipe', 'pipe', 'pipe'] });
     const rows: Row[] = [];
     let stderr = '';
@@ -519,7 +529,7 @@ describe('D2／D3（2026-11-04 扩展 MCP 面审计）：下游断连形态与�
     await new Promise<void>((res, rej) => { server.once('error', rej); server.listen(pipeNameFor(project), () => res()); });
     try {
       // sys.listTools 那一枪也吃同一副半行脸（catch 兜底继续）＋tools/call 本体一枪＝同一缺陷打两回
-      const { rows } = await runBridge(server, project, [
+      const { rows } = await runBridge(project, [
         JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'fs.rename', arguments: { uri: 'a.v', newName: 'b.v' } } }),
         JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'ping' }),
       ], 2);

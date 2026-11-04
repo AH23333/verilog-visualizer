@@ -26,7 +26,8 @@ import { badTypePaths, type SchemaNode } from '../../shared/apiProbe';
 import { verdictFor } from '../../shared/apiVerdicts';
 import { approvalFacts, renderApprovalFacts } from '../../shared/approvalFacts';   // R224／#162：审批那行的事实主人（两壳同吃）
 import { rollbackNoteOf } from '../../shared/rollbackFacts';   // #178 第一件：回退点那句的唯一主人
-import { rootRel } from './verilogDomain';   // argUriInRoot 的根内/根外判据主人（⛔ 第二份 path.relative）
+import { rootRel } from './verilogDomain';   // argUriScoped 的工程内/外判据主人（⛔ 第二份 path.relative）
+import * as os from 'os';   // argUriScoped 的灾难黑名单：主目录根现算
 import { t } from './i18n';
 
 export type ToolSurface = 'ui' | 'rpc' | 'mcp' | 'cli';
@@ -279,32 +280,55 @@ export function argUri(v: unknown, root?: vscode.Uri): vscode.Uri {
   return vscode.Uri.file(s);
 }
 
-/** argUri ＋**工程根围栏**（扩展 MCP 面审计 D1，2026-11-04）：`argUri` 只负责"折出一颗 Uri"——
- *  绝对路径原样放行、`../` 经 joinPath 规范化后真能穿出根，而 fs 写类那一族
- *  （rename/move/duplicate/import/create，全部 requiresApproval:false＝agent 零人手直达）
- *  实现体里零 root 判定 ⇒ agent 一发
- *  `fs.move {src:"C:/Windows/…", destDir:"."}` 就能动工程外的文件。writeSourceText（toolsFs）早就有
- *  同一道三态拒，本颗把它上提到与 argUri 并排的位置——**任何新增带路径实参的工具拿路径时，
- *  两颗 helper 并排在眼前，默认该吃这颗**（只改 argUri 一处＝读类工具被误伤＋新工具照旧裸奔）。
- *  三态（与 rootRel 的口径一一对应）：
- *    · 工程内 ⇒ 原样放行；
- *    · 工程外绝对路径 ⇒ BAD_ARGS，明说"绝对路径在工程外"；
- *    · `../` 相对逃逸 ⇒ BAD_ARGS，明说"穿出工程根"（两种原因⛔ 折成一句泛话，R187 同口径）。
+/** `argUriScoped` 的判定结果：uri＝折出的目标；outside＝工程外（绝对路径或 `../` 逃逸折到根外）；
+ *  rel＝rootRel 折出的根相对名（工程外＝绝对形状）。 */
+export interface ScopedUri { uri: vscode.Uri; outside: boolean; rel: string }
+
+/** 灾难级目标黑名单（逃生舱的**唯一拒绝面**，2026-11-04 用户拍板清单）：
+ *    · 盘符根本身（`C:\`）・用户主目录根本身——只挡**等值**（其下子目录照常放行）；
+ *    · Windows 目录（%SystemRoot%，System32 被它的前缀含着）・Program Files(*)——等值或**在其之下**。
+ *  桌面/文档/下载等常用目录必须放行（用户原话）。⛔ 再扩——每加一颗都要过用户。 */
+function disasterDirOf(fsPath: string): string | undefined {
+  const norm = fsPath.replace(/\\/g, '/').replace(/\/+$/, '');
+  if (/^[a-zA-Z]:$/.test(norm)) return `${norm}/（盘符根本身）`;
+  const lower = norm.toLowerCase();
+  const home = os.homedir().replace(/\\/g, '/').replace(/\/+$/, '');
+  if (home && lower === home.toLowerCase()) return `${home}（用户主目录根本身）`;
+  const sysRoots = [process.env.SystemRoot, process.env.ProgramFiles, process.env['ProgramFiles(x86)']]
+    .filter((s): s is string => !!s)
+    .map((s) => s.replace(/\\/g, '/').replace(/\/+$/, ''));
+  for (const r of sysRoots) {
+    const rl = r.toLowerCase();
+    if (lower === rl || lower.startsWith(rl + '/')) return `${r}/（系统目录）`;
+  }
+  return undefined;
+}
+
+/** argUri ＋**工程外分域**（2026-11-04 用户拍板，推翻同日早些时候的"工程根围栏"）：
+ *  工程外读写＝**逃生舱，有意为之**（让 agent 能产出普通文档等工程外产物）——
+ *  ⛔ 当漏洞再围栏（docs/MCP_SERVER.md「工程外读写」一节钉着这句）。
+ *  三态：
+ *    · 工程内 ⇒ 原样放行（outside:false）；
+ *    · 工程外 ⇒ **默认放行**（outside:true；伴随 UI 提示＋审计标记＋破坏性操作 HITL，见
+ *      executeTool 的 outsideProject 臂与本表的 approvalWhen 钩子）；谨慎用户可把
+ *      `verilogViz.mcp.allowOutsideProject` 关掉 ⇒ 退回围栏模式（BAD_ARGS）；
+ *    · 灾难级目标（黑名单）⇒ 一律 BAD_ARGS，开关开不开都拒。
  *  ⚠ 判据唯一主人＝`rootRel`（根外折回绝对形状）——这里⛔ 再写第二份 path.relative。 */
-export function argUriInRoot(v: unknown, root: vscode.Uri, toolId: string, argName = 'uri'): vscode.Uri {
+export function argUriScoped(v: unknown, root: vscode.Uri, toolId: string, argName = 'uri'): ScopedUri {
   const uri = argUri(v, root);
   const rel = rootRel(root, uri);
   const outside = rel.startsWith('..') || rel.startsWith('/') || /^[a-zA-Z]:/.test(rel);
-  if (!outside) return uri;
-  // 分流文案只看原始输入形状（行为判据在上面那颗，唯一）：绝对形打进来的＝"绝对路径在工程外"；
-  // 相对串折到根外的＝"../ 穿越"。abs 形判定与 argUri 内同一颗正则（仅用于选文案，⛔ 影响放行）。
-  const raw = String(v ?? '').trim();
-  const absLike = /^file:\/\//i.test(raw) || /^[a-zA-Z]:[\\/]/.test(raw) || raw.startsWith('\\\\') || raw.startsWith('//')
-    || /^\/[a-zA-Z]:[\\/]/.test(raw) || (process.platform !== 'win32' && raw.startsWith('/'));
-  throw new ToolError('BAD_ARGS',
-    absLike
-      ? `[API_BAD_ARGS] ${toolId} 没动：${argName} 是绝对路径且在工程外（${rel}）`
-      : `[API_BAD_ARGS] ${toolId} 没动：${argName} 借 ../ 穿出工程根（${raw} → ${rel}）`,
-    '',
-    '这颗工具只动当前工程内的文件——给根相对名（如 top.v、tb/counter.v）；要动工程外的文件，先把那个文件夹开成工作区');
+  if (!outside) return { uri, outside: false, rel };
+  const disaster = disasterDirOf(uri.fsPath);
+  if (disaster) {
+    throw new ToolError('BAD_ARGS',
+      `[API_BAD_ARGS] ${toolId} 没动：${argName} 指着灾难级目标 ${disaster}（${rel}）——逃生舱不开到这里`, '',
+      '桌面/文档/下载等常用目录照常放行；要动系统目录请用操作系统自己的工具，⛔ 经过 agent');
+  }
+  if (vscode.workspace.getConfiguration('verilogViz').get<boolean>('mcp.allowOutsideProject') === false) {
+    throw new ToolError('BAD_ARGS',
+      `[API_BAD_ARGS] ${toolId} 没动：${argName} 在工程外（${rel}）而 verilogViz.mcp.allowOutsideProject 关着`, '',
+      '把 verilogViz.mcp.allowOutsideProject 开回 true（缺省开＝逃生舱），或改用工程内路径');
+  }
+  return { uri, outside: true, rel };
 }

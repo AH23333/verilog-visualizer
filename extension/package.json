@@ -913,6 +913,11 @@
           "type": "boolean",
           "default": false,
           "markdownDescription": "%vv.config.verilogViz.agent.allowShell%"
+        },
+        "verilogViz.mcp.allowOutsideProject": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%vv.config.verilogViz.mcp.allowOutsideProject%"
         }
       }
     },

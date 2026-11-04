@@ -6,7 +6,7 @@
 // ref/requiresApproval）一一对齐——apiDoc.test 钉死孤儿，docs/API_REFERENCE.md 生成防漂移。
 // ============================================================================
 import * as vscode from 'vscode';
-import { registerTool, argUri, argUriInRoot, ToolError } from './toolRegistry';
+import { registerTool, argUri, argUriScoped, ToolError } from './toolRegistry';
 import { broadcastBindingsChanged, projectRoot } from './dispatch';
 import { rootRel } from './verilogDomain';
 import { writeWithSnapshotFs } from './snapshots';   // R280／#179
@@ -37,7 +37,7 @@ export function registerFilesystemTools(): void {
     id: 'fs.rename', title: '重命名', description: '重命名文件或目录；绑定值/`宿主::`前缀键/根表 circuits 随迁（G1）。输入经单段消毒（`../` 无法逃出工作区）。名字无效/与现名相同/目标被占用 ⇒ 报错（⛔ 静默 ok:false）。',
     schema: { type: 'object', properties: { uri: { type: 'string', description: '目标文件/目录（根相对或 fsPath/file: uri）' }, newName: { type: 'string', description: '新名字（单段）' } }, required: ['uri', 'newName'] },
     handler: async (ctx, a) => {
-      const target = await renameEntry(ctx, argUriInRoot(a.uri, projectRoot(ctx), 'fs.rename'), String(a.newName ?? ''));
+      const target = await renameEntry(ctx, argUriScoped(a.uri, projectRoot(ctx), 'fs.rename').uri, String(a.newName ?? ''));
       // ⚠ 这两种下落**就是**实参问题（重名/无效名），⛔ 裸抛——执行器会把裸抛折成
       //   `[API_HANDLER_ERROR]`＋hint"这颗工具内部炸了（不是你的实参问题）"（toolRegistry.ts:192-195），
       //   那句话会把 agent 推向"查工具内部/原样重试"，而真因是目标名被占用（R168）。
@@ -55,7 +55,7 @@ export function registerFilesystemTools(): void {
     schema: { type: 'object', properties: { src: { type: 'string', description: '源文件/目录' }, destDir: { type: 'string', description: '目标目录' } }, required: ['src', 'destDir'] },
     handler: async (ctx, a) => {
       // 两颗都围（D1）：src 在工程外＝把别人的文件搬走（move 会删源），与 destDir 同罪
-      const target = await moveToFile(ctx, argUriInRoot(a.src, projectRoot(ctx), 'fs.move', 'src'), argUriInRoot(a.destDir, projectRoot(ctx), 'fs.move', 'destDir'));
+      const target = await moveToFile(ctx, argUriScoped(a.src, projectRoot(ctx), 'fs.move', 'src').uri, argUriScoped(a.destDir, projectRoot(ctx), 'fs.move', 'destDir').uri);
       if (!target) {
         throw new ToolError('BAD_REQUEST', '[API_BAD_REQUEST] fs.move 没执行：目标已占用、目录移进自己子树，或原地移动', '',
           '换个目标目录，或先看 fs.delete／重名让位（(n) 由本工具自动加，⛔ 覆盖别人的文件）');
@@ -79,7 +79,7 @@ export function registerFilesystemTools(): void {
     id: 'fs.duplicateFile', title: '创建文件副本', description: '同目录 (n) 序号复制；副本角色不随（默认 circuit）。',
     schema: { type: 'object', properties: { uri: { type: 'string' } }, required: ['uri'] },
     handler: async (ctx, a) => {
-      const copy = await duplicateFile(ctx, argUriInRoot(a.uri, projectRoot(ctx), 'fs.duplicateFile'));
+      const copy = await duplicateFile(ctx, argUriScoped(a.uri, projectRoot(ctx), 'fs.duplicateFile').uri);
       return { ok: true, ...uriOut(copy) };       // R168：副本名带 (n)，只有这里知道最终名
     },
   });
@@ -88,7 +88,7 @@ export function registerFilesystemTools(): void {
     id: 'fs.duplicateFolder', title: '复制文件夹', description: '递归复制 `x`→`x 副本 (n)`；副本含 .djs 时自动配绑定表。',
     schema: { type: 'object', properties: { uri: { type: 'string' } }, required: ['uri'] },
     handler: async (ctx, a) => {
-      const copy = await duplicateFolder(ctx, argUriInRoot(a.uri, projectRoot(ctx), 'fs.duplicateFolder'));
+      const copy = await duplicateFolder(ctx, argUriScoped(a.uri, projectRoot(ctx), 'fs.duplicateFolder').uri);
       return { ok: true, ...uriOut(copy) };       // R168：`x 副本 (n)` 这颗名只有实现里知道
     },
   });
@@ -109,7 +109,7 @@ export function registerFilesystemTools(): void {
       // exts 双形态收货：JSON 数组（agent 正形态）或 csv 串（容错）
       const exts = Array.isArray(a.exts) ? a.exts.map(String) : (a.exts ? String(a.exts).split(',') : undefined);
       // ⚠ 只围 destDir（D1）：sources 天然在工程外——这颗工具的语义就是把外部文件复制进来
-      const r = await importFromUris(ctx, argUriInRoot(a.destDir, projectRoot(ctx), 'fs.import', 'destDir'), sources, exts);
+      const r = await importFromUris(ctx, argUriScoped(a.destDir, projectRoot(ctx), 'fs.import', 'destDir').uri, sources, exts);
       if (r.written.length) broadcastBindingsChanged();
       return r;
     },
@@ -146,7 +146,7 @@ export function registerFilesystemTools(): void {
       required: ['name'],
     },
     handler: async (ctx, a) => {
-      const dir = a.dir ? argUriInRoot(a.dir, projectRoot(ctx), 'fs.createFile', 'dir') : projectRoot(ctx);
+      const dir = a.dir ? argUriScoped(a.dir, projectRoot(ctx), 'fs.createFile', 'dir').uri : projectRoot(ctx);
       const uri = a.kind === 'sandbox'
         ? await createSandboxFile(ctx, dir, String(a.name ?? ''))
         : await createVerilogFile(ctx, dir, String(a.name ?? ''));
@@ -159,7 +159,7 @@ export function registerFilesystemTools(): void {
     id: 'fs.createFolder', title: '新建文件夹', description: '段级消毒（`..` 逃逸死掉）+递归建目录（可含子路径）。',
     schema: { type: 'object', properties: { dir: { type: 'string' }, name: { type: 'string', description: '可含子路径' } }, required: ['name'] },
     handler: async (ctx, a) => {
-      const dir = a.dir ? argUriInRoot(a.dir, projectRoot(ctx), 'fs.createFolder', 'dir') : projectRoot(ctx);
+      const dir = a.dir ? argUriScoped(a.dir, projectRoot(ctx), 'fs.createFolder', 'dir').uri : projectRoot(ctx);
       return uriOut(await createFolder(ctx, dir, String(a.name ?? '')));
     },
   });
