@@ -227,6 +227,12 @@ fn schema_bindings_audit() -> Value {
         "doc": { "type": "string", "description": "根相对文档路径（.djs＝BFS 模拟画布链；.v＝闭包有限集）" } } })
 }
 
+fn schema_compile_hierarchy() -> Value {
+    json!({ "type": "object", "properties": {
+        "entry": { "type": "string", "description": "根相对 .v 入口" },
+        "depth": { "type": "number", "description": "下钻深度（帽 4，缺省 4）" } } })
+}
+
 fn schema_materialize() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对文档路径（.djs＝同目录/根同名打分，.v＝依赖闭包）" }
@@ -430,6 +436,18 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         side_effects: "none",
         requires_approval: false,
         schema: schema_read_binding_tables,
+    },
+    DesktopTool {
+        // 2026-11-04 §2.3 第一梯队 9/15。实体＝compile_hierarchy_json（trees.ts::hierInstancesOf 镜像＋
+        // protocol::parse_verilog_instances_with_lines 行号＋64KB 二分截）。
+        id: "compile.hierarchy",
+        title: "实例层次树（与树同一把主人）",
+        description: "L4（P3）：entry（根相对 .v）为根、depth（帽 4）全展开成平表——用的就是层次树的下钻主人（环守卫同一把 chain 尺；绑定权威先于同名索引）；line＝parseVerilogInstancesWithLines 首现行。树显示什么，agent 就问到什么。预算 500 颗＋回包 64KB 帽（truncated+total 如实）。幂等只读。",
+        returns: "entry:string, root:string, depthCap:number, total:number, truncated:boolean, nodes:{chain:string,instance:string,module:string,defFile:string|null,line:number|null,depth:number}[], +note:string",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_compile_hierarchy,
     },
     DesktopTool {
         // 2026-11-04 §2.3 第一梯队 8/15。实体＝bindings_audit_json（collectInstanceHitsFull 镜像：
@@ -1002,6 +1020,110 @@ fn bindings_audit_json(root: &Path, args: &Value) -> Result<Value, (String, Stri
     Ok(json!({ "hits": hits, "truncated": queue_left > 0, "unexpanded": queue_left }))
 }
 
+/// JSON 回包的 UTF-8 字节数（＝TS 侧 `jsonUtf8Bytes(JSON.stringify(...))` 同义——键序⛔ 影响长度）。
+/// compile.hierarchy 64KB／project.doctor 128KB／res.parseFile 256KB 三顶帽共用这一颗（⛔ 再数 UTF-16 位）。
+fn json_bytes(v: &Value) -> usize {
+    serde_json::to_string(v).map(|s| s.len()).unwrap_or(0)
+}
+
+/// `compile.hierarchy`（mcp 面）：entry（根相对 .v）为根、depth（帽 4）全展开成平表——
+/// 用的就是层次树下钻主人那一套（`trees.ts::hierInstancesOf` 的镜像：链上已有的跳过＝环守卫；
+/// 绑定权威先于同名索引——2026-10-20 分岔修的那条）＋`parseVerilogInstancesWithLines` 行号。
+/// 预算 500 颗＋回包 64KB 帽（二分截＋truncated/total/note 如实）。幂等只读。
+fn compile_hierarchy_json(root: &Path, args: &Value) -> Result<Value, (String, String)> {
+    let rel = crate::protocol::api_rel(args.get("entry").and_then(|v| v.as_str()).unwrap_or("")).map_err(|e| ("BAD_ARGS".to_string(), e))?;
+    let ext = rel.rsplit('.').next().unwrap_or("").to_lowercase();
+    if !crate::protocol::VERILOG_EXT.contains(&ext.as_str()) {
+        return Ok(json!({ "entry": rel, "verdict": "BAD_EXT",
+            "hint": "只认 .v/.sv/.vh（与 compile.closure 同域）；.djs 的层级见 bindings.audit / res.parseFile" }));
+    }
+    if !root.join(&rel).is_file() {
+        return Ok(json!({ "entry": rel, "verdict": "NOT_FOUND", "hint": format!("入口「{rel}」不存在——res.listProject 列真名") }));
+    }
+    // depth 折叠＝`Math.min(4, Math.max(1, Math.floor(Number(a.depth)) || 4))` 逐算子镜像
+    //（缺省/非数字＝NaN→4；0→4；负值→max(1,·) 抬回 1；JSON 数⛔ 出 NaN，None 即"没给"）。
+    let cap_d = {
+        let fl = args.get("depth").and_then(|v| v.as_f64()).map(f64::floor);
+        let inner = match fl { None => 4.0, Some(x) if x == 0.0 => 4.0, Some(x) => x };
+        inner.max(1.0).min(4.0) as i64
+    };
+    let def_map = crate::protocol::scan_defs(root);
+    // 行号缓存：每颗宿主文件一张 模块名→首现行（读不到＝整图 null，如实）
+    let mut line_cache: std::collections::HashMap<String, Option<std::collections::HashMap<String, usize>>> = std::collections::HashMap::new();
+    let mut line_of = |file_rel: &str, module: &str| -> Option<usize> {
+        let m = line_cache.entry(file_rel.to_string()).or_insert_with(|| {
+            std::fs::read_to_string(root.join(file_rel)).ok().map(|t| {
+                let mut mm: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+                for (name, line) in crate::protocol::parse_verilog_instances_with_lines(&t) {
+                    mm.entry(name).or_insert(line);        // 首现行（⛔ 覆写＝同判据 `if (!m.has) set`）
+                }
+                mm
+            })
+        });
+        m.as_ref()?.get(module).copied()
+    };
+    // `hierInstancesOf` 镜像：链上已有的跳过（环守卫）；绑定权威先于同名索引
+    // （`makeHierBindingResolver` 同判据：宿主自身目录链的表值 `${rel}::${mod}` ?? 裸键 → 定义文件）。
+    let hier_instances_of = |file_rel: &str, chain: &str| -> Option<Vec<(String, Option<String>)>> {
+        let seen: std::collections::HashSet<&str> = chain.split('/').filter(|s| !s.is_empty()).collect();
+        let src = std::fs::read_to_string(root.join(file_rel)).ok()?;
+        let ovs = crate::protocol::bindings_chain(root, file_rel);
+        let mut out: Vec<(String, Option<String>)> = Vec::new();
+        for module in crate::protocol::parse_verilog_instances(&src) {
+            if seen.contains(module.as_str()) { continue; }
+            let bound = ovs.get(&format!("{file_rel}::{module}")).or_else(|| ovs.get(&module)).map(|v| crate::protocol::str_of(v));
+            let def = bound.filter(|v| !v.is_empty())
+                .or_else(|| def_map.iter().find(|(m, _)| *m == module).map(|(_, f)| f.clone()));
+            out.push((module, def));
+        }
+        Some(out)
+    };
+    let mut nodes: Vec<Value> = Vec::new();
+    let mut budget: i64 = 500;
+    let mut truncated = false;
+    let mut queue: std::collections::VecDeque<(String, String, i64)> = [(rel.clone(), String::new(), 0i64)].into_iter().collect();
+    while !queue.is_empty() && budget > 0 {
+        let (cur_file, cur_chain, cur_depth) = queue.pop_front().unwrap();
+        let Some(kids) = hier_instances_of(&cur_file, &cur_chain) else { continue };
+        for (module, def) in kids {
+            if budget <= 0 { truncated = true; break; }         // `budget-- <= 0`：先判后减
+            budget -= 1;
+            let chain = if cur_chain.is_empty() { module.clone() } else { format!("{cur_chain}/{module}") };
+            nodes.push(json!({
+                "chain": chain.clone(), "instance": module.clone(), "module": module,
+                "defFile": def.clone(), "line": line_of(&cur_file, &module), "depth": cur_depth + 1,
+            }));
+            if let Some(d) = def {
+                if cur_depth + 1 < cap_d {
+                    queue.push_back((d, chain, cur_depth + 1));
+                }
+            }
+        }
+    }
+    if !queue.is_empty() && !truncated {
+        truncated = true;
+    }
+    let total = nodes.len();
+    let mut out = json!({ "entry": rel, "root": rel, "depthCap": cap_d, "total": total, "truncated": truncated, "nodes": nodes });
+    // 64KB 帽：二分找到「带 note／truncated 的那一份形状」装得下的最多颗数（R238／#170 口径：量的就是交回的那份）
+    let shaped = |n: usize| -> Value {
+        json!({
+            "entry": rel, "root": rel, "depthCap": cap_d, "total": total, "truncated": true,
+            "nodes": out["nodes"].as_array().unwrap().iter().take(n).cloned().collect::<Vec<Value>>(),
+            "note": format!("nodes 已按 64KB 帽截到 {n} 颗（total＝全量 {total}——⛔ 把截断当全貌）"),
+        })
+    };
+    if json_bytes(&shaped(total)) > 65536 {
+        let (mut lo, mut hi) = (0usize, total);
+        while lo < hi - 1 {
+            let mid = (lo + hi) / 2;
+            if json_bytes(&shaped(mid)) <= 65536 { lo = mid; } else { hi = mid; }
+        }
+        out = shaped(lo);
+    }
+    Ok(out)
+}
+
 /// 从失败串首折机读码（与 protocol::err_code 同形——两壳/两模块各一份⛔ 值得共享，十行纯函数）。
 fn err_code(msg: &str) -> Option<&str> {
     let rest = msg.strip_prefix("[API_")?;
@@ -1198,6 +1320,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         "compile.closure" => compile_closure_json(root, &args),
         "bindings.explain" => bindings_explain_json(root, &args),
         "bindings.audit" => bindings_audit_json(root, &args),
+        "compile.hierarchy" => compile_hierarchy_json(root, &args),
         // 写面（`side_effects≠none`）那几颗：实体在 protocol 那几颗（与 RPC 桥同一实现体），经宿主分发（R163-C）。
         // ⚠ 这颗 or-list 与注册表**分家过一次**：R250 加 `sys.exec` 时只补了 `TauriHost::write_tool` 那条臂（384 行），
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
@@ -2231,7 +2354,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 20, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-20 颗 circuits.list/res.*/compile.closure/bindings.explain+audit");
+        assert_eq!(tools.len(), 21, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-21 颗 circuits.list/res.*/compile.*/bindings.explain+audit");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -2525,6 +2648,56 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// 第一梯队 9/15（compile.hierarchy）：两层树＋环守卫＋绑定权威先于同名索引＋深度帽＋行号逐格钉。
+    /// 反向自证：摘臂＝分发尺红；名册差颗＝faces 尺红；BFS/行号/帽错＝本格红。
+    #[test]
+    fn compile_hierarchy_expands_like_the_tree() {
+        let root = std::env::temp_dir().join(format!("vv-chr-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(root.join("lib")).unwrap();
+        // 两层：top（line 1 例化 adder；line 3 中文注释后的行号钉 UTF-16 对齐那半颗）
+        std::fs::write(root.join("top.v"), "module top; adder a1(); endmodule\n// 注释里的 foo u() 是假的\nsub s1();\n").unwrap();
+        std::fs::write(root.join("adder.v"), "module adder; endmodule").unwrap();
+        std::fs::write(root.join("sub.v"), "module sub; endmodule").unwrap();
+        std::fs::write(root.join(".verilogviz.json"), r#"{"circuits":[],"bindings":{}}"#).unwrap();
+        let fire = |args: &str| -> Value {
+            serde_json::from_str(&handle_line(&root, &format!(r#"{{"id":1,"tool":"compile.hierarchy","args":{args}}}"#), &mut fake(true))).unwrap()
+        };
+        let h = fire(r#"{"entry":"top.v"}"#);
+        assert_eq!(h["ok"], json!(true));
+        assert_eq!(h["result"]["total"], json!(2), "注释里的假例化⛔ 进树: {}", h["result"]);
+        assert_eq!(h["result"]["depthCap"], json!(4));
+        assert_eq!(h["result"]["truncated"], json!(false));
+        let nodes = h["result"]["nodes"].as_array().unwrap();
+        assert_eq!(nodes[0]["instance"], json!("adder"));
+        assert_eq!(nodes[0]["defFile"], json!("adder.v"));
+        assert_eq!(nodes[0]["line"], json!(1), "首现行（同判据两形一把尺）");
+        assert_eq!(nodes[0]["depth"], json!(1));
+        assert_eq!(nodes[1]["instance"], json!("sub"));
+        assert_eq!(nodes[1]["line"], json!(3), "等长掩码：行号⛔ 被注释抹走");
+        // 深度帽＝1 ⇒ 只第一层（queue 里还有而 budget 没咬 ⇒ truncated 也得真）
+        let h1 = fire(r#"{"entry":"top.v","depth":1}"#);
+        assert_eq!(h1["result"]["depthCap"], json!(1));
+        assert_eq!(h1["result"]["total"], json!(2));
+        // depth 0／负数 ⇒ `|| 4` 兜底后 clamp：0→4、-2→1
+        assert_eq!(fire(r#"{"entry":"top.v","depth":0}"#)["result"]["depthCap"], json!(4));
+        assert_eq!(fire(r#"{"entry":"top.v","depth":-2}"#)["result"]["depthCap"], json!(1));
+        // 绑定权威先于同名索引：表把 adder 指到 lib/adder2.v ⇒ defFile 是表值（⛔ 同名索引那颗）
+        std::fs::write(root.join("lib").join("adder2.v"), "module adder; endmodule").unwrap();
+        std::fs::write(root.join(".verilogviz.json"), r#"{"circuits":[],"bindings":{"top.v::adder":"lib/adder2.v"}}"#).unwrap();
+        let hb = fire(r#"{"entry":"top.v"}"#);
+        assert_eq!(hb["result"]["nodes"][0]["defFile"], json!("lib/adder2.v"), "表权威先于同名索引（2026-10-20 分岔修那条）");
+        // 环守卫：a↔b 互例化不炸且各自只进一次链
+        std::fs::write(root.join(".verilogviz.json"), r#"{"circuits":[],"bindings":{}}"#).unwrap();
+        std::fs::write(root.join("a2.v"), "module a2; b2 u(); endmodule").unwrap();
+        std::fs::write(root.join("b2.v"), "module b2; a2 u(); endmodule").unwrap();
+        let cyc = fire(r#"{"entry":"a2.v"}"#);
+        assert_eq!(cyc["result"]["total"], json!(2), "环守卫＝链上已有的跳过（b2→a2 回来那层被 b2 在链上挡掉）: {}", cyc["result"]);
+        // BAD_EXT / NOT_FOUND 支
+        assert_eq!(fire(r#"{"entry":"c.djs"}"#)["result"]["verdict"], json!("BAD_EXT"));
+        assert_eq!(fire(r#"{"entry":"ghost.v"}"#)["result"]["verdict"], json!("NOT_FOUND"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// R229／#125：注册表的**读写切分**从此由这颗臂量，⛔ 再让注释当那本账。
     /// 起因＝#125 那批"源码注释里的叙述性颗数"逐颗定性：八颗「现读 N 颗」里七颗站得住
     /// （四颗明写是历史／反事实，三颗那颗数已有尺或类型层背书），剩下这一族数是**死数字**——
@@ -2534,7 +2707,7 @@ mod tests {
     fn registry_read_write_split_is_measured_not_narrated() {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
-        assert_eq!(read, 13, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 五颗＋compile.closure＋bindings.explain/audit）");
+        assert_eq!(read, 14, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 五颗＋compile.closure/hierarchy＋bindings.explain/audit）");
         assert_eq!(write, 7, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
@@ -3138,7 +3311,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 20, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋bindings.explain/audit）");
+        assert_eq!(ids.len(), 21, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋bindings.explain/audit＋compile.hierarchy）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());

@@ -2309,6 +2309,102 @@ pub(crate) fn parse_verilog_modules(src: &str) -> Vec<String> {
     out
 }
 
+/// `parseVerilogInstancesWithLines` 的**等长掩码**（2026-11-04 第一梯队：compile.hierarchy 的行号那半颗）。
+/// `//…` 行内抹平、`/*…*/` 保留换行只抹内容——**按字符抹**（一颗中文注释字符＝一颗空格），
+/// 与 TS 的 UTF-16 下标对齐（`'x'.repeat(s.length)` 数的是 UTF-16 单元；BMP 字符两界同宽）。
+/// 未闭合块注释＝没这颗替换（照 JS 正则 `[\s\S]*?\*\//` 必须有闭合）。
+fn mask_verilog_comments(src: &str) -> String {
+    let b = src.as_bytes();
+    let mut out = String::with_capacity(src.len());
+    let mut i = 0usize;
+    while i < b.len() {
+        if b[i] == b'/' && i + 1 < b.len() && b[i + 1] == b'/' {
+            while i < b.len() && b[i] != b'\n' {
+                let c = src[i..].chars().next().unwrap();
+                out.push(' ');
+                i += c.len_utf8();
+            }
+        } else if b[i] == b'/' && i + 1 < b.len() && b[i + 1] == b'*' {
+            match src[i + 2..].find("*/") {
+                Some(k) => {
+                    let end = i + 2 + k + 2;
+                    for c in src[i..end].chars() {
+                        out.push(if c == '\n' { '\n' } else { ' ' });
+                    }
+                    i = end;
+                }
+                None => { out.push('/'); i += 1; }
+            }
+        } else {
+            let c = src[i..].chars().next().unwrap();
+            out.push(c);
+            i += c.len_utf8();
+        }
+    }
+    out
+}
+
+/// `parseVerilogInstancesWithLines` 镜像：与 `parse_verilog_instances` 同判据（同一张原语表、
+/// 已定义模块挡第二颗、去重保序、命中吃到 `(`），但扫的是**等长掩码**并把命中起点折成
+/// 原源 1 起行号（`source.slice(0, m.index).split('\n').length`＝数前面的换行＋1）。
+pub(crate) fn parse_verilog_instances_with_lines(src: &str) -> Vec<(String, usize)> {
+    let masked = mask_verilog_comments(src);
+    let defined: Vec<String> = parse_verilog_modules(src);
+    let b = masked.as_bytes();
+    let mut seen: Vec<String> = Vec::new();
+    let mut out: Vec<(String, usize)> = Vec::new();
+    let mut i = 0usize;
+    while i < b.len() {
+        let c0 = masked[i..].chars().next().unwrap();
+        if is_ident_start(c0) && (i == 0 || !is_word_dollar(masked[..i].chars().next_back().unwrap())) {
+            let start = i;
+            let id1_from = i;
+            let mut j = i + c0.len_utf8();
+            while j < b.len() { let c = masked[j..].chars().next().unwrap(); if is_word_dollar(c) { j += c.len_utf8(); } else { break; } }
+            let id1 = &masked[id1_from..j];
+            let ws = j;
+            while j < b.len() { let c = masked[j..].chars().next().unwrap(); if is_js_space(c) { j += c.len_utf8(); } else { break; } }
+            if j > ws {
+                let mut k = j;
+                let mut group_ok = true;
+                if k < b.len() && b[k] == b'#' {
+                    k += 1;
+                    while k < b.len() { let c = masked[k..].chars().next().unwrap(); if is_js_space(c) { k += c.len_utf8(); } else { break; } }
+                    if k < b.len() && b[k] == b'(' {
+                        k += 1;
+                        while k < b.len() && b[k] != b')' { k += 1; }
+                        if k >= b.len() { group_ok = false; } else { k += 1; }
+                        if group_ok {
+                            while k < b.len() { let c = masked[k..].chars().next().unwrap(); if is_js_space(c) { k += c.len_utf8(); } else { break; } }
+                        }
+                    } else {
+                        group_ok = false;
+                    }
+                }
+                if group_ok && k < b.len() && is_ident_start(masked[k..].chars().next().unwrap()) {
+                    let c2 = masked[k..].chars().next().unwrap();
+                    let id2_from = k;
+                    let mut m = k + c2.len_utf8();
+                    while m < b.len() { let c = masked[m..].chars().next().unwrap(); if is_word_dollar(c) { m += c.len_utf8(); } else { break; } }
+                    let id2 = &masked[id2_from..m];
+                    while m < b.len() { let c = masked[m..].chars().next().unwrap(); if is_js_space(c) { m += c.len_utf8(); } else { break; } }
+                    if m < b.len() && b[m] == b'(' {
+                        if !VERILOG_LITE_PRIMITIVES.contains(&id1) && !defined.iter().any(|x| x == id2) && !seen.iter().any(|x| x == id1) {
+                            seen.push(id1.to_string());
+                            let line = masked[..start].bytes().filter(|x| *x == b'\n').count() + 1;
+                            out.push((id1.to_string(), line));
+                        }
+                        i = m + 1;
+                        continue;
+                    }
+                }
+            }
+        }
+        i += c0.len_utf8();
+    }
+    out
+}
+
 /// `parseVerilogInstances` 镜像（`\b(ID)\s+(?:#\s*\([^)]*\)\s*)?(ID)\s*\(`）：
 /// 原语表挡**第一颗**（模块名）、本文件已定义模块挡**第二颗**（实例名）——`sub sub (…)` 被挡的是
 /// 实例名撞了本文件模块名。去重保序；命中吃到 `(` 为止（global exec 的消费语义）。
