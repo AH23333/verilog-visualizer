@@ -112,12 +112,13 @@ describe('noticeService 订阅与 severity', () => {
     h2.dismiss();
   });
 
-  it('severity 进快照；同文案重入可就地升级', () => {
+  it('severity 进快照；审查 N2：去重键＝text+severity——同文案不同档＝两颗并存（⛔ 就地降级/升级）', () => {
     showNotice('读不出来了', { severity: 'error' });
     expect(getActiveNotices()[0].severity).toBe('error');
-    showNotice('读不出来了');   // 重入（默认 info）——同一颗，不堆第二颗
-    expect(getActiveNotices()).toHaveLength(1);
-    expect(getActiveNotices()[0].severity).toBe('info');
+    showNotice('读不出来了');   // 同文案 info＝另一颗（N2 前旧码会把 error 就地降级成 info）
+    const hits = getActiveNotices().filter((n) => n.text === '读不出来了');
+    expect(hits).toHaveLength(2);
+    expect(hits.some((n) => n.severity === 'error') && hits.some((n) => n.severity === 'info')).toBe(true);
   });
 });
 
@@ -168,19 +169,20 @@ describe('批次⑤ noticeService：action + sticky（SandboxCanvas toast 收编
     void c;
     expect(calls).toEqual(['甲']);             // 只有在场那一次真响了
   });
-  it('⑤同文案重入以最新 options 为准：action 可上可摘，sticky 转普通＝重新计时', () => {
+  it('⑤审查 N2：重入只在显式提供时覆盖——不带 action/sticky 的路过重入⛔ 抹原颗', () => {
     vi.useFakeTimers();
     const calls: string[] = [];
     showNotice('导出', { sticky: true, action: { label: '开目录', run: () => calls.push('x') } });
     expect(getActiveNotices()[0].action?.label).toBe('开目录');
-    showNotice('导出');                        // 重入不带钮不带 sticky
+    showNotice('导出');                        // 重入不带钮不带 sticky＝原样承继（N2 前旧码抹钮＋撤 sticky）
     expect(getActiveNotices()).toHaveLength(1);
-    expect(getActiveNotices()[0].action).toBeUndefined();
-    vi.advanceTimersByTime(5999);
+    expect(getActiveNotices()[0].action?.label).toBe('开目录');
+    vi.advanceTimersByTime(100_000);
+    expect(getActiveNotices()).toHaveLength(1); // sticky 没被降级成 6s 自退
+    // 显式提供才覆盖：带新钮的重入真换（摘钮能力随 N2 收窄——要摘就 dismiss 重开，⛔ 路过重入偷摘）。
+    showNotice('导出', { action: { label: '换新', run: () => calls.push('y') } });
     expect(getActiveNotices()).toHaveLength(1);
-    vi.advanceTimersByTime(1);                 // sticky 撤了＝按缺省 6000 自退
-    expect(getActiveNotices()).toHaveLength(0);
-    getActiveNotices();
+    expect(getActiveNotices()[0].action?.label).toBe('换新');
     expect(calls).toEqual([]);
   });
 });
