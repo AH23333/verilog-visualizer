@@ -1,11 +1,16 @@
 /**
- * 批次⑭／§6-B：桌面壳"在哪一扇窗打开"那条臂——最近项目／打开文件夹／重开当前根**共用**这一颗
+ * 批次⑭／⑮ §6-B：桌面壳"在哪一扇窗打开"那条臂——最近项目／打开文件夹／重开当前根**共用**这一颗
  * （决策取舍住 `shared/windowOpenMode.ts`，这里只编排"读档→（问）→记住→执行"，⛔ 各入口各写一套）。
  *
- * ⚠ 诚实回退（用户红线）：桌面壳的「本窗口打开」＝同窗换根，需 Rust 侧根交换机制
- * （`main.rs:466` 现注 project_dir 进程内不变；落地设计＝`docs/RUST_ROOT_SWAP_DESIGN_2026-11-04.md`）。
- * 落地前选中本窗＝**明示**「本窗口打开暂未支持，已在新窗口打开」再走新窗——
- * ⛔ 静默退化成新开标签、⛔ 假装"已在本窗口打开"。待根交换落地后接真（backlog §6-B）。
+ * 「本窗口打开」＝同窗换根（Rust 已落地 aef7b7f：`main.rs::swap_project_root`——原子切换，
+ * 失败＝旧根原样，⛔ 半切换）。时序（设计 §5）：closeGuard（脏文档三选一，取消＝⛔ 不换根）
+ * → 换根枪 → 成功后的重置序列住 IdeShell（root-swapped 事件腿——dockview/树/沙盒的主人在那边，
+ * ⛔ 在这里隔空摆布局）；失败按 `why` 小码出可操作文案（映射主人＝`rootSwap.ts`，单测真跑）。
+ *
+ * ⚠ 诚实回退（用户红线，⛔ 摘）：桥/命令不在场（旧壳构建、浏览器预览）＝照批次⑭ 那句「暂未支持」
+ * 明示再走新窗——⛔ 崩、⛔ 静默变新窗、⛔ 假装换根成功。另外「打开工程文件夹…」那颗框的路径由
+ * 宿主原生弹框挑、TS 查无（换根枪要具体路径）＝同走回退并说清原因（待接：需一颗回路径的选框 RPC，
+ * 挂账 backlog §6-B）。
  *
  * ⚠ 文件那一颗键（`window.openFilesInNewWindow`）：桌面壳的"从外部开一扇文件窗"归 Rust spawn 路
  * （双击 .djs／命令行带参），TS 侧查无消费臂＝⛔ 在这里假接线；决策函数照管 kind='file'（单测在案），
@@ -17,16 +22,30 @@ import { showPickWithRemember, type QuickPickItem } from './quickInput/quickInpu
 import { loadWindowOpenModes } from './windowOpenModeReader';
 import { decideOpenWindow, modeForRememberedChoice, setTopLevelJsonString, type OpenKind, type OpenWindowMode } from '../../shared/windowOpenMode';
 import { findWindowOpenSpec } from '../../shared/hostConfig';
+import { isSwapRejection, swapFailureMessage, type RootSwapOk } from './rootSwap';
 
 const SETTINGS_REL = '.vscode/settings.json';
+
+/** 同窗换根的壳侧挂钩（IdeShell 挂载即注、卸载摘——⛔ 本文件直摸 dockview，布局主人留在壳侧）。 */
+export interface RootSwapHooks {
+  /** 换根前的脏守卫：脏格走 `closePanelsGuarded`（保存/丢弃＝关格，取消或保存不成＝中止）。
+   *  回 false＝用户没点头＝⛔ 换根（干净格原样留着、旧根照常可用——⛔ 半死状态）。 */
+  guardDirtyClose: () => Promise<boolean>;
+}
+let swapHooks: RootSwapHooks | null = null;
+export function registerRootSwapHooks(hooks: RootSwapHooks | null): void { swapHooks = hooks; }
 
 export interface OpenProjectOutcome {
   /** 用户 Esc／点遮罩取消＝true＝⛔ 打开任何东西（询问框的取消＝这件事没发生，同 VS Code）。 */
   canceled: boolean;
-  /** 诚实回退那句（选中"本窗口"而换根未落地时非空）。 */
+  /** 诚实回退那句（选中"本窗口"而换根不可用/拿不到具体路径时非空）。 */
   honest?: string;
   /** 「记住我的选择」没写成时宿主/盘那句（写成了＝undefined）。 */
   rememberWhy?: string;
+  /** 换根失败那句（按 why 小码折出的可操作文案；旧根原样保留）。 */
+  swapError?: string;
+  /** 换根成功但宿主有非致命话（如「记住上次工程」没写成）——Rust 原句直上屏。 */
+  swapWarning?: string;
 }
 
 /** 把档位写回 settings.json 顶层（保形编辑；档不在＝新建一颗）。
@@ -49,6 +68,35 @@ async function rememberWindowMode(kind: OpenKind, choice: 'newWindow' | 'current
 }
 
 /**
+ * 「本窗口打开」那一臂：closeGuard → `swap_project_root` → 成功（重置走 IdeShell 的 root-swapped 事件腿）
+ * ／失败（可操作文案，旧根原样可用）／命令不在场（诚实回退再走新窗）。
+ * 回退的三种触发各说各的话：没具体路径（宿主弹框 TS 看不见）、壳挂钩不在（跑不了脏守卫）、
+ * 桥/命令缺席（旧壳）——⛔ 拿一句"暂未支持"盖三种事实。
+ */
+async function swapInCurrentWindow(root: string | undefined, out: OpenProjectOutcome): Promise<OpenProjectOutcome> {
+  const honestFallback = (why?: string): OpenProjectOutcome => {
+    desktopInvoke('vvh_open_project', root ? { root } : {});
+    out.honest = why ?? t('本窗口打开暂未支持（同窗换根待宿主侧落地），已在新窗口打开。');
+    return out;
+  };
+  if (!root) return honestFallback(t('「打开工程文件夹」的目录由宿主弹框挑，前端拿不到具体路径，已在新窗口打开。'));
+  if (!swapHooks) return honestFallback();
+  // 先脏守卫再开枪：取消＝这件事没发生（⛔ 换根、⛔ 开新窗）；勾了「记住」那句不丢。
+  if (!(await swapHooks.guardDirtyClose())) return { canceled: true, rememberWhy: out.rememberWhy };
+  try {
+    const res = await desktopInvoke<RootSwapOk>('swap_project_root', { newRoot: root });
+    if (res === undefined) return honestFallback();               // 桥没亮（旧壳/浏览器预览）
+    out.swapWarning = res.warning ?? undefined;                   // 成功：重置序列＝root-swapped 事件腿（设计 §5），这里⛔ 摆布局
+    return out;
+  } catch (e) {
+    const msg = String((e as { message?: string })?.message ?? e);
+    if (!isSwapRejection(msg)) return honestFallback();           // 命令没注册（旧构建）等——⛔ 冒充换根失败
+    out.swapError = swapFailureMessage(msg);                      // 已知码：Rust 已回滚保旧根，界面照常可用
+    return out;
+  }
+}
+
+/**
  * 打开一颗工程根（`root` 省略＝宿主弹原生选择器，选完照决策走）。
  * 最近项目行／「打开工程文件夹…」／「在新窗口打开当前工程目录」／菜单 openProject／reopenProject 全走这一颗。
  */
@@ -62,8 +110,7 @@ export async function openProjectWindow(root?: string): Promise<OpenProjectOutco
       { id: 'currentWindow', label: t('在本窗口打开'), description: t('换掉当前窗口的工程根') },
     ];
     const res = await showPickWithRemember({
-      title: root ? t('打开工程') : t('打开工程文件夹'),
-      items, rememberLabel: t('记住我的选择，不再询问'), anchor: 'open-window-mode',
+      title: root ? t('打开工程') : t('打开工程文件夹'), items, rememberLabel: t('记住我的选择，不再询问'), anchor: 'open-window-mode',
     });
     if (!res) return { canceled: true };                       // Esc／遮罩＝取消＝不打开
     decision = res.item.id === 'currentWindow' ? 'currentWindow' : 'newWindow';
@@ -71,12 +118,7 @@ export async function openProjectWindow(root?: string): Promise<OpenProjectOutco
   }
   const out: OpenProjectOutcome = { canceled: false };
   if (remember) out.rememberWhy = await rememberWindowMode('folder', decision as 'newWindow' | 'currentWindow');
-  if (decision === 'currentWindow') {
-    // 诚实回退：⛔ 假装换根成功——明示未支持，再走新窗（待 Rust 根交换落地后接真）。
-    desktopInvoke('vvh_open_project', root ? { root } : {});
-    out.honest = t('本窗口打开暂未支持（同窗换根待宿主侧落地），已在新窗口打开。');
-    return out;
-  }
+  if (decision === 'currentWindow') return swapInCurrentWindow(root, out);
   desktopInvoke('vvh_open_project', root ? { root } : {});
   return out;
 }

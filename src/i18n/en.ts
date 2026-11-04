@@ -1041,7 +1041,16 @@ export const EN: Record<string, string> = {
   '记住我的选择，不再询问': 'Remember my choice and don’t ask again',
   '本窗口打开暂未支持（同窗换根待宿主侧落地），已在新窗口打开。': 'Open in current window is not yet supported (in-window root swap awaits the host side); opened in a new window instead.',
   '记住的选择没写成（{e}）': 'Failed to save the remembered choice ({e})',
-  '在哪一扇窗打开：on＝新窗、off＝本窗、prompt＝每次问。桌面壳「本窗」需同窗换根（宿主侧未落地）＝选中会明示后改走新窗。': 'Which window to open in: on = new window, off = current window, prompt = ask each time. On desktop, “current window” needs in-window root swap (not yet landed on the host side); selecting it will show a notice and fall back to a new window.',
+  '在哪一扇窗打开：on＝新窗、off＝本窗、prompt＝每次问。桌面壳「本窗」＝同进程原子换根（失败保留旧根）。': 'Which window to open in: on = new window, off = current window, prompt = ask each time. On desktop, “current window” swaps the project root atomically in the same process (on failure the old root is kept).',
+
+  // ===== 批次⑮／§6-B：同窗换根接真（swap_project_root；失败文案映射住 rootSwap.ts） =====
+  '换根失败：{why}。{hint}（旧根原样保留，一切照常。）': 'Root swap failed: {why}. {hint} (The old root is kept exactly as it was — everything still works.)',
+  '看看那颗目录还在不在、当前用户有没有读权限。': 'Check whether that folder exists and whether the current user can read it.',
+  '工程根得是一颗文件夹而不是文件——重新挑一颗目录。': 'The project root must be a folder, not a file — pick a directory instead.',
+  '那颗目录里还没有工程文件（.vv/.vscode/.v/.djs 一颗都没有）——先放文件进去，或改走新窗口打开再初始化 .vv 骨架。': 'That folder has no project files yet (no .vv/.vscode/.v/.djs) — put some in first, or open it in a new window and initialize the .vv skeleton.',
+  '新根的自动刷新没起来——可以再试一次，或改走新窗口打开。': 'Auto-refresh for the new root did not start — try again, or open it in a new window instead.',
+  '宿主没点名原因——可以再试一次，或改走新窗口打开。': 'The host did not name the reason — try again, or open it in a new window instead.',
+  '「打开工程文件夹」的目录由宿主弹框挑，前端拿不到具体路径，已在新窗口打开。': 'The folder for “Open Project Folder” is picked by the host’s native dialog, which the front end cannot see — opened in a new window instead.',
   // ===== 命令注册表（审查修：runCommand 异常上报） =====
   '命令 {id} 执行出错：{msg}': 'Command {id} failed: {msg}',
 };

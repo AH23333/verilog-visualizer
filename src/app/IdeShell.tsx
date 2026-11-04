@@ -20,9 +20,9 @@ import { SCAN_DEPTH } from '../../shared/projectScan';   // 深度帽话术（�
 import DocApp from '../doc/DocApp';
 import { requestIdeOpen, onIdeOpen } from './ideBus';
 import { showNotice } from './notice';   // R422：命令没人接时的明确反馈（⛔ 无声失败）
-import { openProjectWindow, type OpenProjectOutcome } from './openWindowDecision';   // 批次⑭／§6-B：开工程走那颗共用决策
+import { openProjectWindow, registerRootSwapHooks, type OpenProjectOutcome } from './openWindowDecision';   // 批次⑭／§6-B：开工程走那颗共用决策；批次⑮：换根挂钩注册在本壳
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
-import { closePanelsGuarded, installCloseGuard, isCloseGuardDialogOpen } from './closeGuard';   // R422：脏关闭确认守卫（批次④：在场标志供对账腿让路）
+import { closePanelsGuarded, installCloseGuard, isCloseGuardDialogOpen, isDirtyPanel } from './closeGuard';   // R422：脏关闭确认守卫（批次④：在场标志供对账腿让路；批次⑮：换根前置脏守卫共用同一颗）
 // R423／#202 后半：外部改动冲突检测——判据＋总线住 externalChange.ts（纯逻辑可单测），
 // 三选一摆框走 quickInput 服务的 showPick（showConfirm 两颗钮装不下三档）。
 import { showPick, type QuickPickItem } from './quickInput/quickInputService';
@@ -664,6 +664,10 @@ ensureCommandsRegistered();
 
 export default function IdeShell() {
   const [api, setApi] = useState<DockviewApi | null>(null);
+  // 批次⑮：api 的渲染期镜像——root-swapped 事件腿（effect [] 挂一次）与换根挂钩都吃这颗，
+  // ⛔ 把 api 焊进 [] 闭包（onReady 之前是 null、之后变了不重挂＝旧值漂移，ctxRef 同款手法）。
+  const apiRef = useRef<DockviewApi | null>(null);
+  apiRef.current = api;
   // R368：侧栏存整包（total/truncated 保留——节头真 total 计数与节尾诚实注的数据源；⛔ 压成 string[]）。
   const [sources, setSources] = useState<SourcesList | null>(null);
   const [docs, setDocs] = useState<DocsList | null>(null);
@@ -892,6 +896,30 @@ export default function IdeShell() {
     bridgeStatus().then((s: ShellStatus) => { if (alive.current) setStatus(s); })
       .catch(() => { if (alive.current) setStatus(null); });
   };
+  /**
+   * 批次⑮／§6-B：同窗换根成功后的前端重置序列（root-swapped 事件腿摆这——布局/树/沙盒的主人在本壳，
+   * ⛔ 让 openWindowDecision 隔空摸 dockview）。顺序与理由（设计 §5 第 5 步逐条落地）：
+   *  1. **先关所有格**：旧格 params.path/src 指旧根——若先 reload/fsTick，外部改动对账会拿旧路径在新根下
+   *     读盘＝假「已删除」三选一；脏格已在换根前被 closeGuard 处理（取消＝根本走不到这），这里直关⛔ 再弹。
+   *  2. **补 welcome 格**：Home 重挂＝最近清单/根行/设置出处重拉（"最近项目"那步的载体），⛔ 留空白编辑区。
+   *  3. **setSrcOverride(null)**：旧根的编译目标覆盖是桥模块级内存态——⛔ 漏进新根下一张画布。
+   *  4. **搜索会话清零**：旧根命中路径⛔ 还能点（点出去＝新根下查无此档的假错误）。
+   *  5. **quickDirty=true**：换根后 quick-open 缓存作废；status.projectRoot 变了会重走全树，
+   *     同根重开（generation 变了路径没变）就靠这颗脏旗兜住。
+   *  6. **reload()**：源/文档清单＋status（标题/状态栏读 projectRoot）——watcher 侧刷新那步；
+   *     设置面板在场＝靠 key=projectRoot 重挂（getConfig 现读新根的 .vscode/settings.json）。
+   */
+  const applyRootSwap = () => {
+    const a = apiRef.current;
+    if (a) {
+      for (const p of a.panels.slice()) p.api.close();
+      a.addPanel({ id: 'welcome', component: 'welcome', title: t('欢迎') });
+    }
+    setSrcOverride(null);
+    setSearchSession(EMPTY_SEARCH_SESSION);
+    quickDirty.current = true;
+    reload();
+  };
   // 桥面读数（与 Home 同款的有界轮询：垫片没亮就等，4 秒后回静态树）。
   useEffect(() => {
     if (!isDesktopShell()) { setSources(EMPTY_SOURCES); setDocs(EMPTY_DOCS); return; }
@@ -915,8 +943,13 @@ export default function IdeShell() {
     if (!isDesktopShell()) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const onFsChanged = (e: MessageEvent) => {
-      const d = e.data as { vvh?: string; op?: string } | null;
+      const d = e.data as { vvh?: string; op?: string; kind?: string } | null;
       if (!d || d.vvh !== 'push' || d.op !== 'fsChanged') return;
+      // 批次⑮／§6-B：换根成功走专用重置序列（⛔ 进通用 debounce——notifyFsTick 会让旧格拿旧路径
+      // 在新根下对账＝假「已删除」三选一；applyRootSwap 第一步先清关，之后才刷新）。
+      if (d.kind === 'root-swapped') { applyRootSwap(); return; }
+      // 换根失败＝旧根原样（Rust 已回滚），没什么要重置的；失败面由 openProjectWindow 的调用方摆。
+      if (d.kind === 'root-swap-failed') return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(reload, 300);
       quickDirty.current = true;   // 批次②：走树缓存同拨脏（下次开 files 模重走）
@@ -1006,8 +1039,8 @@ export default function IdeShell() {
   // 批次⑭／§6-B：开窗决策那句上屏（诚实回退／记住没写成；取消＝⛔ 说话）。
   const reportOpenWindow = (r: OpenProjectOutcome): void => {
     if (r.canceled) return;
-    const bits = [r.honest, r.rememberWhy ? t('记住的选择没写成（{e}）', { e: r.rememberWhy }) : ''].filter(Boolean);
-    if (bits.length) showNotice(bits.join('；'), { severity: 'warn' });
+    const bits = [r.honest, r.swapError, r.swapWarning, r.rememberWhy ? t('记住的选择没写成（{e}）', { e: r.rememberWhy }) : ''].filter(Boolean);
+    if (bits.length) showNotice(bits.join('；'), { severity: r.swapError ? 'error' : 'warn' });
   };
   // 批次 A1：命令上下文——每渲染重建（壳态真源仍在本组件，注册表⛔ 反向 import 壳），ctxRef 持最新：
   // 全局 keydown 只挂一次，经 ctxRef 现读（⛔ 把 api/status 焊进闭包＝旧值漂移）。
@@ -1259,6 +1292,21 @@ export default function IdeShell() {
     if (!api || !host) return;
     return installCloseGuard(api, host);
   }, [api]);
+  // 批次⑮／§6-B：同窗换根挂钩——openWindowDecision 的「本窗」臂换根前先走这颗（脏守卫共用 closeGuard
+  //   那颗 closePanelsGuarded，⛔ 另起炉灶）。只拦脏格：干净格留着等 applyRootSwap 清关——换根失败时
+  //   旧根与干净格原样（⛔ 半死）。脏格全没了才算过；还剩＝取消/保存不成＝中止换根。卸载摘挂钩。
+  useEffect(() => {
+    if (!api) { registerRootSwapHooks(null); return; }
+    registerRootSwapHooks({
+      guardDirtyClose: async () => {
+        const dirty = api.panels.filter(isDirtyPanel);
+        if (dirty.length === 0) return true;
+        await closePanelsGuarded(dirty);
+        return dirty.every((p) => !api.getPanel(p.id));   // 还在场＝用户取消或保存不成＝⛔ 不换根
+      },
+    });
+    return () => registerRootSwapHooks(null);
+  }, [api]);
   // 侧栏激活分流：源码→源码格（去重：已开的格聚焦）；文档→壳内文档格（单 current 主人 openDoc——
   // ⛔ 变化 id 多开 tab；打开失败由 DocPanel 的错误句脸说——侧栏⛔ 顶替）。
   // R368：arborist 对文件夹行同样触发 onActivate（其 handleClick 只 select+activate，不自动
@@ -1490,7 +1538,7 @@ export default function IdeShell() {
       {settingsOpen && (
         <div className="ide-settings-overlay" data-workbench-settings-overlay onClick={() => setSettingsOpen(false)}>
           <div onClick={(e) => e.stopPropagation()}>
-            <SettingsPanel onClose={() => setSettingsOpen(false)} />
+            <SettingsPanel key={status?.projectRoot ?? 'none'} onClose={() => setSettingsOpen(false)} />
           </div>
         </div>
       )}

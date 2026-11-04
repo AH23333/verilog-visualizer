@@ -117,7 +117,7 @@ export default function Home() {
   // 批次⑭／§6-B：开窗决策那句（诚实回退／记住没写成；null＝没话要说）。
   const [openLine, setOpenLine] = useState<string | null>(null);
   const reportOpen = (r: OpenProjectOutcome): void => {
-    const bits = [r.honest, r.rememberWhy ? t('记住的选择没写成（{e}）', { e: r.rememberWhy }) : ''].filter(Boolean);
+    const bits = [r.honest, r.swapError, r.swapWarning, r.rememberWhy ? t('记住的选择没写成（{e}）', { e: r.rememberWhy }) : ''].filter(Boolean);
     setOpenLine(bits.length ? bits.join('；') : null);
   };
   useEffect(() => {

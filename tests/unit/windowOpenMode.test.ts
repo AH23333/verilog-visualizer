@@ -79,3 +79,46 @@ describe('window.openFoldersInNewWindow/openFilesInNewWindow 决策主人（批�
     expect(ide, '开项目的腿⛔ 再有直调').not.toContain("desktopInvoke('vvh_open_project'");
   });
 });
+
+describe('批次⑮：同窗换根接真（swap_project_root 臂与重置序列）', () => {
+  const read = (p: string) => readFileSync(join(__dirname, '..', '..', p), 'utf8');
+
+  it('⑦ 决策臂：currentWindow 先脏守卫再开枪（closeGuard 在前、swap_project_root 在后；诚实回退腿保留）', () => {
+    const dec = read('src/app/openWindowDecision.ts');
+    // 本窗臂走那颗换根枪（⛔ 再走 vvh_open_project 假装换根——用户红线：⛔ 静默变新窗）
+    expect(dec).toContain("desktopInvoke<RootSwapOk>('swap_project_root'");
+    // 开枪前先脏守卫（顺序钉：guardDirtyClose 在 swap_project_root 之前）
+    const guardIdx = dec.indexOf('guardDirtyClose');
+    const swapIdx = dec.indexOf("desktopInvoke<RootSwapOk>('swap_project_root'");
+    expect(guardIdx).toBeGreaterThan(0);
+    expect(swapIdx).toBeGreaterThan(guardIdx);
+    // 诚实回退腿保留（桥/命令不在场＝明示再走新窗，⛔ 崩、⛔ 假装成功）
+    expect(dec).toContain('本窗口打开暂未支持');
+    // 四颗拒单码的文案映射住 rootSwap.ts（⛔ 在这里糊）
+    expect(dec).toContain("from './rootSwap'");
+    expect(dec).toContain('isSwapRejection');
+    expect(dec).toContain('swapFailureMessage');
+  });
+
+  it('⑧ 壳侧：root-swapped 事件走专用重置序列（先清关再刷新；root-swap-failed 不重置）', () => {
+    const ide = read('src/app/IdeShell.tsx');
+    // 事件腿：root-swapped 走 applyRootSwap（⛔ 进通用 debounce——notifyFsTick 会让旧格拿旧路径在新根下对账）
+    expect(ide).toContain("d.kind === 'root-swapped'");
+    expect(ide).toContain('applyRootSwap()');
+    // root-swap-failed 不重置（旧根原样，没什么要清的；失败面由调用方摆）
+    expect(ide).toContain("d.kind === 'root-swap-failed'");
+    // 重置序列顺序钉：先关所有格 → 补 welcome → setSrcOverride(null) → 搜索清零 → quickDirty → reload
+    const applyBody = ide.slice(ide.indexOf('const applyRootSwap'), ide.indexOf('const applyRootSwap') + 600);
+    expect(applyBody).toContain('p.api.close()');
+    expect(applyBody).toContain("addPanel({ id: 'welcome'");
+    expect(applyBody).toContain('setSrcOverride(null)');
+    expect(applyBody).toContain('setSearchSession(EMPTY_SEARCH_SESSION)');
+    expect(applyBody).toContain('quickDirty.current = true');
+    expect(applyBody).toContain('reload()');
+    // 挂钩注册：换根前脏守卫只拦脏格（干净格留着等 applyRootSwap 清关——换根失败时旧根与干净格原样）
+    expect(ide).toContain('registerRootSwapHooks');
+    expect(ide).toContain('api.panels.filter(isDirtyPanel)');
+    // 设置面板 key=projectRoot（换根后重挂＝getConfig 现读新根的 .vscode/settings.json）
+    expect(ide).toMatch(/SettingsPanel[^>]*key=\{status\?\.projectRoot/);
+  });
+});
