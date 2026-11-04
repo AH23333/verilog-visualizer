@@ -211,6 +211,10 @@ fn schema_read_binding_tables() -> Value {
     } })
 }
 
+fn schema_compile_closure() -> Value {
+    json!({ "type": "object", "properties": { "uri": { "type": "string", "description": "入口 .v（根相对或工程内 fsPath/file: 形）" } } })
+}
+
 fn schema_materialize() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对文档路径（.djs＝同目录/根同名打分，.v＝依赖闭包）" }
@@ -416,6 +420,18 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         schema: schema_read_binding_tables,
     },
     DesktopTool {
+        // 2026-11-04 §2.3 第一梯队 6/15。实体＝protocol::closure_job（buildClosure 全量镜像：
+        // bindingErrors 五族文案逐字、合成体递归、ENTRY_UNREADABLE、topModule＝配置→入口第一颗 module→入口基名兜底）。
+        id: "compile.closure",
+        title: "依赖闭包",
+        description: ".v 入口的编译依赖闭包（拓扑文件名单+顶层模块）。R152 绑定权威：未显式绑定的实例进 bindingErrors（配套 bindings.set 补录）。幂等只读；⛔ 文件内容（大）。实体＝protocol::closure_job（与物化/体检同一颗引擎，⛔ 第二份 BFS）。",
+        returns: "topModule:string, files:string[], bindingErrors:string[]",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_compile_closure,
+    },
+    DesktopTool {
         // 2026-11-04 §2.3 第一梯队 4/15。三码归位与扩展壳同脸（穿越 BAD_ARGS〈api_rel，pathFixtures 成对〉、
         // 查无 NOT_FOUND、目录 BAD_ARGS、超帽 TOO_LARGE 2MB）；文案逐字抄扩展壳那颗（两壳同句＝账可并读）。
         id: "res.readProjectFile",
@@ -455,7 +471,7 @@ pub trait BridgeHost {
 /// 那两案量到的必须是生产那条路（root_rel_of→write_text_at→uri_form＋外层 err_code/hint_for fold）。
 fn write_text_tool(root: &Path, args: &Value) -> Result<Value, String> {
     let raw = args.get("uri").and_then(|v| v.as_str()).unwrap_or("");
-    let rel = root_rel_of(root, raw)?;
+    let rel = root_rel_of(root, raw, "fs.writeTextFile")?;
     let content = args.get("content").and_then(|v| v.as_str()).ok_or_else(|| errf("BAD_ARGS", "fs.writeTextFile 的 content ⛔ 不是字符串"))?;
     // R301／#193：`write_text_at` 是 rpc 面 `host.writeTextFile` 那颗本体，交回的是根相对的 `path`；
     // 而 mcp 面这张牌与契约都写着 `uri`（扩展壳同面交 `uriOut`＝fsPath 斜杠形）。
@@ -489,7 +505,7 @@ impl BridgeHost for TauriHost {
 
 /// agent 递的 uri＝根相对或工程内 fsPath 两形都收（扩展壳 argUri 同语义）：
 /// 工程根前缀（Windows 大小写不敏感）折成根相对，其余交给 api_rel 那把闸（绝对/穿越当场拒）。
-fn root_rel_of(root: &Path, raw: &str) -> Result<String, String> {
+fn root_rel_of(root: &Path, raw: &str, tool: &str) -> Result<String, String> {
     let norm = raw.replace('\\', "/");
     let rootn = root.to_string_lossy().replace('\\', "/");
     let rest: &str = if norm.len() > rootn.len() && norm[..rootn.len()].eq_ignore_ascii_case(&rootn) {
@@ -498,9 +514,51 @@ fn root_rel_of(root: &Path, raw: &str) -> Result<String, String> {
         &norm
     };
     if rest.is_empty() {
-        return Err(errf("BAD_ARGS", "fs.writeTextFile 没写：目标是工程根本身（要写的是颗文件）"));
+        return Err(errf("BAD_ARGS", format!("{tool}：目标是工程根本身（要操作的是颗文件）")));
     }
     crate::protocol::api_rel(rest)
+}
+
+/// `decodeURIComponent` 的最小镜像（argUri 的 file: 支）：逐颗 %XX；任何一颗不合法＝整串原样
+///（JS 抛 URIError 被 catch 原样返回的口径）。
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(b.len());
+    let mut i = 0usize;
+    while i < b.len() {
+        if b[i] == b'%' {
+            match s.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok()) {
+                Some(h) => { out.push(h); i += 3; continue; }
+                None => return s.to_string(),   // JS：任一 %XX 不合法＝decodeURIComponent 抛＝catch 后整串原样
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// `argUri`（扩展壳 toolRegistry）的桌面镜像——uri/path 实参折成根相对：
+/// 根相对／`file://`（剥前缀＋%XX 解码）／fsPath 绝对形（含 `/d:/…` 桩形剥前导斜杠）全收；
+/// 落到根外或 `..` 穿越＝BAD_ARGS（与 res.readBindingTables 同一条**在册分岔**：扩展壳 argUri 放行
+/// 工程外、桌面读面照 api_rel 拒——权限三档的桌面统一消费归 §2.3「权限对齐」行，本批读面⛔ 另写一套）。
+fn arg_uri_rel(root: &Path, raw: &str, tool: &str) -> Result<String, (String, String)> {
+    let s0 = raw.trim();
+    if s0.is_empty() {
+        return Err(("BAD_ARGS".into(), errf("BAD_ARGS", format!("{tool}：uri/path 实参为空（这颗工具要一颗路径）"))));
+    }
+    let s1 = if s0.len() >= 7 && s0[..7].eq_ignore_ascii_case("file://") {
+        percent_decode(&s0[7..])
+    } else {
+        s0.to_string()
+    };
+    // `/d:/…`（vscode uri.path 形）剥前导斜杠（argUri 同支）
+    let s2 = if s1.len() > 3 && s1.starts_with('/') && (s1.as_bytes()[1] as char).is_ascii_alphabetic() && s1.as_bytes()[2] == b':' && (s1.as_bytes()[3] == b'/' || s1.as_bytes()[3] == b'\\') {
+        s1[1..].to_string()
+    } else {
+        s1
+    };
+    root_rel_of(root, &s2, tool).map_err(|e| ("BAD_ARGS".to_string(), e))
 }
 
 /// `fs.writeTextFile`（mcp 面）的回包投影：`path`（根相对＝rpc 面 `host.writeTextFile` 那颗名字）⇒ `uri`（绝对落点，斜杠形）。
@@ -664,6 +722,19 @@ fn res_read_binding_tables(root: &Path, args: &Value) -> Result<Value, (String, 
         }));
     }
     Ok(json!({ "chain": layers, "truncated": truncated, "droppedKeys": dropped }))
+}
+
+/// `compile.closure`（mcp 面）：.v 入口的编译依赖闭包＝牌与契约那颗 `{topModule, files, bindingErrors}`
+/// （⛔ 文件内容——契约写明）。实体＝protocol::closure_job（`shared/compileClosure.buildClosure` 的全量镜像，
+/// R152 绑定权威：未显式绑定的实例进 bindingErrors）。
+fn compile_closure_json(root: &Path, args: &Value) -> Result<Value, (String, String)> {
+    let rel = arg_uri_rel(root, args.get("uri").and_then(|v| v.as_str()).unwrap_or(""), "compile.closure")?;
+    let job = crate::protocol::closure_job(root, &rel);
+    Ok(json!({
+        "topModule": job.top_module,
+        "files": job.files.iter().map(|(n, _)| json!(n)).collect::<Vec<Value>>(),
+        "bindingErrors": job.binding_errors,
+    }))
 }
 
 /// 从失败串首折机读码（与 protocol::err_code 同形——两壳/两模块各一份⛔ 值得共享，十行纯函数）。
@@ -859,6 +930,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         "res.listSandbox" => Ok(res_list_tree_json(root, &crate::protocol::SANDBOX_EXT)),
         "res.readProjectFile" => res_read_project_file(root, &args),
         "res.readBindingTables" => res_read_binding_tables(root, &args),
+        "compile.closure" => compile_closure_json(root, &args),
         // 写面（`side_effects≠none`）那几颗：实体在 protocol 那几颗（与 RPC 桥同一实现体），经宿主分发（R163-C）。
         // ⚠ 这颗 or-list 与注册表**分家过一次**：R250 加 `sys.exec` 时只补了 `TauriHost::write_tool` 那条臂（384 行），
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
@@ -1892,7 +1964,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 17, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-17 颗 circuits.list/res.*/readBindingTables");
+        assert_eq!(tools.len(), 18, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-18 颗 circuits.list/res.*/readBindingTables/compile.closure");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -2024,6 +2096,67 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// 第一梯队 6/15（compile.closure）：buildClosure 全量镜像的行为格——干净闭包＋bindingErrors
+    /// 五族文案逐字＋ENTRY_UNREADABLE＋子目录入口的 basename 兜底名。反向自证：摘臂＝分发尺红；
+    /// 名册差颗＝faces 尺红（seed 三件套）；引擎错判/文案漂移＝本格红。
+    #[test]
+    fn compile_closure_reports_the_five_error_families() {
+        let root = std::env::temp_dir().join(format!("vv-ccl-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        std::fs::write(root.join("a.v"), "module a; b u1(); endmodule").unwrap();
+        std::fs::write(root.join("b.v"), "module b; endmodule").unwrap();
+        std::fs::write(root.join("c.v"), "module c; ghost g1(); endmodule").unwrap();
+        std::fs::write(root.join("d.v"), "module d; e u1(); endmodule").unwrap();
+        std::fs::write(root.join("d2.v"), "module d2; e u2(); endmodule").unwrap();
+        std::fs::write(root.join("d3.v"), "module d3; p u3(); endmodule").unwrap();
+        std::fs::write(root.join("d4.v"), "module d4; p u4(); endmodule").unwrap();
+        std::fs::write(root.join("d5.v"), "module d5; p u5(); endmodule").unwrap();
+        std::fs::write(root.join("other.v"), "module z; endmodule").unwrap();
+        std::fs::write(root.join("bad.djs"), "not json").unwrap();
+        std::fs::write(root.join("uns.djs"), r#"{"cells":[{"id":"m1","type":"Memory"}]}"#).unwrap();
+        std::fs::write(root.join("sub").join("main.v"), "module main; endmodule").unwrap();
+        std::fs::write(root.join(".verilogviz.json"), r#"{"circuits":[],"bindings":{"b":"b.v","d.v::e":"missing.v","d2.v::e":"other.v","d3.v::p":"bad.djs","d4.v::p":"x.txt","d5.v::p":"uns.djs"}}"#).unwrap();
+        let fire = |uri: &str| -> Value {
+            serde_json::from_str(&handle_line(&root, &format!(r#"{{"id":1,"tool":"compile.closure","args":{{"uri":"{uri}"}}}}"#), &mut fake(true))).unwrap()
+        };
+        // 干净闭包：BFS 首见序＋顶层名＝入口第一颗 module
+        let a = fire("a.v");
+        assert_eq!(a["ok"], json!(true));
+        assert_eq!(a["result"]["topModule"], json!("a"));
+        assert_eq!(a["result"]["files"], json!(["a.v", "b.v"]), "BFS 首见序: {}", a["result"]);
+        assert_eq!(a["result"]["bindingErrors"], json!([]));
+        // BINDING_MISSING（未录入＝拦，文案逐字）
+        let c = fire("c.v");
+        let ce = &c["result"]["bindingErrors"][0].as_str().unwrap().to_string();
+        assert!(ce.contains("[BINDING_MISSING] 模块「ghost」（在 c.v）未录入绑定配置"), "缺录文案逐字: {ce}");
+        // BINDING_UNRESOLVED_RECORD 两支：文件不存在／文件里没有它
+        let d = fire("d.v");
+        assert!(d["result"]["bindingErrors"][0].as_str().unwrap().contains("[BINDING_UNRESOLVED_RECORD] 模块「e」按记录取「missing.v」，但文件不存在（recorded → missing.v）"));
+        let d2 = fire("d2.v");
+        let d2e = d2["result"]["bindingErrors"][0].as_str().unwrap().to_string();
+        assert!(d2e.contains("但该文件里没有它（recorded → other.v；该文件内定义的是：z）"), "含定义清单兜底: {d2e}");
+        // UNRESOLVED_REF（.djs 读不出/不是合法 json）
+        let d3 = fire("d3.v");
+        assert!(d3["result"]["bindingErrors"][0].as_str().unwrap().contains("[UNRESOLVED_REF] 模块「p」按记录取部件「bad.djs」，但文件不存在或不是合法电路 json"));
+        // SCHEMA_INVALID（目标形状不认）
+        let d4 = fire("d4.v");
+        assert!(d4["result"]["bindingErrors"][0].as_str().unwrap().contains("[SCHEMA_INVALID] 模块「p」绑定为「x.txt」：不支持的绑定目标"));
+        // .djs 转换器错误面（不支持器件 ⇒ conv.errors 加前缀进账）
+        let d5 = fire("d5.v");
+        let d5e = d5["result"]["bindingErrors"][0].as_str().unwrap().to_string();
+        assert!(d5e.contains("（uns.djs）部件「p」含不支持参与编译的器件 Memory（id=m1）"), "转换器错误面（前缀＋id 截 8）: {d5e}");
+        // ENTRY_UNREADABLE（入口读不到要明说，⛔ 静默空单）
+        let g = fire("ghost.v");
+        assert_eq!(g["result"]["files"], json!([]));
+        assert_eq!(g["result"]["topModule"], json!("ghost"), "兜底名＝入口基名剥扩展名");
+        assert!(g["result"]["bindingErrors"][0].as_str().unwrap().contains("[ENTRY_UNREADABLE] 入口文件读不到：ghost.v"));
+        // 子目录入口：兜底名＝basename（旧 closure_instances 交 'sub/main' 那颗已登记修正）
+        let m = fire("sub/main.v");
+        assert_eq!(m["result"]["topModule"], json!("main"));
+        assert_eq!(m["result"]["files"], json!(["sub/main.v"]));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// R229／#125：注册表的**读写切分**从此由这颗臂量，⛔ 再让注释当那本账。
     /// 起因＝#125 那批"源码注释里的叙述性颗数"逐颗定性：八颗「现读 N 颗」里七颗站得住
     /// （四颗明写是历史／反事实，三颗那颗数已有尺或类型层背书），剩下这一族数是**死数字**——
@@ -2033,7 +2166,7 @@ mod tests {
     fn registry_read_write_split_is_measured_not_narrated() {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
-        assert_eq!(read, 10, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 五颗）");
+        assert_eq!(read, 11, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 五颗＋compile.closure）");
         assert_eq!(write, 7, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
@@ -2637,7 +2770,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 17, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋circuits.list＋res 五颗）");
+        assert_eq!(ids.len(), 18, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋circuits.list＋res 五颗＋compile.closure）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());

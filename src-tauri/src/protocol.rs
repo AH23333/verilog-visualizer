@@ -2511,19 +2511,37 @@ fn strip_verilog_ext_of(name: &str) -> String {
     if VERILOG_EXT.contains(&e.as_str()) { name[..name.len() - e.len() - 1].to_string() } else { name.to_string() }
 }
 
-/// `.v` 支的依赖闭包实例扫描（`shared/compileClosure.buildClosure` 的等价抽取）：
-/// 只收「闭包里出现过哪些实例名＋顶层名」；bindingErrors/anchors/refs 物化**⛔ 消费**故⛔ 计算。
-/// 语义照抄：R152 绑定即权威（没录的实例⛔ 追）、R145 前缀键两形（文件名::实例 → 宿主::实例 → 裸键）、
-/// `.djs/.gate` 部件按合成体等价抽取递归（子部件按部件所在目录的表解析）、环守卫＝`seen`/`synth_seen` 小写集。
-/// 保序＝BFS 首见序——物化的写入次序与 `done[]` 顺序都吃它。
+/// `.v` 支的依赖闭包实例扫描：「闭包里出现过哪些实例名＋顶层名」——
+/// 2026-11-04 起＝`closure_job` 的薄壳（同一颗引擎⛔ 两份 BFS；物化⛔ 消费 bindingErrors/files，壳丢弃它们）。
 fn closure_instances(root: &Path, entry: &str) -> (Vec<String>, String) {
+    let job = closure_job(root, entry);
+    (job.inst_names, job.top_module)
+}
+
+/// `shared/compileClosure.buildClosure` 的全量桌面镜像（2026-11-04 §2.3 第一梯队，`compile.closure` 的实体）。
+/// 语义正本跟着那颗引擎走（R152 绑定即权威／R145 前缀键两形／合成体递归／环守卫 seen+synthSeen 小写集）；
+/// 桌面⛔ 消费的两维：bindingAnchors（诊断行号）与 bindingRefs（自动重编译射程）——契约 returns 没它们。
+/// 与旧 `closure_instances` 的一颗**已登记修正**：顶层兜底名从「带目录的整段 rel」改为引擎的
+/// `stripVerilogExt(basename(entry))`（旧形对子目录入口交 `sub/top` 这种永远命不中模块名的串）。
+pub(crate) struct ClosureJob {
+    /// BFS 首见序（name, content）——content 只给同进程消费者（⛔ 上 mcp 回包，契约写明⛔ 文件内容）
+    pub files: Vec<(String, String)>,
+    pub top_module: String,
+    pub binding_errors: Vec<String>,
+    /// 每颗已读文件（含合成体）里 parseVerilogInstances 见过的实例名（去重保序）＝物化那半颗的口粮
+    pub inst_names: Vec<String>,
+}
+pub(crate) fn closure_job(root: &Path, entry: &str) -> ClosureJob {
     struct Node { name: String, owner_rel: String, inst_override: Option<Vec<String>>, synthetic: bool }
     let entry = normalize_rel(entry);
+    let mut binding_errors: Vec<String> = Vec::new();
+    let mut files: Vec<(String, String)> = Vec::new();
     let mut seen: std::collections::HashSet<String> = [entry.to_lowercase()].into_iter().collect();
     let mut synth_seen: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut bind_cache: HashMap<String, serde_json::Map<String, Value>> = HashMap::new();
     let mut inst: Vec<String> = Vec::new();
     let mut entry_text = String::new();                 // JS `if (!entryText)`：第一颗**非空**正文才算（空入口的旧怪癖，照抄）
+    let mut entry_read = false;                         // 入口那颗到底读成功没有——空文件＝读成功而正文为空
     let mut queue: std::collections::VecDeque<Node> = std::collections::VecDeque::new();
     queue.push_back(Node { name: entry.clone(), owner_rel: entry.clone(), inst_override: None, synthetic: false });
     while let Some(item) = queue.pop_front() {
@@ -2531,10 +2549,12 @@ fn closure_instances(root: &Path, entry: &str) -> (Vec<String>, String) {
             (String::new(), item.inst_override.unwrap_or_default())
         } else {
             let Ok(text) = fs::read_to_string(root.join(&item.name)) else { continue };
+            if item.name == entry { entry_read = true; }
             let insts = parse_verilog_instances(&text);
             (text, insts)
         };
-        if entry_text.is_empty() { entry_text = content; }
+        files.push((item.name.clone(), content.clone()));
+        if entry_text.is_empty() { entry_text = content.clone(); }
         for i in &instances { if !inst.contains(i) { inst.push(i.clone()); } }
         let ovs_dir = dir_rel_of(&item.owner_rel);
         let ovs = bind_cache.entry(ovs_dir).or_insert_with(|| {
@@ -2544,41 +2564,135 @@ fn closure_instances(root: &Path, entry: &str) -> (Vec<String>, String) {
             bindings_chain(root, &doc_probe)
         });
         for i in instances {
+            // R145 多层精控：`宿主文档::实例名` 前缀键只约束那一层；无命中回落裸键。⛔ 无同名兜底。
             let k1 = format!("{}{KEY_SEP}{i}", item.name);
             let k2 = format!("{}{KEY_SEP}{i}", item.owner_rel);
-            let Some(ov) = ovs.get(&k1).or_else(|| ovs.get(&k2)).or_else(|| ovs.get(&i)) else { continue };
+            let Some(ov) = ovs.get(&k1).or_else(|| ovs.get(&k2)).or_else(|| ovs.get(&i)) else {
+                binding_errors.push(format!("[BINDING_MISSING] 模块「{i}」（在 {}）未录入绑定配置：用工具条「部件绑定」弹窗录入（VS Code 里还可右键「写全绑定配置」）", item.name));
+                continue;
+            };
             let ov = str_of(ov);
             let ov_ext = ext_of(&ov);
             if VERILOG_EXT.contains(&ov_ext.as_str()) {
                 let def_rel = normalize_rel(&ov);
-                let Ok(def_text) = fs::read_to_string(root.join(&def_rel)) else { continue };
-                if !parse_verilog_modules(&def_text).iter().any(|m| *m == i) { continue; }
+                let def_text = match fs::read_to_string(root.join(&def_rel)) {
+                    Ok(t) => t,
+                    Err(_) => {
+                        binding_errors.push(format!("[BINDING_UNRESOLVED_RECORD] 模块「{i}」按记录取「{ov}」，但文件不存在（recorded → {ov}）"));
+                        continue;
+                    }
+                };
+                let def_mods = parse_verilog_modules(&def_text);
+                if !def_mods.iter().any(|m| *m == i) {
+                    binding_errors.push(format!(
+                        "[BINDING_UNRESOLVED_RECORD] 模块「{i}」按记录取「{ov}」，但该文件里没有它（recorded → {ov}；该文件内定义的是：{}{}）",
+                        def_mods.iter().take(4).cloned().collect::<Vec<_>>().join("、").into_if_empty("无"),
+                        if def_mods.len() > 4 { "…" } else { "" }));
+                    continue;
+                }
                 let key = def_rel.to_lowercase();
                 if seen.contains(&key) { continue; }
                 seen.insert(key);
                 queue.push_back(Node { name: def_rel.clone(), owner_rel: def_rel, inst_override: None, synthetic: false });
             } else if ov_ext == "djs" || ov_ext == "gate" {
                 let part_rel = normalize_rel(&ov);
+                // M2：`.djs/.gate` 部件 → 合成 Verilog 注入闭包；子部件按部件所在目录的表解析（环守卫 synth_seen）
                 let gen_name = format!("{}.{}.v", strip_djs_gate_tail(&part_rel), i);
                 let key = gen_name.to_lowercase();
                 if synth_seen.contains(&key) { continue; }
                 synth_seen.insert(key);
-                let Ok(json_text) = fs::read_to_string(root.join(&part_rel)) else { continue };
-                let Ok(doc) = serde_json::from_str::<Value>(&json_text) else { continue };
-                let Some(over) = djs_part_instances(&doc) else { continue };      // 转换有错 ⇒ closureOf 整颗丢弃
+                let doc = match fs::read_to_string(root.join(&part_rel)).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
+                    Some(d) => d,
+                    None => {
+                        binding_errors.push(format!("[UNRESOLVED_REF] 模块「{i}」按记录取部件「{ov}」，但文件不存在或不是合法电路 json（recorded → {ov}）"));
+                        continue;
+                    }
+                };
+                // 转换器错误面＝djsToVerilog 的 errors（硬报错语义）；实例清单＝合成体被 parse 出的那集
+                // （恰好只有 Subcircuit 行的 ident(celltype)，等价论证在 djs_part_instances 头注）。
+                let conv_errors = djs_to_verilog_errors(&doc, &i);
+                if !conv_errors.is_empty() {
+                    binding_errors.extend(conv_errors.into_iter().map(|e| format!("（{ov}）{e}")));
+                    continue;
+                }
+                let Some(over) = djs_part_instances(&doc) else { continue };      // 门槛与 conv_errors 同格（双保险）
                 queue.push_back(Node { name: gen_name, owner_rel: part_rel, inst_override: Some(over), synthetic: true });
+            } else {
+                binding_errors.push(format!("[SCHEMA_INVALID] 模块「{i}」绑定为「{ov}」：不支持的绑定目标（只认编译域 .v/.sv/.vh 定义或 .djs/.gate 部件）"));
             }
-            // 别的绑定目标形状（SCHEMA_INVALID）⇒ bindingErrors 一路，物化⛔ 消费，跳过
         }
+    }
+    // 入口读不到＝今天会静默交出一张空单（两颗壳同病的收编：明确喊一颗）
+    if !entry_read {
+        binding_errors.push(format!("[ENTRY_UNREADABLE] 入口文件读不到：{entry}（可能刚被改名或删掉；重新选一次源）"));
     }
     let cfg = get_config(root);
     let cfg_top = cfg.get("compile").and_then(|c| c.get("topModule")).and_then(|v| v.as_str()).unwrap_or("");
     let top_module = if !cfg_top.is_empty() {
         cfg_top.to_string()
     } else {
-        parse_verilog_modules(&entry_text).first().cloned().unwrap_or_else(|| strip_verilog_ext_of(&entry))
+        parse_verilog_modules(&entry_text).first().cloned()
+            .unwrap_or_else(|| strip_verilog_ext_of(entry.rsplit('/').next().unwrap_or(&entry)))
     };
-    (inst, top_module)
+    ClosureJob { files, top_module, binding_errors, inst_names: inst }
+}
+
+/// 空串折「无」（引擎那句"该文件内定义的是：{defs}"的 `|| t('无')` 兜底）。
+trait IntoIfEmpty { fn into_if_empty(self, fallback: &str) -> String; }
+impl IntoIfEmpty for String { fn into_if_empty(self, fallback: &str) -> String { if self.is_empty() { fallback.to_string() } else { self } } }
+
+/// `djsToVerilog` 的**错误面**镜像（compile.closure 的 bindingErrors 消费它；合成 Verilog 本体桌面⛔ 需要——
+/// 它的唯一下游是"再被 parseVerilogInstances 扫一遍"，而那一步的等价抽取早已在 `djs_part_instances`）。
+/// 错误序＝先器件支持面（devices 序）后 Subcircuit 体检（body 循环序），文案逐字抄 TS。
+fn djs_to_verilog_errors(doc: &Value, module_name: &str) -> Vec<String> {
+    let empty: Vec<Value> = Vec::new();
+    let cells: &Vec<Value> = doc.get("cells").and_then(|v| v.as_array()).unwrap_or(&empty);
+    let mut errors: Vec<String> = Vec::new();
+    // 第一遍：支持面（含无 type 的颗——`String(c.type||'')` 空串按 '?' 念）
+    for c in cells {
+        if !js_truthy(c) { continue; }
+        if js_truthy(c.get("isLink").unwrap_or(&Value::Null)) { continue; }
+        let t = str_of(c.get("type").unwrap_or(&Value::Null));
+        if t == "Annotation" { continue; }
+        if !DJS_SUPPORTED.contains(&t.as_str()) {
+            // JS `String(c.id).slice(0,8)`：id 缺席＝"undefined"、null＝"null"
+            let id8 = match c.get("id") {
+                None => "undefined".to_string(),
+                Some(v) => js_show(v).chars().take(8).collect(),
+            };
+            let shown = if t.is_empty() { "?" } else { t.as_str() };
+            errors.push(format!("部件「{module_name}」含不支持参与编译的器件 {shown}（id={id8}），请先在画布里替换或手工补全"));
+        }
+    }
+    // 第二遍：Subcircuit 体检（body 循环序；`!id` 的颗守卫在前＝静默跳过）
+    for c in cells {
+        if !js_truthy(c) { continue; }
+        if js_truthy(c.get("isLink").unwrap_or(&Value::Null)) { continue; }
+        if str_of(c.get("type").unwrap_or(&Value::Null)) != "Subcircuit" { continue; }
+        if c.get("id").map(|v| !js_truthy(v)).unwrap_or(true) { continue; }
+        let ct = str_of(c.get("celltype").unwrap_or(&Value::Null)).trim().to_string();
+        if ct.is_empty() {
+            errors.push(format!("部件「{module_name}」有一个未指名（celltype 空）的子电路实例"));
+            continue;
+        }
+        let inner = c.get("subcircuitGraph").and_then(|g| g.get("cells")).and_then(|v| v.as_array()).map(|a| {
+            a.iter().any(|n| str_of(n.get("type").unwrap_or(&Value::Null)) == "Input" || str_of(n.get("type").unwrap_or(&Value::Null)) == "Output")
+        }).unwrap_or(false);
+        if !inner {
+            errors.push(format!("部件「{module_name}」的子电路「{ct}」缺内部图／无可辨识端口"));
+        }
+    }
+    errors
+}
+
+/// JS `String(v)` 的最小镜像（id 字段的现实形状：字符串／数字／布尔／null）。
+fn js_show(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Null => "null".to_string(),
+        Value::Bool(b) => if *b { "true" } else { "false" }.to_string(),
+        other => other.to_string(),
+    }
 }
 
 /// `bindings.materialize`（W3／R407）：把「未录入且能自动同名命中」的解析固化进文档目录表。
