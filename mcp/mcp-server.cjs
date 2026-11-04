@@ -95,7 +95,16 @@ function callPipe(tool, args, timeoutMs) {
       const nl = buf.indexOf(0x0a);
       if (nl >= 0) { s.destroy(); try { resolve(JSON.parse(buf.subarray(0, nl).toString('utf8'))); } catch (e) { reject(e); } }
     });
-    s.on('close', () => { if (buf.length === 0) reject(new Error('管道无回包即断开')); });
+    // D2（2026-11-04 审计）：旧形只在 `buf.length===0` 时 reject——下游写**半行**（无 \n）即断连时
+    // close 在这里哑掉，而空闲超时随 socket 死亡不再响 ⇒ 这一枪 Promise 永久悬挂，
+    // agent 侧等到自己的超时也拿不到回包（T15 格实测：3.5s 观察窗零回包，而桥整体还活着）。
+    // ⇒ close 时凡未结算的一律 reject（已结算的 reject 是 no-op，Promise 状态固化）；
+    // 残帧**不试解析**——半颗 JSON 拼不出合法回包，试解析＝把截断的结果当成功交付。
+    s.on('close', () => {
+      reject(new Error(buf.length === 0
+        ? '管道无回包即断开'
+        : `管道写来 ${buf.length} 字节残帧（无换行）即断开——那一枪作废（残帧不试解析，重发请整枪重打）`));
+    });
   });
 }
 

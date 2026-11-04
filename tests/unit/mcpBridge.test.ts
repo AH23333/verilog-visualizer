@@ -470,6 +470,70 @@ describe('R268／#184：同一张"非法输入"名册，三颗 agent 入口各�
   });
 });
 
+describe('D2／D3（2026-11-04 扩展 MCP 面审计）：下游断连形态与客户端消失，桥都必须有干净收场', () => {
+  const BRIDGE = path.join(ROOT, 'mcp', 'mcp-server.cjs');
+  type Row = { id: number | null; result?: unknown; error?: { code: number; message: string } };
+
+  /** 起真桥进程连到 `server` 那颗假宿主管，喂 lines，有界收 want 颗回包后交回（名册 490/492 口径）。 */
+  async function runBridge(server: net.Server, project: string, lines: string[], want: number, budgetMs = 9000) {
+    const child = spawn(process.execPath, [BRIDGE, '--project', project], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const rows: Row[] = [];
+    let stderr = '';
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (c: string) => { stderr += c; });
+    let outBuf = '';
+    const got = new Promise<void>((res) => {
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (chunk: string) => {
+        outBuf += chunk;
+        let nl = -1;
+        while ((nl = outBuf.indexOf('\n')) >= 0) {
+          const line = outBuf.slice(0, nl).trim();
+          outBuf = outBuf.slice(nl + 1);
+          if (line) rows.push(JSON.parse(line) as Row);
+        }
+        if (rows.length >= want) res();
+      });
+    });
+    try {
+      child.stdin.write(lines.join('\n') + '\n');
+      await Promise.race([got, new Promise((res) => setTimeout(res, budgetMs))]);
+      return { rows, stderr, child };
+    } finally {
+      child.kill();
+    }
+  }
+
+  it('D2：下游写半行（无 \\n）即断连 → 那一枪 -32603 带残帧字节数结算（旧形＝Promise 永久悬挂），桥活着照答 ping', async () => {
+    const req = createRequire(path.join(ROOT, 'noop.js'));
+    const { pipeNameFor } = req(BRIDGE) as { pipeNameFor: (p: string) => string };
+    const project = path.resolve(os.tmpdir(), 'vv-d2-bridge-partial-proj');
+    const PARTIAL = '{"id":1,"ok":true,"result":{"x":';   // 半颗 JSON 残帧，⛔ 换行
+    const server = net.createServer((sock) => {
+      sock.on('error', () => { /* 桥读完就 destroy＝必然 ECONNRESET，⛔ 掀翻 worker */ });
+      sock.on('data', () => {
+        sock.write(PARTIAL);
+        setTimeout(() => sock.destroy(), 30);
+      });
+    });
+    await new Promise<void>((res, rej) => { server.once('error', rej); server.listen(pipeNameFor(project), () => res()); });
+    try {
+      // sys.listTools 那一枪也吃同一副半行脸（catch 兜底继续）＋tools/call 本体一枪＝同一缺陷打两回
+      const { rows } = await runBridge(server, project, [
+        JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'fs.rename', arguments: { uri: 'a.v', newName: 'b.v' } } }),
+        JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'ping' }),
+      ], 2);
+      expect(rows.length, `半行断连那枪要有回包（旧形：永久悬挂＝观察窗零回包），现读 ${rows.length} 颗`).toBe(2);
+      expect(rows[0].error?.code, '半行断连要按 -32603 结算那一枪').toBe(-32603);
+      expect(rows[0].error?.message, '拒话要含残帧字节数').toContain(`${Buffer.byteLength(PARTIAL)} 字节残帧`);
+      expect(rows[0].error?.message, '残帧⛔ 试解析这句纪律要在').toContain('残帧不试解析');
+      expect(rows[1], '一颗断连⛔ 掀翻桥：随后 ping 照答').toMatchObject({ id: 2, result: {} });
+    } finally {
+      server.close();
+    }
+  }, 20000);
+});
+
 describe('R269／#185：发进包里那颗桥的**入站**分帧＝攒字节到换行才解码・一行有帽（旧形＝`setEncoding` 每块各解一次＋⛔ 帽）', () => {
   const BRIDGE = path.join(ROOT, 'mcp', 'mcp-server.cjs');
   const req = createRequire(path.join(ROOT, 'noop.js'));
