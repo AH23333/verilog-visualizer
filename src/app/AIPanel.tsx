@@ -63,7 +63,7 @@ import { getAgentHost, type AgentBackend, type AgentEvent } from '../lib/host/ag
 import { bridgeStatus, type ShellStatus } from '../lib/host/desktop';
 import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
-import { diffLines } from 'diff';   // R391：行级 diff（现成库 jsdiff——⛔ 手搓 LCS）
+import DiffReviewCard from './DiffReviewCard';                 // Agent 地基线·批②第一块：逐块 diff 审阅
 import { requestIdeOpen } from './ideBus';
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
 
@@ -380,7 +380,6 @@ function MarkdownText() {
 function AgentToolCard(props: ToolCallMessagePartProps) {
   const { toolName, args, result, isPreliminary, isError } = props;
   const [expanded, setExpanded] = useState(false);
-  const [diffExpanded, setDiffExpanded] = useState(false);   // R391：diff 卡自己的折页（与内容卡折页分家）
   const arg = args as { command?: unknown; path?: unknown } | undefined;
   const command = typeof arg?.command === 'string' ? arg.command : '';
   const path = typeof arg?.path === 'string' ? arg.path : '';
@@ -438,37 +437,9 @@ function AgentToolCard(props: ToolCallMessagePartProps) {
         </pre>
       )}
       {isEdit && typeof res?.old === 'string' && typeof res.content === 'string' && res.old.length + res.content.length <= 200000 && (
-        <div data-workbench-ai-diff>
-          {(() => {
-            // R391：jsdiff 行级 patch——＋绿/－红底色行；默认折 8 行、「展开 diff」看全量（对照线只在真旧文在场时画）。
-            // 200KB 守卫（R391 自检补）：readAnyText 帽 2MB——大文件 diffLines 会秒级阻塞 JS 线程；超限＝内容卡照旧（诚实，⛔ 卡死整面板）。
-            const hunks = diffLines(res.old ?? '', res.content ?? '');
-            const rows: Array<{ kind: 'add' | 'del' | 'ctx'; text: string }> = [];
-            for (const h of hunks) {
-              const kind = h.added ? 'add' : h.removed ? 'del' : 'ctx';
-              for (const line of h.value.replace(/\n$/, '').split('\n')) rows.push({ kind, text: (h.added ? '+ ' : h.removed ? '- ' : '  ') + line });
-            }
-            const visible = expanded ? rows : rows.slice(0, 8);
-            return (
-              <>
-                {visible.map((row, i) => (
-                  <div key={i} style={{
-                    padding: '0 8px', fontSize: 11.5, fontFamily: "Consolas, 'Cascadia Mono', monospace", whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
-                    background: row.kind === 'add' ? 'var(--vv-diff-add-bg)' : row.kind === 'del' ? 'var(--vv-diff-del-bg)' : 'transparent',
-                    color: row.kind === 'del' ? 'var(--vv-error)' : 'inherit',
-                  }}>{row.text}</div>
-                ))}
-                {rows.length > 8 && (
-                  <div style={{ padding: '2px 8px' }}>
-                    <button data-workbench-ai-diff-toggle onClick={() => setDiffExpanded((v) => !v)} style={{ ...miniBtnStyle }}>
-                      {diffExpanded ? t('收起 diff') : t('展开 diff（共 {n} 行）', { n: rows.length })}
-                    </button>
-                  </div>
-                )}
-              </>
-            );
-          })()}
-        </div>
+        // Agent 地基线·批②第一块：逐块 diff 审阅（丢弃这块/全部丢弃/全新文件删档）——
+        // R391 的只读 jsdiff 段退役进 DiffReviewCard（200KB 守卫照旧：超大文件只读内容卡，⛔ 卡死整面板）。
+        <DiffReviewCard path={path} oldText={res.old ?? ''} content={res.content ?? ''} />
       )}
     </div>
   );

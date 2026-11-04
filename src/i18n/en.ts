@@ -718,8 +718,6 @@ export const EN: Record<string, string> = {
   '命令面板': 'Command Palette',
   '转到文件': 'Go to File',
   '点击跳到源码行': 'Click to jump to source line',
-  '展开 diff（共 {n} 行）': 'Expand diff ({n} lines)',
-  '收起 diff': 'Collapse diff',
   '按名称转到文件…': 'Go to file by name…',
   // 批次②：quick-open 诚实注脚（盘点中/四帽点名——search.rs 纪律的脸；⛔ 静默截断冒充完整）。
   '文件清单盘点中（已见 {n} 颗）…': 'Indexing files… ({n} so far)',
@@ -910,6 +908,27 @@ export const EN: Record<string, string> = {
   '模型记为 {m}（下一轮生效）': 'Model set to {m} (takes effect next round)',
   '模型已清回默认（下一轮生效）': 'Model cleared back to default (takes effect next round)',
   '换模型失败：{msg}': 'Failed to set model: {msg}',
+
+  // ===== Agent 地基线·批②第一块：逐块 diff 审阅 =====
+  '逐块审阅（{n} 块）——默认即保留；「丢弃」只动那块。': 'Review by hunk ({n} hunks) — kept by default; "Discard" only reverts that hunk.',
+  '全新文件（{n} 块）——默认即保留；要退就整份退。': 'Brand-new file ({n} hunks) — kept by default; reverting is all-or-nothing.',
+  '丢弃这块': 'Discard this hunk',
+  '把这块改回原样（其余块不动）': 'Revert this hunk to its original shape (other hunks untouched)',
+  '已丢弃': 'Discarded',
+  '（空行块）': '(blank-line hunk)',
+  '全部丢弃': 'Discard all',
+  '整份回退到 AI 改之前（全部块丢弃的等价）': 'Revert the whole file to its pre-AI state (equivalent of discarding every hunk)',
+  '丢弃这份新文件': 'Discard this new file',
+  '把这份 AI 新建的文件删掉（进回收站——删错了从回收站捞回）': 'Delete this AI-created file (goes to the recycle bin — recover it there if wrong)',
+  '已全部丢弃': 'All discarded',
+  '展开明细': 'Show details',
+  '收起明细': 'Hide details',
+  '展开明细行（红绿两色）': 'Show detail lines (red/green)',
+  '收起明细行': 'Hide detail lines',
+  '这块已经拼不回去了（序号越界）——请刷新后再试。': 'This hunk can no longer be reverted (index out of range) — refresh and try again.',
+  '写回失败：{msg}': 'Failed to write back: {msg}',
+  '删档失败：{msg}': 'Failed to delete the file: {msg}',
+  '这份文件在 AI 写入之后又被改过了（盘上 {a} 字节 ⇄ AI 写后 {b} 字节）——逐块丢弃已停用，请先确认现状再动手（⛔ 拿旧内容盖掉更新的改动）。': 'This file was changed again after the AI wrote it ({a} bytes on disk ⇄ {b} bytes from the AI write) — hunk discard is disabled; check the current state first (we will NOT overwrite newer changes with stale content).',
 
   // ===== 回退网消费端（SnapshotDialog／DocApp「上一版」，R289／#191） =====
   '上一版': 'Previous version',

@@ -1,0 +1,153 @@
+/**
+ * Agent 地基线·批②第一块：file_edit 工具卡的**逐块 diff 审阅**（AI 主导编辑的事后裁决面）。
+ *
+ * 数据：事件的 old（改前文）/content（改后文）由 sidecar 的 diff 合成供给；jsdiff 分块
+ * （hunksOf 归并）渲染，每块一颗「丢弃这块」，卡头「全部丢弃」。写回一律先**现读盘**
+ * （bridgeReadAnyText）与基准 content 对质——AI 写入之后盘上又被改过 ⇒ 整组停用并说清
+ * （⛔ 拿旧 content 盖掉更新的改动）。丢弃成功＝基准前移（合成结果成为新基准），连续
+ * 多块丢弃可行；写回走 writeTextFile（**写前快照网罩住回退本身**——退错了经「上一版」再退）。
+ * 全新文件（old=''）＝「丢弃这份新文件」走 deletePath（回收站可退——与资源管理器删除同款）。
+ *
+ * 诚实边界（照 AgentToolCard 的调性）：
+ *  · old 不在场（diff 对不上）＝本卡不渲染（AIPanel 的内容卡分支照旧——⛔ 伪造 diff）；
+ *  · 「采纳」**不是一个动作**（改动已在盘上）——默认即保留；本卡只提供「丢弃」面；
+ *  · 撤销丢弃不在本批（保险＝writeTextFile 的快照网＋deletePath 的回收站）。
+ */
+import { useMemo, useRef, useState } from 'react';
+import { t } from '../i18n';
+import { bridgeReadAnyText, bridgeWriteTextFile, bridgeDeletePath } from '../lib/host/desktop';
+import { hunksOf, revertHunk, revertAll, assertLiveMatches, reviewShape, type ReviewHunk } from './diffReview';
+
+const hunkHeadStyle: React.CSSProperties = {
+  display: 'flex', alignItems: 'center', gap: 6, padding: '2px 8px',
+  background: 'var(--ide-list-hover)', borderTop: '1px solid var(--ide-border)', flexWrap: 'wrap',
+};
+const hunkBtnStyle: React.CSSProperties = {
+  flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '0 8px', fontSize: 11,
+  background: 'transparent', color: 'var(--vv-error)', border: '1px solid var(--ide-border-strong)',
+  borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit',
+};
+const lineStyle = (kind: 'add' | 'del'): React.CSSProperties => ({
+  padding: '0 8px', fontSize: 11.5, fontFamily: "Consolas, 'Cascadia Mono', monospace",
+  whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
+  background: kind === 'add' ? 'var(--vv-diff-add-bg)' : 'var(--vv-diff-del-bg)',
+  color: kind === 'del' ? 'var(--vv-error)' : 'inherit',
+});
+
+/** 单块区：头（kind＋首行＋丢弃钮）＋两色行（old 红/new 绿——与被丢弃后灰显）。
+ *  明细行默认**折叠**（R391「默认折」的精神继承者：操作面（丢弃钮）常显不被埋，明细行
+ *  由整卡的「展开明细/收起明细」统一开合——⛔ 每块一颗钮＝按钮比内容多）。 */
+function HunkView({ hunk, discarded, busy, expanded, onDiscard }: { hunk: ReviewHunk; discarded: boolean; busy: boolean; expanded: boolean; onDiscard: () => void }) {
+  const oldLines = hunk.oldText.replace(/\n$/, '').split('\n').filter((s) => s !== '' || hunk.oldText.endsWith('\n\n'));
+  const newLines = hunk.newText.replace(/\n$/, '').split('\n').filter((s) => s !== '' || hunk.newText.endsWith('\n\n'));
+  return (
+    <div data-vv-review-hunk={hunk.index} style={{ opacity: discarded ? 0.55 : 1 }}>
+      <div style={hunkHeadStyle}>
+        <span className={'codicon ' + (hunk.kind === 'add' ? 'codicon-add' : hunk.kind === 'del' ? 'codicon-remove' : 'codicon-edit')} style={{ fontSize: 12, flex: 'none' }} />
+        <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 11.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {hunk.headLine || t('（空行块）')}
+        </span>
+        {discarded
+          ? <span data-vv-review-discarded style={{ flex: 'none', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>{t('已丢弃')}</span>
+          : <button data-vv-review-discard={hunk.index} disabled={busy} onClick={onDiscard} title={t('把这块改回原样（其余块不动）')} style={hunkBtnStyle}>
+              <span className="codicon codicon-discard" style={{ fontSize: 12 }} />
+              {t('丢弃这块')}
+            </button>}
+      </div>
+      {expanded && oldLines.map((s, i) => <div key={`o${i}`} style={lineStyle('del')}>- {s}</div>)}
+      {expanded && newLines.map((s, i) => <div key={`n${i}`} style={lineStyle('add')}>+ {s}</div>)}
+    </div>
+  );
+}
+
+/** 卡本体：分块渲染＋整卡动作行（全部丢弃／全新文件删档）＋卡内错误行（⛔ 静默吞失败）。 */
+export default function DiffReviewCard({ path, oldText, content }: { path: string; oldText: string; content: string }) {
+  const shape = reviewShape(oldText, content);
+  const hunks = useMemo(() => hunksOf(oldText, content), [oldText, content]);
+  // 现文基准＝**ref**（⛔ useState 闭包）：盘文经 RPC 先落、React 重渲染后到——连点「丢弃」时
+  // 旧闭包会拿上一轮的 baseline 对质新盘文＝误判「又被改过」拒动（r424 [3] 真机实锤）。
+  // baseline 不参与渲染（渲染只看 discarded/note/busy），所以逻辑真值住 ref 永远最新。
+  const baselineRef = useRef(content);
+  const [discarded, setDiscarded] = useState<ReadonlySet<number>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  // 明细行折页（R391 的 diffExpanded 精神继承——操作面（丢弃钮）不被埋，默认折的是明细行）
+  const [expanded, setExpanded] = useState(false);
+
+  if (shape === 'none') return null;
+
+  /** 现文对质→合成→写回（任何一步失败＝卡内错误行，⛔ 静默）。 */
+  const applyWrite = async (next: string, after: () => void): Promise<void> => {
+    setBusy(true);
+    try {
+      const live = await bridgeReadAnyText(path);
+      const chk = assertLiveMatches(live.content, baselineRef.current);
+      if (!chk.ok) { setNote(t('这份文件在 AI 写入之后又被改过了（盘上 {a} 字节 ⇄ AI 写后 {b} 字节）——逐块丢弃已停用，请先确认现状再动手（⛔ 拿旧内容盖掉更新的改动）。', { a: chk.a, b: chk.b })); return; }
+      await bridgeWriteTextFile(path, next, true);
+      baselineRef.current = next;
+      setNote('');
+      after();
+    } catch (err) {
+      setNote(t('写回失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 200) }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const discardHunk = (idx: number): void => {
+    const next = revertHunk(oldText, baselineRef.current, idx);
+    if (next === null) { setNote(t('这块已经拼不回去了（序号越界）——请刷新后再试。')); return; }
+    void applyWrite(next, () => setDiscarded((s) => new Set(s).add(idx)));
+  };
+
+  const discardAll = (): void => {
+    void applyWrite(revertAll(oldText), () => setDiscarded(new Set(hunks.map((h) => h.index))));
+  };
+
+  const discardNewFile = async (): Promise<void> => {
+    setBusy(true);
+    try {
+      const live = await bridgeReadAnyText(path);
+      const chk = assertLiveMatches(live.content, baselineRef.current);
+      if (!chk.ok) { setNote(t('这份文件在 AI 写入之后又被改过了（盘上 {a} 字节 ⇄ AI 写后 {b} 字节）——逐块丢弃已停用，请先确认现状再动手（⛔ 拿旧内容盖掉更新的改动）。', { a: chk.a, b: chk.b })); return; }
+      await bridgeDeletePath(path);
+      setNote('');
+      setDiscarded(new Set(hunks.map((h) => h.index)));
+    } catch (err) {
+      setNote(t('删档失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 200) }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const allDone = discarded.size === hunks.length;
+  return (
+    <div data-vv-diff-review style={{ borderTop: '1px solid var(--ide-border)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '2px 8px', flexWrap: 'wrap' }}>
+        <span style={{ flex: '1 1 auto', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>
+          {shape === 'full'
+            ? t('全新文件（{n} 块）——默认即保留；要退就整份退。', { n: hunks.length })
+            : t('逐块审阅（{n} 块）——默认即保留；「丢弃」只动那块。', { n: hunks.length })}
+        </span>
+        {shape === 'full'
+          ? <button data-vv-review-discard-file disabled={busy || allDone} onClick={() => void discardNewFile()} title={t('把这份 AI 新建的文件删掉（进回收站——删错了从回收站捞回）')} style={hunkBtnStyle}>
+              <span className="codicon codicon-trash" style={{ fontSize: 12 }} />
+              {t('丢弃这份新文件')}
+            </button>
+          : <button data-vv-review-discard-all disabled={busy || allDone} onClick={discardAll} title={t('整份回退到 AI 改之前（全部块丢弃的等价）')} style={hunkBtnStyle}>
+              <span className="codicon codicon-discard" style={{ fontSize: 12 }} />
+              {t('全部丢弃')}
+            </button>}
+        <button data-vv-review-expand onClick={() => setExpanded((v) => !v)} style={{ ...hunkBtnStyle, color: 'var(--ide-chrome-fg)' }} title={expanded ? t('收起明细行') : t('展开明细行（红绿两色）')}>
+          <span className={'codicon ' + (expanded ? 'codicon-chevron-up' : 'codicon-chevron-down')} style={{ fontSize: 12 }} />
+          {expanded ? t('收起明细') : t('展开明细')}
+        </button>
+        {allDone && <span data-vv-review-all-done style={{ flex: 'none', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>{t('已全部丢弃')}</span>}
+      </div>
+      {hunks.map((h) => (
+        <HunkView key={h.index} hunk={h} discarded={discarded.has(h.index)} busy={busy} expanded={expanded} onDiscard={() => discardHunk(h.index)} />
+      ))}
+      {note && <div data-vv-review-note style={{ padding: '3px 8px', fontSize: 11.5, color: 'var(--vv-error)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{note}</div>}
+    </div>
+  );
+}
