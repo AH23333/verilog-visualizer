@@ -10,3 +10,6 @@ allowBuilds:
   '@vscode/vsce-sign': false
   # esbuild 要装平台二进制，扩展与 Vite 都靠它。
   esbuild: true
+  # Agent 地基线：opencode 二进制的 postinstall 按平台拉 `opencode-windows-x64` 等到 bin/。
+  # 拉失败＝bin 是占位符跑不起来（本仓已踩过一次）⇒ 明确 true。
+  opencode-ai: true
