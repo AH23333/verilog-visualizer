@@ -683,7 +683,9 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(toolIdForRpc('getConfig')).toBe('host.getConfig');
     expect(toolIdForRpc('compileAndShow')).toBeUndefined();                 // ui-only 工具不吃 rpc 反查
     expect(canSurface('host.getConfig', 'rpc')).toBe(true);
-    expect(canSurface('host.getConfig', 'mcp')).toBe(false);                // 账上未开 mcp（阶段二接线前）＝硬拒
+    expect(canSurface('host.getConfig', 'mcp')).toBe(true);                 // N5（2026-11-04）起 mcp 面开（只读幂等）；此前"阶段二接线前"硬拒账已销
+    expect(canSurface('fs.createFile', 'mcp')).toBe(true);
+    expect(canSurface('host.updateConfig', 'mcp')).toBe(false);             // 写面未开＝硬拒（对照：getConfig 开面⛔ 连带放开兄弟颗）
     expect(canSurface('compile.compileAndShow', 'ui')).toBe(true);
     expect(canSurface('ghost.tool', 'ui')).toBe(false);
   });
@@ -743,7 +745,7 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(closed.ok).toBe(false);
     expect(String(closed.error)).toContain('API_SURFACE_DENIED');
     const { canSurface } = await import('../../extension/src/apiSurface');
-    expect(canSurface('host.getConfig', 'mcp')).toBe(false);        // 文件里想开 mcp＝无效（只关不开）
+    expect(canSurface('host.updateConfig', 'mcp')).toBe(false);     // 文件里想开 mcp＝无效（只关不开；这颗默认未开 mcp。N5 起 getConfig 已合法开 mcp＝⛔ 再当本格的证人）
   });
 
   it('协议⑥initProject：首跑建 .vv/project.json + .gitignore 规则表；resolution 在顶层（§5 条5，#148 迁移）；二跑零新建', async () => {

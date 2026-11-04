@@ -863,7 +863,10 @@ mod tests {
             .map(|(k, _)| k.clone()).collect();
         assert_eq!(appr.len(), 5, /* R250/#176：三颗＋sys.exec（T3 逃生舱，R197 那族的正主）＝四颗；N4：＋fs.appendTextFile（追加落盘，与 writeTextFile 同口径要点头）＝五颗 */ "要点头的颗数变了");
         assert_eq!(tools["host.copyToSandbox"]["surfaces"].as_array().unwrap().len(), 2);
-        assert_eq!(tools["host.getConfig"]["surfaces"], json!(["rpc"]));
+        // N5（2026-11-04）：mcp 面开给 agent 现读设置（只读幂等，perm=read/sideEffects=none/idempotent）。
+        // 桌面 MCP 注册表无此颗臂＝桌面 mcp 面仍⛔ 打（域外挂账）；差异由 tauriMirror 单向钉
+        // （桌面 id ⊆ 契约 mcp 面）兜着，⛔ 反向抹平。
+        assert_eq!(tools["host.getConfig"]["surfaces"], json!(["rpc", "mcp"]), "host.getConfig 的端点面变了＝先看 N5 这笔账再动");
         // #121 的哨兵：两颗旋钮今天⛔ 有实例。哪天实现了消费点，这条要改成"有实例"并同批翻夹具 case 7/8。
         let with_timeout: Vec<String> = tools.iter()
             .filter(|(_, t)| t.get("timeoutMs").is_some() || t.get("maxConcurrent").is_some())

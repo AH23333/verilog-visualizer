@@ -298,6 +298,25 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(r.result.surfacesGlobal.mcp).toBe(true);
     expect(r.result.projectRoot).toBe('D:/p');
   });
+  // N5（2026-11-04）：host.getConfig 进 mcp 面——agent 现读生效设置的合法路（此前只有 rpc 面，
+  // agent 只好读 .vscode/settings.json 原文猜生效值）。对账钉：契约面＋真打＋幂等三格。
+  it('N5：host.getConfig 在 mcp 面真打可达＋只读幂等三格齐（perm=read ∧ sideEffects=none ∧ idempotent）', async () => {
+    const r = await line({ id: 40, tool: 'host.getConfig', args: {} });
+    expect(r.ok, `host.getConfig 在 mcp 面被拦（surfaces 未开？）：${JSON.stringify(r)}`).toBe(true);
+    for (const k of ['compile', 'sandbox', 'bindings', 'agent'] as const) {
+      expect(r.result, `回包缺 ${k} 段（契约 returns 那行说过有）`).toHaveProperty(k);
+    }
+    // 幂等对账：契约三格必须为只读幂等（ annotations N1 的 readOnlyHint/idempotentHint 同源）
+    const contract = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/api/vv-api.defaults.json'), 'utf8')) as {
+      tools: Record<string, { perm?: string; sideEffects?: string; idempotent?: boolean; surfaces?: string[] }>;
+    };
+    const ct = contract.tools['host.getConfig'];
+    expect(ct.surfaces, '契约面要同时开着 rpc 与 mcp').toEqual(['rpc', 'mcp']);
+    expect([ct.perm, ct.sideEffects, ct.idempotent], '只读幂等三格⛔ 缺').toEqual(['read', 'none', true]);
+    // 连打两枪回包逐字相等＝幂等的面（⛔ 只信契约说自己幂等）
+    const r2 = await line({ id: 41, tool: 'host.getConfig', args: {} });
+    expect(JSON.stringify(r2.result)).toBe(JSON.stringify(r.result));
+  });
   // D1（2026-11-04 扩展 MCP 面审计 → **用户拍板改判**）：工程外读写＝逃生舱，有意为之
   // （让 agent 产出普通文档），⛔ 当漏洞围栏。唯一拒绝面＝灾难级黑名单；谨慎用户可关
   // verilogViz.mcp.allowOutsideProject 退回围栏。破坏性操作（rename/move/import）的
@@ -822,7 +841,7 @@ describe('N1（2026-11-04）：tools/list 的 MCP annotations 从契约折（保
       tools: Record<string, { perm?: string; sideEffects?: string; idempotent?: boolean; surfaces?: string[] }>;
     };
     const mcpTools = Object.entries(contract.tools).filter(([, t]) => (t.surfaces || []).includes('mcp'));
-    expect(mcpTools.length, 'mcp 面名册颗数漂移（对账基线 40＝39＋N4 的 fs.appendTextFile；再变＝本尺射程要重数）').toBe(40);
+    expect(mcpTools.length, 'mcp 面名册颗数漂移（对账基线 41＝39＋N4 fs.appendTextFile＋N5 host.getConfig；再变＝本尺射程要重数）').toBe(41);
     expect([...DESTRUCTIVE_TOOLS].sort(), '破坏名册漂移').toEqual(['fs.delete', 'fs.move', 'fs.writeTextFile', 'sys.exec']);
     for (const [id, t] of mcpTools) {
       const a = annotationsFor({ id, ...t });
