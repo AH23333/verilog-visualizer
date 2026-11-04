@@ -217,7 +217,10 @@ export function makeTranslator(opts = {}) {
       const err = p.error && typeof p.error === 'object' ? p.error : {};
       const name = String(err.name ?? 'Error');
       const msg = String((err.data && err.data.message) ?? err.message ?? 'session error');
-      out.push({ type: 'error', message: `${name}: ${msg}` });
+      const ev2 = { type: 'error', message: `${name}: ${msg}` };
+      // 块④：模型族错误打标——前端出「一键换回默认」出路钮（⛔ 只留一句错误让人自己爬出来）
+      if (isModelErrorName(name)) ev2.context = 'model';
+      out.push(ev2);
       return out;
     }
 
@@ -395,6 +398,53 @@ export function resolveModel({ env = process.env, argvModel = '', cmdModel = '' 
   return parseModelId(String(cmdModel).trim() || String(env.VV_OPENCODE_MODEL ?? '').trim() || String(argvModel).trim() || DEFAULT_MODEL);
 }
 
+/**
+ * 模型名册解析（纯函数，块④）：GET /provider 的回包 → 面板 datalist 的平铺名册。
+ * 为什么是 server 现读而不是仓里钉一份：zen 免费档名册会漂移，硬编码名册＝今天的名册明天的谎
+ * （AIPanel 曾钉六颗——这就是那块硬编码的退役单）。形状（OpenAPI 实证）：
+ * {all:[{id,name,models:{mid:{id,name}}}], default:{providerID:modelID}, connected:[providerID]}。
+ * 排序：已连接的在前（未接的点了也是 ProviderAuthError——摆出来让人看见接什么就有谁，
+ * 但不往前排）；server 默认模型再靠前；其余按 id 字典序（读数稳定＝闸能钉）。
+ * 形状不认＝error 如实交回（⛔ 静默空名册——空得有个说法），models 照样尽力平铺。
+ */
+export function parseProviderRoster(json) {
+  const j = json && typeof json === 'object' ? json : null;
+  if (!j || !Array.isArray(j.all)) {
+    return { models: [], error: '回包形状不认（all 缺席——server 版本可能漂移）' };
+  }
+  const connected = new Set(Array.isArray(j.connected) ? j.connected.map(String) : []);
+  const dflt = j.default && typeof j.default === 'object' ? j.default : {};
+  const models = [];
+  for (const p of j.all) {
+    if (!p || typeof p !== 'object' || typeof p.id !== 'string') continue;
+    const ms = p.models && typeof p.models === 'object' ? p.models : {};
+    for (const mid of Object.keys(ms)) {
+      const m = ms[mid];
+      models.push({
+        id: `${p.id}/${mid}`,
+        label: `${String(p.name ?? p.id)} / ${String((m && typeof m === 'object' && m.name) || mid)}`,
+        connected: connected.has(p.id),
+        isDefault: dflt[p.id] === mid,
+      });
+    }
+  }
+  models.sort((a, b) =>
+    (Number(b.connected) - Number(a.connected)) ||
+    (Number(b.isDefault) - Number(a.isDefault)) ||
+    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return { models, error: null };
+}
+
+/**
+ * 模型族错误判定（纯函数，块④）：session.error 的 name 属 Provider/Model 族 ⇒ error 事件
+ * 带 context:'model'——前端靠它出「一键换回默认」的出路钮（ProviderAuthError／
+ * ProviderNotFoundError／ModelNotFoundError 三族都是「这颗模型/这家 provider 本机不可用」，
+ * 出路同一条：换回默认）。⛔ 拿 message 文案猜——文案是 provider 的自由文本，name 才是契约。
+ */
+export function isModelErrorName(name) {
+  return /^(Provider|Model)/.test(String(name ?? ''));
+}
+
 async function main() {
   const args = parseArgs(process.argv);
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -558,6 +608,19 @@ async function main() {
   // ocSession 随行（批②第二块）：检查点名册靠它标「这颗检查点属不属于当前 server 会话」——
   // sidecar 重启换新会话后，旧检查点的会话回滚要可读地拒，⛔ 装能退。
   // resumed（批②第三块）：这颗会话是磁盘上续回来的还是新建的——前端/读数区分「会话还在」的实证。
+
+  // 模型名册现读（块④）：面板 datalist ⛔ 硬编码——server /provider 是唯一的真名册
+  // （zen 免费档会漂移，硬编码名册＝今天的名册明天的谎）。读不到/形状不认＝名册空＋
+  // modelsError 如实上行（⛔ 静默空）；但⛔ 为此不起——名册是辅，显式默认模型照样跑。
+  let roster = { models: [], error: null };
+  try {
+    const pr = await fetch(`${baseUrl}/provider`, { signal: AbortSignal.timeout(4000) });
+    if (!pr.ok) throw new Error(`HTTP ${pr.status}: ${(await pr.text()).slice(0, 200)}`);
+    roster = parseProviderRoster(await pr.json());
+  } catch (e) {
+    roster = { models: [], error: `GET /provider 失败：${e.message ?? e}` };
+  }
+
   emit(tagSession({
     type: 'ready',
     message: resumed
@@ -565,6 +628,10 @@ async function main() {
       : `sidecar 就绪（server ${baseUrl}，新建会话 ${ocSessionId}）`,
     ocSession: ocSessionId,
     resumed,
+    // 块④随行：名册（datalist 现读）＋内嵌默认（前端「一键换回默认」钮的显示面）＋失败原句
+    models: roster.models,
+    defaultModel: DEFAULT_MODEL,
+    modelsError: roster.error ?? '',
   }, ''));
 }
 

@@ -2,6 +2,14 @@
 // 运行时 ESM，tsc 不扫它但 import 要声明）。纪律：改 sidecar 导出必同步本皮（tsc 当场抓分岔）；
 // ⛔ 在这里写实现／⛔ 另抄一份逻辑——皮只描述形状，形状的对错由 opencodeBridge.test.ts 逐字段钉。
 
+/** 模型名册一颗（块④：server /provider 现读的平铺形——datalist 数据源）。 */
+export interface OcModelOption {
+  id: string;        // "provider/model"（prompt_async 的 model 字段直用形）
+  label: string;     // "provider名 / 模型名"（卡面人话）
+  connected: boolean;// provider 已接（未接的点了也是 ProviderAuthError——摆出但排后）
+  isDefault: boolean;// server 自己那颗默认（default 映射对上的）
+}
+
 /** AgentEvent 七型的 sidecar 侧形状（与 src/lib/host/agentHost.ts 对齐，⛔ import 它＝把前端链进运行时）。 */
 export interface SidecarAgentEvent {
   type: 'text' | 'tool_use' | 'shell' | 'file_edit' | 'error' | 'done' | 'approval' | 'ready' | 'rewound';
@@ -21,9 +29,12 @@ export interface SidecarAgentEvent {
   facts?: unknown;
   cpId?: number;        // rewound（批②第二块：回滚落定的检查点号）
   userOrdinal?: number; // rewound（会话退到第 N 条用户消息前）
-  context?: string;     // error（'revert'＝回滚链路的失败——Rust 靠它清挂账）
+  context?: string;     // error（'revert'＝回滚链路的失败，Rust 靠它清挂账；'model'＝模型族错误，前端出路钮）
   ocSession?: string;   // ready（sidecar 的 server 会话 id——检查点名册「会话已断」判定用）
   resumed?: boolean;    // ready（批②第三块：true＝会话是从 opencode 磁盘存储续回来的）
+  models?: OcModelOption[]; // ready（块④：server /provider 现读名册——Rust 缓存并转发面板 datalist）
+  defaultModel?: string;    // ready（块④：内嵌默认模型——前端「一键换回默认」钮的显示面）
+  modelsError?: string;     // ready（块④：名册现读失败原句——⛔ 静默空名册）
 }
 
 export interface Translator {
@@ -53,3 +64,7 @@ export function resolveOpencodeBin(opts: { env?: NodeJS.ProcessEnv; repoRoot: st
 export const DEFAULT_MODEL: string;
 export function parseModelId(s: string): { providerID: string; modelID: string } | null;
 export function resolveModel(opts?: { env?: NodeJS.ProcessEnv; argvModel?: string; cmdModel?: string }): { providerID: string; modelID: string } | null;
+/** 模型名册解析（块④）：GET /provider 回包 → 平铺名册（已接/server默认靠前、id 字典序稳定）；形状不认＝error。 */
+export function parseProviderRoster(json: unknown): { models: OcModelOption[]; error: string | null };
+/** 模型族错误判定（块④）：session.error 的 name 属 Provider/Model 族 ⇒ 前端出「一键换回默认」出路钮。 */
+export function isModelErrorName(name: string): boolean;
