@@ -226,6 +226,15 @@ process.stdin.on('data', async (chunk) => {
         await acquireSlot(name);
         try {
           const r = await callPipe(name, (params && params.arguments) || {}, ms);
+          // D4（2026-11-04 审计，T20 格实锤）：toolCache/approvalSet/knobMap 旧形终身固化——下游
+          // 清单变了（契约裁面／审批档改），桥还把旧清单发给 agent（下游 6→7 颗，桥照报 6 颗）。
+          // 自愈触发＝与元数据直接矛盾的两类拒单：SURFACE_DENIED（这颗在 mcp 面被裁＝清单失真）、
+          // NOT_APPROVED（这颗的审批档与桥记账对不上＝分档超时算错的同源信号）。invalidate＝
+          // 本枪照实回包（拒单是真下落），**下一枪**重拉清单。⛔ 给 cache 上 TTL——定时刷新在
+          // "没变"时白付 RTT，在"变了"时还有整段窗口照发旧账；事件驱动才是正解。
+          if (!r.ok && (r.code === 'SURFACE_DENIED' || r.code === 'NOT_APPROVED')) {
+            toolCache = null; approvalSet = null; knobMap = null;
+          }
           reply(id, r.ok
             ? { content: [{ type: 'text', text: JSON.stringify(r.result, null, 2) }] }
             : { content: [{ type: 'text', text: `[${r.code}] ${r.message}（traceId=${r.traceId || '-'}）` }], isError: true });

@@ -572,6 +572,73 @@ describe('D2／D3（2026-11-04 扩展 MCP 面审计）：下游断连形态与�
   }, 20000);
 });
 
+describe('D4／D5（2026-11-04 审计）：元数据缓存自愈与拒单 hint 透传', () => {
+  const BRIDGE = path.join(ROOT, 'mcp', 'mcp-server.cjs');
+  type Row = { id: number; result?: { tools?: Array<{ name: string }>; content?: Array<{ text: string }>; isError?: boolean }; error?: { code: number; message: string } };
+
+  it('D4：SURFACE_DENIED／NOT_APPROVED ⇒ 缓存 invalidate——下游清单变更后 tools/list 真刷新（T20 实锤面）', async () => {
+    const req = createRequire(path.join(ROOT, 'noop.js'));
+    const { pipeNameFor } = req(BRIDGE) as { pipeNameFor: (p: string) => string };
+    const project = path.resolve(os.tmpdir(), 'vv-d4-bridge-cache-proj');
+    const card = (id: string) => ({ id, title: id, description: `卡片${id}`, perm: 'write', sideEffects: 'disk', requiresApproval: false, returns: '{}', surfaces: ['mcp'], schema: { type: 'object', properties: {} } });
+    const ALL = ['fs.a', 'fs.b', 'fs.c'];
+    let listCalls = 0;
+    const server = net.createServer((sock) => {
+      sock.on('error', () => { /* 桥掐线＝必然 ECONNRESET */ });
+      sock.on('data', (d) => {
+        let msg: { id: number; tool: string };
+        try { msg = JSON.parse(String(d).split('\n')[0]); } catch { return; }
+        if (msg.tool === 'sys.listTools') {
+          listCalls++;   // 清单渐变：第 N 次问回 N 颗（缓存若固化＝永远停在第一帧）
+          sock.write(JSON.stringify({ id: msg.id, ok: true, result: { tools: ALL.slice(0, listCalls).map(card) } }) + '\n');
+        } else {
+          const code = msg.tool === 'fs.a' ? 'SURFACE_DENIED' : 'NOT_APPROVED';
+          sock.write(JSON.stringify({ id: msg.id, ok: false, code, message: `mock 拒 ${msg.tool}`, traceId: 't-d4' }) + '\n');
+        }
+      });
+    });
+    await new Promise<void>((res, rej) => { server.once('error', rej); server.listen(pipeNameFor(project), () => res()); });
+    const child = spawn(process.execPath, [BRIDGE, '--project', project], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const rows: Row[] = [];
+    let outBuf = '';
+    const got = new Promise<void>((res) => {
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (chunk: string) => {
+        outBuf += chunk;
+        let nl = -1;
+        while ((nl = outBuf.indexOf('\n')) >= 0) {
+          const line = outBuf.slice(0, nl).trim();
+          outBuf = outBuf.slice(nl + 1);
+          if (line) rows.push(JSON.parse(line) as Row);
+        }
+        if (rows.length >= 6) res();
+      });
+    });
+    try {
+      child.stdin.write([
+        JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),                                     // → 1 颗（listCalls=1）
+        JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }),                                     // → 缓存照报 1 颗（⛔ 再问）
+        JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'fs.a', arguments: {} } }),   // → SURFACE_DENIED ⇒ invalidate
+        JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/list' }),                                     // → 重拉＝2 颗
+        JSON.stringify({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'fs.b', arguments: {} } }),   // → NOT_APPROVED ⇒ invalidate
+        JSON.stringify({ jsonrpc: '2.0', id: 6, method: 'tools/list' }),                                     // → 重拉＝3 颗
+      ].join('\n') + '\n');
+      await Promise.race([got, new Promise((res) => setTimeout(res, 9000))]);
+      expect(rows.length, `6 枪该有 6 颗回包，现读 ${rows.length}`).toBe(6);
+      expect(rows[0].result?.tools?.map((t) => t.name), '首发清单').toEqual(['fs.a']);
+      expect(rows[1].result?.tools?.map((t) => t.name), '缓存生效基线：没拒单时⛔ 白拉').toEqual(['fs.a']);
+      expect(rows[2].result?.isError, 'SURFACE_DENIED 那一枪照实回拒').toBe(true);
+      expect(rows[3].result?.tools?.map((t) => t.name), 'SURFACE_DENIED 后 tools/list 必须重拉（T20：下游变了桥照报旧账）').toEqual(['fs.a', 'fs.b']);
+      expect(rows[4].result?.isError, 'NOT_APPROVED 那一枪照实回拒').toBe(true);
+      expect(rows[5].result?.tools?.map((t) => t.name), 'NOT_APPROVED 后 tools/list 同样重拉').toEqual(['fs.a', 'fs.b', 'fs.c']);
+      expect(listCalls, '缓存固化＝只拉过一次；自愈后每次拒单后重拉').toBe(3);
+    } finally {
+      child.kill();
+      server.close();
+    }
+  }, 20000);
+});
+
 describe('R269／#185：发进包里那颗桥的**入站**分帧＝攒字节到换行才解码・一行有帽（旧形＝`setEncoding` 每块各解一次＋⛔ 帽）', () => {
   const BRIDGE = path.join(ROOT, 'mcp', 'mcp-server.cjs');
   const req = createRequire(path.join(ROOT, 'noop.js'));
