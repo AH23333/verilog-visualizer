@@ -217,6 +217,36 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     expect(parseModelId('/leading')).toBeNull();
   });
 
+  it('路径折工程根相对（批②前置：真后端给绝对路径，事件面/写面射程全是根相对）', () => {
+    const root = process.platform === 'win32' ? 'D:/proj' : '/home/u/proj';
+    const tr = makeTranslator({ rootDir: root });
+    const abs = (p: string) => (process.platform === 'win32' ? `D:/proj/${p}` : `/home/u/proj/${p}`);
+    // 根内绝对路径 → 根相对（file_edit 与 tool_use 摘要同形状）
+    expect(tr.translate(toolPart('c1', 'edit', { status: 'running', input: { filePath: abs('src/a.v') } })))
+      .toEqual([{ type: 'tool_use', tool: 'edit', command: 'src/a.v' }]);
+    expect(tr.translate({
+      type: 'session.diff',
+      properties: { diff: [{ file: abs('src/a.v'), before: 'old', after: 'new' }] },
+    })).toEqual([]);
+    expect(tr.translate(toolPart('c1', 'edit', { status: 'completed', input: { filePath: abs('src/a.v') }, output: '' })))
+      .toEqual([{ type: 'file_edit', path: 'src/a.v', content: 'new', old: 'old' }]);
+    // permission.updated 的 target 同折（facts 与 diff 缓存键同形状对上）
+    const ask = tr.translate({
+      type: 'permission.updated',
+      properties: { id: 'p1', type: 'edit', title: 'Edit', metadata: { filePath: abs('src/a.v') } },
+    });
+    expect((ask[0] as { facts?: { target?: string } }).facts?.target).toBe('src/a.v');
+    // 已相对的原样；跨盘符＝根外**原样**（relative 跨盘交绝对值——射程闸自会拒/批）；
+    // 同盘根外＝'..' 前缀正斜杠
+    const outside = makeTranslator({ rootDir: root });
+    const out = outside.translate(toolPart('c9', 'edit', { status: 'running', input: { filePath: process.platform === 'win32' ? 'C:/Windows/x.ini' : '/etc/x.ini' } }));
+    expect((out[0] as { command?: string }).command).toBe(process.platform === 'win32' ? 'C:/Windows/x.ini' : '../etc/x.ini');
+    if (process.platform === 'win32') {
+      const sameDrive = outside.translate(toolPart('c10', 'edit', { status: 'running', input: { filePath: 'D:/Windows/y.ini' } }));
+      expect((sameDrive[0] as { command?: string }).command).toBe('../Windows/y.ini');
+    }
+  });
+
   it('parseListening：listening 行折 URL；杂讯交 null', () => {
     expect(parseListening('opencode server listening on http://127.0.0.1:4096')).toBe('http://127.0.0.1:4096');
     expect(parseListening('some other line')).toBeNull();

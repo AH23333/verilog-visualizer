@@ -28,7 +28,7 @@ export interface Translator {
   resetRound(): void;
 }
 
-export function makeTranslator(): Translator;
+export function makeTranslator(opts?: { rootDir?: string }): Translator;
 export const SUMMARY_CAP: number;
 export function summarizeToolInput(tool: string, input: unknown): string;
 export function tagSession(ev: SidecarAgentEvent, sessionId: string): SidecarAgentEvent & { sessionId: string };

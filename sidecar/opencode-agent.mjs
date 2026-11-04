@@ -60,10 +60,22 @@ const EDIT_TOOLS = new Set(['edit', 'write']);
  * 为什么闭包而非模块静态：vitest 各案独立造一颗，⛔ 全局静态串案（cargo 束8 同款脸）。
  * ctx.sessionId＝当前轮前端会话 id（prompt 命令带来；空闲期事件贴空串由 Rust 侧兜）。
  */
-export function makeTranslator() {
+export function makeTranslator(opts = {}) {
   const seenToolCalls = new Set();          // 已发过 tool_use 的 callID（pending 会多次更新）
   const diffs = new Map();                  // file → {before, after}（session.diff 缓存）
   const roles = new Map();                  // messageID → role（**user 的 part 要吞**——否则用户的话被当 assistant 输出回放一遍）
+  const rootDir = typeof opts.rootDir === 'string' ? opts.rootDir : '';
+  // 路径折工程根相对：真后端（opencode）给的 filePath 是**绝对路径**，而我们的事件面/写面射程
+  // 全是根相对（mock 的形状）且**正斜杠**（协议惯例——Windows 的 fs 也认正斜杠，反斜杠进射程
+  // 判据会错配）。折不了（已相对）/根外（'..' 前缀）原样交——射程闸自会拒/批。
+  const rel = (f) => {
+    const s = String(f ?? '');
+    if (!s || !rootDir || !path.isAbsolute(s)) return s;
+    const r0 = path.relative(rootDir, s);
+    if (path.isAbsolute(r0)) return s; // 跨盘符＝根外（Node 的 relative 跨盘交回绝对路径），原样交射程闸
+    const r = r0.replace(/\\/g, '/');
+    return r || path.basename(s);
+  };
   let lastText = '';                        // 上一颗 text part 的累计文（delta 缺席时的降级 diff 源）
   const ctx = { sessionId: '' };
 
@@ -113,7 +125,11 @@ export function makeTranslator() {
       const callID = String(part.callID ?? '');
       const tool = String(part.tool ?? 'tool');
       const st = part.state && typeof part.state === 'object' ? part.state : {};
-      const summary = summarizeToolInput(tool, st.input);
+      // 路径统一先折根相对再喂摘要（显示与事件面同形状——见 rel 注）
+      const input = st.input && typeof st.input === 'object'
+        ? { ...st.input, ...(typeof st.input.filePath === 'string' ? { filePath: rel(st.input.filePath) } : {}) }
+        : st.input;
+      const summary = summarizeToolInput(tool, input);
       if (st.status === 'pending') {
         // pending 的 input 还在流式累积（冒烟实证：此时发 tool_use 参数是空串 ⇒ 前端按 command
         // 配对 completed 失败，一颗工具拆成两张卡）——吞，等 running 首发。
@@ -128,7 +144,7 @@ export function makeTranslator() {
       }
       if (st.status === 'completed') {
         if (EDIT_TOOLS.has(tool)) {
-          const file = String((st.input && st.input.filePath) ?? '');
+          const file = rel(String((st.input && st.input.filePath) ?? ''));
           const d = diffs.get(file);
           const ev2 = {
             type: 'file_edit', path: file,
@@ -155,7 +171,7 @@ export function makeTranslator() {
       const list = Array.isArray(p.diff) ? p.diff : [];
       for (const d of list) {
         if (!d || typeof d !== 'object' || typeof d.file !== 'string') continue;
-        diffs.set(d.file, { before: String(d.before ?? ''), after: String(d.after ?? '') });
+        diffs.set(rel(d.file), { before: String(d.before ?? ''), after: String(d.after ?? '') });
       }
       // diff 找补：挂账的 file_edit 里 path 对得上的，补全 old/content 放出
       for (const [callID, e] of [...pendingEdits]) {
@@ -175,7 +191,7 @@ export function makeTranslator() {
       // bash→exec（命令句——卡面照 sys.exec 同款念法）；其余第一批 kind:'none'＋title 原句（⛔ 编字节数）。
       const ptype = String(p.type ?? 'tool');
       const meta = p.metadata && typeof p.metadata === 'object' ? p.metadata : {};
-      const target = String(meta.filePath ?? meta.file ?? p.pattern ?? '');
+      const target = rel(String(meta.filePath ?? meta.file ?? p.pattern ?? ''));
       let facts = { kind: 'none' };
       if (EDIT_TOOLS.has(ptype) && target) {
         const d = diffs.get(target);
@@ -343,7 +359,7 @@ async function main() {
   const emit = (obj) => { process.stdout.write(JSON.stringify(obj) + '\n'); };
   // 翻译器先于一切 fail 路径声明（启动期错误也要带 sessionId——空 sid 会被前端 run 过滤整颗丢弃
   // ＝「聊天窗是哑的」的又一形，r423 真机批实锤）。
-  const tr = makeTranslator();
+  const tr = makeTranslator({ rootDir: cwd });
   let busy = false;
   const fail = (msg) => { emit(tagSession({ type: 'error', message: msg }, tr.ctx.sessionId)); process.exit(1); };
 
