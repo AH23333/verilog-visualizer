@@ -915,9 +915,19 @@
           "markdownDescription": "%vv.config.verilogViz.agent.allowShell%"
         },
         "verilogViz.mcp.allowOutsideProject": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "%vv.config.verilogViz.mcp.allowOutsideProject%"
+          "type": "string",
+          "enum": [
+            "ask",
+            "auto",
+            "full"
+          ],
+          "default": "ask",
+          "markdownDescription": "%vv.config.verilogViz.mcp.allowOutsideProject%",
+          "enumItemLabels": [
+            "%vv.config.verilogViz.mcp.allowOutsideProject.label0%",
+            "%vv.config.verilogViz.mcp.allowOutsideProject.label1%",
+            "%vv.config.verilogViz.mcp.allowOutsideProject.label2%"
+          ]
         }
       }
     },

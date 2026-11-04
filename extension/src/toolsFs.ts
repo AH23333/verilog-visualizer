@@ -6,7 +6,7 @@
 // ref/requiresApproval）一一对齐——apiDoc.test 钉死孤儿，docs/API_REFERENCE.md 生成防漂移。
 // ============================================================================
 import * as vscode from 'vscode';
-import { registerTool, argUri, argUriScoped, outsideMark, ToolError } from './toolRegistry';
+import { registerTool, argUri, argUriScoped, argUriScopeOf, assertNotDisaster, outsideMark, outsidePermNow, ToolError } from './toolRegistry';
 import { broadcastBindingsChanged, projectRoot } from './dispatch';
 import { rootRel } from './verilogDomain';
 import { writeWithSnapshotFs } from './snapshots';   // R280／#179
@@ -37,10 +37,16 @@ export function registerFilesystemTools(): void {
   registerTool({
     id: 'fs.rename', title: '重命名', description: '重命名文件或目录；绑定值/`宿主::`前缀键/根表 circuits 随迁（G1）。输入经单段消毒（`../` 无法逃出工作区）。名字无效/与现名相同/目标被占用 ⇒ 报错（⛔ 静默 ok:false）。',
     schema: { type: 'object', properties: { uri: { type: 'string', description: '目标文件/目录（根相对或 fsPath/file: uri）' }, newName: { type: 'string', description: '新名字（单段）' } }, required: ['uri', 'newName'] },
-    // 逃生舱动态审批（2026-11-04 用户拍板）：工程外 rename＝破坏性，逐枪要人点头（工程内照旧免弹）
+    // 逃生舱三档（2026-11-04 用户拍板）：工程内/full 档不问；ask 档未授权＝三选一授权弹窗；
+    // auto 档工程外 rename＝破坏性，逐枪要人点头（工程内照旧免弹）
     approvalWhen: (ctx, a) => {
-      const s = argUriScoped(a.uri, projectRoot(ctx), 'fs.rename');
-      return s.outside ? t('目标在工程外（逃生舱）：{detail}', { detail: `${s.rel} → 改名为 ${String(a.newName ?? '')}` }) : undefined;
+      const s = argUriScopeOf(a.uri, projectRoot(ctx));
+      assertNotDisaster(s, 'fs.rename');   // 灾难目标当场 BAD_ARGS——⛔ 进三选一弹窗（允许票开不到灾难级）
+      if (!s.outside) return undefined;
+      const perm = outsidePermNow();
+      if (perm === 'full') return undefined;
+      if (perm === 'ask') return { outside: s.rel };
+      return { note: t('目标在工程外（逃生舱）：{detail}', { detail: `${s.rel} → 改名为 ${String(a.newName ?? '')}` }) };
     },
     handler: async (ctx, a) => {
       const scope = argUriScoped(a.uri, projectRoot(ctx), 'fs.rename');
@@ -60,11 +66,17 @@ export function registerFilesystemTools(): void {
   registerTool({
     id: 'fs.move', title: '移动', description: '移动文件/目录到目标目录；(n) 去重、自环拒、原地 no-op；绑定记录随迁（G1）。',
     schema: { type: 'object', properties: { src: { type: 'string', description: '源文件/目录' }, destDir: { type: 'string', description: '目标目录' } }, required: ['src', 'destDir'] },
-    // 逃生舱动态审批：src 或 destDir 任一颗在工程外＝搬走/搬出工程，逐枪要人点头
+    // 逃生舱三档：工程内/full 不问；ask 未授权＝三选一；auto＝破坏性 move 逐枪点头
     approvalWhen: (ctx, a) => {
-      const s = argUriScoped(a.src, projectRoot(ctx), 'fs.move', 'src');
-      const d = argUriScoped(a.destDir, projectRoot(ctx), 'fs.move', 'destDir');
-      return (s.outside || d.outside) ? t('目标在工程外（逃生舱）：{detail}', { detail: `${s.rel} → ${d.rel}` }) : undefined;
+      const s = argUriScopeOf(a.src, projectRoot(ctx));
+      const d = argUriScopeOf(a.destDir, projectRoot(ctx));
+      assertNotDisaster(s, 'fs.move', 'src');
+      assertNotDisaster(d, 'fs.move', 'destDir');
+      if (!s.outside && !d.outside) return undefined;
+      const perm = outsidePermNow();
+      if (perm === 'full') return undefined;
+      if (perm === 'ask') return { outside: s.outside ? s.rel : d.rel };
+      return { note: t('目标在工程外（逃生舱）：{detail}', { detail: `${s.rel} → ${d.rel}` }) };
     },
     handler: async (ctx, a) => {
       // 两颗都判（D1-改）：src 与 destDir 各自分域；任一颗在工程外都标进可见性臂（src 优先＝动作主体）
@@ -93,6 +105,12 @@ export function registerFilesystemTools(): void {
   registerTool({
     id: 'fs.duplicateFile', title: '创建文件副本', description: '同目录 (n) 序号复制；副本角色不随（默认 circuit）。',
     schema: { type: 'object', properties: { uri: { type: 'string' } }, required: ['uri'] },
+    // 逃生舱三档：ask 档未授权＝三选一弹窗；auto/full 免弹（非破坏颗无逐枪 HITL）
+    approvalWhen: (ctx, a) => {
+      const s = argUriScopeOf(a.uri, projectRoot(ctx));
+      assertNotDisaster(s, 'fs.duplicateFile');
+      return s.outside && outsidePermNow() === 'ask' ? { outside: s.rel } : undefined;
+    },
     handler: async (ctx, a) => {
       const scope = argUriScoped(a.uri, projectRoot(ctx), 'fs.duplicateFile');
       const copy = await duplicateFile(ctx, scope.uri);
@@ -103,6 +121,11 @@ export function registerFilesystemTools(): void {
   registerTool({
     id: 'fs.duplicateFolder', title: '复制文件夹', description: '递归复制 `x`→`x 副本 (n)`；副本含 .djs 时自动配绑定表。',
     schema: { type: 'object', properties: { uri: { type: 'string' } }, required: ['uri'] },
+    approvalWhen: (ctx, a) => {
+      const s = argUriScopeOf(a.uri, projectRoot(ctx));
+      assertNotDisaster(s, 'fs.duplicateFolder');
+      return s.outside && outsidePermNow() === 'ask' ? { outside: s.rel } : undefined;
+    },
     handler: async (ctx, a) => {
       const scope = argUriScoped(a.uri, projectRoot(ctx), 'fs.duplicateFolder');
       const copy = await duplicateFolder(ctx, scope.uri);
@@ -121,11 +144,16 @@ export function registerFilesystemTools(): void {
       },
       required: ['destDir', 'sources'],
     },
-    // 逃生舱动态审批：往工程外目录里写文件（import 语义＝复制进 destDir）＝逐枪要人点头
+    // 逃生舱三档：工程内/full 不问；ask 未授权＝三选一；auto＝往工程外写文件逐枪点头
     approvalWhen: (ctx, a) => {
-      const d = argUriScoped(a.destDir, projectRoot(ctx), 'fs.import', 'destDir');
+      const d = argUriScopeOf(a.destDir, projectRoot(ctx));
+      assertNotDisaster(d, 'fs.import', 'destDir');
+      if (!d.outside) return undefined;
+      const perm = outsidePermNow();
+      if (perm === 'full') return undefined;
+      if (perm === 'ask') return { outside: d.rel };
       const n = Array.isArray(a.sources) ? a.sources.length : 0;
-      return d.outside ? t('目标在工程外（逃生舱）：{detail}', { detail: `${n} 颗源 → ${d.rel}` }) : undefined;
+      return { note: t('目标在工程外（逃生舱）：{detail}', { detail: `${n} 颗源 → ${d.rel}` }) };
     },
     handler: async (ctx, a) => {
       const sources = (Array.isArray(a.sources) ? a.sources : []).map((s) => argUri(s, projectRoot(ctx)));
@@ -169,6 +197,12 @@ export function registerFilesystemTools(): void {
       },
       required: ['name'],
     },
+    approvalWhen: (ctx, a) => {
+      if (!a.dir) return undefined;   // 缺省＝工程根，无工程外面
+      const s = argUriScopeOf(a.dir, projectRoot(ctx));
+      assertNotDisaster(s, 'fs.createFile', 'dir');
+      return s.outside && outsidePermNow() === 'ask' ? { outside: s.rel } : undefined;
+    },
     handler: async (ctx, a) => {
       const scope = a.dir ? argUriScoped(a.dir, projectRoot(ctx), 'fs.createFile', 'dir') : undefined;
       const uri = a.kind === 'sandbox'
@@ -182,6 +216,12 @@ export function registerFilesystemTools(): void {
   registerTool({
     id: 'fs.createFolder', title: '新建文件夹', description: '段级消毒（`..` 逃逸死掉）+递归建目录（可含子路径）。',
     schema: { type: 'object', properties: { dir: { type: 'string' }, name: { type: 'string', description: '可含子路径' } }, required: ['name'] },
+    approvalWhen: (ctx, a) => {
+      if (!a.dir) return undefined;   // 缺省＝工程根，无工程外面
+      const s = argUriScopeOf(a.dir, projectRoot(ctx));
+      assertNotDisaster(s, 'fs.createFolder', 'dir');
+      return s.outside && outsidePermNow() === 'ask' ? { outside: s.rel } : undefined;
+    },
     handler: async (ctx, a) => {
       const scope = a.dir ? argUriScoped(a.dir, projectRoot(ctx), 'fs.createFolder', 'dir') : undefined;
       const made = await createFolder(ctx, scope ? scope.uri : projectRoot(ctx), String(a.name ?? ''));

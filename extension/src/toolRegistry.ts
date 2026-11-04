@@ -61,8 +61,10 @@ export interface ToolDef {
   /** **按调用动态发起**的 HITL（2026-11-04 用户拍板，逃生舱三件套之三）：契约 `requiresApproval`
    *  是静态档（整颗工具恒弹）；这颗钩子按**这一枪**的实参折——返回一句警示（如「目标在工程外」）
    *  ＝这一枪也要弹同一颗 modal；undefined＝静态档说了算。复用执行器那颗统一弹窗/同一条审计/
-   *  同一颗 NOT_APPROVED 码——⛔ 第三套审批（三套＝三副脸，agent 学不动）。 */
-  approvalWhen?: (context: vscode.ExtensionContext, args: Record<string, unknown>) => string | undefined;
+   *  同一颗 NOT_APPROVED 码——⛔ 第三套审批（三套＝三副脸，agent 学不动）。
+   *  二改（同日缺省禁止口径）：返回 `{ outside }`＝逃生舱授权弹窗（本会话允许/永久允许/拒绝三选一，
+   *  执行器统一出）；返回 `{ note }` 或字符串＝原两钮警示弹窗。 */
+  approvalWhen?: (context: vscode.ExtensionContext, args: Record<string, unknown>) => string | { note?: string; outside?: string } | undefined;
 }
 
 const registry = new Map<string, ToolDef>();
@@ -204,8 +206,10 @@ export async function executeTool(
   }
   // 动态审批（逃生舱三件套之三）：approvalWhen 折出一句警示＝这一枪也要人点头——
   // 与静态 requiresApproval 同一颗 modal、同一条审计、同一颗 NOT_APPROVED（⛔ 第三套）。
-  const dynamicNote = def.approvalWhen?.(context, args);
-  if ((ct.requiresApproval || dynamicNote) && !isOwnUi) {
+  // 二改（缺省禁止口径）：ask.outside 在场＝逃生舱授权弹窗（本会话允许/永久允许/拒绝三选一）。
+  const askRaw = def.approvalWhen?.(context, args);
+  const ask = typeof askRaw === 'string' ? { note: askRaw } : askRaw;
+  if ((ct.requiresApproval || ask) && !isOwnUi) {
     // 先说"这次动的是哪一颗"，再说"这类工具是什么"——只念 description 的那版让用户点对一颗看不见目标的允许票。
     // R194（#102）：description 的家＝registry（`def.description` 优先，契约那句只兜底）——旧读序
     //   `ct.description ?? def.description` 让同一颗工具在审批格与对外参考各念一句（33/33 不同文）；
@@ -215,29 +219,61 @@ export async function executeTool(
     //   按 id 折事实、`renderApprovalFacts` 交回同一颗 `t()`——桌面浮卡吃的是同一份事实（#143 的
     //   "两壳两套话"就此结束：桌面那句漏掉的 `overwrite` 告警，两壳现在同时有）。
     const detail = renderApprovalFacts(approvalFacts(id, args), t);
-    const allow = t('允许');
-    let pick: string | undefined;
+    // 结论先记账、拒单在 try 外发：`fail()` 是 throw——在弹窗 try 里发拒单会被同一个 catch 折成
+    // 「审批弹窗失败」HANDLER_ERROR（三档落地第一天的实测红线），NOT_APPROVED 的脸就此消失。
+    let deny: { code: 'NOT_APPROVED' | 'HANDLER_ERROR'; msg: string; note?: string; hint: string } | null = null;
     pendingApprovals++;
     try {
-      pick = await vscode.window.showWarningMessage(
-        t('API 工具「{id}」要求确认后执行（调用方 {subject}）。{line}{desc}', {
-          id, subject: caller.subject,
-          // 动态审批那句警示摆在事实行**之前**——「目标在工程外」是这一枪为什么要人点头的第一因
-          line: `${dynamicNote ? `⚠ ${dynamicNote}\n` : ''}▸ ${detail}\n`,
-          desc: t(def.description ?? ct.description ?? ''),
-        }),
-        { modal: true }, allow);
+      if (ask?.outside) {
+        // 逃生舱三选一（ask 档＝缺省每次询问）：本会话允许＝会话内存态（本会话内等效 auto，重启即消）；
+        // 永久允许＝写 Workspace 设置并升 `auto`（工程外常规动作此后免问）；「完全访问」full＝最高权限，
+        // ⛔ 在弹窗里给——走设置页显式选（多一步是刻意的）。取消＝拒（NOT_APPROVED＋可操作 hint）。
+        const allowSession = t('本会话允许');
+        const allowPermanent = t('永久允许');
+        const pick = await vscode.window.showWarningMessage(
+          t('API 工具「{id}」要动工程外目标（调用方 {subject}）。{line}{desc}', {
+            id, subject: caller.subject,
+            line: `⚠ ${t('目标在工程外（逃生舱，缺省每次询问）：{path}', { path: ask.outside })}\n▸ ${detail}\n`,
+            desc: t(def.description ?? ct.description ?? ''),
+          }),
+          { modal: true }, allowSession, allowPermanent);
+        if (pick === allowSession) { allowOutsideForSession(); approved = true; }
+        else if (pick === allowPermanent) {
+          try {
+            await vscode.workspace.getConfiguration('verilogViz').update('mcp.allowOutsideProject', 'auto', vscode.ConfigurationTarget.Workspace);
+            approved = true;
+          } catch (e) {
+            deny = { code: 'HANDLER_ERROR', msg: `[API_HANDLER_ERROR] ${id}：永久允许的设置写入失败`, note: String(e),
+              hint: '没写进设置＝下次仍每次询问，本次也未放行；手动开 设置→verilogViz.mcp.allowOutsideProject' };
+          }
+        } else {
+          deny = { code: 'NOT_APPROVED', msg: `[API_NOT_APPROVED] ${id}：工程外目标未获授权（ask 档＝每次询问）`, note: '工程外未授权',
+            hint: '想放行：下一枪弹窗里点「本会话允许」（本会话内免问）或「永久允许」（写入设置＝auto 档）；要完全无限制去 设置→verilogViz.mcp.allowOutsideProject 选「完全访问」（full 档）' };
+        }
+      } else {
+        const allow = t('允许');
+        const pick = await vscode.window.showWarningMessage(
+          t('API 工具「{id}」要求确认后执行（调用方 {subject}）。{line}{desc}', {
+            id, subject: caller.subject,
+            // 动态审批那句警示摆在事实行**之前**——「目标在工程外」是这一枪为什么要人点头的第一因
+            line: `${ask?.note ? `⚠ ${ask.note}\n` : ''}▸ ${detail}\n`,
+            desc: t(def.description ?? ct.description ?? ''),
+          }),
+          { modal: true }, allow);
+        if (pick !== allow) {
+          deny = { code: 'NOT_APPROVED', msg: `[API_NOT_APPROVED] ${id}：用户未批准`, note: 'HITL 拒',
+            hint: '人没点头＝这次意图已尽，⛔ 循环重试；sys.readAudit {"limit":20} 回看这行（traceId=' + traceId + '），人工明示后再打' };
+        } else {
+          approved = true;
+        }
+      }
     } catch (e) {
       return fail('HANDLER_ERROR', `[API_HANDLER_ERROR] ${id}：审批弹窗失败`, String(e),
         '审批未完成，本次调用未执行；请检查宿主错误日志');
     } finally {
       pendingApprovals--;
     }
-    if (pick !== allow) {
-      return fail('NOT_APPROVED', `[API_NOT_APPROVED] ${id}：用户未批准`, 'HITL 拒',
-        '人没点头＝这次意图已尽，⛔ 循环重试；sys.readAudit {"limit":20} 回看这行（traceId=' + traceId + '），人工明示后再打');
-    }
-    approved = true;
+    if (deny) return fail(deny.code, deny.msg, deny.note, deny.hint);
   }
   try {
     const out = await def.handler(context, args, caller);
@@ -301,8 +337,8 @@ export function argUri(v: unknown, root?: vscode.Uri): vscode.Uri {
 }
 
 /** `argUriScoped` 的判定结果：uri＝折出的目标；outside＝工程外（绝对路径或 `../` 逃逸折到根外）；
- *  rel＝rootRel 折出的根相对名（工程外＝绝对形状）。 */
-export interface ScopedUri { uri: vscode.Uri; outside: boolean; rel: string }
+ *  rel＝rootRel 折出的根相对名（工程外＝绝对形状）；disaster＝命中的灾难级黑名单条目（仅工程外才算）。 */
+export interface ScopedUri { uri: vscode.Uri; outside: boolean; rel: string; disaster?: string }
 
 /** 灾难级目标黑名单（逃生舱的**唯一拒绝面**，2026-11-04 用户拍板清单）：
  *    · 盘符根本身（`C:\`）・用户主目录根本身——只挡**等值**（其下子目录照常放行）；
@@ -324,33 +360,57 @@ function disasterDirOf(fsPath: string): string | undefined {
   return undefined;
 }
 
-/** argUri ＋**工程外分域**（2026-11-04 用户拍板，推翻同日早些时候的"工程根围栏"）：
- *  工程外读写＝**逃生舱，有意为之**（让 agent 能产出普通文档等工程外产物）——
- *  ⛔ 当漏洞再围栏（docs/MCP_CONNECT.md §七钉着这句，后续审查者先读它）。
- *  三态：
- *    · 工程内 ⇒ 原样放行（outside:false）；
- *    · 工程外 ⇒ **默认放行**（outside:true；伴随 UI 提示＋审计标记＋破坏性操作 HITL，见
- *      executeTool 的 outsideProject 臂与本表的 approvalWhen 钩子）；谨慎用户可把
- *      `verilogViz.mcp.allowOutsideProject` 关掉 ⇒ 退回围栏模式（BAD_ARGS）；
- *    · 灾难级目标（黑名单）⇒ 一律 BAD_ARGS，开关开不开都拒。
- *  ⚠ 判据唯一主人＝`rootRel`（根外折回绝对形状）——这里⛔ 再写第二份 path.relative。 */
-export function argUriScoped(v: unknown, root: vscode.Uri, toolId: string, argName = 'uri'): ScopedUri {
+/** 工程外权限档（2026-11-04 用户拍板·三档）：项目内默认允许不加围栏；项目外三档——
+ *    · `ask`（缺省）：每次工程外动作弹确认，可记「本会话允许」（会话内存态）／「永久允许」
+ *      （写进设置＝升 `auto`；「完全访问」full＝最高权限，只在设置页显式选）；
+ *    · `auto`：工程外常规动作不再询问，直接执行＋记审计（破坏性 rename/move/import 仍逐枪点头）；
+ *    · `full`：工程外**完全无限制**（黑名单也不拦），只记审计。
+ *  判定唯一入口＝`outsidePermNow`（设置 OR 会话旗），⛔ 各处自读设置拼第二份。
+ *  旧布尔兼容（同日中午曾登记 boolean）：`true`→`full`（用户当时是想要的）；
+ *  `false`／未设置／脏值→`ask`——旧值⛔ 映射成"禁止"（用户原话）。 */
+export type OutsidePerm = 'ask' | 'auto' | 'full';
+let outsideSessionEscalated = false;
+export function allowOutsideForSession(): void { outsideSessionEscalated = true; }
+/** 台架/测试清场（⛔ 生产路径不调）。 */
+export function __resetOutsideSessionForTest(): void { outsideSessionEscalated = false; }
+export function outsidePermNow(): OutsidePerm {
+  const raw = vscode.workspace.getConfiguration('verilogViz').get<unknown>('mcp.allowOutsideProject');
+  if (raw === true || raw === 'full') return 'full';
+  if (raw === 'auto' || outsideSessionEscalated) return 'auto';
+  return 'ask';
+}
+/** 只折分域、**⛔ 执行任何闸**（档位/黑名单都不判）——approvalWhen 钩子专用：钩子在闸链前，
+ *  要拿 outside 去驱动授权弹窗；在钩子里吃 `argUriScoped` 会在 ask 档先抛 BAD_ARGS，
+ *  三选一弹窗就永远到不了（三档落地第一条实测红线）。真正的拒单在 handler 的 `argUriScoped`。
+ *  ⚠ 判据唯一主人＝`rootRel`（根外折回绝对形状）——⛔ 第二份 path.relative。 */
+export function argUriScopeOf(v: unknown, root: vscode.Uri): ScopedUri {
   const uri = argUri(v, root);
   const rel = rootRel(root, uri);
   const outside = rel.startsWith('..') || rel.startsWith('/') || /^[a-zA-Z]:/.test(rel);
-  if (!outside) return { uri, outside: false, rel };
-  const disaster = disasterDirOf(uri.fsPath);
-  if (disaster) {
+  return { uri, outside, rel, disaster: outside ? disasterDirOf(uri.fsPath) : undefined };
+}
+
+/** 灾难级黑名单拒（唯一文案主人）：ask/auto 档命中即 BAD_ARGS；full 档不拦（用户原话「完全无限制」）。
+ *  approvalWhen 与 argUriScoped 同吃这颗——⛔ 让灾难目标进三选一弹窗（弹了＝允许票能开到灾难级）。 */
+export function assertNotDisaster(scope: ScopedUri, toolId: string, argName = 'uri'): void {
+  if (!scope.disaster || outsidePermNow() === 'full') return;
+  throw new ToolError('BAD_ARGS',
+    `[API_BAD_ARGS] ${toolId} 没动：${argName} 指着灾难级目标 ${scope.disaster}（${scope.rel}）——逃生舱不开到这里`, '',
+    '桌面/文档/下载等常用目录照常放行；要动系统目录请用操作系统自己的工具，⛔ 经过 agent；（或设置页选「完全访问」full 档＝连黑名单也不拦，风险自担）');
+}
+
+/** argUri ＋工程外三档执行面（ask/auto/full 判定见上方 `outsidePermNow` 头注）。 */
+export function argUriScoped(v: unknown, root: vscode.Uri, toolId: string, argName = 'uri'): ScopedUri {
+  const scope = argUriScopeOf(v, root);
+  if (!scope.outside) return scope;
+  assertNotDisaster(scope, toolId, argName);
+  if (outsidePermNow() === 'ask') {
+    // 兜底拒（正常主路＝approvalWhen 的三选一弹窗）：没挂审批钩的工具／isOwnUi 豁免路径走到这里
     throw new ToolError('BAD_ARGS',
-      `[API_BAD_ARGS] ${toolId} 没动：${argName} 指着灾难级目标 ${disaster}（${rel}）——逃生舱不开到这里`, '',
-      '桌面/文档/下载等常用目录照常放行；要动系统目录请用操作系统自己的工具，⛔ 经过 agent');
+      `[API_BAD_ARGS] ${toolId} 没动：${argName} 在工程外（${scope.rel}）——缺省每次询问（verilogViz.mcp.allowOutsideProject＝ask）`, '',
+      '弹窗里点「本会话允许 / 永久允许」三选一放行；或 设置→verilogViz.mcp.allowOutsideProject 选 auto（免问）／full（完全访问）');
   }
-  if (vscode.workspace.getConfiguration('verilogViz').get<boolean>('mcp.allowOutsideProject') === false) {
-    throw new ToolError('BAD_ARGS',
-      `[API_BAD_ARGS] ${toolId} 没动：${argName} 在工程外（${rel}）而 verilogViz.mcp.allowOutsideProject 关着`, '',
-      '把 verilogViz.mcp.allowOutsideProject 开回 true（缺省开＝逃生舱），或改用工程内路径');
-  }
-  return { uri, outside: true, rel };
+  return scope;
 }
 
 /** 逃生舱可见性臂的**生产者侧**：handler 把 scope 的 outside 标进返回值（`outsideProject` 键），

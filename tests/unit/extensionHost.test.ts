@@ -3725,9 +3725,10 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     const grab = (id: string, args: Record<string, unknown>): Promise<{ ok?: unknown; err?: any }> =>
       executeTool(c, CALLER_UI, id, args).then((r) => ({ ok: r }), (e) => ({ err: e }));
 
-    // ①全表放行（逃生舱语义）：七颗写类工具逐个打工程外常规目标（D:/other＝"别人的文档目录"），
-    //   全部照做——这是 2026-11-04 用户拍板的设计（agent 要能产出普通文档），⛔ 再当漏洞围栏。
+    // ①全表放行（逃生舱语义，授权后）：三档口径——旧布尔 true 兼容映射＝full（用户当时是想要的），
+    //   七颗写类工具逐个打工程外常规目标（D:/other＝"别人的文档目录"）全部照做。
     //   fs.import 的 sources 天然在工程外（语义本体），destDir 工程外同样放行。
+    vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = true;   // 旧布尔兼容路径也一并验（true→full）
     const ABS = 'D:/other';
     const cases: Array<[string, Record<string, unknown>]> = [
       ['fs.rename', { uri: `${ABS}/a.v`, newName: 'b.v' }],
@@ -3744,7 +3745,8 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
       expect(r.ok, `${id} 工程外放行却没做成`).toBeTruthy();
     }
 
-    // ②灾难级黑名单（唯一拒绝面，开关开不开都拒）：盘符根本身／系统目录及其之下／主目录根本身
+    // ②灾难级黑名单：ask/auto 档保留拦截（full 档才不拦——另见反向自证例④）；盘符根本身／系统目录及其之下／主目录根本身
+    vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = 'auto';
     const os = await import('node:os');
     const windir = String(process.env.SystemRoot || 'C:/Windows').replace(/\\/g, '/');
     for (const [dir, face] of [
@@ -3764,13 +3766,16 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     const docs = await grab('fs.createFolder', { dir: docsDir, name: 'vv-escape-ok' });
     expect(docs.err, '桌面/文档/下载等常用目录必须放行（黑名单只挡主目录根本身）').toBeUndefined();
 
-    // ③开关关掉＝退回围栏（给谨慎用户的选择），工程内对照照放
-    vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = false;
+    // ③缺省（未设置）＝ask 档每次询问：UI 豁免面下兜底 BAD_ARGS 给可操作出路；工程内对照照放
+    delete vscode.state.configValues['verilogViz.mcp.allowOutsideProject'];
     const off = await grab('fs.duplicateFile', { uri: `${ABS}/gates/b.v` });
-    expect(off.err?.code, '开关关着工程外该拒').toBe('BAD_ARGS');
+    expect(off.err?.code, '缺省 ask 档未授权工程外该拦').toBe('BAD_ARGS');
+    expect(String(off.err?.message)).toContain('每次询问');
     expect(String(off.err?.message)).toContain('allowOutsideProject');
+    expect(String(off.err?.hint ?? ''), '被拦不许只剩一句冷拒绝——hint 要给三选一与档位').toContain('本会话允许');
+    expect(String(off.err?.hint ?? '')).toContain('auto');
     const inside: any = (await grab('fs.duplicateFile', { uri: 'D:/p/top.v' })).ok;
-    expect(String(inside?.uri), '围栏模式误伤工程内').toMatch(/top \(\d+\)\.v$/);
+    expect(String(inside?.uri), 'ask 档误伤工程内').toMatch(/top \(\d+\)\.v$/);
     vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = true;
 
     // ④继承钉（源码级）：toolsFs.ts 在册七颗的 handler 段必须吃 argUriScoped——
@@ -3783,9 +3788,10 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
       expect(seg, `${id} 的注册段找不到（名册钉失效）`).toBeTruthy();
       expect(seg, `${id} 的 handler 没吃 argUriScoped＝分域判定被绕过`).toContain('argUriScoped(');
     }
-    // 颗数对账：12 处＝handler 8（fs.move 判 src＋destDir 两颗）＋ approvalWhen 4
-    // （R3 动态审批：rename 1／move 2／import 1）——少一处当场红
-    expect(src.match(/argUriScoped\(/g)?.length, '分域判定调用颗数变了（handler 8＋approvalWhen 4）').toBe(12);
+    // 颗数对账：handler 8 处吃执行面 argUriScoped（fs.move 判 src＋destDir 两颗）＋ approvalWhen 8 处
+    // 吃只折不拒的 argUriScopeOf（七颗全挂钩：rename 1／move 2／import 1／duplicate 2／create 2）——少一处当场红
+    expect(src.match(/argUriScoped\(/g)?.length, 'handler 执行面颗数变了').toBe(8);
+    expect(src.match(/argUriScopeOf\(/g)?.length, 'approvalWhen 钩子的分域判定颗数变了').toBe(8);
   });
 
   it('自检·D1-改 R2：工程外操作必须让用户看见——界面提示含完整路径与工具名＋审计账落「工程外」标记（⛔ 只写日志不提示）', async () => {
@@ -3793,6 +3799,7 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
     const { flushAudit } = await import('../../extension/src/apiAudit');
     const c = ctx(PROD) as never;
+    vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = true;   // 二改缺省禁止：先显式授权再测可见性臂
 
     // ①工程外创建（逃生舱反向自证例）：成功＋界面提示＋审计标记，三样齐
     const noticesBefore = vscode.state.infoMessages.length;
@@ -3822,7 +3829,7 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect(JSON.stringify(insideLine ?? {}), '工程内那枪不许带「工程外」标').not.toContain('工程外');
   });
 
-  it('自检·D1-改 R3：工程外 rename/move/import 逐枪要人点头（approvalWhen 动态审批钩子，⛔ 第三套）；工程内照旧免弹', async () => {
+  it('自检·D1-改 R3（二改）：未授权工程外＝三选一授权弹窗；已授权工程外 rename/move/import 逐枪要人点头；工程内照旧免弹', async () => {
     await boot({ folders: ['D:/p'], seed: {
       'D:/p/top.v': 'module top; endmodule\n', 'D:/p/.vv/keep.txt': 'x',
       'D:/other/a.v': 'module a; endmodule\n', 'D:/other/imp/.keep': '',
@@ -3833,21 +3840,30 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     const grab = (id: string, args: Record<string, unknown>): Promise<{ ok?: unknown; err?: any }> =>
       executeTool(c, AGENT, id, args).then((r) => ({ ok: r }), (e) => ({ err: e }));
 
-    // ①人没点头 ⇒ NOT_APPROVED，且弹窗那句必须先喊出「目标在工程外」与路径（⛔ 只念 description 的票＝盲签）
+    // ①缺省 ask 档（未授权）：工程外一枪＝三选一授权弹窗，无人点＝NOT_APPROVED 说清每次询问
+    const warnsBefore = vscode.state.warnMessages.length;
+    const r = await grab('fs.rename', { uri: 'D:/other/a.v', newName: 'b.v' });
+    expect(r.err?.code, `ask 档未授权工程外⛔ 放行（实得 ${r.err?.code}：${String(r.err?.message ?? '').slice(0, 300)}）`).toBe('NOT_APPROVED');
+    expect(String(r.err?.message)).toContain('每次询问');
+    const warn = vscode.state.warnMessages.slice(warnsBefore).join('\n');
+    expect(warn, '授权弹窗没说「要动工程外目标」').toContain('要动工程外目标');
+    expect(warn).toContain('D:/other/a.v');
+    expect(String(r.err?.hint ?? ''), '被拒后的 hint 要指三选一与设置页档位').toContain('永久允许');
+
+    // ②auto 档：破坏性三颗逐枪 HITL（note 两钮），无人点＝NOT_APPROVED；点头＝放行
+    vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = 'auto';
     for (const [id, args, pathBit] of [
       ['fs.rename', { uri: 'D:/other/a.v', newName: 'b.v' }, 'D:/other/a.v'],
       ['fs.move', { src: 'D:/other/a.v', destDir: 'D:/p' }, 'D:/other/a.v'],
       ['fs.import', { destDir: 'D:/other/imp', sources: ['D:/p/top.v'] }, 'D:/other/imp'],
     ] as const) {
-      const warnsBefore = vscode.state.warnMessages.length;
-      const r = await grab(id, args);
-      expect(r.err?.code, `${id} 工程外⛔ 弹审批＝逃生舱破坏面敞着`).toBe('NOT_APPROVED');
-      const warn = vscode.state.warnMessages.slice(warnsBefore).join('\n');
-      expect(warn, `${id} 弹窗没喊「目标在工程外」`).toContain('目标在工程外');
-      expect(warn, `${id} 弹窗没说动的是哪颗`).toContain(pathBit);
+      const w2 = vscode.state.warnMessages.length;
+      const rr = await grab(id, args);
+      expect(rr.err?.code, `${id} auto 档工程外⛔ 逐枪点头＝破坏面敞着`).toBe('NOT_APPROVED');
+      const warn2 = vscode.state.warnMessages.slice(w2).join('\n');
+      expect(warn2, `${id} 弹窗没喊「目标在工程外」`).toContain('目标在工程外');
+      expect(warn2, `${id} 弹窗没说动的是哪颗`).toContain(pathBit);
     }
-
-    // ②人点头 ⇒ 同一枪放行执行（动态审批复用执行器那颗统一 modal，⛔ 第三套）
     vscode.state.modalChoice = '允许';
     const ok: any = (await grab('fs.rename', { uri: 'D:/other/a.v', newName: 'b.v' })).ok;
     expect(String(ok?.uri), '点头后工程外 rename 必须真做成').toContain('b.v');
@@ -3864,6 +3880,76 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     const del = await grab('fs.delete', { uri: 'D:/p/top2.v' });
     expect(del.err?.code, '静态审批档被动态钩子挤掉').toBe('NOT_APPROVED');
     expect(vscode.state.warnMessages.length).toBeGreaterThan(warns4);
+  });
+
+  it('自检·逃生舱三档（反向自证四例）：ask 弹确认能记本会话；auto 不问但入账；full 任意路径（含黑名单）只记账；工程内全程不弹窗', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule\n', 'D:/p/.vv/keep.txt': 'x', 'D:/other/a.v': 'module a; endmodule\n', 'D:/other/b.v': 'module b; endmodule\n' } });
+    const { executeTool, __resetOutsideSessionForTest } = await import('../../extension/src/toolRegistry');
+    const { flushAudit } = await import('../../extension/src/apiAudit');
+    const c = ctx(PROD) as never;
+    const AGENT = { surface: 'mcp', subject: 'agent', interactive: false } as const;
+    const grab = (id: string, args: Record<string, unknown>): Promise<{ ok?: unknown; err?: any }> =>
+      executeTool(c, AGENT, id, args).then((r) => ({ ok: r }), (e) => ({ err: e }));
+    const auditText = async (): Promise<string> => {
+      await new Promise((r) => setTimeout(r, 5));
+      await flushAudit(c);
+      const key = [...vscode.state.files.keys()].find((k) => k.includes('trace-'));
+      return key ? new TextDecoder().decode(vscode.state.files.get(key)!) : '';
+    };
+
+    // 例①ask 档（缺省）：工程外动作弹确认；点「本会话允许」即放行且本会话内再问免弹；清旗（＝模拟重启）恢复询问
+    const r1 = await grab('fs.duplicateFile', { uri: 'D:/other/a.v' });
+    expect(r1.err?.code, 'ask 档缺省态工程外必须弹确认（无人点＝拒）').toBe('NOT_APPROVED');
+    expect(String(r1.err?.message)).toContain('每次询问');
+    expect(vscode.state.warnMessages.join('\n')).toContain('要动工程外目标');
+    vscode.state.modalChoice = '本会话允许';
+    const ok1: any = (await grab('fs.duplicateFile', { uri: 'D:/other/a.v' })).ok;
+    expect(String(ok1?.uri), '本会话允许后这一枪放行（uniqueName 序号从 (2) 起）').toContain('a (2).v');
+    vscode.state.modalChoice = undefined as never;
+    const w1 = vscode.state.warnMessages.length;
+    const ok2: any = (await grab('fs.createFolder', { dir: 'D:/other', name: 'session-ok' })).ok;
+    expect(String(ok2?.uri), '本会话内第二枪免弹（旗＝等效 auto）').toContain('session-ok');
+    expect(vscode.state.warnMessages.length).toBe(w1);
+    __resetOutsideSessionForTest();   // 模拟重启：会话旗消
+    const r2 = await grab('fs.duplicateFile', { uri: 'D:/other/b.v' });
+    expect(r2.err?.code, '重启后恢复每次询问').toBe('NOT_APPROVED');
+
+    // 例②auto 档：常规动作不问、直做、照记审计；破坏性仍逐枪点头（与 ask 授权后的语义一致）
+    vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = 'auto';
+    const w2 = vscode.state.warnMessages.length;
+    const ok3: any = (await grab('fs.duplicateFile', { uri: 'D:/other/b.v' })).ok;
+    expect(String(ok3?.uri), 'auto 档常规动作直做').toContain('b (2).v');
+    expect(vscode.state.warnMessages.length, 'auto 档常规动作不许弹窗').toBe(w2);
+    expect(await auditText(), 'auto 档不问但仍要入账（工程外标记）').toContain('工程外：D:/other/b (2).v');
+    const r3 = await grab('fs.move', { src: 'D:/other/b (2).v', destDir: 'D:/p' });
+    expect(r3.err?.code, 'auto 档破坏性 move 仍要逐枪点头').toBe('NOT_APPROVED');
+    expect(vscode.state.warnMessages.join('\n')).toContain('目标在工程外');
+
+    // 例③full 档：任意路径（含黑名单目标）可写、不弹窗、只记账
+    vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = 'full';
+    const w3 = vscode.state.warnMessages.length;
+    const ok4: any = await grab('fs.createFolder', { dir: 'D:/', name: 'vv-full-tier' });
+    expect(ok4.err, 'full 档连盘符根也不拦（用户原话「完全无限制」）').toBeUndefined();
+    expect(String(ok4.ok?.uri)).toContain('vv-full-tier');
+    expect(vscode.state.warnMessages.length, 'full 档零弹窗').toBe(w3);
+    expect(await auditText(), 'full 档照记审计（不拦≠无账）').toContain('工程外：D:/vv-full-tier');
+    // 旧布尔兼容：true＝full（同档再放行一次证映射；a.v 已有 (2) 副本＝这次产 (3)）；false＝ask
+    vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = true;
+    const ok5: any = await grab('fs.duplicateFile', { uri: 'D:/other/a.v' });
+    expect(ok5.err, '旧布尔 true 映射 full').toBeUndefined();
+    expect(String(ok5.ok?.uri)).toContain('a (3).v');
+    vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = false;
+    const r4 = await grab('fs.duplicateFile', { uri: 'D:/other/b.v' });
+    expect(r4.err?.code, '旧布尔 false 映射 ask（⛔ 映射成禁止）').toBe('NOT_APPROVED');
+
+    // 例④工程内：任何档位全程不弹窗、不加围栏（用户原话「项目内默认允许，不受 MCP 限制」）
+    for (const tier of ['ask', 'auto', 'full'] as const) {
+      vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = tier;
+      const w4 = vscode.state.warnMessages.length;
+      const inside: any = await grab('fs.rename', { uri: 'D:/p/top.v', newName: `top-${tier}.v` });
+      expect(inside.err, `工程内在 ${tier} 档被拦＝项目内被加了围栏`).toBeUndefined();
+      expect(vscode.state.warnMessages.length, `工程内在 ${tier} 档弹窗＝项目内被惊动`).toBe(w4);
+    }
   });
 
   it('自检·N4：fs.appendTextFile——追加不覆盖／超帽拒／并发两枪不互踩／与 write 同一套射程纪律', async () => {

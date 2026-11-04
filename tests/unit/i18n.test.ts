@@ -234,10 +234,13 @@ describe('i18n 完备性闸：源码 t(…) 字面量 ↔ 英文表双向对齐'
     // `(ct.requiresApproval || dynamicNote) && !isOwnUi`——锚跟到两形都中的尾段（判据不变：同一颗审批块在场）。
     const i = src.indexOf('&& !isOwnUi) {');
     expect(i, '审批块锚失踪＝本尺的锚要跟着改（审批搬哪去了？）').toBeGreaterThan(0);
-    // 钮字 t('允许') 在 showWarningMessage 之前定义——窗从审批块起，⛔ 只框调用后 500 字符
-    const seg = src.slice(i, i + 900);
+    // 三档口径（2026-11-04）：审批块内现在有两分支——三选一（本会话允许/永久允许）与两钮（允许）——
+    // 窗从审批块起框到两颗分支都装得下；四颗键（两句弹窗骨架＋三颗钮）都要走 t()。
+    const seg = src.slice(i, i + 3400);
     expect(seg, '弹窗句没走 t()（硬中文复活）').toContain("t('API 工具");
     expect(seg, '钮字没走 t()（英文宿主读到中文「允许」）').toContain('t(\'允许\')');
+    expect(seg, '三选一的「本会话允许」钮没走 t()').toContain('t(\'本会话允许\')');
+    expect(seg, '三选一的「永久允许」钮没走 t()').toContain('t(\'永久允许\')');
     // 骨架句与其 EN 项都在表（补键断链＝en 宿主读原文中文）
     const en = readFileSync(join(REPO, 'extension/src/i18n.en.ts'), 'utf8');
     expect(en, '弹窗骨架句缺 EN 项').toContain('API 工具「{id}」要求确认后执行（调用方 {subject}）。{line}{desc}');

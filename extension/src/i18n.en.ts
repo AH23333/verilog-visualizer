@@ -320,6 +320,12 @@ export const EN: Record<string, string> = {
   // ===== 2026-11-04 逃生舱动态审批（D1-改 R3：工程外破坏性操作逐枪要人点头） =====
   '目标在工程外（逃生舱）：{detail}': 'Target is OUTSIDE the project (escape hatch): {detail}',
 
+  // ===== 2026-11-04 三档口径（ask/auto/full）：逃生舱三选一授权弹窗 =====
+  '本会话允许': 'Allow for this session',
+  '永久允许': 'Always allow',
+  'API 工具「{id}」要动工程外目标（调用方 {subject}）。{line}{desc}': 'API tool "{id}" is about to touch a target OUTSIDE the project (caller {subject}). {line}{desc}',
+  '目标在工程外（逃生舱，缺省每次询问）：{path}': 'Target is OUTSIDE the project (escape hatch, ask every time by default): {path}',
+
   // ===== N4（2026-11-04）：fs.appendTextFile 注册表元数据＋审批事实句 =====
   '追加到 {target} 末尾（{bytes} 字节）；不覆盖既有内容': 'Append to the end of {target} ({bytes} bytes); existing content is NOT overwritten',
   '追加正文': 'Append Text',

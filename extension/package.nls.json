@@ -70,5 +70,8 @@
   "vv.config.verilogViz.agent.backend.label0": "Built-in mock (starts no external process)",
   "vv.config.verilogViz.agent.backend.label1": "Aider CLI",
   "vv.config.verilogViz.agent.backend.label2": "Claude Code CLI",
-  "vv.config.verilogViz.mcp.allowOutsideProject": "Escape hatch (2026-11-04, user decision): when on (default), fs tools may read/write OUTSIDE the project root — intended, so an agent can produce ordinary documents (e.g. reports in ~/Documents). Every outside shot shows a UI notice with the full path, is marked in the audit log, and destructive ones (rename/move/import) ask for a per-shot human nod. Turn off to refuse all outside targets (fence mode). Disaster-level targets (drive roots, your home directory itself, Windows/Program Files) are ALWAYS refused regardless of this switch."
+  "vv.config.verilogViz.mcp.allowOutsideProject": "Escape hatch for OUTSIDE-project reads/writes (2026-11-04, user decision). Inside the project the agent is NOT limited by MCP (default allow, no fence). Outside: ask = confirm every time, with \"Allow for this session\" (in-memory) / \"Always allow\" (writes this setting = auto) in the prompt; auto = regular outside actions run without asking, still audited (destructive rename/move/import still ask per shot); full = completely unrestricted outside (even disaster-level targets like drive roots / Windows / Program Files are NOT blocked), audit only. Legacy boolean values migrate: true = full, false/unset = ask. Whatever the tier: every outside shot shows a UI notice with the full path and is marked in the audit log.",
+  "vv.config.verilogViz.mcp.allowOutsideProject.label0": "Ask every time (default)",
+  "vv.config.verilogViz.mcp.allowOutsideProject.label1": "Auto-approve regular outside actions",
+  "vv.config.verilogViz.mcp.allowOutsideProject.label2": "Full access (unrestricted, audit only)"
 }

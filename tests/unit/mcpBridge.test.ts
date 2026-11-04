@@ -317,37 +317,41 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     const r2 = await line({ id: 41, tool: 'host.getConfig', args: {} });
     expect(JSON.stringify(r2.result)).toBe(JSON.stringify(r.result));
   });
-  // D1（2026-11-04 扩展 MCP 面审计 → **用户拍板改判**）：工程外读写＝逃生舱，有意为之
-  // （让 agent 产出普通文档），⛔ 当漏洞围栏。唯一拒绝面＝灾难级黑名单；谨慎用户可关
-  // verilogViz.mcp.allowOutsideProject 退回围栏。破坏性操作（rename/move/import）的
-  // 工程外 HITL 在 R3 那颗证人（extensionHost 自检·D1-改）。
-  it('D1① 逃生舱：工程外常规目标（`D:/other`）默认放行——这是产品设计，⛔ 再当漏洞', async () => {
+  // D1（2026-11-04 扩展 MCP 面审计 → 用户拍板＋**三档口径**）：工程内默认允许不加围栏；
+  // 工程外三档 ask（缺省每次询问）/auto（常规免问＋审计）/full（完全不拦只记账）。
+  it('D1① ask 档（缺省）：工程外写入弹三选一确认，无人点＝NOT_APPROVED＋可操作出路', async () => {
     vscode.seedText('D:/other/docs/note.md', 'hello');
     const r = await line({ id: 30, tool: 'fs.duplicateFile', args: { uri: 'D:/other/docs/note.md' } });
-    expect(r.ok, `工程外常规目标该放行（逃生舱）：${JSON.stringify(r)}`).toBe(true);
-    expect(String(r.result.uri)).toContain('D:/other/docs/');
+    expect(r.ok, `ask 档缺省态工程外竟放行：${JSON.stringify(r)}`).toBe(false);
+    expect(r.code, '被拦按"人没点授权票"结算').toBe('NOT_APPROVED');
+    expect(r.message).toContain('每次询问');
+    expect(String(r.hint ?? ''), 'hint 必须给三选一与设置页档位（⛔ 硬邦邦的失败）').toContain('本会话允许');
+    expect(String(r.hint ?? '')).toContain('allowOutsideProject');
+    expect(vscode.state.warnMessages.join('\n'), '授权弹窗要喊出工程外目标').toContain('要动工程外目标');
   });
-  it('D1② 灾难级黑名单：盘符根／系统目录／主目录根本身一律 BAD_ARGS（开关开不开都拒）；开关关掉＝退回围栏', async () => {
+  it('D1② 黑名单 ask/auto 拦、full 不拦（用户原话「完全无限制」）；显式授权＝常规放行，工程内对照照放', async () => {
     const windir = String(process.env.SystemRoot || 'C:/Windows').replace(/\\/g, '/');
     for (const [dir, face] of [
       ['D:/', '盘符根本身'],
       [`${windir}/System32`, '系统目录'],
     ] as const) {
-      const r = await line({ id: 31, tool: 'fs.createFolder', args: { dir, name: 'x' } });
-      expect(r.ok, `${dir} 竟被放行＝黑名单漏了`).toBe(false);
+      const r = await line({ id: 31, tool: 'fs.createFolder', args: { dir, name: 'x' } });   // 缺省 ask 档
+      expect(r.ok, `${dir} 在 ask 档竟被放行＝黑名单漏了`).toBe(false);
       expect(r.code).toBe('BAD_ARGS');
       expect(r.message, `${dir} 那张脸`).toContain(face);
-      expect(r.message).toContain('逃生舱');
     }
-    // 开关关掉 ⇒ 常规工程外也拒（围栏模式），工程内照放（对照）
-    vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = false;
+    // full 档＝黑名单也不拦，只记账（用户字面拍板）
+    vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = 'full';
+    const fullR = await line({ id: 34, tool: 'fs.createFolder', args: { dir: 'D:/', name: 'vv-full-ok' } });
+    expect(fullR.ok, 'full 档连盘符根也不拦').toBe(true);
+    // auto 档＝常规工程外免问直做
+    vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = 'auto';
     vscode.seedText('D:/other/docs/note.md', 'hello');
-    const off = await line({ id: 32, tool: 'fs.duplicateFile', args: { uri: 'D:/other/docs/note.md' } });
-    expect(off.code, '开关关着工程外该拒').toBe('BAD_ARGS');
-    expect(off.message).toContain('allowOutsideProject');
+    const on = await line({ id: 32, tool: 'fs.duplicateFile', args: { uri: 'D:/other/docs/note.md' } });
+    expect(on.ok, 'auto 档常规工程外免问放行').toBe(true);
     vscode.seedText('D:/p/top.v', 'module top; endmodule\n');
     const inside = await line({ id: 33, tool: 'fs.duplicateFile', args: { uri: 'D:/p/top.v' } });
-    expect(inside.ok, '围栏模式误伤工程内合法调用').toBe(true);
+    expect(inside.ok, '工程内合法调用被误伤').toBe(true);
   });
 });
 
