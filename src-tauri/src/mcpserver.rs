@@ -228,6 +228,11 @@ fn schema_bindings_set() -> Value {
     } })
 }
 
+fn schema_bindings_complete() -> Value {
+    json!({ "type": "object", "properties": {
+        "doc": { "type": "string", "description": "根相对文档路径" } } })
+}
+
 fn schema_bindings_explain() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对宿主文档" },
@@ -650,6 +655,19 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         requires_approval: false,
         schema: schema_bindings_set,
     },
+    DesktopTool {
+        // 2026-11-04 §2.3 第二梯队 3/13。实体＝bindings_complete_tool（扫描＝instance_hits_full 与 audit 同尺；
+        // 落表＝protocol::complete_from_hits_at＝扩展壳 completeFromHits 镜像：已录⛔ 覆写按各宿主自身目录链查、
+        // 零张＝零写、交回串根相对形状）。三档真空在册：doc 内缩工程根（扩展壳也没挂 approvalWhen）。
+        id: "bindings.complete",
+        title: "写全绑定",
+        description: "audit+一键写全：把自动命中且未录入的实例按「顶层同源=裸键/深层=前缀」策略落文档目录表；已录入⛔ 覆写。⚠ 桌面口径在册：扫描与 bindings.audit 同一把尺（instance_hits_full），doc 焊死工程内（这颗没有工程外面，三档⛔ 消费）。",
+        returns: "written:string[], hits:number",
+        perm: "config-write",
+        side_effects: "config-write",
+        requires_approval: false,
+        schema: schema_bindings_complete,
+    },
 ];
 
 /// 桥的宿主面（R163-C）：审批要上屏（emit）、写面要落真实现（protocol 那几颗）——
@@ -699,6 +717,7 @@ impl BridgeHost for TauriHost {
             "sys.exec" => run_shell(&self.root, args),
             "circuits.toggle" => crate::protocol::circuits_toggle(&self.app, &state, args.clone()),
             "bindings.set" => crate::protocol::bindings_set(&self.app, &state, args.clone()),
+            "bindings.complete" => bindings_complete_tool(&self.root, &|op| crate::protocol::desktop_push(&self.app, &state, op), args),
             other => Err(errf("NOT_REGISTERED", format!("{other}：在册而⛔ 写面分发臂（注册表与 match 分家）"))),
         }
     }
@@ -780,6 +799,17 @@ fn uri_form(root: &Path, reply: Value) -> Value {
     obj.remove("path");
     obj.insert("uri".to_string(), Value::String(root.join(rel).to_string_lossy().replace('\\', "/")));
     Value::Object(obj)
+}
+
+/// `bindings.complete`（§2.3 第二梯队 3/13）的桌面臂：扩展壳那颗 handler 的组装镜像——
+/// 扫描＝`instance_hits_full`（bindings.audit 同一把尺，audit 口径：已录⛔ 进 hits）；
+/// 落表＝`protocol::complete_from_hits_at`（completeFromHits 镜像；零张＝零写，推送照发）。
+/// 回包＝契约那颗 `{written:string[], hits:number}`（written＝根相对形状的「host::inst → file」串列）。
+fn bindings_complete_tool(root: &Path, push: &dyn Fn(&str), args: &Value) -> Result<Value, String> {
+    let doc_rel = crate::protocol::api_rel(args.get("doc").and_then(|v| v.as_str()).unwrap_or(""))?;
+    let (hits, _unexpanded) = instance_hits_full(root, &doc_rel);
+    let written = crate::protocol::complete_from_hits_at(root, push, &doc_rel, &hits)?;
+    Ok(json!({ "written": written, "hits": hits.len() }))
 }
 
 /// `bindings.get`（mcp 面）的回包＝牌与契约那颗 `{ bindings: … }`。
@@ -1994,7 +2024,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
         //   逃生舱⛔ 打得响，而 R254 那颗开关格三档全停在审批前后、量不到这一跳（名册 466"下一跳还执行得到吗"）。
         //   补这颗的静态尺＝`every_registry_tool_has_a_dispatch_arm`（注册表颗名逐颗问分发）。
-        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "bindings.materialize" | "circuits.toggle" | "bindings.set" => {
+        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "bindings.materialize" | "circuits.toggle" | "bindings.set" | "bindings.complete" => {
             host.write_tool(&tool, &args).map_err(|e| (err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e))
         }
         _ => Err(("HANDLER_ERROR".into(), "在册而⛔ 分发臂（注册表与 match 分家）".into())),
@@ -2795,7 +2825,7 @@ mod tests {
     /// 两案量的必须是生产那条六拒路（点头后仍拒在落笔之前），⛔ 在台架里养第二套拒单＝量到的是尺自己；
     /// R407/W3 步②起 materialize 那臂接 `materialize_bindings_at`（步① 抽 `_at` 的兑现：root＋push 两参，
     /// ⛔ AppHandle——生产那跳由 TauriHost::write_tool 的 `materialize_bindings` 薄壳补）。
-    /// §2.3 第二梯队 1-2/13 起 `circuits.toggle`／`bindings.set` 同形接入（`_at` 两参本体）。
+    /// §2.3 第二梯队 1-3/13 起 `circuits.toggle`／`bindings.set`／`bindings.complete` 同形接入（`_at` 两参本体）。
     /// 审批照 FakeHost 口径（预置答案点头/摇头，seen 留话柄）；其余写面颗照旧⛔ 落盘。
     struct FacesHost {
         allow: bool,
@@ -2817,7 +2847,8 @@ mod tests {
                 "bindings.materialize" => crate::protocol::materialize_bindings_at(&self.root, &|_| {}, a.clone()),
                 "circuits.toggle" => crate::protocol::circuits_toggle_at(&self.root, &|_| {}, a.clone()),
                 "bindings.set" => crate::protocol::bindings_set_at(&self.root, &|_| {}, a.clone()),
-                other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile／bindings.materialize／circuits.toggle／bindings.set 生产臂，其余写面颗⛔ 落盘"))),
+                "bindings.complete" => bindings_complete_tool(&self.root, &|_| {}, a),
+                other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile／bindings.materialize／circuits.toggle／bindings.set／bindings.complete 生产臂，其余写面颗⛔ 落盘"))),
             }
         }
         fn current_doc(&self) -> Option<String> { None }   // 台架⛔ 有窗（openDocs 空数组＝真值）
@@ -3047,7 +3078,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 29, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set");
+        assert_eq!(tools.len(), 30, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -3168,6 +3199,55 @@ mod tests {
         assert_eq!(missing["code"], json!("BAD_ARGS"), "缺必填 celltype: {missing}");
         let badty = fire(json!({ "celltype": "a", "part": 42 }), 13);
         assert_eq!(badty["code"], json!("BAD_ARGS"), "part 给了数字（schema 只收 string|null）: {badty}");
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&fresh);
+    }
+
+    /// §2.3 第二梯队 3/13（bindings.complete）：扫描（instance_hits_full）→落表（complete_from_hits_at）组装镜像。
+    /// 反向自证：摘臂＝分发尺红；名册差一颗＝faces 尺红；写错/覆写已录/零写建表/拒单错＝本格红。
+    #[test]
+    fn bindings_complete_writes_only_unrecorded_hits() {
+        let root = std::env::temp_dir().join(format!("vv-bcp-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("top.v"), "module top; adder a1(); endmodule").unwrap();
+        std::fs::write(root.join("adder.v"), "module adder; endmodule").unwrap();
+        let fire = |args: Value, id: u64| -> Value {
+            let mut host = FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new() };
+            serde_json::from_str(&handle_line(&root, &json!({ "id": id, "tool": "bindings.complete", "args": args }).to_string(), &mut host)).unwrap()
+        };
+        // 档一：.v 支真写——未录实例同名兜底命中 ⇒ 落表＋回包 {written:[一颗根相对串], hits:1}
+        let out = fire(json!({ "doc": "top.v" }), 1);
+        assert_eq!(out["ok"], json!(true));
+        assert_eq!(out["result"]["hits"], json!(1));
+        assert_eq!(out["result"]["written"], json!(["top.v::adder → adder.v"]), "written 串要根相对形状（表里是本层形状）: {}", out["result"]);
+        let meta: Value = serde_json::from_str(&std::fs::read_to_string(root.join(".verilogviz.json")).unwrap()).unwrap();
+        assert_eq!(meta["bindings"]["top.v::adder"], json!("adder.v"), "落表键＝宿主前缀精控键: {meta}");
+        // 档二：已录⛔ 覆写——同一枪再打：hits 0、written []、表一字节不动
+        let before = std::fs::read_to_string(root.join(".verilogviz.json")).unwrap();
+        let out2 = fire(json!({ "doc": "top.v" }), 2);
+        assert_eq!(out2["result"], json!({ "written": [], "hits": 0 }), "已录还写＝顶掉用户手编那条: {out2}");
+        assert_eq!(std::fs::read_to_string(root.join(".verilogviz.json")).unwrap(), before, "零写支表不该动一个字节");
+        // 档三：零写⛔ 建表——无实例的文档，零写支连那颗表档都⛔ 该被造出来（R323／#201）
+        let fresh = std::env::temp_dir().join(format!("vv-bcp2-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&fresh).unwrap();
+        std::fs::write(fresh.join("plain.v"), "module plain; endmodule").unwrap();
+        let mut host = FacesHost { allow: true, root: fresh.clone(), seen: Vec::new(), writes: Vec::new() };
+        let z: Value = serde_json::from_str(&handle_line(&fresh,
+            r#"{"id":3,"tool":"bindings.complete","args":{"doc":"plain.v"}}"#, &mut host)).unwrap();
+        assert_eq!(z["result"], json!({ "written": [], "hits": 0 }));
+        assert!(!fresh.join(".verilogviz.json").exists(), "零写支造了颗空表档＝R323/#201 那颗病回来了");
+        // 档四：.djs 支——Subcircuit 同名部件命中 ⇒ 精控键落表
+        std::fs::write(root.join("c.djs"), r#"{"cells":[{"id":"s1","type":"Subcircuit","celltype":"p1"}]}"#).unwrap();
+        std::fs::write(root.join("p1.djs"), r#"{"cells":[]}"#).unwrap();
+        let d = fire(json!({ "doc": "c.djs" }), 4);
+        assert_eq!(d["result"]["written"], json!(["c.djs::p1 → p1.djs"]), ".djs 支 written: {}", d["result"]);
+        let meta4: Value = serde_json::from_str(&std::fs::read_to_string(root.join(".verilogviz.json")).unwrap()).unwrap();
+        assert_eq!(meta4["bindings"]["c.djs::p1"], json!("p1.djs"));
+        // 档五：拒单——doc 缺席 BAD_ARGS（名册闸）／穿越 BAD_ARGS
+        let missing = fire(json!({}), 5);
+        assert_eq!(missing["code"], json!("BAD_ARGS"), "缺必填 doc: {missing}");
+        let esc = fire(json!({ "doc": "../x.v" }), 6);
+        assert_eq!(esc["code"], json!("BAD_ARGS"), "doc 穿越: {esc}");
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&fresh);
     }
@@ -3917,7 +3997,7 @@ mod tests {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
         assert_eq!(read, 20, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋graph.read）");
-        assert_eq!(write, 9, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-2/13：＋circuits.toggle＋bindings.set）");
+        assert_eq!(write, 10, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-3/13：＋circuits.toggle＋bindings.set＋bindings.complete）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
         assert!(DESKTOP_TOOLS.iter().all(|t| t.perm == "read" || t.perm == "file-write" || t.perm == "config-write" || t.perm == "process"),
@@ -4520,7 +4600,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 29, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-2/13＝circuits.toggle＋bindings.set）");
+        assert_eq!(ids.len(), 30, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-3/13＝circuits.toggle＋bindings.set＋bindings.complete）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());

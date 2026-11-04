@@ -2130,6 +2130,49 @@ fn complete_plan(doc_rel: &str, hits: &[Value], recorded: &dyn Fn(&str, &str) ->
     out
 }
 
+/// `completeFromHits`（扩展壳 sandboxFiles.ts:507）的桌面镜像＝`bindings.complete`／`compile.completeBindings`
+/// 两颗 MCP 写面的**落表半**（扫描半 `instance_hits_full` 住 mcpserver——audit 同一把尺，⛔ 搬）。
+/// 判据全归既有主人：plan＝`complete_plan`（shared/bindingsLayer.completePlan 镜像）；「已录入⛔ 覆写」按
+/// **各宿主文档自身目录链**查表（与 doc 通道 complete_bindings 同一把尺，L2165 那段）；零张＝零写（R323／#201）。
+/// 交回串保持**根相对**形状（`{host}::{inst} → {file}`，扩展壳同串形——表里那颗是本层形状，⛔ 混用）。
+/// ⚠ `bindingsChanged` 推送**无条件**发（扩展壳 handler 同形：completeFromHits 零写那支也广播——零写的刷新无害）。
+pub(crate) fn complete_from_hits_at(root: &Path, push: &dyn Fn(&str), doc_rel: &str, hits: &[(String, String, String)]) -> Result<Vec<String>, String> {
+    let dir = dir_rel_of(doc_rel);
+    let hit_vals: Vec<Value> = hits.iter().map(|(c, n, f)| json!({ "ctx": c, "name": n, "file": f })).collect();
+    let chains: std::collections::HashMap<String, Vec<String>> = hit_vals
+        .iter()
+        .map(|h| {
+            let raw = str_of(h.get("ctx").unwrap_or(&Value::Null));
+            if raw.is_empty() { doc_rel.to_string() } else { raw }
+        })
+        .collect::<std::collections::HashSet<String>>()
+        .into_iter()
+        .map(|ctx| {
+            let keys = bindings_chain(root, &ctx).keys().cloned().collect::<Vec<String>>();
+            (ctx, keys)
+        })
+        .collect();
+    let plan = complete_plan(doc_rel, &hit_vals, &|ctx, inst| {
+        let keys = chains.get(ctx).map(|v| v.as_slice()).unwrap_or_default();
+        let prefixed = format!("{ctx}{KEY_SEP}{inst}");
+        keys.iter().any(|k| k == &prefixed) || keys.iter().any(|k| k == inst)
+    });
+    if !plan.is_empty() {
+        put_bindings_in_dir(root, &dir, &plan)?;
+    }
+    push("bindingsChanged");
+    Ok(plan.iter().map(|(k, v)| {
+        let (host, inst) = split_binding_key(k);
+        format!("{}::{inst} → {}", resolve_layer_value(&dir, host), resolve_layer_value(&dir, v))
+    }).collect())
+}
+
+/// `push_desktop_op` 的 crate 内出口：mcpserver 的写面臂按 R306 分流拿「root＋push 两参」的本体，
+/// 生产那跳由 TauriHost 把 AppHandle/State 接进这颗（⛔ 在 mcpserver 里再长一条推送路）。
+pub(crate) fn desktop_push(app: &AppHandle, state: &State<AppState>, op: &str) {
+    push_desktop_op(app, state, op)
+}
+
 /// 把 bindings 落进**那颗文档所在目录**的表（v0.4 判据＝只覆写本文档条目），回表名；写完广播 `bindingsChanged`。
 /// 一颗主人：画布「部件绑定」对话框（`setDocBindings`）与提示条「写全配置」（`completeBindings`）都走这里。
 /// R320／#193：AppHandle 壳溶解——无名文档（`''`）**一颗字节不动也一颗推送都不发**（与扩展壳
