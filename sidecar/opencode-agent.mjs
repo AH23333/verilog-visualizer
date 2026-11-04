@@ -242,6 +242,20 @@ export function tagSession(ev, sessionId) {
   return Object.assign({ sessionId }, ev);
 }
 
+/**
+ * 会话回滚定位（纯函数，批②第二块）：消息列表里第 ordinal 条用户消息（1 基）。
+ * opencode 的 POST /session/:id/revert {messageID} 语义＝**那条消息及其之后全部回退**
+ * （OpenAPI 原文 "undoing its effects and restoring the previous state"——它还会连带还原
+ * 文件，所以 Rust 侧回滚前要先捕 T0／用检查点 sha 把代码面盖回来，⛔ 只靠它）。
+ * 名单不足＝交回 {users, target:null}，调用方报可读错（该轮没发出／会话已重启两族）。
+ */
+export function pickRevertUserMessage(list, ordinal) {
+  const users = (Array.isArray(list) ? list : []).filter((m) => m && m.info && m.info.role === 'user');
+  const ord = Number(ordinal);
+  if (!Number.isInteger(ord) || ord < 1 || ord > users.length) return { users: users.length, target: null };
+  return { users: users.length, target: users[ord - 1] };
+}
+
 /** 解析 serve 的 listening 行（例：`opencode server listening on http://127.0.0.1:4096`）。 */
 export function parseListening(line) {
   const m = /listening on (https?:\/\/[^\s]+)/.exec(String(line));
@@ -472,6 +486,23 @@ async function main() {
           });
         } else if (cmd.cmd === 'abort') {
           await post(`${baseUrl}/session/${ocSessionId}/abort`);
+        } else if (cmd.cmd === 'revert') {
+          // 批②第二块：会话回滚。定位＝GET 消息列表现数（⛔ 记序——重启/失败轮次记不齐）；
+          // 落定发 rewound（Rust 侧补代码面后合并上屏）；失败带 context:'revert'（Rust 靠它清挂账）。
+          const cpId = Number(cmd.cpId ?? 0);
+          const ord = Number(cmd.userOrdinal ?? 0);
+          try {
+            const r = await fetch(`${baseUrl}/session/${ocSessionId}/message`);
+            if (!r.ok) throw new Error(`读会话消息失败 HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
+            const pick = pickRevertUserMessage(await r.json(), ord);
+            if (!pick.target) {
+              throw new Error(`会话里没有第 ${ord} 条用户消息（共 ${pick.users} 条——那一轮可能没发出，或 opencode 会话已随 sidecar 重启换新）`);
+            }
+            await post(`${baseUrl}/session/${ocSessionId}/revert`, { messageID: String(pick.target.info.id) });
+            emit(tagSession({ type: 'rewound', cpId, userOrdinal: ord }, ''));
+          } catch (e) {
+            emit(tagSession({ type: 'error', message: `会话回滚失败：${e.message ?? e}`, context: 'revert' }, ''));
+          }
         } else if (cmd.cmd === 'shutdown') {
           process.exit(0);
         }
@@ -482,7 +513,9 @@ async function main() {
     })();
   });
 
-  emit(tagSession({ type: 'ready', message: `sidecar 就绪（server ${baseUrl}，session ${ocSessionId}）` }, ''));
+  // ocSession 随行（批②第二块）：检查点名册靠它标「这颗检查点属不属于当前 server 会话」——
+  // sidecar 重启换新会话后，旧检查点的会话回滚要可读地拒，⛔ 装能退。
+  emit(tagSession({ type: 'ready', message: `sidecar 就绪（server ${baseUrl}，session ${ocSessionId}）`, ocSession: ocSessionId }, ''));
 }
 
 // 主循环守卫：vitest import 纯函数层时 ⛔ 带起服务（mcp-server.cjs 同款）。

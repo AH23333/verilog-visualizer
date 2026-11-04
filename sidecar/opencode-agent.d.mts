@@ -4,7 +4,7 @@
 
 /** AgentEvent 七型的 sidecar 侧形状（与 src/lib/host/agentHost.ts 对齐，⛔ import 它＝把前端链进运行时）。 */
 export interface SidecarAgentEvent {
-  type: 'text' | 'tool_use' | 'shell' | 'file_edit' | 'error' | 'done' | 'approval' | 'ready';
+  type: 'text' | 'tool_use' | 'shell' | 'file_edit' | 'error' | 'done' | 'approval' | 'ready' | 'rewound';
   text?: string;
   tool?: string;
   command?: string;
@@ -19,6 +19,10 @@ export interface SidecarAgentEvent {
   title?: string;
   pattern?: string;
   facts?: unknown;
+  cpId?: number;        // rewound（批②第二块：回滚落定的检查点号）
+  userOrdinal?: number; // rewound（会话退到第 N 条用户消息前）
+  context?: string;     // error（'revert'＝回滚链路的失败——Rust 靠它清挂账）
+  ocSession?: string;   // ready（sidecar 的 server 会话 id——检查点名册「会话已断」判定用）
 }
 
 export interface Translator {
@@ -32,6 +36,11 @@ export function makeTranslator(opts?: { rootDir?: string }): Translator;
 export const SUMMARY_CAP: number;
 export function summarizeToolInput(tool: string, input: unknown): string;
 export function tagSession(ev: SidecarAgentEvent, sessionId: string): SidecarAgentEvent & { sessionId: string };
+/** 会话回滚定位（批②第二块）：消息列表里第 ordinal 条用户消息（1 基）；不足＝target:null。 */
+export function pickRevertUserMessage(
+  list: unknown,
+  ordinal: number,
+): { users: number; target: { info: { id: string; role: string } } | null };
 export function parseListening(line: string): string | null;
 export function buildOpencodeConfig(opts: { cwd: string; nodeBin: string; mcpBridge: string }): Record<string, unknown>;
 export function resolveOpencodeBin(opts: { env?: NodeJS.ProcessEnv; repoRoot: string }): string;

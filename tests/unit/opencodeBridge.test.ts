@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   makeTranslator, summarizeToolInput, parseListening, resolveOpencodeBin, buildOpencodeConfig, tagSession,
-  parseModelId, resolveModel,
+  parseModelId, resolveModel, pickRevertUserMessage,
 } from '../../sidecar/opencode-agent.mjs';
 
 const textPart = (text: string, delta?: string) => ({
@@ -269,5 +269,27 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     });
     const bare = buildOpencodeConfig({ cwd: 'D:/proj', nodeBin: 'node', mcpBridge: '' });
     expect('mcpServers' in bare).toBe(false); // 桥缺席＝配置里不挂（⛔ 挂个死路径＝server 启动报错还找不到北）
+  });
+});
+
+describe('pickRevertUserMessage（批②第二块：会话回滚定位）', () => {
+  const msg = (id: string, role: string) => ({ info: { id, role }, parts: [] });
+  const list = [msg('msg_u1', 'user'), msg('msg_a1', 'assistant'), msg('msg_u2', 'user'), msg('msg_a2', 'assistant'), msg('msg_u3', 'user')];
+
+  it('第 N 条用户消息（1 基）：只数 user，assistant 不占位', () => {
+    expect(pickRevertUserMessage(list, 1).target?.info.id).toBe('msg_u1');
+    expect(pickRevertUserMessage(list, 2).target?.info.id).toBe('msg_u2');
+    expect(pickRevertUserMessage(list, 3).target?.info.id).toBe('msg_u3');
+    expect(pickRevertUserMessage(list, 3).users).toBe(3);
+  });
+
+  it('名单不足／序数非法＝target:null（那一轮没发出／会话已重启——⛔ 装能退）', () => {
+    expect(pickRevertUserMessage(list, 4).target).toBeNull();
+    expect(pickRevertUserMessage(list, 0).target).toBeNull();
+    expect(pickRevertUserMessage(list, -1).target).toBeNull();
+    expect(pickRevertUserMessage(list, 1.5).target).toBeNull();
+    expect(pickRevertUserMessage([], 1).target).toBeNull();
+    expect(pickRevertUserMessage(null, 1).target).toBeNull();
+    expect(pickRevertUserMessage([{ noInfo: true }, msg('msg_u1', 'user')], 1).target?.info.id).toBe('msg_u1');
   });
 });
