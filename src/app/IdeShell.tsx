@@ -28,7 +28,7 @@ import { closePanelsGuarded, installCloseGuard, isCloseGuardDialogOpen } from '.
 import { showPick, type QuickPickItem } from './quickInput/quickInputService';
 import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoice, conflictPickOptions, notifyFsTick, onFsTick, requestSourceReload, onSourceReload, classifyDiskError, diskGoneMessage, type ConflictChoice, type DiskErrorKind } from './externalChange';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
-import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, currentPlatform, type CommandContext } from './commands';
+import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
 import SettingsPanel from '../canvas/SettingsPanel';
 // R417／W4 收尾：配置档告警的问题面板活账（每拍 marks 入账＋编辑器卸载收走；store 本体住 configProblems.ts）。
 import { publishConfigProblems, clearConfigProblems } from './configProblems';
@@ -1046,8 +1046,10 @@ export default function IdeShell() {
     const onKey = (e: KeyboardEvent): void => {
       const cmd = resolveKeybinding(e, ctxRef.current, platform);
       if (!cmd) return;
+      // VS Code 口径：已绑定命令命中即 preventDefault（哪怕执行炸）；审查修：执行走 runCommand
+      // 统一 catch＋error notice——⛔ 直调 cmd.run：异常时默认行为已被吃、命令没跑＝快捷键静默失灵。
       e.preventDefault();
-      cmd.run(ctxRef.current);
+      runCommand(cmd.id, ctxRef.current);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

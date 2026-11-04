@@ -1042,4 +1042,6 @@ export const EN: Record<string, string> = {
   '本窗口打开暂未支持（同窗换根待宿主侧落地），已在新窗口打开。': 'Open in current window is not yet supported (in-window root swap awaits the host side); opened in a new window instead.',
   '记住的选择没写成（{e}）': 'Failed to save the remembered choice ({e})',
   '在哪一扇窗打开：on＝新窗、off＝本窗、prompt＝每次问。桌面壳「本窗」需同窗换根（宿主侧未落地）＝选中会明示后改走新窗。': 'Which window to open in: on = new window, off = current window, prompt = ask each time. On desktop, “current window” needs in-window root swap (not yet landed on the host side); selecting it will show a notice and fall back to a new window.',
+  // ===== 命令注册表（审查修：runCommand 异常上报） =====
+  '命令 {id} 执行出错：{msg}': 'Command {id} failed: {msg}',
 };

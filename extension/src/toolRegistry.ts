@@ -233,7 +233,18 @@ export async function executeTool(
   try {
     const out = await def.handler(context, args, caller);
     // #178 第一件：回退点那句跟着**成功那行**进账（谁有 `rollback` 谁说，⛔ 给别的工具凭空造一句）。
-    audit(approved ? 'approved' : 'auto', rollbackNoteOf(out));
+    // 逃生舱可见性臂（2026-11-04 用户拍板）：工程外操作必须让用户看见——审计 note 落
+    // 「工程外」标记（时间/工具名/路径/操作/结果＝账行原有五格＋这一标，可 grep 复查），
+    // 且界面弹一条含完整路径的提示（⛔ 只写日志不提示）。提示走通知条而非 modal——
+    // 打断一次是提示，打断每一次是骚扰；破坏性那颗已被 approvalWhen 的 modal 拦过。
+    const outsidePath = out && typeof out === 'object'
+      ? (out as Record<string, unknown>).outsideProject : undefined;
+    const noteBits = [rollbackNoteOf(out), typeof outsidePath === 'string' ? t('工程外：{path}', { path: outsidePath }) : '']
+      .filter((b) => !!b);
+    audit(approved ? 'approved' : 'auto', noteBits.length ? noteBits.join('；') : undefined);
+    if (typeof outsidePath === 'string') {
+      void vscode.window.showInformationMessage(t('API 工具「{id}」已在工程外执行：{path}', { id, path: outsidePath }));
+    }
     toolExecuted.fire({ toolId: id, caller, ms: Date.now() - t0 });
     return out;
   } catch (e) {
@@ -331,4 +342,15 @@ export function argUriScoped(v: unknown, root: vscode.Uri, toolId: string, argNa
       '把 verilogViz.mcp.allowOutsideProject 开回 true（缺省开＝逃生舱），或改用工程内路径');
   }
   return { uri, outside: true, rel };
+}
+
+/** 逃生舱可见性臂的**生产者侧**：handler 把 scope 的 outside 标进返回值（`outsideProject` 键），
+ *  executeTool 的统一臂据它做两件事——审计 note 落「工程外」标记＋界面弹含完整路径的提示
+ *  （2026-11-04 用户拍板：工程外操作必须让用户看见，⛔ 只写日志不提示）。
+ *  `at`＝最终产物（文件/目录落成后的 Uri）——提示与账要说的是**产物**的完整路径
+ *  （被判定的 dir 只是落点，产物才是用户要找的那颗）；缺省回落被判定的 rel。
+ *  该键随回包透给 agent＝同一事实三方同见（用户／账／调用方），不是泄漏。 */
+export function outsideMark(s: ScopedUri, at?: vscode.Uri): { outsideProject?: string } {
+  if (!s.outside) return {};
+  return { outsideProject: at ? at.fsPath.replace(/\\/g, '/') : s.rel };
 }

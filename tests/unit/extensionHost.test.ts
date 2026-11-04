@@ -3785,6 +3785,40 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect(src.match(/argUriScoped\(/g)?.length, '分域判定调用颗数变了（fs.move 是两颗：src 与 destDir 同判）').toBe(8);
   });
 
+  it('自检·D1-改 R2：工程外操作必须让用户看见——界面提示含完整路径与工具名＋审计账落「工程外」标记（⛔ 只写日志不提示）', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule\n', 'D:/p/.vv/keep.txt': 'x' } });   // .vv 开户＝审计写档前提（与 R190 同款夹具）
+    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const { flushAudit } = await import('../../extension/src/apiAudit');
+    const c = ctx(PROD) as never;
+
+    // ①工程外创建（逃生舱反向自证例）：成功＋界面提示＋审计标记，三样齐
+    const noticesBefore = vscode.state.infoMessages.length;
+    const made: any = await executeTool(c, CALLER_UI, 'fs.createFile', { dir: 'D:/tmp', name: 'ai-note' });
+    expect(String(made?.uri), '工程外创建必须成功（逃生舱）').toContain('D:/tmp/ai-note.v');
+    expect(made?.outsideProject, '回包要把"这枪落在工程外"透给调用方（三方同见）').toBe('D:/tmp/ai-note.v');
+    const notices = vscode.state.infoMessages.slice(noticesBefore);
+    expect(notices.length, '工程外操作⛔ 静默——必须有一条可读提示').toBe(1);
+    expect(notices[0], '提示要含工具名与完整路径').toContain('fs.createFile');
+    expect(notices[0]).toContain('D:/tmp/ai-note.v');
+    await new Promise((r) => setTimeout(r, 5));   // 审计行是 fire-and-forget 入缓冲，先给事件循环一拍再 flush
+    await flushAudit(c);
+    const key = [...vscode.state.files.keys()].find((k) => k.includes('trace-'))!;
+    const text = new TextDecoder().decode(vscode.state.files.get(key)!);
+    expect(text, '审计账那行要落「工程外」标记＋完整路径（时间/工具名/路径/操作/结果＝账行原有格）').toContain('工程外：D:/tmp/ai-note.v');
+    expect(text).toContain('fs.createFile');
+
+    // ②工程内对照：零提示、审计无「工程外」标（误标＝告警疲劳，真出事时被淹没）
+    const before2 = vscode.state.infoMessages.length;
+    await executeTool(c, CALLER_UI, 'fs.createFile', { dir: 'D:/p', name: 'inside-note' });
+    expect(vscode.state.infoMessages.slice(before2), '工程内操作不许弹"工程外"提示').toEqual([]);
+    await new Promise((r) => setTimeout(r, 5));   // 同上：先入缓冲再 flush
+    await flushAudit(c);
+    const key2 = [...vscode.state.files.keys()].find((k) => k.includes('trace-'))!;
+    const text2 = new TextDecoder().decode(vscode.state.files.get(key2)!);
+    const insideLine = text2.trim().split('\n').map((l) => JSON.parse(l)).find((l: any) => String(l.args?.dir ?? '').includes('D:/p'));
+    expect(JSON.stringify(insideLine ?? {}), '工程内那枪不许带「工程外」标').not.toContain('工程外');
+  });
+
   it('headless 全链：agent 形状的字符串实参走 fs.move——绑定随迁 + bindingsChanged 广播', async () => {
     await boot({ folders: ['D:/p'], seed: {
       'D:/p/.verilogviz.json': JSON.stringify({ bindings: { fsm: 'fsm.djs' } }),
