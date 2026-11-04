@@ -407,7 +407,15 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             "sessionId": sid, "type": "text",
             "text": "opencode 引擎驱动（Agent 地基线）：工具回路与权限由 opencode 管理——项目内读写默认允许、项目外改动弹审批浮卡（仅这次/本会话/拒绝）；verilog 工具面经 MCP 桥常开挂载。会话长驻（sidecar 若重启＝上下文丢失，那会如实上屏）。",
         }}));
-        crate::agent_oc::run(app, cwd, args);
+        // 模型链：面板模型框（configure 的 config.model）→ 每轮 prompt 的 model 字段
+        // （sidecar 解析序 cmd＞env＞argv＞内嵌默认——UI 现改现用，⛔ 靠环境变量）。
+        let mut oc_args = args.clone();
+        if let Some(m) = &cfg.model {
+            if !m.trim().is_empty() {
+                oc_args["ocModel"] = json!(m);
+            }
+        }
+        crate::agent_oc::run(app, cwd, oc_args);
         return;
     }
 

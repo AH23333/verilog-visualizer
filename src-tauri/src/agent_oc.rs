@@ -200,8 +200,14 @@ fn write_running(line: &str) -> Result<(), String> {
 pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     let session_id = args.get("sessionId").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let prompt = args.get("prompt").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    // 面板模型框的那颗（agent.rs 注入；空＝sidecar 走它自己的解析序）
+    let model = args.get("ocModel").and_then(|v| v.as_str()).unwrap_or("").to_string();
     std::thread::spawn(move || {
-        let line = serde_json::json!({ "cmd": "prompt", "sessionId": session_id, "text": prompt }).to_string() + "\n";
+        let mut cmd = serde_json::json!({ "cmd": "prompt", "sessionId": session_id, "text": prompt });
+        if !model.is_empty() {
+            cmd["model"] = Value::String(model);
+        }
+        let line = cmd.to_string() + "\n";
         if let Err(e) = write_line(&app, &cwd, &line) {
             let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "agent", "event": {
                 "sessionId": session_id, "type": "error", "message": e,

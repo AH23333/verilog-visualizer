@@ -263,6 +263,21 @@ function AgentStatusRow() {
       holdNote(`⚠ ${t('换后端失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
     }
   };
+  // Agent 地基线：模型框（⛔ 靠环境变量）——写进 configure 的 config.model（Rust CURRENT 每轮
+  // spawn 现读＝下一轮生效）；当前值念 status.agent.model（真值，⛔ 本地 state 冒充）。
+  const [modelDraft, setModelDraft] = useState('');
+  useEffect(() => { setModelDraft(agent?.model ?? ''); }, [agent?.model]);
+  const applyModel = async (): Promise<void> => {
+    if (!agent) return;
+    const v = modelDraft.trim();
+    try {
+      await (await getAgentHost()).configure(agent.backend as AgentBackend, v ? { model: v } : {});
+      await refresh();
+      flashNote(v ? t('模型记为 {m}（下一轮生效）', { m: v }) : t('模型已清回默认（下一轮生效）'));
+    } catch (err) {
+      holdNote(`⚠ ${t('换模型失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
+    }
+  };
   return (
     <div style={statusRowStyle} data-workbench-ai-status>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -291,6 +306,34 @@ function AgentStatusRow() {
             </option>
           ))}
         </select>
+      </div>
+      {/* Agent 地基线：模型框（⛔ 靠环境变量）——只对 opencode 后端生效（其他后端各自吃
+          config.model 的语义不同：claude＝--model、mock/aider 忽略）；失配（没写对 provider/model
+          或该模型本机不可达）由 opencode 的 session.error 原句上屏，⛔ 90s 静默那族。 */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
+        <span style={{ flex: 'none', color: 'var(--ide-chrome-muted)' }}>{t('模型')}</span>
+        <input
+          data-workbench-ai-model
+          value={modelDraft}
+          disabled={!agent || agent.backend !== 'opencode'}
+          placeholder={agent?.backend === 'opencode' ? 'opencode/deepseek-v4.1-flash-free' : t('（仅 opencode 后端可改）')}
+          title={agent?.backend === 'opencode'
+            ? t('provider/model 形（名册：opencode models 现读）；留空＝内嵌默认；失配时该轮的错误原句会上屏。')
+            : t('模型框只对 opencode 后端生效——先在后端下拉里切到 opencode。')}
+          list="vv-oc-models"
+          onChange={(e) => setModelDraft(e.target.value)}
+          onBlur={() => void applyModel()}
+          onKeyDown={(e) => { if (e.key === 'Enter') void applyModel(); }}
+          style={{ flex: '1 1 auto', minWidth: 0, fontSize: 11, padding: '1px 6px', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
+        />
+        <datalist id="vv-oc-models">
+          <option value="opencode/deepseek-v4.1-flash-free" />
+          <option value="opencode/glm-5.3-flash-free" />
+          <option value="opencode/mimo-v2.6-flash-free" />
+          <option value="opencode/nemotron-3.5-lightning-free" />
+          <option value="opencode/big-pickle" />
+          <option value="opencode/beam-free" />
+        </datalist>
       </div>
       {pending > 0 && (
         <div data-workbench-ai-approvals style={{ marginTop: 2, color: 'var(--vv-fg-ai-approval)' }}>

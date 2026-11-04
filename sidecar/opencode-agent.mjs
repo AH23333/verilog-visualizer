@@ -330,9 +330,10 @@ export function parseModelId(s) {
   return { providerID: t.slice(0, i), modelID: t.slice(i + 1) };
 }
 
-/** 模型解析序（纯函数）：env ＞ argv ＞ 内嵌默认；三者皆空串＝默认（⛔ 交空串让 server 猜）。 */
-export function resolveModel({ env = process.env, argvModel = '' } = {}) {
-  return parseModelId(String(env.VV_OPENCODE_MODEL ?? '').trim() || String(argvModel).trim() || DEFAULT_MODEL);
+/** 模型解析序（纯函数）：prompt 命令带的 model（UI 现改现用）＞ env ＞ argv ＞ 内嵌默认；
+ *  皆空串＝默认（⛔ 交空串让 server 猜——默认解析赌出图像模型的教训见 DEFAULT_MODEL 注）。 */
+export function resolveModel({ env = process.env, argvModel = '', cmdModel = '' } = {}) {
+  return parseModelId(String(cmdModel).trim() || String(env.VV_OPENCODE_MODEL ?? '').trim() || String(argvModel).trim() || DEFAULT_MODEL);
 }
 
 async function main() {
@@ -439,11 +440,11 @@ async function main() {
           busy = true;
           tr.resetRound();
           tr.ctx.sessionId = String(cmd.sessionId ?? '');
-          // 模型显式（默认模型赌出图像模型的教训——见 DEFAULT_MODEL 注）；每轮一句读数上屏
-          // （claude 臂 posture_line 同款调性：这一轮用的是什么，⛔ 闷声）。
-          const model = resolveModel({ argvModel: args.model });
+          // 模型显式（默认模型赌出图像模型的教训——见 DEFAULT_MODEL 注）；每轮解析＝UI 现改现用
+          // （cmd.model＝AIPanel 模型框写入的那颗），读数上屏（claude 臂 posture_line 同款调性）。
+          const model = resolveModel({ argvModel: args.model, cmdModel: String(cmd.model ?? '') });
           if (model) {
-            emit(tagSession({ type: 'text', text: `⚙ 本轮模型：${model.providerID}/${model.modelID}（换：设 VV_OPENCODE_MODEL＝provider/model；名册＝opencode models）\n` }, tr.ctx.sessionId));
+            emit(tagSession({ type: 'text', text: `⚙ 本轮模型：${model.providerID}/${model.modelID}（换：面板模型框直接改，或设 VV_OPENCODE_MODEL）\n` }, tr.ctx.sessionId));
           }
           await post(`${baseUrl}/session/${ocSessionId}/prompt_async`, {
             ...(model ? { model } : {}),

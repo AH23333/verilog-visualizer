@@ -902,6 +902,14 @@ export const EN: Record<string, string> = {
   '仅这次': 'This time only',
   '本会话不再问': 'Always for this session',
   '等待审批：{title}——审批浮卡在屏幕右下角。': 'Waiting for approval: {title} — the approval card is at the bottom-right of the screen.',
+  // 模型框（⛔ 靠环境变量——写进 configure 的 config.model，下一轮生效）
+  '模型': 'Model',
+  '（仅 opencode 后端可改）': '(editable only for the opencode backend)',
+  'provider/model 形（名册：opencode models 现读）；留空＝内嵌默认；失配时该轮的错误原句会上屏。': 'provider/model form (roster: see `opencode models`); empty = built-in default; on mismatch the round\'s error is shown verbatim.',
+  '模型框只对 opencode 后端生效——先在后端下拉里切到 opencode。': 'The model box only applies to the opencode backend — switch to opencode in the backend dropdown first.',
+  '模型记为 {m}（下一轮生效）': 'Model set to {m} (takes effect next round)',
+  '模型已清回默认（下一轮生效）': 'Model cleared back to default (takes effect next round)',
+  '换模型失败：{msg}': 'Failed to set model: {msg}',
 
   // ===== 回退网消费端（SnapshotDialog／DocApp「上一版」，R289／#191） =====
   '上一版': 'Previous version',

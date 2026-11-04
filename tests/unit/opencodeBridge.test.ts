@@ -199,11 +199,17 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     expect(tr.translate(userText)).toEqual([{ type: 'text', text: 'hi' }]);
   });
 
-  it('模型解析：env＞argv＞内嵌默认；"provider/model" 第一个斜杠分家', () => {
+  it('模型解析：cmd（UI 现改现用）＞env＞argv＞内嵌默认；"provider/model" 第一个斜杠分家', () => {
     expect(resolveModel({ env: { VV_OPENCODE_MODEL: 'google/gemini-2.5-pro' } as NodeJS.ProcessEnv, argvModel: 'x/y' }))
       .toEqual({ providerID: 'google', modelID: 'gemini-2.5-pro' });
     expect(resolveModel({ env: {} as NodeJS.ProcessEnv, argvModel: 'anthropic/claude-sonnet-5' }))
       .toEqual({ providerID: 'anthropic', modelID: 'claude-sonnet-5' });
+    // cmd.model（面板模型框写入）赢过一切（Agent 地基线：模型选择有 UI 可改＝⛔ 靠环境变量）
+    expect(resolveModel({ env: { VV_OPENCODE_MODEL: 'a/b' } as NodeJS.ProcessEnv, argvModel: 'c/d', cmdModel: 'opencode/glm-5.3-flash-free' }))
+      .toEqual({ providerID: 'opencode', modelID: 'glm-5.3-flash-free' });
+    // cmd 空串＝不抢戏（留空回落 env/默认）
+    expect(resolveModel({ env: { VV_OPENCODE_MODEL: 'a/b' } as NodeJS.ProcessEnv, argvModel: '', cmdModel: '  ' }))
+      .toEqual({ providerID: 'a', modelID: 'b' });
     const dflt = resolveModel({ env: {} as NodeJS.ProcessEnv, argvModel: '' });
     expect(dflt?.providerID).toBe('opencode');
     expect(dflt?.modelID.length).toBeGreaterThan(0);

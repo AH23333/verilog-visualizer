@@ -37,4 +37,4 @@ export function buildOpencodeConfig(opts: { cwd: string; nodeBin: string; mcpBri
 export function resolveOpencodeBin(opts: { env?: NodeJS.ProcessEnv; repoRoot: string }): string;
 export const DEFAULT_MODEL: string;
 export function parseModelId(s: string): { providerID: string; modelID: string } | null;
-export function resolveModel(opts?: { env?: NodeJS.ProcessEnv; argvModel?: string }): { providerID: string; modelID: string } | null;
+export function resolveModel(opts?: { env?: NodeJS.ProcessEnv; argvModel?: string; cmdModel?: string }): { providerID: string; modelID: string } | null;
