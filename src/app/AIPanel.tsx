@@ -65,6 +65,7 @@ import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
 import DiffReviewCard from './DiffReviewCard';                 // Agent 地基线·批②第一块：逐块 diff 审阅
 import { CheckpointDock } from './CheckpointDock';             // Agent 地基线·批②第二块：检查点三档回滚
+import { aiThreadStorage } from './threadStore';               // Agent 地基线·批②第三块：线程持久化（关窗重开还在）
 import { requestIdeOpen } from './ideBus';
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
 
@@ -517,7 +518,10 @@ function ComposerRow({ noHost }: { noHost: boolean }) {
  * → 去画布通道钮（flex none——同一 agent 通道另一张脸的入口）。
  */
 export default function AIPanel() {
-  const runtime = useLocalRuntime(agentAdapter, { maxSteps: 1 });
+  // 批②第三块：history 适配器上场——线程落 localStorage（aiThreadStorage 单例，一窗一工程），
+  // 关窗重开原样灌回（模型上下文那半由 sidecar 的 opencode 会话 resume 管，两瓣合起来才是
+  // 「会话还在」）；换根/他窗对不上＝诚实清空（⛔ 拿别的工程的线程冒充）。
+  const runtime = useLocalRuntime(agentAdapter, { maxSteps: 1, adapters: { history: aiThreadStorage } });
   // 浏览器预览窗＝browser 档（getAgentHost 收口的主人说了算——⛔ 自己摸 __TAURI__/acquireVsCodeApi）
   const [noHost, setNoHost] = useState(false);
   useEffect(() => { void getAgentHost().then((h) => setNoHost(h.id === 'browser')); }, []);

@@ -16,9 +16,10 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { useLocalRuntime } from '@assistant-ui/react';
-import { desktopInvoke } from '../lib/host/desktop';
+import { bridgeStatus, desktopInvoke } from '../lib/host/desktop';
 import { onAgentEvent } from '../lib/host/agentHost';
 import { truncateAtUserOrdinal, type TruncateOut } from './checkpointRewind';
+import { aiThreadStorage } from './threadStore';
 import { CheckpointDialog, type CheckpointView } from './CheckpointDialog';
 import { useTransientNote } from '../hooks/useTransientNote';
 import { t } from '../i18n';
@@ -37,7 +38,10 @@ export function CheckpointDock({ runtime }: { runtime: Runtime }) {
 
   const pull = useCallback(async () => {
     try {
-      const rows = await desktopInvoke<CheckpointView[]>('agent_oc_checkpoints');
+      // root 由 status 现问（批②第三块：sidecar 没起时名册也要读得到——Rust 按这根读盘）
+      const st = await bridgeStatus();
+      const root = st?.projectRoot ?? '';
+      const rows = await desktopInvoke<CheckpointView[]>('agent_oc_checkpoints', { root });
       setList(Array.isArray(rows) ? rows : []);
       setErr(null);
     } catch (e) {
@@ -65,7 +69,12 @@ export function CheckpointDock({ runtime }: { runtime: Runtime }) {
         // 会话档：线程真截枝（模型记住的与屏幕看见的必须同一段——⛔ 两张皮）
         if (typeof e.userOrdinal === 'number' && e.userOrdinal >= 1) {
           const out: TruncateOut = truncateAtUserOrdinal(runtime.thread.export(), e.userOrdinal);
-          if (out.cut) runtime.thread.import(out.repo);
+          if (out.cut) {
+            runtime.thread.import(out.repo);
+            // 批②第三块：截枝穿透到盘上——runtime 会不会为我们的 import 补发 history delete
+            // 属它的内部裁量⛔ 赌；全量重写一遍存档（赌输了＝刷新后剪掉的消息回魂）。
+            aiThreadStorage.saveNow(out.repo);
+          }
         }
         if (e.codeError) {
           holdNote(`⚠ ${t('会话已回退，但代码面没盖回来：{msg}', { msg: e.codeError.slice(0, 200) })}`);
@@ -95,7 +104,10 @@ export function CheckpointDock({ runtime }: { runtime: Runtime }) {
     }
     setBusyId(id);
     try {
-      const msg = await desktopInvoke<string>('agent_oc_rewind', { id, mode });
+      // root 随行（批②第三块：sidecar 没起时 Rust 也能按根读盘/现场拉起续会话）
+      const st = await bridgeStatus();
+      const root = st?.projectRoot ?? '';
+      const msg = await desktopInvoke<string>('agent_oc_rewind', { root, id, mode });
       if (mode === 'code') {
         // 仅代码＝同步恢复（rewound 事件随后只带读数上屏——本坞不当在途枪等它）
         flashNote(typeof msg === 'string' && msg ? msg : t('代码已回滚。'));

@@ -17,6 +17,8 @@ export interface CheckpointView {
   codeAvailable: boolean;
   why: string | null;
   sessionAlive: boolean;
+  /** 批②第三块：sidecar 在跑否——不在跑时会话档仍可点（Rust 现场拉起并续上 opencode 磁盘会话） */
+  sidecarUp?: boolean;
 }
 
 interface Props {
@@ -80,7 +82,9 @@ export function CheckpointDialog({ list, err, busyId, note, onRewind, onClose }:
         {rows.length > 0 && (
           <div data-vv-cp-rows="" style={{ flex: 1, overflow: 'auto', minHeight: 80 }}>
             {rows.map((c) => {
-              const canSession = c.sessionAlive && c.userOrdinal >= 1; // 保全（ordinal 0）没有会话边界
+              // 批②第三块：sidecar 不在跑＝会话档照常可点（Rust ensure 现场拉起＋resume 续上同一会话）；
+              // 在跑才按 sessionAlive 判（换过会话＝那颗真退不了）。
+              const canSession = c.userOrdinal >= 1 && (c.sidecarUp === false ? true : c.sessionAlive);
               const canCode = c.codeAvailable;
               return (
                 <div key={c.id} data-vv-cp-row={String(c.id)}
@@ -101,12 +105,14 @@ export function CheckpointDialog({ list, err, busyId, note, onRewind, onClose }:
                     {' '}
                     {c.userOrdinal < 1
                       ? <span style={{ color: 'var(--ide-chrome-muted)' }} title={t('回滚前自动记的现文保全')}>{t('纯代码')}</span>
-                      : canSession
-                        ? <span style={{ color: 'var(--ide-chrome-muted)' }}>{t('会话✓')}</span>
-                        : <span data-vv-cp-dead style={{ color: 'var(--warning)' }} title={t('属于上一个 opencode 会话（sidecar 重启过）')}>{t('会话断')}</span>}
+                      : c.sidecarUp === false
+                        ? <span style={{ color: 'var(--ide-chrome-muted)' }} title={t('sidecar 未在跑——点「仅会话/两者」现场拉起并续上')}>{t('待拉起')}</span>
+                        : canSession
+                          ? <span style={{ color: 'var(--ide-chrome-muted)' }}>{t('会话✓')}</span>
+                          : <span data-vv-cp-dead style={{ color: 'var(--warning)' }} title={t('属于上一个 opencode 会话（sidecar 重启过）')}>{t('会话断')}</span>}
                   </span>
                   <button data-vv-cp-rewind={`${c.id}:session`} disabled={busyId !== null || !canSession}
-                    title={canSession ? t('只退会话上下文（代码一根汗毛不动）') : (c.userOrdinal < 1 ? t('这颗是回滚前的自动保全（纯代码）——没有会话边界可退') : t('会话档不可退：sidecar 重启过，那颗会话随进程走了'))}
+                    title={c.userOrdinal < 1 ? t('这颗是回滚前的自动保全（纯代码）——没有会话边界可退') : (c.sidecarUp === false ? t('sidecar 未在跑——点下现场拉起并续上（opencode 磁盘会话）') : canSession ? t('只退会话上下文（代码一根汗毛不动）') : t('会话档不可退：sidecar 重启过，那颗会话随进程走了'))}
                     style={btnStyle} onClick={() => onRewind(c.id, 'session')}>
                     {busyId === c.id ? t('回滚中…') : t('仅会话')}
                   </button>
