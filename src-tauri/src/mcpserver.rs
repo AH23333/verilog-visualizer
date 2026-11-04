@@ -332,6 +332,19 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         requires_approval: false,
         schema: schema_empty,
     },
+    DesktopTool {
+        // 2026-11-04 §2.3 第一梯队 12/15。activation/bridge 与 sys.ping 同一颗产地（activation_face/
+        // bridge_face）；openDocs＝BridgeHost::current_doc 读面（桌面单文档壳 0/1 颗，dirty:false＝
+        // 即改即落盘的实话）；lastCompile 恒 null（桌面无最近编译单内存态＝扩展壳零编译会话支，如实）。
+        id: "sys.getStatus",
+        title: "宿主状态",
+        description: "契约版本/调用面/工具账规模/工程根＋活体三格（activation 检查点/bridge 桥态/openDocs 活画布/lastCompile 最近编译单）。幂等只读。⚠ 桌面读法在册：registeredTools＝本壳注册表颗数（与扩展壳各报各的册）；activation 无分段检查点账（恒 done:true＋checkpoints:[]＝桥能应答即宿主已起）；lastCompile 恒 null（桌面无此内存态）。",
+        returns: "apiVersion:string, surfacesGlobal:Record<string,boolean>, contractTools:number, registeredTools:number, projectRoot:string, activation:object, bridge:object, openDocs:{name:string,dirty:boolean}[], lastCompile:{entry:string,files:number,refs:number}|null",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_empty,
+    },
     // ── R163-C 写面五颗：id/required/perm/sideEffects/requiresApproval 逐颗**抄自**扩展壳契约。
     // ⚠ R197 的教训：这颗"抄"字第一次没有对账尺兜着——三颗字段抄漂了，其中
     // `host.importLegacyData` 抄成 requires_approval:false＝**契约要人点头而桌面直接放行**（fail-open），
@@ -553,6 +566,9 @@ pub trait BridgeHost {
     fn approval(&mut self, tool: &str, facts: &Value) -> bool;
     /// 写面五颗的实体分发（读面三颗⛔ 过这颗——handle_line 直调 root 函数）。
     fn write_tool(&mut self, tool: &str, args: &Value) -> Result<Value, String>;
+    /// 宿主隐式态读面（sys.getStatus／sys.ctxSnapshot 的 openDocs/activeSandboxDoc 正本）：
+    /// 当前画布文档的根相对名（桌面单文档壳＝`AppState.open_doc` 一颗槽）。台架宿主⛔ 有窗 ⇒ 显式 None。
+    fn current_doc(&self) -> Option<String>;
 }
 
 /// `fs.writeTextFile` 的写面臂（R305／#197 从 TauriHost 抽成自由函数——失败面尺的台架宿主
@@ -589,6 +605,9 @@ impl BridgeHost for TauriHost {
             "sys.exec" => run_shell(&self.root, args),
             other => Err(errf("NOT_REGISTERED", format!("{other}：在册而⛔ 写面分发臂（注册表与 match 分家）"))),
         }
+    }
+    fn current_doc(&self) -> Option<String> {
+        self.app.state::<crate::AppState>().open_doc.lock().unwrap().clone()
     }
 }
 
@@ -1435,29 +1454,56 @@ fn published_schema(id: &str, mut s: Value) -> Value {
     s
 }
 
-/// `sys.ping`（mcp 面）＝牌与契约那颗 `{alive, activation, bridge}`——活体探针，零实参零副作用。
-/// 桌面诚实值（名册注释在册）：activation 没有 VS Code 式检查点账——`done:true`＝桥能应答即宿主已起、
+/// activation／bridge 两张脸的唯一产地（sys.ping 与 sys.getStatus 共用——一颗真源，⛔ 两处各拼各的）。
+/// activation 桌面诚实值：没有 VS Code 式分段检查点账——`done:true`＝桥能应答即宿主已起、
 /// `checkpoints:[]`＝桌面壳 activate 没有分段账本可抄（⛔ 编几颗假里程碑充数）；`uptimeMs`＝BRIDGE_T0 至今。
+fn activation_face() -> Value {
+    json!({
+        "done": true,
+        "failedAfter": Value::Null,
+        "checkpoints": [],
+        "uptimeMs": BRIDGE_T0.get_or_init(std::time::Instant::now).elapsed().as_millis(),
+    })
+}
+
 /// bridge 四键＝LISTENING／YIELDED／CONNS 三颗原子账＋pipe_name_for（pipe 只在 listening 时报＝
 /// 扩展壳「门在哪只在门开着时说」同义；让位时 skipped 如实交原因）。
-fn sys_ping_json(root: &Path) -> Value {
+fn bridge_face(root: &Path) -> Value {
     let listening = bridge_listening();
     json!({
-        "alive": true,
-        "activation": {
-            "done": true,
-            "failedAfter": Value::Null,
-            "checkpoints": [],
-            "uptimeMs": BRIDGE_T0.get_or_init(std::time::Instant::now).elapsed().as_millis(),
-        },
-        "bridge": {
-            "listening": listening,
-            "pipe": if listening { json!(pipe_name_for(&root.to_string_lossy())) } else { Value::Null },
-            "conns": CONNS.load(Ordering::Relaxed),
-            "skipped": if !listening && YIELDED.load(Ordering::Relaxed) {
-                json!("双开让位（管道已有活服务——扩展壳/另一实例在接待这个工程）")
-            } else { Value::Null },
-        },
+        "listening": listening,
+        "pipe": if listening { json!(pipe_name_for(&root.to_string_lossy())) } else { Value::Null },
+        "conns": CONNS.load(Ordering::Relaxed),
+        "skipped": if !listening && YIELDED.load(Ordering::Relaxed) {
+            json!("双开让位（管道已有活服务——扩展壳/另一实例在接待这个工程）")
+        } else { Value::Null },
+    })
+}
+
+/// `sys.ping`（mcp 面）＝牌与契约那颗 `{alive, activation, bridge}`——活体探针，零实参零副作用。
+/// 两张脸的正本在 `activation_face`／`bridge_face`（与 sys.getStatus 共用）。
+fn sys_ping_json(root: &Path) -> Value {
+    json!({ "alive": true, "activation": activation_face(), "bridge": bridge_face(root) })
+}
+
+/// `sys.getStatus`（mcp 面）＝牌与契约那 10 键。与扩展壳同位各键的桌面读法：
+/// `registeredTools`＝**本壳**注册表颗数（DESKTOP_TOOLS.len()——与扩展壳 listTools() 同位不同数＝
+/// 各自报各自的册，sys.selfCheck 那颗早已同口径）；`openDocs`＝宿主读面 current_doc（桌面单文档壳
+/// ⇒ 0/1 颗；画布即改即落盘 ⇒ `dirty:false` 是实话）；`lastCompile`＝null（桌面无最近编译单内存态＝
+/// 扩展壳零编译会话那支，同支同形如实，⛔ 造假句柄）。activation/bridge 与 sys.ping 同一颗产地。
+fn sys_get_status_json(root: &Path, contract: &Value, current_doc: Option<String>) -> Value {
+    json!({
+        "apiVersion": contract.get("apiVersion").cloned().unwrap_or(Value::Null),
+        "surfacesGlobal": contract.get("surfacesGlobal").cloned().unwrap_or_else(|| json!({})),
+        "contractTools": contract.get("tools").and_then(|t| t.as_object()).map(|m| m.len()).unwrap_or(0),
+        "registeredTools": DESKTOP_TOOLS.len(),
+        "projectRoot": root.to_string_lossy().replace('\\', "/"),
+        "activation": activation_face(),
+        "bridge": bridge_face(root),
+        "openDocs": current_doc
+            .map(|rel| vec![json!({ "name": root.join(&rel).to_string_lossy().replace('\\', "/"), "dirty": false })])
+            .unwrap_or_default(),
+        "lastCompile": Value::Null,
     })
 }
 
@@ -1614,6 +1660,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
     let outcome: Result<Value, (String, String)> = match tool.as_str() {
         "sys.listTools" => Ok(tools_list_json(&contract)),
         "sys.ping" => Ok(sys_ping_json(root)),
+        "sys.getStatus" => Ok(sys_get_status_json(root, &contract, host.current_doc())),
         "sys.readAudit" => read_audit(root, &args),
         "sys.describeTool" => describe_tool(root, &args),
         "sys.selfCheck" => Ok(self_check(root, &args)),
@@ -2421,6 +2468,7 @@ mod tests {
             self.writes.push(tool.to_string());
             Err(errf("NOT_REGISTERED", format!("{tool}：FakeHost ⛔ 落盘（点头链归活验档）")))
         }
+        fn current_doc(&self) -> Option<String> { None }   // 台架⛔ 有窗（⛔ 编一颗假文档充数）
     }
     fn fake(allow: bool) -> FakeHost {
         FakeHost { allow, seen: Vec::new(), writes: Vec::new() }
@@ -2453,6 +2501,7 @@ mod tests {
                 other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile／bindings.materialize 生产臂，其余写面颗⛔ 落盘"))),
             }
         }
+        fn current_doc(&self) -> Option<String> { None }   // 台架⛔ 有窗（openDocs 空数组＝真值）
     }
 
     #[test]
@@ -2679,7 +2728,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 23, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23 颗 sys.ping");
+        assert_eq!(tools.len(), 24, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-24 颗 sys.ping/getStatus");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -3196,6 +3245,42 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// 第一梯队 12/15（sys.getStatus）：10 键全产逐格——契约段读生效 fold（与 sys.selfCheck 同路）、
+    /// registeredTools＝本壳注册表颗数、projectRoot 斜杠形、activation/bridge 与 sys.ping 同一颗产地、
+    /// openDocs 台架空（FakeHost ⛔ 有窗）、lastCompile 恒 null（桌面无最近编译单内存态＝如实）。
+    /// 反向自证：摘臂＝分发尺红；名册差颗＝faces 尺红；键缺/读数源换＝本格红。
+    #[test]
+    fn sys_get_status_carries_the_ten_keys() {
+        let root = std::env::temp_dir().join(format!("vv-gst-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"sys.getStatus","args":{}}"#, &mut fake(true))).unwrap();
+        assert_eq!(out["ok"], json!(true), "{}", out);
+        let r = &out["result"];
+        let mut keys: Vec<&str> = r.as_object().unwrap().keys().map(|s| s.as_str()).collect();
+        keys.sort();
+        assert_eq!(keys, vec!["activation", "apiVersion", "bridge", "contractTools", "lastCompile", "openDocs", "projectRoot", "registeredTools", "surfacesGlobal"],
+            "契约 10 键一颗⛔ 缺: {r}");
+        // 契约段与生效 fold 同读数（⛔ 第二份账）
+        let eff = crate::gates::effective(&root).contract;
+        assert_eq!(r["apiVersion"], eff["apiVersion"]);
+        assert_eq!(r["surfacesGlobal"], eff["surfacesGlobal"]);
+        assert_eq!(r["contractTools"], json!(eff["tools"].as_object().unwrap().len()));
+        assert_eq!(r["registeredTools"], json!(DESKTOP_TOOLS.len()), "各报各的册＝本壳注册表现读");
+        assert_eq!(r["projectRoot"], json!(root.to_string_lossy().replace('\\', "/")));
+        // 两张脸与 sys.ping 同产地（uptimeMs 两枪之间会走字 ⇒ 比除掉它的全部）
+        let ping: Value = serde_json::from_str(&handle_line(&root, r#"{"id":2,"tool":"sys.ping","args":{}}"#, &mut fake(true))).unwrap();
+        let mut a1 = r["activation"].clone();
+        let mut a2 = ping["result"]["activation"].clone();
+        a1.as_object_mut().unwrap().remove("uptimeMs");
+        a2.as_object_mut().unwrap().remove("uptimeMs");
+        assert_eq!(a1, a2, "activation 两张脸分家＝同一颗产地被抄成两份");
+        assert_eq!(r["bridge"], ping["result"]["bridge"], "bridge 两张脸分家");
+        // 台架宿主⛔ 有窗 ⇒ openDocs 空数组；lastCompile 恒 null（零编译会话支）
+        assert_eq!(r["openDocs"], json!([]));
+        assert!(r["lastCompile"].is_null());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// R229／#125：注册表的**读写切分**从此由这颗臂量，⛔ 再让注释当那本账。
     /// 起因＝#125 那批"源码注释里的叙述性颗数"逐颗定性：八颗「现读 N 颗」里七颗站得住
     /// （四颗明写是历史／反事实，三颗那颗数已有尺或类型层背书），剩下这一族数是**死数字**——
@@ -3205,7 +3290,7 @@ mod tests {
     fn registry_read_write_split_is_measured_not_narrated() {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
-        assert_eq!(read, 16, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 五颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping）");
+        assert_eq!(read, 17, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 五颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus）");
         assert_eq!(write, 7, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
@@ -3809,7 +3894,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 23, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping）");
+        assert_eq!(ids.len(), 24, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());
