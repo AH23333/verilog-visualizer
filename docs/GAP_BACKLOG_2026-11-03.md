@@ -63,7 +63,12 @@
 - I5（AI 面板独立 OS 浮窗）已按用户裁决结案＝归位 dockview 右坞（R408，HANDOFF:43）——**不再抄**。
 - 未盘（本轮查无证据面）：①应用级多窗（开第二颗 IDE 窗）在桌面壳是否存在及其状态同步——现读只见 OS 资源管理器窗（revealInOS），**查无应用多窗**；②"同一文件⛔ 开两格"已有 r34 [7] 证人（沙盒 .djs）；③编译侧 .v 的 tab 防重、跨窗 tab 迁移——**无证人**。
 - **处置候选**：先定产品口径（要不要多窗），再谈闸。
-- **批次⑫-B「打开项目/文件询问」挂账（blocked，非纯 TS）**：`openFoldersInNewWindow`/`openFilesInNewWindow` 三值＋询问＋记住选择在 TS 侧可做，但「本窗口打开」要求**同窗口换工作区根**——现读 `src-tauri/src/main.rs:466-470` 明注 project_dir 在本进程生命周期内不变（文件服务/协议根都从它派生），且 `spawn_project`（main.rs:74）永远新进程；真换根需 Rust 侧根交换机制（根状态可变＋文件服务重指＋watcher 重启＋webview 通知链），⛔ 只做壳（用户调性红线）。**处置**：待 Rust 侧排期或产品裁决降级为「总是新窗口」口径后再动。
+- **批次⑫-B「打开项目/文件询问」挂账 ⇒ 批次⑭ 已拆分（TS 侧入账、Rust 侧留设计）**：`openFoldersInNewWindow`/`openFilesInNewWindow` 三值＋询问＋记住选择在 TS 侧可做，但「本窗口打开」要求**同窗口换工作区根**——现读 `src-tauri/src/main.rs:466-472` 明注 project_dir 在本进程生命周期内不变（文件服务/协议根都从它派生），且 `spawn_project`（main.rs:74）永远新进程；真换根需 Rust 侧根交换机制，⛔ 只做壳（用户调性红线）。
+  - **批次⑭ TS 侧已入账**（7b02b3d/b749722/f5d735c）：名册 `shared/hostConfig.ts::VV_WINDOW_OPEN_MODE`（两颗键住 VS Code 自家 `window.` 命名空间＝⛔ 进 verilogViz 折叠表，避开 tauriMirror/writeRoster 与 Rust 镜像的等式钉）；决策主人 `shared/windowOpenMode.ts`（3 值×remember×保形改写，证人 `tests/unit/windowOpenMode.test.ts` 6 段含源码钉：Home 3 处＋IdeShell 2 处全走共用臂、⛔ 再直调 `vvh_open_project`）；询问框 `showPickWithRemember`（「在新窗口打开/在本窗口打开」＋「记住我的选择，不再询问」复选框，Esc/遮罩＝取消＝不打开）；设置页 SettingsPanel「窗口」节（桌面壳独有，读写走 `readAnyText`/`writeTextFile` 直改 `.vscode/settings.json` 顶层）。
+  - **诚实回退（本批红线兑现）**：桌面壳选中「本窗口打开」＝明示「本窗口打开暂未支持（同窗换根待宿主侧落地），已在新窗口打开」再走新窗——⛔ 静默退化成新开标签、⛔ 假装"已在本窗口打开"（`openWindowDecision.ts` 注释＋本节挂账＝待根交换落地后接真）。
+  - **Rust 侧只出设计⛔ 实现**：落地设计＝`docs/RUST_ROOT_SWAP_DESIGN_2026-11-04.md`（改哪几颗函数/原子切换顺序/失败回滚/缓存监听索引失效清单/新 RPC `swap_project_root` 名与参/前端时序与 closeGuard 位置/三组验证方案/落地后接真清单）。下一批由专门会话照这份做。
+  - **扩展壳真读者口径**：扩展壳查无自开窗口入口（开文件夹/开文件归 VS Code 宿主自家兑现这两颗键）＝⛔ 在扩展侧摆第二张脸（同名两义那族），桌面壳读者＝上述 5 处入口＋设置页。
+  - **文件那一颗键（`openFilesInNewWindow`）桌面消费臂缺口**：桌面壳"从外部开一扇文件窗"归 Rust spawn 路（双击 .djs/命令行带参），TS 侧查无消费臂＝⛔ 假接线；决策函数照管 `kind:'file'`（单测在案），落地设计 §7 已列接真清单。
 
 ## 7. 闸面可信度余债（批次⑥顺带盘出）
 - **在册判定档恒 `process.exit(0)` 共 7 颗** ⇒ **批次⑧-3 全修（零退役）**：r18-r22 退出码改随 fail 下落
