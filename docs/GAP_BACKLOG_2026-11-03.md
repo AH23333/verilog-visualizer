@@ -10,9 +10,9 @@
 | 键 | 桌面壳 | 扩展壳 | 判 |
 |---|---|---|---|
 | `compile.yosysOptions` | ✅ ⑧-1 接线：画布 `useHostCompile` 现拉折叠 `compile` → `verilog.ts::parseYosysOptions` **白名单折成 argv**（只收 `-D 名[=值]` define），拼在脚本文件前交 `callMain`（数组进、不经 shell）；非法 token 丢弃并进诊断日志上屏 | ✅ 同左（两壳共用同一颗画布引擎 `compileVerilog`，yosys 调用路径都在 ⇒ 无壳需撤项） | **已接线**（证人：`verilogRuntime.test.ts` ⑧-1 组） |
-| `compile.noFlatten` | ⏸ ⑧-1 挂方案：现流从不跑 `flatten` ⇒ true＝今天；要让它真会动，唯一诚实映射是 false⇒脚本追加固定 `flatten`，但这要求**默认翻面 false→true**（否则 1187 测基线与 subcircuits 下钻全翻）。翻默认要同步 `src-tauri/src/protocol.rs` 的 VV_SPECS Rust 镜像——该文件正被他人在途改动 ⇒ **撞车停手，待撞车解除或另裁** | 同左 | **待裁决（方案已列）** |
+| `compile.noFlatten` | ⏸ ⑧-1 挂方案：现流从不跑 `flatten` ⇒ true＝今天；要让它真会动，唯一诚实映射是 false⇒脚本追加固定 `flatten`，但这要求**默认翻面 false→true**（否则 1187 测基线与 subcircuits 下钻全翻）。翻默认要同步 `src-tauri/src/protocol.rs` 的 VV_SPECS Rust 镜像——该文件正被他人在途改动 ⇒ **撞车停手，待撞车解除或另裁**（2026-11-04 批次⑬开工复核：`protocol.rs` 仍 `M` 在途，本批未动，维持挂账） | 同左 | **待裁决（方案已列，本批复核仍 blocked）** |
 | `compile.noOpt` | ✅ ⑧-1 接线：true ⇒ 旧流四颗 `opt` 全换**固定字面量** `opt_clean`（上游 yosys2digitaljs 对 `optimize:false` 的同款映射：不做优化、只清线）；默认 false＝逐字节同今天 | 同左 | **已接线**（同上证人） |
-| `compile.autoRecompile` | ⛔ 无读者，且桌面**根本没有**保存→自动重编译通路（grep `save.*recompile/autoCompile` 零命中） | ✅ 真读者 `compilePanel.ts:137` | **半接线**：桌面侧开关在场、功能缺席 |
+| `compile.autoRecompile` | ✅ ⑧-2 补通路：桌面侧 `src/canvas/autoRecompile.ts` 真读者（CanvasApp/useHostCompile/desktop.ts 接线，保存→去抖重编译） | ✅ 真读者 `compilePanel.ts:137` | **已接线**（证人：`tests/unit/autoRecompile.test.ts`，97758c0） |
 
 其余 13 颗均有真读者（抽查证据在案）：`topModule`（verilog.ts:26／compilePanel.ts:61）、`gridSize/snapToGrid/defaultBits/autoStartSim`（SandboxCanvas.tsx:573-613）、`showGrid/wireStyle/simSpeedMs`（SandboxCanvas.tsx:1526-1551）、`foldConstants`（displayFold.ts:60）、`bindings.policy`（CanvasApp.tsx:205／DocApp.tsx:51）、`agent.backend`（agent.rs:150／ChatPanel.tsx:166）、`agent.allowShell`（mcpserver.rs:624／toolRegistry.ts:194）、`language`（webviewAssets.ts:43 + SettingsPanel applyLanguageSetting）。
 
@@ -26,8 +26,11 @@
   本批一次性真跑实际输出（内存假盘 top.djs：adder 已录／counter 未录）：
   `{"hits":[{"ctx":"top.djs","name":"counter","file":"parts/counter.djs"}],"truncated":false,"unexpanded":0}`
   ——已录不吃账、未录同名兜底进账，语义对。
-  **余留真差距**（照实挂账）：桌面壳无 audit 入口（MAP #29「面板无入口」）；strict 档行为分支
-  （`gateSystem.ts:171`）只有 manual-notes 手点〔OK·A/D〕，⛔ 常驻单测证人。
+  ~~**余留真差距**（照实挂账）：桌面壳无 audit 入口（MAP #29「面板无入口」）；strict 档行为分支
+  （`gateSystem.ts:171`）只有 manual-notes 手点〔OK·A/D〕，⛔ 常驻单测证人。~~
+  ⇒ **批次⑬ 销账**：桌面 audit 入口已随 a76b5ff 入账（`CanvasCmd:'auditBindings'` 走 R401 总线，
+  命令面板 definitions.ts:170 可点）；strict 分支常驻证人已入 `tests/unit/lib.test.ts`（6aee687，五段断言＋反向自证：
+  摘 `gateSystem.ts:171` 后断言①红 19/1、复原 20/20）。本条两尾全闭。
 - 后果：冲突"已裁决"（#180 把 F5 让给运行活动件）只立了字据，没立证人。
 - **处置候选**（键位快照那半仍成立）：落一份"当前键位表 + 冲突清单"快照进档。
 
@@ -52,6 +55,7 @@
 - I5（AI 面板独立 OS 浮窗）已按用户裁决结案＝归位 dockview 右坞（R408，HANDOFF:43）——**不再抄**。
 - 未盘（本轮查无证据面）：①应用级多窗（开第二颗 IDE 窗）在桌面壳是否存在及其状态同步——现读只见 OS 资源管理器窗（revealInOS），**查无应用多窗**；②"同一文件⛔ 开两格"已有 r34 [7] 证人（沙盒 .djs）；③编译侧 .v 的 tab 防重、跨窗 tab 迁移——**无证人**。
 - **处置候选**：先定产品口径（要不要多窗），再谈闸。
+- **批次⑫-B「打开项目/文件询问」挂账（blocked，非纯 TS）**：`openFoldersInNewWindow`/`openFilesInNewWindow` 三值＋询问＋记住选择在 TS 侧可做，但「本窗口打开」要求**同窗口换工作区根**——现读 `src-tauri/src/main.rs:466-470` 明注 project_dir 在本进程生命周期内不变（文件服务/协议根都从它派生），且 `spawn_project`（main.rs:74）永远新进程；真换根需 Rust 侧根交换机制（根状态可变＋文件服务重指＋watcher 重启＋webview 通知链），⛔ 只做壳（用户调性红线）。**处置**：待 Rust 侧排期或产品裁决降级为「总是新窗口」口径后再动。
 
 ## 7. 闸面可信度余债（批次⑥顺带盘出）
 - **在册判定档恒 `process.exit(0)` 共 7 颗** ⇒ **批次⑧-3 全修（零退役）**：r18-r22 退出码改随 fail 下落
