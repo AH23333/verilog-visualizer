@@ -220,6 +220,14 @@ fn schema_circuits_toggle() -> Value {
         "uri": { "type": "string", "description": "待翻面的画布文档（根相对 .djs；桌面壳⛔ 收源码/文本档——部件角色是画布域身份）" } } })
 }
 
+fn schema_bindings_set() -> Value {
+    json!({ "type": "object", "properties": {
+        "dir": { "type": "string", "description": "目录层（根相对；缺省=项目根表）" },
+        "celltype": { "type": "string", "description": "实例/键名" },
+        "part": { "type": ["string", "null"], "description": "部件文件（根相对或相对该目录；null/空＝删）" },
+    } })
+}
+
 fn schema_bindings_explain() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对宿主文档" },
@@ -629,6 +637,19 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         requires_approval: false,
         schema: schema_circuits_toggle,
     },
+    DesktopTool {
+        // 2026-11-04 §2.3 第二梯队 2/13。实体＝protocol::bindings_set_at（扩展壳 setBindingInDir 镜像：
+        // part 空值＝删键、非空按层相对化、表缺席＝建一张——删一颗不在场的键也照建，镜像照收）。
+        // 桌面收紧一处在册：dir 踩跳目录集当场拒（⛔ 往依赖目录造配置档）。三档真空在册：dir 内缩工程根。
+        id: "bindings.set",
+        title: "写绑定",
+        description: "直写某目录层 `.verilogviz.json` 的一条绑定（part=null＝删该键）；值按层目录相对化落盘。手编内容珍贵的语义与 UI 同源。⚠ 桌面口径在册：dir 焊死工程内＋踩跳目录集当场拒（这颗没有工程外面，三档⛔ 消费）。",
+        returns: "ok:true, dir:string, file:string",
+        perm: "config-write",
+        side_effects: "config-write",
+        requires_approval: false,
+        schema: schema_bindings_set,
+    },
 ];
 
 /// 桥的宿主面（R163-C）：审批要上屏（emit）、写面要落真实现（protocol 那几颗）——
@@ -677,6 +698,7 @@ impl BridgeHost for TauriHost {
             "host.importLegacyData" => crate::protocol::import_legacy(&self.app, &state, args.clone()),
             "sys.exec" => run_shell(&self.root, args),
             "circuits.toggle" => crate::protocol::circuits_toggle(&self.app, &state, args.clone()),
+            "bindings.set" => crate::protocol::bindings_set(&self.app, &state, args.clone()),
             other => Err(errf("NOT_REGISTERED", format!("{other}：在册而⛔ 写面分发臂（注册表与 match 分家）"))),
         }
     }
@@ -1972,7 +1994,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
         //   逃生舱⛔ 打得响，而 R254 那颗开关格三档全停在审批前后、量不到这一跳（名册 466"下一跳还执行得到吗"）。
         //   补这颗的静态尺＝`every_registry_tool_has_a_dispatch_arm`（注册表颗名逐颗问分发）。
-        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "bindings.materialize" | "circuits.toggle" => {
+        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "bindings.materialize" | "circuits.toggle" | "bindings.set" => {
             host.write_tool(&tool, &args).map_err(|e| (err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e))
         }
         _ => Err(("HANDLER_ERROR".into(), "在册而⛔ 分发臂（注册表与 match 分家）".into())),
@@ -2773,7 +2795,7 @@ mod tests {
     /// 两案量的必须是生产那条六拒路（点头后仍拒在落笔之前），⛔ 在台架里养第二套拒单＝量到的是尺自己；
     /// R407/W3 步②起 materialize 那臂接 `materialize_bindings_at`（步① 抽 `_at` 的兑现：root＋push 两参，
     /// ⛔ AppHandle——生产那跳由 TauriHost::write_tool 的 `materialize_bindings` 薄壳补）。
-    /// §2.3 第二梯队 1/13 起 `circuits.toggle` 同形接入（`circuits_toggle_at`）。
+    /// §2.3 第二梯队 1-2/13 起 `circuits.toggle`／`bindings.set` 同形接入（`_at` 两参本体）。
     /// 审批照 FakeHost 口径（预置答案点头/摇头，seen 留话柄）；其余写面颗照旧⛔ 落盘。
     struct FacesHost {
         allow: bool,
@@ -2794,7 +2816,8 @@ mod tests {
                 "fs.writeTextFile" => write_text_tool(&self.root, a),
                 "bindings.materialize" => crate::protocol::materialize_bindings_at(&self.root, &|_| {}, a.clone()),
                 "circuits.toggle" => crate::protocol::circuits_toggle_at(&self.root, &|_| {}, a.clone()),
-                other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile／bindings.materialize／circuits.toggle 生产臂，其余写面颗⛔ 落盘"))),
+                "bindings.set" => crate::protocol::bindings_set_at(&self.root, &|_| {}, a.clone()),
+                other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile／bindings.materialize／circuits.toggle／bindings.set 生产臂，其余写面颗⛔ 落盘"))),
             }
         }
         fn current_doc(&self) -> Option<String> { None }   // 台架⛔ 有窗（openDocs 空数组＝真值）
@@ -3024,7 +3047,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 28, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）");
+        assert_eq!(tools.len(), 29, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -3095,6 +3118,58 @@ mod tests {
         let excl = fire("node_modules/dep.djs", 8);
         assert_eq!(excl["code"], json!("BAD_REQUEST"), "跳目录集里的档⛔ 归这颗翻面: {excl}");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// §2.3 第二梯队 2/13（bindings.set）：设值（层相对化）／删键（part 三态空）／表缺席照建——
+    /// 扩展壳 setBindingInDir 逐条镜像。反向自证：摘臂＝分发尺红；名册差一颗＝faces 尺红；
+    /// 相对化错/删键态错/四格拒单错＝本格红。
+    #[test]
+    fn bindings_set_writes_layer_relative_and_deletes_on_null() {
+        let root = std::env::temp_dir().join(format!("vv-bset-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        let fire = |args: Value, id: u64| -> Value {
+            let mut host = FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new() };
+            serde_json::from_str(&handle_line(&root, &json!({ "id": id, "tool": "bindings.set", "args": args }).to_string(), &mut host)).unwrap()
+        };
+        // 档一：根表设值——回包契约三键；值原样（同层剥前缀＝裸名）
+        let out = fire(json!({ "celltype": "adder", "part": "adder.v" }), 1);
+        assert_eq!(out["ok"], json!(true));
+        assert_eq!(out["result"], json!({ "ok": true, "dir": "/", "file": ".verilogviz.json" }), "回包与契约脸分家: {out}");
+        let meta: Value = serde_json::from_str(&std::fs::read_to_string(root.join(".verilogviz.json")).unwrap()).unwrap();
+        assert_eq!(meta["bindings"]["adder"], json!("adder.v"), "根表那条没落: {meta}");
+        // 档二：子目录层设跨层值——`shared/x.djs` 落进 sub/ 那张表＝`../shared/x.djs`（layer_value 同一颗主人）
+        let out2 = fire(json!({ "dir": "sub", "celltype": "x", "part": "shared/x.djs" }), 2);
+        assert_eq!(out2["result"]["dir"], json!("sub"));
+        let sub: Value = serde_json::from_str(&std::fs::read_to_string(root.join("sub").join(".verilogviz.json")).unwrap()).unwrap();
+        assert_eq!(sub["bindings"]["x"], json!("../shared/x.djs"), "跨层值没按层相对化: {sub}");
+        // 档三：删键三态——part:null／part 缺席／part:"" 都是删（契约「null/空＝删」）
+        for (id, args) in [(3, json!({ "celltype": "adder", "part": Value::Null })), (4, json!({ "celltype": "adder" })), (5, json!({ "celltype": "adder", "part": "" }))] {
+            // 每轮先重设再删（缺席/空串两态删的是同一颗键）
+            if id > 3 { let _ = fire(json!({ "celltype": "adder", "part": "adder.v" }), 90 + id); }
+            let d = fire(args, id);
+            assert_eq!(d["ok"], json!(true), "删键那枪没走成: {d}");
+            let m: Value = serde_json::from_str(&std::fs::read_to_string(root.join(".verilogviz.json")).unwrap()).unwrap();
+            assert!(m["bindings"].get("adder").is_none(), "part 空态没删键（id={id}）: {m}");
+        }
+        // 档四：删一颗不在场的键也照建空表（扩展壳 writeMeta 无条件落——镜像照收，⛔ 省掉那次写）
+        let fresh = std::env::temp_dir().join(format!("vv-bset2-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&fresh).unwrap();
+        let mut host = FacesHost { allow: true, root: fresh.clone(), seen: Vec::new(), writes: Vec::new() };
+        let d0: Value = serde_json::from_str(&handle_line(&fresh,
+            r#"{"id":9,"tool":"bindings.set","args":{"celltype":"ghost","part":null}}"#, &mut host)).unwrap();
+        assert_eq!(d0["ok"], json!(true));
+        assert!(fresh.join(".verilogviz.json").is_file(), "删不在场的键＝扩展壳也建空表（镜像照收）");
+        // 档五：拒单——dir 穿越 BAD_ARGS／dir 踩跳目录集 BAD_REQUEST／缺 celltype BAD_ARGS（名册闸）／part 类型错 BAD_ARGS（类型闸）
+        let esc = fire(json!({ "dir": "../x", "celltype": "a" }), 10);
+        assert_eq!(esc["code"], json!("BAD_ARGS"), "dir 穿越: {esc}");
+        let excl = fire(json!({ "dir": "node_modules", "celltype": "a" }), 11);
+        assert_eq!(excl["code"], json!("BAD_REQUEST"), "往依赖目录造配置档该当场拒: {excl}");
+        let missing = fire(json!({}), 12);
+        assert_eq!(missing["code"], json!("BAD_ARGS"), "缺必填 celltype: {missing}");
+        let badty = fire(json!({ "celltype": "a", "part": 42 }), 13);
+        assert_eq!(badty["code"], json!("BAD_ARGS"), "part 给了数字（schema 只收 string|null）: {badty}");
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&fresh);
     }
 
     /// 第一梯队 2-3/15（res.listProject/listSandbox）：实体＝`project_store_walk`（ProjectStore.collect 镜像）。
@@ -3842,7 +3917,7 @@ mod tests {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
         assert_eq!(read, 20, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋graph.read）");
-        assert_eq!(write, 8, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1/13：＋circuits.toggle）");
+        assert_eq!(write, 9, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-2/13：＋circuits.toggle＋bindings.set）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
         assert!(DESKTOP_TOOLS.iter().all(|t| t.perm == "read" || t.perm == "file-write" || t.perm == "config-write" || t.perm == "process"),
@@ -4445,7 +4520,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 28, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1/13＝circuits.toggle）");
+        assert_eq!(ids.len(), 29, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-2/13＝circuits.toggle＋bindings.set）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());

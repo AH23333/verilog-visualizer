@@ -1935,6 +1935,47 @@ fn set_binding_in_dir(root: &Path, dir_rel: &str, key: &str, part_root_rel: &str
     put_bindings_in_dir(root, dir_rel, &[(key.to_string(), value)])
 }
 
+/// `bindings.set`（2026-11-04 §2.3 第二梯队 2/13）的桌面实装。正本＝扩展壳 `setBindingInDir`
+/// （sandboxFiles.ts:160）：直写某目录层 `.verilogviz.json` 的一条绑定——**part 空值＝删该键**（拆表语义），
+/// 非空＝值按层目录相对化落盘（`normalize_part_name`→`layer_value` 同一对主人）；表缺席＝建一张
+/// （扩展壳 writeMeta 无条件落——删一颗不在场的键也建空表，镜像照收，⛔ 自作聪明省掉那次写）。
+/// 桌面收紧一处在册：dir 踩跳目录集当场拒（⛔ 往依赖目录里造配置档；扩展壳没拦＝它侧松弛）。
+/// R306 分流同形：本体 root＋push；生产跳＝`bindings_set` 薄壳。
+pub(crate) fn bindings_set_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
+    let dir = match args.get("dir").and_then(|v| v.as_str()).unwrap_or("") {
+        "" => String::new(),
+        raw => {
+            let d = api_rel(raw)?;
+            refuse_excluded_dirs(&d, "bindings.set", "写", true)?;
+            d
+        }
+    };
+    let celltype = arg_str(&args, "celltype", "bindings.set")?;
+    // part 三态：不在场／null／空串 → 删键（契约 `null/空＝删`）；非空串 → 设值（层相对化归 set_binding_in_dir）。
+    let part = args.get("part").and_then(|v| v.as_str()).filter(|s| !s.is_empty());
+    match part {
+        Some(p) => set_binding_in_dir(root, &dir, celltype, p)?,
+        None => {
+            let table = root.join(meta_path(&dir));
+            let mut obj = read_json(&table).unwrap_or(json!({}));
+            if !obj.is_object() { obj = json!({}); }
+            if let Some(b) = obj.get_mut("bindings").and_then(|b| b.as_object_mut()) {
+                b.remove(celltype);
+            } else {
+                obj["bindings"] = json!({});
+            }
+            write_json(root, &table, &obj)?;
+        }
+    }
+    push("bindingsChanged");
+    Ok(json!({ "ok": true, "dir": if dir.is_empty() { "/" } else { &dir }, "file": META_FILE }))
+}
+
+/// R318／#193 同形薄壳：生产侧（AppHandle）那跳——推送接 `push_desktop_op`，实体在 `_at`。
+pub(crate) fn bindings_set(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+    bindings_set_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)
+}
+
 /// 绑定关系（R137 目录级）：从文档所在目录向上走到工程根，逐层合并 bindings（近层覆盖）。
 /// R167b：合并这一步交回判据层 `layer_fold`（键与值都按**那一层目录**折成根相对）——
 /// 旧形状照原文 insert ⇒ 跨层值（`../shared/x.djs`）在桌面解不到，而扩展壳折得出（§4#19 读侧那半颗）。

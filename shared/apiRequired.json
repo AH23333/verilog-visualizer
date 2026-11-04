@@ -226,6 +226,9 @@
     "project.doctor": [],
     "circuits.toggle": [
       "uri"
+    ],
+    "bindings.set": [
+      "celltype"
     ]
   }
 }
