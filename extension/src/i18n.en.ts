@@ -317,4 +317,6 @@ export const EN: Record<string, string> = {
   // ===== 2026-11-04 逃生舱可见性臂（D1-改 R2：工程外操作必须让用户看见） =====
   '工程外：{path}': 'outside-project: {path}',
   'API 工具「{id}」已在工程外执行：{path}': 'API tool "{id}" was executed outside the project: {path}',
+  // ===== 2026-11-04 逃生舱动态审批（D1-改 R3：工程外破坏性操作逐枪要人点头） =====
+  '目标在工程外（逃生舱）：{detail}': 'Target is OUTSIDE the project (escape hatch): {detail}',
 };

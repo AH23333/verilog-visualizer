@@ -179,6 +179,21 @@ describe('i18n 完备性闸：源码 t(…) 字面量 ↔ 英文表双向对齐'
     const orphans = Object.keys(WEB_EN).filter((k) => !used.has(k) && !SHARED_VOCAB.has(k));   // 动态键（SHARED_VOCAB 登记制）免孤儿
     expect(orphans, `英文表孤儿键（表里有、代码没人用＝漂移，删掉或补使用点）：\n${orphans.join('\n')}`).toEqual([]);
   });
+  // F3 反向闸：上一颗只查 SHARED_VOCAB ⊆ EN——⛔ 没有闸查「动态键源 ⊆ SHARED_VOCAB」：新增器件/面板/
+  // 选项改了名字忘登记＝英文界面静默露中文原文且所有闸常绿。五张表直接 import 真身（⛔ 抄件漂移）。
+  it('F3：动态键源五表并集 ⊆ SHARED_VOCAB（漏登记当场红）', async () => {
+    const { CN_NAME, PALETTE, SANDBOX_PANEL_TITLE } = await import('../../src/lib/sandboxCatalog');
+    const { WHY, SOURCE } = await import('../../src/canvas/SettingsPanel');
+    const dynKeys = new Set<string>([
+      ...Object.values(CN_NAME),                                        // 器件中文名（cellMenu/侧栏/画布动态插值）
+      ...PALETTE.map((g) => g.group),                                   // 调色板组名
+      ...PALETTE.flatMap((g) => g.items.map((i) => i.label).filter((x): x is string => !!x)),   // 组内项 label（如「寄存器 EN/RST」）
+      ...Object.values(SANDBOX_PANEL_TITLE),                            // 沙盒侧栏面板标题
+      ...Object.values(WHY), ...Object.values(SOURCE),                  // 设置面板校验原因/出处两表
+    ]);
+    const missing = [...dynKeys].filter((k) => !SHARED_VOCAB.has(k));
+    expect(missing, `动态键源漏登记（补进 src/i18n/index.ts 的 SHARED_VOCAB 并配 en.ts 译文；⛔ 缩本断言射程）：\n${missing.join('\n')}`).toEqual([]);
+  });
   ﻿  it('扩展侧：注册表元数据全量有英文项（渲染层 t(动态) 的键＝运行时真身）＋字面量使用点照旧双向', async () => {
     const { registerDomainTools } = await import('../../extension/src/toolsDomain');
     try { registerDomainTools(); } catch { /* 幂等：同 worker 重复注册＝跳过 */ }
@@ -215,7 +230,9 @@ describe('i18n 完备性闸：源码 t(…) 字面量 ↔ 英文表双向对齐'
   });
   it('R194 弹窗防复活：toolRegistry 的审批句走 t()（#102 旧病灶＝整条模板硬中文，英文宿主在放行/拒绝格读中文）', () => {
     const src = readFileSync(join(REPO, 'extension/src/toolRegistry.ts'), 'utf8');
-    const i = src.indexOf('requiresApproval && !isOwnUi');
+    // R3（2026-11-04 逃生舱动态审批）：审批条件从 `ct.requiresApproval && !isOwnUi` 扩成
+    // `(ct.requiresApproval || dynamicNote) && !isOwnUi`——锚跟到两形都中的尾段（判据不变：同一颗审批块在场）。
+    const i = src.indexOf('&& !isOwnUi) {');
     expect(i, '审批块锚失踪＝本尺的锚要跟着改（审批搬哪去了？）').toBeGreaterThan(0);
     // 钮字 t('允许') 在 showWarningMessage 之前定义——窗从审批块起，⛔ 只框调用后 500 字符
     const seg = src.slice(i, i + 900);

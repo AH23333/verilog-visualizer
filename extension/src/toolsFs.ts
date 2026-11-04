@@ -15,6 +15,7 @@ import {
   moveToFile, renameEntry, deleteEntry, importFromUris, duplicateFile, duplicateFolder,
 } from './sandboxFiles';
 import { createVerilogFile, createSandboxFile, createFolder } from './examples';
+import { t } from './i18n';   // approvalWhen 那句「目标在工程外」过翻译表（两档宿主同口径）
 
 let registered = false;
 
@@ -36,6 +37,11 @@ export function registerFilesystemTools(): void {
   registerTool({
     id: 'fs.rename', title: '重命名', description: '重命名文件或目录；绑定值/`宿主::`前缀键/根表 circuits 随迁（G1）。输入经单段消毒（`../` 无法逃出工作区）。名字无效/与现名相同/目标被占用 ⇒ 报错（⛔ 静默 ok:false）。',
     schema: { type: 'object', properties: { uri: { type: 'string', description: '目标文件/目录（根相对或 fsPath/file: uri）' }, newName: { type: 'string', description: '新名字（单段）' } }, required: ['uri', 'newName'] },
+    // 逃生舱动态审批（2026-11-04 用户拍板）：工程外 rename＝破坏性，逐枪要人点头（工程内照旧免弹）
+    approvalWhen: (ctx, a) => {
+      const s = argUriScoped(a.uri, projectRoot(ctx), 'fs.rename');
+      return s.outside ? t('目标在工程外（逃生舱）：{detail}', { detail: `${s.rel} → 改名为 ${String(a.newName ?? '')}` }) : undefined;
+    },
     handler: async (ctx, a) => {
       const scope = argUriScoped(a.uri, projectRoot(ctx), 'fs.rename');
       const target = await renameEntry(ctx, scope.uri, String(a.newName ?? ''));
@@ -54,6 +60,12 @@ export function registerFilesystemTools(): void {
   registerTool({
     id: 'fs.move', title: '移动', description: '移动文件/目录到目标目录；(n) 去重、自环拒、原地 no-op；绑定记录随迁（G1）。',
     schema: { type: 'object', properties: { src: { type: 'string', description: '源文件/目录' }, destDir: { type: 'string', description: '目标目录' } }, required: ['src', 'destDir'] },
+    // 逃生舱动态审批：src 或 destDir 任一颗在工程外＝搬走/搬出工程，逐枪要人点头
+    approvalWhen: (ctx, a) => {
+      const s = argUriScoped(a.src, projectRoot(ctx), 'fs.move', 'src');
+      const d = argUriScoped(a.destDir, projectRoot(ctx), 'fs.move', 'destDir');
+      return (s.outside || d.outside) ? t('目标在工程外（逃生舱）：{detail}', { detail: `${s.rel} → ${d.rel}` }) : undefined;
+    },
     handler: async (ctx, a) => {
       // 两颗都判（D1-改）：src 与 destDir 各自分域；任一颗在工程外都标进可见性臂（src 优先＝动作主体）
       const srcScope = argUriScoped(a.src, projectRoot(ctx), 'fs.move', 'src');
@@ -108,6 +120,12 @@ export function registerFilesystemTools(): void {
         exts: { type: 'array', items: { type: 'string' }, description: '放行扩展（缺省 v/sv/djs）' },
       },
       required: ['destDir', 'sources'],
+    },
+    // 逃生舱动态审批：往工程外目录里写文件（import 语义＝复制进 destDir）＝逐枪要人点头
+    approvalWhen: (ctx, a) => {
+      const d = argUriScoped(a.destDir, projectRoot(ctx), 'fs.import', 'destDir');
+      const n = Array.isArray(a.sources) ? a.sources.length : 0;
+      return d.outside ? t('目标在工程外（逃生舱）：{detail}', { detail: `${n} 颗源 → ${d.rel}` }) : undefined;
     },
     handler: async (ctx, a) => {
       const sources = (Array.isArray(a.sources) ? a.sources : []).map((s) => argUri(s, projectRoot(ctx)));

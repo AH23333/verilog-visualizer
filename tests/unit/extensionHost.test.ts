@@ -3781,8 +3781,9 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
       expect(seg, `${id} 的注册段找不到（名册钉失效）`).toBeTruthy();
       expect(seg, `${id} 的 handler 没吃 argUriScoped＝分域判定被绕过`).toContain('argUriScoped(');
     }
-    // 颗数对账：7 颗工具 8 处调用（fs.move 判 src＋destDir 两颗）——少一处当场红
-    expect(src.match(/argUriScoped\(/g)?.length, '分域判定调用颗数变了（fs.move 是两颗：src 与 destDir 同判）').toBe(8);
+    // 颗数对账：12 处＝handler 8（fs.move 判 src＋destDir 两颗）＋ approvalWhen 4
+    // （R3 动态审批：rename 1／move 2／import 1）——少一处当场红
+    expect(src.match(/argUriScoped\(/g)?.length, '分域判定调用颗数变了（handler 8＋approvalWhen 4）').toBe(12);
   });
 
   it('自检·D1-改 R2：工程外操作必须让用户看见——界面提示含完整路径与工具名＋审计账落「工程外」标记（⛔ 只写日志不提示）', async () => {
@@ -3817,6 +3818,50 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     const text2 = new TextDecoder().decode(vscode.state.files.get(key2)!);
     const insideLine = text2.trim().split('\n').map((l) => JSON.parse(l)).find((l: any) => String(l.args?.dir ?? '').includes('D:/p'));
     expect(JSON.stringify(insideLine ?? {}), '工程内那枪不许带「工程外」标').not.toContain('工程外');
+  });
+
+  it('自检·D1-改 R3：工程外 rename/move/import 逐枪要人点头（approvalWhen 动态审批钩子，⛔ 第三套）；工程内照旧免弹', async () => {
+    await boot({ folders: ['D:/p'], seed: {
+      'D:/p/top.v': 'module top; endmodule\n', 'D:/p/.vv/keep.txt': 'x',
+      'D:/other/a.v': 'module a; endmodule\n', 'D:/other/imp/.keep': '',
+    } });
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const c = ctx(PROD) as never;
+    const AGENT = { surface: 'mcp', subject: 'agent', interactive: false } as const;   // 非自家 UI ⇒ 不豁免审批
+    const grab = (id: string, args: Record<string, unknown>): Promise<{ ok?: unknown; err?: any }> =>
+      executeTool(c, AGENT, id, args).then((r) => ({ ok: r }), (e) => ({ err: e }));
+
+    // ①人没点头 ⇒ NOT_APPROVED，且弹窗那句必须先喊出「目标在工程外」与路径（⛔ 只念 description 的票＝盲签）
+    for (const [id, args, pathBit] of [
+      ['fs.rename', { uri: 'D:/other/a.v', newName: 'b.v' }, 'D:/other/a.v'],
+      ['fs.move', { src: 'D:/other/a.v', destDir: 'D:/p' }, 'D:/other/a.v'],
+      ['fs.import', { destDir: 'D:/other/imp', sources: ['D:/p/top.v'] }, 'D:/other/imp'],
+    ] as const) {
+      const warnsBefore = vscode.state.warnMessages.length;
+      const r = await grab(id, args);
+      expect(r.err?.code, `${id} 工程外⛔ 弹审批＝逃生舱破坏面敞着`).toBe('NOT_APPROVED');
+      const warn = vscode.state.warnMessages.slice(warnsBefore).join('\n');
+      expect(warn, `${id} 弹窗没喊「目标在工程外」`).toContain('目标在工程外');
+      expect(warn, `${id} 弹窗没说动的是哪颗`).toContain(pathBit);
+    }
+
+    // ②人点头 ⇒ 同一枪放行执行（动态审批复用执行器那颗统一 modal，⛔ 第三套）
+    vscode.state.modalChoice = '允许';
+    const ok: any = (await grab('fs.rename', { uri: 'D:/other/a.v', newName: 'b.v' })).ok;
+    expect(String(ok?.uri), '点头后工程外 rename 必须真做成').toContain('b.v');
+    vscode.state.modalChoice = undefined as never;
+
+    // ③工程内对照：同一调用方打工程内目标＝零弹窗直接放行（动态钩子不误伤日常面）
+    const warns3 = vscode.state.warnMessages.length;
+    const inside: any = (await grab('fs.rename', { uri: 'D:/p/top.v', newName: 'top2.v' })).ok;
+    expect(String(inside?.uri)).toContain('top2.v');
+    expect(vscode.state.warnMessages.length, '工程内 rename 不该惊动审批').toBe(warns3);
+
+    // ④静态档照旧：fs.delete（requiresApproval:true 那颗）在工程内也照弹——动态钩子⛔ 挤占既有纪律
+    const warns4 = vscode.state.warnMessages.length;
+    const del = await grab('fs.delete', { uri: 'D:/p/top2.v' });
+    expect(del.err?.code, '静态审批档被动态钩子挤掉').toBe('NOT_APPROVED');
+    expect(vscode.state.warnMessages.length).toBeGreaterThan(warns4);
   });
 
   it('headless 全链：agent 形状的字符串实参走 fs.move——绑定随迁 + bindingsChanged 广播', async () => {

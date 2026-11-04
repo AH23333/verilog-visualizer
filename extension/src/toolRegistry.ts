@@ -58,6 +58,11 @@ export interface ToolDef {
   schema: ToolSchema;
   /** 实现体。R224 起这张表⛔ 再带 `approvalDetail` 那颗可选钩子——见下面审批块里那段名册说明。 */
   handler: (context: vscode.ExtensionContext, args: Record<string, unknown>, caller: ToolCaller) => Promise<unknown>;
+  /** **按调用动态发起**的 HITL（2026-11-04 用户拍板，逃生舱三件套之三）：契约 `requiresApproval`
+   *  是静态档（整颗工具恒弹）；这颗钩子按**这一枪**的实参折——返回一句警示（如「目标在工程外」）
+   *  ＝这一枪也要弹同一颗 modal；undefined＝静态档说了算。复用执行器那颗统一弹窗/同一条审计/
+   *  同一颗 NOT_APPROVED 码——⛔ 第三套审批（三套＝三副脸，agent 学不动）。 */
+  approvalWhen?: (context: vscode.ExtensionContext, args: Record<string, unknown>) => string | undefined;
 }
 
 const registry = new Map<string, ToolDef>();
@@ -197,7 +202,10 @@ export async function executeTool(
     return fail('ALLOW_CLOSED', `[API_ALLOW_CLOSED] ${id}：T3 开关 verilogViz.agent.allowShell 没开（默认关＝逃生舱锁着，这是有意）`, undefined,
       '开关归人：改 .vscode/settings.json 的 verilogViz.agent.allowShell 为 true，下一枪现读生效；⛔ 由调用方自行解锁。⚠ 程序⛔ 能自动回退（#178：每一枪只落账一行 rollback head/dirty＝这一枪之前的仓库位置，改坏了要你自己按它回溯）——没有回退网时别放开这颗开关');
   }
-  if (ct.requiresApproval && !isOwnUi) {
+  // 动态审批（逃生舱三件套之三）：approvalWhen 折出一句警示＝这一枪也要人点头——
+  // 与静态 requiresApproval 同一颗 modal、同一条审计、同一颗 NOT_APPROVED（⛔ 第三套）。
+  const dynamicNote = def.approvalWhen?.(context, args);
+  if ((ct.requiresApproval || dynamicNote) && !isOwnUi) {
     // 先说"这次动的是哪一颗"，再说"这类工具是什么"——只念 description 的那版让用户点对一颗看不见目标的允许票。
     // R194（#102）：description 的家＝registry（`def.description` 优先，契约那句只兜底）——旧读序
     //   `ct.description ?? def.description` 让同一颗工具在审批格与对外参考各念一句（33/33 不同文）；
@@ -214,7 +222,8 @@ export async function executeTool(
       pick = await vscode.window.showWarningMessage(
         t('API 工具「{id}」要求确认后执行（调用方 {subject}）。{line}{desc}', {
           id, subject: caller.subject,
-          line: `▸ ${detail}\n`,
+          // 动态审批那句警示摆在事实行**之前**——「目标在工程外」是这一枪为什么要人点头的第一因
+          line: `${dynamicNote ? `⚠ ${dynamicNote}\n` : ''}▸ ${detail}\n`,
           desc: t(def.description ?? ct.description ?? ''),
         }),
         { modal: true }, allow);
