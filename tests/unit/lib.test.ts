@@ -226,6 +226,41 @@ describe('gateSystem R145 多层绑定前缀键（宿主文档::实例名）', (
   });
 });
 
+describe('gateSystem R146 strict 分支（backlog §2：旧账只有 manual-notes 手点，本组转正为常驻证人）', () => {
+  it('strict＝未录入实例⛔ 吃同名兜底；录入（裸键/前缀键）照命中；auto 对照照旧兜底', async () => {
+    const { resolvePartRef, setPartFileSource, setActivePartBindings, setActiveCtxDoc, setBindingPolicy } = await import('../../src/lib/gateSystem');
+    const files: any[] = [
+      { id: 'ctrl.djs', name: 'ctrl.djs', role: 'part', kind: 'djs', graphJson: '{"cells":[]}' },
+      { id: 'adder.djs', name: 'adder.djs', role: 'part', kind: 'djs', graphJson: '{"cells":[]}' },
+      { id: 'alt/adder_impl.djs', name: 'alt/adder_impl.djs', role: 'part', kind: 'djs', graphJson: '{"cells":[]}' },
+    ];
+    try {
+      setPartFileSource(() => files);
+      // ① strict＋未录入＝拒兜底（这颗正是 gateSystem.ts:171 的分支，旧账⛔ 常驻证人）
+      setBindingPolicy('strict');
+      setActivePartBindings({});
+      setActiveCtxDoc('main.djs');
+      expect(resolvePartRef('adder')).toBeNull();
+      // ② 对照：同世界切回 auto＝同名兜底照给（证 strict 真在起作用，⛔ 两头都红＝环境坏了）
+      setBindingPolicy('auto');
+      expect(resolvePartRef('adder')?.origin).toBe('auto');
+      // ③ strict 不误伤录入：裸键在册照走 binding（origin⛔ 'auto'——binding 支在 strict 判前）
+      setBindingPolicy('strict');
+      setActivePartBindings({ adder: 'adder.djs' });
+      expect(resolvePartRef('adder')?.origin).toBe('binding');
+      // ④ strict 不误伤前缀键精控（R145 多层通道）
+      setActivePartBindings({});
+      setActiveCtxDoc('ctrl.djs');
+      setActivePartBindings({ 'ctrl.djs::adder': 'alt/adder_impl.djs' });
+      expect(resolvePartRef('adder')?.file.name).toBe('alt/adder_impl.djs');
+      // ⑤ strict＋无同名文件＝null（语义不变：没候选本来就 null，strict 不改变这条）
+      expect(resolvePartRef('nonexistent')).toBeNull();
+    } finally {
+      setBindingPolicy(null); setActivePartBindings(null); setActiveCtxDoc(''); setPartFileSource(null);
+    }
+  });
+});
+
 describe('gateSystem R157④ getBindingAudit 的 bindingsOverride（「写全配置点了没反应」根修）', () => {
   it('covered 判定吃**渲染当下**的表：effect 快照落后两拍时，override 新表让条立灭（⛔ 冻结）', async () => {
     const { getBindingAudit, setPartFileSource, setActivePartBindings, setActiveCtxDoc } = await import('../../src/lib/gateSystem');
