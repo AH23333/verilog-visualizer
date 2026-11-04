@@ -14,7 +14,7 @@ mod snapshots;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{atomic::{AtomicUsize, Ordering}, Mutex, OnceLock};
+use std::sync::{atomic::{AtomicU64, AtomicUsize, Ordering}, Mutex, OnceLock};
 // R371／#202：watch 事件链（notify 7——Cargo.toml 有选型 why；EventKind/RecursiveMode 进
 // 过滤 helper 与 watch 装点，Watcher trait 是 .watch 方法的家）。
 use notify::{EventKind, RecursiveMode, Watcher};
@@ -44,7 +44,15 @@ impl Drop for ProjectLaunch {
 }
 
 struct AppState {
+    /// §6-B 起进程内**可变**：`swap_root_core` 原子切换（要么整体成功要么旧根原样，⛔ 半切换）。
+    /// 读侧（protocol.rs `project_root`）每枪现锁现读＝换根后天然服务新根。
     project_dir: Mutex<PathBuf>,
+    /// §6-B 换根代数：swap 每次尝试 +1，失败回滚再 +1——下游句柄带代数比对＝旧句柄失效
+    /// （protocol.rs 各臂的比对接线随 protocol.rs 批次接，本批先落代数本体）。
+    project_generation: AtomicU64,
+    /// §6-B：工程 watcher 的持有点。换根＝take()+drop 停旧（sender 随 watcher 收＝收账线程自然
+    /// 收工，⛔ 另起停止旗标）→ spawn 新根一颗。setup 与 swap 共用同一颗 spawn_project_watcher。
+    project_watcher: Mutex<Option<ProjectWatcher>>,
     /// 桌面壳单窗口：此刻由 `doc.html` 编辑的那份文档的根相对名（`/` 分隔）。
     /// `openDoc`/`newDoc` 写它，`{vvh:'doc',op:'edit'}` 靠它才知道该落到哪颗文件——
     /// ⛔ 让"编辑"这条线没有主人（R161 的坏形状：doc 信封被当成未知 RPC 丢掉，改完即丢）。
@@ -385,28 +393,37 @@ impl MergeWindow {
     }
 }
 
-/// 起工程文件 watcher：监视点＝AppState.project_dir（每进程一颗工程＝每进程一颗 watcher，
-/// spawn_project 的新进程 setup 天然各自一颗；主窗 dev 根＝src-tauri 也照 watch——⛔ 特判
-/// 「这是开发目录就别看」）。递归整棵工程；事件重整为一句「工程变了」→ emit
-/// `{vvh:'push',op:'fsChanged'}`（与 push_desktop_op 的 configChanged 同通道同形——前端
-/// 照 R367 面板/doc 通道的过滤形状接）。watcher 必须活着监视才有效——它住本线程局部变量，
-/// 线程不退＝监视不断（进程退出随进程收）。
-fn spawn_project_watcher(app: tauri::AppHandle, root: PathBuf) {
-    std::thread::spawn(move || {
-        let (tx, rx) = std::sync::mpsc::channel::<Result<notify::Event, notify::Error>>();
-        let mut watcher = match notify::recommended_watcher(move |res: Result<notify::Event, notify::Error>| {
-            let _ = tx.send(res);
-        }) {
-            Ok(w) => w,
-            Err(e) => {
-                eprintln!("[vv-host] 工程 watcher 起不来（自动刷新缺席，其余功能不受影响）: {e}");
-                return;
-            }
-        };
-        if let Err(e) = watcher.watch(&root, RecursiveMode::Recursive) {
-            eprintln!("[vv-host] 工程 watcher 挂不上 {:?}（自动刷新缺席）: {e}", root);
-            return;
-        }
+/// §6-B：工程 watcher 的拥有权壳（watcher 本体＋收账线程）。**drop 这颗＝stop**：
+/// notify watcher 一收，回调里的 sender 随之 drop＝收账线程 `rx.recv()` 出错收工——
+/// ⛔ 另起停止旗标/停止通道（第二颗说明书迟早只在一头修）。
+struct ProjectWatcher {
+    _watcher: notify::RecommendedWatcher,
+    thread: std::thread::JoinHandle<()>,
+}
+
+impl ProjectWatcher {
+    /// 收账线程还活着＝监视还在（换根回滚「旧 watcher 重起成功」的断言点）。
+    fn is_alive(&self) -> bool {
+        !self.thread.is_finished()
+    }
+}
+
+/// 起工程文件 watcher：递归整棵工程；事件重整为一句「工程变了」→ 调 `on_change`
+/// （生产接线＝emit `{vvh:'push',op:'fsChanged'}`，与 push_desktop_op 的 configChanged
+/// 同通道同形——前端照 R367 面板/doc 通道的过滤形状接；单测注空哨免 AppHandle）。
+/// 起不来/挂不上＝Err（换根那一枪要据此回滚——文件服务不能失去自动刷新还冒充成功）；
+/// setup 那枪照旧宽容（eprintln＋自动刷新缺席，其余功能不受影响）。
+/// watcher 必须活着监视才有效——拥有权随 ProjectWatcher 交回调用方（AppState.project_watcher）。
+fn spawn_project_watcher(root: PathBuf, on_change: impl Fn() + Send + 'static) -> Result<ProjectWatcher, String> {
+    let (tx, rx) = std::sync::mpsc::channel::<Result<notify::Event, notify::Error>>();
+    let mut watcher = notify::recommended_watcher(move |res: Result<notify::Event, notify::Error>| {
+        let _ = tx.send(res);
+    })
+    .map_err(|e| format!("recommended_watcher 起不来: {e}"))?;
+    watcher
+        .watch(&root, RecursiveMode::Recursive)
+        .map_err(|e| format!("watch 挂不上 {}: {e}", root.display()))?;
+    let thread = std::thread::spawn(move || {
         let mut window = MergeWindow { opened_at: None };
         loop {
             match rx.recv() {
@@ -431,13 +448,156 @@ fn spawn_project_watcher(app: tauri::AppHandle, root: PathBuf) {
                             } // 到点/通道断——收尾关窗
                         }
                     }
-                    let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "fsChanged" }));
+                    on_change();
                 }
                 Ok(Err(e)) => eprintln!("[vv-host] watch 事件读错（等下一发）: {e}"),
-                Err(_) => break, // sender 掉了＝watcher 没了：线程收工（watcher 随函数尾 drop）
+                Err(_) => break, // sender 掉了＝watcher 没了（换根 stop 正走这条）：线程收工
             }
         }
     });
+    Ok(ProjectWatcher { _watcher: watcher, thread })
+}
+
+// ── §6-B：同进程内换根（「在本窗口打开」的真能力）────────────────────────────────
+// 设计：docs/RUST_ROOT_SWAP_DESIGN_2026-11-04.md。原子性＝**要么整体成功，要么旧根原样**
+// （⛔ 半切换：新根已设但 watcher/缓存还指旧根）。失败三档全走「代数再 +1＋保留旧根」。
+
+/// 换根成功那一枪的交回件（command 壳据此推 root-swapped／换标题／回包）。
+#[derive(Debug)]
+struct RootSwapOutcome {
+    old_root: PathBuf,
+    new_root: PathBuf,
+    generation: u64,
+    /// 「记住上次工程」写不成不致命（同 spawn_project 的 R200 口径）——但不当面说＝悄悄吞。
+    warning: Option<String>,
+}
+
+/// 新根校验（设计 §2）：可读、是目录、非空（至少一颗 `.vv`／`.vscode` 或任一颗 `.v`/`.djs` 可列）。
+/// 拒单小码打头＋可读文案（诚实信封：前端拿小码分支，⛔ 只给一串字——Lingxi 同款）。
+fn validate_new_root(root: &Path) -> Result<(), String> {
+    if !root.exists() {
+        return Err(format!("root-not-readable: 那颗目录不在盘上：{}", root.display()));
+    }
+    if !root.is_dir() {
+        return Err(format!("root-not-directory: 那不是一颗目录：{}", root.display()));
+    }
+    let entries = std::fs::read_dir(root)
+        .map_err(|e| format!("root-not-readable: 目录读不开（权限不足？）：{e}"))?;
+    let has_project_file = entries.filter_map(|e| e.ok()).any(|e| {
+        let name = e.file_name().to_string_lossy().to_ascii_lowercase();
+        if name == ".vv" || name == ".vscode" {
+            return true;
+        }
+        e.path()
+            .extension()
+            .and_then(|x| x.to_str())
+            .map(|x| matches!(x.to_ascii_lowercase().as_str(), "v" | "djs"))
+            .unwrap_or(false)
+    });
+    if !has_project_file {
+        return Err(format!(
+            "root-empty: 目录里没有工程文件（.vv/.vscode/.v/.djs 一颗都没有）：{}",
+            root.display()
+        ));
+    }
+    Ok(())
+}
+
+/// §6-B 正主（纯芯——spawn_watcher／save_last 由调用方注入，单测免真 notify／免真配置目录）。
+/// 顺序（设计 §2 八步）：锁根＋代数+1 → 校验（失败＝零副作用，代数再+1 放走在途旧句柄）→
+/// 停旧 watcher → 起新 watcher（起不来＝回滚：旧 watcher 重起、根不写、代数再+1）→
+/// 写新根 → 记「上次工程」。设置/recent/.vv/logs 无缓存可失效（每枪现读／跨根共享，设计 §3）。
+/// 锁序：`project_dir` → `project_watcher`（全程持根锁＝换根期间文件服务要么旧根要么新根，⛔ 半路）。
+fn swap_root_core(
+    state: &AppState,
+    new_root: &Path,
+    spawn_watcher: &dyn Fn(&Path) -> Result<ProjectWatcher, String>,
+    save_last: &dyn Fn(&Path) -> Result<(), String>,
+) -> Result<RootSwapOutcome, String> {
+    let mut root = state.project_dir.lock().unwrap();
+    let old_root = root.clone();
+    state.project_generation.fetch_add(1, Ordering::SeqCst);
+    if let Err(why) = validate_new_root(new_root) {
+        // 此刻什么都没动——「写回旧根／重启 watcher」是未发生操作的空转，省掉；只放代数。
+        state.project_generation.fetch_add(1, Ordering::SeqCst);
+        return Err(why);
+    }
+    let old_watcher = state.project_watcher.lock().unwrap().take();
+    drop(old_watcher); // stop：sender 随 watcher 收＝收账线程收工（ProjectWatcher 注）。
+    let new_watcher = match spawn_watcher(new_root) {
+        Ok(w) => w,
+        Err(e) => {
+            // 回滚：旧 watcher 重起。连这也失败＝旧根还在、自动刷新缺席——照实留痕（⛔ 冒充完好）。
+            let restarted = spawn_watcher(&old_root);
+            if let Err(again) = &restarted {
+                eprintln!("[vv-host] 换根回滚：旧 watcher 重起也失败（自动刷新缺席，旧根其余功能不受影响）: {again}");
+            }
+            *state.project_watcher.lock().unwrap() = restarted.ok();
+            state.project_generation.fetch_add(1, Ordering::SeqCst);
+            return Err(format!("watcher-failed: 新根 watcher 起不来，已回滚保留旧根：{e}"));
+        }
+    };
+    *state.project_watcher.lock().unwrap() = Some(new_watcher);
+    *root = new_root.to_path_buf();
+    let generation = state.project_generation.load(Ordering::SeqCst);
+    let warning = save_last(new_root)
+        .err()
+        .map(|e| format!("这次已经换过去了，但下次启动不会记得这颗目录：{e}"));
+    Ok(RootSwapOutcome { old_root, new_root: new_root.to_path_buf(), generation, warning })
+}
+
+/// §6-B 桌面通道（设计 §4 签名）。⚠ command 面 ⛔ 进 vvh_request 的 RPC 名册——扩展壳无换根能力，
+/// 同 `vvh_open_project` 那颗判（设计 §8 原拟落 protocol.rs；按 §4 的 command 形状与仓库
+/// command 面先例落 main.rs，protocol.rs 在途零触碰）。诚实信封：Err＝`小码: 文案`，旧根完好。
+#[tauri::command]
+fn swap_project_root(window: tauri::WebviewWindow, app: tauri::AppHandle, new_root: String) -> Result<serde_json::Value, String> {
+    let state = window.state::<AppState>();
+    // 归一化（canonicalize＋剥 verbatim）——标题/status/管道名三处吃普通路径，同 setup 那颗 norm。
+    let new_root = norm(Path::new(&new_root));
+    let config_dir = app.path().app_config_dir().ok();
+    let app_for_watcher = app.clone();
+    let outcome = swap_root_core(
+        &state,
+        &new_root,
+        &move |root| {
+            let app = app_for_watcher.clone();
+            spawn_project_watcher(root.to_path_buf(), move || {
+                let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "fsChanged" }));
+            })
+        },
+        &move |root| match &config_dir {
+            Some(dir) => save_last_project(dir, root),
+            None => Err("app_config_dir 拿不到".to_string()),
+        },
+    );
+    match outcome {
+        Ok(done) => {
+            // 窗口标题是 Rust 持有的那一半（setup 同款 set_title）——换根即换，⛔ 等前端重拉。
+            let _ = window.set_title(&format!("{} — Verilog Visualizer", done.new_root.display()));
+            // panic 留痕落点根跟工程走（设计 §3 未列此项：.vv/logs 旧档不动，新 panic 记新根）。
+            protocol::note_panic_root(&done.new_root);
+            let _ = app.emit("vvh-message", serde_json::json!({
+                "vvh": "push", "op": "fsChanged", "kind": "root-swapped",
+                "old": done.old_root, "new": done.new_root, "generation": done.generation,
+            }));
+            Ok(serde_json::json!({
+                "generation": done.generation,
+                "root": done.new_root,
+                // 配置出处：get_config 每枪现读新根 .vscode/settings.json（⛔ 缓存），
+                // 这颗键只报「有没有项目级档」——出处明细行由前端重拉 getConfig 自问。
+                "configProvenance": if done.new_root.join(".vscode").join("settings.json").is_file() { "vscode-settings" } else { "default" },
+                "warning": done.warning,
+            }))
+        }
+        Err(why) => {
+            let kept = state.project_dir.lock().unwrap().clone();
+            let _ = app.emit("vvh-message", serde_json::json!({
+                "vvh": "push", "op": "fsChanged", "kind": "root-swap-failed",
+                "why": why, "kept": kept,
+            }));
+            Err(why)
+        }
+    }
 }
 
 fn main() {
@@ -453,6 +613,8 @@ fn main() {
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(AppState {
             project_dir: Mutex::new(started_at.clone()),
+            project_generation: AtomicU64::new(0),
+            project_watcher: Mutex::new(None),
             open_doc: Mutex::new(None),
             last_export: Mutex::new(None),
         })
@@ -464,12 +626,21 @@ fn main() {
             let (root, source) = resolve_startup_root(&norm(&started_at), &norm(&exe_dir_of_this_process()), saved.as_deref());
             let _ = STARTUP_ROOT_SOURCE.set(source);
             *app.state::<AppState>().project_dir.lock().unwrap() = root.clone();
-            // panic 兜底·留痕层的落点根（本进程 project_dir 不再变，见 AppState 注）。
+            // panic 兜底·留痕层的落点根（§6-B 起 project_dir 进程内可变——换根成功那一枪随之更新，
+            // 见 swap_project_root）。
             protocol::note_panic_root(&root);
-            // R371／#202：工程文件 watcher（每进程一颗——外部改盘 → fsChanged 推送 → 壳自动刷新）。
-            // project_dir 在本进程生命周期内不变（spawn 新进程＝各自一颗，见 AppState 注），起在
-            // setup＝监视点钉的就是这颗根。
-            spawn_project_watcher(app.handle().clone(), root.clone());
+            // R371／#202：工程文件 watcher（外部改盘 → fsChanged 推送 → 壳自动刷新）。
+            // §6-B 起根可变：watcher 持有点落 AppState.project_watcher，换根＝停旧起新
+            // （swap_root_core 同这颗 spawn）。setup 这枪起不来照旧宽容（自动刷新缺席，其余照跑）。
+            match spawn_project_watcher(root.clone(), {
+                let app = app.handle().clone();
+                move || {
+                    let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "fsChanged" }));
+                }
+            }) {
+                Ok(watcher) => *app.state::<AppState>().project_watcher.lock().unwrap() = Some(watcher),
+                Err(e) => eprintln!("[vv-host] 工程 watcher 起不来（自动刷新缺席，其余功能不受影响）: {e}"),
+            }
             // R359／#202：原生菜单（Menu/SubmenuBuilder）整段退役——decorations off 后窗口没有
             // 系统框给原生菜单住，菜单栏改自绘（标题栏「文件/查看」下拉，真功能）；「在新窗口打开
             // 工程…」那颗的功能由自绘菜单顶上（发 vvh_open_project 无 root＝弹目录框，同路）。
@@ -482,7 +653,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control])
+        .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control, swap_project_root])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
@@ -801,5 +972,222 @@ mod fs_watch_tests {
     fn merge_window_stays_inside_the_300_500ms_contract() {
         let ms = FS_MERGE_WINDOW.as_millis();
         assert!((300..=500).contains(&ms), "合并窗钉在 300–500ms 契约内，现读 {ms}ms");
+    }
+}
+
+/// §6-B 换根的单测：spawn_watcher／save_last 注入（纯芯免 AppHandle／免真配置目录），
+/// watcher 用真 notify（跨平台零成本），不可读那颗用 icacls 真拒绝（⛔ 假场景冒充）。
+#[cfg(test)]
+mod root_swap_tests {
+    use super::*;
+
+    fn state_with_root(root: &Path) -> AppState {
+        AppState {
+            project_dir: Mutex::new(root.to_path_buf()),
+            project_generation: AtomicU64::new(0),
+            project_watcher: Mutex::new(None),
+            open_doc: Mutex::new(None),
+            last_export: Mutex::new(None),
+        }
+    }
+
+    fn temp_pair(tag: &str) -> (PathBuf, PathBuf, PathBuf) {
+        let base = std::env::temp_dir().join(format!("vv-swap-{tag}-{}", audit::trace_id()));
+        let old_root = base.join("old");
+        let new_root = base.join("new");
+        std::fs::create_dir_all(&old_root).unwrap();
+        std::fs::create_dir_all(&new_root).unwrap();
+        (base, old_root, new_root)
+    }
+
+    #[test]
+    fn validate_new_root_recognizes_project_markers() {
+        let base = std::env::temp_dir().join(format!("vv-swap-validate-{}", audit::trace_id()));
+        // 绿灯四颗：.v / .djs / .vv / .vscode 各算工程内容（设计 §2）。
+        for (name, marker) in [("has-v", "top.v"), ("has-djs", "ui.djs")] {
+            let dir = base.join(name);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join(marker), "x").unwrap();
+            assert!(validate_new_root(&dir).is_ok(), "{name} 该开绿灯");
+        }
+        for name in [".vv", ".vscode"] {
+            let dir = base.join(name.trim_start_matches('.'));
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::create_dir_all(dir.join(name)).unwrap();
+            assert!(validate_new_root(&dir).is_ok(), "{name}/ 该开绿灯");
+        }
+        // 红灯四档：不在盘上／不是目录／空目录／只有非工程文件。
+        let ghost = base.join("ghost");
+        assert!(validate_new_root(&ghost).unwrap_err().starts_with("root-not-readable"));
+        let a_file = base.join("a-file");
+        std::fs::write(&a_file, "x").unwrap();
+        assert!(validate_new_root(&a_file).unwrap_err().starts_with("root-not-directory"));
+        let empty = base.join("empty");
+        std::fs::create_dir_all(&empty).unwrap();
+        assert!(validate_new_root(&empty).unwrap_err().starts_with("root-empty"));
+        std::fs::write(empty.join("readme.txt"), "x").unwrap();
+        assert!(validate_new_root(&empty).unwrap_err().starts_with("root-empty"), "纯 readme ⛔ 算工程内容");
+        std::fs::remove_dir_all(&base).ok();
+    }
+
+    /// ① 正常换根：根写新值・代数 +1・新 watcher 活・「上次工程」记新根。
+    #[test]
+    fn swap_happy_path_switches_root_watcher_and_generation() {
+        let (base, old_root, new_root) = temp_pair("ok");
+        std::fs::write(new_root.join("top.v"), "module m; endmodule").unwrap();
+        let state = state_with_root(&old_root);
+        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}).unwrap());
+        let saved: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+        let done = swap_root_core(
+            &state,
+            &new_root,
+            &|r| spawn_project_watcher(r.to_path_buf(), || {}),
+            &|r| {
+                saved.lock().unwrap().push(r.to_path_buf());
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(done.old_root, old_root);
+        assert_eq!(done.new_root, new_root);
+        assert_eq!(done.generation, 1, "成功一枪＝代数 +1");
+        assert!(done.warning.is_none());
+        assert_eq!(*state.project_dir.lock().unwrap(), new_root, "根已写新值");
+        assert!(state.project_watcher.lock().unwrap().as_ref().unwrap().is_alive(), "新 watcher 活着");
+        assert_eq!(saved.lock().unwrap().as_slice(), &[new_root.clone()], "上次工程记的是新根");
+        std::fs::remove_dir_all(&base).ok();
+    }
+
+    /// ② 新根不存在：root-not-readable・根原样・旧 watcher 没动・代数 +2（尝试+1 回滚+1）。
+    #[test]
+    fn swap_denies_missing_root_and_keeps_old_root() {
+        let (base, old_root, _new_root) = temp_pair("missing");
+        let ghost = base.join("ghost");
+        let state = state_with_root(&old_root);
+        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}).unwrap());
+        let why = swap_root_core(
+            &state,
+            &ghost,
+            &|_| panic!("校验失败不该动 watcher"),
+            &|_| panic!("校验失败不该记档"),
+        )
+        .unwrap_err();
+        assert!(why.starts_with("root-not-readable"), "{why}");
+        assert_eq!(*state.project_dir.lock().unwrap(), old_root, "旧根原样");
+        assert_eq!(state.project_generation.load(Ordering::SeqCst), 2, "失败＝尝试+1＋回滚+1");
+        assert!(state.project_watcher.lock().unwrap().as_ref().unwrap().is_alive(), "旧 watcher 没被动过");
+        std::fs::remove_dir_all(&base).ok();
+    }
+
+    /// ③ 新根为空：root-empty・其余同 ②。
+    #[test]
+    fn swap_denies_empty_root_and_keeps_old_root() {
+        let (base, old_root, new_root) = temp_pair("empty");
+        let state = state_with_root(&old_root);
+        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}).unwrap());
+        let why = swap_root_core(&state, &new_root, &|_| panic!("不该动 watcher"), &|_| panic!("不该记档")).unwrap_err();
+        assert!(why.starts_with("root-empty"), "{why}");
+        assert_eq!(*state.project_dir.lock().unwrap(), old_root);
+        assert_eq!(state.project_generation.load(Ordering::SeqCst), 2);
+        assert!(state.project_watcher.lock().unwrap().as_ref().unwrap().is_alive());
+        std::fs::remove_dir_all(&base).ok();
+    }
+
+    /// ④ 新根不可读（权限）：icacls 真 deny（⛔ 假场景——先自检 read_dir 真报错再换）。
+    #[cfg(windows)]
+    #[test]
+    fn swap_denies_unreadable_root_and_keeps_old_root() {
+        let (base, old_root, _new_root) = temp_pair("deny");
+        let locked = base.join("locked");
+        std::fs::create_dir_all(&locked).unwrap();
+        // SID 写法（*S-1-1-0＝Everyone）免系统本地化炸；deny RD＝拒列目录。
+        let deny = std::process::Command::new("icacls").arg(&locked).args(["/deny", "*S-1-1-0:(RD)"]).output().unwrap();
+        assert!(deny.status.success(), "icacls deny 没打成：{}", String::from_utf8_lossy(&deny.stderr));
+        assert!(std::fs::read_dir(&locked).is_err(), "拒绝没生效＝场景是假的（自检，⛔ 拿假场景充数）");
+        let state = state_with_root(&old_root);
+        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}).unwrap());
+        let got = swap_root_core(&state, &locked, &|_| panic!("不该动 watcher"), &|_| panic!("不该记档"));
+        // 先复位再断言——断言炸了也不留一颗锁死的目录在 temp。
+        let reset = std::process::Command::new("icacls").arg(&locked).args(["/reset"]).output().unwrap();
+        assert!(reset.status.success(), "icacls reset 没复位：{}", String::from_utf8_lossy(&reset.stderr));
+        let why = got.unwrap_err();
+        assert!(why.starts_with("root-not-readable"), "{why}");
+        assert_eq!(*state.project_dir.lock().unwrap(), old_root);
+        assert_eq!(state.project_generation.load(Ordering::SeqCst), 2);
+        assert!(state.project_watcher.lock().unwrap().as_ref().unwrap().is_alive());
+        std::fs::remove_dir_all(&base).ok();
+    }
+
+    /// ⑤ 换根中途失败回滚（注入：新 watcher 起不来）：watcher-failed・根写回旧值・
+    /// 旧 watcher 重起・代数 +2・⛔ 记档（根没换成不该写「上次工程」）。
+    #[test]
+    fn swap_rolls_back_when_new_watcher_fails() {
+        let (base, old_root, new_root) = temp_pair("rollback");
+        std::fs::write(new_root.join("top.v"), "module m; endmodule").unwrap();
+        let state = state_with_root(&old_root);
+        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}).unwrap());
+        let calls = AtomicUsize::new(0);
+        let spawner = |r: &Path| {
+            if calls.fetch_add(1, Ordering::SeqCst) == 0 {
+                Err("注入：新 watcher 起不来".to_string())
+            } else {
+                spawn_project_watcher(r.to_path_buf(), || {})
+            }
+        };
+        let why = swap_root_core(&state, &new_root, &spawner, &|_| panic!("回滚枪不该记档")).unwrap_err();
+        assert!(why.starts_with("watcher-failed"), "{why}");
+        assert_eq!(*state.project_dir.lock().unwrap(), old_root, "根写回旧值＝⛔ 半切换");
+        assert_eq!(state.project_generation.load(Ordering::SeqCst), 2, "失败＝尝试+1＋回滚+1");
+        assert!(state.project_watcher.lock().unwrap().as_ref().unwrap().is_alive(), "旧 watcher 已重起（自动刷新不失联）");
+        assert_eq!(calls.load(Ordering::SeqCst), 2, "新根一枪＋旧根回滚一枪");
+        std::fs::remove_dir_all(&base).ok();
+    }
+
+    /// ⑥ 连续两次换根：代数逐枪 +1，落点＝最后那颗，watcher 始终活着。
+    #[test]
+    fn swap_twice_in_a_row_lands_on_the_last_root() {
+        let (base, old_root, new_root) = temp_pair("twice");
+        let third = base.join("third");
+        std::fs::create_dir_all(&third).unwrap();
+        for dir in [&new_root, &third] {
+            std::fs::write(dir.join("top.v"), "module m; endmodule").unwrap();
+        }
+        let state = state_with_root(&old_root);
+        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}).unwrap());
+        let saved: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+        let spawn = |r: &Path| spawn_project_watcher(r.to_path_buf(), || {});
+        let save = |r: &Path| {
+            saved.lock().unwrap().push(r.to_path_buf());
+            Ok(())
+        };
+        let first = swap_root_core(&state, &new_root, &spawn, &save).unwrap();
+        let second = swap_root_core(&state, &third, &spawn, &save).unwrap();
+        assert_eq!(first.generation, 1);
+        assert_eq!(second.generation, 2, "代数逐枪 +1");
+        assert_eq!(second.old_root, new_root);
+        assert_eq!(*state.project_dir.lock().unwrap(), third, "落点＝最后那颗");
+        assert!(state.project_watcher.lock().unwrap().as_ref().unwrap().is_alive());
+        assert_eq!(saved.lock().unwrap().as_slice(), &[new_root.clone(), third.clone()]);
+        std::fs::remove_dir_all(&base).ok();
+    }
+
+    /// 附带档：「记住上次工程」写不成不致命（同 spawn_project 的 R200 口径）——
+    /// 根照换、警告当面交回（⛔ 悄悄吞）。
+    #[test]
+    fn swap_survives_save_last_failure_with_a_warning() {
+        let (base, old_root, new_root) = temp_pair("savewarn");
+        std::fs::write(new_root.join("top.v"), "module m; endmodule").unwrap();
+        let state = state_with_root(&old_root);
+        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}).unwrap());
+        let done = swap_root_core(
+            &state,
+            &new_root,
+            &|r| spawn_project_watcher(r.to_path_buf(), || {}),
+            &|_| Err("配置目录写不进去（注入）".to_string()),
+        )
+        .unwrap();
+        assert_eq!(*state.project_dir.lock().unwrap(), new_root, "记档失败⛔ 拖累换根本体");
+        assert!(done.warning.unwrap().contains("不会记得"), "警告要当面说");
+        std::fs::remove_dir_all(&base).ok();
     }
 }
