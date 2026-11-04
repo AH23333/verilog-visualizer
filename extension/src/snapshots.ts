@@ -86,6 +86,72 @@ async function prune(snapRoot: vscode.Uri): Promise<void> {
   }
 }
 
+/** 删除留版的字节收集（快照不可用判定唯一主人——`snapshotBeforeDelete` 与 fs.delete 的
+ *  approvalWhen 预检同吃，⛔ 各写一套探针）。目录＝递归逐文件；任一成员留不了版＝整颗降级
+ *  （快照不完整＝回退网有洞，比不留更坏）。 */
+export async function collectDeleteSnapshot(target: vscode.Uri, rel: string[]): Promise<{ items: Array<{ segs: string[]; bytes: Uint8Array }>; degraded: string | null }> {
+  const items: Array<{ segs: string[]; bytes: Uint8Array }> = [];
+  const walk = async (uri: vscode.Uri, segs: string[]): Promise<string | null> => {
+    let st: { size: number; type?: number } | null = null;
+    try { st = await vscode.workspace.fs.stat(uri); } catch { return '读不动（stat 失败——档可能刚被外部挪走）'; }
+    if ((st as { type?: number }).type === 2) {   // Directory
+      let entries: [string, number][];
+      try { entries = await vscode.workspace.fs.readDirectory(uri); } catch { return '目录列不出（读不动）'; }
+      for (const [name, ty] of entries) {
+        if (ty === 1 || ty === 2) {   // File / Directory
+          const d = await walk(vscode.Uri.joinPath(uri, name), [...segs, name]);
+          if (d) return d;
+        } else {
+          // symlink 等非常规成员＝内容留不了版（顺链接爬出工程根也不许）＝整颗降级
+          return `含非常规成员「${segs.concat(name).join('/')}」（符号链接等，内容留不了版）`;
+        }
+      }
+      return null;
+    }
+    if (st!.size > 2 * 1024 * 1024) return `「${segs.join('/')}」超过 2MB 帽（${st!.size}B）——读帽同值，快照不留它`;
+    let bytes: Uint8Array;
+    try { bytes = await vscode.workspace.fs.readFile(uri); } catch { return `「${segs.join('/')}」读不动（readFile 失败）`; }
+    // 二进制探针：前 8KB 见 NUL＝不当文本读（readAnyText 同判据；快照网是文本账，二进制留它没意义）
+    if (bytes.subarray(0, Math.min(8192, bytes.byteLength)).includes(0)) return `「${segs.join('/')}」是二进制（前 8KB 见 NUL）——快照网是文本账`;
+    items.push({ segs, bytes });
+    return null;
+  };
+  const degraded = await walk(target, rel);   // 从目标自己走起（文件＝一颗；目录＝递归）
+  return { items, degraded };
+}
+
+/** 删除前留版（2026-11-04 用户拍板：工程内删除免弹窗的**前提**）——把目标读出来写进快照槽，
+ *  调用方再删。语义与写前快照同族：无工作区／根外＝透传（那颗⛔ 是这颗工程的账）。
+ *  交回 { seq, degraded }：seq＝槽号；degraded＝降级原因（快照留不全＝该情形仍须确认——
+ *  二进制／超 2MB／读不动／目录里含留不了版的成员）。空目录＝建 seq 空槽＋index 一行 dir 标记
+ *  （目录的存在本身也是状态）。index 行带 `op:"delete"`（与写前的覆盖行区分；读侧按 rel 取不受影响）。 */
+export async function snapshotBeforeDelete(target: vscode.Uri): Promise<{ seq: number | null; degraded: string | null }> {
+  const root = rootFor(target);
+  if (!root) return { seq: null, degraded: null };   // 无工作区＝透传（同写侧①）
+  const rel = relOf(root, target);
+  if (!rel) return { seq: null, degraded: null };    // 根外＝那颗⛔ 是这颗工程的账（同①）
+  const { items, degraded } = await collectDeleteSnapshot(target, rel);
+  if (degraded) return { seq: null, degraded };
+  const snapRoot = vscode.Uri.joinPath(root, ...SNAP_DIR_SEGMENTS);
+  const seq = await nextSeq(snapRoot);
+  let cur = snapRoot;
+  await vscode.workspace.fs.createDirectory(cur);
+  cur = vscode.Uri.joinPath(cur, String(seq));
+  await vscode.workspace.fs.createDirectory(cur);
+  if (items.length === 0) {
+    await recordIndex(snapRoot, { seq, at: Date.now(), rel: rel.join('/') + '/', dir: true, op: 'delete' });
+  }
+  for (const { segs, bytes } of items) {
+    const slot = vscode.Uri.joinPath(snapRoot, String(seq), ...segs);
+    let segCur = cur;
+    for (const seg of segs.slice(0, -1)) { segCur = vscode.Uri.joinPath(segCur, seg); await vscode.workspace.fs.createDirectory(segCur); }
+    await vscode.workspace.fs.writeFile(slot, bytes);
+    await recordIndex(snapRoot, { seq, at: Date.now(), rel: segs.join('/'), oldBytes: bytes.byteLength, newBytes: 0, op: 'delete' });
+  }
+  await prune(snapRoot);
+  return { seq, degraded: null };
+}
+
 /** 写前快照＋落盘。语义＝桌面 write_with_snapshot 同形（①②③＋只出声分工，文件头有账）。
  *  R284／#179 尾格：交回 `Some(seq)`＝这一枪真留了上一版；`null`＝透传三支之任一（回包 snapshot 键的主人）。 */
 export async function writeWithSnapshotFs(target: vscode.Uri, bytes: Uint8Array): Promise<number | null> {

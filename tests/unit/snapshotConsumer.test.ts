@@ -287,3 +287,68 @@ describe('R300／#192·导出告示条念回包那三颗（落点／取消／版
     }
   });
 });
+
+describe('删除前快照臂（2026-11-04 用户拍板：工程内删除免弹窗的前提——快照不可用＝降级仍需确认）', () => {
+  let vscode: any;
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const uri = (p: string) => vscode.Uri.file(p);
+  const boot = async () => {
+    vi.resetModules();
+    vscode = await import('vscode');
+    vscode.resetMachine({ workspaceFolders: [{ uri: uri('D:/p'), name: 'p', index: 0 }] });
+    return await import('../../extension/src/snapshots');
+  };
+  const seed = (p: string, s: string | number[]) => {
+    const k = uri(p).path.toLowerCase();
+    vscode.state.files.set(k, typeof s === 'string' ? enc.encode(s) : new Uint8Array(s));
+    // 直写 Map 绕过了桩 writeFile 的 markParents——父链目录要自己登记（目录 stat 靠 dirs 集）
+    let par = k.replace(/\/[^/]+$/, '');
+    while (par && !vscode.state.dirs.has(par)) { vscode.state.dirs.add(par); par = par.replace(/\/[^/]+$/, ''); }
+  };
+  const readSnap = async (rel: string): Promise<string | null> => {
+    const key = [...vscode.state.files.keys()].find((k) => k.includes('/.vv/snapshots/') && k.endsWith('/' + rel));
+    return key ? dec.decode(vscode.state.files.get(key)!) : null;
+  };
+
+  it('文件留版：原文逐字进槽＋index 落 op:delete 行（槽号回交）', async () => {
+    const { snapshotBeforeDelete } = await boot();
+    seed('D:/p/old.v', 'module old; endmodule\n');
+    const r = await snapshotBeforeDelete(uri('D:/p/old.v'));
+    expect(r.degraded).toBeNull();
+    expect(r.seq, '留版必须交出槽号').toBeGreaterThanOrEqual(1);
+    expect(await readSnap('old.v'), '快照槽里必须有被删内容的逐字副本').toBe('module old; endmodule\n');
+    const idxKey = [...vscode.state.files.keys()].find((k) => k.endsWith('index.jsonl'))!;
+    const idx = dec.decode(vscode.state.files.get(idxKey)!);
+    expect(idx).toContain('"op":"delete"');
+    expect(idx).toContain('"rel":"old.v"');
+  });
+
+  it('目录整棵留版：两文件同 seq 同槽树，子路径逐字在档', async () => {
+    const { snapshotBeforeDelete } = await boot();
+    seed('D:/p/pkg/a.v', 'module a; endmodule\n');
+    seed('D:/p/pkg/sub/b.v', 'module b; endmodule\n');
+    const r = await snapshotBeforeDelete(uri('D:/p/pkg'));
+    expect(r.degraded).toBeNull();
+    expect(await readSnap('pkg/a.v')).toBe('module a; endmodule\n');
+    expect(await readSnap('pkg/sub/b.v'), '子目录成员必须随整棵留版').toBe('module b; endmodule\n');
+  });
+
+  it('降级三情形各报各的因＋盘上零快照槽：二进制／超帽／目录里含二进制成员', async () => {
+    const { snapshotBeforeDelete } = await boot();
+    seed('D:/p/bin.dat', [0x50, 0x4b, 0x00, 0x00, 0x41]);   // 前 8KB 见 NUL＝二进制
+    const r1 = await snapshotBeforeDelete(uri('D:/p/bin.dat'));
+    expect(r1.seq).toBeNull();
+    expect(r1.degraded, '二进制要说出是二进制').toContain('二进制');
+    seed('D:/p/big.v', 'a'.repeat(2 * 1024 * 1024 + 1));
+    const r2 = await snapshotBeforeDelete(uri('D:/p/big.v'));
+    expect(r2.degraded, '超帽要说出超帽').toContain('2MB');
+    seed('D:/p/mixed/ok.v', 'module ok; endmodule\n');
+    seed('D:/p/mixed/bad.dat', [0x00, 0x01]);
+    const r3 = await snapshotBeforeDelete(uri('D:/p/mixed'));
+    expect(r3.seq, '目录里一颗留不了版＝整颗降级（快照不完整＝回退网有洞）').toBeNull();
+    expect(r3.degraded).toContain('bad.dat');
+    const snapKeys = [...vscode.state.files.keys()].filter((k) => k.includes('/.vv/snapshots/') && !k.endsWith('index.jsonl'));
+    expect(snapKeys, '降级三情形盘上不许留半个快照槽（留了＝退回到不完整版）').toEqual([]);
+  });
+});
