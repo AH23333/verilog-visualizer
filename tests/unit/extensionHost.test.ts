@@ -3649,12 +3649,13 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect(String(made.uri)).toContain('gen.v');
     expect(diskText('D:/p/gen.v')).toBe(body);
 
-    // ③已在盘上而没带 overwrite＝BAD_REQUEST（⛔ 静默盖掉用户的手改），且那颗没被动过
-    const again = await grab({ uri: 'gen.v', content: 'x\n' });
-    expect(again.err?.code, '不带 overwrite 就盖人文件＝把用户的改动当空气').toBe('BAD_REQUEST');
-    expect(diskText('D:/p/gen.v')).toBe(body);
-    const over: any = (await grab({ uri: 'gen.v', content: 'y\n', overwrite: true })).ok;
-    expect(over).toMatchObject({ created: false, replacedBytes: Buffer.byteLength(body), bytes: 2 });
+    // ③松绑（2026-11-04 用户拍板）：overwrite 闸摘除——工程内覆写已有文件不再额外确认；
+    //    回退网照旧兜着（覆写前自动留版＝可回退，⛔ 是盲盖），replacedBytes/snapshot 照报。
+    const again: any = (await grab({ uri: 'gen.v', content: 'x\n' })).ok;   // 不带 overwrite 键也直写
+    expect(again, '工程内覆写被拦＝松绑没松到').toMatchObject({ created: false, replacedBytes: Buffer.byteLength(body) });
+    expect(diskText('D:/p/gen.v')).toBe('x\n');
+    const over: any = (await grab({ uri: 'gen.v', content: 'y\n', overwrite: true })).ok;   // 旧键兼容（传了也无害）
+    expect(over).toMatchObject({ created: false, replacedBytes: 2, bytes: 2 });
     // R284／#179 尾格：覆盖那一枪回包说出留了第几版（新建那颗＝null，覆盖那颗＝正整数 seq）
     expect(typeof over.snapshot, 'snapshot 键没随回包上账（两壳契约两支都写着它）').toBe('number');
     expect(over.snapshot, 'seq 从 1 起⇔桌面 next_seq').toBeGreaterThanOrEqual(1);
@@ -3673,6 +3674,11 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
       expect(String(r.err?.message)).toContain('[API_');   // 两壳同一句报错形状（R165）
       expect(String(r.err?.hint ?? ''), '拒单必须自带下一步').toBeTruthy();
     }
+
+    // ④b 松绑正件（反向自证）：工程内写 .json＝放行（旧后缀白名单会拦，拦了＝射程复活）
+    const json: any = (await grab({ uri: 'notes.json', content: '{"a":1}\n' })).ok;
+    expect(json, '工程内 .json 被拦＝后缀白名单复活').toBeTruthy();
+    expect(diskText('D:/p/notes.json')).toBe('{"a":1}\n');
 
     // ⑤写了就要有账，且这一路的 verdict＝approved（人点过头，⛔ 记成 auto）
     await flushAudit(c);

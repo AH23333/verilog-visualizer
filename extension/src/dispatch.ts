@@ -848,7 +848,7 @@ export const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema 
       properties: {
         path: { type: 'string', description: '根相对目标名（工程内；.djs/.verilogviz.json/.vv/⛔ 射程——画布与绑定表有各自的保存路）' },
         content: { type: 'string', description: '整段新正文（覆写式；这颗工具⛔ diff／补丁语义）' },
-        overwrite: { type: 'boolean', description: '目标已在盘上时必须显式给 true＝承认会盖掉现有内容' },
+        overwrite: { type: 'boolean', description: '（2026-11-04 松绑后已无闸）覆写自动留版可回退；传不传都行' },
       },
       required: ['path', 'content'],
     },

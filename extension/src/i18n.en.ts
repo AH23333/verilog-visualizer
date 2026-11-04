@@ -102,7 +102,6 @@ export const EN: Record<string, string> = {
   '新建文件夹': 'Create folder',
   '段级消毒（`..` 逃逸死掉）+递归建目录（可含子路径）。': 'Segment-level sanitization (.. escapes die) + recursive folder creation (may include subpaths).',
   '可含子路径': 'May include subpaths',
-  '删除文件/目录（进回收站）；指向被删内容的绑定/电路名单随清（G1 双路）。requiresApproval：非交互调用方（agent）须 HITL 批准。': 'Deletes a file/folder (to trash); bindings/circuits lists pointing at the deleted content are cleaned along (G1 both paths). requiresApproval: non-interactive callers (agents) need HITL approval.',
   '待删除的文件/目录': 'The file/folder to delete',
   '重命名文件或目录；绑定值/`宿主::`前缀键/根表 circuits 随迁（G1）。输入经单段消毒（`../` 无法逃出工作区）。名字无效/与现名相同/目标被占用 ⇒ 报错（⛔ 静默 ok:false）。': 'Renames a file or folder; binding values / host:: prefixed keys / root circuits move along (G1). Input is single-segment sanitized (../ cannot escape the workspace). Invalid name / same name / target occupied = error (no silent ok:false).',
   '目标文件/目录（根相对或 fsPath/file: uri）': 'Target file/folder (project-root-relative, fsPath, or file: uri)',
@@ -285,10 +284,8 @@ export const EN: Record<string, string> = {
   // 姿态三句／后端配置／许可档说明）随 extension/src/agentRuntime.ts 整颗摘除——零使用点即清；
   // 桌面壳同臂的文案住 Rust 侧（agent.rs），⛔ 吃这张表。
   '写正文': 'Write text',
-  '把整段 UTF-8 正文写进 Verilog 源码或说明文本（覆写式，帽 2MB）；目标已存在要显式 overwrite；.djs／绑定表／.vv/* 一律拒。': 'Write a whole UTF-8 body into a Verilog source or note file (overwrite style, capped at 2MB); an existing target requires an explicit overwrite; .djs / binding tables / .vv/* are always refused.',
   '目标文件（根相对或 fsPath/file: uri，且必须在当前工程内）': 'target file (root-relative, fsPath or file: uri) — must live inside the current project',
   '整段新正文（覆写式；这颗工具⛔ diff／补丁语义）': 'the full new body (overwrite; this tool has no diff/patch semantics)',
-   '目标已在盘上时必须显式给 true＝承认会盖掉现有内容': 'must be explicitly true when the target is already on disk = acknowledging the existing content gets replaced',
   // R344（用户硬尺②）：`verilogViz.agent.pickBackend` 那几句（原 7 键，含「这份工程／用户全局」）随命令
   // 整颗摘除——扩展壳⛔ 自带 AI 面；这几颗键不再有使用点（孤儿键一并清，⛔ 留着没人吃的映射）。
   // R224／#162：审批弹窗那一行不再由每颗工具自写，改吃 `shared/approvalFacts.ts` 那份事实
@@ -330,6 +327,11 @@ export const EN: Record<string, string> = {
   '永久允许': 'Always allow',
   'API 工具「{id}」要动工程外目标（调用方 {subject}）。{line}{desc}': 'API tool "{id}" is about to touch a target OUTSIDE the project (caller {subject}). {line}{desc}',
   '目标在工程外（逃生舱，缺省每次询问）：{path}': 'Target is OUTSIDE the project (escape hatch, ask every time by default): {path}',
+
+  // ===== 2026-11-04 工程内松绑：fs.writeTextFile 新 description（后缀白名单摘除＋overwrite 闸摘除） =====
+  '（2026-11-04 松绑后已无闸）覆写自动留版可回退；传不传都行': '(no gate since the 2026-11-04 loosening) overwriting takes a snapshot first and is recoverable; passing this flag is optional',
+  '把整段 UTF-8 正文写进工程内任意文本文件（覆写式，帽 2MB）；覆写已有文件不再额外确认（覆写前自动留版可回退）；.djs／绑定表（结构化产物有自己的主人）一律拒；工程外写正文仍走 R190 射程纪律（⛔）。':
+    'Write a whole UTF-8 text into any text file inside the project (overwrite-style, 2MB cap); overwriting an existing file no longer needs extra confirmation (a snapshot is taken first, so it is recoverable); .djs / binding tables (structured artifacts with their own owners) are refused; writing text outside the project still follows the R190 reach discipline.',
 
   // ===== N4（2026-11-04）：fs.appendTextFile 注册表元数据＋审批事实句 =====
   '追加到 {target} 末尾（{bytes} 字节）；不覆盖既有内容': 'Append to the end of {target} ({bytes} bytes); existing content is NOT overwritten',

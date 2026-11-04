@@ -730,7 +730,7 @@ ok:true
 
 ### `fs.writeTextFile` — Write text
 
-Write a whole UTF-8 body into a Verilog source or note file (overwrite style, capped at 2MB); an existing target requires an explicit overwrite; .djs / binding tables / .vv/* are always refused.
+Write a whole UTF-8 text into any text file inside the project (overwrite-style, 2MB cap); overwriting an existing file no longer needs extra confirmation (a snapshot is taken first, so it is recoverable); .djs / binding tables (structured artifacts with their own owners) are refused; writing text outside the project still follows the R190 reach discipline.
 
 ```json
 {
@@ -743,10 +743,6 @@ Write a whole UTF-8 body into a Verilog source or note file (overwrite style, ca
     "content": {
       "type": "string",
       "description": "the full new body (overwrite; this tool has no diff/patch semantics)"
-    },
-    "overwrite": {
-      "type": "boolean",
-      "description": "must be explicitly true when the target is already on disk = acknowledging the existing content gets replaced"
     }
   },
   "required": [
@@ -1341,7 +1337,7 @@ L4 desktop file bridge: write a whole text body into a file inside the project (
     },
     "overwrite": {
       "type": "boolean",
-      "description": "must be explicitly true when the target is already on disk = acknowledging the existing content gets replaced"
+      "description": "(no gate since the 2026-11-04 loosening) overwriting takes a snapshot first and is recoverable; passing this flag is optional"
     }
   },
   "required": [

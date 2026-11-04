@@ -21,9 +21,11 @@ let registered = false;
 
 const uriOut = (u: vscode.Uri): { uri: string } => ({ uri: u.fsPath.replace(/\\/g, '/') });
 
-/** `fs.writeTextFile` 的射程：Verilog 源码＋说明文本（R190）。结构化那份真相⛔ 从这里写——见那颗工具里的注释。
- *  R163-A 导出＝桌面桥 `host.writeTextFile`（dispatch）共用这一颗主人，⛔ 两处各写一份。 */
-export const SOURCE_WRITE_EXT = ['v', 'sv', 'vh', 'svh', 'md', 'txt'];
+/** 2026-11-04 工程内松绑（用户拍板「项目内默认允许，不受 MCP 限制」）：后缀白名单摘除——
+ *  工程内任意文本文件都能写（R386 桌面侧早已撤白名单；扩展壳这半颗此前由 tauriMirror 钉着"照旧"，
+ *  本批反转＝两侧都不许再长回来）。**防破坏面保留**：结构化产物仍有自己的主人（.djs 归编辑器、
+ *  绑定表归 bindings.set/complete）——从这颗工具写下去＝绕开那些主人的纪律 ⇒ 拒。
+ *  2MB 帽／排除目录拒写／父目录闸照旧（那是防呆不是限能力）。 */
 /** 正文帽＝与读那一族同一档（本壳读帽正本 `SOURCE_READ_CAP_BYTES`＝2MB）。
  *  旧值 256KB 与读帽不对称：300KB 的档编辑器打得开（走 2MB 读帽）、Ctrl+S 走这颗当场 TOO_LARGE
  *  ＝"打得开・改得动・存不了"。提到 2MB 与读帽对齐；Rust 镜像同值由 tauriMirror ①-c 钉。 */
@@ -255,13 +257,12 @@ export function registerFilesystemTools(): void {
   // `bindings.set`／`bindings.complete`、`.vv/*` 归配置层），从这颗工具写下去就是绕开那些主人的纪律 ⇒ 拒。
   registerTool({
     id: 'fs.writeTextFile', title: '写正文',
-    description: '把整段 UTF-8 正文写进 Verilog 源码或说明文本（覆写式，帽 2MB）；目标已存在要显式 overwrite；.djs／绑定表／.vv/* 一律拒。',
+    description: '把整段 UTF-8 正文写进工程内任意文本文件（覆写式，帽 2MB）；覆写已有文件不再额外确认（覆写前自动留版可回退）；.djs／绑定表（结构化产物有自己的主人）一律拒；工程外写正文仍走 R190 射程纪律（⛔）。',
     schema: {
       type: 'object',
       properties: {
         uri: { type: 'string', description: '目标文件（根相对或 fsPath/file: uri，且必须在当前工程内）' },
         content: { type: 'string', description: '整段新正文（覆写式；这颗工具⛔ diff／补丁语义）' },
-        overwrite: { type: 'boolean', description: '目标已在盘上时必须显式给 true＝承认会盖掉现有内容' },
       },
       required: ['uri', 'content'],
     },
@@ -306,7 +307,7 @@ export function registerFilesystemTools(): void {
  */
 /** 射程判定（writeSourceText 与 appendSourceText 共一颗主人）：工程外／被跳过目录／后缀三张脸。
  *  文案带 toolId——两颗工具的拒单各说各的名（⛔ 共用成一张脸＝agent 分不清是哪颗拒的）。 */
-function assertSourceWriteTarget(root: vscode.Uri, rel: string, toolId: string): { segs: string[]; target: vscode.Uri; ext: string } {
+function assertSourceWriteTarget(root: vscode.Uri, rel: string, toolId: string): { segs: string[]; target: vscode.Uri } {
       const segs = rel.split('/');
       const target = vscode.Uri.joinPath(root, ...segs);
       // 根外＝绝对形状（`rootRel` 对根外的 Uri 折回绝对路径，见那颗函数文件头）
@@ -321,16 +322,17 @@ function assertSourceWriteTarget(root: vscode.Uri, rel: string, toolId: string):
           `[API_BAD_REQUEST] ${toolId} 没写：目标在被跳过的目录「${badDir}/」里（构建产物与依赖目录⛔ 归本工具改）`, '',
           '写工程源码树内的路径，如 top.v、tb/counter.v');
       }
-      const ext = (segs[segs.length - 1].match(/\.([A-Za-z0-9]+)$/) ?? ['', ''])[1].toLowerCase();
-      if (!SOURCE_WRITE_EXT.includes(ext)) {
+      // 结构化产物黑名单（防破坏＝⛔ 绕过主人）：.djs 归编辑器保存、.verilogviz.json 归 bindings.set/complete
+      const baseLower = segs[segs.length - 1].toLowerCase();
+      if (baseLower.endsWith('.djs') || baseLower === '.verilogviz.json') {
         throw new ToolError('BAD_REQUEST',
-          `[API_BAD_REQUEST] ${toolId} 没写：.${ext || '(无后缀)'}⛔ 在这颗工具的射程里（只写 ${SOURCE_WRITE_EXT.join('/')}）`, '',
-          '画布文档（.djs）请用编辑器保存那颗；绑定表（.verilogviz.json）请用 bindings.set 或 bindings.complete；工程配置（.vv/*）归配置层');
+          `[API_BAD_REQUEST] ${toolId} 没写：「${segs[segs.length - 1]}」是结构化产物，有自己的主人`, '',
+          '画布文档（.djs）请用编辑器保存那颗；绑定表（.verilogviz.json）请用 bindings.set 或 bindings.complete');
       }
-      return { segs, target, ext };
+      return { segs, target };
 }
 
-export async function writeSourceText(root: vscode.Uri, rel: string, content: string, overwrite: boolean): Promise<{ bytes: number; created: boolean; replacedBytes: number | null; snapshot: number | null }> {
+export async function writeSourceText(root: vscode.Uri, rel: string, content: string, _overwrite: boolean): Promise<{ bytes: number; created: boolean; replacedBytes: number | null; snapshot: number | null }> {
       const { segs, target } = assertSourceWriteTarget(root, rel, 'fs.writeTextFile');
       const bytes = new TextEncoder().encode(content);
       if (bytes.byteLength > TEXT_WRITE_CAP) {
@@ -340,11 +342,8 @@ export async function writeSourceText(root: vscode.Uri, rel: string, content: st
       }
       let onDisk: number | null = null;
       try { onDisk = (await vscode.workspace.fs.stat(target)).size; } catch { onDisk = null; }
-      if (onDisk !== null && !overwrite) {
-        throw new ToolError('BAD_REQUEST',
-          `[API_BAD_REQUEST] fs.writeTextFile 没写：${rel} 已在盘上（${onDisk} 字节）而这次没带 overwrite:true`, '',
-          '承认会盖掉现有内容就带 overwrite:true；只想新建就换一个还没被占用的名字');
-      }
+      // 2026-11-04 松绑（用户拍板）：overwrite 闸摘除——工程内覆写已有文件不再额外确认；
+      // 回退网照旧兜着（writeWithSnapshotFs 覆写前留版，replacedBytes 照报）＝可回退，⛔ 是盲盖。
       // 父目录不在＝NOT_FOUND（⛔ 顺手建目录——那颗主人是 fs.createFolder；路径打错就在这里喊住，⛔ 悄悄长出一棵树）
       const parent = vscode.Uri.joinPath(root, ...segs.slice(0, -1));
       try { await vscode.workspace.fs.stat(parent); } catch {

@@ -109,21 +109,18 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     }
   });
 
-  // ①-c（R163-A；R386 改判）：跳目录/帽两颗仍与 TS 正本同值（pathFixtures 同法成对判；Rust 抄⛔ 走样）。
-  // ⚠ 射程那颗 R386 **撤了**：桌面写面六扩展名白名单不再存在——统一文件栏点开任意文本文件都要可编辑
-  //（.json 配置档是头号正主——仿 VS Code 装扩展后的效果），白名单原来承担的"域界保护"转移给了
-  // `readSource`/`listSources` 的域过滤（编译画布只认 VERILOG_EXT，cargo `the_domain_filters_still_guard…`
-  // 量这条转移）。扩展壳 fs.writeTextFile 工具（MCP/tool 线）的白名单照旧＝toolsFs 正本不动；
-  // 桌面这半边改成**反复活钉**：射程白名单⛔ 再长回来（回来了＝那刀的域界转移被绕过）。
-  it('R163-A 写正文镜像两颗同值（SCAN_EXCLUDE_DIRS·TEXT_WRITE_CAP）＋R386 射程白名单已撤（反复活钉）', () => {
+  // ①-c（R163-A；R386 改判；2026-11-04 松绑再判）：跳目录/帽两颗仍与 TS 正本同值（pathFixtures 同法成对判；Rust 抄⛔ 走样）。
+  // ⚠ 射程白名单的两次死刑：R386 撤桌面侧（统一文件栏任意文本可编辑）；2026-11-04 用户拍板
+  // 「项目内默认允许、不受 MCP 限制」撤扩展壳工具侧（toolsFs 的 SOURCE_WRITE_EXT 同日摘除）。
+  // 本格＝双向反复活钉：两侧都不许再长回来（长回来＝松绑被绕过）。
+  it('R163-A 写正文镜像两颗同值（SCAN_EXCLUDE_DIRS·TEXT_WRITE_CAP）＋射程白名单两侧已撤（反复活钉）', () => {
     const toolsFsSrc = read('extension/src/toolsFs.ts');
-    let mres = /export const SOURCE_WRITE_EXT = \[([^\]]*)\]/.exec(toolsFsSrc);
-    expect(mres !== null, 'toolsFs 射程正本抽不到＝闸瞎（扩展壳工具线没放宽，正本必须还在）').toBe(true);
+    expect(toolsFsSrc, '扩展壳写面射程白名单复活＝2026-11-04 松绑被绕过（工程内任意文本可写）').not.toContain('SOURCE_WRITE_EXT');
     const rsExts = /const SOURCE_WRITE_EXT[^=]*=/.exec(proto);
     expect(rsExts, '桌面写面又长出射程白名单＝R386 撤除被绕过（域界保护已转移给 readSource/listSources 的域过滤）').toBe(null);
     expect(protoProd, 'Rust 生产域里 SOURCE_WRITE_EXT 字面回来了＝白名单换了个名字继续设防').not.toContain('SOURCE_WRITE_EXT');
     const ps = read('shared/projectScan.ts');
-    mres = /export const SCAN_EXCLUDE_DIRS[^=]*= \[([^\]]*)\]/.exec(ps);
+    let mres = /export const SCAN_EXCLUDE_DIRS[^=]*= \[([^\]]*)\]/.exec(ps);
     expect(mres !== null, 'projectScan 跳目录正本抽不到').toBe(true);
     const tsSkip = mres![1].split(',').map((s) => s.trim().replace(/'/g, '')).filter(Boolean).sort();
     const rsSkip = /const SCAN_EXCLUDE_DIRS: \[[^\]]*\] = \[([^\]]*)\]/.exec(proto);
