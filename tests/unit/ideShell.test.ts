@@ -1616,12 +1616,15 @@ describe('R387／#202：⑱ 资源管理器三栏（全量懒树・多选拖拽�
 describe('R391／#202：AI 面板 diff 预览卡（jsdiff 行级＋绿红底色）', () => {
   const panelR391L = read('src/app/AIPanel.tsx');
   const panelR391Code = stripComments(panelR391L);
+  // Agent 地基线·批②第一块：diff 逻辑/渲染分家——diffLines 住 diffReview.ts（纯逻辑，vitest 钉），
+  // 卡面与折页住 DiffReviewCard.tsx；本格照旧钉「真库⛔ 手搓⛔ 无 old 画线」三原则（落点随实现迁）。
+  const reviewR423L = read('src/app/DiffReviewCard.tsx') + read('src/app/diffReview.ts');
     const mockR391L = read('extension/scripts/mock-agent.mjs');
   it('⑫k diff 卡：jsdiff 真库＋old 透传＋折页（⛔ 手搓 LCS ⛔ 无 old 画线）', () => {
-      expect(panelR391Code, 'jsdiff 真库（⛔ 手搓 LCS）').toContain('diffLines');
+      expect(reviewR423L, 'jsdiff 真库（⛔ 手搓 LCS——引擎唯一，diffReview/diffReviewCard 分家后照旧）').toContain('diffLines');
       expect(panelR391Code, 'file_edit old 透传进 result').toContain('old: (e as { old?: string })');
-      expect(panelR391Code, 'diff 折页独立 state').toContain('diffExpanded');
-      expect(panelR391Code, '＋绿/－红底色行（批次 A-1：色值迁 registry——此处钉 token 消费）').toContain('var(--vv-diff-add-bg)');
+      expect(reviewR423L, '折页语义在场（明细行默认折——操作面不被埋）').toContain('expanded');
+      expect(reviewR423L, '＋绿/－红底色行（批次 A-1：色值迁 registry——此处钉 token 消费）').toContain('var(--vv-diff-add-bg)');
       expect(THEME_TOKENS['--vv-diff-add-bg'].dark, '＋绿底色实值仍对表（搬家 ⛔ 改设计）').toBe('rgba(46, 160, 67, 0.18)');
       expect(mockR391L, 'mock 事件带真旧文').toContain('old: oldCounter');
       expect(panelR391Code, '无 old＝不画 diff 卡（旧后端兼容）').toContain("typeof res?.old === 'string'");

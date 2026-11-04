@@ -63,7 +63,7 @@ async function installFakeHost(page, seed) {
       Object.keys(mem).forEach((k) => delete mem[k]);
       Object.assign(mem, fs);
     };
-    const hist = { reqs: [], reads: [], exports: [], tables: [], completes: [], edits: [], problems: [], outputs: [], docMessages: [], unknown: [], approvals: [], restores: [], invokes: [] };
+    const hist = { reqs: [], reads: [], exports: [], tables: [], completes: [], edits: [], problems: [], outputs: [], docMessages: [], unknown: [], approvals: [], restores: [], invokes: [], agentRuns: [] };
     // 批次⑪-a：__vvState 与 seed 同一颗对象——window.__vvState.capSources 运行时可拨，
     // 下面各 handler 现读的 s.* 跟着变（帽真值证人 r369 [s3] 用；⛔ 整颗换掉——换了 handler 读不到旧字段）。
     window.__vvState = s;
@@ -253,6 +253,18 @@ async function installFakeHost(page, seed) {
             hist.approvals.push({ approvalId: String(args.approvalId || ''), approved: args.approved === true });
             if (s.approvalMiss) return reply(m.id, null, '[API_NOT_FOUND] 那颗审批不在途（已答过/已超时/id 错）——浮卡自收，⛔ 重复结算');
             return reply(m.id, { resolved: true });
+          }
+          if (m.method === 'agentRun') {
+            // Agent 地基线·批②：agentRun 接受不回 done（AIPanel 的 run 轮挂住等事件——闸随后用
+            // hist.agentRuns[0].sessionId 把 file_edit/done 推回给她；回错误包＝run 立即收口事件没人消费）。
+            hist.agentRuns.push(m.args ?? {});
+            return reply(m.id, { accepted: true });
+          }
+          if (m.method === 'agentConfig') {
+            // 后端/模型切换接受即生效（status 读数的 agent 段由 s.status 演——闸不验真切换语义，
+            // 只验调用面发了什么；真切换归 cargo 的 agent 测试与真机闸 r423）。
+            hist.agentConfigs = (hist.agentConfigs || []).concat([m.args ?? {}]);
+            return reply(m.id, null);
           }
           if (m.method === 'status') {
             if (s.failStatus) return reply(m.id, null, '[API_NOT_AVAILABLE] 这颗宿主暂时答不出姿态（活验档的失败态注入）');
