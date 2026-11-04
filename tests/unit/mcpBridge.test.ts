@@ -96,8 +96,11 @@ describe('MCP 桥·镜像件（正本一颗，extension/mcp 是构建产物）',
     // 两条都在场才叫"源＝契约旋钮"：非审批工具仍直接吃 `timeoutMs`，审批工具取 max。
     expect(src).toMatch(/Math\.max\(knob\.timeoutMs \|\| 0, APPROVAL_WINDOW_MS\)/);
     expect(src).toMatch(/:\s*\(knob\.timeoutMs \|\| 30000\)/);
-    expect(src).toMatch(/await acquireSlot\(name\);\s*try \{\s*const r = await callPipe/);
-    expect(src).toMatch(/finally \{ releaseSlot\(name\); \}/);
+    // ⚠ N3（cancelled 登记簿）后，acquireSlot 与 try 之间隔着立碑段＋inflight.set——
+    // 钉三颗接线点（判据不变：帽在消费、callPipe 在 try 里、finally 恒放），⛔ 钉"它们紧挨着"。
+    expect(src).toMatch(/await acquireSlot\(name\);/);
+    expect(src).toMatch(/try \{\s*const r = await callPipe/);
+    expect(src).toMatch(/finally \{ inflight\.delete\(id\); releaseSlot\(name\); \}/);
     expect(src).toContain('maxConcurrent');
   });
 
