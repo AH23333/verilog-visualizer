@@ -1,4 +1,4 @@
-// 前端英文表（中文原文即键；缺项由 tests/unit/i18n.test.ts 的完备性闸当场红）。
+﻿// 前端英文表（中文原文即键；缺项由 tests/unit/i18n.test.ts 的完备性闸当场红）。
 // 用词口径（I18N_DESIGN §五）：VS Code 官方用词优先；电路术语用业界通名；⛔ 拼音。
 export const EN: Record<string, string> = {
   // ===== 画布工具条（CanvasToolbar） =====
@@ -1090,4 +1090,10 @@ export const EN: Record<string, string> = {
   '「打开工程文件夹」的目录由宿主弹框挑，前端拿不到具体路径，已在新窗口打开。': 'The folder for “Open Project Folder” is picked by the host’s native dialog, which the front end cannot see — opened in a new window instead.',
   // ===== 命令注册表（审查修：runCommand 异常上报） =====
   '命令 {id} 执行出错：{msg}': 'Command {id} failed: {msg}',
+
+  // ===== §2.3 第二梯队：工程外三档的桌面浮卡（approvalClient 三选一卡） =====
+  '本会话允许': 'Allow for this session',
+  '永久允许': 'Allow permanently',
+  '目标在工程外（逃生舱，缺省每次询问）：{path}': 'Target is outside the project (escape hatch; ask every time by default): {path}',
+  '目标在工程外（逃生舱）：{path}': 'Target is outside the project (escape hatch): {path}',
 };

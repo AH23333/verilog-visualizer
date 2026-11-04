@@ -5400,8 +5400,16 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &Sp
         // 摘得到＝结算；摘不到＝那颗已超时/已答过（NOT_FOUND 真话，卡自收）。
         "agentApproval" => {
             let id = args.get("approvalId").and_then(|v| v.as_str()).unwrap_or("");
-            let approved = arg_bool(&args, "approved", "agentApproval")?;
-            if crate::approval::resolve(id, approved) {
+            // §2.3 第二梯队：工程外三选一卡的回执走同一颗 RPC 的 `choice` 键（session/permanent/deny）——
+            // 与 approved 二值旧形同账同帽（⛔ 第三套审批；词表外的 choice 摘不动＝那颗超时按拒）。
+            let settled = match args.get("choice").and_then(|v| v.as_str()) {
+                Some(choice) => crate::approval::resolve_choice(id, choice),
+                None => {
+                    let approved = arg_bool(&args, "approved", "agentApproval")?;
+                    crate::approval::resolve(id, approved)
+                }
+            };
+            if settled {
                 Ok(json!({ "resolved": true }))
             } else {
                 Err(errf("NOT_FOUND", "那颗审批不在途（已答过/已超时/id 错）——浮卡自收，⛔ 重复结算"))

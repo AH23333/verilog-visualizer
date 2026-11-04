@@ -23,9 +23,9 @@
  */
 import { t } from '../../i18n';
 import { renderApprovalFacts, type ApprovalFacts } from '../../../shared/approvalFacts';
-import { bridgeAgentApproval, desktopInvoke } from './desktop';
+import { bridgeAgentApproval, bridgeAgentApprovalChoice, desktopInvoke } from './desktop';
 
-interface ApprovalEvent { approvalId: string, tool: string, facts?: unknown }
+interface ApprovalEvent { approvalId: string, tool: string, facts?: unknown, outside?: string, choices?: string[] }
 
 /** 宿主递来的事实＝系统边界外的东西：认形状，认不出来一律折成 `none`（卡照出，⛔ 一句假事实）。 */
 function factsOf(ev: ApprovalEvent): ApprovalFacts {
@@ -100,18 +100,38 @@ export function installApprovalDock(): void {
     const e = d.event;
     if (typeof e.approvalId !== 'string' || !e.approvalId) return;
     if (document.querySelector('[data-vv-approval=' + JSON.stringify(e.approvalId) + ']')) return; // 重复事件⛔ 叠两张
+    // §2.3 第二梯队（工程外三档）：choices 在场＝ask 档三选一授权卡（本会话允许/永久允许/拒绝）；
+    // outside 在场而 choices 缺席＝auto 档破坏性的二值警示卡。同一颗 op、同一张卡——verdict 域扩展（⛔ 第三套审批）。
+    const choices = Array.isArray(e.choices) && e.choices.length ? e.choices : null;
+    const facts = factsOf(e);
+    const rendered = facts.kind === 'none' ? '' : renderApprovalFacts(facts, t);
+    const outsideLine = typeof e.outside === 'string' && e.outside
+      ? (choices
+        ? t('目标在工程外（逃生舱，缺省每次询问）：{path}', { path: e.outside })
+        : t('目标在工程外（逃生舱）：{path}', { path: e.outside }))
+      : '';
     showApprovalCard({
       id: e.approvalId,
       title: t('⚠ agent 请求执行：{tool}', { tool: e.tool }),
       // 事实（宿主递）→ 句子（这张卡的 t()）：R224 之前这一行念的是宿主拼好的整句中文，
-      // 切语言也不翻译，也正是 #143 剩下的那半颗。
-      detail: renderApprovalFacts(factsOf(e), t),
-      buttons: [
-        { value: 'deny', label: t('拒绝') },
-        { value: 'allow', label: t('允许'), primary: true },
-      ],
+      // 切语言也不翻译，也正是 #143 剩下的那半颗。工程外行摆在事实行**之前**（为什么要人点头的第一因）。
+      detail: [outsideLine, rendered].filter(Boolean).join('\n'),
+      buttons: choices
+        ? [
+          { value: 'deny', label: t('拒绝') },
+          { value: 'session', label: t('本会话允许') },
+          { value: 'permanent', label: t('永久允许'), primary: true },
+        ]
+        : [
+          { value: 'deny', label: t('拒绝') },
+          { value: 'allow', label: t('允许'), primary: true },
+        ],
       onReply: (value) => {
-        bridgeAgentApproval(e.approvalId, value === 'allow').catch(() => { /* NOT_FOUND＝那颗已被超时结算，真话归账本 */ });
+        if (choices) {
+          bridgeAgentApprovalChoice(e.approvalId, value).catch(() => { /* NOT_FOUND＝那颗已被超时结算，真话归账本 */ });
+        } else {
+          bridgeAgentApproval(e.approvalId, value === 'allow').catch(() => { /* NOT_FOUND＝那颗已被超时结算，真话归账本 */ });
+        }
       },
     });
   });

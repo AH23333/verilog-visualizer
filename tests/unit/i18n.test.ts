@@ -366,26 +366,32 @@ describe('i18n 可见面直出差闸 v5（R161 质检 F2：治「该包的没包
 
 describe('R206／#143＋R224 下半：审批浮卡的 DOM 写入位全过 t()，而宿主⛔ 再递句子', () => {
   const src = readFileSync(join(REPO, 'src', 'lib', 'host', 'approvalClient.ts'), 'utf8');
-  it('①标题/回落/钮字都包静态键 t()，七键都在 WEB_EN 且译文无 CJK', () => {
+  it('①标题/回落/钮字都包静态键 t()，十一键都在 WEB_EN 且译文无 CJK', () => {
     // mk('…') 的钮字实参那一形差闸的 sink 仍够不着（泛实参含 zh＝名册数据 by design，desktop.ts:62 先例），
     // ⇒ 这几颗锚点把"解开 t()"钉成当场红，⛔ 只靠差闸。
     // Agent 地基线批①迁移：mk 两钮形状 → showApprovalCard 的 buttons 组（MCP 桥两钮与 opencode 三钮
     // **同一张卡**）——尺的本意（卡上每个中文字面量必过 t()＋键在 WEB_EN）不变，钉的是新形状；
     // 旧锚（`mk(t('拒绝'), false, false)` 那两颗字面）随实现退役，⛔ 保留＝旧断言假绿。
+    // §2.3 第二梯队迁移：choices 在场＝工程外三选一卡（session/permanent/deny 三钮）＋工程外行（两颗 t() 键）——
+    // 同一颗 op 同一张卡的 verdict 域扩展（⛔ 第三套审批），尺的本意照钉。
     expect(src).toContain("t('⚠ agent 请求执行：{tool}', { tool: e.tool })");
-    expect(src).toContain('detail: renderApprovalFacts(factsOf(e), t)');
+    expect(src).toContain("facts.kind === 'none' ? '' : renderApprovalFacts(facts, t)");
     expect(src).toContain("{ value: 'deny', label: t('拒绝') }");
     expect(src).toContain("{ value: 'allow', label: t('允许'), primary: true }");
     expect(src).toContain("{ value: 'once', label: t('仅这次'), primary: true }");
     expect(src).toContain("{ value: 'always', label: t('本会话不再问') }");
-    for (const k of ['⚠ agent 请求执行：{tool}', '（这颗工具没交代细节）', '拒绝', '允许', '仅这次', '本会话不再问', '等待审批：{title}——审批浮卡在屏幕右下角。']) {
+    expect(src).toContain("{ value: 'session', label: t('本会话允许') }");
+    expect(src).toContain("{ value: 'permanent', label: t('永久允许'), primary: true }");
+    for (const k of ['⚠ agent 请求执行：{tool}', '（这颗工具没交代细节）', '拒绝', '允许', '仅这次', '本会话不再问', '本会话允许', '永久允许', '目标在工程外（逃生舱，缺省每次询问）：{path}', '目标在工程外（逃生舱）：{path}', '等待审批：{title}——审批浮卡在屏幕右下角。']) {
       expect(WEB_EN[k], `WEB_EN 缺键：${k}`).toBeTruthy();
       expect(CJK.test(WEB_EN[k] ?? ''), `WEB_EN 译文含 CJK：${k}`).toBe(false);
     }
   });
   it('②R224：那一行由**事实**折出（宿主串直灌 DOM 那形⛔ 回来＝#143 的病根＝Rust 拼人话）', () => {
     // Agent 地基线批①迁移：赋位从 `detail.textContent = …` 收进 showApprovalCard（opts.detail 单点赋 textContent）。
-    expect(src).toMatch(/detail: renderApprovalFacts\(factsOf\(e\), t\)/);
+    // §2.3 第二梯队：detail＝工程外行（t() 键，路径是纯数据）＋事实行（renderApprovalFacts）的合成——
+    // 锚点改钉合成式；本意不变（宿主串直灌 DOM ⛔ 回来）。
+    expect(src).toMatch(/detail: \[outsideLine, rendered\]\.filter\(Boolean\)\.join\('\\n'\)/);
     expect(src, '宿主又递句子了＝两壳两套话的现场回来了').not.toMatch(/textContent = ev\.detail/);
     // 认形状＝系统边界的活：事实形逐颗认得，认不出来一律折 none（⛔ 编一句假事实给人点头）。
     // Agent 地基线批①：exec 形补进守卫（R250 加的型这颗函数没跟上——opencode bash 问询折 exec 曾

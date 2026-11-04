@@ -127,6 +127,11 @@ export function bridgeAgentApproval(approvalId: string, approved: boolean): Prom
   return rpc<{ resolved: boolean }>('agentApproval', { approvalId, approved });
 }
 
+/** 三选一卡的回执（§2.3 第二梯队·工程外三档）：同一颗 RPC 的 `choice` 键（session/permanent/deny）。 */
+export function bridgeAgentApprovalChoice(approvalId: string, choice: string): Promise<{ resolved: boolean }> {
+  return rpc<{ resolved: boolean }>('agentApproval', { approvalId, choice });
+}
+
 /** 把整段正文写进工程内一档（桌面桥）：六道拒单与扩展壳 fs.writeTextFile 同一实现体（R163-A）。 */
 export function bridgeWriteTextFile(path: string, content: string, overwrite?: boolean): Promise<WriteReceipt> {
   return rpc<WriteReceipt>('writeTextFile', { path, content, ...(overwrite === undefined ? {} : { overwrite }) });

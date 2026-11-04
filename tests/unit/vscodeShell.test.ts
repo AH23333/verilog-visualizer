@@ -365,7 +365,8 @@ describe('RPC 方法名表对账（前端 ↔ Extension Host）', () => {
     // ① 工具 id 词表（域.动词 闭集形状）。命名空间本身也钉成等式：新增一域要同时改这里，
     //    ⛔ 让 ① 跟着放宽（词表由被检对象自己决定＝没检）。
     // R160 四-4：新域 project（工程体检聚合）在此登记开户——310 行等式照旧双向自查（每域必有实例、实例必归此表）。
-    const NS = ['bindings', 'circuits', 'compile', 'fs', 'host', 'project', 'res', 'sys'];
+    // 2026-11-04 §2.3 第一梯队尾巴收编：graph 域（graph.read，契约第 65 颗）补登记——上桌那颗批漏了这本词表。
+    const NS = ['bindings', 'circuits', 'compile', 'fs', 'graph', 'host', 'project', 'res', 'sys'];
     const idRe = new RegExp(`^(${NS.join('|')})\\.[a-z][A-Za-z]*$`);
     expect(tools.map(({ id }) => id).filter((id) => !idRe.test(id))).toEqual([]);
     expect([...new Set(tools.map(({ id }) => id.split('.')[0]))].sort()).toEqual(NS);
@@ -405,7 +406,7 @@ describe('RPC 方法名表对账（前端 ↔ Extension Host）', () => {
     //    R190 新增 `fs.writeTextFile`＝agent 唯一的写正文路（R188 把原生写面摘掉之后，没有这颗主用途就无路）；
     //    它比同名单里其余几颗更严：契约里 `requiresApproval:true`，每一发都要人当场点头（弹窗还会说出是哪颗文件）。
     expect(api.surfacesGlobal.mcp).toBe(true);
-    const MCP_WRITE = ['bindings.complete', 'bindings.materialize', 'bindings.set', 'circuits.toggle', 'compile.compileAndShow', 'compile.completeBindings', 'fs.createFile', 'fs.createFolder', 'fs.delete', 'fs.duplicateFile', 'fs.duplicateFolder', 'fs.import', 'fs.move', 'fs.rename', 'fs.writeTextFile', 'host.copyToSandbox', 'host.importLegacyData', 'host.saveExportFile', 'host.setDocBindings', 'sys.exec'];   // 2026-10-19 批次六「写面全部放开」那份拍板册（旧注释写的 12→18 是当时的颗数；R190 加 fs.writeTextFile ＝现读 19 颗）
+    const MCP_WRITE = ['bindings.complete', 'bindings.materialize', 'bindings.set', 'circuits.toggle', 'compile.compileAndShow', 'compile.completeBindings', 'fs.appendTextFile', 'fs.createFile', 'fs.createFolder', 'fs.delete', 'fs.duplicateFile', 'fs.duplicateFolder', 'fs.import', 'fs.move', 'fs.rename', 'fs.writeTextFile', 'host.copyToSandbox', 'host.importLegacyData', 'host.saveExportFile', 'host.setDocBindings', 'sys.exec'];   // 2026-10-19 批次六「写面全部放开」那份拍板册（旧注释写的 12→18 是当时的颗数；R190 加 fs.writeTextFile；N4 加 fs.appendTextFile＝现读 21 颗——N4 那颗批漏了这本册，2026-11-04 §2.3 第二梯队收编）
     expect(tools.filter(({ t }) => t.surfaces.includes('mcp') && t.sideEffects !== 'none')
       .map(({ id }) => id).sort()).toEqual(MCP_WRITE);
   });

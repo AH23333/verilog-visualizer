@@ -32,7 +32,10 @@ pub const APPROVAL_TIMEOUT_SECS: u64 = 540;
 pub const APPROVAL_TIMEOUT: Duration = Duration::from_secs(APPROVAL_TIMEOUT_SECS);
 
 // HashMap::new ⛔ const（要分配器）——LazyLock 首用建表（编译器提示的正解）。
-static PENDING: LazyLock<Mutex<HashMap<String, Sender<bool>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+// 2026-11-04 §2.3 第二梯队（工程外三档）：Sender 的载荷从 bool 泛化成 verdict 串——
+// 二值卡照旧交 "allow"/"deny"（resolve(id,bool) 的映射，RPC #18 旧形不变）；
+// 工程外 ask 档的三选一卡交 "session"/"permanent"/"deny"（resolve_choice，同一颗 RPC 的 choice 键）。
+static PENDING: LazyLock<Mutex<HashMap<String, Sender<String>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// 卡上「这次动的是什么」的**事实**（R224）＝`shared/approvalFacts.ts::approvalFacts` 的 Rust 镜像：
 /// 同吃 `shared/approvalFactsFixtures.json`，形状与颗数一颗不差。名字里那颗帽（`NAME_CAP`＝8）与
@@ -74,21 +77,31 @@ pub fn facts_for(tool: &str, args: &Value) -> Value {
 /// 上屏并等结论（阻塞当前线程）。`notify` 收到完整事件体（approvalId/tool/facts）——
 /// 生产传"emit 到全窗"的闭包，测试传记录/触发回执的闭包。超时＝false（拒）。
 pub fn request_blocking(tool: &str, facts: &Value, timeout: Duration, notify: &dyn Fn(&Value)) -> bool {
+    request_verdict_blocking(tool, facts, None, None, timeout, notify) == "allow"
+}
+
+/// verdict 域的完全形（§2.3 第二梯队）：`outside`＝工程外目标显示串（纯路径标点，句子归卡的 t()）；
+/// `choices`＝在场＝三选一卡（["session","permanent","deny"]——ask 档逃生舱授权）；
+/// 缺席＝二值卡（auto 档破坏性警示卡也走它：outside 在场＋choices 缺席）。回 verdict 串；超时/断流＝"deny"（fail-closed）。
+fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, choices: Option<&[&str]>, timeout: Duration, notify: &dyn Fn(&Value)) -> String {
     let id = audit::trace_id();
-    let (tx, rx): (Sender<bool>, Receiver<bool>) = std::sync::mpsc::channel();
+    let (tx, rx): (Sender<String>, Receiver<String>) = std::sync::mpsc::channel();
     if let Ok(mut m) = PENDING.lock() {
         m.insert(id.clone(), tx);
     }
-    notify(&json!({ "approvalId": id, "tool": tool, "facts": facts }));
+    let mut event = json!({ "approvalId": id, "tool": tool, "facts": facts });
+    if let Some(o) = outside { event["outside"] = json!(o); }
+    if let Some(c) = choices { event["choices"] = json!(c); }
+    notify(&event);
     let decision = match rx.recv_timeout(timeout) {
-        Ok(approved) => Some(approved),
-        Err(_) => None, // Timeout/Disconnected＝没人结算这颗
+        Ok(v) => v,
+        Err(_) => "deny".to_string(), // Timeout/Disconnected＝没人结算这颗
     };
     // 人答过＝resolve 已摘；超时/断流＝这里收尸，防 PENDING 攒僵尸（迟到的回执会吃 NOT_FOUND，正确）。
     if let Ok(mut m) = PENDING.lock() {
         m.remove(&id);
     }
-    decision.unwrap_or(false)
+    decision
 }
 
 /// 生产入口：经 tauri emit 把审批请求发到**全部窗**（agent 那轮从哪颗窗发起⛔ 赌——
@@ -100,11 +113,31 @@ pub fn request(app: &tauri::AppHandle, tool: &str, facts: &Value) -> bool {
     })
 }
 
+/// §2.3 第二梯队·工程外三档的生产入口：**同一颗 op、同一张浮卡、同一颗帽**，verdict 域扩到三选一。
+/// `three_choice`＝true（ask 档）⇒ 事件带 `choices:["session","permanent","deny"]`；
+/// false（auto 档破坏性逐枪）⇒ 二值卡带 `outside` 行（回 "allow"/"deny"）。
+/// 回执走同一颗 RPC（`agentApproval` 的 choice 键）。⛔ 第三套审批＝这是既有链的 verdict 域扩展。
+pub fn request_outside(app: &tauri::AppHandle, tool: &str, facts: &Value, outside: &str, three_choice: bool) -> String {
+    use tauri::Emitter;
+    let choices: Option<&[&str]> = if three_choice { Some(&["session", "permanent", "deny"]) } else { None };
+    request_verdict_blocking(tool, facts, Some(outside), choices, APPROVAL_TIMEOUT, &|event| {
+        let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "approval", "event": event }));
+    })
+}
+
 /// 第 18 颗 RPC 的实现：人点"允许/拒绝"后把结论送回。摘到＝结算成功；摘不到＝已超时/已答过。
 pub fn resolve(id: &str, approved: bool) -> bool {
+    resolve_choice(id, if approved { "allow" } else { "deny" })
+}
+
+/// 三选一卡的回执（§2.3 第二梯队）：词表外的一律⛔ 结算（那颗挂在屏上超时按拒——⛔ 把垃圾串当答案）。
+pub fn resolve_choice(id: &str, choice: &str) -> bool {
+    if !["allow", "deny", "session", "permanent"].contains(&choice) {
+        return false;
+    }
     match PENDING.lock() {
         Ok(mut m) => match m.remove(id) {
-            Some(tx) => tx.send(approved).is_ok(),
+            Some(tx) => tx.send(choice.to_string()).is_ok(),
             None => false,
         },
         Err(_) => false,
@@ -189,6 +222,39 @@ mod tests {
     #[test]
     fn late_or_unknown_resolve_is_not_found() {
         assert!(!resolve("deadbeef", true), "没这颗在途＝摘不到（SPA 迟到的点击＝NOT_FOUND 真话）");
+    }
+
+    /// §2.3 第二梯队：三选一卡（工程外 ask 档）的 verdict 域——事件体带 choices 与 outside；
+    /// 三颗词各归各的答案；词表外的串⛔ 结算（挂在屏上超时按拒）；同一颗 RPC 的二值旧形照走。
+    #[test]
+    fn outside_three_choice_carries_choices_and_settles_per_word() {
+        let (idtx, idrx) = std::sync::mpsc::channel::<String>();
+        let seen = std::sync::Arc::new(Mutex::new(Vec::<Value>::new()));
+        let s = seen.clone();
+        let h = thread::spawn(move || request_verdict_blocking(
+            "fs.rename", &json!({ "kind": "none" }), Some("D:/scratch/x.v"), Some(&["session", "permanent", "deny"]),
+            Duration::from_secs(5), &move |ev| {
+                idtx.send(ev["approvalId"].as_str().unwrap().to_string()).unwrap();
+                s.lock().unwrap().push(ev.clone());
+            }));
+        let id = idrx.recv_timeout(Duration::from_secs(5)).expect("notify 没把事件交出来");
+        let ev = &seen.lock().unwrap()[0];
+        assert_eq!(ev["choices"], json!(["session", "permanent", "deny"]), "三选一卡的词表: {ev}");
+        assert_eq!(ev["outside"], json!("D:/scratch/x.v"), "工程外目标行＝纯路径串（句子归卡的 t()）: {ev}");
+        assert!(!resolve_choice(&id, "maybe"), "词表外的串⛔ 结算（那颗卡还在等）");
+        assert!(resolve_choice(&id, "session"), "本会话允许＝结算成功");
+        assert_eq!(h.join().unwrap(), "session");
+        // 二值旧形照走：resolve(id,bool) 映射进同一域
+        let (idtx2, idrx2) = std::sync::mpsc::channel::<String>();
+        let h2 = thread::spawn(move || request_verdict_blocking("fs.delete", &json!({}), Some("D:/x"), None,
+            Duration::from_secs(5), &move |ev| { let _ = idtx2.send(ev["approvalId"].as_str().unwrap().to_string()); }));
+        let id2 = idrx2.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(resolve(&id2, true), "二值旧形（RPC #18 不变）");
+        assert_eq!(h2.join().unwrap(), "allow");
+        // 超时＝deny（fail-closed，三选一同一颗帽）
+        let quiet = request_verdict_blocking("fs.move", &json!({}), Some("D:/y"), Some(&["session", "permanent", "deny"]),
+            Duration::from_millis(150), &|_| {});
+        assert_eq!(quiet, "deny", "超时必须读成拒，⛔ 读成默认放行");
     }
 
     /// R224／#143 下半＋#162：审批事实的**成对判**——同一份 `shared/approvalFactsFixtures.json`
