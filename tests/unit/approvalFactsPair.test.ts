@@ -59,11 +59,14 @@ describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实
     // 现读＝契约那三颗在扩展壳全在册；颗数棘轮：谁放开或新加一颗 `requiresApproval`，
     // 先把名册、镜像与夹具同批改了，再来动这两颗数。
     expect(needing, '扩展壳要点头的在册工具（先确认本臂跑在非零档上）')
-      .toEqual(['fs.appendTextFile', 'fs.delete', 'fs.writeTextFile', 'host.importLegacyData', 'sys.exec']);   // N4（2026-11-04）起五颗
+      .toEqual(['fs.appendTextFile', 'fs.writeTextFile', 'host.importLegacyData', 'sys.exec']);   // 2026-11-04 松绑：fs.delete 摘静态档（快照兜底免弹），降级/工程外仍走 approvalWhen 动态审批
     const missing = needing.filter((id) => !APPROVAL_FACT_TOOLS.includes(id));
     expect(missing, `这些工具要人点头却⛔ 事实形＝看不见目标的允许票：${missing.join(', ')}`).toEqual([]);
-    const extra = APPROVAL_FACT_TOOLS.filter((id) => c.tools[id]?.requiresApproval !== true);
-    expect(extra, `这些工具⛔ 要点头却有事实形＝走不到的死文案：${extra.join(', ')}`).toEqual([]);
+    // extra 判据扩（松绑日）：静态档摘了的工具若仍被 approvalWhen 动态弹窗消费（降级/工程外），
+    // 它的事实形⛔ 是死文案——认动态消费面，其余照旧拦死文案。
+    const dynamicConsumers = new Set(listTools().filter((x) => x.approvalWhen).map((x) => x.id));
+    const extra = APPROVAL_FACT_TOOLS.filter((id) => c.tools[id]?.requiresApproval !== true && !dynamicConsumers.has(id));
+    expect(extra, `这些工具⛔ 要点头也没动态审批消费面却有事实形＝走不到的死文案：${extra.join(', ')}`).toEqual([]);
     expect([...APPROVAL_FACT_TOOLS].sort(), '名册颗数（变了就同批改镜像与夹具）').toEqual(['fs.appendTextFile', 'fs.delete', 'fs.writeTextFile', 'host.importLegacyData', 'sys.exec']);   // N4 起五颗；appendTextFile 桌面无册＝镜像免分支（approvalFacts.ts 头注）
   });
 

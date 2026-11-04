@@ -320,6 +320,11 @@ export const EN: Record<string, string> = {
   // ===== 2026-11-04 逃生舱动态审批（D1-改 R3：工程外破坏性操作逐枪要人点头） =====
   '目标在工程外（逃生舱）：{detail}': 'Target is OUTSIDE the project (escape hatch): {detail}',
 
+  // ===== 2026-11-04 工程内松绑：fs.delete 快照降级弹窗句 =====
+  '快照不可用：{why}——删这颗没有回退网兜底': 'Snapshot unavailable: {why} — deleting this has no rollback net',
+  '删除文件/目录（进回收站）；指向被删内容的绑定/电路名单随清（G1 双路）。工程内免逐次弹窗——前提是删除前已打快照（.vv/snapshots 留版）；快照不可用（二进制/超 2MB/读不动/目录含非常规成员）降级为仍需确认。工程外走三档（ask 弹授权／auto 逐枪点头／full 免问），回包 snapshot=留版槽号。':
+    'Delete a file/folder (goes to the recycle bin); bindings and circuit names pointing at it get cleaned up (G1). Inside the project there is no per-shot approval — provided a snapshot is taken first (.vv/snapshots). When the snapshot is unavailable (binary / over 2MB / unreadable / folder with non-regular members) it degrades back to per-shot confirmation. Outside the project the three tiers apply (ask = authorization prompt / auto = per-shot nod / full = no asking). The reply carries snapshot = the slot number.',
+
   // ===== 2026-11-04 三档口径（ask/auto/full）：逃生舱三选一授权弹窗 =====
   '本会话允许': 'Allow for this session',
   '永久允许': 'Always allow',

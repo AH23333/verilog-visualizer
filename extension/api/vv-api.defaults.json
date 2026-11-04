@@ -191,8 +191,7 @@
         "mcp"
       ],
       "ref": "verilogViz.deleteFile",
-      "returns": "ok:true",
-      "requiresApproval": true,
+      "returns": "ok:true, snapshot:number|null, snapshotDegraded?:string",
       "since": "0.2.0"
     },
     "fs.duplicateFile": {

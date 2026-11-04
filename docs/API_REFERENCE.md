@@ -32,7 +32,7 @@
 | `fs.copyPath` | Copy path | read | none | ui | — | `verilogViz.copyPath` | 0.2.0 |
 | `fs.createFile` | Create file | file-write | file-write | ui/mcp | — | `verilogViz.newVerilogFile` | 0.2.0 |
 | `fs.createFolder` | Create folder | file-write | file-write | ui/mcp | — | `verilogViz.newSandboxFolder` | 0.2.0 |
-| `fs.delete` | Delete | file-write | file-write | ui/mcp | **HITL** | `verilogViz.deleteFile` | 0.2.0 |
+| `fs.delete` | Delete | file-write | file-write | ui/mcp | — | `verilogViz.deleteFile` | 0.2.0 |
 | `fs.duplicateFile` | Duplicate file | file-write | file-write | ui/mcp | — | `verilogViz.duplicateFile` | 0.2.0 |
 | `fs.duplicateFolder` | Copy folder | file-write | file-write | ui/mcp | — | `verilogViz.duplicateFolder` | 0.2.0 |
 | `fs.import` | Import files | file-write | file-write | ui/mcp | — | `verilogViz.importFiles` | 0.2.0 |
@@ -533,7 +533,7 @@ uri:string
 
 ### `fs.delete` — Delete
 
-Deletes a file/folder (to trash); bindings/circuits lists pointing at the deleted content are cleaned along (G1 both paths). requiresApproval: non-interactive callers (agents) need HITL approval.
+Delete a file/folder (goes to the recycle bin); bindings and circuit names pointing at it get cleaned up (G1). Inside the project there is no per-shot approval — provided a snapshot is taken first (.vv/snapshots). When the snapshot is unavailable (binary / over 2MB / unreadable / folder with non-regular members) it degrades back to per-shot confirmation. Outside the project the three tiers apply (ask = authorization prompt / auto = per-shot nod / full = no asking). The reply carries snapshot = the slot number.
 
 ```json
 {
@@ -553,7 +553,7 @@ Deletes a file/folder (to trash); bindings/circuits lists pointing at the delete
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-ok:true
+ok:true, snapshot:number|null, snapshotDegraded?:string
 ```
 
 ### `fs.duplicateFile` — Duplicate file

@@ -63,8 +63,9 @@ export interface ToolDef {
    *  ＝这一枪也要弹同一颗 modal；undefined＝静态档说了算。复用执行器那颗统一弹窗/同一条审计/
    *  同一颗 NOT_APPROVED 码——⛔ 第三套审批（三套＝三副脸，agent 学不动）。
    *  二改（同日缺省禁止口径）：返回 `{ outside }`＝逃生舱授权弹窗（本会话允许/永久允许/拒绝三选一，
-   *  执行器统一出）；返回 `{ note }` 或字符串＝原两钮警示弹窗。 */
-  approvalWhen?: (context: vscode.ExtensionContext, args: Record<string, unknown>) => string | { note?: string; outside?: string } | undefined;
+   *  执行器统一出）；返回 `{ note }` 或字符串＝原两钮警示弹窗。
+   *  可异步（快照预检等读盘判定要读盘——执行器一律 await；同步返回值照常）。 */
+  approvalWhen?: (context: vscode.ExtensionContext, args: Record<string, unknown>) => string | { note?: string; outside?: string } | undefined | Promise<string | { note?: string; outside?: string } | undefined>;
 }
 
 const registry = new Map<string, ToolDef>();
@@ -207,7 +208,7 @@ export async function executeTool(
   // 动态审批（逃生舱三件套之三）：approvalWhen 折出一句警示＝这一枪也要人点头——
   // 与静态 requiresApproval 同一颗 modal、同一条审计、同一颗 NOT_APPROVED（⛔ 第三套）。
   // 二改（缺省禁止口径）：ask.outside 在场＝逃生舱授权弹窗（本会话允许/永久允许/拒绝三选一）。
-  const askRaw = def.approvalWhen?.(context, args);
+  const askRaw = await def.approvalWhen?.(context, args);
   const ask = typeof askRaw === 'string' ? { note: askRaw } : askRaw;
   if ((ct.requiresApproval || ask) && !isOwnUi) {
     // 先说"这次动的是哪一颗"，再说"这类工具是什么"——只念 description 的那版让用户点对一颗看不见目标的允许票。

@@ -3444,29 +3444,32 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
   });
 
   it('闸④ HITL：requiresApproval(fs.delete) 非交互 → 弹审批；拒绝=[API_NOT_APPROVED] ⛔ 动盘，批准=真删+绑定随清', async () => {
+    // 2026-11-04 松绑迁移：fs.delete 静态强制审批摘除——工程内删除免弹的前提是快照兜底。
+    // 本格改钉降级面：档不在盘上（快照留不了版）＝降级为仍需确认，闸④ 同一脸（非交互＝弹审批）。
     await boot({ folders: ['D:/p'], seed: {
       'D:/p/.verilogviz.json': JSON.stringify({ bindings: { main: 'main.djs' } }),
-      'D:/p/main.djs': '{"cells":[]}',
+      // main.djs 有意不落盘＝快照预检读不动＝降级
     } });
     const { executeTool } = await import('../../extension/src/toolRegistry');
     const agent = { surface: 'ui' as const, subject: 'agent', interactive: false };
     vscode.state.modalChoice = undefined;
     await expect(executeTool(ctx(PROD) as never, agent, 'fs.delete', { uri: 'D:/p/main.djs' })).rejects.toThrow(/\[API_NOT_APPROVED\]/); // v2hint闸④
     { const e4: any = await executeTool(ctx(PROD) as never, agent, 'fs.delete', { uri: 'D:/p/main.djs' }).catch((x: any) => x); expect(String(e4.hint)).toContain('sys.readAudit'); }
-    expect(has('D:/p/main.djs')).toBe(true);             // ⛔ 未批准不得动盘
+    expect(readMetaFile('D:/p/.verilogviz.json').bindings).toEqual({ main: 'main.djs' });   // ⛔ 未批准不得动账
     vscode.state.modalChoice = '允许';
     await executeTool(ctx(PROD) as never, agent, 'fs.delete', { uri: 'D:/p/main.djs' });
-    expect(has('D:/p/main.djs')).toBe(false);
-    expect(readMetaFile('D:/p/.verilogviz.json').bindings).toEqual({});
+    expect(readMetaFile('D:/p/.verilogviz.json').bindings).toEqual({});   // 批准＝真删（档本不在）＋绑定随清
   });
 
   it('自检·HITL 防伪造：自报 interactive:true 的非 ui 身份⛔ 绕过审批（豁免=三条件齐验）', async () => {
+    // 2026-11-04 松绑迁移：fs.delete 工程内已免弹（快照兜底）＝当不了本格证人；换仍有静态档的
+    // fs.writeTextFile 钉同一族（伪造交互面⛔ 绕过审批）。
     await boot({ folders: ['D:/p'], seed: { 'D:/p/main.djs': '{"cells":[]}' } });
     const { executeTool } = await import('../../extension/src/toolRegistry');
     const forger = { surface: 'ui' as const, subject: 'agent', interactive: true };   // 伪造交互
     vscode.state.modalChoice = undefined;
-    await expect(executeTool(ctx(PROD) as never, forger, 'fs.delete', { uri: 'D:/p/main.djs' })).rejects.toThrow(/\[API_NOT_APPROVED\]/);
-    expect(has('D:/p/main.djs')).toBe(true);             // ⛔ 伪造身份不得动盘
+    await expect(executeTool(ctx(PROD) as never, forger, 'fs.writeTextFile', { uri: 'D:/p/new.v', content: 'module n; endmodule\n' })).rejects.toThrow(/\[API_NOT_APPROVED\]/);
+    expect(has('D:/p/new.v'), '⛔ 伪造身份不得动盘').toBe(false);
   });
 
   it('自检·空 uri 实参当场拒（argUri 守卫；⛔ Uri.file(\'\') 双界形状不可靠）', async () => {
@@ -3782,16 +3785,17 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     //   新增带路径实参的工具拿路径时两颗 helper 并排（argUri／argUriScoped），默认该吃这颗；
     //   裸吃 argUri ＝绕过黑名单与开关。fs.writeTextFile 走 writeSourceText 自带的射程纪律（R190），不在此册。
     const src = fs.readFileSync(path.join(ROOT, 'extension/src/toolsFs.ts'), 'utf8');
-    const SCOPED = ['fs.rename', 'fs.move', 'fs.duplicateFile', 'fs.duplicateFolder', 'fs.import', 'fs.createFile', 'fs.createFolder'];
+    // 松绑日（2026-11-04）：fs.delete 静态档摘除后同样吃分域判定（三档执行面兜底）＝入册第八颗
+    const SCOPED = ['fs.rename', 'fs.move', 'fs.delete', 'fs.duplicateFile', 'fs.duplicateFolder', 'fs.import', 'fs.createFile', 'fs.createFolder'];
     for (const id of SCOPED) {
       const seg = src.split(`id: '${id}'`)[1]?.split("registerTool({")[0] ?? '';
       expect(seg, `${id} 的注册段找不到（名册钉失效）`).toBeTruthy();
       expect(seg, `${id} 的 handler 没吃 argUriScoped＝分域判定被绕过`).toContain('argUriScoped(');
     }
-    // 颗数对账：handler 8 处吃执行面 argUriScoped（fs.move 判 src＋destDir 两颗）＋ approvalWhen 8 处
-    // 吃只折不拒的 argUriScopeOf（七颗全挂钩：rename 1／move 2／import 1／duplicate 2／create 2）——少一处当场红
-    expect(src.match(/argUriScoped\(/g)?.length, 'handler 执行面颗数变了').toBe(8);
-    expect(src.match(/argUriScopeOf\(/g)?.length, 'approvalWhen 钩子的分域判定颗数变了').toBe(8);
+    // 颗数对账：handler 9 处吃执行面 argUriScoped（fs.move 判 src＋destDir 两颗；松绑日 fs.delete 入册）＋
+    // approvalWhen 9 处吃只折不拒的 argUriScopeOf（八颗全挂钩：rename 1／move 2／delete 1／import 1／duplicate 2／create 2）——少一处当场红
+    expect(src.match(/argUriScoped\(/g)?.length, 'handler 执行面颗数变了').toBe(9);
+    expect(src.match(/argUriScopeOf\(/g)?.length, 'approvalWhen 钩子的分域判定颗数变了').toBe(9);
   });
 
   it('自检·D1-改 R2：工程外操作必须让用户看见——界面提示含完整路径与工具名＋审计账落「工程外」标记（⛔ 只写日志不提示）', async () => {
@@ -3875,11 +3879,21 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect(String(inside?.uri)).toContain('top2.v');
     expect(vscode.state.warnMessages.length, '工程内 rename 不该惊动审批').toBe(warns3);
 
-    // ④静态档照旧：fs.delete（requiresApproval:true 那颗）在工程内也照弹——动态钩子⛔ 挤占既有纪律
+    // ④fs.delete 工程内（2026-11-04 松绑）：快照可用＝免弹直删（静态强制审批摘除＝快照网兜着）——
+    //   top2.v 在盘上、文本、帽内＝快照留版 → 零弹窗；且快照里确有被删内容的副本
     const warns4 = vscode.state.warnMessages.length;
-    const del = await grab('fs.delete', { uri: 'D:/p/top2.v' });
-    expect(del.err?.code, '静态审批档被动态钩子挤掉').toBe('NOT_APPROVED');
-    expect(vscode.state.warnMessages.length).toBeGreaterThan(warns4);
+    const del: any = await grab('fs.delete', { uri: 'D:/p/top2.v' });
+    expect(del.err, '工程内可快照的删除不许再逐次弹窗').toBeUndefined();
+    expect(vscode.state.warnMessages.length, '工程内删除（快照在手）弹窗＝松绑没松到').toBe(warns4);
+    expect(del.ok?.snapshot, '回包要交出留版槽号').toBeGreaterThanOrEqual(1);
+    const snapKey = [...vscode.state.files.keys()].find((k) => k.includes('/.vv/snapshots/') && k.endsWith('/top2.v'));
+    expect(snapKey, '快照槽里没有被删内容的副本＝免弹窗的前提不成立').toBeTruthy();
+    expect(new TextDecoder().decode(vscode.state.files.get(snapKey!)!)).toContain('module top');
+    // 降级面：快照不可用（档不在盘上）＝逐枪确认回来
+    const w5 = vscode.state.warnMessages.length;
+    const ghost = await grab('fs.delete', { uri: 'D:/p/nope.v' });
+    expect(ghost.err?.code, '快照不可用还免弹＝回退网有洞').toBe('NOT_APPROVED');
+    expect(vscode.state.warnMessages.slice(w5).join('\n')).toContain('快照不可用');
   });
 
   it('自检·逃生舱三档（反向自证四例）：ask 弹确认能记本会话；auto 不问但入账；full 任意路径（含黑名单）只记账；工程内全程不弹窗', async () => {
@@ -3950,6 +3964,34 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
       expect(inside.err, `工程内在 ${tier} 档被拦＝项目内被加了围栏`).toBeUndefined();
       expect(vscode.state.warnMessages.length, `工程内在 ${tier} 档弹窗＝项目内被惊动`).toBe(w4);
     }
+  });
+
+  it('自检·fs.delete 工程外三档：ask 弹授权／auto 逐枪点头／full 免问（静态审批摘除后破坏性由动态钩子接管）', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/.vv/keep.txt': 'x', 'D:/other/a.v': 'module a; endmodule\n', 'D:/other/b.v': 'module b; endmodule\n', 'D:/other/c.v': 'module c; endmodule\n' } });
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const c = ctx(PROD) as never;
+    const AGENT = { surface: 'mcp', subject: 'agent', interactive: false } as const;
+    const grab = (args: Record<string, unknown>): Promise<{ ok?: any; err?: any }> =>
+      executeTool(c, AGENT, 'fs.delete', args).then((r) => ({ ok: r }), (e) => ({ err: e }));
+
+    // ask 档（缺省）：工程外删除＝三选一授权弹窗，无人点＝NOT_APPROVED
+    const r1 = await grab({ uri: 'D:/other/a.v' });
+    expect(r1.err?.code).toBe('NOT_APPROVED');
+    expect(vscode.state.warnMessages.join('\n')).toContain('要动工程外目标');
+
+    // auto 档：破坏性逐枪点头（工程外 delete＝破坏，与 rename/move/import 同档）
+    vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = 'auto';
+    const r2 = await grab({ uri: 'D:/other/b.v' });
+    expect(r2.err?.code, 'auto 档工程外删除⛔ 免弹（破坏性是逐枪面，⛔ 混进常规免问）').toBe('NOT_APPROVED');
+    expect(vscode.state.warnMessages.join('\n')).toContain('目标在工程外');
+
+    // full 档：免问直删＋回包交出快照槽号（⛔ 静态审批的鬼魂复活）
+    vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = 'full';
+    const w3 = vscode.state.warnMessages.length;
+    const r3 = await grab({ uri: 'D:/other/c.v' });
+    expect(r3.err, 'full 档工程外删除必须直做').toBeUndefined();
+    expect(vscode.state.warnMessages.length, 'full 档零弹窗').toBe(w3);
+    expect(r3.ok?.snapshot, '根外删除＝快照透传（那颗⛔ 是本工程账）＝null——回包要照实说').toBeNull();
   });
 
   it('自检·N4：fs.appendTextFile——追加不覆盖／超帽拒／并发两枪不互踩／与 write 同一套射程纪律', async () => {

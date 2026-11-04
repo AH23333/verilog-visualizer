@@ -23,7 +23,10 @@ export const APPROVAL_NAME_CAP = 8;
 /** 本档备了事实形的工具 id（名册判据吃它；与契约 `requiresApproval:true` 那颗轴对账）。
  *  ⚠ `fs.appendTextFile`（2026-11-04 N4）只活在**扩展壳**——桌面 MCP 注册表没这颗（与 fs.delete
  *  同款先例："桌面⛔ 实现＝不入册"），Rust 镜像 `approval.rs::facts_for` 无需分支、
- *  成对夹具暂不加案例（加了＝迫使 Rust 为一个桌面不存在的调用面写分支）。 */
+ *  成对夹具暂不加案例（加了＝迫使 Rust 为一个桌面不存在的调用面写分支）。
+ *  ⚠ `fs.delete`（2026-11-04 松绑）：静态档摘了（工程内删除＝快照兜底免弹），但事实形**留着**——
+ *  降级（快照不可用）与工程外 auto 档的动态审批弹窗还在念它（名册钉认 `approvalWhen` 消费面，
+ *  ⛔ 当死文案摘）。 */
 export const APPROVAL_FACT_TOOLS: readonly string[] = ['fs.writeTextFile', 'fs.appendTextFile', 'fs.delete', 'host.importLegacyData', 'sys.exec'];
 
 export type ApprovalFacts =

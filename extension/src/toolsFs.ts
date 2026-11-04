@@ -9,7 +9,7 @@ import * as vscode from 'vscode';
 import { registerTool, argUri, argUriScoped, argUriScopeOf, assertNotDisaster, outsideMark, outsidePermNow, ToolError } from './toolRegistry';
 import { broadcastBindingsChanged, projectRoot } from './dispatch';
 import { rootRel } from './verilogDomain';
-import { writeWithSnapshotFs } from './snapshots';   // R280／#179
+import { writeWithSnapshotFs, snapshotBeforeDelete, collectDeleteSnapshot } from './snapshots';   // R280／#179＋删除留版（2026-11-04）
 import { isExcludedDirName } from '../../shared/projectScan';
 import {
   moveToFile, renameEntry, deleteEntry, importFromUris, duplicateFile, duplicateFolder,
@@ -93,12 +93,31 @@ export function registerFilesystemTools(): void {
   });
 
   registerTool({
-    id: 'fs.delete', title: '删除', description: '删除文件/目录（进回收站）；指向被删内容的绑定/电路名单随清（G1 双路）。requiresApproval：非交互调用方（agent）须 HITL 批准。',
+    id: 'fs.delete', title: '删除', description: '删除文件/目录（进回收站）；指向被删内容的绑定/电路名单随清（G1 双路）。工程内免逐次弹窗——前提是删除前已打快照（.vv/snapshots 留版）；快照不可用（二进制/超 2MB/读不动/目录含非常规成员）降级为仍需确认。工程外走三档（ask 弹授权／auto 逐枪点头／full 免问），回包 snapshot=留版槽号。',
     schema: { type: 'object', properties: { uri: { type: 'string', description: '待删除的文件/目录' } }, required: ['uri'] },
+    // 三档＋降级预检（2026-11-04 用户拍板）：工程内静态强制审批摘除——快照网兜着才免弹；
+    // 快照留不了版＝降级仍需确认（同一颗 modal，⛔ 第三套）。
+    approvalWhen: async (ctx, a) => {
+      const s = argUriScopeOf(a.uri, projectRoot(ctx));
+      assertNotDisaster(s, 'fs.delete');
+      const perm = outsidePermNow();
+      if (s.outside) {
+        if (perm === 'full') return undefined;
+        if (perm === 'ask') return { outside: s.rel };
+        return { note: t('目标在工程外（逃生舱）：{detail}', { detail: `删除 ${s.rel}（进回收站）` }) };   // auto：破坏性逐枪
+      }
+      const { degraded } = await collectDeleteSnapshot(s.uri, rootRel(projectRoot(ctx), s.uri).split('/'));
+      if (degraded) return { note: t('快照不可用：{why}——删这颗没有回退网兜底', { why: degraded }) };
+      return undefined;   // 工程内＋快照可用＝免弹
+    },
     handler: async (ctx, a) => {
-      await deleteEntry(ctx, argUri(a.uri, projectRoot(ctx)));
+      const scope = argUriScoped(a.uri, projectRoot(ctx), 'fs.delete');
+      // 先留版再删（免弹窗的前提）；降级情形（approvalWhen 没拦到的路径＝isOwnUi 豁免/直调）也照删——
+      // 那些路径有人在场，回包 degraded 说透（⛔ 静默没网兜底）。
+      const shot = await snapshotBeforeDelete(scope.uri);
+      await deleteEntry(ctx, scope.uri);
       broadcastBindingsChanged();
-      return { ok: true };
+      return { ok: true, snapshot: shot.seq, ...(shot.degraded ? { snapshotDegraded: shot.degraded } : {}), ...outsideMark(scope) };
     },
   });
 

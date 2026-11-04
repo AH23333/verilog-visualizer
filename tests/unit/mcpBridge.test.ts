@@ -270,9 +270,11 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(g.ok).toBe(true);
     expect(JSON.stringify(g.result)).toContain('adder.v');
   });
-  it('fs.delete（HITL）在 mcp 面：面闸开放后审批闸生效——非交互调用＝NOT_APPROVED', async () => {
+  it('fs.delete 在 mcp 面（2026-11-04 松绑后）：快照不可用的工程内删除＝降级仍需确认（NOT_APPROVED）', async () => {
+    // x.v 不在盘上＝快照留不了版（读不动）→ 降级为逐枪确认——工程内免弹的前提（快照兜底）不成立
     const r = await line({ id: 3, tool: 'fs.delete', args: { uri: 'D:/p/x.v' } });
-    expect(r.code).toBe('NOT_APPROVED');
+    expect(r.code, '快照不可用还静默免弹＝回退网有洞').toBe('NOT_APPROVED');
+    expect(vscode.state.warnMessages.join('\n')).toContain('快照不可用');
   });
   it('未登记工具＝NOT_REGISTERED（registry∧契约双查）', async () => {
     const r = await line({ id: 4, tool: 'nope.such', args: {} });

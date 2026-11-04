@@ -861,7 +861,10 @@ mod tests {
         let appr: Vec<String> = tools.iter()
             .filter(|(_, t)| t["requiresApproval"].as_bool() == Some(true))
             .map(|(k, _)| k.clone()).collect();
-        assert_eq!(appr.len(), 5, /* R250/#176：三颗＋sys.exec（T3 逃生舱，R197 那族的正主）＝四颗；N4：＋fs.appendTextFile（追加落盘，与 writeTextFile 同口径要点头）＝五颗 */ "要点头的颗数变了");
+        // 2026-11-04 工程内松绑（用户拍板）：fs.delete 摘静态强制审批——工程内删除免弹窗的前提是
+        // 删除前打快照（snapshots.ts snapshotBeforeDelete）；快照不可用/工程外破坏性仍走动态审批
+        // （approvalWhen），不在本钉的静态档射程。＝五颗减回四颗。
+        assert_eq!(appr.len(), 4, /* R250/#176：三颗＋sys.exec（T3 逃生舱，R197 那族的正主）；N4：＋fs.appendTextFile；2026-11-04 松绑：−fs.delete（工程内删除＝快照兜底免弹） */ "要点头的颗数变了");
         assert_eq!(tools["host.copyToSandbox"]["surfaces"].as_array().unwrap().len(), 2);
         // N5（2026-11-04）：mcp 面开给 agent 现读设置（只读幂等，perm=read/sideEffects=none/idempotent）。
         // 桌面 MCP 注册表无此颗臂＝桌面 mcp 面仍⛔ 打（域外挂账）；差异由 tauriMirror 单向钉
