@@ -360,16 +360,34 @@ pub struct CheckpointView {
     pub why: Option<String>,
     /// 会话档可退（检查点属于当前 sidecar 的 server 会话；重启换会话＝false）
     pub session_alive: bool,
+    /// sidecar 在跑否（批②第三块：不在跑时名册仍读得到——会话档按钮标题照实说
+    /// 「点下现场拉起并续上」，而不是装死）
+    pub sidecar_up: bool,
 }
 
-/// tauri command：检查点名册（新→旧）。sidecar 未起＝空（检查点随对话记，没对话没有根——
-/// 批③会话恢复落地后再补「冷启动也读得到」）。
+/// tauri command：检查点名册（新→旧）。`root`＝前端从 status.projectRoot 带来的工程根
+/// （批②第三块：sidecar 没起时名册也读得到——sidecar 单例不在就按给的根读盘；
+/// 都不给＝空名册）。session_alive 只在 sidecar 在跑且同根时可判（否则如实 false＋sidecar_up=false）。
 #[tauri::command]
-pub fn agent_oc_checkpoints() -> Vec<CheckpointView> {
-    let guard = OC.lock().unwrap_or_else(|p| p.into_inner());
-    let Some(s) = guard.as_ref() else { return vec![] };
-    let root = s.root.clone();
-    let cur_oc = s.oc_session.lock().unwrap_or_else(|p| p.into_inner()).clone();
+pub fn agent_oc_checkpoints(root: Option<String>) -> Vec<CheckpointView> {
+    let (side_root, cur_oc) = {
+        let guard = OC.lock().unwrap_or_else(|p| p.into_inner());
+        match guard.as_ref() {
+            Some(s) => (
+                Some(s.root.clone()),
+                s.oc_session.lock().unwrap_or_else(|p| p.into_inner()).clone(),
+            ),
+            None => (None, String::new()),
+        }
+    };
+    let root = root
+        .map(PathBuf::from)
+        .or(side_root.clone())
+        .unwrap_or_else(|| PathBuf::from(""));
+    if root.as_os_str().is_empty() {
+        return vec![];
+    }
+    let sidecar_up_here = side_root.as_ref().map(|r| r == &root).unwrap_or(false);
     let mut list = crate::agent_checkpoint::load_checkpoints(&root);
     list.sort_by(|a, b| b.id.cmp(&a.id));
     list.iter()
@@ -380,7 +398,8 @@ pub fn agent_oc_checkpoints() -> Vec<CheckpointView> {
             prompt: c.prompt.clone(),
             code_available: c.sha.is_some(),
             why: c.why.clone(),
-            session_alive: !c.oc_session.is_empty() && c.oc_session == cur_oc,
+            session_alive: sidecar_up_here && !c.oc_session.is_empty() && c.oc_session == cur_oc,
+            sidecar_up: sidecar_up_here,
         })
         .collect()
 }
@@ -390,16 +409,36 @@ pub fn agent_oc_checkpoints() -> Vec<CheckpointView> {
 ///  · 仅会话／两者＝先挂账（PENDING_RESTORE）再发 revert——恢复必须排在 revert **之后**
 ///    （opencode 会连带还原文件），落定由读线程合并 rewound 事件上屏，所以返回值是「已发出」。
 /// 仅会话的挂账树＝现捕 T0（保现文）；两者的挂账树＝检查点影子 sha。
+/// 批②第三块：`root` 由前端带（status.projectRoot）；会话档需要 sidecar 时**现场拉起**
+/// （ensure——sidecar 启动即从 opencode 磁盘存储续上同一会话，重启后回滚照样成立）。
 #[tauri::command]
-pub fn agent_oc_rewind(app: AppHandle, id: u64, mode: String) -> Result<String, String> {
+pub fn agent_oc_rewind(app: AppHandle, root: Option<String>, id: u64, mode: String) -> Result<String, String> {
     if !["session", "code", "both"].contains(&mode.as_str()) {
         return Err(format!("agent_oc_rewind：mode 只认 session/code/both，交回的是 {mode}"));
     }
-    let (root, cur_oc) = {
+    let root = root
+        .map(PathBuf::from)
+        .or_else(|| {
+            OC.lock().unwrap_or_else(|p| p.into_inner()).as_ref().map(|s| s.root.clone())
+        })
+        .ok_or_else(|| "opencode 还没跑起来，也没给工程根——先发起一轮对话".to_string())?;
+    // 代码档不依赖 sidecar；会话档需要它（现场拉起＝批③ 的 resume 会把同一会话续回来）
+    if mode != "code" {
+        ensure(&app, &root)?;
+    }
+    let cur_oc = {
         let guard = OC.lock().unwrap_or_else(|p| p.into_inner());
         match guard.as_ref() {
-            Some(s) => (s.root.clone(), s.oc_session.lock().unwrap_or_else(|p| p.into_inner()).clone()),
-            None => return Err("opencode 还没跑起来——检查点随对话记，先发起一轮对话".to_string()),
+            Some(s) => {
+                if s.root != root {
+                    return Err(format!(
+                        "sidecar 在看另一个工程（{}）——先在那个窗口里发一句话把 sidecar 换过来",
+                        s.root.display()
+                    ));
+                }
+                s.oc_session.lock().unwrap_or_else(|p| p.into_inner()).clone()
+            }
+            None => String::new(), // 仅代码档：sidecar 不在也照样退（git 影子面自足）
         }
     };
     let list = crate::agent_checkpoint::load_checkpoints(&root);
