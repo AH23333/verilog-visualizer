@@ -237,7 +237,9 @@ process.stdin.on('data', async (chunk) => {
           }
           reply(id, r.ok
             ? { content: [{ type: 'text', text: JSON.stringify(r.result, null, 2) }] }
-            : { content: [{ type: 'text', text: `[${r.code}] ${r.message}（traceId=${r.traceId || '-'}）` }], isError: true });
+            // D5：下游信封的 hint（错误契约 v2"去哪修"那句，R305 起扩展侧恒带）必须到 agent 手里——
+            // 旧形只拼 code+message+traceId，hint 整颗丢在桥这侧＝agent 被拒了不知道下一步打哪颗。
+            : { content: [{ type: 'text', text: `[${r.code}] ${r.message}（traceId=${r.traceId || '-'}）${r.hint ? `\n→ ${r.hint}` : ''}` }], isError: true });
         } finally { releaseSlot(name); }   // 帽的账恒清：回包/超时/炸都走这里，⛔ 漏放＝名额漏死
       } else if (id !== undefined) {
         replyErr(id, -32601, `方法不支持：${method}`);

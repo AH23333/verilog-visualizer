@@ -637,6 +637,49 @@ describe('D4／D5（2026-11-04 审计）：元数据缓存自愈与拒单 hint �
       server.close();
     }
   }, 20000);
+
+  it('D5：下游拒单信封里的 hint 必须拼到 agent 读的那段 text（错误契约 v2"去哪修"不许丢在桥上）', async () => {
+    const req = createRequire(path.join(ROOT, 'noop.js'));
+    const { pipeNameFor } = req(BRIDGE) as { pipeNameFor: (p: string) => string };
+    const project = path.resolve(os.tmpdir(), 'vv-d5-bridge-hint-proj');
+    const server = net.createServer((sock) => {
+      sock.on('error', () => { /* 桥掐线＝必然 ECONNRESET */ });
+      sock.on('data', (d) => {
+        let msg: { id: number; tool: string };
+        try { msg = JSON.parse(String(d).split('\n')[0]); } catch { return; }
+        if (msg.tool === 'sys.listTools') { sock.write(JSON.stringify({ id: msg.id, ok: true, result: { tools: [] } }) + '\n'); return; }
+        sock.write(JSON.stringify({ id: msg.id, ok: false, code: 'NOT_GRANTED', message: '档案未授权', traceId: 't-d5', hint: '改 .vv/api.grants.json 把 agent 加进白名单' }) + '\n');
+      });
+    });
+    await new Promise<void>((res, rej) => { server.once('error', rej); server.listen(pipeNameFor(project), () => res()); });
+    const child = spawn(process.execPath, [BRIDGE, '--project', project], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const rows: Row[] = [];
+    let outBuf = '';
+    const got = new Promise<void>((res) => {
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (chunk: string) => {
+        outBuf += chunk;
+        let nl = -1;
+        while ((nl = outBuf.indexOf('\n')) >= 0) {
+          const line = outBuf.slice(0, nl).trim();
+          outBuf = outBuf.slice(nl + 1);
+          if (line) rows.push(JSON.parse(line) as Row);
+        }
+        if (rows.length >= 1) res();
+      });
+    });
+    try {
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'fs.delete', arguments: { uri: 'x.v' } } }) + '\n');
+      await Promise.race([got, new Promise((res) => setTimeout(res, 9000))]);
+      const text = rows[0]?.result?.content?.[0]?.text ?? '';
+      expect(rows[0]?.result?.isError, '拒单那一枪 isError').toBe(true);
+      expect(text, 'code/message/traceId 老三样照在').toContain('[NOT_GRANTED] 档案未授权（traceId=t-d5）');
+      expect(text, 'hint 丢在桥这侧＝agent 被拒了不知道下一步打哪颗（D5 缺陷本体）').toContain('改 .vv/api.grants.json 把 agent 加进白名单');
+    } finally {
+      child.kill();
+      server.close();
+    }
+  }, 20000);
 });
 
 describe('R269／#185：发进包里那颗桥的**入站**分帧＝攒字节到换行才解码・一行有帽（旧形＝`setEncoding` 每块各解一次＋⛔ 帽）', () => {
