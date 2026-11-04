@@ -3972,6 +3972,32 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     }
   });
 
+  it('自检·full 档非阻塞提示：工程外写入成功后恰好 1 条 info（工具名＋完整路径）＋动作照常；ask 档不因它改行为', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/.vv/keep.txt': 'x' } });
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const c = ctx(PROD) as never;
+    const AGENT = { surface: 'mcp', subject: 'agent', interactive: false } as const;
+    const grab = (id: string, args: Record<string, unknown>): Promise<{ ok?: any; err?: any }> =>
+      executeTool(c, AGENT, id, args).then((r) => ({ ok: r }), (e) => ({ err: e }));
+
+    // full 档：工程外写入（盘符根下）成功＋恰好 1 条 info 提示（不弹窗、不阻挡、不改执行结果）
+    vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = 'full';
+    const infoBefore = vscode.state.infoMessages.length;
+    const ok: any = (await grab('fs.createFolder', { dir: 'D:/', name: 'vv-full-note' })).ok;
+    expect(String(ok?.uri), '动作必须照常成功').toContain('vv-full-note');
+    const infos = vscode.state.infoMessages.slice(infoBefore);
+    expect(infos.length, 'full 档工程外成功后必须恰好 1 条 info（⛔ 零＝静默，⛔ 多条＝刷屏）').toBe(1);
+    expect(infos[0]).toContain('fs.createFolder');
+    expect(infos[0], '提示必须含目标完整路径').toContain('D:/vv-full-note');
+
+    // ask 档对照：工程外被拦那一枪弹的是授权 modal（warn 通道）——info 通道零新增（不混通道）
+    delete vscode.state.configValues['verilogViz.mcp.allowOutsideProject'];
+    const ib2 = vscode.state.infoMessages.length;
+    const r = await grab('fs.createFolder', { dir: 'D:/other-x', name: 'y' });
+    expect(r.err?.code).toBe('NOT_APPROVED');
+    expect(vscode.state.infoMessages.slice(ib2), 'ask 档被拦不许发 info（提示是成功动作的标记）').toEqual([]);
+  });
+
   it('自检·fs.delete 工程外三档：ask 弹授权／auto 逐枪点头／full 免问（静态审批摘除后破坏性由动态钩子接管）', async () => {
     await boot({ folders: ['D:/p'], seed: { 'D:/p/.vv/keep.txt': 'x', 'D:/other/a.v': 'module a; endmodule\n', 'D:/other/b.v': 'module b; endmodule\n', 'D:/other/c.v': 'module c; endmodule\n' } });
     const { executeTool } = await import('../../extension/src/toolRegistry');
