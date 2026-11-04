@@ -26,6 +26,7 @@ import { badTypePaths, type SchemaNode } from '../../shared/apiProbe';
 import { verdictFor } from '../../shared/apiVerdicts';
 import { approvalFacts, renderApprovalFacts } from '../../shared/approvalFacts';   // R224／#162：审批那行的事实主人（两壳同吃）
 import { rollbackNoteOf } from '../../shared/rollbackFacts';   // #178 第一件：回退点那句的唯一主人
+import { rootRel } from './verilogDomain';   // argUriInRoot 的根内/根外判据主人（⛔ 第二份 path.relative）
 import { t } from './i18n';
 
 export type ToolSurface = 'ui' | 'rpc' | 'mcp' | 'cli';
@@ -276,4 +277,34 @@ export function argUri(v: unknown, root?: vscode.Uri): vscode.Uri {
   if (abs) return vscode.Uri.file(s.replace(/^\/(?=[a-zA-Z]:[\\/])/, ''));   // fsPath（win 反斜杠 / posix 斜杠 / 桩的 `/d:/…` 全收）
   if (root) return vscode.Uri.joinPath(root, ...s.split(/[\\/]+/).filter((seg) => seg && seg !== '.'));
   return vscode.Uri.file(s);
+}
+
+/** argUri ＋**工程根围栏**（扩展 MCP 面审计 D1，2026-11-04）：`argUri` 只负责"折出一颗 Uri"——
+ *  绝对路径原样放行、`../` 经 joinPath 规范化后真能穿出根，而 fs 写类那一族
+ *  （rename/move/duplicate/import/create，全部 requiresApproval:false＝agent 零人手直达）
+ *  实现体里零 root 判定 ⇒ agent 一发
+ *  `fs.move {src:"C:/Windows/…", destDir:"."}` 就能动工程外的文件。writeSourceText（toolsFs）早就有
+ *  同一道三态拒，本颗把它上提到与 argUri 并排的位置——**任何新增带路径实参的工具拿路径时，
+ *  两颗 helper 并排在眼前，默认该吃这颗**（只改 argUri 一处＝读类工具被误伤＋新工具照旧裸奔）。
+ *  三态（与 rootRel 的口径一一对应）：
+ *    · 工程内 ⇒ 原样放行；
+ *    · 工程外绝对路径 ⇒ BAD_ARGS，明说"绝对路径在工程外"；
+ *    · `../` 相对逃逸 ⇒ BAD_ARGS，明说"穿出工程根"（两种原因⛔ 折成一句泛话，R187 同口径）。
+ *  ⚠ 判据唯一主人＝`rootRel`（根外折回绝对形状）——这里⛔ 再写第二份 path.relative。 */
+export function argUriInRoot(v: unknown, root: vscode.Uri, toolId: string, argName = 'uri'): vscode.Uri {
+  const uri = argUri(v, root);
+  const rel = rootRel(root, uri);
+  const outside = rel.startsWith('..') || rel.startsWith('/') || /^[a-zA-Z]:/.test(rel);
+  if (!outside) return uri;
+  // 分流文案只看原始输入形状（行为判据在上面那颗，唯一）：绝对形打进来的＝"绝对路径在工程外"；
+  // 相对串折到根外的＝"../ 穿越"。abs 形判定与 argUri 内同一颗正则（仅用于选文案，⛔ 影响放行）。
+  const raw = String(v ?? '').trim();
+  const absLike = /^file:\/\//i.test(raw) || /^[a-zA-Z]:[\\/]/.test(raw) || raw.startsWith('\\\\') || raw.startsWith('//')
+    || /^\/[a-zA-Z]:[\\/]/.test(raw) || (process.platform !== 'win32' && raw.startsWith('/'));
+  throw new ToolError('BAD_ARGS',
+    absLike
+      ? `[API_BAD_ARGS] ${toolId} 没动：${argName} 是绝对路径且在工程外（${rel}）`
+      : `[API_BAD_ARGS] ${toolId} 没动：${argName} 借 ../ 穿出工程根（${raw} → ${rel}）`,
+    '',
+    '这颗工具只动当前工程内的文件——给根相对名（如 top.v、tb/counter.v）；要动工程外的文件，先把那个文件夹开成工作区');
 }

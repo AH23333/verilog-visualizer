@@ -3710,6 +3710,60 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     }
   });
 
+  it('自检·D1：七颗写类 fs 工具全表吃工程根围栏（绝对路径＋../ 逃逸全拒，工程内照放；新工具默认继承的源码钉）', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule\n' } });
+    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const c = ctx(PROD) as never;
+    const grab = (id: string, args: Record<string, unknown>): Promise<{ ok?: unknown; err?: any }> =>
+      executeTool(c, CALLER_UI, id, args).then((r) => ({ ok: r }), (e) => ({ err: e }));
+
+    // ①全表拒单：七颗（全部 requiresApproval:false＝agent 零人手直达）逐个用工程外绝对路径打，
+    //   每张脸都得是 BAD_ARGS＋明说"绝对路径在工程外"＋自带 hint（一张放行＝围栏漏一颗）。
+    //   fs.import 那颗围的是 destDir——sources 天然在工程外（语义＝把外部文件复制进来），⛔ 误围。
+    const ABS = 'D:/other';
+    const cases: Array<[string, Record<string, unknown>]> = [
+      ['fs.rename', { uri: `${ABS}/a.v`, newName: 'b.v' }],
+      ['fs.move', { src: `${ABS}/a.v`, destDir: 'D:/p' }],
+      ['fs.move', { src: 'D:/p/top.v', destDir: ABS }],
+      ['fs.duplicateFile', { uri: `${ABS}/a.v` }],
+      ['fs.duplicateFolder', { uri: ABS }],
+      ['fs.import', { destDir: ABS, sources: ['D:/p/top.v'] }],
+      ['fs.createFile', { dir: ABS, name: 'a' }],
+      ['fs.createFolder', { dir: ABS, name: 'a' }],
+    ];
+    for (const [id, args] of cases) {
+      const r = await grab(id, args);
+      expect(r.err?.code, `${id} ${JSON.stringify(args)} 被放行或报错脸（${r.err?.code ?? '成功'}）＝D1 围栏漏这颗`).toBe('BAD_ARGS');
+      expect(String(r.err?.message), `${id} 的拒单没认出"绝对路径在工程外"这张脸`).toContain('绝对路径且在工程外');
+      expect(String(r.err?.hint ?? ''), `${id} 拒单没带下一步`).toBeTruthy();
+    }
+    // ②../ 逃逸同样全表形状（抽查两颗代表：一颗 uri 类、一颗 dir 类）
+    for (const [id, args] of [
+      ['fs.duplicateFile', { uri: '../p2/a.v' }],
+      ['fs.createFolder', { dir: '..', name: 'escape' }],
+    ] as const) {
+      const r = await grab(id, args);
+      expect(r.err?.code, `${id} 的 ../ 逃逸被放行＝围栏漏这颗`).toBe('BAD_ARGS');
+      expect(String(r.err?.message)).toContain('穿出工程根');
+    }
+    // ③工程内对照放行（围栏⛔ 把合法的也拦了＝另一张假绿脸）
+    const ok: any = (await grab('fs.duplicateFile', { uri: 'D:/p/top.v' })).ok;
+    expect(String(ok?.uri), '工程内合法调用被围栏误伤').toMatch(/top \(\d+\)\.v$/);
+
+    // ④继承钉（源码级）：toolsFs.ts 在册七颗的 handler 段必须吃 argUriInRoot——
+    //   "只改 argUri 一处"会让读类工具被误伤、新工具照旧裸奔；围栏的默认继承由这一格钉住。
+    //   fs.writeTextFile 走 writeSourceText 自带的同招三态拒（R190），不在此册。
+    const src = fs.readFileSync(path.join(ROOT, 'extension/src/toolsFs.ts'), 'utf8');
+    const FENCED = ['fs.rename', 'fs.move', 'fs.duplicateFile', 'fs.duplicateFolder', 'fs.import', 'fs.createFile', 'fs.createFolder'];
+    for (const id of FENCED) {
+      const seg = src.split(`id: '${id}'`)[1]?.split("registerTool({")[0] ?? '';
+      expect(seg, `${id} 的注册段找不到（名册钉失效）`).toBeTruthy();
+      expect(seg, `${id} 的 handler 没吃 argUriInRoot＝围栏被绕过/没继承`).toContain('argUriInRoot(');
+    }
+    // 颗数对账：7 颗工具 8 处调用（fs.move 围 src＋destDir 两颗）——少一处当场红
+    expect(src.match(/argUriInRoot\(/g)?.length, '围栏调用颗数变了（fs.move 是两颗：src 与 destDir 同罪）').toBe(8);
+  });
+
   it('headless 全链：agent 形状的字符串实参走 fs.move——绑定随迁 + bindingsChanged 广播', async () => {
     await boot({ folders: ['D:/p'], seed: {
       'D:/p/.verilogviz.json': JSON.stringify({ bindings: { fsm: 'fsm.djs' } }),

@@ -295,6 +295,28 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(r.result.surfacesGlobal.mcp).toBe(true);
     expect(r.result.projectRoot).toBe('D:/p');
   });
+  // D1（2026-11-04 扩展 MCP 面审计）：写类 fs 工具全部 requiresApproval:false＝agent 零人手直达，
+  // 而 uri/dir/destDir 实参经 argUri 原样放行绝对路径、实现体零 root 判定＝工程根围栏形同虚设。
+  // 这两格＝"请求→响应原文"的可复现拒单证据（MCP 面，发现缺陷的那一端）。
+  it('D1① 绝对路径拒单：fs.move 源在工程外 → BAD_ARGS＋明说"绝对路径在工程外"（⛔ 静默搬人文件）', async () => {
+    const r = await line({ id: 30, tool: 'fs.move', args: { src: 'D:/other/secret.v', destDir: 'D:/p' } });
+    expect(r.ok, `工程外绝对路径竟被放行：${JSON.stringify(r)}`).toBe(false);
+    expect(r.code).toBe('BAD_ARGS');
+    expect(r.message, '拒单要说出是哪一种坏形状（绝对／穿越两脸⛔ 折一句泛话）').toContain('绝对路径且在工程外');
+    expect(r.message).toContain('src');
+    expect(r.hint, '拒单自带下一步（错误契约 v2）').toBeTruthy();
+    // destDir 那颗同样围（把工程内文件搬进工程外目录＝偷出去）
+    const r2 = await line({ id: 31, tool: 'fs.move', args: { src: 'D:/p/top.v', destDir: 'C:/Windows/Temp' } });
+    expect(r2.code, 'destDir 在工程外也得拒').toBe('BAD_ARGS');
+    expect(r2.message).toContain('destDir');
+  });
+  it('D1② 工程外相对路径拒单：`../` 逃逸 → BAD_ARGS＋明说"穿出工程根"（⛔ joinPath 规范化后真逃出）', async () => {
+    const r = await line({ id: 32, tool: 'fs.createFolder', args: { dir: '../outside', name: 'x' } });
+    expect(r.ok, `../ 逃逸竟被放行：${JSON.stringify(r)}`).toBe(false);
+    expect(r.code).toBe('BAD_ARGS');
+    expect(r.message).toContain('穿出工程根');
+    expect(r.message).toContain('../outside');
+  });
 });
 
 describe('R267／#184：发进包里的那颗桥，对"读不懂的一行"必须说话（旧形＝catch{continue}・客户端干等到自己的超时）', () => {
