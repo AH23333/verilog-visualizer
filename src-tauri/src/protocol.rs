@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Webview → Rust 的线协议实现（对应 VS Code 扩展壳的 `extension/src/dispatch.ts`）。
  *
  * SPA 侧 `vscodeHost.rpc` 发出的信封是 `{ vvh:'req', id, method, args }`，
@@ -1392,7 +1392,6 @@ fn bom_len(src: &str) -> usize {
 /// 改要改**正在生效的那颗**，别处再插一颗会被它影着（写成了却没生效＝这颗 RPC 第一忌）。
 /// 只写不折那颗（`language`）走**读者自己**的序：③ 容器内 → ② 顶层点分，⛔ 认顶层裸 `language`（那颗⛔ 我们的）。
 fn setting_value_span(src: &str, key: &str) -> Option<(usize, usize)> {
-    let target = write_target(key)?;
     let b = src.as_bytes();
     let root = jsonc_skip_ws(src, bom_len(src));
     if b.get(root) != Some(&b'{') { return None; }
@@ -1401,22 +1400,27 @@ fn setting_value_span(src: &str, key: &str) -> Option<(usize, usize)> {
     let vv_obj = jsonc_member_span(src, root, "verilogViz")
         .map(|sp| jsonc_skip_ws(src, sp.0))
         .filter(|o| b.get(*o) == Some(&b'{'));
-    match target {
-        WriteTarget::Folded(s) => {
-            if let Some(sp) = jsonc_member_span(src, root, s.key) { return Some(sp); }   // ①
-            if let Some(sp) = jsonc_member_span(src, root, &flat) { return Some(sp); }    // ②
-            let vv_obj = vv_obj?;
-            if let Some(sp) = jsonc_member_span(src, vv_obj, key) { return Some(sp); }    // ③
-            let sect = jsonc_member_span(src, vv_obj, s.sect)?;                            // ④
-            let sect_obj = jsonc_skip_ws(src, sect.0);
-            if b.get(sect_obj) != Some(&b'{') { return None; }
-            jsonc_member_span(src, sect_obj, s.field)
-        }
-        WriteTarget::Leaf(k) => {
+    match write_target(key) {
+        // 只写不折那颗（`language`）走**读者自己**的序：③ 容器内 → ② 顶层点分，⛔ 认顶层裸 `language`（那颗⛔ 我们的）。
+        Some(WriteTarget::Leaf(k)) => {
             if let Some(vv_obj) = vv_obj {
                 if let Some(sp) = jsonc_member_span(src, vv_obj, k) { return Some(sp); }   // ③（读者先问这颗）
             }
             jsonc_member_span(src, root, &flat)                                             // ②
+        }
+        // Folded 与**名册外**键同一条硬序（§2.3 权限对齐批：mcp.allowOutsideProject 不在写面名册，
+        // 但「永久允许」也得改到**正在生效的那颗**——名册闸归 validate_setting 那道门，与找跨度无关；
+        // 旧形 `write_target(key)?` 在这里早退 ⇒ 名册外键永远走插入支＝与在册那颗撞双键，谁后谁赢）。
+        _ => {
+            if let Some(sp) = jsonc_member_span(src, root, key) { return Some(sp); }        // ①
+            if let Some(sp) = jsonc_member_span(src, root, &flat) { return Some(sp); }      // ②
+            let vv_obj = vv_obj?;
+            if let Some(sp) = jsonc_member_span(src, vv_obj, key) { return Some(sp); }      // ③
+            let (sect, field) = key.split_once('.')?;                                        // ④
+            let sect = jsonc_member_span(src, vv_obj, sect)?;
+            let sect_obj = jsonc_skip_ws(src, sect.0);
+            if b.get(sect_obj) != Some(&b'{') { return None; }
+            jsonc_member_span(src, sect_obj, field)
         }
     }
 }
@@ -1471,6 +1475,62 @@ fn verify_spliced(next: &str, key: &str, norm: &Value) -> Result<(), String> {
         _ => got == Some(norm),
     };
     if !ok { return Err(errf("HANDLER_ERROR", format!("updateConfig：写进去的那颗读不回（有别的形状影着它）——没写（fold 现读 {got:?}）"))); }
+    Ok(())
+}
+
+/// `verilogViz.*` 键的**未折叠**容忍读（四种在场形状与 `fold_vv_settings` 同一套口径）——
+/// 服务名册外的键：`mcp.allowOutsideProject` 两壳都⛔ 进 VV 折叠表/写面名册（`shared/hostConfig.ts:52` 在册
+/// 「扩展壳自家直读的 MCP 围栏键」）；桌面三档闸的读法与此颗的写回自检都走这里（⛔ 借折叠表读它）。
+pub(crate) fn raw_vv_setting_of(table: &serde_json::Map<String, Value>, key: &str) -> Option<Value> {
+    let sub = table.get("verilogViz").and_then(|v| v.as_object());
+    let deep: Vec<&str> = key.split('.').collect();
+    table.get(key).filter(|v| !v.is_null())                                   // ① 裸点分（桌面容忍形）
+        .or_else(|| table.get(&format!("verilogViz.{key}")).filter(|v| !v.is_null()))   // ② 平名带前缀（真 VS Code 写的那颗）
+        .or_else(|| sub.and_then(|s| s.get(key)).filter(|v| !v.is_null()))              // ③ 容器里点分平名
+        .or_else(|| {                                                               // ④ 容器里真嵌套
+            if deep.len() == 2 {
+                sub.and_then(|s| s.get(deep[0])).and_then(|o| o.as_object()).and_then(|o| o.get(deep[1])).filter(|v| !v.is_null())
+            } else { None }
+        })
+        .cloned()
+}
+
+/// 从 `<工程根>/.vscode/settings.json` 现读一颗名册外键（JSONC 容忍＝`strip_jsonc` 同一颗主人；读不到/坏档＝None）。
+pub(crate) fn raw_vv_setting(root: &Path, key: &str) -> Option<Value> {
+    let text = fs::read_to_string(root.join(".vscode").join("settings.json")).ok()?;
+    let parsed = serde_json::from_str::<Value>(&strip_jsonc(text.trim_start_matches('\u{feff}'))).ok()?;
+    raw_vv_setting_of(parsed.as_object()?, key)
+}
+
+/// 「永久允许」的桌面落笔（§2.3 第二梯队·三档地基）：`verilogViz.mcp.allowOutsideProject = "auto"` 保形写进
+/// `<工程根>/.vscode/settings.json`（与扩展壳「永久允许＝写 Workspace 设置升 auto」同一件事）。
+/// ⛔ 走 `updateConfig` 的名册闸（这颗键不在写面名册＝名册会拒）；保形核（`splice_setting_text`）照用，
+/// 回读自检走这颗键自己的读者（`raw_vv_setting_of`——折叠表⛔ 认它，拿它自检＝恒真白检）。
+pub(crate) fn escalate_outside_perm_to_auto(root: &Path) -> Result<(), String> {
+    const KEY: &str = "mcp.allowOutsideProject";
+    let file = root.join(".vscode").join("settings.json");
+    let norm = Value::String("auto".to_string());
+    let next = match fs::read_to_string(&file) {
+        Err(_) => "{\n  \"verilogViz.mcp.allowOutsideProject\": \"auto\"\n}\n".to_string(),   // 缺档＝建最小档
+        Ok(text) => {
+            // 读不成＝拒写 ⛔ 覆盖（注释与别的键一起没＝#141 那族的配置版，与 update_settings_file 同判据）
+            if serde_json::from_str::<Value>(&strip_jsonc(text.trim_start_matches('\u{feff}'))).is_err() {
+                return Err(errf("BAD_REQUEST", "永久允许没写成：.vscode/settings.json 读不成——先修好再改（⛔ 覆盖）"));
+            }
+            splice_setting_text(&text, KEY, &norm)?
+        }
+    };
+    let parsed = serde_json::from_str::<Value>(&strip_jsonc(next.trim_start_matches('\u{feff}')))
+        .map_err(|e| errf("HANDLER_ERROR", format!("永久允许：改完的那份档解析不动（{e}）——没写")))?;
+    if raw_vv_setting_of(parsed.as_object().ok_or_else(|| errf("HANDLER_ERROR", "永久允许：改完顶层不是对象"))?, KEY)
+        .and_then(|v| v.as_str().map(|s| s.to_string())) != Some("auto".to_string())
+    {
+        return Err(errf("HANDLER_ERROR", "永久允许：写进去的那颗读不回（有别的形状影着它）——没写"));
+    }
+    if let Some(dir) = file.parent() {
+        fs::create_dir_all(dir).map_err(|e| errf("HANDLER_ERROR", format!("永久允许：建 .vscode/ 失败: {e}")))?;
+    }
+    fs::write(&file, &next).map_err(|e| errf("HANDLER_ERROR", format!("永久允许：写盘失败: {e}")))?;
     Ok(())
 }
 
@@ -7502,6 +7562,55 @@ mod file_op_tests {
         let _ = fs::remove_dir_all(&p);
         fs::create_dir_all(&p).unwrap();
         p
+    }
+
+    /// §2.3 第二梯队·三档地基：名册外键 `mcp.allowOutsideProject` 的四形容忍读＋「永久允许」的保形写。
+    /// 反向自证：漏一形/写坏档覆盖/自检读不回＝本格红；闸侧三档消费由 mcpserver 的 outside_gate_* 格钉。
+    #[test]
+    fn raw_vv_setting_four_shapes_and_escalation_write() {
+        let key = "mcp.allowOutsideProject";
+        // 四形全认（与 fold_vv_settings 同一套在场口径）：②平名带前缀／③容器里点分／④容器里真嵌套／①裸点分（桌面容忍形）
+        let flat = serde_json::from_str::<Value>(r#"{"verilogViz.mcp.allowOutsideProject":"full"}"#).unwrap();
+        assert_eq!(raw_vv_setting_of(flat.as_object().unwrap(), key), Some(json!("full")), "② 平名带前缀读不到");
+        let dotted = serde_json::from_str::<Value>(r#"{"verilogViz":{"mcp.allowOutsideProject":"auto"}}"#).unwrap();
+        assert_eq!(raw_vv_setting_of(dotted.as_object().unwrap(), key), Some(json!("auto")), "③ 容器里点分平名读不到");
+        let nested = serde_json::from_str::<Value>(r#"{"verilogViz":{"mcp":{"allowOutsideProject":"full"}}}"#).unwrap();
+        assert_eq!(raw_vv_setting_of(nested.as_object().unwrap(), key), Some(json!("full")), "④ 容器里真嵌套读不到");
+        let bare = serde_json::from_str::<Value>(r#"{"mcp.allowOutsideProject":"auto"}"#).unwrap();
+        assert_eq!(raw_vv_setting_of(bare.as_object().unwrap(), key), Some(json!("auto")), "① 裸点分（桌面容忍形）读不到");
+        // null 与缺席同义（与折叠同口径）；坏档/缺档＝None（闸侧读成 ask＝缺省每次询问）
+        let nul = serde_json::from_str::<Value>(r#"{"verilogViz.mcp.allowOutsideProject":null}"#).unwrap();
+        assert_eq!(raw_vv_setting_of(nul.as_object().unwrap(), key), None, "null 该读成「没说」（⛔ 当一档）");
+        let root = tmp("rawvv");
+        assert_eq!(raw_vv_setting(&root, key), None, "缺档＝None");
+        fs::create_dir_all(root.join(".vscode")).unwrap();
+        fs::write(root.join(".vscode").join("settings.json"), "{ broken").unwrap();
+        assert_eq!(raw_vv_setting(&root, key), None, "坏档＝None（⛔ 把坏档读成某一档）");
+
+        // 永久允许：缺档＝建最小档且读得回
+        let fresh = tmp("esc1");
+        escalate_outside_perm_to_auto(&fresh).expect("缺档建最小档");
+        assert_eq!(raw_vv_setting(&fresh, key), Some(json!("auto")), "写完读不回");
+        // 带注释与别键的档：保形改（注释/别键一个字不动；②形在场就改②形那跨度）
+        let keep = tmp("esc2");
+        fs::create_dir_all(keep.join(".vscode")).unwrap();
+        let before = "{\n  // 用户的注释一颗不能丢\n  \"editor.fontSize\": 14,\n  \"verilogViz.mcp.allowOutsideProject\": \"ask\",\n}\n";
+        fs::write(keep.join(".vscode").join("settings.json"), before).unwrap();
+        escalate_outside_perm_to_auto(&keep).expect("保形改");
+        let after = fs::read_to_string(keep.join(".vscode").join("settings.json")).unwrap();
+        assert!(after.contains("// 用户的注释一颗不能丢"), "注释丢了＝保形破产: {after}");
+        assert!(after.contains("\"editor.fontSize\": 14"), "别键丢了: {after}");
+        assert!(!after.contains("\"ask\""), "旧值没换掉: {after}");
+        assert_eq!(raw_vv_setting(&keep, key), Some(json!("auto")));
+        // 幂等（再写一次同一值＝同一颗档）＋坏档拒写（⛔ 覆盖）
+        escalate_outside_perm_to_auto(&keep).expect("幂等重写");
+        assert_eq!(raw_vv_setting(&keep, key), Some(json!("auto")));
+        let broken = tmp("esc3");
+        fs::create_dir_all(broken.join(".vscode")).unwrap();
+        fs::write(broken.join(".vscode").join("settings.json"), "{ nope").unwrap();
+        let e = escalate_outside_perm_to_auto(&broken).expect_err("坏档必须拒（⛔ 覆盖用户的注释）");
+        assert!(e.starts_with("[API_BAD_REQUEST]"), "坏档拒的码: {e}");
+        assert_eq!(fs::read_to_string(broken.join(".vscode").join("settings.json")).unwrap(), "{ nope", "拒写后原档一字不动");
     }
 
     /// 推送记录器／哑口／哨兵（形状照 write_tests 的 dead_fx 那族：fn 项＝'static）。

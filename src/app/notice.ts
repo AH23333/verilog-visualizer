@@ -10,9 +10,29 @@ import {
   showNotice as showNoticeSvc, dismissNotice, getActiveNotices, subscribeNotices,
   type NoticeOptions,
 } from './noticeService';
+import { t } from '../i18n';   // §2.3 第二梯队：notice ingress 的句子归这里（宿主只递数据，#143 纪律）
 
 export { showNoticeSvc as showNotice, dismissNotice };
 export type { NoticeOptions };
+
+/* ── §2.3 第二梯队（工程外三档·权限对齐批）：宿主推送的 toast 入口 ─────────────────
+ * 桌面壳的 executeTool outsideProject 统一臂等价物：写面臂在工程外落笔成功 ⇒ Rust 侧
+ * 全窗发 `{vvh:'push',op:'notice',kind:'outsideSuccess',tool,path}`（audit note 同枪另落），
+ * 这里折成一句非阻塞 toast（扩展壳 executeTool 的 showInformationMessage 同位）。
+ * 句子归这颗文件的 t()——宿主只递 tool/path 两颗数据（#143 纪律：⛔ Rust 拼人话）。 */
+let ingressInstalled = false;
+/** 挂 host 推送 → toast 的入口（desktop.ts 尾部自装一颗；每扇窗各挂各的＝与审批浮卡同一条全窗纪律）。 */
+export function installNoticeIngress(): void {
+  if (ingressInstalled || typeof window === 'undefined') return;
+  ingressInstalled = true;
+  window.addEventListener('message', (ev: MessageEvent) => {
+    const d = ev.data as { vvh?: string; op?: string; kind?: string; tool?: string; path?: string } | undefined;
+    if (!d || d.vvh !== 'push' || d.op !== 'notice') return;
+    if (d.kind === 'outsideSuccess') {
+      showNoticeSvc(t('API 工具「{id}」已在工程外执行：{path}', { id: String(d.tool ?? ''), path: String(d.path ?? '') }));
+    }
+  });
+}
 
 let root: HTMLDivElement | null = null;
 const nodes = new Map<number, HTMLDivElement>();

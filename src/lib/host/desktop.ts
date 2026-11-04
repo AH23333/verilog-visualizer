@@ -5,6 +5,7 @@
 import { rpc } from './vscodeHost';
 import { installApprovalDock, installOcApprovalDock } from './approvalClient';
 import { installStatusDock } from './statusDock';
+import { installNoticeIngress } from '../../app/notice';   // §2.3 第二梯队：工程外写成功的 toast 通道
 
 /** R172：两颗列表都带"一共几颗/帽有没有咬下去"。⚠ 页面那句"共 {n} 份""只读出前 {m} 份"只许读这两颗键，
  *  ⛔ 由卡片数自己算（卡片数＝首页画得下几颗，与工程里有几颗是两件事）。 */
@@ -369,3 +370,6 @@ installApprovalDock();
 installOcApprovalDock();
 // R195：姿态角标同装（左下角一行小字——"我在哪颗壳、闸账在不在场"上屏，§4#15 收口）。
 installStatusDock();
+// §2.3 第二梯队（权限对齐批）：工程外写成功的非阻塞提示同装——与审批浮卡同一条「模块加载即装」纪律
+//（漏一处＝那条窗上工程外落笔只有账没有声，用户拍板⛔ 只写日志不提示）。
+installNoticeIngress();

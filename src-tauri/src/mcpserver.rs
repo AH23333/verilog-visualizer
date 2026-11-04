@@ -697,7 +697,10 @@ pub trait BridgeHost {
     /// R224：递上去的是**事实**（`approval::facts_for`），不是句子——句子由浮卡的 `t()` 说（#143）。
     fn approval(&mut self, tool: &str, facts: &Value) -> bool;
     /// 写面五颗的实体分发（读面三颗⛔ 过这颗——handle_line 直调 root 函数）。
-    fn write_tool(&mut self, tool: &str, args: &Value) -> Result<Value, String>;
+    /// 回包那颗 `bool`（§2.3 第二梯队）＝**这一枪的放行里有工程外卡被点过头**（outside_gate 三选一/警示卡）——
+    /// 审计 verdict 归 `approved` 的唯一新增来路（扩展壳 executeTool 同判据：弹窗批过的枪账上就是 approved）；
+    /// 静态卡（requiresApproval）的账照旧由那维自己说，⛔ 与这颗混。
+    fn write_tool(&mut self, tool: &str, args: &Value) -> Result<(Value, bool), String>;
     /// 宿主隐式态读面（sys.getStatus／sys.ctxSnapshot 的 openDocs/activeSandboxDoc 正本）：
     /// 当前画布文档的根相对名（桌面单文档壳＝`AppState.open_doc` 一颗槽）。台架宿主⛔ 有窗 ⇒ 显式 None。
     fn current_doc(&self) -> Option<String>;
@@ -725,22 +728,32 @@ impl BridgeHost for TauriHost {
     fn approval(&mut self, tool: &str, facts: &Value) -> bool {
         crate::approval::request(&self.app, tool, facts)
     }
-    fn write_tool(&mut self, tool: &str, args: &Value) -> Result<Value, String> {
+    fn write_tool(&mut self, tool: &str, args: &Value) -> Result<(Value, bool), String> {
         let state: State<'_, crate::AppState> = self.app.state();
-        match tool {
-            "fs.writeTextFile" => write_text_tool(&self.root, args),
-            "host.copyToSandbox" => crate::protocol::copy_to_sandbox(&self.app, &state, args.clone()),
-            "host.setDocBindings" => crate::protocol::set_doc_bindings(&self.app, &state, args.clone()),
-            "bindings.materialize" => crate::protocol::materialize_bindings(&self.app, &state, args.clone()),
-            "host.saveExportFile" => crate::protocol::save_export(&self.app, &state, args.clone()),
-            "host.importLegacyData" => crate::protocol::import_legacy(&self.app, &state, args.clone()),
-            "sys.exec" => run_shell(&self.root, args),
-            "circuits.toggle" => crate::protocol::circuits_toggle(&self.app, &state, args.clone()),
-            "bindings.set" => crate::protocol::bindings_set(&self.app, &state, args.clone()),
-            "bindings.complete" => bindings_complete_tool(&self.root, &|op| crate::protocol::desktop_push(&self.app, &state, op), args),
-            "compile.completeBindings" => compile_complete_bindings_tool(&self.root, &|op| crate::protocol::desktop_push(&self.app, &state, op), args),
+        let out = match tool {
+            "fs.writeTextFile" => write_text_tool(&self.root, args).map(|v| (v, false)),
+            "host.copyToSandbox" => crate::protocol::copy_to_sandbox(&self.app, &state, args.clone()).map(|v| (v, false)),
+            "host.setDocBindings" => crate::protocol::set_doc_bindings(&self.app, &state, args.clone()).map(|v| (v, false)),
+            "bindings.materialize" => crate::protocol::materialize_bindings(&self.app, &state, args.clone()).map(|v| (v, false)),
+            "host.saveExportFile" => crate::protocol::save_export(&self.app, &state, args.clone()).map(|v| (v, false)),
+            "host.importLegacyData" => crate::protocol::import_legacy(&self.app, &state, args.clone()).map(|v| (v, false)),
+            "sys.exec" => run_shell(&self.root, args).map(|v| (v, false)),
+            "circuits.toggle" => crate::protocol::circuits_toggle(&self.app, &state, args.clone()).map(|v| (v, false)),
+            "bindings.set" => crate::protocol::bindings_set(&self.app, &state, args.clone()).map(|v| (v, false)),
+            "bindings.complete" => bindings_complete_tool(&self.root, &|op| crate::protocol::desktop_push(&self.app, &state, op), args).map(|v| (v, false)),
+            "compile.completeBindings" => compile_complete_bindings_tool(&self.root, &|op| crate::protocol::desktop_push(&self.app, &state, op), args).map(|v| (v, false)),
             other => Err(errf("NOT_REGISTERED", format!("{other}：在册而⛔ 写面分发臂（注册表与 match 分家）"))),
+        };
+        // §2.3 第二梯队·权限对齐：工程外写成功＝三方同见（用户拍板：⛔ 只写日志不提示）——
+        // 臂把产物路径标进回包 `outsideProject` 键 ⇒ 这里全窗发一条**非阻塞** info（notice 通道；
+        // 句子归 notice.ts 的 t()，宿主只递 tool/path 两颗数据）。审计 note 那半在 handle_line 的 Ok 臂。
+        if let Ok((v, _)) = &out {
+            if let Some(p) = v.get("outsideProject").and_then(|x| x.as_str()) {
+                use tauri::Emitter;
+                let _ = self.app.emit("vvh-message", json!({ "vvh": "push", "op": "notice", "kind": "outsideSuccess", "tool": tool, "path": p }));
+            }
         }
+        out
     }
     fn current_doc(&self) -> Option<String> {
         self.app.state::<crate::AppState>().open_doc.lock().unwrap().clone()
@@ -787,22 +800,206 @@ fn percent_decode(s: &str) -> String {
 /// 落到根外或 `..` 穿越＝BAD_ARGS（与 res.readBindingTables 同一条**在册分岔**：扩展壳 argUri 放行
 /// 工程外、桌面读面照 api_rel 拒——权限三档的桌面统一消费归 §2.3「权限对齐」行，本批读面⛔ 另写一套）。
 fn arg_uri_rel(root: &Path, raw: &str, tool: &str) -> Result<String, (String, String)> {
-    let s0 = raw.trim();
-    if s0.is_empty() {
+    let parsed = parse_uri_arg(raw);
+    if parsed.is_empty() {
         return Err(("BAD_ARGS".into(), errf("BAD_ARGS", format!("{tool}：uri/path 实参为空（这颗工具要一颗路径）"))));
     }
+    root_rel_of(root, &parsed, tool).map_err(|e| ("BAD_ARGS".to_string(), e))
+}
+
+/// `argUri` 实参解析的**前段**（§2.3 第二梯队抽出来给分域折叠复用——读面 arg_uri_rel 与写面 arg_uri_scope
+/// 同一颗解析，⛔ 两颗各写一份 file:///%XX/桩形）：
+/// `file://` 剥前缀＋%XX 解码；`/d:/…`（vscode uri.path 形）剥前导斜杠（argUri 同支）。空串照交（归调用方判）。
+fn parse_uri_arg(raw: &str) -> String {
+    let s0 = raw.trim();
     let s1 = if s0.len() >= 7 && s0[..7].eq_ignore_ascii_case("file://") {
         percent_decode(&s0[7..])
     } else {
         s0.to_string()
     };
     // `/d:/…`（vscode uri.path 形）剥前导斜杠（argUri 同支）
-    let s2 = if s1.len() > 3 && s1.starts_with('/') && (s1.as_bytes()[1] as char).is_ascii_alphabetic() && s1.as_bytes()[2] == b':' && (s1.as_bytes()[3] == b'/' || s1.as_bytes()[3] == b'\\') {
+    if s1.len() > 3 && s1.starts_with('/') && (s1.as_bytes()[1] as char).is_ascii_alphabetic() && s1.as_bytes()[2] == b':' && (s1.as_bytes()[3] == b'/' || s1.as_bytes()[3] == b'\\') {
         s1[1..].to_string()
     } else {
         s1
+    }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * §2.3 第二梯队·权限对齐批：工程外三档（ask/auto/full）的桌面**统一消费**。
+ * 正本＝扩展壳 `toolRegistry.ts:339-425`（disasterDirOf／outsidePermNow／argUriScopeOf／assertNotDisaster／
+ * argUriScoped）＋ executeTool 的 outsideProject 统一臂（审计 note「工程外：{path}」＋全窗 info 提示）。
+ * 这颗文件是镜像而⛔ 第二份决定：档位读法（旧布尔 true→full／脏值→ask）、黑名单清单、
+ * 三选一拒单文案全部逐字跟那边；消费点＝写面臂各自的第一行（与扩展壳 approvalWhen 钩同位）。
+ * ───────────────────────────────────────────────────────────────────────────── */
+
+/// 工程外权限档（词表＝扩展壳 `OutsidePerm` 同串小写化）。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum OutsidePerm { Ask, Auto, Full }
+
+/// 「本会话允许」会话旗＝进程级内存态（扩展壳模块级 `outsideSessionEscalated` 的同构；重启即消）。
+static OUTSIDE_SESSION: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// 判定唯一入口（扩展壳 `outsidePermNow` 镜像）：设置 OR 会话旗，⛔ 各处自拼第二份。
+/// 每枪现读 `raw_vv_setting`（R242/#174 口径：改完设置下一枪就变脸）。
+/// 旧布尔兼容：`true`→full；`false`/未设置/脏值→ask（⛔ 把旧值读成"禁止"）。
+fn outside_perm_now(root: &Path) -> OutsidePerm {
+    let raw = crate::protocol::raw_vv_setting(root, "mcp.allowOutsideProject");
+    if matches!(&raw, Some(Value::Bool(true))) || raw.as_ref().and_then(|v| v.as_str()) == Some("full") {
+        return OutsidePerm::Full;
+    }
+    if raw.as_ref().and_then(|v| v.as_str()) == Some("auto") || OUTSIDE_SESSION.load(std::sync::atomic::Ordering::Relaxed) {
+        return OutsidePerm::Auto;
+    }
+    OutsidePerm::Ask
+}
+
+/// 灾难级目标黑名单（扩展壳 `disasterDirOf` 逐字镜像）：盘符根本身・用户主目录根本身＝只挡**等值**；
+/// %SystemRoot%／Program Files(*)＝等值或**在其之下**。桌面/文档/下载等常用目录必须放行（用户原话）。⛔ 再扩。
+fn disaster_dir_of(fs_path: &str) -> Option<String> {
+    let norm = fs_path.replace('\\', "/").trim_end_matches('/').to_string();
+    if norm.len() == 2 && norm.as_bytes()[1] == b':' && (norm.as_bytes()[0] as char).is_ascii_alphabetic() {
+        return Some(format!("{norm}/（盘符根本身）"));
+    }
+    let lower = norm.to_lowercase();
+    let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default().replace('\\', "/");
+    let home = home.trim_end_matches('/').to_string();
+    if !home.is_empty() && lower == home.to_lowercase() {
+        return Some(format!("{home}（用户主目录根本身）"));
+    }
+    for key in ["SystemRoot", "ProgramFiles", "ProgramFiles(x86)"] {
+        if let Ok(r0) = std::env::var(key) {
+            let r = r0.replace('\\', "/").trim_end_matches('/').to_string();
+            if r.is_empty() { continue; }
+            let rl = r.to_lowercase();
+            if lower == rl || lower.starts_with(&format!("{rl}/")) {
+                return Some(format!("{r}/（系统目录）"));
+            }
+        }
+    }
+    None
+}
+
+/// `argUriScoped` 的判定结果（扩展壳 `ScopedUri` 镜像）：abs＝归一后的绝对形（斜杠串）；
+/// outside＝工程外；rel＝根相对名（工程外＝绝对形状）；disaster＝命中的黑名单条目（仅工程外才算）。
+#[derive(Debug)]
+struct Scope { abs: String, outside: bool, rel: String, disaster: Option<String> }
+
+/// 段级归一（`.` 丢、`..` 回退）——⛔ canonicalize：目标可能还不在盘上（写面的常态）。
+/// 输入可以是绝对形或「根/相对」已拼好的串；盘符大写保持原样（等值比较在调用方做 ignore-case）。
+fn normalize_abs_slashed(s: &str) -> String {
+    let folded = s.replace('\\', "/");
+    let mut out: Vec<&str> = Vec::new();
+    for seg in folded.split('/') {
+        match seg {
+            "" | "." => { if out.is_empty() && seg.is_empty() && s.starts_with('/') { out.push(""); } }
+            ".." => { out.pop(); }
+            _ => out.push(seg),
+        }
+    }
+    out.join("/")
+}
+
+/// `argUriScopeOf` 的桌面镜像：**只折分域，⛔ 执行任何闸**（档位/黑名单归 `outside_gate`——
+/// 与扩展壳「钩子里只吃 ScopeOf，真拒单在 handler 的 argUriScoped」同一条分工）。
+fn arg_uri_scope(root: &Path, raw: &str) -> Scope {
+    let parsed = parse_uri_arg(raw);
+    let rootn = root.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_string();
+    let drive_abs = parsed.len() > 1 && parsed.as_bytes()[1] == b':' && (parsed.as_bytes()[0] as char).is_ascii_alphabetic();
+    let cand = if drive_abs {
+        normalize_abs_slashed(&parsed)
+    } else if parsed.starts_with('/') {
+        // 桩形已在 parse_uri_arg 剥过；剩下的前导斜杠＝posix 形——按挂在根上折（与 api_rel 的绝对形拒不同支：
+        // 那颗管"拒"，这颗管"分域"；fs 八颗的路径实参真值判定照 extension argUri 的 join 语义）
+        normalize_abs_slashed(&format!("{rootn}{parsed}"))
+    } else {
+        normalize_abs_slashed(&format!("{rootn}/{parsed}"))
     };
-    root_rel_of(root, &s2, tool).map_err(|e| ("BAD_ARGS".to_string(), e))
+    let (outside, rel) = if cand.eq_ignore_ascii_case(&rootn) {
+        (false, String::new())                     // 根本身＝工程内（调用方的臂自己拒"是目录/是根"）
+    } else if cand.len() > rootn.len() && cand[..rootn.len()].eq_ignore_ascii_case(&rootn) && cand.as_bytes()[rootn.len()] == b'/' {
+        (false, cand[rootn.len() + 1..].to_string())
+    } else {
+        (true, cand.clone())
+    };
+    Scope { disaster: if outside { disaster_dir_of(&cand) } else { None }, abs: cand, outside, rel }
+}
+
+/// 一颗写工具的工程外目标册：哪个实参是路径＋它破不破坏（**破坏性四颗**＝rename/move/delete/import，
+/// auto 档仍逐枪点头；非破坏四颗 auto 直做——与扩展壳每颗的 approvalWhen 逐颗同判据，⛔ 在这里发明第三份）。
+fn outside_targets_of(tool: &str) -> &'static [(&'static str, bool)] {
+    match tool {
+        "fs.rename" => &[("uri", true)],
+        "fs.move" => &[("src", true), ("destDir", true)],
+        "fs.delete" => &[("uri", true)],
+        "fs.import" => &[("destDir", true)],       // sources 天然在工程外＝这颗工具的语义本身（只判落点）
+        "fs.duplicateFile" => &[("uri", false)],
+        "fs.duplicateFolder" => &[("uri", false)],
+        "fs.createFile" => &[("dir", false)],
+        "fs.createFolder" => &[("dir", false)],
+        _ => &[],
+    }
+}
+
+/// 闸的产出：outside＝工程外目标（arg 名＋Scope）；approved_by_card＝这一枪的放行是卡上点来的
+/// （⛔ 与静态 requiresApproval 双弹——扩展壳同一颗 modal 只吃一颗分支）。
+#[derive(Debug)]
+struct GatePass { outside: Vec<(String, Scope)>, approved_by_card: bool }
+
+/// 写面臂第一行的同一颗闸（扩展壳 approvalWhen＋argUriScoped 的桌面同位）：
+/// 全内→None；有外→按档：full 直放／ask 三选一卡（session 记会话旗、permanent 写设置升 auto、其余＝拒）／
+/// auto 破坏性二值警示卡、非破坏直放。`ask` 闭包＝浮卡通路（生产＝approval::request_outside；台架＝预置答案）。
+/// 拒单三族文案与扩展壳逐字（灾难 BAD_ARGS／ask 拒 NOT_APPROVED／永久写失败 HANDLER_ERROR）。
+fn outside_gate(root: &Path, tool: &str, args: &Value, ask: &dyn Fn(&Value, &str, bool) -> String) -> Result<Option<GatePass>, String> {
+    let targets = outside_targets_of(tool);
+    if targets.is_empty() { return Ok(None); }
+    let mut outside: Vec<(String, Scope)> = Vec::new();
+    for (arg, _) in targets {
+        let Some(raw) = args.get(*arg).and_then(|v| v.as_str()) else { continue };   // 可选实参缺席＝没这面（createFile 的 dir 缺省＝工程根）
+        if raw.trim().is_empty() { continue; }
+        let scope = arg_uri_scope(root, raw);
+        // 灾难级黑名单：full 以外两档当场 BAD_ARGS——⛔ 进三选一弹窗（允许票开不到灾难级，assertNotDisaster 同判据）。
+        // 指引实质并进 message（本仓 arg 拒单的既有话风；handle_line 的 hint 位归 `hint_for` 通用那颗）。
+        if let Some(d) = &scope.disaster {
+            if outside_perm_now(root) != OutsidePerm::Full {
+                return Err(errf("BAD_ARGS", format!(
+                    "[API_BAD_ARGS] {tool} 没动：{arg} 指着灾难级目标 {d}（{}）——逃生舱不开到这里；桌面/文档/下载等常用目录照常放行；要动系统目录请用操作系统自己的工具，⛔ 经过 agent（或设置页选「完全访问」full 档＝连黑名单也不拦，风险自担）", scope.rel)));
+            }
+        }
+        if scope.outside { outside.push((arg.to_string(), scope)); }
+    }
+    if outside.is_empty() { return Ok(None); }
+    // 显示串＝纯路径标点（句子归浮卡的 t()）：多目标（move）照扩展壳 `src → dest` 复合形
+    let display = outside.iter().map(|(_, s)| s.rel.clone()).collect::<Vec<_>>().join(" → ");
+    let facts = crate::approval::facts_for(tool, args);
+    match outside_perm_now(root) {
+        OutsidePerm::Full => Ok(Some(GatePass { outside, approved_by_card: false })),   // 完全无限制（黑名单也不拦），只记审计
+        OutsidePerm::Ask => {
+            match ask(&facts, &display, true).as_str() {
+                "session" => {
+                    OUTSIDE_SESSION.store(true, std::sync::atomic::Ordering::Relaxed);
+                    Ok(Some(GatePass { outside, approved_by_card: true }))
+                }
+                "permanent" => {
+                    crate::protocol::escalate_outside_perm_to_auto(root).map_err(|e| errf("HANDLER_ERROR",
+                        format!("[API_HANDLER_ERROR] {tool}：永久允许的设置写入失败（{e}）——没写进设置＝下次仍每次询问，本次也未放行；手动开 设置→verilogViz.mcp.allowOutsideProject")))?;
+                    Ok(Some(GatePass { outside, approved_by_card: true }))
+                }
+                _ => Err(errf("NOT_APPROVED", format!(
+                    "[API_NOT_APPROVED] {tool}：工程外目标未获授权（ask 档＝每次询问）——想放行：下一枪弹窗里点「本会话允许」（本会话内免问）或「永久允许」（写入设置＝auto 档）；要完全无限制去 设置→verilogViz.mcp.allowOutsideProject 选「完全访问」（full 档）"))),
+            }
+        }
+        OutsidePerm::Auto => {
+            let destructive = outside.iter().any(|(a, _)| targets.iter().any(|(ta, d)| ta == a && *d));
+            if !destructive { return Ok(Some(GatePass { outside, approved_by_card: false })); }
+            if ask(&facts, &display, false) == "allow" {
+                Ok(Some(GatePass { outside, approved_by_card: true }))
+            } else {
+                Err(errf("NOT_APPROVED", format!(
+                    "[API_NOT_APPROVED] {tool}：用户未批准——人没点头＝这次意图已尽，⛔ 循环重试；sys.readAudit {{\"limit\":20}} 回看这行，人工明示后再打")))
+            }
+        }
+    }
 }
 
 /// `fs.writeTextFile`（mcp 面）的回包投影：`path`（根相对＝rpc 面 `host.writeTextFile` 那颗名字）⇒ `uri`（绝对落点，斜杠形）。
@@ -2042,6 +2239,9 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
                 "hint": "人没点头＝这次意图已尽，⛔ 循环重试同一颗；请人类明示后由人自己落笔，或改走有 VS Code 弹窗的那颗壳" }).to_string();
         }
     }
+    // §2.3 第二梯队：写面臂回包第二颗＝"工程外卡点过头"——审计 verdict 的 approved 来路加这一颗
+    // （扩展壳 executeTool 同判据：三选一/警示卡批过的枪账上就是 approved，⛔ 记成 auto 说谎）。
+    let mut outside_carded = false;
     let outcome: Result<Value, (String, String)> = match tool.as_str() {
         "sys.listTools" => Ok(tools_list_json(&contract)),
         "sys.ping" => Ok(sys_ping_json(root)),
@@ -2069,7 +2269,10 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         //   逃生舱⛔ 打得响，而 R254 那颗开关格三档全停在审批前后、量不到这一跳（名册 466"下一跳还执行得到吗"）。
         //   补这颗的静态尺＝`every_registry_tool_has_a_dispatch_arm`（注册表颗名逐颗问分发）。
         "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "bindings.materialize" | "circuits.toggle" | "bindings.set" | "bindings.complete" | "compile.completeBindings" => {
-            host.write_tool(&tool, &args).map_err(|e| (err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e))
+            match host.write_tool(&tool, &args) {
+                Ok((v, carded)) => { outside_carded = carded; Ok(v) }
+                Err(e) => Err((err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
+            }
         }
         _ => Err(("HANDLER_ERROR".into(), "在册而⛔ 分发臂（注册表与 match 分家）".into())),
     };
@@ -2077,8 +2280,14 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         Ok(result) => {
             // #178 第一件：回退点那句跟着**成功那行**进账（谁有 `rollback` 谁说，⛔ 给别的工具凭空造一句；
             // 扩展壳同规则＝`toolRegistry` 吃 `shared/rollbackFacts.ts::rollbackNoteOf`）。
-            let note = rollback_note_of(&result);
-            audit::log(root, &tool, if dt.requires_approval { "approved" } else { "auto" }, t0.elapsed().as_micros(), &trace, &args, note.as_deref(), "agent", "mcp");
+            // §2.3 权限对齐：工程外成功那行的 note 带「工程外：{path}」（扩展壳 executeTool 的 noteBits 同位同串
+            // ——回包的 outsideProject 键是生产者，这里照着读；同一事实用户/账/调用方三方同见）。
+            let note_bits = [
+                rollback_note_of(&result),
+                result.get("outsideProject").and_then(|v| v.as_str()).map(|p| format!("工程外：{p}")),
+            ].into_iter().flatten().collect::<Vec<_>>();
+            let note = if note_bits.is_empty() { None } else { Some(note_bits.join("；")) };
+            audit::log(root, &tool, if dt.requires_approval || outside_carded { "approved" } else { "auto" }, t0.elapsed().as_micros(), &trace, &args, note.as_deref(), "agent", "mcp");
             json!({ "id": id, "ok": true, "result": result }).to_string()
         }
         Err((code, message)) => {
@@ -2854,7 +3063,7 @@ mod tests {
             self.seen.push((tool.to_string(), facts.clone()));
             self.allow
         }
-        fn write_tool(&mut self, tool: &str, _args: &Value) -> Result<Value, String> {
+        fn write_tool(&mut self, tool: &str, _args: &Value) -> Result<(Value, bool), String> {
             self.writes.push(tool.to_string());
             Err(errf("NOT_REGISTERED", format!("{tool}：FakeHost ⛔ 落盘（点头链归活验档）")))
         }
@@ -2884,15 +3093,15 @@ mod tests {
         }
         // ⚠ 实参名刻意用 `t`/`a` 而⛔ 是 `tool`/`args`：`every_registry_tool_has_a_dispatch_arm` 那颗静态尺
         //   拿 TauriHost 那条的完整签名文本当锚点数「恰一颗」，这里复刻同形签名＝锚点变两颗＝尺当场红。
-        fn write_tool(&mut self, t: &str, a: &Value) -> Result<Value, String> {
+        fn write_tool(&mut self, t: &str, a: &Value) -> Result<(Value, bool), String> {
             self.writes.push(t.to_string());
             match t {
-                "fs.writeTextFile" => write_text_tool(&self.root, a),
-                "bindings.materialize" => crate::protocol::materialize_bindings_at(&self.root, &|_| {}, a.clone()),
-                "circuits.toggle" => crate::protocol::circuits_toggle_at(&self.root, &|_| {}, a.clone()),
-                "bindings.set" => crate::protocol::bindings_set_at(&self.root, &|_| {}, a.clone()),
-                "bindings.complete" => bindings_complete_tool(&self.root, &|_| {}, a),
-                "compile.completeBindings" => compile_complete_bindings_tool(&self.root, &|_| {}, a),
+                "fs.writeTextFile" => write_text_tool(&self.root, a).map(|v| (v, false)),
+                "bindings.materialize" => crate::protocol::materialize_bindings_at(&self.root, &|_| {}, a.clone()).map(|v| (v, false)),
+                "circuits.toggle" => crate::protocol::circuits_toggle_at(&self.root, &|_| {}, a.clone()).map(|v| (v, false)),
+                "bindings.set" => crate::protocol::bindings_set_at(&self.root, &|_| {}, a.clone()).map(|v| (v, false)),
+                "bindings.complete" => bindings_complete_tool(&self.root, &|_| {}, a).map(|v| (v, false)),
+                "compile.completeBindings" => compile_complete_bindings_tool(&self.root, &|_| {}, a).map(|v| (v, false)),
                 other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile／bindings.materialize／circuits.toggle／bindings.set／bindings.complete／compile.completeBindings 生产臂，其余写面颗⛔ 落盘"))),
             }
         }
@@ -3006,7 +3215,7 @@ mod tests {
         assert!(ghost.is_empty(), "分发臂里有一颗⛔ 在册（注册表摘了而 match 留着＝死臂）：{:?}", ghost);
         // 链第二跳：写面（side_effects≠none）那几颗要在 TauriHost::write_tool 有实体臂
         let wh: Vec<&str> = DESKTOP_TOOLS.iter().filter(|t| t.side_effects != "none").map(|t| t.id).collect();
-        let head2 = ["fn write_tool(&mut self, tool: &str, args: &Value) -> Result<Value, String>", " {"].concat();
+        let head2 = ["fn write_tool(&mut self, tool: &str, args: &Value) -> Result<(Value, bool), String>", " {"].concat();
         let tail2 = ["other => Err(errf(\"NOT", "_REGISTERED\""].concat();
         assert_eq!(src.matches(&head2).count(), 1, "TauriHost::write_tool 的锚不恰一颗（trait 声明那颗以分号收尾，靠花括号区分）");
         let region2 = src.split(&head2).nth(1).expect("write_tool 起手锚取不到")
@@ -3334,6 +3543,107 @@ mod tests {
         assert_eq!(esc["code"], json!("BAD_ARGS"), "doc 穿越: {esc}");
         let badty = fire(json!({ "doc": "top.v", "hits": "nope" }), 6);
         assert_eq!(badty["code"], json!("BAD_ARGS"), "hits 给了字符串（schema 只收 array）: {badty}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// §2.3 第二梯队·权限对齐批：工程外三档闸的行为格。正本＝扩展壳 toolRegistry.ts 的
+    /// outsidePermNow／disasterDirOf／argUriScopeOf／approvalWhen 四件。反向自证：档位读错／黑名单漏／
+    /// 折叠错／会话旗不记／永久写不落／下落错——都在本格红；端到端（某颗真工具走它）随 fs 八颗逐颗上桌钉。
+    #[test]
+    fn outside_gate_three_tiers_behave() {
+        use std::sync::atomic::Ordering::Relaxed;
+        let root = std::env::temp_dir().join(format!("vv-og-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(root.join(".vscode")).unwrap();
+        std::fs::create_dir_all(root.join("in")).unwrap();
+        let settings = root.join(".vscode").join("settings.json");
+        let set_perm = |body: Option<&str>| {
+            match body { Some(b) => std::fs::write(&settings, b).unwrap(), None => { let _ = std::fs::remove_file(&settings); } }
+            OUTSIDE_SESSION.store(false, Relaxed);
+        };
+        // ① 档位读法（outsidePermNow 镜像）：未设置/false/脏值→ask；auto→auto；full 与旧布尔 true→full；会话旗→auto
+        set_perm(None);
+        assert_eq!(outside_perm_now(&root), OutsidePerm::Ask, "未设置＝ask（缺省每次询问）");
+        for (body, want) in [
+            (r#"{"verilogViz.mcp.allowOutsideProject": false}"#, OutsidePerm::Ask),
+            (r#"{"verilogViz.mcp.allowOutsideProject": 42}"#, OutsidePerm::Ask),
+            (r#"{"verilogViz.mcp.allowOutsideProject": "auto"}"#, OutsidePerm::Auto),
+            (r#"{"verilogViz.mcp.allowOutsideProject": "full"}"#, OutsidePerm::Full),
+            (r#"{"verilogViz.mcp.allowOutsideProject": true}"#, OutsidePerm::Full),
+            (r#"{"verilogViz":{"mcp":{"allowOutsideProject":"auto"}}}"#, OutsidePerm::Auto),
+        ] {
+            set_perm(Some(body));
+            assert_eq!(outside_perm_now(&root), want, "档位读法漂了: {body}");
+        }
+        set_perm(None);
+        OUTSIDE_SESSION.store(true, Relaxed);
+        assert_eq!(outside_perm_now(&root), OutsidePerm::Auto, "会话旗＝本会话内等效 auto");
+        OUTSIDE_SESSION.store(false, Relaxed);
+
+        // ② 黑名单（disasterDirOf 镜像）：盘符根等值／系统目录等值或之下／主目录根等值；常用目录放行
+        assert!(disaster_dir_of("D:").is_some() && disaster_dir_of("d:/").is_some(), "盘符根本身（大小写/尾斜杠同挡）");
+        assert!(disaster_dir_of("D:/Users/me/Desktop").is_none(), "桌面照常放行（用户原话）");
+        if let Ok(sr) = std::env::var("SystemRoot") {
+            let sr = sr.replace('\\', "/");
+            assert!(disaster_dir_of(&sr).is_some(), "系统目录等值");
+            assert!(disaster_dir_of(&format!("{sr}/System32")).is_some(), "系统目录之下");
+            assert!(disaster_dir_of(&format!("{sr}x")) .is_none(), "前缀相邻但不是之下（{sr}x）");
+        }
+        // ③ 分域折叠（argUriScopeOf 镜像）：根相对／根内绝对→内；根外绝对／.. 穿越→外（rel＝绝对形状）
+        let in_rel = arg_uri_scope(&root, "in/a.v");
+        assert!(!in_rel.outside && in_rel.rel == "in/a.v", "根相对: {}", in_rel.rel);
+        let root_abs = format!("{}/in/b.v", root.to_string_lossy().replace('\\', "/"));
+        let in_abs = arg_uri_scope(&root, &root_abs);
+        assert!(!in_abs.outside && in_abs.rel == "in/b.v", "根内绝对形折回根相对: {}", in_abs.rel);
+        let out_abs = arg_uri_scope(&root, "D:/elsewhere/x.v");
+        assert!(out_abs.outside && out_abs.rel == "D:/elsewhere/x.v", "根外绝对: {}", out_abs.rel);
+        let esc = arg_uri_scope(&root, "../escape/v.v");
+        assert!(esc.outside, "穿越＝工程外: {}", esc.rel);
+        let fileuri = arg_uri_scope(&root, "file:///D:/elsewhere/y.v");
+        assert!(fileuri.outside && fileuri.rel == "D:/elsewhere/y.v", "file: uri 形: {}", fileuri.rel);
+        let stub = arg_uri_scope(&root, "/d:/elsewhere/z.v");
+        assert!(stub.outside && stub.rel == "d:/elsewhere/z.v", "/d:/ 桩形剥前导斜杠: {}", stub.rel);
+
+        // ④ 闸的下落（targets 册＋三档）——工具面问 fs.rename（uri，破坏性）
+        let deny = |_f: &Value, _o: &str, _tc: bool| "deny".to_string();
+        // 全内 ⇒ None（闸不收）
+        set_perm(Some(r#"{"verilogViz.mcp.allowOutsideProject": "full"}"#));
+        let inside = outside_gate(&root, "fs.rename", &json!({ "uri": "in/a.v", "newName": "b.v" }), &deny).unwrap();
+        assert!(inside.is_none(), "工程内闸不收（⛔ 弹票）");
+        // full 档：直放不弹票；黑名单也不拦（用户原话「完全无限制」）
+        let full = outside_gate(&root, "fs.rename", &json!({ "uri": "D:/scratch/x.v", "newName": "y.v" }), &deny).unwrap().unwrap();
+        assert!(!full.approved_by_card && full.outside.len() == 1, "full＝全放只记审计（卡免）");
+        let full_disaster = outside_gate(&root, "fs.rename", &json!({ "uri": "D:/", "newName": "q" }), &deny).unwrap();
+        assert!(full_disaster.is_some(), "full 档黑名单不拦");
+        // ask 档：灾难级⛔ 进弹窗（当场 BAD_ARGS；预置 deny 也轮不到它答）
+        set_perm(None);
+        let dis = outside_gate(&root, "fs.rename", &json!({ "uri": "D:/", "newName": "q" }), &deny).unwrap_err();
+        assert!(dis.starts_with("[API_BAD_ARGS]") && dis.contains("灾难级目标"), "灾难级拒单文案同判据: {dis}");
+        // ask＋拒绝 ⇒ NOT_APPROVED（文案与扩展壳同一句）
+        let no = outside_gate(&root, "fs.rename", &json!({ "uri": "D:/scratch/x.v", "newName": "y.v" }), &deny).unwrap_err();
+        assert!(no.starts_with("[API_NOT_APPROVED]") && no.contains("工程外目标未获授权（ask 档＝每次询问）"), "ask 拒单文案: {no}");
+        // ask＋本会话允许 ⇒ 放行＋记会话旗（同一 root 下一枪读成 auto）
+        let ses = outside_gate(&root, "fs.rename", &json!({ "uri": "D:/scratch/x.v", "newName": "y.v" }), &|_, _, _| "session".into()).unwrap().unwrap();
+        assert!(ses.approved_by_card && OUTSIDE_SESSION.load(Relaxed), "本会话允许＝记会话旗");
+        assert_eq!(outside_perm_now(&root), OutsidePerm::Auto, "下一枪现读＝auto");
+        OUTSIDE_SESSION.store(false, Relaxed);
+        // ask＋永久允许 ⇒ 放行＋设置落 auto（缺档＝建最小档；下一枪不弹）
+        let per = outside_gate(&root, "fs.rename", &json!({ "uri": "D:/scratch/x.v", "newName": "y.v" }), &|_, _, _| "permanent".into()).unwrap().unwrap();
+        assert!(per.approved_by_card, "永久允许＝放行");
+        assert_eq!(crate::protocol::raw_vv_setting(&root, "mcp.allowOutsideProject"), Some(json!("auto")), "永久允许没写进设置");
+        assert_eq!(outside_perm_now(&root), OutsidePerm::Auto, "永久写后下一枪＝auto");
+        // 永久写失败（坏档）⇒ HANDLER_ERROR 且本次也未放行（扩展壳同码同下落）
+        set_perm(None);
+        std::fs::write(&settings, "{ broken").unwrap();
+        let bad = outside_gate(&root, "fs.rename", &json!({ "uri": "D:/scratch/x.v", "newName": "y.v" }), &|_, _, _| "permanent".into()).unwrap_err();
+        assert!(bad.starts_with("[API_HANDLER_ERROR]") && bad.contains("永久允许的设置写入失败"), "写失败的下落: {bad}");
+        // auto 档：破坏性（rename）逐枪点头；非破坏（createFile 的 dir）直做不弹
+        set_perm(Some(r#"{"verilogViz.mcp.allowOutsideProject": "auto"}"#));
+        let auto_deny = outside_gate(&root, "fs.rename", &json!({ "uri": "D:/scratch/x.v", "newName": "y.v" }), &deny).unwrap_err();
+        assert!(auto_deny.starts_with("[API_NOT_APPROVED]") && auto_deny.contains("用户未批准"), "auto 破坏性摇头: {auto_deny}");
+        let auto_ok = outside_gate(&root, "fs.rename", &json!({ "uri": "D:/scratch/x.v", "newName": "y.v" }), &|_, _, tc| { assert!(!tc, "auto 档是二值警示卡不是三选一"); "allow".into() }).unwrap().unwrap();
+        assert!(auto_ok.approved_by_card, "auto 破坏性点头＝放行");
+        let auto_free = outside_gate(&root, "fs.createFile", &json!({ "dir": "D:/scratch", "name": "n.v" }), &|_, _, _| panic!("非破坏颗 auto 档⛔ 弹票")).unwrap().unwrap();
+        assert!(!auto_free.approved_by_card, "auto 非破坏＝直做（审计＋提示照走）");
         let _ = std::fs::remove_dir_all(&root);
     }
 

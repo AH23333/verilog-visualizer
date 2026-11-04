@@ -1096,4 +1096,5 @@ export const EN: Record<string, string> = {
   '永久允许': 'Allow permanently',
   '目标在工程外（逃生舱，缺省每次询问）：{path}': 'Target is outside the project (escape hatch; ask every time by default): {path}',
   '目标在工程外（逃生舱）：{path}': 'Target is outside the project (escape hatch): {path}',
+  'API 工具「{id}」已在工程外执行：{path}': 'API tool "{id}" ran outside the project: {path}',
 };
