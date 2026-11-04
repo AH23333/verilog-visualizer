@@ -5491,7 +5491,7 @@ mod write_tests {
         }
         assert!(!ag["backend"].as_str().unwrap_or("").is_empty(), "backend 交空串＝面板念不出谁在答，与⛔ 交它是同一种坏");
         assert_eq!(ag["apiKeyPresent"].is_boolean(), true, "那颗只该交布尔（原值⛔ 上屏）");
-        assert_eq!(ag["rows"].as_array().map(|r| r.len()), Some(3), "rows ⛔ 是名册那三颗＝面板那颗下拉没东西可列");
+        assert_eq!(ag["rows"].as_array().map(|r| r.len()), Some(4), "rows ⛔ 是名册那四颗＝面板那颗下拉没东西可列（Agent 地基线批①名册加员 opencode 同步）");
         crate::audit::log(&root, "status", "auto", 100, "beef0000", &json!({}), None, "desktop", "ui");
         assert_eq!(status_json(&root, false, 0)["audit"]["ready"], json!(true), "落过一行账而通道还说没目录＝那颗尺聋了");
         let _ = std::fs::remove_dir_all(&root);
