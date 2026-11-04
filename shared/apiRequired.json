@@ -194,6 +194,8 @@
     "sys.exec": [
       "command"
     ],
-    "circuits.list": []
+    "circuits.list": [],
+    "res.listProject": [],
+    "res.listSandbox": []
   }
 }

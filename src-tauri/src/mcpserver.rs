@@ -380,6 +380,29 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         requires_approval: false,
         schema: schema_empty,
     },
+    DesktopTool {
+        // 2026-11-04 §2.3 第一梯队 2/15。实体＝protocol::project_store_walk（ProjectStore.collect 镜像：
+        // 与桌面首页 scan_rels 是**两把尺**——跳目录集/深度/带不带字节数都不同，注释写在那颗头上）。
+        id: "res.listProject",
+        title: "列编译域文件",
+        description: "工程树（编译域 .v/.sv/.vh + 全量目录，跳过 node_modules/点开头；深度 16 护栏）。幂等只读。实体＝protocol::project_store_walk（扩展壳 ProjectStore.listTree 镜像），kb＝字节按 102.4 折一位小数。",
+        returns: "files:{name:string,kb:number}[], folders:string[]",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_empty,
+    },
+    DesktopTool {
+        // 2026-11-04 §2.3 第一梯队 3/15。与 res.listProject 同一颗走树实体，域＝沙盒 .djs。
+        id: "res.listSandbox",
+        title: "列沙盒域文件",
+        description: "工程树的沙盒那份（.djs）。幂等只读。实体＝protocol::project_store_walk（扩展壳 ProjectStore.listSandboxTree 镜像），kb＝字节按 102.4 折一位小数。",
+        returns: "files:{name:string,kb:number}[], folders:string[]",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_empty,
+    },
 ];
 
 /// 桥的宿主面（R163-C）：审批要上屏（emit）、写面要落真实现（protocol 那几颗）——
@@ -484,6 +507,16 @@ fn circuits_list_json(root: &Path) -> Value {
         .collect();
     circuits.sort();
     json!({ "circuits": circuits })
+}
+
+/// `res.listProject`／`res.listSandbox`（mcp 面）的回包＝牌与契约那颗 `{files:[{name,kb}],folders}`。
+/// kb 折算照扩展壳 `Math.round(size / 102.4) / 10`（一位小数）；走树实体＝protocol::project_store_walk。
+fn res_list_tree_json(root: &Path, exts: &[&str]) -> Value {
+    let (files, folders) = crate::protocol::project_store_walk(root, exts);
+    json!({
+        "files": files.iter().map(|(name, size)| json!({ "name": name, "kb": (*size as f64 / 102.4).round() / 10.0 })).collect::<Vec<Value>>(),
+        "folders": folders,
+    })
 }
 
 /// 从失败串首折机读码（与 protocol::err_code 同形——两壳/两模块各一份⛔ 值得共享，十行纯函数）。
@@ -675,6 +708,8 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         "sys.selfCheck" => Ok(self_check(root, &args)),
         "bindings.get" => Ok(bindings_get_json(root, &args)),   // R301／#193：包成牌与契约那颗 `{bindings:…}`（旧形交裸图）
         "circuits.list" => Ok(circuits_list_json(root)),
+        "res.listProject" => Ok(res_list_tree_json(root, &crate::protocol::VERILOG_EXT)),
+        "res.listSandbox" => Ok(res_list_tree_json(root, &crate::protocol::SANDBOX_EXT)),
         // 写面（`side_effects≠none`）那几颗：实体在 protocol 那几颗（与 RPC 桥同一实现体），经宿主分发（R163-C）。
         // ⚠ 这颗 or-list 与注册表**分家过一次**：R250 加 `sys.exec` 时只补了 `TauriHost::write_tool` 那条臂（384 行），
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
@@ -1708,7 +1743,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 13, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队第 13 颗 circuits.list");
+        assert_eq!(tools.len(), 15, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-15 颗 circuits.list/res.listProject/res.listSandbox");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -1729,6 +1764,47 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// 第一梯队 2-3/15（res.listProject/listSandbox）：实体＝`project_store_walk`（ProjectStore.collect 镜像）。
+    /// 反向自证：摘臂＝分发尺红；名册差一颗＝faces 尺红；跳目录/深度/kb 折算错＝本格红。
+    /// ⚠ 与 scan_rels 的分家是本格的题眼：**`dist`/`target` 在这颗的射程里**（首页清单才跳它们），
+    ///    深度帽 16（首页 9）——拿错那把尺＝同一棵工程两颗工具各列一批。
+    #[test]
+    fn res_list_trees_walk_like_the_project_store() {
+        let root = std::env::temp_dir().join(format!("vv-rls-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        // 种：编译域两颗（一颗在 dist＝这颗射程里）、沙盒一颗、node_modules 与点开头各一颗（两边都跳）
+        std::fs::write(root.join("top.v"), "module top; endmodule").unwrap();
+        std::fs::create_dir_all(root.join("dist")).unwrap();
+        std::fs::write(root.join("dist").join("gen.v"), "module gen; endmodule").unwrap();
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        std::fs::write(root.join("sub").join("c.djs"), r#"{"cells":[]}"#).unwrap();
+        std::fs::create_dir_all(root.join("node_modules")).unwrap();
+        std::fs::write(root.join("node_modules").join("dep.v"), "module dep; endmodule").unwrap();
+        std::fs::create_dir_all(root.join(".git")).unwrap();
+        std::fs::write(root.join(".git").join("hid.v"), "module hid; endmodule").unwrap();
+        let p: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"res.listProject"}"#, &mut fake(true))).unwrap();
+        assert_eq!(p["ok"], json!(true));
+        let mut names: Vec<String> = p["result"]["files"].as_array().unwrap().iter()
+            .map(|f| f["name"].as_str().unwrap().to_string()).collect();
+        names.sort();
+        assert_eq!(names, vec!["dist/gen.v", "top.v"], "编译域清单要含 dist/ 而跳过 node_modules 与点开头: {}", p["result"]);
+        let top = p["result"]["files"].as_array().unwrap().iter().find(|f| f["name"] == "top.v").unwrap();
+        assert_eq!(top["kb"], json!(0.0), "kb＝round(字节/102.4)/10（21 字节 → round(0.205)＝0 → 0）");
+        let big = root.join("big.v");
+        std::fs::write(&big, " ".repeat(512)).unwrap();
+        let p2: Value = serde_json::from_str(&handle_line(&root, r#"{"id":3,"tool":"res.listProject"}"#, &mut fake(true))).unwrap();
+        let bigrow = p2["result"]["files"].as_array().unwrap().iter().find(|f| f["name"] == "big.v").unwrap();
+        assert_eq!(bigrow["kb"], json!(0.5), "512 字节 → round(5)/10＝0.5");
+        let mut folders: Vec<String> = p["result"]["folders"].as_array().unwrap().iter()
+            .map(|f| f.as_str().unwrap().to_string()).collect();
+        folders.sort();
+        assert_eq!(folders, vec!["dist", "sub"], "目录全量上报（node_modules/.git ⛔ 进）: {}", p["result"]);
+        let s: Value = serde_json::from_str(&handle_line(&root, r#"{"id":2,"tool":"res.listSandbox"}"#, &mut fake(true))).unwrap();
+        assert_eq!(s["result"]["files"].as_array().unwrap().len(), 1);
+        assert_eq!(s["result"]["files"][0]["name"], json!("sub/c.djs"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// R229／#125：注册表的**读写切分**从此由这颗臂量，⛔ 再让注释当那本账。
     /// 起因＝#125 那批"源码注释里的叙述性颗数"逐颗定性：八颗「现读 N 颗」里七颗站得住
     /// （四颗明写是历史／反事实，三颗那颗数已有尺或类型层背书），剩下这一族数是**死数字**——
@@ -1738,7 +1814,7 @@ mod tests {
     fn registry_read_write_split_is_measured_not_narrated() {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
-        assert_eq!(read, 6, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list）");
+        assert_eq!(read, 8, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res.listProject/listSandbox）");
         assert_eq!(write, 7, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
@@ -2342,7 +2418,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 13, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋circuits.list）");
+        assert_eq!(ids.len(), 15, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋circuits.list＋res.listProject/listSandbox）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());

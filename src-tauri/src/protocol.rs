@@ -416,8 +416,9 @@ fn scan_in(dir: &Path, prefix: &str, depth: u8, exts: &[&str], out: &mut Vec<Str
 /// 域界（R164 桌面编译通路）。⚠ 这三行**是第二份**：`shared/verilogDomain.ts` 才是那颗主人，
 /// Rust⛔ 吃 TS（没有共享编译器），所以由**漂移闸⑩**逐字钉住两边集合相等＋帽同数。
 /// 改域界只改 TS 那一行 ⇒ 桌面壳当场红（而不是"桌面壳少认一颗 .svh"这种装机才发现的分岔）。
-const VERILOG_EXT: [&str; 3] = ["v", "sv", "vh"];
-const SANDBOX_EXT: [&str; 1] = ["djs"];
+/// 2026-11-04：mcp 读面（res.listProject/listSandbox 的实体）也吃这张表 ⇒ 升 pub(crate)。
+pub(crate) const VERILOG_EXT: [&str; 3] = ["v", "sv", "vh"];
+pub(crate) const SANDBOX_EXT: [&str; 1] = ["djs"];
 const LEGACY_PART_EXT: &str = "gate";
 pub(crate) const SOURCE_READ_CAP_BYTES: u64 = 2 * 1024 * 1024;
 const SCAN_DEPTH: u8 = 9;
@@ -446,6 +447,65 @@ fn scan_accept_rel(rel: &str, exts: &[&str]) -> bool {
     }
     segs[..segs.len() - 1].iter().all(|d| !is_excluded_dir_name(d))
 }
+
+/// `res.listProject`／`res.listSandbox`（mcp 面）的走树实体＝扩展壳 `ProjectStore.collect` 的镜像
+/// （2026-11-04 §2.3 第一梯队）。⚠ 与 `scan_rels` 是**两把不同的尺**，⛔ 互相借用：
+///   那颗服务首页电路域清单（跳目录集含 dist/target、深 9、只交文件名清单）；
+///   这颗照 ProjectStore：只跳 `node_modules`＋点开头目录（`shouldSkipDir` 同判）、深度 16 护栏、
+///   软链整支跳过（⛔ 走进去也⛔ 上报）、**目录全量上报且后序**（先子树后本层——扩展壳
+///   `await walk(); folders.push(rel)` 的顺序本体）、文件带盘上字节数（kb 折算归调用方那颗工具）。
+/// 两颗排序都⛔ 做（扩展壳按 readDir 序原样交；键序语义见该族注释），调用方要稳定序自己排。
+pub(crate) fn project_store_walk(root: &Path, exts: &[&str]) -> (Vec<(String, u64)>, Vec<String>) {
+    const DEPTH: u32 = 16;
+    let mut files: Vec<(String, u64)> = Vec::new();
+    let mut folders: Vec<String> = Vec::new();
+    fn walk(dir: &Path, prefix: &str, depth: u32, exts: &[&str], files: &mut Vec<(String, u64)>, folders: &mut Vec<String>) {
+        if depth > DEPTH {
+            return;
+        }
+        let rd = match fs::read_dir(dir) {
+            Ok(r) => r,
+            Err(_) => return,
+        };
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            // readdir 的 file_type ⛔ 跟软链（与 children_of 同一条纪律）：软链＝整支跳过
+            //（TS 侧 readDir 把 SymbolicLink 折成 'link' 后同支跳过——两壳同判据）。
+            let ty = match e.file_type() {
+                Ok(t) => t,
+                Err(_) => continue,
+            };
+            if ty.is_symlink() {
+                continue;
+            }
+            let rel = format!("{prefix}{name}");
+            if ty.is_dir() {
+                // shouldSkipDir 镜像：node_modules 与**任何点开头**目录⛔ 走进也⛔ 上报
+                if name == "node_modules" || name.starts_with('.') {
+                    continue;
+                }
+                walk(&e.path(), &format!("{rel}/"), depth + 1, exts, files, folders);
+                folders.push(rel);                     // 后序：与扩展壳 walk 完再 push 同序
+                continue;
+            }
+            if !ty.is_file() {
+                continue;
+            }
+            if !exts.contains(&ext_of(&rel).as_str()) {
+                continue;
+            }
+            // TS：`stat` 拿不到＝跳过（⛔ 编一颗 0 充数）
+            let size = match e.metadata() {
+                Ok(m) => m.len(),
+                Err(_) => continue,
+            };
+            files.push((rel, size));
+        }
+    }
+    walk(root, "", 1, exts, &mut files, &mut folders);
+    (files, folders)
+}
+
 /// 目录级绑定表的名字。R166 之前这是三处各写各的字面量（`copyToSandbox`/`getAllBindings`/
 /// `setDocBindings`）——名字变了只会让桌面壳在同一份工程里读出一张空表。
 /// 正本＝扩展壳 `sandboxFiles.META_FILE`，由漂移闸⑬钉两边逐字相等。
