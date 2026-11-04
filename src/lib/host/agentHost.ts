@@ -31,7 +31,8 @@ export type AgentEventType =
   | 'file_edit'   // 改动了一个项目文件
   | 'error'       // 运行出错
   | 'done'        // 本轮结束
-  | 'approval';   // 权限问询（Agent 地基线：opencode permission.updated 的翻译形；交互归 approvalClient 同款浮卡）
+  | 'approval'    // 权限问询（Agent 地基线：opencode permission.updated 的翻译形；交互归 approvalClient 同款浮卡）
+  | 'rewound';    // 回滚落定（批②第二块：opencode 会话 revert＋代码面恢复合并上屏；消费归检查点坞，⛔ run 流）
 
 export interface AgentEvent {
   sessionId: string;
@@ -49,6 +50,11 @@ export interface AgentEvent {
   title?: string;       // approval（opencode 给的人话标题）
   pattern?: string;     // approval（被问询的路径/命令模式）
   facts?: unknown;      // approval（折 shared/approvalFacts 形状——认不出＝kind:'none' 卡照出）
+  cpId?: number;        // rewound（哪颗检查点；仅代码档的代码恢复事件也带）
+  userOrdinal?: number; // rewound（会话退到了第 N 条用户消息之前——前端按它截枝线程）
+  code?: { restored: number; removed: number }; // rewound（代码面恢复读数；缺席＝本会话档没碰盘）
+  codeError?: string;   // rewound（代码面恢复失败——会话已退但代码没盖回，必须可读上屏）
+  context?: string;     // error（'revert'＝会话回滚链路的失败——Rust 靠它清挂账，前端靠它指给回滚坞）
 }
 
 export interface AgentHandlers {

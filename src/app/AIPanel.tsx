@@ -1,4 +1,4 @@
-/**
+﻿/**
  * R376／#202：壳右栏 AI 面板（assistant-ui 全套——R354 用户裁决②转正）。
  *
  * 通道：custom runtime＝useLocalRuntime 的 ChatModelAdapter——用户发话 → getAgentHost().run()
@@ -64,6 +64,7 @@ import { bridgeStatus, type ShellStatus } from '../lib/host/desktop';
 import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
 import DiffReviewCard from './DiffReviewCard';                 // Agent 地基线·批②第一块：逐块 diff 审阅
+import { CheckpointDock } from './CheckpointDock';             // Agent 地基线·批②第二块：检查点三档回滚
 import { requestIdeOpen } from './ideBus';
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
 
@@ -224,7 +225,7 @@ const statusRowStyle: React.CSSProperties = {
  * 跑不动的选项⛔ 藏起来而是摆出来说清为什么）＋在途审批 N 指路浮卡。读不出/没报都照真说——
  * ⛔ 编「已就绪」。
  */
-function AgentStatusRow() {
+function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntime> }) {
   const [status, setStatus] = useState<ShellStatus | null>(null);
   const [failed, setFailed] = useState(false);
   // 换后端回执（R377）：成功＝transient（6s 自退）；失败脸住到下一次再试
@@ -306,6 +307,8 @@ function AgentStatusRow() {
             </option>
           ))}
         </select>
+        {/* 批②第二块：检查点回滚坞（每条消息一颗检查点；三档回退的入口与落定消费都在它里面） */}
+        <CheckpointDock runtime={runtime} />
       </div>
       {/* Agent 地基线：模型框（⛔ 靠环境变量）——只对 opencode 后端生效（其他后端各自吃
           config.model 的语义不同：claude＝--model、mock/aider 忽略）；失配（没写对 provider/model
@@ -452,10 +455,10 @@ const userRowStyle: React.CSSProperties = {
 const assistantRowStyle: React.CSSProperties = { margin: '2px 0 8px', alignSelf: 'flex-start', maxWidth: '100%' };
 const runningHintStyle: React.CSSProperties = { color: 'var(--ide-chrome-muted)', fontSize: 12.5 };
 
-/** 用户消息（默认 Text 件＝p＋pre-line——真文字，⛔ 手搓）。 */
+/** 用户消息（默认 Text 件＝p＋pre-line——真文字，⛔ 手搓）。data 锚＝闸数用户消息的活口（#153 纪律）。 */
 function UserMessage() {
   return (
-    <MessagePrimitive.Root style={userRowStyle}>
+    <MessagePrimitive.Root style={userRowStyle} data-workbench-ai-user-message="">
       <MessagePrimitive.Parts />
     </MessagePrimitive.Root>
   );
@@ -521,7 +524,7 @@ export default function AIPanel() {
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <div data-workbench-ai-panel style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-        <AgentStatusRow />
+        <AgentStatusRow runtime={runtime} />
         {noHost && (
           <p data-workbench-ai-nohost style={{ flex: 'none', margin: 0, padding: '6px 12px', fontSize: 11.5, color: 'var(--ide-error)' }}>
             {t('这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。')}
