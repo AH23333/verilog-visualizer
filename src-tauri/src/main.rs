@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod agent;
+// Agent 地基线（批①）：opencode 后端的 sidecar 长驻管理面（⛔ 进 agent.rs——那里是「每轮一进程」模型）
+mod agent_oc;
 mod approval;
 mod audit;
 mod gates;
@@ -661,7 +663,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control, swap_project_root])
+        .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control, swap_project_root, agent_oc::agent_oc_reply, agent_oc::agent_oc_abort])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {

@@ -1,0 +1,476 @@
+#!/usr/bin/env node
+// ============================================================================
+// opencode sidecar（Agent 地基线·批①）：opencode serve 的 Node 桥。
+//   位置＝agent_oc.rs（Rust 长驻管理面）与 `opencode serve`（headless HTTP）之间：
+//   stdin NDJSON 收命令（prompt/permission/abort/shutdown）→ HTTP POST 进 server；
+//   server 的 SSE（GET /event）→ 翻译成 AgentEvent 七型 → stdout NDJSON → Rust 转发上屏。
+//
+// 为什么零依赖（⛔ @opencode-ai/sdk）：SDK 的 spawn 臂（createOpencode）只认 PATH 上的
+//   opencode，与本仓「可执行路径由宿主表定（VV_OPENCODE_BIN > 仓 node_modules > PATH）」
+//   的分发模型不合；client 半是薄 OpenAPI wrapper，本批只用五颗端点，Node≥18 全局
+//   fetch＋ReadableStream 自足——mcp/mcp-server.cjs 同款纪律（Tauri resources 打单文件）。
+//
+// 纪律：
+//   · 本进程**只做翻译与转发**——权限评估/会话存储/工具执行全在 server 进程内（⛔ 在这里
+//     发明第二套闸）；诚实失败：server 起不来/断流/auth 失败一律 error 事件原句上屏，
+//     ⛔ 静默重试、⛔ mock 兜底。
+//   · 串行轮次：同一时刻只在跑一轮（AIPanel maxSteps:1＋Send 运行中停用是天然闸）；
+//     在途轮未 done 收到新 prompt＝回 error（⛔ 排队——排队会让 done 归属错位）。
+//   · 纯函数层（translateOcEvent/参数摘要/diff 合成）与 IO 壳分家，import.meta 主循环
+//     守卫 ⇒ vitest 直测纯函数（mcp-server.cjs 同款「主循环守卫」先例）。
+// 协议：stdin/stdout 各 NDJSON 一行一物（形状见 docs/AGENT_RUNTIME_BATCH_PLAN_2026-11-04.md §三）。
+// ============================================================================
+'use strict';
+
+import { spawn } from 'node:child_process';
+import net from 'node:net';
+import path from 'node:path';
+import fs from 'node:fs';
+import readline from 'node:readline';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+
+// ───────────────────────────── 纯函数层（vitest 直测） ─────────────────────────────
+
+/** 参数摘要帽：防巨参数撑爆 NDJSON 单行（mcp-server.cjs MAX_LINE 同款教训）。 */
+export const SUMMARY_CAP = 200;
+
+function clip(s) {
+  const t = String(s ?? '');
+  return t.length > SUMMARY_CAP ? t.slice(0, SUMMARY_CAP) + '…' : t;
+}
+
+/** 工具参数 → 一行摘要（tool_use/shell 事件的 command 字段；⛔ 全文——全文进 result）。 */
+export function summarizeToolInput(tool, input) {
+  const i = input && typeof input === 'object' ? input : {};
+  switch (tool) {
+    case 'bash': return clip(i.command);
+    case 'edit': case 'write': case 'read': return clip(i.filePath);
+    case 'grep': case 'glob': return clip(i.pattern);
+    case 'webfetch': return clip(i.url);
+    case 'todowrite': return 'todos';
+    default: return clip(tool);
+  }
+}
+
+/** bash 族工具名册（completed → shell 事件；其余非编辑族 → 同形兜底，工具名进 command）。 */
+const EDIT_TOOLS = new Set(['edit', 'write']);
+
+/**
+ * 事件翻译器工厂：闭包持有跨事件状态（diff 缓存、在途工具卡、当前轮 sessionId）。
+ * 为什么闭包而非模块静态：vitest 各案独立造一颗，⛔ 全局静态串案（cargo 束8 同款脸）。
+ * ctx.sessionId＝当前轮前端会话 id（prompt 命令带来；空闲期事件贴空串由 Rust 侧兜）。
+ */
+export function makeTranslator() {
+  const seenToolCalls = new Set();          // 已发过 tool_use 的 callID（pending 会多次更新）
+  const diffs = new Map();                  // file → {before, after}（session.diff 缓存）
+  const roles = new Map();                  // messageID → role（**user 的 part 要吞**——否则用户的话被当 assistant 输出回放一遍）
+  let lastText = '';                        // 上一颗 text part 的累计文（delta 缺席时的降级 diff 源）
+  const ctx = { sessionId: '' };
+
+  /** diff 对时序的妥协：session.diff 可能晚于 tool completed——completed 先挂账，diff 到了找补。 */
+  const pendingEdits = new Map();           // callID → AgentEvent（file_edit，old/content 待补）
+
+  function flushEvent(e) { return e ? [e] : []; }
+
+  /** 主入口：一颗 opencode SSE 事件 → 0..n 颗 AgentEvent（贴 sessionId 后）。 */
+  function translate(ev) {
+    const out = [];
+    const type = ev && ev.type;
+    const p = ev && ev.properties;
+    if (!type || !p || typeof p !== 'object') return out;
+
+    if (type === 'message.updated') {
+      const info = p.info;
+      if (info && typeof info === 'object' && info.id) roles.set(String(info.id), String(info.role ?? ''));
+      return out;
+    }
+
+    if (type === 'message.removed') {
+      if (p.messageID) roles.delete(String(p.messageID));
+      return out;
+    }
+
+    if (type === 'message.part.updated') {
+      const part = p.part;
+      if (!part || typeof part !== 'object') return out;
+      // role 过滤：user 的 part 明确吞（它的话已在线程里，回放＝双份）；未知放行
+      // （message.updated 理应先于 part.updated 到——若迟到，误吞 assistant＝出不了字，冒烟抓得住）。
+      const role = roles.get(String(part.messageID ?? ''));
+      if (role === 'user') return out;
+      if (part.type === 'text') {
+        // 流式出字主干：delta 在场直发；缺席＝全量更新 ⇒ 与累计文 diff 出增量（diff 不出＝吞，⛔ 重发整段）。
+        if (typeof p.delta === 'string' && p.delta) {
+          lastText += p.delta;
+          out.push({ type: 'text', text: p.delta });
+        } else if (typeof part.text === 'string' && part.text.length > lastText.length && part.text.startsWith(lastText)) {
+          const inc = part.text.slice(lastText.length);
+          lastText = part.text;
+          if (inc) out.push({ type: 'text', text: inc });
+        }
+        return out;
+      }
+      if (part.type !== 'tool') return out;   // reasoning/step/file 等第一批一律吞（⛔ 折成文本冒充回答）
+      const callID = String(part.callID ?? '');
+      const tool = String(part.tool ?? 'tool');
+      const st = part.state && typeof part.state === 'object' ? part.state : {};
+      const summary = summarizeToolInput(tool, st.input);
+      if (st.status === 'pending') {
+        // pending 的 input 还在流式累积（冒烟实证：此时发 tool_use 参数是空串 ⇒ 前端按 command
+        // 配对 completed 失败，一颗工具拆成两张卡）——吞，等 running 首发。
+        return out;
+      }
+      if (st.status === 'running') {
+        if (callID && !seenToolCalls.has(callID)) {
+          seenToolCalls.add(callID);
+          out.push({ type: 'tool_use', tool, command: summary });
+        }
+        return out;
+      }
+      if (st.status === 'completed') {
+        if (EDIT_TOOLS.has(tool)) {
+          const file = String((st.input && st.input.filePath) ?? '');
+          const d = diffs.get(file);
+          const ev2 = {
+            type: 'file_edit', path: file,
+            content: d ? String(d.after ?? '') : String(st.output ?? ''),
+            old: d ? String(d.before ?? '') : '',
+          };
+          // 时序妥协：diff 未至 ⇒ 先挂账等 diff（300ms 窗口由 IO 壳的 flushPending 兜底直发）
+          if (!d && file) { pendingEdits.set(callID, ev2); return out; }
+          diffs.delete(file);
+          out.push(ev2);
+        } else {
+          out.push({ type: 'shell', command: summary, stdout: String(st.output ?? ''), stderr: '', exitCode: 0 });
+        }
+        return out;
+      }
+      if (st.status === 'error') {
+        out.push({ type: 'shell', command: summary, stdout: '', stderr: String(st.error ?? 'tool error'), exitCode: 1 });
+        return out;
+      }
+      return out;
+    }
+
+    if (type === 'session.diff') {
+      const list = Array.isArray(p.diff) ? p.diff : [];
+      for (const d of list) {
+        if (!d || typeof d !== 'object' || typeof d.file !== 'string') continue;
+        diffs.set(d.file, { before: String(d.before ?? ''), after: String(d.after ?? '') });
+      }
+      // diff 找补：挂账的 file_edit 里 path 对得上的，补全 old/content 放出
+      for (const [callID, e] of [...pendingEdits]) {
+        const d = diffs.get(e.path);
+        if (d) {
+          e.old = d.before; e.content = d.after;
+          diffs.delete(e.path);
+          pendingEdits.delete(callID);
+          out.push(e);
+        }
+      }
+      return out;
+    }
+
+    if (type === 'permission.updated') {
+      // facts 折 shared/approvalFacts 形状：edit/write→writeTextFile（字节数＝after 长度，缺＝0 如实）；
+      // bash→exec（命令句——卡面照 sys.exec 同款念法）；其余第一批 kind:'none'＋title 原句（⛔ 编字节数）。
+      const ptype = String(p.type ?? 'tool');
+      const meta = p.metadata && typeof p.metadata === 'object' ? p.metadata : {};
+      const target = String(meta.filePath ?? meta.file ?? p.pattern ?? '');
+      let facts = { kind: 'none' };
+      if (EDIT_TOOLS.has(ptype) && target) {
+        const d = diffs.get(target);
+        facts = { kind: 'writeTextFile', target, bytes: d ? String(d.after ?? '').length : 0, overwrite: true };
+      } else if (ptype === 'bash') {
+        const command = String(meta.command ?? p.pattern ?? '').slice(0, 160);
+        if (command) facts = { kind: 'exec', command };
+      }
+      out.push({
+        type: 'approval',
+        approvalId: String(p.id ?? ''),
+        tool: ptype,
+        title: String(p.title ?? ''),
+        pattern: typeof p.pattern === 'string' ? p.pattern : '',
+        facts,
+      });
+      return out;
+    }
+
+    if (type === 'session.idle') { out.push({ type: 'done', exitCode: 0 }); return out; }
+
+    if (type === 'session.error') {
+      const err = p.error && typeof p.error === 'object' ? p.error : {};
+      const name = String(err.name ?? 'Error');
+      const msg = String((err.data && err.data.message) ?? err.message ?? 'session error');
+      out.push({ type: 'error', message: `${name}: ${msg}` });
+      return out;
+    }
+
+    return out; // 其余 32 型里的旁观者（session.status/todo/lsp/tui/pty…）第一批一律吞
+  }
+
+  /** diff 窗口超时兜底：挂账的 file_edit 直发（old='' 诚实内容卡——R391 既有降级分支）。 */
+  function flushPending() {
+    const out = [...pendingEdits.values()];
+    pendingEdits.clear();
+    return out;
+  }
+
+  /** 轮次切换复位：新 prompt 清上轮残留（⛔ 跨轮串味）。 */
+  function resetRound() { seenToolCalls.clear(); pendingEdits.clear(); lastText = ''; }
+
+  return { ctx, translate, flushPending, resetRound };
+}
+
+/** 把 AgentEvent 贴上前端 sessionId（⛔ 在这里造 id——id 归 prompt 命令）。 */
+export function tagSession(ev, sessionId) {
+  return Object.assign({ sessionId }, ev);
+}
+
+/** 解析 serve 的 listening 行（例：`opencode server listening on http://127.0.0.1:4096`）。 */
+export function parseListening(line) {
+  const m = /listening on (https?:\/\/[^\s]+)/.exec(String(line));
+  return m ? m[1] : null;
+}
+
+/** spawn 用的 opencode 配置（注入 OPENCODE_CONFIG_CONTENT；形状纪律见计划 §1.5）。 */
+export function buildOpencodeConfig({ cwd, nodeBin, mcpBridge }) {
+  const cfg = {
+    permission: {
+      edit: 'allow',
+      write: 'allow',
+      bash: 'allow',
+      external_directory: 'ask',
+      doom_loop: 'ask',
+    },
+  };
+  if (mcpBridge) {
+    cfg.mcpServers = {
+      'verilog-visualizer': { command: nodeBin, args: [mcpBridge, '--project', cwd] },
+    };
+  }
+  return cfg;
+}
+
+/** opencode 二进制解析序：VV_OPENCODE_BIN > 仓 node_modules/opencode-ai/bin > PATH。 */
+export function resolveOpencodeBin({ env = process.env, repoRoot }) {
+  const fromEnv = String(env.VV_OPENCODE_BIN ?? '').trim();
+  if (fromEnv) return fromEnv;
+  const exe = process.platform === 'win32' ? 'opencode.exe' : 'opencode';
+  const local = path.join(repoRoot, 'node_modules', 'opencode-ai', 'bin', exe);
+  if (fs.existsSync(local)) return local;
+  return 'opencode';
+}
+
+// ───────────────────────────── IO 壳（主循环守卫内） ─────────────────────────────
+
+async function findFreePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.once('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const port = srv.address().port;
+      srv.close(() => resolve(port));
+    });
+  });
+}
+
+async function waitServerReady(baseUrl, deadlineMs) {
+  const dl = Date.now() + deadlineMs;
+  let lastErr = 'no attempt';
+  while (Date.now() < dl) {
+    try {
+      const r = await fetch(`${baseUrl}/session`, { signal: AbortSignal.timeout(2000) });
+      if (r.ok) return;
+      lastErr = `HTTP ${r.status}`;
+    } catch (e) { lastErr = String(e && e.message ? e.message : e); }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error(`opencode server 就绪握手超时（${deadlineMs}ms）：${lastErr}`);
+}
+
+/** SSE 分帧：text/event-stream 按空行切（\n\n 与 \r\n\r\n 两形兼容）、data: 行 JSON.parse。 */
+async function* readSse(body) {
+  const decoder = new TextDecoder();
+  let buf = '';
+  for await (const chunk of body) {
+    buf += decoder.decode(chunk, { stream: true }).replace(/\r\n/g, '\n');
+    let idx;
+    while ((idx = buf.indexOf('\n\n')) >= 0) {
+      const frame = buf.slice(0, idx);
+      buf = buf.slice(idx + 2);
+      const data = frame.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trimStart()).join('\n');
+      if (data) {
+        try { yield JSON.parse(data); } catch { /* 坏帧吞一颗——流的下一帧还在 */ }
+      }
+    }
+  }
+}
+
+function parseArgs(argv) {
+  const out = { cwd: '', nodeBin: 'node', mcpBridge: '', model: '' };
+  for (let i = 2; i < argv.length; i++) {
+    if (argv[i] === '--cwd') out.cwd = argv[++i] ?? '';
+    else if (argv[i] === '--node') out.nodeBin = argv[++i] ?? 'node';
+    else if (argv[i] === '--mcp-bridge') out.mcpBridge = argv[++i] ?? '';
+    else if (argv[i] === '--model') out.model = argv[++i] ?? '';
+  }
+  return out;
+}
+
+/** 内嵌默认模型：2026-11-04 冒烟实证可跑通的 zen 免费档（本机默认解析曾赌出 gemini-3-pro-image
+ *  **图像模型**——文本请求挂死 90s 无事件，那次的教训就是模型必须显式）。zen 免费名册会漂移，
+ *  覆盖路＝VV_OPENCODE_MODEL（"provider/model"）＞ sidecar --model 参数＞这颗。 */
+export const DEFAULT_MODEL = 'opencode/deepseek-v4.1-flash-free';
+
+/** "provider/model" → {providerID, modelID}（第一个 '/' 分家；modelID 里允许再带 '/'）。 */
+export function parseModelId(s) {
+  const t = String(s ?? '').trim();
+  const i = t.indexOf('/');
+  if (i <= 0) return null;
+  return { providerID: t.slice(0, i), modelID: t.slice(i + 1) };
+}
+
+/** 模型解析序（纯函数）：env ＞ argv ＞ 内嵌默认；三者皆空串＝默认（⛔ 交空串让 server 猜）。 */
+export function resolveModel({ env = process.env, argvModel = '' } = {}) {
+  return parseModelId(String(env.VV_OPENCODE_MODEL ?? '').trim() || String(argvModel).trim() || DEFAULT_MODEL);
+}
+
+async function main() {
+  const args = parseArgs(process.argv);
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const cwd = args.cwd || process.cwd();
+  const emit = (obj) => { process.stdout.write(JSON.stringify(obj) + '\n'); };
+  const fail = (msg) => { emit(tagSession({ type: 'error', message: msg }, '')); process.exit(1); };
+
+  const bin = resolveOpencodeBin({ repoRoot });
+  const port = await findFreePort();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const config = buildOpencodeConfig({ cwd, nodeBin: args.nodeBin, mcpBridge: args.mcpBridge });
+  // 翻译器先于 server 回调声明（exit 回调会念 tr.ctx——TDZ 不是风格问题是真炸）。
+  const tr = makeTranslator();
+  let busy = false;
+
+  let server;
+  try {
+    server = spawn(bin, ['serve', '--hostname', '127.0.0.1', '--port', String(port)], {
+      cwd,
+      env: { ...process.env, OPENCODE_CONFIG_CONTENT: JSON.stringify(config) },
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+  } catch (e) {
+    fail(`opencode 二进制起不来（${bin}）：${e.message ?? e}——装着没装看 VV_OPENCODE_BIN／仓 node_modules/opencode-ai／PATH 这三处`);
+  }
+  let serverErr = '';
+  server.stderr.on('data', (d) => { serverErr = (serverErr + String(d)).slice(-4096); });
+  server.on('exit', (code) => {
+    emit(tagSession({ type: 'error', message: `opencode server 退出（code ${code}）${serverErr ? '：' + serverErr.slice(-800) : ''}` }, tr.ctx.sessionId));
+    process.exit(code === 0 ? 1 : code ?? 1);
+  });
+
+  try {
+    await waitServerReady(baseUrl, 30000);
+  } catch (e) {
+    fail(`${e.message}；server stderr 尾：${serverErr.slice(-800) || '（空）'}`);
+  }
+
+  // 建会话（title 仅标识；会话恢复＝批③ GET /session 列表接）
+  let ocSessionId = '';
+  try {
+    const r = await fetch(`${baseUrl}/session`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'vv-desktop' }),
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 400)}`);
+    const info = await r.json();
+    ocSessionId = String(info.id ?? '');
+    if (!ocSessionId) throw new Error('回包里没有 id');
+  } catch (e) {
+    fail(`建 opencode 会话失败：${e.message ?? e}`);
+  }
+
+  const post = async (url, body) => {
+    const r = await fetch(url, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: body === undefined ? '{}' : JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 300)}`);
+    return r;
+  };
+
+  // SSE 订阅（断流＝诚实 error＋自退；⛔ 静默重连——重连漏事件＝流里少字没人知道）
+  const DEBUG = !!process.env.VV_OC_DEBUG; // 冒烟/排障：原始事件打 stderr（⛔ 上屏、⛔ 进 stdout 协议）
+  (async () => {
+    try {
+      const r = await fetch(`${baseUrl}/event`, { headers: { accept: 'text/event-stream' } });
+      if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
+      for await (const ev of readSse(r.body)) {
+        if (DEBUG) process.stderr.write('[oc-raw] ' + JSON.stringify(ev).slice(0, 500) + '\n');
+        for (const out of tr.translate(ev)) {
+          // 终态归位：done/error 出流＝本轮收（下一轮 prompt 才进得来）
+          if (out.type === 'done' || out.type === 'error') busy = false;
+          emit(tagSession(out, tr.ctx.sessionId));
+        }
+      }
+      emit(tagSession({ type: 'error', message: 'opencode 事件流中断（server 可能已退出）' }, tr.ctx.sessionId));
+      process.exit(1);
+    } catch (e) {
+      emit(tagSession({ type: 'error', message: `事件订阅失败：${e.message ?? e}` }, tr.ctx.sessionId));
+      process.exit(1);
+    }
+  })();
+
+  // diff 找补窗口：挂账的 file_edit 每 300ms 兜底直发（old='' 诚实内容卡）
+  setInterval(() => {
+    for (const out of tr.flushPending()) emit(tagSession(out, tr.ctx.sessionId));
+  }, 300).unref();
+
+  const rl = readline.createInterface({ input: process.stdin });
+  rl.on('line', (line) => {
+    const t = line.trim();
+    if (!t) return;
+    let cmd;
+    try { cmd = JSON.parse(t); } catch { emit(tagSession({ type: 'error', message: 'sidecar 收到坏命令行' }, '')); return; }
+    void (async () => {
+      try {
+        if (cmd.cmd === 'prompt') {
+          if (busy) { emit(tagSession({ type: 'error', message: '上一轮还没结束（⛔ 排队——done 归属会错位）' }, String(cmd.sessionId ?? ''))); return; }
+          busy = true;
+          tr.resetRound();
+          tr.ctx.sessionId = String(cmd.sessionId ?? '');
+          // 模型显式（默认模型赌出图像模型的教训——见 DEFAULT_MODEL 注）；每轮一句读数上屏
+          // （claude 臂 posture_line 同款调性：这一轮用的是什么，⛔ 闷声）。
+          const model = resolveModel({ argvModel: args.model });
+          if (model) {
+            emit(tagSession({ type: 'text', text: `⚙ 本轮模型：${model.providerID}/${model.modelID}（换：设 VV_OPENCODE_MODEL＝provider/model；名册＝opencode models）\n` }, tr.ctx.sessionId));
+          }
+          await post(`${baseUrl}/session/${ocSessionId}/prompt_async`, {
+            ...(model ? { model } : {}),
+            parts: [{ type: 'text', text: String(cmd.text ?? '') }],
+          });
+        } else if (cmd.cmd === 'permission') {
+          await post(`${baseUrl}/session/${ocSessionId}/permissions/${encodeURIComponent(String(cmd.permissionId ?? ''))}`, {
+            response: String(cmd.response ?? 'reject'),
+          });
+        } else if (cmd.cmd === 'abort') {
+          await post(`${baseUrl}/session/${ocSessionId}/abort`);
+        } else if (cmd.cmd === 'shutdown') {
+          process.exit(0);
+        }
+      } catch (e) {
+        emit(tagSession({ type: 'error', message: `命令 ${cmd.cmd} 失败：${e.message ?? e}` }, tr.ctx.sessionId));
+        if (cmd.cmd === 'prompt') busy = false;
+      }
+    })();
+  });
+
+  emit(tagSession({ type: 'ready', message: `sidecar 就绪（server ${baseUrl}，session ${ocSessionId}）` }, ''));
+}
+
+// 主循环守卫：vitest import 纯函数层时 ⛔ 带起服务（mcp-server.cjs 同款）。
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((e) => {
+    process.stdout.write(JSON.stringify({ sessionId: '', type: 'error', message: `sidecar 自举失败：${e.message ?? e}` }) + '\n');
+    process.exit(1);
+  });
+}
