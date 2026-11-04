@@ -60,7 +60,7 @@ import {
 } from '@assistant-ui/react';
 import { MarkdownTextPrimitive } from '@assistant-ui/react-markdown';
 import { getAgentHost, type AgentBackend, type AgentEvent } from '../lib/host/agentHost';
-import { bridgeStatus, type ShellStatus } from '../lib/host/desktop';
+import { bridgeStatus, desktopInvoke, type ShellStatus } from '../lib/host/desktop';
 import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
 import DiffReviewCard from './DiffReviewCard';                 // Agent 地基线·批②第一块：逐块 diff 审阅
@@ -233,18 +233,37 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
   // ——切换没做成这件事就还在，脸先走＝吞声（⛔ 静默吞失败）。
   // R424 批次①：两态收编进 useTransientNote（flashNote＝自退／holdNote＝留住）。
   const { note, flashNote, holdNote } = useTransientNote();
+  // 块④：模型名册现读（datalist ⛔ 硬编码——server /provider 是唯一的真名册，zen 免费档会漂移）。
+  // 两条到达路：①sidecar ready 时 Rust 推 op:'agentModels'（sidecar 后于面板起的常态）；
+  // ②起手 invoke agent_oc_models 补握缓存（面板后开/推送漏在重载间隙）。都没到＝名册空＋
+  // 照实说「发第一条消息后现读」（⛔ 编一份硬编码冒充）。
+  const [roster, setRoster] = useState<{ models: { id: string; label: string; connected: boolean; isDefault: boolean }[]; defaultModel: string; modelsError: string; sidecarUp: boolean }>({ models: [], defaultModel: '', modelsError: '', sidecarUp: false });
+  // 模型族错误（块④）：sidecar 翻译层给 Provider*/Model* 族的 session.error 打 context:'model'——
+  // 错误原句已在流里（applyAgentEvent 的 ⚠ 行），这里给出路：一键换回内嵌默认（⛔ 只留错误让人自己爬）。
+  const [modelErr, setModelErr] = useState('');
   const refresh = useCallback(async (): Promise<void> => {
     try { setStatus(await bridgeStatus()); setFailed(false); } catch { setFailed(true); }
   }, []);
-  // 起手一次（statusDock 同款三触发的第一颗）
+  // 起手一次（statusDock 同款三触发的第一颗）＋名册补握（非桌面壳没有这条 invoke——catch 掉留空名册照实说）
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    let live = true;
+    void desktopInvoke<{ models: { id: string; label: string; connected: boolean; isDefault: boolean }[]; defaultModel: string; modelsError: string; sidecarUp: boolean }>('agent_oc_models')
+      .then((r) => { if (live && r) setRoster(r); })
+      .catch(() => { /* 非桌面壳＝这条 invoke 不在场，名册空着照实说 */ });
+    return () => { live = false; };
+  }, []);
   // 审批卡上下（op=approval）＋agent 一轮收尾（op=agent done/error）→ 刷新——⛔ 轮询（每读进账）
   useEffect(() => {
     const onMsg = (ev: MessageEvent) => {
-      const d = ev.data as { vvh?: string; op?: string; event?: { type?: string } } | undefined;
+      const d = ev.data as { vvh?: string; op?: string; event?: { type?: string; context?: string; message?: string }; models?: { id: string; label: string; connected: boolean; isDefault: boolean }[]; defaultModel?: string; modelsError?: string } | undefined;
       if (!d || d.vvh !== 'push') return;
       if (d.op === 'approval') void refresh();
       if (d.op === 'agent' && (d.event?.type === 'done' || d.event?.type === 'error')) void refresh();
+      // 块④：名册推送（sidecar ready 时 Rust 转发）
+      if (d.op === 'agentModels') setRoster({ models: d.models ?? [], defaultModel: d.defaultModel ?? '', modelsError: d.modelsError ?? '', sidecarUp: true });
+      // 块④：模型族错误 → 出路钮的数据面（错误原句照流里那份，这里只记「该亮钮了」）
+      if (d.op === 'agent' && d.event?.type === 'error' && d.event.context === 'model') setModelErr(d.event.message ?? '');
     };
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
@@ -276,6 +295,19 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
       await (await getAgentHost()).configure(agent.backend as AgentBackend, v ? { model: v } : {});
       await refresh();
       flashNote(v ? t('模型记为 {m}（下一轮生效）', { m: v }) : t('模型已清回默认（下一轮生效）'));
+    } catch (err) {
+      holdNote(`⚠ ${t('换模型失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
+    }
+  };
+  // 块④：模型族错误的出路钮——清回空配置＝sidecar 解析序落回内嵌默认（DEFAULT_MODEL，ready 的
+  // defaultModel 随行的就是那颗的显示面）；⛔ 在这里再硬编码一份默认字符串（漂移同族病）。
+  const revertModel = async (): Promise<void> => {
+    if (!agent) return;
+    try {
+      await (await getAgentHost()).configure(agent.backend as AgentBackend, {});
+      await refresh();
+      setModelErr('');
+      flashNote(t('已换回内嵌默认模型（下一轮生效）'));
     } catch (err) {
       holdNote(`⚠ ${t('换模型失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
     }
@@ -320,9 +352,11 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
           data-workbench-ai-model
           value={modelDraft}
           disabled={!agent || agent.backend !== 'opencode'}
-          placeholder={agent?.backend === 'opencode' ? 'opencode/deepseek-v4.1-flash-free' : t('（仅 opencode 后端可改）')}
+          placeholder={agent?.backend === 'opencode' ? (roster.defaultModel || 'opencode/deepseek-v4.1-flash-free') : t('（仅 opencode 后端可改）')}
           title={agent?.backend === 'opencode'
-            ? t('provider/model 形（名册：opencode models 现读）；留空＝内嵌默认；失配时该轮的错误原句会上屏。')
+            ? roster.models.length > 0
+              ? t('provider/model 形；名册已从 server 现读（已接的排前）；留空＝内嵌默认；失配时该轮的错误原句会上屏。')
+              : t('provider/model 形；名册待发第一条消息后从 server 现读；留空＝内嵌默认；失配时该轮的错误原句会上屏。')
             : t('模型框只对 opencode 后端生效——先在后端下拉里切到 opencode。')}
           list="vv-oc-models"
           onChange={(e) => setModelDraft(e.target.value)}
@@ -330,15 +364,38 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
           onKeyDown={(e) => { if (e.key === 'Enter') void applyModel(); }}
           style={{ flex: '1 1 auto', minWidth: 0, fontSize: 11, padding: '1px 6px', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
         />
+        {/* 块④：datalist 现读——sidecar 起服后 server /provider 拉来的平铺名册（已接/server默认
+            靠前，未接的照摆出但标「未接」）；名册没到过＝零选项（⛔ 硬编码六颗冒充真源）。 */}
         <datalist id="vv-oc-models">
-          <option value="opencode/deepseek-v4.1-flash-free" />
-          <option value="opencode/glm-5.3-flash-free" />
-          <option value="opencode/mimo-v2.6-flash-free" />
-          <option value="opencode/nemotron-3.5-lightning-free" />
-          <option value="opencode/big-pickle" />
-          <option value="opencode/beam-free" />
+          {roster.models.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}{m.connected ? '' : `（${t('未接')}）`}{m.isDefault ? `（${t('server 默认')}）` : ''}
+            </option>
+          ))}
         </datalist>
       </div>
+      {/* 块④：名册现读失败（⛔ 静默空名册——空得有个说法；手输路照样通）＋模型族错误出路钮
+          （错误原句在流里，这里给「怎么爬出来」的一键）。 */}
+      {roster.modelsError && agent?.backend === 'opencode' && (
+        <div data-workbench-ai-model-roster-error style={{ marginTop: 2, color: 'var(--ide-error)' }}>
+          {t('名册现读失败：{msg}（仍可手输 provider/model）', { msg: roster.modelsError })}
+        </div>
+      )}
+      {modelErr && agent?.backend === 'opencode' && (
+        <div data-workbench-ai-model-error style={{ marginTop: 2, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <span style={{ flex: '1 1 auto', minWidth: 0, color: 'var(--ide-error)', overflowWrap: 'anywhere' }}>
+            {t('模型不可达：{msg}', { msg: modelErr })}
+          </span>
+          <button
+            data-workbench-ai-model-revert
+            onClick={() => void revertModel()}
+            title={t('清回空配置＝sidecar 解析序落回内嵌默认')}
+            style={{ flex: 'none', padding: '1px 8px', fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
+          >
+            {roster.defaultModel ? t('换回默认（{m}）', { m: roster.defaultModel }) : t('换回内嵌默认模型')}
+          </button>
+        </div>
+      )}
       {pending > 0 && (
         <div data-workbench-ai-approvals style={{ marginTop: 2, color: 'var(--vv-fg-ai-approval)' }}>
           <span className="codicon codicon-shield" style={{ fontSize: 12, marginRight: 4 }} />

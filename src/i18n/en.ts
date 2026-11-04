@@ -903,11 +903,21 @@ export const EN: Record<string, string> = {
   // 模型框（⛔ 靠环境变量——写进 configure 的 config.model，下一轮生效）
   '模型': 'Model',
   '（仅 opencode 后端可改）': '(editable only for the opencode backend)',
-  'provider/model 形（名册：opencode models 现读）；留空＝内嵌默认；失配时该轮的错误原句会上屏。': 'provider/model form (roster: see `opencode models`); empty = built-in default; on mismatch the round\'s error is shown verbatim.',
+  'provider/model 形；名册已从 server 现读（已接的排前）；留空＝内嵌默认；失配时该轮的错误原句会上屏。': 'provider/model form; roster fetched live from the server (connected first); empty = built-in default; on mismatch the round\'s error is shown verbatim.',
+  'provider/model 形；名册待发第一条消息后从 server 现读；留空＝内嵌默认；失配时该轮的错误原句会上屏。': 'provider/model form; roster is fetched from the server after the first message; empty = built-in default; on mismatch the round\'s error is shown verbatim.',
   '模型框只对 opencode 后端生效——先在后端下拉里切到 opencode。': 'The model box only applies to the opencode backend — switch to opencode in the backend dropdown first.',
   '模型记为 {m}（下一轮生效）': 'Model set to {m} (takes effect next round)',
   '模型已清回默认（下一轮生效）': 'Model cleared back to default (takes effect next round)',
   '换模型失败：{msg}': 'Failed to set model: {msg}',
+  // 块④：名册现读＋模型族错误出路钮
+  '未接': 'not connected',
+  'server 默认': 'server default',
+  '名册现读失败：{msg}（仍可手输 provider/model）': 'Failed to fetch the model roster: {msg} (you can still type provider/model manually)',
+  '模型不可达：{msg}': 'Model unreachable: {msg}',
+  '换回默认（{m}）': 'Switch back to default ({m})',
+  '换回内嵌默认模型': 'Switch back to the built-in default model',
+  '已换回内嵌默认模型（下一轮生效）': 'Switched back to the built-in default model (takes effect next round)',
+  '清回空配置＝sidecar 解析序落回内嵌默认': 'Clearing the config falls back to the built-in default via the sidecar resolution order',
 
   // ===== Agent 地基线·批②第一块：逐块 diff 审阅 =====
   '逐块审阅（{n} 块）——默认即保留；「丢弃」只动那块。': 'Review by hunk ({n} hunks) — kept by default; "Discard" only reverts that hunk.',

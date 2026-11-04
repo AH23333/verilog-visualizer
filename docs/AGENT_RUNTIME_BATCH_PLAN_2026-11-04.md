@@ -385,3 +385,45 @@ idle 事件丢/scratch 文件蒸发，已停跑）；④WebView2 起窗三形态
 1. **opencode 会话按 directory 过滤**——`GET /session` 全量返回（含别工程），过滤靠 sidecar（directory 归一）；server 若按 cwd 自滤则我们的过滤是无害双保险。
 2. **线程与模型上下文是「两瓣一合」**：屏幕线程＝localStorage（我们存）；模型记忆＝opencode 磁盘（它存）。两边都从同一段真实对话派生，⛔ 互相当真源；极端不一致（用户手删 localStorage）＝屏幕空而模型记得——诚实可接受（用户视角＝新窗口新话头，模型侧下次会话恢复照旧）。
 3. **reload 触发源**（他线写盘→vite 整页重载）会让内存态闪断——持久化之后线程秒回；这同时是 §8.3「恒 running」鬼影的根治（reload 后 runtime 全新、history 灌回）。
+
+---
+
+## 十、批②块④落地笔记：模型切换 UI（名册现读＋一键换默认）（2026-11-04 静态定稿·验证 deferred）
+
+> **状态**：代码面落地（静态）；验证档已写未跑（磁盘临界，用户硬指令）。待验证清单见 §10.3。
+> **设计一句话**：名册的唯一真源是 server 自己（`GET /provider`——OpenAPI 实证在册，
+> `$TEMP/oc-doc.json` 现读），面板 datalist ⛔ 再硬编码（zen 免费档漂移＝硬编码名册今天的名册明天的谎）；
+> 模型族错误（`Provider*`/`Model*` name 族）必须带出路——一键清回空配置，sidecar 解析序落回内嵌默认。
+
+### 10.1 落地面（静态可查）
+
+| 件 | 落点 | 形状 |
+|---|---|---|
+| 名册现读 | `opencode-agent.mjs::main` | 会话建立后、ready 前 `GET /provider`（4s 超时）→ `parseProviderRoster`（纯函数：平铺 `all[].models`、排序＝已接→server默认→id 字典序、形状不认＝error 如实）→ ready 带 `models`/`defaultModel`/`modelsError`。读不到**不拦启动**（名册是辅，显式默认模型照样跑），但 `modelsError` 原句随行（⛔ 静默空名册） |
+| 名册缓存＋转发 | `agent_oc.rs` | ready 握手段摘名册进单例缓存（`OcRoster`，serde `default` 兜老 sidecar 缺席段）＋emit `op:'agentModels'` 推送（sidecar 后于面板起的常态路）；新 command `agent_oc_models()` 交缓存（面板后开/推送漏在重载间隙的补握路）；sidecar 没在跑＝`sidecarUp:false` 全空（⛔ 编一份） |
+| datalist 现读 | `AIPanel::AgentStatusRow` | 硬编码六颗退役；选项＝roster.models（未接标「未接」、server 默认标记）；起手 invoke 补握＋`op:'agentModels'` 订阅双路；名册零颗时 input title 照实说「待发第一条消息后现读」 |
+| 模型族错误出路钮 | sidecar `isModelErrorName`＋AIPanel | `session.error` 的 name 属 `^(Provider|Model)` 族 ⇒ error 事件带 `context:'model'`（**拿 name 契约判，⛔ 拿 message 文案猜**）；AIPanel 订阅打标错误 ⇒ 状态行出「模型不可达：{原句}」＋「换回默认（{defaultModel}）」钮 → `configure(backend, {})` 清回空配置（解析序落 DEFAULT_MODEL——⛔ 前端再硬编码一份默认字符串，defaultModel 是 ready 随行的显示面） |
+| 类型皮同步 | `opencode-agent.d.mts` | `OcModelOption`＋ready 三字段＋两纯函数导出（皮与本体分岔 tsc 当场抓） |
+
+### 10.2 静态门禁
+
+| 门禁 | 读数 |
+|---|---|
+| `node --check`（sidecar/_dochost/r429） | 3/3 过 |
+| `tsc --noEmit` | 0 错误（唯一红＝他线 sandboxPerf.test.ts `dirs.length` 自己写劈，⛔ 替他人修） |
+
+### 10.3 待验证清单（磁盘恢复后一次性补）
+
+- [ ] `vitest run tests/unit/opencodeBridge.test.ts`（新增两 describe：parseProviderRoster 三格〔平铺排序/形状不认/降级〕＋isModelErrorName 两格〔族判定/session.error 打标〕；**含既有 ProviderAuthError 案的断言升级**——现在带 `context:'model'`，那是本块的行为变更点，反向自证靠逐字段断言维持）
+- [ ] cargo 定向 `cargo test --lib agent_oc`（新增 `ready_roster_parses_and_absent_segment_defaults_empty`：camelCase 全段对形＋老 sidecar 缺席段全默认＋单颗缺字段默认兜住）
+- [ ] **r429 假宿主闸**（`tests/r429-oc-models-gate.cjs`，5 格）：[1] 空起手 0 颗（反向臂：硬编码六颗当场红）→推送 3 颗照序上屏＋标记＋补握落账；[2] modelsError 整份替换＋原句上屏；[3] `context:'model'` 错误→出路行（原句＋默认模型钮）→点击→`agentConfig {backend:'opencode',config:{}}` 落账＋行消失；[4] 无 context 错误**不**亮钮（反向臂二）；[5] 卫生
+- [ ] i18n 双向闸 `vitest run tests/unit/i18n.test.ts`（新登记 10 键＋替换 1 键——`provider/model 形…` 旧键拆两颗）
+- [ ] 真机补读（随 r426 [4]-[7] 同窗）：起 app→发一句话→ready 后模型框 datalist 有真名册（zen 免费档在列）＋故意填一颗不存在的模型发话⇒错误上屏＋出路钮出现→点钮→下一轮默认模型恢复
+- [ ] r429 入册三处同值（run-all GATES＋selfClaims.json gateRoster＋README——**验证绿后才入册**，⛔ 未跑先挂名）
+
+### 10.4 设计偏差（诚实清单）
+
+1. **名册只在 sidecar 起服后现读**——面板首开后、第一条消息前 datalist 是空的（title 照实说）。为名册专门预起 server＝白烧一颗进程（磁盘/内存双费），不值；`opencode models` CLI 同理（还要再起一次进程且输出是文本非 JSON）。用户手输路始终通（resolveModel 吃任何串）。
+2. **`connected` 的定义权在 server**——它按 auth/环境判；我们照念不复核（复核＝第二套闸）。
+3. **一键换回＝清回空配置**而非写死默认串：DEFAULT_MODEL 的居民在 sidecar（解析序兜底那颗），前端不抄第二份——代价是按钮文案的默认串要等 ready 随行（sidecar 没起过时按钮文案退化「换回内嵌默认模型」，语义不变）。
+4. **未接 provider 的模型照摆出**（标「未接」）——让用户看见「接什么就有谁」；点了失败＝ProviderAuthError＝出路钮那条路兜住，闭环。

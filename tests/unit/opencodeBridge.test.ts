@@ -9,6 +9,7 @@ import { describe, it, expect } from 'vitest';
 import {
   makeTranslator, summarizeToolInput, parseListening, resolveOpencodeBin, buildOpencodeConfig, tagSession,
   parseModelId, resolveModel, pickRevertUserMessage, pickResumeSession,
+  parseProviderRoster, isModelErrorName,
 } from '../../sidecar/opencode-agent.mjs';
 
 const textPart = (text: string, delta?: string) => ({
@@ -137,7 +138,7 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     expect(tr.translate({
       type: 'session.error',
       properties: { error: { name: 'ProviderAuthError', data: { message: 'invalid api key' } } },
-    })).toEqual([{ type: 'error', message: 'ProviderAuthError: invalid api key' }]);
+    })).toEqual([{ type: 'error', message: 'ProviderAuthError: invalid api key', context: 'model' }]); // 块④：Provider/Model 族打标＝前端出路钮的数据面
     // 旁观族：第一批一律吞（⛔ 折成文本冒充回答／⛔ 双源刷新）
     for (const ev of [
       { type: 'server.connected', properties: {} },
@@ -318,5 +319,77 @@ describe('pickResumeSession（批②第三块：会话恢复选择）', () => {
     expect(pickResumeSession([], 'D:/proj')).toBeNull();
     expect(pickResumeSession(null, 'D:/proj')).toBeNull();
     expect(pickResumeSession([{ id: 'ses_a' }], 'D:/proj')).toBeNull(); // 缺 directory＝⛔ 猜（万一是别处的）
+  });
+});
+
+describe('parseProviderRoster（块④：模型名册现读）', () => {
+  const PROVIDERS = {
+    all: [
+      { id: 'opencode', name: 'opencode zen', models: {
+        'deepseek-v4.1-flash-free': { id: 'deepseek-v4.1-flash-free', name: 'DeepSeek V4.1 Flash (free)' },
+        'glm-5.3-flash-free': { id: 'glm-5.3-flash-free', name: 'GLM 5.3 Flash (free)' },
+      } },
+      { id: 'openai', name: 'OpenAI', models: {
+        'gpt-5.2': { id: 'gpt-5.2', name: 'GPT-5.2' },
+      } },
+    ],
+    default: { opencode: 'deepseek-v4.1-flash-free' },
+    connected: ['opencode'],
+  };
+
+  it('平铺＋排序：已接的在前、server 默认再靠前、其余 id 字典序（读数稳定）', () => {
+    const r = parseProviderRoster(PROVIDERS);
+    expect(r.error).toBeNull();
+    expect(r.models.map((m) => m.id)).toEqual([
+      'opencode/deepseek-v4.1-flash-free', // 已接＋server 默认＝第一
+      'opencode/glm-5.3-flash-free',       // 已接
+      'openai/gpt-5.2',                    // 未接排后
+    ]);
+    expect(r.models[0]).toMatchObject({ label: 'opencode zen / DeepSeek V4.1 Flash (free)', connected: true, isDefault: true });
+    expect(r.models[2]).toMatchObject({ label: 'OpenAI / GPT-5.2', connected: false, isDefault: false });
+  });
+
+  it('形状不认＝error 如实（⛔ 静默空名册）；空 providers＝空名册无 error（合法形）', () => {
+    expect(parseProviderRoster(null).error).toContain('all 缺席');
+    expect(parseProviderRoster({}).error).toContain('all 缺席');
+    expect(parseProviderRoster('junk').error).toContain('all 缺席');
+    const empty = parseProviderRoster({ all: [], default: {}, connected: [] });
+    expect(empty.error).toBeNull();
+    expect(empty.models).toEqual([]);
+  });
+
+  it('降级：model 缺 name 退 id；provider 缺 id 整颗跳过；models 缺席＝这家零贡献', () => {
+    const r = parseProviderRoster({
+      all: [
+        { id: 'p1', name: 'P1', models: { m1: { id: 'm1' } } },   // name 缺席 → 退 id
+        { name: 'no-id', models: { m9: {} } },                    // 缺 id → 跳过
+        { id: 'p2', name: 'P2' },                                 // models 缺席 → 零贡献
+      ],
+      default: {}, connected: [],
+    });
+    expect(r.models).toEqual([{ id: 'p1/m1', label: 'P1 / m1', connected: false, isDefault: false }]);
+  });
+});
+
+describe('isModelErrorName（块④：模型族错误判定）', () => {
+  it('Provider/Model 族 ⇒ true（出路钮的数据面）；其余族 ⇒ false（不出钮，错误照常上屏）', () => {
+    for (const n of ['ProviderAuthError', 'ProviderNotFoundError', 'ModelNotFoundError', 'ProviderModelNotFoundError']) {
+      expect(isModelErrorName(n), n).toBe(true);
+    }
+    for (const n of ['MessageAbortedError', 'MessageOutputLengthError', 'UnknownError', 'Error', '']) {
+      expect(isModelErrorName(n), n).toBe(false);
+    }
+  });
+
+  it('session.error 翻译：模型族带 context:model；非模型族不带（⛔ 乱亮出路钮）', () => {
+    const tr = makeTranslator();
+    expect(tr.translate({
+      type: 'session.error',
+      properties: { error: { name: 'ModelNotFoundError', data: { message: 'no such model' } } },
+    })).toEqual([{ type: 'error', message: 'ModelNotFoundError: no such model', context: 'model' }]);
+    expect(tr.translate({
+      type: 'session.error',
+      properties: { error: { name: 'MessageAbortedError', data: { message: 'aborted' } } },
+    })).toEqual([{ type: 'error', message: 'MessageAbortedError: aborted' }]);
   });
 });

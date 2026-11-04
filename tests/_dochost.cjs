@@ -374,6 +374,8 @@ async function installFakeHost(page, seed) {
     // Agent 地基线：opencode 事件流推入口（真壳＝agent_oc.rs 读线程 emit op:agent；
     // sidecar 翻译层已由 vitest 钉过，本面只管「事件到屏」那半程）
     window.__vvHost.pushAgentEvent = (ev) => emit({ vvh: 'push', op: 'agent', event: ev });
+    // 块④：模型名册推入口（真壳＝agent_oc.rs 读线程摘 ready 名册段后 emit op:'agentModels'）
+    window.__vvHost.pushAgentModels = (m) => emit({ vvh: 'push', op: 'agentModels', ...(m || {}) });
     window.acquireVsCodeApi = () => api;                  // VS Code 那侧：SPA 直接 acquire 这颗
     if (s.tauri) {
       // 桌面壳形状：⛔ 把 `api` 直接塞给 SPA，而是让 `index.html`/`doc.html` 里那段**真垫片**跑起来
@@ -393,6 +395,9 @@ async function installFakeHost(page, seed) {
             if (s.rewindFail) return Promise.reject(new Error(String(s.rewindFail)));
             return Promise.resolve(s.rewindMsg || '已回滚。');
           }
+          // 块④：模型名册补握（真身＝Rust 单例里 ready 名册段的缓存；假宿主由 s.ocModels 喂——
+          // 没喂＝sidecarUp:false 全空，与真壳「sidecar 没在跑」同形）
+          if (cmd === 'agent_oc_models') { hist.invokes.push({ cmd, args: a || {} }); return Promise.resolve(s.ocModels || { models: [], defaultModel: '', modelsError: '', sidecarUp: false }); }
           hist.invokes.push({ cmd, args: a || {} });
           return Promise.resolve();
         } },
