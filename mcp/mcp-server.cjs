@@ -151,6 +151,15 @@ function releaseSlot(name) {
 }
 
 // ---- MCP stdio：换行分隔 JSON-RPC 2.0（stdin 进、stdout 出；stderr 只放人读日志） ----
+// D3（2026-11-04 审计，T22c 格实锤）：客户端中途消失（stdout 断管）时，下一发回包写在断管上
+// ⇒ 未捕获 EPIPE ⇒ 桥以 code=1 崩（`throw er; // Unhandled 'error' event`），在途枪连同服务面一起死。
+// MCP stdio 惯例：客户端没了＝这颗桥的存在意义没了 ⇒ 干净 exit(0)；
+// 其他写错误＝真故障 ⇒ 记 stderr 后 exit(1)（⛔ 静默吊着——父进程得知道这颗桥已经回不了包）。
+process.stdout.on('error', (e) => {
+  if (e && e.code === 'EPIPE') process.exit(0);
+  process.stderr.write(`[vv-mcp] stdout 写出错（${(e && e.code) || e}）——桥退出\n`);
+  process.exit(1);
+});
 function send(msg) { process.stdout.write(JSON.stringify(msg) + '\n'); }
 function reply(id, result) { send({ jsonrpc: '2.0', id, result }); }
 function replyErr(id, code, message) { send({ jsonrpc: '2.0', id, error: { code, message } }); }

@@ -532,6 +532,44 @@ describe('D2／D3（2026-11-04 扩展 MCP 面审计）：下游断连形态与�
       server.close();
     }
   }, 20000);
+
+  it('D3：客户端中途消失（stdout 断＋stdin EOF，一枪在途）→ 桥干净 exit(0)（旧形＝未捕获 EPIPE 崩成 1）', async () => {
+    const req = createRequire(path.join(ROOT, 'noop.js'));
+    const { pipeNameFor } = req(BRIDGE) as { pipeNameFor: (p: string) => string };
+    const project = path.resolve(os.tmpdir(), 'vv-d3-bridge-epipe-proj');
+    // 假宿主：sys.listTools 照答（元数据先到位），tools/call 本体压 400ms 才回＝客户端消失时那一枪还在途
+    const server = net.createServer((sock) => {
+      sock.on('error', () => { /* 桥掐线＝必然 ECONNRESET */ });
+      sock.on('data', (d) => {
+        let msg: { id: number; tool: string };
+        try { msg = JSON.parse(String(d).split('\n')[0]); } catch { return; }
+        const answer = () => sock.write(JSON.stringify({ id: msg.id, ok: true, result: msg.tool === 'sys.listTools' ? { tools: [] } : { echoed: true } }) + '\n');
+        if (msg.tool === 'sys.listTools') answer(); else setTimeout(answer, 400);
+      });
+    });
+    await new Promise<void>((res, rej) => { server.once('error', rej); server.listen(pipeNameFor(project), () => res()); });
+    const child = spawn(process.execPath, [BRIDGE, '--project', project], { stdio: ['pipe', 'pipe', 'pipe'] });
+    let stderr = '';
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (c: string) => { stderr += c; });
+    child.stdout.resume();   // 读端先挂着（⛔ 背压），150ms 后毁掉＝客户端消失
+    const exited = new Promise<{ code: number | null; signal: string | null }>((res) => {
+      child.once('exit', (code, signal) => res({ code, signal }));
+    });
+    try {
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'any.thing', arguments: {} } }) + '\n');
+      await new Promise((r) => setTimeout(r, 150));   // 枪已在途（假宿主 400ms 才回），此刻客户端消失
+      child.stdout.destroy();
+      child.stdin.end();
+      const { code } = await Promise.race([exited, new Promise<{ code: null }>((res) => setTimeout(() => res({ code: null }), 6000))]);
+      expect(code, '客户端消失＝桥该干净 exit(0)（MCP 惯例）；旧形是未捕获 EPIPE 崩成 1').toBe(0);
+      expect(stderr, 'stderr 不许再有未捕获异常的堆栈').not.toContain("Unhandled 'error' event");
+      expect(stderr).not.toContain('EPIPE');
+    } finally {
+      child.kill();
+      server.close();
+    }
+  }, 20000);
 });
 
 describe('R269／#185：发进包里那颗桥的**入站**分帧＝攒字节到换行才解码・一行有帽（旧形＝`setEncoding` 每块各解一次＋⛔ 帽）', () => {
