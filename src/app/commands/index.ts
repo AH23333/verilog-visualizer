@@ -7,7 +7,7 @@
 import type { PaletteItem } from '../CommandPalette';
 import {
   type CommandContext, type MenuProjection,
-  registerCommands, listVisible, menuProjections,
+  registerCommands, listVisible, menuProjections, runCommand,
 } from './registry';
 import { type Platform, currentPlatform, formatAccelerator } from './keybindings';
 import { IDE_COMMANDS } from './definitions';
@@ -29,7 +29,8 @@ export function toPaletteItems(ctx: CommandContext, platform: Platform = current
     title: d.title(),
     ...(d.keybinding ? { keybinding: formatAccelerator(d.keybinding, platform) } : {}),
     ...(d.isChecked ? { checked: d.isChecked(ctx) } : {}),
-    run: () => d.run(ctx),
+    // 审查修：收敛 runCommand——run 抛异常统一 catch＋error notice（⛔ 直调 d.run 裸奔）。
+    run: () => runCommand(d.id, ctx),
   }));
 }
 

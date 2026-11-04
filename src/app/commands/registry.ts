@@ -18,6 +18,8 @@
  */
 import type { CanvasCmd } from '../ideBus';
 import type { PaletteMode } from '../CommandPalette';
+import { t } from '../../i18n';
+import { showNotice } from '../noticeService';
 import {
   type KeyBindingSpec, type KeyEventLike, type Platform,
   effectiveAccelerator, parseAccelerator, matchesKeyEvent,
@@ -158,12 +160,21 @@ export function resolveKeybinding(e: KeyEventLike, ctx: CommandContext, platform
   return hits[0];
 }
 
-/** 按 id 执行（run 前的 when 检查由调用方投影保证；这颗给「程序化触发」用——菜单/palette 的 action 走它）。 */
+/** 按 id 执行（run 前的 when 检查由调用方投影保证；这颗给「程序化触发」用——菜单/palette 的 action 走它）。
+ *  审查修：run 抛异常 ⛔ 裸奔——keydown 路径 preventDefault 已先执行，异常＝默认行为被吃、命令没跑、
+ *  错误只落控制台＝用户视角「快捷键静默失灵」。这里统一 catch 住上报 error notice（带命令 id 便于定位），
+ *  返回 false。VS Code 口径：已绑定命令命中即 preventDefault（哪怕执行炸），未命中/未注册才放过默认行为
+ *  ——消费端三处（菜单 action／palette run／全局 keydown）⛔ 各写 try/catch，全收敛到这颗。 */
 export function runCommand(id: string, ctx: CommandContext): boolean {
   const def = store.get(id);
   if (!def || !isEnabled(def, ctx)) return false;
-  def.run(ctx);
-  return true;
+  try {
+    def.run(ctx);
+    return true;
+  } catch (err) {
+    showNotice(t('命令 {id} 执行出错：{msg}', { id, msg: err instanceof Error ? err.message : String(err) }), { severity: 'error' });
+    return false;
+  }
 }
 
 /** 菜单投影项（TitleBar 的 MenuEntry 形状——label 已翻译，action 闭包含 ctx；separator 项无 action）。 */
@@ -186,7 +197,8 @@ export function menuProjections(group: 'file' | 'view', ctx: CommandContext): Me
     }
     out.push({
       label: d.title(),
-      action: () => d.run(ctx),
+      // 审查修：收敛 runCommand——run 抛异常统一 catch＋error notice（⛔ 直调 d.run 裸奔）。
+      action: () => runCommand(d.id, ctx),
       ...(d.isChecked ? { checked: d.isChecked(ctx) } : {}),
     });
   }

@@ -11,7 +11,8 @@
  *   f 菜单投影（order 升序、分节线独立项、首/尾悬空线摘除、勾态）；
  *   g 名册完整性（IDE_COMMANDS 三平台可解析、无冲突、A2 的 settings.open 在册、editor.save 标局部）。
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { getActiveNotices, dismissNotice } from '../../src/app/noticeService';
 import {
   parseAccelerator, matchesKeyEvent, formatAccelerator, effectiveAccelerator, currentPlatform,
   type KeyEventLike,
@@ -265,5 +266,47 @@ describe('g 名册完整性（IDE_COMMANDS——批次 A1+A2 落地的账）', (
     expect(byId.has('workbench.paletteCommands'), 'hidden 命令不列').toBe(false);
     expect(byId.has('project.reopen'), '无工程时 when 假不列').toBe(false);
     expect(byId.has('project.open')).toBe(true);
+  });
+});
+
+// 审查修：命令抛异常 ⛔ 静默（keydown 路径 preventDefault 已先吃默认行为＝用户视角快捷键失灵）。
+// runCommand 统一 catch＋error notice（带命令 id）；菜单 action／palette run 两投影收敛同一颗。
+describe('h 命令异常兜底（runCommand try/catch＋notice 上报）', () => {
+  afterEach(() => { for (const n of getActiveNotices()) dismissNotice(n.id); });
+  it('run 抛异常 → 返回 false＋error notice 带命令 id＋⛔ 上抛', () => {
+    resetCommandsForTest();
+    registerCommands([def({ id: 'boom.cmd', run: () => { throw new Error('炸点证据'); } })]);
+    expect(runCommand('boom.cmd', mkCtx())).toBe(false);
+    const hits = getActiveNotices().filter((n) => n.severity === 'error' && n.text.includes('boom.cmd') && n.text.includes('炸点证据'));
+    expect(hits.length, '异常必须落 error notice（⛔ 只进控制台）').toBe(1);
+  });
+  it('异常不影响后续命令（后一颗照常派发）', () => {
+    resetCommandsForTest();
+    const calls: string[] = [];
+    registerCommands([
+      def({ id: 'boom.first', run: () => { throw new Error('x'); } }),
+      def({ id: 'ok.second', run: () => { calls.push('ok.second'); } }),
+    ]);
+    runCommand('boom.first', mkCtx());
+    expect(runCommand('ok.second', mkCtx())).toBe(true);
+    expect(calls).toEqual(['ok.second']);
+  });
+  it('菜单 action 与 palette run 两投影同走 runCommand（异常也落 notice）', () => {
+    resetCommandsForTest();
+    registerCommands([def({
+      id: 'boom.menu', menu: { group: 'file' }, run: () => { throw new Error('菜单臂'); },
+    })]);
+    const ctx = mkCtx();
+    menuProjections('file', ctx).find((p) => p.action)?.action?.();
+    expect(getActiveNotices().some((n) => n.text.includes('boom.menu')), '菜单 action 必须收敛 runCommand').toBe(true);
+    toPaletteItems(ctx, 'win32').find((i) => i.id === 'boom.menu')?.run();
+    // 两次同文案同 severity＝N2 去重路径（重入重计时不新开）＝仍 1 颗在场即证两投影都进了
+    // runCommand 的 catch（若直调 d.run 裸奔，异常会把本测试炸成 unhandled）。
+    expect(getActiveNotices().filter((n) => n.text.includes('boom.menu')).length, 'palette run 必须收敛 runCommand').toBe(1);
+  });
+  it('未注册 id → false 且⛔ 误报 notice', () => {
+    resetCommandsForTest();
+    expect(runCommand('no.such', mkCtx())).toBe(false);
+    expect(getActiveNotices().length).toBe(0);
   });
 });
