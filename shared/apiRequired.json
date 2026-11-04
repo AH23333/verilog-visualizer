@@ -232,6 +232,9 @@
     ],
     "bindings.complete": [
       "doc"
+    ],
+    "compile.completeBindings": [
+      "doc"
     ]
   }
 }

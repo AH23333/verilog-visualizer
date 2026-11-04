@@ -233,6 +233,13 @@ fn schema_bindings_complete() -> Value {
         "doc": { "type": "string", "description": "根相对文档路径" } } })
 }
 
+fn schema_compile_complete_bindings() -> Value {
+    json!({ "type": "object", "properties": {
+        "doc": { "type": "string", "description": "根相对文档路径（.v/.sv/.vh/.djs）" },
+        "hits": { "type": "array", "items": { "type": "object" }, "description": "可选：预取命中对 [{ctx,name,file}]（一般省略＝宿主现扫；空数组＝照扫——调用方自担完整的那支是非空数组）" },
+    } })
+}
+
 fn schema_bindings_explain() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对宿主文档" },
@@ -668,6 +675,19 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         requires_approval: false,
         schema: schema_bindings_complete,
     },
+    DesktopTool {
+        // 2026-11-04 §2.3 第二梯队 4/13。实体＝compile_complete_bindings_tool——与 bindings.complete 同一组装，
+        // 差两颗：hits 预取支（空数组＝照扫）＋truncated/unexpanded 回包（truncated＝布尔＝unexpanded>0，R196 同名异型在册）。
+        // 三档真空在册：doc 内缩工程根（扩展壳也没挂 approvalWhen）。
+        id: "compile.completeBindings",
+        title: "批量落绑定（写全配置）",
+        description: "L6：与画布提示条「写全配置」同一颗内核（collectInstanceHits 现扫该文档各层未录入实例 → completeFromHits 把现解析按层目录落表；已录条目一颗不碰、值按层相对）。可带 hits（compile.auditBindings 的产出原样回喂＝精控重放；空数组＝照扫）。返回 {doc, scanned, written, truncated, unexpanded}（truncated＝预算耗尽只写了一半，回包不说谎——R196/#101；unexpanded＝还剩几颗宿主没展开）。广播 bindingsChanged 让活画布即时销账。⚠ 桌面口径在册：doc 焊死工程内（这颗没有工程外面，三档⛔ 消费）。",
+        returns: "doc:string, scanned:number, written:number, truncated:boolean, unexpanded:number",
+        perm: "config-write",
+        side_effects: "config-write",
+        requires_approval: false,
+        schema: schema_compile_complete_bindings,
+    },
 ];
 
 /// 桥的宿主面（R163-C）：审批要上屏（emit）、写面要落真实现（protocol 那几颗）——
@@ -718,6 +738,7 @@ impl BridgeHost for TauriHost {
             "circuits.toggle" => crate::protocol::circuits_toggle(&self.app, &state, args.clone()),
             "bindings.set" => crate::protocol::bindings_set(&self.app, &state, args.clone()),
             "bindings.complete" => bindings_complete_tool(&self.root, &|op| crate::protocol::desktop_push(&self.app, &state, op), args),
+            "compile.completeBindings" => compile_complete_bindings_tool(&self.root, &|op| crate::protocol::desktop_push(&self.app, &state, op), args),
             other => Err(errf("NOT_REGISTERED", format!("{other}：在册而⛔ 写面分发臂（注册表与 match 分家）"))),
         }
     }
@@ -810,6 +831,29 @@ fn bindings_complete_tool(root: &Path, push: &dyn Fn(&str), args: &Value) -> Res
     let (hits, _unexpanded) = instance_hits_full(root, &doc_rel);
     let written = crate::protocol::complete_from_hits_at(root, push, &doc_rel, &hits)?;
     Ok(json!({ "written": written, "hits": hits.len() }))
+}
+
+/// `compile.completeBindings`（§2.3 第二梯队 4/13）的桌面臂：扩展壳 toolsDomain.ts:609 那颗的镜像——
+/// 与 bindings.complete 同一组装（扫描 instance_hits_full＋落表 complete_from_hits_at），差在两颗：
+/// ① 可带 `hits` 预取对（auditBindings 的产出回喂＝精控重放；**空数组＝照扫**，扩展壳 `prefetched.length` 判据同形）；
+/// ② 回包带 truncated/unexpanded——`truncated` 是**布尔**（unexpanded>0 折的，R196：同名异型尺抓过 number 形），
+///    `unexpanded` 才是还剩几颗没展开的那颗数。
+fn compile_complete_bindings_tool(root: &Path, push: &dyn Fn(&str), args: &Value) -> Result<Value, String> {
+    let doc_rel = crate::protocol::api_rel(args.get("doc").and_then(|v| v.as_str()).unwrap_or(""))?;
+    let prefetched: Vec<(String, String, String)> = args.get("hits").and_then(|v| v.as_array()).cloned().unwrap_or_default()
+        .iter().map(|h| (
+            crate::protocol::str_of(h.get("ctx").unwrap_or(&Value::Null)),
+            crate::protocol::str_of(h.get("name").unwrap_or(&Value::Null)),
+            crate::protocol::str_of(h.get("file").unwrap_or(&Value::Null)),
+        )).collect();
+    let (pairs, unexpanded) = if !prefetched.is_empty() {
+        (prefetched, 0)   // 预喂＝调用方自担完整（没有"还剩几颗没展开"可说）
+    } else {
+        instance_hits_full(root, &doc_rel)
+    };
+    let written = crate::protocol::complete_from_hits_at(root, push, &doc_rel, &pairs)?.len();
+    Ok(json!({ "doc": doc_rel, "scanned": pairs.len(), "written": written,
+        "truncated": unexpanded > 0, "unexpanded": unexpanded }))
 }
 
 /// `bindings.get`（mcp 面）的回包＝牌与契约那颗 `{ bindings: … }`。
@@ -2024,7 +2068,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
         //   逃生舱⛔ 打得响，而 R254 那颗开关格三档全停在审批前后、量不到这一跳（名册 466"下一跳还执行得到吗"）。
         //   补这颗的静态尺＝`every_registry_tool_has_a_dispatch_arm`（注册表颗名逐颗问分发）。
-        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "bindings.materialize" | "circuits.toggle" | "bindings.set" | "bindings.complete" => {
+        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "bindings.materialize" | "circuits.toggle" | "bindings.set" | "bindings.complete" | "compile.completeBindings" => {
             host.write_tool(&tool, &args).map_err(|e| (err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e))
         }
         _ => Err(("HANDLER_ERROR".into(), "在册而⛔ 分发臂（注册表与 match 分家）".into())),
@@ -2825,7 +2869,7 @@ mod tests {
     /// 两案量的必须是生产那条六拒路（点头后仍拒在落笔之前），⛔ 在台架里养第二套拒单＝量到的是尺自己；
     /// R407/W3 步②起 materialize 那臂接 `materialize_bindings_at`（步① 抽 `_at` 的兑现：root＋push 两参，
     /// ⛔ AppHandle——生产那跳由 TauriHost::write_tool 的 `materialize_bindings` 薄壳补）。
-    /// §2.3 第二梯队 1-3/13 起 `circuits.toggle`／`bindings.set`／`bindings.complete` 同形接入（`_at` 两参本体）。
+    /// §2.3 第二梯队 1-4/13 起 `circuits.toggle`／`bindings.set`／`bindings.complete`／`compile.completeBindings` 同形接入。
     /// 审批照 FakeHost 口径（预置答案点头/摇头，seen 留话柄）；其余写面颗照旧⛔ 落盘。
     struct FacesHost {
         allow: bool,
@@ -2848,7 +2892,8 @@ mod tests {
                 "circuits.toggle" => crate::protocol::circuits_toggle_at(&self.root, &|_| {}, a.clone()),
                 "bindings.set" => crate::protocol::bindings_set_at(&self.root, &|_| {}, a.clone()),
                 "bindings.complete" => bindings_complete_tool(&self.root, &|_| {}, a),
-                other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile／bindings.materialize／circuits.toggle／bindings.set／bindings.complete 生产臂，其余写面颗⛔ 落盘"))),
+                "compile.completeBindings" => compile_complete_bindings_tool(&self.root, &|_| {}, a),
+                other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile／bindings.materialize／circuits.toggle／bindings.set／bindings.complete／compile.completeBindings 生产臂，其余写面颗⛔ 落盘"))),
             }
         }
         fn current_doc(&self) -> Option<String> { None }   // 台架⛔ 有窗（openDocs 空数组＝真值）
@@ -3078,7 +3123,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 30, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete");
+        assert_eq!(tools.len(), 31, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -3250,6 +3295,46 @@ mod tests {
         assert_eq!(esc["code"], json!("BAD_ARGS"), "doc 穿越: {esc}");
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&fresh);
+    }
+
+    /// §2.3 第二梯队 4/13（compile.completeBindings）：bindings.complete 同组装＋预取支＋truncated/unexpanded。
+    /// 反向自证：摘臂＝分发尺红；名册差一颗＝faces 尺红；预取/照扫/已录/拒单错＝本格红。
+    /// ⚠ truncated:true 那一支（300 宿主预算耗尽）这里⛔ 造 300 颗假宿主——预算语义归 bindings_audit_* 格，
+    ///    本格钉的是映射行：unexpanded==0 ⇒ truncated:false（截断支只有预算耗尽才到场）。
+    #[test]
+    fn compile_complete_bindings_scans_or_replays_hits() {
+        let root = std::env::temp_dir().join(format!("vv-ccb-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("top.v"), "module top; adder a1(); endmodule").unwrap();
+        std::fs::write(root.join("adder.v"), "module adder; endmodule").unwrap();
+        let fire = |args: Value, id: u64| -> Value {
+            let mut host = FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new() };
+            serde_json::from_str(&handle_line(&root, &json!({ "id": id, "tool": "compile.completeBindings", "args": args }).to_string(), &mut host)).unwrap()
+        };
+        // 档一：现扫支——未录命中 ⇒ 落一颗；回包五键（truncated:false＝预算没耗尽）
+        let out = fire(json!({ "doc": "top.v" }), 1);
+        assert_eq!(out["ok"], json!(true));
+        assert_eq!(out["result"], json!({ "doc": "top.v", "scanned": 1, "written": 1, "truncated": false, "unexpanded": 0 }),
+            "现扫支回包与契约脸分家: {}", out["result"]);
+        let meta: Value = serde_json::from_str(&std::fs::read_to_string(root.join(".verilogviz.json")).unwrap()).unwrap();
+        assert_eq!(meta["bindings"]["top.v::adder"], json!("adder.v"));
+        // 档二：预取支（精控重放）——喂的那颗档一已录 ⇒ written:0（已录⛔ 覆写在预取支同样生效，闸在 complete_from_hits_at）；
+        //   scanned 报喂进来的对数（⛔ 与 written 混）
+        let out2 = fire(json!({ "doc": "top.v", "hits": [{ "ctx": "top.v", "name": "adder", "file": "adder.v" }] }), 2);
+        assert_eq!(out2["result"]["written"], json!(0), "档一已录 ⇒ 预取重放该零写: {}", out2["result"]);
+        assert_eq!(out2["result"]["scanned"], json!(1), "scanned＝喂进来的对数（⛔ 与 written 混）: {}", out2["result"]);
+        // 档三：空 hits 数组＝照扫（扩展壳 `prefetched.length` 判据同形——[] 不是"写零颗"的意思）
+        std::fs::write(root.join(".verilogviz.json"), r#"{"circuits":[],"bindings":{}}"#).unwrap();
+        let out3 = fire(json!({ "doc": "top.v", "hits": [] }), 3);
+        assert_eq!(out3["result"]["written"], json!(1), "空 hits 该回落到现扫（⛔ 当『写零颗』）: {}", out3["result"]);
+        // 档四：拒单——doc 缺席 BAD_ARGS／穿越 BAD_ARGS／hits 非数组 BAD_ARGS（类型闸）
+        let missing = fire(json!({}), 4);
+        assert_eq!(missing["code"], json!("BAD_ARGS"), "缺必填 doc: {missing}");
+        let esc = fire(json!({ "doc": "../x.v" }), 5);
+        assert_eq!(esc["code"], json!("BAD_ARGS"), "doc 穿越: {esc}");
+        let badty = fire(json!({ "doc": "top.v", "hits": "nope" }), 6);
+        assert_eq!(badty["code"], json!("BAD_ARGS"), "hits 给了字符串（schema 只收 array）: {badty}");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// 第一梯队 2-3/15（res.listProject/listSandbox）：实体＝`project_store_walk`（ProjectStore.collect 镜像）。
@@ -3997,7 +4082,7 @@ mod tests {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
         assert_eq!(read, 20, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋graph.read）");
-        assert_eq!(write, 10, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-3/13：＋circuits.toggle＋bindings.set＋bindings.complete）");
+        assert_eq!(write, 11, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-4/13：＋circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
         assert!(DESKTOP_TOOLS.iter().all(|t| t.perm == "read" || t.perm == "file-write" || t.perm == "config-write" || t.perm == "process"),
@@ -4600,7 +4685,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 30, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-3/13＝circuits.toggle＋bindings.set＋bindings.complete）");
+        assert_eq!(ids.len(), 31, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-4/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());
