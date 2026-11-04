@@ -75,8 +75,11 @@ describe('R200／#116：`.vv/api.json` 折叠主人（shared/apiOverlay）——
   });
 
   it('④ 闸②的三种问法：总开关 ∧ 工具端点 ∧ 查无此颗（⛔ 让野 id 走成"放行"）', () => {
-    expect(surfaceOpen(DEFAULTS, 'host.getConfig', 'rpc'), 'getConfig 在册只开 rpc').toBe(true);
-    expect(surfaceOpen(DEFAULTS, 'host.getConfig', 'mcp'), '它没开 mcp＝该拒').toBe(false);
+    expect(surfaceOpen(DEFAULTS, 'host.getConfig', 'rpc'), 'getConfig 在册开 rpc').toBe(true);
+    // 2026-11-04 迁案：本格原钉「getConfig 没开 mcp」——N5（c81fc0c）把 mcp 面开给 agent＝前提死了；
+    // 「端点没开＝该拒」改钉 fs.writeTextFile（默认 ui+mcp，⛔ 开 rpc）。
+    expect(surfaceOpen(DEFAULTS, 'fs.writeTextFile', 'mcp'), 'writeTextFile 开了 mcp＝该通').toBe(true);
+    expect(surfaceOpen(DEFAULTS, 'fs.writeTextFile', 'rpc'), '它没开 rpc＝该拒').toBe(false);
     expect(surfaceOpen(DEFAULTS, 'sys.listTools', 'cli'), 'cli 被 surfacesGlobal 总闸关着').toBe(false);
     expect(surfaceOpen(DEFAULTS, 'no.such.tool', 'rpc'), '查无此颗⛔ 等于放行').toBe(false);
     const closed = foldApiOverlay(DEFAULTS, '{"surfacesGlobal":{"rpc":false}}').contract;

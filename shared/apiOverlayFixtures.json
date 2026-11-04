@@ -49,14 +49,14 @@
       "expect": { "present": true, "narrowed": true, "rejectCount": 0, "approvalOf": { "host.copyToSandbox": true } }
     },
     {
-      "name": "审批⛔ 许放宽：把 fs.delete（默认 true）写成 false⇒保持 true，narrowed=false",
-      "overlayText": "{\"tools\":{\"fs.delete\":{\"requiresApproval\":false}}}",
-      "expect": { "present": true, "narrowed": false, "rejectCount": 0, "approvalOf": { "fs.delete": true } }
+      "name": "审批⛔ 许放宽：把 fs.writeTextFile（默认 true）写成 false⇒保持 true，narrowed=false（2026-11-04 迁案：原案钉的 fs.delete 在工程内松绑批（c5e130d）摘下静态强制审批＝「默认 true」的前提死了；规则不变＝审批只许加严，换一颗仍默认 true 的钉）",
+      "overlayText": "{\"tools\":{\"fs.writeTextFile\":{\"requiresApproval\":false}}}",
+      "expect": { "present": true, "narrowed": false, "rejectCount": 0, "approvalOf": { "fs.writeTextFile": true } }
     },
     {
-      "name": "试图扩面（getConfig 默认只 rpc）＝与默认账取交集⇒折不动，narrowed=false",
-      "overlayText": "{\"tools\":{\"host.getConfig\":{\"surfaces\":[\"rpc\",\"mcp\",\"ui\"]}}}",
-      "expect": { "present": true, "narrowed": false, "rejectCount": 0, "surfacesOf": { "host.getConfig": "rpc" } }
+      "name": "试图扩面（fs.writeTextFile 默认 ui+mcp）＝与默认账取交集⇒折不动，narrowed=false（2026-11-04 迁案：原案钉的 host.getConfig 在 N5（c81fc0c）把 mcp 面开给 agent＝「默认只 rpc」的前提死了；规则不变＝扩面折不动，换一颗默认面窄的钉）",
+      "overlayText": "{\"tools\":{\"fs.writeTextFile\":{\"surfaces\":[\"ui\",\"mcp\",\"rpc\"]}}}",
+      "expect": { "present": true, "narrowed": false, "rejectCount": 0, "surfacesOf": { "fs.writeTextFile": "mcp,ui" } }
     },
     {
       "name": "顶层野字段（照过期示例写的 ioSchema）＝逐颗点名但⛔ 整份拒绝",
