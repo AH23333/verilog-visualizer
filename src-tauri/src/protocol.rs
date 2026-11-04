@@ -113,9 +113,21 @@ pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
                 last_export: &|| state.last_export.lock().unwrap().clone(),
                 // explorer 的退出码不可信（成功也常回 1）⇒ 只看 spawn 成不成，⛔ .wait()（R212/R215 同款）。
                 // 同上：闭包交裸串（`_at` 臂加"起 explorer 失败"上下文并 errf 包装）⇒ match 而非 `.map_err`。
-                open_path: &|arg: &str| match std::process::Command::new("explorer").arg(arg).spawn() {
-                    Ok(_) => Ok(()),
-                    Err(e) => Err(format!("{e}")),
+                // ⚠ R420 真机教训：`/select,"…"` 形（explorer_select_arg 产，引号自带）⛔ 再走 `.arg()`——
+                // 带空格时 Rust 会把整颗实参连 `/select,` 一起加引号，explorer 解析不出开关＝静默开一扇
+                // Documents 回退窗。这形走 raw_arg 原样递；裸路径形照旧 `.arg()`（引号由 Rust 加正合适）。
+                open_path: &|arg: &str| {
+                    let mut c = std::process::Command::new("explorer");
+                    if arg.starts_with("/select,") {
+                        use std::os::windows::process::CommandExt;
+                        c.raw_arg(arg);
+                    } else {
+                        c.arg(arg);
+                    }
+                    match c.spawn() {
+                        Ok(_) => Ok(()),
+                        Err(e) => Err(format!("{e}")),
+                    }
                 },
                 // R163-B：桥先于 agent 起（幂等；扩展壳同工程在服务＝探活让位）。R163-C：带 app＝桥上 requiresApproval 能上屏。
                 run_agent: &|cwd: &Path, args: Value| {
@@ -1494,10 +1506,13 @@ pub(crate) fn reveal_last_export_at(fx: &SpawnFx) -> Result<Value, String> {
     Ok(json!({ "ok": true }))
 }
 
-/// `explorer /select,<path>` 的实参（⚠ `/select` 吃反斜杠——正斜杠会被当成开关符）：
-/// 统一折成反斜杠。落点在写盘那一刻记下 ⇒ 这里⛔ 走 canonicalize（`\\?\` 前缀 explorer 反而不认）。
+/// `explorer /select,"<path>"` 的实参（⚠ `/select` 吃反斜杠——正斜杠会被当成开关符）：
+/// 统一折成反斜杠。⚠ R420 真机教训：路径要**自裹引号**——生产缝那颗 `Command::arg` 对带空格的
+/// 实参会连 `/select,` 一起整体加引号，explorer 解析不出开关＝静默开一扇 Documents 回退窗
+/// （无头记录器量不出这一族，真机点验抓到的）；引号自带后生产缝对这形走 `raw_arg` 原样递。
+/// 落点在写盘那一刻记下 ⇒ 这里⛔ 走 canonicalize（`\\?\` 前缀 explorer 反而不认）。
 fn explorer_select_arg(path: &Path) -> String {
-    format!("/select,{}", path.to_string_lossy().replace('/', "\\"))
+    format!("/select,\"{}\"", path.to_string_lossy().replace('/', "\\"))
 }
 
 /// R413／MAP#10 后半颗（工程目录那一颗）：在系统文件管理器里**打开当前工程根**。
@@ -4821,10 +4836,15 @@ mod write_tests {
 
     #[test]
     fn explorer_select_arg_folds_slashes_for_the_select_switch() {
-        assert_eq!(explorer_select_arg(Path::new("D:/proj/out.svg")), r"/select,D:\proj\out.svg",
+        assert_eq!(explorer_select_arg(Path::new("D:/proj/out.svg")), r#"/select,"D:\proj\out.svg""#,
             "`/select` 吃反斜杠——正斜杠会被 explorer 当成开关符，选中不了那颗文件");
-        assert_eq!(explorer_select_arg(Path::new(r"D:\proj\out.svg")), r"/select,D:\proj\out.svg",
+        assert_eq!(explorer_select_arg(Path::new(r"D:\proj\out.svg")), r#"/select,"D:\proj\out.svg""#,
             "本来就是反斜杠的落点照原样（⛔ 二次加工把它改坏）");
+        // R420 真机教训钉死：路径自裹引号——缺了这层，带空格的路径会被生产缝 `.arg` 连
+        // `/select,` 整体加引号 ⇒ explorer 开关解析失效 ⇒ 静默开一扇 Documents 回退窗。
+        assert!(explorer_select_arg(Path::new(r"D:\a b\out.svg")).starts_with(r#"/select,"D:\a b"#)
+            && explorer_select_arg(Path::new(r"D:\a b\out.svg")).ends_with('"'),
+            "带空格路径必须落在自裹引号里（R420 真机抓到的 Documents 回退窗那一族）");
     }
 
     #[test]
@@ -4932,6 +4952,9 @@ mod write_tests {
         assert_eq!(opened.len(), 2, "两颗都要真起一次文件管理器（哑巴臂＝按了没反应）");
         for arg in opened.iter() {
             let sel = arg.strip_prefix("/select,").unwrap_or_else(|| panic!("/select 前缀失踪＝亮的不是那颗东西：{arg}"));
+            let sel = sel.trim_matches('"');
+            assert!(arg.starts_with("/select,\"") && arg.ends_with('"'),
+                "R420：路径要自裹引号——缺了＝带空格路径被生产缝整体加引号＝explorer 开关失效（Documents 回退窗）：{arg}");
             assert!(!sel.contains('/'), "explorer 把正斜杠当开关符（R212 踩过）：{sel}");
             assert!(sel.starts_with(&root.to_string_lossy().replace('/', "\\")), "选中的必须是工程根以内那颗：{sel}");
         }
@@ -5225,6 +5248,9 @@ mod write_tests {
             let opens = opens.borrow();
             assert_eq!(opens.len(), 1, "reveal 要真起一次文件管理器");
             let sel = opens[0].strip_prefix("/select,").expect("/select 前缀失踪＝亮的是目录而不是那颗文件");
+            let sel = sel.trim_matches('"');
+            assert!(opens[0].starts_with("/select,\"") && opens[0].ends_with('"'),
+                "R420：路径要自裹引号——缺了＝带空格路径被生产缝整体加引号＝explorer 开关失效（Documents 回退窗）");
             assert!(!sel.contains('/'), "explorer 把正斜杠当开关符（R212 踩过）");
             assert!(sel.contains("out.djs"), "选中的要是那次导出的落点");
         }
