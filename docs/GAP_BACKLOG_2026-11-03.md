@@ -35,10 +35,18 @@
 - **处置候选**（键位快照那半仍成立）：落一份"当前键位表 + 冲突清单"快照进档。
 
 ## 3. 错误提示带可操作动作（action）——能力已具备、调用点没用上
-- `noticeService` 已支持 `action:{label,run}`（批次⑤加，`noticeService.ts:25-37`；渲染 `notice.ts:69-89`），但：
-  - `SandboxCanvas` 的 `showToast` 封装写死 `showNotice(msg,{timeoutMs:2800})`，**不带 action**（SandboxCanvas.tsx:294-296）——该文件全部错误/提示路径都从这颗漏斗走，等于整个沙盒的提示都"只有文案没有出路"。
-  - 已用上的仅成功路径代表（SVG 导出"打开所在目录"，SandboxCanvas.tsx:2482-2489）。
-- **处置候选**：给"有可操作出路"的错误逐颗补 action（导出失败→看日志/重试；绑定解析失败→打开配置档——问题面板行已能点跳档，R417，接上即可）。
+- ~~`noticeService` 已支持 `action:{label,run}`（批次⑤加），但 `SandboxCanvas` 的 `showToast` 封装写死不带 action~~
+  ⇒ **批次⑬ 现读核账：账面滞后，批次⑩ 已把主体做完**——
+  ① 漏斗已透传 opts（现读 SandboxCanvas.tsx:297，action/sticky 全通）；
+  ② SVG 导出失败→「重试」（sticky，:2524-2526）；③ 网表导出失败→「重试」（:2545-2547）；
+  ④ 部件空/损坏→「打开部件」切档去修（:2637-2641）；⑤ 绑定审计→「写全配置」（audit 臂 :309-310
+  ＋ doc 横幅 :3418 同源）。
+  **余留真差距**（照实挂账）：「导出失败→**查看日志**」那半未做——现失败只把 `why` 截 60 字符塞 toast；
+  底面板输出页真源＝**编译留档**（`BottomPanel.tsx:5,75` 读 `bridgeCompileLogSnapshot()`＝宿主 .vv/logs
+  「上次编译」档），导出失败根本不在档里。补真「查看日志」先要裁日志落处：①宿主留档扩非编译通道
+  （动 Rust 写档语义）或 ②壳内 in-memory 输出缓冲（刷新即丢，VS Code Output channel 其实也这样）——
+  裁完才有「画布→壳开底面板切输出」频道（ideBus 现无）的接线对象。单挂钮⛔ 先落＝假功能，落处＋频道必须同批。**「绑定解析失败→打开配置档」判不成立**：沙盒模式绑定存 localStorage 文件档内
+  （file.partBindings），没有"配置档"可开；doc 模式出路已是「写全配置」（⑤），不再另造。
 
 ## 4. 菜单/右键菜单 vs VS Code 对齐（MAP 残余）
 - W0-W4 波次已收官（R407-R419），MAP 上仍挂的：
