@@ -193,6 +193,7 @@
     "host.importLegacyData": [],
     "sys.exec": [
       "command"
-    ]
+    ],
+    "circuits.list": []
   }
 }

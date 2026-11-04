@@ -716,7 +716,7 @@ fn doc_table_rel(doc_name: &str) -> Result<Option<String>, String> {
 const KEY_SEP: &str = "::";
 
 /// map 里取值 → 字符串（照 TS `String(v || '')`：null／缺字段＝空串，别的标量＝它的字面文本）。
-fn str_of(v: &Value) -> String {
+pub(crate) fn str_of(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
         Value::Null => String::new(),
@@ -831,6 +831,13 @@ fn layer_fold(merged: &mut serde_json::Map<String, Value>, dir: &str, layer: &se
         if val.is_empty() { merged.remove(&out_key); continue; }
         merged.insert(out_key, Value::String(resolve_layer_value(dir, &val)));
     }
+}
+
+/// 目录层 `.verilogviz.json` 的读侧出口（mcp 读面那批共用：`circuits.list`／`res.readBindingTables`／
+/// `bindings.explain`／`project.doctor`）：盘上没有／读不出／不是对象＝None（读面⛔ 拒成 Err，
+/// 与 `bindings_chain` 同口径——"没有这一层"与"这层坏了"的区分归调用方那颗工具自己说）。
+pub(crate) fn meta_table_at(root: &Path, dir: &str) -> Option<Value> {
+    read_json(&root.join(meta_path(dir))).filter(|v| v.is_object())
 }
 
 fn read_json(path: &Path) -> Option<Value> {

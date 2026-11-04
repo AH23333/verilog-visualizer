@@ -491,7 +491,11 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
       'compile.compileAndShow', 'compile.completeBindings',
       'fs.createFile', 'fs.createFolder',
       'fs.delete', 'fs.duplicateFile', 'fs.duplicateFolder', 'fs.import', 'fs.move', 'fs.rename', 'fs.writeTextFile',
-      'host.copyToSandbox', 'host.importLegacyData', 'host.saveExportFile', 'host.setDocBindings'];
+      'host.copyToSandbox', 'host.importLegacyData', 'host.saveExportFile', 'host.setDocBindings',
+      // R250／#176：T3 逃生舱 sys.exec（契约 sideEffects=process、mcp 面在册）——旧册漏它是因为它当时是
+      // 注册表**末条目**（`},];` 让上面那把条目切片正则收不到末条，2026-11-04 读面收敛时把末条终止符
+      // 改成 `},\n];`＝末条目从此进切片，这颗陈旧漏登当场显形）。
+      'sys.exec'];
     // 条目切片（首版整档 matchAll 跨条目误吃——sys.listTools 的"最近 requires_approval:true"是邻条的，假红实录）
     const entries = [...rs.matchAll(/id: "([a-z]+\.[A-Za-z]+)"([\s\S]*?)(?=\n    DesktopTool \{|\n\];)/g)];
     expect(entries.length, '条目切片抽不到＝这把尺瞎').toBeGreaterThanOrEqual(8);
@@ -568,15 +572,16 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   });
 
   // ③ agent 后端集等式（R344：TS 执行面摘除后＝SPA 类型面 = Rust 执行面两向）
-  it('AgentBackend 两向同源：SPA 类型面 = Rust 执行面，mock/aider/claude 一颗不多不少', () => {
+  it('AgentBackend 两向同源：SPA 类型面 = Rust 执行面，mock/aider/claude/opencode 一颗不多不少', () => {
     const spa = [...(agentHost.match(/export type AgentBackend = ([^;]+);/)?.[1] ?? '').matchAll(/'([a-z]+)'/g)].map((m) => m[1]).sort();
     const rustIds = [...new Set([...rsAgent.matchAll(/AgentBackend::(\w+) => "([a-z]+)"/g)].map((m) => m[2]))].sort();
     // R200／#115 后半：`set_config` 那三臂 `Some("aider") => AgentBackend::Aider` 被收成一颗 `from_id`（名册当资格、
     // 枚举臂只做拼法）——这颗尺的针跟着搬到 `from_id` 的反查三臂上（⛔ 让"我改了实现而旧针读空"当成通过）。
     const rustCtor = [...new Set([...rsAgent.matchAll(/"([a-z]+)" => Some\(AgentBackend::(\w+)\)/g)].map((m) => m[1]))].sort();
-    expect(spa, 'SPA 类型联合抽取退化为空集').toEqual(['aider', 'claude', 'mock']);
-    expect(rustIds, 'Rust `id()` 那三臂与名册分岔').toEqual(['aider', 'claude', 'mock']);
-    expect(rustCtor, 'Rust `from_id` 的反查与 `id()` 不同名＝一颗念得出来、另一颗认不回去').toEqual(['aider', 'claude', 'mock']);
+    // Agent 地基线批①名册加员 opencode：三处字面同步（SPA 联合／Rust id()／Rust from_id）。
+    expect(spa, 'SPA 类型联合抽取退化为空集').toEqual(['aider', 'claude', 'mock', 'opencode']);
+    expect(rustIds, 'Rust `id()` 那三臂与名册分岔').toEqual(['aider', 'claude', 'mock', 'opencode']);
+    expect(rustCtor, 'Rust `from_id` 的反查与 `id()` 不同名＝一颗念得出来、另一颗认不回去').toEqual(['aider', 'claude', 'mock', 'opencode']);
   });
 
   // ④ getConfig 的键面：桌面回包必须带 SPA 消费的顶层键（缺键＝设置系统整块 undefined，画布静默吃默认）。
@@ -999,7 +1004,9 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(cut, 'protocol.rs 的测试模块标记不见了（本闸的切法要跟着改）').toBeGreaterThan(0);
     // R193 修：审批那颗的 emit 正主在 approval.rs（R163-C 落地时本尺的抽取源没跟上＝假宿主
     // push/approval 被本尺判"真宿主发不出"——r163c 档自己绿着，这红到 R193 全量复跑才现形）。
-    const rust = proto.slice(0, cut) + '\n' + read('src-tauri/src/approval.rs');
+    // Agent 地基线批①修：agent 事件流的 emit 正主在 agent.rs（mock/aider/claude 臂）与
+    // agent_oc.rs（opencode sidecar 读线程）——假宿主加了 push/agent（r422 推入口），扫描面同补。
+    const rust = proto.slice(0, cut) + '\n' + read('src-tauri/src/approval.rs') + '\n' + read('src-tauri/src/agent.rs') + '\n' + read('src-tauri/src/agent_oc.rs');
     const pair = (kind: string, op: string) => `${kind}/${op}`;
     const emittedByFake = new Set<string>();
     for (const m of fake.matchAll(/emit\(\{\s*vvh:\s*'(\w+)',\s*op:\s*'([\w-]+)'/g)) emittedByFake.add(pair(m[1], m[2]));
