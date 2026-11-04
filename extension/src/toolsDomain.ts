@@ -30,6 +30,7 @@ import { parseVerilogInstances, parseVerilogModules, parseVerilogInstancesWithLi
 import * as mainParse from '../../shared/verilogParse';
 import { closureOf, scanDefs, lastJobInfo, getLastTextUri } from './compilePanel';
 import { apiOverrideSnapshot, loadApiContract } from './apiSurface';
+import { isExcludedDirName } from '../../shared/projectScan';   // res.searchProject 的目录排除尺（与走树/事件同一把）
 import { gateProbe } from '../../shared/apiProbe';   // R200／#146：闸前预演的判据主人（桌面桥 `sys.describeTool` 吃同一张成对夹具）
 import { t, tSchema } from './i18n';   // i18n：运行时错误串直译；注册表元数据存中文、渲染层 t(动态)（I18N_DESIGN §二）
 import { grantsSnapshot } from './apiGrants';
@@ -819,6 +820,25 @@ registerTool({
     },
   });
 
+  // N2（2026-11-04）：工程内全文搜索——语义正本＝桌面 `src-tauri/src/search.rs`（逐颗常量同值，
+  // 对账钉＝tauriMirror 的 N2 格）。四预算任一咬下去即停且 `truncatedReason` 诚实点名
+  // （⛔ 把"没搜完"演成"没有更多"）。点开头档/排除目录/二进制/超 2MB 档不进射程（search.rs 同族纪律）。
+  registerTool({
+    id: 'res.searchProject', title: '工程内全文搜索',
+    description: '按字面量或正则搜全工程文本（caseSensitive/regex/wholeWord 三开关缺省关；查询帽 512 字符；命中 1000／含命中档 200／扫描档 20000／读 128MiB 四预算，truncatedReason 点名哪颗咬了；列＝1 起字符列。点开头档／node_modules 等排除目录／二进制／超 2MB 档不进射程）。幂等只读。',
+    schema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: '查询串（字面量或 regex 开的正则；⛔ 空串）' },
+        caseSensitive: { type: 'boolean', description: '大小写敏感（缺省 false）' },
+        regex: { type: 'boolean', description: '按正则解（缺省 false＝字面量）' },
+        wholeWord: { type: 'boolean', description: '全词匹配 \\b 包裹（缺省 false）' },
+      },
+      required: ['query'],
+    },
+    handler: async (ctx, a) => searchProjectAt(projectRoot(ctx), a),
+  });
+
   /* ============ compile 族（只读分析；compileAndShow 的 UI 面仍在命令层） ============ */
 
   registerTool({
@@ -1029,4 +1049,145 @@ registerTool({
       };
     },
   });
+}
+
+/* ============================================================================
+ * N2（2026-11-04）：`res.searchProject` 实装——语义正本＝桌面 `src-tauri/src/search.rs`。
+ * 常量与 Rust **逐字同值**（对账钉＝tauriMirror 的 N2 格，⛔ 这里改数不改那边）。
+ * 已知差异（诚实挂账，⛔ 装对齐）：JS RegExp 是回溯引擎，Rust 用的是线性时间 NFA——
+ * 病态模式（如 `(a+)+b`）在 JS 侧有 ReDoS 面。缓释＝查询帽 512＋逐行匹配（爆炸半径
+ * 压到单行长度）；硬防需 worker 超时，本批未做。
+ * ==========================================================================*/
+const SEARCH_MATCH_CAP = 1000;
+const SEARCH_FILE_CAP = 200;
+const SEARCH_LINE_MATCHES_CAP = 32;
+const SEARCH_LINE_CHARS_CAP = 400;
+const SEARCH_QUERY_MAX_CHARS = 512;
+const SEARCH_SCAN_FILES_CAP = 20000;
+const SEARCH_SCAN_BYTES_CAP = 128 * 1024 * 1024;
+const SEARCH_FILE_BYTES_CAP = 2 * 1024 * 1024;
+const SEARCH_DEPTH = 9;   // SCAN_DEPTH 同数（shared/projectScan）
+
+export type SearchTruncatedReason = 'match' | 'file' | 'scan' | 'bytes' | null;
+
+/** 字面量⇒正则转义（Rust `regex::escape` 同款语义：字面量与正则同一条引擎腿）。 */
+function escapeRegExpLit(s: string): string { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+/** 编译查询。大小写＝flag（JS 引擎的 Unicode 折叠，与 Rust case_insensitive 同族）；
+ *  全词＝\b(?:…)\b 包裹（与 VS Code「全词」同款 \b 语义，两端非词字符时永不匹配＝诚实边角）。 */
+function buildSearchMatcher(query: string, regexOn: boolean, caseSensitive: boolean, wholeWord: boolean): RegExp {
+  const core = regexOn ? query : escapeRegExpLit(query);
+  const pat = wholeWord ? `\\b(?:${core})\\b` : core;
+  try {
+    return new RegExp(pat, caseSensitive ? 'g' : 'gi');
+  } catch (e) {
+    throw new ToolError('BAD_REQUEST', `[API_BAD_REQUEST] res.searchProject 的模式编译失败：${String(e instanceof Error ? e.message : e).slice(0, 200)}`, '',
+      '检查正则写法；想搜字面量就把 regex 关掉');
+  }
+}
+
+/** 走树收集候选（与 Rust walk_files 同构：深度帽 9／扫描档帽 20000，两颗帽咬下去都诚实置旗）。 */
+async function walkSearchFiles(root: vscode.Uri): Promise<{ files: string[]; scanCapped: boolean }> {
+  const out: string[] = [];
+  let scanCapped = false;
+  const walk = async (dir: vscode.Uri, prefix: string, depth: number): Promise<void> => {
+    if (depth === 0 || out.length >= SEARCH_SCAN_FILES_CAP) {
+      if (out.length >= SEARCH_SCAN_FILES_CAP) { scanCapped = true; return; }
+      // 深度帽咬下去也要诚实（Rust P5 同款）：目录里还有射程内内容才置旗，空走不算截断
+      let entries: [string, number][] = [];
+      try { entries = await vscode.workspace.fs.readDirectory(dir); } catch { entries = []; }
+      if (entries.some(([name, ty]) => ty === vscode.FileType.Directory ? !isExcludedDirName(name) : (ty === vscode.FileType.File && !name.startsWith('.')))) scanCapped = true;
+      return;
+    }
+    let entries: [string, number][];
+    try { entries = await vscode.workspace.fs.readDirectory(dir); } catch { return; }   // 读不开的目录跳过（scan_in 同口径）
+    entries = [...entries].sort((a, b) => a[0].localeCompare(b[0]));   // 确定性序（readdir 顺序不保证）
+    for (const [name, ty] of entries) {
+      if (out.length >= SEARCH_SCAN_FILES_CAP) { scanCapped = true; return; }
+      const rel = prefix + name;
+      if (ty === vscode.FileType.Directory) {
+        if (!isExcludedDirName(name)) await walk(vscode.Uri.joinPath(dir, name), `${rel}/`, depth - 1);
+      } else if (ty === vscode.FileType.File && !name.startsWith('.')) {
+        out.push(rel);   // 点开头档不进射程（ripgrep/VS Code 缺省口径——顺带堵住 .env 那族泄密面）
+      }
+      // 其他 FileType（symlink 等）＝跳过不跟（childrenOf 纪律，⛔ 顺链接爬出工程根）
+    }
+  };
+  await walk(root, '', SEARCH_DEPTH);
+  out.sort();
+  return { files: out, scanCapped };
+}
+
+/** 搜一颗文件；null＝跳读（超帽/二进制/读不动/零命中）。budget.bytes 由调用方累计。 */
+async function scanSearchFile(root: vscode.Uri, rel: string, re: RegExp, matchCapLeft: number, budget: { bytes: number }): Promise<{ hits: Array<Record<string, unknown>>; used: number } | null> {
+  const uri = vscode.Uri.joinPath(root, ...rel.split('/'));
+  let st: { size: number } | null = null;
+  try { st = await vscode.workspace.fs.stat(uri); } catch { st = null; }
+  if (!st || st.size > SEARCH_FILE_BYTES_CAP) return null;   // 超 2MB 跳读（SOURCE_READ_CAP 同值）
+  let bytes: Uint8Array;
+  try { bytes = await vscode.workspace.fs.readFile(uri); } catch { return null; }
+  budget.bytes += bytes.byteLength;
+  if (bytes.subarray(0, Math.min(8192, bytes.byteLength)).includes(0)) return null;   // 二进制探针：前 8KB 见 NUL（readAnyText 同判据）
+  const content = new TextDecoder().decode(bytes);
+  const hits: Array<Record<string, unknown>> = [];
+  let used = 0;
+  const lines = content.split(/\r\n|\n|\r/);   // Rust lines() 同口径
+  for (let idx = 0; idx < lines.length && used < matchCapLeft; idx++) {
+    const line = lines[idx];
+    re.lastIndex = 0;
+    let inLine = 0;
+    let m: RegExpExecArray | null;
+    while (inLine < SEARCH_LINE_MATCHES_CAP && used < matchCapLeft && (m = re.exec(line)) !== null) {
+      inLine++; used++;
+      // 列＝1 起**字符**列（码点，与 Rust chars().count() 同义；⛔ 字节列——CJK 正文里字节列会把高亮指歪）
+      const col = [...line.slice(0, m.index)].length + 1;
+      const len = [...m[0]].length;
+      const chars = [...line];
+      const textTruncated = chars.length > SEARCH_LINE_CHARS_CAP;
+      hits.push({ line: idx + 1, col, len, text: textTruncated ? chars.slice(0, SEARCH_LINE_CHARS_CAP).join('') : line, textTruncated });
+      if (m[0] === '') re.lastIndex++;   // 零宽匹配防死循环（Rust find_iter 自动推进的对应物）
+    }
+  }
+  return hits.length ? { hits, used } : null;
+}
+
+/** 实装主体（handler 与测试共用）。回包形状与 search.rs 逐键对齐。 */
+export async function searchProjectAt(root: vscode.Uri, a: Record<string, unknown>): Promise<{ results: Array<Record<string, unknown>>; matchCount: number; truncated: boolean; truncatedReason: SearchTruncatedReason; scannedFiles: number }> {
+  const q = a.query;
+  if (typeof q !== 'string') {
+    throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] res.searchProject 的 query 要字符串', '', '给 {query:"adder"}；要清单走 res.listProject');
+  }
+  if (!q) {
+    throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] res.searchProject 的 query 是空串（空查询命中一切＝把整仓灌回通道）', '', '要清单走 res.listProject；搜索给至少一个字符');
+  }
+  if ([...q].length > SEARCH_QUERY_MAX_CHARS) {
+    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] res.searchProject 的 query 超过 ${SEARCH_QUERY_MAX_CHARS} 字符（查询长度帽）`, '', '缩短查询串；大段特征拆几枪搜');
+  }
+  const boolArg = (k: string): boolean => {
+    const v = a[k];
+    if (v === undefined) return false;
+    if (typeof v !== 'boolean') throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] res.searchProject 的 ${k} 要布尔`, '', '布尔开关给 true/false');
+    return v;
+  };
+  const re = buildSearchMatcher(q, boolArg('regex'), boolArg('caseSensitive'), boolArg('wholeWord'));
+  const { files, scanCapped } = await walkSearchFiles(root);
+  const results: Array<Record<string, unknown>> = [];
+  let totalHits = 0;
+  let scanned = 0;
+  let reason: SearchTruncatedReason = null;
+  const budget = { bytes: 0 };
+  for (const rel of files) {
+    if (totalHits >= SEARCH_MATCH_CAP) { reason = 'match'; break; }
+    if (budget.bytes >= SEARCH_SCAN_BYTES_CAP) { reason = 'bytes'; break; }
+    scanned++;
+    const got = await scanSearchFile(root, rel, re, SEARCH_MATCH_CAP - totalHits, budget);
+    if (got) {
+      if (results.length >= SEARCH_FILE_CAP) { reason = 'file'; break; }
+      totalHits += got.used;
+      results.push({ file: rel, hits: got.hits });
+    }
+  }
+  if (!reason && scanCapped) reason = 'scan';
+  if (!reason && totalHits >= SEARCH_MATCH_CAP) reason = 'match';
+  return { results, matchCount: totalHits, truncated: reason !== null, truncatedReason: reason, scannedFiles: scanned };
 }

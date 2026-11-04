@@ -3922,6 +3922,65 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect(vscode.state.warnMessages.join('\n')).toContain('fs.appendTextFile');
   });
 
+  it('自检·N2：res.searchProject——定位信号→命中文件与行列；字面量/正则/大小写/全词；排除纪律与查询三脸', async () => {
+    await boot({ folders: ['D:/p'], seed: {
+      'D:/p/top.v': 'module top;\n  adder a1();\nendmodule\n',
+      'D:/p/tb/adder.v': 'module adder; endmodule\n// ADDER 注释\n',
+      'D:/p/note.md': '中文 adder x\n',
+      'D:/p/node_modules/pkg/x.v': 'adder 藏这里（排除目录不进射程）\n',
+      'D:/p/.hidden.v': 'adder 点开头档（不进射程）\n',
+      'D:/p/.vv/keep.txt': 'x',
+    } });
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    const c = ctx(PROD) as never;
+    const search = (args: Record<string, unknown>): Promise<any> => executeTool(c, CALLER_AGENT, 'res.searchProject', args);
+
+    // ①定位信号→命中文件与行列（1 起字符列；文件按名排序；truncatedReason:null 诚实说"搜完了"）
+    const r1 = await search({ query: 'adder' });
+    expect(r1.truncated).toBe(false);
+    expect(r1.truncatedReason).toBeNull();
+    const files = r1.results.map((r: any) => r.file);
+    expect(files).toEqual(['note.md', 'tb/adder.v', 'top.v']);   // 排除目录与点开头档不在列
+    const top = r1.results.find((r: any) => r.file === 'top.v');
+    expect(top.hits[0]).toMatchObject({ line: 2, col: 3, len: 5 });   // "  adder a1();"→列 3
+    const note = r1.results.find((r: any) => r.file === 'note.md');
+    expect(note.hits[0].col, 'CJK 行前列按字符（码点），⛔ 字节列').toBe(4);   // "中文 "＝3 字符
+    expect(r1.matchCount).toBeGreaterThanOrEqual(4);   // top 1＋adder.v 2（模块行与注释行的折叠命中）＋note 1
+
+    // ②字面量含正则元字符按字面命中（转义正件）；regex:true 才按模式解
+    const r2 = await search({ query: 'a1()' });
+    expect(r2.matchCount, '字面量 "a1()" 要命中（括号被当元字符＝转义漏）').toBe(1);
+    const r3 = await search({ query: 'a\\d\\(\\)', regex: true });
+    expect(r3.matchCount, 'regex 开的模式要解').toBe(1);
+
+    // ③大小写折叠缺省开；caseSensitive:true 只认原样
+    const r4 = await search({ query: 'ADDER' });
+    expect(r4.matchCount, '折叠缺省：大写查询照样命中小写').toBeGreaterThanOrEqual(4);
+    const r5 = await search({ query: 'ADDER', caseSensitive: true });
+    expect(r5.matchCount, '敏感档只命中注释行那颗大写').toBe(1);
+
+    // ④全词：'add' 全词档不命中 'adder'
+    const r6 = await search({ query: 'add', wholeWord: true });
+    expect(r6.matchCount, '全词档下 adder 里的 add 不算命中').toBe(0);
+
+    // ⑤查询三脸：空串／超帽／坏类型（schema 闸先拦 number——BAD_ARGS 殊途同归）
+    const empty: any = await search({ query: '' }).catch((e) => e);
+    expect(empty?.code).toBe('BAD_ARGS');
+    expect(String(empty?.message)).toContain('空串');
+    const tooLong: any = await search({ query: 'x'.repeat(513) }).catch((e) => e);
+    expect(tooLong?.code).toBe('BAD_ARGS');
+    expect(String(tooLong?.message)).toContain('512');
+    const badType: any = await search({ query: 42 }).catch((e) => e);
+    expect(badType?.code).toBe('BAD_ARGS');
+    const badBool: any = await search({ query: 'adder', regex: 'yes' }).catch((e) => e);
+    expect(badBool?.code).toBe('BAD_ARGS');
+    // ⑥坏正则按 BAD_REQUEST 拒（⛔ 炸成 HANDLER_ERROR）
+    const badRe: any = await search({ query: '(', regex: true }).catch((e) => e);
+    expect(badRe?.code).toBe('BAD_REQUEST');
+    expect(String(badRe?.message)).toContain('模式编译失败');
+  });
+
   it('headless 全链：agent 形状的字符串实参走 fs.move——绑定随迁 + bindingsChanged 广播', async () => {
     await boot({ folders: ['D:/p'], seed: {
       'D:/p/.verilogviz.json': JSON.stringify({ bindings: { fsm: 'fsm.djs' } }),

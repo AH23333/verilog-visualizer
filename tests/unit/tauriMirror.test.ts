@@ -20,6 +20,33 @@ const read = (p: string): string => {
 };
 
 describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协议', () => {
+  // N2（2026-11-04）：res.searchProject 的语义正本＝桌面 search.rs——九颗常量逐颗同值＋
+  // truncatedReason 四因词表同账。改一边必红（⛔ 两壳两种"搜到什么程度"）。
+  it('N2 搜索语义同账：search.rs ⇔ toolsDomain 九颗常量同值＋truncatedReason 四因词表', () => {
+    const rs = read('src-tauri/src/search.rs');
+    const ts = read('extension/src/toolsDomain.ts');
+    const pairs: Array<[string, string]> = [
+      ['SEARCH_MATCH_CAP', '1000'], ['SEARCH_FILE_CAP', '200'], ['SEARCH_LINE_MATCHES_CAP', '32'],
+      ['SEARCH_LINE_CHARS_CAP', '400'], ['SEARCH_QUERY_MAX_CHARS', '512'], ['SEARCH_SCAN_FILES_CAP', '20_000'],
+      ['SEARCH_SCAN_BYTES_CAP', '128 * 1024 * 1024'], ['SEARCH_FILE_BYTES_CAP', '2 * 1024 * 1024'], ['SEARCH_DEPTH', '9'],
+    ];
+    for (const [name, rustVal] of pairs) {
+      const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      expect(new RegExp(`${name}[^=]*=[^=]*${esc(rustVal)}`).test(rs), `search.rs 缺 ${name}=${rustVal}`).toBe(true);
+      const tsVal = rustVal.replace(/_/g, '');   // TS 侧 20000 无下划线
+      expect(new RegExp(`${name}\\s*=\\s*${esc(tsVal)}[^\\d]`).test(ts), `toolsDomain 缺 ${name}=${tsVal}（与 Rust 分家）`).toBe(true);
+    }
+    for (const w of ['match', 'file', 'scan', 'bytes']) {
+      expect(ts.includes(`'${w}'`), `TS 侧 truncatedReason 缺 "${w}"`).toBe(true);
+      expect(rs.includes(`"${w}"`), `search.rs 的 truncatedReason 缺 "${w}"`).toBe(true);
+    }
+    // 回包五键同账（results/matchCount/truncated/truncatedReason/scannedFiles）
+    for (const k of ['results', 'matchCount', 'truncated', 'truncatedReason', 'scannedFiles']) {
+      expect(ts, `TS 回包缺 ${k}`).toContain(k);
+      expect(rs, `search.rs 回包缺 ${k}`).toContain(k);
+    }
+  });
+
   const dispatch = read('extension/src/dispatch.ts');
   const proto = read('src-tauri/src/protocol.rs');
   // R331（R326 教训推广）：protocol.rs 全档文本里，`#[cfg(test)]` 自检区会引用同一批字面量——

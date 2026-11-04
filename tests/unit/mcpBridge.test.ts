@@ -841,7 +841,7 @@ describe('N1（2026-11-04）：tools/list 的 MCP annotations 从契约折（保
       tools: Record<string, { perm?: string; sideEffects?: string; idempotent?: boolean; surfaces?: string[] }>;
     };
     const mcpTools = Object.entries(contract.tools).filter(([, t]) => (t.surfaces || []).includes('mcp'));
-    expect(mcpTools.length, 'mcp 面名册颗数漂移（对账基线 41＝39＋N4 fs.appendTextFile＋N5 host.getConfig；再变＝本尺射程要重数）').toBe(41);
+    expect(mcpTools.length, 'mcp 面名册颗数漂移（对账基线 42＝39＋N4 fs.appendTextFile＋N5 host.getConfig＋N2 res.searchProject；再变＝本尺射程要重数）').toBe(42);
     expect([...DESTRUCTIVE_TOOLS].sort(), '破坏名册漂移').toEqual(['fs.delete', 'fs.move', 'fs.writeTextFile', 'sys.exec']);
     for (const [id, t] of mcpTools) {
       const a = annotationsFor({ id, ...t });

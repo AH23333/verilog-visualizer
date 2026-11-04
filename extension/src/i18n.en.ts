@@ -326,4 +326,13 @@ export const EN: Record<string, string> = {
   '把一段 UTF-8 正文追加到 Verilog 源码或说明文本**末尾**（⛔ 覆盖既有内容；目标不在＝新建，父目录不在＝拒；追加后总长帽 2MB；.djs／绑定表／.vv/* 一律拒，与 fs.writeTextFile 同一套射程纪律；非幂等⛔ 盲重放）。':
     'Append a UTF-8 segment to the END of a Verilog source or note file (never overwrites existing content; missing file is created, missing parent dir is refused; total length after append capped at 2MB; .djs / binding tables / .vv/* are refused — same reach discipline as fs.writeTextFile; non-idempotent, do not blind-replay).',
   '追加的正文段（原样接到末尾；要换行自己带 \\n）': 'Segment to append verbatim at the end (bring your own \\n for a newline)',
+
+  // ===== N2（2026-11-04）：res.searchProject 注册表元数据 =====
+  '工程内全文搜索': 'Search Project',
+  '按字面量或正则搜全工程文本（caseSensitive/regex/wholeWord 三开关缺省关；查询帽 512 字符；命中 1000／含命中档 200／扫描档 20000／读 128MiB 四预算，truncatedReason 点名哪颗咬了；列＝1 起字符列。点开头档／node_modules 等排除目录／二进制／超 2MB 档不进射程）。幂等只读。':
+    'Search all project text by literal or regex (caseSensitive/regex/wholeWord flags default off; query capped at 512 chars; four budgets — 1000 matches / 200 files with matches / 20000 scanned files / 128MiB read — with truncatedReason naming the one that bit; columns are 1-based character columns. Dot-files, excluded dirs like node_modules, binaries and files over 2MB stay out of reach). Read-only, idempotent.',
+  '查询串（字面量或 regex 开的正则；⛔ 空串）': 'Query string (literal, or regex when the regex flag is on; empty is refused)',
+  '大小写敏感（缺省 false）': 'Case sensitive (default false)',
+  '按正则解（缺省 false＝字面量）': 'Interpret as regular expression (default false = literal)',
+  '全词匹配 \\b 包裹（缺省 false）': 'Whole-word match wrapped in \\b (default false)',
 };

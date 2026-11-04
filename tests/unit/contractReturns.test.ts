@@ -148,6 +148,8 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     ['project.doctor', {}],
     ['res.listProject', {}], ['res.listSandbox', {}], ['res.readBindingTables', {}],
     ['res.parseFile', { path: 'top.v' }], ['res.readProjectFile', { path: 'top.v' }],
+    // N2（2026-11-04）：只读幂等——直接真打一枪（回包五键⇔契约 returns；信号 'adder' 在 seed 的 top.v 里）
+    ['res.searchProject', { query: 'adder' }],
     ['fs.copyPath', { uri: 'D:/p/top.v' }],
   ];
 

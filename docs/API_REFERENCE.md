@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **61** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
+> apiVersion `0.1.0` · 生成工具数 **62** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -45,7 +45,7 @@
 | `host.compileLogSnapshot` | Read the compile-log archive (desktop host side) | read | none | rpc | — | `compileLogSnapshot` | 0.5.2 |
 | `host.copyToSandbox` | Compile graph to sandbox | file-write | file-write | rpc/mcp | — | `copyToSandbox` | 0.1.0 |
 | `host.getAllBindings` | Read binding chain | read | none | rpc | — | `getAllBindings` | 0.1.0 |
-| `host.getConfig` | Read host config | read | none | rpc | — | `getConfig` | 0.1.0 |
+| `host.getConfig` | Read host config | read | none | rpc/mcp | — | `getConfig` | 0.1.0 |
 | `host.importLegacyData` | One-time legacy data migration | file-write | file-write | rpc/mcp | **HITL** | `importLegacyData` | 0.1.0 |
 | `host.jumpToSource` | Jump to source line | read | none | rpc | — | `jumpToSource` | 0.1.0 |
 | `host.listDocs` | List project .djs documents | read | none | rpc | — | `listDocs` | 0.5.0 |
@@ -68,6 +68,7 @@
 | `res.parseFile` | Parser raw output, side by side | read | none | mcp | — | `res.parseFile` | 0.4.0 |
 | `res.readBindingTables` | Per-layer binding table verbatim | read | none | mcp | — | `res.readBindingTables` | 0.4.0 |
 | `res.readProjectFile` | Read project file | read | none | mcp | — | `res.readProjectFile` | 0.2.0 |
+| `res.searchProject` | Search Project | read | none | mcp | — | `res.searchProject` | 0.6.0 |
 | `sys.ctxSnapshot` | Host implicit-state snapshot (reported as-is) | read | none | mcp/cli | — | `sys.ctxSnapshot` | 0.4.0 |
 | `sys.describeTool` | Single-tool deep card (with gate pre-run) | read | none | mcp/cli | — | `sys.describeTool` | 0.3.0 |
 | `sys.exec` | 跑一条命令（逃生舱） | process | process | mcp | **HITL** | `shell.exec` | 0.1.0 |
@@ -1494,6 +1495,43 @@ Reads a text file under the project root (sanitizeRel rejects ../ and absolute t
 
 ```ts
 path:string, size:number, content:string
+```
+
+### `res.searchProject` — Search Project
+
+Search all project text by literal or regex (caseSensitive/regex/wholeWord flags default off; query capped at 512 chars; four budgets — 1000 matches / 200 files with matches / 20000 scanned files / 128MiB read — with truncatedReason naming the one that bit; columns are 1-based character columns. Dot-files, excluded dirs like node_modules, binaries and files over 2MB stay out of reach). Read-only, idempotent.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "query": {
+      "type": "string",
+      "description": "Query string (literal, or regex when the regex flag is on; empty is refused)"
+    },
+    "caseSensitive": {
+      "type": "boolean",
+      "description": "Case sensitive (default false)"
+    },
+    "regex": {
+      "type": "boolean",
+      "description": "Interpret as regular expression (default false = literal)"
+    },
+    "wholeWord": {
+      "type": "boolean",
+      "description": "Whole-word match wrapped in \\b (default false)"
+    }
+  },
+  "required": [
+    "query"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+results:[{file:string,hits:[{line:number,col:number,len:number,text:string,textTruncated:boolean}]}], matchCount:number, truncated:boolean, truncatedReason:'match'|'file'|'scan'|'bytes'|null, scannedFiles:number
 ```
 
 ### `sys.ctxSnapshot` — Host implicit-state snapshot (reported as-is)

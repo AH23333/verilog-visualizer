@@ -430,6 +430,17 @@
       "idempotent": true,
       "since": "0.4.0"
     },
+    "res.searchProject": {
+      "perm": "read",
+      "sideEffects": "none",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "res.searchProject",
+      "returns": "results:[{file:string,hits:[{line:number,col:number,len:number,text:string,textTruncated:boolean}]}], matchCount:number, truncated:boolean, truncatedReason:'match'|'file'|'scan'|'bytes'|null, scannedFiles:number",
+      "idempotent": true,
+      "since": "0.6.0"
+    },
     "res.parseFile": {
       "perm": "read",
       "sideEffects": "none",
