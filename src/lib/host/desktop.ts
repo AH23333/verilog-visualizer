@@ -3,7 +3,7 @@
  * Home/DocApp ⛔ 自行拼字符串调这颗方法（调用面漂移＝桌面壳静默 404）。
  */
 import { rpc } from './vscodeHost';
-import { installApprovalDock } from './approvalClient';
+import { installApprovalDock, installOcApprovalDock } from './approvalClient';
 import { installStatusDock } from './statusDock';
 
 /** R172：两颗列表都带"一共几颗/帽有没有咬下去"。⚠ 页面那句"共 {n} 份""只读出前 {m} 份"只许读这两颗键，
@@ -359,5 +359,8 @@ export function desktopInvoke<T = void>(name: string, args?: Record<string, unkn
 // R163-C：桌面壳审批浮卡——**模块加载即装**（import 这颗桥的窗＝要用宿主 RPC 的窗，审批该看得见）。
 // ⛔ 让调用方各自记得 install：漏一处＝那条线上 agent 的写面永远等不到人（fail-closed 超时拒，安全但没人知道为什么）。
 installApprovalDock();
+// Agent 地基线（批①）：opencode 的 permission 问询同装——**同一张浮卡**（⛔ 第三套审批 UI），
+// 应答走 agent_oc_reply command（tauri command 面，与 RPC 名册分家＝desktopInvoke 立项规矩）。
+installOcApprovalDock();
 // R195：姿态角标同装（左下角一行小字——"我在哪颗壳、闸账在不在场"上屏，§4#15 收口）。
 installStatusDock();

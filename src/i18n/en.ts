@@ -898,6 +898,11 @@ export const EN: Record<string, string> = {
   '拒绝': 'Deny',
   '允许': 'Allow',
 
+  // ===== Agent 地基线（批①）：opencode 审批浮卡与流内提示 =====
+  '仅这次': 'This time only',
+  '本会话不再问': 'Always for this session',
+  '等待审批：{title}——审批浮卡在屏幕右下角。': 'Waiting for approval: {title} — the approval card is at the bottom-right of the screen.',
+
   // ===== 回退网消费端（SnapshotDialog／DocApp「上一版」，R289／#191） =====
   '上一版': 'Previous version',
   '上一版（写前快照）': 'Previous versions (pre-write snapshots)',

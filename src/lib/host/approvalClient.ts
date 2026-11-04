@@ -16,10 +16,14 @@
  *
  * 多颗在途＝堆叠（一卡一座，z 递增）；fail-closed 底线在 Rust 侧（超时＝拒），这里⛔ 自设超时——
  * 人没看见＝桥那侧 540s 后自己拒，回执吃 NOT_FOUND 卡自收（同一颗真相两张脸）。
+ *
+ * Agent 地基线（批①）：卡面本体抽成 `showApprovalCard`（按钮组与应答回调参数化）——opencode 的
+ * permission 问询（installOcApprovalDock）复用**同一张卡**，应答走它自己的 tauri command
+ * （agent_oc_reply），⛔ 造第三套审批 UI（纪律：消费 MCP 修复线的浮卡，不另起炉灶）。
  */
 import { t } from '../../i18n';
 import { renderApprovalFacts, type ApprovalFacts } from '../../../shared/approvalFacts';
-import { bridgeAgentApproval } from './desktop';
+import { bridgeAgentApproval, desktopInvoke } from './desktop';
 
 interface ApprovalEvent { approvalId: string, tool: string, facts?: unknown }
 
@@ -30,42 +34,57 @@ function factsOf(ev: ApprovalEvent): ApprovalFacts {
   if (f.kind === 'writeTextFile') return { kind: 'writeTextFile', target: String(f.target ?? ''), bytes: Number(f.bytes ?? 0), overwrite: f.overwrite === true };
   if (f.kind === 'delete') return { kind: 'delete', target: String(f.target ?? '') };
   if (f.kind === 'importLegacy') return { kind: 'importLegacy', count: Number(f.count ?? 0), bytes: Number(f.bytes ?? 0), names: Array.isArray(f.names) ? f.names.map(String) : [] };
+  // Agent 地基线：exec 型补进守卫（R250 加进 ApprovalFacts 时这颗函数没跟上——opencode 的
+  // bash 问询折 exec 在此被落成 none，卡上只剩标题没有命令句，r422 [1] 当场咬出）。
+  if (f.kind === 'exec') return { kind: 'exec', command: String(f.command ?? '') };
   return { kind: 'none' };
 }
 let installed = false;
+let ocInstalled = false;
 let stack = 0;
 
-function card(ev: ApprovalEvent): void {
+/** 浮卡钮的描述（value＝应答回传的原子；活闸按它认钮——⛔ 按钮面文案）。 */
+export interface ApprovalCardButton {
+  value: string;
+  label: string;
+  primary?: boolean;
+}
+
+/**
+ * 浮卡唯一真源：标题＋正文＋一组钮，按下去＝收卡＋回调（⛔ 等 RPC——回执慢半拍时防人手快点两钮）。
+ * 两族调用方：MCP 桥审批（installApprovalDock，应答走 agentApproval RPC）与 opencode 审批
+ * （installOcApprovalDock，应答走 agent_oc_reply command）——**同一张卡，两条应答路**。
+ */
+export function showApprovalCard(opts: { id: string; title: string; detail: string; buttons: ApprovalCardButton[]; onReply: (value: string) => void }): void {
   const host = document.createElement('div');
-  host.setAttribute('data-vv-approval', ev.approvalId);
+  host.setAttribute('data-vv-approval', opts.id);
   host.style.cssText = "position:fixed;right:16px;z-index:" + (2300 + (++stack)) + ";bottom:" + (16 + (stack - 1) * 168) + "px;width:360px;max-width:92vw;background:#1f2430;color:#e8eaef;border:1px solid #f0a35e;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.55);padding:14px 16px;font:13px/1.6 system-ui,-apple-system,sans-serif";
   const title = document.createElement('div');
   title.style.cssText = "font-weight:700;margin:0 0 4px;color:#f0a35e";
-  title.textContent = t('⚠ agent 请求执行：{tool}', { tool: ev.tool });
+  title.textContent = opts.title;
   const detail = document.createElement('div');
   detail.style.cssText = "margin:0 0 12px;white-space:pre-wrap;word-break:break-all";
-  // 事实（宿主递）→ 句子（这张卡的 t()）：R224 之前这一行念的是宿主拼好的整句中文，
-  // 切语言也不翻译，也正是 #143 剩下的那半颗。
-  detail.textContent = renderApprovalFacts(factsOf(ev), t);
+  detail.textContent = opts.detail;
   const row = document.createElement('div');
   row.style.cssText = "display:flex;gap:10px;justify-content:flex-end";
-  const mk = (label: string, ok: boolean, primary: boolean) => {
+  let settled = false;
+  for (const btn of opts.buttons) {
     const b = document.createElement('button');
-    // R244/#153：钮的身份锚——活闸按 allow/deny 认钮，⛔ 按钮面文案
-    b.setAttribute('data-vv-approval-btn', ok ? 'allow' : 'deny');
-    b.textContent = label;
+    // R244/#153：钮的身份锚——活闸按 value 认钮，⛔ 按钮面文案
+    b.setAttribute('data-vv-approval-btn', btn.value);
+    b.textContent = btn.label;
     b.style.cssText = "cursor:pointer;padding:5px 16px;border-radius:8px;font-weight:600;"
-      + (primary ? 'border:none;background:' + (ok ? '#2f9e6e' : '#c0392b') + ';color:#fff'
+      + (btn.primary ? 'border:none;background:#2f9e6e;color:#fff'
+        : btn.value === 'deny' || btn.value === 'reject' ? 'border:none;background:#c0392b;color:#fff'
         : 'border:1px solid #555c6b;background:transparent;color:#c8ccd6');
     b.addEventListener('click', () => {
-      // 按下去＝这颗结算，卡立刻收（⛔ 等 RPC——回执慢半拍时防人手快把两颗钮都点掉）。
+      if (settled) return; // 一颗卡只结一次（⛔ 手快把两颗钮都点掉＝一发审批两种结论）
+      settled = true;
       host.remove();
-      bridgeAgentApproval(ev.approvalId, ok).catch(() => { /* NOT_FOUND＝那颗已被超时结算，真话归账本 */ });
+      opts.onReply(btn.value);
     });
-    return b;
-  };
-  row.appendChild(mk(t('拒绝'), false, false));
-  row.appendChild(mk(t('允许'), true, true));
+    row.appendChild(b);
+  }
   host.appendChild(title);
   host.appendChild(detail);
   host.appendChild(row);
@@ -81,6 +100,56 @@ export function installApprovalDock(): void {
     const e = d.event;
     if (typeof e.approvalId !== 'string' || !e.approvalId) return;
     if (document.querySelector('[data-vv-approval=' + JSON.stringify(e.approvalId) + ']')) return; // 重复事件⛔ 叠两张
-    card(e);
+    showApprovalCard({
+      id: e.approvalId,
+      title: t('⚠ agent 请求执行：{tool}', { tool: e.tool }),
+      // 事实（宿主递）→ 句子（这张卡的 t()）：R224 之前这一行念的是宿主拼好的整句中文，
+      // 切语言也不翻译，也正是 #143 剩下的那半颗。
+      detail: renderApprovalFacts(factsOf(e), t),
+      buttons: [
+        { value: 'deny', label: t('拒绝') },
+        { value: 'allow', label: t('允许'), primary: true },
+      ],
+      onReply: (value) => {
+        bridgeAgentApproval(e.approvalId, value === 'allow').catch(() => { /* NOT_FOUND＝那颗已被超时结算，真话归账本 */ });
+      },
+    });
+  });
+}
+
+/**
+ * Agent 地基线（批①）：opencode 的 permission 问询（sidecar 翻译 permission.updated → op:agent 流里
+ * type=approval）→ **同一张浮卡**，应答走 `agent_oc_reply` tauri command（⛔ agentApproval RPC——
+ * 那颗归 approval.rs 的 mcpserver 审批账，认不出 opencode 的 permissionId）。
+ * 三钮照 opencode 应答枚举：reject（拒绝）／once（仅这次）／always（本会话不再问——opencode 按建议
+ * pattern 记住，与 MCP 修复线「三档」的"自动审批"是同一族语义，落位由它那侧接管）。
+ */
+export function installOcApprovalDock(): void {
+  if (ocInstalled || typeof window === 'undefined') return;
+  ocInstalled = true;
+  window.addEventListener('message', (ev: MessageEvent) => {
+    const d = ev.data as { vvh?: string, op?: string, event?: { type?: string; approvalId?: string; tool?: string; title?: string; pattern?: string; facts?: unknown } } | undefined;
+    if (!d || d.vvh !== 'push' || d.op !== 'agent' || !d.event || d.event.type !== 'approval') return;
+    const e = d.event;
+    if (typeof e.approvalId !== 'string' || !e.approvalId) return;
+    const cardId = 'oc-' + e.approvalId;
+    if (document.querySelector('[data-vv-approval=' + JSON.stringify(cardId) + ']')) return; // 重复事件⛔ 叠两张
+    const facts = factsOf({ approvalId: e.approvalId, tool: e.tool ?? '', facts: e.facts });
+    const rendered = renderApprovalFacts(facts, t);
+    showApprovalCard({
+      id: cardId,
+      title: t('⚠ agent 请求执行：{tool}', { tool: e.tool ?? 'tool' }),
+      // edit/write 折得出事实（目标/字节/盖档）⇒ 事实句；bash 折成 exec 命令句；折不出＝「没交代细节」
+      // 那句归位＋title 原句（opencode 给的人话）——⛔ 拿占位句冒充详情（facts 折形纪律：没有就是没有）。
+      detail: [rendered === t('（这颗工具没交代细节）') ? '' : rendered, e.title ?? ''].filter(Boolean).join('\n'),
+      buttons: [
+        { value: 'reject', label: t('拒绝') },
+        { value: 'always', label: t('本会话不再问') },
+        { value: 'once', label: t('仅这次'), primary: true },
+      ],
+      onReply: (value) => {
+        void desktopInvoke('agent_oc_reply', { approvalId: e.approvalId, response: value });
+      },
+    });
   });
 }

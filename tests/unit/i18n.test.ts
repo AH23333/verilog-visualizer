@@ -366,28 +366,36 @@ describe('i18n 可见面直出差闸 v5（R161 质检 F2：治「该包的没包
 
 describe('R206／#143＋R224 下半：审批浮卡的 DOM 写入位全过 t()，而宿主⛔ 再递句子', () => {
   const src = readFileSync(join(REPO, 'src', 'lib', 'host', 'approvalClient.ts'), 'utf8');
-  it('①标题/回落/两颗钮字都包静态键 t()，四键都在 WEB_EN 且译文无 CJK', () => {
+  it('①标题/回落/钮字都包静态键 t()，七键都在 WEB_EN 且译文无 CJK', () => {
     // mk('…') 的钮字实参那一形差闸的 sink 仍够不着（泛实参含 zh＝名册数据 by design，desktop.ts:62 先例），
-    // ⇒ 这四颗锚点把"解开 t()"钉成当场红，⛔ 只靠差闸。
-    // R224 改口：第二颗锚的**那一行代码**换了形状（回落那句从此住在 `shared/approvalFacts.ts` 的渲染器里，
-    // 卡上⛔ 再写 `ev.detail || t(…)`），但这一格保护的那一维没变＝卡上每个中文字面量都必过 t()；
-    // 那颗键照旧查 WEB_EN（shared 的使用点已算进完备性闸，这里再点一次是冗余钉）。
-    expect(src).toContain("t('⚠ agent 请求执行：{tool}', { tool: ev.tool })");
-    expect(src).toContain('detail.textContent = renderApprovalFacts(factsOf(ev), t)');
-    expect(src).toContain("mk(t('拒绝'), false, false)");
-    expect(src).toContain("mk(t('允许'), true, true)");
-    for (const k of ['⚠ agent 请求执行：{tool}', '（这颗工具没交代细节）', '拒绝', '允许']) {
+    // ⇒ 这几颗锚点把"解开 t()"钉成当场红，⛔ 只靠差闸。
+    // Agent 地基线批①迁移：mk 两钮形状 → showApprovalCard 的 buttons 组（MCP 桥两钮与 opencode 三钮
+    // **同一张卡**）——尺的本意（卡上每个中文字面量必过 t()＋键在 WEB_EN）不变，钉的是新形状；
+    // 旧锚（`mk(t('拒绝'), false, false)` 那两颗字面）随实现退役，⛔ 保留＝旧断言假绿。
+    expect(src).toContain("t('⚠ agent 请求执行：{tool}', { tool: e.tool })");
+    expect(src).toContain('detail: renderApprovalFacts(factsOf(e), t)');
+    expect(src).toContain("{ value: 'deny', label: t('拒绝') }");
+    expect(src).toContain("{ value: 'allow', label: t('允许'), primary: true }");
+    expect(src).toContain("{ value: 'once', label: t('仅这次'), primary: true }");
+    expect(src).toContain("{ value: 'always', label: t('本会话不再问') }");
+    for (const k of ['⚠ agent 请求执行：{tool}', '（这颗工具没交代细节）', '拒绝', '允许', '仅这次', '本会话不再问', '等待审批：{title}——审批浮卡在屏幕右下角。']) {
       expect(WEB_EN[k], `WEB_EN 缺键：${k}`).toBeTruthy();
       expect(CJK.test(WEB_EN[k] ?? ''), `WEB_EN 译文含 CJK：${k}`).toBe(false);
     }
   });
   it('②R224：那一行由**事实**折出（宿主串直灌 DOM 那形⛔ 回来＝#143 的病根＝Rust 拼人话）', () => {
-    expect(src).toMatch(/detail\.textContent = renderApprovalFacts\(factsOf\(ev\), t\)/);
+    // Agent 地基线批①迁移：赋位从 `detail.textContent = …` 收进 showApprovalCard（opts.detail 单点赋 textContent）。
+    expect(src).toMatch(/detail: renderApprovalFacts\(factsOf\(e\), t\)/);
     expect(src, '宿主又递句子了＝两壳两套话的现场回来了').not.toMatch(/textContent = ev\.detail/);
-    // 认形状＝系统边界的活：三种事实形逐颗认得，认不出来一律折 none（⛔ 编一句假事实给人点头）
-    for (const k of ['writeTextFile', 'delete', 'importLegacy']) {
+    // 认形状＝系统边界的活：事实形逐颗认得，认不出来一律折 none（⛔ 编一句假事实给人点头）。
+    // Agent 地基线批①：exec 形补进守卫（R250 加的型这颗函数没跟上——opencode bash 问询折 exec 曾
+    // 被落成 none，r422 第一格当场咬出）。
+    for (const k of ['writeTextFile', 'delete', 'importLegacy', 'exec']) {
       expect(src, `事实形 ${k} 不认了＝卡会把它念成"没交代"`).toContain(`'${k}'`);
     }
     expect(src).toContain("{ kind: 'none' }");
+    // opencode 的 title＝引擎原文（单源，⛔ 两壳两套话那族），进场必须与 facts 渲染句并存
+    // （facts 折不出的（none）才轮到它独自撑卡——⛔ 拿占位句冒充详情）。
+    expect(src).toContain("rendered === t('（这颗工具没交代细节）') ? '' : rendered");
   });
 });

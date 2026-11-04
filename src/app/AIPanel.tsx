@@ -137,6 +137,12 @@ function applyAgentEvent(parts: ChatPart[], e: AgentEvent): void {
       parts.push({ type: 'text', text: `⚠ ${e.message ?? 'agent error'}` });
       break;
     }
+    case 'approval': {
+      // Agent 地基线：opencode 权限问询——交互归 approvalClient 同款浮卡（右下角），
+      // 流内只留一行指路（⛔ 沉默⛔ 第二套卡）。尾换行＝后续 text 增量自然另起一行。
+      parts.push({ type: 'text', text: `⚠ ${t('等待审批：{title}——审批浮卡在屏幕右下角。', { title: e.title ?? e.tool ?? '' })}\n` });
+      break;
+    }
     case 'done':
       break;
     default:

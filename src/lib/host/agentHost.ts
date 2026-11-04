@@ -13,7 +13,7 @@ import type { HostId } from './host';
 import { HostUnsupported } from './host';
 import { rpc } from './vscodeHost';
 
-export type AgentBackend = 'mock' | 'aider' | 'claude';
+export type AgentBackend = 'mock' | 'aider' | 'claude' | 'opencode';
 
 export interface AgentConfig {
   /** Aider: 模型名或本地端点（如 http://localhost:11434）；Claude: Anthropic key */
@@ -30,7 +30,8 @@ export type AgentEventType =
   | 'shell'       // 一次 shell 命令的执行结果
   | 'file_edit'   // 改动了一个项目文件
   | 'error'       // 运行出错
-  | 'done';       // 本轮结束
+  | 'done'        // 本轮结束
+  | 'approval';   // 权限问询（Agent 地基线：opencode permission.updated 的翻译形；交互归 approvalClient 同款浮卡）
 
 export interface AgentEvent {
   sessionId: string;
@@ -44,6 +45,10 @@ export interface AgentEvent {
   path?: string;        // file_edit 相对路径
   content?: string;     // file_edit 内容（或片段）
   message?: string;     // error
+  approvalId?: string;  // approval（opencode permissionId——应答走 agent_oc_reply，⛔ agentApproval RPC）
+  title?: string;       // approval（opencode 给的人话标题）
+  pattern?: string;     // approval（被问询的路径/命令模式）
+  facts?: unknown;      // approval（折 shared/approvalFacts 形状——认不出＝kind:'none' 卡照出）
 }
 
 export interface AgentHandlers {
