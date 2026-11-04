@@ -345,6 +345,19 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         requires_approval: false,
         schema: schema_empty,
     },
+    DesktopTool {
+        // 2026-11-04 §2.3 第一梯队 13/15。activeSandboxDoc/openDocs＝BridgeHost::current_doc 读面；
+        // 桌面无文本编辑器/页签组/编译面板 ⇒ activeEditor/lastTextUri 恒 null、visibleTabs 恒 []、
+        // compilePanel 恒 {open:false,lastJob:null}（工具自述「全字段可 null，null 也是真话」＝如实，⛔ 造假）。
+        id: "sys.ctxSnapshot",
+        title: "宿主隐式态快照（如实转述）",
+        description: "L2「现场是什么」：活动编辑器/最后文本 uri/沙盒粘滞档/编译 Panel 与最近编译单/活画布清单/可见页签。专治 P3（隐式上下文劫持族）：agent ⛔ 猜\"现在是谁\"——一切写操作的目标仍须显式实参，这颗只供**看见**。全字段可 null，null 也是真话。⚠ 桌面读法在册：无文本编辑器与页签组 ⇒ activeEditor/lastTextUri 恒 null、visibleTabs 恒 []；无编译面板 ⇒ compilePanel 恒 {open:false,lastJob:null}；activeSandboxDoc/openDocs＝当前画布档（单文档壳）。",
+        returns: "activeEditor:{path:string|null,languageId:string}|null, lastTextUri:string|null, activeSandboxDoc:{name:string,role:'circuit'|'part'}|null, compilePanel:{open:boolean,lastJob:{entry:string,files:number,refs:number}|null}, openDocs:{name:string,dirty:boolean}[], visibleTabs:{label:string,kind:string,active:boolean}[]",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_empty,
+    },
     // ── R163-C 写面五颗：id/required/perm/sideEffects/requiresApproval 逐颗**抄自**扩展壳契约。
     // ⚠ R197 的教训：这颗"抄"字第一次没有对账尺兜着——三颗字段抄漂了，其中
     // `host.importLegacyData` 抄成 requires_approval:false＝**契约要人点头而桌面直接放行**（fail-open），
@@ -1486,6 +1499,14 @@ fn sys_ping_json(root: &Path) -> Value {
     json!({ "alive": true, "activation": activation_face(), "bridge": bridge_face(root) })
 }
 
+/// openDocs 脸的唯一产地（sys.getStatus／sys.ctxSnapshot 共用）：桌面单文档壳 ⇒ 0/1 颗；
+/// 画布即改即落盘 ⇒ `dirty:false` 是实话；name＝绝对斜杠形（与扩展壳 `fsPath.replace` 同义）。
+fn open_docs_face(root: &Path, current_doc: Option<&str>) -> Value {
+    Value::Array(current_doc
+        .map(|rel| vec![json!({ "name": root.join(rel).to_string_lossy().replace('\\', "/"), "dirty": false })])
+        .unwrap_or_default())
+}
+
 /// `sys.getStatus`（mcp 面）＝牌与契约那 10 键。与扩展壳同位各键的桌面读法：
 /// `registeredTools`＝**本壳**注册表颗数（DESKTOP_TOOLS.len()——与扩展壳 listTools() 同位不同数＝
 /// 各自报各自的册，sys.selfCheck 那颗早已同口径）；`openDocs`＝宿主读面 current_doc（桌面单文档壳
@@ -1500,10 +1521,36 @@ fn sys_get_status_json(root: &Path, contract: &Value, current_doc: Option<String
         "projectRoot": root.to_string_lossy().replace('\\', "/"),
         "activation": activation_face(),
         "bridge": bridge_face(root),
-        "openDocs": current_doc
-            .map(|rel| vec![json!({ "name": root.join(&rel).to_string_lossy().replace('\\', "/"), "dirty": false })])
-            .unwrap_or_default(),
+        "openDocs": open_docs_face(root, current_doc.as_deref()),
         "lastCompile": Value::Null,
+    })
+}
+
+/// `sys.ctxSnapshot`（mcp 面）＝牌与契约那 6 键（L2「现场是什么」——只供**看见**，写目标仍须显式实参）。
+/// 桌面诚实值（名册注释在册）：activeEditor/lastTextUri/visibleTabs＝桌面壳没有文本编辑器与页签组
+/// ⇒ null／[]（工具自述「全字段可 null，null 也是真话」）；compilePanel＝{open:false, lastJob:null}
+/// （桌面无那颗 VS Code 面板与最近编译单内存态）；activeSandboxDoc＝current_doc 里那颗 .djs
+/// （role＝根表 circuits 名单口径，与沙盒树同一把尺）；openDocs 与 sys.getStatus 同一颗产地。
+fn sys_ctx_snapshot_json(root: &Path, current_doc: Option<String>) -> Value {
+    let active_sandbox = current_doc
+        .as_deref()
+        .filter(|d| d.to_lowercase().ends_with(".djs"))
+        .map(|rel| {
+            let circuits: Vec<String> = crate::protocol::meta_table_at(root, "")
+                .and_then(|m| m.get("circuits").and_then(|c| c.as_array()).cloned())
+                .unwrap_or_default().iter().map(|x| crate::protocol::str_of(x)).collect();
+            json!({
+                "name": root.join(rel).to_string_lossy().replace('\\', "/"),
+                "role": if circuits.iter().any(|c| c == rel) { "circuit" } else { "part" },
+            })
+        });
+    json!({
+        "activeEditor": Value::Null,
+        "lastTextUri": Value::Null,
+        "activeSandboxDoc": active_sandbox.unwrap_or(Value::Null),
+        "compilePanel": { "open": false, "lastJob": Value::Null },
+        "openDocs": open_docs_face(root, current_doc.as_deref()),
+        "visibleTabs": [],
     })
 }
 
@@ -1661,6 +1708,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         "sys.listTools" => Ok(tools_list_json(&contract)),
         "sys.ping" => Ok(sys_ping_json(root)),
         "sys.getStatus" => Ok(sys_get_status_json(root, &contract, host.current_doc())),
+        "sys.ctxSnapshot" => Ok(sys_ctx_snapshot_json(root, host.current_doc())),
         "sys.readAudit" => read_audit(root, &args),
         "sys.describeTool" => describe_tool(root, &args),
         "sys.selfCheck" => Ok(self_check(root, &args)),
@@ -2458,6 +2506,8 @@ mod tests {
         seen: Vec<(String, Value)>,
         /// 走到**实体分发**那一步的颗名（`write_tool` 被叫过＝外层 match 有那条臂；#178 现读到的那颗分家病靠这颗量）。
         writes: Vec<String>,
+        /// 宿主读面预置槽（sys.getStatus/sys.ctxSnapshot 的 current_doc）：None＝台架⛔ 有窗。
+        doc: Option<String>,
     }
     impl BridgeHost for FakeHost {
         fn approval(&mut self, tool: &str, facts: &Value) -> bool {
@@ -2468,10 +2518,10 @@ mod tests {
             self.writes.push(tool.to_string());
             Err(errf("NOT_REGISTERED", format!("{tool}：FakeHost ⛔ 落盘（点头链归活验档）")))
         }
-        fn current_doc(&self) -> Option<String> { None }   // 台架⛔ 有窗（⛔ 编一颗假文档充数）
+        fn current_doc(&self) -> Option<String> { self.doc.clone() }   // 台架⛔ 有窗；doc 槽由 ctxSnapshot 那格预置
     }
     fn fake(allow: bool) -> FakeHost {
-        FakeHost { allow, seen: Vec::new(), writes: Vec::new() }
+        FakeHost { allow, seen: Vec::new(), writes: Vec::new(), doc: None }
     }
 
     /// R305／#197：失败面成对尺（`failure_envelopes_pair_across_the_two_shells`）的台架宿主。
@@ -2728,7 +2778,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 24, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-24 颗 sys.ping/getStatus");
+        assert_eq!(tools.len(), 25, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -3281,6 +3331,49 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// 第一梯队 13/15（sys.ctxSnapshot）：6 键全产＋桌面诚实值逐格（无文本编辑器/页签组/编译面板
+    /// ⇒ null/[]/{open:false,lastJob:null}＝契约自述的合法支）；activeSandboxDoc 的 .djs 支两格
+    /// （circuits 名单里＝circuit、外＝part）与「当前档⛔ 是 .djs ⇒ null」；openDocs 与 getStatus 同产地。
+    /// 反向自证：摘臂＝分发尺红；名册差颗＝faces 尺红；诚实值被改成造假句柄＝本格红。
+    #[test]
+    fn sys_ctx_snapshot_reports_nulls_honestly() {
+        let root = std::env::temp_dir().join(format!("vv-ctx-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("c.djs"), r#"{"cells":[]}"#).unwrap();
+        std::fs::write(root.join(".verilogviz.json"), r#"{"circuits":["c.djs"],"bindings":{}}"#).unwrap();
+        let mut h = fake(true);
+        let fire = |h: &mut FakeHost| -> Value {
+            serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"sys.ctxSnapshot","args":{}}"#, h)).unwrap()
+        };
+        // 无当前档：六键全产，四颗 null＋两颗空壳
+        let out = fire(&mut h);
+        assert_eq!(out["ok"], json!(true), "{}", out);
+        let r = &out["result"];
+        let mut keys: Vec<&str> = r.as_object().unwrap().keys().map(|s| s.as_str()).collect();
+        keys.sort();
+        assert_eq!(keys, vec!["activeEditor", "activeSandboxDoc", "compilePanel", "lastTextUri", "openDocs", "visibleTabs"], "契约 6 键: {r}");
+        assert!(r["activeEditor"].is_null() && r["lastTextUri"].is_null() && r["activeSandboxDoc"].is_null());
+        assert_eq!(r["compilePanel"], json!({ "open": false, "lastJob": Value::Null }));
+        assert_eq!(r["openDocs"], json!([]));
+        assert_eq!(r["visibleTabs"], json!([]));
+        // 当前档＝c.djs 且在根表 circuits 名单 ⇒ circuit；name＝绝对斜杠形
+        h.doc = Some("c.djs".into());
+        let r2 = fire(&mut h);
+        let want_name = root.join("c.djs").to_string_lossy().replace('\\', "/");
+        assert_eq!(r2["result"]["activeSandboxDoc"], json!({ "name": want_name, "role": "circuit" }), "{}", r2["result"]);
+        assert_eq!(r2["result"]["openDocs"], json!([{ "name": want_name, "dirty": false }]), "即改即落盘 ⇒ dirty:false 是实话");
+        // 名单外 ⇒ part
+        std::fs::write(root.join(".verilogviz.json"), r#"{"circuits":[],"bindings":{}}"#).unwrap();
+        assert_eq!(fire(&mut h)["result"]["activeSandboxDoc"]["role"], json!("part"));
+        // 当前档⛔ 是 .djs（.v 源档）⇒ activeSandboxDoc null（它是**沙盒**粘滞档那张脸）
+        h.doc = Some("top.v".into());
+        let r4 = fire(&mut h);
+        assert!(r4["result"]["activeSandboxDoc"].is_null());
+        assert_eq!(r4["result"]["openDocs"], json!([{ "name": root.join("top.v").to_string_lossy().replace('\\', "/"), "dirty": false }]),
+            "openDocs 是「活画布」脸⛔ 挑扩展名——与 getStatus 同产地同口径");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// R229／#125：注册表的**读写切分**从此由这颗臂量，⛔ 再让注释当那本账。
     /// 起因＝#125 那批"源码注释里的叙述性颗数"逐颗定性：八颗「现读 N 颗」里七颗站得住
     /// （四颗明写是历史／反事实，三颗那颗数已有尺或类型层背书），剩下这一族数是**死数字**——
@@ -3290,7 +3383,7 @@ mod tests {
     fn registry_read_write_split_is_measured_not_narrated() {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
-        assert_eq!(read, 17, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 五颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus）");
+        assert_eq!(read, 18, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 五颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot）");
         assert_eq!(write, 7, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
@@ -3894,7 +3987,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 24, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus）");
+        assert_eq!(ids.len(), 25, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());

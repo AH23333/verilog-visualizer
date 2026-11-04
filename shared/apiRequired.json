@@ -176,6 +176,7 @@
     "sys.listTools": [],
     "sys.ping": [],
     "sys.getStatus": [],
+    "sys.ctxSnapshot": [],
     "sys.readAudit": [],
     "bindings.get": [],
     "bindings.materialize": [
