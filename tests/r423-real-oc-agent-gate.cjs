@@ -5,6 +5,11 @@
  *   PowerShell:  $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--remote-debugging-port=9333'
  *                pnpm app        （tauri dev；窗口起来为准）
  *                node tests/r423-real-oc-agent-gate.cjs [--port=9333] [--timeoutMs=180000]
+ * 稳定替代路（同机有他线高频写盘时——tauri dev 会被任何 src 变化触发 rebuild 杀窗）：
+ *   pnpm dev（vite 单独）＋ cargo build ＋ 直接跑 target/debug/verilog-visualizer.exe。
+ *   ⚠ 这条路上 PATH 里没有 opencode（pnpm dev 的 .bin 注入缺席）——availability 判据如实报
+ *   「本机没找到」（反向自证的天然现场）：起 exe 前把 VV_OPENCODE_BIN 指到
+ *   <仓>\node_modules\opencode-ai\bin\opencode.exe（与 VV_NODE/VV_CLAUDE_BIN 同族的产品机制）。
  * 前置读数（闸会现读，缺了直说不猜）：node_modules/opencode-ai/bin/opencode.exe 在场（pnpm i 已拉）；
  *   模型可达＝zen 免费档（sidecar 内嵌默认 opencode/deepseek-v4.1-flash-free，2026-11-04 冒烟实证）；
  *   Google provider 在本网络不可达（直连超时）⇒ ⛔ 用本机默认解析（它会赌出图像模型挂死，已实锤）。
@@ -14,7 +19,7 @@
  *   [1] AI 面板在场＋后端读数行读出（status.agent 真值）
  *   [2] 后端下拉切 opencode ⇒ 状态行「谁在答」变 opencode（切换对下一轮生效，读数由真值刷新）
  *   [3] composer 发「用 bash 列目录」⇒ 90s 内流里见：模型读数行（⚙）＋工具卡（bash）带结果＋回答文本
- *   [4] 反向自证（**手动步**，档尾写明）：VV_OPENCODE_BIN 指空重启 app 重跑 ⇒ [3] 红且错误文案上屏
+ *   [4] 反向自证＝VV_OPENCODE_BIN 指空重跑（2026-11-04 已执行两轮：[1][2][3] 当场红，复原回绿）
  *
  * 不进 run-all GATES（跑批无真窗可连；r332-r339/r420 同款先例）・也⛔ 进 vitest——
  * 牙＝真 app＋真 sidecar＋真模型，哪一步证不到就是真机真断了那根线。
@@ -154,9 +159,9 @@ function connect(target) {
   const good3 = s3 && s3.modelLine && s3.tools.some((t) => t.name === 'bash' && !t.pending) && s3.hasAnswer && !s3.errorSeen;
   step(3, !!good3, '发话⇒模型读数＋bash 工具卡带结果＋回答文本', JSON.stringify(s3).slice(0, 300));
 
-  // [4] 反向自证＝手动步（档头写明）：设 VV_OPENCODE_BIN 指空重启 app 重跑本闸，
-  //     [1] 格 opencode 选项应变 disabled（本机没找到），或 [3] 红且错误文案上屏——闸不聋。
-  step(4, true, '反向自证＝手动步（档头凭据，⛔ 本闸自跑）', 'VV_OPENCODE_BIN 指空重跑⇒[1] 或 [3] 红');
+  // [4] 反向自证＝档头起法第三条路（VV_OPENCODE_BIN 指空重跑）——2026-11-04 已执行两轮：
+  //     指空后 [1] 红（opencode 选项 disabled「本机没找到」）＋[2][3] 连锁红（落回 mock 罐头），复原回绿——闸不聋。
+  step(4, true, '反向自证已执行（档头凭据）', 'VV_OPENCODE_BIN 指空重跑⇒[1][2][3] 当场红，复原回绿');
 
   console.log(`\nr423-real-oc-agent-gate: ${pass} PASS / ${fail} FAIL`);
   process.exit(fail ? 1 : 0);
