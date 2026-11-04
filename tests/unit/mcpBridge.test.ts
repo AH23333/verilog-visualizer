@@ -806,6 +806,88 @@ describe('D6／D8（2026-11-04 审计）：协议收束与文案', () => {
   }, 20000);
 });
 
+describe('D9（2026-11-04 审计）：双开让位必须落账；占管不答挑战＝疑似假冒醒目告警', () => {
+  async function startOwnBridge() {
+    delete process.env.VV_MCP;
+    const { startMcpBridge } = await import('../../extension/src/mcpBridge');
+    return startMcpBridge(ctx() as any);
+  }
+  const snap = async () => (await import('../../extension/src/mcpBridge')).bridgeSnapshot();
+  const auditRows = async () => {
+    await new Promise((r) => setTimeout(r, 5));
+    const { flushAudit } = await import('../../extension/src/apiAudit');
+    await flushAudit(ctx() as any);
+    const key = [...vscode.state.files.keys()].find((k) => k.includes('trace-'));
+    if (!key) return [] as Array<Record<string, unknown>>;
+    return new TextDecoder().decode(vscode.state.files.get(key)!).trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>);
+  };
+
+  it('alien：管道被占且握手不应答 → 让位＋skipped 明说疑似假冒＋stderr ⚠＋审计 error 行', async () => {
+    vscode.seedText('D:/p/.vv/keep.txt', 'x');
+    const { pipeNameFor } = await import('../../extension/src/mcpBridge');
+    const blocker = net.createServer((sock) => { sock.on('error', () => { /* */ }); sock.on('data', () => { /* 占管不答 */ }); });
+    await new Promise<void>((res, rej) => { blocker.once('error', rej); blocker.listen(pipeNameFor('D:/p'), () => res()); });
+    const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      const disp = await startOwnBridge();
+      expect(disp, '被占管时不许硬起').toBeUndefined();
+      expect(String((await snap()).skipped), '让位原因要说出「疑似假冒」而非普通双开').toContain('疑似假冒');
+      const errOut = stderrSpy.mock.calls.map((c) => String(c[0])).join('');
+      expect(errOut, 'stderr 要有那行醒目告警').toContain('疑似假冒');
+      expect(errOut).toContain('让位');
+      const rows = await auditRows();
+      const alien = rows.find((r) => String(r.note ?? '').includes('疑似假冒'));
+      expect(alien, '告警必须落审计账（事后可查），⛔ 只飘一行 stderr').toBeTruthy();
+      expect(alien!.verdict).toBe('error');
+    } finally {
+      stderrSpy.mockRestore();
+      blocker.close();
+    }
+  });
+
+  it('alive：占管且应答合法桥信封（正常双开）→ 让位＋审计 auto 让位行，⛔ 告警', async () => {
+    vscode.seedText('D:/p/.vv/keep.txt', 'x');
+    const { pipeNameFor } = await import('../../extension/src/mcpBridge');
+    const blocker = net.createServer((sock) => {
+      sock.on('error', () => { /* */ });
+      sock.on('data', (d) => {
+        try {
+          const m = JSON.parse(String(d).split('\n')[0]) as { id: number };
+          sock.write(JSON.stringify({ id: m.id, ok: true, result: { pong: true } }) + '\n');
+        } catch { /* 烂行不答 */ }
+      });
+    });
+    await new Promise<void>((res, rej) => { blocker.once('error', rej); blocker.listen(pipeNameFor('D:/p'), () => res()); });
+    const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      const disp = await startOwnBridge();
+      expect(disp).toBeUndefined();
+      expect(String((await snap()).skipped)).toContain('双开让位');
+      const errOut = stderrSpy.mock.calls.map((c) => String(c[0])).join('');
+      expect(errOut, '正常双开⛔ 喊假冒（告警疲劳）').not.toContain('疑似假冒');
+      const rows = await auditRows();
+      const pass = rows.find((r) => String(r.note ?? '').includes('正常双开'));
+      expect(pass, '正常双开的让位也要落一行账（旧形零痕迹＝「这窗怎么没桥」靠猜）').toBeTruthy();
+      expect(pass!.verdict).toBe('auto');
+    } finally {
+      stderrSpy.mockRestore();
+      blocker.close();
+    }
+  });
+
+  it('dead：管道无人占 → 正常起桥（listening＋pipe 落账）', async () => {
+    const disp = await startOwnBridge();
+    try {
+      expect(disp, '无占管却起不来').toBeTruthy();
+      const s = await snap();
+      expect(s.listening).toBe(true);
+      expect(String(s.pipe)).toContain('vv-mcp-');
+    } finally {
+      disp?.dispose();
+    }
+  });
+});
+
 describe('R269／#185：发进包里那颗桥的**入站**分帧＝攒字节到换行才解码・一行有帽（旧形＝`setEncoding` 每块各解一次＋⛔ 帽）', () => {
   const BRIDGE = path.join(ROOT, 'mcp', 'mcp-server.cjs');
   const req = createRequire(path.join(ROOT, 'noop.js'));

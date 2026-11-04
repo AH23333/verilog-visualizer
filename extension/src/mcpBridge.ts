@@ -106,15 +106,32 @@ export async function handleMcpLine(context: vscode.ExtensionContext, line: stri
   }
 }
 
-/** 探活：管道上有没有活的服务端（双开让位用）。连上即断，⛔ 发枪。 */
-function probeAlive(pipe: string): Promise<boolean> {
+/** 探活三态（D9，2026-11-04 审计）：旧形"连上即断、⛔ 发枪"分不清**自家桥**与**占着管子的别人**——
+ *  管道被先抢注（假冒服务端）时旧形照样静默让位，agent 流量全流进那颗假的而基座一声不吭。
+ *  ⇒ 探活带一发握手挑战（`sys.ping`：只读幂等，在对面账上最多留一行 auto 调用）：
+ *    · 'dead'＝连不上（含被秒拒），照旧起桥；
+ *    · 'alive'＝握手应答是合法桥信封（{ok:…}）＝自家桥（正常双开），让位＋落一行让位账；
+ *    · 'alien'＝连得上但握手不应答／回的不是桥信封＝高度疑似假冒，让位＋醒目告警账。 */
+function probePipe(pipe: string): Promise<'dead' | 'alive' | 'alien'> {
   return new Promise((res) => {
     const s = net.connect(pipe);
-    const done = (v: boolean): void => { s.destroy(); res(v); };
+    let buf = Buffer.alloc(0);
+    let settled = false;
+    const done = (v: 'dead' | 'alive' | 'alien'): void => { if (!settled) { settled = true; s.destroy(); res(v); } };
     s.setTimeout(1500);
-    s.once('connect', () => done(true));
-    s.once('error', () => done(false));
-    s.once('timeout', () => done(false));
+    s.once('connect', () => s.write(JSON.stringify({ id: 0, tool: 'sys.ping', args: {} }) + '\n'));
+    s.once('error', () => done('dead'));
+    s.once('timeout', () => done('alien'));   // 连得上但 1.5s 不应答＝有东西占着却不是本桥
+    s.on('data', (d) => {
+      buf = Buffer.concat([buf, d]);
+      const nl = buf.indexOf(0x0a);
+      if (nl < 0) return;
+      try {
+        const r: unknown = JSON.parse(buf.subarray(0, nl).toString('utf8'));
+        done(r !== null && typeof r === 'object' && 'ok' in r ? 'alive' : 'alien');
+      } catch { done('alien'); }
+    });
+    s.once('close', () => done('alien'));   // 连得上却被秒掐（不应答就踢人）＝可疑占管
   });
 }
 
@@ -135,7 +152,21 @@ export async function startMcpBridge(context: vscode.ExtensionContext): Promise<
   if (!vscode.workspace.workspaceFolders?.length) return skip('无工作区文件夹');             // agent 的 --project 对着文件夹，没根没桥
   if ((loadApiContract().surfacesGlobal?.mcp ?? true) === false) return skip('契约 mcp 关');  // 关闸＝门不开
   const pipe = pipeNameFor(projectRoot(context).fsPath);
-  if (await probeAlive(pipe)) return skip('双开让位（他窗在服务）');
+  // D9：让位必须落账（旧形静默＝管道被抢注时零痕迹）。alien＝醒目告警（stderr＋审计 error 行）；
+  // alive＝正常双开也落一行让位账（"为什么这窗没桥"从此有据可查），⛔ 告警。
+  const probed = await probePipe(pipe);
+  if (probed === 'alien') {
+    const warn = `[vv-mcp] ⚠ 探到 ${pipe} 上有活服务但握手不应答（或回的不是桥信封）——疑似假冒服务端／异状占管；本实例让位，agent 流量将由那颗不明服务接待（若不是你自己起的另一实例，立刻排查谁在听这颗管）`;
+    process.stderr.write(warn + '\n');
+    auditToolCall(context, { ref: '(mcp-bridge)', subject: 'agent', channel: 'mcp', verdict: 'error', ms: 0, args: {}, note: warn, traceId: newTraceId() });
+    return skip('双开让位（握手不应答，疑似假冒——已告警上账）');
+  }
+  if (probed === 'alive') {
+    const note = `[vv-mcp] 探到 ${pipe} 上已有本桥活服务（握手应答合法）——正常双开，本实例让位`;
+    process.stderr.write(note + '\n');
+    auditToolCall(context, { ref: '(mcp-bridge)', subject: 'agent', channel: 'mcp', verdict: 'auto', ms: 0, args: {}, note, traceId: newTraceId() });
+    return skip('双开让位（他窗在服务）');
+  }
   const conns = liveConns;
   const server = net.createServer((sock) => {
     conns.add(sock);
