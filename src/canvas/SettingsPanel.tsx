@@ -35,14 +35,16 @@ import { applyLanguageSetting, t } from '../i18n';
  * `audit.ready` 桌面答"账目录在不在盘上"而扩展壳答"开户没开户"（束8 登记的同名⛔ 同义）。
  */
 
-const WHY: Record<string, string> = {
+// F3：两表导出＝让 i18n 反向闸（i18n.test.ts「动态键源 ⊆ SHARED_VOCAB」）直接 import 真身，
+// ⛔ 测试侧另抄一份（抄件漂移＝闸白搭）。渲染点 t(WHY[k]/SOURCE[k]) 的动态键全从这里出。
+export const WHY: Record<string, string> = {
   type: '类型不对',
   range: '超出可用范围',
   enum: '不在名单里',
   unknown: '没这颗键（拼错？）',
 };
 
-const SOURCE: Record<string, string> = {
+export const SOURCE: Record<string, string> = {
   'project-file': '工程那份文件',
   'host-settings': 'VS Code 设置（含用户级）',
   defaults: '没那份文件，这轮全是默认值',
