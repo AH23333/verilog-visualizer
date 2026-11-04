@@ -241,6 +241,11 @@ fn schema_project_doctor() -> Value {
     } })   // 三颗全可选（契约无 required 段）＝名册空数组钉着，这里⛔ 手写第二份
 }
 
+fn schema_parse_file() -> Value {
+    json!({ "type": "object", "properties": { "path": { "type": "string", "description": "根相对 .v/.sv/.vh 或 .djs" } } })
+    // R226／#123：`required: ["path"]` 归名册（apiRequired.json 的 mcp 段），这里⛔ 手写第二份
+}
+
 fn schema_materialize() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对文档路径（.djs＝同目录/根同名打分，.v＝依赖闭包）" }
@@ -568,6 +573,20 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         side_effects: "none",
         requires_approval: false,
         schema: schema_project_doctor,
+    },
+    DesktopTool {
+        // 2026-11-04 §2.3 第一梯队 14/15。main 栏＝主仓解析器的 Rust 镜像（protocol::parse_verilog_*_main
+        // 族＋parse_module_ports＋parse_instantiations，⛔ regex crate＝手写回溯扫描），成对判据＝
+        // shared/verilogParseMainFixtures.json（vitest parseMain.test.ts 与 cargo parse_main_fixture_parity
+        // 各吃一遍）。lite 栏＝既有 lite 镜像三颗。帽＝cap_lists_256（capLists256 镜像）。
+        id: "res.parseFile",
+        title: "解析器原样输出摊开（双栏并呈）",
+        description: "L4（P5）：同一份文件字节喂**两颗解析器**——main 栏＝主仓 shared/verilogParse（模块端口 parseModulePorts、例化端口连接 parseInstantiations，编译校验血统）；lite 栏＝扩展侧 verilogParseLite（树/编译面板血统）。divergence 报两套输出差集、primitivesIgnored 报三张原语跳表的差——分岔（dff 族一颗表跳一颗不跳＝r80 案底）**如实并呈**⛔ 掩盖，收敛＝独立战役（裁决 §八.1）。.djs 单栏（cells/subcircuits/inputs/outputs＝审计族同词表）。帽 256KB（截数组标 truncated）。幂等只读。⚠ 桌面读法在册：穿越＝BAD_ARGS（api_rel）；查无/目录＝ok:true 的 NOT_FOUND verdict 支（这颗把「读不到」当读数交）；⛔ 2MB 读帽（契约没写＝两壳同）。",
+        returns: "path:string, kind:'verilog', bytes:number, parsers:{main:{modules:{name:string,ports:{name:string,direction:string,width:number,isSigned:boolean}[],instances:{name:string,module:string,line:number,connections:{port:string,expr:string}[]}[]}[],lite:{modules:string[],instances:string[],instancesWithLines:{name:string,line:number}[]}}}, divergence:{modules:{onlyMain:string[],onlyLite:string[]},instances:{onlyMain:string[],onlyLite:string[]},mainSelfDiff:string[]}, primitivesIgnored:{onlyInstancesTable:string[],onlyInstantiationsTable:string[],liteVsMainInstances:{onlyLite:string[],onlyMain:string[]},note:string}, +truncated:true, +capBytes:number",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_parse_file,
     },
 ];
 
@@ -1331,10 +1350,165 @@ fn project_doctor_json(root: &Path, args: &Value) -> Result<Value, (String, Stri
     Ok(out)
 }
 
+/// `res.parseFile`（mcp 面）：同一份文件字节喂**两颗解析器**——main 栏＝主仓 `shared/verilogParse.ts`
+/// 的 Rust 镜像（protocol::parse_verilog_modules_main／parse_module_ports／parse_instantiations／
+/// parse_verilog_instances_main＋两张原语跳表；成对判据＝`shared/verilogParseMainFixtures.json`），
+/// lite 栏＝既有 lite 镜像三颗。divergence／primitivesIgnored 差集**如实并呈**（dff 族＝P5 案底）。
+/// 三支归位与扩展壳同形：穿越＝BAD_ARGS（api_rel）；查无/目录＝**ok:true 的 verdict 支**（这颗把
+/// 「读不到/扩展名不认」当读数交，⛔ 错误信封）；帽＝`cap_lists_256`（256KB 折半）。
+/// ⚠ 这颗⛔ 2MB 读帽（契约没写＝扩展壳本就不拦；大档由回包帽收口）。
+fn res_parse_file(root: &Path, args: &Value) -> Result<Value, (String, String)> {
+    let rel = crate::protocol::api_rel(args.get("path").and_then(|v| v.as_str()).unwrap_or(""))
+        .map_err(|e| ("BAD_ARGS".to_string(), e))?;
+    let raw = match std::fs::read(root.join(&rel)) {
+        Ok(b) => b,
+        Err(_) => {
+            return Ok(json!({ "path": rel, "verdict": "NOT_FOUND",
+                "hint": format!("读不到「{rel}」——路径按根相对给；res.listProject / res.listSandbox 可列真名") }));
+        }
+    };
+    let text = String::from_utf8_lossy(&raw);
+    if rel.to_lowercase().ends_with(".djs") {
+        let mut cells_len = 0usize;
+        let mut parse_error = Value::Null;
+        let mut subcircuits: Vec<String> = Vec::new();
+        let mut inputs: Vec<String> = Vec::new();
+        let mut outputs: Vec<String> = Vec::new();
+        match serde_json::from_str::<Value>(&text) {
+            Ok(pj) => match pj.get("cells").and_then(|c| c.as_array()) {
+                None => parse_error = json!("顶层没有 cells 数组"),
+                Some(cells) => {
+                    cells_len = cells.len();
+                    subcircuits = crate::protocol::djs_celltypes(&pj);
+                    // nets(t)：`String(c?.net ?? '?')`——缺/null＝'?'，其余 String() 折叠（str_of 同义）
+                    for c in cells {
+                        let t = c.get("type").and_then(|x| x.as_str()).unwrap_or("");
+                        if t != "Input" && t != "Output" { continue; }
+                        let net = match c.get("net") {
+                            None | Some(Value::Null) => "?".to_string(),
+                            Some(v) => crate::protocol::str_of(v),
+                        };
+                        if t == "Input" { inputs.push(net); } else { outputs.push(net); }
+                    }
+                }
+            },
+            // 引擎原生错误串截 160（JS＝JSON.parse 文案，Rust＝serde 文案）＝在册的引擎差，形状两壳同
+            Err(e) => parse_error = json!(e.to_string().chars().take(160).collect::<String>()),
+        }
+        return Ok(cap_lists_256(json!({ "path": rel, "kind": "djs", "bytes": raw.len(), "parseError": parse_error,
+            "cells": cells_len, "subcircuits": subcircuits, "inputs": inputs, "outputs": outputs })));
+    }
+    let ext = rel.rsplit('.').next().unwrap_or("").to_lowercase();
+    if !crate::protocol::VERILOG_EXT.contains(&ext.as_str()) {
+        return Ok(json!({ "path": rel, "verdict": "BAD_EXT",
+            "hint": "只收 .v/.sv/.vh（编译域）与 .djs（沙盒域）；其他文本走 res.readProjectFile" }));
+    }
+    let main_mods = crate::protocol::parse_verilog_modules_main(&text);
+    let ports_map = crate::protocol::parse_module_ports(&text);
+    let insts = crate::protocol::parse_instantiations(&text);
+    let main_pvis = crate::protocol::parse_verilog_instances_main(&text);
+    let lite_mods = crate::protocol::parse_verilog_modules(&text);
+    let lite_insts = crate::protocol::parse_verilog_instances(&text);
+    let lite_lines = crate::protocol::parse_verilog_instances_with_lines(&text);
+    let mut inst_mods: Vec<String> = Vec::new();
+    for it in &insts {
+        if !inst_mods.contains(&it.module_name) { inst_mods.push(it.module_name.clone()); }
+    }
+    let diff_s = |a: &[String], b: &[String]| -> Vec<String> { a.iter().filter(|w| !b.contains(w)).cloned().collect() };
+    let diff_t = |a: &[&str], b: &[&str]| -> Vec<String> { a.iter().filter(|w| !b.contains(w)).map(|s| s.to_string()).collect() };
+    let mi: &[&str] = &crate::protocol::VERILOG_INSTANCES_PRIMITIVES;
+    let mn: &[&str] = &crate::protocol::VERILOG_INSTANTIATIONS_PRIMITIVES;
+    let lt: &[&str] = &crate::protocol::VERILOG_LITE_PRIMITIVES;
+    Ok(cap_lists_256(json!({
+        "path": rel, "kind": "verilog", "bytes": raw.len(),
+        "parsers": {
+            "main": {
+                // 口径如实：ports 只吃 ANSI 式声明（非 ANSI 的端口在体内＝parseModulePorts 现行为交空数组）
+                "modules": main_mods.iter().map(|name| json!({
+                    "name": name,
+                    "ports": ports_map.get(name).map(|ps| ps.iter().map(|p| json!({
+                        "name": p.name, "direction": p.direction, "width": p.width, "isSigned": p.is_signed,
+                    })).collect::<Vec<Value>>()).unwrap_or_default(),
+                })).collect::<Vec<Value>>(),
+                "instances": insts.iter().map(|i| json!({
+                    "name": i.instance_name, "module": i.module_name, "line": i.line_number,
+                    "connections": i.ports.iter().map(|(pn, ce)| json!({ "port": pn, "expr": ce })).collect::<Vec<Value>>(),
+                })).collect::<Vec<Value>>(),
+            },
+            "lite": {
+                "modules": lite_mods,
+                "instances": lite_insts,
+                "instancesWithLines": lite_lines.iter().map(|(n, l)| json!({ "name": n, "line": l })).collect::<Vec<Value>>(),
+            },
+        },
+        "divergence": {
+            "modules": { "onlyMain": diff_s(&main_mods, &lite_mods), "onlyLite": diff_s(&lite_mods, &main_mods) },
+            "instances": { "onlyMain": diff_s(&inst_mods, &lite_insts), "onlyLite": diff_s(&lite_insts, &inst_mods) },
+            // 主栏 own 两面（parseVerilogInstances 跳 dff 族、parseInstantiations 不跳＝r80 案底的本体）
+            "mainSelfDiff": diff_s(&inst_mods, &main_pvis),
+        },
+        "primitivesIgnored": {
+            "onlyInstancesTable": diff_t(mi, mn), "onlyInstantiationsTable": diff_t(mn, mi),
+            "liteVsMainInstances": { "onlyLite": diff_t(lt, mi), "onlyMain": diff_t(mi, lt) },
+            "note": "三张跳表的差集＝\"同一颗词被一颗表当原语跳掉、被另一颗表放过\"的分岔名单（P5 案底；dff 族在册）",
+        },
+    })))
+}
+
 /// JSON 回包的 UTF-8 字节数（＝TS 侧 `jsonUtf8Bytes(JSON.stringify(...))` 同义——键序⛔ 影响长度）。
 /// compile.hierarchy 64KB／project.doctor 128KB／res.parseFile 256KB 三顶帽共用这一颗（⛔ 再数 UTF-16 位）。
 fn json_bytes(v: &Value) -> usize {
     serde_json::to_string(v).map(|s| s.len()).unwrap_or(0)
+}
+
+/// `toolsDomain.ts::capLists256` 镜像（P9 纪律）：回包超 256KB ⇒ 旗标**先进包再量**
+/// （truncated:true＋capBytes:262144），然后循环：抓最长数组（len>1 才候选、只穿对象⛔ 进数组）、
+/// 折半留头（`splice(ceil(len/2))` 语义），直到装下或没有可折的（那时也照交＝扩展壳同支）。
+/// ⚠ 走树序＝BTreeMap 字母序（扩展壳＝插入序）：同长数组谁先折在>1 颗同框时才分得出来，在册引擎差。
+fn cap_lists_256(mut obj: Value) -> Value {
+    fn collect_arrays(o: &Value, p: &str, out: &mut Vec<String>) {
+        if let Some(m) = o.as_object() {
+            for (k, v) in m {
+                let q = if p.is_empty() { k.clone() } else { format!("{p}.{k}") };
+                if let Some(a) = v.as_array() {
+                    if a.len() > 1 { out.push(q); }
+                } else if v.is_object() {
+                    collect_arrays(v, &q, out);
+                }
+            }
+        }
+    }
+    fn arr_len(o: &Value, path: &str) -> Option<usize> {
+        let mut cur = o;
+        for seg in path.split('.') { cur = cur.get(seg)?; }
+        cur.as_array().map(|a| a.len())
+    }
+    fn arr_mut<'a>(o: &'a mut Value, path: &str) -> Option<&'a mut Vec<Value>> {
+        let mut cur = o;
+        for seg in path.split('.') { cur = cur.get_mut(seg)?; }
+        cur.as_array_mut()
+    }
+    const CAP: usize = 262144;
+    if json_bytes(&obj) <= CAP { return obj; }
+    let o = obj.as_object_mut().expect("capLists256 只吃对象（两壳同）");
+    o.insert("truncated".into(), json!(true));
+    o.insert("capBytes".into(), json!(CAP));
+    loop {
+        let mut paths = Vec::new();
+        collect_arrays(&obj, "", &mut paths);
+        let mut best: Option<String> = None;
+        let mut best_len = 0usize;
+        for q in paths {
+            let l = arr_len(&obj, &q).unwrap_or(0);
+            if l > best_len { best_len = l; best = Some(q); }
+        }
+        let Some(q) = best else { break };
+        let arr = arr_mut(&mut obj, &q).unwrap();
+        let keep = arr.len().div_ceil(2);
+        arr.truncate(keep);
+        if json_bytes(&obj) <= CAP { break; }
+    }
+    obj
 }
 
 /// `compile.hierarchy`（mcp 面）：entry（根相对 .v）为根、depth（帽 4）全展开成平表——
@@ -1718,6 +1892,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         "res.listSandbox" => Ok(res_list_tree_json(root, &crate::protocol::SANDBOX_EXT)),
         "res.readProjectFile" => res_read_project_file(root, &args),
         "res.readBindingTables" => res_read_binding_tables(root, &args),
+        "res.parseFile" => res_parse_file(root, &args),
         "compile.closure" => compile_closure_json(root, &args),
         "bindings.explain" => bindings_explain_json(root, &args),
         "bindings.audit" => bindings_audit_json(root, &args),
@@ -2778,7 +2953,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 25, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot");
+        assert_eq!(tools.len(), 26, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -3374,6 +3549,91 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// 第一梯队 14/15（res.parseFile）：双栏并呈逐格——main 栏三格（ANSI 端口全字段/dff 例化连接与行号/
+    /// mainSelfDiff＝dff 族分岔证人）、lite 栏三颗、primitivesIgnored 三表差集逐字钉；.djs 支四栏＋
+    /// parseError 两格；NOT_FOUND/BAD_EXT/BAD_ARGS 三支；cap_lists_256 折半/旗标/无可折三格。
+    /// 反向自证：摘臂＝分发尺红；名册差颗＝faces 尺红；解析差＝verilogParseMainFixtures 成对尺先红＋本格红。
+    #[test]
+    fn res_parse_file_double_parses_and_caps() {
+        let root = std::env::temp_dir().join(format!("vv-pf-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("top.v"), "module top(input clk, input [7:0] d, output reg [7:0] q);\n  dff u0 (.d(d), .q(q));\nendmodule\n").unwrap();
+        std::fs::write(root.join("good.djs"), r#"{"cells":[{"id":"s1","type":"Subcircuit","celltype":"Alpha"},{"id":"i1","type":"Input","net":"n0"},{"id":"o1","type":"Output"}]}"#).unwrap();
+        std::fs::write(root.join("bad.djs"), "not json").unwrap();
+        std::fs::write(root.join("nocells.djs"), "{}").unwrap();
+        std::fs::write(root.join("readme.txt"), "hi").unwrap();
+        let fire = |path: &str| -> Value {
+            serde_json::from_str(&handle_line(&root, &format!(r#"{{"id":1,"tool":"res.parseFile","args":{{"path":"{path}"}}}}"#), &mut fake(true))).unwrap()
+        };
+        let out = fire("top.v");
+        assert_eq!(out["ok"], json!(true), "{}", out);
+        let r = &out["result"];
+        let mut keys: Vec<&str> = r.as_object().unwrap().keys().map(|s| s.as_str()).collect();
+        keys.sort();
+        assert_eq!(keys, vec!["bytes", "divergence", "kind", "parsers", "path", "primitivesIgnored"], "verilog 支键集（帽不咬时 ⛔ 多 truncated/capBytes）: {r}");
+        assert_eq!(r["kind"], json!("verilog"));
+        assert_eq!(r["bytes"], json!(std::fs::metadata(root.join("top.v")).unwrap().len()), "bytes＝盘上字节数");
+        // main 栏：ANSI 端口全字段（方向回摆/reg 前导/宽度/signed）
+        let mods = r["parsers"]["main"]["modules"].as_array().unwrap();
+        assert_eq!(mods[0]["name"], json!("top"));
+        assert_eq!(mods[0]["ports"], json!([
+            { "name": "clk", "direction": "input", "width": 1, "isSigned": false },
+            { "name": "d", "direction": "input", "width": 8, "isSigned": false },
+            { "name": "q", "direction": "output", "width": 8, "isSigned": false },
+        ]), "ANSI 切段＋逐项: {}", mods[0]);
+        // main 栏例化：dff 照收（INSTANTIATIONS 表不列 dff）＋连接与行号
+        assert_eq!(r["parsers"]["main"]["instances"], json!([
+            { "name": "u0", "module": "dff", "line": 2, "connections": [{ "port": "d", "expr": "d" }, { "port": "q", "expr": "q" }] },
+        ]), "dff u0 在第二行: {}", r["parsers"]["main"]["instances"]);
+        // lite 栏三颗
+        assert_eq!(r["parsers"]["lite"]["modules"], json!(["top"]));
+        assert_eq!(r["parsers"]["lite"]["instances"], json!(["dff"]), "lite 表不列 dff ⇒ 照收");
+        assert_eq!(r["parsers"]["lite"]["instancesWithLines"], json!([{ "name": "dff", "line": 2 }]));
+        // divergence：instances 两栏同收 ⇒ 空差；mainSelfDiff＝主栏 own 两面（P5 案底证人）
+        assert_eq!(r["divergence"]["modules"], json!({ "onlyMain": [], "onlyLite": [] }));
+        assert_eq!(r["divergence"]["instances"], json!({ "onlyMain": [], "onlyLite": [] }));
+        assert_eq!(r["divergence"]["mainSelfDiff"], json!(["dff"]), "parseVerilogInstances(main) 跳 dff 族、parseInstantiations 不跳");
+        // primitivesIgnored：三表差集逐字钉（词表漂移＝这格红）
+        assert_eq!(r["primitivesIgnored"]["onlyInstancesTable"], json!(["dff", "dffs", "dffe", "dlatch", "adffe", "tri", "tri0", "tri1", "wand", "wor", "specify", "endspecify", "defparam"]));
+        assert_eq!(r["primitivesIgnored"]["onlyInstantiationsTable"], json!([]));
+        assert_eq!(r["primitivesIgnored"]["liteVsMainInstances"]["onlyLite"], json!([]));
+        assert_eq!(r["primitivesIgnored"]["liteVsMainInstances"]["onlyMain"],
+            json!(["dff", "dffs", "dffe", "dlatch", "adffe", "function", "endfunction", "task", "endtask", "generate", "endgenerate", "for", "while", "integer", "signed", "supply0", "supply1", "tri", "tri0", "tri1", "wand", "wor", "specify", "endspecify", "defparam", "genvar"]));
+        assert!(r["primitivesIgnored"]["note"].as_str().unwrap().contains("dff 族在册"));
+        // .djs 支四栏：cells/subcircuits（dedup）/inputs/outputs（'?' 兜底，⛔ dedup）
+        let g = fire("good.djs");
+        assert_eq!(g["result"]["kind"], json!("djs"));
+        assert_eq!(g["result"]["cells"], json!(3));
+        assert_eq!(g["result"]["subcircuits"], json!(["Alpha"]));
+        assert_eq!(g["result"]["inputs"], json!(["n0"]));
+        assert_eq!(g["result"]["outputs"], json!(["?"]), "net 缺省＝'?'");
+        assert!(g["result"]["parseError"].is_null());
+        // parseError 两格：坏 JSON（引擎原生串）／顶层无 cells
+        assert!(fire("bad.djs")["result"]["parseError"].as_str().unwrap_or("").len() > 3);
+        assert_eq!(fire("nocells.djs")["result"]["parseError"], json!("顶层没有 cells 数组"));
+        // 三支：NOT_FOUND/BAD_EXT 是 ok:true 的 verdict 支；穿越是 BAD_ARGS 错误信封
+        let nf = fire("ghost.v");
+        assert_eq!(nf["ok"], json!(true));
+        assert_eq!(nf["result"]["verdict"], json!("NOT_FOUND"));
+        assert_eq!(fire("readme.txt")["result"]["verdict"], json!("BAD_EXT"));
+        let esc: Value = serde_json::from_str(&handle_line(&root, r#"{"id":2,"tool":"res.parseFile","args":{"path":"../../etc/x.v"}}"#, &mut fake(true))).unwrap();
+        assert_eq!(esc["code"], json!("BAD_ARGS"), "穿越拒: {esc}");
+        // cap_lists_256 三格：折半留头到装下＋旗标先入场；len>1 才候选（单颗数组⛔ 动）；无可折＝照交
+        let big = json!({ "arr": (0..1000).map(|i| json!(format!("{:04x}", i).repeat(600))).collect::<Vec<Value>>() });
+        let capped = cap_lists_256(big);
+        assert_eq!(capped["truncated"], json!(true));
+        assert_eq!(capped["capBytes"], json!(262144));
+        let kept = capped["arr"].as_array().unwrap().len();
+        assert!(kept < 1000 && kept > 0, "折半留头: {kept}");
+        assert_eq!(capped["arr"][0].as_str().unwrap(), "0000".repeat(600), "留头不留尾");
+        assert!(json_bytes(&capped) <= 262144, "装不下就是帽漏了: {}", json_bytes(&capped));
+        let stuck = cap_lists_256(json!({ "s": "x".repeat(300000), "one": ["只一颗⛔ 折"] }));
+        assert_eq!(stuck["truncated"], json!(true));
+        assert_eq!(stuck["one"].as_array().unwrap().len(), 1, "len>1 才候选——单颗数组⛔ 动");
+        assert_eq!(stuck["s"].as_str().unwrap().len(), 300000, "没有可折的＝超帽照交（扩展壳同支）");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// R229／#125：注册表的**读写切分**从此由这颗臂量，⛔ 再让注释当那本账。
     /// 起因＝#125 那批"源码注释里的叙述性颗数"逐颗定性：八颗「现读 N 颗」里七颗站得住
     /// （四颗明写是历史／反事实，三颗那颗数已有尺或类型层背书），剩下这一族数是**死数字**——
@@ -3383,7 +3643,7 @@ mod tests {
     fn registry_read_write_split_is_measured_not_narrated() {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
-        assert_eq!(read, 18, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 五颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot）");
+        assert_eq!(read, 19, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot）");
         assert_eq!(write, 7, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
@@ -3987,7 +4247,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 25, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot）");
+        assert_eq!(ids.len(), 26, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());

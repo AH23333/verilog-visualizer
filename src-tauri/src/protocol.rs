@@ -2204,7 +2204,7 @@ fn complete_bindings(app: &AppHandle, state: &State<AppState>, msg: &Value) -> R
  * ───────────────────────────────────────────────────────────────────────────── */
 
 /// `shared/verilogParseLite.VERILOG_LITE_PRIMITIVES` 的镜像（字面量表：`And`/`ADD` ⛔ 在表上）。
-const VERILOG_LITE_PRIMITIVES: [&str; 32] = [
+pub(crate) const VERILOG_LITE_PRIMITIVES: [&str; 32] = [
     "and", "or", "not", "nand", "nor", "xor", "xnor", "buf", "bufif0", "bufif1",
     "notif0", "notif1", "module", "endmodule", "input", "output",
     "inout", "wire", "reg", "assign", "always", "initial", "if", "else", "case",
@@ -2458,6 +2458,576 @@ pub(crate) fn parse_verilog_instances(src: &str) -> Vec<String> {
             }
         }
         i += c0.len_utf8();
+    }
+    out
+}
+
+// ──────────────────── res.parseFile main 栏：`shared/verilogParse.ts` 主解析器镜像 ────────────────────
+// 与上面 lite 镜像**两把尺并存**（dff/tri 族分岔＝在册 P5 案底，⛔ 在这里收敛）。⛔ 引 regex crate＝
+// 手写回溯扫描；每颗头上写明对应的 TS 正则。成对判据＝`shared/verilogParseMainFixtures.json`
+//（vitest `tests/unit/parseMain.test.ts` 与 cargo `parse_main_fixture_parity` 各吃一遍同一份；
+//  夹具期望值由 TS 正本现跑生成＝钉**现行语义**含在册盲区，⛔ 以心算正则为准）。
+
+/// main 侧 `\w`＝[A-Za-z0-9_]（⛔ 含 $——lite 那把 `[\w$]` 才收，两族词界不同是现行语义）。
+fn is_word_main(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_'
+}
+
+/// 主仓 `VERILOG_INSTANCES_PRIMITIVES`（逐字；res.parseFile 的 primitivesIgnored 差集要吃三表同框）。
+pub(crate) const VERILOG_INSTANCES_PRIMITIVES: [&str; 58] = [
+    "and", "or", "not", "nand", "nor", "xor", "xnor", "buf", "bufif0", "bufif1",
+    "notif0", "notif1", "dff", "dffs", "dffe", "dlatch", "adffe",
+    "module", "endmodule", "input", "output", "inout", "wire", "reg", "assign",
+    "always", "initial", "if", "else", "case", "endcase", "begin", "end",
+    "posedge", "negedge", "parameter", "localparam", "function", "endfunction",
+    "task", "endtask", "generate", "endgenerate", "for", "while", "integer",
+    "signed", "supply0", "supply1", "tri", "tri0", "tri1", "wand", "wor",
+    "specify", "endspecify", "defparam", "genvar",
+];
+
+/// 主仓 `VERILOG_INSTANTIATIONS_PRIMITIVES`（逐字——刻意**不列** dff 族/tri 族/specify 族/defparam）。
+pub(crate) const VERILOG_INSTANTIATIONS_PRIMITIVES: [&str; 45] = [
+    "and", "or", "not", "nand", "nor", "xor", "xnor", "buf", "bufif0", "bufif1",
+    "notif0", "notif1",
+    "module", "endmodule", "input", "output", "inout", "wire", "reg", "assign",
+    "always", "initial", "if", "else", "case", "endcase", "begin", "end",
+    "posedge", "negedge", "parameter", "localparam", "function", "endfunction",
+    "task", "endtask", "generate", "endgenerate", "for", "while", "integer",
+    "signed", "supply0", "supply1", "genvar",
+];
+
+fn chars_str(chars: &[char], from: usize, to: usize) -> String {
+    chars[from..to].iter().collect()
+}
+
+fn skip_js_spaces(chars: &[char], mut i: usize) -> usize {
+    while i < chars.len() && is_js_space(chars[i]) { i += 1; }
+    i
+}
+
+/// `^\s*` 的行首锚（/m 语义）：最近的 `\n` 之后到这里全是 JS 空白（`\s*` 可跨行 ⇒ 最近行首＝最紧那颗）。
+fn anchored_after_line_ws(chars: &[char], i: usize) -> bool {
+    let mut p = i;
+    while p > 0 && chars[p - 1] != '\n' { p -= 1; }
+    (p..i).all(|k| is_js_space(chars[k]))
+}
+
+/// `(\w+)\s*\(`（贪婪满收＋`\s*` 后一颗 `(`）：交回（名，`(` 下一格）。
+fn word_paren_main(chars: &[char], mut i: usize) -> Option<(String, usize)> {
+    if i >= chars.len() || !is_word_main(chars[i]) { return None; }
+    let from = i;
+    while i < chars.len() && is_word_main(chars[i]) { i += 1; }
+    let name = chars_str(chars, from, i);
+    i = skip_js_spaces(chars, i);
+    if i < chars.len() && chars[i] == '(' { Some((name, i + 1)) } else { None }
+}
+
+/// `#\s*\([^)]*(?:\([^)]*\)[^)]*)*\)` 的闭合点**按正则回溯偏好全枚举**（每颗＝`\)` 的下一格）：
+/// 贪婪最长 `[^)]*` 段先、嵌套组先、短段后。只在「组在」这一支用；`\)\s+` 的空白要求归调用方。
+fn param_group_closes(chars: &[char], open_after: usize) -> Vec<usize> {
+    fn sp_end(chars: &[char], mut p: usize) -> usize {
+        while p < chars.len() && chars[p] != ')' { p += 1; }
+        p
+    }
+    fn rec(chars: &[char], pos: usize, out: &mut Vec<usize>) {
+        let end = sp_end(chars, pos);
+        let mut cut = end;
+        loop {
+            // 贪婪星（嵌套组）先、闭合其次、短一格再试＝JS 回溯序
+            if cut < chars.len() && chars[cut] == '(' {
+                let m = sp_end(chars, cut + 1);
+                if m < chars.len() { rec(chars, m + 1, out); }
+            }
+            if cut < chars.len() && chars[cut] == ')' { out.push(cut + 1); }
+            if cut == pos { break; }
+            cut -= 1;
+        }
+    }
+    let mut out = Vec::new();
+    rec(chars, open_after, &mut out);
+    out
+}
+
+/// `(\w+)\s+(?:#\s*\(…\)\s+)?(\w+)\s*\(` 的**回溯偏好序全候选**（有组支各闭合点先、无组支垫底）。
+/// 交回的每颗＝（模块名, 实例名, `(` 下一格）；空调用方跳过此起点（＝exec 前进一格）。
+fn inst_heads_main(chars: &[char], mut i: usize) -> Vec<(String, String, usize)> {
+    let mut heads: Vec<(String, String, usize)> = Vec::new();
+    let from = i;
+    while i < chars.len() && is_word_main(chars[i]) { i += 1; }
+    if i == from { return heads; }
+    let id1 = chars_str(chars, from, i);
+    let after_ws = skip_js_spaces(chars, i);
+    if after_ws == i { return heads; }                        // `\s+` 至少一颗
+    i = after_ws;
+    if i < chars.len() && chars[i] == '#' {
+        let k = skip_js_spaces(chars, i + 1);                 // `#\s*`
+        if k < chars.len() && chars[k] == '(' {
+            for close in param_group_closes(chars, k + 1) {
+                let m = skip_js_spaces(chars, close);
+                if m == close { continue; }                   // `\)\s+` 至少一颗
+                if let Some((id2, open)) = word_paren_main(chars, m) {
+                    heads.push((id1.clone(), id2, open));
+                }
+            }
+        }
+    }
+    if let Some((id2, open)) = word_paren_main(chars, i) {    // 无组支（`(?:…)?` 缺席序＝垫底）
+        heads.push((id1, id2, open));
+    }
+    heads
+}
+
+/// `parseVerilogModules`（main 版＝`/^\s*module\s+(\w+)\s*[#(;]/gm`）：行首锚、名字 `\w+`（⛔ $）、
+/// 终结符三选一**一颗字符**（`#` 不吃参数组）。去重保序（Set 语义）；匹配末尾＝exec 续扫点。
+pub(crate) fn parse_verilog_modules_main(src: &str) -> Vec<String> {
+    let chars: Vec<char> = src.chars().collect();
+    let mut out: Vec<String> = Vec::new();
+    let mut i = 0usize;
+    while i < chars.len() {
+        if chars[i] == 'm' && i + 6 <= chars.len() && chars_str(&chars, i, i + 6) == "module"
+            && anchored_after_line_ws(&chars, i) {
+            let mut j = skip_js_spaces(&chars, i + 6);
+            if j > i + 6 && j < chars.len() && is_word_main(chars[j]) {
+                let from = j;
+                while j < chars.len() && is_word_main(chars[j]) { j += 1; }
+                let name = chars_str(&chars, from, j);
+                j = skip_js_spaces(&chars, j);
+                if j < chars.len() && matches!(chars[j], '#' | '(' | ';') {
+                    if !out.contains(&name) { out.push(name); }
+                    i = j + 1;
+                    continue;
+                }
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// `cleanVerilogWithMap` 镜像：行注释丢到行尾／块注释丢到闭合（未闭合＝丢到文末）、六颗 ASCII 空白
+/// 折一颗空格，并记 `src_idx`＝折叠后每格在**原源**的字符下标。
+/// ⚠ 它那颗局部 `isSpace` 只有 `' ' \t \n \r \f \v` 六颗（⛔ 全 JS `\s`——\u00a0 那族不折，现行语义照钉）。
+fn clean_verilog_with_map(src: &str) -> (String, Vec<usize>) {
+    fn is_space6(c: char) -> bool { matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{c}' | '\u{b}') }
+    let chars: Vec<char> = src.chars().collect();
+    let mut out = String::new();
+    let mut idx: Vec<usize> = Vec::new();
+    let mut i = 0usize;
+    while i < chars.len() {
+        if chars[i] == '/' && i + 1 < chars.len() && chars[i + 1] == '/' {
+            while i < chars.len() && chars[i] != '\n' { i += 1; }
+            continue;
+        }
+        if chars[i] == '/' && i + 1 < chars.len() && chars[i + 1] == '*' {
+            let mut j = i + 2;
+            let mut end = None;
+            while j + 1 < chars.len() { if chars[j] == '*' && chars[j + 1] == '/' { end = Some(j); break; } j += 1; }
+            i = end.map(|e| e + 2).unwrap_or(chars.len());   // 未闭合＝丢到文末（与 strip 那支⛔ 同，在册）
+            continue;
+        }
+        if is_space6(chars[i]) {
+            let start = i;
+            while i < chars.len() && is_space6(chars[i]) { i += 1; }
+            out.push(' ');
+            idx.push(start);
+            continue;
+        }
+        out.push(chars[i]);
+        idx.push(i);
+        i += 1;
+    }
+    (out, idx)
+}
+
+/// `lineAt`：原源字符下标 → 1 起行号（数 `\n`）。
+fn line_at_chars(src_chars: &[char], pos: usize) -> usize {
+    let mut line = 1;
+    let mut i = 0usize;
+    while i < pos && i < src_chars.len() {
+        if src_chars[i] == '\n' { line += 1; }
+        i += 1;
+    }
+    line
+}
+
+/// `\s+/g → ' '`（全 JS 空白集）——instances(main) Pass3 的折叠步（⇒ 折叠文本里空白只剩 `' '`）。
+fn collapse_js_spaces(src: &str) -> String {
+    let mut out = String::with_capacity(src.len());
+    let mut in_ws = false;
+    for c in src.chars() {
+        if is_js_space(c) {
+            if !in_ws { out.push(' '); in_ws = true; }
+        } else {
+            out.push(c);
+            in_ws = false;
+        }
+    }
+    out
+}
+
+/// 行扫两形共用的贪婪参数组支：`#\s*\(.*\)\s+`＝**最后**那颗 `)` 先试、逐颗左移回退（`.*` 贪婪语义）。
+/// 交回「组后那格」；组在但走不通／`#` 后不是 `(` ⇒ None（缺席支 ID 撞 `#` 也⛔ 行＝正则同序）。
+fn greedy_group_end(chars: &[char], i: usize) -> Option<usize> {
+    if chars.get(i) != Some(&'#') { return Some(i); }        // 无组：原格照交
+    let k = skip_js_spaces(chars, i + 1);
+    if chars.get(k) != Some(&'(') { return None; }
+    let mut closes: Vec<usize> = (k + 1..chars.len()).filter(|&p| chars[p] == ')').collect();
+    closes.sort_unstable_by(|a, b| b.cmp(a));               // 右→左＝贪婪回退序
+    for close in closes {
+        let m = skip_js_spaces(chars, close + 1);
+        if m > close + 1 && word_paren_main(chars, m).is_some() {
+            return Some(m);
+        }
+    }
+    None
+}
+
+/// Pass4 行内形 `^\s*(\w+)\s+(?:#\s*\(.*\)\s+)?(\w+)\s*\(`：交回第一颗捕获组（模块名）。
+fn inline_module_main(line: &str) -> Option<String> {
+    let chars: Vec<char> = line.chars().collect();
+    let mut i = skip_js_spaces(&chars, 0);
+    if i >= chars.len() || !is_word_main(chars[i]) { return None; }
+    let from = i;
+    while i < chars.len() && is_word_main(chars[i]) { i += 1; }
+    let id1 = chars_str(&chars, from, i);
+    let after = skip_js_spaces(&chars, i);
+    if after == i { return None; }                          // `\s+` 至少一颗
+    i = after;
+    match greedy_group_end(&chars, i) {
+        Some(m) => {
+            if word_paren_main(&chars, m).is_some() { Some(id1) } else { None }
+        }
+        None => None,
+    }
+}
+
+/// Pass4 的下一行判据 `^\s*(?:#\s*\(.*\)\s+)?(\w+)\s*\(`（⛔ 前导 ID——它是「实例名在行首」形）。
+fn next_line_instance_head(line: &str) -> bool {
+    let chars: Vec<char> = line.chars().collect();
+    let i = skip_js_spaces(&chars, 0);
+    match greedy_group_end(&chars, i) {
+        Some(m) => word_paren_main(&chars, m).is_some(),
+        None => false,
+    }
+}
+
+/// `parseVerilogInstances`（main 版）：Pass3＝折叠文本上 `(\w+)\s+(?:#\s*\(…\)\s+)?(\w+)\s*\(`；
+/// Pass4＝原源逐行（抹行尾注释＋trim）的 inline/独行-下行两形。护栏：跳表查**小写折**、已定义查原名。
+/// 两 Pass 各按扫描序入册，统一末去重（Set＝首现赢⇒Pass3 先）；匹配末尾**无论护栏中否**都是续扫点。
+pub(crate) fn parse_verilog_instances_main(src: &str) -> Vec<String> {
+    let defined = parse_verilog_modules_main(src);
+    let mut out: Vec<String> = Vec::new();
+    let collapsed = collapse_js_spaces(&strip_verilog_comments(src));
+    let chars: Vec<char> = collapsed.chars().collect();
+    let mut i = 0usize;
+    while i < chars.len() {
+        if is_word_main(chars[i]) {
+            if let Some((module, _inst, open)) = inst_heads_main(&chars, i).into_iter().next() {
+                let ml = module.to_lowercase();
+                if !VERILOG_INSTANCES_PRIMITIVES.contains(&ml.as_str())
+                    && !defined.iter().any(|d| *d == module)
+                    && !out.iter().any(|x| *x == module) {
+                    out.push(module);
+                }
+                i = open;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    let lines: Vec<&str> = src.split('\n').collect();
+    for (idx, line) in lines.iter().enumerate() {
+        // `line.replace(/\/\/.*$/, '').trim()`（trim＝JS 全空白集）
+        let no_comment = match line.find("//") { Some(p) => &line[..p], None => line };
+        let l = no_comment.trim_matches(|c| is_js_space(c));
+        if l.is_empty() { continue; }
+        if let Some(module) = inline_module_main(l) {
+            let ml = module.to_lowercase();
+            if !VERILOG_INSTANCES_PRIMITIVES.contains(&ml.as_str())
+                && !defined.iter().any(|d| *d == module)
+                && !out.iter().any(|x| *x == module) {
+                out.push(module);
+            }
+        } else {
+            // 独行模块名：`^\s*(\w+)\s*$`——整行就一颗词；下一行长得像实例声明即收
+            let solo: Vec<char> = l.chars().collect();
+            let is_solo = !solo.is_empty() && solo.iter().all(|&c| is_word_main(c));
+            if is_solo && idx + 1 < lines.len() {
+                let module = l.to_string();
+                let ml = module.to_lowercase();
+                if !VERILOG_INSTANCES_PRIMITIVES.contains(&ml.as_str()) && !defined.iter().any(|d| *d == module) {
+                    let nl = lines[idx + 1];
+                    let nl_no_comment = match nl.find("//") { Some(p) => &nl[..p], None => nl };
+                    let nl_trim = nl_no_comment.trim_matches(|c| is_js_space(c));
+                    if next_line_instance_head(nl_trim) && !out.iter().any(|x| *x == module) {
+                        out.push(module);
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// JS `parseInt(s, 10)`：领空白跳过、可选符号、数字串到首个非数字；无数字＝NaN（None）。
+fn js_parse_int(s: &str) -> Option<i64> {
+    let t = s.trim_start_matches(|c| is_js_space(c));
+    let (sign, rest) = match t.chars().next() {
+        Some('-') => (-1i64, &t[1..]),
+        Some('+') => (1i64, &t[1..]),
+        _ => (1i64, t),
+    };
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+    if digits.is_empty() { return None; }
+    digits.parse::<i64>().ok().map(|v| sign * v)
+}
+
+/// main 侧端口读数（`PortInfo` 镜像）。
+pub(crate) struct MainPort {
+    pub(crate) name: String,
+    pub(crate) direction: &'static str,
+    pub(crate) width: i64,
+    pub(crate) is_signed: bool,
+}
+
+/// `(?:(?:reg|wire|logic|signed)\s+)*`（**大小写敏感**＝那颗正则没挂 i）：交回走完星的位置。
+fn kw_type_run(chars: &[char], mut p: usize) -> usize {
+    loop {
+        let mut hit = false;
+        for kw in ["reg", "wire", "logic", "signed"] {
+            if p + kw.len() <= chars.len() && chars_str(chars, p, p + kw.len()) == kw {
+                let q = skip_js_spaces(chars, p + kw.len());
+                if q > p + kw.len() { p = q; hit = true; break; }   // 关键词后必须 ≥1 空白
+            }
+        }
+        if !hit { return p; }
+    }
+}
+
+/// `(?:\[([^\]]+)\s*:\s*([^\]]+)\]\s*)?`：`]`＝第一颗；`:`＝**最后**那颗（`[^\]]+` 贪婪回退语义）。
+/// 交回（msb 原文, lsb 原文, `\]` 后空白走完的位置）。msb/lsb 的原文切割⛔ 抠空格归谁——
+/// 消费方只经 js_parse_int（领/尾空白同数），切割差与捕获差同值。
+fn width_group_at(chars: &[char], p: usize) -> Option<(String, String, usize)> {
+    if chars.get(p) != Some(&'[') { return None; }
+    let mut close = p + 1;
+    while close < chars.len() && chars[close] != ']' { close += 1; }
+    if close >= chars.len() { return None; }
+    let content = &chars[p + 1..close];
+    let colon = content.iter().rposition(|&c| c == ':')?;
+    let msb: String = content[..colon].iter().collect();
+    let lsb: String = content[colon + 1..].iter().collect();
+    if msb.is_empty() || lsb.is_empty() { return None; }   // `[^\]]+` 至少一颗
+    Some((msb, lsb, skip_js_spaces(chars, close + 1)))
+}
+
+/// 逗号单项 `^(?:(?:reg|wire|logic|signed)\s+)*(?:\[…\])?(?:(?:reg|wire|logic|signed)\s+)*(\w+)\s*$`。
+/// 交回（端口名, Option<(msb,lsb)>）；宽度组「先试有再试无」＝`(?:…)?` 的回溯序。
+fn port_item_main(chars: &[char]) -> Option<(String, Option<(String, String)>)> {
+    let tail = |p: usize, cs: &[char]| -> Option<String> {
+        let p = kw_type_run(cs, p);
+        if p >= cs.len() || !is_word_main(cs[p]) { return None; }
+        let from = p;
+        let mut q = p;
+        while q < cs.len() && is_word_main(cs[q]) { q += 1; }
+        let name = chars_str(cs, from, q);
+        if skip_js_spaces(cs, q) == cs.len() { Some(name) } else { None }
+    };
+    let p0 = kw_type_run(chars, 0);
+    if let Some((msb, lsb, pw)) = width_group_at(chars, p0) {
+        if let Some(n) = tail(pw, chars) { return Some((n, Some((msb, lsb)))); }
+    }
+    tail(p0, chars).map(|n| (n, None))
+}
+
+/// `parseModulePorts` 镜像：`/^\s*module\s+(\w+)\s*(?:#\s*\([^)]*\)\s*)?\(([\s\S]*?)\)\s*;/gm`
+/// （参数组**无嵌套**＝第一颗 `)`；端口段＝第一颗「`)` 后 `\s*;`」之前）。ANSI 方向切段
+/// （`\b(input|output|inout)\b` 大小写不敏感），段内逗号逐项收（项尾是名）。
+/// Map 语义＝同名后写赢；非 ANSI（头里没有方向词）⇒ 那颗模块 ports＝空（现行为如实钉）。
+pub(crate) fn parse_module_ports(src: &str) -> std::collections::HashMap<String, Vec<MainPort>> {
+    let chars: Vec<char> = src.chars().collect();
+    let mut map: std::collections::HashMap<String, Vec<MainPort>> = std::collections::HashMap::new();
+    let mut i = 0usize;
+    while i < chars.len() {
+        if chars[i] == 'm' && i + 6 <= chars.len() && chars_str(&chars, i, i + 6) == "module"
+            && anchored_after_line_ws(&chars, i) {
+            let head = (|| {
+                let mut j = skip_js_spaces(&chars, i + 6);
+                if j == i + 6 || j >= chars.len() || !is_word_main(chars[j]) { return None; }
+                let from = j;
+                while j < chars.len() && is_word_main(chars[j]) { j += 1; }
+                let name = chars_str(&chars, from, j);
+                j = skip_js_spaces(&chars, j);
+                if j < chars.len() && chars[j] == '#' {
+                    // `(?:#\s*\([^)]*\)\s*)?`：无嵌套；组走不通 ⇒ 缺席支要 `(` 撞 `#`（正则同序）
+                    let k = skip_js_spaces(&chars, j + 1);
+                    let mut ok = false;
+                    if k < chars.len() && chars[k] == '(' {
+                        let mut m = k + 1;
+                        while m < chars.len() && chars[m] != ')' { m += 1; }
+                        if m < chars.len() { j = skip_js_spaces(&chars, m + 1); ok = true; }
+                    }
+                    if !ok { return None; }
+                }
+                if j >= chars.len() || chars[j] != '(' { return None; }
+                let open = j + 1;
+                let mut close = open;
+                loop {
+                    while close < chars.len() && chars[close] != ')' { close += 1; }
+                    if close >= chars.len() { return None; }
+                    let m = skip_js_spaces(&chars, close + 1);
+                    if m < chars.len() && chars[m] == ';' {
+                        return Some((name, open, close, m + 1));
+                    }
+                    close += 1;
+                }
+            })();
+            if let Some((name, open, close, end)) = head {
+                let pl = &chars[open..close];
+                // 方向切段：段从上一颗方向词尾到下一颗方向词头（首词之前的段丢弃＝curDir null 语义）
+                let mut segs: Vec<(&'static str, usize, usize)> = Vec::new();
+                let mut cur: Option<&'static str> = None;
+                let mut seg_end = 0usize;
+                let mut p = 0usize;
+                while p < pl.len() {
+                    let mut hit: Option<&'static str> = None;
+                    for kw in ["input", "output", "inout"] {
+                        if p + kw.len() <= pl.len() && chars_str(pl, p, p + kw.len()).eq_ignore_ascii_case(kw) {
+                            let before_ok = p == 0 || !is_word_main(pl[p - 1]);
+                            let after_ok = p + kw.len() >= pl.len() || !is_word_main(pl[p + kw.len()]);
+                            if before_ok && after_ok { hit = Some(kw); break; }
+                        }
+                    }
+                    if let Some(d) = hit {
+                        if let Some(prev) = cur { segs.push((prev, seg_end, p)); }
+                        cur = Some(d);
+                        seg_end = p + d.len();
+                        p += d.len();
+                        continue;
+                    }
+                    p += 1;
+                }
+                if let Some(prev) = cur { segs.push((prev, seg_end, pl.len())); }
+                let mut ports: Vec<MainPort> = Vec::new();
+                for (dir, from, to) in segs {
+                    let mut s = from;
+                    for k in from..=to {
+                        if k == to || pl[k] == ',' {
+                            let item_raw = chars_str(pl, s, k);
+                            let item = item_raw.trim_matches(|c| is_js_space(c));
+                            if !item.is_empty() {
+                                let ichars: Vec<char> = item.chars().collect();
+                                if let Some((pname, w)) = port_item_main(&ichars) {
+                                    let width = match &w {
+                                        Some((a, b)) => match (js_parse_int(a), js_parse_int(b)) {
+                                            (Some(x), Some(y)) => (x - y).abs() + 1,
+                                            _ => 1,
+                                        },
+                                        None => 1,
+                                    };
+                                    ports.push(MainPort {
+                                        name: pname,
+                                        direction: dir,
+                                        width,
+                                        is_signed: item.to_lowercase().contains("signed"),
+                                    });
+                                }
+                            }
+                            s = k + 1;
+                        }
+                    }
+                }
+                map.insert(name, ports);   // Map.set＝后写赢（重复定义案钉在夹具里）
+                i = end;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    map
+}
+
+/// main 侧例化读数（`InstanceInfo` 镜像；ports＝（端口名, 连接表达式）保序）。
+pub(crate) struct MainInst {
+    pub(crate) instance_name: String,
+    pub(crate) module_name: String,
+    pub(crate) ports: Vec<(String, String)>,
+    pub(crate) line_number: usize,
+}
+
+/// `parseInstantiations` 镜像：折叠带图文本上 `(\w+)\s+(?:#\s*\(…\)\s+)?(\w+)\s*\(([\s\S]*?)\)\s*;`
+/// （端口段＝第一颗「`)` 后 `\s*;`」之前；head 各候选按回溯序逐条试到段尾成立）。端口连接
+/// `/\.(\w+)\s*\(\s*/g` 锚＋**配对括号**深度扫；⚠ exec 续扫点＝**锚尾**（不是配对闭包）——
+/// `.a(.b(x))` 里 `.b(` 也是下一颗锚（现行语义照钉）。行号＝`srcIdx[match.index]` 折回原源数 `\n`。
+pub(crate) fn parse_instantiations(src: &str) -> Vec<MainInst> {
+    let defined = parse_verilog_modules_main(src);
+    let (cleaned, src_idx) = clean_verilog_with_map(src);
+    let chars: Vec<char> = cleaned.chars().collect();
+    let src_chars: Vec<char> = src.chars().collect();
+    let mut out: Vec<MainInst> = Vec::new();
+    let mut i = 0usize;
+    while i < chars.len() {
+        if !is_word_main(chars[i]) { i += 1; continue; }
+        let head_from = i;
+        let heads = inst_heads_main(&chars, i);
+        let mut matched = false;
+        for (module, inst, open) in heads {
+            // 端口段：第一颗「`)` 后 `\s*;`」
+            let mut close = open;
+            let end = loop {
+                while close < chars.len() && chars[close] != ')' { close += 1; }
+                if close >= chars.len() { break None; }
+                let m = skip_js_spaces(&chars, close + 1);
+                if m < chars.len() && chars[m] == ';' { break Some((close, m + 1)); }
+                close += 1;
+            };
+            let Some((pl_end, match_end)) = end else { continue };   // 这条 head 走不通＝回溯下一条（正则同序）
+            matched = true;
+            i = match_end;   // exec 续扫点＝整颗末尾——**无论护栏中否**
+            let ml = module.to_lowercase();
+            if VERILOG_INSTANTIATIONS_PRIMITIVES.contains(&ml.as_str()) || defined.iter().any(|d| *d == module) {
+                break;
+            }
+            // 端口连接：锚 `/\.(\w+)\s*\(\s*/`＋深度扫配对 `)`；续扫自锚尾
+            let pl = &chars[open..pl_end];
+            let mut ports: Vec<(String, String)> = Vec::new();
+            let mut q = 0usize;
+            while q < pl.len() {
+                if pl[q] == '.' && q + 1 < pl.len() && is_word_main(pl[q + 1]) {
+                    let from = q + 1;
+                    let mut j = from;
+                    while j < pl.len() && is_word_main(pl[j]) { j += 1; }
+                    let pname = chars_str(pl, from, j);
+                    j = skip_js_spaces(pl, j);
+                    if j < pl.len() && pl[j] == '(' {
+                        let start = skip_js_spaces(pl, j + 1);
+                        let mut depth = 1i32;
+                        let mut e = start;
+                        while e < pl.len() && depth > 0 {
+                            if pl[e] == '(' { depth += 1; } else if pl[e] == ')' { depth -= 1; }
+                            e += 1;
+                        }
+                        // slice(startIdx, endIdx-1)：正常闭合＝丢那颗 `)`；未闭合＝丢末字符（TS 同形）
+                        let expr_end = if e > start { e - 1 } else { start };
+                        let expr = chars_str(pl, start, expr_end);
+                        ports.push((pname, expr.trim_matches(|c| is_js_space(c)).to_string()));
+                        q = start;   // exec 续扫＝锚尾（⚠ 不是配对闭包——嵌套里的 `.b(` 也是下一颗锚）
+                        continue;
+                    }
+                }
+                q += 1;
+            }
+            // 行号：match.index＝**head 起点**（i 已推到 match_end——用进入时的那一格；`?? 0` 兜底同 TS）
+            let src_pos = src_idx.get(head_from).copied().unwrap_or(0);
+            let line = line_at_chars(&src_chars, src_pos);
+            out.push(MainInst {
+                instance_name: inst,
+                module_name: module,
+                ports,
+                line_number: line,
+            });
+            break;
+        }
+        if !matched { i += 1; }
     }
     out
 }
@@ -7127,6 +7697,56 @@ mod materialize_tests {
             let want_i: Vec<&str> = c["instances"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
             assert_eq!(parse_verilog_modules(src), want_m, "modules · {name}");
             assert_eq!(parse_verilog_instances(src), want_i, "instances · {name}");
+        }
+    }
+
+    /// §2.3 第一梯队 14/15 的成对判据：`shared/verilogParseMainFixtures.json` 的 Rust 这半颗
+    ///（vitest 那半颗＝tests/unit/parseMain.test.ts；夹具期望值由 TS 正本现跑生成＝钉现行语义）。
+    /// 主解析器四颗（modules/modulePorts/instantiations/instances）逐案逐字段对——改一边不改另一边，两头各红一头。
+    #[test]
+    fn parse_main_fixture_parity() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/verilogParseMainFixtures.json");
+        let raw = fs::read_to_string(&path).expect("读不到 shared/verilogParseMainFixtures.json（改路径要同步改这里）");
+        let fx: Value = serde_json::from_str(&raw).expect("verilogParseMainFixtures.json ⛔ 是合法 json");
+        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+        assert!(cases.len() >= 12, "夹具一颗都没有＝这臂空跑");
+        for c in cases {
+            let name = c["name"].as_str().unwrap_or("?");
+            let src = c["source"].as_str().unwrap();
+            // ① modules（main 版：行首锚／\w+ 无 $／终结符一颗字符）
+            let want_m: Vec<&str> = c["modules"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+            assert_eq!(parse_verilog_modules_main(src), want_m, "modules · {name}");
+            // ② modulePorts（ANSI 切段/宽度/signed；Map 后写赢）
+            let got_ports = parse_module_ports(src);
+            let want_ports = c["modulePorts"].as_object().unwrap();
+            assert_eq!(got_ports.len(), want_ports.len(), "modulePorts 模块数 · {name}");
+            for (mname, plist) in want_ports {
+                let got = got_ports.get(mname).unwrap_or_else(|| panic!("modulePorts[{mname}] 缺 · {name}"));
+                let want_list = plist.as_array().unwrap();
+                assert_eq!(got.len(), want_list.len(), "modulePorts[{mname}] 颗数 · {name}");
+                for (g, w) in got.iter().zip(want_list.iter()) {
+                    assert_eq!(g.name, w["name"].as_str().unwrap(), "port.name · {name} · {mname}");
+                    assert_eq!(g.direction, w["direction"].as_str().unwrap(), "port.direction · {name} · {mname}");
+                    assert_eq!(g.width, w["width"].as_i64().unwrap(), "port.width · {name} · {mname} · {}", g.name);
+                    assert_eq!(g.is_signed, w["isSigned"].as_bool().unwrap(), "port.isSigned · {name} · {mname} · {}", g.name);
+                }
+            }
+            // ③ instantiations（例化名/模块/行号/端口连接逐字段）
+            let got_insts = parse_instantiations(src);
+            let want_insts = c["instantiations"].as_array().unwrap();
+            assert_eq!(got_insts.len(), want_insts.len(), "instantiations 颗数 · {name}");
+            for (g, w) in got_insts.iter().zip(want_insts.iter()) {
+                assert_eq!(g.instance_name, w["instanceName"].as_str().unwrap(), "inst.instanceName · {name}");
+                assert_eq!(g.module_name, w["moduleName"].as_str().unwrap(), "inst.moduleName · {name}");
+                assert_eq!(g.line_number, w["lineNumber"].as_u64().unwrap() as usize, "inst.lineNumber · {name} · {}", g.instance_name);
+                let want_ports: Vec<(String, String)> = w["ports"].as_array().unwrap().iter()
+                    .map(|p| (p["portName"].as_str().unwrap().to_string(), p["connectedExpr"].as_str().unwrap().to_string()))
+                    .collect();
+                assert_eq!(g.ports, want_ports, "inst.ports · {name} · {}", g.instance_name);
+            }
+            // ④ instances（main 版两 Pass：折叠文本＋行扫）
+            let want_i: Vec<&str> = c["instances"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+            assert_eq!(parse_verilog_instances_main(src), want_i, "instances · {name}");
         }
     }
 

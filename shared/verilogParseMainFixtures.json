@@ -1,0 +1,321 @@
+{
+  "why": "shared/verilogParse.ts 主解析器的成对判据（res.parseFile main 栏的正本）：vitest（tests/unit/parseMain.test.ts）与 cargo test（src-tauri/src/protocol.rs 的 parse_main_fixture_parity 臂）各吃一遍同一份。期望值由 TS 正本现跑生成（tests/.tmp-mcp-audit/gen-parse-main-fixtures.cjs）——钉的是现行语义，含在册盲区（dff 族分岔/未闭合块注释两族语义/⛔ 认字符串字面量）；要改语义先改这里，两边一起红再动正本。",
+  "cases": [
+    {
+      "name": "ANSI 多名字段＋宽度＋signed＋方向回摆（R160 批1问题G 的那族）",
+      "source": "module alu(input [7:0] a, input [7:0] b, output signed [15:0] y, input clk, rst);\nendmodule\nmodule top;\n  alu u1 (.a(d0), .b(d1), .y(sum), .clk(c), .rst(r));\nendmodule\n",
+      "modules": [
+        "alu",
+        "top"
+      ],
+      "modulePorts": {
+        "alu": [
+          {
+            "name": "a",
+            "direction": "input",
+            "width": 8,
+            "isSigned": false
+          },
+          {
+            "name": "b",
+            "direction": "input",
+            "width": 8,
+            "isSigned": false
+          },
+          {
+            "name": "y",
+            "direction": "output",
+            "width": 16,
+            "isSigned": true
+          },
+          {
+            "name": "clk",
+            "direction": "input",
+            "width": 1,
+            "isSigned": false
+          },
+          {
+            "name": "rst",
+            "direction": "input",
+            "width": 1,
+            "isSigned": false
+          }
+        ]
+      },
+      "instantiations": [],
+      "instances": []
+    },
+    {
+      "name": "dff 族分岔证人（P5 案底）：parseInstantiations 收、parseVerilogInstances(main) 跳",
+      "source": "module top;\n  dff q0 (.d(x), .q(y));\n  dff q1 (.d(y), .q(z));\nendmodule\n",
+      "modules": [
+        "top"
+      ],
+      "modulePorts": {},
+      "instantiations": [
+        {
+          "instanceName": "q0",
+          "moduleName": "dff",
+          "lineNumber": 2,
+          "ports": [
+            {
+              "portName": "d",
+              "connectedExpr": "x"
+            },
+            {
+              "portName": "q",
+              "connectedExpr": "y"
+            }
+          ]
+        },
+        {
+          "instanceName": "q1",
+          "moduleName": "dff",
+          "lineNumber": 3,
+          "ports": [
+            {
+              "portName": "d",
+              "connectedExpr": "y"
+            },
+            {
+              "portName": "q",
+              "connectedExpr": "z"
+            }
+          ]
+        }
+      ],
+      "instances": []
+    },
+    {
+      "name": "参数组一层嵌套括号：#(.W(8)) 照样认得出例化",
+      "source": "module top;\n  fifo #(.W(8), .D(16)) u_buf (.din(d), .dout(q));\nendmodule\n",
+      "modules": [
+        "top"
+      ],
+      "modulePorts": {},
+      "instantiations": [
+        {
+          "instanceName": "u_buf",
+          "moduleName": "fifo",
+          "lineNumber": 2,
+          "ports": [
+            {
+              "portName": "din",
+              "connectedExpr": "d"
+            },
+            {
+              "portName": "dout",
+              "connectedExpr": "q"
+            }
+          ]
+        }
+      ],
+      "instances": [
+        "fifo"
+      ]
+    },
+    {
+      "name": "多行例化：模块名独占一行、实例名在下行（Pass4 的 soloModule 支）",
+      "source": "module top;\n  mymod\n    u2 (.a(x));\nendmodule\n",
+      "modules": [
+        "top"
+      ],
+      "modulePorts": {},
+      "instantiations": [
+        {
+          "instanceName": "u2",
+          "moduleName": "mymod",
+          "lineNumber": 2,
+          "ports": [
+            {
+              "portName": "a",
+              "connectedExpr": "x"
+            }
+          ]
+        }
+      ],
+      "instances": [
+        "mymod"
+      ]
+    },
+    {
+      "name": "行号换算：中文注释行在前（srcIdx 折回，r80 那族；两条同模块实例各自的行）",
+      "source": "// 注释：这是第一颗\n// 再来一颗\nmodule top;\n  sub u1 (.a(x));   // 第四行才有真身\n  sub u2 (.a(y));\nendmodule\n",
+      "modules": [
+        "top"
+      ],
+      "modulePorts": {},
+      "instantiations": [
+        {
+          "instanceName": "u1",
+          "moduleName": "sub",
+          "lineNumber": 4,
+          "ports": [
+            {
+              "portName": "a",
+              "connectedExpr": "x"
+            }
+          ]
+        },
+        {
+          "instanceName": "u2",
+          "moduleName": "sub",
+          "lineNumber": 5,
+          "ports": [
+            {
+              "portName": "a",
+              "connectedExpr": "y"
+            }
+          ]
+        }
+      ],
+      "instances": [
+        "sub"
+      ]
+    },
+    {
+      "name": "端口表达式嵌套括号：.y(f(a, b)) 的深度扫描",
+      "source": "module top;\n  sub u1 (.a(x), .y(f(a, b)));\nendmodule\n",
+      "modules": [
+        "top"
+      ],
+      "modulePorts": {},
+      "instantiations": [
+        {
+          "instanceName": "u1",
+          "moduleName": "sub",
+          "lineNumber": 2,
+          "ports": [
+            {
+              "portName": "a",
+              "connectedExpr": "x"
+            },
+            {
+              "portName": "y",
+              "connectedExpr": "f(a, b)"
+            }
+          ]
+        }
+      ],
+      "instances": [
+        "sub"
+      ]
+    },
+    {
+      "name": "非 ANSI 模块 ⇒ ports 空数组（口径如实：只收 ANSI 头）",
+      "source": "module m(a, b);\n  input a;\n  input b;\nendmodule\n",
+      "modules": [
+        "m"
+      ],
+      "modulePorts": {
+        "m": []
+      },
+      "instantiations": [],
+      "instances": []
+    },
+    {
+      "name": "重复定义：modules 去重保序，modulePorts 取后写那份（Map.set 语义）",
+      "source": "module dup(input x);\nendmodule\nmodule dup(output [3:0] y);\nendmodule\n",
+      "modules": [
+        "dup"
+      ],
+      "modulePorts": {
+        "dup": [
+          {
+            "name": "y",
+            "direction": "output",
+            "width": 4,
+            "isSigned": false
+          }
+        ]
+      },
+      "instantiations": [],
+      "instances": []
+    },
+    {
+      "name": "未闭合块注释：cleanVerilogWithMap 丢到文末 vs stripComments 留原文（两族注释语义如实并呈）",
+      "source": "module top;\n  sub u1 (.a(x));\n/* 没闭合\n  sub u2 (.a(y));\n",
+      "modules": [
+        "top"
+      ],
+      "modulePorts": {},
+      "instantiations": [
+        {
+          "instanceName": "u1",
+          "moduleName": "sub",
+          "lineNumber": 2,
+          "ports": [
+            {
+              "portName": "a",
+              "connectedExpr": "x"
+            }
+          ]
+        }
+      ],
+      "instances": [
+        "sub"
+      ]
+    },
+    {
+      "name": "add/sub ⛔ 是原语（R160 批1问题E）：照收",
+      "source": "module m();\n  add u1 (a, b, c);\n  sub u2 (a, b, c);\nendmodule\n",
+      "modules": [
+        "m"
+      ],
+      "modulePorts": {
+        "m": []
+      },
+      "instantiations": [
+        {
+          "instanceName": "u1",
+          "moduleName": "add",
+          "lineNumber": 2,
+          "ports": []
+        },
+        {
+          "instanceName": "u2",
+          "moduleName": "sub",
+          "lineNumber": 3,
+          "ports": []
+        }
+      ],
+      "instances": [
+        "add",
+        "sub"
+      ]
+    },
+    {
+      "name": "`module m;` 分号直达形＋`#(2)` 参数头（modules 的两种终结符）",
+      "source": "module bare;\nendmodule\nmodule para #(2) (input a);\nendmodule\n",
+      "modules": [
+        "bare",
+        "para"
+      ],
+      "modulePorts": {
+        "para": [
+          {
+            "name": "a",
+            "direction": "input",
+            "width": 1,
+            "isSigned": false
+          }
+        ]
+      },
+      "instantiations": [],
+      "instances": []
+    },
+    {
+      "name": "已定义模块的例化不进实例册（definedModules 挡的是模块名）",
+      "source": "module top;\n  sub u1 (.a(x));\nendmodule\nmodule sub(a);\nendmodule\n",
+      "modules": [
+        "top",
+        "sub"
+      ],
+      "modulePorts": {
+        "sub": []
+      },
+      "instantiations": [],
+      "instances": []
+    }
+  ]
+}

@@ -204,6 +204,9 @@
       "path"
     ],
     "res.readBindingTables": [],
+    "res.parseFile": [
+      "path"
+    ],
     "compile.closure": [
       "uri"
     ],
