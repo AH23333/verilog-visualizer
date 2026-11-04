@@ -200,6 +200,10 @@ fn schema_bindings_get() -> Value {
     })
 }
 
+fn schema_read_project_file() -> Value {
+    json!({ "type": "object", "properties": { "path": { "type": "string", "description": "根相对路径" } } })
+}
+
 fn schema_materialize() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对文档路径（.djs＝同目录/根同名打分，.v＝依赖闭包）" }
@@ -393,6 +397,18 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         schema: schema_empty,
     },
     DesktopTool {
+        // 2026-11-04 §2.3 第一梯队 4/15。三码归位与扩展壳同脸（穿越 BAD_ARGS〈api_rel，pathFixtures 成对〉、
+        // 查无 NOT_FOUND、目录 BAD_ARGS、超帽 TOO_LARGE 2MB）；文案逐字抄扩展壳那颗（两壳同句＝账可并读）。
+        id: "res.readProjectFile",
+        title: "读工程文件",
+        description: "读工程根下的文本文件（api_rel 拒 `..`/绝对路径穿越＝扩展壳 sanitizeRel 同一条规则；>2MB 拒）。幂等只读。⛔ 二进制探针（与扩展壳同——那半颗归统一文件栏 readAnyText 那条线）。",
+        returns: "path:string, size:number, content:string",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_read_project_file,
+    },
+    DesktopTool {
         // 2026-11-04 §2.3 第一梯队 3/15。与 res.listProject 同一颗走树实体，域＝沙盒 .djs。
         id: "res.listSandbox",
         title: "列沙盒域文件",
@@ -517,6 +533,29 @@ fn res_list_tree_json(root: &Path, exts: &[&str]) -> Value {
         "files": files.iter().map(|(name, size)| json!({ "name": name, "kb": (*size as f64 / 102.4).round() / 10.0 })).collect::<Vec<Value>>(),
         "folders": folders,
     })
+}
+
+/// `res.readProjectFile`（mcp 面）：读工程根下的文本文件。三码归位与扩展壳逐字同句
+/// （`toolsDomain.ts` 那颗是错误契约 v2 的样板：穿越＝调用方 BAD_ARGS、查无＝现场 NOT_FOUND、
+/// 目录＝BAD_ARGS、过大＝TOO_LARGE）。解码＝UTF-8 lossy（TextDecoder 同义）。帽＝2MB（读帽正本
+/// `SOURCE_READ_CAP_BYTES`，与扩展壳那颗 `2 * 1024 * 1024` 同值——旧值 256KB 的分家账见 N4 那笔）。
+fn res_read_project_file(root: &Path, args: &Value) -> Result<Value, (String, String)> {
+    let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
+    let rel = crate::protocol::api_rel(raw).map_err(|e| ("BAD_ARGS".to_string(), e))?;
+    let path = root.join(&rel);
+    let meta = std::fs::metadata(&path).map_err(|_| {
+        ("NOT_FOUND".to_string(), crate::protocol::errf("NOT_FOUND", format!("「{rel}」查无此档")))
+    })?;
+    if meta.is_dir() {
+        return Err(("BAD_ARGS".into(), crate::protocol::errf("BAD_ARGS", format!("「{rel}」是目录不是文件"))));
+    }
+    if meta.len() > crate::protocol::SOURCE_READ_CAP_BYTES {
+        return Err(("TOO_LARGE".into(), crate::protocol::errf("TOO_LARGE",
+            format!("文件过大（{}B > 2MB）：⛔ 整读", meta.len()))));
+    }
+    let bytes = std::fs::read(&path)
+        .map_err(|e| ("HANDLER_ERROR".to_string(), crate::protocol::errf("HANDLER_ERROR", format!("读 {rel} 失败：{e}"))))?;
+    Ok(json!({ "path": rel, "size": meta.len(), "content": String::from_utf8_lossy(&bytes) }))
 }
 
 /// 从失败串首折机读码（与 protocol::err_code 同形——两壳/两模块各一份⛔ 值得共享，十行纯函数）。
@@ -710,6 +749,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         "circuits.list" => Ok(circuits_list_json(root)),
         "res.listProject" => Ok(res_list_tree_json(root, &crate::protocol::VERILOG_EXT)),
         "res.listSandbox" => Ok(res_list_tree_json(root, &crate::protocol::SANDBOX_EXT)),
+        "res.readProjectFile" => res_read_project_file(root, &args),
         // 写面（`side_effects≠none`）那几颗：实体在 protocol 那几颗（与 RPC 桥同一实现体），经宿主分发（R163-C）。
         // ⚠ 这颗 or-list 与注册表**分家过一次**：R250 加 `sys.exec` 时只补了 `TauriHost::write_tool` 那条臂（384 行），
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
@@ -1743,7 +1783,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 15, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-15 颗 circuits.list/res.listProject/res.listSandbox");
+        assert_eq!(tools.len(), 16, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-16 颗 circuits.list/res.listProject/listSandbox/readProjectFile");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -1805,6 +1845,36 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// 第一梯队 4/15（res.readProjectFile）：三码归位逐格钉（穿越 BAD_ARGS／查无 NOT_FOUND／
+    /// 目录 BAD_ARGS／成功支 path/size/content），句子与扩展壳逐字同。反向自证：摘臂＝分发尺红；
+    /// 名册差颗＝faces 尺红（seed 打在真文件上）；码/句错＝本格红。
+    #[test]
+    fn res_read_project_file_speaks_the_three_refusal_codes() {
+        let root = std::env::temp_dir().join(format!("vv-rpf-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("a.v"), "module a; endmodule").unwrap();
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        let fire = |args: &str| -> Value {
+            serde_json::from_str(&handle_line(&root, &format!(r#"{{"id":1,"tool":"res.readProjectFile","args":{args}}}"#), &mut fake(true))).unwrap()
+        };
+        let ok = fire(r#"{"path":"a.v"}"#);
+        assert_eq!(ok["ok"], json!(true));
+        assert_eq!(ok["result"]["path"], json!("a.v"));
+        assert_eq!(ok["result"]["size"], json!(19));
+        assert_eq!(ok["result"]["content"], json!("module a; endmodule"));
+        let missing = fire(r#"{"path":"ghost.v"}"#);
+        assert_eq!(missing["code"], json!("NOT_FOUND"));
+        assert!(missing["message"].as_str().unwrap().contains("「ghost.v」查无此档"), "查无那句要与扩展壳同句: {missing}");
+        let dir = fire(r#"{"path":"sub"}"#);
+        assert_eq!(dir["code"], json!("BAD_ARGS"));
+        assert!(dir["message"].as_str().unwrap().contains("是目录不是文件"), "目录那句要与扩展壳同句: {dir}");
+        let escape = fire(r#"{"path":"../x.v"}"#);
+        assert_eq!(escape["code"], json!("BAD_ARGS"), "穿越＝api_rel 那把尺（pathFixtures 成对）: {escape}");
+        let blank = fire(r#"{"path":""}"#);
+        assert_eq!(blank["code"], json!("BAD_ARGS"), "空串＝BAD_ARGS（名册必填闸先拦不到——path 给了但是空串）: {blank}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// R229／#125：注册表的**读写切分**从此由这颗臂量，⛔ 再让注释当那本账。
     /// 起因＝#125 那批"源码注释里的叙述性颗数"逐颗定性：八颗「现读 N 颗」里七颗站得住
     /// （四颗明写是历史／反事实，三颗那颗数已有尺或类型层背书），剩下这一族数是**死数字**——
@@ -1814,7 +1884,7 @@ mod tests {
     fn registry_read_write_split_is_measured_not_narrated() {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
-        assert_eq!(read, 8, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res.listProject/listSandbox）");
+        assert_eq!(read, 9, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res.listProject/listSandbox/readProjectFile）");
         assert_eq!(write, 7, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
@@ -2418,7 +2488,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 15, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋circuits.list＋res.listProject/listSandbox）");
+        assert_eq!(ids.len(), 16, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋circuits.list＋res.listProject/listSandbox/readProjectFile）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());
@@ -2893,8 +2963,11 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         //    里每一发（现读＝sys.selfCheck 请求了预演那一拍）：变体**自带** args／mcpKeys／mcpEnvelope，
         //    单独一发对账——条件支在场/缺席是两格不同的回包，混进基础那发的读数＝两格证据并成一格。
         //    excluded 的颗在这里就地过 why/pinned 两问（⛔ 打，但"没测"⛔ 等于"没问题"）。
-        //    (wire 工具名, 报红用标签, args, 名册记的 mcpKeys, 名册记的 mcpEnvelope)
-        let mut shots: Vec<(String, String, Value, Value, Value)> = Vec::new();
+        //    (wire 工具名, 报红用标签, args, 名册记的 mcpKeys, 名册记的 mcpEnvelope, 种子档)
+        //    2026-11-04 第一梯队起名册可带 `seed:[{rel,text}]`（读面那批要打在真文件上——空根只能量到
+        //    NOT_FOUND 那一支＝成功支的形状没人证）。纪律与失败面名册同款：每一发开打前把名册出现过的
+        //    种子**全摘**再种这一发的（案间⛔ 串味）；变体共享本条目的种子（⛔ 变体自带——形状检查只认条目级）。
+        let mut shots: Vec<(String, String, Value, Value, Value, Value)> = Vec::new();
         for s in samples {
             let id = s["id"].as_str().unwrap_or("");
             let how = s["how"].as_str().unwrap_or("");
@@ -2906,18 +2979,39 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
                 assert!(s["variants"].is_null(), "{id}：excluded 却带 `variants`＝单测里摆不出翼就没有第二种请求形可打");
                 continue;
             }
-            shots.push((id.to_string(), id.to_string(), s["args"].clone(), s["mcpKeys"].clone(), s["mcpEnvelope"].clone()));
+            if let Some(seeds) = s["seed"].as_array() {
+                for sd in seeds {
+                    assert!(!sd["rel"].as_str().unwrap_or("").trim().is_empty(), "{id}：seed 缺 rel＝种到哪没人知道");
+                    assert!(sd.get("text").is_some(), "{id}：seed[{}] 缺 text（空串也要显式给）", sd["rel"]);
+                }
+            }
+            shots.push((id.to_string(), id.to_string(), s["args"].clone(), s["mcpKeys"].clone(), s["mcpEnvelope"].clone(), s["seed"].clone()));
             let mut tags: Vec<&str> = Vec::new();
             for v in s["variants"].as_array().unwrap_or(&Vec::new()) {
                 let tag = v["tag"].as_str().unwrap_or("");
                 assert!(!tag.trim().is_empty(), "{id}：variant 没带 `tag`＝报红时说不出是哪一发");
                 assert!(!tags.contains(&tag), "{id}：variant tag 重复（{tag}）＝两格证据混成一格");
                 tags.push(tag);
-                shots.push((id.to_string(), format!("{id}@{tag}"), v["args"].clone(), v["mcpKeys"].clone(), v["mcpEnvelope"].clone()));
+                shots.push((id.to_string(), format!("{id}@{tag}"), v["args"].clone(), v["mcpKeys"].clone(), v["mcpEnvelope"].clone(), s["seed"].clone()));
             }
         }
+        // 名册里出现过的种子档并集：每一发开打前先全摘掉（案间⛔ 串味，上一发种下的不清＝后面撞同一颗文件）。
+        let seed_rels: Vec<String> = shots.iter()
+            .filter_map(|(_, _, _, _, _, seed)| seed.as_array().cloned())
+            .flatten()
+            .filter_map(|sd| sd["rel"].as_str().map(String::from))
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter().collect();
 
-        for (id, label, args, rec_keys, rec_env) in &shots {
+        for (id, label, args, rec_keys, rec_env, seed) in &shots {
+            for rel in &seed_rels { let _ = std::fs::remove_file(root.join(rel)); }
+            if let Some(seeds) = seed.as_array() {
+                for sd in seeds {
+                    let p = root.join(sd["rel"].as_str().unwrap());
+                    if let Some(par) = p.parent() { std::fs::create_dir_all(par).unwrap(); }
+                    std::fs::write(&p, sd["text"].as_str().unwrap_or("")).unwrap();
+                }
+            }
             // R306／#193：桥上每一发统一走 FacesHost——读面那几颗与 FakeHost 同口径（只答审批），
             // 写面那颗（fs.writeTextFile）由它接进生产 `write_text_tool`（真写临时根）＝连闸与信封那一跳都在射程里。
             // 旧形那颗 `direct` 臂（直调本体再手过 `uri_form`）删＝两翼不同层的账已清，留在尺里就是没人走的死路。

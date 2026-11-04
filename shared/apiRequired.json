@@ -196,6 +196,9 @@
     ],
     "circuits.list": [],
     "res.listProject": [],
-    "res.listSandbox": []
+    "res.listSandbox": [],
+    "res.readProjectFile": [
+      "path"
+    ]
   }
 }
