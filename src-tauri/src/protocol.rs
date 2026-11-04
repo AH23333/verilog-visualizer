@@ -2462,7 +2462,7 @@ pub(crate) fn djs_celltypes(doc: &Value) -> Vec<String> {
 /// `ProjectStore.collect(['djs'])` 的镜像（materialize `.djs` 支的名册口径）。
 /// ⚠ 与 `scan_rels` **两把尺**：这里只跳 `node_modules`＋点开头目录（⛔ `dist`/`target`）、深 16、
 /// 软链整支跳、⛔ 排序——只供 `contains` 用。正本＝`extension/src/projectStore.ts::collect`。
-fn sandbox_roster(root: &Path) -> Vec<String> {
+pub(crate) fn sandbox_roster(root: &Path) -> Vec<String> {
     fn walk(dir: &Path, prefix: &str, depth: u8, out: &mut Vec<String>) {
         if depth == 0 { return; }
         let Ok(rd) = fs::read_dir(dir) else { return };
@@ -2486,7 +2486,7 @@ fn sandbox_roster(root: &Path) -> Vec<String> {
 
 /// `compilePanel.scanDefs` 镜像：全工程编译域文件的 模块名→定义文件 索引。
 /// **先见者赢**（`if (!map.has(mod)) set`），清单序＝`scan_rels` 的 UTF-8 字节序——重名模块两壳解析到同一颗。
-fn scan_defs(root: &Path) -> Vec<(String, String)> {
+pub(crate) fn scan_defs(root: &Path) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
     for rel in scan_rels(root, &VERILOG_EXT) {
         let Ok(text) = fs::read_to_string(root.join(&rel)) else { continue };

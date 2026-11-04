@@ -207,6 +207,9 @@
     "bindings.explain": [
       "doc",
       "instance"
+    ],
+    "bindings.audit": [
+      "doc"
     ]
   }
 }

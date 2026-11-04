@@ -222,6 +222,11 @@ fn schema_bindings_explain() -> Value {
     } })
 }
 
+fn schema_bindings_audit() -> Value {
+    json!({ "type": "object", "properties": {
+        "doc": { "type": "string", "description": "根相对文档路径（.djs＝BFS 模拟画布链；.v＝闭包有限集）" } } })
+}
+
 fn schema_materialize() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对文档路径（.djs＝同目录/根同名打分，.v＝依赖闭包）" }
@@ -425,6 +430,18 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         side_effects: "none",
         requires_approval: false,
         schema: schema_read_binding_tables,
+    },
+    DesktopTool {
+        // 2026-11-04 §2.3 第一梯队 8/15。实体＝bindings_audit_json（collectInstanceHitsFull 镜像：
+        // .djs 支 BFS＋打分名册；.v 支＝closure_job（同一颗引擎）＋scan_defs）。穿越闸＝api_rel。
+        id: "bindings.audit",
+        title: "审计绑定完整性",
+        description: "枚举文档子部件实例中「表里没录、正靠同名兜底」的条目（盘上内容模拟画布解析链，BFS 带预算 300；耗尽＝truncated:true＋unexpanded 说还剩几颗宿主没展开，⛔ 把半份当全份）。幂等只读。",
+        returns: "hits:{ctx:string,name:string,file:string}[], truncated:boolean, unexpanded:number",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_bindings_audit,
     },
     DesktopTool {
         // 2026-11-04 §2.3 第一梯队 7/15。实体＝bindings_explain_json（逐层轨迹＋终点检查；
@@ -901,6 +918,90 @@ fn bindings_explain_json(root: &Path, args: &Value) -> Result<Value, (String, St
     Ok(base)
 }
 
+/// `sandboxFiles.collectInstanceHitsFull` 的镜像里用的 `base()`：剥目录再剥**一颗** `.djs/.gate/.json` 尾
+///（`/^.*\//` + `/\.(djs|gate|json)$/i` 两连，⛔ 连剥）。
+fn roster_base(n: &str) -> String {
+    let b = n.rsplit('/').next().unwrap_or(n);
+    let l = b.to_lowercase();
+    for e in [".djs", ".gate", ".json"] {
+        if l.ends_with(e) {
+            return b[..b.len() - e.len()].to_string();
+        }
+    }
+    b.to_string()
+}
+
+/// `bindings.audit`（mcp 面）＝牌与契约那颗 `{hits,truncated,unexpanded}`——宿主侧「实例树全层枚举」：
+/// 按盘上内容模拟画布解析链（BFS，环/预算护栏），产出「表里没录、正靠同名兜底」的 (宿主,实例,命中文件)。
+/// 实体＝`sandboxFiles.collectInstanceHitsFull` 的镜像（audit 口径＝opts.all 缺省 false：已录入⛔ 进 hits）；
+/// 300 宿主预算耗尽＝truncated:true＋unexpanded 说还剩几颗没展开（R196：⛔ 静默丢）。
+fn bindings_audit_json(root: &Path, args: &Value) -> Result<Value, (String, String)> {
+    let doc_rel = crate::protocol::api_rel(args.get("doc").and_then(|v| v.as_str()).unwrap_or("")).map_err(|e| ("BAD_ARGS".to_string(), e))?;
+    let mut hits: Vec<Value> = Vec::new();
+    let mut budget: i64 = 300;
+    let mut queue_left: usize = 0;
+    if doc_rel.to_lowercase().ends_with(".djs") {
+        let files = crate::protocol::sandbox_roster(root);
+        let circuits: Vec<String> = crate::protocol::meta_table_at(root, "")
+            .and_then(|m| m.get("circuits").and_then(|c| c.as_array()).cloned())
+            .unwrap_or_default().iter().map(|x| crate::protocol::str_of(x)).collect();
+        // 打分复刻 gateSystem 口径：同目录 part→0→同目录1→根 part2→根3→其他；同级 localeCompare（ASCII＝字节序）
+        let resolve = |scope: &str, inst: &str| -> Option<String> {
+            let mut cand: Vec<&String> = files.iter().filter(|f| roster_base(f) == inst).collect();
+            if cand.is_empty() { return None; }
+            let score = |f: &str| -> u8 {
+                let d = crate::protocol::dir_rel_of(f);
+                let part = !circuits.iter().any(|c| c == f);
+                if d == scope { return if part { 0 } else { 1 }; }
+                if d.is_empty() { return if part { 2 } else { 3 }; }
+                if part { 4 } else { 5 }
+            };
+            cand.sort_by(|a, b| score(a).cmp(&score(b)).then_with(|| a.cmp(b)));
+            Some(cand[0].clone())
+        };
+        let mut queue: std::collections::VecDeque<String> = [doc_rel.clone()].into_iter().collect();
+        let mut visited: std::collections::HashSet<String> = [doc_rel.to_lowercase()].into_iter().collect();
+        // budget-- 的 JS 语义＝先判后减；队列剩多少＝没展开的宿主颗数
+        while !queue.is_empty() && { let ok = budget > 0; budget -= 1; ok } {
+            let doc = queue.pop_front().unwrap();
+            let recorded = crate::protocol::bindings_chain(root, &doc);
+            let cells: Vec<String> = std::fs::read_to_string(root.join(&doc)).ok()
+                .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+                .map(|d| crate::protocol::djs_celltypes(&d))
+                .unwrap_or_default();
+            for inst in cells {
+                let rec = recorded.get(&format!("{doc}::{inst}")).or_else(|| recorded.get(&inst));
+                if rec.is_some() { continue; }                    // 审计口径：表说了算，⛔ 进 hits
+                if let Some(f) = resolve(&crate::protocol::dir_rel_of(&doc), &inst) {
+                    hits.push(json!({ "ctx": doc, "name": inst, "file": f }));
+                    let fe = f.rsplit('.').next().unwrap_or("").to_lowercase();
+                    if ["djs", "gate", "json"].contains(&fe.as_str()) && !visited.contains(&f.to_lowercase()) {
+                        visited.insert(f.to_lowercase());
+                        queue.push_back(f);
+                    }
+                }
+            }
+        }
+        queue_left = queue.len();
+    } else {
+        // .v 支：闭包有限集（queueLeft 恒 0）＋scanDefs 同名兜底名册
+        let defs = crate::protocol::scan_defs(root);
+        let job = crate::protocol::closure_job(root, &doc_rel);
+        for (fname, content) in &job.files {
+            let recorded = crate::protocol::bindings_chain(root, fname);
+            for inst in crate::protocol::parse_verilog_instances(content) {
+                if inst == job.top_module { continue; }
+                let rec = recorded.get(&format!("{fname}::{inst}")).or_else(|| recorded.get(&inst));
+                if rec.is_some() { continue; }                    // 该层已精控/全局已录 ⇒ ⛔ 算未配置
+                if let Some((_, def_rel)) = defs.iter().find(|(m, _)| *m == inst) {
+                    hits.push(json!({ "ctx": fname, "name": inst, "file": def_rel }));
+                }
+            }
+        }
+    }
+    Ok(json!({ "hits": hits, "truncated": queue_left > 0, "unexpanded": queue_left }))
+}
+
 /// 从失败串首折机读码（与 protocol::err_code 同形——两壳/两模块各一份⛔ 值得共享，十行纯函数）。
 fn err_code(msg: &str) -> Option<&str> {
     let rest = msg.strip_prefix("[API_")?;
@@ -1096,6 +1197,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         "res.readBindingTables" => res_read_binding_tables(root, &args),
         "compile.closure" => compile_closure_json(root, &args),
         "bindings.explain" => bindings_explain_json(root, &args),
+        "bindings.audit" => bindings_audit_json(root, &args),
         // 写面（`side_effects≠none`）那几颗：实体在 protocol 那几颗（与 RPC 桥同一实现体），经宿主分发（R163-C）。
         // ⚠ 这颗 or-list 与注册表**分家过一次**：R250 加 `sys.exec` 时只补了 `TauriHost::write_tool` 那条臂（384 行），
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
@@ -2129,7 +2231,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 19, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-19 颗 circuits.list/res.*/compile.closure/bindings.explain");
+        assert_eq!(tools.len(), 20, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-20 颗 circuits.list/res.*/compile.closure/bindings.explain+audit");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -2384,6 +2486,45 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// 第一梯队 8/15（bindings.audit）：.v 支（闭包有限集＋同名兜底）与 .djs 支（BFS＋打分名册＋
+    /// 已录跳过）逐格钉。反向自证：摘臂＝分发尺红；名册差颗＝faces 尺红；枚举/打分/截断错＝本格红。
+    #[test]
+    fn bindings_audit_enumerates_unrecorded_hits() {
+        let root = std::env::temp_dir().join(format!("vv-bau-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        std::fs::write(root.join("top.v"), "module top; adder a1(); endmodule").unwrap();
+        std::fs::write(root.join("adder.v"), "module adder; endmodule").unwrap();
+        std::fs::write(root.join(".verilogviz.json"), r#"{"circuits":[],"bindings":{}}"#).unwrap();
+        let fire = |doc: &str| -> Value {
+            serde_json::from_str(&handle_line(&root, &format!(r#"{{"id":1,"tool":"bindings.audit","args":{{"doc":"{doc}"}}}}"#), &mut fake(true))).unwrap()
+        };
+        // .v 支：未录实例靠同名兜底命中（审计就是要看见它）
+        let v = fire("top.v");
+        assert_eq!(v["result"]["hits"], json!([{ "ctx": "top.v", "name": "adder", "file": "adder.v" }]), "未录＋同名命中要进 hits: {}", v["result"]);
+        assert_eq!(v["result"]["truncated"], json!(false));
+        assert_eq!(v["result"]["unexpanded"], json!(0));
+        // .v 支：已录 ⇒ ⛔ 进 hits（审计口径 all=false）
+        std::fs::write(root.join(".verilogviz.json"), r#"{"circuits":[],"bindings":{"top.v::adder":"adder.v"}}"#).unwrap();
+        let v2 = fire("top.v");
+        assert_eq!(v2["result"]["hits"], json!([]), "已录入的颗⛔ 算未配置: {}", v2["result"]);
+        // .djs 支：根文档＋同名部件两颗（根/子目录）→ scope='' 时根部件赢（打分 2 vs 4）
+        std::fs::write(root.join(".verilogviz.json"), r#"{"circuits":[],"bindings":{}}"#).unwrap();
+        std::fs::write(root.join("c.djs"), r#"{"cells":[{"id":"s1","type":"Subcircuit","celltype":"p1"}]}"#).unwrap();
+        std::fs::write(root.join("p1.djs"), r#"{"cells":[]}"#).unwrap();
+        std::fs::write(root.join("sub").join("p1.djs"), r#"{"cells":[]}"#).unwrap();
+        let d = fire("c.djs");
+        assert_eq!(d["result"]["hits"], json!([{ "ctx": "c.djs", "name": "p1", "file": "p1.djs" }]), "根文档打分＝根部件优先: {}", d["result"]);
+        // 同目录优先：sub/top.djs 的 scope='sub' ⇒ sub/p1.djs 赢（0 vs 4）
+        std::fs::write(root.join("sub").join("top.djs"), r#"{"cells":[{"id":"s1","type":"Subcircuit","celltype":"p1"}]}"#).unwrap();
+        let d2 = fire("sub/top.djs");
+        assert_eq!(d2["result"]["hits"], json!([{ "ctx": "sub/top.djs", "name": "p1", "file": "sub/p1.djs" }]), "同目录部件优先: {}", d2["result"]);
+        // .djs 支：已录 ⇒ 跳过（表说了算）
+        std::fs::write(root.join("sub").join(".verilogviz.json"), r#"{"circuits":[],"bindings":{"top.djs::p1":"p1.djs"}}"#).unwrap();
+        let d3 = fire("sub/top.djs");
+        assert_eq!(d3["result"]["hits"], json!([]), "已录（本层精控键）⇒ ⛔ 进 hits: {}", d3["result"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// R229／#125：注册表的**读写切分**从此由这颗臂量，⛔ 再让注释当那本账。
     /// 起因＝#125 那批"源码注释里的叙述性颗数"逐颗定性：八颗「现读 N 颗」里七颗站得住
     /// （四颗明写是历史／反事实，三颗那颗数已有尺或类型层背书），剩下这一族数是**死数字**——
@@ -2393,7 +2534,7 @@ mod tests {
     fn registry_read_write_split_is_measured_not_narrated() {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
-        assert_eq!(read, 12, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 五颗＋compile.closure＋bindings.explain）");
+        assert_eq!(read, 13, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 五颗＋compile.closure＋bindings.explain/audit）");
         assert_eq!(write, 7, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
@@ -2997,7 +3138,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 19, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋circuits.list＋res 五颗＋compile.closure＋bindings.explain）");
+        assert_eq!(ids.len(), 20, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋bindings.explain/audit）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());
