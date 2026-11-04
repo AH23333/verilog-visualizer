@@ -233,6 +233,14 @@ fn schema_compile_hierarchy() -> Value {
         "depth": { "type": "number", "description": "下钻深度（帽 4，缺省 4）" } } })
 }
 
+fn schema_project_doctor() -> Value {
+    json!({ "type": "object", "properties": {
+        "dir": { "type": "string", "description": "只体检这个目录子树（根相对；缺省全工程）" },
+        "probe": { "type": "string", "description": "顺带预演一颗工具的闸（名字=sys.listTools；⛔ 执行＝零副作用）" },
+        "deep": { "type": "boolean", "description": "true＝展开 info 级读数（默认只 error/warn）" },
+    } })   // 三颗全可选（契约无 required 段）＝名册空数组钉着，这里⛔ 手写第二份
+}
+
 fn schema_materialize() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对文档路径（.djs＝同目录/根同名打分，.v＝依赖闭包）" }
@@ -507,6 +515,20 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         side_effects: "none",
         requires_approval: false,
         schema: schema_empty,
+    },
+    DesktopTool {
+        // 2026-11-04 §2.3 第一梯队 10/15。实体＝project_doctor_json（判据全走共享镜像件：
+        // instance_hits_full／bindings_chain／collect_table_dirs／gates::probe，聚合层⛔ 第三把尺）。
+        // ⚠ 在册分岔一处：桌面没有「最近编译单」内存态 ⇒ closure 恒交**零编译会话那支**
+        // （{entry:null,ok:true,bindingErrors:[]}——扩展壳没跑过编译时交的正是这颗，同支同形＝如实，⛔ 造假句柄）。
+        id: "project.doctor",
+        title: "工程语义体检（内核聚合）",
+        description: "L5：一枪回答\"这份工程现在几处坏、各坏在哪、分别打哪颗修\"——聚合层⛔ 第三把尺：missing＝collectInstanceHits 原样；unresolved＝各层表值经链折叠后现场核实（与 explain 终点同判据）；tables＝盘上 .verilogviz.json 逐份 parse/形状判；closure＝最近编译单顺检（桌面无此内存态＝恒交零编译会话那支，如实）；probe＝D1 闸前预演（⛔ 执行）。verdicts 按 error→warn→info 排序；**info 级默认收拢，deep:true 显式展**（裁决 §8.3）。宿主预算 60、帽 128KB（truncated+total）。幂等只读。",
+        returns: "files:{scanned:number,parseErrors:{path:string,msg:string,line:number|null}[]}, bindings:{hosts:{doc:string,missing:string[],unresolved:{key:string,value:string,why:string}[]}[],truncated:boolean}, tables:{malformed:{path:string,why:string}[]}, closure:{entry:string|null,ok:boolean,bindingErrors:string[]}|null, probe:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}|null, verdicts:{id:string,sev:'error'|'warn'|'info',what:string,where:string,nextTool:string,nextArgs:string}[], infoSuppressed:number, total:number, +truncated:true, +note:string",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_project_doctor,
     },
 ];
 
@@ -949,13 +971,12 @@ fn roster_base(n: &str) -> String {
     b.to_string()
 }
 
-/// `bindings.audit`（mcp 面）＝牌与契约那颗 `{hits,truncated,unexpanded}`——宿主侧「实例树全层枚举」：
-/// 按盘上内容模拟画布解析链（BFS，环/预算护栏），产出「表里没录、正靠同名兜底」的 (宿主,实例,命中文件)。
-/// 实体＝`sandboxFiles.collectInstanceHitsFull` 的镜像（audit 口径＝opts.all 缺省 false：已录入⛔ 进 hits）；
-/// 300 宿主预算耗尽＝truncated:true＋unexpanded 说还剩几颗没展开（R196：⛔ 静默丢）。
-fn bindings_audit_json(root: &Path, args: &Value) -> Result<Value, (String, String)> {
-    let doc_rel = crate::protocol::api_rel(args.get("doc").and_then(|v| v.as_str()).unwrap_or("")).map_err(|e| ("BAD_ARGS".to_string(), e))?;
-    let mut hits: Vec<Value> = Vec::new();
+/// `sandboxFiles.collectInstanceHitsFull` 的镜像内核（audit 与 doctor 同一把尺，⛔ 第二份 BFS）：
+/// 按盘上内容模拟画布解析链，产出「表里没录、正靠同名兜底」的 (宿主,实例,命中文件)。
+/// 口径＝opts.all 缺省 false（已录入⛔ 进 hits）；空串表值在 `layer_fold` 已删 ⇒ `is_some`⇔JS 真值判。
+/// 交回 (hits, queue_left)：queue_left＝.djs 支 300 预算耗尽时没展开的宿主颗数（.v 支吃闭包有限集，恒 0）。
+fn instance_hits_full(root: &Path, doc_rel: &str) -> (Vec<(String, String, String)>, usize) {
+    let mut hits: Vec<(String, String, String)> = Vec::new();
     let mut budget: i64 = 300;
     let mut queue_left: usize = 0;
     if doc_rel.to_lowercase().ends_with(".djs") {
@@ -977,7 +998,7 @@ fn bindings_audit_json(root: &Path, args: &Value) -> Result<Value, (String, Stri
             cand.sort_by(|a, b| score(a).cmp(&score(b)).then_with(|| a.cmp(b)));
             Some(cand[0].clone())
         };
-        let mut queue: std::collections::VecDeque<String> = [doc_rel.clone()].into_iter().collect();
+        let mut queue: std::collections::VecDeque<String> = [doc_rel.to_string()].into_iter().collect();
         let mut visited: std::collections::HashSet<String> = [doc_rel.to_lowercase()].into_iter().collect();
         // budget-- 的 JS 语义＝先判后减；队列剩多少＝没展开的宿主颗数
         while !queue.is_empty() && { let ok = budget > 0; budget -= 1; ok } {
@@ -991,7 +1012,7 @@ fn bindings_audit_json(root: &Path, args: &Value) -> Result<Value, (String, Stri
                 let rec = recorded.get(&format!("{doc}::{inst}")).or_else(|| recorded.get(&inst));
                 if rec.is_some() { continue; }                    // 审计口径：表说了算，⛔ 进 hits
                 if let Some(f) = resolve(&crate::protocol::dir_rel_of(&doc), &inst) {
-                    hits.push(json!({ "ctx": doc, "name": inst, "file": f }));
+                    hits.push((doc.clone(), inst, f.clone()));
                     let fe = f.rsplit('.').next().unwrap_or("").to_lowercase();
                     if ["djs", "gate", "json"].contains(&fe.as_str()) && !visited.contains(&f.to_lowercase()) {
                         visited.insert(f.to_lowercase());
@@ -1004,7 +1025,7 @@ fn bindings_audit_json(root: &Path, args: &Value) -> Result<Value, (String, Stri
     } else {
         // .v 支：闭包有限集（queueLeft 恒 0）＋scanDefs 同名兜底名册
         let defs = crate::protocol::scan_defs(root);
-        let job = crate::protocol::closure_job(root, &doc_rel);
+        let job = crate::protocol::closure_job(root, doc_rel);
         for (fname, content) in &job.files {
             let recorded = crate::protocol::bindings_chain(root, fname);
             for inst in crate::protocol::parse_verilog_instances(content) {
@@ -1012,12 +1033,257 @@ fn bindings_audit_json(root: &Path, args: &Value) -> Result<Value, (String, Stri
                 let rec = recorded.get(&format!("{fname}::{inst}")).or_else(|| recorded.get(&inst));
                 if rec.is_some() { continue; }                    // 该层已精控/全局已录 ⇒ ⛔ 算未配置
                 if let Some((_, def_rel)) = defs.iter().find(|(m, _)| *m == inst) {
-                    hits.push(json!({ "ctx": fname, "name": inst, "file": def_rel }));
+                    hits.push((fname.clone(), inst, def_rel.clone()));
                 }
             }
         }
     }
-    Ok(json!({ "hits": hits, "truncated": queue_left > 0, "unexpanded": queue_left }))
+    (hits, queue_left)
+}
+
+/// `bindings.audit`（mcp 面）＝牌与契约那颗 `{hits,truncated,unexpanded}`——宿主侧「实例树全层枚举」：
+/// 按盘上内容模拟画布解析链（BFS，环/预算护栏），产出「表里没录、正靠同名兜底」的 (宿主,实例,命中文件)。
+/// 实体＝`instance_hits_full`（`sandboxFiles.collectInstanceHitsFull` 镜像；audit 口径＝opts.all 缺省 false：已录入⛔ 进 hits）；
+/// 300 宿主预算耗尽＝truncated:true＋unexpanded 说还剩几颗没展开（R196：⛔ 静默丢）。
+fn bindings_audit_json(root: &Path, args: &Value) -> Result<Value, (String, String)> {
+    let doc_rel = crate::protocol::api_rel(args.get("doc").and_then(|v| v.as_str()).unwrap_or("")).map_err(|e| ("BAD_ARGS".to_string(), e))?;
+    let (hits, queue_left) = instance_hits_full(root, &doc_rel);
+    Ok(json!({
+        "hits": hits.iter().map(|(c, n, f)| json!({ "ctx": c, "name": n, "file": f })).collect::<Vec<Value>>(),
+        "truncated": queue_left > 0, "unexpanded": queue_left,
+    }))
+}
+
+/// `sandboxFiles.collectTableDirs` 镜像：全工作区目录层（⛔ 根 ''——调用方自己补；跳过 node_modules／
+/// 点开头；深度 16 护栏；先序＝目录先入册再递归）。doctor 的表层盘点尺（与走树器是两把尺：这颗连
+/// 没表的目录也收——「哪层该有表」由调用方逐层探，⛔ 在这里预筛）。
+fn collect_table_dirs(root: &Path) -> Vec<String> {
+    fn walk(root: &Path, dir_rel: &str, depth: i32, acc: &mut Vec<String>) {
+        if depth <= 0 { return; }
+        let abs = if dir_rel.is_empty() { root.to_path_buf() } else { root.join(dir_rel) };
+        let Ok(entries) = std::fs::read_dir(&abs) else { return };
+        for e in entries.flatten() {
+            // DirEntry::file_type ⛔ 跟软链 ⇒ 链目录 is_dir=false＝VS Code 侧 `type!==2` 的同义（环锚整支跳过）
+            let Ok(ft) = e.file_type() else { continue };
+            if !ft.is_dir() { continue; }
+            let name = e.file_name().to_string_lossy().to_string();
+            if name == "node_modules" || name.starts_with('.') { continue; }
+            let child = if dir_rel.is_empty() { name } else { format!("{dir_rel}/{name}") };
+            acc.push(child.clone());
+            walk(root, &child, depth - 1, acc);
+        }
+    }
+    let mut acc = Vec::new();
+    walk(root, "", 16, &mut acc);
+    acc
+}
+
+/// `project.doctor`（mcp 面）：L5 聚合体检——一枪答「几处坏、各坏在哪、分别打哪颗修」。
+/// 判据零自造：missing＝`instance_hits_full`（collectInstanceHits 原样）；unresolved＝`bindings_chain`
+/// 折叠记录逐条现场核实（与 explain ④终点检查同判据）；tables＝逐层原文 parse/形状判（readMetaAt 吞掉的坏
+/// 在这里点名＝互补面）；closure＝**恒零编译会话那支**（桌面无 lastJobInfo 内存态＝如实，名册注释在册）；
+/// probe＝`gates::probe`（与 sys.describeTool 同一颗尺，⛔ 执行）。
+/// 帽与预算逐字镜像：djs 体检 300、宿主 60、missing 30/host、unresolved 20/host、回包 128KB 二分截
+/// （`truncated`+`note` 只在真截时在场）；`files.scanned` 的 `djsScanned` 保留扩展壳后增 quir‑k
+/// （超帽那颗轮回包数 301——两壳同一颗算术，⛔ 顺手修单边）。
+fn project_doctor_json(root: &Path, args: &Value) -> Result<Value, (String, String)> {
+    // dir 过滤：缺省/空串＝全工程；给了就过 api_rel 三态拒（＝扩展壳 relOrBadArgs 同规）
+    let dir_f = match args.get("dir").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+        Some(s) => crate::protocol::api_rel(s).map_err(|e| ("BAD_ARGS".to_string(), e))?,
+        None => String::new(),
+    };
+    let in_dir = |rel: &str| dir_f.is_empty() || rel == dir_f || rel.starts_with(&format!("{dir_f}/"));
+    // dirRel 版谓词（根 '' 合法）：多一颗「dirF 的祖先层也算」（I1 那批用）
+    let in_dir0 = |dir_rel: &str| {
+        dir_f.is_empty() || dir_rel == dir_f || dir_rel.starts_with(&format!("{dir_f}/"))
+            || (!dir_rel.is_empty() && dir_f.starts_with(&format!("{dir_rel}/")))
+    };
+    const HOST_CAP: usize = 60;
+    let (vf, _) = crate::protocol::project_store_walk(root, &crate::protocol::VERILOG_EXT);
+    let (df, _) = crate::protocol::project_store_walk(root, &crate::protocol::SANDBOX_EXT);
+    let vfiles: Vec<String> = vf.into_iter().map(|(n, _)| n).filter(|n| in_dir(n)).collect();
+    let dfiles: Vec<String> = df.into_iter().map(|(n, _)| n).filter(|n| in_dir(n)).collect();
+
+    // ① .djs 体检（帽 300）：JSON.parse 失败与「顶层没有 cells 数组」两格（res.parseFile 同式）；
+    //    引擎原生错误串（JS＝JSON.parse 文案，Rust＝serde 文案）截 160＝在册的引擎差，形状两壳同。
+    let mut parse_errors: Vec<Value> = Vec::new();
+    let mut djs_scanned: i64 = 0;
+    for name in &dfiles {
+        if { let old = djs_scanned; djs_scanned += 1; old >= 300 } { break; }
+        let prob: Option<String> = match std::fs::read(root.join(name)) {
+            Err(e) => Some(e.to_string().chars().take(160).collect()),
+            Ok(bytes) => match serde_json::from_slice::<Value>(&bytes) {
+                Err(e) => Some(e.to_string().chars().take(160).collect()),
+                Ok(pj) if !pj.get("cells").map(|c| c.is_array()).unwrap_or(false) => Some("顶层没有 cells 数组".to_string()),
+                Ok(_) => None,
+            },
+        };
+        if let Some(msg) = prob {
+            parse_errors.push(json!({ "path": name, "msg": msg, "line": Value::Null }));
+        }
+    }
+
+    // ② tables：逐目录探 .verilogviz.json 原文（无表＝不是坏；形状判逐字镜像——含「数组顶层过得去
+    //    第一格」那档：JS `typeof [] === 'object'` ⇒ 数组⛔ 判「顶层不是对象」，只被 circuits/bindings 两格兜）。
+    let mut malformed: Vec<(String, String)> = Vec::new();
+    let mut table_dirs: Vec<String> = vec![String::new()];
+    table_dirs.extend(collect_table_dirs(root));
+    for dir_rel in &table_dirs {
+        let probe_rel = if dir_rel.is_empty() { "x".to_string() } else { format!("{dir_rel}/x") };
+        if !in_dir(&probe_rel) { continue; }
+        let path = crate::protocol::meta_path(dir_rel);
+        let Ok(raw) = std::fs::read(root.join(&path)) else { continue };
+        match serde_json::from_slice::<Value>(&raw) {
+            Err(e) => malformed.push((path.clone(), format!("JSON 解析失败：{}", e.to_string().chars().take(120).collect::<String>()))),
+            Ok(meta) => {
+                if meta.is_null() || !(meta.is_object() || meta.is_array()) {
+                    malformed.push((path.clone(), "顶层不是对象".to_string()));
+                    continue;
+                }
+                if let Some(c) = meta.get("circuits") {
+                    if !c.is_array() { malformed.push((path.clone(), "circuits 不是数组".to_string())); }
+                }
+                if let Some(b) = meta.get("bindings") {
+                    if !b.is_object() { malformed.push((path.clone(), "bindings 不是对象".to_string())); }
+                }
+            }
+        }
+    }
+
+    // ③ bindings 逐宿主（hosts＝.v∪.djs，预算 60）：missing＝audit 内核原名册；unresolved＝折叠记录现核
+    let hosts: Vec<String> = vfiles.iter().chain(dfiles.iter()).cloned().collect();
+    let truncated_hosts = hosts.len() > HOST_CAP;
+    let mut hosts_out: Vec<Value> = Vec::new();
+    for doc in hosts.iter().take(HOST_CAP) {
+        let (hits, _) = instance_hits_full(root, doc);
+        let mut missing: Vec<String> = Vec::new();
+        for (_, name, _) in &hits {
+            if !missing.contains(name) { missing.push(name.clone()); }
+        }
+        missing.truncate(30);
+        let rec = crate::protocol::bindings_chain(root, doc);
+        let mut unresolved: Vec<Value> = Vec::new();
+        for (k, v) in &rec {
+            let v_str = crate::protocol::str_of(v);
+            let inst = k.rfind("::").map(|i| &k[i + 2..]).unwrap_or(k.as_str());
+            let why: Option<String> = match std::fs::read_to_string(root.join(&v_str)) {
+                Err(_) => Some("指向的文件不存在".to_string()),
+                Ok(t) => {
+                    let ext = v_str.rsplit('.').next().unwrap_or("").to_lowercase();
+                    if crate::protocol::VERILOG_EXT.contains(&ext.as_str()) {
+                        let mods = crate::protocol::parse_verilog_modules(&t);
+                        if mods.iter().any(|m| m == inst) { None } else {
+                            let defs4 = mods.iter().take(4).cloned().collect::<Vec<_>>().join("、");
+                            Some(format!("文件里没有模块「{inst}」（它定义的是：{}）", if defs4.is_empty() { "无".into() } else { defs4 }))
+                        }
+                    } else if ["djs", "gate"].contains(&ext.as_str()) {
+                        if serde_json::from_str::<Value>(&t).is_err() { Some("部件文件 JSON 解析失败".to_string()) } else { None }
+                    } else { None }   // 词表外扩展名＝不检（扩展壳同支：两颗正则都不中即放行）
+                }
+            };
+            if let Some(w) = why {
+                unresolved.push(json!({ "key": k, "value": v_str, "why": w }));
+            }
+        }
+        unresolved.truncate(20);
+        if !hits.is_empty() || !unresolved.is_empty() {
+            hosts_out.push(json!({ "doc": doc, "missing": missing, "unresolved": unresolved }));
+        }
+    }
+
+    // ④ closure：桌面没有「最近编译单」内存态 ⇒ 恒交零编译会话那支（与扩展壳 lastJobInfo()=null 同支同形）
+    let closure = json!({ "entry": Value::Null, "ok": true, "bindingErrors": [] });
+
+    // ⑤ probe＝D1 同一颗预演核（⛔ 执行）；实参恒 `{}`（扩展壳 probeToolNoExec 同形）；身份＝线上真值 agent/mcp
+    let probe_out: Value = match args.get("probe").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+        None => Value::Null,
+        Some(id) => {
+            let fold = crate::gates::effective(root);
+            let contract = fold.contract.clone();
+            let grants = crate::gates::grants_effective(root, &contract);
+            let dt = DESKTOP_TOOLS.iter().find(|d| d.id == id);
+            let required: Vec<&str> = crate::gates::mcp_required(id).iter().map(|s| s.as_str()).collect();
+            let props: Option<Value> = dt.and_then(|d| (d.schema)().get("properties").cloned());
+            crate::gates::probe(&contract, crate::gates::grant_allows(&grants, "agent", id),
+                dt.is_some(), &required, props.as_ref(), "agent", "mcp", false, id, Some(&json!({})))
+        }
+    };
+
+    // ⑥ verdicts 聚合（B 码表在册，sev 三档；压栈序＝扩展壳逐句镜像，稳定排序后 error→warn→info）
+    let mut verdicts: Vec<Value> = Vec::new();
+    let mut info: Vec<Value> = Vec::new();
+    for (path, why) in &malformed {
+        verdicts.push(json!({ "id": "B2", "sev": "error", "what": "配置表坏了（整层失效）", "where": path,
+            "nextTool": "(人类)在编辑器里改这份 json", "nextArgs": why }));
+    }
+    for pe in &parse_errors {
+        verdicts.push(json!({ "id": "B3", "sev": "error", "what": ".djs 解析失败（画布会拒开）", "where": pe["path"],
+            "nextTool": "res.parseFile", "nextArgs": { "path": pe["path"] } }));
+    }
+    for h in &hosts_out {
+        let doc = h["doc"].as_str().unwrap_or("");
+        let missing_len = h["missing"].as_array().map(|a| a.len()).unwrap_or(0);
+        if missing_len > 0 {
+            verdicts.push(json!({ "id": "B1", "sev": "error", "what": format!("{missing_len} 个子部件实例未录入绑定（R152 编译会拦）"), "where": doc,
+                "nextTool": "bindings.complete", "nextArgs": { "doc": doc } }));
+        }
+        for u in h["unresolved"].as_array().cloned().unwrap_or_default() {
+            let key = u["key"].as_str().unwrap_or("");
+            let inst = key.rfind("::").map(|i| &key[i + 2..]).unwrap_or(key);
+            verdicts.push(json!({ "id": "B4", "sev": "warn", "what": format!("绑定记录对不上：{}→{}", key, u["value"].as_str().unwrap_or("")), "where": doc,
+                "nextTool": "bindings.explain", "nextArgs": { "doc": doc, "instance": inst } }));
+        }
+    }
+    // B5：closure.bindingErrors 逐条（桌面恒空＝循环体不进；镜像留档＝那支一旦有内容就走这里）
+    for be in closure["bindingErrors"].as_array().cloned().unwrap_or_default().into_iter().take(30) {
+        let s = be.as_str().unwrap_or("");
+        verdicts.push(json!({ "id": "B5", "sev": "error", "what": s.chars().take(200).collect::<String>(),
+            "where": closure["entry"].as_str().unwrap_or(""), "nextTool": "bindings.explain", "nextArgs": s }));
+    }
+    info.push(json!({ "id": "I0", "sev": "info", "what": format!("扫描面：verilog {} 颗 / 沙盒 {} 颗（宿主预算 {}{}）",
+        vfiles.len(), dfiles.len(), HOST_CAP, if truncated_hosts { "，超出未检——按 dir 分批" } else { "" }) }));
+    for dir_rel in table_dirs.iter().filter(|d| in_dir0(d)) {
+        info.push(json!({ "id": "I1", "sev": "info", "what": "目录层在场配置表", "where": crate::protocol::meta_path(dir_rel),
+            "nextTool": "res.readBindingTables", "nextArgs": { "dir": dir_rel } }));
+    }
+    let sev_rank = |v: &Value| match v["sev"].as_str().unwrap_or("") { "error" => 0u8, "warn" => 1, _ => 2 };
+    verdicts.sort_by(|x, y| sev_rank(x).cmp(&sev_rank(y)));   // sort_by 稳定＝ES2019 Array.prototype.sort 同义
+    let deep = args.get("deep").and_then(|v| v.as_bool()) == Some(true);
+    let info_suppressed = if deep { 0 } else { info.len() };
+    let mut all = verdicts;
+    if deep { all.extend(info); }
+    let total = all.len();
+
+    let scanned = vfiles.len() + std::cmp::min(djs_scanned as usize, dfiles.len());
+    let files_out = json!({ "scanned": scanned, "parseErrors": parse_errors });
+    let bindings_out = json!({ "hosts": hosts_out, "truncated": truncated_hosts });
+    let tables_out = json!({ "malformed": malformed.iter().map(|(p, w)| json!({ "path": p, "why": w })).collect::<Vec<Value>>() });
+    let assemble = |verdict_slice: &[Value], capped: bool| -> Value {
+        let mut o = json!({
+            "files": files_out, "bindings": bindings_out, "tables": tables_out,
+            "closure": closure, "probe": probe_out,
+            "verdicts": verdict_slice, "infoSuppressed": info_suppressed, "total": total,
+        });
+        if capped {
+            let n = verdict_slice.len();
+            o.as_object_mut().unwrap().insert("truncated".into(), json!(true));
+            o.as_object_mut().unwrap().insert("note".into(), json!(format!(
+                "verdicts 按 128KB 帽截到 {n} 条（全量 {total} 条——⛔ 当全貌；deep 与 dir 分批收敛）")));
+        }
+        o
+    };
+    // 128KB 帽：二分「带 note/truncated 的那份形状」装得下的最多条数（R238／#170 口径：量的就是交回的那份；
+    // 帽只管 verdicts 这一段——其它段自身超限扩展壳也照交，⛔ 在这里发明第二顶帽）
+    let mut out = assemble(&all, false);
+    if json_bytes(&assemble(&all, true)) > 131072 {
+        let (mut lo, mut hi) = (0usize, total);
+        while lo < hi - 1 {
+            let mid = (lo + hi) / 2;
+            if json_bytes(&assemble(&all[..mid], true)) <= 131072 { lo = mid; } else { hi = mid; }
+        }
+        out = assemble(&all[..lo], true);
+    }
+    Ok(out)
 }
 
 /// JSON 回包的 UTF-8 字节数（＝TS 侧 `jsonUtf8Bytes(JSON.stringify(...))` 同义——键序⛔ 影响长度）。
@@ -1321,6 +1587,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         "bindings.explain" => bindings_explain_json(root, &args),
         "bindings.audit" => bindings_audit_json(root, &args),
         "compile.hierarchy" => compile_hierarchy_json(root, &args),
+        "project.doctor" => project_doctor_json(root, &args),
         // 写面（`side_effects≠none`）那几颗：实体在 protocol 那几颗（与 RPC 桥同一实现体），经宿主分发（R163-C）。
         // ⚠ 这颗 or-list 与注册表**分家过一次**：R250 加 `sys.exec` 时只补了 `TauriHost::write_tool` 那条臂（384 行），
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
@@ -2354,7 +2621,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 21, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-21 颗 circuits.list/res.*/compile.*/bindings.explain+audit");
+        assert_eq!(tools.len(), 22, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-21 颗 circuits.list/res.*/compile.*/bindings.explain+audit；第 22 颗 project.doctor");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -2698,6 +2965,142 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// 第一梯队 10/15（project.doctor）：聚合层逐段钉——① .djs 体检（坏 JSON）；② 表形状三格
+    /// （坏 JSON／顶层非对象／circuits 非数组）；③ missing＝audit 内核原名册＋unresolved 现核
+    /// （「模块不在定义档」格＋聚合口径逐宿主核全链：adder.v 也被根表那条扫到）；④ closure 恒零编译会话支；
+    /// ⑤ probe＝gates::probe 同尺（ready／blocked／未登记三格）；⑥ 排序 error→warn→info、deep 收展、
+    /// dir 过滤（含 dirRel 谓词的根层排除）、穿越拒。反向自证：摘臂＝分发尺红；名册差颗＝faces 尺红；
+    /// 判据错（漏格/错序/收展反）＝本格红。
+    #[test]
+    fn project_doctor_aggregates_the_five_engines() {
+        let root = std::env::temp_dir().join(format!("vv-pdoc-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        std::fs::create_dir_all(root.join("sub2")).unwrap();
+        std::fs::create_dir_all(root.join("sub3")).unwrap();
+        std::fs::write(root.join("top.v"), "module top; adder a1(); endmodule\n").unwrap();
+        std::fs::write(root.join("adder.v"), "module adder; endmodule\n").unwrap();
+        // 绑定键写的是实例名 a1 而解析器眼里是模块名 adder ⇒ missing(adder) 与 unresolved(a1) 两格同框
+        std::fs::write(root.join(".verilogviz.json"), r#"{"circuits":[],"bindings":{"top.v::a1":"adder.v"}}"#).unwrap();
+        std::fs::write(root.join("bad.djs"), "not json").unwrap();
+        std::fs::write(root.join("sub").join(".verilogviz.json"), "{broken").unwrap();
+        std::fs::write(root.join("sub2").join(".verilogviz.json"), "123").unwrap();
+        std::fs::write(root.join("sub3").join(".verilogviz.json"), r#"{"circuits":{}}"#).unwrap();
+        let fire = |args: &str| -> Value {
+            serde_json::from_str(&handle_line(&root, &format!(r#"{{"id":1,"tool":"project.doctor","args":{args}}}"#), &mut fake(true))).unwrap()
+        };
+        let out = fire("{}");
+        assert_eq!(out["ok"], json!(true), "{}", out);
+        let r = &out["result"];
+        // 顶层键集＝名册那八颗（帽不咬时 ⛔ 多 truncated/note——条件支缺席也是证据）
+        let mut keys: Vec<&str> = r.as_object().unwrap().keys().map(|s| s.as_str()).collect();
+        keys.sort();
+        assert_eq!(keys, vec!["bindings", "closure", "files", "infoSuppressed", "probe", "tables", "total", "verdicts"], "回包键集: {r}");
+        // ① .djs 体检：坏 JSON 进 parseErrors（line 恒 null＝与扩展壳同形；msg 引擎原生串⛔ 钉字面）
+        let pe = r["files"]["parseErrors"].as_array().unwrap();
+        assert_eq!(pe.len(), 1);
+        assert_eq!(pe[0]["path"], json!("bad.djs"));
+        assert!(pe[0]["line"].is_null());
+        assert!(pe[0]["msg"].as_str().unwrap_or("").len() > 3, "引擎原生错误串要在场: {}", pe[0]);
+        assert_eq!(r["files"]["scanned"], json!(3), "2 颗 .v ＋ 1 颗 .djs");
+        // ② 表形状三格（目录序＝fs 原生序 ⇒ 按 path 排序后比）
+        let mut mal: Vec<(String, String)> = r["tables"]["malformed"].as_array().unwrap().iter()
+            .map(|m| (m["path"].as_str().unwrap().to_string(), m["why"].as_str().unwrap().to_string())).collect();
+        mal.sort();
+        assert_eq!(mal.len(), 3, "{}", r["tables"]);
+        assert_eq!(mal[0].0, "sub/.verilogviz.json"); assert!(mal[0].1.starts_with("JSON 解析失败："), "{}", mal[0].1);
+        assert_eq!(mal[1], ("sub2/.verilogviz.json".to_string(), "顶层不是对象".to_string()));
+        assert_eq!(mal[2], ("sub3/.verilogviz.json".to_string(), "circuits 不是数组".to_string()));
+        // ③ bindings：missing/unresolved 两格＋逐宿主核全链（bad.djs 也是宿主——dfiles 进 hosts，链上同一条照样核）
+        let hosts = r["bindings"]["hosts"].as_array().unwrap();
+        assert_eq!(hosts.len(), 3, "top.v（missing+unresolved）＋adder.v 与 bad.djs（同一条根表记录也被核到）: {}", r["bindings"]);
+        let top_h = hosts.iter().find(|h| h["doc"] == json!("top.v")).unwrap();
+        assert_eq!(top_h["missing"], json!(["adder"]), "模块名 adder 未录入（audit 内核原名册）");
+        assert_eq!(top_h["unresolved"][0]["key"], json!("top.v::a1"));
+        assert_eq!(top_h["unresolved"][0]["value"], json!("adder.v"));
+        assert_eq!(top_h["unresolved"][0]["why"], json!("文件里没有模块「a1」（它定义的是：adder）"), "与 explain 终点同判据");
+        for other in ["adder.v", "bad.djs"] {
+            let h = hosts.iter().find(|h| h["doc"] == json!(other)).unwrap();
+            assert_eq!(h["missing"], json!([]));
+            assert_eq!(h["unresolved"].as_array().unwrap().len(), 1, "聚合口径＝逐宿主核**全链**（别档前缀键也现核＝扩展壳同支）");
+        }
+        assert_eq!(r["bindings"]["truncated"], json!(false));
+        // ④ closure：桌面恒交零编译会话支（如实——没有 lastJobInfo 内存态）
+        assert_eq!(r["closure"], json!({ "entry": Value::Null, "ok": true, "bindingErrors": [] }));
+        // ⑤ probe 三格：缺省 null／ready／blocked（缺必填）／未登记
+        assert!(r["probe"].is_null());
+        let pr = fire(r#"{"probe":"sys.listTools"}"#);
+        assert_eq!(pr["result"]["probe"]["verdict"], json!("ready"), "{}", pr["result"]["probe"]);
+        let pw = fire(r#"{"probe":"fs.writeTextFile"}"#);
+        assert_eq!(pw["result"]["probe"]["id"], json!("fs.writeTextFile"));
+        assert_eq!(pw["result"]["probe"]["requiresApproval"], json!(true));
+        assert_eq!(pw["result"]["probe"]["missingArgs"], json!(["uri", "content"]), "probe 恒带空实参（扩展壳 probeToolNoExec 同形）");
+        assert_eq!(pw["result"]["probe"]["verdict"], json!("blocked"));
+        let pg = fire(r#"{"probe":"ghost.tool"}"#);
+        assert_eq!(pg["result"]["probe"]["verdict"], json!("blocked"));
+        assert!(pg["result"]["probe"]["blockers"].as_array().unwrap().iter().any(|b| b.as_str().unwrap_or("").contains("未登记")), "{}", pg["result"]["probe"]);
+        // ⑥ verdicts：排序 error→warn＋同级保压栈序＋info 收拢计数
+        let vs = r["verdicts"].as_array().unwrap();
+        let ids: Vec<&str> = vs.iter().map(|v| v["id"].as_str().unwrap()).collect();
+        assert_eq!(ids, vec!["B2", "B2", "B2", "B3", "B1", "B4", "B4", "B4"], "排序与压栈序: {ids:?}");
+        assert_eq!(r["total"], json!(8));
+        assert_eq!(vs[4]["what"], json!("1 个子部件实例未录入绑定（R152 编译会拦）"));
+        assert_eq!(vs[4]["nextTool"], json!("bindings.complete"));
+        assert_eq!(vs[4]["nextArgs"], json!({ "doc": "top.v" }));
+        let b4_top = vs.iter().find(|v| v["id"] == json!("B4") && v["nextArgs"]["doc"] == json!("top.v")).unwrap();
+        assert_eq!(b4_top["what"], json!("绑定记录对不上：top.v::a1→adder.v"));
+        assert_eq!(b4_top["nextTool"], json!("bindings.explain"));
+        assert_eq!(b4_top["nextArgs"], json!({ "doc": "top.v", "instance": "a1" }), "nextArgs.instance＝键的 :: 后缀");
+        assert_eq!(vs[3]["nextArgs"], json!({ "path": "bad.djs" }));
+        assert_eq!(r["infoSuppressed"], json!(5), "I0＋四层表（根/sub/sub2/sub3）");
+        // deep:true ⇒ info 展开、收拢计数归零
+        let deep = fire(r#"{"deep":true}"#);
+        assert_eq!(deep["result"]["total"], json!(13), "8＋5 颗 info");
+        assert_eq!(deep["result"]["infoSuppressed"], json!(0));
+        let dv = deep["result"]["verdicts"].as_array().unwrap();
+        assert_eq!(dv[8]["id"], json!("I0"));
+        assert!(dv[8]["what"].as_str().unwrap().contains("扫描面：verilog 2 颗 / 沙盒 1 颗（宿主预算 60）"), "{}", dv[8]["what"]);
+        assert_eq!(dv[9]["id"], json!("I1"));
+        // dir 过滤：只有 sub 子树进射程；dirRel 谓词的根层排除（inDir0 镜像：'' ⛔ 算 dirF 前缀）
+        let sub_only = fire(r#"{"dir":"sub"}"#);
+        let sr = &sub_only["result"];
+        assert_eq!(sr["files"]["scanned"], json!(0));
+        assert_eq!(sr["tables"]["malformed"].as_array().unwrap().len(), 1);
+        assert_eq!(sr["bindings"]["hosts"], json!([]));
+        assert_eq!(sr["total"], json!(1));
+        assert_eq!(sr["infoSuppressed"], json!(2), "I0＋I1(sub)；根层 ⛔ 在 dirRel 谓词里（镜像 inDir0）");
+        // dir 穿越拒（relOrBadArgs 同规）
+        let esc = fire(r#"{"dir":"../outside"}"#);
+        assert_eq!(esc["code"], json!("BAD_ARGS"), "dir 穿越必须拒: {esc}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// 第一梯队 10/15 附格（project.doctor 的 128KB 帽）：20 颗 4KB 键值的未决记录 ⇒ verdicts 段超帽，
+    /// 二分截到 0 条也照交（bindings 段自身已超帽——帽只管 verdicts 段，扩展壳同形，⛔ 发明第二顶帽）。
+    /// 钉：truncated/note 只在真截时在场、note 的截数＝实交条数、total 仍报全量。
+    #[test]
+    fn project_doctor_verdicts_cap_binary_searches_under_128kb() {
+        let root = std::env::temp_dir().join(format!("vv-pdoc-cap-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("top.v"), "module top; endmodule\n").unwrap();
+        let mut bindings = String::new();
+        for i in 0..20 {
+            if i > 0 { bindings.push(','); }
+            bindings.push_str(&format!("\"{}{}\":\"{}.v\"", "k".repeat(4000), i, "z".repeat(4000)));
+        }
+        std::fs::write(root.join(".verilogviz.json"), format!(r#"{{"circuits":[],"bindings":{{{bindings}}}}}"#)).unwrap();
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"project.doctor","args":{}}"#, &mut fake(true))).unwrap();
+        assert_eq!(out["ok"], json!(true), "{}", out);
+        let r = &out["result"];
+        assert_eq!(r["total"], json!(20), "全量条数照样报（⛔ 把截断当全貌）");
+        assert_eq!(r["truncated"], json!(true));
+        let n = r["verdicts"].as_array().unwrap().len();
+        assert_eq!(n, 0, "bindings 段（同源 20 条≈164KB）已超帽 ⇒ 二分落 0: {}", r["verdicts"]);
+        let note = r["note"].as_str().unwrap();
+        assert!(note.starts_with("verdicts 按 128KB 帽截到 0 条（全量 20 条——⛔ 当全貌；deep 与 dir 分批收敛）"), "{note}");
+        // 反向钉：帽不咬时这两颗键⛔ 在场（小fixture 主格已钉键集，这里再看一眼同fixture 的 deep 支也不该有）
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// R229／#125：注册表的**读写切分**从此由这颗臂量，⛔ 再让注释当那本账。
     /// 起因＝#125 那批"源码注释里的叙述性颗数"逐颗定性：八颗「现读 N 颗」里七颗站得住
     /// （四颗明写是历史／反事实，三颗那颗数已有尺或类型层背书），剩下这一族数是**死数字**——
@@ -2707,7 +3110,7 @@ mod tests {
     fn registry_read_write_split_is_measured_not_narrated() {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
-        assert_eq!(read, 14, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 五颗＋compile.closure/hierarchy＋bindings.explain/audit）");
+        assert_eq!(read, 15, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 五颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor）");
         assert_eq!(write, 7, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
@@ -3311,7 +3714,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 21, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋bindings.explain/audit＋compile.hierarchy）");
+        assert_eq!(ids.len(), 22, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋bindings.explain/audit＋compile.hierarchy＋project.doctor）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());

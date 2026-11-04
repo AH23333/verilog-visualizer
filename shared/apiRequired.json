@@ -213,6 +213,7 @@
     ],
     "compile.hierarchy": [
       "entry"
-    ]
+    ],
+    "project.doctor": []
   }
 }
