@@ -21,6 +21,8 @@ pub enum AgentBackend {
     Mock,
     Aider,
     Claude,
+    /// Agent 地基线（批①）：opencode 引擎（sidecar 长驻管理面在 agent_oc.rs——⛔ 每轮一进程那套）
+    Opencode,
 }
 
 #[derive(Clone)]
@@ -68,6 +70,10 @@ pub fn agent_posture(backend: &AgentBackend, cfg: &AgentConfig) -> Posture {
         // aider 的 `--yes-always` 就是"改动全部自动同意"，且它⛔ 接我们的桥
         AgentBackend::Aider => Posture { mode: "--yes-always".to_string(), requested, unknown: !known, gated: false },
         AgentBackend::Mock => Posture { mode: "n/a".to_string(), requested, unknown: false, gated: true },
+        // opencode 的闸＝sidecar 注入的 permission 配置（计划 §1.5：项目内 allow／项目外 ask／doom_loop ask）。
+        // gated=true＝有闸——但闸的主人是 opencode 引擎⛔ 是我们，上屏那句要如实说（⛔ 冒充"改动进门禁账"）。
+        // 配置注入失败＝sidecar 不起（fail 事件原句上屏），⛔ 裸奔默认配置。
+        AgentBackend::Opencode => Posture { mode: "opencode-managed".to_string(), requested, unknown: false, gated: true },
     }
 }
 
@@ -120,6 +126,7 @@ impl AgentBackend {
             AgentBackend::Mock => "mock",
             AgentBackend::Aider => "aider",
             AgentBackend::Claude => "claude",
+            AgentBackend::Opencode => "opencode",
         }
     }
 
@@ -138,6 +145,7 @@ impl AgentBackend {
             "mock" => Some(AgentBackend::Mock),
             "aider" => Some(AgentBackend::Aider),
             "claude" => Some(AgentBackend::Claude),
+            "opencode" => Some(AgentBackend::Opencode),
             _ => None,
         }
     }
@@ -290,6 +298,9 @@ pub fn executable_for(backend: &AgentBackend, lookup: impl Fn(&str) -> Option<St
         AgentBackend::Mock => ("VV_NODE", "node"),
         AgentBackend::Aider => ("VV_AIDER_BIN", "aider"),
         AgentBackend::Claude => ("VV_CLAUDE_BIN", "claude"),
+        // ⛔ 这颗是 sidecar 内部解析序的**对外镜像**（真 spawn 在 sidecar 里——opencode 臂
+        // 由 Rust 起 node 而非 opencode 本体）；名册 availability 吃的是 bin/envKey 两颗字段。
+        AgentBackend::Opencode => ("VV_OPENCODE_BIN", "opencode"),
     };
     lookup(key)
         .map(|s| s.trim().to_string())
@@ -299,7 +310,8 @@ pub fn executable_for(backend: &AgentBackend, lookup: impl Fn(&str) -> Option<St
 
 /// claude 默认可用（R161·agent 走统一调用层）：spawn mcp 子进程——先取打包 resource 的
 /// `mcp/mcp-server.cjs`，dev 态退仓库 `../mcp/mcp-server.cjs`；两处都没有＝无桥裸跑（console 留痕，不上屏）。
-fn mcp_server_path(app: &AppHandle) -> Option<PathBuf> {
+/// pub(crate)：Agent 地基线 opencode 臂（agent_oc.rs）复用同一支路给 sidecar 挂 verilog 工具面。
+pub(crate) fn mcp_server_path(app: &AppHandle) -> Option<PathBuf> {
     if let Ok(dir) = app.path().resource_dir() {
         let p = dir.join("mcp").join("mcp-server.cjs");
         if p.exists() {
@@ -386,7 +398,21 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
         &crate::audit::trace_id(), &json!({}), Some(&posture_note(cfg.backend.id(), &posture, raw_cli)),
         "desktop", "ui");
 
+    // Agent 地基线（批①）：opencode 臂⛔ 走「每轮一进程」那套（会话活在长驻 server 里）——
+    // 管理面独立成 agent_oc.rs；上屏一句真话（闸与工具的主人是 opencode 引擎）后转调。
+    // 账照上面那行落（posture 四键两壳同形），⛔ 为这颗臂另开账格式。
+    if matches!(cfg.backend, AgentBackend::Opencode) {
+        let sid = session_id.clone();
+        let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
+            "sessionId": sid, "type": "text",
+            "text": "opencode 引擎驱动（Agent 地基线）：工具回路与权限由 opencode 管理——项目内读写默认允许、项目外改动弹审批浮卡（仅这次/本会话/拒绝）；verilog 工具面经 MCP 桥常开挂载。会话长驻（sidecar 若重启＝上下文丢失，那会如实上屏）。",
+        }}));
+        crate::agent_oc::run(app, cwd, args);
+        return;
+    }
+
     let (cmd, cmd_args, api_key_env): (String, Vec<String>, Option<String>) = match cfg.backend {
+        AgentBackend::Opencode => unreachable!("opencode 臂已在上方分支转调 agent_oc——走不到这里"),
         AgentBackend::Mock => {
             let script = mock_script(&app).to_string_lossy().to_string();
             (
@@ -611,10 +637,15 @@ mod tests {
         assert_eq!(executable_for(&AgentBackend::Claude, unset), "claude");
         assert_eq!(executable_for(&AgentBackend::Aider, unset), "aider");
         assert_eq!(executable_for(&AgentBackend::Mock, unset), "node");
+        assert_eq!(executable_for(&AgentBackend::Opencode, unset), "opencode");
         // 环境变量认得（键名与扩展壳 `agentRuntime.ts` 那三颗同名，等式由 tauriMirror 那颗新尺钉）。
         assert_eq!(
             executable_for(&AgentBackend::Claude, |k| if k == "VV_CLAUDE_BIN" { Some("D:/tools/claude.exe".to_string()) } else { None }),
             "D:/tools/claude.exe"
+        );
+        assert_eq!(
+            executable_for(&AgentBackend::Opencode, |k| if k == "VV_OPENCODE_BIN" { Some("D:/tools/opencode.exe".to_string()) } else { None }),
+            "D:/tools/opencode.exe"
         );
         // 空串／纯空白＝按"没设"处理：把 "" 送进 `Command::new` 是 ENOENT，而用户想说的是"清空"——两种都不是好下落。
         assert_eq!(executable_for(&AgentBackend::Aider, |_| Some("   ".to_string())), "aider");
@@ -651,6 +682,8 @@ mod tests {
         assert!(!ungated_without_consent(&picked, &cfg(AgentBackend::Aider, None)), "面板亲手选过的照旧直跑");
         assert!(!ungated_without_consent(&none, &cfg(AgentBackend::Claude, None)), "claude 默认档位有闸＝⛔ 追问");
         assert!(!ungated_without_consent(&none, &cfg(AgentBackend::Mock, None)), "mock 有闸＝⛔ 追问");
+        assert!(!ungated_without_consent(&none, &cfg(AgentBackend::Opencode, None)),
+            "opencode 的闸＝sidecar 注入配置（gated=true）＝⛔ 追问；注入失败＝sidecar 不起，⛔ 裸奔默认配置");
         assert!(ungated_without_consent(&none, &cfg(AgentBackend::Claude, Some("bypassPermissions"))),
             "档里把 claude 写成 bypassPermissions 同样是替用户点头（⛔ 只挡 aider 一条路）");
         assert!(!ungated_without_consent(&none, &cfg(AgentBackend::Claude, Some("noSuchMode"))),
@@ -678,6 +711,8 @@ mod tests {
             "backend=claude mode=bypassPermissions gated=false nativeTools=true");
         assert_eq!(note(AgentBackend::Aider, None), "backend=aider mode=--yes-always gated=false nativeTools=true");
         assert_eq!(note(AgentBackend::Mock, None), "backend=mock mode=n/a gated=true nativeTools=false");
+        // Agent 地基线批①：opencode 臂＝注入配置管的闸（gated=true），原生工具面由 opencode 自己管（nativeTools=false）。
+        assert_eq!(note(AgentBackend::Opencode, None), "backend=opencode mode=opencode-managed gated=true nativeTools=false");
         // 拼错的档位：回落 default（有闸），但用户写的**原文**照实说出来——只报"用了 default"＝那道闸看着像⛔ 存在。
         assert_eq!(note(AgentBackend::Claude, Some("yolo")),
             "backend=claude mode=default gated=true nativeTools=true permissionMode⛔ 认识(yolo)");
@@ -708,8 +743,9 @@ mod tests {
         let table: Value = serde_json::from_str(AGENT_BACKENDS_JSON).expect("shared/agentBackends.json ⛔ 是合法 json");
         let cases = table.get("availabilityCases").and_then(|v| v.as_array()).cloned().unwrap_or_default();
         assert!(cases.len() >= 4, "夹具案数掉到 4 以下＝这把尺在静默空跑（拿到 0 个案也算绿）");
-        // 名册颗数也钉一下：三颗是两壳那张可执行表的下界（`executable_for` 少一颗就 spawn 不起来）。
-        assert_eq!(backends_table().len(), 3, "后端名册颗数漂了＝面板、`executable_for`、扩展壳那张表要一起改");
+        // 名册颗数也钉一下：四颗是两壳那张可执行表的下界（`executable_for` 少一颗就 spawn 不起来）。
+        // Agent 地基线批①名册加员 opencode（shared/agentBackends.json 的 $comment 同步）。
+        assert_eq!(backends_table().len(), 4, "后端名册颗数漂了＝面板、`executable_for`、扩展壳那张表要一起改");
 
         for case in &cases {
             let name = case.get("name").and_then(|v| v.as_str()).unwrap_or("?");
@@ -748,7 +784,7 @@ mod tests {
         assert_eq!(r["model"], json!("sonnet"));
         assert_eq!(r["apiKeyPresent"], json!(true));
         assert!(!r.to_string().contains("sk-secret"), "⛔ 把密钥值交进 status（与 argsDigest 同一条底线：形状可记，原值⛔）");
-        assert!(r["rows"].as_array().map(|a| a.len() == 3).unwrap_or(false), "rows ⛔ 是名册那三颗＝面板没东西可列");
+        assert!(r["rows"].as_array().map(|a| a.len() == 4).unwrap_or(false), "rows ⛔ 是名册那四颗＝面板没东西可列");
         assert_eq!(readout_of(None)["backend"], json!("mock"), "⛔ 人配置过的壳要报默认那颗，⛔ 交 null／空串让面板自己猜");
     }
 }

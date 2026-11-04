@@ -105,10 +105,11 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(rsProd, '窗口控制 command 本体（三颗操作各答各的错）').toContain('#[tauri::command]\nfn vvh_window_control(window: tauri::WebviewWindow, op: String) -> Result<(), String> {');
     expect(rsProd, '三颗操作的分发（minimize/maximize[含还原]）').toContain('"minimize" => window.minimize()');
     expect(rsProd).toContain('"close" => window.close()');
-    // 五颗一起挂进 handler 名册（挂了 command 而忘进 generate_handler＝按钮点了没反应）。
-    expect(rsProd, '挂进 handler 名册').toContain('generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control, swap_project_root]');
+    // 七颗一起挂进 handler 名册（挂了 command 而忘进 generate_handler＝按钮点了没反应）。
+    // Agent 地基线批①加员两颗（agent_oc_reply/agent_oc_abort＝opencode 审批应答与真停止，本体在 agent_oc.rs）。
+    expect(rsProd, '挂进 handler 名册').toContain('generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control, swap_project_root, agent_oc::agent_oc_reply, agent_oc::agent_oc_abort]');
     // command 面 ⛔ 混进 RPC 名册（名册是两壳镜像的对账锁——桌面本地窗操作进名册＝VS Code 那头被迫答"不支持"）。
-    for (const c of ['vvh_open_project', 'vvh_recent_projects', 'vvh_window_control']) {
+    for (const c of ['vvh_open_project', 'vvh_recent_projects', 'vvh_window_control', 'agent_oc_reply', 'agent_oc_abort']) {
       expect(protoProd.includes(c), `${c} 混进了 protocol.rs 的 RPC 名册`).toBe(false);
     }
     // 原生菜单退役反钉（decorations off 后没地方住——自绘菜单与原生菜单双栏叠罗汉）。

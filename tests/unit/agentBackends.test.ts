@@ -22,8 +22,9 @@ const table = JSON.parse(readFileSync(join(REPO, 'shared', 'agentBackends.json')
 const asEnv = (o: Record<string, string>): NodeJS.ProcessEnv => ({ ...o } as NodeJS.ProcessEnv);
 
 describe('agent 后端名册与可用性（R200／#115；R344 后＝shared 层单侧证人）', () => {
-  it('名册三颗齐备，且与名册逐颗相等（⛔ 第二份名册）', () => {
-    expect(AGENT_BACKENDS.length, '名册颗数漂了＝面板、桌面那张可执行表要一起改').toBe(3);
+  it('名册四颗齐备，且与名册逐颗相等（⛔ 第二份名册）', () => {
+    // Agent 地基线批①名册加员 opencode（3→4）；桌面那头由 cargo 同尺钉（agent.rs 颗数断言）。
+    expect(AGENT_BACKENDS.length, '名册颗数漂了＝面板、桌面那张可执行表要一起改').toBe(4);
     expect(table.backends.map((b) => b.id).sort(), 'JSON 与 TS 读到的不是同一份？').toEqual([...AGENT_BACKENDS.map((b) => b.id)].sort());
     for (const b of table.backends) {
       for (const k of ['id', 'label', 'envKey', 'bin', 'why'] as const) {

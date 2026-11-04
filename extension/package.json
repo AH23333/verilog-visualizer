@@ -899,14 +899,16 @@
           "enum": [
             "mock",
             "aider",
-            "claude"
+            "claude",
+            "opencode"
           ],
           "default": "mock",
           "markdownDescription": "%vv.config.verilogViz.agent.backend%",
           "enumItemLabels": [
             "%vv.config.verilogViz.agent.backend.label0%",
             "%vv.config.verilogViz.agent.backend.label1%",
-            "%vv.config.verilogViz.agent.backend.label2%"
+            "%vv.config.verilogViz.agent.backend.label2%",
+            "%vv.config.verilogViz.agent.backend.label3%"
           ]
         },
         "verilogViz.agent.allowShell": {

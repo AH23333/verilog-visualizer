@@ -65,9 +65,9 @@ export const VV_SPECS: readonly VVSpec[] = [
   { key: 'sandbox.simSpeedMs', section: 'sandbox', type: 'number', def: 10, min: 5, max: 200 },
   { key: 'sandbox.foldConstants', section: 'sandbox', type: 'boolean', def: true },
   { key: 'bindings.policy', section: 'bindings', type: 'string', def: 'auto', enumOf: ['auto', 'strict'] },
-  // R200／#115 后半：那颗"现在哪颗后端在答"从今往后有一份主人。名单与 `shared/agentBackends.json` 那三颗 id 同串
-  // （`tauriMirror` 的 ①-k 钉这条等式——两壳各列一份后端名册正是 #139 吃过的那次分家）。
-  { key: 'agent.backend', section: 'agent', type: 'string', def: 'mock', enumOf: ['mock', 'aider', 'claude'] },
+  // R200／#115 后半：那颗"现在哪颗后端在答"从今往后有一份主人。名单与 `shared/agentBackends.json` 那几颗 id 同串
+  // （`tauriMirror` 的 ①-k 钉这条等式——两壳各列一份后端名册正是 #139 吃过的那次分家；Agent 地基线批①加员 opencode）。
+  { key: 'agent.backend', section: 'agent', type: 'string', def: 'mock', enumOf: ['mock', 'aider', 'claude', 'opencode'] },
   // R252／#177 前半：T3 逐项开关（AGENT_ARCH_DECISION §10.3「穿透开关即规则配置」的兑现）。默认 false＝逃生舱锁着；
   // 每一枪 sys.exec 在两壳都**现读**这颗（R242/#174 口径：⛔ 拿启动旧快照当真值）——改了 settings 下一枪就变脸。
   { key: 'agent.allowShell', section: 'agent', type: 'boolean', def: false },

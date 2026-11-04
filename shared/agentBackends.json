@@ -25,6 +25,14 @@
       "bin": "claude",
       "always": false,
       "why": "Anthropic CLI，要本机 PATH 里有（或设了 VV_CLAUDE_BIN）＋密钥；这个后端的原生写面在本产品里按许可档收窄"
+    },
+    {
+      "id": "opencode",
+      "label": "opencode（Agent 地基线）",
+      "envKey": "VV_OPENCODE_BIN",
+      "bin": "opencode",
+      "always": false,
+      "why": "Agent 地基线主运行时：serve 模式长驻会话＋真工具回路＋权限三档；本机 PATH 有 opencode（pnpm 装 opencode-ai 或设 VV_OPENCODE_BIN）才给选"
     }
   ],
   "$casesComment": "成对判的那张夹具（R200／#115）：两壳各吃这一份跑同一批案（扩展壳＝tests/unit/agentBackends.test.ts，桌面＝cargo agent::tests::backend_availability_matches_the_shared_owner）。exists＝'这台机器上存在这些路径'，其余一律按不存在。⚠ 路径一律写成 `目录 + '/' + 文件名`——拼接形状由那颗主人定（TS 与 Rust 都按 '/' 拼；Windows 的 fs 也认正斜杠），案里用反斜杠会让两壳跑出两种答案而那颗对账⛔ 说话。",
@@ -33,6 +41,8 @@
     { "name": "PATH 里有 node 与 aider ⇒ mock+aider 可选，claude 不可选", "env": {}, "path": "/usr/local/bin:/opt/bin", "sep": ":", "exists": ["/usr/local/bin/node", "/opt/bin/aider"], "expect": ["mock", "aider"] },
     { "name": "env 覆盖指到别处⇒看那儿，PATH 里有同名也不算（那颗覆盖是决定性的）", "env": { "VV_CLAUDE_BIN": "/opt/claude-alias" }, "path": "/usr/local/bin", "sep": ":", "exists": ["/usr/local/bin/claude", "/opt/claude-alias"], "expect": ["claude"] },
     { "name": "env 覆盖指到不存在的文件⇒这颗不可选（⛔ 回落 PATH 再选上）", "env": { "VV_AIDER_BIN": "/nope/aider" }, "path": "/usr/local/bin", "sep": ":", "exists": ["/usr/local/bin/node", "/usr/local/bin/aider"], "expect": ["mock"] },
-    { "name": "Windows 要按后缀找（node.exe / aider.cmd），裸名字不在场", "env": {}, "path": "C:\\tools;D:\\bin", "sep": ";", "windows": true, "exists": ["C:\\tools/node.exe", "D:\\bin/aider.cmd"], "expect": ["mock", "aider"] }
+    { "name": "Windows 要按后缀找（node.exe / aider.cmd），裸名字不在场", "env": {}, "path": "C:\\tools;D:\\bin", "sep": ";", "windows": true, "exists": ["C:\\tools/node.exe", "D:\\bin/aider.cmd"], "expect": ["mock", "aider"] },
+    { "name": "PATH 里有 opencode ⇒ 地基线后端可选（其余不在场）", "env": {}, "path": "/usr/local/bin", "sep": ":", "exists": ["/usr/local/bin/opencode"], "expect": ["opencode"] },
+    { "name": "VV_OPENCODE_BIN 覆盖是决定性的（PATH 里的同名⛔ 抢戏）", "env": { "VV_OPENCODE_BIN": "/opt/oc-custom" }, "path": "/usr/local/bin", "sep": ":", "exists": ["/usr/local/bin/opencode", "/opt/oc-custom"], "expect": ["opencode"] }
   ]
 }
