@@ -44,7 +44,7 @@ import { showInput, showConfirm, type ConfirmBoxOptions } from './quickInput/qui
 import { bridgeChildrenOf, bridgeCopyPath, bridgeCreateFile, bridgeCreateFolder, bridgeNewDoc, bridgeRenamePath, bridgeDeletePath, bridgeSetDocRole, bridgeMaterializeBindings, bridgeRevealPath } from '../lib/host/desktop';
 import { isBindablePath } from '../../shared/verilogDomain';
 import { parentDir } from '../lib/vpath';
-import { relOfUnifiedId } from './explorerTree';
+import { relOfUnifiedId, isDescendantTarget } from './explorerTree';
 
 /** 宿主拒单原文上屏（裁长度——侧栏⛔ 把布局撑破；IdeShell 的 why 同款 160）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
@@ -281,11 +281,15 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
     } catch (e) { flash(t('粘贴目标目录没能读出来：') + why(e)); return; }
     const items: Array<{ label: string; go: () => Promise<unknown> }> = [];
     const srcParents: string[] = [];
+    const blocked: string[] = [];
     for (const p of c.paths) {
       const name = nameOfPath(p);
       if (c.mode === 'cut') {
         const to = dir ? `${dir}/${name}` : name;
         if (to === p) continue;   // 原位剪切粘贴＝no-op（VS Code 同款）。
+        // 审查 N1：⛔ 移进自己/自己子树（拖拽链有 isDescendantTarget 事前禁落，粘贴链旧码没有——
+        // 撞上的是宿主原始 OS 错＝错归因脸）。判据与拖拽同一颗主人（大小写护栏随它）。
+        if (isDescendantTarget(p, dir)) { blocked.push(name); continue; }
         srcParents.push(parentDirOf(p));
         items.push({ label: name, go: () => bridgeRenamePath(p, to) });   // 移动保持原名——撞名＝宿主拒单进收集（⛔ 原名让位）
       } else {
@@ -296,6 +300,7 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
     }
     const failures = await runMany(items, [dir, ...srcParents]);
     if (failures.length > 0) flash(t('有 {n} 颗没能粘贴：', { n: failures.length }) + failures.slice(0, 3).join('；') + (failures.length > 3 ? '…' : ''));
+    else if (blocked.length > 0) flash(t('不能把文件夹移进它自己里面。'));   // 审查 N1：事前拦的实话（沙盒同款现键）
     if (c.mode === 'cut' && clip === c) clip = null;   // 剪切粘贴成后清剪贴板（VS Code 同款；copy 保留）。
   };
 

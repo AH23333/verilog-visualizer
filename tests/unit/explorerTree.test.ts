@@ -5,12 +5,16 @@
  * 恰是最容易回归的地方。纯函数、零 DOM、零桥——本刀⛔ 动产品逻辑。
  */
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   buildExplorerTree, compareExplorerNodes,
   relOfUnifiedLeaf, relOfUnifiedDir, relOfUnifiedId,
   dragTargetPath, isDescendantTarget,
   type ExplorerNode,
 } from '../../src/app/explorerTree';
+
+const REPO = join(__dirname, '..', '..');
 
 describe('统一树三族 id → 根相对路径（R387 契约）', () => {
   it('①叶子 u:<rel>／目录 dir:u:<dir>／诚实注 note:<dir> 各归各截', () => {
@@ -140,5 +144,19 @@ describe('拖拽落点算式与循环护栏（R421／批次⑫-A——UnifiedTre
     // 审查顺带修：大小写无关（Windows 不区分大小写——Sub 拖进 sub 必须拦住）
     expect(isDescendantTarget('Sub', 'sub')).toBe(true);
     expect(isDescendantTarget('Sub', 'sub/Deep')).toBe(true);
+  });
+});
+
+// 审查 N1：剪切粘贴链（ExplorerOps.pasteInto）的「⛔ 移进自己/子树」判据必须接同一颗主人——
+// 旧码只挡原位（to===p），撞上去的是宿主原始 OS 错（错归因脸）。行为钉在宿主侧（protocol.rs
+// 的 C4 测试：renamePath/copyPath 的 dir_into_self）；这颗是 UI 接线的锚（⛔ 只测纯函数不接线的漏法）。
+describe('剪切粘贴的子树拦截接线（审查 N1）', () => {
+  it('pasteInto 的 cut 支走 isDescendantTarget（事前拦＋诚实文案，⛔ 宿主原始 OS 错）', () => {
+    const src = readFileSync(join(REPO, 'src', 'app', 'ExplorerOps.tsx'), 'utf8');
+    const at = src.indexOf('const pasteInto');
+    expect(at, 'pasteInto 没了——本尺的锚要跟着搬').toBeGreaterThan(0);
+    const seg = src.slice(at, at + 1800).split('\n').filter((l) => !l.trimStart().startsWith('//')).join('\n');   // 先抹注释——注释掉判据 ≠ 接上线
+    expect(seg, 'cut 支没落子树判据（拖拽链有、粘贴链漏的那格回来了）').toContain('isDescendantTarget(p, dir)');
+    expect(seg, '被拦的要有一句人话（现成键：不能把文件夹移进它自己里面。）').toContain('不能把文件夹移进它自己里面。');
   });
 });
