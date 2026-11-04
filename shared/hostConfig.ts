@@ -95,6 +95,34 @@ export const VV_WRITE_ONLY: readonly VVWriteOnlySpec[] = [
 
 export type VVWritableSpec = VVSpec | VVWriteOnlySpec;
 
+/**
+ * 批次⑭／§6-B：`window.openFoldersInNewWindow` / `window.openFilesInNewWindow` 两颗的**名册**。
+ *
+ * ⚠ 为什么它们⛔ 进 `VV_SPECS`／`VV_WRITEABLE`：那两张表的格式主人是**编辑器**（`verilogViz.*` 段），
+ * 而桌面壳读写都走宿主 RPC（`getConfig`/`updateConfig`），Rust 侧的镜像表由 `tauriMirror` 钉逐颗相等、
+ * 写面由 `hostWriteFixtures.json` 成对判——往那两张表加一颗而⛔ 同步 `protocol.rs`＝两把闸当场红。
+ * 这两颗住 **VS Code 自家的 `window.` 命名空间**（顶层平名，与 `editor.fontSize` 同一族），⛔ 归
+ * `verilogViz` 折叠表管：两壳的 `getConfig` 对它们是"别人的 namespace"（顶层扫描照旧跳过、⛔ 报"没认"），
+ * 读写各走自家进路（桌面＝`readAnyText`/`writeTextFile` 直改 `.vscode/settings.json` 顶层；
+ * 扩展壳＝`vscode.workspace.getConfiguration('window')`，那颗键在 VS Code 里本就由宿主自家兑现）。
+ * 决策逻辑与保形文本编辑住 `shared/windowOpenMode.ts`（⛔ 在调用点各写一套取舍，同这颗档的老规矩）。
+ */
+export interface VVWindowOpenSpec {
+  key: string;                       // **整颗平名**（带 `window.` 前缀——它⛔ 经 `verilogViz.` 那层）
+  kind: 'folder' | 'file';
+  def: 'on' | 'off' | 'prompt';
+  enumOf: readonly ('on' | 'off' | 'prompt')[];
+}
+
+export const VV_WINDOW_OPEN_MODE: readonly VVWindowOpenSpec[] = [
+  { key: 'window.openFoldersInNewWindow', kind: 'folder', def: 'prompt', enumOf: ['on', 'off', 'prompt'] },
+  { key: 'window.openFilesInNewWindow', kind: 'file', def: 'prompt', enumOf: ['on', 'off', 'prompt'] },
+] as const;
+
+export function findWindowOpenSpec(kind: 'folder' | 'file'): VVWindowOpenSpec {
+  return VV_WINDOW_OPEN_MODE.find((s) => s.kind === kind) as VVWindowOpenSpec;
+}
+
 /** **写面名册**＝折叠名册（16 颗）＋只写不折的那几颗。`updateConfig` 两壳与那张面板都只问这一颗；
  *  ⛔ 在任何一头再列一份键名（#138 那族"三对帽没主人"的设置版），也⛔ 拿那句里的颗数当正文抄（R236 现读：
  *  旧那句在两壳＋契约＋英文表共四处各手打了一遍名册的颗数，名册一变四处一起谎）。 */
