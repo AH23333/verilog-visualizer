@@ -3898,6 +3898,20 @@ fn arg_str_or<'a>(args: &'a Value, key: &str, method: &str, def: &'a str) -> Res
     }
 }
 
+/// 可选布尔实参（缺席＝false；在场必须布尔——search.rs 同款判据）。审查 C3：旧形
+/// `and_then(as_bool).unwrap_or(false)` 把「交来 "yes"／1」静默折 false——writeTextFile/copyPath 的
+/// overwrite 被折后报的是「已在盘上」（错归因：调用方改类型去了，⛔ 改 overwrite 语义）；
+/// agentApproval 的 approved 被折成拒（方向安全，但调用方永远不知道自己打歪了枪）。
+/// RPC 线上 writeTextFile/agentApproval 另有 check_arg_types 名册闸兜底；deskLocal 的 copyPath
+/// ⛔ 在那本册（R368 口径），这颗 reader 是它唯一的一道。
+fn arg_bool(args: &Value, key: &str, method: &str) -> Result<bool, String> {
+    match args.get(key) {
+        None => Ok(false),
+        Some(Value::Bool(b)) => Ok(*b),
+        Some(v) => Err(errf("BAD_ARGS", format!("{method} 的 {key} 要布尔，交来{}", json_shape(v)))),
+    }
+}
+
 /// 批量写面的载荷：缺键／类型不合＝当场拒（旧形 `unwrap_or_default()` 把「没交清单」折成
 /// 「交了零张」，实现体一趟没跑就回 `[]`＝报成功而什么都没做那一族，与 #105 同形）。
 /// 显式 `[]` 照旧收——"这批就是零张"是调用方说得出的真话。
@@ -4139,7 +4153,7 @@ fn write_text_file_at(root: &Path, args: Value) -> Result<Value, String> {
     }
     let rel = api_rel(raw)?;
     let content = args.get("content").and_then(|v| v.as_str()).ok_or_else(|| errf("BAD_ARGS", "writeTextFile 的 content ⛔ 不是字符串"))?;
-    let overwrite = args.get("overwrite").and_then(|v| v.as_bool()).unwrap_or(false);
+    let overwrite = arg_bool(&args, "overwrite", "writeTextFile")?;
     write_text_at(root, &rel, content, overwrite, "writeTextFile")
 }
 
@@ -4845,7 +4859,7 @@ fn children_of_at(root: &Path, args: Value) -> Result<Value, String> {
 fn copy_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
     let from = api_rel(arg_str(&args, "from", "copyPath")?)?;
     let to = api_rel(arg_str(&args, "to", "copyPath")?)?;
-    let overwrite = args.get("overwrite").and_then(|v| v.as_bool()).unwrap_or(false);
+    let overwrite = arg_bool(&args, "overwrite", "copyPath")?;
     if from == to {
         return Err(errf("BAD_REQUEST", format!("copyPath 没拷：from 与 to 是同一颗（{from}）")));
     }
@@ -4983,6 +4997,61 @@ fn set_doc_role_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Valu
     write_json(root, &table_path, &obj)?;
     push("siblings");
     Ok(json!({ "doc": doc, "role": role, "table": meta_path(&dir) }))
+}
+
+/// `circuits.toggle`（2026-11-04 §2.3 第二梯队 1/13，写面第一颗）的桌面实装。
+/// 正本＝扩展壳 `sandboxFiles.ts::togglePartRole`（**根表** `circuits` 排除名单翻面：名单有＝当前电路→翻回部件，
+/// 没有→标为电路）；那一本与 `circuits.list`／扩展壳是同一份盘账。
+/// 但桌面自家画布读的是**目录表 `roles` 正向 map**（`doc_role_of` 头上那段在册偏差）——所以一颗动作翻两本：
+/// 只翻根表＝`circuits.list` 说 circuit 而桌面画布还当 part（同一壳里两把尺互撒谎）；
+/// 只翻 roles＝扩展壳/circuits.list 看不见（契约那颗「名单」没动）。两本都翻＝各自真。
+/// 与扩展壳的两处收紧（在册）：只认 `.djs`＋必须在盘上（与 `set_doc_role_at` 同闸——
+/// 把一颗源码/不在盘的名字写进 circuits 名单＝造垃圾条目；扩展壳那两颗没拦＝它侧的松弛，⛔ 跟）。
+/// R306 分流与四臂同形：本体 root＋push 两参（⛔ AppHandle）；生产壳那一跳由 `circuits_toggle` 补。
+pub(crate) fn circuits_toggle_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
+    let rel = api_rel(arg_str(&args, "uri", "circuits.toggle")?)?;
+    if ext_of(&rel) != "djs" {
+        return Err(errf("BAD_REQUEST", format!(
+            "circuits.toggle 只认画布文档 .djs（收到 {rel}）——部件角色是画布域的身份，源码/文本档⛔ 参与打分")));
+    }
+    refuse_excluded_dirs(&rel, "circuits.toggle", "翻", false)?;
+    if !root.join(&rel).is_file() {
+        return Err(errf("NOT_FOUND", format!("circuits.toggle 没翻：{rel} 不在盘上")));
+    }
+    // ① 根表 circuits（契约那颗「名单」）：有→摘（翻回部件），无→添（标为电路）
+    let (root_table, mut obj) = match load_meta_table(root, "")? {
+        Some((p, o, _)) => (p, o),
+        None => (root.join(meta_path("")), json!({})),
+    };
+    let mut circuits: Vec<Value> = obj.get("circuits").and_then(|c| c.as_array()).cloned().unwrap_or_default();
+    let was_circuit = circuits.iter().any(|v| v.as_str() == Some(rel.as_str()));
+    let is_circuit = !was_circuit;
+    if was_circuit {
+        circuits.retain(|v| v.as_str() != Some(rel.as_str()));
+    } else {
+        circuits.push(Value::String(rel.clone()));
+    }
+    obj["circuits"] = Value::Array(circuits);
+    write_json(root, &root_table, &obj)?;
+    // ② 桌面画布那本 roles（本层表；doc 在根时与①是同一颗档——load_meta_table 现读盘，①的写入已被看见）
+    let dir = dir_rel_of(&rel);
+    let base = rel_from(&dir, &rel);
+    let (table_path, mut dobj) = match load_meta_table(root, &dir)? {
+        Some((p, o, _)) => (p, o),
+        None => (root.join(meta_path(&dir)), json!({})),
+    };
+    let mut roles = dobj.get("roles").and_then(|r| r.as_object()).cloned().unwrap_or_default();
+    roles.insert(base, Value::String(if is_circuit { "circuit" } else { "part" }.to_string()));
+    dobj["roles"] = Value::Object(roles);
+    write_json(root, &table_path, &dobj)?;
+    push("siblings");
+    push("bindingsChanged");
+    Ok(json!({ "isCircuit": is_circuit }))
+}
+
+/// R318／#193 同形薄壳：生产侧（AppHandle）那跳——推送接 `push_desktop_op`，实体在 `_at`。
+pub(crate) fn circuits_toggle(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+    circuits_toggle_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)
 }
 
 /// `listSnapshots`（#191 消费端）：这一档留过哪几版。回包把"列出来的颗数"与"帽前那颗数"分开口说，
@@ -5228,7 +5297,7 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &Sp
         // 摘得到＝结算；摘不到＝那颗已超时/已答过（NOT_FOUND 真话，卡自收）。
         "agentApproval" => {
             let id = args.get("approvalId").and_then(|v| v.as_str()).unwrap_or("");
-            let approved = args.get("approved").and_then(|v| v.as_bool()).unwrap_or(false);
+            let approved = arg_bool(&args, "approved", "agentApproval")?;
             if crate::approval::resolve(id, approved) {
                 Ok(json!({ "resolved": true }))
             } else {
@@ -7151,6 +7220,35 @@ mod write_tests {
         assert_eq!(got.len(), 1, "一颗搬运载荷读丢＝迁移批少落一份档而回包照旧说 written");
         assert_eq!((got[0].1.as_str(), got[0].2.as_str(), got[0].3.as_str()), ("a", "module x;", ""));
         assert!(legacy_items(&json!({ "items": [{ "name": "a", "content": "x", "key": 7 }] })).unwrap_err().contains("key 要字符串，交来数字"));
+    }
+
+    /// 审查 C3：可选布尔实参的坏类型⛔ 再静默折 false（旧形 `as_bool().unwrap_or(false)`——
+    /// overwrite:"yes" 被折成 false 后报「已在盘上」＝错归因拒单；agentApproval 的 approved 同理）。
+    /// 三处消费点逐颗钉：writeTextFile／copyPath（deskLocal，⛔ 在 check_arg_types 名册）／agentApproval。
+    #[test]
+    fn optional_bool_args_reject_malformed_instead_of_folding_to_false() {
+        let root = std::env::temp_dir().join(format!("vv-bool-{}-{}", std::process::id(), trace_id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+
+        let e = write_text_file_at(&root, json!({ "path": "a.v", "content": "x", "overwrite": "yes" })).unwrap_err();
+        assert!(e.starts_with("[API_BAD_ARGS]") && e.contains("overwrite 要布尔，交来字符串"), "坏类型要当场拒且说得出形状：{e}");
+        let e = write_text_file_at(&root, json!({ "path": "a.v", "content": "x", "overwrite": 1 })).unwrap_err();
+        assert!(e.contains("overwrite 要布尔，交来数字"), "{e}");
+
+        let e = copy_path_at(&root, &|_| {}, json!({ "from": "a.v", "to": "b.v", "overwrite": "yes" })).unwrap_err();
+        assert!(e.starts_with("[API_BAD_ARGS]") && e.contains("copyPath 的 overwrite 要布尔"), "deskLocal 没名册闸，这颗是唯一一道：{e}");
+
+        let e = dispatch(&root, "agentApproval", json!({ "approvalId": "x", "approved": "yes" }), &|_| {}, &dead_fx()).unwrap_err();
+        assert!(e.starts_with("[API_BAD_ARGS]") && e.contains("approved 要布尔"), "{e}");
+
+        // 正件：缺席＝false 的既有语义不动（撞的是 NOT_FOUND 而不是 BAD_ARGS——bool reader 放行了）。
+        let e = copy_path_at(&root, &|_| {}, json!({ "from": "a.v", "to": "b.v" })).unwrap_err();
+        assert!(e.starts_with("[API_NOT_FOUND]"), "缺席 overwrite 的旧语义被误杀：{e}");
+        let e = dispatch(&root, "agentApproval", json!({ "approvalId": "x" }), &|_| {}, &dead_fx()).unwrap_err();
+        assert!(e.starts_with("[API_NOT_FOUND]"), "缺席 approved＝拒（旧语义），⛔ 变 BAD_ARGS：{e}");
+
+        let _ = fs::remove_dir_all(&root);
     }
 
     /// 接线：三颗 reader 必须真长在写路径上（人面＋agent 面各吃一颗 `export_args`），且那颗旧形折叠
