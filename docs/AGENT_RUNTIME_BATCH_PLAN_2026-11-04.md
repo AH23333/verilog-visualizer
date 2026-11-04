@@ -277,3 +277,73 @@ sidecar 自检行（启动失败、server 崩）＝`error` 型原句上屏（诚
 4. **`OPENCODE_CONFIG_CONTENT` 生效**（计划标未验证）——冒烟实证 server 吃了注入配置（项目内 bash 直跑无问询 ✓）。
 5. **extension/package.json 说明书 enum** 在批中一度被堵（他线 M 态），他线 commit 5138404 释放后已同步（enum+label3+nls 两档）。
 
+
+---
+
+## 八、批②第二块落地笔记：checkpoint／rewind（2026-11-04 静态定稿）
+
+> **状态**：代码面全部落地并通过静态/单元/假宿主门禁；真机端到端已证到 [3]（真模型改文件＋影子 commit 记上），
+> [4]–[7]（三档回滚实机）因磁盘临界停跑，**待验证清单见 §8.4**（磁盘恢复后一次性补）。
+
+### 8.1 落地面（静态可查）
+
+| 件 | 落点 | 形状 |
+|---|---|---|
+| git 影子面 | `src-tauri/src/agent_checkpoint.rs`（新） | `shadow_commit`（`GIT_INDEX_FILE=.vv/agent-cp.index` 临时索引 `add -A`→`write-tree`→`commit-tree` 链上 `refs/vv/agent-checkpoints`）＋`capture_tree`（T0 捕树）＋`restore_from_tree`（`read-tree`→`checkout-index -fa`→`status --porcelain -z -uall` 扫「检查点之后新建」逐颗删）＋名册 `.vv/agent-checkpoints.json`（帽 50、坏档挪 `.corrupt` 留证）。**用户 HEAD/index 一毫米不碰**（plumbing 全程）；`.vv/` 双道排除（add pathspec＋恢复过滤器）；commit-tree 身份一律合成名义 `vv-agent-checkpoint`（⛔ 署用户的名＝假发票，且兜住仓库没配身份） |
+| 记检查点 | `agent_oc.rs::run` | 每轮 prompt **前**：ensure→影子 commit→名册追加（影子/名册失败**不拦发话**，why 记进名册＋eprintln——⛔ 静默） |
+| 三档回滚 | `agent_oc.rs` 新 command ×2 | `agent_oc_checkpoints`（名册读数：codeAvailable/sessionAlive 现算）＋`agent_oc_rewind(id, mode)`：**仅代码**＝同步 `restore_from_tree(检查点 sha)`；**仅会话**＝先捕 T0 挂账→sidecar POST revert→rewound 事件落手再盖回 T0（opencode revert 会连带还原文件——OpenAPI "restoring the previous state" 原文实证，⛔ 只靠它）；**两者**＝挂账树换检查点 sha，同链 |
+| 「回滚本身可再回滚」 | 同上 | 动代码面**之前**先 `shadow_commit` 现文保全＋名册记 `user_ordinal=0`（纯代码保全哨兵，会话档对它恒停用）——保全没落成⇒本枪拒动（丢了现文的回滚＝不可回滚的回滚） |
+| sidecar | `opencode-agent.mjs` | 新 `revert` 命令：`GET /session/:id/message` 现数第 N 条用户消息→`POST /session/:id/revert {messageID}`（⛔ 记序——重启/失败轮记不齐）；落定发 `rewound{cpId,userOrdinal}`；失败发 `error{context:"revert"}`（Rust 靠它清挂账）；`ready` 带 `ocSession`（名册「会话已断」判定源） |
+| 前端 | `CheckpointDock`/`CheckpointDialog`（新）＋`checkpointRewind.ts` 纯逻辑＋AIPanel 挂载＋`agentHost` 第八型 `rewound` | 名册照真念（无影子带 why/会话断停用）、三档按钮按可退性停用（title 说原因）；`rewound.userOrdinal` 落定→`runtime.thread.export()`→`truncateAtUserOrdinal`→`import()` **线程真截枝**（模型记住的＝屏幕看见的）；回滚在途一轮才听事件（⛔ 陈年事件截错枝）；15s 无落定点名（⛔ 无声） |
+| 序号回拨 | `agent_oc.rs` 读线程 | rewound 落定后 `prompt_count = userOrdinal - 1`——下一条消息在（已回滚的）会话里序号不错位 |
+| 假宿主 | `_dochost.cjs` | `agent_oc_checkpoints`/`agent_oc_rewind` invoke 桩（名册由 seed 喂、rewindFail/rewindMsg 演失败） |
+
+### 8.2 已验证读数（磁盘停跑前）
+
+| 门禁 | 读数 |
+|---|---|
+| cargo `agent_checkpoint`（含真 git roundtrip） | **6/6 PASS**（影子 commit⇒改动⇒restore⇒工作树还原/新建档摘除/.vv 与 ignore 档不动/用户索引 HEAD 无触碰；非 git⇒可读 why） |
+| cargo `agent_oc` | 2/2 PASS；`cargo check` **零警告**（protocol.rs 2 警告＝他线在途，⛔ 替他人修） |
+| vitest `opencodeBridge` / `checkpointRewind` | 20/20、5/5 PASS（pickRevert 定位＋截枝纯逻辑，反向自证逐条断言） |
+| vitest `i18n` | 23/23 PASS（新键 33 颗全登记 en.ts） |
+| `tsc --noEmit` | **0 错误**（sidecar 类型皮同步扩） |
+| 假宿主闸 r425 | **6/6 PASS**（名册照念/仅代码 invoke/仅会话落定截枝/拒单可读/revert 失败清账） |
+| r425 反向自证（真跑两轮） | 摘 `<CheckpointDock>` 挂载⇒[1] 红；摘 `truncateAtUserOrdinal` 调用⇒[3] 红；复原全绿 |
+| 真机闸 r426（全真链：exe＋CDP＋zen 模型＋git scratch） | **[0]–[3] PASS**：round1 真改 target.v＋检查点 #1 带影子 sha（ebbc99cd…）；round2 新建 extra.v＋检查点 #2；适配器生命周期实证 `done→host.run resolve→yield complete→isRunning 真清` |
+
+### 8.3 排障定论（「run 永不收尾」之谜）
+
+真机连跑出现「文本收口、工具全成、而 Composer 恒 running」——**非产品缺陷**。控制台实证：
+适配器生命周期健康（done→resolve→complete→isRunning 清，waitIdle 通过）；「恒 running」是**页面被反复
+reload** 的鬼影——vite dev watcher 被他线（MCP 修复线）在仓内高频写盘触发 SPA 重载，运行态与线程被重置
+（一次实证 reload×3）。同族环境鬼另有四只，全部定位入档：①`.tmpbuild` 落仓内时 webview 档案 Cookies
+撞 watcher EBUSY 整 vite 崩（scratch 已挪 %TEMP%）；②`localhost` 间歇解析 ::1 撞 IPv4-only 的 vite
+（闸内 host-resolver-rules 钉 IPv4＋原点探测选路）；③C: 磁盘临界（os error 112——审计行写失败/
+idle 事件丢/scratch 文件蒸发，已停跑）；④WebView2 起窗三形态死（about:blank/chrome-error/SPA 不起，
+闸内起窗两次重试＋档案隔离）。
+
+### 8.4 待验证清单（磁盘恢复后一次性补，逐格可点验）
+
+**r426 续跑**（`node tests/r426-real-checkpoint-gate.cjs`，档头有起法）：
+- [ ] **[4] 仅代码回滚**：坞点 cp2「仅代码」⇒ extra.v 摘掉、target.v 仍是 `wire b`、线程 2 条用户消息不动、名册多出 ordinal 0 保全行；
+- [ ] **[5] 回滚之回滚**：点保全行「仅代码」⇒ extra.v 回魂（内容 module extra; endmodule）；
+- [ ] **[6] 仅会话＋T0**：点 cp1「仅会话」⇒ 线程截到 0 条、target.v **仍是 `wire b`**（opencode revert 会连带还原成 a——T0 罩住才算过；此格即 T0 臂的反向自证）；
+- [ ] **[7] 非 git 降级**：换根非 git 工程发一轮 ⇒ 名册新行「无影子」chip＋仅代码停用（title 带 git）。
+
+**全量门禁复跑**：`cargo test`（含 agent_checkpoint 真 git 格）、`vitest run` 全量、`pnpm lint`、`tsc --noEmit`、
+`node tests/run-all.cjs`（名册现读 88 格——r425 已入册）、r423/r426 真机两闸。
+
+**反向自证补跑**：r426 [6] 即 T0 臂反向闸（摘掉 `capture_tree` 挂账＝target.v 被 opencode 连带还原成 a＝红）；
+[7] 即影子臂反向闸（非 git⇒sha:null，UI 必须可读说出⛔ 装能退）。
+
+### 8.5 设计偏差与遗留（诚实清单）
+
+1. **opencode revert 连带还原文件**（计划未预见，OpenAPI 原文实证）——三档语义因此全走「revert 之后盖回」：
+   仅会话＝T0 保现文、两者＝检查点影子。代价：revert 与盖回之间存在毫秒级窗口（server 内 revert 是同步的，
+   窗口内无第三者写盘，接受）。
+2. **换根关全部面板不补开 AI 坞**（R407 世代既有裁量，实测）——用户换根后要手动重开 AI 面板；
+   批③会话恢复时建议顺手评「常驻右栏换根回补」（IdeShell.applyRootSwap，非本线文件，先记账）。
+3. **user 消息序号按窗口会话单轨**（前端 sessionId 每轮新生成＝无跨轮会话 id 可用）——一窗一线程一
+   opencode 会话的现实下成立；批③多会话恢复落地时序数模型要随会话映射重议。
+4. **C: 磁盘临界**（os error 112 实录）——审计/影子/名册的写面都可能撞上「写不出」，全部走诚实失败
+   （why 上名册/上屏），⛔ 静默降级；磁盘恢复前不再跑重型验证（用户硬指令 2026-11-04）。
