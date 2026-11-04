@@ -223,6 +223,9 @@
     "compile.hierarchy": [
       "entry"
     ],
-    "project.doctor": []
+    "project.doctor": [],
+    "circuits.toggle": [
+      "uri"
+    ]
   }
 }

@@ -4558,6 +4558,17 @@ fn walk_subtree(prefix: &str, path: &Path, depth: usize, files: &mut Vec<(String
     Ok(())
 }
 
+/// 审查 C4：目录⛔ 进自己的子树（renamePath/copyPath 同一颗判据；前端 `explorerTree.isDescendantTarget`
+/// 的宿主镜像——段界对齐＋大小写无关，Windows 文件系统不区分大小写，`Sub` → `sub/x` 也得拦）。
+/// 旧形宿主不拦：rename 撞 OS 原始错（Windows 拒移进自己子树＝一句错误脸而非事前拒单），
+/// copy 则真造一颗 `a/b/a` 嵌套副本（plan 预收不死循环，但那是用户没要的形状）。
+/// 文件恒 false（'a.v/' 开不了头）；from==to 由两颗臂各自的「同一颗」拒单管，这里只管严格子树。
+fn dir_into_self(from: &str, to: &str) -> bool {
+    let f = from.to_lowercase();
+    let t = to.to_lowercase();
+    t.starts_with(&format!("{f}/"))
+}
+
 /// renamePath 桌面实装（R368；R386 放宽）：工程内改档/改夹名。双端 confinement；from 缺＝NOT_FOUND；
 /// to 已在＝拒（⛔ 静默顶替）；**落点扩展名任意**（VS Code F2 语义——撤了 R368 的"写面射程＋.djs"
 /// 白名单，理由同 `write_text_at` 头上那段：域界保护归 `readSource`/`listSources` 的域过滤）。
@@ -4574,6 +4585,10 @@ fn rename_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
         return Err(errf("NOT_FOUND", format!("renamePath 没改：{from} 不在盘上")));
     }
     let is_dir = src.is_dir();
+    if is_dir && dir_into_self(&from, &to) {
+        return Err(errf("BAD_REQUEST", format!(
+            "renamePath 没改：{to} 在 {from} 自己里面——目录⛔ 移进自己的子树（换个落点）")));
+    }
     refuse_excluded_dirs(&from, "renamePath", "改", is_dir)?;
     refuse_excluded_dirs(&to, "renamePath", "改", is_dir)?;
     let dst = root.join(&to);
@@ -4872,6 +4887,10 @@ fn copy_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, 
     if src_meta.is_dir() {
         // 目录支（R419）：整夹递归拷。to 已在（任何形）＝整单拒——⛔ merge、目录支无 overwrite
         // （VS Code 粘贴同名目录＝拒而不合并；文件支的 overwrite 只管单文件字节盖旧）。
+        if dir_into_self(&from, &to) {
+            return Err(errf("BAD_REQUEST", format!(
+                "copyPath 没拷：{to} 在 {from} 自己里面——目录⛔ 拷进自己的子树（换个落点）")));
+        }
         // 两段式：先 walk 收清单＋读字节验帽（深度帽＝walk_subtree 的 SCAN_DEPTH、单颗
         // COPY_BYTES_CAP、颗数 COPY_FILES_CAP），全过才落盘——中途帽炸＝整单拒 ⛔ 半成品。
         // 落盘逐颗走 write_with_snapshot（新落点＝网②支；整夹新建没有"盖旧"那一支）。
@@ -7598,6 +7617,12 @@ mod file_op_tests {
         assert!(rename_path_at(&root, &push_sink, json!({ "from": "notes/old-top.djs", "to": "../out.djs" })).unwrap_err().starts_with("[API_BAD_ARGS]"));
         assert!(rename_path_at(&root, &push_sink, json!({ "from": "../out.djs", "to": "in.djs" })).unwrap_err().starts_with("[API_BAD_ARGS]"));
         assert!(rename_path_at(&root, &push_sink, json!({ "from": "x.v", "to": "node_modules/x.v" })).unwrap_err().contains("跳过"));
+        // 审查 C4：目录⛔ 改进自己的子树（旧形＝撞 Windows 原始错，错归因）。大小写混写同拦。
+        fs::create_dir_all(root.join("notes/inner")).unwrap();
+        let inner = rename_path_at(&root, &push_sink, json!({ "from": "notes", "to": "notes/inner/notes" })).unwrap_err();
+        assert!(inner.starts_with("[API_BAD_REQUEST]") && inner.contains("子树"), "{inner}");
+        let mixed_case = rename_path_at(&root, &push_sink, json!({ "from": "notes", "to": "NOTES/x" })).unwrap_err();
+        assert!(mixed_case.contains("子树"), "大小写混写也是同一颗（Windows 不区分）：{mixed_case}");
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -7999,6 +8024,12 @@ mod copy_path_tests {
         assert!(copy_path_at(&root, &push_sink, json!({ "from": "gone.txt", "to": "x.txt" })).unwrap_err().starts_with("[API_NOT_FOUND]"));
         let self_copy = copy_path_at(&root, &push_sink, json!({ "from": "a.txt", "to": "a.txt" })).unwrap_err();
         assert!(self_copy.starts_with("[API_BAD_REQUEST]") && self_copy.contains("同一颗"), "{self_copy}");
+        // 审查 C4：目录⛔ 拷进自己的子树（段界对齐＋大小写无关＝Windows 同盘）；同前缀兄弟目录⛔ 误伤。
+        let inner = copy_path_at(&root, &push_sink, json!({ "from": "adir", "to": "adir/inner/adir" })).unwrap_err();
+        assert!(inner.starts_with("[API_BAD_REQUEST]") && inner.contains("子树"), "{inner}");
+        let mixed_case = copy_path_at(&root, &push_sink, json!({ "from": "adir", "to": "ADIR/x" })).unwrap_err();
+        assert!(mixed_case.contains("子树"), "大小写混写也是同一颗（Windows 不区分）：{mixed_case}");
+        copy_path_at(&root, &push_sink, json!({ "from": "adir", "to": "adir2" })).expect("同前缀兄弟目录是正当落点，⛔ 误伤");
         let dir = copy_path_at(&root, &push_sink, json!({ "from": "adir", "to": "occupied" })).unwrap_err();
         assert!(dir.starts_with("[API_BAD_REQUEST]") && dir.contains("已在"), "{dir}");
         // 跳目录闸（双端）＋confinement（双端）。
