@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   makeTranslator, summarizeToolInput, parseListening, resolveOpencodeBin, buildOpencodeConfig, tagSession,
-  parseModelId, resolveModel, pickRevertUserMessage,
+  parseModelId, resolveModel, pickRevertUserMessage, pickResumeSession,
 } from '../../sidecar/opencode-agent.mjs';
 
 const textPart = (text: string, delta?: string) => ({
@@ -291,5 +291,32 @@ describe('pickRevertUserMessage（批②第二块：会话回滚定位）', () =
     expect(pickRevertUserMessage([], 1).target).toBeNull();
     expect(pickRevertUserMessage(null, 1).target).toBeNull();
     expect(pickRevertUserMessage([{ noInfo: true }, msg('msg_u1', 'user')], 1).target?.info.id).toBe('msg_u1');
+  });
+});
+
+describe('pickResumeSession（批②第三块：会话恢复选择）', () => {
+  const ses = (id: string, directory: string, updated?: number) => ({
+    id, directory, ...(updated === undefined ? {} : { time: { updated } }),
+  });
+
+  it('本目录最近那颗胜出（time.updated 优先；缺席退 id 字典序＝时序）', () => {
+    const list = [
+      ses('ses_b', 'D:/proj', 100),
+      ses('ses_c', 'D:/proj', 300),
+      ses('ses_a', 'D:/proj', 200),
+      ses('ses_x', 'D:/other', 999), // 别的工程⛔ 抢
+    ];
+    expect(pickResumeSession(list, 'D:/proj')?.id).toBe('ses_c');
+    const noTime = [ses('ses_a', 'D:/proj'), ses('ses_b', 'D:/proj')];
+    expect(pickResumeSession(noTime, 'D:/proj')?.id).toBe('ses_b'); // ascending 字典序＝时序
+  });
+
+  it('directory 归一：反斜杠/尾斜杠/大小写（win32）都认；没有本目录＝null', () => {
+    const list = [ses('ses_a', 'D:\\Proj\\Sub\\', 100)];
+    expect(pickResumeSession(list, 'd:/proj/sub')?.id).toBe('ses_a');
+    expect(pickResumeSession(list, 'D:/other')).toBeNull();
+    expect(pickResumeSession([], 'D:/proj')).toBeNull();
+    expect(pickResumeSession(null, 'D:/proj')).toBeNull();
+    expect(pickResumeSession([{ id: 'ses_a' }], 'D:/proj')).toBeNull(); // 缺 directory＝⛔ 猜（万一是别处的）
   });
 });

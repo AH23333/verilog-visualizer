@@ -256,6 +256,35 @@ export function pickRevertUserMessage(list, ordinal) {
   return { users: users.length, target: users[ord - 1] };
 }
 
+/**
+ * 会话恢复选择（纯函数，批②第三块）：GET /session 的列表里挑「本目录最近」那颗**复用**——
+ * ⛔ 每次起 sidecar 都新开一颗＝「每轮全新会话」病（claude -p 同款，任务书点名不许犯）；
+ * opencode 会话本来就躺在磁盘（%USERPROFILE%\.local\share\opencode），重开 sidecar/窗口
+ * 续上同一颗才是「会话还在」。
+ * directory 归一：正斜杠＋去尾斜杠，Windows 再压大小写（server 记的 directory 是原样路径）。
+ * recency：time.updated 优先；缺席退 id 字典序（opencode id＝时间序串——ses_/evt_ 同款
+ * ascending 编码，字典序＝时序）。没有本目录的＝null（调用方新建）。
+ */
+export function pickResumeSession(list, cwd) {
+  const norm = (p) => {
+    let s = String(p ?? '').replace(/\\/g, '/').replace(/\/+$/, '');
+    if (process.platform === 'win32') s = s.toLowerCase();
+    return s;
+  };
+  const dir = norm(cwd);
+  const mine = (Array.isArray(list) ? list : []).filter(
+    (s) => s && typeof s.id === 'string' && typeof s.directory === 'string' && norm(s.directory) === dir,
+  );
+  if (!mine.length) return null;
+  mine.sort((a, b) => {
+    const ta = Number(a && a.time && a.time.updated) || 0;
+    const tb = Number(b && b.time && b.time.updated) || 0;
+    if (ta !== tb) return tb - ta;
+    return a.id < b.id ? 1 : -1;
+  });
+  return mine[0];
+}
+
 /** 解析 serve 的 listening 行（例：`opencode server listening on http://127.0.0.1:4096`）。 */
 export function parseListening(line) {
   const m = /listening on (https?:\/\/[^\s]+)/.exec(String(line));
@@ -406,19 +435,32 @@ async function main() {
     fail(`${e.message}；server stderr 尾：${serverErr.slice(-800) || '（空）'}`);
   }
 
-  // 建会话（title 仅标识；会话恢复＝批③ GET /session 列表接）
+  // 建会话（批②第三块：先 GET /session 找**本目录**既有会话复用——会话躺在 opencode 磁盘存储里，
+  // sidecar/窗口重开要续上同一颗，⛔ 每轮全新会话；没有才 POST 新建。revert 状态随会话在
+  // server 侧持久——恢复后下一条 prompt 从回滚点继续，语义闭环）
   let ocSessionId = '';
+  let resumed = false;
   try {
-    const r = await fetch(`${baseUrl}/session`, {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ title: 'vv-desktop' }),
-    });
-    if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 400)}`);
-    const info = await r.json();
-    ocSessionId = String(info.id ?? '');
-    if (!ocSessionId) throw new Error('回包里没有 id');
+    const lr = await fetch(`${baseUrl}/session`);
+    if (lr.ok) {
+      const found = pickResumeSession(await lr.json(), cwd);
+      if (found) {
+        ocSessionId = String(found.id);
+        resumed = true;
+      }
+    }
+    if (!ocSessionId) {
+      const r = await fetch(`${baseUrl}/session`, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ title: 'vv-desktop' }),
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 400)}`);
+      const info = await r.json();
+      ocSessionId = String(info.id ?? '');
+      if (!ocSessionId) throw new Error('回包里没有 id');
+    }
   } catch (e) {
-    fail(`建 opencode 会话失败：${e.message ?? e}`);
+    fail(`建/恢复 opencode 会话失败：${e.message ?? e}`);
   }
 
   const post = async (url, body) => {
@@ -515,7 +557,15 @@ async function main() {
 
   // ocSession 随行（批②第二块）：检查点名册靠它标「这颗检查点属不属于当前 server 会话」——
   // sidecar 重启换新会话后，旧检查点的会话回滚要可读地拒，⛔ 装能退。
-  emit(tagSession({ type: 'ready', message: `sidecar 就绪（server ${baseUrl}，session ${ocSessionId}）`, ocSession: ocSessionId }, ''));
+  // resumed（批②第三块）：这颗会话是磁盘上续回来的还是新建的——前端/读数区分「会话还在」的实证。
+  emit(tagSession({
+    type: 'ready',
+    message: resumed
+      ? `sidecar 就绪（server ${baseUrl}，恢复会话 ${ocSessionId}——重开前的话头还在）`
+      : `sidecar 就绪（server ${baseUrl}，新建会话 ${ocSessionId}）`,
+    ocSession: ocSessionId,
+    resumed,
+  }, ''));
 }
 
 // 主循环守卫：vitest import 纯函数层时 ⛔ 带起服务（mcp-server.cjs 同款）。

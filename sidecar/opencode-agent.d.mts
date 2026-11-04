@@ -23,6 +23,7 @@ export interface SidecarAgentEvent {
   userOrdinal?: number; // rewound（会话退到第 N 条用户消息前）
   context?: string;     // error（'revert'＝回滚链路的失败——Rust 靠它清挂账）
   ocSession?: string;   // ready（sidecar 的 server 会话 id——检查点名册「会话已断」判定用）
+  resumed?: boolean;    // ready（批②第三块：true＝会话是从 opencode 磁盘存储续回来的）
 }
 
 export interface Translator {
@@ -41,6 +42,11 @@ export function pickRevertUserMessage(
   list: unknown,
   ordinal: number,
 ): { users: number; target: { info: { id: string; role: string } } | null };
+/** 会话恢复选择（批②第三块）：GET /session 列表里挑「本目录最近」；没有＝null（调用方新建）。 */
+export function pickResumeSession(
+  list: unknown,
+  cwd: string,
+): { id: string; directory: string; time?: { updated?: number } } | null;
 export function parseListening(line: string): string | null;
 export function buildOpencodeConfig(opts: { cwd: string; nodeBin: string; mcpBridge: string }): Record<string, unknown>;
 export function resolveOpencodeBin(opts: { env?: NodeJS.ProcessEnv; repoRoot: string }): string;
