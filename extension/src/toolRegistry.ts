@@ -25,8 +25,9 @@ import { auditToolCall, type AuditVerdict } from './apiAudit';
 import { badTypePaths, type SchemaNode } from '../../shared/apiProbe';
 import { verdictFor } from '../../shared/apiVerdicts';
 import { approvalFacts, renderApprovalFacts } from '../../shared/approvalFacts';   // R224／#162：审批那行的事实主人（两壳同吃）
-import { rollbackNoteOf } from '../../shared/rollbackFacts';   // #178 第一件：回退点那句的唯一主人
+import { rollbackNoteOf, targetNoteOf } from '../../shared/rollbackFacts';   // #178 第一件：回退点那句的唯一主人；2026-11-05 面④收口：受力路径那句同册
 import { rootRel } from './verilogDomain';   // argUriScoped 的工程内/外判据主人（⛔ 第二份 path.relative）
+import { projectRoot } from './projectRootDomain';   // R434：同一颗根（⛔ 从 `./dispatch` 拉静态边＝成环，主人搬进这颗叶子档）
 import * as os from 'os';   // argUriScoped 的灾难黑名单：主目录根现算
 import { t } from './i18n';
 
@@ -285,7 +286,7 @@ export async function executeTool(
     // 打断一次是提示，打断每一次是骚扰；破坏性那颗已被 approvalWhen 的 modal 拦过。
     const outsidePath = out && typeof out === 'object'
       ? (out as Record<string, unknown>).outsideProject : undefined;
-    const noteBits = [rollbackNoteOf(out), typeof outsidePath === 'string' ? t('工程外：{path}', { path: outsidePath }) : '']
+    const noteBits = [rollbackNoteOf(out), targetNoteOf(out, projectRoot(context).fsPath), typeof outsidePath === 'string' ? t('工程外：{path}', { path: outsidePath }) : '']
       .filter((b) => !!b);
     audit(approved ? 'approved' : 'auto', noteBits.length ? noteBits.join('；') : undefined);
     if (typeof outsidePath === 'string') {
@@ -314,7 +315,7 @@ export async function executeTool(
  *  ⚠ 空实参当场抛（自检补）：`Uri.file('')` 在宿主/桩两界的形状都不可靠，缺路径＝调用方 bug，⛔ 静默吞。
  *  ⚠ 根相对锚定（2026-10-20 真宿主实锤修）：schema 一直声称"根相对或 fsPath"，但旧版对相对串
  *    一律 `Uri.file(s)`——win 下 'demo/top.v' 变成无盘符 '/demo/top.v'，pathRel 折键必 miss＝假
- *    BINDING_MISSING。现给 root（＝projectRoot(ctx)）时相对段折回工程根；绝对形（盘符/UNC，
+ *    BINDING_MISSING。现给 root（＝projectRoot(context)）时相对段折回工程根；绝对形（盘符/UNC，
  *    posix 下还有 `/` 打头）照旧原样。win 上 `/demo/top.v` 按根相对理解（agent 手写斜杠前缀的
  *    自然形），fsPath 绝对路径在 win 必带盘符，两形无歧义。⛔ root 缺省＝旧行为（进程内调用方自带 Uri）。 */
 export function argUri(v: unknown, root?: vscode.Uri): vscode.Uri {

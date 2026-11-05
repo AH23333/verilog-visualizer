@@ -397,7 +397,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
     DesktopTool {
         id: "sys.listTools",
         title: "列桌面注册表",
-        description: "现读本桌面壳 MCP 桥活着的工具清单（在册名单与颗数一律由这颗回包现报＝`total`＋`scope`＋`tools`，⛔ 在文案里抄第二遍）。每张卡的 `surfaces` 取自**生效契约**（工程 `.vv/api.json` 折过的那份产品工具账），所以这个端点被关掉的那颗在这里就说得出关掉了；`apiVersion`／`surfacesGlobal` 同批交回。写面按契约的 `requiresApproval` 放行：true 的颗经在屏浮卡，false 的按档位直接写。",
+        description: "现读本桌面壳 MCP 桥活着的工具清单（在册名单与颗数一律由这颗回包现报＝`total`＋`scope`＋`tools`，⛔ 在文案里抄第二遍）。每张卡的 `surfaces` 与 `requiresApproval` 同取**生效契约**（工程 `.vv/api.json` 折过的那份产品工具账），所以这个端点被关掉的那颗、以及被工程加严成「要人点头」的那颗，在这里都说得出；`apiVersion`／`surfacesGlobal` 同批交回。写面按契约的 `requiresApproval` 放行：true 的颗经在屏浮卡，false 的按档位直接写。",
         returns: "apiVersion:string, surfacesGlobal:object, tools:array, total:number, scope:string",   // R198：＝契约那颗 `sys.listTools` 的**第二支**（第一支是扩展壳的全册形状）——两颗尺现在按分支比，⛔ 再拿"有意分岔"当豁免口径
         perm: "read",
         side_effects: "none",
@@ -2879,6 +2879,9 @@ fn sys_ctx_snapshot_json(root: &Path, current_doc: Option<String>) -> Value {
 /// "本桥只从 mcp 面接枪"那句话归 `scope`＝`desktop-registry`。
 /// 同一颗源也给了顶层两颗（`apiVersion`／`surfacesGlobal`）：目录里看不出"整台端点被关"还是"单颗被裁"时，
 /// 这两颗就是那句区分（与扩展壳 `sys.listTools` 同键，见契约那颗的第二支）。
+/// ⚠ `requiresApproval` 与 `surfaces` **同一颗源**（闸④那把加严由 `gates::approval_required` 答）：
+/// 旧版同一行里 `surfaces` 吃生效契约而 `requiresApproval` 吃静态表＝目录自己两张脸，而工程档把一颗写面拧严时
+/// 目录说"不用点头"、闸也说"不用点头"（`mcp-server.cjs` 还拿这颗键给审批档的工具分等待超时＝绕审的谎上了超时那维）。
 fn tools_list_json(contract: &Value) -> Value {
     let tools: Vec<Value> = DESKTOP_TOOLS
         .iter()
@@ -2888,7 +2891,8 @@ fn tools_list_json(contract: &Value) -> Value {
                 "id": t.id, "title": t.title, "description": t.description,
                 "schema": published_schema(t.id, (t.schema)()),
                 "surfaces": ct.and_then(|c| c.get("surfaces")).cloned().unwrap_or_else(|| json!([])),
-                "perm": t.perm, "sideEffects": t.side_effects, "requiresApproval": t.requires_approval,
+                "perm": t.perm, "sideEffects": t.side_effects,
+                "requiresApproval": crate::gates::approval_required(contract, t.id, t.requires_approval),
                 "returns": t.returns,
             });
             // R208（#121）：折后旋钮只在契约里**有值时**入行（默认账零实例＝行上零噪音；镜像扩展壳 rows 那两键）。
@@ -3003,6 +3007,12 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
             "hint": "类型逐字对上（字符串给字符串、数字给数字）；sys.listTools 的卡里带参数 schema 全形" }).to_string();
     }
     // 审批闸（R163-C）：requiresApproval 的颗先过人的浮卡——没人点头＝NOT_APPROVED（账 denied）。
+    // ⚠ 档位读**生效契约**那颗（`gates::approval_required`，与闸②同一颗 `contract` 源）：工程 `.vv/api.json`
+    // 有权把一颗本来放开的写面**加严**成"要人点头"，而这一行此前吃的是静态 `dt.requires_approval`＝那份档
+    // 在桌面这条线上⛔ 有人读（扩展壳 `toolRegistry.executeTool` 读的是折后的 `ct.requiresApproval`）⇒
+    // 同一道闸两壳相反答案，且收紧那一档正是用户写给 agent 防线用的那一句。静态那棵只做**缺省与下限**
+    //（⛔ 放宽由那颗 helper 自己守：`static || overlay`，工程写 false 而静态 true ⇒ 照旧要点头）。
+    let needs_approval = crate::gates::approval_required(&contract, &tool, dt.requires_approval);
         // R252／#177 前半：T3 逐项开关——与扩展壳 toolRegistry 同位同码（关着＝没开⛔ 弹票；每枪现读，R242/#174 口径）。
         if tool == "sys.exec"
             && crate::protocol::get_config(root).get("agent").and_then(|a| a.get("allowShell")).and_then(|v| v.as_bool()) != Some(true)
@@ -3012,7 +3022,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
             return json!({ "id": id, "ok": false, "code": "ALLOW_CLOSED", "message": msg, "traceId": trace,
                 "hint": crate::gates::hint_for("ALLOW_CLOSED") }).to_string();
         }
-        if dt.requires_approval {
+        if needs_approval {
         let facts = crate::approval::facts_for(&tool, &args);
         if !host.approval(&tool, &facts) {
             let secs = crate::approval::APPROVAL_TIMEOUT_SECS;   // R227／#118：帽的秒数⛔ 抄进文案（正本＝approval.rs）
@@ -3067,10 +3077,11 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
             // ——回包的 outsideProject 键是生产者，这里照着读；同一事实用户/账/调用方三方同见）。
             let note_bits = [
                 rollback_note_of(&result),
+                target_note_of(&result, root),   // 面④收口：工程内动作的受力路径也进账（⛔ 只有散列）
                 result.get("outsideProject").and_then(|v| v.as_str()).map(|p| format!("工程外：{p}")),
             ].into_iter().flatten().collect::<Vec<_>>();
             let note = if note_bits.is_empty() { None } else { Some(note_bits.join("；")) };
-            audit::log(root, &tool, if dt.requires_approval || outside_carded { "approved" } else { "auto" }, t0.elapsed().as_micros(), &trace, &args, note.as_deref(), "agent", "mcp");
+            audit::log(root, &tool, if needs_approval || outside_carded { "approved" } else { "auto" }, t0.elapsed().as_micros(), &trace, &args, note.as_deref(), "agent", "mcp");
             json!({ "id": id, "ok": true, "result": result }).to_string()
         }
         Err((code, message)) => {
@@ -3793,6 +3804,34 @@ fn rollback_note_of(v: &Value) -> Option<String> {
         why: raw.get("why").and_then(|w| w.as_str()).map(|s| s.to_string()),
     }))
 }
+
+/// `targetNoteOf`（shared/rollbackFacts.ts 2026-11-05 面④收口）的桌面镜像：受力路径进账。
+/// 边界同一颗：只吃回包的 `uri`／`written`（声明过的路径键）——args 的原值（content/base64/command）
+/// 永⛔ 入账（R218）；没产物的回包交 None（⛔ 凭空造）。工程内＝根相对（大小写钝感咬前缀），外＝绝对形。
+fn target_note_of(v: &Value, root: &Path) -> Option<String> {
+    let mut paths: Vec<String> = Vec::new();
+    if let Some(u) = v.get("uri").and_then(|x| x.as_str()) {
+        if !u.is_empty() { paths.push(u.to_string()); }
+    }
+    if let Some(arr) = v.get("written").and_then(|x| x.as_array()) {
+        for w in arr {
+            if let Some(s) = w.as_str() {
+                if !s.is_empty() { paths.push(s.to_string()); }
+            }
+        }
+    }
+    if paths.is_empty() { return None; }
+    let rootn = root.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_string();
+    let rel = |p: &str| -> String {
+        let n = p.replace('\\', "/");
+        let pre = format!("{rootn}/");
+        if !rootn.is_empty() && n.len() > pre.len() && n[..pre.len()].eq_ignore_ascii_case(&pre) {
+            return n[pre.len()..].to_string();
+        }
+        n
+    };
+    Some(format!("目标：{}", paths.iter().map(|p| rel(p)).collect::<Vec<_>>().join("；")))
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4085,6 +4124,23 @@ mod tests {
             });
             let want = c["note"].as_str().unwrap_or("?");
             assert_eq!(got, want, "案[{}] 桌面渲染与夹具不同文", c["name"].as_str().unwrap_or("?"));
+        }
+    }
+
+    /// 面④收口（2026-11-05）：`target_note_of` ⇔ `shared/rollbackFixtures.json` 的 `targetCases` 段
+    /// （TS 主人 `targetNoteOf` 同吃——两壳同一颗工程在各自账里写同一颗名）。反向自证：摘掉进账那行
+    /// （handle_line 的 note_bits 第二颗）＝`deep_audit_replay_*` 的「目标：」断言红。
+    #[test]
+    fn target_note_matches_shared_fixtures() {
+        let fx: Value = serde_json::from_str(include_str!("../../shared/rollbackFixtures.json"))
+            .expect("shared/rollbackFixtures.json ⛔ 是合法 json");
+        let cases = fx["targetCases"]["cases"].as_array().expect("targetCases.cases 不是数组");
+        assert!(cases.len() >= 6, "targetCases 只 {} 案＝这颗尺瞎了", cases.len());
+        for c in cases {
+            let root = c["root"].as_str().map(std::path::PathBuf::from).unwrap_or_default();   // null＝空根＝不相对化
+            let got = target_note_of(&c["out"], &root);
+            let want = c["note"].as_str();
+            assert_eq!(got.as_deref(), want, "案[{}] 桌面镜像与夹具不同文", c["name"].as_str().unwrap_or("?"));
         }
     }
 
@@ -5302,10 +5358,15 @@ mod tests {
             assert!(l["argsDigest"].as_str().map(|s| !s.is_empty()).unwrap_or(false), "第 {i} 行缺 argsDigest（面④缺口：值只有散列）");
         }
         assert_eq!(lines[0]["verdict"], json!("auto"), "工程内免卡＝auto");
-        assert_eq!(lines[3]["verdict"], json!("auto"), "delete 工程内＝auto（快照兜底免弹）");
+        // 面④收口：工程内动作的受力路径进 note（根相对名）——回放得出「动了哪颗档」
+        assert_eq!(lines[0]["note"].as_str().unwrap_or(""), "目标：a.v", "createFile 那行的受力路径: {lines:?}");
+        assert_eq!(lines[1]["note"].as_str().unwrap_or(""), "目标：b.v", "rename 那行记新名（产物落点）: {lines:?}");
+        assert_eq!(lines[2]["note"].as_str().unwrap_or(""), "目标：b (2).v", "duplicateFile 那行记副本落点: {lines:?}");
+        assert_eq!(lines[3]["note"].as_str().unwrap_or(""), "", "delete 回包无路径键（{{ok,snapshot}}）＝⛔ 凭空造一句");
         assert_eq!(lines[4]["verdict"], json!("approved"), "工程外卡放行＝approved");
         let note4 = lines[4]["note"].as_str().unwrap_or("");
         assert!(note4.contains("工程外：") && note4.contains("o.v"), "工程外那行 note 要带目标路径（回放得出动了哪）: {note4}");
+        assert!(note4.contains("目标：") && note4.contains("o.v"), "工程外那行同时带受力路径（两颗 note 同枪）: {note4}");
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&out_dir);
     }
@@ -6369,6 +6430,85 @@ mod tests {
         assert_eq!(cut["code"], json!("SURFACE_DENIED"), "把一颗裁到只剩 rpc＝桥那条线必拒");
         let other: Value = serde_json::from_str(&handle_line(&root, r#"{"id":4,"tool":"sys.listTools"}"#, &mut fake(true))).unwrap();
         assert_eq!(other["ok"], json!(true), "只裁一颗，别那颗照旧通");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// R432（闸④・与闸②同一颗源）：工程 `.vv/api.json` 把一颗**静态放开**的写面**加严**成"要人点头"，
+    /// 桌面桥这条线必须真去问人。旧形状＝那一行吃静态 `dt.requires_approval`，那份加严在桌面壳⛔ 有人读，
+    /// 而扩展壳 `toolRegistry.executeTool` 读的是折后的 `ct.requiresApproval`＝**同一道闸两壳相反答案**，
+    /// 且最坏一档正是用户自己写给 agent 的那道防线（收紧后 agent 的枪照样直接落盘，账上还写着 auto）。
+    /// 两臂互相为证：只摆"有档⇒问人"那一臂，一把恒真的尺也绿（名册 939 那一族）⇒ 无档那一臂要量到
+    /// "⛔ 问人而一路走进分发臂"。目录那一行（`tools/list`）同批问——它与 `surfaces` 本来就在同一颗行上，
+    /// 一颗吃契约一颗吃静态表＝目录自己两张脸（`mcp/mcp-server.cjs` 还拿那颗键给等浮卡的工具分超时档）。
+    /// 反方向（工程写 `false` 想放宽）也钉一颗：下限由注册表守＝`gates::approval_required` 那颗 `default`。
+    #[test]
+    fn bridge_follows_the_project_overlay_approval_tightening() {
+        let root = std::env::temp_dir().join(format!("vv-mcp-ov-appr-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        // 靶心＝`fs.delete`：桌面在册的写面、静态 `requires_approval:false`、契约里那颗键缺席（折出来＝false）、
+        // mcp 面在册，且 `approval::facts_for` 给它配了事实形（`kind:'delete'`）⇒ 加严后弹的是**看得见目标**的卡
+        //（换一颗没事实形的工具来演＝量到"盲批"那一族，与本档要证的维⛔ 同一颗）。
+        let row = |id: &str| -> Value {
+            let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":99,"tool":"sys.listTools"}"#, &mut fake(true)))
+                .expect("目录那一枪的回包不是合法 json");
+            assert_eq!(out["ok"], json!(true), "目录自己⛔ 通得了还问哪颗档: {out}");
+            out["result"]["tools"].as_array().unwrap().iter()
+                .find(|t| t["id"] == json!(id)).cloned().unwrap_or_else(|| panic!("目录里没有 {id}"))
+        };
+        let day = audit::today();
+        let ledger = |trace: &str| -> String {
+            let raw = std::fs::read_to_string(root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"))).unwrap_or_default();
+            raw.lines().find(|l| l.contains(trace)).unwrap_or_default().to_string()
+        };
+
+        // ── 臂 A（⛔ 那份档）：静态度＝放开＝⛔ 问人，一枪走到分发臂（台架故意摇头：这一臂要量的正是"根本没问到它头上"）。
+        let mut a = fake(false);
+        let shot_a: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"fs.delete","args":{"uri":"top.v"}}"#, &mut a)).unwrap();
+        assert!(a.seen.is_empty(), "没那份档时闸④⛔ 问人（无档那一臂问到了＝下一臂的差值⛔ 来自那份档）：{:?}", a.seen);
+        assert_eq!(a.writes, vec!["fs.delete".to_string()], "⛔ 问人就该一路走到分发臂（旧代码与新代码在这一臂同绿＝它只当对照）：{shot_a}");
+        assert_eq!(shot_a["code"], json!("NOT_REGISTERED"), "FakeHost 的实体故意缺席＝过了闸的那张凭据：{shot_a}");
+        assert_eq!(row("fs.delete")["requiresApproval"], json!(false), "没那份档＝目录念静态度");
+        assert_eq!(row("fs.writeTextFile")["requiresApproval"], json!(true), "没人收紧的那颗照旧念它自己的档（对账尺＝registry_authorization_matches_the_contract）");
+
+        // ── 臂 B（有档＋摇头）：加严生效＝问过人才叫实体，拒单 NOT_APPROVED，账上那颗 verdict 归 denied。
+        std::fs::create_dir_all(root.join(".vv")).unwrap();
+        std::fs::write(root.join(".vv").join("api.json"), r#"{"tools":{"fs.delete":{"requiresApproval":true}}}"#).unwrap();
+        let mut b = fake(false);
+        let shot_b: Value = serde_json::from_str(&handle_line(&root, r#"{"id":2,"tool":"fs.delete","args":{"uri":"top.v"}}"#, &mut b)).unwrap();
+        assert_eq!(b.seen.len(), 1, "工程把那颗拧成要点头＝桌面这条线必须问过人才动盘（旧形状读静态表＝那份档⛔ 有人读）");
+        assert_eq!(b.seen[0].0, "fs.delete", "问到的该是这一枪那颗：{:?}", b.seen);
+        assert_eq!(b.seen[0].1["kind"], json!("delete"), "递上去的是**事实**（⛔ 看不见目标的允许票）：{}", b.seen[0].1);
+        assert_eq!(b.seen[0].1["target"], json!("top.v"), "事实里那颗目标＝这一枪点名的那颗：{}", b.seen[0].1);
+        assert!(b.writes.is_empty(), "没人点头＝⛔ 走到分发臂：{:?}", b.writes);
+        assert_eq!(shot_b["code"], json!("NOT_APPROVED"), "摇头的下落与扩展壳同码：{shot_b}");
+        let line_b = ledger(shot_b["traceId"].as_str().unwrap_or(""));
+        assert!(line_b.contains(r#""verdict":"denied""#) && line_b.contains("fs.delete"), "摇头这行没上账（或上的⛔ 这颗）：{line_b}");
+
+        // ── 臂 C（有档＋点头・走**生产** fs 臂）：过了闸才真动盘，且成功那行的账归 approved。
+        //（旧代码在这一档念 auto＝账上那句「没人点过头」是假的；FakeHost 的实体故意 NOT_REGISTERED，
+        //  成功行走不到，所以这一臂换台架 FacesHost：它的 fs.delete 臂接的就是生产 `fs_delete_tool`，⛔ 养第二套写面。）
+        std::fs::write(root.join("top.v"), "module top; endmodule\n").unwrap();
+        let mut c = FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new(), outside_choice: None };
+        let shot_c: Value = serde_json::from_str(&handle_line(&root, r#"{"id":3,"tool":"fs.delete","args":{"uri":"top.v"}}"#, &mut c)).unwrap();
+        assert_eq!(c.seen.len(), 1, "点头那一发同样要问过人才算真经浮卡：{:?}", c.seen);
+        assert_eq!(shot_c["ok"], json!(true), "点过头后该放行进生产臂：{shot_c}");
+        assert!(!root.join("top.v").exists(), "闸放过＝这一枪真落盘（⛔ 只量回包脸）：{shot_c}");
+        // 成功那发的信封⛔ 带 traceId（R307 记着的那笔欠账），所以按「最近一颗 fs.delete 那一行」取：账 append-only・臂按序跑。
+        let all = std::fs::read_to_string(root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"))).unwrap_or_default();
+        let line_c = all.lines().rev().find(|l| l.contains(r#""tool":"fs.delete""#)).unwrap_or_default().to_string();
+        assert!(line_c.contains(r#""verdict":"approved""#), "加严那颗过了浮卡而账上⛔ 记 approved（旧代码念 auto＝账替闸撒了句「没人点过头」）：{line_c}");
+
+        // ── 目录同一行（缺陷的第二张脸）：闸读到了而目录⛔ 这么念＝agent 看到的元数据与闸的行为两张脸。
+        assert_eq!(row("fs.delete")["requiresApproval"], json!(true), "目录那颗键⛔ 跟着生效契约＝#151 那一族回来了（同一行的 surfaces 早就吃了契约）");
+        assert_eq!(row("host.copyToSandbox")["requiresApproval"], json!(false), "没人收紧的那颗被牵连改值＝目录又长成一份自己编的账");
+
+        // ── 臂 D（反方向・⛔ 放宽）：工程把一颗静态要点头的写成 false＝照旧要问人（下限＝注册表那颗值）。
+        std::fs::write(root.join(".vv").join("api.json"), r#"{"tools":{"fs.writeTextFile":{"requiresApproval":false}}}"#).unwrap();
+        let mut d = fake(false);
+        let shot_d: Value = serde_json::from_str(&handle_line(&root, r#"{"id":4,"tool":"fs.writeTextFile","args":{"uri":"top.v","content":"x"}}"#, &mut d)).unwrap();
+        assert_eq!(d.seen.len(), 1, "overlay 写 false 放宽不了静态 true 那颗（闸④的下限归注册表）：{:?}", d.seen);
+        assert_eq!(shot_d["code"], json!("NOT_APPROVED"), "放宽那一档的下落与摇头同码：{shot_d}");
+        assert_eq!(row("fs.writeTextFile")["requiresApproval"], json!(true), "目录跟着那份档放宽＝工程拿到了松闸的权力");
         std::fs::remove_dir_all(&root).ok();
     }
 

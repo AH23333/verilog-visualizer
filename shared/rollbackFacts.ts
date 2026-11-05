@@ -67,3 +67,28 @@ export function rollbackNoteOf(out: unknown): string | undefined {
     why: typeof r.why === 'string' ? r.why : null,
   });
 }
+
+/* ── 2026-11-05 面④缺口收口（用户派单）：审计账记**受力路径**，不只记散列 ─────────────────
+ * 边界（写死在这，两壳同一条）：进账的只有回包里**声明过的路径键**——`uri`（单颗产物）与 `written`（导入清单）。
+ *   · 可入账：这两颗键的值（路径本来就是用户盘上的落点名，⛔ 是机密）。
+ *   · 永⛔ 入账：args 里的任何东西（content/base64/command/正文原值——R218 那条纪律），
+ *     以及回包的其它键（snapshot 槽号是数、ok/bytes 是数，它们⛔ 是"动了哪颗档"）。
+ * 工程内 ⇒ 账上写**根相对**名（根串由调用方给：扩展壳 projectRoot(ctx).fsPath、桌面 handle_line 的 root——
+ *   同一颗工程在两份账里长同一颗名）；工程外 ⇒ 照写绝对形（outsideMark 那一维已经这么干）。
+ * 成对夹具＝`shared/rollbackFixtures.json` 的 `targetCases` 段（TS 侧 tests/unit/rollbackFacts.test.ts，
+ * 桌面镜像 `mcpserver.rs::target_note_of` 由 target_note_matches_shared_fixtures 吃同一张表）。 */
+export function targetNoteOf(out: unknown, rootFsPath?: string): string | undefined {
+  if (!out || typeof out !== 'object') return undefined;
+  const o = out as Record<string, unknown>;
+  const paths: string[] = [];
+  if (typeof o.uri === 'string' && o.uri) paths.push(o.uri);
+  if (Array.isArray(o.written)) for (const w of o.written) { if (typeof w === 'string' && w) paths.push(w); }
+  if (!paths.length) return undefined;   // ⛔ 给没产物的工具凭空造一句（与 rollbackNoteOf 同一条窄规则）
+  const rootn = (rootFsPath ?? '').replace(/\\/g, '/').replace(/\/+$/, '');
+  const rel = (p: string): string => {
+    const n = p.replace(/\\/g, '/');
+    if (rootn && n.toLowerCase().startsWith(rootn.toLowerCase() + '/')) return n.slice(rootn.length + 1);
+    return n;   // 工程外（或没给根）＝绝对形照写（「工程外：」那颗 note 的既有口径）
+  };
+  return `目标：${paths.map(rel).join('；')}`;
+}

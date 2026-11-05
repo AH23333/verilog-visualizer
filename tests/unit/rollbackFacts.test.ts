@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { renderRollback, rollbackNoteOf, type VVRollbackFacts } from '../../shared/rollbackFacts';
+import { renderRollback, rollbackNoteOf, targetNoteOf, type VVRollbackFacts } from '../../shared/rollbackFacts';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -54,7 +54,7 @@ describe('回退点那句（#178 第一件）：一句主人、两壳同文、�
     expect(registry, '进账行仍把 noteBits 上账（回退点那句⛔ 被无标折丢）').toContain("audit(approved ? 'approved' : 'auto', noteBits.length ? noteBits.join('；') : undefined);");
     expect(registry, '主人 import 不在场＝上一行是抄来的字面串').toContain("from '../../shared/rollbackFacts'");
     expect(rs, '桌面 handler ⛔ 探针＝扩展壳记位置而桌面不记＝同一发两壳两脸').toContain('let rollback = probe_rollback(root)');
-    expect(rs, '桌面成功那行 ⛔ 交 note').toContain('let note = rollback_note_of(&result)');
+    expect(rs, '桌面成功那行 ⛔ 交 note（note_bits 数组里第一颗就是回退点那句）').toContain('rollback_note_of(&result),');
     expect(rs, '桌面回包缺 rollback 那颗＝契约 returns 说的东西交不出').toContain('"rollback": { "head": rollback.head, "dirty": rollback.dirty, "why": rollback.why }');
   });
 
@@ -63,5 +63,35 @@ describe('回退点那句（#178 第一件）：一句主人、两壳同文、�
     const want = 'rollback:{head:string|null,dirty:boolean|null,why:string|null}';
     expect(contract.tools['sys.exec']?.returns ?? '', '契约没说回包带回退点＝agent 按说明书读不到').toContain(want);
     expect(read('src-tauri/src/mcpserver.rs'), '桌面注册表的 returns ⛔ 补＝第四份说明书（对账由 tauriMirror 逐字跑）').toContain(want);
+  });
+
+  // 2026-11-05 面④收口：受力路径进账（审计只记散列的缺口）
+  describe('目标那句（面④收口）：路径键窄名册、工程内相对化、两壳同一颗夹具', () => {
+    const tc = (JSON.parse(read('shared/rollbackFixtures.json')) as
+      { targetCases: { cases: Array<{ name: string; root: string | null; out: unknown; note: string | null }> } }).targetCases.cases;
+
+    it('① 成对夹具逐案＝主人现算的整串（与桌面 target_note_of 同一张表）', () => {
+      expect(tc.length, '夹具案数掉了＝这把尺瞎了').toBeGreaterThanOrEqual(6);
+      for (const c of tc) {
+        expect(targetNoteOf(c.out, c.root ?? undefined), `案[${c.name}] TS 主人与夹具不同文`).toBe(c.note ?? undefined);
+      }
+    });
+
+    it('② 边界钉死：args 原值永⛔ 入账（content/base64/command 那族＝R218）＋没产物的回包不交', () => {
+      expect(targetNoteOf({ uri: 'D:/p/a.v' }, 'D:/p'), '工程内＝根相对').toBe('目标：a.v');
+      expect(targetNoteOf({ ok: true, created: true }, 'D:/p'), 'createFile 的回包脸 {uri} 在场才有话说——没 uri 键＝不交').toBeUndefined();
+      expect(targetNoteOf(undefined)).toBeUndefined();
+      // 敏感面：这颗函数连 args 都收不到（签名只吃回包）——「内容不进账」由形状保证，⛔ 靠自觉
+      expect(read('shared/rollbackFacts.ts'), '边界注释被摘＝后人会以为可以记 args').toContain('永⛔ 入账：args 里的任何东西');
+    });
+
+    it('③ 接线：两壳的成功臂都吃这颗主人（写了没人读＝#148 那族）', () => {
+      const registry = read('extension/src/toolRegistry.ts');
+      const rs = read('src-tauri/src/mcpserver.rs');
+      expect(registry, '扩展壳 noteBits 没带受力路径那句＝同一发两壳两脸').toContain('targetNoteOf(out, projectRoot(context).fsPath)');
+      expect(registry, "那颗根⛔ 从 `./dispatch` 拉静态边（dispatch 静态 import 本档＝成环；主人住 `projectRootDomain.ts`）").not.toMatch(/from '\.\/dispatch'/);
+      expect(registry, '执行器吃的根＝那颗主人，⛔ 第三份"打开的那个文件夹"写法').toContain("import { projectRoot } from './projectRootDomain'");
+      expect(rs, '桌面成功臂没吃 target_note_of').toContain('target_note_of(&result, root),');
+    });
   });
 });

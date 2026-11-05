@@ -56,5 +56,17 @@
       },
       "note": "rollback head=unknown dirty=unknown why=🚧AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
     }
-  ]
+  ],
+  "targetCases": {
+    "_段说明": "2026-11-05 面④缺口收口的成对判据：受力路径进 note（`shared/rollbackFacts.ts::targetNoteOf` ⇔ 桌面 `target_note_of`）。root＝两壳同一颗工程根的规范化串；out＝回包字面；note＝两壳必须同文的整串（null＝交回 undefined＝⛔ 凭空造）。",
+    "cases": [
+        { "name": "工程内单颗产物＝根相对名进账（同一颗工程两份账同一颗名）", "root": "D:/p", "out": { "uri": "D:/p/sub/a.v" }, "note": "目标：sub/a.v" },
+        { "name": "反斜杠根与路径照样相对化（Windows 原生形）", "root": "D:\\p", "out": { "uri": "D:\\p\\sub\\a.v" }, "note": "目标：sub/a.v" },
+        { "name": "工程外产物＝绝对形照写（与「工程外：」那颗 note 同口径；大小写不同的前缀⛔ 咬）", "root": "D:/p", "out": { "uri": "D:/elsewhere/x.v" }, "note": "目标：D:/elsewhere/x.v" },
+        { "name": "导入清单：written 多颗逐颗入（import 那一族）", "root": "D:/p", "out": { "written": ["in/a.v", "in/c.djs"], "skipped": 1 }, "note": "目标：in/a.v；in/c.djs" },
+        { "name": "没产物的回包＝交回 undefined（⛔ 凭空造一句）", "root": "D:/p", "out": { "ok": true, "snapshot": 7 }, "note": null },
+        { "name": "uri 不是字符串＝不交（形状错⛔ 折成空话）", "root": "D:/p", "out": { "uri": 42 }, "note": null },
+        { "name": "没给根（调用方缺位）＝绝对形照写，⛔ 崩", "root": null, "out": { "uri": "D:/p/sub/a.v" }, "note": "目标：D:/p/sub/a.v" }
+      ]
+    }
 }
