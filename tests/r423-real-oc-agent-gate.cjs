@@ -94,7 +94,32 @@ function connect(target) {
   }
   const { evalExpr } = await connect(page);
 
-  // [1] AI 面板在场＋后端读数行读出
+  // 面板缺省开是「宽窗缺省」裁量（innerWidth≥1080）——连上的窗若窄/慢渲染，按用户同一路径补开。
+  // ⚠ 2026-11-05 实锤：vite 冷编译窗里 SPA 首渲染可拖到 30s+（body 全空）——盲等必假红：
+  //   先等首渲染（body 非空，90s 帽），面板不在再按用户路径补开＋轮询 textarea（60s 帽）。
+  const dl0 = Date.now() + 90000;
+  while (Date.now() < dl0) {
+    const rendered = await evalExpr(`(document.body.innerText || '').length > 0`).catch(() => false);
+    if (rendered) break;
+    await sleep(1500);
+  }
+  let panelUp = await evalExpr(`!!document.querySelector('[data-workbench-ai-panel] textarea')`);
+  if (!panelUp) {
+    await evalExpr(`document.querySelector('[data-workbench-toggle-aux]')?.click()`);
+    const dl2 = Date.now() + 60000;
+    while (Date.now() < dl2 && !panelUp) {
+      await sleep(1500);
+      panelUp = await evalExpr(`!!document.querySelector('[data-workbench-ai-panel] textarea')`).catch(() => false);
+    }
+  }
+
+  // [1] AI 面板在场＋后端读数行读出（名册＝status.agent 现读——首渲染后异步到，空名册那一拍⛔ 当判据）
+  const dlRoster = Date.now() + 60000;
+  let rosterReady = false;
+  while (Date.now() < dlRoster && !rosterReady) {
+    rosterReady = await evalExpr(`(() => { const s = document.querySelector('[data-workbench-ai-backend]'); return !!(s && [...s.options].some((o) => o.value === 'opencode')); })()`).catch(() => false);
+    if (!rosterReady) await sleep(1500);
+  }
   const s1 = await evalExpr(`(() => {
     const panel = document.querySelector('[data-workbench-ai-panel]');
     const status = document.querySelector('[data-workbench-ai-status]');
@@ -147,7 +172,7 @@ function connect(target) {
       }));
       const text = panel.textContent || '';
       return {
-        modelLine: /本轮模型：opencode\\//.test(text),
+        modelLine: /本轮模型：\\S+\\/\\S+/.test(text),   // 2026-11-05 迁：⛔ 锁死 opencode/ 前缀（zen 时代化石——GLM 备选线起来后那颗读数是 zhipu/…）；语义不变＝模型读数行在场。⚠ 本档在模板字符串里＝反斜杠要双写（单写会被折成提前闭合，Invalid flags 实锤）
         tools,
         hasAnswer: /entr|file|director|个|条/.test(text),
         done: !panel.querySelector('[data-workbench-ai-tool]') || ![...panel.querySelectorAll('[data-workbench-ai-tool]')].some((el) => /运行中/.test(el.textContent || '')),
@@ -157,6 +182,10 @@ function connect(target) {
     if (s3 && s3.tools.length > 0 && s3.done) break;
   }
   const good3 = s3 && s3.modelLine && s3.tools.some((t) => t.name === 'bash' && !t.pending) && s3.hasAnswer && !s3.errorSeen;
+  if (!good3 && s3) {
+    const around = await evalExpr(`(() => { const t = (document.querySelector('[data-workbench-ai-panel]') || {}).textContent || ''; const i = t.indexOf('本轮模型'); return i < 0 ? '(没有「本轮模型」字样)' : t.slice(i, i + 90); })()`).catch(() => '(读不出)');
+    console.log('   [取证] 模型读数行上下文：', JSON.stringify(around));
+  }
   step(3, !!good3, '发话⇒模型读数＋bash 工具卡带结果＋回答文本', JSON.stringify(s3).slice(0, 300));
 
   // [4] 反向自证＝档头起法第三条路（VV_OPENCODE_BIN 指空重跑）——2026-11-04 已执行两轮：
