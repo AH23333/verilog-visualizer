@@ -5137,6 +5137,211 @@ mod tests {
         let _ = std::fs::remove_dir_all(&out_dir);
     }
 
+    /// 深度测试·面①（全工具面端到端＋边界三连·名册驱动机械扫射，⛔ 逐颗手写判据）：
+    /// 每颗在册工具打三枪——① 正常（desktopReplyFaces 名册的 args/seed）⇒ ok:true；
+    /// ② 类型打歪（mcpArgTypes 册第一颗 string 路径塞数字）⇒ BAD_ARGS 且信封 code/message/hint/traceId 齐；
+    /// ③ 必填缺参（名册非空颗）⇒ BAD_ARGS「缺必填实参」。outside_targets_of 在册颗补第四枪＝工程外
+    /// deny ⇒ NOT_APPROVED（三档消费的一格）。host.* 四颗 AppHandle 绑定的＝名册在册排除（faces 同口径）；
+    /// sys.exec 走真臂（run_shell＝生产那颗，命令是无害 echo）。耗时 µs 逐行打印＝报告证据，断言才是判据。
+    /// 反向自证：摘掉②的类型闸＝全册 40 颗的 BAD_ARGS 行全变 ok＝本格红（与 mcpArgTypes 尺同族）。
+    #[test]
+    fn deep_sweep_boundary_trio_all_tools() {
+        use std::time::Instant;
+        struct SweepHost { inner: FacesHost }
+        impl BridgeHost for SweepHost {
+            fn approval(&mut self, t: &str, f: &Value) -> bool { self.inner.approval(t, f) }
+            fn current_doc(&self) -> Option<String> { None }
+            fn write_tool(&mut self, t: &str, a: &Value) -> Result<(Value, bool), String> {
+                if t == "sys.exec" { return run_shell(&self.inner.root, a).map(|v| (v, false)); }
+                self.inner.write_tool(t, a)
+            }
+        }
+        let fx: Value = serde_json::from_str(include_str!("../../shared/desktopReplyFaces.json")).unwrap();
+        let entries = fx["tools"].as_array().unwrap();
+        let roster: std::collections::HashMap<String, Vec<(String, String)>> =
+            crate::gates::mcp_arg_types_roster().into_iter().collect();
+        let base = std::env::temp_dir().join(format!("vv-deep-{}-{}", std::process::id(), audit::trace_id()));
+        let mut fired_normal = 0usize;
+        let mut fired_badtype = 0usize;
+        let mut fired_missing = 0usize;
+        let mut fired_outside = 0usize;
+        for entry in entries {
+            let id = entry["id"].as_str().unwrap();
+            let t0root = base.join(id.replace('.', "_"));
+            let _ = std::fs::remove_dir_all(&t0root);
+            std::fs::create_dir_all(&t0root).unwrap();
+            for s in entry["seed"].as_array().cloned().unwrap_or_default() {
+                let rel = s["rel"].as_str().unwrap();
+                let p = t0root.join(rel);
+                std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+                std::fs::write(&p, s["text"].as_str().unwrap_or("")).unwrap();
+            }
+            let fire = |args: &Value, deny: bool| -> (Value, u128) {
+                let mut host = SweepHost { inner: FacesHost {
+                    allow: true, root: t0root.clone(), seen: Vec::new(), writes: Vec::new(),
+                    outside_choice: if deny { Some("deny".to_string()) } else { Some("session".to_string()) },
+                } };
+                let t0 = Instant::now();
+                let out: Value = serde_json::from_str(&handle_line(&t0root, &json!({ "id": 1, "tool": id, "args": args }).to_string(), &mut host)).unwrap();
+                (out, t0.elapsed().as_micros())
+            };
+            let excluded = entry["how"].as_str() == Some("excluded") && id != "sys.exec";   // sys.exec 走真臂（echo 无害）＝不豁免
+            if !excluded {
+                // ① 正常枪：sys.exec 名册排除＝给无害 echo（真臂真跑）；T3 开关默认关＝有意，开它走 settings 正门
+                if id == "sys.exec" {
+                    std::fs::create_dir_all(t0root.join(".vscode")).unwrap();
+                    std::fs::write(t0root.join(".vscode").join("settings.json"), r#"{"verilogViz.agent.allowShell": true}"#).unwrap();
+                }
+                let args = if id == "sys.exec" { json!({ "command": "echo vv-deep" }) } else { entry["args"].clone() };
+                let (out, us) = fire(&args, false);
+                assert_eq!(out["ok"], json!(true), "① {id} 正常枪没交出 ok:true: {out}");
+                assert!(out.get("result").is_some(), "① {id} 缺 result: {out}");
+                eprintln!("SWEEP|{id}|normal|ok|{us}us");
+                fired_normal += 1;
+            } else {
+                eprintln!("SWEEP|{id}|normal|excluded（名册在册：AppHandle 绑定/sys.exec 真臂另列）|0us");
+            }
+            // ② 类型打歪：第一颗 string 路径塞 42 ⇒ BAD_ARGS＋信封四键齐
+            let str_path = roster.get(id).and_then(|ps| ps.iter().find(|(_, ty)| ty == "string").map(|(p, _)| p.clone()));
+            if let Some(p) = str_path {
+                // 按册构造真 JSON 形状：`files[].content` ⇒ {"files":[{"content":42}]}；`probe.tool` ⇒ {"probe":{"tool":42}}
+                let mut bad = json!(42);
+                for seg in p.split('.').collect::<Vec<_>>().into_iter().rev() {
+                    if let Some(key) = seg.strip_suffix("[]") {
+                        bad = json!({ key: [bad] });
+                    } else {
+                        bad = json!({ seg: bad });
+                    }
+                }
+                let (out, us) = fire(&bad, false);
+                assert_eq!(out["ok"], json!(false), "② {id} 坏形状被放行: {out}");
+                assert_eq!(out["code"], json!("BAD_ARGS"), "② {id} 拒单码不对: {out}");
+                for k in ["message", "hint", "traceId"] {
+                    assert!(out[k].as_str().map(|s| !s.is_empty()).unwrap_or(false), "② {id} 信封缺 {k}: {out}");
+                }
+                eprintln!("SWEEP|{id}|badType({p}=42)|BAD_ARGS|{us}us");
+                fired_badtype += 1;
+            } else {
+                eprintln!("SWEEP|{id}|badType|n/a（无 string 声明路径）|0us");
+            }
+            // ③ 必填缺参 ⇒ BAD_ARGS「缺必填实参」
+            let req = crate::gates::mcp_required(id);
+            if !req.is_empty() {
+                let (out, us) = fire(&json!({}), false);
+                assert_eq!(out["ok"], json!(false), "③ {id} 缺参被放行: {out}");
+                assert_eq!(out["code"], json!("BAD_ARGS"), "③ {id}: {out}");
+                assert!(out["message"].as_str().unwrap_or("").contains("缺必填实参"), "③ {id} 文案: {out}");
+                eprintln!("SWEEP|{id}|missing({})|BAD_ARGS|{us}us", req.join(","));
+                fired_missing += 1;
+            } else {
+                eprintln!("SWEEP|{id}|missing|n/a（零必填）|0us");
+            }
+            // ④ 工程外 deny（outside_targets_of 在册颗）⇒ NOT_APPROVED＋盘不动
+            let outs = outside_targets_of(id);
+            if !outs.is_empty() {
+                let mut args = entry["args"].clone();
+                for (arg, _) in outs {
+                    args[arg] = json!("D:/vv-deep-outside/x.v");
+                }
+                if id == "fs.import" { args["sources"] = json!([]); }
+                let (out, us) = fire(&args, true);
+                assert_eq!(out["ok"], json!(false), "④ {id} 工程外摇头被放行: {out}");
+                assert_eq!(out["code"], json!("NOT_APPROVED"), "④ {id}: {out}");
+                eprintln!("SWEEP|{id}|outside-deny|NOT_APPROVED|{us}us");
+                fired_outside += 1;
+            }
+            let _ = std::fs::remove_dir_all(&t0root);
+        }
+        let _ = std::fs::remove_dir_all(&base);
+        // 非空正件（名册 341 族：恒真的判据要问"什么输入让它响"）
+        assert_eq!(fired_normal, 36, "正常枪＝40 − host.* 四颗 AppHandle 绑定（名册排除）");
+        assert!(fired_badtype >= 30, "类型枪覆盖率塌了: {fired_badtype}");
+        assert!(fired_missing >= 15, "必填枪覆盖率塌了: {fired_missing}");
+        assert_eq!(fired_outside, 8, "工程外枪＝outside_targets_of 在册颗数（rename/move/delete/import/duplicateFile/duplicateFolder/createFile/createFolder）");
+    }
+
+    /// 深度测试·面④（审计可查性）：一串真动作后，从 `.vv/audit` 的账里回放「哪颗工具、结果如何、
+    /// 耗时、哪条线、哪颗 trace」——**工程外那行还带目标路径**（note「工程外：{path}」三方同见）。
+    /// ⚠ 如实登记的**缺口**（面④改进点）：账的 `argsDigest` 只是散列——工程内动作**动了哪个路径**不在账里
+    /// （只有形状没有值）；工程外路径在 note 里（那是权限对齐批的产儿）。回放「工程内动了哪个文件」
+    /// 今天做不到＝本格只断言做得到的维度，缺口原样写进报告。
+    #[test]
+    fn deep_audit_replay_reconstructs_who_did_what() {
+        let root = std::env::temp_dir().join(format!("vv-audit-replay-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let out_dir = std::env::temp_dir().join(format!("vv-audit-replay-out-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&out_dir).unwrap();
+        let out_abs = out_dir.to_string_lossy().replace('\\', "/");
+        let fire = |tool: &str, args: Value, choice: Option<&str>| -> Value {
+            let mut host = FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new(), outside_choice: choice.map(|s| s.to_string()) };
+            serde_json::from_str(&handle_line(&root, &json!({ "id": 1, "tool": tool, "args": args }).to_string(), &mut host)).unwrap()
+        };
+        assert_eq!(fire("fs.createFile", json!({ "name": "a.v" }), None)["ok"], json!(true));
+        assert_eq!(fire("fs.rename", json!({ "uri": "a.v", "newName": "b.v" }), None)["ok"], json!(true));
+        assert_eq!(fire("fs.duplicateFile", json!({ "uri": "b.v" }), None)["ok"], json!(true));
+        assert_eq!(fire("fs.delete", json!({ "uri": "b (2).v" }), None)["ok"], json!(true));
+        outside_session_clear_for(&root);
+        let outs = fire("fs.createFile", json!({ "name": "o.v", "dir": out_abs }), Some("session"));
+        assert_eq!(outs["ok"], json!(true), "{outs}");
+        // 回放：当日 jsonl 逐行解析（账坏了＝本格红——这本身就是「可查性」的第一道断言）
+        let dir = root.join(".vv").join("audit");
+        let mut lines: Vec<Value> = Vec::new();
+        for e in std::fs::read_dir(&dir).unwrap() {
+            for l in std::fs::read_to_string(e.unwrap().path()).unwrap().lines() {
+                lines.push(serde_json::from_str(l).unwrap_or_else(|_| panic!("账行不是合法 json（回放坏）: {l}")));
+            }
+        }
+        let seq: Vec<&str> = lines.iter().filter_map(|l| l["tool"].as_str()).collect();
+        assert_eq!(seq, ["fs.createFile", "fs.rename", "fs.duplicateFile", "fs.delete", "fs.createFile"], "五枪按序回放: {seq:?}");
+        for (i, l) in lines.iter().enumerate() {
+            assert!(l["ts"].as_str().map(|s| !s.is_empty()).unwrap_or(false), "第 {i} 行缺 ts");
+            assert_eq!(l["traceId"].as_str().unwrap_or("").len(), 8, "第 {i} 行 traceId 形状");
+            assert_eq!(l["subject"], json!("agent"), "第 {i} 行身份（与扩展壳 CALLER_AGENT 同维）");
+            assert_eq!(l["channel"], json!("mcp"), "第 {i} 行线");
+            assert!(l["ms"].is_number(), "第 {i} 行缺耗时");
+            assert!(l["argsDigest"].as_str().map(|s| !s.is_empty()).unwrap_or(false), "第 {i} 行缺 argsDigest（面④缺口：值只有散列）");
+        }
+        assert_eq!(lines[0]["verdict"], json!("auto"), "工程内免卡＝auto");
+        assert_eq!(lines[3]["verdict"], json!("auto"), "delete 工程内＝auto（快照兜底免弹）");
+        assert_eq!(lines[4]["verdict"], json!("approved"), "工程外卡放行＝approved");
+        let note4 = lines[4]["note"].as_str().unwrap_or("");
+        assert!(note4.contains("工程外：") && note4.contains("o.v"), "工程外那行 note 要带目标路径（回放得出动了哪）: {note4}");
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&out_dir);
+    }
+
+    /// 深度测试·面⑤格（并发与韧性）：同一工程根上 8 线程各打 5 枪读面——handle_line 是无共享可变态的
+    /// 入口（每次调用自带 root/args/host），并发安全要成为断言（⛔ 靠「应该没事」）。桥级韧性（让位/重连）
+    /// 的既有证据＝sys.ping/getStatus faces 与管道名册尺，本格补的是入口并发这一维。
+    #[test]
+    fn deep_handle_line_reentrant_under_threads() {
+        let root = std::env::temp_dir().join(format!("vv-reent-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("top.v"), "module top; endmodule").unwrap();
+        std::fs::write(root.join(".verilogviz.json"), json!({ "circuits": [], "bindings": {} }).to_string()).unwrap();
+        let mut hs = Vec::new();
+        for _t in 0..8 {
+            let r = root.clone();
+            hs.push(std::thread::spawn(move || {
+                for i in 0..5 {
+                    let (tool, args) = match i {
+                        0 => ("res.listProject", json!({})),
+                        1 => ("circuits.list", json!({})),
+                        2 => ("bindings.get", json!({ "doc": "" })),
+                        3 => ("sys.listTools", json!({})),
+                        _ => ("res.readProjectFile", json!({ "path": "top.v" })),
+                    };
+                    let out: Value = serde_json::from_str(&handle_line(&r, &json!({ "id": i, "tool": tool, "args": args }).to_string(), &mut fake(true))).unwrap();
+                    assert_eq!(out["ok"], json!(true), "并发下 {tool} 没交出 ok:true: {out}");
+                }
+            }));
+        }
+        for h in hs {
+            h.join().expect("并发线程 panic＝入口不是无态的");
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// 第一梯队 2-3/15（res.listProject/listSandbox）：实体＝`project_store_walk`（ProjectStore.collect 镜像）。
     /// 反向自证：摘臂＝分发尺红；名册差一颗＝faces 尺红；跳目录/深度/kb 折算错＝本格红。
     /// ⚠ 与 scan_rels 的分家是本格的题眼：**`dist`/`target` 在这颗的射程里**（首页清单才跳它们），

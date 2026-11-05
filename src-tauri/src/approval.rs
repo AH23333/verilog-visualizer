@@ -234,6 +234,63 @@ mod tests {
         assert!(!resolve("deadbeef", true), "没这颗在途＝摘不到（SPA 迟到的点击＝NOT_FOUND 真话）");
     }
 
+    /// 深度测试·面③格一（迟到响应不冒头·全周期）：请求 60ms 超时 ⇒ deny 收尸；超时后**再**答「允许」
+    /// ⇒ 不结算（false）且判决不翻——迟到的票改不了已经落下的拒。
+    #[test]
+    fn late_resolve_after_timeout_changes_nothing() {
+        let (idtx, idrx) = std::sync::mpsc::channel::<String>();
+        let facts = facts_for("fs.rename", &json!({ "uri": "a.v", "newName": "b.v" }));
+        let h = thread::spawn(move || request_blocking("fs.rename", &facts, Duration::from_millis(60), &move |ev| {
+            let _ = idtx.send(ev["approvalId"].as_str().unwrap().to_string());
+        }));
+        let id = idrx.recv_timeout(Duration::from_secs(5)).expect("notify 没交事件");
+        assert!(!h.join().unwrap(), "没人答＝超时拒（fail-closed）");
+        assert!(!resolve(&id, true), "迟到的允许票⛔ 结算（PENDING 已收尸）");
+        assert!(PENDING.lock().unwrap().get(&id).is_none(), "这颗的尸收干净（全局计数在并行台架下含别家在途，⛔ 拿它当判据）");
+    }
+
+    /// 深度测试·面③格二（取消截胡）：发起方/桥断＝传输层把 tx 丢掉（生产等价形＝管道断开没人结算这颗）——
+    /// recv 当场 Disconnected＝**立即**拒（⛔ 等满超时）；事后补答也不冒头。
+    #[test]
+    fn cancelled_channel_settles_as_refusal_immediately() {
+        let (idtx, idrx) = std::sync::mpsc::channel::<String>();
+        let facts = facts_for("fs.delete", &json!({ "uri": "x.v" }));
+        let h = thread::spawn(move || request_blocking("fs.delete", &facts, Duration::from_secs(30), &move |ev| {
+            let _ = idtx.send(ev["approvalId"].as_str().unwrap().to_string());
+        }));
+        let id = idrx.recv_timeout(Duration::from_secs(5)).expect("notify 没交事件");
+        let t0 = std::time::Instant::now();
+        // 取消的传输层等价：发起方消失＝没人再会结算这颗（把 tx 从 PENDING 摘掉＝通道对端消失）
+        PENDING.lock().unwrap().remove(&id);
+        assert!(!h.join().unwrap(), "取消/断流必须读成拒");
+        assert!(t0.elapsed() < Duration::from_secs(5), "断流要当场拒，⛔ 等满 30s 超时（agent 被晾在线上）");
+        assert!(!resolve(&id, true), "取消后再答不冒头");
+    }
+
+    /// 深度测试·面③格三（连发多枪不串行卡死）：两颗请求同时在途，逆序结算各回各家、互不吃错。
+    #[test]
+    fn concurrent_requests_settle_independently() {
+        let mk = |tool: &'static str| {
+            let (tx, rx) = std::sync::mpsc::channel::<String>();
+            let facts = facts_for(tool, &json!({}));
+            let h = thread::spawn(move || request_blocking(tool, &facts, Duration::from_secs(5), &move |ev| {
+                let _ = tx.send(ev["approvalId"].as_str().unwrap().to_string());
+            }));
+            (h, rx)
+        };
+        let (h1, rx1) = mk("fs.writeTextFile");
+        let (h2, rx2) = mk("sys.exec");
+        let id1 = rx1.recv_timeout(Duration::from_secs(5)).expect("枪一没上屏");
+        let id2 = rx2.recv_timeout(Duration::from_secs(5)).expect("枪二没上屏");
+        assert_ne!(id1, id2, "两枪共用一颗 id＝结算必串");
+        assert!(resolve(&id2, false), "枪二先拒");
+        assert!(!h2.join().unwrap(), "枪二＝拒");
+        assert!(resolve(&id1, true), "枪一后放");
+        assert!(h1.join().unwrap(), "枪一＝放（互⛔ 吃错答案）");
+        let g = PENDING.lock().unwrap();
+        assert!(g.get(&id1).is_none() && g.get(&id2).is_none(), "两枪的尸都收干净（全局计数含别家在途，⛔ 拿它当判据）");
+    }
+
     /// §2.3 第二梯队：三选一卡（工程外 ask 档）的 verdict 域——事件体带 choices 与 outside；
     /// 三颗词各归各的答案；词表外的串⛔ 结算（挂在屏上超时按拒）；同一颗 RPC 的二值旧形照走。
     #[test]
