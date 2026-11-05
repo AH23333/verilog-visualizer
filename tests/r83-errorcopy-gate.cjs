@@ -163,6 +163,9 @@ const screenHasChinese = (page) => page.evaluate(() => /[一-鿿]/.test(document
       return acc;
     };
     const presentFiles = walkSrc('src');
+    // 假绿普查补修（GATE_VACUOUS_AUDIT_2026-11-05 §三）：walkSrc 若扫到 0 颗（src/ 挪走/改名）
+    // ⇒ joined='' ⇒ 禁句零命中照绿＝「缺席即通过」。颗数进断言：射程塌了＝红，⛔ 打印了事。
+    const scopeOk = presentFiles.length >= 50;   // 现读 src/ 生产侧 ~百颗级；50＝塌了一半才报警的水位
     const joined = presentFiles.map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
     const whole = EN.filter((s) => joined.includes(s));
     const parts = ['Code is clean', 'No output yet', 'validation failed', 'No problems'].filter((s) => joined.includes(s));
@@ -171,8 +174,8 @@ const screenHasChinese = (page) => page.evaluate(() => /[一-鿿]/.test(document
       const s = fs.readFileSync(path.join(ROOT, f), 'utf8');
       return whole.some((w) => s.includes(w)) || parts.some((q) => s.includes(q));
     });
-    (whole.length === 0 && parts.length === 0 ? ok : bad)('[4] 这几句英文在源码里绝迹（整句与关键子串各查一遍，防换词绕过）',
-      `整句命中=${J(whole)} 子串命中=${J(parts)} 命中位置=${J(hitSites)}（扫过 ${presentFiles.length} 颗 src 文件，射程已排 src/i18n）`);
+    (scopeOk && whole.length === 0 && parts.length === 0 ? ok : bad)('[4] 这几句英文在源码里绝迹（整句与关键子串各查一遍，防换词绕过；射程塌了也算红）',
+      `整句命中=${J(whole)} 子串命中=${J(parts)} 命中位置=${J(hitSites)}（扫过 ${presentFiles.length} 颗 src 文件，射程已排 src/i18n${scopeOk ? '' : '；⛔ 射程不足 50 颗——「绝迹」无从谈起'}）`);
     // [4b] 已显式退役（2026-11-03，R380 账执行到位；why 见头注执行记录）：原臂＝"对应五句中文确实在
     // 源码里（不是把句子删了冒充修好）"。原靶＝App.tsx / OutputPanel.tsx 的状态栏+OutputPanel 空态；
     // 两颗宿主已随旧 UI 删除，五句实读仅 '没有问题。' 存活 ⇒ 4/5 阈值永不可达，恒 skip 的死臂
