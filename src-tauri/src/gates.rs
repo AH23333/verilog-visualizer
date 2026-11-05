@@ -319,6 +319,24 @@ pub fn surface_open(contract: &Value, id: &str, surface: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// 闸④审批档：那颗工具此刻**要不要人点头**＝静态表那颗值 ∨ 生效契约折后的 `requiresApproval`。
+/// 折的那一步（`fold_api_overlay` 里 `"只许加严"` 那一行）交回的就是 `base || overlay`，所以工程档
+/// 只许把一颗放开的写面**拧严**；这里再 `|| default` 一道，是为了⛔ 让"契约那本账抄漂了"变成绕审的路
+/// （静态 true 而契约缺那颗／折成 false ⇒ 照旧要点头——下限由调用方那颗静态表守着）。
+/// ⚠ 与 `surface_open` 的缺省方向**相反**且是刻意的：那颗"⛔ 在册的 id＝拒"（fail-closed，端点没人能替工程许诺），
+/// 这颗"契约查无此颗＝照静态档走"（审批档的正本＝注册表＋随包默认账，工程档只在上面加严）。
+/// 读它的是桌面桥那颗审批闸（`mcpserver.rs` 的 `handle_line`）与目录那一行（`tools_list_json`）——
+/// 两处吃**同一颗**源，⛔ 再发明第二种折法（扩展壳同档的读者＝`toolRegistry.ts` 的 `ct.requiresApproval`）。
+pub fn approval_required(contract: &Value, id: &str, default: bool) -> bool {
+    default
+        || contract
+            .get("tools")
+            .and_then(|t| t.get(id))
+            .and_then(|t| t.get("requiresApproval"))
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+}
+
 /// 闸②的前一半：那条**线**（端点总闸）此刻开没开。⛔ 带工具身份——R200／#140。
 /// 文档通道 `{vvh:'doc'}`⛔ 是任何一颗 tool，拿 `surface_open(contract,"doc.edit","doc")` 问会因"查无此颗"
 /// 恒假（`surface_open` 最后那行：⛔ 在册的 id＝拒），于是"加闸"写成"永远拒"；这条线的准入就是总闸问题。
