@@ -69,6 +69,9 @@ const GATES = ['r7-p1a-wire', 'r11-sim-control', 'r12-export', 'r13-custom-gate'
   // Agent 地基线·批②第二块：检查点三档回滚（名册照真念/仅代码 invoke/仅会话落定截枝/
   //   拒单与 revert 失败可读）。纯逻辑层由 vitest checkpointRewind.test.ts 钉；git 影子面归 cargo。
   'r425-checkpoint-gate',
+  // Agent 地基线·批②块③：线程持久化三态——reload 灌回／存档根对不上诚实清空／仅会话截枝穿透到盘
+  //   （剪掉的消息 reload 后⛔ 回魂）＋坏档当没有。纯逻辑层由 vitest threadStore.test.ts 钉，本闸量真窗 reload 链。
+  'r427-thread-persist-gate',
   // Agent 地基线·批②块④：模型名册现读＋模型族错误出路钮（空起手⇒推送照序上屏＋补握落账/
   //   名册失败原句上屏/出路钮一键清回默认/非模型族⛔ 乱亮钮）。纯逻辑层由 vitest opencodeBridge.test.ts 钉。
   'r429-oc-models-gate',
