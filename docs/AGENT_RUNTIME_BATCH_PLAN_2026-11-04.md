@@ -679,3 +679,107 @@ claude/aider/mock 臂停止＝照旧停显示（无 abort 通道，⛔ 伪造对
   ①「仅这次」⇒ 文件落＋下颗工程外写**还问**；②「本会话允许」⇒ 同会话再问不响；③「拒绝」⇒ 文件不落＋流里可读。
 - 持久性探：「本会话允许」后**重启 exe** 再犯 ⇒ 问不问照实记（opencode 的 always 持久语义现读为准——不预设）。
 - 红判：卡不出/点了没下文＝真红（approvalClient/op:agent 链）；模型不肯写工程外＝听从度（磨 prompt，⛔ 当闸病）。
+
+---
+
+## 十五、审查线缺陷七颗·修复方案（2026-11-05 窗口内只读定稿；落盘＋验证等全量跑完）
+
+> 纪律：每颗独立 commit（--only）＋反向自证（能注缺陷注缺陷）；顺序 1→7；§13/§14 的窗口禁令同适用于本表。
+
+### 15.1（P1）进程树不收：sidecar 三出口统一 kill＋Rust Job Object
+
+**根因现读**（opencode-agent.mjs）：`fail()`（L535）`process.exit(1)`、`shutdown`（L684）`process.exit(0)`、
+stdin EOF（`rl` 只有 'line' 没有 'close'）三处都不杀 `server` 子进程——exe/sidecar 一没，
+`opencode serve` 孤儿留在盘上（端口占着、会话锁着）。头注「随进程树收」目前是名不副实（兑现或删）。
+Rust 侧（agent_oc.rs `spawn_sidecar`）裸 spawn，exe 被杀时 sidecar/server 全孤儿。
+
+**修法**：
+- sidecar：加 `const killTree = () => { try { server?.kill(); } catch { /* 没起过/已死 */ } }`；
+  `fail()`/`shutdown`/`main().catch` 出口前统一调；新增 `rl.on('close', …)`（stdin EOF＝Rust 死了
+  ⇒ error 一行（best-effort）＋killTree＋exit 1）。`server.on('exit')` 已有（反向已收）。
+- Rust：`Cargo.toml` 加 `windows-sys = { version="0.6x", features=["Win32_System_JobObjects","Win32_Foundation"] }`
+  （lock 里 tauri 线已传递＝零新下载）；agent_oc.rs 加 `#[cfg(windows)] fn assign_kill_on_close_job(child)`：
+  CreateJobObject→SetInformationJobObject(KILL_ON_JOB_CLOSE)→AssignProcess（child 句柄）；
+  Job 句柄挂进 OcSidecar 字段（drop 即关 Job＝整树收）。非 Windows＝cfg 空转（现网只发 Windows）。
+- 头注那句保留——兑现了。
+
+**反向自证/验证**：cargo 定向（agent_oc 既有尺不破）；真机探针：起 exe→发一句话→杀 exe→
+`Get-Process opencode` 必须空（修前实读有孤儿＝红证）；坏管道臂：kill exe 后 sidecar 的 stdin EOF
+路径单独演（探针 spawn sidecar 后关 stdin ⇒ 进程两秒内消失）。
+
+### 15.2（P1）PENDING_RESTORE 单槽竞态
+
+**根因现读**（agent_oc.rs）：`PENDING_RESTORE: Mutex<Option<PendingRestore>>` 单槽——读线程见
+**任何** rewound 就 `take()`（L206）不问是哪颗；在飞一枪时 `agent_oc_rewind` 第二枪直接覆盖
+（L596 无条件写）＝A 枪的代码恢复被 B 枪的落定冒领。
+
+**修法**：`PendingRestore` 加 `cp_id: u64`；`agent_oc_rewind` 挂账前查槽：**槽占用 ⇒ 拒**
+（`Err("上一颗会话回滚还没落定（#{cp}）——落定或失败后再发")`，⛔ 排队＝恢复顺序会错位）；
+读线程 rewound 分支比对 `e.cpId == pend.cp_id` 才 take＋恢复，**对不上 ⇒ 留槽＋eprintln 警告**
+（⛔ 冒领）；`error(context="revert")` 清槽也按 cpId 比对（sidecar 的 revert 失败事件带 cpId——
+sidecar 的 revert 臂补发 cpId 字段，一行的事）。
+
+**反向自证/验证**：cargo 新增格：挂 #3 在飞→第二枪 #4 被拒（原句含 #3）；rewound cpId=4 到 ⇒
+#3 挂账不动＋警告日志；rewound cpId=3 到 ⇒ 恢复落＋清槽。真机随 DT-2 探针 D 节读数复核。
+
+### 15.3（P2）lastText 按 partId 分键（工具调用后续答被整段吞）
+
+**根因现读**（opencode-agent.mjs makeTranslator）：`lastText` 是**单颗字符串**——工具 part 插进来后，
+续答的 text part 是新 part（新 partId，prt_ 前缀实读在冒烟日志里），它的全量文本与旧 lastText
+前缀对不上 ⇒ delta 缺席降级支判定 diff 不出 ⇒ **整段吞**（用户看不见后半截回答）。
+
+**修法**：`lastText` → `Map<partId, text>`（key＝`part.id`，缺席退 `part.messageID`＋type）；
+delta 路径同步进同一颗 map；`resetRound` 清 map（与 15.4 同点）。
+
+**反向自证/验证**：vitest 新格「工具 part 后新 text part 续答」——先 text('前半')→tool 四态→
+新 partId text 全量('后半') ⇒ 两截都出字（摘掉 partId 分键＝退回单串 ⇒ 这格红＝反向自证）。
+
+### 15.4（P2）resetRound 补 diffs.clear()
+
+**根因现读**：`resetRound` 清 seenToolCalls/pendingEdits/lastText，**不清 diffs**——上一轮
+session.diff 的缓存活到下一轮，edit 工具的 file_edit 合成会拿上一轮的 before/after 张冠李戴。
+
+**修法**：`resetRound` 里 `diffs.clear()`（与 15.3 的 partId map 同点清）。
+
+**验证**：vitest 跨轮格——R1 喂 diff 后 resetRound，R2 同名文件 edit completed 不带新 diff ⇒
+file_edit.old=''（诚实内容卡），⛔ 拿 R1 的 diff 充数。
+
+### 15.5（P2）busy 看门狗三件套
+
+**根因现读**：①abort 只 POST，busy 等 done/error 才清——abort 的 HTTP 若失败/无应答，busy 永真
+＝「发送钮永远停用」鬼影；②busy 期间零进展没有上限（retry 长跑静默的另一半——§12.2 修了
+「看得见」，没修「收得了」）；③readSse 坏帧 `catch{}` 真吞（排障时没痕迹）。
+
+**修法**：①abort 臂：**POST 不管成败**先 `busy=false`（随后 done 到了照旧幂等清）——abort 是
+「我不等了」的本地决定，⛔ 把本地可发权押在远端应答上；②看门狗：SSE 循环记 `lastProgressAt`
+（**心跳/状态帧不算进展**——server.heartbeat 与 session.status 不拨表），busy 且 120s 无进展 ⇒
+emit error 文本（「这轮 120s 没进展（最后在：{state}）——可停止或换模型」）＋busy=false；
+③readSse 坏帧 catch 里 `VV_OC_DEBUG` 下 stderr 留帧头 200 字。
+
+**反向自证/验证**：vitest 难直测（IO 壳）——归 r431/真机；watchdog 的「心跳不拨表」用纯函数
+`isProgressEvent(type)` 抽出＋vitest 两格（heartbeat⇒false、message.part.updated⇒true）。
+
+### 15.6（P3）端口：`--port 0`＋读 listening 行，退役 findFreePort
+
+**根因现读**：`findFreePort`（L342）探空口→关掉→交给 server（TOCTOU：探完到 spawn 之间口可被抢）；
+且 `parseListening`（L306）**写好了没人用**；`server.stdout` pipe 了**从不读**（缓冲积满会卡死
+server——今天没咬是 opencode 打得少，不是设计对）。
+
+**修法**：spawn 用 `--port 0`；读 server.stdout 逐行（顺手解决「pipe 不读」），第一颗
+`parseListening` 命中 ⇒ baseUrl（⛔ 等死：10s 没等到 listening 行 ⇒ fail「server 没报监听口」，
+stderr 尾随行）；`waitServerReady` 保留作二次确认；findFreePort 删除。
+
+**反向自证/验证**：vitest 现有 parseListening 格照绿；探针：起 sidecar ⇒ ready 的 server URL 端口
+≠0 且可达（GET /session 200）；把 parseListening 结果故意＋1 演「报假口」⇒ waitServerReady 超时
+fail（证明端口真来自 listening 行而非撞运）。
+
+### 15.7（P3）三选一审批卡默认钮改「本会话允许」
+
+**根因现读**（approvalClient.ts L126-127）：choices 卡里 `permanent`（永久允许）带 `primary: true`
+＝绿底高亮默认位——最危险的一档占着最顺手的位置。
+
+**修法**（用户已拍板）：`primary: true` 挪给 `session`（本会话允许）；`permanent` 落普通位——
+文案不动。opencode 臂那张卡（once 已 primary）不动（最保守档当默认是对的）。
+
+**反向自证/验证**：活闸现有审批卡格（r163c/r422 族）若按 primary 认钮会当场咬出——跑批复核；
+vitest 无（纯样式位）；真机随 P-DT5 顺带看一眼卡面。
