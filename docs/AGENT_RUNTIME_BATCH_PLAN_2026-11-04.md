@@ -501,16 +501,29 @@ idle 事件丢/scratch 文件蒸发，已停跑）；④WebView2 起窗三形态
 | google | VV_OPENCODE_MODEL=google/gemini-2.5-flash | 轮次收尾 | `Cannot connect to API: ECONNREFUSED`（本机到不了 Google API——网络域） |
 
 **被封锁面**：r426 [2]-[7]（真模型编辑链）、DT-1 多轮/工具连调、DT-5 审批三档真机、DT-4 切换后旧会话行为的出字面。
-**解锁条件**：zen 配额回（或订阅 Go／换能到 Google 的网）。到点先复跑 r426 全档。
+**解锁条件**：zen 配额回，**或走 §12.4 的 GLM 备选线（已接线✅）**。到点先复跑 r426 全档。
 
-### 12.4 已就位的降级验具（窗口/配额恢复后跑）
+### 12.4 GLM 备选线（2026-11-05 接线完毕——zen 配额的退路）
+
+- **源**：`lc-course/.env` 的 `ZHIPU_API_KEY`（49 字符）＋`ZHIPU_BASE_URL`（智谱 v4 OpenAI 兼容端点）。
+  直验：`POST /chat/completions`（glm-4-flash，max_tokens 16）⇒ **HTTP 200**＋`model=glm-4-flash`＋正文「收到」＋
+  usage 12 tokens＋**无额度/余额类错误**；`GET /models` ⇒ 200＋12 颗可用（glm-4.5/4.5-air/4.6/4.7/5/5-turbo/5.1/5.2/5.3/5.3-flash/5.3-flashx/5.3-flashx-legal）。
+- **接线**（仓库零足迹——key 只住用户级环境变量，配置只放 `{env:}` 引用）：
+  用户级 `~/.config/opencode/opencode.json` 加 `provider.zhipu`（`@ai-sdk/openai-compatible`，baseURL 照 .env）；
+  用户级 `ZHIPU_API_KEY`＋`VV_OPENCODE_MODEL=zhipu/glm-4.5-air`（setx，未来进程生效；面板模型框现改现用照旧优先）。
+  实证：用户级配置与 sidecar 注入的 `OPENCODE_CONFIG_CONTENT` **合并生效**（ready 名册 zhipu 3 颗「已接」在列）。
+- **冒烟读数**（sidecar 直驱，「必须用 bash 数 .v 文件」）：
+  glm-4-flash＝**出字但工具调用写成文本**（`part.type=text` 装 "bash\ncommand: dir /b *.v"——免费档工具调用弱，只配闲聊）；
+  **glm-4.5-air＝真工具调用链全通**（tool bash pending→running×2、shell 回执×2、文本答「2」正确、done 收尾）——备选默认定为它。
+
+### 12.5 已就位的降级验具（窗口/配额恢复后跑）
 
 - `tests/dt-rewind-mech.probe.cjs`（3ca81a7）：DT-2 刁钻三场景的回滚机理面——R1/R2 检查点＋abort 收口 →
   外部手写 target2.v（sys.exec 副作用/用户手改等价物）→ cp1 仅代码应**摘掉**它（③的影子网证据）→
   回滚之回滚回魂（②）→ cp1 仅会话 T0 罩住 → 回滚在途插话的实际行为读数（①，照实记⛔ 定罪）。
 - 探针档⛔ 进 run-all GATES（判读靠人看四件齐日志；文件名不带 -gate，gateRosterGap 数不到它）。
 
-### 12.5 观察项（不修，记给后续块）
+### 12.6 观察项（不修，记给后续块）
 
 1. **ready 行 1MB**（8945 颗名册全量随行）：Rust BufRead/webview 都扛住了，但每轮 sidecar 起手就推 1MB
    进 vvh-message＋datalist 渲几百颗 option——真机上暂无卡顿读数，量一大就是性能块的事。
