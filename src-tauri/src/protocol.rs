@@ -4264,11 +4264,12 @@ pub(crate) fn write_text_at(root: &Path, rel: &str, content: &str, overwrite: bo
     }
     let path = root.join(rel);
     let on_disk = fs::metadata(&path).ok().map(|m| m.len());
-    if let Some(size) = on_disk {
-        if !overwrite {
-            return Err(errf("BAD_REQUEST", format!("{label} 没写：{rel} 已在盘上（{size} 字节）而这次没带 overwrite:true")));
-        }
-    }
+    // 2026-11-05（用户拍板·方向 A 对齐扩展壳）：摘「已在盘上而没带 overwrite:true＝拒」——
+    // 扩展壳 2026-11-04 已摘同颗闸（覆写前自动留版＝可回退，⛔ 是盲盖），桌面这半颗没跟上＝同一枪两壳两脸。
+    // 回退网照旧：`write_with_snapshot` 覆写在盘档先留版（snapshot 槽号进回包）——可回退是**可验证事实**，
+    // 由那颗自检测试的「覆写后快照槽非空 ∧ 槽内字节＝旧文」钉着。overwrite 形参留位（签名不动、调用点不动），
+    // 类型闸（check_arg_types／bad_type_paths）照旧拦 "yes" 那族坏形状。
+    let _ = overwrite;
     if let Some(parent) = path.parent() {
         if !parent.exists() {
             return Err(errf("NOT_FOUND", format!("{label} 没写：父目录不在（{}）", parent.display())));
@@ -7540,7 +7541,7 @@ mod write_tests {
     }
 
     #[test]
-    fn write_text_at_refuses_and_writes_like_the_extension_tool() {
+    fn write_text_at_writes_and_snapshots_like_the_extension_tool() {
         let root = std::env::temp_dir().join(format!("vv-wt-{}-{}", std::process::id(), trace_id()));
         fs::create_dir_all(&root).unwrap();
         let body = "module top; endmodule\n";
@@ -7548,9 +7549,15 @@ mod write_tests {
         assert_eq!(ok["bytes"].as_u64().unwrap() as usize, body.len());
         assert_eq!(fs::read_to_string(root.join("top.v")).unwrap(), body);
         assert_eq!(ok["created"], json!(true));
-        let again = write_text_at(&root, "top.v", "x", false, "writeTextFile").expect_err("已在盘上不带 overwrite＝拒");
-        assert!(again.contains("overwrite"), "{again}");
-        assert!(write_text_at(&root, "top.v", "x", true, "writeTextFile").unwrap()["created"] == json!(false), "覆写成功＝created 翻假");
+        // 方向 A（2026-11-05 用户拍板，对齐扩展壳 L345-346 的摘闸）：已在盘上不带 overwrite＝**放行**——
+        // 硬约束：回退网兜底是**可验证事实**（⛔ 注释口号）：快照槽号非空 ∧ 槽内字节＝旧文 ∧ 新文照落。
+        let again = write_text_at(&root, "top.v", "module v2; endmodule\n", false, "writeTextFile")
+            .expect("已在盘上不带 overwrite＝放行（方向 A：留版兜底，⛔ 盲盖）");
+        let seq = again["snapshot"].as_u64().expect("覆写在盘档＝快照槽非空（能回退是可验证事实）");
+        let slot = root.join(".vv").join("snapshots").join(seq.to_string()).join("top.v");
+        assert_eq!(fs::read_to_string(&slot).unwrap(), body, "槽里那版就是覆写前的旧文");
+        assert_eq!(fs::read_to_string(root.join("top.v")).unwrap(), "module v2; endmodule\n", "新文照落");
+        assert_eq!(again["created"], json!(false), "覆写成功＝created 翻假");
         // R386 放宽：扩展名任意（.json 配置档是头号正主；.djs 也照写——任意扩展名没有例外，
         // 画布档的"新建"仍归 newDoc 管，这里只管"指向哪颗写哪颗"）。
         let json_ok = write_text_at(&root, "config.json", "{\"a\":1}", false, "writeTextFile").expect("R386：.json 要能写");

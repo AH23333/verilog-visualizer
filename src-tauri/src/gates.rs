@@ -576,6 +576,91 @@ fn mcp_table() -> &'static std::collections::HashMap<String, Vec<String>> {
     })
 }
 
+/// 一颗 schema **声明**了 `type` 的每一条路径（`shared/apiProbe.ts::declaredTypePaths` 的镜像——
+/// 与 `bad_type_paths` 走同一层：顶层＋嵌套 `config.*`＋数组元 `items[]`）。
+/// 归一：数组形 union 排序后 `|` 连接（`["string","null"]` ⇔ `"null|string"` 两壳同形）。
+/// 射程⛔ 含枚举（enum 是运行期值域，不是类型路径——`surface` 那颗的 enum 由词表册管）。
+/// R351 同族：唯一调用方＝对账测试（`mcp_schemas_declared_types_match_the_shared_roster`）。
+#[cfg(test)]
+pub fn declared_type_paths(schema: &Value) -> Vec<(String, String)> {
+    fn norm(t: &Value) -> Option<String> {
+        match t {
+            Value::String(s) => Some(s.clone()),
+            Value::Array(a) => {
+                let mut v: Vec<String> = a.iter().filter_map(|x| x.as_str().map(String::from)).collect();
+                v.sort();
+                Some(v.join("|"))
+            }
+            _ => None,
+        }
+    }
+    fn walk(n: &Value, p: &str, out: &mut Vec<(String, String)>) {
+        let Some(obj) = n.as_object() else { return };
+        if let Some(props) = obj.get("properties").and_then(|v| v.as_object()) {
+            for (k, sub) in props {
+                let path = if p.is_empty() { k.clone() } else { format!("{p}.{k}") };
+                if let Some(t) = sub.get("type").and_then(norm) {
+                    out.push((path.clone(), t));
+                }
+                walk(sub, &path, out);
+            }
+        }
+        if let Some(items) = obj.get("items") {
+            walk(items, &format!("{p}[]"), out);
+        }
+    }
+    let mut out = Vec::new();
+    walk(schema, "", &mut out);
+    out.sort();
+    out
+}
+
+/// `mcpArgTypes` 段（生成物：两壳共享面的声明类型路径正本）——桌面对账尺用（测试专用码）。
+#[cfg(test)]
+pub fn mcp_arg_types_roster() -> Vec<(String, Vec<(String, String)>)> {
+    use std::sync::OnceLock;
+    static TABLE: OnceLock<Vec<(String, Vec<(String, String)>)>> = OnceLock::new();
+    TABLE
+        .get_or_init(|| {
+            let v: serde_json::Value = serde_json::from_str(include_str!("../../shared/apiRequired.json"))
+                .expect("shared/apiRequired.json ⛔ 是合法 json（mcpArgTypes 对账尺失明）");
+            let mut out: Vec<(String, Vec<(String, String)>)> = v
+                .get("mcpArgTypes")
+                .and_then(|m| m.as_object())
+                .map(|o| {
+                    o.iter()
+                        .map(|(k, paths)| {
+                            let mut ps: Vec<(String, String)> = paths
+                                .as_object()
+                                .map(|po| {
+                                    po.iter()
+                                        .map(|(p, t)| {
+                                            let ty = match t {
+                                                Value::String(s) => s.clone(),
+                                                Value::Array(a) => {
+                                                    let mut v: Vec<String> = a.iter().filter_map(|x| x.as_str().map(String::from)).collect();
+                                                    v.sort();
+                                                    v.join("|")
+                                                }
+                                                _ => String::new(),
+                                            };
+                                            (p.clone(), ty)
+                                        })
+                                        .collect()
+                                })
+                                .unwrap_or_default();
+                            ps.sort();
+                            (k.clone(), ps)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            out.sort();
+            out
+        })
+        .clone()
+}
+
 /// 拒单必带的"下一步"（#119）。这里是**桌面那侧的下限**：按 code 给一句，
 /// 保证 `failure_envelope` 交出的信封⛔ 缺 `hint` 键（客户端 `vscodeHost.ts` 与屏幕 `CanvasApp.tsx`
 /// 那两环早就认这颗键了，桌面一直没发过）。扩展壳每道闸自己写的那句更具体，⛔ 用这张表覆盖它。

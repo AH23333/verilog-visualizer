@@ -163,11 +163,16 @@ fn schema_write_text() -> Value {
     json!({ "type": "object", "properties": {
         "uri": { "type": "string", "description": "目标文件（根相对或工程内 fsPath，且⛔ 工程外）" },
         "content": { "type": "string", "description": "整段新正文（覆写式；这颗工具⛔ diff／补丁语义）" },
-        "overwrite": { "type": "boolean", "description": "目标已在盘上时必须显式给 true＝承认会盖掉现有内容" }
+        "overwrite": { "type": "boolean", "description": "覆写确认位（2026-11-05 方向 A 起两壳同形：覆写前自动留版可回退、⛔ 额外确认——这颗只作类型闸判据，overwrite:\"yes\" 那族坏形状当场 BAD_ARGS）" }
     } })   // R226／#123：`required` 归名册（`published_schema` 注入），这里⛔ 再手写第二份
 }
 fn schema_copy_sandbox() -> Value {
-    json!({ "type": "object", "properties": { "files": { "type": "array", "description": "第 0 颗＝主电路；其余为子部件（逐颗落 <name>.djs 并写所在目录绑定表）" } } })
+    json!({ "type": "object", "properties": { "files": { "type": "array", "description": "第 0 颗＝主电路；其余为子部件（逐颗落 <name>.djs 并写所在目录绑定表）",
+        "items": { "type": "object", "properties": {
+            "name": { "type": "string", "description": "`folder/name`，⛔ 带 .djs 后缀（宿主统一补）" },
+            "content": { "type": "string", "description": "画布序列化串 {cells:[…]}" },
+        } } } } })
+    // 嵌套两条 2026-11-05 补齐（mcpArgTypes 对账：扩展壳 RPC_SCHEMAS 真身同位——⛔ 只声明不验的旧账）
 }
 fn schema_set_bindings() -> Value {
     json!({ "type": "object", "properties": {
@@ -178,20 +183,38 @@ fn schema_set_bindings() -> Value {
 fn schema_save_export() -> Value {
     json!({ "type": "object", "properties": {
         "base64": { "type": "string", "description": "要写出去的字节（base64）" },
-        "defaultName": { "type": "string", "description": "默认文件名（决定落盘名；重名 (n) 让位）" }
-    } })   // R226／#123：`required` 归名册
+        "defaultName": { "type": "string", "description": "默认文件名（决定落盘名；重名 (n) 让位）" },
+        "mime": { "type": "string", "description": "调用方语义标注（当前仅用于日志/文档）" },
+    } })   // R226／#123：`required` 归名册；mime 2026-11-05 补齐（扩展壳 RPC_SCHEMAS 真身同位）
 }
 fn schema_shell_exec() -> Value {
     json!({ "type": "object", "properties": { "command": { "type": "string", "description": "要跑的命令整句（Windows＝cmd /C 语义）。审批卡上只念头 160 字，长句请自己拆短" } } })
 }
 fn schema_import_legacy() -> Value {
 
-    json!({ "type": "object", "properties": { "items": { "type": "array", "description": "旧 localStorage 档条目（name/content，可带 key/role/bindings 身份三颗）" } } })
+    json!({ "type": "object", "properties": { "items": { "type": "array", "description": "旧 localStorage 档条目（name/content，可带 key/role/bindings 身份三颗）",
+        "items": { "type": "object", "properties": {
+            "name": { "type": "string", "description": "无扩展名的条目按 `.v` 落盘" },
+            "content": { "type": "string" },
+            "key": { "type": "string", "description": "旧档批内 id——只当这批的连接键用" },
+            "role": { "type": "string", "enum": ["part"], "description": "这颗是可编辑部件" },
+            "bindings": { "type": "object", "description": "celltype → 同批里那颗部件的旧 id" },
+        } } } } })
+    // 嵌套五条 2026-11-05 补齐（mcpArgTypes 对账：扩展壳 RPC_SCHEMAS 真身同位）
 }
 fn schema_self_check() -> Value {
     json!({ "type": "object", "properties": {
-        "probe": { "type": "object", "description": "可选：闸前预演一颗 {tool, args?}——与 sys.describeTool 同一把尺（gates::probe），⛔ 第二遍判序" }
-    } })
+        "probe": {
+            "type": "object",
+            "description": "可选：闸前预演一颗 {tool, args?}——与 sys.describeTool 同一把尺（gates::probe），⛔ 第二遍判序",
+            "properties": {
+                "tool": { "type": "string" },
+                "args": { "type": "object" },
+                "surface": { "type": "string", "enum": crate::gates::TOOL_SURFACE_NAMES.iter().map(|s| (*s).to_string()).collect::<Vec<String>>(), "description": "按哪条端点判（缺省＝调用方自己那条）" },
+                "subject": { "type": "string", "description": "按哪个身份判闸③（缺省＝agent）" },
+            },
+        }
+    } })   // 嵌套四条 2026-11-05 补齐（审计发现的声明欠账：扩展壳 toolsDomain.ts:1026-1035 同位）
 }
 fn schema_bindings_get() -> Value {
     json!({
@@ -459,7 +482,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
     DesktopTool {
         id: "fs.writeTextFile",
         title: "写正文",
-        description: "把整段 UTF-8 正文写进工程内任意文本档（覆写式，帽 2MB；R386 起扩展名不限——.json 配置档照写）；目标已存在要显式 overwrite；被跳过的目录（构建产物/依赖目录）仍拒。实体＝protocol::write_text_at（与 RPC 桥那颗同一实现体）。",
+        description: "把整段 UTF-8 正文写进工程内任意文本档（覆写式，帽 2MB；R386 起扩展名不限——.json 配置档照写）；覆写前自动留版可回退（⛔ 额外确认，方向 A 两壳同形）；被跳过的目录（构建产物/依赖目录）仍拒。实体＝protocol::write_text_at（与 RPC 桥那颗同一实现体）。",
         returns: "uri:string, bytes:number, created:boolean, replacedBytes:number|null, snapshot:number|null",
         perm: "file-write",
         side_effects: "file-write",
@@ -1041,23 +1064,29 @@ enum OutsidePerm { Ask, Auto, Full }
 /// 选带根⛔ 换根点清零：清零把正确性押在「找齐所有换根路径」上，将来新开一条换根路就静默漏；
 /// 带根自证＝根不对旗不在，新换根路零负担。规范化与 `pipe_name_for` 同三步（\→/、去尾 /、lowercase）——
 /// 同一颗根在所有键位必须折成同一颗键。
-static OUTSIDE_SESSION: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+static OUTSIDE_SESSION: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 /// 根的旗键（规范化三步同 `pipe_name_for`——⛔ 第二份折法）。
 fn root_session_key(root: &Path) -> String {
     root.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_lowercase()
 }
-/// 「本会话允许」记旗（唯一写入点＝outside_gate 的 session 臂）。
+/// 「本会话允许」记旗（唯一写入点＝outside_gate 的 session 臂）。集形：各根各记各的（生产单根＝退化成单旗，
+/// 语义不变；并行台架多根互⛔ 踩——clear 也只摘调用方自己那颗根）。
 fn outside_session_mark(root: &Path) {
-    *OUTSIDE_SESSION.lock().unwrap() = Some(root_session_key(root));
+    let mut g = OUTSIDE_SESSION.lock().unwrap();
+    let k = root_session_key(root);
+    if !g.contains(&k) {
+        g.push(k);
+    }
 }
-/// 测试清场（⛔ 生产路径不调——生产侧没有「清会话旗」的语义位，旗只随进程死）。
-fn outside_session_clear() {
-    *OUTSIDE_SESSION.lock().unwrap() = None;
+/// 测试清场——只摘**这颗根**的旗（⛔ 生产路径不调；全局清零在并行台架里＝摘别人刚记下的旗）。
+#[cfg(test)]
+fn outside_session_clear_for(root: &Path) {
+    OUTSIDE_SESSION.lock().unwrap().retain(|k| k != &root_session_key(root));
 }
 /// 判旗先比根：这颗根有没有点过「本会话允许」。
 fn outside_session_for(root: &Path) -> bool {
-    OUTSIDE_SESSION.lock().unwrap().as_deref() == Some(root_session_key(root).as_str())
+    OUTSIDE_SESSION.lock().unwrap().contains(&root_session_key(root))
 }
 
 /// 判定唯一入口（扩展壳 `outsidePermNow` 镜像）：设置 OR 会话旗，⛔ 各处自拼第二份。
@@ -4350,7 +4379,7 @@ mod tests {
         std::fs::create_dir_all(&outside_dir).unwrap();
         std::fs::write(outside_dir.join("o.v"), "module o; endmodule").unwrap();
         let out_abs = outside_dir.join("o.v").to_string_lossy().replace('\\', "/");
-        outside_session_clear();
+        outside_session_clear_for(&root);
         let deny = fire(json!({ "uri": out_abs }), 4, Some("deny"));
         assert_eq!(deny["code"], json!("NOT_APPROVED"), "ask 档工程外＝三选一，摇头⛔ 拷: {deny}");
         assert!(!outside_dir.join("o (2).v").exists());
@@ -4363,7 +4392,7 @@ mod tests {
         assert!(outside_dir.join("o (2).v").is_file());
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&outside_dir);
-        outside_session_clear();
+        outside_session_clear_for(&root);
     }
 
     /// §2.3 第二梯队 9/13（fs.duplicateFolder）：`x 副本`/`x 副本 (n)` 去重（⛔ `(2)` 形）／递归拷／
@@ -4417,7 +4446,7 @@ mod tests {
         std::fs::create_dir_all(outside_dir.join("olib")).unwrap();
         std::fs::write(outside_dir.join("olib").join("w.djs"), r#"{"cells":[]}"#).unwrap();
         let out_abs = outside_dir.join("olib").to_string_lossy().replace('\\', "/");
-        outside_session_clear();
+        outside_session_clear_for(&root);
         let deny = fire(json!({ "uri": out_abs }), 7, Some("deny"));
         assert_eq!(deny["code"], json!("NOT_APPROVED"), "ask 档工程外＝三选一，摇头⛔ 拷: {deny}");
         assert!(!outside_dir.join("olib 副本").exists());
@@ -4433,7 +4462,7 @@ mod tests {
         assert!(outside_dir.join("olib 副本 (2)").is_dir());
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&outside_dir);
-        outside_session_clear();
+        outside_session_clear_for(&root);
     }
 
     /// §2.3 第二梯队 10/13（fs.createFile）：模板逐字／自动补后缀／(n) 去重／子目录一并建／沙盒支落表＋
@@ -4484,7 +4513,7 @@ mod tests {
         let outside_dir = std::env::temp_dir().join(format!("vv-fnew-out-{}-{}", std::process::id(), audit::trace_id()));
         std::fs::create_dir_all(&outside_dir).unwrap();
         let out_abs = outside_dir.to_string_lossy().replace('\\', "/");
-        outside_session_clear();
+        outside_session_clear_for(&root);
         let deny = fire(json!({ "name": "x", "dir": out_abs }), 9, Some("deny"));
         assert_eq!(deny["code"], json!("NOT_APPROVED"), "ask 摇头: {deny}");
         assert!(!outside_dir.join("x.v").exists());
@@ -4500,7 +4529,7 @@ mod tests {
         assert!(outside_dir.join("y.v").is_file());
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&outside_dir);
-        outside_session_clear();
+        outside_session_clear_for(&root);
     }
 
     /// §2.3 第二梯队 11/13（fs.createFolder）：段级消毒／幂等递归建／文件占名 HANDLER_ERROR／
@@ -4539,7 +4568,7 @@ mod tests {
         let outside_dir = std::env::temp_dir().join(format!("vv-fmkdir-out-{}-{}", std::process::id(), audit::trace_id()));
         std::fs::create_dir_all(&outside_dir).unwrap();
         let out_abs = outside_dir.to_string_lossy().replace('\\', "/");
-        outside_session_clear();
+        outside_session_clear_for(&root);
         let deny = fire(json!({ "name": "n", "dir": out_abs }), 7, Some("deny"));
         assert_eq!(deny["code"], json!("NOT_APPROVED"), "ask 摇头: {deny}");
         assert!(!outside_dir.join("n").exists());
@@ -4554,7 +4583,7 @@ mod tests {
         assert!(outside_dir.join("m").is_dir());
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&outside_dir);
-        outside_session_clear();
+        outside_session_clear_for(&root);
     }
 
     /// §2.3 第二梯队 12/13（fs.import）：域过滤缺省 v/sv/djs／(n) 去重／.djs 落表（仅工程内）／
@@ -4602,7 +4631,7 @@ mod tests {
         let out_dir = std::env::temp_dir().join(format!("vv-fimp-out-{}-{}", std::process::id(), audit::trace_id()));
         std::fs::create_dir_all(&out_dir).unwrap();
         let out_abs = out_dir.to_string_lossy().replace('\\', "/");
-        outside_session_clear();
+        outside_session_clear_for(&root);
         let deny = fire(json!({ "destDir": out_abs, "sources": [src("a.v")] }), 7, Some("deny"));
         assert_eq!(deny["code"], json!("NOT_APPROVED"), "ask 摇头: {deny}");
         assert!(!out_dir.join("a.v").exists());
@@ -4614,7 +4643,7 @@ mod tests {
         assert!(!out_dir.join(".verilogviz.json").exists(), "工程外落点⛔ 落层表（工程内的账）");
         std::fs::create_dir_all(root.join(".vscode")).unwrap();
         std::fs::write(root.join(".vscode").join("settings.json"), r#"{"verilogViz.mcp.allowOutsideProject":"auto"}"#).unwrap();
-        outside_session_clear();
+        outside_session_clear_for(&root);
         let auto_deny = fire(json!({ "destDir": out_abs, "sources": [src("a.v")] }), 9, Some("deny"));
         assert_eq!(auto_deny["code"], json!("NOT_APPROVED"), "auto 破坏性＝逐枪点头，摇头⛔ 拷: {auto_deny}");
         let auto_ok = fire(json!({ "destDir": out_abs, "sources": [src("a.v")] }), 10, Some("allow"));
@@ -4626,7 +4655,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&src_dir);
         let _ = std::fs::remove_dir_all(&out_dir);
-        outside_session_clear();
+        outside_session_clear_for(&root);
     }
 
     /// §2.3 第二梯队 13/13（compile.compileAndShow）：推 SPA 开编译画布——via:'path'＋open 缝真发；
@@ -4730,7 +4759,7 @@ mod tests {
         std::fs::create_dir_all(&outside_dir).unwrap();
         std::fs::write(outside_dir.join("x.v"), "module x; endmodule").unwrap();
         let out_abs = outside_dir.join("x.v").to_string_lossy().replace('\\', "/");
-        outside_session_clear();
+        outside_session_clear_for(&root);
         let deny5 = fire(json!({ "uri": out_abs }), 6, Some("deny"));
         assert_eq!(deny5["code"], json!("NOT_APPROVED"), "ask 摇头: {deny5}");
         assert!(outside_dir.join("x.v").is_file());
@@ -4748,7 +4777,7 @@ mod tests {
         assert_eq!(missing["code"], json!("BAD_ARGS"), "{missing}");
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&outside_dir);
-        outside_session_clear();
+        outside_session_clear_for(&root);
     }
 
     /// §2.3 第二梯队 6/13（fs.move）：(n) 去重／自环拒／原地 no-op／随迁／三档（src+destDir 双域）。
@@ -4793,7 +4822,7 @@ mod tests {
         std::fs::create_dir_all(&outside_dir).unwrap();
         std::fs::write(outside_dir.join("in.v"), "module inn; endmodule").unwrap();
         let out_src = outside_dir.join("in.v").to_string_lossy().replace('\\', "/");
-        outside_session_clear();
+        outside_session_clear_for(&root);
         std::fs::create_dir_all(root.join(".vscode")).unwrap();
         let _ = std::fs::remove_file(root.join(".vscode").join("settings.json"));   // ask 档
         let deny = fire(json!({ "src": out_src, "destDir": "dst" }), 7, Some("deny"));
@@ -4805,7 +4834,7 @@ mod tests {
         assert!(root.join("dst").join("in.v").is_file() && !outside_dir.join("in.v").exists(), "盘账不对");
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&outside_dir);
-        outside_session_clear();
+        outside_session_clear_for(&root);
     }
 
     /// §2.3 第二梯队 5/13（fs.rename）：同目录改名＋全表层随迁＋roles 跟键＋**三档真消费**。
@@ -4874,7 +4903,7 @@ mod tests {
         std::fs::write(outside_dir.join("x.v"), "module x; endmodule").unwrap();
         let out_abs = outside_dir.join("x.v").to_string_lossy().replace('\\', "/");
         // ask＋拒绝 ⇒ NOT_APPROVED（文案与扩展壳同一句），盘上一字节不动
-        outside_session_clear();
+        outside_session_clear_for(&root);
         let deny = fire(json!({ "uri": out_abs, "newName": "y.v" }), 8, Some("deny"));
         assert_eq!(deny["ok"], json!(false));
         assert_eq!(deny["code"], json!("NOT_APPROVED"), "ask 摇头: {deny}");
@@ -4901,7 +4930,7 @@ mod tests {
         // full 档（写设置）＋灾难级 ⇒ 闸⛔ 拦（黑名单只对 ask/auto 生效）——落点不在盘＝NOT_FOUND（证明闸放了行）
         std::fs::create_dir_all(root.join(".vscode")).unwrap();
         std::fs::write(root.join(".vscode").join("settings.json"), r#"{"verilogViz.mcp.allowOutsideProject":"full"}"#).unwrap();
-        outside_session_clear();
+        outside_session_clear_for(&root);
         let full_disaster = fire(json!({ "uri": "D:/no-such-dir-zzz/q.v", "newName": "r.v" }), 11, Some("deny"));
         assert_eq!(full_disaster["code"], json!("NOT_FOUND"), "full 档黑名单不拦（闸放行后才撞 NOT_FOUND；预置 deny 没机会说话）: {full_disaster}");
         // ask 档（摘掉设置）＋灾难级 ⇒ BAD_ARGS 当场（卡都不弹）
@@ -4911,7 +4940,7 @@ mod tests {
         assert!(ask_disaster["message"].as_str().unwrap().contains("灾难级目标"), "灾难级文案: {}", ask_disaster["message"]);
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&outside_dir);
-        outside_session_clear();
+        outside_session_clear_for(&root);
     }
 
     /// §2.3 第二梯队·权限对齐批：工程外三档闸的行为格。正本＝扩展壳 toolRegistry.ts 的
@@ -4925,7 +4954,7 @@ mod tests {
         let settings = root.join(".vscode").join("settings.json");
         let set_perm = |body: Option<&str>| {
             match body { Some(b) => std::fs::write(&settings, b).unwrap(), None => { let _ = std::fs::remove_file(&settings); } }
-            outside_session_clear();
+            outside_session_clear_for(&root);
         };
         // ① 档位读法（outsidePermNow 镜像）：未设置/false/脏值→ask；auto→auto；full 与旧布尔 true→full；会话旗→auto
         set_perm(None);
@@ -4944,7 +4973,7 @@ mod tests {
         set_perm(None);
         outside_session_mark(&root);
         assert_eq!(outside_perm_now(&root), OutsidePerm::Auto, "会话旗＝本会话内等效 auto");
-        outside_session_clear();
+        outside_session_clear_for(&root);
 
         // ② 黑名单（disasterDirOf 镜像）：盘符根等值／系统目录等值或之下／主目录根等值；常用目录放行
         assert!(disaster_dir_of("D:").is_some() && disaster_dir_of("d:/").is_some(), "盘符根本身（大小写/尾斜杠同挡）");
@@ -4993,7 +5022,7 @@ mod tests {
         let ses = outside_gate(&root, "fs.rename", &json!({ "uri": "D:/scratch/x.v", "newName": "y.v" }), &|_, _, _| "session".into()).unwrap().unwrap();
         assert!(ses.approved_by_card && outside_session_for(&root), "本会话允许＝记会话旗");
         assert_eq!(outside_perm_now(&root), OutsidePerm::Auto, "下一枪现读＝auto");
-        outside_session_clear();
+        outside_session_clear_for(&root);
         // ask＋永久允许 ⇒ 放行＋设置落 auto（缺档＝建最小档；下一枪不弹）
         let per = outside_gate(&root, "fs.rename", &json!({ "uri": "D:/scratch/x.v", "newName": "y.v" }), &|_, _, _| "permanent".into()).unwrap().unwrap();
         assert!(per.approved_by_card, "永久允许＝放行");
@@ -5036,7 +5065,8 @@ mod tests {
         // B 自己点过「本会话允许」⇒ B 也放行——旗按根各记各的，⛔ 互踩
         let ses_b = outside_gate(&root_b, "fs.rename", &json!({ "uri": "D:/scratch/z.v", "newName": "w.v" }), &|_, _, _| "session".into()).unwrap().unwrap();
         assert!(ses_b.approved_by_card && outside_session_for(&root_b), "B 自己的票该认");
-        outside_session_clear();
+        outside_session_clear_for(&root_a);
+        outside_session_clear_for(&root_b);
         let _ = std::fs::remove_dir_all(&root_a);
         let _ = std::fs::remove_dir_all(&root_b);
     }
@@ -6382,6 +6412,31 @@ mod tests {
         }
         // 桌面在册且要点头的颗数棘轮（现读＝fs.writeTextFile＋host.importLegacyData）
         assert_eq!(approving, 3, "要点头的在册颗数变了＝名册与 facts_for 同批扩，先把两处补齐再改这颗");
+    }
+
+    /// P1（审查线 D1 的防再发尺）：**发布出去的 schema 声明的每一条类型路径 ⇔ `mcpArgTypes` 册**。
+    /// 那颗缺陷的原形：扩展壳 fs.writeTextFile 的 `overwrite` 只长在桌面 schema 上＝扩展壳类型闸看不见它，
+    /// "yes" 被静默折 false 还真落档。防法不是逐颗手写判断，而是这份生成物册子（两壳各一把尺对同一颗正本）：
+    /// 桌面这把量「本壳注册表现算」；扩展壳那把＝tests/unit/mcpArgTypes.test.ts 量「注册表运行时真身」。
+    /// 册由生成器从桌面注册表现算重写（⛔ 手编——改 schema 后重跑生成器，两边差一颗这里先红）。
+    /// 反向自证：册里删一颗键（如 fs.writeTextFile 的 overwrite）＝本格红。
+    #[test]
+    fn mcp_schemas_declared_types_match_the_shared_roster() {
+        let roster = crate::gates::mcp_arg_types_roster();
+        assert_eq!(roster.len(), DESKTOP_TOOLS.len(),
+            "mcpArgTypes 册颗数与注册表分家（册是生成物：改注册表后必须重跑生成器，⛔ 手编补一颗）");
+        for (id, want) in &roster {
+            let t = DESKTOP_TOOLS.iter().find(|t| t.id == id).unwrap_or_else(|| panic!("册里这颗 {id} 不在注册表"));
+            let got = crate::gates::declared_type_paths(&published_schema(t.id, (t.schema)()));
+            assert_eq!(&got, want, "{id} 的声明类型路径与册分家——改 schema 后重跑生成器（⛔ 手编册子）");
+        }
+        // 反件正件：fs.writeTextFile 必须含 overwrite:boolean（D1 那颗的定点钉）；probe 嵌套四条在场
+        let wt = roster.iter().find(|(id, _)| id == "fs.writeTextFile").map(|(_, p)| p).expect("名册缺 fs.writeTextFile");
+        assert!(wt.contains(&("overwrite".to_string(), "boolean".to_string())), "D1 复发：overwrite 从桌面 schema 消失");
+        let sc = roster.iter().find(|(id, _)| id == "sys.selfCheck").map(|(_, p)| p).expect("名册缺 sys.selfCheck");
+        for p in ["probe.tool", "probe.args", "probe.surface", "probe.subject"] {
+            assert!(sc.iter().any(|(k, _)| k == p), "probe 嵌套声明 {p} 缺（审计欠账回潮）");
+        }
     }
 
     /// R226／#123：MCP 线的必填**只许一份**＝`shared/apiRequired.json` 的 `mcp` 段。

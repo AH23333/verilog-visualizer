@@ -600,7 +600,7 @@ Rust 接 `doc_layer_write`/`layer_fold`＋`bindingsChanged` emit 在场＋整段
 R188 之后新加的第 12 把尺 `write`（`vitest tests/unit/extensionHost.test.ts -t R190`）与旧那批的区别在于**它落在盘上**：
 mcp caller 真打一颗 `fs.writeTextFile`，然后按 `uri` 把内存盘的字节读回来逐字比——屏幕上说"写了"而盘上⛔ 变，在这一档⛔ 过得了。
 
-- 六张脸逐颗钉：HITL 未点头＝`NOT_APPROVED` 且不落盘／弹窗那句必须含文件名与"字节"／点头后逐字相等＋回包三颗数／已在盘上不带 `overwrite:true`＝`BAD_REQUEST` 且原文件没被动／五张射程脸各报对码并自带 hint／账上 `verdict:"approved"`。
+- 六张脸逐颗钉：HITL 未点头＝`NOT_APPROVED` 且不落盘／弹窗那句必须含文件名与"字节"／点头后逐字相等＋回包三颗数／已在盘上不带 `overwrite` ＝**放行且覆写前自动留版**（2026-11-04 拍板摘闸：可回退 ⛔ 盲盖；2026-11-05 方向 A 桌面补齐同脸，快照槽非空由 `write_text_at_writes_and_snapshots` 钉）／五张射程脸各报对码并自带 hint／账上 `verdict:"approved"`。
 - 四臂 M31–M34＝四道关卡各关掉一次（HITL 不听契约／射程闸关掉／overwrite 守卫关掉／`approvalDetail` 摘掉），每臂 `write=red(1)`；M0 正件十二把尺逐颗 `rc=0`。
 - **两颗锁各自抓到过我自己一次**：`contractReturns` ③ 的"既没测也没登记＝掉出射程"在新工具落地当场红（⇒ 排除名单必须带理由）；`vscodeShell` 的 `MCP_WRITE` 逐颗等式在加工具当场红（⇒ 那份拍板册是"写面放开到哪一颗了"的唯一事实源）。
 - ⚠ 射程：这一档量的是**扩展壳**。桌面壳此刻⛔ 这颗工具（Rust 侧闸账未落地＝#78），那一批落地时要在这儿补一行"两壳写面同册"的对账，⛔ 让桌面那颗绕过 `MCP_WRITE` 那份等式。

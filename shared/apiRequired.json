@@ -264,5 +264,153 @@
       "sources"
     ],
     "compile.compileAndShow": []
+  },
+  "mcpArgTypes": {
+    "bindings.audit": {
+      "doc": "string"
+    },
+    "bindings.complete": {
+      "doc": "string"
+    },
+    "bindings.explain": {
+      "doc": "string",
+      "instance": "string"
+    },
+    "bindings.get": {
+      "doc": "string"
+    },
+    "bindings.materialize": {
+      "doc": "string"
+    },
+    "bindings.set": {
+      "dir": "string",
+      "celltype": "string",
+      "part": [
+        "string",
+        "null"
+      ]
+    },
+    "circuits.list": {},
+    "circuits.toggle": {
+      "uri": "string"
+    },
+    "compile.closure": {
+      "uri": "string"
+    },
+    "compile.compileAndShow": {
+      "path": "string"
+    },
+    "compile.completeBindings": {
+      "doc": "string",
+      "hits": "array"
+    },
+    "compile.hierarchy": {
+      "entry": "string",
+      "depth": "number"
+    },
+    "fs.createFile": {
+      "dir": "string",
+      "name": "string",
+      "kind": "string"
+    },
+    "fs.createFolder": {
+      "dir": "string",
+      "name": "string"
+    },
+    "fs.delete": {
+      "uri": "string"
+    },
+    "fs.duplicateFile": {
+      "uri": "string"
+    },
+    "fs.duplicateFolder": {
+      "uri": "string"
+    },
+    "fs.import": {
+      "destDir": "string",
+      "sources": "array",
+      "exts": "array"
+    },
+    "fs.move": {
+      "src": "string",
+      "destDir": "string"
+    },
+    "fs.rename": {
+      "uri": "string",
+      "newName": "string"
+    },
+    "fs.writeTextFile": {
+      "uri": "string",
+      "content": "string",
+      "overwrite": "boolean"
+    },
+    "graph.read": {
+      "path": "string",
+      "expand": "string",
+      "include": "array"
+    },
+    "host.copyToSandbox": {
+      "files": "array",
+      "files[].name": "string",
+      "files[].content": "string"
+    },
+    "host.importLegacyData": {
+      "items": "array",
+      "items[].name": "string",
+      "items[].content": "string",
+      "items[].key": "string",
+      "items[].role": "string",
+      "items[].bindings": "object"
+    },
+    "host.saveExportFile": {
+      "base64": "string",
+      "defaultName": "string",
+      "mime": "string"
+    },
+    "host.setDocBindings": {
+      "docName": "string",
+      "bindings": "object"
+    },
+    "project.doctor": {
+      "dir": "string",
+      "probe": "string",
+      "deep": "boolean"
+    },
+    "res.listProject": {},
+    "res.listSandbox": {},
+    "res.parseFile": {
+      "path": "string"
+    },
+    "res.readBindingTables": {
+      "doc": "string",
+      "dir": "string"
+    },
+    "res.readProjectFile": {
+      "path": "string"
+    },
+    "sys.ctxSnapshot": {},
+    "sys.describeTool": {
+      "tool": "string",
+      "args": "object",
+      "surface": "string",
+      "subject": "string"
+    },
+    "sys.exec": {
+      "command": "string"
+    },
+    "sys.getStatus": {},
+    "sys.listTools": {},
+    "sys.ping": {},
+    "sys.readAudit": {
+      "date": "string",
+      "limit": "number"
+    },
+    "sys.selfCheck": {
+      "probe": "object",
+      "probe.tool": "string",
+      "probe.args": "object",
+      "probe.surface": "string",
+      "probe.subject": "string"
+    }
   }
 }

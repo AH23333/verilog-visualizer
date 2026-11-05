@@ -263,6 +263,9 @@ export function registerFilesystemTools(): void {
       properties: {
         uri: { type: 'string', description: '目标文件（根相对或 fsPath/file: uri，且必须在当前工程内）' },
         content: { type: 'string', description: '整段新正文（覆写式；这颗工具⛔ diff／补丁语义）' },
+        // P1（审查线 D1）：这颗键此前**只长在桌面 schema 上**——执行闸 badTypePaths 看不见它，
+        // overwrite:"yes" 被静默折 false 还真落档（桌面 BAD_ARGS＝两壳两张脸）。补声明＝既有闸当场生效，⛔ 新机制。
+        overwrite: { type: 'boolean', description: '覆写确认位（本壳覆写前自动留版可回退、⛔ 额外确认——这颗只作类型闸判据）' },
       },
       required: ['uri', 'content'],
     },
