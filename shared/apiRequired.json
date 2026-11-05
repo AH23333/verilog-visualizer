@@ -258,6 +258,10 @@
     ],
     "fs.createFolder": [
       "name"
+    ],
+    "fs.import": [
+      "destDir",
+      "sources"
     ]
   }
 }

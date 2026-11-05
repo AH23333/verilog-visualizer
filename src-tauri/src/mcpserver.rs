@@ -274,6 +274,14 @@ fn schema_fs_create_folder() -> Value {
         "name": { "type": "string", "description": "文件夹名（可含子路径，多段用 / 分隔；`..` 段会被丢掉＝⛔ 借目录名逃出工程根）" } } })
 }
 
+fn schema_fs_import() -> Value {
+    json!({ "type": "object", "properties": {
+        "destDir": { "type": "string", "description": "落盘目录" },
+        "sources": { "type": "array", "items": { "type": "string" }, "description": "源文件（fsPath/file: uri 或根相对）列表；目录源＝递归拷（在册窄面）" },
+        "exts": { "type": "array", "items": { "type": "string" }, "description": "放行扩展（缺省 v/sv/djs）" },
+    } })
+}
+
 fn schema_compile_complete_bindings() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对文档路径（.v/.sv/.vh/.djs）" },
@@ -823,6 +831,21 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         requires_approval: false,
         schema: schema_fs_create_folder,
     },
+    DesktopTool {
+        // 2026-11-04 §2.3 第二梯队 12/13。实体＝fs_import_tool：importFromUris 镜像（域过滤缺省 v/sv/djs＋
+        // (n) 去重＋.djs 落表＋written 非空推 bindingsChanged）。只判 destDir（破坏性，auto 档逐枪点头）——
+        // sources 天然在工程外＝这颗工具的语义本身（⛔ 过闸）。⚠ 在册：⛔ 跳目录闸（正本 importFromUris 无此查，
+        // 落 node_modules 两壳同形放行）；destDir 不在盘上＝拷失败折 HANDLER_ERROR（⛔ 发明 NOT_FOUND）；
+        // exts 的 csv 容错支在类型闸后是死路（schema 只收 array，两壳同拒）。
+        id: "fs.import",
+        title: "导入文件",
+        description: "把给定的外部文件复制进目标目录：域过滤（exts）+ (n) 去重 + `.djs` 落表。文件选择对话框在调用方（agent 直接给 sources）。⚠ 桌面口径在册：destDir 工程外走权限三档（破坏性＝auto 档逐枪点头）；工程外落点不落层表。",
+        returns: "written:string[], skipped:number",
+        perm: "file-write",
+        side_effects: "file-write",
+        requires_approval: false,
+        schema: schema_fs_import,
+    },
 ];
 
 /// 桥的宿主面（R163-C）：审批要上屏（emit）、写面要落真实现（protocol 那几颗）——
@@ -888,6 +911,7 @@ impl BridgeHost for TauriHost {
             "fs.duplicateFolder" => fs_duplicate_folder_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.duplicateFolder", f, o, matches!(k, AskKind::OutsideThree))),
             "fs.createFile" => fs_create_file_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.createFile", f, o, matches!(k, AskKind::OutsideThree))),
             "fs.createFolder" => fs_create_folder_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.createFolder", f, o, matches!(k, AskKind::OutsideThree))),
+            "fs.import" => fs_import_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.import", f, o, matches!(k, AskKind::OutsideThree))),
             other => Err(errf("NOT_REGISTERED", format!("{other}：在册而⛔ 写面分发臂（注册表与 match 分家）"))),
         };
         // §2.3 第二梯队·权限对齐：工程外写成功＝三方同见（用户拍板：⛔ 只写日志不提示）——
@@ -984,7 +1008,29 @@ fn parse_uri_arg(raw: &str) -> String {
 enum OutsidePerm { Ask, Auto, Full }
 
 /// 「本会话允许」会话旗＝进程级内存态（扩展壳模块级 `outsideSessionEscalated` 的同构；重启即消）。
-static OUTSIDE_SESSION: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// P1-①（授权跨工程泄漏）修法：旗子**带根**（存规范化根串，判旗先比根）——旧形是进程级 AtomicBool，
+/// 换根（同进程开第二个工程）后新根的工程外写面不弹卡直放＝A 工程的允许票漏进 B 工程。
+/// 选带根⛔ 换根点清零：清零把正确性押在「找齐所有换根路径」上，将来新开一条换根路就静默漏；
+/// 带根自证＝根不对旗不在，新换根路零负担。规范化与 `pipe_name_for` 同三步（\→/、去尾 /、lowercase）——
+/// 同一颗根在所有键位必须折成同一颗键。
+static OUTSIDE_SESSION: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// 根的旗键（规范化三步同 `pipe_name_for`——⛔ 第二份折法）。
+fn root_session_key(root: &Path) -> String {
+    root.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_lowercase()
+}
+/// 「本会话允许」记旗（唯一写入点＝outside_gate 的 session 臂）。
+fn outside_session_mark(root: &Path) {
+    *OUTSIDE_SESSION.lock().unwrap() = Some(root_session_key(root));
+}
+/// 测试清场（⛔ 生产路径不调——生产侧没有「清会话旗」的语义位，旗只随进程死）。
+fn outside_session_clear() {
+    *OUTSIDE_SESSION.lock().unwrap() = None;
+}
+/// 判旗先比根：这颗根有没有点过「本会话允许」。
+fn outside_session_for(root: &Path) -> bool {
+    OUTSIDE_SESSION.lock().unwrap().as_deref() == Some(root_session_key(root).as_str())
+}
 
 /// 判定唯一入口（扩展壳 `outsidePermNow` 镜像）：设置 OR 会话旗，⛔ 各处自拼第二份。
 /// 每枪现读 `raw_vv_setting`（R242/#174 口径：改完设置下一枪就变脸）。
@@ -994,7 +1040,7 @@ fn outside_perm_now(root: &Path) -> OutsidePerm {
     if matches!(&raw, Some(Value::Bool(true))) || raw.as_ref().and_then(|v| v.as_str()) == Some("full") {
         return OutsidePerm::Full;
     }
-    if raw.as_ref().and_then(|v| v.as_str()) == Some("auto") || OUTSIDE_SESSION.load(std::sync::atomic::Ordering::Relaxed) {
+    if raw.as_ref().and_then(|v| v.as_str()) == Some("auto") || outside_session_for(root) {
         return OutsidePerm::Auto;
     }
     OutsidePerm::Ask
@@ -1136,7 +1182,7 @@ fn outside_gate(root: &Path, tool: &str, args: &Value, ask: &dyn Fn(&Value, &str
         OutsidePerm::Ask => {
             match ask(&facts, &display, AskKind::OutsideThree).as_str() {
                 "session" => {
-                    OUTSIDE_SESSION.store(true, std::sync::atomic::Ordering::Relaxed);
+                    outside_session_mark(root);
                     Ok(Some(GatePass { scopes, approved_by_card: true }))
                 }
                 "permanent" => {
@@ -1444,6 +1490,71 @@ fn fs_create_folder_tool(root: &Path, args: &Value, _push: &dyn Fn(&str), ask: &
     let uri = target.to_string_lossy().replace('\\', "/");
     let mut reply = json!({ "uri": uri });
     if dir_outside { reply["outsideProject"] = json!(uri); }
+    Ok((reply, carded))
+}
+
+/// `fs.import`（§2.3 第二梯队 12/13）的桌面臂：扩展壳 `importFromUris` 镜像——**只判 destDir**
+/// （破坏性＝auto 档也逐枪点头；sources 天然在工程外＝这颗的语义本身，⛔ 过闸）；域过滤缺省 v/sv/djs
+/// （exts 数组形收货——csv 容错支与正本同代码同死：类型闸只放 array，那支永远走不到）；逐颗源
+/// basename 取后缀小写判域、(n) 去重（unique_name 同一颗）、copy_entry_rec 拷（目录源＝递归，在册窄面）；
+/// written 工程内＝根相对、外＝绝对斜杠；.djs 落点父目录 ensure_dir_meta（**仅工程内**＝工程内的账）；
+/// written 非空 ⇒ push bindingsChanged（正本不域分的广播，镜像跟代码）。destDir/源不在盘上＝拷失败折
+/// HANDLER_ERROR（⛔ 发明 NOT_FOUND——正本没有在场预检）。
+fn fs_import_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&Value, &str, AskKind) -> String) -> Result<(Value, bool), String> {
+    let Some(pass) = outside_gate(root, "fs.import", args, ask)? else {
+        return Err(errf("HANDLER_ERROR", "fs.import：闸没收也没放（outside_targets_of 名册与闸分家）"));
+    };
+    let carded = pass.approved_by_card;
+    let Some(dscope) = pass.scope_of("destDir").cloned() else {
+        return Err(errf("BAD_ARGS", "[API_BAD_ARGS] fs.import 缺必填实参：destDir"));
+    };
+    let allowed: Vec<String> = match args.get("exts") {
+        Some(Value::Array(a)) => a.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect(),
+        Some(Value::String(s)) => s.split(',').map(|x| x.trim().to_string()).collect(),   // csv 容错支（闸后死路，与正本同形留档）
+        _ => vec!["v".to_string(), "sv".to_string(), "djs".to_string()],
+    };
+    let dir_path = std::path::PathBuf::from(&dscope.abs);
+    let mut written: Vec<String> = Vec::new();
+    let mut skipped: u64 = 0;
+    let mut meta_dirs: Vec<String> = Vec::new();
+    let empty: Vec<Value> = Vec::new();
+    let sources = args.get("sources").and_then(|v| v.as_array()).unwrap_or(&empty);
+    for s in sources {
+        let raw = s.as_str().unwrap_or("");
+        let src_abs = arg_uri_scope(root, raw).abs;   // 只分域取绝对形——sources ⛔ 过闸（天然在外＝语义本身）
+        let base = src_abs.split('/').filter(|seg| !seg.is_empty()).last().unwrap_or("imported.v").to_string();
+        let ext = base.rfind('.').map(|i| base[i + 1..].to_lowercase()).unwrap_or_default();
+        if !allowed.iter().any(|a| a == &ext) {
+            skipped += 1;
+            continue;
+        }
+        let final_name = crate::protocol::unique_name(&dir_path, &base);
+        let dest = dir_path.join(&final_name);
+        copy_entry_rec(std::path::Path::new(&src_abs), &dest)?;
+        if dscope.outside {
+            written.push(dest.to_string_lossy().replace('\\', "/"));
+        } else {
+            let rel = if dscope.rel.is_empty() { final_name.clone() } else { format!("{}/{}", dscope.rel, final_name) };
+            if ext == "djs" {
+                meta_dirs.push(crate::protocol::dir_rel_of(&rel));
+            }
+            written.push(rel);
+        }
+    }
+    if !dscope.outside {
+        meta_dirs.sort();
+        meta_dirs.dedup();
+        for d in meta_dirs {
+            crate::protocol::ensure_dir_meta(root, &d)?;   // 目录有部件就有表（缺席才建）
+        }
+    }
+    if !written.is_empty() {
+        push("bindingsChanged");
+    }
+    let mut reply = json!({ "written": written, "skipped": skipped });
+    if dscope.outside {
+        reply["outsideProject"] = json!(dscope.rel);   // outsideMark(s) 无产物 at → 被判定的落点串（工程外 scope 的 rel＝绝对斜杠）
+    }
     Ok((reply, carded))
 }
 
@@ -2845,7 +2956,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
         //   逃生舱⛔ 打得响，而 R254 那颗开关格三档全停在审批前后、量不到这一跳（名册 466"下一跳还执行得到吗"）。
         //   补这颗的静态尺＝`every_registry_tool_has_a_dispatch_arm`（注册表颗名逐颗问分发）。
-        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "bindings.materialize" | "circuits.toggle" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" | "fs.createFolder" => {
+        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "bindings.materialize" | "circuits.toggle" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" | "fs.createFolder" | "fs.import" => {
             match host.write_tool(&tool, &args) {
                 Ok((v, carded)) => { outside_carded = carded; Ok(v) }
                 Err(e) => Err((err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
@@ -3709,7 +3820,11 @@ mod tests {
                     let choice = self.outside_choice.clone().unwrap_or_else(|| "deny".to_string());
                     fs_create_folder_tool(&self.root, a, &|_| {}, &|_, _, _| choice.clone())
                 }
-                other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile／bindings.materialize／circuits.toggle／bindings.set／bindings.complete／compile.completeBindings／fs.rename／fs.move／fs.delete／fs.duplicateFile／fs.duplicateFolder／fs.createFile／fs.createFolder 生产臂，其余写面颗⛔ 落盘"))),
+                "fs.import" => {
+                    let choice = self.outside_choice.clone().unwrap_or_else(|| "deny".to_string());
+                    fs_import_tool(&self.root, a, &|_| {}, &|_, _, _| choice.clone())
+                }
+                other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile／bindings.materialize／circuits.toggle／bindings.set／bindings.complete／compile.completeBindings／fs.rename／fs.move／fs.delete／fs.duplicateFile／fs.duplicateFolder／fs.createFile／fs.createFolder／fs.import 生产臂，其余写面颗⛔ 落盘"))),
             }
         }
         fn current_doc(&self) -> Option<String> { None }   // 台架⛔ 有窗（openDocs 空数组＝真值）
@@ -3939,7 +4054,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 38, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder；10/13 第 37 颗 fs.createFile；11/13 第 38 颗 fs.createFolder");
+        assert_eq!(tools.len(), 39, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder；10/13 第 37 颗 fs.createFile；11/13 第 38 颗 fs.createFolder；12/13 第 39 颗 fs.import");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -4157,7 +4272,6 @@ mod tests {
     /// 反向自证：摘臂＝分发尺红；名册差一颗＝faces 尺红；顺延错/roles 跟拷/三档下落错＝本格红。
     #[test]
     fn fs_duplicate_file_copies_with_dedup_and_no_role_ride() {
-        use std::sync::atomic::Ordering::Relaxed;
         let root = std::env::temp_dir().join(format!("vv-fdup-{}-{}", std::process::id(), audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("dup.v"), "module dup; endmodule").unwrap();
@@ -4184,7 +4298,7 @@ mod tests {
         std::fs::create_dir_all(&outside_dir).unwrap();
         std::fs::write(outside_dir.join("o.v"), "module o; endmodule").unwrap();
         let out_abs = outside_dir.join("o.v").to_string_lossy().replace('\\', "/");
-        OUTSIDE_SESSION.store(false, Relaxed);
+        outside_session_clear();
         let deny = fire(json!({ "uri": out_abs }), 4, Some("deny"));
         assert_eq!(deny["code"], json!("NOT_APPROVED"), "ask 档工程外＝三选一，摇头⛔ 拷: {deny}");
         assert!(!outside_dir.join("o (2).v").exists());
@@ -4197,7 +4311,7 @@ mod tests {
         assert!(outside_dir.join("o (2).v").is_file());
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&outside_dir);
-        OUTSIDE_SESSION.store(false, Relaxed);
+        outside_session_clear();
     }
 
     /// §2.3 第二梯队 9/13（fs.duplicateFolder）：`x 副本`/`x 副本 (n)` 去重（⛔ `(2)` 形）／递归拷／
@@ -4205,7 +4319,6 @@ mod tests {
     /// 反向自证：摘臂＝分发尺红；名册差一颗＝faces 尺红；副本名形错/表覆盖/外落表/档位下落错＝本格红。
     #[test]
     fn fs_duplicate_folder_copies_recursively_and_seeds_meta() {
-        use std::sync::atomic::Ordering::Relaxed;
         let root = std::env::temp_dir().join(format!("vv-fdupd-{}-{}", std::process::id(), audit::trace_id()));
         std::fs::create_dir_all(root.join("lib").join("sub")).unwrap();
         std::fs::write(root.join("lib").join("p.djs"), r#"{"cells":[]}"#).unwrap();
@@ -4252,7 +4365,7 @@ mod tests {
         std::fs::create_dir_all(outside_dir.join("olib")).unwrap();
         std::fs::write(outside_dir.join("olib").join("w.djs"), r#"{"cells":[]}"#).unwrap();
         let out_abs = outside_dir.join("olib").to_string_lossy().replace('\\', "/");
-        OUTSIDE_SESSION.store(false, Relaxed);
+        outside_session_clear();
         let deny = fire(json!({ "uri": out_abs }), 7, Some("deny"));
         assert_eq!(deny["code"], json!("NOT_APPROVED"), "ask 档工程外＝三选一，摇头⛔ 拷: {deny}");
         assert!(!outside_dir.join("olib 副本").exists());
@@ -4268,7 +4381,7 @@ mod tests {
         assert!(outside_dir.join("olib 副本 (2)").is_dir());
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&outside_dir);
-        OUTSIDE_SESSION.store(false, Relaxed);
+        outside_session_clear();
     }
 
     /// §2.3 第二梯队 10/13（fs.createFile）：模板逐字／自动补后缀／(n) 去重／子目录一并建／沙盒支落表＋
@@ -4276,7 +4389,6 @@ mod tests {
     /// 反向自证：摘臂＝分发尺红；名册差一颗＝faces 尺红；模板差一字/落了 ok 键/外落表/档位下落错＝本格红。
     #[test]
     fn fs_create_file_templates_dedups_and_seeds_meta() {
-        use std::sync::atomic::Ordering::Relaxed;
         let root = std::env::temp_dir().join(format!("vv-fnew-{}-{}", std::process::id(), audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
         let fire = |args: Value, id: u64, choice: Option<&str>| -> Value {
@@ -4320,7 +4432,7 @@ mod tests {
         let outside_dir = std::env::temp_dir().join(format!("vv-fnew-out-{}-{}", std::process::id(), audit::trace_id()));
         std::fs::create_dir_all(&outside_dir).unwrap();
         let out_abs = outside_dir.to_string_lossy().replace('\\', "/");
-        OUTSIDE_SESSION.store(false, Relaxed);
+        outside_session_clear();
         let deny = fire(json!({ "name": "x", "dir": out_abs }), 9, Some("deny"));
         assert_eq!(deny["code"], json!("NOT_APPROVED"), "ask 摇头: {deny}");
         assert!(!outside_dir.join("x.v").exists());
@@ -4336,7 +4448,7 @@ mod tests {
         assert!(outside_dir.join("y.v").is_file());
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&outside_dir);
-        OUTSIDE_SESSION.store(false, Relaxed);
+        outside_session_clear();
     }
 
     /// §2.3 第二梯队 11/13（fs.createFolder）：段级消毒／幂等递归建／文件占名 HANDLER_ERROR／
@@ -4344,7 +4456,6 @@ mod tests {
     /// 反向自证：摘臂＝分发尺红；名册差一颗＝faces 尺红；逃逸段没摘/幂等变拒/档位下落错＝本格红。
     #[test]
     fn fs_create_folder_sanitizes_and_is_idempotent() {
-        use std::sync::atomic::Ordering::Relaxed;
         let root = std::env::temp_dir().join(format!("vv-fmkdir-{}-{}", std::process::id(), audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("blocker.v"), "module b; endmodule").unwrap();
@@ -4376,7 +4487,7 @@ mod tests {
         let outside_dir = std::env::temp_dir().join(format!("vv-fmkdir-out-{}-{}", std::process::id(), audit::trace_id()));
         std::fs::create_dir_all(&outside_dir).unwrap();
         let out_abs = outside_dir.to_string_lossy().replace('\\', "/");
-        OUTSIDE_SESSION.store(false, Relaxed);
+        outside_session_clear();
         let deny = fire(json!({ "name": "n", "dir": out_abs }), 7, Some("deny"));
         assert_eq!(deny["code"], json!("NOT_APPROVED"), "ask 摇头: {deny}");
         assert!(!outside_dir.join("n").exists());
@@ -4391,14 +4502,85 @@ mod tests {
         assert!(outside_dir.join("m").is_dir());
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&outside_dir);
-        OUTSIDE_SESSION.store(false, Relaxed);
+        outside_session_clear();
+    }
+
+    /// §2.3 第二梯队 12/13（fs.import）：域过滤缺省 v/sv/djs／(n) 去重／.djs 落表（仅工程内）／
+    /// written 根相对⇔绝对斜杠／空源／拷失败 HANDLER_ERROR（⛔ 发明 NOT_FOUND）／exts 定制与 csv 死支／
+    /// 工程外三档（破坏性＝auto 逐枪）／灾难级。
+    /// 反向自证：摘臂＝分发尺红；名册差一颗＝faces 尺红；域过滤漏/skipped 错/外落表/档位下落错＝本格红。
+    #[test]
+    fn fs_import_filters_dedups_and_gates_dest_dir() {
+        let root = std::env::temp_dir().join(format!("vv-fimp-{}-{}", std::process::id(), audit::trace_id()));
+        let src_dir = std::env::temp_dir().join(format!("vv-fimp-src-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(root.join("in")).unwrap();
+        std::fs::create_dir_all(&src_dir).unwrap();
+        std::fs::write(src_dir.join("a.v"), "module a; endmodule").unwrap();
+        std::fs::write(src_dir.join("b.txt"), "not verilog").unwrap();
+        std::fs::write(src_dir.join("c.djs"), r#"{"cells":[]}"#).unwrap();
+        std::fs::write(root.join("in").join("a.v"), "module old; endmodule").unwrap();   // 占位 ⇒ 顺延 (2)
+        let src = |n: &str| src_dir.join(n).to_string_lossy().replace('\\', "/");
+        let fire = |args: Value, id: u64, choice: Option<&str>| -> Value {
+            let mut host = FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new(), outside_choice: choice.map(|s| s.to_string()) };
+            serde_json::from_str(&handle_line(&root, &json!({ "id": id, "tool": "fs.import", "args": args }).to_string(), &mut host)).unwrap()
+        };
+        // 档一：正常＋域过滤＋(n) 去重＋.djs 落表（仅工程内）＋written 根相对
+        let out = fire(json!({ "destDir": "in", "sources": [src("a.v"), src("b.txt"), src("c.djs")] }), 1, None);
+        assert_eq!(out["ok"], json!(true), "{out}");
+        assert_eq!(out["result"]["skipped"], json!(1), "b.txt 域外 skip: {}", out["result"]);
+        assert_eq!(out["result"]["written"], json!(["in/a (2).v", "in/c.djs"]), "written＝根相对＋顺延: {}", out["result"]);
+        assert_eq!(std::fs::read_to_string(root.join("in").join("a (2).v")).unwrap(), "module a; endmodule", "拷⛔ 变");
+        let meta: Value = serde_json::from_str(&std::fs::read_to_string(root.join("in").join(".verilogviz.json")).unwrap()).unwrap();
+        assert_eq!(meta, json!({ "circuits": [], "bindings": {} }), ".djs 落点父目录缺席才建表: {meta}");
+        assert!(!src_dir.join(".verilogviz.json").exists(), "源目录⛔ 被落表");
+        // 档二：空源＝空账成功；exts 定制（只放 v ⇒ c.djs skip）；csv 串＝类型闸 BAD_ARGS（容错支闸后死路，两壳同拒）
+        let none = fire(json!({ "destDir": "in", "sources": [] }), 2, None);
+        assert_eq!((none["ok"].clone(), none["result"]["written"].clone()), (json!(true), json!([])), "{none}");
+        let onlyv = fire(json!({ "destDir": "in", "sources": [src("c.djs")], "exts": ["v"] }), 3, None);
+        assert_eq!(onlyv["result"]["skipped"], json!(1), "exts 定制: {onlyv}");
+        let csv = fire(json!({ "destDir": "in", "sources": [src("a.v")], "exts": "v,sv" }), 4, None);
+        assert_eq!(csv["code"], json!("BAD_ARGS"), "csv 串＝schema 只收 array（容错支是死路，两壳同拒）: {csv}");
+        // 档三：幻影 destDir／幻影源＝HANDLER_ERROR（正本没有在场预检，拷失败折——⛔ 发明 NOT_FOUND）
+        let gdest = fire(json!({ "destDir": "ghost-dir", "sources": [src("a.v")] }), 5, None);
+        assert_eq!(gdest["code"], json!("HANDLER_ERROR"), "{gdest}");
+        let gsrc = fire(json!({ "destDir": "in", "sources": [src("ghost.v")] }), 6, None);
+        assert_eq!(gsrc["code"], json!("HANDLER_ERROR"), "{gsrc}");
+        // 档四：工程外三档（破坏性）——ask 摇头⛔ 拷；session＝written 绝对斜杠＋outsideProject＋工程外⛔ 落表；
+        //   auto 破坏性仍逐枪（deny＝NOT_APPROVED／allow＝落）；full 直做
+        let out_dir = std::env::temp_dir().join(format!("vv-fimp-out-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&out_dir).unwrap();
+        let out_abs = out_dir.to_string_lossy().replace('\\', "/");
+        outside_session_clear();
+        let deny = fire(json!({ "destDir": out_abs, "sources": [src("a.v")] }), 7, Some("deny"));
+        assert_eq!(deny["code"], json!("NOT_APPROVED"), "ask 摇头: {deny}");
+        assert!(!out_dir.join("a.v").exists());
+        let sess = fire(json!({ "destDir": out_abs, "sources": [src("c.djs")] }), 8, Some("session"));
+        assert_eq!(sess["ok"], json!(true), "{sess}");
+        assert!(sess["result"]["written"][0].as_str().unwrap().ends_with("/c.djs"), "written＝绝对斜杠: {}", sess["result"]);
+        assert!(sess["result"]["outsideProject"].is_string(), "{sess}");
+        assert!(out_dir.join("c.djs").is_file());
+        assert!(!out_dir.join(".verilogviz.json").exists(), "工程外落点⛔ 落层表（工程内的账）");
+        std::fs::create_dir_all(root.join(".vscode")).unwrap();
+        std::fs::write(root.join(".vscode").join("settings.json"), r#"{"verilogViz.mcp.allowOutsideProject":"auto"}"#).unwrap();
+        outside_session_clear();
+        let auto_deny = fire(json!({ "destDir": out_abs, "sources": [src("a.v")] }), 9, Some("deny"));
+        assert_eq!(auto_deny["code"], json!("NOT_APPROVED"), "auto 破坏性＝逐枪点头，摇头⛔ 拷: {auto_deny}");
+        let auto_ok = fire(json!({ "destDir": out_abs, "sources": [src("a.v")] }), 10, Some("allow"));
+        assert_eq!(auto_ok["ok"], json!(true), "auto 点头＝落: {auto_ok}");
+        assert!(out_dir.join("a.v").is_file());
+        // 档五：灾难级——非 full 档 BAD_ARGS（⛔ 进三选一）
+        let bad = fire(json!({ "destDir": "C:/Windows", "sources": [src("a.v")] }), 11, None);
+        assert_eq!(bad["code"], json!("BAD_ARGS"), "灾难级目标当场拒: {bad}");
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&src_dir);
+        let _ = std::fs::remove_dir_all(&out_dir);
+        outside_session_clear();
     }
 
     /// §2.3 第二梯队 7/13（fs.delete）：先快照后删（工程内）／降级卡（快照不可用支）／随迁清／三档。
     /// 反向自证：摘臂＝分发尺红；名册差一颗＝faces 尺红；留版缺槽/降级不弹/随迁漏清/档位下落错＝本格红。
     #[test]
     fn fs_delete_snapshots_then_deletes_and_cards_degraded() {
-        use std::sync::atomic::Ordering::Relaxed;
         let root = std::env::temp_dir().join(format!("vv-fdel-{}-{}", std::process::id(), audit::trace_id()));
         std::fs::create_dir_all(root.join("dir1")).unwrap();
         std::fs::write(root.join("del.v"), "module del; endmodule").unwrap();
@@ -4458,7 +4640,7 @@ mod tests {
         std::fs::create_dir_all(&outside_dir).unwrap();
         std::fs::write(outside_dir.join("x.v"), "module x; endmodule").unwrap();
         let out_abs = outside_dir.join("x.v").to_string_lossy().replace('\\', "/");
-        OUTSIDE_SESSION.store(false, Relaxed);
+        outside_session_clear();
         let deny5 = fire(json!({ "uri": out_abs }), 6, Some("deny"));
         assert_eq!(deny5["code"], json!("NOT_APPROVED"), "ask 摇头: {deny5}");
         assert!(outside_dir.join("x.v").is_file());
@@ -4476,14 +4658,13 @@ mod tests {
         assert_eq!(missing["code"], json!("BAD_ARGS"), "{missing}");
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&outside_dir);
-        OUTSIDE_SESSION.store(false, Relaxed);
+        outside_session_clear();
     }
 
     /// §2.3 第二梯队 6/13（fs.move）：(n) 去重／自环拒／原地 no-op／随迁／三档（src+destDir 双域）。
     /// 反向自证：摘臂＝分发尺红；名册差一颗＝faces 尺红；去重错/自环漏/no-op 白跑/随迁漏＝本格红。
     #[test]
     fn fs_move_dedups_and_gates_both_ends() {
-        use std::sync::atomic::Ordering::Relaxed;
         let root = std::env::temp_dir().join(format!("vv-fmv-{}-{}", std::process::id(), audit::trace_id()));
         std::fs::create_dir_all(root.join("dst")).unwrap();
         std::fs::write(root.join("a.v"), "module a; endmodule").unwrap();
@@ -4522,7 +4703,7 @@ mod tests {
         std::fs::create_dir_all(&outside_dir).unwrap();
         std::fs::write(outside_dir.join("in.v"), "module inn; endmodule").unwrap();
         let out_src = outside_dir.join("in.v").to_string_lossy().replace('\\', "/");
-        OUTSIDE_SESSION.store(false, Relaxed);
+        outside_session_clear();
         std::fs::create_dir_all(root.join(".vscode")).unwrap();
         let _ = std::fs::remove_file(root.join(".vscode").join("settings.json"));   // ask 档
         let deny = fire(json!({ "src": out_src, "destDir": "dst" }), 7, Some("deny"));
@@ -4534,14 +4715,13 @@ mod tests {
         assert!(root.join("dst").join("in.v").is_file() && !outside_dir.join("in.v").exists(), "盘账不对");
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&outside_dir);
-        OUTSIDE_SESSION.store(false, Relaxed);
+        outside_session_clear();
     }
 
     /// §2.3 第二梯队 5/13（fs.rename）：同目录改名＋全表层随迁＋roles 跟键＋**三档真消费**。
     /// 反向自证：摘臂＝分发尺红；名册差一颗＝faces 尺红；随迁漏一路/拒单错/档位下落错/审计没记＝本格红。
     #[test]
     fn fs_rename_migrates_bindings_and_consumes_three_tiers() {
-        use std::sync::atomic::Ordering::Relaxed;
         let root = std::env::temp_dir().join(format!("vv-fren-{}-{}", std::process::id(), audit::trace_id()));
         std::fs::create_dir_all(root.join("lib")).unwrap();
         std::fs::write(root.join("top.v"), "module top; adder a1(); endmodule").unwrap();
@@ -4604,7 +4784,7 @@ mod tests {
         std::fs::write(outside_dir.join("x.v"), "module x; endmodule").unwrap();
         let out_abs = outside_dir.join("x.v").to_string_lossy().replace('\\', "/");
         // ask＋拒绝 ⇒ NOT_APPROVED（文案与扩展壳同一句），盘上一字节不动
-        OUTSIDE_SESSION.store(false, Relaxed);
+        outside_session_clear();
         let deny = fire(json!({ "uri": out_abs, "newName": "y.v" }), 8, Some("deny"));
         assert_eq!(deny["ok"], json!(false));
         assert_eq!(deny["code"], json!("NOT_APPROVED"), "ask 摇头: {deny}");
@@ -4614,7 +4794,7 @@ mod tests {
         let ses = fire(json!({ "uri": out_abs, "newName": "y.v" }), 9, Some("session"));
         assert_eq!(ses["ok"], json!(true), "本会话允许该放行: {ses}");
         assert!(ses["result"]["outsideProject"].as_str().unwrap().ends_with("/y.v"), "outsideProject＝产物落点: {}", ses["result"]);
-        assert!(OUTSIDE_SESSION.load(Relaxed), "会话旗没记");
+        assert!(outside_session_for(&root), "会话旗没记");
         assert!(outside_dir.join("y.v").is_file());
         let trace_dir = root.join(".vv").join("audit");
         let lines: Vec<Value> = std::fs::read_dir(&trace_dir).unwrap()
@@ -4631,7 +4811,7 @@ mod tests {
         // full 档（写设置）＋灾难级 ⇒ 闸⛔ 拦（黑名单只对 ask/auto 生效）——落点不在盘＝NOT_FOUND（证明闸放了行）
         std::fs::create_dir_all(root.join(".vscode")).unwrap();
         std::fs::write(root.join(".vscode").join("settings.json"), r#"{"verilogViz.mcp.allowOutsideProject":"full"}"#).unwrap();
-        OUTSIDE_SESSION.store(false, Relaxed);
+        outside_session_clear();
         let full_disaster = fire(json!({ "uri": "D:/no-such-dir-zzz/q.v", "newName": "r.v" }), 11, Some("deny"));
         assert_eq!(full_disaster["code"], json!("NOT_FOUND"), "full 档黑名单不拦（闸放行后才撞 NOT_FOUND；预置 deny 没机会说话）: {full_disaster}");
         // ask 档（摘掉设置）＋灾难级 ⇒ BAD_ARGS 当场（卡都不弹）
@@ -4641,7 +4821,7 @@ mod tests {
         assert!(ask_disaster["message"].as_str().unwrap().contains("灾难级目标"), "灾难级文案: {}", ask_disaster["message"]);
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&outside_dir);
-        OUTSIDE_SESSION.store(false, Relaxed);
+        outside_session_clear();
     }
 
     /// §2.3 第二梯队·权限对齐批：工程外三档闸的行为格。正本＝扩展壳 toolRegistry.ts 的
@@ -4649,14 +4829,13 @@ mod tests {
     /// 折叠错／会话旗不记／永久写不落／下落错——都在本格红；端到端（某颗真工具走它）随 fs 八颗逐颗上桌钉。
     #[test]
     fn outside_gate_three_tiers_behave() {
-        use std::sync::atomic::Ordering::Relaxed;
         let root = std::env::temp_dir().join(format!("vv-og-{}-{}", std::process::id(), audit::trace_id()));
         std::fs::create_dir_all(root.join(".vscode")).unwrap();
         std::fs::create_dir_all(root.join("in")).unwrap();
         let settings = root.join(".vscode").join("settings.json");
         let set_perm = |body: Option<&str>| {
             match body { Some(b) => std::fs::write(&settings, b).unwrap(), None => { let _ = std::fs::remove_file(&settings); } }
-            OUTSIDE_SESSION.store(false, Relaxed);
+            outside_session_clear();
         };
         // ① 档位读法（outsidePermNow 镜像）：未设置/false/脏值→ask；auto→auto；full 与旧布尔 true→full；会话旗→auto
         set_perm(None);
@@ -4673,9 +4852,9 @@ mod tests {
             assert_eq!(outside_perm_now(&root), want, "档位读法漂了: {body}");
         }
         set_perm(None);
-        OUTSIDE_SESSION.store(true, Relaxed);
+        outside_session_mark(&root);
         assert_eq!(outside_perm_now(&root), OutsidePerm::Auto, "会话旗＝本会话内等效 auto");
-        OUTSIDE_SESSION.store(false, Relaxed);
+        outside_session_clear();
 
         // ② 黑名单（disasterDirOf 镜像）：盘符根等值／系统目录等值或之下／主目录根等值；常用目录放行
         assert!(disaster_dir_of("D:").is_some() && disaster_dir_of("d:/").is_some(), "盘符根本身（大小写/尾斜杠同挡）");
@@ -4722,9 +4901,9 @@ mod tests {
         assert!(no.starts_with("[API_NOT_APPROVED]") && no.contains("工程外目标未获授权（ask 档＝每次询问）"), "ask 拒单文案: {no}");
         // ask＋本会话允许 ⇒ 放行＋记会话旗（同一 root 下一枪读成 auto）
         let ses = outside_gate(&root, "fs.rename", &json!({ "uri": "D:/scratch/x.v", "newName": "y.v" }), &|_, _, _| "session".into()).unwrap().unwrap();
-        assert!(ses.approved_by_card && OUTSIDE_SESSION.load(Relaxed), "本会话允许＝记会话旗");
+        assert!(ses.approved_by_card && outside_session_for(&root), "本会话允许＝记会话旗");
         assert_eq!(outside_perm_now(&root), OutsidePerm::Auto, "下一枪现读＝auto");
-        OUTSIDE_SESSION.store(false, Relaxed);
+        outside_session_clear();
         // ask＋永久允许 ⇒ 放行＋设置落 auto（缺档＝建最小档；下一枪不弹）
         let per = outside_gate(&root, "fs.rename", &json!({ "uri": "D:/scratch/x.v", "newName": "y.v" }), &|_, _, _| "permanent".into()).unwrap().unwrap();
         assert!(per.approved_by_card, "永久允许＝放行");
@@ -4744,6 +4923,32 @@ mod tests {
         let auto_free = outside_gate(&root, "fs.createFile", &json!({ "dir": "D:/scratch", "name": "n.v" }), &|_, _, _| panic!("非破坏颗 auto 档⛔ 弹票")).unwrap().unwrap();
         assert!(!auto_free.approved_by_card, "auto 非破坏＝直做（审计＋提示照走）");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// P1-①（会话授权跨工程泄漏）的根绑注入口径：A 根点过「本会话允许」⇒ 同进程换到 B 根，
+    /// B 的工程外写面**必须重新弹卡**（旧形进程级 AtomicBool＝允许票漏进第二颗工程）。
+    /// 反向自证：摘掉 `outside_session_for` 的比根半步（回进程级）＝B 枪被放行＝本格红。
+    #[test]
+    fn outside_session_grant_does_not_leak_across_roots() {
+        let root_a = std::env::temp_dir().join(format!("vv-leak-a-{}-{}", std::process::id(), audit::trace_id()));
+        let root_b = std::env::temp_dir().join(format!("vv-leak-b-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root_a).unwrap();
+        std::fs::create_dir_all(&root_b).unwrap();
+        // A 根：ask 档三选一点「本会话允许」⇒ 放行＋旗记在 A 名下；A 的下一枪现读 auto
+        let ses = outside_gate(&root_a, "fs.rename", &json!({ "uri": "D:/scratch/x.v", "newName": "y.v" }), &|_, _, _| "session".into()).unwrap().unwrap();
+        assert!(ses.approved_by_card && outside_session_for(&root_a), "A 根会话旗没记上");
+        assert_eq!(outside_perm_now(&root_a), OutsidePerm::Auto, "A 根下一枪应读成 auto");
+        // B 根：同进程、同一颗进程内旗——B 没点过头 ⇒ 仍 ask，预置摇头必须 NOT_APPROVED（泄漏的旧形会直放）
+        assert!(!outside_session_for(&root_b), "B 根不该看见 A 的允许票");
+        assert_eq!(outside_perm_now(&root_b), OutsidePerm::Ask, "B 根应仍是 ask（泄漏＝auto）");
+        let deny_b = outside_gate(&root_b, "fs.rename", &json!({ "uri": "D:/scratch/z.v", "newName": "w.v" }), &|_, _, _| "deny".into()).unwrap_err();
+        assert!(deny_b.starts_with("[API_NOT_APPROVED]"), "B 根必须重新弹卡（A 的票漏过来了）: {deny_b}");
+        // B 自己点过「本会话允许」⇒ B 也放行——旗按根各记各的，⛔ 互踩
+        let ses_b = outside_gate(&root_b, "fs.rename", &json!({ "uri": "D:/scratch/z.v", "newName": "w.v" }), &|_, _, _| "session".into()).unwrap().unwrap();
+        assert!(ses_b.approved_by_card && outside_session_for(&root_b), "B 自己的票该认");
+        outside_session_clear();
+        let _ = std::fs::remove_dir_all(&root_a);
+        let _ = std::fs::remove_dir_all(&root_b);
     }
 
     /// 第一梯队 2-3/15（res.listProject/listSandbox）：实体＝`project_store_walk`（ProjectStore.collect 镜像）。
@@ -5491,7 +5696,7 @@ mod tests {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
         assert_eq!(read, 20, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋graph.read）");
-        assert_eq!(write, 18, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-6/13：＋circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13：＋fs.duplicateFolder；10/13：＋fs.createFile；11/13：＋fs.createFolder）");
+        assert_eq!(write, 19, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-6/13：＋circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13：＋fs.duplicateFolder；10/13：＋fs.createFile；11/13：＋fs.createFolder；12/13：＋fs.import）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
         assert!(DESKTOP_TOOLS.iter().all(|t| t.perm == "read" || t.perm == "file-write" || t.perm == "config-write" || t.perm == "process"),
@@ -6099,7 +6304,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 38, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-6/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13＝fs.duplicateFolder；10/13＝fs.createFile；11/13＝fs.createFolder）");
+        assert_eq!(ids.len(), 39, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-6/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13＝fs.duplicateFolder；10/13＝fs.createFile；11/13＝fs.createFolder；12/13＝fs.import）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());

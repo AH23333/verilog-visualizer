@@ -123,6 +123,9 @@ describe('② 两翼真打：同一行 wire，信封与 result 顶层键集成�
     // 9/13（fs.duplicateFolder）专用种子：dupf/ 内含 .djs（部件）＋嵌套源码（递归支）——副本落表支要真扫到 .djs
     vscode.seedText('D:/p/dupf/p.djs', '{"cells":[]}');
     vscode.seedText('D:/p/dupf/sub/q.v', 'module q; endmodule\n');
+    // 12/13（fs.import）专用种子：imp/ 落点占位＋seed.v 源（顺延 (2) 的去重证）——名册条目 seed 同一份
+    vscode.seedText('D:/p/imp/.keep', '');
+    vscode.seedText('D:/p/imp/seed.v', 'module imp; endmodule\n');
     // R306／#193：写面那颗（fs.writeTextFile）过闸④要人点头——桩的模态答案预置「允许」；
     // 读面那几颗根本不会被问，预置只是让写面那一发走得进实体（⛔ 走到实体＝那格根本没测到）。
     vscode.state.modalChoice = '允许';
