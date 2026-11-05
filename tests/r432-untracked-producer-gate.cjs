@@ -41,6 +41,11 @@ const LEDGER_JSON = /^(tests\/_|shared\/(writeSites|selfClaims|rpcReplyFaces|uiS
 
 const untracked = execSync('git ls-files --others --exclude-standard', { cwd: ROOT, encoding: 'utf8' })
   .trim().split(/\r?\n/).filter(Boolean).map((s) => s.replace(/\\/g, '/'));
+// 射程看守（r83[4] 那族的近亲）：干净检出＝未跟踪 0 颗是**常态**，⛔ 拿「颗数>0」当判据；
+// 但 git grep 悄悄死（git 不在 PATH/仓坏）会把任何仓洗成零命中＝假绿。看守＝拿一颗
+// 必定在场的针试仪器：本闸名在 run-all.cjs GATES 里有引用行（tracked），grep 必须数到 ≥1。
+const sanity = execSync(`git grep -c "r432-untracked-producer-gate" -- tests/run-all.cjs`, { cwd: ROOT, encoding: 'utf8' }).trim();
+if (!(Number(sanity.split(':').pop()) >= 1)) { bad('[0] 仪器看守：git grep 数不到本闸在名册里的引用＝反查链已聋', `git grep -c → ${sanity}`); console.log(`\n===== R432: ${pass} pass, ${fail} fail =====`); process.exit(1); }
 const inScope = untracked.filter((f) => !EXEMPT_LOC.some(([p]) => f.startsWith(p)));
 const exempted = untracked.filter((f) => EXEMPT_LOC.some(([p]) => f.startsWith(p)));
 console.log(`    未跟踪 ${untracked.length} 颗：射程内 ${inScope.length}，位置豁免 ${exempted.length}（${exempted.join(' / ') || '—'}）`);
@@ -78,9 +83,11 @@ else bad('[1] 生产者雷：被 tracked 码引用而未入库', '\n      ' + mi
 console.log(`\n===== R432: ${pass} pass, ${fail} fail =====`);
 process.exit(fail ? 1 : 0);
 
-/* 反向自证实跑原始输出（2026-11-05）：
- * ①红臂——probe 档 tests/zz-mine-probe-target.ts 未跟踪＋run-all.cjs 注释行引用：
+/* 反向自证实跑原始输出（2026-11-05，干净 worktree %TEMP%\vv-r432-proof 里跑，跑完已拆）：
+ * 基线：干净检出 0 未跟踪 ⇒ PASS（0.3s，预算 ≤5s 内）；
+ * ①红臂——probe 档 tests/zz-mine-probe-target.ts 未跟踪＋run-all.cjs 尾部一行
+ *   `const zzProbe = 'tests/zz-mine-probe-target.ts';`（代码字符串真引用）⇒
  *     FAIL  [1] 生产者雷：被 tracked 码引用而未入库 —
- *       tests/zz-mine-probe-target.ts  ←  tests/run-all.cjs:NN（// ⛔ 探针引用：'tests/zz-mine-probe-target.ts'）
- * ②绿臂——git add tests/zz-mine-probe-target.ts（内容不动）后复跑：PASS [1] 零雷。
- * （两段的真跑打印在 docs/ 账与 commit 信息里留 SHA；探针档与注释行已撤净。） */
+ *       tests/zz-mine-probe-target.ts  ←  tests/run-all.cjs:163（const zzProbe = 'tests/zz-mine-probe-target.ts';…）
+ *   （首版探针用 // 注释行引用被判「指路不参建」滤掉——当场钉出注释滤除的边界，探针换代码形态后咬中）；
+ * ②绿臂——git -C <wt> add tests/zz-mine-probe-target.ts（内容不动）⇒ PASS [1] 零雷。 */
