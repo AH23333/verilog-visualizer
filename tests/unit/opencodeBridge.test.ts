@@ -432,6 +432,29 @@ describe('text 按 partId 分键（审查线 P2-3：工具后续答被吞的修�
   });
 });
 
+describe('resetRound 清 diff 缓存（审查线 P2-4：跨轮⛔ 张冠李戴）', () => {
+  const diffEv = (file, before, after) => ({ type: 'session.diff', properties: { diff: [{ file, before, after }] } });
+  const editDone = (callID, file) => ({
+    type: 'message.part.updated',
+    properties: { part: { type: 'tool', callID, tool: 'edit', state: { status: 'completed', input: { filePath: file }, output: '新文' } } },
+  });
+
+  it('R1 的 diff 进不了 R2 的 file_edit——resetRound 后 old 必须空（诚实内容卡）', () => {
+    const tr = makeTranslator();
+    tr.translate(diffEv('a.v', '旧文', '新文'));   // R1：diff 落缓存
+    tr.resetRound();                                // 轮次切换
+    // R2：同名文件 edit completed，本轮没喂 diff ⇒ 挂账→flush 出 old=''（拿 R1 缓存＝张冠李戴）
+    expect(tr.translate(editDone('c1', 'a.v'))).toEqual([]);
+    expect(tr.flushPending()).toEqual([{ type: 'file_edit', path: 'a.v', content: '新文', old: '' }]);
+  });
+
+  it('对照：同轮 diff 照合成（没清错对象）', () => {
+    const tr = makeTranslator();
+    tr.translate(diffEv('a.v', '旧文', '新文'));
+    expect(tr.translate(editDone('c1', 'a.v'))).toEqual([{ type: 'file_edit', path: 'a.v', content: '新文', old: '旧文' }]);
+  });
+});
+
 describe('session.status 翻译（深度实测补：retry 照实念，⛔ 静默鬼影）', () => {
   it('retry ⇒ ⚠ 文本行（attempt＋message 原句）；busy/idle 等常态噪声照吞', () => {
     const tr = makeTranslator();

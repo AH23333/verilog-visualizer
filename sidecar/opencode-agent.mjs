@@ -254,8 +254,9 @@ export function makeTranslator(opts = {}) {
     return out;
   }
 
-  /** 轮次切换复位：新 prompt 清上轮残留（⛔ 跨轮串味）。 */
-  function resetRound() { seenToolCalls.clear(); pendingEdits.clear(); lastTextByPart.clear(); }
+  /** 轮次切换复位：新 prompt 清上轮残留（⛔ 跨轮串味——diffs 也在内：上轮的 before/after
+   *  拿到这轮 edit 的合成里＝张冠李戴，审查线 P2-4）。 */
+  function resetRound() { seenToolCalls.clear(); pendingEdits.clear(); lastTextByPart.clear(); diffs.clear(); }
 
   return { ctx, translate, flushPending, resetRound };
 }
