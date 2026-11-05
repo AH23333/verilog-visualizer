@@ -32,3 +32,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # 回溯在这台机器上构造性不存在（search.rs 头注的三道防线之首）。已在 Cargo.lock 传递依赖
 # （tauri 线带进来的 1.x），提为直接依赖零新下载负担。
 regex = "1"
+# 审查线 P1-1（agent_oc.rs）：sidecar 整树挂 Job Object（KILL_ON_JOB_CLOSE——exe 一死，
+# sidecar＋opencode serve 整树随收，⛔ 孤儿占口）。0.61.2 已在 Cargo.lock（tauri 线传递），
+# 提为直接依赖＋按用到的三族开 features，零新下载负担。
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }

@@ -24,6 +24,11 @@ use tauri::{AppHandle, Emitter};
 struct OcSidecar {
     child: Child,
     stdin: std::process::ChildStdin,
+    /// 进程树收口（审查线 P1-1·Rust 半）：sidecar 整树挂的 Job Object（KILL_ON_JOB_CLOSE）——
+    /// exe 一死（关窗/崩溃），sidecar＋opencode serve 整树随收，⛔ 孤儿占口。guard 只是占位
+    /// 持有（drop＝关 Job 句柄＝触发整树收），sidecar 自己的 stdin EOF 支是另一半保险。
+    #[cfg(windows)]
+    _job: Option<JobGuard>,
     /// 这颗 sidecar 看的是哪个工程根（换根后旧 sidecar 必须重建——⛔ 拿旧根的会话改新根）
     root: PathBuf,
     /// 当前/上一轮的前端 sessionId：读线程给**空 sid 事件**回填用——sidecar 启动期错误
@@ -86,10 +91,21 @@ static OC: Mutex<Option<OcSidecar>> = Mutex::new(None);
 /// 盖回检查点影子（两者）——恢复必须排在 revert **之后**，所以挂账等 rewound 事件落手。
 /// `error(context="revert")` 到＝挂账清掉（⛔ 留到下一次 rewound 误补一枪）。
 struct PendingRestore {
+    /// 挂账属哪颗检查点（审查线 P1-2：单槽按号认领——rewound 对不上号⛔ 冒领；
+    /// 在飞一枪时第二枪拒，⛔ 覆盖＝A 枪的恢复被 B 枪的落定拿走）。
+    cp_id: u64,
     tree: String,
     root: PathBuf,
 }
 static PENDING_RESTORE: Mutex<Option<PendingRestore>> = Mutex::new(None);
+
+/// 挂账按号取（纯函数）：rewound 的 cpId 对得上才交（⛔ 冒领——A 枪的恢复不许被 B 枪的落定拿走）。
+pub fn pending_take_if_match(slot: &mut Option<PendingRestore>, cp_id: u64) -> Option<PendingRestore> {
+    match slot {
+        Some(p) if p.cp_id == cp_id => slot.take(),
+        _ => None,
+    }
+}
 
 /// sidecar 脚本解析（纯函数两支路，注入 exists 供单测）：打包 resource 优先，dev 退仓内。
 /// 形状照 agent.rs::mock_script 先例（resources/dev 两副脸）。
@@ -110,6 +126,59 @@ pub fn sidecar_script_in(
 /// 事件行过滤（纯函数）：ready＝内部握手（吞），其余一律转发上屏。
 pub fn should_forward(event_type: &str) -> bool {
     event_type != "ready"
+}
+
+// ── 审查线 P1-1·Rust 半：Job Object 进程树收口 ─────────────────────────────────
+
+/// Job 句柄卫兵（drop＝CloseHandle＝触发 KILL_ON_JOB_CLOSE 整树收）。
+/// unsafe Send：HANDLE 是 *mut c_void 原生指针不自带 Send——但 Job 句柄只用来「关树」，
+/// 无线程竞争语义（守卫随 OcSidecar 在 Mutex 里跨线程持有）。
+#[cfg(windows)]
+struct JobGuard(windows_sys::Win32::Foundation::HANDLE);
+#[cfg(windows)]
+unsafe impl Send for JobGuard {}
+#[cfg(windows)]
+impl Drop for JobGuard {
+    fn drop(&mut self) {
+        unsafe { windows_sys::Win32::Foundation::CloseHandle(self.0) };
+    }
+}
+
+/// 把子进程挂进一颗 KILL_ON_JOB_CLOSE 的 Job Object（卫兵交回调用方持有）。
+/// 失败只降保险丝（stdin EOF 支仍在），⛔ 为它否掉 sidecar 本身——调用方照实记日志。
+#[cfg(windows)]
+fn assign_kill_on_close_job(child: &std::process::Child) -> Result<JobGuard, String> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, SetInformationJobObject,
+        JobObjectExtendedLimitInformation, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    };
+    unsafe {
+        let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+        if job.is_null() {
+            return Err("CreateJobObjectW 交回空句柄".to_string());
+        }
+        let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+        info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        if SetInformationJobObject(
+            job,
+            JobObjectExtendedLimitInformation,
+            &info as *const _ as *const _,
+            std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+        ) == 0
+        {
+            CloseHandle(job);
+            return Err("SetInformationJobObject(KILL_ON_JOB_CLOSE) 被拒".to_string());
+        }
+        let proc = child.as_raw_handle() as windows_sys::Win32::Foundation::HANDLE;
+        if AssignProcessToJobObject(job, proc) == 0 {
+            CloseHandle(job);
+            return Err("AssignProcessToJobObject 被拒（已属他 Job／权限族）".to_string());
+        }
+        Ok(JobGuard(job))
+    }
 }
 
 /// spawn sidecar（node 解析＝agent::executable_for 的 Mock 臂——VV_NODE/node 同一颗主人）；
@@ -142,6 +211,16 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
     let stdout = child.stdout.take().ok_or("sidecar stdout 管道缺席")?;
     let stderr = child.stderr.take();
     let pid = child.id();
+    // 审查线 P1-1·Rust 半：sidecar 整树挂 Job Object（KILL_ON_JOB_CLOSE——exe 一死整树随收）。
+    // 挂不上只降保险丝（stdin EOF 支仍在），照实记日志，⛔ 为保险丝否掉 sidecar 本身。
+    #[cfg(windows)]
+    let job = match assign_kill_on_close_job(&child) {
+        Ok(j) => Some(j),
+        Err(e) => {
+            eprintln!("[vv-agent-oc] Job Object 挂不上（保险丝缺，stdin EOF 支仍在）：{e}");
+            None
+        }
+    };
     let last_sid = std::sync::Arc::new(Mutex::new(String::new()));
     let oc_session = std::sync::Arc::new(Mutex::new(String::new()));
     let roster = std::sync::Arc::new(Mutex::new(OcRoster::default()));
@@ -203,7 +282,18 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
                     // revert 之后——opencode 会连带还原文件），回拨 prompt_count，再合并事件上屏。
                     if etype == "rewound" {
                         let user_ord = e.get("userOrdinal").and_then(|v| v.as_u64()).unwrap_or(0);
-                        let pend = PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner()).take();
+                        // 审查线 P1-2：挂账按号认领——rewound 的 cpId 对不上⛔ 冒领（留槽等它自己的落定）
+                        let ev_cp = e.get("cpId").and_then(|v| v.as_u64()).unwrap_or(0);
+                        let pend = {
+                            let mut slot = PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner());
+                            let hit = pending_take_if_match(&mut slot, ev_cp);
+                            if hit.is_none() {
+                                if let Some(p) = slot.as_ref() {
+                                    eprintln!("[vv-agent-oc] rewound #{ev_cp} 对不上挂账 #{}——留槽等它自己的落定（⛔ 冒领）", p.cp_id);
+                                }
+                            }
+                            hit
+                        };
                         if let Some(p) = pend {
                             match crate::agent_checkpoint::restore_from_tree(&p.root, &p.tree) {
                                 Ok(rep) => {
@@ -224,9 +314,13 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
                         let _ = app2.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "agent", "event": e }));
                         continue;
                     }
-                    // revert 失败：挂账清掉（⛔ 留到下一次 rewound 误补一枪），错误原句照上上屏
+                    // revert 失败：挂账按号清掉（⛔ 留到下一次 rewound 误补一枪；cpId 对不上＝别家的账不动）
                     if etype == "error" && e.get("context").and_then(|v| v.as_str()) == Some("revert") {
-                        let _ = PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner()).take();
+                        let ev_cp = e.get("cpId").and_then(|v| v.as_u64()).unwrap_or(0);
+                        let mut slot = PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner());
+                        if slot.as_ref().map(|p| p.cp_id) == Some(ev_cp) {
+                            slot.take();
+                        }
                     }
                     // 空 sid 回填（sidecar 启动期错误的天然形状——见 OcSidecar::last_sid 注）
                     let sid_empty = e.get("sessionId").and_then(|v| v.as_str()).map(|s| s.is_empty()).unwrap_or(true);
@@ -259,7 +353,17 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
         );
     });
 
-    Ok(OcSidecar { child, stdin, root: root.to_path_buf(), last_sid, oc_session, prompt_count: 0, roster })
+    Ok(OcSidecar {
+        child,
+        stdin,
+        #[cfg(windows)]
+        _job: job,
+        root: root.to_path_buf(),
+        last_sid,
+        oc_session,
+        prompt_count: 0,
+        roster,
+    })
 }
 
 /// ensure 单例：在场且活着且同根 ⇒ 复用；否则重建（旧那颗先杀——换根后⛔ 拿旧会话改新工程）。
@@ -523,8 +627,15 @@ pub fn agent_oc_rewind(app: AppHandle, root: Option<String>, id: u64, mode: Stri
             OC.lock().unwrap_or_else(|p| p.into_inner()).as_ref().map(|s| s.root.clone())
         })
         .ok_or_else(|| "opencode 还没跑起来，也没给工程根——先发起一轮对话".to_string())?;
-    // 代码档不依赖 sidecar；会话档需要它（现场拉起＝批③ 的 resume 会把同一会话续回来）
+    // 在飞拒第二枪（审查线 P1-2：单槽——A 枪的恢复不许被 B 枪覆盖/冒领；⛔ 排队＝恢复顺序会错位）
     if mode != "code" {
+        {
+            let slot = PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner());
+            if let Some(p) = slot.as_ref() {
+                return Err(format!("上一颗会话回滚还没落定（#{}）——落定或失败后再发", p.cp_id));
+            }
+        }
+        // 代码档不依赖 sidecar；会话档需要它（现场拉起＝批③ 的 resume 会把同一会话续回来）
         ensure(&app, &root)?;
     }
     let cur_oc = {
@@ -594,7 +705,7 @@ pub fn agent_oc_rewind(app: AppHandle, root: Option<String>, id: u64, mode: Stri
                 .map_err(|e| format!("仅会话回滚要先兜住代码面（git 捕 T0），兜不住：{e}"))?
         };
         *PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner()) =
-            Some(PendingRestore { tree, root: root.clone() });
+            Some(PendingRestore { cp_id: id, tree, root: root.clone() });
         let line = serde_json::json!({ "cmd": "revert", "cpId": id, "userOrdinal": cp.user_ordinal }).to_string() + "\n";
         if let Err(e) = write_running(&line) {
             *PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner()) = None;
@@ -685,5 +796,21 @@ mod tests {
         let dirty = serde_json::json!({ "recentChanges": "前端编的" });
         let fixed = with_recent_changes(dirty, Some("真影子 diff"));
         assert_eq!(fixed["recentChanges"], serde_json::json!("真影子 diff"));
+    }
+
+    /// 审查线 P1-2：挂账按号认领——cpId 对得上才交出；对不上留槽（⛔ 冒领）；空槽恒 None。
+    #[test]
+    fn pending_restore_takes_only_matching_cp_id() {
+        let mk = |cp: u64| PendingRestore { cp_id: cp, tree: "t".to_string(), root: PathBuf::from("/tmp/x") };
+        let mut slot = Some(mk(3));
+        // 对不上号：留槽不动
+        assert!(pending_take_if_match(&mut slot, 4).is_none());
+        assert_eq!(slot.as_ref().map(|p| p.cp_id), Some(3));
+        // 对得上：交出并清槽
+        let got = pending_take_if_match(&mut slot, 3);
+        assert_eq!(got.map(|p| p.cp_id), Some(3));
+        assert!(slot.is_none());
+        // 空槽恒 None
+        assert!(pending_take_if_match(&mut slot, 3).is_none());
     }
 }

@@ -735,7 +735,8 @@ async function main() {
             await post(`${baseUrl}/session/${ocSessionId}/revert`, { messageID: String(pick.target.info.id) });
             emit(tagSession({ type: 'rewound', cpId, userOrdinal: ord }, ''));
           } catch (e) {
-            emit(tagSession({ type: 'error', message: `会话回滚失败：${e.message ?? e}`, context: 'revert' }, ''));
+            // cpId 随行（审查线 P1-2：Rust 挂账按号清——⛔ 拿别家的失败清自己的账）
+            emit(tagSession({ type: 'error', message: `会话回滚失败：${e.message ?? e}`, context: 'revert', cpId }, ''));
           }
         } else if (cmd.cmd === 'shutdown') {
           killTree();
