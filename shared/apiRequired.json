@@ -239,6 +239,10 @@
     "fs.rename": [
       "uri",
       "newName"
+    ],
+    "fs.move": [
+      "src",
+      "destDir"
     ]
   }
 }

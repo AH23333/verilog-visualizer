@@ -920,7 +920,7 @@ fn write_json(root: &Path, path: &Path, value: &Value) -> Result<(), String> {
 }
 
 /// 重名自动 `(n)` 递增（与扩展壳 `getUniqueName` 同语义）。
-fn unique_name(root: &Path, name: &str) -> String {
+pub(crate) fn unique_name(root: &Path, name: &str) -> String {
     let target = root.join(name);
     if !target.exists() {
         return name.to_string();

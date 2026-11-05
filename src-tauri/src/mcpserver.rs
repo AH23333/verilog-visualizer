@@ -1,4 +1,4 @@
-//! 桌面壳的 MCP 桥服务端（R163-B 第二刀＝§4#14 通道本体）。
+﻿//! 桌面壳的 MCP 桥服务端（R163-B 第二刀＝§4#14 通道本体）。
 //!
 //! 形状逐字对齐扩展壳 `extension/src/mcpBridge.ts`：Windows 命名管道上的 NDJSON，
 //! 一枪一回 `{"id","tool","args"}` → `{"id","ok":true,"result"}` | `{"id","ok":false,"code","message","traceId","hint"?}`；
@@ -237,6 +237,12 @@ fn schema_fs_rename() -> Value {
     json!({ "type": "object", "properties": {
         "uri": { "type": "string", "description": "目标文件/目录（根相对或 fsPath/file: uri）" },
         "newName": { "type": "string", "description": "新名字（单段）" } } })
+}
+
+fn schema_fs_move() -> Value {
+    json!({ "type": "object", "properties": {
+        "src": { "type": "string", "description": "源文件/目录" },
+        "destDir": { "type": "string", "description": "目标目录" } } })
 }
 
 fn schema_compile_complete_bindings() -> Value {
@@ -709,6 +715,19 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         requires_approval: false,
         schema: schema_fs_rename,
     },
+    DesktopTool {
+        // 2026-11-04 §2.3 第二梯队 6/13。实体＝fs_move_tool：扩展壳 moveToFile 镜像——(n) 去重／自环拒／
+        // 原地 no-op／随迁（两颗都内才跑）。三档真消费：src 与 destDir 各自分域，任一颗在外＝闸收
+        // （auto 档破坏性＝二值警示卡）；原地 no-op 那支 outsideProject 照标（扩展壳 outsideMark 同位）。
+        id: "fs.move",
+        title: "移动",
+        description: "移动文件/目录到目标目录；(n) 去重、自环拒、原地 no-op；绑定记录随迁（G1）。⚠ 桌面口径在册：工程外目标走权限三档；任一颗在外 ⇒ 不跑绑定随迁（层表是工程内的账），回包带 outsideProject。",
+        returns: "uri:string",
+        perm: "file-write",
+        side_effects: "file-write",
+        requires_approval: false,
+        schema: schema_fs_move,
+    },
 ];
 
 /// 桥的宿主面（R163-C）：审批要上屏（emit）、写面要落真实现（protocol 那几颗）——
@@ -764,6 +783,7 @@ impl BridgeHost for TauriHost {
             "bindings.complete" => bindings_complete_tool(&self.root, &|op| crate::protocol::desktop_push(&self.app, &state, op), args).map(|v| (v, false)),
             "compile.completeBindings" => compile_complete_bindings_tool(&self.root, &|op| crate::protocol::desktop_push(&self.app, &state, op), args).map(|v| (v, false)),
             "fs.rename" => fs_rename_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, tc| crate::approval::request_outside(&self.app, "fs.rename", f, o, tc)),
+            "fs.move" => fs_move_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, tc| crate::approval::request_outside(&self.app, "fs.move", f, o, tc)),
             other => Err(errf("NOT_REGISTERED", format!("{other}：在册而⛔ 写面分发臂（注册表与 match 分家）"))),
         };
         // §2.3 第二梯队·权限对齐：工程外写成功＝三方同见（用户拍板：⛔ 只写日志不提示）——
@@ -983,8 +1003,9 @@ fn outside_gate(root: &Path, tool: &str, args: &Value, ask: &dyn Fn(&Value, &str
     if targets.is_empty() { return Ok(None); }
     let mut scopes: Vec<(String, Scope)> = Vec::new();
     for (arg, _) in targets {
-        let Some(raw) = args.get(*arg).and_then(|v| v.as_str()) else { continue };   // 可选实参缺席＝没这面（createFile 的 dir 缺省＝工程根）
-        if raw.trim().is_empty() { continue; }
+        // 缺席＝没这面（createFile 的 dir 缺省＝工程根）；**空串照样折**（''＝工程根——扩展壳 argUri('') 同形，
+        // fs.move 的 destDir:'' 是合法值（移到根），⛔ 把空串当缺席吞掉）。
+        let Some(raw) = args.get(*arg).and_then(|v| v.as_str()) else { continue };
         let scope = arg_uri_scope(root, raw);
         // 灾难级黑名单：full 以外两档当场 BAD_ARGS——⛔ 进三选一弹窗（允许票开不到灾难级，assertNotDisaster 同判据）。
         // 指引实质并进 message（本仓 arg 拒单的既有话风；handle_line 的 hint 位归 `hint_for` 通用那颗）。
@@ -1099,6 +1120,68 @@ fn fs_rename_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
         reply["outsideProject"] = json!(new_abs);
     }
     reply["ok"] = json!(true);
+    Ok((reply, carded))
+}
+
+/// `fs.move`（§2.3 第二梯队 6/13）的桌面臂：扩展壳 `moveToFile` 镜像——目标目录内 `(n)` 去重
+/// （`unique_name` 同一颗）、目录移进自己子树当场拒、原地移动＝no-op 直回（⛔ 白跑顺延把 `parts` 改成
+/// 「parts (2)」）；随迁＝两颗都在工程内才跑（文件 migrate_file_ref＋roles 跟键／目录 migrate_prefix）。
+/// 工程外目标（在册分岔与 fs.rename 同一条）：盘操作照走、随迁⛔ 跑；任一颗在外 ⇒ outsideProject 标产物。
+fn fs_move_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&Value, &str, bool) -> String) -> Result<(Value, bool), String> {
+    let Some(pass) = outside_gate(root, "fs.move", args, ask)? else {
+        return Err(errf("HANDLER_ERROR", "fs.move：闸没收也没放（outside_targets_of 名册与闸分家）"));
+    };
+    let carded = pass.approved_by_card;
+    let (Some(src_scope), Some(dst_scope)) = (pass.scope_of("src"), pass.scope_of("destDir")) else {
+        return Err(errf("BAD_ARGS", "[API_BAD_ARGS] fs.move 缺必填实参：src/destDir"));
+    };
+    let src_abs = std::path::PathBuf::from(&src_scope.abs);
+    if !src_abs.exists() {
+        return Err(errf("NOT_FOUND", format!("[API_NOT_FOUND] fs.move 没移：{} 不在盘上", src_scope.rel)));
+    }
+    let dst_dir = std::path::PathBuf::from(&dst_scope.abs);
+    if !dst_dir.is_dir() {
+        return Err(errf("NOT_FOUND", format!("[API_NOT_FOUND] fs.move 没移：目标目录 {} 不在盘上（建夹是 fs.createFolder 的活）", dst_scope.rel)));
+    }
+    let is_dir = src_abs.is_dir();
+    let name = src_scope.abs.rsplit('/').next().unwrap_or_default().to_string();
+    // 自环拒（目录移进自己/子树）——比的是归一后的绝对形，Windows 大小写不敏感同判
+    let src_low = format!("{}/", src_scope.abs.to_lowercase());
+    if is_dir && (dst_scope.abs.eq_ignore_ascii_case(&src_scope.abs) || dst_scope.abs.to_lowercase().starts_with(&src_low)) {
+        return Err(errf("BAD_REQUEST", format!("[API_BAD_REQUEST] fs.move 没执行：不能把目录「{name}」移动到它自己或它的子目录里")));
+    }
+    // 原地 no-op（⛔ 白跑 (n) 顺延）——父目录同＝回源址
+    let src_parent = src_scope.abs.rsplit_once('/').map(|(d, _)| d).unwrap_or("");
+    if dst_scope.abs.eq_ignore_ascii_case(src_parent) {
+        push("bindingsChanged");   // 扩展壳 handler 无条件广播（原地 no-op 那支也发——同形照收）
+        let mut reply = json!({ "uri": src_scope.abs });
+        if src_scope.outside || dst_scope.outside { reply["outsideProject"] = json!(src_scope.abs); }
+        return Ok((reply, carded));
+    }
+    if !src_scope.outside {
+        crate::protocol::refuse_excluded_dirs(&src_scope.rel, "fs.move", "移", is_dir)?;
+    }
+    if !dst_scope.outside {
+        crate::protocol::refuse_excluded_dirs(&dst_scope.rel, "fs.move", "移", true)?;
+    }
+    let final_name = crate::protocol::unique_name(&dst_dir, &name);
+    let target_abs = dst_dir.join(&final_name);
+    std::fs::rename(&src_abs, &target_abs).map_err(|e| errf("HANDLER_ERROR", format!("[API_HANDLER_ERROR] fs.move 没移成：{} → {}（{e}）", src_scope.rel, dst_scope.rel)))?;
+    let target_slash = target_abs.to_string_lossy().replace('\\', "/");
+    if !src_scope.outside && !dst_scope.outside {
+        let new_rel = format!("{}/{final_name}", dst_scope.rel).trim_start_matches('/').to_string();
+        let new_rel = if dst_scope.rel.is_empty() { final_name.clone() } else { new_rel };
+        if is_dir {
+            crate::protocol::migrate_prefix(root, &src_scope.rel, Some(&new_rel))?;
+        } else {
+            crate::protocol::migrate_file_ref(root, &src_scope.rel, Some(&new_rel))?;
+            crate::protocol::roles_follow_rename(root, &src_scope.rel, &new_rel)?;
+        }
+        if is_dir || crate::protocol::ext_of(&src_scope.rel) == "djs" || crate::protocol::ext_of(&new_rel) == "djs" { push("siblings"); }
+        push("bindingsChanged");
+    }
+    let mut reply = json!({ "uri": target_slash });
+    if src_scope.outside || dst_scope.outside { reply["outsideProject"] = json!(target_slash); }
     Ok((reply, carded))
 }
 
@@ -2351,7 +2434,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
         //   逃生舱⛔ 打得响，而 R254 那颗开关格三档全停在审批前后、量不到这一跳（名册 466"下一跳还执行得到吗"）。
         //   补这颗的静态尺＝`every_registry_tool_has_a_dispatch_arm`（注册表颗名逐颗问分发）。
-        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "bindings.materialize" | "circuits.toggle" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" => {
+        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "bindings.materialize" | "circuits.toggle" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" => {
             match host.write_tool(&tool, &args) {
                 Ok((v, carded)) => { outside_carded = carded; Ok(v) }
                 Err(e) => Err((err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
@@ -3191,7 +3274,11 @@ mod tests {
                     let choice = self.outside_choice.clone().unwrap_or_else(|| "deny".to_string());
                     fs_rename_tool(&self.root, a, &|_| {}, &|_, _, _| choice.clone())
                 }
-                other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile／bindings.materialize／circuits.toggle／bindings.set／bindings.complete／compile.completeBindings／fs.rename 生产臂，其余写面颗⛔ 落盘"))),
+                "fs.move" => {
+                    let choice = self.outside_choice.clone().unwrap_or_else(|| "deny".to_string());
+                    fs_move_tool(&self.root, a, &|_| {}, &|_, _, _| choice.clone())
+                }
+                other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile／bindings.materialize／circuits.toggle／bindings.set／bindings.complete／compile.completeBindings／fs.rename／fs.move 生产臂，其余写面颗⛔ 落盘"))),
             }
         }
         fn current_doc(&self) -> Option<String> { None }   // 台架⛔ 有窗（openDocs 空数组＝真值）
@@ -3421,7 +3508,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 32, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）");
+        assert_eq!(tools.len(), 33, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -3633,6 +3720,64 @@ mod tests {
         let badty = fire(json!({ "doc": "top.v", "hits": "nope" }), 6);
         assert_eq!(badty["code"], json!("BAD_ARGS"), "hits 给了字符串（schema 只收 array）: {badty}");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// §2.3 第二梯队 6/13（fs.move）：(n) 去重／自环拒／原地 no-op／随迁／三档（src+destDir 双域）。
+    /// 反向自证：摘臂＝分发尺红；名册差一颗＝faces 尺红；去重错/自环漏/no-op 白跑/随迁漏＝本格红。
+    #[test]
+    fn fs_move_dedups_and_gates_both_ends() {
+        use std::sync::atomic::Ordering::Relaxed;
+        let root = std::env::temp_dir().join(format!("vv-fmv-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(root.join("dst")).unwrap();
+        std::fs::write(root.join("a.v"), "module a; endmodule").unwrap();
+        std::fs::write(root.join("dst").join("a.v"), "module olda; endmodule").unwrap();   // 占位 ⇒ (2) 顺延
+        std::fs::write(root.join(".verilogviz.json"), json!({ "bindings": { "top.v::a1": "a.v" } }).to_string()).unwrap();
+        let fire = |args: Value, id: u64, choice: Option<&str>| -> Value {
+            let mut host = FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new(), outside_choice: choice.map(|s| s.to_string()) };
+            serde_json::from_str(&handle_line(&root, &json!({ "id": id, "tool": "fs.move", "args": args }).to_string(), &mut host)).unwrap()
+        };
+        // 档一：文件跨目录移＋重名顺延——落进 dst/a (2).v；绑定值随迁到新位
+        let out = fire(json!({ "src": "a.v", "destDir": "dst" }), 1, None);
+        assert_eq!(out["ok"], json!(true), "{out}");
+        assert!(out["result"]["uri"].as_str().unwrap().ends_with("/dst/a (2).v"), "(n) 去重的终名只有实现知道: {}", out["result"]);
+        assert!(root.join("dst").join("a (2).v").is_file() && !root.join("a.v").exists(), "盘上没搬对");
+        let meta: Value = serde_json::from_str(&std::fs::read_to_string(root.join(".verilogviz.json")).unwrap()).unwrap();
+        assert_eq!(meta["bindings"]["top.v::a1"], json!("dst/a (2).v"), "跨目录移绑定值没随迁: {meta}");
+        // 档二：原地 no-op——destDir＝源的父目录 ⇒ 回源址，盘上⛔ 多一颗顺延
+        std::fs::write(root.join("stay.v"), "module stay; endmodule").unwrap();
+        let no = fire(json!({ "src": "stay.v", "destDir": "" }), 2, None);
+        assert_eq!(no["ok"], json!(true));
+        assert!(no["result"]["uri"].as_str().unwrap().ends_with("/stay.v"), "原地＝回源址: {}", no["result"]);
+        assert!(!root.join("stay (2).v").exists(), "原地移动造了颗顺延＝审查缺陷 #5 回来了");
+        // 档三：目录自环——把 dst 移进 dst/sub 形状的子目录当场拒
+        std::fs::create_dir_all(root.join("ring").join("sub")).unwrap();
+        let ring = fire(json!({ "src": "ring", "destDir": "ring/sub" }), 3, None);
+        assert_eq!(ring["code"], json!("BAD_REQUEST"), "目录移进自己子树该拒: {ring}");
+        // 档四：幻影源 NOT_FOUND／幻影落点目录 NOT_FOUND／缺参 BAD_ARGS
+        let ghost = fire(json!({ "src": "ghost.v", "destDir": "dst" }), 4, None);
+        assert_eq!(ghost["code"], json!("NOT_FOUND"), "{ghost}");
+        let ghostdir = fire(json!({ "src": "stay.v", "destDir": "no-such-dir" }), 5, None);
+        assert_eq!(ghostdir["code"], json!("NOT_FOUND"), "落点目录不在: {ghostdir}");
+        let missing = fire(json!({ "src": "stay.v" }), 6, None);
+        assert_eq!(missing["code"], json!("BAD_ARGS"), "缺 destDir: {missing}");
+        // 档五：三档——工程外源移进工程（破坏性）：ask 拒绝⛔ 动盘；ask session 放行；auto 警示卡点头放行
+        let outside_dir = std::env::temp_dir().join(format!("vv-fmv-out-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&outside_dir).unwrap();
+        std::fs::write(outside_dir.join("in.v"), "module inn; endmodule").unwrap();
+        let out_src = outside_dir.join("in.v").to_string_lossy().replace('\\', "/");
+        OUTSIDE_SESSION.store(false, Relaxed);
+        std::fs::create_dir_all(root.join(".vscode")).unwrap();
+        let _ = std::fs::remove_file(root.join(".vscode").join("settings.json"));   // ask 档
+        let deny = fire(json!({ "src": out_src, "destDir": "dst" }), 7, Some("deny"));
+        assert_eq!(deny["code"], json!("NOT_APPROVED"), "ask 摇头: {deny}");
+        assert!(outside_dir.join("in.v").is_file(), "摇头后源还在（⛔ 动了）");
+        let ses = fire(json!({ "src": out_src, "destDir": "dst" }), 8, Some("session"));
+        assert_eq!(ses["ok"], json!(true), "{ses}");
+        assert!(ses["result"]["outsideProject"].as_str().unwrap().contains("dst/in.v"), "工程外源移进来＝产物标 outsideProject: {}", ses["result"]);
+        assert!(root.join("dst").join("in.v").is_file() && !outside_dir.join("in.v").exists(), "盘账不对");
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&outside_dir);
+        OUTSIDE_SESSION.store(false, Relaxed);
     }
 
     /// §2.3 第二梯队 5/13（fs.rename）：同目录改名＋全表层随迁＋roles 跟键＋**三档真消费**。
@@ -4589,7 +4734,7 @@ mod tests {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
         assert_eq!(read, 20, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋graph.read）");
-        assert_eq!(write, 12, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-5/13：＋circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename）");
+        assert_eq!(write, 13, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-6/13：＋circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
         assert!(DESKTOP_TOOLS.iter().all(|t| t.perm == "read" || t.perm == "file-write" || t.perm == "config-write" || t.perm == "process"),
@@ -5192,7 +5337,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 32, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-5/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename）");
+        assert_eq!(ids.len(), 33, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-6/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());
