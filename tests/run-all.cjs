@@ -72,6 +72,9 @@ const GATES = ['r7-p1a-wire', 'r11-sim-control', 'r12-export', 'r13-custom-gate'
   // Agent 地基线·批②块④：模型名册现读＋模型族错误出路钮（空起手⇒推送照序上屏＋补握落账/
   //   名册失败原句上屏/出路钮一键清回默认/非模型族⛔ 乱亮钮）。纯逻辑层由 vitest opencodeBridge.test.ts 钉。
   'r429-oc-models-gate',
+  // Agent 地基线·批②块⑤：工作现场随行 prompt（开格发话⇒context 带 focus/tree＋焦点粘性活证/
+  //   选区随行/开关关⇒context 整颗缺席/开关真双向）。纯逻辑层由 vitest agentContext＋opencodeBridge 钉。
+  'r430-context-inject-gate',
   // R292 现读补登两颗**有判定而⛔ 在跑批射程**的活闸：`r202`（#159 后半＝起手还原编译留档，8 判）・
   //   `r150`（bundle 完整性兜底＝真机吃的是 dist/extension.cjs 而⛔ src，反引号撕串那族事故 tsc/esbuild/vm 三闸集体失明）。
   // 同批另两颗**照旧⛔ 并**、各有依据：`qc-gate`＝纯复现档（全档⛔ 打印 PASS/FAIL・`finally` 里恒 `process.exit(0)`＝无判定，
