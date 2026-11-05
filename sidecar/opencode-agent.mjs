@@ -23,7 +23,6 @@
 'use strict';
 
 import { spawn } from 'node:child_process';
-import net from 'node:net';
 import path from 'node:path';
 import fs from 'node:fs';
 import readline from 'node:readline';
@@ -346,17 +345,6 @@ export function resolveOpencodeBin({ env = process.env, repoRoot }) {
 
 // ───────────────────────────── IO 壳（主循环守卫内） ─────────────────────────────
 
-async function findFreePort() {
-  return new Promise((resolve, reject) => {
-    const srv = net.createServer();
-    srv.once('error', reject);
-    srv.listen(0, '127.0.0.1', () => {
-      const port = srv.address().port;
-      srv.close(() => resolve(port));
-    });
-  });
-}
-
 async function waitServerReady(baseUrl, deadlineMs) {
   const dl = Date.now() + deadlineMs;
   let lastErr = 'no attempt';
@@ -371,6 +359,10 @@ async function waitServerReady(baseUrl, deadlineMs) {
   throw new Error(`opencode server 就绪握手超时（${deadlineMs}ms）：${lastErr}`);
 }
 
+/** 排障面（VV_OC_DEBUG）：冒烟/排障时原始事件与坏帧打 stderr（⛔ 上屏、⛔ 进 stdout 协议）。
+ *  模块级＝readSse 也够得着（原住 main() 局部——审查线 P2-5③ 的坏帧留痕够不着）。 */
+const DEBUG = () => !!process.env.VV_OC_DEBUG;
+
 /** SSE 分帧：text/event-stream 按空行切（\n\n 与 \r\n\r\n 两形兼容）、data: 行 JSON.parse。 */
 async function* readSse(body) {
   const decoder = new TextDecoder();
@@ -383,10 +375,23 @@ async function* readSse(body) {
       buf = buf.slice(idx + 2);
       const data = frame.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trimStart()).join('\n');
       if (data) {
-        try { yield JSON.parse(data); } catch { /* 坏帧吞一颗——流的下一帧还在 */ }
+        try { yield JSON.parse(data); } catch (e) {
+          // 坏帧吞一颗（流的下一帧还在）——但 DEBUG 留痕（审查线 P2-5③：真吞＝排障时没痕迹）
+          if (DEBUG()) process.stderr.write(`[oc-sse] 坏帧吞一颗（${e.message}）：${data.slice(0, 200)}\n`);
+        }
       }
     }
   }
+}
+
+/** 看门狗的「进展」判定（纯函数，审查线 P2-5②）：busy 期间只有这些型算「这轮在动」——
+ *  server.heartbeat 只证明**连接**活着、session.status（busy/retry 族）只证明**远端没忘**，
+ *  都不算轮的进展（retry 长跑静默的「收得了」靠它抓——§12.2 修了「看得见」，这里修「收得了」）。 */
+export function isProgressEvent(type) {
+  const t = String(type ?? '');
+  return t.startsWith('permission.') || t.startsWith('todo.')
+    || t === 'session.diff' || t === 'session.idle' || t === 'session.error'
+    || t === 'session.compacted' || t === 'session.created' || t === 'session.updated' || t === 'session.deleted';
 }
 
 function parseArgs(argv) {
@@ -548,12 +553,13 @@ async function main() {
   const fail = (msg) => { emit(tagSession({ type: 'error', message: msg }, tr.ctx.sessionId)); killTree(); process.exit(1); };
 
   const bin = resolveOpencodeBin({ repoRoot });
-  const port = await findFreePort();
-  const baseUrl = `http://127.0.0.1:${port}`;
   const config = buildOpencodeConfig({ cwd, nodeBin: args.nodeBin, mcpBridge: args.mcpBridge });
 
+  // 端口（审查线 P3-6）：`--port 0`＝OS 分口、listening 行里现读真口——findFreePort 的
+  // 「探空再放」是 TOCTOU（探完到 spawn 之间口可被抢）；stdout 从此常读（pipe 了从不读＝
+  // 缓冲积满会把 server 卡死——今天没咬是 opencode 打得少，不是设计对）。
   try {
-    server = spawn(bin, ['serve', '--hostname', '127.0.0.1', '--port', String(port)], {
+    server = spawn(bin, ['serve', '--hostname', '127.0.0.1', '--port', '0'], {
       cwd,
       env: { ...process.env, OPENCODE_CONFIG_CONTENT: JSON.stringify(config) },
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -564,6 +570,22 @@ async function main() {
   }
   let serverErr = '';
   server.stderr.on('data', (d) => { serverErr = (serverErr + String(d)).slice(-4096); });
+
+  // listening 行现读真口（10s 没报＝fail「server 没报监听口」＋stderr 尾随行——⛔ 退回探空法）
+  const baseUrl = await new Promise((resolve, reject) => {
+    let buf = '';
+    const timer = setTimeout(() => reject(new Error(`server 10s 没报监听口（stderr 尾：${serverErr.slice(-300) || '（空）'}）`)), 10000);
+    server.stdout.on('data', (d) => {
+      buf += String(d);
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i); buf = buf.slice(i + 1);
+        const url = parseListening(line);
+        if (url) { clearTimeout(timer); resolve(url); return; }
+      }
+      if (buf.length > 4096) buf = buf.slice(-2048);   // 长行保险（opencode 日志行短）
+    });
+  }).catch((e) => fail(e.message));
   server.on('exit', (code) => {
     emit(tagSession({ type: 'error', message: `opencode server 退出（code ${code}）${serverErr ? '：' + serverErr.slice(-800) : ''}` }, tr.ctx.sessionId));
     process.exit(code === 0 ? 1 : code ?? 1);
@@ -613,13 +635,13 @@ async function main() {
   };
 
   // SSE 订阅（断流＝诚实 error＋自退；⛔ 静默重连——重连漏事件＝流里少字没人知道）
-  const DEBUG = !!process.env.VV_OC_DEBUG; // 冒烟/排障：原始事件打 stderr（⛔ 上屏、⛔ 进 stdout 协议）
   (async () => {
     try {
       const r = await fetch(`${baseUrl}/event`, { headers: { accept: 'text/event-stream' } });
       if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
       for await (const ev of readSse(r.body)) {
-        if (DEBUG) process.stderr.write('[oc-raw] ' + JSON.stringify(ev).slice(0, 500) + '\n');
+        if (DEBUG()) process.stderr.write('[oc-raw] ' + JSON.stringify(ev).slice(0, 500) + '\n');
+        if (isProgressEvent(ev && ev.type)) lastProgressAt = Date.now();   // 看门狗拨表（心跳/状态帧不拨）
         for (const out of tr.translate(ev)) {
           // 终态归位：done/error 出流＝本轮收（下一轮 prompt 才进得来）
           if (out.type === 'done' || out.type === 'error') busy = false;
@@ -633,6 +655,23 @@ async function main() {
       process.exit(1);
     }
   })();
+
+  // busy 看门狗（审查线 P2-5②）：busy 期间只有「进展事件」拨表（isProgressEvent）；120s 无进展
+  // ⇒ error 上屏收这轮（⛔ 静默挂住＝「发送钮永远停用」的鬼影）＋busy 本地清（用户可再发话；
+  // server 若后来真收尾，done 到达照旧幂等）。空闲期表跟手走（⛔ 没轮也算超时）。
+  let lastProgressAt = Date.now();
+  const STALL_MS = 120_000;
+  setInterval(() => {
+    if (!busy) { lastProgressAt = Date.now(); return; }
+    if (Date.now() - lastProgressAt >= STALL_MS) {
+      busy = false;
+      lastProgressAt = Date.now();
+      emit(tagSession({
+        type: 'error',
+        message: `这轮 ${Math.round(STALL_MS / 1000)} 秒没有进展（最后在：重试/忙等族——上面若有 ⚠ 行就是它；可再发话、可换模型、可停止）`,
+      }, tr.ctx.sessionId));
+    }
+  }, 5000).unref();
 
   // diff 找补窗口：挂账的 file_edit 每 300ms 兜底直发（old='' 诚实内容卡）
   setInterval(() => {
@@ -677,6 +716,9 @@ async function main() {
             response: String(cmd.response ?? 'reject'),
           });
         } else if (cmd.cmd === 'abort') {
+          // busy 本地即清（审查线 P2-5①：abort 是「我不等了」的本地决定——POST 若失败/无应答，
+          // busy 永真＝发送钮永远停用的鬼影；随后 done 到了照旧幂等清）。
+          busy = false;
           await post(`${baseUrl}/session/${ocSessionId}/abort`);
         } else if (cmd.cmd === 'revert') {
           // 批②第二块：会话回滚。定位＝GET 消息列表现数（⛔ 记序——重启/失败轮次记不齐）；
