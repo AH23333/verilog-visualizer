@@ -72,3 +72,5 @@ export function isModelErrorName(name: string): boolean;
 export const CONTEXT_BLOCK_CAP: number;
 /** 工作现场排版（块⑤）：context 对象 → { block, summary } | null（全段缺席 ⇒ null＝prompt 原文照发）。 */
 export function formatContextBlock(ctx: unknown): { block: string; summary: string } | null;
+/** 看门狗「进展」判定（P2-5②）：true＝这轮在动；心跳/session.status＝false（只证明连接活着）。 */
+export function isProgressEvent(type: string): boolean;

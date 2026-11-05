@@ -9,7 +9,7 @@ import { describe, it, expect } from 'vitest';
 import {
   makeTranslator, summarizeToolInput, parseListening, resolveOpencodeBin, buildOpencodeConfig, tagSession,
   parseModelId, resolveModel, pickRevertUserMessage, pickResumeSession,
-  parseProviderRoster, isModelErrorName, formatContextBlock, CONTEXT_BLOCK_CAP,
+  parseProviderRoster, isModelErrorName, formatContextBlock, CONTEXT_BLOCK_CAP, isProgressEvent,
 } from '../../sidecar/opencode-agent.mjs';
 
 const textPart = (text: string, delta?: string) => ({
@@ -452,6 +452,17 @@ describe('resetRound 清 diff 缓存（审查线 P2-4：跨轮⛔ 张冠李戴�
     const tr = makeTranslator();
     tr.translate(diffEv('a.v', '旧文', '新文'));
     expect(tr.translate(editDone('c1', 'a.v'))).toEqual([{ type: 'file_edit', path: 'a.v', content: '新文', old: '旧文' }]);
+  });
+});
+
+describe('isProgressEvent（审查线 P2-5②：busy 看门狗的进展判定）', () => {
+  it('心跳/session.status 不拨表（只证明连接活着）；消息/工具/diff/终态族拨表', () => {
+    for (const t of ['server.heartbeat', 'session.status', 'server.connected', 'plugin.added', 'catalog.updated', 'integration.updated']) {
+      expect(isProgressEvent(t), t).toBe(false);
+    }
+    for (const t of ['session.diff', 'session.idle', 'session.error', 'session.compacted', 'session.updated', 'permission.updated', 'permission.replied', 'todo.updated']) {
+      expect(isProgressEvent(t), t).toBe(true);
+    }
   });
 });
 
