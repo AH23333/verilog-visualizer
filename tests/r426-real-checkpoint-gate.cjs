@@ -173,6 +173,8 @@ async function waitFor(label, fn, timeout = TIMEOUT, stepMs = 1500) {
       env: {
         ...process.env,
         VV_OPENCODE_BIN: OC_BIN,
+        // 2026-11-05：zen 免费档账户级配额死（§12 实锤）——模型显式随行 GLM 备选线（⛔ 赌内嵌默认死档）。
+        VV_OPENCODE_MODEL: 'zhipu/glm-4.5-air',
         // localhost 在这台机会间歇解析到 ::1，而 vite 只听 127.0.0.1（IPv4）→ ERR_CONNECTION_REFUSED
         // 整窗假红（实锤三跑）；host-resolver-rules 把 localhost 钉死 IPv4——DNS 状态整族绕道。
         WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP} --host-resolver-rules="MAP localhost 127.0.0.1"`,
@@ -244,6 +246,8 @@ async function waitFor(label, fn, timeout = TIMEOUT, stepMs = 1500) {
     const swapped = await evalExpr(`window.__TAURI__.core.invoke('swap_project_root', { newRoot: ${JSON.stringify(P1)} }).then((r) => ({ ok: true, r }), (e) => ({ ok: false, e: String(e) }))`);
     step(1, !!(swapped && swapped.ok), 'exe 起＋CDP 连上＋换根到 P1', swapped.ok ? path.basename(P1) : JSON.stringify(swapped));
     await sleep(2500); // watcher/代数落定
+    // 事件记账（waitIdle 的真源＝页内 op:'agent' 流的 done 落账；判据 why 见 waitIdle 注）
+    await evalExpr(`window.__vvEvLog = []; window.addEventListener('message', (ev) => { const d = ev.data; if (d && d.vvh === 'push' && d.op === 'agent') window.__vvEvLog.push((d.event && d.event.type) + ':'); })`);
     // 换根的重置序列关全部面板只回补欢迎格（R407 世代的既有裁量）——AI 坞按用户同一路径手动重开
     await ensurePanel('换根 P1');
 
@@ -274,28 +278,35 @@ async function waitFor(label, fn, timeout = TIMEOUT, stepMs = 1500) {
     // 切换真没真成读「谁在答」真值（⛔ 拿本地 value 当凭据——r423 同款「切换后再问一次」）
     await waitFor('「谁在答」变 opencode', () => evalExpr(`(document.querySelector('[data-workbench-ai-status]')?.textContent || '').includes('opencode')`), 30000);
     const send = async (text) => {
-      // ⚠ 容错发话：ta 缺席（面板被收/重挂中）时 querySelector 拿 null 去 call 原生 setter＝
-      //   "Illegal invocation"（round2 实测踩空）——缺席就返回 false 让外层补开面板重试，⛔ 炸闸。
-      const attempt = `(() => {
+      // ⚠ 「done 落账」⇔「runtime 真闲」之间有一拍（runEnd 的 finally 链是异步微任务）——done 一到
+      //   就发下一轮＝消息进 queue 卡死（round2 实测：done 落了而第二条用户消息永不上屏）。
+      //   闲的真镜像＝**文本非空时的发送钮 disabled**（assistant-ui：disabled⇔empty∨running——
+      //   空输入恒停用，所以必须先填文本再问钮）。三段式：幂等填文本 → 等钮可点 → 点。
+      const fill = `(() => {
         const ta = document.querySelector('[data-workbench-ai-panel] textarea');
         if (!ta) return false;
         const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
         setter.call(ta, ${JSON.stringify(text)});
         ta.dispatchEvent(new Event('input', { bubbles: true }));
         const btn = [...document.querySelectorAll('[data-workbench-ai-panel] button')].find((b) => /发送|Send/.test(b.textContent || ''));
-        if (!btn || btn.disabled) return false;   // ⛔ 点停用钮＝静默没发（round2 实测：上轮没收尾，点击空放）
-        btn.click();
-        return true;
+        return !!(btn && !btn.disabled);
       })()`;
-      if (await evalExpr(attempt)) return;
-      await ensurePanel('发话前补开');
-      const ok2 = await waitFor('发话重试', () => evalExpr(attempt), 30000, 1500);
-      if (!ok2) throw new Error('发话两次都发不出去（面板在而 textarea/发送钮缺席或停用）');
+      const ready = await waitFor('runtime 真闲（发送钮可点）', () => evalExpr(fill), 90000, 1500).catch(() => false);
+      if (!ready) {
+        await ensurePanel('发话前补开');
+        const ok2 = await waitFor('发送钮可点（补开后）', () => evalExpr(fill), 30000, 1500);
+        if (!ok2) throw new Error('发话两次都发不出去（面板在而 textarea/发送钮缺席或恒停用）');
+      }
+      await evalExpr(`(() => {
+        const btn = [...document.querySelectorAll('[data-workbench-ai-panel] button')].find((b) => /发送|Send/.test(b.textContent || ''));
+        btn.click(); return true;
+      })()`);
     };
-    /** 等这轮真收尾。⚠ 判据＝**发送钮停用→恢复**——⛔ 再等 debug-stop 图标消失：块⑥（327430e）
-     *  把 Cancel 钮改成常显（「canCancel 卡真」记账在册），图标恒在＝旧判据恒假（r428 建档时实锤）。 */
-    const waitIdle = (tag) => waitFor(`${tag}：本轮收尾`, () => evalExpr(
-      `(() => { const b = [...document.querySelectorAll('[data-workbench-ai-panel] button')].find((x) => /发送|Send/.test(x.textContent || '')); return b && !b.disabled; })()`
+    /** 等这轮真收尾。判据＝页内 op:'agent' 事件流里 done 落账（真源＝事件本身）。两连踩的教训：
+     *  ①debug-stop 图标——块⑥（327430e）把 Cancel 钮改常显后恒在；②发送钮 !disabled——
+     *  assistant-ui 的 Send「空输入∨running」都停用，发送后输入清空＝恒停用。 */
+    const waitIdle = (tag) => waitFor(`${tag}：本轮收尾（done 落账）`, () => evalExpr(
+      `(window.__vvEvLog || []).some((x) => x.startsWith('done:'))`
     ), TIMEOUT, 2000);
     await evalExpr('window.__VV_DEBUG_RUN = 1').catch(() => { }); // 适配器生命周期采集（排障期——须在首发前）
     await send('用 edit 工具把文件 target.v 里的 wire a 改成 wire b（只动这一处）。完成后直接说「完成」两个字，不要做其他任何事。');
@@ -322,8 +333,35 @@ async function waitFor(label, fn, timeout = TIMEOUT, stepMs = 1500) {
     // ── [4] 坞开 cp2「仅代码」⇒ extra.v 摘、target.v 仍 b、线程不动、保全记下 ──
     await evalExpr(`document.querySelector('[data-workbench-ai-checkpoints]').click()`);
     await waitFor('名册行到场', () => evalExpr(`document.querySelectorAll('[data-vv-cp-row]').length >= 2`), 30000);
-    await evalExpr(`document.querySelector('[data-vv-cp-rewind="2:code"]').click()`);
-    await waitFor('cp2 仅代码落定（extra.v 摘掉）', () => !fs.existsSync(path.join(P1, 'extra.v')), 60000);
+    // ⚠ 「done 落账」⇔「runtime 真闲」之间有一拍——立刻点回滚会撞互斥闸的诚实拦截（「还在跑」）。
+    //   真闲读数＝**探测字符**法：填一颗字符再问发送钮（非空时 disabled⇔running 的镜像），读完清空——
+    //   ⛔ 用「还在跑」note 当判据（note 粘性：拦过一次就留屏，再点之前它还在＝假拦）。
+    const idleProbe = `(() => {
+      const ta = document.querySelector('[data-workbench-ai-panel] textarea');
+      if (!ta) return false;
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+      setter.call(ta, 'x'); ta.dispatchEvent(new Event('input', { bubbles: true }));
+      const btn = [...document.querySelectorAll('[data-workbench-ai-panel] button')].find((b) => /发送|Send/.test(b.textContent || ''));
+      const idle = !!(btn && !btn.disabled);
+      setter.call(ta, ''); ta.dispatchEvent(new Event('input', { bubbles: true }));
+      return idle;
+    })()`;
+    const clickRewind = async (sel) => {
+      const idle = await waitFor('runtime 真闲（探针）', () => evalExpr(idleProbe), 90000, 1500).catch(() => false);
+      if (!idle) return false;
+      await evalExpr(`document.querySelector('${sel}').click()`);
+      return true;
+    };
+    const clicked4 = await clickRewind('[data-vv-cp-rewind="2:code"]');
+    await waitFor('cp2 仅代码落定（extra.v 摘掉）', () => !fs.existsSync(path.join(P1, 'extra.v')), 60000)
+      .catch(async (e) => {
+        const scene = await evalExpr(`({
+          note: document.querySelector('[data-vv-cp-note]')?.textContent || '(无笔记)',
+          rows: [...document.querySelectorAll('[data-vv-cp-row]')].map((r) => r.textContent.slice(0, 60)),
+          threadTail: ((document.querySelector('[data-workbench-ai-panel]') || {}).innerText || '').slice(-200),
+        })`).catch(() => null);
+        throw new Error(`${e.message}｜现场：${JSON.stringify(scene)}｜exe 尾：${exeLog.slice(-300)}`);
+      });
     const s4files = { b: /wire\s+b/.test(fs.readFileSync(path.join(P1, 'target.v'), 'utf8')), extra: fs.existsSync(path.join(P1, 'extra.v')) };
     const cps4 = readCps(P1);
     const safety = cps4.find((c) => c.userOrdinal === 0);
@@ -331,19 +369,19 @@ async function waitFor(label, fn, timeout = TIMEOUT, stepMs = 1500) {
       users: document.querySelectorAll('[data-workbench-ai-user-message]').length,
       note: document.querySelector('[data-vv-cp-note]')?.textContent || '',
     })`);
-    step(4, !!(s4files.b && !s4files.extra && s4.users === 2 && safety && safety.sha), 'cp2「仅代码」：extra.v 摘＋target.v 仍 b＋线程不动＋ordinal 0 保全记下', JSON.stringify({ ...s4files, users: s4.users, safety: safety && safety.id, note: s4.note.slice(0, 60) }));
+    step(4, !!(clicked4 && s4files.b && !s4files.extra && s4.users === 2 && safety && safety.sha), 'cp2「仅代码」：extra.v 摘＋target.v 仍 b＋线程不动＋ordinal 0 保全记下', JSON.stringify({ clicked: clicked4, ...s4files, users: s4.users, safety: safety && safety.id, note: s4.note.slice(0, 60) }));
 
     // ── [5] 再退保全那颗 ⇒ extra.v 回魂（回滚本身可再回滚） ─────────────────
     let back5 = false;
     if (safety) {
-      await evalExpr(`document.querySelector('[data-vv-cp-rewind="${safety.id}:code"]').click()`);
+      await clickRewind(`[data-vv-cp-rewind="${safety.id}:code"]`);
       back5 = await waitFor('保全回退（extra.v 回魂）', () => fs.existsSync(path.join(P1, 'extra.v')), 60000).then(() => true).catch(() => false);
     }
     step(5, back5, '回滚本身可再回滚：退到回滚前保全⇒extra.v 回魂', safety ? `safety=#${safety.id}` : '上格没落保全——本格证不到');
 
     // ── [6] cp1「仅会话」⇒ 线程截到 0＋target.v 仍是 b（T0 罩住） ────────────
     await waitFor('名册重排（cp1 行在）', () => evalExpr(`!!document.querySelector('[data-vv-cp-rewind="1:session"]')`), 30000);
-    await evalExpr(`document.querySelector('[data-vv-cp-rewind="1:session"]').click()`);
+    await clickRewind('[data-vv-cp-rewind="1:session"]');
     const s6ok = await waitFor('仅会话落定（线程 0 条用户消息）', () => evalExpr(`document.querySelectorAll('[data-workbench-ai-user-message]').length === 0`), 90000).then(() => true).catch(() => false);
     const stillB = /wire\s+b/.test(fs.readFileSync(path.join(P1, 'target.v'), 'utf8'));
     const s6 = await evalExpr(`(document.querySelector('[data-vv-cp-note]')?.textContent || '')`);
