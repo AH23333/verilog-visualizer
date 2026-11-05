@@ -292,6 +292,9 @@ export const EN: Record<string, string> = {
   '写正文': 'Write text',
   '目标文件（根相对或 fsPath/file: uri，且必须在当前工程内）': 'target file (root-relative, fsPath or file: uri) — must live inside the current project',
   '整段新正文（覆写式；这颗工具⛔ diff／补丁语义）': 'the full new body (overwrite; this tool has no diff/patch semantics)',
+  // P1（审查线 D1）给 `fs.writeTextFile` 补的 `overwrite` 声明：schema 里的 description＝注册表元数据，
+  // 渲染层按「数据存中文、t(动态)」吃这颗——补声明那批漏了字典，英文宿主会在参数表里读到原文。
+  '覆写确认位（本壳覆写前自动留版可回退、⛔ 额外确认——这颗只作类型闸判据）': 'overwrite confirmation flag (this shell snapshots before overwriting so it is recoverable, so no extra prompt is raised — the key only feeds the type gate)',
   // R344（用户硬尺②）：`verilogViz.agent.pickBackend` 那几句（原 7 键，含「这份工程／用户全局」）随命令
   // 整颗摘除——扩展壳⛔ 自带 AI 面；这几颗键不再有使用点（孤儿键一并清，⛔ 留着没人吃的映射）。
   // R224／#162：审批弹窗那一行不再由每颗工具自写，改吃 `shared/approvalFacts.ts` 那份事实

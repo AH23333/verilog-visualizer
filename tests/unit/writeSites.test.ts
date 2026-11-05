@@ -25,6 +25,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
+import { rustProdDomain } from '../../shared/rustProd';   // R434／#206：生产域那颗主人（按行号登记的尺靠它"抹条目而⛔ 动行号"）
 
 const ROOT = join(__dirname, '..', '..');
 const FX = JSON.parse(readFileSync(join(ROOT, 'shared', 'writeSites.json'), 'utf8')) as {
@@ -42,9 +43,12 @@ const isDir = (abs: string) => { try { return statSync(abs).isDirectory(); } cat
 
 /** 抹掉注释再抽（R272 现读：我给 `write_json` 写的那句"旧形是 `let _ = fs::write(...)`"被这把尺当成**多出来的一颗写盘**
  *  ⇒ 序号整体错位、②′ 当场报锚点对不上＝设计兑现，但尺自己也有一维要修：普查只许咬**可执行码**（名册 486／908 同一族）。
- *  `://` 那一族由那颗 `[^:]` 挡掉（URL⛔ 是注释）。 */
+ *  `://` 那一族由那颗 `[^:]` 挡掉（URL⛔ 是注释）。
+ *  ⚠ R434 改的顺序＝**先抹行注释、再抹块注释**：旧顺序下，一行行注释里出现的 `/*`（`tests/golden/graph-read/*.djs`
+ *  这种 glob 就有）被当成块注释的开头，一路抹到下一处真块注释的闭口——那颗窗口里的**真写盘点整个落进阴影**
+ *  （现读＝桌面 `fs.writeTextFile` 那发：盘上在场、照走快照网，册上却无位可钉＝`_blindSpot` 那格的来由）。 */
 function stripComments(src: string): string {
-  return src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+  return src.replace(/(^|[^:])\/\/[^\n]*/g, '$1').replace(/\/\*[\s\S]*?\*\//g, ' ');
 }
 
 function files(dir: string, exts: string[]): string[] {
@@ -66,7 +70,7 @@ function files(dir: string, exts: string[]): string[] {
  *  各数一遍＝一颗写盘点出两颗号＝这张表对同一枪记两次账（第一跑实测过：`customEditors.ts#1/#2` 同指 L196）。 */
 function writeSites(rel: string, isRust: boolean): Array<{ n: number; line: string }> {
   const raw = readFileSync(join(ROOT, ...rel.split(sep)), 'utf8');
-  const src = stripComments(isRust ? raw.split('\n#[cfg(test)]')[0] : raw);
+  const src = stripComments(isRust ? rustProdDomain(raw) : raw);
   const spans: Array<[number, number]> = [];
   for (const p of (isRust ? RUST_WRITE : TS_WRITE)) {
     p.lastIndex = 0;
@@ -170,7 +174,7 @@ describe('R271／#179 前置闸：两壳"往盘上写用户的东西"每颗点�
     const hits: string[] = [];
     for (const rel of files) {
       const raw = readFileSync(join(ROOT, ...rel.split(sep)), 'utf8');
-      const src = rel.endsWith('.rs') ? raw.split('\n#[cfg(test)]')[0] : raw;
+      const src = rel.endsWith('.rs') ? rustProdDomain(raw) : raw;
       src.split(/\r\n|\r|\n/).forEach((line, i) => {
         if (line.trimStart().startsWith('//')) return;          // ⛔ 把我自己"旧形如何谎"的说明当复发（名册 486／866）
         if (SWALLOW.some((re) => re.test(line))) hits.push(`${rel}:${i + 1} ｜ ${line.trim().slice(0, 90)}`);
@@ -234,5 +238,23 @@ describe('R271／#179 前置闸：两壳"往盘上写用户的东西"每颗点�
     });
     expect(off.map((s) => `${s.file}#${s.n}（${s.class}・${s.what}）`),
       '这些扩展壳写面在册说罩了、那一行却⛔ 走网＝名册与盘两张脸：' + off.map((s) => ` ${s.file}#${s.n}`).join('')).toEqual([]);
+  });
+
+  it('⑨ 抹注释那颗谓词自己（R434／#206 余半）：行注释里的 glob `/*`⛔ 许把下一颗真写盘吞进阴影', () => {
+    const src = [
+      '// 夹具目录＝tests/golden/graph-read/*.djs（这一行里的 `/*` ⓐ 是块注释的开头）',
+      'let s = crate::snapshots::write_with_snapshot(root, &p, b);   // 这颗必须被抽到',
+      '/* 真块注释里的 fs::write( ⛔ 算命中 */',
+      'fn tail() { fs::write(&q, body); }',
+      '',
+    ].join('\n');
+    const stripped = stripComments(src);
+    expect(stripped, '旧顺序＝先抹块再抹行：那一发正文整段落进阴影（`_blindSpot` 报的正是这一维）').toContain('write_with_snapshot(root, &p, b)');
+    expect(stripped, '真块注释里那句⛔ 混成一颗写盘（R272 那一族的正件）').not.toContain('fs::write( ⛔');
+    expect((stripped.match(/write_with_snapshot\s*\(/g) ?? []).length, '行注释后那颗真写盘＝抽得到一颗').toBe(1);
+    expect((stripped.match(/fs::write\s*\(/g) ?? []).length, '块注释抹净后只剩正文那一发').toBe(1);
+    // 真档对照：桌面 `fs.writeTextFile` 那颗（旧切法下整段落在被吞掉的窗口里＝册上无位可钉）
+    const proto = stripComments(rustProdDomain(readFileSync(join(ROOT, 'src-tauri', 'src', 'protocol.rs'), 'utf8')));
+    expect((proto.match(/fs::write\s*\(/g) ?? []).length, 'protocol.rs 生产域那颗 `fs::write(&path, body)` 现在抽得到').toBeGreaterThanOrEqual(1);
   });
 });

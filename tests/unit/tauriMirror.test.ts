@@ -11,6 +11,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { VV_SPECS, VV_WRITEABLE } from '../../shared/hostConfig';
+import { rustProdDomain } from '../../shared/rustProd';   // R434／#206：生产域那颗主人（R331 那颗剥法换成逐颗抹条目）
 
 const REPO = join(__dirname, '..', '..');
 const read = (p: string): string => {
@@ -51,8 +52,9 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   const proto = read('src-tauri/src/protocol.rs');
   // R331（R326 教训推广）：protocol.rs 全档文本里，`#[cfg(test)]` 自检区会引用同一批字面量——
   // 全档 toContain 时自检文本替生产本体答到＝无牙（臂被摘而钉仍绿，M1 变异单验实锤）。
-  // 剥掉自检区再钉（与 cargo 自检自己的 `own` 同一剥法：`split("\n#[cfg(test)]")` 取前半）。
-  const protoProd = proto.split('\n#[cfg(test)]')[0];
+  // 剥掉自检区再钉（R434／#206：换成 `shared/rustProd.ts` 那颗主人——旧剥法只认首颗标记，
+  // 而 `mcpserver.rs` 的自检模块插在文件中间＝后半的生产码整段读没，两格尺因此假红过）。
+  const protoProd = rustProdDomain(proto);
   const rsAgent = read('src-tauri/src/agent.rs');
   const agentHost = read('src/lib/host/agentHost.ts');
   const indexHtml = read('index.html');
@@ -630,7 +632,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // Rust 那半边只读**生产域**：本档自己的测试模块里写着这三句的 needle（`contains('缺 content')` 那种断言），
     // 整档读＝生产改了话、测试里那份旧话替它顶包＝尺聋（名册 902／905 那一族，M4 那条臂当场抓到）。
     const full = read('src-tauri/src/protocol.rs');
-    const rs = full.split('\n#[cfg(test)]')[0];
+    const rs = rustProdDomain(full);
     expect(rs.length, '生产域读空＝切法漂了（分隔串换了要先改这里）').toBeGreaterThan(2000);
     const ts = read('extension/src/dispatch.ts');
     const PHRASES = [

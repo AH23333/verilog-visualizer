@@ -50,6 +50,10 @@ export const GRANTS_FAIL_OPEN_TAIL = '这道自设的闸当作未设置（白名
 export interface VVGrantsFold {
   /** `.vv/api.grants.json` 在盘上读到了（读到但解析失败也算在场）。 */
   present: boolean;
+  /** 三态的第三态（R434／#204）：在场而读不动＝事实串，其余两态＝`undefined`。
+   *  与 `Fold::readError` 同一颗纪律：⛔ 把"读不动"折成"没那份档案"＝用户写下的白名单静默失效而面板说没档。
+   *  桌面镜像＝`gates::Grants::read_error`。 */
+  readError?: string;
   /** 闸③真在跑＝解析成功且形状对。 */
   active: boolean;
   /** 已绑档案的 subject → 工具 id 白名单（未绑的调用方⛔ 在此表＝不受此闸约束）。 */
@@ -117,6 +121,15 @@ export function foldApiGrants(contractToolIds: readonly string[], rawText: strin
   return { present: true, active: true, bound, notes };
 }
 
+/**
+ * 三态的**第三态**怎么折（R434／#204）：档案在盘上而读不动＝`present` 仍为真（它确实在那里），
+ * 而闸⛔ 在跑（`active:false`＝这一枪按"没有档案闸"走）。与 `overlayUnreadable` 同一颗形状，
+ * 桌面镜像＝`gates::grants_effective` 的 `Err(e)` 分支；读者只分类，折法⛔ 有第二处。
+ */
+export function grantsUnreadable(contractToolIds: readonly string[], fact: string): VVGrantsFold {
+  return { ...foldApiGrants(contractToolIds, null), present: true, readError: fact };
+}
+
 /** 闸③唯一判定入口：本闸⛔ 在跑＝true；subject 未绑档案＝true（不受此闸）；绑了＝白名单内才放行。 */
 export function grantAllows(fold: VVGrantsFold, subject: string, toolId: string): boolean {
   if (!fold.active) return true;
@@ -125,12 +138,15 @@ export function grantAllows(fold: VVGrantsFold, subject: string, toolId: string)
   return list.indexOf(toolId) >= 0;
 }
 
-/** 一份折叠结果在界面上说得出的一段读数（⛔ 造整句中文——句子是界面层 `t()` 的活）。 */
+/** 一份折叠结果在界面上说得出的一段读数（⛔ 造整句中文——句子是界面层 `t()` 的活）。
+ *  `readError` 交 `null` 而⛔ 交 `undefined`：键名与桌面 `gates::grants_summary` 逐字同套，而 JSON 里
+ *  `undefined` 会**整颗键消失**（两壳键集差一颗＝`rpcReplyFaces` 那把成对尺当场红）。 */
 export function grantsSummary(fold: VVGrantsFold): {
-  present: boolean; active: boolean; boundSubjects: string[]; notes: string[];
+  present: boolean; active: boolean; boundSubjects: string[]; notes: string[]; readError: string | null;
 } {
   return {
     present: fold.present, active: fold.active,
     boundSubjects: Object.keys(fold.bound).sort(), notes: fold.notes.slice(),
+    readError: fold.readError ?? null,
   };
 }

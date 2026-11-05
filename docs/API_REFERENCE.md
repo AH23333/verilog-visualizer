@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **62** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
+> apiVersion `0.1.0` · 生成工具数 **63** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -40,6 +40,7 @@
 | `fs.rename` | Rename | file-write | file-write | ui/mcp | — | `verilogViz.renameFile` | 0.2.0 |
 | `fs.revealInOS` | Reveal in file explorer | read | none | ui | — | `verilogViz.revealInOS` | 0.2.0 |
 | `fs.writeTextFile` | Write text | file-write | file-write | ui/mcp | **HITL** | `fs.writeTextFile` | 0.5.0 |
+| `graph.read` | Read the circuit graph (structured netlist) | read | none | mcp | — | `graph.read` | 0.6.0 |
 | `host.agentApproval` | Approval receipt (desktop card) | read | none | rpc | — | `agentApproval` | 0.5.2 |
 | `host.appendOutput` | Write output panel | read | none | rpc | — | `appendOutput` | 0.1.0 |
 | `host.compileLogSnapshot` | Read the compile-log archive (desktop host side) | read | none | rpc | — | `compileLogSnapshot` | 0.5.2 |
@@ -743,6 +744,10 @@ Write a whole UTF-8 text into any text file inside the project (overwrite-style,
     "content": {
       "type": "string",
       "description": "the full new body (overwrite; this tool has no diff/patch semantics)"
+    },
+    "overwrite": {
+      "type": "boolean",
+      "description": "overwrite confirmation flag (this shell snapshots before overwriting so it is recoverable, so no extra prompt is raised — the key only feeds the type gate)"
     }
   },
   "required": [
@@ -756,6 +761,52 @@ Write a whole UTF-8 text into any text file inside the project (overwrite-style,
 
 ```ts
 uri:string, bytes:number, created:boolean, replacedBytes:number|null, snapshot:number|null
+```
+
+### `graph.read` — Read the circuit graph (structured netlist)
+
+Read a .djs sandbox circuit as a structured graph: cells (with derived ports) / nets (union-find groups + drivers) / subcircuits (hierarchy index) / unknownPorts (off-vocabulary reported honestly, never guessed). expand = none/shallow (default)/full (full inlines nested-graph cells into the flat graph with prefixed ids and bridges instance ports); include narrows sections (cells/nets/ports). Caps: cells ≤ 20000 / links ≤ 40000 — over-cap means TOO_LARGE with measured counts (never truncated-pretending-full); reply 64KB binary-trimmed with truncated/total/note. Kernel = shared/graphModel.ts (same semantics as the desktop Rust mirror; golden samples in tests/golden/graph-read/). Idempotent read-only.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Root-relative .djs"
+    },
+    "expand": {
+      "type": "string",
+      "enum": [
+        "none",
+        "shallow",
+        "full"
+      ],
+      "description": "Default shallow: Subcircuit ports derived from the embedded graph but not inlined; none = opaque (lands in unknownPorts); full = recursive inline"
+    },
+    "include": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "cells",
+          "nets",
+          "ports"
+        ]
+      },
+      "description": "Narrow the reply sections (default: everything); ports governs the per-cell port tables"
+    }
+  },
+  "required": [
+    "path"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, path:string, bytes:number, cells:{id:string,type:string,celltype:string|null,bits:number,net:string|null,label:string|null,ports:{name:string,dir:'in'|'out',bits:number}[]}[], nets:{name:string,bits:number,members:{cell:string,port:string}[],drivers:{cell:string,port:string}[]}[], subcircuits:{instance:string,celltype:string,chain:string}[], unknownPorts:string[], truncated:boolean, total:number, basis:{path:string,bytes:number,parser:string}, +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
 ```
 
 ### `host.agentApproval` — Approval receipt (desktop card)
@@ -1282,7 +1333,7 @@ R195 19th method · posture readout: which shell, are the gates and the ledger i
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-shell:string, projectRoot:string, projectRootSource:string,gatesPresent:boolean, bridgeListening:boolean, pendingApprovals:number, override:{present:boolean,narrowed:boolean,rejects:string[],closedSurfaces:string[]}, grants:{present:boolean,active:boolean,boundSubjects:string[],notes:string[]}, audit:{ready:boolean,pending:number,lost:number,lastError:string|null}, agent:{backend:string,model:string|null,apiKeyPresent:boolean,rows:{id:string,label:string,bin:string,envKey:string,available:boolean,why:string}[]}
+shell:string, projectRoot:string, projectRootSource:string,gatesPresent:boolean, bridgeListening:boolean, pendingApprovals:number, override:{present:boolean,narrowed:boolean,rejects:string[],closedSurfaces:string[],readError:string|null}, grants:{present:boolean,active:boolean,boundSubjects:string[],notes:string[],readError:string|null}, audit:{ready:boolean,pending:number,lost:number,lastError:string|null}, agent:{backend:string,model:string|null,apiKeyPresent:boolean,rows:{id:string,label:string,bin:string,envKey:string,available:boolean,why:string}[]}
 ```
 
 ### `host.updateConfig` — Update host config
@@ -1733,7 +1784,7 @@ Depth D2: one shot answering whether this API is usable right now, which gate is
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-apiVersion:string, schemaVersion:string|null, surfacesGlobal:Record<string,boolean>, contractTools:number, registeredTools:number, drift:{registeredOffContract:string[],pendingHandlers:string[]}, override:{present:boolean,rejects:string[],narrowed:boolean,closedSurfaces:string[]}, grants:{present:boolean,active:boolean,bound:Record<string,string[]>,notes:string[]}, audit:{ready:boolean,pending:number,date:string,exists:boolean,total:number,byVerdict:Record<string,number>,denials:{ts:string,ref:string,verdict:string,subject:string,channel:string,note:string|null,traceId:string}[],lost:number,lastError:string|null}, caller:{subject:string,surface:string,interactive:boolean}, verdict:'ready'|'attention', findings:string[], +probe:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}
+apiVersion:string, schemaVersion:string|null, surfacesGlobal:Record<string,boolean>, contractTools:number, registeredTools:number, drift:{registeredOffContract:string[],pendingHandlers:string[]}, override:{present:boolean,rejects:string[],narrowed:boolean,closedSurfaces:string[],readError:string|null}, grants:{present:boolean,active:boolean,bound:Record<string,string[]>,notes:string[],readError:string|null}, audit:{ready:boolean,pending:number,date:string,exists:boolean,total:number,byVerdict:Record<string,number>,denials:{ts:string,ref:string,verdict:string,subject:string,channel:string,note:string|null,traceId:string}[],lost:number,lastError:string|null}, caller:{subject:string,surface:string,interactive:boolean}, verdict:'ready'|'attention', findings:string[], +probe:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}
 ```
 
 ## 尚未收编（第二批挂账）

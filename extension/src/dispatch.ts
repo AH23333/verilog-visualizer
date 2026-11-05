@@ -8,7 +8,9 @@
 // Panel（verilogVisualizer）与 custom editor（verilogViz.doc）两条装载线共用这一份。
 import * as vscode from 'vscode';
 import type { FsLike } from './projectStore';
+import { sanitizeRel } from './projectStore';   // R433：调用方**指名**路径的那几臂共用的拒绝主人（⇔ Rust `api_rel`）
 import { getAllBindings, setDocBindings, ensureDirsMeta, setBindingInDir } from './sandboxFiles';
+import { configRoot, projectRoot } from './projectRootDomain';   // R434：根那颗主人搬出本档（执行器也要吃同一颗，静态边拉回来＝成环）
 import { executeTool, getTool, pendingApprovalCount, registerTool, ToolError, type ToolCaller, type ToolSchema } from './toolRegistry';
 import { apiOverrideSnapshot, loadApiContract } from './apiSurface';
 import { grantsRoster } from './apiGrants';   // 束2／#116：姿态那颗读数要问档案闸③现在在不在跑
@@ -49,23 +51,11 @@ const then = <T>(t: { then(onOk: (v: T) => void, onErr?: (e: unknown) => void): 
   new Promise<T>((res, rej) => t.then(res, (e) => rej(e)));
 
 /**
- * 工程配置的家：⚠ **一直**是 `globalStorageUri/project_files`，跟着工作区走的是源文件（见 `projectRoot`）。
- * 分成两颗是有理由的：把 `project_config.json` 扔进用户打开的那个文件夹＝在他的仓库里造一颗
- * 没人要求的文件。片 5 起配置整体换成 `contributes.configuration`，这颗目录只剩旧档迁移（片B）还读。
+ * 工程根与配置家＝主人搬进 `projectRootDomain.ts`（R434），这里原样 re-export＝十二处既有调用点一字不动。
+ * 为什么非搬不可：那颗执行器 `toolRegistry` 也要吃同一颗根（审计那行的"受力路径"那句），而本档**静态**
+ * import 了它——反着再拉一条静态边＝成环（本档给 `apiAudit` 走动态 import 那条先例就是这条规矩）。
  */
-export function configRoot(context: vscode.ExtensionContext): vscode.Uri {
-  return vscode.Uri.joinPath(context.globalStorageUri, 'project_files');
-}
-
-/**
- * 项目根＝**打开的那个文件夹**（R139 片 3 换轨）。
- * 没打开任何文件夹时退回旧家（`globalStorageUri/project_files`）。
- * 多根工作区只认第一颗（在册取舍）；扫描跳过 `node_modules` 与点开头目录（`ProjectStore.SKIP_DIRS`）。
- */
-export function projectRoot(context: vscode.ExtensionContext): vscode.Uri {
-  const folder = vscode.workspace.workspaceFolders?.[0];
-  return folder ? folder.uri : configRoot(context);
-}
+export { configRoot, projectRoot };
 
 /** `workspace.fs` → 我们的 `FsLike`（字符串路径以 `@root` 打头，落回 Uri）
  *
@@ -550,11 +540,16 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
 
     // 绑定关系（R137 目录级）：带 doc → 该文档目录链合并（仿 .vscode 层级设置）；
     // 不带 → 项目根表（兼容旧调用）。单条 setBinding 不走 RPC——树右键在 Extension Host 内直调。
-    case 'getAllBindings': return getAllBindings(context, typeof args.doc === 'string' && args.doc ? String(args.doc) : undefined);
+    // R434／#210：这两颗吃**调用方指名的档名**，与 `jumpToSource` 同族——桌面同一条 RPC 走 `api_rel`
+    // （`write_doc_table_at` 的 `doc_table_rel`：`..`／绝对形当场 BAD_ARGS），旧形这里把名字原样喂给
+    // `pathRel(root, joinPath(root, name)) || name`——`joinPath` 把 `..` 折掉后相对段仍带 `../` ⇒
+    // `metaUri` 把表写到工程外（写面＝"工程外"那句三档闸与审计都⛔ 看见）。两臂从此共吃 `sanitizeRel`（拒绝式，
+    // ⇔ 同一张 `shared/pathFixtures.json` 成对判），⛔ 用 `sanitizeRelName`（那颗是输入框名字消毒＝静默改写用户点的那颗）。
+    case 'getAllBindings': return getAllBindings(context, typeof args.doc === 'string' && args.doc ? sanitizeRel(String(args.doc)) : undefined);
     case 'setDocBindings': {
       // 回**写的是哪张表**（根相对，`metaPathOf` 一颗主人；`''`＝无名文档，一颗字节没动）。
       // ⛔ 回 null：绑定这张表长在磁盘上，用户看不到路径就只能猜（§4#17 的桌面缺口另案）。
-      const table = await setDocBindings(context, String(args.docName || ''), (args.bindings || {}) as Record<string, string>);
+      const table = await setDocBindings(context, args.docName ? sanitizeRel(String(args.docName)) : '', (args.bindings || {}) as Record<string, string>);
       // R320／#193①：无名文档（table=''）一颗字节没动 ⇒ 一颗推送都不发（与桌面 `write_doc_table_at` 同形：
       // 没写就说没写——旧形这里照喊 broadcastBindingsChanged()＝活画布白刷一遍，桌面那头却静默＝两壳两种下落）。
       if (table) broadcastBindingsChanged();
@@ -685,7 +680,11 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
 
     // 画布双击器件 → 跳回源码行（旧 UI 的"点画布找代码"反向通道）
     case 'jumpToSource': {
-      const uri = vscode.Uri.joinPath(projectRoot(context), String(args.file || ''));
+      // R417（与桌面 `jump_to_source_at` 同一刀）：`file` 是调用方**指名**要哪一颗 ⇒ 走拒绝那颗主人
+      // `sanitizeRel`（⇔ Rust `api_rel`，同一张 `shared/pathFixtures.json` 成对判）。⛔ 用 `sanitizeRelName`：
+      // 那颗是输入框名字消毒（丢段＋换字符＝静默改写），拿去当路径闸＝把用户点的那颗悄悄换成另一颗。
+      const rel = sanitizeRel(String(args.file ?? ''));
+      const uri = vscode.Uri.joinPath(projectRoot(context), ...rel.split('/'));
       const doc = await vscode.workspace.openTextDocument(uri);
       const editor = await vscode.window.showTextDocument(doc);
       const line = Math.max(0, Number(args.line ?? 0));

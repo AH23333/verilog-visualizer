@@ -49,6 +49,10 @@ export interface VVOverlayFold {
   rejects: string[];
   /** 在盘上读到了这份档（读到但解析失败也算在场）。 */
   present: boolean;
+  /** 三态的第三态（R434／#204）：档**在场而读不动**时＝事实串（哪颗档＋哪一发错），其余两态＝`undefined`。
+   *  ⚠ 它⛔ 是句子（造句归界面层与自检 findings）；它与 `present:true` 同时出现，而 `narrowed` 必为 false——
+   *  那句"收窄没生效"要有人替用户说出来，⛔ 让他以为闸在跑。桌面镜像＝`gates::Fold::read_error`。 */
+  readError?: string;
   /** 生效字段真的变了＝收窄**起作用了**。口径见文件头 ⚠。 */
   narrowed: boolean;
   /** 因这份档而被关掉的端点（`surfacesGlobal` 里从 true 折成 false 的那些）。 */
@@ -189,6 +193,16 @@ export function foldApiOverlay(defaults: VVApiContract, raw: string | null | und
     narrowed: effectiveShape(contract) !== effectiveShape(defaults),
     closedSurfaces,
   };
+}
+
+/**
+ * 三态的**第三态**怎么折（R434／#204）：档在盘上而读不动（权限／被占用／它是颗目录）＝
+ * `present` 仍为真（它确实在那里），而生效账＝默认账（⛔ 假装那份收窄在跑）。
+ * 两颗读者（扩展壳 `apiSurface.refreshApiContract`・桌面 `gates::effective`）只负责**分类**
+ * （查无／读不动），折法只有这一处主人——与 `foldApiOverlay` 同一颗理由：同一份工程⛔ 许两壳两种下落。
+ */
+export function overlayUnreadable(defaults: VVApiContract, fact: string): VVOverlayFold {
+  return { ...foldApiOverlay(defaults, null), present: true, readError: fact };
 }
 
 /** 闸②唯一判定入口（两壳同问法）：总开关 ∧ 那颗工具自己的端点集。 */

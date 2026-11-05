@@ -15,6 +15,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { VV_SPECS, VV_WRITEABLE } from '../../shared/hostConfig';
+import { rustProdDomain } from '../../shared/rustProd';   // R434／#206：生产域那颗主人（交错测试模块⛔ 再吃掉正文）
 
 const ROOT = join(__dirname, '..', '..');
 const read = (rel: string) => readFileSync(join(ROOT, rel.split('/').join(sep)), 'utf8');
@@ -25,7 +26,7 @@ const pkg = JSON.parse(read('extension/package.json'));
 const gateOrder = JSON.parse(read('shared/gateOrder.json'));
 const mcpSrc = read('src-tauri/src/mcpserver.rs');
 /** 生产域：注册表条目数要数**源里真在那儿**的那批，⛔ 把测试模块里的构造也算进去（名册 913 那一族）。 */
-const mcpProd = mcpSrc.split('\n#[cfg(test)]')[0];
+const mcpProd = rustProdDomain(mcpSrc);
 
 const tools: Record<string, { surfaces?: string[]; idempotent?: boolean }> = contract.tools;
 const surfaceCount = (s: string) => Object.values(tools).filter((t) => (t.surfaces ?? []).includes(s)).length;

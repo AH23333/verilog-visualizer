@@ -86,10 +86,15 @@ describe('② 表本体 == `extension/package.json` 那份说明书（改一处�
     expect(left, '说明书里有新键没进折叠表').toEqual(['verilogViz.language', 'verilogViz.mcp.allowOutsideProject']);
     // 下落逐颗给凭据（⛔ 只列名单——名册外的键必须说得出"谁读它"）：
     // · `language`＝写面名册（updateConfig 收它、回包住 `languageRaw`）；
-    // · `mcp.allowOutsideProject`＝扩展壳自家直读的 MCP 围栏键（缺省 true＝逃生舱开，⛔ 归画布折叠值管）。
+    // · `mcp.allowOutsideProject`＝扩展壳自家直读的 MCP 围栏键（三档 ask/auto/full，缺省 ask＝每次询问；⛔ 归画布折叠值管）。
     expect(VV_WRITE_ONLY.map((s) => PREFIX + s.key), 'language 的写面下落（VV_WRITE_ONLY）').toContain('verilogViz.language');
     const registrySrc = fs.readFileSync(path.join(ROOT, 'extension/src/toolRegistry.ts'), 'utf8');
-    expect(registrySrc, 'allowOutsideProject 的读者下落（每枪现读这颗，⛔ 启动旧快照）').toContain("get<boolean>('mcp.allowOutsideProject')");
+    // ⚠ 钉"这颗键被 `.get(…)` 现读在判定唯一入口里"那一形，⛔ 钉泛型参数：旧字面量 `get<boolean>(…)` 是
+    //   布尔开关时代的抄件，2026-11-04「逃生舱三档」用户拍板后读者换成 `get<unknown>`（旧 `true`→full、
+    //   `false`／脏值→ask 的迁移要吃三种型）——字面量从此看不见真读者＝假红。
+    //   突变自证：删掉 `outsidePermNow` 里那颗 `.get(` 读点、或把它挪去启动时快照（函数体外），本格立刻红。
+    expect(registrySrc, 'allowOutsideProject 的读者下落（每枪现读这颗，⛔ 启动旧快照）')
+      .toMatch(/function outsidePermNow[\s\S]{0,200}?\.get<\w+>\(\s*'mcp\.allowOutsideProject'/);
     expect(covered.has('verilogViz.mcp.allowOutsideProject'), 'MCP 围栏键混进折叠表（画布⛔ 该读它）').toBe(false);
   });
 });

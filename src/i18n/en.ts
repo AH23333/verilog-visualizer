@@ -818,6 +818,12 @@ export const EN: Record<string, string> = {
   '工程裁窄了工具面': 'project overlay narrowed tool endpoints',
   '工程那份档没改动生效字段': 'project overlay present but nothing enforced changed',
   '那份档有 {n} 颗没认': '{n} entry/entries in that file unrecognised',
+  // R434／#204：三态的第三态＝那份档在盘上而读不动（权限／占用／它是颗目录）。角标⛔ 把它念成"没那份档"
+  // 也⛔ 念成"没改动生效字段"——两种都在替用户把他写给 agent 的防线抹掉；事实串（哪颗档＋哪一发错）由回包交，句子在这张表里。
+  '那份档在场但读不成': 'project overlay present but unreadable',
+  '那份档案在场但读不成': 'project allowlist present but unreadable',
+  '这轮按默认账走：工程写下的收窄⛔ 生效': 'this round runs on the default account — the narrowing written in the project is NOT in effect',
+  '这轮当作没有档案闸：工程写下的授权⛔ 生效': 'this round is treated as having no allowlist gate — the grants written in the project are NOT in effect',
   // R200／#117：账本写不进去的那颗数上屏（原因住在 status.audit.lastError，角标只报数——一行小字⛔ 塞得下一句话）。
   '审计丢账 {n} 行': 'audit lost {n} line(s)',
   // R200／#115：面板抬头与每行前缀改吃宿主真值——那颗"AI 助手"此前恒定，而两壳只能跑 mock 罐头。

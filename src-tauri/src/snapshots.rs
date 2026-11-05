@@ -149,15 +149,24 @@ fn prune(root: &Path) {
     if seqs.len() <= KEEP_SNAPSHOTS {
         return;
     }
+    let mut stuck: Vec<u64> = Vec::new();   // 删不成的那些槽（R433：它们⛔ 进"已删"，索引行照留）
     for seq in seqs.iter().take(seqs.len() - KEEP_SNAPSHOTS) {
-        let _ = fs::remove_dir_all(dir.join(seq.to_string()));
+        // R433：这颗旧版写 `let _ = fs::remove_dir_all(...)`——本档头上自己写着"剪枝失败同样只出声"，
+        // 而吞掉才是真的没出声：槽删不掉＝盘占用永久漏，且下一段还要按"已删"把它的索引行裁掉，
+        // 于是账上写着没了、盘上还在（⑥ 口径的反面：删了没喊＝说好的下落没了）。删不成的那颗留下来。
+        if let Err(e) = fs::remove_dir_all(dir.join(seq.to_string())) {
+            eprintln!("[vv-host] 快照剪枝没删掉槽 {seq}（那颗还在盘上，索引行照留）: {e}");
+            stuck.push(*seq);
+        }
     }
     // R288／#179 余账：index.jsonl 同步随剪——⛔ 留指向已删槽的幽灵行（"只增不单删"两壳互认的欠项，今天平掉）。
+    // ⚠ 只剪**真删掉的**那些槽的行：删不成（占用／权限）的那颗文件还在盘上，把它的行裁了＝退路在盘上而账上不存在。
     let alive: Vec<u64> = seqs.iter().rev().take(KEEP_SNAPSHOTS).copied().collect();
     if let Ok(idx) = fs::read_to_string(dir.join(INDEX_NAME)) {
         let min_alive = alive.iter().min().copied().unwrap_or(0);   // 数值比较（⇔幽灵判定同款 extract）——行串匹配在 Windows 行尾下不稳（R288 首跑实测全滤＝索引清零）
         let kept: Vec<&str> = idx.lines().filter(|l| match l.find("\"seq\":") {
-            Some(k) => l[k + 6..].chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse::<u64>().map_or(false, |n| n >= min_alive),
+            Some(k) => l[k + 6..].chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse::<u64>()
+                .map_or(false, |n| n >= min_alive || stuck.contains(&n)),
             None => false,
         }).collect();
         if kept.len() != idx.lines().count() {

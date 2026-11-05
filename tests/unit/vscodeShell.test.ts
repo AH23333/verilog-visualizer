@@ -180,6 +180,25 @@ describe('项目目录后端（与当年 Rust 后端那 14 颗命令逐条同语
     expect(sanitizeRel('sub\\dir\\x.v')).toBe('sub/dir/x.v');   // Windows 分隔符归一
   });
 
+  it('R434／#210：吃调用方**指名档名**的 RPC 臂，每一颗都过那颗主人（⛔ 第二真源）', () => {
+    // 病形（R433 给 `jumpToSource` 收过一颗，这两颗是那一批没扫到的同族）：臂把 `args.doc`／`args.docName`
+    // 原样递进 `pathRel(root, joinPath(root, name)) || name`——`joinPath` 折掉 `..` 之后相对段**仍带 `../`**，
+    // `metaUri` 于是把绑定表写到工程外：那颗既⛔ 过"工程外"三档闸、也⛔ 进审计（写面！）。
+    // 桌面同一条 RPC 早就拒（`write_doc_table_at` 的 `doc_table_rel` 吃 `api_rel`，cargo 有"dir 穿越 BAD_ARGS"案）
+    // ⇒ 同一颗方法两壳相反答案。修法＝两臂共吃 `sanitizeRel`（拒绝式，⇔ 同一张 `shared/pathFixtures.json`）。
+    const src = fs.readFileSync(path.join(ROOT, 'extension', 'src', 'dispatch.ts'), 'utf8');
+    for (const w of [
+      "getAllBindings(context, typeof args.doc === 'string' && args.doc ? sanitizeRel(String(args.doc)) : undefined)",
+      "args.docName ? sanitizeRel(String(args.docName)) : ''",
+      "const rel = sanitizeRel(String(args.file ?? ''));",
+    ]) {
+      expect(src, `这颗臂没过主人（两壳又分岔）：${w.slice(0, 46)}…`).toContain(w);
+    }
+    expect((src.match(/sanitizeRel\(/g) ?? []).length, '现读颗数与上面那三颗对不上＝有人新加了吃名字的臂而⛔ 加这颗尺').toBe(3);
+    expect(src, '旧形回潮＝把调用方名字原样递进路径解析').not.toContain("String(args.docName || '')");
+    expect(src, 'sanitizeRelName 是**输入框名字消毒**（静默改写用户点的那颗），⛔ 当路径闸用').not.toMatch(/sanitizeRelName\(String\(args\./);
+  });
+
   it('R192・两壳同一条路径纪律的成对判据（同一张夹具喂两边：这颗＝扩展壳，cargo 那颗＝桌面壳）', () => {
     // 这颗缺陷的形状是"两壳各自实现、各自测自己的、两边都绿"（§4#19/#23 同族）：
     // 桌面壳原来把 `a/../../b.v` **丢段改写成 `b.v` 再报成功**（它自家 cargo 测试还把这个改写钉成期望），

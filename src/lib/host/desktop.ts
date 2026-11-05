@@ -50,9 +50,12 @@ export function bridgeReadSource(path: string): Promise<SourceBody> {
  *  `snapshot`＝这一盖留的第几版（新建＝null）；两壳同一颗实现体，桌面 Rust 与本壳 dispatch 都交这颗（R294／#193）。 */
 export interface WriteReceipt { path: string, bytes: number, created: boolean, replacedBytes: number | null, snapshot: number | null }
 /** `status` 回包（命名 interface——泛型⛔ 带分号，先例＝SourceBody/WriteReceipt）。 */
-/** 工程 `.vv/api.json` 在桌面上折出来的那段读数（R200／#116）。`narrowed` 的口径＝**生效字段变了**，⛔ 等于"文件在场"。 */
-export interface OverlayReadout { present: boolean; narrowed: boolean; rejects: string[]; closedSurfaces: string[] }
-export interface GrantsReadout { present: boolean; active: boolean; boundSubjects: string[]; notes: string[] }
+/** 工程 `.vv/api.json` 在桌面上折出来的那段读数（R200／#116）。`narrowed` 的口径＝**生效字段变了**，⛔ 等于"文件在场"。
+ *  `readError`（R434／#204）＝三态的第三态：那份档在盘上而读不动（权限／被占用／它是颗目录）时交事实串，
+ *  其余两态交 `null`。两壳同键名（桌面 `gates::summary`・扩展壳 `apiSurface.apiOverrideSnapshot`），⛔ 用 `undefined`
+ *  ——JSON 里那颗键整颗消失＝两壳键集分岔，`rpcReplyFaces` 那把成对尺当场红。 */
+export interface OverlayReadout { present: boolean; narrowed: boolean; rejects: string[]; closedSurfaces: string[]; readError: string | null }
+export interface GrantsReadout { present: boolean; active: boolean; boundSubjects: string[]; notes: string[]; readError: string | null }
 /**
  * 审计通道现状（R200／#117）：字段名与扩展壳 `apiAudit.ts::auditChannelState()` 逐字同套。
  * ⚠ 两颗⛔ 同义，读的人要分得开：桌面一枪一行直写、⛔ 内存缓冲⇒`pending` 恒 0（同形⛔ 同语义）；

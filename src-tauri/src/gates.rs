@@ -44,6 +44,12 @@ pub struct Fold {
     pub narrowed: bool,
     /// 这份档关掉的端点名（从默认账的 true 折成 false 的那些）。
     pub closed: Vec<String>,
+    /// 三态里的第三态（R434／#204）：档**在场而读不出来**（权限／占用／它是颗目录）时＝`"路径：操作系统那句"`。
+    /// 旧形把这一发折成"没那份档"＝用户写下的收窄静默消失而屏幕上说"没那份档"——一句谎。
+    /// ⚠ 这颗只交**事实**（哪颗档＋哪一发错），整句人话归界面层 `t()` 与 `sys.selfCheck` 的 `findings`
+    ///   （与 `approval::facts_for` 那句"事实与句子分家"同一条纪律，#143）。`Some(...)` 时 `present` 仍为真，
+    ///   而 `contract` 沿用默认账（⛔ 假装生效）。
+    pub read_error: Option<String>,
 }
 
 impl Fold {
@@ -55,6 +61,7 @@ impl Fold {
             present,
             narrowed: false,
             closed: Vec::new(),
+            read_error: None,
         }
     }
 }
@@ -271,7 +278,7 @@ pub fn fold_api_overlay(raw: Option<&str>) -> Fold {
             "契约版本比本程序新（工程 {claimed} > 内置 {baseline}）：这轮照它的收窄走，但本程序⛔ 认得它声称的新能力"
         ));
     }
-    Fold { contract, rejects, present: true, narrowed, closed }
+    Fold { contract, rejects, present: true, narrowed, closed, read_error: None }
 }
 
 /// 版本号比较（`x.y.z` 三段数字，缺段当 0）：只回答"工程声称的那棵比内置的新吗"。
@@ -293,12 +300,20 @@ fn version_newer(candidate: &str, baseline: &str) -> bool {
     false
 }
 
-/// 读 `<工程根>/.vv/api.json` 再折。⛔ 那份档＝静默走默认账；读到但读坏了＝解析失败那句。
+/// 读 `<工程根>/.vv/api.json` 再折。**三态分得清**（R434／#204）：查无那份档＝"没那份档"；
+/// 读到但读坏了＝解析失败那句（`rejects`）；**在场而读不动**（权限／占用／它是颗目录）＝`read_error` 那句，
+/// 而⛔ 再折成"没那份档"——那一折把用户写给 agent 防线的收窄静默抹掉，屏幕上还说"没那份档"＝一句谎。
 pub fn effective(root: &Path) -> Fold {
     let path = root.join(".vv").join("api.json");
-    match fs::read_to_string(path) {
+    match fs::read_to_string(&path) {
         Ok(text) => fold_api_overlay(Some(text.as_str())),
-        Err(_) => fold_api_overlay(None),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => fold_api_overlay(None),
+        Err(e) => {
+            let mut fold = fold_api_overlay(None);
+            fold.present = true;    // 它确实在盘上——"在场而读不动"是第三种下落，⛔ 说成缺席
+            fold.read_error = Some(format!("{}：{e}", path.to_string_lossy().replace('\\', "/")));
+            fold
+        }
     }
 }
 
@@ -709,11 +724,13 @@ pub struct Grants {
     pub active: bool,
     pub bound: Map<String, Value>,
     pub notes: Vec<String>,
+    /// 与 `Fold::read_error` 同一颗三态（R434／#204）：档案档在场而读不动＝闸⛔ 在跑，而那句⛔ 是"没那份档"。
+    pub read_error: Option<String>,
 }
 
 impl Grants {
     fn absent(present: bool) -> Grants {
-        Grants { present, active: false, bound: Map::new(), notes: Vec::new() }
+        Grants { present, active: false, bound: Map::new(), notes: Vec::new(), read_error: None }
     }
 }
 
@@ -747,7 +764,7 @@ pub fn fold_api_grants(tool_ids: &[String], raw: Option<&str>) -> Grants {
             return g;
         }
     };
-    let mut out = Grants { present: true, active: true, bound: Map::new(), notes: Vec::new() };
+    let mut out = Grants { present: true, active: true, bound: Map::new(), notes: Vec::new(), read_error: None };
     let mut ghost_reported = HashSet::new();
     for (subject, profile) in subjects {
         if !is_known_subject(&subject) {
@@ -838,10 +855,22 @@ pub fn tool_ids_of(contract: &Value) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// 读那份档并折好（两壳同一位置：`<工程根>/.vv/api.grants.json`；读不到＝缺席＝闸⛔ 在跑）。
+/// 读那份档并折好（两壳同一位置：`<工程根>/.vv/api.grants.json`）。三态与 `effective` 同一条纪律
+/// （R434／#204）：查无＝"没有档案这道闸"；**在场而读不动**＝`read_error` 那句（旧形 `.ok()` 把它折成前者＝
+/// 用户写下的授权名单静默失效，而面板说"没那份档"）。
 pub fn grants_effective(root: &Path, contract: &Value) -> Grants {
-    let raw = fs::read_to_string(root.join(".vv").join("api.grants.json")).ok();
-    fold_api_grants(&tool_ids_of(contract), raw.as_deref())
+    let ids = tool_ids_of(contract);
+    let path = root.join(".vv").join("api.grants.json");
+    match fs::read_to_string(&path) {
+        Ok(raw) => fold_api_grants(&ids, Some(raw.as_str())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => fold_api_grants(&ids, None),
+        Err(e) => {
+            let mut g = fold_api_grants(&ids, None);
+            g.present = true;
+            g.read_error = Some(format!("{}：{e}", path.to_string_lossy().replace('\\', "/")));
+            g
+        }
+    }
 }
 
 /// 这份档在桌面上说得出的一段读数（`status` 用）。⛔ 造整句中文——句子是界面层 `t()` 的活。
@@ -851,6 +880,7 @@ pub fn summary(f: &Fold) -> Value {
     m.insert("narrowed".into(), Value::Bool(f.narrowed));
     m.insert("rejects".into(), Value::Array(f.rejects.clone().into_iter().map(Value::String).collect()));
     m.insert("closedSurfaces".into(), Value::Array(f.closed.clone().into_iter().map(Value::String).collect()));
+    m.insert("readError".into(), f.read_error.clone().map(Value::String).unwrap_or(Value::Null));
     Value::Object(m)
 }
 
@@ -865,6 +895,7 @@ pub fn grants_summary(g: &Grants) -> Value {
     m.insert("active".into(), Value::Bool(g.active));
     m.insert("boundSubjects".into(), Value::Array(subjects.into_iter().map(Value::String).collect()));
     m.insert("notes".into(), Value::Array(g.notes.clone().into_iter().map(Value::String).collect()));
+    m.insert("readError".into(), g.read_error.clone().map(Value::String).unwrap_or(Value::Null));
     Value::Object(m)
 }
 
@@ -1003,6 +1034,86 @@ mod tests {
         assert_eq!(ghost.rejects.len(), 1, "未知工具要点名一颗");
         assert!(ghost.rejects[0].contains("未知工具 no.such"), "点名要说得出是哪颗：{:?}", ghost.rejects[0]);
         let _ = fs::remove_dir_all(&root);
+    }
+
+    /// 三态各一臂（R434／#204）：**查无那份档**＝默认账而第三句⛔ 出现；**在场而读不动**＝present 仍真＋
+    /// 那句事实串，而生效账照默认账走；**读到**＝第三句⛔ 出现。
+    /// 夹具把 `.vv/api.json` 做成一颗**目录**＝一发⛔ 是 NotFound 的读失败（权限／占用／目录三种真机下落同一档），
+    /// 比造权限可复现——这颗咬的是"读失败被折成没那份档"那一折，⛔ 是"目录能不能读"。
+    #[test]
+    fn overlay_three_states_separate_absent_from_unreadable() {
+        let root = std::env::temp_dir().join(format!("vv-ov3-{}-{}", std::process::id(), trace_nonce()));
+        let vv = root.join(".vv");
+        fs::create_dir_all(&vv).unwrap();
+        let absent = effective(&root);
+        assert!(!absent.present && absent.read_error.is_none(), "查无那份档＝present false 且第三句⛔ 出现：{:?}", absent.read_error);
+        assert_eq!(summary(&absent)["readError"], Value::Null, "`readError` 那颗键要在场而交 null（⛔ 整颗键消失）");
+
+        let dir = vv.join("api.json");
+        fs::create_dir(&dir).unwrap();
+        let unread = effective(&root);
+        assert!(unread.present, "在场而读不动⛔ 是缺席——那一折把用户写下的收窄抹了");
+        let fact = unread.read_error.clone().unwrap_or_default();
+        assert!(fact.contains("api.json") && fact.contains('：'), "第三态要交出「哪颗档：哪一发错」：{fact}");
+        assert!(!unread.narrowed && unread.rejects.is_empty(), "读不动＝这份收窄⛔ 生效，也⛔ 混进『没认的字段』那一数：{:?}", unread.rejects);
+        assert!(surface_open(&unread.contract, "host.getConfig", "rpc"), "生效账＝默认账（rpc 照旧通）");
+        assert!(summary(&unread)["readError"].is_string(), "桌面上屏与自检吃的是同一颗事实串");
+
+        fs::remove_dir(&dir).unwrap();
+        fs::write(&dir, r#"{"surfacesGlobal":{"rpc":false}}"#).unwrap();
+        let read = effective(&root);
+        assert!(read.present && read.narrowed && read.read_error.is_none(), "读到那份档＝第三句⛔ 出现：{:?}", read.read_error);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// 档案闸③同一条三态纪律（R434／#204）：旧形是 `read_to_string(…).ok()`＝读失败与查无合成"没那份档案"，
+    /// 用户写下的白名单从此静默失效而面板说"没那份档案"。两壳同一问法由 `tests/unit/apiOverlay.test.ts`
+    /// 那格成对钉着（两颗读者都只许吃 `shared/fsReadState.ts` 那颗分类主人）。
+    #[test]
+    fn grants_three_states_separate_absent_from_unreadable() {
+        let root = std::env::temp_dir().join(format!("vv-gr3-{}-{}", std::process::id(), trace_nonce()));
+        let vv = root.join(".vv");
+        fs::create_dir_all(&vv).unwrap();
+        // ⚠ 契约里 `tools` 是**按 id 索引的映射**（`vv-api.defaults.json` 那形状），⛔ 是"数组套单键对象"——
+        //   给错形状时 `tool_ids_of` 交回空册＝这条臂空转（下面那颗 assert 就是给它配的下限针）。
+        let contract = json!({ "tools": { "host.getConfig": {} } });
+        assert_eq!(tool_ids_of(&contract), vec!["host.getConfig".to_string()], "夹具的契约形状漂了＝这把尺整臂空转");
+
+        let absent = grants_effective(&root, &contract);
+        assert!(!absent.present && !absent.active && absent.read_error.is_none(), "查无＝这道闸未设置，第三句⛔ 出现");
+        assert_eq!(grants_summary(&absent)["readError"], Value::Null, "键要在场而交 null");
+
+        let dir = vv.join("api.grants.json");
+        fs::create_dir(&dir).unwrap();
+        let unread = grants_effective(&root, &contract);
+        assert!(unread.present && !unread.active, "在场而读不动＝档案在、这道自设的闸当作未设置（与解析失败同一档下落）");
+        assert!(unread.read_error.clone().unwrap_or_default().contains("api.grants.json"), "要指得出是哪颗档：{:?}", unread.read_error);
+        assert!(grant_allows(&unread, "agent", "host.getConfig"), "读不动⛔ 能把闸悄悄加严——那句由自检与屏幕说，⛔ 在这里猜");
+        assert!(grants_summary(&unread)["readError"].is_string());
+
+        fs::remove_dir(&dir).unwrap();
+        fs::write(&dir, r#"{"subjects":{},"profiles":{}}"#).unwrap();
+        let read = grants_effective(&root, &contract);
+        assert!(read.present && read.active && read.read_error.is_none(), "读到＝第三句⛔ 出现：{:?}", read.read_error);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// "读不动"⛔ 许再有第三份写法（R434／#204）：两颗读者各自只分一次档，且旧形（一把折平）⛔ 许长回来。
+    /// ⚠ 每一根针都靠 `concat!` 现场拼：针本身写进档里就会**混进自己数的那个数**（名册 493～724 那一族——
+    ///   计数证人被声明那颗顶高，红在多数还是少数都说不出）。
+    #[test]
+    fn the_two_readers_classify_once_and_never_fold_errors_flat() {
+        let src = include_str!("gates.rs").to_string();
+        let classify = concat!("e.kind() == std::io::ErrorKind::", "NotFound");
+        let construct = concat!("read_error = Som", "e(");
+        let old_grants = concat!("read_to_string(root.join(\".vv\").join(\"api.grants\", \".json\")).ok()");
+        let old_overlay = concat!("Err(_) => fold_api_", "overlay(None)");
+        let old_branch = concat!("Err(_) => fold_api_", "grants");
+        assert_eq!(src.matches(classify).count(), 2, "缺席那一判只许两处（闸②那份档・闸③那份档案）——第三处＝同一颗问题起了第二真源");
+        assert_eq!(src.matches(construct).count(), 2, "第三态的构造点只许两处");
+        for banned in [old_grants, old_overlay, old_branch] {
+            assert!(!src.contains(banned), "旧形（把读失败折成\"没那份档\"）又长回来了：{banned}");
+        }
     }
 
     fn trace_nonce() -> u128 {

@@ -4435,6 +4435,40 @@ describe('阶段三·给 agent 的四档深度（D0 全表／D1 单颗预演／D
     expect(typeof out).toBe('object');                                        // 收窄没跟着搬家
   });
 
+  it('R434／#204·那份工程档**在场而读不动**＝第三态上屏：自检说得出"这轮按默认账走"，⛔ 说成"没那份档"', async () => {
+    // 三态在扩展壳的**行为**腿（桌面对应那几臂＝cargo `overlay_three_states_…`・`grants_three_states_…`・`self_check_answers_the_three_states` ④）。
+    // 假宿主那颗 `failReads` 带的是⛔ 是 FileNotFound 的码——旧桩一律抛裸 `Error`＝按码分档这条路在这里⛔ 存在（#129 同一课）。
+    const narrow = JSON.stringify({ surfacesGlobal: { rpc: false } });
+    await boot({ folders: ['D:/w3'], seed: {
+      'D:/w3/.vv/project.json': '{"kind":"project"}',
+      'D:/w3/.vv/api.json': narrow,
+      'D:/w3/.vv/api.grants.json': JSON.stringify({ subjects: { rpc: 'builder' }, profiles: { builder: [] } }),
+    } });
+    vscode.state.failReads = ['.vv/api.json', '.vv/api.grants.json'];
+    vscode.state.failReadCode = 'NoPermissions';
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    // ⚠ 问自检要用 **mcp** 那颗调用方：`sys.selfCheck` 的端点集＝["mcp","cli"]（rpc ⛔ 在册），
+    //   拿 RPC_CALLER 问它＝吃 SURFACE_DENIED，与这份档读不读得动⛔ 相干（上一版就是我这条夹具错）。
+    const MCP_CALLER = { surface: 'mcp', subject: 'agent', interactive: false } as const;
+    const o: any = await executeTool(ctx(PROD) as never, MCP_CALLER, 'sys.selfCheck', {});
+    expect(o.override.present, '那份档确实在盘上——第三态⛔ 是缺席').toBe(true);
+    expect(String(o.override.readError), '事实串要交得出是哪颗档').toContain('.vv/api.json');
+    expect(o.override.narrowed, '读不动＝那份收窄这轮没生效（⛔ 跟着 present 说"已收窄"）').toBe(false);
+    expect(o.override.rejects, '读不动⛔ 混进"没认的字段"那一数').toEqual([]);
+    expect(String(o.grants.readError), '档案闸③同一颗三态').toContain('.vv/api.grants.json');
+    expect(o.grants.active, '读不动的档案＝这道自设的闸当作未设置（与解析失败同一档下落）').toBe(false);
+    expect(String(o.findings.join(''))).toContain('读不出来');
+    // 那份被读不动的收窄**没把自己加严**：闸②照默认账放行（这半句是"读失败⛔ 能顺手关门"的反钉）
+    await expect(executeTool(ctx(PROD) as never, RPC_CALLER, 'host.getAllBindings', {})).resolves.toBeTruthy();
+
+    // 对照臂：同一份收窄、读得动的那一扇——闸②当场拒（⛔ 让第三态那颗绿替这一臂演过"读不动也没生效"）
+    await boot({ folders: ['D:/w4'], seed: { 'D:/w4/.vv/project.json': '{"kind":"project"}', 'D:/w4/.vv/api.json': narrow } });
+    await expect(executeTool(ctx(PROD) as never, RPC_CALLER, 'host.getAllBindings', {})).rejects.toThrow(/\[API_SURFACE_DENIED\]/);
+    const c: any = await executeTool(ctx(PROD) as never, MCP_CALLER, 'sys.selfCheck', {});
+    expect(c.override.readError, '读得动＝那颗键交 null（⛔ 整颗键消失，也⛔ 常驻一串谎）').toBeNull();
+    expect(c.override.narrowed, '读得动的那一份收窄＝真生效（对照臂：⛔ 让第三态那颗绿替这一臂演过）').toBe(true);
+  });
+
   it('阶段三·一颗调用一个号：ToolError.traceId == 账上那行 == RPC 回包那颗（拿"被拒"两字能反查到闸）', async () => {
     const grants = JSON.stringify({ schemaVersion: '0.3.1', subjects: { ui: 'builder' }, profiles: { builder: ['host.getConfig'] } });
     await boot({ folders: ['D:/z5'], seed: { 'D:/z5/.vv/project.json': '{"kind":"project"}', 'D:/z5/.vv/api.grants.json': grants } });

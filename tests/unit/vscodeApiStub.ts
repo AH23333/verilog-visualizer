@@ -61,6 +61,9 @@ declare global {
 
 const settled = <T>(v: T): ThenableLike<T> => ({ then: (cb) => cb(v) });
 const failed = (e: unknown): ThenableLike<any> => ({ then: (_cb?, err?) => { if (err) err(e); } });
+/** 真宿主 `workspace.fs.*` 的失败那颗是 `FileSystemError`：`code` 分得开"查无此档"与"在场而读不动"。
+ *  裸 `Error` 没有这颗码＝任何按 `code` 分档的判序在假宿主下⛔ 走得通（R434／#204；#129 同一课）。 */
+const fsError = (code: string, msg: string): Error => Object.assign(new Error(msg), { name: 'FileSystemError', code });
 
 /** 路径归一：反斜杠→正斜杠、压掉重复斜杠（与真宿主的 `uri.path` 同形：`/d:/x/y`） */
 const normPath = (p: string) => '/' + String(p).replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/{2,}/g, '/');
@@ -440,6 +443,11 @@ export interface FakeMachine {
   writeCalls: Array<{ path: string; bytes: number }>;
   /** R184 钉子：路径含这些片段的那一发 `writeFile` 当场抛（验"落盘失败时那批账⛔ 丢、自检要说得出丢了"）。 */
   failWrites: string[];
+  /** R434／#204 钉子：路径含这些片段的那一发 `readFile` 当场抛，且带 `failReadCode` 那颗码——
+   *  真宿主那句是 `FileSystemError`（`code` 分得开"查无此档"与"读不动"），旧桩只抛裸 `Error`＝
+   *  任何按 `code` 分档的判序在假宿主下⛔ 走得通（#129 同一课：假宿主要把真宿主的形状补齐）。 */
+  failReads: string[];
+  failReadCode: string;
   /** showSaveDialog 的出弹窗数与实参（R167d 的证人：agent 那一发必须量到"零颗弹窗"）。 */
   saveDialogCalls: Array<any>;
   /** 片 5：活动 Tab（compilePanel 的退路判别用） */
@@ -453,7 +461,7 @@ export const state: FakeMachine = {
   treeProviders: {}, webviewViews: {}, watchers: [], diagnostics: new Map(), outputText: '',
   editors: [], openWithCalls: [], activeEditor: undefined, workspaceFolderListeners: [], activeEditorListeners: [],
   configValues: {}, configUpdateCalls: [], configListeners: [], saveListeners: [], renameListeners: [], deleteFileListeners: [], customEditorProviders: {},
-  quickPickResult: undefined, quickPickQueue: [], quickPicks: [], inputBoxResult: undefined, modalChoice: undefined, warnMessages: [], deleteCalls: [], writeCalls: [], failWrites: [], saveDialogCalls: [], activeTab: undefined,
+  quickPickResult: undefined, quickPickQueue: [], quickPicks: [], inputBoxResult: undefined, modalChoice: undefined, warnMessages: [], deleteCalls: [], writeCalls: [], failWrites: [], failReads: [], failReadCode: 'NoPermissions', saveDialogCalls: [], activeTab: undefined,
 };
 
 export function resetMachine(patch: Partial<FakeMachine> = {}) {
@@ -494,6 +502,8 @@ export function resetMachine(patch: Partial<FakeMachine> = {}) {
   state.deleteCalls = [];
   state.writeCalls = [];
   state.failWrites = [];
+  state.failReads = [];
+  state.failReadCode = 'NoPermissions';
   state.saveDialogCalls = [];
   state.activeTab = undefined;
   Object.assign(state, patch);
@@ -529,7 +539,11 @@ export const workspace = {
   fs: {
     readFile: (u: Uri): ThenableLike<Uint8Array> => {
       const k = key(u);
-      return state.files.has(k) ? settled(state.files.get(k)!) : failed(new Error(`ENOENT ${u.path}`));
+      // R434／#204：命中 `failReads` 的那一发＝**在场而读不动**（那颗码⛔ 是 FileNotFound），查无＝FileNotFound。
+      // 两颗分得开，按 `code` 分档的判序（`shared/fsReadState.ts`）才在假宿主下真走得通——旧桩一律抛裸
+      // `Error`＝真宿主会带的那颗码在这里⛔ 存在，任何"缺席／读不动"分档的测试都会退化成"两种都说没那份档"。
+      if (state.failReads.some((frag) => key(u).includes(frag.toLowerCase()))) return failed(fsError(state.failReadCode, `stub: 读盘被挡 ${u.path}`));
+      return state.files.has(k) ? settled(state.files.get(k)!) : failed(fsError('FileNotFound', `ENOENT ${u.path}`));
     },
     writeFile: (u: Uri, d: Uint8Array): ThenableLike<void> => {
       // R184 钉子：路径命中 failWrites 里任一片段的那一发＝当场失败（真宿主对应盘满/只读/被占用）。

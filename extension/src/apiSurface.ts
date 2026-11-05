@@ -9,12 +9,14 @@
 // ＋ 模块级生效账"。
 // ============================================================================
 import * as vscode from 'vscode';
+import { projectRoot } from './projectRootDomain';   // R434：闸②读 `.vv/api.json` 用的根＝工具写盘用的**那颗**根（旧形在这里另起一份回落，两颗回落⛔ 同义）
 import defaults from '../api/vv-api.defaults.json';
 import {
-  foldApiOverlay, surfaceOpen, channelOpen as sharedChannelOpen,
+  foldApiOverlay, overlayUnreadable, surfaceOpen, channelOpen as sharedChannelOpen,
   OVERLAY_ENTRY_KEYS as SHARED_OVERLAY_ENTRY_KEYS,
-  type VVApiContract, type VVApiToolDef,
+  type VVApiContract, type VVApiToolDef, type VVOverlayFold,
 } from '../../shared/apiOverlay';
+import { isFileAbsent, readFailFact } from '../../shared/fsReadState';   // R434／#204：什么算"查无那份档"＝一份主人
 
 /** 类型正本＝`shared/apiOverlay.ts`（两壳同一份形状）。这里转出是给既有读者照旧 import 得到。 */
 export type ApiToolDef = VVApiToolDef;
@@ -30,13 +32,15 @@ export const OVERLAY_ENTRY_KEYS = SHARED_OVERLAY_ENTRY_KEYS;
  *    而 `sys.selfCheck` 会拿着上一份收窄说现在）。 */
 let merged: ApiContract = DEFAULTS;
 
-/** 上一次工程覆盖载入的结果留档（`sys.selfCheck` 与 `status` 共用一颗出口）：⛔ 让"被拒的原因"只活在会消失的弹窗里。 */
-let lastOverride: { present: boolean; rejects: string[] } = { present: false, rejects: [] };
+/** 上一次工程覆盖载入的结果留档（`sys.selfCheck` 与 `status` 共用一颗出口）：⛔ 让"被拒的原因"只活在会消失的弹窗里。
+ *  `readError`（R434／#204）＝三态的第三态：那份档在盘上而读不动（权限／占用／它是颗目录）时交事实串，
+ *  其余两态交 `null`（⛔ 用 `undefined`：JSON 里那颗键会整颗消失＝与桌面 `gates::summary` 键集分岔）。 */
+let lastOverride: { present: boolean; rejects: string[]; readError: string | null } = { present: false, rejects: [], readError: null };
 let lastClosed: string[] = [];
 /** R200／#122：`narrowed` ＝**生效字段变了**（端点集／总开关／审批档），⛔ 是"对象身份变了"。
  *  旧写法 `merged !== DEFAULTS` 对任何一份被接受的档都恒真——`{"apiVersion":"1.0.0"}` 那种什么都没改的
  *  档也让自检说"已收窄"，而 `present` 已经说了"文件在场"⇒ 那颗数当时唯一的增量是一句读过头的话。 */
-export function apiOverrideSnapshot(): { present: boolean; rejects: string[]; narrowed: boolean; closedSurfaces: string[] } {
+export function apiOverrideSnapshot(): { present: boolean; rejects: string[]; narrowed: boolean; closedSurfaces: string[]; readError: string | null } {
   return { ...lastOverride, narrowed: lastFoldNarrowed, closedSurfaces: [...lastClosed] };
 }
 let lastFoldNarrowed = false;
@@ -80,24 +84,24 @@ export function toolIdForRpc(method: string): string | undefined {
  */
 export async function refreshApiContract(context: vscode.ExtensionContext): Promise<string[]> {
   merged = DEFAULTS;                                  // 从默认账重算（含"这扇没覆盖档"那一格）
-  lastOverride = { present: false, rejects: [] };
+  lastOverride = { present: false, rejects: [], readError: null };
   lastFoldNarrowed = false;
   lastClosed = [];
-  const uri = vscode.Uri.joinPath(projectRootOf(context), '.vv', 'api.json');
-  let raw: string;
-  try { raw = new TextDecoder().decode(await then(vscode.workspace.fs.readFile(uri))); } catch { return []; }
-  const fold = foldApiOverlay(DEFAULTS, raw);
+  const uri = vscode.Uri.joinPath(projectRoot(context), '.vv', 'api.json');
+  let fold: VVOverlayFold;
+  try {
+    fold = foldApiOverlay(DEFAULTS, new TextDecoder().decode(await then(vscode.workspace.fs.readFile(uri))));
+  } catch (e) {
+    if (isFileAbsent(e)) return [];                   // 查无那份档＝静默（阶段一常态）
+    fold = overlayUnreadable(DEFAULTS, readFailFact(e, uri.path));   // 在场而读不动＝第三态，⛔ 折成"没那份档"
+  }
   merged = fold.contract;
-  lastOverride = { present: fold.present, rejects: fold.rejects };
+  lastOverride = { present: fold.present, rejects: fold.rejects, readError: fold.readError ?? null };
   lastFoldNarrowed = fold.narrowed;
   lastClosed = fold.closedSurfaces;
   return fold.rejects;
 }
 
-function projectRootOf(context: vscode.ExtensionContext): vscode.Uri {
-  const f = vscode.workspace.workspaceFolders?.[0];
-  return f ? f.uri : context.extensionUri;
-}
 function then<T>(t: { then(onOk: (v: T) => void, onErr?: (e: unknown) => void): void }): Promise<T> {
   return new Promise<T>((res, rej) => t.then(res, (e) => rej(e)));
 }

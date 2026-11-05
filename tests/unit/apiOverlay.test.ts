@@ -2,10 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  foldApiOverlay, surfaceOpen, channelOpen, OVERLAY_ENTRY_KEYS, OVERLAY_TOP_KEYS, INTRINSIC_KEYS, SURFACE_NAMES,
+  foldApiOverlay, overlayUnreadable, surfaceOpen, channelOpen, OVERLAY_ENTRY_KEYS, OVERLAY_TOP_KEYS, INTRINSIC_KEYS, SURFACE_NAMES,
   type VVApiContract,
 } from '../../shared/apiOverlay';
+import { foldApiGrants, grantsUnreadable, grantsSummary } from '../../shared/apiGrants';   // R434／#204：同一颗三态纪律的第二张脸
+import { isFileAbsent, readFailFact } from '../../shared/fsReadState';                     // R434／#204："什么算查无此档"那颗主人
 import { OVERLAY_ENTRY_KEYS as SHELL_ENTRY_KEYS } from '../../extension/src/apiSurface';
+import { rustProdDomain } from '../../shared/rustProd';   // R434／#206：生产域那颗主人（交错测试模块⛔ 再吃掉正文）
 
 const REPO = join(__dirname, '..', '..');
 const DEFAULTS = JSON.parse(readFileSync(join(REPO, 'extension/api/vv-api.defaults.json'), 'utf8')) as VVApiContract;
@@ -125,8 +128,8 @@ describe('R200／#116：`.vv/api.json` 折叠主人（shared/apiOverlay）——
 
 describe('⑧ 读取时机＝两壳同一口径（R242／#174 接线锚）', () => {
   const read = (p: string) => readFileSync(join(REPO, p), 'utf8');
-  /** 生产域那颗 Rust 档（切在 `#[cfg(test)]` 之前，⛔ 让测试模块里的调用点混进颗数） */
-  const rustProd = (p: string) => read(p).split('\n#[cfg(test)]')[0];
+  /** 生产域那颗 Rust 档＝`shared/rustProd.ts`（逐颗抹掉 `#[cfg(test)]` 门控条目，⛔ 让测试模块里的调用点混进颗数） */
+  const rustProd = (p: string) => rustProdDomain(read(p));
 
   it('扩展壳：两颗决策漏斗头上都刷了生效账，且刷在**问闸之前**（现读颗数＝1＋2）', () => {
     const countRefresh = (s: string) => s.split('await refreshApiContract(').length - 1;
@@ -147,8 +150,18 @@ describe('⑧ 读取时机＝两壳同一口径（R242／#174 接线锚）', () 
     });
   });
 
-  it('扩展壳⛔ 许再把那颗"只在 activate 折一次"的旧出口请回来（`loadProjectApiOverride` 已摘）', () => {
-    for (const p of ['extension/src/apiSurface.ts', 'extension/src/extension.ts', 'extension/src/toolRegistry.ts', 'extension/src/customEditors.ts']) {
+  it('闸②读工程档用的那颗根＝工具写盘用的那颗根（R434：⛔ 第二份"工程根在哪"的抄本）', () => {
+    // 旧形：`apiSurface` 自己写了一份 `workspaceFolders?.[0] ?? context.extensionUri`，而工具那侧的
+    // `projectRoot` 没开文件夹时回落的是 `globalStorageUri/project_files` ⇒ **没开文件夹的窗口里**，
+    // 闸② 读的那份 `.vv/api.json` 与所有写面落盘的那颗目录不是同一颗：用户收窄读不到（＝默认账），
+    // 而工具还在往另一颗目录写。R434 把它接回 `projectRootDomain` 那颗主人（叶子档，⛔ 成环）。
+    const src = read('extension/src/apiSurface.ts');
+    expect(src, "生效档那颗根没吃主人＝两壳两本账之外，同一壳里还长出第二颗根").toContain("import { projectRoot } from './projectRootDomain'");
+    expect(src, '那颗档的 Uri 要由主人拼出来').toContain("vscode.Uri.joinPath(projectRoot(context), '.vv', 'api.json')");
+    expect(src, '旧形回潮＝这颗档里又出现一份自己的"工程根"抄本（`extensionUri` 回落＝与写面不同颗目录）').not.toMatch(/projectRootOf|extensionUri/);
+  });
+
+  it('扩展壳⛔ 许再把那颗"只在 activate 折一次"的旧出口请回来（`loadProjectApiOverride` 已摘）', () => {    for (const p of ['extension/src/apiSurface.ts', 'extension/src/extension.ts', 'extension/src/toolRegistry.ts', 'extension/src/customEditors.ts']) {
       expect(read(p), `${p} 里又出现那颗旧名＝判定可能退回开机那份账`).not.toContain('loadProjectApiOverride');
     }
   });
@@ -161,5 +174,46 @@ describe('⑧ 读取时机＝两壳同一口径（R242／#174 接线锚）', () 
     const total = sites.reduce((a, b) => a + b, 0);
     expect(total, `桌面生产域只剩 ${total} 发重折＝有人把生效账收成了缓存（两壳读取时机又分岔）`).toBeGreaterThanOrEqual(5);
     expect(rustProd('src-tauri/src/protocol.rs'), '文档通道那颗写面（`doc_line_closed`）必须自己重折——那条线⛔ 走 RPC 闸链').toContain('doc_line_closed');
+  });
+
+  it('R434／#204 三态：那份档**在场而读不动**⛔ 折成"没那份档"（两壳各只分一次档，且都吃同一颗分类主人）', () => {
+    // 这一族的形状＝"读失败"与"查无此档"合成一种下落：后果完全不同（后者＝用户没写收窄，默认账本来就该走；
+    // 前者＝用户写了收窄而它静默失效，屏幕上还说"没那份档"＝一句谎）。三向都钉：主人的形状・分类那颗主人・
+    // 两颗读者的**调用点**（名册"新针钉调用点"——只测主人不测调用点＝读者退化成裸 catch 照绿）。
+    const fact = 'D:/p/.vv/api.json：EISDIR: illegal operation on a directory, read';
+    const un = overlayUnreadable(DEFAULTS, fact);
+    expect(un.present, '第三态⛔ 是缺席——它确实在盘上').toBe(true);
+    expect(un.narrowed, '读不动＝那份收窄这轮没生效，⛔ 跟着 present 说"已收窄"').toBe(false);
+    expect(un.rejects, '读不动⛔ 混进"没认的字段"那一数（那颗数是逐颗点名的野字段）').toEqual([]);
+    expect(un.readError, '事实串要原样交出去（句子归界面层与自检）').toBe(fact);
+    expect(un.contract, '生效账＝默认账**原样**（与整份拒绝同一颗纪律）').toBe(DEFAULTS);
+    const gu = grantsUnreadable(['host.getConfig'], 'D:/p/.vv/api.grants.json：EPERM');
+    expect(gu.present && !gu.active, '档案闸③同一档下落：档案在、这道自设的闸当作未设置').toBe(true);
+    expect(String(gu.readError), '要指得出是哪颗档').toContain('api.grants.json');
+    expect(grantsSummary(gu).readError, '桌面上屏与自检吃的是同一颗键').toBeTypeOf('string');
+    expect(grantsSummary(foldApiGrants(['host.getConfig'], null)).readError, '查无＝那颗键在场而交 null（⛔ 整颗键消失）').toBeNull();
+
+    expect(isFileAbsent(Object.assign(new Error('ENOENT x'), { code: 'FileNotFound' })), '真宿主那句是 FileSystemError').toBe(true);
+    expect(isFileAbsent(Object.assign(new Error('ENOENT x'), { code: 'EntryNotFound' })), '旧码名同一颗问题').toBe(true);
+    for (const bad of [new Error('裸 Error'), { code: 'NoPermissions' }, { code: 'Unavailable' }, {}, null, undefined]) {
+      expect(isFileAbsent(bad), `${JSON.stringify(bad) ?? String(bad)} 被当成了"没那份档"＝读失败照旧被折平`).toBe(false);
+    }
+    expect(readFailFact(new Error('EACCES'), 'D:/p/.vv/api.json'), '事实串＝哪颗档：哪一发错（与桌面 `format!("{}：{e}")` 同形）')
+      .toBe('D:/p/.vv/api.json：EACCES');
+
+    for (const p of ['extension/src/apiSurface.ts', 'extension/src/apiGrants.ts']) {
+      const src = read(p);
+      expect(src, `${p} 没吃那颗分类主人＝"什么算缺席"起了第二真源`).toContain("from '../../shared/fsReadState'");
+      expect(src.match(/isFileAbsent\(/g)?.length ?? 0, `${p} 分档那一发的调用点颗数漂了`).toBe(1);
+      expect(src, `${p} 又写回裸 catch＝读失败照旧冒充"没那份档"`).not.toMatch(/catch \{[\s\S]{0,40}(return \[\];|raw = null;)/);
+    }
+    expect(rustProd('src-tauri/src/gates.rs').match(/ErrorKind::NotFound/g)?.length ?? 0,
+      '桌面那两颗读者只许各分一次档（第三处＝同一颗问题在桌面也起了第二真源）').toBe(2);
+
+    const nested = JSON.parse(read('shared/rpcReplyFaces.json')).cases.find((c: any) => c.method === 'status').deskNested;
+    expect([...nested.override].sort(), `名册 override 键集与两壳回包要同套：${JSON.stringify(nested.override)}`)
+      .toEqual(['closedSurfaces', 'narrowed', 'present', 'readError', 'rejects']);
+    expect([...nested.grants].sort(), `名册 grants 键集同问：${JSON.stringify(nested.grants)}`)
+      .toEqual(['active', 'boundSubjects', 'notes', 'present', 'readError']);
   });
 });

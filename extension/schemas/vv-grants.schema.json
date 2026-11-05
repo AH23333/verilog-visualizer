@@ -22,7 +22,7 @@
       "additionalProperties": {
         "type": "array",
         "uniqueItems": true,
-        "items": { "type": "string", "pattern": "^(bindings|circuits|compile|fs|host|project|res|sys)\\.[a-z][A-Za-z]*$", "description": "工具 id 的前缀与 vv-api.defaults.json 保持一致。此规则只检查名字形状；契约中未登记的名字会产生运行期告警，不能授予不存在的工具权限。" }
+        "items": { "type": "string", "pattern": "^(bindings|circuits|compile|fs|graph|host|project|res|sys)\\.[a-z][A-Za-z]*$", "description": "工具 id 的前缀与 vv-api.defaults.json 保持一致。此规则只检查名字形状；契约中未登记的名字会产生运行期告警，不能授予不存在的工具权限。" }
       }
     }
   },

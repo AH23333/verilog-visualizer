@@ -11,7 +11,7 @@ function fakeFiles(n: number, dirs: number) {
   const folders: string[] = [];
   for (let i = 0; i < dirs; i++) folders.push(`d${i % 50}/sub${Math.floor(i / 50)}`);
   const files = [];
-  for (let i = 0; i < n; i++) files.push({ id: `f${i}`, name: `${folders[i % dirs.length]}/cell${i}.djs`, graphJson: '{}', updatedAt: i });
+  for (let i = 0; i < n; i++) files.push({ id: `f${i}`, name: `${folders[i % dirs]}/cell${i}.djs`, graphJson: '{}', updatedAt: i });
   return { files, folders: [...new Set(folders)] };
 }
 

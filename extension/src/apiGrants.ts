@@ -8,9 +8,10 @@
 // 语义（只收窄、fail-closed、紧告警宽运行、subject 词表）全在那颗主人里，这里⛔ 复述第二套。
 // ============================================================================
 import * as vscode from 'vscode';
-import { projectRoot } from './dispatch';
+import { projectRoot } from './projectRootDomain';   // R434：这颗文件本来 import 的是 './dispatch'——dispatch⇄apiGrants 是颗静态环（与当年 dispatch⇄toolRegistry 同一族病，那颗已归 projectRootDomain）
 import { loadApiContract } from './apiSurface';   // R181：白名单里的名字要对着**生效契约**查（这颗文件⛔ 认得工具账）
-import { foldApiGrants, grantsSummary, VVGrantsFold } from '../../shared/apiGrants';
+import { foldApiGrants, grantsUnreadable, grantsSummary, VVGrantsFold } from '../../shared/apiGrants';
+import { isFileAbsent, readFailFact } from '../../shared/fsReadState';   // R434／#204：什么算"查无那份档案"＝一份主人
 
 export interface GrantsSnapshot {
   /** `.vv/api.grants.json` 在盘上读到了（读到但解析失败也算在场） */
@@ -21,6 +22,8 @@ export interface GrantsSnapshot {
   bound: Record<string, string[]>;
   /** 上一次载入的告警（fail-closed 之类都在这） */
   notes: string[];
+  /** 三态的第三态（R434／#204）：在场而读不动＝事实串，其余两态＝`null`（键名与桌面 `gates::grants_summary` 同套）。 */
+  readError: string | null;
 }
 
 /** 上一次载入的结果留档：弹窗会消失、告警不能跟着消失——`sys.selfCheck` 靠它回答"这道闸现在到底在不在跑"。
@@ -28,7 +31,7 @@ export interface GrantsSnapshot {
 let fold: VVGrantsFold = { present: false, active: false, bound: {}, notes: [] };
 
 export function grantsSnapshot(): GrantsSnapshot {
-  return { present: fold.present, active: fold.active, bound: { ...fold.bound }, notes: fold.notes.slice() };
+  return { present: fold.present, active: fold.active, bound: { ...fold.bound }, notes: fold.notes.slice(), readError: fold.readError ?? null };
 }
 
 /** `status` 那颗读数用的名册（键名与桌面 `gates::grants_summary` 逐字相同——§4 两壳同形）。 */
@@ -54,13 +57,16 @@ function then<T>(t: { then(onOk: (v: T) => void, onErr?: (e: unknown) => void): 
  *   `refreshApiContract` 刷在 `executeTool` 头上——白名单里"这颗名字契约认不认得"问的从此也是现在这一刻的账）。
  */
 export async function freshGrants(context: vscode.ExtensionContext): Promise<VVGrantsFold> {
-  let raw: string | null = null;
+  const uri = vscode.Uri.joinPath(projectRoot(context), '.vv', 'api.grants.json');
+  const ids = Object.keys(loadApiContract().tools);
   try {
-    raw = new TextDecoder().decode(await then(vscode.workspace.fs.readFile(vscode.Uri.joinPath(projectRoot(context), '.vv', 'api.grants.json'))));
-  } catch {
-    raw = null;                                   // 缺席＝常返（阶段一常态）
+    fold = foldApiGrants(ids, new TextDecoder().decode(await then(vscode.workspace.fs.readFile(uri))));
+  } catch (e) {
+    // 三态分得清（R434／#204，桌面镜像＝`gates::grants_effective`）：查无那份档案＝常返（阶段一常态）；
+    // **在场而读不动**＝折成"这份档案读不出来、这一枪当作没有档案闸"，⛔ 再冒充"没那份档案"。
+    if (isFileAbsent(e)) fold = foldApiGrants(ids, null);
+    else fold = grantsUnreadable(ids, readFailFact(e, uri.path));
   }
-  fold = foldApiGrants(Object.keys(loadApiContract().tools), raw);
   return fold;
 }
 

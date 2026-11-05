@@ -1065,6 +1065,9 @@ registerTool({
         ...drift.registeredOffContract.map((i) => `registry 有 handler 而契约⛔ 上账：${i}（闸①会以 not-registered 拒这颗）`),
         ...override.rejects.map((r) => `工程 .vv/api.json：${r}`),
         ...grants.notes.map((n) => `授权档案 .vv/api.grants.json：${n}`),
+        // R434／#204：在场而读不动＝第三种下落，⛔ 再折成"没那份档"。自检必须替用户喊出"这轮你写的⛔ 生效"。
+        ...(override.readError ? [`工程 .vv/api.json 读不出来（${override.readError}）＝这一枪按默认账走：工程写下的收窄⛔ 生效`] : []),
+        ...(grants.readError ? [`授权档案 .vv/api.grants.json 读不出来（${grants.readError}）＝这一枪当作没有档案闸：工程写下的授权⛔ 生效`] : []),
         ...(!ch.ready ? ['审计通道未开户（工程⛔ `.vv/`）＝调用不留账，事后无从查证'] : []),
         ...(ch.pending ? [`审计缓冲中 ${ch.pending} 行未落盘（催一下：verilogViz.auditFlush）`] : []),
         ...(ch.lost ? [`审计丢账 ${ch.lost} 行（最近一次：${ch.lastError ?? '日档滚动超帽，最旧的一些行已被裁掉'}）＝账上少了⛔ 等于没发生过`] : []),
@@ -1077,7 +1080,7 @@ registerTool({
         drift, override, grants, audit: { ready: ch.ready, pending: ch.pending, date: day.date, exists: day.exists, total: day.all.length, byVerdict, denials, lost: ch.lost, lastError: ch.lastError },
         caller: { subject: caller.subject, surface: caller.surface, interactive: caller.interactive },
         // verdict 只由**真故障**决定：缓冲/未收编都只是状态，把它们混进"坏了"会让这颗永远响、永远没人看。
-        verdict: (drift.registeredOffContract.length || override.rejects.length || grants.notes.length || !ch.ready || ch.lost > 0) ? 'attention' : 'ready',
+        verdict: (drift.registeredOffContract.length || override.rejects.length || grants.notes.length || !!override.readError || !!grants.readError || !ch.ready || ch.lost > 0) ? 'attention' : 'ready',
         findings,
         ...(probe ? { probe: probeTool(String(probe.tool ?? ''), probe.args ?? {}, targetCaller(probe, caller).probe) } : {}),
       };

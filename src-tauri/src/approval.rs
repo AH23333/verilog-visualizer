@@ -301,8 +301,11 @@ mod tests {
         let h = thread::spawn(move || request_verdict_blocking(
             "fs.rename", &json!({ "kind": "none" }), Some("D:/scratch/x.v"), None, Some(&["session", "permanent", "deny"]),
             Duration::from_secs(5), &move |ev| {
-                idtx.send(ev["approvalId"].as_str().unwrap().to_string()).unwrap();
+                // 顺序是判据的一部分：**先把事件记下，再交出 approvalId**。
+                // 反过来的话主线程收到 id 就能读 `seen[0]`，而那颗 push 可能还没落＝`len is 0 but the index is 0`
+                // （R434 那一跑的全量里真炸到过；同一形状⛔ 当"产品坏了"，也⛔ 当"运气好"）。
                 s.lock().unwrap().push(ev.clone());
+                idtx.send(ev["approvalId"].as_str().unwrap().to_string()).unwrap();
             }));
         let id = idrx.recv_timeout(Duration::from_secs(5)).expect("notify 没把事件交出来");
         let ev = &seen.lock().unwrap()[0];

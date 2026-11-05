@@ -1,6 +1,7 @@
 {
   "_说明": "R271／#179 的前置闸正本：两壳**每一颗生产写盘**点名在册并归类。尺＝`tests/unit/writeSites.test.ts`（② 差集两个方向・②′ 逐颗对锚点行・④ 射程颗数现算・⑤ 反件）。为什么先立尺：#179 登记里那句「用户文档那一族只 6 处」是手抄的，本尺第一次跑就推翻它（桌面画布保存＝流量最大的一颗⛔ 在那六颗里）——照那句话建网＝最大的洞，且网看起来是完整的。",
-  "_口径": "命中谓词＝Rust `fs::write(`／`OpenOptions::new(`、TS `workspace.fs.writeFile(`／`fs.writeFileSync(`／经适配器的 `.fs.writeFile(`／Emscripten `FS.writeFile(`（内存盘，⛔ 落盘但照样要点名）；各档切在 `#[cfg(test)]` 之前、档名含 `.test.` 的⛔ 在射程、**注释⛔ 在射程**（R272 现读：我给 `write_json` 写的文件头里那句「旧形是 `let _ = fs::write(...)`」被这把尺数成一颗真写盘⇒序号整体错位、②′ 当场报「锚点对不上」＝这一手设计兑现，而「普查只咬可执行码」那一维同批补上）；语料＝`src-tauri/src`＋`extension/src`＋`shared`＋`src`＋`mcp`＋`extension/mcp`（那颗桥脚本只走管道、自己一个字节都⛔ 写＝它抽不到命中是预期的，日后谁在里面加写盘照样当场被点名）。键＝（档, 源内序号）而⛔「档::函数名」：TS 那侧的主人停在 `case` 块／箭头回调里取不出来（第一跑实测漂成 `f`／`it`），名字猜错＝把某颗写盘说成另一颗写的；序号会随搬家错位，所以每颗另钉 `at`＝那一行的一段字面锚，②′ 逐颗核对。归类＝`_classes` 里 `covered:true` 的三类＝回退网**该罩**的射程，每颗用 `net` 表态（planned＝在射程还没建网／done＝已罩／skip＝这颗单独不罩、要带自己的 why）；`covered:false` 的类别必须自带道理（⛔ 罩审计／诊断／台架读数＝把回退证据抄进快照）。⚠ 颗数一律由尺现算，⛔ 手抄进任何一句叙述。",
+  "_口径": "命中谓词＝Rust `fs::write(`／`OpenOptions::new(`、TS `workspace.fs.writeFile(`／`fs.writeFileSync(`／经适配器的 `.fs.writeFile(`／Emscripten `FS.writeFile(`（内存盘，⛔ 落盘但照样要点名）；各档的 Rust「生产域」＝`shared/rustProd.ts` 那颗主人（逐颗抹掉 `#[cfg(test)]` 门控条目而⛔ 动行号——旧形「切在首颗之前」在交错档里把大半生产码读没，R434／#206）、档名含 `.test.` 的⛔ 在射程、**注释⛔ 在射程**（R272 现读：我给 `write_json` 写的文件头里那句「旧形是 `let _ = fs::write(...)`」被这把尺数成一颗真写盘⇒序号整体错位、②′ 当场报「锚点对不上」＝这一手设计兑现，而「普查只咬可执行码」那一维同批补上）；语料＝`src-tauri/src`＋`extension/src`＋`shared`＋`src`＋`mcp`＋`extension/mcp`（那颗桥脚本只走管道、自己一个字节都⛔ 写＝它抽不到命中是预期的，日后谁在里面加写盘照样当场被点名）。键＝（档, 源内序号）而⛔「档::函数名」：TS 那侧的主人停在 `case` 块／箭头回调里取不出来（第一跑实测漂成 `f`／`it`），名字猜错＝把某颗写盘说成另一颗写的；序号会随搬家错位，所以每颗另钉 `at`＝那一行的一段字面锚，②′ 逐颗核对。归类＝`_classes` 里 `covered:true` 的三类＝回退网**该罩**的射程，每颗用 `net` 表态（planned＝在射程还没建网／done＝已罩／skip＝这颗单独不罩、要带自己的 why）；`covered:false` 的类别必须自带道理（⛔ 罩审计／诊断／台架读数＝把回退证据抄进快照）。⚠ 颗数一律由尺现算，⛔ 手抄进任何一句叙述。",
+  "_blindSpot": "⚠ 这一格记的那颗瞎斑（R272 起）R434 已闭：旧顺序先抹块注释、后抹行注释，于是一条行注释里的 glob `tests/golden/graph-read/*.djs` 被当成块注释的开头，一路抹到下一处真块注释的闭口——桌面 `fs.writeTextFile` 那颗写正文（锚 `{label} 写盘失败`）整段落进被抹掉的窗口＝盘上在场、照走网，册上却无位可钉（而键＝档×源内序号，⛔ 造假条目去占别颗的行）。谓词顺序换正＝**先抹行注释、再抹块注释**，那颗第一次被抽到并当场在册。⛔ 让这一格再变成「知道而没人修」：谓词自己的证人＝`writeSites.test.ts` ⑨ 那一格（把旧顺序塞回去它当场红）。仍⛔ 被本尺认的两种形状：字符串字面量里的 `//`（会被当注释抹掉）与注释、代码同行混排——那一族要的是整档词法器（`shared/rustProd.ts` 已给 Rust 侧做了同一件事的另一半），登记归后续批次。",
   "_classes": {
     "用户文档": {
       "covered": true,
@@ -81,32 +82,32 @@
     {
       "file": "src-tauri/src/protocol.rs",
       "n": 4,
-      "at": "fs::write(&file, &next)",
-      "what": "updateConfig：改 `.vscode/settings.json` 里那一段",
-      "class": "编辑器设置"
+      "at": "永久允许：写盘失败",
+      "what": "永久允许的桌面落笔：`verilogViz.mcp.allowOutsideProject` 保形写进 `.vscode/settings.json`（`escalate_outside_perm_to_auto` 那一发）",
+      "class": "编辑器设置",
+      "atNote": "现读补登记：这颗在 `updateConfig` 前面＝后面每颗的源内序号整体后移一格（②′ 那串错位就是这么长出来的）"
     },
     {
       "file": "src-tauri/src/protocol.rs",
       "n": 5,
-      "at": "crate::snapshots::write_with_snapshot(&root, &path, bytes.as_slice())",
+      "at": "updateConfig：写盘失败",
+      "what": "updateConfig：改 `.vscode/settings.json` 里那一段",
+      "class": "编辑器设置",
+      "atNote": "锚换成那句拒单：两发的写形逐字相同（`fs::write(&file, &next)`），⛔ 拿写形当锚＝把这两颗说成同一颗"
+    },
+    {
+      "file": "src-tauri/src/protocol.rs",
+      "n": 6,
+      "at": "crate::snapshots::write_with_snapshot(&root, &path, bytes.as_slice()).map_err",
       "what": "saveExportFile（agent 面：工程根内自动让名）",
       "class": "用户文档",
       "net": "done"
     },
     {
       "file": "src-tauri/src/protocol.rs",
-      "n": 6,
+      "n": 7,
       "at": "crate::snapshots::write_with_snapshot(root, &path, bytes.as_slice()).map_err",
       "what": "saveExportFile（人面：原生另存对话框选中的落点＝可能在工程根之外，那颗⛔ 进网＝snapshots.rs 那一支）",
-      "class": "用户文档",
-      "net": "done"
-    },
-    {
-      "file": "src-tauri/src/protocol.rs",
-      "n": 7,
-      "at": "crate::snapshots::write_with_snapshot(&root, &path, content.as_bytes())",
-      "atNote": "R291：失败那句被挪到下一行了，锚停在写盘那一发上（锚认那一发，⛔ 认句子）",
-      "what": "copyToSandbox：整棵部件树复制进工程",
       "class": "用户文档",
       "net": "done"
     },
@@ -115,35 +116,46 @@
       "n": 8,
       "at": "crate::snapshots::write_with_snapshot(&root, &path, content.as_bytes())",
       "atNote": "R291：失败那句被挪到下一行了，锚停在写盘那一发上（锚认那一发，⛔ 认句子）",
-      "what": "旧档迁移：把 legacy 画布转成新文档写出去",
+      "what": "copyToSandbox：整棵部件树复制进工程",
       "class": "用户文档",
       "net": "done"
     },
     {
       "file": "src-tauri/src/protocol.rs",
       "n": 9,
+      "at": "crate::snapshots::write_with_snapshot(&root, &path, content.as_bytes())",
+      "atNote": "R291：失败那句被挪到下一行了，锚停在写盘那一发上（锚认那一发，⛔ 认句子）",
+      "what": "旧档迁移：把 legacy 画布转成新文档写出去",
+      "class": "用户文档",
+      "net": "done"
+    },
+    {
+      "file": "src-tauri/src/protocol.rs",
+      "n": 10,
       "at": "fs::write(&path, body)",
       "what": "appendOutput：编译原文留档 `.vv/logs/compile.log`",
       "class": "诊断留档"
     },
     {
       "file": "src-tauri/src/protocol.rs",
-      "n": 10,
+      "n": 11,
       "at": "fs::write(dir.join(",
       "what": "诊断快照 problems 落盘",
       "class": "诊断留档"
     },
     {
       "file": "src-tauri/src/protocol.rs",
-      "n": 11,
+      "n": 12,
       "at": "{label} 写盘失败",
-      "what": "fs.writeTextFile：有闸的写正文原语（覆盖式）",
+      "atNote": "R434 补登记：`stripComments` 旧顺序先抹块注释、后抹行注释，于是上一行行注释里的 glob `tests/golden/graph-read/*.djs` 被当成块注释的开头，一路吞到下一处真块注释的闭口＝这颗写盘点整段落进阴影（名册 `_blindSpot` 那一格记的就是它）。谓词顺序换正后第一次被抽到，后面的源内序号整体后移一格。",
+      "what": "fs.writeTextFile：有闸的写正文原语（覆盖式）——整份正文落盘，让名与留版同一发",
       "class": "用户文档",
-      "net": "done"
+      "net": "done",
+      "why": "R190 补的那颗写正文原语；盖旧照网先留被顶那颗的原字节"
     },
     {
       "file": "src-tauri/src/protocol.rs",
-      "n": 12,
+      "n": 13,
       "at": "write_with_snapshot(root, &path, bytes)",
       "what": "createFile：新建一颗空档落盘（新建本来不存在＝网②支没有上一版，回包 snapshot=null）",
       "class": "用户文档",
@@ -152,7 +164,7 @@
     },
     {
       "file": "src-tauri/src/protocol.rs",
-      "n": 13,
+      "n": 14,
       "at": "write_with_snapshot(root, &path, text.as_bytes())",
       "atNote": "W3／R409：initProject 桌面镜像腿挂网后新锚（语义主人＝扩展壳 vvProject.ts 那颗）",
       "what": "initProject：.vv 骨架初始化（声明档 project.json＋规则表 .gitignore 落盘；骨架新建⇒网②支；已存在一颗不覆只记账 kept）",
@@ -162,7 +174,7 @@
     },
     {
       "file": "src-tauri/src/protocol.rs",
-      "n": 14,
+      "n": 15,
       "at": "write_with_snapshot(root, &target, bytes)",
       "what": "copyPath 目录支：整夹递归逐颗落盘（R419——新落点＝网②支；to 已在＝整单拒 ⛔ merge；两段式验帽后落盘）",
       "class": "用户文档",
@@ -171,7 +183,7 @@
     },
     {
       "file": "src-tauri/src/protocol.rs",
-      "n": 15,
+      "n": 16,
       "at": "write_with_snapshot(root, &dst, &bytes)",
       "what": "copyPath 文件支：字节级拷贝落盘（落点新建＝网②支；盖旧＝网①支先留被顶那颗的原字节——盖前快照照网）",
       "class": "用户文档",
@@ -180,10 +192,20 @@
     },
     {
       "file": "src-tauri/src/protocol.rs",
-      "n": 16,
+      "n": 17,
       "at": "OpenOptions::new()",
       "what": "panic 留痕一行落 `.vv/logs/panic-<本地日>.jsonl`（全局 hook 那一发：位置/payload/线程名；写不成＝闷声退化成只 stderr，⛔ 兜底自己再 panic）",
       "class": "诊断留档"
+    },
+    {
+      "file": "src-tauri/src/mcpserver.rs",
+      "n": 1,
+      "at": "crate::snapshots::write_with_snapshot(root, &target, &bytes)",
+      "what": "fs.createFile 的桌面落笔：新建一颗空画布／Verilog 模板正文落盘（让名后的落点必新建＝网②支，回包 snapshot 照说第几版）",
+      "class": "用户文档",
+      "net": "done",
+      "why": "挂网落笔（新建走 ② 支透传）",
+      "atNote": "现读补登记：R434 把生产域那颗主人换成 `shared/rustProd.ts` 后，这颗第一次被尺看见（旧切法在 `mcpserver.rs` 行首第一颗 `#[cfg(test)]`＝某颗测试专用钩子上就地砍断，后面整段生产码不在尺眼里）"
     },
     {
       "file": "src-tauri/src/snapshots.rs",
@@ -256,6 +278,14 @@
       "at": "OpenOptions::new().create(true).append(true)",
       "what": "审计账 JSONL 追加",
       "class": "审计账"
+    },
+    {
+      "file": "src-tauri/src/agent_checkpoint.rs",
+      "n": 1,
+      "at": "fs::write(records_path(root), body)",
+      "what": "检查点名册整本落 `.vv/agent-checkpoints.json`（每条用户消息一颗：影子 commit 的 sha／会话号／那句 prompt 前 80 字；越帽只剪最近这一段）",
+      "class": "审计账",
+      "why": "名册是回退与追责的证据源本身（`agent_checkpoint.rs` 文件头纪律①：`.vv/` 永不进影子 commit＝名册回滚＝自己咬尾巴）；这颗⛔ 在快照网里＝由构造，罩它＝把账抄进账"
     },
     {
       "file": "src-tauri/src/main.rs",
@@ -449,6 +479,16 @@
       "atNote": "R280 挂网后新形"
     },
     {
+      "file": "extension/src/toolsFs.ts",
+      "n": 2,
+      "at": "await writeWithSnapshotFs(target, merged);",
+      "what": "fs.appendTextFile：追加正文（读旧→拼接→整段落笔＝`appendSourceText` 那一发）",
+      "class": "用户文档",
+      "net": "done",
+      "why": "网罩本体（与 fs.writeTextFile 同一颗进路・同一口径：拼接后整段过网＝被追加掉的旧版照留一版）",
+      "atNote": "现读补登记：这颗长在 writeTextFile 那颗之后＝toolsFs 从一颗变两颗"
+    },
+    {
       "file": "extension/src/vvProject.ts",
       "n": 1,
       "at": "await writeWithSnapshotFs(uri, new TextEncoder().encode(text))",
@@ -484,6 +524,15 @@
     {
       "file": "extension/src/snapshots.ts",
       "n": 3,
+      "at": "await vscode.workspace.fs.writeFile(slot, bytes);",
+      "what": "删除网口：删前那份原文落进槽（⇔桌面 snapshots.rs 那颗 `fs::write(&slot, &old)`；`snapshotBeforeDelete` 逐颗留版后才由调用方删）",
+      "class": "写盘适配器",
+      "net": "done",
+      "why": "网本体支路（删除面・现读补登记：这颗长在透传支之前＝后面每颗的源内序号整体后移一格）"
+    },
+    {
+      "file": "extension/src/snapshots.ts",
+      "n": 4,
       "at": "if (!root) { await",
       "what": "网的透传支：拿不到工程根＝⛔ 编造根（⇔桌面①支同形）",
       "class": "写盘适配器",
@@ -492,7 +541,7 @@
     },
     {
       "file": "extension/src/snapshots.ts",
-      "n": 4,
+      "n": 5,
       "at": "if (!rel) { await",
       "what": "网的第①支：根外直写",
       "class": "写盘适配器",
@@ -501,7 +550,7 @@
     },
     {
       "file": "extension/src/snapshots.ts",
-      "n": 5,
+      "n": 6,
       "at": "if (old === null) { await",
       "what": "网的第②支：新建档＝⛔ 留",
       "class": "写盘适配器",
@@ -510,7 +559,7 @@
     },
     {
       "file": "extension/src/snapshots.ts",
-      "n": 6,
+      "n": 7,
       "at": "await vscode.workspace.fs.writeFile(slot, old)",
       "what": "写前那份快照本体（写不成＝整颗拒写）",
       "class": "写盘适配器",
@@ -519,7 +568,7 @@
     },
     {
       "file": "extension/src/snapshots.ts",
-      "n": 7,
+      "n": 8,
       "at": "await vscode.workspace.fs.writeFile(target, bytes);",
       "what": "正文那颗写盘点（快照成立之后才动用户档）",
       "class": "写盘适配器",

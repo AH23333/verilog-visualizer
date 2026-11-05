@@ -279,7 +279,8 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         {st?.grants && (
           <div style={sec}>
             <div style={{ fontWeight: 600 }}>{t('授权档案（.vv/api.grants.json）')}</div>
-            <div>{st.grants.present ? t('档案在场') : t('没那份档案')} · {st.grants.active ? t('白名单在生效') : t('白名单没在生效')}</div>
+            <div>{st.grants.readError ? t('那份档案在场但读不成') : st.grants.present ? t('档案在场') : t('没那份档案')} · {st.grants.active ? t('白名单在生效') : t('白名单没在生效')}</div>
+            {st.grants.readError ? <div style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('这轮当作没有档案闸：工程写下的授权⛔ 生效')}<span style={{ opacity: 0.8 }}>（{String(st.grants.readError)}）</span></div> : null}
             {st.grants.boundSubjects.length ? <div>{t('绑了这些调用方')}: {st.grants.boundSubjects.join('/')}</div> : null}
             {st.grants.notes.map((n) => <div key={n} style={{ opacity: 0.8 }}>{n}</div>)}
           </div>
@@ -295,7 +296,8 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         {st?.override && (
           <div style={sec}>
             <div style={{ fontWeight: 600 }}>{t('工程收窄')}</div>
-            <div>{st.override.present ? t('那份档在场') : t('没那份档')} · {st.override.narrowed ? t('动过闸会读的字段') : t('没动过闸会读的字段')}</div>
+            <div>{st.override.readError ? t('那份档在场但读不成') : st.override.present ? t('那份档在场') : t('没那份档')} · {st.override.narrowed ? t('动过闸会读的字段') : t('没动过闸会读的字段')}</div>
+            {st.override.readError ? <div style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('这轮按默认账走：工程写下的收窄⛔ 生效')}<span style={{ opacity: 0.8 }}>（{String(st.override.readError)}）</span></div> : null}
             {st.override.closedSurfaces.length ? <div>{t('工程关掉了端点 {list}', { list: st.override.closedSurfaces.join('/') })}</div> : null}
             {st.override.rejects.length ? <div>{t('那份档有 {n} 颗没认', { n: st.override.rejects.length })}</div> : null}
           </div>

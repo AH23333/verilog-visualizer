@@ -141,9 +141,13 @@ describe('R296／#195·`ui` 标记要有真入口撑着（三颗声称层＋名�
   });
 
   it('⑧ R311·桌面⛔ 任何调用方拿 ui 端点问过闸②（与 R261／#180 问 cli 同一判据），且扫描不自聋', () => {
+    // ⚠ 这里⛔ 再"切在首颗 `#[cfg(test)]` 之前当生产域"（名册 913 那条款项对本档不适用，2026-11-05 现读）：
+    // 那四颗 Rust 档里 mcpserver.rs 的首颗 cfg(test) 落在**全文开头一小截**之后（该档的测试模块与生产码交错），
+    // 切完只剩开头一截 ⇒ 真调用 `surface_open(&contract, &tool, "mcp")`（现读 2962 行）落在切片外＝这把尺自己变聋。
+    // 整档扫的代价＝台架里若写一句 `surface_open(…"ui")` 也会点红；那句话本来也该被看一眼（名册说的是"⛔ 生产者"）。
     const rust = ['protocol.rs', 'mcpserver.rs', 'agent.rs', 'main.rs']
       .map((f) => {
-        try { return read(`src-tauri/src/${f}`).split('\n#[cfg(test)]')[0]; } catch { return ''; }
+        try { return read(`src-tauri/src/${f}`); } catch { return ''; }
       })
       .join('\n');
     expect(/surface_open\([^)]*"ui"/.test(rust), '桌面开始有人拿 ui 端点问闸②＝名册那句「⛔ 生产者」过期（同批改 `_桌面ui端点` 与本尺）').toBe(false);

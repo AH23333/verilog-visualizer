@@ -65,8 +65,8 @@
       "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
       "deskData": ["shell", "gatesPresent", "bridgeListening", "pendingApprovals", "projectRoot", "projectRootSource", "override", "grants", "audit", "agent"],
       "deskNested": {
-        "override": ["present", "narrowed", "rejects", "closedSurfaces"],
-        "grants": ["present", "active", "boundSubjects", "notes"],
+        "override": ["present", "narrowed", "rejects", "closedSurfaces", "readError"],
+        "grants": ["present", "active", "boundSubjects", "notes", "readError"],
         "audit": ["ready", "pending", "lost", "lastError"]
       },
       "note": "值各报各的真身份（vscode ⇄ desktop／workspaceFolder ⇄ 启动档）——这颗问的是**键在不在**，屏幕那句话才拼得出来。R319／#193②：那三颗嵌套读数（闸面・授权面・账面）各自的键集两壳两向钉死。R344（用户硬尺②）：扩展壳摘除 agent 运行时后 status ⛔ 再交 `agent` 键（dispatch.ts 该臂已拆），桌面照交（protocol.rs::status 不变）——键级分岔在 diverge 点名；deskData 里那颗 `agent` 仍记**桌面真话**，嵌套那两行（agent／agent.rows[]）随之摘除＝扩展壳翼无从走查"
@@ -124,6 +124,22 @@
       "deskEnvelope": ["vvh", "id", "ok", "error", "code", "hint", "trace"],
       "deskData": [],
       "note": "成功支真 spawn explorer（R215/#105）＝真机那一格；查无那支由 `protocol.rs` 的 `jump_to_source_at` 臂管。这一案钉的是拒单先于宿主动作——不摸 explorer"
+    },
+    {
+      "case": "jumpToSource 交 `..` 穿越名（R417：路径分域——两壳同一颗拒绝主人）",
+      "method": "jumpToSource", "args": { "file": "../outside.v" }, "expect": "fail", "expectCode": "BAD_ARGS",
+      "seed": [],
+      "deskEnvelope": ["vvh", "id", "ok", "error", "code", "hint", "trace"],
+      "deskData": [],
+      "note": "R417 补的两案之一：本臂旧版把 `file` 原样 `root.join`／`Uri.joinPath`，`..` 与绝对路径都进得去＝\"跳到源码\"变成打开工程外那颗文件。桌面走 `api_rel`、扩展壳走 `sanitizeRel`（同一张 `shared/pathFixtures.json` 成对判），两壳都⛔ 摸 explorer／⛔ 开编辑器"
+    },
+    {
+      "case": "jumpToSource 交带盘符的绝对路径（R417：Windows 上 join 会把 base 整颗顶掉）",
+      "method": "jumpToSource", "args": { "file": "C:/Windows/win.ini" }, "expect": "fail", "expectCode": "BAD_ARGS",
+      "seed": [],
+      "deskEnvelope": ["vvh", "id", "ok", "error", "code", "hint", "trace"],
+      "deskData": [],
+      "note": "与上一案同一条闸的另一形状（盘符那颗在 Windows 上不是\"名字里带冒号\"而是整颗绝对路径＝`Path::join` 直接换 base）；两壳都要在摸到宿主效应之前拒"
     },
     {
       "case": "openDoc 缺 path（闸前拒单——拒在编辑器之前；形状补 R167f 欠账）",

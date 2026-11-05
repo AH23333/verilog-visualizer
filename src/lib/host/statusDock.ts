@@ -31,7 +31,10 @@ function line(s: ShellStatus | null, failed: boolean): string {
   //   有野字段＝那颗数得上屏（"我以为裁过了"与"其实⛔ 裁过"必须分得开）。
   const ov = s.override;
   const parts: string[] = [shell, gates, bridge];
-  if (ov?.present) {
+  // R434／#204：第三态单列一颗臂——⛔ 让它落进下面那句"没改动生效字段"（那份档明明写了收窄，
+  // 只是这一枪读不动；把它说成"没改动"＝替用户把他的防线抹了）。
+  if (ov?.readError) parts.push(t('那份档在场但读不成'));
+  else if (ov?.present) {
     if (ov.narrowed) {
       parts.push(ov.closedSurfaces.length
         ? t('工程关掉了端点 {list}', { list: ov.closedSurfaces.join('/') })

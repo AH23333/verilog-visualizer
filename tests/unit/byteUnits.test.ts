@@ -17,6 +17,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { jsonUtf8Bytes, utf8Bytes } from '../../shared/utf8Len';
+import { rustProdDomain } from '../../shared/rustProd';   // R434／#206：生产域那颗主人（交错测试模块⛔ 再吃掉正文）
 
 const ROOT = join(__dirname, '..', '..');
 const read = (rel: string) => readFileSync(join(ROOT, rel.split('/').join(sep)), 'utf8');
@@ -26,7 +27,7 @@ function stripComments(src: string): string {
   return src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 }
 
-/** 生产域：Rust 档切在 `#[cfg(test)]` 之前（台架夹具里那些形状＝我自己写的，⛔ 拿来当复发，名册 913）。 */
+/** 生产域：Rust 档吃 `shared/rustProd.ts`（逐颗抹掉 `#[cfg(test)]` 门控条目；台架夹具里那些形状＝我自己写的，⛔ 拿来当复发，名册 913）。 */
 function prodFiles(dir: string): string[] {
   const out: string[] = [];
   const walk = (d: string) => {
@@ -46,7 +47,7 @@ function prodFiles(dir: string): string[] {
 const DIRS = ['extension/src', 'extension/mcp', 'mcp', 'src-tauri/src', 'shared', 'src'];
 const CORPUS = DIRS.flatMap((d) => prodFiles(d)).map((rel) => ({
   rel,
-  src: rel.endsWith('.rs') ? stripComments(read(rel).split('\n#[cfg(test)]')[0]) : stripComments(read(rel)),
+  src: rel.endsWith('.rs') ? stripComments(rustProdDomain(read(rel))) : stripComments(read(rel)),
 }));
 
 /** 谓词：每条配一颗"旧形状"正件——谓词自己也要被咬得住，否则命中 0 只是尺聋了。 */
@@ -92,7 +93,7 @@ describe('「标 B 却数 UTF-16」那一族（#170・单位只许一颗主人�
     const editors = stripComments(read('extension/src/customEditors.ts'));
     expect((editors.match(/bytes: utf8Bytes\(content\)/g) ?? []).length, '账上那颗 bytes 又数单位（桌面记的是字节）').toBe(2);
     expect((domain.match(/bytes: raw\.byteLength/g) ?? []).length, 'res.parseFile 的 bytes 又不报盘上那颗数').toBe(2);
-    const rust = stripComments(read('src-tauri/src/mcpserver.rs').split('\n#[cfg(test)]')[0]);
+    const rust = stripComments(rustProdDomain(read('src-tauri/src/mcpserver.rs')));
     expect(rust, '桌面分帧又回到按块解码').toContain('take_lines(&mut pending, &buf[..n])');
     // R269／#185：那颗发进包里的桥，**入站**这一头也得攒字节（旧形＝`setEncoding('utf8')` 每块各解一次・且⛔ 帽）。
     // ② 那把普查尺只挡得住"写法复发"；这一格挡的是"整条攒字节的进路被搬走"＝② 变聋那一维（同 R238 的正件形状）。

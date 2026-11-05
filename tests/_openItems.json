@@ -315,6 +315,49 @@
       "state": "open",
       "title": "按复刻对照表查漏补齐（#202 的横切面账）：W1 全局编译入口／W2 树操作补齐（新建夹/复制夹/四验）／W3 三张缺脸（materialize/initProject/示例画廊）＋revealInOS 待契约议／W4 jsonValidation 轻量档——正本＝docs/TAURI_PARITY_MAP.md，逐波销行",
       "owner": "docs/TAURI_PARITY_MAP.md（2026-10-31 现读底图）"
+    },
+    {
+      "id": "#204",
+      "state": "open",
+      "title": "生效档「读不动」被折成「没这份档」＝工程收窄静默消失（fail-open）：`gates::effective` 对 `fs::read_to_string` 的任何 `Err` 都走 `fold_api_overlay(None)`（grants 那颗 `.ok()` 同形），于是权限／占用／IO 错三种情况下，用户写下的收窄（关掉 mcp 端点、把某颗写面 requiresApproval 加严）一句都不生效而屏幕上说「没有档」。对照＝`getConfig` 那一腿本来分得出 `unreadable`。修法＝区分「不存在」与「读不动」，后者进 rejects 一句＋`override.present` 改口，两壳同一句话（成对尺咬）。",
+      "owner": "src-tauri/src/gates.rs（＋shared/apiOverlay.ts 那颗同名孪生）"
+    },
+    {
+      "id": "#205",
+      "state": "open",
+      "title": "sys.ctxSnapshot 向 agent 报「桌面壳无文本编辑器与页签组」＝已过期假话：回包 activeEditor/lastTextUri 写 null、visibleTabs 写 []、compilePanel.open 与 openDocs.dirty 写 false，而桌面早有 Monaco 源码格＋dockview 页签＋脏标记（IdeShell 的 savedVersionId/syncDirtyTitle，活闸 r370 在跑）与壳内真焦点通道（workbenchFocus.ts）。形状＝假话上报（agent 按「没有」规划下一步）。修法二选一：交真相，或交「这颗我不知道」＋一句 why；⛔ 继续报「没有」。",
+      "owner": "src-tauri/src/mcpserver.rs（MCP 核心层，与桌面壳解耦那一层）"
+    },
+    {
+      "id": "#206",
+      "state": "closed",
+      "closedIn": "R434",
+      "title": "Rust 生产域切片那一族⛔ 认交错的测试模块：多把尺拿 `split('\\n#[cfg(test)]')[0]` 当生产域（名册 913 那条纪律），但 mcpserver.rs 首颗落在全文约 14% 处、另有 7 颗交错（protocol.rs 59%／gates.rs 35%／main.rs 51%）。正向钉当场变聋（本批 uiSurface ⑧「读不到 surface_open(…mcp)」就是它），负向钉静默变弱（看不见＝不报）。现读消费点 24 处（8 颗 vitest 档＋r352 那颗 gate）。修法＝收一颗按大括号配对剥块的 helper 给这些尺共用，并配「切片⛔ 把生产码切掉」的正件（例：mcpserver.rs 后段那颗 mcp 调用必须读得到）。",
+      "owner": "tests/unit（共享 helper 的落点＝tests/_rustProd.cjs 之类，新建时同批改 24 处调用点）"
+    },
+    {
+      "id": "#207",
+      "state": "open",
+      "title": "searchInProject 从来没有过任何一条验证腿：桌面臂在 dispatch 名册里，但假宿主 `tests/_deskhost.cjs` 的 DESK 名册⛔ 它（活闸环境没人应答）、80 颗活闸 0 命中、tests/unit 也没钉它的回包形状。R415 给 readAnyText 补浏览器腿时抓到同一族（登记≠被跑过），这颗照旧漏网。修法＝照 readAnyText 那格补假宿主臂（跳目录集／帽／键集三件照真宿主）＋活闸点一次并钉「那一发真到宿主边界＋回包有人读」。",
+      "owner": "tests/_deskhost.cjs ＋ 一颗 r4xx 活闸"
+    },
+    {
+      "id": "#208",
+      "state": "open",
+      "title": "删一夹部件后，**夹外**那张层表里指进来的值仍是死引用：R417 已把目录那一腿的清表补上（`cleanup_doc_table_for_delete` 逐颗走＋回包三颗数改成算出来的＋删不成折回），但那颗主人只清「被删档自己那张表」——别的目录的表把值写成 `../parts/a.djs` 这类相对路径时，删完仍留着引用（文件那一腿同有此病，不是新引入）。修法＝删/清时按层表全集反查一次引用（与 layer_fold 的解析同一颗主人，⛔ 另写一套 resolve）。",
+      "owner": "src-tauri/src/protocol.rs（cleanup_doc_table_for_delete 的射程）"
+    },
+    {
+      "id": "#209",
+      "state": "open",
+      "title": "抹注释那颗谓词还剩两种形状⛔ 认：字符串字面量里的 `//`（会被当注释抹掉）与注释、代码同行混排——`writeSites`／`byteUnits` 那族的普查因此仍可能少看一颗或多看一颗。R434 只换正了顺序（先抹行注释再抹块注释，闭掉了「行注释里的 glob `/*` 吞掉下一颗真写盘」那一格），正件见 `writeSites.test.ts` ⑨。修法＝两侧共用一颗真词法器：Rust 侧的形状已有主人（`shared/rustProd.ts` 的注释／字符串跳块那一族），TS 侧还手搓正则。",
+      "owner": "tests/unit/writeSites.test.ts 的 `stripComments`・`shared/rustProd.ts`（Rust 侧已有的那一半）・名册 `shared/writeSites.json` 的 `_blindSpot` 那格"
+    },
+    {
+      "id": "#210",
+      "state": "open",
+      "title": "读文档／源码的抽取尺⛔ 许假设行尾＝LF：R434 全量那一跑里 `contractSchemas` ⑤ 抽 `docs/CONFIG_PROTOCOL.md` §9.1 的 ```jsonc 代码块交回 0 颗键——那颗档被写成了 CRLF，而正则要的是 `jsonc\\n`。同族形状还躺在 `tauriMirror`（`(?=\\n    DesktopTool \\{)`）与 `extensionHost`（`;\\n`）那几颗抽取里。本批只把自己咬到的那一颗改成 `\\r?\\n`；根治＝读源档共用一颗 `readLf()`（读时统一行尾），并给『档被换成 CRLF 也要照抽』造一颗正件。",
+      "owner": "tests/unit/contractSchemas.test.ts・tests/unit/tauriMirror.test.ts・tests/unit/extensionHost.test.ts 的抽取段（修法＝共用读者，⛔ 各改各的）"
     }
   ]
 }

@@ -17,6 +17,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { RPC_METHODS, RPC_SCHEMAS } from '../../extension/src/dispatch';
 import { declaredTypePaths, type SchemaNode } from '../../shared/apiProbe';
+import { rustProdDomain } from '../../shared/rustProd';   // R434／#206：生产域那颗主人
 
 const roster = JSON.parse(readFileSync('shared/apiRequired.json', 'utf8')) as {
   methods: string[];
@@ -83,8 +84,8 @@ describe('argTypes 名册 ⇔ RPC_SCHEMAS 真身（桌面用户面形状闸的�
   });
 
   it('接线：桌面真吃这张册（`argTypes` 键＋`check_arg_types` 的实参形状判据）', () => {
-    const production = protocol.split('\n#[cfg(test)]')[0] ?? '';
-    expect(production.length, '生产域读空＝切法漂了（那颗 `#[cfg(test)]` 挪了位置先改这里）').toBeGreaterThan(2000);
+    const production = rustProdDomain(protocol);
+    expect(production.length, '生产域读空＝那颗主人（shared/rustProd.ts）没吃到正文').toBeGreaterThan(2000);
     expect(production, '桌面⛔ 再读那颗段＝形状闸只看必填名册').toContain('"argTypes"');
     expect(production, '形状闸⛔ 长在 gate_rpc 上＝写了个⛔ 有人调的判据').toContain('check_arg_types(method, args)');
     expect(production, '判据⛔ 复用那颗主人（第三条线自己写一份＝两壳三套话）').toContain('crate::gates::arg_type_ok(v, ty)');
@@ -110,7 +111,7 @@ describe('argTypes 名册 ⇔ RPC_SCHEMAS 真身（桌面用户面形状闸的�
     });
     expect(offRoster, `这些嵌套路径⛔ 在名册里（桌面那颗 check_arg_types 就验不到它们）：${offRoster.join(' ')}`).toEqual([]);
     /** 接线：四颗读者都改吃深的那一颗判据（写了判据而⛔ 有人调＝第 0 格假绿） */
-    const production = protocol.split('\n#[cfg(test)]')[0] ?? '';
+    const production = rustProdDomain(protocol);
     const tsGate = readFileSync('extension/src/toolRegistry.ts', 'utf8');
     const mcpGate = readFileSync('src-tauri/src/mcpserver.rs', 'utf8');
     expect(tsGate, '扩展壳执行闸⛔ 再走那条深判据＝嵌套又回到只声明').toContain('badTypePaths(');

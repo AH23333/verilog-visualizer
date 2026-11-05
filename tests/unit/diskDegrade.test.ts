@@ -57,9 +57,13 @@ describe('diskGoneMessage：三态实话句，判不出沿用旧通用句＋原�
 describe('批次④ 源码钉：closeGuard 互斥三腿', () => {
   const cg = stripComments(read('src/app/closeGuard.ts'));
   it('开自己前等 quickInput 空闲（冲突框在场⛔ 压第二张 dialog）', () => {
-    expect(cg).toContain('function whenQuickInputIdle(): Promise<void>');
-    expect(cg).toContain('if (!getActiveRequest()) { un(); resolve(); }');
-    expect(cg, '排队腿先等空闲再 openDialog').toContain('await whenQuickInputIdle(); return openDialog(name);');
+    // 锚随主人搬（审查 C2 给这颗加了超时兜底：交回 boolean・超时仍继续弹但要如实说——旧锚「: Promise<void>」
+    // 那一形已不在，判据一颗没松）：主人在场・空闲由 `getActiveRequest` 说・排队腿在 openDialog **之前**吃它。
+    expect(cg, '等空闲那颗主人没了＝排队腿闭眼压第二张 dialog').toContain('export function whenQuickInputIdle(');
+    expect(cg, '空闲判据＝队首结算（getActiveRequest 回 null），⛔ 换成别颗旗').toContain('if (!getActiveRequest())');
+    const waitAt = cg.indexOf('await whenQuickInputIdle();');
+    expect(waitAt, '排队腿⛔ 再不等 quickInput 空闲＝冲突框上压第二张 dialog').toBeGreaterThan(-1);
+    expect(waitAt, '等空闲排到 openDialog 之后＝照样压一张，等个寂寞').toBeLessThan(cg.indexOf('return openDialog(name);'));
   });
   it('dialog 在场标志（消费端＝watch 对账腿让路）', () => {
     expect(cg).toContain('export function isCloseGuardDialogOpen(): boolean { return dialogVisible; }');

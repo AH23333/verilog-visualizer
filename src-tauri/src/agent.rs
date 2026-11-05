@@ -96,11 +96,14 @@ pub fn set_config(args: Value) -> Result<(), String> {
         None => return Err(crate::protocol::errf(
             "BAD_ARGS",
             format!(
-                "host.agentConfig：`backend` 只认名册里那三颗 id（mock／aider／claude），交回的是 {}（名单主人＝shared/agentBackends.json，⛔ 在这里发明第四个名字）。",
+                // R433（在册名字⛔ 手打）：这句旧版写死「那三颗 id（mock／aider／claude）」，而名册早已添第四颗
+                // （opencode，Agent 地基线批①）＝说明书替用户把名单讲旧了一格。名单交回唯一主人现念。
+                "host.agentConfig：`backend` 交回的 {} 不在后端名册里（在册＝{}；名单主人＝shared/agentBackends.json，⛔ 在这里再抄一份名单，也⛔ 为它发明一个新名字）。",
                 match args.get("backend").and_then(|v| v.as_str()) {
                     Some(s) => s,
                     None => "〈缺席〉",
-                }
+                },
+                backends_table().iter().filter_map(|r| r.get("id").and_then(|v| v.as_str())).collect::<Vec<_>>().join("／")
             ),
         )),
     };

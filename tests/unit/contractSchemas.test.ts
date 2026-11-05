@@ -178,7 +178,7 @@ describe('⑤ 说明书⛔ 是第二份真相（R176②）：`docs/CONFIG_PROTOC
   const doc = read('docs/CONFIG_PROTOCOL.md');
   const s91 = doc.indexOf('### 9.1');
   const region = s91 < 0 ? '' : doc.slice(s91, doc.indexOf('### 9.2'));
-  const code = [...region.matchAll(/```jsonc\n([\s\S]*?)```/g)]
+  const code = [...region.matchAll(/```jsonc\r?\n([\s\S]*?)```/g)]
     .map((m) => m[1])
     .join('\n')
     .replace(/\/\/[^\n]*/g, '');   // 抹行注释：那里面是人话⛔ 是会进档的键
@@ -205,8 +205,12 @@ describe('⑤ 说明书⛔ 是第二份真相（R176②）：`docs/CONFIG_PROTOC
     // 那颗 `project.json` 被本格的 `\b(?:…|project|…)\.[a-z]+\b` 当成工具 id 抓红。散文有权点文件名＝这不是正文该被管，
     // 而是这把尺曾比它自己声明的射程更宽。改法＝收窄到 code（⛔ 反过来放宽"示例里可以有野 id"那一档）。
     // 收窄后仍能咬：台架 M92 把示例里那颗 ref 折成 `compile.ghostShow` 就必须红。
+    // ⚠ 域名单挂契约现读（`realPrefixes`），⛔ 在这里抄第二份：旧稿写死那八颗前缀，2026-11-04 `graph.read`
+    //   进账后示例真写出 `graph.ghost` 会被这把尺当成"不是工具 id"放过去＝射程自己缩了一格。
+    //   改法是**只增不减**（宽到契约全部前缀），M92 那一枪照红。
+    const idRe = new RegExp(`\\b(?:${realPrefixes.join('|')})\\.[a-z][A-Za-z]+\\b`, 'g');
     const ids = [...new Set(
-      [...code.matchAll(/\b(?:bindings|circuits|compile|fs|host|project|res|sys)\.[a-z][A-Za-z]+\b/g)].map((m) => m[0]),
+      [...code.matchAll(idRe)].map((m) => m[0]),
     )].sort();
     expect(ids.length, '一颗 id 都没抽到＝尺聋').toBeGreaterThanOrEqual(3);
     const ghost = ids.filter((i) => !api.tools[i]);
@@ -217,11 +221,14 @@ describe('⑤ 说明书⛔ 是第二份真相（R176②）：`docs/CONFIG_PROTOC
       expect(code.includes(`"${dead}"`), `§9.1 示例又写回 "${dead}": ＝旧稿复活`).toBe(false);
     }
   });
-  it('§9.2 那句"id 词表封闭"的名单 == 契约现读八域（第五向：文档自己也要对）', () => {
+  it('§9.2 那句"id 词表封闭"的名单 == 契约现读那组域（第五向：文档自己也要对）', () => {
     const m = /domain 词表封闭 `\{([^}]*)\}`/.exec(doc.slice(doc.indexOf('## 9.'), doc.indexOf('## 10.')));
     expect(m, '文档里那句"domain 词表封闭"没抓到＝那颗措辞漂了，本格要跟着改').not.toBeNull();
     const listed = (m?.[1] ?? '').split(',').map((x) => x.trim()).filter(Boolean).sort();
-    expect(listed.length, '句子里的域名单是空＝尺聋').toBe(8);
+    // ⚠ 颗数挂主人，⛔ 在尺里钉第二份：旧稿这里写死 `toBe(8)`＝契约域数的抄件，2026-11-04 `graph.read` 进账后
+    //   文档跟着契约改成九颗反而红（抄件先烂的那一族，本档文件头说的就是它）。改钉「与契约现读同数」：
+    //   名单空／缺一颗／多一颗都照样红（下面那颗 toEqual 逐颗比名字，本格量数量）。
+    expect(listed.length, '句子里的域名单颗数与契约现读不同＝尺聋或有人抄了上一批散文').toBe(realPrefixes.length);
     expect(listed, `文档写的是 {${m?.[1]}}`).toEqual(realPrefixes);
   });
   it('文档里凡是「全册 N 颗／tools N 颗」的名册颗数 == 契约现读（R198 自打：三处散文抄了颗过期的 53）', () => {

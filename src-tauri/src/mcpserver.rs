@@ -3246,10 +3246,19 @@ fn self_check(root: &Path, args: &Value) -> Value {
     for n in &grants.notes {
         findings.push(format!("授权档案 .vv/api.grants.json：{n}"));
     }
+    // R434／#204：那份档**在场而读不动**是第三种下落——⛔ 让它只活在 `override.readError` 那一格里等有人点开。
+    // 这一句进 findings 与 verdict＝agent 问自检时拿得到"你以为的收窄这轮没生效"，而不是一句"没那份档"。
+    if let Some(re) = &fold.read_error {
+        findings.push(format!("工程 .vv/api.json 读不出来（{re}）＝这一枪按默认账走：工程写下的收窄⛔ 生效"));
+    }
+    if let Some(re) = &grants.read_error {
+        findings.push(format!("授权档案 .vv/api.grants.json 读不出来（{re}）＝这一枪当作没有档案闸：工程写下的授权⛔ 生效"));
+    }
     if !exists {
         findings.push("审计通道未开户（工程 .vv/audit/ 无当日档）＝调用不留账，事后无从查证".to_string());
     }
-    let verdict = if !registered_off_contract.is_empty() || !fold.rejects.is_empty() || !grants.notes.is_empty() || !exists { "attention" } else { "ready" };
+    let verdict = if !registered_off_contract.is_empty() || !fold.rejects.is_empty() || !grants.notes.is_empty()
+        || fold.read_error.is_some() || grants.read_error.is_some() || !exists { "attention" } else { "ready" };
     // 可选 probe：与 sys.describeTool 同一把尺（gates::probe），⛔ 第二遍判序
     let probe_out = args.get("probe").and_then(|p| p.get("tool")).and_then(|x| x.as_str()).map(|tool| {
         let dt = DESKTOP_TOOLS.iter().find(|d| d.id == tool);
@@ -6958,6 +6967,20 @@ mod tests {
         assert_eq!(d3["verdict"], json!("attention"), "生效账关了在册工具＝真故障级，必须响");
         assert!(d3["findings"].as_array().unwrap().iter().any(|f| f.as_str().unwrap_or("").contains("sys.listTools")),
             "findings 要点名到那颗：{:?}", d3["findings"]);
+        // ④ 那份档**在场而读不动**（这里让它是一颗目录＝一发⛔ 是 NotFound 的读失败）：自检⛔ 说"没那份档"，
+        //    要说得出"这一枪按默认账走：工程写下的收窄⛔ 生效"——#204 那颗 fail-open 谎言的上屏出口。
+        let unread = root.join(".vv").join("api.json");
+        std::fs::remove_file(&unread).unwrap();
+        std::fs::create_dir(&unread).unwrap();
+        let v4: Value = serde_json::from_str(&handle_line(&root, r#"{"id":7,"tool":"sys.selfCheck"}"#, &mut fake(true))).unwrap();
+        let d4 = &v4["result"];
+        assert_eq!(d4["override"]["present"], json!(true), "它确实在盘上——第三态⛔ 是缺席");
+        assert!(d4["override"]["readError"].is_string(), "第三态要交出事实串：{}", d4["override"]);
+        assert_eq!(d4["override"]["narrowed"], json!(false), "读不动＝那份收窄这轮没生效");
+        assert_eq!(d4["verdict"], json!("attention"), "用户写给 agent 的防线静默失效＝必须响，⛔ 报 ready");
+        assert!(d4["findings"].as_array().unwrap().iter().any(|f| f.as_str().unwrap_or("").contains("读不出来")),
+            "findings 要说出口这一枪走的是默认账：{:?}", d4["findings"]);
+        std::fs::remove_dir(&unread).unwrap();
         std::fs::remove_dir_all(&root).ok();
     }
 

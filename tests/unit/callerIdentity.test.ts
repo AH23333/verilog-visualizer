@@ -62,8 +62,13 @@ describe('R225／#163：执行线身份由传输层钉死（UI 豁免的前提�
 
   it('④桌面 MCP 执行线⛔ own-UI 豁免：要点头就直问人（桥那侧永远⛔ "自己人"）', () => {
     const src = read(`${TAURI_DIR}/mcpserver.rs`);
-    const i = src.indexOf('if dt.requires_approval {');
+    // R432 把这一行的档位从静态 `dt.requires_approval` 换成生效契约那颗（`gates::approval_required`）；
+    // 锚跟着搬到那颗 helper 的调用点＋`if needs_approval {`——静态那颗⛔ 再当现行判据（工程加严必须问人）。
+    const gate = src.indexOf('crate::gates::approval_required(&contract, &tool, dt.requires_approval)');
+    expect(gate, '档位没吃生效契约＝工程 `.vv/api.json` 那句「这颗也要点头」在桌面又没人读了').toBeGreaterThan(0);
+    const i = src.indexOf('if needs_approval {');
     expect(i, '审批段锚失踪＝本尺的锚要跟着改（审批搬哪去了？）').toBeGreaterThan(0);
+    expect(gate < i, '档位算出来⛔ 接着问人＝那颗 helper 的调用点跑到审批段之后（闸空转）').toBe(true);
     const seg = src.slice(i, i + 260);
     expect(seg).toContain('host.approval(');
     expect(seg, '桥那侧长出了"自己人免批"＝浮卡可被绕过').not.toMatch(/is_own_ui|interactive/);

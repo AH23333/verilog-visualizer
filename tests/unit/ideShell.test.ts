@@ -60,6 +60,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { publishConfigProblems, clearConfigProblems, snapshotConfigProblems, subscribeConfigProblems } from '../../src/app/configProblems';   // R417：活账单例真跑（用完收尾——⛔ 留脏账给别家 describe）
 import { buildThemeCss, monacoThemeData, THEME_TOKENS, LEGACY_ALIASES } from '../../src/app/themeTokens';   // 批次 A-1：token registry 契约真跑（纯函数——⛔ 依赖 DOM）
+import { rustProdDomain } from '../../shared/rustProd';   // R434／#206：生产域那颗主人（mcpserver／main 那种交错档⛔ 再读没正文）
 
 const REPO = join(__dirname, '..', '..');
 const read = (p: string): string => {
@@ -74,9 +75,9 @@ const stripComments = (src: string): string => src.replace(/\/\*[\s\S]*?\*\//g, 
 
 describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观感・推翻重做）', () => {
   const rs = read('src-tauri/src/main.rs');
-  const rsProd = rs.split('\n#[cfg(test)]')[0];
+  const rsProd = rustProdDomain(rs);
   const rsCode = stripComments(rsProd);
-  const protoProd = read('src-tauri/src/protocol.rs').split('\n#[cfg(test)]')[0];
+  const protoProd = rustProdDomain(read('src-tauri/src/protocol.rs'));
   const conf = JSON.parse(read('src-tauri/tauri.conf.json'));
   const home = read('src/app/Home.tsx');
   const shell = read('src/app/IdeShell.tsx');
@@ -105,9 +106,22 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(rsProd, '窗口控制 command 本体（三颗操作各答各的错）').toContain('#[tauri::command]\nfn vvh_window_control(window: tauri::WebviewWindow, op: String) -> Result<(), String> {');
     expect(rsProd, '三颗操作的分发（minimize/maximize[含还原]）').toContain('"minimize" => window.minimize()');
     expect(rsProd).toContain('"close" => window.close()');
-    // 七颗一起挂进 handler 名册（挂了 command 而忘进 generate_handler＝按钮点了没反应）。
-    // Agent 地基线批①加员两颗（agent_oc_reply/agent_oc_abort＝opencode 审批应答与真停止，本体在 agent_oc.rs）。
-    expect(rsProd, '挂进 handler 名册').toContain('generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control, swap_project_root, agent_oc::agent_oc_reply, agent_oc::agent_oc_abort]');
+    // 挂进 handler 名册那颗⛔ 再钉名单字面（R413 给 DESK_LOCAL_RPC 去化石是同一课，这次轮到自己：
+    // Agent 地基线批②添了 checkpoints/rewind/models 三颗，七颗字面尾巴当场变红——而尺本来要问的是
+    // 「定义了的名字全挂进名册」，字面把它错变成"名单不许再加东西"，每次加员都得先来改尺）。
+    // 两头各问各的：① 三档里每颗 #[tauri::command] 定义都在名册里（漏挂＝那颗入口点了没反应）；
+    // ② 名册里每颗名字都真有定义（过期登记）。颗数下限针：⛔ 正则失配⇒两边都空⇒相等⇒绿。
+    const cmdNames = (src: string) => [...src.matchAll(/#\[tauri::command(?:\([^\)]*\))?\]\s*(?:pub\s+)?(?:async\s+)?fn\s+([a-z_0-9]+)/g)].map((m) => m[1]);
+    const handlerNames = (src: string) => {
+      const m = /generate_handler!\[([^\]]*)\]/.exec(src);
+      return m ? m[1].split(',').map((x) => x.trim().replace(/^[A-Za-z_0-9]+::/, '')).filter(Boolean) : [];
+    };
+    const definedCmds = [...cmdNames(rsProd), ...cmdNames(rustProdDomain(read('src-tauri/src/agent_oc.rs'))), ...cmdNames(protoProd)];
+    const handlerList = handlerNames(rsCode);
+    expect(handlerList.length, '名册抽取失败（generate_handler 形状变了要同步改本闸）').toBeGreaterThanOrEqual(10);
+    expect(definedCmds.length, 'command 定义抽取失败（属性/可见性写法变了要同步改本闸）').toBeGreaterThanOrEqual(10);
+    expect(definedCmds.filter((n) => !handlerList.includes(n)), '定义了却⛔ 挂进 handler 名册＝那颗入口点了没反应').toEqual([]);
+    expect(handlerList.filter((n) => !definedCmds.includes(n)), '名册挂了⛔ 不存在的 command（过期登记＝这轮名单在说谎）').toEqual([]);
     // command 面 ⛔ 混进 RPC 名册（名册是两壳镜像的对账锁——桌面本地窗操作进名册＝VS Code 那头被迫答"不支持"）。
     for (const c of ['vvh_open_project', 'vvh_recent_projects', 'vvh_window_control', 'agent_oc_reply', 'agent_oc_abort']) {
       expect(protoProd.includes(c), `${c} 混进了 protocol.rs 的 RPC 名册`).toBe(false);
@@ -917,7 +931,7 @@ describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘
  */
 describe('R371／#202：⑪ watch 事件链（外部改盘→壳自动刷新）＋\\?\\ verbatim 正主修', () => {
   const rs = read('src-tauri/src/main.rs');
-  const rsProd = rs.split('\n#[cfg(test)]')[0];
+  const rsProd = rustProdDomain(rs);
   const rsCode = stripComments(rsProd);
   const cargoToml = read('src-tauri/Cargo.toml');
   const shell = read('src/app/IdeShell.tsx');

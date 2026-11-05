@@ -140,12 +140,24 @@ pub fn shadow_commit(root: &Path, message: &str) -> Result<String, String> {
 pub fn capture_tree(root: &Path) -> Result<String, String> {
     fs::create_dir_all(root.join(".vv")).map_err(|e| format!(".vv 目录建不成：{e}"))?;
     // 排除两道的第一道：pathspec 排除 .vv（⛔ 快照网/审计/名册进影子＝盘洞＋自己咬尾巴）
-    git(root, &["add", "-A", "--", ".", ":(exclude).vv"], true)?;
+    git(root, &["add", "-A", "--", ".", ":(exclude).vv"], true).map_err(|e| explain_add_failure(&e))?;
     let tree = git(root, &["write-tree"], true)?;
     if tree.is_empty() {
         return Err("git write-tree 交回空树 sha".to_string());
     }
     Ok(tree)
+}
+
+/// `git add -A` 失败里有一种⛔ 是"打字错"，而是一种是**结构性拿不到**：这颗工程所在的目录被上层 git
+/// 仓库的 ignore 规则整颗挡住（R434 现读：本仓官方跑批把 TEMP 指到 `.tmpbuild`——正是这种现场，
+/// 而 git 交回的只有 advice 三行）。那句话对读者是坏的：他分不清"影子链没记上"与"回退全没了"。
+/// ⇒ 点名是谁挡的＋说清哪张网还在兜＋给出能做的下一步；其它失败照原样把 git 的话交回（⛔ 折成一句"检查点没记上"）。
+fn explain_add_failure(raw: &str) -> String {
+    if raw.contains("ignored by one of your .gitignore") {
+        format!("{raw}——影子检查点捕不到这棵工作树：这颗工程所在的目录被上层 git 仓库的 ignore 规则整颗挡住（git ⛔ 把它纳入索引）。工程内写面照旧由快照网（`.vv/snapshots`）兜，退版走 listSnapshots／restoreSnapshot；要把 agent 改动的影子链也拿上＝把工程移出被忽略的那颗目录（或改上层 `.gitignore`）再重开。")
+    } else {
+        raw.to_string()
+    }
 }
 
 /// 把工作树盖回某颗树（sha＝commit 或 tree）：read-tree（临时索引）→ checkout-index -fa
@@ -279,6 +291,17 @@ mod tests {
         let p = std::env::temp_dir().join(format!("vvcp-{}-{}", tag, std::process::id()));
         let _ = fs::remove_dir_all(&p);
         fs::create_dir_all(&p).unwrap();
+        p
+    }
+
+    /// 「git 说这里拿不到仓库账」那一支的现场。⚠ 这一格⛔ 能拿"temp 里的空目录"当现场：本仓的 TEMP（`.tmpbuild`）
+    /// 连整棵工作区都住在**上层** git 仓库里（R434 现读：`D:\Visual Studio Code\Something\.git` 在场），空目录那发会被
+    /// 上层仓库替答——`rev-parse` 回 true ⇒ 一直走到 `git add` 才撞 ignore advice（＝上一版这一格偶发炸的真因）。
+    /// 桩＝就地造一颗坏 `.git` 文件：git 的向上搜索到此为止并报"not a git repository"，走的正是产品里那一支。
+    /// （同形写法在 `mcpserver.rs` 的回退点那格早已用过：`fs::write(base.join(".git"), "this is not a gitdir line")`。）
+    fn island_without_repo(tag: &str) -> PathBuf {
+        let p = tmp(tag);
+        fs::write(p.join(".git"), "this is not a gitdir line").unwrap();
         p
     }
 
@@ -421,9 +444,29 @@ mod tests {
     #[test]
     fn non_git_project_degrades_readably() {
         if !have_git() { eprintln!("git 不在 PATH，跳过"); return; }
-        let root = tmp("nogit");
+        let root = island_without_repo("nogit");
         let err = shadow_commit(&root, "cp").unwrap_err();
-        assert!(err.contains("不在 git 仓库"), "非 git 要给可读 why：{err}");
+        assert!(err.contains("不在 git 仓库"), "拿不到仓库账要给可读 why：{err}");
         let _ = fs::remove_dir_all(&root);
+    }
+
+    /// 结构性拿不到那一脸（R434 现读）：工程所在目录被**上层**仓库的 ignore 规则整颗挡住——`rev-parse` 说
+    /// "在仓库里"，而 `git add` 当场拒。本仓自己就是这种现场（官方跑批把 TEMP 指到 `.tmpbuild`＝被 ignore）。
+    /// 判据＝那句 why 既要点名"被上层 ignore 挡住"，也要说清**快照网还在兜**——只念 git 的 advice＝读者以为回退全没了。
+    #[test]
+    fn ignored_project_says_which_net_still_catches() {
+        if !have_git() { eprintln!("git 不在 PATH，跳过"); return; }
+        let outer = tmp("ignouter");
+        let inner = outer.join("inner");
+        fs::create_dir_all(&inner).unwrap();
+        git_ok(&outer, &["init", "-q"]);
+        git_ok(&outer, &["config", "user.email", "vv@test"]);
+        git_ok(&outer, &["config", "user.name", "vv"]);
+        fs::write(outer.join(".gitignore"), "inner/\n").unwrap();
+        fs::write(inner.join("a.v"), "A1").unwrap();
+        let err = shadow_commit(&inner, "cp").unwrap_err();
+        assert!(err.contains("被上层 git 仓库的 ignore 规则整颗挡住"), "ignore 脸要说清是谁挡的：{err}");
+        assert!(err.contains("快照网") && err.contains("restoreSnapshot"), "同一句里要交代哪张网还在兜、退版问谁：{err}");
+        let _ = fs::remove_dir_all(&outer);
     }
 }

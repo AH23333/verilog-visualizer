@@ -1811,12 +1811,17 @@ pub(crate) fn check_config_text_at(root: &Path, args: &Value) -> Result<Value, S
 /// ⛔ `.wait()`：与 R212 同款——explorer 退出码不可信（成功也常回 1），只看 spawn 成不成。
 /// R324／#193①：explorer 那半交 `fx.open_path`（成对尺里＝记录器），成功支无头可测。
 pub(crate) fn jump_to_source_at(root: &Path, args: Value, fx: &SpawnFx) -> Result<Value, String> {
-    let file = args.get("file").and_then(|v| v.as_str())
+    let raw = args.get("file").and_then(|v| v.as_str())
         .filter(|s| !s.trim().is_empty())
         .ok_or_else(|| errf("BAD_ARGS", "jumpToSource 缺 file 实参（契约 required）"))?;
-    let path = root.join(file);
+    // R433（路径分域那颗，与 39b37bd／R414 同族）：本臂此前把调用方给的 `file` **原样** `root.join`——
+    // Windows 上带盘符或绝对路径那颗会把 base 整颗顶掉，`..` 也照穿，于是"跳到源码"＝
+    // "用系统默认程序打开工程外任何一颗文件"（同族的 readSource／openDoc／revealPath／删改拷六臂都走
+    // `api_rel`，只有这一颗漏了＝路径规则的第二真源）。判据交回现成那颗，⛔ 在这里另写一套折法。
+    let rel = api_rel(raw)?;
+    let path = root.join(&rel);
     if !path.is_file() {
-        return Err(errf("NOT_FOUND", format!("jumpToSource：{file} 在工程里找不到")));
+        return Err(errf("NOT_FOUND", format!("jumpToSource：{rel} 在工程里找不到")));
     }
     // explorer 的实参里正斜杠会被当开关符（R212 踩过）——统一折反斜杠；⛔ /select，这颗是打开文件本身。
     (fx.open_path)(&path.to_string_lossy().replace('/', "\\"))
@@ -4661,6 +4666,20 @@ fn migrate_doc_table_for_rename(root: &Path, from: &str, to: &str) -> Result<Doc
     Ok(DocTableMigr { moved: moved.len(), relinked, roles: roles_moved })
 }
 
+/// 清表清了、档却删不成时把动过的绑定表**逐颗折回原样**（R433：目录那一腿与文件那一腿共用这一句纪律，
+/// 一颗 helper 而⛔ 两处各写一遍——两处各写＝改一处忘另一处＝"半途态"从一处溜回来）。
+/// 折不动的那几颗把原因接回去（⛔ 假装收回来了：账上没落字＝下一任读者以为退得回）。
+fn restore_meta_tables(root: &Path, originals: &mut Vec<(PathBuf, Value, serde_json::Map<String, Value>)>) -> Option<String> {
+    let mut notes: Vec<String> = Vec::new();
+    while let Some((table_path, mut obj, bindings)) = originals.pop() {
+        obj["bindings"] = Value::Object(bindings);
+        if let Err(e) = write_json(root, &table_path, &obj) {
+            notes.push(format!("{}（{e}）", table_path.to_string_lossy()));
+        }
+    }
+    if notes.is_empty() { None } else { Some(format!("另外 {} 颗绑定表没折回去——重试整枪即可收敛", notes.len())) }
+}
+
 /// deletePath 的清表：本档条目摘除＋同表值引用写空（读侧取消那一条）。回 (摘了几条, 取消了几条, 0/1 角色条目)。
 fn cleanup_doc_table_for_delete(root: &Path, rel: &str) -> Result<(usize, usize, usize), String> {
     let dir = dir_rel_of(rel);
@@ -5032,19 +5051,17 @@ fn delete_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
         let is_doc = ext_of(&rel) == "djs";
         // R373 加固（QC 在册收敛窗口）：清表先于删档——删档那一腿失败（快照写不成等）时把表按删前
         // 原样折回，文件与绑定一起保持原状（真回滚，⛔ 只剩"表清了档还在"的半途态）。
-        let original_table = if is_doc { load_meta_table(root, &dir_rel_of(&rel))? } else { None };
-        let original_bindings = original_table.as_ref().map(|(_, _, b)| b.clone());
+        // R433：原样收进一份 Vec（目录那一腿同一条纪律，两颗分支共用 `restore_meta_tables`＝一句主人）。
+        let mut originals: Vec<(PathBuf, Value, serde_json::Map<String, Value>)> = Vec::new();
+        if is_doc {
+            if let Some(orig) = load_meta_table(root, &dir_rel_of(&rel))? { originals.push(orig); }
+        }
         let (removed, killed, role_gone) = if is_doc { cleanup_doc_table_for_delete(root, &rel)? } else { (0, 0, 0) };
         let seq = match crate::snapshots::delete_with_snapshot(root, &path) {
             Ok(seq) => seq,
             Err(e) => {
                 let mut why = format!("deletePath 没删：留档写不成（{e}）——盘上原封不动");
-                if let (Some((table_path, mut obj, _)), Some(bindings)) = (original_table, original_bindings) {
-                    obj["bindings"] = Value::Object(bindings);
-                    if let Err(re) = write_json(root, &table_path, &obj) {
-                        why.push_str(&format!("；另外绑定表没折回去（{re}）——重试整枪即可收敛"));
-                    }
-                }
+                if let Some(note) = restore_meta_tables(root, &mut originals) { why.push_str(&format!("；{note}")); }
                 return Err(errf("HANDLER_ERROR", why));
             }
         };
@@ -5075,12 +5092,48 @@ fn delete_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
             "deletePath 没删：目录合计 {total_bytes} 字节超过删前留档帽 {DELETE_SNAPSHOT_BYTES_CAP}——先手动清大件再删，⛔ 删了没档")));
     }
     let rels: Vec<PathBuf> = files.iter().map(|(r, _)| PathBuf::from(r)).collect();
-    let seq = if files.is_empty() {
-        fs::remove_dir_all(&path).map_err(|e| errf("HANDLER_ERROR", format!("deletePath 没删：{rel}（{e}）")))?;
-        None
+    // R433（目录那一腿的「绑定不孤儿」补齐）：文件那一腿是"先清表→再删档→删不成把表折回"，而这一腿
+    // 此前**只数不折**——删掉一夹部件后，夹外那些表的值还指着夹里那几颗 `.djs`（读侧留着死引用），
+    // 而回包把 `rebound`/`relinked` 写成**字面 0** ＝把"我根本没算"报成"算过了，答案是零"。
+    // 现在走同一条纪律：同一张表只留一份原样（一夹多颗 `.djs` 共用一张表），清一颗记一颗，删不成逐颗折回。
+    let mut originals: Vec<(PathBuf, Value, serde_json::Map<String, Value>)> = Vec::new();
+    let mut seen_tables: Vec<PathBuf> = Vec::new();
+    let (mut rebound, mut relinked, mut roles_gone) = (0usize, 0usize, 0usize);
+    for (r, _) in files.iter().filter(|(r, _)| ext_of(r) == "djs") {
+        if let Some(orig) = load_meta_table(root, &dir_rel_of(r))? {
+            if !seen_tables.iter().any(|p| p == &orig.0) {
+                seen_tables.push(orig.0.clone());
+                originals.push(orig);
+            }
+        }
+        match cleanup_doc_table_for_delete(root, r) {
+            Ok((b, k, g)) => { rebound += b; relinked += k; roles_gone += g; }
+            Err(e) => {
+                let mut why = format!("deletePath 没删：清表那一腿炸了（{e}）——盘上原封不动");
+                if let Some(note) = restore_meta_tables(root, &mut originals) { why.push_str(&format!("；{note}")); }
+                return Err(errf("HANDLER_ERROR", why));
+            }
+        }
+    }
+    // 两支各说一句为什么（空夹＝真删；有档＝先留档再删，留档写不成＝整单不动）。⛔ 在这里各 wrap 一次
+    // `errf`：Err 的码前缀由**出口那一次**统一加（双壳漂移闸咬"每颗 Err 都带机读码"）。
+    let tree = !files.is_empty();
+    let seq = match if tree {
+        crate::snapshots::delete_tree_with_snapshot(root, &path, &rels).map(|s| Some(s))
     } else {
-        Some(crate::snapshots::delete_tree_with_snapshot(root, &path, &rels)
-            .map_err(|e| errf("HANDLER_ERROR", format!("deletePath 没删：留档写不成（{e}）——盘上原封不动")))?)
+        fs::remove_dir_all(&path).map(|_| None)
+    } {
+        Ok(s) => s,
+        Err(e) => {
+            // 删不成＝档还在盘上，那刚清过的每颗表都⛔ 留在"清了但档还在"的半途态（与文件那一腿同一条纪律）。
+            let mut why = if tree {
+                format!("deletePath 没删：留档写不成（{e}）——盘上原封不动")
+            } else {
+                format!("deletePath 没删：{rel}（{e}）")
+            };
+            if let Some(note) = restore_meta_tables(root, &mut originals) { why.push_str(&format!("；{note}")); }
+            return Err(errf("HANDLER_ERROR", why));
+        }
     };
     let touched_djs = files.iter().any(|(r, _)| ext_of(r) == "djs");
     let touched_table = files.iter().any(|(r, _)| r.ends_with(META_FILE));
@@ -5092,7 +5145,9 @@ fn delete_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
     }
     let mut out = json!({
         "path": rel, "removed": { "files": files.len(), "dirs": dirs },
-        "snapshot": seq, "rebound": 0, "relinked": 0,
+        // R433：这三颗从此是**算出来的**（旧版写死 0/0＝"我没清表"被报成"清了，答案是零"；
+        // 键集与文件那一腿对齐，`rolesRemoved` 一并交回——回包形状由 `shared/desktopReplyFaces.json` 那把尺咬）。
+        "snapshot": seq, "rebound": rebound, "relinked": relinked, "rolesRemoved": roles_gone,
     });
     if seq.is_none() {
         out["snapshotWhy"] = json!("目录里没有可留档的文件（空目录/纯夹）——没有上一版可留");
@@ -6764,6 +6819,27 @@ mod write_tests {
     //      那串指回工程根本身），一路走进删树机械，只靠 walk_subtree 报错才没端掉整棵工程；
     //      而且把调用方的实参错报成"工具内部炸了"＝R177 那一族的错归因。⇒ 现在 `api_rel` 当场 BAD_ARGS。
     //   ③ `path:""`   → `[API_BAD_ARGS] 路径实参为空` ✓ 原本就有。
+    // R433（目录那一腿的「绑定不孤儿」＋回包那三颗数⛔ 再写死）：旧形状删掉一夹部件后，夹里那颗表
+    // 原封不动——`b.djs::j → a.djs` 这种引用还指着已删的档，而回包 `"rebound": 0, "relinked": 0`
+    // 把"我根本没清"报成"清了，答案是零"（本仓最坏那一族：报成功而什么都没做）。
+    #[test]
+    fn delete_path_folder_folds_the_tables_inside_it_and_reports_the_real_counts() {
+        let root = std::env::temp_dir().join(format!("vv-dirdel-{}-{}", std::process::id(), crate::audit::trace_id()));
+        std::fs::create_dir_all(root.join("parts")).unwrap();
+        std::fs::write(root.join("parts/a.djs"), "{\"cells\":[]}").unwrap();
+        std::fs::write(root.join("parts/b.djs"), "{\"cells\":[]}").unwrap();
+        std::fs::write(root.join("parts/.verilogviz.json"),
+            r#"{"bindings":{"a.djs::i":"b.djs","b.djs::j":"a.djs"},"roles":{"a.djs":"part"}}"#).unwrap();
+        let push = |_op: &str| {};
+        let out = delete_path_at(&root, &push, json!({ "path": "parts" })).unwrap();
+        assert_eq!(out["rebound"], json!(2), "两颗本档条目要跟着档走：{out}");
+        assert_eq!(out["relinked"], json!(1), "同表里指过来的那颗值要写空（读侧取消）：{out}");
+        assert_eq!(out["rolesRemoved"], json!(1), "角色条目跟着摘（a.djs 在册是部件）：{out}");
+        assert_eq!(out["removed"]["files"], json!(3), "夹里三颗文件（两颗 .djs＋那张表）：{out}");
+        assert!(!root.join("parts").exists(), "档真删了");
+        let _ = fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn delete_path_refuses_naming_the_project_root_itself() {
         let root = std::env::temp_dir().join(format!("vv-delroot-{}-{}", std::process::id(), crate::audit::trace_id()));
