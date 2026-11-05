@@ -76,7 +76,10 @@ export function makeTranslator(opts = {}) {
     const r = r0.replace(/\\/g, '/');
     return r || path.basename(s);
   };
-  let lastText = '';                        // 上一颗 text part 的累计文（delta 缺席时的降级 diff 源）
+  // 每颗 text part 的累计文按 partId 分键（delta 缺席时的降级 diff 源）——审查线 P2-3 实锤：
+  // 工具 part 插进来后，续答的 text part 是新 partId，单串旧账跟它的全量文本前缀对不上＝
+  // 「diff 不出⇒吞」＝用户看不见后半截回答。id 缺席的降级键＝messageID+type（老形状兼容）。
+  const lastTextByPart = new Map();
   const ctx = { sessionId: '' };
 
   /** diff 对时序的妥协：session.diff 可能晚于 tool completed——completed 先挂账，diff 到了找补。 */
@@ -110,13 +113,16 @@ export function makeTranslator(opts = {}) {
       const role = roles.get(String(part.messageID ?? ''));
       if (role === 'user') return out;
       if (part.type === 'text') {
-        // 流式出字主干：delta 在场直发；缺席＝全量更新 ⇒ 与累计文 diff 出增量（diff 不出＝吞，⛔ 重发整段）。
+        // 流式出字主干：delta 在场直发；缺席＝全量更新 ⇒ 与**本 part** 累计文 diff 出增量
+        // （diff 不出＝吞，⛔ 重发整段；累计文按 partId 分键——见 lastTextByPart 注）。
+        const key = String(part.id ?? `${String(part.messageID ?? '')}:text`);
+        const prev = lastTextByPart.get(key) ?? '';
         if (typeof p.delta === 'string' && p.delta) {
-          lastText += p.delta;
+          lastTextByPart.set(key, prev + p.delta);
           out.push({ type: 'text', text: p.delta });
-        } else if (typeof part.text === 'string' && part.text.length > lastText.length && part.text.startsWith(lastText)) {
-          const inc = part.text.slice(lastText.length);
-          lastText = part.text;
+        } else if (typeof part.text === 'string' && part.text.length > prev.length && part.text.startsWith(prev)) {
+          const inc = part.text.slice(prev.length);
+          lastTextByPart.set(key, part.text);
           if (inc) out.push({ type: 'text', text: inc });
         }
         return out;
@@ -249,7 +255,7 @@ export function makeTranslator(opts = {}) {
   }
 
   /** 轮次切换复位：新 prompt 清上轮残留（⛔ 跨轮串味）。 */
-  function resetRound() { seenToolCalls.clear(); pendingEdits.clear(); lastText = ''; }
+  function resetRound() { seenToolCalls.clear(); pendingEdits.clear(); lastTextByPart.clear(); }
 
   return { ctx, translate, flushPending, resetRound };
 }
