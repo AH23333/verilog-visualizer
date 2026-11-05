@@ -523,6 +523,12 @@ export function formatContextBlock(ctx) {
   return { block, summary: summary.join('・') };
 }
 
+/** 进程树收口（审查线 P1-1）：server 挂模块级＝所有出口都能带着它走——fail／shutdown／
+ *  stdin EOF（Rust 一死 stdin 就合）／自举炸。exe 没了而 opencode serve 当孤儿留盘＝
+ *  端口占着、会话锁着；头注「随进程树收」的 sidecar 半兑现于此（Rust 那半＝Job Object）。 */
+let server = null;
+function killTree() { try { server?.kill(); } catch { /* 没起过/已死 */ } }
+
 async function main() {
   const args = parseArgs(process.argv);
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -532,14 +538,13 @@ async function main() {
   // ＝「聊天窗是哑的」的又一形，r423 真机批实锤）。
   const tr = makeTranslator({ rootDir: cwd });
   let busy = false;
-  const fail = (msg) => { emit(tagSession({ type: 'error', message: msg }, tr.ctx.sessionId)); process.exit(1); };
+  const fail = (msg) => { emit(tagSession({ type: 'error', message: msg }, tr.ctx.sessionId)); killTree(); process.exit(1); };
 
   const bin = resolveOpencodeBin({ repoRoot });
   const port = await findFreePort();
   const baseUrl = `http://127.0.0.1:${port}`;
   const config = buildOpencodeConfig({ cwd, nodeBin: args.nodeBin, mcpBridge: args.mcpBridge });
 
-  let server;
   try {
     server = spawn(bin, ['serve', '--hostname', '127.0.0.1', '--port', String(port)], {
       cwd,
@@ -628,6 +633,9 @@ async function main() {
   }, 300).unref();
 
   const rl = readline.createInterface({ input: process.stdin });
+  // stdin EOF＝Rust 死了（窗口关/崩溃/被 Job 收）——「随进程树收」的这半：带着 server 一起走，
+  // ⛔ 留孤儿 serve 占口（审查线 P1-1；stdout 这行 best-effort——没人看也要把 server 收了）。
+  rl.on('close', () => { killTree(); process.exit(1); });
   rl.on('line', (line) => {
     const t = line.trim();
     if (!t) return;
@@ -681,6 +689,7 @@ async function main() {
             emit(tagSession({ type: 'error', message: `会话回滚失败：${e.message ?? e}`, context: 'revert' }, ''));
           }
         } else if (cmd.cmd === 'shutdown') {
+          killTree();
           process.exit(0);
         }
       } catch (e) {
@@ -724,6 +733,7 @@ async function main() {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((e) => {
     process.stdout.write(JSON.stringify({ sessionId: '', type: 'error', message: `sidecar 自举失败：${e.message ?? e}` }) + '\n');
+    killTree();   // 自举炸也要收（审查线 P1-1：没 fail 到的意外支不许留孤儿）
     process.exit(1);
   });
 }
