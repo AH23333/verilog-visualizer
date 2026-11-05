@@ -302,21 +302,35 @@ fn write_running(line: &str) -> Result<(), String> {
     write_locked(&mut guard, line)
 }
 
+/// 块⑤：context 注「最近改动」段（纯函数）：stat 空/缺席＝原样交回（段缺席＝诚实，⛔ 编「无改动」）。
+pub fn with_recent_changes(mut ctx: Value, stat: Option<&str>) -> Value {
+    if let Some(s) = stat {
+        if !s.trim().is_empty() {
+            ctx["recentChanges"] = Value::String(s.to_string());
+        }
+    }
+    ctx
+}
+
 /// agent.rs 的 Opencode 臂入口：每轮 prompt＝ensure＋**记检查点**＋写一行（⛔ 阻塞 RPC——与 agent::run 同款 detach）。
 /// 批②第二块：检查点必须抢在这轮发话**之前**落（影子罩的是「这轮之前的工作树」——agent 的
 /// 编辑与 bash 的副作用都在其后）。影子/名册失败**不拦发话**（发话的权利比记账重要），
 /// 但 why 记进名册＋日志喊出来（⛔ 静默——回滚时才说没有检查点＝迟到的谎）。
+/// 块⑤：`args.context`（前端工作现场：当前文件/选区/工程树）在场 ⇒ 影子落定后补「最近改动」
+/// 段（上一颗带 sha 检查点 → 新影子＝上一轮净账）随行；缺席（前端开关关）＝原样发——
+/// 开关的唯一主人在前端（⛔ 这里硬塞＝用户关了还被带数据）。
 pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     let session_id = args.get("sessionId").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let prompt = args.get("prompt").and_then(|v| v.as_str()).unwrap_or("").to_string();
     // 面板模型框的那颗（agent.rs 注入；空＝sidecar 走它自己的解析序）
     let model = args.get("ocModel").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    // 块⑤：工作现场整颗透传（⛔ 逐字段摘——字段表的主人是 agentContext.ts/formatContextBlock）
+    let context = args.get("context").cloned().filter(|v| v.is_object());
     std::thread::spawn(move || {
         let mut cmd = serde_json::json!({ "cmd": "prompt", "sessionId": session_id, "text": prompt });
         if !model.is_empty() {
             cmd["model"] = Value::String(model);
         }
-        let line = cmd.to_string() + "\n";
         // 检查点在发话前落：ensure（sidecar 起来才有 oc_session）→ 名册记账 → 写 prompt
         if let Err(e) = ensure(&app, &cwd) {
             let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "agent", "event": {
@@ -324,6 +338,8 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             }}));
             return;
         }
+        // 块⑤：diff 两端（上一颗带 sha 检查点 → 这轮新影子）顺手带出检查点块
+        let mut diff_pair: Option<(String, String)> = None;
         {
             let (oc_session, user_ordinal) = {
                 let guard = OC.lock().unwrap_or_else(|p| p.into_inner());
@@ -337,6 +353,8 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             };
             let list = crate::agent_checkpoint::load_checkpoints(&cwd);
             let id = crate::agent_checkpoint::next_id(&list);
+            // 「最近改动」的旧端＝名册里最近一颗**带 sha** 的检查点（首条消息＝无对＝段照实缺席）
+            let prev_sha = list.iter().rev().find_map(|c| c.sha.clone());
             let (sha, why) = match crate::agent_checkpoint::shadow_commit(&cwd, &format!("vv-agent checkpoint #{id}")) {
                 Ok(s) => (Some(s), None),
                 Err(e) => {
@@ -344,6 +362,9 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                     (None, Some(e.chars().take(160).collect()))
                 }
             };
+            if let (Some(p), Some(n)) = (prev_sha, sha.clone()) {
+                diff_pair = Some((p, n));
+            }
             let cp = crate::agent_checkpoint::Checkpoint {
                 id,
                 user_ordinal,
@@ -360,6 +381,21 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 eprintln!("[vv-agent-oc] 检查点名册没记下（发话照发）：{e}");
             }
         }
+        // 块⑤：context 在场 ⇒ 注「最近改动」段（diff 算炸＝照发、段缺席＋日志喊——⛔ 拦发话）
+        if let Some(ctx) = context {
+            let stat = match &diff_pair {
+                Some((p, n)) => match crate::agent_checkpoint::shadow_diff_stat(&cwd, p, n) {
+                    Ok(s) => Some(s),
+                    Err(e) => {
+                        eprintln!("[vv-agent-oc] 最近改动 diff 没算成（context 照发、段缺席）：{e}");
+                        None
+                    }
+                },
+                None => None,
+            };
+            cmd["context"] = with_recent_changes(ctx, stat.as_deref());
+        }
+        let line = cmd.to_string() + "\n";
         if let Err(e) = write_line(&app, &cwd, &line) {
             let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "agent", "event": {
                 "sessionId": session_id, "type": "error", "message": e,
@@ -631,5 +667,23 @@ mod tests {
         // 老 sidecar：ready 里压根没有名册段 ⇒ 全默认空（⛔ 当错误——面板会说「还没现读过」）
         let old: OcRoster = serde_json::from_value(serde_json::json!({ "type": "ready", "ocSession": "ses_1" })).unwrap_or_default();
         assert!(old.models.is_empty() && old.default_model.is_empty() && old.models_error.is_empty());
+    }
+
+    /// 块⑤：context 注「最近改动」段——stat 在场注入；空/全白/缺席＝原样（段缺席＝诚实，
+    /// ⛔ 编「无改动」）；前端若误带 recentChanges＝覆盖（这段的主人在 Rust——它摸不着 git）。
+    #[test]
+    fn with_recent_changes_injects_only_when_stat_present() {
+        let ctx = serde_json::json!({ "focus": { "path": "a.v" }, "tree": { "files": ["a.v"] } });
+        let got = with_recent_changes(ctx.clone(), Some(" a.v | 2 +-\n 1 file changed"));
+        assert_eq!(got["recentChanges"], serde_json::json!(" a.v | 2 +-\n 1 file changed"));
+        assert_eq!(got["focus"]["path"], serde_json::json!("a.v"), "其余段原样");
+        // 空/全白/None＝原样
+        assert_eq!(with_recent_changes(ctx.clone(), None), ctx);
+        assert_eq!(with_recent_changes(ctx.clone(), Some("   ")), ctx);
+        assert_eq!(with_recent_changes(ctx.clone(), Some("")), ctx);
+        // 前端误带＝覆盖（⛔ 两份「最近改动」口径并存）
+        let dirty = serde_json::json!({ "recentChanges": "前端编的" });
+        let fixed = with_recent_changes(dirty, Some("真影子 diff"));
+        assert_eq!(fixed["recentChanges"], serde_json::json!("真影子 diff"));
     }
 }

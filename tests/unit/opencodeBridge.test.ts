@@ -9,7 +9,7 @@ import { describe, it, expect } from 'vitest';
 import {
   makeTranslator, summarizeToolInput, parseListening, resolveOpencodeBin, buildOpencodeConfig, tagSession,
   parseModelId, resolveModel, pickRevertUserMessage, pickResumeSession,
-  parseProviderRoster, isModelErrorName,
+  parseProviderRoster, isModelErrorName, formatContextBlock, CONTEXT_BLOCK_CAP,
 } from '../../sidecar/opencode-agent.mjs';
 
 const textPart = (text: string, delta?: string) => ({
@@ -391,5 +391,75 @@ describe('isModelErrorName（块④：模型族错误判定）', () => {
       type: 'session.error',
       properties: { error: { name: 'MessageAbortedError', data: { message: 'aborted' } } },
     })).toEqual([{ type: 'error', message: 'MessageAbortedError: aborted' }]);
+  });
+});
+
+describe('formatContextBlock（块⑤：工作现场排版）', () => {
+  const FULL = {
+    focus: { path: 'src/top.v', selection: { startLine: 3, endLine: 7, text: 'always @(posedge clk)', truncated: false } },
+    tree: { files: ['src/top.v', 'src/rtl/sub.v'], truncated: false, truncatedBy: null },
+    recentChanges: ' src/top.v | 5 ++--\n 1 file changed, 3 insertions(+), 2 deletions(-)',
+  };
+
+  it('全段在场：节序＝当前文件→选区→工程树→最近改动；summary 念全（⚙ 回执行数据源）', () => {
+    const out = formatContextBlock(FULL);
+    expect(out).not.toBe(null);
+    const b = out!.block;
+    expect(b.startsWith('[工作现场·随行]\n')).toBe(true);
+    // 节序（⛔ 乱序——「用户的话在前、现场块在尾」的拼装顺序靠 prompt 臂，块内节序靠这里）
+    const iF = b.indexOf('当前文件：src/top.v');
+    const iS = b.indexOf('选中 3–7 行：');
+    const iT = b.indexOf('工程文件 2 颗：');
+    const iR = b.indexOf('最近改动（上一轮到这轮之间的净账）：');
+    expect(iF).toBeGreaterThan(-1);
+    expect(iS).toBeGreaterThan(iF);
+    expect(iT).toBeGreaterThan(iS);
+    expect(iR).toBeGreaterThan(iT);
+    expect(b).toContain('always @(posedge clk)');
+    expect(b).toContain('src/rtl/sub.v');
+    expect(b).toContain('1 file changed');
+    expect(out!.summary).toBe('当前文件 src/top.v・选区 3–7 行・工程树 2 颗・最近改动 2 行');
+  });
+
+  it('空对象/非对象/全段缺席 ⇒ null（prompt 原文照发，⛔ 挂空头衔）', () => {
+    expect(formatContextBlock(null)).toBe(null);
+    expect(formatContextBlock('x')).toBe(null);
+    expect(formatContextBlock({})).toBe(null);
+    expect(formatContextBlock({ focus: null, tree: null })).toBe(null);
+    expect(formatContextBlock({ tree: { files: [], truncated: false, truncatedBy: null } })).toBe(null);   // 空树＝段缺席
+    expect(formatContextBlock({ recentChanges: '   ' })).toBe(null);                                        // 全白 recentChanges＝段缺席
+  });
+
+  it('focus 无选区＝只报「打开着」；选区 truncated＝截断注在场（⛔ 静默截断）', () => {
+    const noSel = formatContextBlock({ focus: { path: 'a.v', selection: null } });
+    expect(noSel!.block).toContain('当前文件：a.v');
+    expect(noSel!.block).not.toContain('选中');
+    expect(noSel!.summary).toBe('当前文件 a.v');
+    const truncSel = formatContextBlock({ focus: { path: 'a.v', selection: { startLine: 1, endLine: 9, text: 'X'.repeat(2000), truncated: true } } });
+    expect(truncSel!.block).toContain('（选中正文截断：超 2000 字帽）');
+    expect(truncSel!.summary).toContain('选区 1–9 行');
+  });
+
+  it('树截断注按帽名区分（files/dirs/depth）；recentChanges 段随行', () => {
+    const byFiles = formatContextBlock({ tree: { files: ['a.v'], truncated: true, truncatedBy: 'files' } });
+    expect(byFiles!.block).toContain('文件超 200 颗帽');
+    const byDirs = formatContextBlock({ tree: { files: ['a.v'], truncated: true, truncatedBy: 'dirs' } });
+    expect(byDirs!.block).toContain('目录走超帽');
+    const byDepth = formatContextBlock({ tree: { files: ['a.v'], truncated: true, truncatedBy: 'depth' } });
+    expect(byDepth!.block).toContain('有深过 9 层的目录没进');
+    const rc = formatContextBlock({ recentChanges: ' a.v | 2 +-' });
+    expect(rc!.block).toContain('最近改动');
+    expect(rc!.summary).toBe('最近改动 1 行');
+  });
+
+  it('总帽 12000：超帽截断＋尾注在场；形状不认的字段静默落过（⛔ 抛炸）', () => {
+    const bigTree = { files: Array.from({ length: 300 }, (_, i) => `src/${'m'.repeat(50)}${i}.v`), truncated: false, truncatedBy: null };
+    const out = formatContextBlock({ tree: bigTree });
+    expect(out!.block.length).toBeLessThanOrEqual(CONTEXT_BLOCK_CAP + 60);   // 截断注本身的长度
+    expect(out!.block).toContain('现场块截断');
+    // 脏形状：focus 非对象、files 里混非字符串、selection 缺 text——一律落过不炸
+    const dirty = formatContextBlock({ focus: 'a.v', tree: { files: ['a.v', 42, ''], truncated: false }, recentChanges: 42 });
+    expect(dirty!.block).toContain('a.v');
+    expect(dirty!.block).not.toContain('42');
   });
 });

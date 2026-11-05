@@ -445,6 +445,70 @@ export function isModelErrorName(name) {
   return /^(Provider|Model)/.test(String(name ?? ''));
 }
 
+/* ──────────────────────── 块⑤：工作现场排版（上下文注入） ────────────────────────
+ * 数据源＝前端 agentContext.ts 采集（当前文件/选区/工程树）＋Rust agent_oc 补段（最近改动
+ * 影子 diff 摘要），经 prompt 命令的 `context` 字段整颗到。这里只管**排版与总帽**（⛔ 再采——
+ * sidecar 摸不着用户屏幕）。空对象/全段缺席 ⇒ null（prompt 原文照发，⛔ 挂空头衔）。
+ * 诚实纪律：每颗帽咬下去都在块里照实注（⛔ 静默截断冒充完整）；summary 给 ⚙ 回执行念——
+ * 用户看得见**什么被发走了**（⛔ 悄悄带数据出屏）。 */
+
+/** 现场块总帽（字符；§11.2）。 */
+export const CONTEXT_BLOCK_CAP = 12000;
+
+/**
+ * context 对象 → { block, summary } | null。
+ * 形状（与 agentContext.ts 的 AgentContextPayload 同构；recentChanges 由 Rust 注）：
+ *   { focus: { path, selection: {startLine,endLine,text,truncated} | null } | null,
+ *     tree:  { files: string[], truncated, truncatedBy: 'files'|'dirs'|null } | null,
+ *     recentChanges?: string }
+ */
+export function formatContextBlock(ctx) {
+  if (!ctx || typeof ctx !== 'object') return null;
+  const lines = [];
+  const summary = [];
+
+  const focus = ctx.focus && typeof ctx.focus === 'object' ? ctx.focus : null;
+  if (focus && typeof focus.path === 'string' && focus.path) {
+    lines.push(`当前文件：${focus.path}`);
+    summary.push(`当前文件 ${focus.path}`);
+    const sel = focus.selection && typeof focus.selection === 'object' ? focus.selection : null;
+    if (sel && typeof sel.text === 'string' && sel.text) {
+      lines.push(`选中 ${Number(sel.startLine) || 0}–${Number(sel.endLine) || 0} 行：`);
+      lines.push('```');
+      lines.push(sel.text);
+      if (sel.truncated) lines.push('…（选中正文截断：超 2000 字帽）');
+      lines.push('```');
+      summary.push(`选区 ${Number(sel.startLine) || 0}–${Number(sel.endLine) || 0} 行`);
+    }
+  }
+
+  const tree = ctx.tree && typeof ctx.tree === 'object' ? ctx.tree : null;
+  const files = tree && Array.isArray(tree.files) ? tree.files.filter((f) => typeof f === 'string' && f) : [];
+  if (files.length > 0) {
+    const whyMap = { dirs: '目录走超帽', files: '文件超 200 颗帽', depth: '有深过 9 层的目录没进' };
+    const note = tree.truncated
+      ? `（截断——${whyMap[tree.truncatedBy] ?? '帽咬'}，只列前 ${files.length} 颗）`
+      : '';
+    lines.push(`工程文件 ${files.length} 颗${note}：`);
+    lines.push(...files);
+    summary.push(`工程树 ${files.length} 颗`);
+  }
+
+  const rc = typeof ctx.recentChanges === 'string' ? ctx.recentChanges.trim() : '';
+  if (rc) {
+    lines.push('最近改动（上一轮到这轮之间的净账）：');
+    lines.push(rc);
+    summary.push(`最近改动 ${rc.split('\n').length} 行`);
+  }
+
+  if (lines.length === 0) return null;
+  let block = `[工作现场·随行]\n${lines.join('\n')}`;
+  if (block.length > CONTEXT_BLOCK_CAP) {
+    block = `${block.slice(0, CONTEXT_BLOCK_CAP)}\n…（现场块截断：超 ${CONTEXT_BLOCK_CAP} 字帽）`;
+  }
+  return { block, summary: summary.join('・') };
+}
+
 async function main() {
   const args = parseArgs(process.argv);
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -568,9 +632,16 @@ async function main() {
           if (model) {
             emit(tagSession({ type: 'text', text: `⚙ 本轮模型：${model.providerID}/${model.modelID}（换：面板模型框直接改，或设 VV_OPENCODE_MODEL）\n` }, tr.ctx.sessionId));
           }
+          // 块⑤：工作现场随行——context 在场 ⇒ 排版拼进 prompt 尾部（用户的话在前：检查点名册
+          // 记 prompt 前 80 字不被现场块冲掉）；⚙ 回执行念出随行了什么（⛔ 悄悄带数据出屏）。
+          const ctxBlock = formatContextBlock(cmd.context);
+          const userText = String(cmd.text ?? '');
+          if (ctxBlock) {
+            emit(tagSession({ type: 'text', text: `⚙ 现场随行：${ctxBlock.summary}\n` }, tr.ctx.sessionId));
+          }
           await post(`${baseUrl}/session/${ocSessionId}/prompt_async`, {
             ...(model ? { model } : {}),
-            parts: [{ type: 'text', text: String(cmd.text ?? '') }],
+            parts: [{ type: 'text', text: ctxBlock ? `${userText}\n\n${ctxBlock.block}` : userText }],
           });
         } else if (cmd.cmd === 'permission') {
           await post(`${baseUrl}/session/${ocSessionId}/permissions/${encodeURIComponent(String(cmd.permissionId ?? ''))}`, {

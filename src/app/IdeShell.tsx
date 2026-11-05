@@ -27,6 +27,9 @@ import { closePanelsGuarded, installCloseGuard, isCloseGuardDialogOpen, isDirtyP
 // 三选一摆框走 quickInput 服务的 showPick（showConfirm 两颗钮装不下三档）。
 import { showPick, type QuickPickItem } from './quickInput/quickInputService';
 import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoice, conflictPickOptions, notifyFsTick, onFsTick, requestSourceReload, onSourceReload, classifyDiskError, diskGoneMessage, type ConflictChoice, type DiskErrorKind } from './externalChange';
+// 块⑤：工作台焦点台账（AIPanel 上下文注入的「当前文件/选区」真源——SourcePanel 建格注册、
+// 活动格订阅记 id；台账本体住 workbenchFocus.ts，⛔ React state 第二颗）。
+import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText } from './workbenchFocus';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
 import SettingsPanel from '../canvas/SettingsPanel';
@@ -206,6 +209,9 @@ function SourcePanel(props: IDockviewPanelProps) {
   // R415：读数腿自己炸了＝红线画不出来。那一格要说实话（⛔ 悄悄清成"没有错"＝假绿）。
   const [cfgErr, setCfgErr] = useState<string | null>(null);
   const path = (props.params as { path?: string } | undefined)?.path ?? '';
+  // 块⑤：改名 retarget 后 path 换新而格 id 照旧——台账注册的 path 访问器现读这颗 ref（⛔ 快照）。
+  const pathRef = useRef(path);
+  pathRef.current = path;
   const hostRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<MonacoEditorInstance | null>(null);
   // R370：脏标记唯一真源＝model 版本号——savedVersionId 是「上次落盘那一刻」的基线（⛔ React
@@ -399,6 +405,17 @@ function SourcePanel(props: IDockviewPanelProps) {
         lineHeight: 19,
       });
       editorRef.current = ed;
+      // 块⑤：工作台焦点台账注册（AIPanel 发话时现问「当前文件/选区」；关格注销在本 effect 的 cleanup）。
+      // path 现读 pathRef（改名 retarget ⛔ 快照）；空选区（光标没框字）＝null——「打开着」与「框了一段」分得开。
+      registerSourceEditor(props.api.id, {
+        path: () => pathRef.current,
+        selection: () => {
+          const sel = ed?.getSelection() ?? null;
+          const model = ed?.getModel() ?? null;
+          if (!sel || !model || sel.isEmpty()) return null;
+          return clipSelectionText(model.getValueInRange(sel), sel.startLineNumber, sel.endLineNumber);
+        },
+      });
       // 已存基线＝建格那一刻的版本号（正文刚从盘上读进来＝干净）；内容一动对基线重算 tab 前缀。
       const model = ed.getModel();
       savedVersionIdRef.current = model ? model.getVersionId() : null;
@@ -452,7 +469,7 @@ function SourcePanel(props: IDockviewPanelProps) {
         ed.setPosition({ lineNumber: g.line, column: g.column });
       }
     });
-    return () => { live = false; changeSub?.dispose(); markSub?.dispose(); if (markTimer) clearTimeout(markTimer); clearConfigProblems(path); ed?.dispose(); editorRef.current = null; };   // R417：tab 关掉＝那颗的告警行随之下架（没在账上＝no-op）
+    return () => { live = false; changeSub?.dispose(); markSub?.dispose(); if (markTimer) clearTimeout(markTimer); clearConfigProblems(path); unregisterSourceEditor(props.api.id); ed?.dispose(); editorRef.current = null; };   // R417：tab 关掉＝那颗的告警行随之下架（没在账上＝no-op）
     // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [body]：path 刻意不进 deps（改名 retarget ⛔ 重挂编辑器，why 见上）
   }, [body, syncDirtyTitle]);
   // R384：问题行点击→跳源码行——params.line 一变就 reveal（编辑器没建好＝挂起，建格那刻兑现）。
@@ -705,6 +722,15 @@ export default function IdeShell() {
   useEffect(() => {
     if (!api) return;
     const ev = api.onDidLayoutChange(() => setAuxTick((n) => n + 1));
+    return () => ev.dispose();
+  }, [api]);
+  // 块⑤：工作台焦点台账——活动格变化记进 workbenchFocus（AIPanel 上下文注入的「当前文件」
+  // 真源；⛔ React state 第二颗——台账模块现读现问）。起手先记一颗（onReady 后活动格已在）。
+  useEffect(() => {
+    if (!api) return;
+    setActiveSourcePanel(api.activePanel?.id ?? '');
+    // dockview 8.8 事件形＝{panel, origin}（⛔ 直接给面板——那是不带 origin 的老形）
+    const ev = api.onDidActivePanelChange((e) => setActiveSourcePanel(e.panel?.id ?? ''));
     return () => ev.dispose();
   }, [api]);
   /** 开/合 AI 面板（活动栏/「查看」菜单/命令面板三路同一颗主人）：在场＝关（末块关掉＝dockview

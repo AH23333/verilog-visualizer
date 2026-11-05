@@ -64,8 +64,11 @@ export interface AgentHandlers {
 export interface AgentHost {
   readonly id: HostId;
   configure(backend: AgentBackend, config: AgentConfig): Promise<void>;
-  /** 跑一轮 agent：spawn 子进程、把 prompt 喂进去、流式事件经 onEvent 回传，结束后 Promise resolve。 */
-  run(prompt: string, handlers?: AgentHandlers): Promise<void>;
+  /** 跑一轮 agent：spawn 子进程、把 prompt 喂进去、流式事件经 onEvent 回传，结束后 Promise resolve。
+   *  `context`（块⑤·工作现场随行）：结构化现场（当前文件/选区/工程树；Rust 侧补最近改动段）——
+   *  整颗挂进 agentRun args 透传（protocol.rs/agent.rs 整颗 clone 链），opencode 臂的 sidecar
+   *  排版进 prompt 尾部；缺席＝没采（开关管），⛔ 带空壳。claude/aider/mock 臂不读这颗字段。 */
+  run(prompt: string, handlers?: AgentHandlers, context?: unknown): Promise<void>;
 }
 
 // ── SPA 侧事件订阅：统一收口 push op:'agent' ──
@@ -100,7 +103,7 @@ const vscodeAgentHost: AgentHost = {
   async configure(backend, config) {
     await rpc<void>('agentConfig', { backend, config });
   },
-  run(prompt, handlers) {
+  run(prompt, handlers, context) {
     const sessionId = newSessionId();
     return new Promise<void>((resolve, reject) => {
       const off = onAgentEvent((e) => {
@@ -109,7 +112,7 @@ const vscodeAgentHost: AgentHost = {
         if (e.type === 'done') { off(); resolve(); }
         else if (e.type === 'error') { off(); reject(new Error(e.message || 'agent error')); }
       });
-      rpc<void>('agentRun', { sessionId, prompt }).catch((err) => { off(); reject(err instanceof Error ? err : new Error(String(err))); });
+      rpc<void>('agentRun', { sessionId, prompt, ...(context === undefined ? {} : { context }) }).catch((err) => { off(); reject(err instanceof Error ? err : new Error(String(err))); });
     });
   },
 };

@@ -427,3 +427,43 @@ idle 事件丢/scratch 文件蒸发，已停跑）；④WebView2 起窗三形态
 2. **`connected` 的定义权在 server**——它按 auth/环境判；我们照念不复核（复核＝第二套闸）。
 3. **一键换回＝清回空配置**而非写死默认串：DEFAULT_MODEL 的居民在 sidecar（解析序兜底那颗），前端不抄第二份——代价是按钮文案的默认串要等 ready 随行（sidecar 没起过时按钮文案退化「换回内嵌默认模型」，语义不变）。
 4. **未接 provider 的模型照摆出**（标「未接」）——让用户看见「接什么就有谁」；点了失败＝ProviderAuthError＝出路钮那条路兜住，闭环。
+
+---
+
+## 十一、批②块⑤：上下文注入——工作现场随行 prompt（2026-11-05 静态定稿）
+
+> **状态**：静态定稿（验证读数随落地回填）。
+> **设计一句话**：agent 看不见用户屏幕上正在发生什么——「改一下这个文件」里的「这个」永远是哑的。
+> 每条 prompt 随行一份**工作现场**（当前文件/选区/工程树清单/最近改动影子 diff 摘要），
+> 结构化字段走既有 agentRun args 透传链（protocol.rs/agent.rs 现读证实整颗 clone 透传＝**零触碰 ⛔ 文件**），
+> sidecar 纯函数排版拼进 prompt 尾部，用户面一颗开关（默认开）管住整颗注入。
+
+### 11.1 落地面（静态可查）
+
+| 件 | 落点 | 形状 |
+|---|---|---|
+| 现场采集（前端） | `src/app/agentContext.ts`（新——纯逻辑与采集壳分家，vitest 直测纯函数） | `collectAgentContext({listChildren, focus})` → `{focus, tree}`。走树＝BFS 小帽（文件 200／目录 120／并发窗 8——**每轮 prompt 都走一遍**，延迟预算与 quick-open 的一次性盘点不同族，故帽自立；跳目录集＝`shared/projectScan.isExcludedDirName` 同一颗，⛔ 第二把尺）；任一帽咬下＝`truncated`＋帽名照实注（⛔ 静默截断冒充完整） |
+| 当前文件/选区真源 | `src/app/workbenchFocus.ts`（新——模块台账，⛔ React state 第二颗） | SourcePanel 建格注册 `{path, selection()}`／关格注销（Monaco `getSelection`→`{startLine,endLine,text≤2000}`，⛔ 全文）；IdeShell `onDidActivePanelChange` 记**最近聚焦的 src 格**——**粘性**（点进 AI 输入框发话时活动格恒是 AI 面板，非 src 抢焦点不清台账，否则特性整颗哑掉；VS Code 状态栏同款粘性）；关格注销才清。没开源码格/编辑器还在装＝focus:null（照实缺席，⛔ 编一颗） |
+| 开关 | AIPanel 状态行「现场」钮＋localStorage `vvh.ai.contextInject`（**默认开**；quickOpen MRU 同档分档——UI 临时态走 localStorage） | 关＝prompt 命令**不带 context 字段**（⛔ 带空壳——字段缺席＝「没采」，与「采了但空」两态分得开） |
+| 透传 | `agentHost.run(prompt, handlers, context?)` → RPC `agentRun` args.context | protocol.rs `agentRun` 臂 `(fx.run_agent)(root, args)` 整颗透传（现读证实）＋ agent.rs `oc_args = args.clone()`（同）——claude/aider/mock 臂不读这颗字段（忽略＝行为零变化）；扩展壳 dispatch 同理 |
+| 最近改动 | `agent_checkpoint.rs::shadow_diff_stat`＋`clip_diff_stat`（纯函数） | agent_oc::run 影子 commit 落定后 `git diff --stat --no-color <上一颗带 sha 检查点> <新影子>`——上一轮 agent 编辑＋bash 副作用＋用户手改的**净账**；40 行帽＋截断点名（summary 行永远留住）；首条消息/非 git/影子没落成的＝段缺席（⛔ 编「无改动」） |
+| 合并 | `agent_oc.rs::run` | `args.context` 在场 ⇒ 注 `recentChanges` 进去 → prompt 命令带 context；缺席（开关关）⇒ 原样发（⛔ 硬塞——开关的唯一主人在前端，一处说了算） |
+| 排版 | sidecar `formatContextBlock`（纯函数，opencode-agent.mjs） | 节序：当前文件→选区正文→工程树→最近改动；总帽 12000 字，咬了带截断注；空对象 ⇒ null（prompt 原文照发，⛔ 挂空头衔）；拼装＝`text + "\n\n" + block`——**用户的话在前**：检查点名册记 prompt 前 80 字不被现场块冲掉（`prompt.chars().take(80)` 的形状不变） |
+| 可读回执 | sidecar prompt 臂 | block 非空 ⇒ ⚙ 行念出随行了什么（「现场随行：当前文件 a.v・选区 3–7 行・工程树 123 颗・最近改动 5 行」）——用户看得见**什么被发走了**（⛔ 悄悄带数据出屏） |
+
+### 11.2 大小帽（全表）
+
+| 帽 | 值 | 咬住时的诚实注 |
+|---|---|---|
+| 选区正文 | 2000 字 | 块内注「选中正文截断」 |
+| 工程树文件 | 200 颗 | tree.truncated＋帽名 → 块内注「只列前 200 颗」 |
+| 工程树目录 | 120 层访问 | 同上 |
+| 最近改动 | 40 行 | 「共 N 行只列前 39」＋summary 行留尾 |
+| 现场块总帽 | 12000 字 | 块尾注「现场块截断（超 12000 字帽）」 |
+
+### 11.3 验证面
+
+- vitest：`tests/unit/agentContext.test.ts`（新：走树帽咬/排除集/focus 缺席）＋ `opencodeBridge.test.ts` 扩 describe（formatContextBlock 各节/总帽/空⇒null/拼装顺序；**反向自证**＝摘掉节渲染即红）。
+- cargo 定向：`agent_checkpoint`（clip_diff_stat 截断留 summary／非 git Err 原句）＋ `agent_oc`（context 在场注 recentChanges／缺席原样发）。
+- r430 假宿主闸：开 src 格→发话→`hist.agentRuns[0].context` 带 focus.path＋tree 清单；开关关→context 字段缺席；大工程 seed→截断注在场。验证绿后入册三处（run-all GATES＋selfClaims.json＋README）。
+- ChatPanel 不采（画布脸没有「当前文件」概念——host.run 不带 context，老后端/mock 臂忽略该字段，行为零变化＝反向兼容在册）。

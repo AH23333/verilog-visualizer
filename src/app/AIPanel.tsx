@@ -60,7 +60,7 @@ import {
 } from '@assistant-ui/react';
 import { MarkdownTextPrimitive } from '@assistant-ui/react-markdown';
 import { getAgentHost, type AgentBackend, type AgentEvent } from '../lib/host/agentHost';
-import { bridgeStatus, desktopInvoke, type ShellStatus } from '../lib/host/desktop';
+import { bridgeStatus, bridgeChildrenOf, desktopInvoke, type ShellStatus } from '../lib/host/desktop';
 import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
 import DiffReviewCard from './DiffReviewCard';                 // Agent 地基线·批②第一块：逐块 diff 审阅
@@ -68,6 +68,7 @@ import { CheckpointDock } from './CheckpointDock';             // Agent 地基�
 import { aiThreadStorage } from './threadStore';               // Agent 地基线·批②第三块：线程持久化（关窗重开还在）
 import { requestIdeOpen } from './ideBus';
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
+import { collectAgentContext, isContextInjectEnabled, setContextInjectEnabled } from './agentContext';   // 块⑤：工作现场随行（采集＋开关）
 
 /** 消息块形状＝ChatModelRunResult 的 content 元素（从出口类型折出来——⛔ 再抄一份形状）。 */
 type ChatPart = NonNullable<ChatModelRunResult['content']>[number];
@@ -173,6 +174,13 @@ function lastUserText(messages: ChatModelRunOptions['messages']): string {
 const agentAdapter: ChatModelAdapter = {
   async *run({ messages, abortSignal }: ChatModelRunOptions) {
     const prompt = lastUserText(messages);
+    // 块⑤：工作现场随行——开关开＝采一份（当前文件/选区＋工程树；Rust 侧补最近改动段），
+    // 挂进 agentRun args 透传链（sidecar 排版进 prompt 尾部）。采集炸＝照发不带（⛔ 拦发话）。
+    // 开关关＝context 字段**缺席**（「没采」与「采了但空」两态分得开——⛔ 带空壳）。
+    let context: unknown;
+    if (isContextInjectEnabled()) {
+      try { context = await collectAgentContext(bridgeChildrenOf); } catch { context = undefined; }
+    }
     const parts: ChatPart[] = [];
     let settled = false;
     let dirty = false;
@@ -184,7 +192,7 @@ const agentAdapter: ChatModelAdapter = {
           dirty = true;
           wake?.();
         },
-      })
+      }, context)
       .then(() => { settled = true; wake?.(); })
       .catch((err: unknown) => {
         // 失败原句进流（ChatPanel 同款 ⚠ 前缀）——⛔ 静默吞（失败装没发生＝编谎的另一半）
@@ -214,6 +222,33 @@ const agentAdapter: ChatModelAdapter = {
 };
 
 /* ── 渲染面（样式内联引用 --ide-* 令牌——ide.css 白名单外，见头注） ─────────────────────── */
+
+/**
+ * 块⑤：现场随行开关（状态行第三颗钮）。真源＝agentContext.ts 的 localStorage 台账（adapter run
+ * 那一刻现读——模块级常量没有 React state）；这里的 state 只是重渲染拍子（⛔ 当真源＝别处改了
+ * 这格不知道）。
+ */
+function ContextToggle() {
+  const [on, setOn] = useState<boolean>(() => isContextInjectEnabled());
+  return (
+    <button
+      data-workbench-ai-context-toggle
+      aria-pressed={on}
+      onClick={() => { const v = !isContextInjectEnabled(); setContextInjectEnabled(v); setOn(v); }}
+      title={on
+        ? t('现场随行·开：发话时把当前文件/选区/工程树清单一并进 prompt（流里念得出随行了什么）。点我关掉。')
+        : t('现场随行·关：发话只带你的话。点我打开。')}
+      style={{
+        flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '1px 6px',
+        fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', opacity: on ? 1 : 0.55,
+        border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit',
+      }}
+    >
+      <span className="codicon codicon-pulse" style={{ fontSize: 12 }} />
+      {on ? t('现场') : t('现场·关')}
+    </button>
+  );
+}
 
 const statusRowStyle: React.CSSProperties = {
   flex: 'none', padding: '6px 12px', fontSize: 11, lineHeight: 1.5,
@@ -342,6 +377,9 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
         </select>
         {/* 批②第二块：检查点回滚坞（每条消息一颗检查点；三档回退的入口与落定消费都在它里面） */}
         <CheckpointDock runtime={runtime} />
+        {/* 块⑤：现场随行开关（默认开；localStorage 台账在 agentContext.ts——⛔ 这颗 state 当真源，
+            它只是渲染拍子）。开＝发话采工作现场随行；关＝prompt 只带用户的话（context 字段缺席）。 */}
+        <ContextToggle />
       </div>
       {/* Agent 地基线：模型框（⛔ 靠环境变量）——只对 opencode 后端生效（其他后端各自吃
           config.model 的语义不同：claude＝--model、mock/aider 忽略）；失配（没写对 provider/model

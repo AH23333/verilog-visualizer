@@ -68,3 +68,7 @@ export function resolveModel(opts?: { env?: NodeJS.ProcessEnv; argvModel?: strin
 export function parseProviderRoster(json: unknown): { models: OcModelOption[]; error: string | null };
 /** 模型族错误判定（块④）：session.error 的 name 属 Provider/Model 族 ⇒ 前端出「一键换回默认」出路钮。 */
 export function isModelErrorName(name: string): boolean;
+/** 现场块总帽（块⑤ §11.2）。 */
+export const CONTEXT_BLOCK_CAP: number;
+/** 工作现场排版（块⑤）：context 对象 → { block, summary } | null（全段缺席 ⇒ null＝prompt 原文照发）。 */
+export function formatContextBlock(ctx: unknown): { block: string; summary: string } | null;

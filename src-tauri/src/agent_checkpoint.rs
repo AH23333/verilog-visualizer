@@ -173,6 +173,38 @@ pub fn restore_from_tree(root: &Path, treeish: &str) -> Result<RestoreReport, St
     Ok(RestoreReport { restored, removed })
 }
 
+// ── 块⑤：影子 diff 摘要（上下文注入的「最近改动」段数据源）────────────────────────
+
+/// diff --stat 行帽（块⑤ §11.2）：超了留前 N-1 行＋截断注＋summary 行（「N files changed…」
+/// 永远留尾——它是这份摘要里最值钱的一行）。
+pub const DIFF_STAT_LINE_CAP: usize = 40;
+
+/// `git diff --stat` 输出的截断（纯函数）：末行是 summary（" N files changed, …"）；超帽＝
+/// 前 cap-2 行＋一行点名截断（共几行）＋summary 行。不超＝原样。空/全白＝空串（调用方按
+/// 「段缺席」处理——⛔ 编「无改动」）。
+pub fn clip_diff_stat(text: &str, cap: usize) -> String {
+    let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+    if lines.len() <= cap {
+        return lines.join("\n");
+    }
+    let summary = lines.last().copied().unwrap_or("");
+    let head = cap.saturating_sub(2);
+    let mut out: Vec<String> = lines[..head.min(lines.len())].iter().map(|s| s.to_string()).collect();
+    out.push(format!(" …（截断：共 {} 行，只列前 {} 行）", lines.len(), head));
+    out.push(summary.to_string());
+    out.join("\n")
+}
+
+/// 两颗影子之间的 diff --stat（块⑤：上一颗带 sha 检查点 → 新影子＝上一轮 agent 编辑＋
+/// bash(sys.exec) 副作用＋用户手改的净账）。Err＝git 失败原句（调用方照实缺段，⛔ 拦发话）。
+pub fn shadow_diff_stat(root: &Path, from: &str, to: &str) -> Result<String, String> {
+    if from.is_empty() || to.is_empty() {
+        return Err("diff 两端 sha 缺一（首条消息/影子没落成）——最近改动段照实缺席".to_string());
+    }
+    let raw = git(root, &["diff", "--stat", "--no-color", from, to, "--", ".", ":(exclude).vv"], false)?;
+    Ok(clip_diff_stat(&raw, DIFF_STAT_LINE_CAP))
+}
+
 /// 删完档后顺手收空目录（收到根或非空即止；⛔ 碰 .vv——它不归影子管）。
 fn prune_empty_parents(root: &Path, mut dir: Option<&Path>) {
     while let Some(d) = dir {
@@ -261,6 +293,29 @@ mod tests {
     }
 
     // ── 纯函数格 ────────────────────────────────────────────────────────────
+
+    /// 块⑤：diff --stat 截断——帽内原样（空行过滤＝形状归一）；超帽＝前 cap-2 行＋截断注
+    /// （共几行点名）＋summary 行留尾；空/全白＝空串（段缺席，⛔ 编「无改动」）。
+    #[test]
+    fn clip_diff_stat_caps_and_keeps_summary() {
+        // 帽内：原样
+        let small = " src/a.v | 5 ++--\n 1 file changed, 3 insertions(+), 2 deletions(-)";
+        assert_eq!(clip_diff_stat(small, 40), small);
+        // 超帽：49 文件行＋summary＝50 行，cap 40 ⇒ 38 行头＋注＋summary
+        let mut lines: Vec<String> = (0..49).map(|i| format!(" src/f{i}.v | {i} +-")).collect();
+        lines.push(" 49 files changed, 49 insertions(+)".to_string());
+        let big = lines.join("\n");
+        let out = clip_diff_stat(&big, 40);
+        let out_lines: Vec<&str> = out.lines().collect();
+        assert_eq!(out_lines.len(), 40, "帽咬后整好 40 行（38 头＋注＋summary）");
+        assert!(out_lines[0].contains("src/f0.v"), "头行留住");
+        assert!(out_lines[37].contains("src/f37.v"), "第 38 行留住");
+        assert!(out_lines[38].contains("共 50 行，只列前 38 行"), "截断注点名共几行：{}", out_lines[38]);
+        assert!(out_lines[39].contains("49 files changed"), "summary 行永远留尾");
+        // 空/全白＝空串
+        assert_eq!(clip_diff_stat("", 40), "");
+        assert_eq!(clip_diff_stat("  \n\n ", 40), "");
+    }
 
     #[test]
     fn porcelain_z_picks_only_untracked() {
