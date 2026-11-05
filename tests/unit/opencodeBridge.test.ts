@@ -396,11 +396,11 @@ describe('isModelErrorName（块④：模型族错误判定）', () => {
 
 describe('text 按 partId 分键（审查线 P2-3：工具后续答被吞的修法）', () => {
   // part 夹具带 id（prt_ 前缀照 server 实证形状）；不带 id 的走 messageID+type 降级键（既有格不变）。
-  const idTextPart = (id, text, delta) => ({
+  const idTextPart = (id: string, text: string, delta?: string) => ({
     type: 'message.part.updated',
     properties: { part: { type: 'text', id, text }, ...(delta === undefined ? {} : { delta }) },
   });
-  const toolRunning = (callID) => ({
+  const toolRunning = (callID: string) => ({
     type: 'message.part.updated',
     properties: { part: { type: 'tool', callID, tool: 'read', state: { status: 'running', input: { filePath: 'a.v' } } } },
   });
@@ -433,8 +433,8 @@ describe('text 按 partId 分键（审查线 P2-3：工具后续答被吞的修�
 });
 
 describe('resetRound 清 diff 缓存（审查线 P2-4：跨轮⛔ 张冠李戴）', () => {
-  const diffEv = (file, before, after) => ({ type: 'session.diff', properties: { diff: [{ file, before, after }] } });
-  const editDone = (callID, file) => ({
+  const diffEv = (file: string, before: string, after: string) => ({ type: 'session.diff', properties: { diff: [{ file, before, after }] } });
+  const editDone = (callID: string, file: string) => ({
     type: 'message.part.updated',
     properties: { part: { type: 'tool', callID, tool: 'edit', state: { status: 'completed', input: { filePath: file }, output: '新文' } } },
   });
