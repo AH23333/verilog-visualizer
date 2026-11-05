@@ -1219,6 +1219,8 @@ struct GatePass { scopes: Vec<(String, Scope)>, approved_by_card: bool }
 impl GatePass {
     fn scope_of(&self, arg: &str) -> Option<&Scope> { self.scopes.iter().find(|(a, _)| a == arg).map(|(_, s)| s) }
     /// 工程外目标子集（审计 note／回包 outsideProject／提示通道的产者）。
+    /// **只在测试里读**（生产侧闸折完臂直接用 scopes——r352 同族边界，⛔ 留生产半成品）。
+    #[cfg(test)]
     fn outside(&self) -> Vec<&(String, Scope)> { self.scopes.iter().filter(|(_, s)| s.outside).collect() }
 }
 

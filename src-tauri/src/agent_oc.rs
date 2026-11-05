@@ -100,7 +100,7 @@ struct PendingRestore {
 static PENDING_RESTORE: Mutex<Option<PendingRestore>> = Mutex::new(None);
 
 /// 挂账按号取（纯函数）：rewound 的 cpId 对得上才交（⛔ 冒领——A 枪的恢复不许被 B 枪的落定拿走）。
-pub fn pending_take_if_match(slot: &mut Option<PendingRestore>, cp_id: u64) -> Option<PendingRestore> {
+fn pending_take_if_match(slot: &mut Option<PendingRestore>, cp_id: u64) -> Option<PendingRestore> {
     match slot {
         Some(p) if p.cp_id == cp_id => slot.take(),
         _ => None,

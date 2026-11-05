@@ -3455,7 +3455,7 @@ pub(crate) fn graph_read_reply(path: &str, bytes: usize, text: &str, expand_v: O
     let mut u = GraphUnion { parent: std::collections::HashMap::new() };
     let mut keys_order: Vec<String> = Vec::new();
     let mut bits_by_key: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
-    let mut register = |k: String, b: i64, keys_order: &mut Vec<String>, bits_by_key: &mut std::collections::HashMap<String, i64>| {
+    let register = |k: String, b: i64, keys_order: &mut Vec<String>, bits_by_key: &mut std::collections::HashMap<String, i64>| {
         if !bits_by_key.contains_key(&k) { keys_order.push(k.clone()); }
         let cur = bits_by_key.get(&k).copied().unwrap_or(1);
         bits_by_key.insert(k, cur.max(b));
@@ -3522,7 +3522,7 @@ pub(crate) fn graph_read_reply(path: &str, bytes: usize, text: &str, expand_v: O
     };
     let mut root_name: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     let (mut auto_in, mut auto_out, mut auto_net) = (0i64, 0i64, 0i64);
-    let mut name_group = |c: &Value, port: &str, nm: String, u: &mut GraphUnion, root_name: &mut std::collections::HashMap<String, String>| {
+    let name_group = |c: &Value, port: &str, nm: String, u: &mut GraphUnion, root_name: &mut std::collections::HashMap<String, String>| {
         if c.get("id").is_none() { return; }
         let r = u.find(&key_of(&gstr(c.get("id")), port));
         root_name.entry(r).or_insert_with(|| ident(&nm));
