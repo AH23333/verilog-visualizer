@@ -43,7 +43,7 @@
 
 | 闸 | 行 | 类 | 为什么它可能永远绿 | 收紧方式 | 注入验证法 |
 |---|---|---|---|---|---|
-| r83-errorcopy-gate [4] | [r83-errorcopy-gate.cjs](file:///d:/Visual%20Studio%20Code/Something/verilog-visualizer/tests/r83-errorcopy-gate.cjs#L165-L175) L165-175 | 3 缺席即通过 | `walkSrc('src')` 若返回 0 颗文件（src/ 改名/挪走）→ `joined=''` → 禁句零命中 → `ok('…绝迹')` 照绿，详情串里「扫过 0 颗」只打印不断言 | 加一行硬断言 `presentFiles.length >= 50`（现读 src/ 规模）＋详情串已带颗数 | 临时把 `walkSrc('src')` 指到不存在目录 → [4] 必须红 → 复原 |
+| r83-errorcopy-gate [4] | [r83-errorcopy-gate.cjs](file:///d:/Visual%20Studio%20Code/Something/verilog-visualizer/tests/r83-errorcopy-gate.cjs#L165-L178) L165-178 | 3 缺席即通过 | `walkSrc('src')` 若返回 0 颗文件（src/ 改名/挪走）→ `joined=''` → 禁句零命中 → `ok('…绝迹')` 照绿，详情串里「扫过 0 颗」只打印不断言 | **已修（df7f019）**：`scopeOk = presentFiles.length >= 50` 进断言，射程塌＝红 | **已验**：注缺陷（指空目录）→`FAIL [4] …扫过 0 颗…⛔ 射程不足 50 颗`（exit 1）→还原→复绿 5/0（中途 3 发 ENVRED goto 超时＝deveco×3 回场冷编译，预热 1583 后穿） |
 
 ⛔ 这颗闸主体**已验**（变异验证史在用户口径里）——本条是残留角度，非重复登记。
 
@@ -64,5 +64,5 @@
 
 ## 六、后续建议（不执行，只登记）
 
-1. r83[4] 补颗数硬断言（配注入自证：指空目录→红→复原）——一颗一修，择机。
+1. ~~r83[4] 补颗数硬断言~~ **已修已验（df7f019，三步验证齐）**。
 2. r164 L389/L391 补显式 timeout（风格对齐，非缺陷）。
