@@ -925,6 +925,10 @@ export const EN: Record<string, string> = {
   '现场随行·开：发话时把当前文件/选区/工程树清单一并进 prompt（流里念得出随行了什么）。点我关掉。': 'Context on: the current file/selection/project tree ride along with each prompt (the stream narrates what was sent). Click to turn off.',
   '现场随行·关：发话只带你的话。点我打开。': 'Context off: prompts carry only your words. Click to turn on.',
 
+  // ===== Agent 地基线·批②块⑥：真中断（停止钮接 agent_oc_abort） =====
+  '已停止': 'Stopped',
+  'opencode 臂＝真杀轮次（子进程当场收）；其余后端＝只停显示（进程照旧跑完）': 'opencode arm: the round is truly killed (the child process ends immediately); other backends: display-only stop (the process runs to completion)',
+
   // ===== Agent 地基线·批②第一块：逐块 diff 审阅 =====
   '逐块审阅（{n} 块）——默认即保留；「丢弃」只动那块。': 'Review by hunk ({n} hunks) — kept by default; "Discard" only reverts that hunk.',
   '全新文件（{n} 块）——默认即保留；要退就整份退。': 'Brand-new file ({n} hunks) — kept by default; reverting is all-or-nothing.',

@@ -24,8 +24,9 @@
  * 刷新纪律照 statusDock：起手一次＋审批卡上下（op=approval）＋agent 一轮收尾（op=agent
  * type=done/error）——⛔ 轮询（status 每读必进账 §9.5，定时轮询＝账本灌水）。
  *
- * 局限（本刀在册）：「停止」＝停本面板这轮的显示（abortSignal 断在渲染层）；agent 子进程照宿主
- * 语义跑完——agentHost 没有取消通道（ChatPanel 连停止钮都没有，同一局限）。
+ * 停止语义（块⑥起）：opencode 臂＝**真杀轮次**（停止钮 → agent_oc_abort → sidecar POST abort，
+ * 子进程当场收，runtime 标 cancelled＋⏹ 徽章）；claude/aider/mock 臂＝照旧**只停显示**
+ * （它们没有 abort 通道——⛔ 为对称伪造；ChatPanel 连停止钮都没有，同一局限在册）。
  *
  * R377／#202（R376 在册的两条 P2 尾巴收掉）：
  *  · 后端下拉搬进面板头（「谁在答」行旁）——名册/可用性照实念 status.agent.rows（agentBackends.json
@@ -49,6 +50,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   AssistantRuntimeProvider,
+  AuiIf,
   ComposerPrimitive,
   MessagePrimitive,
   ThreadPrimitive,
@@ -185,6 +187,15 @@ const agentAdapter: ChatModelAdapter = {
     let settled = false;
     let dirty = false;
     let wake: (() => void) | null = null;
+    // 块⑥：真中断。泊在 wake 上时取消永远不会被下一拍看见（dist 实读：runtime 只在 yield 间查
+    // aborted，cancelRun 不调 generator.return）——监听负责唤醒；真杀轮（opencode 臂）发后不理，
+    // 回执归下面的循环等（⛔ 监听器当 async 用）。⚠ 装对象盒里——裸局部变量 TS 会把监听器里
+    // 的赋值当成看不见， narrowed 成 null 后真杀支整支报 never。
+    const abortRef: { p: Promise<boolean> | null } = { p: null };
+    abortSignal.addEventListener('abort', () => {
+      abortRef.p ??= desktopInvoke('agent_oc_abort').then(() => true).catch(() => false);
+      wake?.();
+    }, { once: true });
     const done = (await getAgentHost())
       .run(prompt, {
         onEvent: (e: AgentEvent) => {
@@ -205,7 +216,18 @@ const agentAdapter: ChatModelAdapter = {
     while (!settled) {
       if (!dirty) await new Promise<void>((r) => { wake = r; });
       dirty = false;
-      if (abortSignal.aborted) return; // 停止＝停显示；子进程照宿主语义跑完（头注「局限」）
+      if (abortSignal.aborted) {
+        // 块⑥：回执只为「没杀成不许装杀成」（2s 帽⛔ 挂住收尾）；⛔ 再 yield/push——aborted 后
+        // 全被 runtime 丢弃（dist 实读 L953-962）。徽章由 AssistantMessage 按 cancelled 态画。
+        const outcome: 'killed' | 'no-channel' | 'timeout' = abortRef.p
+          ? await Promise.race([
+            abortRef.p.then((v) => (v ? 'killed' as const : 'no-channel' as const)),
+            new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), 2000)),
+          ])
+          : 'no-channel';
+        if (outcome !== 'killed') console.debug('[ai] agent_oc_abort 回执非真杀：', outcome);
+        return;
+      }
       yield { content: [...parts], status: { type: 'running' } };
     }
     await done;
@@ -560,6 +582,35 @@ function UserMessage() {
   );
 }
 
+/** 块⑥：停止徽章（runtime 原生 cancelled 态＝真源——aborted 后往 parts 塞「⏹」行会被
+ *  消费循环整颗丢弃〔dist 实读〕，所以脸由这里画。读数＝thread scope 的 messages 里
+ *  **最后一颗** assistant 消息的 status（incomplete+cancelled ⇒ 刚被停的那轮就在屏尾——
+ *  用户按完停止视线正落在这）；⚠ 语义＝标记「最新那轮被停了」，⛔ 冒充逐消息永久标记
+ *  （新一轮发出后徽章自然让位给新消息——逐消息钉标是后续刀，§13 在册）。 */
+function StoppedBadge() {
+  return (
+    <AuiIf
+      condition={(s) => {
+        const msgs = (s.optional.thread as { messages?: ReadonlyArray<{ role?: string; status?: { type?: string; reason?: string } }> } | undefined)?.messages ?? [];
+        for (let i = msgs.length - 1; i >= 0; i--) {
+          if (msgs[i].role !== 'assistant') continue;
+          const st = msgs[i].status;
+          return st?.type === 'incomplete' && st?.reason === 'cancelled';
+        }
+        return false;
+      }}
+    >
+      <div
+        data-workbench-ai-stopped
+        title={t('opencode 臂＝真杀轮次（子进程当场收）；其余后端＝只停显示（进程照旧跑完）')}
+        style={{ margin: '2px 0 4px', fontSize: 11, color: 'var(--ide-chrome-muted)' }}
+      >
+        ⏹ {t('已停止')}
+      </div>
+    </AuiIf>
+  );
+}
+
 /** 助手消息：Text＝流式 markdown・工具卡＝tools.Fallback・首帧空壳＝运行中提示（真在跑才画）。
  *  MessagePrimitive.Error＝runtime 层错误的兜底脸（adapter 已把 host 失败折成 ⚠ 文本——这颗是
  *  渲染层自己的保险，⛔ 静默白格）。 */
@@ -635,6 +686,8 @@ export default function AIPanel() {
               <p style={{ ...runningHintStyle, padding: '8px 0' }}>{t('问点什么，或让它改代码…')}</p>
             </ThreadPrimitive.Empty>
             <ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage }} />
+            {/* 块⑥：停止徽章（最新那轮被停＝在屏尾亮 ⏹；语义与让位规则见组件注） */}
+            <StoppedBadge />
           </ThreadPrimitive.Viewport>
           <ComposerRow noHost={noHost} />
         </ThreadPrimitive.Root>
