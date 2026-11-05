@@ -292,9 +292,10 @@ async function waitFor(label, fn, timeout = TIMEOUT, stepMs = 1500) {
       const ok2 = await waitFor('发话重试', () => evalExpr(attempt), 30000, 1500);
       if (!ok2) throw new Error('发话两次都发不出去（面板在而 textarea/发送钮缺席或停用）');
     };
-    /** 等这轮真收尾（Cancel 的 debug-stop 图标只在 running 时画——它消失＝这轮落定）。 */
+    /** 等这轮真收尾。⚠ 判据＝**发送钮停用→恢复**——⛔ 再等 debug-stop 图标消失：块⑥（327430e）
+     *  把 Cancel 钮改成常显（「canCancel 卡真」记账在册），图标恒在＝旧判据恒假（r428 建档时实锤）。 */
     const waitIdle = (tag) => waitFor(`${tag}：本轮收尾`, () => evalExpr(
-      `!document.querySelector('[data-workbench-ai-panel] .codicon-debug-stop')`
+      `(() => { const b = [...document.querySelectorAll('[data-workbench-ai-panel] button')].find((x) => /发送|Send/.test(x.textContent || '')); return b && !b.disabled; })()`
     ), TIMEOUT, 2000);
     await evalExpr('window.__VV_DEBUG_RUN = 1').catch(() => { }); // 适配器生命周期采集（排障期——须在首发前）
     await send('用 edit 工具把文件 target.v 里的 wire a 改成 wire b（只动这一处）。完成后直接说「完成」两个字，不要做其他任何事。');

@@ -380,6 +380,23 @@ fn ensure(app: &AppHandle, root: &Path) -> Result<(), String> {
         *guard = None;
     }
     *guard = Some(spawn_sidecar(app, root)?);
+    // r428 实锤：spawn ≠ ready——ready 握手行（ocSession）要几百 ms 后才到读线程。若不等它，
+    // 紧随其后的名册记账（run 的检查点段）读到的 oc_session 恒为空串 ⇒ 名册的 sessionAlive
+    // 恒 false＝「会话断」假报（直驱探针证过 resume 链本身是通的）。等 ready 摘入再交还：
+    // 帽 15s（GLM 名册现读有 4s 帽在 ready 前）；sidecar 早退/超时照交还——发话权比记账重要
+    // （影子/名册失败的先例口径），那时 oc_session 空串＝「会话断」是实话。
+    {
+        let oc = guard.as_ref().unwrap().oc_session.clone();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+        while std::time::Instant::now() < deadline {
+            if !oc.lock().unwrap_or_else(|p| p.into_inner()).is_empty() { break; }
+            let dead = guard.as_mut().map(|s| matches!(s.child.try_wait(), Ok(Some(_)))).unwrap_or(true);
+            if dead { break; }   // 早退＝ready 永不到，空等不如直说（调用方拿到的是 spawn 失败之外的那支）
+            drop(guard);
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            guard = OC.lock().unwrap_or_else(|p| p.into_inner());
+        }
+    }
     Ok(())
 }
 
