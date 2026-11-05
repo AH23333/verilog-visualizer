@@ -512,7 +512,7 @@ pub(crate) fn project_store_walk(root: &Path, exts: &[&str]) -> (Vec<(String, u6
 const META_FILE: &str = ".verilogviz.json";
 
 /// 末段扩展名（小写，无扩展回空串）——与 `shared/verilogDomain.ts::extOf` 同口径（按 '/' 切末段）。
-fn ext_of(rel: &str) -> String {
+pub(crate) fn ext_of(rel: &str) -> String {
     let base = rel.rsplit('/').next().unwrap_or(rel);
     match base.rfind('.') {
         Some(i) => base[i + 1..].to_lowercase(),
@@ -4324,7 +4324,7 @@ fn write_text_file_at(root: &Path, args: Value) -> Result<Value, String> {
 
 /// 跳目录闸的共享件（`write_text_at` 那颗判法收出来给本族共用）：rel 的**目录段**都⛔ 踩跳目录集；
 /// `with_tail`＝终点本身也是目录（建夹／改夹／删夹连末段一起查——落成 `dist` 这类名字的目录＝同一件事）。
-fn refuse_excluded_dirs(rel: &str, label: &str, verb: &str, with_tail: bool) -> Result<(), String> {
+pub(crate) fn refuse_excluded_dirs(rel: &str, label: &str, verb: &str, with_tail: bool) -> Result<(), String> {
     let segs: Vec<&str> = rel.split('/').filter(|s| !s.is_empty()).collect();
     let n = segs.len().saturating_sub(if with_tail { 0 } else { 1 });
     if let Some(d) = segs[..n].iter().find(|s| is_excluded_dir_name(s)) {
@@ -4711,6 +4711,197 @@ fn dir_into_self(from: &str, to: &str) -> bool {
     let f = from.to_lowercase();
     let t = to.to_lowercase();
     t.starts_with(&format!("{f}/"))
+}
+
+/// 全表层扫的底座（§2.3 第二梯队；扩展壳 `tableDirsOf` 镜像）：工程内所有住着 `.verilogviz.json` 的
+/// 目录的根相对名（根＝""）。跳目录集照 `is_excluded_dir_name` 同一颗判；深度帽与 `SCAN_DEPTH` 同族
+/// （表是手编配置，深度越过扫描纪律的树当没有——与 `project_store_walk` 一族同判据）。
+pub(crate) fn table_dirs_of(root: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut stack = vec![(String::new(), root.to_path_buf(), 0usize)];
+    while let Some((rel, dir, depth)) = stack.pop() {
+        if depth > SCAN_DEPTH as usize { continue; }
+        let Ok(rd) = fs::read_dir(&dir) else { continue };
+        for entry in rd.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            let p = entry.path();
+            if p.is_dir() {
+                if !is_excluded_dir_name(&name) {
+                    stack.push((if rel.is_empty() { name } else { format!("{rel}/{name}") }, p, depth + 1));
+                }
+            } else if name == META_FILE {
+                out.push(rel.clone());
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// 文件身份的**全表层**迁移/清空（§2.3 第二梯队；扩展壳 `migrateFileRef` 逐条镜像——G1 文件路）：
+/// ① 绑定值解析后 === old_full ⇒ 重映射（None＝删除 ⇒ 清）；② `宿主::`前缀键的宿主 === old_full ⇒
+/// 键随迁（删除 ⇒ 整键清）；③ 根表 circuits 精确名单随迁/清除。
+/// 为什么全表（⛔ 只扫祖先链）：任何目录的表都可能用 `../` 写法指到这颗文件——审查 #12 在册。
+/// 桌面自家 roles 段⛔ 在这颗里（roles 只跟"文档自己"的改名——`migrate_doc_table_for_rename` 那条纪律）。
+pub(crate) fn migrate_file_ref(root: &Path, old_full: &str, new_full: Option<&str>) -> Result<(), String> {
+    for dir in table_dirs_of(root) {
+        let Some((table_path, mut obj, bindings)) = load_meta_table(root, &dir)? else { continue };
+        let rewrite = |t: &str| -> String {
+            if !dir.is_empty() && t.starts_with(&format!("{dir}/")) { t[dir.len() + 1..].to_string() } else { rel_from(&dir, t) }
+        };
+        let mut out = serde_json::Map::new();
+        let mut changed = false;
+        for (k, v) in bindings.iter() {
+            if !v.is_string() { out.insert(k.clone(), v.clone()); continue; }
+            let raw = str_of(v);
+            let mut dropped = false;
+            let mut new_key = k.clone();
+            let mut new_val = raw.clone();
+            if let Some((host, inst)) = k.rsplit_once(KEY_SEP) {
+                let host_full = resolve_layer_value(&dir, &normalize_part_name(host));
+                if host_full == old_full {
+                    match new_full {
+                        None => dropped = true,                                  // 删除 ⇒ 宿主没了，整键清
+                        Some(nf) => new_key = format!("{}{KEY_SEP}{inst}", rewrite(nf)),
+                    }
+                }
+            }
+            if !dropped && resolve_layer_value(&dir, &normalize_part_name(&raw)) == old_full {
+                match new_full {
+                    None => dropped = true,                                      // 删除 ⇒ 值断了，清
+                    Some(nf) => new_val = rewrite(nf),
+                }
+            }
+            if dropped { changed = true; continue; }
+            if new_key != *k || new_val != raw { changed = true; }
+            out.insert(new_key, Value::String(new_val));
+        }
+        if changed {
+            obj["bindings"] = Value::Object(out);
+            write_json(root, &table_path, &obj)?;
+        }
+    }
+    // 根表 circuits 精确名单（显式取消语义在根——与 circuits_toggle_at 同一本账）
+    if let Some((root_path, mut robj, _)) = load_meta_table(root, "")? {
+        let circuits: Vec<String> = robj.get("circuits").and_then(|c| c.as_array())
+            .map(|a| a.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect()).unwrap_or_default();
+        if circuits.iter().any(|n| n == old_full) {
+            let next: Vec<String> = match new_full {
+                Some(nf) => circuits.iter().map(|n| if n == old_full { nf.to_string() } else { n.clone() }).collect(),
+                None => circuits.into_iter().filter(|n| n != old_full).collect(),
+            };
+            robj["circuits"] = json!(next);
+            write_json(root, &root_path, &robj)?;
+        }
+    }
+    Ok(())
+}
+
+/// 目录前缀族群的**全表层**迁移/清空（§2.3 第二梯队；扩展壳 `migratePrefix` 逐条镜像——G1 目录路）：
+/// 值／`宿主::`前缀键／根表 circuits 全族随迁（new_prefix=None＝删除 ⇒ 全族清）。
+/// 已搬家的表（位置在 new_prefix 内）跳过——相对书写天然正确，⛔ 二次改写。
+pub(crate) fn migrate_prefix(root: &Path, old_prefix: &str, new_prefix: Option<&str>) -> Result<(), String> {
+    if old_prefix.is_empty() { return Ok(()); }   // 根整个没有"改名"语义
+    let pre = format!("{old_prefix}/");
+    for dir in table_dirs_of(root) {
+        if let Some(np) = new_prefix {
+            if dir == np || dir.starts_with(&format!("{np}/")) { continue; }   // 已搬家的表
+        }
+        let Some((table_path, mut obj, bindings)) = load_meta_table(root, &dir)? else { continue };
+        let mut out = serde_json::Map::new();
+        let mut changed = false;
+        for (k, v) in bindings.iter() {
+            if !v.is_string() { out.insert(k.clone(), v.clone()); continue; }
+            let raw = str_of(v);
+            let mut dropped = false;
+            let mut new_key = k.clone();
+            let mut new_val = raw.clone();
+            if let Some((host, inst)) = k.rsplit_once(KEY_SEP) {
+                let host_full = resolve_layer_value(&dir, &normalize_part_name(host));
+                if host_full.starts_with(&pre) {
+                    match new_prefix {
+                        None => dropped = true,                                  // 删除 ⇒ 宿主没了，整键清
+                        Some(np) => new_key = format!("{}{KEY_SEP}{inst}", rel_from(&dir, &format!("{np}{}", &host_full[old_prefix.len()..]))),
+                    }
+                }
+            }
+            if !dropped {
+                let full = resolve_layer_value(&dir, &normalize_part_name(&raw));
+                if full.starts_with(&pre) {
+                    match new_prefix {
+                        None => dropped = true,                                  // 删除 ⇒ 值断了，清
+                        Some(np) => {
+                            let nf = format!("{np}{}", &full[old_prefix.len()..]);
+                            new_val = if !dir.is_empty() && nf.starts_with(&format!("{dir}/")) { nf[dir.len() + 1..].to_string() } else { rel_from(&dir, &nf) };
+                        }
+                    }
+                }
+            }
+            if dropped { changed = true; continue; }
+            if new_key != *k || new_val != raw { changed = true; }
+            out.insert(new_key, Value::String(new_val));
+        }
+        if changed {
+            obj["bindings"] = Value::Object(out);
+            write_json(root, &table_path, &obj)?;
+        }
+    }
+    // 根表 circuits 的族群迁移/清除（显式取消名单的语义在根）
+    if let Some((root_path, mut robj, _)) = load_meta_table(root, "")? {
+        let circuits: Vec<String> = robj.get("circuits").and_then(|c| c.as_array())
+            .map(|a| a.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect()).unwrap_or_default();
+        if circuits.iter().any(|n| n == old_prefix || n.starts_with(&pre)) {
+            let next: Vec<String> = match new_prefix {
+                Some(np) => circuits.iter()
+                    .map(|n| if n == old_prefix || n.starts_with(&pre) { format!("{np}{}", &n[old_prefix.len()..]) } else { n.clone() })
+                    .collect(),
+                None => circuits.into_iter().filter(|n| !n.starts_with(&pre) && n != old_prefix).collect(),
+            };
+            robj["circuits"] = json!(next);
+            write_json(root, &root_path, &robj)?;
+        }
+    }
+    Ok(())
+}
+
+/// `sanitizeNameInput`（扩展壳 naming.ts）的桌面镜像：空段/`.`/`..` 摘走，`*?"<>|:` 换 `_`。
+/// ⚠ 名义上的 `single:true` 在正本里⛔ 真拦多段（"a/b" 照留）——镜像跟代码不跟注释（G7 那句注释与实装有出入在册）。
+pub(crate) fn sanitize_single_name(raw: &str) -> String {
+    raw.replace('\\', "/").trim().split('/')
+        .filter(|p| !p.is_empty() && *p != "." && *p != "..")
+        .map(|p| p.replace(['*', '?', '"', '<', '>', '|', ':'], "_"))
+        .collect::<Vec<_>>().join("/")
+}
+
+/// roles 段跟键（§2.3 第二梯队 fs.rename/fs.move 的桌面自家半步）：文档改名后它的角色条目换到
+/// 新名下——同层＝原地换键；跨层＝条目搬进新层表（`migrate_doc_table_for_rename` 那段纪律的拆用）。
+/// ⛔ 塞进 migrate_file_ref/migrate_prefix（那两颗是扩展壳镜像，roles 是它们没有的段）。
+pub(crate) fn roles_follow_rename(root: &Path, from: &str, to: &str) -> Result<bool, String> {
+    let from_dir = dir_rel_of(from);
+    let base_from = rel_from(&from_dir, from);
+    let to_dir = dir_rel_of(to);
+    let base_to = rel_from(&to_dir, to);
+    let Some((tp, mut obj, _)) = load_meta_table(root, &from_dir)? else { return Ok(false) };
+    let mut roles = match obj.get("roles").and_then(|r| r.as_object()).cloned() {
+        Some(r) if r.contains_key(&base_from) => r,
+        _ => return Ok(false),
+    };
+    let val = roles.remove(&base_from).unwrap();
+    if from_dir == to_dir {
+        roles.insert(base_to, val);
+        obj["roles"] = Value::Object(roles);
+        write_json(root, &tp, &obj)?;
+        return Ok(true);
+    }
+    // 跨层：旧表摘键，新层表添键（两层可以是同一颗档的两种形态已由同层支先收）
+    if roles.is_empty() { obj.as_object_mut().map(|o| o.remove("roles")); } else { obj["roles"] = Value::Object(roles); }
+    write_json(root, &tp, &obj)?;
+    let (tp2, mut obj2) = match load_meta_table(root, &to_dir)? { Some((p, o, _)) => (p, o), None => (root.join(meta_path(&to_dir)), json!({})) };
+    let mut roles2 = obj2.get("roles").and_then(|r| r.as_object()).cloned().unwrap_or_default();
+    roles2.insert(base_to, val);
+    obj2["roles"] = Value::Object(roles2);
+    write_json(root, &tp2, &obj2)?;
+    Ok(true)
 }
 
 /// renamePath 桌面实装（R368；R386 放宽）：工程内改档/改夹名。双端 confinement；from 缺＝NOT_FOUND；

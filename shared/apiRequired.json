@@ -235,6 +235,10 @@
     ],
     "compile.completeBindings": [
       "doc"
+    ],
+    "fs.rename": [
+      "uri",
+      "newName"
     ]
   }
 }
