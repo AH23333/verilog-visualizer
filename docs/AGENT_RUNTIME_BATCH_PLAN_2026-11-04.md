@@ -518,3 +518,32 @@ idle 事件丢/scratch 文件蒸发，已停跑）；④WebView2 起窗三形态
    但「停止的轮」与「跑完的轮」在流里不可分（块⑥接线时一并定：要不要 abort 落标）。
 3. **回滚在途再发话**：CheckpointDock 只拦「这轮还在跑」，回滚在途（等 rewound）期 composer 不设防——
    DT-2 探针 D 节取实际行为读数后再定要不要闸。
+
+---
+
+## 十三、批②块⑥设计：真中断——停止钮接 agent_oc_abort（2026-11-05 静态定稿·批跑窗口内只落纸）
+
+> **状态**：静态定稿（窗口禁令内不写 src/——代码待窗口后落）。
+> **设计一句话**：「停止」今天只停显示（abortSignal 断在渲染层，子进程照跑——AIPanel 头注在册的
+> 局限）；opencode 臂把真杀轮次的通道已经备好（`agent_oc_abort` command → sidecar → POST
+> /session/:id/abort），块⑥就是把停止钮接到它上面。
+> **机理已实证**（§12.1-3）：prompt 挂 retry 态发 abort ⇒ 350ms 落 `done`——链路零新件。
+
+### 13.1 落地面
+
+| 件 | 落点 | 形状 |
+|---|---|---|
+| 停止接线 | `AIPanel.tsx` agentAdapter.run | 监听 `abortSignal`：aborted ⇒ 桌面壳 `desktopInvoke('agent_oc_abort')`（⛔ 不等它——abort 是发后不理，done 由 SSE 正常落）＋本地推一行「⏹ 已停止（你按的）」进 parts（**停止的轮与跑完的轮在流里要分得开**——§12.5-2 观察项同批收）；invoke 缺席/失败（非桌面壳/老 exe）⇒ 退化照旧停显示＋那句局限照实说（⛔ 装停成了） |
+| 收口语义 | 同 run 循环 | abort 后 server 落 done ⇒ run 正常 resolve（终态件不另造）；`⏹` 行已垫 ⇒ 收口防御的「（这轮没有输出。）」不抢戏（有 ⏹ 行就不算空轮） |
+| 在途守卫 | sidecar 既有 | abort 不受 busy 闸管（cmd 族分流）；abort 后到前若 server 又出 text 增量＝照译照显（server 的残余实事，⛔ 截流） |
+
+### 13.2 验证面
+
+- vitest：⛔ 新纯函数（接线是 IO 壳）——复用既有尺。
+- 假宿主闸（新 r431，验证绿后入册三处）：[1] 发话→推送中按停止 ⇒ `agent_oc_abort` invoke 落账＋「⏹ 已停止」行上屏＋推送侧补 done 后 run 正常收口（Send 复归）；[2] 反向臂：摘掉 invoke 接线 ⇒ 只停显示（⏹ 行不在/invoke 没落账）＝红；[3] 卫生。
+- 真机：DT 探针已证 abort 机械面；窗口后 r426 复跑时顺手验一轮「跑着按停止」。
+
+### 13.3 明确不碰
+
+- claude/aider/mock 臂的停止＝照旧停显示（它们没有 abort 通道——⛔ 为对称而伪造）；
+- 回滚在途的 composer 设防（§12.5-3）是另一颗，读数到了再议。
