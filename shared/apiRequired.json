@@ -262,6 +262,7 @@
     "fs.import": [
       "destDir",
       "sources"
-    ]
+    ],
+    "compile.compileAndShow": []
   }
 }

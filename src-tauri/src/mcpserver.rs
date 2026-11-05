@@ -282,6 +282,11 @@ fn schema_fs_import() -> Value {
     } })
 }
 
+fn schema_compile_and_show() -> Value {
+    json!({ "type": "object", "properties": {
+        "path": { "type": "string", "description": "根相对 .v/.sv/.vh；省略＝活动编辑器（⚠ 桌面壳读不到活动编辑器＝缺省支在这具壳诚实拒 BAD_ARGS，请显式给 path）" } } })
+}
+
 fn schema_compile_complete_bindings() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对文档路径（.v/.sv/.vh/.djs）" },
@@ -846,6 +851,21 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         requires_approval: false,
         schema: schema_fs_import,
     },
+    DesktopTool {
+        // 2026-11-04 §2.3 第二梯队 13/13（收尾颗）。实体＝compile_and_show_tool：与命令面板/编辑器标题
+        // 按钮同颗执行体的桌面等价——推 SPA 开编译画布（ideOpen push → ideBus → IdeShell 换格，画布首帧
+        // 自动编译）。⚠ 在册两条：① 缺 path＝BAD_ARGS 诚实拒（桌面读不到活动编辑器，via:'activeEditor'
+        // 支在这具壳没有对应物，⛔ 猜一颗）；② 后缀/在场/跳目录**不预检**（正本只走 relOrBadArgs，编译错误
+        // 归画布报——桌面加闸＝又造两壳两张脸）。幂等（重推覆盖）。
+        id: "compile.compileAndShow",
+        title: "编译并查看电路",
+        description: "把一颗编译域源码（根相对 .v/.sv/.vh）编译并把电路推上画布（重推覆盖）。⚠ 桌面口径在册：path 必填——缺省＝活动编辑器那支在桌面壳没有对应物（BAD_ARGS 诚实拒）；后缀/在场不预检（编译错误归画布报，与扩展壳同脸）。",
+        returns: "via:'activeEditor'|'path'",
+        perm: "process",
+        side_effects: "process",
+        requires_approval: false,
+        schema: schema_compile_and_show,
+    },
 ];
 
 /// 桥的宿主面（R163-C）：审批要上屏（emit）、写面要落真实现（protocol 那几颗）——
@@ -912,6 +932,14 @@ impl BridgeHost for TauriHost {
             "fs.createFile" => fs_create_file_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.createFile", f, o, matches!(k, AskKind::OutsideThree))),
             "fs.createFolder" => fs_create_folder_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.createFolder", f, o, matches!(k, AskKind::OutsideThree))),
             "fs.import" => fs_import_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.import", f, o, matches!(k, AskKind::OutsideThree))),
+            "compile.compileAndShow" => {
+                use tauri::Emitter;
+                let mut open = |src: &str| {
+                    // ideOpen push → 垫片转 window message → ideOpenDock → ideBus（⛔ 碰 IdeShell——他线在途）
+                    let _ = self.app.emit("vvh-message", json!({ "vvh": "push", "op": "ideOpen", "kind": "canvas", "src": src }));
+                };
+                compile_and_show_tool(&self.root, args, &mut open)
+            }
             other => Err(errf("NOT_REGISTERED", format!("{other}：在册而⛔ 写面分发臂（注册表与 match 分家）"))),
         };
         // §2.3 第二梯队·权限对齐：工程外写成功＝三方同见（用户拍板：⛔ 只写日志不提示）——
@@ -1556,6 +1584,23 @@ fn fs_import_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
         reply["outsideProject"] = json!(dscope.rel);   // outsideMark(s) 无产物 at → 被判定的落点串（工程外 scope 的 rel＝绝对斜杠）
     }
     Ok((reply, carded))
+}
+
+/// `compile.compileAndShow`（§2.3 第二梯队 13/13）的桌面臂：扩展壳正本只走 `relOrBadArgs`——
+/// **形状闸归 api_rel 同一颗**（缺/绝对/盘符/`..` 穿越 ⇒ BAD_ARGS 逐字同判）；后缀/在场/跳目录
+/// **不预检**（编译错误归画布报，两壳同脸）。缺 path＝BAD_ARGS 诚实拒：桌面壳读不到活动编辑器
+/// （via:'activeEditor' 支在这具壳没有对应物），⛔ 拿当前文档槽猜一颗（current_doc 是画布文档⛔ 是
+/// "活动文本编辑器"）。效应只有一发 `open`——生产＝emit ideOpen push（前端 ideOpenDock → ideBus 换格，
+/// 画布首帧自动编译）；台架＝记录器。幂等（重推覆盖）。
+fn compile_and_show_tool(root: &Path, args: &Value, open: &mut dyn FnMut(&str)) -> Result<(Value, bool), String> {
+    let Some(raw) = args.get("path") else {
+        return Err(errf("BAD_ARGS",
+            "[API_BAD_ARGS] compile.compileAndShow 缺 path：桌面壳读不到活动编辑器（via:'activeEditor' 支在这具壳没有对应物）——显式给根相对的编译域源档，如 \"top.v\"；要编译画布当前文档直接点画布工具条"));
+    };
+    let rel = crate::protocol::api_rel(raw.as_str().unwrap_or(""))?;
+    let _ = root;   // 效应不碰盘（画布自取源编译）——根只参与签名同族形状
+    open(&rel);
+    Ok((json!({ "via": "path" }), false))
 }
 
 /// `fs.delete`（§2.3 第二梯队 7/13）的桌面臂。正本＝扩展壳 deleteEntry＋approvalWhen 的降级预检：
@@ -2956,7 +3001,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
         //   逃生舱⛔ 打得响，而 R254 那颗开关格三档全停在审批前后、量不到这一跳（名册 466"下一跳还执行得到吗"）。
         //   补这颗的静态尺＝`every_registry_tool_has_a_dispatch_arm`（注册表颗名逐颗问分发）。
-        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "bindings.materialize" | "circuits.toggle" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" | "fs.createFolder" | "fs.import" => {
+        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "bindings.materialize" | "circuits.toggle" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" | "fs.createFolder" | "fs.import" | "compile.compileAndShow" => {
             match host.write_tool(&tool, &args) {
                 Ok((v, carded)) => { outside_carded = carded; Ok(v) }
                 Err(e) => Err((err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
@@ -3824,7 +3869,14 @@ mod tests {
                     let choice = self.outside_choice.clone().unwrap_or_else(|| "deny".to_string());
                     fs_import_tool(&self.root, a, &|_| {}, &|_, _, _| choice.clone())
                 }
-                other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile／bindings.materialize／circuits.toggle／bindings.set／bindings.complete／compile.completeBindings／fs.rename／fs.move／fs.delete／fs.duplicateFile／fs.duplicateFolder／fs.createFile／fs.createFolder／fs.import 生产臂，其余写面颗⛔ 落盘"))),
+                "compile.compileAndShow" => {
+                    let mut got: Vec<String> = Vec::new();
+                    let mut open = |s: &str| got.push(s.to_string());
+                    let r = compile_and_show_tool(&self.root, a, &mut open);
+                    self.writes.extend(got);   // open 缝的记录并进 writes——行为格要量这一发
+                    r
+                }
+                other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile／bindings.materialize／circuits.toggle／bindings.set／bindings.complete／compile.completeBindings／fs.rename／fs.move／fs.delete／fs.duplicateFile／fs.duplicateFolder／fs.createFile／fs.createFolder／fs.import／compile.compileAndShow 生产臂，其余写面颗⛔ 落盘"))),
             }
         }
         fn current_doc(&self) -> Option<String> { None }   // 台架⛔ 有窗（openDocs 空数组＝真值）
@@ -4054,7 +4106,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 39, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder；10/13 第 37 颗 fs.createFile；11/13 第 38 颗 fs.createFolder；12/13 第 39 颗 fs.import");
+        assert_eq!(tools.len(), 40, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder；10/13 第 37 颗 fs.createFile；11/13 第 38 颗 fs.createFolder；12/13 第 39 颗 fs.import；13/13 第 40 颗 compile.compileAndShow");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -4575,6 +4627,44 @@ mod tests {
         let _ = std::fs::remove_dir_all(&src_dir);
         let _ = std::fs::remove_dir_all(&out_dir);
         outside_session_clear();
+    }
+
+    /// §2.3 第二梯队 13/13（compile.compileAndShow）：推 SPA 开编译画布——via:'path'＋open 缝真发；
+    /// 缺 path＝BAD_ARGS 诚实拒（桌面读不到活动编辑器，⛔ 猜）；api_rel 同判（空/绝对/穿越）；
+    /// 后缀与在场**不预检**（编译错误归画布报，两壳同脸——⛔ 发明桌面闸）。
+    /// 反向自证：摘臂＝分发尺红；名册差一颗＝faces 尺红；摘 open 那发＝writes 空＝本格红。
+    #[test]
+    fn compile_and_show_pushes_canvas_and_refuses_editor_default() {
+        let root = std::env::temp_dir().join(format!("vv-cshow-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("top.v"), "module top; endmodule").unwrap();
+        let fire = |args: Value, id: u64| -> (Value, Vec<String>) {
+            let mut host = FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new(), outside_choice: None };
+            let out = serde_json::from_str(&handle_line(&root, &json!({ "id": id, "tool": "compile.compileAndShow", "args": args }).to_string(), &mut host)).unwrap();
+            (out, host.writes)
+        };
+        // 枪一：via:'path'＋open 缝真发到画布（src 原样＝api_rel 归一后的根相对名）；盘上一字节不动
+        let (out, writes) = fire(json!({ "path": "top.v" }), 1);
+        assert_eq!(out["ok"], json!(true), "{out}");
+        assert_eq!(out["result"], json!({ "via": "path" }), "回包脸只有 via: {out}");
+        assert!(writes.iter().any(|w| w == "top.v"), "open 缝没发到 top.v: {writes:?}");
+        // 枪二：缺 path＝BAD_ARGS 诚实拒（via:'activeEditor' 支在桌面没有对应物，⛔ 猜一颗）＋open ⛔ 发
+        let (no, writes2) = fire(json!({}), 2);
+        assert_eq!(no["code"], json!("BAD_ARGS"), "{no}");
+        assert!(no["message"].as_str().unwrap().contains("读不到活动编辑器"), "诚实拒那句要说出为什么: {no}");
+        assert!(writes2 == vec!["compile.compileAndShow".to_string()], "拒单⛔ 推画布（writes 只剩分发登记那颗名）: {writes2:?}");
+        // 枪三：形状闸同 api_rel——空串/绝对形/盘符/`..` 穿越都 BAD_ARGS
+        for bad in ["", "D:/x/top.v", "/posix/top.v", "../escape.v", "sub/../../escape.v"] {
+            let (b, _) = fire(json!({ "path": bad }), 3);
+            assert_eq!(b["code"], json!("BAD_ARGS"), "坏形状 {bad:?} 该当场拒: {b}");
+        }
+        // 枪四：后缀与在场**不预检**——正本只走 relOrBadArgs（编译错误归画布报），幻影与域外后缀照样推
+        for ok_path in ["ghost.v", "notes.txt"] {
+            let (o, w) = fire(json!({ "path": ok_path }), 4);
+            assert_eq!(o["ok"], json!(true), "幻影/域外名也推画布（两壳同脸）: {o}");
+            assert!(w.iter().any(|x| x == ok_path));
+        }
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// §2.3 第二梯队 7/13（fs.delete）：先快照后删（工程内）／降级卡（快照不可用支）／随迁清／三档。
@@ -5696,7 +5786,7 @@ mod tests {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
         assert_eq!(read, 20, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋graph.read）");
-        assert_eq!(write, 19, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-6/13：＋circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13：＋fs.duplicateFolder；10/13：＋fs.createFile；11/13：＋fs.createFolder；12/13：＋fs.import）");
+        assert_eq!(write, 20, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-6/13：＋circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13：＋fs.duplicateFolder；10/13：＋fs.createFile；11/13：＋fs.createFolder；12/13：＋fs.import；13/13：＋compile.compileAndShow）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
         assert!(DESKTOP_TOOLS.iter().all(|t| t.perm == "read" || t.perm == "file-write" || t.perm == "config-write" || t.perm == "process"),
@@ -6107,7 +6197,7 @@ mod tests {
 
         let unreg: Value = serde_json::from_str(&handle_line(
             &root,
-            r#"{"id":2,"tool":"sys.describeTool","args":{"tool":"compile.compileAndShow"}}"#,
+            r#"{"id":2,"tool":"sys.describeTool","args":{"tool":"compile.auditBindings"}}"#,
             &mut fake(true),
         ))
         .unwrap();
@@ -6304,7 +6394,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 39, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-6/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13＝fs.duplicateFolder；10/13＝fs.createFile；11/13＝fs.createFolder；12/13＝fs.import）");
+        assert_eq!(ids.len(), 40, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-6/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13＝fs.duplicateFolder；10/13＝fs.createFile；11/13＝fs.createFolder；12/13＝fs.import；13/13＝compile.compileAndShow）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());
