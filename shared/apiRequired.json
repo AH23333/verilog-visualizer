@@ -243,6 +243,9 @@
     "fs.move": [
       "src",
       "destDir"
+    ],
+    "fs.delete": [
+      "uri"
     ]
   }
 }

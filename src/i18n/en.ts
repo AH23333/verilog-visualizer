@@ -919,6 +919,12 @@ export const EN: Record<string, string> = {
   '已换回内嵌默认模型（下一轮生效）': 'Switched back to the built-in default model (takes effect next round)',
   '清回空配置＝sidecar 解析序落回内嵌默认': 'Clearing the config falls back to the built-in default via the sidecar resolution order',
 
+  // ===== Agent 地基线·批②块⑤：上下文注入（工作现场随行） =====
+  '现场': 'Context',
+  '现场·关': 'Context off',
+  '现场随行·开：发话时把当前文件/选区/工程树清单一并进 prompt（流里念得出随行了什么）。点我关掉。': 'Context on: the current file/selection/project tree ride along with each prompt (the stream narrates what was sent). Click to turn off.',
+  '现场随行·关：发话只带你的话。点我打开。': 'Context off: prompts carry only your words. Click to turn on.',
+
   // ===== Agent 地基线·批②第一块：逐块 diff 审阅 =====
   '逐块审阅（{n} 块）——默认即保留；「丢弃」只动那块。': 'Review by hunk ({n} hunks) — kept by default; "Discard" only reverts that hunk.',
   '全新文件（{n} 块）——默认即保留；要退就整份退。': 'Brand-new file ({n} hunks) — kept by default; reverting is all-or-nothing.',
@@ -1152,4 +1158,5 @@ export const EN: Record<string, string> = {
   '目标在工程外（逃生舱，缺省每次询问）：{path}': 'Target is outside the project (escape hatch; ask every time by default): {path}',
   '目标在工程外（逃生舱）：{path}': 'Target is outside the project (escape hatch): {path}',
   'API 工具「{id}」已在工程外执行：{path}': 'API tool "{id}" ran outside the project: {path}',
+  '快照不可用：{why}——删这颗没有回退网兜底': 'Snapshot unavailable: {why} — deleting this one has no rollback net',
 };

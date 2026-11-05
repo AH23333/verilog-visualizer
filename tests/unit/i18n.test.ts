@@ -382,7 +382,7 @@ describe('R206／#143＋R224 下半：审批浮卡的 DOM 写入位全过 t()，
     expect(src).toContain("{ value: 'always', label: t('本会话不再问') }");
     expect(src).toContain("{ value: 'session', label: t('本会话允许') }");
     expect(src).toContain("{ value: 'permanent', label: t('永久允许'), primary: true }");
-    for (const k of ['⚠ agent 请求执行：{tool}', '（这颗工具没交代细节）', '拒绝', '允许', '仅这次', '本会话不再问', '本会话允许', '永久允许', '目标在工程外（逃生舱，缺省每次询问）：{path}', '目标在工程外（逃生舱）：{path}', '等待审批：{title}——审批浮卡在屏幕右下角。']) {
+    for (const k of ['⚠ agent 请求执行：{tool}', '（这颗工具没交代细节）', '拒绝', '允许', '仅这次', '本会话不再问', '本会话允许', '永久允许', '目标在工程外（逃生舱，缺省每次询问）：{path}', '目标在工程外（逃生舱）：{path}', '快照不可用：{why}——删这颗没有回退网兜底', '等待审批：{title}——审批浮卡在屏幕右下角。']) {
       expect(WEB_EN[k], `WEB_EN 缺键：${k}`).toBeTruthy();
       expect(CJK.test(WEB_EN[k] ?? ''), `WEB_EN 译文含 CJK：${k}`).toBe(false);
     }
@@ -391,7 +391,7 @@ describe('R206／#143＋R224 下半：审批浮卡的 DOM 写入位全过 t()，
     // Agent 地基线批①迁移：赋位从 `detail.textContent = …` 收进 showApprovalCard（opts.detail 单点赋 textContent）。
     // §2.3 第二梯队：detail＝工程外行（t() 键，路径是纯数据）＋事实行（renderApprovalFacts）的合成——
     // 锚点改钉合成式；本意不变（宿主串直灌 DOM ⛔ 回来）。
-    expect(src).toMatch(/detail: \[outsideLine, rendered\]\.filter\(Boolean\)\.join\('\\n'\)/);
+    expect(src).toMatch(/detail: \[outsideLine, warnLine, rendered\]\.filter\(Boolean\)\.join\('\\n'\)/);
     expect(src, '宿主又递句子了＝两壳两套话的现场回来了').not.toMatch(/textContent = ev\.detail/);
     // 认形状＝系统边界的活：事实形逐颗认得，认不出来一律折 none（⛔ 编一句假事实给人点头）。
     // Agent 地基线批①：exec 形补进守卫（R250 加的型这颗函数没跟上——opencode bash 问询折 exec 曾

@@ -77,13 +77,13 @@ pub fn facts_for(tool: &str, args: &Value) -> Value {
 /// 上屏并等结论（阻塞当前线程）。`notify` 收到完整事件体（approvalId/tool/facts）——
 /// 生产传"emit 到全窗"的闭包，测试传记录/触发回执的闭包。超时＝false（拒）。
 pub fn request_blocking(tool: &str, facts: &Value, timeout: Duration, notify: &dyn Fn(&Value)) -> bool {
-    request_verdict_blocking(tool, facts, None, None, timeout, notify) == "allow"
+    request_verdict_blocking(tool, facts, None, None, None, timeout, notify) == "allow"
 }
 
 /// verdict 域的完全形（§2.3 第二梯队）：`outside`＝工程外目标显示串（纯路径标点，句子归卡的 t()）；
 /// `choices`＝在场＝三选一卡（["session","permanent","deny"]——ask 档逃生舱授权）；
 /// 缺席＝二值卡（auto 档破坏性警示卡也走它：outside 在场＋choices 缺席）。回 verdict 串；超时/断流＝"deny"（fail-closed）。
-fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, choices: Option<&[&str]>, timeout: Duration, notify: &dyn Fn(&Value)) -> String {
+fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, warn: Option<&str>, choices: Option<&[&str]>, timeout: Duration, notify: &dyn Fn(&Value)) -> String {
     let id = audit::trace_id();
     let (tx, rx): (Sender<String>, Receiver<String>) = std::sync::mpsc::channel();
     if let Ok(mut m) = PENDING.lock() {
@@ -91,6 +91,7 @@ fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, ch
     }
     let mut event = json!({ "approvalId": id, "tool": tool, "facts": facts });
     if let Some(o) = outside { event["outside"] = json!(o); }
+    if let Some(w) = warn { event["warn"] = json!(w); }
     if let Some(c) = choices { event["choices"] = json!(c); }
     notify(&event);
     let decision = match rx.recv_timeout(timeout) {
@@ -120,9 +121,18 @@ pub fn request(app: &tauri::AppHandle, tool: &str, facts: &Value) -> bool {
 pub fn request_outside(app: &tauri::AppHandle, tool: &str, facts: &Value, outside: &str, three_choice: bool) -> String {
     use tauri::Emitter;
     let choices: Option<&[&str]> = if three_choice { Some(&["session", "permanent", "deny"]) } else { None };
-    request_verdict_blocking(tool, facts, Some(outside), choices, APPROVAL_TIMEOUT, &|event| {
+    request_verdict_blocking(tool, facts, Some(outside), None, choices, APPROVAL_TIMEOUT, &|event| {
         let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "approval", "event": event }));
     })
+}
+
+/// §2.3 第二梯队·降级警示卡（fs.delete 的「快照不可用」支）：二值卡＋`warn` 行（数据＝降级原因串，
+/// 句子归浮卡 t()）。与工程外卡同一张卡、同一颗帽——`warn` 与 `outside` 是两条独立的信息行。
+pub fn request_warn(app: &tauri::AppHandle, tool: &str, facts: &Value, warn: &str) -> bool {
+    use tauri::Emitter;
+    request_verdict_blocking(tool, facts, None, Some(warn), None, APPROVAL_TIMEOUT, &|event| {
+        let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "approval", "event": event }));
+    }) == "allow"
 }
 
 /// 第 18 颗 RPC 的实现：人点"允许/拒绝"后把结论送回。摘到＝结算成功；摘不到＝已超时/已答过。
@@ -232,7 +242,7 @@ mod tests {
         let seen = std::sync::Arc::new(Mutex::new(Vec::<Value>::new()));
         let s = seen.clone();
         let h = thread::spawn(move || request_verdict_blocking(
-            "fs.rename", &json!({ "kind": "none" }), Some("D:/scratch/x.v"), Some(&["session", "permanent", "deny"]),
+            "fs.rename", &json!({ "kind": "none" }), Some("D:/scratch/x.v"), None, Some(&["session", "permanent", "deny"]),
             Duration::from_secs(5), &move |ev| {
                 idtx.send(ev["approvalId"].as_str().unwrap().to_string()).unwrap();
                 s.lock().unwrap().push(ev.clone());
@@ -246,13 +256,13 @@ mod tests {
         assert_eq!(h.join().unwrap(), "session");
         // 二值旧形照走：resolve(id,bool) 映射进同一域
         let (idtx2, idrx2) = std::sync::mpsc::channel::<String>();
-        let h2 = thread::spawn(move || request_verdict_blocking("fs.delete", &json!({}), Some("D:/x"), None,
+        let h2 = thread::spawn(move || request_verdict_blocking("fs.delete", &json!({}), Some("D:/x"), None, None,
             Duration::from_secs(5), &move |ev| { let _ = idtx2.send(ev["approvalId"].as_str().unwrap().to_string()); }));
         let id2 = idrx2.recv_timeout(Duration::from_secs(5)).unwrap();
         assert!(resolve(&id2, true), "二值旧形（RPC #18 不变）");
         assert_eq!(h2.join().unwrap(), "allow");
         // 超时＝deny（fail-closed，三选一同一颗帽）
-        let quiet = request_verdict_blocking("fs.move", &json!({}), Some("D:/y"), Some(&["session", "permanent", "deny"]),
+        let quiet = request_verdict_blocking("fs.move", &json!({}), Some("D:/y"), None, Some(&["session", "permanent", "deny"]),
             Duration::from_millis(150), &|_| {});
         assert_eq!(quiet, "deny", "超时必须读成拒，⛔ 读成默认放行");
     }

@@ -4680,7 +4680,7 @@ fn cleanup_doc_table_for_delete(root: &Path, rel: &str) -> Result<(usize, usize,
 
 /// 一棵子树的清单（根相对名＋字节数）。帽与深度的判在调用方——这里只把树走直。
 /// ⚠ 只递归真目录（read_dir 的 file_type ⛔ 跟 symlink/junction——盘上的环⛔ 变成死递归）。
-fn walk_subtree(prefix: &str, path: &Path, depth: usize, files: &mut Vec<(String, u64)>, dirs: &mut usize) -> Result<(), String> {
+pub(crate) fn walk_subtree(prefix: &str, path: &Path, depth: usize, files: &mut Vec<(String, u64)>, dirs: &mut usize) -> Result<(), String> {
     if depth > SCAN_DEPTH as usize {
         return Err(errf("BAD_REQUEST", format!(
             "{prefix} 下那棵树比盘点深度还深——先手动收浅再动（帽与盘点同一颗：SCAN_DEPTH={SCAN_DEPTH}）")));
@@ -4904,6 +4904,21 @@ pub(crate) fn roles_follow_rename(root: &Path, from: &str, to: &str) -> Result<b
     Ok(true)
 }
 
+/// roles 段摘键（§2.3 第二梯队 fs.delete 的桌面自家半步）：文档没了它的角色条目就是孤儿
+/// （与 `roles_follow_rename` 同一条「绑定不孤儿」纪律的删除面）。
+pub(crate) fn roles_forget(root: &Path, doc_rel: &str) -> Result<bool, String> {
+    let dir = dir_rel_of(doc_rel);
+    let base = rel_from(&dir, doc_rel);
+    let Some((tp, mut obj, _)) = load_meta_table(root, &dir)? else { return Ok(false) };
+    let Some(roles) = obj.get("roles").and_then(|r| r.as_object()).cloned() else { return Ok(false) };
+    if !roles.contains_key(&base) { return Ok(false); }
+    let mut roles = roles;
+    roles.remove(&base);
+    if roles.is_empty() { obj.as_object_mut().map(|o| o.remove("roles")); } else { obj["roles"] = Value::Object(roles); }
+    write_json(root, &tp, &obj)?;
+    Ok(true)
+}
+
 /// renamePath 桌面实装（R368；R386 放宽）：工程内改档/改夹名。双端 confinement；from 缺＝NOT_FOUND；
 /// to 已在＝拒（⛔ 静默顶替）；**落点扩展名任意**（VS Code F2 语义——撤了 R368 的"写面射程＋.djs"
 /// 白名单，理由同 `write_text_at` 头上那段：域界保护归 `readSource`/`listSources` 的域过滤）。
@@ -5083,7 +5098,7 @@ const DIR_CHILDREN_CAP: usize = 5000;
 const COPY_BYTES_CAP: u64 = 64 * 1024 * 1024;
 /// copyPath 目录整拷的颗数帽（R419）：两段式先把整夹清单读进内存——夹比树深更能藏东西，
 /// 棵数先封顶（帽与 SCAN_CAP/删面同族的"够用且防失控"裁量）。
-const COPY_FILES_CAP: usize = 400;
+pub(crate) const COPY_FILES_CAP: usize = 400;
 
 /// 四颗**请用户自己写**的配置档（域界唯一主人）。两个消费者共用这颗：`read_any_text`
 /// （R415 的读侧例外）与 `check_config_text_at`（红线那颗读数腿）。

@@ -25,7 +25,7 @@ import { t } from '../../i18n';
 import { renderApprovalFacts, type ApprovalFacts } from '../../../shared/approvalFacts';
 import { bridgeAgentApproval, bridgeAgentApprovalChoice, desktopInvoke } from './desktop';
 
-interface ApprovalEvent { approvalId: string, tool: string, facts?: unknown, outside?: string, choices?: string[] }
+interface ApprovalEvent { approvalId: string, tool: string, facts?: unknown, outside?: string, choices?: string[], warn?: string }
 
 /** 宿主递来的事实＝系统边界外的东西：认形状，认不出来一律折成 `none`（卡照出，⛔ 一句假事实）。 */
 function factsOf(ev: ApprovalEvent): ApprovalFacts {
@@ -110,12 +110,16 @@ export function installApprovalDock(): void {
         ? t('目标在工程外（逃生舱，缺省每次询问）：{path}', { path: e.outside })
         : t('目标在工程外（逃生舱）：{path}', { path: e.outside }))
       : '';
+    // §2.3 第二梯队：warn 行＝降级警示（fs.delete「快照不可用」支——数据＝原因串，句子归这颗 t()）
+    const warnLine = typeof e.warn === 'string' && e.warn
+      ? t('快照不可用：{why}——删这颗没有回退网兜底', { why: e.warn })
+      : '';
     showApprovalCard({
       id: e.approvalId,
       title: t('⚠ agent 请求执行：{tool}', { tool: e.tool }),
       // 事实（宿主递）→ 句子（这张卡的 t()）：R224 之前这一行念的是宿主拼好的整句中文，
       // 切语言也不翻译，也正是 #143 剩下的那半颗。工程外行摆在事实行**之前**（为什么要人点头的第一因）。
-      detail: [outsideLine, rendered].filter(Boolean).join('\n'),
+      detail: [outsideLine, warnLine, rendered].filter(Boolean).join('\n'),
       buttons: choices
         ? [
           { value: 'deny', label: t('拒绝') },
