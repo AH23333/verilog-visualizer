@@ -213,6 +213,20 @@ export function makeTranslator(opts = {}) {
 
     if (type === 'session.idle') { out.push({ type: 'done', exitCode: 0 }); return out; }
 
+    if (type === 'session.status') {
+      // 深度实测实锤（2026-11-05）：zen 免费档配额耗尽时 server 进入 `status.type='retry'` 然后
+      // **长跑静默**（无 session.error、无 idle——90s 只有心跳）。吞了它＝「看起来在跑其实没跑」
+      // 的鬼影（用户盯着死转圈）。retry 非终态（下一发可能成）⇒ 译成 ⚠ 文本行照实念（⛔ error——
+      // error 会把 run 整轮判死，而 server 那边还在重试）。busy/idle 等常态噪声照吞。
+      const st = p.status && typeof p.status === 'object' ? p.status : {};
+      if (st.type === 'retry') {
+        const att = Number(st.attempt) || 0;
+        const msg = String(st.message ?? '').slice(0, 300);
+        out.push({ type: 'text', text: `⚠ provider 重试中（第 ${att} 次）：${msg}\n` });
+      }
+      return out;
+    }
+
     if (type === 'session.error') {
       const err = p.error && typeof p.error === 'object' ? p.error : {};
       const name = String(err.name ?? 'Error');

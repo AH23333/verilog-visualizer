@@ -394,6 +394,24 @@ describe('isModelErrorName（块④：模型族错误判定）', () => {
   });
 });
 
+describe('session.status 翻译（深度实测补：retry 照实念，⛔ 静默鬼影）', () => {
+  it('retry ⇒ ⚠ 文本行（attempt＋message 原句）；busy/idle 等常态噪声照吞', () => {
+    const tr = makeTranslator();
+    expect(tr.translate({
+      type: 'session.status',
+      properties: { status: { type: 'retry', attempt: 1, message: 'Free usage exceeded, retrying' } },
+    })).toEqual([{ type: 'text', text: '⚠ provider 重试中（第 1 次）：Free usage exceeded, retrying\n' }]);
+    // busy 是每轮常态噪声——⛔ 上屏（每轮一行「忙」＝刷屏）
+    expect(tr.translate({ type: 'session.status', properties: { status: { type: 'busy' } } })).toEqual([]);
+    expect(tr.translate({ type: 'session.status', properties: { status: { type: 'idle' } } })).toEqual([]);
+    // 脏形状（status 缺席/非对象/缺 message）＝吞或兜底句，⛔ 抛炸
+    expect(tr.translate({ type: 'session.status', properties: {} })).toEqual([]);
+    expect(tr.translate({
+      type: 'session.status', properties: { status: { type: 'retry' } },
+    })).toEqual([{ type: 'text', text: '⚠ provider 重试中（第 0 次）：\n' }]);
+  });
+});
+
 describe('formatContextBlock（块⑤：工作现场排版）', () => {
   const FULL = {
     focus: { path: 'src/top.v', selection: { startLine: 3, endLine: 7, text: 'always @(posedge clk)', truncated: false } },
