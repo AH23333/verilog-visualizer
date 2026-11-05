@@ -268,6 +268,12 @@ fn schema_fs_create_file() -> Value {
     } })
 }
 
+fn schema_fs_create_folder() -> Value {
+    json!({ "type": "object", "properties": {
+        "dir": { "type": "string", "description": "落盘目录（缺省=项目根）" },
+        "name": { "type": "string", "description": "文件夹名（可含子路径，多段用 / 分隔；`..` 段会被丢掉＝⛔ 借目录名逃出工程根）" } } })
+}
+
 fn schema_compile_complete_bindings() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对文档路径（.v/.sv/.vh/.djs）" },
@@ -804,6 +810,19 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         requires_approval: false,
         schema: schema_fs_create_file,
     },
+    DesktopTool {
+        // 2026-11-04 §2.3 第二梯队 11/13。实体＝fs_create_folder_tool：createFolder 镜像（段级消毒＋
+        // create_dir_all 幂等递归建）。回包脸 {uri}（契约⛔ ok 键）。⚠ 在册：文件占名＝HANDLER_ERROR
+        // （create_dir_all 撞上文件的原话，⛔ 发明 BAD_REQUEST）；dir 缺席＝工程根。
+        id: "fs.createFolder",
+        title: "新建文件夹",
+        description: "段级消毒（`..` 逃逸死掉）+递归建目录（可含子路径）。⚠ 桌面口径在册：dir 工程外走权限三档（非破坏＝auto 直做）。",
+        returns: "uri:string",
+        perm: "file-write",
+        side_effects: "file-write",
+        requires_approval: false,
+        schema: schema_fs_create_folder,
+    },
 ];
 
 /// 桥的宿主面（R163-C）：审批要上屏（emit）、写面要落真实现（protocol 那几颗）——
@@ -868,6 +887,7 @@ impl BridgeHost for TauriHost {
             "fs.duplicateFile" => fs_duplicate_file_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.duplicateFile", f, o, matches!(k, AskKind::OutsideThree))),
             "fs.duplicateFolder" => fs_duplicate_folder_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.duplicateFolder", f, o, matches!(k, AskKind::OutsideThree))),
             "fs.createFile" => fs_create_file_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.createFile", f, o, matches!(k, AskKind::OutsideThree))),
+            "fs.createFolder" => fs_create_folder_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.createFolder", f, o, matches!(k, AskKind::OutsideThree))),
             other => Err(errf("NOT_REGISTERED", format!("{other}：在册而⛔ 写面分发臂（注册表与 match 分家）"))),
         };
         // §2.3 第二梯队·权限对齐：工程外写成功＝三方同见（用户拍板：⛔ 只写日志不提示）——
@@ -1389,6 +1409,38 @@ fn fs_create_file_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn
         push("siblings");
         push("bindingsChanged");
     }
+    let uri = target.to_string_lossy().replace('\\', "/");
+    let mut reply = json!({ "uri": uri });
+    if dir_outside { reply["outsideProject"] = json!(uri); }
+    Ok((reply, carded))
+}
+
+/// `fs.createFolder`（§2.3 第二梯队 11/13）的桌面臂：扩展壳 `createFolder` 镜像——段级消毒
+/// （`..`/`.`/空段摘走、非法字符换_＝sanitize_single_name 同一颗）＋`create_dir_all` 幂等递归建
+/// （已在＝no-op 成功，与正本 createDirectory 同下落）。消毒后为空 ⇒ BAD_REQUEST（正本 ToolError 句镜像）；
+/// 文件占名 ⇒ HANDLER_ERROR（create_dir_all 的原话折进，⛔ 发明第二码）。dir 缺席＝工程根；dir:''＝根。
+/// 回包 `{uri}`——契约脸⛔ ok 键。
+fn fs_create_folder_tool(root: &Path, args: &Value, _push: &dyn Fn(&str), ask: &dyn Fn(&Value, &str, AskKind) -> String) -> Result<(Value, bool), String> {
+    let Some(pass) = outside_gate(root, "fs.createFolder", args, ask)? else {
+        return Err(errf("HANDLER_ERROR", "fs.createFolder：闸没收也没放（outside_targets_of 名册与闸分家）"));
+    };
+    let carded = pass.approved_by_card;
+    let (dir_abs, dir_rel, dir_outside) = match pass.scope_of("dir") {
+        Some(s) => (s.abs.clone(), s.rel.clone(), s.outside),
+        None => (root.to_string_lossy().replace('\\', "/"), String::new(), false),   // 缺省＝工程根
+    };
+    let cleaned = crate::protocol::sanitize_single_name(args.get("name").and_then(|v| v.as_str()).unwrap_or(""));
+    if cleaned.is_empty() {
+        return Err(errf("BAD_REQUEST", "[API_BAD_REQUEST] fs.createFolder 没执行：文件夹名消毒后为空（每段都是空格、点或非法字符）"));
+    }
+    // 跳目录闸在落笔**前面**（同族纪律）；with_tail=true＝建的就是目录
+    if !dir_outside {
+        let rel_name = if dir_rel.is_empty() { cleaned.clone() } else { format!("{dir_rel}/{cleaned}") };
+        crate::protocol::refuse_excluded_dirs(&rel_name, "fs.createFolder", "建", true)?;
+    }
+    let target = std::path::PathBuf::from(&dir_abs).join(&cleaned);
+    std::fs::create_dir_all(&target)
+        .map_err(|e| errf("HANDLER_ERROR", format!("[API_HANDLER_ERROR] fs.createFolder 没建成：{}（{e}）", target.to_string_lossy().replace('\\', "/"))))?;
     let uri = target.to_string_lossy().replace('\\', "/");
     let mut reply = json!({ "uri": uri });
     if dir_outside { reply["outsideProject"] = json!(uri); }
@@ -2793,7 +2845,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
         //   逃生舱⛔ 打得响，而 R254 那颗开关格三档全停在审批前后、量不到这一跳（名册 466"下一跳还执行得到吗"）。
         //   补这颗的静态尺＝`every_registry_tool_has_a_dispatch_arm`（注册表颗名逐颗问分发）。
-        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "bindings.materialize" | "circuits.toggle" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" => {
+        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "bindings.materialize" | "circuits.toggle" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" | "fs.createFolder" => {
             match host.write_tool(&tool, &args) {
                 Ok((v, carded)) => { outside_carded = carded; Ok(v) }
                 Err(e) => Err((err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
@@ -3653,7 +3705,11 @@ mod tests {
                     let choice = self.outside_choice.clone().unwrap_or_else(|| "deny".to_string());
                     fs_create_file_tool(&self.root, a, &|_| {}, &|_, _, _| choice.clone())
                 }
-                other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile／bindings.materialize／circuits.toggle／bindings.set／bindings.complete／compile.completeBindings／fs.rename／fs.move／fs.delete／fs.duplicateFile／fs.duplicateFolder／fs.createFile 生产臂，其余写面颗⛔ 落盘"))),
+                "fs.createFolder" => {
+                    let choice = self.outside_choice.clone().unwrap_or_else(|| "deny".to_string());
+                    fs_create_folder_tool(&self.root, a, &|_| {}, &|_, _, _| choice.clone())
+                }
+                other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile／bindings.materialize／circuits.toggle／bindings.set／bindings.complete／compile.completeBindings／fs.rename／fs.move／fs.delete／fs.duplicateFile／fs.duplicateFolder／fs.createFile／fs.createFolder 生产臂，其余写面颗⛔ 落盘"))),
             }
         }
         fn current_doc(&self) -> Option<String> { None }   // 台架⛔ 有窗（openDocs 空数组＝真值）
@@ -3883,7 +3939,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 37, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder；10/13 第 37 颗 fs.createFile");
+        assert_eq!(tools.len(), 38, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder；10/13 第 37 颗 fs.createFile；11/13 第 38 颗 fs.createFolder");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -4278,6 +4334,61 @@ mod tests {
         let auto = fire(json!({ "name": "y", "dir": out_abs }), 11, Some("deny"));
         assert_eq!(auto["ok"], json!(true), "auto 非破坏＝直做（预置 deny 没机会说话）: {auto}");
         assert!(outside_dir.join("y.v").is_file());
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&outside_dir);
+        OUTSIDE_SESSION.store(false, Relaxed);
+    }
+
+    /// §2.3 第二梯队 11/13（fs.createFolder）：段级消毒／幂等递归建／文件占名 HANDLER_ERROR／
+    /// 消毒空 BAD_REQUEST／回包脸 {uri}（⛔ ok 键）／工程外三档。
+    /// 反向自证：摘臂＝分发尺红；名册差一颗＝faces 尺红；逃逸段没摘/幂等变拒/档位下落错＝本格红。
+    #[test]
+    fn fs_create_folder_sanitizes_and_is_idempotent() {
+        use std::sync::atomic::Ordering::Relaxed;
+        let root = std::env::temp_dir().join(format!("vv-fmkdir-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("blocker.v"), "module b; endmodule").unwrap();
+        let fire = |args: Value, id: u64, choice: Option<&str>| -> Value {
+            let mut host = FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new(), outside_choice: choice.map(|s| s.to_string()) };
+            serde_json::from_str(&handle_line(&root, &json!({ "id": id, "tool": "fs.createFolder", "args": args }).to_string(), &mut host)).unwrap()
+        };
+        // 档一：多段递归建＋逃逸段摘走（`a/../b` ⇒ `a/b`？——⛔：`..` 段被摘掉＝`a/b` 落在 a 下，⛔ 逃根）
+        let out = fire(json!({ "name": "libs/rtl" }), 1, None);
+        assert_eq!(out["ok"], json!(true), "{out}");
+        assert!(out["result"]["uri"].as_str().unwrap().ends_with("/libs/rtl"), "{out}");
+        assert!(out["result"].get("ok").is_none(), "契约脸⛔ ok 键: {}", out["result"]);
+        assert!(root.join("libs").join("rtl").is_dir());
+        let esc = fire(json!({ "name": "../outside" }), 2, None);
+        assert_eq!(esc["ok"], json!(true), ".. 段摘掉＝落根下 outside（⛔ 逃出去）: {esc}");
+        assert!(root.join("outside").is_dir());
+        // 档二：幂等——再建同颗＝照样 ok（create_dir_all 同下落）；文件占名＝HANDLER_ERROR
+        let again = fire(json!({ "name": "libs/rtl" }), 3, None);
+        assert_eq!(again["ok"], json!(true), "已在＝no-op 成功: {again}");
+        let blocked = fire(json!({ "name": "blocker.v" }), 4, None);
+        assert_eq!(blocked["code"], json!("HANDLER_ERROR"), "文件占名: {blocked}");
+        // 档三：消毒空＝BAD_REQUEST；跳目录名＝BAD_REQUEST（落笔前）
+        let empty = fire(json!({ "name": " .. " }), 5, None);
+        assert_eq!(empty["code"], json!("BAD_REQUEST"), "{empty}");
+        let excl = fire(json!({ "name": "node_modules" }), 6, None);
+        assert_eq!(excl["code"], json!("BAD_REQUEST"), "跳目录落点当场拒: {excl}");
+        assert!(!root.join("node_modules").exists());
+        // 档四：工程外三档——ask 摇头⛔ 建；session 放行＋outsideProject；auto 非破坏直做
+        let outside_dir = std::env::temp_dir().join(format!("vv-fmkdir-out-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&outside_dir).unwrap();
+        let out_abs = outside_dir.to_string_lossy().replace('\\', "/");
+        OUTSIDE_SESSION.store(false, Relaxed);
+        let deny = fire(json!({ "name": "n", "dir": out_abs }), 7, Some("deny"));
+        assert_eq!(deny["code"], json!("NOT_APPROVED"), "ask 摇头: {deny}");
+        assert!(!outside_dir.join("n").exists());
+        let sess = fire(json!({ "name": "n", "dir": out_abs }), 8, Some("session"));
+        assert_eq!(sess["ok"], json!(true), "{sess}");
+        assert!(sess["result"]["outsideProject"].as_str().unwrap().ends_with("/n"), "{sess}");
+        assert!(outside_dir.join("n").is_dir());
+        std::fs::create_dir_all(root.join(".vscode")).unwrap();
+        std::fs::write(root.join(".vscode").join("settings.json"), r#"{"verilogViz.mcp.allowOutsideProject":"auto"}"#).unwrap();
+        let auto = fire(json!({ "name": "m", "dir": out_abs }), 9, Some("deny"));
+        assert_eq!(auto["ok"], json!(true), "auto 非破坏＝直做: {auto}");
+        assert!(outside_dir.join("m").is_dir());
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&outside_dir);
         OUTSIDE_SESSION.store(false, Relaxed);
@@ -5380,7 +5491,7 @@ mod tests {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
         assert_eq!(read, 20, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋graph.read）");
-        assert_eq!(write, 17, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-6/13：＋circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13：＋fs.duplicateFolder；10/13：＋fs.createFile）");
+        assert_eq!(write, 18, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-6/13：＋circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13：＋fs.duplicateFolder；10/13：＋fs.createFile；11/13：＋fs.createFolder）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
         assert!(DESKTOP_TOOLS.iter().all(|t| t.perm == "read" || t.perm == "file-write" || t.perm == "config-write" || t.perm == "process"),
@@ -5988,7 +6099,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 37, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-6/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13＝fs.duplicateFolder；10/13＝fs.createFile）");
+        assert_eq!(ids.len(), 38, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-6/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13＝fs.duplicateFolder；10/13＝fs.createFile；11/13＝fs.createFolder）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());

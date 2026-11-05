@@ -255,6 +255,9 @@
     ],
     "fs.createFile": [
       "name"
+    ],
+    "fs.createFolder": [
+      "name"
     ]
   }
 }
