@@ -467,3 +467,54 @@ idle 事件丢/scratch 文件蒸发，已停跑）；④WebView2 起窗三形态
 - cargo 定向：`agent_checkpoint`（clip_diff_stat 截断留 summary／非 git Err 原句）＋ `agent_oc`（context 在场注 recentChanges／缺席原样发）。
 - r430 假宿主闸：开 src 格→发话→`hist.agentRuns[0].context` 带 focus.path＋tree 清单；开关关→context 字段缺席；大工程 seed→截断注在场。验证绿后入册三处（run-all GATES＋selfClaims.json＋README）。
 - ChatPanel 不采（画布脸没有「当前文件」概念——host.run 不带 context，老后端/mock 臂忽略该字段，行为零变化＝反向兼容在册）。
+
+---
+
+## 十二、深度实测中段账（2026-11-05，Agent 运行时线）
+
+> **状态**：中段——真模型轮次**环境封锁中**（zen 免费档账户级配额死，见 §12.2），模型无关面已验，
+> 模型相关面挂账等配额/换网。命令/参数/期望/实际四件齐在各节。
+
+### 12.1 已验读数（绿）
+
+| # | 命令/参数 | 期望 | 实际读数 |
+|---|---|---|---|
+| 1 | sidecar 直驱探针（%TEMP% vv-dt-sidecar-probe.cjs）：prompt 带块⑤全量 context（focus+selection+tree+recentChanges） | ⚙ 双行＋模型轮收尾 | ⚙ 模型行＋⚙ 现场随行**按序上屏**（`当前文件 target.v・选区 2–2 行・工程树 1 颗・最近改动 2 行`）；raw SSE 实证 server 收到的用户消息**正文尾部带 `[工作现场·随行]` 块**＝注入链真通 |
+| 2 | 名册现读直驱（ready 行现读） | 平铺名册＋embedded 默认 | **8945 颗**（ready 单行 1,054,411 B）；`defaultModel=opencode/deepseek-v4.1-flash-free`（我方内嵌默认）✓；server 默认仍是 `google/gemini-3-pro-image`（图像模型陷阱还在 server 侧活着，我们的显式解析序就是防它） |
+| 3 | abort 机理（%TEMP% vv-dt-abort-probe.cjs）：prompt 挂 retry 后 8s 发 `cmd:abort` | 轮次真收口 | t+10870 落 `done`（abort 后 350ms）——**真停止出口是通的**（块⑥ UI 接线的机械面已实证） |
+| 4 | 会话恢复（sidecar 层）：三次探针重开 | resumed 标记 | `resumed:true，恢复会话 ses_…——重开前的话头还在`（`pickResumeSession` 按目录续上同一颗 oc 会话）✓ |
+| 5 | `cargo test agent_checkpoint` / `agent_oc`（块⑤新尺） | 绿 | 7/7＋4/4（含 clip_diff_stat 帽咬留 summary、with_recent_changes 三态） |
+
+### 12.2 真缺陷（已修已验已入库）
+
+**F-重试静默**（`effe375`）：zen 免费档配额耗尽 ⇒ server 进 `session.status{type:'retry'}` 后**长跑静默**
+（无 session.error、无 idle，90s 只剩 heartbeat——r426 [2] 的 240s 超时真凶就是它，不是闸也不是编译面）。
+翻译层此前整型吞 session.status＝「看起来在跑其实没跑」鬼影（用户盯死转圈）。
+修：retry ⇒ ⚠ 文本行照实念（attempt＋message 原句；非终态⛔ error——server 还在重试）；busy/idle 常态噪声照吞。
+验证：vitest 33/33＋活反向自证（摘 retry 支→1 红→复原复绿）＋**真机直驱实证**（quota 死态下 ⚠ 行真上屏）。
+
+### 12.3 环境封锁（挂账，⛔ 装绿）
+
+| 通道 | 参数 | 期望 | 实际 |
+|---|---|---|---|
+| zen 免费档 ×3 | VV_OPENCODE_MODEL ∈ {deepseek-v4.1-flash-free, glm-5.3-flash-free, big-pickle} | 轮次收尾 | 全数 `Free usage exceeded, subscribe to Go`（**账户级**配额死，非单模型） |
+| google | VV_OPENCODE_MODEL=google/gemini-2.5-flash | 轮次收尾 | `Cannot connect to API: ECONNREFUSED`（本机到不了 Google API——网络域） |
+
+**被封锁面**：r426 [2]-[7]（真模型编辑链）、DT-1 多轮/工具连调、DT-5 审批三档真机、DT-4 切换后旧会话行为的出字面。
+**解锁条件**：zen 配额回（或订阅 Go／换能到 Google 的网）。到点先复跑 r426 全档。
+
+### 12.4 已就位的降级验具（窗口/配额恢复后跑）
+
+- `tests/dt-rewind-mech.probe.cjs`（3ca81a7）：DT-2 刁钻三场景的回滚机理面——R1/R2 检查点＋abort 收口 →
+  外部手写 target2.v（sys.exec 副作用/用户手改等价物）→ cp1 仅代码应**摘掉**它（③的影子网证据）→
+  回滚之回滚回魂（②）→ cp1 仅会话 T0 罩住 → 回滚在途插话的实际行为读数（①，照实记⛔ 定罪）。
+- 探针档⛔ 进 run-all GATES（判读靠人看四件齐日志；文件名不带 -gate，gateRosterGap 数不到它）。
+
+### 12.5 观察项（不修，记给后续块）
+
+1. **ready 行 1MB**（8945 颗名册全量随行）：Rust BufRead/webview 都扛住了，但每轮 sidecar 起手就推 1MB
+   进 vvh-message＋datalist 渲几百颗 option——真机上暂无卡顿读数，量一大就是性能块的事。
+2. **abort 落 done(exitCode:0)**：轮被杀了但收尾读数与「跑完」同形——用户主动停的语义上可接受，
+   但「停止的轮」与「跑完的轮」在流里不可分（块⑥接线时一并定：要不要 abort 落标）。
+3. **回滚在途再发话**：CheckpointDock 只拦「这轮还在跑」，回滚在途（等 rewound）期 composer 不设防——
+   DT-2 探针 D 节取实际行为读数后再定要不要闸。
