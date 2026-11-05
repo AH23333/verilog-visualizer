@@ -164,6 +164,12 @@ const freePort = (p) => {
         const vec = C && C.fromBin ? C.fromBin('1', 1) : (C && C.ones ? C.ones(1) : cur);
         btn.set('outputSignals', { ...(btn.get('outputSignals') || {}), out: vec });
       } catch { }
+      // 存档前显式把 current_state 钉回 init——沙盒进模式仿真默认就在跑，而 current_state 在
+      // _presentationParams 里（**会存进档**）：不钉的话，存盘瞬间的振荡值（0 或 1）随档走，
+      // 重载后 prepare() 尊重档里的值 ⇒ 起手态随机。2026-11-05 查明：存量 UNVERIFIED
+      // 「只见 1 不见 0、out=x」正是起手态 1 漏进档＋机器忙时 sim 没起动的形状（机器空闲单跑
+      // 11/0/0，振荡 0↔1、out 配对＝引擎 operation() 的确定行为）。⛔ 靠放宽断言迁就这份不确定性。
+      try { fsm.set('current_state', fsm.get('init_state')); } catch { }
       try { circuit.stop(); } catch { }
       // 只接线、不自己启动：仿真是由界面按钮起的（实测 el.click() 起不来，见下方真鼠标点击）
       window.__r53cells = { fsm: fsm.id, clk: clk.id, btn: btn.id, arst: arstSrc.id };
@@ -257,15 +263,24 @@ const freePort = (p) => {
     console.log('    [6] 仿真现场: ' + JSON.stringify(sim2.diagInfo));
     console.log('    [6] 时钟/输入/last_clk 采样: ' + JSON.stringify(sim2.clkVals).slice(0, 260));
     console.log(`    [6] transitions=${sim2.transitions} tick=${sim2.tick}`);
-    const states = (sim2.seen || []).map((x) => x[0]);
-    const walked = states.includes('0') && states.includes('1');
-    // ⚠ 未验证 ≠ 通过：实测点工具栏「运行 / 暂停仿真」后 circuit.running 仍是 false，
-    //   FSM 与对照用的 Dff 都不走（同一座电路、同一个 Clock），所以这一格卡的是
-    //   "自动化怎么把沙盒仿真起起来"，不是 FSM 器件本身。登记为未验证，等查明。
-    if (walked) ok('[6] 真时钟跑起来后状态按转移表推进（出现 0→1）', JSON.stringify(sim2.seen).slice(0, 90));
-    else {
+    const seq = (sim2.seen || []).map((x) => x[0]);
+    const engineUp = !!(sim2.diagInfo && (sim2.diagInfo.engineRunning || sim2.diagInfo.circuitRunning));
+    // 判据收紧（2026-11-05 查明结案——旧口径「0 与 1 各出现过一次」有混叠与漏档窗口）：
+    //  ①态序只含 0/1（出现 2＝激励没真置 1 或接线坏——row1 要 in=0 才走 1→2）；
+    //  ②严格交替（去重采样保证相邻不同；引擎 operation()「时钟沿无匹配→回 init」强制 0↔1）；
+    //  ③out 配对：态 0→'1'（tr0 ctrlOut）、态 1→'x'（in=1 不匹配 row1，引擎回 Vector3vl.xes）；
+    //  ④≥4 次跳变（≥2 个完整周期，排除「碰巧各抓到一次」的混叠假象）。
+    const only01 = seq.length > 0 && seq.every((s) => s === '0' || s === '1');
+    const alternates = seq.length >= 4 && only01 && seq.every((s, i) => i === 0 || s !== seq[i - 1]);
+    const outPaired = (sim2.seen || []).every(([s, o]) => (s === '0' ? o === '1' : s === '1' ? o === 'x' : false));
+    const walked = alternates && outPaired;
+    if (walked) ok('[6] 真时钟跑起来后状态按转移表 0↔1 交替推进且 out 配对', JSON.stringify(sim2.seen).slice(0, 120));
+    else if (!engineUp && seq.length < 2) {
+      // UNVERIFIED 只留给「引擎根本没起来」的机器面（⛔ 引擎在跑而不按表走＝真红，不许再挂未验证）
       unverified++;
-      console.log(`  UNVERIFIED  [6] 状态机仿真的逐拍推进（runBtn=${runCount} 诊断=${JSON.stringify(sim2.diagInfo).slice(0, 160)} 激励采样=${JSON.stringify(sim2.clkVals).slice(0, 70)} seen=${JSON.stringify(sim2.seen).slice(0, 60)}）`);
+      console.log(`  UNVERIFIED  [6] 引擎没起来（机器面）runBtn=${runCount} 诊断=${JSON.stringify(sim2.diagInfo).slice(0, 160)} 启动尝试=${JSON.stringify(simStart).slice(0, 120)}`);
+    } else {
+      bad('[6] 状态机仿真逐拍推进不符合转移表', `engineUp=${engineUp} seq=${JSON.stringify(seq).slice(0, 60)} seen=${JSON.stringify(sim2.seen).slice(0, 90)} 激励=${JSON.stringify(sim2.clkVals).slice(0, 70)}`);
     }
 
     // ===== [7] 点 🔍 出状态图（open:fsm），且不带页面异常 =====

@@ -61,7 +61,7 @@ qc-audit, qc-audit2, r11-sim-control, r113-mirror-rotate-gate, r12-export, r122-
 ## 四、挂账项（本轮不需复验）
 
 - **r352**：上轮「2 警告」（main.rs ProjectWatcher 预埋件）→ 本轮「cargo build 退码 101」＝并发会话 agent 线在途 Rust（`agent_oc.rs` 等工作区 M 状态）编译中半成品。**等其落定后再判**，不替修。
-- **r53[6]**：存量 UNVERIFIED（FSM 仿真台架：状态只见 1 不见 0、out=x，转移未真发生；闸注释自登「等查明」），RCA 挂 backlog。
+- ~~**r53[6]**：存量 UNVERIFIED~~ **2026-11-05 查明结案**：机器空闲单跑 11/0/0，[6] 读数 `[["0","1"],["1","x"],["0","1"],["1","x"],…]`＝引擎 `operation()` 的确定行为（态 0 匹配 tr0 出 1；态 1 因 in=1 不匹配 row1（要 in=0）→ 无匹配回 init，out 回 `Vector3vl.xes`）。**非产品缺陷**。旧 UNVERIFIED 机理＝台架两处非确定性叠加机器忙：①沙盒进模式仿真默认在跑而 `current_state` 在 `_presentationParams`（会存盘），存盘瞬间振荡值漏进档 ⇒ 重载后起手态随机（旧读数「只见 1 不见 0」即起手 1）；②旧判据「0 与 1 各出现过一次」对快钟有采样混叠窗口。**闸修（收紧方向）**：存档前显式钉 `current_state=init` 消漏档；断言收紧为「态序只含 0/1＋严格交替＋out 配对＋≥4 次跳变」；口径改「引擎在跑而不按表走＝真红」，UNVERIFIED 只留给引擎没起的机器面。**反向自证已做**：注缺陷（跳过存盘+重载重建，重现历史 addCell 不被评估失败模式）→ 新断言当场真红 `engineUp=true seq=["0"] seen=[["0","x"]]`（旧口径下这只是 UNVERIFIED）→ 复原。
 
 ## 五、名册口径
 
