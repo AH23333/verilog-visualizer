@@ -123,8 +123,10 @@ export function installApprovalDock(): void {
       buttons: choices
         ? [
           { value: 'deny', label: t('拒绝') },
-          { value: 'session', label: t('本会话允许') },
-          { value: 'permanent', label: t('永久允许'), primary: true },
+          // 审查线 P3-7（用户拍板）：默认钮＝本会话允许（绿底高亮位）；永久允许必须专门点——
+          // 最危险的一档不许占最顺手的位置。
+          { value: 'session', label: t('本会话允许'), primary: true },
+          { value: 'permanent', label: t('永久允许') },
         ]
         : [
           { value: 'deny', label: t('拒绝') },
