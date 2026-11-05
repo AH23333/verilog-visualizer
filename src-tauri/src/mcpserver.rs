@@ -1171,7 +1171,28 @@ fn arg_uri_scope(root: &Path, raw: &str) -> Scope {
     } else {
         (true, cand.clone())
     };
-    Scope { disaster: if outside { disaster_dir_of(&cand) } else { None }, abs: cand, outside, rel }
+    let mut scope = Scope { disaster: if outside { disaster_dir_of(&cand) } else { None }, abs: cand, outside, rel };
+    // P1-②（junction/symlink 绕过·审查线挖的）：字面分域只认字符串——根内 junction 指向根外时，
+    // 删除/重命名/落笔全按「工程内」直放（⛔ 过三档）。修法（按审查线的口径）：**已在盘上**的目标
+    // 做一次真实路径规范化再判——真路径逃出根 ⇒ 按工程外重折（档位/黑名单重问）；
+    // 目标不在盘上（写面常态）＝保持现判据（⛔ 顺手扩拒单面）。
+    // ⚠ `abs` 保留**字面路径**（臂的操作对象＝链接本体——canonical 化它会把 rename/delete 打到目标身上），
+    //   只有 outside/disaster/rel 换真路径（rel 进弹卡/记账——说的是真下落）。
+    //   从放行变拒的一族＝根内链接指向根外的**已存在目标**（连 rename/delete 链接本体也吃卡——保守边在册，
+    //   ⛔ 分「操作碰不碰内容」＝第二份判据的开始）。
+    if !scope.outside && std::path::Path::new(&scope.abs).exists() {
+        if let Ok(canon) = std::fs::canonicalize(&scope.abs) {
+            let canon_s = canon.to_string_lossy().replace('\\', "/");
+            let canon_s = canon_s.strip_prefix("//?/").unwrap_or(&canon_s).to_string();
+            let under_root = canon_s.len() > rootn.len() && canon_s[..rootn.len()].eq_ignore_ascii_case(&rootn) && canon_s.as_bytes()[rootn.len()] == b'/';
+            if !canon_s.eq_ignore_ascii_case(&rootn) && !under_root {
+                scope.outside = true;
+                scope.disaster = disaster_dir_of(&canon_s);
+                scope.rel = canon_s;
+            }
+        }
+    }
+    scope
 }
 
 /// 一颗写工具的工程外目标册：哪个实参是路径＋它破不破坏（**破坏性四颗**＝rename/move/delete/import，
@@ -5069,6 +5090,51 @@ mod tests {
         outside_session_clear_for(&root_b);
         let _ = std::fs::remove_dir_all(&root_a);
         let _ = std::fs::remove_dir_all(&root_b);
+    }
+
+    /// P1-②（junction/symlink 绕过）的注入口径：根内 junction 指向根外 ⇒ **已在盘上**的目标按真路径
+    /// 重判——ask 档 createFile dir=linkdir 预置 deny 必须 NOT_APPROVED（修前按工程内直放＝⛔ 弹卡）；
+    /// session 放行后落点在真目标里（写走字面路径＝OS 解析链接，判域却按真路径收了三档）；
+    /// 链接本体 rename 也吃卡（保守边在册）；junction 指灾难级 ⇒ BAD_ARGS（⛔ 进三选一）。
+    /// 反向自证：摘掉 canonicalize 半步＝deny 枪被直放＝本格红。写面（目标不在盘上）保持现判据。
+    #[cfg(windows)]
+    #[test]
+    fn junction_inside_root_is_judged_by_its_real_target() {
+        let root = std::env::temp_dir().join(format!("vv-junc-{}-{}", std::process::id(), audit::trace_id()));
+        let out_dir = std::env::temp_dir().join(format!("vv-junc-out-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&out_dir).unwrap();
+        // 起真 junction（mklink /J ⛔ 要管理员——junction 与 symlink 的权限不是一档）
+        let link = root.join("linkdir");
+        let st = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(&link).arg(&out_dir).status().expect("mklink 起不了");
+        assert!(st.success(), "mklink /J 失败（这台机器连 junction 都不让建＝这格没法真打）");
+        let fire = |args: Value, id: u64, choice: Option<&str>| -> Value {
+            let mut host = FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new(), outside_choice: choice.map(|s| s.to_string()) };
+            serde_json::from_str(&handle_line(&root, &json!({ "id": id, "tool": "fs.createFile", "args": args }).to_string(), &mut host)).unwrap()
+        };
+        // 修后：dir=linkdir（在盘的 junction）按真路径算工程外——ask deny ⇒ NOT_APPROVED（修前直放）
+        outside_session_clear_for(&root);
+        let deny = fire(json!({ "name": "e.v", "dir": "linkdir" }), 1, Some("deny"));
+        assert_eq!(deny["code"], json!("NOT_APPROVED"), "junction 指向根外必须吃三档卡: {deny}");
+        assert!(!out_dir.join("e.v").exists(), "摇头后盘上一字节不动");
+        // session 放行 ⇒ 落点在真目标里＋outsideProject 标着
+        let ok = fire(json!({ "name": "e.v", "dir": "linkdir" }), 2, Some("session"));
+        assert_eq!(ok["ok"], json!(true), "{ok}");
+        assert!(out_dir.join("e.v").is_file(), "放行后落在真目标里（字面路径经链接落盘）");
+        assert!(ok["result"]["outsideProject"].is_string(), "工程外标记: {}", ok["result"]);
+        // 链接本体 rename 也吃卡（保守边在册：⛔ 分「操作碰不碰内容」＝第二份判据的开始）
+        let mut host2 = FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new(), outside_choice: Some("deny".to_string()) };
+        let deny2: Value = serde_json::from_str(&handle_line(&root, &json!({ "id": 3, "tool": "fs.rename", "args": { "uri": "linkdir", "newName": "renamed" } }).to_string(), &mut host2)).unwrap();
+        assert_eq!(deny2["code"], json!("NOT_APPROVED"), "链接本体也吃卡（保守边）: {deny2}");
+        assert!(out_dir.exists(), "摇头后真目标原样");
+        // 灾难级：junction 指向系统目录 ⇒ BAD_ARGS（⛔ 进三选一弹窗）
+        let winlink = root.join("winlink");
+        let st2 = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(&winlink).arg(r"C:\Windows").status().unwrap();
+        assert!(st2.success());
+        let dis = fire(json!({ "name": "x.v", "dir": "winlink" }), 4, None);
+        assert_eq!(dis["code"], json!("BAD_ARGS"), "junction 指灾难级＝当场拒（允许票开不到灾难级）: {dis}");
+        let _ = std::fs::remove_dir_all(&root);   // junction 本体 remove_dir_all 只摘链接⛔ 跟进去
+        let _ = std::fs::remove_dir_all(&out_dir);
     }
 
     /// 第一梯队 2-3/15（res.listProject/listSandbox）：实体＝`project_store_walk`（ProjectStore.collect 镜像）。
