@@ -938,6 +938,19 @@ pub(crate) fn unique_name(root: &Path, name: &str) -> String {
     }
 }
 
+/// 文件夹名去重：`name 副本` → `name 副本 (2)`……（扩展壳 `naming.ts::uniqueFolderName` 镜像——
+/// 旧 UI「复制文件夹」的口语形态原样保留；⛔ 复用上面那颗 `unique_name` 的 `(2)` 形，两族去重形是两种语义，
+/// 谁借谁＝同一颗工具两壳落两种副本名）。
+pub(crate) fn unique_folder_name(dir: &Path, name: &str) -> String {
+    let mut candidate = format!("{name} 副本");
+    let mut i = 2;
+    while dir.join(&candidate).exists() {
+        candidate = format!("{name} 副本 ({i})");
+        i += 1;
+    }
+    candidate
+}
+
 /// 默认配置（镜像扩展壳 `getConfig` 的默认值；Tauri 没有 contributes.configuration，回硬编码默认）。
 /// ── `verilogViz.*` 折叠的 Rust 镜像（R199／#116）───────────────────────────────
 /// 表本体＝`shared/hostConfig.ts`。这里再有一份的理由：Rust 侧⛔ 跑 TS，而⛔ 为此把 node 拉进桌面壳
@@ -1987,6 +2000,16 @@ fn put_bindings_in_dir(root: &Path, dir_rel: &str, entries: &[(String, String)])
         }
     }
     write_json(root, &table, &obj)
+}
+
+/// `ensureDirMeta` 的桌面镜像（sandboxFiles.ts:193）：`dir_rel` 层表**缺席才建**
+/// `{circuits:[],bindings:{}}`（已有＝一颗不碰，手编内容珍贵 ⛔ 覆盖）。fs.duplicateFolder 的副本落表支用。
+pub(crate) fn ensure_dir_meta(root: &Path, dir_rel: &str) -> Result<(), String> {
+    let table = root.join(meta_path(dir_rel));
+    if table.exists() {
+        return Ok(());
+    }
+    write_json(root, &table, &json!({ "circuits": [], "bindings": {} }))
 }
 
 /// 往某张目录层表**合并一条**绑定：值交**根相对**名，内部按本层相对化（＝扩展壳 `setBindingInDir` 那颗）。
