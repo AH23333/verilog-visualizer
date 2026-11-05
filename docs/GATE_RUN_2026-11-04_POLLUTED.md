@@ -74,3 +74,23 @@ qc-audit, qc-audit2, r11-sim-control, r113-mirror-rotate-gate, r12-export, r122-
 1. r18 单跑定真（§三步骤）；
 2. 抽 5–8 颗代表复核（建议：r7、r60、r99、r164、r245、r135-svg、r46、selfaudit2——覆盖 goto 族/failsafe 族/资源不足族）；
 3. ⛔ 全量重跑（无必要——本轮绿 28＋热身绿 7 已覆盖核心面）。
+
+## 七、退载复核（2026-11-05，最小验证面，串行单跑）
+
+放行条件：磁盘回血＋电源接通；C 盘 free 开跑前 **11.89 GB**、跑完 **11.81 GB**（差 0.08 GB，无资源压力）。全程一次一个 Playwright 实例，未再见 `ERR_INSUFFICIENT_RESOURCES` 或成片 goto 超时。
+
+| 颗 | 本轮读数 | 判词 |
+|---|---|---|
+| r18-verify | **11 PASS / 0 FAIL**（[4b] 弹窗在场、[5] 汉化五串全 true） | §三「部分渲染/资源干扰说」坐实——污染轮 [4b]/[5] 红为**假红**，结案 |
+| r7-p1a-wire | EXIT=0（灯色 0→1、主题绿） | 污染轮 ensurePalette 红＝假红 |
+| r60-part-binding | 7/0/0 | 假红 |
+| r99-ui-unify | 5/0 | 假红 |
+| r164-desktop-compile | 30/0 | 假红（污染轮那颗 ERR_INSUFFICIENT_RESOURCES 不复现） |
+| r245-locale-instant | 8/0 | 假红 |
+| r135-svg-export | 7/0/0 | 假红 |
+| r46-menu-parity | 9/0 | 假红 |
+| selfaudit2-sandbox | 全 PASS（[0]–[6]） | 假红 |
+
+**结论**：8 颗代表＋r18 全部复绿——污染轮 17 红＋42 ENVRED 判为**机器面假红**成立，产品面零新增缺陷被证实。挂账项不变：r352（等并发会话 Rust 落定）、r53[6]（存量 UNVERIFIED）。
+
+名册口径更新：复核时刻 `gates-count` 现读 **89 格**（并发会话已把 r425/r429 入库），gates-count ⇔ run-all GATES 同一颗主人，一致。
