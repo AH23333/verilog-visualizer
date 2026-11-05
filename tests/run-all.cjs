@@ -77,6 +77,9 @@ const GATES = ['r7-p1a-wire', 'r11-sim-control', 'r12-export', 'r13-custom-gate'
   'r430-context-inject-gate',
   // Agent 地基线·批②块⑥：真中断（点 Cancel⇒agent_oc_abort 落账＋cancelled 徽章上屏＋再发得出）。
   'r431-oc-stop-abort-gate',
+  // R432：「被 tracked 码引用却没入库」生产者雷静态闸（无浏览器，git ls-files × git grep 反查；
+  //   两连撞（gates.rs approval_required／projectRootDomain）后的系统性收口）。豁免与判据见档头。
+  'r432-untracked-producer-gate',
   // R292 现读补登两颗**有判定而⛔ 在跑批射程**的活闸：`r202`（#159 后半＝起手还原编译留档，8 判）・
   //   `r150`（bundle 完整性兜底＝真机吃的是 dist/extension.cjs 而⛔ src，反引号撕串那族事故 tsc/esbuild/vm 三闸集体失明）。
   // 同批另两颗**照旧⛔ 并**、各有依据：`qc-gate`＝纯复现档（全档⛔ 打印 PASS/FAIL・`finally` 里恒 `process.exit(0)`＝无判定，
