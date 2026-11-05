@@ -69,6 +69,9 @@ const GATES = ['r7-p1a-wire', 'r11-sim-control', 'r12-export', 'r13-custom-gate'
   // Agent 地基线·批②第二块：检查点三档回滚（名册照真念/仅代码 invoke/仅会话落定截枝/
   //   拒单与 revert 失败可读）。纯逻辑层由 vitest checkpointRewind.test.ts 钉；git 影子面归 cargo。
   'r425-checkpoint-gate',
+  // Agent 地基线·批②块④：模型名册现读＋模型族错误出路钮（空起手⇒推送照序上屏＋补握落账/
+  //   名册失败原句上屏/出路钮一键清回默认/非模型族⛔ 乱亮钮）。纯逻辑层由 vitest opencodeBridge.test.ts 钉。
+  'r429-oc-models-gate',
   // R292 现读补登两颗**有判定而⛔ 在跑批射程**的活闸：`r202`（#159 后半＝起手还原编译留档，8 判）・
   //   `r150`（bundle 完整性兜底＝真机吃的是 dist/extension.cjs 而⛔ src，反引号撕串那族事故 tsc/esbuild/vm 三闸集体失明）。
   // 同批另两颗**照旧⛔ 并**、各有依据：`qc-gate`＝纯复现档（全档⛔ 打印 PASS/FAIL・`finally` 里恒 `process.exit(0)`＝无判定，
