@@ -260,6 +260,14 @@ fn schema_fs_duplicate_folder() -> Value {
         "uri": { "type": "string", "description": "待复制的目录（递归拷；副本名＝`x 副本`/`x 副本 (n)`；副本含 .djs 时自动配绑定表）" } } })
 }
 
+fn schema_fs_create_file() -> Value {
+    json!({ "type": "object", "properties": {
+        "dir": { "type": "string", "description": "落盘目录（缺省=项目根）" },
+        "name": { "type": "string", "description": "文件名（可含子路径；后缀自动补）" },
+        "kind": { "type": "string", "enum": ["verilog", "sandbox"], "description": "缺省 verilog（⚠ 枚举外值与正本同形＝静默走 verilog 支，类型闸射程⛔ 含枚举）" },
+    } })
+}
+
 fn schema_compile_complete_bindings() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对文档路径（.v/.sv/.vh/.djs）" },
@@ -782,6 +790,20 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         requires_approval: false,
         schema: schema_fs_duplicate_folder,
     },
+    DesktopTool {
+        // 2026-11-04 §2.3 第二梯队 10/13。实体＝fs_create_file_tool：createVerilogFile/createSandboxFile 镜像
+        // （消毒/自动补后缀/(n) 去重/子目录一并建/最小模板逐字/沙盒支 ensureDirMeta＋双推送）。回包脸 {uri}——
+        // 契约⛔ ok 键（⛔ 顺手补一颗＝两壳两张脸）。⚠ 在册：kind 枚举外值与正本同形＝静默走 verilog 支；
+        // 工程外落点⛔ 落层表（仅工程内）；dir 缺席＝工程根。
+        id: "fs.createFile",
+        title: "新建文件",
+        description: "kind=verilog：最小可编译模板；kind=sandbox：空画布 {\"cells\":[]} 并落「目录有部件就有表」。编辑器打开归调用方。⚠ 桌面口径在册：dir 工程外走权限三档（非破坏＝auto 直做）；工程外落点不落层表。",
+        returns: "uri:string",
+        perm: "file-write",
+        side_effects: "file-write",
+        requires_approval: false,
+        schema: schema_fs_create_file,
+    },
 ];
 
 /// 桥的宿主面（R163-C）：审批要上屏（emit）、写面要落真实现（protocol 那几颗）——
@@ -845,6 +867,7 @@ impl BridgeHost for TauriHost {
             }),
             "fs.duplicateFile" => fs_duplicate_file_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.duplicateFile", f, o, matches!(k, AskKind::OutsideThree))),
             "fs.duplicateFolder" => fs_duplicate_folder_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.duplicateFolder", f, o, matches!(k, AskKind::OutsideThree))),
+            "fs.createFile" => fs_create_file_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.createFile", f, o, matches!(k, AskKind::OutsideThree))),
             other => Err(errf("NOT_REGISTERED", format!("{other}：在册而⛔ 写面分发臂（注册表与 match 分家）"))),
         };
         // §2.3 第二梯队·权限对齐：工程外写成功＝三方同见（用户拍板：⛔ 只写日志不提示）——
@@ -1305,6 +1328,70 @@ fn fs_duplicate_folder_tool(root: &Path, args: &Value, _push: &dyn Fn(&str), ask
     let copy_slash = copy.to_string_lossy().replace('\\', "/");
     let mut reply = json!({ "ok": true, "uri": copy_slash });
     if scope.outside { reply["outsideProject"] = json!(copy_slash); }
+    Ok((reply, carded))
+}
+
+/// `fs.createFile`（§2.3 第二梯队 10/13）的桌面臂：扩展壳 `createVerilogFile`／`createSandboxFile` 镜像——
+/// kind=sandbox：自动补 `.djs`＋写 `{"cells":[]}`＋父目录 `ensure_dir_meta`（新电路即部件＝「目录有部件就有表」，仅工程内）
+/// ＋push siblings+bindingsChanged；其余（含缺省与**枚举外值**——正本 `kind==='sandbox'` 三元同形，类型闸射程⛔ 含枚举，
+/// ⛔ 在这里发明第三张脸）：自动补 `.v`＋最小可编译模板逐字（stem＝去后缀再非法字符换_、模板用其末段）＋
+/// name 含 '/' ⇒ 子目录一并建（仅 verilog 支——正本沙盒支⛔ 建，镜像跟代码）。name 消毒后为空 ⇒ BAD_REQUEST
+/// （正本两颗 ToolError 句镜像）；(n) 去重＝`unique_name` 同一颗（对**目标目录**判）；写走 `write_with_snapshot`
+/// （工程外①直写同族）。dir 缺席＝工程根（闸跳过缺席）；dir:''＝根。回包 `{uri}`——契约脸⛔ ok 键。
+fn fs_create_file_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&Value, &str, AskKind) -> String) -> Result<(Value, bool), String> {
+    let Some(pass) = outside_gate(root, "fs.createFile", args, ask)? else {
+        return Err(errf("HANDLER_ERROR", "fs.createFile：闸没收也没放（outside_targets_of 名册与闸分家）"));
+    };
+    let carded = pass.approved_by_card;
+    let (dir_abs, dir_rel, dir_outside) = match pass.scope_of("dir") {
+        Some(s) => (s.abs.clone(), s.rel.clone(), s.outside),
+        None => (root.to_string_lossy().replace('\\', "/"), String::new(), false),   // 缺省＝工程根
+    };
+    let sandbox = args.get("kind").and_then(|v| v.as_str()) == Some("sandbox");
+    let cleaned = crate::protocol::sanitize_single_name(args.get("name").and_then(|v| v.as_str()).unwrap_or(""));
+    if cleaned.is_empty() {
+        return Err(errf("BAD_REQUEST", format!("[API_BAD_REQUEST] fs.createFile(kind={}) 没执行：{}消毒后为空（只剩空格、标点或 `../`）",
+            if sandbox { "sandbox" } else { "verilog" }, if sandbox { "电路名" } else { "文件名" })));
+    }
+    let low = cleaned.to_lowercase();
+    let name = if sandbox {
+        if low.ends_with(".djs") { cleaned } else { format!("{cleaned}.djs") }
+    } else if low.ends_with(".v") { cleaned } else { format!("{cleaned}.v") };
+    // 跳目录闸在落笔**前面**（同族纪律）；with_tail=true＝落点末段可能撞排除集名
+    if !dir_outside {
+        let rel_name = if dir_rel.is_empty() { name.clone() } else { format!("{dir_rel}/{name}") };
+        crate::protocol::refuse_excluded_dirs(&rel_name, "fs.createFile", "建", true)?;
+    }
+    let dir_path = std::path::PathBuf::from(&dir_abs);
+    if !sandbox {
+        if let Some((parent, _)) = name.rsplit_once('/') {
+            std::fs::create_dir_all(dir_path.join(parent))
+                .map_err(|e| errf("HANDLER_ERROR", format!("[API_HANDLER_ERROR] fs.createFile 没建成：子目录 {parent} 建不起来（{e}）")))?;
+        }
+    }
+    let final_name = crate::protocol::unique_name(&dir_path, &name);
+    let target = dir_path.join(&final_name);
+    let bytes: Vec<u8> = if sandbox {
+        br#"{"cells":[]}"#.to_vec()
+    } else {
+        // 模板逐字镜像（stem 取**name**（去重前）去后缀、非法字符换_ 后的末段——正本就是这颗，⛔ 换成去重后的名）
+        let lown = name.to_lowercase();
+        let no_ext = if lown.ends_with(".v") { &name[..name.len() - 2] } else { &name };
+        let stem = no_ext.replace(['\\', '/', ':', '*', '?', '"', '<', '>', '|'], "_");
+        let leaf = stem.rsplit('/').next().unwrap_or(&stem);
+        format!("module {leaf} (\n    // input  a,\n    // output y\n);\n\nendmodule\n").into_bytes()
+    };
+    crate::snapshots::write_with_snapshot(root, &target, &bytes)
+        .map_err(|e| errf("HANDLER_ERROR", format!("[API_HANDLER_ERROR] fs.createFile 没建成：{}（{e}）", target.to_string_lossy().replace('\\', "/"))))?;
+    if sandbox && !dir_outside {
+        let target_rel = if dir_rel.is_empty() { final_name.clone() } else { format!("{dir_rel}/{final_name}") };
+        crate::protocol::ensure_dir_meta(root, &crate::protocol::dir_rel_of(&target_rel))?;
+        push("siblings");
+        push("bindingsChanged");
+    }
+    let uri = target.to_string_lossy().replace('\\', "/");
+    let mut reply = json!({ "uri": uri });
+    if dir_outside { reply["outsideProject"] = json!(uri); }
     Ok((reply, carded))
 }
 
@@ -2706,7 +2793,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
         //   逃生舱⛔ 打得响，而 R254 那颗开关格三档全停在审批前后、量不到这一跳（名册 466"下一跳还执行得到吗"）。
         //   补这颗的静态尺＝`every_registry_tool_has_a_dispatch_arm`（注册表颗名逐颗问分发）。
-        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "bindings.materialize" | "circuits.toggle" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" => {
+        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "bindings.materialize" | "circuits.toggle" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" => {
             match host.write_tool(&tool, &args) {
                 Ok((v, carded)) => { outside_carded = carded; Ok(v) }
                 Err(e) => Err((err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
@@ -3562,7 +3649,11 @@ mod tests {
                     let choice = self.outside_choice.clone().unwrap_or_else(|| "deny".to_string());
                     fs_duplicate_folder_tool(&self.root, a, &|_| {}, &|_, _, _| choice.clone())
                 }
-                other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile／bindings.materialize／circuits.toggle／bindings.set／bindings.complete／compile.completeBindings／fs.rename／fs.move／fs.delete／fs.duplicateFile／fs.duplicateFolder 生产臂，其余写面颗⛔ 落盘"))),
+                "fs.createFile" => {
+                    let choice = self.outside_choice.clone().unwrap_or_else(|| "deny".to_string());
+                    fs_create_file_tool(&self.root, a, &|_| {}, &|_, _, _| choice.clone())
+                }
+                other => Err(errf("NOT_REGISTERED", format!("{other}：FacesHost 只跑 fs.writeTextFile／bindings.materialize／circuits.toggle／bindings.set／bindings.complete／compile.completeBindings／fs.rename／fs.move／fs.delete／fs.duplicateFile／fs.duplicateFolder／fs.createFile 生产臂，其余写面颗⛔ 落盘"))),
             }
         }
         fn current_doc(&self) -> Option<String> { None }   // 台架⛔ 有窗（openDocs 空数组＝真值）
@@ -3792,7 +3883,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 36, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder");
+        assert_eq!(tools.len(), 37, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder；10/13 第 37 颗 fs.createFile");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -4119,6 +4210,74 @@ mod tests {
         let auto = fire(json!({ "uri": out_abs }), 9, Some("deny"));
         assert_eq!(auto["ok"], json!(true), "auto 非破坏＝直做（预置 deny 没机会说话）: {auto}");
         assert!(outside_dir.join("olib 副本 (2)").is_dir());
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&outside_dir);
+        OUTSIDE_SESSION.store(false, Relaxed);
+    }
+
+    /// §2.3 第二梯队 10/13（fs.createFile）：模板逐字／自动补后缀／(n) 去重／子目录一并建／沙盒支落表＋
+    /// 双推送／消毒空 BAD_REQUEST／枚举外值同形静默 verilog／回包脸 {uri}（⛔ ok 键）／工程外三档。
+    /// 反向自证：摘臂＝分发尺红；名册差一颗＝faces 尺红；模板差一字/落了 ok 键/外落表/档位下落错＝本格红。
+    #[test]
+    fn fs_create_file_templates_dedups_and_seeds_meta() {
+        use std::sync::atomic::Ordering::Relaxed;
+        let root = std::env::temp_dir().join(format!("vv-fnew-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let fire = |args: Value, id: u64, choice: Option<&str>| -> Value {
+            let mut host = FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new(), outside_choice: choice.map(|s| s.to_string()) };
+            serde_json::from_str(&handle_line(&root, &json!({ "id": id, "tool": "fs.createFile", "args": args }).to_string(), &mut host)).unwrap()
+        };
+        // 档一（verilog 缺省支）：模板逐字（stem＝名去后缀）；回包 {uri} ⛔ ok 键（契约脸）
+        let out = fire(json!({ "name": "newmod" }), 1, None);
+        assert_eq!(out["ok"], json!(true), "{out}");
+        assert!(out["result"]["uri"].as_str().unwrap().ends_with("/newmod.v"), "{out}");
+        assert!(out["result"].get("ok").is_none(), "契约脸⛔ ok 键（⛔ 顺手补＝两壳两张脸）: {}", out["result"]);
+        assert_eq!(std::fs::read_to_string(root.join("newmod.v")).unwrap(),
+            "module newmod (\n    // input  a,\n    // output y\n);\n\nendmodule\n", "最小模板逐字镜像");
+        // (n) 去重对目标目录判；模板 stem 用**去重前**的名（正本就是这颗）
+        let out2 = fire(json!({ "name": "newmod" }), 2, None);
+        assert!(out2["result"]["uri"].as_str().unwrap().ends_with("/newmod (2).v"), "{out2}");
+        assert!(std::fs::read_to_string(root.join("newmod (2).v")).unwrap().starts_with("module newmod ("), "stem＝去重前名: {}", out2["result"]);
+        // 子路径一并建；模块名＝stem 末段（'/' 已换 '_'＝整串）
+        let out3 = fire(json!({ "name": "sub/thing" }), 3, None);
+        assert!(out3["result"]["uri"].as_str().unwrap().ends_with("/sub/thing.v"), "{out3}");
+        assert!(std::fs::read_to_string(root.join("sub").join("thing.v")).unwrap().starts_with("module sub_thing ("), "stem 非法字符（含 /）换 _: {out3}");
+        // 档二（sandbox 支）：自动补 .djs＋{"cells":[]} 逐字＋父目录层表缺席才建；已带后缀⛔ 双补
+        let out4 = fire(json!({ "name": "cir", "kind": "sandbox" }), 4, None);
+        assert!(out4["result"]["uri"].as_str().unwrap().ends_with("/cir.djs"), "{out4}");
+        assert_eq!(std::fs::read_to_string(root.join("cir.djs")).unwrap(), r#"{"cells":[]}"#);
+        let meta: Value = serde_json::from_str(&std::fs::read_to_string(root.join(".verilogviz.json")).unwrap()).unwrap();
+        assert_eq!(meta, json!({ "circuits": [], "bindings": {} }), "新电路即部件＝目录有部件就有表: {meta}");
+        let out5 = fire(json!({ "name": "cir2.djs", "kind": "sandbox" }), 5, None);
+        assert!(out5["result"]["uri"].as_str().unwrap().ends_with("/cir2.djs"), "已带后缀⛔ 双补: {out5}");
+        // 档三（拒单与同形宽容）：消毒空＝BAD_REQUEST；枚举外 kind 与正本同形＝静默 verilog 支（⛔ 发明拒单）；
+        //   跳目录名＝BAD_REQUEST（落笔前）
+        let empty = fire(json!({ "name": "../" }), 6, None);
+        assert_eq!(empty["code"], json!("BAD_REQUEST"), "消毒后为空: {empty}");
+        let weird = fire(json!({ "name": "odd", "kind": "weird" }), 7, None);
+        assert_eq!(weird["ok"], json!(true), "枚举外值同形走 verilog 支（两壳同脸）: {weird}");
+        assert!(weird["result"]["uri"].as_str().unwrap().ends_with("/odd.v"));
+        let excl = fire(json!({ "name": "node_modules/evil" }), 8, None);
+        assert_eq!(excl["code"], json!("BAD_REQUEST"), "跳目录落点当场拒: {excl}");
+        assert!(!root.join("node_modules").exists());
+        // 档四（工程外三档）：ask 摇头⛔ 落笔；session 放行＋outsideProject＋沙盒支工程外⛔ 落表；auto 非破坏直做
+        let outside_dir = std::env::temp_dir().join(format!("vv-fnew-out-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&outside_dir).unwrap();
+        let out_abs = outside_dir.to_string_lossy().replace('\\', "/");
+        OUTSIDE_SESSION.store(false, Relaxed);
+        let deny = fire(json!({ "name": "x", "dir": out_abs }), 9, Some("deny"));
+        assert_eq!(deny["code"], json!("NOT_APPROVED"), "ask 摇头: {deny}");
+        assert!(!outside_dir.join("x.v").exists());
+        let sess = fire(json!({ "name": "c", "kind": "sandbox", "dir": out_abs }), 10, Some("session"));
+        assert_eq!(sess["ok"], json!(true), "{sess}");
+        assert!(sess["result"]["outsideProject"].as_str().unwrap().ends_with("/c.djs"), "落点标 outsideProject: {}", sess["result"]);
+        assert!(outside_dir.join("c.djs").is_file());
+        assert!(!outside_dir.join(".verilogviz.json").exists(), "工程外落点⛔ 落层表（工程内的账）");
+        std::fs::create_dir_all(root.join(".vscode")).unwrap();
+        std::fs::write(root.join(".vscode").join("settings.json"), r#"{"verilogViz.mcp.allowOutsideProject":"auto"}"#).unwrap();
+        let auto = fire(json!({ "name": "y", "dir": out_abs }), 11, Some("deny"));
+        assert_eq!(auto["ok"], json!(true), "auto 非破坏＝直做（预置 deny 没机会说话）: {auto}");
+        assert!(outside_dir.join("y.v").is_file());
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&outside_dir);
         OUTSIDE_SESSION.store(false, Relaxed);
@@ -5221,7 +5380,7 @@ mod tests {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
         assert_eq!(read, 20, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋graph.read）");
-        assert_eq!(write, 16, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-6/13：＋circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13：＋fs.duplicateFolder）");
+        assert_eq!(write, 17, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-6/13：＋circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13：＋fs.duplicateFolder；10/13：＋fs.createFile）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
         assert!(DESKTOP_TOOLS.iter().all(|t| t.perm == "read" || t.perm == "file-write" || t.perm == "config-write" || t.perm == "process"),
@@ -5829,7 +5988,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 36, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-6/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13＝fs.duplicateFolder）");
+        assert_eq!(ids.len(), 37, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-6/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13＝fs.duplicateFolder；10/13＝fs.createFile）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());
