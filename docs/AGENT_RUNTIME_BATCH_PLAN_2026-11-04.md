@@ -534,29 +534,148 @@ idle 事件丢/scratch 文件蒸发，已停跑）；④WebView2 起窗三形态
 
 ---
 
-## 十三、批②块⑥设计：真中断——停止钮接 agent_oc_abort（2026-11-05 静态定稿·批跑窗口内只落纸）
+## 十三、批②块⑥：真中断——停止钮接 agent_oc_abort（2026-11-05 落盘细单·窗口内定稿）
 
-> **状态**：静态定稿（窗口禁令内不写 src/——代码待窗口后落）。
+> **状态**：落盘细单（窗口禁令内只落纸；代码窗口后照本节机械落）。
 > **设计一句话**：「停止」今天只停显示（abortSignal 断在渲染层，子进程照跑——AIPanel 头注在册的
-> 局限）；opencode 臂把真杀轮次的通道已经备好（`agent_oc_abort` command → sidecar → POST
-> /session/:id/abort），块⑥就是把停止钮接到它上面。
-> **机理已实证**（§12.1-3）：prompt 挂 retry 态发 abort ⇒ 350ms 落 `done`——链路零新件。
+> 局限）；opencode 臂的真杀通道已备好（`agent_oc_abort` command → sidecar → POST /session/:id/abort，
+> **机理已实证** §12.1-3：retry 挂起态发 abort ⇒ 350ms 落 done）。块⑥＝把停止钮接到它上面，并让
+> 「停了的轮」在流里可读。
 
-### 13.1 落地面
+### 13.0 runtime 取销语义（dist 实读——设计地基，⛔ 猜）
 
-| 件 | 落点 | 形状 |
+`@assistant-ui/core@0.3.32 local-thread-runtime-core.js` 实读：
+- `cancelRun()`（L1042）**只 abort signal**（`this.abortController?.abort(AbortError)`）——**不调
+  generator.return()**：adapter 的生成器泊在 `await new Promise(wake)` 上时，取消**永远不会被
+  下一拍看见**（没人 wake 它）⇒「按了停止 spinner 不收」的第一凶是这个，不是渲染病。
+- 消费循环（L953-962）：`for await` 每拿到一次 yield 先查 `abortSignal.aborted`——**已断 ⇒ 标
+  `incomplete/cancelled` ＋ break，本次 yield 整颗丢弃**。推论：aborted 之后 yield/push 都是白写，
+  「⏹」行⛔ 走 parts（写了也没人看见）——正确的脸是 **runtime 原生 cancelled 态徽章**。
+
+### 13.1 落盘细单（AIPanel.tsx 三处＋i18n 两键）
+
+**A. agentAdapter.run（现 L173-222 域）——两处改**（`desktopInvoke` 已在 L63 import 行，⛔ 新增 import）：
+
+A1. `const done = …` 之后、首帧 yield 之前，挂 abort 监听：
+
+```ts
+// 块⑥：真中断。泊在 wake 上时取消永远不会被下一拍看见（§13.0：runtime 只在 yield 间查
+// aborted，且 cancelRun 不调 generator.return）——监听负责唤醒；真杀轮（opencode 臂）发后
+// 不理，回执归循环等（⛔ 监听器当 async 用）。
+let abortReply: Promise<boolean> | null = null;
+abortSignal.addEventListener('abort', () => {
+  abortReply ??= desktopInvoke('agent_oc_abort').then(() => true).catch(() => false);
+  wake?.();
+}, { once: true });
+```
+
+A2. 循环里的 `if (abortSignal.aborted) return;`（现 L208）改成等回执（2s 帽）＋直退：
+
+```ts
+if (abortSignal.aborted) {
+  // 回执只为「没杀成不许装杀成」；⛔ 再 yield/push（aborted 后全被 runtime 丢弃，§13.0）——
+  // 徽章由 AssistantMessage 按 runtime cancelled 态画（B），回执三态只留 console.debug。
+  const ok = abortReply ? await Promise.race([abortReply, new Promise<null>((r) => setTimeout(() => r(null), 2000))]) : false;
+  if (ok !== true) console.debug('[ai] agent_oc_abort 回执非真杀：', ok === false ? 'invoke 失败（非 opencode/非桌面/老 exe）' : '2s 没回执');
+  return;
+}
+```
+
+**B. AssistantMessage（现 L566 域）加停止徽章**——`useMessage` 读 status，`incomplete`＋
+`reason==='cancelled'` ⇒ 徽章（`<MessagePrimitive.Parts …/>` 之后挂；import 加 `useMessage`）：
+
+```tsx
+/** 块⑥：停止徽章（runtime 原生 cancelled 态＝真源；⛔ 往 parts 塞「⏹」行——aborted 后 yield 被丢弃）。 */
+function StoppedBadge() {
+  const st = useMessage((s) => s.status);
+  if (st?.type !== 'incomplete' || st.reason !== 'cancelled') return null;
+  return (
+    <div data-workbench-ai-stopped
+      title={t('opencode 臂＝真杀轮次（子进程当场收）；其余后端＝只停显示（进程照旧跑完）')}
+      style={{ marginTop: 2, fontSize: 11, color: 'var(--ide-chrome-muted)' }}>
+      ⏹ {t('已停止')}
+    </div>
+  );
+}
+```
+
+**C. 头注「局限」段（L27-28）改写**：opencode 臂＝真杀（本块接线）；claude/aider/mock＝照旧停显示
+（它们没有 abort 通道——⛔ 为对称伪造）；ChatPanel 连停止钮都没有（同一局限，原样在册）。
+
+**D. i18n 两键**（en.ts 块⑤族旁）：`'已停止'`→`'Stopped'`；`'opencode 臂＝真杀轮次（子进程当场收）；其余后端＝只停显示（进程照旧跑完）'`→`'opencode arm: the round is truly killed (child process ends immediately); other backends: display-only stop (the process runs to completion)'`。
+
+### 13.2 状态机收口（三终态）
+
+| 终态 | 进路 | 消息脸 |
 |---|---|---|
-| 停止接线 | `AIPanel.tsx` agentAdapter.run | 监听 `abortSignal`：aborted ⇒ 桌面壳 `desktopInvoke('agent_oc_abort')`（⛔ 不等它——abort 是发后不理，done 由 SSE 正常落）＋本地推一行「⏹ 已停止（你按的）」进 parts（**停止的轮与跑完的轮在流里要分得开**——§12.5-2 观察项同批收）；invoke 缺席/失败（非桌面壳/老 exe）⇒ 退化照旧停显示＋那句局限照实说（⛔ 装停成了） |
-| 收口语义 | 同 run 循环 | abort 后 server 落 done ⇒ run 正常 resolve（终态件不另造）；`⏹` 行已垫 ⇒ 收口防御的「（这轮没有输出。）」不抢戏（有 ⏹ 行就不算空轮） |
-| 在途守卫 | sidecar 既有 | abort 不受 busy 闸管（cmd 族分流）；abort 后到前若 server 又出 text 增量＝照译照显（server 的残余实事，⛔ 截流） |
+| 跑完 | done 事件 → run resolve → 生成器走完 | `complete/stop`（既有） |
+| 失败 | error 事件 → run reject → ⚠ 行进流 | `incomplete/error`（既有） |
+| **停止（新）** | Cancel → abortSignal → 监听唤醒＋invoke 真杀 → return；runtime 标 cancelled | `incomplete/cancelled`＋⏹ 徽章（新） |
 
-### 13.2 验证面
+abort 后 server 残余增量（done 前又到了几颗 text）＝照译照显（server 的实事，⛔ 截流）；
+sidecar busy 闸不收 abort（cmd 分流既有）。轮与轮的可分性：⏹ 徽章＝「这轮是停的」的永久标记
+（收 §12.6-2 观察项）。
 
-- vitest：⛔ 新纯函数（接线是 IO 壳）——复用既有尺。
-- 假宿主闸（新 r431，验证绿后入册三处）：[1] 发话→推送中按停止 ⇒ `agent_oc_abort` invoke 落账＋「⏹ 已停止」行上屏＋推送侧补 done 后 run 正常收口（Send 复归）；[2] 反向臂：摘掉 invoke 接线 ⇒ 只停显示（⏹ 行不在/invoke 没落账）＝红；[3] 卫生。
-- 真机：DT 探针已证 abort 机械面；窗口后 r426 复跑时顺手验一轮「跑着按停止」。
+### 13.3 验证面
 
-### 13.3 明确不碰
+- 假宿主闸 **r431**（窗口后写＋跑＋入册）：[1] 发话（假宿主挂住不收尾）→ 点 Cancel ⇒
+  `hist.invokes` 落 `agent_oc_abort`＋⏹ 徽章到场＋Send 复归（runtime 真收口）；[2] 反向臂＝摘 A1 的
+  `wake?.()` ⇒ 徽章永不到场（泊住的生成器看不见取消）＝红；[3] 卫生。
+- vitest ⛔ 新纯函数（本块全是 IO 壳＋runtime 原生件）；i18n 双向闸吃新键。
+- 真机：r426 复跑（§14 P-r426）顺手按一次停止。
 
-- claude/aider/mock 臂的停止＝照旧停显示（它们没有 abort 通道——⛔ 为对称而伪造）；
-- 回滚在途的 composer 设防（§12.5-3）是另一颗，读数到了再议。
+### 13.4 明确不碰
+
+claude/aider/mock 臂停止＝照旧停显示（无 abort 通道，⛔ 伪造对称）；回滚在途的 composer 设防
+（§12.6-3）等 DT-2 探针 D 节读数再议；ChatPanel 原样。
+
+---
+
+## 十四、深度实测剧本（GLM 备选线版，2026-11-05 窗口内定稿）
+
+> **统一前置（setx 只对未来进程生效——重启链）**：
+> ① 关全部 exe/sidecar；② **新开** PowerShell（老会话拿不到 setx 的变量）；
+> ③ 每颗命令前 `$env:VV_OPENCODE_MODEL='zhipu/glm-4.5-air'`（显式随行＝⛔ 赌 setx 落没落）；
+> ④ exe 由闸/剧本自己 spawn（env 透传链：闸 → exe → sidecar，r426 现读证实）。
+>
+> **真红 vs 环境红判据**：`⚠ provider 重试中`（Free usage exceeded / ECONNREFUSED / ETIMEDOUT）、
+> server 起不来（二进制/端口）、WebView2 about:blank・chrome-error 族＝**环境红**（挂账不修产品）；
+> done/error 终态真到了而断言落空（文件没改对/名册没记上/回滚没盖回/徽章没亮）＝**真红**（修）。
+
+### P-r426（检查点真机全档）
+
+- 命令：新开 PS → `$env:VV_OPENCODE_MODEL='zhipu/glm-4.5-air'; node tests\r426-real-checkpoint-gate.cjs`
+- 期望：[0]-[7] 全绿（[2]/[3] 的真改由 glm-4.5-air 出——工具调用能力已冒烟实证）。
+- 判读：[2] 超时＋线程有 retry ⚠＝环境红（glm 侧也断了）；done 到了而 target.v 没改＝模型听从度问题
+  （⛔ 当产品 bug——先磨 prompt 再议）；[4]-[7] 落空＝真红（回滚链是我方的码）。
+
+### P-DT1（端到端剧本·sidecar 直驱为主）
+
+| 场景 | 命令/参数 | 期望 | 红判 |
+|---|---|---|---|
+| 多轮上下文 | 探针连发：R1「记住数字 42」→ R2「我刚才说的数字是几」 | R2 文本含 42（同 oc 会话上下文真保持） | 答错＝真红（会话面）；retry＝环境 |
+| 流式中断再继续 | R1 长文 prompt → 出字中段 abort → R2「接着刚才说」 | abort 后 350ms 级落 done；R2 知道「刚才」是哪段 | abort 不落终态＝真红（§13 前查 sidecar） |
+| 工具连调 | 「读 a.v，把 module 名改成 b，再读回确认」 | read→edit→read 工具链事件齐＋文件真变 | 链断（edit 没发生）＝真红/模型听从度，分开记 |
+| 失败回合×3 | ①模型框填 `zhipu/nope` ②探针改 key 末位 ③探针 baseURL 指 127.0.0.1:1 | ①session.error ModelNotFoundError 族＋`context:'model'`＋出路钮 ②401 族原句上屏 ③ECONN 族原句上屏 | 静默/挂死＝真红（§12.2 同族）；文案丑＝真红 |
+
+### P-DT3（会话恢复）
+
+| 场景 | 步骤 | 期望 |
+|---|---|---|
+| 杀 App 重开 | exe 起→R1（glm）→杀 exe→重起同根→看线程与 ready | 线程从 localStorage 灌回（块③）；ready `resumed:true`；R2 引用 R1 内容答得上 |
+| sidecar 掉线重连 | 杀 sidecar 的 node 进程（留 exe）→ 发 R2 | ensure 重建 sidecar→`pickResumeSession` 续上同一 oc 会话（⛔ 全新会话冒充）＋错误零静默 |
+| 两窗同根 | 两颗 exe 同开 P1 → 各发一句 | 两颗都续同一 oc 会话（pickResumeSession 按 cwd）——事件串台/乱序的**实际形状照实记**（不预设对错，记完再定闸） |
+
+### P-DT4（模型切换）
+
+- 名册现读：面板 datalist 含 zhipu 3 颗＋「已接」标（ready 8943 颗实锤在册）；
+- 切后旧会话：oc 会话不换（模型是逐请求字段）——切 glm-4-flash 发一句 ⇒ ⚙ 行念 glm-4-flash＋上下文仍在；
+- 错误族：`zhipu/nope` ⇒ 错误上屏＋「换回默认」钮 ⇒ 点 ⇒ 下轮 ⚙ 念回 `zhipu/glm-4.5-air`（env 默认）；
+- 不赌图像模型：全程 ⚙ 行**永不**念 `google/gemini-3-pro-image`（server 默认是图像模型的陷阱由显式解析序钉死——任何一轮念了它＝真红）。
+
+### P-DT5（审批三档真机）
+
+- 剧本：模型写工程外文件（「在 %TEMP% 建 vv-outside.txt」）⇒ 审批浮卡（工程外＝ask 档）：
+  ①「仅这次」⇒ 文件落＋下颗工程外写**还问**；②「本会话允许」⇒ 同会话再问不响；③「拒绝」⇒ 文件不落＋流里可读。
+- 持久性探：「本会话允许」后**重启 exe** 再犯 ⇒ 问不问照实记（opencode 的 always 持久语义现读为准——不预设）。
+- 红判：卡不出/点了没下文＝真红（approvalClient/op:agent 链）；模型不肯写工程外＝听从度（磨 prompt，⛔ 当闸病）。
