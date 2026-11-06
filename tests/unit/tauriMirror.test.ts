@@ -72,7 +72,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // 过期登记两头红：臂摘了登记还在、或登记了臂没有。
   // R386（#202 三栏资源管理器·宿主数据源）添三颗：childrenOf（懒加载一目录）／copyPath（字节级拷贝）／
   // setDocRole（部件角色写 doc meta 表）——同一条 deskLocal 纪律（R368 形）。
-  const DESK_LOCAL_RPC = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'childrenOf', 'copyPath', 'setDocRole', 'readAnyText', 'materializeBindings', 'initProject', 'openExamples', 'revealPath', 'revealProjectDir', 'checkConfigText', 'searchInProject'];   // W3／R407：绑定固化（扩展壳走命令直调 executeTool，⛔ webview RPC）；W3／R409：.vv 骨架初始化（扩展壳走命令 verilogViz.initProject）；W3／R411：示例画廊落盘（扩展壳走命令 verilogViz.openExamples＋QuickPick）；W3／R412：桌面 reveal 门（扩展壳那颗是 fs.revealInOS 工具→workbench revealFileInOS；桌面⛔ 引 opener 插件也⛔ 动契约——`explorer_select_arg`＋`fx.open_path` 两条腿 R212 就架好了）；R413：打开工程根那一层（MAP#10 那行的名字本身——同一颗腿的**裸路径**形・无实参＝root 归宿主拿）；批次 C1：工程内全文搜索（走树＋匹配全在宿主 search.rs，只回结构化命中；扩展壳的对应物是 workbench 内建搜索，⛔ 经 webview RPC）
+  const DESK_LOCAL_RPC = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'childrenOf', 'copyPath', 'setDocRole', 'readAnyText', 'materializeBindings', 'initProject', 'openExamples', 'revealPath', 'revealProjectDir', 'checkConfigText', 'searchInProject', 'replaceInProject'];   // W3／R407：绑定固化（扩展壳走命令直调 executeTool，⛔ webview RPC）；W3／R409：.vv 骨架初始化（扩展壳走命令 verilogViz.initProject）；W3／R411：示例画廊落盘（扩展壳走命令 verilogViz.openExamples＋QuickPick）；W3／R412：桌面 reveal 门（扩展壳那颗是 fs.revealInOS 工具→workbench revealFileInOS；桌面⛔ 引 opener 插件也⛔ 动契约——`explorer_select_arg`＋`fx.open_path` 两条腿 R212 就架好了）；R413：打开工程根那一层（MAP#10 那行的名字本身——同一颗腿的**裸路径**形・无实参＝root 归宿主拿）；批次 C1：工程内全文搜索（走树＋匹配全在宿主 search.rs，只回结构化命中；扩展壳的对应物是 workbench 内建搜索，⛔ 经 webview RPC）；P5-5：replaceInProject（替换＝搜索面板的另一半，同一趟走树；写盘走快照网——writeSites 在册 search.rs 那两颗）
   const roster = [...(dispatch.match(/export const RPC_METHODS = \[([\s\S]*?)\] as const;/)?.[1] ?? '').matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1]);
   expect(roster.length, 'dispatch 名册抽取失败（正则失配＝闸瞎）').toBeGreaterThanOrEqual(10);
   const rustArms = [...(proto.match(/match method \{([\s\S]*?)\n {4}\}/)?.[1] ?? '').matchAll(/"([a-zA-Z]+)" =>/g)].map((m) => m[1]);
@@ -312,6 +312,25 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(tsHier, 'shared HIER_DEPTH_CAP 抽不到').toBeGreaterThan(0);
     expect(rsHier, 'Rust HIER_DEPTH_CAP 抽不到').toBeGreaterThan(0);
     expect(tsHier, `hierarchy 深度帽两壳分家：shared=${tsHier} ⇔ Rust=${rsHier}`).toBe(rsHier);
+  });
+  // ①-e8（2026-11-07 双壳行为差扫查）：审计账行顶层键集两壳同套——账是审计面（configHash 那次
+  // 「只在名册在场」的事故族）。note 的条件性**登记在案⛔ 本格裁**：桌面头注写 `[/note]`（条件）、
+  // 桌面实现 `"note": note.unwrap_or("")`（恒在）、扩展壳 `...(p.note ? {note} : {})`（条件）——
+  // 三方两票条件一票恒在，统一方向要两壳同批（⛔ 本侧单改＝账行键集静漂）。
+  it('审计账行顶层键集两壳同套（11 颗；note 条件性登记⛔ 单边裁）', () => {
+    const tsAudit = read('extension/src/apiAudit.ts');
+    const rsAudit = read('src-tauri/src/audit.rs');
+    const KEYS = ['ts', 'traceId', 'tool', 'ref', 'subject', 'channel', 'verdict', 'ms', 'argsDigest', 'configHash', 'note'];
+    const tsBody = /interface AuditLine \{([\s\S]*?)\}/.exec(tsAudit)?.[1] ?? '';
+    expect(tsBody, 'AuditLine 接口抽不到＝换形了（本格同步改锚）').not.toBe('');
+    for (const k of KEYS) {
+      expect(tsBody, `扩展壳账行缺 ${k}`).toContain(`${k}`);
+      expect(rsAudit, `桌面账行缺 ${k}（json! 那颗字面键）`).toContain(`"${k}"`);
+    }
+    // note 条件性三方现状钉（⛔ 谁单边改了哪一票＝本格红＝逼到同批对齐那桌上去）
+    expect(rsAudit, '桌面 note 实现不再是恒在形（unwrap_or("")）＝条件性投票变了，来对账').toContain('note.unwrap_or("")');
+    expect(tsAudit, '扩展壳 note 不再是条件在场形＝条件性投票变了，来对账').toContain('...(p.note ? { note: String(p.note) } : {})');
+    expect(rsAudit, '桌面头注的 [/note] 条件标注被摘＝登记丢了').toContain('[/note]');
   });
 
   // ①-g（R200／#128）：账上那颗 `configHash` 的两壳**字段名册**。它三批以来在桌面是写死的空串，
