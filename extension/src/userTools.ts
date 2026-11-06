@@ -17,6 +17,7 @@
 import * as vm from 'node:vm';
 import { createHash } from 'node:crypto';
 import { validateManifest, scanForbidden, shapeMatch, UserToolReject } from '../../shared/userTools';
+import { utf8Bytes } from '../../shared/utf8Len';   // 量长只许这一颗主人（byteUnits ②：⛔ 第二份 Buffer.byteLength 抄本）
 
 /** 会话级注册表（窗口关即无——工程级那批由 loadProjectTools 启动时装回）。 */
 export interface UserToolEntry {
@@ -105,8 +106,8 @@ export function sandboxRun(script: string, input: unknown, api: unknown): unknow
     throw new UserToolFault('USER_TOOL_FAULT', `输出不可 JSON 化（环/函数/BigInt）：${String((e as Error)?.message ?? e).slice(0, 160)}`);
   }
   if (text === undefined) return null;   // run 没返回⇒null（如实——⛔ 编一颗 {})
-  if (Buffer.byteLength(text, 'utf8') > USER_TOOL_OUT_CAP) {
-    throw new UserToolFault('TOO_LARGE', `输出 ${Buffer.byteLength(text, 'utf8')}B 超 64KB 帽——收窄再交`);
+  if (utf8Bytes(text) > USER_TOOL_OUT_CAP) {
+    throw new UserToolFault('TOO_LARGE', `输出 ${utf8Bytes(text)}B 超 64KB 帽——收窄再交`);
   }
   return JSON.parse(text) as unknown;
 }

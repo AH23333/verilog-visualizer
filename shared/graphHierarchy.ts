@@ -19,6 +19,7 @@
  */
 
 import { graphReadReply, GraphBadArgs, GraphTooLarge, GRAPH_CELL_CAP, GRAPH_LINK_CAP, GRAPH_REPLY_CAP } from './graphModel';
+import { jsonUtf8Bytes } from './utf8Len';   // 量长只许这一颗主人（byteUnits ②：⛔ 第二份 Buffer.byteLength 抄本）
 
 /** 层次深度安全帽（设计稿 §3.3；depth 参数词表 1..8，帽外 BAD_ARGS）。 */
 export const HIER_DEPTH_CAP = 8;
@@ -150,7 +151,7 @@ export function hierarchyReply(path: string, bytes: number, text: string, args: 
   }
 
   // 回包 64KB 帽：二分截 flat 留头（旗标/note 先进包再量——与 graph.read 同风）
-  const bytesOf = (v: unknown) => Buffer.byteLength(JSON.stringify(v), 'utf8');
+  const bytesOf = jsonUtf8Bytes;
   if (bytesOf(out) > GRAPH_REPLY_CAP) {
     out.truncated = true;
     out.note = `${out.note ? out.note + '；' : ''}按 64KB 帽截断 flat（截前 ${total} 行——⛔ 把截断当全树；收敛 depth 重打）`;
