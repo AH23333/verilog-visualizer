@@ -25,7 +25,7 @@ import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次�
 import { closePanelsGuarded, installCloseGuard, isCloseGuardDialogOpen, isDirtyPanel } from './closeGuard';   // R422：脏关闭确认守卫（批次④：在场标志供对账腿让路；批次⑮：换根前置脏守卫共用同一颗）
 // R423／#202 后半：外部改动冲突检测——判据＋总线住 externalChange.ts（纯逻辑可单测），
 // 三选一摆框走 quickInput 服务的 showPick（showConfirm 两颗钮装不下三档）。
-import { showPick, type QuickPickItem } from './quickInput/quickInputService';
+import { showPick, showConfirm, type QuickPickItem } from './quickInput/quickInputService';
 import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoice, conflictPickOptions, notifyFsTick, onFsTick, requestSourceReload, onSourceReload, classifyDiskError, diskGoneMessage, type ConflictChoice, type DiskErrorKind } from './externalChange';
 // 块⑤：工作台焦点台账（AIPanel 上下文注入的「当前文件/选区」真源——SourcePanel 建格注册、
 // 活动格订阅记 id；台账本体住 workbenchFocus.ts，⛔ React state 第二颗）。
@@ -71,6 +71,8 @@ import { revealTargetOfPanel } from './explorerReveal';
 import { othersOfGroup, rightOfGroup, allPanels, closePanelsWithGuard } from './closePanels';
 // UI 拉齐批 B20：窗口缩放（webview 级 zoom——档位/夹紧/档读写/应用住 windowZoom.ts，⛔ React state 第二颗真源）。
 import { stepZoom, readWindowZoom, writeWindowZoom, applyWindowZoom } from './windowZoom';
+// UI 拉齐批 B24：重载窗口的脏守卫算子（⛔ 壳里手写 if-confirm 链）。
+import { reloadWindowGuarded } from './reloadWindow';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
 import SettingsPanel from '../canvas/SettingsPanel';
@@ -1468,6 +1470,23 @@ export default function IdeShell() {
     windowZoomIn: () => { const z = stepZoom(readWindowZoom(), 1); writeWindowZoom(z); applyWindowZoom(z); },
     windowZoomOut: () => { const z = stepZoom(readWindowZoom(), -1); writeWindowZoom(z); applyWindowZoom(z); },
     windowZoomReset: () => { writeWindowZoom(1); applyWindowZoom(1); },
+    // B24：workbench.reloadWindow——脏格现数（isDirtyPanel 投影）→ 守卫算子（有脏 danger 确认，
+    //  无脏直载）；真源 reload＝location.reload（⛔ 静默丢脏——closeGuard 同族纪律）。
+    reloadWindow: () => {
+      const dirtyCount = api ? api.panels.filter(isDirtyPanel).length : 0;
+      void reloadWindowGuarded({
+        dirtyCount,
+        confirm: (n) => showConfirm({
+          title: t('重新加载窗口'),
+          message: t('{n} 颗编辑器有未保存的改动——重载会丢掉它们。', { n }),
+          confirmLabel: t('仍要重载'),
+          cancelLabel: t('取消'),
+          danger: true,
+          anchor: 'reload-window',
+        }),
+        reload: () => window.location.reload(),
+      });
+    },
     canvasCmd: dispatchCanvasCmd,
     openPalette,
     openSettings: () => setSettingsOpen(true),

@@ -100,6 +100,8 @@ export interface CommandContext {
   windowZoomOut(): void;
   /** B20：window.zoomReset〔Mod+0〕——重置窗口缩放。 */
   windowZoomReset(): void;
+  /** B24：workbench.reloadWindow——重新加载窗口（脏守卫算子住 reloadWindow.ts）。 */
+  reloadWindow(): void;
   canvasCmd(cmd: CanvasCmd): void;
   openPalette(mode: PaletteMode): void;
   openSettings(): void;

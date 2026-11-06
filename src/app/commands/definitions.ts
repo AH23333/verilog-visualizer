@@ -175,6 +175,14 @@ export const IDE_COMMANDS: CommandDef[] = [
     keybinding: { base: 'Mod+0' },
     run: (ctx) => ctx.windowZoomReset(),
   },
+  // ── B24：重新加载窗口（VS Code Developer: Reload Window——⛔ 默认键〔VS Code 也没给〕；
+  //    有脏必拦〔danger 确认〕无脏直载——算子住 reloadWindow.ts）──
+  {
+    id: 'workbench.reloadWindow',
+    title: () => t('重新加载窗口'),
+    category: () => t('窗口'),
+    run: (ctx) => ctx.reloadWindow(),
+  },
   // ── 电路（画布广播缝——没人接时 ctx.canvasCmd 内部 showNotice，⛔ 无声失败）──
   {
     id: 'canvas.compile',

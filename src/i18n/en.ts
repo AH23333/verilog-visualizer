@@ -1180,6 +1180,11 @@ export const EN: Record<string, string> = {
   '上一处': 'Previous match',
   '下一处': 'Next match',
 
+  // ===== UI 拉齐批 B24：重新加载窗口 =====
+  '重新加载窗口': 'Reload Window',
+  '{n} 颗编辑器有未保存的改动——重载会丢掉它们。': '{n} editors have unsaved changes — reloading will discard them.',
+  '仍要重载': 'Reload Anyway',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',
