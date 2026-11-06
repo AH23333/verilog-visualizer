@@ -271,7 +271,9 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(JSON.stringify(g.result)).toContain('adder.v');
   });
   it('fs.delete 在 mcp 面（2026-11-04 松绑后）：快照不可用的工程内删除＝降级仍需确认（NOT_APPROVED）', async () => {
-    // x.v 不在盘上＝快照留不了版（读不动）→ 降级为逐枪确认——工程内免弹的前提（快照兜底）不成立
+    // E20 后缺源＝NOT_FOUND 先响（桌面 L1970 同序）——降级支的夹具必须**在盘而快照收不动**（二进制档，E4 同款）：
+    // ⚠ stub files Map 的 key＝`u.path` 形（带前导斜杠）
+    vscode.state.files.set('/d:/p/x.v', new Uint8Array([0x50, 0x4b, 0x00, 0x07, 0x68]));
     const r = await line({ id: 3, tool: 'fs.delete', args: { uri: 'D:/p/x.v' } });
     expect(r.code, '快照不可用还静默免弹＝回退网有洞').toBe('NOT_APPROVED');
     expect(vscode.state.warnMessages.join('\n')).toContain('快照不可用');
@@ -676,6 +678,40 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     // ⑦ 正件：工程源码树内照动（闸没误伤）
     const ok = await line({ id: 107, tool: 'fs.rename', args: { uri: 'src/a.v', newName: 'b.v' } });
     expect(ok.ok, `树内改名被误伤：${JSON.stringify(ok).slice(0, 160)}`).toBe(true);
+  });
+  it('E20 在场与形态下落（桌面 fs 写族存在判镜像真修）：不在盘上＝NOT_FOUND 如实说（旧形三族全是谎：rename/move 念「目标占用」、delete/duplicate 折 HANDLER_ERROR＝R187 顶缸）；duplicate 拿错形态＝BAD_REQUEST 指路对家', async () => {
+    // ① rename 缺源 ⇒ NOT_FOUND（旧形 BAD_REQUEST 念「新名为空/重名/占用」＝谎报原因）
+    const r1 = await line({ id: 111, tool: 'fs.rename', args: { uri: 'ghost.v', newName: 'g2.v' } });
+    expect(r1.ok).toBe(false);
+    expect(r1.code, 'rename 缺源的下落').toBe('NOT_FOUND');
+    expect(String(r1.message)).toContain('不在盘上');
+    // ② move 缺源 ⇒ NOT_FOUND（旧形同上谎报族）
+    const r2 = await line({ id: 112, tool: 'fs.move', args: { src: 'ghost.v', destDir: 'src' } });
+    expect(r2.code, 'move 缺源的下落').toBe('NOT_FOUND');
+    // ③ move 的 destDir 缺 ⇒ NOT_FOUND 指路建夹（桌面 L2060 同臂）
+    vscode.seedText('D:/p/src/a.v', 'module a; endmodule\n');
+    const r3 = await line({ id: 113, tool: 'fs.move', args: { src: 'src/a.v', destDir: 'ghost-dir' } });
+    expect(r3.code, 'destDir 不在＝NOT_FOUND').toBe('NOT_FOUND');
+    expect(String(r3.message)).toContain('fs.createFolder');
+    // ④ delete 缺 ⇒ NOT_FOUND（旧形 fs.delete 裸抛折 HANDLER_ERROR＝把「不在盘上」说成「工具炸了」）
+    const r4 = await line({ id: 114, tool: 'fs.delete', args: { uri: 'ghost.v' } });
+    expect(r4.code, 'delete 缺源的下落').toBe('NOT_FOUND');
+    // ⑤ duplicateFile：缺源 ⇒ NOT_FOUND；拿目录 ⇒ BAD_REQUEST 指路 duplicateFolder
+    const r5 = await line({ id: 115, tool: 'fs.duplicateFile', args: { uri: 'ghost.v' } });
+    expect(r5.code).toBe('NOT_FOUND');
+    const r6 = await line({ id: 116, tool: 'fs.duplicateFile', args: { uri: 'src' } });
+    expect(r6.ok).toBe(false);
+    expect(r6.code, '拿目录找 duplicateFile＝BAD_REQUEST 指路对家').toBe('BAD_REQUEST');
+    expect(String(r6.message)).toContain('fs.duplicateFolder');
+    // ⑥ duplicateFolder：缺源 ⇒ NOT_FOUND；拿文件 ⇒ BAD_REQUEST 指路 duplicateFile
+    const r7 = await line({ id: 117, tool: 'fs.duplicateFolder', args: { uri: 'ghost-dir' } });
+    expect(r7.code).toBe('NOT_FOUND');
+    const r8 = await line({ id: 118, tool: 'fs.duplicateFolder', args: { uri: 'src/a.v' } });
+    expect(r8.code).toBe('BAD_REQUEST');
+    expect(String(r8.message)).toContain('fs.duplicateFile');
+    // ⑦ 正件：a.v 照拷（闸没误伤）
+    const ok = await line({ id: 119, tool: 'fs.duplicateFile', args: { uri: 'src/a.v' } });
+    expect(ok.ok, `正件被误伤：${JSON.stringify(ok).slice(0, 160)}`).toBe(true);
   });
 });
 

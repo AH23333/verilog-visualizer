@@ -18,6 +18,14 @@ import { createVerilogFile, createSandboxFile, createFolder, refuseExcludedDirsR
 import { sanitizeNameInput } from './naming';
 import { t } from './i18n';   // approvalWhen 那句「目标在工程外」过翻译表（两档宿主同口径）
 
+/** 在场与形态闸（桌面 fs 写族存在判镜像，2026-11-07 行为差扫查真修）：不在盘上＝NOT_FOUND 如实说。
+ *  旧形三族下落全是谎——rename/move 折 BAD_REQUEST 念「目标占用/自环」（真因是不在盘上）、
+ *  delete/duplicate 裸抛折 HANDLER_ERROR（R187：调用方的路径笔误⛔ 让 HANDLER_ERROR 顶缸）。 */
+async function statOrNotFound(uri: vscode.Uri, rel: string, toolId: string, verb: string): Promise<{ type?: number }> {
+  try { return await vscode.workspace.fs.stat(uri) as { type?: number }; }
+  catch { throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] ${toolId} 没${verb}：${rel} 不在盘上`, '', '先 res.listProject 看树上现在有什么（路径笔误占大头）'); }
+}
+
 let registered = false;
 
 const uriOut = (u: vscode.Uri): { uri: string } => ({ uri: u.fsPath.replace(/\\/g, '/') });
@@ -59,6 +67,7 @@ export function registerFilesystemTools(): void {
         const dirRel = scope.rel.includes('/') ? scope.rel.slice(0, scope.rel.lastIndexOf('/')) : '';
         refuseExcludedDirsRel(`${dirRel ? `${dirRel}/` : ''}${sanitizeNameInput(String(a.newName ?? ''))}`, 'fs.rename', '改');
       }
+      await statOrNotFound(scope.uri, scope.rel, 'fs.rename', '改');   // 桌面 L1620 同臂（旧形 BAD_REQUEST 念「占用/重名」＝谎报）
       const target = await renameEntry(ctx, scope.uri, String(a.newName ?? ''));
       // ⚠ 这两种下落**就是**实参问题（重名/无效名），⛔ 裸抛——执行器会把裸抛折成
       //   `[API_HANDLER_ERROR]`＋hint"这颗工具内部炸了（不是你的实参问题）"（toolRegistry.ts:192-195），
@@ -94,6 +103,14 @@ export function registerFilesystemTools(): void {
       // 跳目录闸（桌面 L2051/2054 同臂）：移出侧与落入侧各查各的——落进 dist/＝搬进去就隐身
       if (!srcScope.outside) refuseExcludedDirsRel(srcScope.rel, 'fs.move', '移');
       if (!destScope.outside) refuseExcludedDirsRel(destScope.rel, 'fs.move', '移');
+      // 在场判（桌面 L2056/2060 同臂）：源不在＝NOT_FOUND；目标目录不在（或不是目录）＝NOT_FOUND 指路建夹
+      await statOrNotFound(srcScope.uri, srcScope.rel, 'fs.move', '移');
+      let dstStat: { type?: number } | null = null;
+      try { dstStat = await vscode.workspace.fs.stat(destScope.uri) as { type?: number }; } catch { dstStat = null; }   // ⛔ .catch()：Thenable 只保 .then（E20③ 现形）
+      if (!dstStat || dstStat.type !== 2) {
+        throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] fs.move 没移：目标目录 ${destScope.rel} 不在盘上（建夹是 fs.createFolder 的活）`, '',
+          '先 fs.createFolder 建那一层目录');
+      }
       const target = await moveToFile(ctx, srcScope.uri, destScope.uri);
       if (!target) {
         throw new ToolError('BAD_REQUEST', '[API_BAD_REQUEST] fs.move 没执行：目标已占用、目录移进自己子树，或原地移动', '',
@@ -115,6 +132,7 @@ export function registerFilesystemTools(): void {
       // 跳目录闸在快照预检（读盘）**前面**（桌面 L1966 同族纪律：连「在不在盘上」都⛔ 泄漏——
       // 降级卡那句「快照不可用」会把盲区里那颗档的在场性说出去）
       if (!s.outside) refuseExcludedDirsRel(s.rel, 'fs.delete', '删');
+      await statOrNotFound(s.uri, s.rel, 'fs.delete', '删');   // 在场判也在快照预检前面（桌面 L1970 同臂：缺源的「快照不可用」卡＝第二颗谎）
       const perm = outsidePermNow(projectRoot(ctx).fsPath);
       if (s.outside) {
         if (perm === 'full') return undefined;
@@ -128,6 +146,7 @@ export function registerFilesystemTools(): void {
     handler: async (ctx, a) => {
       const scope = argUriScoped(a.uri, projectRoot(ctx), 'fs.delete');
       if (!scope.outside) refuseExcludedDirsRel(scope.rel, 'fs.delete', '删');   // 跳目录闸（桌面 L1968 同臂；isOwnUi 豁免路的兜底）
+      await statOrNotFound(scope.uri, scope.rel, 'fs.delete', '删');   // 在场判（桌面 L1970 同臂；旧形 fs.delete 裸抛折 HANDLER_ERROR＝顶缸）
       // 先留版再删（免弹窗的前提）；降级情形（approvalWhen 没拦到的路径＝isOwnUi 豁免/直调）也照删——
       // 那些路径有人在场，回包 degraded 说透（⛔ 静默没网兜底）。
       const shot = await snapshotBeforeDelete(scope.uri);
@@ -149,6 +168,9 @@ export function registerFilesystemTools(): void {
     handler: async (ctx, a) => {
       const scope = argUriScoped(a.uri, projectRoot(ctx), 'fs.duplicateFile');
       if (!scope.outside) refuseExcludedDirsRel(scope.rel, 'fs.duplicateFile', '拷');   // 跳目录闸（桌面 L1694 同臂）
+      // 在场与形态（桌面 L1697 同臂）：缺源＝NOT_FOUND；拿目录＝BAD_REQUEST 指路对家
+      const stF = await statOrNotFound(scope.uri, scope.rel, 'fs.duplicateFile', '复制');
+      if (stF.type === 2) throw new ToolError('BAD_REQUEST', `[API_BAD_REQUEST] fs.duplicateFile 没复制：${scope.rel} 是目录——文件夹的副本归 fs.duplicateFolder`, '', '换 fs.duplicateFolder');
       const copy = await duplicateFile(ctx, scope.uri);
       return { ok: true, ...uriOut(copy), ...outsideMark(scope, copy) };       // R168：副本名带 (n)，只有这里知道最终名
     },
@@ -165,6 +187,9 @@ export function registerFilesystemTools(): void {
     handler: async (ctx, a) => {
       const scope = argUriScoped(a.uri, projectRoot(ctx), 'fs.duplicateFolder');
       if (!scope.outside) refuseExcludedDirsRel(scope.rel, 'fs.duplicateFolder', '拷');   // 跳目录闸（桌面 L1748 同臂）
+      // 在场与形态（桌面 L1751 同臂）：缺源＝NOT_FOUND；拿文件＝BAD_REQUEST 指路对家
+      const stD = await statOrNotFound(scope.uri, scope.rel, 'fs.duplicateFolder', '复制');
+      if (stD.type !== 2) throw new ToolError('BAD_REQUEST', `[API_BAD_REQUEST] fs.duplicateFolder 没复制：${scope.rel} 是文件——文件的副本归 fs.duplicateFile`, '', '换 fs.duplicateFile');
       const copy = await duplicateFolder(ctx, scope.uri);
       return { ok: true, ...uriOut(copy), ...outsideMark(scope, copy) };       // R168：`x 副本 (n)` 这颗名只有实现里知道
     },

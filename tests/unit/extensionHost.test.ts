@@ -3448,11 +3448,12 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
 
   it('闸④ HITL：requiresApproval(fs.delete) 非交互 → 弹审批；拒绝=[API_NOT_APPROVED] ⛔ 动盘，批准=真删+绑定随清', async () => {
     // 2026-11-04 松绑迁移：fs.delete 静态强制审批摘除——工程内删除免弹的前提是快照兜底。
-    // 本格改钉降级面：档不在盘上（快照留不了版）＝降级为仍需确认，闸④ 同一脸（非交互＝弹审批）。
+    // 本格改钉降级面：档在盘而快照收不动（二进制）＝降级为仍需确认，闸④ 同一脸（非交互＝弹审批）。
+    // （E20 后缺源＝NOT_FOUND 先响——降级支的夹具必须在盘而读不动，桌面 L1970→L1977 同序）
     await boot({ folders: ['D:/p'], seed: {
       'D:/p/.verilogviz.json': JSON.stringify({ bindings: { main: 'main.djs' } }),
-      // main.djs 有意不落盘＝快照预检读不动＝降级
     } });
+    vscode.state.files.set('/d:/p/main.djs', new Uint8Array([0x50, 0x4b, 0x00, 0x07, 0x68]));   // 带 NUL＝二进制判据命中＝快照收不动
     const { executeTool } = await import('../../extension/src/toolRegistry');
     const agent = { surface: 'ui' as const, subject: 'agent', interactive: false };
     vscode.state.modalChoice = undefined;
@@ -3461,7 +3462,7 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect(readMetaFile('D:/p/.verilogviz.json').bindings).toEqual({ main: 'main.djs' });   // ⛔ 未批准不得动账
     vscode.state.modalChoice = '允许';
     await executeTool(ctx(PROD) as never, agent, 'fs.delete', { uri: 'D:/p/main.djs' });
-    expect(readMetaFile('D:/p/.verilogviz.json').bindings).toEqual({});   // 批准＝真删（档本不在）＋绑定随清
+    expect(readMetaFile('D:/p/.verilogviz.json').bindings).toEqual({});   // 批准＝真删＋绑定随清
   });
 
   it('自检·HITL 防伪造：自报 interactive:true 的非 ui 身份⛔ 绕过审批（豁免=三条件齐验）', async () => {
@@ -3898,8 +3899,9 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     const snapKey = [...vscode.state.files.keys()].find((k) => k.includes('/.vv/snapshots/') && k.endsWith('/top2.v'));
     expect(snapKey, '快照槽里没有被删内容的副本＝免弹窗的前提不成立').toBeTruthy();
     expect(new TextDecoder().decode(vscode.state.files.get(snapKey!)!)).toContain('module top');
-    // 降级面：快照不可用（档不在盘上）＝逐枪确认回来
+    // 降级面：快照不可用（二进制档收不动——E20 后缺源＝NOT_FOUND 先响，降级支的夹具必须在盘而读不动）＝逐枪确认回来
     const w5 = vscode.state.warnMessages.length;
+    vscode.state.files.set('/d:/p/nope.v', new Uint8Array([0x50, 0x4b, 0x00, 0x07, 0x68]));
     const ghost = await grab('fs.delete', { uri: 'D:/p/nope.v' });
     expect(ghost.err?.code, '快照不可用还免弹＝回退网有洞').toBe('NOT_APPROVED');
     expect(vscode.state.warnMessages.slice(w5).join('\n')).toContain('快照不可用');
@@ -3966,12 +3968,16 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect(r4.err?.code, '旧布尔 false 映射 ask（⛔ 映射成禁止）').toBe('NOT_APPROVED');
 
     // 例④工程内：任何档位全程不弹窗、不加围栏（用户原话「项目内默认允许，不受 MCP 限制」）
+    // （E20 后缺源＝NOT_FOUND——链式改名：每一档改的是上一档产出的那颗，钉的是「档位不拦」⛔ 是「缺源容忍」）
+    let cur = 'top.v';
     for (const tier of ['ask', 'auto', 'full'] as const) {
       vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = tier;
       const w4 = vscode.state.warnMessages.length;
-      const inside: any = await grab('fs.rename', { uri: 'D:/p/top.v', newName: `top-${tier}.v` });
+      const next = `top-${tier}.v`;
+      const inside: any = await grab('fs.rename', { uri: `D:/p/${cur}`, newName: next });
       expect(inside.err, `工程内在 ${tier} 档被拦＝项目内被加了围栏`).toBeUndefined();
       expect(vscode.state.warnMessages.length, `工程内在 ${tier} 档弹窗＝项目内被惊动`).toBe(w4);
+      cur = next;
     }
   });
 
@@ -5115,10 +5121,12 @@ describe('R160 API 深度战役证人（2026-10-19 真管道 400+ 枪揪出的�
       // 直连 executeTool＝handler 返回值原样（无桥的 {ok} 信封）——真执行＝返回真值且 ⛔ 抛错
       expect(r, t + ' 经 mcp 面应真执行（走全闸链：面②→授权③→handler）').toBeTruthy();
     }
-    // fs.delete 仍挂 HITL（requiresApproval）：agent 非交互 ⇒ 审批闸拦下＝NOT_APPROVED，盘一根毛没动
+    // fs.delete 降级卡接班（快照收不动＝仍需确认）：agent 非交互 ⇒ NOT_APPROVED，档一根毛没动
+    // （E20 后缺源＝NOT_FOUND 先响——降级支的夹具必须在盘而读不动：二进制档，桌面 L1970→L1977 同序）
+    vscode.state.files.set('/d:/p/nothing.djs', new Uint8Array([0x50, 0x4b, 0x00, 0x07, 0x68]));
     const del = await call('fs.delete', { uri: 'D:/p/nothing.djs' }, AGENT_MCP).catch((e: any) => e);
     expect(del.code, 'HITL 审批闸在面闸开放后接班').toBe('NOT_APPROVED');
-    expect(has('D:/p/nothing.djs')).toBe(false);                        // 审批拒＝不动盘（零执行旁证保持）
+    expect(has('D:/p/nothing.djs'), '审批拒＝档还在盘上（零执行旁证保持）').toBe(true);
   });
 
   it('R161 批次六：写面全放开六颗——D1 预演六枪⛔ 面拒 + 可控三枪真执行（6 新颗翻案自 d5f02f6 收回态）', async () => {
