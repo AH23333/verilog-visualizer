@@ -21,6 +21,7 @@
     "studio:brand": "node studio/apply-brand.mjs",
     "api:doc": "vitest run tests/unit/extensionHost.test.ts -t api:doc",
     "test:real": "pnpm -C extension build && node extension/test-real-launch.mjs",
+    "test:soak": "pnpm -C extension build && node extension/soak-launch.mjs",
     "gates:count": "node tests/gates-count.cjs"
   },
   "dependencies": {
