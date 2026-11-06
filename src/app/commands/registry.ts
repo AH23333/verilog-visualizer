@@ -72,6 +72,10 @@ export interface CommandContext {
   fontZoomIn(): void;
   /** B7b：editor.fontZoomOut——编辑器字体缩小（全局视觉档）。 */
   fontZoomOut(): void;
+  /** B8a：workbench.focusNextPart〔F6〕——焦点环正向。 */
+  focusNextPart(): void;
+  /** B8a：workbench.focusPreviousPart〔Shift+F6〕——焦点环反向。 */
+  focusPreviousPart(): void;
   canvasCmd(cmd: CanvasCmd): void;
   openPalette(mode: PaletteMode): void;
   openSettings(): void;

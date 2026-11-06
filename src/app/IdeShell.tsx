@@ -44,6 +44,8 @@ import { navRecord, navBack, navForward, clearNav } from './navHistory';
 // UI 拉齐批 B7b：编辑器命令族（自动换行/缩略图/字体缩放）——流程住 editorActions.ts；
 // 建格铺全局视觉档（字体缩放差＋缩略图档）也从那读（⛔ 壳里再写第二份档真源）。
 import { toggleWordWrap, toggleMinimap, fontZoom, BASE_FONT_SIZE, readFontZoom, readMinimapPref } from './editorActions';
+// UI 拉齐批 B8a：F6 焦点环——环序与执行住 focusRing.ts（⛔ 壳里手写选择器第二遍）。
+import { focusNextPart } from './focusRing';
 // UI 拉齐批 B6a：侧栏「大纲」节（活动源码格的 Verilog 模块清单）——本体住 OutlineView.tsx。
 import OutlineView from './OutlineView';
 // UI 拉齐批 B6b：面包屑（VS Code breadcrumbs 形——源码格顶路径段条）——本体住 Breadcrumbs.tsx。
@@ -1241,6 +1243,9 @@ export default function IdeShell() {
     toggleMinimap: () => toggleMinimap(),
     fontZoomIn: () => fontZoom(1),
     fontZoomOut: () => fontZoom(-1),
+    // B8a：F6 焦点环〔F6／Shift+F6〕——环序与执行住 focusRing.ts。
+    focusNextPart: () => focusNextPart(false),
+    focusPreviousPart: () => focusNextPart(true),
     canvasCmd: dispatchCanvasCmd,
     openPalette,
     openSettings: () => setSettingsOpen(true),
@@ -1703,7 +1708,9 @@ export default function IdeShell() {
             目录颗在源侧已滤（拖文件夹进编辑区＝no-op）。视觉提示＝isOver 时虚线描边轻提示。 */}
         <div className={editorDragOver ? 'ide-editor-host ide-editor-dropover' : 'ide-editor-host'}
           data-workbench-editor ref={editorDropRef}>
-          <div className="ide-editor-main" ref={editorHostRef}>
+          <div className="ide-editor-main" ref={editorHostRef} tabIndex={-1}>
+            {/* B8a：tabIndex=-1＝F6 环兜底落点（无 Monaco/tab 可聚焦时容器本体接——⛔ 焦点掉进虚空；
+                -1＝只程序聚焦，不进 Tab 序）。 */}
             <DockviewReact className="dockview-theme-vs" components={components} onReady={onReady} />
             {/* B5b：空编辑区引导层（VS Code watermark 形——全关后不白茫茫；四颗按钮全真接 ctx 主人，
                 ⛔ 装饰文字）。显隐真源＝api.panels.length（onDidLayoutChange→auxTick 强制重渲染

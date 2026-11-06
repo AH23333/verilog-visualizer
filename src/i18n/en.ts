@@ -1099,6 +1099,10 @@ export const EN: Record<string, string> = {
   '编辑器字体放大': 'Editor Font Zoom In',
   '编辑器字体缩小': 'Editor Font Zoom Out',
 
+  // ===== UI 拉齐批 B8a：F6 焦点环 =====
+  '聚焦下一部件': 'Focus Next Part',
+  '聚焦上一部件': 'Focus Previous Part',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

@@ -53,6 +53,8 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     toggleMinimap: rec('toggleMinimap'),             // B7b：缩略图
     fontZoomIn: rec('fontZoomIn'),                   // B7b：字体放大
     fontZoomOut: rec('fontZoomOut'),                 // B7b：字体缩小
+    focusNextPart: rec('focusNextPart'),             // B8a：F6 正向
+    focusPreviousPart: rec('focusPreviousPart'),     // B8a：Shift+F6 反向
     canvasCmd: () => undefined, openPalette: () => undefined, openSettings: rec('openSettings'),
     windowControl: () => undefined,
     ...over, calls,

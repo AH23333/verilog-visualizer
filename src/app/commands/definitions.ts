@@ -315,6 +315,21 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('视图'),
     run: (ctx) => ctx.fontZoomOut(),
   },
+  // ── B8a：F6 焦点环（环序与执行住 focusRing.ts）──
+  {
+    id: 'workbench.focusNextPart',
+    title: () => t('聚焦下一部件'),
+    category: () => t('视图'),
+    keybinding: { base: 'F6' },
+    run: (ctx) => ctx.focusNextPart(),
+  },
+  {
+    id: 'workbench.focusPreviousPart',
+    title: () => t('聚焦上一部件'),
+    category: () => t('视图'),
+    keybinding: { base: 'Shift+F6' },
+    run: (ctx) => ctx.focusPreviousPart(),
+  },
   // ── 局部作用域登记（真拦截＝SourcePanel 的 window keydown 主人；closeGuard 合成 Ctrl+S 依赖那颗）──
   {
     id: 'editor.save',
