@@ -137,7 +137,11 @@ async function readAuditDay(ctx: vscode.ExtensionContext, rawDate: unknown, rawL
     throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] date 实参不合日档形状：${input.slice(0, 40)}`, '',
       '只收 YYYY-MM-DD 或 8 位纯数字（审计一日一档）；列有哪些日档＝sys.selfCheck 的 audit 段');
   }
-  const limit = Math.min(Math.max(Number(rawLimit ?? AUDIT_LIMIT_DEFAULT), 1), AUDIT_CAP);
+  // 2026-11-07 行为差扫查：对齐桌面 `as_u64()` 的收编域——**非负整数**才当行数（0 夹到 1，超帽夹到
+  //  AUDIT_CAP）；负数/小数⇒缺省 50（桌面 as_u64 对它们交 None⇒unwrap_or 缺省）。旧形 clamp 把 -5 夹成
+  //  1 行、2.5 切成 2 行＝同一枪两壳两种行数（非数字串两壳都在闸②类型尺拒，到不了这里）。
+  const nLimit = Number(rawLimit ?? AUDIT_LIMIT_DEFAULT);
+  const limit = Number.isInteger(nLimit) && nLimit >= 0 ? Math.min(Math.max(nLimit, 1), AUDIT_CAP) : AUDIT_LIMIT_DEFAULT;
   const f = await readAuditFile(ctx, date);
   // R198·`file` 上回包＝两壳同名那颗交回**同一种形状**（桌面壳旧版是 `{lines,file}`、契约写 `{exists,date,total,lines}`，
   //  而外部 MCP client 吃的可是同一份 mcp-server.cjs＝"同名两义"的 API 版）。`total`＝整档行数：⛔ 把尾 N 行读成"这一天只有 N 笔"。

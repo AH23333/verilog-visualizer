@@ -591,6 +591,25 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(keys(recent[1]), '有 note 行＝7 键').toEqual(['channel', 'ms', 'note', 'subject', 'traceId', 'ts', 'verdict']);
     expect(recent[1]?.traceId, '按号查账那颗针').toBe('e14aa002');
   });
+  it('E15 readAudit 行数闸行为（①-e 常数钉的行为半·边界行为差真修）：缺省 50／帽 200／0 夹到 1／负数与小数⇒缺省 50（对齐桌面 as_u64 收编域）＋留尾不留头', async () => {
+    const { auditDay } = await import('../../extension/src/apiAudit');
+    const rows = Array.from({ length: 250 }, (_, i) => JSON.stringify({ ts: 'x', traceId: `e15${String(i).padStart(3, '0')}`, tool: null, ref: 'sys.ping', subject: 'a', channel: 'mcp', verdict: 'auto', ms: 1, argsDigest: '', configHash: 'h' }));
+    vscode.seedText(`D:/p/.vv/audit/trace-${auditDay()}.jsonl`, rows.join('\n') + '\n');
+    const d = await line({ id: 88, tool: 'sys.readAudit', args: {} });
+    expect(d.result?.lines, '缺省没按 50 送').toHaveLength(50);
+    expect(d.result?.total, 'total＝整档行数（⛔ 把尾 N 行读成全天）').toBe(250);
+    expect((d.result?.lines as Array<Record<string, unknown>>)[0]?.traceId, '留尾：缺省 50 的头＝第 200 行').toBe('e15200');
+    const cap = await line({ id: 89, tool: 'sys.readAudit', args: { limit: 99999 } });
+    expect(cap.result?.lines, 'limit 超帽没被夹到 200＝帽形同虚设').toHaveLength(200);
+    expect((cap.result?.lines as Array<Record<string, unknown>>).at(-1)?.traceId, '帽从头部裁＝尾部是最新那行').toBe('e15249');
+    const one = await line({ id: 90, tool: 'sys.readAudit', args: { limit: 0 } });
+    expect(one.result?.lines, 'limit 0 夹到 1（⛔ 交 0 行假装没账）').toHaveLength(1);
+    // 边界行为差真修（2026-11-07）：桌面 as_u64 对负数/小数交 None⇒缺省 50；旧形扩展壳夹成 1/2 行＝同一枪两壳两种行数
+    const neg = await line({ id: 91, tool: 'sys.readAudit', args: { limit: -5 } });
+    expect(neg.result?.lines, '负数⇒缺省 50（桌面 as_u64 同下落；旧形夹成 1＝分岔）').toHaveLength(50);
+    const frac = await line({ id: 92, tool: 'sys.readAudit', args: { limit: 2.5 } });
+    expect(frac.result?.lines, '小数⇒缺省 50（桌面 as_u64 同下落；旧形 slice(-2.5)＝2 行＝分岔）').toHaveLength(50);
+  });
 });
 
 describe('R267／#184：发进包里的那颗桥，对"读不懂的一行"必须说话（旧形＝catch{continue}・客户端干等到自己的超时）', () => {
