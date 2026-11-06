@@ -261,6 +261,28 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(ts, '扩展壳盘符根判定换形（/^[a-zA-Z]:$/ 等值正则）').toContain('/^[a-zA-Z]:$/.test(norm)');
     expect(rs, '桌面盘符根判定换形（len==2 等值）').toContain("norm.len() == 2 && norm.as_bytes()[1] == b':'");
   });
+  // ①-e6（2026-11-07 双壳行为差扫查）：graph.read 三帽两壳同数——cells 20000／links 40000／回包 65536。
+  // 内核是 shared 主人⇔Rust 逐颗镜像（protocol.rs::graph_read_reply），字面量两份写——超帽=TOO_LARGE 的
+  // 时机两壳分岔的话，同一张图一壳读得出、一壳拒。N2（search 九常量）同款版型。
+  it('graph.read 三帽两壳同数（cells/links/回包）', () => {
+    const gm = read('shared/graphModel.ts');
+    const rs = read('src-tauri/src/protocol.rs');
+    const pairs: Array<[string, RegExp, RegExp]> = [
+      ['cells', /GRAPH_CELL_CAP = (\d+);/, /CELL_CAP: usize = (\d+);/],
+      ['links', /GRAPH_LINK_CAP = (\d+);/, /LINK_CAP: usize = (\d+);/],
+      ['reply', /GRAPH_REPLY_CAP = (\d+);/, /REPLY_CAP: usize = (\d+);/],
+    ];
+    for (const [name, tsRe, rsRe] of pairs) {
+      const tsCap = Number(tsRe.exec(gm)?.[1] ?? NaN);
+      const rsCap = Number(rsRe.exec(rs)?.[1] ?? NaN);
+      expect(tsCap, `shared/graphModel 的 ${name} 帽抽不到＝回字面量串或改名了`).toBeGreaterThan(0);
+      expect(rsCap, `protocol.rs 的 ${name} 帽抽不到＝镜像那份换形了（本格同步改锚）`).toBeGreaterThan(0);
+      expect(tsCap, `graph.read ${name} 帽两壳分家：shared=${tsCap} ⇔ Rust=${rsCap}（同一张图一壳读得出一壳拒）`).toBe(rsCap);
+    }
+    // 帽不是死码：两侧都得真吃（shared 的 GraphTooLarge 抛点／Rust 的帽判臂）
+    expect((gm.match(/GRAPH_CELL_CAP/g) ?? []).length, 'shared 侧帽只在声明处出现＝死码').toBeGreaterThan(2);
+    expect((rs.match(/CELL_CAP/g) ?? []).length, 'Rust 侧帽只在声明处出现＝死码').toBeGreaterThan(1);
+  });
 
   // ①-g（R200／#128）：账上那颗 `configHash` 的两壳**字段名册**。它三批以来在桌面是写死的空串，
   // 而唯一查它的尺只问"键在不在场"（恒空照过＝名册 411/483 那族"恒绿断言"落在账本字段上的形状）。
