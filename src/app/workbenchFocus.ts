@@ -47,6 +47,14 @@ export interface SourceEditorEntry {
   lineCount?: () => number | null;
   /** B1：跳指定行列并夺回焦点（Go to Line／状态栏点击的执行臂——点状态栏时焦点不在编辑器上，跳完不回焦＝继续敲键打错地方）。 */
   revealLine?: (line: number, column?: number) => void;
+  /** B2b：现读语言模式（Monaco model getLanguageId；问不出＝null）。 */
+  language?: () => string | null;
+  /** B2b：切语言模式（setModelLanguage＋notifyFocus——状态栏读数当场换）。 */
+  setLanguage?: (lang: string) => void;
+  /** B2c：现读缩进宽度（model resolved tabSize；问不出＝null）。 */
+  tabSize?: () => number | null;
+  /** B2c：切缩进宽度（model updateOptions＋notifyFocus）。 */
+  setTabSize?: (n: number) => void;
 }
 
 /** 台账：dockview 面板 id → 编辑器（⛔ path 当键——改名后 id 照旧 path 换，见头注）。 */
@@ -114,6 +122,34 @@ export function revealInFocus(line: number, column?: number): boolean {
   const ed = activeId ? editors.get(activeId) : undefined;
   if (!ed?.revealLine) return false;
   ed.revealLine(line, column);
+  return true;
+}
+
+/** B2b：现读活动源码格语言模式（臂缺席 ⇒ null 照实缺席）。 */
+export function currentFocusLanguage(): string | null {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  return ed?.language?.() ?? null;
+}
+
+/** B2b：切活动源码格语言模式（有臂才动并回 true——⛔ 无声失败）。 */
+export function setFocusLanguage(lang: string): boolean {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  if (!ed?.setLanguage) return false;
+  ed.setLanguage(lang);
+  return true;
+}
+
+/** B2c：现读活动源码格缩进宽度（臂缺席 ⇒ null 照实缺席）。 */
+export function currentFocusTabSize(): number | null {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  return ed?.tabSize?.() ?? null;
+}
+
+/** B2c：切活动源码格缩进宽度（有臂才动并回 true——⛔ 无声失败）。 */
+export function setFocusTabSize(n: number): boolean {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  if (!ed?.setTabSize) return false;
+  ed.setTabSize(n);
   return true;
 }
 

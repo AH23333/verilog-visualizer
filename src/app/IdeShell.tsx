@@ -31,8 +31,11 @@ import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoic
 // 活动格订阅记 id；台账本体住 workbenchFocus.ts，⛔ React state 第二颗）。
 import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus } from './workbenchFocus';
 // UI 拉齐批 B1：状态栏读数件簇（Ln/Col——本壳只摆位）＋转到行流程（命令与状态栏共用一颗）。
-import { StatusCursor, StatusProblems } from './StatusBar';
+import { StatusCursor, StatusProblems, StatusLanguage, StatusTabSize } from './StatusBar';
 import { gotoLineInteractive } from './gotoLine';
+// UI 拉齐批 B2b/B2c：语言模式（按文件记覆盖）＋缩进宽度（全局缺省）——流程住 editorPrefs.ts，
+// 建格/改名时的铺回也在那读档（⛔ 壳里再手写第二份覆盖真相）。
+import { pickLanguageInteractive, readLangOverride, readTabSizePref } from './editorPrefs';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
 import SettingsPanel from '../canvas/SettingsPanel';
@@ -306,7 +309,8 @@ function SourcePanel(props: IDockviewPanelProps) {
     baseTitleRef.current = path;
     syncDirtyTitle();
     const model = editorRef.current?.getModel();
-    if (model) void loadMonaco().then((m) => m.editor.setModelLanguage(model, langOf(path)));
+    // B2b：改名 retarget 也先问语言覆盖（按文件记的关联跟文件走，⛔ 只认后缀）。
+    if (model) void loadMonaco().then((m) => m.editor.setModelLanguage(model, readLangOverride(path) ?? langOf(path)));
   }, [path, syncDirtyTitle]);
   // 存盘主人（Ctrl+S 与「编译并查看电路」共用一颗——⛔ 两处各写一遍落盘链）：
   //  干净＝no-op（VS Code 同款：没改不写——写同文＝白留一版快照）；
@@ -409,10 +413,18 @@ function SourcePanel(props: IDockviewPanelProps) {
         lineHeight: 19,
       });
       editorRef.current = ed;
+      // B2b/B2c：建格铺记忆——语言覆盖（按文件）＋缩进缺省（全局），先铺后注册（臂现读 model＝读到真值）。
+      const model0 = ed.getModel();
+      const langOv = readLangOverride(path);
+      if (model0 && langOv) monaco.editor.setModelLanguage(model0, langOv);
+      const tsPref = readTabSizePref();
+      if (model0 && tsPref !== null) model0.updateOptions({ tabSize: tsPref });
       // 块⑤：工作台焦点台账注册（AIPanel 发话时现问「当前文件/选区」；关格注销在本 effect 的 cleanup）。
       // path 现读 pathRef（改名 retarget ⛔ 快照）；空选区（光标没框字）＝null——「打开着」与「框了一段」分得开。
       // B1：台账扩三臂——cursor/lineCount 现读（状态栏 Ln/Col＋Go to Line 范围提示），revealLine
       //   ＝Go to Line 执行臂（跳完夺回编辑器焦点——用户从状态栏/面板点来，不回焦＝继续敲键打错地方）。
+      // B2b/B2c：再扩四臂——language/setLanguage（语言模式读切）＋tabSize/setTabSize（缩进宽度读切），
+      //   切完 notifyFocus＝状态栏读数当场换（⛔ 等下一拍）。
       registerSourceEditor(props.api.id, {
         path: () => pathRef.current,
         selection: () => {
@@ -430,6 +442,10 @@ function SourcePanel(props: IDockviewPanelProps) {
           ed.revealLineInCenter(ln);
           notifyFocus();
         },
+        language: () => ed?.getModel()?.getLanguageId() ?? null,
+        setLanguage: (lang) => { const m = ed?.getModel(); if (m) { monaco.editor.setModelLanguage(m, lang); notifyFocus(); } },
+        tabSize: () => ed?.getModel()?.getOptions().tabSize ?? null,
+        setTabSize: (n) => { ed?.getModel()?.updateOptions({ tabSize: n }); notifyFocus(); },
       });
       // B1：光标挪动＝状态栏 Ln/Col 的刷新拍（⛔ 轮询）。
       cursorSub = ed.onDidChangeCursorPosition(() => notifyFocus());
@@ -1113,6 +1129,8 @@ export default function IdeShell() {
     reloadActiveSource: () => { if (!requestSourceReload()) showNotice(t('没有可重载的活动源码格。'), { severity: 'warn' }); },
     // B1：editor.gotoLine〔Ctrl+G〕——转到行流程与状态栏点击同一颗主人。
     gotoLine: () => { void gotoLineInteractive(); },
+    // B2b：editor.changeLanguageMode——语言模式快选与状态栏点击同一颗主人。
+    changeLanguageMode: () => { void pickLanguageInteractive(); },
     canvasCmd: dispatchCanvasCmd,
     openPalette,
     openSettings: () => setSettingsOpen(true),
@@ -1579,6 +1597,9 @@ export default function IdeShell() {
         <div className="ide-status-right">
           {/* B1：Ln/Col 光标读数（点击＝转到行，VS Code 右簇首颗）——件簇住 StatusBar.tsx。 */}
           <StatusCursor />
+          {/* B2c：缩进宽度（VS Code「Spaces: 4」位）；B2b：语言模式（右簇末颗）。 */}
+          <StatusTabSize />
+          <StatusLanguage />
           {/* 批次⑪-a 真实性复核（改判 R368 的「念列出数」口径）：状态栏念宿主 total——帽前真颗数、
               与节头计数同源。旧口径帽咬下去时少报（列出 2・真 5 却念 2），和最醒目的位置说工程规模的
               职责相抵；帽话由节尾诚实注说破（R368 现成）。null＝两桥还没答＝⛔ 报 0 充「盘过了」，

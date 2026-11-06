@@ -42,6 +42,7 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     toggleTheme: rec('toggleTheme'), openBlankCanvas: rec('openBlankCanvas'), closeActivePanel: rec('closeActivePanel'),
     reloadActiveSource: rec('reloadActiveSource'),   // R423：editor.reload
     gotoLine: rec('gotoLine'),                       // B1：editor.gotoLine〔Ctrl+G〕
+    changeLanguageMode: rec('changeLanguageMode'),   // B2b：editor.changeLanguageMode
     canvasCmd: () => undefined, openPalette: () => undefined, openSettings: rec('openSettings'),
     windowControl: () => undefined,
     ...over, calls,

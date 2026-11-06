@@ -211,6 +211,13 @@ export const IDE_COMMANDS: CommandDef[] = [
     keybinding: { base: 'Mod+G' },
     run: (ctx) => ctx.gotoLine(),
   },
+  // ── B2b：更改语言模式（VS Code「Change Language Mode」同款；状态栏语言读数点击同一颗主人）──
+  {
+    id: 'editor.changeLanguageMode',
+    title: () => t('更改语言模式'),
+    category: () => t('编辑器'),
+    run: (ctx) => ctx.changeLanguageMode(),
+  },
   // ── 局部作用域登记（真拦截＝SourcePanel 的 window keydown 主人；closeGuard 合成 Ctrl+S 依赖那颗）──
   {
     id: 'editor.save',

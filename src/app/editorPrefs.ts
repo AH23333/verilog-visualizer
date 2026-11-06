@@ -1,0 +1,122 @@
+/**
+ * UI 拉齐批 B2b/B2c：源码编辑器「语言模式＋缩进宽度」——VS Code 状态栏那两颗的最小正形。
+ *
+ * 为什么独立一颗：流程（现读→快选→切→记忆）是纯壳逻辑，状态栏两颗读数钮与命令面板共用
+ * 这颗主人（gotoLine.ts 同款格局）；真源在 Monaco model（workbenchFocus 台账臂现读⛔ 快照），
+ * 这里只管「选哪颗」与「记哪儿」，⛔ 第二份语言/缩进真相。
+ *
+ * 记忆口径（照 VS Code，⛔ 自发明）：
+ *   · 语言模式＝**按文件**记（localStorage 'vvh.wb.langOverrides' {path: lang}——VS Code 的
+ *     per-file 语言关联同款）；建格与改名 retarget 时铺回（⛔ 只切当下，重开又回 .v 判据）。
+ *   · 缩进宽度＝**全局缺省**记（'vvh.wb.tabSize'——VS Code editor.tabSize 设置语义的最小面）；
+ *     切换作用于当前编辑器，新格铺这颗缺省。读档失败/脏值＝null 照实缺席（⛔ 编默认）。
+ */
+import { t } from '../i18n';
+import { showPick, type QuickPickItem } from './quickInput/quickInputService';
+import { showNotice } from './noticeService';
+import {
+  currentFocus, currentFocusLanguage, setFocusLanguage,
+  currentFocusTabSize, setFocusTabSize,
+} from './workbenchFocus';
+
+// ── 语言模式 ────────────────────────────────────────────────────────────────
+
+/** 可选语言（id＝Monaco language id；显示名走 langLabel，⛔ 两处各译一遍）。 */
+export const LANGUAGE_CHOICES = ['verilog', 'systemverilog', 'plaintext'] as const;
+export type LanguageId = (typeof LANGUAGE_CHOICES)[number];
+
+/** 语言 id → 状态栏/快选显示名（未知 id＝原样念出——诚实过手，⛔ 编中文名）。 */
+export function langLabel(id: string): string {
+  if (id === 'verilog') return 'Verilog';
+  if (id === 'systemverilog') return 'SystemVerilog';
+  if (id === 'plaintext') return t('纯文本');
+  return id;
+}
+
+const LANG_OVERRIDE_KEY = 'vvh.wb.langOverrides';
+
+/** 读某路径的语言覆盖（档坏/键坏＝null 照实缺席）。 */
+export function readLangOverride(path: string): string | null {
+  try {
+    const raw = localStorage.getItem(LANG_OVERRIDE_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<string, unknown> | null;
+    const v = map?.[path];
+    return typeof v === 'string' && (LANGUAGE_CHOICES as readonly string[]).includes(v) ? v : null;
+  } catch { return null; }
+}
+
+/** 写某路径的语言覆盖（写不进＝本窗内仍生效——THEME_KEY 同档纪律）。 */
+export function writeLangOverride(path: string, lang: string): void {
+  try {
+    const raw = localStorage.getItem(LANG_OVERRIDE_KEY);
+    const map = (raw ? JSON.parse(raw) : {}) as Record<string, unknown>;
+    map[path] = lang;
+    localStorage.setItem(LANG_OVERRIDE_KEY, JSON.stringify(map));
+  } catch { /* 写不进＝内存里还留着 */ }
+}
+
+/** 语言模式快选（状态栏点击／命令 editor.changeLanguageMode 同一颗主人）。 */
+export async function pickLanguageInteractive(): Promise<void> {
+  const focus = currentFocus();
+  if (!focus) {
+    showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
+    return;
+  }
+  const cur = currentFocusLanguage();
+  const items: QuickPickItem[] = LANGUAGE_CHOICES.map((id) => ({
+    id,
+    label: langLabel(id),
+    description: id === cur ? t('（当前）') : undefined,
+  }));
+  const sel = await showPick({ title: t('选择语言模式'), placeHolder: t('语言模式'), items });
+  if (!sel) return;   // Esc＝取消（⛔ 说话）
+  if (sel.id === cur) return;   // 选回原档＝no-op（⛔ 白写一份覆盖）
+  if (!setFocusLanguage(sel.id)) {
+    showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });   // 等框期间格被关了：照实说
+    return;
+  }
+  writeLangOverride(focus.path, sel.id);
+}
+
+// ── 缩进宽度 ────────────────────────────────────────────────────────────────
+
+/** 快选候选（VS Code 状态栏那颗的三档；档位外的存量值照样念——见 readTabSizePref）。 */
+export const TAB_SIZE_CHOICES = [2, 4, 8] as const;
+const TAB_SIZE_KEY = 'vvh.wb.tabSize';
+
+/** 读全局缩进缺省（1–8 整数才算数；脏值/读不出＝null 照实缺席⛔ 编默认）。 */
+export function readTabSizePref(): number | null {
+  try {
+    const n = Number(localStorage.getItem(TAB_SIZE_KEY));
+    return Number.isSafeInteger(n) && n >= 1 && n <= 8 ? n : null;
+  } catch { return null; }
+}
+
+/** 写全局缩进缺省（写不进＝本窗内仍生效）。 */
+export function writeTabSizePref(n: number): void {
+  try { localStorage.setItem(TAB_SIZE_KEY, String(n)); } catch { /* 写不进＝内存里还留着 */ }
+}
+
+/** 缩进宽度快选（状态栏点击同一颗主人）。 */
+export async function pickTabSizeInteractive(): Promise<void> {
+  if (!currentFocus()) {
+    showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
+    return;
+  }
+  const cur = currentFocusTabSize();
+  const items: QuickPickItem[] = TAB_SIZE_CHOICES.map((n) => ({
+    id: String(n),
+    label: t('{n} 个空格', { n }),
+    description: n === cur ? t('（当前）') : undefined,
+  }));
+  const sel = await showPick({ title: t('选择缩进宽度'), placeHolder: t('缩进宽度（空格数）'), items });
+  if (!sel) return;
+  const n = Number(sel.id);
+  if (n === cur) return;
+  if (!setFocusTabSize(n)) {
+    showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
+    return;
+  }
+  writeTabSizePref(n);
+}

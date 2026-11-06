@@ -12,8 +12,9 @@
 import { useEffect, useReducer, useState } from 'react';
 import { t } from '../i18n';
 import { bridgeCompileLogSnapshot, type CompileLogSnapshot } from '../lib/host/desktop';
-import { currentFocusCursor, subscribeFocus } from './workbenchFocus';
+import { currentFocusCursor, currentFocusLanguage, currentFocusTabSize, subscribeFocus } from './workbenchFocus';
 import { gotoLineInteractive } from './gotoLine';
+import { langLabel, pickLanguageInteractive, pickTabSizeInteractive } from './editorPrefs';
 import { snapshotConfigProblems, subscribeConfigProblems, type ConfigProblemRow } from './configProblems';
 import { narrowProblems, type PanelProblem } from './BottomPanel';
 
@@ -70,6 +71,37 @@ export function StatusProblems({ onOpen }: { onOpen: () => void }) {
       onClick={onOpen}>
       <span className="codicon codicon-error" /> {readErr ? '—' : counts.errors}{' '}
       <span className="codicon codicon-warning" /> {readErr ? '—' : counts.warnings}
+    </button>
+  );
+}
+
+/** B2b：语言模式读数（VS Code 右簇末颗）——点击＝pickLanguageInteractive（与命令同一颗）。
+ *  隐现同 StatusCursor：没有聚焦过的源码格＝整颗缺席。 */
+export function StatusLanguage() {
+  const [, bump] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => subscribeFocus(bump), []);
+  const lang = currentFocusLanguage();
+  if (!lang) return null;
+  return (
+    <button type="button" className="ide-status-item" data-workbench-status-language
+      title={t('选择语言模式')} aria-label={t('选择语言模式')}
+      onClick={() => { void pickLanguageInteractive(); }}>
+      {langLabel(lang)}
+    </button>
+  );
+}
+
+/** B2c：缩进宽度读数（VS Code「Spaces: 4」位）——点击＝pickTabSizeInteractive。 */
+export function StatusTabSize() {
+  const [, bump] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => subscribeFocus(bump), []);
+  const size = currentFocusTabSize();
+  if (size === null) return null;
+  return (
+    <button type="button" className="ide-status-item" data-workbench-status-tabsize
+      title={t('选择缩进宽度')} aria-label={t('选择缩进宽度')}
+      onClick={() => { void pickTabSizeInteractive(); }}>
+      {t('空格：{n}', { n: size })}
     </button>
   );
 }
