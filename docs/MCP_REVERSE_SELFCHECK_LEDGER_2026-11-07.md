@@ -48,6 +48,9 @@ isOwnUi 豁免审批弹窗后，handler 内这条臂是工程外路径唯一的�
 6. **锚必须唯一**（vv-toggle42 首版）：短锚多处命中时 `String.replace` 只打**第一处**——摘 denials 行 traceId
    误中 describeTool 的 recent 同款行，目标尺（selfCheck 格）照绿＝无效自证被抓现行。注入前强制 `occurrences===1`；
    同款行存在时锚加长到含分叉段（如 `ref: l.ref` 只长在 selfCheck）。
+7. **钉先咬作者**（E20③ 现形）：新写的 `await vscode.workspace.fs.stat(...).catch(() => null)` 当场 HANDLER_ERROR——
+   vscode Thenable 只保 `.then()`（真宿主同形，⛔ 是桩的怪癖）。一律 `try/catch await`（或 `then()` 包）。
+   这枚不是扫查出的旧账，是新格上岗第一天咬的新代码＝格的射程证真。
 
 ## 四、移交账（需 Rust 线配合，本侧填不了）
 
@@ -66,7 +69,9 @@ isOwnUi 豁免审批弹窗后，handler 内这条臂是工程外路径唯一的�
 compilePanel 清场（9c45809）／R414 空白闸（cd554c1）／argUri 摘 trim（13df75a）／超时拒单句面同形（246ad4b）／
 审计 note 摘 200 截断（63e73dc）／readAudit limit 收编域对齐桌面 as_u64（负数/小数⇒缺省 50，9653c37）／
 fs 写族跳目录闸七臂（createFile/createFolder＝e14d54f；rename/move/delete/duplicateFile/duplicateFolder＝aedba7e——
-段级判据收口 `shared/projectScan.excludedDirHit`，幽灵档全族收口＝桌面 refuse_excluded_dirs 全臂镜像）。
+段级判据收口 `shared/projectScan.excludedDirHit`，幽灵档全族收口＝桌面 refuse_excluded_dirs 全臂镜像）／
+fs 写族在场与形态判（rename/move/delete/duplicateFile/duplicateFolder 缺源＝NOT_FOUND 如实说、destDir 非目录同码指路建夹、
+duplicate 拿错形态＝BAD_REQUEST 指路对家——三族谎报收口，006becf；夹具修五处：缺源当降级支的旧证人全换二进制档）。
 对账钉：tauriMirror ①-e3（user.* 帽）／①-e4（sys.exec 护栏＋登记截断单位差）／①-e5（灾难黑名单）／
 ①-e6（graph.read 三帽）／①-e7（cone/paths/hierarchy 帽）／①-e9（MCP 信封 id 回声＋args 归一，4588736）。
 行为钉（selfCheck 专族）：mcpBridge E7（丢账进 verdict，R184 方向钉）／E8-E11（verdict 七维折法逐维钉：
@@ -74,4 +79,4 @@ fs 写族跳目录闸七臂（createFile/createFolder＝e14d54f；rename/move/de
 每维反向自证单摘恰该格红）／E12（嵌套层形状单侧钉，见移交④）。
 行为钉（边界行为族）：E13（id 回声）／E14（describeTool recent 形状；夹具资格＝ref⫦id）／E15（readAudit 行数闸）／
 E16（describeTool 召回窗 200，见移交⑥）／E17（createFolder 段级 trim，见移交⑦）／E18（跳目录闸·create 族五臂）／
-E19（跳目录闸·写族五臂六拒臂＋正件）。
+E19（跳目录闸·写族五臂六拒臂＋正件）／E20（在场与形态下落七臂：缺源＝NOT_FOUND、拿错形态＝BAD_REQUEST 指路对家）。
