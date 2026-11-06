@@ -1220,6 +1220,10 @@ export const EN: Record<string, string> = {
   '全部保存': 'Save All',
   '没能保存「{name}」——其余的没动。': 'Could not save "{name}" — the rest were left untouched.',
 
+  // ===== UI 拉齐批 B38：Monaco 内建动作上册 =====
+  '转到括号': 'Go to Bracket',
+  '没有活动源码编辑器。': 'No active source editor.',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

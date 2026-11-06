@@ -318,6 +318,29 @@ export const IDE_COMMANDS: CommandDef[] = [
     scope: 'local',
     run: (ctx) => ctx.gotoSymbol(),
   },
+  // ── B38：Monaco 内建动作三颗（执行臂＝workbenchFocus 台账 runAction——⛔ 壳里再摸 editor）。
+  //    jumpToBracket＝scope:'local'（Monaco 已绑 Ctrl+Shift+\〔bracketMatching.js 实读〕——全局拦＝双触发；
+  //    登记为冲突账与 palette/快捷键页呈现）；fold 两颗的原键是 chord（Ctrl+K Ctrl+0/J）＝诚实不挂）──
+  {
+    id: 'editor.jumpToBracket',
+    title: () => t('转到括号'),
+    category: () => t('编辑器'),
+    keybinding: { base: 'Mod+Shift+\\' },
+    scope: 'local',
+    run: (ctx) => ctx.runEditorAction('editor.action.jumpToBracket'),
+  },
+  {
+    id: 'editor.foldAll',
+    title: () => t('全部折叠'),
+    category: () => t('编辑器'),
+    run: (ctx) => ctx.runEditorAction('editor.foldAll'),
+  },
+  {
+    id: 'editor.unfoldAll',
+    title: () => t('展开全部'),
+    category: () => t('编辑器'),
+    run: (ctx) => ctx.runEditorAction('editor.unfoldAll'),
+  },
   // ── B2b：更改语言模式（VS Code「Change Language Mode」同款；状态栏语言读数点击同一颗主人）──
   {
     id: 'editor.changeLanguageMode',

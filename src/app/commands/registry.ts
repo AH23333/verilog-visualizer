@@ -116,6 +116,8 @@ export interface CommandContext {
   reloadWindow(): void;
   /** B37：workbench.saveAll——全部保存（批量算子住 closeGuard.ts 同一颗保存臂）。 */
   saveAllEditors(): void;
+  /** B38：在活动源码格执行 Monaco 内建动作（editor.foldAll 族——臂住 workbenchFocus 台账）。 */
+  runEditorAction(actionId: string): void;
   canvasCmd(cmd: CanvasCmd): void;
   openPalette(mode: PaletteMode): void;
   openSettings(): void;

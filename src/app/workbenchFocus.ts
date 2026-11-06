@@ -66,6 +66,9 @@ export interface SourceEditorEntry {
   setEol?: (eol: 'LF' | 'CRLF') => void;
   /** B18：触发 Monaco quickOutline（转到符号——ed.focus()＋trigger 内建命令；palette 来路焦点不在编辑器，先回焦）。 */
   quickOutline?: () => void;
+  /** B38：在格内执行 Monaco 内建动作（ed.getAction(id).run()——foldAll/jumpToBracket 那族；
+   *  动作缺席＝静默 no-op（壳侧反馈由 runActionInFocus 的 false 分说）。 */
+  runAction?: (actionId: string) => void;
   /** B6a：现读全文（Monaco model getValue；问不出＝null——大纲解析的真源）。 */
   text?: () => string | null;
   /** B6a：现读模型版本号（大纲解析的 memo 键；问不出＝null）。 */
@@ -216,6 +219,15 @@ export function quickOutlineInFocus(): boolean {
   const ed = activeId ? editors.get(activeId) : undefined;
   if (!ed?.quickOutline) return false;
   ed.quickOutline();
+  return true;
+}
+
+/** B38：在活动源码格执行 Monaco 内建动作（foldAll/unfoldAll/jumpToBracket 族）——
+ *  无活动格/格无臂＝false（命令侧照实说「没有活动源码编辑器」，⛔ 无声失败）。 */
+export function runActionInFocus(actionId: string): boolean {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  if (!ed?.runAction) return false;
+  ed.runAction(actionId);
   return true;
 }
 

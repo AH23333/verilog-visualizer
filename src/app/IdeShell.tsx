@@ -29,7 +29,7 @@ import { showPick, showConfirm, type QuickPickItem } from './quickInput/quickInp
 import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoice, conflictPickOptions, notifyFsTick, onFsTick, requestSourceReload, onSourceReload, classifyDiskError, diskGoneMessage, type ConflictChoice, type DiskErrorKind } from './externalChange';
 // 块⑤：工作台焦点台账（AIPanel 上下文注入的「当前文件/选区」真源——SourcePanel 建格注册、
 // 活动格订阅记 id；台账本体住 workbenchFocus.ts，⛔ React state 第二颗）。
-import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus, quickOutlineInFocus, subscribeFocus } from './workbenchFocus';
+import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus, quickOutlineInFocus, runActionInFocus, subscribeFocus } from './workbenchFocus';
 // UI 拉齐批 B1：状态栏读数件簇（Ln/Col——本壳只摆位）＋转到行流程（命令与状态栏共用一颗）。
 import { StatusCursor, StatusProblems, StatusLanguage, StatusTabSize, StatusEol, StatusBell } from './StatusBar';
 import { gotoLineInteractive } from './gotoLine';
@@ -634,6 +634,9 @@ function SourcePanel(props: IDockviewPanelProps) {
           ed.focus();
           ed.trigger('keyboard', 'editor.action.quickOutline', null);
         },
+        // B38：内建动作执行臂（foldAll/unfoldAll/jumpToBracket 族——getAction().run() 官方缝；
+        //  动作不在（Monaco 版本差异）＝静默 no-op，「格有没有臂」由台账层分说）。
+        runAction: (actionId) => { const a = ed?.getAction(actionId); if (a) void a.run(); },
         // B6a：大纲解析的两臂（全文＋版本号——现读⛔ 快照）。
         text: () => ed?.getModel()?.getValue() ?? null,
         version: () => ed?.getModel()?.getVersionId() ?? null,
@@ -1668,6 +1671,11 @@ export default function IdeShell() {
     saveAllEditors: () => {
       if (!api) return;
       void saveAllDirty(api.panels.filter(isDirtyPanel));
+    },
+    // B38：Monaco 内建动作（foldAll/jumpToBracket 族）——台账臂执行；无活动源码格＝照实说
+    //  （palette 来路常见：焦点在 palette 输入框，「没接住的命令」⛔ 无声失败同族纪律）。
+    runEditorAction: (actionId) => {
+      if (!runActionInFocus(actionId)) showNotice(t('没有活动源码编辑器。'), { severity: 'warn' });
     },
     canvasCmd: dispatchCanvasCmd,
     openPalette,

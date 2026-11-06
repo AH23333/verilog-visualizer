@@ -75,6 +75,7 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     windowZoomReset: rec('windowZoomReset'),             // B20：重置缩放
     reloadWindow: rec('reloadWindow'),                   // B24：workbench.reloadWindow
     saveAllEditors: rec('saveAllEditors'),               // B37：workbench.saveAll
+    runEditorAction: rec('runEditorAction'),             // B38：Monaco 内建动作执行臂
     canvasCmd: () => undefined, openPalette: () => undefined, openSettings: rec('openSettings'),
     openKeybindings: rec('openKeybindings'),           // B9：workbench.openKeyboardShortcuts
     windowControl: () => undefined,
