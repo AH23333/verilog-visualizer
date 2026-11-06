@@ -90,7 +90,7 @@ describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实
     expect(without.length).toBeGreaterThan(6);
     expect(withFlag, '带了 overwrite 与没带念同一句＝那颗事实被抹平').not.toBe(without);
     expect(withFlag).toContain('盖掉');
-    expect(without).toContain('拒');
+    expect(without, '方向 A 后「没带」那句必须念留版可回退（⛔ 再念当场拒＝卡上撒谎）').toContain('留版');
     expect(zh(approvalFacts('fs.delete', { uri: 'old.djs' }))).toContain('old.djs');
     // 2026-11-07：appendTextFile 的渲染钉（N4 起在册在册却零钉的一颗；扩展壳独翼＝成对夹具按头注豁免，渲染钉归本格）
     const app = zh(approvalFacts('fs.appendTextFile', { uri: 'log.txt', content: 'xyz' }));

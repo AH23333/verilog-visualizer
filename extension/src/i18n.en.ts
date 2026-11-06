@@ -371,7 +371,7 @@ export const EN: Record<string, string> = {
   // 键住 shared，两颗字典都必带（i18n 完备闸把 shared 同时算进两颗的使用点＝桌面浮卡同词）。
   '（这颗工具没交代细节）': '(no details given for this tool)',
   '写入 {target}（{bytes} 字节）；这次带了 overwrite＝目标已在盘上会被盖掉': 'Writing {target} ({bytes} bytes); this call carries overwrite, so an existing file gets replaced',
-  '写入 {target}（{bytes} 字节）；这次没带 overwrite＝目标已在盘上会被当场拒（不盖档）': 'Writing {target} ({bytes} bytes); overwrite is not set, so an existing file makes this refuse instead of replacing',
+  '写入 {target}（{bytes} 字节）；这次没带 overwrite——目标已在盘上照样盖掉（覆写前自动留版，可回退）': 'Writing {target} ({bytes} bytes); overwrite is not set, but an existing file still gets replaced (a snapshot is taken first, so it can be rolled back)',
   '删除 {target}（进回收站；指向它的绑定与电路名随清）': 'Deleting {target} (goes to the recycle bin; bindings and circuit names pointing at it get cleaned up)',
   '搬入 {count} 颗旧档（共 {bytes} 字节）：{names}': 'Importing {count} legacy save(s) as real project files ({bytes} bytes total): {names}',
   '将在工程根跑这条：{command}': 'Runs this at the project root: {command}',

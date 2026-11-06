@@ -127,7 +127,9 @@ export function renderApprovalFacts(f: ApprovalFacts, t: Translate): string {
     case 'writeTextFile':
       return f.overwrite
         ? t('写入 {target}（{bytes} 字节）；这次带了 overwrite＝目标已在盘上会被盖掉', { target: f.target, bytes: f.bytes })
-        : t('写入 {target}（{bytes} 字节）；这次没带 overwrite＝目标已在盘上会被当场拒（不盖档）', { target: f.target, bytes: f.bytes });
+        : t('写入 {target}（{bytes} 字节）；这次没带 overwrite——目标已在盘上照样盖掉（覆写前自动留版，可回退）', { target: f.target, bytes: f.bytes });
+      // ⚠ 「没带」分支 2026-11-07 换句（方向 A 的欠账）：旧句「会被当场拒（不盖档）」在 2026-11-05 两壳摘拒后
+      //   成了谎话——实际＝放行＋覆写前自动留版。「带了」那句至今仍真（盖掉照旧）＝键不动；④ 的抹平钉照常。
     case 'appendTextFile':
       return t('追加到 {target} 末尾（{bytes} 字节）；不覆盖既有内容', { target: f.target, bytes: f.bytes });
     case 'exec':

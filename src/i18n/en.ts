@@ -892,7 +892,7 @@ export const EN: Record<string, string> = {
   '⚠ agent 请求执行：{tool}': '⚠ Agent requests to run: {tool}',
   '（这颗工具没交代细节）': '(no details given for this tool)',
   '写入 {target}（{bytes} 字节）；这次带了 overwrite＝目标已在盘上会被盖掉': 'Writing {target} ({bytes} bytes); this call carries overwrite, so an existing file gets replaced',
-  '写入 {target}（{bytes} 字节）；这次没带 overwrite＝目标已在盘上会被当场拒（不盖档）': 'Writing {target} ({bytes} bytes); overwrite is not set, so an existing file makes this refuse instead of replacing',
+  '写入 {target}（{bytes} 字节）；这次没带 overwrite——目标已在盘上照样盖掉（覆写前自动留版，可回退）': 'Writing {target} ({bytes} bytes); overwrite is not set, but an existing file still gets replaced (a snapshot is taken first, so it can be rolled back)',
   '追加到 {target} 末尾（{bytes} 字节）；不覆盖既有内容': 'Appending to the end of {target} ({bytes} bytes); existing content is NOT overwritten',
   // 2026-11-06 #13 P3-d（C1）：user.* 审批卡事实句（renderApprovalFacts 的主人键——与扩展壳字典同键；
   //   ⚠「查看脚本全文」钮的 label 是扩展壳 modal 的事（桌面⛔ 这张卡）——那颗键只住扩展壳字典，本档收＝孤儿键红）
