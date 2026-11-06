@@ -22,7 +22,7 @@
         "tools",
         "total"
       ],
-      "note": "目录本身（tools/list 走同一份名册）"
+      "note": "目录本身（tools/list 走同一份名册）。扩展壳回包的 `userRegistry` 段＝user.* 自建工具名册（073300d 族上桌）——桌面桥不回这颗键，由本档顶层 `diverge` 段点名（2026-11-07 首颗）"
     },
     {
       "id": "sys.readAudit",
@@ -1151,7 +1151,9 @@
       "how": "bridge",
       "args": {
         "path": "hier.djs",
-        "target": { "cell": "s1" }
+        "target": {
+          "cell": "s1"
+        }
       },
       "seed": [
         {
@@ -1250,5 +1252,13 @@
       "why": "两颗都是桌面专属的一维（哪具壳／漂移第二向），契约⛔ 声明＝本档点名；⛔ 拿这一行当「桌面可以多交」的通例"
     }
   ],
-  "diverge": []
+  "diverge": [
+    {
+      "id": "sys.listTools",
+      "keys": [
+        "userRegistry"
+      ],
+      "why": "扩展壳专属段：user.* 自建工具名册（userTools 线 073300d 族上桌，toolsDomain.ts:1336 产）。桌面桥 sys.listTools 现读不回这颗键——Rust 线 user_tools.rs 上桌后若要两壳并读，由那笔同批摘本行并把键并进 mcpKeys（三处同值对账，⛔ 只改一处）；⛔ 拿这一行当「扩展壳可以多交」的通例"
+    }
+  ]
 }
