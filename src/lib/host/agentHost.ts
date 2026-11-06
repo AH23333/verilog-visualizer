@@ -97,6 +97,18 @@ function newSessionId(): string {
   return `s${Date.now().toString(36)}${seq}`;
 }
 
+/** run 流的事件过滤（唯一主人）：本轮 sid 才收；**例外＝空 sid 的 error 放行**——
+ *  sidecar 启动期错误（server 起即夭/握手未成）发生在它读到 prompt 之前，天然空 sid
+ *  （sidecar/opencode-agent.mjs 头注在册），Rust 侧 last_sid 回填也只能回填「上一轮的」——
+ *  首轮就夭＝无轮可填。不过滤放行＝「opencode server 退出（code…）：MODULE_NOT_FOUND…」那句
+ *  原因整颗被丢，用户只看到 sidecar 死了、看不到为什么（2026-11-06 DT-2 探针 D 路实锤）。
+ *  形状零改动（sessionId 键照样在、值照样空串）——松的只是「谁有资格进这轮」。
+ *  证人＝tests/unit/agentHostFilter.test.ts（含反向自证钉：text 型空 sid 照丢）。 */
+export function acceptsRunEvent(sessionId: string, e: Pick<AgentEvent, 'sessionId' | 'type'>): boolean {
+  if (e.sessionId === sessionId) return true;
+  return e.type === 'error' && !e.sessionId;
+}
+
 // ── VS Code 实现 ──
 const vscodeAgentHost: AgentHost = {
   id: 'vscode',
@@ -107,7 +119,7 @@ const vscodeAgentHost: AgentHost = {
     const sessionId = newSessionId();
     return new Promise<void>((resolve, reject) => {
       const off = onAgentEvent((e) => {
-        if (e.sessionId !== sessionId) return;
+        if (!acceptsRunEvent(sessionId, e)) return;
         handlers?.onEvent?.(e);
         if (e.type === 'done') { off(); resolve(); }
         else if (e.type === 'error') { off(); reject(new Error(e.message || 'agent error')); }
