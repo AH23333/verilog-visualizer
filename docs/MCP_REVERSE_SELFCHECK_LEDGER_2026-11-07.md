@@ -49,6 +49,7 @@ isOwnUi 豁免审批弹窗后，handler 内这条臂是工程外路径唯一的�
 1. **HANDLER_ERROR 案**进 `shared/twoShellFailureFaces.json`——desktopKeys 列要 cargo `failure_envelopes_pair_across_the_two_shells` 真量抄回（尺有「待量占位」红闸，⛔ 预填）。
 2. **desktopReplyFaces variants 两颗**：`fs.delete` 的 snapshotDegraded 支、`fs.move` 的 outsideProject 支——条件支两壳键集对账（扩展壳单侧已由 mcpBridge E4／extensionHost 3821 罩）。
 3. **graphReadFixtures 补 PARSE_ERROR 案**——夹具形状要加「hint 前缀比」（两壳 parse 原文不同文：JS `Unexpected token` ⇔ Rust `expected value at…`），cargo 臂比对算法同步改（⛔ 本侧单改＝cargo 红）。
+4. **sys.selfCheck 嵌套层对账**：twoShellReplyFaces 只比顶层键集——`audit` 段共有键（date/exists/total/byVerdict/denials）与 `denials` 行内 7 键（ts/ref/verdict/subject/channel/note/traceId，现读两壳逐字同）无人对账；扩展壳 audit 段多 ready/pending/lost/lastError 四颗＝已声明分歧（缓冲落盘族，桌面无此机制）✓ 在册。补法＝借 rpcReplyFaces 的 deskNested 机制或 variants，桌面翼键集要 cargo 真量。
 
 ## 五、同批顺带落的修与钉（本扫查直接产物）
 
