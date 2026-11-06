@@ -248,9 +248,17 @@ export async function installProjectTool(args: { name?: unknown; script?: unknow
   await ensureDir(fs, toolsDirOf(root));
   await ensureDir(fs, dir);
   await ensureDir(fs, vdir);
-  await fs.writeFile(`${vdir}/tool.mjs`, new TextEncoder().encode(script));
-  await fs.writeFile(`${vdir}/tool.json`, new TextEncoder().encode(JSON.stringify(manifest, null, 2)));
-  await fs.writeFile(`${dir}/current`, new TextEncoder().encode(manifest.version));   // 回滚只动它（§8.2）
+  // 落盘三写任一颗炸＝**半截 vdir 会把这版砖死**（撞版校验见 tool.mjs 就 ALREADY_EXISTS，而名册没进
+  // ＝uninstallTool 查无此册＝没有自救路，只能手删 .vv/tools）——尽力摘净再抛（⛔ 盖过原错），与
+  // 「selfTest 不过＝零残留」同一颗纪律：写炸也零残留。
+  try {
+    await fs.writeFile(`${vdir}/tool.mjs`, new TextEncoder().encode(script));
+    await fs.writeFile(`${vdir}/tool.json`, new TextEncoder().encode(JSON.stringify(manifest, null, 2)));
+    await fs.writeFile(`${dir}/current`, new TextEncoder().encode(manifest.version));   // 回滚只动它（§8.2）
+  } catch (e) {
+    await fs.delete(vdir, { recursive: true }).catch(() => { /* 尽力清场——清不动也把原错如实递出去 */ });
+    throw e;
+  }
   const versions = (await readDirOrEmpty(fs, dir)).filter(([, t]) => t === 2).map(([d]) => d).sort();
   const entry: UserToolEntry = {
     name: manifest.name, title: manifest.title, version: manifest.version, script,
