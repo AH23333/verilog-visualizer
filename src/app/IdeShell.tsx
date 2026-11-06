@@ -54,6 +54,10 @@ import OutlineView from './OutlineView';
 import Breadcrumbs from './Breadcrumbs';
 // UI 拉齐批 B9：「键盘快捷键」只读面板（注册表第四处消费）——本体住 KeybindingsView.tsx。
 import KeybindingsView from './KeybindingsView';
+// UI 拉齐批 B10：Ctrl+Tab MRU 切换器——台账/循环算子住 mruSwitcher.ts，弹层皮住 MruOverlay.tsx
+//  （⛔ MruSwitcher.tsx：与 mruSwitcher.ts 仅大小写之差＝TS1149 撞名）。
+import { mruRecord, mruRemove, mruClear, beginCycle, cycleStep, cycleIndex, cycleList, commitCycle, cancelCycle } from './mruSwitcher';
+import MruOverlay from './MruOverlay';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
 import SettingsPanel from '../canvas/SettingsPanel';
@@ -815,15 +819,54 @@ export default function IdeShell() {
       setActiveSourcePanel(e.panel?.id ?? '');
       notifyFocus();
       if (e.panel) navRecord(e.panel.id);
+      // B10：激活挪 MRU 栈顶（去重——Ctrl+Tab 切换器的序真源；落定 focus 也走这颗归位）。
+      if (e.panel) mruRecord(e.panel.id);
     });
     return () => ev.dispose();
   }, [api]);
   // B4a：已关格入栈（重开 Ctrl+Shift+T 的数据源——onDidRemovePanel 收端；编辑器族过滤在台账里）。
   useEffect(() => {
     if (!api) return;
-    const ev = api.onDidRemovePanel((p) => pushClosed({ id: p.id, params: p.params as Record<string, unknown> | undefined, title: p.title ?? undefined }));
+    const ev = api.onDidRemovePanel((p) => {
+      pushClosed({ id: p.id, params: p.params as Record<string, unknown> | undefined, title: p.title ?? undefined });
+      mruRemove(p.id);   // B10：死链⛔ 留 MRU 栈
+    });
     return () => ev.dispose();
   }, [api]);
+  // B10：Ctrl+Tab MRU 切换器——有状态手势（按住 Ctrl 连击 Tab 循环／松开 Ctrl 落定／Esc 取消），
+  //  ⛔ 塞命令注册表（那是 keydown 单发模型）。capture 阶段拦：Monaco 不消费这颗键，capture 是
+  //  「webview 层默认行为（切 tab 那族）出现前就按住」的保险。会话状态住 mruSwitcher 模块，
+  //  mruTick 只是弹层重渲染的拍子（⛔ 把 MRU 序/光标焊进 state＝第二颗真源）。
+  const [mruTick, setMruTick] = useState(-1);
+  useEffect(() => {
+    const settle = (): void => {
+      const id = commitCycle();
+      setMruTick(-1);
+      if (id) apiRef.current?.getPanel(id)?.focus();   // 已关＝focus no-op（极端边角照实兜底）
+    };
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape' && cycleIndex() >= 0) { cancelCycle(); setMruTick(-1); e.preventDefault(); e.stopPropagation(); return; }
+      if (e.key !== 'Tab' || !e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!apiRef.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (cycleIndex() < 0 && !beginCycle()) return;   // 栈 <2＝静默（VS Code 同款）
+      setMruTick(cycleStep(e.shiftKey ? -1 : 1));
+    };
+    const onKeyUp = (e: KeyboardEvent): void => {
+      if (e.key !== 'Control' || cycleIndex() < 0) return;
+      settle();
+    };
+    const onBlur = (): void => { if (cycleIndex() >= 0) settle(); };   // 失焦时 keyup 收不到——⛔ 悬挂会话
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
   // B5c：窗口标题真源——活动格标题＋脏点（标题栏念「● name - 工程名」）。刷新拍＝两路 tick：
   //  ①活动格切换（onDidActivePanelChange）；②活动格自己的标题变化（onDidTitleChange——
   //  SourcePanel 脏标记 syncDirtyTitle 的 setTitle 走这颗）。跟随订阅随活动格重挂（rewire），
@@ -1070,6 +1113,8 @@ export default function IdeShell() {
       suspendClosed(() => { for (const p of a.panels.slice()) p.api.close(); });
       clearClosed();
       clearNav();
+      mruClear();   // B10：MRU 栈同清（旧根格全是死链——clearNav 同点纪律）
+      setMruTick(-1);   // B10：换根时悬挂的循环会话也收（cancelCycle 已含在 mruClear）
       a.addPanel({ id: 'welcome', component: 'welcome', title: t('欢迎') });
     }
     setSrcOverride(null);
@@ -1832,6 +1877,11 @@ export default function IdeShell() {
           防抖落盘链自动接住（dist 实读 onDidRemovePanel→"structure"）——⛔ 第二套写盘。
           B5a：复制路径族挂工程根（status 桥读数——TabMenu 拼绝对路径用）。 */}
       <TabMenu api={api} containerRef={editorHostRef} projectRoot={status?.projectRoot ?? null} />
+      {/* B10：MRU 切换器弹层（纯键盘手势的瞬时指示器——松开 Ctrl 即灭；items 渲染期现组装：
+          序/光标住 mruSwitcher 模块，标题从 dockview 现读〔⛔ 快照——循环期改名不漂〕）。 */}
+      {mruTick >= 0 && (
+        <MruOverlay index={mruTick} items={cycleList().map((id) => ({ id, title: api?.getPanel(id)?.title ?? id }))} />
+      )}
     </div>
   );
 }

@@ -1121,6 +1121,9 @@ export const EN: Record<string, string> = {
   '类别': 'Category',
   '没有匹配的快捷键。': 'No matching keyboard shortcuts.',
 
+  // ===== UI 拉齐批 B10：Ctrl+Tab MRU 切换器 =====
+  '最近使用的编辑器': 'Recently used editors',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

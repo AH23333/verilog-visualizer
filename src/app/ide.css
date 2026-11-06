@@ -833,3 +833,22 @@
 }
 .ide-kb-col-when, .ide-kb-col-cat { color: var(--ide-chrome-muted); white-space: nowrap; }
 .ide-kb-empty { padding: 16px 8px; color: var(--ide-chrome-muted); text-align: center; }
+
+/* ── B10：Ctrl+Tab MRU 切换器弹层（VS Code quick navigate 形——居中浮层・选中高亮・纯指示无交互） ── */
+.ide-mru-mask {
+  position: fixed; inset: 0; z-index: 300; display: flex; align-items: flex-start; justify-content: center;
+  padding-top: 18vh; pointer-events: none;
+}
+.ide-mru {
+  min-width: 320px; max-width: 560px; max-height: 50vh; overflow: auto;
+  background: var(--ide-chrome); border: 1px solid var(--ide-border-strong);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); padding: 4px 0;
+}
+.ide-mru-row {
+  display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 12px;
+  color: var(--ide-chrome-fg); font-size: 13px;
+}
+.ide-mru-row .codicon { flex: none; font-size: 14px; color: var(--ide-chrome-muted); }
+.ide-mru-row-active, .ide-mru-row-active:hover { background: var(--ide-list-active); }
+.ide-mru-row-active .codicon { color: var(--ide-chrome-fg); }
+.ide-mru-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
