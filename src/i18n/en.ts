@@ -1074,7 +1074,7 @@ export const EN: Record<string, string> = {
   // ===== UI 拉齐批 B6a：侧栏「大纲」节（Verilog 模块清单） =====
   '大纲': 'Outline',
   '打开一颗源码文件后，这里列出它的模块。': 'Open a source file to list its modules here.',
-  '大纲只服务 Verilog 源码（.v/.sv/.vh/.svh）——这颗文件不在域内。': 'Outline serves Verilog sources (.v/.sv/.vh/.svh) — this file is outside that domain.',
+  '大纲只服务 Verilog 源码（.v/.sv/.vh）——这颗文件不在域内。': 'Outline serves Verilog sources (.v/.sv/.vh) — this file is outside that domain.',
   '这份文件里没有 module 声明。': 'No module declarations in this file.',
   '第 {line} 行': 'Line {line}',
 
@@ -1184,6 +1184,11 @@ export const EN: Record<string, string> = {
   '重新加载窗口': 'Reload Window',
   '{n} 颗编辑器有未保存的改动——重载会丢掉它们。': '{n} editors have unsaved changes — reloading will discard them.',
   '仍要重载': 'Reload Anyway',
+
+  // ===== UI 拉齐批 B25：转到工程符号 =====
+  '转到工程符号…': 'Go to Symbol in Workspace…',
+  '输入以过滤模块名': 'Type to filter module names',
+  '工程里（Verilog 域）没有模块声明。': 'No module declarations found in the workspace (Verilog domain).',
 
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。

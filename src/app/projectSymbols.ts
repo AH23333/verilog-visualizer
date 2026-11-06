@@ -1,0 +1,68 @@
+/**
+ * UI 拉齐批 B25：转到工程符号（VS Code Ctrl+T）——**跨文件模块索引**的构建算子与台账
+ * （纯逻辑，⛔ React/dockview/桥依赖〔readFile 注入〕，node 单测直跑）。
+ *
+ * 数据链：walkQuickOpenFiles 的树清单（BFS＋帽——quickOpen 同一颗，⛔ 第二套走树）
+ *   → 过滤 Verilog 域（isVerilogPath 单主闸）
+ *   → 逐颗读全文（读失败的**跳过**——读不出的不进索引〔诚实缺席〕，⛔ 一颗炸全批）
+ *   → outlineVerilog 模块清单（B6a 解析器同一颗——⛔ 第三份正则）
+ *   → 平铺索引（声明序——⛔ 排序：查找过滤交给 quickPick 内建）。
+ * 台账（模块级，⛔ React state）：in-flight 去重（连击 Ctrl+T 只建一枪）＋失效点
+ *   （fsChanged 改盘/换根＝索引脏——⛔ 拿旧索引卖「文件明明删了还跳得过去」）。
+ * 边界自知（诚实）：索引是**触发时快照**不是活索引（没有 LSP 增量链）；扫描帽咬着＝
+ *   帽外文件的模块不在清单（quickOpen 帽话同族——上屏注说明⛔ 静默截断冒充完整）。
+ */
+import { outlineVerilog } from './outline';
+import { isVerilogPath } from '../../shared/verilogDomain';
+
+/** 一颗工程符号（模块名＋所在文件＋声明行 1 基）。 */
+export interface ProjectSymbol { name: string; path: string; line: number }
+
+/** 索引构建（files＝树清单全量——域过滤在这里收；readFile 注入〔生产＝桥、单测＝假〕）。 */
+export async function buildSymbolIndex(
+  files: readonly string[],
+  readFile: (rel: string) => Promise<string>,
+): Promise<ProjectSymbol[]> {
+  const bodies = await Promise.all(files.filter(isVerilogPath).map(async (rel) => {
+    try {
+      return { rel, text: await readFile(rel) };
+    } catch {
+      return { rel, text: null };   // 读不出＝诚实缺席（⛔ 一颗炸全批）
+    }
+  }));
+  const out: ProjectSymbol[] = [];
+  for (const b of bodies) {
+    if (b.text === null) continue;
+    for (const row of outlineVerilog(b.text)) {
+      out.push({ name: row.name, path: b.rel, line: row.line });
+    }
+  }
+  return out;
+}
+
+/* ── 索引台账（模块级——触发时快照＋in-flight 去重＋失效点） ── */
+
+let index: ProjectSymbol[] | null = null;
+let inflight: Promise<ProjectSymbol[]> | null = null;
+
+/** 取索引（没建过＝build 一枪；在途＝同一颗 Promise〔连击⛔ 重复全量扫〕）。 */
+export function ensureSymbolIndex(build: () => Promise<ProjectSymbol[]>): Promise<ProjectSymbol[]> {
+  if (index) return Promise.resolve(index);
+  inflight ??= build().then((idx) => {
+    index = idx;
+    inflight = null;
+    return idx;
+  });
+  return inflight;
+}
+
+/** 失效（fsChanged 改盘/换根——旧索引是脏的⛔ 接着卖）。 */
+export function invalidateSymbolIndex(): void {
+  index = null;
+  inflight = null;
+}
+
+/** 测试面：现读（⛔ 生产路径调用）。 */
+export function peekSymbolIndexForTest(): readonly ProjectSymbol[] | null {
+  return index;
+}

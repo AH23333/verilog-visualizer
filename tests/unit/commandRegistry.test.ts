@@ -44,6 +44,7 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     reloadActiveSource: rec('reloadActiveSource'),   // R423：editor.reload
     gotoLine: rec('gotoLine'),                       // B1：editor.gotoLine〔Ctrl+G〕
     gotoSymbol: rec('gotoSymbol'),                   // B18：editor.gotoSymbol〔Ctrl+Shift+O⧗local〕
+    gotoSymbolInWorkspace: rec('gotoSymbolInWorkspace'),   // B25：workbench.gotoSymbolInWorkspace〔Mod+T〕
     changeLanguageMode: rec('changeLanguageMode'),   // B2b：editor.changeLanguageMode
     changeIndentKind: rec('changeIndentKind'),       // B21：editor.changeIndentKind
     splitEditor: () => { calls.push('splitEditor'); },   // B3：分栏

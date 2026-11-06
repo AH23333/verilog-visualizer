@@ -54,6 +54,8 @@ export interface CommandContext {
   gotoLine(): void;
   /** B18：editor.gotoSymbol〔Ctrl+Shift+O⧗local〕——转到符号（quickOutline 执行臂住 workbenchFocus）。 */
   gotoSymbol(): void;
+  /** B25：workbench.gotoSymbolInWorkspace〔Mod+T〕——转到工程符号（索引台账住 projectSymbols.ts）。 */
+  gotoSymbolInWorkspace(): void;
   /** B2b：editor.changeLanguageMode——更改语言模式（状态栏语言读数点击同一颗主人）。 */
   changeLanguageMode(): void;
   /** B21：editor.changeIndentKind——更改缩进单位（空格/制表符快选——流程住 editorPrefs.ts）。 */

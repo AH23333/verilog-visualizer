@@ -65,6 +65,14 @@ export const IDE_COMMANDS: CommandDef[] = [
     keybinding: { base: 'Mod+Shift+F' },
     run: (ctx) => ctx.openSearchView(),
   },
+  // ── B25：转到工程符号（VS Code Ctrl+T 同款——跨文件模块索引；global 作用域：Monaco 不绑这颗键）──
+  {
+    id: 'workbench.gotoSymbolInWorkspace',
+    title: () => t('转到工程符号…'),
+    category: () => t('搜索'),
+    keybinding: { base: 'Mod+T' },
+    run: (ctx) => ctx.gotoSymbolInWorkspace(),
+  },
   {
     id: 'view.aux',
     title: () => t('切换 AI 面板'),

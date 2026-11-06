@@ -73,6 +73,8 @@ import { othersOfGroup, rightOfGroup, allPanels, closePanelsWithGuard } from './
 import { stepZoom, readWindowZoom, writeWindowZoom, applyWindowZoom } from './windowZoom';
 // UI 拉齐批 B24：重载窗口的脏守卫算子（⛔ 壳里手写 if-confirm 链）。
 import { reloadWindowGuarded } from './reloadWindow';
+// UI 拉齐批 B25：工程符号索引（构建算子＋台账住 projectSymbols.ts——⛔ 壳里再扫一套）。
+import { buildSymbolIndex, ensureSymbolIndex, invalidateSymbolIndex } from './projectSymbols';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
 import SettingsPanel from '../canvas/SettingsPanel';
@@ -1242,6 +1244,7 @@ export default function IdeShell() {
       clearNav();
       mruClear();   // B10：MRU 栈同清（旧根格全是死链——clearNav 同点纪律）
       setMruTick(-1);   // B10：换根时悬挂的循环会话也收（cancelCycle 已含在 mruClear）
+      invalidateSymbolIndex();   // B25：换根＝索引整本失效（旧根模块全是死链）
       a.addPanel({ id: 'welcome', component: 'welcome', title: t('欢迎') });
     }
     setSrcOverride(null);
@@ -1282,6 +1285,7 @@ export default function IdeShell() {
       if (timer) clearTimeout(timer);
       timer = setTimeout(reload, 300);
       quickDirty.current = true;   // 批次②：走树缓存同拨脏（下次开 files 模重走）
+      invalidateSymbolIndex();   // B25：改盘＝索引脏（⛔ 拿旧索引卖「文件删了还跳得过去」）
       notifyFsTick();   // R423：清单层刷清单，源码格层各自对账（推送不带路径——每格读盘比基线，抖动闸住在各格）
     };
     window.addEventListener('message', onFsChanged);
@@ -1406,6 +1410,29 @@ export default function IdeShell() {
     changeLanguageMode: () => { void pickLanguageInteractive(); },
     // B21：editor.changeIndentKind——缩进单位快选（流程住 editorPrefs.ts）。
     changeIndentKind: () => { void pickIndentKindInteractive(); },
+    // B25：workbench.gotoSymbolInWorkspace〔Ctrl+T〕——工程符号索引（触发时快照；走树＝quickOpen
+    //  同一颗、读文件＝readSource、解析＝outlineVerilog——⛔ 第三套）；空索引＝快选空态说破。
+    gotoSymbolInWorkspace: () => {
+      void (async () => {
+        const idx = await ensureSymbolIndex(async () => {
+          const scan = await walkQuickOpenFiles((p) => bridgeChildrenOf(p), {});
+          return buildSymbolIndex(scan.files, async (rel) => (await bridgeReadSource(rel)).content);
+        });
+        const items: QuickPickItem[] = idx.map((s) => ({
+          id: `${s.path}:${s.line}`,
+          label: s.name,
+          description: `${s.path}:${s.line}`,
+        }));
+        const sel = await showPick({
+          title: t('转到工程符号…'),
+          placeHolder: idx.length === 0 ? t('工程里（Verilog 域）没有模块声明。') : t('输入以过滤模块名'),
+          items,
+        });
+        if (!sel) return;
+        const s = idx[items.indexOf(sel)];
+        if (s) requestIdeOpen({ kind: 'src', path: s.path, line: s.line });
+      })();
+    },
     // B3：分栏/组聚焦/组间移动——编排住 editorGroups.ts；不可分栏照实拒（⛔ 静默失败）。
     splitEditor: (dir: SplitDirection) => {
       if (!api) return;
