@@ -191,6 +191,8 @@ const clampSide = (w: number) => Math.min(SIDE_MAX, Math.max(SIDE_MIN, w));
 const PANEL_MIN = 100, PANEL_MAX = 400;
 /** 底面板高度记忆键（UI 临时态走 localStorage——与侧栏宽度同档分档）。 */
 const PANEL_HEIGHT_KEY = 'vvh.wb.panelHeight';
+/** B29：底面板最大化态记忆键（与「用户拖过的高」分档——最大化不吃拖高档〔只在拖拽 up 写〕）。 */
+const PANEL_MAX_STATE_KEY = 'vvh.wb.panelMaximized';
 /** 夹高（读档与拖拽共用一颗主人——clampSide 同款纪律）。 */
 const clampPanel = (h: number) => Math.min(PANEL_MAX, Math.max(PANEL_MIN, h));
 /** R407／I5：AI 面板的 dockview 面板 id（恒定——api.getPanel 认格/toggleAux 判在场同一颗）。 */
@@ -1053,9 +1055,11 @@ export default function IdeShell() {
       panelPreMax.current = panelHeight;
       setPanelHeight(PANEL_MAX);
       setPanelMaximized(true);
+      try { localStorage.setItem(PANEL_MAX_STATE_KEY, '1'); } catch { /* B29：写不进＝本窗内仍生效 */ }
     } else {
       setPanelHeight(clampPanel(panelPreMax.current > 0 ? panelPreMax.current : 200));
       setPanelMaximized(false);
+      try { localStorage.setItem(PANEL_MAX_STATE_KEY, '0'); } catch { /* B29：写不进＝本窗内仍生效 */ }
     }
   };
   // R362：主题档位（'dark'＝缺省正本；读档失败＝dark——⛔ 拿异常炸框架）。
@@ -1091,6 +1095,14 @@ export default function IdeShell() {
       const v = Number(localStorage.getItem(PANEL_HEIGHT_KEY));
       if (Number.isFinite(v) && v > 0) setPanelHeight(clampPanel(v));
     } catch { /* localStorage 不可用＝默认高 */ }
+    // B29：最大化态铺档（在高度铺档**之后**——最大化起窗＝高吃 PANEL_MAX；「用户拖过的高」档不动，
+    //  还原时 panelPreMax=0→落 200 夹紧〔起窗即最大化的会话里没有「上一次拖的高」可念，200＝缺省正本〕）。
+    try {
+      if (localStorage.getItem(PANEL_MAX_STATE_KEY) === '1') {
+        setPanelMaximized(true);
+        setPanelHeight(PANEL_MAX);
+      }
+    } catch { /* localStorage 不可用＝不最大化 */ }
   }, []);
   useEffect(() => { rootRef.current?.style.setProperty('--ide-side', `${Math.round(sideWidth)}px`); }, [sideWidth]);
   useEffect(() => { rootRef.current?.style.setProperty('--ide-panel-h', `${Math.round(panelHeight)}px`); }, [panelHeight]);
