@@ -620,6 +620,13 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(r.ok, `describeTool 没走通：${JSON.stringify(r).slice(0, 200)}`).toBe(true);
     expect((r.result?.recent ?? []) as unknown[], '召回窗退回 50＝5 颗目标行全在窗外（尾 50 全是别家）＝一颗都召不回').toHaveLength(5);
   });
+  it('E17 createFolder 段级 trim 行为（⫦桌面整串 trim＝台账移交第 7 件）：name「 a / b 」⇒扩展壳落 a/b（段空白裁掉）；桌面 sanitize_single_name 只整串 trim⇒落「a / b」——同一实参两壳两棵树（尾空格目录在 Windows 是脏物）', async () => {
+    const r = await line({ id: 94, tool: 'fs.createFolder', args: { dir: 'D:/p', name: ' a / b ' } });
+    expect(r.ok, `建目录没走通：${JSON.stringify(r).slice(0, 200)}`).toBe(true);
+    const uri = String(r.result?.uri ?? '').replace(/\\/g, '/');
+    expect(uri, '段空白没被裁＝落「a / b」（桌面现形；移交第 7 件方向＝桌面补段级 trim）').toContain('/a/b');
+    expect(uri, '段首尾空白落进目录名＝裁漏了（「a 」尾空格目录在 Windows 是脏物）').not.toMatch(/\/a \/|\/ b/);
+  });
 });
 
 describe('R267／#184：发进包里的那颗桥，对"读不懂的一行"必须说话（旧形＝catch{continue}・客户端干等到自己的超时）', () => {
