@@ -77,6 +77,7 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     saveAllEditors: rec('saveAllEditors'),               // B37：workbench.saveAll
     runEditorAction: rec('runEditorAction'),             // B38：Monaco 内建动作执行臂
     openRecent: rec('openRecent'),                       // B45：project.openRecent
+    toggleRenderWhitespace: rec('toggleRenderWhitespace'), // B47：显示空白字符
     canvasCmd: () => undefined, openPalette: () => undefined, openSettings: rec('openSettings'),
     openKeybindings: rec('openKeybindings'),           // B9：workbench.openKeyboardShortcuts
     windowControl: () => undefined,

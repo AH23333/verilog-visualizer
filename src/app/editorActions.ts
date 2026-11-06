@@ -27,6 +27,8 @@ const INDENT_GUIDES_KEY = 'vvh.wb.indentGuides';
 const STICKY_SCROLL_KEY = 'vvh.wb.stickyScroll';
 // B28：面包屑显隐档（React 面视觉档——不走 Monaco 选项链，toggle 靠 notifyFocus 广播重渲染）。
 const BREADCRUMBS_KEY = 'vvh.wb.breadcrumbs';
+// B47：显示空白字符档（renderWhitespace——'selection' 是 VS Code/Monaco 缺省〔false〕，'all'＝开〔true〕）。
+const WHITESPACE_KEY = 'vvh.wb.renderWhitespace';
 
 /** '0'/'1' 档的读写共用（缺档/坏档＝null——调用方给缺省）。 */
 const readBoolPref = (key: string): boolean | null => {
@@ -122,6 +124,23 @@ export function toggleStickyScroll(): void {
   const next = !(currentFocusOptions()?.stickyScroll ?? readStickyScrollPref() ?? true);
   updateAllEditorOptions({ stickyScroll: next });
   writeStickyScrollPref(next);
+}
+
+/** B47：显示空白字符档读（缺档＝null——建格 fallback false〔'selection'＝VS Code/Monaco 缺省〕）。 */
+export function readRenderWhitespacePref(): boolean | null {
+  return readBoolPref(WHITESPACE_KEY);
+}
+
+/** B47：写显示空白字符档。 */
+export function writeRenderWhitespacePref(on: boolean): void {
+  writeBoolPref(WHITESPACE_KEY, on);
+}
+
+/** B47：显示空白字符开关（全局视觉档——toggleMinimap 同形；缺省 false＝'selection'）。 */
+export function toggleRenderWhitespace(): void {
+  const next = !(currentFocusOptions()?.renderWhitespace ?? readRenderWhitespacePref() ?? false);
+  updateAllEditorOptions({ renderWhitespace: next });
+  writeRenderWhitespacePref(next);
 }
 
 /** B28：面包屑显隐开关（React 面视觉档——⛔ updateAllEditorOptions〔那不是 Monaco 选项〕；

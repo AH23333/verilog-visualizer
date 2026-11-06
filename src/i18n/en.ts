@@ -1236,6 +1236,9 @@ export const EN: Record<string, string> = {
   // ===== UI 拉齐批 B46：设置搜索 @modified =====
   '搜索设置（@modified＝只看改动）': 'Search settings (@modified = modified only)',
 
+  // ===== UI 拉齐批 B47：显示空白字符 =====
+  '切换显示空白字符': 'Toggle Render Whitespace',
+
   // ===== UI 拉齐批 B39：快开「:行号」手势 =====
   '转到行': 'Go to Line',
   '转到第 {line} 行': 'Go to line {line}',

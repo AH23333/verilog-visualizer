@@ -12,6 +12,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   toggleWordWrap, toggleMinimap, fontZoom,
   readMinimapPref, writeMinimapPref, readFontZoom, writeFontZoom, BASE_FONT_SIZE,
+  toggleRenderWhitespace, readRenderWhitespacePref,   // B47
 } from '../../src/app/editorActions';
 import {
   registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel,
@@ -68,7 +69,7 @@ describe('B7b ②：toggleWordWrap（按编辑器）', () => {
     expect(getActiveNotices().some((n) => n.severity === 'warn')).toBe(true);
   });
   it('当前 on→off、off→on（相对当前翻——⛔ 写死一档）', () => {
-    const opts = { wordWrap: 'on' as 'on' | 'off', minimap: true, fontSize: 14, indentGuides: true, stickyScroll: true };
+    const opts = { wordWrap: 'on' as 'on' | 'off', minimap: true, fontSize: 14, indentGuides: true, stickyScroll: true, renderWhitespace: false };
     const writes: Partial<typeof opts>[] = [];
     registerSourceEditor('src:w1', {
       path: () => 'a.v', selection: () => null,
@@ -89,7 +90,7 @@ describe('B7b ③：toggleMinimap（全局档）', () => {
     const states = { w1: { minimap: true }, w2: { minimap: true } };
     const mk = (id: string, key: 'w1' | 'w2') => registerSourceEditor(id, {
       path: () => id + '.v', selection: () => null,
-      readOptions: () => ({ wordWrap: 'off' as const, minimap: states[key].minimap, fontSize: 14, indentGuides: true, stickyScroll: true }),
+      readOptions: () => ({ wordWrap: 'off' as const, minimap: states[key].minimap, fontSize: 14, indentGuides: true, stickyScroll: true, renderWhitespace: false }),
       updateOptions: (o) => { if (o.minimap !== undefined) states[key].minimap = o.minimap; },
     });
     mk('src:w1', 'w1'); mk('src:w2', 'w2');
@@ -115,7 +116,7 @@ describe('B7b ④/⑤：fontZoom 与 options 两臂', () => {
     const sizes = { w1: 14, w2: 14 };
     const mk = (id: string, key: 'w1' | 'w2') => registerSourceEditor(id, {
       path: () => id + '.v', selection: () => null,
-      readOptions: () => ({ wordWrap: 'off' as const, minimap: true, fontSize: sizes[key], indentGuides: true, stickyScroll: true }),
+      readOptions: () => ({ wordWrap: 'off' as const, minimap: true, fontSize: sizes[key], indentGuides: true, stickyScroll: true, renderWhitespace: false }),
       updateOptions: (o) => { if (o.fontSize !== undefined) sizes[key] = o.fontSize; },
     });
     mk('src:w1', 'w1'); mk('src:w2', 'w2');
@@ -158,3 +159,39 @@ function readFile(p: string): string {
   expect(existsSync(f), `文件缺席：${p}`).toBe(true);
   return readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 }
+
+describe('B47 ⑦：toggleRenderWhitespace（显示空白字符——toggleMinimap 同形）', () => {
+  it('缺省 false（selection）→true（all）＋记档＋全格广播；再翻回', () => {
+    const states = { w1: { renderWhitespace: false }, w2: { renderWhitespace: false } };
+    const mk = (id: string, key: 'w1' | 'w2') => registerSourceEditor(id, {
+      path: () => id + '.v', selection: () => null,
+      readOptions: () => ({ wordWrap: 'off' as const, minimap: true, fontSize: 14, indentGuides: true, stickyScroll: true, renderWhitespace: states[key].renderWhitespace }),
+      updateOptions: (o) => { if (o.renderWhitespace !== undefined) states[key].renderWhitespace = o.renderWhitespace; },
+    });
+    mk('src:w1', 'w1'); mk('src:w2', 'w2');
+    setActiveSourcePanel('src:w1');
+    toggleRenderWhitespace();
+    expect(states.w1.renderWhitespace).toBe(true);
+    expect(states.w2.renderWhitespace).toBe(true);
+    expect(readRenderWhitespacePref()).toBe(true);
+    toggleRenderWhitespace();
+    expect(states.w1.renderWhitespace).toBe(false);
+    expect(readRenderWhitespacePref()).toBe(false);
+    unregisterSourceEditor('src:w1'); unregisterSourceEditor('src:w2');
+  });
+  it('接线钉：键/档缺省 false／Monaco 两档串映射（⛔ 布尔直塞）／建格铺档／命令在册⛔ 键位', () => {
+    const actions = readFile('src/app/editorActions.ts');
+    expect(actions).toContain("const WHITESPACE_KEY = 'vvh.wb.renderWhitespace';");
+    expect(actions).toContain('?? false);');
+    const shell = readFile('src/app/IdeShell.tsx');
+    expect(shell, '建格铺档（缺省 selection）').toContain("renderWhitespace: (readRenderWhitespacePref() ?? false) ? 'all' : 'selection',");
+    expect(shell, '读臂折布尔').toContain("renderWhitespace: ed.getOption(monaco.editor.EditorOption.renderWhitespace) === 'all',");
+    expect(shell, '写臂映射两档串').toContain("renderWhitespace: o.renderWhitespace ? 'all' : 'selection'");
+    const defs = readFile('src/app/commands/definitions.ts');
+    expect(defs).toContain("id: 'editor.toggleRenderWhitespace',");
+    const seg = defs.slice(defs.indexOf("id: 'editor.toggleRenderWhitespace'"), defs.indexOf("id: 'editor.toggleRenderWhitespace'") + 320);
+    expect(seg).not.toContain('keybinding');   // ⛔ 默认键（VS Code 也没给）
+    const en = readFile('src/i18n/en.ts');
+    expect(en).toContain("'切换显示空白字符': 'Toggle Render Whitespace',");
+  });
+});

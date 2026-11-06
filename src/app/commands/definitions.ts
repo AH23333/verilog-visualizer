@@ -505,6 +505,13 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('视图'),
     run: (ctx) => ctx.toggleStickyScroll(),
   },
+  // ── B47：显示空白字符（VS Code editor.renderWhitespace——⛔ 默认键〔VS Code 也没给〕）──
+  {
+    id: 'editor.toggleRenderWhitespace',
+    title: () => t('切换显示空白字符'),
+    category: () => t('视图'),
+    run: (ctx) => ctx.toggleRenderWhitespace(),
+  },
   {
     id: 'editor.fontZoomIn',
     title: () => t('编辑器字体放大'),

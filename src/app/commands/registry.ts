@@ -120,6 +120,8 @@ export interface CommandContext {
   openRecent(): void;
   /** B38：在活动源码格执行 Monaco 内建动作（editor.foldAll 族——臂住 workbenchFocus 台账）。 */
   runEditorAction(actionId: string): void;
+  /** B47：editor.toggleRenderWhitespace——切换显示空白字符（档住 editorActions.ts）。 */
+  toggleRenderWhitespace(): void;
   canvasCmd(cmd: CanvasCmd): void;
   openPalette(mode: PaletteMode): void;
   openSettings(): void;

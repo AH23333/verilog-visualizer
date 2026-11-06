@@ -50,7 +50,7 @@ import { navRecord, navBack, navForward, clearNav } from './navHistory';
 // UI 拉齐批 B7b：编辑器命令族（自动换行/缩略图/字体缩放）——流程住 editorActions.ts；
 // 建格铺全局视觉档（字体缩放差＋缩略图档）也从那读（⛔ 壳里再写第二份档真源）。
 // B13：族扩两颗（缩进参考线/黏着滚动）——同颗主人的档与 toggle。
-import { toggleWordWrap, toggleMinimap, toggleIndentGuides, toggleStickyScroll, toggleBreadcrumbs, fontZoom, BASE_FONT_SIZE, readFontZoom, readMinimapPref, readIndentGuidesPref, readStickyScrollPref, readBreadcrumbsPref } from './editorActions';
+import { toggleWordWrap, toggleMinimap, toggleIndentGuides, toggleStickyScroll, toggleBreadcrumbs, toggleRenderWhitespace, fontZoom, BASE_FONT_SIZE, readFontZoom, readMinimapPref, readIndentGuidesPref, readStickyScrollPref, readBreadcrumbsPref, readRenderWhitespacePref } from './editorActions';
 // UI 拉齐批 B8a：F6 焦点环——环序与执行住 focusRing.ts（⛔ 壳里手写选择器第二遍）。
 import { focusNextPart } from './focusRing';
 // UI 拉齐批 B8c：齿轮「管理」菜单（VS Code 活动栏 Manage 形）——菜单皮复用 ContextMenu（四处先例）。
@@ -618,6 +618,8 @@ function SourcePanel(props: IDockviewPanelProps) {
         occurrencesHighlight: 'singleFile',
         selectionHighlight: true,
         stickyScroll: { enabled: readStickyScrollPref() ?? true },
+        // B47：显示空白字符铺档（缺省 false＝'selection'〔VS Code/Monaco 缺省〕；档真＝'all'）。
+        renderWhitespace: (readRenderWhitespacePref() ?? false) ? 'all' : 'selection',
       });
       editorRef.current = ed;
       // B2b/B2c：建格铺记忆——语言覆盖（按文件）＋缩进缺省（全局），先铺后注册（臂现读 model＝读到真值）。
@@ -692,6 +694,8 @@ function SourcePanel(props: IDockviewPanelProps) {
             // B13：两档现读（guides 是 object 型 option——读 .indentation 子键）。
             indentGuides: ed.getOption(monaco.editor.EditorOption.guides).indentation,
             stickyScroll: ed.getOption(monaco.editor.EditorOption.stickyScroll).enabled,
+            // B47：空白字符档现读（'all'＝开——'selection'/'none'/'boundary' 都折成关〔族内只收两档〕）。
+            renderWhitespace: ed.getOption(monaco.editor.EditorOption.renderWhitespace) === 'all',
           };
         },
         updateOptions: (o) => {
@@ -704,6 +708,8 @@ function SourcePanel(props: IDockviewPanelProps) {
             //   「切缩进参考线把括号对参考线弄没了」的新病）。
             ...(o.indentGuides !== undefined ? { guides: { indentation: o.indentGuides, bracketPairs: true } } : {}),
             ...(o.stickyScroll !== undefined ? { stickyScroll: { enabled: o.stickyScroll } } : {}),
+            // B47：布尔档 → Monaco 两档串（'all' / 'selection'——⛔ 把布尔直塞〔string 型 option〕）。
+            ...(o.renderWhitespace !== undefined ? { renderWhitespace: o.renderWhitespace ? 'all' : 'selection' } : {}),
           });
           notifyFocus();
         },
@@ -1681,6 +1687,8 @@ export default function IdeShell() {
     // B13：族扩两颗（缩进参考线/黏着滚动——同颗主人）。
     toggleIndentGuides: () => toggleIndentGuides(),
     toggleStickyScroll: () => toggleStickyScroll(),
+    // B47：显示空白字符（流程住 editorActions.ts 同族——⛔ 壳里再写档真源）。
+    toggleRenderWhitespace: () => toggleRenderWhitespace(),
     fontZoomIn: () => fontZoom(1),
     fontZoomOut: () => fontZoom(-1),
     // B8a：F6 焦点环〔F6／Shift+F6〕——环序与执行住 focusRing.ts。
