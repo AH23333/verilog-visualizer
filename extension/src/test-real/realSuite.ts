@@ -17,6 +17,7 @@ import { executeTool, CALLER_UI } from '../toolRegistry';
 import { CALLER_AGENT } from '../mcpBridge';
 import { registerFilesystemTools } from '../toolsFs';
 import { registerDomainTools } from '../toolsDomain';
+import { registerShellTools } from '../toolsShell';
 import { registerRpcTools } from '../dispatch';
 import { flushAudit } from '../apiAudit';
 
@@ -47,6 +48,7 @@ export async function run(): Promise<void> {
   try {
     registerFilesystemTools();
     registerDomainTools();
+    registerShellTools();   // R250 的 sys.exec——漏登记＝selfCheck 挂账「契约上账而 handler 未收编」（2026-11-07 真机实锤：activate 有这颗、本单抄漏）
     registerRpcTools();     // 与 activate 那条线同一份清单（按 id 幂等：activate 已登记过＝空转）
     const wsUri = vscode.workspace.workspaceFolders?.[0]?.uri;
     assert.ok(wsUri, '真机测试需要工作区（启动器传入临时工程）');
@@ -172,16 +174,21 @@ export async function run(): Promise<void> {
   });
 
   await step('fs.move：自环拒（真宿主错误链）', async () => {
-    // 钉**机读码＋那颗工具名**（R165/R168 的对外契约），⛔ 钉中文措辞：R168 把这句裸抛改成
-    // `[API_BAD_REQUEST] fs.move 没执行：…` 之后，旧的 `/移动失败|子目录/` 就在这档真宿主里红了——
-    // 而这档只有真机跑得到（vitest 那批不覆盖 `test-real`），所以一颗改措辞在提交时没人喊（R170 现读补账）。
+    // 钉**机读码＋那颗工具名**（R165/R168 的对外契约），⛔ 钉中文措辞。
+    // E20（2026-11-07 在场与形态判，006becf）闸序：destDir 不在盘 **先于** 自环判——
+    //   旧现场（gates/sub 没种）从此先响 NOT_FOUND 指路建夹；先补这一腿，再测自环。
     await assert.rejects(
       executeTool(ctx, CALLER_UI, 'fs.move', { src: jp('gates'), destDir: jp('gates/sub') }),
-      // ⛔ 用 `^` 锚：`assert.rejects` 拿正则比的是 `String(error)`，那串带 `Error: ` 前缀（现场读数原样：
-      //   'Error: [API_BAD_REQUEST] fs.move 没执行：…'）——锚了就是恒假的那颗"永远响不了的尺"。
+      /API_NOT_FOUND\] fs\.move 没移/,
+    );
+    fs.mkdirSync(jp('gates/sub'), { recursive: true });   // 把 destDir 补在盘上——下一枪才轮到自环判
+    await assert.rejects(
+      executeTool(ctx, CALLER_UI, 'fs.move', { src: jp('gates'), destDir: jp('gates/sub') }),
+      // ⛔ 用 `^` 锚：`assert.rejects` 拿正则比的是 `String(error)`，那串带 `Error: ` 前缀。
       /API_BAD_REQUEST\] fs\.move 没执行/,
     );
     assert.ok(fs.existsSync(jp('gates/fsm.djs')), '自环拒后目录原样');
+    fs.rmdirSync(jp('gates/sub'));   // 现场还原（后序步骤不读这颗，但下一跑的工作区是新种——⛔ 留账）
   });
 
   await step('fs.delete：真删除（回收站通道）+ 绑定随清', async () => {

@@ -226,6 +226,14 @@ describe('扩展完备性对账（2026-11-07 调度线 Block-2：像个正经扩
     const missing = files.filter((f) => !fs.existsSync(path.join(ROOT, 'extension', String(f).replace(/^\.\//, ''))));
     expect(missing, 'package.json 引用了不在盘的文件').toEqual([]);
   });
+
+  it('⑤ 真机单注册面 ⇔ activate 注册面同一份（realSuite 抄漏＝「契约上账而 handler 未收编」在真机才响——2026-11-07 sys.exec 实锤）', () => {
+    const grab = (rel: string): string[] => {
+      const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      return [...new Set([...src.matchAll(/(register\w+Tools)\(\)/g)].map((m) => m[1]))].sort();
+    };
+    expect(grab('extension/src/test-real/realSuite.ts'), '真机单与 activate 的注册清单分家').toEqual(grab('extension/src/extension.ts'));
+  });
 });
 
 describe('webview 装载（⛔ 白屏那一族）', () => {
