@@ -877,3 +877,8 @@
 .vv-bp-group-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .vv-bp-group-count { flex: none; color: var(--ide-chrome-muted); font-size: 11px; }
 .vv-bp-group-rows { list-style: none; margin: 0; padding: 0 0 0 22px; }
+
+/* ── B23：输出查找（mark 高亮＋活动命中异色） ── */
+.vv-bp-output-count { color: var(--ide-chrome-muted); font-size: 11px; white-space: nowrap; }
+.vv-bp-log-hit { background: var(--ide-list-active); color: inherit; padding: 0; }
+.vv-bp-log-hit[data-workbench-output-hit-active] { background: var(--ide-accent); color: var(--ide-chrome-fg); outline: 1px solid var(--ide-accent); }

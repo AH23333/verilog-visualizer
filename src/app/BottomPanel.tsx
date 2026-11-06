@@ -29,6 +29,8 @@ import {
   filterRows, groupRowsByFile, countBySeverity, snapshotProblemsView, subscribeProblemsView,
   setProblemsQuery, toggleProblemsSeverity, toggleProblemsGroup, type PanelRow,
 } from './problemsView';
+// B23：输出查找（命中扫描/切片/活动序号算子住 outputSearch.ts——⛔ tsx 里手写 indexOf 循环）。
+import { findHits, splitByHits, clampActiveHit, stepActiveHit } from './outputSearch';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { bridgeCompileLogSnapshot, type CompileLogSnapshot } from '../lib/host/desktop';
 import { t } from '../i18n';
@@ -107,6 +109,10 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
   //  订阅形与 configProblems 同款（snapshot 初值＋subscribe 跟进）。
   const [view, setView] = useState(() => snapshotProblemsView());
   useEffect(() => subscribeProblemsView(() => setView(snapshotProblemsView())), []);
+  // B23：输出查找态（本地——轻态：面板开合丢串可接受〔查找日志是临时动作〕，⛔ 为它再开模块 store）。
+  const [outQuery, setOutQuery] = useState('');
+  const [outActive, setOutActive] = useState(0);
+  const outBodyRef = useRef<HTMLDivElement | null>(null);
 
   const problems = narrowProblems(snap?.problems ?? []);
   // B14：两源统一行形（config 活账在前——既有纪律）；分组/过滤全吃这颗，⛔ 各画各的。
@@ -117,6 +123,20 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
   const counts = countBySeverity(allRows);                       // 过滤前总数（severity 钮念的数）
   const filtered = filterRows(allRows, view.query, view.showErrors, view.showWarnings);
   const groups = groupRowsByFile(filtered);
+  // B23：输出查找派生（渲染期现算——⛔ 第二颗 state 存 hits；咬帽＝计数说破）。
+  const outLog = snap?.log ?? '';
+  const outFound = tab === 'output' ? findHits(outLog, outQuery) : { hits: [], truncated: false };
+  const outCur = clampActiveHit(outActive, outFound.hits.length);
+  const outSegments = tab === 'output' ? splitByHits(outLog, outFound.hits) : [];
+  // B23：活动命中滚进视野（查找/步进/换日志三路由同一颗 effect 收口——⛔ 各写一遍 scrollIntoView）。
+  useEffect(() => {
+    if (outCur < 0) return;
+    outBodyRef.current?.querySelector('[data-workbench-output-hit-active]')?.scrollIntoView({ block: 'center' });
+  }, [outCur, outQuery, snap]);
+  const stepOut = (dir: 1 | -1): void => setOutActive((a) => {
+    const next = stepActiveHit(clampActiveHit(a, outFound.hits.length), outFound.hits.length, dir);
+    return next < 0 ? 0 : next;
+  });
   return (
     <div className="vv-bp" data-workbench-panel-root>
       {/* tab 条照 VS Code 面板横排（问题/输出）＋右上动作槽（刷新——② 号触发）。 */}
@@ -165,6 +185,42 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 aria-pressed={view.showWarnings}
                 onClick={() => toggleProblemsSeverity('warning')}>
                 <span className="codicon codicon-warning" />{counts.warnings}
+              </button>
+            </div>
+          )}
+          {tab === 'output' && (
+            <div className="vv-bp-filter" data-workbench-output-filter>
+              <input
+                className="vv-bp-filter-input"
+                data-workbench-output-filter-input
+                type="text"
+                value={outQuery}
+                placeholder={t('在输出中查找')}
+                aria-label={t('在输出中查找')}
+                onChange={(e) => { setOutQuery(e.target.value); setOutActive(0); }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') { e.preventDefault(); stepOut(e.shiftKey ? -1 : 1); }
+                  else if (e.key === 'Escape' && outQuery) { e.preventDefault(); setOutQuery(''); setOutActive(0); }
+                }}
+              />
+              {outQuery.trim() !== '' && (
+                <span className="vv-bp-output-count" data-workbench-output-count>
+                  {outFound.hits.length === 0
+                    ? t('无结果')
+                    : t('{cur}/{total}{cap}', { cur: outCur + 1, total: outFound.hits.length, cap: outFound.truncated ? '+' : '' })}
+                </span>
+              )}
+              <button className="vv-bp-filter-sev" data-workbench-output-prev
+                title={t('上一处')} aria-label={t('上一处')}
+                disabled={outFound.hits.length === 0}
+                onClick={() => stepOut(-1)}>
+                <span className="codicon codicon-arrow-up" />
+              </button>
+              <button className="vv-bp-filter-sev" data-workbench-output-next
+                title={t('下一处')} aria-label={t('下一处')}
+                disabled={outFound.hits.length === 0}
+                onClick={() => stepOut(1)}>
+                <span className="codicon codicon-arrow-down" />
               </button>
             </div>
           )}
@@ -238,11 +294,23 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
           )}
         </div>
       ) : (
-        <div className="vv-bp-body" data-workbench-panel-body role="tabpanel" id="vv-bp-body" aria-labelledby="vv-bp-tab-output">
+        <div className="vv-bp-body" data-workbench-panel-body role="tabpanel" id="vv-bp-body" aria-labelledby="vv-bp-tab-output" ref={outBodyRef}>
           {err ? (
             <p className="vv-bp-error" data-workbench-panel-error>{t('诊断留档读不出：')}{err}</p>
           ) : snap?.log ? (
-            <pre className="vv-bp-log" data-workbench-panel-log>{snap.log}</pre>
+            /* B23：查找切片渲染（hit 段挂 mark＋活动命中锚——滚动定位 effect 认锚；⛔ innerHTML——日志
+                是外来文本，切片成 React 元素＝注入面零）。 */
+            <pre className="vv-bp-log" data-workbench-panel-log>
+              {outSegments.map((seg, i) => seg.hit === null
+                ? <span key={i}>{seg.text}</span>
+                : (
+                  <mark key={i} className="vv-bp-log-hit"
+                    {...(seg.hit === outCur ? { 'data-workbench-output-hit-active': '' } : {})}
+                    data-workbench-output-hit>
+                    {seg.text}
+                  </mark>
+                ))}
+            </pre>
           ) : (
             <p className="vv-bp-empty" data-workbench-panel-empty>{t('还没有编译日志——编译一次就会留档到这里。')}</p>
           )}

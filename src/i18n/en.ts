@@ -1173,6 +1173,13 @@ export const EN: Record<string, string> = {
   '固定': 'Pin',
   '取消固定': 'Unpin',
 
+  // ===== UI 拉齐批 B23：输出面板查找 =====
+  '在输出中查找': 'Find in output',
+  '无结果': 'No results',
+  '{cur}/{total}{cap}': '{cur}/{total}{cap}',
+  '上一处': 'Previous match',
+  '下一处': 'Next match',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',
