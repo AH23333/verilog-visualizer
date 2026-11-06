@@ -176,3 +176,32 @@ H26（-t 模式 `结构化产物` 零格中；换 `R190`⇒红）／H23（模式
 **过度导出 21 颗（报告⛔ 裁）**：零**外部**引用但文件内在用——类型 16（ApiContract/ToolDef/ScopedUri/GrantsSnapshot/
 SearchTruncatedReason…）与函数 5（appendSourceText/searchProjectAt/findEntryHtml/vscodeUserToolsFs/toolsDirOf/USER_TOOL_OUT_CAP）。
 过度导出＝API 面宽（⛔ 死码）；收窄导出是模块契约决策，⛔ 大扫除式裁（churn > 收益）。
+
+## 十一、双壳差分台（2026-11-07，调度线：手工行为差 → 机器）——`39e0385`
+
+> 三件套入库：语料 `shared/differentialCorpus.json`（110 案）＋跑手 `tests/unit/differentialRig.test.ts`（六格 119 测）
+> ＋扩展翼基线 `shared/differentialBaseline.ext.jsonl`（110 行漂移锁）。
+> 比对字段：ok／code／形状键（点路拍平两层）／文案族（十六进制号·路径·数字归一）／副作用写盘（根·home 归一）。
+
+**语料面**：56/56 mcp 面工具逐颗有案（格一硬闸——新工具入库漏案当场红）＋3 颗面闸探针
+（compile.auditBindings／fs.copyPath／fs.revealInOS 注册但不在 mcp 面 ⇒ 两壳同 SURFACE_DENIED）＋协议七案
+（空名/查无/缺必填/错型/args 数组·null 归一/灾难双案）。正常/边界/错误三类齐。
+
+**首跑即收成（锚修 9 颗，全是台子抓的现行）**：
+- fs.writeTextFile／appendTextFile ×6：契约静态 requiresApproval ⇒ 闸序 ②′→④ 先于 handler，六案全该 NOT_APPROVED
+  （旧锚猜 ok/BAD_REQUEST＝把闸序想反了——审批先于业务矩）；
+- compile.compileAndShow.missing：path 是可选（缺省＝活动编辑器）⇒ ok:true——顺手补上台架缺口：跑手照 extension.ts:194
+  注入 compileRunner 记录桩（旧形 HANDLER_ERROR「执行体未注入」是台架没走完 activate，⛔ 当行为）＋registerShellTools 入注册面
+  （旧形 sys.exec NOT_REGISTERED＝漏注册，⛔ 当闸）。
+
+**自证（调度线硬验收）三箭齐**：
+1. 格四纯函数：改 code/摘键/单翼缺席/写盘差——逐颗点名到案＋字段，豁免颗落合理差 ⛔ 漏进真差；
+2. 格五集成：sys.ping 真回包塞 `evilKey` ⇒ 全链（跑台→rowOf→diffWings）必报且**只**报 `sys.ping.normal:keys.evilKey`；
+3. 源码级 sabotage（vv-toggle51）：fs.rename handler 回包塞 evilKey ⇒ 格三红，**点名 `fs.rename.normal:keys.evilKey`** ⇒
+   复原复绿（注入验落／锚唯一／.bak 纪律照旧）。
+
+**判定不了清单（移交 Rust 线）**：桌面翼全族 110 案——`shared/differentialDesktop.jsonl` 不在场时格六列清单 ⛔ 当红。
+喂法：同一语料逐案打桌面 `handle_line`，按 `{id,tool,ok,code,keys,msgFamily,writes}` 行式落盘（keys 点路两层、
+写盘根相对），在场即比：真差必零、合理差只许语料 `_豁免` 在册族、msgFamily 软比对（句面合理分岔落判定不了给人看）。
+
+**以后每加一颗工具**：语料补案（格一漏案红）→ 跑一遍 ⇒ 基线漂移点名（有意变更＝VV_DIFF_UPDATE=1 重录＋提交说明）。
