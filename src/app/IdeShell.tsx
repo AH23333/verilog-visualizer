@@ -43,7 +43,7 @@ import { pickLanguageInteractive, readLangOverride, readTabSizePref, readInsertS
 // UI 拉齐批 B3：编辑器组分栏与组间移动——dockview API 编排住 editorGroups.ts（⛔ 壳里直接拼）。
 import { splitActiveEditor, focusGroupByIndex, moveActivePanel, cycleInGroup, type SplitDirection, type MoveDirection } from './editorGroups';
 // UI 拉齐批 B4：已关格栈（重开 Ctrl+Shift+T）＋激活历史台账（Alt+←/→）——两本纯壳账各住一颗。
-import { pushClosed, popClosed, clearClosed, suspendClosed } from './closedPanels';
+import { pushClosed, popClosed, clearClosed, suspendClosed, listClosed, removeClosed, type ClosedPanelEntry } from './closedPanels';
 import { navRecord, navBack, navForward, clearNav } from './navHistory';
 // UI 拉齐批 B7b：编辑器命令族（自动换行/缩略图/字体缩放）——流程住 editorActions.ts；
 // 建格铺全局视觉档（字体缩放差＋缩略图档）也从那读（⛔ 壳里再写第二份档真源）。
@@ -1447,10 +1447,25 @@ export default function IdeShell() {
     reopenClosedEditor: () => {
       const e = popClosed();
       if (!e) { showNotice(t('没有可重新打开的编辑器。'), { severity: 'warn' }); return; }
-      if (e.id.startsWith('src:')) { const p = (e.params as { path?: string } | undefined)?.path; if (p) openSource(p); }
-      else if (e.id === 'canvas') openCanvas((e.params as { src?: string | null } | undefined)?.src ?? null, e.title);
-      else if (e.id === 'doc') { const p = (e.params as { path?: string } | undefined)?.path; if (p) openDoc(p, e.title); }
-      else if (e.id === 'welcome') openWelcome();
+      reopenEntry(e);
+    },
+    // B27：workbench.reopenClosedEditorPick——快选列已关栈（新→旧）＋选中重开（摘出那颗——
+    //  重开后不再在栈〔VS Code 同款〕；空栈＝诚实拒，快选悬着期间被弹走＝照实拒）。
+    reopenClosedEditorPick: () => {
+      void (async () => {
+        const entries = listClosed();
+        if (entries.length === 0) { showNotice(t('没有可重新打开的编辑器。'), { severity: 'warn' }); return; }
+        const items: QuickPickItem[] = entries.map((e) => ({
+          id: e.id,
+          label: e.title ?? e.id,
+          description: e.id,
+        }));
+        const sel = await showPick({ title: t('打开最近关闭的编辑器…'), placeHolder: t('最近关闭（新→旧）'), items });
+        if (!sel) return;
+        const e = removeClosed(sel.id);
+        if (!e) { showNotice(t('那颗已经被重开过了。'), { severity: 'warn' }); return; }
+        reopenEntry(e);
+      })();
     },
     // B4b：workbench.navigateBack/Forward〔Alt+←/→〕——台账弹目，已关格跳过（getPanel 现查⛔ 快照）。
     navigateBack: () => {
@@ -1735,6 +1750,15 @@ export default function IdeShell() {
     api.addPanel({ id: 'workbench:keybindings', component: 'keybindings', title: t('键盘快捷键'), ...(anchor ? { position: { referencePanel: anchor } } : {}) });
   };
   openKeybindingsRef.current = openKeybindings;
+  // B27：已关格 → 重开分流（B4a 弹栈与 B27 快选同主人——⛔ 两份 id 形判据；
+  //  ctx 引用走闭包延迟求值〔open* 主人定义在 ctx 后〕——与 openKeybindingsRef 的显式 ref 两形并存，
+  //  这里选闭包形（分流不依赖 apiRef 之外的运行时值——open* 主人自身每渲染重建）。
+  const reopenEntry = (e: ClosedPanelEntry): void => {
+    if (e.id.startsWith('src:')) { const p = (e.params as { path?: string } | undefined)?.path; if (p) openSource(p); }
+    else if (e.id === 'canvas') openCanvas((e.params as { src?: string | null } | undefined)?.src ?? null, e.title);
+    else if (e.id === 'doc') { const p = (e.params as { path?: string } | undefined)?.path; if (p) openDoc(p, e.title); }
+    else if (e.id === 'welcome') openWelcome();
+  };
   // R367／#202：ideBus 订阅（effect [api]——api 未挂时订阅也没处开格；发端都住在壳内的格里，
   // dockview ready 早于一切可点面）。卸载退订（onIdeOpen 回执原样交还 cleanup——⛔ 泄漏监听）。
   useEffect(() => {

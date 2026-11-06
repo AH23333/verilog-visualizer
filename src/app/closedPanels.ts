@@ -41,6 +41,20 @@ export function peekClosed(): ClosedPanelEntry | undefined {
   return stack[stack.length - 1];
 }
 
+/** B27：整栈投影（**新→旧**——快选清单序；只读投影⛔ 给可变引用出去被就地改）。 */
+export function listClosed(): readonly ClosedPanelEntry[] {
+  return [...stack].reverse();
+}
+
+/** B27：按 id 摘一颗（「打开最近关闭…」选中重开后——那颗不再在栈〔VS Code 同款〕；
+ *  查无＝undefined（快选悬着期间被 Ctrl+Shift+T 弹走了——照实缺席⛔ 编一颗）。 */
+export function removeClosed(id: string): ClosedPanelEntry | undefined {
+  const at = stack.findIndex((x) => x.id === id);
+  if (at < 0) return undefined;
+  const [e] = stack.splice(at, 1);
+  return e;
+}
+
 /** 清空（换根清场／测试复位）。 */
 export function clearClosed(): void {
   stack = [];

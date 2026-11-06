@@ -1194,6 +1194,11 @@ export const EN: Record<string, string> = {
   '下一个编辑器': 'Next Editor',
   '上一个编辑器': 'Previous Editor',
 
+  // ===== UI 拉齐批 B27：打开最近关闭的编辑器 =====
+  '打开最近关闭的编辑器…': 'Open Recently Closed Editor…',
+  '最近关闭（新→旧）': 'Recently closed (newest first)',
+  '那颗已经被重开过了。': 'That editor was already reopened.',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

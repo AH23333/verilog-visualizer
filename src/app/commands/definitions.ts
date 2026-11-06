@@ -371,6 +371,13 @@ export const IDE_COMMANDS: CommandDef[] = [
     keybinding: { base: 'Mod+Shift+T' },
     run: (ctx) => ctx.reopenClosedEditor(),
   },
+  // ── B27：打开最近关闭的编辑器…（快选列栈——VS Code「Open Recent」的最小面；⛔ 键位〔VS Code 也没给〕）──
+  {
+    id: 'workbench.reopenClosedEditorPick',
+    title: () => t('打开最近关闭的编辑器…'),
+    category: () => t('编辑器'),
+    run: (ctx) => ctx.reopenClosedEditorPick(),
+  },
   // ── B26：组内 tab 循环（VS Code nextEditor/previousEditor 同款键位——算子住 editorGroups.ts；
   //    Monaco 不绑这两颗键＝global 安全）──
   {

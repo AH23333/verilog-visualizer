@@ -51,6 +51,7 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     focusGroup: () => { calls.push('focusGroup'); },     // B3：组聚焦
     moveActivePanel: () => { calls.push('moveActivePanel'); },   // B3：组间移动
     reopenClosedEditor: rec('reopenClosedEditor'),   // B4a：重开已关编辑器
+    reopenClosedEditorPick: rec('reopenClosedEditorPick'),   // B27：打开最近关闭…
     nextEditor: rec('nextEditor'),                   // B26：组内下一编辑器
     previousEditor: rec('previousEditor'),           // B26：组内上一编辑器
     navigateBack: rec('navigateBack'),               // B4b：后退
