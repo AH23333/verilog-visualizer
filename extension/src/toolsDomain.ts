@@ -15,6 +15,7 @@
 // ============================================================================
 import { auditDay } from './apiAudit';  // R374：档名日期唯一主人（本地日）——读侧与写端同一颗，⛔ 再散 slice(0,10)
 import * as vscode from 'vscode';
+import { createHash } from 'node:crypto';   // #13 P3-b：user.runTool 的 basis.graphSha256（盘上 .djs 实算）
 import { registerTool, argUri, getTool, listTools, ToolError, type ToolCaller, type ToolSurface } from './toolRegistry';
 
 /** #13 P3-a：user.* 沙箱 api 表的 `hash`（djb2——同步纯函数，沙箱墙内合法）。 */
@@ -41,7 +42,7 @@ import { hierarchyReply } from '../../shared/graphHierarchy';   // graph.hierarc
 import { impactReply, affectedFilesOf } from '../../shared/graphImpact';   // graph.impact 内核＋绑定表反查判定件（P1-2b；桌面镜像＝protocol::graph_impact_reply／affected_files_of）
 import { timingShapeReply } from '../../shared/graphTiming';   // graph.timingShape 内核（P1-3；桌面镜像＝protocol::graph_timing_shape_reply）
 import { cdcReply } from '../../shared/graphCdc';   // graph.cdc 内核（P2-2；桌面镜像＝protocol::graph_cdc_reply）
-import { installSessionTool, lookupUserTool, runUserTool, UserToolFault } from './userTools';   // #13 P3-a：user.* 会话级注册表＋vm 沙箱（发布闸 H1 已过：mcp 面直发）
+import { installSessionTool, lookupUserTool, runUserTool, UserToolFault, listUserTools, uninstallUserTool, rollbackUserTool } from './userTools';   // #13 P3-a/P3-b：user.* 会话级注册表＋vm 沙箱（发布闸 H1 已过：mcp 面直发）
 import { UserToolReject } from '../../shared/userTools';   // manifest 校验/禁词扫描的拒单码（SCHEMA_INVALID/FORBIDDEN_TOKEN）
 import { badTypePaths } from '../../shared/apiProbe';   // runTool 的 params ⇔ manifest.inputSchema 判据（与闸②同一把尺）
 import { gateProbe } from '../../shared/apiProbe';   // R200／#146：闸前预演的判据主人（桌面桥 `sys.describeTool` 吃同一张成对夹具）
@@ -840,6 +841,7 @@ export function registerDomainTools(): void {
       if (badPaths.length) throw new ToolError('BAD_ARGS', `params 不合 inputSchema：${badPaths.join(', ')}`, '', '按 manifest.inputSchema 的卡给');
       // graphPath 预读折图（⛔ 隐式上下文——要图显式给；缺席＝input.graph 缺席，脚本自己应付）
       let graph: unknown;
+      let graphSha256: string | null = null;   // B2①（§4.2）：basis 双哈希——graphSha256＝盘上 .djs 实算（调用方对得出"跑的是哪份图"）
       if (a.graphPath !== undefined) {
         const rel = relOrBadArgs(String(a.graphPath));
         if (!/\.djs$/i.test(rel)) return { ok: true, tool: `user.${entry.name}`, verdict: 'BAD_EXT', hint: 'graphPath 只收 .djs' };
@@ -847,15 +849,64 @@ export function registerDomainTools(): void {
         let raw: Uint8Array;
         try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
         catch { return { ok: true, tool: `user.${entry.name}`, verdict: 'NOT_FOUND', hint: `读不到「${rel}」` }; }
+        graphSha256 = createHash('sha256').update(raw).digest('hex');
         graph = graphReadReply(rel, raw.byteLength, new TextDecoder().decode(raw), {});
       }
       try {
         const result = runUserTool(entry, { graph, params }, { hash: djb2 });
-        return { ok: true, tool: `user.${entry.name}`, version: entry.version, result, basis: { graphPath: a.graphPath ?? null, scriptSha256: entry.sha256 } };
+        return { ok: true, tool: `user.${entry.name}`, version: entry.version, result, basis: { graphPath: a.graphPath ?? null, graphSha256, scriptSha256: entry.sha256 } };
       } catch (e) {
         if (e instanceof UserToolFault) throw new ToolError(e.code, e.message, '', '沙箱故障族各码各义——改脚本后 user.installTool 重装');
         throw e;
       }
+    },
+  });
+
+  registerTool({
+    id: 'user.listTools', title: '列自建分析工具（会话级）',
+    description: '列当前在册的 user.* 自建工具：name/title/version/versions（会话级只留当前版，§8.4）/installedAt/source/scriptSha256，逐颗带 origin:\'user\'，回包 scope:\'user-registry\'（与 sys.listTools 的 userRegistry 段同一颗源——⛔ 混进内置面的 tools/total，smoke 名册钉的是内置面原位）。幂等只读。'
+      + '拒单：无（空册＝空数组如实交）。',
+    schema: { type: 'object', properties: {} },
+    handler: async () => ({ ok: true, tools: listUserTools(), scope: 'user-registry' }),
+  });
+
+  registerTool({
+    id: 'user.rollbackTool', title: '回滚自建分析工具（指针动作）',
+    description: '把 user.<name> 的 current 指针拨回 to 版（必须在 versions 表内，否则 NOT_FOUND 带在册版本表——⛔ 静默落到随便哪版）。**免审批**：回到的是人已在安装卡看过的那份（scriptSha256 账上有，USER_TOOLS §4.4）。指针动作零文件改动、幂等。会话级只留当前版（§8.4）⇒ to＝当前版＝幂等 ok、其余一律 NOT_FOUND；版本史归 P3-c 工程级落盘。'
+      + '拒单：未装＝NOT_REGISTERED（hint 指 user.listTools）；to 不在表＝NOT_FOUND。',
+    schema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'user.<name>（裸名也认）' },
+        to: { type: 'string', description: '目标版本号（必须在 versions 表内）' },
+      },
+      required: ['name', 'to'],
+    },
+    handler: async (_ctx, a) => {
+      const bare = String(a.name ?? '');
+      const r = rollbackUserTool(bare, String(a.to ?? ''));
+      if (r === 'not-installed') throw new ToolError('NOT_REGISTERED', `「${bare}」不在会话名册——user.listTools 现读在册表`, '', '没装过或窗口重开过（会话级＝窗口关即无）');
+      if (r === 'no-such-version') {
+        const cur = lookupUserTool(bare)!.version;
+        throw new ToolError('NOT_FOUND', `版本「${String(a.to ?? '')}」不在 ${bare.startsWith('user.') ? bare : `user.${bare}`} 的 versions 表（会话级只留当前版 ${cur}——历史版本归 P3-c 工程级落盘）`, '', 'user.listTools 的 versions 列现读在册版本');
+      }
+      return { ok: true, tool: bare.startsWith('user.') ? bare : `user.${bare}`, version: String(a.to ?? '') };
+    },
+  });
+
+  registerTool({
+    id: 'user.uninstallTool', title: '卸载自建分析工具（会话级）',
+    description: '把 user.<name> 从在册表摘除（会话级＝摘内存行；工程级＝删 <name>/ 整目录，归 P3-c）。卸载后 user.listTools 无此行、user.runTool 报 NOT_REGISTERED。每发一张 HITL 卡（契约 requiresApproval——审批拒＝名册原样）。未装＝NOT_REGISTERED（幂等拒，hint 指 user.listTools）。',
+    schema: {
+      type: 'object',
+      properties: { name: { type: 'string', description: 'user.<name>（裸名也认）' } },
+      required: ['name'],
+    },
+    handler: async (_ctx, a) => {
+      const bare = String(a.name ?? '');
+      if (!lookupUserTool(bare)) throw new ToolError('NOT_REGISTERED', `「${bare}」不在会话名册——user.listTools 现读在册表`, '', '没装过或窗口重开过（会话级＝窗口关即无）');
+      uninstallUserTool(bare);
+      return { ok: true, removed: bare.startsWith('user.') ? bare : `user.${bare}` };
     },
   });
 
@@ -1256,6 +1307,9 @@ registerTool({
         tools: rows,
         total: rows.length,
         scope: 'contract',
+        // #13 P3-b（B3/G1）：user 族单列一段（scope:'user-registry'，逐颗 origin:'user'）——⛔ 混进 tools/total
+        // （smoke 名册与契约账钉的是内置面）；段恒在（空册＝空数组＋scope，agent 一眼分得开"厂制"与"自建"）。
+        userRegistry: { scope: 'user-registry', tools: listUserTools() },
       };
     },
   });

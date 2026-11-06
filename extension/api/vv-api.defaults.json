@@ -538,7 +538,7 @@
         "cli"
       ],
       "ref": "sys.listTools",
-      "returns": "apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,ref?:string,since?:string,returns?:string,timeoutMs?:number,maxConcurrent?:number}[], total:number, scope:string | apiVersion:string, surfacesGlobal:object, tools:array, total:number, scope:string",
+      "returns": "apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,ref?:string,since?:string,returns?:string,timeoutMs?:number,maxConcurrent?:number}[], total:number, scope:string, userRegistry:{scope:string,tools:array} | apiVersion:string, surfacesGlobal:object, tools:array, total:number, scope:string",
       "idempotent": true,
       "since": "0.2.0"
     },
@@ -865,8 +865,40 @@
         "mcp"
       ],
       "ref": "user.runTool",
-      "returns": "ok:true, tool:string, version:string, result:unknown, basis:{graphPath:string|null,scriptSha256:string} | ok:true, tool:string, verdict:'NOT_FOUND'|'BAD_EXT', hint:string",
+      "returns": "ok:true, tool:string, version:string, result:unknown, basis:{graphPath:string|null,graphSha256:string|null,scriptSha256:string} | ok:true, tool:string, verdict:'NOT_FOUND'|'BAD_EXT', hint:string",
       "idempotent": true,
+      "since": "0.6.0"
+    },
+    "user.listTools": {
+      "perm": "read",
+      "sideEffects": "none",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "user.listTools",
+      "returns": "ok:true, tools:{name:string,title:string,version:string,versions:string[],installedAt:string,source:string,scriptSha256:string,origin:string}[], scope:string",
+      "idempotent": true,
+      "since": "0.6.0"
+    },
+    "user.rollbackTool": {
+      "perm": "config-write",
+      "sideEffects": "config-write",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "user.rollbackTool",
+      "returns": "ok:true, tool:string, version:string",
+      "since": "0.6.0"
+    },
+    "user.uninstallTool": {
+      "perm": "config-write",
+      "sideEffects": "config-write",
+      "requiresApproval": true,
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "user.uninstallTool",
+      "returns": "ok:true, removed:string",
       "since": "0.6.0"
     }
   }

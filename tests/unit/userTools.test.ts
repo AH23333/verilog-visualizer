@@ -1,11 +1,17 @@
 // #13 P3-a（USER_TOOLS 设计稿 §2/§3/§6）：user.* 会话级机制的台架——manifest 校验族＋禁词扫描＋
 // selfTest 拒装三态＋沙箱逃逸探针七档＋解冻反向自证＋撞名＋版本纪律。
 // 正本＝shared/userTools.ts（纯判定）＋extension/src/userTools.ts（注册表＋vm 沙箱）。
+// P3-b 续块（§4.3–4.5/§8）：listTools/rollbackTool/uninstallTool 三颗管理臂＋F1 冲突档＋B3 段＋B2① 双哈希——
+// 臂层走 executeTool 真打（审批面＝modalChoice 驱动，与 sys.exec 格同法）。
 // @vitest-environment node
 import { describe, it, expect, beforeEach } from 'vitest';
+import * as path from 'node:path';
+import { createHash } from 'node:crypto';
 import { validateManifest, scanForbidden, shapeMatch, UserToolReject } from '../../shared/userTools';
-import { installSessionTool, lookupUserTool, runUserTool, uninstallUserTool, listUserTools, __resetUserTools, UserToolFault, SELFTEST_MINI_GRAPH } from '../../extension/src/userTools';
+import { installSessionTool, lookupUserTool, runUserTool, uninstallUserTool, listUserTools, rollbackUserTool, __resetUserTools, UserToolFault, SELFTEST_MINI_GRAPH } from '../../extension/src/userTools';
 import * as vm from 'node:vm';
+
+type Stub = typeof import('./vscodeApiStub');
 
 const GOOD_SCRIPT = `export function run(input) { return { ok: true, nets: ((input.graph && input.graph.nets) || []).length, echo: (input.params && input.params.echo) || null }; }`;
 const GOOD_MANIFEST = {
@@ -105,5 +111,109 @@ describe('user.* P3-a（会话级自建工具）——校验族＋沙箱＋selfT
     expect(shapeMatch({ a: { b: 0 } }, { a: {} })).toBe('a.b');
     expect(shapeMatch({ a: [0] }, { a: [1, 2, 3] })).toBeNull();
     expect(shapeMatch({ a: 'x' }, { a: 1 })).toBe('a');
+  });
+});
+
+// ─────────────────────── P3-b：管理面三颗（list/rollback/uninstall）＋F1 冲突档＋B3 段 ───────────────────────
+describe('user.* P3-b：管理面＋版本纪律＋B3 段（臂层走 executeTool 真打）', () => {
+  let vscode: Stub;
+  let executeTool: (ctx: never, caller: never, id: string, args: Record<string, unknown>) => Promise<unknown>;
+  const AGENT = { surface: 'mcp', subject: 'agent', interactive: false } as const;
+  const ROOT = path.resolve(__dirname, '..', '..');
+  /** 拒单码在 ToolError.code 上（message 是人话，⛔ 拿 toThrow 正则去撞码串——P3-b 首跑踩过）。 */
+  const codeOf = (e: unknown) => (e as { code?: unknown })?.code;
+
+  async function boot() {
+    process.env.VV_MCP = 'off';
+    vscode = await import('vscode') as unknown as Stub;
+    vscode.resetMachine({
+      appRoot: 'D:/vv-studio/vscode',
+      workspaceFolders: [{ uri: vscode.Uri.file('D:/p'), name: 'p', index: 0 }],
+    });
+    const ext = await import('../../extension/src/extension');
+    ext.activate({ subscriptions: [], extensionUri: vscode.Uri.file(path.join(ROOT, 'extension')) } as never);
+    await new Promise((r) => setTimeout(r, 0));
+    ({ executeTool } = await import('../../extension/src/toolRegistry') as never);
+  }
+
+  it('F1 三档：同版同 sha＝幂等拒／同号不同 sha＝冲突拒（hint 各说各话）／异版＝替换', () => {
+    installSessionTool({ script: GOOD_SCRIPT, manifest: GOOD_MANIFEST }, BUILTIN, {});
+    expect(() => installSessionTool({ script: GOOD_SCRIPT, manifest: GOOD_MANIFEST }, BUILTIN, {}))
+      .toThrowError(/已在册（同一颗脚本——幂等拒/);
+    expect(() => installSessionTool({ script: GOOD_SCRIPT + '\n// changed', manifest: GOOD_MANIFEST }, BUILTIN, {}))
+      .toThrowError(/脚本内容不同.*内容变必 bump/);
+    expect(lookupUserTool('user.netcount')?.version, '两档拒完＝册上那版原样').toBe('v1.0.0');
+    const e2 = installSessionTool({ script: GOOD_SCRIPT + '\n// v2', manifest: { ...GOOD_MANIFEST, version: 'v1.1.0' } }, BUILTIN, {});
+    expect(e2.version).toBe('v1.1.0');
+    expect(listUserTools()[0].versions, '会话级只留当前版（§8.4）').toEqual(['v1.1.0']);
+  });
+
+  it('B4 回滚三态：to＝当前版＝幂等 ok／to 不在表＝no-such-version／未装＝not-installed（臂层折 NOT_FOUND/NOT_REGISTERED）', async () => {
+    await boot();
+    installSessionTool({ script: GOOD_SCRIPT, manifest: GOOD_MANIFEST }, BUILTIN, {});
+    // 库层三态
+    expect(rollbackUserTool('user.netcount', 'v1.0.0')).toBe('ok');
+    expect(rollbackUserTool('user.netcount', 'v9.9.9')).toBe('no-such-version');
+    expect(rollbackUserTool('user.ghost', 'v1.0.0')).toBe('not-installed');
+    // 臂层：免审批（modalChoice 缺席也照走——§4.4 拍板）＋NOT_FOUND 点名在册版本
+    await expect(executeTool({} as never, AGENT as never, 'user.rollbackTool', { name: 'netcount', to: 'v1.0.0' }))
+      .resolves.toMatchObject({ ok: true, tool: 'user.netcount', version: 'v1.0.0' });
+    const ghostV = await executeTool({} as never, AGENT as never, 'user.rollbackTool', { name: 'netcount', to: 'v9.9.9' }).then(() => null, (e) => e);
+    expect(codeOf(ghostV)).toBe('NOT_FOUND');
+    expect(String(ghostV.message)).toContain('v9.9.9');
+    expect(String(ghostV.message)).toContain('v1.0.0');
+    const ghostT = await executeTool({} as never, AGENT as never, 'user.rollbackTool', { name: 'ghost', to: 'v1.0.0' }).then(() => null, (e) => e);
+    expect(codeOf(ghostT)).toBe('NOT_REGISTERED');
+  });
+
+  it('B5 卸载：审批拒＝名册原样（NOT_APPROVED）；点头＝摘行＋listTools 无此行＋runTool 报 NOT_REGISTERED', async () => {
+    await boot();
+    installSessionTool({ script: GOOD_SCRIPT, manifest: GOOD_MANIFEST }, BUILTIN, {});
+    // ③ 审批拒（modalChoice 缺席＝人没点头）＝行原样
+    vscode.state.modalChoice = undefined as unknown as string;
+    await expect(executeTool({} as never, AGENT as never, 'user.uninstallTool', { name: 'netcount' }))
+      .rejects.toThrow(/NOT_APPROVED/);
+    expect(lookupUserTool('user.netcount'), '审批拒＝名册原样（§4.5 B5③）').not.toBeNull();
+    // ① 点头＝摘行＋后续读数全部说真话
+    vscode.state.modalChoice = '允许';
+    await expect(executeTool({} as never, AGENT as never, 'user.uninstallTool', { name: 'netcount' }))
+      .resolves.toMatchObject({ ok: true, removed: 'user.netcount' });
+    expect(lookupUserTool('user.netcount')).toBeNull();
+    const runAfter = await executeTool({} as never, AGENT as never, 'user.runTool', { tool: 'netcount' }).then(() => null, (e) => e);
+    expect(codeOf(runAfter)).toBe('NOT_REGISTERED');
+    // 幂等拒：再卸一次＝NOT_REGISTERED
+    const twice = await executeTool({} as never, AGENT as never, 'user.uninstallTool', { name: 'netcount' }).then(() => null, (e) => e);
+    expect(codeOf(twice)).toBe('NOT_REGISTERED');
+    vscode.state.modalChoice = undefined as unknown as string;
+  });
+
+  it('B3/B2①：sys.listTools 单列 userRegistry 段（内置面原位）＋user.listTools 同形＋basis 双哈希与盘上实算一致', async () => {
+    await boot();
+    vscode.seedText('D:/p/demo/x.djs', '{"cells":[]}');
+    vscode.state.modalChoice = '允许';
+    await executeTool({} as never, AGENT as never, 'user.installTool', { script: GOOD_SCRIPT, manifest: GOOD_MANIFEST });
+    // B3：sys.listTools——user 族单列段，内置面 tools/total 原位（段⛔ 混进内置名册）
+    const list = await executeTool({} as never, AGENT as never, 'sys.listTools', {}) as Record<string, any>;
+    expect(list.scope).toBe('contract');
+    expect(list.tools.length, 'total＝内置面行数（user 族不进内置面）').toBe(list.total);
+    expect(list.tools.some((t: any) => t.id === 'user.installTool'), '内置管理臂在原位').toBe(true);
+    expect(list.tools.some((t: any) => t.id === 'user.netcount'), '装上的自建颗⛔ 混进内置面').toBe(false);
+    expect(list.userRegistry.scope).toBe('user-registry');
+    const row = list.userRegistry.tools.find((t: any) => t.name === 'user.netcount');
+    expect(row).toMatchObject({ title: '数 net', version: 'v1.0.0', versions: ['v1.0.0'], source: 'session', origin: 'user' });
+    expect(row.scriptSha256).toMatch(/^[0-9a-f]{64}$/);
+    // user.listTools 同形（同一颗源）
+    const mine = await executeTool({} as never, AGENT as never, 'user.listTools', {}) as Record<string, any>;
+    expect(mine.scope).toBe('user-registry');
+    expect(mine.tools.map((t: any) => t.name)).toEqual(['user.netcount']);
+    // B2①：runTool 带 graphPath＝basis 双哈希与盘上实算一致；不带＝graphSha256 如实 null
+    const wantGraph = createHash('sha256').update('{"cells":[]}', 'utf8').digest('hex');
+    const ran = await executeTool({} as never, AGENT as never, 'user.runTool', { tool: 'netcount', graphPath: 'demo/x.djs' }) as Record<string, any>;
+    expect(ran.basis.graphSha256, 'graphSha256＝盘上 .djs 实算').toBe(wantGraph);
+    expect(ran.basis.scriptSha256).toBe(row.scriptSha256);
+    const ranNoGraph = await executeTool({} as never, AGENT as never, 'user.runTool', { tool: 'netcount' }) as Record<string, any>;
+    expect(ranNoGraph.basis.graphSha256).toBeNull();
+    expect(ranNoGraph.basis.graphPath).toBeNull();
+    vscode.state.modalChoice = undefined as unknown as string;
   });
 });

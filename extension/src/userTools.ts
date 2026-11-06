@@ -114,13 +114,15 @@ export function installSessionTool(args: { name?: unknown; script?: unknown; man
   const manifest = validateManifest(args.manifest, builtinIds);   // UserToolReject 直抛
   if (name && name !== manifest.name) throw new UserToolReject('SCHEMA_INVALID', `args.name「${name}」与 manifest.name「${manifest.name}」分家（同一颗名两处写——只留 manifest 那颗）`);
   scanForbidden(script);
-  // 同名在册：同版同 sha＝幂等拒（同一颗没动）；否则替换（升级＝会话级只留当前版）
+  // 同名在册：同版同 sha＝幂等拒（同一颗没动）；同号不同 sha＝冲突拒（F1 第二档：内容变必 bump——
+  // ⛔「同名同号两份内容」）；异版＝替换（升级＝会话级只留当前版）
   const prior = REGISTRY.get(manifest.name);
   if (prior && prior.version === manifest.version) {
     const sha = createHash('sha256').update(script, 'utf8').digest('hex');
     if (prior.sha256 === sha) {
       throw new UserToolFault('ALREADY_EXISTS', `user.${manifest.name}@${manifest.version} 已在册（同一颗脚本——幂等拒；要换内容请 bump 版本号）`);
     }
+    throw new UserToolFault('ALREADY_EXISTS', `user.${manifest.name}@${manifest.version} 已在册而**脚本内容不同**（sha256 分家）——内容变必 bump 版本号（⛔ 同名同号两份内容：账上那版的 sha 与此份对不上）`);
   }
   // selfTest 真跑（同 5s/64KB 帽）＋形状判据
   const input = { graph: (manifest.selfTest.input as { graph?: unknown }).graph ?? SELFTEST_MINI_GRAPH, params: manifest.selfTest.input.params };
@@ -159,11 +161,23 @@ export function runUserTool(entry: UserToolEntry, input: unknown, api: unknown):
   return sandboxRun(entry.script, input, api);
 }
 
-/** 名册读数（user.listTools 的回包料）。 */
-export function listUserTools(): Array<{ name: string; title: string; version: string; installedAt: string; source: 'session'; scriptSha256: string }> {
+/** 名册读数（user.listTools 的回包料；versions＝会话级只留当前版（§8.4），工程级全量史归 P3-c；
+ *  origin:'user'＝G1 那条「user 族全部带 origin」的钉——sys.listTools 的 userRegistry 段同吃这份）。 */
+export function listUserTools(): Array<{ name: string; title: string; version: string; versions: string[]; installedAt: string; source: 'session'; scriptSha256: string; origin: 'user' }> {
   return [...REGISTRY.values()].map((e) => ({
-    name: `user.${e.name}`, title: e.title, version: e.version, installedAt: e.installedAt, source: 'session' as const, scriptSha256: e.sha256,
+    name: `user.${e.name}`, title: e.title, version: e.version, versions: [e.version], installedAt: e.installedAt, source: 'session' as const, scriptSha256: e.sha256, origin: 'user' as const,
   }));
+}
+
+/** 回滚（§8.2 指针动作·幂等）：会话级版本史＝只留当前版 ⇒ current 指针恒指它——
+ *  to＝当前版＝幂等 ok；其它一律 'no-such-version'（臂层折 NOT_FOUND 带在册版本表）。
+ *  B4③ 反向自证：摘掉 `versions.includes` 那颗判据＝幽灵版本滚得过去（红）⇒ 判据真在。 */
+export function rollbackUserTool(tool: string, to: string): 'ok' | 'not-installed' | 'no-such-version' {
+  const e = REGISTRY.get(tool.startsWith('user.') ? tool.slice(5) : tool);
+  if (!e) return 'not-installed';
+  const versions = [e.version];
+  if (!versions.includes(to)) return 'no-such-version';
+  return 'ok';
 }
 
 /** 卸载（会话级＝摘内存行）。 */

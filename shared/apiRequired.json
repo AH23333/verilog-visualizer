@@ -299,6 +299,14 @@
     ],
     "user.runTool": [
       "tool"
+    ],
+    "user.listTools": [],
+    "user.rollbackTool": [
+      "name",
+      "to"
+    ],
+    "user.uninstallTool": [
+      "name"
     ]
   },
   "mcpArgTypes": {
@@ -470,6 +478,14 @@
       "tool": "string",
       "params": "object",
       "graphPath": "string"
+    },
+    "user.listTools": {},
+    "user.rollbackTool": {
+      "name": "string",
+      "to": "string"
+    },
+    "user.uninstallTool": {
+      "name": "string"
     },
     "sys.ping": {},
     "sys.readAudit": {

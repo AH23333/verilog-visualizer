@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **73** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
+> apiVersion `0.1.0` · 生成工具数 **76** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -87,7 +87,10 @@
 | `sys.readAudit` | Read call audit | read | none | mcp/cli | — | `sys.readAudit` | 0.2.0 |
 | `sys.selfCheck` | Calling-layer self-check (the agent's first shot) | read | none | mcp/cli | — | `sys.selfCheck` | 0.3.0 |
 | `user.installTool` | Install a self-built analysis tool (session-scoped) | config-write | config-write | mcp | **HITL** | `user.installTool` | 0.6.0 |
+| `user.listTools` | List self-built analysis tools (session-scoped) | read | none | mcp | — | `user.listTools` | 0.6.0 |
+| `user.rollbackTool` | Roll back a self-built analysis tool (pointer move) | config-write | config-write | mcp | — | `user.rollbackTool` | 0.6.0 |
 | `user.runTool` | Run a self-built analysis tool (session-scoped) | read | none | mcp | — | `user.runTool` | 0.6.0 |
+| `user.uninstallTool` | Uninstall a self-built analysis tool (session-scoped) | config-write | config-write | mcp | **HITL** | `user.uninstallTool` | 0.6.0 |
 
 ## 工具详情（参数 schema）
 
@@ -2050,7 +2053,7 @@ discoverTools: every registered tool's id/title/description/parameter schema/con
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,ref?:string,since?:string,returns?:string,timeoutMs?:number,maxConcurrent?:number}[], total:number, scope:string | apiVersion:string, surfacesGlobal:object, tools:array, total:number, scope:string
+apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,ref?:string,since?:string,returns?:string,timeoutMs?:number,maxConcurrent?:number}[], total:number, scope:string, userRegistry:{scope:string,tools:array} | apiVersion:string, surfacesGlobal:object, tools:array, total:number, scope:string
 ```
 
 ### `sys.ping` — Liveness probe
@@ -2177,6 +2180,53 @@ Installs a user.* analysis tool (session-scoped — gone when the window closes;
 ok:true, installed:string, version:string, sha256:string, ephemeral:boolean
 ```
 
+### `user.listTools` — List self-built analysis tools (session-scoped)
+
+Lists the user.* self-built tools currently on the roster: name/title/version/versions (session scope keeps only the current version, §8.4)/installedAt/source/scriptSha256, each carrying origin:'user', with reply scope:'user-registry' (same source as the userRegistry segment of sys.listTools — never mixed into the built-in tools/total; the smoke roster pins the built-in set). Idempotent read-only. Rejections: none (an empty roster is truthfully an empty array).
+
+```json
+{
+  "type": "object",
+  "properties": {}
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, tools:{name:string,title:string,version:string,versions:string[],installedAt:string,source:string,scriptSha256:string,origin:string}[], scope:string
+```
+
+### `user.rollbackTool` — Roll back a self-built analysis tool (pointer move)
+
+Moves the current pointer of user.<name> back to version `to` (must be in the versions list, otherwise NOT_FOUND with the on-roster versions — never silently landing on an arbitrary version). **No approval**: the target is a version the human already saw on the install card (its scriptSha256 is on the books, USER_TOOLS §4.4). Pointer move, zero file changes, idempotent. Session scope keeps only the current version (§8.4) ⇒ to = current version = idempotent ok, anything else = NOT_FOUND; version history belongs to P3-c project-level persistence. Rejections: not installed = NOT_REGISTERED (hint points at user.listTools); to off-list = NOT_FOUND.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "user.<name> (the bare name is also accepted)"
+    },
+    "to": {
+      "type": "string",
+      "description": "Target version (must be in the versions list)"
+    }
+  },
+  "required": [
+    "name",
+    "to"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, tool:string, version:string
+```
+
 ### `user.runTool` — Run a self-built analysis tool (session-scoped)
 
 Runs an installed user.* tool: {tool:"user.<name>", params?, graphPath?}. params are checked against manifest.inputSchema (missing required key / wrong type = BAD_ARGS with the key named); graphPath = the .djs to analyze (the arm pre-reads it and folds the graph into input.graph via graph.read — never implicit context: if you want the graph, pass it explicitly). The sandbox runs synchronously (5s / 64KB caps). Reply {ok, tool, version, result, basis:{graphPath, scriptSha256}}. Idempotent read-only (perm=read forever — self-built tools have no write side). Rejections: never installed / uninstalled = NOT_REGISTERED (hint points at user.installTool); params off schema = BAD_ARGS; sandbox failure family = USER_TOOL_FAULT/TOOL_TIMEOUT/TOO_LARGE.
@@ -2207,7 +2257,32 @@ Runs an installed user.* tool: {tool:"user.<name>", params?, graphPath?}. params
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-ok:true, tool:string, version:string, result:unknown, basis:{graphPath:string|null,scriptSha256:string} | ok:true, tool:string, verdict:'NOT_FOUND'|'BAD_EXT', hint:string
+ok:true, tool:string, version:string, result:unknown, basis:{graphPath:string|null,graphSha256:string|null,scriptSha256:string} | ok:true, tool:string, verdict:'NOT_FOUND'|'BAD_EXT', hint:string
+```
+
+### `user.uninstallTool` — Uninstall a self-built analysis tool (session-scoped)
+
+Removes user.<name> from the roster (session scope = drop the in-memory row; project level = delete the whole <name>/ directory, in P3-c). Afterwards user.listTools lacks the row and user.runTool reports NOT_REGISTERED. Every call shows an HITL card (contract requiresApproval — a denied approval leaves the roster untouched). Not installed = NOT_REGISTERED (idempotent refusal, hint points at user.listTools).
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "user.<name> (the bare name is also accepted)"
+    }
+  },
+  "required": [
+    "name"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, removed:string
 ```
 
 ## 尚未收编（第二批挂账）

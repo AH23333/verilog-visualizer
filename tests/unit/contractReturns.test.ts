@@ -169,6 +169,8 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     ['graph.timingShape', { path: 'demo/mini.djs' }],
     // P2-2：graph.cdc——mini.djs 无 Dff（domains/crossings 双空＝成功支）
     ['graph.cdc', { path: 'demo/mini.djs' }],
+    // #13 P3-b：user.listTools——只读幂等（空册＝tools 空数组＋scope 段；键名⇔契约 returns）
+    ['user.listTools', {}],
     // N2（2026-11-04）：只读幂等——直接真打一枪（回包五键⇔契约 returns；信号 'adder' 在 seed 的 top.v 里）
     ['res.searchProject', { query: 'adder' }],
     ['fs.copyPath', { uri: 'D:/p/top.v' }],
@@ -203,6 +205,9 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     //   形状与沙箱纪律由 tests/unit/userTools.test.ts 七格真打（校验族/逃逸探针/selfTest 三态/版本纪律全在册）。
     'user.installTool': '#13 P3-a：写面（会话级注册表进册）＋HITL——台架＝userTools.test.ts 七格',
     'user.runTool': '#13 P3-a：空册打＝NOT_REGISTERED（成功支要先装——装走审批面）；沙箱跑与回包键由 userTools.test.ts 的 B1 格真打',
+    // #13 P3-b：管理面两颗——rollback 写面（指针动作）三态；uninstall 写面＋HITL（审批拒零残留）。各归 userTools.test.ts 的 B4/B5 格。
+    'user.rollbackTool': '#13 P3-b：写面（会话级指针动作）——三态（ok/NOT_REGISTERED/NOT_FOUND）与 B4③ 反向自证归 userTools.test.ts',
+    'user.uninstallTool': '#13 P3-b：写面＋HITL——审批拒零残留／卸载后查无由 userTools.test.ts 的 B5 格真打',
     'circuits.toggle': '写面（改角色）',
     'compile.compileAndShow': '要推面板＋跑 yosys-wasm，归 run-all 闸门那批',
     'compile.completeBindings': '写面（批量落表）',
