@@ -90,6 +90,10 @@ describe('MCP 桥·镜像件（正本一颗，extension/mcp 是构建产物）',
   it('R208／#121：超时/并发帽的源＝契约旋钮（fetchToolMeta 记账、tools/call 消费、字面量只剩回落）', () => {
     const src = read('mcp/mcp-server.cjs');
     expect(src).toContain('knobMap = new Map(tools.map((t) => [t.id, {');
+    // 反向自证扫查收获②：本格修前只钉**消费**（knob.timeoutMs 怎么吃）⛔ 钉**记账**——把 knobMap 的
+    // timeoutMs 提取臂摘成恒 undefined，整格照绿（契约旋钮静默失效）。记账维补上：
+    expect(src, '记账维：契约 timeoutMs 真被提取进 knobMap（摘了＝旋钮源头断，消费臂空转）')
+      .toContain("timeoutMs: typeof t.timeoutMs === 'number' && t.timeoutMs > 0 ? t.timeoutMs : undefined");
     // ⚠ R227 改这一颗的判据形状（⛔ 放宽，按同一维加严）：旧串 `knob.timeoutMs || (approvalSet…)` 已被
     // `Math.max(knob.timeoutMs || 0, APPROVAL_WINDOW_MS)` 取代——要人点头的那颗，等人的时间⛔ 被契约的
     // `timeoutMs` 剪短（那一维由 cargo `approval_window_precedes_the_agent_wait` 双向钉 540s < 那颗窗口）。
@@ -251,6 +255,26 @@ describe('R238／#170 分帧按**字节**攒（一块切开的中文⛔ 变两�
     const st = { pending: Buffer.alloc(0) };
     expect(frameLines(st, Buffer.alloc(1024 * 1024 * 2)), '两倍帽这一档⛔ 掐线（旧形同判）').toEqual([]);
     expect(frameLines(st, Buffer.from('x'))).toBeNull();
+  });
+  it('cjs 分帧与 shared 同夹具（反向自证扫查收获①·双实现同尺）：同一组切点/两倍帽打那颗手移植——桥 cjs 的 takeInbound 可漂而零尺红（修前实锤：把它改成每块先 toString 再攒，三格全绿）', () => {
+    const req = createRequire(import.meta.url);
+    const { takeInbound, MAX_LINE } = req('../../mcp/mcp-server.cjs') as {
+      takeInbound: (st: { pending: Buffer }, c: Buffer) => { lines: string[]; overs: number; stalled: boolean };
+      MAX_LINE: number;
+    };
+    const body = '{"id":1,"tool":"fs.writeTextFile","args":{"path":"a.v","content":"电源"}}';
+    const m = Buffer.concat([Buffer.from(body, 'utf8'), Buffer.from('\n')]);
+    const first = m.indexOf(0xE7);
+    expect(first, '夹具里没有那颗三字节中文').toBeGreaterThan(0);
+    for (let cut = first; cut < first + 3; cut++) {
+      const st = { pending: Buffer.alloc(0) };
+      expect(takeInbound(st, m.subarray(0, cut)).lines, `cjs 切在 ${cut}：半颗字被当成一行交回`).toEqual([]);
+      expect(takeInbound(st, m.subarray(cut)).lines, `cjs 切在 ${cut}：补齐后半颗就丢行`).toEqual([body]);
+      expect(st.pending.length, `cjs 切在 ${cut}：整行吃完还留着字节`).toBe(0);
+    }
+    const st2 = { pending: Buffer.alloc(0) };
+    expect(takeInbound(st2, Buffer.alloc(MAX_LINE * 2)).stalled, 'cjs 两倍帽这一档⛔ 掐线（与 shared 同判）').toBe(false);
+    expect(takeInbound(st2, Buffer.from('x')).stalled, 'cjs 越过去要喊 stalled（让客户端⛔ 干等）').toBe(true);
   });
 });
 
