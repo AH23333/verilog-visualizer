@@ -610,6 +610,16 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     const frac = await line({ id: 92, tool: 'sys.readAudit', args: { limit: 2.5 } });
     expect(frac.result?.lines, '小数⇒缺省 50（桌面 as_u64 同下落；旧形 slice(-2.5)＝2 行＝分岔）').toHaveLength(50);
   });
+  it('E16 describeTool 的 recent 召回窗＝200（⫦桌面 50＝台账移交第 6 件）：日档 60 行而目标行全在尾 50 之外时，窗 50＝一颗都召不回——同一颗账两壳两种「最近」', async () => {
+    const { auditDay } = await import('../../extension/src/apiAudit');
+    const mine = (i: number) => JSON.stringify({ ts: 'x', traceId: `e16m${i}`, tool: null, ref: 'verilogViz.deleteFile', subject: 'a', channel: 'mcp', verdict: 'auto', ms: 1, argsDigest: '', configHash: 'h' });
+    const noise = (i: number) => JSON.stringify({ ts: 'x', traceId: `e16n${i}`, tool: null, ref: 'sys.ping', subject: 'a', channel: 'mcp', verdict: 'auto', ms: 1, argsDigest: '', configHash: 'h' });
+    // 5 颗目标行全在头部（尾 50 全是别家噪音）⇒召回窗必须 >50 才看得见它们
+    vscode.seedText(`D:/p/.vv/audit/trace-${auditDay()}.jsonl`, [...Array.from({ length: 5 }, (_, i) => mine(i)), ...Array.from({ length: 55 }, (_, i) => noise(i))].join('\n') + '\n');
+    const r = await line({ id: 93, tool: 'sys.describeTool', args: { tool: 'fs.delete' } });
+    expect(r.ok, `describeTool 没走通：${JSON.stringify(r).slice(0, 200)}`).toBe(true);
+    expect((r.result?.recent ?? []) as unknown[], '召回窗退回 50＝5 颗目标行全在窗外（尾 50 全是别家）＝一颗都召不回').toHaveLength(5);
+  });
 });
 
 describe('R267／#184：发进包里的那颗桥，对"读不懂的一行"必须说话（旧形＝catch{continue}・客户端干等到自己的超时）', () => {
