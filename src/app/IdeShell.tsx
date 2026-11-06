@@ -29,7 +29,7 @@ import { showPick, showConfirm, type QuickPickItem } from './quickInput/quickInp
 import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoice, conflictPickOptions, notifyFsTick, onFsTick, requestSourceReload, onSourceReload, classifyDiskError, diskGoneMessage, type ConflictChoice, type DiskErrorKind } from './externalChange';
 // 块⑤：工作台焦点台账（AIPanel 上下文注入的「当前文件/选区」真源——SourcePanel 建格注册、
 // 活动格订阅记 id；台账本体住 workbenchFocus.ts，⛔ React state 第二颗）。
-import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus, quickOutlineInFocus } from './workbenchFocus';
+import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus, quickOutlineInFocus, subscribeFocus } from './workbenchFocus';
 // UI 拉齐批 B1：状态栏读数件簇（Ln/Col——本壳只摆位）＋转到行流程（命令与状态栏共用一颗）。
 import { StatusCursor, StatusProblems, StatusLanguage, StatusTabSize, StatusEol, StatusBell } from './StatusBar';
 import { gotoLineInteractive } from './gotoLine';
@@ -48,7 +48,7 @@ import { navRecord, navBack, navForward, clearNav } from './navHistory';
 // UI 拉齐批 B7b：编辑器命令族（自动换行/缩略图/字体缩放）——流程住 editorActions.ts；
 // 建格铺全局视觉档（字体缩放差＋缩略图档）也从那读（⛔ 壳里再写第二份档真源）。
 // B13：族扩两颗（缩进参考线/黏着滚动）——同颗主人的档与 toggle。
-import { toggleWordWrap, toggleMinimap, toggleIndentGuides, toggleStickyScroll, fontZoom, BASE_FONT_SIZE, readFontZoom, readMinimapPref, readIndentGuidesPref, readStickyScrollPref } from './editorActions';
+import { toggleWordWrap, toggleMinimap, toggleIndentGuides, toggleStickyScroll, toggleBreadcrumbs, fontZoom, BASE_FONT_SIZE, readFontZoom, readMinimapPref, readIndentGuidesPref, readStickyScrollPref, readBreadcrumbsPref } from './editorActions';
 // UI 拉齐批 B8a：F6 焦点环——环序与执行住 focusRing.ts（⛔ 壳里手写选择器第二遍）。
 import { focusNextPart } from './focusRing';
 // UI 拉齐批 B8c：齿轮「管理」菜单（VS Code 活动栏 Manage 形）——菜单皮复用 ContextMenu（四处先例）。
@@ -273,6 +273,8 @@ function SourcePanel(props: IDockviewPanelProps) {
   // B19：面包屑符号段的格内本地 tick（光标挪/内容变＝符号段跟随——⛔ 全局台账：那是活动格的读数，
   //  非活动格会错位；本格的数据本格出）。
   const [, bumpCursor] = useReducer((n: number) => n + 1, 0);
+  // B28：面包屑显隐档的广播拍（toggleBreadcrumbs 的 notifyFocus——⛔ 自己轮询档）。
+  useEffect(() => subscribeFocus(bumpCursor), []);
   const path = (props.params as { path?: string } | undefined)?.path ?? '';
   // 块⑤：改名 retarget 后 path 换新而格 id 照旧——台账注册的 path 访问器现读这颗 ref（⛔ 快照）。
   const pathRef = useRef(path);
@@ -738,7 +740,9 @@ function SourcePanel(props: IDockviewPanelProps) {
           retarget 现读（段条跟文件走⛔ 快照）。
           B19：符号段数据**本格**现算（⛔ workbenchFocus 全局台账——那是活动格的读数，非活动格会错位）：
           清单＝outlineRowsMemo（本格 model 版本键）；当前符号＝activeSymbolIndex（与大纲节同判据一颗）；
-          跳行＝本格 editor 直操（setPosition＋revealLineInCenter＋回焦——revealLine 台账臂同形）。 */}
+          跳行＝本格 editor 直操（setPosition＋revealLineInCenter＋回焦——revealLine 台账臂同形）。
+          B28：显隐档渲染期现读（toggle 广播拍＝subscribeFocus→bumpCursor——⛔ 档存 state＝第二颗真源）。 */}
+      {(readBreadcrumbsPref() ?? true) && (
       <Breadcrumbs path={path}
         symbols={(() => {
           const m = editorRef.current?.getModel();
@@ -760,6 +764,7 @@ function SourcePanel(props: IDockviewPanelProps) {
           e.revealLineInCenter(line);
           notifyFocus();
         }} />
+      )}
       {/* R367／#202：工具条——「编译并查看电路」把这份源码送上壳内画布格（ideBus 事件，
           单 current 主人开格；⛔ location.href 整页跳拆壳）。Monaco 挂载点不动（hostRef 仍指 .vv-source）。
           R370：先存后编——编译吃的是盘上版本，脏不先存＝静默编旧文（「编译为什么不是我刚改的」
@@ -1387,6 +1392,8 @@ export default function IdeShell() {
     sideView,
     // B11：禅模式读数（view.zenMode 勾态判据）。
     zenMode: zen,
+    // B28：面包屑显隐读数（渲染期现读档——toggle 广播拍带它换；⛔ 存 state＝第二颗真源）。
+    breadcrumbsOn: readBreadcrumbsPref() ?? true,
     // 批次⑭／§6-B：开工程两臂走那颗共用决策（⛔ 直调 vvh_open_project 各开各的）；诚实回退那句上屏。
     openProject: () => { void openProjectWindow().then(reportOpenWindow); },
     reopenProject: () => { void openProjectWindow(status?.projectRoot ?? undefined).then(reportOpenWindow); },
@@ -1505,6 +1512,8 @@ export default function IdeShell() {
     focusPreviousPart: () => focusNextPart(true),
     // B11：view.zenMode——toggle 与 Esc Esc 手势同主人（进出都这颗）。
     toggleZen: () => setZen((v) => !v),
+    // B28：view.toggleBreadcrumbs——流程住 editorActions.ts（写档＋notifyFocus 广播）。
+    toggleBreadcrumbs: () => toggleBreadcrumbs(),
     // B16：关闭命令族——活动格为锚（无活动格＝诚实拒⛔ 静默；组界定/快照/守卫住 closePanels.ts）。
     closeOtherEditors: () => {
       const ap = api?.activePanel;

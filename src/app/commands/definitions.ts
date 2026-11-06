@@ -134,6 +134,16 @@ export const IDE_COMMANDS: CommandDef[] = [
     menu: { group: 'view', order: 40 },
     run: (ctx) => ctx.toggleZen(),
   },
+  // ── B28：面包屑显隐（VS Code breadcrumbs.enabled 的 toggle 面——档住 editorActions.ts；
+  //  ⛔ 键位〔VS Code 也没给〕）──
+  {
+    id: 'view.toggleBreadcrumbs',
+    title: () => t('切换面包屑'),
+    category: () => t('视图'),
+    isChecked: (ctx) => ctx.breadcrumbsOn,
+    menu: { group: 'view', order: 42 },
+    run: (ctx) => ctx.toggleBreadcrumbs(),
+  },
   {
     id: 'view.canvas',
     title: () => t('打开空白画布'),

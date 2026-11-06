@@ -13,7 +13,7 @@
 import { t } from '../i18n';
 import { showNotice } from './noticeService';
 import {
-  currentFocusOptions, updateFocusOptions, updateAllEditorOptions,
+  currentFocusOptions, updateFocusOptions, updateAllEditorOptions, notifyFocus,
 } from './workbenchFocus';
 
 /** 基准字号（SourcePanel 建格缺省——缩放的零点）。 */
@@ -25,6 +25,8 @@ const FONT_ZOOM_KEY = 'vvh.wb.fontZoom';
 // B13：两颗新全局视觉档（缩进参考线／黏着滚动）——与缩略图同档（localStorage＋建格铺档＋全格广播）。
 const INDENT_GUIDES_KEY = 'vvh.wb.indentGuides';
 const STICKY_SCROLL_KEY = 'vvh.wb.stickyScroll';
+// B28：面包屑显隐档（React 面视觉档——不走 Monaco 选项链，toggle 靠 notifyFocus 广播重渲染）。
+const BREADCRUMBS_KEY = 'vvh.wb.breadcrumbs';
 
 /** '0'/'1' 档的读写共用（缺档/坏档＝null——调用方给缺省）。 */
 const readBoolPref = (key: string): boolean | null => {
@@ -69,6 +71,16 @@ export function writeStickyScrollPref(on: boolean): void {
   writeBoolPref(STICKY_SCROLL_KEY, on);
 }
 
+/** B28：读面包屑显隐档（缺档＝null——SourcePanel 渲染 fallback true〔VS Code 缺省开〕）。 */
+export function readBreadcrumbsPref(): boolean | null {
+  return readBoolPref(BREADCRUMBS_KEY);
+}
+
+/** B28：写面包屑显隐档。 */
+export function writeBreadcrumbsPref(on: boolean): void {
+  writeBoolPref(BREADCRUMBS_KEY, on);
+}
+
 /** 读字体缩放（差值；坏档/越界夹回 0——⛔ 编一档）。 */
 export function readFontZoom(): number {
   try {
@@ -110,6 +122,13 @@ export function toggleStickyScroll(): void {
   const next = !(currentFocusOptions()?.stickyScroll ?? readStickyScrollPref() ?? true);
   updateAllEditorOptions({ stickyScroll: next });
   writeStickyScrollPref(next);
+}
+
+/** B28：面包屑显隐开关（React 面视觉档——⛔ updateAllEditorOptions〔那不是 Monaco 选项〕；
+ *  广播走 notifyFocus：订阅者（SourcePanel 的符号段 tick/状态栏）同拍重渲染读新档）。 */
+export function toggleBreadcrumbs(): void {
+  writeBreadcrumbsPref(!(readBreadcrumbsPref() ?? true));
+  notifyFocus();
 }
 
 /** 字体缩放（delta＝±1——全局视觉档；0 颗在场也照记，新格建格铺这颗）。 */

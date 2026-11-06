@@ -35,6 +35,8 @@ export interface CommandContext {
   sideView: 'explorer' | 'search';
   /** B11：禅模式开合（view.zenMode 的勾态判据）。 */
   zenMode: boolean;
+  /** B28：面包屑显隐读数（view.toggleBreadcrumbs 的勾态判据——渲染期现读档）。 */
+  breadcrumbsOn: boolean;
   openProject(): void;
   reopenProject(): void;
   newDoc(): void;
@@ -96,6 +98,8 @@ export interface CommandContext {
   focusPreviousPart(): void;
   /** B11：view.zenMode——切换禅模式（布局级收四区 chrome；Esc Esc 手势同主人）。 */
   toggleZen(): void;
+  /** B28：view.toggleBreadcrumbs——切换面包屑显隐（流程住 editorActions.ts）。 */
+  toggleBreadcrumbs(): void;
   /** B16：workbench.closeOtherEditors——关闭其他编辑器（活动格所在组为界）。 */
   closeOtherEditors(): void;
   /** B16：workbench.closeEditorsToTheRight——关闭右侧编辑器（活动格所在组为界）。 */

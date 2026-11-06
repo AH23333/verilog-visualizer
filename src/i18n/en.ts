@@ -1199,6 +1199,9 @@ export const EN: Record<string, string> = {
   '最近关闭（新→旧）': 'Recently closed (newest first)',
   '那颗已经被重开过了。': 'That editor was already reopened.',
 
+  // ===== UI 拉齐批 B28：面包屑显隐 =====
+  '切换面包屑': 'Toggle Breadcrumbs',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

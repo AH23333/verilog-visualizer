@@ -37,6 +37,7 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
   return {
     projectRoot: null, sideOpen: false, auxOpen: false, panelOpen: false, sideView: 'explorer' as const,
     zenMode: false,                                  // B11：view.zenMode 勾态读数
+    breadcrumbsOn: true,                             // B28：view.toggleBreadcrumbs 勾态读数
     openProject: rec('openProject'), reopenProject: rec('reopenProject'), newDoc: rec('newDoc'),
     toggleSide: rec('toggleSide'), toggleAux: rec('toggleAux'), togglePanel: rec('togglePanel'),
     toggleSearchView: rec('toggleSearchView'), openSearchView: rec('openSearchView'),
@@ -65,6 +66,7 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     focusNextPart: rec('focusNextPart'),             // B8a：F6 正向
     focusPreviousPart: rec('focusPreviousPart'),     // B8a：Shift+F6 反向
     toggleZen: rec('toggleZen'),                     // B11：view.zenMode
+    toggleBreadcrumbs: rec('toggleBreadcrumbs'),     // B28：view.toggleBreadcrumbs
     closeOtherEditors: rec('closeOtherEditors'),         // B16：关闭其他
     closeEditorsToTheRight: rec('closeEditorsToTheRight'),   // B16：关闭右侧
     closeAllEditors: rec('closeAllEditors'),             // B16：全部关闭
