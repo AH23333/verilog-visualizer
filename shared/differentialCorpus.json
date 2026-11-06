@@ -3,7 +3,7 @@
   "_执行": "扩展翼＝tests/unit/differentialRig.test.ts（现跑现绿）；桌面翼＝Rust 线喂同一语料出 differentialDesktop.jsonl（移交），台子在场即比。",
   "_口径": "① expect 只钉**回归锚**（ok/code/少数键）——深比对是两翼逐字段的事；② 豁免册只收**已在册**的分岔（角色/面/桌面私有段/三栏族），每颗带出处；③ seed 键＝根相对档（每案跑前清场重种——案间⛔ 串味）；④ 文案族＝变量位（路径/数字）归一后的句族，⛔ 逐字（逐字归各专格）。",
   "_豁免": {
-    "sys.selfCheck": ["result.audit.ready", "result.audit.pending", "result.audit.lost", "result.audit.lastError", "result.drift", "result.verdict", "result.findings"],
+    "sys.selfCheck": ["result.audit.ready", "result.audit.pending", "result.audit.lost", "result.audit.lastError", "result.drift", "result.verdict", "result.findings", "result.shell", "result.contractMcpTools", "result.grants.bound", "result.grants.boundSubjects"],
     "sys.getStatus": ["result.registeredTools", "result.openDocs", "result.lastCompile", "result.activation", "result.bridge"],
     "sys.ctxSnapshot": ["result.activeEditor", "result.lastTextUri", "result.compilePanel", "result.openDocs", "result.visibleTabs", "result.activeSandboxDoc"],
     "sys.describeTool": ["result.card"],
@@ -21,7 +21,7 @@
     "sys.exec": ["result"],
     "compile.compileAndShow": ["result"]
   },
-  "_豁免出处": "selfCheck/getStatus/ctxSnapshot＝台账§六在册（缓冲落盘族/单文档壳/各自报各册）；describeTool.card＝桌面只交本壳事实（R200/#146）；listTools.tools＝各自报各册；user.*＝#13 P3-e 桌面臂豁免在册；host.*＝deskLocal/桌面 RPC 面（R368）；sys.exec＝T3 在册；compileAndShow＝桌面诚实支（无活动编辑器，在册）。",
+  "_豁免出处": "selfCheck/getStatus/ctxSnapshot＝台账§六在册（缓冲落盘族/单文档壳/各自报各册）；describeTool.card＝桌面只交本壳事实（R200/#146）；listTools.tools＝各自报各册；user.*＝#13 P3-e 桌面臂豁免在册；host.*＝deskLocal/桌面 RPC 面（R368）；sys.exec＝T3 在册；compileAndShow＝桌面诚实支（无活动编辑器，在册）。2026-11-07 桌面翼首跑补：selfCheck.shell/contractMcpTools＝桌面独有键（desktopReplyFaces _extras口径 在册）；selfCheck.grants.bound⇔boundSubjects＝契约/扩展面（apiGrantsFixtures 词 bound）⇔桌面 RPC 面自词（rpcReplyFaces.json boundSubjects）各自报各册——词名对齐或改册是指挥裁量，先按在册分岔豁免。",
   "cases": [
     { "id": "sys.ping.normal", "tool": "sys.ping", "args": {}, "expect": { "ok": true } },
     { "id": "sys.listTools.normal", "tool": "sys.listTools", "args": {}, "expect": { "ok": true } },

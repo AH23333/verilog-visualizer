@@ -4701,6 +4701,277 @@ mod tests {
         fn current_doc(&self) -> Option<String> { None }   // 台架⛔ 有窗（openDocs 空数组＝真值）
     }
 
+    /* ── 双壳差分台·桌面翼（台账 §十一移交＝差分基线）：同一语料（shared/differentialCorpus.json）
+     * 逐案打 `handle_line`，行式 {id,tool,ok,code,keys,msgFamily,hintFamily,writes,events} 落
+     * shared/differentialDesktop.jsonl——tests/unit/differentialRig.test.ts 格六在场即比。
+     * 平时＝**桌面翼漂移锁**（产出与在册行逐字节相等，⛔ 当红）；`VV_DIFF_UPDATE=1`＝重录
+     * （重录即改行为，与行为钉同纪律：提交里说清为什么）。
+     *
+     * 归一纪律（与扩展翼 tests/unit/differentialRig.test.ts 同口径；差一条＝批量假差）：
+     *  ① writes＝种子落笔（基座 6 颗＋案内种子，调用序、重复照留＝桩 writeCalls 同形）
+     *     ＋开火后**内容级**落笔（新增或内容变，全小写、`<root>/` 前缀）；
+     *     ⛔ `.vv/audit/`——桌面一枪一行直写 vs 扩展缓冲催收是 R184 已声明**时序**分岔
+     *     （审计行自身的对账归 twoShellFailureFaces 审计配对格与 E21／审计臂格，⛔ 在本面）；
+     *  ② 纯改名/移动（内容不变的路径对）两壳都不算写盘（桩上 rename⛔ 产生 writeFile 调用）——
+     *     新增文件与某颗被移走的文件**逐字同内容**＝一对都摘；`.vv/` 下的槽位⛔ 参与配对
+     *     （快照槽恰好装着被删文件的旧内容，摘了＝把真写盘藏掉）；
+     *  ③ events＝`push.<op>` 去重排序（桩探针 `${vvh}.${op}` 同形）；compile.compileAndShow 的
+     *     open 缝⛔ 进本面（效应缝记录归 FacesHost 族的行为格；扩展侧 pushToActiveCanvas 同样不在桩探针射程）；
+     *  ④ 审批恒摇头（语料 12 颗审批案全锚 NOT_APPROVED）；工程外三选一恒 deny（FacesHost fail-closed 缺省同形）。
+     *
+     * 豁免集（语料在场而本翼**不产**＝格六落「只有扩展壳有这案」的判定不了，移交指挥裁）：
+     *  fs.appendTextFile／res.searchProject＝桌面**未实现**（DESKTOP_MCP_EXEMPT 在册豁免族）；
+     *  compile.auditBindings／fs.copyPath／fs.revealInOS＝桌面 mcp 面未在册（deskLocal rpc/ui 面工具，
+     *    桌面回 NOT_REGISTERED vs 扩展壳 SURFACE_DENIED——豁免机制表达不了码级差，报指挥）；
+     *  compile.compileAndShow.missing＝桌面 path 必填（活动编辑器支在桌面无对应物，BAD_ARGS 诚实拒——
+     *    牌面在册的分岔，vs 扩展壳缺省 ok:true，同上报）。 */
+    const DIFF_OMIT_TOOLS: [&str; 5] = ["fs.appendTextFile", "res.searchProject", "compile.auditBindings", "fs.copyPath", "fs.revealInOS"];
+    const DIFF_OMIT_CASES: [&str; 1] = ["compile.compileAndShow.missing"];
+    /// 与扩展翼 `MINI_DJS`（tests/unit/differentialRig.test.ts）逐字同——基座种子差一字节＝graph 族全假差。
+    const DIFF_MINI_DJS: &str = "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"out_o\",\"type\":\"Output\",\"bits\":1,\"net\":\"o\",\"order\":1,\"position\":{\"x\":200,\"y\":10}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"out_o\",\"port\":\"in\"},\"netname\":\"a\"}]}";
+
+    /// 桌面翼宿主：FacesHost 同族，差别＝推送**记录**（events 面要比）＋审批恒摇头／工程外恒 deny（纪律④）。
+    struct DiffHost {
+        root: std::path::PathBuf,
+        events: std::cell::RefCell<Vec<String>>,
+    }
+    impl BridgeHost for DiffHost {
+        fn approval(&mut self, _tool: &str, _facts: &Value) -> bool { false }
+        fn write_tool(&mut self, t: &str, a: &Value) -> Result<(Value, bool), String> {
+            let events = &self.events;
+            let push = |op: &str| events.borrow_mut().push(op.to_string());
+            let root = &self.root;
+            match t {
+                "fs.writeTextFile" => write_text_tool(root, a).map(|v| (v, false)),
+                "host.copyToSandbox" => crate::protocol::copy_to_sandbox_at(root, &push, a.clone()).map(|v| (v, false)),
+                "host.setDocBindings" => crate::protocol::set_doc_bindings_at(root, &push, a.clone()).map(|v| (v, false)),
+                "bindings.materialize" => crate::protocol::materialize_bindings_at(root, &push, a.clone()).map(|v| (v, false)),
+                "host.saveExportFile" => crate::protocol::save_export_at(root, &push, a.clone()).map(|v| (v, false)),
+                "host.importLegacyFile" => unreachable!("名册无此颗（防手滑——真身是 host.importLegacyData）"),
+                "host.importLegacyData" => crate::protocol::import_legacy_at(root, &push, a.clone()).map(|v| (v, false)),
+                "sys.exec" => run_shell(root, a).map(|v| (v, false)),
+                "circuits.toggle" => crate::protocol::circuits_toggle_at(root, &push, a.clone()).map(|v| (v, false)),
+                "bindings.set" => crate::protocol::bindings_set_at(root, &push, a.clone()).map(|v| (v, false)),
+                "bindings.complete" => bindings_complete_tool(root, &push, a).map(|v| (v, false)),
+                "compile.completeBindings" => compile_complete_bindings_tool(root, &push, a).map(|v| (v, false)),
+                "fs.rename" => fs_rename_tool(root, a, &push, &|_, _, _| "deny".to_string()),
+                "fs.move" => fs_move_tool(root, a, &push, &|_, _, _| "deny".to_string()),
+                "fs.delete" => fs_delete_tool(root, a, &push, &|_, _, _| "deny".to_string()),
+                "fs.duplicateFile" => fs_duplicate_file_tool(root, a, &push, &|_, _, _| "deny".to_string()),
+                "fs.duplicateFolder" => fs_duplicate_folder_tool(root, a, &push, &|_, _, _| "deny".to_string()),
+                "fs.createFile" => fs_create_file_tool(root, a, &push, &|_, _, _| "deny".to_string()),
+                "fs.createFolder" => fs_create_folder_tool(root, a, &push, &|_, _, _| "deny".to_string()),
+                "fs.import" => fs_import_tool(root, a, &push, &|_, _, _| "deny".to_string()),
+                "compile.compileAndShow" => { let mut open = |_: &str| {}; compile_and_show_tool(root, a, &mut open) }
+                other => Err(errf("NOT_REGISTERED", format!("{other}：DiffHost 未接（注册表与分发臂分家）"))),
+            }
+        }
+        fn current_doc(&self) -> Option<String> { None }
+    }
+
+    /// 临时工程根的整树快照（路径→内容字节；`.vv/` 全含——审计行由调用方按 ① 摘）。
+    fn diff_tree(root: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+        let mut out = std::collections::BTreeMap::new();
+        let mut stack = vec![root.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+                let p = e.path();
+                if p.is_dir() { stack.push(p); continue; }
+                let rel = p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
+                out.insert(rel, std::fs::read(&p).unwrap_or_default());
+            }
+        }
+        out
+    }
+
+    /// 语料 args 的工程根归一：字符串值里 `D:/p` 的**前缀**换成桌面台架根（斜杠形）。
+    /// 只认前缀（含 `D:/p/...` 与整颗 `D:/p`），⛔ 碰 `D:/other`（那是案故意的工程外目标）。
+    fn map_corpus_root(v: Value, root_slash: &str) -> Value {
+        match v {
+            Value::String(s) => {
+                if s == "D:/p" { return json!(root_slash); }
+                if let Some(rest) = s.strip_prefix("D:/p/") { return json!(format!("{root_slash}/{rest}")); }
+                Value::String(s)
+            }
+            Value::Array(a) => json!(a.into_iter().map(|x| map_corpus_root(x, root_slash)).collect::<Vec<Value>>()),
+            Value::Object(o) => {
+                let mut out = serde_json::Map::new();
+                for (k, x) in o { out.insert(k, map_corpus_root(x, root_slash)); }
+                Value::Object(out)
+            }
+            other => other,
+        }
+    }
+
+    /// 扩展翼 `msgFamily` 的逐字镜像（tests/unit/differentialRig.test.ts）：四步归一链，顺序⛔ 换
+    /// （traceId 必先于 hex 摘——8 位 hex 过不了 12+ 规则，换序＝每跑一族新句＝假漂移）。
+    /// ⚠ 末步 `slice(0,120)`：JS 按 UTF-16 位切，这里按 chars——BMP 内（中文）同效，astral 字在拒单句里⛔ 出场。
+    fn diff_msg_family(msg: &str) -> String {
+        // /traceId=[0-9a-f]+/gi → "traceId=<id>"
+        let mut s = String::new();
+        let bytes: Vec<char> = msg.chars().collect();
+        let mut i = 0;
+        while i < bytes.len() {
+            let head: String = bytes[i..].iter().take(8).collect();   // char 边界安全（⛔ 按字节切＝中文里炸）
+            if head.eq_ignore_ascii_case("traceid=") {
+                let hex_len = bytes[i + 8..].iter().take_while(|c| c.is_ascii_hexdigit()).count();
+                if hex_len > 0 {
+                    s.push_str("traceId=<id>");
+                    i += 8 + hex_len;
+                    continue;
+                }
+            }
+            s.push(bytes[i]);
+            i += 1;
+        }
+        // /[0-9a-f]{12,}/gi → "<hex>"
+        let bytes: Vec<char> = s.chars().collect();
+        let mut t = String::new();
+        let mut i = 0;
+        while i < bytes.len() {
+            let run = bytes[i..].iter().take_while(|c| c.is_ascii_hexdigit()).count();
+            if run >= 12 { t.push_str("<hex>"); i += run; } else if run > 0 { t.extend(&bytes[i..i + run]); i += run; } else { t.push(bytes[i]); i += 1; }
+        }
+        // /[A-Za-z]:[\\/][^\s，。；：）)]*/g → "<path>"
+        let bytes: Vec<char> = t.chars().collect();
+        let mut u = String::new();
+        let mut i = 0;
+        while i < bytes.len() {
+            if i + 2 < bytes.len() && bytes[i].is_ascii_alphabetic() && bytes[i + 1] == ':' && (bytes[i + 2] == '\\' || bytes[i + 2] == '/') {
+                u.push_str("<path>");
+                i += 3;
+                while i < bytes.len() && !bytes[i].is_whitespace() && !matches!(bytes[i], '，' | '。' | '；' | '：' | '）' | ')') { i += 1; }
+            } else { u.push(bytes[i]); i += 1; }
+        }
+        // /\d+/g → "<n>"
+        let bytes: Vec<char> = u.chars().collect();
+        let mut v = String::new();
+        let mut i = 0;
+        while i < bytes.len() {
+            let run = bytes[i..].iter().take_while(|c| c.is_ascii_digit()).count();
+            if run > 0 { v.push_str("<n>"); i += run; } else { v.push(bytes[i]); i += 1; }
+        }
+        v.chars().take(120).collect()
+    }
+
+    /// 扩展翼 `flatKeys` 的逐字镜像：点路拍平到两层；数组与标量只记在场。
+    fn diff_flat_keys(v: &Value, prefix: &str, depth: usize, out: &mut Vec<String>) {
+        if !v.is_object() || depth >= 2 {
+            if !prefix.is_empty() { out.push(prefix.to_string()); }
+            return;
+        }
+        let obj = v.as_object().unwrap();
+        let mut ks: Vec<&String> = obj.keys().collect();
+        ks.sort();
+        for k in ks {
+            let next = if prefix.is_empty() { k.clone() } else { format!("{prefix}.{k}") };
+            diff_flat_keys(&obj[k], &next, depth + 1, out);
+        }
+    }
+
+    /// 跑全语料（豁免集跳过）→ 行向量。单独成函数＝重录与漂移锁同一条产线（⛔ 两处各拼一份）。
+    fn run_desktop_wing() -> Vec<Value> {
+        let corpus_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/differentialCorpus.json");
+        let corpus: Value = serde_json::from_str(&std::fs::read_to_string(&corpus_path).expect("语料读不到"))
+            .expect("differentialCorpus.json ⛔ 是合法 json");
+        let mut rows = Vec::new();
+        for c in corpus["cases"].as_array().expect("语料缺 cases") {
+            let id = c["id"].as_str().unwrap().to_string();
+            let tool = c["tool"].as_str().unwrap();
+            if DIFF_OMIT_TOOLS.contains(&tool) || DIFF_OMIT_CASES.contains(&id.as_str()) { continue; }
+            let root = std::env::temp_dir().join(format!("vv-diff-{}-{}", std::process::id(), audit::trace_id()));
+            std::fs::create_dir_all(root.join("demo")).unwrap();
+            let mut writes: Vec<String> = Vec::new();
+            let mut seed = |rel: &str, text: &str, writes: &mut Vec<String>| {
+                let p = root.join(rel);
+                if let Some(par) = p.parent() { std::fs::create_dir_all(par).unwrap(); }
+                std::fs::write(&p, text).unwrap();
+                writes.push(format!("<root>/{rel}").to_lowercase());
+            };
+            // 基座种子（与扩展翼 prepareHost 逐字同六颗、同序）
+            seed("top.v", "module top; adder a1(); endmodule\n", &mut writes);
+            seed("adder.v", "module adder; endmodule\n", &mut writes);
+            seed("demo/x.djs", "{\"cells\":[]}", &mut writes);
+            seed("demo/mini.djs", DIFF_MINI_DJS, &mut writes);
+            seed("demo/bad.djs", "{\"cells\":[", &mut writes);
+            seed("note.md", "# note\n", &mut writes);
+            for s in c["seed"].as_array().cloned().unwrap_or_default() {
+                seed(s["rel"].as_str().unwrap(), s["text"].as_str().unwrap(), &mut writes);
+            }
+            let before = diff_tree(&root);
+            let mut host = DiffHost { root: root.clone(), events: Default::default() };
+            // 工程根归一（台架归一，⛔ 改语义）：语料按扩展翼台架根 `D:/p` 写（compile.closure.normal 的
+            // 绝对形 uri）；桌面根是临时目录——同一案语义是「工程内绝对路径」，⛔ 映射＝桌面必拒在根外。
+            let root_slash = root.to_string_lossy().replace('\\', "/");
+            let args = map_corpus_root(c.get("args").cloned().unwrap_or(json!({})), &root_slash);
+            let line = json!({ "id": id, "tool": tool, "args": args }).to_string();
+            let reply: Value = serde_json::from_str(&handle_line(&root, &line, &mut host)).unwrap();
+            let after = diff_tree(&root);
+            // 内容级落笔＝新增∪内容变；移除侧只参与「纯改名对」配对（纪律②）
+            let mut added: Vec<(String, Vec<u8>)> = Vec::new();
+            let mut removed: Vec<(String, Vec<u8>)> = Vec::new();
+            for (rel, content) in &after {
+                if before.get(rel) != Some(content) { added.push((rel.clone(), content.clone())); }
+            }
+            for (rel, content) in &before {
+                if !after.contains_key(rel) { removed.push((rel.clone(), content.clone())); }
+            }
+            added.retain(|(rel, content)| {
+                if rel.starts_with(".vv/audit/") { return false; }   // 纪律①：审计时序分岔不在本面
+                if !rel.starts_with(".vv/") {
+                    if let Some(pos) = removed.iter().position(|(rr, rc)| !rr.starts_with(".vv/") && rc == content) {
+                        removed.remove(pos);
+                        return false;   // 纯改名/移动对（内容逐字同）——两壳都不算写盘
+                    }
+                }
+                true
+            });
+            for (rel, _) in added { writes.push(format!("<root>/{rel}").to_lowercase()); }
+            writes.sort();
+            let mut events: Vec<String> = host.events.borrow().iter().map(|op| format!("push.{op}")).collect();
+            events.sort();
+            events.dedup();
+            let ok = reply["ok"].as_bool().unwrap_or(false);
+            let payload = if ok {
+                reply.get("result").cloned().unwrap_or(json!({}))
+            } else {
+                json!({ "code": reply["code"], "message": reply["message"], "hint": reply["hint"], "traceId": reply["traceId"] })
+            };
+            let mut keys = Vec::new();
+            diff_flat_keys(&payload, "", 0, &mut keys);
+            keys.sort();
+            rows.push(json!({
+                "id": id, "tool": tool, "ok": ok,
+                "code": if ok { Value::Null } else { json!(reply["code"].as_str().unwrap_or("")) },
+                "keys": keys,
+                "msgFamily": if ok { String::new() } else { diff_msg_family(reply["message"].as_str().unwrap_or("")) },
+                "hintFamily": if ok { String::new() } else { diff_msg_family(reply["hint"].as_str().unwrap_or("")) },
+                "writes": writes,
+                "events": events,
+            }));
+            let _ = std::fs::remove_dir_all(&root);
+        }
+        rows
+    }
+
+    /// 桌面翼漂移锁：产出与 `shared/differentialDesktop.jsonl` 逐字节相等；`VV_DIFF_UPDATE=1` 重录。
+    /// 反向自证：改任一行为（如摘⑧的闸）⇒ 对应案 writes/code 变＝本格红点名漂移；重录后格六必过。
+    #[test]
+    fn differential_desktop_wing_produces_and_locks() {
+        let rows = run_desktop_wing();
+        assert!(rows.len() >= 100, "豁免后产出 ⛔ 空转：{}", rows.len());
+        let body = rows.iter().map(|r| serde_json::to_string(r).unwrap()).collect::<Vec<_>>().join("\n") + "\n";
+        let out_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/differentialDesktop.jsonl");
+        if std::env::var("VV_DIFF_UPDATE").as_deref() == Ok("1") {
+            std::fs::write(&out_path, &body).expect("桌面翼写不出");
+            eprintln!("[diff] 桌面翼重录 {} 行 → shared/differentialDesktop.jsonl（提交里说清行为为什么变）", rows.len());
+            return;
+        }
+        let want = std::fs::read_to_string(&out_path)
+            .expect("桌面翼不在册——`VV_DIFF_UPDATE=1 cargo test differential_desktop_wing` 重录后提交");
+        assert_eq!(body, want, "桌面翼漂移（有意变更＝VV_DIFF_UPDATE=1 重录并在提交里说明；双壳对账归 vitest 格六）");
+    }
+
     /// 名册条目 `seedUserTools` 的落（2026-11-07 P3-e 收尾）：user.* 一族的运行前提＝进程册里要有那行。
     /// 与 seed 档同款纪律＝前置状态直插（⛔ 经安装链——安装本身是另一格的被测对象）；sha256 现场实算
     /// （册行写的是脚本本体，指纹⛔ 抄进名册＝又一颗会漂的手抄数）。faces 与 sweep 两颗尺同吃这一颗（⛔ 各抄一份）。

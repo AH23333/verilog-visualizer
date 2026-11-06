@@ -1595,14 +1595,19 @@ fn update_config_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Val
 /// R299／#192：两面回同一颗对象（`savedAs`／`cancelled`／`snapshot`）；这一面 `cancelled` 恒 false、
 /// `snapshot` 恒 null（让位＝必新建，⛔ 盖谁）——两颗都是真话，⛔ 为形状齐编值（R293 那条判据读这一格）。
 pub(crate) fn save_export(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+    save_export_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)
+}
+
+/// R320 族：成功支本体（真写盘＋回落点名）——AppHandle 壳溶解（差分台桌面翼的宿主要无头跑），
+/// 推送交 `push("siblings")`（与 copy_to_sandbox_at／import_legacy_at 同一溶解形状）。
+pub(crate) fn save_export_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
     let (default_name, bytes) = export_args(&args)?;
-    let root = project_root(state);
     let safe = sanitize_rel(&default_name, "export.bin");
-    let final_name = unique_name(&root, &safe);
+    let final_name = unique_name(root, &safe);
     let path = root.join(&final_name);
-    let snap = crate::snapshots::write_with_snapshot(&root, &path, bytes.as_slice()).map_err(|e| errf("HANDLER_ERROR", format!("写入失败: {e}")))?;
+    let snap = crate::snapshots::write_with_snapshot(root, &path, bytes.as_slice()).map_err(|e| errf("HANDLER_ERROR", format!("写入失败: {e}")))?;
     if final_name.to_lowercase().ends_with(".djs") {
-        push_siblings(app, state);      // 另存成一份部件＝别的画布的部件清单该看见它（R160 那条活路）
+        push("siblings");      // 另存成一份部件＝别的画布的部件清单该看见它（R160 那条活路）
     }
     Ok(json!({ "savedAs": final_name, "cancelled": false, "snapshot": snap }))
 }
@@ -1858,7 +1863,7 @@ fn export_display_name(root: &Path, target: &Path) -> String {
 }
 
 /// R320／#193：成功支本体（真写盘＋回落点名清单）——AppHandle 壳溶解，推送交 `push("siblings")`。
-fn copy_to_sandbox_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
+pub(crate) fn copy_to_sandbox_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
     let mut written = Vec::new();
     // R291：写那一圈是一颗一颗走的——第 N 颗撞上盘满／只读／被占用时，前 N-1 颗**已经**在用户的
     // 工程里，而旧那句只说「写入沙盒失败」＝用户读成"这一发没成"，再按一次 `unique_name` 会多出
@@ -1891,7 +1896,7 @@ pub(crate) fn copy_to_sandbox(app: &AppHandle, state: &State<AppState>, args: Va
 }
 
 /// R320／#193：成功支本体（真迁档＋真落表＋回落点名清单）——AppHandle 壳溶解，推送交 `push("siblings")`。
-fn import_legacy_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
+pub(crate) fn import_legacy_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
     let items = legacy_items(&args)?;
     // R291：同 `copy_to_sandbox`——这一批是**逐颗**落盘＋逐颗写表，中途坏时已落的那几颗必须说得出，
     // 且那句放**句首**。表那一圈的错本来带 `[API_*]` 前缀＝折出那颗码再重贴 `errf`（⛔ 双前缀、
@@ -2291,7 +2296,7 @@ fn write_doc_table_at(root: &Path, push: &dyn Fn(&str), doc_name: &str, incoming
 /// 写完广播 `bindingsChanged`（§4#20）：扩展壳同位置是 `broadcastBindingsChanged()`，
 /// 桌面壳此前⛔ emit ⇒ 活画布看不见自己刚写的表，要刷新才亮。
 /// R320／#193：AppHandle 壳溶解（成功支进 cargo 成对尺；mcp 线薄壳在下面那颗）。
-fn set_doc_bindings_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
+pub(crate) fn set_doc_bindings_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
     let doc_name = args.get("docName").and_then(|v| v.as_str()).unwrap_or("");
     let bindings = args.get("bindings").cloned().unwrap_or(json!({}));
     let incoming = bindings.as_object().cloned().unwrap_or_default();
