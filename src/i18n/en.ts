@@ -1108,6 +1108,9 @@ export const EN: Record<string, string> = {
   '还原面板大小': 'Restore Panel Size',
   '关闭面板': 'Close Panel',
 
+  // ===== UI 拉齐批 B8c：齿轮「管理」菜单 =====
+  '管理': 'Manage',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

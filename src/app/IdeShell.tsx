@@ -46,6 +46,8 @@ import { navRecord, navBack, navForward, clearNav } from './navHistory';
 import { toggleWordWrap, toggleMinimap, fontZoom, BASE_FONT_SIZE, readFontZoom, readMinimapPref } from './editorActions';
 // UI 拉齐批 B8a：F6 焦点环——环序与执行住 focusRing.ts（⛔ 壳里手写选择器第二遍）。
 import { focusNextPart } from './focusRing';
+// UI 拉齐批 B8c：齿轮「管理」菜单（VS Code 活动栏 Manage 形）——菜单皮复用 ContextMenu（四处先例）。
+import ContextMenu, { type ContextMenuItem } from '../components/ContextMenu';
 // UI 拉齐批 B6a：侧栏「大纲」节（活动源码格的 Verilog 模块清单）——本体住 OutlineView.tsx。
 import OutlineView from './OutlineView';
 // UI 拉齐批 B6b：面包屑（VS Code breadcrumbs 形——源码格顶路径段条）——本体住 Breadcrumbs.tsx。
@@ -1187,8 +1189,10 @@ export default function IdeShell() {
     if (mode === 'files' && isDesktopShell() && status?.projectRoot && quickDirty.current) runQuickWalk();
     setPalette({ open: true, mode });
   };
-  // 批次 A2：设置面开合（settings.open 命令〔Mod+,〕／活动栏齿轮／「文件」菜单三路同一颗 settingsOpen）。
+  // 批次 A2：设置面开合（settings.open 命令〔Mod+,〕／「文件」菜单／B8c 齿轮菜单里的「设置」项——三路同一颗）。
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // B8c：齿轮「管理」菜单开合（VS Code Manage 形——设置从单动作钮升成菜单主入口）。
+  const [gearMenu, setGearMenu] = useState<{ x: number; y: number } | null>(null);
   // 批次⑭／§6-B：开窗决策那句上屏（诚实回退／记住没写成；取消＝⛔ 说话）。
   const reportOpenWindow = (r: OpenProjectOutcome): void => {
     if (r.canceled) return;
@@ -1611,6 +1615,12 @@ export default function IdeShell() {
   };
   // B5b：空编辑区显隐真源（api.panels.length——auxTick 强制重渲染带它走，⛔ 第二颗 state）。
   const editorEmpty = !!api && api.panels.length === 0;
+  // B8c：齿轮「管理」菜单三颗真项（设置/命令面板/转到文件——全走 ctx 主人，⛔ 空枪装饰项）。
+  const gearItems: ContextMenuItem[] = [
+    { id: 'gear-settings', label: t('设置'), action: () => ctxRef.current.openSettings() },
+    { id: 'gear-palette', label: t('命令面板'), action: () => ctxRef.current.openPalette('commands') },
+    { id: 'gear-files', label: t('转到文件'), action: () => ctxRef.current.openPalette('files') },
+  ];
   // B5c：窗口标题读数（渲染期现读 api.activePanel.title——dockview 的事实，⛔ 存 state）；
   //  脏点认 `● ` 前缀（SourcePanel syncDirtyTitle 的既有契约——标题栏⛔ 再造一颗脏判据）。
   const activeRawTitle = api?.activePanel?.title ?? null;
@@ -1642,8 +1652,11 @@ export default function IdeShell() {
           <button className="ide-ab-btn" data-ide-toggle-theme title={t('切换主题')} aria-label={t('切换主题')} onClick={toggleTheme}>
             <span className="codicon codicon-color-mode" />
           </button>
-          {/* 批次 A2：设置入口——与 settings.open 命令〔Mod+,〕、「文件」菜单同一颗 openSettings（⛔ 第二套开法）。 */}
-          <button className="ide-ab-btn" data-workbench-open-settings title={t('设置')} aria-label={t('设置')} onClick={ctx.openSettings}>
+          {/* B8c：齿轮「管理」菜单（VS Code 活动栏 Manage 形——设置/命令面板/转到文件三颗真项，
+              ⛔ 直连设置的单动作钮）；菜单皮复用 ContextMenu（坐标/夹紧/Esc/外点关都在那颗）。 */}
+          <button className={'ide-ab-btn' + (gearMenu ? ' ide-ab-active' : '')} data-workbench-open-gear
+            title={t('管理')} aria-label={t('管理')} aria-haspopup="menu" aria-expanded={!!gearMenu}
+            onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setGearMenu(gearMenu ? null : { x: r.left, y: r.top }); }}>
             <span className="codicon codicon-gear" />
           </button>
         </nav>
@@ -1793,6 +1806,8 @@ export default function IdeShell() {
       )}
       {/* R381：命令面板/文件快开（cmdk Dialog——Esc 关、上下导航自带） */}
       <CommandPalette open={palette.open} mode={palette.mode} commands={paletteCommands} files={paletteFiles} notice={quickNotice} onClose={() => setPalette((v) => ({ ...v, open: false }))} />
+      {/* B8c：齿轮「管理」菜单（ContextMenu 复用——坐标在齿轮上缘，夹紧/外点/Esc 关都在那颗）。 */}
+      {gearMenu && <ContextMenu x={gearMenu.x} y={gearMenu.y} menuId="ide-gear-menu" items={gearItems} onClose={() => setGearMenu(null)} />}
       {/* R385：编辑器 tab 交互（中键关闭＋右键菜单四项——委托/菜单住 TabMenu）。关格全走
           panel.api.close() → dockview structure layout change → R383 既有 onDidLayoutChange
           防抖落盘链自动接住（dist 实读 onDidRemovePanel→"structure"）——⛔ 第二套写盘。

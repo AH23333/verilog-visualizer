@@ -2355,3 +2355,22 @@ describe('UI 拉齐批 B8b：底面板最大化/关闭钮', () => {
     expect(shell).toContain('onClose={() => setPanelOpen(false)} />');
   });
 });
+
+/** UI 拉齐批 B8c：齿轮「管理」菜单（VS Code 活动栏 Manage 形——设置从单动作钮升成菜单主入口）。 */
+describe('UI 拉齐批 B8c：齿轮「管理」菜单', () => {
+  const shell = read('src/app/IdeShell.tsx');
+  it('齿轮钮＝开菜单（⛔ 直连设置单动作）；锚/aria/开合态在壳', () => {
+    expect(shell, '齿轮锚').toContain('data-workbench-open-gear');
+    expect(shell, '开合态在壳（⛔ 第二颗 state 记内容）').toContain('useState<{ x: number; y: number } | null>(null);');
+    expect(shell, '点击＝取位开合（再点同钮收——VS Code 同款）').toContain('setGearMenu(gearMenu ? null : { x: r.left, y: r.top });');
+    expect(shell, '菜单开着＝钮高亮').toContain("gearMenu ? ' ide-ab-active' : ''");
+  });
+  it('三颗真项全走 ctx 主人（⛔ 空枪装饰项）＋菜单皮复用 ContextMenu（⛔ 重造菜单皮）', () => {
+    expect(shell, '设置项').toContain("{ id: 'gear-settings', label: t('设置'), action: () => ctxRef.current.openSettings() }");
+    expect(shell, '命令面板项').toContain("{ id: 'gear-palette', label: t('命令面板'), action: () => ctxRef.current.openPalette('commands') }");
+    expect(shell, '转到文件项').toContain("{ id: 'gear-files', label: t('转到文件'), action: () => ctxRef.current.openPalette('files') }");
+    expect(shell, 'ContextMenu 复用（四处先例——⛔ 重造菜单皮）').toContain("import ContextMenu, { type ContextMenuItem } from '../components/ContextMenu'");
+    expect(shell, '菜单身份锚').toContain('menuId="ide-gear-menu"');
+    expect(shell, 'onClose 收枪').toContain('onClose={() => setGearMenu(null)}');
+  });
+});
