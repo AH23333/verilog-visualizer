@@ -1,0 +1,503 @@
+{
+  "why": "graph 分析族（P0-2）内核的成对判据（正本＝shared/graphAnalysis.ts，镜像＝src-tauri/src/protocol.rs 的 graph_cone_* 族）：vitest（tests/unit/graphAnalysis.test.ts）与 cargo test（graph_analysis_fixture_parity）各吃一遍同一份。黄金 .djs：tests/golden/graph-analysis/reg_chain.djs（手写寄存器链，时序断边的正主）＋复用 graph-read 的 half_adder.djs。期望值由 TS 正本现跑生成（tests/.tmp-mcp-audit/gen-graph-analysis-fixtures.cjs）＝钉现行语义；要改语义先改这里，两边一起红再动正本。",
+  "cases": [
+    {
+      "name": "寄存器链·fanout 缺省（sequential 断边：锥停在 d1.in）",
+      "tool": "graph.cone",
+      "file": "reg_chain.djs",
+      "args": {
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "direction": "fanout"
+      },
+      "expect": {
+        "ok": true,
+        "path": "reg_chain.djs",
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "direction": "fanout",
+        "cone": {
+          "cells": [
+            {
+              "cell": "in_a",
+              "portsReached": [
+                "out"
+              ],
+              "depthMin": 0
+            },
+            {
+              "cell": "d1",
+              "portsReached": [
+                "in"
+              ],
+              "depthMin": 1
+            }
+          ],
+          "nets": [
+            "a"
+          ],
+          "boundary": {
+            "reached": [
+              {
+                "cell": "d1",
+                "port": "in",
+                "why": "sequential"
+              }
+            ]
+          }
+        },
+        "total": 2,
+        "truncated": false,
+        "basis": {
+          "path": "reg_chain.djs",
+          "bytes": 961,
+          "parser": "graph.read+port-bfs"
+        },
+        "caveats": [
+          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）"
+        ]
+      }
+    },
+    {
+      "name": "寄存器链·stopAt=none（时序也穿透＝全链）",
+      "tool": "graph.cone",
+      "file": "reg_chain.djs",
+      "args": {
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "direction": "fanout",
+        "stopAt": "none"
+      },
+      "expect": {
+        "ok": true,
+        "path": "reg_chain.djs",
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "direction": "fanout",
+        "cone": {
+          "cells": [
+            {
+              "cell": "in_a",
+              "portsReached": [
+                "out"
+              ],
+              "depthMin": 0
+            },
+            {
+              "cell": "d1",
+              "portsReached": [
+                "in",
+                "out"
+              ],
+              "depthMin": 1
+            },
+            {
+              "cell": "n1",
+              "portsReached": [
+                "in",
+                "out"
+              ],
+              "depthMin": 3
+            },
+            {
+              "cell": "d2",
+              "portsReached": [
+                "in",
+                "out"
+              ],
+              "depthMin": 5
+            },
+            {
+              "cell": "out_o",
+              "portsReached": [
+                "in"
+              ],
+              "depthMin": 7
+            }
+          ],
+          "nets": [
+            "a",
+            "n1o",
+            "o",
+            "q1"
+          ],
+          "boundary": {
+            "reached": []
+          }
+        },
+        "total": 5,
+        "truncated": false,
+        "basis": {
+          "path": "reg_chain.djs",
+          "bytes": 961,
+          "parser": "graph.read+port-bfs"
+        },
+        "caveats": [
+          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）"
+        ]
+      }
+    },
+    {
+      "name": "寄存器链·fanin 缺省（停在 d2.out）",
+      "tool": "graph.cone",
+      "file": "reg_chain.djs",
+      "args": {
+        "from": {
+          "cell": "out_o",
+          "port": "in"
+        },
+        "direction": "fanin"
+      },
+      "expect": {
+        "ok": true,
+        "path": "reg_chain.djs",
+        "from": {
+          "cell": "out_o",
+          "port": "in"
+        },
+        "direction": "fanin",
+        "cone": {
+          "cells": [
+            {
+              "cell": "out_o",
+              "portsReached": [
+                "in"
+              ],
+              "depthMin": 0
+            },
+            {
+              "cell": "d2",
+              "portsReached": [
+                "out"
+              ],
+              "depthMin": 1
+            }
+          ],
+          "nets": [
+            "o"
+          ],
+          "boundary": {
+            "reached": [
+              {
+                "cell": "d2",
+                "port": "out",
+                "why": "sequential"
+              }
+            ]
+          }
+        },
+        "total": 2,
+        "truncated": false,
+        "basis": {
+          "path": "reg_chain.djs",
+          "bytes": 961,
+          "parser": "graph.read+port-bfs"
+        },
+        "caveats": [
+          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）"
+        ]
+      }
+    },
+    {
+      "name": "寄存器链·stopAt=io（起点即 IO＝原地边界）",
+      "tool": "graph.cone",
+      "file": "reg_chain.djs",
+      "args": {
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "direction": "fanout",
+        "stopAt": "io"
+      },
+      "expect": {
+        "ok": true,
+        "path": "reg_chain.djs",
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "direction": "fanout",
+        "cone": {
+          "cells": [
+            {
+              "cell": "in_a",
+              "portsReached": [
+                "out"
+              ],
+              "depthMin": 0
+            }
+          ],
+          "nets": [
+            "a"
+          ],
+          "boundary": {
+            "reached": [
+              {
+                "cell": "in_a",
+                "port": "out",
+                "why": "io"
+              }
+            ]
+          }
+        },
+        "total": 1,
+        "truncated": false,
+        "basis": {
+          "path": "reg_chain.djs",
+          "bytes": 961,
+          "parser": "graph.read+port-bfs"
+        },
+        "caveats": [
+          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）"
+        ]
+      }
+    },
+    {
+      "name": "寄存器链·depth=1（深度帽边界）",
+      "tool": "graph.cone",
+      "file": "reg_chain.djs",
+      "args": {
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "direction": "fanout",
+        "depth": 1
+      },
+      "expect": {
+        "ok": true,
+        "path": "reg_chain.djs",
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "direction": "fanout",
+        "cone": {
+          "cells": [
+            {
+              "cell": "in_a",
+              "portsReached": [
+                "out"
+              ],
+              "depthMin": 0
+            },
+            {
+              "cell": "d1",
+              "portsReached": [
+                "in"
+              ],
+              "depthMin": 1
+            }
+          ],
+          "nets": [
+            "a"
+          ],
+          "boundary": {
+            "reached": [
+              {
+                "cell": "d1",
+                "port": "in",
+                "why": "sequential"
+              }
+            ]
+          }
+        },
+        "total": 2,
+        "truncated": false,
+        "basis": {
+          "path": "reg_chain.djs",
+          "bytes": 961,
+          "parser": "graph.read+port-bfs"
+        },
+        "caveats": [
+          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）"
+        ]
+      }
+    },
+    {
+      "name": "半加器·fanout（纯组合全穿——a 驱两门）",
+      "tool": "graph.cone",
+      "file": "half_adder.djs",
+      "args": {
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "direction": "fanout"
+      },
+      "expect": {
+        "ok": true,
+        "path": "half_adder.djs",
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "direction": "fanout",
+        "cone": {
+          "cells": [
+            {
+              "cell": "in_a",
+              "portsReached": [
+                "out"
+              ],
+              "depthMin": 0
+            },
+            {
+              "cell": "and1",
+              "portsReached": [
+                "in1",
+                "out"
+              ],
+              "depthMin": 1
+            },
+            {
+              "cell": "xor1",
+              "portsReached": [
+                "in1",
+                "out"
+              ],
+              "depthMin": 1
+            },
+            {
+              "cell": "out_c",
+              "portsReached": [
+                "in"
+              ],
+              "depthMin": 3
+            },
+            {
+              "cell": "out_s",
+              "portsReached": [
+                "in"
+              ],
+              "depthMin": 3
+            }
+          ],
+          "nets": [
+            "a",
+            "c",
+            "s"
+          ],
+          "boundary": {
+            "reached": []
+          }
+        },
+        "total": 5,
+        "truncated": false,
+        "basis": {
+          "path": "half_adder.djs",
+          "bytes": 1396,
+          "parser": "graph.read+port-bfs"
+        },
+        "caveats": [
+          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）"
+        ]
+      }
+    },
+    {
+      "name": "半加器·fanin from out_s.in",
+      "tool": "graph.cone",
+      "file": "half_adder.djs",
+      "args": {
+        "from": {
+          "cell": "out_s",
+          "port": "in"
+        },
+        "direction": "fanin"
+      },
+      "expect": {
+        "ok": true,
+        "path": "half_adder.djs",
+        "from": {
+          "cell": "out_s",
+          "port": "in"
+        },
+        "direction": "fanin",
+        "cone": {
+          "cells": [
+            {
+              "cell": "out_s",
+              "portsReached": [
+                "in"
+              ],
+              "depthMin": 0
+            },
+            {
+              "cell": "xor1",
+              "portsReached": [
+                "in1",
+                "in2",
+                "out"
+              ],
+              "depthMin": 1
+            },
+            {
+              "cell": "in_a",
+              "portsReached": [
+                "out"
+              ],
+              "depthMin": 3
+            },
+            {
+              "cell": "in_b",
+              "portsReached": [
+                "out"
+              ],
+              "depthMin": 3
+            }
+          ],
+          "nets": [
+            "a",
+            "b",
+            "s"
+          ],
+          "boundary": {
+            "reached": []
+          }
+        },
+        "total": 4,
+        "truncated": false,
+        "basis": {
+          "path": "half_adder.djs",
+          "bytes": 1396,
+          "parser": "graph.read+port-bfs"
+        },
+        "caveats": [
+          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）"
+        ]
+      }
+    },
+    {
+      "name": "反向自证锚：from 幻影端口⇒BAD_ARGS",
+      "tool": "graph.cone",
+      "file": "reg_chain.djs",
+      "args": {
+        "from": {
+          "cell": "ghost",
+          "port": "out"
+        },
+        "direction": "fanout"
+      },
+      "expect": {
+        "__error": "GraphBadArgs",
+        "__msg": "from 端口不在图上：ghost::out（cell id/端口名以 graph.read 的 cells[].ports 为准——词表外的 cell 在 unknownPorts 里如实列着）"
+      }
+    }
+  ]
+}

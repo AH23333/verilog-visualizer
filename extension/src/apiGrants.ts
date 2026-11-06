@@ -22,7 +22,8 @@ export interface GrantsSnapshot {
   bound: Record<string, string[]>;
   /** 上一次载入的告警（fail-closed 之类都在这） */
   notes: string[];
-  /** 三态的第三态（R434／#204）：在场而读不动＝事实串，其余两态＝`null`（键名与桌面 `gates::grants_summary` 同套）。 */
+  /** 三态的第三态（R434／#204）：在场而读不动＝事实串，其余两态＝`null`（键名与桌面 `gates::grants_summary`
+   *  同套；⛔ `undefined`——JSON 里它会整颗键消失，两壳键集差一颗＝rpcReplyFaces 成对尺当场红）。 */
   readError: string | null;
 }
 

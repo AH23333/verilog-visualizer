@@ -5,49 +5,999 @@
   "_mcpKeys口径": "那两列＝R303 当场由 cargo 尺量出的**真打形状**（红一次把六颗一起念出来的那次读数），此后由那颗尺逐颗两向钉着：改回包⛔ 改名册＝它先红，改名册⛔ 改回包＝它也先红。⛔ 把它们当「扩展壳也该照这个改」的许可证——分岔的裁法在 `diverge`／`extras` 那两行里逐颗说。",
   "_extras口径": "sys.selfCheck 的 shell 与 contractMcpTools 是契约外且只在桌面回包中的键；扩展壳 selfCheck 不交 shell，不能拿 sys.getStatus 的 shell 字段来配。两颗目前由 extras 逐名登记，不是允许任意扩展回包的通例。成对尺将每工具基础与变体实际差集的并集与 extras/diverge 双向核对，过期或方向错误都报错。",
   "tools": [
-    { "id": "sys.listTools", "how": "bridge", "args": {}, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["apiVersion", "scope", "surfacesGlobal", "tools", "total"], "note": "目录本身（tools/list 走同一份名册）" },
-    { "id": "sys.readAudit", "how": "bridge", "args": {}, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["date", "exists", "file", "lines", "total"], "note": "读当日账；空工程＝exists:false 那一支也要有全部声明键" },
-    { "id": "sys.describeTool", "how": "bridge", "args": { "tool": "bindings.get" }, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["asked", "auditDate", "auditExists", "caller", "card", "contract", "gates", "recent", "ref", "tool"], "note": "深度 D1：一张卡说尽闸/账/契约；`card` 与 `contract` 两支都要在场" },
-    { "id": "sys.selfCheck", "how": "bridge", "args": {}, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["apiVersion", "audit", "caller", "contractMcpTools", "contractTools", "drift", "findings", "grants", "override", "registeredTools", "schemaVersion", "shell", "surfacesGlobal", "verdict"], "variants": [ { "tag": "probe", "args": { "probe": { "tool": "bindings.get", "args": { "doc": "" } } }, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["apiVersion", "audit", "caller", "contractMcpTools", "contractTools", "drift", "findings", "grants", "override", "probe", "registeredTools", "schemaVersion", "shell", "surfacesGlobal", "verdict"] } ], "note": "深度 D2；R301 收掉的就是这颗缺的 `schemaVersion`；R303 摘掉的是那颗⛔ 请求也恒在场的 `probe`（条件支＝请求了预演才有，缺席合法）；R306／#193 补上**请求了预演那一拍**（variants.probe）＝条件支在场时的形状也有人量" },
-    { "id": "bindings.get", "how": "bridge", "args": { "doc": "" }, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["bindings"], "note": "R301 收的第二颗：旧形交裸图，现包成 `{bindings:…}`" },
-    { "id": "circuits.list", "how": "bridge", "args": {}, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["circuits"], "note": "2026-11-04 §2.3 第一梯队 1/15：根表 circuits 段现读排序；桌面空根与扩展壳种子根同交 {circuits:[…]}（种子根 circuits:[]）" },
-    { "id": "res.listProject", "how": "bridge", "args": {}, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["files", "folders"], "note": "第一梯队 2/15：ProjectStore.collect 镜像（node_modules/点开头跳过、深 16、软链跳过、目录后序全量）；桌面空根 {files:[],folders:[]} ↔ 扩展壳种子根 files=[adder.v,top.v] 两颗，键集同" },
-    { "id": "res.listSandbox", "how": "bridge", "args": {}, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["files", "folders"], "note": "第一梯队 3/15：同一走树实体，域＝.djs；两翼种子/空根都交 {files:[],folders:[]}" },
-    { "id": "res.readProjectFile", "how": "bridge", "args": { "path": "top.v" }, "seed": [{ "rel": "top.v", "text": "module top; adder a1(); endmodule\n" }], "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["content", "path", "size"], "note": "第一梯队 4/15：三码归位与扩展壳逐字同句；desktop 翼靠 seed 打在真文件上（空根只能量 NOT_FOUND 支）；三档拒单由 res_read_project_file_* 行为格钉" },
-    { "id": "res.readBindingTables", "how": "bridge", "args": {}, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["chain", "droppedKeys", "truncated"], "note": "第一梯队 5/15：逐层原文＋单表帽（32KB/200 键）镜像；桌面空根交 exists:false 层、扩展壳种子根交 exists:true 层——顶层键集同；⚠ 分岔在册：桌面对 `..` 实参吃 BAD_ARGS（扩展壳此颗漏 sanitizeRel）" },
-    { "id": "compile.closure", "how": "bridge", "args": { "uri": "top.v" }, "seed": [{ "rel": "top.v", "text": "module top; adder a1(); endmodule\n" }, { "rel": "adder.v", "text": "module adder; endmodule\n" }, { "rel": ".verilogviz.json", "text": "{\"circuits\":[],\"bindings\":{\"top.v::a1\":\"adder.v\"}}" }], "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["bindingErrors", "files", "topModule"], "note": "第一梯队 6/15：buildClosure 全量镜像（bindingErrors 五族逐字）；两翼同种子——种子键是实例名 a1 而闭包查模块名 adder ⇒ 两翼同交一条 BINDING_MISSING（同一引擎同一判决，值也同），键集同；干净闭包/五族错误文案/ENTRY_UNREADABLE/子目录兜底名由 compile_closure_* 行为格钉" },
-    { "id": "bindings.explain", "how": "bridge", "args": { "doc": "top.v", "instance": "a1" }, "seed": [{ "rel": "top.v", "text": "module top; adder a1(); endmodule\n" }, { "rel": "adder.v", "text": "module adder; endmodule\n" }, { "rel": ".verilogviz.json", "text": "{\"circuits\":[],\"bindings\":{\"top.v::a1\":\"adder.v\"}}" }], "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["doc", "hint", "instance", "instances", "verdict"], "note": "第一梯队 7/15：逐层轨迹＋终点检查镜像；两翼同种子同交 NO_SUCH_INSTANCE 支（a1 是实例标签⛔ 是解析器眼里的模块名 adder），键集同；resolved/BINDING_MISSING/UNRESOLVED_RECORD/circuit-warn 各支由 bindings_explain_* 行为格钉" },
-    { "id": "bindings.audit", "how": "bridge", "args": { "doc": "top.v" }, "seed": [{ "rel": "top.v", "text": "module top; adder a1(); endmodule\n" }, { "rel": "adder.v", "text": "module adder; endmodule\n" }, { "rel": ".verilogviz.json", "text": "{\"circuits\":[],\"bindings\":{\"top.v::a1\":\"adder.v\"}}" }], "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["hits", "truncated", "unexpanded"], "note": "第一梯队 8/15：collectInstanceHitsFull 镜像（.v 支＝closure_job＋scan_defs）；两翼同种子：闭包查模块名 adder 无绑定 ⇒ 同名兜底命中 adder.v，两翼同交一颗 hit（值也同）；.djs BFS/打分/预算截断由 bindings_audit_* 行为格钉" },
-    { "id": "compile.hierarchy", "how": "bridge", "args": { "entry": "top.v" }, "seed": [{ "rel": "top.v", "text": "module top; adder a1(); endmodule\n" }, { "rel": "adder.v", "text": "module adder; endmodule\n" }, { "rel": ".verilogviz.json", "text": "{\"circuits\":[],\"bindings\":{\"top.v::a1\":\"adder.v\"}}" }], "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["depthCap", "entry", "nodes", "root", "total", "truncated"], "note": "第一梯队 9/15：hierInstancesOf 镜像＋带行号实例解析＋64KB 二分截；两翼同种子同交一颗 adder 节点（同名索引命中），键集同；环守卫/绑定权威/深度帽/行号由 compile_hierarchy_* 行为格钉" },
-    { "id": "project.doctor", "how": "bridge", "args": {}, "seed": [{ "rel": "top.v", "text": "module top; adder a1(); endmodule\n" }, { "rel": "adder.v", "text": "module adder; endmodule\n" }, { "rel": ".verilogviz.json", "text": "{\"circuits\":[],\"bindings\":{\"top.v::a1\":\"adder.v\"}}" }], "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["bindings", "closure", "files", "infoSuppressed", "probe", "tables", "total", "verdicts"], "note": "第一梯队 10/15：聚合层镜像（missing＝instance_hits_full 共享内核／unresolved＝bindings_chain 逐条现核／tables 逐层原文 parse／probe＝gates::probe）；两翼同种子：closure 同交零编译会话支（桌面无 lastJobInfo 内存态＝扩展壳没跑过编译那支，同支同形如实，⛔ 造假句柄）；B1-B5/I0-I1 聚合排序、deep 收展、128KB 二分截由 project_doctor_* 行为格钉" },
-    { "id": "sys.ping", "how": "bridge", "args": {}, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["activation", "alive", "bridge"], "note": "第一梯队 11/15：活体探针上桌——同时是两壳互探的握手挑战（扩展壳 probePipe D9 打的就是这颗，桌面臂上桌后它不再吃 NOT_REGISTERED 信封而吃正经 ok:true）；两翼值域分岔在册：activation.checkpoints 扩展壳＝真里程碑账、桌面恒 []（无 VS Code 式分段账，done:true＝桥能应答即宿主已起＝如实），bridge 台架两翼都 listening:false；形状键集同。LISTENING/CONNS/YIELDED 三颗原子账由 sys_ping_reports_honest_bridge_state 行为格钉" },
-    { "id": "sys.getStatus", "how": "bridge", "args": {}, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["activation", "apiVersion", "bridge", "contractTools", "lastCompile", "openDocs", "projectRoot", "registeredTools", "surfacesGlobal"], "note": "第一梯队 12/15：10 键全产。两翼值域分岔在册（值不同键同）：registeredTools 各报各的册（扩展壳全册 vs 桌面在册 24）、activation.checkpoints 桌面恒 []（无 VS Code 式分段账）、openDocs 桌面台架 []（BridgeHost::current_doc 读面＝单文档壳 0/1 颗，dirty:false＝即改即落盘的实话；TauriHost 那条 State 读取归 §6 真机点验）、lastCompile 两翼同交 null（零编译会话支）。activation/bridge 与 sys.ping 同一颗产地（activation_face/bridge_face）" },
-    { "id": "sys.ctxSnapshot", "how": "bridge", "args": {}, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["activeEditor", "activeSandboxDoc", "compilePanel", "lastTextUri", "openDocs", "visibleTabs"], "note": "第一梯队 13/15：6 键全产。两翼值域分岔在册：桌面无文本编辑器/页签组/编译面板 ⇒ activeEditor/lastTextUri 恒 null、visibleTabs 恒 []、compilePanel 恒 {open:false,lastJob:null}（「全字段可 null，null 也是真话」＝契约自述的合法支）；activeSandboxDoc/openDocs＝current_doc 读面（台架两翼都 null/[]；.djs 支的 role 两格由 sys_ctx_snapshot_* 行为格钉）" },
-    { "id": "res.parseFile", "how": "bridge", "args": { "path": "top.v" }, "seed": [{ "rel": "top.v", "text": "module top; adder a1(); endmodule\n" }, { "rel": "adder.v", "text": "module adder; endmodule\n" }, { "rel": ".verilogviz.json", "text": "{\"circuits\":[],\"bindings\":{\"top.v::a1\":\"adder.v\"}}" }], "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["bytes", "divergence", "kind", "parsers", "path", "primitivesIgnored"], "note": "第一梯队 14/15：main 栏＝主仓解析器手写回溯镜像（⛔ regex crate），由 shared/verilogParseMainFixtures.json 12 案成对钉（vitest parseMain.test.ts × cargo parse_main_fixture_parity）；两翼同种子同交 verilog 支（键集同）；.djs 支两格/NOT_FOUND/BAD_EXT/256KB 折半帽由 res_parse_file_* 行为格钉" },
-    { "id": "graph.read", "how": "bridge", "args": { "path": "half.djs" }, "seed": [{ "rel": "half.djs", "text": "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"xor1\",\"type\":\"Xor\",\"bits\":1,\"inputs\":2,\"position\":{\"x\":100,\"y\":30}},{\"id\":\"out_s\",\"type\":\"Output\",\"bits\":1,\"net\":\"s\",\"order\":1,\"position\":{\"x\":200,\"y\":30}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"xor1\",\"port\":\"in1\"}},{\"id\":\"w2\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"xor1\",\"port\":\"out\"},\"target\":{\"id\":\"out_s\",\"port\":\"in\"},\"netname\":\"s\"}]}" }], "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["basis", "bytes", "cells", "nets", "ok", "path", "subcircuits", "total", "truncated", "unknownPorts"], "note": "第一梯队 15/15＝契约第 65 颗（同批加行，两壳同臂）：内核＝shared/graphModel.ts × Rust 镜像 protocol::graph_read_reply，黄金样例对拍＝cargo graph_read_fixture_parity × vitest graphModel.test.ts（同一份 graphReadFixtures.json＋tests/golden/graph-read/*.djs）；两翼同种子同交 3 cells/2 nets（键集同）；expand 三档/include/帽/四支拒单由 graph_read_* 行为格钉" },
-    { "id": "fs.writeTextFile", "how": "bridge", "args": { "uri": "r306-face.v", "content": "module r306_face; endmodule" }, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["bytes", "created", "replacedBytes", "snapshot", "uri"], "note": "R306／#193：从 direct 升 bridge——桌面翼改走台架宿主 FacesHost（审批预置点头，`write_tool` 接生产 `write_text_tool`）＝闸与信封那一跳都进射程；扩展壳同翼在 twoShellReplyFaces ② 真打同一行 wire（`modalChoice` 预置「允许」）——两翼同层，键集成对这一维补上。2026-11-05 消账两颗：① overwrite 类型声明两壳补齐（P1·D1，mcpArgTypes 册钉着）；② 方向 A（用户拍板）：桌面摘「已在盘上不带 overwrite:true＝拒」，与扩展壳 2026-11-04 摘闸对齐——覆写前自动留版可回退（快照槽非空由 protocol 翻判格钉），旧的两壳两脸从此同形" },
-    { "id": "bindings.materialize", "how": "bridge", "args": { "doc": "top.v" }, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["done"], "note": "R407/W3 步②上桌、步⑥成对：两翼同打 `{doc:'top.v'}`——桌面 FacesHost 空根（闭包读不到该文档⇒ done:[]）与扩展壳种子根（该绑定已录⇒ done:[]，已录⛔ 动）交同形 `{done:[]}`；非空固化行为由 protocol.rs 的 materialize_tests 六颗＋shared/parseLiteFixtures.json 成对夹具钉" },
-    { "id": "host.copyToSandbox", "how": "excluded", "extPair": false, "pairWhy": "当前 FacesHost 未接桌面 AppHandle/State 写臂；扩展壳已有 extensionHost 的 rpc 行为测试，但本档未成对", "why": "桌面 copy_to_sandbox 写后调用 push_siblings；当前测试宿主未提供这条路径，不代表该工具无法单测", "pinned": "string[]：extensionHost 的 copyToSandbox rpc 测试断言返回数组并读回文件；桌面生产 copy_to_sandbox 返回 json!(written)，本档未直调该 AppHandle 入口验证回包" },
-    { "id": "host.importLegacyData", "how": "excluded", "extPair": false, "pairWhy": "当前 FacesHost 未接桌面导入及 siblings 推送路径；扩展壳 rpc 行为翼已有，桥面尚未成对", "why": "桌面 import_legacy 依赖 AppHandle/State；不能把扩展壳 X18 的测试记成桌面入口已验证", "pinned": "string[]：extensionHost 的 importLegacyData 与 X18 测试真打 rpc 并读回身份绑定表；桌面生产 import_legacy 返回 json!(written)，本档未直调该入口" },
-    { "id": "host.setDocBindings", "how": "excluded", "extPair": false, "pairWhy": "当前 FacesHost 未接桌面写表及 bindingsWritten 广播路径；扩展壳 rpc 返回值已有行为断言，桥面尚未成对", "why": "桌面 set_doc_bindings 经过 write_doc_table 的 AppHandle/State 路径；本档尚未提供该宿主依赖", "pinned": "仍为 string：extensionHost 的 setDocBindings rpc 测试断言根相对表名和无名文档空串；cargo binding_table_write_success_leaves_a_real_table 验 put_bindings_in_dir 落盘，不是 write_doc_table 入口回包测试" },
-    { "id": "host.saveExportFile", "how": "excluded", "extPair": false, "pairWhy": "扩展壳 agent 臂不弹另存框且已有行为测试；当前缺桌面 save_export 的 AppHandle/State 测试翼，不是两壳都必须弹真窗", "why": "当前 FacesHost 未接 save_export；其中 .djs 分支还会推 siblings", "pinned": "savedAs/cancelled/snapshot：extensionHost 的 AGENT／HUMAN 两臂断言回包与对话框次数，snapshotSeams 的覆盖导出验证回包版号与盘上槽号；不据此声称桌面桥已成对" },
-    { "id": "sys.exec", "how": "excluded", "extPair": false, "pairWhy": "当前 FacesHost 未接进程执行写臂；现有受控进程行为测试不等于本档同 wire 成对", "why": "排除的是当前成对宿主未承接的路径，不是禁止在单测中运行受控进程或预置审批", "pinned": "extensionHost 的 sys.exec 行为格与 cargo sys_exec_* 覆盖受控进程及闸/账；rollbackFacts 夹具核回退点事实。本档不宣称这些测试已逐键配齐两壳回包" },
-    { "id": "circuits.toggle", "how": "bridge", "args": { "uri": "half.djs" }, "seed": [{ "rel": "half.djs", "text": "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"xor1\",\"type\":\"Xor\",\"bits\":1,\"inputs\":2,\"position\":{\"x\":100,\"y\":30}},{\"id\":\"out_s\",\"type\":\"Output\",\"bits\":1,\"net\":\"s\",\"order\":1,\"position\":{\"x\":200,\"y\":30}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"xor1\",\"port\":\"in1\"}},{\"id\":\"w2\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"xor1\",\"port\":\"out\"},\"target\":{\"id\":\"out_s\",\"port\":\"in\"},\"netname\":\"s\"}]}" }], "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["isCircuit"], "note": "2026-11-04 §2.3 第二梯队 1/13（写面首颗）：根表 circuits（契约「名单」）与桌面自家 roles（画布消费那本）一颗动作两本同翻——why 见 protocol::circuits_toggle_at 头上。两翼同种子同交 {isCircuit:true}（part→circuit 那一翻）。⚠ 桌面收紧两处在册：只认在盘 .djs（扩展壳 togglePartRole 不拦源码/幻影名＝它侧松弛，行为格钉拒单）；uri 焊死工程内（这颗无工程外面，三档⛔ 消费）。双翻一致性/翻回环/三格拒单由 circuits_toggle_* 行为格钉" },
-    { "id": "bindings.set", "how": "bridge", "args": { "celltype": "adder", "part": "adder.v" }, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["dir", "file", "ok"], "note": "第二梯队 2/13：扩展壳 setBindingInDir 镜像——part 空值＝删键／非空按层相对化（normalize_part_name→layer_value 同一对主人）／表缺席照建（删不在场的键也建空表，镜像照收）；两翼同交 {ok,dir,file}。桌面收紧一处在册：dir 踩跳目录集当场拒。层相对化/三态删键/建空表/拒单由 bindings_set_* 行为格钉" },
-    { "id": "bindings.complete", "how": "bridge", "args": { "doc": "top.v" }, "seed": [{ "rel": "top.v", "text": "module top; adder a1(); endmodule\n" }, { "rel": "adder.v", "text": "module adder; endmodule\n" }, { "rel": ".verilogviz.json", "text": "{\"circuits\":[],\"bindings\":{}}" }], "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["hits", "written"], "note": "第二梯队 3/13：扫描＝instance_hits_full（audit 同尺）＋落表＝complete_from_hits_at（completeFromHits 镜像：已录⛔覆写按各宿主自身目录链查／零张＝零写）。两翼键集同交 {written,hits}；支面分岔在册——桌面种子档 bindings:{} 走真写支（written 一颗），扩展壳共享机的 'top.v::a1' 已录键盖不住模块名 'adder' ⇒ 也走真写（两翼各写各的串，值域由各自行为格钉，本档只钉键集同形）。真写/零写/拒单由 bindings_complete_* 行为格钉" },
-    { "id": "compile.completeBindings", "how": "bridge", "args": { "doc": "top.v" }, "seed": [{ "rel": "top.v", "text": "module top; adder a1(); endmodule\n" }, { "rel": "adder.v", "text": "module adder; endmodule\n" }, { "rel": ".verilogviz.json", "text": "{\"circuits\":[],\"bindings\":{}}" }], "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["doc", "scanned", "truncated", "unexpanded", "written"], "note": "第二梯队 4/13：与 bindings.complete 同一组装，差 hits 预取支＋truncated/unexpanded 回包（truncated＝布尔＝unexpanded>0，R196 同名异型在册）。两翼同种子同交五键。预取支/空数组照扫/已录⛔覆写/拒单由 compile_complete_bindings_* 行为格钉；truncated 真截断支（300 宿主预算耗尽）两壳都不在单测造 300 颗假宿主——预算语义由 bindings_audit_* 格钉、映射一行由代码审" },
-    { "id": "fs.rename", "how": "bridge", "args": { "uri": "ren.djs", "newName": "ren2.djs" }, "uriProduct": true, "seed": [{ "rel": "ren.djs", "text": "{\"cells\":[]}" }], "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["ok", "uri"], "note": "第二梯队 5/13（三档首颗真消费）：renameEntry 镜像——同目录改名＋全表层随迁（migrate_file_ref/migrate_prefix＋桌面 roles 跟键）。两翼同种子同交 {ok:true,uri}（uri 绝对斜杠形，各根各值——本档钉键不钉值）。专用种子 ren.djs＝⛔ 撞别的格的共享档（改名是变异）。三档×边界×随迁的行为矩阵由 fs_rename_* 行为格钉（含审计回放断言）" },
-    { "id": "fs.move", "how": "bridge", "args": { "src": "mv.v", "destDir": "mvlib" }, "seed": [{ "rel": "mv.v", "text": "module mv; endmodule\n" }, { "rel": "mvlib/.keep", "text": "" }], "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["uri"], "note": "第二梯队 6/13：moveToFile 镜像——(n) 去重／自环拒／原地 no-op／随迁两颗都内才跑。两翼同种子同交 {uri}（产物绝对斜杠形）。种子里那颗 mvlib/.keep＝给目标目录占位（⛔ 隐式建夹）。去重/自环/no-op/随迁/三档由 fs_move_* 行为格钉" },
-    { "id": "fs.delete", "how": "bridge", "args": { "uri": "del.v" }, "seed": [{ "rel": "del.v", "text": "module del; endmodule\n" }], "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["ok", "snapshot"], "note": "第二梯队 7/13：deleteEntry＋降级预检镜像。两翼同种子同交 {ok,snapshot}（槽号各根各值）。在册分岔三处（名册注释全文）：桌面永久删＋快照兜底（无回收站 API）／工程外不留版（snapshot 恒 null）／降级原因串桌面自产措辞。降级卡（warn 行）/快照槽/随迁清/三档由 fs_delete_* 行为格钉" },
-    { "id": "fs.duplicateFile", "how": "bridge", "args": { "uri": "dup.v" }, "uriProduct": true, "seed": [{ "rel": "dup.v", "text": "module dup; endmodule\n" }], "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["ok", "uri"], "note": "第二梯队 8/13：duplicateFile 镜像——同目录 (n) 去重拷，副本角色不随（roles ⛔ 跟拷）。两翼同种子同交 {ok,uri}（副本名带 (n)，各根各值）。在册分岔：工程外副本不写层表/roles。去重/拒目录/三档（非破坏 auto 直做）由 fs_duplicate_file_* 行为格钉" },
-    { "id": "fs.duplicateFolder", "how": "bridge", "args": { "uri": "dupf" }, "uriProduct": true, "seed": [{ "rel": "dupf/p.djs", "text": "{\"cells\":[]}" }, { "rel": "dupf/sub/q.v", "text": "module q; endmodule\n" }], "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["ok", "uri"], "note": "第二梯队 9/13：duplicateFolder 镜像——`x 副本 (n)` 去重递归拷（文件夹族口语形，⛔ `(2)` 形）＋副本含 .djs 落副本层表（缺席才建 ⛔ 覆盖）。两翼同种子同交 {ok,uri}（副本名带 `副本 (n)`，各根各值）。在册分岔：工程外副本不落层表（工程内的账）。去重/落表/拒文件/三档（非破坏 auto 直做）由 fs_duplicate_folder_* 行为格钉" },
-    { "id": "fs.createFile", "how": "bridge", "args": { "name": "mk", "kind": "sandbox" }, "uriProduct": true, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["uri"], "note": "第二梯队 10/13：createVerilogFile/createSandboxFile 镜像——消毒/补后缀/(n) 去重/最小模板逐字/沙盒支 ensureDirMeta。契约脸 {uri}（⛔ ok 键）。新建型⛔ 种子（案间摘种循环里 mk.djs 不在名册＝不串味）。在册：kind 枚举外值两壳同形静默走 verilog 支；工程外落点不落层表。模板/去重/落表/拒单/三档由 fs_create_file_* 行为格钉" },
-    { "id": "fs.createFolder", "how": "bridge", "args": { "name": "mkf/sub" }, "uriProduct": true, "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["uri"], "note": "第二梯队 11/13：createFolder 镜像——段级消毒（`..` 摘走）＋幂等递归建。契约脸 {uri}（⛔ ok 键）。新建型⛔ 种子。在册：文件占名＝HANDLER_ERROR（create_dir_all 原话）。消毒/幂等/拒单/三档由 fs_create_folder_* 行为格钉" },
-    { "id": "fs.import", "how": "bridge", "args": { "destDir": "imp", "sources": ["imp/seed.v"] }, "seed": [{ "rel": "imp/.keep", "text": "" }, { "rel": "imp/seed.v", "text": "module imp; endmodule\n" }], "extPair": true, "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["skipped", "written"], "note": "第二梯队 12/13：importFromUris 镜像——域过滤/(n) 去重/.djs 落表；只判 destDir（sources 天然在外⛔ 过闸）。两翼同种子同交 {written,skipped}（源在册内 seed.v→destDir 已有它＝顺延 seed (2).v，根相对值两壳逐字同）。在册：⛔ 跳目录闸（正本无此查）；destDir/源不在＝HANDLER_ERROR（⛔ 发明 NOT_FOUND）；csv 容错支闸后死路。过滤/去重/落表/拒单/三档由 fs_import_* 行为格钉" },
-    { "id": "compile.compileAndShow", "how": "bridge", "args": { "path": "top.v" }, "seed": [{ "rel": "top.v", "text": "module top; adder a1(); endmodule\n" }], "extPair": false, "pairWhy": "扩展壳翼的 compileRunner＝ensurePanel（真 webview 面板）＋闭包编译＋推送画布，台架 stub 没有这一层运行期——⛔ 假臂。两壳真正共享的判据＝BAD_ARGS 形状判（relOrBadArgs ⇔ api_rel，同一张 pathFixtures 钉）＋via:'path' 回包脸（桌面翼本条目自打）；画布首帧编译属画布域（IdeShell/CanvasApp 已有自己的主）。行为矩阵（缺 path 诚实拒/形状闸/不预检推画布）由 compile_and_show_* 行为格钉", "mcpEnvelope": ["id", "ok", "result"], "mcpKeys": ["via"], "note": "第二梯队 13/13（收尾）：推 SPA 开编译画布（ideOpen push→ideBus 换格）。回包脸 {via:'path'}。在册：缺 path＝BAD_ARGS（桌面读不到活动编辑器，⛔ 拿 current_doc 猜）；后缀/在场不预检（两壳同脸）" }
+    {
+      "id": "sys.listTools",
+      "how": "bridge",
+      "args": {},
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "apiVersion",
+        "scope",
+        "surfacesGlobal",
+        "tools",
+        "total"
+      ],
+      "note": "目录本身（tools/list 走同一份名册）"
+    },
+    {
+      "id": "sys.readAudit",
+      "how": "bridge",
+      "args": {},
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "date",
+        "exists",
+        "file",
+        "lines",
+        "total"
+      ],
+      "note": "读当日账；空工程＝exists:false 那一支也要有全部声明键"
+    },
+    {
+      "id": "sys.describeTool",
+      "how": "bridge",
+      "args": {
+        "tool": "bindings.get"
+      },
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "asked",
+        "auditDate",
+        "auditExists",
+        "caller",
+        "card",
+        "contract",
+        "gates",
+        "recent",
+        "ref",
+        "tool"
+      ],
+      "note": "深度 D1：一张卡说尽闸/账/契约；`card` 与 `contract` 两支都要在场"
+    },
+    {
+      "id": "sys.selfCheck",
+      "how": "bridge",
+      "args": {},
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "apiVersion",
+        "audit",
+        "caller",
+        "contractMcpTools",
+        "contractTools",
+        "drift",
+        "findings",
+        "grants",
+        "override",
+        "registeredTools",
+        "schemaVersion",
+        "shell",
+        "surfacesGlobal",
+        "verdict"
+      ],
+      "variants": [
+        {
+          "tag": "probe",
+          "args": {
+            "probe": {
+              "tool": "bindings.get",
+              "args": {
+                "doc": ""
+              }
+            }
+          },
+          "mcpEnvelope": [
+            "id",
+            "ok",
+            "result"
+          ],
+          "mcpKeys": [
+            "apiVersion",
+            "audit",
+            "caller",
+            "contractMcpTools",
+            "contractTools",
+            "drift",
+            "findings",
+            "grants",
+            "override",
+            "probe",
+            "registeredTools",
+            "schemaVersion",
+            "shell",
+            "surfacesGlobal",
+            "verdict"
+          ]
+        }
+      ],
+      "note": "深度 D2；R301 收掉的就是这颗缺的 `schemaVersion`；R303 摘掉的是那颗⛔ 请求也恒在场的 `probe`（条件支＝请求了预演才有，缺席合法）；R306／#193 补上**请求了预演那一拍**（variants.probe）＝条件支在场时的形状也有人量"
+    },
+    {
+      "id": "bindings.get",
+      "how": "bridge",
+      "args": {
+        "doc": ""
+      },
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "bindings"
+      ],
+      "note": "R301 收的第二颗：旧形交裸图，现包成 `{bindings:…}`"
+    },
+    {
+      "id": "circuits.list",
+      "how": "bridge",
+      "args": {},
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "circuits"
+      ],
+      "note": "2026-11-04 §2.3 第一梯队 1/15：根表 circuits 段现读排序；桌面空根与扩展壳种子根同交 {circuits:[…]}（种子根 circuits:[]）"
+    },
+    {
+      "id": "res.listProject",
+      "how": "bridge",
+      "args": {},
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "files",
+        "folders"
+      ],
+      "note": "第一梯队 2/15：ProjectStore.collect 镜像（node_modules/点开头跳过、深 16、软链跳过、目录后序全量）；桌面空根 {files:[],folders:[]} ↔ 扩展壳种子根 files=[adder.v,top.v] 两颗，键集同"
+    },
+    {
+      "id": "res.listSandbox",
+      "how": "bridge",
+      "args": {},
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "files",
+        "folders"
+      ],
+      "note": "第一梯队 3/15：同一走树实体，域＝.djs；两翼种子/空根都交 {files:[],folders:[]}"
+    },
+    {
+      "id": "res.readProjectFile",
+      "how": "bridge",
+      "args": {
+        "path": "top.v"
+      },
+      "seed": [
+        {
+          "rel": "top.v",
+          "text": "module top; adder a1(); endmodule\n"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "content",
+        "path",
+        "size"
+      ],
+      "note": "第一梯队 4/15：三码归位与扩展壳逐字同句；desktop 翼靠 seed 打在真文件上（空根只能量 NOT_FOUND 支）；三档拒单由 res_read_project_file_* 行为格钉"
+    },
+    {
+      "id": "res.readBindingTables",
+      "how": "bridge",
+      "args": {},
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "chain",
+        "droppedKeys",
+        "truncated"
+      ],
+      "note": "第一梯队 5/15：逐层原文＋单表帽（32KB/200 键）镜像；桌面空根交 exists:false 层、扩展壳种子根交 exists:true 层——顶层键集同；⚠ 分岔在册：桌面对 `..` 实参吃 BAD_ARGS（扩展壳此颗漏 sanitizeRel）"
+    },
+    {
+      "id": "compile.closure",
+      "how": "bridge",
+      "args": {
+        "uri": "top.v"
+      },
+      "seed": [
+        {
+          "rel": "top.v",
+          "text": "module top; adder a1(); endmodule\n"
+        },
+        {
+          "rel": "adder.v",
+          "text": "module adder; endmodule\n"
+        },
+        {
+          "rel": ".verilogviz.json",
+          "text": "{\"circuits\":[],\"bindings\":{\"top.v::a1\":\"adder.v\"}}"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "bindingErrors",
+        "files",
+        "topModule"
+      ],
+      "note": "第一梯队 6/15：buildClosure 全量镜像（bindingErrors 五族逐字）；两翼同种子——种子键是实例名 a1 而闭包查模块名 adder ⇒ 两翼同交一条 BINDING_MISSING（同一引擎同一判决，值也同），键集同；干净闭包/五族错误文案/ENTRY_UNREADABLE/子目录兜底名由 compile_closure_* 行为格钉"
+    },
+    {
+      "id": "bindings.explain",
+      "how": "bridge",
+      "args": {
+        "doc": "top.v",
+        "instance": "a1"
+      },
+      "seed": [
+        {
+          "rel": "top.v",
+          "text": "module top; adder a1(); endmodule\n"
+        },
+        {
+          "rel": "adder.v",
+          "text": "module adder; endmodule\n"
+        },
+        {
+          "rel": ".verilogviz.json",
+          "text": "{\"circuits\":[],\"bindings\":{\"top.v::a1\":\"adder.v\"}}"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "doc",
+        "hint",
+        "instance",
+        "instances",
+        "verdict"
+      ],
+      "note": "第一梯队 7/15：逐层轨迹＋终点检查镜像；两翼同种子同交 NO_SUCH_INSTANCE 支（a1 是实例标签⛔ 是解析器眼里的模块名 adder），键集同；resolved/BINDING_MISSING/UNRESOLVED_RECORD/circuit-warn 各支由 bindings_explain_* 行为格钉"
+    },
+    {
+      "id": "bindings.audit",
+      "how": "bridge",
+      "args": {
+        "doc": "top.v"
+      },
+      "seed": [
+        {
+          "rel": "top.v",
+          "text": "module top; adder a1(); endmodule\n"
+        },
+        {
+          "rel": "adder.v",
+          "text": "module adder; endmodule\n"
+        },
+        {
+          "rel": ".verilogviz.json",
+          "text": "{\"circuits\":[],\"bindings\":{\"top.v::a1\":\"adder.v\"}}"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "hits",
+        "truncated",
+        "unexpanded"
+      ],
+      "note": "第一梯队 8/15：collectInstanceHitsFull 镜像（.v 支＝closure_job＋scan_defs）；两翼同种子：闭包查模块名 adder 无绑定 ⇒ 同名兜底命中 adder.v，两翼同交一颗 hit（值也同）；.djs BFS/打分/预算截断由 bindings_audit_* 行为格钉"
+    },
+    {
+      "id": "compile.hierarchy",
+      "how": "bridge",
+      "args": {
+        "entry": "top.v"
+      },
+      "seed": [
+        {
+          "rel": "top.v",
+          "text": "module top; adder a1(); endmodule\n"
+        },
+        {
+          "rel": "adder.v",
+          "text": "module adder; endmodule\n"
+        },
+        {
+          "rel": ".verilogviz.json",
+          "text": "{\"circuits\":[],\"bindings\":{\"top.v::a1\":\"adder.v\"}}"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "depthCap",
+        "entry",
+        "nodes",
+        "root",
+        "total",
+        "truncated"
+      ],
+      "note": "第一梯队 9/15：hierInstancesOf 镜像＋带行号实例解析＋64KB 二分截；两翼同种子同交一颗 adder 节点（同名索引命中），键集同；环守卫/绑定权威/深度帽/行号由 compile_hierarchy_* 行为格钉"
+    },
+    {
+      "id": "project.doctor",
+      "how": "bridge",
+      "args": {},
+      "seed": [
+        {
+          "rel": "top.v",
+          "text": "module top; adder a1(); endmodule\n"
+        },
+        {
+          "rel": "adder.v",
+          "text": "module adder; endmodule\n"
+        },
+        {
+          "rel": ".verilogviz.json",
+          "text": "{\"circuits\":[],\"bindings\":{\"top.v::a1\":\"adder.v\"}}"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "bindings",
+        "closure",
+        "files",
+        "infoSuppressed",
+        "probe",
+        "tables",
+        "total",
+        "verdicts"
+      ],
+      "note": "第一梯队 10/15：聚合层镜像（missing＝instance_hits_full 共享内核／unresolved＝bindings_chain 逐条现核／tables 逐层原文 parse／probe＝gates::probe）；两翼同种子：closure 同交零编译会话支（桌面无 lastJobInfo 内存态＝扩展壳没跑过编译那支，同支同形如实，⛔ 造假句柄）；B1-B5/I0-I1 聚合排序、deep 收展、128KB 二分截由 project_doctor_* 行为格钉"
+    },
+    {
+      "id": "sys.ping",
+      "how": "bridge",
+      "args": {},
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "activation",
+        "alive",
+        "bridge"
+      ],
+      "note": "第一梯队 11/15：活体探针上桌——同时是两壳互探的握手挑战（扩展壳 probePipe D9 打的就是这颗，桌面臂上桌后它不再吃 NOT_REGISTERED 信封而吃正经 ok:true）；两翼值域分岔在册：activation.checkpoints 扩展壳＝真里程碑账、桌面恒 []（无 VS Code 式分段账，done:true＝桥能应答即宿主已起＝如实），bridge 台架两翼都 listening:false；形状键集同。LISTENING/CONNS/YIELDED 三颗原子账由 sys_ping_reports_honest_bridge_state 行为格钉"
+    },
+    {
+      "id": "sys.getStatus",
+      "how": "bridge",
+      "args": {},
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "activation",
+        "apiVersion",
+        "bridge",
+        "contractTools",
+        "lastCompile",
+        "openDocs",
+        "projectRoot",
+        "registeredTools",
+        "surfacesGlobal"
+      ],
+      "note": "第一梯队 12/15：10 键全产。两翼值域分岔在册（值不同键同）：registeredTools 各报各的册（扩展壳全册 vs 桌面在册 24）、activation.checkpoints 桌面恒 []（无 VS Code 式分段账）、openDocs 桌面台架 []（BridgeHost::current_doc 读面＝单文档壳 0/1 颗，dirty:false＝即改即落盘的实话；TauriHost 那条 State 读取归 §6 真机点验）、lastCompile 两翼同交 null（零编译会话支）。activation/bridge 与 sys.ping 同一颗产地（activation_face/bridge_face）"
+    },
+    {
+      "id": "sys.ctxSnapshot",
+      "how": "bridge",
+      "args": {},
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "activeEditor",
+        "activeSandboxDoc",
+        "compilePanel",
+        "lastTextUri",
+        "openDocs",
+        "visibleTabs"
+      ],
+      "note": "第一梯队 13/15：6 键全产。两翼值域分岔在册：桌面无文本编辑器/页签组/编译面板 ⇒ activeEditor/lastTextUri 恒 null、visibleTabs 恒 []、compilePanel 恒 {open:false,lastJob:null}（「全字段可 null，null 也是真话」＝契约自述的合法支）；activeSandboxDoc/openDocs＝current_doc 读面（台架两翼都 null/[]；.djs 支的 role 两格由 sys_ctx_snapshot_* 行为格钉）"
+    },
+    {
+      "id": "res.parseFile",
+      "how": "bridge",
+      "args": {
+        "path": "top.v"
+      },
+      "seed": [
+        {
+          "rel": "top.v",
+          "text": "module top; adder a1(); endmodule\n"
+        },
+        {
+          "rel": "adder.v",
+          "text": "module adder; endmodule\n"
+        },
+        {
+          "rel": ".verilogviz.json",
+          "text": "{\"circuits\":[],\"bindings\":{\"top.v::a1\":\"adder.v\"}}"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "bytes",
+        "divergence",
+        "kind",
+        "parsers",
+        "path",
+        "primitivesIgnored"
+      ],
+      "note": "第一梯队 14/15：main 栏＝主仓解析器手写回溯镜像（⛔ regex crate），由 shared/verilogParseMainFixtures.json 12 案成对钉（vitest parseMain.test.ts × cargo parse_main_fixture_parity）；两翼同种子同交 verilog 支（键集同）；.djs 支两格/NOT_FOUND/BAD_EXT/256KB 折半帽由 res_parse_file_* 行为格钉"
+    },
+    {
+      "id": "graph.read",
+      "how": "bridge",
+      "args": {
+        "path": "half.djs"
+      },
+      "seed": [
+        {
+          "rel": "half.djs",
+          "text": "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"xor1\",\"type\":\"Xor\",\"bits\":1,\"inputs\":2,\"position\":{\"x\":100,\"y\":30}},{\"id\":\"out_s\",\"type\":\"Output\",\"bits\":1,\"net\":\"s\",\"order\":1,\"position\":{\"x\":200,\"y\":30}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"xor1\",\"port\":\"in1\"}},{\"id\":\"w2\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"xor1\",\"port\":\"out\"},\"target\":{\"id\":\"out_s\",\"port\":\"in\"},\"netname\":\"s\"}]}"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "basis",
+        "bytes",
+        "cells",
+        "nets",
+        "ok",
+        "path",
+        "subcircuits",
+        "total",
+        "truncated",
+        "unknownPorts"
+      ],
+      "note": "第一梯队 15/15＝契约第 65 颗（同批加行，两壳同臂）：内核＝shared/graphModel.ts × Rust 镜像 protocol::graph_read_reply，黄金样例对拍＝cargo graph_read_fixture_parity × vitest graphModel.test.ts（同一份 graphReadFixtures.json＋tests/golden/graph-read/*.djs）；两翼同种子同交 3 cells/2 nets（键集同）；expand 三档/include/帽/四支拒单由 graph_read_* 行为格钉"
+    },
+    {
+      "id": "fs.writeTextFile",
+      "how": "bridge",
+      "args": {
+        "uri": "r306-face.v",
+        "content": "module r306_face; endmodule"
+      },
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "bytes",
+        "created",
+        "replacedBytes",
+        "snapshot",
+        "uri"
+      ],
+      "note": "R306／#193：从 direct 升 bridge——桌面翼改走台架宿主 FacesHost（审批预置点头，`write_tool` 接生产 `write_text_tool`）＝闸与信封那一跳都进射程；扩展壳同翼在 twoShellReplyFaces ② 真打同一行 wire（`modalChoice` 预置「允许」）——两翼同层，键集成对这一维补上。2026-11-05 消账两颗：① overwrite 类型声明两壳补齐（P1·D1，mcpArgTypes 册钉着）；② 方向 A（用户拍板）：桌面摘「已在盘上不带 overwrite:true＝拒」，与扩展壳 2026-11-04 摘闸对齐——覆写前自动留版可回退（快照槽非空由 protocol 翻判格钉），旧的两壳两脸从此同形"
+    },
+    {
+      "id": "bindings.materialize",
+      "how": "bridge",
+      "args": {
+        "doc": "top.v"
+      },
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "done"
+      ],
+      "note": "R407/W3 步②上桌、步⑥成对：两翼同打 `{doc:'top.v'}`——桌面 FacesHost 空根（闭包读不到该文档⇒ done:[]）与扩展壳种子根（该绑定已录⇒ done:[]，已录⛔ 动）交同形 `{done:[]}`；非空固化行为由 protocol.rs 的 materialize_tests 六颗＋shared/parseLiteFixtures.json 成对夹具钉"
+    },
+    {
+      "id": "host.copyToSandbox",
+      "how": "excluded",
+      "extPair": false,
+      "pairWhy": "当前 FacesHost 未接桌面 AppHandle/State 写臂；扩展壳已有 extensionHost 的 rpc 行为测试，但本档未成对",
+      "why": "桌面 copy_to_sandbox 写后调用 push_siblings；当前测试宿主未提供这条路径，不代表该工具无法单测",
+      "pinned": "string[]：extensionHost 的 copyToSandbox rpc 测试断言返回数组并读回文件；桌面生产 copy_to_sandbox 返回 json!(written)，本档未直调该 AppHandle 入口验证回包"
+    },
+    {
+      "id": "host.importLegacyData",
+      "how": "excluded",
+      "extPair": false,
+      "pairWhy": "当前 FacesHost 未接桌面导入及 siblings 推送路径；扩展壳 rpc 行为翼已有，桥面尚未成对",
+      "why": "桌面 import_legacy 依赖 AppHandle/State；不能把扩展壳 X18 的测试记成桌面入口已验证",
+      "pinned": "string[]：extensionHost 的 importLegacyData 与 X18 测试真打 rpc 并读回身份绑定表；桌面生产 import_legacy 返回 json!(written)，本档未直调该入口"
+    },
+    {
+      "id": "host.setDocBindings",
+      "how": "excluded",
+      "extPair": false,
+      "pairWhy": "当前 FacesHost 未接桌面写表及 bindingsWritten 广播路径；扩展壳 rpc 返回值已有行为断言，桥面尚未成对",
+      "why": "桌面 set_doc_bindings 经过 write_doc_table 的 AppHandle/State 路径；本档尚未提供该宿主依赖",
+      "pinned": "仍为 string：extensionHost 的 setDocBindings rpc 测试断言根相对表名和无名文档空串；cargo binding_table_write_success_leaves_a_real_table 验 put_bindings_in_dir 落盘，不是 write_doc_table 入口回包测试"
+    },
+    {
+      "id": "host.saveExportFile",
+      "how": "excluded",
+      "extPair": false,
+      "pairWhy": "扩展壳 agent 臂不弹另存框且已有行为测试；当前缺桌面 save_export 的 AppHandle/State 测试翼，不是两壳都必须弹真窗",
+      "why": "当前 FacesHost 未接 save_export；其中 .djs 分支还会推 siblings",
+      "pinned": "savedAs/cancelled/snapshot：extensionHost 的 AGENT／HUMAN 两臂断言回包与对话框次数，snapshotSeams 的覆盖导出验证回包版号与盘上槽号；不据此声称桌面桥已成对"
+    },
+    {
+      "id": "sys.exec",
+      "how": "excluded",
+      "extPair": false,
+      "pairWhy": "当前 FacesHost 未接进程执行写臂；现有受控进程行为测试不等于本档同 wire 成对",
+      "why": "排除的是当前成对宿主未承接的路径，不是禁止在单测中运行受控进程或预置审批",
+      "pinned": "extensionHost 的 sys.exec 行为格与 cargo sys_exec_* 覆盖受控进程及闸/账；rollbackFacts 夹具核回退点事实。本档不宣称这些测试已逐键配齐两壳回包"
+    },
+    {
+      "id": "circuits.toggle",
+      "how": "bridge",
+      "args": {
+        "uri": "half.djs"
+      },
+      "seed": [
+        {
+          "rel": "half.djs",
+          "text": "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"xor1\",\"type\":\"Xor\",\"bits\":1,\"inputs\":2,\"position\":{\"x\":100,\"y\":30}},{\"id\":\"out_s\",\"type\":\"Output\",\"bits\":1,\"net\":\"s\",\"order\":1,\"position\":{\"x\":200,\"y\":30}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"xor1\",\"port\":\"in1\"}},{\"id\":\"w2\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"xor1\",\"port\":\"out\"},\"target\":{\"id\":\"out_s\",\"port\":\"in\"},\"netname\":\"s\"}]}"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "isCircuit"
+      ],
+      "note": "2026-11-04 §2.3 第二梯队 1/13（写面首颗）：根表 circuits（契约「名单」）与桌面自家 roles（画布消费那本）一颗动作两本同翻——why 见 protocol::circuits_toggle_at 头上。两翼同种子同交 {isCircuit:true}（part→circuit 那一翻）。⚠ 桌面收紧两处在册：只认在盘 .djs（扩展壳 togglePartRole 不拦源码/幻影名＝它侧松弛，行为格钉拒单）；uri 焊死工程内（这颗无工程外面，三档⛔ 消费）。双翻一致性/翻回环/三格拒单由 circuits_toggle_* 行为格钉"
+    },
+    {
+      "id": "bindings.set",
+      "how": "bridge",
+      "args": {
+        "celltype": "adder",
+        "part": "adder.v"
+      },
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "dir",
+        "file",
+        "ok"
+      ],
+      "note": "第二梯队 2/13：扩展壳 setBindingInDir 镜像——part 空值＝删键／非空按层相对化（normalize_part_name→layer_value 同一对主人）／表缺席照建（删不在场的键也建空表，镜像照收）；两翼同交 {ok,dir,file}。桌面收紧一处在册：dir 踩跳目录集当场拒。层相对化/三态删键/建空表/拒单由 bindings_set_* 行为格钉"
+    },
+    {
+      "id": "bindings.complete",
+      "how": "bridge",
+      "args": {
+        "doc": "top.v"
+      },
+      "seed": [
+        {
+          "rel": "top.v",
+          "text": "module top; adder a1(); endmodule\n"
+        },
+        {
+          "rel": "adder.v",
+          "text": "module adder; endmodule\n"
+        },
+        {
+          "rel": ".verilogviz.json",
+          "text": "{\"circuits\":[],\"bindings\":{}}"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "hits",
+        "written"
+      ],
+      "note": "第二梯队 3/13：扫描＝instance_hits_full（audit 同尺）＋落表＝complete_from_hits_at（completeFromHits 镜像：已录⛔覆写按各宿主自身目录链查／零张＝零写）。两翼键集同交 {written,hits}；支面分岔在册——桌面种子档 bindings:{} 走真写支（written 一颗），扩展壳共享机的 'top.v::a1' 已录键盖不住模块名 'adder' ⇒ 也走真写（两翼各写各的串，值域由各自行为格钉，本档只钉键集同形）。真写/零写/拒单由 bindings_complete_* 行为格钉"
+    },
+    {
+      "id": "compile.completeBindings",
+      "how": "bridge",
+      "args": {
+        "doc": "top.v"
+      },
+      "seed": [
+        {
+          "rel": "top.v",
+          "text": "module top; adder a1(); endmodule\n"
+        },
+        {
+          "rel": "adder.v",
+          "text": "module adder; endmodule\n"
+        },
+        {
+          "rel": ".verilogviz.json",
+          "text": "{\"circuits\":[],\"bindings\":{}}"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "doc",
+        "scanned",
+        "truncated",
+        "unexpanded",
+        "written"
+      ],
+      "note": "第二梯队 4/13：与 bindings.complete 同一组装，差 hits 预取支＋truncated/unexpanded 回包（truncated＝布尔＝unexpanded>0，R196 同名异型在册）。两翼同种子同交五键。预取支/空数组照扫/已录⛔覆写/拒单由 compile_complete_bindings_* 行为格钉；truncated 真截断支（300 宿主预算耗尽）两壳都不在单测造 300 颗假宿主——预算语义由 bindings_audit_* 格钉、映射一行由代码审"
+    },
+    {
+      "id": "fs.rename",
+      "how": "bridge",
+      "args": {
+        "uri": "ren.djs",
+        "newName": "ren2.djs"
+      },
+      "uriProduct": true,
+      "seed": [
+        {
+          "rel": "ren.djs",
+          "text": "{\"cells\":[]}"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "ok",
+        "uri"
+      ],
+      "note": "第二梯队 5/13（三档首颗真消费）：renameEntry 镜像——同目录改名＋全表层随迁（migrate_file_ref/migrate_prefix＋桌面 roles 跟键）。两翼同种子同交 {ok:true,uri}（uri 绝对斜杠形，各根各值——本档钉键不钉值）。专用种子 ren.djs＝⛔ 撞别的格的共享档（改名是变异）。三档×边界×随迁的行为矩阵由 fs_rename_* 行为格钉（含审计回放断言）"
+    },
+    {
+      "id": "fs.move",
+      "how": "bridge",
+      "args": {
+        "src": "mv.v",
+        "destDir": "mvlib"
+      },
+      "seed": [
+        {
+          "rel": "mv.v",
+          "text": "module mv; endmodule\n"
+        },
+        {
+          "rel": "mvlib/.keep",
+          "text": ""
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "uri"
+      ],
+      "note": "第二梯队 6/13：moveToFile 镜像——(n) 去重／自环拒／原地 no-op／随迁两颗都内才跑。两翼同种子同交 {uri}（产物绝对斜杠形）。种子里那颗 mvlib/.keep＝给目标目录占位（⛔ 隐式建夹）。去重/自环/no-op/随迁/三档由 fs_move_* 行为格钉"
+    },
+    {
+      "id": "fs.delete",
+      "how": "bridge",
+      "args": {
+        "uri": "del.v"
+      },
+      "seed": [
+        {
+          "rel": "del.v",
+          "text": "module del; endmodule\n"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "ok",
+        "snapshot"
+      ],
+      "note": "第二梯队 7/13：deleteEntry＋降级预检镜像。两翼同种子同交 {ok,snapshot}（槽号各根各值）。在册分岔三处（名册注释全文）：桌面永久删＋快照兜底（无回收站 API）／工程外不留版（snapshot 恒 null）／降级原因串桌面自产措辞。降级卡（warn 行）/快照槽/随迁清/三档由 fs_delete_* 行为格钉"
+    },
+    {
+      "id": "fs.duplicateFile",
+      "how": "bridge",
+      "args": {
+        "uri": "dup.v"
+      },
+      "uriProduct": true,
+      "seed": [
+        {
+          "rel": "dup.v",
+          "text": "module dup; endmodule\n"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "ok",
+        "uri"
+      ],
+      "note": "第二梯队 8/13：duplicateFile 镜像——同目录 (n) 去重拷，副本角色不随（roles ⛔ 跟拷）。两翼同种子同交 {ok,uri}（副本名带 (n)，各根各值）。在册分岔：工程外副本不写层表/roles。去重/拒目录/三档（非破坏 auto 直做）由 fs_duplicate_file_* 行为格钉"
+    },
+    {
+      "id": "fs.duplicateFolder",
+      "how": "bridge",
+      "args": {
+        "uri": "dupf"
+      },
+      "uriProduct": true,
+      "seed": [
+        {
+          "rel": "dupf/p.djs",
+          "text": "{\"cells\":[]}"
+        },
+        {
+          "rel": "dupf/sub/q.v",
+          "text": "module q; endmodule\n"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "ok",
+        "uri"
+      ],
+      "note": "第二梯队 9/13：duplicateFolder 镜像——`x 副本 (n)` 去重递归拷（文件夹族口语形，⛔ `(2)` 形）＋副本含 .djs 落副本层表（缺席才建 ⛔ 覆盖）。两翼同种子同交 {ok,uri}（副本名带 `副本 (n)`，各根各值）。在册分岔：工程外副本不落层表（工程内的账）。去重/落表/拒文件/三档（非破坏 auto 直做）由 fs_duplicate_folder_* 行为格钉"
+    },
+    {
+      "id": "fs.createFile",
+      "how": "bridge",
+      "args": {
+        "name": "mk",
+        "kind": "sandbox"
+      },
+      "uriProduct": true,
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "uri"
+      ],
+      "note": "第二梯队 10/13：createVerilogFile/createSandboxFile 镜像——消毒/补后缀/(n) 去重/最小模板逐字/沙盒支 ensureDirMeta。契约脸 {uri}（⛔ ok 键）。新建型⛔ 种子（案间摘种循环里 mk.djs 不在名册＝不串味）。在册：kind 枚举外值两壳同形静默走 verilog 支；工程外落点不落层表。模板/去重/落表/拒单/三档由 fs_create_file_* 行为格钉"
+    },
+    {
+      "id": "fs.createFolder",
+      "how": "bridge",
+      "args": {
+        "name": "mkf/sub"
+      },
+      "uriProduct": true,
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "uri"
+      ],
+      "note": "第二梯队 11/13：createFolder 镜像——段级消毒（`..` 摘走）＋幂等递归建。契约脸 {uri}（⛔ ok 键）。新建型⛔ 种子。在册：文件占名＝HANDLER_ERROR（create_dir_all 原话）。消毒/幂等/拒单/三档由 fs_create_folder_* 行为格钉"
+    },
+    {
+      "id": "fs.import",
+      "how": "bridge",
+      "args": {
+        "destDir": "imp",
+        "sources": [
+          "imp/seed.v"
+        ]
+      },
+      "seed": [
+        {
+          "rel": "imp/.keep",
+          "text": ""
+        },
+        {
+          "rel": "imp/seed.v",
+          "text": "module imp; endmodule\n"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "skipped",
+        "written"
+      ],
+      "note": "第二梯队 12/13：importFromUris 镜像——域过滤/(n) 去重/.djs 落表；只判 destDir（sources 天然在外⛔ 过闸）。两翼同种子同交 {written,skipped}（源在册内 seed.v→destDir 已有它＝顺延 seed (2).v，根相对值两壳逐字同）。在册：⛔ 跳目录闸（正本无此查）；destDir/源不在＝HANDLER_ERROR（⛔ 发明 NOT_FOUND）；csv 容错支闸后死路。过滤/去重/落表/拒单/三档由 fs_import_* 行为格钉"
+    },
+    {
+      "id": "compile.compileAndShow",
+      "how": "bridge",
+      "args": {
+        "path": "top.v"
+      },
+      "seed": [
+        {
+          "rel": "top.v",
+          "text": "module top; adder a1(); endmodule\n"
+        }
+      ],
+      "extPair": false,
+      "pairWhy": "扩展壳翼的 compileRunner＝ensurePanel（真 webview 面板）＋闭包编译＋推送画布，台架 stub 没有这一层运行期——⛔ 假臂。两壳真正共享的判据＝BAD_ARGS 形状判（relOrBadArgs ⇔ api_rel，同一张 pathFixtures 钉）＋via:'path' 回包脸（桌面翼本条目自打）；画布首帧编译属画布域（IdeShell/CanvasApp 已有自己的主）。行为矩阵（缺 path 诚实拒/形状闸/不预检推画布）由 compile_and_show_* 行为格钉",
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "via"
+      ],
+      "note": "第二梯队 13/13（收尾）：推 SPA 开编译画布（ideOpen push→ideBus 换格）。回包脸 {via:'path'}。在册：缺 path＝BAD_ARGS（桌面读不到活动编辑器，⛔ 拿 current_doc 猜）；后缀/在场不预检（两壳同脸）"
+    },
+    {
+      "id": "graph.cone",
+      "how": "bridge",
+      "args": {
+        "path": "half.djs",
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        }
+      },
+      "seed": [
+        {
+          "rel": "half.djs",
+          "text": "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"xor1\",\"type\":\"Xor\",\"bits\":1,\"inputs\":2,\"position\":{\"x\":100,\"y\":30}},{\"id\":\"out_s\",\"type\":\"Output\",\"bits\":1,\"net\":\"s\",\"order\":1,\"position\":{\"x\":200,\"y\":30}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"xor1\",\"port\":\"in1\"}},{\"id\":\"w2\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"xor1\",\"port\":\"out\"},\"target\":{\"id\":\"out_s\",\"port\":\"in\"},\"netname\":\"s\"}]}"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "basis",
+        "caveats",
+        "cone",
+        "direction",
+        "from",
+        "ok",
+        "path",
+        "total",
+        "truncated"
+      ],
+      "note": "P0-2 块A（2026-11-06，设计稿 §3.1）：扇入/扇出锥——内核 shared/graphAnalysis.ts × Rust 镜像 protocol::graph_cone_reply，对拍＝graph_analysis_fixture_parity × vitest graphAnalysis.test.ts（同一份 graphAnalysisFixtures.json）；两翼同种子（与 graph.read 同一颗 half.djs）；sequential/io/depth/budget 断边语义由黄金案钉"
+    }
   ],
   "extras": [
-    { "id": "sys.selfCheck", "keys": ["shell", "contractMcpTools"], "why": "两颗都是桌面专属的一维（哪具壳／漂移第二向），契约⛔ 声明＝本档点名；⛔ 拿这一行当「桌面可以多交」的通例" }
+    {
+      "id": "sys.selfCheck",
+      "keys": [
+        "shell",
+        "contractMcpTools"
+      ],
+      "why": "两颗都是桌面专属的一维（哪具壳／漂移第二向），契约⛔ 声明＝本档点名；⛔ 拿这一行当「桌面可以多交」的通例"
+    }
   ],
   "diverge": []
 }

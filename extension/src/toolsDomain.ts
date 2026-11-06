@@ -32,6 +32,7 @@ import { closureOf, scanDefs, lastJobInfo, getLastTextUri } from './compilePanel
 import { apiOverrideSnapshot, loadApiContract } from './apiSurface';
 import { isExcludedDirName } from '../../shared/projectScan';   // res.searchProject 的目录排除尺（与走树/事件同一把）
 import { graphReadReply, verdictBranch as graphVerdictBranch, GraphTooLarge, GraphBadArgs } from '../../shared/graphModel';   // graph.read 内核（两壳同一颗主人；桌面镜像＝protocol::graph_read_reply）
+import { coneReply } from '../../shared/graphAnalysis';   // graph.cone 内核（P0-2 块A；桌面镜像＝protocol::graph_cone_reply）
 import { gateProbe } from '../../shared/apiProbe';   // R200／#146：闸前预演的判据主人（桌面桥 `sys.describeTool` 吃同一张成对夹具）
 import { t, tSchema } from './i18n';   // i18n：运行时错误串直译；注册表元数据存中文、渲染层 t(动态)（I18N_DESIGN §二）
 import { grantsSnapshot } from './apiGrants';
@@ -507,6 +508,41 @@ export function registerDomainTools(): void {
       } catch (e) {
         if (e instanceof GraphTooLarge) throw new ToolError('TOO_LARGE', e.message, '', '图太大：用 dir 分批或先精简；帽值＝设计稿 §3.0（cells 20000／links 40000）');
         if (e instanceof GraphBadArgs) throw new ToolError('BAD_ARGS', e.message, '', 'expand/include 词表见 sys.describeTool graph.read 的卡');
+        throw e;
+      }
+    },
+  });
+
+  /* ============ 2026-11-06 P0-2 块A：graph.cone（设计稿 §3.1 扇入/扇出锥） ============ */
+  registerTool({
+    id: 'graph.cone', title: '扇入/扇出锥（影响面）',
+    description: '从一颗端口出发算信号锥：fanout＝它推得到谁，fanin＝谁推得到它。端口级 BFS（net 边＋cell 穿越边），boundary 如实记断点（sequential/io/depth/budget——⛔ 静默截断冒充完整锥）。'
+      + '缺省 sequential（Dff 边界停；⚠ 词表内唯一时序原语＝Dff，Memory/FSM＝Subcircuit 由 expand 管）；crossHierarchy 缺省 false。幂等只读。'
+      + '内核＝shared/graphAnalysis.ts（与桌面 Rust 镜像 graph_cone_reply 同一份语义；黄金样例对拍在 tests/golden/graph-analysis/）。'
+      + '拒单：幻影端口/词表外实参＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。',
+    schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: '根相对 .djs' },
+        from: { type: 'object', properties: { cell: { type: 'string' }, port: { type: 'string' } }, description: '锥的起点端口（graph.read 的 cells[].ports 里的真名）' },
+        direction: { type: 'string', enum: ['fanin', 'fanout'], description: '缺省 fanout（顺信号流）；fanin＝逆推' },
+        depth: { type: 'integer', description: 'BFS 层数帽 0..64（缺省 ∞，撞帽记 boundary.why=depth）' },
+        stopAt: { type: 'string', enum: ['sequential', 'io', 'none'], description: '缺省 sequential：时序单元（Dff）边界停；io＝IO 边界停；none＝全穿（预算仍会截）' },
+        crossHierarchy: { type: 'boolean', description: '缺省 false＝锥在子电路边界停（要穿透传 true＝expand full）' },
+      },
+      required: ['path', 'from'],
+    },
+    handler: async (ctx, a) => {
+      const rel = relOrBadArgs(String(a.path));
+      if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'graph.cone 只收 .djs（沙盒电路档）；.v 的解析走 res.parseFile，其他文本走 res.readProjectFile');
+      const root = projectRoot(ctx);
+      let raw: Uint8Array;
+      try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
+      catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
+      try {
+        return coneReply(rel, raw.byteLength, new TextDecoder().decode(raw), a);
+      } catch (e) {
+        if (e instanceof GraphBadArgs) throw new ToolError('BAD_ARGS', e.message, '', 'from/direction/depth/stopAt 的词表见 sys.describeTool graph.cone 的卡');
         throw e;
       }
     },

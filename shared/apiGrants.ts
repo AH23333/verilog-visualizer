@@ -131,7 +131,7 @@ export function grantsUnreadable(contractToolIds: readonly string[], fact: strin
 }
 
 /** 闸③唯一判定入口：本闸⛔ 在跑＝true；subject 未绑档案＝true（不受此闸）；绑了＝白名单内才放行。 */
-export function grantAllows(fold: VVGrantsFold, subject: string, toolId: string): boolean {
+export function grantAllows(fold: Pick<VVGrantsFold, 'active' | 'bound'>, subject: string, toolId: string): boolean {
   if (!fold.active) return true;
   const list = fold.bound[subject];
   if (!list) return true;

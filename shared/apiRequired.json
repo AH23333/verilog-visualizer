@@ -210,6 +210,10 @@
     "graph.read": [
       "path"
     ],
+    "graph.cone": [
+      "path",
+      "from"
+    ],
     "compile.closure": [
       "uri"
     ],
@@ -411,6 +415,16 @@
       "probe.args": "object",
       "probe.surface": "string",
       "probe.subject": "string"
+    },
+    "graph.cone": {
+      "path": "string",
+      "from": "object",
+      "from.cell": "string",
+      "from.port": "string",
+      "direction": "string",
+      "depth": "integer",
+      "stopAt": "string",
+      "crossHierarchy": "boolean"
     }
   }
 }

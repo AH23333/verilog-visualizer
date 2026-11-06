@@ -1,0 +1,243 @@
+/**
+ * `shared/graphAnalysis.ts` —— graph 分析族内核正本（设计稿 §3.1/§3.2：P0-2 三颗 cone/paths/loops）。
+ *
+ * 与 graphModel.ts 的分工：那颗管「.djs 原文 → 结构化图」（解析/并查集/展开/截断）；
+ * 这颗管「结构化图 → 分析」（端口级有向图上的 BFS/Tarjan）。**分析族不吃原文**——
+ * 统一调 `graphReadReply` 拿图（verdict 支原样透传），解析语义只有一份（⛔ 第二份读法）。
+ *
+ * 图模型（端口级有向图，两种边）：
+ *  - net 边：net.drivers 各 d → 同 net 其余成员 m（电气连线，顺信号流）；
+ *  - 穿越边：同一 cell 的每颗 in 端口 → 每颗 out 端口（组合逻辑穿越）。
+ *  时序断边（stopAt:'sequential'，缺省）：时序原语（SEQUENTIAL_TYPES）的穿越边不走——
+ *  Dff 的 in→out 断开＝fanout 到 D 停／fanin 到 Q 停，断点进 boundary.why='sequential'。
+ *  ⚠ 词表内唯一时序原语＝Dff；Memory/FSM 在 .djs 里是 Subcircuit（层次边界，expand 管）——
+ *  caveats 里写明这句，⛔ 让 agent 以为它们被当时序断。
+ *
+ * 双壳同臂：扩展壳 toolsDomain 直调本档；桌面 Rust 镜像＝protocol.rs `graph_cone/loops/paths_*` 族
+ * （逐颗手写镜像，⛔ 新 crate）；同形判据＝`shared/graphAnalysisFixtures.json`（TS 正本现跑生成，
+ * 生成器住 .tmpbuild）× cargo `graph_analysis_fixture_parity` × vitest `graphAnalysis.test.ts`。
+ */
+
+import { graphReadReply, GraphBadArgs } from './graphModel';
+
+/** 词表内唯一时序原语（graphModel.staticPorts 同一份词表的子集——Memory/FSM 是 Subcircuit）。 */
+export const SEQUENTIAL_TYPES: ReadonlySet<string> = new Set(['Dff']);
+/** IO 边界（stopAt:'io' 的断点族；Lamp 与 Output 同形）。 */
+const IO_TYPES: ReadonlySet<string> = new Set(['Input', 'Output', 'Lamp']);
+
+/** 锥/路径的节点预算（visited 超帽＝truncated:true＋boundary.why='budget'——⛔ 静默截断冒充完整锥）。 */
+export const GRAPH_ANALYSIS_BUDGET = 20000;
+export const CONE_DEPTH_CAP = 64;
+export const PATHS_DEPTH_CAP = 64;
+export const PATHS_MAX_CAP = 32;
+
+export interface PortRef { cell: string; port: string }
+const keyOf = (c: string, p: string) => `${c}::${p}`;
+
+/** graphReadReply 的图支形状（本档只读这几格）。 */
+export interface GraphShape {
+  cells: Array<{ id: string; type: string; ports?: Array<{ name: string; dir: 'in' | 'out' }> }>;
+  nets: Array<{ name: string; members: PortRef[]; drivers: PortRef[] }>;
+}
+
+/** 图支判定（verdict 支＝{ok:true, verdict}——没有 cells）。 */
+function asGraph(reply: Record<string, unknown>): GraphShape | null {
+  const r = reply as { cells?: unknown; nets?: unknown };
+  return Array.isArray(r.cells) && Array.isArray(r.nets) ? (reply as unknown as GraphShape) : null;
+}
+
+/** 端口级有向图邻接（正/逆两套都建——fanin 吃逆套）。时序穿越边单列（seqThrough*）。 */
+export interface PortGraph {
+  /** 正向 net 边：key(driver cell::port) → 负载端口。 */
+  netOut: Map<string, Array<{ to: PortRef; net: string }>>;
+  /** 逆向 net 边：key(负载 cell::port) → 同 net 的 driver。 */
+  netIn: Map<string, Array<{ to: PortRef; net: string }>>;
+  /** 组合穿越边：key(cell::in) → 同 cell out 端口。 */
+  through: Map<string, PortRef[]>;
+  /** 逆组合穿越边：key(cell::out) → 同 cell in 端口。 */
+  throughInv: Map<string, PortRef[]>;
+  /** 时序穿越边（Dff in→out）。 */
+  seqThrough: Map<string, PortRef[]>;
+  /** 逆时序穿越边（Dff out→in）。 */
+  seqThroughInv: Map<string, PortRef[]>;
+  cellType: Map<string, string>;
+  /** key → net 名（BFS 记触及 net 清单用）。 */
+  netOf: Map<string, string>;
+}
+
+export function buildPortGraph(g: GraphShape): PortGraph {
+  const pg: PortGraph = {
+    netOut: new Map(), netIn: new Map(), through: new Map(), throughInv: new Map(),
+    seqThrough: new Map(), seqThroughInv: new Map(), cellType: new Map(), netOf: new Map(),
+  };
+  const push = <T>(m: Map<string, T[]>, k: string, v: T) => {
+    const arr = m.get(k);
+    if (arr) arr.push(v); else m.set(k, [v]);
+  };
+  for (const c of g.cells) {
+    pg.cellType.set(c.id, c.type);
+    const ports = c.ports ?? [];
+    const ins = ports.filter((p) => p.dir === 'in');
+    const outs = ports.filter((p) => p.dir === 'out');
+    const seq = SEQUENTIAL_TYPES.has(c.type);
+    for (const i of ins) for (const o of outs) {
+      push(seq ? pg.seqThrough : pg.through, keyOf(c.id, i.name), { cell: c.id, port: o.name });
+      push(seq ? pg.seqThroughInv : pg.throughInv, keyOf(c.id, o.name), { cell: c.id, port: i.name });
+    }
+  }
+  for (const n of g.nets) {
+    const drivers = n.drivers ?? [];
+    const members = n.members ?? [];
+    for (const m of [...drivers, ...members]) pg.netOf.set(keyOf(m.cell, m.port), n.name);
+    for (const d of drivers) for (const m of members) {
+      if (d.cell === m.cell && d.port === m.port) continue;
+      push(pg.netOut, keyOf(d.cell, d.port), { to: m, net: n.name });
+      push(pg.netIn, keyOf(m.cell, m.port), { to: d, net: n.name });
+    }
+  }
+  return pg;
+}
+
+export type StopAt = 'sequential' | 'io' | 'none';
+const STOP_ATS: readonly StopAt[] = ['sequential', 'io', 'none'];
+
+interface ConeArgsIn { from?: unknown; direction?: unknown; depth?: unknown; stopAt?: unknown; crossHierarchy?: unknown }
+
+function readPortRef(x: unknown, label: string): PortRef {
+  const o = x as { cell?: unknown; port?: unknown } | null;
+  if (!o || typeof o !== 'object' || typeof o.cell !== 'string' || !o.cell || typeof o.port !== 'string' || !o.port) {
+    throw new GraphBadArgs(`${label} 要 {cell:string, port:string} 两颗（端口级寻址——cell id 与端口名都在 graph.read 的 cells[].ports 里）`);
+  }
+  return { cell: o.cell, port: o.port };
+}
+
+/**
+ * `graph.cone` 内核：扇入/扇出锥（端口级 BFS）。
+ * 参数：{path, from:{cell,port}, direction:'fanin'|'fanout', depth?≤64（缺省∞）, stopAt?='sequential', crossHierarchy?=false}
+ */
+export function coneReply(path: string, bytes: number, text: string, args: ConeArgsIn): Record<string, unknown> {
+  const expand = args.crossHierarchy === true ? 'full' : 'shallow';
+  const reply = graphReadReply(path, bytes, text, { expand });
+  const g = asGraph(reply);
+  if (!g) return reply;   // verdict 支（PARSE_ERROR/BAD_EXT/NOT_FOUND）原样透传——读面家族先例
+
+  const from = readPortRef(args.from, 'from');
+  const direction = args.direction === undefined ? 'fanout' : args.direction;
+  if (direction !== 'fanin' && direction !== 'fanout') {
+    throw new GraphBadArgs(`graph.cone 的 direction 只认 fanin/fanout（现读 ${JSON.stringify(args.direction)}）`);
+  }
+  let depthCap = Number.POSITIVE_INFINITY;
+  if (args.depth !== undefined) {
+    const d = Number(args.depth);
+    if (!Number.isInteger(d) || d < 0 || d > CONE_DEPTH_CAP) {
+      throw new GraphBadArgs(`graph.cone 的 depth 要是 0..${CONE_DEPTH_CAP} 的整数（现读 ${JSON.stringify(args.depth)}）`);
+    }
+    depthCap = d;
+  }
+  const stopAt = (args.stopAt === undefined ? 'sequential' : args.stopAt) as StopAt;
+  if (!STOP_ATS.includes(stopAt)) {
+    throw new GraphBadArgs(`graph.cone 的 stopAt 只认 sequential/io/none（现读 ${JSON.stringify(args.stopAt)}）`);
+  }
+
+  // from 端口得真在图上（⛔ 拿幻影起点跑出空锥冒充「无影响」）
+  const known = new Set<string>();
+  for (const c of g.cells) for (const p of c.ports ?? []) known.add(keyOf(c.id, p.name));
+  if (!known.has(keyOf(from.cell, from.port))) {
+    throw new GraphBadArgs(`from 端口不在图上：${from.cell}::${from.port}（cell id/端口名以 graph.read 的 cells[].ports 为准——词表外的 cell 在 unknownPorts 里如实列着）`);
+  }
+
+  const pg = buildPortGraph(g);
+  const depthMin = new Map<string, number>([[keyOf(from.cell, from.port), 0]]);
+  const boundary: Array<{ cell: string; port: string; why: 'sequential' | 'io' | 'depth' | 'budget' }> = [];
+  const netsTouched = new Set<string>();
+  let truncated = false;
+  let queue: Array<{ at: PortRef; depth: number }> = [{ at: from, depth: 0 }];
+
+  while (queue.length > 0) {
+    const { at, depth } = queue.shift()!;
+    if (depthMin.size > GRAPH_ANALYSIS_BUDGET) {
+      truncated = true;
+      boundary.push({ cell: at.cell, port: at.port, why: 'budget' });
+      break;
+    }
+    if (depth >= depthCap) {
+      // 深度帽：这一层是边界（还能不能再走，不探了——如实记 depth）
+      const more = neighborsOf(pg, at, direction, stopAt, boundary, netsTouched, true);
+      if (more.length > 0) boundary.push({ cell: at.cell, port: at.port, why: 'depth' });
+      continue;
+    }
+    const next = neighborsOf(pg, at, direction, stopAt, boundary, netsTouched, false);
+    for (const nx of next) {
+      const k = keyOf(nx.cell, nx.port);
+      if (depthMin.has(k)) continue;
+      depthMin.set(k, depth + 1);
+      queue.push({ at: nx, depth: depth + 1 });
+    }
+  }
+
+  // 聚合成 cell 级（portsReached＋depthMin）——设计稿 §3.1 回包形状
+  const byCell = new Map<string, { portsReached: string[]; depthMin: number }>();
+  for (const [k, d] of depthMin) {
+    const [cell, port] = k.split('::');
+    const cur = byCell.get(cell);
+    if (!cur) byCell.set(cell, { portsReached: [port], depthMin: d });
+    else { cur.portsReached.push(port); cur.depthMin = Math.min(cur.depthMin, d); }
+  }
+  const cells = [...byCell.entries()]
+    .map(([cell, v]) => ({ cell, portsReached: v.portsReached.sort(), depthMin: v.depthMin }))
+    .sort((a, b) => a.depthMin - b.depthMin || a.cell.localeCompare(b.cell));
+
+  const caveats: string[] = [];
+  if (SEQUENTIAL_TYPES.size === 1) caveats.push('时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管');
+  if (args.crossHierarchy !== true) caveats.push('跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）');
+
+  return {
+    ok: true, path, from, direction,
+    cone: { cells, nets: [...netsTouched].sort(), boundary: { reached: boundary } },
+    total: cells.length,
+    truncated,
+    basis: { path, bytes, parser: 'graph.read+port-bfs' },
+    caveats,
+  };
+}
+
+/** BFS 一步展开（顺/逆两方向同体）；时序/IO 断点进 boundary，budget/depth 由外层判。 */
+function neighborsOf(
+  pg: PortGraph, at: PortRef, direction: 'fanin' | 'fanout', stopAt: StopAt,
+  boundary: Array<{ cell: string; port: string; why: 'sequential' | 'io' | 'depth' | 'budget' }>,
+  netsTouched: Set<string>, boundaryOnly: boolean,
+): PortRef[] {
+  const next: PortRef[] = [];
+  const type = pg.cellType.get(at.cell) ?? '';
+  const ioHit = stopAt === 'io' && IO_TYPES.has(type);
+
+  if (direction === 'fanout') {
+    for (const e of pg.netOut.get(keyOf(at.cell, at.port)) ?? []) {
+      netsTouched.add(e.net);
+      if (!ioHit) next.push(e.to);
+    }
+    const thr = pg.through.get(keyOf(at.cell, at.port));
+    if (thr && !ioHit) next.push(...thr);
+    const seq = pg.seqThrough.get(keyOf(at.cell, at.port));
+    if (seq) {
+      if (stopAt === 'sequential') boundary.push({ cell: at.cell, port: at.port, why: 'sequential' });
+      else if (!ioHit) next.push(...seq);
+    }
+  } else {
+    for (const e of pg.netIn.get(keyOf(at.cell, at.port)) ?? []) {
+      netsTouched.add(e.net);
+      if (!ioHit) next.push(e.to);
+    }
+    const thr = pg.throughInv.get(keyOf(at.cell, at.port));
+    if (thr && !ioHit) next.push(...thr);
+    const seq = pg.seqThroughInv.get(keyOf(at.cell, at.port));
+    if (seq) {
+      if (stopAt === 'sequential') boundary.push({ cell: at.cell, port: at.port, why: 'sequential' });
+      else if (!ioHit) next.push(...seq);
+    }
+  }
+  // IO 断点：到了就记界（顺逆同律）——IO cell 单边端口，断了穿越/net 续扩那半就是边界
+  if (ioHit && !boundaryOnly) boundary.push({ cell: at.cell, port: at.port, why: 'io' });
+  void boundaryOnly;
+  return next;
+}

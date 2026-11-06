@@ -3628,6 +3628,217 @@ pub(crate) fn graph_read_reply(path: &str, bytes: usize, text: &str, expand_v: O
     Ok(out)
 }
 
+// ── graph.cone（P0-2 块A）── shared/graphAnalysis.ts 的逐颗镜像（成对判据＝graph_analysis_fixture_parity）──
+/// `graph.cone` 镜像：扇入/扇出锥（端口级 BFS）。图面由 graph_read_reply 供（verdict 支原样透传）。
+/// stopAt/depth/budget/io 的断边语义与 TS 正本同一份（改一边不改另一边＝对拍红）。
+pub(crate) fn graph_cone_reply(path: &str, bytes: usize, text: &str, args: &Value) -> Result<Value, GraphFail> {
+    let cross = args.get("crossHierarchy").map(|v| js_truthy(v)).unwrap_or(false);
+    let expand_v = if cross { Some(json!("full")) } else { None };
+    let reply = graph_read_reply(path, bytes, text, expand_v.as_ref(), None)?;
+    let cells_v = match reply.get("cells").and_then(|c| c.as_array()) {
+        Some(a) => a.clone(),
+        None => return Ok(reply),   // verdict 支透传
+    };
+    let nets_v = reply.get("nets").and_then(|n| n.as_array()).cloned().unwrap_or_default();
+
+    // from / direction / depth / stopAt 参数判（消息与 TS 逐字）
+    let read_ref = |x: Option<&Value>, label: &str| -> Result<(String, String), GraphFail> {
+        let o = x.and_then(|v| v.as_object());
+        let cell = o.and_then(|m| m.get("cell")).and_then(|v| v.as_str()).unwrap_or("");
+        let port = o.and_then(|m| m.get("port")).and_then(|v| v.as_str()).unwrap_or("");
+        if cell.is_empty() || port.is_empty() {
+            return Err(GraphFail::BadArgs(format!("{label} 要 {{cell:string, port:string}} 两颗（端口级寻址——cell id 与端口名都在 graph.read 的 cells[].ports 里）")));
+        }
+        Ok((cell.to_string(), port.to_string()))
+    };
+    let from = read_ref(args.get("from"), "from")?;
+    let direction = match args.get("direction") {
+        None => "fanout".to_string(),
+        Some(v) => {
+            let s = gstr(Some(v));
+            if s != "fanin" && s != "fanout" {
+                return Err(GraphFail::BadArgs(format!("graph.cone 的 direction 只认 fanin/fanout（现读 {}）", serde_json::to_string(v).unwrap_or_default())));
+            }
+            s
+        }
+    };
+    let depth_cap: i64 = match args.get("depth") {
+        None => i64::MAX,
+        Some(v) => {
+            let d = v.as_i64();
+            let ok = d.map(|x| x >= 0 && x <= 64).unwrap_or(false) && v.as_f64().map(|f| f.fract() == 0.0).unwrap_or(false);
+            if !ok {
+                return Err(GraphFail::BadArgs(format!("graph.cone 的 depth 要是 0..64 的整数（现读 {}）", serde_json::to_string(v).unwrap_or_default())));
+            }
+            d.unwrap()
+        }
+    };
+    let stop_at = match args.get("stopAt") {
+        None => "sequential".to_string(),
+        Some(v) => {
+            let s = gstr(Some(v));
+            if !["sequential", "io", "none"].contains(&s.as_str()) {
+                return Err(GraphFail::BadArgs(format!("graph.cone 的 stopAt 只认 sequential/io/none（现读 {}）", serde_json::to_string(v).unwrap_or_default())));
+            }
+            s
+        }
+    };
+
+    // from 端口得真在图上（⛔ 幻影起点跑出空锥冒充「无影响」）
+    let mut known: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for c in &cells_v {
+        let id = gstr(c.get("id"));
+        for p in c.get("ports").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+            known.insert(format!("{id}::{}", gstr(p.get("name"))));
+        }
+    }
+    if !known.contains(&format!("{}::{}", from.0, from.1)) {
+        return Err(GraphFail::BadArgs(format!("from 端口不在图上：{}::{}（cell id/端口名以 graph.read 的 cells[].ports 为准——词表外的 cell 在 unknownPorts 里如实列着）", from.0, from.1)));
+    }
+
+    // 端口级有向图邻接（正/逆两套；时序穿越单列）
+    let mut net_out: std::collections::HashMap<String, Vec<(String, String, String)>> = std::collections::HashMap::new();
+    let mut net_in: std::collections::HashMap<String, Vec<(String, String, String)>> = std::collections::HashMap::new();
+    let mut through: std::collections::HashMap<String, Vec<(String, String)>> = std::collections::HashMap::new();
+    let mut through_inv: std::collections::HashMap<String, Vec<(String, String)>> = std::collections::HashMap::new();
+    let mut seq_through: std::collections::HashMap<String, Vec<(String, String)>> = std::collections::HashMap::new();
+    let mut seq_through_inv: std::collections::HashMap<String, Vec<(String, String)>> = std::collections::HashMap::new();
+    let mut cell_type: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let mut net_of: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    for c in &cells_v {
+        let id = gstr(c.get("id"));
+        let ty = gstr(c.get("type"));
+        cell_type.insert(id.clone(), ty.clone());
+        let seq = ty == "Dff";   // SEQUENTIAL_TYPES（词表内唯一时序原语）
+        let ports = c.get("ports").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        let ins: Vec<String> = ports.iter().filter(|p| gstr(p.get("dir")) == "in").map(|p| gstr(p.get("name"))).collect();
+        let outs: Vec<String> = ports.iter().filter(|p| gstr(p.get("dir")) == "out").map(|p| gstr(p.get("name"))).collect();
+        for i in &ins { for o in &outs {
+            if seq {
+                seq_through.entry(format!("{id}::{i}")).or_default().push((id.clone(), o.clone()));
+                seq_through_inv.entry(format!("{id}::{o}")).or_default().push((id.clone(), i.clone()));
+            } else {
+                through.entry(format!("{id}::{i}")).or_default().push((id.clone(), o.clone()));
+                through_inv.entry(format!("{id}::{o}")).or_default().push((id.clone(), i.clone()));
+            }
+        } }
+    }
+    for n in &nets_v {
+        let name = gstr(n.get("name"));
+        let members: Vec<(String, String)> = n.get("members").and_then(|v| v.as_array()).cloned().unwrap_or_default()
+            .iter().map(|m| (gstr(m.get("cell")), gstr(m.get("port")))).collect();
+        let drivers: Vec<(String, String)> = n.get("drivers").and_then(|v| v.as_array()).cloned().unwrap_or_default()
+            .iter().map(|m| (gstr(m.get("cell")), gstr(m.get("port")))).collect();
+        for m in members.iter().chain(drivers.iter()) { net_of.insert(format!("{}::{}", m.0, m.1), name.clone()); }
+        for d in &drivers { for m in &members {
+            if d == m { continue; }
+            net_out.entry(format!("{}::{}", d.0, d.1)).or_default().push((m.0.clone(), m.1.clone(), name.clone()));
+            net_in.entry(format!("{}::{}", m.0, m.1)).or_default().push((d.0.clone(), d.1.clone(), name.clone()));
+        } }
+    }
+
+    // BFS（Vec＋insertion order＝TS Map 语义）
+    const BUDGET: usize = 20000;
+    let mut depth_min: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+    let mut visit_order: Vec<String> = Vec::new();
+    let mut boundary: Vec<Value> = Vec::new();
+    let mut nets_touched: Vec<String> = Vec::new();
+    let mut truncated = false;
+    let mut queue: std::collections::VecDeque<(String, String, i64)> = std::collections::VecDeque::new();
+    depth_min.insert(format!("{}::{}", from.0, from.1), 0);
+    visit_order.push(format!("{}::{}", from.0, from.1));
+    queue.push_back((from.0.clone(), from.1.clone(), 0));
+
+    // neighborsOf 镜像（闭包；boundary/nets_touched 就地记账）
+    let neighbors = |at: &(String, String), boundary: &mut Vec<Value>, nets_touched: &mut Vec<String>| -> Vec<(String, String)> {
+        let mut next: Vec<(String, String)> = Vec::new();
+        let ty = cell_type.get(&at.0).cloned().unwrap_or_default();
+        let io_hit = stop_at == "io" && ["Input", "Output", "Lamp"].contains(&ty.as_str());
+        let mut push_net = |list: Option<&Vec<(String, String, String)>>, next: &mut Vec<(String, String)>| {
+            if let Some(es) = list {
+                for e in es {
+                    if !nets_touched.contains(&e.2) { nets_touched.push(e.2.clone()); }
+                    if !io_hit { next.push((e.0.clone(), e.1.clone())); }
+                }
+            }
+        };
+        let k = format!("{}::{}", at.0, at.1);
+        if direction == "fanout" {
+            push_net(net_out.get(&k), &mut next);
+            if !io_hit { if let Some(t) = through.get(&k) { next.extend(t.iter().cloned()); } }
+            if let Some(s) = seq_through.get(&k) {
+                if stop_at == "sequential" { boundary.push(json!({"cell": at.0, "port": at.1, "why": "sequential"})); }
+                else if !io_hit { next.extend(s.iter().cloned()); }
+            }
+        } else {
+            push_net(net_in.get(&k), &mut next);
+            if !io_hit { if let Some(t) = through_inv.get(&k) { next.extend(t.iter().cloned()); } }
+            if let Some(s) = seq_through_inv.get(&k) {
+                if stop_at == "sequential" { boundary.push(json!({"cell": at.0, "port": at.1, "why": "sequential"})); }
+                else if !io_hit { next.extend(s.iter().cloned()); }
+            }
+        }
+        if io_hit { boundary.push(json!({"cell": at.0, "port": at.1, "why": "io"})); }
+        next
+    };
+
+    while let Some((cc, pp, depth)) = queue.pop_front() {
+        let at = (cc, pp);
+        if depth_min.len() > BUDGET {
+            truncated = true;
+            boundary.push(json!({"cell": at.0, "port": at.1, "why": "budget"}));
+            break;
+        }
+        if depth >= depth_cap {
+            let more = neighbors(&at, &mut boundary, &mut nets_touched);
+            if !more.is_empty() { boundary.push(json!({"cell": at.0, "port": at.1, "why": "depth"})); }
+            continue;
+        }
+        for nx in neighbors(&at, &mut boundary, &mut nets_touched) {
+            let k = format!("{}::{}", nx.0, nx.1);
+            if depth_min.contains_key(&k) { continue; }
+            depth_min.insert(k.clone(), depth + 1);
+            visit_order.push(k);
+            queue.push_back((nx.0, nx.1, depth + 1));
+        }
+    }
+
+    // 聚合 cell 级（portsReached 排序＋depthMin 最小；cells 按 depthMin⇒cell 排）
+    let mut by_cell: std::collections::HashMap<String, (Vec<String>, i64)> = std::collections::HashMap::new();
+    for k in &visit_order {
+        let d = depth_min[k];
+        let mut it = k.splitn(2, "::");
+        let cell = it.next().unwrap_or("").to_string();
+        let port = it.next().unwrap_or("").to_string();
+        let e = by_cell.entry(cell).or_insert((Vec::new(), d));
+        e.0.push(port);
+        if d < e.1 { e.1 = d; }
+    }
+    let mut cells_arr: Vec<Value> = by_cell.into_iter().map(|(cell, (mut ports, d))| {
+        ports.sort();
+        json!({"cell": cell, "portsReached": ports, "depthMin": d})
+    }).collect();
+    cells_arr.sort_by(|a, b| {
+        let da = a["depthMin"].as_i64().unwrap_or(0);
+        let db = b["depthMin"].as_i64().unwrap_or(0);
+        da.cmp(&db).then_with(|| a["cell"].as_str().unwrap_or("").cmp(b["cell"].as_str().unwrap_or("")))
+    });
+    nets_touched.sort();
+    let total = cells_arr.len();
+
+    let mut caveats: Vec<String> = Vec::new();
+    caveats.push("时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管".to_string());
+    if !cross { caveats.push("跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）".to_string()); }
+
+    Ok(json!({
+        "ok": true, "path": path, "from": {"cell": from.0, "port": from.1}, "direction": direction,
+        "cone": {"cells": cells_arr, "nets": nets_touched, "boundary": {"reached": boundary}},
+        "total": total, "truncated": truncated,
+        "basis": {"path": path, "bytes": bytes, "parser": "graph.read+port-bfs"},
+        "caveats": caveats,
+    }))
+}
+
 /// `shared/compileClosure.normalizeRel` 镜像：`a/./b`、`a/../b`、反斜杠 → 干净的 '/' 相对名。
 fn normalize_rel(p: &str) -> String {
     let mut out: Vec<&str> = Vec::new();
@@ -8835,6 +9046,39 @@ mod materialize_tests {
             let got = graph_read_reply(file, raw.len(), &text, c["args"].get("expand"), c["args"].get("include"))
                 .unwrap_or_else(|e| panic!("{name}：内核抛拒单（夹具案不该有）: {e:?}"));
             assert_eq!(got, c["expect"], "回包逐格对拍 · {name}（语义漂了＝改一边没改另一边）");
+        }
+    }
+
+    /// P0-2 块A：graph.cone 的成对判据——同一份 shared/graphAnalysisFixtures.json（TS 正本现跑生成），
+    /// 与 vitest graphAnalysis.test.ts 各吃一遍。verdict/拒单案按 expect.__error 判 BadArgs 抛出。
+    #[test]
+    fn graph_analysis_fixture_parity() {
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let fx: Value = serde_json::from_str(&fs::read_to_string(base.join("shared/graphAnalysisFixtures.json"))
+            .expect("读不到 shared/graphAnalysisFixtures.json（改路径要同步改这里）")).expect("graphAnalysisFixtures.json ⛔ 是合法 json");
+        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+        assert!(cases.len() >= 8, "夹具一颗都没有＝这臂空跑");
+        for c in cases {
+            let name = c["name"].as_str().unwrap_or("?");
+            let tool = c["tool"].as_str().unwrap_or("");
+            let file = c["file"].as_str().unwrap();
+            let dir = if base.join("tests/golden/graph-analysis").join(file).exists() { "graph-analysis" } else { "graph-read" };
+            let raw = fs::read(base.join("tests/golden").join(dir).join(file))
+                .unwrap_or_else(|_| panic!("黄金档 {file} 读不到 · {name}"));
+            let text = String::from_utf8_lossy(&raw);
+            let got = match tool {
+                "graph.cone" => graph_cone_reply(file, raw.len(), &text, &c["args"]),
+                other => panic!("夹具工具陌生：{other} · {name}"),
+            };
+            if let Some(err_name) = c["expect"].get("__error").and_then(|v| v.as_str()) {
+                match got {
+                    Err(GraphFail::BadArgs(m)) => assert_eq!(err_name, "GraphBadArgs", "{name}：拒单侧该抛 BadArgs（{m}）"),
+                    other => panic!("{name}：夹具说该抛 {err_name}，实际 Ok/别支：{}", serde_json::to_string(&other.ok()).unwrap_or_default().chars().take(120).collect::<String>()),
+                }
+            } else {
+                let got = got.unwrap_or_else(|e| panic!("{name}：内核抛拒单（夹具案不该有）: {e:?}"));
+                assert_eq!(got, c["expect"], "回包逐格对拍 · {name}（语义漂了＝改一边没改另一边）");
+            }
         }
     }
 
