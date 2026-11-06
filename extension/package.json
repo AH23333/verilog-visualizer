@@ -57,6 +57,12 @@
         {
           "id": "verilogViz.hierarchy",
           "name": "%vv.view.hierarchy%"
+        },
+        {
+          "id": "verilogViz.userTools",
+          "name": "%vv.view.userTools%",
+          "type": "tree",
+          "icon": "$(tools)"
         }
       ],
       "verilogVizSandbox": [
@@ -154,6 +160,12 @@
         "title": "%vv.cmd.verilogViz.newVerilogFile%",
         "category": "Verilog Visualizer",
         "icon": "$(new-file)"
+      },
+      {
+        "command": "verilogViz.uninstallUserTool",
+        "title": "%vv.cmd.verilogViz.uninstallUserTool%",
+        "category": "Verilog Visualizer",
+        "icon": "$(trash)"
       },
       {
         "command": "verilogViz.newSandboxFile",
@@ -289,6 +301,11 @@
     ],
     "menus": {
       "view/item/context": [
+        {
+          "command": "verilogViz.uninstallUserTool",
+          "when": "view == verilogViz.userTools && viewItem == vvUserTool",
+          "group": "inline"
+        },
         {
           "command": "verilogViz.compileAndShow",
           "when": "view == verilogViz.modules && viewItem == moduleFile",
@@ -702,6 +719,11 @@
         {
           "command": "verilogVisualizer.refreshTrees",
           "when": "view == verilogViz.hierarchy",
+          "group": "navigation@8"
+        },
+        {
+          "command": "verilogVisualizer.refreshTrees",
+          "when": "view == verilogViz.userTools",
           "group": "navigation@8"
         },
         {

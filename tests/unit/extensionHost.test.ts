@@ -97,6 +97,7 @@ describe('开局面板：判据真的接在 activate 上（⛔ 只是"纯函数�
       'verilogViz.openDoc', 'verilogViz.openExamples', 'verilogViz.openFile',
       'verilogViz.openModuleAt', 'verilogViz.openModuleItem', 'verilogViz.renameFile',
       'verilogViz.revealInOS', 'verilogViz.sim.stepOnce', 'verilogViz.sim.togglePause', 'verilogViz.togglePartRole',
+      'verilogViz.uninstallUserTool',
     ]);
     expect(vscode.state.serializerViewTypes).toEqual(['verilogVisualizer']);
   });
@@ -235,19 +236,20 @@ describe('面板释放与命令：两条装载路共用同一个主人', () => {
 
 const RAW_DOC = '<!doctype html><html><head><meta charset="UTF-8"></head><body></body></html>';
 
-describe('侧边栏双容器六视图（片 5-B 编译/沙盒分家；R152 起「文件」×2 回归原生树＝真资源管理器形态）', () => {
-  it('六棵原生树在 activate 期注册，id 与 manifest 对上（R152：webview 文件视图退役——展开/图标/右键全走 workbench 原生）', async () => {
+describe('侧边栏双容器七视图（片 5-B 编译/沙盒分家；R152 起「文件」×2 回归原生树＝真资源管理器形态；#13 P3-c 第七颗＝自建工具清单页）', () => {
+  it('七棵原生树在 activate 期注册，id 与 manifest 对上（R152：webview 文件视图退役——展开/图标/右键全走 workbench 原生）', async () => {
     await boot();
     expect(Object.keys(vscode.state.treeProviders).sort()).toEqual([
       'verilogViz.codeFiles', 'verilogViz.hierarchy', 'verilogViz.modules',
       'verilogViz.sandboxFiles', 'verilogViz.sandboxHierarchy', 'verilogViz.sandboxParts',
+      'verilogViz.userTools',
     ]);
     expect(Object.keys(vscode.state.webviewViews)).toEqual([]);   // R152：两颗 webview「文件」⛔ 再冒头
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/package.json'), 'utf8'));
     expect(manifest.contributes.viewsContainers?.activitybar?.map((c: any) => c.id).sort())
       .toEqual(['verilogVizCode', 'verilogVizSandbox']);
     expect(manifest.contributes.views?.verilogVizCode?.map((v: any) => v.id)).toEqual([
-      'verilogViz.codeFiles', 'verilogViz.modules', 'verilogViz.hierarchy',
+      'verilogViz.codeFiles', 'verilogViz.modules', 'verilogViz.hierarchy', 'verilogViz.userTools',
     ]);
     expect(manifest.contributes.views?.verilogVizSandbox?.map((v: any) => v.id)).toEqual([
       'verilogViz.sandboxFiles', 'verilogViz.sandboxParts', 'verilogViz.sandboxHierarchy',
@@ -1950,10 +1952,10 @@ describe('树右键菜单与视图标题按钮、Verilog 高亮（真机"全无"
     expect(entries.some((m: any) => String(m.when).includes('viewItem == sandboxDir') && !String(m.when).includes('verilogViz.sandboxFiles'))).toBe(false);
   });
 
-  it('视图标题按钮组：新建/刷新六视图全配，命令带 codicon 图标（⛔ 无图标＝埋进 … 溢出菜单看不见）', () => {
+  it('视图标题按钮组：新建/刷新七视图全配，命令带 codicon 图标（⛔ 无图标＝埋进 … 溢出菜单看不见）', () => {
     const title = manifest.contributes.menus?.['view/title'] ?? [];
     const views = ['verilogViz.codeFiles', 'verilogViz.modules', 'verilogViz.hierarchy',
-      'verilogViz.sandboxFiles', 'verilogViz.sandboxParts', 'verilogViz.sandboxHierarchy'];
+      'verilogViz.sandboxFiles', 'verilogViz.sandboxParts', 'verilogViz.sandboxHierarchy', 'verilogViz.userTools'];
     for (const v of views) {
       expect(title.some((m: any) => m.when === `view == ${v}` && m.command === 'verilogVisualizer.refreshTrees')).toBe(true);
     }
@@ -1984,7 +1986,7 @@ describe('树右键菜单与视图标题按钮、Verilog 高亮（真机"全无"
       expect(grammar).toContain(scope);
   });
 
-  it('六棵树全走 createTreeView 且 showCollapseAll: true（基座折叠钮开关）；R152：禁止任何 webview 型视图回潮', async () => {
+  it('七棵树全走 createTreeView 且 showCollapseAll: true（基座折叠钮开关）；R152：禁止任何 webview 型视图回潮', async () => {
     await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule' } });
     expect([...vscode.state.treeViews].map((t) => ({ id: t.id, showCollapseAll: t.showCollapseAll })).sort((a, b) => a.id.localeCompare(b.id))).toEqual([
       { id: 'verilogViz.codeFiles', showCollapseAll: true },
@@ -1993,6 +1995,7 @@ describe('树右键菜单与视图标题按钮、Verilog 高亮（真机"全无"
       { id: 'verilogViz.sandboxFiles', showCollapseAll: true },
       { id: 'verilogViz.sandboxHierarchy', showCollapseAll: true },
       { id: 'verilogViz.sandboxParts', showCollapseAll: true },
+      { id: 'verilogViz.userTools', showCollapseAll: true },
     ]);
     expect(vscode.state.webviewViews['verilogViz.codeFiles']).toBeUndefined();    // R148 webview 形态退役（用户裁决 2026-10-17）
     expect(vscode.state.webviewViews['verilogViz.sandboxFiles']).toBeUndefined();

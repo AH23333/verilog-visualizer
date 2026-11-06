@@ -20,6 +20,22 @@ import { registerTool, argUri, getTool, listTools, ToolError, type ToolCaller, t
 
 /** #13 P3-a：user.* 沙箱 api 表的 `hash`（djb2——同步纯函数，沙箱墙内合法）。 */
 const djb2 = (s: string): string => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(16); };
+
+/** #13 P3-c：userTools 工程级落盘的 vscode fs 适配（唯一适配点——userTools.ts 本体 host-free，台架吃内存假 fs）。 */
+export const vscodeUserToolsFs: UserToolsFs = {
+  readFile: async (p) => await vscode.workspace.fs.readFile(vscode.Uri.file(p)),   // Thenable≠Promise——必须 await 解包（⛔ as 糊过去）
+  writeFile: async (p, c) => { await vscode.workspace.fs.writeFile(vscode.Uri.file(p), c); },
+  createDirectory: async (p) => { await vscode.workspace.fs.createDirectory(vscode.Uri.file(p)); },
+  readDirectory: async (p) => await vscode.workspace.fs.readDirectory(vscode.Uri.file(p)) as Array<[string, number]>,
+  delete: async (p, o) => { await vscode.workspace.fs.delete(vscode.Uri.file(p), { recursive: o.recursive }); },
+  stat: async (p) => { const s = await vscode.workspace.fs.stat(vscode.Uri.file(p)); return { mtimeMs: s.mtime }; },
+};
+
+/** #13 P3-c：启动时装回工程级 user.*（.vv/tools/）——坏行逐颗落 OutputChannel（⛔ 静默吞）。 */
+export async function loadUserToolsAtStartup(root: string, log: (line: string) => void): Promise<void> {
+  const r = await loadProjectTools(vscodeUserToolsFs, root, listTools().map((td) => td.id));
+  for (const s of r.skipped) log(`[user.*] 装载跳过 ${s.name}：${s.why}`);
+}
 import { broadcastBindingsChanged, projectRoot, vscodeFs } from './dispatch';
 import { ProjectStore, sanitizeRel } from './projectStore';
 import { rootRel, isVerilogPath } from './verilogDomain';
@@ -42,7 +58,7 @@ import { hierarchyReply } from '../../shared/graphHierarchy';   // graph.hierarc
 import { impactReply, affectedFilesOf } from '../../shared/graphImpact';   // graph.impact 内核＋绑定表反查判定件（P1-2b；桌面镜像＝protocol::graph_impact_reply／affected_files_of）
 import { timingShapeReply } from '../../shared/graphTiming';   // graph.timingShape 内核（P1-3；桌面镜像＝protocol::graph_timing_shape_reply）
 import { cdcReply } from '../../shared/graphCdc';   // graph.cdc 内核（P2-2；桌面镜像＝protocol::graph_cdc_reply）
-import { installSessionTool, lookupUserTool, runUserTool, UserToolFault, listUserTools, uninstallUserTool, rollbackUserTool } from './userTools';   // #13 P3-a/P3-b：user.* 会话级注册表＋vm 沙箱（发布闸 H1 已过：mcp 面直发）
+import { installSessionTool, installProjectTool, loadProjectTools, rollbackProjectTool, uninstallProjectTool, lookupUserTool, runUserTool, UserToolFault, listUserTools, uninstallUserTool, rollbackUserTool, type UserToolsFs } from './userTools';   // #13 P3-a/b/c：user.* 名册＋vm 沙箱＋工程级落盘（H1 已过：mcp 面直发）
 import { UserToolReject } from '../../shared/userTools';   // manifest 校验/禁词扫描的拒单码（SCHEMA_INVALID/FORBIDDEN_TOKEN）
 import { badTypePaths } from '../../shared/apiProbe';   // runTool 的 params ⇔ manifest.inputSchema 判据（与闸②同一把尺）
 import { gateProbe } from '../../shared/apiProbe';   // R200／#146：闸前预演的判据主人（桌面桥 `sys.describeTool` 吃同一张成对夹具）
@@ -796,8 +812,8 @@ export function registerDomainTools(): void {
 
   /* ============ 2026-11-06 #13 P3-a：user.* 自建工具机制（会话级·发布闸 H1 已过＝mcp 面直发） ============ */
   registerTool({
-    id: 'user.installTool', title: '装自建分析工具（会话级）',
-    description: '装一颗 user.* 分析工具（本会话内有效，窗口关即无——工程级落盘归 P3-c）：manifest（name 裸名 ^[a-z][a-z0-9]{0,31}$＋title≤60＋version semver＋inputSchema＋returns≤300＋perm 只许 read＋selfTest{input,expectShape}）校验 → 撞内置名册/保留前缀拒 → 脚本禁词扫描（require/import/process/fetch/globalThis/eval/Function(/constructor[/__proto__/child_process/execSync 命中即拒——扫描是闸、沙箱无绑定是墙）→ selfTest 沙箱真跑＋形状判据（expectShape 逐键存在＋类型相等，值不比；不过＝SELFTEST_FAILED 零注册）。同版本重装＝ALREADY_EXISTS。幂等否：同 sha 重装幂等，内容变必 bump。'
+    id: 'user.installTool', title: '装自建分析工具',
+    description: '装一颗 user.* 分析工具（ephemeral:true＝只活本会话（窗口关即无）；缺省＝落盘 .vv/tools/ 工程级——目录即版本史、current 指针、启动装回）：manifest（name 裸名 ^[a-z][a-z0-9]{0,31}$＋title≤60＋version semver＋inputSchema＋returns≤300＋perm 只许 read＋selfTest{input,expectShape}）校验 → 撞内置名册/保留前缀拒 → 脚本禁词扫描（require/import/process/fetch/globalThis/eval/Function(/constructor[/__proto__/child_process/execSync 命中即拒——扫描是闸、沙箱无绑定是墙）→ selfTest 沙箱真跑＋形状判据（expectShape 逐键存在＋类型相等，值不比；不过＝SELFTEST_FAILED 零注册零残留）。同版本重装＝ALREADY_EXISTS。幂等否：同版同 sha 重装幂等拒，同号不同内容＝冲突拒，异版＝新版本入册。'
       + '沙箱＝Node vm 冻结白名单（同步语义：run 返回 thenable＝USER_TOOL_FAULT；超时 5s＝TOOL_TIMEOUT；输出 >64KB＝TOO_LARGE）。'
       + '拒单：manifest 词表/撞名＝SCHEMA_INVALID；禁词＝FORBIDDEN_TOKEN；selfTest 不过＝SELFTEST_FAILED——三码各带人话。',
     schema: {
@@ -806,13 +822,16 @@ export function registerDomainTools(): void {
         name: { type: 'string', description: '裸名（⛔ 带 user. 前缀——注册处拼）；与 manifest.name 一致' },
         script: { type: 'string', description: '脚本全文：export function run(input, api) 一颗入口（同步语义）' },
         manifest: { type: 'object', description: 'tool.json 内容（六必填：name/title/version/inputSchema/returns/selfTest）' },
+        ephemeral: { type: 'boolean', description: 'true＝只活本会话；缺省＝落盘 .vv/tools/（工程级）' },
       },
       required: ['script', 'manifest'],
     },
     handler: async (_ctx, a) => {
       try {
-        const entry = installSessionTool({ name: a.name, script: a.script, manifest: a.manifest }, listTools().map((td) => td.id), /* api（P3-a 只有 hash；readGraph 是异步——同步沙箱给不了，图经 runTool 的 graphPath 预读注入） */ { hash: djb2 });
-        return { ok: true, installed: `user.${entry.name}`, version: entry.version, sha256: entry.sha256, ephemeral: true };
+        const entry = a.ephemeral === true
+          ? installSessionTool({ name: a.name, script: a.script, manifest: a.manifest }, listTools().map((td) => td.id), /* api（只有 hash；readGraph 是异步——同步沙箱给不了，图经 runTool 的 graphPath 预读注入） */ { hash: djb2 })
+          : await installProjectTool({ name: a.name, script: a.script, manifest: a.manifest }, listTools().map((td) => td.id), { hash: djb2 }, { fs: vscodeUserToolsFs, root: projectRoot(_ctx).fsPath });
+        return { ok: true, installed: `user.${entry.name}`, version: entry.version, sha256: entry.sha256, ephemeral: entry.source === 'session' };
       } catch (e) {
         if (e instanceof UserToolReject || e instanceof UserToolFault) throw new ToolError(e.code, e.message, '', '改脚本/manifest 后重装；沙箱边界见 sys.describeTool user.installTool 的卡');
         throw e;
@@ -821,8 +840,8 @@ export function registerDomainTools(): void {
   });
 
   registerTool({
-    id: 'user.runTool', title: '跑自建分析工具（会话级）',
-    description: '跑一颗已装的 user.* 工具：{tool:"user.<name>", params?, graphPath?}。params 过 manifest.inputSchema（缺必填/类型不合＝BAD_ARGS 带键名）；graphPath＝要分析的 .djs（臂层预读＋graph.read 折成图注入 input.graph——⛔ 隐式上下文，要图就显式给）。沙箱同步跑（5s/64KB 帽）。回包 {ok, tool, version, result, basis:{graphPath, scriptSha256}}。幂等只读（perm=read 永久——自建工具没有写面）。'
+    id: 'user.runTool', title: '跑自建分析工具',
+    description: '跑一颗已装的 user.* 工具：{tool:"user.<name>", params?, graphPath?}。params 过 manifest.inputSchema（缺必填/类型不合＝BAD_ARGS 带键名）；graphPath＝要分析的 .djs（臂层预读＋graph.read 折成图注入 input.graph——⛔ 隐式上下文，要图就显式给）。沙箱同步跑（5s/64KB 帽）。回包 {ok, tool, version, result, basis:{graphPath, graphSha256, scriptSha256}}（graphSha256＝盘上 .djs 实算，不带 graphPath＝null）。幂等只读（perm=read 永久——自建工具没有写面）。'
       + '拒单：未装/已卸载＝NOT_REGISTERED（hint 指 user.installTool）；params 不合＝BAD_ARGS；沙箱故障族＝USER_TOOL_FAULT/TOOL_TIMEOUT/TOO_LARGE。',
     schema: {
       type: 'object',
@@ -863,7 +882,7 @@ export function registerDomainTools(): void {
   });
 
   registerTool({
-    id: 'user.listTools', title: '列自建分析工具（会话级）',
+    id: 'user.listTools', title: '列自建分析工具',
     description: '列当前在册的 user.* 自建工具：name/title/version/versions（会话级只留当前版，§8.4）/installedAt/source/scriptSha256，逐颗带 origin:\'user\'，回包 scope:\'user-registry\'（与 sys.listTools 的 userRegistry 段同一颗源——⛔ 混进内置面的 tools/total，smoke 名册钉的是内置面原位）。幂等只读。'
       + '拒单：无（空册＝空数组如实交）。',
     schema: { type: 'object', properties: {} },
@@ -872,7 +891,7 @@ export function registerDomainTools(): void {
 
   registerTool({
     id: 'user.rollbackTool', title: '回滚自建分析工具（指针动作）',
-    description: '把 user.<name> 的 current 指针拨回 to 版（必须在 versions 表内，否则 NOT_FOUND 带在册版本表——⛔ 静默落到随便哪版）。**免审批**：回到的是人已在安装卡看过的那份（scriptSha256 账上有，USER_TOOLS §4.4）。指针动作零文件改动、幂等。会话级只留当前版（§8.4）⇒ to＝当前版＝幂等 ok、其余一律 NOT_FOUND；版本史归 P3-c 工程级落盘。'
+    description: '把 user.<name> 的 current 指针拨回 to 版（必须在 versions 表内，否则 NOT_FOUND 带在册版本表——⛔ 静默落到随便哪版）。**免审批**：回到的是人已在安装卡看过的那份（scriptSha256 账上有，USER_TOOLS §4.4）。指针动作零文件改动、幂等。工程级＝改写盘上 current 并把目标版换装进册（跑的即回滚版）；会话级只留当前版（§8.4）⇒ to＝当前版＝幂等 ok、其余一律 NOT_FOUND。'
       + '拒单：未装＝NOT_REGISTERED（hint 指 user.listTools）；to 不在表＝NOT_FOUND。',
     schema: {
       type: 'object',
@@ -884,19 +903,22 @@ export function registerDomainTools(): void {
     },
     handler: async (_ctx, a) => {
       const bare = String(a.name ?? '');
-      const r = rollbackUserTool(bare, String(a.to ?? ''));
-      if (r === 'not-installed') throw new ToolError('NOT_REGISTERED', `「${bare}」不在会话名册——user.listTools 现读在册表`, '', '没装过或窗口重开过（会话级＝窗口关即无）');
+      const entry = lookupUserTool(bare);
+      if (!entry) throw new ToolError('NOT_REGISTERED', `「${bare}」不在名册——user.listTools 现读在册表`, '', '没装过或窗口重开过（会话级＝窗口关即无；工程级＝启动装回）');
+      const to = String(a.to ?? '');
+      const r = entry.source === 'project'
+        ? await rollbackProjectTool(vscodeUserToolsFs, projectRoot(_ctx).fsPath, bare, to)
+        : rollbackUserTool(bare, to);
       if (r === 'no-such-version') {
-        const cur = lookupUserTool(bare)!.version;
-        throw new ToolError('NOT_FOUND', `版本「${String(a.to ?? '')}」不在 ${bare.startsWith('user.') ? bare : `user.${bare}`} 的 versions 表（会话级只留当前版 ${cur}——历史版本归 P3-c 工程级落盘）`, '', 'user.listTools 的 versions 列现读在册版本');
+        throw new ToolError('NOT_FOUND', `版本「${to}」不在 user.${entry.name} 的 versions 表（在册：${lookupUserTool(bare)!.versions.join('／')}）`, '', 'user.listTools 的 versions 列现读在册版本');
       }
-      return { ok: true, tool: bare.startsWith('user.') ? bare : `user.${bare}`, version: String(a.to ?? '') };
+      return { ok: true, tool: `user.${entry.name}`, version: to };
     },
   });
 
   registerTool({
-    id: 'user.uninstallTool', title: '卸载自建分析工具（会话级）',
-    description: '把 user.<name> 从在册表摘除（会话级＝摘内存行；工程级＝删 <name>/ 整目录，归 P3-c）。卸载后 user.listTools 无此行、user.runTool 报 NOT_REGISTERED。每发一张 HITL 卡（契约 requiresApproval——审批拒＝名册原样）。未装＝NOT_REGISTERED（幂等拒，hint 指 user.listTools）。',
+    id: 'user.uninstallTool', title: '卸载自建分析工具',
+    description: '把 user.<name> 摘掉：工程级＝删 .vv/tools/<name>/ 整目录（.vv/tools 空目录保留，§8.3）＋摘名册行；会话级＝摘内存行。卸载后 user.listTools 无此行、user.runTool 报 NOT_REGISTERED。每发一张 HITL 卡（契约 requiresApproval——审批拒＝盘与册都原样）。未装＝NOT_REGISTERED（幂等拒，hint 指 user.listTools）。',
     schema: {
       type: 'object',
       properties: { name: { type: 'string', description: 'user.<name>（裸名也认）' } },
@@ -904,9 +926,11 @@ export function registerDomainTools(): void {
     },
     handler: async (_ctx, a) => {
       const bare = String(a.name ?? '');
-      if (!lookupUserTool(bare)) throw new ToolError('NOT_REGISTERED', `「${bare}」不在会话名册——user.listTools 现读在册表`, '', '没装过或窗口重开过（会话级＝窗口关即无）');
-      uninstallUserTool(bare);
-      return { ok: true, removed: bare.startsWith('user.') ? bare : `user.${bare}` };
+      const entry = lookupUserTool(bare);
+      if (!entry) throw new ToolError('NOT_REGISTERED', `「${bare}」不在名册——user.listTools 现读在册表`, '', '没装过或窗口重开过（会话级＝窗口关即无；工程级＝启动装回）');
+      if (entry.source === 'project') await uninstallProjectTool(vscodeUserToolsFs, projectRoot(_ctx).fsPath, bare);
+      else uninstallUserTool(bare);
+      return { ok: true, removed: `user.${entry.name}` };
     },
   });
 

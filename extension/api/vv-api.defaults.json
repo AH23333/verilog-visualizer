@@ -895,6 +895,7 @@
       "sideEffects": "config-write",
       "requiresApproval": true,
       "surfaces": [
+        "ui",
         "mcp"
       ],
       "ref": "user.uninstallTool",

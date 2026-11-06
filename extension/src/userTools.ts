@@ -10,12 +10,15 @@
  * 同步语义：run 必须同步返回（返回 thenable＝USER_TOOL_FAULT）。
  *
  * 发布闸 H1：F1/F2 已收⇒本批 mcp 面直发（与 graph 族同风）；桌面壳跟进归 §11 梯队（P3-c 同批）。
+ * P3-c（§1/§8）：工程级落盘 `<工程根>/.vv/tools/<name>/<version>/{tool.mjs,tool.json}`＋`current` 指针
+ * ——目录即版本史、回滚只动 current、卸载删 <name>/ 整目录（.vv/tools 空目录保留）；fs 走注入进面
+ * （生产＝vscode.workspace.fs 适配，台架＝内存假 fs），本档保持 host-free。
  */
 import * as vm from 'node:vm';
 import { createHash } from 'node:crypto';
 import { validateManifest, scanForbidden, shapeMatch, UserToolReject } from '../../shared/userTools';
 
-/** 会话级注册表（窗口关即无——P3-c 的工程级落盘另起一行）。 */
+/** 会话级注册表（窗口关即无——工程级那批由 loadProjectTools 启动时装回）。 */
 export interface UserToolEntry {
   /** 裸名（register 处拼 user. 前缀） */
   name: string;
@@ -25,8 +28,17 @@ export interface UserToolEntry {
   sha256: string;
   installedAt: string;
   manifest: ReturnType<typeof validateManifest>;
+  /** 来源（§8.4 差异表）：工程级＝.vv/tools 落盘；会话级＝窗口关即无。 */
+  source: 'session' | 'project';
+  /** 在册版本表：工程级＝盘上全量史；会话级＝只留当前版。 */
+  versions: string[];
 }
 const REGISTRY = new Map<string, UserToolEntry>();
+
+/** 名册变动通知点（树视图刷新挂这——装/卸/回滚/装载后各发一发；刷新炸⛔ 掀翻安装本体）。 */
+let onRegistryChange: (() => void) | null = null;
+export function setUserToolsChangeListener(fn: (() => void) | null): void { onRegistryChange = fn; }
+const notify = () => { try { onRegistryChange?.(); } catch { /* 视图另条线——刷新失败⛔ 落进安装路径 */ } };
 
 /** 输出帽（§3：>64KB＝TOO_LARGE）。 */
 export const USER_TOOL_OUT_CAP = 65536;
@@ -106,25 +118,8 @@ function foldSandboxErr(e: unknown, what: string): UserToolFault {
   return new UserToolFault('USER_TOOL_FAULT', `${what}：${msg.slice(0, 160)}`);
 }
 
-/** 安装（会话级）：校验 manifest → 撞名/前缀 → 禁词扫描 → 同名校验（同版同 sha＝幂等拒 ALREADY_EXISTS；
- *  异版/异 sha＝替换＝升级（会话级只留当前版，§8.4））→ selfTest 真跑 → 进册。返回条目。 */
-export function installSessionTool(args: { name?: unknown; script?: unknown; manifest?: unknown }, builtinIds: readonly string[], api: unknown): UserToolEntry {
-  const name = String(args.name ?? '');
-  const script = String(args.script ?? '');
-  const manifest = validateManifest(args.manifest, builtinIds);   // UserToolReject 直抛
-  if (name && name !== manifest.name) throw new UserToolReject('SCHEMA_INVALID', `args.name「${name}」与 manifest.name「${manifest.name}」分家（同一颗名两处写——只留 manifest 那颗）`);
-  scanForbidden(script);
-  // 同名在册：同版同 sha＝幂等拒（同一颗没动）；同号不同 sha＝冲突拒（F1 第二档：内容变必 bump——
-  // ⛔「同名同号两份内容」）；异版＝替换（升级＝会话级只留当前版）
-  const prior = REGISTRY.get(manifest.name);
-  if (prior && prior.version === manifest.version) {
-    const sha = createHash('sha256').update(script, 'utf8').digest('hex');
-    if (prior.sha256 === sha) {
-      throw new UserToolFault('ALREADY_EXISTS', `user.${manifest.name}@${manifest.version} 已在册（同一颗脚本——幂等拒；要换内容请 bump 版本号）`);
-    }
-    throw new UserToolFault('ALREADY_EXISTS', `user.${manifest.name}@${manifest.version} 已在册而**脚本内容不同**（sha256 分家）——内容变必 bump 版本号（⛔ 同名同号两份内容：账上那版的 sha 与此份对不上）`);
-  }
-  // selfTest 真跑（同 5s/64KB 帽）＋形状判据
+/** selfTest 真跑（同 5s/64KB 帽）＋形状判据——安装两条后路（会话/工程）同一颗主人（§6 闸序）。 */
+function runSelfTest(script: string, manifest: ReturnType<typeof validateManifest>, api: unknown): void {
   const input = { graph: (manifest.selfTest.input as { graph?: unknown }).graph ?? SELFTEST_MINI_GRAPH, params: manifest.selfTest.input.params };
   let out: unknown;
   try {
@@ -140,13 +135,36 @@ export function installSessionTool(args: { name?: unknown; script?: unknown; man
   if (mismatch) {
     throw new UserToolFault('SELFTEST_FAILED', `selfTest 的形状样例对不上：键「${mismatch}」缺席或类型不合——改脚本或 expectShape 后重装`);
   }
+}
+
+/** F1 两档拒的文案（会话/工程同一颗——幂等拒与冲突拒 hint 各说各话）。 */
+function alreadyExists(name: string, version: string, sameSha: boolean): UserToolFault {
+  return sameSha
+    ? new UserToolFault('ALREADY_EXISTS', `user.${name}@${version} 已在册（同一颗脚本——幂等拒；要换内容请 bump 版本号）`)
+    : new UserToolFault('ALREADY_EXISTS', `user.${name}@${version} 已在册而**脚本内容不同**（sha256 分家）——内容变必 bump 版本号（⛔ 同名同号两份内容；要先摘就 user.uninstallTool）`);
+}
+
+/** args 闸序前半（§4.1）：manifest 校验 → args.name 一致 → 禁词扫描。撞版校验与 selfTest 归两条后路。 */
+function proveHead(args: { name?: unknown; script?: unknown; manifest?: unknown }, builtinIds: readonly string[]) {
+  const name = String(args.name ?? '');
+  const script = String(args.script ?? '');
+  const manifest = validateManifest(args.manifest, builtinIds);   // UserToolReject 直抛
+  if (name && name !== manifest.name) throw new UserToolReject('SCHEMA_INVALID', `args.name「${name}」与 manifest.name「${manifest.name}」分家（同一颗名两处写——只留 manifest 那颗）`);
+  scanForbidden(script);
+  return { script, manifest, sha: createHash('sha256').update(script, 'utf8').digest('hex') };
+}
+
+/** 安装（会话级）：校验/扫描/撞版（F1 两档）→ selfTest 真跑 → 进册（只留当前版，§8.4）。 */
+export function installSessionTool(args: { name?: unknown; script?: unknown; manifest?: unknown }, builtinIds: readonly string[], api: unknown): UserToolEntry {
+  const { script, manifest, sha } = proveHead(args, builtinIds);
+  const prior = REGISTRY.get(manifest.name);
+  if (prior && prior.version === manifest.version) throw alreadyExists(manifest.name, manifest.version, prior.sha256 === sha);
+  runSelfTest(script, manifest, api);
   const entry: UserToolEntry = {
     name: manifest.name, title: manifest.title, version: manifest.version, script,
-    sha256: createHash('sha256').update(script, 'utf8').digest('hex'),
-    installedAt: new Date().toISOString(),
-    manifest,
+    sha256: sha, installedAt: new Date().toISOString(), manifest, source: 'session', versions: [manifest.version],
   };
-  REGISTRY.set(manifest.name, entry);
+  REGISTRY.set(manifest.name, entry); notify();
   return entry;
 }
 
@@ -161,11 +179,11 @@ export function runUserTool(entry: UserToolEntry, input: unknown, api: unknown):
   return sandboxRun(entry.script, input, api);
 }
 
-/** 名册读数（user.listTools 的回包料；versions＝会话级只留当前版（§8.4），工程级全量史归 P3-c；
+/** 名册读数（user.listTools 的回包料；工程级 versions＝盘上全量史、会话级只留当前版（§8.4）；
  *  origin:'user'＝G1 那条「user 族全部带 origin」的钉——sys.listTools 的 userRegistry 段同吃这份）。 */
-export function listUserTools(): Array<{ name: string; title: string; version: string; versions: string[]; installedAt: string; source: 'session'; scriptSha256: string; origin: 'user' }> {
+export function listUserTools(): Array<{ name: string; title: string; version: string; versions: string[]; installedAt: string; source: 'session' | 'project'; scriptSha256: string; origin: 'user' }> {
   return [...REGISTRY.values()].map((e) => ({
-    name: `user.${e.name}`, title: e.title, version: e.version, versions: [e.version], installedAt: e.installedAt, source: 'session' as const, scriptSha256: e.sha256, origin: 'user' as const,
+    name: `user.${e.name}`, title: e.title, version: e.version, versions: [...e.versions], installedAt: e.installedAt, source: e.source, scriptSha256: e.sha256, origin: 'user' as const,
   }));
 }
 
@@ -182,7 +200,123 @@ export function rollbackUserTool(tool: string, to: string): 'ok' | 'not-installe
 
 /** 卸载（会话级＝摘内存行）。 */
 export function uninstallUserTool(name: string): boolean {
-  return REGISTRY.delete(name.startsWith('user.') ? name.slice(5) : name);
+  const gone = REGISTRY.delete(name.startsWith('user.') ? name.slice(5) : name);
+  if (gone) notify();
+  return gone;
+}
+
+// ─────────────────────── P3-c：工程级落盘（§1 目录约定／§8 版本史）───────────────────────
+
+/** 工程级落盘的 fs 进面（注入式：生产＝vscode.workspace.fs 适配（toolsDomain 那颗），台架＝内存假 fs——本档保持 host-free）。
+ *  readDirectory 的 type 与 vscode.FileType 同值（1＝文件、2＝目录）。 */
+export interface UserToolsFs {
+  readFile(path: string): Promise<Uint8Array>;
+  writeFile(path: string, content: Uint8Array): Promise<void>;
+  createDirectory(path: string): Promise<void>;
+  readDirectory(path: string): Promise<Array<[string, number]>>;
+  delete(path: string, opts: { recursive: boolean }): Promise<void>;
+  stat(path: string): Promise<{ mtimeMs: number }>;
+}
+
+/** `.vv/tools/` 目录约定（§1）：<root>/.vv/tools/<name>/<version>/{tool.mjs,tool.json}＋<name>/current。 */
+export const toolsDirOf = (root: string): string => `${root}/.vv/tools`;
+
+const readDirOrEmpty = async (fs: UserToolsFs, dir: string): Promise<Array<[string, number]>> => {
+  try { return await fs.readDirectory(dir); } catch { return []; }   // 目录不在场＝空（首次安装前 .vv 未开户＝常态）
+};
+const readOrNull = async (fs: UserToolsFs, path: string): Promise<Uint8Array | null> => {
+  try { return await fs.readFile(path); } catch { return null; }
+};
+const ensureDir = async (fs: UserToolsFs, dir: string): Promise<void> => {
+  try { await fs.createDirectory(dir); } catch { /* 已在＝幂等（逐级建的开户调用） */ }
+};
+
+/** 工程级安装：闸序（§4.1）→ 撞版校验（对**盘上** tool.mjs 实算 sha：同版同 sha 幂等拒／同号不同 sha 冲突拒）
+ *  → selfTest → 落盘 <name>/<version>/{tool.mjs,tool.json}＋current（恒指最新装的那版，A1）→ 进册（versions＝盘上全量史）。
+ *  selfTest 不过＝**零残留**（落盘在过闸之后，B1②）；落盘写炸＝抛出去且⛔ 进册（§1：⛔ 静默内存化）。 */
+export async function installProjectTool(args: { name?: unknown; script?: unknown; manifest?: unknown }, builtinIds: readonly string[], api: unknown, persist: { fs: UserToolsFs; root: string }): Promise<UserToolEntry> {
+  const { fs, root } = persist;
+  const { script, manifest, sha } = proveHead(args, builtinIds);
+  const dir = `${toolsDirOf(root)}/${manifest.name}`;
+  const vdir = `${dir}/${manifest.version}`;
+  const priorBytes = await readOrNull(fs, `${vdir}/tool.mjs`);
+  if (priorBytes) {
+    throw alreadyExists(manifest.name, manifest.version, createHash('sha256').update(priorBytes).digest('hex') === sha);
+  }
+  runSelfTest(script, manifest, api);
+  await ensureDir(fs, `${root}/.vv`);
+  await ensureDir(fs, toolsDirOf(root));
+  await ensureDir(fs, dir);
+  await ensureDir(fs, vdir);
+  await fs.writeFile(`${vdir}/tool.mjs`, new TextEncoder().encode(script));
+  await fs.writeFile(`${vdir}/tool.json`, new TextEncoder().encode(JSON.stringify(manifest, null, 2)));
+  await fs.writeFile(`${dir}/current`, new TextEncoder().encode(manifest.version));   // 回滚只动它（§8.2）
+  const versions = (await readDirOrEmpty(fs, dir)).filter(([, t]) => t === 2).map(([d]) => d).sort();
+  const entry: UserToolEntry = {
+    name: manifest.name, title: manifest.title, version: manifest.version, script,
+    sha256: sha, installedAt: new Date().toISOString(), manifest, source: 'project', versions,
+  };
+  REGISTRY.set(manifest.name, entry); notify();
+  return entry;
+}
+
+/** 启动装载（工程级）：扫 .vv/tools/*，读 current 指的那版进册。逐颗过 manifest 校验＋禁词扫描（与安装同闸——
+ *  盘上那份可能被手改过）；坏行跳过＋点名进 skipped（⛔ 静默吞——调用方落账/上屏）。⛔ 重跑 selfTest（装时已验，启动不是验收场）。 */
+export async function loadProjectTools(fs: UserToolsFs, root: string, builtinIds: readonly string[]): Promise<{ loaded: string[]; skipped: Array<{ name: string; why: string }> }> {
+  const loaded: string[] = [];
+  const skipped: Array<{ name: string; why: string }> = [];
+  for (const [name, type] of await readDirOrEmpty(fs, toolsDirOf(root))) {
+    if (type !== 2) continue;
+    try {
+      const dir = `${toolsDirOf(root)}/${name}`;
+      const current = new TextDecoder().decode(await fs.readFile(`${dir}/current`)).trim();
+      const vdir = `${dir}/${current}`;
+      const manifest = validateManifest(JSON.parse(new TextDecoder().decode(await fs.readFile(`${vdir}/tool.json`))), builtinIds);
+      if (manifest.version !== current) throw new UserToolReject('SCHEMA_INVALID', `current「${current}」与 manifest.version「${manifest.version}」分家（手改过一个没动另一个）`);
+      const script = new TextDecoder().decode(await fs.readFile(`${vdir}/tool.mjs`));
+      scanForbidden(script);
+      const versions = (await readDirOrEmpty(fs, dir)).filter(([, t]) => t === 2).map(([d]) => d).sort();
+      const st = await fs.stat(`${vdir}/tool.json`).catch(() => null);
+      REGISTRY.set(name, {
+        name, title: manifest.title, version: current, script,
+        sha256: createHash('sha256').update(script, 'utf8').digest('hex'),
+        installedAt: st ? new Date(st.mtimeMs).toISOString() : '', manifest, source: 'project', versions,
+      });
+      loaded.push(name);
+    } catch (e) {
+      skipped.push({ name, why: String((e as Error)?.message ?? e).slice(0, 160) });
+    }
+  }
+  if (loaded.length) notify();
+  return { loaded, skipped };
+}
+
+/** 回滚（工程级）：to 必须在盘上版本史内（否则 'no-such-version'）→ 改写 current＋把目标版换装进册
+ *  （跑的即回滚版——B4① 的 sha256 对账靠这一下）。零文件改动＝只动 current 那一颗。 */
+export async function rollbackProjectTool(fs: UserToolsFs, root: string, name: string, to: string): Promise<'ok' | 'no-such-version'> {
+  const bare = name.startsWith('user.') ? name.slice(5) : name;
+  const dir = `${toolsDirOf(root)}/${bare}`;
+  const versions = (await readDirOrEmpty(fs, dir)).filter(([, t]) => t === 2).map(([d]) => d).sort();
+  if (!versions.includes(to)) return 'no-such-version';   // B4③ 反向自证：摘这颗判据＝幽灵版本滚得过去（红）
+  const prior = REGISTRY.get(bare);
+  await fs.writeFile(`${dir}/current`, new TextEncoder().encode(to));
+  const manifest = validateManifest(JSON.parse(new TextDecoder().decode(await fs.readFile(`${dir}/${to}/tool.json`))), []);
+  const script = new TextDecoder().decode(await fs.readFile(`${dir}/${to}/tool.mjs`));
+  REGISTRY.set(bare, {
+    name: bare, title: manifest.title, version: to, script,
+    sha256: createHash('sha256').update(script, 'utf8').digest('hex'),
+    installedAt: prior?.installedAt ?? '', manifest, source: 'project', versions,
+  });
+  notify();
+  return 'ok';
+}
+
+/** 卸载（工程级）：删 <name>/ 整目录（递归）＋摘名册行——`.vv/tools/` 空目录保留（§8.3，与 .vv/audit 同风）。
+ *  删不动＝抛出去且名册行原样（先盘后册，⛔ 半截卸载）。 */
+export async function uninstallProjectTool(fs: UserToolsFs, root: string, name: string): Promise<void> {
+  const bare = name.startsWith('user.') ? name.slice(5) : name;
+  await fs.delete(`${toolsDirOf(root)}/${bare}`, { recursive: true });
+  REGISTRY.delete(bare); notify();
 }
 
 /** 测试专用：清册（台架每格白手起）。 */

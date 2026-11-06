@@ -86,11 +86,11 @@
 | `sys.ping` | Liveness probe | read | none | mcp/cli | — | `sys.ping` | 0.4.0 |
 | `sys.readAudit` | Read call audit | read | none | mcp/cli | — | `sys.readAudit` | 0.2.0 |
 | `sys.selfCheck` | Calling-layer self-check (the agent's first shot) | read | none | mcp/cli | — | `sys.selfCheck` | 0.3.0 |
-| `user.installTool` | Install a self-built analysis tool (session-scoped) | config-write | config-write | mcp | **HITL** | `user.installTool` | 0.6.0 |
-| `user.listTools` | List self-built analysis tools (session-scoped) | read | none | mcp | — | `user.listTools` | 0.6.0 |
+| `user.installTool` | Install a self-built analysis tool | config-write | config-write | mcp | **HITL** | `user.installTool` | 0.6.0 |
+| `user.listTools` | List self-built analysis tools | read | none | mcp | — | `user.listTools` | 0.6.0 |
 | `user.rollbackTool` | Roll back a self-built analysis tool (pointer move) | config-write | config-write | mcp | — | `user.rollbackTool` | 0.6.0 |
-| `user.runTool` | Run a self-built analysis tool (session-scoped) | read | none | mcp | — | `user.runTool` | 0.6.0 |
-| `user.uninstallTool` | Uninstall a self-built analysis tool (session-scoped) | config-write | config-write | mcp | **HITL** | `user.uninstallTool` | 0.6.0 |
+| `user.runTool` | Run a self-built analysis tool | read | none | mcp | — | `user.runTool` | 0.6.0 |
+| `user.uninstallTool` | Uninstall a self-built analysis tool | config-write | config-write | ui/mcp | **HITL** | `user.uninstallTool` | 0.6.0 |
 
 ## 工具详情（参数 schema）
 
@@ -2146,9 +2146,9 @@ Depth D2: one shot answering whether this API is usable right now, which gate is
 apiVersion:string, schemaVersion:string|null, surfacesGlobal:Record<string,boolean>, contractTools:number, registeredTools:number, drift:{registeredOffContract:string[],pendingHandlers:string[]}, override:{present:boolean,rejects:string[],narrowed:boolean,closedSurfaces:string[],readError:string|null}, grants:{present:boolean,active:boolean,bound:Record<string,string[]>,notes:string[],readError:string|null}, audit:{ready:boolean,pending:number,date:string,exists:boolean,total:number,byVerdict:Record<string,number>,denials:{ts:string,ref:string,verdict:string,subject:string,channel:string,note:string|null,traceId:string}[],lost:number,lastError:string|null}, caller:{subject:string,surface:string,interactive:boolean}, verdict:'ready'|'attention', findings:string[], +probe:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}
 ```
 
-### `user.installTool` — Install a self-built analysis tool (session-scoped)
+### `user.installTool` — Install a self-built analysis tool
 
-Installs a user.* analysis tool (session-scoped — gone when the window closes; project-level persistence belongs to P3-c): manifest validation (name bare ^[a-z][a-z0-9]{0,31}$ + title≤60 + semver version + inputSchema + returns≤300 + perm read-only + selfTest{input,expectShape}) → collisions with the built-in roster / reserved prefixes rejected → script forbidden-token scan (any hit of require/import/process/fetch/globalThis/eval/Function(/constructor[/__proto__/child_process/execSync rejects — the scan is the gate, the binding-free sandbox is the wall) → selfTest actually runs in the sandbox with a shape check (expectShape: every key present and types equal, values not compared; failure = SELFTEST_FAILED, nothing registered). Reinstalling the same version = ALREADY_EXISTS. Idempotency: same-sha reinstall is idempotent, any content change must bump. Sandbox = Node vm frozen whitelist (synchronous semantics: run returning a thenable = USER_TOOL_FAULT; 5s cap = TOOL_TIMEOUT; output >64KB = TOO_LARGE). Rejection codes: manifest vocabulary/collision = SCHEMA_INVALID; forbidden token = FORBIDDEN_TOKEN; selfTest failure = SELFTEST_FAILED — each code carries its own wording.
+Installs a user.* analysis tool (ephemeral:true = session-only, gone when the window closes; default = persisted into .vv/tools/ at project level — the directory is the version history, current is the pointer, and it is reloaded at startup): manifest validation (name bare ^[a-z][a-z0-9]{0,31}$ + title≤60 + semver version + inputSchema + returns≤300 + perm read-only + selfTest{input,expectShape}) → collisions with the built-in roster / reserved prefixes rejected → script forbidden-token scan (any hit of require/import/process/fetch/globalThis/eval/Function(/constructor[/__proto__/child_process/execSync rejects — the scan is the gate, the binding-free sandbox is the wall) → selfTest actually runs in the sandbox with a shape check (expectShape: every key present and types equal, values not compared; failure = SELFTEST_FAILED, zero registration and zero residue). Reinstalling the same version = ALREADY_EXISTS. Idempotency: same-version same-sha = idempotent refusal, same-version different-content = conflict refusal, a different version = enrolled as a new version. Sandbox = Node vm frozen whitelist (synchronous semantics: run returning a thenable = USER_TOOL_FAULT; 5s cap = TOOL_TIMEOUT; output >64KB = TOO_LARGE). Rejection codes: manifest vocabulary/collision = SCHEMA_INVALID; forbidden token = FORBIDDEN_TOKEN; selfTest failure = SELFTEST_FAILED — each code carries its own wording.
 
 ```json
 {
@@ -2165,6 +2165,10 @@ Installs a user.* analysis tool (session-scoped — gone when the window closes;
     "manifest": {
       "type": "object",
       "description": "Contents of tool.json (six required keys: name/title/version/inputSchema/returns/selfTest)"
+    },
+    "ephemeral": {
+      "type": "boolean",
+      "description": "true = session-only; default = persisted into .vv/tools/ (project level)"
     }
   },
   "required": [
@@ -2180,7 +2184,7 @@ Installs a user.* analysis tool (session-scoped — gone when the window closes;
 ok:true, installed:string, version:string, sha256:string, ephemeral:boolean
 ```
 
-### `user.listTools` — List self-built analysis tools (session-scoped)
+### `user.listTools` — List self-built analysis tools
 
 Lists the user.* self-built tools currently on the roster: name/title/version/versions (session scope keeps only the current version, §8.4)/installedAt/source/scriptSha256, each carrying origin:'user', with reply scope:'user-registry' (same source as the userRegistry segment of sys.listTools — never mixed into the built-in tools/total; the smoke roster pins the built-in set). Idempotent read-only. Rejections: none (an empty roster is truthfully an empty array).
 
@@ -2199,7 +2203,7 @@ ok:true, tools:{name:string,title:string,version:string,versions:string[],instal
 
 ### `user.rollbackTool` — Roll back a self-built analysis tool (pointer move)
 
-Moves the current pointer of user.<name> back to version `to` (must be in the versions list, otherwise NOT_FOUND with the on-roster versions — never silently landing on an arbitrary version). **No approval**: the target is a version the human already saw on the install card (its scriptSha256 is on the books, USER_TOOLS §4.4). Pointer move, zero file changes, idempotent. Session scope keeps only the current version (§8.4) ⇒ to = current version = idempotent ok, anything else = NOT_FOUND; version history belongs to P3-c project-level persistence. Rejections: not installed = NOT_REGISTERED (hint points at user.listTools); to off-list = NOT_FOUND.
+Moves the current pointer of user.<name> back to version `to` (must be in the versions list, otherwise NOT_FOUND with the on-roster versions — never silently landing on an arbitrary version). **No approval**: the target is a version the human already saw on the install card (its scriptSha256 is on the books, USER_TOOLS §4.4). Pointer move, zero file changes, idempotent. Project level = rewrites the on-disk current and swaps the target version into the roster (what runs is the rolled-back version); session scope keeps only the current version (§8.4) ⇒ to = current version = idempotent ok, anything else = NOT_FOUND. Rejections: not installed = NOT_REGISTERED (hint points at user.listTools); to off-list = NOT_FOUND.
 
 ```json
 {
@@ -2227,9 +2231,9 @@ Moves the current pointer of user.<name> back to version `to` (must be in the ve
 ok:true, tool:string, version:string
 ```
 
-### `user.runTool` — Run a self-built analysis tool (session-scoped)
+### `user.runTool` — Run a self-built analysis tool
 
-Runs an installed user.* tool: {tool:"user.<name>", params?, graphPath?}. params are checked against manifest.inputSchema (missing required key / wrong type = BAD_ARGS with the key named); graphPath = the .djs to analyze (the arm pre-reads it and folds the graph into input.graph via graph.read — never implicit context: if you want the graph, pass it explicitly). The sandbox runs synchronously (5s / 64KB caps). Reply {ok, tool, version, result, basis:{graphPath, scriptSha256}}. Idempotent read-only (perm=read forever — self-built tools have no write side). Rejections: never installed / uninstalled = NOT_REGISTERED (hint points at user.installTool); params off schema = BAD_ARGS; sandbox failure family = USER_TOOL_FAULT/TOOL_TIMEOUT/TOO_LARGE.
+Runs an installed user.* tool: {tool:"user.<name>", params?, graphPath?}. params are checked against manifest.inputSchema (missing required key / wrong type = BAD_ARGS with the key named); graphPath = the .djs to analyze (the arm pre-reads it and folds the graph into input.graph via graph.read — never implicit context: if you want the graph, pass it explicitly). The sandbox runs synchronously (5s / 64KB caps). Reply {ok, tool, version, result, basis:{graphPath, graphSha256, scriptSha256}} (graphSha256 = computed from the .djs on disk; null when no graphPath). Idempotent read-only (perm=read forever — self-built tools have no write side). Rejections: never installed / uninstalled = NOT_REGISTERED (hint points at user.installTool); params off schema = BAD_ARGS; sandbox failure family = USER_TOOL_FAULT/TOOL_TIMEOUT/TOO_LARGE.
 
 ```json
 {
@@ -2260,9 +2264,9 @@ Runs an installed user.* tool: {tool:"user.<name>", params?, graphPath?}. params
 ok:true, tool:string, version:string, result:unknown, basis:{graphPath:string|null,graphSha256:string|null,scriptSha256:string} | ok:true, tool:string, verdict:'NOT_FOUND'|'BAD_EXT', hint:string
 ```
 
-### `user.uninstallTool` — Uninstall a self-built analysis tool (session-scoped)
+### `user.uninstallTool` — Uninstall a self-built analysis tool
 
-Removes user.<name> from the roster (session scope = drop the in-memory row; project level = delete the whole <name>/ directory, in P3-c). Afterwards user.listTools lacks the row and user.runTool reports NOT_REGISTERED. Every call shows an HITL card (contract requiresApproval — a denied approval leaves the roster untouched). Not installed = NOT_REGISTERED (idempotent refusal, hint points at user.listTools).
+Removes user.<name>: project level = deletes the whole .vv/tools/<name>/ directory (the empty .vv/tools directory is kept, §8.3) and drops the roster row; session scope = drops the in-memory row. Afterwards user.listTools lacks the row and user.runTool reports NOT_REGISTERED. Every call shows an HITL card (contract requiresApproval — a denied approval leaves both disk and roster untouched). Not installed = NOT_REGISTERED (idempotent refusal, hint points at user.listTools).
 
 ```json
 {

@@ -34,9 +34,10 @@ import { flushAudit } from './apiAudit';
 import { uniqueName } from './naming';
 import { executeTool, CALLER_UI, onToolExecuted } from './toolRegistry';
 import { registerFilesystemTools } from './toolsFs';
-import { registerDomainTools, setCompileRunner } from './toolsDomain';
+import { registerDomainTools, setCompileRunner, loadUserToolsAtStartup } from './toolsDomain';
+import { UserToolsTree } from './userToolsView';   // #13 P3-c：自建工具清单页（活动栏树视图＋行内摘除钮）
 import { registerShellTools } from './toolsShell';   // R250／#176：T3 逃生舱独立一档（surfaces 只有 mcp；闸＋审批＋账三件套都走现成链）
-import { registerRpcTools } from './dispatch';
+import { registerRpcTools, appendHostLog } from './dispatch';   // appendHostLog＝#13 P3-c：启动装载的 skipped 落 OutputChannel 唯一主人
 // R344（用户硬尺②）：`./agentRuntime` 的 import（那颗「挑后端」命令与"设置→运行期"那一步）随扩展侧
 // agent 运行时整颗摘除——扩展⛔ 自带 AI 交流框；名单主人 `shared/agentBackends.json` 与折叠主人
 // `shared/hostConfig.ts` 照旧（桌面壳消费）。
@@ -61,6 +62,8 @@ export function activate(context: vscode.ExtensionContext) {
   registerShellTools();              // R250／#176：shell.exec（契约说 mcp-only，闸②信契约）       // 批次二：bindings/circuits/res/compile/sys 四族十四工具（§15 范式）
   registerRpcTools();          // 阶段三第一刀：RPC 面那批也上同一张执行器（闸与账⛔ 有两套；在册名单由 vscodeShell 三向对账锁钉）
   markActivated('tools');
+  // #13 P3-c：装回工程级 user.*（.vv/tools/）——后台跑不拦 activate；坏行逐颗落 OutputChannel（⛔ 静默吞）。
+  void loadUserToolsAtStartup(projectRoot(context).fsPath, appendHostLog).catch((e) => appendHostLog(`[user.*] 启动装载整批失败：${String((e as Error)?.message ?? e)}\n`));
   // R276／#179 那颗进路：写盘适配器只许一颗主人（旧形这里另抄了一份与 `dispatch.vscodeFs` 逐字相同的
   // `vscodeFsLike`＝同一件事各挂一条线，改一处另一处照旧＝回退网照一颗挂会漏掉另一颗）。
   const storeFactory = () => new ProjectStore(vscodeFs(projectRoot(context)), '@root');
@@ -104,7 +107,7 @@ export function activate(context: vscode.ExtensionContext) {
    *  R160（问题S）：顺带把最新部件源推给所有活画布——新建/删除/改名 .djs 不再要重开页。 */
   const refreshAllTrees = () => {
     moduleTree.refresh(); hierarchyTree.refresh(); sandboxTree.refresh();
-    codeFilesTree.refresh(); sandboxPartsTree.refresh();
+    codeFilesTree.refresh(); sandboxPartsTree.refresh(); userToolsTree.refresh();
     void refreshAllDocSiblings(context);
   };
 
@@ -181,11 +184,21 @@ export function activate(context: vscode.ExtensionContext) {
   const sandboxFilesTv = treeViewOf('verilogViz.sandboxFiles', sandboxTree, sandboxDrop);
   const sandboxPartsTv = treeViewOf('verilogViz.sandboxParts', sandboxPartsTree);
   const sandboxHierarchyTv = treeViewOf('verilogViz.sandboxHierarchy', sandboxHierarchyTree);
+  // #13 P3-c：自建工具清单页（名字/版本/来源/摘除钮＝USER_TOOLS §11）——数据源＝userTools 名册（同一颗源喂
+  //   user.listTools 与 sys.listTools 的 userRegistry 段），刷新走名册变动通知点。
+  const userToolsTree = new UserToolsTree();
+  const userToolsTv = treeViewOf('verilogViz.userTools', userToolsTree);
   // R161 批次六：「编译并查看电路」工具孪生的执行体注入（工具本体注册在 toolsDomain——元数据完备闸扫得到；
   //   ensurePanel 归 activate 域，这里只把"怎么跑"递进去，一把主人与命令面板同颗 compileAndShow）。
   setCompileRunner((c, uri) => compileAndShow(c, uri, ensurePanel));
   context.subscriptions.push(
-    codeFilesTv, modulesTv, hierarchyTv, sandboxFilesTv, sandboxPartsTv, sandboxHierarchyTv,
+    codeFilesTv, modulesTv, hierarchyTv, sandboxFilesTv, sandboxPartsTv, sandboxHierarchyTv, userToolsTv,
+    // #13 P3-c：摘除钮（清单页行内）——走 executeTool(CALLER_UI)＝审批卡与账全在闸门那边（拒＝NOT_APPROVED 静默正确）
+    vscode.commands.registerCommand('verilogViz.uninstallUserTool', async (item: any) => {
+      const name = typeof item?.toolName === 'string' ? item.toolName : '';
+      if (!name) return;
+      await executeTool(context, CALLER_UI, 'user.uninstallTool', { name }).catch(() => undefined);
+    }),
     // 沙盒层次树的数据源：活动 .djs 文档的子电路实例（customEditors init/edit 时上报）
     onActiveSandboxDocChange(() => sandboxHierarchyTree.refresh()),
     vscode.commands.registerCommand('verilogVisualizer.refreshTrees', refreshAllTrees),

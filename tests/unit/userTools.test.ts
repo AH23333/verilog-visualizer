@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 import { validateManifest, scanForbidden, shapeMatch, UserToolReject } from '../../shared/userTools';
-import { installSessionTool, lookupUserTool, runUserTool, uninstallUserTool, listUserTools, rollbackUserTool, __resetUserTools, UserToolFault, SELFTEST_MINI_GRAPH } from '../../extension/src/userTools';
+import { installSessionTool, installProjectTool, loadProjectTools, rollbackProjectTool, uninstallProjectTool, lookupUserTool, runUserTool, uninstallUserTool, listUserTools, rollbackUserTool, __resetUserTools, UserToolFault, SELFTEST_MINI_GRAPH, type UserToolsFs } from '../../extension/src/userTools';
 import * as vm from 'node:vm';
 
 type Stub = typeof import('./vscodeApiStub');
@@ -200,7 +200,7 @@ describe('user.* P3-b：管理面＋版本纪律＋B3 段（臂层走 executeToo
     expect(list.tools.some((t: any) => t.id === 'user.netcount'), '装上的自建颗⛔ 混进内置面').toBe(false);
     expect(list.userRegistry.scope).toBe('user-registry');
     const row = list.userRegistry.tools.find((t: any) => t.name === 'user.netcount');
-    expect(row).toMatchObject({ title: '数 net', version: 'v1.0.0', versions: ['v1.0.0'], source: 'session', origin: 'user' });
+    expect(row).toMatchObject({ title: '数 net', version: 'v1.0.0', versions: ['v1.0.0'], source: 'project', origin: 'user' });   // P3-c 起缺省＝工程级落盘（ephemeral:true 才是会话级）
     expect(row.scriptSha256).toMatch(/^[0-9a-f]{64}$/);
     // user.listTools 同形（同一颗源）
     const mine = await executeTool({} as never, AGENT as never, 'user.listTools', {}) as Record<string, any>;
@@ -215,5 +215,116 @@ describe('user.* P3-b：管理面＋版本纪律＋B3 段（臂层走 executeToo
     expect(ranNoGraph.basis.graphSha256).toBeNull();
     expect(ranNoGraph.basis.graphPath).toBeNull();
     vscode.state.modalChoice = undefined as unknown as string;
+  });
+});
+
+// ─────────────────────── P3-c：工程级落盘（.vv/tools/）——目录约定＋版本史＋启动装回＋真回滚 ───────────────────────
+describe('user.* P3-c：工程级落盘——A1 目录约定＋B1② 零残留＋F1 盘上两档＋真回滚＋F4 装回', () => {
+  /** 内存假 fs（注入进面——userTools.ts 本体 host-free；readDirectory 的 type 与 vscode.FileType 同值）。 */
+  type MemFs = UserToolsFs & { files: Map<string, Uint8Array> };
+  const memFs = (): MemFs => {
+    const files = new Map<string, Uint8Array>();
+    const dirs = new Set<string>(['D:/p']);
+    const ensureParents = (p: string) => { let d = p.slice(0, p.lastIndexOf('/')); while (d && !dirs.has(d)) { dirs.add(d); d = d.slice(0, d.lastIndexOf('/')); } };
+    return {
+      files,
+      async readFile(p) { const v = files.get(p); if (!v) throw new Error(`ENOENT ${p}`); return v; },
+      async writeFile(p, c) { ensureParents(p); files.set(p, c); },
+      async createDirectory(p) { ensureParents(p); dirs.add(p); },
+      async readDirectory(p) {
+        if (!dirs.has(p)) throw new Error(`ENOENT ${p}`);
+        const seen = new Map<string, number>();
+        for (const d of dirs) { if (d !== p && d.startsWith(p + '/')) { seen.set(d.slice(p.length + 1).split('/')[0], 2); } }
+        for (const f of files.keys()) { if (f.startsWith(p + '/')) { const rest = f.slice(p.length + 1); if (!seen.has(rest.split('/')[0])) seen.set(rest.split('/')[0], rest.includes('/') ? 2 : 1); } }
+        return [...seen.entries()];
+      },
+      async delete(p, o) {
+        if (files.has(p)) { files.delete(p); return; }
+        if (dirs.has(p)) {
+          const kids = [...files.keys()].filter((f) => f.startsWith(p + '/'));
+          if (kids.length && !o.recursive) throw new Error('ENOTEMPTY');
+          for (const f of kids) files.delete(f);
+          for (const d of [...dirs]) if (d === p || d.startsWith(p + '/')) dirs.delete(d);
+          return;
+        }
+        throw new Error(`ENOENT ${p}`);
+      },
+      async stat(p) { if (files.has(p)) return { mtimeMs: 1700000000000 }; throw new Error(`ENOENT ${p}`); },
+    };
+  };
+  const dec = (b: Uint8Array) => new TextDecoder().decode(b);
+  const V1 = `export function run(input) { return { v: 1, echo: (input.params && input.params.echo) || null }; }`;
+  const V2 = `export function run(input) { return { v: 2, echo: (input.params && input.params.echo) || null }; }`;
+  const vManifest = (ver: string) => ({
+    name: 'verdemo', title: '版本演示', version: ver, inputSchema: { type: 'object' }, returns: '{v,echo}',
+    selfTest: { input: {}, expectShape: { v: 0, echo: null } },
+  });
+  const P = (fs: MemFs) => ({ fs, root: 'D:/p' });
+
+  it('A1：装两版＝目录结构与 §1 图逐层对拍＋current 指最新＋versions 全量史（source project）', async () => {
+    const fs = memFs();
+    const e1 = await installProjectTool({ script: V1, manifest: vManifest('v1.0.0') }, BUILTIN, {}, P(fs));
+    expect(e1.source).toBe('project');
+    await installProjectTool({ script: V2, manifest: vManifest('v1.1.0') }, BUILTIN, {}, P(fs));
+    expect(dec(fs.files.get('D:/p/.vv/tools/verdemo/current')!), 'current 恒指最新装的那版').toBe('v1.1.0');
+    expect(dec(fs.files.get('D:/p/.vv/tools/verdemo/v1.0.0/tool.mjs')!)).toBe(V1);
+    expect(JSON.parse(dec(fs.files.get('D:/p/.vv/tools/verdemo/v1.1.0/tool.json')!)).version).toBe('v1.1.0');
+    expect(lookupUserTool('user.verdemo')?.versions).toEqual(['v1.0.0', 'v1.1.0']);
+    expect(listUserTools()[0].source).toBe('project');
+  });
+
+  it('B1②：selfTest 不过＝拒装且盘上零残留（⛔ 半截安装）；F1 盘上两档：同版同 sha 幂等拒／同号不同 sha 冲突拒且不盖盘', async () => {
+    const fs = memFs();
+    const bad = { ...vManifest('v1.0.0'), name: 'projbad', selfTest: { input: {}, expectShape: { ghost: 0 } } };
+    await expect(installProjectTool({ script: V1, manifest: bad }, BUILTIN, {}, P(fs))).rejects.toThrowError(/ghost/);
+    expect([...fs.files.keys()].filter((k) => k.includes('projbad')), '拒装＝目录零残留').toEqual([]);
+    expect(lookupUserTool('user.projbad')).toBeNull();
+    // F1 盘上两档
+    await installProjectTool({ script: V1, manifest: vManifest('v1.0.0') }, BUILTIN, {}, P(fs));
+    await expect(installProjectTool({ script: V1, manifest: vManifest('v1.0.0') }, BUILTIN, {}, P(fs))).rejects.toThrowError(/幂等拒/);
+    await expect(installProjectTool({ script: V1 + '\n// tampered', manifest: vManifest('v1.0.0') }, BUILTIN, {}, P(fs))).rejects.toThrowError(/脚本内容不同/);
+    expect(dec(fs.files.get('D:/p/.vv/tools/verdemo/v1.0.0/tool.mjs')!), '冲突拒⛔ 盖盘').toBe(V1);
+  });
+
+  it('B4① 真回滚：装 v1+v2 → 跑的是 v2 → 回滚 v1 → 跑的是 v1（sha256 对账）＋current 落盘；幽灵版本 NOT_FOUND', async () => {
+    const fs = memFs();
+    await installProjectTool({ script: V1, manifest: vManifest('v1.0.0') }, BUILTIN, {}, P(fs));
+    await installProjectTool({ script: V2, manifest: vManifest('v1.1.0') }, BUILTIN, {}, P(fs));
+    expect((runUserTool(lookupUserTool('user.verdemo')!, { params: {} }, {}) as any).v, '当前版＝v2').toBe(2);
+    expect(await rollbackProjectTool(fs, 'D:/p', 'verdemo', 'v9.9.9')).toBe('no-such-version');
+    expect(await rollbackProjectTool(fs, 'D:/p', 'verdemo', 'v1.0.0')).toBe('ok');
+    expect(dec(fs.files.get('D:/p/.vv/tools/verdemo/current')!)).toBe('v1.0.0');
+    const entry = lookupUserTool('user.verdemo')!;
+    expect((runUserTool(entry, { params: {} }, {}) as any).v, '回滚后跑的是目标版').toBe(1);
+    expect(entry.sha256).toBe(createHash('sha256').update(V1, 'utf8').digest('hex'));
+    expect(entry.version).toBe('v1.0.0');
+  });
+
+  it('F4：工程级清册后由 .vv/tools/ 装回（重启语义）；会话级清册即无；坏行跳过点名进 skipped（⛔ 静默吞）', async () => {
+    const fs = memFs();
+    await installProjectTool({ script: V1, manifest: vManifest('v1.0.0') }, BUILTIN, {}, P(fs));
+    installSessionTool({ script: GOOD_SCRIPT, manifest: { ...GOOD_MANIFEST, name: 'ephe' } }, BUILTIN, {});
+    // 盘上一颗坏行：current 指幽灵版本（装载校验应拒）
+    await fs.createDirectory('D:/p/.vv/tools/broken/v9.9.9');
+    await fs.writeFile('D:/p/.vv/tools/broken/current', new TextEncoder().encode('v9.9.9'));
+    __resetUserTools();   // ＝重启窗口
+    expect(lookupUserTool('user.ephe'), '会话级＝窗口关即无').toBeNull();
+    const r = await loadProjectTools(fs, 'D:/p', BUILTIN);
+    expect(r.loaded).toEqual(['verdemo']);
+    expect(r.skipped.length).toBe(1);
+    expect(r.skipped[0].name).toBe('broken');
+    const back = lookupUserTool('user.verdemo')!;
+    expect(back.source).toBe('project');
+    expect(back.sha256).toBe(createHash('sha256').update(V1, 'utf8').digest('hex'));
+    expect((runUserTool(back, { params: {} }, {}) as any).v).toBe(1);
+  });
+
+  it('卸载工程级：删 <name>/ 整目录＋摘名册行＋.vv/tools 空目录保留（§8.3）', async () => {
+    const fs = memFs();
+    await installProjectTool({ script: V1, manifest: vManifest('v1.0.0') }, BUILTIN, {}, P(fs));
+    await uninstallProjectTool(fs, 'D:/p', 'verdemo');
+    expect([...fs.files.keys()].filter((k) => k.includes('verdemo')), '整目录删净').toEqual([]);
+    expect(await fs.readDirectory('D:/p/.vv/tools').then(() => true, () => false), '.vv/tools 空目录保留').toBe(true);
+    expect(lookupUserTool('user.verdemo')).toBeNull();
   });
 });

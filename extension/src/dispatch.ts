@@ -45,6 +45,9 @@ export function __resetLastExportForTest(): void { lastExportLanding = undefined
 function diag(): vscode.DiagnosticCollection { return (diagnostics ??= vscode.languages.createDiagnosticCollection('Verilog Viz')); }
 function out(): vscode.OutputChannel { return (output ??= vscode.window.createOutputChannel('Verilog Visualizer')); }
 
+/** #13 P3-c：装载期日志口（user.* 启动装载的 skipped 逐颗落这——OutputChannel 唯一主人是那颗 `out()`）。 */
+export function appendHostLog(line: string): void { out().append(line.endsWith('\n') ? line : `${line}\n`); }
+
 /** `workspace.fs` 的各方法回的是 `Thenable`（不是 Promise）⇒ 必须 await 一次再回，
  *  ⛔ 用 `as any`/`as unknown as Promise` 把类型糊过去（那会让 ProjectStore 里的 try/catch 收不到 rejection） */
 const then = <T>(t: { then(onOk: (v: T) => void, onErr?: (e: unknown) => void): void }): Promise<T> =>

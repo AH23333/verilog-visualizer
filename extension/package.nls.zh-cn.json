@@ -9,6 +9,8 @@
   "vv.view.sandboxFiles": "文件",
   "vv.view.parts": "部件 Parts",
   "vv.view.sandboxHierarchy": "层次结构 Hierarchy",
+  "vv.view.userTools": "自建工具 User Tools",
+  "vv.cmd.verilogViz.uninstallUserTool": "卸载自建工具",
   "vv.editor.canvas": "电路画布",
   "vv.cmd.verilogViz.compileAndShow": "编译并查看电路",
   "vv.cmd.verilogViz.sim.togglePause": "暂停/继续仿真",

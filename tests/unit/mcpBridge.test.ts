@@ -973,12 +973,17 @@ describe('N3（2026-11-04）：notifications/cancelled 最小取消——断等�
     const req = createRequire(path.join(ROOT, 'noop.js'));
     const { pipeNameFor } = req(BRIDGE) as { pipeNameFor: (p: string) => string };
     const project = path.resolve(os.tmpdir(), 'vv-n3-bridge-tomb-proj');
+    // 窗的锚在**服务端**：假宿主收到 sys.listTools 那一刻＝桥已进 fetchToolMeta 窗口（400ms 延迟保证窗还开着）。
+    // 盯这一刻再发 cancel＝与客户端时序彻底解耦（并行跑全套件时，桥子进程的 data 事件可能被负载拖过 100ms——
+    // 从 spawn/就绪起算的所有客户端窗口都是纸糊的，只有服务端这一收据是真的）。
+    let sawListTools: () => void = () => { /* */ };
+    const listToolsSeen = new Promise<void>((res) => { sawListTools = res; });
     const server = net.createServer((sock) => {
       sock.on('error', () => { /* */ });
       sock.on('data', (d) => {
         let m: { id: number; tool: string };
         try { m = JSON.parse(String(d).split('\n')[0]); } catch { return; }
-        if (m.tool === 'sys.listTools') { setTimeout(() => { if (!sock.destroyed) sock.write(JSON.stringify({ id: m.id, ok: true, result: { tools: [] } }) + '\n'); }, 400); return; }   // 清单压 400ms＝窗口
+        if (m.tool === 'sys.listTools') { sawListTools(); setTimeout(() => { if (!sock.destroyed) sock.write(JSON.stringify({ id: m.id, ok: true, result: { tools: [] } }) + '\n'); }, 400); return; }   // 清单压 400ms＝窗口
         setTimeout(() => { if (!sock.destroyed) sock.write(JSON.stringify({ id: m.id, ok: true, result: { late: true } }) + '\n'); }, 600);
       });
     });
@@ -1011,7 +1016,7 @@ describe('N3（2026-11-04）：notifications/cancelled 最小取消——断等�
     try {
       await bridgeUp;
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'echo.slow', arguments: {} } }) + '\n');
-      await new Promise((r) => setTimeout(r, 100));   // 清单还没回（400ms 窗）＝枪未登记，cancelled 先到
+      await listToolsSeen;   // 清单还没回（400ms 窗）＝枪未登记，cancelled 此刻到＝必在窗内（与客户端时序解耦）
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 1 } }) + '\n');
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'ping' }) + '\n');
       await Promise.race([got, new Promise((res) => setTimeout(res, 9000))]);

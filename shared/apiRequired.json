@@ -472,7 +472,8 @@
     "user.installTool": {
       "name": "string",
       "script": "string",
-      "manifest": "object"
+      "manifest": "object",
+      "ephemeral": "boolean"
     },
     "user.runTool": {
       "tool": "string",

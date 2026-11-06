@@ -9,6 +9,8 @@
   "vv.view.sandboxFiles": "Files",
   "vv.view.parts": "Parts",
   "vv.view.sandboxHierarchy": "Hierarchy",
+  "vv.view.userTools": "User Tools",
+  "vv.cmd.verilogViz.uninstallUserTool": "Uninstall User Tool",
   "vv.editor.canvas": "Circuit Canvas",
   "vv.cmd.verilogViz.compileAndShow": "Compile and View Circuit",
   "vv.cmd.verilogViz.sim.togglePause": "Pause / Resume Simulation",

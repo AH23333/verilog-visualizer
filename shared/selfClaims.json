@@ -89,10 +89,10 @@
     },
     {
       "file": "shared/uiSurface.json",
-      "anchor": "标 `ui` 的 21 颗",
-      "number": 21,
+      "anchor": "标 `ui` 的 22 颗",
+      "number": 22,
       "owner": "contractUi",
-      "why": "R322/#195 定裁收口那句：契约里标 ui 的颗数（摘 17 后每颗都有三声称层之一的真入口）——后来者动 ui 标记＝这颗先红，名册散文要连着改"
+      "why": "R322/#195 定裁收口那句：契约里标 ui 的颗数（摘 17 后每颗都有三声称层之一的真入口）——后来者动 ui 标记＝这颗先红，名册散文要连着改（#13 P3-c：user.uninstallTool 标 ui＝清单页摘除钮层③入口）"
     },
     {
       "file": "README.md",
