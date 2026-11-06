@@ -736,6 +736,14 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     // ⑦ 正件：a.v 照拷（闸没误伤）
     const ok = await line({ id: 119, tool: 'fs.duplicateFile', args: { uri: 'src/a.v' } });
     expect(ok.ok, `正件被误伤：${JSON.stringify(ok).slice(0, 160)}`).toBe(true);
+    // ⑧ 权限不足与「不在盘上」同脸（两壳同形**登记**：桌面 `Path::exists()` 对一切 IO 错含 EPERM 交 false——
+    //   扩展壳 stat 的 catch 全折同码＝同一张脸。想分「不存在⫦读不动」＝双壳同批的事，单边分＝新分岔）
+    vscode.seedText('D:/p/locked.v', 'module l; endmodule\n');
+    vscode.state.failStats = ['locked.v'];   // stat 那发被桩按 NoPermissions 挡（failReads 只管 readFile——stat 是另一条路）
+    const r9 = await line({ id: 120, tool: 'fs.rename', args: { uri: 'locked.v', newName: 'l2.v' } });
+    expect(r9.ok).toBe(false);
+    expect(r9.code, 'EPERM 与不存在同脸（两壳同形登记，⛔ 单边分）').toBe('NOT_FOUND');
+    expect(String(r9.message)).toContain('不在盘上');
   });
   it('E21 开户判定只判一次（反向自证扫查收获⑤·「工程开户须重启」的行为钉）：中途造 .vv/ 本轮⛔ 开账——缓存被摘＝承诺静默破', async () => {
     const { auditToolCall, flushAudit, auditChannelState } = await import('../../extension/src/apiAudit');

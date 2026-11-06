@@ -455,6 +455,10 @@ export interface FakeMachine {
    *  任何按 `code` 分档的判序在假宿主下⛔ 走得通（#129 同一课：假宿主要把真宿主的形状补齐）。 */
   failReads: string[];
   failReadCode: string;
+  /** E20⑧ 钉子：路径含这些片段的那一发 `stat` 当场抛且带 `failReadCode` 那颗码——
+   *  旧桩 stat 只抛裸 `ENOENT`（无 code）＝「权限不足⫦不在盘上」那张脸在假宿主下演不出来
+   *  （真宿主 `FileSystemError` 的 NoPermissions 走得到）。 */
+  failStats: string[];
   /** showSaveDialog 的出弹窗数与实参（R167d 的证人：agent 那一发必须量到"零颗弹窗"）。 */
   saveDialogCalls: Array<any>;
   /** 片 5：活动 Tab（compilePanel 的退路判别用） */
@@ -468,7 +472,7 @@ export const state: FakeMachine = {
   treeProviders: {}, webviewViews: {}, watchers: [], diagnostics: new Map(), outputText: '',
   editors: [], openWithCalls: [], activeEditor: undefined, workspaceFolderListeners: [], activeEditorListeners: [],
   configValues: {}, configUpdateCalls: [], configListeners: [], saveListeners: [], renameListeners: [], deleteFileListeners: [], customEditorProviders: {},
-  quickPickResult: undefined, quickPickQueue: [], quickPicks: [], inputBoxResult: undefined, modalChoice: undefined, modalQueue: [], modalDelayMs: 0, openedContents: [], warnItems: [], warnMessages: [], deleteCalls: [], writeCalls: [], failWrites: [], failReads: [], failReadCode: 'NoPermissions', saveDialogCalls: [], activeTab: undefined,
+  quickPickResult: undefined, quickPickQueue: [], quickPicks: [], inputBoxResult: undefined, modalChoice: undefined, modalQueue: [], modalDelayMs: 0, openedContents: [], warnItems: [], warnMessages: [], deleteCalls: [], writeCalls: [], failWrites: [], failReads: [], failReadCode: 'NoPermissions', failStats: [], saveDialogCalls: [], activeTab: undefined,
 };
 
 export function resetMachine(patch: Partial<FakeMachine> = {}) {
@@ -515,6 +519,7 @@ export function resetMachine(patch: Partial<FakeMachine> = {}) {
   state.failWrites = [];
   state.failReads = [];
   state.failReadCode = 'NoPermissions';
+  state.failStats = [];
   state.saveDialogCalls = [];
   state.activeTab = undefined;
   Object.assign(state, patch);
@@ -530,6 +535,19 @@ const key = (u: Uri) => foldRel(u.path.replace(/(^|\/)([A-Za-z]):/, (_m, lead, d
 function markParents(k: string) {
   let p = k.replace(/\/[^/]+$/, '');
   while (p && !state.dirs.has(p)) { state.dirs.add(p); p = p.replace(/\/[^/]+$/, ''); }
+}
+
+/** 真宿主保真度：任一祖先段是**现存文件**＝那一发 ENOTDIR（文件底下长不出孩子）。
+ *  旧桩只登记不查 ⇒ "blocker.v 是文件还往里写 blocker.v/x.v"假盘点头、真盘拒（VS Code 盘供 ENOTDIR）
+ *  ＝同一把枪两壳两种结果（twoShellFailureFaces「父目录被文件占用」案抓的就是这张脸）。
+ *  ⛔ 顺路查"父目录在不在"——那是调用方自己的闸该问的；桩历来宽收，勒紧会掀翻一仓既有台架。 */
+function blockedByFile(k: string): string | null {
+  let p = k.replace(/\/[^/]+$/, '');
+  while (p.includes('/')) {
+    if (state.files.has(p)) return p;
+    p = p.replace(/\/[^/]+$/, '');
+  }
+  return null;
 }
 
 export const workspace = {
@@ -559,11 +577,20 @@ export const workspace = {
     writeFile: (u: Uri, d: Uint8Array): ThenableLike<void> => {
       // R184 钉子：路径命中 failWrites 里任一片段的那一发＝当场失败（真宿主对应盘满/只读/被占用）。
       if (state.failWrites.some((frag) => key(u).includes(frag.toLowerCase()))) return failed(new Error(`stub: 写盘被挡 ${u.path}`));
-      state.files.set(key(u), d); markParents(key(u));
-      state.writeCalls.push({ path: key(u), bytes: d.byteLength });
+      const k = key(u);
+      const blocker = blockedByFile(k);
+      if (blocker !== null) return failed(fsError('FileNotADirectory', `ENOTDIR: not a directory, open '${u.path}'（祖先「${blocker}」是文件）`));
+      state.files.set(k, d); markParents(k);
+      state.writeCalls.push({ path: k, bytes: d.byteLength });
       return settled(undefined);
     },
-    createDirectory: (u: Uri): ThenableLike<void> => { state.dirs.add(key(u)); return settled(undefined); },
+    createDirectory: (u: Uri): ThenableLike<void> => {
+      const k = key(u);
+      const blocker = blockedByFile(k);
+      if (blocker !== null) return failed(fsError('FileNotADirectory', `ENOTDIR: not a directory, mkdir '${u.path}'（祖先「${blocker}」是文件）`));
+      if (state.files.has(k)) return failed(fsError('FileExists', `EEXIST: file already exists, mkdir '${u.path}'`));
+      state.dirs.add(k); return settled(undefined);
+    },
     delete: (u: Uri, o?: { recursive?: boolean, useTrash?: boolean }): ThenableLike<void> => {
       const k = key(u);
       state.deleteCalls.push({ path: k, recursive: o?.recursive, useTrash: o?.useTrash });
@@ -588,6 +615,9 @@ export const workspace = {
     },
     stat: (u: Uri): ThenableLike<{ type: number, size: number, mtime: number }> => {
       const k = key(u);
+      if (state.failStats.some((p) => k.includes(p))) {
+        return failed(Object.assign(new Error(`FileSystemError: stat 被挡（failStats 夹具）`), { code: state.failReadCode }));
+      }
       if (state.files.has(k)) return settled({ type: FileType.File, size: state.files.get(k)!.length, mtime: 1700000000000 });
       if (state.dirs.has(k) || k === '') return settled({ type: FileType.Directory, size: 0, mtime: 0 });
       return failed(new Error(`ENOENT ${u.path}`));
