@@ -283,6 +283,29 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect((gm.match(/GRAPH_CELL_CAP/g) ?? []).length, 'shared 侧帽只在声明处出现＝死码').toBeGreaterThan(2);
     expect((rs.match(/CELL_CAP/g) ?? []).length, 'Rust 侧帽只在声明处出现＝死码').toBeGreaterThan(1);
   });
+  // ①-e7（2026-11-07 双壳行为差扫查）：graph.cone／graph.paths 深度与条数帽两壳同数——
+  // shared 常量化（CONE_DEPTH_CAP／PATHS_DEPTH_CAP／PATHS_MAX_CAP），Rust 侧是判臂/调用点的**字面量**
+  // （cone 错误句「0..64」、read_cap("maxPaths",…,32)／("maxDepth",…,64)）——字面量那份最容易漂。
+  it('graph.cone/paths 深度与条数帽两壳同数（64/64/32）', () => {
+    const ga = read('shared/graphAnalysis.ts');
+    const rs = read('src-tauri/src/protocol.rs');
+    const coneCap = Number(/CONE_DEPTH_CAP = (\d+);/.exec(ga)?.[1] ?? NaN);
+    const pathsDepth = Number(/PATHS_DEPTH_CAP = (\d+);/.exec(ga)?.[1] ?? NaN);
+    const pathsMax = Number(/PATHS_MAX_CAP = (\d+);/.exec(ga)?.[1] ?? NaN);
+    expect(coneCap, 'CONE_DEPTH_CAP 抽不到').toBeGreaterThan(0);
+    expect(pathsDepth, 'PATHS_DEPTH_CAP 抽不到').toBeGreaterThan(0);
+    expect(pathsMax, 'PATHS_MAX_CAP 抽不到').toBeGreaterThan(0);
+    // Rust 侧锚：cone 错误句的「0..N」＋read_cap 两行调用点的帽字面量
+    const rsCone = Number(/graph\.cone 的 depth 要是 0\.\.(\d+) 的整数/.exec(rs)?.[1] ?? NaN);
+    const rsPathsMax = Number(/read_cap\("maxPaths", "maxPaths", (\d+)\)/.exec(rs)?.[1] ?? NaN);
+    const rsPathsDepth = Number(/read_cap\("maxDepth", "maxDepth", (\d+)\)/.exec(rs)?.[1] ?? NaN);
+    expect(rsCone, 'Rust cone 错误句的「0..N」抽不到＝字面量换形了').toBeGreaterThan(0);
+    expect(rsPathsMax, 'Rust maxPaths 帽字面量抽不到').toBeGreaterThan(0);
+    expect(rsPathsDepth, 'Rust maxDepth 帽字面量抽不到').toBeGreaterThan(0);
+    expect(rsCone, `cone 深度帽两壳分家：shared=${coneCap} ⇔ Rust=${rsCone}`).toBe(coneCap);
+    expect(rsPathsDepth, `paths 深度帽两壳分家：shared=${pathsDepth} ⇔ Rust=${rsPathsDepth}`).toBe(pathsDepth);
+    expect(rsPathsMax, `paths 条数帽两壳分家：shared=${pathsMax} ⇔ Rust=${rsPathsMax}`).toBe(pathsMax);
+  });
 
   // ①-g（R200／#128）：账上那颗 `configHash` 的两壳**字段名册**。它三批以来在桌面是写死的空串，
   // 而唯一查它的尺只问"键在不在场"（恒空照过＝名册 411/483 那族"恒绿断言"落在账本字段上的形状）。
