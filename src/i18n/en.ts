@@ -1228,6 +1228,11 @@ export const EN: Record<string, string> = {
   '转到下一个问题': 'Go to Next Problem',
   '转到上一个问题': 'Go to Previous Problem',
 
+  // ===== UI 拉齐批 B45：打开最近的工程 =====
+  '打开最近的工程…': 'Open Recent Project…',
+  '选择要打开的工程目录': 'Select a project folder to open',
+  '没有最近打开的工程。': 'No recently opened projects.',
+
   // ===== UI 拉齐批 B39：快开「:行号」手势 =====
   '转到行': 'Go to Line',
   '转到第 {line} 行': 'Go to line {line}',

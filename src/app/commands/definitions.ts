@@ -33,6 +33,15 @@ export const IDE_COMMANDS: CommandDef[] = [
     menu: { group: 'file', order: 20 },
     run: (ctx) => ctx.reopenProject(),
   },
+  // ── B45：打开最近的工程…（VS Code File: Open Recent 的最小面——快选最近清单＋openProjectWindow
+  //    同一颗开窗决策；⛔ 键位〔VS Code Ctrl+R 但那是 editors 域的最近，工程最近无默认键〕）──
+  {
+    id: 'project.openRecent',
+    title: () => t('打开最近的工程…'),
+    category: () => t('工程'),
+    menu: { group: 'file', order: 25 },
+    run: (ctx) => ctx.openRecent(),
+  },
   {
     id: 'doc.new',
     title: () => t('新建电路文档'),

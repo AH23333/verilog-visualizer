@@ -30,12 +30,10 @@ function rootLineFor(s: ShellStatus): string {
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（裁一下长度：首页那一行⛔ 把布局撑破）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
 function srcQ(rel: string) { return 'index.html?src=' + encodeURIComponent(rel); }
-/** R355：`\\?\` 前缀（Windows canonicalize 的 verbatim 形态）剥掉再传——spawn 那头收普通路径。 */
-/* R371：\\?\ 正主已在 main.rs strip_verbatim 修掉——这颗代擦降级为防御（verbatim 再泄漏也不上屏），后续刀可摘。 */
-const plainPath = (p: string) => p.replace(/^\\\\\?\\/, '');
-/** R358：最近工程行照 VS Code「最近」——主行念**工程名**（basename），整串路径是第二行的 muted 小字。
- *  ⛔ 拿整串路径当名字念（VS Code 里「最近」每颗念的是目录名，路径是辅助信息）。 */
-const baseName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() || p;
+/** R355：`\\?\` 前缀（Windows canonicalize 的 verbatim 形态）剥掉再传——spawn 那头收普通路径。
+ *  R371：正主已在 main.rs strip_verbatim 修掉——这颗代擦降级为防御，后续刀可摘。
+ *  B45：plainPath/baseName 收编 openRecent.ts 一颗（「打开最近的工程…」共用⛔ 两份漂移）。 */
+import { plainPath, baseNameOf as baseName } from './openRecent';
 
 /**
  * R199／#116：首页那一句"这批设置从哪来"。为什么必须有这句：桌面壳的 `getConfig` 过去交回的是一颗

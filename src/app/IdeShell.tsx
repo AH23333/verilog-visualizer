@@ -21,6 +21,8 @@ import DocApp from '../doc/DocApp';
 import { requestIdeOpen, onIdeOpen } from './ideBus';
 import { showNotice } from './notice';   // R422：命令没人接时的明确反馈（⛔ 无声失败）
 import { openProjectWindow, registerRootSwapHooks, type OpenProjectOutcome } from './openWindowDecision';   // 批次⑭／§6-B：开工程走那颗共用决策；批次⑮：换根挂钩注册在本壳
+// UI 拉齐批 B45：「打开最近的工程…」快选组装与 verbatim 剥离（⛔ 壳里再拼 basename——Home 同颗）。
+import { recentPickItems, plainPath } from './openRecent';
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
 import { closePanelsGuarded, installCloseGuard, isCloseGuardDialogOpen, isDirtyPanel, saveAllDirty } from './closeGuard';   // R422：脏关闭确认守卫（批次④：在场标志供对账腿让路；批次⑮：换根前置脏守卫共用同一颗；B37：全部保存同一颗保存臂）
 // R423／#202 后半：外部改动冲突检测——判据＋总线住 externalChange.ts（纯逻辑可单测），
@@ -1552,6 +1554,25 @@ export default function IdeShell() {
     // 批次⑭／§6-B：开工程两臂走那颗共用决策（⛔ 直调 vvh_open_project 各开各的）；诚实回退那句上屏。
     openProject: () => { void openProjectWindow().then(reportOpenWindow); },
     reopenProject: () => { void openProjectWindow(status?.projectRoot ?? undefined).then(reportOpenWindow); },
+    // B45：project.openRecent——快选最近清单（桌面宿主 vvh_recent_projects 直读⛔ 编历史；读不出/
+    //  空账＝照实说）＋openProjectWindow 同一颗开窗决策（reportOpenWindow 同一颗上屏）。
+    openRecent: () => {
+      void (async () => {
+        const recent = await desktopInvoke<string[]>('vvh_recent_projects').catch(() => null);
+        if (!recent || recent.length === 0) {
+          showNotice(t('没有最近打开的工程。'), { severity: 'info' });
+          return;
+        }
+        const sel = await showPick({
+          title: t('打开最近的工程…'),
+          placeHolder: t('选择要打开的工程目录'),
+          items: recentPickItems(recent),
+        });
+        if (!sel) return;   // Esc＝撤（⛔ 说话）
+        const r = await openProjectWindow(plainPath(sel.id));
+        reportOpenWindow(r);
+      })();
+    },
     newDoc: () => { void bridgeNewDoc('circuit').then((r) => requestIdeOpen({ kind: 'doc', path: r.opened })); },
     toggleSide: () => setSideOpen((v) => !v),
     toggleAux,
