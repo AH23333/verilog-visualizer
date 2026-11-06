@@ -24,6 +24,11 @@
  */
 import { requestIdeOpen } from './ideBus';
 import { snapshotConfigProblems, subscribeConfigProblems, type ConfigProblemRow } from './configProblems';   // R417·源②：配置档告警活账
+// B14：问题面板视图层真源（统一行形/过滤/分组/过滤态 store——⛔ 本组件里再养第二份判据）。
+import {
+  filterRows, groupRowsByFile, countBySeverity, snapshotProblemsView, subscribeProblemsView,
+  setProblemsQuery, toggleProblemsSeverity, toggleProblemsGroup, type PanelRow,
+} from './problemsView';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { bridgeCompileLogSnapshot, type CompileLogSnapshot } from '../lib/host/desktop';
 import { t } from '../i18n';
@@ -98,8 +103,20 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
   }, [refresh]);
   // R417·源②：活账订阅跟进（回执直交 cleanup＝退订一颗不漏）。
   useEffect(() => subscribeConfigProblems(() => setCfgRows(snapshotConfigProblems())), []);
+  // B14：过滤态 store（模块级——面板随开合挂/卸，state 存组件里＝过滤每次开合全丢）；
+  //  订阅形与 configProblems 同款（snapshot 初值＋subscribe 跟进）。
+  const [view, setView] = useState(() => snapshotProblemsView());
+  useEffect(() => subscribeProblemsView(() => setView(snapshotProblemsView())), []);
 
   const problems = narrowProblems(snap?.problems ?? []);
+  // B14：两源统一行形（config 活账在前——既有纪律）；分组/过滤全吃这颗，⛔ 各画各的。
+  const allRows: PanelRow[] = [
+    ...cfgRows.map((c): PanelRow => ({ path: c.path, line: c.line, message: c.message, severity: c.error ? 'error' : 'warning', source: 'config' })),
+    ...problems.map((p): PanelRow => ({ path: p.fileName, line: p.line, message: p.message, severity: p.severity, source: 'log' })),
+  ];
+  const counts = countBySeverity(allRows);                       // 过滤前总数（severity 钮念的数）
+  const filtered = filterRows(allRows, view.query, view.showErrors, view.showWarnings);
+  const groups = groupRowsByFile(filtered);
   return (
     <div className="vv-bp" data-workbench-panel-root>
       {/* tab 条照 VS Code 面板横排（问题/输出）＋右上动作槽（刷新——② 号触发）。 */}
@@ -120,6 +137,37 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
           </button>
         </div>
         <div className="vv-bp-actions">
+          {/* B14：过滤件（问题 tab 专属——VS Code Problems 面板的 filter 槽位）：输入框＋severity
+              两开关（计数＝过滤前总数）。输出 tab ⛔ 挂（过滤日志是另一块的事，⛔ 空枪装饰）。 */}
+          {tab === 'problems' && (
+            <div className="vv-bp-filter" data-workbench-problems-filter>
+              <input
+                className="vv-bp-filter-input"
+                data-workbench-problems-filter-input
+                type="text"
+                value={view.query}
+                placeholder={t('按文件或消息过滤')}
+                aria-label={t('按文件或消息过滤')}
+                onChange={(e) => setProblemsQuery(e.target.value)}
+              />
+              <button
+                className={'vv-bp-filter-sev' + (view.showErrors ? ' vv-bp-filter-sev-on' : '')}
+                data-workbench-problems-filter-errors
+                title={t('错误：{n}（点击切换显隐）', { n: counts.errors })}
+                aria-pressed={view.showErrors}
+                onClick={() => toggleProblemsSeverity('error')}>
+                <span className="codicon codicon-error" />{counts.errors}
+              </button>
+              <button
+                className={'vv-bp-filter-sev' + (view.showWarnings ? ' vv-bp-filter-sev-on' : '')}
+                data-workbench-problems-filter-warnings
+                title={t('警告：{n}（点击切换显隐）', { n: counts.warnings })}
+                aria-pressed={view.showWarnings}
+                onClick={() => toggleProblemsSeverity('warning')}>
+                <span className="codicon codicon-warning" />{counts.warnings}
+              </button>
+            </div>
+          )}
           <button className="vv-bp-act" data-workbench-panel-refresh title={t('刷新')} aria-label={t('刷新')} onClick={refresh}>
             <span className="codicon codicon-refresh" />
           </button>
@@ -145,34 +193,47 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
           {err && (
             <p className="vv-bp-error" data-workbench-panel-error>{t('诊断留档读不出：')}{err}</p>
           )}
-          {cfgRows.length === 0 && problems.length === 0 ? (
+          {allRows.length === 0 ? (
             err ? null : (
               <p className="vv-bp-empty" data-workbench-panel-empty>{t('没有问题。')}</p>
             )
+          ) : groups.length === 0 ? (
+            /* B14：过滤咬光了＝诚实说「滤完没剩」（⛔ 装「没有问题」——那是另一张脸）。 */
+            <p className="vv-bp-empty" data-workbench-panel-empty-filtered>{t('没有匹配过滤条件的问题。')}</p>
           ) : (
-            /* 壳级总览行：icon（severity）＋文件:行＋消息 三列可读——R384 起行可点＝跳源码行（VS Code Problems 交互；旧「⛔ 假装能跳」随 ideBus src 档扩 line 翻案）。 */
+            /* B14：按文件分组（VS Code Problems 缺省形）——组头＝chevron＋文件＋计数，可折叠
+                （折叠态住 problemsView store）；组内行照原跳法（line null＝不可跳）。 */
             <ol className="vv-bp-list" data-workbench-panel-list>
-              {/* R417·源②在前：配置档告警行（活账——IdeShell 每拍 marks 与 Monaco 波浪线同一颗
-                  真源；行可点＝开那颗档跳那行；留档读失败时这族照显示——两源互不遮）。 */}
-              {cfgRows.map((c, i) => (
-                <li key={'cfg' + i} className="vv-bp-row" data-workbench-panel-row data-workbench-panel-row-config
-                  role="button" title={t('点击跳到源码行')} style={{ cursor: 'pointer' }}
-                  onClick={() => requestIdeOpen({ kind: 'src', path: c.path, line: c.line })}>
-                  <span className={'codicon ' + (c.error ? 'codicon-error' : 'codicon-warning')} />
-                  <span className="vv-bp-file">{c.path}:{c.line}</span>
-                  <span className="vv-bp-msg">{c.message}</span>
-                </li>
-              ))}
-              {problems.map((p, i) => (
-                <li key={i} className="vv-bp-row" data-workbench-panel-row
-                  role="button" title={t('点击跳到源码行')}
-                  style={{ cursor: p.line === null ? 'default' : 'pointer' }}
-                  onClick={() => { if (p.line !== null) requestIdeOpen({ kind: 'src', path: p.fileName, line: p.line }); }}>
-                  <span className={'codicon ' + (p.severity === 'error' ? 'codicon-error' : 'codicon-warning')} />
-                  <span className="vv-bp-file">{p.fileName}{p.line === null ? '' : `:${p.line}`}</span>
-                  <span className="vv-bp-msg">{p.message}</span>
-                </li>
-              ))}
+              {groups.map((g) => {
+                const collapsed = view.collapsed.has(g.path);
+                return (
+                  <li key={g.path} className="vv-bp-group" data-workbench-panel-group>
+                    <button type="button" className="vv-bp-group-head" data-workbench-panel-group-head
+                      aria-expanded={!collapsed}
+                      onClick={() => toggleProblemsGroup(g.path)}>
+                      <span className={'ide-chevron' + (collapsed ? '' : ' ide-chevron-open')}><span className="codicon codicon-chevron-right" /></span>
+                      <span className="codicon codicon-file" />
+                      <span className="vv-bp-group-path">{g.path}</span>
+                      <span className="vv-bp-group-count">{g.rows.length}</span>
+                    </button>
+                    {!collapsed && (
+                      <ol className="vv-bp-group-rows">
+                        {g.rows.map((r, i) => (
+                          <li key={i} className="vv-bp-row" data-workbench-panel-row
+                            {...(r.source === 'config' ? { 'data-workbench-panel-row-config': '' } : {})}
+                            role="button" title={t('点击跳到源码行')}
+                            style={{ cursor: r.line === null ? 'default' : 'pointer' }}
+                            onClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line }); }}>
+                            <span className={'codicon ' + (r.severity === 'error' ? 'codicon-error' : 'codicon-warning')} />
+                            <span className="vv-bp-file">{r.line === null ? '' : `${r.line}`}</span>
+                            <span className="vv-bp-msg">{r.message}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </li>
+                );
+              })}
             </ol>
           )}
         </div>

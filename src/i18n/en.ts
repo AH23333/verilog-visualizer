@@ -1131,6 +1131,12 @@ export const EN: Record<string, string> = {
   '切换缩进参考线': 'Toggle Indent Guides',
   '切换黏着滚动': 'Toggle Sticky Scroll',
 
+  // ===== UI 拉齐批 B14：问题面板（过滤／severity 开关／按文件分组） =====
+  '按文件或消息过滤': 'Filter by file or message',
+  '错误：{n}（点击切换显隐）': 'Errors: {n} (click to toggle)',
+  '警告：{n}（点击切换显隐）': 'Warnings: {n} (click to toggle)',
+  '没有匹配过滤条件的问题。': 'No problems match the current filter.',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',
