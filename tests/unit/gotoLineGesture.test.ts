@@ -1,0 +1,69 @@
+/**
+ * UI 拉齐批 B39 闸：快开「:行号」手势——
+ *  ① parseLineQuery（':42'→line／'名:42'→fileLine／:行:列两形／0、负、带字母、裸冒号、尾冒号＝null）；
+ *  ② CommandPalette 接线钉（手势分支 files 模专属／合成跳行项＝revealInFocus 臂／fileLine 走 prop 臂／
+ *     prop 缺席退回常轨⛔ 摆假项）；
+ *  ③ IdeShell 落锤钉（recordMru 同账／jumpToHit 同颗／.djs 只开不落）＋en 键。
+ */
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseLineQuery } from '../../src/app/quickOpen';
+
+const REPO = join(__dirname, '..', '..');
+const readFile = (rel: string) => readFileSync(join(REPO, rel), 'utf8');
+
+describe('B39 ①：parseLineQuery', () => {
+  it("':42'→当前文件跳行；':42:7'→带列", () => {
+    expect(parseLineQuery(':42')).toEqual({ kind: 'line', line: 42 });
+    expect(parseLineQuery(':42:7')).toEqual({ kind: 'line', line: 42, column: 7 });
+  });
+  it("'名:42'→fileLine（名段原样交模糊）；'a/b/c.v:3' 也行", () => {
+    expect(parseLineQuery('uart_tx.v:42')).toEqual({ kind: 'fileLine', query: 'uart_tx.v', line: 42 });
+    expect(parseLineQuery('a/b/c.v:3:9')).toEqual({ kind: 'fileLine', query: 'a/b/c.v', line: 3, column: 9 });
+  });
+  it('非手势＝null（0/负/带字母/裸冒号/尾冒号/纯名）', () => {
+    expect(parseLineQuery(':0')).toBeNull();
+    expect(parseLineQuery(':abc')).toBeNull();
+    expect(parseLineQuery(':')).toBeNull();
+    expect(parseLineQuery('foo:')).toBeNull();
+    expect(parseLineQuery('foo')).toBeNull();
+    expect(parseLineQuery('foo:0')).toBeNull();
+    expect(parseLineQuery('foo:2x')).toBeNull();
+    expect(parseLineQuery(':2:0')).toBeNull();
+    expect(parseLineQuery('')).toBeNull();
+  });
+});
+
+describe('B39 ②：CommandPalette 接线钉', () => {
+  const cp = readFile('src/app/CommandPalette.tsx');
+  it('手势判定吃 parseLineQuery＋files 模专属', () => {
+    expect(cp).toContain("import { QUICKOPEN_DEBOUNCE_MS, QUICKOPEN_RENDER_CAP, rankQuickOpenItems, parseLineQuery } from './quickOpen';");
+    expect(cp).toContain("const lineQuery = props.mode === 'files' ? parseLineQuery(settled) : null;");
+  });
+  it("':N' 合成跳行项＝revealInFocus 臂＋无格照实说（gotoLine 同族措辞）", () => {
+    expect(cp).toContain('revealInFocus(lineQuery.line, lineQuery.column)');
+    expect(cp).toContain("showNotice(t('没有可跳转的活动源码格。'), { severity: 'warn' });");
+    expect(cp).toContain("group: t('转到行'),");
+  });
+  it('fileLine＝prop 臂落锤＋脸上说破落点；prop 缺席退回常轨（⛔ 摆假项）', () => {
+    expect(cp).toContain('props.onOpenFileLine!(it.title, lineQuery.line, lineQuery.column);');
+    expect(cp).toContain('title: `${it.title}:${lineQuery.line}`');
+    expect(cp).toContain('onOpenFileLine?: (rel: string, line: number, column?: number) => void;');
+  });
+});
+
+describe('B39 ③：IdeShell 落锤钉＋en 键', () => {
+  it('recordMru 同账＋jumpToHit 同颗（⛔ 第二套开格链）＋.djs 只开不落', () => {
+    const shell = readFile('src/app/IdeShell.tsx');
+    expect(shell).toContain("recordMru('file:' + rel);");
+    expect(shell).toContain("jumpToHit(rel, line, column ?? 1);");
+    expect(shell).toContain("if (/\\.djs$/i.test(rel)) { requestIdeOpen({ kind: 'doc', path: rel, name: rel }); return; }");
+  });
+  it('en 键在场', () => {
+    const en = readFile('src/i18n/en.ts');
+    expect(en).toContain("'转到行': 'Go to Line',");
+    expect(en).toContain("'转到第 {line} 行': 'Go to line {line}',");
+    expect(en).toContain("'转到第 {line} 行第 {column} 列':");
+  });
+});

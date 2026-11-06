@@ -157,3 +157,39 @@ export function rankQuickOpenItems<T extends Rankable>(items: readonly T[], quer
   scored.sort((a, b) => (b.s - a.s) || (a.i - b.i));
   return scored.slice(0, limit).map((x) => x.it);
 }
+
+// ── B39：「:行号」手势（VS Code Ctrl+P 的 Go to Line 面）──────────────────────────────
+
+/** ':42' → 当前文件跳行；'foo.v:42' → 文件快开落行。列段（:行:列）两形都收。 */
+export type LineQuery =
+  | { kind: 'line'; line: number; column?: number }
+  | { kind: 'fileLine'; query: string; line: number; column?: number };
+
+/** 解析「:行号」手势。null＝不是手势（交常轨模糊匹配——':' 开头的乱写吃零命中诚实脸，⛔ 猜）。
+ *  行/列号必须是正整数（0/负数/带字母＝null——gotoLine 同族判据）。 */
+export function parseLineQuery(raw: string): LineQuery | null {
+  const q = raw.trim();
+  const pos = (s: string | undefined): number | null => {
+    if (s === undefined) return null;
+    const n = Number(s);
+    return Number.isInteger(n) && n > 0 ? n : null;
+  };
+  const lineOnly = /^:(\d+)(?::(\d+))?$/.exec(q);
+  if (lineOnly) {
+    const line = pos(lineOnly[1]);
+    if (line === null) return null;
+    const column = lineOnly[2] !== undefined ? pos(lineOnly[2]) : null;
+    if (lineOnly[2] !== undefined && column === null) return null;
+    return { kind: 'line', line, ...(column !== null ? { column } : {}) };
+  }
+  // 名段**懒惰**匹配（⛔ 贪婪：'a/b/c.v:3:9' 会被吃成名='a/b/c.v:3' 行=9——行列左右位互换的假跳）。
+  const fileLine = /^(.+?):(\d+)(?::(\d+))?$/.exec(q);
+  if (fileLine && fileLine[1].trim() !== '' && !fileLine[1].endsWith(':')) {
+    const line = pos(fileLine[2]);
+    if (line === null) return null;
+    const column = fileLine[3] !== undefined ? pos(fileLine[3]) : null;
+    if (fileLine[3] !== undefined && column === null) return null;
+    return { kind: 'fileLine', query: fileLine[1].trim(), line, ...(column !== null ? { column } : {}) };
+  }
+  return null;
+}

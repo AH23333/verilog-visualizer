@@ -1224,6 +1224,18 @@ export const EN: Record<string, string> = {
   '转到括号': 'Go to Bracket',
   '没有活动源码编辑器。': 'No active source editor.',
 
+  // ===== UI 拉齐批 B39：快开「:行号」手势 =====
+  '转到行': 'Go to Line',
+  '转到第 {line} 行': 'Go to line {line}',
+  '转到第 {line} 行第 {column} 列': 'Go to line {line}, column {column}',
+
+  // ===== UI 拉齐批 B40：问题行复制 =====
+  '复制这条问题': 'Copy this problem',
+
+  // ===== UI 拉齐批 B41：问题分组模态 =====
+  '分组：按严重度（点击切回按文件）': 'Group: by Severity (click to switch back to File)',
+  '分组：按文件（点击切到按严重度）': 'Group: by File (click to switch to Severity)',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

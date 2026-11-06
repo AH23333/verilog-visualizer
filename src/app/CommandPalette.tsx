@@ -18,7 +18,10 @@
 import { Command } from 'cmdk';
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
-import { QUICKOPEN_DEBOUNCE_MS, QUICKOPEN_RENDER_CAP, rankQuickOpenItems } from './quickOpen';
+import { QUICKOPEN_DEBOUNCE_MS, QUICKOPEN_RENDER_CAP, rankQuickOpenItems, parseLineQuery } from './quickOpen';
+// B39：「:行号」手势的两条落锤链（跳行＝B1 台账臂；文件落行＝壳经 prop 下行——⛔ 面板自己开格）。
+import { revealInFocus } from './workbenchFocus';
+import { showNotice } from './notice';
 
 /** 一颗可执行项：run 必须接既有真通道（⛔ 假动作）；keybinding 只作展示（真拦截在 IdeShell 全局键表）。 */
 export interface PaletteItem {
@@ -54,6 +57,9 @@ export default function CommandPalette(props: {
   files: PaletteItem[];
   /** 截断/盘点中的诚实话（数据源侧按 truncatedReason 组句——⛔ 面板装完整）。 */
   notice?: string;
+  /** B39：「名:行」手势的落锤臂（IdeShell 下行——recordMru＋jumpToHit 同一条链；
+   *  缺席＝手势关闭（退回常轨模糊，⛔ 摆能点的假项）。 */
+  onOpenFileLine?: (rel: string, line: number, column?: number) => void;
   onClose: () => void;
 }) {
   // 受控查询＋防抖落定值：敲键只动 query，rank 吃 settled（每 120ms 才真重排一次）。
@@ -66,7 +72,32 @@ export default function CommandPalette(props: {
   }, [query, props.open]);
   const items = props.mode === 'files' ? props.files : props.commands;
   const ranked = rankQuickOpenItems(items, settled, QUICKOPEN_RENDER_CAP);
-  const groups = groupPaletteItems(ranked);
+  // B39：「:行号」手势（VS Code Ctrl+P 的 Go to Line 面——files 模专属；判定算子住 quickOpen.ts）。
+  //  ':42'＝当前文件跳行（合成单项）；'名:42'＝文件快开落行（模糊吃名段，落锤走 prop 臂带行号）。
+  const lineQuery = props.mode === 'files' ? parseLineQuery(settled) : null;
+  const lineItems: PaletteItem[] | null = !lineQuery ? null
+    : lineQuery.kind === 'line'
+      ? [{
+          id: `goto-line:${lineQuery.line}:${lineQuery.column ?? 1}`,
+          group: t('转到行'),
+          title: lineQuery.column !== undefined
+            ? t('转到第 {line} 行第 {column} 列', { line: lineQuery.line, column: lineQuery.column })
+            : t('转到第 {line} 行', { line: lineQuery.line }),
+          run: () => {
+            // 落锤＝B1 台账臂（⛔ 第二套跳行）；无活动源码格＝照实说（gotoLine 同族措辞键）。
+            if (!revealInFocus(lineQuery.line, lineQuery.column)) {
+              showNotice(t('没有可跳转的活动源码格。'), { severity: 'warn' });
+            }
+          },
+        }]
+      : props.onOpenFileLine
+        ? rankQuickOpenItems(props.files, lineQuery.query, QUICKOPEN_RENDER_CAP).map((it) => ({
+            ...it,
+            title: `${it.title}:${lineQuery.line}`,   // 脸上说破落点（⛔ 静默落行用户没数）
+            run: () => { props.onOpenFileLine!(it.title, lineQuery.line, lineQuery.column); },
+          }))
+        : null;
+  const groups = groupPaletteItems(lineItems ?? ranked);
   return (
     <Command.Dialog
       open={props.open}

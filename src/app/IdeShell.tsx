@@ -2267,7 +2267,14 @@ export default function IdeShell() {
         </div>
       )}
       {/* R381：命令面板/文件快开（cmdk Dialog——Esc 关、上下导航自带） */}
-      <CommandPalette open={palette.open} mode={palette.mode} commands={paletteCommands} files={paletteFiles} notice={quickNotice} onClose={() => setPalette((v) => ({ ...v, open: false }))} />
+      <CommandPalette open={palette.open} mode={palette.mode} commands={paletteCommands} files={paletteFiles} notice={quickNotice} onClose={() => setPalette((v) => ({ ...v, open: false }))}
+        // B39：「名:行」手势落锤——MRU 记账＋jumpToHit 同一颗（openSource＋整包 params〔path,line,column〕
+        //  两语义下都成立，C1 搜索跳同源）；.djs 文档格无行概念＝只开不落（诚实分流）。
+        onOpenFileLine={(rel, line, column) => {
+          recordMru('file:' + rel);
+          if (/\.djs$/i.test(rel)) { requestIdeOpen({ kind: 'doc', path: rel, name: rel }); return; }
+          jumpToHit(rel, line, column ?? 1);
+        }} />
       {/* B8c：齿轮「管理」菜单（ContextMenu 复用——坐标在齿轮上缘，夹紧/外点/Esc 关都在那颗）。 */}
       {gearMenu && <ContextMenu x={gearMenu.x} y={gearMenu.y} menuId="ide-gear-menu" items={gearItems} onClose={() => setGearMenu(null)} />}
       {/* R385：编辑器 tab 交互（中键关闭＋右键菜单四项——委托/菜单住 TabMenu）。关格全走
