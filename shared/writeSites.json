@@ -652,6 +652,15 @@
       "atNote": "P3-e 收尾：同批挂网"
     },
     {
+      "file": "src-tauri/src/search.rs",
+      "n": 1,
+      "at": "crate::snapshots::write_with_snapshot(root, &path, out.as_bytes())",
+      "what": "replaceInProject：整档替换后的正文落盘（replace_in_file——逐档走网，写炸＝整单照崩带档名）",
+      "class": "用户文档",
+      "net": "done",
+      "why": "P5-5 上桌即挂网（替换是覆盖式写——盖前留版是这颗的半条命）"
+    },
+    {
       "file": "extension/src/toolsDomain.ts",
       "n": 1,
       "at": "writeFile: async (p, c) => { await vscode.workspace.fs.writeFile(vscode.Uri.file(p), c); }",

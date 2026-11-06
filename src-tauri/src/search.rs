@@ -42,6 +42,81 @@ pub const SEARCH_SCAN_BYTES_CAP: u64 = 128 * 1024 * 1024;
 pub const SEARCH_FILE_BYTES_CAP: u64 = 2 * 1024 * 1024;
 /// 遍历深度帽（SCAN_DEPTH 同数 9）。
 pub const SEARCH_DEPTH: u8 = 9;
+/// 替换总处数帽（P5-5：替换是写动作——病态一颗 `a*` 全仓空匹配能插出天量；咬下去＝truncatedReason:"replace"
+/// 如实点名；回复不带逐处清单所以这颗帽与 SEARCH_MATCH_CAP 不同源——它防的是写穿不是回包）。
+pub const REPLACE_MATCH_CAP: usize = 10_000;
+/// include/exclude 单颗模式的长度帽与颗数帽（前端误传一颗巨串/一整棵目录树进来先拦在闸外）。
+pub const GLOB_PATTERN_MAX_CHARS: usize = 256;
+pub const GLOB_PATTERN_MAX_COUNT: usize = 64;
+
+/// include/exclude 实参：字符串数组（缺省/缺席＝不过滤）。逐颗类型查——坏类型当场拒（⛔ 静默吞）。
+fn arg_globs(args: &Value, key: &str, method: &str) -> Result<Vec<(regex::Regex, bool)>, String> {
+    let Some(v) = args.get(key) else { return Ok(Vec::new()) };
+    let arr = match v {
+        Value::Array(a) => a,
+        other => return Err(errf("BAD_ARGS", format!("{method} 的 {key} 要字符串数组（glob 模式），交来{}", shape_name(other)))),
+    };
+    if arr.len() > GLOB_PATTERN_MAX_COUNT {
+        return Err(errf("BAD_ARGS", format!("{method} 的 {key} 超 {GLOB_PATTERN_MAX_COUNT} 颗（模式数帽）")));
+    }
+    let mut out = Vec::new();
+    for p in arr {
+        let pat = match p {
+            Value::String(s) => s,
+            other => return Err(errf("BAD_ARGS", format!("{method} 的 {key} 里每颗都要字符串，交来{}", shape_name(other)))),
+        };
+        if pat.is_empty() || pat.chars().count() > GLOB_PATTERN_MAX_CHARS {
+            return Err(errf("BAD_ARGS", format!("{method} 的 {key} 有空模式或超 {GLOB_PATTERN_MAX_CHARS} 字符的巨串")));
+        }
+        out.push(glob_to_regex(pat, method, key)?);
+    }
+    Ok(out)
+}
+
+/// glob → 大小写不敏感正则（返回 `(正则, 带不带/)`）。
+/// 语义（ripgrep／VS Code 搜索过滤同族）：
+///  - `*`＝段内任意（⛔ 过 `/`）；`**`＝跨段任意；`?`＝段内一颗字符；
+///  - **不带 `/` 的模式＝逐段名匹配**（任一路径段中即中——`dist` 既挡 dist/ 整夹也挡叫 dist 的档；
+///    `*.v` 在任何深度都中）；带 `/` 的＝根相对全路径整颗匹配；
+///  - 花括号/字符类⛔ 展开（词表外按字面量走——`{a,b}` 就是颗带花括号的怪名字，钉住：⛔ 静默当 VS Code 的
+///    展开支，哪天要那一族先把这颗判据改写明）；大小写⛔ 敏感化＝不敏感（桌面壳 Windows-first，钉住＝两次跑同答）。
+fn glob_to_regex(pat: &str, method: &str, key: &str) -> Result<(regex::Regex, bool), String> {
+    let mut re = String::from("^");
+    let mut chars = pat.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '*' => {
+                if chars.peek() == Some(&'*') { chars.next(); re.push_str(".*"); } else { re.push_str("[^/]*"); }
+            }
+            '?' => re.push_str("[^/]"),
+            _ => re.push_str(&regex::escape(&c.to_string())),
+        }
+    }
+    re.push('$');
+    let full_path = pat.contains('/');
+    regex::RegexBuilder::new(&re)
+        .case_insensitive(true)
+        .build()
+        .map(|r| (r, full_path))
+        .map_err(|e| errf("BAD_ARGS", format!("{method} 的 {key} 模式「{pat}」编译失败：{e}")))
+}
+
+/// 一颗根相对路径过 include/exclude 判（全路径支与逐段支同一颗入口）。
+fn glob_hit(globs: &[(regex::Regex, bool)], rel: &str) -> bool {
+    globs.iter().any(|(re, full)| {
+        if *full { re.is_match(rel) } else { rel.split('/').any(|seg| re.is_match(seg)) }
+    })
+}
+
+/// 走树后的过滤那一跳（include 空＝全收；exclude 恒赢——VS Code 同一条优先级）。
+/// 过滤发生在**扫描前**（字节预算只算真读的档）；走树本身的 readdir 成本照付（裁断旗标诚实照旧——
+/// 走树帽咬到的是「树没走完」，与过滤无关）。
+fn apply_globs(files: Vec<String>, include: &[(regex::Regex, bool)], exclude: &[(regex::Regex, bool)]) -> Vec<String> {
+    files.into_iter().filter(|rel| {
+        (include.is_empty() || glob_hit(include, rel)) && !glob_hit(exclude, rel)
+    }).collect()
+}
+
 
 /// 标量实参的类型名（拒单 why 里念"交来什么"——json_shape 是 protocol 私有助手，⛔ 为这臂改可见性，
 /// 本地一颗三行版，判据口径同 `arg_str`：坏类型当场拒、⛔ 折成默认值）。
@@ -71,12 +146,17 @@ fn arg_bool(args: &Value, key: &str, method: &str) -> Result<bool, String> {
 /// 折字节——列号会跟着漂）。全词：`\b(?:…)\b` 包裹（JS 正则同款 \b 语义；命中两端非词字符时
 /// 永不匹配——与 VS Code「全词」对 `->` 那类查询的行为一致，诚实的边角）。
 fn build_matcher(query: &str, regex_on: bool, case_sensitive: bool, whole_word: bool) -> Result<regex::Regex, String> {
+    build_matcher_for("searchInProject", query, regex_on, case_sensitive, whole_word)
+}
+
+/// build_matcher 带调用方名的那颗（replaceInProject 同吃——拒单里念错工具名＝两张脸）。
+fn build_matcher_for(method: &str, query: &str, regex_on: bool, case_sensitive: bool, whole_word: bool) -> Result<regex::Regex, String> {
     let core = if regex_on { query.to_string() } else { regex::escape(query) };
     let pat = if whole_word { format!(r"\b(?:{core})\b") } else { core };
     regex::RegexBuilder::new(&pat)
         .case_insensitive(!case_sensitive)
         .build()
-        .map_err(|e| errf("BAD_REQUEST", format!("searchInProject 的模式编译失败：{e}")))
+        .map_err(|e| errf("BAD_REQUEST", format!("{method} 的模式编译失败：{e}")))
 }
 
 /// 走树收集候选文件（根相对名，'/' 分隔）。排序＝readdir 顺序不保证，确定性由这里给
@@ -205,12 +285,15 @@ pub fn search_at(root: &Path, args: &Value) -> Result<Value, String> {
     let case_sensitive = arg_bool(args, "caseSensitive", METHOD)?;
     let regex_on = arg_bool(args, "regex", METHOD)?;
     let whole_word = arg_bool(args, "wholeWord", METHOD)?;
+    let include = arg_globs(args, "include", METHOD)?;
+    let exclude = arg_globs(args, "exclude", METHOD)?;
     let re = build_matcher(&query, regex_on, case_sensitive, whole_word)?;
 
     let mut files: Vec<String> = Vec::new();
     let mut scan_capped = false;
     walk_files(root, "", SEARCH_DEPTH, &mut files, &mut scan_capped);
     files.sort();
+    let files = apply_globs(files, &include, &exclude);
 
     let mut results: Vec<Value> = Vec::new();
     let mut total_hits = 0usize;
@@ -245,6 +328,172 @@ pub fn search_at(root: &Path, args: &Value) -> Result<Value, String> {
     Ok(json!({
         "results": results,
         "matchCount": total_hits,
+        "truncated": reason.is_some(),
+        "truncatedReason": reason,
+        "scannedFiles": scanned,
+    }))
+}
+
+// ────────────────────────────── P5-5：替换（replaceInProject） ──────────────────────────────
+// 为什么替换也住宿主：与搜索同一趟走树＋同一套帽（⛔ 前端逐档读写＝整仓两过通道）。写纪律＝
+// 逐档 `write_with_snapshot`（快照网在册——写错了能退回上一版）；确认 UX 归前端（这族 deskLocal
+// 的用户面-RPC 一向如此：按钮那一击就是人）。
+
+/// JS `String.replace` 的 `$` 展开（regex 模式专属；字面量模式的替换串逐字落——VS Code 同判）。
+/// 词表：`$$`＝一颗 `$`；`$&`＝整颗命中；`$1..$99`＝捕获组（两位优先：组数够才两位、否则回落一位，
+/// 都不在词表＝原样留 `$n` 字面）。⚠ 在册外：`$`` 与 `$'`（JS 的前后文两支）——模式串里出现就照字面落
+/// （⛔ 展开成「半个文件」——要那一族先把这句改写明）。
+fn expand_js_replacement(template: &str, caps: &regex::Captures) -> String {
+    let groups = caps.len() - 1;
+    let mut out = String::new();
+    let mut it = template.chars().peekable();
+    while let Some(c) = it.next() {
+        if c != '$' {
+            out.push(c);
+            continue;
+        }
+        match it.next() {
+            None => out.push('$'),
+            Some('$') => out.push('$'),
+            Some('&') => out.push_str(caps.get(0).map(|m| m.as_str()).unwrap_or("")),
+            Some(d) if d.is_ascii_digit() => {
+                let first = d.to_digit(10).unwrap() as usize;
+                let two = it.peek().and_then(|c| c.to_digit(10)).map(|d2| first * 10 + d2 as usize);
+                let pick = match two {
+                    Some(t) if t >= 1 && t <= groups => { it.next(); Some(t) }   // 两位词表内＝吃两位
+                    _ => Some(first),                                            // 否则回落一位
+                };
+                match pick {
+                    Some(g) if g <= groups => out.push_str(caps.get(g).map(|m| m.as_str()).unwrap_or("")),   // 组没参与＝空串（JS 同款）
+                    _ => {
+                        out.push('$');
+                        out.push(d);
+                    }
+                }
+            }
+            Some(other) => { out.push('$'); out.push(other); }
+        }
+    }
+    out
+}
+
+/// 替换一颗文件：交回替换处数（0＝没动盘）。读帽/二进制探针与搜索同一套；行 terminator 原样保留
+///（`split_inclusive` 拆 `体+止`，匹配只吃体——CRLF 档⛔ 被改成 LF）。
+/// 返回 Ok(None)＝跳读（超帽/二进制/读不动，与搜索同族沉默）／Ok(Some(n))；写炸＝Err（调用方整单照崩——
+/// 替换半路上的单档写失败⛔ 静默：已写的几档在快照网里，告诉用户哪颗炸了）。
+fn replace_in_file(root: &Path, rel: &str, re: &regex::Regex, replacement: &str, regex_on: bool) -> Result<Option<usize>, String> {
+    let path = root.join(rel);
+    let Ok(meta) = fs::metadata(&path) else { return Ok(None) };
+    if !meta.is_file() || meta.len() > SEARCH_FILE_BYTES_CAP { return Ok(None); }
+    let Ok(bytes) = fs::read(&path) else { return Ok(None) };
+    if bytes[..bytes.len().min(8192)].contains(&0) {
+        return Ok(None);
+    }
+    let content = String::from_utf8_lossy(&bytes);
+    let mut out = String::with_capacity(content.len());
+    let mut count = 0usize;
+    for piece in content.split_inclusive('\n') {
+        // 体/止拆开：匹配只打 body（行终止符永不在匹配射程——搜索那侧同口径），写回时原样接上
+        let body = piece.strip_suffix('\n').map(|b| b.strip_suffix('\r').unwrap_or(b)).unwrap_or(piece);
+        let term = &piece[body.len()..];   // strip 的切点恒在 \r/\n 边界（ASCII）⇒ 切片不撞字符界
+        let mut last = 0usize;
+        let mut replaced = String::new();
+        for caps in re.captures_iter(body) {
+            let m = caps.get(0).unwrap();
+            replaced.push_str(&body[last..m.start()]);
+            if regex_on {
+                replaced.push_str(&expand_js_replacement(replacement, &caps));
+            } else {
+                replaced.push_str(replacement);   // 字面量档：$ 逐字落（⛔ 展开），VS Code 同判
+            }
+            last = m.end();
+            count += 1;
+        }
+        replaced.push_str(&body[last..]);
+        out.push_str(&replaced);
+        out.push_str(term);
+    }
+    if count == 0 {
+        return Ok(Some(0));
+    }
+    crate::snapshots::write_with_snapshot(root, &path, out.as_bytes())
+        .map_err(|e| format!("{rel}：写盘失败（已写的几档在快照网里可退）：{e}"))?;
+    Ok(Some(count))
+}
+
+/// `replaceInProject` 实装（deskLocal，与 searchInProject 同一趟走树同一套帽）。
+/// 实参：`query`／`replacement`（必填字符串——replacement 空串＝删除命中，是合法语义）、
+/// `caseSensitive`／`regex`／`wholeWord`（可选布尔）、`include`／`exclude`（glob 数组，判据同上）。
+/// 回包：`{ filesChanged, replacements, files: [{file, count}]（展示列帽 200，`filesTruncated` 分家说真话）,
+/// truncated, truncatedReason, scannedFiles }`——truncatedReason 在搜索那四颗上加 `"replace"`（总处数帽）。
+/// ⚠ 截断语义的诚实版：truncated 的「没跑完」指**动作没跑完**（帽咬在替换半路上＝已换的是真换了，
+/// 快照网里各档有上一版可退）；`filesTruncated` 只是展示列折头。
+pub fn replace_at(root: &Path, args: &Value) -> Result<Value, String> {
+    const METHOD: &str = "replaceInProject";
+    let query = match args.get("query") {
+        None => return Err(errf("BAD_ARGS", format!("{METHOD} 缺 query"))),
+        Some(Value::String(s)) => s.clone(),
+        Some(v) => return Err(errf("BAD_ARGS", format!("{METHOD} 的 query 要字符串，交来{}", shape_name(v)))),
+    };
+    if query.is_empty() {
+        return Err(errf("BAD_ARGS", format!("{METHOD} 的 query 是空串（空查询命中一切＝全仓插一遍替换串——⛔ 替用户写这种灾难）")));
+    }
+    if query.chars().count() > SEARCH_QUERY_MAX_CHARS {
+        return Err(errf("BAD_ARGS", format!("{METHOD} 的 query 超过 {SEARCH_QUERY_MAX_CHARS} 字符")));
+    }
+    let replacement = match args.get("replacement") {
+        None => return Err(errf("BAD_ARGS", format!("{METHOD} 缺 replacement（要删命中就显式交空串——缺省替你决定才是事故）"))),
+        Some(Value::String(s)) => s.clone(),
+        Some(v) => return Err(errf("BAD_ARGS", format!("{METHOD} 的 replacement 要字符串，交来{}", shape_name(v)))),
+    };
+    if replacement.chars().count() > SEARCH_QUERY_MAX_CHARS {
+        return Err(errf("BAD_ARGS", format!("{METHOD} 的 replacement 超过 {SEARCH_QUERY_MAX_CHARS} 字符")));
+    }
+    let case_sensitive = arg_bool(args, "caseSensitive", METHOD)?;
+    let regex_on = arg_bool(args, "regex", METHOD)?;
+    let whole_word = arg_bool(args, "wholeWord", METHOD)?;
+    let include = arg_globs(args, "include", METHOD)?;
+    let exclude = arg_globs(args, "exclude", METHOD)?;
+    // regex 模式的 `$` 展开走 expand_js_replacement（JS String.replace 同词表；字面量模式逐字落）。
+    let re = build_matcher_for(METHOD, &query, regex_on, case_sensitive, whole_word)?;
+
+    let mut files: Vec<String> = Vec::new();
+    let mut scan_capped = false;
+    walk_files(root, "", SEARCH_DEPTH, &mut files, &mut scan_capped);
+    files.sort();
+    let files = apply_globs(files, &include, &exclude);
+
+    let mut changed_files: Vec<Value> = Vec::new();
+    let mut files_changed = 0usize;
+    let mut replacements = 0usize;
+    let mut scanned = 0usize;
+    let mut bytes_charged = 0u64;
+    let mut reason: Option<&'static str> = None;
+    for rel in &files {
+        if bytes_charged >= SEARCH_SCAN_BYTES_CAP { reason = Some("bytes"); break; }
+        scanned += 1;
+        // 字节预算先记账（replace_in_file 内部读盘——颗数与搜索同尺：读多少报多少）
+        if let Ok(meta) = fs::metadata(root.join(rel)) { if meta.is_file() { bytes_charged += meta.len().min(SEARCH_FILE_BYTES_CAP); } }
+        match replace_in_file(root, rel, &re, &replacement, regex_on)? {
+            None => {}
+            Some(0) => {}
+            Some(n) => {
+                files_changed += 1;
+                replacements += n;
+                changed_files.push(json!({ "file": rel, "count": n }));
+                if replacements >= REPLACE_MATCH_CAP { reason = Some("replace"); break; }
+            }
+        }
+    }
+    if reason.is_none() && scan_capped { reason = Some("scan"); }
+    const FILES_LIST_CAP: usize = 200;
+    let files_truncated = changed_files.len() > FILES_LIST_CAP;
+    if files_truncated { changed_files.truncate(FILES_LIST_CAP); }
+    Ok(json!({
+        "filesChanged": files_changed,
+        "replacements": replacements,
+        "files": changed_files,
+        "filesTruncated": files_truncated,
         "truncated": reason.is_some(),
         "truncatedReason": reason,
         "scannedFiles": scanned,
@@ -298,6 +547,89 @@ mod tests {
         assert_eq!(file_hits(&r2, "top.v").len(), 2, "敏感档只认小写两处");
         // 列号逐颗对上（1 起）：第 1 列与第 11 列（`WIRE` 后那颗）。
         assert_eq!(file_hits(&r2, "top.v"), vec![(1, 1, 4), (1, 11, 4)]);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// P5-5：include/exclude 过滤——逐段名规则（`*.v` 任意深度／`dist` 连夹带档）＋exclude 恒赢＋
+    /// 大小写不敏感（钉住）＋坏实参三脸（非数组/非串元素/巨串）当场 BAD_ARGS。
+    #[test]
+    fn include_exclude_globs_filter_the_walk() {
+        let root = temp_root("globs");
+        put(&root, "src/top.v", b"wire hit;\n");
+        put(&root, "src/sub/deep.v", b"wire hit;\n");
+        put(&root, "src/top.djs", b"hit\n");
+        put(&root, "dist/out.v", b"wire hit\n");
+        put(&root, "docs/note.md", b"hit\n");
+        // include 收窄：`*.v` 逐段名（任意深度中）⇒ 两颗 .v 进，.djs/.md ⛔
+        let r = search_at(&root, &q("hit", json!({ "include": ["*.v"] }))).unwrap();
+        let files: Vec<&str> = r["results"].as_array().unwrap().iter().map(|f| f["file"].as_str().unwrap()).collect();
+        assert_eq!(files, vec!["src/sub/deep.v", "src/top.v"], "include 只收 .v（排序后）: {files:?}");
+        // exclude 恒赢：include 与 exclude 同中一颗 ⇒ 出
+        let r2 = search_at(&root, &q("hit", json!({ "include": ["*.v"], "exclude": ["src/sub/**"] }))).unwrap();
+        let files2: Vec<&str> = r2["results"].as_array().unwrap().iter().map(|f| f["file"].as_str().unwrap()).collect();
+        assert_eq!(files2, vec!["src/top.v"], "exclude 恒赢（带 / ＝全路径支）: {files2:?}");
+        // 逐段名目录支：`dist` 把 dist/ 整夹挡掉
+        let r3 = search_at(&root, &q("hit", json!({ "exclude": ["dist"] }))).unwrap();
+        assert!(r3["results"].as_array().unwrap().iter().all(|f| f["file"] != json!("dist/out.v")), "逐段名模式连夹挡");
+        // 大小写不敏感钉住：`*.V` 也中 .v
+        let r4 = search_at(&root, &q("hit", json!({ "include": ["*.V"] }))).unwrap();
+        assert_eq!(r4["results"].as_array().unwrap().len(), 2, "glob 大小写不敏感（Windows-first 口径钉住）");
+        // 坏实参三脸
+        for bad in [json!({ "include": ["*.v", 42] }), json!({ "include": "v" }), json!({ "exclude": [""] })] {
+            let e = search_at(&root, &q("hit", bad)).unwrap_err();
+            assert!(e.contains("BAD_ARGS"), "{e}");
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// P5-5：替换——字面量逐字（$ ⛔ 展开）、regex 的 $ 词表（$$／$&／$1／两位优先回落）、CRLF 保留、
+    /// 快照网真留版（网里读得到旧内容）、空匹配 ⛔ 死循环、帽咬 truncatedReason:"replace"。
+    #[test]
+    fn replace_writes_through_the_net_with_js_dollar_semantics() {
+        let root = temp_root("replace");
+        put(&root, "a.v", b"wire foo = foo;\r\nwire bar;\r\n");
+        put(&root, "b.v", b"foo foo\n");
+        // ① 字面量档：替换串里的 `$1` 逐字落（⛔ 展开）
+        let r = replace_at(&root, &q("foo", json!({ "replacement": "x$1" }))).unwrap();
+        assert_eq!(r["replacements"], json!(4));
+        assert_eq!(std::fs::read_to_string(root.join("a.v")).unwrap(), "wire x$1 = x$1;\r\nwire bar;\r\n", "字面量档 $ 逐字＋CRLF 原样保留");
+        // ② regex 档：$ 词表（$$ & $1 两位回落）
+        let r2 = replace_at(&root, &q("(w)(ire)", json!({ "regex": true, "replacement": "$2$1_$$_$&_$9" }))).unwrap();
+        assert!(r2["replacements"].as_u64().unwrap() >= 2, "{r2}");
+        let txt = std::fs::read_to_string(root.join("a.v")).unwrap();
+        assert!(txt.contains("irew_$_wire_"), "词表展开错：{txt}");
+        assert!(txt.contains("$9"), "词表外的 $9 原样留（⛔ 展开成空串骗人说换了）");
+        // ③ 快照网：a.v 在 .vv/snapshots 留了旧版（网的行为本体在 snapshots 那族格；这里只钉「有」）
+        let idx = root.join(".vv/snapshots/index.jsonl");
+        assert!(idx.exists(), "替换没走网（index.jsonl 不在）");
+        let idx_text = std::fs::read_to_string(&idx).unwrap();
+        assert!(idx_text.contains("a.v"), "网里没有 a.v 的行");
+        // ④ 空匹配 ⛔ 死循环：`a*` 在「bb」上一处插一颗
+        put(&root, "c.v", b"bb\n");
+        let r4 = replace_at(&root, &q("a*", json!({ "regex": true, "replacement": "X" }))).unwrap();
+        assert_eq!(std::fs::read_to_string(root.join("c.v")).unwrap(), "XbXbX\n", "空匹配的插入位（regex 引擎的 find_iter 语义）");
+        assert!(r4["replacements"].as_u64().unwrap() >= 3);
+        // ⑤ 帽：REPLACE_MATCH_CAP 之上 ⇒ truncatedReason:"replace"（构造 10_001 处）
+        let big = "z\n".repeat(10_002);
+        put(&root, "big.v", big.as_bytes());
+        let r5 = replace_at(&root, &q("z", json!({ "replacement": "y" }))).unwrap();
+        assert_eq!(r5["truncatedReason"], json!("replace"), "总处数帽要念自己的名字：{r5}");
+        assert_eq!(r5["truncated"], json!(true));
+        // ⑥ replacement 缺席＝BAD_ARGS（空串合法＝删除；缺席才是忘给）
+        assert!(replace_at(&root, &q("z", json!({}))).unwrap_err().contains("BAD_ARGS"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// P5-5：include/exclude 对替换同闸（同一颗 apply_globs）——只换射程内的。
+    #[test]
+    fn replace_respects_the_same_globs() {
+        let root = temp_root("replaceglobs");
+        put(&root, "src/a.v", b"foo\n");
+        put(&root, "gen/b.v", b"foo\n");
+        let r = replace_at(&root, &q("foo", json!({ "replacement": "bar", "exclude": ["gen"] }))).unwrap();
+        assert_eq!(r["filesChanged"], json!(1));
+        assert_eq!(std::fs::read_to_string(root.join("src/a.v")).unwrap(), "bar\n");
+        assert_eq!(std::fs::read_to_string(root.join("gen/b.v")).unwrap(), "foo\n", "exclude 的档一颗字节没动");
         let _ = fs::remove_dir_all(&root);
     }
 

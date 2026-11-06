@@ -7270,6 +7270,9 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &Sp
         // 实现体＝`search.rs`（走树＋降噪跳读＋四颗预算帽＋线性时间 regex 引擎——⛔ 灾难性回溯）。
         // 扩展壳的对应物是 workbench 内建搜索（⛔ 经 webview RPC＝不进契约、⛔ 上 agent 面）。
         "searchInProject" => crate::search::search_at(root, &args),
+        // P5-5：替换（搜索面板的另一半——只搜不替的搜索栏是个半残）。同 search.rs 同一趟走树同一套帽；
+        // 写盘逐档走快照网（writeSites 在册）；确认 UX 归前端（deskLocal 一族：按钮那击＝人）。
+        "replaceInProject" => crate::search::replace_at(root, &args),
         // panic 兜底（任务二）的测试探针：cfg(test) ⇒ 生产二进制里⛔ 这颗。名字带下划线＝
         // tauriMirror 的 `"([a-zA-Z]+)" =>` 臂抽取天然对它失明（⛔ 污染两壳名册等式）；
         // 契约查无此 ref ⇒ gate_rpc 放过、check_required 无册 ⇒ 打到这颗臂当场 panic 正主。
