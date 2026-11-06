@@ -81,6 +81,14 @@
               "port": "in1"
             },
             "msg": "多驱动冲突：g2.in1 被 2 条线同时驱动"
+          },
+          {
+            "rule": "undriven-input",
+            "severity": "warn",
+            "where": {
+              "net": "o2"
+            },
+            "msg": "net「o2」没有驱动源（负载：out2.in、g3.in）——若它是故意悬空的测试点，这条可以不理"
           }
         ],
         "counts": {
@@ -90,18 +98,23 @@
           "self-loop": 1,
           "bad-direction": 1,
           "width-mismatch": 1,
-          "multi-driver": 2
+          "multi-driver": 2,
+          "undriven-input": 1,
+          "unused-output": 0,
+          "subcircuit-port-gap": 0,
+          "slice-gap": 0,
+          "param-sanity": 0
         },
-        "total": 8,
+        "total": 9,
         "basis": {
           "path": "drc_seven.djs",
           "bytes": 2158,
-          "parser": "graph.read+drc-links/1"
+          "parser": "graph.read+drc/2"
         },
         "caveats": [
           "七条连线层规则移植自画布 runCanvasDrc（同判定、载体＝.djs 原文 links）",
           "词表外 cell（unknownPorts 在册）的端点不做 missing-port/bad-direction/width-mismatch 判定——「推不出」⛔ 报成「你错了」",
-          "net 层五规则（undriven-input/unused-output/subcircuit-port-gap/slice-gap/param-sanity）在 P1-1b——本回包不含"
+          "undriven-input/unused-output/subcircuit-port-gap/slice-gap 都是 warn——测试点故意悬空/输出故意不读/切片重叠对读合法，这些可能是故意的；param-sanity 是 error（参数自相矛盾没有合法读法）"
         ]
       }
     },
@@ -146,12 +159,12 @@
         "basis": {
           "path": "drc_seven.djs",
           "bytes": 2158,
-          "parser": "graph.read+drc-links/1"
+          "parser": "graph.read+drc/2"
         },
         "caveats": [
           "七条连线层规则移植自画布 runCanvasDrc（同判定、载体＝.djs 原文 links）",
           "词表外 cell（unknownPorts 在册）的端点不做 missing-port/bad-direction/width-mismatch 判定——「推不出」⛔ 报成「你错了」",
-          "net 层五规则（undriven-input/unused-output/subcircuit-port-gap/slice-gap/param-sanity）在 P1-1b——本回包不含"
+          "undriven-input/unused-output/subcircuit-port-gap/slice-gap 都是 warn——测试点故意悬空/输出故意不读/切片重叠对读合法，这些可能是故意的；param-sanity 是 error（参数自相矛盾没有合法读法）"
         ]
       }
     },
@@ -171,18 +184,23 @@
           "self-loop": 0,
           "bad-direction": 0,
           "width-mismatch": 0,
-          "multi-driver": 0
+          "multi-driver": 0,
+          "undriven-input": 0,
+          "unused-output": 0,
+          "subcircuit-port-gap": 0,
+          "slice-gap": 0,
+          "param-sanity": 0
         },
         "total": 0,
         "basis": {
           "path": "half_adder.djs",
           "bytes": 1396,
-          "parser": "graph.read+drc-links/1"
+          "parser": "graph.read+drc/2"
         },
         "caveats": [
           "七条连线层规则移植自画布 runCanvasDrc（同判定、载体＝.djs 原文 links）",
           "词表外 cell（unknownPorts 在册）的端点不做 missing-port/bad-direction/width-mismatch 判定——「推不出」⛔ 报成「你错了」",
-          "net 层五规则（undriven-input/unused-output/subcircuit-port-gap/slice-gap/param-sanity）在 P1-1b——本回包不含"
+          "undriven-input/unused-output/subcircuit-port-gap/slice-gap 都是 warn——测试点故意悬空/输出故意不读/切片重叠对读合法，这些可能是故意的；param-sanity 是 error（参数自相矛盾没有合法读法）"
         ]
       }
     },
@@ -198,6 +216,218 @@
       "expect": {
         "__error": "GraphBadArgs",
         "__msg": "graph.drc 的 rules 里 \"not-a-rule\" 不在词表（dangling-wire/dead-link/missing-port/self-loop/bad-direction/width-mismatch/multi-"
+      }
+    },
+    {
+      "name": "net 层五病样例全跑：undriven/unused/subcircuit-gap/slice-gap/param-sanity×3",
+      "tool": "graph.drc",
+      "file": "drc_net5.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "drc_net5.djs",
+        "issues": [
+          {
+            "rule": "bad-direction",
+            "severity": "error",
+            "where": {
+              "link": "w_ud"
+            },
+            "msg": "方向非法：out_t.in（in） → g2.in（in）——必须 输出 → 输入"
+          },
+          {
+            "rule": "bad-direction",
+            "severity": "error",
+            "where": {
+              "link": "w_uu"
+            },
+            "msg": "方向非法：in_u.out（out） → g2.out（out）——必须 输出 → 输入"
+          },
+          {
+            "rule": "undriven-input",
+            "severity": "warn",
+            "where": {
+              "net": "t"
+            },
+            "msg": "net「t」没有驱动源（负载：out_t.in、g2.in）——若它是故意悬空的测试点，这条可以不理"
+          },
+          {
+            "rule": "unused-output",
+            "severity": "warn",
+            "where": {
+              "net": "u"
+            },
+            "msg": "net「u」只有驱动没有负载（驱动：in_u.out、g2.out）——信号推出去没人读"
+          },
+          {
+            "rule": "subcircuit-port-gap",
+            "severity": "warn",
+            "where": {
+              "cell": "s1",
+              "port": "b"
+            },
+            "msg": "子电路 s1 的端口「b」定义里有、实例上没接线——定义与连接表对不齐"
+          },
+          {
+            "rule": "slice-gap",
+            "severity": "warn",
+            "where": {
+              "net": "bus"
+            },
+            "msg": "总线「bus」（4 位）的切片覆盖不齐：未覆盖 [3]（重叠对读合法——报它是给「想切满」的人看的）"
+          },
+          {
+            "rule": "param-sanity",
+            "severity": "error",
+            "where": {
+              "cell": "zx"
+            },
+            "msg": "ZeroExtend zx 的 extend 输入 4 位 > 输出 2 位——扩展只能由窄到宽"
+          },
+          {
+            "rule": "param-sanity",
+            "severity": "error",
+            "where": {
+              "cell": "mem"
+            },
+            "msg": "Memory mem 的 words=8 > 2^abits（2^2=4）——地址线数不到那么多字"
+          },
+          {
+            "rule": "param-sanity",
+            "severity": "error",
+            "where": {
+              "cell": "bg"
+            },
+            "msg": "BusGroup bg 的 groups 和 3 ≠ 位宽 4——分段拼不满整条总线"
+          }
+        ],
+        "counts": {
+          "dangling-wire": 0,
+          "dead-link": 0,
+          "missing-port": 0,
+          "self-loop": 0,
+          "bad-direction": 2,
+          "width-mismatch": 0,
+          "multi-driver": 0,
+          "undriven-input": 1,
+          "unused-output": 1,
+          "subcircuit-port-gap": 1,
+          "slice-gap": 1,
+          "param-sanity": 3
+        },
+        "total": 9,
+        "basis": {
+          "path": "drc_net5.djs",
+          "bytes": 2491,
+          "parser": "graph.read+drc/2"
+        },
+        "caveats": [
+          "七条连线层规则移植自画布 runCanvasDrc（同判定、载体＝.djs 原文 links）",
+          "词表外 cell（unknownPorts 在册）的端点不做 missing-port/bad-direction/width-mismatch 判定——「推不出」⛔ 报成「你错了」",
+          "undriven-input/unused-output/subcircuit-port-gap/slice-gap 都是 warn——测试点故意悬空/输出故意不读/切片重叠对读合法，这些可能是故意的；param-sanity 是 error（参数自相矛盾没有合法读法）"
+        ]
+      }
+    },
+    {
+      "name": "net 层子集 [undriven-input,unused-output]：只报 net 层两条",
+      "tool": "graph.drc",
+      "file": "drc_net5.djs",
+      "args": {
+        "rules": [
+          "undriven-input",
+          "unused-output"
+        ]
+      },
+      "expect": {
+        "ok": true,
+        "path": "drc_net5.djs",
+        "issues": [
+          {
+            "rule": "undriven-input",
+            "severity": "warn",
+            "where": {
+              "net": "t"
+            },
+            "msg": "net「t」没有驱动源（负载：out_t.in、g2.in）——若它是故意悬空的测试点，这条可以不理"
+          },
+          {
+            "rule": "unused-output",
+            "severity": "warn",
+            "where": {
+              "net": "u"
+            },
+            "msg": "net「u」只有驱动没有负载（驱动：in_u.out、g2.out）——信号推出去没人读"
+          }
+        ],
+        "counts": {
+          "undriven-input": 1,
+          "unused-output": 1
+        },
+        "total": 2,
+        "basis": {
+          "path": "drc_net5.djs",
+          "bytes": 2491,
+          "parser": "graph.read+drc/2"
+        },
+        "caveats": [
+          "七条连线层规则移植自画布 runCanvasDrc（同判定、载体＝.djs 原文 links）",
+          "词表外 cell（unknownPorts 在册）的端点不做 missing-port/bad-direction/width-mismatch 判定——「推不出」⛔ 报成「你错了」",
+          "undriven-input/unused-output/subcircuit-port-gap/slice-gap 都是 warn——测试点故意悬空/输出故意不读/切片重叠对读合法，这些可能是故意的；param-sanity 是 error（参数自相矛盾没有合法读法）"
+        ]
+      }
+    },
+    {
+      "name": "param-sanity 子集：extend/Memory/BusGroup 三颗各报各的",
+      "tool": "graph.drc",
+      "file": "drc_net5.djs",
+      "args": {
+        "rules": [
+          "param-sanity"
+        ]
+      },
+      "expect": {
+        "ok": true,
+        "path": "drc_net5.djs",
+        "issues": [
+          {
+            "rule": "param-sanity",
+            "severity": "error",
+            "where": {
+              "cell": "zx"
+            },
+            "msg": "ZeroExtend zx 的 extend 输入 4 位 > 输出 2 位——扩展只能由窄到宽"
+          },
+          {
+            "rule": "param-sanity",
+            "severity": "error",
+            "where": {
+              "cell": "mem"
+            },
+            "msg": "Memory mem 的 words=8 > 2^abits（2^2=4）——地址线数不到那么多字"
+          },
+          {
+            "rule": "param-sanity",
+            "severity": "error",
+            "where": {
+              "cell": "bg"
+            },
+            "msg": "BusGroup bg 的 groups 和 3 ≠ 位宽 4——分段拼不满整条总线"
+          }
+        ],
+        "counts": {
+          "param-sanity": 3
+        },
+        "total": 3,
+        "basis": {
+          "path": "drc_net5.djs",
+          "bytes": 2491,
+          "parser": "graph.read+drc/2"
+        },
+        "caveats": [
+          "七条连线层规则移植自画布 runCanvasDrc（同判定、载体＝.djs 原文 links）",
+          "词表外 cell（unknownPorts 在册）的端点不做 missing-port/bad-direction/width-mismatch 判定——「推不出」⛔ 报成「你错了」",
+          "undriven-input/unused-output/subcircuit-port-gap/slice-gap 都是 warn——测试点故意悬空/输出故意不读/切片重叠对读合法，这些可能是故意的；param-sanity 是 error（参数自相矛盾没有合法读法）"
+        ]
       }
     }
   ]

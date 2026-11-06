@@ -392,7 +392,7 @@ fn schema_host_get_config() -> Value {
 fn schema_graph_drc() -> Value {
     json!({ "type": "object", "properties": {
         "path": { "type": "string", "description": "根相对 .djs" },
-        "rules": { "type": "array", "items": { "type": "string", "enum": ["dangling-wire", "dead-link", "missing-port", "self-loop", "bad-direction", "width-mismatch", "multi-driver"] }, "description": "只跑子集（缺省全七条）；词表外名 BAD_ARGS 点名" },
+        "rules": { "type": "array", "items": { "type": "string", "enum": ["dangling-wire", "dead-link", "missing-port", "self-loop", "bad-direction", "width-mismatch", "multi-driver", "undriven-input", "unused-output", "subcircuit-port-gap", "slice-gap", "param-sanity"] }, "description": "只跑子集（缺省全十二条）；词表外名 BAD_ARGS 点名" },
     } })   // R226／#123：required:["path"] 归名册
 }
 
@@ -814,7 +814,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // （drc_seven.djs 七病齐＋好件反例）。net 层五规则归 P1-1b。
         id: "graph.drc",
         title: "文件域 DRC（连线层七规则）",
-        description: "吃 .djs 原文跑七条连线层检查：dangling-wire（悬空端点）/dead-link（指向已删部件）/missing-port（端口不存在）/self-loop（自环）/bad-direction（方向非法）/width-mismatch（位宽不匹配）/multi-driver（多驱动）。rules 可收窄子集（词表外名 BAD_ARGS）。词表外 cell（unknownPorts 在册）的端点不做端口族判定（「推不出」⛔ 报成「你错了」）。幂等只读。拒单：词表外 rules＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。",
+        description: "吃 .djs 跑 DRC：连线层七规则（dangling-wire/dead-link/missing-port/self-loop/bad-direction/width-mismatch/multi-driver）＋文件域五规则（undriven-input/unused-output/subcircuit-port-gap/slice-gap/param-sanity）。rules 可收窄子集（词表外名 BAD_ARGS）。词表外 cell（unknownPorts 在册）的端点不做端口族判定（「推不出」⛔ 报成「你错了」）。severity：连线层与 param-sanity＝error，net 层四条＝warn（故意悬空/不读/切片重叠有合法读法）。幂等只读。拒单：词表外 rules＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。",
         returns: "ok:true, path:string, issues:{rule:string,severity:'error'|'warn',where:{link:string,cell?:string,port?:string},msg:string}[], counts:Record<string,number>, total:number, basis:{path:string,bytes:number,parser:string}, caveats:string[]",
         perm: "read",
         side_effects: "none",

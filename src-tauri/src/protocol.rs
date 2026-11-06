@@ -4173,7 +4173,7 @@ pub(crate) fn graph_drc_reply(path: &str, bytes: usize, text: &str, args: &Value
     };
 
     // rules 子集（词表外名 BAD_ARGS 点名——消息与 TS 逐字）
-    const DRC_RULES: [&str; 7] = ["dangling-wire", "dead-link", "missing-port", "self-loop", "bad-direction", "width-mismatch", "multi-driver"];
+    const DRC_RULES: [&str; 12] = ["dangling-wire", "dead-link", "missing-port", "self-loop", "bad-direction", "width-mismatch", "multi-driver", "undriven-input", "unused-output", "subcircuit-port-gap", "slice-gap", "param-sanity"];
     let mut wanted: std::collections::HashSet<&str> = DRC_RULES.iter().cloned().collect();
     if let Some(rv) = args.get("rules") {
         let arr = match rv.as_array() {
@@ -4286,6 +4286,166 @@ pub(crate) fn graph_drc_reply(path: &str, bytes: usize, text: &str, args: &Value
         }
     }
 
+    // ── P1-1b：五条文件域新规则（net 层吃图支 nets；参数族直读原文器件颗） ──
+    let nets_v = reply.get("nets").and_then(|n| n.as_array()).cloned().unwrap_or_default();
+
+    if wanted.contains("undriven-input") {
+        for n in &nets_v {
+            let drivers = n.get("drivers").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+            let members = n.get("members").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+            if !drivers.is_empty() || members.is_empty() { continue; }
+            let name = gstr(n.get("name"));
+            let loads = members.iter().map(|m| format!("{}.{}", gstr(m.get("cell")), gstr(m.get("port")))).collect::<Vec<_>>().join("、");
+            issues.push(json!({"rule": "undriven-input", "severity": "warn", "where": {"net": name}, "msg": format!("net「{name}」没有驱动源（负载：{loads}）——若它是故意悬空的测试点，这条可以不理")}));
+        }
+    }
+    if wanted.contains("unused-output") {
+        for n in &nets_v {
+            let drivers: Vec<(String, String)> = n.get("drivers").and_then(|v| v.as_array()).cloned().unwrap_or_default()
+                .iter().map(|m| (gstr(m.get("cell")), gstr(m.get("port")))).collect();
+            if drivers.is_empty() { continue; }
+            let members: Vec<(String, String)> = n.get("members").and_then(|v| v.as_array()).cloned().unwrap_or_default()
+                .iter().map(|m| (gstr(m.get("cell")), gstr(m.get("port")))).collect();
+            let loads: Vec<&(String, String)> = members.iter().filter(|m| !drivers.contains(m)).collect();
+            if !loads.is_empty() { continue; }
+            let name = gstr(n.get("name"));
+            let ds = drivers.iter().map(|d| format!("{}.{}", d.0, d.1)).collect::<Vec<_>>().join("、");
+            issues.push(json!({"rule": "unused-output", "severity": "warn", "where": {"net": name}, "msg": format!("net「{name}」只有驱动没有负载（驱动：{ds}）——信号推出去没人读")}));
+        }
+    }
+    if wanted.contains("subcircuit-port-gap") {
+        let mut used: std::collections::HashSet<String> = std::collections::HashSet::new();
+        for c in &raw_cells {
+            if !c.is_object() || c.get("isLink").and_then(|v| v.as_bool()) != Some(true) { continue; }
+            for e in ["source", "target"] {
+                let s = c.get(e).cloned().unwrap_or(json!({}));
+                if let (Some(id), Some(port)) = (s.get("id").and_then(|v| v.as_str()), s.get("port").and_then(|v| v.as_str())) {
+                    used.insert(format!("{id}::{port}"));
+                }
+            }
+        }
+        for c in &cells_v {
+            if gstr(c.get("type")) != "Subcircuit" { continue; }
+            let id = gstr(c.get("id"));
+            for p in c.get("ports").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+                let pname = gstr(p.get("name"));
+                if used.contains(&format!("{id}::{pname}")) { continue; }
+                issues.push(json!({"rule": "subcircuit-port-gap", "severity": "warn", "where": {"cell": id, "port": pname}, "msg": format!("子电路 {id} 的端口「{pname}」定义里有、实例上没接线——定义与连接表对不齐")}));
+            }
+        }
+    }
+    if wanted.contains("slice-gap") {
+        // 同源族＝in 端口落在同一颗 net 的 BusSlice 群（sliceNetOf 吃 members 的 cell 段）
+        let mut slice_net_of: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+        for n in &nets_v {
+            let name = gstr(n.get("name"));
+            for m in n.get("members").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+                slice_net_of.insert(gstr(m.get("cell")), name.clone());
+            }
+        }
+        // fam 保 nets 序（两壳对拍的靠山）
+        let mut fam: Vec<(String, Vec<(String, i64, i64, i64)>)> = Vec::new();   // net → [(id, first, count, total)]
+        for c in &raw_cells {
+            if !c.is_object() || c.get("isLink").and_then(|v| v.as_bool()) == Some(true) { continue; }
+            if gstr(c.get("type")) != "BusSlice" { continue; }
+            let sl = match c.get("slice") { Some(s) => s, None => continue };
+            let (first, count, total) = match (sl.get("first").and_then(|v| v.as_i64()), sl.get("count").and_then(|v| v.as_i64()), sl.get("total").and_then(|v| v.as_i64())) {
+                (Some(a), Some(b), Some(c)) => (a, b, c),
+                _ => continue,
+            };
+            let id = gstr(c.get("id"));
+            let net = match slice_net_of.get(&id) { Some(n) => n.clone(), None => continue };
+            match fam.iter_mut().find(|(k, _)| k == &net) {
+                Some((_, v)) => v.push((id, first, count, total)),
+                None => fam.push((net, vec![(id, first, count, total)])),
+            }
+        }
+        for (net, members) in &fam {
+            let total = members.iter().map(|m| m.3).max().unwrap_or(0) as usize;
+            let mut covered = vec![false; total];
+            let mut overlapped = vec![false; total];
+            for m in members {
+                let mut i = m.1;
+                while i < m.1 + m.2 && (i as usize) < total {
+                    if covered[i as usize] { overlapped[i as usize] = true; }
+                    covered[i as usize] = true;
+                    i += 1;
+                }
+            }
+            let run_str = |bits: &[bool], val: bool| -> Vec<String> {
+                let mut out: Vec<String> = Vec::new();
+                let mut i = 0;
+                while i < bits.len() {
+                    if bits[i] != val { i += 1; continue; }
+                    let mut j = i;
+                    while j + 1 < bits.len() && bits[j + 1] == val { j += 1; }
+                    out.push(if i == j { format!("[{i}]") } else { format!("[{i}-{j}]") });
+                    i = j + 1;
+                }
+                out
+            };
+            let gaps = run_str(&covered, false);
+            let overlaps = run_str(&overlapped, true);
+            if !gaps.is_empty() || !overlaps.is_empty() {
+                let gtxt = if gaps.is_empty() { String::new() } else { format!("未覆盖 {}", gaps.join("、")) };
+                let sep = if !gaps.is_empty() && !overlaps.is_empty() { "；" } else { "" };
+                let otxt = if overlaps.is_empty() { String::new() } else { format!("重叠 {}", overlaps.join("、")) };
+                issues.push(json!({"rule": "slice-gap", "severity": "warn", "where": {"net": net}, "msg": format!("总线「{net}」（{total} 位）的切片覆盖不齐：{gtxt}{sep}{otxt}（重叠对读合法——报它是给「想切满」的人看的）")}));
+            }
+        }
+    }
+    if wanted.contains("param-sanity") {
+        for c in &raw_cells {
+            if !c.is_object() || c.get("isLink").and_then(|v| v.as_bool()) == Some(true) { continue; }
+            let ty = gstr(c.get("type"));
+            let id = gstr(c.get("id"));
+            if (ty == "ZeroExtend" || ty == "SignExtend") && c.get("extend").is_some() {
+                let ex = c.get("extend").unwrap();
+                let i = ex.get("input").and_then(|v| v.as_f64());
+                let o = ex.get("output").and_then(|v| v.as_f64());
+                if let (Some(i), Some(o)) = (i, o) {
+                    if i > o {
+                        issues.push(json!({"rule": "param-sanity", "severity": "error", "where": {"cell": id}, "msg": format!("{ty} {id} 的 extend 输入 {} 位 > 输出 {} 位——扩展只能由窄到宽", i as i64, o as i64)}));
+                    }
+                }
+            }
+            if (ty == "BusGroup" || ty == "BusUngroup") && c.get("groups").is_some() {
+                let g = c.get("groups").unwrap();
+                let gs: Option<Vec<i64>> = match g.as_array() {
+                    Some(a) => {
+                        if !a.is_empty() && a.iter().all(|e| e.as_array().map(|p| p.len() == 2 && p[1].as_i64().is_some()).unwrap_or(false)) {
+                            Some(a.iter().map(|e| e[1].as_i64().unwrap()).collect())
+                        } else if a.iter().all(|e| e.as_i64().is_some() || e.as_f64().map(|f| f.fract() == 0.0).unwrap_or(false)) {
+                            Some(a.iter().map(|e| e.as_i64().or_else(|| e.as_f64().map(|f| f as i64)).unwrap()).collect())
+                        } else { None }
+                    }
+                    None => None,
+                };
+                let bits = c.get("bits").and_then(|b| b.as_i64()).filter(|&b| b > 0).unwrap_or(1);
+                match gs {
+                    None => {
+                        issues.push(json!({"rule": "param-sanity", "severity": "error", "where": {"cell": id}, "msg": format!("{ty} {id} 的 groups 里有读不出数的项")}));
+                    }
+                    Some(gs) => {
+                        let sum: i64 = gs.iter().sum();
+                        if sum != bits {
+                            issues.push(json!({"rule": "param-sanity", "severity": "error", "where": {"cell": id}, "msg": format!("{ty} {id} 的 groups 和 {sum} ≠ 位宽 {bits}——分段拼不满整条总线")}));
+                        }
+                    }
+                }
+            }
+            if ty == "Memory" && c.get("words").is_some() && c.get("abits").is_some() {
+                let w = c.get("words").and_then(|v| v.as_f64());
+                let a = c.get("abits").and_then(|v| v.as_f64());
+                if let (Some(w), Some(a)) = (w, a) {
+                    if a >= 0.0 && w > 2f64.powf(a) {
+                        issues.push(json!({"rule": "param-sanity", "severity": "error", "where": {"cell": id}, "msg": format!("Memory {id} 的 words={} > 2^abits（2^{}={}）——地址线数不到那么多字", w as i64, a as i64, 2f64.powf(a) as i64)}));
+                    }
+                }
+            }
+        }
+    }
+
     let mut counts = serde_json::Map::new();
     for r in &wanted { counts.insert(r.to_string(), json!(0)); }
     for i in &issues {
@@ -4295,11 +4455,11 @@ pub(crate) fn graph_drc_reply(path: &str, bytes: usize, text: &str, args: &Value
 
     Ok(json!({
         "ok": true, "path": path, "issues": issues, "counts": counts, "total": issues.len(),
-        "basis": {"path": path, "bytes": bytes, "parser": "graph.read+drc-links/1"},
+        "basis": {"path": path, "bytes": bytes, "parser": "graph.read+drc/2"},
         "caveats": [
             "七条连线层规则移植自画布 runCanvasDrc（同判定、载体＝.djs 原文 links）",
             "词表外 cell（unknownPorts 在册）的端点不做 missing-port/bad-direction/width-mismatch 判定——「推不出」⛔ 报成「你错了」",
-            "net 层五规则（undriven-input/unused-output/subcircuit-port-gap/slice-gap/param-sanity）在 P1-1b——本回包不含",
+            "undriven-input/unused-output/subcircuit-port-gap/slice-gap 都是 warn——测试点故意悬空/输出故意不读/切片重叠对读合法，这些可能是故意的；param-sanity 是 error（参数自相矛盾没有合法读法）",
         ],
     }))
 }

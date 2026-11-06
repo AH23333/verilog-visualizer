@@ -21,7 +21,7 @@
 
 import { graphReadReply, GraphBadArgs, staticPorts } from './graphModel';
 
-/** 七条连线层规则的英文枚举（schema 与回包 rule 键同一份词表）。 */
+/** 十二条规则的英文枚举（schema 与回包 rule 键同一份词表）——七条连线层（P1-1a）＋五条文件域新规则（P1-1b）。 */
 export const DRC_RULES = [
   'dangling-wire',   // 悬空连线端点（source/target 缺 id 或 port）
   'dead-link',       // 指向已删部件（端点 cell id 不在图支）
@@ -30,13 +30,18 @@ export const DRC_RULES = [
   'bad-direction',   // 方向非法（source 端非 out／target 端非 in）
   'width-mismatch',  // 位宽不匹配（两端端口 bits 不等）
   'multi-driver',    // 多驱动（同一 target 端口被多条连线驱动）
+  'undriven-input',  // net 无驱动（drivers 空而负载在——Input/Constant 未接线的 out 不进 nets，天然不误报）
+  'unused-output',   // net 无负载（members 全 driver——驱动的信号没人用）
+  'subcircuit-port-gap',  // 子电路定义端口表有而实例连接表缺（接了定义外的 port＝missing-port 已管，不重复报）
+  'slice-gap',       // 同总线 BusSlice 族的切片覆盖对账（未覆盖/重叠区间——重叠对读合法，报它给「想切满」的人看）
+  'param-sanity',    // 参数自相矛盾（extend 输入>输出／groups 和≠bits／Memory words>2^abits）
 ] as const;
 export type DrcRule = (typeof DRC_RULES)[number];
 
 export interface DrcIssue {
   rule: DrcRule;
   severity: 'error' | 'warn';
-  where: { link: string; cell?: string; port?: string };
+  where: { link?: string; cell?: string; port?: string; net?: string };
   msg: string;
 }
 
@@ -62,6 +67,63 @@ function readLinks(text: string): LinkRec[] {
       tgtId: t.id === undefined ? undefined : String(t.id),
       tgtPort: t.port === undefined ? undefined : String(t.port),
     });
+  }
+  return out;
+}
+
+/** 直读器件参数（P1-1b 的 param-sanity/slice-gap 吃——图支不交回参数字段，直读与 links 同族：
+ *  数据读取⛔ 推导；CTOR_PARAM_KEYS 词表＝deviceParams.ts 那份，这里只读其中五颗的原文形状）。 */
+interface DeviceRec {
+  id: string; type: string; bits: number; net?: string;
+  slice?: { first: number; count: number; total: number };
+  groups?: unknown; extend?: { input?: unknown; output?: unknown };
+  words?: unknown; abits?: unknown;
+}
+function readDevices(text: string): DeviceRec[] {
+  const doc = JSON.parse(text.replace(/^﻿/, '')) as { cells?: unknown };
+  const cells = Array.isArray(doc.cells) ? doc.cells : [];
+  const out: DeviceRec[] = [];
+  for (const c of cells as Array<Record<string, unknown>>) {
+    if (!c || typeof c !== 'object' || c.isLink) continue;
+    const sl = c.slice as { first?: unknown; count?: unknown; total?: unknown } | undefined;
+    out.push({
+      id: String(c.id ?? ''),
+      type: String(c.type ?? ''),
+      bits: Number.isFinite(Number(c.bits)) && Number(c.bits) > 0 ? Math.floor(Number(c.bits)) : 1,
+      net: c.net === undefined ? undefined : String(c.net),
+      slice: sl && Number.isFinite(Number(sl.first)) && Number.isFinite(Number(sl.count)) && Number.isFinite(Number(sl.total))
+        ? { first: Math.floor(Number(sl.first)), count: Math.floor(Number(sl.count)), total: Math.floor(Number(sl.total)) } : undefined,
+      groups: c.groups,
+      extend: c.extend as DeviceRec['extend'],
+      words: c.words,
+      abits: c.abits,
+    });
+  }
+  return out;
+}
+
+/** BusGroup/BusUngroup 的 groups 归一（deviceParams.normalizeGroups 同式三形状；⛔ 第二份写法⇒同式照抄）。 */
+function normalizeGroupsLite(g: unknown): number[] | undefined {
+  if (g == null) return undefined;
+  if (Array.isArray(g)) {
+    if (g.length && g.every((e) => Array.isArray(e) && e.length === 2 && Number.isFinite(Number(e[1])))) {
+      return g.map((e) => Number((e as [unknown, unknown])[1]));
+    }
+    return g.map(Number);
+  }
+  return undefined;
+}
+
+/** 布尔位图里「等于 val 的连续段」收成 "[a-b]"/"[a]" 串列（slice-gap 的区间报告）。 */
+function rangeRuns(bits: boolean[], val: boolean): string[] {
+  const out: string[] = [];
+  let i = 0;
+  while (i < bits.length) {
+    if (bits[i] !== val) { i++; continue; }
+    let j = i;
+    while (j + 1 < bits.length && bits[j + 1] === val) j++;
+    out.push(i === j ? `[${i}]` : `[${i}-${j}]`);
+    i = j + 1;
   }
   return out;
 }
@@ -161,6 +223,107 @@ export function drcReply(path: string, bytes: number, text: string, args: { rule
     }
   }
 
+  /* ── P1-1b：五条文件域新规则（net 层吃图支 nets；参数族直读原文器件颗） ── */
+  const nets = ((reply as { nets?: Array<{ name: string; members: Array<{ cell: string; port: string }>; drivers: Array<{ cell: string; port: string }> }> }).nets) ?? [];
+  const devices = readDevices(text);
+
+  if (wanted.has('undriven-input')) {
+    for (const n of nets) {
+      if (n.drivers.length > 0 || n.members.length === 0) continue;
+      issues.push({
+        rule: 'undriven-input', severity: 'warn', where: { net: n.name },
+        msg: `net「${n.name}」没有驱动源（负载：${n.members.map((m) => `${m.cell}.${m.port}`).join('、')}）——若它是故意悬空的测试点，这条可以不理`,
+      });
+    }
+  }
+  if (wanted.has('unused-output')) {
+    for (const n of nets) {
+      if (n.drivers.length === 0) continue;
+      const loads = n.members.filter((m) => !n.drivers.some((d) => d.cell === m.cell && d.port === m.port));
+      if (loads.length > 0) continue;
+      issues.push({
+        rule: 'unused-output', severity: 'warn', where: { net: n.name },
+        msg: `net「${n.name}」只有驱动没有负载（驱动：${n.drivers.map((d) => `${d.cell}.${d.port}`).join('、')}）——信号推出去没人读`,
+      });
+    }
+  }
+  if (wanted.has('subcircuit-port-gap')) {
+    // 定义端口表（图支 Subcircuit.ports）里没被任何 link 接上的颗＝覆盖缺口（接定义外的＝missing-port 已管）
+    const usedPorts = new Set<string>();
+    for (const lk of links) {
+      if (lk.srcId !== undefined && lk.srcPort !== undefined) usedPorts.add(`${lk.srcId}::${lk.srcPort}`);
+      if (lk.tgtId !== undefined && lk.tgtPort !== undefined) usedPorts.add(`${lk.tgtId}::${lk.tgtPort}`);
+    }
+    for (const c of cells) {
+      if (c.type !== 'Subcircuit') continue;
+      for (const p of c.ports ?? []) {
+        if (usedPorts.has(`${c.id}::${p.name}`)) continue;
+        issues.push({
+          rule: 'subcircuit-port-gap', severity: 'warn', where: { cell: c.id, port: p.name },
+          msg: `子电路 ${c.id} 的端口「${p.name}」定义里有、实例上没接线——定义与连接表对不齐`,
+        });
+      }
+    }
+  }
+  if (wanted.has('slice-gap')) {
+    // 同源族＝in 端口落在同一颗 net 的 BusSlice 群；区间 [first, first+count) 对 [0,total) 求并
+    const sliceNetOf = new Map<string, string>();   // sliceId → net
+    for (const n of nets) for (const m of n.members) sliceNetOf.set(m.cell, n.name);
+    const fam = new Map<string, DeviceRec[]>();     // net → BusSlice 族
+    for (const d of devices) {
+      if (d.type !== 'BusSlice' || !d.slice) continue;
+      const net = sliceNetOf.get(d.id);
+      if (!net) continue;
+      const arr = fam.get(net); if (arr) arr.push(d); else fam.set(net, [d]);
+    }
+    for (const [net, members] of fam) {
+      const total = Math.max(...members.map((m) => m.slice!.total));
+      const covered = new Array<boolean>(total).fill(false);
+      const overlapped = new Array<boolean>(total).fill(false);
+      for (const m of members) {
+        for (let i = m.slice!.first; i < m.slice!.first + m.slice!.count && i < total; i++) {
+          if (covered[i]) overlapped[i] = true;
+          covered[i] = true;
+        }
+      }
+      const gaps = rangeRuns(covered, false);
+      const overlaps = rangeRuns(overlapped, true);
+      if (gaps.length || overlaps.length) {
+        issues.push({
+          rule: 'slice-gap', severity: 'warn', where: { net },
+          msg: `总线「${net}」（${total} 位）的切片覆盖不齐：${gaps.length ? `未覆盖 ${gaps.join('、')}` : ''}${gaps.length && overlaps.length ? '；' : ''}${overlaps.length ? `重叠 ${overlaps.join('、')}` : ''}（重叠对读合法——报它是给「想切满」的人看的）`,
+        });
+      }
+    }
+  }
+  if (wanted.has('param-sanity')) {
+    for (const d of devices) {
+      if ((d.type === 'ZeroExtend' || d.type === 'SignExtend') && d.extend) {
+        const i = Number(d.extend.input), o = Number(d.extend.output);
+        if (Number.isFinite(i) && Number.isFinite(o) && i > o) {
+          issues.push({ rule: 'param-sanity', severity: 'error', where: { cell: d.id }, msg: `${d.type} ${d.id} 的 extend 输入 ${i} 位 > 输出 ${o} 位——扩展只能由窄到宽` });
+        }
+      }
+      if ((d.type === 'BusGroup' || d.type === 'BusUngroup') && d.groups !== undefined) {
+        const gs = normalizeGroupsLite(d.groups);
+        if (gs && gs.some((g) => !Number.isFinite(g))) {
+          issues.push({ rule: 'param-sanity', severity: 'error', where: { cell: d.id }, msg: `${d.type} ${d.id} 的 groups 里有读不出数的项` });
+        } else if (gs) {
+          const sum = gs.reduce((a, b) => a + b, 0);
+          if (sum !== d.bits) {
+            issues.push({ rule: 'param-sanity', severity: 'error', where: { cell: d.id }, msg: `${d.type} ${d.id} 的 groups 和 ${sum} ≠ 位宽 ${d.bits}——分段拼不满整条总线` });
+          }
+        }
+      }
+      if (d.type === 'Memory' && d.words !== undefined && d.abits !== undefined) {
+        const w = Number(d.words), a = Number(d.abits);
+        if (Number.isFinite(w) && Number.isFinite(a) && a >= 0 && w > 2 ** a) {
+          issues.push({ rule: 'param-sanity', severity: 'error', where: { cell: d.id }, msg: `Memory ${d.id} 的 words=${w} > 2^abits（2^${a}=${2 ** a}）——地址线数不到那么多字` });
+        }
+      }
+    }
+  }
+
   const counts: Record<string, number> = {};
   for (const r of wanted) counts[r] = 0;
   for (const i of issues) counts[i.rule] = (counts[i.rule] ?? 0) + 1;
@@ -169,11 +332,11 @@ export function drcReply(path: string, bytes: number, text: string, args: { rule
     ok: true, path, issues,
     counts,
     total: issues.length,
-    basis: { path, bytes, parser: 'graph.read+drc-links/1' },
+    basis: { path, bytes, parser: 'graph.read+drc/2' },
     caveats: [
       '七条连线层规则移植自画布 runCanvasDrc（同判定、载体＝.djs 原文 links）',
       '词表外 cell（unknownPorts 在册）的端点不做 missing-port/bad-direction/width-mismatch 判定——「推不出」⛔ 报成「你错了」',
-      'net 层五规则（undriven-input/unused-output/subcircuit-port-gap/slice-gap/param-sanity）在 P1-1b——本回包不含',
+      'undriven-input/unused-output/subcircuit-port-gap/slice-gap 都是 warn——测试点故意悬空/输出故意不读/切片重叠对读合法，这些可能是故意的；param-sanity 是 error（参数自相矛盾没有合法读法）',
     ],
   };
 }

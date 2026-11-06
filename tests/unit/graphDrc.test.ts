@@ -94,6 +94,56 @@ describe('graph.drc 内核（P1-1a 七条连线层）——夹具对拍＋语义
       '词表外名点名').toThrowError(GraphBadArgs);
   });
 
+  /* ── P1-1b：net 层五规则语义钉（夹具案在 ① 里逐格对拍；这里是语义＋反向自证） ── */
+  it('⑥ net 层：undriven 报在「net t」（out_t.in 当 source＝drivers 空）；unused 报在「net u」（g2.out 被当 target＝members 全 driver）；severity 双 warn；子集 [undriven,unused] 不报别的', () => {
+    const text = readGolden('drc_net5.djs');
+    const r = drcReply('drc_net5.djs', Buffer.byteLength(text, 'utf8'), text, {}) as any;
+    const und = r.issues.filter((i: any) => i.rule === 'undriven-input');
+    expect(und.length).toBe(1);
+    expect(und[0].where.net).toBe('t');
+    expect(und[0].severity).toBe('warn');
+    const unu = r.issues.filter((i: any) => i.rule === 'unused-output');
+    expect(unu.length).toBe(1);
+    expect(unu[0].where.net).toBe('u');
+    expect(unu[0].severity).toBe('warn');
+    const sub = drcReply('drc_net5.djs', Buffer.byteLength(text, 'utf8'), text, { rules: ['undriven-input', 'unused-output'] }) as any;
+    expect(sub.total).toBe(2);
+    expect(sub.issues.every((i: any) => i.severity === 'warn')).toBe(true);
+  });
+
+  it('⑦ subcircuit-port-gap：s1 定义 [a,b] 只接 a⇒b 报缺口（warn）；slice-gap：bus 族 [0-1]+[2] 覆盖⇒[3] 未覆盖报出（重叠对读合法＝warn）', () => {
+    const text = readGolden('drc_net5.djs');
+    const r = drcReply('drc_net5.djs', Buffer.byteLength(text, 'utf8'), text, {}) as any;
+    const gap = r.issues.filter((i: any) => i.rule === 'subcircuit-port-gap');
+    expect(gap.length).toBe(1);
+    expect(gap[0].where).toMatchObject({ cell: 's1', port: 'b' });
+    expect(gap[0].severity).toBe('warn');
+    const sg = r.issues.filter((i: any) => i.rule === 'slice-gap');
+    expect(sg.length).toBe(1);
+    expect(sg[0].where.net).toBe('bus');
+    expect(sg[0].msg, '未覆盖区间 [3] 如实点名').toContain('[3]');
+    expect(sg[0].severity).toBe('warn');
+  });
+
+  it('⑧ param-sanity 三小条各报各的（error）；ok_ext（2→4 合法窄到宽）不报＝反件在册', () => {
+    const text = readGolden('drc_net5.djs');
+    const r = drcReply('drc_net5.djs', Buffer.byteLength(text, 'utf8'), text, { rules: ['param-sanity'] }) as any;
+    expect(r.total).toBe(3);
+    const cells = r.issues.map((i: any) => i.where.cell).sort();
+    expect(cells).toEqual(['bg', 'mem', 'zx']);
+    expect(r.issues.every((i: any) => i.severity === 'error')).toBe(true);
+    expect(r.issues.some((i: any) => i.where.cell === 'ok_ext'), '窄到宽（2→4）是合法扩展——报它＝误报').toBe(false);
+  });
+
+  it('⑨ 反向自证钉：有驱动的 net 被当 undriven 报＝判定失效（net a 有 in_a.out 驱动——报它＝本格红）；severity 枚举钉（只许 error/warn 两词）', () => {
+    const text = readGolden('drc_net5.djs');
+    const r = drcReply('drc_net5.djs', Buffer.byteLength(text, 'utf8'), text, {}) as any;
+    expect(r.issues.some((i: any) => i.rule === 'undriven-input' && i.where.net === 'a'),
+      'net a 有驱动（in_a.out）——报它＝判定失效').toBe(false);
+    expect(r.issues.every((i: any) => i.severity === 'error' || i.severity === 'warn'),
+      'severity 只许 error/warn 两词（词表外＝本格红）').toBe(true);
+  });
+
   it('⑤ 词表外豁免钉：Subcircuit 推不出端口（无嵌图）⇒它的端点不吃 missing-port（「推不出」⛔ 报成「你错了」）', () => {
     const doc = JSON.stringify({ cells: [
       { id: 's1', type: 'Subcircuit', celltype: 'Ghost', bits: 1, position: { x: 50, y: 50 } },

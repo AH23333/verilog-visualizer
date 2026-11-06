@@ -618,15 +618,15 @@ export function registerDomainTools(): void {
   /* ============ 2026-11-06 P1-1a：graph.drc（设计稿 §3.2 文件域 DRC·连线层七规则） ============ */
   registerTool({
     id: 'graph.drc', title: '文件域 DRC（连线层七规则）',
-    description: '吃 .djs 原文跑七条连线层检查：dangling-wire（悬空端点）/dead-link（指向已删部件）/missing-port（端口不存在）/self-loop（自环）/bad-direction（方向非法）/width-mismatch（位宽不匹配）/multi-driver（多驱动）。rules 可收窄子集（词表外名 BAD_ARGS）。'
-      + 'devices/端口表吃 graph.read 图支（解析语义一份），links 直读原文（图支把 Wire 并进 nets，悬空/死链/自环的料图支没有）；词表外 cell 的端点不做端口族判定（「推不出」⛔ 报成「你错了」）。幂等只读。'
-      + '内核＝shared/graphDrc.ts（与桌面 Rust 镜像 graph_drc_reply 同一份语义；黄金样例 drc_seven.djs 七病齐＋好件反例）。net 层五规则归 P1-1b。'
+    description: '吃 .djs 跑 DRC：连线层七规则（dangling-wire/dead-link/missing-port/self-loop/bad-direction/width-mismatch/multi-driver）＋文件域五规则（undriven-input/unused-output/subcircuit-port-gap/slice-gap/param-sanity）。rules 可收窄子集（词表外名 BAD_ARGS）。'
+      + 'devices/端口表/nets 吃 graph.read 图支（解析语义一份主人），links 与器件参数直读原文（图支把 Wire 并进 nets、参数不交回——悬空/死链/自环与 slice/extend/groups 的料只在原文里）；词表外 cell 的端点不做端口族判定（「推不出」⛔ 报成「你错了」）。severity：连线层与 param-sanity＝error，net 层四条＝warn。幂等只读。'
+      + '内核＝shared/graphDrc.ts（与桌面 Rust 镜像 graph_drc_reply 同一份语义；黄金样例 drc_seven.djs 七病＋drc_net5.djs 五病）。'
       + '拒单：词表外 rules＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。',
     schema: {
       type: 'object',
       properties: {
         path: { type: 'string', description: '根相对 .djs' },
-        rules: { type: 'array', items: { type: 'string', enum: ['dangling-wire', 'dead-link', 'missing-port', 'self-loop', 'bad-direction', 'width-mismatch', 'multi-driver'] }, description: '只跑子集（缺省全七条）；词表外名 BAD_ARGS 点名' },
+        rules: { type: 'array', items: { type: 'string', enum: ['dangling-wire', 'dead-link', 'missing-port', 'self-loop', 'bad-direction', 'width-mismatch', 'multi-driver', 'undriven-input', 'unused-output', 'subcircuit-port-gap', 'slice-gap', 'param-sanity'] }, description: '只跑子集（缺省全十二条）；词表外名 BAD_ARGS 点名' },
       },
       required: ['path'],
     },
