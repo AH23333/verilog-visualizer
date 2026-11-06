@@ -32,8 +32,9 @@ import { t } from '../i18n';
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
 
 /** 留档 problems 的窄化形（与 useHostCompile 起手还原同族判据——宿主档案是外来数据，
- *  缺字段/型不对＝跳过那颗；severity 非 'warning' 一律按 error 收，别让脏值炸渲染）。 */
-interface PanelProblem { fileName: string; line: number | null; message: string; severity: 'error' | 'warning' }
+ *  缺字段/型不对＝跳过那颗；severity 非 'warning' 一律按 error 收，别让脏值炸渲染）。
+ *  B2a 起 export：状态栏问题计数与面板同一颗窄化（⛔ 第二份判据）。 */
+export interface PanelProblem { fileName: string; line: number | null; message: string; severity: 'error' | 'warning' }
 export const narrowProblems = (raw: unknown[]): PanelProblem[] => {
   const out: PanelProblem[] = [];
   for (const item of raw) {
@@ -50,8 +51,12 @@ export const narrowProblems = (raw: unknown[]): PanelProblem[] => {
   return out;
 };
 
-export default function BottomPanel() {
-  const [tab, setTab] = useState<'problems' | 'output'>('problems');
+export default function BottomPanel({ tab, onTabChange }: {
+  /** B2a：tab 受控上提 IdeShell（状态栏问题计数点击＝开面板切问题 tab——tab 态存壳本地＝
+   *  外面叫它切它够不着；只提态不改 DOM，a11y 三件套原样）。 */
+  tab: 'problems' | 'output';
+  onTabChange: (tab: 'problems' | 'output') => void;
+}) {
   const [snap, setSnap] = useState<CompileLogSnapshot | null>(null);
   const [err, setErr] = useState<string | null>(null);
   // R417·源②：配置档告警活账——挂载初值＝snapshot（面板收着的那阵子账在模块层活着）。
@@ -62,7 +67,7 @@ export default function BottomPanel() {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
     const next = tab === 'problems' ? 'output' : 'problems';
-    setTab(next);
+    onTabChange(next);
     tabRefs.current[next]?.focus();
   };
   // 桥回包的「卸载后⛔ setState」守卫（IdeShell alive 同款——收面板那拍在途回包不许炸）。
@@ -97,14 +102,14 @@ export default function BottomPanel() {
           <button className={'vv-bp-tab' + (tab === 'problems' ? ' vv-bp-tab-active' : '')}
             ref={(el) => { tabRefs.current.problems = el; }}
             role="tab" id="vv-bp-tab-problems" aria-selected={tab === 'problems'} aria-controls="vv-bp-body"
-            data-workbench-panel-tab="problems" onClick={() => setTab('problems')} onKeyDown={onTabKey}>
+            data-workbench-panel-tab="problems" onClick={() => onTabChange('problems')} onKeyDown={onTabKey}>
             {t('问题')}
             {problems.length + cfgRows.length > 0 && <span className="vv-bp-badge" data-workbench-panel-badge>{problems.length + cfgRows.length}</span>}
           </button>
           <button className={'vv-bp-tab' + (tab === 'output' ? ' vv-bp-tab-active' : '')}
             ref={(el) => { tabRefs.current.output = el; }}
             role="tab" id="vv-bp-tab-output" aria-selected={tab === 'output'} aria-controls="vv-bp-body"
-            data-workbench-panel-tab="output" onClick={() => setTab('output')} onKeyDown={onTabKey}>
+            data-workbench-panel-tab="output" onClick={() => onTabChange('output')} onKeyDown={onTabKey}>
             {t('输出')}
           </button>
         </div>

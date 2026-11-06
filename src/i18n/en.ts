@@ -1036,6 +1036,12 @@ export const EN: Record<string, string> = {
   '行号要是正整数（「行:列」的列同样）。': 'Line must be a positive integer (so must the column in "line:column").',
   '没有可跳转的活动源码格。': 'No active source editor to jump in.',
 
+  // ===== UI 拉齐批 B2a：状态栏问题计数（点击开问题面板） =====
+  '问题（点击打开问题面板）': 'Problems (click to open the Problems panel)',
+  '编译留档读不出：{e}': 'Cannot read the compile log: {e}',
+  '编译留档读不出': 'Cannot read the compile log',
+  '问题：{e} 错误，{w} 警告': 'Problems: {e} errors, {w} warnings',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

@@ -1,0 +1,71 @@
+/**
+ * UI 拉齐批 B2a 闸：状态栏问题计数读数（点击＝开底面板问题 tab）——
+ *  ① countSeverities 纯函数（配置行 error 布尔＋留档行 severity，两源同尺合计）；
+ *  ② 接线源码钉（StatusProblems 锚进 IdeShell 左簇／两源真读／降级「—」／BottomPanel 受控 tab）。
+ */
+import { describe, it, expect } from 'vitest';
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { countSeverities } from '../../src/app/StatusBar';
+
+const REPO = join(__dirname, '..', '..');
+const read = (p: string): string => {
+  const f = join(REPO, p);
+  expect(existsSync(f), `文件缺席：${p}`).toBe(true);
+  return readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+};
+const stripComments = (src: string): string => src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+
+describe('UI 拉齐批 B2a：状态栏问题计数（点击开问题面板）', () => {
+  // ── ① countSeverities 纯函数 ──
+  it('分账：配置行按 error 布尔、留档行按 severity，两源合计', () => {
+    const cfg = [
+      { path: 'a.json', line: 1, message: 'x', error: true },
+      { path: 'a.json', line: 2, message: 'y', error: false },
+    ];
+    const cp = [
+      { fileName: 'top.v', line: 3, message: 'm1', severity: 'error' as const },
+      { fileName: 'top.v', line: null, message: 'm2', severity: 'warning' as const },
+      { fileName: 'lib.v', line: 9, message: 'm3', severity: 'warning' as const },
+    ];
+    expect(countSeverities(cfg, cp)).toEqual({ errors: 2, warnings: 3 });
+  });
+  it('空两源＝双零（不是缺席——VS Code 栏上恒在）', () => {
+    expect(countSeverities([], [])).toEqual({ errors: 0, warnings: 0 });
+  });
+
+  // ── ② 接线源码钉 ──
+  const sb = read('src/app/StatusBar.tsx');
+  const sbCode = stripComments(sb);
+  const shell = read('src/app/IdeShell.tsx');
+  const bp = stripComments(read('src/app/BottomPanel.tsx'));
+
+  it('StatusProblems：两源＝配置活账＋编译留档（与 BottomPanel 徽章同一真源，⛔ 第三套）', () => {
+    expect(sbCode, '配置活账真读（snapshot＋订阅）').toContain('snapshotConfigProblems()');
+    expect(sbCode, '活账订阅刷新拍').toContain('subscribeConfigProblems(bump)');
+    expect(sbCode, '编译留档真读').toContain('bridgeCompileLogSnapshot()');
+    expect(sbCode, '编译收口事件腿（vv-compile-done——BottomPanel ③号触发同款）').toContain("window.addEventListener('vv-compile-done', refresh)");
+    expect(sbCode, '卸载摘监听').toContain("window.removeEventListener('vv-compile-done', refresh)");
+    expect(sbCode, '留档窄化复用 BottomPanel 同一颗（⛔ 第二份判据）').toContain('narrowProblems(snap?.problems ?? [])');
+  });
+  it('降级诚实：留档读不出＝「—」＋title 说破（⛔ 半源合计冒充全量／⛔ 拿旧档装新读）', () => {
+    expect(sbCode, '读不出＝snap 清空').toContain('setSnap(null); setReadErr(why(e));');
+    expect(sbCode.match(/readErr \? '—' : counts\./g)?.length, '错误/警告两格都降级「—」').toBe(2);
+    expect(sbCode, 'title 说破哪条腿').toContain("t('编译留档读不出：{e}', { e: readErr })");
+    expect(sbCode, '降级期正常 title ⛔ 冒名').toContain("t('问题（点击打开问题面板）')");
+  });
+  it('壳接线：左簇在场＋点击开面板切问题 tab（同一颗主人）', () => {
+    expect(shell, '状态栏左簇挂问题计数').toContain('<StatusProblems onOpen={openProblemsPanel} />');
+    expect(shell, '开面板切问题 tab 一颗主人').toContain("const openProblemsPanel = () => { setPanelOpen(true); setPanelTab('problems'); };");
+    expect(shell, 'panelTab 受控态在壳').toContain("useState<'problems' | 'output'>('problems')");
+    expect(shell, 'BottomPanel 受控 props').toContain('<BottomPanel tab={panelTab} onTabChange={setPanelTab} />');
+  });
+  it('BottomPanel 受控化：内部不再养 tab state（⛔ 两颗真源）', () => {
+    expect(bp.includes("useState<'problems' | 'output'>"), 'BottomPanel 内部 tab state 回潮').toBe(false);
+    expect(bp, 'tab 按钮走 onTabChange').toContain("onClick={() => onTabChange('problems')}");
+    expect(bp, '键盘 ←→ 也走 onTabChange').toContain('onTabChange(next);');
+    // a11y 三件套原样（只提态不改 DOM）
+    expect(bp).toContain('role="tablist"');
+    expect(bp).toContain("aria-selected={tab === 'problems'}");
+  });
+});

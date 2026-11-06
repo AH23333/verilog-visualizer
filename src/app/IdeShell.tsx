@@ -31,7 +31,7 @@ import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoic
 // 活动格订阅记 id；台账本体住 workbenchFocus.ts，⛔ React state 第二颗）。
 import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus } from './workbenchFocus';
 // UI 拉齐批 B1：状态栏读数件簇（Ln/Col——本壳只摆位）＋转到行流程（命令与状态栏共用一颗）。
-import { StatusCursor } from './StatusBar';
+import { StatusCursor, StatusProblems } from './StatusBar';
 import { gotoLineInteractive } from './gotoLine';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
@@ -773,6 +773,10 @@ export default function IdeShell() {
   // 菜单「切换问题面板」／命令面板 view.panel／Ctrl+J 全局键位）；高度可拖 100–400（见 resizer）。
   const [panelOpen, setPanelOpen] = useState(true);
   const [panelHeight, setPanelHeight] = useState(200);
+  // B2a：底面板 tab 受控上提（状态栏问题计数点击＝开面板切问题 tab；BottomPanel 只收 props）。
+  const [panelTab, setPanelTab] = useState<'problems' | 'output'>('problems');
+  /** B2a：状态栏问题计数点击——开底面板＋切问题 tab（VS Code 点 X/Y 同款）。 */
+  const openProblemsPanel = () => { setPanelOpen(true); setPanelTab('problems'); };
   // R362：主题档位（'dark'＝缺省正本；读档失败＝dark——⛔ 拿异常炸框架）。
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try { return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
@@ -1557,7 +1561,7 @@ export default function IdeShell() {
           </div>
           {panelOpen && (
             <section className="ide-bottom-panel" data-workbench-panel-area>
-              <BottomPanel />
+              <BottomPanel tab={panelTab} onTabChange={setPanelTab} />
               <div className="ide-panel-resizer" data-workbench-panel-resizer
                 onPointerDown={onPanelResizeDown} onPointerMove={onPanelResizeMove} onPointerUp={onPanelResizeUp} />
             </section>
@@ -1569,6 +1573,8 @@ export default function IdeShell() {
       <footer className="ide-statusbar" data-workbench-statusbar>
         <div className="ide-status-left">
           <span>{status?.projectRoot ? t('工程目录：{root}', { root: status.projectRoot }) : t('没能问到工程目录（宿主那头没答）。')}</span>
+          {/* B2a：问题计数读数（点击＝开面板问题 tab，VS Code 左簇 X/Y）——件簇住 StatusBar.tsx。 */}
+          <StatusProblems onOpen={openProblemsPanel} />
         </div>
         <div className="ide-status-right">
           {/* B1：Ln/Col 光标读数（点击＝转到行，VS Code 右簇首颗）——件簇住 StatusBar.tsx。 */}

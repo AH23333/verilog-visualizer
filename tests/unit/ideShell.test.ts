@@ -1289,7 +1289,8 @@ describe('R382／#202：⑭ 底部面板区（问题/输出两 tab——可开�
 
   it('⑭a 壳布局与开关四路（纵向 flex 列・活动栏钮・「查看」菜单・命令面板 view.panel・Ctrl+J）', () => {
     expect(shellCode, "IdeShell import BottomPanel（./BottomPanel——面板本体出这颗新文件）").toContain("import BottomPanel from './BottomPanel'");
-    expect(shellCode, '面板真渲染进壳').toContain('<BottomPanel />');
+    // B2a 改判：tab 受控上提（状态栏问题计数点击＝开面板切问题 tab——tab 态存壳本地＝外面够不着）。
+    expect(shellCode, '面板真渲染进壳（B2a 起 tab 受控）').toContain('<BottomPanel tab={panelTab} onTabChange={setPanelTab} />');
     // 纵向 flex 列：上半 .ide-editor-main（dockview 编辑区）＋下半 .ide-bottom-panel——面板收起时 main 独占。
     expect(shellCode, '编辑区上半＝.ide-editor-main 包住 dockview').toContain('className="ide-editor-main"');
     expect(shellCode, '编辑区下半＝.ide-bottom-panel（data-workbench-panel-area）').toContain('data-workbench-panel-area');
