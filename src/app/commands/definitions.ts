@@ -249,6 +249,17 @@ export const IDE_COMMANDS: CommandDef[] = [
     keybinding: { base: 'Mod+G' },
     run: (ctx) => ctx.gotoLine(),
   },
+  // ── B18：转到符号（VS Code Ctrl+Shift+O 同款）——scope:'local'：真拦截在 Monaco 内建
+  //    quickOutline（焦点在编辑器时 Monaco 自己吃——全局拦＝双触发弹两层）；登记为冲突账与
+  //    palette 入口（数据源＝documentSymbolProvider 接 B6a 大纲解析）──
+  {
+    id: 'editor.gotoSymbol',
+    title: () => t('转到符号…'),
+    category: () => t('编辑器'),
+    keybinding: { base: 'Mod+Shift+O' },
+    scope: 'local',
+    run: (ctx) => ctx.gotoSymbol(),
+  },
   // ── B2b：更改语言模式（VS Code「Change Language Mode」同款；状态栏语言读数点击同一颗主人）──
   {
     id: 'editor.changeLanguageMode',

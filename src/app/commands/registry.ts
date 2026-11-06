@@ -52,6 +52,8 @@ export interface CommandContext {
   reloadActiveSource(): void;
   /** B1：editor.gotoLine〔Ctrl+G〕——转到行（状态栏 Ln/Col 点击同一颗主人）。 */
   gotoLine(): void;
+  /** B18：editor.gotoSymbol〔Ctrl+Shift+O⧗local〕——转到符号（quickOutline 执行臂住 workbenchFocus）。 */
+  gotoSymbol(): void;
   /** B2b：editor.changeLanguageMode——更改语言模式（状态栏语言读数点击同一颗主人）。 */
   changeLanguageMode(): void;
   /** B3：editor.splitRight/splitDown——分栏（编排住 editorGroups.ts）。 */

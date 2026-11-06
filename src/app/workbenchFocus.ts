@@ -61,6 +61,8 @@ export interface SourceEditorEntry {
   eol?: () => 'LF' | 'CRLF' | null;
   /** B17：切行尾序列（model setEOL＋notifyFocus——全文档行尾统一＝一次真编辑〔VS Code 同款标脏〕）。 */
   setEol?: (eol: 'LF' | 'CRLF') => void;
+  /** B18：触发 Monaco quickOutline（转到符号——ed.focus()＋trigger 内建命令；palette 来路焦点不在编辑器，先回焦）。 */
+  quickOutline?: () => void;
   /** B6a：现读全文（Monaco model getValue；问不出＝null——大纲解析的真源）。 */
   text?: () => string | null;
   /** B6a：现读模型版本号（大纲解析的 memo 键；问不出＝null）。 */
@@ -195,6 +197,14 @@ export function setFocusEol(eol: 'LF' | 'CRLF'): boolean {
   const ed = activeId ? editors.get(activeId) : undefined;
   if (!ed?.setEol) return false;
   ed.setEol(eol);
+  return true;
+}
+
+/** B18：活动源码格触发转到符号（有臂才动并回 true——⛔ 无声失败，调用方给明确反馈）。 */
+export function quickOutlineInFocus(): boolean {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  if (!ed?.quickOutline) return false;
+  ed.quickOutline();
   return true;
 }
 

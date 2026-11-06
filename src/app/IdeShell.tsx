@@ -29,10 +29,14 @@ import { showPick, type QuickPickItem } from './quickInput/quickInputService';
 import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoice, conflictPickOptions, notifyFsTick, onFsTick, requestSourceReload, onSourceReload, classifyDiskError, diskGoneMessage, type ConflictChoice, type DiskErrorKind } from './externalChange';
 // 块⑤：工作台焦点台账（AIPanel 上下文注入的「当前文件/选区」真源——SourcePanel 建格注册、
 // 活动格订阅记 id；台账本体住 workbenchFocus.ts，⛔ React state 第二颗）。
-import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus } from './workbenchFocus';
+import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus, quickOutlineInFocus } from './workbenchFocus';
 // UI 拉齐批 B1：状态栏读数件簇（Ln/Col——本壳只摆位）＋转到行流程（命令与状态栏共用一颗）。
 import { StatusCursor, StatusProblems, StatusLanguage, StatusTabSize, StatusEol, StatusBell } from './StatusBar';
 import { gotoLineInteractive } from './gotoLine';
+// UI 拉齐批 B6a：大纲解析（B18 转到符号的 provider 数据源同一颗——⛔ 第二份正则）。
+import { outlineRowsMemo } from './outline';
+// UI 拉齐批 B18：大纲行 → Monaco 符号的映射算子（⛔ 壳里手写 range 拼装）。
+import { symbolsFromOutline } from './symbols';
 // UI 拉齐批 B2b/B2c：语言模式（按文件记覆盖）＋缩进宽度（全局缺省）——流程住 editorPrefs.ts，
 // 建格/改名时的铺回也在那读档（⛔ 壳里再手写第二份覆盖真相）。
 import { pickLanguageInteractive, readLangOverride, readTabSizePref } from './editorPrefs';
@@ -227,6 +231,23 @@ const loadMonaco = (): Promise<MonacoNs> => (monacoOnce ??= (async () => {
   // 批次 A-1：双主题值表住 themeTokens.ts（与壳层 CSS 令牌同源——⛔ 此处再手写一套色值）。
   monaco.editor.defineTheme('vv-dark', monacoThemeData('dark'));
   monaco.editor.defineTheme('vv-light', monacoThemeData('light'));
+  // B18：转到符号（quickOutline＝Monaco 内建 Ctrl+Shift+O 的数据源）——documentSymbolProvider
+  //  接 B6a 大纲解析（⛔ 第二份正则；memo 键＝model uri＋版本号〔Monaco 自管 model，uri 是唯一身份〕）。
+  //  两语言同颗 provider（.v/.vh→'verilog'、.sv/.svh→'systemverilog'——register.js 双注册在案）。
+  const symbolsProvider: import('monaco-editor/editor/editor.api.js').languages.DocumentSymbolProvider = {
+    provideDocumentSymbols: (model) => {
+      const rows = outlineRowsMemo(model.uri.toString(), model.getVersionId(), model.getValue());
+      const symbols = symbolsFromOutline(rows, (ln) => {
+        try { return model.getLineContent(ln); } catch { return null; }   // 脏态（行号超界）＝落整行头
+      });
+      return symbols.map((s) => ({
+        name: s.name, detail: s.detail, kind: monaco.languages.SymbolKind.Module,
+        range: s.range, selectionRange: s.selectionRange, tags: [],
+      }));
+    },
+  };
+  monaco.languages.registerDocumentSymbolProvider('verilog', symbolsProvider);
+  monaco.languages.registerDocumentSymbolProvider('systemverilog', symbolsProvider);
   return monaco;
 })());
 
@@ -502,6 +523,12 @@ function SourcePanel(props: IDockviewPanelProps) {
           //   那颗是 createModel 的建模型，TS 当场拒）。
           m.setEOL(next === 'CRLF' ? monaco.editor.EndOfLineSequence.CRLF : monaco.editor.EndOfLineSequence.LF);
           notifyFocus();
+        },
+        // B18：转到符号执行臂（palette 来路先回焦再 trigger——quickOutline 是 Monaco 内建命令）。
+        quickOutline: () => {
+          if (!ed) return;
+          ed.focus();
+          ed.trigger('keyboard', 'editor.action.quickOutline', null);
         },
         // B6a：大纲解析的两臂（全文＋版本号——现读⛔ 快照）。
         text: () => ed?.getModel()?.getValue() ?? null,
@@ -1337,6 +1364,8 @@ export default function IdeShell() {
     reloadActiveSource: () => { if (!requestSourceReload()) showNotice(t('没有可重载的活动源码格。'), { severity: 'warn' }); },
     // B1：editor.gotoLine〔Ctrl+G〕——转到行流程与状态栏点击同一颗主人。
     gotoLine: () => { void gotoLineInteractive(); },
+    // B18：editor.gotoSymbol——quickOutline 执行臂（无臂＝诚实拒⛔ 静默；keybinding 真拦截在 Monaco〔scope local〕）。
+    gotoSymbol: () => { if (!quickOutlineInFocus()) showNotice(t('没有可用的活动源码格。'), { severity: 'warn' }); },
     // B2b：editor.changeLanguageMode——语言模式快选与状态栏点击同一颗主人。
     changeLanguageMode: () => { void pickLanguageInteractive(); },
     // B3：分栏/组聚焦/组间移动——编排住 editorGroups.ts；不可分栏照实拒（⛔ 静默失败）。

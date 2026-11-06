@@ -1155,6 +1155,10 @@ export const EN: Record<string, string> = {
   '选择行尾序列': 'Select End of Line Sequence',
   '行尾序列': 'End of line sequence',
 
+  // ===== UI 拉齐批 B18：转到符号 =====
+  '转到符号…': 'Go to Symbol…',
+  '没有可用的活动源码格。': 'No active source editor available.',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',
