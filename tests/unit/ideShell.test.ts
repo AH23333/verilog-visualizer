@@ -59,6 +59,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { publishConfigProblems, clearConfigProblems, snapshotConfigProblems, subscribeConfigProblems } from '../../src/app/configProblems';   // R417：活账单例真跑（用完收尾——⛔ 留脏账给别家 describe）
+import { panelRelPath } from '../../src/app/TabMenu';   // B5a：复制路径族的路径分流纯函数（真跑）
 import { buildThemeCss, monacoThemeData, THEME_TOKENS, LEGACY_ALIASES } from '../../src/app/themeTokens';   // 批次 A-1：token registry 契约真跑（纯函数——⛔ 依赖 DOM）
 import { rustProdDomain } from '../../shared/rustProd';   // R434／#206：生产域那颗主人（mcpserver／main 那种交错档⛔ 再读没正文）
 
@@ -1459,6 +1460,30 @@ describe('R385／#202：⑰ 编辑器 tab 交互（中键关闭＋tab 右键菜�
     expect(enL).toContain("'关闭右侧': 'Close to the Right'");
     expect(enL).toContain("'全部关闭': 'Close All'");
     expect(enL.match(/'关闭': '/g), '「关闭」在册恰一次（复用现键——多出一处＝重造）').toHaveLength(1);
+  });
+  it('⑰e B5a：复制路径/复制相对路径（sep 后两颗・无路径格禁用不隐藏・写板与拼接复用 ExplorerOps 同一颗）', () => {
+    expect(tabMenuL).toContain("id: 'tab-copy-path'");
+    expect(tabMenuL).toContain("id: 'tab-copy-rel-path'");
+    const allIdx2 = tabMenuL.indexOf("id: 'tab-close-all'");
+    const cpIdx = tabMenuL.indexOf("id: 'tab-copy-path'");
+    const crpIdx = tabMenuL.indexOf("id: 'tab-copy-rel-path'");
+    expect(cpIdx, '复制路径在全部关闭之后（VS Code 段序）').toBeGreaterThan(allIdx2);
+    expect(crpIdx).toBeGreaterThan(cpIdx);
+    expect(tabMenuL.match(/disabled: rel === null/g), '两颗都禁用不隐藏（菜单形状稳定）').toHaveLength(2);
+    expect(tabMenuL, '写板与拼接复用 ExplorerOps 同一颗（⛔ 第二份剪贴板写法）').toContain("import { absPath, copyText } from './ExplorerOps'");
+    expect(tabMenuL, '绝对路径＝absPath 拼接').toContain('copyText(absPath(projectRoot, rel))');
+    expect(tabMenuL, '相对路径＝rel 本体').toContain('copyText(rel)');
+    expect(tabMenuL, '工程根缺席＝照实说（⛔ 编）').toContain("t('没能问到工程目录，复制不了绝对路径。')");
+    expect(tabMenuL, '写板失败＝toast 照实说（⛔ 静默装成功）').toContain("t('没能写进剪贴板：')");
+    expect(shellL, '工程根 prop 递入（status 桥读数）').toContain('projectRoot={status?.projectRoot ?? null}');
+    // panelRelPath 纯函数真跑（路径分流：src:/doc＝params.path、canvas＝params.src、他格＝null）
+    expect(panelRelPath({ id: 'src:a/b.v', params: { path: 'a/b.v' } })).toBe('a/b.v');
+    expect(panelRelPath({ id: 'doc', params: { path: 'x.djs' } })).toBe('x.djs');
+    expect(panelRelPath({ id: 'canvas', params: { src: 'top.v' } })).toBe('top.v');
+    expect(panelRelPath({ id: 'canvas', params: { src: null } })).toBeNull();
+    expect(panelRelPath({ id: 'welcome' })).toBeNull();
+    expect(panelRelPath({ id: 'ai' })).toBeNull();
+    expect(enL).toContain("'复制相对路径': 'Copy Relative Path'");
   });
 });
 

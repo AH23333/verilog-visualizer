@@ -1673,8 +1673,9 @@ export default function IdeShell() {
       <CommandPalette open={palette.open} mode={palette.mode} commands={paletteCommands} files={paletteFiles} notice={quickNotice} onClose={() => setPalette((v) => ({ ...v, open: false }))} />
       {/* R385：编辑器 tab 交互（中键关闭＋右键菜单四项——委托/菜单住 TabMenu）。关格全走
           panel.api.close() → dockview structure layout change → R383 既有 onDidLayoutChange
-          防抖落盘链自动接住（dist 实读 onDidRemovePanel→"structure"）——⛔ 第二套写盘。 */}
-      <TabMenu api={api} containerRef={editorHostRef} />
+          防抖落盘链自动接住（dist 实读 onDidRemovePanel→"structure"）——⛔ 第二套写盘。
+          B5a：复制路径族挂工程根（status 桥读数——TabMenu 拼绝对路径用）。 */}
+      <TabMenu api={api} containerRef={editorHostRef} projectRoot={status?.projectRoot ?? null} />
     </div>
   );
 }

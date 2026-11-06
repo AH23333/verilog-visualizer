@@ -34,6 +34,12 @@ import type { DockviewApi } from 'dockview-react';
 import ContextMenu, { type ContextMenuItem } from '../components/ContextMenu';
 import { t } from '../i18n';
 import { closePanelsGuarded } from './closeGuard';
+// B5a：复制路径/复制相对路径——写板与绝对拼接都复用 ExplorerOps 同一颗（⛔ 第二份写法）。
+import { absPath, copyText } from './ExplorerOps';
+import { showNotice } from './notice';
+
+/** 宿主那句带 `[API_*]` 的失败串原样上屏（ExplorerOps why 同款主人——裁 160）。 */
+const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
 
 /** 右键菜单触发态：viewport 坐标（ContextMenu 是 fixed 定位）＋被点的 panel id。
  *  ⛔ 把 panel 对象存进 state：run 时按 id 现查（面板可能在菜单开着时被关掉——id 查不到＝菜单自散）。 */
@@ -46,7 +52,26 @@ const panelIdOf = (target: EventTarget | null): string | null => {
   return tab.dataset.tabPanelId ?? null;
 };
 
-export default function TabMenu({ api, containerRef }: { api: DockviewApi | null; containerRef: RefObject<HTMLDivElement | null> }) {
+/** B5a：tab 格 → 根相对路径（src:/doc 的 params.path、canvas 的 params.src；
+ *  welcome/ai/空 src＝null——两颗复制项随之**禁用不隐藏**（VS Code 同款——菜单形状稳定，
+ *  灰着＝看得见够不着，隐藏＝每次右键菜单项跳位炸肌肉记忆）。 */
+export const panelRelPath = (panel: { id: string; params?: unknown }): string | null => {
+  const params = panel.params as { path?: string; src?: string | null } | undefined;
+  if (panel.id.startsWith('src:') || panel.id === 'doc') {
+    return typeof params?.path === 'string' && params.path ? params.path : null;
+  }
+  if (panel.id === 'canvas') {
+    return typeof params?.src === 'string' && params.src ? params.src : null;
+  }
+  return null;
+};
+
+export default function TabMenu({ api, containerRef, projectRoot }: {
+  api: DockviewApi | null;
+  containerRef: RefObject<HTMLDivElement | null>;
+  /** B5a：复制路径拼绝对路径用（status 桥读数——缺席＝点击时照实说，⛔ 编）。 */
+  projectRoot: string | null;
+}) {
   const [menu, setMenu] = useState<TabMenuState | null>(null);
 
   // 事件委托（中键＋右键）：effect [api]——api 是 onReady 异步来的，未挂时委托也无格可关；
@@ -98,6 +123,8 @@ export default function TabMenu({ api, containerRef }: { api: DockviewApi | null
     const idx = panel.group.panels.indexOf(panel);
     const others = panel.group.panels.filter((p) => p !== panel);
     const right = panel.group.panels.slice(idx + 1);
+    // B5a：复制路径族的路径真源（⛔ 每颗各算一遍）。
+    const rel = panelRelPath(panel);
     items = [
       // R422：四项全过 closeGuard——脏格（标题 ●）逐个弹问（一颗一 dialog），取消/保存不成＝
       // 中止整批；干净格直关。收口仍是 dockview api.close()（执行器内按 id 重查快照，
@@ -113,6 +140,24 @@ export default function TabMenu({ api, containerRef }: { api: DockviewApi | null
       // 全部关闭：全窗**所有** panel（api.panels 跨 group 含浮动组）——⛔ 误用 group.panels（那
       // 是内建 'closeAll' 的语义，只关本组）。展开快照再逐格关（边遍历边关＝数组变形）。
       { id: 'tab-close-all', label: t('全部关闭'), action: () => { void closePanelsGuarded([...api.panels], (p) => api.getPanel(p.id)?.api.close()); } },
+      // B5a：复制路径族（VS Code tab 菜单的「这东西在盘上哪儿」段——sep 后两颗；无路径格＝禁用不隐藏）。
+      // 写板失败/工程根缺席＝toast 照实说（⛔ 静默装成功）；成功静默（VS Code 同款⛔ 弹回执刷存在感）。
+      { label: '---' },
+      {
+        id: 'tab-copy-path', label: t('复制路径'), disabled: rel === null,
+        action: () => {
+          if (!rel) return;
+          if (!projectRoot) { showNotice(t('没能问到工程目录，复制不了绝对路径。'), { severity: 'warn' }); return; }
+          void copyText(absPath(projectRoot, rel)).catch((e) => showNotice(t('没能写进剪贴板：') + why(e), { severity: 'error' }));
+        },
+      },
+      {
+        id: 'tab-copy-rel-path', label: t('复制相对路径'), disabled: rel === null,
+        action: () => {
+          if (!rel) return;
+          void copyText(rel).catch((e) => showNotice(t('没能写进剪贴板：') + why(e), { severity: 'error' }));
+        },
+      },
     ];
   }
 

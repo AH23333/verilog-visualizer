@@ -58,8 +58,9 @@ export const absPath = (root: string, rel: string) => root.replace(/[\\/]+$/, ''
 export const parentDirOf = parentDir;
 
 /** 写剪贴板：async Clipboard 先行；被拒/缺席（非安全上下文）＝execCommand 老路兜底；
- *  两路全败＝抛（调用方错误脸接——⛔ 静默装成功）。 */
-async function copyText(s: string): Promise<void> {
+ *  两路全败＝抛（调用方错误脸接——⛔ 静默装成功）。
+ *  B5a 起 export：tab 右键「复制路径/复制相对路径」同一颗（⛔ 第二份剪贴板写法）。 */
+export async function copyText(s: string): Promise<void> {
   try { await navigator.clipboard.writeText(s); return; } catch { /* 落 execCommand 兜底 */ }
   const ta = document.createElement('textarea');
   ta.value = s;

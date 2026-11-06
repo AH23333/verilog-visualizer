@@ -1076,6 +1076,7 @@ export const EN: Record<string, string> = {
   '关闭其他': 'Close Others',
   '关闭右侧': 'Close to the Right',
   '全部关闭': 'Close All',
+  '复制相对路径': 'Copy Relative Path',
 
   // ===== R422：脏标签关闭确认（closeGuard 三选 dialog；「取消」复用现键） =====
   '未保存的改动': 'Unsaved Changes',
