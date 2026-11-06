@@ -205,3 +205,28 @@ SearchTruncatedReason…）与函数 5（appendSourceText/searchProjectAt/findEn
 写盘根相对），在场即比：真差必零、合理差只许语料 `_豁免` 在册族、msgFamily 软比对（句面合理分岔落判定不了给人看）。
 
 **以后每加一颗工具**：语料补案（格一漏案红）→ 跑一遍 ⇒ 基线漂移点名（有意变更＝VV_DIFF_UPDATE=1 重录＋提交说明）。
+
+## 十二、扩展壳作为 VS Code 扩展的完备性（2026-11-07，调度线 Block-2）——`4bae543`
+
+> 问题：装进真实 VS Code 是「像个正经扩展」还是「能跑而已」。口径：manifest 静态面逐项对账 ⇔ 源码真身。
+
+**结论：正经扩展，静态面全绿；四颗漂移锁上岗（extensionHost「扩展完备性对账」），两处登记不裁。**
+
+| 面 | 账 |
+|---|---|
+| activationEvents | 只 `onStartupFinished`——**正当**：MCP 桥要活着等 agent（零用户手势也要激活），既有钉罩着；隐式激活（1.74+ onCommand/onView/onLanguage/onCustomEditor）被它全覆盖 |
+| commands | 声明 32 ⇔ 注册 33 双向零缺口（声明未注册＝用户点了吃 `command not found`）；唯一注册未声明＝`verilogViz.auditFlush`（调试枪，面板隐身有意——进钉①豁免册） |
+| menus/keybindings | 30 颗引用零悬空；`when` 里 view id 全在声明 views 内（恒假 when＝菜单永不出那一族） |
+| viewItem contextValue | 菜单要的 9 颗树里全设（`dirItemOf` 参数形＋三元形都在——审计正则差点误报，捞法落成钉③的值位三族） |
+| package.nls | 78 键 en/zh-cn 双向零缺零腐（i18n.test 三向闸**早已罩**，本块不重钉） |
+| configuration | 18 键全有消费方（host 读 4＋webview SettingsDock 束 14——「声明没人读」初判 14 颗假阳性，全仓扫描还清白）；`editor.fontSize`＝内建段正常读 |
+| 引用资产 | icon/grammars×2/schemas×4/媒体全在盘 |
+| 输出通道与日志 | `Verilog Visualizer` 通道**惰性单主**（dispatch `out()`——模块加载期建＝桩下炸，文件头教训在注）；Problems 面板由 `diag()` 同形惰性接管；`appendHostLog` 归 user.* 装载日志 |
+| 错误呈现 | §八已账：agent 面带码带号、人读面 toast 在机械层（命令层 `.catch` 只吞「已 toast 过」的那颗）、审批 modal、工程外告示条 |
+| 生命周期 | 桥 dispose 进 subscriptions（毁连接＋关 server＋unix 摘 sock）；空 `deactivate()`＝成语（subscriptions 自动处置） |
+
+**登记不裁**：① `extensionKind` 未声明（缺省 ui+workspace 双栖——fs/webview 密集，远端 SSH 下默认形可接受）；
+② 未用 `LogOutputChannel`（1.74+ 分级日志 API——现行通道靠行内前缀分级，升级是改善⛔ 缺陷）。
+
+**反向自证（vv-toggle52 双发）**：manifest 塞幻影命令 ⇒ 钉① 红点名 `ghostNoSuchCmd`；trees 摘 `'module'` 值 ⇒
+钉③ 红点名缺 `'module'`（首版捞法把 === 条件位也捞进＝假绿被抓现行，收成值位三族正则后才真红——**钉自身也过了一遍假绿筛**）。
