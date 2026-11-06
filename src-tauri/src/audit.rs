@@ -20,6 +20,17 @@ static SEQ: AtomicU64 = AtomicU64::new(0);
 static LOST: AtomicU64 = AtomicU64::new(0);
 static LAST_ERROR: Mutex<Option<String>> = Mutex::new(None);
 
+/// 台账移交⑤起：selfCheck 的 verdict 也吃 `lost>0` 这一维 ⇒ 原本"差值自治"的计数器变成跨格共享状态。
+/// 同 user_tools::TEST_COORD／term::TERM_TEST_COORD 一族：全进程协调锁（进格先取，锁序恒定协调锁→业务锁），
+/// 让「丢账格」与「自检格」串行；`reset_lost_for_test` 给自检格一个干净起点（⛔ 生产路径用）。
+#[cfg(test)]
+pub static AUDIT_LOST_TEST_COORD: Mutex<()> = Mutex::new(());
+#[cfg(test)]
+pub fn reset_lost_for_test() {
+    LOST.store(0, Ordering::Relaxed);
+    *LAST_ERROR.lock().unwrap_or_else(|p| p.into_inner()) = None;
+}
+
 /// 记一笔丢账。⛔ 因锁被别处的 panic 毒化就哑掉——审计⛔ 能把主通道炸掉，也⛔ 能在自己该说话的那一格失明。
 fn note_lost(why: &str) {
     LOST.fetch_add(1, Ordering::Relaxed);
@@ -280,6 +291,7 @@ mod tests {
     /// （同档里其余臂⛔ 触发丢账，所以这颗独占计数器）。第三张脸见下面那颗源码尺。
     #[test]
     fn lost_lines_are_counted_not_swallowed() {
+        let _coord = AUDIT_LOST_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let base = std::env::temp_dir().join(format!("vv-alost-{}", trace_id()));
         fs::create_dir_all(&base).unwrap();
 

@@ -6409,6 +6409,19 @@ pub(crate) fn sanitize_single_name(raw: &str) -> String {
         .collect::<Vec<_>>().join("/")
 }
 
+/// 扩展壳 `createFolder`（examples.ts）的桌面镜像：与上面那颗的分工＝**段级 trim**（台账移交⑦）——
+/// 正本 `.map((p) => p.trim())` 在过滤**之前**，所以 `a / b` 落成 `a/b`、纯空白段当空段摘走；
+/// 只整串 trim 的 `sanitize_single_name` 会把 ` b` 建成前导空格目录（Windows 上 create_dir_all
+/// 直接 os error 3）＝同一句 fs.createFolder 两壳两种下落。⛔ 回并——createFile/rename 的正本
+/// `sanitizeNameInput` 就没有段级 trim，各镜像各的正本。
+pub(crate) fn sanitize_folder_name(raw: &str) -> String {
+    raw.replace('\\', "/").split('/')
+        .map(|p| p.trim())
+        .filter(|p| !p.is_empty() && *p != "." && *p != "..")
+        .map(|p| p.replace(['*', '?', '"', '<', '>', '|', ':'], "_"))
+        .collect::<Vec<_>>().join("/")
+}
+
 /// roles 段跟键（§2.3 第二梯队 fs.rename/fs.move 的桌面自家半步）：文档改名后它的角色条目换到
 /// 新名下——同层＝原地换键；跨层＝条目搬进新层表（`migrate_doc_table_for_rename` 那段纪律的拆用）。
 /// ⛔ 塞进 migrate_file_ref/migrate_prefix（那两颗是扩展壳镜像，roles 是它们没有的段）。

@@ -529,7 +529,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         id: "sys.selfCheck",
         title: "调用层自检（agent 进门第一枪）",
         description: "深度 D2（R201/#156）：一枪答「这套 API 现在能不能用、哪道闸在拦」——契约内嵌版本·桌面注册表⇔契约 mcp 面双向漂移（桌面天然是子集：差值只报数不报警）·工程 .vv/api.json 收窄结果·授权档案在不在跑·当日账 byVerdict＋最近拒单。可选 probe 顺带预演一颗（与 sys.describeTool 同一把尺）。⛔ 任何写操作。",
-        returns: "shell:string, apiVersion:string, schemaVersion:string|null, surfacesGlobal:Record<string,boolean>, drift:{registeredOffContract:string[],contractMcpOffDesktop:number}, override:object, grants:object, audit:{date:string,exists:boolean,total:number,byVerdict:object,denials:object[]}, verdict:string, findings:string[]",
+        returns: "shell:string, apiVersion:string, schemaVersion:string|null, surfacesGlobal:Record<string,boolean>, drift:{registeredOffContract:string[],contractMcpOffDesktop:number}, override:object, grants:object, audit:{date:string,exists:boolean,total:number,byVerdict:object,denials:object[],lost:number,lastError:string|null}, verdict:string, findings:string[]",
         perm: "read",
         side_effects: "none",
         requires_approval: false,
@@ -1834,8 +1834,8 @@ fn fs_create_file_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn
 }
 
 /// `fs.createFolder`（§2.3 第二梯队 11/13）的桌面臂：扩展壳 `createFolder` 镜像——段级消毒
-/// （`..`/`.`/空段摘走、非法字符换_＝sanitize_single_name 同一颗）＋`create_dir_all` 幂等递归建
-/// （已在＝no-op 成功，与正本 createDirectory 同下落）。消毒后为空 ⇒ BAD_REQUEST（正本 ToolError 句镜像）；
+/// （`..`/`.`/空段摘走、段首尾空白 trim、非法字符换_＝`sanitize_folder_name` 同一颗；⑦ 起与正本同口径）＋
+/// `create_dir_all` 幂等递归建（已在＝no-op 成功，与正本 createDirectory 同下落）。消毒后为空 ⇒ BAD_REQUEST（正本 ToolError 句镜像）；
 /// 文件占名 ⇒ HANDLER_ERROR（create_dir_all 的原话折进，⛔ 发明第二码）。dir 缺席＝工程根；dir:''＝根。
 /// 回包 `{uri}`——契约脸⛔ ok 键。
 fn fs_create_folder_tool(root: &Path, args: &Value, _push: &dyn Fn(&str), ask: &dyn Fn(&Value, &str, AskKind) -> String) -> Result<(Value, bool), String> {
@@ -1847,7 +1847,7 @@ fn fs_create_folder_tool(root: &Path, args: &Value, _push: &dyn Fn(&str), ask: &
         Some(s) => (s.abs.clone(), s.rel.clone(), s.outside),
         None => (root.to_string_lossy().replace('\\', "/"), String::new(), false),   // 缺省＝工程根
     };
-    let cleaned = crate::protocol::sanitize_single_name(args.get("name").and_then(|v| v.as_str()).unwrap_or(""));
+    let cleaned = crate::protocol::sanitize_folder_name(args.get("name").and_then(|v| v.as_str()).unwrap_or(""));
     if cleaned.is_empty() {
         return Err(errf("BAD_REQUEST", "[API_BAD_REQUEST] fs.createFolder 没执行：文件夹名消毒后为空（每段都是空格、点或非法字符）"));
     }
@@ -3816,7 +3816,9 @@ fn describe_tool(root: &Path, args: &Value) -> Result<Value, (String, String)> {
         .unwrap_or(&id)
         .to_string();
     // 日档读法⛔ 在这里第二遍——复用 `sys.readAudit` 那颗主人（帽与"整档 total"的口径只住一处）。
-    let day = read_audit(root, &serde_json::Value::Null)?;
+    // 召回窗＝200（台账移交⑥）：与扩展壳 describeTool 的 `readAuditDay(ctx, undefined, AUDIT_CAP)` 同值——
+    // 旧形吃缺省 50，忙日里最近 5 枪落在倒数 50 行之外就召回不到（同一颗 describeTool 两壳两种答案）。
+    let day = read_audit(root, &json!({ "limit": AUDIT_LIMIT_CAP }))?;
     let mut recent: Vec<Value> = day
         .get("lines")
         .and_then(|v| v.as_array())
@@ -3920,8 +3922,17 @@ fn self_check(root: &Path, args: &Value) -> Value {
     if !exists {
         findings.push("审计通道未开户（工程 .vv/audit/ 无当日档）＝调用不留账，事后无从查证".to_string());
     }
+    // 台账移交⑤：丢账维上桌——`channel_state` 的 lost/lastError（桌面一枪一行直写，建目录／开档／写行每失败一次恰丢一行）
+    // 与扩展壳 toolsDomain.ts:1502/1512 同形同判：自检不念＝"账上少了⛔ 等于没发生过"被说成没事。
+    let ch = crate::audit::channel_state(root);
+    let lost = ch["lost"].as_u64().unwrap_or(0);
+    let last_error = ch["lastError"].clone();
+    if lost > 0 {
+        findings.push(format!("审计丢账 {lost} 行（最近一次：{}）＝账上少了⛔ 等于没发生过",
+            last_error.as_str().unwrap_or("（原因串也没留下）")));
+    }
     let verdict = if !registered_off_contract.is_empty() || !fold.rejects.is_empty() || !grants.notes.is_empty()
-        || fold.read_error.is_some() || grants.read_error.is_some() || !exists { "attention" } else { "ready" };
+        || fold.read_error.is_some() || grants.read_error.is_some() || !exists || lost > 0 { "attention" } else { "ready" };
     // 可选 probe：与 sys.describeTool 同一把尺（gates::probe），⛔ 第二遍判序
     let probe_out = args.get("probe").and_then(|p| p.get("tool")).and_then(|x| x.as_str()).map(|tool| {
         let dt = DESKTOP_TOOLS.iter().find(|d| d.id == tool);
@@ -3950,7 +3961,7 @@ fn self_check(root: &Path, args: &Value) -> Value {
         "drift": { "registeredOffContract": registered_off_contract, "contractMcpOffDesktop": contract_mcp_off_desktop },
         "override": crate::gates::summary(&fold),
         "grants": crate::gates::grants_summary(&grants),
-        "audit": { "date": day, "exists": exists, "total": total, "byVerdict": by_verdict, "denials": denials },
+        "audit": { "date": day, "exists": exists, "total": total, "byVerdict": by_verdict, "denials": denials, "lost": lost, "lastError": last_error },
         "caller": { "subject": "agent", "surface": "mcp", "interactive": false },
         "verdict": verdict,
         "findings": findings,
@@ -5367,6 +5378,12 @@ mod tests {
         let esc = fire(json!({ "name": "../outside" }), 2, None);
         assert_eq!(esc["ok"], json!(true), ".. 段摘掉＝落根下 outside（⛔ 逃出去）: {esc}");
         assert!(root.join("outside").is_dir());
+        // 档一补（台账移交⑦）：段级 trim＝正本 createFolder 的 `.map((p) => p.trim())` 同口径——
+        // 段首尾空白先摘干净再建；只整串 trim 的旧形会把 `b` 建成 ` b`（前导空格目录＝两壳两棵树）。
+        let trimmed = fire(json!({ "name": "trimmed / leaf " }), 10, None);
+        assert_eq!(trimmed["ok"], json!(true), "{trimmed}");
+        assert!(trimmed["result"]["uri"].as_str().unwrap().ends_with("/trimmed/leaf"), "段级 trim 与正本 createFolder 同口径: {trimmed}");
+        assert!(root.join("trimmed").join("leaf").is_dir());
         // 档二：幂等——再建同颗＝照样 ok（create_dir_all 同下落）；文件占名＝HANDLER_ERROR
         let again = fire(json!({ "name": "libs/rtl" }), 3, None);
         assert_eq!(again["ok"], json!(true), "已在＝no-op 成功: {again}");
@@ -7017,7 +7034,7 @@ mod tests {
         let c = contract_tools();
         let c = &c["tools"];
         let known: std::collections::HashMap<&str, &str> = [
-            ("sys.selfCheck", "两壳各交自己的事实：扩展壳有 registry 运行期词表（registeredTools/pendingHandlers）与缓冲批量落盘机制（audit.ready/pending/lost/lastError），桌面⛔ 这两族——注册表是静态表、账一行一写；桌面专属的 contractMcpOffDesktop（子集差报数）扩展壳同样没有。共有维（drift.registeredOffContract/override/grants/verdict/findings）语义逐字对齐。"),
+            ("sys.selfCheck", "两壳各交自己的事实：扩展壳有 registry 运行期词表（registeredTools/pendingHandlers）与缓冲批量落盘机制（audit.ready/pending），桌面⛔ 这两族——注册表是静态表、账一行一写；lost/lastError ⑤起两壳同上桌（桌面一枪一行直写、每失败一次恰丢一行，counter 早有只是没念）。桌面专属的 contractMcpOffDesktop（子集差报数）扩展壳同样没有。共有维（drift.registeredOffContract/override/grants/verdict/findings）语义逐字对齐。"),
         ].into_iter().collect();
         let mut checked = 0usize;
         let mut approved: Vec<&str> = Vec::new();
@@ -7495,6 +7512,35 @@ mod tests {
         std::fs::remove_dir_all(&root).ok();
     }
 
+    /// 台账移交⑥：describeTool 的 recent 召回窗＝**200**（与扩展壳 `readAuditDay(ctx, undefined, AUDIT_CAP)` 同值）。
+    /// 旧形桌面拿缺省 50 那一档去读日档——忙日里这颗工具的最近 5 枪只要落在倒数 50 行之外就召回不到，
+    /// 同一颗 describeTool 两壳两种答案（召回不到≠没打过）。种 60 行：目标 ref 在最前 5 行，
+    /// 窗 50 必瞎（lines 11-60 里一行没有），窗 200 才数得齐 5 行。
+    #[test]
+    fn describe_tool_recent_recalls_within_two_hundred_lines() {
+        let root = std::env::temp_dir().join(format!("vv-dtw-{}", audit::trace_id()));
+        let dir = root.join(".vv").join("audit");
+        std::fs::create_dir_all(&dir).unwrap();
+        let day = audit::today();
+        let mk = |i: usize, rf: &str| format!(
+            "{{\"ts\":\"2026-11-07T00:00:{i:02}.000Z\",\"traceId\":\"w{i:05}\",\"tool\":null,\"ref\":\"{rf}\",\"subject\":\"agent\",\"channel\":\"mcp\",\"verdict\":\"auto\",\"ms\":0.1,\"argsDigest\":\"\",\"configHash\":\"h\"}}"
+        );
+        let mut lines: Vec<String> = (1..=5).map(|i| mk(i, "sys.ping")).collect();
+        lines.extend((6..=60).map(|i| mk(i, "sys.listTools")));
+        std::fs::write(dir.join(format!("trace-{day}.jsonl")), lines.join("\n") + "\n").unwrap();
+        let out: Value = serde_json::from_str(&handle_line(
+            &root,
+            r#"{"id":9,"tool":"sys.describeTool","args":{"tool":"sys.ping"}}"#,
+            &mut fake(true),
+        ))
+        .unwrap();
+        assert_eq!(out["ok"], json!(true), "{out}");
+        let recent = out["result"]["recent"].as_array().cloned().unwrap_or_default();
+        assert_eq!(recent.len(), 5, "目标 ref 的最近 5 枪就在档里（第 1-5 行）——召回窗只有 50 就一行都摸不着：{recent:?}");
+        assert!(recent.iter().all(|r| r["ref"] == json!("sys.ping")), "召回的行别掺别人的 ref：{recent:?}");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
     #[test]
     fn read_audit_sees_the_previous_shot() {
         let root = std::env::temp_dir().join(format!("vv-mcp-a-{}", audit::trace_id()));
@@ -7686,6 +7732,8 @@ mod tests {
 
     #[test]
     fn self_check_answers_the_three_states() {
+        let _coord = crate::audit::AUDIT_LOST_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
+        crate::audit::reset_lost_for_test();   // ②的 ready 判据含 lost==0（⑤起）——别格的丢账别漏进来
         // ① 无 .vv/ ＝ 审计未开户＝attention（进门第一枪要把"没账本"这件事说响）
         let root = std::env::temp_dir().join(format!("vv-sc-{}", audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
@@ -7739,13 +7787,15 @@ mod tests {
     }
 
     /// E12（台账移交④）的桌面半：selfCheck **嵌套层**形状对账——扩展壳半＝tests/unit/mcpBridge.test.ts 的 E12（顶层 12 键）。
-    /// 顶层 14 键（桌面 extras：shell／contractMcpTools——_extras口径 那行登记）／audit 段 5 键（扩展 9 键多出来的
-    /// ready/pending/lost/lastError 是**缓冲批量落盘族**——桌面账一行一写无此族，L7016 那句登记）／drift 2 键
+    /// 顶层 14 键（桌面 extras：shell／contractMcpTools——_extras口径 那行登记）／audit 段 7 键（⑤起 lastError/lost 上桌；
+    /// 扩展 9 键里仍缺的 ready/pending 是**缓冲批量落盘族**——桌面账一行一写无此族，L7020 那句登记）／drift 2 键
     ///（registeredOffContract 两壳共有；contractMcpOffDesktop 桌面专属＝子集差报数不报警；扩展 pendingHandlers 同理专属）
     ///／caller 3 键／denials 行＝**note 条件在场**（扩展壳 wire 上 undefined 被 JSON 丢掉＝键缺席；桌面旧形恒补
     /// null＝同一张拒单行两壳两种脸，本格钉的就是对齐后的形状）。掉键/改名＝agent 消费端静默断。
     #[test]
     fn self_check_nested_layers_reconcile_with_the_extension_benchmark() {
+        let _coord = crate::audit::AUDIT_LOST_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
+        crate::audit::reset_lost_for_test();
         let root = std::env::temp_dir().join(format!("vv-scn-{}", audit::trace_id()));
         let dir = root.join(".vv").join("audit");
         std::fs::create_dir_all(&dir).unwrap();
@@ -7764,7 +7814,7 @@ mod tests {
         let keys = |v: &Value| v.as_object().map(|o| o.keys().cloned().collect::<Vec<String>>()).unwrap_or_default();
         let want = |xs: &[&str]| xs.iter().map(|s| s.to_string()).collect::<Vec<String>>();
         assert_eq!(keys(d), want(&["apiVersion","audit","caller","contractMcpTools","contractTools","drift","findings","grants","override","registeredTools","schemaVersion","shell","surfacesGlobal","verdict"]), "顶层键集变了");
-        assert_eq!(keys(&d["audit"]), want(&["byVerdict","date","denials","exists","total"]), "audit 段键集变了（桌面无缓冲族——L7016 登记）");
+        assert_eq!(keys(&d["audit"]), want(&["byVerdict","date","denials","exists","lastError","lost","total"]), "audit 段键集变了（⑤起 lost/lastError 上桌；ready/pending 桌面无缓冲族——L7020 登记）");
         assert_eq!(keys(&d["drift"]), want(&["contractMcpOffDesktop","registeredOffContract"]), "drift 键集变了");
         assert_eq!(keys(&d["caller"]), want(&["interactive","subject","surface"]), "caller 键集变了");
         assert_eq!(d["audit"]["total"], json!(4), "四行种子账全数（selfCheck 自己那行在回包后才落账）");
@@ -7778,6 +7828,22 @@ mod tests {
         }
         assert_eq!(keys(&denials[2]), want(&["channel","ref","subject","traceId","ts","verdict"]),
             "无 note 的拒单行＝6 键——恒补 null＝与扩展壳两种脸（它的 JSON.stringify 丢 undefined）");
+        // ⑤ 丢账维（verdict 的第二半）：一行真丢了 ⇒ lost 上桌、verdict 转 attention、findings 点名——
+        // 扩展壳 toolsDomain.ts:1502/1512 同形（旧形桌面有 LOST 计数器而 selfCheck 不念＝账上少了还说没事）。
+        assert_eq!(d["audit"]["lost"], json!(0), "干净起点：还没丢过行");
+        let blocked = std::env::temp_dir().join(format!("vv-scl-{}", audit::trace_id()));
+        std::fs::create_dir_all(&blocked).unwrap();
+        std::fs::write(blocked.join(".vv"), "x").unwrap();   // .vv 是文件⇒audit 目录永远建不出来
+        crate::audit::log(&blocked, "sys.ping", "auto", 1, "e12dd099", &json!({}), None, "agent", "mcp");
+        let out2: Value = serde_json::from_str(&handle_line(&root, r#"{"id":86,"tool":"sys.selfCheck","args":{}}"#, &mut fake(true))).unwrap();
+        let d2 = &out2["result"];
+        assert!(d2["audit"]["lost"].as_u64().unwrap() >= 1, "丢了一行而 lost 不上桌＝这一维瞎着: {d2}");
+        assert!(d2["audit"]["lastError"].as_str().unwrap_or("").contains("账目录建不出来"), "只报颗数不说哪条路: {d2}");
+        assert_eq!(d2["verdict"], json!("attention"), "账上少了⛔ 等于没发生过——必须响，⛔ 报 ready");
+        assert!(d2["findings"].as_array().unwrap().iter().any(|f| f.as_str().unwrap_or("").contains("丢账")),
+            "findings 要点名丢账这件事: {:?}", d2["findings"]);
+        crate::audit::reset_lost_for_test();
+        std::fs::remove_dir_all(&blocked).ok();
         std::fs::remove_dir_all(&root).ok();
     }
 
