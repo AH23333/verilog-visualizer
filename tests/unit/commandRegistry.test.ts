@@ -56,6 +56,7 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     focusNextPart: rec('focusNextPart'),             // B8a：F6 正向
     focusPreviousPart: rec('focusPreviousPart'),     // B8a：Shift+F6 反向
     canvasCmd: () => undefined, openPalette: () => undefined, openSettings: rec('openSettings'),
+    openKeybindings: rec('openKeybindings'),           // B9：workbench.openKeyboardShortcuts
     windowControl: () => undefined,
     ...over, calls,
   };

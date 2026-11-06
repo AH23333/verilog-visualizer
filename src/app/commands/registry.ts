@@ -79,6 +79,8 @@ export interface CommandContext {
   canvasCmd(cmd: CanvasCmd): void;
   openPalette(mode: PaletteMode): void;
   openSettings(): void;
+  /** B9：workbench.openKeyboardShortcuts——开「键盘快捷键」面板（dockview 单例格）。 */
+  openKeybindings(): void;
   windowControl(op: 'minimize' | 'maximize' | 'close'): void;
 }
 

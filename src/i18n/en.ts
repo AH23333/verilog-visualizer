@@ -1111,6 +1111,16 @@ export const EN: Record<string, string> = {
   // ===== UI 拉齐批 B8c：齿轮「管理」菜单 =====
   '管理': 'Manage',
 
+  // ===== UI 拉齐批 B9：键盘快捷键只读页 =====
+  '键盘快捷键': 'Keyboard Shortcuts',
+  '按名称或键位搜索快捷键': 'Search shortcuts by name or keybinding',
+  '只读视图——自定义键位暂不支持。': 'Read-only view — custom keybindings are not supported yet.',
+  '命令': 'Command',
+  '键位': 'Keybinding',
+  '何时': 'When',
+  '类别': 'Category',
+  '没有匹配的快捷键。': 'No matching keyboard shortcuts.',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

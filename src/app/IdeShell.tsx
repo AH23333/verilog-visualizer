@@ -52,6 +52,8 @@ import ContextMenu, { type ContextMenuItem } from '../components/ContextMenu';
 import OutlineView from './OutlineView';
 // UI 拉齐批 B6b：面包屑（VS Code breadcrumbs 形——源码格顶路径段条）——本体住 Breadcrumbs.tsx。
 import Breadcrumbs from './Breadcrumbs';
+// UI 拉齐批 B9：「键盘快捷键」只读面板（注册表第四处消费）——本体住 KeybindingsView.tsx。
+import KeybindingsView from './KeybindingsView';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
 import SettingsPanel from '../canvas/SettingsPanel';
@@ -745,7 +747,7 @@ const addAuxPanel = (dock: DockviewApi): void => {
     .api.group.api.setSize({ width: AI_PANEL_WIDTH });
 };
 
-const components = { welcome: WelcomePanel, source: SourcePanel, canvas: CanvasPanel, doc: DocPanel, ai: AIPanelDock };
+const components = { welcome: WelcomePanel, source: SourcePanel, canvas: CanvasPanel, doc: DocPanel, ai: AIPanelDock, keybindings: KeybindingsView };
 
 /** R422：画布命令派发＋没人接时明确反馈——requestCanvasCmd 同步回"有没有监听者"（CustomEvent
  *  派发是同步的，onCanvasCmd 收货当场 ack）。⛔ 无声失败，⛔ 自动开画布的黑魔法：先说清，开画布是用户自己的事。 */
@@ -1191,6 +1193,8 @@ export default function IdeShell() {
   };
   // 批次 A2：设置面开合（settings.open 命令〔Mod+,〕／「文件」菜单／B8c 齿轮菜单里的「设置」项——三路同一颗）。
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // B9：键盘快捷键开格主人的 ref 桥（ctx 构建早于 openKeybindings 定义——渲染期赋值现调，apiRef 同款）。
+  const openKeybindingsRef = useRef<() => void>(() => {});
   // B8c：齿轮「管理」菜单开合（VS Code Manage 形——设置从单动作钮升成菜单主入口）。
   const [gearMenu, setGearMenu] = useState<{ x: number; y: number } | null>(null);
   // 批次⑭／§6-B：开窗决策那句上屏（诚实回退／记住没写成；取消＝⛔ 说话）。
@@ -1267,6 +1271,8 @@ export default function IdeShell() {
     canvasCmd: dispatchCanvasCmd,
     openPalette,
     openSettings: () => setSettingsOpen(true),
+    // B9：workbench.openKeyboardShortcuts——开格主人在本组件（单例幂等）。
+    openKeybindings: () => openKeybindingsRef.current(),
     windowControl: (op) => desktopInvoke('vvh_window_control', { op }),
   };
   const ctxRef = useRef(ctx);
@@ -1458,6 +1464,17 @@ export default function IdeShell() {
     const anchor = editorAnchorPanel();
     api.addPanel({ id: 'welcome', component: 'welcome', title: t('欢迎'), ...(anchor ? { position: { referencePanel: anchor } } : {}) });
   };
+  // B9：键盘快捷键面板开格主人（单例——在场聚焦、缺席开格；锚点与 openWelcome 同款）。
+  //  ⚠ ctx 在本函数之前构建（依赖链 editorAnchorPanel 也在 ctx 后）——ctx.openKeybindings 经
+  //    openKeybindingsRef 现调（apiRef/ctxRef 同款渲染期赋值，⛔ 把 api 焊进开格闭包＝旧值漂移）。
+  const openKeybindings = () => {
+    if (!api) return;
+    const existing = api.getPanel('workbench:keybindings');
+    if (existing) { existing.focus(); return; }
+    const anchor = editorAnchorPanel();
+    api.addPanel({ id: 'workbench:keybindings', component: 'keybindings', title: t('键盘快捷键'), ...(anchor ? { position: { referencePanel: anchor } } : {}) });
+  };
+  openKeybindingsRef.current = openKeybindings;
   // R367／#202：ideBus 订阅（effect [api]——api 未挂时订阅也没处开格；发端都住在壳内的格里，
   // dockview ready 早于一切可点面）。卸载退订（onIdeOpen 回执原样交还 cleanup——⛔ 泄漏监听）。
   useEffect(() => {
@@ -1615,9 +1632,11 @@ export default function IdeShell() {
   };
   // B5b：空编辑区显隐真源（api.panels.length——auxTick 强制重渲染带它走，⛔ 第二颗 state）。
   const editorEmpty = !!api && api.panels.length === 0;
-  // B8c：齿轮「管理」菜单三颗真项（设置/命令面板/转到文件——全走 ctx 主人，⛔ 空枪装饰项）。
+  // B8c：齿轮「管理」菜单真项（设置/键盘快捷键/命令面板/转到文件——全走 ctx 主人，⛔ 空枪装饰项）。
+  //  B9：键盘快捷键入列（VS Code Manage 菜单同位——「首选项」族的键盘面入口）。
   const gearItems: ContextMenuItem[] = [
     { id: 'gear-settings', label: t('设置'), action: () => ctxRef.current.openSettings() },
+    { id: 'gear-keybindings', label: t('键盘快捷键'), action: () => ctxRef.current.openKeybindings() },
     { id: 'gear-palette', label: t('命令面板'), action: () => ctxRef.current.openPalette('commands') },
     { id: 'gear-files', label: t('转到文件'), action: () => ctxRef.current.openPalette('files') },
   ];

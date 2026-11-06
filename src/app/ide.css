@@ -808,3 +808,28 @@
 .ide-outline-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ide-outline-line { flex: none; color: var(--ide-chrome-muted); font-size: 11px; }
 .ide-outline-empty { margin: 4px 12px; color: var(--ide-chrome-muted); font-size: 12px; }
+
+/* ── B9：键盘快捷键只读页（VS Code Keyboard Shortcuts 编辑器形——搜索框＋四列表格・行 hover） ── */
+.ide-kb { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.ide-kb-head { flex: none; padding: 8px 12px 4px; }
+.ide-kb-search {
+  width: 100%; box-sizing: border-box; background: var(--ide-input); border: 1px solid var(--ide-border);
+  color: var(--ide-chrome-fg); padding: 4px 8px; font-size: 13px; font-family: inherit;
+}
+.ide-kb-note { margin: 6px 0 0; color: var(--ide-chrome-muted); font-size: 11px; }
+.ide-kb-body { flex: 1; min-height: 0; overflow: auto; padding: 0 12px 12px; }
+.ide-kb-table { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--ide-chrome-fg); }
+.ide-kb-table th {
+  position: sticky; top: 0; background: var(--ide-chrome); text-align: left; font-weight: 600;
+  padding: 4px 8px; border-bottom: 1px solid var(--ide-border); color: var(--ide-chrome-fg);
+}
+.ide-kb-table td { padding: 3px 8px; border-bottom: 1px solid var(--ide-border); vertical-align: top; }
+.ide-kb-table tbody tr:hover { background: var(--ide-list-hover); }
+.ide-kb-col-title { min-width: 12em; }
+.ide-kb-col-keys { white-space: nowrap; }
+.ide-kb-col-keys kbd {
+  background: var(--ide-list-active); border: 1px solid var(--ide-border); border-bottom-width: 2px;
+  border-radius: 3px; padding: 1px 5px; font-family: inherit; font-size: 11px;
+}
+.ide-kb-col-when, .ide-kb-col-cat { color: var(--ide-chrome-muted); white-space: nowrap; }
+.ide-kb-empty { padding: 16px 8px; color: var(--ide-chrome-muted); text-align: center; }

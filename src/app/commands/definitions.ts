@@ -178,6 +178,14 @@ export const IDE_COMMANDS: CommandDef[] = [
     menu: { group: 'file', order: 40, separatorBefore: true },
     run: (ctx) => ctx.openSettings(),
   },
+  // ── B9：键盘快捷键只读页（VS Code 原键是 Ctrl+K Ctrl+S 的 chord——解析器不支持 chord，
+  //    诚实不挂键位；palette／B8c 齿轮菜单两路进；面板＝注册表第四处消费，行投影住 keybindingsPage.ts）──
+  {
+    id: 'workbench.openKeyboardShortcuts',
+    title: () => t('键盘快捷键'),
+    category: () => t('首选项'),
+    run: (ctx) => ctx.openKeybindings(),
+  },
   // ── 工作台内部件（palette 不列自身；键位真绑走全局处理器）──
   {
     id: 'workbench.paletteCommands',
