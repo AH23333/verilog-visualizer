@@ -75,6 +75,9 @@ interface UnifiedTreeProps {
   /** 文件点击的格分流（IdeShell 的 openSource/openDoc 主人——⛔ 两处各写一遍开格链）。 */
   onOpenFile: (rel: string) => void;
   onOpenDoc: (rel: string) => void;
+  /** B32：单击预览分流（VS Code explorer 单反手——双击/Enter 才走 onOpenFile 正式开）；
+   *  缺省＝退回 onOpenFile（调用方不接＝旧行为不变）。 */
+  onPreviewFile?: (rel: string) => void;
   /** 改名成功回调（ExplorerOps 透传——已开的源码格/画布格随迁 retarget，R370 同款）。 */
   onSourceRenamed?: (from: string, to: string) => void;
   /** R421／批次⑫-A③：共享 react-dnd manager（IdeShell 从根 DndProvider 现取递入）。arborist 的
@@ -85,7 +88,7 @@ interface UnifiedTreeProps {
   revealRequest?: { rel: string; tick: number } | null;
 }
 
-export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSignal, projectRoot, dndManager, revealRequest, onOpenFile, onOpenDoc, onSourceRenamed }: UnifiedTreeProps) {
+export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSignal, projectRoot, dndManager, revealRequest, onOpenFile, onOpenDoc, onPreviewFile, onSourceRenamed }: UnifiedTreeProps) {
   /** 目录缓存（''＝根）——ref＋版本计数：缓存突变走 cacheRef.current（同步可读，粘贴让位命名要
    *  现场查同层实名）＋bumpCache() 递增计数触发派生重算（⛔ setState 存 Map：突变要在事件链里
    *  同步可见，异步 setState 的旧值会让让位命名撞车）。 */
@@ -206,7 +209,9 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
     if (revealTries.current >= revealCap.current) setPendingReveal(null);   // 帽：reveal 失败静默收账
   }, [pendingReveal, cacheEpoch]);
   /** 点击分流：诚实注伪行⛔ 激活；目录＝toggle（R368 同款——arborist handleClick 只 select+activate）；
-   *  文件＝.djs→文档格、其余→编辑器格（⛔ 前端预判域界——域外＝源码格里的宿主诚实脸，见头注）。 */
+   *  文件＝.djs→文档格、其余→编辑器格（⛔ 前端预判域界——域外＝源码格里的宿主诚实脸，见头注）。
+   *  B32：源码叶＝**预览开**（arborist 4.0.1 单击即 activate——VS Code 单反手的落点；双击转正
+   *  在行 onDoubleClick）；.djs 文档格单例无预览槽——单/双击同走正式开。 */
   const onActivate = (node: NodeApi<UnifiedNode>) => {
     const id = node.id;
     if (id.startsWith('note:')) return;
@@ -214,7 +219,15 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
     if (id.startsWith('u:')) {
       const rel = relOfUnifiedLeaf(id);
       if (isDocRel(rel)) onOpenDoc(rel);
-      else onOpenFile(rel);
+      else (onPreviewFile ?? onOpenFile)(rel);
+    }
+  };
+  /** B32：双击行＝转正（VS Code「双击 Keep Open」——activate 两击只到预览聚焦，转正靠这颗）。 */
+  const onRowDoubleClick = (node: NodeApi<UnifiedNode>) => {
+    const id = node.id;
+    if (id.startsWith('u:')) {
+      const rel = relOfUnifiedLeaf(id);
+      if (!isDocRel(rel)) onOpenFile(rel);
     }
   };
   /* ── R421／批次⑫-A：拖拽语义（Ctrl=复制/Shift=移动 VS Code 口径・同名询问・非法目标禁止光标）──
@@ -339,6 +352,7 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
     const cls = 'ide-node' + (n.data.note ? ' ide-node-note' : '') + (n.willReceiveDrop ? ' ide-node-drop' : '');
     return (
       <div className={cls} style={p.style} ref={p.dragHandle} data-workbench-u-node={n.data.id}
+        onDoubleClick={() => onRowDoubleClick(n)}   // B32：双击转正（预览格 → 正式格）
         onDragStart={() => {
           // 被拖集＝arborist dragIds 同式（选中＝全选集、未选中＝仅本颗）——nodrop 视觉的判据源。
           const ids = n.isSelected ? [...(treeApi.current?.selectedIds ?? [])] : [n.data.id];

@@ -36,6 +36,8 @@ import { t } from '../i18n';
 import { closePanelsGuarded } from './closeGuard';
 // B16：关闭族共享主人（命令注册表同调——⛔ 这里再养一份组界定/快照实现）。
 import { othersOfGroup, rightOfGroup, allPanels, closePanelsWithGuard } from './closePanels';
+// B32：预览 tab——双击 tab＝保持打开（VS Code 同款）；「保持打开」菜单项的转正也走这颗。
+import { isPreview, pinPreview } from './previewTabs';
 // B5a：复制路径/复制相对路径——写板与绝对拼接都复用 ExplorerOps 同一颗（⛔ 第二份写法）。
 import { absPath, copyText } from './ExplorerOps';
 import { showNotice } from './notice';
@@ -106,11 +108,19 @@ export default function TabMenu({ api, containerRef, projectRoot }: {
       e.preventDefault();
       setMenu({ x: e.clientX, y: e.clientY, panelId: id });
     };
+    // B32：双击 tab＝保持打开（VS Code 同款——预览格斜体转正；非预览格 pinPreview no-op）。
+    const onDblClick = (e: MouseEvent) => {
+      const id = panelIdOf(e.target);
+      if (!id) return;
+      pinPreview(id);
+    };
     host.addEventListener('mousedown', onMouseDown);
     host.addEventListener('contextmenu', onContextMenu);
+    host.addEventListener('dblclick', onDblClick);
     return () => {
       host.removeEventListener('mousedown', onMouseDown);
       host.removeEventListener('contextmenu', onContextMenu);
+      host.removeEventListener('dblclick', onDblClick);
     };
   }, [api, containerRef]);
 
@@ -126,6 +136,8 @@ export default function TabMenu({ api, containerRef, projectRoot }: {
     // B5a：复制路径族的路径真源（⛔ 每颗各算一遍）。
     const rel = panelRelPath(panel);
     items = [
+      // B32：预览格才有「保持打开」（VS Code 同款条件项——转正即摘旗，斜体回正）。
+      ...(isPreview(panel.id) ? [{ id: 'tab-keep-open', label: t('保持打开'), action: () => pinPreview(panel.id) }] : []),
       // R422：四项全过 closeGuard——脏格（标题 ●）逐个弹问（一颗一 dialog），取消/保存不成＝
       // 中止整批；干净格直关。收口仍是 dockview api.close()（执行器内按 id 重查快照，
       // dialog 等待期间格可能已被别的链关掉）。

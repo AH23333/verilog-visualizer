@@ -1199,13 +1199,13 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     expect(bus, '第四档形状（R384 扩 line）').toContain("{ kind: 'src'; path: string; name?: string; line?: number }")
     expect(bus, '档数注随行（三档→四档）').toContain('四档');
     expect(shellCode, '订阅分流补 src 档（IdeShell 收端）——R384 起 line 透传').toContain("else if (d.kind === 'src') openSource(d.path, d.line);");
-    expect(shellCode, 'openSource 主人在场（H 刀格 id 逻辑的收口）——R384 起带 line 参').toContain('const openSource = (path: string, line?: number)');
+    expect(shellCode, 'openSource 主人在场（H 刀格 id 逻辑的收口）——R384 起带 line 参、B32 起带预览旗').toContain('const openSource = (path: string, line?: number, opts?: { preview?: boolean })');
     expect(shellCode, '去重按 params.path 认格（R370 逻辑原样——⛔ 只认面板 id）').toContain("(p.params as { path?: string } | undefined)?.path === path");
     // 侧栏激活委派同一颗（⛔ 两处各写格 id/去重＝迟早漂成两种开格）——onActivate 的 src 分支只余一行委派。
     const actIdx = shellCode.indexOf('const onActivate');
     const actEnd = shellCode.indexOf("openDoc(id.slice(4));", actIdx);
     const actBody = shellCode.slice(actIdx, actEnd + 40);
-    expect(actBody, '侧栏 src 分支委派 openSource').toContain('openSource(id.slice(4))');
+    expect(actBody, '侧栏 src 分支委派 openSource（B32 起＝预览开，转正走行双击/编辑/正式开）').toContain("openSource(id.slice(4), undefined, { preview: true })");
     expect(actBody, '侧栏 src 分支⛔ 再长 addPanel（格 id/去重住 openSource 一颗）').not.toContain('addPanel');
   });
 });
@@ -1403,7 +1403,7 @@ describe('R384／#202：问题行点击跳源码行（VS Code Problems 交互）
   const bpL = read('src/app/BottomPanel.tsx');
   it('⑯a ideBus src 档带 line；openSource 透传（新格 params＋已有格 updateParameters）', () => {
     expect(busL, 'src 档带 line').toContain('line?: number');
-    expect(shellL, 'openSource 带 line 参').toContain('const openSource = (path: string, line?: number)');
+    expect(shellL, 'openSource 带 line 参（B32 起带预览旗）').toContain('const openSource = (path: string, line?: number, opts?: { preview?: boolean })');
     expect(shellL, '已有格＝updateParameters({ path, line })').toContain('existing.api.updateParameters({ path, line })');
     expect(shellL, '新格 params 带 line').toContain('...(line === undefined ? {} : { line })');
     expect(shellL, '总线分流透传 line').toContain('openSource(d.path, d.line)');

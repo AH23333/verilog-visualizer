@@ -75,6 +75,8 @@ import { stepZoom, readWindowZoom, writeWindowZoom, applyWindowZoom } from './wi
 import { reloadWindowGuarded } from './reloadWindow';
 // UI 拉齐批 B25：工程符号索引（构建算子＋台账住 projectSymbols.ts——⛔ 壳里再扫一套）。
 import { buildSymbolIndex, ensureSymbolIndex, invalidateSymbolIndex } from './projectSymbols';
+// UI 拉齐批 B32：编辑器预览 tab（台账/换旧判定住 previewTabs.ts——⛔ 壳里养第二颗旗标）。
+import { subscribePreview, isPreview, markPreview, pinPreview, clearPreview, planPreviewSwap, currentPreviewId } from './previewTabs';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
 import SettingsPanel from '../canvas/SettingsPanel';
@@ -304,6 +306,8 @@ function SourcePanel(props: IDockviewPanelProps) {
     if (suppressDirtySyncRef.current) return;   // R423：重载整写期间不闪 ●（基线随后一并对齐）
     const model = editorRef.current?.getModel();
     const dirty = model ? model.getVersionId() !== savedVersionIdRef.current : false;
+    // B32：编辑即转正（预览格一脏就摘预览旗——⛔ 让脏预览在下次单击时被换走＝丢改动）。
+    if (dirty) pinPreview(props.api.id);
     const title = (dirty ? '● ' : '') + baseTitleRef.current;
     if (props.api.title !== title) props.api.setTitle(title);
   }, [props.api]);
@@ -946,6 +950,7 @@ export default function IdeShell() {
     const ev = api.onDidRemovePanel((p) => {
       pushClosed({ id: p.id, params: p.params as Record<string, unknown> | undefined, title: p.title ?? undefined });
       mruRemove(p.id);   // B10：死链⛔ 留 MRU 栈
+      clearPreview(p.id);   // B32：预览格被关（中键/右键/换档）＝旗标随格走，⛔ 死旗留台账
     });
     return () => ev.dispose();
   }, [api]);
@@ -1086,6 +1091,20 @@ export default function IdeShell() {
   // R385：dockview 编辑区容器 ref（TabMenu 的中键/右键事件委托挂点——只盖编辑区 tab，底面板
   //   自绘 tab 不吃这套；容器与 api 都递给 TabMenu，监听在那头挂/摘）。
   const editorHostRef = useRef<HTMLDivElement>(null);
+  // B32：预览旗 → tab 斜体 class 同步腿。认 .dv-tab[data-tab-panel-id]（dockview 8.8.0 tab.ts
+  //  实读锚，TabMenu 委托同一颗）——⛔ 摸 view.tab.element（tab 元素随组移动重造，引用会陈）；
+  //  台账拍（subscribePreview）与布局拍（onDidLayoutChange——tab 重造后 class 重铺）两腿驱动。
+  const syncPreviewTabCls = useCallback(() => {
+    editorHostRef.current?.querySelectorAll('.dv-tab[data-tab-panel-id]').forEach((el) => {
+      if (el instanceof HTMLElement) el.classList.toggle('vv-tab-preview', isPreview(el.dataset.tabPanelId ?? ''));
+    });
+  }, []);
+  useEffect(() => subscribePreview(syncPreviewTabCls), [syncPreviewTabCls]);
+  useEffect(() => {
+    if (!api) return;
+    const ev = api.onDidLayoutChange(() => syncPreviewTabCls());
+    return () => ev.dispose();
+  }, [api, syncPreviewTabCls]);
   useEffect(() => { // 读档：记过的宽度/面板高回放（隐私模式读不进＝用默认值，⛔ 抛出炸工作台）。
     try {
       const v = Number(localStorage.getItem(SIDE_WIDTH_KEY));
@@ -1665,7 +1684,7 @@ export default function IdeShell() {
   // R377／#202：源码格打开主人（ideBus 第四档 kind:'src' 的收端）——侧栏激活与 AI 面板 file_edit
   // 工具卡的「在源码格打开」共用这一颗（⛔ 两处各写一遍格 id/去重＝迟早漂成两种开格）。
   // H 刀的格 id 逻辑原样搬：单实例不靠恒定 id（源码格可多开）而按 params.path 认格。
-  const openSource = (path: string, line?: number) => {
+  const openSource = (path: string, line?: number, opts?: { preview?: boolean }) => {
     if (!api) return;
     // R370：去重按 params.path 认格（⛔ 只认面板 id）——改名 retarget 后面板 id 仍是旧
     // `src:<from>`（dockview 面板 id 只读），改名≠重开；旧名新建同颗文件时 id 撞车（react 层
@@ -1675,13 +1694,21 @@ export default function IdeShell() {
       // R384：带 line 的跳转（问题行点击）——retarget params 让格内 Monaco reveal 到那行
       if (line !== undefined) existing.api.updateParameters({ path, line });
       existing.focus();
+      // B32：正式打开（双击/快开/搜索/问题行）撞上预览格＝转正（VS Code「打开即 Keep」）。
+      if (!opts?.preview) pinPreview(existing.id);
       return;
     }
     const id = `src:${path}`;
     const freshId = api.getPanel(id) ? `${id}#${api.panels.length}` : id;
+    // B32：预览换档——旧预览（必干净：编辑即转正）关掉再开新（VS Code single preview slot）。
+    if (opts?.preview) {
+      const closeId = planPreviewSwap(currentPreviewId(), freshId);
+      if (closeId) api.getPanel(closeId)?.api.close();
+    }
     // R407／I5：源码格同走 editorAnchorPanel 落位主人（⛔ 落进 AI 坞的组）。
     const anchor = editorAnchorPanel();
     api.addPanel({ id: freshId, component: 'source', title: path, params: { path, ...(line === undefined ? {} : { line }) }, ...(anchor ? { position: { referencePanel: anchor } } : {}) });
+    if (opts?.preview) markPreview(freshId);
   };
 
   // 批次 C1：搜索命中跳转＝行跳走 openSource 主人（⛔ 第二套格 id/去重逻辑），列由随后
@@ -1838,7 +1865,8 @@ export default function IdeShell() {
     const id = node.id;
     if (id.startsWith('dir:')) { node.toggle(); return; }
     if (id.startsWith('src:')) {
-      openSource(id.slice(4)); // R377：格 id/去重逻辑住 openSource（ideBus src 档同一颗——⛔ 两处各写）
+      // B32：单击＝预览开（arborist 单击即 activate；转正＝行双击/编辑/正式开——与统一树同口径）。
+      openSource(id.slice(4), undefined, { preview: true }); // R377：格 id/去重逻辑住 openSource（ideBus src 档同一颗——⛔ 两处各写）
     } else if (id.startsWith('doc:')) {
       openDoc(id.slice(4));
     }
@@ -1901,6 +1929,9 @@ export default function IdeShell() {
                 rowHeight={22} indent={8} openByDefault={treeOpen}>
                 {(p: { node: NodeApi<ExplorerNode>, style: object, dragHandle?: React.Ref<HTMLDivElement> }) => (
                   <div className="ide-node" style={p.style} ref={p.dragHandle}
+                    onDoubleClick={() => {   // B32：双击转正（预览格 → 正式格；doc 单例无预览槽）
+                      if (p.node.id.startsWith('src:')) openSource(p.node.id.slice(4));
+                    }}
                     onContextMenu={(e: RMouseEvent<HTMLDivElement>) => {
                       // R369：行右键＝文件操作菜单（组装/发枪/错误脸在 ExplorerOps）；
                       // preventDefault 吃掉浏览器自带菜单。
@@ -2031,6 +2062,7 @@ export default function IdeShell() {
                     treeEpoch={treeEpoch} reloadSignal={uReload} projectRoot={status?.projectRoot ?? null}
                     dndManager={dndManager} revealRequest={uReveal}
                     onOpenFile={(rel) => openSource(rel)} onOpenDoc={(rel) => openDoc(rel)}
+                    onPreviewFile={(rel) => openSource(rel, undefined, { preview: true })}
                     onSourceRenamed={onSourceRenamed} />
                   {renderSection('src', srcTree, srcBox, t('编译源码'))}
                   {renderSection('doc', docTree, docBox, t('沙盒文档'))}

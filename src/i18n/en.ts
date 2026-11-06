@@ -1205,6 +1205,9 @@ export const EN: Record<string, string> = {
   // ===== UI 拉齐批 B30：快捷键页复制命令 ID =====
   '复制命令 ID（{id}）': 'Copy Command ID ({id})',
 
+  // ===== UI 拉齐批 B32：编辑器预览 tab =====
+  '保持打开': 'Keep Open',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',
