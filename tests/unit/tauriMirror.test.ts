@@ -211,6 +211,32 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(ts, '扩展壳超时句模板变了').toContain('脚本跑超 ${USER_TOOL_TIMEOUT_MS}ms 帽（沙箱同一颗闸）');
     expect(rs, '桌面超时句模板与扩展壳分家').toContain('脚本跑超 {USER_TOOL_TIMEOUT_MS}ms 帽（沙箱同一颗闸）');
   });
+  // ①-e4（2026-11-07 双壳行为差扫查）：sys.exec 三颗护栏数两壳同数——超时 120s・输出头/尾各 4096 字。
+  // 同族老病：此前只活在两份注释/description 里（同一句文案两壳倒是同文），数本身无尺。
+  it('sys.exec 三颗护栏数两壳同数（120s・头 4096・尾 4096）', () => {
+    const ts = read('extension/src/toolsShell.ts');
+    const rs = read('src-tauri/src/mcpserver.rs');
+    const tsTimeout = Number(/TIMEOUT_MS = (\d[\d_]*);/.exec(ts)?.[1].replace(/_/g, '') ?? NaN);
+    const rsTimeout = Number(/let deadline = std::time::Duration::from_secs\((\d+)\);/.exec(rs)?.[1] ?? NaN);
+    const tsHead = Number(/HEAD_CAP = (\d+);/.exec(ts)?.[1] ?? NaN);
+    const tsTail = Number(/TAIL_CAP = (\d+);/.exec(ts)?.[1] ?? NaN);
+    expect(tsTimeout, '扩展壳 TIMEOUT_MS 抽不到＝这颗尺瞎了').toBeGreaterThan(0);
+    expect(rsTimeout, '桌面 deadline 行的 from_secs 抽不到＝超时臂换形了（本格要同步改锚）').toBeGreaterThan(0);
+    expect(tsTimeout, `sys.exec 超时两壳分家：扩展壳 ${tsTimeout}ms ⇔ 桌面 ${rsTimeout}s`).toBe(rsTimeout * 1000);
+    // 桌面帽是截断臂里的字面量（`ch[..4096]`／`ch[ch.len() - 4096..]`）——锚那两行整形，⛔ 全文数 4096（会中别家）。
+    expect(tsHead, '扩展壳 HEAD_CAP 抽不到').toBeGreaterThan(0);
+    expect(tsTail, '扩展壳 TAIL_CAP 抽不到').toBeGreaterThan(0);
+    const rsHead = Number(/ch\[\.\.(\d+)\]/.exec(rs)?.[1] ?? NaN);
+    const rsTail = Number(/ch\[ch\.len\(\) - (\d+)\.\.\]/.exec(rs)?.[1] ?? NaN);
+    expect(rsHead, '桌面截断臂头帽字面量抽不到＝换形了').toBeGreaterThan(0);
+    expect(rsTail, '桌面截断臂尾帽字面量抽不到＝换形了').toBeGreaterThan(0);
+    expect(tsHead, `输出头帽两壳分家：扩展壳 ${tsHead} ⇔ 桌面 ${rsHead}`).toBe(rsHead);
+    expect(tsTail, `输出尾帽两壳分家：扩展壳 ${tsTail} ⇔ 桌面 ${rsTail}`).toBe(rsTail);
+    // 已登记行为差（2026-11-07 扫查，⛔ 在本格静默修）：截断计数单位——扩展壳按 JS length（UTF-16 码元），
+    // 桌面按 chars（Unicode 码点）；含代理对（emoji 族）的输出两壳截断点分岔。句面差、不断安全，登记录在此；
+    // 谁要对齐＝同批把两侧的 cap 单位与本案注释一起改，⛔ 只动一侧。
+    expect(ts, '扩展壳截断单位注释被摘＝这颗登记丢了').toContain('s.length <= HEAD_CAP + TAIL_CAP');
+  });
 
   // ①-g（R200／#128）：账上那颗 `configHash` 的两壳**字段名册**。它三批以来在桌面是写死的空串，
   // 而唯一查它的尺只问"键在不在场"（恒空照过＝名册 411/483 那族"恒绿断言"落在账本字段上的形状）。
