@@ -387,10 +387,12 @@ export async function executeTool(
  *    自然形），fsPath 绝对路径在 win 必带盘符，两形无歧义。⛔ root 缺省＝旧行为（进程内调用方自带 Uri）。 */
 export function argUri(v: unknown, root?: vscode.Uri): vscode.Uri {
   if (v && typeof v === 'object' && 'fsPath' in (v as any)) return v as vscode.Uri;
-  const s = String(v ?? '').trim();
+  // ⛔ trim（2026-11-07 双壳行为差扫查）：首尾空白是档名的一部分——旧形 trim 把 `'  a.v'` 静默写成 `a.v`
+  // （「⛔ 改写只拒」的纪律破；桌面 `api_rel` 不裁⇒同一枪两壳落两颗档）。空串与**整串空白**同一下落（R414 同族）。
+  const s = String(v ?? '');
   // R187・这颗是**最宽的漏斗**：每一颗带 uri/path/dir 实参的工具都要过它。旧版裸抛 ⇒ 执行器把它折成
   // `HANDLER_ERROR`＝"你少递了颗路径"被说成"工具内部炸了"（R177 同一形状，射程最大的那一颗）。
-  if (!s) throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] uri/path/dir 实参为空（这颗工具要一颗路径）', '',
+  if (!s.trim()) throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] uri/path/dir 实参为空或整串空白（这颗工具要一颗路径）', '',
     '给根相对名（如 top.v、tb/counter.v）或 fsPath/file: 绝对形；在册的名字问 res.listProject／host.listSources');
   if (/^file:\/\//i.test(s)) {
     let p = s.replace(/^file:\/\//i, '');

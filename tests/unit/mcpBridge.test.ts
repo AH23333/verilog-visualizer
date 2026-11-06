@@ -461,6 +461,20 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(b1.code, 'B 的工程外该重新走三选一（无人点＝拒）').toBe('NOT_APPROVED');
     expect(vscode.state.warnMessages.join('\n'), 'B 的工程外要重新弹卡').toContain('要动工程外目标');
   });
+  it('E6 实参 trim 行为差收口（⛔ 改写只拒）：argUri 不再裁首尾空白——带空白的名字是真名（桌面 api_rel 不裁，同一枪两壳落同一颗档）', async () => {
+    const { argUri } = await import('../../extension/src/toolRegistry');
+    const root = vscode.Uri.file('D:/p');
+    // ① 前导空白＝档名的一部分（旧形 trim 静默裁成 'ws.v'＝改写）
+    const u = argUri('  ws.v', root);
+    expect(u.fsPath.replace(/\\/g, '/'), '首尾空白被裁＝改写实参（落到别人那颗档）').toContain('/  ws.v');
+    expect(u.fsPath.replace(/\\/g, '/'), '裁了＝落在 ws.v 上').not.toMatch(/\/ws\.v$/);
+    // ② 整串空白＝空实参同一下落（R414 同族：一句空白点名整棵工程）
+    let code = '';
+    try { argUri('   ', root); } catch (e) { code = String((e as { code?: string }).code ?? ''); }
+    expect(code, '整串空白没拒').toBe('BAD_ARGS');
+    // ③ 正常名照旧（不裁不需要裁的）
+    expect(argUri('top.v', root).fsPath.replace(/\\/g, '/')).toContain('/top.v');
+  });
 });
 
 describe('R267／#184：发进包里的那颗桥，对"读不懂的一行"必须说话（旧形＝catch{continue}・客户端干等到自己的超时）', () => {
