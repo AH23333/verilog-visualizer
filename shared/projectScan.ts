@@ -34,6 +34,17 @@ export function isExcludedDirName(name: string): boolean {
   return name.startsWith('.') || SCAN_EXCLUDE_DIRS.includes(name);
 }
 
+/** 一条 `/` 分隔的落点路径撞没撞排除集——交回第一颗撞上的段名（没撞＝null）。
+ *  `withTail=false`＝尾段是文件名不查（写正文那族）；`true`＝尾段也可能是目录（建/改/移/删/拷那族，
+ *  桌面 `protocol::refuse_excluded_dirs` 的 `with_tail` 同义——2026-11-07 行为差扫查：fs 写族六臂的
+ *  段级判据收口到这一颗，⛔ 各臂再手写 split/find（那是六份抄本六处漂的开始）。 */
+export function excludedDirHit(rel: string, withTail: boolean): string | null {
+  const segs = rel.split('/').filter(Boolean);
+  const n = segs.length - (withTail ? 0 : 1);
+  for (let i = 0; i < n; i++) if (isExcludedDirName(segs[i])) return segs[i];
+  return null;
+}
+
 /** 末段扩展名（小写；无扩展回空串）——与 `shared/verilogDomain.extOf` 同口径，⛔ 认路径中间的点。 */
 function extOf(rel: string): string {
   const base = rel.slice(rel.lastIndexOf('/') + 1);

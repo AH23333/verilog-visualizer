@@ -14,7 +14,8 @@ import { isExcludedDirName } from '../../shared/projectScan';
 import {
   moveToFile, renameEntry, deleteEntry, importFromUris, duplicateFile, duplicateFolder,
 } from './sandboxFiles';
-import { createVerilogFile, createSandboxFile, createFolder } from './examples';
+import { createVerilogFile, createSandboxFile, createFolder, refuseExcludedDirsRel } from './examples';
+import { sanitizeNameInput } from './naming';
 import { t } from './i18n';   // approvalWhen 那句「目标在工程外」过翻译表（两档宿主同口径）
 
 let registered = false;
@@ -52,6 +53,12 @@ export function registerFilesystemTools(): void {
     },
     handler: async (ctx, a) => {
       const scope = argUriScoped(a.uri, projectRoot(ctx), 'fs.rename');
+      if (!scope.outside) {
+        // 跳目录闸（桌面 L1617 同臂）：旧路径与新名（父目录＋消毒后）两头都查——把目录改名成「dist」＝在盲区里造幽灵树
+        refuseExcludedDirsRel(scope.rel, 'fs.rename', '改');
+        const dirRel = scope.rel.includes('/') ? scope.rel.slice(0, scope.rel.lastIndexOf('/')) : '';
+        refuseExcludedDirsRel(`${dirRel ? `${dirRel}/` : ''}${sanitizeNameInput(String(a.newName ?? ''))}`, 'fs.rename', '改');
+      }
       const target = await renameEntry(ctx, scope.uri, String(a.newName ?? ''));
       // ⚠ 这两种下落**就是**实参问题（重名/无效名），⛔ 裸抛——执行器会把裸抛折成
       //   `[API_HANDLER_ERROR]`＋hint"这颗工具内部炸了（不是你的实参问题）"（toolRegistry.ts:192-195），
@@ -84,6 +91,9 @@ export function registerFilesystemTools(): void {
       // 两颗都判（D1-改）：src 与 destDir 各自分域；任一颗在工程外都标进可见性臂（src 优先＝动作主体）
       const srcScope = argUriScoped(a.src, projectRoot(ctx), 'fs.move', 'src');
       const destScope = argUriScoped(a.destDir, projectRoot(ctx), 'fs.move', 'destDir');
+      // 跳目录闸（桌面 L2051/2054 同臂）：移出侧与落入侧各查各的——落进 dist/＝搬进去就隐身
+      if (!srcScope.outside) refuseExcludedDirsRel(srcScope.rel, 'fs.move', '移');
+      if (!destScope.outside) refuseExcludedDirsRel(destScope.rel, 'fs.move', '移');
       const target = await moveToFile(ctx, srcScope.uri, destScope.uri);
       if (!target) {
         throw new ToolError('BAD_REQUEST', '[API_BAD_REQUEST] fs.move 没执行：目标已占用、目录移进自己子树，或原地移动', '',
@@ -102,6 +112,9 @@ export function registerFilesystemTools(): void {
     approvalWhen: async (ctx, a) => {
       const s = argUriScopeOf(a.uri, projectRoot(ctx));
       assertNotDisaster(s, 'fs.delete');
+      // 跳目录闸在快照预检（读盘）**前面**（桌面 L1966 同族纪律：连「在不在盘上」都⛔ 泄漏——
+      // 降级卡那句「快照不可用」会把盲区里那颗档的在场性说出去）
+      if (!s.outside) refuseExcludedDirsRel(s.rel, 'fs.delete', '删');
       const perm = outsidePermNow(projectRoot(ctx).fsPath);
       if (s.outside) {
         if (perm === 'full') return undefined;
@@ -114,6 +127,7 @@ export function registerFilesystemTools(): void {
     },
     handler: async (ctx, a) => {
       const scope = argUriScoped(a.uri, projectRoot(ctx), 'fs.delete');
+      if (!scope.outside) refuseExcludedDirsRel(scope.rel, 'fs.delete', '删');   // 跳目录闸（桌面 L1968 同臂；isOwnUi 豁免路的兜底）
       // 先留版再删（免弹窗的前提）；降级情形（approvalWhen 没拦到的路径＝isOwnUi 豁免/直调）也照删——
       // 那些路径有人在场，回包 degraded 说透（⛔ 静默没网兜底）。
       const shot = await snapshotBeforeDelete(scope.uri);
@@ -134,6 +148,7 @@ export function registerFilesystemTools(): void {
     },
     handler: async (ctx, a) => {
       const scope = argUriScoped(a.uri, projectRoot(ctx), 'fs.duplicateFile');
+      if (!scope.outside) refuseExcludedDirsRel(scope.rel, 'fs.duplicateFile', '拷');   // 跳目录闸（桌面 L1694 同臂）
       const copy = await duplicateFile(ctx, scope.uri);
       return { ok: true, ...uriOut(copy), ...outsideMark(scope, copy) };       // R168：副本名带 (n)，只有这里知道最终名
     },
@@ -149,6 +164,7 @@ export function registerFilesystemTools(): void {
     },
     handler: async (ctx, a) => {
       const scope = argUriScoped(a.uri, projectRoot(ctx), 'fs.duplicateFolder');
+      if (!scope.outside) refuseExcludedDirsRel(scope.rel, 'fs.duplicateFolder', '拷');   // 跳目录闸（桌面 L1748 同臂）
       const copy = await duplicateFolder(ctx, scope.uri);
       return { ok: true, ...uriOut(copy), ...outsideMark(scope, copy) };       // R168：`x 副本 (n)` 这颗名只有实现里知道
     },

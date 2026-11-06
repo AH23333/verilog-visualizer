@@ -8,21 +8,24 @@ import { uniqueName, sanitizeNameInput } from './naming';
 import { rootRel } from './verilogDomain';
 import { executeTool, CALLER_UI, ToolError } from './toolRegistry';
 import { VERILOG_EXAMPLES } from '../../shared/examples';
-import { isExcludedDirName } from '../../shared/projectScan';
+import { excludedDirHit } from '../../shared/projectScan';
 
-/** 跳目录闸（桌面 `refuse_excluded_dirs(with_tail=true)` 镜像，2026-11-07 行为差扫查真修）：
- *  工程内落点的每段（含尾——建目录＝末段也是目录）⛔ 撞排除集（node_modules/dist/target/点开头）：
- *  建进去＝写进扫描盲区（走树/清单/搜索同一把尺排除它）——档在盘上而读面全看不见＝幽灵档。
- *  桌面先闸后落笔；扩展壳旧形没这道＝同实参两壳两下落（桌面 BAD_REQUEST，扩展壳照建）。
- *  createFile 传**补完后缀**的名（尾段带 .v/.djs ⫦ 排除名＝照建，桌面同臂）；工程外落点＝无此闸（桌面 !dir_outside 同臂）。 */
+/** 跳目录闸的 rel 形（fs 写族六臂共用一颗，桌面 `refuse_excluded_dirs(with_tail=true)` 镜像）：
+ *  工程内落点的每段（含尾）⛔ 撞排除集（node_modules/dist/target/点开头）——动了＝在扫描盲区里造/改/删
+ *  幽灵档（走树/清单/搜索同一把尺排除它：档在盘上而读面全看不见）。桌面先闸后落笔（连「在不在盘上」都⛔ 泄漏）。 */
+export function refuseExcludedDirsRel(rel: string, toolId: string, verb: string): void {
+  const bad = excludedDirHit(rel, true);
+  if (bad) throw new ToolError('BAD_REQUEST',
+    `[API_BAD_REQUEST] ${toolId} 没${verb}：「${bad}/」在被跳过的目录集里（构建产物与依赖目录⛔ 归本工具改）`, '',
+    '工程源码树内动手（如 tb/、src/）；node_modules/dist/target 与点开头目录归构建与工具链，⛔ 归这颗工具');
+}
+
+/** create 族入口：dirUri 折 rel（工程外＝无此闸，桌面 !dir_outside 同臂）后交 `refuseExcludedDirsRel`。
+ *  createFile 传**补完后缀**的名（尾段带 .v/.djs ⫦ 排除名＝照建，桌面同臂）。 */
 function assertNotExcludedDirs(dirUri: vscode.Uri, context: vscode.ExtensionContext, name: string, toolId: string): void {
   const rel = rootRel(projectRoot(context), dirUri);
   if (rel.startsWith('..') || rel.startsWith('/') || /^[a-zA-Z]:/.test(rel)) return;   // 工程外＝无此闸
-  const full = rel ? `${rel}/${name}` : name;
-  const bad = full.split('/').filter(Boolean).find((s) => isExcludedDirName(s));
-  if (bad) throw new ToolError('BAD_REQUEST',
-    `[API_BAD_REQUEST] ${toolId} 没建：「${bad}/」在被跳过的目录集里（构建产物与依赖目录⛔ 归本工具改）`, '',
-    '工程源码树内建（如 tb/、src/）；node_modules/dist/target 与点开头目录归构建与工具链，⛔ 归这颗工具');
+  refuseExcludedDirsRel(rel ? `${rel}/${name}` : name, toolId, '建');
 }
 
 const then = <T>(t: { then(onOk: (v: T) => void, onErr?: (e: unknown) => void): void }): Promise<T> =>

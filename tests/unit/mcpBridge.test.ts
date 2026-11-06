@@ -648,6 +648,35 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     const ok2 = await line({ id: 99, tool: 'fs.createFolder', args: { dir: 'D:/p', name: 'tb/units' } });
     expect(ok2.ok, `正常子路径被误伤：${JSON.stringify(ok2).slice(0, 160)}`).toBe(true);
   });
+  it('E19 跳目录闸补齐五臂（E18 同族·桌面 refuse_excluded_dirs 全臂镜像）：rename/move/delete/duplicateFile/duplicateFolder 工程内撞排除集＝BAD_REQUEST——在盲区里改/移/删/拷＝幽灵档第二制造机', async () => {
+    vscode.seedText('D:/p/src/a.v', 'module a; endmodule\n');
+    // ① rename：把目录改名成「dist」＝新名闸（旧路径与新名两头查，桌面 L1617-1618 同臂）
+    const r1 = await line({ id: 101, tool: 'fs.rename', args: { uri: 'src', newName: 'dist' } });
+    expect(r1.ok, `目录改名成 dist 竟放行：${JSON.stringify(r1).slice(0, 160)}`).toBe(false);
+    expect(r1.code).toBe('BAD_REQUEST');
+    // ② rename：旧路径就在盲区里（dist/x.v 改名＝在盲区里动）
+    const r2 = await line({ id: 102, tool: 'fs.rename', args: { uri: 'dist/x.v', newName: 'y.v' } });
+    expect(r2.ok, 'dist/ 里改名竟放行').toBe(false);
+    expect(r2.code).toBe('BAD_REQUEST');
+    // ③ move：落进 dist/（落入侧闸；移出侧同臂）
+    const r3 = await line({ id: 103, tool: 'fs.move', args: { src: 'src/a.v', destDir: 'dist' } });
+    expect(r3.ok, 'move 落进 dist/ 竟放行＝搬进去就隐身').toBe(false);
+    expect(r3.code).toBe('BAD_REQUEST');
+    // ④ delete：删盲区里的档（approvalWhen 闸在读盘前面＝连在场性都⛔ 泄漏）
+    const r4 = await line({ id: 104, tool: 'fs.delete', args: { uri: 'node_modules/pkg/x.v' } });
+    expect(r4.ok, '删 node_modules 里的档竟放行').toBe(false);
+    expect(r4.code).toBe('BAD_REQUEST');
+    // ⑤ duplicateFile / ⑥ duplicateFolder：盲区里拷
+    const r5 = await line({ id: 105, tool: 'fs.duplicateFile', args: { uri: 'target/x.v' } });
+    expect(r5.ok, 'target/ 里拷档竟放行').toBe(false);
+    expect(r5.code).toBe('BAD_REQUEST');
+    const r6 = await line({ id: 106, tool: 'fs.duplicateFolder', args: { uri: 'dist/pkg' } });
+    expect(r6.ok, 'dist/ 里拷目录竟放行').toBe(false);
+    expect(r6.code).toBe('BAD_REQUEST');
+    // ⑦ 正件：工程源码树内照动（闸没误伤）
+    const ok = await line({ id: 107, tool: 'fs.rename', args: { uri: 'src/a.v', newName: 'b.v' } });
+    expect(ok.ok, `树内改名被误伤：${JSON.stringify(ok).slice(0, 160)}`).toBe(true);
+  });
 });
 
 describe('R267／#184：发进包里的那颗桥，对"读不懂的一行"必须说话（旧形＝catch{continue}・客户端干等到自己的超时）', () => {
