@@ -368,6 +368,21 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     const out = await executeTool(ctx() as any, CALLER_UI, 'fs.duplicateFile', { uri: 'D:/other/docs/note.md' }) as Record<string, unknown>;
     expect(out?.ok, 'auto 档自家 UI 工程外直调被拒＝兜底臂咬错档').toBe(true);
   });
+  it('E1 真·内部炸的回包脸（2026-11-07 错误路径扫查）：HANDLER_ERROR＝笼统句＋原文截断 300＋traceId＋「不是你的实参问题」——原文透出＝两壳同口径的有意设计（桌面对照 errf 同样带 {e}），本格钉住截断与归因句', async () => {
+    vscode.state.modalChoice = '允许';   // writeTextFile 静态审批档：点头后落到落笔那一发才炸
+    const huge = `${'y'.repeat(360)}.v`;   // 文件名进错误原文 ⇒ 原文必然超 300＝截断行为被打到（⛔ 子目录形：父目录闸会先拒 NOT_FOUND）
+    vscode.seedText(`D:/p/${huge}`, 'module b0; endmodule\n');   // 先种（这发不炸）＝覆写路径直落笔
+    vscode.state.failWrites.push('yyyy');   // R184 钉子的故障注入：命中片段的那发 writeFile 当场抛
+    const r = await line({ id: 50, tool: 'fs.writeTextFile', args: { uri: huge, content: 'module b; endmodule\n', overwrite: true } });
+    expect(r.ok, `落盘炸被放行：${JSON.stringify(r)}`).toBe(false);
+    expect(r.code, 'handler 裸抛必须折 HANDLER_ERROR（⛔ 裸抛穿桥＝R336 收编前的脸）').toBe('HANDLER_ERROR');
+    expect(String(r.message), '归因句在场').toContain('handler 内部抛错');
+    expect(String(r.message), '内部原文透出＝有意（桌面 errf 同口径带 {e}）——钉住，谁掐断谁红').toContain('写盘被挡');
+    expect(String(r.message).length, `原文必须截断 300（⛔ 整颗内部错误原文漏给 agent）：${String(r.message).length}`).toBeLessThanOrEqual(350);
+    expect(String(r.hint ?? ''), 'hint 要摘清实参责任并指去查账').toContain('不是你的实参问题');
+    expect(String(r.hint ?? '')).toContain('sys.readAudit');
+    expect(String(r.traceId ?? ''), 'traceId 在场＝agent 能按号查账').toMatch(/^[0-9a-f]{8}$/);
+  });
 });
 
 describe('R267／#184：发进包里的那颗桥，对"读不懂的一行"必须说话（旧形＝catch{continue}・客户端干等到自己的超时）', () => {
