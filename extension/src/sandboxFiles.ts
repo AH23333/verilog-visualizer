@@ -233,15 +233,6 @@ export async function ensureDirsMeta(context: vscode.ExtensionContext, rootRelNa
   for (const d of dirs) await ensureDirMeta(context, d);
 }
 
-/** 「设为部件/取消部件」＝从显式 circuits 名单里删/加 */
-export async function setPartRole(context: vscode.ExtensionContext, uri: vscode.Uri, isPart: boolean): Promise<void> {
-  const meta = await readMeta(context);
-  const name = pathRel(projectRoot(context), uri);
-  if (isPart) meta.circuits = meta.circuits.filter((n) => n !== name);
-  else if (!meta.circuits.includes(name)) meta.circuits.push(name);
-  await writeMeta(context, meta);
-}
-
 /** 「切换部件角色」：circuits 名单里有＝当前 circuit → 翻回 part；否则标为 circuit。
  *  合并成一颗命令是为了树右键菜单固定一项（⛔ 互斥两颗都常驻菜单的观测歧义）。 */
 export async function togglePartRole(context: vscode.ExtensionContext, uri: vscode.Uri): Promise<void> {

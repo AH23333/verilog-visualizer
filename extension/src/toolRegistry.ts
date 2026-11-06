@@ -81,7 +81,7 @@ export function pendingApprovalCount(): number { return pendingApprovals; }
  *  600s，人 600s 后才点「允许」＝agent 早已超时丢回包、写面却真落盘＝桌面 R167d 修掉的那颗洞的扩展壳同款。
  *  540s < 600s ⇒ 永远本壳先出结论（fail-closed 拒），agent 必拿到下落，⛔ 出现「弹窗挂屏骗人」。 */
 let APPROVAL_TIMEOUT_MS = 540_000;
-/** 测试口：540s 台架等不起（先例＝`__resetRegistryForTest`——⛔ 生产路径调）。 */
+/** 测试口：540s 台架等不起（⛔ 生产路径调）。 */
 export function __setApprovalTimeoutForTest(ms: number | null): void { APPROVAL_TIMEOUT_MS = ms ?? 540_000; }
 
 /** 审批超时的哨兵值（pick 词表外的第三态——⛔ 用 undefined：人「关掉弹窗」也是 undefined，两态要分得开）。 */
@@ -103,8 +103,7 @@ export function registerTool(def: ToolDef): void {
 }
 export function getTool(id: string): ToolDef | undefined { return registry.get(id); }
 export function listTools(): ToolDef[] { return [...registry.values()].sort((a, b) => a.id.localeCompare(b.id)); }
-/** 测试/热载清场（⛔ 生产路径不调） */
-export function __resetRegistryForTest(): void { registry.clear(); }
+/** 测试/热载清场走 `vi.resetModules()`（模块图整颗重来＝名册天然归零），⛔ 留第二颗清场口。 */
 
 /** 带码错误：调用方（webview/agent）按 code 机读，message 人读。
  *  `traceId`＝这次调用在审计账上的那一行（同串）——最坏情况下 agent 拿到的只有"被拒"，

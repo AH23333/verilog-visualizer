@@ -161,3 +161,18 @@ H26（-t 模式 `结构化产物` 零格中；换 `R190`⇒红）／H23（模式
 **大工程扫描（3000 档/500 目录）**：res.listProject p50 97ms（p95/max 112）／res.searchProject p50 96ms（匹配帽 1000 兜底）
 ／sys.selfCheck 0.18ms（与树规模无关——审计/契约两读）。走树 ≈33µs/档＝线性，交互域无感。
 **无红旗**：分布紧、尾巴是暖机形；扫描帽族（200 颗/深度 9/搜索四帽）在位（N2/①-e 族钉着）。
+
+## 十、死代码普查（2026-11-07，调度线 queue-4）
+
+> 尺：机械普查（extension/src 37 颗 TS × 导出符号 × extension/+tests/ 全树外部引用），候选逐颗人工复核。
+
+**真死码 2 颗（已删）**：
+- `sandboxFiles.setPartRole`——togglePartRole 的**合并前双钮旧形**（L245 注释自证「合并成一颗命令」后零调用）；
+  语义被 togglePartRole 全包。⚠ 桌面 protocol.rs 两处注释以它为正本点名（`L622/L6932`）——名字 dangling 归 Rust 线一句话跟着换
+  （语义没死，死的是这颗双钮变体；注释指 togglePartRole 即活）。
+- `toolRegistry.__resetRegistryForTest`——零调用的测试口（测试全走 `vi.resetModules()` 整颗重载模块图，名册天然归零）；
+  原位留一行指向（⛔ 留第二颗清场口）。
+
+**过度导出 21 颗（报告⛔ 裁）**：零**外部**引用但文件内在用——类型 16（ApiContract/ToolDef/ScopedUri/GrantsSnapshot/
+SearchTruncatedReason…）与函数 5（appendSourceText/searchProjectAt/findEntryHtml/vscodeUserToolsFs/toolsDirOf/USER_TOOL_OUT_CAP）。
+过度导出＝API 面宽（⛔ 死码）；收窄导出是模块契约决策，⛔ 大扫除式裁（churn > 收益）。
