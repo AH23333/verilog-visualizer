@@ -432,10 +432,7 @@ describe('两壳同译（2026-11-07 调度线·差分台扩面③）：同一中
   const KNOWN_DIVERGENT: Record<string, { web: string; ext: string; dir: string }> = {
     '新建文件': { web: 'New file', ext: 'Create file', dir: '建议桌面形 New file（VS Code 菜单成语）' },
     '新建文件夹': { web: 'New folder', ext: 'Create folder', dir: '建议桌面形 New folder（同上）' },
-    '工程': { web: 'Project', ext: 'project', dir: '建议扩展形 project（句中普通名词小写；标题位才大写）' },
-    '追加到 {target} 末尾（{bytes} 字节）；不覆盖既有内容': { web: 'Appending to the end of {target} ({bytes} bytes); existing content is NOT overwritten', ext: 'Append to the end of {target} ({bytes} bytes); existing content is NOT overwritten', dir: '建议扩展形 Append to…（祈使句，与同组事实行同风）' },
     '复制路径': { web: 'Copy Path', ext: 'Copy path', dir: '建议桌面形 Copy Path（VS Code 菜单标题位成语）' },
-    '永久允许': { web: 'Allow permanently', ext: 'Always allow', dir: '建议扩展形 Always allow（权限钮成语——Chrome/VS Code 同形）' },
     '目标在工程外（逃生舱，缺省每次询问）：{path}': { web: 'Target is outside the project (escape hatch; ask every time by default): {path}', ext: 'Target is OUTSIDE the project (escape hatch, ask every time by default): {path}', dir: '建议桌面形（常态句不加 EM 强调）' },
     'API 工具「{id}」已在工程外执行：{path}': { web: 'API tool "{id}" ran outside the project: {path}', ext: 'API tool "{id}" was executed outside the project: {path}', dir: '建议桌面形 ran（短；告示条一寸一金）' },
     '快照不可用：{why}——删这颗没有回退网兜底': { web: 'Snapshot unavailable: {why} — deleting this one has no rollback net', ext: 'Snapshot unavailable: {why} — deleting this has no rollback net', dir: '建议桌面形 this one（回指「这颗」）' },
@@ -443,7 +440,7 @@ describe('两壳同译（2026-11-07 调度线·差分台扩面③）：同一中
   it('交集非空（⛔ 键面漂到互不相交＝本闸变聋）', () => {
     expect(shared.length, '两壳英文表交集读空——要么键全漂了，要么表没 import 上').toBeGreaterThanOrEqual(30);
   });
-  it('交集逐键同译：新增分译当场红（在册 9 颗棘轮只许降）', () => {
+  it('交集逐键同译：新增分译当场红（在册名册只许降）', () => {
     const fresh = shared.filter((k) => WEB_EN[k] !== EXT_EN[k] && !(k in KNOWN_DIVERGENT));
     expect(fresh.map((k) => `「${k}」\n  桌面: ${WEB_EN[k]}\n  扩展: ${EXT_EN[k]}`),
       `新增分译 ${fresh.length} 键（要么同批统一，要么进 KNOWN_DIVERGENT 写方向）`).toEqual([]);

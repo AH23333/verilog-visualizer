@@ -712,7 +712,7 @@ export const EN: Record<string, string> = {
   '应用遇到了意外错误': 'Something went wrong',
   '这可能是 Verilog 语法无效或渲染问题导致的。详情见下方错误信息。': 'The application encountered an unexpected error. This may be caused by invalid Verilog syntax or a rendering issue. See the error below for details.',
   '重试': 'Try Again',
-  '工程': 'Project',
+  '工程': 'project',
   '视图': 'View',
   '窗口': 'Window',
   '命令面板': 'Command Palette',
@@ -893,7 +893,7 @@ export const EN: Record<string, string> = {
   '（这颗工具没交代细节）': '(no details given for this tool)',
   '写入 {target}（{bytes} 字节）；这次带了 overwrite＝目标已在盘上会被盖掉': 'Writing {target} ({bytes} bytes); this call carries overwrite, so an existing file gets replaced',
   '写入 {target}（{bytes} 字节）；这次没带 overwrite——目标已在盘上照样盖掉（覆写前自动留版，可回退）': 'Writing {target} ({bytes} bytes); overwrite is not set, but an existing file still gets replaced (a snapshot is taken first, so it can be rolled back)',
-  '追加到 {target} 末尾（{bytes} 字节）；不覆盖既有内容': 'Appending to the end of {target} ({bytes} bytes); existing content is NOT overwritten',
+  '追加到 {target} 末尾（{bytes} 字节）；不覆盖既有内容': 'Append to the end of {target} ({bytes} bytes); existing content is NOT overwritten',
   // 2026-11-06 #13 P3-d（C1）：user.* 审批卡事实句（renderApprovalFacts 的主人键——与扩展壳字典同键；
   //   ⚠「查看脚本全文」钮的 label 是扩展壳 modal 的事（桌面⛔ 这张卡）——那颗键只住扩展壳字典，本档收＝孤儿键红）
   '装自建工具 {name}@{version}（脚本 {bytes} 字节/{lines} 行，sha256 头 {sha}；声明入参：{inputs}；selfTest 形状键：{keys}）——「查看脚本全文」那颗钮给的就是要跑的原文': 'Install self-built tool {name}@{version} (script {bytes} bytes / {lines} lines, sha256 head {sha}; declared inputs: {inputs}; selfTest shape keys: {keys}) — the "View full script" button shows the exact text that will run',
@@ -1385,7 +1385,7 @@ export const EN: Record<string, string> = {
 
   // ===== §2.3 第二梯队：工程外三档的桌面浮卡（approvalClient 三选一卡） =====
   '本会话允许': 'Allow for this session',
-  '永久允许': 'Allow permanently',
+  '永久允许': 'Always allow',
   '目标在工程外（逃生舱，缺省每次询问）：{path}': 'Target is outside the project (escape hatch; ask every time by default): {path}',
   '目标在工程外（逃生舱）：{path}': 'Target is outside the project (escape hatch): {path}',
   'API 工具「{id}」已在工程外执行：{path}': 'API tool "{id}" ran outside the project: {path}',
