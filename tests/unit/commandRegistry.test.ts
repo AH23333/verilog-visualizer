@@ -43,6 +43,9 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     reloadActiveSource: rec('reloadActiveSource'),   // R423：editor.reload
     gotoLine: rec('gotoLine'),                       // B1：editor.gotoLine〔Ctrl+G〕
     changeLanguageMode: rec('changeLanguageMode'),   // B2b：editor.changeLanguageMode
+    splitEditor: () => { calls.push('splitEditor'); },   // B3：分栏
+    focusGroup: () => { calls.push('focusGroup'); },     // B3：组聚焦
+    moveActivePanel: () => { calls.push('moveActivePanel'); },   // B3：组间移动
     canvasCmd: () => undefined, openPalette: () => undefined, openSettings: rec('openSettings'),
     windowControl: () => undefined,
     ...over, calls,

@@ -218,6 +218,55 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('编辑器'),
     run: (ctx) => ctx.changeLanguageMode(),
   },
+  // ── B3：分栏与组间移动（编排住 editorGroups.ts——dockview 8.8 API 实读锚在档头）──
+  {
+    id: 'editor.splitRight',
+    title: () => t('向右拆分编辑器'),
+    category: () => t('编辑器'),
+    keybinding: { base: 'Mod+\\' },
+    run: (ctx) => ctx.splitEditor('right'),
+  },
+  {
+    id: 'editor.splitDown',
+    title: () => t('向下拆分编辑器'),
+    category: () => t('编辑器'),
+    run: (ctx) => ctx.splitEditor('down'),
+  },
+  {
+    id: 'workbench.focusGroup1',
+    title: () => t('聚焦第 1 编辑器组'),
+    category: () => t('视图'),
+    keybinding: { base: 'Mod+1' },
+    run: (ctx) => ctx.focusGroup(1),
+  },
+  {
+    id: 'workbench.focusGroup2',
+    title: () => t('聚焦第 2 编辑器组'),
+    category: () => t('视图'),
+    keybinding: { base: 'Mod+2' },
+    run: (ctx) => ctx.focusGroup(2),
+  },
+  {
+    id: 'workbench.focusGroup3',
+    title: () => t('聚焦第 3 编辑器组'),
+    category: () => t('视图'),
+    keybinding: { base: 'Mod+3' },
+    run: (ctx) => ctx.focusGroup(3),
+  },
+  {
+    id: 'editor.moveToNextGroup',
+    title: () => t('把编辑器移到下一组'),
+    category: () => t('视图'),
+    keybinding: { base: 'Ctrl+Alt+ArrowRight' },
+    run: (ctx) => ctx.moveActivePanel('right'),
+  },
+  {
+    id: 'editor.moveToPreviousGroup',
+    title: () => t('把编辑器移到上一组'),
+    category: () => t('视图'),
+    keybinding: { base: 'Ctrl+Alt+ArrowLeft' },
+    run: (ctx) => ctx.moveActivePanel('left'),
+  },
   // ── 局部作用域登记（真拦截＝SourcePanel 的 window keydown 主人；closeGuard 合成 Ctrl+S 依赖那颗）──
   {
     id: 'editor.save',

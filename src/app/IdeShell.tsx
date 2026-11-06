@@ -36,6 +36,8 @@ import { gotoLineInteractive } from './gotoLine';
 // UI 拉齐批 B2b/B2c：语言模式（按文件记覆盖）＋缩进宽度（全局缺省）——流程住 editorPrefs.ts，
 // 建格/改名时的铺回也在那读档（⛔ 壳里再手写第二份覆盖真相）。
 import { pickLanguageInteractive, readLangOverride, readTabSizePref } from './editorPrefs';
+// UI 拉齐批 B3：编辑器组分栏与组间移动——dockview API 编排住 editorGroups.ts（⛔ 壳里直接拼）。
+import { splitActiveEditor, focusGroupByIndex, moveActivePanel, type SplitDirection, type MoveDirection } from './editorGroups';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
 import SettingsPanel from '../canvas/SettingsPanel';
@@ -1131,6 +1133,15 @@ export default function IdeShell() {
     gotoLine: () => { void gotoLineInteractive(); },
     // B2b：editor.changeLanguageMode——语言模式快选与状态栏点击同一颗主人。
     changeLanguageMode: () => { void pickLanguageInteractive(); },
+    // B3：分栏/组聚焦/组间移动——编排住 editorGroups.ts；不可分栏照实拒（⛔ 静默失败）。
+    splitEditor: (dir: SplitDirection) => {
+      if (!api) return;
+      const r = splitActiveEditor(api, dir);
+      if (r === 'no-editor') showNotice(t('没有活动编辑器可分栏。'), { severity: 'warn' });
+      else if (r === 'non-source') showNotice(t('只有源码格支持分栏。'), { severity: 'warn' });
+    },
+    focusGroup: (n: number) => { if (api) focusGroupByIndex(api, n); },
+    moveActivePanel: (dir: MoveDirection) => { if (api) moveActivePanel(api, dir); },
     canvasCmd: dispatchCanvasCmd,
     openPalette,
     openSettings: () => setSettingsOpen(true),

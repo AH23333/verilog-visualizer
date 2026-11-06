@@ -1054,6 +1054,17 @@ export const EN: Record<string, string> = {
   '{n} 个空格': '{n} spaces',
   '空格：{n}': 'Spaces: {n}',
 
+  // ===== UI 拉齐批 B3：编辑器组分栏与组间移动 =====
+  '向右拆分编辑器': 'Split Editor Right',
+  '向下拆分编辑器': 'Split Editor Down',
+  '聚焦第 1 编辑器组': 'Focus First Editor Group',
+  '聚焦第 2 编辑器组': 'Focus Second Editor Group',
+  '聚焦第 3 编辑器组': 'Focus Third Editor Group',
+  '把编辑器移到下一组': 'Move Editor into Next Group',
+  '把编辑器移到上一组': 'Move Editor into Previous Group',
+  '没有活动编辑器可分栏。': 'No active editor to split.',
+  '只有源码格支持分栏。': 'Only source editors can be split.',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

@@ -52,6 +52,12 @@ export interface CommandContext {
   gotoLine(): void;
   /** B2b：editor.changeLanguageMode——更改语言模式（状态栏语言读数点击同一颗主人）。 */
   changeLanguageMode(): void;
+  /** B3：editor.splitRight/splitDown——分栏（编排住 editorGroups.ts）。 */
+  splitEditor(dir: 'right' | 'down'): void;
+  /** B3：workbench.focusGroup1..3〔Ctrl+1/2/3〕——聚焦第 N 编辑器组。 */
+  focusGroup(n: number): void;
+  /** B3：editor.moveToNext/PreviousGroup〔Ctrl+Alt+←/→〕——活动格移相邻组（不在场＝开新组）。 */
+  moveActivePanel(dir: 'left' | 'right' | 'up' | 'down'): void;
   canvasCmd(cmd: CanvasCmd): void;
   openPalette(mode: PaletteMode): void;
   openSettings(): void;
