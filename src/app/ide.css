@@ -749,3 +749,17 @@
 .ide-search-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ide-search-text mark { background: var(--ide-list-active); color: var(--ide-chrome-fg); }
 .ide-search-cut { color: var(--ide-chrome-muted); }
+
+/* ── B6a：大纲节（VS Code Outline 形——模块行 22px・图标＋名＋行号・当前模块高亮） ── */
+.ide-outline { list-style: none; margin: 0; padding: 2px 0; overflow: auto; }
+.ide-outline-row {
+  display: flex; align-items: center; gap: 6px; width: 100%; height: 22px; padding: 0 12px;
+  background: transparent; border: none; color: var(--ide-chrome-fg); cursor: pointer;
+  font-family: inherit; font-size: 13px; text-align: left;
+}
+.ide-outline-row:hover { background: var(--ide-list-hover); }
+.ide-outline-row-active, .ide-outline-row-active:hover { background: var(--ide-list-active); }
+.ide-outline-row .codicon { flex: none; font-size: 14px; color: var(--ide-chrome-muted); }
+.ide-outline-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ide-outline-line { flex: none; color: var(--ide-chrome-muted); font-size: 11px; }
+.ide-outline-empty { margin: 4px 12px; color: var(--ide-chrome-muted); font-size: 12px; }

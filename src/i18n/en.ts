@@ -1071,6 +1071,13 @@ export const EN: Record<string, string> = {
   '后退': 'Go Back',
   '前进': 'Go Forward',
 
+  // ===== UI 拉齐批 B6a：侧栏「大纲」节（Verilog 模块清单） =====
+  '大纲': 'Outline',
+  '打开一颗源码文件后，这里列出它的模块。': 'Open a source file to list its modules here.',
+  '大纲只服务 Verilog 源码（.v/.sv/.vh/.svh）——这颗文件不在域内。': 'Outline serves Verilog sources (.v/.sv/.vh/.svh) — this file is outside that domain.',
+  '这份文件里没有 module 声明。': 'No module declarations in this file.',
+  '第 {line} 行': 'Line {line}',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

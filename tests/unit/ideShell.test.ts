@@ -298,8 +298,8 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(shell, '宽度经 CSS var 下发').toContain("rootRef.current?.style.setProperty('--ide-side', `${Math.round(sideWidth)}px`);");
     // 折叠节（VS Code 侧栏 section 形）＋头部动作区（刷新/折叠全部＝真功能；⛔「更多…」假菜单）。
     // R387 改判：两节→**三节**（'u'＝资源管理器全量懒树、缺省展开＝仿装扩展后缺省视图）——
-    // secOpen 三键，其余判据（节头 toggle/chevron 形）不随形变。
-    expect(shell, '节开合 state（三节各自——R387 起 u/src/doc）').toContain('const [secOpen, setSecOpen] = useState({ u: true, src: true, doc: true });');
+    // secOpen 四键（B6a 起加 'ol' 大纲节），其余判据（节头 toggle/chevron 形）不随形变。
+    expect(shell, '节开合 state（四节各自——R387 三节 u/src/doc，B6a 起 +ol）').toContain('const [secOpen, setSecOpen] = useState({ u: true, src: true, doc: true, ol: true });');
     expect(shell).toContain('data-workbench-section={kind}');
     // R369 改判：节头从单颗 button 重构成 div＋两颗动作钮（新建文件/新建文件夹——button 里⛔ 嵌
     // button，validateDOMNesting 直接报）；折叠/展开降为头内的 .ide-sec-head-toggle 钮，判据随形。
@@ -311,7 +311,7 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(shell, '刷新钮锚（真 reload）').toContain('data-workbench-refresh');
     expect(shell, '折叠全部钮锚（真 toggle secOpen）').toContain('data-workbench-collapse-all');
     // R387 改判：三节同收放（u/src/doc 三键——见上方节开合 state 那颗改判注）。
-    expect(shell, '折叠全部＝真 toggle（全开⇄全收）').toContain('setSecOpen(allOpen ? { u: false, src: false, doc: false } : { u: true, src: true, doc: true })');
+    expect(shell, '折叠全部＝真 toggle（全开⇄全收；B6a 起四键——大纲节同收放）').toContain('setSecOpen(allOpen ? { u: false, src: false, doc: false, ol: false } : { u: true, src: true, doc: true, ol: true })');
     expect(shell, 'reload 主人（轮询与刷新钮共用——⛔ 两处各拉一遍）').toContain('const reload = () => {');
     expect(shell, '轮询到位走 reload 主人').toContain('clearInterval(poll);\n      reload();');
     expect(shell, '卸载守卫（轮询与刷新共用一颗）').toContain('const alive = useRef(true);');
@@ -824,7 +824,7 @@ describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘
     expect(spBody, '已存基线（上次落盘那一刻的 model 版本号——脏真源唯一）').toContain('savedVersionIdRef');
     expect(spBody, '基线＝建格那一刻 getVersionId（正文刚从盘上读进来＝干净）')
       .toContain('savedVersionIdRef.current = model ? model.getVersionId() : null;');
-    expect(spBody, '内容一动对基线重算（onDidChangeModelContent）').toContain('ed.onDidChangeModelContent(() => syncDirtyTitle())');
+    expect(spBody, '内容一动对基线重算（onDidChangeModelContent；B6a 起同枪给大纲发刷新拍——⛔ 第二处订阅）').toContain('ed.onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); })');
     expect(spBody, '脏＝tab 标题加 ● 前缀（panel.api.setTitle——拿 props.api）').toContain("(dirty ? '● ' : '') + baseTitleRef.current");
     expect(spBody, '标题主人单颗（syncDirtyTitle——⛔ 两处各写 setTitle）').toContain('const syncDirtyTitle = useCallback(');
     expect(spBody.match(/props\.api\.setTitle\(/g)?.length, 'setTitle 调用恰 1 处（syncDirtyTitle 内）').toBe(1);

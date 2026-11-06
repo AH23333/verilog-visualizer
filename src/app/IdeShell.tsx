@@ -41,6 +41,8 @@ import { splitActiveEditor, focusGroupByIndex, moveActivePanel, type SplitDirect
 // UI 拉齐批 B4：已关格栈（重开 Ctrl+Shift+T）＋激活历史台账（Alt+←/→）——两本纯壳账各住一颗。
 import { pushClosed, popClosed, clearClosed, suspendClosed } from './closedPanels';
 import { navRecord, navBack, navForward, clearNav } from './navHistory';
+// UI 拉齐批 B6a：侧栏「大纲」节（活动源码格的 Verilog 模块清单）——本体住 OutlineView.tsx。
+import OutlineView from './OutlineView';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
 import SettingsPanel from '../canvas/SettingsPanel';
@@ -451,13 +453,17 @@ function SourcePanel(props: IDockviewPanelProps) {
         setLanguage: (lang) => { const m = ed?.getModel(); if (m) { monaco.editor.setModelLanguage(m, lang); notifyFocus(); } },
         tabSize: () => ed?.getModel()?.getOptions().tabSize ?? null,
         setTabSize: (n) => { ed?.getModel()?.updateOptions({ tabSize: n }); notifyFocus(); },
+        // B6a：大纲解析的两臂（全文＋版本号——现读⛔ 快照）。
+        text: () => ed?.getModel()?.getValue() ?? null,
+        version: () => ed?.getModel()?.getVersionId() ?? null,
       });
       // B1：光标挪动＝状态栏 Ln/Col 的刷新拍（⛔ 轮询）。
       cursorSub = ed.onDidChangeCursorPosition(() => notifyFocus());
       // 已存基线＝建格那一刻的版本号（正文刚从盘上读进来＝干净）；内容一动对基线重算 tab 前缀。
+      // B6a：同一枪顺带给大纲发刷新拍（⛔ 第二处 onDidChangeModelContent 订阅）。
       const model = ed.getModel();
       savedVersionIdRef.current = model ? model.getVersionId() : null;
-      changeSub = ed.onDidChangeModelContent(() => syncDirtyTitle());
+      changeSub = ed.onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); });
       syncDirtyTitle();
       // R415／W4 前半→R416 扩全：四颗配置档（`.vv` 三名＋任意目录的层表 `.verilogviz.json`）一开格
       // 就画线，之后每敲 600ms 折一次——⛔ 每键一枪，也⛔ 等用户按保存才发现"我改的这句不会生效"。
@@ -903,8 +909,9 @@ export default function IdeShell() {
   };
   // 三节可折叠（VS Code 侧栏 section 形——节头点击折叠/展开）。R387 起三节：'u'＝资源管理器（全量
   // 文件树，**缺省展开**＝仿装扩展后的缺省视图）、'src'＝编译源码、'doc'＝沙盒文档。
-  const [secOpen, setSecOpen] = useState({ u: true, src: true, doc: true });
-  const allOpen = secOpen.u && secOpen.src && secOpen.doc;
+  // B6a 起第四节 'ol'＝大纲（活动源码格的 Verilog 模块清单——缺省展开，收放进同一颗 secOpen）。
+  const [secOpen, setSecOpen] = useState({ u: true, src: true, doc: true, ol: true });
+  const allOpen = secOpen.u && secOpen.src && secOpen.doc && secOpen.ol;
   // R368：树内文件夹缺省全收（openByDefault false＝VS Code explorer 不自动展开目录）。
   // 「全部折叠/展开」要**同时**收放树内文件夹：arborist 的 openByDefault 只在挂载建 internal
   // tree 那一刻读一次，没有事后「全收/全放」的声明式入口——于是 Tree remount（key=treeEpoch 变化
@@ -1601,7 +1608,7 @@ export default function IdeShell() {
                       // R368：两节之外**同时**收放树内文件夹（remount 重放 openByDefault——见 treeOpen 注）。
                       // R369：收起那半要清空展开台账（否则重挂的 initialOpenState 会把刚收起的目录立刻
                       //   张回来）；放开那半不动（treeOpen=true 全开——台账只记「显式开过」的，语义仍自洽）。
-                      setSecOpen(allOpen ? { u: false, src: false, doc: false } : { u: true, src: true, doc: true });
+                      setSecOpen(allOpen ? { u: false, src: false, doc: false, ol: false } : { u: true, src: true, doc: true, ol: true });
                       setTreeOpen(!allOpen);
                       if (allOpen) setOpenDirs(new Set());
                       setTreeEpoch((e) => e + 1);
@@ -1632,6 +1639,17 @@ export default function IdeShell() {
                     onSourceRenamed={onSourceRenamed} />
                   {renderSection('src', srcTree, srcBox, t('编译源码'))}
                   {renderSection('doc', docTree, docBox, t('沙盒文档'))}
+                  {/* B6a：第四节「大纲」（VS Code Outline 位——活动源码格的 Verilog 模块清单）。
+                      本体住 OutlineView.tsx（台账现读⛔ 第二颗 state）；收放进同一颗 secOpen。 */}
+                  <section className="ide-side-section" data-workbench-section="outline">
+                    <div className="ide-sec-head">
+                      <button className="ide-sec-head-toggle" onClick={() => setSecOpen((v) => ({ ...v, ol: !v.ol }))}>
+                        <span className={'ide-chevron' + (secOpen.ol ? ' ide-chevron-open' : '')}><span className="codicon codicon-chevron-right" /></span>
+                        <span className="ide-sec-name">{t('大纲')}</span>
+                      </button>
+                    </div>
+                    {secOpen.ol && <OutlineView />}
+                  </section>
                 </>
               )}
               </>

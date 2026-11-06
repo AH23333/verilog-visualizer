@@ -1,0 +1,104 @@
+/**
+ * UI 拉齐批 B6a 闸：Verilog 大纲（侧栏第四节）——
+ *  ① outlineVerilog 纯函数（声明行号／endmodule 两形排除／行注释与块注释剥离／声明序）；
+ *  ② outlineRowsMemo（版本键缓存——同版不重跑、变版重跑、null 版绕缓存）；
+ *  ③ 台账 text/version 臂（currentFocusDocument 现读）；
+ *  ④ 壳接线源码钉（第四节收进 secOpen／OutlineView 三态诚实脸／跳行复用 revealInFocus）。
+ */
+import { describe, it, expect, beforeEach } from 'vitest';
+import { outlineVerilog, outlineRowsMemo } from '../../src/app/outline';
+import {
+  registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, currentFocusDocument,
+} from '../../src/app/workbenchFocus';
+
+beforeEach(() => { unregisterSourceEditor('src:o1'); });
+
+describe('B6a ①：outlineVerilog 纯函数', () => {
+  it('单模块＋行号（1 基）', () => {
+    const rows = outlineVerilog('// header\nmodule top(input a);\nendmodule\n');
+    expect(rows).toEqual([{ name: 'top', line: 2 }]);
+  });
+  it('多模块按声明序＋各自行号', () => {
+    const src = [
+      'module a();', 'endmodule', '',
+      '// 注释 module fake', 'module b();', '  assign x = 1;', 'endmodule', '',
+      'module c(input clk);', 'endmodule',
+    ].join('\n');
+    expect(outlineVerilog(src)).toEqual([
+      { name: 'a', line: 1 }, { name: 'b', line: 5 }, { name: 'c', line: 9 },
+    ]);
+  });
+  it('endmodule 连写与 end module 空格形都排除（\b 词界＋预处理）', () => {
+    const src = 'module m();\nendmodule\nend module\nmodule n();\nendmodule\n';
+    expect(outlineVerilog(src)).toEqual([{ name: 'm', line: 1 }, { name: 'n', line: 4 }]);
+  });
+  it('行注释与块注释里的 module 不算声明', () => {
+    const src = '/* module fake1 */\n// module fake2\nmodule real_m();\nendmodule\n';
+    expect(outlineVerilog(src)).toEqual([{ name: 'real_m', line: 3 }]);
+  });
+  it('多行块注释＝等长置换（非 \n 字符换空格——行号不漂）', () => {
+    const src = '/*\nmodule fake\n*/\nmodule real2();\nendmodule\n';
+    expect(outlineVerilog(src)).toEqual([{ name: 'real2', line: 4 }]);
+  });
+  it('零模块＝空数组（面板诚实脸的判据）', () => {
+    expect(outlineVerilog('assign a = 1;\n')).toEqual([]);
+  });
+});
+
+describe('B6a ②：outlineRowsMemo 版本键缓存', () => {
+  it('同版＝回旧账（引用同一数组⛔ 重跑）；变版＝重跑；null 版＝绕缓存', () => {
+    const text1 = 'module m1();\nendmodule\n';
+    const text2 = 'module m1();\nendmodule\nmodule m2();\nendmodule\n';
+    const a = outlineRowsMemo('a.v', 7, text1);
+    const b = outlineRowsMemo('a.v', 7, text2);
+    expect(b, '同版本即使文本变了也回缓存账（版本是唯一真源）').toBe(a);
+    const c = outlineRowsMemo('a.v', 8, text2);
+    expect(c).toEqual([{ name: 'm1', line: 1 }, { name: 'm2', line: 3 }]);
+    const d = outlineRowsMemo('a.v', null, text1);
+    expect(d).toEqual([{ name: 'm1', line: 1 }]);   // null 版绕缓存直跑（诚实降级）
+  });
+});
+
+describe('B6a ③：台账 text/version 臂', () => {
+  it('currentFocusDocument：有臂＝三件套现读；无 text 臂＝null 照实缺席', () => {
+    registerSourceEditor('src:o1', {
+      path: () => 'top.v', selection: () => null,
+      text: () => 'module top();\nendmodule\n', version: () => 42,
+    });
+    setActiveSourcePanel('src:o1');
+    expect(currentFocusDocument()).toEqual({ path: 'top.v', text: 'module top();\nendmodule\n', version: 42 });
+    unregisterSourceEditor('src:o1');
+    registerSourceEditor('src:o1', { path: () => 'n.v', selection: () => null });
+    setActiveSourcePanel('src:o1');
+    expect(currentFocusDocument()).toBeNull();
+    unregisterSourceEditor('src:o1');
+  });
+});
+
+describe('B6a ④：壳接线源码钉', () => {
+  it('大纲节收进同一颗 secOpen（缺省展开＋折叠全部四键）＋本体三态＋跳行复用 B1 臂', () => {
+    const shell = readFile('src/app/IdeShell.tsx');
+    expect(shell, '大纲节锚').toContain('data-workbench-section="outline"');
+    expect(shell, '节头 toggle 走 secOpen.ol').toContain('onClick={() => setSecOpen((v) => ({ ...v, ol: !v.ol }))}');
+    expect(shell, '折叠全部四键（大纲同收放——VS Code collapse all 同款）')
+      .toContain("setSecOpen(allOpen ? { u: false, src: false, doc: false, ol: false } : { u: true, src: true, doc: true, ol: true });");
+    expect(shell, '本体条件渲染').toContain('{secOpen.ol && <OutlineView />}');
+    expect(shell, '内容变同枪刷新拍（⛔ 第二处内容订阅）').toContain("changeSub = ed.onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); });");
+    expect(shell, 'text 臂现读').toContain('text: () => ed?.getModel()?.getValue() ?? null,');
+    expect(shell, 'version 臂现读').toContain('version: () => ed?.getModel()?.getVersionId() ?? null,');
+    const ov = readFile('src/app/OutlineView.tsx');
+    expect(ov, '跳行＝B1 revealInFocus 同一颗（⛔ 第二套跳行）').toContain('revealInFocus(r.line)');
+    expect(ov, '域界主人（isVerilogPath——⛔ 自写扩展名表）').toContain('isVerilogPath(doc.path)');
+    expect(ov.match(/data-workbench-outline-empty/g), '三态诚实脸共用一颗空态锚').toHaveLength(3);
+    expect(ov, '当前模块高亮行在场').toContain('ide-outline-row-active');
+    expect(ov, '行锚在场').toContain('data-workbench-outline-row');
+  });
+});
+
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+function readFile(p: string): string {
+  const f = join(__dirname, '..', '..', p);
+  expect(existsSync(f), `文件缺席：${p}`).toBe(true);
+  return readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+}

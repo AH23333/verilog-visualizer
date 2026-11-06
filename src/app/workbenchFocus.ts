@@ -55,6 +55,10 @@ export interface SourceEditorEntry {
   tabSize?: () => number | null;
   /** B2c：切缩进宽度（model updateOptions＋notifyFocus）。 */
   setTabSize?: (n: number) => void;
+  /** B6a：现读全文（Monaco model getValue；问不出＝null——大纲解析的真源）。 */
+  text?: () => string | null;
+  /** B6a：现读模型版本号（大纲解析的 memo 键；问不出＝null）。 */
+  version?: () => number | null;
 }
 
 /** 台账：dockview 面板 id → 编辑器（⛔ path 当键——改名后 id 照旧 path 换，见头注）。 */
@@ -151,6 +155,18 @@ export function setFocusTabSize(n: number): boolean {
   if (!ed?.setTabSize) return false;
   ed.setTabSize(n);
   return true;
+}
+
+/** B6a：活动源码格的全文读数（大纲解析的入料——path＋text＋version 同拍现读）。 */
+export interface FocusDocument { path: string; text: string; version: number | null }
+/** 现问活动源码格全文（无源码格/无 text 臂 ⇒ null 照实缺席）。 */
+export function currentFocusDocument(): FocusDocument | null {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  if (!ed?.text) return null;
+  const path = ed.path();
+  const text = ed.text();
+  if (!path || text === null) return null;
+  return { path, text, version: ed.version?.() ?? null };
 }
 
 /** Monaco 选区读数 → FocusSelection（纯函数——行列 1 基照 Monaco 原数；空选区＝null；超帽截断＋truncated）。 */
