@@ -1159,6 +1159,9 @@ export const EN: Record<string, string> = {
   '转到符号…': 'Go to Symbol…',
   '没有可用的活动源码格。': 'No active source editor available.',
 
+  // ===== UI 拉齐批 B19：面包屑符号段 =====
+  '选择符号': 'Select Symbol',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

@@ -15,6 +15,8 @@ import { bridgeChildrenOf } from '../lib/host/desktop';
 import { showNotice } from './notice';
 import { requestIdeOpen } from './ideBus';
 import { isDocRel } from './dragOpen';
+// B19：符号段的行形（⛔ 反向 import outline 全量——消费面只要行形）。
+import type { OutlineRow } from './outline';
 
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（ExplorerOps why 同款主人——裁 160）。 */
 const why = (e: unknown): string => String((e as Error)?.message || e).slice(0, 160);
@@ -22,9 +24,31 @@ const why = (e: unknown): string => String((e as Error)?.message || e).slice(0, 
 /** 路径分段（'a/b/c.v' → ['a','b','c.v']——空段滤掉）。 */
 export const segmentsOf = (path: string): string[] => path.split('/').filter(Boolean);
 
-export default function Breadcrumbs({ path }: { path: string }) {
+export default function Breadcrumbs({ path, symbols, activeSymbol, onPickSymbol }: {
+  path: string;
+  /** B19：符号段三 props（SourcePanel **本格**现算下行——⛔ 全局台账：那是活动格读数，非活动格会错位）；
+   *  不给/空清单/无当前符号＝符号段不渲染（⛔ 摆一颗空段占位）。 */
+  symbols?: OutlineRow[];
+  /** 当前模块名（光标落在的模块；null＝光标在首颗声明之前/无模块——段隐）。 */
+  activeSymbol?: string | null;
+  /** 符号段快选落锤（跳行——本格 editor 直操，主人在 SourcePanel）。 */
+  onPickSymbol?: (line: number) => void;
+}) {
   const segs = segmentsOf(path);
   const [busy, setBusy] = useState(false);
+
+  /** B19：点符号段＝快选全清单跳行（VS Code 面包屑符号段的「同层符号」面）。 */
+  const openSymbols = async (): Promise<void> => {
+    if (!symbols || symbols.length === 0 || !onPickSymbol) return;
+    const items: QuickPickItem[] = symbols.map((s) => ({
+      id: String(s.line),
+      label: s.name,
+      description: t('第 {line} 行', { line: s.line }),
+    }));
+    const sel = await showPick({ title: t('选择符号'), placeHolder: t('选择符号'), items });
+    if (!sel) return;   // Esc＝撤（⛔ 说话）
+    onPickSymbol(Number(sel.id));
+  };
 
   /** 点第 i 段：列它的同层兄弟（父目录＝segs[0..i-1]——VS Code 面包屑的段义）。 */
   const openSiblings = async (i: number): Promise<void> => {
@@ -83,6 +107,19 @@ export default function Breadcrumbs({ path }: { path: string }) {
           </span>
         );
       })}
+      {/* B19：符号段（文件叶段之后——VS Code 面包屑的 symbol 段）：当前模块名＋点击快选跳行。
+          隐现＝有当前符号才画（⛔ 空段占位——非 Verilog/无模块的格照旧只有路径段）。 */}
+      {activeSymbol && symbols && symbols.length > 0 && onPickSymbol && (
+        <span className="vv-crumbs-seg">
+          <span className="codicon codicon-chevron-right vv-crumbs-sep" aria-hidden="true" />
+          <button type="button" className="vv-crumbs-btn vv-crumbs-symbol" data-workbench-crumb-symbol
+            title={t('选择符号')}
+            onClick={() => { void openSymbols(); }}>
+            <span className="codicon codicon-symbol-module" aria-hidden="true" />
+            {activeSymbol}
+          </button>
+        </span>
+      )}
     </nav>
   );
 }

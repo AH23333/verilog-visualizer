@@ -14,7 +14,7 @@ import { isVerilogPath } from '../../shared/verilogDomain';
 import {
   currentFocusDocument, currentFocusCursor, revealInFocus, subscribeFocus,
 } from './workbenchFocus';
-import { outlineRowsMemo } from './outline';
+import { outlineRowsMemo, activeSymbolIndex } from './outline';
 
 export default function OutlineView() {
   const [, bump] = useReducer((n: number) => n + 1, 0);
@@ -30,14 +30,9 @@ export default function OutlineView() {
   if (rows.length === 0) {
     return <p className="ide-outline-empty" data-workbench-outline-empty>{t('这份文件里没有 module 声明。')}</p>;
   }
-  // 当前模块高亮：光标行 ≥ 某模块声明行的最后一颗（声明序＝文档序）。
+  // 当前模块高亮：判据上提 outline.ts（B19 面包屑符号段同调一颗——⛔ 这里再写一遍「最后一颗 ≤ line」）。
   const cur = currentFocusCursor();
-  let activeIdx = -1;
-  if (cur) {
-    for (let i = 0; i < rows.length; i += 1) {
-      if (rows[i].line <= cur.line) activeIdx = i;
-    }
-  }
+  const activeIdx = cur ? activeSymbolIndex(rows, cur.line) : -1;
   return (
     <ol className="ide-outline" data-workbench-outline>
       {rows.map((r, i) => (

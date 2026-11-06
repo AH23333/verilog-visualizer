@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
 import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps, type IDockviewPanel } from 'dockview-react';
 import 'dockview-react/dist/styles/dockview.css';
@@ -34,7 +34,7 @@ import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, cli
 import { StatusCursor, StatusProblems, StatusLanguage, StatusTabSize, StatusEol, StatusBell } from './StatusBar';
 import { gotoLineInteractive } from './gotoLine';
 // UI 拉齐批 B6a：大纲解析（B18 转到符号的 provider 数据源同一颗——⛔ 第二份正则）。
-import { outlineRowsMemo } from './outline';
+import { outlineRowsMemo, activeSymbolIndex } from './outline';
 // UI 拉齐批 B18：大纲行 → Monaco 符号的映射算子（⛔ 壳里手写 range 拼装）。
 import { symbolsFromOutline } from './symbols';
 // UI 拉齐批 B2b/B2c：语言模式（按文件记覆盖）＋缩进宽度（全局缺省）——流程住 editorPrefs.ts，
@@ -264,6 +264,9 @@ function SourcePanel(props: IDockviewPanelProps) {
   const { note, flashNote } = useTransientNote();
   // R415：读数腿自己炸了＝红线画不出来。那一格要说实话（⛔ 悄悄清成"没有错"＝假绿）。
   const [cfgErr, setCfgErr] = useState<string | null>(null);
+  // B19：面包屑符号段的格内本地 tick（光标挪/内容变＝符号段跟随——⛔ 全局台账：那是活动格的读数，
+  //  非活动格会错位；本格的数据本格出）。
+  const [, bumpCursor] = useReducer((n: number) => n + 1, 0);
   const path = (props.params as { path?: string } | undefined)?.path ?? '';
   // 块⑤：改名 retarget 后 path 换新而格 id 照旧——台账注册的 path 访问器现读这颗 ref（⛔ 快照）。
   const pathRef = useRef(path);
@@ -561,12 +564,13 @@ function SourcePanel(props: IDockviewPanelProps) {
         },
       });
       // B1：光标挪动＝状态栏 Ln/Col 的刷新拍（⛔ 轮询）。
-      cursorSub = ed.onDidChangeCursorPosition(() => notifyFocus());
+      // B19：同一拍顺带驱动面包屑符号段跟随（bumpCursor＝格内本地 tick，⛔ 拿全局台账读别格的光标＝错位）。
+      cursorSub = ed.onDidChangeCursorPosition(() => { notifyFocus(); bumpCursor(); });
       // 已存基线＝建格那一刻的版本号（正文刚从盘上读进来＝干净）；内容一动对基线重算 tab 前缀。
       // B6a：同一枪顺带给大纲发刷新拍（⛔ 第二处 onDidChangeModelContent 订阅）。
       const model = ed.getModel();
       savedVersionIdRef.current = model ? model.getVersionId() : null;
-      changeSub = ed.onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); });
+      changeSub = ed.onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); bumpCursor(); });   // B19：内容变＝模块清单变＝符号段同拍换
       syncDirtyTitle();
       // R415／W4 前半→R416 扩全：四颗配置档（`.vv` 三名＋任意目录的层表 `.verilogviz.json`）一开格
       // 就画线，之后每敲 600ms 折一次——⛔ 每键一枪，也⛔ 等用户按保存才发现"我改的这句不会生效"。
@@ -720,8 +724,31 @@ function SourcePanel(props: IDockviewPanelProps) {
   return (
     <div className="vv-source-pane">
       {/* B6b：面包屑（VS Code 编辑器顶的路径段条）——本体住 Breadcrumbs.tsx；path 随改名
-          retarget 现读（段条跟文件走⛔ 快照）。 */}
-      <Breadcrumbs path={path} />
+          retarget 现读（段条跟文件走⛔ 快照）。
+          B19：符号段数据**本格**现算（⛔ workbenchFocus 全局台账——那是活动格的读数，非活动格会错位）：
+          清单＝outlineRowsMemo（本格 model 版本键）；当前符号＝activeSymbolIndex（与大纲节同判据一颗）；
+          跳行＝本格 editor 直操（setPosition＋revealLineInCenter＋回焦——revealLine 台账臂同形）。 */}
+      <Breadcrumbs path={path}
+        symbols={(() => {
+          const m = editorRef.current?.getModel();
+          return m ? outlineRowsMemo(`sym:${pathRef.current}`, m.getVersionId(), m.getValue()) : [];
+        })()}
+        activeSymbol={(() => {
+          const m = editorRef.current?.getModel();
+          const pos = editorRef.current?.getPosition();
+          if (!m || !pos) return null;
+          const rows = outlineRowsMemo(`sym:${pathRef.current}`, m.getVersionId(), m.getValue());
+          const idx = activeSymbolIndex(rows, pos.lineNumber);
+          return idx >= 0 ? rows[idx].name : null;
+        })()}
+        onPickSymbol={(line) => {
+          const e = editorRef.current;
+          if (!e) return;
+          e.focus();
+          e.setPosition({ lineNumber: line, column: 1 });
+          e.revealLineInCenter(line);
+          notifyFocus();
+        }} />
       {/* R367／#202：工具条——「编译并查看电路」把这份源码送上壳内画布格（ideBus 事件，
           单 current 主人开格；⛔ location.href 整页跳拆壳）。Monaco 挂载点不动（hostRef 仍指 .vv-source）。
           R370：先存后编——编译吃的是盘上版本，脏不先存＝静默编旧文（「编译为什么不是我刚改的」

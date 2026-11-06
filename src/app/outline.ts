@@ -44,3 +44,14 @@ export function outlineRowsMemo(path: string, version: number | null, text: stri
   if (version !== null) memo = { path, version, rows };
   return rows;
 }
+
+/** B19：「光标在哪颗模块里」的**唯一**判据（声明序＝文档序：光标行 ≥ 声明行的最后一颗；
+ *  无模块/光标在首颗声明之前＝-1）。OutlineView 跟随高亮与面包屑符号段同调这一颗——
+ *  ⛔ 两处各写一遍「最后一颗 ≤ line」＝判据漂移。 */
+export function activeSymbolIndex(rows: readonly OutlineRow[], line: number): number {
+  let idx = -1;
+  for (let i = 0; i < rows.length; i += 1) {
+    if (rows[i].line <= line) idx = i;
+  }
+  return idx;
+}
