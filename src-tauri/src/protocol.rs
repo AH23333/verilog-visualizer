@@ -10490,6 +10490,7 @@ mod materialize_tests {
             { "id": "s3", "type": "Subcircuit", "celltype": "Gamm" },
             { "id": "g1", "type": "And" },
         ]});
+        fs::create_dir_all(root.join("a")).unwrap();   // 现读补洞：写 a/canvas.djs 前得有 a/（fs::write ⛔ 建父目录——这颗从 34d6514 起就靠运气）
         fs::write(root.join("a/canvas.djs"), serde_json::to_string(&doc).unwrap()).unwrap();
         fs::write(root.join("a/Alpha.djs"), r#"{"cells":[]}"#).unwrap();
         fs::write(root.join("Beta.djs"), r#"{"cells":[]}"#).unwrap();
