@@ -1,0 +1,248 @@
+{
+  "why": "graph.hierarchy（P1-2a·.djs 侧层次树，设计稿 §3.3）内核的成对判据（正本＝shared/graphHierarchy.ts，镜像＝src-tauri/src/protocol.rs 的 graph_hierarchy_reply）：vitest（tests/unit/graphHierarchy.test.ts）与 cargo（graph_hierarchy_fixture_parity）各吃一遍。黄金 .djs＝hier_two.djs（两层正例：HA×2＋FA 嵌 HA）＋hier_shadow.djs（同名 clk 两组/sig 真相连）＋hier_binding.djs（外引缺失＝cellsInside -1）＋half_adder.djs（干净件）。期望值 TS 正本现跑生成＝钉现行语义。",
+  "cases": [
+    {
+      "name": "两层正例：BFS 四行（s1/s2/f1→f1/h1），instanceCount HA=3/FA=1",
+      "tool": "graph.hierarchy",
+      "file": "hier_two.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "entry": "hier_two.djs",
+        "depthCap": 8,
+        "flat": [
+          {
+            "chain": "s1",
+            "instance": "s1",
+            "celltype": "HA",
+            "defSource": "inline",
+            "depth": 1,
+            "cellsInside": 3
+          },
+          {
+            "chain": "s2",
+            "instance": "s2",
+            "celltype": "HA",
+            "defSource": "inline",
+            "depth": 1,
+            "cellsInside": 3
+          },
+          {
+            "chain": "f1",
+            "instance": "f1",
+            "celltype": "FA",
+            "defSource": "inline",
+            "depth": 1,
+            "cellsInside": 4
+          },
+          {
+            "chain": "f1/h1",
+            "instance": "h1",
+            "celltype": "HA",
+            "defSource": "inline",
+            "depth": 2,
+            "cellsInside": 3
+          }
+        ],
+        "instanceCount": {
+          "HA": 3,
+          "FA": 1
+        },
+        "total": 4,
+        "truncated": false,
+        "basis": {
+          "path": "hier_two.djs",
+          "bytes": 3605,
+          "parser": "graph.read+hierarchy/1"
+        },
+        "caveats": [
+          "层次树吃 .djs 原文的 Subcircuit 嵌图；defSource:binding（档内无嵌图的外引部件）＝绑定表不在本内核射程⇒cellsInside 记 -1 如实缺（⛔ 编 0）",
+          "shadowNets 判定＝graph.read full 展开的并查集同组：同名 IO 标签落不同组才报；真相连的同名（经实例端口接上）不报",
+          "重复实例逐颗展开（cellsInside 各自如实），instanceCount 逐颗累计——与 compile.hierarchy 平表同风",
+          "层次深度帽 8；cells 帽 20000／links 帽 40000（与 graph.read 共用）"
+        ]
+      }
+    },
+    {
+      "name": "depth=1 视野：三行＋note 点名 f1 未展开",
+      "tool": "graph.hierarchy",
+      "file": "hier_two.djs",
+      "args": {
+        "depth": 1
+      },
+      "expect": {
+        "ok": true,
+        "entry": "hier_two.djs",
+        "depthCap": 1,
+        "flat": [
+          {
+            "chain": "s1",
+            "instance": "s1",
+            "celltype": "HA",
+            "defSource": "inline",
+            "depth": 1,
+            "cellsInside": 3
+          },
+          {
+            "chain": "s2",
+            "instance": "s2",
+            "celltype": "HA",
+            "defSource": "inline",
+            "depth": 1,
+            "cellsInside": 3
+          },
+          {
+            "chain": "f1",
+            "instance": "f1",
+            "celltype": "FA",
+            "defSource": "inline",
+            "depth": 1,
+            "cellsInside": 4
+          }
+        ],
+        "instanceCount": {
+          "HA": 2,
+          "FA": 1
+        },
+        "total": 3,
+        "truncated": false,
+        "basis": {
+          "path": "hier_two.djs",
+          "bytes": 3605,
+          "parser": "graph.read+hierarchy/1"
+        },
+        "caveats": [
+          "层次树吃 .djs 原文的 Subcircuit 嵌图；defSource:binding（档内无嵌图的外引部件）＝绑定表不在本内核射程⇒cellsInside 记 -1 如实缺（⛔ 编 0）",
+          "shadowNets 判定＝graph.read full 展开的并查集同组：同名 IO 标签落不同组才报；真相连的同名（经实例端口接上）不报",
+          "重复实例逐颗展开（cellsInside 各自如实），instanceCount 逐颗累计——与 compile.hierarchy 平表同风",
+          "层次深度帽 8；cells 帽 20000／links 帽 40000（与 graph.read 共用）"
+        ],
+        "note": "depth=1 视野截断：s1、s2、f1 之下未展开（加深 depth 重打；安全帽 8）"
+      }
+    },
+    {
+      "name": "shadow 档：同名 clk 两组报一条；sig 真相连不报",
+      "tool": "graph.hierarchy",
+      "file": "hier_shadow.djs",
+      "args": {
+        "reportShadowNets": true
+      },
+      "expect": {
+        "ok": true,
+        "entry": "hier_shadow.djs",
+        "depthCap": 8,
+        "flat": [
+          {
+            "chain": "s1",
+            "instance": "s1",
+            "celltype": "D",
+            "defSource": "inline",
+            "depth": 1,
+            "cellsInside": 4
+          }
+        ],
+        "instanceCount": {
+          "D": 1
+        },
+        "total": 1,
+        "truncated": false,
+        "basis": {
+          "path": "hier_shadow.djs",
+          "bytes": 1116,
+          "parser": "graph.read+hierarchy/1"
+        },
+        "caveats": [
+          "层次树吃 .djs 原文的 Subcircuit 嵌图；defSource:binding（档内无嵌图的外引部件）＝绑定表不在本内核射程⇒cellsInside 记 -1 如实缺（⛔ 编 0）",
+          "shadowNets 判定＝graph.read full 展开的并查集同组：同名 IO 标签落不同组才报；真相连的同名（经实例端口接上）不报",
+          "重复实例逐颗展开（cellsInside 各自如实），instanceCount 逐颗累计——与 compile.hierarchy 平表同风",
+          "层次深度帽 8；cells 帽 20000／links 帽 40000（与 graph.read 共用）"
+        ],
+        "shadowNets": [
+          {
+            "name": "clk",
+            "scopes": [
+              "(top)",
+              "s1"
+            ],
+            "note": "同名≠相连：.djs 的 netname 是局部标签（这几处同名落在不同电气组）"
+          }
+        ]
+      }
+    },
+    {
+      "name": "binding 档：defSource:binding＋cellsInside=-1 如实缺",
+      "tool": "graph.hierarchy",
+      "file": "hier_binding.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "entry": "hier_binding.djs",
+        "depthCap": 8,
+        "flat": [
+          {
+            "chain": "s9",
+            "instance": "s9",
+            "celltype": "Ghost",
+            "defSource": "binding",
+            "depth": 1,
+            "cellsInside": -1
+          }
+        ],
+        "instanceCount": {
+          "Ghost": 1
+        },
+        "total": 1,
+        "truncated": false,
+        "basis": {
+          "path": "hier_binding.djs",
+          "bytes": 318,
+          "parser": "graph.read+hierarchy/1"
+        },
+        "caveats": [
+          "层次树吃 .djs 原文的 Subcircuit 嵌图；defSource:binding（档内无嵌图的外引部件）＝绑定表不在本内核射程⇒cellsInside 记 -1 如实缺（⛔ 编 0）",
+          "shadowNets 判定＝graph.read full 展开的并查集同组：同名 IO 标签落不同组才报；真相连的同名（经实例端口接上）不报",
+          "重复实例逐颗展开（cellsInside 各自如实），instanceCount 逐颗累计——与 compile.hierarchy 平表同风",
+          "层次深度帽 8；cells 帽 20000／links 帽 40000（与 graph.read 共用）"
+        ]
+      }
+    },
+    {
+      "name": "干净件 half_adder：flat 空/total=0",
+      "tool": "graph.hierarchy",
+      "file": "half_adder.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "entry": "half_adder.djs",
+        "depthCap": 8,
+        "flat": [],
+        "instanceCount": {},
+        "total": 0,
+        "truncated": false,
+        "basis": {
+          "path": "half_adder.djs",
+          "bytes": 1396,
+          "parser": "graph.read+hierarchy/1"
+        },
+        "caveats": [
+          "层次树吃 .djs 原文的 Subcircuit 嵌图；defSource:binding（档内无嵌图的外引部件）＝绑定表不在本内核射程⇒cellsInside 记 -1 如实缺（⛔ 编 0）",
+          "shadowNets 判定＝graph.read full 展开的并查集同组：同名 IO 标签落不同组才报；真相连的同名（经实例端口接上）不报",
+          "重复实例逐颗展开（cellsInside 各自如实），instanceCount 逐颗累计——与 compile.hierarchy 平表同风",
+          "层次深度帽 8；cells 帽 20000／links 帽 40000（与 graph.read 共用）"
+        ]
+      }
+    },
+    {
+      "name": "反向自证锚：depth 帽外（9）⇒BAD_ARGS 点名",
+      "tool": "graph.hierarchy",
+      "file": "hier_two.djs",
+      "args": {
+        "depth": 9
+      },
+      "expect": {
+        "__error": "GraphBadArgs",
+        "__msg": "graph.hierarchy 的 depth 词表外：9（只收 1..8 的整数，缺省 8）"
+      }
+    }
+  ]
+}

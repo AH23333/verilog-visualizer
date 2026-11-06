@@ -279,6 +279,9 @@
     "host.getConfig": [],
     "graph.drc": [
       "path"
+    ],
+    "graph.hierarchy": [
+      "path"
     ]
   },
   "mcpArgTypes": {
@@ -420,6 +423,11 @@
     "graph.drc": {
       "path": "string",
       "rules": "array"
+    },
+    "graph.hierarchy": {
+      "path": "string",
+      "depth": "number",
+      "reportShadowNets": "boolean"
     },
     "sys.ping": {},
     "sys.readAudit": {

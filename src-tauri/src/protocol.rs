@@ -4464,6 +4464,160 @@ pub(crate) fn graph_drc_reply(path: &str, bytes: usize, text: &str, args: &Value
     }))
 }
 
+/// `graph.hierarchy` 镜像（P1-2a·设计稿 §3.3／内核稿 §6）：.djs 侧 Subcircuit 层次树。
+/// 正本＝shared/graphHierarchy.ts::hierarchyReply；本函数逐格镜像（BFS 平表/instanceCount 逐颗计/
+/// shadowNets 吃 full 展开并查集/binding＝cellsInside -1 如实缺）。对拍＝graphHierarchyFixtures.json。
+pub(crate) fn graph_hierarchy_reply(path: &str, bytes: usize, text: &str, args: &Value) -> Result<Value, GraphFail> {
+    const HIER_DEPTH_CAP: i64 = 8;
+    const CELL_CAP: usize = 20000;
+    const LINK_CAP: usize = 40000;
+    const REPLY_CAP: usize = 65536;
+    let mut depth_cap = HIER_DEPTH_CAP;
+    if let Some(v) = args.get("depth") {
+        let ok = v.as_i64().map(|x| (1..=HIER_DEPTH_CAP).contains(&x)).unwrap_or(false)
+            && v.as_f64().map(|f| f.fract() == 0.0).unwrap_or(false);
+        if !ok {
+            return Err(GraphFail::BadArgs(format!("graph.hierarchy 的 depth 词表外：{}（只收 1..{} 的整数，缺省 {}）", serde_json::to_string(v).unwrap_or_default(), HIER_DEPTH_CAP, HIER_DEPTH_CAP)));
+        }
+        depth_cap = v.as_i64().unwrap();
+    }
+    if let Some(v) = args.get("reportShadowNets") {
+        if !v.is_boolean() {
+            return Err(GraphFail::BadArgs("graph.hierarchy 的 reportShadowNets 只收 boolean（缺省 false）".to_string()));
+        }
+    }
+    let want_shadow = args.get("reportShadowNets").and_then(|v| v.as_bool()).unwrap_or(false);
+
+    // shadow 判定/超帽守卫吃 full 展开图支（verdict 支原样透传）
+    let reply = graph_read_reply(path, bytes, text, Some(&json!("full")), None)?;
+    if reply.get("cells").and_then(|c| c.as_array()).is_none() {
+        return Ok(reply);
+    }
+
+    // 原文 cells 树（数据读取：id/type/celltype/net/subcircuitGraph.cells，⛔ 推导）
+    let doc: Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
+        .map_err(|e| GraphFail::BadArgs(format!("graph.hierarchy 原文解析失败（图支先过的它，这里不该到）：{e}")))?;
+    let root_cells = doc.get("cells").and_then(|c| c.as_array()).cloned().unwrap_or_default();
+
+    let mut flat: Vec<Value> = Vec::new();
+    let mut instance_count = serde_json::Map::new();
+    let mut blocked: Vec<String> = Vec::new();
+    let mut io_tags: Vec<(String, String, String)> = Vec::new();   // (net 名, scope, 端口键)
+    let mut scanned: usize = 0;
+    // BFS 队列：(cells, chain, depth)
+    let mut queue: std::collections::VecDeque<(Vec<Value>, String, i64)> = std::collections::VecDeque::new();
+    queue.push_back((root_cells, String::new(), 0));
+    while let Some((cells, chain, depth)) = queue.pop_front() {
+        for c in &cells {
+            if !c.is_object() { continue; }
+            if c.get("isLink").and_then(|v| v.as_bool()) == Some(true) { continue; }
+            scanned += 1;
+            if scanned > CELL_CAP {
+                return Err(GraphFail::TooLarge(format!("图超帽：层次扫描 cells 破线（帽 {CELL_CAP}）——⛔ 截断冒充全树")));
+            }
+            let id = gstr(c.get("id"));
+            let ty = gstr(c.get("type"));
+            if ty == "Input" || ty == "Output" {
+                let nm = gstr(c.get("net")).trim().to_string();
+                if !nm.is_empty() && !id.is_empty() {
+                    let full_id = if chain.is_empty() { id.clone() } else { format!("{chain}/{id}") };
+                    let port = if ty == "Input" { "out" } else { "in" };
+                    io_tags.push((nm, if chain.is_empty() { "(top)".to_string() } else { chain.clone() }, format!("{full_id}::{port}")));
+                }
+                continue;
+            }
+            if ty != "Subcircuit" { continue; }
+            let ct = gstr(c.get("celltype")).trim().to_string();
+            let my_chain = if chain.is_empty() { id.clone() } else { format!("{chain}/{id}") };
+            let inner = c.get("subcircuitGraph").and_then(|g| g.get("cells")).and_then(|v| v.as_array()).cloned();
+            let row_depth = depth + 1;
+            let (def_source, cells_inside): (&str, i64) = match &inner {
+                Some(arr) => ("inline", arr.iter().filter(|n| n.is_object() && n.get("isLink").and_then(|v| v.as_bool()) != Some(true)).count() as i64),
+                None => ("binding", -1),
+            };
+            flat.push(json!({"chain": my_chain, "instance": id, "celltype": ct, "defSource": def_source, "depth": row_depth, "cellsInside": cells_inside}));
+            instance_count.entry(ct.clone()).and_modify(|e| *e = json!(e.as_i64().unwrap_or(0) + 1)).or_insert(json!(1));
+            if let Some(arr) = inner {
+                if row_depth < depth_cap { queue.push_back((arr, my_chain, row_depth)); } else { blocked.push(my_chain); }
+            }
+        }
+    }
+
+    // shadowNets：同名 IO 标签 ⇄ full 图支并查集组（组 id＝nets 下标）——同名落 ≥2 颗不同组才报
+    let mut shadow_nets: Option<Vec<Value>> = None;
+    if want_shadow {
+        let mut group_of: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+        if let Some(nets) = reply.get("nets").and_then(|n| n.as_array()) {
+            for (i, n) in nets.iter().enumerate() {
+                for m in n.get("members").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+                    group_of.insert(format!("{}::{}", gstr(m.get("cell")), gstr(m.get("port"))), i);
+                }
+            }
+        }
+        // byName 保插入序（两壳对拍的靠山）；组缺席记 usize::MAX（不挤进任何组）
+        let mut by_name: Vec<(String, Vec<usize>)> = Vec::new();
+        let mut scopes_of: Vec<(String, Vec<String>)> = Vec::new();
+        for (nm, scope, key) in &io_tags {
+            let g = group_of.get(key).cloned().unwrap_or(usize::MAX);
+            let gi = by_name.iter().position(|(k, _)| k == nm);
+            match gi {
+                Some(i) => { by_name[i].1.push(g); }
+                None => { by_name.push((nm.clone(), vec![g])); }
+            }
+            let si = scopes_of.iter().position(|(k, _)| k == nm);
+            match si {
+                Some(i) => { if !scopes_of[i].1.contains(scope) { scopes_of[i].1.push(scope.clone()); } }
+                None => { scopes_of.push((nm.clone(), vec![scope.clone()])); }
+            }
+        }
+        let mut rows: Vec<(String, Vec<String>)> = Vec::new();
+        for (nm, groups) in &by_name {
+            let uniq: std::collections::HashSet<usize> = groups.iter().cloned().collect();
+            if uniq.len() > 1 {
+                let mut sc = scopes_of.iter().find(|(k, _)| k == nm).map(|(_, v)| v.clone()).unwrap_or_default();
+                sc.sort();
+                rows.push((nm.clone(), sc));
+            }
+        }
+        rows.sort_by(|a, b| a.0.cmp(&b.0));
+        shadow_nets = Some(rows.into_iter().map(|(nm, sc)| json!({"name": nm, "scopes": sc, "note": "同名≠相连：.djs 的 netname 是局部标签（这几处同名落在不同电气组）"})).collect());
+    }
+
+    let total = flat.len();
+    let mut out = json!({
+        "ok": true, "entry": path, "depthCap": depth_cap, "flat": flat, "instanceCount": instance_count,
+        "total": total, "truncated": false,
+        "basis": {"path": path, "bytes": bytes, "parser": "graph.read+hierarchy/1"},
+        "caveats": [
+            "层次树吃 .djs 原文的 Subcircuit 嵌图；defSource:binding（档内无嵌图的外引部件）＝绑定表不在本内核射程⇒cellsInside 记 -1 如实缺（⛔ 编 0）",
+            "shadowNets 判定＝graph.read full 展开的并查集同组：同名 IO 标签落不同组才报；真相连的同名（经实例端口接上）不报",
+            "重复实例逐颗展开（cellsInside 各自如实），instanceCount 逐颗累计——与 compile.hierarchy 平表同风",
+            format!("层次深度帽 {HIER_DEPTH_CAP}；cells 帽 {CELL_CAP}／links 帽 {LINK_CAP}（与 graph.read 共用）"),
+        ],
+    });
+    if let Some(sn) = shadow_nets { out["shadowNets"] = json!(sn); }
+    if !blocked.is_empty() {
+        out["note"] = json!(format!("depth={} 视野截断：{} 之下未展开（加深 depth 重打；安全帽 {}）", depth_cap, blocked.join("、"), HIER_DEPTH_CAP));
+    }
+    // 回包 64KB 帽：减半留头再逐颗退（与 TS 同式——量的是「盖上候选 flat 的那一份」）
+    let bytes_of = |v: &Value| -> usize { serde_json::to_string(v).unwrap_or_default().len() };
+    if bytes_of(&out) > REPLY_CAP {
+        out["truncated"] = json!(true);
+        let prior = out.get("note").and_then(|n| n.as_str()).map(|s| format!("{s}；")).unwrap_or_default();
+        out["note"] = json!(format!("{prior}按 64KB 帽截断 flat（截前 {total} 行——⛔ 把截断当全树；收敛 depth 重打）"));
+        let mut rows: Vec<Value> = out["flat"].as_array().cloned().unwrap_or_default();
+        let measure = |rows: &[Value], out: &Value| -> usize {
+            let mut o = out.clone();
+            o["flat"] = json!(rows);
+            bytes_of(&o)
+        };
+        while rows.len() > 1 && measure(&rows, &out) > REPLY_CAP { rows.truncate((rows.len() + 1) / 2); }
+        while measure(&rows, &out) > REPLY_CAP && !rows.is_empty() { rows.pop(); }
+        out["flat"] = json!(rows);
+    }
+    Ok(out)
+}
+
 
 /// `shared/compileClosure.normalizeRel` 镜像：`a/./b`、`a/../b`、反斜杠 → 干净的 '/' 相对名。
 fn normalize_rel(p: &str) -> String {
@@ -9729,6 +9883,37 @@ mod materialize_tests {
                 .unwrap_or_else(|_| panic!("黄金档 {file} 读不到 · {name}"));
             let text = String::from_utf8_lossy(&raw);
             let got = graph_drc_reply(file, raw.len(), &text, &c["args"]);
+            if let Some(err_name) = c["expect"].get("__error").and_then(|v| v.as_str()) {
+                match got {
+                    Err(GraphFail::BadArgs(m)) => assert_eq!(err_name, "GraphBadArgs", "{name}：拒单侧该抛 BadArgs（{m}）"),
+                    other => panic!("{name}：夹具说该抛 {err_name}，实际 Ok/别支：{}", serde_json::to_string(&other.ok()).unwrap_or_default().chars().take(120).collect::<String>()),
+                }
+            } else {
+                let got = got.unwrap_or_else(|e| panic!("{name}：内核抛拒单（夹具案不该有）: {e:?}"));
+                assert_eq!(got, c["expect"], "回包逐格对拍 · {name}（语义漂了＝改一边没改另一边）");
+            }
+        }
+    }
+
+    /// P1-2a：graph.hierarchy 的成对判据——同一份 shared/graphHierarchyFixtures.json（TS 正本现跑生成），
+    /// 与 vitest graphHierarchy.test.ts 各吃一遍。与上面那颗同构，另册（层次树直读原文嵌图＋shadow 吃 full 图支）。
+    #[test]
+    fn graph_hierarchy_fixture_parity() {
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let fx: Value = serde_json::from_str(&fs::read_to_string(base.join("shared/graphHierarchyFixtures.json"))
+            .expect("读不到 shared/graphHierarchyFixtures.json（改路径要同步改这里）")).expect("graphHierarchyFixtures.json ⛔ 是合法 json");
+        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+        assert!(cases.len() >= 5, "夹具一颗都没有＝这臂空跑");
+        for c in cases {
+            let name = c["name"].as_str().unwrap_or("?");
+            let tool = c["tool"].as_str().unwrap_or("");
+            assert_eq!(tool, "graph.hierarchy", "{name}：本册只收 graph.hierarchy");
+            let file = c["file"].as_str().unwrap();
+            let dir = if base.join("tests/golden/graph-analysis").join(file).exists() { "graph-analysis" } else { "graph-read" };
+            let raw = fs::read(base.join("tests/golden").join(dir).join(file))
+                .unwrap_or_else(|_| panic!("黄金档 {file} 读不到 · {name}"));
+            let text = String::from_utf8_lossy(&raw);
+            let got = graph_hierarchy_reply(file, raw.len(), &text, &c["args"]);
             if let Some(err_name) = c["expect"].get("__error").and_then(|v| v.as_str()) {
                 match got {
                     Err(GraphFail::BadArgs(m)) => assert_eq!(err_name, "GraphBadArgs", "{name}：拒单侧该抛 BadArgs（{m}）"),

@@ -1,0 +1,1 @@
+{"cells":[{"id":"in_a","type":"Input","bits":1,"net":"a","order":0,"position":{"x":10,"y":10}},{"id":"s9","type":"Subcircuit","celltype":"Ghost","bits":1,"position":{"x":120,"y":10}},{"id":"w1","type":"Wire","bits":1,"isLink":true,"source":{"id":"in_a","port":"out"},"target":{"id":"s9","port":"in1"},"netname":"a"}]}

@@ -34,6 +34,7 @@ import { isExcludedDirName } from '../../shared/projectScan';   // res.searchPro
 import { graphReadReply, verdictBranch as graphVerdictBranch, GraphTooLarge, GraphBadArgs } from '../../shared/graphModel';   // graph.read 内核（两壳同一颗主人；桌面镜像＝protocol::graph_read_reply）
 import { coneReply, loopsReply, pathsReply } from '../../shared/graphAnalysis';   // graph.cone／graph.loops／graph.paths 内核（P0-2；桌面镜像＝protocol::graph_cone_reply/graph_loops_reply/graph_paths_reply）
 import { drcReply } from '../../shared/graphDrc';   // graph.drc 内核（P1-1a；桌面镜像＝protocol::graph_drc_reply）
+import { hierarchyReply } from '../../shared/graphHierarchy';   // graph.hierarchy 内核（P1-2a；桌面镜像＝protocol::graph_hierarchy_reply）
 import { gateProbe } from '../../shared/apiProbe';   // R200／#146：闸前预演的判据主人（桌面桥 `sys.describeTool` 吃同一张成对夹具）
 import { t, tSchema } from './i18n';   // i18n：运行时错误串直译；注册表元数据存中文、渲染层 t(动态)（I18N_DESIGN §二）
 import { grantsSnapshot } from './apiGrants';
@@ -641,6 +642,38 @@ export function registerDomainTools(): void {
         return drcReply(rel, raw.byteLength, new TextDecoder().decode(raw), a);
       } catch (e) {
         if (e instanceof GraphBadArgs) throw new ToolError('BAD_ARGS', e.message, '', 'rules 的词表见 sys.describeTool graph.drc 的卡');
+        throw e;
+      }
+    },
+  });
+
+  /* ============ 2026-11-06 P1-2a：graph.hierarchy（设计稿 §3.3·.djs 侧层次树） ============ */
+  registerTool({
+    id: 'graph.hierarchy', title: '.djs 层次树（Subcircuit 递归）',
+    description: '吃 .djs 展开 Subcircuit 递归树成平表：{chain（父/实例，与 compile.hierarchy 同形）、instance、celltype、defSource:inline|binding、depth、cellsInside}；instanceCount 按 celltype 逐颗累计（重复实例逐颗展开）。reportShadowNets:true＝跨层同名 IO 标签对账：同名但落在不同并查集组（同名≠相连——netname 是局部标签）逐条列出。defSource:binding（档内无嵌图的外引部件）＝绑定表不在内核射程⇒cellsInside 记 -1 如实缺。深度帽 8（depth 词表 1..8）；cells/links 帽与 graph.read 共用；回包 64KB 二分截。幂等只读。'
+      + '内核＝shared/graphHierarchy.ts（嵌图树直读原文；shadow 同组判定吃 graph.read full 展开图支——并查集一份主人；桌面镜像＝protocol::graph_hierarchy_reply）。黄金样例 hier_two.djs（两层）/hier_shadow.djs（同名对账）/hier_binding.djs（外引缺失）。'
+      + '拒单：depth 帽外或 reportShadowNets 非 boolean＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。',
+    schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: '根相对 .djs' },
+        depth: { type: 'number', description: '展开深度（1..8，缺省 8＝安全帽）；帽外 BAD_ARGS' },
+        reportShadowNets: { type: 'boolean', description: 'true＝带 shadowNets 跨层同名对账（缺省 false）' },
+      },
+      required: ['path'],
+    },
+    handler: async (ctx, a) => {
+      const rel = relOrBadArgs(String(a.path));
+      if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'graph.hierarchy 只收 .djs（沙盒电路档）；源码级实例树走 compile.hierarchy，其他文本走 res.readProjectFile');
+      const root = projectRoot(ctx);
+      let raw: Uint8Array;
+      try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
+      catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
+      try {
+        return hierarchyReply(rel, raw.byteLength, new TextDecoder().decode(raw), a);
+      } catch (e) {
+        if (e instanceof GraphBadArgs) throw new ToolError('BAD_ARGS', e.message, '', 'depth/reportShadowNets 的词表见 sys.describeTool graph.hierarchy 的卡');
+        if (e instanceof GraphTooLarge) throw new ToolError('TOO_LARGE', e.message, '', '图太大：收敛 depth 或先精简；帽值＝设计稿 §3.3（深度 8／cells 20000）');
         throw e;
       }
     },

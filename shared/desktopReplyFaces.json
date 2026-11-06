@@ -1114,6 +1114,37 @@
         "total"
       ],
       "note": "P1-1a（2026-11-06，设计稿 §3.2）：文件域 DRC 连线层七规则——内核 graphDrc.ts × 镜像 graph_drc_reply；两翼同种子（mini.djs 干净件 issues 空＝成功支；七病案在 graphDrcFixtures 里钉）"
+    },
+    {
+      "id": "graph.hierarchy",
+      "how": "bridge",
+      "args": {
+        "path": "hier.djs"
+      },
+      "seed": [
+        {
+          "rel": "hier.djs",
+          "text": "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"s1\",\"type\":\"Subcircuit\",\"celltype\":\"HA\",\"bits\":1,\"position\":{\"x\":120,\"y\":10},\"subcircuitGraph\":{\"cells\":[{\"id\":\"in_x\",\"type\":\"Input\",\"bits\":1,\"net\":\"x\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"xor1\",\"type\":\"Xor\",\"bits\":1,\"inputs\":2,\"position\":{\"x\":80,\"y\":10}},{\"id\":\"out_s\",\"type\":\"Output\",\"bits\":1,\"net\":\"s\",\"order\":1,\"position\":{\"x\":160,\"y\":10}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_x\",\"port\":\"out\"},\"target\":{\"id\":\"xor1\",\"port\":\"in1\"}},{\"id\":\"w2\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"xor1\",\"port\":\"out\"},\"target\":{\"id\":\"out_s\",\"port\":\"in\"},\"netname\":\"s\"}]}},{\"id\":\"w_a\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"s1\",\"port\":\"x\"},\"netname\":\"a\"}]}"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "basis",
+        "caveats",
+        "depthCap",
+        "entry",
+        "flat",
+        "instanceCount",
+        "ok",
+        "total",
+        "truncated"
+      ],
+      "note": "P1-2a（2026-11-06，设计稿 §3.3）：.djs 侧层次树——内核 graphHierarchy.ts × 镜像 graph_hierarchy_reply；两翼同种子（hier.djs 一颗 HA 实例＝成功支 flat 一行；两层/同名对账/外引缺失案在 graphHierarchyFixtures 里钉）"
     }
   ],
   "extras": [
