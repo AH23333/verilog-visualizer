@@ -399,6 +399,35 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
       __setApprovalTimeoutForTest(null);   // ⛔ 连坐邻格（540s 台架等不起）
     }
   });
+  it('E3 junction 绕过路径分域（P1-③ 扩展壳对齐桌面）：根内 junction 指根外已存在目标＝按真路径重判（字面时代直放＝两壳分岔）；灾难级目标⇒BAD_ARGS⛔ 进三选一', async () => {
+    if (process.platform !== 'win32') return;   // 与桌面 cargo 格 #[cfg(windows)] 同款守护
+    const tmp = fs.realpathSync(os.tmpdir());
+    const tag = `vv-e3-${process.pid}-${Date.now()}`;
+    const outDir = path.join(tmp, `${tag}-out`);        // 工程外的真目标
+    const rootDir = path.join(tmp, `${tag}-root`);      // 工程根（真盘——realpathSync 走真 fs，stub 内存 fs 管不着这颗判定）
+    fs.mkdirSync(outDir, { recursive: true });
+    fs.mkdirSync(rootDir, { recursive: true });
+    fs.symlinkSync(outDir, path.join(rootDir, 'linkdir'), 'junction');
+    try {
+      vscode.resetMachine({ workspaceFolders: [{ uri: vscode.Uri.file(rootDir), name: 'p', index: 0 }] });
+      // 判域结果只看闸面（写盘走 stub 内存件＝不真落）：字面 linkdir 在根内，旧形直放＝分岔本体
+      const r = await line({ id: 52, tool: 'fs.createFile', args: { dir: 'linkdir', name: 'x.v' } });
+      expect(r.ok, `根内 junction 指根外竟直放（字面判域被绕过）：${JSON.stringify(r)}`).toBe(false);
+      expect(r.code, 'ask 档工程外＝弹卡无人点＝拒（与桌面同一下落）').toBe('NOT_APPROVED');
+      expect(vscode.state.warnMessages.join('\n'), '弹卡要念真下落（canon 换的 rel）').toContain('工程外');
+      // 灾难级：junction 指 Windows 目录 ⇒ BAD_ARGS（⛔ 进三选一——弹了＝允许票能开到灾难级）
+      const winDir = String(process.env.SystemRoot || 'C:/Windows');
+      fs.rmSync(path.join(rootDir, 'linkdir'), { force: true });
+      fs.symlinkSync(winDir, path.join(rootDir, 'linkdir'), 'junction');
+      const r2 = await line({ id: 53, tool: 'fs.createFile', args: { dir: 'linkdir', name: 'y.v' } });
+      expect(r2.ok).toBe(false);
+      expect(r2.code, 'junction 指灾难级＝BAD_ARGS 当场拒').toBe('BAD_ARGS');
+      expect(String(r2.message)).toContain('灾难级');
+    } finally {
+      fs.rmSync(rootDir, { recursive: true, force: true });
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('R267／#184：发进包里的那颗桥，对"读不懂的一行"必须说话（旧形＝catch{continue}・客户端干等到自己的超时）', () => {

@@ -30,6 +30,7 @@ import { rollbackNoteOf, targetNoteOf } from '../../shared/rollbackFacts';   // 
 import { rootRel } from './verilogDomain';   // argUriScoped 的工程内/外判据主人（⛔ 第二份 path.relative）
 import { projectRoot } from './projectRootDomain';   // R434：同一颗根（⛔ 从 `./dispatch` 拉静态边＝成环，主人搬进这颗叶子档）
 import * as os from 'os';   // argUriScoped 的灾难黑名单：主目录根现算
+import * as nodeFs from 'node:fs';   // argUriScopeOf 的 junction 半步：realpathSync（vscode.workspace.fs 无 realpath API）
 import { t } from './i18n';
 
 export type ToolSurface = 'ui' | 'rpc' | 'mcp' | 'cli';
@@ -455,7 +456,25 @@ export function argUriScopeOf(v: unknown, root: vscode.Uri): ScopedUri {
   const uri = argUri(v, root);
   const rel = rootRel(root, uri);
   const outside = rel.startsWith('..') || rel.startsWith('/') || /^[a-zA-Z]:/.test(rel);
-  return { uri, outside, rel, disaster: outside ? disasterDirOf(uri.fsPath) : undefined };
+  const scope: ScopedUri = { uri, outside, rel, disaster: outside ? disasterDirOf(uri.fsPath) : undefined };
+  // P1-③ 扩展壳对齐（桌面 mcpserver.rs::scope_of 同款半步）：字面判工程内 ∧ 已在盘上 ⇒ 按**真路径**重判——
+  // junction/symlink 指向根外的已存在目标，字面判域会被绕过（「link/x」看着在根内，写下去真落在根外）。
+  // ⚠ `uri` 保留**字面路径**（臂的操作对象＝链接本体——canonical 化它会把 rename/delete 打到目标身上）；
+  //   只有 outside/disaster/rel 换真路径（rel 进弹卡/记账——说的是真下落）。写面（目标不在盘上）＝无处
+  //   realpath＝catch 保持现判据（与桌面同半步）。从放行变拒的一族＝根内链接指向根外的已存在目标（在册保守边）。
+  if (!scope.outside) {
+    try {
+      const canon = nodeFs.realpathSync(uri.fsPath).replace(/\\/g, '/');
+      const rootn = root.fsPath.replace(/\\/g, '/').replace(/\/+$/, '');
+      const underRoot = canon.length > rootn.length && canon.slice(0, rootn.length).toLowerCase() === rootn.toLowerCase() && canon[rootn.length] === '/';
+      if (canon.toLowerCase() !== rootn.toLowerCase() && !underRoot) {
+        scope.outside = true;
+        scope.rel = canon;
+        scope.disaster = disasterDirOf(canon);
+      }
+    } catch { /* 目标不在盘上（写面常态）／读不到＝保持现判据——与桌面「已在盘上才重判」同半步 */ }
+  }
+  return scope;
 }
 
 /** 灾难级黑名单拒（唯一文案主人）：ask/auto 档命中即 BAD_ARGS；full 档不拦（用户原话「完全无限制」）。
