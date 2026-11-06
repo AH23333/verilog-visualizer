@@ -63,6 +63,8 @@ import MruOverlay from './MruOverlay';
 import { isDoubleEsc, readZenPref, writeZenPref } from './zenMode';
 // UI 拉齐批 B12：Explorer 自动 reveal 活动文件——格 → rel 纯算子住 explorerReveal.ts（树侧编排住 UnifiedTree）。
 import { revealTargetOfPanel } from './explorerReveal';
+// UI 拉齐批 B16：关闭命令族（关闭其他/右侧/全部）——组界定/快照/守卫收口住 closePanels.ts（TabMenu 同主人）。
+import { othersOfGroup, rightOfGroup, allPanels, closePanelsWithGuard } from './closePanels';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
 import SettingsPanel from '../canvas/SettingsPanel';
@@ -1371,6 +1373,21 @@ export default function IdeShell() {
     focusPreviousPart: () => focusNextPart(true),
     // B11：view.zenMode——toggle 与 Esc Esc 手势同主人（进出都这颗）。
     toggleZen: () => setZen((v) => !v),
+    // B16：关闭命令族——活动格为锚（无活动格＝诚实拒⛔ 静默；组界定/快照/守卫住 closePanels.ts）。
+    closeOtherEditors: () => {
+      const ap = api?.activePanel;
+      if (!api || !ap) { showNotice(t('没有活动编辑器。'), { severity: 'warn' }); return; }
+      closePanelsWithGuard(api, othersOfGroup(ap));
+    },
+    closeEditorsToTheRight: () => {
+      const ap = api?.activePanel;
+      if (!api || !ap) { showNotice(t('没有活动编辑器。'), { severity: 'warn' }); return; }
+      closePanelsWithGuard(api, rightOfGroup(ap));
+    },
+    closeAllEditors: () => {
+      if (!api) { showNotice(t('没有活动编辑器。'), { severity: 'warn' }); return; }
+      closePanelsWithGuard(api, allPanels(api));
+    },
     canvasCmd: dispatchCanvasCmd,
     openPalette,
     openSettings: () => setSettingsOpen(true),

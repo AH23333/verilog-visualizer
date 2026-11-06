@@ -1143,6 +1143,12 @@ export const EN: Record<string, string> = {
   '没有匹配「{q}」的设置。': 'No settings match "{q}".',
   '恢复默认（{def}）': 'Reset to default ({def})',
 
+  // ===== UI 拉齐批 B16：关闭命令族 =====
+  '关闭其他编辑器': 'Close Other Editors',
+  '关闭右侧编辑器': 'Close Editors to the Right',
+  '关闭所有编辑器': 'Close All Editors',
+  '没有活动编辑器。': 'No active editor.',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

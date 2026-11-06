@@ -89,6 +89,26 @@ export const IDE_COMMANDS: CommandDef[] = [
     keybinding: { base: 'Mod+W' },
     run: (ctx) => ctx.closeActivePanel(),
   },
+  // ── B16：关闭命令族（活动格为锚；与 TabMenu 右键项同一颗主人 closePanels.ts——⛔ 两份实现。
+  //    键位照 VS Code 原样：「关闭其他/右侧」无默认键、「全部关闭」是 Ctrl+K W 的 chord＝不支持，诚实不挂）──
+  {
+    id: 'workbench.closeOtherEditors',
+    title: () => t('关闭其他编辑器'),
+    category: () => t('视图'),
+    run: (ctx) => ctx.closeOtherEditors(),
+  },
+  {
+    id: 'workbench.closeEditorsToTheRight',
+    title: () => t('关闭右侧编辑器'),
+    category: () => t('视图'),
+    run: (ctx) => ctx.closeEditorsToTheRight(),
+  },
+  {
+    id: 'workbench.closeAllEditors',
+    title: () => t('关闭所有编辑器'),
+    category: () => t('视图'),
+    run: (ctx) => ctx.closeAllEditors(),
+  },
   {
     id: 'view.theme',
     title: () => t('切换主题'),

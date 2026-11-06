@@ -34,6 +34,8 @@ import type { DockviewApi } from 'dockview-react';
 import ContextMenu, { type ContextMenuItem } from '../components/ContextMenu';
 import { t } from '../i18n';
 import { closePanelsGuarded } from './closeGuard';
+// B16：关闭族共享主人（命令注册表同调——⛔ 这里再养一份组界定/快照实现）。
+import { othersOfGroup, rightOfGroup, allPanels, closePanelsWithGuard } from './closePanels';
 // B5a：复制路径/复制相对路径——写板与绝对拼接都复用 ExplorerOps 同一颗（⛔ 第二份写法）。
 import { absPath, copyText } from './ExplorerOps';
 import { showNotice } from './notice';
@@ -119,10 +121,8 @@ export default function TabMenu({ api, containerRef, projectRoot }: {
   const panel = menu ? api?.getPanel(menu.panelId) : undefined;
   let items: ContextMenuItem[] = [];
   if (menu && panel && api) {
-    // group 界定：以**这个 tab 所在 group**为界（IDockviewPanel.group.panels，tab 顺序数组）。
-    const idx = panel.group.panels.indexOf(panel);
-    const others = panel.group.panels.filter((p) => p !== panel);
-    const right = panel.group.panels.slice(idx + 1);
+    // B16：组界定与快照算子上提 closePanels（命令注册表同调一颗——本菜单只算「右侧有没有」的禁用态）。
+    const right = rightOfGroup(panel);
     // B5a：复制路径族的路径真源（⛔ 每颗各算一遍）。
     const rel = panelRelPath(panel);
     items = [
@@ -132,14 +132,14 @@ export default function TabMenu({ api, containerRef, projectRoot }: {
       { id: 'tab-close', label: t('关闭'), action: () => { void closePanelsGuarded([panel], () => panel.api.close()); } },
       // 关闭其他：同 group 其余全关（⛔ 把别的 group 的格也关了）。仅剩一格时 no-op 不禁用——
       // VS Code/dockview 内建同款（dist buildBuiltInTabItem 的 closeOthers 无 disabled 分支）。
-      { id: 'tab-close-others', label: t('关闭其他'), action: () => { void closePanelsGuarded(others, (p) => api.getPanel(p.id)?.api.close()); } },
+      { id: 'tab-close-others', label: t('关闭其他'), action: () => closePanelsWithGuard(api, othersOfGroup(panel)) },
       // 关闭右侧：同 group 该 tab 右侧全关。无右侧 tab＝**禁用不隐藏**——VS Code 与 dockview 内建
       // closeRight 同款（dist：index >= group.panels.length - 1 时 disabled）：菜单形状稳定，
       // 隐藏＝每次右键菜单项跳位（肌肉记忆炸）；灰着＝看得见够不着，语义诚实。
-      { id: 'tab-close-right', label: t('关闭右侧'), disabled: idx === -1 || right.length === 0, action: () => { void closePanelsGuarded(right, (p) => api.getPanel(p.id)?.api.close()); } },
+      { id: 'tab-close-right', label: t('关闭右侧'), disabled: right.length === 0, action: () => closePanelsWithGuard(api, right) },
       // 全部关闭：全窗**所有** panel（api.panels 跨 group 含浮动组）——⛔ 误用 group.panels（那
-      // 是内建 'closeAll' 的语义，只关本组）。展开快照再逐格关（边遍历边关＝数组变形）。
-      { id: 'tab-close-all', label: t('全部关闭'), action: () => { void closePanelsGuarded([...api.panels], (p) => api.getPanel(p.id)?.api.close()); } },
+      // 是内建 'closeAll' 的语义，只关本组）。
+      { id: 'tab-close-all', label: t('全部关闭'), action: () => closePanelsWithGuard(api, allPanels(api)) },
       // B5a：复制路径族（VS Code tab 菜单的「这东西在盘上哪儿」段——sep 后两颗；无路径格＝禁用不隐藏）。
       // 写板失败/工程根缺席＝toast 照实说（⛔ 静默装成功）；成功静默（VS Code 同款⛔ 弹回执刷存在感）。
       { label: '---' },

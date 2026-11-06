@@ -84,6 +84,12 @@ export interface CommandContext {
   focusPreviousPart(): void;
   /** B11：view.zenMode——切换禅模式（布局级收四区 chrome；Esc Esc 手势同主人）。 */
   toggleZen(): void;
+  /** B16：workbench.closeOtherEditors——关闭其他编辑器（活动格所在组为界）。 */
+  closeOtherEditors(): void;
+  /** B16：workbench.closeEditorsToTheRight——关闭右侧编辑器（活动格所在组为界）。 */
+  closeEditorsToTheRight(): void;
+  /** B16：workbench.closeAllEditors——关闭所有编辑器（全窗跨组）。 */
+  closeAllEditors(): void;
   canvasCmd(cmd: CanvasCmd): void;
   openPalette(mode: PaletteMode): void;
   openSettings(): void;

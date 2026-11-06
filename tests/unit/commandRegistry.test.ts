@@ -59,6 +59,9 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     focusNextPart: rec('focusNextPart'),             // B8a：F6 正向
     focusPreviousPart: rec('focusPreviousPart'),     // B8a：Shift+F6 反向
     toggleZen: rec('toggleZen'),                     // B11：view.zenMode
+    closeOtherEditors: rec('closeOtherEditors'),         // B16：关闭其他
+    closeEditorsToTheRight: rec('closeEditorsToTheRight'),   // B16：关闭右侧
+    closeAllEditors: rec('closeAllEditors'),             // B16：全部关闭
     canvasCmd: () => undefined, openPalette: () => undefined, openSettings: rec('openSettings'),
     openKeybindings: rec('openKeybindings'),           // B9：workbench.openKeyboardShortcuts
     windowControl: () => undefined,
