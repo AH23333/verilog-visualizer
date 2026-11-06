@@ -367,6 +367,13 @@ fn schema_graph_cone() -> Value {
     } })   // R226／#123：required:["path","from"] 归名册（apiRequired.json mcp 段；direction 有缺省⇒⛔ 必填）
 }
 
+fn schema_graph_loops() -> Value {
+    json!({ "type": "object", "properties": {
+        "path": { "type": "string", "description": "根相对 .djs" },
+        "crossHierarchy": { "type": "boolean", "description": "缺省 false＝不穿透子电路（跨层环漏报，caveats 写明）；true＝expand full" },
+    } })   // R226／#123：required:["path"] 归名册
+}
+
 fn schema_materialize() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对文档路径（.djs＝同目录/根同名打分，.v＝依赖闭包）" }
@@ -735,6 +742,19 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         side_effects: "none",
         requires_approval: false,
         schema: schema_graph_cone,
+    },
+    DesktopTool {
+        // 2026-11-06 P0-2 块C（设计稿 §3.2）：组合环检测。内核＝shared/graphAnalysis.ts::loopsReply
+        // （断边词表＝时序穿越边⛔ 进组合子图；迭代 Tarjan SCC，尺寸>1＝环）。镜像＝protocol::graph_loops_reply；
+        // 对拍同一份 graphAnalysisFixtures.json（loop_and 互馈环／dff_loop 断边反件／half_adder 无环正件）。
+        id: "graph.loops",
+        title: "组合环检测",
+        description: "查电气组合环（信号无寄存器打转——仿真震荡/multiple sources 的头号嫌犯）：断边词表（Dff 的 in→out 穿越断）后的组合子图上跑 Tarjan SCC，尺寸>1 即环。与 findPartCycle（部件引用环）不同族。幂等只读。⚠ caveats 如实交代：经 Memory 异步读的人工反馈环按断边表处理；跨 Subcircuit 的环缺省漏报（crossHierarchy:true 穿透）。",
+        returns: "ok:true, path:string, loops:{sccId:number,cells:string[],netNames:string[],size:number}[], total:number, basis:{path:string,bytes:number,parser:string}, caveats:string[], +note:string",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_graph_loops,
     },
     DesktopTool {
         // 2026-11-04 §2.3 第二梯队 1/13（写面首颗）。实体＝protocol::circuits_toggle_at——
@@ -2650,6 +2670,29 @@ fn graph_cone_json(root: &Path, args: &Value) -> Result<Value, (String, String)>
         })
 }
 
+/// `graph.loops` 臂（P0-2 块C）：判序与 graph.read/graph.cone 同族。
+fn graph_loops_json(root: &Path, args: &Value) -> Result<Value, (String, String)> {
+    let rel = crate::protocol::api_rel(args.get("path").and_then(|v| v.as_str()).unwrap_or(""))
+        .map_err(|e| ("BAD_ARGS".to_string(), e))?;
+    if !rel.to_lowercase().ends_with(".djs") {
+        return Ok(json!({ "path": rel, "verdict": "BAD_EXT",
+            "hint": "graph.loops 只收 .djs（沙盒电路档）；.v 的解析走 res.parseFile，其他文本走 res.readProjectFile" }));
+    }
+    let raw = match std::fs::read(root.join(&rel)) {
+        Ok(b) => b,
+        Err(_) => {
+            return Ok(json!({ "path": rel, "verdict": "NOT_FOUND",
+                "hint": format!("读不到「{rel}」——路径按根相对给；res.listSandbox 可列真名") }));
+        }
+    };
+    let text = String::from_utf8_lossy(&raw);
+    crate::protocol::graph_loops_reply(&rel, raw.len(), &text, args)
+        .map_err(|e| match e {
+            crate::protocol::GraphFail::TooLarge(m) => ("TOO_LARGE".to_string(), crate::protocol::errf("TOO_LARGE", m)),
+            crate::protocol::GraphFail::BadArgs(m) => ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m)),
+        })
+}
+
 /// JSON 回包的 UTF-8 字节数（＝TS 侧 `jsonUtf8Bytes(JSON.stringify(...))` 同义——键序⛔ 影响长度）。
 /// compile.hierarchy 64KB／project.doctor 128KB／res.parseFile 256KB 三顶帽共用这一颗（⛔ 再数 UTF-16 位）。
 fn json_bytes(v: &Value) -> usize {
@@ -3103,6 +3146,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         "res.parseFile" => res_parse_file(root, &args),
         "graph.read" => graph_read_json(root, &args),
         "graph.cone" => graph_cone_json(root, &args),
+        "graph.loops" => graph_loops_json(root, &args),
         "compile.closure" => compile_closure_json(root, &args),
         "bindings.explain" => bindings_explain_json(root, &args),
         "bindings.audit" => bindings_audit_json(root, &args),
@@ -4273,7 +4317,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 41, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder；10/13 第 37 颗 fs.createFile；11/13 第 38 颗 fs.createFolder；12/13 第 39 颗 fs.import；13/13 第 40 颗 compile.compileAndShow；2026-11-06 P0-2 块A 第 41 颗 graph.cone（设计稿 §3.1 扇入/扇出锥——两壳同臂）");
+        assert_eq!(tools.len(), 42, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder；10/13 第 37 颗 fs.createFile；11/13 第 38 颗 fs.createFolder；12/13 第 39 颗 fs.import；13/13 第 40 颗 compile.compileAndShow；2026-11-06 P0-2 块A 第 41 颗 graph.cone（设计稿 §3.1 扇入/扇出锥——两壳同臂）；块C 第 42 颗 graph.loops（§3.2 组合环检测——两壳同臂）");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -5371,7 +5415,7 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&base);
         // 非空正件（名册 341 族：恒真的判据要问"什么输入让它响"）
-        assert_eq!(fired_normal, 37, "正常枪＝41 − host.* 四颗 AppHandle 绑定（名册排除）");
+        assert_eq!(fired_normal, 38, "正常枪＝42 − host.* 四颗 AppHandle 绑定（名册排除）");
         assert!(fired_badtype >= 30, "类型枪覆盖率塌了: {fired_badtype}");
         assert!(fired_missing >= 15, "必填枪覆盖率塌了: {fired_missing}");
         assert_eq!(fired_outside, 8, "工程外枪＝outside_targets_of 在册颗数（rename/move/delete/import/duplicateFile/duplicateFolder/createFile/createFolder）");
@@ -6208,7 +6252,7 @@ mod tests {
     fn registry_read_write_split_is_measured_not_narrated() {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
-        assert_eq!(read, 21, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋graph.read；2026-11-06 P0-2 块A：＋graph.cone——扇入/扇出锥，agent 答『改这颗影响谁』的读面首颗）");
+        assert_eq!(read, 22, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋graph.read；2026-11-06 P0-2 块A：＋graph.cone——扇入/扇出锥，agent 答『改这颗影响谁』的读面首颗；块C：＋graph.loops——组合环检测，仿真震荡/multiple sources 的头号嫌犯直查）");
         assert_eq!(write, 20, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-6/13：＋circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13：＋fs.duplicateFolder；10/13：＋fs.createFile；11/13：＋fs.createFolder；12/13：＋fs.import；13/13：＋compile.compileAndShow）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
@@ -6921,7 +6965,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 41, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-6/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13＝fs.duplicateFolder；10/13＝fs.createFile；11/13＝fs.createFolder；12/13＝fs.import；13/13＝compile.compileAndShow；2026-11-06 P0-2 块A＝41：graph.cone）");
+        assert_eq!(ids.len(), 42, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-6/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13＝fs.duplicateFolder；10/13＝fs.createFile；11/13＝fs.createFolder；12/13＝fs.import；13/13＝compile.compileAndShow；2026-11-06 P0-2 块A＝41：graph.cone；块C＝42：graph.loops）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());

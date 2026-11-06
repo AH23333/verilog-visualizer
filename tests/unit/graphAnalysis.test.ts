@@ -9,8 +9,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { coneReply } from '../../shared/graphAnalysis';
-import { GraphBadArgs } from '../../shared/graphModel';
+import { coneReply, loopsReply, loopsOnGraph, GraphShape } from '../../shared/graphAnalysis';
+import { GraphBadArgs, graphReadReply } from '../../shared/graphModel';
 
 const ROOT = join(__dirname, '..', '..');
 const fx = JSON.parse(readFileSync(join(ROOT, 'shared', 'graphAnalysisFixtures.json'), 'utf8')) as {
@@ -27,14 +27,15 @@ describe('graph.cone 内核（P0-2 块A）——夹具对拍＋语义钉', () =>
   it('① 八案夹具逐格对拍（与 cargo graph_analysis_fixture_parity 吃同一份）', () => {
     expect(fx.cases.length, '夹具颗数（⛔ 空册＝尺聋）').toBeGreaterThanOrEqual(8);
     for (const c of fx.cases) {
-      expect(c.tool, `${c.name}：工具面只该有 graph.cone（新颗进新块）`).toBe('graph.cone');
+      expect(['graph.cone', 'graph.loops'], `${c.name}：工具面只该有分析族在册颗`).toContain(c.tool);
       const text = readGolden(c.file);
       if (c.expect.__error) {
         expect(() => coneReply(c.file, Buffer.byteLength(text, 'utf8'), text, c.args), `${c.name}：该抛 ${c.expect.__error}`)
           .toThrowError(GraphBadArgs);
         continue;
       }
-      const got = coneReply(c.file, Buffer.byteLength(text, 'utf8'), text, c.args);
+      const run = c.tool === 'graph.loops' ? loopsReply : coneReply;   // 按 tool 分流（loops 案无 from——⛔ 全走 cone）
+      const got = run(c.file, Buffer.byteLength(text, 'utf8'), text, c.args);
       expect(got, `回包逐格对拍 · ${c.name}（语义漂了＝改一边没改另一边）`).toEqual(c.expect);
     }
   });
@@ -81,5 +82,28 @@ describe('graph.cone 内核（P0-2 块A）——夹具对拍＋语义钉', () =>
     const bad = coneReply('x.djs', 9, '{not json', { from: { cell: 'a', port: 'b' }, direction: 'fanout' }) as any;
     expect(bad.verdict).toBe('PARSE_ERROR');
     expect(typeof bad.hint).toBe('string');
+  });
+
+  /* ── 块C（graph.loops）语义钉（夹具案在 ① 里逐格对拍；这里是语义＋反向自证） ── */
+  it('⑦ 互馈与门环＝SCC {g1,g2}；note 指路 graph.paths（环在场时 all 档先断环）', () => {
+    const text = readGolden('loop_and.djs');
+    const r = loopsReply('loop_and.djs', Buffer.byteLength(text, 'utf8'), text, {}) as any;
+    expect(r.loops.length).toBe(1);
+    expect(r.loops[0].cells).toEqual(['g1', 'g2']);
+    expect(r.loops[0].netNames, '钉名优先级＝IO 针名：g2.out 同挂 g2o/o 两段⇒并查集合并⇒net 名＝o（out_o 的针名）').toEqual(['g1o', 'o']);
+    expect(r.note, '环在场⇒note 带 paths 的断环提醒').toContain('graph.paths');
+  });
+
+  it('⑧ 断边词表反向自证：Dff 反馈环断边后无环；把 Dff 改名 And（断边词表失效）⇒环当场报出', () => {
+    const text = readGolden('dff_loop.djs');
+    const clean = loopsReply('dff_loop.djs', Buffer.byteLength(text, 'utf8'), text, {}) as any;
+    expect(clean.loops, 'Dff 断边＝经寄存器的环⛔ 算组合环').toEqual([]);
+    // 断边词表摘掉的形态＝在**图对象**层把 d1 的 type 改 And（ports 保留——⛔ 改 .djs 文本：
+    //   And 的端口名是 in1/in2，文本级替换会让连线打到词表外端口＝测的是解析不是断边）。
+    //   d1 的穿越边进图⇒d1.out→n1→d1.in 成环＝本格红＝词表活着。
+    const g = graphReadReply('dff_loop.djs', Buffer.byteLength(text, 'utf8'), text, {}) as unknown as GraphShape;
+    const mutated: GraphShape = { ...g, cells: g.cells.map((c) => c.id === 'd1' ? { ...c, type: 'And' } : c) };
+    const dirty = loopsOnGraph(mutated);
+    expect(dirty.length, '断边词表失效（Dff 被当组合门）⇒环必须报出——词表摘了＝本格红').toBe(1);
   });
 });

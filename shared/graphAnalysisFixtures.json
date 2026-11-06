@@ -498,6 +498,86 @@
         "__error": "GraphBadArgs",
         "__msg": "from 端口不在图上：ghost::out（cell id/端口名以 graph.read 的 cells[].ports 为准——词表外的 cell 在 unknownPorts 里如实列着）"
       }
+    },
+    {
+      "name": "互馈与门环：SCC {g1,g2} 尺寸 4（端口数）",
+      "tool": "graph.loops",
+      "file": "loop_and.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "loop_and.djs",
+        "loops": [
+          {
+            "sccId": 1,
+            "cells": [
+              "g1",
+              "g2"
+            ],
+            "netNames": [
+              "g1o",
+              "o"
+            ],
+            "size": 4
+          }
+        ],
+        "total": 1,
+        "basis": {
+          "path": "loop_and.djs",
+          "bytes": 912,
+          "parser": "graph.read+tarjan-scc"
+        },
+        "caveats": [
+          "断边词表＝时序原语的穿越边（Dff in→out）——经 Memory 异步读端口的人工反馈环按此表处理（Memory/FSM 在 .djs 里是 Subcircuit）",
+          "跨 Subcircuit 的环在缺省（不穿透）时漏报——要穿透传 crossHierarchy:true",
+          "本尺查电气组合环（combinational）；部件互相引用的环是另一族（findPartCycle）"
+        ],
+        "note": "组合环在场——路径枚举（graph.paths 的 all 档）只在断环后有效；仿真震荡/multiple sources 的头号嫌犯就是这族"
+      }
+    },
+    {
+      "name": "Dff 反馈环＝断边后无环（断边词表的正主反件）",
+      "tool": "graph.loops",
+      "file": "dff_loop.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "dff_loop.djs",
+        "loops": [],
+        "total": 0,
+        "basis": {
+          "path": "dff_loop.djs",
+          "bytes": 883,
+          "parser": "graph.read+tarjan-scc"
+        },
+        "caveats": [
+          "断边词表＝时序原语的穿越边（Dff in→out）——经 Memory 异步读端口的人工反馈环按此表处理（Memory/FSM 在 .djs 里是 Subcircuit）",
+          "跨 Subcircuit 的环在缺省（不穿透）时漏报——要穿透传 crossHierarchy:true",
+          "本尺查电气组合环（combinational）；部件互相引用的环是另一族（findPartCycle）"
+        ]
+      }
+    },
+    {
+      "name": "半加器＝纯组合无环",
+      "tool": "graph.loops",
+      "file": "half_adder.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "half_adder.djs",
+        "loops": [],
+        "total": 0,
+        "basis": {
+          "path": "half_adder.djs",
+          "bytes": 1396,
+          "parser": "graph.read+tarjan-scc"
+        },
+        "caveats": [
+          "断边词表＝时序原语的穿越边（Dff in→out）——经 Memory 异步读端口的人工反馈环按此表处理（Memory/FSM 在 .djs 里是 Subcircuit）",
+          "跨 Subcircuit 的环在缺省（不穿透）时漏报——要穿透传 crossHierarchy:true",
+          "本尺查电气组合环（combinational）；部件互相引用的环是另一族（findPartCycle）"
+        ]
+      }
     }
   ]
 }

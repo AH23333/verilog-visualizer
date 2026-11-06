@@ -987,6 +987,34 @@
         "truncated"
       ],
       "note": "P0-2 块A（2026-11-06，设计稿 §3.1）：扇入/扇出锥——内核 shared/graphAnalysis.ts × Rust 镜像 protocol::graph_cone_reply，对拍＝graph_analysis_fixture_parity × vitest graphAnalysis.test.ts（同一份 graphAnalysisFixtures.json）；两翼同种子（与 graph.read 同一颗 half.djs）；sequential/io/depth/budget 断边语义由黄金案钉"
+    },
+    {
+      "id": "graph.loops",
+      "how": "bridge",
+      "args": {
+        "path": "half.djs"
+      },
+      "seed": [
+        {
+          "rel": "half.djs",
+          "text": "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"xor1\",\"type\":\"Xor\",\"bits\":1,\"inputs\":2,\"position\":{\"x\":100,\"y\":30}},{\"id\":\"out_s\",\"type\":\"Output\",\"bits\":1,\"net\":\"s\",\"order\":1,\"position\":{\"x\":200,\"y\":30}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"xor1\",\"port\":\"in1\"}},{\"id\":\"w2\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"xor1\",\"port\":\"out\"},\"target\":{\"id\":\"out_s\",\"port\":\"in\"},\"netname\":\"s\"}]}"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "basis",
+        "caveats",
+        "loops",
+        "ok",
+        "path",
+        "total"
+      ],
+      "note": "P0-2 块C（2026-11-06，设计稿 §3.2）：组合环检测——断边词表＋迭代 Tarjan SCC；内核 graphAnalysis.ts::loopsReply × 镜像 graph_loops_reply；两翼同种子（half.djs 无环正件——loop_and/dff_loop 在 graphAnalysisFixtures 里钉）"
     }
   ],
   "extras": [

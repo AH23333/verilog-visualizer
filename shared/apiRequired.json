@@ -267,7 +267,10 @@
       "destDir",
       "sources"
     ],
-    "compile.compileAndShow": []
+    "compile.compileAndShow": [],
+    "graph.loops": [
+      "path"
+    ]
   },
   "mcpArgTypes": {
     "bindings.audit": {
@@ -424,6 +427,10 @@
       "direction": "string",
       "depth": "integer",
       "stopAt": "string",
+      "crossHierarchy": "boolean"
+    },
+    "graph.loops": {
+      "path": "string",
       "crossHierarchy": "boolean"
     }
   }

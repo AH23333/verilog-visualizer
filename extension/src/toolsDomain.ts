@@ -32,7 +32,7 @@ import { closureOf, scanDefs, lastJobInfo, getLastTextUri } from './compilePanel
 import { apiOverrideSnapshot, loadApiContract } from './apiSurface';
 import { isExcludedDirName } from '../../shared/projectScan';   // res.searchProject 的目录排除尺（与走树/事件同一把）
 import { graphReadReply, verdictBranch as graphVerdictBranch, GraphTooLarge, GraphBadArgs } from '../../shared/graphModel';   // graph.read 内核（两壳同一颗主人；桌面镜像＝protocol::graph_read_reply）
-import { coneReply } from '../../shared/graphAnalysis';   // graph.cone 内核（P0-2 块A；桌面镜像＝protocol::graph_cone_reply）
+import { coneReply, loopsReply } from '../../shared/graphAnalysis';   // graph.cone／graph.loops 内核（P0-2 块A/块C；桌面镜像＝protocol::graph_cone_reply/graph_loops_reply）
 import { gateProbe } from '../../shared/apiProbe';   // R200／#146：闸前预演的判据主人（桌面桥 `sys.describeTool` 吃同一张成对夹具）
 import { t, tSchema } from './i18n';   // i18n：运行时错误串直译；注册表元数据存中文、渲染层 t(动态)（I18N_DESIGN §二）
 import { grantsSnapshot } from './apiGrants';
@@ -543,6 +543,36 @@ export function registerDomainTools(): void {
         return coneReply(rel, raw.byteLength, new TextDecoder().decode(raw), a);
       } catch (e) {
         if (e instanceof GraphBadArgs) throw new ToolError('BAD_ARGS', e.message, '', 'from/direction/depth/stopAt 的词表见 sys.describeTool graph.cone 的卡');
+        throw e;
+      }
+    },
+  });
+
+  /* ============ 2026-11-06 P0-2 块C：graph.loops（设计稿 §3.2 组合环检测） ============ */
+  registerTool({
+    id: 'graph.loops', title: '组合环检测',
+    description: '查电气组合环（信号无寄存器打转——仿真震荡/multiple sources 的头号嫌犯）：断边词表（Dff 的 in→out 穿越断）后的组合子图上跑 Tarjan SCC，尺寸>1 即环。与 findPartCycle（部件引用环）不同族。幂等只读。'
+      + '内核＝shared/graphAnalysis.ts::loopsReply（与桌面 Rust 镜像 graph_loops_reply 同一份语义；黄金样例：loop_and 互馈环／dff_loop 断边反件／half_adder 无环正件）。'
+      + '⚠ caveats 如实交代：经 Memory 异步读的人工反馈环按断边表处理；跨 Subcircuit 的环缺省漏报（crossHierarchy:true 穿透）。',
+    schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: '根相对 .djs' },
+        crossHierarchy: { type: 'boolean', description: '缺省 false＝不穿透子电路（跨层环漏报，caveats 写明）；true＝expand full' },
+      },
+      required: ['path'],
+    },
+    handler: async (ctx, a) => {
+      const rel = relOrBadArgs(String(a.path));
+      if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'graph.loops 只收 .djs（沙盒电路档）；.v 的解析走 res.parseFile，其他文本走 res.readProjectFile');
+      const root = projectRoot(ctx);
+      let raw: Uint8Array;
+      try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
+      catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
+      try {
+        return loopsReply(rel, raw.byteLength, new TextDecoder().decode(raw), a);
+      } catch (e) {
+        if (e instanceof GraphBadArgs) throw new ToolError('BAD_ARGS', e.message, '', '词表见 sys.describeTool graph.loops 的卡');
         throw e;
       }
     },

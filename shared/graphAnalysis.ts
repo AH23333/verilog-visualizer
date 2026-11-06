@@ -89,8 +89,11 @@ export function buildPortGraph(g: GraphShape): PortGraph {
     const drivers = n.drivers ?? [];
     const members = n.members ?? [];
     for (const m of [...drivers, ...members]) pg.netOf.set(keyOf(m.cell, m.port), n.name);
-    for (const d of drivers) for (const m of members) {
-      if (d.cell === m.cell && d.port === m.port) continue;
+    // ⚠ 负载端口＝members 里**非 driver** 的颗：多驱动/反馈网（两枪打进同一颗节点）里
+    //   members 含所有 driver——连「driver→另一颗 driver」的边＝同电位当信号流＝造假的 SCC
+    //   （dff_loop 黄金案当场抓到：in_a.out⇄n1.out 假环）。电气上 driver→负载 才是信号流。
+    const loads = members.filter((m) => !drivers.some((d) => d.cell === m.cell && d.port === m.port));
+    for (const d of drivers) for (const m of loads) {
       push(pg.netOut, keyOf(d.cell, d.port), { to: m, net: n.name });
       push(pg.netIn, keyOf(m.cell, m.port), { to: d, net: n.name });
     }
@@ -241,3 +244,109 @@ function neighborsOf(
   void boundaryOnly;
   return next;
 }
+
+/* ════════════════════════ graph.loops（设计稿 §3.2：组合环检测） ════════════════════════
+ * 断边词表（时序原语的穿越边⛔ 进组合子图）：Dff in→out（Q→其余视为边界）。Memory/FSM 在 .djs
+ * 里是 Subcircuit（词表外）——它们的环在 expand=none 时天然不可见（caveats 写明，⛔ 让 agent
+ * 以为人工反馈环被查了）。Tarjan 跑在「组合穿越边＋net 边」子图；SCC 尺寸>1＝环。
+ * 与 findPartCycle（部件引用环）不同族：这颗查**电气组合环**（字段名带 combinational 字样）。 */
+
+export interface LoopScc { sccId: number; cells: string[]; netNames: string[]; size: number }
+
+/** Tarjan SCC（迭代版——节点预算 20000，递归版栈必爆）。吃图对象⇒只交尺寸>1 的 SCC（环）。 */
+export function loopsOnGraph(g: GraphShape): LoopScc[] {
+  const pg = buildPortGraph(g);
+  // 组合子图邻接（顺信号流）：net 边＋组合穿越边（时序穿越边 = 断边词表，⛔ 进图）
+  const adj = new Map<string, string[]>();
+  const push = (m: Map<string, string[]>, k: string, v: string) => {
+    const arr = m.get(k); if (arr) arr.push(v); else m.set(k, [v]);
+  };
+  const nodes: string[] = [];
+  for (const [k, es] of pg.netOut) { for (const e of es) push(adj, k, keyOf(e.to.cell, e.to.port)); }
+  for (const [k, vs] of pg.through) { for (const v of vs) push(adj, k, keyOf(v.cell, v.port)); }
+  for (const c of g.cells) for (const p of c.ports ?? []) {
+    const k = keyOf(c.id, p.name);
+    if (!adj.has(k)) adj.set(k, []);
+  }
+  for (const k of adj.keys()) nodes.push(k);
+
+  const index = new Map<string, number>();
+  const low = new Map<string, number>();
+  const onStack = new Set<string>();
+  const stack: string[] = [];
+  const sccs: string[][] = [];
+  let counter = 0;
+  for (const seed of nodes) {
+    if (index.has(seed)) continue;
+    // 迭代 Tarjan：work 栈帧＝[node, 下一个邻居下标]
+    const work: Array<[string, number]> = [[seed, 0]];
+    index.set(seed, counter); low.set(seed, counter); counter++;
+    stack.push(seed); onStack.add(seed);
+    while (work.length > 0) {
+      const frame = work[work.length - 1];
+      const v = frame[0];
+      const nbrs = adj.get(v) ?? [];
+      if (frame[1] < nbrs.length) {
+        const w = nbrs[frame[1]++];
+        if (!index.has(w)) {
+          index.set(w, counter); low.set(w, counter); counter++;
+          stack.push(w); onStack.add(w);
+          work.push([w, 0]);
+        } else if (onStack.has(w)) {
+          low.set(v, Math.min(low.get(v)!, index.get(w)!));
+        }
+      } else {
+        work.pop();
+        if (work.length > 0) {
+          const parent = work[work.length - 1][0];
+          low.set(parent, Math.min(low.get(parent)!, low.get(v)!));
+        }
+        if (low.get(v) === index.get(v)) {
+          const scc: string[] = [];
+          let w = '';
+          do { w = stack.pop()!; onStack.delete(w); scc.push(w); } while (w !== v);
+          if (scc.length > 1) sccs.push(scc);
+        }
+      }
+    }
+  }
+  // 聚合：cells＝SCC 内端口所属 cell 去重（发现序）；netNames＝SCC 内端口所在 net 去重；size＝端口数
+  return sccs.map((scc, i) => {
+    const cells: string[] = [];
+    const nets: string[] = [];
+    for (const k of scc) {
+      const [cell] = k.split('::');
+      if (!cells.includes(cell)) cells.push(cell);
+      const nn = pg.netOf.get(k);
+      if (nn && !nets.includes(nn)) nets.push(nn);
+    }
+    return { sccId: i + 1, cells: cells.sort(), netNames: nets.sort(), size: scc.length };
+  });
+}
+
+/**
+ * `graph.loops` 内核。参数：{path, crossHierarchy?}（与 cone 同律：true＝expand full）。
+ * 返回 {ok, path, loops, total, basis, caveats, note?}；verdict 支透传。
+ */
+export function loopsReply(path: string, bytes: number, text: string, args: { crossHierarchy?: unknown }): Record<string, unknown> {
+  const expand = args.crossHierarchy === true ? 'full' : 'shallow';
+  const reply = graphReadReply(path, bytes, text, { expand });
+  const g = asGraph(reply);
+  if (!g) return reply;
+  const loops = loopsOnGraph(g);
+  const caveats = [
+    '断边词表＝时序原语的穿越边（Dff in→out）——经 Memory 异步读端口的人工反馈环按此表处理（Memory/FSM 在 .djs 里是 Subcircuit）',
+    '跨 Subcircuit 的环在缺省（不穿透）时漏报——要穿透传 crossHierarchy:true',
+    '本尺查电气组合环（combinational）；部件互相引用的环是另一族（findPartCycle）',
+  ];
+  const out: Record<string, unknown> = {
+    ok: true, path, loops, total: loops.length,
+    basis: { path, bytes, parser: 'graph.read+tarjan-scc' },
+    caveats,
+  };
+  if (loops.length > 0) {
+    out.note = '组合环在场——路径枚举（graph.paths 的 all 档）只在断环后有效；仿真震荡/multiple sources 的头号嫌犯就是这族';
+  }
+  return out;
+}
+

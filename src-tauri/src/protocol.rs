@@ -3730,8 +3730,10 @@ pub(crate) fn graph_cone_reply(path: &str, bytes: usize, text: &str, args: &Valu
         let drivers: Vec<(String, String)> = n.get("drivers").and_then(|v| v.as_array()).cloned().unwrap_or_default()
             .iter().map(|m| (gstr(m.get("cell")), gstr(m.get("port")))).collect();
         for m in members.iter().chain(drivers.iter()) { net_of.insert(format!("{}::{}", m.0, m.1), name.clone()); }
-        for d in &drivers { for m in &members {
-            if d == m { continue; }
+        // ⚠ 负载端口＝members 里非 driver 的颗（多驱动/反馈网里 driver→driver 的假边＝造假 SCC——
+        //   dff_loop 黄金案抓到的；TS 正本同一段，两边要同批改）
+        let loads: Vec<&(String, String)> = members.iter().filter(|m| !drivers.contains(m)).collect();
+        for d in &drivers { for m in &loads {
             net_out.entry(format!("{}::{}", d.0, d.1)).or_default().push((m.0.clone(), m.1.clone(), name.clone()));
             net_in.entry(format!("{}::{}", m.0, m.1)).or_default().push((d.0.clone(), d.1.clone(), name.clone()));
         } }
@@ -3838,6 +3840,132 @@ pub(crate) fn graph_cone_reply(path: &str, bytes: usize, text: &str, args: &Valu
         "caveats": caveats,
     }))
 }
+
+/// `graph.loops` 镜像（P0-2 块C）：组合环检测＝断边词表（时序穿越⛔ 进图）后的组合子图上跑
+/// Tarjan SCC（迭代版——预算 20000 节点，递归版栈必爆）；SCC 尺寸>1＝环。与 TS 正本 loopsReply 同一份。
+pub(crate) fn graph_loops_reply(path: &str, bytes: usize, text: &str, args: &Value) -> Result<Value, GraphFail> {
+    let cross = args.get("crossHierarchy").map(|v| js_truthy(v)).unwrap_or(false);
+    let expand_v = if cross { Some(json!("full")) } else { None };
+    let reply = graph_read_reply(path, bytes, text, expand_v.as_ref(), None)?;
+    let cells_v = match reply.get("cells").and_then(|c| c.as_array()) {
+        Some(a) => a.clone(),
+        None => return Ok(reply),   // verdict 支透传
+    };
+    let nets_v = reply.get("nets").and_then(|n| n.as_array()).cloned().unwrap_or_default();
+
+    // 组合子图邻接（顺信号流）。⚠ 建序镜像 TS（SCC 发现序＝种子遍历序⇒两壳要同序才对拍）：
+    //   ① nets 的 net 边 → ② cells 的组合穿越边 → ③ cells 端口补登记（TS buildPortGraph/loopsOnGraph 同序）。
+    let mut adj: Vec<(String, Vec<String>)> = Vec::new();
+    let mut adj_idx: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let mut net_of: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let mut push_edge = |adj: &mut Vec<(String, Vec<String>)>, idx: &mut std::collections::HashMap<String, usize>, k: String, v: String| {
+        let i = match idx.get(&k) { Some(&i) => i, None => { let i = adj.len(); adj.push((k.clone(), Vec::new())); idx.insert(k, i); i } };
+        adj[i].1.push(v);
+    };
+    for n in &nets_v {
+        let name = gstr(n.get("name"));
+        let members: Vec<(String, String)> = n.get("members").and_then(|v| v.as_array()).cloned().unwrap_or_default()
+            .iter().map(|m| (gstr(m.get("cell")), gstr(m.get("port")))).collect();
+        let drivers: Vec<(String, String)> = n.get("drivers").and_then(|v| v.as_array()).cloned().unwrap_or_default()
+            .iter().map(|m| (gstr(m.get("cell")), gstr(m.get("port")))).collect();
+        for m in members.iter().chain(drivers.iter()) { net_of.insert(format!("{}::{}", m.0, m.1), name.clone()); }
+        // 负载端口＝非 driver 成员（driver→driver 假边＝造假 SCC；与 TS 同一段同批改）
+        let loads: Vec<&(String, String)> = members.iter().filter(|m| !drivers.contains(m)).collect();
+        for d in &drivers { for m in &loads {
+            push_edge(&mut adj, &mut adj_idx, format!("{}::{}", d.0, d.1), format!("{}::{}", m.0, m.1));
+        } }
+    }
+    for c in &cells_v {
+        let id = gstr(c.get("id"));
+        let seq = gstr(c.get("type")) == "Dff";   // 断边词表：时序穿越边⛔ 进图
+        if seq { continue; }
+        let ports = c.get("ports").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        let ins: Vec<String> = ports.iter().filter(|p| gstr(p.get("dir")) == "in").map(|p| gstr(p.get("name"))).collect();
+        let outs: Vec<String> = ports.iter().filter(|p| gstr(p.get("dir")) == "out").map(|p| gstr(p.get("name"))).collect();
+        for i in &ins { for o in &outs { push_edge(&mut adj, &mut adj_idx, format!("{id}::{i}"), format!("{id}::{o}")); } }
+    }
+    for c in &cells_v {
+        let id = gstr(c.get("id"));
+        let ports = c.get("ports").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        for p in &ports {
+            let k = format!("{id}::{}", gstr(p.get("name")));
+            if !adj_idx.contains_key(&k) { let i = adj.len(); adj.push((k.clone(), Vec::new())); adj_idx.insert(k, i); }
+        }
+    }
+
+    // 迭代 Tarjan（work 帧＝(节点下标, 下一邻居下标)）
+    let n_count = adj.len();
+    let mut index: Vec<i64> = vec![-1; n_count];
+    let mut low: Vec<i64> = vec![0; n_count];
+    let mut on_stack: Vec<bool> = vec![false; n_count];
+    let mut stack: Vec<usize> = Vec::new();
+    let mut sccs: Vec<Vec<usize>> = Vec::new();
+    let mut counter: i64 = 0;
+    for seed in 0..n_count {
+        if index[seed] >= 0 { continue; }
+        index[seed] = counter; low[seed] = counter; counter += 1;
+        stack.push(seed); on_stack[seed] = true;
+        let mut work: Vec<(usize, usize)> = vec![(seed, 0)];
+        while let Some(frame) = work.last_mut() {
+            let v = frame.0;
+            if frame.1 < adj[v].1.len() {
+                let wk = adj[v].1[frame.1].clone();
+                frame.1 += 1;
+                let w = adj_idx[&wk];
+                if index[w] < 0 {
+                    index[w] = counter; low[w] = counter; counter += 1;
+                    stack.push(w); on_stack[w] = true;
+                    work.push((w, 0));
+                } else if on_stack[w] {
+                    low[v] = low[v].min(index[w]);
+                }
+            } else {
+                let v2 = frame.0;
+                work.pop();
+                if let Some(parent) = work.last() { low[parent.0] = low[parent.0].min(low[v2]); }
+                if low[v2] == index[v2] {
+                    let mut scc: Vec<usize> = Vec::new();
+                    loop {
+                        let w = stack.pop().unwrap();
+                        on_stack[w] = false;
+                        scc.push(w);
+                        if w == v2 { break; }
+                    }
+                    if scc.len() > 1 { sccs.push(scc); }
+                }
+            }
+        }
+    }
+
+    // 聚合（cells/netNames 去重排序；size＝端口数；sccId＝发现序 1 起）
+    let loops: Vec<Value> = sccs.iter().enumerate().map(|(i, scc)| {
+        let mut cells: Vec<String> = Vec::new();
+        let mut nets: Vec<String> = Vec::new();
+        for &n in scc {
+            let key = &adj[n].0;
+            let cell = key.splitn(2, "::").next().unwrap_or("");
+            if !cells.iter().any(|c| c == &cell) { cells.push(cell.to_string()); }
+            if let Some(nn) = net_of.get(key) { if !nets.contains(nn) { nets.push(nn.clone()); } }
+        }
+        cells.sort(); nets.sort();
+        json!({"sccId": i + 1, "cells": cells, "netNames": nets, "size": scc.len()})
+    }).collect();
+
+    let mut out = json!({
+        "ok": true, "path": path, "loops": loops, "total": sccs_len(&loops),
+        "basis": {"path": path, "bytes": bytes, "parser": "graph.read+tarjan-scc"},
+        "caveats": [
+            "断边词表＝时序原语的穿越边（Dff in→out）——经 Memory 异步读端口的人工反馈环按此表处理（Memory/FSM 在 .djs 里是 Subcircuit）",
+            "跨 Subcircuit 的环在缺省（不穿透）时漏报——要穿透传 crossHierarchy:true",
+            "本尺查电气组合环（combinational）；部件互相引用的环是另一族（findPartCycle）",
+        ],
+    });
+    if sccs_len(&loops) > 0 {
+        out["note"] = json!("组合环在场——路径枚举（graph.paths 的 all 档）只在断环后有效；仿真震荡/multiple sources 的头号嫌犯就是这族");
+    }
+    Ok(out)
+}
+fn sccs_len(loops: &[Value]) -> usize { loops.len() }
 
 /// `shared/compileClosure.normalizeRel` 镜像：`a/./b`、`a/../b`、反斜杠 → 干净的 '/' 相对名。
 fn normalize_rel(p: &str) -> String {
@@ -9068,6 +9196,7 @@ mod materialize_tests {
             let text = String::from_utf8_lossy(&raw);
             let got = match tool {
                 "graph.cone" => graph_cone_reply(file, raw.len(), &text, &c["args"]),
+                "graph.loops" => graph_loops_reply(file, raw.len(), &text, &c["args"]),
                 other => panic!("夹具工具陌生：{other} · {name}"),
             };
             if let Some(err_name) = c["expect"].get("__error").and_then(|v| v.as_str()) {
