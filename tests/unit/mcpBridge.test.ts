@@ -542,6 +542,27 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(r.result?.verdict, '契约外注册还报 ready＝闸①会拒的工具被说成没事').toBe('attention');
     expect((r.result?.findings ?? []).join('\n')).toContain('bogus.offcontract');
   });
+  it('E12 selfCheck 嵌套层形状单侧钉（台账移交④的扩展壳半）：顶层 12 键/audit 段 9 键/denials 行 7 键/drift 2 键/caller 3 键——键改名或掉键＝agent 消费端静默断（cargo 对账侧仍欠，此格＝TS 侧基准）', async () => {
+    const { auditDay } = await import('../../extension/src/apiAudit');
+    const mk = (over: Record<string, unknown>) => JSON.stringify({ ts: '2026-11-07T00:00:00.000Z', traceId: 'e12aa001', tool: null, ref: 'sys.ping', subject: 'agent', channel: 'mcp', verdict: 'auto', ms: 0.1, argsDigest: '', configHash: 'h', ...over });
+    vscode.seedText(`D:/p/.vv/audit/trace-${auditDay()}.jsonl`, [
+      mk({}),
+      mk({ traceId: 'e12aa002', ref: 'fs.delete', tool: 'fs.delete', verdict: 'denied', note: '人摇头' }),
+      mk({ traceId: 'e12aa003', ref: 'host.compile', tool: 'host.compile', verdict: 'surface-denied', note: 'mcp 面无此工具' }),
+    ].join('\n') + '\n');
+    const r = await line({ id: 85, tool: 'sys.selfCheck', args: {} });
+    expect(r.ok, `selfCheck 没走通：${JSON.stringify(r).slice(0, 200)}`).toBe(true);
+    const keys = (o: unknown) => Object.keys(o as object).sort();
+    expect(keys(r.result), '顶层键集变了').toEqual(['apiVersion', 'audit', 'caller', 'contractTools', 'drift', 'findings', 'grants', 'override', 'registeredTools', 'schemaVersion', 'surfacesGlobal', 'verdict']);
+    expect(keys(r.result.audit), 'audit 段键集变了（桌面侧对账基准）').toEqual(['byVerdict', 'date', 'denials', 'exists', 'lastError', 'lost', 'pending', 'ready', 'total']);
+    expect(keys(r.result.drift)).toEqual(['pendingHandlers', 'registeredOffContract']);
+    expect(keys(r.result.caller)).toEqual(['interactive', 'subject', 'surface']);
+    expect(r.result.audit.total, '三行种子账只数到两颗＝读侧被裁').toBe(3);
+    expect(r.result.audit.denials, 'denied＋surface-denied 两行都该进最近拒单').toHaveLength(2);
+    for (const d of r.result.audit.denials) {
+      expect(keys(d), 'denials 行内键集变了（note 缺席＝①-e8 那颗条件性破了：有 note 的账行进包必须带 note 键）').toEqual(['channel', 'note', 'ref', 'subject', 'traceId', 'ts', 'verdict']);
+    }
+  });
 });
 
 describe('R267／#184：发进包里的那颗桥，对"读不懂的一行"必须说话（旧形＝catch{continue}・客户端干等到自己的超时）', () => {
