@@ -7273,6 +7273,9 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &Sp
         // P5-5：替换（搜索面板的另一半——只搜不替的搜索栏是个半残）。同 search.rs 同一趟走树同一套帽；
         // 写盘逐档走快照网（writeSites 在册）；确认 UX 归前端（deskLocal 一族：按钮那击＝人）。
         "replaceInProject" => crate::search::replace_at(root, &args),
+        // P5-7：集成终端（term.rs 一颗臂全收——open/write/read/resize/close/list 走 op 分派；默认关＝
+        // verilogViz.terminal.enabled 闸；字节透传 base64，⛔ UTF-8 假设）。
+        "termControl" => crate::term::term_control(root, &args),
         // panic 兜底（任务二）的测试探针：cfg(test) ⇒ 生产二进制里⛔ 这颗。名字带下划线＝
         // tauriMirror 的 `"([a-zA-Z]+)" =>` 臂抽取天然对它失明（⛔ 污染两壳名册等式）；
         // 契约查无此 ref ⇒ gate_rpc 放过、check_required 无册 ⇒ 打到这颗臂当场 panic 正主。

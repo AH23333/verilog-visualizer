@@ -40,4 +40,5 @@ regex = "1"
 # 审查线 P1-1（agent_oc.rs）：sidecar 整树挂 Job Object（KILL_ON_JOB_CLOSE——exe 一死，
 # sidecar＋opencode serve 整树随收，⛔ 孤儿占口）。0.61.2 已在 Cargo.lock（tauri 线传递），
 # 提为直接依赖＋按用到的三族开 features，零新下载负担。
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
+# P5-7 终端批：＋Console（ConPTY 三颗：CreatePseudoConsole/Resize/Close）＋Pipes（匿名管）＋System_IO（ReadFile/WriteFile 真身挂这颗 feature）——纯 feature 位，⛔ 新 crate 下载
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Console", "Win32_System_Pipes", "Win32_System_IO"] }

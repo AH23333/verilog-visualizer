@@ -129,57 +129,10 @@ pub fn should_forward(event_type: &str) -> bool {
 }
 
 // ── 审查线 P1-1·Rust 半：Job Object 进程树收口 ─────────────────────────────────
-
-/// Job 句柄卫兵（drop＝CloseHandle＝触发 KILL_ON_JOB_CLOSE 整树收）。
-/// unsafe Send：HANDLE 是 *mut c_void 原生指针不自带 Send——但 Job 句柄只用来「关树」，
-/// 无线程竞争语义（守卫随 OcSidecar 在 Mutex 里跨线程持有）。
+// P5-7：JobGuard＋assign_kill_on_close_job 提成 `crate::process` 一颗主人（term.rs 同吃——
+// ⛔ 抄第二份＝两份卫兵漂移起手式）。本档只留消费。
 #[cfg(windows)]
-struct JobGuard(windows_sys::Win32::Foundation::HANDLE);
-#[cfg(windows)]
-unsafe impl Send for JobGuard {}
-#[cfg(windows)]
-impl Drop for JobGuard {
-    fn drop(&mut self) {
-        unsafe { windows_sys::Win32::Foundation::CloseHandle(self.0) };
-    }
-}
-
-/// 把子进程挂进一颗 KILL_ON_JOB_CLOSE 的 Job Object（卫兵交回调用方持有）。
-/// 失败只降保险丝（stdin EOF 支仍在），⛔ 为它否掉 sidecar 本身——调用方照实记日志。
-#[cfg(windows)]
-fn assign_kill_on_close_job(child: &std::process::Child) -> Result<JobGuard, String> {
-    use std::os::windows::io::AsRawHandle;
-    use windows_sys::Win32::Foundation::CloseHandle;
-    use windows_sys::Win32::System::JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, SetInformationJobObject,
-        JobObjectExtendedLimitInformation, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
-        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-    };
-    unsafe {
-        let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
-        if job.is_null() {
-            return Err("CreateJobObjectW 交回空句柄".to_string());
-        }
-        let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
-        info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-        if SetInformationJobObject(
-            job,
-            JobObjectExtendedLimitInformation,
-            &info as *const _ as *const _,
-            std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
-        ) == 0
-        {
-            CloseHandle(job);
-            return Err("SetInformationJobObject(KILL_ON_JOB_CLOSE) 被拒".to_string());
-        }
-        let proc = child.as_raw_handle() as windows_sys::Win32::Foundation::HANDLE;
-        if AssignProcessToJobObject(job, proc) == 0 {
-            CloseHandle(job);
-            return Err("AssignProcessToJobObject 被拒（已属他 Job／权限族）".to_string());
-        }
-        Ok(JobGuard(job))
-    }
-}
+use crate::process::{assign_kill_on_close_job, JobGuard};
 
 /// spawn sidecar（node 解析＝agent::executable_for 的 Mock 臂——VV_NODE/node 同一颗主人）；
 /// mcp 桥路径复用 agent.rs 的两支路（桥缺席＝空串，sidecar 配置里不挂 MCP——诚实降级，

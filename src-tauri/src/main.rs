@@ -15,6 +15,10 @@ mod rollback;
 // 批次 C1：工程内全文搜索（`searchInProject` 臂的实现体——走树/匹配/预算帽全在那颗文件）。
 mod search;
 mod snapshots;
+// P5-7：进程收尾共用件（Job Object 一颗主人——agent_oc 与 term 同吃）。
+mod process;
+// P5-7：集成终端宿主侧（手搓 ConPTY over windows-sys，零新 crate；默认关＝terminal.enabled 闸）。
+mod term;
 // #13 P3-e：user.* 自建工具机制的桌面镜像（rquickjs 沙箱＋.vv/tools 落盘；成对夹具＝shared/userToolsFixtures.json）。
 mod user_tools;
 
@@ -601,6 +605,8 @@ fn swap_project_root(window: tauri::WebviewWindow, app: tauri::AppHandle, new_ro
             protocol::note_panic_root(&done.new_root);
             // #13 P3-e：换根＝user.* 名册换根——旧根的册清掉，按新根装回（坏行逐颗 eprintln）。
             user_tools::clear_registry();
+            // P5-7：换根＝终端会话整册收（旧根的 shell 不跟到新根——杀进程在先、ClosePseudoConsole 在后）。
+            term::close_all();
             let r = user_tools::load_project_tools(&done.new_root, &mcpserver::desktop_tool_ids());
             for s in r["skipped"].as_array().cloned().unwrap_or_default() {
                 eprintln!("[user.*] 换根装载跳过 {}：{}", s["name"].as_str().unwrap_or("?"), s["why"].as_str().unwrap_or(""));
@@ -665,6 +671,8 @@ fn main() {
             // panic 兜底·留痕层的落点根（§6-B 起 project_dir 进程内可变——换根成功那一枪随之更新，
             // 见 swap_project_root）。
             protocol::note_panic_root(&root);
+            // P5-7：终端事件面的 AppHandle 锚（读线程推 term-data 走它）＋换根/退出收口在册。
+            term::attach_app_handle(&app.handle());
             // R371／#202：工程文件 watcher（外部改盘 → fsChanged 推送 → 壳自动刷新）。
             // §6-B 起根可变：watcher 持有点落 AppState.project_watcher，换根＝停旧起新
             // （swap_root_core 同这颗 spawn）。setup 这枪起不来照旧宽容（自动刷新缺席，其余照跑）。
@@ -694,6 +702,8 @@ fn main() {
         .expect("error while building tauri application")
         .run(|app, event| {
             if let tauri::RunEvent::ExitRequested { code: None, api, .. } = event {
+                // P5-7：退出路径＝终端整册收（Job Object 已是保险丝，这一发是正常序——先收再死）。
+                term::close_all();
                 // tauri dev 监管此进程；仅关原窗时为新工程保留 Vite，显式退出仍放行。
                 if cfg!(debug_assertions) && PROJECT_LAUNCHES.load(Ordering::SeqCst) > 0
                     && app.webview_windows().is_empty()
