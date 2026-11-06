@@ -1321,6 +1321,9 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     const sp = read('src-tauri/src/snapshots.rs');
     const m = rs.match(/export const KEEP_SNAPSHOTS = (\d+)/);
     expect(m, 'shared 那颗帽失踪＝主人搬家没通知尺').not.toBeNull();
-    expect(sp, 'Rust 字面与 shared 分岔').toContain('KEEP_SNAPSHOTS: usize = ' + m![1]);
+    // ⚠ 反向自证扫查（2026-11-07）实锤这颗钉的旧形是**子串答到**：TS 帽 20→2 时
+    //   `'KEEP_SNAPSHOTS: usize = 20'.includes('KEEP_SNAPSHOTS: usize = 2')` 照绿（2 是 20 的前缀）。
+    //   等值判必须带右边界（(?!\\d)），否则「TS 值是 Rust 值的前缀」那一族全数恒绿。
+    expect(sp, 'Rust 字面与 shared 分岔').toMatch(new RegExp(`KEEP_SNAPSHOTS: usize = ${m![1]}(?!\\d)`));
   });
 });
