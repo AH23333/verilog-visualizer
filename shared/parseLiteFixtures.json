@@ -1,5 +1,5 @@
 {
-  "why": "verilogParseLite 的成对判据（正本＝shared/verilogParseLite.ts，镜像＝src-tauri/src/protocol.rs 的 W3/R407 那块）：vitest（tests/unit/parseLite.test.ts）与 cargo test（protocol.rs 的 parse_lite_fixture_parity 臂）各吃一遍同一份。钉的全是现行语义——含两条如实钉住的盲区（⛔ 认字符串字面量、未闭合块注释⛔ 抹）：要改语义先改这里，两边一起红再动正本。",
+  "why": "verilogParseLite 的成对判据（正本＝shared/verilogParseLite.ts，镜像＝src-tauri/src/protocol.rs 的 W3/R407 那块）：vitest（tests/unit/parseLite.test.ts）与 cargo test（protocol.rs 的 parse_lite_fixture_parity 臂）各吃一遍同一份。钉的全是现行语义——含如实钉住的盲区：未闭合块注释⛔ 抹（照 JS 正则必须闭合）照旧在册；参数组三层及以上嵌套（`#(.W(f(8)))` 函数套函数）⛔ 认＝P4 起在册（一层内嵌是具名覆盖的主流形，已收编）。P4（2026-11-07）收编的 Former 盲区：字符串字面量进掩码（`$display(\"mod u1 (`\"）⛔ 再成假例化）、嵌套具名覆盖照认、实例数组 `[range]` 照认、generate 族进原语表（⛔ 再被记成例化）。要改语义先改这里，两边一起红再动正本。",
   "cases": [
     {
       "name": "基本形：模块与例化各归各，行/块注释先抹",
@@ -26,10 +26,10 @@
       "instances": ["sub"]
     },
     {
-      "name": "参数化例化：扁平 #(8) 认、嵌套 #(.W(8)) ⛔ 认（[^)]* 迈不过第二层括号——现行语义）",
+      "name": "参数化例化：扁平 #(8) 认、嵌套 #(.W(8)) 也认（P4 收编：具名覆盖是真实代码主流形——旧 `[^)]*` 迈不过第二层括号＝例化静默蒸发）",
       "source": "module m();\n  MyMod #(8) u1 (x);\n  Nested #(.W(8)) u2 (x);\nendmodule",
       "modules": ["m"],
-      "instances": ["MyMod"]
+      "instances": ["MyMod", "Nested"]
     },
     {
       "name": "模块头两种形：`module x;`（分号收）与 `module y #(P=8) (a);`（参数组后括号收）都认",
@@ -62,10 +62,10 @@
       "instances": ["mod$1"]
     },
     {
-      "name": "⛔ 认字符串字面量（正则的盲区）：$display 里的 `mod u1 (` 照样收",
+      "name": "字符串字面量进掩码（P4 收编）：$display 里的 `mod u1 (` ⛔ 再成假例化——旧盲区案翻转钉死",
       "source": "module m();\n  always $display(\"mod u1 (x)\");\nendmodule",
       "modules": ["m"],
-      "instances": ["mod"]
+      "instances": []
     },
     {
       "name": "未闭合块注释⛔ 抹（照 JS 正则：找不到 */ 就没这颗替换）——里面的例化照收（如实钉住）",
@@ -84,6 +84,36 @@
       "source": "module m();\n  A B(x);\n  foo(y);\nendmodule",
       "modules": ["m"],
       "instances": ["A"]
+    },
+    {
+      "name": "P4：实例数组（Verilog-2001 `slice u [3:0] (...)`）照认——旧形静默丢整排",
+      "source": "module m();\n  slice u [3:0] (.a(x));\nendmodule",
+      "modules": ["m"],
+      "instances": ["slice"]
+    },
+    {
+      "name": "P4：generate for 具名块里的例化照收，generate 自己⛔ 再被记成例化模块（原语表收 generate/endgenerate/genvar）",
+      "source": "module m();\n  generate\n    for (gi=0; gi<2; gi=gi+1) begin : gb\n      slice2 s0 (.a(x));\n    end\n  endgenerate\nendmodule",
+      "modules": ["m"],
+      "instances": ["slice2"]
+    },
+    {
+      "name": "P4：defparam 行⛔ 是例化（`defparam u0.W = 16;` 没有调用括号形状）",
+      "source": "module m();\n  alu u0 ();\n  defparam u0.W = 16;\nendmodule",
+      "modules": ["m"],
+      "instances": ["alu"]
+    },
+    {
+      "name": "P4：模块头参数组带一层内嵌（`#(parameter D = (1+2))`）——模块与例化两头都照认",
+      "source": "module m5 #(parameter W = 8, parameter D = (1+2)) ();\nendmodule\nmodule top5();\n  m5 #(.W(16), .D(3)) u0 ();\nendmodule",
+      "modules": ["m5", "top5"],
+      "instances": ["m5"]
+    },
+    {
+      "name": "P4 在册盲区：参数组三层及以上嵌套（函数套函数 `#(.W(f(8)))`／双括号 `((2+1))`）⛔ 认——一层内嵌的判据迈不过，如实钉「找不到」⛔ 装作认得出",
+      "source": "module m();\n  Nested #(.W(f(8))) u2 (x);\n  Nested2 #(.D((2+1))) u3 (x);\nendmodule",
+      "modules": ["m"],
+      "instances": []
     }
   ]
 }

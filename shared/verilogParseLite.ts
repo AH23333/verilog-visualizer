@@ -8,12 +8,56 @@ export const VERILOG_LITE_PRIMITIVES: readonly string[] = [
   'notif0', 'notif1', 'module', 'endmodule', 'input', 'output',
   'inout', 'wire', 'reg', 'assign', 'always', 'initial', 'if', 'else', 'case',
   'endcase', 'begin', 'end', 'posedge', 'negedge', 'parameter', 'localparam',
+  // P4（2026-11-07 真实结构批）：generate 族——`generate for (...) begin : gb` 的「generate for (」
+  // 两词直连括号恰好中实例形状，旧表没收 ⇒ generate 被静默记成一颗例化模块（真实结构实证）。
+  'generate', 'endgenerate', 'genvar',
 ];
 
+/**
+ * 琐事掩码一颗主人（注释＋字符串字面量）：**等长**抹成空格——位置不漂（WithLines 那族的行号吃等长），
+ * 内容不进扫描面（字符串里的「module fake (」⛔ 再成模块——P4 实证过它成假模块）。
+ * 单趟状态机：行注释抹到换行止／块注释抹到闭合止（**未闭合＝只当那颗 `/` 不是注释头、后面照扫**——
+ * 照 JS 正则 `[\s\S]*?\*\/` 必须有闭合的语义，夹具在册钉着）／字符串抹到同行下一颗未转义 `"` 止
+ * （Verilog 字符串⛔ 跨行；引号留壳占位，内容抹净）。
+ * 三颗消费者（modules/instances/instancesWithLines）同吃这一颗——⛔ 再各写各的抹法。
+ */
+export function maskVerilogTrivia(source: string): string {
+  const a = source.split('');
+  const n = a.length;
+  let i = 0;
+  while (i < n) {
+    if (a[i] === '/' && a[i + 1] === '/') {
+      a[i] = ' '; a[i + 1] = ' '; i += 2;
+      while (i < n && a[i] !== '\n') { a[i] = ' '; i += 1; }
+    } else if (a[i] === '/' && a[i + 1] === '*') {
+      const close = source.indexOf('*/', i + 2);
+      if (close < 0) { i += 1; continue; }   // 未闭合＝没这颗替换（照 JS 正则，夹具在册）
+      a[i] = ' '; a[i + 1] = ' '; i += 2;
+      while (i < close) { if (a[i] !== '\n') a[i] = ' '; i += 1; }
+      a[i] = ' '; a[i + 1] = ' '; i += 2;
+    } else if (a[i] === '"') {
+      i += 1;
+      while (i < n && a[i] !== '"' && a[i] !== '\n') {
+        if (a[i] === '\\' && i + 1 < n && a[i + 1] !== '\n') { a[i] = ' '; a[i + 1] = ' '; i += 2; }
+        else { a[i] = ' '; i += 1; }
+      }
+      if (i < n && a[i] === '"') i += 1;
+    } else {
+      i += 1;
+    }
+  }
+  return a.join('');
+}
+
+/** `#(...)` 参数组判据（模块头与例化同一颗）：内容允许**一层**内嵌括号（具名覆盖 `#(.W(16))` 是真实代码
+ *  的主流形——旧 `[^)]*` 迈不过第二层括号＝整颗模块/例化静默蒸发，P4 实证）；更深的嵌套
+ * （参数默认里函数套函数 `f(g(x))`）＝在册盲区，夹具钉「找不到」⛔ 装作认得出。 */
+const PARAM_GROUP = String.raw`#\s*\((?:[^()]|\([^()]*\))*\)\s*`;
+
 export function parseVerilogModules(source: string): string[] {
-  const cleaned = stripComments(source);
+  const cleaned = maskVerilogTrivia(source);
   const modules: string[] = [];
-  const re = /\bmodule\s+([A-Za-z_][\w$]*)\s*(?:#\s*\([^)]*\)\s*)?[(;]/g;
+  const re = new RegExp(String.raw`\bmodule\s+([A-Za-z_][\w$]*)\s*(?:${PARAM_GROUP})?[(;]`, 'g');
   let m: RegExpExecArray | null;
   while ((m = re.exec(cleaned)) !== null) {
     if (!modules.includes(m[1])) modules.push(m[1]);
@@ -22,11 +66,11 @@ export function parseVerilogModules(source: string): string[] {
 }
 
 export function parseVerilogInstances(source: string): string[] {
-  const cleaned = stripComments(source);
+  const cleaned = maskVerilogTrivia(source);
   const definedModules = new Set(parseVerilogModules(source));
   const primitives = new Set(VERILOG_LITE_PRIMITIVES);
   const instances: string[] = [];
-  const re = /\b([A-Za-z_][\w$]*)\s+(?:#\s*\([^)]*\)\s*)?([A-Za-z_][\w$]*)\s*\(/g;
+  const re = new RegExp(String.raw`\b([A-Za-z_][\w$]*)\s+(?:${PARAM_GROUP})?([A-Za-z_][\w$]*)\s*(?:\[[^\]]*\]\s*)?\(`, 'g');
   let m: RegExpExecArray | null;
   while ((m = re.exec(cleaned)) !== null) {
     const mod = m[1];
@@ -37,25 +81,16 @@ export function parseVerilogInstances(source: string): string[] {
 }
 
 /**
- * 带行号的实例清单（诊断锚点用）：形状与 parseVerilogInstances 同判据，但注释用
- * **等长掩码**（⛔ 拼接成单空格——那会让行号整体漂移），命中下标折原源 1-based 行号。
+ * 带行号的实例清单（诊断锚点用）：形状与 parseVerilogInstances 同判据，命中下标折原源 1-based 行号。
+ * 掩码＝`maskVerilogTrivia`（等长＝下标与原源逐位对应；注释与字符串同抹——P4 起字符串盲区收编）。
  */
 export function parseVerilogInstancesWithLines(source: string): Array<{ name: string; line: number }> {
-  // 等长掩码：`//…` 换行内抹平，`/*…*/` 保留换行只抹内容——下标与原源逐位对应
-  const masked = source
-    .replace(/\/\/[^\n]*/g, (s) => ' '.repeat(s.length))
-    .replace(/\/\*[\s\S]*?\*\//g, (s) => s.replace(/[^\n]/g, ' '));
+  const masked = maskVerilogTrivia(source);
   const definedModules = new Set(parseVerilogModules(source));
-  const primitives = new Set([
-    'and', 'or', 'not', 'nand', 'nor', 'xor', 'xnor', 'buf', 'bufif0', 'bufif1',
-    // R160 真机实锤（批1问题E）：⛔ 'add'/'sub'（与 parseVerilogInstances 同判据，两形一把尺）。
-    'notif0', 'notif1', 'module', 'endmodule', 'input', 'output',
-    'inout', 'wire', 'reg', 'assign', 'always', 'initial', 'if', 'else', 'case',
-    'endcase', 'begin', 'end', 'posedge', 'negedge', 'parameter', 'localparam',
-  ]);
+  const primitives = new Set(VERILOG_LITE_PRIMITIVES);   // P4：与 parseVerilogInstances 同一颗表（旧形这里还有一份手抄件＝各抄各的那一族）
   const seen = new Set<string>();
   const out: Array<{ name: string; line: number }> = [];
-  const re = /\b([A-Za-z_][\w$]*)\s+(?:#\s*\([^)]*\)\s*)?([A-Za-z_][\w$]*)\s*\(/g;
+  const re = new RegExp(String.raw`\b([A-Za-z_][\w$]*)\s+(?:${PARAM_GROUP})?([A-Za-z_][\w$]*)\s*(?:\[[^\]]*\]\s*)?\(`, 'g');
   let m: RegExpExecArray | null;
   while ((m = re.exec(masked)) !== null) {
     const mod = m[1];
@@ -66,8 +101,3 @@ export function parseVerilogInstancesWithLines(source: string): Array<{ name: st
   return out;
 }
 
-function stripComments(source: string): string {
-  return source
-    .replace(/\/\/.*$/gm, ' ')
-    .replace(/\/\*[\s\S]*?\*\//g, ' ');
-}

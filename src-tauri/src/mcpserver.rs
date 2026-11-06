@@ -6762,7 +6762,7 @@ mod tests {
         assert_eq!(r["primitivesIgnored"]["onlyInstantiationsTable"], json!([]));
         assert_eq!(r["primitivesIgnored"]["liteVsMainInstances"]["onlyLite"], json!([]));
         assert_eq!(r["primitivesIgnored"]["liteVsMainInstances"]["onlyMain"],
-            json!(["dff", "dffs", "dffe", "dlatch", "adffe", "function", "endfunction", "task", "endtask", "generate", "endgenerate", "for", "while", "integer", "signed", "supply0", "supply1", "tri", "tri0", "tri1", "wand", "wor", "specify", "endspecify", "defparam", "genvar"]));
+            json!(["dff", "dffs", "dffe", "dlatch", "adffe", "function", "endfunction", "task", "endtask", "for", "while", "integer", "signed", "supply0", "supply1", "tri", "tri0", "tri1", "wand", "wor", "specify", "endspecify", "defparam"]), "P4 起 generate/endgenerate/genvar 进 lite 表⇒差集少了那三颗（⛔ 再把它们写回这里＝fake 差集）");
         assert!(r["primitivesIgnored"]["note"].as_str().unwrap().contains("dff 族在册"));
         // .djs 支四栏：cells/subcircuits（dedup）/inputs/outputs（'?' 兜底，⛔ dedup）
         let g = fire("good.djs");

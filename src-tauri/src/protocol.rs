@@ -2378,11 +2378,14 @@ fn complete_bindings(app: &AppHandle, state: &State<AppState>, msg: &Value) -> R
  * ───────────────────────────────────────────────────────────────────────────── */
 
 /// `shared/verilogParseLite.VERILOG_LITE_PRIMITIVES` 的镜像（字面量表：`And`/`ADD` ⛔ 在表上）。
-pub(crate) const VERILOG_LITE_PRIMITIVES: [&str; 32] = [
+pub(crate) const VERILOG_LITE_PRIMITIVES: [&str; 35] = [
     "and", "or", "not", "nand", "nor", "xor", "xnor", "buf", "bufif0", "bufif1",
     "notif0", "notif1", "module", "endmodule", "input", "output",
     "inout", "wire", "reg", "assign", "always", "initial", "if", "else", "case",
     "endcase", "begin", "end", "posedge", "negedge", "parameter", "localparam",
+    // P4（2026-11-07 真实结构批）：generate 族——`generate for (...) begin : gb` 恰中实例形状，
+    // 旧表没收 ⇒ generate 被静默记成例化模块（与 TS 正本同批同桌）。
+    "generate", "endgenerate", "genvar",
 ];
 
 /// JS `\s` 的字符集。⚠ 与 Rust `char::is_whitespace` 有两颗分岔：JS 收 `\u{feff}`、⛔ 收 `\u{85}`——
@@ -2432,11 +2435,100 @@ fn strip_verilog_comments(src: &str) -> String {
     out
 }
 
-/// `parseVerilogModules` 镜像（`\bmodule\s+(ID)\s*(?:#\s*\([^)]*\)\s*)?[(;]`，去重保序）。
+/// `shared/verilogParseLite.maskVerilogTrivia` 的镜像（P4，2026-11-07）：琐事（注释＋字符串字面量）
+/// **等长**抹成空格——位置不漂（WithLines 的行号吃等长）、内容不进扫描面（字符串里的「module fake (」
+/// ⛔ 再成模块——P4 实证它进过 modules 清单）。单趟状态机：行注释抹到换行止／块注释抹到闭合止
+///（**未闭合＝只当那颗 `/` 不是注释头、后面照扫**——照 JS 正则 `[\s\S]*?\*\/` 必须闭合的语义，夹具在册）／
+/// 字符串抹到同行下一颗未转义 `"` 止（Verilog 字符串⛔ 跨行；引号留壳占位， `\"`/`\\` 转义两颗一起抹）。
+/// lite 三颗消费者（modules/instances/instancesWithLines）同吃这一颗（旧形折叠/等长两颗抹法各写各的——
+/// 字符串那一族两边都没抹）。⚠ 按**字符**抹（一颗中文注释字符＝一颗空格；TS split('') 按 UTF-16 单元——
+/// BMP 两界同宽，非 BMP 有已知差＝在册）。
+fn mask_verilog_trivia(src: &str) -> String {
+    let b = src.as_bytes();
+    let mut out = String::with_capacity(src.len());
+    let mut i = 0usize;
+    while i < b.len() {
+        if b[i] == b'/' && i + 1 < b.len() && b[i + 1] == b'/' {
+            out.push(' '); out.push(' '); i += 2;
+            while i < b.len() && b[i] != b'\n' {
+                let c = src[i..].chars().next().unwrap();
+                out.push(' ');
+                i += c.len_utf8();
+            }
+        } else if b[i] == b'/' && i + 1 < b.len() && b[i + 1] == b'*' {
+            match src[i + 2..].find("*/") {
+                Some(k) => {
+                    let end = i + 2 + k + 2;
+                    for c in src[i..end].chars() { out.push(if c == '\n' { '\n' } else { ' ' }); }
+                    i = end;
+                }
+                None => { out.push('/'); i += 1; }   // 未闭合＝没这颗替换（照 JS 正则，夹具在册）
+            }
+        } else if b[i] == b'"' {
+            out.push('"'); i += 1;   // 引号留壳占位
+            while i < b.len() && b[i] != b'"' && b[i] != b'\n' {
+                let c = src[i..].chars().next().unwrap();
+                if c == '\\' {
+                    let next = src[i + c.len_utf8()..].chars().next();
+                    if let Some(c2) = next.filter(|c2| *c2 != '\n') {
+                        out.push(' '); out.push(' ');   // 转义两颗一起抹（⛔ 让 \" 里的引号当闭合）
+                        i += c.len_utf8() + c2.len_utf8();
+                        continue;
+                    }
+                }
+                out.push(' ');
+                i += c.len_utf8();
+            }
+            if i < b.len() && b[i] == b'"' { out.push('"'); i += 1; }
+        } else {
+            let c = src[i..].chars().next().unwrap();
+            out.push(c);
+            i += c.len_utf8();
+        }
+    }
+    out
+}
+
+/// `#(...)` 参数组扫描（与 TS `PARAM_GROUP` 同判据：内容允许**一层**内嵌括号——具名覆盖 `#(.W(16))`
+/// 是真实代码的主流形，旧「到第一颗 `)` 止」让整颗模块/例化静默蒸发（P4 实证）；更深嵌套＝组走不通
+/// 交 `false`（在册盲区，夹具钉「找不到」⛔ 装作认得出）。吃进来时 k 指 `#` 的后一格；返回
+/// （组是否走通, 走完后的空格复位点）。
+fn scan_param_group(cleaned: &str, mut k: usize) -> (bool, usize) {
+    let b = cleaned.as_bytes();
+    while k < b.len() { let c = cleaned[k..].chars().next().unwrap(); if is_js_space(c) { k += c.len_utf8(); } else { break; } }
+    if k >= b.len() || b[k] != b'(' { return (false, k); }
+    k += 1;
+    let mut depth = 1i32;
+    while k < b.len() {
+        match b[k] {
+            b'(' => { depth += 1; if depth > 2 { return (false, k); } k += 1; }   // 第二层以上＝组走不通
+            b')' => { depth -= 1; k += 1; if depth == 0 { break; } }
+            _ => k += 1,   // 括号内容按字节趟（')'/'(' 是 ASCII，多字节字符的尾字节⛔ 撞这两颗值）
+        }
+    }
+    if depth != 0 { return (false, k); }   // 未闭合＝配不上（与正则不命中同向）
+    while k < b.len() { let c = cleaned[k..].chars().next().unwrap(); if is_js_space(c) { k += c.len_utf8(); } else { break; } }
+    (true, k)
+}
+
+/// 实例数组那段 `[range]`（Verilog-2001）：实例名与 `(` 之间许一颗——真实结构批 B 案
+///（`slice u [3:0] (...)` 旧形静默丢整排）。吃进来时 m 指 `[`；未闭合＝不挪（`(` 判不到 ⇒ 不命中，同词表外）。
+fn skip_array_range(cleaned: &str, m: usize) -> usize {
+    let b = cleaned.as_bytes();
+    if m >= b.len() || b[m] != b'[' { return m; }
+    let mut q = m + 1;
+    while q < b.len() && b[q] != b']' { q += 1; }   // [^\]]*：字节级安全（']' 是 ASCII）
+    if q >= b.len() { return m; }
+    let mut k = q + 1;
+    while k < b.len() { let c = cleaned[k..].chars().next().unwrap(); if is_js_space(c) { k += c.len_utf8(); } else { break; } }
+    k
+}
+
+/// `parseVerilogModules` 镜像（`\bmodule\s+(ID)\s*(?:#\s*\((?:[^()]|\([^()]*\))*\)\s*)?[(;]`，去重保序）。
 /// 手写扫描不丢回溯：ID 满收后要么直吃 `[; (]`、要么走 `#` 组——更短的 ID 后面跟的还是 ID 字符
 /// （`[; (]` ∩ `[\w$]` ＝ ∅）⇒ 满收是唯一活路，正则回溯无第二结果。
 pub(crate) fn parse_verilog_modules(src: &str) -> Vec<String> {
-    let cleaned = strip_verilog_comments(src);
+    let cleaned = mask_verilog_trivia(src);
     let b = cleaned.as_bytes();
     let mut out: Vec<String> = Vec::new();
     let mut i = 0usize;
@@ -2454,20 +2546,11 @@ pub(crate) fn parse_verilog_modules(src: &str) -> Vec<String> {
                 let id = cleaned[id_from..j].to_string();
                 let mut k = j;
                 while k < b.len() { let c = cleaned[k..].chars().next().unwrap(); if is_js_space(c) { k += c.len_utf8(); } else { break; } }
-                // 可选 `#\s*\([^)]*\)\s*`，尾随 `[; (]`
+                // 可选参数组（一层内嵌，与 TS PARAM_GROUP 同判据），尾随 `[; (]`
                 let mut hit: Option<usize> = None;
                 if k < b.len() && b[k] == b'#' {
-                    let mut m = k + 1;
-                    while m < b.len() { let c = cleaned[m..].chars().next().unwrap(); if is_js_space(c) { m += c.len_utf8(); } else { break; } }
-                    if m < b.len() && b[m] == b'(' {
-                        m += 1;
-                        while m < b.len() && b[m] != b')' { m += 1; }       // [^)]*：字节级安全（')' 是 ASCII）
-                        if m < b.len() {
-                            m += 1;
-                            while m < b.len() { let c = cleaned[m..].chars().next().unwrap(); if is_js_space(c) { m += c.len_utf8(); } else { break; } }
-                            if m < b.len() && (b[m] == b'(' || b[m] == b';') { hit = Some(m); }
-                        }
-                    }
+                    let (ok, m) = scan_param_group(&cleaned, k + 1);
+                    if ok && m < b.len() && (b[m] == b'(' || b[m] == b';') { hit = Some(m); }
                 } else if k < b.len() && (b[k] == b'(' || b[k] == b';') {
                     hit = Some(k);
                 }
@@ -2483,46 +2566,12 @@ pub(crate) fn parse_verilog_modules(src: &str) -> Vec<String> {
     out
 }
 
-/// `parseVerilogInstancesWithLines` 的**等长掩码**（2026-11-04 第一梯队：compile.hierarchy 的行号那半颗）。
-/// `//…` 行内抹平、`/*…*/` 保留换行只抹内容——**按字符抹**（一颗中文注释字符＝一颗空格），
-/// 与 TS 的 UTF-16 下标对齐（`'x'.repeat(s.length)` 数的是 UTF-16 单元；BMP 字符两界同宽）。
-/// 未闭合块注释＝没这颗替换（照 JS 正则 `[\s\S]*?\*\//` 必须有闭合）。
-fn mask_verilog_comments(src: &str) -> String {
-    let b = src.as_bytes();
-    let mut out = String::with_capacity(src.len());
-    let mut i = 0usize;
-    while i < b.len() {
-        if b[i] == b'/' && i + 1 < b.len() && b[i + 1] == b'/' {
-            while i < b.len() && b[i] != b'\n' {
-                let c = src[i..].chars().next().unwrap();
-                out.push(' ');
-                i += c.len_utf8();
-            }
-        } else if b[i] == b'/' && i + 1 < b.len() && b[i + 1] == b'*' {
-            match src[i + 2..].find("*/") {
-                Some(k) => {
-                    let end = i + 2 + k + 2;
-                    for c in src[i..end].chars() {
-                        out.push(if c == '\n' { '\n' } else { ' ' });
-                    }
-                    i = end;
-                }
-                None => { out.push('/'); i += 1; }
-            }
-        } else {
-            let c = src[i..].chars().next().unwrap();
-            out.push(c);
-            i += c.len_utf8();
-        }
-    }
-    out
-}
-
 /// `parseVerilogInstancesWithLines` 镜像：与 `parse_verilog_instances` 同判据（同一张原语表、
-/// 已定义模块挡第二颗、去重保序、命中吃到 `(`），但扫的是**等长掩码**并把命中起点折成
-/// 原源 1 起行号（`source.slice(0, m.index).split('\n').length`＝数前面的换行＋1）。
+/// 已定义模块挡第二颗、去重保序、命中吃到 `(`——P4 起同吃参数组一层内嵌与实例数组 `[range]` 段），
+/// 扫的是**等长掩码**（`mask_verilog_trivia`——注释与字符串同抹）并把命中起点折成原源 1 起行号
+///（`source.slice(0, m.index).split('\n').length`＝数前面的换行＋1）。
 pub(crate) fn parse_verilog_instances_with_lines(src: &str) -> Vec<(String, usize)> {
-    let masked = mask_verilog_comments(src);
+    let masked = mask_verilog_trivia(src);
     let defined: Vec<String> = parse_verilog_modules(src);
     let b = masked.as_bytes();
     let mut seen: Vec<String> = Vec::new();
@@ -2542,18 +2591,9 @@ pub(crate) fn parse_verilog_instances_with_lines(src: &str) -> Vec<(String, usiz
                 let mut k = j;
                 let mut group_ok = true;
                 if k < b.len() && b[k] == b'#' {
-                    k += 1;
-                    while k < b.len() { let c = masked[k..].chars().next().unwrap(); if is_js_space(c) { k += c.len_utf8(); } else { break; } }
-                    if k < b.len() && b[k] == b'(' {
-                        k += 1;
-                        while k < b.len() && b[k] != b')' { k += 1; }
-                        if k >= b.len() { group_ok = false; } else { k += 1; }
-                        if group_ok {
-                            while k < b.len() { let c = masked[k..].chars().next().unwrap(); if is_js_space(c) { k += c.len_utf8(); } else { break; } }
-                        }
-                    } else {
-                        group_ok = false;
-                    }
+                    let (ok, after) = scan_param_group(&masked, k + 1);
+                    group_ok = ok;
+                    k = after;
                 }
                 if group_ok && k < b.len() && is_ident_start(masked[k..].chars().next().unwrap()) {
                     let c2 = masked[k..].chars().next().unwrap();
@@ -2562,6 +2602,7 @@ pub(crate) fn parse_verilog_instances_with_lines(src: &str) -> Vec<(String, usiz
                     while m < b.len() { let c = masked[m..].chars().next().unwrap(); if is_word_dollar(c) { m += c.len_utf8(); } else { break; } }
                     let id2 = &masked[id2_from..m];
                     while m < b.len() { let c = masked[m..].chars().next().unwrap(); if is_js_space(c) { m += c.len_utf8(); } else { break; } }
+                    m = skip_array_range(&masked, m);
                     if m < b.len() && b[m] == b'(' {
                         if !VERILOG_LITE_PRIMITIVES.contains(&id1) && !defined.iter().any(|x| x == id2) && !seen.iter().any(|x| x == id1) {
                             seen.push(id1.to_string());
@@ -2579,11 +2620,12 @@ pub(crate) fn parse_verilog_instances_with_lines(src: &str) -> Vec<(String, usiz
     out
 }
 
-/// `parseVerilogInstances` 镜像（`\b(ID)\s+(?:#\s*\([^)]*\)\s*)?(ID)\s*\(`）：
+/// `parseVerilogInstances` 镜像（`\b(ID)\s+(?:PARAM_GROUP)?(ID)\s*(?:\[[^\]]*\]\s*)?\(`）：
 /// 原语表挡**第一颗**（模块名）、本文件已定义模块挡**第二颗**（实例名）——`sub sub (…)` 被挡的是
 /// 实例名撞了本文件模块名。去重保序；命中吃到 `(` 为止（global exec 的消费语义）。
+/// P4 真实结构批：参数组一层内嵌（`#(.W(16))` 具名覆盖主流形）＋实例数组 `[range]` 段，两壳同批同桌。
 pub(crate) fn parse_verilog_instances(src: &str) -> Vec<String> {
-    let cleaned = strip_verilog_comments(src);
+    let cleaned = mask_verilog_trivia(src);
     let defined: Vec<String> = parse_verilog_modules(src);
     let b = cleaned.as_bytes();
     let mut out: Vec<String> = Vec::new();
@@ -2601,18 +2643,9 @@ pub(crate) fn parse_verilog_instances(src: &str) -> Vec<String> {
                 let mut k = j;
                 let mut group_ok = true;
                 if k < b.len() && b[k] == b'#' {
-                    k += 1;
-                    while k < b.len() { let c = cleaned[k..].chars().next().unwrap(); if is_js_space(c) { k += c.len_utf8(); } else { break; } }
-                    if k < b.len() && b[k] == b'(' {
-                        k += 1;
-                        while k < b.len() && b[k] != b')' { k += 1; }
-                        if k >= b.len() { group_ok = false; } else { k += 1; }
-                        if group_ok {
-                            while k < b.len() { let c = cleaned[k..].chars().next().unwrap(); if is_js_space(c) { k += c.len_utf8(); } else { break; } }
-                        }
-                    } else {
-                        group_ok = false;      // `#` 后不是 `(` ⇒ 组走不通（正则跳过组后 ID 撞 '#' 也⛔ 行）
-                    }
+                    let (ok, after) = scan_param_group(&cleaned, k + 1);
+                    group_ok = ok;
+                    k = after;
                 }
                 if group_ok && k < b.len() && is_ident_start(cleaned[k..].chars().next().unwrap()) {
                     let c2 = cleaned[k..].chars().next().unwrap();
@@ -2621,6 +2654,7 @@ pub(crate) fn parse_verilog_instances(src: &str) -> Vec<String> {
                     while m < b.len() { let c = cleaned[m..].chars().next().unwrap(); if is_word_dollar(c) { m += c.len_utf8(); } else { break; } }
                     let id2 = &cleaned[id2_from..m];
                     while m < b.len() { let c = cleaned[m..].chars().next().unwrap(); if is_js_space(c) { m += c.len_utf8(); } else { break; } }
+                    m = skip_array_range(&cleaned, m);   // 实例数组 `[range]` 段（未闭合＝原位 ⇒ `(` 判不到 ⇒ 不命中）
                     if m < b.len() && b[m] == b'(' {
                         if !VERILOG_LITE_PRIMITIVES.contains(&id1) && !defined.iter().any(|x| x == id2) && !out.iter().any(|x| x == id1) {
                             out.push(id1.to_string());
@@ -10232,6 +10266,21 @@ mod materialize_tests {
             assert_eq!(parse_verilog_modules(src), want_m, "modules · {name}");
             assert_eq!(parse_verilog_instances(src), want_i, "instances · {name}");
         }
+    }
+
+    /// P4 集成格（2026-11-07）：参数化例化（具名覆盖＋实例数组）要进 compile.closure 的实例口粮——
+    /// 夹具那几颗钉的是「解析器认得出」，这一格钉「进得了闭包」（inst_names＝物化的口粮，
+    /// 缺一颗＝该模块永远轮不到绑定提案＝对 agent 静默缺）。判定真值＝IEEE 语义手工核对。
+    #[test]
+    fn p4_parameterized_instances_reach_the_closure_feed() {
+        let root = temp_root("p4closure");
+        fs::write(root.join("top.v"), "module top();\n  alu #(.W(16)) u0 (.a(x));\n  alu #(8) u1 (.a(x));\n  slice u_arr [3:0] (.a(x));\nendmodule\n").unwrap();
+        fs::write(root.join("alu.v"), "module alu #(parameter W=8)();\nendmodule\n").unwrap();
+        fs::write(root.join("slice.v"), "module slice();\nendmodule\n").unwrap();
+        let job = closure_job(&root, "top.v");
+        assert!(job.inst_names.iter().any(|x| x == "alu"), "具名覆盖的例化进不了闭包口粮：{:?}", job.inst_names);
+        assert!(job.inst_names.iter().any(|x| x == "slice"), "实例数组的例化进不了闭包口粮：{:?}", job.inst_names);
+        let _ = fs::remove_dir_all(&root);
     }
 
     /// §2.3 第一梯队 14/15 的成对判据：`shared/verilogParseMainFixtures.json` 的 Rust 这半颗
