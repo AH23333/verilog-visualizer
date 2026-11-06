@@ -143,8 +143,9 @@ function openDialog(name: string): Promise<CloseChoice> {
 
 /** focus 该格→派合成 Ctrl+S（SourcePanel 的 window keydown 主人收货落盘）→轮询标题 ● 消失。
  *  批次④：保存链可能摆出外部改动三选一（save 语境）——用户还在框前做决定时⛔ 计超时
- *  （5s 到点误报「没能保存」，答完却真存了＝两张皮）；框结算后（保存成/中止）再按常理收口。 */
-async function savePanelViaCtrlS(panel: IDockviewPanel): Promise<boolean> {
+ *  （5s 到点误报「没能保存」，答完却真存了＝两张皮）；框结算后（保存成/中止）再按常理收口。
+ *  B37 起 export：「全部保存」命令的批量算子复用这同一颗（⛔ 第二套保存链）。 */
+export async function savePanelViaCtrlS(panel: IDockviewPanel): Promise<boolean> {
   panel.focus();
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true }));
   let deadline = Date.now() + 5000;
@@ -154,6 +155,24 @@ async function savePanelViaCtrlS(panel: IDockviewPanel): Promise<boolean> {
     await new Promise((r) => window.setTimeout(r, 80));
   }
   return !isDirtyPanel(panel);
+}
+
+/** B37：「全部保存」批量算子——逐个走同一颗保存臂（顺序串行：合成 Ctrl+S 认活动格，
+ *  并发＝焦点互抢全存错格）；一颗失败＝中止并如实报（批量关闭同族纪律〔VS Code 同款
+ *  失败即停〕），存成的计数交回（壳侧「存了 n 颗」的实话料）。 */
+export async function saveAllDirty(
+  panels: readonly IDockviewPanel[],
+  saveOne: (panel: IDockviewPanel) => Promise<boolean> = savePanelViaCtrlS,
+): Promise<{ saved: number; failed?: string }> {
+  let saved = 0;
+  for (const panel of panels) {
+    if (!(await saveOne(panel))) {
+      showNotice(t('没能保存「{name}」——其余的没动。', { name: panelName(panel) }), { severity: 'error' });
+      return { saved, failed: panel.id };
+    }
+    saved += 1;
+  }
+  return { saved };
 }
 
 // ── 对外：批量关闭（逐个脏格弹问；取消/保存不成＝中止整批）──

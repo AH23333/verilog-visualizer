@@ -22,7 +22,7 @@ import { requestIdeOpen, onIdeOpen } from './ideBus';
 import { showNotice } from './notice';   // R422：命令没人接时的明确反馈（⛔ 无声失败）
 import { openProjectWindow, registerRootSwapHooks, type OpenProjectOutcome } from './openWindowDecision';   // 批次⑭／§6-B：开工程走那颗共用决策；批次⑮：换根挂钩注册在本壳
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
-import { closePanelsGuarded, installCloseGuard, isCloseGuardDialogOpen, isDirtyPanel } from './closeGuard';   // R422：脏关闭确认守卫（批次④：在场标志供对账腿让路；批次⑮：换根前置脏守卫共用同一颗）
+import { closePanelsGuarded, installCloseGuard, isCloseGuardDialogOpen, isDirtyPanel, saveAllDirty } from './closeGuard';   // R422：脏关闭确认守卫（批次④：在场标志供对账腿让路；批次⑮：换根前置脏守卫共用同一颗；B37：全部保存同一颗保存臂）
 // R423／#202 后半：外部改动冲突检测——判据＋总线住 externalChange.ts（纯逻辑可单测），
 // 三选一摆框走 quickInput 服务的 showPick（showConfirm 两颗钮装不下三档）。
 import { showPick, showConfirm, type QuickPickItem } from './quickInput/quickInputService';
@@ -1662,6 +1662,12 @@ export default function IdeShell() {
         }),
         reload: () => window.location.reload(),
       });
+    },
+    // B37：workbench.saveAll——脏格现数（isDirtyPanel 投影）→ closeGuard 批量算子（同一颗保存臂
+    //  串行逐颗；一颗失败中止＋如实报）。零脏＝静默 no-op（VS Code 同款——不是失败⛔ 刷通知）。
+    saveAllEditors: () => {
+      if (!api) return;
+      void saveAllDirty(api.panels.filter(isDirtyPanel));
     },
     canvasCmd: dispatchCanvasCmd,
     openPalette,

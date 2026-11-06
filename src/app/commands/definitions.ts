@@ -201,6 +201,15 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('窗口'),
     run: (ctx) => ctx.reloadWindow(),
   },
+  // ── B37：全部保存（VS Code File: Save All——原键 Ctrl+K S 是 chord＝解析器不支持，
+  //    诚实不挂；「文件」菜单＋palette 两路进。批量算子住 closeGuard 同一颗保存臂）──
+  {
+    id: 'workbench.saveAll',
+    title: () => t('全部保存'),
+    category: () => t('工程'),
+    menu: { group: 'file', order: 30 },
+    run: (ctx) => ctx.saveAllEditors(),
+  },
   // ── 电路（画布广播缝——没人接时 ctx.canvasCmd 内部 showNotice，⛔ 无声失败）──
   {
     id: 'canvas.compile',

@@ -1216,6 +1216,10 @@ export const EN: Record<string, string> = {
   '排序：名称（点击切回按位置）': 'Sort: Name (click to switch back to Position)',
   '排序：位置（点击切到按名称）': 'Sort: Position (click to switch to Name)',
 
+  // ===== UI 拉齐批 B37：全部保存 =====
+  '全部保存': 'Save All',
+  '没能保存「{name}」——其余的没动。': 'Could not save "{name}" — the rest were left untouched.',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

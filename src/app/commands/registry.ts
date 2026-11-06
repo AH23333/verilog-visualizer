@@ -114,6 +114,8 @@ export interface CommandContext {
   windowZoomReset(): void;
   /** B24：workbench.reloadWindow——重新加载窗口（脏守卫算子住 reloadWindow.ts）。 */
   reloadWindow(): void;
+  /** B37：workbench.saveAll——全部保存（批量算子住 closeGuard.ts 同一颗保存臂）。 */
+  saveAllEditors(): void;
   canvasCmd(cmd: CanvasCmd): void;
   openPalette(mode: PaletteMode): void;
   openSettings(): void;
