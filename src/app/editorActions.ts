@@ -22,20 +22,51 @@ const ZOOM_MIN = -8;
 const ZOOM_MAX = 12;
 const MINIMAP_KEY = 'vvh.wb.minimap';
 const FONT_ZOOM_KEY = 'vvh.wb.fontZoom';
+// B13：两颗新全局视觉档（缩进参考线／黏着滚动）——与缩略图同档（localStorage＋建格铺档＋全格广播）。
+const INDENT_GUIDES_KEY = 'vvh.wb.indentGuides';
+const STICKY_SCROLL_KEY = 'vvh.wb.stickyScroll';
 
-/** 读全局缩略图档（'0'/'1'；缺档/坏档＝null——SourcePanel 建格 fallback true）。 */
-export function readMinimapPref(): boolean | null {
+/** '0'/'1' 档的读写共用（缺档/坏档＝null——调用方给缺省）。 */
+const readBoolPref = (key: string): boolean | null => {
   try {
-    const v = localStorage.getItem(MINIMAP_KEY);
+    const v = localStorage.getItem(key);
     if (v === '0') return false;
     if (v === '1') return true;
     return null;
   } catch { return null; }
+};
+const writeBoolPref = (key: string, on: boolean): void => {
+  try { localStorage.setItem(key, on ? '1' : '0'); } catch { /* 写不进＝内存里还留着 */ }
+};
+
+/** 读全局缩略图档（'0'/'1'；缺档/坏档＝null——SourcePanel 建格 fallback true）。 */
+export function readMinimapPref(): boolean | null {
+  return readBoolPref(MINIMAP_KEY);
 }
 
 /** 写全局缩略图档（写不进＝本窗内仍生效）。 */
 export function writeMinimapPref(on: boolean): void {
-  try { localStorage.setItem(MINIMAP_KEY, on ? '1' : '0'); } catch { /* 写不进＝内存里还留着 */ }
+  writeBoolPref(MINIMAP_KEY, on);
+}
+
+/** B13：读缩进参考线档（缺档＝null——建格 fallback true〔VS Code 缺省开〕）。 */
+export function readIndentGuidesPref(): boolean | null {
+  return readBoolPref(INDENT_GUIDES_KEY);
+}
+
+/** B13：写缩进参考线档。 */
+export function writeIndentGuidesPref(on: boolean): void {
+  writeBoolPref(INDENT_GUIDES_KEY, on);
+}
+
+/** B13：读黏着滚动档（缺档＝null——建格 fallback true〔VS Code 1.70+ 缺省开〕）。 */
+export function readStickyScrollPref(): boolean | null {
+  return readBoolPref(STICKY_SCROLL_KEY);
+}
+
+/** B13：写黏着滚动档。 */
+export function writeStickyScrollPref(on: boolean): void {
+  writeBoolPref(STICKY_SCROLL_KEY, on);
 }
 
 /** 读字体缩放（差值；坏档/越界夹回 0——⛔ 编一档）。 */
@@ -65,6 +96,20 @@ export function toggleMinimap(): void {
   const next = !(currentFocusOptions()?.minimap ?? readMinimapPref() ?? true);
   updateAllEditorOptions({ minimap: next });
   writeMinimapPref(next);
+}
+
+/** B13：缩进参考线开关（全局视觉档——toggleMinimap 同形）。 */
+export function toggleIndentGuides(): void {
+  const next = !(currentFocusOptions()?.indentGuides ?? readIndentGuidesPref() ?? true);
+  updateAllEditorOptions({ indentGuides: next });
+  writeIndentGuidesPref(next);
+}
+
+/** B13：黏着滚动开关（全局视觉档——toggleMinimap 同形）。 */
+export function toggleStickyScroll(): void {
+  const next = !(currentFocusOptions()?.stickyScroll ?? readStickyScrollPref() ?? true);
+  updateAllEditorOptions({ stickyScroll: next });
+  writeStickyScrollPref(next);
 }
 
 /** 字体缩放（delta＝±1——全局视觉档；0 颗在场也照记，新格建格铺这颗）。 */

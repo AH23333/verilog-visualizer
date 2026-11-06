@@ -43,7 +43,8 @@ import { pushClosed, popClosed, clearClosed, suspendClosed } from './closedPanel
 import { navRecord, navBack, navForward, clearNav } from './navHistory';
 // UI 拉齐批 B7b：编辑器命令族（自动换行/缩略图/字体缩放）——流程住 editorActions.ts；
 // 建格铺全局视觉档（字体缩放差＋缩略图档）也从那读（⛔ 壳里再写第二份档真源）。
-import { toggleWordWrap, toggleMinimap, fontZoom, BASE_FONT_SIZE, readFontZoom, readMinimapPref } from './editorActions';
+// B13：族扩两颗（缩进参考线/黏着滚动）——同颗主人的档与 toggle。
+import { toggleWordWrap, toggleMinimap, toggleIndentGuides, toggleStickyScroll, fontZoom, BASE_FONT_SIZE, readFontZoom, readMinimapPref, readIndentGuidesPref, readStickyScrollPref } from './editorActions';
 // UI 拉齐批 B8a：F6 焦点环——环序与执行住 focusRing.ts（⛔ 壳里手写选择器第二遍）。
 import { focusNextPart } from './focusRing';
 // UI 拉齐批 B8c：齿轮「管理」菜单（VS Code 活动栏 Manage 形）——菜单皮复用 ContextMenu（四处先例）。
@@ -439,6 +440,21 @@ function SourcePanel(props: IDockviewPanelProps) {
         fontSize: BASE_FONT_SIZE + readFontZoom(),
         minimap: { enabled: readMinimapPref() ?? true },
         lineHeight: 19,
+        // B13：内核手感族**显式写死**（⛔ 吃 Monaco 缺省——版本升级改缺省＝手感悄悄漂移，钉在
+        //   editorFeel.test）。全照 VS Code 缺省/手感：全行高亮（含行号槽＝'all'，Monaco 缺省
+        //   只正文带）、彩色括号对＋括号对参考线、括号匹配、折叠（悬停出折钮）、选中词同文件
+        //   其他出现高亮（occurrencesHighlight＝语义高亮的低配真源，Verilog 没语言服务器时这颗
+        //   是「点信号名看全文件」的主力）、选区高亮、黏着滚动（长文件滚到底 module 头钉顶——
+        //   档缺席＝开〔VS Code 1.70+ 缺省〕）。
+        renderLineHighlight: 'all',
+        bracketPairColorization: { enabled: true },
+        guides: { indentation: readIndentGuidesPref() ?? true, bracketPairs: true },
+        matchBrackets: 'always',
+        folding: true,
+        showFoldingControls: 'mouseover',
+        occurrencesHighlight: 'singleFile',
+        selectionHighlight: true,
+        stickyScroll: { enabled: readStickyScrollPref() ?? true },
       });
       editorRef.current = ed;
       // B2b/B2c：建格铺记忆——语言覆盖（按文件）＋缩进缺省（全局），先铺后注册（臂现读 model＝读到真值）。
@@ -485,6 +501,9 @@ function SourcePanel(props: IDockviewPanelProps) {
             wordWrap: ed.getOption(monaco.editor.EditorOption.wordWrap) === 'on' ? 'on' as const : 'off' as const,
             minimap: ed.getOption(monaco.editor.EditorOption.minimap).enabled,
             fontSize: ed.getOption(monaco.editor.EditorOption.fontSize),
+            // B13：两档现读（guides 是 object 型 option——读 .indentation 子键）。
+            indentGuides: ed.getOption(monaco.editor.EditorOption.guides).indentation,
+            stickyScroll: ed.getOption(monaco.editor.EditorOption.stickyScroll).enabled,
           };
         },
         updateOptions: (o) => {
@@ -493,6 +512,10 @@ function SourcePanel(props: IDockviewPanelProps) {
             ...(o.wordWrap !== undefined ? { wordWrap: o.wordWrap } : {}),
             ...(o.minimap !== undefined ? { minimap: { enabled: o.minimap } } : {}),
             ...(o.fontSize !== undefined ? { fontSize: o.fontSize } : {}),
+            // B13：object 型 option 整颗替换（⛔ 只传单键——bracketPairs 会掉回缺省 false＝
+            //   「切缩进参考线把括号对参考线弄没了」的新病）。
+            ...(o.indentGuides !== undefined ? { guides: { indentation: o.indentGuides, bracketPairs: true } } : {}),
+            ...(o.stickyScroll !== undefined ? { stickyScroll: { enabled: o.stickyScroll } } : {}),
           });
           notifyFocus();
         },
@@ -1338,6 +1361,9 @@ export default function IdeShell() {
     // B7b：编辑器命令族——流程住 editorActions.ts（⛔ 壳里各写一遍）。
     toggleWordWrap: () => toggleWordWrap(),
     toggleMinimap: () => toggleMinimap(),
+    // B13：族扩两颗（缩进参考线/黏着滚动——同颗主人）。
+    toggleIndentGuides: () => toggleIndentGuides(),
+    toggleStickyScroll: () => toggleStickyScroll(),
     fontZoomIn: () => fontZoom(1),
     fontZoomOut: () => fontZoom(-1),
     // B8a：F6 焦点环〔F6／Shift+F6〕——环序与执行住 focusRing.ts。

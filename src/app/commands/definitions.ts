@@ -321,6 +321,19 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('视图'),
     run: (ctx) => ctx.toggleMinimap(),
   },
+  // ── B13：内核手感两颗（全局视觉档——流程住 editorActions.ts；VS Code 原命令无默认键位，同形不挂）──
+  {
+    id: 'editor.toggleIndentGuides',
+    title: () => t('切换缩进参考线'),
+    category: () => t('视图'),
+    run: (ctx) => ctx.toggleIndentGuides(),
+  },
+  {
+    id: 'editor.toggleStickyScroll',
+    title: () => t('切换黏着滚动'),
+    category: () => t('视图'),
+    run: (ctx) => ctx.toggleStickyScroll(),
+  },
   {
     id: 'editor.fontZoomIn',
     title: () => t('编辑器字体放大'),

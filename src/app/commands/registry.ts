@@ -70,6 +70,10 @@ export interface CommandContext {
   toggleWordWrap(): void;
   /** B7b：editor.toggleMinimap——缩略图开关（全局视觉档）。 */
   toggleMinimap(): void;
+  /** B13：editor.toggleIndentGuides——缩进参考线开关（全局视觉档）。 */
+  toggleIndentGuides(): void;
+  /** B13：editor.toggleStickyScroll——黏着滚动开关（全局视觉档）。 */
+  toggleStickyScroll(): void;
   /** B7b：editor.fontZoomIn——编辑器字体放大（全局视觉档）。 */
   fontZoomIn(): void;
   /** B7b：editor.fontZoomOut——编辑器字体缩小（全局视觉档）。 */

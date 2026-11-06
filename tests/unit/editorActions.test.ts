@@ -68,7 +68,7 @@ describe('B7b ②：toggleWordWrap（按编辑器）', () => {
     expect(getActiveNotices().some((n) => n.severity === 'warn')).toBe(true);
   });
   it('当前 on→off、off→on（相对当前翻——⛔ 写死一档）', () => {
-    const opts = { wordWrap: 'on' as 'on' | 'off', minimap: true, fontSize: 14 };
+    const opts = { wordWrap: 'on' as 'on' | 'off', minimap: true, fontSize: 14, indentGuides: true, stickyScroll: true };
     const writes: Partial<typeof opts>[] = [];
     registerSourceEditor('src:w1', {
       path: () => 'a.v', selection: () => null,
@@ -89,7 +89,7 @@ describe('B7b ③：toggleMinimap（全局档）', () => {
     const states = { w1: { minimap: true }, w2: { minimap: true } };
     const mk = (id: string, key: 'w1' | 'w2') => registerSourceEditor(id, {
       path: () => id + '.v', selection: () => null,
-      readOptions: () => ({ wordWrap: 'off' as const, minimap: states[key].minimap, fontSize: 14 }),
+      readOptions: () => ({ wordWrap: 'off' as const, minimap: states[key].minimap, fontSize: 14, indentGuides: true, stickyScroll: true }),
       updateOptions: (o) => { if (o.minimap !== undefined) states[key].minimap = o.minimap; },
     });
     mk('src:w1', 'w1'); mk('src:w2', 'w2');
@@ -115,7 +115,7 @@ describe('B7b ④/⑤：fontZoom 与 options 两臂', () => {
     const sizes = { w1: 14, w2: 14 };
     const mk = (id: string, key: 'w1' | 'w2') => registerSourceEditor(id, {
       path: () => id + '.v', selection: () => null,
-      readOptions: () => ({ wordWrap: 'off' as const, minimap: true, fontSize: sizes[key] }),
+      readOptions: () => ({ wordWrap: 'off' as const, minimap: true, fontSize: sizes[key], indentGuides: true, stickyScroll: true }),
       updateOptions: (o) => { if (o.fontSize !== undefined) sizes[key] = o.fontSize; },
     });
     mk('src:w1', 'w1'); mk('src:w2', 'w2');

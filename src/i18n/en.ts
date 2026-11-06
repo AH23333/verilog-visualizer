@@ -1127,6 +1127,10 @@ export const EN: Record<string, string> = {
   // ===== UI 拉齐批 B11：禅模式 =====
   '切换禅模式': 'Toggle Zen Mode',
 
+  // ===== UI 拉齐批 B13：编辑器内核手感（缩进参考线／黏着滚动） =====
+  '切换缩进参考线': 'Toggle Indent Guides',
+  '切换黏着滚动': 'Toggle Sticky Scroll',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

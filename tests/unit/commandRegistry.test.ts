@@ -52,6 +52,8 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     navigateForward: rec('navigateForward'),         // B4b：前进
     toggleWordWrap: rec('toggleWordWrap'),           // B7b：自动换行
     toggleMinimap: rec('toggleMinimap'),             // B7b：缩略图
+    toggleIndentGuides: rec('toggleIndentGuides'),   // B13：缩进参考线
+    toggleStickyScroll: rec('toggleStickyScroll'),   // B13：黏着滚动
     fontZoomIn: rec('fontZoomIn'),                   // B7b：字体放大
     fontZoomOut: rec('fontZoomOut'),                 // B7b：字体缩小
     focusNextPart: rec('focusNextPart'),             // B8a：F6 正向
