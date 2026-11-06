@@ -51,11 +51,17 @@ export const narrowProblems = (raw: unknown[]): PanelProblem[] => {
   return out;
 };
 
-export default function BottomPanel({ tab, onTabChange }: {
+export default function BottomPanel({ tab, onTabChange, maximized = false, onMaximize, onClose }: {
   /** B2a：tab 受控上提 IdeShell（状态栏问题计数点击＝开面板切问题 tab——tab 态存壳本地＝
    *  外面叫它切它够不着；只提态不改 DOM，a11y 三件套原样）。 */
   tab: 'problems' | 'output';
   onTabChange: (tab: 'problems' | 'output') => void;
+  /** B8b：最大化态（图标分流——父件给才画钮；⛔ 自养一颗）。 */
+  maximized?: boolean;
+  /** B8b：最大化/还原钮（父件给才画——VS Code 面板头 chevron）。 */
+  onMaximize?: () => void;
+  /** B8b：关闭钮（父件给才画——VS Code 面板头 ×）。 */
+  onClose?: () => void;
 }) {
   const [snap, setSnap] = useState<CompileLogSnapshot | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -117,6 +123,21 @@ export default function BottomPanel({ tab, onTabChange }: {
           <button className="vv-bp-act" data-workbench-panel-refresh title={t('刷新')} aria-label={t('刷新')} onClick={refresh}>
             <span className="codicon codicon-refresh" />
           </button>
+          {/* B8b：最大化/还原＋关闭（VS Code 面板头 chevron/x——父件给回调才画，⛔ 空枪装饰钮）。 */}
+          {onMaximize && (
+            <button className="vv-bp-act" data-workbench-panel-maximize
+              title={maximized ? t('还原面板大小') : t('最大化面板')}
+              aria-label={maximized ? t('还原面板大小') : t('最大化面板')}
+              onClick={onMaximize}>
+              <span className={maximized ? 'codicon codicon-chevron-down' : 'codicon codicon-chevron-up'} />
+            </button>
+          )}
+          {onClose && (
+            <button className="vv-bp-act" data-workbench-panel-close
+              title={t('关闭面板')} aria-label={t('关闭面板')} onClick={onClose}>
+              <span className="codicon codicon-close" />
+            </button>
+          )}
         </div>
       </div>
       {tab === 'problems' ? (

@@ -1292,7 +1292,10 @@ describe('R382／#202：⑭ 底部面板区（问题/输出两 tab——可开�
   it('⑭a 壳布局与开关四路（纵向 flex 列・活动栏钮・「查看」菜单・命令面板 view.panel・Ctrl+J）', () => {
     expect(shellCode, "IdeShell import BottomPanel（./BottomPanel——面板本体出这颗新文件）").toContain("import BottomPanel from './BottomPanel'");
     // B2a 改判：tab 受控上提（状态栏问题计数点击＝开面板切问题 tab——tab 态存壳本地＝外面够不着）。
-    expect(shellCode, '面板真渲染进壳（B2a 起 tab 受控）').toContain('<BottomPanel tab={panelTab} onTabChange={setPanelTab} />');
+    // B8b 随形态再改判：最大化/关闭两钮 props 下行（壳保持主人——三颗子句分钉，⛔ 钉整行多行 JSX）。
+    expect(shellCode, '面板真渲染进壳（B2a 起 tab 受控）').toContain('<BottomPanel tab={panelTab} onTabChange={setPanelTab}');
+    expect(shellCode, 'B8b 最大化态下行').toContain('maximized={panelMaximized} onMaximize={togglePanelMaximize}');
+    expect(shellCode, 'B8b 关闭回调下行').toContain('onClose={() => setPanelOpen(false)} />');
     // 纵向 flex 列：上半 .ide-editor-main（dockview 编辑区）＋下半 .ide-bottom-panel——面板收起时 main 独占。
     expect(shellCode, '编辑区上半＝.ide-editor-main 包住 dockview').toContain('className="ide-editor-main"');
     expect(shellCode, '编辑区下半＝.ide-bottom-panel（data-workbench-panel-area）').toContain('data-workbench-panel-area');
@@ -2327,5 +2330,28 @@ describe('UI 拉齐批 B5c：窗口标题跟活动格', () => {
   it('TitleBar 中线＝formatWindowTitle 同一颗（⛔ 第二份拼形）', () => {
     expect(tb).toContain('formatWindowTitle(activeTitle, activeDirty, rootPath ? projectBasename(rootPath) : \'Verilog Visualizer\')');
     expect(tb, '拼形纯函数上提（单测直跑面）').toContain('export function formatWindowTitle(');
+  });
+});
+
+/** UI 拉齐批 B8b：底面板最大化/关闭钮（VS Code 面板头 chevron/x）——壳主＋面板头两钮。 */
+describe('UI 拉齐批 B8b：底面板最大化/关闭钮', () => {
+  const shell = read('src/app/IdeShell.tsx');
+  const bp = stripComments(read('src/app/BottomPanel.tsx'));
+  it('壳主：最大化＝吃满 PANEL_MAX、还原＝回到拖过的高（ref 记高⛔ state 第二颗）', () => {
+    expect(shell, '最大化＝PANEL_MAX（夹紧域同一颗主人）').toContain('setPanelHeight(PANEL_MAX);');
+    expect(shell, '还原前记高').toContain('panelPreMax.current = panelHeight;');
+    expect(shell, '还原走 clampPanel（⛔ 徒手回写）').toContain('setPanelHeight(clampPanel(panelPreMax.current > 0 ? panelPreMax.current : 200));');
+    expect(shell, '面板最大化态在壳').toContain('const [panelMaximized, setPanelMaximized] = useState(false);');
+  });
+  it('面板头两钮：锚＋图标分流＋aria＋父件给回调才画（⛔ 空枪装饰钮）', () => {
+    expect(bp).toContain('data-workbench-panel-maximize');
+    expect(bp).toContain('data-workbench-panel-close');
+    expect(bp, '图标随最大化态分流').toContain("maximized ? 'codicon codicon-chevron-down' : 'codicon codicon-chevron-up'");
+    expect(bp, '最大化钮条件渲染').toContain('{onMaximize && (');
+    expect(bp, '关闭钮条件渲染').toContain('{onClose && (');
+    expect(bp, '关闭钮 aria').toContain("aria-label={t('关闭面板')}");
+  });
+  it('关闭＝setPanelOpen(false)（与活动栏/菜单/Ctrl+J 同一颗 panelOpen——⛔ 第二套开合）', () => {
+    expect(shell).toContain('onClose={() => setPanelOpen(false)} />');
   });
 });

@@ -863,6 +863,20 @@ export default function IdeShell() {
   const [panelTab, setPanelTab] = useState<'problems' | 'output'>('problems');
   /** B2a：状态栏问题计数点击——开底面板＋切问题 tab（VS Code 点 X/Y 同款）。 */
   const openProblemsPanel = () => { setPanelOpen(true); setPanelTab('problems'); };
+  // B8b：面板最大化（VS Code chevron 形——最大化＝吃满 PANEL_MAX，再按还原用户拖过的高；
+  //  还原前的高度记 ref（⛔ state 第二颗——它不驱动渲染只驱动下次 set）。
+  const panelPreMax = useRef(0);
+  const [panelMaximized, setPanelMaximized] = useState(false);
+  const togglePanelMaximize = () => {
+    if (!panelMaximized) {
+      panelPreMax.current = panelHeight;
+      setPanelHeight(PANEL_MAX);
+      setPanelMaximized(true);
+    } else {
+      setPanelHeight(clampPanel(panelPreMax.current > 0 ? panelPreMax.current : 200));
+      setPanelMaximized(false);
+    }
+  };
   // R362：主题档位（'dark'＝缺省正本；读档失败＝dark——⛔ 拿异常炸框架）。
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try { return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
@@ -1734,7 +1748,10 @@ export default function IdeShell() {
           </div>
           {panelOpen && (
             <section className="ide-bottom-panel" data-workbench-panel-area>
-              <BottomPanel tab={panelTab} onTabChange={setPanelTab} />
+              {/* B8b：最大化/关闭两钮进面板头（props 下行——壳保持主人）。 */}
+              <BottomPanel tab={panelTab} onTabChange={setPanelTab}
+                maximized={panelMaximized} onMaximize={togglePanelMaximize}
+                onClose={() => setPanelOpen(false)} />
               <div className="ide-panel-resizer" data-workbench-panel-resizer
                 onPointerDown={onPanelResizeDown} onPointerMove={onPanelResizeMove} onPointerUp={onPanelResizeUp} />
             </section>
