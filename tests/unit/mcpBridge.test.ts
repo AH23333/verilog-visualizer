@@ -737,6 +737,21 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     const ok = await line({ id: 119, tool: 'fs.duplicateFile', args: { uri: 'src/a.v' } });
     expect(ok.ok, `正件被误伤：${JSON.stringify(ok).slice(0, 160)}`).toBe(true);
   });
+  it('E21 开户判定只判一次（反向自证扫查收获⑤·「工程开户须重启」的行为钉）：中途造 .vv/ 本轮⛔ 开账——缓存被摘＝承诺静默破', async () => {
+    const { auditToolCall, flushAudit, auditChannelState } = await import('../../extension/src/apiAudit');
+    // 无 .vv 起步：记一笔⇒静默（未开户），判定结果进缓存
+    auditToolCall(ctx() as never, { ref: 'sys.ping', subject: 'agent', verdict: 'auto', ms: 0.1, args: {}, traceId: 'e21aa001' });
+    await new Promise((r) => setTimeout(r, 10));
+    await flushAudit(ctx() as never);
+    expect((await auditChannelState(ctx() as never)).ready, '无 .vv 而 ready=true＝开户状态在撒谎').toBe(false);
+    // 中途造 .vv/：缓存若在＝本轮照静默（「开户须重启」）；缓存被摘（每调重判）＝当场开账＝承诺破
+    vscode.seedText('D:/p/.vv/keep.txt', 'x');
+    auditToolCall(ctx() as never, { ref: 'sys.ping', subject: 'agent', verdict: 'auto', ms: 0.1, args: {}, traceId: 'e21aa002' });
+    await new Promise((r) => setTimeout(r, 10));
+    await flushAudit(ctx() as never);
+    expect((await auditChannelState(ctx() as never)).ready, '中途造 .vv 竟当场开账＝「开户须重启」承诺破（只判一次的缓存被摘）').toBe(false);
+    expect([...vscode.state.files.keys()].filter((k) => k.includes('trace-')).length, '未开户而落了账').toBe(0);
+  });
 });
 
 describe('R267／#184：发进包里的那颗桥，对"读不懂的一行"必须说话（旧形＝catch{continue}・客户端干等到自己的超时）', () => {
