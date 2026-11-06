@@ -1078,6 +1078,16 @@ export const EN: Record<string, string> = {
   '这份文件里没有 module 声明。': 'No module declarations in this file.',
   '第 {line} 行': 'Line {line}',
 
+  // ===== UI 拉齐批 B6b：面包屑（源码格顶路径段条） =====
+  '面包屑': 'Breadcrumbs',
+  '打开 {seg} 的同层兄弟': 'Open siblings of {seg}',
+  '选择要打开的项': 'Select an item to open',
+  '工程根': 'Project root',
+  '文件夹': 'Folder',
+  '（空目录）': '(empty folder)',
+  '没能列出这层目录：': 'Could not list this folder: ',
+  '这层还有更多（宿主清单帽咬着）——输入可过滤': 'More items below (host list cap) — type to filter',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

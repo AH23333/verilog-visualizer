@@ -43,6 +43,8 @@ import { pushClosed, popClosed, clearClosed, suspendClosed } from './closedPanel
 import { navRecord, navBack, navForward, clearNav } from './navHistory';
 // UI 拉齐批 B6a：侧栏「大纲」节（活动源码格的 Verilog 模块清单）——本体住 OutlineView.tsx。
 import OutlineView from './OutlineView';
+// UI 拉齐批 B6b：面包屑（VS Code breadcrumbs 形——源码格顶路径段条）——本体住 Breadcrumbs.tsx。
+import Breadcrumbs from './Breadcrumbs';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
 import SettingsPanel from '../canvas/SettingsPanel';
@@ -616,6 +618,9 @@ function SourcePanel(props: IDockviewPanelProps) {
   }, []);
   return (
     <div className="vv-source-pane">
+      {/* B6b：面包屑（VS Code 编辑器顶的路径段条）——本体住 Breadcrumbs.tsx；path 随改名
+          retarget 现读（段条跟文件走⛔ 快照）。 */}
+      <Breadcrumbs path={path} />
       {/* R367／#202：工具条——「编译并查看电路」把这份源码送上壳内画布格（ideBus 事件，
           单 current 主人开格；⛔ location.href 整页跳拆壳）。Monaco 挂载点不动（hostRef 仍指 .vv-source）。
           R370：先存后编——编译吃的是盘上版本，脏不先存＝静默编旧文（「编译为什么不是我刚改的」
