@@ -14,20 +14,22 @@
 import type { DockviewApi, IDockviewPanel } from 'dockview-react';
 import { closePanelsGuarded } from './closeGuard';
 
-/** 组内「其他」集（锚格除外——返回新数组快照）。 */
+/** 组内「其他」集（锚格除外——返回新数组快照）。
+ *  B22：⛔ pinned 格（VS Code Close Others 同款——固定格是「给我留着」的显式声明，关闭族全体让路；
+ *  显式单关〔中键/×/Ctrl+W〕不走这颗，照关不误）。 */
 export function othersOfGroup(active: IDockviewPanel): IDockviewPanel[] {
-  return active.group.panels.filter((p) => p !== active);
+  return active.group.panels.filter((p) => p !== active && !p.isPinned);
 }
 
-/** 组内「右侧」集（tab 序 slice；锚不在组里＝空——防御脏引用）。 */
+/** 组内「右侧」集（tab 序 slice；锚不在组里＝空——防御脏引用）。B22：⛔ pinned（同 others 口径）。 */
 export function rightOfGroup(active: IDockviewPanel): IDockviewPanel[] {
   const idx = active.group.panels.indexOf(active);
-  return idx < 0 ? [] : active.group.panels.slice(idx + 1);
+  return idx < 0 ? [] : active.group.panels.slice(idx + 1).filter((p) => !p.isPinned);
 }
 
-/** 全窗集（api.panels 展开快照——跨 group 含浮动组）。 */
+/** 全窗集（api.panels 展开快照——跨 group 含浮动组）。B22：⛔ pinned（VS Code Close All 跳过固定格）。 */
 export function allPanels(api: DockviewApi): IDockviewPanel[] {
-  return [...api.panels];
+  return [...api.panels].filter((p) => !p.isPinned);
 }
 
 /** 统一执行器：closeGuard 链收口（脏格弹问）＋按 id 重查再关（⛔ 持引用直关——dialog 等待期变形）。 */

@@ -1964,7 +1964,8 @@ export default function IdeShell() {
           <div className="ide-editor-main" ref={editorHostRef} tabIndex={-1}>
             {/* B8a：tabIndex=-1＝F6 环兜底落点（无 Monaco/tab 可聚焦时容器本体接——⛔ 焦点掉进虚空；
                 -1＝只程序聚焦，不进 Tab 序）。 */}
-            <DockviewReact className="dockview-theme-vs" components={components} onReady={onReady} />
+            <DockviewReact className="dockview-theme-vs" components={components} onReady={onReady}
+              pinnedTabs={{ enabled: true }} />
             {/* B5b：空编辑区引导层（VS Code watermark 形——全关后不白茫茫；四颗按钮全真接 ctx 主人，
                 ⛔ 装饰文字）。显隐真源＝api.panels.length（onDidLayoutChange→auxTick 强制重渲染
                 带它走——⛔ 第二颗 state）。 */}

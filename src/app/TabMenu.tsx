@@ -138,8 +138,14 @@ export default function TabMenu({ api, containerRef, projectRoot }: {
       // 隐藏＝每次右键菜单项跳位（肌肉记忆炸）；灰着＝看得见够不着，语义诚实。
       { id: 'tab-close-right', label: t('关闭右侧'), disabled: right.length === 0, action: () => closePanelsWithGuard(api, right) },
       // 全部关闭：全窗**所有** panel（api.panels 跨 group 含浮动组）——⛔ 误用 group.panels（那
-      // 是内建 'closeAll' 的语义，只关本组）。
+      // 是内建 'closeAll' 的语义，只关本组）。B22：pinned 格由算子滤掉（VS Code 同款）。
       { id: 'tab-close-all', label: t('全部关闭'), action: () => closePanelsWithGuard(api, allPanels(api)) },
+      // B22：固定/取消固定（VS Code tab 菜单 Pin 位——PinnedTabs module 自带 pin glyph 与排序；
+      //  toggle 直走 panel.api.setPinned〔module-gated 入口〕，⛔ 低层 panel.setPinned）。
+      {
+        id: 'tab-pin', label: panel.isPinned ? t('取消固定') : t('固定'),
+        action: () => panel.api.setPinned(!panel.isPinned),
+      },
       // B5a：复制路径族（VS Code tab 菜单的「这东西在盘上哪儿」段——sep 后两颗；无路径格＝禁用不隐藏）。
       // 写板失败/工程根缺席＝toast 照实说（⛔ 静默装成功）；成功静默（VS Code 同款⛔ 弹回执刷存在感）。
       { label: '---' },
