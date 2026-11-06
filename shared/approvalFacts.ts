@@ -27,7 +27,16 @@ export const APPROVAL_NAME_CAP = 8;
  *  ⚠ `fs.delete`（2026-11-04 松绑）：静态档摘了（工程内删除＝快照兜底免弹），但事实形**留着**——
  *  降级（快照不可用）与工程外 auto 档的动态审批弹窗还在念它（名册钉认 `approvalWhen` 消费面，
  *  ⛔ 当死文案摘）。 */
-export const APPROVAL_FACT_TOOLS: readonly string[] = ['fs.writeTextFile', 'fs.appendTextFile', 'fs.delete', 'host.importLegacyData', 'sys.exec'];
+/** 本档备了事实形的工具 id（名册判据吃它；与契约 `requiresApproval:true` 那颗轴对账）。
+ *  ⚠ `fs.appendTextFile`（2026-11-04 N4）只活在**扩展壳**——桌面 MCP 注册表没这颗（与 fs.delete
+ *  同款先例："桌面⛔ 实现＝不入册"），Rust 镜像 `approval.rs::facts_for` 无需分支、
+ *  成对夹具暂不加案例（加了＝迫使 Rust 为一个桌面不存在的调用面写分支）。
+ *  ⚠ `fs.delete`（2026-11-04 松绑）：静态档摘了（工程内删除＝快照兜底免弹），但事实形**留着**——
+ *  降级（快照不可用）与工程外 auto 档的动态审批弹窗还在念它（名册钉认 `approvalWhen` 消费面，
+ *  ⛔ 当死文案摘）。
+ *  ⚠ `user.*` 两颗（#13 P3-d）：同 fs.appendTextFile 先例——桌面无臂（沙箱要 QuickJS，归 §11 梯队），
+ *  镜像免分支；夹具住 `shared/userToolFactsFixtures.json`（只喂 vitest 这翼）。 */
+export const APPROVAL_FACT_TOOLS: readonly string[] = ['fs.writeTextFile', 'fs.appendTextFile', 'fs.delete', 'host.importLegacyData', 'sys.exec', 'user.installTool', 'user.uninstallTool'];
 
 export type ApprovalFacts =
   | { kind: 'none' }
@@ -36,6 +45,10 @@ export type ApprovalFacts =
   | { kind: 'appendTextFile'; target: string; bytes: number }
   | { kind: 'delete'; target: string }
   | { kind: 'importLegacy'; count: number; bytes: number; names: string[] }
+  /** #13 P3-d（USER_TOOLS §5）：装一颗沙箱脚本——卡面带「查看脚本全文」全文入口（人看的就是要跑的那份）。 */
+  | { kind: 'userToolInstall'; name: string; version: string; scriptBytes: number; scriptLines: number; sha256Head12: string; declaredInputs: string[]; selfTestExpectKeys: string[]; fullScriptAvailable: true }
+  /** #13 P3-d：卸一颗——点名哪颗/哪版/内容指纹（⛔ 看不见目标的允许票）。 */
+  | { kind: 'userToolUninstall'; name: string; version: string; sha256Head12: string }
   /** R250／#176·T3 逃生舱：审批卡只念命令的**头 160 字**——整段长命令⛔ 挤进一张要点头的票（名册 818 那族：句子为人而折）。 */
   | { kind: 'exec'; command: string };
 
@@ -43,10 +56,34 @@ function str(v: unknown): string {
   return typeof v === 'string' ? v : '';
 }
 
+/** 调用方预计算位（可选）：sha256 归调用方的宿主（node:crypto）——本档被桌面 webview 打包，⛔ 碰 node 依赖。
+ *  install 的 sha＝调用方对脚本实算；uninstall 的 version/sha＝在册那颗（查无＝空串，拒单在名册闸先响）。 */
+export interface ApprovalPre { scriptSha256?: string; installedVersion?: string; installedSha256?: string }
+
 /** 实参 → 事实（纯函数，⛔ 拼句子、⛔ 解析路径：目标按调用方给的原样报，落点归实现体）。 */
-export function approvalFacts(tool: string, args: Record<string, unknown> | undefined): ApprovalFacts {
+export function approvalFacts(tool: string, args: Record<string, unknown> | undefined, pre?: ApprovalPre): ApprovalFacts {
   const a = args ?? {};
   switch (tool) {
+    case 'user.installTool': {
+      const script = str(a.script);
+      const manifest = (a.manifest && typeof a.manifest === 'object' ? a.manifest : {}) as Record<string, unknown>;
+      const inProps = manifest.inputSchema && typeof manifest.inputSchema === 'object'
+        ? (manifest.inputSchema as Record<string, unknown>).properties : undefined;
+      const expectShape = manifest.selfTest && typeof manifest.selfTest === 'object'
+        ? (manifest.selfTest as Record<string, unknown>).expectShape : undefined;
+      return {
+        kind: 'userToolInstall', name: str(manifest.name ?? a.name), version: str(manifest.version),
+        scriptBytes: utf8Bytes(script), scriptLines: script === '' ? 0 : script.split('\n').length,
+        sha256Head12: (pre?.scriptSha256 ?? '').slice(0, 12),
+        declaredInputs: inProps && typeof inProps === 'object' ? Object.keys(inProps) : [],
+        selfTestExpectKeys: expectShape && typeof expectShape === 'object' ? Object.keys(expectShape) : [],
+        fullScriptAvailable: true,
+      };
+    }
+    case 'user.uninstallTool': {
+      const bare = str(a.name);
+      return { kind: 'userToolUninstall', name: bare.startsWith('user.') ? bare : `user.${bare}`, version: pre?.installedVersion ?? '', sha256Head12: (pre?.installedSha256 ?? '').slice(0, 12) };
+    }
     case 'fs.writeTextFile':
       return { kind: 'writeTextFile', target: str(a.uri), bytes: utf8Bytes(str(a.content)), overwrite: a.overwrite === true };
     case 'fs.appendTextFile':
@@ -80,6 +117,13 @@ export type Translate = (msg: string, vars?: Record<string, string | number>) =>
  */
 export function renderApprovalFacts(f: ApprovalFacts, t: Translate): string {
   switch (f.kind) {
+    case 'userToolInstall':
+      return t('装自建工具 {name}@{version}（脚本 {bytes} 字节/{lines} 行，sha256 头 {sha}；声明入参：{inputs}；selfTest 形状键：{keys}）——「查看脚本全文」那颗钮给的就是要跑的原文', {
+        name: f.name, version: f.version, bytes: f.scriptBytes, lines: f.scriptLines, sha: f.sha256Head12,
+        inputs: f.declaredInputs.join('、') || t('（无）'), keys: f.selfTestExpectKeys.join('、') || t('（无）'),
+      });
+    case 'userToolUninstall':
+      return t('卸掉自建工具 {name}（在册版 {version}，sha256 头 {sha}）——名册行与盘上版本史一起摘', { name: f.name, version: f.version, sha: f.sha256Head12 });
     case 'writeTextFile':
       return f.overwrite
         ? t('写入 {target}（{bytes} 字节）；这次带了 overwrite＝目标已在盘上会被盖掉', { target: f.target, bytes: f.bytes })

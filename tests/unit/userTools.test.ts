@@ -114,27 +114,29 @@ describe('user.* P3-a（会话级自建工具）——校验族＋沙箱＋selfT
   });
 });
 
+// ─────────────── P3-b/c/d 共享的宿主台架（executeTool 臂层真打；审批面＝modalChoice/modalQueue 驱动） ───────────────
+let vscode: Stub;
+let executeTool: (ctx: never, caller: never, id: string, args: Record<string, unknown>) => Promise<unknown>;
+const AGENT = { surface: 'mcp', subject: 'agent', interactive: false } as const;
+const ROOT = path.resolve(__dirname, '..', '..');
+/** 拒单码在 ToolError.code 上（message 是人话，⛔ 拿 toThrow 正则去撞码串——P3-b 首跑踩过）。 */
+const codeOf = (e: unknown) => (e as { code?: unknown })?.code;
+
+async function boot() {
+  process.env.VV_MCP = 'off';
+  vscode = await import('vscode') as unknown as Stub;
+  vscode.resetMachine({
+    appRoot: 'D:/vv-studio/vscode',
+    workspaceFolders: [{ uri: vscode.Uri.file('D:/p'), name: 'p', index: 0 }],
+  });
+  const ext = await import('../../extension/src/extension');
+  ext.activate({ subscriptions: [], extensionUri: vscode.Uri.file(path.join(ROOT, 'extension')) } as never);
+  await new Promise((r) => setTimeout(r, 0));
+  ({ executeTool } = await import('../../extension/src/toolRegistry') as never);
+}
+
 // ─────────────────────── P3-b：管理面三颗（list/rollback/uninstall）＋F1 冲突档＋B3 段 ───────────────────────
 describe('user.* P3-b：管理面＋版本纪律＋B3 段（臂层走 executeTool 真打）', () => {
-  let vscode: Stub;
-  let executeTool: (ctx: never, caller: never, id: string, args: Record<string, unknown>) => Promise<unknown>;
-  const AGENT = { surface: 'mcp', subject: 'agent', interactive: false } as const;
-  const ROOT = path.resolve(__dirname, '..', '..');
-  /** 拒单码在 ToolError.code 上（message 是人话，⛔ 拿 toThrow 正则去撞码串——P3-b 首跑踩过）。 */
-  const codeOf = (e: unknown) => (e as { code?: unknown })?.code;
-
-  async function boot() {
-    process.env.VV_MCP = 'off';
-    vscode = await import('vscode') as unknown as Stub;
-    vscode.resetMachine({
-      appRoot: 'D:/vv-studio/vscode',
-      workspaceFolders: [{ uri: vscode.Uri.file('D:/p'), name: 'p', index: 0 }],
-    });
-    const ext = await import('../../extension/src/extension');
-    ext.activate({ subscriptions: [], extensionUri: vscode.Uri.file(path.join(ROOT, 'extension')) } as never);
-    await new Promise((r) => setTimeout(r, 0));
-    ({ executeTool } = await import('../../extension/src/toolRegistry') as never);
-  }
 
   it('F1 三档：同版同 sha＝幂等拒／同号不同 sha＝冲突拒（hint 各说各话）／异版＝替换', () => {
     installSessionTool({ script: GOOD_SCRIPT, manifest: GOOD_MANIFEST }, BUILTIN, {});
@@ -326,5 +328,52 @@ describe('user.* P3-c：工程级落盘——A1 目录约定＋B1② 零残留�
     expect([...fs.files.keys()].filter((k) => k.includes('verdemo')), '整目录删净').toEqual([]);
     expect(await fs.readDirectory('D:/p/.vv/tools').then(() => true, () => false), '.vv/tools 空目录保留').toBe(true);
     expect(lookupUserTool('user.verdemo')).toBeNull();
+  });
+});
+
+// ─────────────────────── P3-d：C1 安装卡（facts＋查看全文两拍流）＋E1 账行指纹 ───────────────────────
+describe('user.* P3-d：C1 安装卡两拍流＋E1 账行 note 指纹', () => {
+  it('C1：装卡念事实（sha/字节/入参/形状键）＋「查看脚本全文」钮只长在装卡上＋点了摊开原文回来再点头', async () => {
+    await boot();
+    const wantSha = createHash('sha256').update(GOOD_SCRIPT, 'utf8').digest('hex');
+    vscode.state.modalQueue = ['查看脚本全文', '允许'];   // 两拍：先摊开原文，回来再点头
+    const r = await executeTool({} as never, AGENT as never, 'user.installTool', { script: GOOD_SCRIPT, manifest: GOOD_MANIFEST }) as Record<string, unknown>;
+    expect(r.ok).toBe(true);
+    expect(r.sha256).toBe(wantSha);
+    // 卡面：第一拍那条警告带 facts（sha 头/字节/声明入参），钮组带「查看脚本全文」
+    expect(vscode.state.warnMessages[0]).toContain(wantSha.slice(0, 12));
+    expect(vscode.state.warnMessages[0]).toContain('装自建工具 netcount@v1.0.0');
+    expect(vscode.state.warnItems[0]).toContain('查看脚本全文');
+    // 点了它＝无标题档摊开的就是要跑的原文（⛔ 摘要代替）
+    expect(vscode.state.openedContents).toEqual([GOOD_SCRIPT]);
+    // 反钉：卸载卡的钮组⛔ 带那颗钮（只有装卡在跑脚本）。⚠ 下标：装卡两拍吃掉 warnItems[0]/[1]，取末位
+    await executeTool({} as never, AGENT as never, 'user.uninstallTool', { name: 'netcount' }).catch(() => undefined);
+    const unCard = vscode.state.warnItems.at(-1) ?? [];
+    expect(unCard).not.toContain('查看脚本全文');
+    expect(unCard).toContain('允许');   // 卸载卡本身是发了的（⛔ 拿空数组当反钉）
+    vscode.state.modalChoice = undefined as unknown as string;
+  });
+
+  it('E1：跑一枪＝账行五元组齐＋note 前缀 sha256: 且与在册实算一致＋argsDigest 不吃 params 原值', async () => {
+    await boot();
+    // 审计开户：vvReady 的进程内缓存只认「.vv 在场」（先建户再清缓存——早先格子的 false 缓存会顶住后来的开户）
+    await vscode.workspace.fs.createDirectory(vscode.Uri.file('D:/p/.vv'));
+    (await import('../../extension/src/apiAudit')).__resetAuditForTest();
+    vscode.state.modalChoice = '允许';
+    await executeTool({} as never, AGENT as never, 'user.installTool', { script: GOOD_SCRIPT, manifest: GOOD_MANIFEST });
+    await executeTool({} as never, AGENT as never, 'user.runTool', { tool: 'netcount', params: { echo: 'topsecret-value' } });
+    await new Promise((r) => setTimeout(r, 5));   // 审计 fire-and-forget：等它入缓冲再催收
+    await vscode.commands.executeCommand('verilogViz.auditFlush');
+    const { auditDay } = await import('../../extension/src/apiAudit');
+    const key = [...vscode.state.files.keys()].find((k) => k.endsWith('/.vv/audit/trace-' + auditDay() + '.jsonl'));
+    expect(key, '日档整颗没在场＝这一跑根本没落账').toBeTruthy();
+    const rows = new TextDecoder().decode(vscode.state.files.get(key!)!).split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    const shot = rows.filter((v: any) => v.tool === 'user.runTool').pop();
+    expect(shot, '账上要有 user.runTool 那一枪').toBeTruthy();
+    for (const k of ['ts', 'traceId', 'tool', 'argsDigest', 'verdict']) expect(shot[k], `账行缺 ${k}`).toBeTruthy();
+    const wantSha = createHash('sha256').update(GOOD_SCRIPT, 'utf8').digest('hex').slice(0, 12);
+    expect(String(shot.note), 'note＝内容指纹（argsDigest 只记键名形状，sha 头才是「跑了哪份」的锚）').toBe(`sha256:${wantSha}`);
+    expect(String(shot.argsDigest), 'params 原值⛔ 进账（涉密口径照旧）').not.toContain('topsecret-value');
+    vscode.state.modalChoice = undefined as unknown as string;
   });
 });

@@ -1,0 +1,48 @@
+{
+  "_说明": "#13 P3-d（USER_TOOLS §5）：user.* 审批卡事实的成对夹具——只喂 vitest 这翼（桌面无 user.* 臂＝镜像免分支，同 fs.appendTextFile 先例）。pre＝调用方预计算位（sha256 归宿主 node:crypto，approvalFacts.ts 被桌面 webview 打包⛔ 碰 node 依赖）；scriptBytes＝UTF-8 字节（与 utf8Bytes 同口径——夹具里的数由 node 现算，⛔ 手点）。",
+  "cases": [
+    {
+      "case": "install 正常档（一颗声明入参＋一颗形状键）",
+      "tool": "user.installTool",
+      "args": {
+        "script": "export function run(input) { return { ok: true }; }",
+        "manifest": { "name": "netcount", "version": "v1.0.0", "inputSchema": { "type": "object", "properties": { "q": { "type": "string" } } }, "selfTest": { "input": {}, "expectShape": { "ok": true } } }
+      },
+      "pre": { "scriptSha256": "61517eccd9cb911bd8cc737430fe7149f161e7ce23523a1a949567e1f0501184" },
+      "expect": {
+        "facts": {
+          "kind": "userToolInstall", "name": "netcount", "version": "v1.0.0",
+          "scriptBytes": 51, "scriptLines": 1, "sha256Head12": "61517eccd9cb",
+          "declaredInputs": ["q"], "selfTestExpectKeys": ["ok"], "fullScriptAvailable": true
+        }
+      }
+    },
+    {
+      "case": "install 空脚本＋无入参（零档不装样）",
+      "tool": "user.installTool",
+      "args": { "script": "", "manifest": { "name": "zero", "version": "v0.1.0", "inputSchema": { "type": "object" }, "selfTest": { "input": {}, "expectShape": {} } } },
+      "pre": { "scriptSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" },
+      "expect": {
+        "facts": {
+          "kind": "userToolInstall", "name": "zero", "version": "v0.1.0",
+          "scriptBytes": 0, "scriptLines": 0, "sha256Head12": "e3b0c44298fc",
+          "declaredInputs": [], "selfTestExpectKeys": [], "fullScriptAvailable": true
+        }
+      }
+    },
+    {
+      "case": "uninstall 指名那颗（裸名折 user. 前缀；在册版/指纹由 pre 注入）",
+      "tool": "user.uninstallTool",
+      "args": { "name": "netcount" },
+      "pre": { "installedVersion": "v1.0.0", "installedSha256": "61517eccd9cb911bd8cc737430fe7149f161e7ce23523a1a949567e1f0501184" },
+      "expect": { "facts": { "kind": "userToolUninstall", "name": "user.netcount", "version": "v1.0.0", "sha256Head12": "61517eccd9cb" } }
+    },
+    {
+      "case": "uninstall 查无那颗（卡照出空串——拒单在名册闸先响）",
+      "tool": "user.uninstallTool",
+      "args": { "name": "ghost" },
+      "pre": {},
+      "expect": { "facts": { "kind": "userToolUninstall", "name": "user.ghost", "version": "", "sha256Head12": "" } }
+    }
+  ]
+}

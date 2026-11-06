@@ -24,7 +24,8 @@ import { grantAllows } from '../../shared/apiGrants';   // R240：判定吃主�
 import { auditToolCall, type AuditVerdict } from './apiAudit';
 import { badTypePaths, type SchemaNode } from '../../shared/apiProbe';
 import { verdictFor } from '../../shared/apiVerdicts';
-import { approvalFacts, renderApprovalFacts } from '../../shared/approvalFacts';   // R224／#162：审批那行的事实主人（两壳同吃）
+import { approvalFacts, renderApprovalFacts, type ApprovalPre } from '../../shared/approvalFacts';   // R224／#162：审批那行的事实主人（两壳同吃）
+import { lookupUserTool } from './userTools';   // #13 P3-d：uninstall 卡的在册版/指纹（查无＝空串，名册闸先响）
 import { rollbackNoteOf, targetNoteOf } from '../../shared/rollbackFacts';   // #178 第一件：回退点那句的唯一主人；2026-11-05 面④收口：受力路径那句同册
 import { rootRel } from './verilogDomain';   // argUriScoped 的工程内/外判据主人（⛔ 第二份 path.relative）
 import { projectRoot } from './projectRootDomain';   // R434：同一颗根（⛔ 从 `./dispatch` 拉静态边＝成环，主人搬进这颗叶子档）
@@ -224,7 +225,15 @@ export async function executeTool(
     //   `fs.delete`／`host.importLegacyData` 两颗只念 description），改由 `shared/approvalFacts.ts`
     //   按 id 折事实、`renderApprovalFacts` 交回同一颗 `t()`——桌面浮卡吃的是同一份事实（#143 的
     //   "两壳两套话"就此结束：桌面那句漏掉的 `overwrite` 告警，两壳现在同时有）。
-    const detail = renderApprovalFacts(approvalFacts(id, args), t);
+    // #13 P3-d（C1）：user.* 的 facts 要 sha256——本执行器带 node:crypto（shared/approvalFacts 被桌面 webview 打包，⛔ 碰 node 依赖）；
+    //   uninstall 的在册版/指纹读名册（查无＝空串，卡照出，拒单在名册闸先响）。
+    const preFactsOf = (tool: string, a: Record<string, unknown> | undefined): ApprovalPre | undefined => {
+      if (tool === 'user.installTool') return { scriptSha256: crypto.createHash('sha256').update(String(a?.script ?? ''), 'utf8').digest('hex') };
+      if (tool === 'user.uninstallTool') { const e = lookupUserTool(String(a?.name ?? '')); return { installedVersion: e?.version, installedSha256: e?.sha256 }; }
+      return undefined;
+    };
+    const facts = approvalFacts(id, args, preFactsOf(id, args));
+    const detail = renderApprovalFacts(facts, t);
     // 结论先记账、拒单在 try 外发：`fail()` 是 throw——在弹窗 try 里发拒单会被同一个 catch 折成
     // 「审批弹窗失败」HANDLER_ERROR（三档落地第一天的实测红线），NOT_APPROVED 的脸就此消失。
     let deny: { code: 'NOT_APPROVED' | 'HANDLER_ERROR'; msg: string; note?: string; hint: string } | null = null;
@@ -258,19 +267,37 @@ export async function executeTool(
         }
       } else {
         const allow = t('允许');
-        const pick = await vscode.window.showWarningMessage(
-          t('API 工具「{id}」要求确认后执行（调用方 {subject}）。{line}{desc}', {
-            id, subject: caller.subject,
-            // 动态审批那句警示摆在事实行**之前**——「目标在工程外」是这一枪为什么要人点头的第一因
-            line: `${ask?.note ? `⚠ ${ask.note}\n` : ''}▸ ${detail}\n`,
-            desc: t(def.description ?? ct.description ?? ''),
-          }),
-          { modal: true }, allow);
-        if (pick !== allow) {
-          deny = { code: 'NOT_APPROVED', msg: `[API_NOT_APPROVED] ${id}：用户未批准`, note: 'HITL 拒',
-            hint: '人没点头＝这次意图已尽，⛔ 循环重试；sys.readAudit {"limit":20} 回看这行（traceId=' + traceId + '），人工明示后再打' };
-        } else {
-          approved = true;
+        const viewScript = t('查看脚本全文');
+        // #13 P3-d（C1）：装沙箱脚本那张卡带「查看脚本全文」——人看的就是要跑的那份（⛔ 摘要代替）；
+        //   点了它＝只读无标题档摊开原文，回来再答（直到 允许/关掉 才有结论）。
+        for (;;) {
+          const pick = await (facts.kind === 'userToolInstall'
+            ? vscode.window.showWarningMessage(
+              t('API 工具「{id}」要求确认后执行（调用方 {subject}）。{line}{desc}', {
+                id, subject: caller.subject,
+                line: `${ask?.note ? `⚠ ${ask.note}\n` : ''}▸ ${detail}\n`,
+                desc: t(def.description ?? ct.description ?? ''),
+              }),
+              { modal: true }, allow, viewScript)
+            : vscode.window.showWarningMessage(
+              t('API 工具「{id}」要求确认后执行（调用方 {subject}）。{line}{desc}', {
+                id, subject: caller.subject,
+                line: `${ask?.note ? `⚠ ${ask.note}\n` : ''}▸ ${detail}\n`,
+                desc: t(def.description ?? ct.description ?? ''),
+              }),
+              { modal: true }, allow));
+          if (pick === viewScript) {
+            const doc = await vscode.workspace.openTextDocument({ content: String(args?.script ?? ''), language: 'javascript' });
+            await vscode.window.showTextDocument(doc, { preview: true });
+            continue;
+          }
+          if (pick !== allow) {
+            deny = { code: 'NOT_APPROVED', msg: `[API_NOT_APPROVED] ${id}：用户未批准`, note: 'HITL 拒',
+              hint: '人没点头＝这次意图已尽，⛔ 循环重试；sys.readAudit {"limit":20} 回看这行（traceId=' + traceId + '），人工明示后再打' };
+          } else {
+            approved = true;
+          }
+          break;
         }
       }
     } catch (e) {
@@ -290,7 +317,11 @@ export async function executeTool(
     // 打断一次是提示，打断每一次是骚扰；破坏性那颗已被 approvalWhen 的 modal 拦过。
     const outsidePath = out && typeof out === 'object'
       ? (out as Record<string, unknown>).outsideProject : undefined;
-    const noteBits = [rollbackNoteOf(out), targetNoteOf(out, projectRoot(context).fsPath), typeof outsidePath === 'string' ? t('工程外：{path}', { path: outsidePath }) : '']
+    // #13 P3-d（E1）：user.* 枪的账行 note＝内容指纹（argsDigest 只记键名形状——sha 头才是「跑了哪份」的锚；
+    //   runTool 读 basis.scriptSha256、installTool 读 sha256；装/卸/回滚同账＝同一颗闸同一行形）
+    const userSha = out && typeof out === 'object'
+      ? String(((out as Record<string, any>).basis?.scriptSha256 ?? (out as Record<string, any>).sha256) || '') : '';
+    const noteBits = [rollbackNoteOf(out), targetNoteOf(out, projectRoot(context).fsPath), userSha ? `sha256:${userSha.slice(0, 12)}` : '', typeof outsidePath === 'string' ? t('工程外：{path}', { path: outsidePath }) : '']
       .filter((b) => !!b);
     audit(approved ? 'approved' : 'auto', noteBits.length ? noteBits.join('；') : undefined);
     if (typeof outsidePath === 'string') {

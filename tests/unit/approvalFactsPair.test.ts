@@ -40,6 +40,17 @@ describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实
       .toEqual({ kind: 'writeTextFile', target: '电源/主控.v', bytes: 44, overwrite: false });
   });
 
+  it('②b（#13 P3-d／C1）：user.* 事实逐颗对账——夹具住 userToolFactsFixtures.json（只喂本翼；pre＝调用方预计算位随档走）', () => {
+    const ufx = JSON.parse(readFileSync('shared/userToolFactsFixtures.json', 'utf8')) as {
+      cases: Array<{ case: string; tool: string; args: Record<string, unknown>; pre?: Record<string, string>; expect: { facts: ApprovalFacts } }>;
+    };
+    expect(ufx.cases.length, 'user.* 夹具⛔ 空转').toBeGreaterThanOrEqual(4);
+    for (const c of ufx.cases) {
+      expect(approvalFacts(c.tool, c.args, c.pre), `${c.case}：事实对不上`).toEqual(c.expect.facts);
+    }
+    // C1 反向自证：删一颗 facts 键（如 sha256Head12）⇒ 上面那格当场红
+  });
+
   it('③名册等式：契约要点头 ⇔ 本档有事实形（⛔ 盲批，也⛔ 给不点头的工具写文案）', async () => {
     const c = loadApiContract();
     const { registerDomainTools } = await import('../../extension/src/toolsDomain');
@@ -59,7 +70,7 @@ describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实
     // 现读＝契约那三颗在扩展壳全在册；颗数棘轮：谁放开或新加一颗 `requiresApproval`，
     // 先把名册、镜像与夹具同批改了，再来动这两颗数。
     expect(needing, '扩展壳要点头的在册工具（先确认本臂跑在非零档上）')
-      .toEqual(['fs.appendTextFile', 'fs.writeTextFile', 'host.importLegacyData', 'sys.exec']);   // 2026-11-04 松绑：fs.delete 摘静态档（快照兜底免弹），降级/工程外仍走 approvalWhen 动态审批
+      .toEqual(['fs.appendTextFile', 'fs.writeTextFile', 'host.importLegacyData', 'sys.exec', 'user.installTool', 'user.uninstallTool']);   // 2026-11-04 松绑：fs.delete 摘静态档（快照兜底免弹），降级/工程外仍走 approvalWhen 动态审批；#13 P3-d：user.installTool/user.uninstallTool（装/卸沙箱脚本各一张卡）
     const missing = needing.filter((id) => !APPROVAL_FACT_TOOLS.includes(id));
     expect(missing, `这些工具要人点头却⛔ 事实形＝看不见目标的允许票：${missing.join(', ')}`).toEqual([]);
     // extra 判据扩（松绑日）：静态档摘了的工具若仍被 approvalWhen 动态弹窗消费（降级/工程外），
@@ -67,7 +78,7 @@ describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实
     const dynamicConsumers = new Set(listTools().filter((x) => x.approvalWhen).map((x) => x.id));
     const extra = APPROVAL_FACT_TOOLS.filter((id) => c.tools[id]?.requiresApproval !== true && !dynamicConsumers.has(id));
     expect(extra, `这些工具⛔ 要点头也没动态审批消费面却有事实形＝走不到的死文案：${extra.join(', ')}`).toEqual([]);
-    expect([...APPROVAL_FACT_TOOLS].sort(), '名册颗数（变了就同批改镜像与夹具）').toEqual(['fs.appendTextFile', 'fs.delete', 'fs.writeTextFile', 'host.importLegacyData', 'sys.exec']);   // N4 起五颗；appendTextFile 桌面无册＝镜像免分支（approvalFacts.ts 头注）
+    expect([...APPROVAL_FACT_TOOLS].sort(), '名册颗数（变了就同批改镜像与夹具）').toEqual(['fs.appendTextFile', 'fs.delete', 'fs.writeTextFile', 'host.importLegacyData', 'sys.exec', 'user.installTool', 'user.uninstallTool']);   // N4 起五颗；#13 P3-d 起七颗——appendTextFile 与 user.* 桌面无册＝镜像免分支（approvalFacts.ts 头注）
   });
 
   it('④渲染器：四种形状都念得出句子，且 overwrite 两档⛔ 抹成同一句', () => {
@@ -88,6 +99,16 @@ describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实
     expect(ten).toContain('另有 2 颗未列名');
     expect(ten.split('、').length, `列名颗数超帽 ${APPROVAL_NAME_CAP}`).toBe(APPROVAL_NAME_CAP);
     expect(zh({ kind: 'none' })).toContain('没交代');
+    // #13 P3-d：user.* 两形（install 卡带 sha/字节/入参/形状键＋全文入口那句；uninstall 卡点名哪颗哪版）
+    const ins = zh(approvalFacts('user.installTool', { script: 'export function run(input){return{ok:true}}', manifest: { name: 'netcount', version: 'v1.0.0', inputSchema: { properties: { q: {} } }, selfTest: { expectShape: { ok: true } } } }, { scriptSha256: '61517eccd9cb911bd8cc737430fe7149f161e7ce23523a1a949567e1f0501184' }));
+    expect(ins).toContain('netcount');
+    expect(ins).toContain('61517eccd9cb');
+    expect(ins).toContain('查看脚本全文');
+    expect(ins).toContain('q');
+    const un = zh(approvalFacts('user.uninstallTool', { name: 'netcount' }, { installedVersion: 'v1.0.0', installedSha256: '61517eccd9cb911bd8cc737430fe7149f161e7ce23523a1a949567e1f0501184' }));
+    expect(un).toContain('user.netcount');
+    expect(un).toContain('v1.0.0');
+    expect(un).toContain('61517eccd9cb');
   });
 
   it('⑤切英文真翻译（#143 的正件）：四形在 en 档⛔ 残留中文，且 overwrite 那颗事实还在句子里', () => {
@@ -98,6 +119,8 @@ describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实
       approvalFacts('fs.writeTextFile', { uri: 'a.v', content: 'ab' }),
       approvalFacts('fs.delete', { uri: 'old.djs' }),
       approvalFacts('host.importLegacyData', { items: [{ name: 'p1.v', content: 'x' }, { name: '', content: 'y' }] }),
+      approvalFacts('user.installTool', { script: 'export function run(){}', manifest: { name: 'netcount', version: 'v1.0.0' } }, { scriptSha256: '61517eccd9cb911bd8cc737430fe7149f161e7ce23523a1a949567e1f0501184' }),
+      approvalFacts('user.uninstallTool', { name: 'netcount' }, { installedVersion: 'v1.0.0', installedSha256: '61517eccd9cb911bd8cc737430fe7149f161e7ce23523a1a949567e1f0501184' }),
       { kind: 'none' },
     ];
     for (const f of shapes) {
@@ -124,7 +147,7 @@ describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实
     expect(card, '浮卡不再吃 facts＝事实/句子分家这刀被拆了').toContain('renderApprovalFacts');
     expect(card, '宿主串直灌 DOM 那形回来了＝桥上又开始拼人话').not.toMatch(/textContent = ev\.detail/);
     const reg = readFileSync('extension/src/toolRegistry.ts', 'utf8');
-    expect(reg).toContain('approvalFacts(id, args)');
+    expect(reg).toContain('approvalFacts(id, args, preFactsOf(id, args))');   // #13 P3-d：user.* 的 sha 由执行器预计算注入（shared 那颗⛔ 碰 node:crypto）
     // 按**代码形状**扫（声明 `approvalDetail?:` 与调用 `def.approvalDetail?.(`），⛔ 扫裸名字——
     // 本批两处栽在同一颗上：尺把"我自己解释这刀为什么挨的注释"抓成了回归（注释里那颗钩子必须直呼其名）。
     expect(reg, '旧 approvalDetail 钩子回来了＝名册判据⛔ 管得住的那份主人').not.toMatch(/approvalDetail\s*[?:]/);

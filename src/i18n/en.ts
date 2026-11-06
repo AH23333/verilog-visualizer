@@ -894,6 +894,11 @@ export const EN: Record<string, string> = {
   '写入 {target}（{bytes} 字节）；这次带了 overwrite＝目标已在盘上会被盖掉': 'Writing {target} ({bytes} bytes); this call carries overwrite, so an existing file gets replaced',
   '写入 {target}（{bytes} 字节）；这次没带 overwrite＝目标已在盘上会被当场拒（不盖档）': 'Writing {target} ({bytes} bytes); overwrite is not set, so an existing file makes this refuse instead of replacing',
   '追加到 {target} 末尾（{bytes} 字节）；不覆盖既有内容': 'Appending to the end of {target} ({bytes} bytes); existing content is NOT overwritten',
+  // 2026-11-06 #13 P3-d（C1）：user.* 审批卡事实句（renderApprovalFacts 的主人键——与扩展壳字典同键；
+  //   ⚠「查看脚本全文」钮的 label 是扩展壳 modal 的事（桌面⛔ 这张卡）——那颗键只住扩展壳字典，本档收＝孤儿键红）
+  '装自建工具 {name}@{version}（脚本 {bytes} 字节/{lines} 行，sha256 头 {sha}；声明入参：{inputs}；selfTest 形状键：{keys}）——「查看脚本全文」那颗钮给的就是要跑的原文': 'Install self-built tool {name}@{version} (script {bytes} bytes / {lines} lines, sha256 head {sha}; declared inputs: {inputs}; selfTest shape keys: {keys}) — the "View full script" button shows the exact text that will run',
+  '卸掉自建工具 {name}（在册版 {version}，sha256 头 {sha}）——名册行与盘上版本史一起摘': 'Uninstall self-built tool {name} (on-roster version {version}, sha256 head {sha}) — the roster row and the on-disk version history are removed together',
+  '（无）': '(none)',
   '删除 {target}（进回收站；指向它的绑定与电路名随清）': 'Deleting {target} (goes to the recycle bin; bindings and circuit names pointing at it get cleaned up)',
   '搬入 {count} 颗旧档（共 {bytes} 字节）：{names}': 'Importing {count} legacy save(s) as real project files ({bytes} bytes total): {names}',
   '将在工程根跑这条：{command}': 'Runs this at the project root: {command}',

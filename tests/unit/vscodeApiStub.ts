@@ -435,8 +435,12 @@ export interface FakeMachine {
   /** 片 5-B：showWarningMessage 模态确认的预设答案（undefined＝关掉） */
     /** 模态确认（showWarningMessage）的预设答案：非模态用法（audit 的三钮）也从这颗拿；undefined＝关掉 */
   modalChoice: string | undefined;
-  /** R146：showWarningMessage 的流水账（audit 提示语的判据面） */
-  warnMessages: string[];
+  /** #13 P3-d：多拍模态的答案队列（先 shift 队列、空了回落 modalChoice）——「查看脚本全文→再点头」这类两拍流 */
+  modalQueue: string[];
+  /** #13 P3-d：openTextDocument({content}) 无标题档的正文台账（C1「查看脚本全文」的人证） */
+  openedContents: string[];
+  /** #13 P3-d：showWarningMessage 的钮组台账（C1「只装卡带查看全文钮」的判据面） */
+  warnItems: string[][];
   /** X1 钉子：workspace.fs.delete 的参数流水账（recursive/useTrash 必须对） */
   deleteCalls: Array<{ path: string; recursive?: boolean; useTrash?: boolean }>;
   /** 落盘流水（R169）：判"一次动作写了几次盘"用——`seedText` 自己也算一次，断言侧要先清或只数目标文件。 */
@@ -461,7 +465,7 @@ export const state: FakeMachine = {
   treeProviders: {}, webviewViews: {}, watchers: [], diagnostics: new Map(), outputText: '',
   editors: [], openWithCalls: [], activeEditor: undefined, workspaceFolderListeners: [], activeEditorListeners: [],
   configValues: {}, configUpdateCalls: [], configListeners: [], saveListeners: [], renameListeners: [], deleteFileListeners: [], customEditorProviders: {},
-  quickPickResult: undefined, quickPickQueue: [], quickPicks: [], inputBoxResult: undefined, modalChoice: undefined, warnMessages: [], deleteCalls: [], writeCalls: [], failWrites: [], failReads: [], failReadCode: 'NoPermissions', saveDialogCalls: [], activeTab: undefined,
+  quickPickResult: undefined, quickPickQueue: [], quickPicks: [], inputBoxResult: undefined, modalChoice: undefined, modalQueue: [], openedContents: [], warnItems: [], warnMessages: [], deleteCalls: [], writeCalls: [], failWrites: [], failReads: [], failReadCode: 'NoPermissions', saveDialogCalls: [], activeTab: undefined,
 };
 
 export function resetMachine(patch: Partial<FakeMachine> = {}) {
@@ -498,6 +502,9 @@ export function resetMachine(patch: Partial<FakeMachine> = {}) {
   state.quickPicks = [];
   state.inputBoxResult = undefined;
   state.modalChoice = undefined;
+  state.modalQueue = [];
+  state.openedContents = [];
+  state.warnItems = [];
   state.warnMessages = [];
   state.deleteCalls = [];
   state.writeCalls = [];
@@ -628,9 +635,15 @@ export const workspace = {
     state.workspaceFolderListeners.push(fn);
     return { dispose: () => { state.workspaceFolderListeners = state.workspaceFolderListeners.filter((f) => f !== fn); } };
   },
-  openTextDocument: (u: Uri): ThenableLike<TextDocumentLike> => {
-    const doc = makeDoc(u);
-    return doc ? settled(doc) : failed(new Error(`ENOENT ${u.path}`));
+  openTextDocument: (u: any): ThenableLike<TextDocumentLike> => {
+    // #13 P3-d：{content, language} 无标题形（C1 查看脚本全文）——正文进台账（⛔ 读盘）
+    if (u && typeof u === 'object' && typeof u.content === 'string') {
+      state.openedContents.push(u.content);
+      const text = u.content;
+      return settled({ uri: Uri.file('untitled/user-tool-script'), fileName: 'untitled:user-tool-script', getText: () => text } as TextDocumentLike);
+    }
+    const doc = makeDoc(u as Uri);
+    return doc ? settled(doc) : failed(new Error(`ENOENT ${(u as Uri).path}`));
   },
   /** 配置仓库：键＝`section.key` 全名；update() 存进去并 fire 一颗 affectsConfiguration=>true */
   getConfiguration: (section?: string) => ({
@@ -819,8 +832,9 @@ export const window = {
   showOpenDialog: (_o?: any): Promise<Uri[] | undefined> => Promise.resolve(state.openDialogResult && state.openDialogResult.length ? state.openDialogResult : undefined),
   showInformationMessage: (m: string, ..._items: string[]) => { state.infoMessages.push(m); return Promise.resolve(undefined as any); },
   showErrorMessage: (m: string) => { state.errorMessages.push(m); return Promise.resolve(undefined as any); },
-  /** 模态确认（sandboxFiles.deleteFile）：state.modalChoice 预设答案（undefined＝关掉）；R146 起顺手记流水账 */
-  showWarningMessage: (m: string, _o?: any, ..._items: string[]) => { state.warnMessages.push(m); return Promise.resolve(state.modalChoice); },
+  /** 模态确认（sandboxFiles.deleteFile）：state.modalChoice 预设答案（undefined＝关掉）；R146 起顺手记流水账；
+   *  #13 P3-d：modalQueue 优先逐拍消费（多拍流），空了回落 modalChoice */
+  showWarningMessage: (m: string, _o?: any, ..._items: string[]) => { state.warnMessages.push(m); state.warnItems.push(_items); return Promise.resolve(state.modalQueue.length ? state.modalQueue.shift() : state.modalChoice); },
   showInputBox: (_o?: any): Promise<string | undefined> => Promise.resolve(state.inputBoxResult),
 };
 
