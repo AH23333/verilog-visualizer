@@ -230,3 +230,69 @@ SearchTruncatedReason…）与函数 5（appendSourceText/searchProjectAt/findEn
 
 **反向自证（vv-toggle52 双发）**：manifest 塞幻影命令 ⇒ 钉① 红点名 `ghostNoSuchCmd`；trees 摘 `'module'` 值 ⇒
 钉③ 红点名缺 `'module'`（首版捞法把 === 条件位也捞进＝假绿被抓现行，收成值位三族正则后才真红——**钉自身也过了一遍假绿筛**）。
+
+## 十三、差分台扩面（2026-11-07，调度线第二轮：事件面／错误面／i18n／接日常）——`8f6fabf`＋`cb36c26`
+
+> 调度线口径：回包面之外，**事件序列、错误文案、同译**这三族更易漂也更没人看；差分台不许是「想起来才跑」的东西。
+
+### ① 事件面（vvh 广播族上台）
+
+跑手挂探针 sink 进 dispatch 广播名册，逐案捕 `{vvh,op}`——WingRow 增 `events` 字段硬比对。
+首捕即谱系：`bindings.set／host.setDocBindings／compile.completeBindings／fs.rename／fs.delete` 五案全推 `push.bindingsChanged`
+（G1 随迁族与绑定写族的活画布信号）；`sys.ping` 等读族零事件（对的）。
+源码级自证（vv-toggle54）：摘 fs.rename 的广播 ⇒ 格三红**恰点名 `fs.rename.normal:events` 一颗** ⇒ 复原绿。
+射程登记：命令层 `pushToActiveCanvas`（sim/export 族）不走工具路，归 extensionHost 钉；`vvh:'doc'` 族（init/revert/editRefused…）
+长在 customEditors 文档通道，不归工具语料——两族都⛔ 在本台面射程（防后人重摸）。
+
+### ② 错误码族与文案族（hintFamily＋格七）
+
+- WingRow 增 `hintFamily`（R305 恒带位的可操作性提示族；基线档硬比对、双壳档软比对落判定不了）。
+- **格七 hintTable 主人健康**（新格）：表键 ⊆ ToolError code 联合（现读 19 码）∪ 桌面 IO_ERROR（在册）＋`_default` 必须在场
+  ＋句子非空无占位残留——**键打错＝死条目静默落 _default**，此前零闸。
+- **假漂移真修**：traceId＝8 位 hex（`randomBytes(4)`）过不了归一表的 12+ hex 规则，数字归一把 `f3c9→f<n>c<n>`、
+  `a1b2→a<n>b<n>c<n>`＝每跑一族新句（NOT_APPROVED 族十连假漂移）。修：`traceId=<id>` 先摘再归数字，三连跑零漂移。
+
+### ③ 两壳同译（棘轮上岗，首跑 9 颗真分译）
+
+交集 38 键（同一中文句两壳都翻）。**首跑量到 9 颗既有分译**——「两壳两套话」字面级实锤：
+
+| 键 | 桌面 | 扩展 | 移交建议 |
+|---|---|---|---|
+| 新建文件／新建文件夹 | New file/folder | Create file/folder | 桌面形（VS Code 菜单成语） |
+| 工程 | Project | project | 扩展形（句中小写） |
+| 追加到…末尾 | Appending to… | Append to… | 扩展形（祈使句同风） |
+| 复制路径 | Copy Path | Copy path | 桌面形（标题位成语） |
+| 永久允许 | Allow permanently | Always allow | 扩展形（权限钮成语） |
+| 目标在工程外… | …outside the project… | …OUTSIDE the project… | 桌面形（不加 EM 强调） |
+| API 工具…已在工程外执行 | ran | was executed | 桌面形（告示条一寸一金） |
+| 快照不可用… | deleting this one | deleting this | 桌面形（回指「这颗」） |
+
+**裁定归双壳同批**（单边改＝再造分岔；两表眼下他线在途）——`KNOWN_DIVERGENT` 在册棘轮：
+新增分译当场红／**任何一侧再改当场红**（名册⛔ 是随便漂通行证——首版只判「仍分岔」被 vv-toggle53 抓假绿，
+收成名册四句⇔现场四句全对才绿）／修好或键没必须往下收（selfClaims 新主人 `i18nDivergentRoster` 现读颗数，两处说法同账）。
+
+### ④ 接进日常（已在门禁里，实测上账）
+
+- **接线核账**：vitest include（`tests/unit/**/*.test.ts`）⇒ `pnpm test` 全量必跑；`app:build` 前置闸＝`pnpm test`；
+  CI（.github/workflows/ci.yml）`Unit tests (vitest)`＝`pnpm test`。**差分台零额外接线就在三条日常链上**。
+  `run-all.cjs` GATES＝活浏览器闸层（无头纯逻辑台⛔ 进那层，与 qc-gate「无判定⛔ 混」同一条纪律）。
+- **实测**：差分台单跑 **3.3s**（124 测：110 案＋语料闸 2＋基线 1＋自证 6＋双壳 1＋格七 3＋同译在 i18n 3）；
+  全量 154 文件 1922 测 ≈2min——离「几十秒上增量」的红线远，全量直跑即可。
+- **selfClaims 清扫抓自家两行**（差分台 56 面闸句＋同译 9 颗句）——owner 登记收编（contractMcp＋i18nDivergentRoster），
+  自家账自家收，没走豁免。
+- 全量 9 红核账：apiDocCodes R219／i18n R194／ideShell R409-R415×5／outputWrap B43——**全是他线在途中间态**（⛔ 替修），
+  我方四套件（差分台 124／同译 3／完备性 4／selfClaims 4）全绿。
+
+### ⑤ 真机 VS Code（`pnpm test:real`，桩保真度债族）——`a5907ca`
+
+真宿主（D:/vv-studio 源码构建 exe）＋真盘临时工程，13 步全绿。**两发陈年红现形——都是静态对账照不到的缝**：
+
+1. **realSuite 注册面抄漏 `registerShellTools`**（R250 sys.exec 在契约、在 activate，独缺真机单）⇒ 真机 selfCheck
+   挂账「契约上账而 handler 未收编」。桩内各套件按自己夹具注册（不差这颗），activate 本体又有——**这颗缝只有真机单照得出**。
+   修：补上；并上岗 **extensionHost 完备性⑤**（realSuite ⇔ activate 的 `registerXxxTools` 集对账）——抄漏一族此后桩内就有锁，
+   ⛔ 再等真机。
+2. **fs.move 自环拒现场过期**（E20 在场与形态判 `006becf` 改闸序：destDir 不在盘先于自环判）⇒ 旧现场没种 `gates/sub`，
+   从此先响 `NOT_FOUND 指路建夹`。修：先补 missing-dst 腿（真宿主同码钉），`mkdir` 后才轮到自环 `BAD_REQUEST`——
+   这档注释自己当年就写了「⛔ 钉中文措辞」，E20 是把码也改对的那类改法，真机单照账跟上。
+
+真机读数（本机）：13/13 全绿约 1.2s 测试本体（宿主启动另计）；工作区留 `.tmpbuild/real-e2e/` 可翻。
