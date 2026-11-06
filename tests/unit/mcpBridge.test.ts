@@ -563,6 +563,34 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
       expect(keys(d), 'denials 行内键集变了（note 缺席＝①-e8 那颗条件性破了：有 note 的账行进包必须带 note 键）').toEqual(['channel', 'note', 'ref', 'subject', 'traceId', 'ts', 'verdict']);
     }
   });
+  it('E13 回包 id 回声（协议基本面·此前只有数字 id 的钉）：串 id 逐字回／id=0 被 ?? 守住／缺 id 回 null——agent 按 id 对号收包，串 id 被吃掉＝那发挂起到超时', async () => {
+    const s = await line({ id: 'req-abc-1', tool: 'sys.ping', args: {} });
+    expect(s.id, '串 id 没逐字回（桌面 req.get("id").cloned() 同一下落＝verbatim 回声）').toBe('req-abc-1');
+    const z = await line({ id: 0, tool: 'sys.ping', args: {} });
+    expect(z.id, 'id=0 被 ?? 改成 null＝对号错乱（0 是合法 id，?? 只挡 null/undefined）').toBe(0);
+    const n = await line({ tool: 'sys.ping', args: {} });
+    expect(n.id, '缺 id＝回 null（桌面 unwrap_or(Value::Null) 同一下落）').toBeNull();
+    expect(n.ok).toBe(true);
+  });
+  it('E14 describeTool 的 recent 行形状（E12 同族的另一消费面）：行内 ts/verdict/subject/channel/ms/traceId＋note 条件在场——按 ref 聚合所以⛔ 带 ref，带 ms（预演要看耗时），与 selfCheck denials 的差集是有意的', async () => {
+    const { auditDay } = await import('../../extension/src/apiAudit');
+    // ⚠ 夹具资格：fs.delete 的契约 ref＝`verilogViz.deleteFile`（命令式，⫦ 工具 id）——recent 按 ref 聚合，
+    //   账行 ref 用 id 写＝空册（这正是注释那句「⛔ 用 tool」存在的理由，本格顺带钉住 ref⫦id 的读法）
+    const mk = (over: Record<string, unknown>) => JSON.stringify({ ts: '2026-11-07T00:00:00.000Z', traceId: 'e14aa001', tool: null, ref: 'verilogViz.deleteFile', subject: 'agent', channel: 'mcp', verdict: 'auto', ms: 1.5, argsDigest: '', configHash: 'h', ...over });
+    vscode.seedText(`D:/p/.vv/audit/trace-${auditDay()}.jsonl`, [
+      mk({}),
+      mk({ traceId: 'e14aa002', verdict: 'denied', note: '人摇头' }),
+      mk({ traceId: 'e14aa003', ref: 'sys.ping' }),   // 别家 ref＝⛔ 混进这颗的 recent
+    ].join('\n') + '\n');
+    const r = await line({ id: 86, tool: 'sys.describeTool', args: { tool: 'fs.delete' } });
+    expect(r.ok, `describeTool 没走通：${JSON.stringify(r).slice(0, 200)}`).toBe(true);
+    const recent = (r.result?.recent ?? []) as Array<Record<string, unknown>>;
+    expect(recent, '按 ref 聚合：fs.delete 两行在场＋sys.ping 那行⛔ 混进').toHaveLength(2);
+    const keys = (o: unknown) => Object.keys(o as object).sort();
+    expect(keys(recent[0]), '无 note 行＝6 键（note 条件在场方向与账行①-e8 同）').toEqual(['channel', 'ms', 'subject', 'traceId', 'ts', 'verdict']);
+    expect(keys(recent[1]), '有 note 行＝7 键').toEqual(['channel', 'ms', 'note', 'subject', 'traceId', 'ts', 'verdict']);
+    expect(recent[1]?.traceId, '按号查账那颗针').toBe('e14aa002');
+  });
 });
 
 describe('R267／#184：发进包里的那颗桥，对"读不懂的一行"必须说话（旧形＝catch{continue}・客户端干等到自己的超时）', () => {
