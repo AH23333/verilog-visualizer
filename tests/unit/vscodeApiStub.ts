@@ -437,6 +437,9 @@ export interface FakeMachine {
   modalChoice: string | undefined;
   /** #13 P3-d：多拍模态的答案队列（先 shift 队列、空了回落 modalChoice）——「查看脚本全文→再点头」这类两拍流 */
   modalQueue: string[];
+  /** 2026-11-07（审批超时格）：模态答案的**延迟**毫秒——0＝立即答（旧行为）；>0＝人比审批帽慢，
+   *  打「modal 永久挂＝agent 超时丢包」的 fail-closed 帽。 */
+  modalDelayMs: number;
   /** #13 P3-d：openTextDocument({content}) 无标题档的正文台账（C1「查看脚本全文」的人证） */
   openedContents: string[];
   /** #13 P3-d：showWarningMessage 的钮组台账（C1「只装卡带查看全文钮」的判据面） */
@@ -465,7 +468,7 @@ export const state: FakeMachine = {
   treeProviders: {}, webviewViews: {}, watchers: [], diagnostics: new Map(), outputText: '',
   editors: [], openWithCalls: [], activeEditor: undefined, workspaceFolderListeners: [], activeEditorListeners: [],
   configValues: {}, configUpdateCalls: [], configListeners: [], saveListeners: [], renameListeners: [], deleteFileListeners: [], customEditorProviders: {},
-  quickPickResult: undefined, quickPickQueue: [], quickPicks: [], inputBoxResult: undefined, modalChoice: undefined, modalQueue: [], openedContents: [], warnItems: [], warnMessages: [], deleteCalls: [], writeCalls: [], failWrites: [], failReads: [], failReadCode: 'NoPermissions', saveDialogCalls: [], activeTab: undefined,
+  quickPickResult: undefined, quickPickQueue: [], quickPicks: [], inputBoxResult: undefined, modalChoice: undefined, modalQueue: [], modalDelayMs: 0, openedContents: [], warnItems: [], warnMessages: [], deleteCalls: [], writeCalls: [], failWrites: [], failReads: [], failReadCode: 'NoPermissions', saveDialogCalls: [], activeTab: undefined,
 };
 
 export function resetMachine(patch: Partial<FakeMachine> = {}) {
@@ -503,6 +506,7 @@ export function resetMachine(patch: Partial<FakeMachine> = {}) {
   state.inputBoxResult = undefined;
   state.modalChoice = undefined;
   state.modalQueue = [];
+  state.modalDelayMs = 0;
   state.openedContents = [];
   state.warnItems = [];
   state.warnMessages = [];
@@ -834,7 +838,14 @@ export const window = {
   showErrorMessage: (m: string) => { state.errorMessages.push(m); return Promise.resolve(undefined as any); },
   /** 模态确认（sandboxFiles.deleteFile）：state.modalChoice 预设答案（undefined＝关掉）；R146 起顺手记流水账；
    *  #13 P3-d：modalQueue 优先逐拍消费（多拍流），空了回落 modalChoice */
-  showWarningMessage: (m: string, _o?: any, ..._items: string[]) => { state.warnMessages.push(m); state.warnItems.push(_items); return Promise.resolve(state.modalQueue.length ? state.modalQueue.shift() : state.modalChoice); },
+  showWarningMessage: (m: string, _o?: any, ..._items: string[]) => {
+    state.warnMessages.push(m); state.warnItems.push(_items);
+    const answer = state.modalQueue.length ? state.modalQueue.shift() : state.modalChoice;
+    // modalDelayMs＝人比审批帽慢（2026-11-07 审批超时格）：延迟那颗才 resolve，让 race 的帽有机会先响。
+    return state.modalDelayMs > 0
+      ? new Promise<string | undefined>((r) => setTimeout(() => r(answer), state.modalDelayMs))
+      : Promise.resolve(answer);
+  },
   showInputBox: (_o?: any): Promise<string | undefined> => Promise.resolve(state.inputBoxResult),
 };
 

@@ -179,6 +179,24 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(bridge, 'Rust 的 clamp 又吃字面量＝常数成死码').toContain('clamp(1, AUDIT_LIMIT_CAP)');
     expect(domain, 'TS 的缺省又吃字面量＝常数成死码').toContain('rawLimit ?? AUDIT_LIMIT_DEFAULT');
   });
+  // ①-e2（2026-11-07 双壳行为差扫查）：审批「人那边」的帽两壳同数——桌面 540s fail-closed（R167d 修过），
+  // 扩展壳 modal 曾永久挂（人 600s 后点「允许」＝agent 早已超时丢包而写面真落盘＝同款洞敞着）。
+  // 本格钉：两颗常数同数（TS 毫秒＝Rust 秒×1000）＋调用点真吃它（⛔ 常数成死码）＋帽必须小于桥客户端的 600s
+  // （人那边的帽 ⊂ agent 那边的帽＝永远壳先出结论，agent 必拿到下落）。
+  it('审批帽两壳同数（540s）且 ⊂ 桥客户端帽 600s（R167d 同族：弹窗挂屏骗人⛔ 复刻）', () => {
+    const registry = read('extension/src/toolRegistry.ts');
+    const approval = read('src-tauri/src/approval.rs');
+    const tsMs = Number(/APPROVAL_TIMEOUT_MS = ([\d_]+);/.exec(registry)?.[1].replace(/_/g, '') ?? NaN);
+    const rsSecs = Number(/APPROVAL_TIMEOUT_SECS: u64 = (\d+);/.exec(approval)?.[1] ?? NaN);
+    expect(tsMs, '扩展壳 APPROVAL_TIMEOUT_MS 抽不到＝帽被摘了（modal 回到永久挂）').toBeGreaterThan(0);
+    expect(rsSecs, '桌面 APPROVAL_TIMEOUT_SECS 抽不到＝这颗尺瞎了').toBeGreaterThan(0);
+    expect(tsMs, `审批帽两壳分家：扩展壳 ${tsMs}ms ⇔ 桌面 ${rsSecs}s`).toBe(rsSecs * 1000);
+    expect(registry, 'TS 常数没被吃（死码）').toContain('approvalDeadline = Date.now() + APPROVAL_TIMEOUT_MS');
+    expect(registry, '超时下落句两壳同词 fail-closed').toContain('fail-closed');
+    // 壳帽必须 ⊂ 桥客户端审批帽（600s＝mcp-server.cjs 的 HITL 分档 10 分钟；不等式的另一头由 Rust
+    // approval.rs 的「agent_ms > APPROVAL_TIMEOUT_SECS * 1000」钉着，本格只钉本壳一侧）。
+    expect(tsMs, `壳帽 ${tsMs}ms 必须 ⊂ 桥客户端审批帽 600000ms（人先答完，agent 才拿得到）`).toBeLessThan(600_000);
+  });
 
   // ①-g（R200／#128）：账上那颗 `configHash` 的两壳**字段名册**。它三批以来在桌面是写死的空串，
   // 而唯一查它的尺只问"键在不在场"（恒空照过＝名册 411/483 那族"恒绿断言"落在账本字段上的形状）。

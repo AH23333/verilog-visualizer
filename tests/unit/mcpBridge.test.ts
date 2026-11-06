@@ -383,6 +383,22 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(String(r.hint ?? '')).toContain('sys.readAudit');
     expect(String(r.traceId ?? ''), 'traceId 在场＝agent 能按号查账').toMatch(/^[0-9a-f]{8}$/);
   });
+  it('E2 审批超时 fail-closed（双壳对齐桌面 540s 帽）：modal 无人点＝到点拒⛔ 永久挂——桌面 R167d「弹窗挂屏骗人」那颗洞的扩展壳同款收口', async () => {
+    const { __setApprovalTimeoutForTest } = await import('../../extension/src/toolRegistry');
+    __setApprovalTimeoutForTest(60);
+    vscode.state.modalDelayMs = 5000;   // 人比帽慢得多（生产形＝人不在）＝帽必须先响
+    try {
+      const r = await line({ id: 51, tool: 'fs.writeTextFile', args: { uri: 'e2-cap.v', content: 'module e2; endmodule\n' } });
+      expect(r.ok, `超时后竟放行：${JSON.stringify(r)}`).toBe(false);
+      expect(r.code, '审批超时下落＝NOT_APPROVED（⛔ HANDLER_ERROR＝把"人没点"说成"工具炸了"）').toBe('NOT_APPROVED');
+      expect(String(r.message), '拒单要念超时与同帽对齐').toContain('审批超时');
+      expect(String(r.message)).toContain('fail-closed');
+      // 写面零落盘：超时后人再点也没人等（fail-closed 的正件——R167d 的「真落盘而 agent 已走」⛔ 复刻）
+      expect(vscode.state.writeCalls.filter((w) => w.path.includes('e2-cap')).length, '超时拒后写面竟落盘＝帽白装了').toBe(0);
+    } finally {
+      __setApprovalTimeoutForTest(null);   // ⛔ 连坐邻格（540s 台架等不起）
+    }
+  });
 });
 
 describe('R267／#184：发进包里的那颗桥，对"读不懂的一行"必须说话（旧形＝catch{continue}・客户端干等到自己的超时）', () => {

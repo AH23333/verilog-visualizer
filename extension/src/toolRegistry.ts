@@ -75,6 +75,26 @@ let pendingApprovals = 0;
 
 export function pendingApprovalCount(): number { return pendingApprovals; }
 
+/** 审批卡「人那边」的帽（毫秒）＝桌面 `src-tauri/src/approval.rs::APPROVAL_TIMEOUT_SECS` 同数（tauriMirror 钉两壳同数）。
+ *  为什么必须有：VS Code 的 modal 无人点＝那颗 await **永久挂**——而桥客户端（mcp-server.cjs 分档）的审批帽是
+ *  600s，人 600s 后才点「允许」＝agent 早已超时丢回包、写面却真落盘＝桌面 R167d 修掉的那颗洞的扩展壳同款。
+ *  540s < 600s ⇒ 永远本壳先出结论（fail-closed 拒），agent 必拿到下落，⛔ 出现「弹窗挂屏骗人」。 */
+let APPROVAL_TIMEOUT_MS = 540_000;
+/** 测试口：540s 台架等不起（先例＝`__resetRegistryForTest`——⛔ 生产路径调）。 */
+export function __setApprovalTimeoutForTest(ms: number | null): void { APPROVAL_TIMEOUT_MS = ms ?? 540_000; }
+
+/** 审批超时的哨兵值（pick 词表外的第三态——⛔ 用 undefined：人「关掉弹窗」也是 undefined，两态要分得开）。 */
+const APPROVAL_TIMED_OUT = Symbol('approval-timed-out');
+/** 包一颗 modal pick：到点 resolve 哨兵（modal 程序关不掉——超时后人再点也没人等了，写面不落＝fail-closed）。
+ *  `remainingMs`＝这颗卡还剩的可等毫秒（**总帽**语义：一颗审批从起到结只算一颗 deadline，「查看脚本全文」
+ *  那族多拍循环每拍吃剩下的，⛔ 每拍重发一颗新帽＝无限续杯）。 */
+function raceApprovalCap<T>(p: Thenable<T>, remainingMs: number): Promise<T | typeof APPROVAL_TIMED_OUT> {
+  if (remainingMs <= 0) return Promise.resolve(APPROVAL_TIMED_OUT);
+  let timer: ReturnType<typeof setTimeout>;
+  const cap = new Promise<typeof APPROVAL_TIMED_OUT>((r) => { timer = setTimeout(() => r(APPROVAL_TIMED_OUT), remainingMs); });
+  return Promise.race([Promise.resolve(p), cap]).finally(() => clearTimeout(timer));
+}
+
 /** 注册（幂等守护：同 id 二次注册＝编程错误，当场炸） */
 export function registerTool(def: ToolDef): void {
   if (registry.has(def.id)) throw new Error(`工具 ${def.id} 重复注册`);
@@ -237,6 +257,15 @@ export async function executeTool(
     // 结论先记账、拒单在 try 外发：`fail()` 是 throw——在弹窗 try 里发拒单会被同一个 catch 折成
     // 「审批弹窗失败」HANDLER_ERROR（三档落地第一天的实测红线），NOT_APPROVED 的脸就此消失。
     let deny: { code: 'NOT_APPROVED' | 'HANDLER_ERROR'; msg: string; note?: string; hint: string } | null = null;
+    // 审批总帽的 deadline（与桌面 540s 同数）：一次审批从起到结只算这一颗——三选一与「查看脚本全文」多拍循环
+    // 都吃它剩下的，⛔ 每颗弹窗各发一颗新帽（无限续杯＝帽名存实亡）。
+    const approvalDeadline = Date.now() + APPROVAL_TIMEOUT_MS;
+    /** 超时拒的同一颗下落（fail-closed，与桌面「超时＝deny」对齐）——三处 pick 共用。 */
+    const timeoutDeny = (): { code: 'NOT_APPROVED'; msg: string; note: string; hint: string } => ({
+      code: 'NOT_APPROVED',
+      msg: `[API_NOT_APPROVED] ${id}：审批超时（${Math.round(APPROVAL_TIMEOUT_MS / 1000)}s 无人点头＝fail-closed 拒，与桌面壳同帽）`,
+      note: '审批超时',
+      hint: `人没点＝这次意图已尽，⛔ 循环重试；sys.readAudit 回看这行（traceId=${traceId}）；确认有人在屏幕前后再打` });
     pendingApprovals++;
     try {
       if (ask?.outside) {
@@ -245,14 +274,15 @@ export async function executeTool(
         // ⛔ 在弹窗里给——走设置页显式选（多一步是刻意的）。取消＝拒（NOT_APPROVED＋可操作 hint）。
         const allowSession = t('本会话允许');
         const allowPermanent = t('永久允许');
-        const pick = await vscode.window.showWarningMessage(
+        const pick = await raceApprovalCap(vscode.window.showWarningMessage(
           t('API 工具「{id}」要动工程外目标（调用方 {subject}）。{line}{desc}', {
             id, subject: caller.subject,
             line: `⚠ ${t('目标在工程外（逃生舱，缺省每次询问）：{path}', { path: ask.outside })}\n▸ ${detail}\n`,
             desc: t(def.description ?? ct.description ?? ''),
           }),
-          { modal: true }, allowSession, allowPermanent);
-        if (pick === allowSession) { allowOutsideForSession(); approved = true; }
+          { modal: true }, allowSession, allowPermanent), approvalDeadline - Date.now());
+        if ((pick as unknown) === APPROVAL_TIMED_OUT) { deny = timeoutDeny(); }
+        else if (pick === allowSession) { allowOutsideForSession(); approved = true; }
         else if (pick === allowPermanent) {
           try {
             await vscode.workspace.getConfiguration('verilogViz').update('mcp.allowOutsideProject', 'auto', vscode.ConfigurationTarget.Workspace);
@@ -271,7 +301,7 @@ export async function executeTool(
         // #13 P3-d（C1）：装沙箱脚本那张卡带「查看脚本全文」——人看的就是要跑的那份（⛔ 摘要代替）；
         //   点了它＝只读无标题档摊开原文，回来再答（直到 允许/关掉 才有结论）。
         for (;;) {
-          const pick = await (facts.kind === 'userToolInstall'
+          const pick = await raceApprovalCap(facts.kind === 'userToolInstall'
             ? vscode.window.showWarningMessage(
               t('API 工具「{id}」要求确认后执行（调用方 {subject}）。{line}{desc}', {
                 id, subject: caller.subject,
@@ -285,7 +315,8 @@ export async function executeTool(
                 line: `${ask?.note ? `⚠ ${ask.note}\n` : ''}▸ ${detail}\n`,
                 desc: t(def.description ?? ct.description ?? ''),
               }),
-              { modal: true }, allow));
+              { modal: true }, allow), approvalDeadline - Date.now());
+          if ((pick as unknown) === APPROVAL_TIMED_OUT) { deny = timeoutDeny(); break; }
           if (pick === viewScript) {
             const doc = await vscode.workspace.openTextDocument({ content: String(args?.script ?? ''), language: 'javascript' });
             await vscode.window.showTextDocument(doc, { preview: true });
