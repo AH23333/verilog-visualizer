@@ -8349,6 +8349,156 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// P3 规模探针（2026-11-07 父令优先级 3）：夹具是几十颗 cell，真实工程不是——造一颗三层嵌套
+    /// ~4k cell 的样例（top＝16×ALU，ALU＝8×全加器 slice，slice＝22 cell）＋一颗 5k cell 的平板图，
+    /// 逐发量 dispatch 各族的墙钟 µs／回包字节／进程工作集（峰值与现值），报**分布与尾巴**而⛔ 只报总数。
+    /// 判据只钉结构性真话（成形/量程），性能读数走 eprintln——机器相关的阈值⛔ 写成闸（那是养假红）。
+    #[cfg(windows)]
+    fn proc_mem_mb() -> (f64, f64) {
+        // （峰值工作集, 当前工作集）——零依赖直读 Win32（测量专用件，⛔ 进生产码）
+        #[repr(C)]
+        struct Pmc { cb: u32, faults: u32, peak_ws: usize, ws: usize, qpp: usize, qp: usize, qnp: usize, qn: usize, pf: usize, ppf: usize }
+        extern "system" {
+            fn GetCurrentProcess() -> *mut std::ffi::c_void;
+            fn GetProcessMemoryInfo(h: *mut std::ffi::c_void, c: *mut Pmc, cb: u32) -> i32;
+        }
+        let mut c = Pmc { cb: std::mem::size_of::<Pmc>() as u32, faults: 0, peak_ws: 0, ws: 0, qpp: 0, qp: 0, qnp: 0, qn: 0, pf: 0, ppf: 0 };
+        unsafe { GetProcessMemoryInfo(GetCurrentProcess(), &mut c, c.cb) };
+        (c.peak_ws as f64 / 1_048_576.0, c.ws as f64 / 1_048_576.0)
+    }
+
+    /// 一颗 1-bit 全加器 slice（10 器件＋12 连线＝22 cell；IO 的 net 名＝实例端口名——full 搭桥的口径）
+    fn perf_slice_cells() -> Value {
+        let devs = json!([
+            {"id":"a","type":"Input","bits":1,"net":"a","order":0},{"id":"b","type":"Input","bits":1,"net":"b","order":1},
+            {"id":"cin","type":"Input","bits":1,"net":"cin","order":2},{"id":"s","type":"Output","bits":1,"net":"sum","order":3},
+            {"id":"co","type":"Output","bits":1,"net":"cout","order":4},
+            {"id":"x1","type":"Xor","bits":1},{"id":"x2","type":"Xor","bits":1},
+            {"id":"g1","type":"And","bits":1},{"id":"g2","type":"And","bits":1},{"id":"o1","type":"Or","bits":1}
+        ]);
+        let link = |id: &str, s: &str, sp: &str, t: &str, tp: &str| json!({"id":id,"type":"Wire","bits":1,"isLink":true,"source":{"id":s,"port":sp},"target":{"id":t,"port":tp}});
+        let links = json!([
+            link("w0","a","out","x1","in1"), link("w1","b","out","x1","in2"), link("w2","x1","out","x2","in1"),
+            link("w3","cin","out","x2","in2"), link("w4","x2","out","s","in"),
+            link("w5","a","out","g1","in1"), link("w6","b","out","g1","in2"),
+            link("w7","x1","out","g2","in1"), link("w8","cin","out","g2","in2"),
+            link("w9","g1","out","o1","in1"), link("w10","g2","out","o1","in2"), link("w11","o1","out","co","in")
+        ]);
+        let mut v = devs.as_array().unwrap().clone();
+        v.extend(links.as_array().unwrap().clone());
+        json!(v)
+    }
+
+    #[test]
+    fn perf_scale_distribution_probe() {
+        let t0 = std::time::Instant::now();
+        let root = std::env::temp_dir().join(format!("vv-perf-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+
+        // —— 三层样例：slice(22) → ALU(8 slice＋33 本层) → top(16 ALU＋本层 IO/连线)
+        let slice = perf_slice_cells();
+        let mut alu: Vec<Value> = Vec::new();
+        for k in 0..8 {
+            alu.push(json!({"id":format!("s{k}"),"type":"Subcircuit","celltype":"SLICE","bits":1,"subcircuitGraph":{"cells":slice}}));
+        }
+        for k in 0..8 {
+            alu.push(json!({"id":format!("a{k}"),"type":"Input","bits":1,"net":format!("a{k}"),"order":0}));
+            alu.push(json!({"id":format!("b{k}"),"type":"Input","bits":1,"net":format!("b{k}"),"order":1}));
+            alu.push(json!({"id":format!("y{k}"),"type":"Output","bits":1,"net":format!("y{k}"),"order":2}));
+        }
+        alu.push(json!({"id":"ci","type":"Input","bits":1,"net":"cin","order":3}));
+        alu.push(json!({"id":"co","type":"Output","bits":1,"net":"cout","order":4}));
+        let link = |id: String, s: String, sp: &str, t: String, tp: &str| json!({"id":id,"type":"Wire","bits":1,"isLink":true,"source":{"id":s,"port":sp},"target":{"id":t,"port":tp}});
+        let mut w = 0usize;
+        for k in 0..8 {
+            let mut push = |s: String, sp: &str, t: String, tp: &str| { alu.push(link(format!("wl{w}"), s, sp, t, tp)); w += 1; };
+            push(format!("a{k}"), "out", format!("s{k}"), "a");
+            push(format!("b{k}"), "out", format!("s{k}"), "b");
+            push(format!("s{k}"), "sum", format!("y{k}"), "in");
+            push(if k == 0 { "ci".to_string() } else { format!("s{}", k - 1) }, if k == 0 { "out" } else { "cout" }, format!("s{k}"), "cin");
+        }
+        alu.push(link("wl_cout".into(), "s7".into(), "cout", "co".into(), "in"));
+
+        let mut top: Vec<Value> = Vec::new();
+        for k in 0..16 {
+            top.push(json!({"id":format!("u{k}"),"type":"Subcircuit","celltype":"ALU8","bits":1,"subcircuitGraph":{"cells":alu}}));
+            top.push(json!({"id":format!("ta{k}"),"type":"Input","bits":1,"net":format!("ta{k}"),"order":0}));
+            top.push(json!({"id":format!("tb{k}"),"type":"Input","bits":1,"net":format!("tb{k}"),"order":1}));
+            top.push(json!({"id":format!("ty{k}"),"type":"Output","bits":1,"net":format!("ty{k}"),"order":2}));
+            top.push(link(format!("tw{k}a"), format!("ta{k}"), "out", format!("u{k}"), "a0"));
+            top.push(link(format!("tw{k}b"), format!("tb{k}"), "out", format!("u{k}"), "b0"));
+            top.push(link(format!("tw{k}y"), format!("u{k}"), "y0", format!("ty{k}"), "in"));
+        }
+        top.push(json!({"id":"tcin","type":"Input","bits":1,"net":"tcin","order":3}));
+        for k in 0..16 { top.push(link(format!("twc{k}"), "tcin".into(), "out", format!("u{k}"), "cin")); }
+        let top_doc = json!({ "cells": top }).to_string();
+        std::fs::write(root.join("top.djs"), &top_doc).unwrap();
+        eprintln!("PERF|sample|top.djs bytes={}B（三层嵌套）", top_doc.len());
+
+        // —— 平板图：5,000 cell（2.5k 器件链＋2.5k 连线）
+        let mut flat: Vec<Value> = Vec::new();
+        flat.push(json!({"id":"f0","type":"Input","bits":1,"net":"f0","order":0}));
+        for i in 1..2500 {
+            flat.push(json!({"id":format!("f{i}"),"type": if i % 3 == 0 { "Not" } else { "And" },"bits":1}));
+            flat.push(link(format!("fw{i}"), format!("f{}", i - 1), "out", format!("f{i}"), "in1"));
+        }
+        let flat_doc = json!({ "cells": flat }).to_string();
+        std::fs::write(root.join("flat.djs"), &flat_doc).unwrap();
+        eprintln!("PERF|sample|flat.djs bytes={}B（平板 5k）", flat_doc.len());
+
+        // —— compile 族吃的 .v 链
+        std::fs::write(root.join("slice.v"), "module slice(); endmodule\n").unwrap();
+        let mut alu_v = String::from("module alu8();\n");
+        for k in 0..8 { alu_v.push_str(&format!("  slice s{k} ();\n")); }
+        alu_v.push_str("endmodule\n");
+        std::fs::write(root.join("alu8.v"), &alu_v).unwrap();
+        let mut top_v = String::from("module top();\n");
+        for k in 0..16 { top_v.push_str(&format!("  alu8 u{k} ();\n")); }
+        top_v.push_str("endmodule\n");
+        std::fs::write(root.join("top.v"), &top_v).unwrap();
+
+        let fires: Vec<(&str, &str, Value)> = vec![
+            ("graph.read@none", "graph.read", json!({"path":"top.djs"})),
+            ("graph.read@shallow", "graph.read", json!({"path":"top.djs","expand":"shallow"})),
+            ("graph.read@full", "graph.read", json!({"path":"top.djs","expand":"full"})),
+            ("graph.read@flat5k", "graph.read", json!({"path":"flat.djs","expand":"full"})),
+            ("graph.hierarchy", "graph.hierarchy", json!({"path":"top.djs","depth":8,"reportShadowNets":true})),
+            ("graph.drc", "graph.drc", json!({"path":"top.djs"})),
+            ("graph.loops", "graph.loops", json!({"path":"top.djs"})),
+            ("graph.cone", "graph.cone", json!({"path":"top.djs","from":{"cell":"ta0","port":"out"},"direction":"fanout"})),
+            ("graph.cone@cross-full", "graph.cone", json!({"path":"top.djs","from":{"cell":"ta0","port":"out"},"direction":"fanout","crossHierarchy":true})),
+            ("graph.paths", "graph.paths", json!({"path":"top.djs","from":{"cell":"ta0","port":"out"},"to":{"cell":"ty0","port":"in"},"mode":"all"})),
+            ("graph.impact", "graph.impact", json!({"path":"top.djs","target":{"cell":"u0"}})),
+            ("graph.timingShape", "graph.timingShape", json!({"path":"top.djs"})),
+            ("graph.cdc", "graph.cdc", json!({"path":"top.djs"})),
+            ("compile.closure", "compile.closure", json!({"uri":"top.v"})),
+            ("compile.hierarchy", "compile.hierarchy", json!({"entry":"top.v","depth":4})),
+        ];
+        let mut rows: Vec<(String, u128, usize, f64)> = Vec::new();
+        for (label, tool, args) in &fires {
+            let line = json!({ "id": 1, "tool": tool, "args": args }).to_string();
+            let mut host = FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new(), outside_choice: None };
+            let t = std::time::Instant::now();
+            let out: Value = serde_json::from_str(&handle_line(&root, &line, &mut host)).unwrap();
+            let us = t.elapsed().as_micros();
+            let bytes = out.to_string().len();
+            let (peak, _ws) = if cfg!(windows) { proc_mem_mb() } else { (0.0, 0.0) };
+            assert!(out.get("ok").is_some(), "{label}：回包没成形：{}", &out.to_string()[..200]);
+            eprintln!("PERF|{label}|{us}us|reply={bytes}B|peakWS={peak:.1}MB");
+            rows.push((label.to_string(), us, bytes, peak));
+        }
+        // 分布与尾巴（⛔ 只报总数）：排序后 p50/p95/max 现读
+        let mut ts: Vec<u128> = rows.iter().map(|r| r.1).collect();
+        ts.sort();
+        let p50 = ts[ts.len() / 2];
+        let p95 = ts[(ts.len() * 95 / 100).min(ts.len() - 1)];
+        let (peak, ws) = if cfg!(windows) { proc_mem_mb() } else { (0.0, 0.0) };
+        eprintln!("PERF|summary|n={}|p50={}us|p95={}us|max={}us（{}）|peakWS={peak:.1}MB|ws={ws:.1}MB|wall={}ms",
+            ts.len(), p50, p95, ts[ts.len() - 1], rows.iter().max_by_key(|r| r.1).unwrap().0, t0.elapsed().as_millis());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+
     /// R304／#197：两壳**失败回包**成对的桌面那一翼。同一行非法请求喂桥入口镜像，逐颗点名
     /// 「这一枪回哪颗码・信封有哪几颗键」，与名册 `shared/twoShellFailureFaces.json` 两向对账——
     /// 那份档是扩展壳那侧成对尺（`tests/unit/twoShellFailureFaces.test.ts`）的对照件，记歪＝那边拿着假的参照说话。
