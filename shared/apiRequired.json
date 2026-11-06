@@ -282,6 +282,10 @@
     ],
     "graph.hierarchy": [
       "path"
+    ],
+    "graph.impact": [
+      "path",
+      "target"
     ]
   },
   "mcpArgTypes": {
@@ -428,6 +432,14 @@
       "path": "string",
       "depth": "number",
       "reportShadowNets": "boolean"
+    },
+    "graph.impact": {
+      "path": "string",
+      "target": "object",
+      "target.cell": "string",
+      "target.port": "string",
+      "target.net": "string",
+      "crossHierarchy": "boolean"
     },
     "sys.ping": {},
     "sys.readAudit": {

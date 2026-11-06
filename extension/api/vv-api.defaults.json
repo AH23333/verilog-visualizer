@@ -813,6 +813,17 @@
       "returns": "ok:true, entry:string, depthCap:number, flat:{chain:string,instance:string,celltype:string,defSource:'inline'|'binding',depth:number,cellsInside:number}[], instanceCount:Record<string,number>, total:number, truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +shadowNets:{name:string,scopes:string[],note:string}[], +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string",
       "idempotent": true,
       "since": "0.6.0"
+    },
+    "graph.impact": {
+      "perm": "read",
+      "sideEffects": "none",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "graph.impact",
+      "returns": "ok:true, target:{cell:string,port?:string}|{net:string}, direct:{nets:string[],cells:string[]}, downstream:{seqCellsReached:string[],ioReached:string[],subcircuitPortsExited:{cell:string,port:string}[]}, truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +targetCelltype:string, +affectedFiles:string[], +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string",
+      "idempotent": true,
+      "since": "0.6.0"
     }
   }
 }

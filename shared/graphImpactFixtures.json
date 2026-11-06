@@ -1,0 +1,370 @@
+{
+  "why": "graph.impact（P1-2b·变更影响面，设计稿 §3.6）内核的成对判据（正本＝shared/graphImpact.ts，镜像＝src-tauri/src/protocol.rs 的 graph_impact_reply）：vitest（tests/unit/graphImpact.test.ts）与 cargo（graph_impact_fixture_parity）各吃一遍。黄金 .djs＝impact-hier.djs（两层正主案：改 s1⇒d1 吃到＋穿透证据）＋reg_chain.djs＋drc_net5.djs（undriven 空锥）＋half_adder.djs（干净件）。期望值 TS 正本现跑生成＝钉现行语义。affectedFiles 属臂层（绑定表反查要读工程——判定件 affectedFilesOf 两壳共享，不在本册）。",
+  "cases": [
+    {
+      "name": "两层正主案：改 s1（缺省 port＝全部 out）⇒seq=[d1]＋subcircuitPortsExited=[s1.s]",
+      "tool": "graph.impact",
+      "file": "impact-hier.djs",
+      "args": {
+        "target": {
+          "cell": "s1"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "target": {
+          "cell": "s1"
+        },
+        "direct": {
+          "nets": [
+            "s"
+          ],
+          "cells": [
+            "d1",
+            "s1",
+            "s1/out_s"
+          ]
+        },
+        "downstream": {
+          "seqCellsReached": [
+            "d1"
+          ],
+          "ioReached": [
+            "s1/out_s"
+          ],
+          "subcircuitPortsExited": [
+            {
+              "cell": "s1",
+              "port": "s"
+            }
+          ]
+        },
+        "truncated": false,
+        "basis": {
+          "path": "impact-hier.djs",
+          "bytes": 1264,
+          "parser": "graph.read+impact/1"
+        },
+        "caveats": [
+          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "direct/downstream＝cell 粒度（端口明细走 graph.cone 逐起点）；crossHierarchy 缺省 true（与 graph.cone 缺省 false 相反——设计稿：影响面不给穿透等于没做）",
+          "target 是 Subcircuit 实例⇒affectedFiles 由臂层扫工程档追加（哪些 .djs 引用了这颗 celltype）；内核只管本图"
+        ],
+        "targetCelltype": "HA"
+      }
+    },
+    {
+      "name": "同案显式 port：{cell:s1,port:s} 同数",
+      "tool": "graph.impact",
+      "file": "impact-hier.djs",
+      "args": {
+        "target": {
+          "cell": "s1",
+          "port": "s"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "target": {
+          "cell": "s1",
+          "port": "s"
+        },
+        "direct": {
+          "nets": [
+            "s"
+          ],
+          "cells": [
+            "d1",
+            "s1",
+            "s1/out_s"
+          ]
+        },
+        "downstream": {
+          "seqCellsReached": [
+            "d1"
+          ],
+          "ioReached": [
+            "s1/out_s"
+          ],
+          "subcircuitPortsExited": [
+            {
+              "cell": "s1",
+              "port": "s"
+            }
+          ]
+        },
+        "truncated": false,
+        "basis": {
+          "path": "impact-hier.djs",
+          "bytes": 1264,
+          "parser": "graph.read+impact/1"
+        },
+        "caveats": [
+          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "direct/downstream＝cell 粒度（端口明细走 graph.cone 逐起点）；crossHierarchy 缺省 true（与 graph.cone 缺省 false 相反——设计稿：影响面不给穿透等于没做）",
+          "target 是 Subcircuit 实例⇒affectedFiles 由臂层扫工程档追加（哪些 .djs 引用了这颗 celltype）；内核只管本图"
+        ],
+        "targetCelltype": "HA"
+      }
+    },
+    {
+      "name": "net 起点：s（drivers＝s1.s＋内层真源 s1/xor1.out——锥多一颗 xor1＝如实）",
+      "tool": "graph.impact",
+      "file": "impact-hier.djs",
+      "args": {
+        "target": {
+          "net": "s"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "target": {
+          "net": "s"
+        },
+        "direct": {
+          "nets": [
+            "s"
+          ],
+          "cells": [
+            "d1",
+            "s1",
+            "s1/out_s",
+            "s1/xor1"
+          ]
+        },
+        "downstream": {
+          "seqCellsReached": [
+            "d1"
+          ],
+          "ioReached": [
+            "s1/out_s"
+          ],
+          "subcircuitPortsExited": [
+            {
+              "cell": "s1",
+              "port": "s"
+            }
+          ]
+        },
+        "truncated": false,
+        "basis": {
+          "path": "impact-hier.djs",
+          "bytes": 1264,
+          "parser": "graph.read+impact/1"
+        },
+        "caveats": [
+          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "direct/downstream＝cell 粒度（端口明细走 graph.cone 逐起点）；crossHierarchy 缺省 true（与 graph.cone 缺省 false 相反——设计稿：影响面不给穿透等于没做）"
+        ]
+      }
+    },
+    {
+      "name": "crossHierarchy:false——黑盒穿越（不进内层）",
+      "tool": "graph.impact",
+      "file": "impact-hier.djs",
+      "args": {
+        "target": {
+          "cell": "s1"
+        },
+        "crossHierarchy": false
+      },
+      "expect": {
+        "ok": true,
+        "target": {
+          "cell": "s1"
+        },
+        "direct": {
+          "nets": [
+            "carry"
+          ],
+          "cells": [
+            "d1",
+            "s1"
+          ]
+        },
+        "downstream": {
+          "seqCellsReached": [
+            "d1"
+          ],
+          "ioReached": [],
+          "subcircuitPortsExited": [
+            {
+              "cell": "s1",
+              "port": "s"
+            }
+          ]
+        },
+        "truncated": false,
+        "basis": {
+          "path": "impact-hier.djs",
+          "bytes": 1264,
+          "parser": "graph.read+impact/1"
+        },
+        "caveats": [
+          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）",
+          "direct/downstream＝cell 粒度（端口明细走 graph.cone 逐起点）；crossHierarchy 缺省 true（与 graph.cone 缺省 false 相反——设计稿：影响面不给穿透等于没做）",
+          "target 是 Subcircuit 实例⇒affectedFiles 由臂层扫工程档追加（哪些 .djs 引用了这颗 celltype）；内核只管本图"
+        ],
+        "targetCelltype": "HA"
+      }
+    },
+    {
+      "name": "寄存器链：改 in_a⇒seq=[d1]（时序边界正主）",
+      "tool": "graph.impact",
+      "file": "reg_chain.djs",
+      "args": {
+        "target": {
+          "cell": "in_a"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "target": {
+          "cell": "in_a"
+        },
+        "direct": {
+          "nets": [
+            "a"
+          ],
+          "cells": [
+            "d1",
+            "in_a"
+          ]
+        },
+        "downstream": {
+          "seqCellsReached": [
+            "d1"
+          ],
+          "ioReached": [
+            "in_a"
+          ],
+          "subcircuitPortsExited": []
+        },
+        "truncated": false,
+        "basis": {
+          "path": "reg_chain.djs",
+          "bytes": 961,
+          "parser": "graph.read+impact/1"
+        },
+        "caveats": [
+          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "direct/downstream＝cell 粒度（端口明细走 graph.cone 逐起点）；crossHierarchy 缺省 true（与 graph.cone 缺省 false 相反——设计稿：影响面不给穿透等于没做）"
+        ]
+      }
+    },
+    {
+      "name": "undriven net t（drc_net5）：空锥＋note 如实",
+      "tool": "graph.impact",
+      "file": "drc_net5.djs",
+      "args": {
+        "target": {
+          "net": "t"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "target": {
+          "net": "t"
+        },
+        "direct": {
+          "nets": [],
+          "cells": []
+        },
+        "downstream": {
+          "seqCellsReached": [],
+          "ioReached": [],
+          "subcircuitPortsExited": []
+        },
+        "truncated": false,
+        "basis": {
+          "path": "drc_net5.djs",
+          "bytes": 2491,
+          "parser": "graph.read+impact/1"
+        },
+        "caveats": [
+          "direct/downstream＝cell 粒度（端口明细走 graph.cone 逐起点）；crossHierarchy 缺省 true（与 graph.cone 缺省 false 相反——设计稿：影响面不给穿透等于没做）"
+        ],
+        "note": "net「t」没有驱动源（undriven）——改动经它传不出去（要查它该被谁驱动，走 graph.drc 的 undriven-input）"
+      }
+    },
+    {
+      "name": "干净件半加器：改 in_a⇒纯组合全穿（seq/io 边界各自如实）",
+      "tool": "graph.impact",
+      "file": "half_adder.djs",
+      "args": {
+        "target": {
+          "cell": "in_a"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "target": {
+          "cell": "in_a"
+        },
+        "direct": {
+          "nets": [
+            "a",
+            "c",
+            "s"
+          ],
+          "cells": [
+            "and1",
+            "in_a",
+            "out_c",
+            "out_s",
+            "xor1"
+          ]
+        },
+        "downstream": {
+          "seqCellsReached": [],
+          "ioReached": [
+            "in_a",
+            "out_c",
+            "out_s"
+          ],
+          "subcircuitPortsExited": []
+        },
+        "truncated": false,
+        "basis": {
+          "path": "half_adder.djs",
+          "bytes": 1396,
+          "parser": "graph.read+impact/1"
+        },
+        "caveats": [
+          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "direct/downstream＝cell 粒度（端口明细走 graph.cone 逐起点）；crossHierarchy 缺省 true（与 graph.cone 缺省 false 相反——设计稿：影响面不给穿透等于没做）"
+        ]
+      }
+    },
+    {
+      "name": "反向自证锚：target 两键都给⇒BAD_ARGS 点名",
+      "tool": "graph.impact",
+      "file": "impact-hier.djs",
+      "args": {
+        "target": {
+          "cell": "s1",
+          "net": "a"
+        }
+      },
+      "expect": {
+        "__error": "GraphBadArgs",
+        "__msg": "graph.impact 的 target 要 cell 形或 net 形**二选一**（现读 {\"cell\":\"s1\",\"net\":\"a\"}——两键都在/都不在都⛔）"
+      }
+    },
+    {
+      "name": "反向自证锚：幻影 cell⇒BAD_ARGS 点名",
+      "tool": "graph.impact",
+      "file": "impact-hier.djs",
+      "args": {
+        "target": {
+          "cell": "ghost"
+        }
+      },
+      "expect": {
+        "__error": "GraphBadArgs",
+        "__msg": "graph.impact 的 target.cell 不在图上：ghost（cell id 以 graph.read 的 cells[] 为准——词表外的 cell 在 unknownPorts 里如实列着）"
+      }
+    }
+  ]
+}

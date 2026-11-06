@@ -4618,6 +4618,172 @@ pub(crate) fn graph_hierarchy_reply(path: &str, bytes: usize, text: &str, args: 
     Ok(out)
 }
 
+/// `graph.impact` 镜像（P1-2b·设计稿 §3.6）：变更影响面。正本＝shared/graphImpact.ts::impactReply；
+/// 本函数逐格镜像（锥逐起点跑 graph_cone_reply——⛔ 第二份 BFS；downstream＝锥 cells ∩ 词表）。
+/// 对拍＝graph_impact_fixture_parity × vitest graphImpact.test.ts 同一份 graphImpactFixtures.json。
+pub(crate) fn graph_impact_reply(path: &str, bytes: usize, text: &str, args: &Value) -> Result<Value, GraphFail> {
+    // target：{cell,port?}｜{net} 两形互斥（消息与 TS 逐字）
+    let tv = args.get("target").cloned().unwrap_or(Value::Null);
+    if !tv.is_object() {
+        return Err(GraphFail::BadArgs("graph.impact 的 target 要 {cell:string, port?:string} 或 {net:string} 一颗（影响面的起点——cell id/端口名/net 名以 graph.read 的回包为准）".to_string()));
+    }
+    let cell_v = tv.get("cell").and_then(|v| v.as_str()).filter(|s| !s.is_empty()).map(String::from);
+    let net_v = tv.get("net").and_then(|v| v.as_str()).filter(|s| !s.is_empty()).map(String::from);
+    if cell_v.is_some() == net_v.is_some() {
+        return Err(GraphFail::BadArgs(format!("graph.impact 的 target 要 cell 形或 net 形**二选一**（现读 {}——两键都在/都不在都⛔）", serde_json::to_string(&tv).unwrap_or_default())));
+    }
+    let port_v = match tv.get("port") {
+        None => None,
+        Some(v) => match v.as_str().filter(|s| !s.is_empty()) {
+            Some(s) => Some(s.to_string()),
+            None => return Err(GraphFail::BadArgs(format!("graph.impact 的 target.port 要非空串（现读 {}）", serde_json::to_string(v).unwrap_or_default()))),
+        },
+    };
+    let cross = match args.get("crossHierarchy") {
+        None => true,
+        Some(v) => match v.as_bool() {
+            Some(b) => b,
+            None => return Err(GraphFail::BadArgs(format!("graph.impact 的 crossHierarchy 只收 boolean（缺省 true——影响面不给穿透等于没做；现读 {}）", serde_json::to_string(v).unwrap_or_default()))),
+        },
+    };
+
+    let reply = graph_read_reply(path, bytes, text, Some(&json!(if cross { "full" } else { "shallow" })), None)?;
+    let cells_v = match reply.get("cells").and_then(|c| c.as_array()) {
+        Some(a) => a.clone(),
+        None => return Ok(reply),   // verdict 支透传
+    };
+    let nets_v = reply.get("nets").and_then(|n| n.as_array()).cloned().unwrap_or_default();
+    let type_of = |id: &str| -> String {
+        cells_v.iter().find(|x| gstr(x.get("id")) == id).map(|x| gstr(x.get("type"))).unwrap_or_default()
+    };
+
+    // ── 起点集（两形） ──
+    let mut starts: Vec<(String, String)> = Vec::new();
+    let mut note: Option<String> = None;
+    if let Some(cell) = &cell_v {
+        let c = match cells_v.iter().find(|x| gstr(x.get("id")) == *cell) {
+            Some(c) => c,
+            None => return Err(GraphFail::BadArgs(format!("graph.impact 的 target.cell 不在图上：{cell}（cell id 以 graph.read 的 cells[] 为准——词表外的 cell 在 unknownPorts 里如实列着）"))),
+        };
+        if let Some(p) = &port_v {
+            let ok = c.get("ports").and_then(|v| v.as_array())
+                .map(|a| a.iter().any(|pp| gstr(pp.get("name")) == *p)).unwrap_or(false);
+            if !ok {
+                return Err(GraphFail::BadArgs(format!("graph.impact 的 target.port 不在图上：{cell}::{p}（端口名以 graph.read 的 cells[].ports 为准）")));
+            }
+            starts.push((cell.clone(), p.clone()));
+        } else {
+            for pr in c.get("ports").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+                if gstr(pr.get("dir")) == "out" { starts.push((cell.clone(), gstr(pr.get("name")))); }
+            }
+            if starts.is_empty() {
+                return Err(GraphFail::BadArgs(format!("graph.impact 的 target.cell「{cell}」没有输出端口——影响面从驱动侧问（这颗是纯负载；要问「谁喂它」走 graph.cone direction:fanin）")));
+            }
+        }
+    } else {
+        let net = net_v.clone().unwrap();
+        let n = match nets_v.iter().find(|x| gstr(x.get("name")) == net) {
+            Some(n) => n,
+            None => return Err(GraphFail::BadArgs(format!("graph.impact 的 target.net 不在图上：{net}（net 名以 graph.read 的 nets[].name 为准）"))),
+        };
+        for d in n.get("drivers").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+            starts.push((gstr(d.get("cell")), gstr(d.get("port"))));
+        }
+        if starts.is_empty() {
+            note = Some(format!("net「{net}」没有驱动源（undriven）——改动经它传不出去（要查它该被谁驱动，走 graph.drc 的 undriven-input）"));
+        }
+    }
+
+    // ── fanout 锥：逐起点跑 graph_cone_reply（⛔ 第二份 BFS），集合并集 ──
+    let mut cell_set: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    let mut net_set: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    let mut truncated = false;
+    let mut caveats: Vec<String> = Vec::new();
+    for (c, p) in &starts {
+        let r = graph_cone_reply(path, bytes, text, &json!({
+            "from": {"cell": c, "port": p}, "direction": "fanout", "stopAt": "sequential", "crossHierarchy": cross,
+        }))?;
+        for cc in r.get("cone").and_then(|v| v.get("cells")).and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+            cell_set.insert(gstr(cc.get("cell")));
+        }
+        for nn in r.get("cone").and_then(|v| v.get("nets")).and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+            if let Some(s) = nn.as_str() { net_set.insert(s.to_string()); }
+        }
+        if r.get("truncated").and_then(|v| v.as_bool()).unwrap_or(false) { truncated = true; }
+        for cv in r.get("caveats").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+            if let Some(s) = cv.as_str() { if !caveats.iter().any(|x| x == s) { caveats.push(s.to_string()); } }
+        }
+    }
+
+    // ── downstream 三段（锥 cells ∩ 词表；cell 粒度排序去重——BTreeSet 已序） ──
+    let seq_cells: Vec<String> = cell_set.iter().filter(|id| type_of(id) == "Dff").cloned().collect();
+    let io_cells: Vec<String> = cell_set.iter().filter(|id| matches!(type_of(id).as_str(), "Input" | "Output" | "Lamp")).cloned().collect();
+    let mut sub_set: std::collections::BTreeSet<(String, String)> = std::collections::BTreeSet::new();
+    for n in &nets_v {
+        if !net_set.contains(&gstr(n.get("name"))) { continue; }
+        for m in n.get("members").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+            let mc = gstr(m.get("cell"));
+            if type_of(&mc) == "Subcircuit" { sub_set.insert((mc, gstr(m.get("port")))); }
+        }
+    }
+    let sub_exited: Vec<Value> = sub_set.into_iter().map(|(c, p)| json!({"cell": c, "port": p})).collect();
+
+    caveats.push("direct/downstream＝cell 粒度（端口明细走 graph.cone 逐起点）；crossHierarchy 缺省 true（与 graph.cone 缺省 false 相反——设计稿：影响面不给穿透等于没做）".to_string());
+    if let Some(cell) = &cell_v {
+        if type_of(cell) == "Subcircuit" {
+            let ct = cells_v.iter().find(|x| gstr(x.get("id")) == *cell).and_then(|x| x.get("celltype")).and_then(|v| v.as_str()).map(String::from);
+            if ct.is_some() {
+                caveats.push("target 是 Subcircuit 实例⇒affectedFiles 由臂层扫工程档追加（哪些 .djs 引用了这颗 celltype）；内核只管本图".to_string());
+            }
+        }
+    }
+
+    // target 回包＝TS 同款重构（cell 形 {cell,port?}／net 形 {net}——键序与 TS 插入序同）
+    let target_out = if let Some(cell) = &cell_v {
+        let mut m = serde_json::Map::new();
+        m.insert("cell".to_string(), json!(cell));
+        if let Some(p) = &port_v { m.insert("port".to_string(), json!(p)); }
+        Value::Object(m)
+    } else {
+        json!({"net": net_v.clone().unwrap()})
+    };
+    let mut out = json!({
+        "ok": true,
+        "target": target_out,
+        "direct": {"nets": net_set.into_iter().collect::<Vec<_>>(), "cells": cell_set.into_iter().collect::<Vec<_>>()},
+        "downstream": {"seqCellsReached": seq_cells, "ioReached": io_cells, "subcircuitPortsExited": sub_exited},
+        "truncated": truncated,
+        "basis": {"path": path, "bytes": bytes, "parser": "graph.read+impact/1"},
+        "caveats": caveats,
+    });
+    if let Some(n) = note { out["note"] = json!(n); }
+    // 臂层线索：target 是带 celltype 的 Subcircuit⇒臂层按它扫工程档追加 affectedFiles（内核单文件读不到工程）
+    if let Some(cell) = &cell_v {
+        if type_of(cell) == "Subcircuit" {
+            if let Some(ct) = cells_v.iter().find(|x| gstr(x.get("id")) == *cell).and_then(|x| x.get("celltype")).and_then(|v| v.as_str()) {
+                if !ct.is_empty() { out["targetCelltype"] = json!(ct); }
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// `affectedFilesOf` 镜像（两壳臂共享判定件）：逐档原文查有没有 celltype＝ct 的 Subcircuit 实例。
+/// 坏 JSON 档跳过（它坏它的，⛔ 挡别人对账）。返回排序档名集。
+pub(crate) fn affected_files_of(celltype: &str, files: &[(String, String)]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for (path, text) in files {
+        let doc: Value = match serde_json::from_str(text.trim_start_matches('\u{feff}')) { Ok(v) => v, Err(_) => continue };
+        let cells = match doc.get("cells").and_then(|c| c.as_array()) { Some(a) => a, None => continue };
+        let hit = cells.iter().any(|c| c.is_object()
+            && c.get("isLink").and_then(|v| v.as_bool()) != Some(true)
+            && c.get("type").and_then(|v| v.as_str()) == Some("Subcircuit")
+            && c.get("celltype").and_then(|v| v.as_str()).unwrap_or("") == celltype);
+        if hit { out.push(path.clone()); }
+    }
+    out.sort();
+    out
+}
 
 /// `shared/compileClosure.normalizeRel` 镜像：`a/./b`、`a/../b`、反斜杠 → 干净的 '/' 相对名。
 fn normalize_rel(p: &str) -> String {
@@ -9914,6 +10080,37 @@ mod materialize_tests {
                 .unwrap_or_else(|_| panic!("黄金档 {file} 读不到 · {name}"));
             let text = String::from_utf8_lossy(&raw);
             let got = graph_hierarchy_reply(file, raw.len(), &text, &c["args"]);
+            if let Some(err_name) = c["expect"].get("__error").and_then(|v| v.as_str()) {
+                match got {
+                    Err(GraphFail::BadArgs(m)) => assert_eq!(err_name, "GraphBadArgs", "{name}：拒单侧该抛 BadArgs（{m}）"),
+                    other => panic!("{name}：夹具说该抛 {err_name}，实际 Ok/别支：{}", serde_json::to_string(&other.ok()).unwrap_or_default().chars().take(120).collect::<String>()),
+                }
+            } else {
+                let got = got.unwrap_or_else(|e| panic!("{name}：内核抛拒单（夹具案不该有）: {e:?}"));
+                assert_eq!(got, c["expect"], "回包逐格对拍 · {name}（语义漂了＝改一边没改另一边）");
+            }
+        }
+    }
+
+    /// P1-2b：graph.impact 的成对判据——同一份 shared/graphImpactFixtures.json（TS 正本现跑生成），
+    /// 与 vitest graphImpact.test.ts 各吃一遍。与上面那颗同构，另册（锥逐起点复用 graph_cone_reply）。
+    #[test]
+    fn graph_impact_fixture_parity() {
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let fx: Value = serde_json::from_str(&fs::read_to_string(base.join("shared/graphImpactFixtures.json"))
+            .expect("读不到 shared/graphImpactFixtures.json（改路径要同步改这里）")).expect("graphImpactFixtures.json ⛔ 是合法 json");
+        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+        assert!(cases.len() >= 6, "夹具一颗都没有＝这臂空跑");
+        for c in cases {
+            let name = c["name"].as_str().unwrap_or("?");
+            let tool = c["tool"].as_str().unwrap_or("");
+            assert_eq!(tool, "graph.impact", "{name}：本册只收 graph.impact");
+            let file = c["file"].as_str().unwrap();
+            let dir = if base.join("tests/golden/graph-analysis").join(file).exists() { "graph-analysis" } else { "graph-read" };
+            let raw = fs::read(base.join("tests/golden").join(dir).join(file))
+                .unwrap_or_else(|_| panic!("黄金档 {file} 读不到 · {name}"));
+            let text = String::from_utf8_lossy(&raw);
+            let got = graph_impact_reply(file, raw.len(), &text, &c["args"]);
             if let Some(err_name) = c["expect"].get("__error").and_then(|v| v.as_str()) {
                 match got {
                     Err(GraphFail::BadArgs(m)) => assert_eq!(err_name, "GraphBadArgs", "{name}：拒单侧该抛 BadArgs（{m}）"),

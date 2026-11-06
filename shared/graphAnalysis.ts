@@ -22,8 +22,8 @@ import { graphReadReply, GraphBadArgs } from './graphModel';
 
 /** 词表内唯一时序原语（graphModel.staticPorts 同一份词表的子集——Memory/FSM 是 Subcircuit）。 */
 export const SEQUENTIAL_TYPES: ReadonlySet<string> = new Set(['Dff']);
-/** IO 边界（stopAt:'io' 的断点族；Lamp 与 Output 同形）。 */
-const IO_TYPES: ReadonlySet<string> = new Set(['Input', 'Output', 'Lamp']);
+/** IO 边界（stopAt:'io' 的断点族；Lamp 与 Output 同形）。graph.impact 的 ioReached 也吃这份词表。 */
+export const IO_TYPES: ReadonlySet<string> = new Set(['Input', 'Output', 'Lamp']);
 
 /** 锥/路径的节点预算（visited 超帽＝truncated:true＋boundary.why='budget'——⛔ 静默截断冒充完整锥）。 */
 export const GRAPH_ANALYSIS_BUDGET = 20000;

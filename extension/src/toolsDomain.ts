@@ -35,6 +35,7 @@ import { graphReadReply, verdictBranch as graphVerdictBranch, GraphTooLarge, Gra
 import { coneReply, loopsReply, pathsReply } from '../../shared/graphAnalysis';   // graph.cone／graph.loops／graph.paths 内核（P0-2；桌面镜像＝protocol::graph_cone_reply/graph_loops_reply/graph_paths_reply）
 import { drcReply } from '../../shared/graphDrc';   // graph.drc 内核（P1-1a；桌面镜像＝protocol::graph_drc_reply）
 import { hierarchyReply } from '../../shared/graphHierarchy';   // graph.hierarchy 内核（P1-2a；桌面镜像＝protocol::graph_hierarchy_reply）
+import { impactReply, affectedFilesOf } from '../../shared/graphImpact';   // graph.impact 内核＋绑定表反查判定件（P1-2b；桌面镜像＝protocol::graph_impact_reply／affected_files_of）
 import { gateProbe } from '../../shared/apiProbe';   // R200／#146：闸前预演的判据主人（桌面桥 `sys.describeTool` 吃同一张成对夹具）
 import { t, tSchema } from './i18n';   // i18n：运行时错误串直译；注册表元数据存中文、渲染层 t(动态)（I18N_DESIGN §二）
 import { grantsSnapshot } from './apiGrants';
@@ -674,6 +675,50 @@ export function registerDomainTools(): void {
       } catch (e) {
         if (e instanceof GraphBadArgs) throw new ToolError('BAD_ARGS', e.message, '', 'depth/reportShadowNets 的词表见 sys.describeTool graph.hierarchy 的卡');
         if (e instanceof GraphTooLarge) throw new ToolError('TOO_LARGE', e.message, '', '图太大：收敛 depth 或先精简；帽值＝设计稿 §3.3（深度 8／cells 20000）');
+        throw e;
+      }
+    },
+  });
+
+  /* ============ 2026-11-06 P1-2b：graph.impact（设计稿 §3.6·变更影响面） ============ */
+  registerTool({
+    id: 'graph.impact', title: '变更影响面（fanout 锥＋层次穿透＋绑定反查）',
+    description: '「改这里谁会吃到变化」：target（{cell,port?}＝该 cell 的输出面，port 缺省＝全部 out 端口｜{net}＝该 net 的 drivers）出发的 fanout 锥（graph.cone 同一颗内核逐起点跑，stopAt:sequential）。回包 direct:{nets,cells}（锥触及的组合域）＋downstream:{seqCellsReached（吃到的寄存器）, ioReached（推到的 IO）, subcircuitPortsExited（穿透/触边的实例端口）}。crossHierarchy 缺省 **true**（影响面不给穿透等于没做——与 graph.cone 缺省 false 相反）。target 是 Subcircuit 实例⇒affectedFiles＝工程内引用了这颗 celltype 的 .djs 名单（判定件 shared/graphImpact.ts::affectedFilesOf 两壳共享）。幻影 cell/port/net＝BAD_ARGS（⛔ 拿幻影起点跑出空锥冒充「无影响」）；undriven net⇒空锥＋note 如实。幂等只读。'
+      + '内核＝shared/graphImpact.ts（锥逐起点复用 coneReply——⛔ 第二份 BFS；桌面镜像＝protocol::graph_impact_reply）。黄金样例 impact-hier.djs（改底层部件输出⇒顶层寄存器吃到）。'
+      + '拒单：target 两形互斥/幻影点名＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。',
+    schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: '根相对 .djs' },
+        target: { type: 'object', description: '{cell:string, port?:string} ｜ {net:string} 二选一（都在/都不在＝BAD_ARGS）' },
+        crossHierarchy: { type: 'boolean', description: '穿透 Subcircuit（缺省 true——与 graph.cone 缺省相反）' },
+      },
+      required: ['path', 'target'],
+    },
+    handler: async (ctx, a) => {
+      const rel = relOrBadArgs(String(a.path));
+      if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'graph.impact 只收 .djs（沙盒电路档）；.v 的影响面走 compile.closure/hierarchy 那族');
+      const root = projectRoot(ctx);
+      let raw: Uint8Array;
+      try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
+      catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
+      try {
+        const out = impactReply(rel, raw.byteLength, new TextDecoder().decode(raw), a) as Record<string, unknown>;
+        // 绑定表反查（仅 target 是带 celltype 的 Subcircuit——内核交 targetCelltype 线索）：扫工程 .djs 逐颗判定
+        const ct = typeof out.targetCelltype === 'string' ? out.targetCelltype : null;
+        if (ct) {
+          const t = await new ProjectStore(vscodeFs(root), '@root').listSandboxTree();
+          const files: Array<{ path: string; text: string }> = [];
+          for (const f of t.files) {
+            try { files.push({ path: f.name, text: new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...f.name.split('/')))) }); }
+            catch { /* 读不动的档跳过（它坏它的，⛔ 挡别人对账） */ }
+          }
+          out.affectedFiles = affectedFilesOf(ct, files);
+        }
+        return out;
+      } catch (e) {
+        if (e instanceof GraphBadArgs) throw new ToolError('BAD_ARGS', e.message, '', 'target/crossHierarchy 的词表见 sys.describeTool graph.impact 的卡');
+        if (e instanceof GraphTooLarge) throw new ToolError('TOO_LARGE', e.message, '', '图太大：先收敛工程；帽值＝设计稿 §3.0（cells 20000／links 40000）');
         throw e;
       }
     },
