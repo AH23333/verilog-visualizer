@@ -147,3 +147,17 @@ H26（-t 模式 `结构化产物` 零格中；换 `R190`⇒红）／H23（模式
   想分脸分脸＝双壳同批的事，⛔ 单边。读侧那对工程档（api.json/grants）⫅ 已分三态（R434：不存在/读不动/默账——那族是好的）。
 - **人看的面（UI）**：审批三选一/二值卡（句面走 t() 两档宿主同口径）＋UI 命令路失败 toast（`重命名失败：{reason}`——
   原文上人读面，与 agent 面截断同族）；审计 traceId 一号到底（回包⇔账行⇔`sys.readAudit` 反查链已钉）。
+
+## 九、性能基线（2026-11-07，调度线 queue-3；桩内下界口径，⛔ 当线上数读）
+
+> 尺＝`tests/unit/perfBaseline.test.ts`（**只打数⛔ 断言**——分布随机器漂，断言必成 CI 抖动源；C6 同款纪律）。
+> 口径：桩内内存 fs＝**算法侧下界**（零磁盘/IPC/webview）；激活冷 import 含 vitest transform（生产 esbuild bundle 快得多）。
+
+**激活构成**：activate() 本体 0.7-14.7ms（5 发）；模块 import 冷 890ms／温 8-11ms——激活耗时是**模块图装载**主导，activate 逻辑本身廉价。
+
+**工具往返（handleMcpLine 进程内，40 发/颗）**：十颗代表全在 **p50 ≤ 0.66ms、p95 ≤ 1.85ms、max ≤ 3.65ms**。
+最重 sys.describeTool（p50 0.66＝读日档＋闸前预演）；compile.closure max 3.65＝首拍解析冷启动；尾巴都是暖机噪声形，无结构性长尾。
+
+**大工程扫描（3000 档/500 目录）**：res.listProject p50 97ms（p95/max 112）／res.searchProject p50 96ms（匹配帽 1000 兜底）
+／sys.selfCheck 0.18ms（与树规模无关——审计/契约两读）。走树 ≈33µs/档＝线性，交互域无感。
+**无红旗**：分布紧、尾巴是暖机形；扫描帽族（200 颗/深度 9/搜索四帽）在位（N2/①-e 族钉着）。
