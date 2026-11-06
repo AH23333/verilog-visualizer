@@ -1968,7 +1968,9 @@ describe('W3／R415：编辑器给那两颗配置档画红线（MAP#43／#50—�
     expect(shell415, '重算走 debounce').toContain('markTimer = setTimeout(runCheck, 600);');
     expect(shell415, 'debounce 前先撤上一拍（⛔ 排一队列）').toContain('if (markTimer) clearTimeout(markTimer);');
     // ② 卸载／换代：订阅与定时器都要收（漏一颗＝格关了还在往旧 model 上画）。
-    expect(shell415, '清理行带上这两颗').toContain('markSub?.dispose(); if (markTimer) clearTimeout(markTimer);');
+    //    B1 改判：清理行从两颗长成正三颗——cursorSub（光标→状态栏 Ln/Col 刷新拍）同收，
+    //    漏收＝格关了还在派 notify（台账已注销＝空枪，但监听对象是悬挂捕获）。
+    expect(shell415, '清理行带上三颗（B1 起 cursorSub 同收）').toContain('markSub?.dispose(); cursorSub?.dispose(); if (markTimer) clearTimeout(markTimer);');
     // ③ 晚到的应答整颗丢掉：按旧正文算出的行号画到新正文上＝把上一拍的话指给用户看。
     expect(shell415, '逐枪编号＋旧读数丢弃').toContain('if (!live || !mm || myId !== chkSeq) return;');
     expect(shell415, '失败脸同样只报最新那一拍').toContain('if (live && myId === chkSeq) setCfgErr(why(e));');

@@ -203,6 +203,14 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('编辑器'),
     run: (ctx) => ctx.reloadActiveSource(),
   },
+  // ── B1：转到行（VS Code Ctrl+G 同款；流程住 gotoLine.ts——状态栏 Ln/Col 点击同一颗主人）──
+  {
+    id: 'editor.gotoLine',
+    title: () => t('转到行…'),
+    category: () => t('编辑器'),
+    keybinding: { base: 'Mod+G' },
+    run: (ctx) => ctx.gotoLine(),
+  },
   // ── 局部作用域登记（真拦截＝SourcePanel 的 window keydown 主人；closeGuard 合成 Ctrl+S 依赖那颗）──
   {
     id: 'editor.save',

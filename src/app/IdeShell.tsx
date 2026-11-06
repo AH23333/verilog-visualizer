@@ -29,7 +29,10 @@ import { showPick, type QuickPickItem } from './quickInput/quickInputService';
 import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoice, conflictPickOptions, notifyFsTick, onFsTick, requestSourceReload, onSourceReload, classifyDiskError, diskGoneMessage, type ConflictChoice, type DiskErrorKind } from './externalChange';
 // 块⑤：工作台焦点台账（AIPanel 上下文注入的「当前文件/选区」真源——SourcePanel 建格注册、
 // 活动格订阅记 id；台账本体住 workbenchFocus.ts，⛔ React state 第二颗）。
-import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText } from './workbenchFocus';
+import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus } from './workbenchFocus';
+// UI 拉齐批 B1：状态栏读数件簇（Ln/Col——本壳只摆位）＋转到行流程（命令与状态栏共用一颗）。
+import { StatusCursor } from './StatusBar';
+import { gotoLineInteractive } from './gotoLine';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
 import SettingsPanel from '../canvas/SettingsPanel';
@@ -378,6 +381,7 @@ function SourcePanel(props: IDockviewPanelProps) {
     let ed: MonacoEditorInstance | null = null;
     let changeSub: { dispose(): void } | null = null;
     let markSub: { dispose(): void } | null = null;      // R415：配置档那条红线的重算订阅
+    let cursorSub: { dispose(): void } | null = null;    // B1：光标→状态栏 Ln/Col 刷新拍
     let markTimer: ReturnType<typeof setTimeout> | null = null;
     void loadMonaco().then((monaco) => {
       const host = hostRef.current;
@@ -407,6 +411,8 @@ function SourcePanel(props: IDockviewPanelProps) {
       editorRef.current = ed;
       // 块⑤：工作台焦点台账注册（AIPanel 发话时现问「当前文件/选区」；关格注销在本 effect 的 cleanup）。
       // path 现读 pathRef（改名 retarget ⛔ 快照）；空选区（光标没框字）＝null——「打开着」与「框了一段」分得开。
+      // B1：台账扩三臂——cursor/lineCount 现读（状态栏 Ln/Col＋Go to Line 范围提示），revealLine
+      //   ＝Go to Line 执行臂（跳完夺回编辑器焦点——用户从状态栏/面板点来，不回焦＝继续敲键打错地方）。
       registerSourceEditor(props.api.id, {
         path: () => pathRef.current,
         selection: () => {
@@ -415,7 +421,18 @@ function SourcePanel(props: IDockviewPanelProps) {
           if (!sel || !model || sel.isEmpty()) return null;
           return clipSelectionText(model.getValueInRange(sel), sel.startLineNumber, sel.endLineNumber);
         },
+        cursor: () => { const p = ed?.getPosition() ?? null; return p ? { line: p.lineNumber, column: p.column } : null; },
+        lineCount: () => ed?.getModel()?.getLineCount() ?? null,
+        revealLine: (ln, col) => {
+          if (!ed) return;
+          ed.focus();
+          ed.setPosition({ lineNumber: ln, column: col ?? 1 });
+          ed.revealLineInCenter(ln);
+          notifyFocus();
+        },
       });
+      // B1：光标挪动＝状态栏 Ln/Col 的刷新拍（⛔ 轮询）。
+      cursorSub = ed.onDidChangeCursorPosition(() => notifyFocus());
       // 已存基线＝建格那一刻的版本号（正文刚从盘上读进来＝干净）；内容一动对基线重算 tab 前缀。
       const model = ed.getModel();
       savedVersionIdRef.current = model ? model.getVersionId() : null;
@@ -469,7 +486,7 @@ function SourcePanel(props: IDockviewPanelProps) {
         ed.setPosition({ lineNumber: g.line, column: g.column });
       }
     });
-    return () => { live = false; changeSub?.dispose(); markSub?.dispose(); if (markTimer) clearTimeout(markTimer); clearConfigProblems(path); unregisterSourceEditor(props.api.id); ed?.dispose(); editorRef.current = null; };   // R417：tab 关掉＝那颗的告警行随之下架（没在账上＝no-op）
+    return () => { live = false; changeSub?.dispose(); markSub?.dispose(); cursorSub?.dispose(); if (markTimer) clearTimeout(markTimer); clearConfigProblems(path); unregisterSourceEditor(props.api.id); ed?.dispose(); editorRef.current = null; };   // R417：tab 关掉＝那颗的告警行随之下架（没在账上＝no-op）
     // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [body]：path 刻意不进 deps（改名 retarget ⛔ 重挂编辑器，why 见上）
   }, [body, syncDirtyTitle]);
   // R384：问题行点击→跳源码行——params.line 一变就 reveal（编辑器没建好＝挂起，建格那刻兑现）。
@@ -730,7 +747,8 @@ export default function IdeShell() {
     if (!api) return;
     setActiveSourcePanel(api.activePanel?.id ?? '');
     // dockview 8.8 事件形＝{panel, origin}（⛔ 直接给面板——那是不带 origin 的老形）
-    const ev = api.onDidActivePanelChange((e) => setActiveSourcePanel(e.panel?.id ?? ''));
+    // B1：活动格一切＝状态栏 Ln/Col 的刷新拍（切到非 src 格＝粘性读数照 VS Code 保留）。
+    const ev = api.onDidActivePanelChange((e) => { setActiveSourcePanel(e.panel?.id ?? ''); notifyFocus(); });
     return () => ev.dispose();
   }, [api]);
   /** 开/合 AI 面板（活动栏/「查看」菜单/命令面板三路同一颗主人）：在场＝关（末块关掉＝dockview
@@ -1089,6 +1107,8 @@ export default function IdeShell() {
     closeActivePanel: () => { const ap = api?.activePanel; if (ap) void closePanelsGuarded([ap]); },   // R422：脏格走 closeGuard 确认链
     // R423：editor.reload——ack 总线形（没接住＝明确反馈，⛔ 无声失败）。
     reloadActiveSource: () => { if (!requestSourceReload()) showNotice(t('没有可重载的活动源码格。'), { severity: 'warn' }); },
+    // B1：editor.gotoLine〔Ctrl+G〕——转到行流程与状态栏点击同一颗主人。
+    gotoLine: () => { void gotoLineInteractive(); },
     canvasCmd: dispatchCanvasCmd,
     openPalette,
     openSettings: () => setSettingsOpen(true),
@@ -1551,6 +1571,8 @@ export default function IdeShell() {
           <span>{status?.projectRoot ? t('工程目录：{root}', { root: status.projectRoot }) : t('没能问到工程目录（宿主那头没答）。')}</span>
         </div>
         <div className="ide-status-right">
+          {/* B1：Ln/Col 光标读数（点击＝转到行，VS Code 右簇首颗）——件簇住 StatusBar.tsx。 */}
+          <StatusCursor />
           {/* 批次⑪-a 真实性复核（改判 R368 的「念列出数」口径）：状态栏念宿主 total——帽前真颗数、
               与节头计数同源。旧口径帽咬下去时少报（列出 2・真 5 却念 2），和最醒目的位置说工程规模的
               职责相抵；帽话由节尾诚实注说破（R368 现成）。null＝两桥还没答＝⛔ 报 0 充「盘过了」，

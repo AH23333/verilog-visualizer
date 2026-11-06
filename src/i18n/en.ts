@@ -1025,6 +1025,17 @@ export const EN: Record<string, string> = {
   '没有可重载的活动源码格。': 'No active source editor to reload.',
   '重新加载当前文件': 'Reload Current File',
 
+  // ===== UI 拉齐批 B1：转到行（Ctrl+G）＋状态栏 Ln/Col =====
+  '转到行…': 'Go to Line…',
+  '转到行（Ctrl+G）': 'Go to Line (Ctrl+G)',
+  '行 {line}，列 {column}': 'Ln {line}, Col {column}',
+  '行号[:列号]': 'Line[:column]',
+  '转到行（1 至 {max}）——「行:列」也行。': 'Go to line (1 to {max}) — "line:column" works too.',
+  '转到行——「行:列」也行。': 'Go to line — "line:column" works too.',
+  '行号超出范围（本文件共 {max} 行）。': 'Line number out of range ({max} lines in this file).',
+  '行号要是正整数（「行:列」的列同样）。': 'Line must be a positive integer (so must the column in "line:column").',
+  '没有可跳转的活动源码格。': 'No active source editor to jump in.',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

@@ -41,12 +41,21 @@ export interface SourceEditorEntry {
   path: () => string;
   /** 现问选区（Monaco getSelection 的读数折成 FocusSelection；空选区/问不出＝null）。 */
   selection: () => FocusSelection | null;
+  /** B1：现读光标（Monaco getPosition 折成 1 基行列；问不出＝null）。 */
+  cursor?: () => { line: number; column: number } | null;
+  /** B1：现读行数（getLineCount；问不出＝null——Go to Line 的范围提示照实缺席，⛔ 编一颗）。 */
+  lineCount?: () => number | null;
+  /** B1：跳指定行列并夺回焦点（Go to Line／状态栏点击的执行臂——点状态栏时焦点不在编辑器上，跳完不回焦＝继续敲键打错地方）。 */
+  revealLine?: (line: number, column?: number) => void;
 }
 
 /** 台账：dockview 面板 id → 编辑器（⛔ path 当键——改名后 id 照旧 path 换，见头注）。 */
 const editors = new Map<string, SourceEditorEntry>();
 /** 活动 src 格的 id（''＝活动格不是源码格/还没有活动格）。 */
 let activeId = '';
+/** B1：焦点变化订阅（光标挪/活动格换/关格——状态栏 Ln/Col 的刷新拍；注册/注销路径里
+ *  由 SourcePanel 与本模块注销点显式 notify，⛔ 订阅器里轮询）。 */
+const focusListeners = new Set<() => void>();
 
 /** SourcePanel 建格注册（关格注销）。 */
 export function registerSourceEditor(id: string, entry: SourceEditorEntry): void {
@@ -58,6 +67,18 @@ export function registerSourceEditor(id: string, entry: SourceEditorEntry): void
 export function unregisterSourceEditor(id: string): void {
   editors.delete(id);
   if (activeId === id) activeId = '';
+  notifyFocus();   // B1：活动格被关＝Ln/Col 读数当场撤（⛔ 留在栏上装还活着）
+}
+
+/** B1：订阅焦点变化（状态栏件的 useSyncExternalStore 出向那半）；交回退订闭包。 */
+export function subscribeFocus(l: () => void): () => void {
+  focusListeners.add(l);
+  return () => { focusListeners.delete(l); };
+}
+
+/** B1：派发焦点变化（SourcePanel 光标事件／IdeShell 活动格切换／revealLine 三处调）。 */
+export function notifyFocus(): void {
+  for (const l of focusListeners) l();
 }
 
 /** IdeShell onDidActivePanelChange 记活动格：**只认 src 格**（id 前缀约定＝壳 openSource 的
@@ -74,6 +95,26 @@ export function currentFocus(): FocusInfo | null {
   const path = ed.path();
   if (!path) return null;
   return { path, selection: ed.selection() };
+}
+
+/** B1：现问活动源码格光标（无源码格/臂缺席 ⇒ null 照实缺席）。 */
+export function currentFocusCursor(): { line: number; column: number } | null {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  return ed?.cursor?.() ?? null;
+}
+
+/** B1：现问活动源码格行数（臂缺席 ⇒ null——Go to Line 的 1..N 提示照实缺席）。 */
+export function focusLineCount(): number | null {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  return ed?.lineCount?.() ?? null;
+}
+
+/** B1：Go to Line 执行臂——活动格有 revealLine 才动并回 true（⛔ 无声失败：没臂时调用方给明确反馈）。 */
+export function revealInFocus(line: number, column?: number): boolean {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  if (!ed?.revealLine) return false;
+  ed.revealLine(line, column);
+  return true;
 }
 
 /** Monaco 选区读数 → FocusSelection（纯函数——行列 1 基照 Monaco 原数；空选区＝null；超帽截断＋truncated）。 */

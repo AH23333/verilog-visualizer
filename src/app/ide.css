@@ -289,6 +289,14 @@
 .ide-status-left { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ide-status-right { margin-left: auto; display: flex; align-items: center; flex: none; }
 .ide-status-left span, .ide-status-right span { margin: 0; padding: 0 8px; }
+/* B1：状态栏可点读数钮（Ln/Col——VS Code statusbarItem hover 形：inherit 字色＋hover 亮底）。
+   ⚠ longhand 四颗——`font:` shorthand 带 inherit 会被浏览器整条丢弃（R366 探针案，ideShell.test ⑥ 钉着）。 */
+.ide-status-item {
+  margin: 0; padding: 0 8px; height: 22px; border: none; background: none;
+  color: inherit; cursor: pointer; font-variant-numeric: tabular-nums;
+  font-family: inherit; font-size: inherit; font-weight: inherit; line-height: inherit;
+}
+.ide-status-item:hover { background: var(--ide-status-hover, rgba(255, 255, 255, 0.12)); }
 
 /* ── 标题栏（35px・VS Code 自绘形：菜单栏｜command center｜窗口控制） ──────────────────── */
 .ide-titlebar {
