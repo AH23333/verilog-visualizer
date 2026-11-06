@@ -37,6 +37,7 @@ import { drcReply } from '../../shared/graphDrc';   // graph.drc 内核（P1-1a�
 import { hierarchyReply } from '../../shared/graphHierarchy';   // graph.hierarchy 内核（P1-2a；桌面镜像＝protocol::graph_hierarchy_reply）
 import { impactReply, affectedFilesOf } from '../../shared/graphImpact';   // graph.impact 内核＋绑定表反查判定件（P1-2b；桌面镜像＝protocol::graph_impact_reply／affected_files_of）
 import { timingShapeReply } from '../../shared/graphTiming';   // graph.timingShape 内核（P1-3；桌面镜像＝protocol::graph_timing_shape_reply）
+import { cdcReply } from '../../shared/graphCdc';   // graph.cdc 内核（P2-2；桌面镜像＝protocol::graph_cdc_reply）
 import { gateProbe } from '../../shared/apiProbe';   // R200／#146：闸前预演的判据主人（桌面桥 `sys.describeTool` 吃同一张成对夹具）
 import { t, tSchema } from './i18n';   // i18n：运行时错误串直译；注册表元数据存中文、渲染层 t(动态)（I18N_DESIGN §二）
 import { grantsSnapshot } from './apiGrants';
@@ -750,6 +751,36 @@ export function registerDomainTools(): void {
         return timingShapeReply(rel, raw.byteLength, new TextDecoder().decode(raw), a);
       } catch (e) {
         if (e instanceof GraphBadArgs) throw new ToolError('BAD_ARGS', e.message, '', 'include 的词表见 sys.describeTool graph.timingShape 的卡');
+        if (e instanceof GraphTooLarge) throw new ToolError('TOO_LARGE', e.message, '', '图太大：先收敛工程；帽值＝设计稿 §3.0（cells 20000／links 40000）');
+        throw e;
+      }
+    },
+  });
+
+  /* ============ 2026-11-06 P2-2：graph.cdc（设计稿 §3.5·时钟域候选——启发式，明确标注） ============ */
+  registerTool({
+    id: 'graph.cdc', title: '时钟域 CDC 候选（启发式）',
+    description: '吃 .djs 找跨时钟域候选边：域标定（Dff.clk 端口落点 net＝时钟域，域名＝net 名、域根＝该 net 驱动）→ 跨域边（组合子图上 Dff.out→Dff.in 连通且两端域不同）→ 同步器图案（to 侧起 ≥2 级同 net 直挂同域 Dff 链＝likely-synced 带 syncChainLen，否则 unsynchronized）。**severity 一律 info——「请人去这里看一眼」不是「这里坏了」**。误报/漏报如实进 caveats（同名时钟不同端口判两域＝误报；分频器当新域；门控/时钟 mux 不识别；只认 DFF 直挂链一种同步图案——握手/FIFO 全漏；词表内时序单元只有 Dff）。clk 悬空的 Dff 域标签缺席⇒不参与判定＋note 点名（如实漏报⛔ 猜域）。幂等只读。'
+      + '内核＝shared/graphCdc.ts（组合子图与 graph.loops 同一颗 buildCombGraph；桌面镜像＝protocol::graph_cdc_reply）。黄金样例 cdc_two.djs（两域：likely-synced＋unsynchronized 各一条）。'
+      + '拒单：读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。',
+    schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: '根相对 .djs' },
+      },
+      required: ['path'],
+    },
+    handler: async (ctx, a) => {
+      const rel = relOrBadArgs(String(a.path));
+      if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'graph.cdc 只收 .djs（沙盒电路档）；.v 的时钟域走 STA/CDC 专件（本工具是结构启发式）');
+      const root = projectRoot(ctx);
+      let raw: Uint8Array;
+      try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
+      catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
+      try {
+        return cdcReply(rel, raw.byteLength, new TextDecoder().decode(raw), a);
+      } catch (e) {
+        if (e instanceof GraphBadArgs) throw new ToolError('BAD_ARGS', e.message, '', 'graph.cdc 只收 path（词表见 sys.describeTool graph.cdc 的卡）');
         if (e instanceof GraphTooLarge) throw new ToolError('TOO_LARGE', e.message, '', '图太大：先收敛工程；帽值＝设计稿 §3.0（cells 20000／links 40000）');
         throw e;
       }

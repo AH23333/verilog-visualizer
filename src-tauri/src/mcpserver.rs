@@ -419,6 +419,12 @@ fn schema_graph_timing_shape() -> Value {
     } })   // R226／#123：required:["path"] 归名册
 }
 
+fn schema_graph_cdc() -> Value {
+    json!({ "type": "object", "properties": {
+        "path": { "type": "string", "description": "根相对 .djs" },
+    } })   // R226／#123：required:["path"] 归名册
+}
+
 fn schema_materialize() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对文档路径（.djs＝同目录/根同名打分，.v＝依赖闭包）" }
@@ -887,6 +893,20 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         side_effects: "none",
         requires_approval: false,
         schema: schema_graph_timing_shape,
+    },
+    DesktopTool {
+        // 2026-11-06 P2-2（设计稿 §3.5）：时钟域 CDC 候选（启发式，明确标注——severity 一律 info）。
+        // 内核＝shared/graphCdc.ts（组合子图与 graph.loops 同一颗 build_comb_graph），
+        // 镜像＝protocol::graph_cdc_reply；对拍＝graph_cdc_fixture_parity × vitest graphCdc.test.ts
+        // 同一份 graphCdcFixtures.json（cdc_two 两域 likely-synced＋unsynchronized／单域空报／clk 悬空 note／无 Dff 双空）。
+        id: "graph.cdc",
+        title: "时钟域 CDC 候选（启发式）",
+        description: "吃 .djs 找跨时钟域候选边：域标定（Dff.clk 端口落点 net＝时钟域，域名＝net 名、域根＝该 net 驱动）→ 跨域边（组合子图上 Dff.out→Dff.in 连通且两端域不同）→ 同步器图案（to 侧起 ≥2 级同 net 直挂同域 Dff 链＝likely-synced 带 syncChainLen，否则 unsynchronized）。**severity 一律 info——「请人去这里看一眼」不是「这里坏了」**。误报/漏报如实进 caveats（同名时钟不同端口判两域＝误报；分频器当新域；门控/时钟 mux 不识别；只认 DFF 直挂链一种同步图案——握手/FIFO 全漏；词表内时序单元只有 Dff）。clk 悬空的 Dff 域标签缺席⇒不参与判定＋note 点名（如实漏报⛔ 猜域）。幂等只读。拒单：读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。",
+        returns: "ok:true, path:string, domains:{name:string,root:{cell:string,port:string}|null,seqCells:number}[], crossings:{from:{cell:string,port:string,domain:string},to:{cell:string,port:string,domain:string},verdict:'unsynchronized'|'likely-synced',severity:'info',syncChainLen?:number}[], truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +note:string",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_graph_cdc,
     },
     DesktopTool {
         // 2026-11-04 §2.3 第二梯队 1/13（写面首颗）。实体＝protocol::circuits_toggle_at——
@@ -2953,6 +2973,29 @@ fn graph_timing_shape_json(root: &Path, args: &Value) -> Result<Value, (String, 
         })
 }
 
+/// `graph.cdc` 臂（P2-2）：判序与 graph.* 族同款（穿越＝BAD_ARGS 信封 → BAD_EXT/NOT_FOUND verdict 支 → 内核）。
+fn graph_cdc_json(root: &Path, args: &Value) -> Result<Value, (String, String)> {
+    let rel = crate::protocol::api_rel(args.get("path").and_then(|v| v.as_str()).unwrap_or(""))
+        .map_err(|e| ("BAD_ARGS".to_string(), e))?;
+    if !rel.to_lowercase().ends_with(".djs") {
+        return Ok(json!({ "path": rel, "verdict": "BAD_EXT",
+            "hint": "graph.cdc 只收 .djs（沙盒电路档）；.v 的时钟域走 STA/CDC 专件（本工具是结构启发式）" }));
+    }
+    let raw = match std::fs::read(root.join(&rel)) {
+        Ok(b) => b,
+        Err(_) => {
+            return Ok(json!({ "path": rel, "verdict": "NOT_FOUND",
+                "hint": format!("读不到「{rel}」——路径按根相对给；res.listSandbox 可列真名") }));
+        }
+    };
+    let text = String::from_utf8_lossy(&raw);
+    crate::protocol::graph_cdc_reply(&rel, raw.len(), &text, args)
+        .map_err(|e| match e {
+            crate::protocol::GraphFail::TooLarge(m) => ("TOO_LARGE".to_string(), crate::protocol::errf("TOO_LARGE", m)),
+            crate::protocol::GraphFail::BadArgs(m) => ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m)),
+        })
+}
+
 /// JSON 回包的 UTF-8 字节数（＝TS 侧 `jsonUtf8Bytes(JSON.stringify(...))` 同义——键序⛔ 影响长度）。
 /// compile.hierarchy 64KB／project.doctor 128KB／res.parseFile 256KB 三顶帽共用这一颗（⛔ 再数 UTF-16 位）。
 fn json_bytes(v: &Value) -> usize {
@@ -3413,6 +3456,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         "graph.hierarchy" => graph_hierarchy_json(root, &args),
         "graph.impact" => graph_impact_json(root, &args),
         "graph.timingShape" => graph_timing_shape_json(root, &args),
+        "graph.cdc" => graph_cdc_json(root, &args),
         "compile.closure" => compile_closure_json(root, &args),
         "bindings.explain" => bindings_explain_json(root, &args),
         "bindings.audit" => bindings_audit_json(root, &args),
@@ -4583,7 +4627,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 48, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder；10/13 第 37 颗 fs.createFile；11/13 第 38 颗 fs.createFolder；12/13 第 39 颗 fs.import；13/13 第 40 颗 compile.compileAndShow；2026-11-06 P0-2 块A 第 41 颗 graph.cone（设计稿 §3.1 扇入/扇出锥——两壳同臂）；块C 第 42 颗 graph.loops（§3.2 组合环检测——两壳同臂）；块B 第 43 颗 graph.paths（§3.1 两点间路径——两壳同臂）；P0-3a 第 44 颗 host.getConfig（§2.2「已实现＝默认暴露」收口——RPC 臂既有，mcp 面薄壳）；P1-1a 第 45 颗 graph.drc（§3.2 文件域 DRC 连线层七规则——两壳同臂）；P1-2a 第 46 颗 graph.hierarchy（§3.3 .djs 侧层次树——两壳同臂）；P1-2b 第 47 颗 graph.impact（§3.6 变更影响面——两壳同臂）；P1-3 第 48 颗 graph.timingShape（§3.4 时序结构近似 ⛔ 签核——两壳同臂）");
+        assert_eq!(tools.len(), 49, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder；10/13 第 37 颗 fs.createFile；11/13 第 38 颗 fs.createFolder；12/13 第 39 颗 fs.import；13/13 第 40 颗 compile.compileAndShow；2026-11-06 P0-2 块A 第 41 颗 graph.cone（设计稿 §3.1 扇入/扇出锥——两壳同臂）；块C 第 42 颗 graph.loops（§3.2 组合环检测——两壳同臂）；块B 第 43 颗 graph.paths（§3.1 两点间路径——两壳同臂）；P0-3a 第 44 颗 host.getConfig（§2.2「已实现＝默认暴露」收口——RPC 臂既有，mcp 面薄壳）；P1-1a 第 45 颗 graph.drc（§3.2 文件域 DRC 连线层七规则——两壳同臂）；P1-2a 第 46 颗 graph.hierarchy（§3.3 .djs 侧层次树——两壳同臂）；P1-2b 第 47 颗 graph.impact（§3.6 变更影响面——两壳同臂）；P1-3 第 48 颗 graph.timingShape（§3.4 时序结构近似 ⛔ 签核——两壳同臂）；P2-2 第 49 颗 graph.cdc（§3.5 时钟域 CDC 候选——两壳同臂）");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -5681,7 +5725,7 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&base);
         // 非空正件（名册 341 族：恒真的判据要问"什么输入让它响"）
-        assert_eq!(fired_normal, 44, "正常枪＝48 − host.* 四颗 AppHandle 绑定（名册排除）");
+        assert_eq!(fired_normal, 45, "正常枪＝49 − host.* 四颗 AppHandle 绑定（名册排除）");
         assert!(fired_badtype >= 30, "类型枪覆盖率塌了: {fired_badtype}");
         assert!(fired_missing >= 15, "必填枪覆盖率塌了: {fired_missing}");
         assert_eq!(fired_outside, 8, "工程外枪＝outside_targets_of 在册颗数（rename/move/delete/import/duplicateFile/duplicateFolder/createFile/createFolder）");

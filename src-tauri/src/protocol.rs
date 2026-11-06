@@ -4969,6 +4969,124 @@ pub(crate) fn graph_timing_shape_reply(path: &str, bytes: usize, text: &str, arg
     Ok(out)
 }
 
+/// `graph.cdc` 镜像（P2-2·设计稿 §3.5）：时钟域 CDC 候选（启发式，明确标注）。正本＝shared/graphCdc.ts::cdcReply；
+/// 本函数逐格镜像（域标定＝Dff.clk 落点 net、跨域边＝comb 图逐源 BFS、同步器图案＝同 net 直挂同域链）。
+/// 对拍＝graphCdcFixtures.json。severity 一律 info（「请人看一眼」⛔ 报成 error）。
+pub(crate) fn graph_cdc_reply(path: &str, bytes: usize, text: &str, _args: &Value) -> Result<Value, GraphFail> {
+    const BUDGET: i64 = 20000;   // GRAPH_ANALYSIS_BUDGET（族同尺）
+    let reply = graph_read_reply(path, bytes, text, None, None)?;
+    let cells_v = match reply.get("cells").and_then(|c| c.as_array()) {
+        Some(a) => a.clone(),
+        None => return Ok(reply),   // verdict 支透传
+    };
+    let nets_v = reply.get("nets").and_then(|n| n.as_array()).cloned().unwrap_or_default();
+    let type_of = |id: &str| -> String {
+        cells_v.iter().find(|x| gstr(x.get("id")) == id).map(|x| gstr(x.get("type"))).unwrap_or_default()
+    };
+    let caveats = json!([
+        "同名时钟经不同端口进图会被判成两域（误报）",
+        "分频器输出被当新域（半正确）",
+        "门控时钟/时钟 mux 不识别（漏报＋误报皆有）",
+        "likely-synced 只认 ≥2 级背靠背 DFF 直挂链一种图案（链间无组合逻辑＝同 net），其他同步方案（握手、FIFO）全漏",
+        "severity 一律 info——它是「请人去这里看一眼」不是「这里坏了」；词表内时序单元只有 Dff（Memory/FSM 是 Subcircuit/词表外，它们的时钟端口不在射程）",
+    ]);
+
+    // ① 域标定：clk net ⇐ Dff.clk 端口落点
+    let dffs: Vec<String> = cells_v.iter().filter(|c| gstr(c.get("type")) == "Dff").map(|c| gstr(c.get("id"))).collect();
+    let mut clk_net_of: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let mut dom_seq: Vec<(String, Vec<String>)> = Vec::new();   // 保序
+    for n in &nets_v {
+        let name = gstr(n.get("name"));
+        for m in n.get("members").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+            if gstr(m.get("port")) != "clk" || type_of(&gstr(m.get("cell"))) != "Dff" { continue; }
+            let cell = gstr(m.get("cell"));
+            clk_net_of.insert(cell.clone(), name.clone());
+            match dom_seq.iter_mut().find(|(k, _)| k == &name) {
+                Some((_, v)) => v.push(cell),
+                None => dom_seq.push((name.clone(), vec![cell])),
+            }
+        }
+    }
+    let mut domains: Vec<Value> = Vec::new();
+    for (name, seq) in &dom_seq {
+        let n = nets_v.iter().find(|x| gstr(x.get("name")) == *name);
+        let root = n.and_then(|x| x.get("drivers")).and_then(|v| v.as_array()).and_then(|a| a.first()).cloned().unwrap_or(Value::Null);
+        domains.push(json!({"name": name, "root": root, "seqCells": seq.len()}));
+    }
+    domains.sort_by(|a, b| a["name"].as_str().unwrap_or("").cmp(b["name"].as_str().unwrap_or("")));
+    let dom_of = |dff: &str| -> Option<String> { clk_net_of.get(dff).cloned() };
+
+    // ② 跨域边：逐 Dff.out BFS（comb 图）到 Dff.in
+    let cg = build_comb_graph(&cells_v, &nets_v);
+    let sink_of: std::collections::HashMap<String, String> = dffs.iter().map(|d| (format!("{d}::in"), d.clone())).collect();
+    let mut truncated = false;
+    let mut budget = BUDGET;
+    let mut crossings: Vec<Value> = Vec::new();
+    for from in &dffs {
+        let dom_from = dom_of(from);
+        let start = format!("{from}::out");
+        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+        seen.insert(start.clone());
+        let mut q: std::collections::VecDeque<String> = std::collections::VecDeque::new();
+        q.push_back(start);
+        while let Some(u) = q.pop_front() {
+            budget -= 1;
+            if budget < 0 { truncated = true; break; }
+            if let Some(ui) = cg.idx.get(&u) {
+                for (to, _) in &cg.adj[*ui].1 {
+                    if seen.insert(to.clone()) { q.push_back(to.clone()); }
+                }
+            }
+        }
+        for sk in &seen {
+            let to = match sink_of.get(sk) { Some(t) => t, None => continue };
+            if to == from { continue; }   // 自身反馈＝同域同颗——不是跨域
+            let dom_to = dom_of(to);
+            if dom_from.is_none() || dom_to.is_none() || dom_from == dom_to { continue; }
+            // ③ 同步器图案：to 侧起沿「同 net 直挂同域 Dff.in」数链长（链间无组合逻辑＝同并查集组）
+            let mut chain_len = 0i64;
+            let mut cur = to.clone();
+            loop {
+                let cur_out_net = nets_v.iter().find(|n| n.get("members").and_then(|v| v.as_array()).map(|a| a.iter().any(|m| gstr(m.get("cell")) == cur && gstr(m.get("port")) == "out")).unwrap_or(false));
+                let next = cur_out_net.and_then(|n| n.get("members")).and_then(|v| v.as_array()).cloned().unwrap_or_default()
+                    .into_iter().find(|m| gstr(m.get("port")) == "in" && type_of(&gstr(m.get("cell"))) == "Dff"
+                        && dom_of(&gstr(m.get("cell"))) == dom_to && gstr(m.get("cell")) != cur);
+                chain_len += 1;
+                match next { Some(m) => { cur = gstr(m.get("cell")); } None => break }
+            }
+            let mut row = json!({
+                "from": {"cell": from, "port": "out", "domain": dom_from},
+                "to": {"cell": to, "port": "in", "domain": dom_to},
+                "verdict": if chain_len >= 2 { "likely-synced" } else { "unsynchronized" },
+                "severity": "info",
+            });
+            if chain_len >= 2 { row["syncChainLen"] = json!(chain_len); }
+            crossings.push(row);
+        }
+    }
+    crossings.sort_by(|a, b| {
+        let ka = format!("{}→{}", a["from"]["cell"].as_str().unwrap_or(""), a["to"]["cell"].as_str().unwrap_or(""));
+        let kb = format!("{}→{}", b["from"]["cell"].as_str().unwrap_or(""), b["to"]["cell"].as_str().unwrap_or(""));
+        ka.cmp(&kb)
+    });
+
+    let dangling: Vec<String> = dffs.iter().filter(|d| dom_of(d).is_none()).cloned().collect();
+    let note = if !dangling.is_empty() {
+        Some(format!("有 Dff 的 clk 端口没接进任何 net（{}）⇒它们不参与跨域判定（域标签缺席＝如实漏报，⛔ 猜一颗域）", dangling.join("、")))
+    } else { None };
+    let mut out = json!({
+        "ok": true, "path": path, "domains": domains, "crossings": crossings, "truncated": truncated,
+        "basis": {"path": path, "bytes": bytes, "parser": "graph.read+cdc/1"},
+        "caveats": caveats,
+    });
+    if let Some(n) = note { out["note"] = json!(n); }
+    if truncated {
+        let prior = out.get("note").and_then(|n| n.as_str()).map(|s| format!("{s}；")).unwrap_or_default();
+        out["note"] = json!(format!("{prior}逐源 BFS 预算撞帽（{BUDGET}）——crossings 可能不全（⛔ 把截断当全量）"));
+    }
+    Ok(out)
+}
+
 /// `shared/compileClosure.normalizeRel` 镜像：`a/./b`、`a/../b`、反斜杠 → 干净的 '/' 相对名。
 fn normalize_rel(p: &str) -> String {
     let mut out: Vec<&str> = Vec::new();
@@ -10335,6 +10453,30 @@ mod materialize_tests {
                 let got = got.unwrap_or_else(|e| panic!("{name}：内核抛拒单（夹具案不该有）: {e:?}"));
                 assert_eq!(got, c["expect"], "回包逐格对拍 · {name}（语义漂了＝改一边没改另一边）");
             }
+        }
+    }
+
+    /// P2-2：graph.cdc 的成对判据——同一份 shared/graphCdcFixtures.json（TS 正本现跑生成），
+    /// 与 vitest graphCdc.test.ts 各吃一遍。与上面那颗同构，另册（域标定＋跨域边＋同步器图案）。
+    #[test]
+    fn graph_cdc_fixture_parity() {
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let fx: Value = serde_json::from_str(&fs::read_to_string(base.join("shared/graphCdcFixtures.json"))
+            .expect("读不到 shared/graphCdcFixtures.json（改路径要同步改这里）")).expect("graphCdcFixtures.json ⛔ 是合法 json");
+        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+        assert!(cases.len() >= 4, "夹具一颗都没有＝这臂空跑");
+        for c in cases {
+            let name = c["name"].as_str().unwrap_or("?");
+            let tool = c["tool"].as_str().unwrap_or("");
+            assert_eq!(tool, "graph.cdc", "{name}：本册只收 graph.cdc");
+            let file = c["file"].as_str().unwrap();
+            let dir = if base.join("tests/golden/graph-analysis").join(file).exists() { "graph-analysis" } else { "graph-read" };
+            let raw = fs::read(base.join("tests/golden").join(dir).join(file))
+                .unwrap_or_else(|_| panic!("黄金档 {file} 读不到 · {name}"));
+            let text = String::from_utf8_lossy(&raw);
+            let got = graph_cdc_reply(file, raw.len(), &text, &c["args"])
+                .unwrap_or_else(|e| panic!("{name}：内核抛拒单（夹具案不该有）: {e:?}"));
+            assert_eq!(got, c["expect"], "回包逐格对拍 · {name}（语义漂了＝改一边没改另一边）");
         }
     }
 

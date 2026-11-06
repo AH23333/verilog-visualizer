@@ -1,0 +1,162 @@
+{
+  "why": "graph.cdc（P2-2·时钟域候选——启发式，设计稿 §3.5）内核的成对判据（正本＝shared/graphCdc.ts，镜像＝src-tauri/src/protocol.rs 的 graph_cdc_reply）：vitest（tests/unit/graphCdc.test.ts）与 cargo（graph_cdc_fixture_parity）各吃一遍。黄金 .djs＝cdc_two.djs（两域：2 级直挂链 likely-synced＋裸直连 unsynchronized）＋timing_pipeline.djs（单域空报）＋reg_chain.djs（clk 悬空 note）＋half_adder.djs（无 Dff 双空）。期望值 TS 正本现跑生成＝钉现行语义。",
+  "cases": [
+    {
+      "name": "两域样例：likely-synced（2 级直挂链）＋unsynchronized（裸直连）各一条",
+      "tool": "graph.cdc",
+      "file": "cdc_two.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "cdc_two.djs",
+        "domains": [
+          {
+            "name": "clka",
+            "root": {
+              "cell": "clka",
+              "port": "out"
+            },
+            "seqCells": 2
+          },
+          {
+            "name": "clkb",
+            "root": {
+              "cell": "clkb",
+              "port": "out"
+            },
+            "seqCells": 3
+          }
+        ],
+        "crossings": [
+          {
+            "from": {
+              "cell": "d_a",
+              "port": "out",
+              "domain": "clka"
+            },
+            "to": {
+              "cell": "d_b1",
+              "port": "in",
+              "domain": "clkb"
+            },
+            "verdict": "likely-synced",
+            "severity": "info",
+            "syncChainLen": 2
+          },
+          {
+            "from": {
+              "cell": "d_a",
+              "port": "out",
+              "domain": "clka"
+            },
+            "to": {
+              "cell": "d_d",
+              "port": "in",
+              "domain": "clkb"
+            },
+            "verdict": "unsynchronized",
+            "severity": "info"
+          }
+        ],
+        "truncated": false,
+        "basis": {
+          "path": "cdc_two.djs",
+          "bytes": 2448,
+          "parser": "graph.read+cdc/1"
+        },
+        "caveats": [
+          "同名时钟经不同端口进图会被判成两域（误报）",
+          "分频器输出被当新域（半正确）",
+          "门控时钟/时钟 mux 不识别（漏报＋误报皆有）",
+          "likely-synced 只认 ≥2 级背靠背 DFF 直挂链一种图案（链间无组合逻辑＝同 net），其他同步方案（握手、FIFO）全漏",
+          "severity 一律 info——它是「请人去这里看一眼」不是「这里坏了」；词表内时序单元只有 Dff（Memory/FSM 是 Subcircuit/词表外，它们的时钟端口不在射程）"
+        ]
+      }
+    },
+    {
+      "name": "单域流水线 timing_pipeline：crossings 空（同域不报）＋domains 一颗 3 Dff",
+      "tool": "graph.cdc",
+      "file": "timing_pipeline.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "timing_pipeline.djs",
+        "domains": [
+          {
+            "name": "clk",
+            "root": {
+              "cell": "in_clk",
+              "port": "out"
+            },
+            "seqCells": 3
+          }
+        ],
+        "crossings": [],
+        "truncated": false,
+        "basis": {
+          "path": "timing_pipeline.djs",
+          "bytes": 2587,
+          "parser": "graph.read+cdc/1"
+        },
+        "caveats": [
+          "同名时钟经不同端口进图会被判成两域（误报）",
+          "分频器输出被当新域（半正确）",
+          "门控时钟/时钟 mux 不识别（漏报＋误报皆有）",
+          "likely-synced 只认 ≥2 级背靠背 DFF 直挂链一种图案（链间无组合逻辑＝同 net），其他同步方案（握手、FIFO）全漏",
+          "severity 一律 info——它是「请人去这里看一眼」不是「这里坏了」；词表内时序单元只有 Dff（Memory/FSM 是 Subcircuit/词表外，它们的时钟端口不在射程）"
+        ]
+      }
+    },
+    {
+      "name": "clk 悬空 reg_chain：domains 空＋note 点名 d1/d2（域标签缺席＝如实漏报）",
+      "tool": "graph.cdc",
+      "file": "reg_chain.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "reg_chain.djs",
+        "domains": [],
+        "crossings": [],
+        "truncated": false,
+        "basis": {
+          "path": "reg_chain.djs",
+          "bytes": 961,
+          "parser": "graph.read+cdc/1"
+        },
+        "caveats": [
+          "同名时钟经不同端口进图会被判成两域（误报）",
+          "分频器输出被当新域（半正确）",
+          "门控时钟/时钟 mux 不识别（漏报＋误报皆有）",
+          "likely-synced 只认 ≥2 级背靠背 DFF 直挂链一种图案（链间无组合逻辑＝同 net），其他同步方案（握手、FIFO）全漏",
+          "severity 一律 info——它是「请人去这里看一眼」不是「这里坏了」；词表内时序单元只有 Dff（Memory/FSM 是 Subcircuit/词表外，它们的时钟端口不在射程）"
+        ],
+        "note": "有 Dff 的 clk 端口没接进任何 net（d1、d2）⇒它们不参与跨域判定（域标签缺席＝如实漏报，⛔ 猜一颗域）"
+      }
+    },
+    {
+      "name": "干净件半加器：无 Dff⇒domains/crossings 双空",
+      "tool": "graph.cdc",
+      "file": "half_adder.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "half_adder.djs",
+        "domains": [],
+        "crossings": [],
+        "truncated": false,
+        "basis": {
+          "path": "half_adder.djs",
+          "bytes": 1396,
+          "parser": "graph.read+cdc/1"
+        },
+        "caveats": [
+          "同名时钟经不同端口进图会被判成两域（误报）",
+          "分频器输出被当新域（半正确）",
+          "门控时钟/时钟 mux 不识别（漏报＋误报皆有）",
+          "likely-synced 只认 ≥2 级背靠背 DFF 直挂链一种图案（链间无组合逻辑＝同 net），其他同步方案（握手、FIFO）全漏",
+          "severity 一律 info——它是「请人去这里看一眼」不是「这里坏了」；词表内时序单元只有 Dff（Memory/FSM 是 Subcircuit/词表外，它们的时钟端口不在射程）"
+        ]
+      }
+    }
+  ]
+}
