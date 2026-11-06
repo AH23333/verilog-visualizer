@@ -81,3 +81,24 @@ duplicate 拿错形态＝BAD_REQUEST 指路对家——三族谎报收口，006b
 行为钉（边界行为族）：E13（id 回声）／E14（describeTool recent 形状；夹具资格＝ref⫦id）／E15（readAudit 行数闸）／
 E16（describeTool 召回窗 200，见移交⑥）／E17（createFolder 段级 trim，见移交⑦）／E18（跳目录闸·create 族五臂）／
 E19（跳目录闸·写族五臂六拒臂＋正件）／E20（在场与形态下落七臂：缺源＝NOT_FOUND、拿错形态＝BAD_REQUEST 指路对家）。
+
+## 六、对账面全景（55 颗 mcp 面工具，本扫查后各落在哪一层）
+
+> 比到哪一层是分层注记的：声明面（名册⇔契约锁）⇔ 源文本对账（tauriMirror）⇔ 成对夹具（shared/*Fixtures 两壳同吃）
+> ⇔ 行为格（真打真回包）⇔ 反向自证（摘实现尺必红）。「深读」＝本扫查逐臂读桌面 Rust 对扩展壳 TS。
+
+| 族 | 颗 | 覆盖 |
+|---|---|---|
+| sys.* | 7 | **深读全收**：verdict 七维逐维钉（E7-E11）＋嵌套层形状（E12）＋id 回声/args 归一（E13＋①-e9）＋recent 形状/召回窗（E14/E16）＋行数闸收编域真修（E15）；移交④⑤⑥ |
+| fs.* | 9 | **深读全收**：跳目录闸七臂真修（E18/E19）＋在场与形态判真修（E20）＋段级 trim（E17）；审批帽/junction/会话旗/R414/argUri trim 五真修（前批）；移交⑦⑧⑨ |
+| user.* | 5 | 夹具成对（userToolsFixtures／userToolFacts）＋帽钉 ①-e3＋审批事实成对（approvalFactsPair ③）＋禁词表反向自证（§一-9） |
+| graph.* | 9 | shared 单主人（⛔ 镜像可漂点）＋fixtures 成对＋帽钉 ①-e6/e7 |
+| res.* | 6 | N2 搜索语义九常量钉＋api_rel 成对夹具（pathFixtures 13 案）＋R235/byteUnits 帽钉 |
+| bindings.* | 6 | 扩展壳共享主人（sandboxFiles 同一颗，UI 与 API 同路）＋G1 随迁族格＋bindingsFixtures |
+| circuits.* 2／compile.* 5 | 7 | 桌面口径在册（L1005 族）／api_rel 成对夹具＋closure 共享主人＋①-e7 帽钉 |
+| host.* 5／sys.exec／project.doctor | 7 | deskLocal 在册（R368 族）＋approvalFactsPair＋①-e4（120s/4096×2＋截断单位差登记）＋三帽钉（64KB/128KB/256KB） |
+
+**核查无差册**（摸过而未立项，防后人重摸）：审批永久允许两壳同写 `.vscode/settings.json` 同键同值＋会话旗两壳都根绑；
+args 非对象两壳同归 {}（数组/null/标量）；createFile 模板逐字同（stem/后缀补全/子目录创建两壳同臂）；
+sanitize 字符集与 `..` 摘法两壳同；duplicateFile/Folder 工程外不落表（在册窄面）；fs.delete 桌面无 2MB 降级预检（桌面注释在册）；
+桌面 getStatus「10 键」注释是文档腐（实 9 键两壳同集）；pendingApprovals 增减平衡；hostState 单布尔两写一读。
