@@ -30,8 +30,19 @@ export function wordAt(lineText: string, col1: number): { word: string; start: n
 }
 
 import type { ProjectSymbol } from './projectSymbols';
+import { t } from '../i18n';   // editorActions/editorPrefs 同款：纯逻辑直用 t（⛔ 壳侧再拼文案）
 
 /** 精确名查（⛔ 子串/前缀「聪明」匹配——把 uart_tx 查成 uart_tx2 是假跳）。 */
 export function lookupDefinition(index: readonly ProjectSymbol[], word: string): ProjectSymbol[] {
   return index.filter((s) => s.name === word);
+}
+
+/** B34：悬停卡片的 markdown 体（hover provider 的内容算子——⛔ provider 里拼串）。
+ *  口径：首颗声明给代码块脸（`module 名`＋文件:行——VS Code hover 的签名段同款），
+ *  同名多份＝尾巴说破「另有 N 处」（⛔ 只摆第一份装唯一）；零命中＝null（⛔ 空卡片）。 */
+export function hoverMarkdownFor(hits: readonly ProjectSymbol[]): string | null {
+  if (hits.length === 0) return null;
+  const h = hits[0];
+  const more = hits.length > 1 ? `\n\n*${t('另有 {n} 处同名声明（F12 全列）。', { n: hits.length - 1 })}*` : '';
+  return `\`\`\`verilog\nmodule ${h.name}\n\`\`\`\n\n${h.path}:${h.line}${more}`;
 }

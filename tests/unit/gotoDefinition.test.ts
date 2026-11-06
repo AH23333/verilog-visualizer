@@ -2,12 +2,14 @@
  * UI 拉齐批 B33 闸：转到定义——
  *  ① 取词（wordAt：词中/词首/词尾右缘缝向左吃/空白 null/$与数字/越界 null）；
  *  ② 查表（lookupDefinition：精确名——⛔ 子串假跳；同名多份全交）；
- *  ③ 接线钉（provider 双语言／B25 索引台账同源／vv-src uri 铸法／opener 收端走 ideBus／⛔ addPanel）。
+ *  ③ 接线钉（provider 双语言／B25 索引台账同源／vv-src uri 铸法／opener 收端走 ideBus／⛔ addPanel）；
+ *  ④ B34 悬停卡片（hoverMarkdownFor：单命中签名段/多命中「另有 N 处」说破/零命中 null）＋provider 钉。
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { wordAt, lookupDefinition } from '../../src/app/gotoDefinition';
+import { wordAt, lookupDefinition, hoverMarkdownFor } from '../../src/app/gotoDefinition';
+import { setLocaleForTest } from '../../src/i18n';
 import type { ProjectSymbol } from '../../src/app/projectSymbols';
 
 const REPO = join(__dirname, '..', '..');
@@ -54,7 +56,7 @@ describe('B33 ②：查表（lookupDefinition）', () => {
 describe('B33 ③：接线钉（loadMonaco in IdeShell）', () => {
   const shell = readFile('src/app/IdeShell.tsx');
   it('provider 双语言＋算子同源 gotoDefinition', () => {
-    expect(shell).toContain("import { wordAt, lookupDefinition } from './gotoDefinition';");
+    expect(shell).toContain("from './gotoDefinition';");   // B34 起名单含 hoverMarkdownFor——精确串钉在 ④
     expect(shell).toContain("monaco.languages.registerDefinitionProvider('verilog', definitionProvider);");
     expect(shell).toContain("monaco.languages.registerDefinitionProvider('systemverilog', definitionProvider);");
   });
@@ -70,5 +72,37 @@ describe('B33 ③：接线钉（loadMonaco in IdeShell）', () => {
     expect(shell).toContain("requestIdeOpen({ kind: 'src', path: rel, line });");
     const seg = shell.slice(shell.indexOf('openCodeEditor:'), shell.indexOf('openCodeEditor:') + 600);
     expect(seg, 'opener 体内⛔ 自己拼 addPanel（开格走 openSource 主人）').not.toContain('addPanel(');
+  });
+});
+
+describe('B34 ④：悬停卡片', () => {
+  const one: ProjectSymbol[] = [{ name: 'uart_tx', path: 'rtl/uart_tx.v', line: 3 }];
+  const two: ProjectSymbol[] = [...one, { name: 'uart_tx', path: 'legacy/uart_tx.v', line: 7 }];
+  it('单命中＝签名段（代码块 module 名）＋文件:行', () => {
+    const md = hoverMarkdownFor(one);
+    expect(md).toContain('```verilog\nmodule uart_tx\n```');
+    expect(md).toContain('rtl/uart_tx.v:3');
+    expect(md).not.toContain('另有');
+  });
+  it('多命中＝首颗签名段＋「另有 N 处」说破（⛔ 只摆一份装唯一）；en 档走英文键', () => {
+    const md = hoverMarkdownFor(two);
+    expect(md).toContain('rtl/uart_tx.v:3');
+    expect(md).toContain('另有 1 处同名声明');
+    setLocaleForTest('en');
+    const en = hoverMarkdownFor(two);
+    expect(en).toContain('1 more declaration(s) with the same name');
+    setLocaleForTest('zh-CN');
+  });
+  it('零命中＝null（⛔ 空卡片）', () => {
+    expect(hoverMarkdownFor([])).toBeNull();
+  });
+  it('provider 接线钉：双语言＋同一颗台账链＋markdown 交 hoverMarkdownFor', () => {
+    const shell = readFile('src/app/IdeShell.tsx');
+    expect(shell).toContain("monaco.languages.registerHoverProvider('verilog', hoverProvider);");
+    expect(shell).toContain("monaco.languages.registerHoverProvider('systemverilog', hoverProvider);");
+    expect(shell).toContain('const md = hoverMarkdownFor(lookupDefinition(idx, w.word));');
+    expect(shell).toContain("import { wordAt, lookupDefinition, hoverMarkdownFor } from './gotoDefinition';");
+    const en = readFile('src/i18n/en.ts');
+    expect(en).toContain("'另有 {n} 处同名声明（F12 全列）。':");
   });
 });

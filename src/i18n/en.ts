@@ -1208,6 +1208,9 @@ export const EN: Record<string, string> = {
   // ===== UI 拉齐批 B32：编辑器预览 tab =====
   '保持打开': 'Keep Open',
 
+  // ===== UI 拉齐批 B34：悬停卡片 =====
+  '另有 {n} 处同名声明（F12 全列）。': '{n} more declaration(s) with the same name (F12 lists all).',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

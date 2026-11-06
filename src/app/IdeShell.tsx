@@ -77,8 +77,8 @@ import { reloadWindowGuarded } from './reloadWindow';
 import { buildSymbolIndex, ensureSymbolIndex, invalidateSymbolIndex } from './projectSymbols';
 // UI 拉齐批 B32：编辑器预览 tab（台账/换旧判定住 previewTabs.ts——⛔ 壳里养第二颗旗标）。
 import { subscribePreview, isPreview, markPreview, pinPreview, clearPreview, planPreviewSwap, currentPreviewId } from './previewTabs';
-// UI 拉齐批 B33：转到定义的取词/查表算子（⛔ 壳里手写正则）。
-import { wordAt, lookupDefinition } from './gotoDefinition';
+// UI 拉齐批 B33：转到定义的取词/查表算子（⛔ 壳里手写正则）。B34：悬停卡片内容算子同颗。
+import { wordAt, lookupDefinition, hoverMarkdownFor } from './gotoDefinition';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
 import SettingsPanel from '../canvas/SettingsPanel';
@@ -285,6 +285,25 @@ const loadMonaco = (): Promise<MonacoNs> => (monacoOnce ??= (async () => {
   };
   monaco.languages.registerDefinitionProvider('verilog', definitionProvider);
   monaco.languages.registerDefinitionProvider('systemverilog', definitionProvider);
+  // B34：悬停卡片（VS Code hover 的签名段脸）——同一颗索引台账/取词链（⛔ 第三套扫盘）；
+  //  零命中＝undefined（⛔ 空卡片占位）；内容拼法住 gotoDefinition.ts（hoverMarkdownFor）。
+  const hoverProvider: import('monaco-editor/editor/editor.api.js').languages.HoverProvider = {
+    provideHover: async (model, position) => {
+      let lineText: string;
+      try { lineText = model.getLineContent(position.lineNumber); } catch { return null; }
+      const w = wordAt(lineText, position.column);
+      if (!w) return null;
+      const idx = await ensureSymbolIndex(async () => {
+        const scan = await walkQuickOpenFiles((p) => bridgeChildrenOf(p), {});
+        return buildSymbolIndex(scan.files, async (rel) => (await bridgeReadSource(rel)).content);
+      });
+      const md = hoverMarkdownFor(lookupDefinition(idx, w.word));
+      if (md === null) return null;
+      return { contents: [{ value: md }] };
+    },
+  };
+  monaco.languages.registerHoverProvider('verilog', hoverProvider);
+  monaco.languages.registerHoverProvider('systemverilog', hoverProvider);
   // B33：vv-src uri 的开格收端（registerEditorOpener＝Monaco 0.57 的官方缝——editor.api.d.ts 实读）；
   //  别家 scheme＝false 让路（URL 链接那族不归这）。sel 两形（IRange/IPosition）都认。
   monaco.editor.registerEditorOpener({
