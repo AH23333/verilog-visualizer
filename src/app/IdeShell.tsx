@@ -38,6 +38,9 @@ import { gotoLineInteractive } from './gotoLine';
 import { pickLanguageInteractive, readLangOverride, readTabSizePref } from './editorPrefs';
 // UI 拉齐批 B3：编辑器组分栏与组间移动——dockview API 编排住 editorGroups.ts（⛔ 壳里直接拼）。
 import { splitActiveEditor, focusGroupByIndex, moveActivePanel, type SplitDirection, type MoveDirection } from './editorGroups';
+// UI 拉齐批 B4：已关格栈（重开 Ctrl+Shift+T）＋激活历史台账（Alt+←/→）——两本纯壳账各住一颗。
+import { pushClosed, popClosed, clearClosed, suspendClosed } from './closedPanels';
+import { navRecord, navBack, navForward, clearNav } from './navHistory';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
 import SettingsPanel from '../canvas/SettingsPanel';
@@ -766,7 +769,18 @@ export default function IdeShell() {
     setActiveSourcePanel(api.activePanel?.id ?? '');
     // dockview 8.8 事件形＝{panel, origin}（⛔ 直接给面板——那是不带 origin 的老形）
     // B1：活动格一切＝状态栏 Ln/Col 的刷新拍（切到非 src 格＝粘性读数照 VS Code 保留）。
-    const ev = api.onDidActivePanelChange((e) => { setActiveSourcePanel(e.panel?.id ?? ''); notifyFocus(); });
+    // B4b：激活推进历史台账（同格连击去重 no-op——导航回跳的激活不截 forward 栈，判据住 navHistory）。
+    const ev = api.onDidActivePanelChange((e) => {
+      setActiveSourcePanel(e.panel?.id ?? '');
+      notifyFocus();
+      if (e.panel) navRecord(e.panel.id);
+    });
+    return () => ev.dispose();
+  }, [api]);
+  // B4a：已关格入栈（重开 Ctrl+Shift+T 的数据源——onDidRemovePanel 收端；编辑器族过滤在台账里）。
+  useEffect(() => {
+    if (!api) return;
+    const ev = api.onDidRemovePanel((p) => pushClosed({ id: p.id, params: p.params as Record<string, unknown> | undefined, title: p.title ?? undefined }));
     return () => ev.dispose();
   }, [api]);
   /** 开/合 AI 面板（活动栏/「查看」菜单/命令面板三路同一颗主人）：在场＝关（末块关掉＝dockview
@@ -978,7 +992,11 @@ export default function IdeShell() {
   const applyRootSwap = () => {
     const a = apiRef.current;
     if (a) {
-      for (const p of a.panels.slice()) p.api.close();
+      // B4：批量关格挂起入栈＋两本账（已关栈/导航史）清场——旧根的格在新根下是死链
+      //（⛔ Ctrl+Shift+T／Alt+← 把旧根格叫回来＝开格即错误脸的新病）。
+      suspendClosed(() => { for (const p of a.panels.slice()) p.api.close(); });
+      clearClosed();
+      clearNav();
       a.addPanel({ id: 'welcome', component: 'welcome', title: t('欢迎') });
     }
     setSrcOverride(null);
@@ -1142,6 +1160,29 @@ export default function IdeShell() {
     },
     focusGroup: (n: number) => { if (api) focusGroupByIndex(api, n); },
     moveActivePanel: (dir: MoveDirection) => { if (api) moveActivePanel(api, dir); },
+    // B4a：workbench.reopenClosedEditor〔Ctrl+Shift+T〕——弹栈按 id 形分流重开（台账住 closedPanels.ts；
+    //  重开走既有 open* 主人〔去重/retarget 一颗〕，⛔ 直接 addPanel 拼第二套）。
+    reopenClosedEditor: () => {
+      const e = popClosed();
+      if (!e) { showNotice(t('没有可重新打开的编辑器。'), { severity: 'warn' }); return; }
+      if (e.id.startsWith('src:')) { const p = (e.params as { path?: string } | undefined)?.path; if (p) openSource(p); }
+      else if (e.id === 'canvas') openCanvas((e.params as { src?: string | null } | undefined)?.src ?? null, e.title);
+      else if (e.id === 'doc') { const p = (e.params as { path?: string } | undefined)?.path; if (p) openDoc(p, e.title); }
+      else if (e.id === 'welcome') openWelcome();
+    },
+    // B4b：workbench.navigateBack/Forward〔Alt+←/→〕——台账弹目，已关格跳过（getPanel 现查⛔ 快照）。
+    navigateBack: () => {
+      if (!api) return;
+      let e = navBack();
+      while (e && !api.getPanel(e.panelId)) e = navBack();
+      if (e) api.getPanel(e.panelId)?.focus();
+    },
+    navigateForward: () => {
+      if (!api) return;
+      let e = navForward();
+      while (e && !api.getPanel(e.panelId)) e = navForward();
+      if (e) api.getPanel(e.panelId)?.focus();
+    },
     canvasCmd: dispatchCanvasCmd,
     openPalette,
     openSettings: () => setSettingsOpen(true),

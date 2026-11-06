@@ -267,6 +267,28 @@ export const IDE_COMMANDS: CommandDef[] = [
     keybinding: { base: 'Ctrl+Alt+ArrowLeft' },
     run: (ctx) => ctx.moveActivePanel('left'),
   },
+  // ── B4：重开已关编辑器＋前进/后退（两本台账各住 closedPanels.ts／navHistory.ts）──
+  {
+    id: 'workbench.reopenClosedEditor',
+    title: () => t('重新打开已关闭的编辑器'),
+    category: () => t('编辑器'),
+    keybinding: { base: 'Mod+Shift+T' },
+    run: (ctx) => ctx.reopenClosedEditor(),
+  },
+  {
+    id: 'workbench.navigateBack',
+    title: () => t('后退'),
+    category: () => t('视图'),
+    keybinding: { base: 'Alt+ArrowLeft' },
+    run: (ctx) => ctx.navigateBack(),
+  },
+  {
+    id: 'workbench.navigateForward',
+    title: () => t('前进'),
+    category: () => t('视图'),
+    keybinding: { base: 'Alt+ArrowRight' },
+    run: (ctx) => ctx.navigateForward(),
+  },
   // ── 局部作用域登记（真拦截＝SourcePanel 的 window keydown 主人；closeGuard 合成 Ctrl+S 依赖那颗）──
   {
     id: 'editor.save',

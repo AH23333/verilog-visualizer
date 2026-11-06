@@ -46,6 +46,9 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     splitEditor: () => { calls.push('splitEditor'); },   // B3：分栏
     focusGroup: () => { calls.push('focusGroup'); },     // B3：组聚焦
     moveActivePanel: () => { calls.push('moveActivePanel'); },   // B3：组间移动
+    reopenClosedEditor: rec('reopenClosedEditor'),   // B4a：重开已关编辑器
+    navigateBack: rec('navigateBack'),               // B4b：后退
+    navigateForward: rec('navigateForward'),         // B4b：前进
     canvasCmd: () => undefined, openPalette: () => undefined, openSettings: rec('openSettings'),
     windowControl: () => undefined,
     ...over, calls,

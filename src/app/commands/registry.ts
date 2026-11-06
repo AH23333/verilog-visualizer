@@ -58,6 +58,12 @@ export interface CommandContext {
   focusGroup(n: number): void;
   /** B3：editor.moveToNext/PreviousGroup〔Ctrl+Alt+←/→〕——活动格移相邻组（不在场＝开新组）。 */
   moveActivePanel(dir: 'left' | 'right' | 'up' | 'down'): void;
+  /** B4a：workbench.reopenClosedEditor〔Ctrl+Shift+T〕——重开最近关闭的编辑器。 */
+  reopenClosedEditor(): void;
+  /** B4b：workbench.navigateBack〔Alt+←〕——后退。 */
+  navigateBack(): void;
+  /** B4b：workbench.navigateForward〔Alt+→〕——前进。 */
+  navigateForward(): void;
   canvasCmd(cmd: CanvasCmd): void;
   openPalette(mode: PaletteMode): void;
   openSettings(): void;

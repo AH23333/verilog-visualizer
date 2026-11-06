@@ -1065,6 +1065,12 @@ export const EN: Record<string, string> = {
   '没有活动编辑器可分栏。': 'No active editor to split.',
   '只有源码格支持分栏。': 'Only source editors can be split.',
 
+  // ===== UI 拉齐批 B4：重开已关编辑器＋前进/后退 =====
+  '重新打开已关闭的编辑器': 'Reopen Closed Editor',
+  '没有可重新打开的编辑器。': 'No closed editor to reopen.',
+  '后退': 'Go Back',
+  '前进': 'Go Forward',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',
