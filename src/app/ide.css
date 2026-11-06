@@ -905,6 +905,9 @@
 /* ── B32：预览 tab 斜体（VS Code preview editor 同款——转正摘 class 回正） ── */
 .vv-tab-preview .dv-default-tab { font-style: italic; }
 
+/* ── B43：输出换行开关的关态（pre＋横向滚动——滚动归 .vv-bp-body 同一颗容器） ── */
+.vv-bp-log-nowrap { white-space: pre; }
+
 /* ── B40：问题行复制钮（hover 显——B30 复制钮同形；margin-left:auto 把钮推到行尾） ── */
 .vv-bp-row-copy { margin-left: auto; flex: none; display: inline-flex; align-items: center; padding: 1px 3px; background: transparent; border: none; border-radius: 3px; color: var(--ide-chrome-muted); cursor: pointer; opacity: 0; }
 .vv-bp-row:hover .vv-bp-row-copy, .vv-bp-row-copy:focus-visible { opacity: 1; }

@@ -117,6 +117,9 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
   // B23：输出查找态（本地——轻态：面板开合丢串可接受〔查找日志是临时动作〕，⛔ 为它再开模块 store）。
   const [outQuery, setOutQuery] = useState('');
   const [outActive, setOutActive] = useState(0);
+  // B43：输出换行开关（VS Code Output 的 word-wrap 钮——轻态本地〔查找串同款纪律，⛔ 为它开 store〕；
+  //  缺省开＝现行 pre-wrap 行为不破）。
+  const [outWrap, setOutWrap] = useState(true);
   const outBodyRef = useRef<HTMLDivElement | null>(null);
   // B31：跟尾钉（⛔ state——onScroll 高频，ref 够；起手 true＝VS Code 缺省钉尾）。
   const followTailRef = useRef(true);
@@ -248,6 +251,15 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 onClick={() => stepOut(1)}>
                 <span className="codicon codicon-arrow-down" />
               </button>
+              {/* B43：换行开关（VS Code Output 的 word-wrap 钮——输出 tab 专属；开＝pre-wrap 缺省，
+                  关＝pre＋横向滚动〔长行编译日志读头读尾的两张脸都真〕）。 */}
+              <button className={'vv-bp-filter-sev' + (outWrap ? ' vv-bp-filter-sev-on' : '')}
+                data-workbench-output-wrap
+                title={t('切换自动换行')} aria-label={t('切换自动换行')}
+                aria-pressed={outWrap}
+                onClick={() => setOutWrap((w) => !w)}>
+                <span className="codicon codicon-word-wrap" />
+              </button>
             </div>
           )}
           <button className="vv-bp-act" data-workbench-panel-refresh title={t('刷新')} aria-label={t('刷新')} onClick={refresh}>
@@ -339,7 +351,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
           ) : snap?.log ? (
             /* B23：查找切片渲染（hit 段挂 mark＋活动命中锚——滚动定位 effect 认锚；⛔ innerHTML——日志
                 是外来文本，切片成 React 元素＝注入面零）。 */
-            <pre className="vv-bp-log" data-workbench-panel-log>
+            <pre className={'vv-bp-log' + (outWrap ? '' : ' vv-bp-log-nowrap')} data-workbench-panel-log>
               {outSegments.map((seg, i) => seg.hit === null
                 ? <span key={i}>{seg.text}</span>
                 : (
