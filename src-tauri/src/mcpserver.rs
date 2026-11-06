@@ -8499,6 +8499,49 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
     }
 
 
+    /// P4 后半（2026-11-07）：graph 族上**真实电路**（仓里 test_files/alu_top 的七颗真实画布档，最大 587KB）——
+    /// 夹具是照判据造的，这批不是。判据只钉真的不变量（回包成形＋read@none 的 cells 与原文逐数相等＋
+    /// 结构键在场）；DRC 的问题清单**印出来**供人读（真实画布的问题单是信号不是断言料——钉死＝夹具化复发）。
+    #[test]
+    fn p4_graph_family_on_real_circuits() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../test_files/alu_top");
+        let Ok(canon) = std::fs::canonicalize(&root) else { panic!("test_files/alu_top 不在（仓内真实样例档）") };
+        let root = canon;
+        let djs = ["full_adder.djs", "adder.djs", "counter.djs", "fsm_controller.djs", "multiplier.djs", "alu_core.djs", "alu_top_sandbox.djs"];
+        for rel in djs {
+            assert!(root.join(rel).exists(), "真实样例 {rel} 缺席（挪档要同批改这颗格）");
+        }
+        let fire = |tool: &str, args: Value| -> Value {
+            let line = json!({ "id": 1, "tool": tool, "args": args }).to_string();
+            let mut host = FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new(), outside_choice: None };
+            let out: Value = serde_json::from_str(&handle_line(&root, &line, &mut host)).unwrap();
+            assert_eq!(out["ok"], json!(true), "{tool} {args} 没走到实体：{out}");
+            out["result"].clone()
+        };
+        for rel in djs {
+            let raw: Value = serde_json::from_str(&std::fs::read_to_string(root.join(rel)).unwrap()).unwrap();
+            let raw_cells = raw["cells"].as_array().map(|a| a.len()).unwrap_or(0);
+            // 回包 cells＝器件栏（Wire/isLink 折进 nets）⇒ 对照件也折同一侧（第一跑就是我钉错了判据——
+            // 拿原文全数对器件栏，红在尺不在产品＝「先问尺读不读得到那一行」那一族）
+            let raw_devices = raw["cells"].as_array().unwrap().iter()
+                .filter(|c| c.get("isLink").and_then(|v| v.as_bool()) != Some(true)).count();
+            let r = fire("graph.read", json!({"path": rel}));
+            assert_eq!(r["cells"].as_array().map(|a| a.len()).unwrap_or(0), raw_devices,
+                "{rel}：read@none 的器件数与原文非 link 颗对不上（真实档的器件一颗不许丢）");
+            let full = fire("graph.read", json!({"path": rel, "expand": "full"}));
+            assert!(full["cells"].as_array().map(|a| a.len()).unwrap_or(0) >= raw_devices, "{rel}：full 展开比原文器件还少＝嵌图吃丢了");
+            let h = fire("graph.hierarchy", json!({"path": rel, "depth": 8}));
+            assert!(h["flat"].is_array(), "{rel}：hierarchy 的 flat 不在");
+            let d = fire("graph.drc", json!({"path": rel}));
+            let issues = d["issues"].as_array().cloned().unwrap_or_default();
+            let mut hist: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+            for i in &issues { *hist.entry(i["rule"].as_str().unwrap_or("?").to_string()).or_insert(0) += 1; }
+            eprintln!("P4REAL|{rel}|cells={raw_cells}|issues={}｜{:?}", issues.len(), hist);
+            let lp = fire("graph.loops", json!({"path": rel}));
+            eprintln!("P4REAL|{rel}|loops={}", lp["loops"].as_array().map(|a| a.len()).unwrap_or(0));
+        }
+    }
+
     /// R304／#197：两壳**失败回包**成对的桌面那一翼。同一行非法请求喂桥入口镜像，逐颗点名
     /// 「这一枪回哪颗码・信封有哪几颗键」，与名册 `shared/twoShellFailureFaces.json` 两向对账——
     /// 那份档是扩展壳那侧成对尺（`tests/unit/twoShellFailureFaces.test.ts`）的对照件，记歪＝那边拿着假的参照说话。

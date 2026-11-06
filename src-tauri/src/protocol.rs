@@ -3892,7 +3892,11 @@ fn build_comb_graph(cells_v: &[Value], nets_v: &[Value]) -> CombG {
     let mut g = CombG { adj: Vec::new(), idx: std::collections::HashMap::new(), net_of: std::collections::HashMap::new() };
     fn push_edge(g: &mut CombG, k: String, to: String, via: &'static str) {
         let i = match g.idx.get(&k) { Some(&i) => i, None => { let i = g.adj.len(); g.adj.push((k.clone(), Vec::new())); g.idx.insert(k, i); i } };
-        g.adj[i].1.push((to, via));
+        g.adj[i].1.push((to.clone(), via));
+        // P4 实证（test_files/alu_top/adder.djs 真炸）：**终点**也补登记（空出边）——net 的成员/驱动可以指向
+        // 任何端口名，而 ③ 的补登记循环只盖 cells 在册端口；旧形没补 ⇒ Tarjan 的 `g.idx[&wk]` 撞缺失键
+        // ＝整桥 panic（TS 正本 `adj.get(w) ?? []` 容忍缺席——空出边节点永进不了 >1 的 SCC，两壳输出一致）。
+        if !g.idx.contains_key(&to) { let i = g.adj.len(); g.adj.push((to.clone(), Vec::new())); g.idx.insert(to, i); }
     }
     for n in nets_v {
         let name = gstr(n.get("name"));
