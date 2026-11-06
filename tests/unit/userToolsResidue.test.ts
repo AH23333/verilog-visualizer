@@ -105,4 +105,13 @@ describe('user.* 工程级落盘：写炸零残留（半截 vdir ⛔ 砖死版�
     resetProjectTools();
     expect(lookupUserTool('user.sessiontool')).not.toBeNull();
   });
+
+  it('接线钉：换工程钩真吃两颗清场＋按新根重装（钩里的调用被摘＝清场函数成死码＝泄漏回来无人知）', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('extension/src/extension.ts', 'utf8');
+    const hook = src.split('onDidChangeWorkspaceFolders')[1] ?? '';
+    expect(hook, '换工程钩没调 resetProjectTools＝工程级工具跨工程留册').toContain('resetProjectTools()');
+    expect(hook, '换工程钩没调 compilePanel 清场＝旧根编译单元数据漏到新根查询臂').toContain('resetCompilePanelForRootSwitch()');
+    expect(hook, '清完没按新根重装＝换工程后 .vv/tools 全灭（该在的也不装回）').toContain('loadUserToolsAtStartup(projectRoot(context).fsPath');
+  });
 });

@@ -18,7 +18,7 @@ import { t } from './i18n';   // i18n：中文原文即键（I18N_DESIGN §二�
 import { ModuleTree, HierarchyTree, SandboxTree, FileTreeDragAndDrop, openAtModule, getActiveSandboxDocUri,
   CodeFilesTree, SandboxPartsTree, SandboxHierarchyTree, onActiveSandboxDocChange } from './trees';
 import { DOC_VIEW_TYPE, VvDocProvider, refreshAllDocSiblings } from './customEditors';
-import { compileAndShow, recompileOnSave, flushPendingCompile, recompileOnExternalChange, trackLastTextEditor, getLastTextUri, type EnsurePanel } from './compilePanel';
+import { compileAndShow, recompileOnSave, flushPendingCompile, recompileOnExternalChange, trackLastTextEditor, getLastTextUri, resetCompilePanelForRootSwitch, type EnsurePanel } from './compilePanel';
 import { newVerilogFile, newSandboxFile, newSandboxFolder, openExamples } from './examples';
 import {
   openDoc, togglePartRole, getCircuitsSet, openBindingConfig,
@@ -477,6 +477,7 @@ export function activate(context: vscode.ExtensionContext) {
       // 换工程＝同进程换根（⛔ 重启 host）：工程级 user.* 只认旧根的盘——清场后按新根重装，
       // ⛔ 让新工程的 agent 调到旧工程的工具（P1-① 同族；会话级留册＝生命周期是窗口不是工程）。
       resetProjectTools();
+      resetCompilePanelForRootSwitch();   // 同族第四颗：旧根的「最近编译单」元数据⛔ 漏到新工程的查询臂
       void loadUserToolsAtStartup(projectRoot(context).fsPath, appendHostLog)
         .catch((e) => appendHostLog(`[user.*] 换工程重装整批失败：${String((e as Error)?.message ?? e)}\n`));
     }),

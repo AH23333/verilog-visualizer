@@ -78,6 +78,15 @@ function reportBindingErrors(job: CompileJob, quiet: boolean): void {
 /** 面板开着时的"最近一次编译"——保存自动重编译的锚；也是 ready 握手的挂起单 */
 let lastJob: { entry: vscode.Uri, closurePaths: Set<string>, refs: Set<string> } | undefined;
 
+/** 换工程清场（2026-11-07，P1-① 同族第四颗）：lastJob/lastTextUri 都是**旧根的路径**——同窗口换工程不换
+ *  进程，旧工程的「最近编译单」元数据会在新工程的查询臂上屏（信息泄漏虽轻＝路径＋颗数，但零成本可清）。
+ *  保存重编译链自净（新档不在旧闭包⇒不重算），compileAndShow 缺省吃活动编辑器（新窗口的）——都不受影响。 */
+export function resetCompilePanelForRootSwitch(): void {
+  lastJob = undefined;
+  lastTextUri = undefined;
+  lastErrSig = '';
+}
+
 /** R160（批1问题J）：webview/custom editor 激活时 activeTextEditor＝undefined（真宿主语义），
  *  命令面板跑「编译并查看电路」当场哑。记一颗"最后的文本编辑器 uri"作第三兜底。 */
 let lastTextUri: vscode.Uri | undefined;
