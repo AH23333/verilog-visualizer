@@ -387,12 +387,23 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     const { __setApprovalTimeoutForTest } = await import('../../extension/src/toolRegistry');
     __setApprovalTimeoutForTest(60);
     vscode.state.modalDelayMs = 5000;   // 人比帽慢得多（生产形＝人不在）＝帽必须先响
+    vscode.seedText('D:/p/.vv/keep.txt', 'x');   // .vv 开户＝审计写档前提（extensionHost R190 同款夹具）
     try {
       const r = await line({ id: 51, tool: 'fs.writeTextFile', args: { uri: 'e2-cap.v', content: 'module e2; endmodule\n' } });
       expect(r.ok, `超时后竟放行：${JSON.stringify(r)}`).toBe(false);
       expect(r.code, '审批超时下落＝NOT_APPROVED（⛔ HANDLER_ERROR＝把"人没点"说成"工具炸了"）').toBe('NOT_APPROVED');
-      expect(String(r.message), '拒单要念超时与同帽对齐').toContain('审批超时');
-      expect(String(r.message)).toContain('fail-closed');
+      // 句面与桌面同形：超时与摇头**同句不分**（分了＝agent 拿「人不在」当自动重试的理由；桌面原句 mcpserver.rs L3670）
+      expect(String(r.message), '回包句面要与桌面同形（超时⛔ 单列）').toContain('用户未批准');
+      expect(String(r.message)).toContain('没人看见');
+      expect(String(r.message), '帽秒数括注位要在（本格帽＝测试口 60ms⇒念 0s；生产 540s 的同数钉归 tauriMirror ①-e2）').toContain('s 内没人看见');
+      // 账面分：超时那颗 note 进账可查（查账要知道是超时，重试策略不给分叉）
+      // （审计行是 fire-and-forget 缓冲——30 行/5s 才自然落盘；台架先冲再读，extensionHost 同款先例）
+      const { flushAudit } = await import('../../extension/src/apiAudit');
+      await flushAudit(ctx() as never);
+      const audit = await line({ id: 56, tool: 'sys.readAudit', args: { limit: 5 } });
+      const auditLines = (audit.result?.lines ?? []) as Array<Record<string, unknown>>;
+      const lastLine = JSON.stringify(auditLines[auditLines.length - 1] ?? {});
+      expect(lastLine, '账行那颗 note 要分出「审批超时」（账面分、回包面不分；readAudit 尾部＝最新）').toContain('审批超时');
       // 写面零落盘：超时后人再点也没人等（fail-closed 的正件——R167d 的「真落盘而 agent 已走」⛔ 复刻）
       expect(vscode.state.writeCalls.filter((w) => w.path.includes('e2-cap')).length, '超时拒后写面竟落盘＝帽白装了').toBe(0);
     } finally {

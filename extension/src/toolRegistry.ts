@@ -261,12 +261,14 @@ export async function executeTool(
     // 审批总帽的 deadline（与桌面 540s 同数）：一次审批从起到结只算这一颗——三选一与「查看脚本全文」多拍循环
     // 都吃它剩下的，⛔ 每颗弹窗各发一颗新帽（无限续杯＝帽名存实亡）。
     const approvalDeadline = Date.now() + APPROVAL_TIMEOUT_MS;
-    /** 超时拒的同一颗下落（fail-closed，与桌面「超时＝deny」对齐）——三处 pick 共用。 */
+    /** 超时拒的同一颗下落（fail-closed，与桌面「超时＝deny」对齐）——三处 pick 共用。
+     *  句面与桌面同形（mcpserver.rs：超时与摇头**同句不分**——分了＝agent 拿「人不在」当自动重试的理由）；
+     *  note 那颗「审批超时」留账可查（账面分、回包面不分——查账要知道是超时，重试策略不给分叉）。 */
     const timeoutDeny = (): { code: 'NOT_APPROVED'; msg: string; note: string; hint: string } => ({
       code: 'NOT_APPROVED',
-      msg: `[API_NOT_APPROVED] ${id}：审批超时（${Math.round(APPROVAL_TIMEOUT_MS / 1000)}s 无人点头＝fail-closed 拒，与桌面壳同帽）`,
+      msg: `[API_NOT_APPROVED] ${id}：用户未批准（摇头，或 ${Math.round(APPROVAL_TIMEOUT_MS / 1000)}s 内没人看见——弹窗超时按拒算）`,
       note: '审批超时',
-      hint: `人没点＝这次意图已尽，⛔ 循环重试；sys.readAudit 回看这行（traceId=${traceId}）；确认有人在屏幕前后再打` });
+      hint: `人没点头＝这次意图已尽，⛔ 循环重试；sys.readAudit 回看这行（traceId=${traceId}），人工明示后再打` });
     pendingApprovals++;
     try {
       if (ask?.outside) {
