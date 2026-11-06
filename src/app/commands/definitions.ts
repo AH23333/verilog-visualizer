@@ -152,6 +152,29 @@ export const IDE_COMMANDS: CommandDef[] = [
     menu: { group: 'file', order: 60, separatorBefore: true },
     run: (ctx) => ctx.windowControl('close'),
   },
+  // ── B20：窗口缩放三颗（VS Code zoomIn/Out/Reset 同款键位——webview 级，与编辑器字体缩放两层；
+  //    档位/夹紧/档读写住 windowZoom.ts）──
+  {
+    id: 'window.zoomIn',
+    title: () => t('放大'),
+    category: () => t('视图'),
+    keybinding: { base: 'Mod+=' },
+    run: (ctx) => ctx.windowZoomIn(),
+  },
+  {
+    id: 'window.zoomOut',
+    title: () => t('缩小'),
+    category: () => t('视图'),
+    keybinding: { base: 'Mod+-' },
+    run: (ctx) => ctx.windowZoomOut(),
+  },
+  {
+    id: 'window.zoomReset',
+    title: () => t('重置缩放'),
+    category: () => t('视图'),
+    keybinding: { base: 'Mod+0' },
+    run: (ctx) => ctx.windowZoomReset(),
+  },
   // ── 电路（画布广播缝——没人接时 ctx.canvasCmd 内部 showNotice，⛔ 无声失败）──
   {
     id: 'canvas.compile',

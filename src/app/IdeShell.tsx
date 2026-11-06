@@ -69,6 +69,8 @@ import { isDoubleEsc, readZenPref, writeZenPref } from './zenMode';
 import { revealTargetOfPanel } from './explorerReveal';
 // UI 拉齐批 B16：关闭命令族（关闭其他/右侧/全部）——组界定/快照/守卫收口住 closePanels.ts（TabMenu 同主人）。
 import { othersOfGroup, rightOfGroup, allPanels, closePanelsWithGuard } from './closePanels';
+// UI 拉齐批 B20：窗口缩放（webview 级 zoom——档位/夹紧/档读写/应用住 windowZoom.ts，⛔ React state 第二颗真源）。
+import { stepZoom, readWindowZoom, writeWindowZoom, applyWindowZoom } from './windowZoom';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
 import SettingsPanel from '../canvas/SettingsPanel';
@@ -1455,6 +1457,10 @@ export default function IdeShell() {
       if (!api) { showNotice(t('没有活动编辑器。'), { severity: 'warn' }); return; }
       closePanelsWithGuard(api, allPanels(api));
     },
+    // B20：窗口缩放三臂——档与 DOM 是真源（⛔ React state：zoom 生效不靠重渲染）。
+    windowZoomIn: () => { const z = stepZoom(readWindowZoom(), 1); writeWindowZoom(z); applyWindowZoom(z); },
+    windowZoomOut: () => { const z = stepZoom(readWindowZoom(), -1); writeWindowZoom(z); applyWindowZoom(z); },
+    windowZoomReset: () => { writeWindowZoom(1); applyWindowZoom(1); },
     canvasCmd: dispatchCanvasCmd,
     openPalette,
     openSettings: () => setSettingsOpen(true),
@@ -1481,6 +1487,8 @@ export default function IdeShell() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+  // B20：启动铺窗口缩放档（首挂载一次性——之后的切换走 ctx 三臂；⛔ React state＝DOM/档即真源）。
+  useEffect(() => { applyWindowZoom(readWindowZoom()); }, []);
   // 命令清单＝注册表投影（批次 A1：⛔ 硬编码数组——palette/菜单/键位三处消费同一张名册 definitions.ts；
   // 批次②：isChecked 上脸〔toPaletteItems 投影〕＋MRU 加权〔与文件同账——命令面板也抬「最近用过」〕）。
   const paletteCommands: PaletteItem[] = toPaletteItems(ctx).map((it) => ({

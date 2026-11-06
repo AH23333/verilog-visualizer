@@ -92,6 +92,12 @@ export interface CommandContext {
   closeEditorsToTheRight(): void;
   /** B16：workbench.closeAllEditors——关闭所有编辑器（全窗跨组）。 */
   closeAllEditors(): void;
+  /** B20：window.zoomIn〔Mod+=〕——窗口放大（webview 级，与编辑器字体缩放两层）。 */
+  windowZoomIn(): void;
+  /** B20：window.zoomOut〔Mod+-〕——窗口缩小。 */
+  windowZoomOut(): void;
+  /** B20：window.zoomReset〔Mod+0〕——重置窗口缩放。 */
+  windowZoomReset(): void;
   canvasCmd(cmd: CanvasCmd): void;
   openPalette(mode: PaletteMode): void;
   openSettings(): void;

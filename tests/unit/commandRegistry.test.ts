@@ -63,6 +63,9 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     closeOtherEditors: rec('closeOtherEditors'),         // B16：关闭其他
     closeEditorsToTheRight: rec('closeEditorsToTheRight'),   // B16：关闭右侧
     closeAllEditors: rec('closeAllEditors'),             // B16：全部关闭
+    windowZoomIn: rec('windowZoomIn'),                   // B20：放大
+    windowZoomOut: rec('windowZoomOut'),                 // B20：缩小
+    windowZoomReset: rec('windowZoomReset'),             // B20：重置缩放
     canvasCmd: () => undefined, openPalette: () => undefined, openSettings: rec('openSettings'),
     openKeybindings: rec('openKeybindings'),           // B9：workbench.openKeyboardShortcuts
     windowControl: () => undefined,
