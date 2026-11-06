@@ -113,7 +113,10 @@ export function auditToolCall(context: vscode.ExtensionContext, p: { tool?: stri
       const line: AuditLine = {
         ts: new Date().toISOString(), traceId: p.traceId || crypto.randomBytes(4).toString('hex'),
         tool: p.tool ?? null, ref: p.ref, subject: p.subject, channel: p.channel ?? p.subject, verdict: p.verdict,
-        ms: Math.round(p.ms * 100) / 100, argsDigest: digestOf(p.args), ...(p.note ? { note: String(p.note).slice(0, 200) } : {}),
+        // note 不截断（2026-11-07 双壳行为差扫查）：桌面 `audit.rs` 的 note 全量进账，本壳旧形截 200——
+        // 「工程外：<长路径>」那族（MAX_PATH 260＋前缀）尾巴被截⇒按完整路径 grep 账查不到。note 是设计过的
+        // 可读字段（受力路径/工程外标记/审批超时），⛔ 是 args 原值那族（那族由 digestOf 的形状帽管，两壳同账）。
+        ms: Math.round(p.ms * 100) / 100, argsDigest: digestOf(p.args), ...(p.note ? { note: String(p.note) } : {}),
         configHash: configHash(),
       };
       pending.push(JSON.stringify(line));

@@ -74,4 +74,22 @@ describe('R218／#131：argsDigest 只记形状（标量原值⛔ 进账）', ()
     expect(rust).toContain('⛔ 记原值');
     expect(rust).toContain('与扩展壳同底线');
   });
+
+  it('⑥note 不截断（2026-11-07 行为差扫查）：长 note（>200）全量进账——桌面 audit.rs 无帽，旧形截 200＝长路径 grep 不到', async () => {
+    // 账行真走一圈：auditToolCall → flush → 读档（stub 内存 fs；.vv 开户＝R190 同款夹具）
+    const vscode = (await import('vscode')) as unknown as typeof import('./vscodeApiStub');
+    vscode.resetMachine({ workspaceFolders: [{ uri: vscode.Uri.file('D:/p'), name: 'p', index: 0 }] });
+    vscode.seedText('D:/p/.vv/keep.txt', 'x');
+    const { auditToolCall, flushAudit, __resetAuditForTest, auditDay } = await import('../../extension/src/apiAudit');
+    __resetAuditForTest();
+    const longNote = `工程外：D:/${'very-long-dir/'.repeat(20)}target.v`;   // 240+ 字（MAX_PATH 族）
+    const ctx = { subscriptions: [] as unknown[], extensionUri: vscode.Uri.file('D:/x'), globalStorageUri: vscode.Uri.file('D:/g'), extensionMode: 1 };
+    auditToolCall(ctx as never, { ref: 'fs.writeTextFile', subject: 'agent', verdict: 'approved', ms: 1, args: {}, note: longNote, traceId: 'abcd1234' });
+    await new Promise((r) => setTimeout(r, 5));   // auditToolCall 是 fire-and-forget（vvReady await 在前）——先给事件循环一拍再 flush（extensionHost 同款先例）
+    await flushAudit(ctx as never);
+    const raw = new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.file(`D:/p/.vv/audit/trace-${auditDay()}.jsonl`)));
+    const line = JSON.parse(raw.trim().split('\n').pop() as string) as { note?: string };
+    expect(line.note, `note 被截（桌面全量进账）：现读 ${(line.note ?? '').length} 字`).toBe(longNote);
+    __resetAuditForTest();
+  });
 });
