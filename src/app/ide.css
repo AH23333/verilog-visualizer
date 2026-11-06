@@ -882,3 +882,12 @@
 .vv-bp-output-count { color: var(--ide-chrome-muted); font-size: 11px; white-space: nowrap; }
 .vv-bp-log-hit { background: var(--ide-list-active); color: inherit; padding: 0; }
 .vv-bp-log-hit[data-workbench-output-hit-active] { background: var(--ide-accent); color: var(--ide-chrome-fg); outline: 1px solid var(--ide-accent); }
+
+/* ── B30：快捷键页复制命令 ID（行内 hover 显钮——VS Code 行内动作钮形） ── */
+.ide-kb-copy {
+  display: inline-flex; align-items: center; margin-left: 6px; padding: 1px 3px;
+  background: transparent; border: none; color: var(--ide-chrome-muted); cursor: pointer;
+  opacity: 0; vertical-align: middle;
+}
+.ide-kb-table tbody tr:hover .ide-kb-copy, .ide-kb-copy:focus-visible { opacity: 1; }
+.ide-kb-copy:hover { color: var(--ide-chrome-fg); background: var(--ide-list-hover); border-radius: 3px; }

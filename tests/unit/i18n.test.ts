@@ -253,6 +253,17 @@ describe('i18n 完备性闸：源码 t(…) 字面量 ↔ 英文表双向对齐'
     const extBad = Object.entries(EXT_EN).filter(([, v]) => CJK.test(stripCode(v))).map(([k]) => k);
     expect(extBad, `扩展英文表含 CJK：\n${extBad.join('\n')}`).toEqual([]);
   });
+  // 重复键闸（B24 教训「'重新加载窗口' 两处登记＝TS1117」）：对象字面量在 tsc 才炸，vitest 跑 import 静默
+  // 取末颗——补一颗源码级闸，重复登记当场红（⛔ 靠 tsc 顺手抓）。
+  it('英文表源码级无重复键（同键两处登记＝后写的静默赢，前一颗是死键）', () => {
+    const raw = readFileSync(join(REPO, 'src/i18n/en.ts'), 'utf8');
+    const seen = new Map<string, number>();
+    for (const m of raw.matchAll(/^\s*'((?:[^'\\]|\\.)*)':/gm)) {
+      seen.set(m[1], (seen.get(m[1]) ?? 0) + 1);
+    }
+    const dup = [...seen.entries()].filter(([, n]) => n > 1).map(([k, n]) => `${k} ×${n}`);
+    expect(dup, `src/i18n/en.ts 重复键（留唯一一颗）：\n${dup.join('\n')}`).toEqual([]);
+  });
 });
 
 describe('manifest %key% ↔ nls 双语三向对账（漏 key＝真机裸 %key%，台架先红）', () => {

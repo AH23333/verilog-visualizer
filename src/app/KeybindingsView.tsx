@@ -13,6 +13,12 @@ import type { IDockviewPanelProps } from 'dockview-react';
 import { t } from '../i18n';
 import { currentPlatform } from './commands/keybindings';
 import { filterKeybindings, projectKeybindings } from './keybindingsPage';
+// B30：复制命令 ID（写板复用 ExplorerOps 同一颗〔B5a 先例〕——⛔ 第二份 clipboard 写法）。
+import { copyText } from './ExplorerOps';
+import { showNotice } from './notice';
+
+/** 宿主那句失败串原样上屏（ExplorerOps why 同款——裁 160）。 */
+const why = (e: unknown): string => String((e as Error)?.message || e).slice(0, 160);
 
 export default function KeybindingsView(_props: IDockviewPanelProps) {
   const [query, setQuery] = useState('');
@@ -46,7 +52,17 @@ export default function KeybindingsView(_props: IDockviewPanelProps) {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} data-workbench-keybindings-row>
-                <td className="ide-kb-col-title" title={r.id}>{r.title}</td>
+                <td className="ide-kb-col-title" title={r.id}>
+                  {r.title}
+                  {/* B30：复制命令 ID（VS Code 快捷键页右键「Copy Command ID」的行内面——hover 显钮；
+                      成功静默〔VS Code 同款〕，写板失败照实说〔⛔ 装成功〕）。 */}
+                  <button type="button" className="ide-kb-copy" data-workbench-keybindings-copy
+                    title={t('复制命令 ID（{id}）', { id: r.id })}
+                    aria-label={t('复制命令 ID（{id}）', { id: r.id })}
+                    onClick={() => { void copyText(r.id).catch((e) => showNotice(t('没能写进剪贴板：') + why(e), { severity: 'error' })); }}>
+                    <span className="codicon codicon-copy" />
+                  </button>
+                </td>
                 <td className="ide-kb-col-keys">{r.keys && <kbd>{r.keys}</kbd>}</td>
                 <td className="ide-kb-col-when">{r.when}</td>
                 <td className="ide-kb-col-cat">{r.category}</td>

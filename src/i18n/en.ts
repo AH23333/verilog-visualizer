@@ -797,7 +797,7 @@ export const EN: Record<string, string> = {
   '[ENTRY_UNREADABLE] 入口文件读不到：{file}（可能刚被改名或删掉；重新选一次源）': '[ENTRY_UNREADABLE] cannot read the entry file: {file} (it may have just been renamed or deleted; pick the source again)',
   '姿态读数：问不出（status 读取失败）': 'Posture: cannot ask (status read failed)',
   '正在问宿主我在哪颗壳…': 'Asking the host which shell I am…',
-  '重新加载窗口': 'Reload the window',
+  // 「重新加载窗口」唯一键在下方 B24 区段（'Reload Window'——B24 曾在此重复登记＝TS1117，摘旧颗）。
   '编译并展示': 'Compile and show',
   '仿真：暂停/继续': 'Simulation: pause/resume',
   '仿真：步进一拍': 'Simulation: step one tick',
@@ -1201,6 +1201,9 @@ export const EN: Record<string, string> = {
 
   // ===== UI 拉齐批 B28：面包屑显隐 =====
   '切换面包屑': 'Toggle Breadcrumbs',
+
+  // ===== UI 拉齐批 B30：快捷键页复制命令 ID =====
+  '复制命令 ID（{id}）': 'Copy Command ID ({id})',
 
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
