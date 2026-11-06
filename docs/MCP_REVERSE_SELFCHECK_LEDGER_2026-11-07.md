@@ -74,7 +74,8 @@ fs 写族跳目录闸七臂（createFile/createFolder＝e14d54f；rename/move/de
 fs 写族在场与形态判（rename/move/delete/duplicateFile/duplicateFolder 缺源＝NOT_FOUND 如实说、destDir 非目录同码指路建夹、
 duplicate 拿错形态＝BAD_REQUEST 指路对家——三族谎报收口，006becf；夹具修五处：缺源当降级支的旧证人全换二进制档）。
 对账钉：tauriMirror ①-e3（user.* 帽）／①-e4（sys.exec 护栏＋登记截断单位差）／①-e5（灾难黑名单）／
-①-e6（graph.read 三帽）／①-e7（cone/paths/hierarchy 帽）／①-e9（MCP 信封 id 回声＋args 归一，4588736）。
+①-e6（graph.read 三帽）／①-e7（cone/paths/hierarchy 帽）／①-e9（MCP 信封 id 回声＋args 归一，4588736）／
+①-e10（跳目录闸臂集两壳同账＝臂数漂移锁，baceec2）。
 行为钉（selfCheck 专族）：mcpBridge E7（丢账进 verdict，R184 方向钉）／E8-E11（verdict 七维折法逐维钉：
 此前只罩 rejects/notes/lost 三维＋readError 的 findings 半，补未开户/覆盖档读不动/授权档案读不动/契约外注册四维，
 每维反向自证单摘恰该格红）／E12（嵌套层形状单侧钉，见移交④）。
