@@ -276,7 +276,10 @@
       "from",
       "to"
     ],
-    "host.getConfig": []
+    "host.getConfig": [],
+    "graph.drc": [
+      "path"
+    ]
   },
   "mcpArgTypes": {
     "bindings.audit": {
@@ -414,6 +417,10 @@
     "sys.getStatus": {},
     "sys.listTools": {},
     "host.getConfig": {},
+    "graph.drc": {
+      "path": "string",
+      "rules": "array"
+    },
     "sys.ping": {},
     "sys.readAudit": {
       "date": "string",

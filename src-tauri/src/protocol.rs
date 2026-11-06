@@ -4156,6 +4156,155 @@ pub(crate) fn graph_paths_reply(path: &str, bytes: usize, text: &str, args: &Val
     Ok(out)
 }
 
+// ── graph.drc（P1-1a）── shared/graphDrc.ts 的逐颗镜像（成对判据＝graph_drc_fixture_parity）──
+/// 词表内类型判定（＝TS staticPorts 非 null 那半；端口表本体在图支 cells[].ports 里，⛔ 再推一遍）。
+fn drc_type_known(ty: &str) -> bool {
+    matches!(ty, "Input" | "Output" | "Lamp" | "Not" | "And" | "Or" | "Xor" | "Nand" | "Nor" | "Xnor" | "Constant" | "Clock" | "Dff" | "Annotation")
+}
+
+/// `graph.drc` 镜像：七条连线层规则（画布 runCanvasDrc 同构移植）。读法纪律与 TS 同：
+/// devices/端口表吃 graph_read_reply 图支；links 直读原文（isLink 颗五字段——图支把 Wire 并进 nets，
+/// 悬空/死链/自环的料只在原始 source/target 里）。词表外 cell 的三条端口族规则豁免（caveats 写明）。
+pub(crate) fn graph_drc_reply(path: &str, bytes: usize, text: &str, args: &Value) -> Result<Value, GraphFail> {
+    let reply = graph_read_reply(path, bytes, text, None, None)?;
+    let cells_v = match reply.get("cells").and_then(|c| c.as_array()) {
+        Some(a) => a.clone(),
+        None => return Ok(reply),   // verdict 支透传
+    };
+
+    // rules 子集（词表外名 BAD_ARGS 点名——消息与 TS 逐字）
+    const DRC_RULES: [&str; 7] = ["dangling-wire", "dead-link", "missing-port", "self-loop", "bad-direction", "width-mismatch", "multi-driver"];
+    let mut wanted: std::collections::HashSet<&str> = DRC_RULES.iter().cloned().collect();
+    if let Some(rv) = args.get("rules") {
+        let arr = match rv.as_array() {
+            Some(a) if a.iter().all(|x| x.is_string()) => a,
+            _ => return Err(GraphFail::BadArgs(format!("graph.drc 的 rules 要是规则名数组（词表＝{}）", DRC_RULES.join("/")))),
+        };
+        let bad: Vec<String> = arr.iter().map(|x| x.as_str().unwrap().to_string()).filter(|r| !DRC_RULES.contains(&r.as_str())).collect();
+        if !bad.is_empty() {
+            return Err(GraphFail::BadArgs(format!("graph.drc 的 rules 里 {} 不在词表（{}）", bad.iter().map(|b| format!("\"{b}\"")).collect::<Vec<_>>().join(","), DRC_RULES.join("/"))));
+        }
+        wanted = arr.iter().map(|x| x.as_str().unwrap()).collect();
+    }
+
+    // 直读 links（数据读取：isLink 颗的 id/source/target 五字段原样抽）
+    let doc: Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
+        .map_err(|e| GraphFail::BadArgs(format!("graph.drc 原文解析失败（图支先过的它，这里不该到）：{e}")))?;
+    let raw_cells = doc.get("cells").and_then(|c| c.as_array()).cloned().unwrap_or_default();
+
+    // 图支端口表
+    let mut port_of: std::collections::HashMap<(String, String), (String, i64)> = std::collections::HashMap::new();
+    let mut known: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut type_of: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    for c in &cells_v {
+        let id = gstr(c.get("id"));
+        known.insert(id.clone());
+        type_of.insert(id.clone(), gstr(c.get("type")));
+        for p in c.get("ports").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+            port_of.insert((id.clone(), gstr(p.get("name"))), (gstr(p.get("dir")), p.get("bits").and_then(|b| b.as_i64()).unwrap_or(1)));
+        }
+    }
+    // 端口表已知＝词表内（含 Annotation 的确定空表）；Subcircuit＝推得出端口才算知
+    let port_table_known = |id: &str| -> bool {
+        let ty = match type_of.get(id) { Some(t) => t.as_str(), None => return false };
+        if ty == "Subcircuit" {
+            return cells_v.iter().any(|c| gstr(c.get("id")) == id && c.get("ports").and_then(|p| p.as_array()).map(|a| !a.is_empty()).unwrap_or(false));
+        }
+        drc_type_known(ty)
+    };
+
+    let mut issues: Vec<Value> = Vec::new();
+    let mut by_target_count: Vec<(String, Vec<String>)> = Vec::new();   // 保插入序（issues 序＝两壳对拍的靠山）
+    for c in &raw_cells {
+        if !c.is_object() || c.get("isLink").and_then(|v| v.as_bool()) != Some(true) { continue; }
+        let lk_id = gstr(c.get("id"));
+        let s = c.get("source").cloned().unwrap_or(json!({}));
+        let t = c.get("target").cloned().unwrap_or(json!({}));
+        let src_id = s.get("id").and_then(|v| v.as_str()).map(String::from);
+        let src_port = s.get("port").and_then(|v| v.as_str()).map(String::from);
+        let tgt_id = t.get("id").and_then(|v| v.as_str()).map(String::from);
+        let tgt_port = t.get("port").and_then(|v| v.as_str()).map(String::from);
+        let dangling = src_id.is_none() || src_port.is_none() || tgt_id.is_none() || tgt_port.is_none();
+        let sc = src_id.as_ref().map(|i| known.contains(i)).unwrap_or(false);
+        let tc = tgt_id.as_ref().map(|i| known.contains(i)).unwrap_or(false);
+        // 多驱动记账口径与画布版同（悬空/死链不记账）且与 wanted 无关（全跑/子集同数）
+        if !dangling && sc && tc {
+            let key = format!("{}::{}", tgt_id.as_ref().unwrap(), tgt_port.as_ref().unwrap());
+            match by_target_count.iter_mut().find(|(k, _)| k == &key) {
+                Some((_, v)) => v.push(lk_id.clone()),
+                None => by_target_count.push((key, vec![lk_id.clone()])),
+            }
+        }
+        if wanted.contains("dangling-wire") && dangling {
+            issues.push(json!({"rule": "dangling-wire", "severity": "error", "where": {"link": lk_id}, "msg": format!("悬空连线：端点未接在端口上（{lk_id}）")}));
+            continue;
+        }
+        if wanted.contains("dead-link") && (!sc || !tc) {
+            let which = if !sc { src_id.clone().unwrap_or_default() } else { tgt_id.clone().unwrap_or_default() };
+            issues.push(json!({"rule": "dead-link", "severity": "error", "where": {"link": lk_id, "cell": which}, "msg": format!("连线指向已删除的部件（{which}）")}));
+            continue;
+        }
+        let sp = port_of.get(&(src_id.clone().unwrap_or_default(), src_port.clone().unwrap_or_default()));
+        let tp = port_of.get(&(tgt_id.clone().unwrap_or_default(), tgt_port.clone().unwrap_or_default()));
+        if wanted.contains("missing-port") {
+            let src_known = port_table_known(src_id.as_deref().unwrap_or(""));
+            let tgt_known = port_table_known(tgt_id.as_deref().unwrap_or(""));
+            if (src_known && sp.is_none()) || (tgt_known && tp.is_none()) {
+                let (wc, wp) = if src_known && sp.is_none() { (src_id.clone().unwrap_or_default(), src_port.clone().unwrap_or_default()) } else { (tgt_id.clone().unwrap_or_default(), tgt_port.clone().unwrap_or_default()) };
+                issues.push(json!({"rule": "missing-port", "severity": "error", "where": {"link": lk_id, "cell": wc, "port": wp}, "msg": format!("连线端口不存在：{wc}.{wp}")}));
+                // ⛔ continue（画布版同款：能判的照判）
+            }
+        }
+        if wanted.contains("self-loop") && src_id.is_some() && src_id == tgt_id {
+            issues.push(json!({"rule": "self-loop", "severity": "error", "where": {"link": lk_id, "cell": src_id.clone().unwrap_or_default()}, "msg": format!("自环连线（{} 连到自己）", src_id.clone().unwrap_or_default())}));
+        }
+        if wanted.contains("bad-direction") {
+            if let (Some(svv), Some(tvv)) = (sp, tp) {
+                if svv.0 != "out" || tvv.0 != "in" {
+                    issues.push(json!({"rule": "bad-direction", "severity": "error", "where": {"link": lk_id}, "msg": format!("方向非法：{}.{}（{}） → {}.{}（{}）——必须 输出 → 输入", src_id.clone().unwrap_or_default(), src_port.clone().unwrap_or_default(), svv.0, tgt_id.clone().unwrap_or_default(), tgt_port.clone().unwrap_or_default(), tvv.0)}));
+                }
+            }
+        }
+        if wanted.contains("width-mismatch") {
+            if let (Some(svv), Some(tvv)) = (sp, tp) {
+                if svv.1 != tvv.1 {
+                    issues.push(json!({"rule": "width-mismatch", "severity": "error", "where": {"link": lk_id}, "msg": format!("位宽不匹配：{}.{}（{} 位） → {}.{}（{} 位）", src_id.clone().unwrap_or_default(), src_port.clone().unwrap_or_default(), svv.1, tgt_id.clone().unwrap_or_default(), tgt_port.clone().unwrap_or_default(), tvv.1)}));
+                }
+            }
+        }
+    }
+    if wanted.contains("multi-driver") {
+        for (key, ids) in &by_target_count {
+            if ids.len() > 1 {
+                let mut it = key.splitn(2, "::");
+                let cell = it.next().unwrap_or("");
+                let port = it.next().unwrap_or("");
+                for id in ids {
+                    issues.push(json!({"rule": "multi-driver", "severity": "error", "where": {"link": id, "cell": cell, "port": port}, "msg": format!("多驱动冲突：{cell}.{port} 被 {} 条线同时驱动", ids.len())}));
+                }
+            }
+        }
+    }
+
+    let mut counts = serde_json::Map::new();
+    for r in &wanted { counts.insert(r.to_string(), json!(0)); }
+    for i in &issues {
+        let r = i["rule"].as_str().unwrap_or("");
+        if let Some(v) = counts.get_mut(r) { *v = json!(v.as_i64().unwrap_or(0) + 1); }
+    }
+
+    Ok(json!({
+        "ok": true, "path": path, "issues": issues, "counts": counts, "total": issues.len(),
+        "basis": {"path": path, "bytes": bytes, "parser": "graph.read+drc-links/1"},
+        "caveats": [
+            "七条连线层规则移植自画布 runCanvasDrc（同判定、载体＝.djs 原文 links）",
+            "词表外 cell（unknownPorts 在册）的端点不做 missing-port/bad-direction/width-mismatch 判定——「推不出」⛔ 报成「你错了」",
+            "net 层五规则（undriven-input/unused-output/subcircuit-port-gap/slice-gap/param-sanity）在 P1-1b——本回包不含",
+        ],
+    }))
+}
+
+
 /// `shared/compileClosure.normalizeRel` 镜像：`a/./b`、`a/../b`、反斜杠 → 干净的 '/' 相对名。
 fn normalize_rel(p: &str) -> String {
     let mut out: Vec<&str> = Vec::new();
@@ -9389,6 +9538,37 @@ mod materialize_tests {
                 "graph.paths" => graph_paths_reply(file, raw.len(), &text, &c["args"]),
                 other => panic!("夹具工具陌生：{other} · {name}"),
             };
+            if let Some(err_name) = c["expect"].get("__error").and_then(|v| v.as_str()) {
+                match got {
+                    Err(GraphFail::BadArgs(m)) => assert_eq!(err_name, "GraphBadArgs", "{name}：拒单侧该抛 BadArgs（{m}）"),
+                    other => panic!("{name}：夹具说该抛 {err_name}，实际 Ok/别支：{}", serde_json::to_string(&other.ok()).unwrap_or_default().chars().take(120).collect::<String>()),
+                }
+            } else {
+                let got = got.unwrap_or_else(|e| panic!("{name}：内核抛拒单（夹具案不该有）: {e:?}"));
+                assert_eq!(got, c["expect"], "回包逐格对拍 · {name}（语义漂了＝改一边没改另一边）");
+            }
+        }
+    }
+
+    /// P1-1a：graph.drc 的成对判据——同一份 shared/graphDrcFixtures.json（TS 正本现跑生成），
+    /// 与 vitest graphDrc.test.ts 各吃一遍。与上面那颗同构，另册（drc 的直读 links 面与图支两源）。
+    #[test]
+    fn graph_drc_fixture_parity() {
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let fx: Value = serde_json::from_str(&fs::read_to_string(base.join("shared/graphDrcFixtures.json"))
+            .expect("读不到 shared/graphDrcFixtures.json（改路径要同步改这里）")).expect("graphDrcFixtures.json ⛔ 是合法 json");
+        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+        assert!(cases.len() >= 4, "夹具一颗都没有＝这臂空跑");
+        for c in cases {
+            let name = c["name"].as_str().unwrap_or("?");
+            let tool = c["tool"].as_str().unwrap_or("");
+            assert_eq!(tool, "graph.drc", "{name}：本册只收 graph.drc");
+            let file = c["file"].as_str().unwrap();
+            let dir = if base.join("tests/golden/graph-analysis").join(file).exists() { "graph-analysis" } else { "graph-read" };
+            let raw = fs::read(base.join("tests/golden").join(dir).join(file))
+                .unwrap_or_else(|_| panic!("黄金档 {file} 读不到 · {name}"));
+            let text = String::from_utf8_lossy(&raw);
+            let got = graph_drc_reply(file, raw.len(), &text, &c["args"]);
             if let Some(err_name) = c["expect"].get("__error").and_then(|v| v.as_str()) {
                 match got {
                     Err(GraphFail::BadArgs(m)) => assert_eq!(err_name, "GraphBadArgs", "{name}：拒单侧该抛 BadArgs（{m}）"),

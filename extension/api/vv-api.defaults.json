@@ -791,6 +791,17 @@
       "returns": "ok:true, path:string, from:{cell:string,port:string}, to:{cell:string,port:string}, mode:'shortest'|'all', paths:{hops:{cell:string,port:string,via:'wire'|'cell'|null}[],length:number}[], total:number, unreachable:boolean, truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string",
       "idempotent": true,
       "since": "0.6.0"
+    },
+    "graph.drc": {
+      "perm": "read",
+      "sideEffects": "none",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "graph.drc",
+      "returns": "ok:true, path:string, issues:{rule:string,severity:'error'|'warn',where:{link:string,cell?:string,port?:string},msg:string}[], counts:Record<string,number>, total:number, basis:{path:string,bytes:number,parser:string}, caveats:string[] | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string",
+      "idempotent": true,
+      "since": "0.6.0"
     }
   }
 }

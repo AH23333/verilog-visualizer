@@ -1,0 +1,204 @@
+{
+  "why": "graph.drc（P1-1a 七条连线层移植）内核的成对判据（正本＝shared/graphDrc.ts，镜像＝src-tauri/src/protocol.rs 的 graph_drc_reply）：vitest（tests/unit/graphDrc.test.ts）与 cargo（graph_drc_fixture_parity）各吃一遍。黄金 .djs＝tests/golden/graph-analysis/drc_seven.djs（七病齐＋好件反例）＋half_adder.djs（干净件）。期望值 TS 正本现跑生成＝钉现行语义。",
+  "cases": [
+    {
+      "name": "七病样例全跑：八条 issue（multi-driver×2），好件零报",
+      "tool": "graph.drc",
+      "file": "drc_seven.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "drc_seven.djs",
+        "issues": [
+          {
+            "rule": "dangling-wire",
+            "severity": "error",
+            "where": {
+              "link": "w_dangle"
+            },
+            "msg": "悬空连线：端点未接在端口上（w_dangle）"
+          },
+          {
+            "rule": "dead-link",
+            "severity": "error",
+            "where": {
+              "link": "w_dead",
+              "cell": "ghost"
+            },
+            "msg": "连线指向已删除的部件（ghost）"
+          },
+          {
+            "rule": "missing-port",
+            "severity": "error",
+            "where": {
+              "link": "w_noport",
+              "cell": "g2",
+              "port": "in9"
+            },
+            "msg": "连线端口不存在：g2.in9"
+          },
+          {
+            "rule": "self-loop",
+            "severity": "error",
+            "where": {
+              "link": "w_self",
+              "cell": "g2"
+            },
+            "msg": "自环连线（g2 连到自己）"
+          },
+          {
+            "rule": "bad-direction",
+            "severity": "error",
+            "where": {
+              "link": "w_dir"
+            },
+            "msg": "方向非法：g3.in（in） → out2.in（in）——必须 输出 → 输入"
+          },
+          {
+            "rule": "width-mismatch",
+            "severity": "error",
+            "where": {
+              "link": "w_width"
+            },
+            "msg": "位宽不匹配：wide.out（2 位） → gc.in（1 位）"
+          },
+          {
+            "rule": "multi-driver",
+            "severity": "error",
+            "where": {
+              "link": "w_multi1",
+              "cell": "g2",
+              "port": "in1"
+            },
+            "msg": "多驱动冲突：g2.in1 被 2 条线同时驱动"
+          },
+          {
+            "rule": "multi-driver",
+            "severity": "error",
+            "where": {
+              "link": "w_multi2",
+              "cell": "g2",
+              "port": "in1"
+            },
+            "msg": "多驱动冲突：g2.in1 被 2 条线同时驱动"
+          }
+        ],
+        "counts": {
+          "dangling-wire": 1,
+          "dead-link": 1,
+          "missing-port": 1,
+          "self-loop": 1,
+          "bad-direction": 1,
+          "width-mismatch": 1,
+          "multi-driver": 2
+        },
+        "total": 8,
+        "basis": {
+          "path": "drc_seven.djs",
+          "bytes": 2158,
+          "parser": "graph.read+drc-links/1"
+        },
+        "caveats": [
+          "七条连线层规则移植自画布 runCanvasDrc（同判定、载体＝.djs 原文 links）",
+          "词表外 cell（unknownPorts 在册）的端点不做 missing-port/bad-direction/width-mismatch 判定——「推不出」⛔ 报成「你错了」",
+          "net 层五规则（undriven-input/unused-output/subcircuit-port-gap/slice-gap/param-sanity）在 P1-1b——本回包不含"
+        ]
+      }
+    },
+    {
+      "name": "七病样例 rules 子集 [multi-driver]：只报那两条",
+      "tool": "graph.drc",
+      "file": "drc_seven.djs",
+      "args": {
+        "rules": [
+          "multi-driver"
+        ]
+      },
+      "expect": {
+        "ok": true,
+        "path": "drc_seven.djs",
+        "issues": [
+          {
+            "rule": "multi-driver",
+            "severity": "error",
+            "where": {
+              "link": "w_multi1",
+              "cell": "g2",
+              "port": "in1"
+            },
+            "msg": "多驱动冲突：g2.in1 被 2 条线同时驱动"
+          },
+          {
+            "rule": "multi-driver",
+            "severity": "error",
+            "where": {
+              "link": "w_multi2",
+              "cell": "g2",
+              "port": "in1"
+            },
+            "msg": "多驱动冲突：g2.in1 被 2 条线同时驱动"
+          }
+        ],
+        "counts": {
+          "multi-driver": 2
+        },
+        "total": 2,
+        "basis": {
+          "path": "drc_seven.djs",
+          "bytes": 2158,
+          "parser": "graph.read+drc-links/1"
+        },
+        "caveats": [
+          "七条连线层规则移植自画布 runCanvasDrc（同判定、载体＝.djs 原文 links）",
+          "词表外 cell（unknownPorts 在册）的端点不做 missing-port/bad-direction/width-mismatch 判定——「推不出」⛔ 报成「你错了」",
+          "net 层五规则（undriven-input/unused-output/subcircuit-port-gap/slice-gap/param-sanity）在 P1-1b——本回包不含"
+        ]
+      }
+    },
+    {
+      "name": "半加器＝干净件：total=0",
+      "tool": "graph.drc",
+      "file": "half_adder.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "half_adder.djs",
+        "issues": [],
+        "counts": {
+          "dangling-wire": 0,
+          "dead-link": 0,
+          "missing-port": 0,
+          "self-loop": 0,
+          "bad-direction": 0,
+          "width-mismatch": 0,
+          "multi-driver": 0
+        },
+        "total": 0,
+        "basis": {
+          "path": "half_adder.djs",
+          "bytes": 1396,
+          "parser": "graph.read+drc-links/1"
+        },
+        "caveats": [
+          "七条连线层规则移植自画布 runCanvasDrc（同判定、载体＝.djs 原文 links）",
+          "词表外 cell（unknownPorts 在册）的端点不做 missing-port/bad-direction/width-mismatch 判定——「推不出」⛔ 报成「你错了」",
+          "net 层五规则（undriven-input/unused-output/subcircuit-port-gap/slice-gap/param-sanity）在 P1-1b——本回包不含"
+        ]
+      }
+    },
+    {
+      "name": "反向自证锚：rules 词表外⇒BAD_ARGS 点名",
+      "tool": "graph.drc",
+      "file": "drc_seven.djs",
+      "args": {
+        "rules": [
+          "not-a-rule"
+        ]
+      },
+      "expect": {
+        "__error": "GraphBadArgs",
+        "__msg": "graph.drc 的 rules 里 \"not-a-rule\" 不在词表（dangling-wire/dead-link/missing-port/self-loop/bad-direction/width-mismatch/multi-"
+      }
+    }
+  ]
+}

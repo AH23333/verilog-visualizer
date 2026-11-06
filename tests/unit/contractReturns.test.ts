@@ -159,6 +159,8 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     ['graph.cone', { path: 'demo/mini.djs', from: { cell: 'in_a', port: 'out' } }],
     ['graph.loops', { path: 'demo/mini.djs' }],
     ['graph.paths', { path: 'demo/mini.djs', from: { cell: 'in_a', port: 'out' }, to: { cell: 'out_o', port: 'in' } }],
+    // P1-1a：graph.drc——mini.djs 干净件（issues 空＝成功支）
+    ['graph.drc', { path: 'demo/mini.djs' }],
     // N2（2026-11-04）：只读幂等——直接真打一枪（回包五键⇔契约 returns；信号 'adder' 在 seed 的 top.v 里）
     ['res.searchProject', { query: 'adder' }],
     ['fs.copyPath', { uri: 'D:/p/top.v' }],

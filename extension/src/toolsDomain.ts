@@ -33,6 +33,7 @@ import { apiOverrideSnapshot, loadApiContract } from './apiSurface';
 import { isExcludedDirName } from '../../shared/projectScan';   // res.searchProject 的目录排除尺（与走树/事件同一把）
 import { graphReadReply, verdictBranch as graphVerdictBranch, GraphTooLarge, GraphBadArgs } from '../../shared/graphModel';   // graph.read 内核（两壳同一颗主人；桌面镜像＝protocol::graph_read_reply）
 import { coneReply, loopsReply, pathsReply } from '../../shared/graphAnalysis';   // graph.cone／graph.loops／graph.paths 内核（P0-2；桌面镜像＝protocol::graph_cone_reply/graph_loops_reply/graph_paths_reply）
+import { drcReply } from '../../shared/graphDrc';   // graph.drc 内核（P1-1a；桌面镜像＝protocol::graph_drc_reply）
 import { gateProbe } from '../../shared/apiProbe';   // R200／#146：闸前预演的判据主人（桌面桥 `sys.describeTool` 吃同一张成对夹具）
 import { t, tSchema } from './i18n';   // i18n：运行时错误串直译；注册表元数据存中文、渲染层 t(动态)（I18N_DESIGN §二）
 import { grantsSnapshot } from './apiGrants';
@@ -609,6 +610,37 @@ export function registerDomainTools(): void {
         return pathsReply(rel, raw.byteLength, new TextDecoder().decode(raw), a);
       } catch (e) {
         if (e instanceof GraphBadArgs) throw new ToolError('BAD_ARGS', e.message, '', 'mode/maxPaths/maxDepth 的词表见 sys.describeTool graph.paths 的卡');
+        throw e;
+      }
+    },
+  });
+
+  /* ============ 2026-11-06 P1-1a：graph.drc（设计稿 §3.2 文件域 DRC·连线层七规则） ============ */
+  registerTool({
+    id: 'graph.drc', title: '文件域 DRC（连线层七规则）',
+    description: '吃 .djs 原文跑七条连线层检查：dangling-wire（悬空端点）/dead-link（指向已删部件）/missing-port（端口不存在）/self-loop（自环）/bad-direction（方向非法）/width-mismatch（位宽不匹配）/multi-driver（多驱动）。rules 可收窄子集（词表外名 BAD_ARGS）。'
+      + 'devices/端口表吃 graph.read 图支（解析语义一份），links 直读原文（图支把 Wire 并进 nets，悬空/死链/自环的料图支没有）；词表外 cell 的端点不做端口族判定（「推不出」⛔ 报成「你错了」）。幂等只读。'
+      + '内核＝shared/graphDrc.ts（与桌面 Rust 镜像 graph_drc_reply 同一份语义；黄金样例 drc_seven.djs 七病齐＋好件反例）。net 层五规则归 P1-1b。'
+      + '拒单：词表外 rules＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。',
+    schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: '根相对 .djs' },
+        rules: { type: 'array', items: { type: 'string', enum: ['dangling-wire', 'dead-link', 'missing-port', 'self-loop', 'bad-direction', 'width-mismatch', 'multi-driver'] }, description: '只跑子集（缺省全七条）；词表外名 BAD_ARGS 点名' },
+      },
+      required: ['path'],
+    },
+    handler: async (ctx, a) => {
+      const rel = relOrBadArgs(String(a.path));
+      if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'graph.drc 只收 .djs（沙盒电路档）；.v 的解析走 res.parseFile，其他文本走 res.readProjectFile');
+      const root = projectRoot(ctx);
+      let raw: Uint8Array;
+      try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
+      catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
+      try {
+        return drcReply(rel, raw.byteLength, new TextDecoder().decode(raw), a);
+      } catch (e) {
+        if (e instanceof GraphBadArgs) throw new ToolError('BAD_ARGS', e.message, '', 'rules 的词表见 sys.describeTool graph.drc 的卡');
         throw e;
       }
     },
