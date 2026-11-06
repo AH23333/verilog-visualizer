@@ -1,0 +1,58 @@
+# 反向自证有效性扫查台账（2026-11-07）
+
+> 由来：1319 颗 it 块的假绿扫描 0 真阳性后，调度线下令**换尺**——不查「有没有断言」，查「断言的东西是不是真能红」。
+> 方法：挑 20 颗最关键判据（双壳契约、审批事实、工具名册、路径闸、夹具、接线六族），每颗做一次**故意破坏**（删键/翻值/摘臂/塞野词），跑对应尺，走「注入 → 必红 → 复原 → 复绿」全环。
+> 纪律：注入后当场读文件验落再跑尺（两次锚没落的假警报都是流程坑：CRLF 行尾吃掉跨行锚、`node -e` 引号被 PowerShell 吃）。
+
+## 一、20 颗判据台账（全数真红）
+
+| # | 判据（族） | sabotage | 咬住的尺 | 结果 |
+|---|---|---|---|---|
+| 1 | 审批名册等式（契约要点头⇔有事实形） | 删 APPROVAL_FACT_TOOLS 一颗 | approvalFactsPair ③ | 红→复原绿 ✓ |
+| 2 | argTypes 册⇔RPC_SCHEMAS 真身 | 删 argTypes.writeTextFile | argTypesRoster ①② | ✓ |
+| 3 | i18n 孤儿闸（扩展侧） | en 表塞野键 | i18n 扩展侧孤儿闸 | ✓ |
+| 4 | mcpArgTypes 册⇔注册表真身 | 删 fs.writeTextFile.overwrite 键 | mcpArgTypes drift 格 | ✓ |
+| 5 | 回包面册（MCP 键集） | 删 sys.readAudit mcpKeys[total] | twoShellReplyFaces ② | ✓ |
+| 6 | rollback 成对夹具 | 翻 cases[0].dirty→true | rollbackFacts ① | ✓ |
+| 7 | required 名册⇔契约 rpc 面 | 删 required.getConfig | rosterCounts ②③ | ✓ |
+| 8 | 契约 requiresApproval 旗 | 摘 fs.writeTextFile 的旗 | approvalFactsPair ③ | ✓ |
+| 9 | 沙箱禁词表（vm 逃逸闸） | 摘 FORBIDDEN_RE 的 globalThis | userTools A3 逃逸探针 | ✓ |
+| 10 | 受力路径接线（审计 noteBits） | 摘 targetNoteOf 调用 | rollbackFacts ③ | ✓ |
+| 11 | verdict 成对夹具 | 翻 denied→error | apiVerdicts ① | ✓ |
+| 12 | 失败面名册（两壳信封码） | 翻 expectCode BAD_ARGS→SURFACE_DENIED | twoShellFailureFaces ② | ✓ |
+| 13 | readAudit 帽/缺省两壳同数 | AUDIT_CAP 200→201 | tauriMirror ①-e | ✓ |
+| 14 | schema 词表（overlay 白名单） | pattern 塞 `evil|` | contractSchemas ① | ✓ |
+| 15 | 收窄合并夹具（下限语义） | 翻 narrowed→false | apiOverlay | ✓ |
+| 16 | 审计脱敏（argsDigest） | 数字分支改记原值 | argsDigest ②⑥⑦（3 格咬） | ✓ |
+| 17 | 写面名册夹具 | 翻 ok→false | writeRoster ③ | ✓ |
+| 18 | grants 档案夹具 | 翻 active→false | apiGrants ① | ✓ |
+| 19 | RPC 回包册（deskData 键） | 摘 languageRaw | twoShellRpcReplyFaces | ✓ |
+| 20 | 形状字节钉（UTF-8 口径） | 18B→19B | argsShapePair ② | ✓ |
+
+## 二、假绿真收获（射程缺口，已修）
+
+**argUriScoped 的 ask 兜底拒臂**（toolRegistry.ts）——整臂摘成恒放行，mcpBridge 44 格**全绿**。
+根因：主路 approvalWhen 弹窗遮蔽兜底；extensionHost 只钉接线颗数（`argUriScoped(` ×9）不打行为；
+isOwnUi 豁免审批弹窗后，handler 内这条臂是工程外路径唯一的门。
+修：补 D1③ 格（CALLER_UI 直调工程外⇒ask 档 BAD_ARGS，auto 档对照放行）——`0c18888`。摘臂⇒恰该格红。
+
+## 三、流程教训（扫查方法论自身的账）
+
+1. **注入必先验落**：sabotage 脚本「先备份后查键」时，查键失败 exit 1 但 `;` 链照跑后续＝一次无效绿（④ 第一次）。
+   规矩落成：注入后当场 `node -e` 读文件打印确认，再跑尺。
+2. **CRLF 行尾**：跨行锚（`\n`）在 Windows 工作区必中坑——锚一律单行。
+3. **PowerShell 吃引号**：`node -e` 内联 JSON 必踩——脚本一律写 `%TEMP%/*.cjs` 再跑。
+4. **restore 的 .bak 未建**：sabotage 没落时 restore 炸 ENOENT＝读数噪音——脚本加 `existsSync(BAK)` 守卫。
+
+## 四、移交账（需 Rust 线配合，本侧填不了）
+
+1. **HANDLER_ERROR 案**进 `shared/twoShellFailureFaces.json`——desktopKeys 列要 cargo `failure_envelopes_pair_across_the_two_shells` 真量抄回（尺有「待量占位」红闸，⛔ 预填）。
+2. **desktopReplyFaces variants 两颗**：`fs.delete` 的 snapshotDegraded 支、`fs.move` 的 outsideProject 支——条件支两壳键集对账（扩展壳单侧已由 mcpBridge E4／extensionHost 3821 罩）。
+3. **graphReadFixtures 补 PARSE_ERROR 案**——夹具形状要加「hint 前缀比」（两壳 parse 原文不同文：JS `Unexpected token` ⇔ Rust `expected value at…`），cargo 臂比对算法同步改（⛔ 本侧单改＝cargo 红）。
+
+## 五、同批顺带落的修与钉（本扫查直接产物）
+
+真修：审批帽 540s（b552774）／junction 分域（ee72d3a）／会话旗根绑（651508e）／userTools 换工程清场（adbde5f）／
+compilePanel 清场（9c45809）／R414 空白闸（cd554c1）／argUri 摘 trim（13df75a）／超时拒单句面同形（246ad4b）。
+对账钉：tauriMirror ①-e3（user.* 帽）／①-e4（sys.exec 护栏＋登记截断单位差）／①-e5（灾难黑名单）／
+①-e6（graph.read 三帽）／①-e7（cone/paths/hierarchy 帽）。
