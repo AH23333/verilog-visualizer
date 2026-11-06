@@ -385,6 +385,10 @@ fn schema_graph_paths() -> Value {
     } })   // R226／#123：required:["path","from","to"] 归名册
 }
 
+fn schema_host_get_config() -> Value {
+    json!({ "type": "object", "properties": {} })   // 无实参（R226／#123：required:[] 归名册 apiRequired.json）
+}
+
 fn schema_materialize() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对文档路径（.djs＝同目录/根同名打分，.v＝依赖闭包）" }
@@ -780,6 +784,20 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         side_effects: "none",
         requires_approval: false,
         schema: schema_graph_paths,
+    },
+    DesktopTool {
+        // 2026-11-06 P0-3a（§2.2「已实现＝默认暴露」收口）：host.getConfig 上桌面 mcp 名册。
+        // 契约 mcp 面 N5 起在册（gates.rs 那颗钉）；RPC 臂 protocol::get_config 早就在跑（状态栏/角标吃它）——
+        // 桌面 mcp 面独缺＝该补没补的劈叉（同族的 fs.appendTextFile/res.searchProject 是**未实现**豁免，这颗不是）。
+        // 实体零新码＝dispatch 薄壳直调 get_config（每枪现读 .vscode/settings.json——改档下一枪即生效）。
+        id: "host.getConfig",
+        title: "读生效配置",
+        description: "读当前工程根的生效配置（.vscode/settings.json 的 verilogViz.* 折叠结果＋出处四键 sourceKind/sourcePath/sourceError/ignored＋languageRaw 原值）。每枪现读——改完档下一枪就是新值。幂等只读。",
+        returns: "compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string,allowShell:boolean}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_host_get_config,
     },
     DesktopTool {
         // 2026-11-04 §2.3 第二梯队 1/13（写面首颗）。实体＝protocol::circuits_toggle_at——
@@ -3196,6 +3214,7 @@ pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String
         "graph.cone" => graph_cone_json(root, &args),
         "graph.loops" => graph_loops_json(root, &args),
         "graph.paths" => graph_paths_json(root, &args),
+        "host.getConfig" => Ok(crate::protocol::get_config(root)),
         "compile.closure" => compile_closure_json(root, &args),
         "bindings.explain" => bindings_explain_json(root, &args),
         "bindings.audit" => bindings_audit_json(root, &args),
@@ -4366,7 +4385,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 43, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder；10/13 第 37 颗 fs.createFile；11/13 第 38 颗 fs.createFolder；12/13 第 39 颗 fs.import；13/13 第 40 颗 compile.compileAndShow；2026-11-06 P0-2 块A 第 41 颗 graph.cone（设计稿 §3.1 扇入/扇出锥——两壳同臂）；块C 第 42 颗 graph.loops（§3.2 组合环检测——两壳同臂）；块B 第 43 颗 graph.paths（§3.1 两点间路径——两壳同臂）");
+        assert_eq!(tools.len(), 44, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder；10/13 第 37 颗 fs.createFile；11/13 第 38 颗 fs.createFolder；12/13 第 39 颗 fs.import；13/13 第 40 颗 compile.compileAndShow；2026-11-06 P0-2 块A 第 41 颗 graph.cone（设计稿 §3.1 扇入/扇出锥——两壳同臂）；块C 第 42 颗 graph.loops（§3.2 组合环检测——两壳同臂）；块B 第 43 颗 graph.paths（§3.1 两点间路径——两壳同臂）；P0-3a 第 44 颗 host.getConfig（§2.2「已实现＝默认暴露」收口——RPC 臂既有，mcp 面薄壳）");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -5464,7 +5483,7 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&base);
         // 非空正件（名册 341 族：恒真的判据要问"什么输入让它响"）
-        assert_eq!(fired_normal, 39, "正常枪＝43 − host.* 四颗 AppHandle 绑定（名册排除）");
+        assert_eq!(fired_normal, 40, "正常枪＝44 − host.* 四颗 AppHandle 绑定（名册排除）");
         assert!(fired_badtype >= 30, "类型枪覆盖率塌了: {fired_badtype}");
         assert!(fired_missing >= 15, "必填枪覆盖率塌了: {fired_missing}");
         assert_eq!(fired_outside, 8, "工程外枪＝outside_targets_of 在册颗数（rename/move/delete/import/duplicateFile/duplicateFolder/createFile/createFolder）");
@@ -6301,12 +6320,35 @@ mod tests {
     fn registry_read_write_split_is_measured_not_narrated() {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
-        assert_eq!(read, 23, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋graph.read；2026-11-06 P0-2 块A：＋graph.cone——扇入/扇出锥，agent 答『改这颗影响谁』的读面首颗；块C：＋graph.loops——组合环检测，仿真震荡/multiple sources 的头号嫌犯直查；块B：＋graph.paths——两点间路径，『按键到数码管中间过了哪些门』的直答颗）");
+        assert_eq!(read, 24, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋graph.read；2026-11-06 P0-2 块A：＋graph.cone——扇入/扇出锥，agent 答『改这颗影响谁』的读面首颗；块C：＋graph.loops——组合环检测，仿真震荡/multiple sources 的头号嫌犯直查；块B：＋graph.paths——两点间路径，『按键到数码管中间过了哪些门』的直答颗；P0-3a：＋host.getConfig——agent 现读生效配置（RPC 臂既有，§2.2 默认暴露收口））");
         assert_eq!(write, 20, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-6/13：＋circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13：＋fs.duplicateFolder；10/13：＋fs.createFile；11/13：＋fs.createFolder；12/13：＋fs.import；13/13：＋compile.compileAndShow）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
         assert!(DESKTOP_TOOLS.iter().all(|t| t.perm == "read" || t.perm == "file-write" || t.perm == "config-write" || t.perm == "process"),
             "注册表冒出词表外的 `perm` 值＝上面那两颗切分计数会静默把新档归错一类");
+    }
+
+    /// P0-3b（2026-11-06）：契约 mcp 面 − 桌面名册的子集差＝**恰这两颗**，逐颗点名＋豁免出处随钉——
+    /// 多一颗＝§2.2「已实现＝默认暴露」破了的新劈叉；少一颗＝豁免过期（先销账再动本尺，⛔ 反过来养）。
+    /// 设计稿 §5.1 P0-3 行的「contractMcpOffDesktop 计数下降断言」落此（14 颗镜像经 §2.3 梯队早已落齐，
+    /// 现读差额＝2：两颗均是**桌面未实现**的豁免，名册诚实机制（没有就不报）原样罩着）。
+    #[test]
+    fn contract_mcp_minus_desktop_is_exactly_the_two_unimplemented() {
+        let d = crate::gates::defaults();
+        let mcp_ids: Vec<String> = d["tools"].as_object().unwrap().iter()
+            .filter(|(_, v)| v["surfaces"].as_array().map(|a| a.iter().any(|x| x.as_str() == Some("mcp"))).unwrap_or(false))
+            .map(|(k, _)| k.clone())
+            .collect();
+        let mut gap: Vec<String> = mcp_ids.iter()
+            .filter(|id| !DESKTOP_TOOLS.iter().any(|dt| &dt.id == id))
+            .cloned()
+            .collect();
+        gap.sort();
+        assert_eq!(gap, vec!["fs.appendTextFile".to_string(), "res.searchProject".to_string()],
+            "契约 mcp 面 − 桌面名册的差额变了——新差额要说出「桌面为什么⛔ 实现它」并随本尺同批登记（在册豁免：\
+            fs.appendTextFile／res.searchProject＝扩展壳独有，桌面⛔ 实现（与 fs.delete 同款先例：⛔ 为凑数造半颗，\
+            gates.rs 产品账那颗钉的注里在册）；host.getConfig 已于 P0-3a 补挂（第 44 颗）——它**已实现**（RPC 臂 \
+            protocol::get_config），此前的缺席是劈叉不是豁免）");
     }
 
     /// R200／#151：目录里那颗 `surfaces` 必须＝**生效契约**的原值。

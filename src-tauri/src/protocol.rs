@@ -1227,7 +1227,9 @@ pub(crate) fn get_config(root: &Path) -> Value {
     };
     let (mut cfg, ignored) = fold_vv_settings(&vv);
     let obj = cfg.as_object_mut().unwrap();
-    obj.insert("editorFontSize".into(), Value::Null);            // 桌面壳⛔ 有原生编辑器字号可跟
+    // editorFontSize 省键（2026-11-06·P0-3a 连带）：契约是 `?:number`＝可缺席——桌面⛔ 有原生编辑器
+    // 字号可跟，恒交 null 在场＝「缺席」与「没这档事」分不开，且 mcp 面那把值型尺（在场就要对型）当场红。
+    // 消费者 settingsStore 只认 typeof number——省键与 null 同下落（⛔ 读者损失）。扩展壳照交真值。
     obj.insert("sourceKind".into(), json!(kind));
     obj.insert("sourcePath".into(), if kind == "project-file" { json!(rel) } else { Value::Null });
     obj.insert("sourceError".into(), err);

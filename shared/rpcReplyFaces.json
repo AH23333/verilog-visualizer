@@ -10,15 +10,15 @@
       "method": "getConfig", "args": {}, "expect": "ok",
       "seed": [{ "rel": ".vscode/settings.json", "text": "\uFEFF{ // 编辑器写的注释\n  \"verilogViz.sandbox.gridSize\": 32\n}\n" }],
       "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
-      "deskData": ["compile", "sandbox", "bindings", "agent", "editorFontSize", "sourceKind", "sourcePath", "sourceError", "ignored", "languageRaw"],
-      "note": "顶层 10 颗＝契约 `host.getConfig.returns` 那列；`sandbox.gridSize` 那颗数走值级判据。⚠ `editorFontSize` 这次量到的只有**键在不在**：两壳都在，权威却不同（扩展壳读宿主 `editor.fontSize`、桌面**恒 null**——它⛔ 有原生编辑器字号可跟），那颗数的语义分岔归值级判据，⛔ 这把尺的维度"
+      "deskData": ["compile", "sandbox", "bindings", "agent", "sourceKind", "sourcePath", "sourceError", "ignored", "languageRaw"],
+      "note": "顶层 9 颗＝契约 `host.getConfig.returns` 那列；`sandbox.gridSize` 那颗数走值级判据。`editorFontSize` 自 2026-11-06（P0-3a）起桌面**省键**（契约 `?:number`＝可缺席；桌面没有原生编辑器字号可跟，恒 null 在场＝mcp 面值型尺红＋「缺席/没这档事」分不开；settingsStore 只认 typeof number＝零读者损失）——扩展壳照交真值＝两壳这颗键有意分岔"
     },
     {
       "case": "getConfig 成功（档里带一颗拼错的键——嵌套逐字段）",
       "method": "getConfig", "args": {}, "expect": "ok",
       "seed": [{ "rel": ".vscode/settings.json", "text": "{ \"verilogViz.compile.topModule\": \"top_r319\", \"verilogViz.sandbox.gridSize\": 32, \"verilogViz.gridSise\": 31 }\n" }],
       "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
-      "deskData": ["compile", "sandbox", "bindings", "agent", "editorFontSize", "sourceKind", "sourcePath", "sourceError", "ignored", "languageRaw"],
+      "deskData": ["compile", "sandbox", "bindings", "agent", "sourceKind", "sourcePath", "sourceError", "ignored", "languageRaw"],
       "deskNested": {
         "compile": ["topModule", "noFlatten", "noOpt", "autoRecompile"],
         "sandbox": ["gridSize", "showGrid", "snapToGrid", "wireStyle", "defaultBits", "autoStartSim", "simSpeedMs", "foldConstants"],
@@ -252,7 +252,7 @@
       "method": "updateConfig", "args": { "key": "sandbox.gridSize", "value": 16 }, "expect": "ok",
       "seed": [{ "rel": ".vscode/settings.json", "text": "{ // 编辑器写的注释\n  \"verilogViz.sandbox.gridSize\": 32\n}\n" }],
       "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
-      "deskData": ["compile", "sandbox", "bindings", "agent", "editorFontSize", "sourceKind", "sourcePath", "sourceError", "ignored", "languageRaw"],
+      "deskData": ["compile", "sandbox", "bindings", "agent", "sourceKind", "sourcePath", "sourceError", "ignored", "languageRaw"],
       "deskPush": ["configChanged"],
       "note": "R320／#193①：写盘族四臂成功支两壳成对的第一案——回包＝新鲜 getConfig 同脸（顶层 10 键），推送那半＝deskPush 记 op 名（桌面翼单侧纪律，见 _判据）。种子带注释：桌面那刀 JSONC 保形就地改（注释存活＝verify_spliced 那把尺的事），扩展壳走 Workspace 靶——同一份店"
     },
@@ -411,6 +411,21 @@
     }
   ],
   "diverge": [
+    {
+      "case": "getConfig 成功（工程那份 JSONC 真读）",
+      "keys": ["editorFontSize"],
+      "why": "2026-11-06（P0-3a）：桌面省键——契约 `?:number`＝可缺席，桌面没有原生编辑器字号可跟（恒 null 在场＝「缺席/没这档事」分不开，且 mcp 面值型尺当场红）；扩展壳照读宿主 editor.fontSize 交真值。settingsStore 只认 typeof number＝零读者损失"
+    },
+    {
+      "case": "getConfig 成功（档里带一颗拼错的键——嵌套逐字段）",
+      "keys": ["editorFontSize"],
+      "why": "同上（P0-3a 桌面省键——三案同一句，divergeOk 不收它是因为它只长在 getConfig 族这三案上，⛔ 抬成全局豁免）"
+    },
+    {
+      "case": "updateConfig 成功（JSONC 保形改一颗，回新鲜 getConfig）",
+      "keys": ["editorFontSize"],
+      "why": "同上（P0-3a 桌面省键——getConfig 族三案同一句）"
+    },
     {
       "case": "compileLogSnapshot 成功（桌面真读留档）",
       "keys": ["note"],

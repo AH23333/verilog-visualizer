@@ -275,7 +275,8 @@
       "path",
       "from",
       "to"
-    ]
+    ],
+    "host.getConfig": []
   },
   "mcpArgTypes": {
     "bindings.audit": {
@@ -412,6 +413,7 @@
     },
     "sys.getStatus": {},
     "sys.listTools": {},
+    "host.getConfig": {},
     "sys.ping": {},
     "sys.readAudit": {
       "date": "string",

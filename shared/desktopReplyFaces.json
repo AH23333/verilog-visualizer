@@ -1056,6 +1056,35 @@
         "unreachable"
       ],
       "note": "P0-2 块B（2026-11-06，设计稿 §3.1）：两点间路径——shortest BFS／all 限深 DFS＋路径内去重（时序断边恒断）；内核 graphAnalysis.ts::pathsReply × 镜像 graph_paths_reply；两翼同种子（half.djs 单径 shortest——two_paths 双径/loop_and 环 note 在 graphAnalysisFixtures 里钉）"
+    },
+    {
+      "id": "host.getConfig",
+      "how": "bridge",
+      "args": {},
+      "seed": [
+        {
+          "rel": ".vscode/settings.json",
+          "text": "{\"verilogViz.sandbox.gridSize\": 24}\n"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "agent",
+        "bindings",
+        "compile",
+        "ignored",
+        "languageRaw",
+        "sandbox",
+        "sourceError",
+        "sourceKind",
+        "sourcePath"
+      ],
+      "note": "P0-3a（2026-11-06，§2.2「已实现＝默认暴露」收口）：host.getConfig 上桌面 mcp 名册——实体＝protocol::get_config 薄壳直调（RPC 臂既有）；seed 一颗 settings 让折叠有真值（gridSize 24）。成对翼两壳真打同一行 wire（扩展壳 dispatch 面既有 CALLS 在测）"
     }
   ],
   "extras": [

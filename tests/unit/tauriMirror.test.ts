@@ -595,8 +595,12 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     const fn = proto.slice(proto.indexOf('fn get_config'));
     const body = fn.slice(0, fn.indexOf('\n}') + 2);
     expect(body, 'getConfig 又自己拼默认值了（那颗写死的字面量＝本批摘掉的债，⛔ 回来）').toContain('fold_vv_settings');
-    for (const k of ['sourceKind', 'sourcePath', 'sourceError', 'ignored', 'editorFontSize'])
+    for (const k of ['sourceKind', 'sourcePath', 'sourceError', 'ignored'])
       expect(body, `回包缺 ${k} 这颗`).toContain(`"${k}"`);
+    // editorFontSize（2026-11-06·P0-3a）：桌面省键在册——契约 `?:number`＝可缺席，而恒 null 在场＝
+    // mcp 面那把值型尺（在场就要对型）当场红＋「缺席/没这档事」分不开；消费者 settingsStore 只认
+    // typeof number＝零读者损失。钉的问法随改：⛔ 再 insert 那颗键（注释提及不咬——只查 insert 串）。
+    expect(body, 'editorFontSize 省键在册（恒 null 回潮＝本钉红）').not.toContain('insert("editorFontSize"');
     const rustKeys = [...new Set([...proto.matchAll(/VVSpec \{ key: "([^"]+)"/g)].map((m) => m[1]))].sort();
     expect(rustKeys.length, 'Rust 折叠表的键数⛔ 是零（尺聋）').toBeGreaterThanOrEqual(14);
     expect(rustKeys, '两壳的折叠表键集分岔').toEqual(VV_SPECS.map((s) => s.key).sort());
