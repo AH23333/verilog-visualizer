@@ -53,6 +53,7 @@ isOwnUi 豁免审批弹窗后，handler 内这条臂是工程外路径唯一的�
 ## 五、同批顺带落的修与钉（本扫查直接产物）
 
 真修：审批帽 540s（b552774）／junction 分域（ee72d3a）／会话旗根绑（651508e）／userTools 换工程清场（adbde5f）／
-compilePanel 清场（9c45809）／R414 空白闸（cd554c1）／argUri 摘 trim（13df75a）／超时拒单句面同形（246ad4b）。
+compilePanel 清场（9c45809）／R414 空白闸（cd554c1）／argUri 摘 trim（13df75a）／超时拒单句面同形（246ad4b）／
+审计 note 摘 200 截断（63e73dc）。
 对账钉：tauriMirror ①-e3（user.* 帽）／①-e4（sys.exec 护栏＋登记截断单位差）／①-e5（灾难黑名单）／
 ①-e6（graph.read 三帽）／①-e7（cone/paths/hierarchy 帽）。
