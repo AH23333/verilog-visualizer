@@ -19,7 +19,7 @@ describe('B6b ②：接线源码钉', () => {
   const bc = readFile('src/app/Breadcrumbs.tsx');
   it('SourcePanel 挂载＋段条锚＋末段静置不可点', () => {
     const shell = readFile('src/app/IdeShell.tsx');
-    expect(shell, 'SourcePanel 挂面包屑（path 现读随改名走）').toContain('<Breadcrumbs path={path} />');
+    expect(shell, 'SourcePanel 挂面包屑（path 现读随改名走）').toContain('<Breadcrumbs path={path}');   // B19 起带符号段三 props——钉前缀不钉全串
     expect(bc, '段条锚').toContain('data-workbench-crumbs');
     expect(bc, '目录段按钮锚').toContain('data-workbench-crumb');
     expect(bc, '末段静置锚（⛔ 按钮——它已是你）').toContain('data-workbench-crumb-leaf');

@@ -64,7 +64,9 @@ describe('B17 ③：流程与注册钉', () => {
     const ep = readFile('src/app/editorPrefs.ts');
     expect(ep).toContain('export async function pickEolInteractive');
     expect(ep).toContain('setFocusEol(sel.id as \'LF\' | \'CRLF\')');
-    const seg = ep.slice(ep.indexOf('pickEolInteractive'));
+    // 区段＝pickEolInteractive 函数体（起戳到下一节注释——B21 缩进单位段有自己的档〔insertSpaces 合法〕，⛔ 误伤）
+    const start = ep.indexOf('export async function pickEolInteractive');
+    const seg = ep.slice(start, ep.indexOf('// ── B21'));
     expect(seg).not.toContain('localStorage');   // EOL 段内⛔ 写档
     expect(seg).not.toContain('Pref');
   });

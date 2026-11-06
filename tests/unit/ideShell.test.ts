@@ -824,7 +824,7 @@ describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘
     expect(spBody, '已存基线（上次落盘那一刻的 model 版本号——脏真源唯一）').toContain('savedVersionIdRef');
     expect(spBody, '基线＝建格那一刻 getVersionId（正文刚从盘上读进来＝干净）')
       .toContain('savedVersionIdRef.current = model ? model.getVersionId() : null;');
-    expect(spBody, '内容一动对基线重算（onDidChangeModelContent；B6a 起同枪给大纲发刷新拍——⛔ 第二处订阅）').toContain('ed.onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); })');
+    expect(spBody, '内容一动对基线重算（onDidChangeModelContent；B6a 起同枪给大纲发刷新拍——⛔ 第二处订阅）').toContain('ed.onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); bumpCursor(); })');   // B19：同枪顺带面包屑符号段
     expect(spBody, '脏＝tab 标题加 ● 前缀（panel.api.setTitle——拿 props.api）').toContain("(dirty ? '● ' : '') + baseTitleRef.current");
     expect(spBody, '标题主人单颗（syncDirtyTitle——⛔ 两处各写 setTitle）').toContain('const syncDirtyTitle = useCallback(');
     expect(spBody.match(/props\.api\.setTitle\(/g)?.length, 'setTitle 调用恰 1 处（syncDirtyTitle 内）').toBe(1);
@@ -1344,8 +1344,8 @@ describe('R382／#202：⑭ 底部面板区（问题/输出两 tab——可开�
     }
     expect(bpCode, '刷新钮锚（② 号触发）').toContain('data-workbench-panel-refresh');
     expect(bpCode, '刷新钮 codicon').toContain('codicon codicon-refresh');
-    expect(bpCode, '问题行＝icon（severity 分流 codicon-error/warning）').toContain("p.severity === 'error' ? 'codicon-error' : 'codicon-warning'");
-    expect(bpCode, '文件:行列（line=null 只念文件名）').toContain("{p.fileName}{p.line === null ? '' : `:${p.line}`}");
+    expect(bpCode, '问题行＝icon（severity 分流 codicon-error/warning）').toContain("r.severity === 'error' ? 'codicon-error' : 'codicon-warning'");   // B14：统一行形 r（两源分组渲染）
+    expect(bpCode, '行号列（line=null 空置——B14：文件名上组头，行内只念行号）').toContain("{r.line === null ? '' : `${r.line}`}");
     expect(bpCode, '消息列在场').toContain('data-workbench-panel-row');
     expect(bpCode, '空态（留档无问题＝说真话）').toContain('data-workbench-panel-empty');
     expect(bpCode, '输出 tab＝等宽滚动区').toContain('data-workbench-panel-log');
@@ -1413,8 +1413,8 @@ describe('R384／#202：问题行点击跳源码行（VS Code Problems 交互）
     expect(shellL, '挂起兑现（pendingLineRef）').toContain('pendingLineRef.current = null');
   });
   it('⑯c BottomPanel 行可点：line 非空才可点＋走 ideBus（⛔ 越权通道）', () => {
-    expect(bpL, '行 onClick 走 ideBus').toContain("requestIdeOpen({ kind: 'src', path: p.fileName, line: p.line })");
-    expect(bpL, 'line=null 不可点（cursor default）').toContain("p.line === null ? 'default' : 'pointer'");
+    expect(bpL, '行 onClick 走 ideBus').toContain("requestIdeOpen({ kind: 'src', path: r.path, line: r.line })");   // B14：统一行形 r
+    expect(bpL, 'line=null 不可点（cursor default）').toContain("r.line === null ? 'default' : 'pointer'");   // B14：统一行形 r
   });
 });
 describe('R385／#202：⑰ 编辑器 tab 交互（中键关闭＋tab 右键菜单——关闭/关闭其他/关闭右侧/全部关闭）', () => {
@@ -1453,11 +1453,15 @@ describe('R385／#202：⑰ 编辑器 tab 交互（中键关闭＋tab 右键菜�
   it('⑰c group 界定：关闭其他/关闭右侧以该 tab 所在 group.panels 为界（⛔ 全窗混杀）；全部关闭才走 api.panels；快照后再逐格关', () => {
     // dockview 8.8.0 dist 实读：IDockviewPanel.group.panels＝tab 顺序数组；内建 closeOthers/closeRight
     // 同以 group.panels 为界（buildBuiltInTabItem）——本刀语义与之同型。
-    expect(tabMenuL, '关闭其他＝group 维度 filter（⛔ api.panels.filter 混杀别的 group）').toMatch(/group\.panels\.filter\(/);
-    expect(tabMenuL, '关闭右侧＝group 维度切片').toMatch(/group\.panels\.slice\(/);
-    expect(tabMenuL, '全部关闭＝全窗所有 panel（api.panels 跨 group 含浮动组——内建 closeAll 只关本组，语义不符故自建）').toMatch(/\.\.\.api\.panels/);
-    expect(tabMenuL, '右侧无 tab＝项禁用不隐藏（VS Code/dockview 内建 closeRight 同款——菜单形状稳定）').toMatch(/id: 'tab-close-right'.*disabled: true|disabled: idx === -1 \|\| right\.length === 0/);
-    expect(tabMenuL, '快照纪律（group.panels 是活 getter，边遍历边关＝数组变形——内建 closeRight 同款 filter/slice 快照）').toMatch(/const (others|right) = /);
+    // B16：组界定/快照算子上提 closePanels.ts（TabMenu 与命令注册表同主人）——钉指向新主人
+    const closePanelsL = read('src/app/closePanels.ts');
+    expect(closePanelsL, '关闭其他＝group 维度 filter（⛔ api.panels.filter 混杀别的 group）').toContain('active.group.panels.filter((p) => p !== active && !p.isPinned)');   // B22：滤 pinned
+    expect(closePanelsL, '全部关闭＝api.panels 快照滤 pinned').toContain('[...api.panels].filter((p) => !p.isPinned)');
+    expect(tabMenuL, 'TabMenu 同主人（⛔ 第二份组界定）').toContain('closePanelsWithGuard(api, othersOfGroup(panel))');
+    expect(closePanelsL, '关闭右侧＝group 维度切片（B22：滤 pinned）').toContain('active.group.panels.slice(idx + 1).filter((p) => !p.isPinned)');
+    expect(closePanelsL, '全部关闭＝全窗所有 panel（api.panels 跨 group 含浮动组——内建 closeAll 只关本组，语义不符故自建）').toContain('[...api.panels]');
+    expect(tabMenuL, '右侧无 tab＝项禁用不隐藏（VS Code/dockview 内建 closeRight 同款——菜单形状稳定）').toContain("disabled: right.length === 0");
+    expect(tabMenuL, '快照纪律（right 来自算子快照——⛔ 活 getter 边遍历边关＝数组变形）').toContain('const right = rightOfGroup(panel);');
   });
   it('⑰d en 新键（关闭其他/关闭右侧/全部关闭——VS Code 官方用词）；「关闭」复用现键（⛔ 二次添加）', () => {
     expect(enL).toContain("'关闭其他': 'Close Others'");
@@ -2146,9 +2150,9 @@ describe('W4／R417：问题面板落行——配置档告警长成问题面板�
     expect(bp417c, '配置行锚（活闸按此数行）').toContain('data-workbench-panel-row-config');
     expect(bp417c, '挂载初值＝snapshot（面板收着的那阵子账在模块层活着）').toContain('useState<ConfigProblemRow[]>(() => snapshotConfigProblems())');
     expect(bp417c, '订阅活账（回执直交 cleanup）').toContain('useEffect(() => subscribeConfigProblems(() => setCfgRows(snapshotConfigProblems())), []);');
-    expect(bp417c, '配置行可点＝开那颗档跳那行').toContain("requestIdeOpen({ kind: 'src', path: c.path, line: c.line })");
+    expect(bp417c, '配置行可点＝开那颗档跳那行').toContain("requestIdeOpen({ kind: 'src', path: r.path, line: r.line })");   // B14：统一行形 r（config 源行同跳法）
     expect(bp417c, '徽章＝两源合计').toMatch(/problems\.length \+ cfgRows\.length/);
-    expect(bp417c, '空态＝两源皆空才说没有').toMatch(/cfgRows\.length === 0 && problems\.length === 0/);
+    expect(bp417c, '空态＝两源皆空才说没有（B14：统一行形 allRows 判空）').toContain('allRows.length === 0');
     // i18n 双向无孤儿：面板空态换新键；旧键「没有编译问题。」仍归画布诊断区那处在用（两键并存，
     // CanvasApp:650 的空态是编译语境＝旧键在那才是准确的——本刀⛔ 顺带改画布那张脸）。
     expect(en417, '新键进英文表').toContain("'没有问题。': 'No problems.',");
