@@ -197,6 +197,20 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // approval.rs 的「agent_ms > APPROVAL_TIMEOUT_SECS * 1000」钉着，本格只钉本壳一侧）。
     expect(tsMs, `壳帽 ${tsMs}ms 必须 ⊂ 桥客户端审批帽 600000ms（人先答完，agent 才拿得到）`).toBeLessThan(600_000);
   });
+  // ①-e3（2026-11-07 双壳行为差扫查）：user.* 沙箱 wall-clock 帽两壳同数（5s）＋超时拒单句同文——
+  // 此前只有 Rust 头注一句「与扩展壳同值」，无尺：改一边另一边不红＝同族的老病（readAudit 帽那一族）。
+  it('user.* 沙箱超时帽两壳同数（5000ms）＋拒单句同文', () => {
+    const ts = read('extension/src/userTools.ts');
+    const rs = read('src-tauri/src/user_tools.rs');
+    const tsMs = Number(/USER_TOOL_TIMEOUT_MS = (\d+);/.exec(ts)?.[1] ?? NaN);
+    const rsMs = Number(/USER_TOOL_TIMEOUT_MS: u64 = (\d+);/.exec(rs)?.[1] ?? NaN);
+    expect(tsMs, '扩展壳 USER_TOOL_TIMEOUT_MS 抽不到＝帽回字面量串了').toBeGreaterThan(0);
+    expect(rsMs, '桌面 USER_TOOL_TIMEOUT_MS 抽不到＝同上').toBeGreaterThan(0);
+    expect(tsMs, `user.* 沙箱帽两壳分家：扩展壳 ${tsMs}ms ⇔ 桌面 ${rsMs}ms`).toBe(rsMs);
+    // 拒单句同文（两壳同一句「脚本跑超 Nms 帽（沙箱同一颗闸）」——N 各自插值，模板逐字同）
+    expect(ts, '扩展壳超时句模板变了').toContain('脚本跑超 ${USER_TOOL_TIMEOUT_MS}ms 帽（沙箱同一颗闸）');
+    expect(rs, '桌面超时句模板与扩展壳分家').toContain('脚本跑超 {USER_TOOL_TIMEOUT_MS}ms 帽（沙箱同一颗闸）');
+  });
 
   // ①-g（R200／#128）：账上那颗 `configHash` 的两壳**字段名册**。它三批以来在桌面是写死的空串，
   // 而唯一查它的尺只问"键在不在场"（恒空照过＝名册 411/483 那族"恒绿断言"落在账本字段上的形状）。
