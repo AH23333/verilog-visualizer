@@ -40,6 +40,71 @@ pub struct AgentConfig {
 
 static CURRENT: Mutex<Option<AgentConfig>> = Mutex::new(None);
 
+/// F1（P2-1·设计稿 §4.1）：stream-json → AgentEvent 翻译层（**只做加法**：已有六型语义一字不改；
+/// 老前端遇到不认识的事件型静默忽略＝AIPanel/ChatPanel 的 default 分支现成）。
+///
+/// 词表（输入三族，其余原样透传）：
+///  ① `assistant`（claude stream-json）：message.content[] 逐块——text 块→`text` 事件（原文）；
+///     tool_use 块→`tool_use` 事件（tool＝工具名；command＝input 摘要：Bash 的 command／Edit·Write 的
+///     file_path／其余 JSON 截 160——AIPanel 的工具卡吃这两颗键）。
+///  ② `result`：→`done`（exitCode＝is_error?1:0；usage/cost 原样带上——纯加法新键）。
+///  ③ 非 JSON 行（aider 文本流）⇒原行→`text` 事件（F1 点名：文本流原样）。
+///  `system`/`user`（claude 内部帧：init/tool_result 载体）⇒吃掉不上屏（它们从未有脸；
+///  tool_result→结果卡的翻译是后续刀，本刀⛔ 蹭）。mock/opencode 直出的六型原样透传（现用语义）。
+///
+/// 纯函数＝可单测；sessionId 回填照旧归 emit 处（翻译件不碰会话键）。
+pub(crate) fn translate_stream_line(line: &str) -> Vec<Value> {
+    let t = line.trim();
+    if t.is_empty() { return Vec::new(); }
+    let v: Value = match serde_json::from_str(t) {
+        Ok(v) => v,
+        Err(_) => return vec![json!({ "type": "text", "text": line })],   // ③ aider 文本流原样
+    };
+    match v.get("type").and_then(|x| x.as_str()) {
+        // ① assistant：content 逐块翻译
+        Some("assistant") => {
+            let mut out: Vec<Value> = Vec::new();
+            let blocks = v.get("message").and_then(|m| m.get("content")).and_then(|c| c.as_array()).cloned().unwrap_or_default();
+            for b in blocks {
+                match b.get("type").and_then(|x| x.as_str()) {
+                    Some("text") => {
+                        if let Some(txt) = b.get("text").and_then(|x| x.as_str()) {
+                            if !txt.is_empty() { out.push(json!({ "type": "text", "text": txt })); }
+                        }
+                    }
+                    Some("tool_use") => {
+                        let name = b.get("name").and_then(|x| x.as_str()).unwrap_or("tool");
+                        let input = b.get("input").cloned().unwrap_or(json!({}));
+                        // input 摘要：Bash＝command／Edit·Write＝file_path／其余＝JSON 截 160
+                        let summary = input.get("command").and_then(|x| x.as_str())
+                            .or_else(|| input.get("file_path").and_then(|x| x.as_str()))
+                            .map(String::from)
+                            .unwrap_or_else(|| {
+                                let s = serde_json::to_string(&input).unwrap_or_default();
+                                if s.chars().count() > 160 { s.chars().take(160).collect::<String>() + "…" } else { s }
+                            });
+                        out.push(json!({ "type": "tool_use", "tool": name, "command": summary }));
+                    }
+                    _ => {}   // thinking/redacted 等块型：吃掉（⛔ 编内容）
+                }
+            }
+            out
+        }
+        // ② result → done（usage/cost 原样带上＝纯加法）
+        Some("result") => {
+            let is_error = v.get("is_error").and_then(|x| x.as_bool()).unwrap_or(false);
+            let mut e = json!({ "type": "done", "exitCode": if is_error { 1 } else { 0 } });
+            if let Some(u) = v.get("usage") { e["usage"] = u.clone(); }
+            if let Some(c) = v.get("total_cost_usd") { e["costUsd"] = c.clone(); }
+            vec![e]
+        }
+        // claude 内部帧：吃掉不上屏
+        Some("system") | Some("user") => Vec::new(),
+        // 其余（mock/opencode 直出六型＋未知型）：原样透传（现用语义⛔ 动）
+        _ => vec![v],
+    }
+}
+
 /// `--permission-mode` 认得的档位（R344 起扩展侧同名名单随其 agent 运行时摘除，这颗＝唯一主人；
 /// 2026-10-22 现读官方 docs/en/permission-modes）。
 pub const PERMISSION_MODES: [&str; 6] = ["default", "acceptEdits", "plan", "auto", "dontAsk", "bypassPermissions"];
@@ -535,11 +600,10 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                             Ok(l) => l,
                             Err(_) => break,
                         };
-                        let t = line.trim();
-                        if t.is_empty() {
-                            continue;
-                        }
-                        if let Ok(mut e) = serde_json::from_str::<Value>(t) {
+                        // F1：先过翻译层（assistant→text/tool_use、result→done、aider 文本→text、
+                        // 内部帧吃掉、六型直出透传）——done 判定吃**翻译后**的流（翻译产的 done
+                        // 让 close 兜底那句不再补＝终态只发一次）。
+                        for mut e in translate_stream_line(&line) {
                             if e.get("type").and_then(|v| v.as_str()) == Some("done") {
                                 done = true;
                             }
@@ -617,6 +681,67 @@ mod tests {
         std::fs::remove_file(&file).unwrap();
         assert_eq!(effective_with(None, &root).backend.id(), "mock");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// F1（P2-1）：stream-json 翻译层的六族格＋护栏三格。样例流逐行喂 translate_stream_line，
+    /// 断言事件型序列与字段；反向自证＝assistant/result 帧在**旧路径**（原样透传）下产不出 text/tool_use/done。
+    #[test]
+    fn f1_stream_json_translates_assistant_blocks_and_result() {
+        // ① assistant 帧：text 块＋tool_use 块（Bash 带 command／Write 带 file_path）各一颗
+        let assistant = r#"{"type":"assistant","message":{"content":[{"type":"text","text":"先看一眼"},{"type":"tool_use","name":"Bash","input":{"command":"cargo test"}},{"type":"tool_use","name":"Write","input":{"file_path":"src/a.rs","content":"x"}},{"type":"thinking","thinking":"（吃掉）"}]}}"#;
+        let out = translate_stream_line(assistant);
+        let types: Vec<&str> = out.iter().filter_map(|e| e["type"].as_str()).collect();
+        assert_eq!(types, vec!["text", "tool_use", "tool_use"], "assistant 帧的三块各翻各的（thinking 吃掉）");
+        assert_eq!(out[0]["text"], json!("先看一眼"));
+        assert_eq!(out[1]["tool"], json!("Bash"));
+        assert_eq!(out[1]["command"], json!("cargo test"));
+        assert_eq!(out[2]["tool"], json!("Write"));
+        assert_eq!(out[2]["command"], json!("src/a.rs"));
+        // ② result → done（exitCode 按 is_error；usage/cost 带上＝纯加法）
+        let out2 = translate_stream_line(r#"{"type":"result","subtype":"success","is_error":false,"session_id":"s1","usage":{"input_tokens":3},"total_cost_usd":0.01}"#);
+        assert_eq!(out2.len(), 1);
+        assert_eq!(out2[0]["type"], json!("done"));
+        assert_eq!(out2[0]["exitCode"], json!(0));
+        assert_eq!(out2[0]["usage"]["input_tokens"], json!(3));
+        assert_eq!(out2[0]["costUsd"], json!(0.01));
+        let out2b = translate_stream_line(r#"{"type":"result","is_error":true}"#);
+        assert_eq!(out2b[0]["exitCode"], json!(1), "is_error⇒done 的 exitCode 折 1（⛔ 把失败说成成功）");
+        // ③ aider 文本流（非 JSON 行）⇒原行 text 上屏；空行⇒零事件
+        assert_eq!(translate_stream_line("aider: applied edit to src/a.rs"), vec![json!({ "type": "text", "text": "aider: applied edit to src/a.rs" })]);
+        assert_eq!(translate_stream_line("   "), Vec::<Value>::new());
+        // ④ claude 内部帧（system init／user=tool_result 载体）⇒吃掉不上屏；未知 JSON 型与六型直出＝原样透传
+        assert_eq!(translate_stream_line(r#"{"type":"system","subtype":"init","session_id":"s1"}"#), Vec::<Value>::new());
+        assert_eq!(translate_stream_line(r#"{"type":"user","message":{"content":[{"type":"tool_result","content":"ok"}]}}"#), Vec::<Value>::new());
+        assert_eq!(translate_stream_line(r#"{"type":"text","text":"mock 直出"}"#), vec![json!({ "type": "text", "text": "mock 直出" })], "六型直出透传（现用语义⛔ 动）");
+    }
+
+    /// F1 反向自证（设计稿 §4.1 点名）：assistant 事件在**旧路径**（serde parse 原样透传）下产不出
+    /// text/tool_use——旧路径 type 恒＝'assistant'（前端词表外＝静默消失）；新路径必产出。两路对照＝翻译层真干活。
+    #[test]
+    fn f1_assistant_frame_no_longer_disappears() {
+        let frame = r#"{"type":"assistant","message":{"content":[{"type":"text","text":"hi"},{"type":"tool_use","name":"Bash","input":{"command":"ls"}}]}}"#;
+        // 旧路径形状＝原样透传（翻译前的 run 循环就是 if let Ok(e)=parse⇒emit）
+        let old: Vec<Value> = serde_json::from_str::<Value>(frame).into_iter().collect();
+        assert!(old.iter().all(|e| e["type"] == "assistant"), "对照组成立：旧路径 type 恒 assistant＝前端静默消失");
+        assert!(old.iter().all(|e| e["type"] != "text" && e["type"] != "tool_use"), "旧路径产不出 text/tool_use（这就是「不再消失」的反面）");
+        let new = translate_stream_line(frame);
+        assert!(new.iter().any(|e| e["type"] == "text") && new.iter().any(|e| e["type"] == "tool_use"), "新路径必产出 text＋tool_use");
+    }
+
+    /// F1 护栏③（用户拍板）：新增事件型在断线重连/回滚/中止三种收尾路径下不残留、不重复投递。
+    /// 翻译件是纯函数⇒「同一行重放两遍＝两遍输出全等」（幂等＝重连重放不造新东西）；
+    /// 「不重复投递」的落点＝result 翻出的 done 让 run 循环的 done 标记吃下⇒close 兜底不再补
+    /// （终态一次）——那颗判定吃翻译后的流（run 里 `for e in translate_stream_line` 段的 `done = true`）。
+    #[test]
+    fn f1_new_event_types_are_idempotent_and_done_fires_once_semantics() {
+        let line = r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"ls"}}]}}"#;
+        assert_eq!(translate_stream_line(line), translate_stream_line(line), "纯函数重放同输出＝重连/回滚重放不造新事件");
+        // done 单次语义的证据链：翻译产 done ⇒ run 循环置 done=true ⇒ 566 行 `if !done` 兜底不补。
+        let done_ev = translate_stream_line(r#"{"type":"result","is_error":false}"#);
+        assert_eq!(done_ev.len(), 1);
+        assert_eq!(done_ev[0]["type"], json!("done"), "result⇒done：run 循环吃到它就不再补终态（双 done 闸的证据源）");
+        // 中止路径：abort/空产出＝翻译件零事件（没有「中止之后还往外冒」的形状）
+        assert_eq!(translate_stream_line(""), Vec::<Value>::new());
     }
 
     /// 名册（`shared/agentBackends.json`）里每颗 id 都要能走 `id()`↔`from_id()` 一个来回；名单外一律 `None`。
