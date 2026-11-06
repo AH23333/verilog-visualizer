@@ -30,6 +30,8 @@ import { t } from '../i18n';
 import { bridgeChildrenOf, bridgeCopyPath, bridgeDeletePath, bridgeRenamePath } from '../lib/host/desktop';
 import ExplorerOps, { conflictFreeCopyName, type ExplorerOpRequest } from './ExplorerOps';
 import { dragTargetPath, isDescendantTarget, relOfUnifiedDir, relOfUnifiedId, relOfUnifiedLeaf, type UnifiedNode } from './explorerTree';
+// B12：自动 reveal 的纯算子（祖先链——懒树逐层展开序）。
+import { revealAncestorDirs } from './explorerReveal';
 import { showPick } from './quickInput/quickInputService';
 import { clearDraggingLeaves, isDocRel, setDraggingLeaves } from './dragOpen';
 // 取父目录只许转发主人（r90 单主闸：⛔ 本文件再手写形状）。
@@ -79,9 +81,11 @@ interface UnifiedTreeProps {
    *  TreeProvider 内建 DndProvider——不给 dndManager 它就自造 HTML5Backend 第二实例＝崩壳
    *  （why 全注见 IdeShell 那颗）。 */
   dndManager?: ComponentProps<typeof Tree<UnifiedNode>>['dndManager'];
+  /** B12：自动 reveal 请求（活动格切换时 IdeShell 递入——tick 区分同 rel 连击）。 */
+  revealRequest?: { rel: string; tick: number } | null;
 }
 
-export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSignal, projectRoot, dndManager, onOpenFile, onOpenDoc, onSourceRenamed }: UnifiedTreeProps) {
+export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSignal, projectRoot, dndManager, revealRequest, onOpenFile, onOpenDoc, onSourceRenamed }: UnifiedTreeProps) {
   /** 目录缓存（''＝根）——ref＋版本计数：缓存突变走 cacheRef.current（同步可读，粘贴让位命名要
    *  现场查同层实名）＋bumpCache() 递增计数触发派生重算（⛔ setState 存 Map：突变要在事件链里
    *  同步可见，异步 setState 的旧值会让让位命名撞车）。 */
@@ -168,6 +172,39 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
     if (!id.startsWith('dir:u:')) return;
     if (treeApi.current?.isOpen(id)) fetchDir(relOfUnifiedDir(id));
   }, [fetchDir]);
+  /* ── B12：自动 reveal 活动文件（VS Code explorer.autoReveal 缺省开）────────────────────────
+   * 拍 1（请求来）：祖先目录逐层 fetchDir（幂等在途去重）＋treeApi.open 记账——arborist 的 open
+   *   状态与数据解耦（reducer 记账⛔ 校验行在场，R369「initialOpenState 铺底＋重放」同款底气）；
+   *   select/scrollTo ⛔ 这拍做——行可能还没载（懒树），押时序＝「时灵时不灵」的温床。
+   * 拍 2（渲染后驱动）：pendingReveal 挂着，每拍**缓存版本**（fetchDir 落一格＝bumpCache＝再跑）
+   *   查行真在场（treeApi.get）才 select＋scrollTo 收账；tries 住 ref（⛔ 进 state——set 它自身
+   *   触发重跑＝自旋烧帽）；试拍帽＝链长＋2 拍放弃（文件被删/目录被截断帽咬＝reveal 失败）——
+   *   **静默**（增强不是承诺，⛔ 错误脸吵用户——VS Code 同款）。 */
+  const [pendingReveal, setPendingReveal] = useState<string | null>(null);
+  const revealTries = useRef(0);
+  const revealCap = useRef(0);
+  useEffect(() => {
+    if (!revealRequest || !open) return;
+    const dirs = revealAncestorDirs(revealRequest.rel);
+    for (const d of dirs) {
+      fetchDir(d);
+      treeApi.current?.open(`dir:u:${d}`);
+    }
+    revealTries.current = 0;
+    revealCap.current = dirs.length + 2;
+    setPendingReveal(`u:${revealRequest.rel}`);
+  }, [revealRequest, open, fetchDir]);
+  useEffect(() => {
+    if (!pendingReveal || !treeApi.current) return;
+    if (treeApi.current.get(pendingReveal)) {
+      treeApi.current.select(pendingReveal);
+      treeApi.current.scrollTo(pendingReveal);
+      setPendingReveal(null);
+      return;
+    }
+    revealTries.current += 1;
+    if (revealTries.current >= revealCap.current) setPendingReveal(null);   // 帽：reveal 失败静默收账
+  }, [pendingReveal, cacheEpoch]);
   /** 点击分流：诚实注伪行⛔ 激活；目录＝toggle（R368 同款——arborist handleClick 只 select+activate）；
    *  文件＝.djs→文档格、其余→编辑器格（⛔ 前端预判域界——域外＝源码格里的宿主诚实脸，见头注）。 */
   const onActivate = (node: NodeApi<UnifiedNode>) => {

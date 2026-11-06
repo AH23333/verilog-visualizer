@@ -60,6 +60,8 @@ import { mruRecord, mruRemove, mruClear, beginCycle, cycleStep, cycleIndex, cycl
 import MruOverlay from './MruOverlay';
 // UI 拉齐批 B11：禅模式（布局级收四区 chrome）——双 Esc 算子与档读写住 zenMode.ts。
 import { isDoubleEsc, readZenPref, writeZenPref } from './zenMode';
+// UI 拉齐批 B12：Explorer 自动 reveal 活动文件——格 → rel 纯算子住 explorerReveal.ts（树侧编排住 UnifiedTree）。
+import { revealTargetOfPanel } from './explorerReveal';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
 import SettingsPanel from '../canvas/SettingsPanel';
@@ -823,6 +825,10 @@ export default function IdeShell() {
       if (e.panel) navRecord(e.panel.id);
       // B10：激活挪 MRU 栈顶（去重——Ctrl+Tab 切换器的序真源；落定 focus 也走这颗归位）。
       if (e.panel) mruRecord(e.panel.id);
+      // B12：Explorer 自动 reveal（src/doc 格认 params.path——算子住 explorerReveal.ts；
+      //  侧栏关/节收着＝请求自然落空〔组件没挂载/拍 1 ⛔ open 短路〕，⛔ 拦在这里判侧栏态＝第二份真源）。
+      const rel = e.panel ? revealTargetOfPanel(e.panel.id, e.panel.params as Record<string, unknown> | undefined) : null;
+      if (rel) setUReveal({ rel, tick: uRevealTick.current += 1 });
     });
     return () => ev.dispose();
   }, [api]);
@@ -840,6 +846,9 @@ export default function IdeShell() {
   //  「webview 层默认行为（切 tab 那族）出现前就按住」的保险。会话状态住 mruSwitcher 模块，
   //  mruTick 只是弹层重渲染的拍子（⛔ 把 MRU 序/光标焊进 state＝第二颗真源）。
   const [mruTick, setMruTick] = useState(-1);
+  // B12：Explorer 自动 reveal 请求（活动格切换发——tick 递增区分同 rel 连击；树侧编排全住 UnifiedTree）。
+  const [uReveal, setUReveal] = useState<{ rel: string; tick: number } | null>(null);
+  const uRevealTick = useRef(0);
   // B11：禅模式（四区 chrome 的渲染层覆盖——⛔ 拿 sideOpen/panelOpen 开刀〔退出后用户布局态丢〕）。
   //  档记 localStorage（侧宽同档 UI 临时态）；退出手势＝Esc Esc 连击（单击 Esc 是浮层既有语义，⛔ 抢）。
   const [zen, setZen] = useState(readZenPref);
@@ -1792,7 +1801,7 @@ export default function IdeShell() {
                       R421／批次⑫-A③：DndProvider 上提 main.tsx 根（树拖源与编辑区落点共用 manager）。 */}
                   <UnifiedTree open={secOpen.u} onToggleOpen={() => setSecOpen((v) => ({ ...v, u: !v.u }))}
                     treeEpoch={treeEpoch} reloadSignal={uReload} projectRoot={status?.projectRoot ?? null}
-                    dndManager={dndManager}
+                    dndManager={dndManager} revealRequest={uReveal}
                     onOpenFile={(rel) => openSource(rel)} onOpenDoc={(rel) => openDoc(rel)}
                     onSourceRenamed={onSourceRenamed} />
                   {renderSection('src', srcTree, srcBox, t('编译源码'))}
