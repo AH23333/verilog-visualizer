@@ -150,6 +150,15 @@ fn vvh_window_control(window: tauri::WebviewWindow, op: String) -> Result<(), St
             }
         }
         "close" => window.close().map_err(|e| e.to_string()),
+        // P5-6（前端线点单）：真全屏——Zen 布局那侧此前是「隐藏界面元素」的假全屏。toggle 与 maximize 同形；
+        // 校验面＝前端线的 ideShell 钉（command 面⛔ 进 RPC 名册的纪律不变；这臂与既有三臂同构）。
+        "fullscreen" => {
+            if window.is_fullscreen().unwrap_or(false) {
+                window.set_fullscreen(false).map_err(|e| e.to_string())
+            } else {
+                window.set_fullscreen(true).map_err(|e| e.to_string())
+            }
+        }
         _ => Err(format!("不认的窗口操作：{op}")),
     }
 }
