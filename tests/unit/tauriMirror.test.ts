@@ -305,6 +305,13 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(rsCone, `cone 深度帽两壳分家：shared=${coneCap} ⇔ Rust=${rsCone}`).toBe(coneCap);
     expect(rsPathsDepth, `paths 深度帽两壳分家：shared=${pathsDepth} ⇔ Rust=${rsPathsDepth}`).toBe(pathsDepth);
     expect(rsPathsMax, `paths 条数帽两壳分家：shared=${pathsMax} ⇔ Rust=${rsPathsMax}`).toBe(pathsMax);
+    // hierarchy 同款（同格顺手钉——HIER_DEPTH_CAP=8 两壳各一份）
+    const gh = read('shared/graphHierarchy.ts');
+    const tsHier = Number(/HIER_DEPTH_CAP = (\d+);/.exec(gh)?.[1] ?? NaN);
+    const rsHier = Number(/HIER_DEPTH_CAP: i64 = (\d+);/.exec(rs)?.[1] ?? NaN);
+    expect(tsHier, 'shared HIER_DEPTH_CAP 抽不到').toBeGreaterThan(0);
+    expect(rsHier, 'Rust HIER_DEPTH_CAP 抽不到').toBeGreaterThan(0);
+    expect(tsHier, `hierarchy 深度帽两壳分家：shared=${tsHier} ⇔ Rust=${rsHier}`).toBe(rsHier);
   });
 
   // ①-g（R200／#128）：账上那颗 `configHash` 的两壳**字段名册**。它三批以来在桌面是写死的空串，
