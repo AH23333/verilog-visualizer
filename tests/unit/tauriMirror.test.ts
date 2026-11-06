@@ -237,6 +237,30 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // 谁要对齐＝同批把两侧的 cap 单位与本案注释一起改，⛔ 只动一侧。
     expect(ts, '扩展壳截断单位注释被摘＝这颗登记丢了').toContain('s.length <= HEAD_CAP + TAIL_CAP');
   });
+  // ①-e5（2026-11-07 双壳行为差扫查）：灾难级黑名单两壳同清单同结构——安全面。单侧行为格两壳各有
+  // （extensionHost ②／mcpserver cargo 格），跨壳对账此前只有「正本／逐字镜像」两句注释。本格钉：
+  // 三颗脸句同词・env 词表同・「等值（盘符根/主目录根）vs 前缀（系统目录族）」的判定结构两壳同形。
+  it('灾难黑名单两壳同清单同结构（安全面跨壳对账）', () => {
+    const ts = read('extension/src/toolRegistry.ts');
+    const rs = read('src-tauri/src/mcpserver.rs');
+    for (const face of ['盘符根本身', '用户主目录根本身', '系统目录']) {
+      expect(ts, `扩展壳黑名单缺「${face}」那句`).toContain(face);
+      expect(rs, `桌面黑名单缺「${face}」那句`).toContain(face);
+    }
+    // env 词表同：SystemRoot／ProgramFiles／ProgramFiles(x86)——单边加词＝同一目标一壳拦一壳放
+    // （两壳引用形不同：TS 吃 `process.env.X`，Rust 吃 `std::env::var("X")`——按各自主人的真形抽）
+    for (const key of ['SystemRoot', 'ProgramFiles', 'ProgramFiles(x86)']) {
+      expect(ts, `扩展壳 env 词表缺 ${key}`).toContain(key === 'ProgramFiles(x86)' ? `process.env['${key}']` : `process.env.${key}`);
+      expect(rs, `桌面 env 词表缺 ${key}`).toContain(`"${key}"`);
+    }
+    // 判定结构同形：等值（lower === 目标）＋前缀（startsWith(目标 + '/')）两壳同款——
+    // 锚两壳各自的那颗组合判据（⛔ 抄整行＝脆；抽结构词）。
+    expect(ts, '扩展壳「等值∨在其之下」结构变了').toMatch(/lower === rl \|\| lower\.startsWith\(rl \+ '\/'\)/);
+    expect(rs, '桌面「等值∨在其之下」结构变了').toMatch(/lower == rl \|\| lower\.starts_with\(&format!\("\{rl\}\/"\)\)/);
+    // 盘符根只挡等值（⛔ 前缀：D:/ 整盘拒＝D:/p 工程根本身就进黑名单）——两壳都是等值判
+    expect(ts, '扩展壳盘符根判定换形（/^[a-zA-Z]:$/ 等值正则）').toContain('/^[a-zA-Z]:$/.test(norm)');
+    expect(rs, '桌面盘符根判定换形（len==2 等值）').toContain("norm.len() == 2 && norm.as_bytes()[1] == b':'");
+  });
 
   // ①-g（R200／#128）：账上那颗 `configHash` 的两壳**字段名册**。它三批以来在桌面是写死的空串，
   // 而唯一查它的尺只问"键在不在场"（恒空照过＝名册 411/483 那族"恒绿断言"落在账本字段上的形状）。
