@@ -15,6 +15,8 @@ mod rollback;
 // 批次 C1：工程内全文搜索（`searchInProject` 臂的实现体——走树/匹配/预算帽全在那颗文件）。
 mod search;
 mod snapshots;
+// #13 P3-e：user.* 自建工具机制的桌面镜像（rquickjs 沙箱＋.vv/tools 落盘；成对夹具＝shared/userToolsFixtures.json）。
+mod user_tools;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -588,6 +590,12 @@ fn swap_project_root(window: tauri::WebviewWindow, app: tauri::AppHandle, new_ro
             let _ = window.set_title(&format!("{} — Verilog Visualizer", done.new_root.display()));
             // panic 留痕落点根跟工程走（设计 §3 未列此项：.vv/logs 旧档不动，新 panic 记新根）。
             protocol::note_panic_root(&done.new_root);
+            // #13 P3-e：换根＝user.* 名册换根——旧根的册清掉，按新根装回（坏行逐颗 eprintln）。
+            user_tools::clear_registry();
+            let r = user_tools::load_project_tools(&done.new_root, &mcpserver::desktop_tool_ids());
+            for s in r["skipped"].as_array().cloned().unwrap_or_default() {
+                eprintln!("[user.*] 换根装载跳过 {}：{}", s["name"].as_str().unwrap_or("?"), s["why"].as_str().unwrap_or(""));
+            }
             let _ = app.emit("vvh-message", serde_json::json!({
                 "vvh": "push", "op": "fsChanged", "kind": "root-swapped",
                 "old": done.old_root, "new": done.new_root, "generation": done.generation,
@@ -617,6 +625,13 @@ fn main() {
     // RPC 路的信封层兜底在 protocol.rs::rpc_reply 的 catch_unwind（HOST_PANIC）。
     protocol::install_panic_hook();
     let started_at = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    // #13 P3-e：启动装回工程级 user.*（.vv/tools/）——坏行逐颗 eprintln（⛔ 静默吞）；会话级那批随进程生灭。
+    {
+        let r = user_tools::load_project_tools(&started_at, &mcpserver::desktop_tool_ids());
+        for s in r["skipped"].as_array().cloned().unwrap_or_default() {
+            eprintln!("[user.*] 装载跳过 {}：{}", s["name"].as_str().unwrap_or("?"), s["why"].as_str().unwrap_or(""));
+        }
+    }
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())

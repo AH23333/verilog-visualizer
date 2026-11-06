@@ -40,10 +40,10 @@
     },
     {
       "file": "src-tauri/src/mcpserver.rs",
-      "anchor": "assert_eq!(tools.len(), 49,",
-      "number": 49,
+      "anchor": "assert_eq!(tools.len(), 54,",
+      "number": 54,
       "owner": "desktopRegistry",
-      "why": "桌面 MCP 桥在册表：assert 的字面数⇔源里真在那儿的条目数（两头互为 redundancy；R417/W3 步② 11→12＝bindings.materialize 上桌；§2.3 两梯队一路到 41＝第二梯队 13/13 收官那颗 compile.compileAndShow；P0-2 块B＝43（graph.paths）；P0-3a＝44（host.getConfig）；P1-1a＝45（graph.drc）；P1-2a＝46（graph.hierarchy）；P1-2b＝47（graph.impact）；P1-3＝48（graph.timingShape）；P2-2＝49（graph.cdc））"
+      "why": "桌面 MCP 桥在册表：assert 的字面数⇔源里真在那儿的条目数（两头互为 redundancy；R417/W3 步② 11→12＝bindings.materialize 上桌；§2.3 两梯队一路到 41＝第二梯队 13/13 收官那颗 compile.compileAndShow；P0-2 块B＝43（graph.paths）；P0-3a＝44（host.getConfig）；P1-1a＝45（graph.drc）；P1-2a＝46（graph.hierarchy）；P1-2b＝47（graph.impact）；P1-3＝48（graph.timingShape）；P2-2＝49（graph.cdc）；#13 P3-e＝54（user.* 五颗上桌——rquickjs 沙箱＋.vv/tools 落盘，两壳同臂））"
     },
     {
       "file": "shared/hostConfig.ts",

@@ -610,6 +610,55 @@
       "class": "写盘适配器",
       "net": "done",
       "why": "回退网的消费端（证人＝cargo rollback 那组格＋快照写不成则整枪拒写的第③支）"
+    },
+    {
+      "file": "src-tauri/src/user_tools.rs",
+      "n": 1,
+      "at": "crate::snapshots::write_with_snapshot(root, &vdir.join(\"tool.mjs\"), script.as_bytes())",
+      "what": "user.installTool（工程级）：脚本本体落 .vv/tools/<name>/<version>/tool.mjs——撞版 ALREADY_EXISTS 拒＝⛔ 盖旧文",
+      "class": "工程元数据",
+      "net": "done",
+      "why": "已挂网（writeSites ⑧ 收编）：撞版由 ALREADY_EXISTS 拒兜在写盘之前＝网只见新建档，②支透传直落",
+      "atNote": "P3-e 收尾：写点从 std::fs::write 直写改走快照网，锚随迁"
+    },
+    {
+      "file": "src-tauri/src/user_tools.rs",
+      "n": 2,
+      "at": "crate::snapshots::write_with_snapshot(root, &vdir.join(\"tool.json\"), serde_json::to_string_pretty",
+      "what": "user.installTool（工程级）：manifest 落 tool.json（同上：撞版拒＝不盖）",
+      "class": "工程元数据",
+      "net": "done",
+      "why": "已挂网（同 tool.mjs 那颗：撞版拒兜在前，新建②支透传）",
+      "atNote": "P3-e 收尾：同批挂网"
+    },
+    {
+      "file": "src-tauri/src/user_tools.rs",
+      "n": 3,
+      "at": "crate::snapshots::write_with_snapshot(root, &dir.join(\"current\"), manifest.version.as_bytes())",
+      "what": "user.installTool（工程级）：current 指针落盘（恒指最新装的那版）",
+      "class": "工程元数据",
+      "net": "done",
+      "why": "已挂网——指针改写＝覆盖式写，盖旧值前快照网先留一版旧指针（同名再装一版时 current 被盖＝真覆盖形）",
+      "atNote": "P3-e 收尾：同批挂网"
+    },
+    {
+      "file": "src-tauri/src/user_tools.rs",
+      "n": 4,
+      "at": "crate::snapshots::write_with_snapshot(root, &dir.join(\"current\"), to.as_bytes())",
+      "what": "user.rollbackTool（工程级）：current 指针改写——回滚只动这一颗",
+      "class": "工程元数据",
+      "net": "done",
+      "why": "已挂网——同 install 那颗 current（覆盖式写，盖前留版；to 必须在版本史内，幽灵版本 NOT_FOUND）",
+      "atNote": "P3-e 收尾：同批挂网"
+    },
+    {
+      "file": "extension/src/toolsDomain.ts",
+      "n": 1,
+      "at": "writeFile: async (p, c) => { await vscode.workspace.fs.writeFile(vscode.Uri.file(p), c); }",
+      "what": "user.* 工程级落盘的 fs 进路（vscodeUserToolsFs 适配器——唯一适配点；写的全是 .vv/tools/**）",
+      "class": "工程元数据",
+      "net": "skip",
+      "why": "适配器本体⛔ 造新写点（读者＝user.* 四颗，各自的「新建-only／指针一行／HITL 兜底」写在 user_tools.rs 那四颗上）"
     }
   ]
 }

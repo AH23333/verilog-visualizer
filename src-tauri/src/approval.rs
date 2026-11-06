@@ -69,6 +69,38 @@ pub fn facts_for(tool: &str, args: &Value) -> Value {
             let head: String = cmd.chars().take(160).collect();
             json!({ "kind": "exec", "command": head })
         }
+        // #13 P3-e（USER_TOOLS §5）：user.* 两族——装一颗沙箱脚本（sha256 头＝脚本实算；字节＝str::len
+        // 与 utf8Bytes 同口径）／卸一颗（在册版与指纹读 user_tools 名册；查无＝空串，拒单在名册闸先响）。
+        "user.installTool" => {
+            let script = text("script");
+            let manifest = args.get("manifest").cloned().unwrap_or_else(|| json!({}));
+            let in_props: Vec<String> = manifest.get("inputSchema").and_then(|s| s.get("properties")).and_then(|p| p.as_object())
+                .map(|o| o.keys().cloned().collect()).unwrap_or_default();
+            let expect_keys: Vec<String> = manifest.get("selfTest").and_then(|s| s.get("expectShape")).and_then(|p| p.as_object())
+                .map(|o| o.keys().cloned().collect()).unwrap_or_default();
+            let sha = crate::user_tools::sha256_hex(&script);
+            json!({
+                "kind": "userToolInstall",
+                "name": manifest.get("name").and_then(|v| v.as_str()).unwrap_or(""),
+                "version": manifest.get("version").and_then(|v| v.as_str()).unwrap_or(""),
+                "scriptBytes": script.len(),
+                "scriptLines": if script.is_empty() { 0 } else { script.split('\n').count() },
+                "sha256Head12": &sha[..12],
+                "declaredInputs": in_props,
+                "selfTestExpectKeys": expect_keys,
+                "fullScriptAvailable": true,
+            })
+        }
+        "user.uninstallTool" => {
+            let bare = text("name");
+            let full = if bare.starts_with("user.") { bare } else { format!("user.{bare}") };
+            let e = crate::user_tools::lookup_user_tool(&full);
+            json!({
+                "kind": "userToolUninstall", "name": full,
+                "version": e.as_ref().map(|x| x.version.clone()).unwrap_or_default(),
+                "sha256Head12": e.as_ref().map(|x| x.sha256[..12].to_string()).unwrap_or_default(),
+            })
+        }
         // 不点头的工具＝无事实形（旧版给 copyToSandbox／setDocBindings 写的两句 detail 闭包走不到＝死文案，已摘）。
         _ => json!({ "kind": "none" }),
     }
@@ -343,5 +375,33 @@ mod tests {
         }
         // 名册那一头（"要不要点头 ⇔ 有没有事实形"）钉在 `mcpserver.rs` 的登记表测试里——那张表住它自己
         // 的模块（`DESKTOP_TOOLS` 是私有的），这里⛔ 手写一份 id 名单当第二份主人。
+    }
+
+    /// #13 P3-e：user.* 两族的成对判＝`shared/userToolFactsFixtures.json`（vitest 那翼＝
+    /// `approvalFactsPair.test.ts` 的 ②b 格）。uninstall 案先往名册喂一颗（facts 读在册版/指纹）；
+    /// install 案的 sha256Head12＝本侧对脚本实算（与夹具里 pre.scriptSha256 的头 12 位同值＝现算互证）。
+    #[test]
+    fn user_tool_facts_match_shared_fixtures() {
+        let _coord = crate::user_tools::TEST_COORD.lock().unwrap();   // 喂册/清册跨案多句⇒协调锁（user_tools.rs 那颗）
+        let fx: Value = serde_json::from_str(include_str!("../../shared/userToolFactsFixtures.json"))
+            .expect("shared/userToolFactsFixtures.json 读不进（JSON 坏了？）");
+        let cases = fx["cases"].as_array().expect("夹具该有 cases 数组");
+        assert!(cases.len() >= 4, "夹具⛔ 空转：{}", cases.len());
+        for c in cases {
+            let name = c["case"].as_str().unwrap_or("?");
+            if c["tool"].as_str().unwrap() == "user.uninstallTool" {
+                // pre.installedVersion/installedSha256＝名册里那颗的样子——先喂再量（⛔ 拿空册当证据）
+                if let (Some(ver), Some(sha)) = (c["pre"]["installedVersion"].as_str(), c["pre"]["installedSha256"].as_str()) {
+                    crate::user_tools::__seed_for_test(crate::user_tools::UserToolEntry {
+                        name: "netcount".to_string(), title: "数 net".to_string(), version: ver.to_string(),
+                        script: String::new(), sha256: sha.to_string(), installed_at: String::new(),
+                        manifest: json!({}), source: "project", versions: vec![ver.to_string()],
+                    });
+                }
+            }
+            let got = facts_for(c["tool"].as_str().unwrap(), &c["args"]);
+            assert_eq!(got, c["expect"]["facts"], "{name}：事实与镜像正本对不上");
+            crate::user_tools::__reset_user_tools();
+        }
     }
 }

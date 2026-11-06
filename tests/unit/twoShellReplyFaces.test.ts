@@ -34,7 +34,8 @@ type RosterVariant = { tag: string; args: Record<string, unknown>; mcpKeys?: str
 type RosterEntry = { id: string; how: string; args?: Record<string, unknown>; extPair?: boolean;
   pairWhy?: string; mcpKeys?: string[]; mcpEnvelope?: string[]; variants?: RosterVariant[] };
 const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/desktopReplyFaces.json'), 'utf8')) as
-  { tools: RosterEntry[]; extras: Array<{ id: string; keys: string[]; why: string }>; diverge: Array<{ id: string; keys: string[]; why: string }> };
+  { tools: RosterEntry[]; extras: Array<{ id: string; keys: string[]; why: string }>; diverge: Array<{ id: string; keys: string[]; why: string }>;
+    exempt?: Array<{ id: string; why?: string; pinned?: string }> };
 const contract = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/api/vv-api.defaults.json'), 'utf8')) as
   { tools: Record<string, { returns?: string }> };
 
@@ -87,6 +88,22 @@ describe('① 成对射程自证：每颗要么两翼都摆得出，要么写清
         expect(new Set(row.keys).size, `${row.id}：重复豁免键`).toBe(row.keys.length);
         expect((row.why ?? '').trim(), `${row.id}：豁免没带理由`).not.toBe('');
       }
+    }
+  });
+
+  // 2026-11-07 P3-e 收尾（扩展壳线报）：桌面**未实现**那几颗（fs.appendTextFile／res.searchProject）的豁免
+  // 从 cargo 测试体常量搬上名册 `exempt` 段＝账面可见。这一侧钉：段不空、每行 why/pinned 齐、
+  // 不与真打条目重名、契约里真有其颗（ typo ＝账面对空气）；与 cargo 面册尺的 ⇄DESKTOP_MCP_EXEMPT 两向钉互为 redundancy。
+  it('豁免段账面：桌面未实现的颗在册带 why/pinned，不与真打条目重名且契约里真有其颗', () => {
+    const exempt = roster.exempt ?? [];
+    expect(exempt.length, '豁免段读空＝桌面未实现那几颗的账从册面上掉了（旧形只躺在 cargo 测试体常量里＝账面看不见）').toBeGreaterThanOrEqual(2);
+    expect(new Set(exempt.map((e) => e.id)).size, '豁免段重复登记＝颗数说谎').toBe(exempt.length);
+    const ids = roster.tools.map((t) => t.id);
+    for (const e of exempt) {
+      expect((e.why ?? '').trim().length, `${e.id}：豁免没带「桌面为什么⛔ 实现它」`).toBeGreaterThan(8);
+      expect((e.pinned ?? '').trim().length, `${e.id}：豁免没指出那颗回包形状由谁钉`).toBeGreaterThan(8);
+      expect(ids.includes(e.id), `${e.id}：豁免颗却又占了一行真打条目＝两句话打架`).toBe(false);
+      expect(contract.tools[e.id], `${e.id}：豁免指向契约查无的颗（typo＝账面对空气）`).toBeDefined();
     }
   });
 });

@@ -28,6 +28,7 @@
 
 use crate::audit;
 use crate::protocol::errf;
+use crate::user_tools;   // #13 P3-e：user.* 五颗的实体主人（校验/沙箱/落盘/名册）
 use serde_json::{json, Value};
 use std::path::Path;
 use std::path::PathBuf;
@@ -425,6 +426,37 @@ fn schema_graph_cdc() -> Value {
     } })   // R226／#123：required:["path"] 归名册
 }
 
+// #13 P3-e：user.* 五颗的 schema（required 归名册——apiRequired.json 的 mcp 段；类型路径与 mcpArgTypes 逐颗对账）
+fn schema_user_install() -> Value {
+    json!({ "type": "object", "properties": {
+        "name": { "type": "string", "description": "裸名（⛔ 带 user. 前缀——注册处拼）；与 manifest.name 一致" },
+        "script": { "type": "string", "description": "脚本全文：export function run(input, api) 一颗入口（同步语义）" },
+        "manifest": { "type": "object", "description": "tool.json 内容（六必填：name/title/version/inputSchema/returns/selfTest）" },
+        "ephemeral": { "type": "boolean", "description": "true＝只活本进程（桌面「会话级」＝进程级）；缺省＝落盘 .vv/tools/（工程级）" },
+    } })
+}
+fn schema_user_run() -> Value {
+    json!({ "type": "object", "properties": {
+        "tool": { "type": "string", "description": "user.<name>（裸名也认）" },
+        "params": { "type": "object", "description": "调用实参（过 manifest.inputSchema）" },
+        "graphPath": { "type": "string", "description": "要分析的根相对 .djs（臂层预读折图进 input.graph）" },
+    } })
+}
+fn schema_user_list() -> Value {
+    json!({ "type": "object", "properties": {} })
+}
+fn schema_user_rollback() -> Value {
+    json!({ "type": "object", "properties": {
+        "name": { "type": "string", "description": "user.<name>（裸名也认）" },
+        "to": { "type": "string", "description": "目标版本号（必须在 versions 表内）" },
+    } })
+}
+fn schema_user_uninstall() -> Value {
+    json!({ "type": "object", "properties": {
+        "name": { "type": "string", "description": "user.<name>（裸名也认）" },
+    } })
+}
+
 fn schema_materialize() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对文档路径（.djs＝同目录/根同名打分，.v＝依赖闭包）" }
@@ -467,7 +499,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         id: "sys.listTools",
         title: "列桌面注册表",
         description: "现读本桌面壳 MCP 桥活着的工具清单（在册名单与颗数一律由这颗回包现报＝`total`＋`scope`＋`tools`，⛔ 在文案里抄第二遍）。每张卡的 `surfaces` 与 `requiresApproval` 同取**生效契约**（工程 `.vv/api.json` 折过的那份产品工具账），所以这个端点被关掉的那颗、以及被工程加严成「要人点头」的那颗，在这里都说得出；`apiVersion`／`surfacesGlobal` 同批交回。写面按契约的 `requiresApproval` 放行：true 的颗经在屏浮卡，false 的按档位直接写。",
-        returns: "apiVersion:string, surfacesGlobal:object, tools:array, total:number, scope:string",   // R198：＝契约那颗 `sys.listTools` 的**第二支**（第一支是扩展壳的全册形状）——两颗尺现在按分支比，⛔ 再拿"有意分岔"当豁免口径
+        returns: "apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,ref?:string,since?:string,returns?:string,timeoutMs?:number,maxConcurrent?:number}[], total:number, scope:string, userRegistry:{scope:string,tools:array}",   // #13 P3-e 收尾：userRegistry 段上桌 ⇒ 桌面回包＝契约**第一支**（旧宣第二支＝豁免期形状，user_tools.rs 上桌那天豁免期结束）
         perm: "read",
         side_effects: "none",
         requires_approval: false,
@@ -907,6 +939,60 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         side_effects: "none",
         requires_approval: false,
         schema: schema_graph_cdc,
+    },
+    DesktopTool {
+        // 2026-11-07 #13 P3-e（用户拍板 A 路：rquickjs 0.8.1，⛔ 抬 MSRV）：user.* 自建工具机制上桌——
+        // 校验族/禁词扫描/沙箱（QuickJS：内存帽＋栈帽＋中断器＝指令计数∨wall 5s 同一颗）/落盘约定的正本＝
+        // shared/userTools.ts＋extension/src/userTools.ts，桌面镜像＝user_tools.rs；成对夹具＝
+        // shared/userToolsFixtures.json（cargo `user_tools_fixtures_pair` × vitest parity 格同吃）。
+        id: "user.installTool",
+        title: "装自建分析工具",
+        description: "装一颗 user.* 分析工具（ephemeral:true＝只活本进程；缺省＝落盘 .vv/tools/ 工程级——目录即版本史、current 指针、启动装回）：manifest 校验 → 撞内置名册/保留前缀拒 → 脚本禁词扫描 → selfTest 沙箱真跑＋形状判据（不过＝SELFTEST_FAILED 零注册零残留）。同版本重装＝ALREADY_EXISTS（同版同 sha 幂等拒／同号不同内容＝冲突拒）。沙箱＝QuickJS（同步语义：thenable＝USER_TOOL_FAULT；5s 帽＝TOOL_TIMEOUT；输出 >64KB＝TOO_LARGE）。",
+        returns: "ok:true, installed:string, version:string, sha256:string, ephemeral:boolean",
+        perm: "config-write",
+        side_effects: "config-write",
+        requires_approval: true,
+        schema: schema_user_install,
+    },
+    DesktopTool {
+        id: "user.runTool",
+        title: "跑自建分析工具",
+        description: "跑一颗已装的 user.* 工具：{tool:\"user.<name>\", params?, graphPath?}。params 过 manifest.inputSchema（缺必填/类型不合＝BAD_ARGS 带键名）；graphPath＝要分析的 .djs（臂层预读折图注入 input.graph——⛔ 隐式上下文，要图就显式给）。沙箱同步跑（5s/64KB 帽）。回包 {ok, tool, version, result, basis:{graphPath, graphSha256, scriptSha256}}。幂等只读（perm=read 永久——自建工具没有写面）。",
+        returns: "ok:true, tool:string, version:string, result:unknown, basis:{graphPath:string|null,graphSha256:string|null,scriptSha256:string}",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_user_run,
+    },
+    DesktopTool {
+        id: "user.listTools",
+        title: "列自建分析工具",
+        description: "列当前在册的 user.* 自建工具：name/title/version/versions/installedAt/source/scriptSha256，逐颗带 origin:'user'，回包 scope:'user-registry'。幂等只读（空册＝空数组如实交）。",
+        returns: "ok:true, tools:{name:string,title:string,version:string,versions:string[],installedAt:string,source:string,scriptSha256:string,origin:string}[], scope:string",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_user_list,
+    },
+    DesktopTool {
+        id: "user.rollbackTool",
+        title: "回滚自建分析工具（指针动作）",
+        description: "把 user.<name> 的 current 指针拨回 to 版（必须在 versions 表内，否则 NOT_FOUND 带在册版本表——⛔ 静默落到随便哪版）。免审批：回到的是人已在安装卡看过的那份（scriptSha256 账上有，USER_TOOLS §4.4）。指针动作零文件改动、幂等。工程级＝改写盘上 current 并把目标版换装进册（跑的即回滚版）；会话级只留当前版⇒to＝当前版＝幂等 ok、其余一律 NOT_FOUND。",
+        returns: "ok:true, tool:string, version:string",
+        perm: "config-write",
+        side_effects: "config-write",
+        requires_approval: false,
+        schema: schema_user_rollback,
+    },
+    DesktopTool {
+        id: "user.uninstallTool",
+        title: "卸载自建分析工具",
+        description: "把 user.<name> 摘掉：工程级＝删 .vv/tools/<name>/ 整目录（.vv/tools 空目录保留，§8.3）＋摘名册行；会话级＝摘内存行。卸载后 user.listTools 无此行、user.runTool 报 NOT_REGISTERED。每发一张 HITL 卡（契约 requiresApproval——审批拒＝盘与册都原样）。未装＝NOT_REGISTERED（幂等拒，hint 指 user.listTools）。",
+        returns: "ok:true, removed:string",
+        perm: "config-write",
+        side_effects: "config-write",
+        requires_approval: true,
+        schema: schema_user_uninstall,
     },
     DesktopTool {
         // 2026-11-04 §2.3 第二梯队 1/13（写面首颗）。实体＝protocol::circuits_toggle_at——
@@ -3005,6 +3091,114 @@ fn graph_cdc_json(root: &Path, args: &Value) -> Result<Value, (String, String)> 
         })
 }
 
+// ─────────────────────── #13 P3-e：user.* 五颗的桌面臂（实体全在 user_tools.rs——校验/沙箱/落盘一处主人） ───────────────────────
+
+/// 臂层共用：册上 id 名册（user.* 撞内置判定吃）＝DESKTOP_TOOLS 现算（⛔ 第二份名单）。pub＝main.rs 的启动装载/换根重装同吃。
+pub fn desktop_tool_ids() -> Vec<String> { DESKTOP_TOOLS.iter().map(|t| t.id.to_string()).collect() }
+
+/// user.installTool：ephemeral:true＝会话级（只进内存册）；缺省＝工程级落盘 .vv/tools/。
+/// 拒单六码族逐字透传（SCHEMA_INVALID/FORBIDDEN_TOKEN/SELFTEST_FAILED/ALREADY_EXISTS/USER_TOOL_FAULT/TOOL_TIMEOUT）。
+fn user_install_tool_json(root: &Path, args: &Value) -> Result<Value, (String, String)> {
+    let script = args.get("script").and_then(|v| v.as_str()).unwrap_or("");
+    let manifest = args.get("manifest").cloned().unwrap_or(Value::Null);
+    let name_arg = args.get("name").and_then(|v| v.as_str()).unwrap_or("");
+    // args.name 与 manifest.name 分家＝同一颗名两处写（只留 manifest 那颗）——与扩展壳 proveHead 同序
+    if !name_arg.is_empty() {
+        if let Some(mn) = manifest.get("name").and_then(|v| v.as_str()) {
+            if mn != name_arg {
+                return Err(("SCHEMA_INVALID".into(), format!("args.name「{name_arg}」与 manifest.name「{mn}」分家（同一颗名两处写——只留 manifest 那颗）")));
+            }
+        }
+    }
+    let r = if args.get("ephemeral").and_then(|v| v.as_bool()) == Some(true) {
+        user_tools::install_session_tool(script, &manifest, &desktop_tool_ids())
+    } else {
+        user_tools::install_project_tool(root, script, &manifest, &desktop_tool_ids())
+    };
+    match r {
+        Ok(e) => Ok(json!({ "ok": true, "installed": format!("user.{}", e.name), "version": e.version, "sha256": e.sha256, "ephemeral": e.source == "session" })),
+        Err(e) => Err((e.code.to_string(), e.message)),
+    }
+}
+
+/// user.runTool：名册查 → params 过 manifest.inputSchema（gates::bad_type_paths＝与闸②同一把尺）→
+/// graphPath 预读折图（api_rel＋.djs＋graph_read_reply——与 graph.read 同一套判序）→ 沙箱跑。
+fn user_run_tool_json(root: &Path, args: &Value) -> Result<Value, (String, String)> {
+    let tool = args.get("tool").and_then(|v| v.as_str()).unwrap_or("");
+    let entry = match user_tools::lookup_user_tool(tool) {
+        Some(e) => e,
+        None => return Err(("NOT_REGISTERED".into(), format!("「{tool}」不在名册——先 user.installTool 装上（进程关＝册清；工程级＝启动装回）"))),
+    };
+    let params = args.get("params").cloned().filter(|p| p.is_object()).unwrap_or_else(|| json!({}));
+    let bad = crate::gates::bad_type_paths(&entry.manifest.get("inputSchema").cloned().unwrap_or(json!({})), &params);
+    if !bad.is_empty() {
+        return Err(("BAD_ARGS".into(), format!("params 不合 inputSchema：{}", bad.join(", "))));
+    }
+    let mut graph = Value::Null;
+    let mut graph_sha256 = Value::Null;
+    if let Some(gp) = args.get("graphPath").and_then(|v| v.as_str()) {
+        let rel = crate::protocol::api_rel(gp).map_err(|e| ("BAD_ARGS".to_string(), e))?;
+        if !rel.to_lowercase().ends_with(".djs") {
+            return Ok(json!({ "ok": true, "tool": format!("user.{}", entry.name), "verdict": "BAD_EXT", "hint": "graphPath 只收 .djs" }));
+        }
+        let raw = match std::fs::read(root.join(&rel)) {
+            Ok(b) => b,
+            Err(_) => return Ok(json!({ "ok": true, "tool": format!("user.{}", entry.name), "verdict": "NOT_FOUND", "hint": format!("读不到「{rel}」") })),
+        };
+        graph_sha256 = json!(user_tools::sha256_hex_bytes(&raw));
+        graph = crate::protocol::graph_read_reply(&rel, raw.len(), &String::from_utf8_lossy(&raw), None, None)
+            .map_err(|e| match e {
+                crate::protocol::GraphFail::TooLarge(m) => ("TOO_LARGE".to_string(), crate::protocol::errf("TOO_LARGE", m)),
+                crate::protocol::GraphFail::BadArgs(m) => ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m)),
+            })?;
+    }
+    match user_tools::run_user_tool(&entry, &json!({ "graph": graph, "params": params })) {
+        Ok(result) => Ok(json!({
+            "ok": true, "tool": format!("user.{}", entry.name), "version": entry.version, "result": result,
+            "basis": { "graphPath": args.get("graphPath").cloned().unwrap_or(Value::Null), "graphSha256": graph_sha256, "scriptSha256": entry.sha256 },
+        })),
+        Err(e) => Err((e.code.to_string(), e.message)),
+    }
+}
+
+/// user.rollbackTool：工程级＝改 current＋换装；会话级＝只留当前版（to＝当前版幂等 ok、其余 NOT_FOUND）。
+fn user_rollback_tool_json(root: &Path, args: &Value) -> Result<Value, (String, String)> {
+    let name = args.get("name").and_then(|v| v.as_str()).unwrap_or("");
+    let to = args.get("to").and_then(|v| v.as_str()).unwrap_or("");
+    let entry = match user_tools::lookup_user_tool(name) {
+        Some(e) => e,
+        None => return Err(("NOT_REGISTERED".into(), format!("「{name}」不在名册——user.listTools 现读在册表"))),
+    };
+    let rolled = if entry.source == "project" {
+        match user_tools::rollback_project_tool(root, name, to).map_err(|e| (e.code.to_string(), e.message))? {
+            Some(()) => true,
+            None => false,
+        }
+    } else {
+        user_tools::rollback_session_tool(name, to).unwrap_or(false)
+    };
+    if !rolled {
+        return Err(("NOT_FOUND".into(), format!("版本「{to}」不在 user.{} 的 versions 表（在册：{}）", entry.name, entry.versions.join("／"))));
+    }
+    Ok(json!({ "ok": true, "tool": format!("user.{}", entry.name), "version": to }))
+}
+
+/// user.uninstallTool：工程级＝删整目录＋摘行；会话级＝摘内存行。未装＝NOT_REGISTERED（幂等拒）。
+fn user_uninstall_tool_json(root: &Path, args: &Value) -> Result<Value, (String, String)> {
+    let name = args.get("name").and_then(|v| v.as_str()).unwrap_or("");
+    let entry = match user_tools::lookup_user_tool(name) {
+        Some(e) => e,
+        None => return Err(("NOT_REGISTERED".into(), format!("「{name}」不在名册——user.listTools 现读在册表"))),
+    };
+    if entry.source == "project" {
+        user_tools::uninstall_project_tool(root, name).map_err(|e| (e.code.to_string(), e.message))?;
+    } else {
+        user_tools::uninstall_session_tool(name);
+    }
+    Ok(json!({ "ok": true, "removed": format!("user.{}", entry.name) }))
+}
+
+
 /// JSON 回包的 UTF-8 字节数（＝TS 侧 `jsonUtf8Bytes(JSON.stringify(...))` 同义——键序⛔ 影响长度）。
 /// compile.hierarchy 64KB／project.doctor 128KB／res.parseFile 256KB 三顶帽共用这一颗（⛔ 再数 UTF-16 位）。
 fn json_bytes(v: &Value) -> usize {
@@ -3313,11 +3507,14 @@ fn tools_list_json(contract: &Value) -> Value {
     // R198（#113）：这颗名字在两壳回答两个问题（扩展壳＝契约全册，这里＝本壳桥在册那几颗；两边的册由 `sys.listTools`／`gates.rs` 那颗 assert 各自现报）。
     // 交回 `total` ＋ `scope` ＝让外部 MCP client 分得清"拿到的是全册还是子集"——
     // 旧版只交 `tools`，agent 数到 8 颗就写"这颗工程只有 8 颗工具"（R172"帽咬了而那句不上屏"的 API 版）。
+    // #13 P3-e 收尾：`userRegistry` 段上桌（user_tools.rs 既上桌，「现读不回」的豁免期结束——diverge 名册那行同批销账）；
+    // 与扩展壳同一颗源语义：scope:'user-registry'＋list_user_tools() 现读（⛔ 混进内置面的 tools/total）。
     let total = tools.len();
     json!({
         "apiVersion": contract.get("apiVersion").cloned().unwrap_or(Value::Null),
         "surfacesGlobal": contract.get("surfacesGlobal").cloned().unwrap_or_else(|| json!({})),
-        "tools": tools, "total": total, "scope": "desktop-registry"
+        "tools": tools, "total": total, "scope": "desktop-registry",
+        "userRegistry": { "scope": "user-registry", "tools": crate::user_tools::list_user_tools() },
     })
 }
 
@@ -3504,6 +3701,12 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         "graph.impact" => graph_impact_json(root, &args),
         "graph.timingShape" => graph_timing_shape_json(root, &args),
         "graph.cdc" => graph_cdc_json(root, &args),
+        // #13 P3-e：user.* 五颗——实体全在 user_tools.rs（与扩展壳同一套闸序）；装/卸的审批卡由上面 needs_approval 那格按契约档位自动发
+        "user.installTool" => user_install_tool_json(root, &args),
+        "user.runTool" => user_run_tool_json(root, &args),
+        "user.listTools" => Ok(json!({ "ok": true, "tools": user_tools::list_user_tools(), "scope": "user-registry" })),
+        "user.rollbackTool" => user_rollback_tool_json(root, &args),
+        "user.uninstallTool" => user_uninstall_tool_json(root, &args),
         "compile.closure" => compile_closure_json(root, &args),
         "bindings.explain" => bindings_explain_json(root, &args),
         "bindings.audit" => bindings_audit_json(root, &args),
@@ -3532,6 +3735,9 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
                 rollback_note_of(&result),
                 target_note_of(&result, root),   // 面④收口：工程内动作的受力路径也进账（⛔ 只有散列）
                 result.get("outsideProject").and_then(|v| v.as_str()).map(|p| format!("工程外：{p}")),
+                // #13 P3-e（E1 桌面翼）：user.* 枪的内容指纹——runTool 读 basis.scriptSha256、installTool 读 sha256
+                result.get("basis").and_then(|b| b.get("scriptSha256")).and_then(|v| v.as_str()).map(|s| format!("sha256:{}", &s[..12.min(s.len())])),
+                result.get("sha256").and_then(|v| v.as_str()).map(|s| format!("sha256:{}", &s[..12.min(s.len())])),
             ].into_iter().flatten().collect::<Vec<_>>();
             let note = if note_bits.is_empty() { None } else { Some(note_bits.join("；")) };
             audit::log(root, &tool, if needs_approval || outside_carded { "approved" } else { "auto" }, t0.elapsed().as_micros(), &trace, &args, note.as_deref(), "agent", "mcp");
@@ -4298,15 +4504,10 @@ fn target_note_of(v: &Value, root: &Path) -> Option<String> {
 mod tests {
     use super::*;
 
-    /// 契约 mcp 面 − 桌面名册的**豁免集**（桌面⛔ 实现的七颗）：只有差集尺吃这一份。fs.appendTextFile／res.searchProject＝
-    /// 扩展壳独有（历史豁免：连必填／类型名册键都没进——它们的实参闸吃扩展壳注册表 schema 自身的 required，⛔ 名册驱动）；
-    /// user.* 五颗＝#13 P3-a/b 会话级沙箱（Node vm——桌面跟进要 QuickJS＝⛔ 新 crate 纪律，归 USER_TOOLS §11 梯队）。
-    const DESKTOP_MCP_EXEMPT: [&str; 7] = ["fs.appendTextFile", "res.searchProject", "user.installTool", "user.listTools", "user.rollbackTool", "user.runTool", "user.uninstallTool"];
-
-    /// 必填名册（apiRequired.json 的 mcp 段）与类型名册（mcpArgTypes 段）里**在册而桌面无臂**的颗＝user.* 这五颗——
-    /// 两把名册尺（mcp_required／mcp_schemas）的右侧吃这一份（49 桌面臂＋5＝54）。⚠ 与 DESKTOP_MCP_EXEMPT ⛔ 合表：
-    /// fs.appendTextFile／res.searchProject 连名册键都没进（历史豁免，见上），名册尺的口径里没有它们的位置。
-    const MCP_ROSTER_EXT_ONLY: [&str; 5] = ["user.installTool", "user.listTools", "user.rollbackTool", "user.runTool", "user.uninstallTool"];
+    /// 契约 mcp 面 − 桌面名册的**豁免集**（桌面⛔ 实现的两颗）：只有差集尺吃这一份。fs.appendTextFile／res.searchProject＝
+    /// 扩展壳独有（历史豁免：连必填／类型名册键都没进——它们的实参闸吃扩展壳注册表 schema 自身的 required，⛔ 名册驱动）。
+    /// 2026-11-07 #13 P3-e：user.* 五颗**已上桌**（rquickjs 沙箱＋.vv/tools 落盘，两壳同臂）——从豁免集销账。
+    const DESKTOP_MCP_EXEMPT: [&str; 2] = ["fs.appendTextFile", "res.searchProject"];
 
     /// R238／#170：分帧那一拍按**字节**攒。旧形每读一块就 `from_utf8_lossy` 拼进 `pending`——
     /// 一颗中文（3 字节）被两块管道写切开时两边各得一个 U+FFFD＝agent 交上来的中文正文被**静默改坏**，
@@ -4479,6 +4680,26 @@ mod tests {
         fn current_doc(&self) -> Option<String> { None }   // 台架⛔ 有窗（openDocs 空数组＝真值）
     }
 
+    /// 名册条目 `seedUserTools` 的落（2026-11-07 P3-e 收尾）：user.* 一族的运行前提＝进程册里要有那行。
+    /// 与 seed 档同款纪律＝前置状态直插（⛔ 经安装链——安装本身是另一格的被测对象）；sha256 现场实算
+    /// （册行写的是脚本本体，指纹⛔ 抄进名册＝又一颗会漂的手抄数）。faces 与 sweep 两颗尺同吃这一颗（⛔ 各抄一份）。
+    fn seed_user_tools_from(rows: &Value) {
+        for r in rows.as_array().cloned().unwrap_or_default() {
+            let script = r["script"].as_str().unwrap_or("").to_string();
+            crate::user_tools::__seed_for_test(crate::user_tools::UserToolEntry {
+                name: r["name"].as_str().unwrap_or("").to_string(),
+                title: r["title"].as_str().unwrap_or("").to_string(),
+                version: r["version"].as_str().unwrap_or("").to_string(),
+                sha256: crate::user_tools::sha256_hex(&script),
+                script,
+                installed_at: "2026-11-07T00:00:00Z".to_string(),
+                manifest: r["manifest"].clone(),
+                source: if r["source"].as_str() == Some("project") { "project" } else { "session" },
+                versions: r["versions"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default(),
+            });
+        }
+    }
+
     #[test]
     fn sha1_matches_fips_vectors() {
         assert_eq!(sha1_hex(b""), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
@@ -4585,7 +4806,11 @@ mod tests {
         assert!(no_arm.is_empty(), "在册而⛔ 分发臂（点头之后落进 ⛔-arm）：{:?}", no_arm);
         assert!(ghost.is_empty(), "分发臂里有一颗⛔ 在册（注册表摘了而 match 留着＝死臂）：{:?}", ghost);
         // 链第二跳：写面（side_effects≠none）那几颗要在 TauriHost::write_tool 有实体臂
-        let wh: Vec<&str> = DESKTOP_TOOLS.iter().filter(|t| t.side_effects != "none").map(|t| t.id).collect();
+        // #13 P3-e 豁免（在册带理由）：user.installTool/rollbackTool/uninstallTool——实体住 user_tools.rs
+        // （落 .vv/tools＋内存册，⛔ 经宿主 write_tool：无 webview 推/无 doc 态可推；审批卡由 handle_line 的
+        // needs_approval 那格按契约档位发，与走 write_tool 的颗同一张卡面）。
+        const NO_WRITE_TOOL_ARM: [&str; 3] = ["user.installTool", "user.rollbackTool", "user.uninstallTool"];
+        let wh: Vec<&str> = DESKTOP_TOOLS.iter().filter(|t| t.side_effects != "none" && !NO_WRITE_TOOL_ARM.contains(&t.id)).map(|t| t.id).collect();
         let head2 = ["fn write_tool(&mut self, tool: &str, args: &Value) -> Result<(Value, bool), String>", " {"].concat();
         let tail2 = ["other => Err(errf(\"NOT", "_REGISTERED\""].concat();
         assert_eq!(src.matches(&head2).count(), 1, "TauriHost::write_tool 的锚不恰一颗（trait 声明那颗以分号收尾，靠花括号区分）");
@@ -4720,7 +4945,7 @@ mod tests {
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 49, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder；10/13 第 37 颗 fs.createFile；11/13 第 38 颗 fs.createFolder；12/13 第 39 颗 fs.import；13/13 第 40 颗 compile.compileAndShow；2026-11-06 P0-2 块A 第 41 颗 graph.cone（设计稿 §3.1 扇入/扇出锥——两壳同臂）；块C 第 42 颗 graph.loops（§3.2 组合环检测——两壳同臂）；块B 第 43 颗 graph.paths（§3.1 两点间路径——两壳同臂）；P0-3a 第 44 颗 host.getConfig（§2.2「已实现＝默认暴露」收口——RPC 臂既有，mcp 面薄壳）；P1-1a 第 45 颗 graph.drc（§3.2 文件域 DRC 连线层七规则——两壳同臂）；P1-2a 第 46 颗 graph.hierarchy（§3.3 .djs 侧层次树——两壳同臂）；P1-2b 第 47 颗 graph.impact（§3.6 变更影响面——两壳同臂）；P1-3 第 48 颗 graph.timingShape（§3.4 时序结构近似 ⛔ 签核——两壳同臂）；P2-2 第 49 颗 graph.cdc（§3.5 时钟域 CDC 候选——两壳同臂）");
+        assert_eq!(tools.len(), 54, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder；10/13 第 37 颗 fs.createFile；11/13 第 38 颗 fs.createFolder；12/13 第 39 颗 fs.import；13/13 第 40 颗 compile.compileAndShow；2026-11-06 P0-2 块A 第 41 颗 graph.cone（设计稿 §3.1 扇入/扇出锥——两壳同臂）；块C 第 42 颗 graph.loops（§3.2 组合环检测——两壳同臂）；块B 第 43 颗 graph.paths（§3.1 两点间路径——两壳同臂）；P0-3a 第 44 颗 host.getConfig（§2.2「已实现＝默认暴露」收口——RPC 臂既有，mcp 面薄壳）；P1-1a 第 45 颗 graph.drc（§3.2 文件域 DRC 连线层七规则——两壳同臂）；P1-2a 第 46 颗 graph.hierarchy（§3.3 .djs 侧层次树——两壳同臂）；P1-2b 第 47 颗 graph.impact（§3.6 变更影响面——两壳同臂）；P1-3 第 48 颗 graph.timingShape（§3.4 时序结构近似 ⛔ 签核——两壳同臂）；P2-2 第 49 颗 graph.cdc（§3.5 时钟域 CDC 候选——两壳同臂）；#13 P3-e 第 50-54 颗 user.installTool/runTool/listTools/rollbackTool/uninstallTool（USER_TOOLS §11 梯队收口——rquickjs 沙箱＋.vv/tools 落盘，两壳同臂＝shared/userToolsFixtures.json 成对夹具）");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。
@@ -5710,6 +5935,7 @@ mod tests {
     /// 反向自证：摘掉②的类型闸＝全册 40 颗的 BAD_ARGS 行全变 ok＝本格红（与 mcpArgTypes 尺同族）。
     #[test]
     fn deep_sweep_boundary_trio_all_tools() {
+        let _coord = crate::user_tools::TEST_COORD.lock().unwrap();   // 同上：user.* 五颗的种子/真装动全进程册
         use std::time::Instant;
         struct SweepHost { inner: FacesHost }
         impl BridgeHost for SweepHost {
@@ -5740,6 +5966,7 @@ mod tests {
                 std::fs::create_dir_all(p.parent().unwrap()).unwrap();
                 std::fs::write(&p, s["text"].as_str().unwrap_or("")).unwrap();
             }
+            seed_user_tools_from(&entry["seedUserTools"]);   // user.* 一族的册行前提（与 faces 尺同一颗 helper）
             let fire = |args: &Value, deny: bool| -> (Value, u128) {
                 let mut host = SweepHost { inner: FacesHost {
                     allow: true, root: t0root.clone(), seen: Vec::new(), writes: Vec::new(),
@@ -5818,7 +6045,7 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&base);
         // 非空正件（名册 341 族：恒真的判据要问"什么输入让它响"）
-        assert_eq!(fired_normal, 45, "正常枪＝49 − host.* 四颗 AppHandle 绑定（名册排除）");
+        assert_eq!(fired_normal, 50, "正常枪＝54 − host.* 四颗 AppHandle 绑定（名册排除）；#13 P3-e 收尾：＋user.* 五颗全 bridge（install 真装过闸④／runTool·rollback·uninstall 靠 seedUserTools＋种子档自立）");
         assert!(fired_badtype >= 30, "类型枪覆盖率塌了: {fired_badtype}");
         assert!(fired_missing >= 15, "必填枪覆盖率塌了: {fired_missing}");
         assert_eq!(fired_outside, 8, "工程外枪＝outside_targets_of 在册颗数（rename/move/delete/import/duplicateFile/duplicateFolder/createFile/createFolder）");
@@ -6655,19 +6882,19 @@ mod tests {
     fn registry_read_write_split_is_measured_not_narrated() {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
-        assert_eq!(read, 29, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋graph.read；2026-11-06 P0-2 块A：＋graph.cone——扇入/扇出锥，agent 答『改这颗影响谁』的读面首颗；块C：＋graph.loops——组合环检测，仿真震荡/multiple sources 的头号嫌犯直查；块B：＋graph.paths——两点间路径，『按键到数码管中间过了哪些门』的直答颗；P0-3a：＋host.getConfig——agent 现读生效配置（RPC 臂既有，§2.2 默认暴露收口）；P1-1a：＋graph.drc——文件域 DRC 连线层七规则，『这图连线有没有硬伤』的直答颗；P1-2a：＋graph.hierarchy——.djs 侧层次树＋同名对账，『这颗实例里装了什么/内外同名是不是同一根』的直答颗；P1-2b：＋graph.impact——变更影响面（锥＋穿透＋绑定反查）；P1-3：＋graph.timingShape——时序结构近似（⛔ 签核）；P2-2：＋graph.cdc——时钟域 CDC 候选（启发式 info 级））");
-        assert_eq!(write, 20, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-6/13：＋circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13：＋fs.duplicateFolder；10/13：＋fs.createFile；11/13：＋fs.createFolder；12/13：＋fs.import；13/13：＋compile.compileAndShow）");
+        assert_eq!(read, 31, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋graph.read；2026-11-06 P0-2 块A：＋graph.cone——扇入/扇出锥，agent 答『改这颗影响谁』的读面首颗；块C：＋graph.loops——组合环检测，仿真震荡/multiple sources 的头号嫌犯直查；块B：＋graph.paths——两点间路径，『按键到数码管中间过了哪些门』的直答颗；P0-3a：＋host.getConfig——agent 现读生效配置（RPC 臂既有，§2.2 默认暴露收口）；P1-1a：＋graph.drc——文件域 DRC 连线层七规则，『这图连线有没有硬伤』的直答颗；P1-2a：＋graph.hierarchy——.djs 侧层次树＋同名对账，『这颗实例里装了什么/内外同名是不是同一根』的直答颗；P1-2b：＋graph.impact——变更影响面（锥＋穿透＋绑定反查）；P1-3：＋graph.timingShape——时序结构近似（⛔ 签核）；P2-2：＋graph.cdc——时钟域 CDC 候选（启发式 info 级）；#13 P3-e：＋user.runTool＋user.listTools——自建工具机制的读面两颗（跑沙箱＋列名册））");
+        assert_eq!(write, 23, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-6/13：＋circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13：＋fs.duplicateFolder；10/13：＋fs.createFile；11/13：＋fs.createFolder；12/13：＋fs.import；13/13：＋compile.compileAndShow；#13 P3-e：＋user.installTool/rollbackTool/uninstallTool——自建工具机制的写面三颗）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
         assert!(DESKTOP_TOOLS.iter().all(|t| t.perm == "read" || t.perm == "file-write" || t.perm == "config-write" || t.perm == "process"),
             "注册表冒出词表外的 `perm` 值＝上面那两颗切分计数会静默把新档归错一类");
     }
 
-    /// P0-3b（2026-11-06）：契约 mcp 面 − 桌面名册的子集差＝**恰这七颗**，逐颗点名＋豁免出处随钉——
+    /// P0-3b（2026-11-06）：契约 mcp 面 − 桌面名册的子集差＝**恰这两颗**，逐颗点名＋豁免出处随钉——
     /// 多一颗＝§2.2「已实现＝默认暴露」破了的新劈叉；少一颗＝豁免过期（先销账再动本尺，⛔ 反过来养）。
     /// 设计稿 §5.1 P0-3 行的「contractMcpOffDesktop 计数下降断言」落此（14 颗镜像经 §2.3 梯队早已落齐，
-    /// 现读差额＝7：fs.appendTextFile／res.searchProject＝**桌面未实现**的豁免，名册诚实机制（没有就不报）
-    /// 原样罩着；#13 P3-a/b 加 user.* 五颗＝会话级沙箱是 Node vm，桌面跟进要 QuickJS（⛔ 新 crate 纪律）——归 USER_TOOLS §11 梯队）。
+    /// 现读差额＝2：fs.appendTextFile／res.searchProject＝**桌面未实现**的豁免，名册诚实机制（没有就不报）
+    /// 原样罩着；#13 P3-e（2026-11-07）user.* 五颗上桌（rquickjs 沙箱＋.vv/tools 落盘）＝从豁免集销账。
     #[test]
     fn contract_mcp_minus_desktop_is_exactly_the_exempt_set() {
         let d = crate::gates::defaults();
@@ -7354,8 +7581,7 @@ mod tests {
                 "{}：有事实形而静态/动态卡都不走它＝走不到的死文案", t.id);
             if t.requires_approval { approving += 1; }
         }
-        // 桌面在册且要点头的颗数棘轮（现读＝fs.writeTextFile＋host.importLegacyData）
-        assert_eq!(approving, 3, "要点头的在册颗数变了＝名册与 facts_for 同批扩，先把两处补齐再改这颗");
+        assert_eq!(approving, 5, "要点头的在册颗数变了＝名册与 facts_for 同批扩，先把两处补齐再改这颗（现读＝fs.writeTextFile＋host.importLegacyData＋sys.exec＋user.installTool＋user.uninstallTool——#13 P3-e 两颗：装/卸沙箱脚本各一张卡）");
     }
 
     /// P1（审查线 D1 的防再发尺）：**发布出去的 schema 声明的每一条类型路径 ⇔ `mcpArgTypes` 册**。
@@ -7367,10 +7593,9 @@ mod tests {
     #[test]
     fn mcp_schemas_declared_types_match_the_shared_roster() {
         let roster = crate::gates::mcp_arg_types_roster();
-        assert_eq!(roster.len(), DESKTOP_TOOLS.len() + MCP_ROSTER_EXT_ONLY.len(),
-            "mcpArgTypes 册颗数与注册表分家（册是生成物：改注册表后必须重跑生成器，⛔ 手编补一颗；在册而桌面无臂的＝MCP_ROSTER_EXT_ONLY 那五颗；fs.appendTextFile／res.searchProject 连名册键都没进，与本尺无关）");
+        assert_eq!(roster.len(), DESKTOP_TOOLS.len(),
+            "mcpArgTypes 册颗数与注册表分家（册是生成物：改注册表后必须重跑生成器，⛔ 手编补一颗；fs.appendTextFile／res.searchProject 连名册键都没进，与本尺无关）");
         for (id, want) in &roster {
-            if MCP_ROSTER_EXT_ONLY.contains(&id.as_str()) { continue; }   // user.* 桌面无臂＝没有桌面 schema 可对（扩展壳那翼＝tests/unit/mcpArgTypes.test.ts 对注册表真身）
             let t = DESKTOP_TOOLS.iter().find(|t| t.id == id).unwrap_or_else(|| panic!("册里这颗 {id} 不在注册表"));
             let got = crate::gates::declared_type_paths(&published_schema(t.id, (t.schema)()));
             assert_eq!(&got, want, "{id} 的声明类型路径与册分家——改 schema 后重跑生成器（⛔ 手编册子）");
@@ -7390,11 +7615,11 @@ mod tests {
     /// 三问：① 名册 id 集合 ⇔ 这张表（双向）；② 对外 schema 那颗由名册注入且与名册逐颗相等；③ 非空那一维⛔ 为零。
     #[test]
     fn mcp_required_has_one_owner_the_roster() {
-        let mut ids: Vec<String> = DESKTOP_TOOLS.iter().map(|t| t.id.to_string()).chain(MCP_ROSTER_EXT_ONLY.iter().map(|s| s.to_string())).collect();
+        let mut ids: Vec<String> = DESKTOP_TOOLS.iter().map(|t| t.id.to_string()).collect();
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
-            "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）——在册而桌面无臂的＝MCP_ROSTER_EXT_ONLY 那五颗（user.* 扩展壳先行、必填随册对账；fs.appendTextFile／res.searchProject 连名册键都没进＝历史豁免，⛔ 混进本尺）");
-        assert_eq!(ids.len(), 54, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（49 桌面臂＋5 扩展壳先行：user.installTool/user.runTool＝#13 P3-a，user.listTools/rollbackTool/uninstallTool＝P3-b 管理面（必填随册、桌面臂归梯队）。2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-6/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13＝fs.duplicateFolder；10/13＝fs.createFile；11/13＝fs.createFolder；12/13＝fs.import；13/13＝compile.compileAndShow；2026-11-06 P0-2 块A＝41：graph.cone；块C＝42：graph.loops；块B＝43：graph.paths；P0-3a＝44：host.getConfig；P1-1a＝45：graph.drc；P1-2a＝46：graph.hierarchy；P1-2b＝47：graph.impact；P1-3＝48：graph.timingShape；P2-2＝49：graph.cdc）");
+            "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）——fs.appendTextFile／res.searchProject 连名册键都没进＝历史豁免，与本尺无关");
+        assert_eq!(ids.len(), 54, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（54 桌面臂全同册：2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-6/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13＝fs.duplicateFolder；10/13＝fs.createFile；11/13＝fs.createFolder；12/13＝fs.import；13/13＝compile.compileAndShow；2026-11-06 P0-2 块A＝41：graph.cone；块C＝42：graph.loops；块B＝43：graph.paths；P0-3a＝44：host.getConfig；P1-1a＝45：graph.drc；P1-2a＝46：graph.hierarchy；P1-2b＝47：graph.impact；P1-3＝48：graph.timingShape；P2-2＝49：graph.cdc；#13 P3-e＝50-54：user.* 五颗上桌）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());
@@ -7826,6 +8051,7 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
     /// ② 写面 fs.writeTextFile 从 `direct` 升 `bridge`（FacesHost 接生产 write_text_tool＝两翼同层，direct 臂删）。
     #[test]
     fn desktop_replies_carry_the_keys_their_cards_declare() {
+        let _coord = crate::user_tools::TEST_COORD.lock().unwrap();   // seedUserTools/真装都动全进程册⇒协调锁（user_tools.rs 那颗）
         // —— 拆分器自己的正件（⛔ 让这把尺静默停止匹配＝名册 485）
         assert_eq!(top_return_keys("a:b, c:d"), vec!["a".to_string(), "c".to_string()], "拆分器连普通两颗都切不开＝下面每格恒真");
         assert_eq!(top_return_keys("bindings:Record<string,string>"), vec!["bindings".to_string()], "尖括号里的逗号被当分颗＝键集假多数");
@@ -7863,6 +8089,24 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         let unlisted: Vec<String> = DESKTOP_TOOLS.iter().map(|t| t.id.to_string()).filter(|id| !listed.contains(id)).collect();
         assert!(unlisted.is_empty(), "这些在册工具既没被真打也不在排除名单上＝悄悄掉出射程：{unlisted:?}");
         assert_eq!(listed.iter().collect::<std::collections::HashSet<_>>().len(), samples.len(), "名册里有重复 id＝颗数会说谎");
+        // —— 豁免账面（2026-11-07 P3-e 收尾，扩展壳线报）：「桌面⛔ 实现」的豁免颗从测试体常量搬上名册——
+        //    DESKTOP_MCP_EXEMPT ⇔ 名册 exempt 段两向钉等（一边销账/加账另一边没跟＝红）。旧形只有测试体内
+        //    一颗 const＝「谁在豁免」要读测试源码才知道，账面看不见。
+        let exempt_rows = fx["exempt"].as_array().expect("名册缺 `exempt` 段（桌面未实现的豁免要账面可见）");
+        let exempt_ids: Vec<String> = exempt_rows.iter().map(|r| r["id"].as_str().unwrap_or("").to_string()).collect();
+        {
+            let mut a = exempt_ids.clone(); a.sort();
+            let mut b: Vec<String> = DESKTOP_MCP_EXEMPT.iter().map(|s| s.to_string()).collect(); b.sort();
+            assert_eq!(a, b, "豁免集 ⇄ 名册 exempt 段分家（一边销账/加账另一边没跟）——差集尺吃常量、账面吃名册，两份必须同一份");
+        }
+        for r in exempt_rows {
+            let eid = r["id"].as_str().unwrap_or("");
+            assert!(!eid.trim().is_empty(), "exempt 行缺 id");
+            assert!(!r["why"].as_str().unwrap_or("").trim().is_empty(), "{eid}：豁免没说「桌面为什么⛔ 实现它」");
+            assert!(!r["pinned"].as_str().unwrap_or("").trim().is_empty(), "{eid}：豁免没指出那颗回包形状由谁钉");
+            assert!(!DESKTOP_TOOLS.iter().any(|t| t.id == eid), "{eid}：桌面已在册却又躺在豁免段＝豁免过期该销账");
+            assert!(!listed.iter().any(|x| x == eid), "{eid}：豁免颗却又占了一行真打条目＝两句话打架");
+        }
         assert!(samples.len() >= 8, "射程掉到 {} 颗＝名册被改窄要同批承认（现读注册表全册 {} 颗）", samples.len(), DESKTOP_TOOLS.len());
         let self_check = samples.iter().find(|s| s["id"] == "sys.selfCheck").unwrap();
         assert_eq!(self_check["how"], "bridge");
@@ -7883,11 +8127,12 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         //    里每一发（现读＝sys.selfCheck 请求了预演那一拍）：变体**自带** args／mcpKeys／mcpEnvelope，
         //    单独一发对账——条件支在场/缺席是两格不同的回包，混进基础那发的读数＝两格证据并成一格。
         //    excluded 的颗在这里就地过 why/pinned 两问（⛔ 打，但"没测"⛔ 等于"没问题"）。
-        //    (wire 工具名, 报红用标签, args, 名册记的 mcpKeys, 名册记的 mcpEnvelope, 种子档)
+        //    (wire 工具名, 报红用标签, args, 名册记的 mcpKeys, 名册记的 mcpEnvelope, 种子档, uriProduct, seedUserTools)
         //    2026-11-04 第一梯队起名册可带 `seed:[{rel,text}]`（读面那批要打在真文件上——空根只能量到
         //    NOT_FOUND 那一支＝成功支的形状没人证）。纪律与失败面名册同款：每一发开打前把名册出现过的
         //    种子**全摘**再种这一发的（案间⛔ 串味）；变体共享本条目的种子（⛔ 变体自带——形状检查只认条目级）。
-        let mut shots: Vec<(String, String, Value, Value, Value, Value, Value)> = Vec::new();
+        //    2026-11-07 P3-e 收尾起条目可带 `seedUserTools`（user.* 一族的册行前提；直插⛔ 经安装链）。
+        let mut shots: Vec<(String, String, Value, Value, Value, Value, Value, Value)> = Vec::new();
         for s in samples {
             let id = s["id"].as_str().unwrap_or("");
             let how = s["how"].as_str().unwrap_or("");
@@ -7905,25 +8150,32 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
                     assert!(sd.get("text").is_some(), "{id}：seed[{}] 缺 text（空串也要显式给）", sd["rel"]);
                 }
             }
-            shots.push((id.to_string(), id.to_string(), s["args"].clone(), s["mcpKeys"].clone(), s["mcpEnvelope"].clone(), s["seed"].clone(), s["uriProduct"].clone()));
+            if let Some(rows) = s["seedUserTools"].as_array() {
+                for r in rows {
+                    assert!(!r["name"].as_str().unwrap_or("").trim().is_empty(), "{id}：seedUserTools 行缺 name＝插进册也没人认得出");
+                    assert!(r["script"].is_string(), "{id}：seedUserTools 行缺 script（册行带本体，指纹开打前现算）");
+                    assert!(r["manifest"].is_object(), "{id}：seedUserTools 行缺 manifest（runTool 的 params 判据吃它）");
+                }
+            }
+            shots.push((id.to_string(), id.to_string(), s["args"].clone(), s["mcpKeys"].clone(), s["mcpEnvelope"].clone(), s["seed"].clone(), s["uriProduct"].clone(), s["seedUserTools"].clone()));
             let mut tags: Vec<&str> = Vec::new();
             for v in s["variants"].as_array().unwrap_or(&Vec::new()) {
                 let tag = v["tag"].as_str().unwrap_or("");
                 assert!(!tag.trim().is_empty(), "{id}：variant 没带 `tag`＝报红时说不出是哪一发");
                 assert!(!tags.contains(&tag), "{id}：variant tag 重复（{tag}）＝两格证据混成一格");
                 tags.push(tag);
-                shots.push((id.to_string(), format!("{id}@{tag}"), v["args"].clone(), v["mcpKeys"].clone(), v["mcpEnvelope"].clone(), s["seed"].clone(), s["uriProduct"].clone()));
+                shots.push((id.to_string(), format!("{id}@{tag}"), v["args"].clone(), v["mcpKeys"].clone(), v["mcpEnvelope"].clone(), s["seed"].clone(), s["uriProduct"].clone(), s["seedUserTools"].clone()));
             }
         }
         // 名册里出现过的种子档并集：每一发开打前先全摘掉（案间⛔ 串味，上一发种下的不清＝后面撞同一颗文件）。
         let seed_rels: Vec<String> = shots.iter()
-            .filter_map(|(_, _, _, _, _, seed, _)| seed.as_array().cloned())
+            .filter_map(|(_, _, _, _, _, seed, _, _)| seed.as_array().cloned())
             .flatten()
             .filter_map(|sd| sd["rel"].as_str().map(String::from))
             .collect::<std::collections::BTreeSet<_>>()
             .into_iter().collect();
 
-        for (id, label, args, rec_keys, rec_env, seed, uri_product) in &shots {
+        for (id, label, args, rec_keys, rec_env, seed, uri_product, seed_ut) in &shots {
             for rel in &seed_rels { let _ = std::fs::remove_file(root.join(rel)); }
             if let Some(seeds) = seed.as_array() {
                 for sd in seeds {
@@ -7932,6 +8184,8 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
                     std::fs::write(&p, sd["text"].as_str().unwrap_or("")).unwrap();
                 }
             }
+            // user.* 一族的册行前提：直插进程册（与种子档同拍、⛔ 经安装链——安装是另一格的被测对象）
+            seed_user_tools_from(seed_ut);
             // R306／#193：桥上每一发统一走 FacesHost——读面那几颗与 FakeHost 同口径（只答审批），
             // 写面那颗（fs.writeTextFile）由它接进生产 `write_text_tool`（真写临时根）＝连闸与信封那一跳都在射程里。
             // 旧形那颗 `direct` 臂（直调本体再手过 `uri_form`）删＝两翼不同层的账已清，留在尺里就是没人走的死路。
@@ -8017,7 +8271,7 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
             let stale: Vec<&String> = keys.iter().filter(|k| !actual.iter().any(|a| a == *k)).collect();
             assert!(stale.is_empty(), "{id}：多颗名单里有颗已经不在回包了（该销账）：{stale:?}");
         }
-        assert!(shot >= 7, "真打的格数掉到 {shot}＝这把尺八成聋了（名册改窄要同批承认射程变小；现读＝五读面＋一写面＋一 probe 变体）");
+        assert!(shot >= 7, "真打的格数掉到 {shot}＝这把尺八成聋了（名册改窄要同批承认射程变小；名册现形由上面那颗射程对账现报，⛔ 在这句里抄颗数）");
         std::fs::remove_dir_all(&root).ok();
     }
 

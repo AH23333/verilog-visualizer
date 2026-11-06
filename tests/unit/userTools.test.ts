@@ -7,6 +7,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { validateManifest, scanForbidden, shapeMatch, UserToolReject } from '../../shared/userTools';
 import { installSessionTool, installProjectTool, loadProjectTools, rollbackProjectTool, uninstallProjectTool, lookupUserTool, runUserTool, uninstallUserTool, listUserTools, rollbackUserTool, __resetUserTools, UserToolFault, SELFTEST_MINI_GRAPH, type UserToolsFs } from '../../extension/src/userTools';
 import * as vm from 'node:vm';
@@ -111,6 +112,41 @@ describe('user.* P3-a（会话级自建工具）——校验族＋沙箱＋selfT
     expect(shapeMatch({ a: { b: 0 } }, { a: {} })).toBe('a.b');
     expect(shapeMatch({ a: [0] }, { a: [1, 2, 3] })).toBeNull();
     expect(shapeMatch({ a: 'x' }, { a: 1 })).toBe('a');
+  });
+
+  it('P3-e 成对夹具（parity）：shared/userToolsFixtures.json 三族案全吃——桌面 Rust 镜像吃同一颗（cargo userTools fixtures 格）', () => {
+    const fx = JSON.parse(readFileSync('shared/userToolsFixtures.json', 'utf8')) as {
+      manifestCases: Array<{ case: string; builtinIds?: string[]; manifest: unknown; expect: { ok?: boolean; reject?: string; messageContains?: string; name?: string } }>;
+      forbiddenCases: Array<{ case: string; script: string; expect: string }>;
+      shapeCases: Array<{ case: string; expectShape: unknown; actual: unknown; expect: string | null }>;
+    };
+    expect(fx.manifestCases.length, '夹具⛔ 空转').toBeGreaterThanOrEqual(8);
+    expect(fx.forbiddenCases.length).toBeGreaterThanOrEqual(8);
+    expect(fx.shapeCases.length).toBeGreaterThanOrEqual(5);
+    for (const c of fx.manifestCases) {
+      const run = () => validateManifest(c.manifest, c.builtinIds ?? BUILTIN);
+      if (c.expect.reject) {
+        let err: unknown;
+        try { run(); } catch (e) { err = e; }
+        expect(err, `${c.case}：该拒没拒`).toBeInstanceOf(UserToolReject);
+        expect((err as UserToolReject).code, c.case).toBe(c.expect.reject);
+        expect(String((err as Error).message), `${c.case}：人话关键片段`).toContain(c.expect.messageContains);
+      } else {
+        expect(run().name, c.case).toBe(c.expect.name);
+      }
+    }
+    for (const c of fx.forbiddenCases) {
+      let err: unknown;
+      try { scanForbidden(c.script); } catch (e) { err = e; }
+      if (c.expect === 'clean') expect(err, `${c.case}：干净脚本被误杀`).toBeUndefined();
+      else {
+        expect(err, `${c.case}：禁词没咬着`).toBeInstanceOf(UserToolReject);
+        expect(String((err as Error).message), c.case).toContain(c.expect.slice(4).replace('[', ''));
+      }
+    }
+    for (const c of fx.shapeCases) {
+      expect(shapeMatch(c.expectShape, c.actual), c.case).toBe(c.expect);
+    }
   });
 });
 

@@ -27,6 +27,11 @@ notify = "7"
 # 0-8 点（UTC+8）「今天的账」永远不存在（r338 真机闸当晚咬出）；chrono 0.4 已在 lock（tauri 传递），
 # default-features 关掉只留 clock。ts 字段保持 UTC ISO 瞬时（语义不变，只有档名日期换本地）。
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
+# #13 P3-e（用户拍板 A 路）：桌面壳 user.* 沙箱＝rquickjs（QuickJS）——⛔ 手搓沙箱。钉 0.8.1＝rust-version 1.77
+# 不动（0.14 要 rustc 1.87＝MSRV 政策面，开工前读数那批实测过：四件套帽/中断器全在、while(1) 可杀）。
+rquickjs = "0.8.1"
+# sha2＝user.* 的 sha256 账（脚本指纹：install/run/审批卡/审计 note 同一家）。已在 lock（tauri 传递），提直零新下载。
+sha2 = "0.10"
 # 批次 C1：全文搜索的匹配引擎。选型 why＝**线性时间保证**：regex crate 是 Thompson NFA
 # （匹配时间对正文长度线性），用户输入的正则⛔ 可能被扔给回溯型引擎——`(a+)+b` 那族灾难性
 # 回溯在这台机器上构造性不存在（search.rs 头注的三道防线之首）。已在 Cargo.lock 传递依赖

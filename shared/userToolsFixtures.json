@@ -1,0 +1,39 @@
+{
+  "_说明": "#13 P3-e：user.* 判定件的两壳成对夹具（正本逻辑＝shared/userTools.ts；桌面镜像＝src-tauri/src/userTools.rs）。vitest（tests/unit/userTools.test.ts 的 parity 格）与 cargo（userTools.rs 的 fixtures 格）同吃——改一边不改另一边＝那一边当场红。messageContains＝拒单人话的关键片段（两壳逐字同），⛔ 整句（修辞各自漂移）。",
+  "manifestCases": [
+    { "case": "合法最小颗", "manifest": { "name": "netcount", "title": "数 net", "version": "v1.0.0", "inputSchema": { "type": "object" }, "returns": "{ok,nets}", "selfTest": { "input": {}, "expectShape": { "ok": true } } }, "expect": { "ok": true, "name": "netcount", "version": "v1.0.0" } },
+    { "case": "缺 selfTest", "manifest": { "name": "netcount", "title": "数 net", "version": "v1.0.0", "inputSchema": {}, "returns": "{ok}" }, "expect": { "reject": "SCHEMA_INVALID", "messageContains": "缺「selfTest」" } },
+    { "case": "perm 写面", "manifest": { "name": "netcount", "title": "数 net", "version": "v1.0.0", "inputSchema": {}, "returns": "{ok}", "perm": "write", "selfTest": { "input": {}, "expectShape": {} } }, "expect": { "reject": "SCHEMA_INVALID", "messageContains": "永远没有写面" } },
+    { "case": "撞内置名（大小写变体）", "builtinIds": ["graph.read"], "manifest": { "name": "Graph.Read", "title": "t", "version": "v1.0.0", "inputSchema": {}, "returns": "{ok}", "selfTest": { "input": {}, "expectShape": {} } }, "expect": { "reject": "SCHEMA_INVALID", "messageContains": "撞内置" } },
+    { "case": "user. 前缀双写", "manifest": { "name": "user.netcount", "title": "t", "version": "v1.0.0", "inputSchema": {}, "returns": "{ok}", "selfTest": { "input": {}, "expectShape": {} } }, "expect": { "reject": "SCHEMA_INVALID", "messageContains": "双写" } },
+    { "case": "词表外键", "manifest": { "name": "netcount", "title": "t", "version": "v1.0.0", "inputSchema": {}, "returns": "{ok}", "selfTest": { "input": {}, "expectShape": {} }, "extra": 1 }, "expect": { "reject": "SCHEMA_INVALID", "messageContains": "词表外键" } },
+    { "case": "version 两段", "manifest": { "name": "netcount", "title": "t", "version": "1.0", "inputSchema": {}, "returns": "{ok}", "selfTest": { "input": {}, "expectShape": {} } }, "expect": { "reject": "SCHEMA_INVALID", "messageContains": "semver" } },
+    { "case": "撞保留前缀（无点也算：graphite 撞 graph）", "manifest": { "name": "graphite", "title": "t", "version": "v1.0.0", "inputSchema": {}, "returns": "{ok}", "selfTest": { "input": {}, "expectShape": {} } }, "expect": { "reject": "SCHEMA_INVALID", "messageContains": "撞保留前缀" } },
+    { "case": "title 空", "manifest": { "name": "netcount", "title": "", "version": "v1.0.0", "inputSchema": {}, "returns": "{ok}", "selfTest": { "input": {}, "expectShape": {} } }, "expect": { "reject": "SCHEMA_INVALID", "messageContains": "title" } },
+    { "case": "returns 空", "manifest": { "name": "netcount", "title": "t", "version": "v1.0.0", "inputSchema": {}, "returns": "", "selfTest": { "input": {}, "expectShape": {} } }, "expect": { "reject": "SCHEMA_INVALID", "messageContains": "returns" } },
+    { "case": "expectShape 非对象", "manifest": { "name": "netcount", "title": "t", "version": "v1.0.0", "inputSchema": {}, "returns": "{ok}", "selfTest": { "input": {}, "expectShape": 42 } }, "expect": { "reject": "SCHEMA_INVALID", "messageContains": "expectShape" } }
+  ],
+  "forbiddenCases": [
+    { "case": "require", "script": "export function run(){ return require('fs'); }", "expect": "hit:require" },
+    { "case": "constructor 链", "script": "export function run(){ return this.constructor.constructor('return 1')(); }", "expect": "hit:.constructor" },
+    { "case": "constructor[", "script": "export function run(){ return constructor['x']; }", "expect": "hit:constructor[" },
+    { "case": "globalThis", "script": "export function run(){ return globalThis.process; }", "expect": "hit:globalThis" },
+    { "case": "import(", "script": "export function run(){ return import('fs'); }", "expect": "hit:import" },
+    { "case": "fetch", "script": "export function run(){ return fetch('http://x'); }", "expect": "hit:fetch" },
+    { "case": "eval", "script": "export function run(){ return eval('1'); }", "expect": "hit:eval" },
+    { "case": "__proto__", "script": "export function run(){ return ({}).__proto__; }", "expect": "hit:__proto__" },
+    { "case": "Function(", "script": "export function run(){ return Function('return 1')(); }", "expect": "hit:Function(" },
+    { "case": "干净分析脚本", "script": "export function run(input) { const nets = (input.graph && input.graph.nets) || []; return { ok: true, nets: nets.length, echo: (input.params && input.params.echo) || null }; }", "expect": "clean" },
+    { "case": "注释里带禁词也命中（扫描是闸不剥注释——宁误杀，⛔ 词法器）", "script": "export function run(){ /* the process of counting */ return { ok: true }; }", "expect": "hit:process" }
+  ],
+  "shapeCases": [
+    { "case": "值不比（同型即过）", "expectShape": { "ok": true, "nets": 0 }, "actual": { "ok": false, "nets": 42 }, "expect": null },
+    { "case": "null 与串是两族（类型相等才过——null 不是万能占位）", "expectShape": { "echo": null }, "actual": { "echo": "x" }, "expect": "echo" },
+    { "case": "嵌套缺键报点路径", "expectShape": { "a": { "b": 0 } }, "actual": { "a": {} }, "expect": "a.b" },
+    { "case": "数组比首元素", "expectShape": { "a": [0] }, "actual": { "a": [1, 2, 3] }, "expect": null },
+    { "case": "空数组样例只吃类型", "expectShape": { "a": [] }, "actual": { "a": [] }, "expect": null },
+    { "case": "actual 空数组＝比不出首元素也算过（只吃类型）", "expectShape": { "a": [0] }, "actual": { "a": [] }, "expect": null },
+    { "case": "类型分家报键", "expectShape": { "a": "x" }, "actual": { "a": 1 }, "expect": "a" },
+    { "case": "根类型分家", "expectShape": { "ok": true }, "actual": null, "expect": "(根)" }
+  ]
+}

@@ -497,7 +497,8 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
       // R250／#176：T3 逃生舱 sys.exec（契约 sideEffects=process、mcp 面在册）——旧册漏它是因为它当时是
       // 注册表**末条目**（`},];` 让上面那把条目切片正则收不到末条，2026-11-04 读面收敛时把末条终止符
       // 改成 `},\n];`＝末条目从此进切片，这颗陈旧漏登当场显形）。
-      'sys.exec'];
+      // #13 P3-e：user.* 写面三颗（installTool/rollbackTool/uninstallTool——自建工具机制上桌）。
+      'sys.exec', 'user.installTool', 'user.rollbackTool', 'user.uninstallTool'];
     // 条目切片（首版整档 matchAll 跨条目误吃——sys.listTools 的"最近 requires_approval:true"是邻条的，假红实录）
     const entries = [...rs.matchAll(/id: "([a-z]+\.[A-Za-z]+)"([\s\S]*?)(?=\n    DesktopTool \{|\n\];)/g)];
     expect(entries.length, '条目切片抽不到＝这把尺瞎').toBeGreaterThanOrEqual(8);
