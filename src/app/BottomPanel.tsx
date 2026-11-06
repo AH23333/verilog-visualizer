@@ -26,11 +26,14 @@ import { requestIdeOpen } from './ideBus';
 import { snapshotConfigProblems, subscribeConfigProblems, type ConfigProblemRow } from './configProblems';   // R417·源②：配置档告警活账
 // B14：问题面板视图层真源（统一行形/过滤/分组/过滤态 store——⛔ 本组件里再养第二份判据）。
 import {
-  filterRows, groupRowsByFile, countBySeverity, snapshotProblemsView, subscribeProblemsView,
-  setProblemsQuery, toggleProblemsSeverity, toggleProblemsGroup, type PanelRow,
+  filterRows, groupRows, countBySeverity, snapshotProblemsView, subscribeProblemsView,
+  setProblemsQuery, toggleProblemsSeverity, toggleProblemsGroup, setProblemsGroupMode, rowClipboardText, type PanelRow,
 } from './problemsView';
 // B23：输出查找（命中扫描/切片/活动序号算子住 outputSearch.ts——⛔ tsx 里手写 indexOf 循环）。
 import { findHits, splitByHits, clampActiveHit, stepActiveHit } from './outputSearch';
+// B40：问题行复制——写板复用 ExplorerOps 同一颗（B5a/B30 先例，⛔ 第二份写法）。
+import { copyText } from './ExplorerOps';
+import { showNotice } from './notice';
 // B31：输出自动跟尾（钉尾判据住 outputFollow.ts——⛔ tsx 里手写几何）。
 import { isAtTail, shouldFollowOnUpdate } from './outputFollow';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
@@ -126,7 +129,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
   ];
   const counts = countBySeverity(allRows);                       // 过滤前总数（severity 钮念的数）
   const filtered = filterRows(allRows, view.query, view.showErrors, view.showWarnings);
-  const groups = groupRowsByFile(filtered);
+  const groups = groupRows(filtered, view.groupMode);            // B41：模态分流（⛔ 组件里再写 if）
   // B23：输出查找派生（渲染期现算——⛔ 第二颗 state 存 hits；咬帽＝计数说破）。
   const outLog = snap?.log ?? '';
   const outFound = tab === 'output' ? findHits(outLog, outQuery) : { hits: [], truncated: false };
@@ -197,6 +200,17 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 aria-pressed={view.showWarnings}
                 onClick={() => toggleProblemsSeverity('warning')}>
                 <span className="codicon codicon-warning" />{counts.warnings}
+              </button>
+              {/* B41：分组模态钮（VS Code Problems「Group by Severity」面——按文件/按严重度两档翻面；
+                  模态住 problemsView 会话 store〔同 query 一档⛔ 记档〕）。 */}
+              <button
+                className={'vv-bp-filter-sev' + (view.groupMode === 'severity' ? ' vv-bp-filter-sev-on' : '')}
+                data-workbench-problems-groupmode
+                title={view.groupMode === 'severity' ? t('分组：按严重度（点击切回按文件）') : t('分组：按文件（点击切到按严重度）')}
+                aria-label={view.groupMode === 'severity' ? t('分组：按严重度（点击切回按文件）') : t('分组：按文件（点击切到按严重度）')}
+                aria-pressed={view.groupMode === 'severity'}
+                onClick={() => setProblemsGroupMode(view.groupMode === 'severity' ? 'file' : 'severity')}>
+                <span className="codicon codicon-list-tree" />
               </button>
             </div>
           )}
@@ -274,14 +288,16 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
             <ol className="vv-bp-list" data-workbench-panel-list>
               {groups.map((g) => {
                 const collapsed = view.collapsed.has(g.path);
+                // B41：severity 模态的组头分流（path 键位借放 severity id——图标与词面认它，⛔ 当文件名渲染）。
+                const sevHead = view.groupMode === 'severity' ? (g.path === 'error' ? 'error' : 'warning') : null;
                 return (
                   <li key={g.path} className="vv-bp-group" data-workbench-panel-group>
                     <button type="button" className="vv-bp-group-head" data-workbench-panel-group-head
                       aria-expanded={!collapsed}
                       onClick={() => toggleProblemsGroup(g.path)}>
                       <span className={'ide-chevron' + (collapsed ? '' : ' ide-chevron-open')}><span className="codicon codicon-chevron-right" /></span>
-                      <span className="codicon codicon-file" />
-                      <span className="vv-bp-group-path">{g.path}</span>
+                      <span className={'codicon ' + (sevHead === null ? 'codicon-file' : sevHead === 'error' ? 'codicon-error' : 'codicon-warning')} />
+                      <span className="vv-bp-group-path">{sevHead === 'error' ? t('错误') : sevHead === 'warning' ? t('警告') : g.path}</span>
                       <span className="vv-bp-group-count">{g.rows.length}</span>
                     </button>
                     {!collapsed && (
@@ -295,6 +311,16 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                             <span className={'codicon ' + (r.severity === 'error' ? 'codicon-error' : 'codicon-warning')} />
                             <span className="vv-bp-file">{r.line === null ? '' : `${r.line}`}</span>
                             <span className="vv-bp-msg">{r.message}</span>
+                            {/* B40：行复制（VS Code Problems「Copy」的 hover 面——B30 复制钮同形；
+                                止冒泡＝行点击跳源码不被抢〔⛔ 复制变跳行〕；失败照实说⛔ 装成功）。 */}
+                            <button type="button" className="vv-bp-row-copy" data-workbench-problem-copy
+                              title={t('复制这条问题')} aria-label={t('复制这条问题')}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void copyText(rowClipboardText(r)).catch((err) => showNotice(t('没能写进剪贴板：') + why(err), { severity: 'error' }));
+                              }}>
+                              <span className="codicon codicon-copy" />
+                            </button>
                           </li>
                         ))}
                       </ol>

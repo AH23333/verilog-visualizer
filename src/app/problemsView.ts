@@ -15,6 +15,8 @@
  *   · severity 钮的计数＝**过滤前**总数（VS Code 同款：数字告诉你「面板里一共多少」，不是「滤完剩多少」）。
  */
 
+import { t } from '../i18n';   // editorActions/editorPrefs 同款：纯逻辑直用 t（severity 词面同步）
+
 /** 统一行形（两族数据源折进同一颗——分组/过滤只认它）。 */
 export interface PanelRow {
   path: string;
@@ -35,6 +37,13 @@ export function filterRows(rows: readonly PanelRow[], query: string, showErrors:
     if (!q) return true;
     return r.path.toLowerCase().includes(q) || r.message.toLowerCase().includes(q);
   });
+}
+
+/** B40：行复制文本（VS Code Problems「Copy」的单条形——[severity] path:line message；
+ *  line null＝不带行尾（⛔ 编 ':?'）；severity 词走 t()〔en 档词面同步〕）。 */
+export function rowClipboardText(r: PanelRow): string {
+  const sev = r.severity === 'error' ? t('错误') : t('警告');
+  return `[${sev}] ${r.path}${r.line !== null ? `:${r.line}` : ''} ${r.message}`;
 }
 
 /** 一组（path＋组内行——组内序＝滤后原序）。 */
@@ -67,6 +76,28 @@ export function countBySeverity(rows: readonly PanelRow[]): { errors: number; wa
   return { errors, warnings };
 }
 
+/* ── B41：分组模态（VS Code Problems 的 Group by Severity 面） ── */
+
+/** 分组模态（'file'＝按文件〔缺省〕／'severity'＝按严重度）。 */
+export type GroupMode = 'file' | 'severity';
+
+/** 按严重度聚（错误在前〔VS Code 同款〕；组内序＝滤后原序；空档不产组——⛔ 摆空组头）。
+ *  组 path 借用 PanelGroup 的键位放 severity id（'error'/'warning'——渲染侧认这颗分流图标与词面）。 */
+export function groupRowsBySeverity(rows: readonly PanelRow[]): PanelGroup[] {
+  const errors: PanelRow[] = [];
+  const warnings: PanelRow[] = [];
+  for (const r of rows) (r.severity === 'error' ? errors : warnings).push(r);
+  const out: PanelGroup[] = [];
+  if (errors.length > 0) out.push({ path: 'error', rows: errors });
+  if (warnings.length > 0) out.push({ path: 'warning', rows: warnings });
+  return out;
+}
+
+/** 分组主人口（模态分流——BottomPanel 只调这颗，⛔ 组件里再写 if）。 */
+export function groupRows(rows: readonly PanelRow[], mode: GroupMode): PanelGroup[] {
+  return mode === 'severity' ? groupRowsBySeverity(rows) : groupRowsByFile(rows);
+}
+
 /* ── 面板过滤态 store（模块级——跨挂载保持，configProblems 同款 snapshot/subscribe 形） ── */
 
 export interface ProblemsViewState {
@@ -75,9 +106,11 @@ export interface ProblemsViewState {
   showWarnings: boolean;
   /** 折叠的组（path 集——⛔ 记档，见档头）。 */
   collapsed: ReadonlySet<string>;
+  /** B41：分组模态（会话态——同 query/severity 开关一档，⛔ 记档）。 */
+  groupMode: GroupMode;
 }
 
-let state: ProblemsViewState = { query: '', showErrors: true, showWarnings: true, collapsed: new Set<string>() };
+let state: ProblemsViewState = { query: '', showErrors: true, showWarnings: true, collapsed: new Set<string>(), groupMode: 'file' };
 const listeners = new Set<() => void>();
 
 const emit = (): void => { for (const l of listeners) l(); };
@@ -113,7 +146,13 @@ export function toggleProblemsGroup(path: string): void {
   emit();
 }
 
+/** B41：换分组模态（换代——⛔ 就地改）。 */
+export function setProblemsGroupMode(mode: GroupMode): void {
+  state = { ...state, groupMode: mode };
+  emit();
+}
+
 /** 测试面：复位（⛔ 生产路径调用）。 */
 export function resetProblemsViewForTest(): void {
-  state = { query: '', showErrors: true, showWarnings: true, collapsed: new Set<string>() };
+  state = { query: '', showErrors: true, showWarnings: true, collapsed: new Set<string>(), groupMode: 'file' };
 }

@@ -904,3 +904,8 @@
 
 /* ── B32：预览 tab 斜体（VS Code preview editor 同款——转正摘 class 回正） ── */
 .vv-tab-preview .dv-default-tab { font-style: italic; }
+
+/* ── B40：问题行复制钮（hover 显——B30 复制钮同形；margin-left:auto 把钮推到行尾） ── */
+.vv-bp-row-copy { margin-left: auto; flex: none; display: inline-flex; align-items: center; padding: 1px 3px; background: transparent; border: none; border-radius: 3px; color: var(--ide-chrome-muted); cursor: pointer; opacity: 0; }
+.vv-bp-row:hover .vv-bp-row-copy, .vv-bp-row-copy:focus-visible { opacity: 1; }
+.vv-bp-row-copy:hover { color: var(--ide-chrome-fg); background: var(--ide-list-hover); }
