@@ -38,7 +38,7 @@ export async function loadUserToolsAtStartup(root: string, log: (line: string) =
 }
 import { broadcastBindingsChanged, projectRoot, vscodeFs } from './dispatch';
 import { ProjectStore, sanitizeRel } from './projectStore';
-import { rootRel, isVerilogPath } from './verilogDomain';
+import { rootRel, isVerilogPath, SOURCE_READ_CAP_BYTES } from './verilogDomain';
 import {
   getAllBindings, setBindingInDir, collectInstanceHits, collectInstanceHitsFull, completeFromHits,
   materializeBindings, togglePartRole, getCircuitsSet, pathRel, META_FILE,
@@ -1253,7 +1253,7 @@ registerTool({
       }
       // 错误契约 v2（R160 四-4）：过大拒读＝调用方问题不是工具炸——收编 TOO_LARGE 码（旧版裸 Error 会被
       //   执行器折成 HANDLER_ERROR，把"你塞了颗 5MB 的"读成"工具内部故障"，归责反向）。
-      if (st.size > 2 * 1024 * 1024) {
+      if (st.size > SOURCE_READ_CAP_BYTES) {   // 2026-11-07 反向自证扫查收获：旧形这里是一颗**字面抄本**（主人一改它静默漂）
         throw new ToolError('TOO_LARGE',
           `[API_TOO_LARGE] 文件过大（${st.size}B > 2MB）：⛔ 整读`, '',
           '按段/专用工具读：.v/.djs 语义看 res.parseFile（自带 256KB 帽截标），其余 res.listProject 定位后换小目标');

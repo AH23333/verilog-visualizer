@@ -15,6 +15,7 @@
 // ============================================================================
 import * as vscode from 'vscode';
 import { KEEP_SNAPSHOTS, SNAP_DIR_SEGMENTS, SNAPSHOT_INDEX_NAME } from '../../shared/rollbackFacts';
+import { SOURCE_READ_CAP_BYTES } from '../../shared/verilogDomain';
 
 const enc = new TextEncoder();
 
@@ -108,7 +109,7 @@ export async function collectDeleteSnapshot(target: vscode.Uri, rel: string[]): 
       }
       return null;
     }
-    if (st!.size > 2 * 1024 * 1024) return `「${segs.join('/')}」超过 2MB 帽（${st!.size}B）——读帽同值，快照不留它`;
+    if (st!.size > SOURCE_READ_CAP_BYTES) return `「${segs.join('/')}」超过 2MB 帽（${st!.size}B）——读帽同值（一颗主人），快照不留它`;
     let bytes: Uint8Array;
     try { bytes = await vscode.workspace.fs.readFile(uri); } catch { return `「${segs.join('/')}」读不动（readFile 失败）`; }
     // 二进制探针：前 8KB 见 NUL＝不当文本读（readAnyText 同判据；快照网是文本账，二进制留它没意义）
