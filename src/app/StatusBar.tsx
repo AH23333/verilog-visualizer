@@ -17,6 +17,10 @@ import { gotoLineInteractive } from './gotoLine';
 import { langLabel, pickLanguageInteractive, pickTabSizeInteractive } from './editorPrefs';
 import { snapshotConfigProblems, subscribeConfigProblems, type ConfigProblemRow } from './configProblems';
 import { narrowProblems, type PanelProblem } from './BottomPanel';
+import {
+  subscribeNoticeHistory, getNoticeHistory, unseenNoticeCount,
+  markNoticesSeen, clearAllNotices,
+} from './noticeService';
 
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（IdeShell why 同款主人——裁长度⛔ 把栏撑破）。 */
 const why = (e: unknown): string => String((e as Error)?.message || e).slice(0, 160);
@@ -103,5 +107,65 @@ export function StatusTabSize() {
       onClick={() => { void pickTabSizeInteractive(); }}>
       {t('空格：{n}', { n: size })}
     </button>
+  );
+}
+
+/** 历史行时间戳（HH:MM:SS——纯函数上提给单测）。 */
+export function formatClock(at: number): string {
+  const d = new Date(at);
+  const p = (n: number): string => String(n).padStart(2, '0');
+  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+/** B7a：通知中心铃铛（VS Code 状态栏末颗）——徽章＝未读颗数；开盖＝全部已读（markNoticesSeen）。
+ *  面板＝历史面（noticeService 历史快照——visible 队列自退/被挤不影响它，「错过什么了」的查账处）；
+ *  全部清除＝clearAllNotices（可见＋历史＋水位一把清）；点外/Esc 关（TitleBar 菜单同款纪律）。 */
+export function StatusBell() {
+  const [, bump] = useReducer((n: number) => n + 1, 0);
+  const [open, setOpen] = useState(false);
+  useEffect(() => subscribeNoticeHistory(bump), []);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') setOpen(false); };
+    const onClick = (e: MouseEvent): void => {
+      if (!((e.target as HTMLElement | null)?.closest?.('[data-workbench-notice-wrap]'))) setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('click', onClick);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('click', onClick); };
+  }, [open]);
+  const unseen = unseenNoticeCount();
+  const rows = getNoticeHistory();
+  return (
+    <span className="ide-status-bell-wrap" data-workbench-notice-wrap>
+      <button type="button" className="ide-status-item ide-status-bell" data-workbench-status-bell
+        title={t('通知')} aria-label={t('通知')} aria-expanded={open}
+        onClick={() => setOpen((v) => { const next = !v; if (next) markNoticesSeen(); return next; })}>
+        <span className="codicon codicon-bell" />
+        {unseen > 0 && <span className="ide-status-bell-badge" data-workbench-status-bell-badge>{unseen}</span>}
+      </button>
+      {open && (
+        <div className="ide-notice-center" data-workbench-notice-center role="dialog" aria-label={t('通知')}>
+          <div className="ide-notice-center-head">
+            <span>{t('通知')}</span>
+            <button type="button" className="ide-notice-clear" data-workbench-notice-clear
+              onClick={() => clearAllNotices()}>{t('全部清除')}</button>
+          </div>
+          {rows.length === 0
+            ? <p className="ide-notice-empty" data-workbench-notice-empty>{t('没有通知。')}</p>
+            : (
+              <ol className="ide-notice-list" data-workbench-notice-list>
+                {rows.map((r) => (
+                  <li key={r.id} className="ide-notice-row" data-workbench-notice-row>
+                    <span className={'codicon ' + (r.severity === 'error' ? 'codicon-error' : r.severity === 'warn' ? 'codicon-warning' : 'codicon-info')} />
+                    <span className="ide-notice-text">{r.text}</span>
+                    <span className="ide-notice-time">{formatClock(r.at)}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+        </div>
+      )}
+    </span>
   );
 }

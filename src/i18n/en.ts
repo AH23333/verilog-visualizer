@@ -1088,6 +1088,11 @@ export const EN: Record<string, string> = {
   '没能列出这层目录：': 'Could not list this folder: ',
   '这层还有更多（宿主清单帽咬着）——输入可过滤': 'More items below (host list cap) — type to filter',
 
+  // ===== UI 拉齐批 B7a：通知中心（铃铛＋历史面板） =====
+  '通知': 'Notifications',
+  '全部清除': 'Clear All',
+  '没有通知。': 'No notifications.',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

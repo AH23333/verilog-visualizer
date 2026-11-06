@@ -298,6 +298,36 @@
 }
 .ide-status-item:hover { background: var(--ide-status-hover, rgba(255, 255, 255, 0.12)); }
 
+/* ── B7a：通知中心（铃铛＋上开面板） ── */
+.ide-status-bell-wrap { position: relative; display: inline-flex; }
+.ide-status-bell { position: relative; }
+.ide-status-bell-badge {
+  position: absolute; top: 2px; right: 2px; min-width: 12px; height: 12px; padding: 0 3px;
+  border-radius: 8px; background: var(--ide-accent, #0e639c); color: #fff;
+  font-size: 9px; font-weight: 600; line-height: 12px; text-align: center; pointer-events: none;
+}
+.ide-notice-center {
+  position: absolute; right: 0; bottom: 26px; z-index: 60; width: 340px; max-height: 320px;
+  display: flex; flex-direction: column;
+  background: var(--ide-chrome, #12151c); border: 1px solid var(--ide-border, #2c313c);
+  border-radius: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); overflow: hidden;
+}
+.ide-notice-center-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 10px; border-bottom: 1px solid var(--ide-border, #2c313c); font-size: 12px;
+}
+.ide-notice-clear {
+  background: none; border: none; color: var(--ide-accent, #4daafc); cursor: pointer;
+  font-family: inherit; font-size: 12px; font-weight: inherit; padding: 0 4px;
+}
+.ide-notice-clear:hover { text-decoration: underline; }
+.ide-notice-list { list-style: none; margin: 0; padding: 4px 0; overflow-y: auto; }
+.ide-notice-row { display: flex; align-items: flex-start; gap: 6px; padding: 4px 10px; font-size: 12px; }
+.ide-notice-row .codicon { flex: none; margin-top: 1px; }
+.ide-notice-text { flex: 1; min-width: 0; white-space: pre-line; word-break: break-word; }
+.ide-notice-time { flex: none; color: var(--ide-chrome-muted); font-size: 11px; }
+.ide-notice-empty { padding: 12px; margin: 0; color: var(--ide-chrome-muted); font-size: 12px; text-align: center; }
+
 /* ── B5b：空编辑区引导层（VS Code watermark 形——居中・dim・键帽 chip） ── */
 .ide-editor-empty {
   position: absolute; inset: 0; z-index: 5;

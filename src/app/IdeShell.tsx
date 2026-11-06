@@ -31,7 +31,7 @@ import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoic
 // 活动格订阅记 id；台账本体住 workbenchFocus.ts，⛔ React state 第二颗）。
 import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus } from './workbenchFocus';
 // UI 拉齐批 B1：状态栏读数件簇（Ln/Col——本壳只摆位）＋转到行流程（命令与状态栏共用一颗）。
-import { StatusCursor, StatusProblems, StatusLanguage, StatusTabSize } from './StatusBar';
+import { StatusCursor, StatusProblems, StatusLanguage, StatusTabSize, StatusBell } from './StatusBar';
 import { gotoLineInteractive } from './gotoLine';
 // UI 拉齐批 B2b/B2c：语言模式（按文件记覆盖）＋缩进宽度（全局缺省）——流程住 editorPrefs.ts，
 // 建格/改名时的铺回也在那读档（⛔ 壳里再手写第二份覆盖真相）。
@@ -1724,6 +1724,8 @@ export default function IdeShell() {
               职责相抵；帽话由节尾诚实注说破（R368 现成）。null＝两桥还没答＝⛔ 报 0 充「盘过了」，
               盘点中那张脸自己说（失败脸由 sideErr 说、落底 EMPTY 的 total 0 才是真 0）。活证＝r369 [s3]。 */}
           <span data-workbench-status-counts>{(sources === null || docs === null) ? t('正在盘点工程清单…') : t('{n} 份源码 · {m} 份文档', { n: sources.total, m: docs.total })}</span>
+          {/* B7a：通知中心铃铛（VS Code 状态栏末颗——徽章＝未读，开盖＝历史面板）——件簇住 StatusBar.tsx。 */}
+          <StatusBell />
         </div>
       </footer>
       {/* 批次 A2：设置面——settings.open〔Mod+,〕／活动栏齿轮／「文件」菜单三路同一颗 settingsOpen。

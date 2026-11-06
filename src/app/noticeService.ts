@@ -96,6 +96,57 @@ export function getActiveNotices(): readonly NoticeSnapshot[] {
   return snapshot;
 }
 
+// ── B7a：通知中心（历史面＝状态栏铃铛面板的真源） ──────────────────────────
+/** 历史行（visible 队列自退/被挤/被关都不影响它——「我刚才错过什么了」的查账处）。 */
+export interface NoticeHistoryEntry { id: number; text: string; severity: NoticeSeverity; at: number }
+const HISTORY_CAP = 50;
+const history: NoticeHistoryEntry[] = [];
+let historySnapshot: readonly NoticeHistoryEntry[] = [];
+const historyListeners = new Set<() => void>();
+/** 已读水位（未读＝seq−seenSeq；开盖＝markNoticesSeen——VS Code 铃铛徽章同款）。 */
+let seenSeq = 0;
+
+function rebuildHistory(): void {
+  historySnapshot = history.slice().reverse();   // 面板自上而下＝新→旧
+}
+function notifyHistory(): void {
+  for (const l of historyListeners) l();
+}
+/** 只在**新颗**入账（同文案重入＝同一颗重计时，历史不堆第二行——N2 去重同族口径）。 */
+function recordHistory(text: string, severity: NoticeSeverity): void {
+  history.push({ id: seq, text, severity, at: Date.now() });
+  if (history.length > HISTORY_CAP) history.splice(0, history.length - HISTORY_CAP);
+  rebuildHistory();
+  notifyHistory();
+}
+/** 订阅历史面（铃铛徽章与面板的刷新拍）；交回退订闭包。 */
+export function subscribeNoticeHistory(l: () => void): () => void {
+  historyListeners.add(l);
+  return () => { historyListeners.delete(l); };
+}
+/** 历史快照（新→旧，稳定引用）。 */
+export function getNoticeHistory(): readonly NoticeHistoryEntry[] {
+  return historySnapshot;
+}
+/** 未读颗数（徽章读数）。 */
+export function unseenNoticeCount(): number {
+  return Math.max(0, seq - seenSeq);
+}
+/** 开盖＝全部已读（徽章清零）。 */
+export function markNoticesSeen(): void {
+  seenSeq = seq;
+  notifyHistory();
+}
+/** 全部清除＝可见队列全撤＋历史清空＋已读水位拉满（VS Code「Clear All Notifications」同款——
+ *  ⛔ 清历史留着可见 toast 装没发生）。 */
+export function clearAllNotices(): void {
+  for (const e of [...entries]) dismissNotice(e.id);
+  history.length = 0;
+  rebuildHistory();
+  seenSeq = seq;
+  notifyHistory();
+}
+
 /** 撤掉一颗（已不在＝no-op）：出队 → 通知 → resolve closed（顺序照 quickInput.finishRequest）。 */
 export function dismissNotice(id: number): void {
   const i = entries.findIndex((e) => e.id === id);
@@ -141,6 +192,7 @@ export function showNotice(text: string, options: NoticeOptions = {}): NoticeHan
     resolveClosed,
   };
   entries.push(entry);
+  recordHistory(text, severity);   // B7a：新颗入账（历史面——visible 队列之外的那本账）
   // 审查 P3：挤帽⛔ 不分 sticky——批次⑩接的「失败→重试」action 臂全靠 sticky 保住按钮，
   // 瞬时连发 5+ 条普通 toast 就把重试入口无声挤走。优先挤最旧的非 sticky（timer!==null）；
   // 全队都是 sticky 才挤最旧那颗（那是真没处放了——sticky 本就要求用户亲手关）。
