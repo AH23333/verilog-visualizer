@@ -355,6 +355,19 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     const inside = await line({ id: 33, tool: 'fs.duplicateFile', args: { uri: 'D:/p/top.v' } });
     expect(inside.ok, '工程内合法调用被误伤').toBe(true);
   });
+  it('D1③ 兜底臂（反向自证扫查 2026-11-07 收获）：isOwnUi 豁免审批弹窗后，ask 档工程外直调由 handler 内 argUriScoped 拒 BAD_ARGS——这条臂此前 vitest 域零格（approvalWhen 主路遮蔽）', async () => {
+    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    vscode.seedText('D:/other/docs/note.md', 'hello');
+    // ask 档（缺省）：自家 UI 直调＝审批豁免（approvalWhen 不弹），兜底臂必须接住
+    const denied = await executeTool(ctx() as any, CALLER_UI, 'fs.duplicateFile', { uri: 'D:/other/docs/note.md' })
+      .then(() => null, (e: unknown) => e);
+    expect(denied, 'ask 档自家 UI 工程外直调竟放行＝兜底臂断了（approvalWhen 豁免后无人守门）').toMatchObject({ code: 'BAD_ARGS' });
+    expect(String((denied as { message?: string }).message), '拒单要念工程外与档位').toContain('工程外');
+    // auto 档对照：同 caller 同路径放行——拒的是 ask 档，不是这颗路径/这个身份
+    vscode.state.configValues['verilogViz.mcp.allowOutsideProject'] = 'auto';
+    const out = await executeTool(ctx() as any, CALLER_UI, 'fs.duplicateFile', { uri: 'D:/other/docs/note.md' }) as Record<string, unknown>;
+    expect(out?.ok, 'auto 档自家 UI 工程外直调被拒＝兜底臂咬错档').toBe(true);
+  });
 });
 
 describe('R267／#184：发进包里的那颗桥，对"读不懂的一行"必须说话（旧形＝catch{continue}・客户端干等到自己的超时）', () => {
