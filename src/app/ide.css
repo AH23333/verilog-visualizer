@@ -298,6 +298,23 @@
 }
 .ide-status-item:hover { background: var(--ide-status-hover, rgba(255, 255, 255, 0.12)); }
 
+/* ── B5b：空编辑区引导层（VS Code watermark 形——居中・dim・键帽 chip） ── */
+.ide-editor-empty {
+  position: absolute; inset: 0; z-index: 5;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  color: var(--ide-fg-dim, #8b949e); pointer-events: none; user-select: none;
+}
+.ide-editor-empty-row {
+  display: flex; align-items: center; gap: 10px; pointer-events: auto;
+  background: none; border: none; color: inherit; cursor: pointer;
+  font-family: inherit; font-size: 13px; padding: 2px 6px; border-radius: 4px;
+}
+.ide-editor-empty-row:hover { color: var(--ide-chrome-fg, #d8dee9); background: rgba(255, 255, 255, 0.06); }
+.ide-editor-empty-key {
+  font-family: 'Consolas', monospace; font-size: 11px; padding: 1px 6px;
+  border: 1px solid var(--ide-border, #2c313c); border-bottom-width: 2px; border-radius: 4px;
+}
+
 /* ── 标题栏（35px・VS Code 自绘形：菜单栏｜command center｜窗口控制） ──────────────────── */
 .ide-titlebar {
   display: flex;

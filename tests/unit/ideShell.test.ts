@@ -2273,3 +2273,32 @@ describe('批次 A-1：主题 token 管线（themeTokens.ts 单一真源）', ()
     expect(appHtml, '先行脚本挂同一颗属性（data-ide-theme——registry 覆写面咬它）').toContain('dataset.ideTheme');
   });
 });
+
+/** UI 拉齐批 B5b：空编辑区引导层（VS Code watermark 形——全关后不白茫茫，四颗按钮全真接）。 */
+describe('UI 拉齐批 B5b：空编辑区引导层', () => {
+  const shell = read('src/app/IdeShell.tsx');
+  it('显隐真源＝api.panels.length===0（⛔ 第二颗 state）＋锚＋条件渲染', () => {
+    expect(shell, '显隐算式（api 未挂＝不显示——onReady 补 welcome 前不闪引导层）')
+      .toContain('const editorEmpty = !!api && api.panels.length === 0;');
+    expect(shell).toContain('data-workbench-editor-empty');
+    expect(shell).toContain('{editorEmpty && (');
+  });
+  it('四颗按钮全真接 ctx 主人（⛔ 装饰文字——每颗都点得出真动作）', () => {
+    expect(shell, '转到文件→文件快开').toContain("onClick={() => openPalette('files')}");
+    expect(shell, '命令面板→命令模').toContain("onClick={() => openPalette('commands')}");
+    expect(shell, '转到行→B1 同一颗主人').toContain('onClick={() => ctxRef.current.gotoLine()}');
+    expect(shell, '重开已关→B4a 同一颗主人').toContain('onClick={() => ctxRef.current.reopenClosedEditor()}');
+    expect(shell.match(/ide-editor-empty-key/g), '键帽 chip 恰四颗（Ctrl+P／Ctrl+Shift+P／Ctrl+G／Ctrl+Shift+T）').toHaveLength(4);
+  });
+  it('样式：绝对定位盖空区・容器不吃指针（⛔ 挡住 dockview）・按钮放行＋键帽 chip', () => {
+    const css = read('src/app/ide.css');
+    const wrap = css.match(/\.ide-editor-empty \{[^}]*\}/)?.[0] ?? '';
+    expect(wrap, '容器块在场').not.toBe('');
+    expect(wrap, '绝对定位满格').toContain('position: absolute;');
+    expect(wrap, '容器不吃指针（⛔ 空层拦路）').toContain('pointer-events: none;');
+    const row = css.match(/\.ide-editor-empty-row \{[^}]*\}/)?.[0] ?? '';
+    expect(row, '按钮块在场').not.toBe('');
+    expect(row, '按钮放行指针').toContain('pointer-events: auto;');
+    expect(css, '键帽 chip 块在场').toContain('.ide-editor-empty-key {');
+  });
+});

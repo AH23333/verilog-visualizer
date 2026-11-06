@@ -1532,6 +1532,8 @@ export default function IdeShell() {
       </section>
     );
   };
+  // B5b：空编辑区显隐真源（api.panels.length——auxTick 强制重渲染带它走，⛔ 第二颗 state）。
+  const editorEmpty = !!api && api.panels.length === 0;
   return (
     <div className="ide-shell" data-workbench-root ref={rootRef}>
       {/* 批次 A1：菜单不再收八颗散装 props——TitleBar 拿 ctx，「文件/查看」两项由注册表派生。 */}
@@ -1628,6 +1630,25 @@ export default function IdeShell() {
           data-workbench-editor ref={editorDropRef}>
           <div className="ide-editor-main" ref={editorHostRef}>
             <DockviewReact className="dockview-theme-vs" components={components} onReady={onReady} />
+            {/* B5b：空编辑区引导层（VS Code watermark 形——全关后不白茫茫；四颗按钮全真接 ctx 主人，
+                ⛔ 装饰文字）。显隐真源＝api.panels.length（onDidLayoutChange→auxTick 强制重渲染
+                带它走——⛔ 第二颗 state）。 */}
+            {editorEmpty && (
+              <div className="ide-editor-empty" data-workbench-editor-empty>
+                <button type="button" className="ide-editor-empty-row" onClick={() => openPalette('files')}>
+                  <span className="ide-editor-empty-key">Ctrl+P</span>{t('转到文件')}
+                </button>
+                <button type="button" className="ide-editor-empty-row" onClick={() => openPalette('commands')}>
+                  <span className="ide-editor-empty-key">Ctrl+Shift+P</span>{t('命令面板')}
+                </button>
+                <button type="button" className="ide-editor-empty-row" onClick={() => ctxRef.current.gotoLine()}>
+                  <span className="ide-editor-empty-key">Ctrl+G</span>{t('转到行…')}
+                </button>
+                <button type="button" className="ide-editor-empty-row" onClick={() => ctxRef.current.reopenClosedEditor()}>
+                  <span className="ide-editor-empty-key">Ctrl+Shift+T</span>{t('重新打开已关闭的编辑器')}
+                </button>
+              </div>
+            )}
           </div>
           {panelOpen && (
             <section className="ide-bottom-panel" data-workbench-panel-area>
