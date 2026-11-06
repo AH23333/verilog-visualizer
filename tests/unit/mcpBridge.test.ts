@@ -500,6 +500,48 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(r.result?.verdict, '丢着账还报 ready＝R184 复发（把丢了说成没事）').toBe('attention');
     expect((r.result?.findings ?? []).join('\n'), 'findings 没念丢账').toContain('丢账');
   });
+  // ── verdict 七维折法逐维钉（E7 已钉 lost 维；extensionHost 的 D2/R434 格钉了 rejects/notes 两维
+  //    与 readError 的 findings 半——readError 的 **verdict** 半、ready 维、契约外注册维此前无格）。
+  //    每格夹具只触一颗维（audit.ready=true 隔离钉在每格里），反向自证＝摘该维恰该格红。
+  it('E8 verdict 维·审计未开户：无 .vv/⇒ready=false 必拉 attention——未开户报 ready＝agent 以为调用有账可查', async () => {
+    const r = await line({ id: 81, tool: 'sys.selfCheck', args: {} });   // D:/p 裸根（无 .vv）⇒唯一该响的维＝!ch.ready
+    expect(r.ok, `selfCheck 没走通：${JSON.stringify(r).slice(0, 200)}`).toBe(true);
+    expect(r.result?.audit?.ready, '无 .vv/ 而 ready=true＝开户状态在撒谎').toBe(false);
+    expect(r.result?.verdict, '未开户没拉 attention＝「调用不留账」被说成没事').toBe('attention');
+    expect((r.result?.findings ?? []).join('\n')).toContain('未开户');
+  });
+  it('E9 verdict 维·覆盖档读不动：api.json 在场而读不动⇒attention＋findings 念读不出来——⛔ 折成「没那份档」继续 ready（R434 三态的 verdict 半）', async () => {
+    vscode.seedText('D:/p/.vv/api.json', '{"tools":{}}');
+    vscode.state.failReads = ['.vv/api.json'];
+    vscode.state.failReadCode = 'NoPermissions';   // ⛔ FileNotFound 码（那会被折成「档不在」，R434 夹具同款）
+    const r = await line({ id: 82, tool: 'sys.selfCheck', args: {} });
+    expect(r.ok, `selfCheck 没走通：${JSON.stringify(r).slice(0, 200)}`).toBe(true);
+    expect(String(r.result?.override?.readError ?? ''), '在场读不动＝readError 要交得出哪颗档').toContain('api.json');
+    expect(r.result?.audit?.ready, '夹具没隔干净：.vv 在＝开户维不该响').toBe(true);
+    expect(r.result?.verdict, '读不动还报 ready＝用户写的收窄静默失效').toBe('attention');
+    expect((r.result?.findings ?? []).join('\n')).toContain('读不出来');
+  });
+  it('E10 verdict 维·授权档案读不动：grants 在场而读不动⇒attention——闸③当作未设置是事实，装没事＝谎', async () => {
+    vscode.seedText('D:/p/.vv/api.grants.json', '{"subjects":{},"profiles":{}}');
+    vscode.state.failReads = ['.vv/api.grants.json'];
+    vscode.state.failReadCode = 'NoPermissions';
+    const r = await line({ id: 83, tool: 'sys.selfCheck', args: {} });
+    expect(r.ok, `selfCheck 没走通：${JSON.stringify(r).slice(0, 200)}`).toBe(true);
+    expect(String(r.result?.grants?.readError ?? '')).toContain('api.grants.json');
+    expect(r.result?.audit?.ready, '夹具没隔干净').toBe(true);
+    expect(r.result?.verdict, '档案读不动还报 ready').toBe('attention');
+    expect((r.result?.findings ?? []).join('\n')).toContain('读不出来');
+  });
+  it('E11 verdict 维·契约外注册：registry 有契约查无的工具⇒attention＋findings 点名——契约说谎那半是真故障（闸①会以 not-registered 拒它）', async () => {
+    vscode.seedText('D:/p/.vv/keep.txt', 'x');   // .vv 开户＝隔开 ready 维（否则 attention 被它顶缸＝钉空转）
+    const { registerTool } = await import('../../extension/src/toolRegistry');
+    registerTool({ id: 'bogus.offcontract', title: 'bogus', description: 'd', schema: { type: 'object', properties: {} }, handler: async () => ({}) });
+    const r = await line({ id: 84, tool: 'sys.selfCheck', args: {} });
+    expect(r.ok, `selfCheck 没走通：${JSON.stringify(r).slice(0, 200)}`).toBe(true);
+    expect(r.result?.drift?.registeredOffContract, 'bogus 没进漂移数').toContain('bogus.offcontract');
+    expect(r.result?.verdict, '契约外注册还报 ready＝闸①会拒的工具被说成没事').toBe('attention');
+    expect((r.result?.findings ?? []).join('\n')).toContain('bogus.offcontract');
+  });
 });
 
 describe('R267／#184：发进包里的那颗桥，对"读不懂的一行"必须说话（旧形＝catch{continue}・客户端干等到自己的超时）', () => {
