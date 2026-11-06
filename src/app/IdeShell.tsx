@@ -31,7 +31,7 @@ import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoic
 // 活动格订阅记 id；台账本体住 workbenchFocus.ts，⛔ React state 第二颗）。
 import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus } from './workbenchFocus';
 // UI 拉齐批 B1：状态栏读数件簇（Ln/Col——本壳只摆位）＋转到行流程（命令与状态栏共用一颗）。
-import { StatusCursor, StatusProblems, StatusLanguage, StatusTabSize, StatusBell } from './StatusBar';
+import { StatusCursor, StatusProblems, StatusLanguage, StatusTabSize, StatusEol, StatusBell } from './StatusBar';
 import { gotoLineInteractive } from './gotoLine';
 // UI 拉齐批 B2b/B2c：语言模式（按文件记覆盖）＋缩进宽度（全局缺省）——流程住 editorPrefs.ts，
 // 建格/改名时的铺回也在那读档（⛔ 壳里再手写第二份覆盖真相）。
@@ -492,6 +492,17 @@ function SourcePanel(props: IDockviewPanelProps) {
         setLanguage: (lang) => { const m = ed?.getModel(); if (m) { monaco.editor.setModelLanguage(m, lang); notifyFocus(); } },
         tabSize: () => ed?.getModel()?.getOptions().tabSize ?? null,
         setTabSize: (n) => { ed?.getModel()?.updateOptions({ tabSize: n }); notifyFocus(); },
+        // B17：缩进单位与行尾两臂（状态栏右簇读切——setEOL 是全文档统一＝真编辑〔VS Code 同款标脏〕）。
+        insertSpaces: () => ed?.getModel()?.getOptions().insertSpaces ?? null,
+        eol: () => { const e = ed?.getModel()?.getEOL(); return e === undefined || e === null ? null : e === '\r\n' ? 'CRLF' as const : 'LF' as const; },
+        setEol: (next) => {
+          const m = ed?.getModel();
+          if (!m) return;
+          // Monaco 分型：model.setEOL 吃 EndOfLineSequence（LF=0/CRLF=1——⛔ DefaultEndOfLine，
+          //   那颗是 createModel 的建模型，TS 当场拒）。
+          m.setEOL(next === 'CRLF' ? monaco.editor.EndOfLineSequence.CRLF : monaco.editor.EndOfLineSequence.LF);
+          notifyFocus();
+        },
         // B6a：大纲解析的两臂（全文＋版本号——现读⛔ 快照）。
         text: () => ed?.getModel()?.getValue() ?? null,
         version: () => ed?.getModel()?.getVersionId() ?? null,
@@ -1928,8 +1939,9 @@ export default function IdeShell() {
         <div className="ide-status-right">
           {/* B1：Ln/Col 光标读数（点击＝转到行，VS Code 右簇首颗）——件簇住 StatusBar.tsx。 */}
           <StatusCursor />
-          {/* B2c：缩进宽度（VS Code「Spaces: 4」位）；B2b：语言模式（右簇末颗）。 */}
+          {/* B2c：缩进宽度（VS Code「Spaces: 4」位）；B17：行尾序列（「LF/CRLF」位）；B2b：语言模式（右簇末颗）。 */}
           <StatusTabSize />
+          <StatusEol />
           <StatusLanguage />
           {/* 批次⑪-a 真实性复核（改判 R368 的「念列出数」口径）：状态栏念宿主 total——帽前真颗数、
               与节头计数同源。旧口径帽咬下去时少报（列出 2・真 5 却念 2），和最醒目的位置说工程规模的

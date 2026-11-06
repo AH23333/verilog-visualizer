@@ -55,6 +55,12 @@ export interface SourceEditorEntry {
   tabSize?: () => number | null;
   /** B2c：切缩进宽度（model updateOptions＋notifyFocus）。 */
   setTabSize?: (n: number) => void;
+  /** B17：现读缩进单位（model resolved insertSpaces；问不出＝null——true＝空格/false＝制表符）。 */
+  insertSpaces?: () => boolean | null;
+  /** B17：现读行尾序列（model getEOL——'\r\n'→'CRLF'、其余→'LF'；问不出＝null）。 */
+  eol?: () => 'LF' | 'CRLF' | null;
+  /** B17：切行尾序列（model setEOL＋notifyFocus——全文档行尾统一＝一次真编辑〔VS Code 同款标脏〕）。 */
+  setEol?: (eol: 'LF' | 'CRLF') => void;
   /** B6a：现读全文（Monaco model getValue；问不出＝null——大纲解析的真源）。 */
   text?: () => string | null;
   /** B6a：现读模型版本号（大纲解析的 memo 键；问不出＝null）。 */
@@ -163,6 +169,32 @@ export function setFocusTabSize(n: number): boolean {
   const ed = activeId ? editors.get(activeId) : undefined;
   if (!ed?.setTabSize) return false;
   ed.setTabSize(n);
+  return true;
+}
+
+/** B17：现问活动源码格选中字符数（无源码格/空选区 ⇒ 0——「(N selected)」的隐现判据与读数同源）。 */
+export function currentFocusSelectionLength(): number {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  return ed?.selection()?.text.length ?? 0;
+}
+
+/** B17：现读活动源码格缩进单位（臂缺席 ⇒ null 照实缺席）。 */
+export function currentFocusInsertSpaces(): boolean | null {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  return ed?.insertSpaces?.() ?? null;
+}
+
+/** B17：现读活动源码格行尾序列（臂缺席 ⇒ null 照实缺席）。 */
+export function currentFocusEol(): 'LF' | 'CRLF' | null {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  return ed?.eol?.() ?? null;
+}
+
+/** B17：切活动源码格行尾序列（有臂才动并回 true——⛔ 无声失败）。 */
+export function setFocusEol(eol: 'LF' | 'CRLF'): boolean {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  if (!ed?.setEol) return false;
+  ed.setEol(eol);
   return true;
 }
 

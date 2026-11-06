@@ -12,9 +12,9 @@
 import { useEffect, useReducer, useState } from 'react';
 import { t } from '../i18n';
 import { bridgeCompileLogSnapshot, type CompileLogSnapshot } from '../lib/host/desktop';
-import { currentFocusCursor, currentFocusLanguage, currentFocusTabSize, subscribeFocus } from './workbenchFocus';
+import { currentFocusCursor, currentFocusLanguage, currentFocusTabSize, currentFocusInsertSpaces, currentFocusEol, currentFocusSelectionLength, subscribeFocus } from './workbenchFocus';
 import { gotoLineInteractive } from './gotoLine';
-import { langLabel, pickLanguageInteractive, pickTabSizeInteractive } from './editorPrefs';
+import { langLabel, pickLanguageInteractive, pickTabSizeInteractive, pickEolInteractive } from './editorPrefs';
 import { snapshotConfigProblems, subscribeConfigProblems, type ConfigProblemRow } from './configProblems';
 import { narrowProblems, type PanelProblem } from './BottomPanel';
 import {
@@ -25,17 +25,21 @@ import {
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（IdeShell why 同款主人——裁长度⛔ 把栏撑破）。 */
 const why = (e: unknown): string => String((e as Error)?.message || e).slice(0, 160);
 
-/** Ln/Col 读数钮（点击＝gotoLineInteractive——与 Ctrl+G 同一颗主人）。 */
+/** Ln/Col 读数钮（点击＝gotoLineInteractive——与 Ctrl+G 同一颗主人）。
+ *  B17：有选区时跟「（选中 N）」尾（VS Code「(N selected)」位——读数与隐现同源：选中字符数现问）。 */
 export function StatusCursor() {
   const [, bump] = useReducer((n: number) => n + 1, 0);
   useEffect(() => subscribeFocus(bump), []);
   const cur = currentFocusCursor();
   if (!cur) return null;
+  const selLen = currentFocusSelectionLength();
   return (
     <button type="button" className="ide-status-item" data-workbench-status-cursor
       title={t('转到行（Ctrl+G）')} aria-label={t('转到行（Ctrl+G）')}
       onClick={() => { void gotoLineInteractive(); }}>
-      {t('行 {line}，列 {column}', { line: cur.line, column: cur.column })}
+      {selLen > 0
+        ? t('行 {line}，列 {column}（选中 {n}）', { line: cur.line, column: cur.column, n: selLen })
+        : t('行 {line}，列 {column}', { line: cur.line, column: cur.column })}
     </button>
   );
 }
@@ -95,17 +99,35 @@ export function StatusLanguage() {
   );
 }
 
-/** B2c：缩进宽度读数（VS Code「Spaces: 4」位）——点击＝pickTabSizeInteractive。 */
+/** B2c：缩进宽度读数（VS Code「Spaces: 4」位）——点击＝pickTabSizeInteractive。
+ *  B17：单位分流（insertSpaces 现读——制表符档念「制表符：{n}」⛔ 一律念空格＝对 Tab 档用户撒谎）。 */
 export function StatusTabSize() {
   const [, bump] = useReducer((n: number) => n + 1, 0);
   useEffect(() => subscribeFocus(bump), []);
   const size = currentFocusTabSize();
   if (size === null) return null;
+  const spaces = currentFocusInsertSpaces();
   return (
     <button type="button" className="ide-status-item" data-workbench-status-tabsize
       title={t('选择缩进宽度')} aria-label={t('选择缩进宽度')}
       onClick={() => { void pickTabSizeInteractive(); }}>
-      {t('空格：{n}', { n: size })}
+      {spaces === false ? t('制表符：{n}', { n: size }) : t('空格：{n}', { n: size })}
+    </button>
+  );
+}
+
+/** B17：行尾序列读数（VS Code「LF/CRLF」位——右簇 EOL 那颗）——点击＝pickEolInteractive。
+ *  隐现同 StatusCursor：没有聚焦过的源码格＝整颗缺席。 */
+export function StatusEol() {
+  const [, bump] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => subscribeFocus(bump), []);
+  const eol = currentFocusEol();
+  if (!eol) return null;
+  return (
+    <button type="button" className="ide-status-item" data-workbench-status-eol
+      title={t('选择行尾序列')} aria-label={t('选择行尾序列')}
+      onClick={() => { void pickEolInteractive(); }}>
+      {eol}
     </button>
   );
 }

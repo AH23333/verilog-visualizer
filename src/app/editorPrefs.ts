@@ -17,6 +17,7 @@ import { showNotice } from './noticeService';
 import {
   currentFocus, currentFocusLanguage, setFocusLanguage,
   currentFocusTabSize, setFocusTabSize,
+  currentFocusEol, setFocusEol,
 } from './workbenchFocus';
 
 // ── 语言模式 ────────────────────────────────────────────────────────────────
@@ -119,4 +120,29 @@ export async function pickTabSizeInteractive(): Promise<void> {
     return;
   }
   writeTabSizePref(n);
+}
+
+// ── B17：行尾序列（LF/CRLF）──────────────────────────────────────────────────
+
+/** 行尾快选（VS Code 状态栏 EOL 那颗——「Select End of Line Sequence」）。
+ *  ⚠ ⛔ 记档：EOL 是**文档属性**不是用户偏好（VS Code 同款——切它＝全文档行尾统一＝一次真编辑，
+ *    标脏由 model 版本号链自然接住）；候选恒两颗（选回原档＝no-op 但照走 setEOL 也无害——同档 set 是幂等写）。 */
+export async function pickEolInteractive(): Promise<void> {
+  if (!currentFocus()) {
+    showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
+    return;
+  }
+  const cur = currentFocusEol();
+  const choices = ['LF', 'CRLF'] as const;
+  const items: QuickPickItem[] = choices.map((id) => ({
+    id,
+    label: id,
+    description: id === cur ? t('（当前）') : undefined,
+  }));
+  const sel = await showPick({ title: t('选择行尾序列'), placeHolder: t('行尾序列'), items });
+  if (!sel) return;
+  if (sel.id === cur) return;
+  if (!setFocusEol(sel.id as 'LF' | 'CRLF')) {
+    showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
+  }
 }

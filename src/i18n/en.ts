@@ -1149,6 +1149,12 @@ export const EN: Record<string, string> = {
   '关闭所有编辑器': 'Close All Editors',
   '没有活动编辑器。': 'No active editor.',
 
+  // ===== UI 拉齐批 B17：状态栏右簇（选中计数／EOL／缩进单位） =====
+  '行 {line}，列 {column}（选中 {n}）': 'Ln {line}, Col {column} ({n} selected)',
+  '制表符：{n}': 'Tab Size: {n}',
+  '选择行尾序列': 'Select End of Line Sequence',
+  '行尾序列': 'End of line sequence',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',
