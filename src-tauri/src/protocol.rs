@@ -2411,30 +2411,6 @@ fn is_word_dollar_byte(x: u8) -> bool {
     x.is_ascii_alphanumeric() || x == b'_' || x == b'$'
 }
 
-/// `stripComments` 镜像：`//…`（行内）与**有闭合的** `/*…*/` 抹成一颗空格。
-/// ⛔ 认字符串字面量——与 TS 同一颗正则同一条盲区（夹具 `$display("mod u1 (")` 案钉的就是它）。
-fn strip_verilog_comments(src: &str) -> String {
-    let b = src.as_bytes();
-    let mut out = String::with_capacity(src.len());
-    let mut i = 0usize;
-    while i < b.len() {
-        if b[i] == b'/' && i + 1 < b.len() && b[i + 1] == b'/' {
-            while i < b.len() && b[i] != b'\n' { i += 1; }
-            out.push(' ');
-        } else if b[i] == b'/' && i + 1 < b.len() && b[i + 1] == b'*' {
-            match src[i + 2..].find("*/") {
-                Some(k) => { i += 2 + k + 2; out.push(' '); }
-                None => { out.push('/'); i += 1; }      // 未闭合＝没这颗替换（照 JS 正则），后面照扫
-            }
-        } else {
-            let c = src[i..].chars().next().unwrap();
-            out.push(c);
-            i += c.len_utf8();
-        }
-    }
-    out
-}
-
 /// `shared/verilogParseLite.maskVerilogTrivia` 的镜像（P4，2026-11-07）：琐事（注释＋字符串字面量）
 /// **等长**抹成空格——位置不漂（WithLines 的行号吃等长）、内容不进扫描面（字符串里的「module fake (」
 /// ⛔ 再成模块——P4 实证它进过 modules 清单）。单趟状态机：行注释抹到换行止／块注释抹到闭合止
@@ -2720,13 +2696,20 @@ fn anchored_after_line_ws(chars: &[char], i: usize) -> bool {
     (p..i).all(|k| is_js_space(chars[k]))
 }
 
-/// `(\w+)\s*\(`（贪婪满收＋`\s*` 后一颗 `(`）：交回（名，`(` 下一格）。
+/// `(\w+)\s*(?:\[[^\]]*\]\s*)?\(`（贪婪满收＋`\s*` 后一颗 `(`）：交回（名，`(` 下一格）。
+/// P4-main：实例数组 `[range]` 段（`slice u [3:0] (...)` 旧形静默丢整排——与 TS 同批同桌）；
+/// 未闭合 `[`＝⛔ 挪（`(` 判不到 ⇒ 不命中，同词表外）。
 fn word_paren_main(chars: &[char], mut i: usize) -> Option<(String, usize)> {
     if i >= chars.len() || !is_word_main(chars[i]) { return None; }
     let from = i;
     while i < chars.len() && is_word_main(chars[i]) { i += 1; }
     let name = chars_str(chars, from, i);
     i = skip_js_spaces(chars, i);
+    if i < chars.len() && chars[i] == '[' {
+        let mut q = i + 1;
+        while q < chars.len() && chars[q] != ']' { q += 1; }
+        if q < chars.len() { i = skip_js_spaces(chars, q + 1); }
+    }
     if i < chars.len() && chars[i] == '(' { Some((name, i + 1)) } else { None }
 }
 
@@ -2812,27 +2795,21 @@ pub(crate) fn parse_verilog_modules_main(src: &str) -> Vec<String> {
     out
 }
 
-/// `cleanVerilogWithMap` 镜像：行注释丢到行尾／块注释丢到闭合（未闭合＝丢到文末）、六颗 ASCII 空白
-/// 折一颗空格，并记 `src_idx`＝折叠后每格在**原源**的字符下标。
+/// `cleanVerilogWithMap` 镜像：P4-main 起＝注释＋字符串先在主人那里抹净（mask_verilog_trivia 等长抹），
+/// 本颗只剩六颗 ASCII 空白折一颗空格并记 `src_idx`＝折叠后每格在**原源**的字符下标。
 /// ⚠ 它那颗局部 `isSpace` 只有 `' ' \t \n \r \f \v` 六颗（⛔ 全 JS `\s`——\u00a0 那族不折，现行语义照钉）。
+/// 旧形在这里自抹注释（行注释丢到行尾／块注释丢到闭合、未闭合丢到文末）＝第二套判据——
+/// 未闭合那支让 u2 被藏起来，实证后收编进主人那一颗（与 lite 族「⛔ 抹＝内容照留」同向）。
 fn clean_verilog_with_map(src: &str) -> (String, Vec<usize>) {
     fn is_space6(c: char) -> bool { matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{c}' | '\u{b}') }
-    let chars: Vec<char> = src.chars().collect();
+    let masked = mask_verilog_trivia(src);
+    let chars: Vec<char> = masked.chars().collect();
     let mut out = String::new();
     let mut idx: Vec<usize> = Vec::new();
     let mut i = 0usize;
     while i < chars.len() {
-        if chars[i] == '/' && i + 1 < chars.len() && chars[i + 1] == '/' {
-            while i < chars.len() && chars[i] != '\n' { i += 1; }
-            continue;
-        }
-        if chars[i] == '/' && i + 1 < chars.len() && chars[i + 1] == '*' {
-            let mut j = i + 2;
-            let mut end = None;
-            while j + 1 < chars.len() { if chars[j] == '*' && chars[j + 1] == '/' { end = Some(j); break; } j += 1; }
-            i = end.map(|e| e + 2).unwrap_or(chars.len());   // 未闭合＝丢到文末（与 strip 那支⛔ 同，在册）
-            continue;
-        }
+        // ⚠ 注释已经在主人那里抹过——这里再长注释支＝未闭合块注释的尾巴被第二套判据偷吃
+        // （实证：u2 整行消失＝「丢到文末」借尸还魂；TS 同批收编同形）
         if is_space6(chars[i]) {
             let start = i;
             while i < chars.len() && is_space6(chars[i]) { i += 1; }
@@ -2925,7 +2902,9 @@ fn next_line_instance_head(line: &str) -> bool {
 pub(crate) fn parse_verilog_instances_main(src: &str) -> Vec<String> {
     let defined = parse_verilog_modules_main(src);
     let mut out: Vec<String> = Vec::new();
-    let collapsed = collapse_js_spaces(&strip_verilog_comments(src));
+    // P4-main：注释＋字符串同抹（mask_verilog_trivia 一颗主人——旧形 strip_verilog_comments
+    // 只管注释，字符串里的「mod u1 (」照样收＝假例化实证）
+    let collapsed = collapse_js_spaces(&mask_verilog_trivia(src));
     let chars: Vec<char> = collapsed.chars().collect();
     let mut i = 0usize;
     while i < chars.len() {
@@ -2943,11 +2922,11 @@ pub(crate) fn parse_verilog_instances_main(src: &str) -> Vec<String> {
         }
         i += 1;
     }
-    let lines: Vec<&str> = src.split('\n').collect();
+    // P4-main：逐行吃**掩码后**的原文（等长抹＝行号不漂；旧形这里自抹行尾注释＝死码，摘）
+    let masked_src = mask_verilog_trivia(src);
+    let lines: Vec<&str> = masked_src.split('\n').collect();
     for (idx, line) in lines.iter().enumerate() {
-        // `line.replace(/\/\/.*$/, '').trim()`（trim＝JS 全空白集）
-        let no_comment = match line.find("//") { Some(p) => &line[..p], None => line };
-        let l = no_comment.trim_matches(|c| is_js_space(c));
+        let l = line.trim_matches(|c| is_js_space(c));
         if l.is_empty() { continue; }
         if let Some(module) = inline_module_main(l) {
             let ml = module.to_lowercase();
@@ -2965,8 +2944,7 @@ pub(crate) fn parse_verilog_instances_main(src: &str) -> Vec<String> {
                 let ml = module.to_lowercase();
                 if !VERILOG_INSTANCES_PRIMITIVES.contains(&ml.as_str()) && !defined.iter().any(|d| *d == module) {
                     let nl = lines[idx + 1];
-                    let nl_no_comment = match nl.find("//") { Some(p) => &nl[..p], None => nl };
-                    let nl_trim = nl_no_comment.trim_matches(|c| is_js_space(c));
+                    let nl_trim = nl.trim_matches(|c| is_js_space(c));
                     if next_line_instance_head(nl_trim) && !out.iter().any(|x| *x == module) {
                         out.push(module);
                     }
@@ -3066,13 +3044,22 @@ pub(crate) fn parse_module_ports(src: &str) -> std::collections::HashMap<String,
                 let name = chars_str(&chars, from, j);
                 j = skip_js_spaces(&chars, j);
                 if j < chars.len() && chars[j] == '#' {
-                    // `(?:#\s*\([^)]*\)\s*)?`：无嵌套；组走不通 ⇒ 缺席支要 `(` 撞 `#`（正则同序）
+                    // P4-main：# 组一层内嵌（与 TS/inst_heads 同判据）——`#(parameter D=(1+2))` 那族
+                    // 旧「到第一颗 `)` 止」让整颗模块的端口表静默蒸发（实证：ports keys 直接缺）。
                     let k = skip_js_spaces(&chars, j + 1);
                     let mut ok = false;
                     if k < chars.len() && chars[k] == '(' {
                         let mut m = k + 1;
-                        while m < chars.len() && chars[m] != ')' { m += 1; }
-                        if m < chars.len() { j = skip_js_spaces(&chars, m + 1); ok = true; }
+                        let mut depth = 1i32;
+                        let mut closed = false;
+                        while m < chars.len() {
+                            match chars[m] {
+                                '(' => { depth += 1; if depth > 2 { break; } m += 1; }
+                                ')' => { depth -= 1; m += 1; if depth == 0 { closed = true; break; } }
+                                _ => m += 1,
+                            }
+                        }
+                        if closed { j = skip_js_spaces(&chars, m); ok = true; }
                     }
                     if !ok { return None; }
                 }

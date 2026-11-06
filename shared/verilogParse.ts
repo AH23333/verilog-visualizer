@@ -4,6 +4,10 @@
 //   tsconfig include ../shared；旧 src/lib/verilogParse.ts 留 re-export 桩）。增量只三处：
 //   parseModulePorts 转 export；两份原语跳表提为模块级 export const——⛔ 收敛两表的分岔
 //   （dff 一族在 instances 表跳、instantiations 表不跳＝在册 P5 案底，行为逐字保留，只把表挂出来）。
+// P4-main（2026-11-07）：琐事掩码吃 lite 那一颗主人（方向如实：lite 从本档抽出去过，掩码是后长的——
+//   ⛔ 为本批倒方向抄一份）；字符串里的「mod u1 (」⛔ 再成假例化（实证）；实例数组 `[range]` 段上桌；
+//   parseModulePorts 的 # 组一层内嵌（嵌套参数头旧形让整颗模块的端口表静默蒸发）。
+import { maskVerilogTrivia } from './verilogParseLite';
 
 /** 两份原语跳表（R160 四-3 挂名 export 供 res.parseFile 并呈差集；⛔ 在此裁决谁对谁错——分岔＝P5 案底）。 */
 export const VERILOG_INSTANCES_PRIMITIVES: readonly string[] = [
@@ -59,19 +63,16 @@ export function parseVerilogInstances(source: string): string[] {
   // Primitives and keywords to skip（表体逐字提为 VERILOG_INSTANCES_PRIMITIVES，行为零改动）
   const primitives = new Set(VERILOG_INSTANCES_PRIMITIVES);
 
-  // Step 1: Remove comments to avoid false matches
-  let cleaned = source
-    .replace(/\/\/.*$/gm, ' ')           // single-line comments
-    .replace(/\/\*[\s\S]*?\*\//g, ' ');  // multi-line comments
+  // Step 1: 注释＋字符串同抹（maskVerilogTrivia 一颗主人——P4-main：字符串里的「mod u1 (」⛔ 再成假例化）
+  let cleaned = maskVerilogTrivia(source);
 
   // Step 2: Collapse whitespace (but preserve structure)
   cleaned = cleaned.replace(/\s+/g, ' ');
 
   // Step 3: Match module instantiations
-  // Pattern: module_name [optional #(...params)] instance_name (...ports)
-  // We use a more flexible approach: match identifier pairs that look like instantiations
-  // First, find all positions where an identifier is followed by another identifier and then (
-  const instPattern = /(\w+)\s+(?:#\s*\([^)]*(?:\([^)]*\)[^)]*)*\)\s+)?(\w+)\s*\(/g;
+  // Pattern: module_name [optional #(...params)] instance_name [optional [range]] (...ports)
+  // P4-main：实例数组 `[range]` 段上桌（`slice u [3:0] (...)` 旧形静默丢整排）。
+  const instPattern = /(\w+)\s+(?:#\s*\([^)]*(?:\([^)]*\)[^)]*)*\)\s+)?(\w+)\s*(?:\[[^\]]*\]\s*)?\(/g;
   let match;
   while ((match = instPattern.exec(cleaned)) !== null) {
     const moduleName = match[1];
@@ -83,14 +84,16 @@ export function parseVerilogInstances(source: string): string[] {
   // Step 4: Also try original source for multi-line instantiations
   // The cleaned version may have collapsed lines that were multi-line instantiations
   // We scan the original source line-by-line for module_name instance_name patterns
-  const lines = source.split('\n');
+  // （P4-main：逐行吃**掩码后**的原文——注释/字符串已在主人那里抹净，行号逐位对齐（等长抹）；
+  //   旧形这里还各抹一遍行尾注释＝死码，摘）
+  const lines = maskVerilogTrivia(source).split('\n');
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].replace(/\/\/.*$/, '').trim();
+    const line = lines[i].trim();
     if (!line) continue;
 
     // Match: module_name instance_name ( or module_name #(...) instance_name (
     // Handle multiple lines: if line ends with a module name, next line might be the instance
-    const inlineMatch = line.match(/^\s*(\w+)\s+(?:#\s*\(.*\)\s+)?(\w+)\s*\(/);
+    const inlineMatch = line.match(/^\s*(\w+)\s+(?:#\s*\(.*\)\s+)?(\w+)\s*(?:\[[^\]]*\]\s*)?\(/);
     if (inlineMatch) {
       const moduleName = inlineMatch[1];
       if (!primitives.has(moduleName.toLowerCase()) && !definedModules.has(moduleName)) {
@@ -102,9 +105,9 @@ export function parseVerilogInstances(source: string): string[] {
       if (soloModule && i + 1 < lines.length) {
         const moduleName = soloModule[1];
         if (!primitives.has(moduleName.toLowerCase()) && !definedModules.has(moduleName)) {
-          const nextLine = lines[i + 1].replace(/\/\/.*$/, '').trim();
-          // Check if next line looks like an instance declaration
-          if (nextLine.match(/^\s*(?:#\s*\(.*\)\s+)?(\w+)\s*\(/)) {
+          const nextLine = lines[i + 1].trim();
+          // Check if next line looks like an instance declaration（P4-main：实例数组段同认）
+          if (nextLine.match(/^\s*(?:#\s*\(.*\)\s+)?(\w+)\s*(?:\[[^\]]*\]\s*)?\(/)) {
             instances.push(moduleName);
           }
         }
@@ -171,7 +174,9 @@ export function parseModulePorts(source: string): Map<string, ModuleDefInfo> {
 
   // Match module definitions with ANSI-style ports:
   // module name (input [width] port1, output [width] port2, ...);
-  const modulePattern = /^\s*module\s+(\w+)\s*(?:#\s*\([^)]*\)\s*)?\(([\s\S]*?)\)\s*;/gm;
+  // P4-main：模块头 # 组一层内嵌（与 parseVerilogInstances 同判据）——`#(parameter D=(1+2))` 那族旧形
+  // 让整颗模块的端口表静默蒸发（实证：ports keys 直接缺这颗模块）。
+  const modulePattern = /^\s*module\s+(\w+)\s*(?:#\s*\([^)]*(?:\([^)]*\)[^)]*)*\)\s*)?\(([\s\S]*?)\)\s*;/gm;
   let match;
 
   while ((match = modulePattern.exec(source)) !== null) {
@@ -228,28 +233,21 @@ export function parseModulePorts(source: string): Map<string, ModuleDefInfo> {
  * 不必再用 `indexOf(模块名)` 这种"只能命中第一处"的估法。
  */
 function cleanVerilogWithMap(source: string): { text: string; srcIdx: number[] } {
+  // P4-main：注释＋字符串先在主人那里抹净（等长⇒下标不漂），本颗只剩折叠空白＋记下标
+  //（旧形在这里自抹注释＝第二套判据；字符串从没抹过＝「mod u1 (」成假例化的路）。
+  const masked = maskVerilogTrivia(source);
   let out = '';
   const srcIdx: number[] = [];
   let i = 0;
   const isSpace = (c: string) => c === ' ' || c === '\t' || c === '\n' || c === '\r' || c === '\f' || c === '\v';
-  while (i < source.length) {
-    const two = source.substr(i, 2);
-    if (two === '//') {                            // 行注释：整段丢到行尾（换行留给下面折叠）
-      while (i < source.length && source[i] !== '\n') i++;
-      continue;
-    }
-    if (two === '/*') {                            // 块注释：连内容一起丢
-      const end = source.indexOf('*/', i + 2);
-      i = end < 0 ? source.length : end + 2;
-      continue;
-    }
-    if (isSpace(source[i])) {                      // 连续空白 → 一个空格，映射指向这段空白起点
+  while (i < masked.length) {
+    if (isSpace(masked[i])) {                      // 连续空白 → 一个空格，映射指向这段空白起点
       const start = i;
-      while (i < source.length && isSpace(source[i])) i++;
+      while (i < masked.length && isSpace(masked[i])) i++;
       out += ' '; srcIdx.push(start);
       continue;
     }
-    out += source[i]; srcIdx.push(i);
+    out += masked[i]; srcIdx.push(i);
     i++;
   }
   return { text: out, srcIdx };
@@ -277,8 +275,9 @@ export function parseInstantiations(source: string): InstanceInfo[] {
 
   // Match: module_name instance_name ( .port1(expr1), .port2(expr2) );
   // Also handles: module_name #(.param(val)) instance_name ( .port1(expr1) );
+  // P4-main：实例数组 `[range]` 段（`slice u [3:0] (...)`）。
   // Use a more flexible pattern that doesn't require ^
-  const instPattern = /(\w+)\s+(?:#\s*\([^)]*(?:\([^)]*\)[^)]*)*\)\s+)?(\w+)\s*\(([\s\S]*?)\)\s*;/g;
+  const instPattern = /(\w+)\s+(?:#\s*\([^)]*(?:\([^)]*\)[^)]*)*\)\s+)?(\w+)\s*(?:\[[^\]]*\]\s*)?\(([\s\S]*?)\)\s*;/g;
   let match;
 
   while ((match = instPattern.exec(cleaned)) !== null) {
