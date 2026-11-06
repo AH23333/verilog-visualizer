@@ -1224,6 +1224,10 @@ export const EN: Record<string, string> = {
   '转到括号': 'Go to Bracket',
   '没有活动源码编辑器。': 'No active source editor.',
 
+  // ===== UI 拉齐批 B44：转到问题 =====
+  '转到下一个问题': 'Go to Next Problem',
+  '转到上一个问题': 'Go to Previous Problem',
+
   // ===== UI 拉齐批 B39：快开「:行号」手势 =====
   '转到行': 'Go to Line',
   '转到第 {line} 行': 'Go to line {line}',

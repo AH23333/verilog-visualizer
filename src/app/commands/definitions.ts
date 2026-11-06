@@ -341,6 +341,25 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('编辑器'),
     run: (ctx) => ctx.runEditorAction('editor.unfoldAll'),
   },
+  // ── B44：转到下一个/上一个问题（VS Code F8/Shift+F8 同款）——scope:'local'：Monaco 已内建绑定
+  //    （gotoError.js 实读：F8＝nextInFiles、Shift+F8＝prevInFiles），全局拦＝双触发；登记为冲突账
+  //    与 palette/快捷键页呈现。无标记文件＝Monaco 自说「无问题」（⛔ 壳侧再编反馈）──
+  {
+    id: 'editor.nextProblem',
+    title: () => t('转到下一个问题'),
+    category: () => t('编辑器'),
+    keybinding: { base: 'F8' },
+    scope: 'local',
+    run: (ctx) => ctx.runEditorAction('editor.action.marker.nextInFiles'),
+  },
+  {
+    id: 'editor.prevProblem',
+    title: () => t('转到上一个问题'),
+    category: () => t('编辑器'),
+    keybinding: { base: 'Shift+F8' },
+    scope: 'local',
+    run: (ctx) => ctx.runEditorAction('editor.action.marker.prevInFiles'),
+  },
   // ── B2b：更改语言模式（VS Code「Change Language Mode」同款；状态栏语言读数点击同一颗主人）──
   {
     id: 'editor.changeLanguageMode',

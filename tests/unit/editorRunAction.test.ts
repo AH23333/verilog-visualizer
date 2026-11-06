@@ -78,3 +78,24 @@ describe('B38 ③：接线钉', () => {
     expect(en).toContain("'展开全部':");
   });
 });
+
+describe('B44 ④：转到下一个/上一个问题（F8/Shift+F8）', () => {
+  it('双命令在册＝scope:local＋VS Code 同款键位（Monaco 已内建绑定⛔全局拦）', () => {
+    const next = getCommand('editor.nextProblem');
+    const prev = getCommand('editor.prevProblem');
+    expect(next).toBeTruthy();
+    expect(prev).toBeTruthy();
+    expect(next!.scope).toBe('local');
+    expect(prev!.scope).toBe('local');
+    expect(next!.keybinding).toEqual({ base: 'F8' });
+    expect(prev!.keybinding).toEqual({ base: 'Shift+F8' });
+  });
+  it('run 走 InFiles 变体（VS Code F8 语义＝跨文件漫游）＋en 键', () => {
+    const src = readFile('src/app/commands/definitions.ts');
+    expect(src).toContain("run: (ctx) => ctx.runEditorAction('editor.action.marker.nextInFiles'),");
+    expect(src).toContain("run: (ctx) => ctx.runEditorAction('editor.action.marker.prevInFiles'),");
+    const en = readFile('src/i18n/en.ts');
+    expect(en).toContain("'转到下一个问题': 'Go to Next Problem',");
+    expect(en).toContain("'转到上一个问题': 'Go to Previous Problem',");
+  });
+});
