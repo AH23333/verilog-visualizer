@@ -31,6 +31,8 @@ import {
 } from './problemsView';
 // B23：输出查找（命中扫描/切片/活动序号算子住 outputSearch.ts——⛔ tsx 里手写 indexOf 循环）。
 import { findHits, splitByHits, clampActiveHit, stepActiveHit } from './outputSearch';
+// B31：输出自动跟尾（钉尾判据住 outputFollow.ts——⛔ tsx 里手写几何）。
+import { isAtTail, shouldFollowOnUpdate } from './outputFollow';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { bridgeCompileLogSnapshot, type CompileLogSnapshot } from '../lib/host/desktop';
 import { t } from '../i18n';
@@ -113,6 +115,8 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
   const [outQuery, setOutQuery] = useState('');
   const [outActive, setOutActive] = useState(0);
   const outBodyRef = useRef<HTMLDivElement | null>(null);
+  // B31：跟尾钉（⛔ state——onScroll 高频，ref 够；起手 true＝VS Code 缺省钉尾）。
+  const followTailRef = useRef(true);
 
   const problems = narrowProblems(snap?.problems ?? []);
   // B14：两源统一行形（config 活账在前——既有纪律）；分组/过滤全吃这颗，⛔ 各画各的。
@@ -133,6 +137,14 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
     if (outCur < 0) return;
     outBodyRef.current?.querySelector('[data-workbench-output-hit-active]')?.scrollIntoView({ block: 'center' });
   }, [outCur, outQuery, snap]);
+  // B31：自动跟尾——新内容到达＋钉在尾＝回到底；查找模式（query 非空）让路给 B23 命中定位
+  //  （两颗 effect 条件互斥，⛔ 抢滚）；用户上翻＝松钉（onScroll 重判），新内容不再拽走。
+  useEffect(() => {
+    if (tab !== 'output') return;
+    if (!shouldFollowOnUpdate(followTailRef.current, outQuery.trim() !== '')) return;
+    const el = outBodyRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [snap, tab, outQuery]);
   const stepOut = (dir: 1 | -1): void => setOutActive((a) => {
     const next = stepActiveHit(clampActiveHit(a, outFound.hits.length), outFound.hits.length, dir);
     return next < 0 ? 0 : next;
@@ -294,7 +306,8 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
           )}
         </div>
       ) : (
-        <div className="vv-bp-body" data-workbench-panel-body role="tabpanel" id="vv-bp-body" aria-labelledby="vv-bp-tab-output" ref={outBodyRef}>
+        <div className="vv-bp-body" data-workbench-panel-body role="tabpanel" id="vv-bp-body" aria-labelledby="vv-bp-tab-output" ref={outBodyRef}
+          onScroll={(e) => { followTailRef.current = isAtTail(e.currentTarget); }}>
           {err ? (
             <p className="vv-bp-error" data-workbench-panel-error>{t('诊断留档读不出：')}{err}</p>
           ) : snap?.log ? (
