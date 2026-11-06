@@ -1211,6 +1211,11 @@ export const EN: Record<string, string> = {
   // ===== UI 拉齐批 B34：悬停卡片 =====
   '另有 {n} 处同名声明（F12 全列）。': '{n} more declaration(s) with the same name (F12 lists all).',
 
+  // ===== UI 拉齐批 B36：大纲排序开关 =====
+  '位置': 'Position',
+  '排序：名称（点击切回按位置）': 'Sort: Name (click to switch back to Position)',
+  '排序：位置（点击切到按名称）': 'Sort: Position (click to switch to Name)',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

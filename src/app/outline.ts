@@ -55,3 +55,29 @@ export function activeSymbolIndex(rows: readonly OutlineRow[], line: number): nu
   }
   return idx;
 }
+
+/* ── B36：大纲排序开关（VS Code Outline 的 Sort By: Position/Name 最小面） ── */
+
+/** 排序模态（'position'＝声明序〔缺省〕／'name'＝名称字母序）。 */
+export type OutlineSort = 'position' | 'name';
+
+/** 排序（⛔ 就地改——rows 是 memo 共享件；浅拷贝保引用，activeRow 身份比对链不断）。
+ *  'position'＝原样返回（同一数组引用——渲染侧 ⛔ 无谓重排）；'name'＝名称 localeCompare
+ *  稳定升序（同名按行号兜——确定性，⛔ 引擎顺序侥幸）。 */
+export function sortOutlineRows(rows: readonly OutlineRow[], mode: OutlineSort): OutlineRow[] {
+  if (mode === 'position') return rows as OutlineRow[];
+  return [...rows].sort((a, b) => a.name.localeCompare(b.name) || a.line - b.line);
+}
+
+/** localStorage 档键（UI 临时态——zenMode 同档纪律：⛔ 进设置持久层）。 */
+export const OUTLINE_SORT_KEY = 'vvh.wb.outlineSort';
+
+/** 读档（缺档/读不出/脏值＝'position'——⛔ 拿异常炸渲染）。 */
+export function readOutlineSort(): OutlineSort {
+  try { return localStorage.getItem(OUTLINE_SORT_KEY) === 'name' ? 'name' : 'position'; } catch { return 'position'; }
+}
+
+/** 写档（写不出＝算了——临时态存不上不是错）。 */
+export function writeOutlineSort(mode: OutlineSort): void {
+  try { localStorage.setItem(OUTLINE_SORT_KEY, mode); } catch { /* 算了 */ }
+}

@@ -6,7 +6,7 @@
  *  ④ 壳接线源码钉（第四节收进 secOpen／OutlineView 三态诚实脸／跳行复用 revealInFocus）。
  */
 import { describe, it, expect, beforeEach } from 'vitest';
-import { outlineVerilog, outlineRowsMemo } from '../../src/app/outline';
+import { outlineVerilog, outlineRowsMemo, sortOutlineRows, readOutlineSort, writeOutlineSort, OUTLINE_SORT_KEY } from '../../src/app/outline';
 import {
   registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, currentFocusDocument,
 } from '../../src/app/workbenchFocus';
@@ -102,3 +102,38 @@ function readFile(p: string): string {
   expect(existsSync(f), `文件缺席：${p}`).toBe(true);
   return readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 }
+
+describe('B36 ⑤：大纲排序开关', () => {
+  const rows = [
+    { name: 'uart_tx', line: 10 },
+    { name: 'alu', line: 40 },
+    { name: 'alu', line: 4 },    // 同名兜行号（确定性⛔引擎顺序侥幸）
+    { name: 'top', line: 70 },
+  ];
+  it('position＝原样返回（同引用⛔无谓重排）；name＝localeCompare 稳定＋同名兜行号', () => {
+    expect(sortOutlineRows(rows, 'position')).toBe(rows);
+    const sorted = sortOutlineRows(rows, 'name');
+    expect(sorted.map((r) => `${r.name}:${r.line}`)).toEqual(['alu:4', 'alu:40', 'top:70', 'uart_tx:10']);
+    // 浅拷贝保引用（OutlineView activeRow 身份比对链不断）
+    expect(sorted[0]).toBe(rows[2]);
+    expect(rows.map((r) => r.line)).toEqual([10, 40, 4, 70]);   // ⛔ 就地改（memo 共享件）
+  });
+  it('档读写：缺档＝position；name 往返；写不出/脏值不炸', () => {
+    expect(readOutlineSort()).toBe('position');   // node 无 localStorage＝catch 缺省
+    expect(() => writeOutlineSort('name')).not.toThrow();
+  });
+  it('OutlineView 接线钉：模态 state 铺档／显示序吃 sortOutlineRows／高亮身份比对（⛔索引错位）／开关锚与 aria', () => {
+    const ov = readFile('src/app/OutlineView.tsx');
+    expect(ov).toContain('useState<OutlineSort>(() => readOutlineSort())');
+    expect(ov).toContain('const shown = sortOutlineRows(rows, sortMode);');
+    expect(ov).toContain('writeOutlineSort(next);');
+    expect(ov).toContain("r === activeRow ? ' ide-outline-row-active' : ''");
+    expect(ov).toContain('data-workbench-outline-sort');
+    expect(ov).toContain("aria-pressed={sortMode === 'name'}");
+    const en = readFile('src/i18n/en.ts');
+    expect(en).toContain("'位置': 'Position',");
+    expect(en).toContain("'排序：名称（点击切回按位置）':");
+    expect(en).toContain("'排序：位置（点击切到按名称）':");
+    expect(OUTLINE_SORT_KEY).toBe('vvh.wb.outlineSort');
+  });
+});

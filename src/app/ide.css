@@ -797,6 +797,16 @@
 
 /* ── B6a：大纲节（VS Code Outline 形——模块行 22px・图标＋名＋行号・当前模块高亮） ── */
 .ide-outline { list-style: none; margin: 0; padding: 2px 0; overflow: auto; }
+/* B36：排序开关条（VS Code Outline pane 动作槽形——缺省灰字、hover 浮面） */
+.ide-outline-wrap { display: flex; flex-direction: column; min-height: 0; }
+.ide-outline-bar { display: flex; justify-content: flex-end; padding: 2px 6px 0; }
+.ide-outline-sort {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px;
+  background: transparent; border: none; border-radius: 3px; cursor: pointer;
+  color: var(--ide-chrome-muted); font-size: 11px;
+}
+.ide-outline-sort:hover { background: var(--ide-list-hover); color: var(--ide-chrome-fg); }
+.ide-outline-sort .codicon { font-size: 12px; }
 .ide-outline-row {
   display: flex; align-items: center; gap: 6px; width: 100%; height: 22px; padding: 0 12px;
   background: transparent; border: none; color: var(--ide-chrome-fg); cursor: pointer;
