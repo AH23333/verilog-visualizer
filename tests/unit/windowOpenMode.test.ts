@@ -72,9 +72,9 @@ describe('window.openFoldersInNewWindow/openFilesInNewWindow 决策主人（批�
     const ide = read('src/app/IdeShell.tsx');
     expect(home).toContain("from './openWindowDecision'");
     expect(ide).toContain("from './openWindowDecision'");
-    // 最近项目行／打开文件夹钮／重开当前根（Home 三处）＋菜单 openProject/reopenProject（IdeShell 两处）
+    // 最近项目行／打开文件夹钮／重开当前根（Home 三处）＋菜单 openProject/reopenProject＋B45 openRecent（IdeShell 三处）
     expect((home.match(/openProjectWindow\(/g) ?? []).length).toBe(3);
-    expect((ide.match(/openProjectWindow\(/g) ?? []).length).toBe(2);
+    expect((ide.match(/openProjectWindow\(/g) ?? []).length).toBe(3);
     expect(home, '开项目的腿⛔ 再有直调').not.toContain("desktopInvoke('vvh_open_project'");
     expect(ide, '开项目的腿⛔ 再有直调').not.toContain("desktopInvoke('vvh_open_project'");
   });

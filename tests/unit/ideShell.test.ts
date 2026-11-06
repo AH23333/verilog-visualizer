@@ -181,7 +181,7 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(home, '空清单不画（⛔ 编历史）').toContain('{recent && recent.length > 0 && (');
     expect(home, '行点击＝走那颗共用开窗决策臂（带 root；批次⑭）').toContain('openProjectWindow(plainPath(r))');
     expect(home, '最多列 5 颗（10 颗环形清单的显示帽）').toContain('recent.slice(0, 5)');
-    expect(home, 'basename helper（「最近」念工程名，整串路径是次行 muted）').toContain('const baseName = (p: string) => p.split(/[\\\\/]/).filter(Boolean).pop() || p;');
+    expect(home, 'basename/plainPath 同源 openRecent（B45 收编——「打开最近的工程…」共用⛔ 两份）').toContain("import { plainPath, baseNameOf as baseName } from './openRecent';");
     expect(home).toContain('<span className="recent-name">{baseName(r)}</span>');
     expect(home).toContain('<span className="recent-path">{r}</span>');
     // 两栏结构（R358：左＝开始/最近，右＝内容卡——VS Code Get Started 形）。
