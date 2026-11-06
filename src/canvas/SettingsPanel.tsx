@@ -234,7 +234,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
             type="text"
             data-testid="settings-search"
             value={query}
-            placeholder={t('搜索设置')}
+            placeholder={t('搜索设置（@modified＝只看改动）')}
             aria-label={t('搜索设置')}
             onChange={(e) => setQuery(e.target.value)}
             style={{ flex: 1, background: 'var(--vscode-input-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '2px 6px', fontSize: 12 }}

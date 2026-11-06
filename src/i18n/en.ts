@@ -1233,6 +1233,9 @@ export const EN: Record<string, string> = {
   '选择要打开的工程目录': 'Select a project folder to open',
   '没有最近打开的工程。': 'No recently opened projects.',
 
+  // ===== UI 拉齐批 B46：设置搜索 @modified =====
+  '搜索设置（@modified＝只看改动）': 'Search settings (@modified = modified only)',
+
   // ===== UI 拉齐批 B39：快开「:行号」手势 =====
   '转到行': 'Go to Line',
   '转到第 {line} 行': 'Go to line {line}',

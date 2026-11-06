@@ -18,9 +18,15 @@ export function isModified(v: unknown, def: unknown): boolean {
   return String(v) !== String(def);
 }
 
-/** 行过滤：key 大小写不敏感子串（空串＝全表；⛔ 正则——用户敲 `*` 不该炸出语法错）。 */
-export function filterSpecRows<T extends { spec: VVWritableSpec }>(rows: readonly T[], query: string): T[] {
+/** 行过滤：key 大小写不敏感子串（空串＝全表；⛔ 正则——用户敲 `*` 不该炸出语法错）。
+ *  B46：`@modified` 精确词＝改动过滤器（VS Code 设置搜索同款——只列与名册默认不同的行；
+ *  大小写不敏感精确匹配，'@mod' 这种半截＝落回 key 子串〔⛔ 前缀猜词把过滤词当红娘〕）。
+ *  泛形 v 可选：只带 spec 的老调用方编译不破（@modified 下没 v＝isModified 的「没写＝未改」同尺）。 */
+export const MODIFIED_QUERY = '@modified';
+
+export function filterSpecRows<T extends { spec: VVWritableSpec; v?: unknown }>(rows: readonly T[], query: string): T[] {
   const q = query.trim().toLowerCase();
   if (!q) return [...rows];
+  if (q === MODIFIED_QUERY) return rows.filter((r) => isModified(r.v, r.spec.def));
   return rows.filter((r) => r.spec.key.toLowerCase().includes(q));
 }

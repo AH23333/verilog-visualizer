@@ -40,6 +40,33 @@ describe('B15 ②：行过滤', () => {
   });
 });
 
+describe('B46 ④：@modified 改动过滤器', () => {
+  const rows = [
+    { spec: { key: 'a', def: 16 } as never, v: 32 },        // 改了
+    { spec: { key: 'b', def: 16 } as never, v: 16 },        // 写了＝默认（未改）
+    { spec: { key: 'c', def: false } as never, v: undefined }, // 没写（未改）
+    { spec: { key: 'modded', def: 'x' } as never, v: 'y' }, // 改了
+  ];
+  it('@modified 精确词＝只列改动行（大小写不敏感）', () => {
+    const out = filterSpecRows(rows, '@modified');
+    expect(out.map((r) => r.spec.key)).toEqual(['a', 'modded']);
+    expect(filterSpecRows(rows, '@MODIFIED')).toHaveLength(2);
+  });
+  it('半截词落回 key 子串（⛔ 前缀猜词——"@mod" 不是过滤词）', () => {
+    // '@mod' 不是过滤词（精确匹配才作数）→ 落回 key 子串：没哪个 key 含 '@mod'（'modded' 里没有 '@'）＝空；
+    // 不带 @ 的 'mod' 照常走子串＝中 'modded'（子串语义没被过滤词路径吃掉）。
+    expect(filterSpecRows(rows, '@mod')).toEqual([]);
+    expect(filterSpecRows(rows, 'mod').map((r) => r.spec.key)).toEqual(['modded']);
+    expect(filterSpecRows(rows, '@')).toEqual([]);
+  });
+  it('接线钉：placeholder 挂可发现提示＋en 键在册', () => {
+    const sp = readFile('src/canvas/SettingsPanel.tsx');
+    expect(sp).toContain("placeholder={t('搜索设置（@modified＝只看改动）')}");
+    const en = readFile('src/i18n/en.ts');
+    expect(en).toContain("'搜索设置（@modified＝只看改动）': 'Search settings (@modified = modified only)',");
+  });
+});
+
 describe('B15 ③：接线源码钉', () => {
   it('搜索框＋N/M 读数＋空滤诚实脸', () => {
     const sp = readFile('src/canvas/SettingsPanel.tsx');
