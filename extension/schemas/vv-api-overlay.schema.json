@@ -24,7 +24,7 @@
       "type": "object",
       "minProperties": 1,
       "propertyNames": {
-        "pattern": "^(bindings|circuits|compile|fs|graph|host|project|res|sys)\\.[a-z][A-Za-z]*$",
+        "pattern": "^(bindings|circuits|compile|fs|graph|host|project|res|sys|user)\\.[a-z][A-Za-z]*$",
         "description": "工具 id 词表＝契约真前缀那一组（颗数⛔ 在这里抄第二份：正本＝`vv-api.defaults.json` 的 `tools` 前缀集，与 `vscodeShell.test.ts` 的 NS 由同一把尺钉相等；2026-11-04 `graph.read` 进账后多一颗 `graph`）。⚠ 上一版这颗写的是过期五域（还带着⛔ 存在的单数 `circuit`），于是给 `fs.*`／`res.*`／`sys.*`／`circuits.*` 配收窄的人一律吃红波浪线。"
       },
       "additionalProperties": {

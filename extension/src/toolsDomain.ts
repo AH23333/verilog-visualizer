@@ -16,6 +16,9 @@
 import { auditDay } from './apiAudit';  // R374：档名日期唯一主人（本地日）——读侧与写端同一颗，⛔ 再散 slice(0,10)
 import * as vscode from 'vscode';
 import { registerTool, argUri, getTool, listTools, ToolError, type ToolCaller, type ToolSurface } from './toolRegistry';
+
+/** #13 P3-a：user.* 沙箱 api 表的 `hash`（djb2——同步纯函数，沙箱墙内合法）。 */
+const djb2 = (s: string): string => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(16); };
 import { broadcastBindingsChanged, projectRoot, vscodeFs } from './dispatch';
 import { ProjectStore, sanitizeRel } from './projectStore';
 import { rootRel, isVerilogPath } from './verilogDomain';
@@ -38,6 +41,9 @@ import { hierarchyReply } from '../../shared/graphHierarchy';   // graph.hierarc
 import { impactReply, affectedFilesOf } from '../../shared/graphImpact';   // graph.impact 内核＋绑定表反查判定件（P1-2b；桌面镜像＝protocol::graph_impact_reply／affected_files_of）
 import { timingShapeReply } from '../../shared/graphTiming';   // graph.timingShape 内核（P1-3；桌面镜像＝protocol::graph_timing_shape_reply）
 import { cdcReply } from '../../shared/graphCdc';   // graph.cdc 内核（P2-2；桌面镜像＝protocol::graph_cdc_reply）
+import { installSessionTool, lookupUserTool, runUserTool, UserToolFault } from './userTools';   // #13 P3-a：user.* 会话级注册表＋vm 沙箱（发布闸 H1 已过：mcp 面直发）
+import { UserToolReject } from '../../shared/userTools';   // manifest 校验/禁词扫描的拒单码（SCHEMA_INVALID/FORBIDDEN_TOKEN）
+import { badTypePaths } from '../../shared/apiProbe';   // runTool 的 params ⇔ manifest.inputSchema 判据（与闸②同一把尺）
 import { gateProbe } from '../../shared/apiProbe';   // R200／#146：闸前预演的判据主人（桌面桥 `sys.describeTool` 吃同一张成对夹具）
 import { t, tSchema } from './i18n';   // i18n：运行时错误串直译；注册表元数据存中文、渲染层 t(动态)（I18N_DESIGN §二）
 import { grantsSnapshot } from './apiGrants';
@@ -782,6 +788,72 @@ export function registerDomainTools(): void {
       } catch (e) {
         if (e instanceof GraphBadArgs) throw new ToolError('BAD_ARGS', e.message, '', 'graph.cdc 只收 path（词表见 sys.describeTool graph.cdc 的卡）');
         if (e instanceof GraphTooLarge) throw new ToolError('TOO_LARGE', e.message, '', '图太大：先收敛工程；帽值＝设计稿 §3.0（cells 20000／links 40000）');
+        throw e;
+      }
+    },
+  });
+
+  /* ============ 2026-11-06 #13 P3-a：user.* 自建工具机制（会话级·发布闸 H1 已过＝mcp 面直发） ============ */
+  registerTool({
+    id: 'user.installTool', title: '装自建分析工具（会话级）',
+    description: '装一颗 user.* 分析工具（本会话内有效，窗口关即无——工程级落盘归 P3-c）：manifest（name 裸名 ^[a-z][a-z0-9]{0,31}$＋title≤60＋version semver＋inputSchema＋returns≤300＋perm 只许 read＋selfTest{input,expectShape}）校验 → 撞内置名册/保留前缀拒 → 脚本禁词扫描（require/import/process/fetch/globalThis/eval/Function(/constructor[/__proto__/child_process/execSync 命中即拒——扫描是闸、沙箱无绑定是墙）→ selfTest 沙箱真跑＋形状判据（expectShape 逐键存在＋类型相等，值不比；不过＝SELFTEST_FAILED 零注册）。同版本重装＝ALREADY_EXISTS。幂等否：同 sha 重装幂等，内容变必 bump。'
+      + '沙箱＝Node vm 冻结白名单（同步语义：run 返回 thenable＝USER_TOOL_FAULT；超时 5s＝TOOL_TIMEOUT；输出 >64KB＝TOO_LARGE）。'
+      + '拒单：manifest 词表/撞名＝SCHEMA_INVALID；禁词＝FORBIDDEN_TOKEN；selfTest 不过＝SELFTEST_FAILED——三码各带人话。',
+    schema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: '裸名（⛔ 带 user. 前缀——注册处拼）；与 manifest.name 一致' },
+        script: { type: 'string', description: '脚本全文：export function run(input, api) 一颗入口（同步语义）' },
+        manifest: { type: 'object', description: 'tool.json 内容（六必填：name/title/version/inputSchema/returns/selfTest）' },
+      },
+      required: ['script', 'manifest'],
+    },
+    handler: async (_ctx, a) => {
+      try {
+        const entry = installSessionTool({ name: a.name, script: a.script, manifest: a.manifest }, listTools().map((td) => td.id), /* api（P3-a 只有 hash；readGraph 是异步——同步沙箱给不了，图经 runTool 的 graphPath 预读注入） */ { hash: djb2 });
+        return { ok: true, installed: `user.${entry.name}`, version: entry.version, sha256: entry.sha256, ephemeral: true };
+      } catch (e) {
+        if (e instanceof UserToolReject || e instanceof UserToolFault) throw new ToolError(e.code, e.message, '', '改脚本/manifest 后重装；沙箱边界见 sys.describeTool user.installTool 的卡');
+        throw e;
+      }
+    },
+  });
+
+  registerTool({
+    id: 'user.runTool', title: '跑自建分析工具（会话级）',
+    description: '跑一颗已装的 user.* 工具：{tool:"user.<name>", params?, graphPath?}。params 过 manifest.inputSchema（缺必填/类型不合＝BAD_ARGS 带键名）；graphPath＝要分析的 .djs（臂层预读＋graph.read 折成图注入 input.graph——⛔ 隐式上下文，要图就显式给）。沙箱同步跑（5s/64KB 帽）。回包 {ok, tool, version, result, basis:{graphPath, scriptSha256}}。幂等只读（perm=read 永久——自建工具没有写面）。'
+      + '拒单：未装/已卸载＝NOT_REGISTERED（hint 指 user.installTool）；params 不合＝BAD_ARGS；沙箱故障族＝USER_TOOL_FAULT/TOOL_TIMEOUT/TOO_LARGE。',
+    schema: {
+      type: 'object',
+      properties: {
+        tool: { type: 'string', description: 'user.<name>（裸名也认）' },
+        params: { type: 'object', description: '调用实参（过 manifest.inputSchema）' },
+        graphPath: { type: 'string', description: '要分析的根相对 .djs（臂层预读折图进 input.graph）' },
+      },
+      required: ['tool'],
+    },
+    handler: async (ctx, a) => {
+      const entry = lookupUserTool(String(a.tool ?? ''));
+      if (!entry) throw new ToolError('NOT_REGISTERED', `「${String(a.tool ?? '')}」不在会话名册——先 user.installTool 装上（窗口关＝册清，重装即可）`, '', '会话级名册没有它＝从没装过或窗口重开过');
+      const params = (a.params && typeof a.params === 'object' && !Array.isArray(a.params)) ? a.params as Record<string, unknown> : {};
+      const badPaths = badTypePaths(entry.manifest.inputSchema as never, params as never);
+      if (badPaths.length) throw new ToolError('BAD_ARGS', `params 不合 inputSchema：${badPaths.join(', ')}`, '', '按 manifest.inputSchema 的卡给');
+      // graphPath 预读折图（⛔ 隐式上下文——要图显式给；缺席＝input.graph 缺席，脚本自己应付）
+      let graph: unknown;
+      if (a.graphPath !== undefined) {
+        const rel = relOrBadArgs(String(a.graphPath));
+        if (!/\.djs$/i.test(rel)) return { ok: true, tool: `user.${entry.name}`, verdict: 'BAD_EXT', hint: 'graphPath 只收 .djs' };
+        const root = projectRoot(ctx);
+        let raw: Uint8Array;
+        try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
+        catch { return { ok: true, tool: `user.${entry.name}`, verdict: 'NOT_FOUND', hint: `读不到「${rel}」` }; }
+        graph = graphReadReply(rel, raw.byteLength, new TextDecoder().decode(raw), {});
+      }
+      try {
+        const result = runUserTool(entry, { graph, params }, { hash: djb2 });
+        return { ok: true, tool: `user.${entry.name}`, version: entry.version, result, basis: { graphPath: a.graphPath ?? null, scriptSha256: entry.sha256 } };
+      } catch (e) {
+        if (e instanceof UserToolFault) throw new ToolError(e.code, e.message, '', '沙箱故障族各码各义——改脚本后 user.installTool 重装');
         throw e;
       }
     },

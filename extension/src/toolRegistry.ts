@@ -92,9 +92,13 @@ export function __resetRegistryForTest(): void { registry.clear(); }
  *  `hint`＝拒单必须自带的"下一步打哪颗、带什么实参形状"（每道闸抛出点硬要求，台架逐 code 样本钉）。 */
 export class ToolError extends Error {
   // R252／#177：ALLOW_CLOSED＝T3 开关拦的结构性拒绝（与「人没点头」分格，靠机读码）。
+  // #13 P3-a（USER_TOOLS 设计稿 §4）：user.* 沙箱族六码——SELFTEST_FAILED（selfTest 不过）／
+  // FORBIDDEN_TOKEN（禁词扫描中）／SCHEMA_INVALID（manifest 词表/撞名）／USER_TOOL_FAULT（沙箱运行炸/
+  // thenable/不可 JSON 化）／TOOL_TIMEOUT（5s 帽）／ALREADY_EXISTS（同版同 sha 幂等拒）。
   constructor(readonly code: 'NOT_REGISTERED' | 'SURFACE_DENIED' | 'NOT_GRANTED' | 'NOT_APPROVED' | 'BAD_ARGS'
     | 'NOT_FOUND' | 'VALUE_REJECTED' | 'TOO_LARGE' | 'HANDLER_ERROR' | 'BAD_REQUEST' | 'ALLOW_CLOSED'
-    | 'HOST_PANIC', message: string,
+    | 'HOST_PANIC'
+    | 'SELFTEST_FAILED' | 'FORBIDDEN_TOKEN' | 'SCHEMA_INVALID' | 'USER_TOOL_FAULT' | 'TOOL_TIMEOUT' | 'ALREADY_EXISTS', message: string,
     readonly traceId: string = '', readonly hint?: string) { super(message); }
 }
 

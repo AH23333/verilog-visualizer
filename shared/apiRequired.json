@@ -292,6 +292,13 @@
     ],
     "graph.cdc": [
       "path"
+    ],
+    "user.installTool": [
+      "script",
+      "manifest"
+    ],
+    "user.runTool": [
+      "tool"
     ]
   },
   "mcpArgTypes": {
@@ -453,6 +460,16 @@
     },
     "graph.cdc": {
       "path": "string"
+    },
+    "user.installTool": {
+      "name": "string",
+      "script": "string",
+      "manifest": "object"
+    },
+    "user.runTool": {
+      "tool": "string",
+      "params": "object",
+      "graphPath": "string"
     },
     "sys.ping": {},
     "sys.readAudit": {

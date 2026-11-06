@@ -33,10 +33,10 @@
     },
     {
       "file": "src-tauri/src/gates.rs",
-      "anchor": "assert_eq!(tools.len(), 73,",
-      "number": 73,
+      "anchor": "assert_eq!(tools.len(), 75,",
+      "number": 75,
       "owner": "contractTotal",
-      "why": "产品账那颗 assert（改一张工具账必响）——现读 62→73：那颗 assert 自己的账写着 N4＝63（fs.appendTextFile）／N2＝64（res.searchProject）／§2.3 第一梯队＝65（graph.read）／P0-2 块A＝66（graph.cone）／块C＝67（graph.loops）／块B＝68（graph.paths）／P1-1a＝69（graph.drc）／P1-2a＝70（graph.hierarchy）／P1-2b＝71（graph.impact）／P1-3＝72（graph.timingShape）／P2-2＝73（graph.cdc）。名册里这颗的数只许由 contractTotal 现算，⛔ 手抄第二份"
+      "why": "产品账那颗 assert（改一张工具账必响）——现读 62→75：那颗 assert 自己的账写着 N4＝63（fs.appendTextFile）／N2＝64（res.searchProject）／§2.3 第一梯队＝65（graph.read）／P0-2 块A＝66（graph.cone）／块C＝67（graph.loops）／块B＝68（graph.paths）／P1-1a＝69（graph.drc）／P1-2a＝70（graph.hierarchy）／P1-2b＝71（graph.impact）／P1-3＝72（graph.timingShape）／P2-2＝73（graph.cdc）／#13 P3-a＝75（user.installTool/user.runTool——扩展壳先落 mcp 面直发，桌面跟进归梯队）。名册里这颗的数只许由 contractTotal 现算，⛔ 手抄第二份"
     },
     {
       "file": "src-tauri/src/mcpserver.rs",

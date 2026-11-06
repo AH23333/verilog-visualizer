@@ -847,7 +847,7 @@ describe('N1（2026-11-04）：tools/list 的 MCP annotations 从契约折（保
       tools: Record<string, { perm?: string; sideEffects?: string; idempotent?: boolean; surfaces?: string[] }>;
     };
     const mcpTools = Object.entries(contract.tools).filter(([, t]) => (t.surfaces || []).includes('mcp'));
-    expect(mcpTools.length, 'mcp 面名册颗数漂移（对账基线 51＝39＋N4 fs.appendTextFile＋N5 host.getConfig＋N2 res.searchProject＋第一梯队 15/15 graph.read＋P0-2 块A graph.cone＋块C graph.loops＋块B graph.paths＋P1-1a graph.drc＋P1-2a graph.hierarchy＋P1-2b graph.impact＋P1-3 graph.timingShape＋P2-2 graph.cdc；再变＝本尺射程要重数）').toBe(51);
+    expect(mcpTools.length, 'mcp 面名册颗数漂移（对账基线 53＝39＋N4 fs.appendTextFile＋N5 host.getConfig＋N2 res.searchProject＋第一梯队 15/15 graph.read＋P0-2 块A graph.cone＋块C graph.loops＋块B graph.paths＋P1-1a graph.drc＋P1-2a graph.hierarchy＋P1-2b graph.impact＋P1-3 graph.timingShape＋P2-2 graph.cdc＋#13 P3-a user.installTool/user.runTool（mcp 面——发布闸 H1 翻面：F1/F2 已收）；再变＝本尺射程要重数）').toBe(53);
     expect([...DESTRUCTIVE_TOOLS].sort(), '破坏名册漂移').toEqual(['fs.delete', 'fs.move', 'fs.writeTextFile', 'sys.exec']);
     for (const [id, t] of mcpTools) {
       const a = annotationsFor({ id, ...t });
@@ -984,6 +984,15 @@ describe('N3（2026-11-04）：notifications/cancelled 最小取消——断等�
     });
     await new Promise<void>((res, rej) => { server.once('error', rej); server.listen(pipeNameFor(project), () => res()); });
     const child = spawn(process.execPath, [BRIDGE, '--project', project], { stdio: ['pipe', 'pipe', 'pipe'] });
+    // 就绪等（2026-11-06 实锤的假红）：子进程冷启动（node＋杀软扫盘）稳定落在 100–150ms，若从 spawn 起算
+    // 那 100ms 窗，shot/cancel/ping 三行会并进**同一 chunk**——而桥的 stdin 循环是 chunk 内逐行 await 串行、
+    // chunk 间才并发 ⇒ cancel 排到 shot 跑完（600ms 假宿主）才处理，立碑路径根本没被演到＝测了个寂寞还报红。
+    // 先等 stderr 那句「桥起在」＝stdin 监听已挂、事件循环空闲，此后的 100ms 窗量的才是真窗口。
+    // （N3① 的 150ms 窗撞的是下游 600ms 而非登记窗口，今天稳过；同形病若哪天咬它也照这颗抓药。）
+    let errBuf = '';
+    const bridgeUp = new Promise<void>((res) => {
+      child.stderr.on('data', (c: Buffer) => { errBuf += String(c); if (errBuf.includes('桥起在')) res(); });
+    });
     const rows: Array<{ id: number | null; error?: { code: number; message: string }; result?: unknown }> = [];
     let outBuf = '';
     const got = new Promise<void>((res) => {
@@ -1000,6 +1009,7 @@ describe('N3（2026-11-04）：notifications/cancelled 最小取消——断等�
       });
     });
     try {
+      await bridgeUp;
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'echo.slow', arguments: {} } }) + '\n');
       await new Promise((r) => setTimeout(r, 100));   // 清单还没回（400ms 窗）＝枪未登记，cancelled 先到
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 1 } }) + '\n');

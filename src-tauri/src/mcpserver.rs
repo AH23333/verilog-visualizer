@@ -4298,6 +4298,16 @@ fn target_note_of(v: &Value, root: &Path) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// 契约 mcp 面 − 桌面名册的**豁免集**（桌面⛔ 实现的四颗）：只有差集尺吃这一份。fs.appendTextFile／res.searchProject＝
+    /// 扩展壳独有（历史豁免：连必填／类型名册键都没进——它们的实参闸吃扩展壳注册表 schema 自身的 required，⛔ 名册驱动）；
+    /// user.installTool／user.runTool＝#13 P3-a 会话级沙箱（Node vm——桌面跟进要 QuickJS＝⛔ 新 crate 纪律，归 USER_TOOLS §11 梯队）。
+    const DESKTOP_MCP_EXEMPT: [&str; 4] = ["fs.appendTextFile", "res.searchProject", "user.installTool", "user.runTool"];
+
+    /// 必填名册（apiRequired.json 的 mcp 段）与类型名册（mcpArgTypes 段）里**在册而桌面无臂**的颗＝user.* 这两颗——
+    /// 两把名册尺（mcp_required／mcp_schemas）的右侧吃这一份（49 桌面臂＋2＝51）。⚠ 与 DESKTOP_MCP_EXEMPT ⛔ 合表：
+    /// fs.appendTextFile／res.searchProject 连名册键都没进（历史豁免，见上），名册尺的口径里没有它们的位置。
+    const MCP_ROSTER_EXT_ONLY: [&str; 2] = ["user.installTool", "user.runTool"];
+
     /// R238／#170：分帧那一拍按**字节**攒。旧形每读一块就 `from_utf8_lossy` 拼进 `pending`——
     /// 一颗中文（3 字节）被两块管道写切开时两边各得一个 U+FFFD＝agent 交上来的中文正文被**静默改坏**，
     /// 而这一枪照执行、照记 `approved`。切点逐颗试（⛔ 只挑一颗顺眼的＝侥幸命中，名册 804 那一族）。
@@ -6653,12 +6663,13 @@ mod tests {
             "注册表冒出词表外的 `perm` 值＝上面那两颗切分计数会静默把新档归错一类");
     }
 
-    /// P0-3b（2026-11-06）：契约 mcp 面 − 桌面名册的子集差＝**恰这两颗**，逐颗点名＋豁免出处随钉——
+    /// P0-3b（2026-11-06）：契约 mcp 面 − 桌面名册的子集差＝**恰这四颗**，逐颗点名＋豁免出处随钉——
     /// 多一颗＝§2.2「已实现＝默认暴露」破了的新劈叉；少一颗＝豁免过期（先销账再动本尺，⛔ 反过来养）。
     /// 设计稿 §5.1 P0-3 行的「contractMcpOffDesktop 计数下降断言」落此（14 颗镜像经 §2.3 梯队早已落齐，
-    /// 现读差额＝2：两颗均是**桌面未实现**的豁免，名册诚实机制（没有就不报）原样罩着）。
+    /// 现读差额＝4：fs.appendTextFile／res.searchProject＝**桌面未实现**的豁免，名册诚实机制（没有就不报）
+    /// 原样罩着；#13 P3-a 加 user.installTool/user.runTool＝会话级沙箱是 Node vm，桌面跟进要 QuickJS（⛔ 新 crate 纪律）——归 USER_TOOLS §11 梯队）。
     #[test]
-    fn contract_mcp_minus_desktop_is_exactly_the_two_unimplemented() {
+    fn contract_mcp_minus_desktop_is_exactly_the_exempt_set() {
         let d = crate::gates::defaults();
         let mcp_ids: Vec<String> = d["tools"].as_object().unwrap().iter()
             .filter(|(_, v)| v["surfaces"].as_array().map(|a| a.iter().any(|x| x.as_str() == Some("mcp"))).unwrap_or(false))
@@ -6669,11 +6680,12 @@ mod tests {
             .cloned()
             .collect();
         gap.sort();
-        assert_eq!(gap, vec!["fs.appendTextFile".to_string(), "res.searchProject".to_string()],
+        assert_eq!(gap, DESKTOP_MCP_EXEMPT.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
             "契约 mcp 面 − 桌面名册的差额变了——新差额要说出「桌面为什么⛔ 实现它」并随本尺同批登记（在册豁免：\
             fs.appendTextFile／res.searchProject＝扩展壳独有，桌面⛔ 实现（与 fs.delete 同款先例：⛔ 为凑数造半颗，\
             gates.rs 产品账那颗钉的注里在册）；host.getConfig 已于 P0-3a 补挂——它**已实现**（RPC 臂 \
-            protocol::get_config），此前的缺席是劈叉不是豁免）");
+            protocol::get_config），此前的缺席是劈叉不是豁免；user.installTool／user.runTool＝#13 P3-a 会话级沙箱（Node vm）——\
+            桌面壳跟进归 USER_TOOLS §11 梯队（沙箱要 QuickJS＝⛔ 新 crate 纪律，那一批改；P3-c 工程级落盘同批））");
     }
 
     /// R200／#151：目录里那颗 `surfaces` 必须＝**生效契约**的原值。
@@ -7355,9 +7367,10 @@ mod tests {
     #[test]
     fn mcp_schemas_declared_types_match_the_shared_roster() {
         let roster = crate::gates::mcp_arg_types_roster();
-        assert_eq!(roster.len(), DESKTOP_TOOLS.len(),
-            "mcpArgTypes 册颗数与注册表分家（册是生成物：改注册表后必须重跑生成器，⛔ 手编补一颗）");
+        assert_eq!(roster.len(), DESKTOP_TOOLS.len() + MCP_ROSTER_EXT_ONLY.len(),
+            "mcpArgTypes 册颗数与注册表分家（册是生成物：改注册表后必须重跑生成器，⛔ 手编补一颗；在册而桌面无臂的＝MCP_ROSTER_EXT_ONLY 那两颗；fs.appendTextFile／res.searchProject 连名册键都没进，与本尺无关）");
         for (id, want) in &roster {
+            if MCP_ROSTER_EXT_ONLY.contains(&id.as_str()) { continue; }   // user.* 桌面无臂＝没有桌面 schema 可对（扩展壳那翼＝tests/unit/mcpArgTypes.test.ts 对注册表真身）
             let t = DESKTOP_TOOLS.iter().find(|t| t.id == id).unwrap_or_else(|| panic!("册里这颗 {id} 不在注册表"));
             let got = crate::gates::declared_type_paths(&published_schema(t.id, (t.schema)()));
             assert_eq!(&got, want, "{id} 的声明类型路径与册分家——改 schema 后重跑生成器（⛔ 手编册子）");
@@ -7377,11 +7390,11 @@ mod tests {
     /// 三问：① 名册 id 集合 ⇔ 这张表（双向）；② 对外 schema 那颗由名册注入且与名册逐颗相等；③ 非空那一维⛔ 为零。
     #[test]
     fn mcp_required_has_one_owner_the_roster() {
-        let mut ids: Vec<String> = DESKTOP_TOOLS.iter().map(|t| t.id.to_string()).collect();
+        let mut ids: Vec<String> = DESKTOP_TOOLS.iter().map(|t| t.id.to_string()).chain(MCP_ROSTER_EXT_ONLY.iter().map(|s| s.to_string())).collect();
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
-            "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 49, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-6/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13＝fs.duplicateFolder；10/13＝fs.createFile；11/13＝fs.createFolder；12/13＝fs.import；13/13＝compile.compileAndShow；2026-11-06 P0-2 块A＝41：graph.cone；块C＝42：graph.loops；块B＝43：graph.paths；P0-3a＝44：host.getConfig；P1-1a＝45：graph.drc；P1-2a＝46：graph.hierarchy；P1-2b＝47：graph.impact；P1-3＝48：graph.timingShape；P2-2＝49：graph.cdc）");
+            "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）——在册而桌面无臂的＝MCP_ROSTER_EXT_ONLY 那两颗（user.* 扩展壳先行、必填随册对账；fs.appendTextFile／res.searchProject 连名册键都没进＝历史豁免，⛔ 混进本尺）");
+        assert_eq!(ids.len(), 51, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（49 桌面臂＋2 扩展壳先行：user.installTool/user.runTool＝#13 P3-a（必填随册、桌面臂归梯队）。2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-6/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13＝fs.duplicateFolder；10/13＝fs.createFile；11/13＝fs.createFolder；12/13＝fs.import；13/13＝compile.compileAndShow；2026-11-06 P0-2 块A＝41：graph.cone；块C＝42：graph.loops；块B＝43：graph.paths；P0-3a＝44：host.getConfig；P1-1a＝45：graph.drc；P1-2a＝46：graph.hierarchy；P1-2b＝47：graph.impact；P1-3＝48：graph.timingShape；P2-2＝49：graph.cdc）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());

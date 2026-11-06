@@ -846,6 +846,28 @@
       "returns": "ok:true, path:string, domains:{name:string,root:{cell:string,port:string}|null,seqCells:number}[], crossings:{from:{cell:string,port:string,domain:string},to:{cell:string,port:string,domain:string},verdict:'unsynchronized'|'likely-synced',severity:'info',syncChainLen?:number}[], truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string",
       "idempotent": true,
       "since": "0.6.0"
+    },
+    "user.installTool": {
+      "perm": "config-write",
+      "sideEffects": "config-write",
+      "requiresApproval": true,
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "user.installTool",
+      "returns": "ok:true, installed:string, version:string, sha256:string, ephemeral:boolean",
+      "since": "0.6.0"
+    },
+    "user.runTool": {
+      "perm": "read",
+      "sideEffects": "none",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "user.runTool",
+      "returns": "ok:true, tool:string, version:string, result:unknown, basis:{graphPath:string|null,scriptSha256:string} | ok:true, tool:string, verdict:'NOT_FOUND'|'BAD_EXT', hint:string",
+      "idempotent": true,
+      "since": "0.6.0"
     }
   }
 }

@@ -199,6 +199,10 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     'bindings.set': '写面（落表）',
     'bindings.complete': '写面（批量落表）',
     'bindings.materialize': '写面（固化进表）',
+    // #13 P3-a：user.* 两颗——install 是写面＋HITL（每次安装一张卡）；runTool 空册打＝NOT_REGISTERED 拒（没有成功支回包可测）。
+    //   形状与沙箱纪律由 tests/unit/userTools.test.ts 七格真打（校验族/逃逸探针/selfTest 三态/版本纪律全在册）。
+    'user.installTool': '#13 P3-a：写面（会话级注册表进册）＋HITL——台架＝userTools.test.ts 七格',
+    'user.runTool': '#13 P3-a：空册打＝NOT_REGISTERED（成功支要先装——装走审批面）；沙箱跑与回包键由 userTools.test.ts 的 B1 格真打',
     'circuits.toggle': '写面（改角色）',
     'compile.compileAndShow': '要推面板＋跑 yosys-wasm，归 run-all 闸门那批',
     'compile.completeBindings': '写面（批量落表）',

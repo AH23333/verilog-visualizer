@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **63** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
+> apiVersion `0.1.0` · 生成工具数 **73** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -40,7 +40,15 @@
 | `fs.rename` | Rename | file-write | file-write | ui/mcp | — | `verilogViz.renameFile` | 0.2.0 |
 | `fs.revealInOS` | Reveal in file explorer | read | none | ui | — | `verilogViz.revealInOS` | 0.2.0 |
 | `fs.writeTextFile` | Write text | file-write | file-write | ui/mcp | **HITL** | `fs.writeTextFile` | 0.5.0 |
+| `graph.cdc` | Clock-domain CDC candidates (heuristic) | read | none | mcp | — | `graph.cdc` | 0.6.0 |
+| `graph.cone` | Fan-in/fan-out cone (impact) | read | none | mcp | — | `graph.cone` | 0.6.0 |
+| `graph.drc` | File-domain DRC (seven wire-layer rules) | read | none | mcp | — | `graph.drc` | 0.6.0 |
+| `graph.hierarchy` | .djs hierarchy tree (Subcircuit recursion) | read | none | mcp | — | `graph.hierarchy` | 0.6.0 |
+| `graph.impact` | Change impact surface (fanout cone + hierarchy penetration + binding back-reference) | read | none | mcp | — | `graph.impact` | 0.6.0 |
+| `graph.loops` | Combinational loop detection | read | none | mcp | — | `graph.loops` | 0.6.0 |
+| `graph.paths` | Point-to-point paths | read | none | mcp | — | `graph.paths` | 0.6.0 |
 | `graph.read` | Read the circuit graph (structured netlist) | read | none | mcp | — | `graph.read` | 0.6.0 |
+| `graph.timingShape` | Timing shape approximation (NOT timing sign-off) | read | none | mcp | — | `graph.timingShape` | 0.6.0 |
 | `host.agentApproval` | Approval receipt (desktop card) | read | none | rpc | — | `agentApproval` | 0.5.2 |
 | `host.appendOutput` | Write output panel | read | none | rpc | — | `appendOutput` | 0.1.0 |
 | `host.compileLogSnapshot` | Read the compile-log archive (desktop host side) | read | none | rpc | — | `compileLogSnapshot` | 0.5.2 |
@@ -78,6 +86,8 @@
 | `sys.ping` | Liveness probe | read | none | mcp/cli | — | `sys.ping` | 0.4.0 |
 | `sys.readAudit` | Read call audit | read | none | mcp/cli | — | `sys.readAudit` | 0.2.0 |
 | `sys.selfCheck` | Calling-layer self-check (the agent's first shot) | read | none | mcp/cli | — | `sys.selfCheck` | 0.3.0 |
+| `user.installTool` | Install a self-built analysis tool (session-scoped) | config-write | config-write | mcp | **HITL** | `user.installTool` | 0.6.0 |
+| `user.runTool` | Run a self-built analysis tool (session-scoped) | read | none | mcp | — | `user.runTool` | 0.6.0 |
 
 ## 工具详情（参数 schema）
 
@@ -763,6 +773,314 @@ Write a whole UTF-8 text into any text file inside the project (overwrite-style,
 uri:string, bytes:number, created:boolean, replacedBytes:number|null, snapshot:number|null
 ```
 
+### `graph.cdc` — Clock-domain CDC candidates (heuristic)
+
+Reads a .djs and finds cross-clock-domain candidate edges: domain labeling (the net a Dff.clk lands on = its clock domain; domain name = net name, root = that net's driver) → crossings (Dff.out→Dff.in connected on the combinational subgraph with different domains) → synchronizer pattern (a chain of ≥2 DFFs directly hanging on the same net in the same domain from the to-side = likely-synced with syncChainLen, otherwise unsynchronized). **severity is always info — "please look here", not "this is broken"**. False positives/negatives are honestly listed in caveats (same clock via different ports judged as two domains = false positive; dividers treated as new domains; gated clocks/clock muxes not recognized; only the DFF direct-chain synchronizer pattern is recognized — handshake/FIFO schemes are all missed; the only sequential cell in the vocabulary is Dff). A Dff with a floating clk has no domain label ⇒ excluded from judgment + named in note (truthful omission, never guessing a domain). Idempotent read-only. Kernel = shared/graphCdc.ts (the combinational subgraph is the same buildCombGraph as graph.loops; desktop mirror = protocol::graph_cdc_reply). Golden sample cdc_two.djs (two domains: one likely-synced + one unsynchronized). Rejections: the three read-side verdicts (BAD_EXT/NOT_FOUND/PARSE_ERROR) pass through as ok:true verdict branches.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Root-relative .djs"
+    }
+  },
+  "required": [
+    "path"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, path:string, domains:{name:string,root:{cell:string,port:string}|null,seqCells:number}[], crossings:{from:{cell:string,port:string,domain:string},to:{cell:string,port:string,domain:string},verdict:'unsynchronized'|'likely-synced',severity:'info',syncChainLen?:number}[], truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
+```
+
+### `graph.cone` — Fan-in/fan-out cone (impact)
+
+Compute the signal cone from one port: fanout = what it drives, fanin = what drives it. Port-level BFS (net edges + cell through-edges); boundary honestly records stop points (sequential/io/depth/budget — never silently truncated pretending to be the full cone). Default sequential (stops at Dff; note: Dff is the only sequential primitive in the vocabulary — Memory/FSM are Subcircuits governed by expand); crossHierarchy defaults to false. Idempotent read-only. Kernel = shared/graphAnalysis.ts (same semantics as the desktop Rust mirror graph_cone_reply; golden samples in tests/golden/graph-analysis/). Rejections: phantom port / off-vocabulary args = BAD_ARGS envelope; the three read-side verdicts (BAD_EXT/NOT_FOUND/PARSE_ERROR) pass through as ok:true verdict branches.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Root-relative .djs"
+    },
+    "from": {
+      "type": "object",
+      "properties": {
+        "cell": {
+          "type": "string"
+        },
+        "port": {
+          "type": "string"
+        }
+      },
+      "description": "Cone start port (a real name from graph.read cells[].ports)"
+    },
+    "direction": {
+      "type": "string",
+      "enum": [
+        "fanin",
+        "fanout"
+      ],
+      "description": "Default fanout (with the signal flow); fanin = backward"
+    },
+    "depth": {
+      "type": "integer",
+      "description": "BFS depth cap 0..64 (default ∞; hitting the cap records boundary.why=depth)"
+    },
+    "stopAt": {
+      "type": "string",
+      "enum": [
+        "sequential",
+        "io",
+        "none"
+      ],
+      "description": "Default sequential: stop at sequential cells (Dff); io = stop at IO; none = pass through everything (budget still applies)"
+    },
+    "crossHierarchy": {
+      "type": "boolean",
+      "description": "Default false: the cone stops at subcircuit boundaries (pass true to cross = expand full)"
+    }
+  },
+  "required": [
+    "path",
+    "from"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, path:string, from:{cell:string,port:string}, direction:'fanin'|'fanout', cone:{cells:{cell:string,portsReached:string[],depthMin:number}[],nets:string[],boundary:{reached:{cell:string,port:string,why:'sequential'|'io'|'depth'|'budget'}[]}}, total:number, truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[] | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
+```
+
+### `graph.drc` — File-domain DRC (seven wire-layer rules)
+
+Runs DRC on the .djs: seven wire-layer rules (dangling-wire/dead-link/missing-port/self-loop/bad-direction/width-mismatch/multi-driver) plus five file-domain rules (undriven-input/unused-output/subcircuit-port-gap/slice-gap/param-sanity). rules narrows to a subset (off-vocabulary names get BAD_ARGS by name). Devices/port tables/nets come from the graph.read shape (one parsing owner); links and device parameters are read from the raw document (the shape folds Wires into nets and never returns parameters — dangling/dead/self-loop and slice/extend/groups evidence only exists in the raw text). Endpoints on cells outside the vocabulary skip the port-family checks. severity: wire-layer and param-sanity = error; the four net-layer rules = warn (deliberately floating / unread / overlapping slices have legitimate readings). Idempotent read-only. Kernel = shared/graphDrc.ts (same semantics as the desktop Rust mirror graph_drc_reply; golden samples drc_seven.djs and drc_net5.djs). Rejections: off-vocabulary rules = BAD_ARGS envelope; the three read-side verdicts (BAD_EXT/NOT_FOUND/PARSE_ERROR) pass through as ok:true verdict branches.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Root-relative .djs"
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "dangling-wire",
+          "dead-link",
+          "missing-port",
+          "self-loop",
+          "bad-direction",
+          "width-mismatch",
+          "multi-driver",
+          "undriven-input",
+          "unused-output",
+          "subcircuit-port-gap",
+          "slice-gap",
+          "param-sanity"
+        ]
+      },
+      "description": "Run only a subset (default: all twelve); off-vocabulary names get BAD_ARGS by name"
+    }
+  },
+  "required": [
+    "path"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, path:string, issues:{rule:string,severity:'error'|'warn',where:{link:string,cell?:string,port?:string},msg:string}[], counts:Record<string,number>, total:number, basis:{path:string,bytes:number,parser:string}, caveats:string[] | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
+```
+
+### `graph.hierarchy` — .djs hierarchy tree (Subcircuit recursion)
+
+Expands the .djs Subcircuit recursion tree into a flat table: {chain (parent/instance, same shape as compile.hierarchy), instance, celltype, defSource:inline|binding, depth, cellsInside}; instanceCount accumulates per celltype (repeated instances each expanded). reportShadowNets:true = cross-layer same-name IO tag reconciliation: same name landing in different union-find groups (same name ≠ connected — netname is a local label), listed one by one. defSource:binding (externally referenced part without an inline graph in the file) = binding tables are outside the kernel's reach ⇒ cellsInside is recorded as -1, truthfully absent. Depth cap 8 (depth vocabulary 1..8); cells/links caps shared with graph.read; 64KB binary truncation on the reply. Idempotent read-only. Kernel = shared/graphHierarchy.ts (nested tree read from the raw document; shadow same-group judgment uses the graph.read full-expansion shape — one owner for the union-find; desktop mirror = protocol::graph_hierarchy_reply). Golden samples hier_two.djs (two levels) / hier_shadow.djs (same-name reconciliation) / hier_binding.djs (missing external reference). Rejections: depth outside the cap or non-boolean reportShadowNets = BAD_ARGS envelope; the three read-side verdicts (BAD_EXT/NOT_FOUND/PARSE_ERROR) pass through as ok:true verdict branches.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Root-relative .djs"
+    },
+    "depth": {
+      "type": "number",
+      "description": "Expansion depth (1..8, default 8 = safety cap); outside the cap gets BAD_ARGS"
+    },
+    "reportShadowNets": {
+      "type": "boolean",
+      "description": "true = include shadowNets cross-layer same-name reconciliation (default false)"
+    }
+  },
+  "required": [
+    "path"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, entry:string, depthCap:number, flat:{chain:string,instance:string,celltype:string,defSource:'inline'|'binding',depth:number,cellsInside:number}[], instanceCount:Record<string,number>, total:number, truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +shadowNets:{name:string,scopes:string[],note:string}[], +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
+```
+
+### `graph.impact` — Change impact surface (fanout cone + hierarchy penetration + binding back-reference)
+
+"Who eats the change if I touch this": a fanout cone from target ({cell,port?} = the cell's output face, port defaults to all out ports | {net} = the net's drivers), run on the same graph.cone kernel per start point with stopAt:sequential. The reply carries direct:{nets,cells} (the combinational domain touched) + downstream:{seqCellsReached (registers reached), ioReached (IO reached), subcircuitPortsExited (instance ports penetrated/touched)}. crossHierarchy defaults to **true** (an impact surface without penetration is worthless — opposite to graph.cone's default false). When target is a Subcircuit instance ⇒ affectedFiles = the .djs files in the project that reference this celltype (the shared/graphImpact.ts::affectedFilesOf judgment shared by both shells). Phantom cell/port/net = BAD_ARGS (never run an empty cone from a phantom start and call it "no impact"); undriven net ⇒ empty cone + a truthful note. Idempotent read-only. Kernel = shared/graphImpact.ts (cones reuse coneReply per start point — never a second BFS; desktop mirror = protocol::graph_impact_reply). Golden sample impact-hier.djs (changing a lower-level part output reaches the top-level register). Rejections: two-shape target violations / phantom names = BAD_ARGS envelope; the three read-side verdicts (BAD_EXT/NOT_FOUND/PARSE_ERROR) pass through as ok:true verdict branches.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Root-relative .djs"
+    },
+    "target": {
+      "type": "object",
+      "properties": {
+        "cell": {
+          "type": "string"
+        },
+        "port": {
+          "type": "string"
+        },
+        "net": {
+          "type": "string"
+        }
+      },
+      "description": "{cell:string, port?:string} | {net:string}, pick one (both/neither present = BAD_ARGS)"
+    },
+    "crossHierarchy": {
+      "type": "boolean",
+      "description": "Penetrate Subcircuits (default true — opposite to graph.cone's default)"
+    }
+  },
+  "required": [
+    "path",
+    "target"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, target:{cell:string,port?:string}|{net:string}, direct:{nets:string[],cells:string[]}, downstream:{seqCellsReached:string[],ioReached:string[],subcircuitPortsExited:{cell:string,port:string}[]}, truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +targetCelltype:string, +affectedFiles:string[], +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
+```
+
+### `graph.loops` — Combinational loop detection
+
+Detects electrical combinational loops (signals circling without registers — the prime suspect behind simulation oscillation / multiple sources): Tarjan SCC on the combinational subgraph after breaking sequential through-edges (Dff in→out); an SCC larger than 1 is a loop. Not the same family as findPartCycle (part-reference cycles). Idempotent read-only. Kernel = shared/graphAnalysis.ts::loopsReply (same semantics as the desktop Rust mirror graph_loops_reply; golden samples: loop_and mutual-feedback loop / dff_loop edge-break countercase / half_adder loop-free case). Caveats stated honestly: artificial feedback loops through Memory async-read ports follow the edge-break table; cross-subcircuit loops are missed by default (pass crossHierarchy:true to cross).
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Root-relative .djs"
+    },
+    "crossHierarchy": {
+      "type": "boolean",
+      "description": "Default false: does not cross subcircuits (cross-layer loops are missed; stated in caveats); true = expand full"
+    }
+  },
+  "required": [
+    "path"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, path:string, loops:{sccId:number,cells:string[],netNames:string[],size:number}[], total:number, basis:{path:string,bytes:number,parser:string}, caveats:string[], +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
+```
+
+### `graph.paths` — Point-to-point paths
+
+Port-level paths from→to: shortest = one BFS shortest path (length = edge count; hops include the start, whose via is null), all = depth-limited simple-path enumeration (maxDepth≤64 / maxPaths≤32; hitting a cap sets truncated:true — never silently truncated pretending to be exhaustive). Runs on the same combinational subgraph as graph.loops: sequential through-edges always broken (a Dff is an endpoint, not a channel — the "how many combinational stages into register D" question is the primary case; sequential paths through Dff belong to P1); fixed shallow expansion, never crosses Subcircuits. The all mode runs loop detection first: loops present = note listing them (path enumeration is only valid once loops are broken). Idempotent read-only. Kernel = shared/graphAnalysis.ts::pathsReply (same semantics as the desktop Rust mirror graph_paths_reply; golden samples: two_paths dual-route / loop_and loop note / reg_chain unreachable pin). Rejections: phantom endpoint / off-vocabulary mode / out-of-cap args = BAD_ARGS envelope; the three read-side verdicts (BAD_EXT/NOT_FOUND/PARSE_ERROR) pass through as ok:true verdict branches.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Root-relative .djs"
+    },
+    "from": {
+      "type": "object",
+      "properties": {
+        "cell": {
+          "type": "string"
+        },
+        "port": {
+          "type": "string"
+        }
+      },
+      "description": "Start port (a real name from graph.read cells[].ports)"
+    },
+    "to": {
+      "type": "object",
+      "properties": {
+        "cell": {
+          "type": "string"
+        },
+        "port": {
+          "type": "string"
+        }
+      },
+      "description": "End port"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "shortest",
+        "all"
+      ],
+      "description": "Default shortest = one BFS shortest path; all = depth-limited simple-path enumeration (dedup within a path)"
+    },
+    "maxPaths": {
+      "type": "integer",
+      "description": "Path-count cap for all mode, 1..32 (default 32; hitting it sets truncated:true)"
+    },
+    "maxDepth": {
+      "type": "integer",
+      "description": "Path-length cap in edges, 1..64 (default 64)"
+    }
+  },
+  "required": [
+    "path",
+    "from",
+    "to"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, path:string, from:{cell:string,port:string}, to:{cell:string,port:string}, mode:'shortest'|'all', paths:{hops:{cell:string,port:string,via:'wire'|'cell'|null}[],length:number}[], total:number, unreachable:boolean, truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
+```
+
 ### `graph.read` — Read the circuit graph (structured netlist)
 
 Read a .djs sandbox circuit as a structured graph: cells (with derived ports) / nets (union-find groups + drivers) / subcircuits (hierarchy index) / unknownPorts (off-vocabulary reported honestly, never guessed). expand = none/shallow (default)/full (full inlines nested-graph cells into the flat graph with prefixed ids and bridges instance ports); include narrows sections (cells/nets/ports). Caps: cells ≤ 20000 / links ≤ 40000 — over-cap means TOO_LARGE with measured counts (never truncated-pretending-full); reply 64KB binary-trimmed with truncated/total/note. Kernel = shared/graphModel.ts (same semantics as the desktop Rust mirror; golden samples in tests/golden/graph-read/). Idempotent read-only.
@@ -807,6 +1125,44 @@ Read a .djs sandbox circuit as a structured graph: cells (with derived ports) / 
 
 ```ts
 ok:true, path:string, bytes:number, cells:{id:string,type:string,celltype:string|null,bits:number,net:string|null,label:string|null,ports:{name:string,dir:'in'|'out',bits:number}[]}[], nets:{name:string,bits:number,members:{cell:string,port:string}[],drivers:{cell:string,port:string}[]}[], subcircuits:{instance:string,celltype:string,chain:string}[], unknownPorts:string[], truncated:boolean, total:number, basis:{path:string,bytes:number,parser:string}, +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
+```
+
+### `graph.timingShape` — Timing shape approximation (NOT timing sign-off)
+
+Reads a .djs and reports the timing shape: inputToReg/regToReg combinational levels (DAG longest path: 1 level per gate/Subcircuit black box, 0 for wiring; top-3 worst + histogram; regToReg carries pairs = connected source-sink pairs) + clockTree/resetTree (net level: fanout and reached sequential-cell distribution). **levels carry no delay/wire/technology — a structural shape, not timing sign-off; real timing goes through STA tools** (caveats carry this sentence on every shot). With a combinational loop present ⇒ maxLevels is truthfully null + note (never inventing numbers on a loop; the loop list lives in graph.loops); clockTree/resetTree do not depend on the DAG and run regardless. The only sequential port in the vocabulary is Dff.clk (no reset ports ⇒ resetTree is always empty, with the reason stated). Fixed shallow expansion (Subcircuit black box counts 1 level). include narrows to a subset of the four sections (off-vocabulary names get BAD_ARGS). Idempotent read-only. Kernel = shared/graphTiming.ts (the graph is the same buildCombGraph as graph.loops; desktop mirror = protocol::graph_timing_shape_reply). Golden sample timing_pipeline.djs (3-stage pipeline, 2/4/1 levels). Rejections: off-vocabulary include = BAD_ARGS envelope; the three read-side verdicts (BAD_EXT/NOT_FOUND/PARSE_ERROR) pass through as ok:true verdict branches.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Root-relative .djs"
+    },
+    "include": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "inputToReg",
+          "regToReg",
+          "clockTree",
+          "resetTree"
+        ]
+      },
+      "description": "Run only a subset (default: all four sections); off-vocabulary names get BAD_ARGS by name"
+    }
+  },
+  "required": [
+    "path"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, path:string, combinationalLoopPresent:boolean, inputToReg:{maxLevels:number|null,worst:{from:{cell:string,port:string},to:{cell:string,port:string},levels:number}[],histogram:{levels:number,count:number}[]}, regToReg:{maxLevels:number|null,worst:[],pairs:number|null}, clockTree:{nets:{net:string,fanout:number,reaches:{dff:number,memory:number,fsm:number}}[]}, resetTree:{nets:[]}, truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
 ```
 
 ### `host.agentApproval` — Approval receipt (desktop card)
@@ -1785,6 +2141,73 @@ Depth D2: one shot answering whether this API is usable right now, which gate is
 
 ```ts
 apiVersion:string, schemaVersion:string|null, surfacesGlobal:Record<string,boolean>, contractTools:number, registeredTools:number, drift:{registeredOffContract:string[],pendingHandlers:string[]}, override:{present:boolean,rejects:string[],narrowed:boolean,closedSurfaces:string[],readError:string|null}, grants:{present:boolean,active:boolean,bound:Record<string,string[]>,notes:string[],readError:string|null}, audit:{ready:boolean,pending:number,date:string,exists:boolean,total:number,byVerdict:Record<string,number>,denials:{ts:string,ref:string,verdict:string,subject:string,channel:string,note:string|null,traceId:string}[],lost:number,lastError:string|null}, caller:{subject:string,surface:string,interactive:boolean}, verdict:'ready'|'attention', findings:string[], +probe:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}
+```
+
+### `user.installTool` — Install a self-built analysis tool (session-scoped)
+
+Installs a user.* analysis tool (session-scoped — gone when the window closes; project-level persistence belongs to P3-c): manifest validation (name bare ^[a-z][a-z0-9]{0,31}$ + title≤60 + semver version + inputSchema + returns≤300 + perm read-only + selfTest{input,expectShape}) → collisions with the built-in roster / reserved prefixes rejected → script forbidden-token scan (any hit of require/import/process/fetch/globalThis/eval/Function(/constructor[/__proto__/child_process/execSync rejects — the scan is the gate, the binding-free sandbox is the wall) → selfTest actually runs in the sandbox with a shape check (expectShape: every key present and types equal, values not compared; failure = SELFTEST_FAILED, nothing registered). Reinstalling the same version = ALREADY_EXISTS. Idempotency: same-sha reinstall is idempotent, any content change must bump. Sandbox = Node vm frozen whitelist (synchronous semantics: run returning a thenable = USER_TOOL_FAULT; 5s cap = TOOL_TIMEOUT; output >64KB = TOO_LARGE). Rejection codes: manifest vocabulary/collision = SCHEMA_INVALID; forbidden token = FORBIDDEN_TOKEN; selfTest failure = SELFTEST_FAILED — each code carries its own wording.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Bare name (never with the user. prefix — the registry adds it); must match manifest.name"
+    },
+    "script": {
+      "type": "string",
+      "description": "Full script text: a single export function run(input, api) entry (synchronous semantics)"
+    },
+    "manifest": {
+      "type": "object",
+      "description": "Contents of tool.json (six required keys: name/title/version/inputSchema/returns/selfTest)"
+    }
+  },
+  "required": [
+    "script",
+    "manifest"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, installed:string, version:string, sha256:string, ephemeral:boolean
+```
+
+### `user.runTool` — Run a self-built analysis tool (session-scoped)
+
+Runs an installed user.* tool: {tool:"user.<name>", params?, graphPath?}. params are checked against manifest.inputSchema (missing required key / wrong type = BAD_ARGS with the key named); graphPath = the .djs to analyze (the arm pre-reads it and folds the graph into input.graph via graph.read — never implicit context: if you want the graph, pass it explicitly). The sandbox runs synchronously (5s / 64KB caps). Reply {ok, tool, version, result, basis:{graphPath, scriptSha256}}. Idempotent read-only (perm=read forever — self-built tools have no write side). Rejections: never installed / uninstalled = NOT_REGISTERED (hint points at user.installTool); params off schema = BAD_ARGS; sandbox failure family = USER_TOOL_FAULT/TOOL_TIMEOUT/TOO_LARGE.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "tool": {
+      "type": "string",
+      "description": "user.<name> (the bare name is also accepted)"
+    },
+    "params": {
+      "type": "object",
+      "description": "Call arguments (checked against manifest.inputSchema)"
+    },
+    "graphPath": {
+      "type": "string",
+      "description": "Root-relative .djs to analyze (the arm pre-reads it and folds the graph into input.graph)"
+    }
+  },
+  "required": [
+    "tool"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, tool:string, version:string, result:unknown, basis:{graphPath:string|null,scriptSha256:string} | ok:true, tool:string, verdict:'NOT_FOUND'|'BAD_EXT', hint:string
 ```
 
 ## 尚未收编（第二批挂账）
