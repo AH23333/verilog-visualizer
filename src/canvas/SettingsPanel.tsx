@@ -12,6 +12,8 @@ import { loadWindowOpenModes } from '../app/windowOpenModeReader';
 import { writeWindowMode } from '../app/openWindowDecision';
 import { localeSeed } from '../lib/host/locale';
 import { applyLanguageSetting, t } from '../i18n';
+// B15：搜索过滤＋改动判定（纯逻辑住 settingsSearch.ts——⛔ 面板里再写第二份判据）。
+import { filterSpecRows, isModified } from './settingsSearch';
 
 /**
  * R200／#120 前半＋R203／#155 后半：那张"看得见设置"的脸，从只读长出**就地改一颗**。
@@ -177,6 +179,8 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const [rowErr, setRowErr] = useState<Record<string, string>>({});
   /** 那颗语言键就地换过一次没有——换过那行就说"这一屏起按新档说话"（当屏生效的实证句）。 */
   const [langApplied, setLangApplied] = useState(false);
+  /** B15：搜索串（面板本地——modal 开合即卸，串丢了无伤；⛔ 记档＝过度持久化）。 */
+  const [query, setQuery] = useState('');
 
   useEffect(() => {
     // 两条出口各问一次；失败要说出来（⛔ catch 掉就顶一句"没设置"——那是把读不到说成没配）
@@ -202,6 +206,8 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   };
 
   const rows = cfg ? SPEC_ROWS.map((spec) => ({ spec, v: rowValue(cfg, spec) })) : [];
+  // B15：搜索过滤只作用「当前值」区（ignored 区＝问题清单、姿态区＝状态，两处都不滤——滤掉＝藏问题）。
+  const filteredRows = filterSpecRows(rows, query);
   const ignored = cfg?.ignored ?? [];
   /** 写了⛔ 认的语系 ⇒ 把原文点出来（#158 欠的那句出口就在这格）；取舍照前端唯一读者那颗**纯**函数问。 */
   const langIgnored = cfg ? localeSeed(cfg.languageRaw ?? null).ignored : null;
@@ -221,6 +227,25 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         <span style={{ fontWeight: 600, fontSize: 13 }}>{t('设置与姿态')}</span>
         <button onClick={onClose} data-testid="settings-close" style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 14 }}>✕</button>
       </div>
+      {/* B15：搜索框（VS Code 设置页首件）——只滤「当前值」区；滤中时念 N/M（⛔ 静默收窄）。 */}
+      {cfg && (
+        <div style={{ padding: '6px 10px', borderBottom: '1px solid var(--vscode-panel-border, #333)', display: 'flex', gap: 8, alignItems: 'center' }}>
+          <input
+            type="text"
+            data-testid="settings-search"
+            value={query}
+            placeholder={t('搜索设置')}
+            aria-label={t('搜索设置')}
+            onChange={(e) => setQuery(e.target.value)}
+            style={{ flex: 1, background: 'var(--vscode-input-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '2px 6px', fontSize: 12 }}
+          />
+          {query.trim() !== '' && (
+            <span data-testid="settings-search-count" style={{ opacity: 0.7, fontSize: 11, whiteSpace: 'nowrap' }}>
+              {t('{n}/{m} 颗', { n: filteredRows.length, m: rows.length })}
+            </span>
+          )}
+        </div>
+      )}
       <div style={{ flex: 1, overflow: 'auto', fontSize: 12, lineHeight: 1.55 }}>
         {!cfg && <div style={{ padding: 10 }}>{err ? t('设置读不成：{msg}', { msg: err }) : t('在读…')}</div>}
         {cfg && (
@@ -231,17 +256,36 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
             </div>
             <div style={sec}>
               <div style={{ fontWeight: 600 }}>{t('当前值')}</div>
-              {rows.map(({ spec, v }) => {
+              {filteredRows.length === 0 && (
+                <div data-testid="settings-search-empty" style={{ opacity: 0.7, padding: '4px 0' }}>{t('没有匹配「{q}」的设置。', { q: query.trim() })}</div>
+              )}
+              {filteredRows.map(({ spec, v }) => {
                 const k = spec.key;
                 const rs = rowErr[k];
+                // B15：改动标记（当前值 ≠ 名册默认——名册 def 是默认值唯一真源）＝行左蓝杠＋恢复钮。
+                const modified = isModified(v, spec.def);
                 return (
-                  <div key={k}>
+                  <div key={k} style={modified ? { boxShadow: 'inset 2px 0 0 var(--vscode-settings-modifiedItemIndicator, #0e639c)', paddingLeft: 6 } : undefined}
+                    data-testid={modified ? `set-modified-${k}` : undefined}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
                       <code>{k}</code>
                       <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                         <span>{val(v)}</span>
                         <Control spec={spec} v={v} busy={!!busy[k]} commit={(value) => commit(k, value)} />
                         {busy[k] ? <span style={{ opacity: 0.7 }}>{t('写入中…')}</span> : null}
+                        {/* B15：恢复默认（改动行才画——走既有 per-key commit 主人，⛔ 另开写链）。 */}
+                        {modified && (
+                          <button
+                            type="button"
+                            data-testid={`set-reset-${k}`}
+                            title={t('恢复默认（{def}）', { def: String(spec.def) })}
+                            aria-label={t('恢复默认（{def}）', { def: String(spec.def) })}
+                            disabled={!!busy[k]}
+                            onClick={() => commit(k, spec.def as string | number | boolean)}
+                            style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', opacity: 0.75, padding: 0, fontSize: 12 }}>
+                            ⤺
+                          </button>
+                        )}
                       </span>
                     </div>
                     {rs ? <div data-testid={`set-err-${k}`} style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('被拒：{msg}', { msg: rs })}</div> : null}

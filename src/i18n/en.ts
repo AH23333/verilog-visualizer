@@ -1137,6 +1137,12 @@ export const EN: Record<string, string> = {
   '警告：{n}（点击切换显隐）': 'Warnings: {n} (click to toggle)',
   '没有匹配过滤条件的问题。': 'No problems match the current filter.',
 
+  // ===== UI 拉齐批 B15：设置页（搜索过滤／改动标记／恢复默认） =====
+  '搜索设置': 'Search settings',
+  '{n}/{m} 颗': '{n}/{m}',
+  '没有匹配「{q}」的设置。': 'No settings match "{q}".',
+  '恢复默认（{def}）': 'Reset to default ({def})',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',
