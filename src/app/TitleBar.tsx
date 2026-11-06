@@ -50,7 +50,20 @@ export function menuNavIndex(key: string, cur: number, n: number): number | null
   }
 }
 
-export default function TitleBar({ ctx }: { ctx: CommandContext }) {
+/** B5c：窗口标题拼形（VS Code「{dirty ●}{活动编辑器} - {工程名}」——无活动格＝只念工程名）。
+ *  纯函数上提给单测直跑（menuNavIndex 同款测试面）。 */
+export function formatWindowTitle(activeTitle: string | null, activeDirty: boolean, project: string): string {
+  if (!activeTitle) return project;
+  return `${activeDirty ? '● ' : ''}${activeTitle} - ${project}`;
+}
+
+export default function TitleBar({ ctx, activeTitle = null, activeDirty = false }: {
+  ctx: CommandContext;
+  /** B5c：活动格标题（已剥 `● ` 前缀——前缀还原成脏点由本壳画）。 */
+  activeTitle?: string | null;
+  /** B5c：活动格脏点（SourcePanel syncDirtyTitle 的 `● ` 前缀契约）。 */
+  activeDirty?: boolean;
+}) {
   const [open, setOpen] = useState<'file' | 'view' | null>(null);
   const [rootPath, setRootPath] = useState<string | null>(null);
   const [maximized, setMaximized] = useState(false);   // R422：最大化钮图标态（⛔ 静态写死 chrome-maximize 的谎）
@@ -179,11 +192,12 @@ export default function TitleBar({ ctx }: { ctx: CommandContext }) {
         {menu('file', t('文件(F)'), fileMenu)}
         {menu('view', t('查看(V)'), viewMenu)}
       </div>
-      {/* command center 形：念工程名（basename）——R381 起可点＝开命令面板（Ctrl+Shift+P 同一颗；⛔ 死 div 回潮）。 */}
+      {/* command center 形：念工程名（basename）——R381 起可点＝开命令面板（Ctrl+Shift+P 同一颗；⛔ 死 div 回潮）。
+          B5c：有活动格＝「● name - 工程名」（VS Code 窗口标题形；脏点随 syncDirtyTitle 的 ● 契约）。 */}
       <button className="tb-command-center" data-titlebar-command-center
         title={t('命令面板（Ctrl+Shift+P）')} aria-label={t('命令面板（Ctrl+Shift+P）')} onClick={onOpenPalette}>
         <span className="codicon codicon-search" />
-        <span className="tb-cc-name">{rootPath ? projectBasename(rootPath) : 'Verilog Visualizer'}</span>
+        <span className="tb-cc-name">{formatWindowTitle(activeTitle, activeDirty, rootPath ? projectBasename(rootPath) : 'Verilog Visualizer')}</span>
       </button>
       <div className="tb-right">
         {/* 批次③：图标钮给可读名（title 只喂鼠标；读屏认 aria-label——VS Code 窗口钮同款语义）。 */}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
-import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps } from 'dockview-react';
+import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps, type IDockviewPanel } from 'dockview-react';
 import 'dockview-react/dist/styles/dockview.css';
 import { Tree, type NodeApi, type TreeApi } from 'react-arborist';
 import { useDragDropManager, useDrop } from 'react-dnd';
@@ -783,6 +783,23 @@ export default function IdeShell() {
     const ev = api.onDidRemovePanel((p) => pushClosed({ id: p.id, params: p.params as Record<string, unknown> | undefined, title: p.title ?? undefined }));
     return () => ev.dispose();
   }, [api]);
+  // B5c：窗口标题真源——活动格标题＋脏点（标题栏念「● name - 工程名」）。刷新拍＝两路 tick：
+  //  ①活动格切换（onDidActivePanelChange）；②活动格自己的标题变化（onDidTitleChange——
+  //  SourcePanel 脏标记 syncDirtyTitle 的 setTitle 走这颗）。跟随订阅随活动格重挂（rewire），
+  //  ⛔ 第二颗 state 存标题文本（渲染期 api.activePanel.title 现读）。
+  const [, setTitleTick] = useState(0);
+  useEffect(() => {
+    if (!api) return;
+    const bump = () => setTitleTick((n) => n + 1);
+    let titleSub: { dispose(): void } | null = null;
+    const rewire = (p: IDockviewPanel | undefined): void => {
+      titleSub?.dispose();
+      titleSub = p?.api.onDidTitleChange(bump) ?? null;
+    };
+    rewire(api.activePanel);
+    const ev = api.onDidActivePanelChange((e) => { rewire(e.panel); bump(); });
+    return () => { titleSub?.dispose(); ev.dispose(); };
+  }, [api]);
   /** 开/合 AI 面板（活动栏/「查看」菜单/命令面板三路同一颗主人）：在场＝关（末块关掉＝dockview
    *  自动收组）；不在场＝右坞补开（addAuxPanel——onReady 常驻补齐同一颗）。 */
   const toggleAux = () => {
@@ -1534,10 +1551,16 @@ export default function IdeShell() {
   };
   // B5b：空编辑区显隐真源（api.panels.length——auxTick 强制重渲染带它走，⛔ 第二颗 state）。
   const editorEmpty = !!api && api.panels.length === 0;
+  // B5c：窗口标题读数（渲染期现读 api.activePanel.title——dockview 的事实，⛔ 存 state）；
+  //  脏点认 `● ` 前缀（SourcePanel syncDirtyTitle 的既有契约——标题栏⛔ 再造一颗脏判据）。
+  const activeRawTitle = api?.activePanel?.title ?? null;
+  const activeDirty = !!activeRawTitle?.startsWith('● ');
+  const activeTitle = activeRawTitle?.replace(/^● /, '') ?? null;
   return (
     <div className="ide-shell" data-workbench-root ref={rootRef}>
-      {/* 批次 A1：菜单不再收八颗散装 props——TitleBar 拿 ctx，「文件/查看」两项由注册表派生。 */}
-      <TitleBar ctx={ctx} />
+      {/* 批次 A1：菜单不再收八颗散装 props——TitleBar 拿 ctx，「文件/查看」两项由注册表派生。
+          B5c：窗口标题读数两 prop（activeTitle/activeDirty——真源见上三行）。 */}
+      <TitleBar ctx={ctx} activeTitle={activeTitle} activeDirty={activeDirty} />
       <div className="ide-body">
         {/* 活动栏（48px・真功能钮）：资源管理器 toggle／AI 面板 toggle／栏底主题切换——⛔ 假装饰图标。 */}
         <nav className="ide-activitybar" data-workbench-activitybar>

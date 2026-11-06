@@ -60,6 +60,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { publishConfigProblems, clearConfigProblems, snapshotConfigProblems, subscribeConfigProblems } from '../../src/app/configProblems';   // R417：活账单例真跑（用完收尾——⛔ 留脏账给别家 describe）
 import { panelRelPath } from '../../src/app/TabMenu';   // B5a：复制路径族的路径分流纯函数（真跑）
+import { formatWindowTitle } from '../../src/app/TitleBar';   // B5c：窗口标题拼形纯函数（真跑）
 import { buildThemeCss, monacoThemeData, THEME_TOKENS, LEGACY_ALIASES } from '../../src/app/themeTokens';   // 批次 A-1：token registry 契约真跑（纯函数——⛔ 依赖 DOM）
 import { rustProdDomain } from '../../shared/rustProd';   // R434／#206：生产域那颗主人（mcpserver／main 那种交错档⛔ 再读没正文）
 
@@ -1308,7 +1309,7 @@ describe('R382／#202：⑭ 底部面板区（问题/输出两 tab——可开�
     expect(defsCode, '「查看」菜单「切换问题面板」＝名册项（勾态主人 isChecked(ctx)）')
       .toContain("title: () => t('切换问题面板')");
     expect(defsCode, 'view.panel 勾态咬 ctx.panelOpen（与活动栏/键位同一颗 bool）').toContain('isChecked: (ctx) => ctx.panelOpen');
-    expect(shellCode, 'TitleBar 改收 ctx（⛔ 散装 bool/回调 props 回潮）').toContain('<TitleBar ctx={ctx} />');
+    expect(shellCode, 'TitleBar 改收 ctx（⛔ 散装 bool/回调 props 回潮；B5c 起加窗口标题两 prop）').toContain('<TitleBar ctx={ctx} activeTitle={activeTitle} activeDirty={activeDirty} />');
     expect(defsCode, '命令清单「切换问题面板」在册（view.panel・Mod+J）').toContain("id: 'view.panel'");
   });
 
@@ -2300,5 +2301,31 @@ describe('UI 拉齐批 B5b：空编辑区引导层', () => {
     expect(row, '按钮块在场').not.toBe('');
     expect(row, '按钮放行指针').toContain('pointer-events: auto;');
     expect(css, '键帽 chip 块在场').toContain('.ide-editor-empty-key {');
+  });
+});
+
+/** UI 拉齐批 B5c：窗口标题跟活动格（VS Code「● name - 工程名」）——真源订阅＋拼形纯函数。 */
+describe('UI 拉齐批 B5c：窗口标题跟活动格', () => {
+  const shell = read('src/app/IdeShell.tsx');
+  const tb = read('src/app/TitleBar.tsx');
+  it('formatWindowTitle 纯函数：无活动格＝只念工程名；有格＝name - 工程；脏＝● 前缀', () => {
+    expect(formatWindowTitle(null, false, 'proj')).toBe('proj');
+    expect(formatWindowTitle('top.v', false, 'proj')).toBe('top.v - proj');
+    expect(formatWindowTitle('top.v', true, 'proj')).toBe('● top.v - proj');
+    expect(formatWindowTitle('', true, 'proj')).toBe('proj');   // 空名按无格（⛔ 画出「●  - proj」）
+  });
+  it('真源＝渲染期现读 api.activePanel.title（⛔ 第二颗 state）；脏点认 ● 前缀契约', () => {
+    expect(shell, '标题现读（⛔ state 存标题文本）').toContain('const activeRawTitle = api?.activePanel?.title ?? null;');
+    expect(shell, '脏点认 syncDirtyTitle 的 ● 前缀（⛔ 再造脏判据）').toContain("const activeDirty = !!activeRawTitle?.startsWith('● ');");
+    expect(shell, '剥前缀还原干净名').toContain("const activeTitle = activeRawTitle?.replace(/^● /, '') ?? null;");
+  });
+  it('刷新拍＝活动格切换＋活动格 onDidTitleChange 两路（rewire 跟随订阅）', () => {
+    expect(shell, '活动格自己的标题变化订阅（SourcePanel setTitle 走这颗）').toContain('p?.api.onDidTitleChange(bump)');
+    expect(shell, '跟随订阅随活动格重挂').toContain('rewire(e.panel); bump();');
+    expect(shell, '卸载摘两路监听（⛔ 泄漏）').toContain('titleSub?.dispose(); ev.dispose();');
+  });
+  it('TitleBar 中线＝formatWindowTitle 同一颗（⛔ 第二份拼形）', () => {
+    expect(tb).toContain('formatWindowTitle(activeTitle, activeDirty, rootPath ? projectBasename(rootPath) : \'Verilog Visualizer\')');
+    expect(tb, '拼形纯函数上提（单测直跑面）').toContain('export function formatWindowTitle(');
   });
 });
