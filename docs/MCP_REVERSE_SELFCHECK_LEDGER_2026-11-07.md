@@ -43,13 +43,18 @@ isOwnUi 豁免审批弹窗后，handler 内这条臂是工程外路径唯一的�
 2. **CRLF 行尾**：跨行锚（`\n`）在 Windows 工作区必中坑——锚一律单行。
 3. **PowerShell 吃引号**：`node -e` 内联 JSON 必踩——脚本一律写 `%TEMP%/*.cjs` 再跑。
 4. **restore 的 .bak 未建**：sabotage 没落时 restore 炸 ENOENT＝读数噪音——脚本加 `existsSync(BAK)` 守卫。
+5. **TO ⛔ 带行注释**（vv-toggle40 首版）：替换串里的 `//` 把同行后半（`? 'attention' : 'ready',`）整段吃掉＝语法炸、
+   整文件没跑。TO 一律纯替换串，标注放脚本头注。
+6. **锚必须唯一**（vv-toggle42 首版）：短锚多处命中时 `String.replace` 只打**第一处**——摘 denials 行 traceId
+   误中 describeTool 的 recent 同款行，目标尺（selfCheck 格）照绿＝无效自证被抓现行。注入前强制 `occurrences===1`；
+   同款行存在时锚加长到含分叉段（如 `ref: l.ref` 只长在 selfCheck）。
 
 ## 四、移交账（需 Rust 线配合，本侧填不了）
 
 1. **HANDLER_ERROR 案**进 `shared/twoShellFailureFaces.json`——desktopKeys 列要 cargo `failure_envelopes_pair_across_the_two_shells` 真量抄回（尺有「待量占位」红闸，⛔ 预填）。
 2. **desktopReplyFaces variants 两颗**：`fs.delete` 的 snapshotDegraded 支、`fs.move` 的 outsideProject 支——条件支两壳键集对账（扩展壳单侧已由 mcpBridge E4／extensionHost 3821 罩）。
 3. **graphReadFixtures 补 PARSE_ERROR 案**——夹具形状要加「hint 前缀比」（两壳 parse 原文不同文：JS `Unexpected token` ⇔ Rust `expected value at…`），cargo 臂比对算法同步改（⛔ 本侧单改＝cargo 红）。
-4. **sys.selfCheck 嵌套层对账**：twoShellReplyFaces 只比顶层键集——`audit` 段共有键（date/exists/total/byVerdict/denials）与 `denials` 行内 7 键（ts/ref/verdict/subject/channel/note/traceId，现读两壳逐字同）无人对账；扩展壳 audit 段多 ready/pending/lost/lastError 四颗＝已声明分歧（缓冲落盘族，桌面无此机制）✓ 在册。补法＝借 rpcReplyFaces 的 deskNested 机制或 variants，桌面翼键集要 cargo 真量。
+4. **sys.selfCheck 嵌套层对账**：twoShellReplyFaces 只比顶层键集——`audit` 段共有键（date/exists/total/byVerdict/denials）与 `denials` 行内 7 键（ts/ref/verdict/subject/channel/note/traceId，现读两壳逐字同）无人对账；扩展壳 audit 段多 ready/pending/lost/lastError 四颗＝已声明分歧（缓冲落盘族，桌面无此机制）✓ 在册。**扩展壳侧基准已钉**（mcpBridge E12：顶层 12 键／audit 段 9 键／denials 行 7 键／drift 2 键／caller 3 键，`e4f8ca5`）；桌面翼键集仍要 cargo 真量（借 rpcReplyFaces 的 deskNested 机制或 variants）。
 5. **桌面 selfCheck 的 verdict 折法缺 `lost>0` 维**（mcpserver.rs L3919-3920）：丢账>0 仍 ready＝R184「把丢了说成没事」在桌面侧没进 verdict（扩展壳侧含此维 ✓ 方向已对）。桌面补 `|| lost > 0`＋cargo 格。另：`!exists`（桌面）⇔ `!ch.ready`（扩展壳）同维 ✓；扩展壳缓冲族的「日档不在」不进 verdict＝合理差异（还没 flush＝正常），⛔ 对齐。
 
 ## 五、同批顺带落的修与钉（本扫查直接产物）
@@ -59,3 +64,6 @@ compilePanel 清场（9c45809）／R414 空白闸（cd554c1）／argUri 摘 trim
 审计 note 摘 200 截断（63e73dc）。
 对账钉：tauriMirror ①-e3（user.* 帽）／①-e4（sys.exec 护栏＋登记截断单位差）／①-e5（灾难黑名单）／
 ①-e6（graph.read 三帽）／①-e7（cone/paths/hierarchy 帽）。
+行为钉（selfCheck 专族）：mcpBridge E7（丢账进 verdict，R184 方向钉）／E8-E11（verdict 七维折法逐维钉：
+此前只罩 rejects/notes/lost 三维＋readError 的 findings 半，补未开户/覆盖档读不动/授权档案读不动/契约外注册四维，
+每维反向自证单摘恰该格红）／E12（嵌套层形状单侧钉，见移交④）。
