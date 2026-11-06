@@ -72,7 +72,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // 过期登记两头红：臂摘了登记还在、或登记了臂没有。
   // R386（#202 三栏资源管理器·宿主数据源）添三颗：childrenOf（懒加载一目录）／copyPath（字节级拷贝）／
   // setDocRole（部件角色写 doc meta 表）——同一条 deskLocal 纪律（R368 形）。
-  const DESK_LOCAL_RPC = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'childrenOf', 'copyPath', 'setDocRole', 'readAnyText', 'materializeBindings', 'initProject', 'openExamples', 'revealPath', 'revealProjectDir', 'checkConfigText', 'searchInProject', 'replaceInProject'];   // W3／R407：绑定固化（扩展壳走命令直调 executeTool，⛔ webview RPC）；W3／R409：.vv 骨架初始化（扩展壳走命令 verilogViz.initProject）；W3／R411：示例画廊落盘（扩展壳走命令 verilogViz.openExamples＋QuickPick）；W3／R412：桌面 reveal 门（扩展壳那颗是 fs.revealInOS 工具→workbench revealFileInOS；桌面⛔ 引 opener 插件也⛔ 动契约——`explorer_select_arg`＋`fx.open_path` 两条腿 R212 就架好了）；R413：打开工程根那一层（MAP#10 那行的名字本身——同一颗腿的**裸路径**形・无实参＝root 归宿主拿）；批次 C1：工程内全文搜索（走树＋匹配全在宿主 search.rs，只回结构化命中；扩展壳的对应物是 workbench 内建搜索，⛔ 经 webview RPC）；P5-5：replaceInProject（替换＝搜索面板的另一半，同一趟走树；写盘走快照网——writeSites 在册 search.rs 那两颗）
+  const DESK_LOCAL_RPC = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'childrenOf', 'copyPath', 'setDocRole', 'readAnyText', 'materializeBindings', 'initProject', 'openExamples', 'revealPath', 'revealProjectDir', 'checkConfigText', 'searchInProject', 'replaceInProject', 'termControl'];   // W3／R407：绑定固化（扩展壳走命令直调 executeTool，⛔ webview RPC）；W3／R409：.vv 骨架初始化（扩展壳走命令 verilogViz.initProject）；W3／R411：示例画廊落盘（扩展壳走命令 verilogViz.openExamples＋QuickPick）；W3／R412：桌面 reveal 门（扩展壳那颗是 fs.revealInOS 工具→workbench revealFileInOS；桌面⛔ 引 opener 插件也⛔ 动契约——`explorer_select_arg`＋`fx.open_path` 两条腿 R212 就架好了）；R413：打开工程根那一层（MAP#10 那行的名字本身——同一颗腿的**裸路径**形・无实参＝root 归宿主拿）；批次 C1：工程内全文搜索（走树＋匹配全在宿主 search.rs，只回结构化命中；扩展壳的对应物是 workbench 内建搜索，⛔ 经 webview RPC）；P5-5：replaceInProject（替换＝搜索面板的另一半，同一趟走树；写盘走快照网——writeSites 在册 search.rs 那两颗）；P5-7：termControl（集成终端一颗臂全收 op 分派；默认关＝terminal.enabled 闸）
   const roster = [...(dispatch.match(/export const RPC_METHODS = \[([\s\S]*?)\] as const;/)?.[1] ?? '').matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1]);
   expect(roster.length, 'dispatch 名册抽取失败（正则失配＝闸瞎）').toBeGreaterThanOrEqual(10);
   const rustArms = [...(proto.match(/match method \{([\s\S]*?)\n {4}\}/)?.[1] ?? '').matchAll(/"([a-zA-Z]+)" =>/g)].map((m) => m[1]);
@@ -331,6 +331,19 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(rsAudit, '桌面 note 实现不再是恒在形（unwrap_or("")）＝条件性投票变了，来对账').toContain('note.unwrap_or("")');
     expect(tsAudit, '扩展壳 note 不再是条件在场形＝条件性投票变了，来对账').toContain('...(p.note ? { note: String(p.note) } : {})');
     expect(rsAudit, '桌面头注的 [/note] 条件标注被摘＝登记丢了').toContain('[/note]');
+  });
+
+  // ①-e9（2026-11-07 行为差扫查续）：MCP 信封两字段的归一两壳同语义——
+  //   · id **verbatim** 回声（串 id 逐字／数字 0 照回／缺省＝null）：agent 按 id 对号收包，改写＝那发挂起到超时。
+  //   · args 非对象归 {}（数组/null/标量一视同仁）：两边各归各的、归不一致＝同一枪两壳两种实参形状。
+  // 行为钉＝mcpBridge E13（扩展壳 id 回声）；本格＝源文本对账（桌面翼行为格归 cargo，台账移交口径同族）。
+  it('MCP 信封 id 回声与 args 归一两壳同语义', () => {
+    const bridge = read('extension/src/mcpBridge.ts');
+    const rs = read('src-tauri/src/mcpserver.rs');
+    expect(bridge, '扩展壳 id 回声不再是「id ?? null」verbatim 形').toContain('id: id ?? null');
+    expect(rs, '桌面 id 回声不再是「get cloned unwrap_or(Null)」verbatim 形').toContain('req.get("id").cloned().unwrap_or(Value::Null)');
+    expect(bridge, '扩展壳 args 归一丢了数组排除（数组＝非对象实参，⛔ 递下去）').toContain('!Array.isArray(req!.args)');
+    expect(rs, '桌面 args 归一不再是 is_object 闸（数组/null/标量⇒{}）').toContain('if args.is_object() { args } else { json!({}) }');
   });
 
   // ①-g（R200／#128）：账上那颗 `configHash` 的两壳**字段名册**。它三批以来在桌面是写死的空串，
