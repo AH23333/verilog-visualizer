@@ -168,6 +168,66 @@ describe('装载前提（manifest）', () => {
   });
 });
 
+describe('扩展完备性对账（2026-11-07 调度线 Block-2：像个正经扩展 ⇔ 能跑而已——静态面全绿后落的漂移锁）', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/package.json'), 'utf8'));
+  const C = manifest.contributes;
+  const srcAll = fs.readdirSync(path.join(ROOT, 'extension', 'src'))
+    .filter((f) => f.endsWith('.ts'))
+    .map((f) => fs.readFileSync(path.join(ROOT, 'extension', 'src', f), 'utf8')).join('\n');
+
+  it('① commands 声明⇔注册双向：声明未注册＝运行期 command not found；注册未声明只许在册豁免（auditFlush 调试枪）', () => {
+    const declared = new Set<string>((C.commands ?? []).map((c: any) => c.command));
+    const registered = new Set<string>();
+    for (const m of srcAll.matchAll(/register(?:TextEditor)?Command\(\s*'([^']+)'/g)) registered.add(m[1]);
+    const DECLARED_UNREGISTERED_EXEMPT: string[] = [];   // 空名册＝一颗都不许
+    const REGISTERED_UNDECLARED_EXEMPT = ['verilogViz.auditFlush'];   // 内部调试枪（flush 审计缓冲），面板隐身是有意——台账§十二
+    expect([...declared].filter((c) => !registered.has(c) && !DECLARED_UNREGISTERED_EXEMPT.includes(c)),
+      '声明了但没注册（用户点了吃 command not found）').toEqual([]);
+    expect([...registered].filter((c) => !declared.has(c) && !REGISTERED_UNDECLARED_EXEMPT.includes(c)),
+      '注册了但没声明（隐身命令——要么补声明要么进豁免册并说明）').toEqual([]);
+  });
+
+  it('② 菜单/键绑引用零悬空（改名忘了同步＝菜单项静默死），when 里的 view id ⊆ 声明 views', () => {
+    const declared = new Set<string>((C.commands ?? []).map((c: any) => c.command));
+    const refs = new Set<string>();
+    for (const slot of Object.values(C.menus ?? {}) as any[][]) for (const m of slot) refs.add(m.command);
+    for (const k of C.keybindings ?? []) refs.add(k.command);
+    expect([...refs].filter((c) => !declared.has(c)), '菜单/键绑引用了未声明的命令').toEqual([]);
+    const viewIds = new Set<string>(Object.values(C.views ?? {}).flat().map((v: any) => v.id));
+    const usedViews = new Set<string>();
+    for (const slot of Object.values(C.menus ?? {}) as any[][]) {
+      for (const m of slot) for (const mm of String(m.when ?? '').matchAll(/view == ([\w.]+)/g)) usedViews.add(mm[1]);
+    }
+    expect([...usedViews].filter((v) => !viewIds.has(v)), 'when 子句引用了未声明的视图（条件恒假＝菜单永不出）').toEqual([]);
+  });
+
+  it('③ viewItem contextValue 全设：菜单要的每个 viewItem，树里必有一颗字面量设值（不设＝右键菜单永远不出）', () => {
+    const wanted = new Set<string>();
+    for (const m of C.menus?.['view/item/context'] ?? []) {
+      const mm = /viewItem == (\w+)/.exec(String(m.when ?? ''));
+      if (mm) wanted.add(mm[1]);
+    }
+    // 值位三族（条件位 `'x' ===` ⛔ 捞——那只是比较对象）：`=/'?'/':'` 后的字面量＋ dirItemOf 的实参
+    const found = new Set<string>();
+    for (const line of srcAll.split('\n')) {
+      if (!/contextValue|dirItemOf\(/.test(line)) continue;
+      for (const mm of line.matchAll(/(?:[^=!<>]=|[?:(,])\s*'(\w+)'/g)) found.add(mm[1]);
+    }
+    expect([...wanted].filter((w) => !found.has(w)),
+      `菜单要而树里从不设的 viewItem（设值新字形＝扩本钉的捞法）：实际在场 ${[...found].sort().join(' ')}`).toEqual([]);
+  });
+
+  it('④ 引用资产全在场（icon/grammars/schemas/媒体——缺一颗＝市场里裸图或校验静默死）', () => {
+    const files: string[] = [manifest.icon, manifest.main].filter(Boolean);
+    for (const g of C.grammars ?? []) files.push(g.path);
+    for (const j of C.jsonValidation ?? []) files.push(j.url);
+    for (const c of C.commands ?? []) if (c.icon && !String(c.icon).startsWith('$(')) files.push(c.icon);
+    for (const vc of C.viewsContainers?.activitybar ?? []) files.push(vc.icon);
+    const missing = files.filter((f) => !fs.existsSync(path.join(ROOT, 'extension', String(f).replace(/^\.\//, ''))));
+    expect(missing, 'package.json 引用了不在盘的文件').toEqual([]);
+  });
+});
+
 describe('webview 装载（⛔ 白屏那一族）', () => {
   const RAW = '<!doctype html><html><head><meta charset="UTF-8"><link rel="icon" href="/vite.svg">'
     + '<script src="/digitaljs.js"></script></head><body><div id="root"></div>'
