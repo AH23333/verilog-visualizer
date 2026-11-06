@@ -346,6 +346,23 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(rs, '桌面 args 归一不再是 is_object 闸（数组/null/标量⇒{}）').toContain('if args.is_object() { args } else { json!({}) }');
   });
 
+  // ①-e10（2026-11-07 行为差扫查）：跳目录闸（排除集目录⛔ 写族落笔）的**臂集**两壳同账——
+  // 行为钉＝mcpBridge E18/E19（七臂真打）；本格＝臂数源文本对账：哪壳多收一颗工具的闸而另一边没补＝当场红。
+  // 扩展壳三颗落点：toolsFs 五臂直调 refuseExcludedDirsRel（rename×2/move×2/delete×2/duplicate×2＝8 处）＋
+  // examples create 族三帮手各一道（assertNotExcludedDirs×3）；桌面 9 处（七臂，rename/move 各双查）。
+  it('跳目录闸臂集两壳同账（写族七工具，臂数对账）', () => {
+    const toolsFs = read('extension/src/toolsFs.ts');
+    const examples = read('extension/src/examples.ts');
+    const rs = read('src-tauri/src/mcpserver.rs');
+    const count = (src: string, needle: string): number => src.split(needle).length - 1;
+    expect(count(toolsFs, 'refuseExcludedDirsRel('), 'toolsFs 直调臂数变了（加闸/摘闸要两壳同批＋同步本数）').toBe(8);
+    expect(count(examples, 'assertNotExcludedDirs('), 'create 族帮手闸数变了').toBe(4);   // 定义 1＋调用 3
+    expect(count(rs, 'refuse_excluded_dirs('), '桌面闸臂数变了（⛔ 含 protocol.rs 的定义——本数只数 mcpserver.rs 的调用）').toBe(9);
+    // 判据主人两壳各一颗在场（TS＝shared/projectScan.excludedDirHit；Rust＝protocol::refuse_excluded_dirs）
+    expect(read('shared/projectScan.ts'), 'TS 判据主人缺席').toContain('export function excludedDirHit');
+    expect(read('src-tauri/src/protocol.rs'), 'Rust 判据主人缺席').toContain('pub(crate) fn refuse_excluded_dirs');
+  });
+
   // ①-g（R200／#128）：账上那颗 `configHash` 的两壳**字段名册**。它三批以来在桌面是写死的空串，
   // 而唯一查它的尺只问"键在不在场"（恒空照过＝名册 411/483 那族"恒绿断言"落在账本字段上的形状）。
   // 本闸问三件：① 桌面⛔ 再交空串；② 两壳折的是**同一组字段**（⛔ 同一算法：sha256 vs FNV-1a 是已声明分歧，
