@@ -524,16 +524,21 @@ idle 事件丢/scratch 文件蒸发，已停跑）；④WebView2 起窗三形态
 - 探针档⛔ 进 run-all GATES（判读靠人看四件齐日志；文件名不带 -gate，gateRosterGap 数不到它）。
 - `tests/dt-jobobject-real.probe.cjs`（2026-11-06 补读数入库）：审查线 P1-1 的 Job Object 真机四路（c331db3 挂账的那颗）。
   读数（当货 exe＋vite 1420＋CDP 9336＋glm-4.5-air）：
-  **A 杀父 ✅**（taskkill /F 后 5.2–5.4s 全灭：opencode.exe=0・属 exe 的 sidecar=0——两度一致）；
+  **A 杀父 ✅**（taskkill /F 后 5.2–5.4s 全灭：属树 server=0・属 exe 的 sidecar=0——两度一致）；
   **B 关窗 ✅**（WM_CLOSE 后 7.0–7.1s 全灭——两度一致）；
   **C 换根 ✅（2026-11-06 首绿）**：swap_project_root 回执 ok → RPC 面直发 agentRun（agent.backend=opencode 落 P2 settings——
   缺省 mock 碰不到 oc 臂）→ 4.3s 后旧 server pid 死、新树独活 1/1＝ensure 杀旧树真灵。
-  ⚠ 顺带量到的产品读数（照实记、⛔ 定罪）：**换根后前端不整页刷新**——AI 面板从 DOM 消失（45s 重挂不上）、
-  资源管理器树仍显示旧根内容（swap 回执 ok 的前提下）；C 路的 UI 发话支因此走不通，读数由 RPC 支取。
-  **D 早夭：killTree ✅／上屏半格照实记**——假 bin（node.exe 顶 opencode.exe）⇒ server 起即夭，opencode.exe=0＝
-  fail 支 killTree 真收；上屏有「⚠ sidecar 未在跑（先发起一轮对话）」×2（用户看得见断），
-  但⛔ 带「opencode server 退出（code…）」原句——早夭发生在 session 建立前，error 事件天然空 sid 被前端 run 过滤
-  （agent_oc.rs:35 在册的已知形状）。「看得到断、看不到因」算不算缺陷＝产品语义裁决，留待拍板（改过滤＝动产品语义，本批⛔ 动）。
+  C 路顺带的拆解读数（取证链②0/②b/②g/②h/②i/②c）：root-swapped 事件到前端✓・applyRootSwap 跑完（格集＝["欢迎"]——
+  **AI 面板消失＝设计 §5 的「关所有格」动作，⛔ 当缺陷**）・childrenOf 回包与树节逐颗一致（**树真刷新了**——早前
+  「树照旧根」是 P1/P2 内容撞脸的误读）・桥回新根✓；真缺陷只剩 **TitleBar 工程名 poll-once 不订换根**——
+  用户裁决＝缺陷，已修（TitleBar 订 fsChanged/root-swapped⇒bridgeStatus 重读；修后读数：换根后 TitleBar＝新根名）。
+  **D 早夭 ✅（2026-11-06 用户裁决「看不到因＝缺陷」后修）**：修前——屏上只有「⚠ sidecar 未在跑（先发起一轮对话）」×2
+  （看得到断、看不到因：error 事件天然空 sid 被前端 run 过滤整颗丢）。修法＝`agentHost.ts` 过滤抽 `acceptsRunEvent`
+  （本轮 sid 照收；**空 sid 的 error 放行**——事件形状零改动），证人 `tests/unit/agentHostFilter.test.ts` 四格
+  （含反向自证钉：空 sid 的 text/done 照丢）。修后读数：屏上出「⚠ server 10s 没报监听口（stderr 尾：…
+  code:'MODULE_NOT_FOUND'…）」——断与因同屏；killTree 照绿（属树 server=0）。
+  ⚠ 探针判据口径修过一处：进程计数原吃全机 opencode.exe——本机有外来户（opencode serve --port=4871）时 D 的
+  「oc=0」假红；判据收成「属本 exe 树」口径（serverPidsOf）。
 
 ### 12.6 观察项（不修，记给后续块）
 

@@ -46,6 +46,9 @@ function treeOf(exePid) {
   const servers = all.filter((p) => sidecars.some((s) => s.ProcessId === p.ParentProcessId));
   return { sidecars, servers };
 }
+/** 属这颗 exe 的 server pid 集（2026-11-06：全机计数撞见外来户 opencode serve --port=4871＝
+ *  D 路「oc=0」假红——判据从此只认属树口径，⛔ 全机数）。 */
+const serverPidsOf = (exePid) => treeOf(exePid).servers.map((s) => s.ProcessId);
 
 async function connectWs(target) {
   const ws = new WebSocket(target.webSocketDebuggerUrl);
@@ -72,6 +75,7 @@ async function waitFor(label, fn, timeout = 90000, stepMs = 1500) {
 }
 
 const wv2s = [];
+const exes = [];   // 起过的 exe 全记（FATAL 中途死在 bootExe 里时各支路的 killExe 走不到——finally 兜底全杀）
 /** GLM key 从 .env 现读进子进程（setx 只对未来进程生效＝本会话没有；⛔ 打印明文）。 */
 function zhipuKey() {
   try {
@@ -100,6 +104,7 @@ async function bootExe(root, envExtra = {}) {
     },
     stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
   });
+  exes.push(proc);
   let exeLog = '';
   proc.stdout.on('data', (d) => { exeLog = (exeLog + d).slice(-2000); });
   proc.stderr.on('data', (d) => { exeLog = (exeLog + d).slice(-2000); });
@@ -162,30 +167,28 @@ async function armAndSend(evalExpr, text) {
     if (want('A')) {
       const { proc, evalExpr } = await bootExe(P1);
       await armAndSend(evalExpr, '随便回我一句话就好。');
-      await waitFor('opencode.exe 到场（sidecar/server 真起）', () => ocCount() >= 1, 60000, 1000);
+      await waitFor('opencode.exe 到场（sidecar/server 真起）', () => serverPidsOf(proc.pid).length >= 1, 60000, 1000);
       const tree = treeOf(proc.pid);
-      log(`A 就绪：exe pid=${proc.pid}｜sidecar ${tree.sidecars.length} 颗｜opencode.exe 共 ${ocCount()} 颗`);
+      log(`A 就绪：exe pid=${proc.pid}｜sidecar ${tree.sidecars.length} 颗｜属树 server ${tree.servers.length} 颗（全机 opencode.exe ${ocCount()} 颗——只读不写判据）`);
       const tk = Date.now();
       killExe(proc, true);
       await sleep(3000);
       const left = treeOf(proc.pid);
-      const oc = ocCount();
-      R.A = { ocLeft: oc, sidecarLeft: left.sidecars.length, ms: Date.now() - tk };
-      log(`A 杀父（/F）：${R.A.ms}ms 后 opencode.exe=${oc}、属 exe 的 sidecar=${left.sidecars.length}（期望全 0——Job 整树收）`);
+      R.A = { ocLeft: left.servers.length, sidecarLeft: left.sidecars.length, ms: Date.now() - tk };
+      log(`A 杀父（/F）：${R.A.ms}ms 后 属树 server=${R.A.ocLeft}、属 exe 的 sidecar=${left.sidecars.length}（期望全 0——Job 整树收）`);
     }
 
     // ── B：关窗（taskkill 不带 /F＝WM_CLOSE）→ 优雅链/Job 兜底 ─────────────
     if (want('B')) {
       const { proc, evalExpr } = await bootExe(P1);
       await armAndSend(evalExpr, '再随便回一句。');
-      await waitFor('opencode.exe 到场', () => ocCount() >= 1, 60000, 1000);
+      await waitFor('opencode.exe 到场', () => serverPidsOf(proc.pid).length >= 1, 60000, 1000);
       const tk = Date.now();
       killExe(proc, false);
       await sleep(5000);
       const left = treeOf(proc.pid);
-      const oc = ocCount();
-      R.B = { ocLeft: oc, sidecarLeft: left.sidecars.length, ms: Date.now() - tk };
-      log(`B 关窗（WM_CLOSE）：${R.B.ms}ms 后 opencode.exe=${oc}、属 exe 的 sidecar=${left.sidecars.length}（期望全 0）`);
+      R.B = { ocLeft: left.servers.length, sidecarLeft: left.sidecars.length, ms: Date.now() - tk };
+      log(`B 关窗（WM_CLOSE）：${R.B.ms}ms 后 属树 server=${R.B.ocLeft}、属 exe 的 sidecar=${left.sidecars.length}（期望全 0）`);
     }
 
     // ── C：换根 → 下一枪 ensure 杀旧树（⚠ 换根那一刻旧树照活在册——ensure 惰性在发话时；
@@ -195,11 +198,34 @@ async function armAndSend(evalExpr, text) {
     if (want('C')) {
       const { proc, evalExpr } = await bootExe(P1);
       await armAndSend(evalExpr, '第一句。');
-      await waitFor('opencode.exe 到场', () => ocCount() >= 1, 60000, 1000);
-      const oldServerPids = procs().filter((p) => p.Name === 'opencode.exe').map((p) => p.ProcessId);
+      await waitFor('opencode.exe 到场', () => serverPidsOf(proc.pid).length >= 1, 60000, 1000);
+      const oldServerPids = serverPidsOf(proc.pid);
+      // 取证②0：swap 前挂 window message 计数器——「root-swapped 事件到没到前端」直接量（⛔ 事后猜）
+      await evalExpr(`window.__vvSwapSeen = []; window.addEventListener('message', (e) => { const d = e.data; if (d && d.vvh === 'push') window.__vvSwapSeen.push(d.op + ':' + (d.kind || '')); }); true`);
       const swapRet = await evalExpr(`window.__TAURI__.core.invoke('swap_project_root', { newRoot: ${JSON.stringify(P2)} }).then(() => 'ok', (e) => 'err:' + String(e))`);
       log(`C 取证①：swap_project_root 回执＝${JSON.stringify(swapRet)}`);
       await sleep(2500);
+      const seen = await evalExpr(`JSON.stringify(window.__vvSwapSeen || [])`);
+      log(`C 取证②0：swap 后 window message 收到的 push＝${seen}（root-swapped 在场＝事件腿到了前端）`);
+      // 取证②h：swap 后 3s 直打 childrenOf('')＋树节文本对照——回包新根而树旧根＝病在 UnifiedTree 渲染/缓存；
+      //   回包也旧根＝病在 RPC 层（②c 的 status 已回新根⇒基本排除，但这是 childrenOf 自己的臂，各问各的）
+      await sleep(3000);
+      const chRead = await evalExpr(`(async () => {
+        const t = window.__TAURI__;
+        const seen = [];
+        const un = await t.event.listen('vvh-message', (e) => seen.push(e.payload));
+        await t.core.invoke('vvh_request', { msg: JSON.stringify({ vvh:'req', id:'dt2-c-ch', method:'childrenOf', args:{ path: '' } }) });
+        await new Promise((r) => setTimeout(r, 2000));
+        un();
+        const hit = seen.find((p) => p && p.vvh === 'res' && p.id === 'dt2-c-ch');
+        const d = hit && (hit.data || hit);
+        return JSON.stringify({ got: !!hit, path: d && d.path, dirs: d && (d.dirs || []).map((x) => x.name), files: d && (d.files || []).map((x) => x.name) });
+      })()`);
+      log(`C 取证②h：换根后 childrenOf('') 回包＝${chRead}`);
+      // 取证②i：TitleBar 工程名——修后应＝新根 basename（vv-job2-*）；照旧根名＝TitleBar 没订换根事件（缺陷③正主）
+      const titleName = await evalExpr(`(document.querySelector('[data-titlebar-root] .tb-cc-name')||{}).textContent || ''`);
+      log(`C 取证②i：换根后 TitleBar 工程名＝${JSON.stringify(titleName)}（期望 ${path.basename(P2)}）`);
+      const titleOk = titleName === path.basename(P2);
       const remount = await waitFor('换根后 AI 面板重挂', () => evalExpr(`!!document.querySelector('[data-workbench-ai-panel] textarea')`), 45000, 1500)
         .then(() => true, () => false);
       log(`C 取证②：换根后面板重挂＝${remount}`);
@@ -207,6 +233,19 @@ async function armAndSend(evalExpr, text) {
         const dom = await evalExpr(`JSON.stringify({ panel: !!document.querySelector('[data-workbench-ai-panel]'), url: location.href.slice(-60), bodyText: (document.body.innerText || '').slice(0, 200) })`).catch((e) => `eval 抛：${String(e).slice(0, 100)}`);
         log(`C 取证②b：重挂不上那刻的 DOM＝${dom}`);
       }
+      // 取证②c：换根后桥读数说什么根（r332 同款 tauri event 通道）——分清「事件没到／reload 没跑／桥回旧根」
+      const stRead = await evalExpr(`(async () => {
+        const t = window.__TAURI__;
+        if (!t || !t.event) return 'NO_TAURI_EVENT';
+        const seen = [];
+        const un = await t.event.listen('vvh-message', (e) => seen.push(e.payload));
+        await t.core.invoke('vvh_request', { msg: JSON.stringify({ vvh:'req', id:'dt2-c-status', method:'status', args:{} }) });
+        await new Promise((r) => setTimeout(r, 2500));
+        un();
+        const hit = seen.find((p) => p && p.vvh === 'res' && p.id === 'dt2-c-status');
+        return JSON.stringify({ got: !!hit, root: hit && hit.data && hit.data.projectRoot, kinds: seen.map((p) => p && (p.vvh + ':' + (p.op || p.id || '?'))).slice(-8) });
+      })()`);
+      log(`C 取证②c：换根后 status 回执＝${stRead}`);
       let sentOk = false;
       if (remount) {
         const beforeEv = await evalExpr(`(window.__vvEvLog || []).length`);
@@ -221,16 +260,16 @@ async function armAndSend(evalExpr, text) {
         sentOk = rpcRet === 'ok';
         log(`C 取证④′：面板缺席⇒RPC 面直发 agentRun＝${JSON.stringify(rpcRet)}`);
       }
-      // 等「旧 pid 真死」为真判据（ocCount>=1 在旧树还活着时秒过＝假到位）；30s 帽，死了再稳 2s 读终态
+      // 等「旧 pid 真死」为真判据（属树口径——全机数会撞外来户）；30s 帽，死了再稳 2s 读终态
       await waitFor('换根后旧 server 死去', () => {
-        const now = procs().filter((p) => p.Name === 'opencode.exe').map((p) => p.ProcessId);
+        const now = serverPidsOf(proc.pid);
         return oldServerPids.every((p) => !now.includes(p));
       }, 30000, 1500).catch(() => false);
       await sleep(2000);
-      const nowPids = procs().filter((p) => p.Name === 'opencode.exe').map((p) => p.ProcessId);
+      const nowPids = serverPidsOf(proc.pid);
       const oldAlive = oldServerPids.filter((p) => nowPids.includes(p));
       const after = treeOf(proc.pid);
-      R.C = { oldAlive: oldAlive.length, afterOc: nowPids.length, afterSidecar: after.sidecars.length, swapRet, remount, sentOk };
+      R.C = { oldAlive: oldAlive.length, afterOc: nowPids.length, afterSidecar: after.sidecars.length, swapRet, remount, sentOk, titleOk };
       log(`C 换根：换根前 server pid=[${oldServerPids.join(',')}] →新根发话后活着的旧颗=${oldAlive.length}（期望 0＝ensure 真杀了旧树）＋现 opencode.exe=${nowPids.length}/sidecar=${after.sidecars.length}（期望 1/1 独活新树）`);
       killExe(proc, true);
       await sleep(1500);
@@ -245,20 +284,21 @@ async function armAndSend(evalExpr, text) {
       await armAndSend(evalExpr, '发得出去但 server 必夭。');
       let thread = '';
       const errShown = await waitFor('错误行上屏', async () => {
-        thread = await evalExpr(`((document.querySelector('[data-workbench-ai-panel]')||{}).innerText || '').slice(-400)`).catch(() => '');
-        return /opencode server 退出|sidecar 起不来|起不来（/i.test(thread);
+        thread = await evalExpr(`((document.querySelector('[data-workbench-ai-panel]')||{}).innerText || '').slice(-4000)`).catch(() => '');
+        return /opencode server 退出|sidecar 起不来|起不来（|MODULE_NOT_FOUND/i.test(thread);
       }, 30000, 1500).then(() => true, () => false);
-      const oc = ocCount();
+      const oc = serverPidsOf(proc.pid).length;
       log(`D 取证：exe 日志尾＝${JSON.stringify(getLog().slice(-300))}`);
       R.D = { ocLeft: oc, errShown, tail: thread.slice(-120) };
       log(`D 早夭：opencode.exe=${oc}（期望 0——fail 支 killTree）｜错误上屏=${errShown}｜线程尾 ${JSON.stringify(thread.slice(-80))}`);
+      log(`D 全窗（3000 字）＝${JSON.stringify(thread.slice(-3000))}`);
       killExe(proc, true);
       await sleep(1500);
     }
 
     const aOk = !R.A || (R.A.ocLeft === 0 && R.A.sidecarLeft === 0);
     const bOk = !R.B || (R.B.ocLeft === 0 && R.B.sidecarLeft === 0);
-    const cOk = !R.C || (R.C.oldAlive === 0 && R.C.afterOc === 1 && R.C.afterSidecar === 1);
+    const cOk = !R.C || (R.C.oldAlive === 0 && R.C.afterOc === 1 && R.C.afterSidecar === 1 && R.C.titleOk !== false);
     const dOk = !R.D || (R.D.ocLeft === 0 && R.D.errShown);
     log(`—— 判读：${R.A ? `A杀父=${aOk ? '✅' : '❌'}（${R.A.ms}ms）` : 'A跳过'} ${R.B ? `B关窗=${bOk ? '✅' : '❌'}（${R.B.ms}ms）` : 'B跳过'} ${R.C ? `C换根=${cOk ? '✅' : '❌'}` : 'C跳过'} ${R.D ? `D早夭=${dOk ? '✅' : '❌'}` : 'D跳过'}`);
     process.exitCode = aOk && bOk && cOk && dOk ? 0 : 1;
@@ -266,6 +306,7 @@ async function armAndSend(evalExpr, text) {
     log(`FATAL：${String(e && e.message || e).slice(0, 260)}`);
     process.exitCode = 1;
   } finally {
+    try { for (const p of exes) killExe(p, true); } catch { }
     try { for (const p of wv2s) fs.rmSync(p, { recursive: true, force: true }); } catch { }
     try { fs.rmSync(P1, { recursive: true, force: true }); fs.rmSync(P2, { recursive: true, force: true }); } catch { }
     try { if (viteProc) viteProc.kill(); } catch { }

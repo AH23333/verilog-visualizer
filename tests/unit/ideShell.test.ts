@@ -395,6 +395,10 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     // 批次 A1：两级菜单不再手写数组——TitleBar＝注册表投影（项/勾态/分节线住名册 definitions.ts）。
     expect(tb, '「文件」菜单＝注册表派生').toContain("toMenuEntries('file', ctx)");
     expect(tb, '「查看」菜单＝注册表派生').toContain("toMenuEntries('view', ctx)");
+    // 2026-11-06（DT-2 C 路实锤的修）：TitleBar 工程名必须订 root-swapped 事件腿——起手 poll-once
+    // 只管「桥亮那拍」，换根后不订＝永远念旧根名（用户裁决的缺陷③）。摘掉订阅支＝本钉红。
+    expect(tb, '换根订阅在场（root-swapped ⇒ bridgeStatus 重读＋setRootPath）').toContain("d.kind !== 'root-swapped'");
+    expect(tb, '换根后重读桥（⛔ 靠整页 reload 掩盖）').toMatch(/root-swapped'[\s\S]{0,200}bridgeStatus\(\)/);
     const defsMenu = stripComments(read('src/app/commands/definitions.ts'));
     expect(defsMenu, '打开工程入口在册（file 组真 RPC 走 ctx）').toContain("run: (ctx) => ctx.openProject()");
     expect(defsMenu, '资源管理器 toggle 勾态咬 ctx.sideOpen').toContain('isChecked: (ctx) => ctx.sideOpen');

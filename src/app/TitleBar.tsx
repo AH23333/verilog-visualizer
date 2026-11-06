@@ -67,6 +67,19 @@ export default function TitleBar({ ctx }: { ctx: CommandContext }) {
     const kill = setTimeout(() => clearInterval(poll), 4000);
     return () => { live = false; clearInterval(poll); clearTimeout(kill); };
   }, []);
+  // 换根即重读（批次⑮／§6-B 的 root-swapped 事件腿）：起手那颗 poll 只管「桥亮那一拍」——
+  //  同窗换根后树/格都经 IdeShell 的 applyRootSwap 刷新了，这颗名若不订阅＝永远停在旧根
+  //  （2026-11-06 DT-2 C 路实锤：swap ok＋桥回新根，TitleBar 仍念旧根名）。⛔ 整页 reload 掩盖。
+  useEffect(() => {
+    if (!isDesktopShell()) return;
+    const onSwap = (e: MessageEvent) => {
+      const d = e.data as { vvh?: string; op?: string; kind?: string } | null;
+      if (!d || d.vvh !== 'push' || d.op !== 'fsChanged' || d.kind !== 'root-swapped') return;
+      bridgeStatus().then((s: ShellStatus) => setRootPath(s.projectRoot || null)).catch(() => { /* 重读失败＝留旧名，下一事件再试 */ });
+    };
+    window.addEventListener('message', onSwap);
+    return () => window.removeEventListener('message', onSwap);
+  }, []);
   // 点外部关菜单（开着时挂一次全局监听，关了就摘——下拉菜单的基本礼貌）。
   useEffect(() => {
     if (!open) return;
