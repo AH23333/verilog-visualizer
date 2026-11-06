@@ -1866,7 +1866,8 @@ fn fs_create_folder_tool(root: &Path, args: &Value, _push: &dyn Fn(&str), ask: &
 }
 
 /// `fs.import`（§2.3 第二梯队 12/13）的桌面臂：扩展壳 `importFromUris` 镜像——**只判 destDir**
-/// （破坏性＝auto 档也逐枪点头；sources 天然在工程外＝这颗的语义本身，⛔ 过闸）；域过滤缺省 v/sv/djs
+/// （破坏性＝auto 档也逐枪点头；sources 天然在工程外＝这颗的语义本身，⛔ 过闸）＋跳目录闸在落笔前
+/// （⑧ 两壳同批补：destDir 工程内撞排除集＝BAD_REQUEST 一颗不拷——拷进扫描盲区＝幽灵档）；域过滤缺省 v/sv/djs
 /// （exts 数组形收货——csv 容错支与正本同代码同死：类型闸只放 array，那支永远走不到）；逐颗源
 /// basename 取后缀小写判域、(n) 去重（unique_name 同一颗）、copy_entry_rec 拷（目录源＝递归，在册窄面）；
 /// written 工程内＝根相对、外＝绝对斜杠；.djs 落点父目录 ensure_dir_meta（**仅工程内**＝工程内的账）；
@@ -1880,6 +1881,11 @@ fn fs_import_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
     let Some(dscope) = pass.scope_of("destDir").cloned() else {
         return Err(errf("BAD_ARGS", "[API_BAD_ARGS] fs.import 缺必填实参：destDir"));
     };
+    // 跳目录闸在落笔**前面**（台账移交⑧ 两壳同批补；扩展壳 toolsFs fs.import 同臂）——
+    // 拷进排除集目录＝写进扫描盲区（档在盘上而读面全看不见＝幽灵档）。with_tail=true＝落点本身就是目录。
+    if !dscope.outside {
+        crate::protocol::refuse_excluded_dirs(&dscope.rel, "fs.import", "导入", true)?;
+    }
     let allowed: Vec<String> = match args.get("exts") {
         Some(Value::Array(a)) => a.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect(),
         Some(Value::String(s)) => s.split(',').map(|x| x.trim().to_string()).collect(),   // csv 容错支（闸后死路，与正本同形留档）
@@ -5419,8 +5425,8 @@ mod tests {
 
     /// §2.3 第二梯队 12/13（fs.import）：域过滤缺省 v/sv/djs／(n) 去重／.djs 落表（仅工程内）／
     /// written 根相对⇔绝对斜杠／空源／拷失败 HANDLER_ERROR（⛔ 发明 NOT_FOUND）／exts 定制与 csv 死支／
-    /// 工程外三档（破坏性＝auto 逐枪）／灾难级。
-    /// 反向自证：摘臂＝分发尺红；名册差一颗＝faces 尺红；域过滤漏/skipped 错/外落表/档位下落错＝本格红。
+    /// 工程外三档（破坏性＝auto 逐枪）／跳目录闸（⑧ 两壳同批补）／灾难级。
+    /// 反向自证：摘臂＝分发尺红；名册差一颗＝faces 尺红；域过滤漏/skipped 错/外落表/档位下落错/撞排除集放行＝本格红。
     #[test]
     fn fs_import_filters_dedups_and_gates_dest_dir() {
         let root = std::env::temp_dir().join(format!("vv-fimp-{}-{}", std::process::id(), audit::trace_id()));
@@ -5480,7 +5486,18 @@ mod tests {
         let auto_ok = fire(json!({ "destDir": out_abs, "sources": [src("a.v")] }), 10, Some("allow"));
         assert_eq!(auto_ok["ok"], json!(true), "auto 点头＝落: {auto_ok}");
         assert!(out_dir.join("a.v").is_file());
-        // 档五：灾难级——非 full 档 BAD_ARGS（⛔ 进三选一）
+        // 档五（台账移交⑧）：跳目录闸两壳同批补——destDir 撞排除集当场 BAD_REQUEST、一颗不拷
+        // （with_tail＝落点本身就是目录）；中间段撞同拒；段名是**整段相等**判（「distok」照进＝闸没按 substring 误伤）。
+        let excl = fire(json!({ "destDir": "node_modules", "sources": [src("a.v")] }), 12, None);
+        assert_eq!(excl["code"], json!("BAD_REQUEST"), "落进排除集目录竟放行＝幽灵档制造机: {excl}");
+        assert!(!root.join("node_modules").exists(), "拒了就不许落一颗");
+        let mid = fire(json!({ "destDir": "in/dist", "sources": [src("a.v")] }), 13, None);
+        assert_eq!(mid["code"], json!("BAD_REQUEST"), "中间段撞同拒: {mid}");
+        assert!(!root.join("in").join("dist").exists());
+        std::fs::create_dir_all(root.join("distok")).unwrap();
+        let okdir = fire(json!({ "destDir": "distok", "sources": [src("a.v")] }), 14, None);
+        assert_eq!(okdir["ok"], json!(true), "整段相等判——「distok」该照进（闸⛔ 按 substring 误伤）: {okdir}");
+        // 档六：灾难级——非 full 档 BAD_ARGS（⛔ 进三选一）
         let bad = fire(json!({ "destDir": "C:/Windows", "sources": [src("a.v")] }), 11, None);
         assert_eq!(bad["code"], json!("BAD_ARGS"), "灾难级目标当场拒: {bad}");
         let _ = std::fs::remove_dir_all(&root);

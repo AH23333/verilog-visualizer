@@ -347,17 +347,17 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   });
 
   // ①-e10（2026-11-07 行为差扫查）：跳目录闸（排除集目录⛔ 写族落笔）的**臂集**两壳同账——
-  // 行为钉＝mcpBridge E18/E19（七臂真打）；本格＝臂数源文本对账：哪壳多收一颗工具的闸而另一边没补＝当场红。
-  // 扩展壳三颗落点：toolsFs 五臂直调 refuseExcludedDirsRel（rename×2/move×2/delete×2/duplicate×2＝8 处）＋
-  // examples create 族三帮手各一道（assertNotExcludedDirs×3）；桌面 9 处（七臂，rename/move 各双查）。
-  it('跳目录闸臂集两壳同账（写族七工具，臂数对账）', () => {
+  // 行为钉＝mcpBridge E18/E19/E19b（八臂真打）；本格＝臂数源文本对账：哪壳多收一颗工具的闸而另一边没补＝当场红。
+  // 扩展壳三颗落点：toolsFs 六臂直调 refuseExcludedDirsRel（rename×2/move×2/delete×2/duplicate×2/import×1＝9 处）＋
+  // examples create 族三帮手各一道（assertNotExcludedDirs×3）；桌面 10 处（八臂，rename/move 各双查）。
+  it('跳目录闸臂集两壳同账（写族八工具，臂数对账）', () => {
     const toolsFs = read('extension/src/toolsFs.ts');
     const examples = read('extension/src/examples.ts');
     const rs = read('src-tauri/src/mcpserver.rs');
     const count = (src: string, needle: string): number => src.split(needle).length - 1;
-    expect(count(toolsFs, 'refuseExcludedDirsRel('), 'toolsFs 直调臂数变了（加闸/摘闸要两壳同批＋同步本数）').toBe(8);
+    expect(count(toolsFs, 'refuseExcludedDirsRel('), 'toolsFs 直调臂数变了（加闸/摘闸要两壳同批＋同步本数）').toBe(9);
     expect(count(examples, 'assertNotExcludedDirs('), 'create 族帮手闸数变了').toBe(4);   // 定义 1＋调用 3
-    expect(count(rs, 'refuse_excluded_dirs('), '桌面闸臂数变了（⛔ 含 protocol.rs 的定义——本数只数 mcpserver.rs 的调用）').toBe(9);
+    expect(count(rs, 'refuse_excluded_dirs('), '桌面闸臂数变了（⛔ 含 protocol.rs 的定义——本数只数 mcpserver.rs 的调用）').toBe(10);
     // 判据主人两壳各一颗在场（TS＝shared/projectScan.excludedDirHit；Rust＝protocol::refuse_excluded_dirs）
     expect(read('shared/projectScan.ts'), 'TS 判据主人缺席').toContain('export function excludedDirHit');
     expect(read('src-tauri/src/protocol.rs'), 'Rust 判据主人缺席').toContain('pub(crate) fn refuse_excluded_dirs');
@@ -1178,6 +1178,32 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(files, 'sandboxFiles 没吃 completePlan＝落表判断又长回宿主里').toContain('completePlan(docRel, pairs');
     expect(files, 'sandboxFiles 里回来了第二份去重实现（byName）').not.toContain('byName');
     expect(proto, 'Rust⛔ 接 complete_plan（桌面那颗按钮又是哑的）').toContain('complete_plan(&doc_rel');
+  });
+
+  // ⑭-b 台账移交⑨ roles 段判据的"一份主人"钉（⑭ 同法）：契约正本 shared/rolesLayer.ts——
+  //    问的是这套规则有没有又长出第二份：扩展壳⛔ 留私有 roles 迁移实现，桌面 Rust 镜像⛔ 改吃不到夹具。
+  it('roles 段判据只有一份主人，且两壳都吃同一份夹具（⑨）', () => {
+    const files = read('extension/src/sandboxFiles.ts');
+    const layer = read('shared/rolesLayer.ts');
+    const witness = read('tests/unit/rolesLayer.test.ts');
+    const fx = JSON.parse(read('shared/rolesLayerFixtures.json'));
+    expect(Array.isArray(fx.cases) && fx.cases.length, 'cases 族空＝两把尺同时空跑').toBeGreaterThanOrEqual(8);
+    // 两颗消费者都点名同一份夹具（钉「吃档形」那一行——注释替本体答到＝无牙，R331 同族教训）
+    expect(proto, 'Rust 臂⛔ 吃夹具（那半壳又变成没人对的镜像）').toContain('join("../shared/rolesLayerFixtures.json")');
+    expect(witness, 'TS 臂⛔ 吃夹具').toContain("join(__dirname, '..', '..', 'shared', 'rolesLayerFixtures.json')");
+    // 扩展壳的 roles 迁移只许调判据层（⛔ 再写一份私有实现）
+    for (const name of ['rolesRekey', 'rolesRemove', 'rolesMoveAcross']) {
+      expect(layer, `判据层⛔ 定义 ${name}`).toContain(`export function ${name}`);
+      expect(files, `sandboxFiles 没吃 ${name}＝roles 随迁又长回宿主里`).toContain(name);
+    }
+    expect(files, 'sandboxFiles 里又出现一份 roles 私有判据（第二真源）').not.toMatch(/function roles(Rekey|Remove|MoveAcross|Put)\(/);
+    // 桌面镜像在场＋两条 IO 壳真吃它（镜像被摘＝夹具尺照绿而行为漂——钉调用点那行）
+    for (const name of ['roles_rekey', 'roles_remove', 'roles_move_across']) {
+      expect(proto, `protocol.rs 缺镜像 ${name}`).toContain(`fn ${name}`);
+    }
+    expect(proto, 'roles_follow_rename 同层支没吃镜像').toContain('roles_rekey(&mut obj, &base_from, &base_to)');
+    expect(proto, 'roles_follow_rename 跨层支没吃镜像').toContain('roles_move_across(&mut obj, &mut obj2, &base_from, &base_to)');
+    expect(proto, 'roles_forget 没吃镜像').toContain('roles_remove(&mut obj, &base)');
   });
 
   // ⑮ R167e 的通用问法升格成尺：**假宿主每多一件能力＝闸门多一处量不到真宿主的缺；每少一件＝画布那段反应从来没被演过**。

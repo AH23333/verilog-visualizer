@@ -223,6 +223,8 @@ export function registerFilesystemTools(): void {
       const exts = Array.isArray(a.exts) ? a.exts.map(String) : (a.exts ? String(a.exts).split(',') : undefined);
       // ⚠ 只判 destDir（D1-改）：sources 天然在工程外——这颗工具的语义就是把外部文件复制进来
       const destScope = argUriScoped(a.destDir, projectRoot(ctx), 'fs.import', 'destDir');
+      // 跳目录闸在落笔前面（⑧ 两壳同批补；桌面 fs_import_tool 同臂）——导进排除集目录＝写进扫描盲区（幽灵档）
+      if (!destScope.outside) refuseExcludedDirsRel(destScope.rel, 'fs.import', '导入');
       const r = await importFromUris(ctx, destScope.uri, sources, exts);
       if (r.written.length) broadcastBindingsChanged();
       return { ...r, ...outsideMark(destScope) };

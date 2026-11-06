@@ -703,6 +703,49 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     const ok = await line({ id: 107, tool: 'fs.rename', args: { uri: 'src/a.v', newName: 'b.v' } });
     expect(ok.ok, `树内改名被误伤：${JSON.stringify(ok).slice(0, 160)}`).toBe(true);
   });
+  it('E19b 跳目录闸第六臂（⑧ 两壳同批补）：fs.import 落进排除集＝BAD_REQUEST 一颗不拷——导进盲区＝幽灵档第三制造机（旧形两壳同缺：importFromUris/fs_import_tool 都裸拷）', async () => {
+    vscode.seedText('D:/p/in/distok/old.v', 'module old; endmodule\n');
+    vscode.seedText('C:/tmp/ext.v', 'module ext; endmodule\n');
+    // ① destDir 就是排除名（with_tail＝落点本身是目录，桌面 refuse_excluded_dirs(.., true) 同臂）
+    const f = await line({ id: 108, tool: 'fs.import', args: { destDir: 'node_modules', sources: ['C:/tmp/ext.v'] } });
+    expect(f.ok, `导进 node_modules 竟放行：${JSON.stringify(f).slice(0, 160)}`).toBe(false);
+    expect(f.code).toBe('BAD_REQUEST');
+    expect(vscode.state.files.has('/d:/p/node_modules/ext.v'), '拒了就不许落一颗').toBe(false);
+    // ② 中间段撞
+    const m = await line({ id: 109, tool: 'fs.import', args: { destDir: 'in/dist', sources: ['C:/tmp/ext.v'] } });
+    expect(m.ok, '中间段 dist 竟放行').toBe(false);
+    expect(m.code).toBe('BAD_REQUEST');
+    expect(vscode.state.files.has('/d:/p/in/dist/ext.v')).toBe(false);
+    // ③ 整段相等判：「distok」照进（闸⛔ 按 substring 误伤）
+    const okd = await line({ id: 110, tool: 'fs.import', args: { destDir: 'in/distok', sources: ['C:/tmp/ext.v'] } });
+    expect(okd.ok, `树内「distok」被误伤：${JSON.stringify(okd).slice(0, 160)}`).toBe(true);
+    expect(vscode.state.files.has('/d:/p/in/distok/ext.v')).toBe(true);
+  });
+  it('E19c roles 段随迁（⑨ 契约层统一·桌面 roles_follow_rename/roles_forget 同语义）：rename 同层换键／move 跨层搬表（源侧空段摘除）／delete 摘键——旧形扩展壳把 roles 当透传袋，改名后条目留旧名＝两壳两种表', async () => {
+    const readMeta = (p: string) => JSON.parse(new TextDecoder().decode(vscode.state.files.get(p)!));
+    vscode.seedText('D:/p/.verilogviz.json', '{"roles":{"a.djs":"circuit","keep.djs":"part"}}\n');
+    vscode.seedText('D:/p/a.djs', '{"cells":[]}');
+    vscode.seedText('D:/p/keep.djs', '{"cells":[]}');
+    vscode.seedText('D:/p/sub/x.v', 'module x; endmodule\n');   // 给 move 一颗真目录
+    // ① rename（同层）：a.djs→b.djs，键跟档走、别键不碰
+    const r = await line({ id: 120, tool: 'fs.rename', args: { uri: 'a.djs', newName: 'b.djs' } });
+    expect(r.ok, `改名没走通：${JSON.stringify(r).slice(0, 160)}`).toBe(true);
+    expect(readMeta('/d:/p/.verilogviz.json').roles, 'roles 键要跟档走（⛔ 留旧名孤儿）').toEqual({ 'keep.djs': 'part', 'b.djs': 'circuit' });
+    // ② move（跨层）：b.djs→sub/，源表摘键（段不空＝留住）、目的层表建段添键
+    const m = await line({ id: 121, tool: 'fs.move', args: { src: 'b.djs', destDir: 'sub' } });
+    expect(m.ok, `移动没走通：${JSON.stringify(m).slice(0, 160)}`).toBe(true);
+    expect(readMeta('/d:/p/.verilogviz.json').roles, '源侧摘键后段不空＝段留住').toEqual({ 'keep.djs': 'part' });
+    expect(readMeta('/d:/p/sub/.verilogviz.json').roles, '跨层＝条目搬进目的层表（纪律④建段正当）').toEqual({ 'b.djs': 'circuit' });
+    // ③ delete：sub/b.djs 没了，它的角色条目是孤儿⇒摘；摘空＝整段摘除（⛔ 留 roles:{}）
+    const d = await line({ id: 122, tool: 'fs.delete', args: { uri: 'sub/b.djs' } });
+    expect(d.ok, `删除没走通：${JSON.stringify(d).slice(0, 160)}`).toBe(true);
+    expect(readMeta('/d:/p/sub/.verilogviz.json'), '摘空＝整段摘除').toEqual({});
+    // ④ no-op 纪律：改名一颗没有 roles 条目的档＝表一颗不动（⛔ 凭空添段）
+    vscode.seedText('D:/p/plain.djs', '{"cells":[]}');
+    const n = await line({ id: 123, tool: 'fs.rename', args: { uri: 'plain.djs', newName: 'plain2.djs' } });
+    expect(n.ok).toBe(true);
+    expect(readMeta('/d:/p/.verilogviz.json').roles, '没条目的档改名＝段一颗不动').toEqual({ 'keep.djs': 'part' });
+  });
   it('E20 在场与形态下落（桌面 fs 写族存在判镜像真修）：不在盘上＝NOT_FOUND 如实说（旧形三族全是谎：rename/move 念「目标占用」、delete/duplicate 折 HANDLER_ERROR＝R187 顶缸）；duplicate 拿错形态＝BAD_REQUEST 指路对家', async () => {
     // ① rename 缺源 ⇒ NOT_FOUND（旧形 BAD_REQUEST 念「新名为空/重名/占用」＝谎报原因）
     const r1 = await line({ id: 111, tool: 'fs.rename', args: { uri: 'ghost.v', newName: 'g2.v' } });

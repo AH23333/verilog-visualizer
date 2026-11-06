@@ -6422,48 +6422,74 @@ pub(crate) fn sanitize_folder_name(raw: &str) -> String {
         .collect::<Vec<_>>().join("/")
 }
 
+/// roles 段判据的 **Rust 镜像**（台账移交⑨）：契约正本＝`shared/rolesLayer.ts`（格式与随迁的唯一主人），
+/// 两壳由同一份 `shared/rolesLayerFixtures.json` 成对判（下面 tests 里的 `roles_layer_mirror_eats_shared_fixtures`）。
+/// ⛔ 在这里发明第二套语义——判据漂移＝那颗夹具尺先红。
+fn roles_map_of(meta: &Value) -> Option<serde_json::Map<String, Value>> {
+    meta.get("roles").and_then(|r| r.as_object()).cloned()
+}
+
+/// 同层跟键（正本 `rolesRekey`）：键缺席＝false 一颗不动；目的键已在＝覆盖。
+fn roles_rekey(meta: &mut Value, base_from: &str, base_to: &str) -> bool {
+    let Some(mut roles) = roles_map_of(meta) else { return false };
+    let Some(val) = roles.remove(base_from) else { return false };
+    roles.insert(base_to.to_string(), val);
+    meta["roles"] = Value::Object(roles);
+    true
+}
+
+/// 摘键（正本 `rolesRemove`）：摘后段空＝整段摘除（纪律②）；段/键缺席＝false（⛔ 凭空添段）。
+fn roles_remove(meta: &mut Value, base: &str) -> bool {
+    let Some(mut roles) = roles_map_of(meta) else { return false };
+    if roles.remove(base).is_none() { return false; }
+    if roles.is_empty() { meta.as_object_mut().map(|o| o.remove("roles")); } else { meta["roles"] = Value::Object(roles); }
+    true
+}
+
+/// 添键（正本 `rolesPut`，跨层搬的目的侧）：段缺席＝建段（纪律④的正当建段）；目的键已在＝覆盖。
+fn roles_put(meta: &mut Value, base: &str, value: Value) {
+    let mut roles = roles_map_of(meta).unwrap_or_default();
+    roles.insert(base.to_string(), value);
+    meta["roles"] = Value::Object(roles);
+}
+
+/// 跨层搬的调度（正本 `rolesMoveAcross`）：先查后动——源侧键缺席＝false 且两颗都一颗不动。
+fn roles_move_across(from_meta: &mut Value, to_meta: &mut Value, base_from: &str, base_to: &str) -> bool {
+    let Some(val) = roles_map_of(from_meta).and_then(|mut r| r.remove(base_from)) else { return false };
+    roles_remove(from_meta, base_from);
+    roles_put(to_meta, base_to, val);
+    true
+}
+
 /// roles 段跟键（§2.3 第二梯队 fs.rename/fs.move 的桌面自家半步）：文档改名后它的角色条目换到
-/// 新名下——同层＝原地换键；跨层＝条目搬进新层表（`migrate_doc_table_for_rename` 那段纪律的拆用）。
-/// ⛔ 塞进 migrate_file_ref/migrate_prefix（那两颗是扩展壳镜像，roles 是它们没有的段）。
+/// 新名下——同层＝原地换键；跨层＝条目搬进新层表。判据本体＝上面四颗镜像（`shared/rolesLayer.ts` 正本），
+/// 这颗只剩读表/写表/建表的 IO 壳。⛔ 塞进 migrate_file_ref/migrate_prefix（那两颗是扩展壳镜像，roles 是它们没有的段）。
 pub(crate) fn roles_follow_rename(root: &Path, from: &str, to: &str) -> Result<bool, String> {
     let from_dir = dir_rel_of(from);
     let base_from = rel_from(&from_dir, from);
     let to_dir = dir_rel_of(to);
     let base_to = rel_from(&to_dir, to);
     let Some((tp, mut obj, _)) = load_meta_table(root, &from_dir)? else { return Ok(false) };
-    let mut roles = match obj.get("roles").and_then(|r| r.as_object()).cloned() {
-        Some(r) if r.contains_key(&base_from) => r,
-        _ => return Ok(false),
-    };
-    let val = roles.remove(&base_from).unwrap();
     if from_dir == to_dir {
-        roles.insert(base_to, val);
-        obj["roles"] = Value::Object(roles);
+        if !roles_rekey(&mut obj, &base_from, &base_to) { return Ok(false); }
         write_json(root, &tp, &obj)?;
         return Ok(true);
     }
-    // 跨层：旧表摘键，新层表添键（两层可以是同一颗档的两种形态已由同层支先收）
-    if roles.is_empty() { obj.as_object_mut().map(|o| o.remove("roles")); } else { obj["roles"] = Value::Object(roles); }
-    write_json(root, &tp, &obj)?;
+    // 跨层：旧表摘键（段空整段摘除），新层表添键（表缺席＝新建只含 roles 的表＝纪律④）
     let (tp2, mut obj2) = match load_meta_table(root, &to_dir)? { Some((p, o, _)) => (p, o), None => (root.join(meta_path(&to_dir)), json!({})) };
-    let mut roles2 = obj2.get("roles").and_then(|r| r.as_object()).cloned().unwrap_or_default();
-    roles2.insert(base_to, val);
-    obj2["roles"] = Value::Object(roles2);
+    if !roles_move_across(&mut obj, &mut obj2, &base_from, &base_to) { return Ok(false); }
+    write_json(root, &tp, &obj)?;
     write_json(root, &tp2, &obj2)?;
     Ok(true)
 }
 
 /// roles 段摘键（§2.3 第二梯队 fs.delete 的桌面自家半步）：文档没了它的角色条目就是孤儿
-/// （与 `roles_follow_rename` 同一条「绑定不孤儿」纪律的删除面）。
+/// （与 `roles_follow_rename` 同一条「绑定不孤儿」纪律的删除面；判据＝`roles_remove` 镜像）。
 pub(crate) fn roles_forget(root: &Path, doc_rel: &str) -> Result<bool, String> {
     let dir = dir_rel_of(doc_rel);
     let base = rel_from(&dir, doc_rel);
     let Some((tp, mut obj, _)) = load_meta_table(root, &dir)? else { return Ok(false) };
-    let Some(roles) = obj.get("roles").and_then(|r| r.as_object()).cloned() else { return Ok(false) };
-    if !roles.contains_key(&base) { return Ok(false); }
-    let mut roles = roles;
-    roles.remove(&base);
-    if roles.is_empty() { obj.as_object_mut().map(|o| o.remove("roles")); } else { obj["roles"] = Value::Object(roles); }
+    if !roles_remove(&mut obj, &base) { return Ok(false); }
     write_json(root, &tp, &obj)?;
     Ok(true)
 }
@@ -10127,6 +10153,36 @@ mod copy_path_tests {
 #[cfg(test)]
 mod relax_role_tests {
     use super::*;
+
+    /// 台账移交⑨ 的成对判据：`shared/rolesLayerFixtures.json` 由本格与 vitest
+    /// （tests/unit/rolesLayer.test.ts）**各吃一遍**——契约正本是 `shared/rolesLayer.ts`，
+    /// roles_rekey/roles_remove/roles_put/roles_move_across 四颗是它的逐字镜像；判比对＝键值集合
+    /// （键序⛔ 是判据：JS 保插入序、Rust 看实现）。
+    /// 反向自证：把任一镜像的语义改掉（如 roles_remove 不摘空段）⇒ 对应夹具案当场红。
+    #[test]
+    fn roles_layer_mirror_eats_shared_fixtures() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/rolesLayerFixtures.json");
+        let raw = fs::read_to_string(&path).unwrap_or_else(|e| panic!("夹具读不到：{}（{e}）", path.display()));
+        let fx: Value = serde_json::from_str(&raw).expect("rolesLayerFixtures.json ⛔ 是合法 json");
+        let cases = fx["cases"].as_array().expect("夹具该有 cases 数组");
+        assert!(cases.len() >= 8, "夹具⛔ 空转：{}", cases.len());
+        for c in cases {
+            let name = c["case"].as_str().unwrap_or("?");
+            let mut meta = c["meta"].clone();
+            let mut to_meta = c.get("toMeta").cloned().unwrap_or(Value::Null);
+            let changed = match c["op"].as_str().unwrap() {
+                "rekey" => roles_rekey(&mut meta, c["baseFrom"].as_str().unwrap(), c["baseTo"].as_str().unwrap()),
+                "remove" => roles_remove(&mut meta, c["base"].as_str().unwrap()),
+                "moveAcross" => roles_move_across(&mut meta, &mut to_meta, c["baseFrom"].as_str().unwrap(), c["baseTo"].as_str().unwrap()),
+                other => panic!("{name}：未知 op {other}（词表膨胀＝两壳尺要同批补）"),
+            };
+            assert_eq!(changed, c["expectChanged"].as_bool().unwrap(), "{name}：返回位");
+            assert_eq!(meta, c["expectMeta"], "{name}");
+            if let Some(want) = c.get("expectToMeta") {
+                assert_eq!(&to_meta, want, "{name}（目的侧）");
+            }
+        }
+    }
 
     fn tmp(tag: &str) -> PathBuf {
         let p = std::env::temp_dir().join(format!("vv-ex-{tag}-{}-{}", std::process::id(), crate::audit::trace_id()));

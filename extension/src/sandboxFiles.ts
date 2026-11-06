@@ -85,6 +85,7 @@ async function writeMeta(context: vscode.ExtensionContext, meta: VvMeta, dirRel 
  */
 import { completePlan, docLayerWrite, layerFold, layerValue, normalizePartName, relFrom, resolveLayerValue, dirChain, splitBindingKey } from '../../shared/bindingsLayer';
 import type { BindingHit } from '../../shared/bindingsLayer';
+import { rolesRekey, rolesRemove, rolesMoveAcross } from '../../shared/rolesLayer';   // ⑨：roles 段判据唯一主人（桌面 protocol.rs 同族镜像）
 
 /** R167b：这四把尺搬到 `shared/bindingsLayer.ts`（两壳共用的判据层，⛔ 依赖 vscode）。
  *  这里只 re-export——旧的调用点（bindingPanel / customEditors / 单测）⛔ 改字，
@@ -747,6 +748,52 @@ export async function migrateFileRef(
       ? rootMeta.circuits.map((n) => (n === oldFull ? newFull : n))
       : rootMeta.circuits.filter((n) => n !== oldFull);
     await writeMeta(context, rootMeta, '');
+  }
+  // roles 段跟"文档自己"（台账移交⑨；桌面 roles_follow_rename/roles_forget 同一份语义，判据正本 shared/rolesLayer.ts）——
+  // ⛔ 收进上面那把全表层 bindings 扫：roles 只住文档本层那张表；目录改名天然不动（表随目录走、键是本层相对名）。
+  await migrateRolesOwnLayer(context, oldFull, newFull);
+}
+
+/** 层表 raw JSON 读/写（⑨ roles 步专用）：⛔ 经 VvMeta/writeMeta——那两颗会**强制补** circuits/bindings
+ *  段，桌面同情形只写在场段（跨层搬的目的层新表＝只含 roles 一张段）＝两壳写出两张不同的表。
+ *  读不出/形状坏＝null——与上面 bindings 扫的 `readMetaAt` 同一下落（台架族在册口径：
+ *  桌面 load_meta_table 那支"表坏整颗拒"的严判归另一族在册分歧，⛔ 在本格顺手拉齐）。 */
+async function readMetaRaw(context: vscode.ExtensionContext, dirRel: string): Promise<Record<string, unknown> | null> {
+  try {
+    const raw = await then(vscode.workspace.fs.readFile(metaUri(context, dirRel)));
+    const obj = JSON.parse(new TextDecoder().decode(raw));
+    return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj as Record<string, unknown> : null;
+  } catch { return null; }
+}
+
+async function writeMetaRaw(context: vscode.ExtensionContext, meta: Record<string, unknown>, dirRel: string): Promise<void> {
+  const uri = metaUri(context, dirRel);
+  await then(vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(uri, '..')));
+  await writeWithSnapshotFs(uri, new TextEncoder().encode(JSON.stringify(meta, null, 2) + '\n'));
+}
+
+/** roles 段的本层随迁（⑨ 契约层统一；判据正本 `shared/rolesLayer.ts`，桌面 protocol.rs 同族镜像）。
+ *  rename＝同层换键；move 跨层＝源摘（空段整段摘除）＋目的添（表缺席＝只含 roles 的新表，纪律④）；
+ *  delete＝摘键。键缺席＝一颗不动（⛔ 凭空添段）。 */
+async function migrateRolesOwnLayer(context: vscode.ExtensionContext, oldFull: string, newFull: string | null): Promise<void> {
+  const dirOf = (rel: string) => (rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '');
+  const baseOf = (rel: string) => rel.split('/').filter(Boolean).pop() || rel;
+  const fromDir = dirOf(oldFull);
+  const fromRaw = await readMetaRaw(context, fromDir);
+  if (!fromRaw) return;
+  if (newFull === null) {
+    if (rolesRemove(fromRaw, baseOf(oldFull))) await writeMetaRaw(context, fromRaw, fromDir);
+    return;
+  }
+  const toDir = dirOf(newFull);
+  if (fromDir === toDir) {
+    if (rolesRekey(fromRaw, baseOf(oldFull), baseOf(newFull))) await writeMetaRaw(context, fromRaw, fromDir);
+    return;
+  }
+  const toRaw = (await readMetaRaw(context, toDir)) ?? {};
+  if (rolesMoveAcross(fromRaw, toRaw, baseOf(oldFull), baseOf(newFull))) {
+    await writeMetaRaw(context, fromRaw, fromDir);
+    await writeMetaRaw(context, toRaw, toDir);
   }
 }
 

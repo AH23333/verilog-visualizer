@@ -1,0 +1,107 @@
+{
+  "_说明": "roles 段随迁判据的成对夹具（台账移交⑨）：vitest（tests/unit/rolesLayer.test.ts）与 cargo（src-tauri/src/protocol.rs 的 roles 镜像格）各吃一遍。`meta`/`expect` 是层表 JSON 对象；键序⛔ 是判据（JS 保插入序、Rust 那侧怎么存由实现定——两把尺都比对排序后的键值集合）。`op` 词表＝契约正本 shared/rolesLayer.ts 的四颗判据（rekey/remove/moveAcross）；expectChanged＝该颗判据的返回位（false＝no-op 且 meta 一颗不动）。",
+  "cases": [
+    {
+      "case": "同层换键：别的条目一颗不碰",
+      "op": "rekey",
+      "meta": { "bindings": { "a.djs::i": "b.djs" }, "roles": { "a.djs": "part", "b.djs": "circuit" } },
+      "baseFrom": "a.djs",
+      "baseTo": "c.djs",
+      "expectChanged": true,
+      "expectMeta": { "bindings": { "a.djs::i": "b.djs" }, "roles": { "b.djs": "circuit", "c.djs": "part" } }
+    },
+    {
+      "case": "同层换键：键缺席＝no-op（⛔ 凭空添段）",
+      "op": "rekey",
+      "meta": { "roles": { "x.djs": "part" } },
+      "baseFrom": "a.djs",
+      "baseTo": "b.djs",
+      "expectChanged": false,
+      "expectMeta": { "roles": { "x.djs": "part" } }
+    },
+    {
+      "case": "同层换键：段缺席＝no-op",
+      "op": "rekey",
+      "meta": { "bindings": { "a.djs::i": "b.djs" } },
+      "baseFrom": "a.djs",
+      "baseTo": "b.djs",
+      "expectChanged": false,
+      "expectMeta": { "bindings": { "a.djs::i": "b.djs" } }
+    },
+    {
+      "case": "同层换键：段形状坏（roles:7）＝整段当没有＝no-op 且原样保留",
+      "op": "rekey",
+      "meta": { "roles": 7 },
+      "baseFrom": "a.djs",
+      "baseTo": "b.djs",
+      "expectChanged": false,
+      "expectMeta": { "roles": 7 }
+    },
+    {
+      "case": "同层换键：目的键已在＝覆盖（桌面 insert 同语义）",
+      "op": "rekey",
+      "meta": { "roles": { "a.djs": "part", "b.djs": "circuit" } },
+      "baseFrom": "a.djs",
+      "baseTo": "b.djs",
+      "expectChanged": true,
+      "expectMeta": { "roles": { "b.djs": "part" } }
+    },
+    {
+      "case": "删除面：摘后段空＝整段摘除（⛔ 留 roles:{}）",
+      "op": "remove",
+      "meta": { "bindings": { "a.djs::i": "b.djs" }, "roles": { "a.djs": "circuit" } },
+      "base": "a.djs",
+      "expectChanged": true,
+      "expectMeta": { "bindings": { "a.djs::i": "b.djs" } }
+    },
+    {
+      "case": "删除面：段里还有别键＝段留住",
+      "op": "remove",
+      "meta": { "roles": { "a.djs": "circuit", "b.djs": "part" } },
+      "base": "a.djs",
+      "expectChanged": true,
+      "expectMeta": { "roles": { "b.djs": "part" } }
+    },
+    {
+      "case": "删除面：键缺席＝no-op",
+      "op": "remove",
+      "meta": { "roles": { "b.djs": "part" } },
+      "base": "a.djs",
+      "expectChanged": false,
+      "expectMeta": { "roles": { "b.djs": "part" } }
+    },
+    {
+      "case": "跨层搬：源侧段空摘除＋目的侧建段（目的表是 {}＝只含 roles 的新表）",
+      "op": "moveAcross",
+      "meta": { "roles": { "a.djs": "part" } },
+      "toMeta": {},
+      "baseFrom": "a.djs",
+      "baseTo": "a.djs",
+      "expectChanged": true,
+      "expectMeta": {},
+      "expectToMeta": { "roles": { "a.djs": "part" } }
+    },
+    {
+      "case": "跨层搬：源侧留住其余键＋目的侧并入既有段",
+      "op": "moveAcross",
+      "meta": { "bindings": { "a.djs::i": "b.djs" }, "roles": { "a.djs": "circuit", "x.djs": "part" } },
+      "toMeta": { "roles": { "y.djs": "circuit" } },
+      "baseFrom": "a.djs",
+      "baseTo": "sub/a.djs",
+      "expectChanged": true,
+      "expectMeta": { "bindings": { "a.djs::i": "b.djs" }, "roles": { "x.djs": "part" } },
+      "expectToMeta": { "roles": { "y.djs": "circuit", "sub/a.djs": "circuit" } }
+    },
+    {
+      "case": "跨层搬：源侧键缺席＝两颗都一颗不动",
+      "op": "moveAcross",
+      "meta": { "roles": { "x.djs": "part" } },
+      "toMeta": { "roles": { "y.djs": "circuit" } },
+      "baseFrom": "a.djs",
+      "baseTo": "a.djs",
+      "expectChanged": false,
+      "expectMeta": { "roles": { "x.djs": "part" } },
+      "expectToMeta": { "roles": { "y.djs": "circuit" } }
+    }
+  ]
+}
