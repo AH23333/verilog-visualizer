@@ -48,6 +48,11 @@ const OWNERS: Record<string, () => number> = {
   desktopRegistry: () => (mcpProd.match(/^[ ]+DesktopTool \{$/gm) ?? []).length,
   desktopRegistryAssert: () => Number(/assert_eq!\(tools\.len\(\), (\d+)/.exec(mcpSrc)?.[1] ?? -1),
   gateOrderRows: () => gateOrder.order.length,
+  // 两壳同译棘轮名册（i18n.test.ts 的 KNOWN_DIVERGENT 现读颗数——修好往下收，名册只许降）
+  i18nDivergentRoster: () => {
+    const seg = /KNOWN_DIVERGENT[\s\S]*?=\s*\{([\s\S]*?)\n  \};/.exec(read('tests/unit/i18n.test.ts'))?.[1] ?? '';
+    return (seg.match(/: \{ web: /g) ?? []).length;
+  },
   // R239／#168：门面那句「全量回归闸门几格」的主人＝`run-all.cjs` 里 `GATES` 那颗名册的引号名颗数。
   gateRoster: () => {
     const m = /const GATES = \[([\s\S]*?)\];/.exec(read('tests/run-all.cjs'));

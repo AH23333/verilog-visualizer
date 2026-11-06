@@ -67,6 +67,27 @@
       "why": "编辑器 declare 的那批键数（17→18＝并行线加 `mcp.allowOutsideProject`；同一句里另一颗数由 foldRoster 管，见下一条）"
     },
     {
+      "file": "tests/unit/differentialRig.test.ts",
+      "anchor": "且 mcp 面 56 颗逐颗有案",
+      "number": 56,
+      "owner": "contractMcp",
+      "why": "差分台语料覆盖闸的 it 名：mcp 面工具颗数（正本＝契约 surfaces——加工具不补语料当场红）"
+    },
+    {
+      "file": "tests/unit/i18n.test.ts",
+      "anchor": "首跑量到 9 颗既有分译",
+      "number": 9,
+      "owner": "i18nDivergentRoster",
+      "why": "两壳同译棘轮名册 KNOWN_DIVERGENT 的颗数（双壳同批修好往下收＝数降，名册只许降）"
+    },
+    {
+      "file": "tests/unit/i18n.test.ts",
+      "anchor": "在册 9 颗棘轮只许降",
+      "number": 9,
+      "owner": "i18nDivergentRoster",
+      "why": "同一句的 it 名读数"
+    },
+    {
       "file": "shared/hostConfig.ts",
       "anchor": "18 颗里经 `getConfig` 上屏的 16 颗",
       "number": 16,
