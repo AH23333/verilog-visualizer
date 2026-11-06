@@ -371,6 +371,22 @@ export const IDE_COMMANDS: CommandDef[] = [
     keybinding: { base: 'Mod+Shift+T' },
     run: (ctx) => ctx.reopenClosedEditor(),
   },
+  // ── B26：组内 tab 循环（VS Code nextEditor/previousEditor 同款键位——算子住 editorGroups.ts；
+  //    Monaco 不绑这两颗键＝global 安全）──
+  {
+    id: 'workbench.nextEditor',
+    title: () => t('下一个编辑器'),
+    category: () => t('视图'),
+    keybinding: { base: 'Ctrl+PageDown' },
+    run: (ctx) => ctx.nextEditor(),
+  },
+  {
+    id: 'workbench.previousEditor',
+    title: () => t('上一个编辑器'),
+    category: () => t('视图'),
+    keybinding: { base: 'Ctrl+PageUp' },
+    run: (ctx) => ctx.previousEditor(),
+  },
   {
     id: 'workbench.navigateBack',
     title: () => t('后退'),

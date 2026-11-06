@@ -18,6 +18,15 @@ import type { DockviewApi } from 'dockview-react';
 
 export type SplitDirection = 'right' | 'down';
 
+/** B26：组内 tab 循环（VS Code nextEditor/previousEditor〔Ctrl+PageDown/PageUp〕）——
+ *  tab 序环绕步进（pinned 在组首＝序内自然，⛔ 滤〔导航是位移不是关闭——closePanels 的滤 pinned
+ *  是关闭族口径，与导航正交〕）；锚不在组/组内不足两颗＝null（壳侧静默——VS Code 同款）。 */
+export function cycleInGroup<T>(panels: readonly T[], active: T, dir: 1 | -1): T | null {
+  const idx = panels.indexOf(active);
+  if (idx < 0 || panels.length < 2) return null;
+  return panels[(idx + dir + panels.length) % panels.length];
+}
+
 /** split 复制的新格 id（src:path、src:path#2…——撞名顺延；⛔ 拿 panels.length 当后缀
  *  （openSource 的旧撞号法在这里会再撞：#length 可能已在场）。 */
 export function freshSourcePanelId(path: string, taken: readonly string[]): string {

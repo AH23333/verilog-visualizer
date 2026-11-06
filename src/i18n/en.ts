@@ -1190,6 +1190,10 @@ export const EN: Record<string, string> = {
   '输入以过滤模块名': 'Type to filter module names',
   '工程里（Verilog 域）没有模块声明。': 'No module declarations found in the workspace (Verilog domain).',
 
+  // ===== UI 拉齐批 B26：组内 tab 循环 =====
+  '下一个编辑器': 'Next Editor',
+  '上一个编辑器': 'Previous Editor',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

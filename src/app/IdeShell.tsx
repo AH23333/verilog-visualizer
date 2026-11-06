@@ -41,7 +41,7 @@ import { symbolsFromOutline } from './symbols';
 // 建格/改名时的铺回也在那读档（⛔ 壳里再手写第二份覆盖真相）。
 import { pickLanguageInteractive, readLangOverride, readTabSizePref, readInsertSpacesPref, pickIndentKindInteractive } from './editorPrefs';
 // UI 拉齐批 B3：编辑器组分栏与组间移动——dockview API 编排住 editorGroups.ts（⛔ 壳里直接拼）。
-import { splitActiveEditor, focusGroupByIndex, moveActivePanel, type SplitDirection, type MoveDirection } from './editorGroups';
+import { splitActiveEditor, focusGroupByIndex, moveActivePanel, cycleInGroup, type SplitDirection, type MoveDirection } from './editorGroups';
 // UI 拉齐批 B4：已关格栈（重开 Ctrl+Shift+T）＋激活历史台账（Alt+←/→）——两本纯壳账各住一颗。
 import { pushClosed, popClosed, clearClosed, suspendClosed } from './closedPanels';
 import { navRecord, navBack, navForward, clearNav } from './navHistory';
@@ -1464,6 +1464,18 @@ export default function IdeShell() {
       let e = navForward();
       while (e && !api.getPanel(e.panelId)) e = navForward();
       if (e) api.getPanel(e.panelId)?.focus();
+    },
+    // B26：组内 tab 循环〔Ctrl+PageDown/PageUp〕——算子住 editorGroups.ts；单 tab 组/无活动格＝
+    //  静默（VS Code 同款——无环可绕不是错误，⛔ 弹 notice 吵）。
+    nextEditor: () => {
+      const ap = api?.activePanel;
+      if (!ap) return;
+      cycleInGroup(ap.group.panels, ap, 1)?.focus();
+    },
+    previousEditor: () => {
+      const ap = api?.activePanel;
+      if (!ap) return;
+      cycleInGroup(ap.group.panels, ap, -1)?.focus();
     },
     // B7b：编辑器命令族——流程住 editorActions.ts（⛔ 壳里各写一遍）。
     toggleWordWrap: () => toggleWordWrap(),

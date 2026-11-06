@@ -68,6 +68,10 @@ export interface CommandContext {
   moveActivePanel(dir: 'left' | 'right' | 'up' | 'down'): void;
   /** B4a：workbench.reopenClosedEditor〔Ctrl+Shift+T〕——重开最近关闭的编辑器。 */
   reopenClosedEditor(): void;
+  /** B26：workbench.nextEditor〔Ctrl+PageDown〕——组内下一编辑器（tab 序环绕）。 */
+  nextEditor(): void;
+  /** B26：workbench.previousEditor〔Ctrl+PageUp〕——组内上一编辑器。 */
+  previousEditor(): void;
   /** B4b：workbench.navigateBack〔Alt+←〕——后退。 */
   navigateBack(): void;
   /** B4b：workbench.navigateForward〔Alt+→〕——前进。 */
