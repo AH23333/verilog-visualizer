@@ -627,6 +627,27 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(uri, '段空白没被裁＝落「a / b」（桌面现形；移交第 7 件方向＝桌面补段级 trim）').toContain('/a/b');
     expect(uri, '段首尾空白落进目录名＝裁漏了（「a 」尾空格目录在 Windows 是脏物）').not.toMatch(/\/a \/|\/ b/);
   });
+  it('E18 跳目录闸（桌面 refuse_excluded_dirs 镜像真修）：工程内建进 node_modules/dist/target/点开头＝BAD_REQUEST——建了＝写进扫描盲区（档在盘上而读面全看不见＝幽灵档）；旧形直建＝同实参两壳两下落', async () => {
+    // ① createFolder 建「dist」本体＝拒（with_tail：末段也是目录）
+    const f = await line({ id: 95, tool: 'fs.createFolder', args: { dir: 'D:/p', name: 'dist' } });
+    expect(f.ok, `建 dist/ 竟放行：${JSON.stringify(f).slice(0, 160)}`).toBe(false);
+    expect(f.code).toBe('BAD_REQUEST');
+    expect(String(f.message)).toContain('被跳过的目录集');
+    // ② createFile 中间段撞（缺省 dir＝根，name 带子路径）
+    const v = await line({ id: 96, tool: 'fs.createFile', args: { name: 'node_modules/x.v' } });
+    expect(v.ok, 'node_modules/x.v 竟放行＝幽灵档制造机').toBe(false);
+    expect(v.code).toBe('BAD_REQUEST');
+    // ③ 点开头目录（isExcludedDirName 的 startsWith('.') 臂）
+    const d = await line({ id: 97, tool: 'fs.createFolder', args: { dir: 'D:/p', name: '.git/hooks' } });
+    expect(d.ok, '.git 下建竟放行').toBe(false);
+    expect(d.code).toBe('BAD_REQUEST');
+    // ④ createFile 尾段撞不死：补完后缀的末段⫦排除名（'dist'⇒dist.v 照建——桌面同臂，闸的是目录名⛔ 是文件名）
+    const ok = await line({ id: 98, tool: 'fs.createFile', args: { name: 'dist.v' } });
+    expect(ok.ok, `dist.v 该照建（尾段带后缀⫦排除名）：${JSON.stringify(ok).slice(0, 160)}`).toBe(true);
+    // ⑤ 正常树内路径照建（闸没误伤）
+    const ok2 = await line({ id: 99, tool: 'fs.createFolder', args: { dir: 'D:/p', name: 'tb/units' } });
+    expect(ok2.ok, `正常子路径被误伤：${JSON.stringify(ok2).slice(0, 160)}`).toBe(true);
+  });
 });
 
 describe('R267／#184：发进包里的那颗桥，对"读不懂的一行"必须说话（旧形＝catch{continue}・客户端干等到自己的超时）', () => {

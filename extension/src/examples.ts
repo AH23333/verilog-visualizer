@@ -8,6 +8,22 @@ import { uniqueName, sanitizeNameInput } from './naming';
 import { rootRel } from './verilogDomain';
 import { executeTool, CALLER_UI, ToolError } from './toolRegistry';
 import { VERILOG_EXAMPLES } from '../../shared/examples';
+import { isExcludedDirName } from '../../shared/projectScan';
+
+/** 跳目录闸（桌面 `refuse_excluded_dirs(with_tail=true)` 镜像，2026-11-07 行为差扫查真修）：
+ *  工程内落点的每段（含尾——建目录＝末段也是目录）⛔ 撞排除集（node_modules/dist/target/点开头）：
+ *  建进去＝写进扫描盲区（走树/清单/搜索同一把尺排除它）——档在盘上而读面全看不见＝幽灵档。
+ *  桌面先闸后落笔；扩展壳旧形没这道＝同实参两壳两下落（桌面 BAD_REQUEST，扩展壳照建）。
+ *  createFile 传**补完后缀**的名（尾段带 .v/.djs ⫦ 排除名＝照建，桌面同臂）；工程外落点＝无此闸（桌面 !dir_outside 同臂）。 */
+function assertNotExcludedDirs(dirUri: vscode.Uri, context: vscode.ExtensionContext, name: string, toolId: string): void {
+  const rel = rootRel(projectRoot(context), dirUri);
+  if (rel.startsWith('..') || rel.startsWith('/') || /^[a-zA-Z]:/.test(rel)) return;   // 工程外＝无此闸
+  const full = rel ? `${rel}/${name}` : name;
+  const bad = full.split('/').filter(Boolean).find((s) => isExcludedDirName(s));
+  if (bad) throw new ToolError('BAD_REQUEST',
+    `[API_BAD_REQUEST] ${toolId} 没建：「${bad}/」在被跳过的目录集里（构建产物与依赖目录⛔ 归本工具改）`, '',
+    '工程源码树内建（如 tb/、src/）；node_modules/dist/target 与点开头目录归构建与工具链，⛔ 归这颗工具');
+}
 
 const then = <T>(t: { then(onOk: (v: T) => void, onErr?: (e: unknown) => void): void }): Promise<T> =>
   new Promise<T>((res, rej) => t.then(res, (e) => rej(e)));
@@ -42,6 +58,7 @@ export async function createSandboxFile(context: vscode.ExtensionContext, dirUri
   if (!cleaned) throw new ToolError('BAD_REQUEST', '[API_BAD_REQUEST] fs.createFile(kind=sandbox) 没执行：电路名消毒后为空（只剩空格、标点或 `../`）', '',
     '换一个含有效段的名字（后缀⛔ 用带，本工具自动补 `.djs`；(n) 去重由它负责）');
   const name = /\.djs$/i.test(cleaned) ? cleaned : `${cleaned}.djs`;
+  assertNotExcludedDirs(dirUri, context, name, 'fs.createFile');   // 跳目录闸在落笔前面（同族纪律）
   const root = projectRoot(context);
   const finalName = await uniqueName(dirUri, name);       // (n) 去重对**目标目录**判定
   const uri = vscode.Uri.joinPath(dirUri, ...finalName.split('/'));
@@ -51,11 +68,12 @@ export async function createSandboxFile(context: vscode.ExtensionContext, dirUri
 }
 
 /** fs.createFile(kind=verilog) 的 headless 机械体：消毒+ (n) 去重+子目录创建+最小模板。返回终 uri。 */
-export async function createVerilogFile(_context: vscode.ExtensionContext, dirUri: vscode.Uri, rawName: string): Promise<vscode.Uri> {
+export async function createVerilogFile(context: vscode.ExtensionContext, dirUri: vscode.Uri, rawName: string): Promise<vscode.Uri> {
   const cleaned = sanitizeNameInput(rawName);
   if (!cleaned) throw new ToolError('BAD_REQUEST', '[API_BAD_REQUEST] fs.createFile(kind=verilog) 没执行：文件名消毒后为空（只剩空格、标点或 `../`）', '',
     '换一个含有效段的名字（后缀⛔ 用带，本工具自动补 `.v`；子目录会一并 createDirectory）');
   const name = /\.v$/i.test(cleaned) ? cleaned : `${cleaned}.v`;
+  assertNotExcludedDirs(dirUri, context, name, 'fs.createFile');   // 跳目录闸在子目录创建与落笔前面（桌面同臂顺序）
   const stem = name.replace(/\.v$/i, '').replace(/[\\/:*?"<>|]/g, '_');
   if (name.includes('/')) {
     await then(vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(dirUri, ...name.slice(0, name.lastIndexOf('/')).split('/'))));
@@ -68,12 +86,13 @@ export async function createVerilogFile(_context: vscode.ExtensionContext, dirUr
 }
 
 /** fs.createFolder 的 headless 机械体：消毒（可含子路径）+递归建目录。返回终目录 uri。 */
-export async function createFolder(_context: vscode.ExtensionContext, dirUri: vscode.Uri, rawName: string): Promise<vscode.Uri> {
+export async function createFolder(context: vscode.ExtensionContext, dirUri: vscode.Uri, rawName: string): Promise<vscode.Uri> {
   const parts = String(rawName ?? '').replace(/\\/g, '/').split('/').map((p) => p.trim())
     .filter((p) => p && p !== '.' && p !== '..')        // ⛔ 目录逃逸；段内非法字符消毒（与 dispatch 同款口径）
     .map((p) => p.replace(/[*?"<>|:]/g, '_'));
   if (!parts.length) throw new ToolError('BAD_REQUEST', '[API_BAD_REQUEST] fs.createFolder 没执行：文件夹名消毒后为空（每段都是空格、点或非法字符）', '',
     '给至少一段有效名字（多段用 / 分隔；`..` 段会被丢掉＝⛔ 借目录名逃出工程根）');
+  assertNotExcludedDirs(dirUri, context, parts.join('/'), 'fs.createFolder');   // 跳目录闸在落笔前面（with_tail＝建的就是目录）
   const uri = vscode.Uri.joinPath(dirUri, ...parts);
   await then(vscode.workspace.fs.createDirectory(uri));
   return uri;
