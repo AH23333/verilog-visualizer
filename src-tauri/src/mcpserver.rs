@@ -806,7 +806,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         id: "graph.read",
         title: "读电路图（结构化网表）",
         description: "把一颗 .djs 沙盒电路读成结构化图：cells（含推导端口）/nets（并查集分组＋drivers）/subcircuits（层次索引）/unknownPorts（词表外如实报，⛔ 猜）。expand＝none/shallow(缺省)/full（full 把嵌图内层以前缀 id 内联进平图＋实例端口搭桥）；include 收窄 sections（cells/nets/ports）。帽：cells≤20000/links≤40000 超帽 TOO_LARGE 带实测数（⛔ 截断冒充全图）；回包 64KB 二分截＋truncated/total/note。内核＝shared/graphModel.ts 与桌面 Rust 镜像同一份语义（黄金样例对拍在 tests/golden/graph-read/）。幂等只读。⚠ 拒单两族在册：BAD_EXT/NOT_FOUND/PARSE_ERROR＝ok:true 的 verdict 支（读面家族先例）；TOO_LARGE/穿越 BAD_ARGS＝错误信封（词表内码）。",
-        returns: "ok:true, path:string, bytes:number, cells:{id:string,type:string,celltype:string|null,bits:number,net:string|null,label:string|null,ports:{name:string,dir:'in'|'out',bits:number}[]}[], nets:{name:string,bits:number,members:{cell:string,port:string}[],drivers:{cell:string,port:string}[]}[], subcircuits:{instance:string,celltype:string,chain:string}[], unknownPorts:string[], truncated:boolean, total:number, basis:{path:string,bytes:number,parser:string}, +note:string",
+        returns: "ok:true, path:string, bytes:number, +cells:{id:string,type:string,celltype:string|null,bits:number,net:string|null,label:string|null,ports:{name:string,dir:'in'|'out',bits:number}[]}[], +nets:{name:string,bits:number,members:{cell:string,port:string}[],drivers:{cell:string,port:string}[]}[], subcircuits:{instance:string,celltype:string,chain:string}[], unknownPorts:string[], truncated:boolean, total:number, basis:{path:string,bytes:number,parser:string}, +note:string",
         perm: "read",
         side_effects: "none",
         requires_approval: false,
@@ -3891,7 +3891,11 @@ fn self_check(root: &Path, args: &Value) -> Value {
         let v = l.get("verdict").and_then(|v| v.as_str()).unwrap_or("(缺)");
         *by_verdict.entry(v.to_string()).or_insert(json!(0)) = json!(by_verdict.get(v).and_then(|x| x.as_u64()).unwrap_or(0) + 1);
         if v != "auto" && v != "approved" {
-            denials.push(json!({ "ts": l.get("ts"), "ref": l.get("ref"), "verdict": v, "subject": l.get("subject"), "channel": l.get("channel"), "note": l.get("note"), "traceId": l.get("traceId") }));
+            let mut row = json!({ "ts": l.get("ts"), "ref": l.get("ref"), "verdict": v, "subject": l.get("subject"), "channel": l.get("channel"), "traceId": l.get("traceId") });
+            // note **条件在场**（台账移交④·E12 对账）：账行带 note 才带这颗键——扩展壳 wire 上 undefined 被
+            // JSON.stringify 丢掉＝键缺席；旧形恒补 null＝同一张拒单行两壳两种脸。
+            if let Some(note) = l.get("note") { row["note"] = note.clone(); }
+            denials.push(row);
         }
     }
     let denials: Vec<Value> = denials.split_off(denials.len().saturating_sub(5)); // 尾 5
@@ -7731,6 +7735,49 @@ mod tests {
         assert!(d4["findings"].as_array().unwrap().iter().any(|f| f.as_str().unwrap_or("").contains("读不出来")),
             "findings 要说出口这一枪走的是默认账：{:?}", d4["findings"]);
         std::fs::remove_dir(&unread).unwrap();
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// E12（台账移交④）的桌面半：selfCheck **嵌套层**形状对账——扩展壳半＝tests/unit/mcpBridge.test.ts 的 E12（顶层 12 键）。
+    /// 顶层 14 键（桌面 extras：shell／contractMcpTools——_extras口径 那行登记）／audit 段 5 键（扩展 9 键多出来的
+    /// ready/pending/lost/lastError 是**缓冲批量落盘族**——桌面账一行一写无此族，L7016 那句登记）／drift 2 键
+    ///（registeredOffContract 两壳共有；contractMcpOffDesktop 桌面专属＝子集差报数不报警；扩展 pendingHandlers 同理专属）
+    ///／caller 3 键／denials 行＝**note 条件在场**（扩展壳 wire 上 undefined 被 JSON 丢掉＝键缺席；桌面旧形恒补
+    /// null＝同一张拒单行两壳两种脸，本格钉的就是对齐后的形状）。掉键/改名＝agent 消费端静默断。
+    #[test]
+    fn self_check_nested_layers_reconcile_with_the_extension_benchmark() {
+        let root = std::env::temp_dir().join(format!("vv-scn-{}", audit::trace_id()));
+        let dir = root.join(".vv").join("audit");
+        std::fs::create_dir_all(&dir).unwrap();
+        let day = audit::today();
+        let mk = |over: &str| format!("{{\"ts\":\"2026-11-07T00:00:00.000Z\",\"traceId\":\"e12dd001\",\"tool\":null,\"ref\":\"sys.ping\",\"subject\":\"agent\",\"channel\":\"mcp\",\"verdict\":\"auto\",\"ms\":0.1,\"argsDigest\":\"\",\"configHash\":\"h\"{over}}}");
+        std::fs::write(dir.join(format!("trace-{day}.jsonl")), [
+            mk(""),
+            mk(r#", "traceId":"e12dd002","ref":"fs.delete","tool":"fs.delete","verdict":"denied","note":"人摇头""#),
+            mk(r#", "traceId":"e12dd003","ref":"host.compile","tool":"host.compile","verdict":"surface-denied","note":"mcp 面无此工具""#),
+            // 无 note 的拒单行＝note 条件在场的反证（恒补 null 的旧形会让它多长一颗键）
+            mk(r#", "traceId":"e12dd004","ref":"fs.delete","tool":"fs.delete","verdict":"denied""#),
+        ].join("\n") + "\n").unwrap();
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":85,"tool":"sys.selfCheck","args":{}}"#, &mut fake(true))).unwrap();
+        assert_eq!(out["ok"], json!(true), "selfCheck 没走通: {out}");
+        let d = &out["result"];
+        let keys = |v: &Value| v.as_object().map(|o| o.keys().cloned().collect::<Vec<String>>()).unwrap_or_default();
+        let want = |xs: &[&str]| xs.iter().map(|s| s.to_string()).collect::<Vec<String>>();
+        assert_eq!(keys(d), want(&["apiVersion","audit","caller","contractMcpTools","contractTools","drift","findings","grants","override","registeredTools","schemaVersion","shell","surfacesGlobal","verdict"]), "顶层键集变了");
+        assert_eq!(keys(&d["audit"]), want(&["byVerdict","date","denials","exists","total"]), "audit 段键集变了（桌面无缓冲族——L7016 登记）");
+        assert_eq!(keys(&d["drift"]), want(&["contractMcpOffDesktop","registeredOffContract"]), "drift 键集变了");
+        assert_eq!(keys(&d["caller"]), want(&["interactive","subject","surface"]), "caller 键集变了");
+        assert_eq!(d["audit"]["total"], json!(4), "四行种子账全数（selfCheck 自己那行在回包后才落账）");
+        assert_eq!(d["audit"]["byVerdict"]["auto"], json!(1));
+        assert_eq!(d["audit"]["byVerdict"]["denied"], json!(2));
+        assert_eq!(d["audit"]["byVerdict"]["surface-denied"], json!(1));
+        let denials = d["audit"]["denials"].as_array().unwrap();
+        assert_eq!(denials.len(), 3, "三行拒单都进最近名单（auto 那行不进；尾 5 帽没吃到）");
+        for row in &denials[..2] {
+            assert_eq!(keys(row), want(&["channel","note","ref","subject","traceId","ts","verdict"]), "有 note 的账行进包必须带 note 键");
+        }
+        assert_eq!(keys(&denials[2]), want(&["channel","ref","subject","traceId","ts","verdict"]),
+            "无 note 的拒单行＝6 键——恒补 null＝与扩展壳两种脸（它的 JSON.stringify 丢 undefined）");
         std::fs::remove_dir_all(&root).ok();
     }
 

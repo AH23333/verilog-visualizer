@@ -1,7 +1,7 @@
 {
   "_说明": "R302／#193：桌面桥在册工具全集的回包键集对账名册（颗数由尺向注册表现算，⛔ 写死在这里＝名册改窄而这句话仍说旧数）。尺＝src-tauri/src/mcpserver.rs::desktop_replies_carry_the_keys_their_cards_declare（吃这份档，⛔ 在尺里手打名单）。每颗工具要落进 bridge／excluded 两种 `how` 之一：既⛔ 被真打、也⛔ 在名单上＝那颗悄悄掉出射程（与扩展壳 `contractReturns.test.ts` 的 EXCLUDED 同一纪律）。",
   "_判据": "对 `how`＝bridge 的颗：契约声明的顶层键 ⊆ 真打回包・回包多出的那颗必须在本档 `extras` 里点名（附理由）・桌面自己那张牌声明的键 ⊆ 回包（牌⛔ 吹回包没有的键）・本档记的 `mcpKeys`（和 bridge 那颗的 `mcpEnvelope`）⇔ 真打形状**两向相等**（记歪＝下面那把成对尺的桌面翼说谎）。对 `how`＝excluded 的颗：本档不打，要说清当前宿主缺哪条路径、已有证据属于哪具壳哪张面，以及仍未验证的入口；⛔ 把排除说成无法单测。2026-11-04 第一梯队起条目可带 `seed:[{rel,text}]`（桌面翼每一发开打前把名册全部种子摘一遍再种本条目的＝案间⛔ 串味；变体共享本条目种子；扩展壳翼的种子在 twoShellReplyFaces.test.ts 的 resetMachine 段，两边种同一份）——读面那批空根只能量到 NOT_FOUND 支，成功支形状必须有真文件作证。2026-11-07 P3-e 收尾起条目可带 `seedUserTools:[{name,title,version,script,manifest,source,versions}]`（user.* 一族的运行前提＝进程册里要有那行：桌面翼每一发开打前直插（`__seed_for_test`，与 seed 同款先摘后种纪律；⛔ 经安装链——安装本身是另一格的被测对象）；扩展壳翼⛔ 吃这列——它的册靠 roster 顺序（installTool 先打，那三颗的 note 各写着）。faces 与 sweep 两颗 cargo 尺同吃这一列（⛔ 各抄一份）。",
-  "_成对口径": "R303／#193 余半：这份档同时是**两壳成对尺**（tests/unit/twoShellReplyFaces.test.ts）的桌面那一翼。两壳吃**同一行 wire 请求**：扩展壳 `handleMcpLine(context, line)` 与桌面 `handle_line(root, line, fake)` 是同一协议的镜像入口，所以比的是 agent 真正落进去的那张面。`extPair`＝true ⇒ 另一翼在 vitest 里真打同一行；⛔ 成对的颗要带 `pairWhy`（说清为什么这一颗的两壳形状现在⛔ 能摆到一起），⛔ 静默掉出成对射程。`diverge`＝已登记的形状分岔（只在扩展壳一侧的键，每颗都要带理由；只在桌面一侧的走 `extras`）。`variants`（R306／#193）＝同一颗工具的**其它请求形**：每条自带 `tag`／`args`／`mcpKeys`／`mcpEnvelope`，单独一发真打＋两向对账（现读只有 sys.selfCheck 的 probe 那一拍＝条件支在场的那格回包），⛔ 混进基础那发的读数＝在场/缺席是两格不同的证据。",
+  "_成对口径": "R303／#193 余半：这份档同时是**两壳成对尺**（tests/unit/twoShellReplyFaces.test.ts）的桌面那一翼。两壳吃**同一行 wire 请求**：扩展壳 `handleMcpLine(context, line)` 与桌面 `handle_line(root, line, fake)` 是同一协议的镜像入口，所以比的是 agent 真正落进去的那张面。`extPair`＝true ⇒ 另一翼在 vitest 里真打同一行；⛔ 成对的颗要带 `pairWhy`（说清为什么这一颗的两壳形状现在⛔ 能摆到一起），⛔ 静默掉出成对射程。`diverge`＝已登记的形状分岔（只在扩展壳一侧的键，每颗都要带理由；只在桌面一侧的走 `extras`）。`variants`（R306／#193）＝同一颗工具的**其它请求形**：每条自带 `tag`／`args`／`mcpKeys`／`mcpEnvelope`，单独一发真打＋两向对账（现读三拍＝sys.selfCheck 请求了预演／graph.read 的 include 子集（cells 缺席）／graph.impact 的 net 形 target（targetCelltype/affectedFiles 缺席）——都是条件支在场/缺席时的形状），⛔ 混进基础那发的读数＝在场/缺席是两格不同的证据。",
   "_mcpKeys口径": "那两列＝R303 当场由 cargo 尺量出的**真打形状**（红一次把六颗一起念出来的那次读数），此后由那颗尺逐颗两向钉着：改回包⛔ 改名册＝它先红，改名册⛔ 改回包＝它也先红。⛔ 把它们当「扩展壳也该照这个改」的许可证——分岔的裁法在 `diverge`／`extras` 那两行里逐颗说。",
   "_extras口径": "sys.selfCheck 的 shell 与 contractMcpTools 是契约外且只在桌面回包中的键；扩展壳 selfCheck 不交 shell，不能拿 sys.getStatus 的 shell 字段来配。两颗目前由 extras 逐名登记，不是允许任意扩展回包的通例。成对尺将每工具基础与变体实际差集的并集与 extras/diverge 双向核对，过期或方向错误都报错。",
   "tools": [
@@ -539,7 +539,34 @@
         "truncated",
         "unknownPorts"
       ],
-      "note": "第一梯队 15/15＝契约第 65 颗（同批加行，两壳同臂）：内核＝shared/graphModel.ts × Rust 镜像 protocol::graph_read_reply，黄金样例对拍＝cargo graph_read_fixture_parity × vitest graphModel.test.ts（同一份 graphReadFixtures.json＋tests/golden/graph-read/*.djs）；两翼同种子同交 3 cells/2 nets（键集同）；expand 三档/include/帽/四支拒单由 graph_read_* 行为格钉"
+      "variants": [
+        {
+          "tag": "include-nets",
+          "args": {
+            "path": "half.djs",
+            "include": [
+              "nets"
+            ]
+          },
+          "mcpEnvelope": [
+            "id",
+            "ok",
+            "result"
+          ],
+          "mcpKeys": [
+            "basis",
+            "bytes",
+            "nets",
+            "ok",
+            "path",
+            "subcircuits",
+            "total",
+            "truncated",
+            "unknownPorts"
+          ]
+        }
+      ],
+      "note": "第一梯队 15/15＝契约第 65 颗（同批加行，两壳同臂）：内核＝shared/graphModel.ts × Rust 镜像 protocol::graph_read_reply，黄金样例对拍＝cargo graph_read_fixture_parity × vitest graphModel.test.ts（同一份 graphReadFixtures.json＋tests/golden/graph-read/*.djs）；两翼同种子同交 3 cells/2 nets（键集同）；expand 三档/include/帽/四支拒单由 graph_read_* 行为格钉。2026-11-07 variants.include-nets：include 子集那一拍＝`cells` 顶层**缺席**的形状（条件支两壳同支——内核 graphModel.ts `withCells` 与镜像 `with_cells` 同一判），此前名册只量全形状＝条件支在面纱底下"
     },
     {
       "id": "fs.writeTextFile",
@@ -1179,7 +1206,32 @@
         "targetCelltype",
         "truncated"
       ],
-      "note": "P1-2b（2026-11-06，设计稿 §3.6）：变更影响面——内核 graphImpact.ts × 镜像 graph_impact_reply；两翼同种子（hier.djs 的 s1＝Subcircuit⇒targetCelltype 在场＋affectedFiles 扫档追加（工程里就这颗种子档自己引用 HA））；正主案在 graphImpactFixtures 里钉"
+      "variants": [
+        {
+          "tag": "net-target",
+          "args": {
+            "path": "hier.djs",
+            "target": {
+              "net": "a"
+            }
+          },
+          "mcpEnvelope": [
+            "id",
+            "ok",
+            "result"
+          ],
+          "mcpKeys": [
+            "basis",
+            "caveats",
+            "direct",
+            "downstream",
+            "ok",
+            "target",
+            "truncated"
+          ]
+        }
+      ],
+      "note": "P1-2b（2026-11-06，设计稿 §3.6）：变更影响面——内核 graphImpact.ts × 镜像 graph_impact_reply；两翼同种子（hier.djs 的 s1＝Subcircuit⇒targetCelltype 在场＋affectedFiles 扫档追加（工程里就这颗种子档自己引用 HA））；正主案在 graphImpactFixtures 里钉。2026-11-07 variants.net-target：net 形 target 那一拍＝`targetCelltype`/`affectedFiles` 顶层**缺席**的形状（臂层追加闸两壳同支——内核不交线索⇒臂不扫档）；net a 有驱动⇒⛔ 带 note"
     },
     {
       "id": "graph.timingShape",

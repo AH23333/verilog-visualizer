@@ -1544,6 +1544,16 @@
         "total": 10,
         "truncated": false
       }
+    },
+    {
+      "name": "PARSE_ERROR：合法 JSON 但顶层没有 cells 数组（verdict 支）",
+      "file": "no_cells.djs",
+      "args": {},
+      "expect": {
+        "path": "no_cells.djs",
+        "verdict": "PARSE_ERROR",
+        "hint": "顶层没有 cells 数组"
+      }
     }
   ]
 }

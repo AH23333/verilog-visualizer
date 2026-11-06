@@ -250,6 +250,33 @@
         "traceId"
       ],
       "approve": true
+    },
+    {
+      "case": "父目录被文件占用（点头后落笔仍炸）",
+      "seed": [
+        {
+          "rel": "blocker.v",
+          "text": "module blocker; endmodule\n"
+        }
+      ],
+      "line": {
+        "id": 7,
+        "tool": "fs.writeTextFile",
+        "args": {
+          "uri": "blocker.v/x.v",
+          "content": "x"
+        }
+      },
+      "expectCode": "HANDLER_ERROR",
+      "desktopKeys": [
+        "code",
+        "hint",
+        "id",
+        "message",
+        "ok",
+        "traceId"
+      ],
+      "approve": true
     }
   ],
   "diverge": []

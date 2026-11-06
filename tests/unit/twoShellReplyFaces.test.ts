@@ -159,7 +159,7 @@ describe('② 两翼真打：同一行 wire，信封与 result 顶层键集成�
 
     const fails: string[] = [];
     const done: string[] = [];
-    // R306／#193：一颗成对的工具＝基础一发＋variants 里每一发（现读＝sys.selfCheck 请求了预演那一拍），
+    // R306／#193：一颗成对的工具＝基础一发＋variants 里每一发（现读三拍＝sys.selfCheck 预演／graph.read include 子集／graph.impact net 形 target），
     // 每一发都吃**同一行 wire 协议**、各自对照各自的 mcpKeys／mcpEnvelope——条件支在场/缺席是两格不同的证据。
     type Round = { label: string; args: Record<string, unknown>; mcpKeys: string[]; mcpEnvelope: string[] };
     for (const t of paired) {
