@@ -57,6 +57,9 @@ export interface SourceEditorEntry {
   setTabSize?: (n: number) => void;
   /** B17：现读缩进单位（model resolved insertSpaces；问不出＝null——true＝空格/false＝制表符）。 */
   insertSpaces?: () => boolean | null;
+  /** B21：切缩进单位（model updateOptions＋notifyFocus——只改**选项**〔后续输入按新档〕，
+   *  ⛔ 转写存量文档：那是 VS Code「Convert Indentation」的另一颗命令，本块不做）。 */
+  setInsertSpaces?: (on: boolean) => void;
   /** B17：现读行尾序列（model getEOL——'\r\n'→'CRLF'、其余→'LF'；问不出＝null）。 */
   eol?: () => 'LF' | 'CRLF' | null;
   /** B17：切行尾序列（model setEOL＋notifyFocus——全文档行尾统一＝一次真编辑〔VS Code 同款标脏〕）。 */
@@ -184,6 +187,14 @@ export function currentFocusSelectionLength(): number {
 export function currentFocusInsertSpaces(): boolean | null {
   const ed = activeId ? editors.get(activeId) : undefined;
   return ed?.insertSpaces?.() ?? null;
+}
+
+/** B21：切活动源码格缩进单位（有臂才动并回 true——⛔ 无声失败）。 */
+export function setFocusInsertSpaces(on: boolean): boolean {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  if (!ed?.setInsertSpaces) return false;
+  ed.setInsertSpaces(on);
+  return true;
 }
 
 /** B17：现读活动源码格行尾序列（臂缺席 ⇒ null 照实缺席）。 */

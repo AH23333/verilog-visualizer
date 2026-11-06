@@ -45,6 +45,7 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     gotoLine: rec('gotoLine'),                       // B1：editor.gotoLine〔Ctrl+G〕
     gotoSymbol: rec('gotoSymbol'),                   // B18：editor.gotoSymbol〔Ctrl+Shift+O⧗local〕
     changeLanguageMode: rec('changeLanguageMode'),   // B2b：editor.changeLanguageMode
+    changeIndentKind: rec('changeIndentKind'),       // B21：editor.changeIndentKind
     splitEditor: () => { calls.push('splitEditor'); },   // B3：分栏
     focusGroup: () => { calls.push('focusGroup'); },     // B3：组聚焦
     moveActivePanel: () => { calls.push('moveActivePanel'); },   // B3：组间移动

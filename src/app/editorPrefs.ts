@@ -18,6 +18,7 @@ import {
   currentFocus, currentFocusLanguage, setFocusLanguage,
   currentFocusTabSize, setFocusTabSize,
   currentFocusEol, setFocusEol,
+  currentFocusInsertSpaces, setFocusInsertSpaces,
 } from './workbenchFocus';
 
 // ── 语言模式 ────────────────────────────────────────────────────────────────
@@ -145,4 +146,51 @@ export async function pickEolInteractive(): Promise<void> {
   if (!setFocusEol(sel.id as 'LF' | 'CRLF')) {
     showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
   }
+}
+
+// ── B21：缩进单位（空格/制表符）──────────────────────────────────────────────
+
+const INSERT_SPACES_KEY = 'vvh.wb.insertSpaces';
+
+/** 读全局单位缺省（'0'/'1'；脏值/缺档＝null——建格铺档的 fallback 是 Monaco 缺省〔true＝空格〕）。 */
+export function readInsertSpacesPref(): boolean | null {
+  try {
+    const v = localStorage.getItem(INSERT_SPACES_KEY);
+    if (v === '0') return false;
+    if (v === '1') return true;
+    return null;
+  } catch { return null; }
+}
+
+/** 写全局单位缺省（写不进＝本窗内仍生效）。 */
+export function writeInsertSpacesPref(on: boolean): void {
+  try { localStorage.setItem(INSERT_SPACES_KEY, on ? '1' : '0'); } catch { /* 写不进＝内存里还留着 */ }
+}
+
+/** 单位快选（VS Code「Select Indentation」的单位半——空格/制表符两档带「（当前）」；
+ *  切换＝改**选项**（后续输入按新档）＋记全局缺省（建格铺——tabSize 同族）。
+ *  ⛔ 转写存量文档：那是 VS Code「Convert Indentation」命令族的另一块，本块不做——title 说破。 */
+export async function pickIndentKindInteractive(): Promise<void> {
+  if (!currentFocus()) {
+    showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
+    return;
+  }
+  const cur = currentFocusInsertSpaces();
+  const items: QuickPickItem[] = [
+    { id: 'spaces', label: t('空格缩进'), description: cur === true ? t('（当前）') : undefined },
+    { id: 'tabs', label: t('制表符缩进'), description: cur === false ? t('（当前）') : undefined },
+  ];
+  const sel = await showPick({
+    title: t('选择缩进单位（影响新输入，不转写存量）'),
+    placeHolder: t('缩进单位'),
+    items,
+  });
+  if (!sel) return;
+  const on = sel.id === 'spaces';
+  if (on === cur) return;
+  if (!setFocusInsertSpaces(on)) {
+    showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
+    return;
+  }
+  writeInsertSpacesPref(on);
 }

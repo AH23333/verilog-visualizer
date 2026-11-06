@@ -1162,6 +1162,13 @@ export const EN: Record<string, string> = {
   // ===== UI 拉齐批 B19：面包屑符号段 =====
   '选择符号': 'Select Symbol',
 
+  // ===== UI 拉齐批 B21：缩进单位切换 =====
+  '更改缩进单位…': 'Change Indentation…',
+  '空格缩进': 'Indent Using Spaces',
+  '制表符缩进': 'Indent Using Tabs',
+  '选择缩进单位（影响新输入，不转写存量）': 'Select indentation (affects new input; existing text is not converted)',
+  '缩进单位': 'Indentation',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

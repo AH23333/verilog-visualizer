@@ -56,6 +56,8 @@ export interface CommandContext {
   gotoSymbol(): void;
   /** B2b：editor.changeLanguageMode——更改语言模式（状态栏语言读数点击同一颗主人）。 */
   changeLanguageMode(): void;
+  /** B21：editor.changeIndentKind——更改缩进单位（空格/制表符快选——流程住 editorPrefs.ts）。 */
+  changeIndentKind(): void;
   /** B3：editor.splitRight/splitDown——分栏（编排住 editorGroups.ts）。 */
   splitEditor(dir: 'right' | 'down'): void;
   /** B3：workbench.focusGroup1..3〔Ctrl+1/2/3〕——聚焦第 N 编辑器组。 */

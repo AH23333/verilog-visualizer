@@ -290,6 +290,14 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('编辑器'),
     run: (ctx) => ctx.changeLanguageMode(),
   },
+  // ── B21：更改缩进单位（VS Code「Change Indentation」的单位半；状态栏 TabSize 读数点击的同族主人，
+  //    ⛔ 转写存量＝「Convert Indentation」另一块）──
+  {
+    id: 'editor.changeIndentKind',
+    title: () => t('更改缩进单位…'),
+    category: () => t('编辑器'),
+    run: (ctx) => ctx.changeIndentKind(),
+  },
   // ── B3：分栏与组间移动（编排住 editorGroups.ts——dockview 8.8 API 实读锚在档头）──
   {
     id: 'editor.splitRight',

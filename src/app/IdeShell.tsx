@@ -39,7 +39,7 @@ import { outlineRowsMemo, activeSymbolIndex } from './outline';
 import { symbolsFromOutline } from './symbols';
 // UI 拉齐批 B2b/B2c：语言模式（按文件记覆盖）＋缩进宽度（全局缺省）——流程住 editorPrefs.ts，
 // 建格/改名时的铺回也在那读档（⛔ 壳里再手写第二份覆盖真相）。
-import { pickLanguageInteractive, readLangOverride, readTabSizePref } from './editorPrefs';
+import { pickLanguageInteractive, readLangOverride, readTabSizePref, readInsertSpacesPref, pickIndentKindInteractive } from './editorPrefs';
 // UI 拉齐批 B3：编辑器组分栏与组间移动——dockview API 编排住 editorGroups.ts（⛔ 壳里直接拼）。
 import { splitActiveEditor, focusGroupByIndex, moveActivePanel, type SplitDirection, type MoveDirection } from './editorGroups';
 // UI 拉齐批 B4：已关格栈（重开 Ctrl+Shift+T）＋激活历史台账（Alt+←/→）——两本纯壳账各住一颗。
@@ -491,6 +491,9 @@ function SourcePanel(props: IDockviewPanelProps) {
       if (model0 && langOv) monaco.editor.setModelLanguage(model0, langOv);
       const tsPref = readTabSizePref();
       if (model0 && tsPref !== null) model0.updateOptions({ tabSize: tsPref });
+      // B21：单位缺省同点铺（tabSize 同族——档缺席＝Monaco 缺省〔空格〕原样，⛔ 写死第二份缺省）。
+      const isPref = readInsertSpacesPref();
+      if (model0 && isPref !== null) model0.updateOptions({ insertSpaces: isPref });
       // 块⑤：工作台焦点台账注册（AIPanel 发话时现问「当前文件/选区」；关格注销在本 effect 的 cleanup）。
       // path 现读 pathRef（改名 retarget ⛔ 快照）；空选区（光标没框字）＝null——「打开着」与「框了一段」分得开。
       // B1：台账扩三臂——cursor/lineCount 现读（状态栏 Ln/Col＋Go to Line 范围提示），revealLine
@@ -520,6 +523,8 @@ function SourcePanel(props: IDockviewPanelProps) {
         setTabSize: (n) => { ed?.getModel()?.updateOptions({ tabSize: n }); notifyFocus(); },
         // B17：缩进单位与行尾两臂（状态栏右簇读切——setEOL 是全文档统一＝真编辑〔VS Code 同款标脏〕）。
         insertSpaces: () => ed?.getModel()?.getOptions().insertSpaces ?? null,
+        // B21：单位切臂（只改选项〔后续输入按新档〕——⛔ 转写存量文档）。
+        setInsertSpaces: (on) => { ed?.getModel()?.updateOptions({ insertSpaces: on }); notifyFocus(); },
         eol: () => { const e = ed?.getModel()?.getEOL(); return e === undefined || e === null ? null : e === '\r\n' ? 'CRLF' as const : 'LF' as const; },
         setEol: (next) => {
           const m = ed?.getModel();
@@ -1397,6 +1402,8 @@ export default function IdeShell() {
     gotoSymbol: () => { if (!quickOutlineInFocus()) showNotice(t('没有可用的活动源码格。'), { severity: 'warn' }); },
     // B2b：editor.changeLanguageMode——语言模式快选与状态栏点击同一颗主人。
     changeLanguageMode: () => { void pickLanguageInteractive(); },
+    // B21：editor.changeIndentKind——缩进单位快选（流程住 editorPrefs.ts）。
+    changeIndentKind: () => { void pickIndentKindInteractive(); },
     // B3：分栏/组聚焦/组间移动——编排住 editorGroups.ts；不可分栏照实拒（⛔ 静默失败）。
     splitEditor: (dir: SplitDirection) => {
       if (!api) return;
