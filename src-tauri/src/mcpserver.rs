@@ -31,7 +31,7 @@ use crate::protocol::errf;
 use serde_json::{json, Value};
 use std::path::Path;
 use std::path::PathBuf;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// 单行请求的硬帽（与 mcpBridge 同数：agent 塞 50MB 的 args 不是想伺候的调用方）。
@@ -407,7 +407,7 @@ fn schema_graph_hierarchy() -> Value {
 fn schema_graph_impact() -> Value {
     json!({ "type": "object", "properties": {
         "path": { "type": "string", "description": "根相对 .djs" },
-        "target": { "type": "object", "description": "{cell:string, port?:string} ｜ {net:string} 二选一（都在/都不在＝BAD_ARGS）" },
+        "target": { "type": "object", "properties": { "cell": { "type": "string" }, "port": { "type": "string" }, "net": { "type": "string" } }, "description": "{cell:string, port?:string} ｜ {net:string} 二选一（都在/都不在＝BAD_ARGS）" },
         "crossHierarchy": { "type": "boolean", "description": "穿透 Subcircuit（缺省 true——与 graph.cone 缺省相反）" },
     } })   // R226／#123：required:["path","target"] 归名册
 }
@@ -1102,6 +1102,12 @@ pub trait BridgeHost {
     /// 宿主隐式态读面（sys.getStatus／sys.ctxSnapshot 的 openDocs/activeSandboxDoc 正本）：
     /// 当前画布文档的根相对名（桌面单文档壳＝`AppState.open_doc` 一颗槽）。台架宿主⛔ 有窗 ⇒ 显式 None。
     fn current_doc(&self) -> Option<String>;
+    /// F2（P2-1·设计稿 §4.1）：MCP 调用上屏——每枪一对 agent 事件（tool_use＝invoke／shell＝回执摘要）。
+    /// 形状＝共享前端词表在册的那两颗（agentHost.ts 的 AgentEvent——⛔ 自造新词）；sessionId 恒空串
+    /// （MCP 枪不属于任何聊天 session；AIPanel 的全局订阅吃得到，run 流的 sid 过滤与这条互不干扰）。
+    /// 默认空＝台架宿主不背窗；生产宿主（TauriHost）覆写＝emit vvh-message。只做加法：不认识这两颗型的
+    /// 老前端照 default 分支静默忽略。
+    fn note_tool_event(&mut self, _event: Value) {}
 }
 
 /// `fs.writeTextFile` 的写面臂（R305／#197 从 TauriHost 抽成自由函数——失败面尺的台架宿主
@@ -1123,6 +1129,9 @@ pub struct TauriHost {
     pub root: PathBuf,
 }
 impl BridgeHost for TauriHost {
+    fn note_tool_event(&mut self, event: Value) {
+        let _ = self.app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": event }));
+    }
     fn approval(&mut self, tool: &str, facts: &Value) -> bool {
         crate::approval::request(&self.app, tool, facts)
     }
@@ -3316,7 +3325,45 @@ fn tools_list_json(contract: &Value) -> Value {
 
 /// 一行请求文本 → 一行回包文本。⛔ 抛：一切异常折成 ok:false（连接要活到下一枪）。
 /// 每枪都上账（含被拒——§9.5「每次调用必进账」两壳同纪）。
+///
+/// F2（P2-1）：**MCP 调用上屏**——外层包装：解析出 tool 名后发 `tool_use`（invoke），inner 跑完发
+/// `shell`（回执摘要：ok/code/字节数/verdict）——成对同 command 串（AIPanel 的在途卡按 command 配对补结果）。
+/// 闸拒枪同样成对（被拒也是 agent 干的——透明＝F2 的本意）。事件形状＝共享前端词表在册两颗（⛔ 自造）。
 pub fn handle_line(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String {
+    // 工具名先探（信封坏＝探不到⇒照发一颗「（信封不是合法 JSON）」——透明先于判定）
+    let probe: Option<Value> = serde_json::from_str(line).ok();
+    let probe_tool = probe.as_ref()
+        .and_then(|v| v.get("tool")).and_then(|v| v.as_str()).filter(|s| !s.is_empty())
+        .map(String::from);
+    let args_brief = probe.as_ref()
+        .and_then(|v| v.get("args")).map(|a| serde_json::to_string(a).unwrap_or_default())
+        .map(|s| if s.chars().count() > 120 { s.chars().take(120).collect::<String>() + "…" } else { s })
+        .unwrap_or_default();
+    let cmd_label = match &probe_tool {
+        Some(t) => format!("{t} {args_brief}").trim_end().to_string(),
+        None => "（信封不是合法 JSON）".to_string(),
+    };
+    host.note_tool_event(json!({ "sessionId": "", "type": "tool_use", "tool": "mcp", "command": cmd_label }));
+    let out = handle_line_inner(root, line, host);
+    // 回执摘要：ok/code/字节数（＋verdict 支点名）——⛔ 整包原文上屏（回包里可能有工程内容）
+    let brief = serde_json::from_str::<Value>(&out).ok();
+    let ok = brief.as_ref().and_then(|v| v.get("ok")).and_then(|v| v.as_bool()).unwrap_or(false);
+    let code = brief.as_ref().and_then(|v| v.get("code")).and_then(|v| v.as_str()).unwrap_or("");
+    let verdict = brief.as_ref()
+        .and_then(|v| v.get("result")).and_then(|r| r.get("verdict")).and_then(|v| v.as_str())
+        .map(|s| format!(" verdict={s}")).unwrap_or_default();
+    let summary = format!("ok={ok}{}{} bytes={}", if code.is_empty() { String::new() } else { format!(" code={code}") }, verdict, out.len());
+    let mut receipt = json!({ "sessionId": "", "type": "shell", "command": cmd_label, "exitCode": if ok { 0 } else { 1 } });
+    if ok { receipt["stdout"] = json!(summary); } else {
+        receipt["stderr"] = json!(format!("{summary}｜{}",
+            brief.as_ref().and_then(|v| v.get("message")).and_then(|v| v.as_str()).unwrap_or("").chars().take(120).collect::<String>()));
+    }
+    host.note_tool_event(receipt);
+    out
+}
+
+/// 协议判定本体（F2 起＝内层；外层那颗只做上屏包装）。
+fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> String {
     let t0 = std::time::Instant::now();
     let trace = audit::trace_id();
     let req: Value = match serde_json::from_str(line) {
@@ -4294,6 +4341,8 @@ mod tests {
         writes: Vec<String>,
         /// 宿主读面预置槽（sys.getStatus/sys.ctxSnapshot 的 current_doc）：None＝台架⛔ 有窗。
         doc: Option<String>,
+        /// F2：MCP 上屏事件列（note_tool_event 的记录面——台架吃得到，生产 emit 进 vvh-message）。
+        events: Vec<Value>,
     }
     impl BridgeHost for FakeHost {
         fn approval(&mut self, tool: &str, facts: &Value) -> bool {
@@ -4305,9 +4354,43 @@ mod tests {
             Err(errf("NOT_REGISTERED", format!("{tool}：FakeHost ⛔ 落盘（点头链归活验档）")))
         }
         fn current_doc(&self) -> Option<String> { self.doc.clone() }   // 台架⛔ 有窗；doc 槽由 ctxSnapshot 那格预置
+        fn note_tool_event(&mut self, event: Value) { self.events.push(event); }
     }
     fn fake(allow: bool) -> FakeHost {
-        FakeHost { allow, seen: Vec::new(), writes: Vec::new(), doc: None }
+        FakeHost { allow, seen: Vec::new(), writes: Vec::new(), doc: None, events: Vec::new() }
+    }
+
+    /// F2（P2-1·设计稿 §4.1）：MCP 调用上屏——每枪恰一对事件（tool_use→shell 同 command 串），
+    /// 拒单/坏信封同样成对（透明先于判定）。反向自证＝钉 len==2 与序（外层被摘⇒events 空⇒红）。
+    #[test]
+    fn f2_every_mcp_shot_lights_up_the_panel_as_a_tool_pair() {
+        let root = std::env::temp_dir();
+        // ① 成功枪（sys.ping）：[tool_use(mcp, 'sys.ping'), shell（同串, exitCode 0, stdout 含 ok=true）]
+        let mut h = fake(true);
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"sys.ping"}"#, &mut h)).unwrap();
+        assert_eq!(out["ok"], json!(true));
+        assert_eq!(h.events.len(), 2, "一枪恰一对（⛔ 重复投递⛔ 漏发）");
+        assert_eq!(h.events[0]["type"], json!("tool_use"));
+        assert_eq!(h.events[0]["tool"], json!("mcp"));
+        assert_eq!(h.events[0]["sessionId"], json!(""), "MCP 枪不属于聊天 session（全局订阅吃得到、run 流过滤互不干扰）");
+        assert!(h.events[0]["command"].as_str().unwrap_or("").contains("sys.ping"), "invoke 点名工具");
+        assert_eq!(h.events[1]["type"], json!("shell"));
+        assert_eq!(h.events[1]["command"], h.events[0]["command"], "回执与 invoke 同 command 串（在途卡按它配对补结果）");
+        assert_eq!(h.events[1]["exitCode"], json!(0));
+        assert!(h.events[1]["stdout"].as_str().unwrap_or("").contains("ok=true"), "回执摘要带 ok/字节数");
+        // ② 拒单枪（res.readProjectFile 缺 path⇒BAD_ARGS）：同样成对，shell exitCode 1＋stderr 带码
+        let mut h2 = fake(true);
+        let out2: Value = serde_json::from_str(&handle_line(&root, r#"{"id":2,"tool":"res.readProjectFile"}"#, &mut h2)).unwrap();
+        assert_eq!(out2["ok"], json!(false));
+        assert_eq!(h2.events.len(), 2, "被拒的枪也上屏（被拒也是 agent 干的——透明＝F2 本意）");
+        assert_eq!(h2.events[1]["exitCode"], json!(1));
+        assert!(h2.events[1]["stderr"].as_str().unwrap_or("").contains("BAD_ARGS"), "拒单回执带码");
+        // ③ 坏信封：tool 探不到⇒tool_use 照发（如实「信封不是合法 JSON」）＋shell 拒收回执
+        let mut h3 = fake(true);
+        let _ = handle_line(&root, "not json", &mut h3);
+        assert_eq!(h3.events.len(), 2);
+        assert_eq!(h3.events[0]["command"], json!("（信封不是合法 JSON）"));
+        assert_eq!(h3.events[1]["exitCode"], json!(1));
     }
 
     /// R305／#197：失败面成对尺（`failure_envelopes_pair_across_the_two_shells`）的台架宿主。
@@ -6562,7 +6645,7 @@ mod tests {
     fn registry_read_write_split_is_measured_not_narrated() {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
-        assert_eq!(read, 25, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋graph.read；2026-11-06 P0-2 块A：＋graph.cone——扇入/扇出锥，agent 答『改这颗影响谁』的读面首颗；块C：＋graph.loops——组合环检测，仿真震荡/multiple sources 的头号嫌犯直查；块B：＋graph.paths——两点间路径，『按键到数码管中间过了哪些门』的直答颗；P0-3a：＋host.getConfig——agent 现读生效配置（RPC 臂既有，§2.2 默认暴露收口）；P1-1a：＋graph.drc——文件域 DRC 连线层七规则，『这图连线有没有硬伤』的直答颗）");
+        assert_eq!(read, 29, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋graph.read；2026-11-06 P0-2 块A：＋graph.cone——扇入/扇出锥，agent 答『改这颗影响谁』的读面首颗；块C：＋graph.loops——组合环检测，仿真震荡/multiple sources 的头号嫌犯直查；块B：＋graph.paths——两点间路径，『按键到数码管中间过了哪些门』的直答颗；P0-3a：＋host.getConfig——agent 现读生效配置（RPC 臂既有，§2.2 默认暴露收口）；P1-1a：＋graph.drc——文件域 DRC 连线层七规则，『这图连线有没有硬伤』的直答颗；P1-2a：＋graph.hierarchy——.djs 侧层次树＋同名对账，『这颗实例里装了什么/内外同名是不是同一根』的直答颗；P1-2b：＋graph.impact——变更影响面（锥＋穿透＋绑定反查）；P1-3：＋graph.timingShape——时序结构近似（⛔ 签核）；P2-2：＋graph.cdc——时钟域 CDC 候选（启发式 info 级））");
         assert_eq!(write, 20, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-6/13：＋circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13：＋fs.duplicateFolder；10/13：＋fs.createFile；11/13：＋fs.createFolder；12/13：＋fs.import；13/13：＋compile.compileAndShow）");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
@@ -7298,7 +7381,7 @@ mod tests {
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）");
-        assert_eq!(ids.len(), 42, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-6/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13＝fs.duplicateFolder；10/13＝fs.createFile；11/13＝fs.createFolder；12/13＝fs.import；13/13＝compile.compileAndShow；2026-11-06 P0-2 块A＝41：graph.cone；块C＝42：graph.loops）");
+        assert_eq!(ids.len(), 49, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-6/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13＝fs.duplicateFolder；10/13＝fs.createFile；11/13＝fs.createFolder；12/13＝fs.import；13/13＝compile.compileAndShow；2026-11-06 P0-2 块A＝41：graph.cone；块C＝42：graph.loops；块B＝43：graph.paths；P0-3a＝44：host.getConfig；P1-1a＝45：graph.drc；P1-2a＝46：graph.hierarchy；P1-2b＝47：graph.impact；P1-3＝48：graph.timingShape；P2-2＝49：graph.cdc）");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());

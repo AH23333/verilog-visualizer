@@ -692,7 +692,7 @@ export function registerDomainTools(): void {
       type: 'object',
       properties: {
         path: { type: 'string', description: '根相对 .djs' },
-        target: { type: 'object', description: '{cell:string, port?:string} ｜ {net:string} 二选一（都在/都不在＝BAD_ARGS）' },
+        target: { type: 'object', properties: { cell: { type: 'string' }, port: { type: 'string' }, net: { type: 'string' } }, description: '{cell:string, port?:string} ｜ {net:string} 二选一（都在/都不在＝BAD_ARGS）' },
         crossHierarchy: { type: 'boolean', description: '穿透 Subcircuit（缺省 true——与 graph.cone 缺省相反）' },
       },
       required: ['path', 'target'],
