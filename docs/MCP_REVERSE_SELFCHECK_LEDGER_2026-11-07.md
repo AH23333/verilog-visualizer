@@ -63,9 +63,12 @@ isOwnUi 豁免审批弹窗后，handler 内这条臂是工程外路径唯一的�
 
 真修：审批帽 540s（b552774）／junction 分域（ee72d3a）／会话旗根绑（651508e）／userTools 换工程清场（adbde5f）／
 compilePanel 清场（9c45809）／R414 空白闸（cd554c1）／argUri 摘 trim（13df75a）／超时拒单句面同形（246ad4b）／
-审计 note 摘 200 截断（63e73dc）。
+审计 note 摘 200 截断（63e73dc）／readAudit limit 收编域对齐桌面 as_u64（负数/小数⇒缺省 50，9653c37）／
+fs.createFile/createFolder 补跳目录闸（幽灵档收口＝桌面 refuse_excluded_dirs 镜像，e14d54f）。
 对账钉：tauriMirror ①-e3（user.* 帽）／①-e4（sys.exec 护栏＋登记截断单位差）／①-e5（灾难黑名单）／
-①-e6（graph.read 三帽）／①-e7（cone/paths/hierarchy 帽）。
+①-e6（graph.read 三帽）／①-e7（cone/paths/hierarchy 帽）／①-e9（MCP 信封 id 回声＋args 归一，4588736）。
 行为钉（selfCheck 专族）：mcpBridge E7（丢账进 verdict，R184 方向钉）／E8-E11（verdict 七维折法逐维钉：
 此前只罩 rejects/notes/lost 三维＋readError 的 findings 半，补未开户/覆盖档读不动/授权档案读不动/契约外注册四维，
 每维反向自证单摘恰该格红）／E12（嵌套层形状单侧钉，见移交④）。
+行为钉（边界行为族）：E13（id 回声）／E14（describeTool recent 形状；夹具资格＝ref⫦id）／E15（readAudit 行数闸）／
+E16（describeTool 召回窗 200，见移交⑥）／E17（createFolder 段级 trim，见移交⑦）／E18（跳目录闸五臂）。
