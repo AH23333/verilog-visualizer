@@ -35,6 +35,7 @@ import { uniqueName } from './naming';
 import { executeTool, CALLER_UI, onToolExecuted } from './toolRegistry';
 import { registerFilesystemTools } from './toolsFs';
 import { registerDomainTools, setCompileRunner, loadUserToolsAtStartup } from './toolsDomain';
+import { resetProjectTools } from './userTools';   // 换工程清场（P1-① 同族：工程级 user.* 只认旧根的盘）
 import { UserToolsTree } from './userToolsView';   // #13 P3-c：自建工具清单页（活动栏树视图＋行内摘除钮）
 import { registerShellTools } from './toolsShell';   // R250／#176：T3 逃生舱独立一档（surfaces 只有 mcp；闸＋审批＋账三件套都走现成链）
 import { registerRpcTools, appendHostLog } from './dispatch';   // appendHostLog＝#13 P3-c：启动装载的 skipped 落 OutputChannel 唯一主人
@@ -473,6 +474,11 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     vscode.workspace.onDidChangeWorkspaceFolders(() => {
       moduleTree.refresh(); hierarchyTree.refresh(); sandboxTree.refresh();
+      // 换工程＝同进程换根（⛔ 重启 host）：工程级 user.* 只认旧根的盘——清场后按新根重装，
+      // ⛔ 让新工程的 agent 调到旧工程的工具（P1-① 同族；会话级留册＝生命周期是窗口不是工程）。
+      resetProjectTools();
+      void loadUserToolsAtStartup(projectRoot(context).fsPath, appendHostLog)
+        .catch((e) => appendHostLog(`[user.*] 换工程重装整批失败：${String((e as Error)?.message ?? e)}\n`));
     }),
     vscode.window.onDidChangeActiveTextEditor((ed) => { hierarchyTree.refresh(); trackLastTextEditor(ed?.document.uri); }),
     // 设置（contributes.configuration）改了 → 所有活画布各自 patch

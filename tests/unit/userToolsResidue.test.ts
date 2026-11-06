@@ -89,4 +89,20 @@ describe('user.* 工程级落盘：写炸零残留（半截 vdir ⛔ 砖死版�
     expect(fs.files.has('D:/p/.vv/tools/netcount/v1.0.0/tool.mjs')).toBe(true);
     expect(fs.files.has('D:/p/.vv/tools/netcount/v1.0.0/tool.json')).toBe(true);
   });
+
+  it('换工程清场（P1-① 同族）：resetProjectTools 只摘工程级、会话级留册（生命周期是窗口⛔ 是工程）', async () => {
+    // 工程级一颗（旧根的盘上装来的）
+    const fs = memFs();
+    await installProjectTool({ script: GOOD_SCRIPT, manifest: GOOD_MANIFEST }, BUILTIN, {}, { fs, root });
+    // 会话级一颗（agent 在窗口里装的——换工程不关窗口）
+    const { installSessionTool } = await import('../../extension/src/userTools');
+    installSessionTool({ script: GOOD_SCRIPT, manifest: { ...GOOD_MANIFEST, name: 'sessiontool' } }, BUILTIN, {});
+    const { resetProjectTools } = await import('../../extension/src/userTools');
+    resetProjectTools();
+    expect(lookupUserTool('user.netcount'), '工程级留册＝新根 agent 调到旧根的脚本').toBeNull();
+    expect(lookupUserTool('user.sessiontool'), '会话级被连坐＝生命周期本是窗口').not.toBeNull();
+    // 幂等：再清一次⛔ 炸（零工程级时静默过）
+    resetProjectTools();
+    expect(lookupUserTool('user.sessiontool')).not.toBeNull();
+  });
 });

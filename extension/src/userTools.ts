@@ -330,3 +330,13 @@ export async function uninstallProjectTool(fs: UserToolsFs, root: string, name: 
 
 /** 测试专用：清册（台架每格白手起）。 */
 export function __resetUserTools(): void { REGISTRY.clear(); }
+
+/** 换工程清场（2026-11-07，P1-① 同族第三颗）：同窗口 Close→Open Folder ⛔ 重启 extension host——
+ *  工程级条目（从旧根 `.vv/tools/` 装来的脚本）若留册，新根的 agent 会调到**旧根的工具**
+ *  （撞名更坏：新根同名装不上＝ALREADY_EXISTS 假撞）。只摘工程级（source==='project'）；
+ *  会话级留着——它的生命周期定义是**窗口**（「窗口关即无」），⛔ 是工程。 */
+export function resetProjectTools(): void {
+  let dropped = 0;
+  for (const [k, e] of REGISTRY) if (e.source === 'project') { REGISTRY.delete(k); dropped++; }
+  if (dropped) notify();
+}
