@@ -1093,6 +1093,12 @@ export const EN: Record<string, string> = {
   '全部清除': 'Clear All',
   '没有通知。': 'No notifications.',
 
+  // ===== UI 拉齐批 B7b：编辑器命令族（自动换行/缩略图/字体缩放） =====
+  '切换自动换行': 'Toggle Word Wrap',
+  '切换缩略图（Minimap）': 'Toggle Minimap',
+  '编辑器字体放大': 'Editor Font Zoom In',
+  '编辑器字体缩小': 'Editor Font Zoom Out',
+
   // ===== R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单） =====
   // 「关闭」复用现键（上方小件群区在册 'Close'——⛔ 二次添加）；三颗新键照 VS Code 官方用词。
   '关闭其他': 'Close Others',

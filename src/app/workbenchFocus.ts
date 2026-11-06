@@ -59,7 +59,15 @@ export interface SourceEditorEntry {
   text?: () => string | null;
   /** B6a：现读模型版本号（大纲解析的 memo 键；问不出＝null）。 */
   version?: () => number | null;
+  /** B7b：现读渲染选项（wordWrap/minimap/fontSize——Monaco resolved options；问不出＝null）。 */
+  readOptions?: () => EditorOptions | null;
+  /** B7b：改渲染选项（updateOptions 增量形；改完 notifyFocus＝读数当场换）。 */
+  updateOptions?: (o: Partial<EditorOptions>) => void;
 }
+
+/** B7b：渲染选项（Monaco EditorOption 的壳侧窄化形——只收本族消费的三颗；wordWrap 扁平化成 on/off
+ *  （wordWrapColumn/bounded 本壳不设——flatten 的 why 见 SourcePanel 注册处注）。 */
+export interface EditorOptions { wordWrap: 'on' | 'off'; minimap: boolean; fontSize: number }
 
 /** 台账：dockview 面板 id → 编辑器（⛔ path 当键——改名后 id 照旧 path 换，见头注）。 */
 const editors = new Map<string, SourceEditorEntry>();
@@ -167,6 +175,30 @@ export function currentFocusDocument(): FocusDocument | null {
   const text = ed.text();
   if (!path || text === null) return null;
   return { path, text, version: ed.version?.() ?? null };
+}
+
+/** B7b：现读活动源码格渲染选项（臂缺席 ⇒ null）。 */
+export function currentFocusOptions(): EditorOptions | null {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  return ed?.readOptions?.() ?? null;
+}
+
+/** B7b：改活动源码格渲染选项（有臂才动并回 true——⛔ 无声失败）。 */
+export function updateFocusOptions(o: Partial<EditorOptions>): boolean {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  if (!ed?.updateOptions) return false;
+  ed.updateOptions(o);
+  return true;
+}
+
+/** B7b：改**所有**注册源码格的渲染选项（minimap/字体缩放＝全局视觉档，VS Code 同款——
+ *  回执＝真改了几颗（0 也照实回，调用方记档给未来格用）。 */
+export function updateAllEditorOptions(o: Partial<EditorOptions>): number {
+  let n = 0;
+  for (const ed of editors.values()) {
+    if (ed.updateOptions) { ed.updateOptions(o); n += 1; }
+  }
+  return n;
 }
 
 /** Monaco 选区读数 → FocusSelection（纯函数——行列 1 基照 Monaco 原数；空选区＝null；超帽截断＋truncated）。 */

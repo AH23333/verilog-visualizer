@@ -49,6 +49,10 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     reopenClosedEditor: rec('reopenClosedEditor'),   // B4a：重开已关编辑器
     navigateBack: rec('navigateBack'),               // B4b：后退
     navigateForward: rec('navigateForward'),         // B4b：前进
+    toggleWordWrap: rec('toggleWordWrap'),           // B7b：自动换行
+    toggleMinimap: rec('toggleMinimap'),             // B7b：缩略图
+    fontZoomIn: rec('fontZoomIn'),                   // B7b：字体放大
+    fontZoomOut: rec('fontZoomOut'),                 // B7b：字体缩小
     canvasCmd: () => undefined, openPalette: () => undefined, openSettings: rec('openSettings'),
     windowControl: () => undefined,
     ...over, calls,

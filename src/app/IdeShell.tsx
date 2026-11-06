@@ -41,6 +41,9 @@ import { splitActiveEditor, focusGroupByIndex, moveActivePanel, type SplitDirect
 // UI 拉齐批 B4：已关格栈（重开 Ctrl+Shift+T）＋激活历史台账（Alt+←/→）——两本纯壳账各住一颗。
 import { pushClosed, popClosed, clearClosed, suspendClosed } from './closedPanels';
 import { navRecord, navBack, navForward, clearNav } from './navHistory';
+// UI 拉齐批 B7b：编辑器命令族（自动换行/缩略图/字体缩放）——流程住 editorActions.ts；
+// 建格铺全局视觉档（字体缩放差＋缩略图档）也从那读（⛔ 壳里再写第二份档真源）。
+import { toggleWordWrap, toggleMinimap, fontZoom, BASE_FONT_SIZE, readFontZoom, readMinimapPref } from './editorActions';
 // UI 拉齐批 B6a：侧栏「大纲」节（活动源码格的 Verilog 模块清单）——本体住 OutlineView.tsx。
 import OutlineView from './OutlineView';
 // UI 拉齐批 B6b：面包屑（VS Code breadcrumbs 形——源码格顶路径段条）——本体住 Breadcrumbs.tsx。
@@ -418,7 +421,9 @@ function SourcePanel(props: IDockviewPanelProps) {
         renderValidationDecorations: 'on',
         automaticLayout: true,
         fontFamily: "'Consolas', 'Cascadia Mono', 'JetBrains Mono', monospace",
-        fontSize: 14,
+        // B7b：建格铺全局视觉档——字号＝基准 14＋缩放差（⛔ 写死 14）；缩略图档缺席＝开（VS Code 缺省）。
+        fontSize: BASE_FONT_SIZE + readFontZoom(),
+        minimap: { enabled: readMinimapPref() ?? true },
         lineHeight: 19,
       });
       editorRef.current = ed;
@@ -458,6 +463,25 @@ function SourcePanel(props: IDockviewPanelProps) {
         // B6a：大纲解析的两臂（全文＋版本号——现读⛔ 快照）。
         text: () => ed?.getModel()?.getValue() ?? null,
         version: () => ed?.getModel()?.getVersionId() ?? null,
+        // B7b：渲染选项两臂（命令族读切——wordWrap 扁平化成 on/off：本壳只设这两档，
+        //   wordWrapColumn/bounded 读不出＝按 off 念，诚实不编第三档）。
+        readOptions: () => {
+          if (!ed) return null;
+          return {
+            wordWrap: ed.getOption(monaco.editor.EditorOption.wordWrap) === 'on' ? 'on' as const : 'off' as const,
+            minimap: ed.getOption(monaco.editor.EditorOption.minimap).enabled,
+            fontSize: ed.getOption(monaco.editor.EditorOption.fontSize),
+          };
+        },
+        updateOptions: (o) => {
+          if (!ed) return;
+          ed.updateOptions({
+            ...(o.wordWrap !== undefined ? { wordWrap: o.wordWrap } : {}),
+            ...(o.minimap !== undefined ? { minimap: { enabled: o.minimap } } : {}),
+            ...(o.fontSize !== undefined ? { fontSize: o.fontSize } : {}),
+          });
+          notifyFocus();
+        },
       });
       // B1：光标挪动＝状态栏 Ln/Col 的刷新拍（⛔ 轮询）。
       cursorSub = ed.onDidChangeCursorPosition(() => notifyFocus());
@@ -1212,6 +1236,11 @@ export default function IdeShell() {
       while (e && !api.getPanel(e.panelId)) e = navForward();
       if (e) api.getPanel(e.panelId)?.focus();
     },
+    // B7b：编辑器命令族——流程住 editorActions.ts（⛔ 壳里各写一遍）。
+    toggleWordWrap: () => toggleWordWrap(),
+    toggleMinimap: () => toggleMinimap(),
+    fontZoomIn: () => fontZoom(1),
+    fontZoomOut: () => fontZoom(-1),
     canvasCmd: dispatchCanvasCmd,
     openPalette,
     openSettings: () => setSettingsOpen(true),

@@ -289,6 +289,32 @@ export const IDE_COMMANDS: CommandDef[] = [
     keybinding: { base: 'Alt+ArrowRight' },
     run: (ctx) => ctx.navigateForward(),
   },
+  // ── B7b：编辑器命令族（流程住 editorActions.ts——读当前→算下一档→写回→记档）──
+  {
+    id: 'editor.toggleWordWrap',
+    title: () => t('切换自动换行'),
+    category: () => t('编辑器'),
+    keybinding: { base: 'Alt+Z' },
+    run: (ctx) => ctx.toggleWordWrap(),
+  },
+  {
+    id: 'editor.toggleMinimap',
+    title: () => t('切换缩略图（Minimap）'),
+    category: () => t('视图'),
+    run: (ctx) => ctx.toggleMinimap(),
+  },
+  {
+    id: 'editor.fontZoomIn',
+    title: () => t('编辑器字体放大'),
+    category: () => t('视图'),
+    run: (ctx) => ctx.fontZoomIn(),
+  },
+  {
+    id: 'editor.fontZoomOut',
+    title: () => t('编辑器字体缩小'),
+    category: () => t('视图'),
+    run: (ctx) => ctx.fontZoomOut(),
+  },
   // ── 局部作用域登记（真拦截＝SourcePanel 的 window keydown 主人；closeGuard 合成 Ctrl+S 依赖那颗）──
   {
     id: 'editor.save',

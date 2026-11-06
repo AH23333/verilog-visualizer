@@ -64,6 +64,14 @@ export interface CommandContext {
   navigateBack(): void;
   /** B4b：workbench.navigateForward〔Alt+→〕——前进。 */
   navigateForward(): void;
+  /** B7b：editor.toggleWordWrap〔Alt+Z〕——自动换行（按编辑器）。 */
+  toggleWordWrap(): void;
+  /** B7b：editor.toggleMinimap——缩略图开关（全局视觉档）。 */
+  toggleMinimap(): void;
+  /** B7b：editor.fontZoomIn——编辑器字体放大（全局视觉档）。 */
+  fontZoomIn(): void;
+  /** B7b：editor.fontZoomOut——编辑器字体缩小（全局视觉档）。 */
+  fontZoomOut(): void;
   canvasCmd(cmd: CanvasCmd): void;
   openPalette(mode: PaletteMode): void;
   openSettings(): void;
