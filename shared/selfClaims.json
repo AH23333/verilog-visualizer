@@ -75,17 +75,10 @@
     },
     {
       "file": "tests/unit/i18n.test.ts",
-      "anchor": "首跑量到 9 颗既有分译",
-      "number": 9,
+      "anchor": "前端线收编 3 颗归扩展形后现读 6",
+      "number": 6,
       "owner": "i18nDivergentRoster",
-      "why": "两壳同译棘轮名册 KNOWN_DIVERGENT 的颗数（双壳同批修好往下收＝数降，名册只许降）"
-    },
-    {
-      "file": "tests/unit/i18n.test.ts",
-      "anchor": "在册 9 颗棘轮只许降",
-      "number": 9,
-      "owner": "i18nDivergentRoster",
-      "why": "同一句的 it 名读数"
+      "why": "两壳同译棘轮名册 KNOWN_DIVERGENT 的颗数（9→6＝`657560b` 前端线收编 3 颗归扩展形；双壳同批修好往下收＝数降，名册只许降）"
     },
     {
       "file": "shared/hostConfig.ts",
@@ -124,6 +117,11 @@
     }
   ],
   "exempts": [
+    {
+      "file": "tests/unit/i18n.test.ts",
+      "anchor": "首跑量到 9 颗既有分译",
+      "reason": "「首跑量到」＝2026-11-07 同译闸上岗首跑的历史读数（证据，与台账 §十三-③ 互文，⛔ 随名册降数改字——名册现读由「前端线收编 3 颗归扩展形后现读 6」那条 claims 管）"
+    },
     {
       "file": "README.md",
       "anchor": "R365 抄表在册",
