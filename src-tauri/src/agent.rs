@@ -5,7 +5,8 @@
  * aider（开源免费模型）/ claude（Anthropic）。agent 子进程跑在 Rust 后端（原生拥有 OS 文件系统与 shell），
  * 吐出的 NDJSON 逐行解析成 AgentEvent，经 `vvh-message` 事件流回前端（ChatPanel 经 onAgentEvent 收）。
  *
- * ⚠ 与扩展壳同一份事件形状（AgentEvent.type ∈ text|tool_use|shell|file_edit|error|done）。
+ * ⚠ 与扩展壳同一份事件形状（AgentEvent.type ∈ text|tool_use|shell|file_edit|error|done|approval|rewound——
+ *   词表正本＝前端 `agentHost.ts` 的 AgentEventType；`tests/unit/agentEventShape.test.ts` 那把尺钉生产侧产出 ⊆ 词表）。
  * 子进程自己发了 done 就不再补终态（防双 done），逻辑照搬扩展壳的 `doneReceived` 守卫。
  */
 use serde_json::{json, Value};
