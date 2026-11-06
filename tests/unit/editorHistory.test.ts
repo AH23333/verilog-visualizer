@@ -107,7 +107,8 @@ describe('B4b：激活历史台账（Alt+←/→）', () => {
 describe('B4③：壳接线源码钉', () => {
   it('入栈订阅／激活推进／换根清场／ctx 三方法／命令与键位', () => {
     const shell = readFile('src/app/IdeShell.tsx');
-    expect(shell, 'onDidRemovePanel 收端入栈').toContain('api.onDidRemovePanel((p) => pushClosed(');
+    expect(shell, 'onDidRemovePanel 收端入栈（块体——B10 起同钩 mruRemove 收死链）').toContain('api.onDidRemovePanel((p) => {');
+    expect(shell, '入栈推颗').toContain('pushClosed({ id: p.id, params: p.params as Record<string, unknown> | undefined, title: p.title ?? undefined });');
     expect(shell, '激活推进台账').toContain('if (e.panel) navRecord(e.panel.id);');
     expect(shell, '换根批量关格挂起入栈').toContain('suspendClosed(() => { for (const p of a.panels.slice()) p.api.close(); });');
     expect(shell, '换根两本账清场').toContain('clearClosed();\n      clearNav();');

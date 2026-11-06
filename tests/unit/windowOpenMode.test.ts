@@ -108,7 +108,8 @@ describe('批次⑮：同窗换根接真（swap_project_root 臂与重置序列�
     // root-swap-failed 不重置（旧根原样，没什么要清的；失败面由调用方摆）
     expect(ide).toContain("d.kind === 'root-swap-failed'");
     // 重置序列顺序钉：先关所有格 → 补 welcome → setSrcOverride(null) → 搜索清零 → quickDirty → reload
-    const applyBody = ide.slice(ide.indexOf('const applyRootSwap'), ide.indexOf('const applyRootSwap') + 600);
+    // （窗口 900——B10 mruClear/setMruTick、B12 reveal 清场各行也在序列里，窗口跟着序列真长放）
+    const applyBody = ide.slice(ide.indexOf('const applyRootSwap'), ide.indexOf('const applyRootSwap') + 900);
     expect(applyBody).toContain('p.api.close()');
     expect(applyBody).toContain("addPanel({ id: 'welcome'");
     expect(applyBody).toContain('setSrcOverride(null)');
