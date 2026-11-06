@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { wordAt, lookupDefinition, hoverMarkdownFor } from '../../src/app/gotoDefinition';
+import { wordAt, lookupDefinition, hoverMarkdownFor, completionItemsFor } from '../../src/app/gotoDefinition';
 import { setLocaleForTest } from '../../src/i18n';
 import type { ProjectSymbol } from '../../src/app/projectSymbols';
 
@@ -101,8 +101,31 @@ describe('B34 ④：悬停卡片', () => {
     expect(shell).toContain("monaco.languages.registerHoverProvider('verilog', hoverProvider);");
     expect(shell).toContain("monaco.languages.registerHoverProvider('systemverilog', hoverProvider);");
     expect(shell).toContain('const md = hoverMarkdownFor(lookupDefinition(idx, w.word));');
-    expect(shell).toContain("import { wordAt, lookupDefinition, hoverMarkdownFor } from './gotoDefinition';");
+    expect(shell).toContain("import { wordAt, lookupDefinition, hoverMarkdownFor, completionItemsFor } from './gotoDefinition';");
     const en = readFile('src/i18n/en.ts');
     expect(en).toContain("'另有 {n} 处同名声明（F12 全列）。':");
+  });
+});
+
+describe('B35 ⑤：模块名补全', () => {
+  it('清单算子：索引全量交（label/insertText＝裸名，detail＝出处；过滤排序归 Monaco）', () => {
+    const idx: ProjectSymbol[] = [
+      { name: 'uart_tx', path: 'rtl/uart_tx.v', line: 1 },
+      { name: 'uart_tx', path: 'legacy/uart_tx.v', line: 3 },   // 同名多份＝全列（detail 自分）
+    ];
+    expect(completionItemsFor(idx)).toEqual([
+      { label: 'uart_tx', detail: 'rtl/uart_tx.v:1', insertText: 'uart_tx' },
+      { label: 'uart_tx', detail: 'legacy/uart_tx.v:3', insertText: 'uart_tx' },
+    ]);
+    expect(completionItemsFor([])).toEqual([]);
+  });
+  it('provider 接线钉：双语言＋同一颗台账链＋替换区间两态（有词换词/无词点插）＋Module 种类', () => {
+    const shell = readFile('src/app/IdeShell.tsx');
+    expect(shell).toContain("monaco.languages.registerCompletionItemProvider('verilog', completionProvider);");
+    expect(shell).toContain("monaco.languages.registerCompletionItemProvider('systemverilog', completionProvider);");
+    expect(shell).toContain('suggestions: completionItemsFor(idx).map((c) => ({');
+    expect(shell).toContain('kind: monaco.languages.CompletionItemKind.Module,');
+    expect(shell).toContain('new monaco.Range(position.lineNumber, w.start + 1, position.lineNumber, w.end + 2)');
+    expect(shell).toContain('new monaco.Range(position.lineNumber, position.column, position.lineNumber, position.column)');
   });
 });

@@ -46,3 +46,11 @@ export function hoverMarkdownFor(hits: readonly ProjectSymbol[]): string | null 
   const more = hits.length > 1 ? `\n\n*${t('另有 {n} 处同名声明（F12 全列）。', { n: hits.length - 1 })}*` : '';
   return `\`\`\`verilog\nmodule ${h.name}\n\`\`\`\n\n${h.path}:${h.line}${more}`;
 }
+
+/** B35：模块名补全的清单算子（completion provider 的内容源——⛔ provider 里拼 detail）。
+ *  口径：索引全量交（过滤/排序归 Monaco 客户端〔VS Code 扩展同款——⛔ 前端再排一份〕）；
+ *  同名多份＝全列（detail 带出处自己分得清）；insertText＝裸名（替换区间 provider 算）。 */
+export interface ModuleCompletion { label: string; detail: string; insertText: string }
+export function completionItemsFor(index: readonly ProjectSymbol[]): ModuleCompletion[] {
+  return index.map((s) => ({ label: s.name, detail: `${s.path}:${s.line}`, insertText: s.name }));
+}
