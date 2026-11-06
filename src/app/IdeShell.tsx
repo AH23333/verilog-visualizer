@@ -58,6 +58,8 @@ import KeybindingsView from './KeybindingsView';
 //  （⛔ MruSwitcher.tsx：与 mruSwitcher.ts 仅大小写之差＝TS1149 撞名）。
 import { mruRecord, mruRemove, mruClear, beginCycle, cycleStep, cycleIndex, cycleList, commitCycle, cancelCycle } from './mruSwitcher';
 import MruOverlay from './MruOverlay';
+// UI 拉齐批 B11：禅模式（布局级收四区 chrome）——双 Esc 算子与档读写住 zenMode.ts。
+import { isDoubleEsc, readZenPref, writeZenPref } from './zenMode';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
 import SettingsPanel from '../canvas/SettingsPanel';
@@ -838,6 +840,23 @@ export default function IdeShell() {
   //  「webview 层默认行为（切 tab 那族）出现前就按住」的保险。会话状态住 mruSwitcher 模块，
   //  mruTick 只是弹层重渲染的拍子（⛔ 把 MRU 序/光标焊进 state＝第二颗真源）。
   const [mruTick, setMruTick] = useState(-1);
+  // B11：禅模式（四区 chrome 的渲染层覆盖——⛔ 拿 sideOpen/panelOpen 开刀〔退出后用户布局态丢〕）。
+  //  档记 localStorage（侧宽同档 UI 临时态）；退出手势＝Esc Esc 连击（单击 Esc 是浮层既有语义，⛔ 抢）。
+  const [zen, setZen] = useState(readZenPref);
+  useEffect(() => { writeZenPref(zen); }, [zen]);
+  const zenRef = useRef(zen);
+  zenRef.current = zen;
+  const lastZenEscRef = useRef(-1);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || !zenRef.current) return;
+      const now = Date.now();
+      if (isDoubleEsc(lastZenEscRef.current, now)) { setZen(false); lastZenEscRef.current = -1; }
+      else lastZenEscRef.current = now;
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
   useEffect(() => {
     const settle = (): void => {
       const id = commitCycle();
@@ -1254,6 +1273,8 @@ export default function IdeShell() {
     projectRoot: status?.projectRoot ?? null,
     sideOpen, auxOpen, panelOpen,
     sideView,
+    // B11：禅模式读数（view.zenMode 勾态判据）。
+    zenMode: zen,
     // 批次⑭／§6-B：开工程两臂走那颗共用决策（⛔ 直调 vvh_open_project 各开各的）；诚实回退那句上屏。
     openProject: () => { void openProjectWindow().then(reportOpenWindow); },
     reopenProject: () => { void openProjectWindow(status?.projectRoot ?? undefined).then(reportOpenWindow); },
@@ -1313,6 +1334,8 @@ export default function IdeShell() {
     // B8a：F6 焦点环〔F6／Shift+F6〕——环序与执行住 focusRing.ts。
     focusNextPart: () => focusNextPart(false),
     focusPreviousPart: () => focusNextPart(true),
+    // B11：view.zenMode——toggle 与 Esc Esc 手势同主人（进出都这颗）。
+    toggleZen: () => setZen((v) => !v),
     canvasCmd: dispatchCanvasCmd,
     openPalette,
     openSettings: () => setSettingsOpen(true),
@@ -1691,12 +1714,16 @@ export default function IdeShell() {
   const activeDirty = !!activeRawTitle?.startsWith('● ');
   const activeTitle = activeRawTitle?.replace(/^● /, '') ?? null;
   return (
-    <div className="ide-shell" data-workbench-root ref={rootRef}>
+    <div className="ide-shell" data-workbench-root data-workbench-zen={zen ? '' : undefined} ref={rootRef}>
       {/* 批次 A1：菜单不再收八颗散装 props——TitleBar 拿 ctx，「文件/查看」两项由注册表派生。
-          B5c：窗口标题读数两 prop（activeTitle/activeDirty——真源见上三行）。 */}
+          B5c：窗口标题读数两 prop（activeTitle/activeDirty——真源见上三行）。
+          B11：禅模式＝四区 chrome（活动栏/侧栏/底面板/状态栏）渲染层覆盖——标题栏**保留**
+          （窗口控制全住那行，隐了没法关窗；真全屏＋隐标题栏＝停手报区）。 */}
       <TitleBar ctx={ctx} activeTitle={activeTitle} activeDirty={activeDirty} />
       <div className="ide-body">
-        {/* 活动栏（48px・真功能钮）：资源管理器 toggle／AI 面板 toggle／栏底主题切换——⛔ 假装饰图标。 */}
+        {/* 活动栏（48px・真功能钮）：资源管理器 toggle／AI 面板 toggle／栏底主题切换——⛔ 假装饰图标。
+            B11：zen 时⛔ 渲染（⛔ 改 sideOpen 那套 state——退出 Zen 用户布局态要原样回来）。 */}
+        {!zen && (
         <nav className="ide-activitybar" data-workbench-activitybar>
           <button className={'ide-ab-btn' + (sideOpen && sideView === 'explorer' ? ' ide-ab-active' : '')} data-workbench-toggle-sidebar
             title={t('资源管理器')} aria-label={t('资源管理器')} aria-expanded={sideOpen && sideView === 'explorer'}
@@ -1724,7 +1751,8 @@ export default function IdeShell() {
             <span className="codicon codicon-gear" />
           </button>
         </nav>
-        {sideOpen && (
+        )}
+        {sideOpen && !zen && (   /* B11：zen 时侧栏同收（布局态 sideOpen ⛔ 动——退出原样回来） */
           <aside className="ide-sidebar" data-workbench-sidebar>
             {/* 头部动作区（VS Code 视图头形）——刷新清单/折叠全部是 explorer 档的真功能；
                 搜索档头只换名（⛔ 把「刷新清单」挂到搜索头上＝假动作）。 */}
@@ -1823,7 +1851,7 @@ export default function IdeShell() {
               </div>
             )}
           </div>
-          {panelOpen && (
+          {panelOpen && !zen && (   /* B11：zen 时底面板同收（panelOpen 布局态⛔ 动） */
             <section className="ide-bottom-panel" data-workbench-panel-area>
               {/* B8b：最大化/关闭两钮进面板头（props 下行——壳保持主人）。 */}
               <BottomPanel tab={panelTab} onTabChange={setPanelTab}
@@ -1836,7 +1864,9 @@ export default function IdeShell() {
         </div>
         {/* R407／I5：AI 面板已归位 dockview 右坞（AIPanelDock——components 'ai'）；dockview 外的
             固定列（.ide-aux aside）随归位退役——⛔ 留着＝同一颗 AIPanel 两处各挂一份。 */}
-      </div>      {/* 状态栏左右分区（VS Code 形）——左＝工程目录那句；右＝真颗数读数（宿主清单桥，⛔ 编静态数字）。 */}
+      </div>      {/* 状态栏左右分区（VS Code 形）——左＝工程目录那句；右＝真颗数读数（宿主清单桥，⛔ 编静态数字）。
+          B11：zen 时状态栏同收（第四区 chrome）。 */}
+      {!zen && (
       <footer className="ide-statusbar" data-workbench-statusbar>
         <div className="ide-status-left">
           <span>{status?.projectRoot ? t('工程目录：{root}', { root: status.projectRoot }) : t('没能问到工程目录（宿主那头没答）。')}</span>
@@ -1858,6 +1888,7 @@ export default function IdeShell() {
           <StatusBell />
         </div>
       </footer>
+      )}
       {/* 批次 A2：设置面——settings.open〔Mod+,〕／活动栏齿轮／「文件」菜单三路同一颗 settingsOpen。
           SettingsPanel 画布侧整颗复用（localStorage vv-settings ↔ 宿主 config 的 applyHostConfig 桥接
           链住它自身——⛔ 在壳侧重搭第二套设置真相）；点遮罩关闭，面板内点击不外泄。 */}

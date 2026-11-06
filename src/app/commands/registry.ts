@@ -33,6 +33,8 @@ export interface CommandContext {
   panelOpen: boolean;
   /** 批次 C1：侧栏当前视图档位（搜索视图 toggle 勾态的判据）。 */
   sideView: 'explorer' | 'search';
+  /** B11：禅模式开合（view.zenMode 的勾态判据）。 */
+  zenMode: boolean;
   openProject(): void;
   reopenProject(): void;
   newDoc(): void;
@@ -76,6 +78,8 @@ export interface CommandContext {
   focusNextPart(): void;
   /** B8a：workbench.focusPreviousPart〔Shift+F6〕——焦点环反向。 */
   focusPreviousPart(): void;
+  /** B11：view.zenMode——切换禅模式（布局级收四区 chrome；Esc Esc 手势同主人）。 */
+  toggleZen(): void;
   canvasCmd(cmd: CanvasCmd): void;
   openPalette(mode: PaletteMode): void;
   openSettings(): void;

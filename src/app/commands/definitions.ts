@@ -96,6 +96,16 @@ export const IDE_COMMANDS: CommandDef[] = [
     menu: { group: 'view', order: 50, separatorBefore: true },
     run: (ctx) => ctx.toggleTheme(),
   },
+  // ── B11：禅模式（VS Code 原键 Ctrl+K Z 是 chord——解析器不支持，诚实不挂键位；
+  //    palette／「查看」菜单两路进，退出还有 Esc Esc 手势〔算子住 zenMode.ts〕）──
+  {
+    id: 'view.zenMode',
+    title: () => t('切换禅模式'),
+    category: () => t('视图'),
+    isChecked: (ctx) => ctx.zenMode,
+    menu: { group: 'view', order: 40 },
+    run: (ctx) => ctx.toggleZen(),
+  },
   {
     id: 'view.canvas',
     title: () => t('打开空白画布'),

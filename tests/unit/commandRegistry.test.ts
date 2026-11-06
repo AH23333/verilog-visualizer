@@ -36,6 +36,7 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
   const rec = (name: string) => () => { calls.push(name); };
   return {
     projectRoot: null, sideOpen: false, auxOpen: false, panelOpen: false, sideView: 'explorer' as const,
+    zenMode: false,                                  // B11：view.zenMode 勾态读数
     openProject: rec('openProject'), reopenProject: rec('reopenProject'), newDoc: rec('newDoc'),
     toggleSide: rec('toggleSide'), toggleAux: rec('toggleAux'), togglePanel: rec('togglePanel'),
     toggleSearchView: rec('toggleSearchView'), openSearchView: rec('openSearchView'),
@@ -55,6 +56,7 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     fontZoomOut: rec('fontZoomOut'),                 // B7b：字体缩小
     focusNextPart: rec('focusNextPart'),             // B8a：F6 正向
     focusPreviousPart: rec('focusPreviousPart'),     // B8a：Shift+F6 反向
+    toggleZen: rec('toggleZen'),                     // B11：view.zenMode
     canvasCmd: () => undefined, openPalette: () => undefined, openSettings: rec('openSettings'),
     openKeybindings: rec('openKeybindings'),           // B9：workbench.openKeyboardShortcuts
     windowControl: () => undefined,
