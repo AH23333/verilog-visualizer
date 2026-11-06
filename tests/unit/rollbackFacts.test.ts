@@ -9,6 +9,7 @@ import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { renderRollback, rollbackNoteOf, targetNoteOf, type VVRollbackFacts } from '../../shared/rollbackFacts';
+import { relOrBadArgs } from '../../extension/src/rollback';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -92,6 +93,29 @@ describe('回退点那句（#178 第一件）：一句主人、两壳同文、�
       expect(registry, "那颗根⛔ 从 `./dispatch` 拉静态边（dispatch 静态 import 本档＝成环；主人住 `projectRootDomain.ts`）").not.toMatch(/from '\.\/dispatch'/);
       expect(registry, '执行器吃的根＝那颗主人，⛔ 第三份"打开的那个文件夹"写法').toContain("import { projectRoot } from './projectRootDomain'");
       expect(rs, '桌面成功臂没吃 target_note_of').toContain('target_note_of(&result, root),');
+    });
+  });
+
+  // 2026-11-07（双壳行为差扫查）：`relOrBadArgs` 与桌面 `api_rel` 吃同一张表——R414 空白闸此前漏在这颗上
+  // （同一枪 `'   '` 桌面 BAD_ARGS、扩展壳漏到下游换 NOT_FOUND＝两壳两码）。sanitizeRel 那对住 vscodeShell。
+  describe('relOrBadArgs ⇔ shared/pathFixtures.json（桌面 api_rel 同一张表）', () => {
+    const pf = JSON.parse(read('shared/pathFixtures.json')) as { cases: Array<{ in: string; ok?: string; refuse?: boolean; why?: string }> };
+    it('夹具非空＋逐案：ok 原样过、refuse 一律 BAD_ARGS', () => {
+      expect(pf.cases.length, '夹具案数掉了＝这把尺瞎了').toBeGreaterThanOrEqual(13);
+      for (const c of pf.cases) {
+        if (c.ok !== undefined) {
+          expect(relOrBadArgs(c.in, 'fixture'), `合法形状被改：${JSON.stringify(c.in)}`).toBe(c.ok);
+        } else {
+          let code = '';
+          try { relOrBadArgs(c.in, 'fixture'); } catch (e) { code = String((e as { message?: string })?.message ?? e).slice(0, 14); }
+          expect(code, `${c.why ?? ''}：${JSON.stringify(c.in)} 没拒`).toBe('[API_BAD_ARGS]');
+        }
+      }
+    });
+    it('R414 定点：整串空白⇒BAD_ARGS（⛔ 漏到下游换码）', () => {
+      let hit = '';
+      try { relOrBadArgs('   ', 'fixture'); } catch (e) { hit = String((e as { message?: string })?.message ?? e); }
+      expect(hit, '空白闸又漏了（一句空白点名整棵工程）').toContain('整串空白');
     });
   });
 });

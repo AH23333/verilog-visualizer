@@ -56,6 +56,11 @@ export function relOrBadArgs(raw: string, who: string): string {
   if (rel.startsWith('/') || /^[a-zA-Z]:/.test(rel) || rel.split('/').includes('..')) {
     throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${who} 收到 ${rel}：⛔ 绝对路径、盘符或 \`..\` 穿越`, '', '按工程根相对给（两壳同规则，桌面 api_rel 同判）');
   }
+  // R414（2026-11-07 补——此前漏＝同一枪 `'   '` 桌面 BAD_ARGS、扩展壳漏到下游换码）：
+  // 整串空白⛔ 当合法相对名——Windows 把路尾空格当规范化丢掉，`join(root,'   ')` 指回工程根本身＝一句空白点名整棵工程。
+  // 判据与 sanitizeRel／桌面 api_rel 同一张 `shared/pathFixtures.json` 表（rollbackFacts.test.ts 那格喂同一份）。
+  if (!rel.trim()) throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${who} 收到整串空白：${JSON.stringify(rel)}`, '',
+    '要工程根本身没有这颗工具（点名一颗在册档名，如 top.v、tb/counter.v）');
   return rel;
 }
 
