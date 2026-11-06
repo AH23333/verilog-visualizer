@@ -92,6 +92,12 @@ describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实
     expect(withFlag).toContain('盖掉');
     expect(without).toContain('拒');
     expect(zh(approvalFacts('fs.delete', { uri: 'old.djs' }))).toContain('old.djs');
+    // 2026-11-07：appendTextFile 的渲染钉（N4 起在册在册却零钉的一颗；扩展壳独翼＝成对夹具按头注豁免，渲染钉归本格）
+    const app = zh(approvalFacts('fs.appendTextFile', { uri: 'log.txt', content: 'xyz' }));
+    expect(approvalFacts('fs.appendTextFile', { uri: 'log.txt', content: 'xyz' }), '追加形的事实形（target/bytes UTF-8 字节数）').toEqual({ kind: 'appendTextFile', target: 'log.txt', bytes: 3 });
+    expect(app).toContain('log.txt');
+    expect(app).toContain('3');
+    expect(app, '追加那颗「不覆盖」要念出来（与覆写族分得开）').toContain('不覆盖');
     const ten = zh(approvalFacts('host.importLegacyData', { items: Array.from({ length: 10 }, (_, i) => ({ name: `p${i}.v`, content: 'x' })) }));
     expect(ten).toContain('p0.v');
     expect(ten).toContain('p7.v');                                 // 列到帽那颗为止
