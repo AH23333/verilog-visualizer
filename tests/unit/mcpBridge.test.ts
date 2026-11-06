@@ -428,6 +428,22 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
       fs.rmSync(outDir, { recursive: true, force: true });
     }
   });
+  it('E4 fs.delete 降级支回包键（两壳变体面对账缺口的扩展壳单侧钉）：快照收不动（二进制档）⇒降级弹卡＋回包带 snapshotDegraded 念原因——条件支键集⛔ 静默消失', async () => {
+    // 二进制档＝collectDeleteSnapshot 收不动（snapshotConsumer 罩过的降级族之一）；
+    // 工程内降级⇒approvalWhen 弹「快照不可用」卡（⛔ 免弹）⇒点头后照删，回包必须带 degraded 那句说透。
+    // ⚠ stub files Map 的 key＝`u.path` 形（带前导斜杠 `/d:/p/...`）——直 set 照那颗折形，⛔ 'D:/' 形
+    vscode.state.files.set('/d:/p/bin.dat', new Uint8Array([0x50, 0x4b, 0x00, 0x07, 0x68]));   // 带 NUL＝二进制判据命中
+    vscode.state.modalChoice = '允许';
+    const r = await line({ id: 54, tool: 'fs.delete', args: { uri: 'bin.dat' } });
+    expect(r.ok, `降级删除没走通：${JSON.stringify(r)}`).toBe(true);
+    expect(vscode.state.warnMessages.join('\n'), '降级卡没弹（快照不可用要人点头＝⛔ 免弹）').toContain('快照不可用');
+    expect(r.result?.snapshotDegraded, '降级支回包缺 snapshotDegraded 键＝agent 以为有网兜底').toContain('二进制');
+    // 对照：健康档删除＝snapshotDegraded 键缺席（条件支只长在真降级的下落上，⛔ 恒 null 装饰）
+    vscode.seedText('D:/p/ok.v', 'module ok; endmodule\n');
+    const r2 = await line({ id: 55, tool: 'fs.delete', args: { uri: 'ok.v' } });
+    expect(r2.ok).toBe(true);
+    expect('snapshotDegraded' in (r2.result ?? {}), '健康支也带 degraded 键＝条件支变装饰').toBe(false);
+  });
 });
 
 describe('R267／#184：发进包里的那颗桥，对"读不懂的一行"必须说话（旧形＝catch{continue}・客户端干等到自己的超时）', () => {
