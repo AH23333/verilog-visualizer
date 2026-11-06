@@ -4427,9 +4427,18 @@ pub(crate) fn graph_drc_reply(path: &str, bytes: usize, text: &str, args: &Value
                         issues.push(json!({"rule": "param-sanity", "severity": "error", "where": {"cell": id}, "msg": format!("{ty} {id} 的 groups 里有读不出数的项")}));
                     }
                     Some(gs) => {
-                        let sum: i64 = gs.iter().sum();
-                        if sum != bits {
-                            issues.push(json!({"rule": "param-sanity", "severity": "error", "where": {"cell": id}, "msg": format!("{ty} {id} 的 groups 和 {sum} ≠ 位宽 {bits}——分段拼不满整条总线")}));
+                        // 溢出闸（2026-11-07 排雷实证：`groups:[i64::MAX,i64::MAX]` 真炸过 `attempt to add with
+                        // overflow`——桌面壳一颗 panic＝整桥断线）：单段都读得出数而合计超 i64 ⇒ 照样是
+                        // 「拼不满」那一族（TS 正本 f64 求和⛔ 炸＝镜像要在码上对齐不是嘴上）。
+                        match gs.iter().try_fold(0i64, |acc: i64, g: &i64| acc.checked_add(*g)) {
+                            Some(sum) => {
+                                if sum != bits {
+                                    issues.push(json!({"rule": "param-sanity", "severity": "error", "where": {"cell": id}, "msg": format!("{ty} {id} 的 groups 和 {sum} ≠ 位宽 {bits}——分段拼不满整条总线")}));
+                                }
+                            }
+                            None => {
+                                issues.push(json!({"rule": "param-sanity", "severity": "error", "where": {"cell": id}, "msg": format!("{ty} {id} 的 groups 各段求和溢出（单段都读得出数、合计超 i64 上限）——位宽 {bits} 怎么也对不上")}));
+                            }
                         }
                     }
                 }

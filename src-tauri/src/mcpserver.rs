@@ -8275,6 +8275,80 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         std::fs::remove_dir_all(&root).ok();
     }
 
+    /// P2 排雷（2026-11-07 父令优先级 2）：dispatch 实路的 hostile 输入必须折成结构化回包，⛔ panic——
+    /// 桌面壳一颗 panic＝整桥断线（agent 连「被拒」都收不到）。catch_unwind 逐发隔离＋差集攒着一次报完
+    ///（R303 那族纪律：一颗 panic 把后面几发的读数吞掉＝共同上游的假相）。
+    /// 起手就咬到真雷：graph.drc 的 param-sanity 对 BusGroup groups [i64::MAX, i64::MAX] 求和——
+    /// debug 下 `attempt to add with overflow`（TS 正本是 f64 求和⛔ 会炸＝镜像各写各的）。
+    #[test]
+    fn hostile_inputs_fold_to_structured_replies_never_panic() {
+        let root = std::env::temp_dir().join(format!("vv-hostile-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        // 深嵌套链 40 层（每层约 3 颗 JSON 深度＝120，贴 serde_json 默认递归帽 128 内＝能解析；
+        // 图展开/层次的栈面在这颗上量——再深由解析帽先拦，那支也是结构化拒单）
+        let mut inner = "{\"id\":\"x0\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0}".to_string();
+        for i in 0..40 {
+            inner = format!("{{\"id\":\"s{i}\",\"type\":\"Subcircuit\",\"celltype\":\"C{i}\",\"subcircuitGraph\":{{\"cells\":[{inner}]}}}}");
+        }
+        let deep_doc = format!("{{\"cells\":[{inner}]}}");
+        // 帽外图：25,001 颗 cell（GRAPH_CELL_CAP＝20000 之上＝该走帽那支，⛔ 炸）
+        let mut big = "{\"cells\":[".to_string();
+        for i in 0..=25_000 {
+            if i > 0 { big.push(','); }
+            big.push_str(&format!("{{\"id\":\"c{i}\",\"type\":\"And\",\"bits\":1}}"));
+        }
+        big.push_str("]}");
+        std::fs::write(root.join("garbage.djs"), [0xff, 0xfe, 0x7b, 0x00, 0x9d, 0x61]).unwrap();
+        for (rel, text) in [
+            ("overflow.djs", json!({"cells":[{"id":"b1","type":"BusGroup","bits":4,"groups":[9223372036854775807i64,9223372036854775807i64]}]}).to_string()),
+            ("overflow-pairs.djs", json!({"cells":[{"id":"b2","type":"BusUngroup","bits":4,"groups":[["a",9223372036854775807i64],["b",9223372036854775807i64]]}]}).to_string()),
+            ("deep.djs", deep_doc),
+            ("big.djs", big),
+            ("tiny.djs", json!({"cells":[{"id":"in_a","type":"Input","bits":1,"net":"a","order":0}]}).to_string()),
+            ("empty.djs", String::new()),
+        ] { std::fs::write(root.join(rel), text).unwrap(); }
+        // 怪形状绑定表（bindings 是数组而⛔ 对象——手改/旧档损坏的那张脸）
+        std::fs::write(root.join(".verilogviz.json"), r#"{"bindings":[1,2,3]}"#).unwrap();
+
+        let probes: Vec<(&str, &str, Value)> = vec![
+            ("drc-sum-overflow-flat", "graph.drc", json!({"path":"overflow.djs","rules":["param-sanity"]})),
+            ("drc-sum-overflow-pairs", "graph.drc", json!({"path":"overflow-pairs.djs","rules":["param-sanity"]})),
+            ("read-deep-nest-full", "graph.read", json!({"path":"deep.djs","expand":"full"})),
+            ("hierarchy-deep-nest", "graph.hierarchy", json!({"path":"deep.djs"})),
+            ("read-huge-cells", "graph.read", json!({"path":"big.djs"})),
+            ("read-garbage-bytes", "graph.read", json!({"path":"garbage.djs"})),
+            ("read-empty-file", "graph.read", json!({"path":"empty.djs"})),
+            ("bindings-table-not-object", "bindings.get", json!({"doc":"top.v"})),
+            ("materialize-table-not-object", "bindings.materialize", json!({"doc":"top.v"})),
+            ("readAudit-traversal", "sys.readAudit", json!({"date":"../../etc/passwd"})),
+            ("paths-endpoint-not-on-graph", "graph.paths", json!({"path":"tiny.djs","from":{"cell":"in_a","port":"out"},"to":{"cell":"in_a","port":"out"}})),
+            ("cone-depth-zero", "graph.cone", json!({"path":"tiny.djs","from":{"cell":"in_a","port":"out"},"depth":0})),
+            ("impact-ghost-cell", "graph.impact", json!({"path":"tiny.djs","target":{"cell":"ghost"}})),
+            ("drc-unknown-rule", "graph.drc", json!({"path":"tiny.djs","rules":["no-such-rule"]})),
+        ];
+        let mut panics: Vec<String> = vec![];
+        let mut not_structured: Vec<String> = vec![];
+        for (label, tool, args) in &probes {
+            let line = json!({ "id": 1, "tool": tool, "args": args }).to_string();
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let mut host = FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new(), outside_choice: None };
+                handle_line(&root, &line, &mut host)
+            }));
+            match r {
+                Ok(out) => {
+                    match serde_json::from_str::<Value>(&out) {
+                        Ok(v) if v.get("ok").is_some() => {}
+                        _ => not_structured.push(format!("{label}：回包没成形（缺 ok 键或不是 JSON）：{}", &out[..out.len().min(200)])),
+                    }
+                }
+                Err(e) => panics.push(format!("{label}：{}", e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default())),
+            }
+        }
+        assert!(panics.is_empty(), "这些 hostile 输入把 dispatch 打 panic 了（桌面壳 panic＝整桥断线）：{panics:?}");
+        assert!(not_structured.is_empty(), "这些回包没成形：{not_structured:?}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// R304／#197：两壳**失败回包**成对的桌面那一翼。同一行非法请求喂桥入口镜像，逐颗点名
     /// 「这一枪回哪颗码・信封有哪几颗键」，与名册 `shared/twoShellFailureFaces.json` 两向对账——
     /// 那份档是扩展壳那侧成对尺（`tests/unit/twoShellFailureFaces.test.ts`）的对照件，记歪＝那边拿着假的参照说话。
