@@ -283,7 +283,7 @@ export async function executeTool(
           }),
           { modal: true }, allowSession, allowPermanent), approvalDeadline - Date.now());
         if ((pick as unknown) === APPROVAL_TIMED_OUT) { deny = timeoutDeny(); }
-        else if (pick === allowSession) { allowOutsideForSession(); approved = true; }
+        else if (pick === allowSession) { allowOutsideForSession(projectRoot(context).fsPath); approved = true; }
         else if (pick === allowPermanent) {
           try {
             await vscode.workspace.getConfiguration('verilogViz').update('mcp.allowOutsideProject', 'auto', vscode.ConfigurationTarget.Workspace);
@@ -438,14 +438,19 @@ function disasterDirOf(fsPath: string): string | undefined {
  *  旧布尔兼容（同日中午曾登记 boolean）：`true`→`full`（用户当时是想要的）；
  *  `false`／未设置／脏值→`ask`——旧值⛔ 映射成"禁止"（用户原话）。 */
 export type OutsidePerm = 'ask' | 'auto' | 'full';
-let outsideSessionEscalated = false;
-export function allowOutsideForSession(): void { outsideSessionEscalated = true; }
+/** 会话旗＝**根绑**（桌面 P1-① 同款：OUTSIDE_SESSION 从裸 AtomicBool 改根集）：同窗口 Close Folder→Open Folder
+ *  ⛔ 重启 extension host——旧裸布尔把 A 工程的「本会话允许」漏给 B（「重启即消」的承诺破）。
+ *  钥匙＝根的 fsPath（同出一颗 `projectRoot(context)`⇒同根必同串，⛔ 第二处归一化）。 */
+let outsideSessionRoot: string | null = null;
+export function allowOutsideForSession(rootKey: string): void { outsideSessionRoot = rootKey; }
 /** 台架/测试清场（⛔ 生产路径不调）。 */
-export function __resetOutsideSessionForTest(): void { outsideSessionEscalated = false; }
-export function outsidePermNow(): OutsidePerm {
+export function __resetOutsideSessionForTest(): void { outsideSessionRoot = null; }
+/** `rootKey`＝当前工程的根（fsPath）。⛔ 省略：旗只升得到 auto——full 档判定（黑名单不拦那颗）与旗无关，
+ *  但 ask/auto 分岔吃不到旗＝「本会话允许」点了白点。 */
+export function outsidePermNow(rootKey?: string): OutsidePerm {
   const raw = vscode.workspace.getConfiguration('verilogViz').get<unknown>('mcp.allowOutsideProject');
   if (raw === true || raw === 'full') return 'full';
-  if (raw === 'auto' || outsideSessionEscalated) return 'auto';
+  if (raw === 'auto' || (rootKey !== undefined && outsideSessionRoot === rootKey)) return 'auto';
   return 'ask';
 }
 /** 只折分域、**⛔ 执行任何闸**（档位/黑名单都不判）——approvalWhen 钩子专用：钩子在闸链前，
@@ -491,7 +496,7 @@ export function argUriScoped(v: unknown, root: vscode.Uri, toolId: string, argNa
   const scope = argUriScopeOf(v, root);
   if (!scope.outside) return scope;
   assertNotDisaster(scope, toolId, argName);
-  if (outsidePermNow() === 'ask') {
+  if (outsidePermNow(root.fsPath) === 'ask') {
     // 兜底拒（正常主路＝approvalWhen 的三选一弹窗）：没挂审批钩的工具／isOwnUi 豁免路径走到这里
     throw new ToolError('BAD_ARGS',
       `[API_BAD_ARGS] ${toolId} 没动：${argName} 在工程外（${scope.rel}）——缺省每次询问（verilogViz.mcp.allowOutsideProject＝ask）`, '',

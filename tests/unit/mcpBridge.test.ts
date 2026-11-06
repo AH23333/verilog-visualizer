@@ -444,6 +444,23 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(r2.ok).toBe(true);
     expect('snapshotDegraded' in (r2.result ?? {}), '健康支也带 degraded 键＝条件支变装饰').toBe(false);
   });
+  it('E5 会话旗根绑（P1-① 扩展壳同款）：A 点的「本会话允许」⛔ 漏给 B——同窗口换工程不换进程，旗只认点头的根', async () => {
+    // ① A（D:/p）：工程外三选一点「本会话允许」⇒旗绑 D:/p，同根再打＝免问直放
+    vscode.seedText('D:/other/docs/note.md', 'hello');
+    vscode.state.modalQueue.push('本会话允许');
+    const a1 = await line({ id: 61, tool: 'fs.duplicateFile', args: { uri: 'D:/other/docs/note.md' } });
+    expect(a1.ok, `A 的首次授权没走通：${JSON.stringify(a1)}`).toBe(true);
+    const a2 = await line({ id: 62, tool: 'fs.duplicateFile', args: { uri: 'D:/other/docs/note.md' } });
+    expect(a2.ok, 'A 同根第二枪该免问（会话旗生效）').toBe(true);
+    // ② 同窗口换工程 B（D:/q）＝不换进程：旗若裸布尔就漏过来了
+    vscode.resetMachine({ workspaceFolders: [{ uri: vscode.Uri.file('D:/q'), name: 'q', index: 0 }] });
+    const { __resetAuditForTest } = await import('../../extension/src/apiAudit');
+    __resetAuditForTest();
+    const b1 = await line({ id: 63, tool: 'fs.duplicateFile', args: { uri: 'D:/other/docs/note.md' } });
+    expect(b1.ok, `A 的会话授权漏给了 B（换工程不换进程＝「重启即消」破）：${JSON.stringify(b1)}`).toBe(false);
+    expect(b1.code, 'B 的工程外该重新走三选一（无人点＝拒）').toBe('NOT_APPROVED');
+    expect(vscode.state.warnMessages.join('\n'), 'B 的工程外要重新弹卡').toContain('要动工程外目标');
+  });
 });
 
 describe('R267／#184：发进包里的那颗桥，对"读不懂的一行"必须说话（旧形＝catch{continue}・客户端干等到自己的超时）', () => {

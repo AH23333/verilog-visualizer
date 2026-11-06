@@ -45,7 +45,7 @@ export function registerFilesystemTools(): void {
       const s = argUriScopeOf(a.uri, projectRoot(ctx));
       assertNotDisaster(s, 'fs.rename');   // 灾难目标当场 BAD_ARGS——⛔ 进三选一弹窗（允许票开不到灾难级）
       if (!s.outside) return undefined;
-      const perm = outsidePermNow();
+      const perm = outsidePermNow(projectRoot(ctx).fsPath);
       if (perm === 'full') return undefined;
       if (perm === 'ask') return { outside: s.rel };
       return { note: t('目标在工程外（逃生舱）：{detail}', { detail: `${s.rel} → 改名为 ${String(a.newName ?? '')}` }) };
@@ -75,7 +75,7 @@ export function registerFilesystemTools(): void {
       assertNotDisaster(s, 'fs.move', 'src');
       assertNotDisaster(d, 'fs.move', 'destDir');
       if (!s.outside && !d.outside) return undefined;
-      const perm = outsidePermNow();
+      const perm = outsidePermNow(projectRoot(ctx).fsPath);
       if (perm === 'full') return undefined;
       if (perm === 'ask') return { outside: s.outside ? s.rel : d.rel };
       return { note: t('目标在工程外（逃生舱）：{detail}', { detail: `${s.rel} → ${d.rel}` }) };
@@ -102,7 +102,7 @@ export function registerFilesystemTools(): void {
     approvalWhen: async (ctx, a) => {
       const s = argUriScopeOf(a.uri, projectRoot(ctx));
       assertNotDisaster(s, 'fs.delete');
-      const perm = outsidePermNow();
+      const perm = outsidePermNow(projectRoot(ctx).fsPath);
       if (s.outside) {
         if (perm === 'full') return undefined;
         if (perm === 'ask') return { outside: s.rel };
@@ -130,7 +130,7 @@ export function registerFilesystemTools(): void {
     approvalWhen: (ctx, a) => {
       const s = argUriScopeOf(a.uri, projectRoot(ctx));
       assertNotDisaster(s, 'fs.duplicateFile');
-      return s.outside && outsidePermNow() === 'ask' ? { outside: s.rel } : undefined;
+      return s.outside && outsidePermNow(projectRoot(ctx).fsPath) === 'ask' ? { outside: s.rel } : undefined;
     },
     handler: async (ctx, a) => {
       const scope = argUriScoped(a.uri, projectRoot(ctx), 'fs.duplicateFile');
@@ -145,7 +145,7 @@ export function registerFilesystemTools(): void {
     approvalWhen: (ctx, a) => {
       const s = argUriScopeOf(a.uri, projectRoot(ctx));
       assertNotDisaster(s, 'fs.duplicateFolder');
-      return s.outside && outsidePermNow() === 'ask' ? { outside: s.rel } : undefined;
+      return s.outside && outsidePermNow(projectRoot(ctx).fsPath) === 'ask' ? { outside: s.rel } : undefined;
     },
     handler: async (ctx, a) => {
       const scope = argUriScoped(a.uri, projectRoot(ctx), 'fs.duplicateFolder');
@@ -170,7 +170,7 @@ export function registerFilesystemTools(): void {
       const d = argUriScopeOf(a.destDir, projectRoot(ctx));
       assertNotDisaster(d, 'fs.import', 'destDir');
       if (!d.outside) return undefined;
-      const perm = outsidePermNow();
+      const perm = outsidePermNow(projectRoot(ctx).fsPath);
       if (perm === 'full') return undefined;
       if (perm === 'ask') return { outside: d.rel };
       const n = Array.isArray(a.sources) ? a.sources.length : 0;
@@ -222,7 +222,7 @@ export function registerFilesystemTools(): void {
       if (!a.dir) return undefined;   // 缺省＝工程根，无工程外面
       const s = argUriScopeOf(a.dir, projectRoot(ctx));
       assertNotDisaster(s, 'fs.createFile', 'dir');
-      return s.outside && outsidePermNow() === 'ask' ? { outside: s.rel } : undefined;
+      return s.outside && outsidePermNow(projectRoot(ctx).fsPath) === 'ask' ? { outside: s.rel } : undefined;
     },
     handler: async (ctx, a) => {
       const scope = a.dir ? argUriScoped(a.dir, projectRoot(ctx), 'fs.createFile', 'dir') : undefined;
@@ -241,7 +241,7 @@ export function registerFilesystemTools(): void {
       if (!a.dir) return undefined;   // 缺省＝工程根，无工程外面
       const s = argUriScopeOf(a.dir, projectRoot(ctx));
       assertNotDisaster(s, 'fs.createFolder', 'dir');
-      return s.outside && outsidePermNow() === 'ask' ? { outside: s.rel } : undefined;
+      return s.outside && outsidePermNow(projectRoot(ctx).fsPath) === 'ask' ? { outside: s.rel } : undefined;
     },
     handler: async (ctx, a) => {
       const scope = a.dir ? argUriScoped(a.dir, projectRoot(ctx), 'fs.createFolder', 'dir') : undefined;
