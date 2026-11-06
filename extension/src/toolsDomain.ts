@@ -36,6 +36,7 @@ import { coneReply, loopsReply, pathsReply } from '../../shared/graphAnalysis'; 
 import { drcReply } from '../../shared/graphDrc';   // graph.drc 内核（P1-1a；桌面镜像＝protocol::graph_drc_reply）
 import { hierarchyReply } from '../../shared/graphHierarchy';   // graph.hierarchy 内核（P1-2a；桌面镜像＝protocol::graph_hierarchy_reply）
 import { impactReply, affectedFilesOf } from '../../shared/graphImpact';   // graph.impact 内核＋绑定表反查判定件（P1-2b；桌面镜像＝protocol::graph_impact_reply／affected_files_of）
+import { timingShapeReply } from '../../shared/graphTiming';   // graph.timingShape 内核（P1-3；桌面镜像＝protocol::graph_timing_shape_reply）
 import { gateProbe } from '../../shared/apiProbe';   // R200／#146：闸前预演的判据主人（桌面桥 `sys.describeTool` 吃同一张成对夹具）
 import { t, tSchema } from './i18n';   // i18n：运行时错误串直译；注册表元数据存中文、渲染层 t(动态)（I18N_DESIGN §二）
 import { grantsSnapshot } from './apiGrants';
@@ -718,6 +719,37 @@ export function registerDomainTools(): void {
         return out;
       } catch (e) {
         if (e instanceof GraphBadArgs) throw new ToolError('BAD_ARGS', e.message, '', 'target/crossHierarchy 的词表见 sys.describeTool graph.impact 的卡');
+        if (e instanceof GraphTooLarge) throw new ToolError('TOO_LARGE', e.message, '', '图太大：先收敛工程；帽值＝设计稿 §3.0（cells 20000／links 40000）');
+        throw e;
+      }
+    },
+  });
+
+  /* ============ 2026-11-06 P1-3：graph.timingShape（设计稿 §3.4·时序结构近似 ⛔ 签核） ============ */
+  registerTool({
+    id: 'graph.timingShape', title: '时序结构近似（⛔ 时序签核）',
+    description: '吃 .djs 出时序结构形状：inputToReg/regToReg 的组合级数（DAG 最长路：每颗门/Subcircuit 黑盒计 1 级、布线计 0；worst 前 3 条＋直方图；regToReg 带 pairs＝连通源汇对数）＋clockTree/resetTree（net 级：扇出与到达时序细胞分布）。**levels 不含延迟/线阻/工艺——结构形状不是时序签核，真实时序请走 STA 工具**（caveats 每枪必带这句）。组合环在场⇒maxLevels 如实 null＋note（⛔ 在环上编数；环清单走 graph.loops）；clockTree/resetTree 不依赖 DAG 照常。词表内时序端口只有 Dff.clk（无复位端口⇒resetTree 恒空并写明来历）。固定浅展开（Subcircuit 黑盒计 1 级）。include 可收窄四分量子集（词表外名 BAD_ARGS）。幂等只读。'
+      + '内核＝shared/graphTiming.ts（图＝graph.loops 同一颗 buildCombGraph；桌面镜像＝protocol::graph_timing_shape_reply）。黄金样例 timing_pipeline.djs（3 级流水线 2/4/1 级）。'
+      + '拒单：词表外 include＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。',
+    schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: '根相对 .djs' },
+        include: { type: 'array', items: { type: 'string', enum: ['inputToReg', 'regToReg', 'clockTree', 'resetTree'] }, description: '只跑子集（缺省全四件）；词表外名 BAD_ARGS 点名' },
+      },
+      required: ['path'],
+    },
+    handler: async (ctx, a) => {
+      const rel = relOrBadArgs(String(a.path));
+      if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'graph.timingShape 只收 .djs（沙盒电路档）；.v 的时序走 STA 工具（本工具是结构近似）');
+      const root = projectRoot(ctx);
+      let raw: Uint8Array;
+      try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
+      catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
+      try {
+        return timingShapeReply(rel, raw.byteLength, new TextDecoder().decode(raw), a);
+      } catch (e) {
+        if (e instanceof GraphBadArgs) throw new ToolError('BAD_ARGS', e.message, '', 'include 的词表见 sys.describeTool graph.timingShape 的卡');
         if (e instanceof GraphTooLarge) throw new ToolError('TOO_LARGE', e.message, '', '图太大：先收敛工程；帽值＝设计稿 §3.0（cells 20000／links 40000）');
         throw e;
       }

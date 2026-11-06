@@ -33,17 +33,17 @@
     },
     {
       "file": "src-tauri/src/gates.rs",
-      "anchor": "assert_eq!(tools.len(), 71,",
-      "number": 71,
+      "anchor": "assert_eq!(tools.len(), 72,",
+      "number": 72,
       "owner": "contractTotal",
-      "why": "产品账那颗 assert（改一张工具账必响）——现读 62→71：那颗 assert 自己的账写着 N4＝63（fs.appendTextFile）／N2＝64（res.searchProject）／§2.3 第一梯队＝65（graph.read）／P0-2 块A＝66（graph.cone）／块C＝67（graph.loops）／块B＝68（graph.paths）／P1-1a＝69（graph.drc）／P1-2a＝70（graph.hierarchy）／P1-2b＝71（graph.impact）。名册里这颗的数只许由 contractTotal 现算，⛔ 手抄第二份"
+      "why": "产品账那颗 assert（改一张工具账必响）——现读 62→72：那颗 assert 自己的账写着 N4＝63（fs.appendTextFile）／N2＝64（res.searchProject）／§2.3 第一梯队＝65（graph.read）／P0-2 块A＝66（graph.cone）／块C＝67（graph.loops）／块B＝68（graph.paths）／P1-1a＝69（graph.drc）／P1-2a＝70（graph.hierarchy）／P1-2b＝71（graph.impact）／P1-3＝72（graph.timingShape）。名册里这颗的数只许由 contractTotal 现算，⛔ 手抄第二份"
     },
     {
       "file": "src-tauri/src/mcpserver.rs",
-      "anchor": "assert_eq!(tools.len(), 47,",
-      "number": 47,
+      "anchor": "assert_eq!(tools.len(), 48,",
+      "number": 48,
       "owner": "desktopRegistry",
-      "why": "桌面 MCP 桥在册表：assert 的字面数⇔源里真在那儿的条目数（两头互为 redundancy；R417/W3 步② 11→12＝bindings.materialize 上桌；§2.3 两梯队一路到 41＝第二梯队 13/13 收官那颗 compile.compileAndShow；P0-2 块B＝43（graph.paths）；P0-3a＝44（host.getConfig）；P1-1a＝45（graph.drc）；P1-2a＝46（graph.hierarchy）；P1-2b＝47（graph.impact））"
+      "why": "桌面 MCP 桥在册表：assert 的字面数⇔源里真在那儿的条目数（两头互为 redundancy；R417/W3 步② 11→12＝bindings.materialize 上桌；§2.3 两梯队一路到 41＝第二梯队 13/13 收官那颗 compile.compileAndShow；P0-2 块B＝43（graph.paths）；P0-3a＝44（host.getConfig）；P1-1a＝45（graph.drc）；P1-2a＝46（graph.hierarchy）；P1-2b＝47（graph.impact）；P1-3＝48（graph.timingShape））"
     },
     {
       "file": "shared/hostConfig.ts",

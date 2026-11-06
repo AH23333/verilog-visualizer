@@ -286,6 +286,9 @@
     "graph.impact": [
       "path",
       "target"
+    ],
+    "graph.timingShape": [
+      "path"
     ]
   },
   "mcpArgTypes": {
@@ -440,6 +443,10 @@
       "target.port": "string",
       "target.net": "string",
       "crossHierarchy": "boolean"
+    },
+    "graph.timingShape": {
+      "path": "string",
+      "include": "array"
     },
     "sys.ping": {},
     "sys.readAudit": {

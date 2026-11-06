@@ -1177,6 +1177,38 @@
         "truncated"
       ],
       "note": "P1-2b（2026-11-06，设计稿 §3.6）：变更影响面——内核 graphImpact.ts × 镜像 graph_impact_reply；两翼同种子（hier.djs 的 s1＝Subcircuit⇒targetCelltype 在场＋affectedFiles 扫档追加（工程里就这颗种子档自己引用 HA））；正主案在 graphImpactFixtures 里钉"
+    },
+    {
+      "id": "graph.timingShape",
+      "how": "bridge",
+      "args": {
+        "path": "regchain.djs"
+      },
+      "seed": [
+        {
+          "rel": "regchain.djs",
+          "text": "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"label\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"d1\",\"type\":\"Dff\",\"bits\":1,\"label\":\"d1\",\"position\":{\"x\":100,\"y\":10}},{\"id\":\"n1\",\"type\":\"Not\",\"bits\":1,\"label\":\"n1\",\"position\":{\"x\":200,\"y\":10}},{\"id\":\"d2\",\"type\":\"Dff\",\"bits\":1,\"label\":\"d2\",\"position\":{\"x\":300,\"y\":10}},{\"id\":\"out_o\",\"type\":\"Output\",\"bits\":1,\"net\":\"o\",\"label\":\"o\",\"order\":1,\"position\":{\"x\":400,\"y\":10}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"d1\",\"port\":\"in\"},\"netname\":\"a\"},{\"id\":\"w2\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"d1\",\"port\":\"out\"},\"target\":{\"id\":\"n1\",\"port\":\"in\"},\"netname\":\"q1\"},{\"id\":\"w3\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"n1\",\"port\":\"out\"},\"target\":{\"id\":\"d2\",\"port\":\"in\"},\"netname\":\"n1o\"},{\"id\":\"w4\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"d2\",\"port\":\"out\"},\"target\":{\"id\":\"out_o\",\"port\":\"in\"},\"netname\":\"o\"}]}"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "basis",
+        "caveats",
+        "clockTree",
+        "combinationalLoopPresent",
+        "inputToReg",
+        "ok",
+        "path",
+        "regToReg",
+        "resetTree",
+        "truncated"
+      ],
+      "note": "P1-3（2026-11-06，设计稿 §3.4）：时序结构近似 ⛔ 签核——内核 graphTiming.ts × 镜像 graph_timing_shape_reply；两翼同种子（reg_chain.djs 两级寄存器链＝成功支四分量齐；流水线/环案/无 reg 案在 graphTimingFixtures 里钉）"
     }
   ],
   "extras": [

@@ -165,6 +165,8 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     ['graph.hierarchy', { path: 'demo/mini.djs' }],
     // P1-2b：graph.impact——mini.djs 的 in_a 有 out 端口（成功支；非 Subcircuit⇒affectedFiles 键缺席）
     ['graph.impact', { path: 'demo/mini.djs', target: { cell: 'in_a' } }],
+    // P1-3：graph.timingShape——mini.djs 无 Dff（四分量全在场、maxLevels 0＝成功支）
+    ['graph.timingShape', { path: 'demo/mini.djs' }],
     // N2（2026-11-04）：只读幂等——直接真打一枪（回包五键⇔契约 returns；信号 'adder' 在 seed 的 top.v 里）
     ['res.searchProject', { query: 'adder' }],
     ['fs.copyPath', { uri: 'D:/p/top.v' }],

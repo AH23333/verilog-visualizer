@@ -1,0 +1,227 @@
+{
+  "why": "graph.timingShape（P1-3·时序结构近似 ⛔ 签核，设计稿 §3.4）内核的成对判据（正本＝shared/graphTiming.ts，镜像＝src-tauri/src/protocol.rs 的 graph_timing_shape_reply）：vitest（tests/unit/graphTiming.test.ts）与 cargo（graph_timing_shape_fixture_parity）各吃一遍。黄金 .djs＝timing_pipeline.djs（3 级流水线，级间 2/4/1 级组合＋clk 扇出 3）＋loop_and.djs（环⇒maxLevels null）＋half_adder.djs（无 reg＝0 级）。期望值 TS 正本现跑生成＝钉现行语义。",
+  "cases": [
+    {
+      "name": "三级流水线全量：inputToReg 2 级／regToReg 4 级 pairs=2／clk 扇出 3／reset 恒空",
+      "tool": "graph.timingShape",
+      "file": "timing_pipeline.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "timing_pipeline.djs",
+        "combinationalLoopPresent": false,
+        "inputToReg": {
+          "maxLevels": 2,
+          "worst": [
+            {
+              "from": {
+                "cell": "in_a",
+                "port": "out"
+              },
+              "to": {
+                "cell": "d1",
+                "port": "in"
+              },
+              "levels": 2
+            }
+          ],
+          "histogram": [
+            {
+              "levels": 2,
+              "count": 1
+            }
+          ]
+        },
+        "regToReg": {
+          "maxLevels": 4,
+          "worst": [
+            {
+              "from": {
+                "cell": "d1",
+                "port": "out"
+              },
+              "to": {
+                "cell": "d2",
+                "port": "in"
+              },
+              "levels": 4
+            },
+            {
+              "from": {
+                "cell": "d2",
+                "port": "out"
+              },
+              "to": {
+                "cell": "d3",
+                "port": "in"
+              },
+              "levels": 1
+            }
+          ],
+          "pairs": 2
+        },
+        "clockTree": {
+          "nets": [
+            {
+              "net": "clk",
+              "fanout": 3,
+              "reaches": {
+                "dff": 3,
+                "memory": 0,
+                "fsm": 0
+              }
+            }
+          ]
+        },
+        "resetTree": {
+          "nets": []
+        },
+        "truncated": false,
+        "basis": {
+          "path": "timing_pipeline.djs",
+          "bytes": 2587,
+          "parser": "graph.read+timing/1"
+        },
+        "caveats": [
+          "levels＝组合单元级数（每颗门/选择器/算术器与 Subcircuit 黑盒各计 1，布线/位扩展计 0——本词表里布线件（BusSlice/BusGroup 等）没有穿越边＝天然 0 级；Memory/FSM 在 .djs 里是 Subcircuit/词表外，它们的时钟/复位端口不在本词表射程），不含延迟、不含线阻、不含工艺——是结构形状不是时序签核；真实时序请走 STA 工具",
+          "固定浅展开：Subcircuit 按黑盒计 1 级（不穿透内层——内层明细逐层各打本工具）",
+          "resetTree：词表内 Dff 只有 clk（无 arst/srst 端口）⇒复位树恒空——异步/同步复位在 .djs 词表里还没有脸"
+        ]
+      }
+    },
+    {
+      "name": "流水线 include 子集 [clockTree,resetTree]：只两键在场",
+      "tool": "graph.timingShape",
+      "file": "timing_pipeline.djs",
+      "args": {
+        "include": [
+          "clockTree",
+          "resetTree"
+        ]
+      },
+      "expect": {
+        "ok": true,
+        "path": "timing_pipeline.djs",
+        "combinationalLoopPresent": false,
+        "clockTree": {
+          "nets": [
+            {
+              "net": "clk",
+              "fanout": 3,
+              "reaches": {
+                "dff": 3,
+                "memory": 0,
+                "fsm": 0
+              }
+            }
+          ]
+        },
+        "resetTree": {
+          "nets": []
+        },
+        "truncated": false,
+        "basis": {
+          "path": "timing_pipeline.djs",
+          "bytes": 2587,
+          "parser": "graph.read+timing/1"
+        },
+        "caveats": [
+          "levels＝组合单元级数（每颗门/选择器/算术器与 Subcircuit 黑盒各计 1，布线/位扩展计 0——本词表里布线件（BusSlice/BusGroup 等）没有穿越边＝天然 0 级；Memory/FSM 在 .djs 里是 Subcircuit/词表外，它们的时钟/复位端口不在本词表射程），不含延迟、不含线阻、不含工艺——是结构形状不是时序签核；真实时序请走 STA 工具",
+          "固定浅展开：Subcircuit 按黑盒计 1 级（不穿透内层——内层明细逐层各打本工具）",
+          "resetTree：词表内 Dff 只有 clk（无 arst/srst 端口）⇒复位树恒空——异步/同步复位在 .djs 词表里还没有脸"
+        ]
+      }
+    },
+    {
+      "name": "环案 loop_and：maxLevels 如实 null＋note；clockTree 照常",
+      "tool": "graph.timingShape",
+      "file": "loop_and.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "loop_and.djs",
+        "combinationalLoopPresent": true,
+        "inputToReg": {
+          "maxLevels": null,
+          "worst": [],
+          "histogram": []
+        },
+        "regToReg": {
+          "maxLevels": null,
+          "worst": [],
+          "pairs": null
+        },
+        "clockTree": {
+          "nets": []
+        },
+        "resetTree": {
+          "nets": []
+        },
+        "note": "组合环在场⇒inputToReg/regToReg 的 maxLevels 如实 null（⛔ 在环上编数）；环的清单走 graph.loops；clockTree/resetTree 不依赖 DAG 照常",
+        "truncated": false,
+        "basis": {
+          "path": "loop_and.djs",
+          "bytes": 912,
+          "parser": "graph.read+timing/1"
+        },
+        "caveats": [
+          "levels＝组合单元级数（每颗门/选择器/算术器与 Subcircuit 黑盒各计 1，布线/位扩展计 0——本词表里布线件（BusSlice/BusGroup 等）没有穿越边＝天然 0 级；Memory/FSM 在 .djs 里是 Subcircuit/词表外，它们的时钟/复位端口不在本词表射程），不含延迟、不含线阻、不含工艺——是结构形状不是时序签核；真实时序请走 STA 工具",
+          "固定浅展开：Subcircuit 按黑盒计 1 级（不穿透内层——内层明细逐层各打本工具）",
+          "resetTree：词表内 Dff 只有 clk（无 arst/srst 端口）⇒复位树恒空——异步/同步复位在 .djs 词表里还没有脸"
+        ]
+      }
+    },
+    {
+      "name": "干净件半加器：无 Dff⇒maxLevels 0（⛔ null——没有 reg 与算不出两回事）",
+      "tool": "graph.timingShape",
+      "file": "half_adder.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "half_adder.djs",
+        "combinationalLoopPresent": false,
+        "inputToReg": {
+          "maxLevels": 0,
+          "worst": [],
+          "histogram": []
+        },
+        "regToReg": {
+          "maxLevels": 0,
+          "worst": [],
+          "pairs": 0
+        },
+        "clockTree": {
+          "nets": []
+        },
+        "resetTree": {
+          "nets": []
+        },
+        "truncated": false,
+        "basis": {
+          "path": "half_adder.djs",
+          "bytes": 1396,
+          "parser": "graph.read+timing/1"
+        },
+        "caveats": [
+          "levels＝组合单元级数（每颗门/选择器/算术器与 Subcircuit 黑盒各计 1，布线/位扩展计 0——本词表里布线件（BusSlice/BusGroup 等）没有穿越边＝天然 0 级；Memory/FSM 在 .djs 里是 Subcircuit/词表外，它们的时钟/复位端口不在本词表射程），不含延迟、不含线阻、不含工艺——是结构形状不是时序签核；真实时序请走 STA 工具",
+          "固定浅展开：Subcircuit 按黑盒计 1 级（不穿透内层——内层明细逐层各打本工具）",
+          "resetTree：词表内 Dff 只有 clk（无 arst/srst 端口）⇒复位树恒空——异步/同步复位在 .djs 词表里还没有脸"
+        ]
+      }
+    },
+    {
+      "name": "反向自证锚：include 词表外⇒BAD_ARGS 点名",
+      "tool": "graph.timingShape",
+      "file": "timing_pipeline.djs",
+      "args": {
+        "include": [
+          "nope"
+        ]
+      },
+      "expect": {
+        "__error": "GraphBadArgs",
+        "__msg": "graph.timingShape 的 include 里 \"nope\" 不在词表（inputToReg/regToReg/clockTree/resetTree）"
+      }
+    }
+  ]
+}

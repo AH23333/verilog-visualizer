@@ -4785,6 +4785,190 @@ pub(crate) fn affected_files_of(celltype: &str, files: &[(String, String)]) -> V
     out
 }
 
+/// `graph.timingShape` 镜像（P1-3·设计稿 §3.4）：时序结构近似（⛔ 签核）。正本＝shared/graphTiming.ts::timingShapeReply；
+/// 本函数逐格镜像（图＝build_comb_graph 同一颗、环判定＝comb_sccs 同一颗、DAG 最长路 Kahn＋递推、
+/// ties 源键小者优先＝确定性与拓扑序无关）。对拍＝graphTimingFixtures.json。
+pub(crate) fn graph_timing_shape_reply(path: &str, bytes: usize, text: &str, args: &Value) -> Result<Value, GraphFail> {
+    const TIMING_INCLUDES: [&str; 4] = ["inputToReg", "regToReg", "clockTree", "resetTree"];
+    const BUDGET: i64 = 20000;   // GRAPH_ANALYSIS_BUDGET（族同尺）
+    let mut wanted: std::collections::HashSet<&str> = TIMING_INCLUDES.iter().cloned().collect();
+    if let Some(iv) = args.get("include") {
+        let arr = match iv.as_array() {
+            Some(a) if a.iter().all(|x| x.is_string()) => a,
+            _ => return Err(GraphFail::BadArgs(format!("graph.timingShape 的 include 要是分量名数组（词表＝{}）", TIMING_INCLUDES.join("/")))),
+        };
+        let bad: Vec<String> = arr.iter().map(|x| x.as_str().unwrap().to_string()).filter(|r| !TIMING_INCLUDES.contains(&r.as_str())).collect();
+        if !bad.is_empty() {
+            return Err(GraphFail::BadArgs(format!("graph.timingShape 的 include 里 {} 不在词表（{}）", bad.iter().map(|b| format!("\"{b}\"")).collect::<Vec<_>>().join(","), TIMING_INCLUDES.join("/"))));
+        }
+        wanted = arr.iter().map(|x| x.as_str().unwrap()).collect();
+    }
+
+    // 固定浅展开（与 graph.paths 同款：Subcircuit 黑盒——内层明细逐层各打；caveats 写明）
+    let reply = graph_read_reply(path, bytes, text, None, None)?;
+    let cells_v = match reply.get("cells").and_then(|c| c.as_array()) {
+        Some(a) => a.clone(),
+        None => return Ok(reply),   // verdict 支透传
+    };
+    let nets_v = reply.get("nets").and_then(|n| n.as_array()).cloned().unwrap_or_default();
+    let type_of = |id: &str| -> String {
+        cells_v.iter().find(|x| gstr(x.get("id")) == id).map(|x| gstr(x.get("type"))).unwrap_or_default()
+    };
+
+    let caveats = vec![
+        "levels＝组合单元级数（每颗门/选择器/算术器与 Subcircuit 黑盒各计 1，布线/位扩展计 0——本词表里布线件（BusSlice/BusGroup 等）没有穿越边＝天然 0 级；Memory/FSM 在 .djs 里是 Subcircuit/词表外，它们的时钟/复位端口不在本词表射程），不含延迟、不含线阻、不含工艺——是结构形状不是时序签核；真实时序请走 STA 工具".to_string(),
+        "固定浅展开：Subcircuit 按黑盒计 1 级（不穿透内层——内层明细逐层各打本工具）".to_string(),
+        "resetTree：词表内 Dff 只有 clk（无 arst/srst 端口）⇒复位树恒空——异步/同步复位在 .djs 词表里还没有脸".to_string(),
+    ];
+
+    let cg = build_comb_graph(&cells_v, &nets_v);
+    let loop_present = !comb_sccs(&cg).is_empty();
+
+    let is_pure_source = |t: &str| matches!(t, "Input" | "Clock" | "Constant");
+    let mut pure_sources: Vec<String> = Vec::new();
+    let mut reg_sources: Vec<String> = Vec::new();
+    let mut sink_keys: Vec<String> = Vec::new();
+    for c in &cells_v {
+        let id = gstr(c.get("id"));
+        let ty = gstr(c.get("type"));
+        if is_pure_source(&ty) { pure_sources.push(format!("{id}::out")); }
+        if ty == "Dff" {
+            reg_sources.push(format!("{id}::out"));
+            sink_keys.push(format!("{id}::in"));
+        }
+    }
+
+    // DAG 最长路（Kahn 拓扑＋递推；级数＝via=="cell" 计 1）。调用方保证无环。
+    fn dag_longest(cg: &CombG, sources: &[String]) -> (std::collections::HashMap<String, i64>, std::collections::HashMap<String, String>) {
+        let mut indeg: std::collections::HashMap<usize, i64> = std::collections::HashMap::new();
+        for (i, (_, outs)) in cg.adj.iter().enumerate() {
+            indeg.entry(i).or_insert(0);
+            for (to, _) in outs { *indeg.entry(cg.idx[to]).or_insert(0) += 1; }
+        }
+        let mut dist: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+        let mut src_of: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+        for s in sources { dist.insert(s.clone(), 0); src_of.insert(s.clone(), s.clone()); }
+        let mut q: std::collections::VecDeque<usize> = std::collections::VecDeque::new();
+        for (i, d) in &indeg { if *d == 0 { q.push_back(*i); } }
+        let mut visited = 0i64;
+        while let Some(u) = q.pop_front() {
+            visited += 1;
+            if visited > BUDGET { break; }   // 撞帽＝本轮 DP 截（⛔ 静默——truncated 由族预算尺管）
+            let du = match dist.get(&cg.adj[u].0) { Some(d) => *d, None => continue };
+            for (to, via) in &cg.adj[u].1 {
+                let cand = du + if *via == "cell" { 1 } else { 0 };
+                let cur = dist.get(to).cloned();
+                let src_u = src_of.get(&cg.adj[u].0).cloned().unwrap_or_else(|| cg.adj[u].0.clone());
+                let better = match &cur {
+                    None => true,
+                    Some(c) if cand > *c => true,
+                    Some(c0) if cand == *c0 => src_u < src_of.get(to).cloned().unwrap_or_default(),
+                    _ => false,
+                };
+                if better {
+                    dist.insert(to.clone(), cand);
+                    src_of.insert(to.clone(), src_u);
+                }
+                let wi = cg.idx[to];
+                let d = indeg.get(&wi).cloned().unwrap_or(0) - 1;
+                indeg.insert(wi, d);
+                if d == 0 { q.push_back(wi); }
+            }
+        }
+        (dist, src_of)
+    }
+
+    // 逐源 BFS 可达对数（regToReg pairs）；预算撞帽＝None（如实「数不过来」⛔ 编）
+    fn reachable_pairs(cg: &CombG, sources: &[String], sinks: &std::collections::HashSet<String>) -> Option<i64> {
+        let mut budget: i64 = BUDGET;
+        let mut pairs = 0i64;
+        for s in sources {
+            let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+            seen.insert(s.clone());
+            let mut q: std::collections::VecDeque<String> = std::collections::VecDeque::new();
+            q.push_back(s.clone());
+            while let Some(u) = q.pop_front() {
+                budget -= 1;
+                if budget < 0 { return None; }
+                if let Some(ui) = cg.idx.get(&u) {
+                    for (to, _) in &cg.adj[*ui].1 {
+                        if seen.insert(to.clone()) { q.push_back(to.clone()); }
+                    }
+                }
+            }
+            for t in sinks { if seen.contains(t) { pairs += 1; } }
+        }
+        Some(pairs)
+    }
+
+    let split_key = |k: &str| -> Value {
+        let mut it = k.splitn(2, "::");
+        json!({"cell": it.next().unwrap_or(""), "port": it.next().unwrap_or("")})
+    };
+    let section_of = |sources: &[String]| -> Value {
+        let (dist, src_of) = dag_longest(&cg, sources);
+        let mut rows: Vec<(String, i64)> = Vec::new();   // (汇键, levels)
+        for h in &sink_keys {
+            if let Some(d) = dist.get(h) { rows.push((h.clone(), *d)); }
+        }
+        // worst 排序：级数降序 → from 键升 → to 键升（与 TS 同尺）
+        let mut worst_rows: Vec<(String, i64)> = rows.clone();
+        worst_rows.sort_by(|a, b| b.1.cmp(&a.1)
+            .then_with(|| src_of.get(&a.0).cloned().unwrap_or_default().cmp(&src_of.get(&b.0).cloned().unwrap_or_default()))
+            .then_with(|| a.0.cmp(&b.0)));
+        let mut histo: std::collections::BTreeMap<i64, i64> = std::collections::BTreeMap::new();
+        for (_, d) in &rows { *histo.entry(*d).or_insert(0) += 1; }
+        let worst: Vec<Value> = worst_rows.iter().take(3).map(|(h, d)| json!({"from": split_key(src_of.get(h).cloned().unwrap_or_else(|| h.clone()).as_str()), "to": split_key(h), "levels": d})).collect();
+        let histogram: Vec<Value> = histo.iter().map(|(l, c)| json!({"levels": l, "count": c})).collect();
+        let max_levels = worst_rows.first().map(|r| r.1).unwrap_or(0);
+        json!({"maxLevels": max_levels, "worst": worst, "histogram": histogram, "__worstLen": worst_rows.len()})
+    };
+
+    let mut out = json!({ "ok": true, "path": path, "combinationalLoopPresent": loop_present });
+    let mut truncated = false;
+    if wanted.contains("inputToReg") {
+        out["inputToReg"] = if loop_present {
+            json!({"maxLevels": Value::Null, "worst": [], "histogram": []})
+        } else {
+            let s = section_of(&pure_sources);
+            json!({"maxLevels": s["maxLevels"], "worst": s["worst"], "histogram": s["histogram"]})
+        };
+    }
+    if wanted.contains("regToReg") {
+        if loop_present {
+            out["regToReg"] = json!({"maxLevels": Value::Null, "worst": [], "pairs": Value::Null});
+        } else {
+            let s = section_of(&reg_sources);
+            let sink_set: std::collections::HashSet<String> = sink_keys.iter().cloned().collect();
+            let pairs = reachable_pairs(&cg, &reg_sources, &sink_set);
+            if pairs.is_none() { truncated = true; }   // 预算撞帽＝pairs 如实 null＋truncated（⛔ 编数）
+            out["regToReg"] = json!({"maxLevels": s["maxLevels"], "worst": s["worst"], "pairs": pairs});
+        }
+    }
+    // 时钟/复位树：net 级直算（一 net 一树）；不依赖 DAG（有环也照跑）
+    let tree_for = |port: &str| -> Value {
+        let mut rows: Vec<Value> = Vec::new();
+        for n in &nets_v {
+            let hits = n.get("members").and_then(|v| v.as_array()).cloned().unwrap_or_default()
+                .iter().filter(|m| gstr(m.get("port")) == port && type_of(&gstr(m.get("cell"))) == "Dff").count();
+            if hits == 0 { continue; }
+            rows.push(json!({"net": gstr(n.get("name")), "fanout": hits, "reaches": {"dff": hits, "memory": 0, "fsm": 0}}));
+        }
+        rows.sort_by(|a, b| a["net"].as_str().unwrap_or("").cmp(b["net"].as_str().unwrap_or("")));
+        json!({"nets": rows})
+    };
+    if wanted.contains("clockTree") { out["clockTree"] = tree_for("clk"); }
+    if wanted.contains("resetTree") { out["resetTree"] = tree_for("arst"); }
+
+    if loop_present {
+        out["note"] = json!("组合环在场⇒inputToReg/regToReg 的 maxLevels 如实 null（⛔ 在环上编数）；环的清单走 graph.loops；clockTree/resetTree 不依赖 DAG 照常");
+    }
+    out["truncated"] = json!(truncated);
+    out["basis"] = json!({"path": path, "bytes": bytes, "parser": "graph.read+timing/1"});
+    out["caveats"] = json!(caveats);
+    Ok(out)
+}
+
 /// `shared/compileClosure.normalizeRel` 镜像：`a/./b`、`a/../b`、反斜杠 → 干净的 '/' 相对名。
 fn normalize_rel(p: &str) -> String {
     let mut out: Vec<&str> = Vec::new();
@@ -10123,11 +10307,41 @@ mod materialize_tests {
         }
     }
 
+    /// P1-3：graph.timingShape 的成对判据——同一份 shared/graphTimingFixtures.json（TS 正本现跑生成），
+    /// 与 vitest graphTiming.test.ts 各吃一遍。与上面那颗同构，另册（DAG 最长路＋树直算）。
+    #[test]
+    fn graph_timing_shape_fixture_parity() {
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let fx: Value = serde_json::from_str(&fs::read_to_string(base.join("shared/graphTimingFixtures.json"))
+            .expect("读不到 shared/graphTimingFixtures.json（改路径要同步改这里）")).expect("graphTimingFixtures.json ⛔ 是合法 json");
+        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+        assert!(cases.len() >= 5, "夹具一颗都没有＝这臂空跑");
+        for c in cases {
+            let name = c["name"].as_str().unwrap_or("?");
+            let tool = c["tool"].as_str().unwrap_or("");
+            assert_eq!(tool, "graph.timingShape", "{name}：本册只收 graph.timingShape");
+            let file = c["file"].as_str().unwrap();
+            let dir = if base.join("tests/golden/graph-analysis").join(file).exists() { "graph-analysis" } else { "graph-read" };
+            let raw = fs::read(base.join("tests/golden").join(dir).join(file))
+                .unwrap_or_else(|_| panic!("黄金档 {file} 读不到 · {name}"));
+            let text = String::from_utf8_lossy(&raw);
+            let got = graph_timing_shape_reply(file, raw.len(), &text, &c["args"]);
+            if let Some(err_name) = c["expect"].get("__error").and_then(|v| v.as_str()) {
+                match got {
+                    Err(GraphFail::BadArgs(m)) => assert_eq!(err_name, "GraphBadArgs", "{name}：拒单侧该抛 BadArgs（{m}）"),
+                    other => panic!("{name}：夹具说该抛 {err_name}，实际 Ok/别支：{}", serde_json::to_string(&other.ok()).unwrap_or_default().chars().take(120).collect::<String>()),
+                }
+            } else {
+                let got = got.unwrap_or_else(|e| panic!("{name}：内核抛拒单（夹具案不该有）: {e:?}"));
+                assert_eq!(got, c["expect"], "回包逐格对拍 · {name}（语义漂了＝改一边没改另一边）");
+            }
+        }
+    }
+
     /// `.djs` 支：同目录/根同名打分、已录入（裸键）⛔ 动、前缀键落本层表、有固化才广播。
     #[test]
     fn materialize_djs_branch_scores_and_skips_recorded() {
         let root = temp_root("djs");
-        fs::create_dir_all(root.join("a")).unwrap();
         let doc = json!({ "cells": [
             { "id": "s1", "type": "Subcircuit", "celltype": "Alpha" },
             { "id": "s2", "type": "Subcircuit", "celltype": "Beta" },
