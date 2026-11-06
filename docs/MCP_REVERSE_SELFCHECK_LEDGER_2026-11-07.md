@@ -62,6 +62,7 @@ isOwnUi 豁免审批弹窗后，handler 内这条臂是工程外路径唯一的�
 6. **桌面 describeTool 的 recent 召回窗＝50 ⫦ 扩展壳 200**（mcpserver.rs L3819 `read_audit(root, &Value::Null)` 顺手套了缺省 50，疑非有意——那句注释保的是「日档读法一颗主人」，⛔ 是在选窗）：日档 60 行而目标行全在尾 50 之外时，桌面一颗都召不回、扩展壳召回 5 行＝同一颗账两壳两种「最近」。扩展壳窗 200 召回更全**不动**（行为钉＝mcpBridge E16，`c8d6976`），⛔ 向下对齐；桌面升到 200（`read_audit` 加 limit 实参或带帽调用）＋cargo 格。
 7. **桌面 fs.createFolder 的名字消毒缺段级 trim**（protocol.rs `sanitize_single_name` L6418 只整串 trim ⫦ 扩展壳 examples.ts L72 逐段 `.trim()`）：name「 a / b 」⇒扩展壳落 `a/b`、桌面落 `a / b`＝同一实参两壳两棵树（尾空格目录在 Windows 是脏物，Explorer 难删）。扩展壳不动（行为钉＝mcpBridge E17，`96fa9a4`）；桌面在 `sanitize_single_name` 补逐段 trim＋cargo 格（⚠ 那颗主人还喂 fs.createFile／fs.rename——补全族要同批跑三颗的现格）。
 8. **fs.import 的 destDir 跳目录闸两壳同缺**（E18 族口径不齐：create 族两壳都有 refuse_excluded_dirs／import 族两壳都没有——destDir='dist' 两壳照导＝幽灵档同族）。⛔ 本侧单改（单改＝再造一条分岔）：双壳同批补（扩展壳 `importFromUris` 臂＋桌面 `fs_import_tool` 臂＋两边格），判据复用 `refuse_excluded_dirs`／`assertNotExcludedDirs` 那两颗主人。
+9. **桌面 roles 段（目录层 roles 映射＝R386 三栏族）在扩展壳 rename/move 后失同步**：桌面 `roles_follow_rename`（protocol.rs L6425）是桌面自家半步——扩展壳整份 codebase 无 `roles` 段（角色语义走根表 circuits 名单，G1 随迁已罩）；**混壳使用**同一工程时，桌面写下的 roles 段会被扩展壳的 rename 留成野键（扩展壳 migrate 族⛔ 也⛔ 该认它——格式是桌面私有的）。要设计拍板：扩展壳认桌面段格式补 migrate／或登记为桌面私有段的容差文档（桌面侧对野键的自愈读出）。⛔ 本侧单边动。
 
 ## 五、同批顺带落的修与钉（本扫查直接产物）
 
