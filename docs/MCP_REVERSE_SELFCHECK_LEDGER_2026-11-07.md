@@ -296,3 +296,47 @@ SearchTruncatedReason…）与函数 5（appendSourceText/searchProjectAt/findEn
    这档注释自己当年就写了「⛔ 钉中文措辞」，E20 是把码也改对的那类改法，真机单照账跟上。
 
 真机读数（本机）：13/13 全绿约 1.2s 测试本体（宿主启动另计）；工作区留 `.tmpbuild/real-e2e/` 可翻。
+
+## 十四、序列面＋真机长跑（2026-11-07 调度线第三轮）——`06c5308`＋`155a2ef`＋`2e9037a`
+
+### ① 差分台：单调用 → 写副作用与序列（`06c5308`）
+
+语料新增 4 条操作序列（`seq.file-lifecycle`／`seq.bindings-migration`（G1 随迁账）／`seq.folder-tree`／`seq.meta-rename`）：
+同一宿主顺序跑（状态延续是本意），逐步钉回包锚，**终态比整棵树**（路径＋内容归一＋目录集）。
+新件：`compareSeqState` 纯函数（缺/多/内容差/目录差五族点名到路径）＋基线 `shared/differentialBaseline.seq.json`＋
+桌面翼 `differentialDesktop.seq.json` 对账位（不在场＝判定不了列清单）。
+语料闸两条：**审批族⛔ 进序列**（桩里无人点头串不起来）；每条 ≥3 步。
+自证三箭：纯函数／集成摘文件点名路径／**源码级 vv-toggle55**（fs.delete 摘真删 ⇒ 格八红，恰点名
+`seq.file-lifecycle:多 <root>/life2 (2).v` 与 `seq.bindings-migration:多 <root>/demo/counter.djs` 各一颗该删未删 ⇒ 复原绿）。
+
+**序列面上岗第一天抓的三发（两发是我方的，一发是桩的）**：
+1. **桩保真度债（真修）**：stub `createDirectory` 不造父——`tb/units` 造完 `tb` 在桩里"不在盘"⇒任何 stat 父目录的链
+   （fs.move destDir 在盘判那族）桩上必假 NOT_FOUND。补 `markParents`（对齐真宿主 mkdir -p；writeFile 那条早就有，
+   两颗不对称正是债）。全量回归零伤（他线在途红与既有抖动照旧，无新伤）。
+2. **normWrite 丢斜杠**（我方的）：`<root>x.v`⇒`<root>/x.v`，两基线同批重录。
+3. **快照账时钟面**（设计内真修）：`.vv/snapshots/index.jsonl` 的 `"at":epoch` 每跑必新——内容归一摘 13 位 epoch 与
+   `"at":N` 成 `<ms>`（mtime 关系本身归 真机/桌面两翼，桩内无时钟面，语料 `_序列说明` 登记⛔ 当桩内已罩）。
+
+### ② 同译棘轮往下收一格（`155a2ef`）
+
+前端线 `657560b` 收编 3 颗归扩展形（工程/追加/永久允许，9→6）——我侧照约收名册：注释锚改「收编 3 颗后现读 6」、
+claims 9→6、「首跑量到 9 颗」转**豁免**（历史首跑读数＝证据，与 §十三-③ 互文，⛔ 随名册降改字）。
+剩 6 颗归桌面形（等扩展线同批；名册读数与现场四句逐颗在位）。
+
+### ③ 真机长跑稳定性（`pnpm test:soak`，`2e9037a`）
+
+新 harness：soakSuite（真宿主内逐窗采样 RSS/heap/句柄/资源/定时器＋逐窗 p50/max）＋ soak-launch（曲线逐窗打印＋句柄帽 +50 即红）。
+**三发读数**（全绿零失败枪）：
+
+| 发 | 枪数 | 句柄 | 定时器 | p50 | RSS 形 |
+|---|---|---|---|---|---|
+| 混合 3000 | 9s | 3→4 恒住 | 0 | 4→2ms | +33MB（暖机跳后 +1.5MB/千枪） |
+| 混合 20000 | 52s | 恒 4 | 0 | 2ms 平 | +61MB（heapUsed 锯齿活着、heapTotal 91.6→150.1 跟爬） |
+| sys.ping 单枪 12000 | 18s | 恒 4 | 0 | 1ms 平 | +40MB（同速率 ⇒ 与工具载荷无关） |
+
+**结论**：句柄／定时器／事件监听**零泄漏签名**（首窗 +1 恒住＝一颗长活，此后 19k 枪零增长）；延迟零退化（max≤65ms 全冷启动族）。
+**诚实账**：RSS/heapTotal 缓爬 0.4-1MB/千枪且 heapUsed 地板跟爬（73→95MB/20k）——`sys.ping` 裸枪同速率 ⇒ 归**执行器帧**
+（每枪现读契约/审批折/审计闸那串小对象）的滞留或 V8 碎片，两者此仪器分不开。**移交项**：heap snapshot 对比探针
+（`--expose-gc`＋v8.getHeapSnapshot 逐千枪一颗，看 Retained Size 前三名）——量级小（百万枪级才成气候）但方向是真的。
+附带佐证：未开户工程 `vvReady` 闸 ⇒ 审计零落账、缓冲与 flush timer 零增长（与本读数一致）。
+环境注：`process.getActiveResources()` 在这颗宿主构建上恒空（handles 走 `_getActiveHandles`——读数口径诚实记）。
