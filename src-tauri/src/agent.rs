@@ -106,6 +106,91 @@ pub(crate) fn translate_stream_line(line: &str) -> Vec<Value> {
     }
 }
 
+/// F4（#12）：`[工作现场·随行]` 排版——**镜像 sidecar `formatContextBlock`**（opencode-agent.mjs:491）逐字同形：
+/// focus（当前文件＋选区）→ tree（工程文件清单＋截断注）→ recentChanges；超 12000 字帽截断带注。
+/// claude/aider/mock 臂经这颗吃 context（此前只 opencode 臂吃＝同一份现场两副排版＝必漂）；对拍＝
+/// `tests/unit/contextBlock.test.ts`（JS 正本）× cargo `f4_context_block_mirrors_the_sidecar`（同一串字面两边钉）。
+const CONTEXT_BLOCK_CAP: usize = 12000;
+pub(crate) fn format_context_block(ctx: &Value) -> Option<(String, String)> {
+    if !ctx.is_object() { return None; }
+    let mut lines: Vec<String> = Vec::new();
+    let mut summary: Vec<String> = Vec::new();
+
+    let focus = ctx.get("focus").filter(|f| f.is_object());
+    if let Some(focus) = focus {
+        let path = focus.get("path").and_then(|v| v.as_str()).unwrap_or("");
+        if !path.is_empty() {
+            lines.push(format!("当前文件：{path}"));
+            summary.push(format!("当前文件 {path}"));
+            let sel = focus.get("selection").filter(|s| s.is_object());
+            if let Some(sel) = sel {
+                let text = sel.get("text").and_then(|v| v.as_str()).unwrap_or("");
+                if !text.is_empty() {
+                    let sl = sel.get("startLine").and_then(|v| v.as_f64()).unwrap_or(0.0) as i64;
+                    let el = sel.get("endLine").and_then(|v| v.as_f64()).unwrap_or(0.0) as i64;
+                    lines.push(format!("选中 {sl}–{el} 行："));
+                    lines.push("```".to_string());
+                    lines.push(text.to_string());
+                    if sel.get("truncated").and_then(|v| v.as_bool()).unwrap_or(false) {
+                        lines.push("…（选中正文截断：超 2000 字帽）".to_string());
+                    }
+                    lines.push("```".to_string());
+                    summary.push(format!("选区 {sl}–{el} 行"));
+                }
+            }
+        }
+    }
+
+    let tree = ctx.get("tree").filter(|t| t.is_object());
+    if let Some(tree) = tree {
+        let files: Vec<String> = tree.get("files").and_then(|v| v.as_array()).cloned().unwrap_or_default()
+            .iter().filter_map(|f| f.as_str().filter(|s| !s.is_empty()).map(String::from)).collect();
+        if !files.is_empty() {
+            let why_map = |k: &str| match k { "dirs" => "目录走超帽", "files" => "文件超 200 颗帽", "depth" => "有深过 9 层的目录没进", _ => "帽咬" };
+            let note = if tree.get("truncated").and_then(|v| v.as_bool()).unwrap_or(false) {
+                format!("（截断——{}，只列前 {} 颗）", why_map(tree.get("truncatedBy").and_then(|v| v.as_str()).unwrap_or("")), files.len())
+            } else { String::new() };
+            lines.push(format!("工程文件 {} 颗{}：", files.len(), note));
+            lines.extend(files.iter().cloned());
+            summary.push(format!("工程树 {} 颗", files.len()));
+        }
+    }
+
+    let rc = ctx.get("recentChanges").and_then(|v| v.as_str()).map(|s| s.trim().to_string()).unwrap_or_default();
+    if !rc.is_empty() {
+        lines.push("最近改动（上一轮到这轮之间的净账）：".to_string());
+        lines.push(rc.clone());
+        summary.push(format!("最近改动 {} 行", rc.split('\n').count()));
+    }
+
+    if lines.is_empty() { return None; }
+    let mut block = format!("[工作现场·随行]\n{}", lines.join("\n"));
+    if block.len() > CONTEXT_BLOCK_CAP {
+        block = format!("{}\n…（现场块截断：超 {} 字帽）", &block[..CONTEXT_BLOCK_CAP], CONTEXT_BLOCK_CAP);
+    }
+    Some((block, summary.join("・")))
+}
+
+/// F3（#12）：claude stream-json 的 session_id 捕获——`system`（init）与 `result` 帧带它；
+/// 其余帧型⇒None（⛔ 从 assistant 帧编一颗）。
+pub(crate) fn session_id_of_frame(v: &Value) -> Option<String> {
+    match v.get("type").and_then(|x| x.as_str()) {
+        Some("system") | Some("result") => v.get("session_id").and_then(|x| x.as_str()).filter(|s| !s.is_empty()).map(String::from),
+        _ => None,
+    }
+}
+
+/// F3：--resume 装配——存着上一轮的 sid 才带（首轮⛔ 带）；空串同 None。
+pub(crate) fn resume_args(stored: Option<&str>) -> Vec<String> {
+    match stored {
+        Some(sid) if !sid.is_empty() => vec!["--resume".to_string(), sid.to_string()],
+        _ => Vec::new(),
+    }
+}
+
+/// F3：最近一次 claude 会话的 session_id（进程内一颗槽——桌面单工程单会话链；重启即新链＝如实新开）。
+static LAST_CLAUDE_SESSION: Mutex<Option<String>> = Mutex::new(None);
+
 /// `--permission-mode` 认得的档位（R344 起扩展侧同名名单随其 agent 运行时摘除，这颗＝唯一主人；
 /// 2026-10-22 现读官方 docs/en/permission-modes）。
 pub const PERMISSION_MODES: [&str; 6] = ["default", "acceptEdits", "plan", "auto", "dontAsk", "bypassPermissions"];
@@ -488,6 +573,22 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
         return;
     }
 
+    // F4（#12）：工作现场折进 prompt 尾部（排版＝format_context_block——sidecar formatContextBlock 的镜像，
+    // 同一颗折叠两壳同形）；⚙ 回执上屏念出随行了什么（⛔ 悄悄带数据出屏——sidecar 同款）。
+    // opencode 臂已在上方转调（它的排版归 sidecar 同一颗正本——这里⛔ 再折一遍）。
+    let mut prompt = prompt;
+    let mut context_summary: Option<String> = None;
+    if let Some((block, summary)) = format_context_block(&args.get("context").cloned().unwrap_or(Value::Null)) {
+        prompt = format!("{prompt}\n\n{block}");
+        context_summary = Some(summary);
+    }
+
+    // F3（#12）：会话连续——claude 存着上一轮的 session_id 就 --resume 续（首轮⛔ 带；aider/mock 无此概念）。
+    // 续没续要上屏（↻ 句进 thread 发）——⛔ 悄悄换会话语境。
+    let resume_sid = if matches!(cfg.backend, AgentBackend::Claude) {
+        LAST_CLAUDE_SESSION.lock().unwrap_or_else(|p| p.into_inner()).clone()
+    } else { None };
+
     let (cmd, cmd_args, api_key_env): (String, Vec<String>, Option<String>) = match cfg.backend {
         AgentBackend::Opencode => unreachable!("opencode 臂已在上方分支转调 agent_oc——走不到这里"),
         AgentBackend::Mock => {
@@ -528,6 +629,8 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             }
             // R161：默认接自家 mcp 桥（有闸有账的那批工具，名单与颗数由 `sys.listTools` 现报）；VV_DISABLE_MCP=1 摘桥对比
             a.extend(claude_mcp_args(&app, &cwd));
+            // F3：--resume 续上轮（存着才带——首轮⛔ 带）
+            a.extend(resume_args(resume_sid.as_deref()));
             (
                 executable_for(&AgentBackend::Claude, |k| std::env::var(k).ok()),
                 a,
@@ -575,6 +678,22 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 "text": line,
             }}));
         }
+        // F4：⚙ 回执——现场随行了什么念出来（⛔ 悄悄带数据出屏；sidecar 同款句）
+        if let Some(summary) = &context_summary {
+            let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
+                "sessionId": session_id.clone(),
+                "type": "text",
+                "text": format!("⚙ 现场随行：{summary}\n"),
+            }}));
+        }
+        // F3：↻ 续上轮念出来（⛔ 悄悄换会话语境；sid 只露前 8 位＝可核对不泄密面）
+        if let Some(sid) = &resume_sid {
+            let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
+                "sessionId": session_id.clone(),
+                "type": "text",
+                "text": format!("↻ 续上轮会话（session_id 前 8 位：{}）\n", sid.chars().take(8).collect::<String>()),
+            }}));
+        }
         let mut command = Command::new(&cmd);
         command
             .args(&cmd_args)
@@ -601,6 +720,12 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                             Ok(l) => l,
                             Err(_) => break,
                         };
+                        // F3：捕 session_id（翻译前——翻译层把 system 帧吃掉，sid 只有原始行上有）
+                        if let Ok(v) = serde_json::from_str::<Value>(&line) {
+                            if let Some(found) = session_id_of_frame(&v) {
+                                *LAST_CLAUDE_SESSION.lock().unwrap_or_else(|p| p.into_inner()) = Some(found);
+                            }
+                        }
                         // F1：先过翻译层（assistant→text/tool_use、result→done、aider 文本→text、
                         // 内部帧吃掉、六型直出透传）——done 判定吃**翻译后**的流（翻译产的 done
                         // 让 close 兜底那句不再补＝终态只发一次）。
@@ -682,6 +807,53 @@ mod tests {
         std::fs::remove_file(&file).unwrap();
         assert_eq!(effective_with(None, &root).backend.id(), "mock");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// F3（#12）：session_id 捕获（system.init/result 帧）＋--resume 装配（存着才带）——
+    /// 两轮共享上下文的判定件格；真打两轮归真机（claude 在场才打得通）。
+    #[test]
+    fn f3_session_id_captured_and_resume_assembled() {
+        // 捕获：system.init／result 带 sid；assistant/文本行/无 sid 帧⇒None（⛔ 从别的帧编）
+        assert_eq!(session_id_of_frame(&json!({"type":"system","subtype":"init","session_id":"sess-abc"})), Some("sess-abc".to_string()));
+        assert_eq!(session_id_of_frame(&json!({"type":"result","is_error":false,"session_id":"sess-xyz"})), Some("sess-xyz".to_string()));
+        assert_eq!(session_id_of_frame(&json!({"type":"assistant","message":{"content":[]}})), None, "assistant 帧没有 sid 可捕");
+        assert_eq!(session_id_of_frame(&json!({"type":"system","subtype":"init"})), None, "sid 缺席⇒None（⛔ 编一颗）");
+        assert_eq!(session_id_of_frame(&json!({"type":"system","subtype":"init","session_id":""})), None, "空串＝没捕到");
+        // 装配：存着才带；首轮/空串⇒不带
+        assert_eq!(resume_args(Some("sess-abc")), vec!["--resume".to_string(), "sess-abc".to_string()]);
+        assert_eq!(resume_args(None), Vec::<String>::new(), "首轮⛔ 带 --resume");
+        assert_eq!(resume_args(Some("")), Vec::<String>::new());
+        // 在场钉：装配真接上（claude 臂吃 resume_args）＋run 循环真捕（翻译前——翻译层吃掉 system 帧）
+        // ⚠ 先切 `mod tests` 再 contains（include_str 连本格都吃进来——断言字面量里的串会让 contains 恒真＝钉瞎，名册 411 族）
+        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
+        assert!(src.contains("a.extend(resume_args(resume_sid.as_deref()))"), "claude 臂的 --resume 装配失踪");
+        assert!(src.contains("session_id_of_frame(&v)"), "run 循环的 sid 捕获失踪（翻译层吃掉 system 帧⇒只能翻译前捕）");
+    }
+
+    /// F4（#12）：context→[工作现场·随行] 块＝sidecar formatContextBlock 的镜像——三样例逐字钉
+    /// （同一串字面在 vitest contextBlock.test.ts 钉 JS 正本＝两壳同文对拍）。
+    #[test]
+    fn f4_context_block_mirrors_the_sidecar() {
+        // 样例A（全件：focus＋选区＋树＋最近改动）
+        let a = format_context_block(&json!({
+            "focus": {"path":"top.v","selection":{"startLine":3,"endLine":5,"text":"assign x=1;","truncated":false}},
+            "tree": {"files":["a.v","b.djs"],"truncated":false},
+            "recentChanges": "M a.v"
+        })).expect("全件样例必出块");
+        let want_a = "[工作现场·随行]\n当前文件：top.v\n选中 3–5 行：\n```\nassign x=1;\n```\n工程文件 2 颗：\na.v\nb.djs\n最近改动（上一轮到这轮之间的净账）：\nM a.v";
+        assert_eq!(a.0, want_a, "块逐字（与 JS 正本同文——分家＝两壳两副排版）");
+        assert_eq!(a.1, "当前文件 top.v・选区 3–5 行・工程树 2 颗・最近改动 1 行");
+        // 样例B（树截断注）
+        let b = format_context_block(&json!({"tree":{"files":["x.v"],"truncated":true,"truncatedBy":"files"}})).expect("树样例必出块");
+        assert_eq!(b.0, "[工作现场·随行]\n工程文件 1 颗（截断——文件超 200 颗帽，只列前 1 颗）：\nx.v");
+        assert_eq!(b.1, "工程树 1 颗");
+        // 样例C（空⇒None——没采到现场⛔ 编一块）；null 同 None
+        assert_eq!(format_context_block(&json!({})), None);
+        assert_eq!(format_context_block(&Value::Null), None);
+        // 在场钉：折进 prompt 尾部＋⚙ 回执上屏（同切测试段——⛔ 把自己数进去）
+        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
+        assert!(src.contains("prompt = format!(\"{prompt}\\n\\n{block}\")"), "现场块没拼进 prompt 尾部");
+        assert!(src.contains("⚙ 现场随行："), "⚙ 回执句失踪（随行要念出来——⛔ 悄悄带数据出屏）");
     }
 
     /// F1（P2-1）：stream-json 翻译层的六族格＋护栏三格。样例流逐行喂 translate_stream_line，
