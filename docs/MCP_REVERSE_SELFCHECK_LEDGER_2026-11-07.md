@@ -57,6 +57,7 @@ isOwnUi 豁免审批弹窗后，handler 内这条臂是工程外路径唯一的�
 4. **sys.selfCheck 嵌套层对账**：twoShellReplyFaces 只比顶层键集——`audit` 段共有键（date/exists/total/byVerdict/denials）与 `denials` 行内 7 键（ts/ref/verdict/subject/channel/note/traceId，现读两壳逐字同）无人对账；扩展壳 audit 段多 ready/pending/lost/lastError 四颗＝已声明分歧（缓冲落盘族，桌面无此机制）✓ 在册。**扩展壳侧基准已钉**（mcpBridge E12：顶层 12 键／audit 段 9 键／denials 行 7 键／drift 2 键／caller 3 键，`e4f8ca5`）；桌面翼键集仍要 cargo 真量（借 rpcReplyFaces 的 deskNested 机制或 variants）。
 5. **桌面 selfCheck 的 verdict 折法缺 `lost>0` 维**（mcpserver.rs L3919-3920）：丢账>0 仍 ready＝R184「把丢了说成没事」在桌面侧没进 verdict（扩展壳侧含此维 ✓ 方向已对）。桌面补 `|| lost > 0`＋cargo 格。另：`!exists`（桌面）⇔ `!ch.ready`（扩展壳）同维 ✓；扩展壳缓冲族的「日档不在」不进 verdict＝合理差异（还没 flush＝正常），⛔ 对齐。
 6. **桌面 describeTool 的 recent 召回窗＝50 ⫦ 扩展壳 200**（mcpserver.rs L3819 `read_audit(root, &Value::Null)` 顺手套了缺省 50，疑非有意——那句注释保的是「日档读法一颗主人」，⛔ 是在选窗）：日档 60 行而目标行全在尾 50 之外时，桌面一颗都召不回、扩展壳召回 5 行＝同一颗账两壳两种「最近」。扩展壳窗 200 召回更全**不动**（行为钉＝mcpBridge E16，`c8d6976`），⛔ 向下对齐；桌面升到 200（`read_audit` 加 limit 实参或带帽调用）＋cargo 格。
+7. **桌面 fs.createFolder 的名字消毒缺段级 trim**（protocol.rs `sanitize_single_name` L6418 只整串 trim ⫦ 扩展壳 examples.ts L72 逐段 `.trim()`）：name「 a / b 」⇒扩展壳落 `a/b`、桌面落 `a / b`＝同一实参两壳两棵树（尾空格目录在 Windows 是脏物，Explorer 难删）。扩展壳不动（行为钉＝mcpBridge E17，`96fa9a4`）；桌面在 `sanitize_single_name` 补逐段 trim＋cargo 格（⚠ 那颗主人还喂 fs.createFile／fs.rename——补全族要同批跑三颗的现格）。
 
 ## 五、同批顺带落的修与钉（本扫查直接产物）
 
