@@ -486,6 +486,20 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     // ③ 正常名照旧（不裁不需要裁的）
     expect(argUri('top.v', root).fsPath.replace(/\\/g, '/')).toContain('/top.v');
   });
+  it('E7 丢账进 verdict（R184 方向钉）：日档滚动超帽⇒lost>0⇒selfCheck 必报 attention＋findings 念丢账（丢了说成没事＝R184 复发；桌面侧缺此维＝台账移交第 5 件）', async () => {
+    vscode.seedText('D:/p/.vv/keep.txt', 'x');   // .vv 开户
+    // 滚动帽造丢账（⛔ failWrites 写炸——写炸＝缓冲回挂⛔ 记 lost，apiAudit L182 注释：「行还在缓冲里就没丢」；
+    // 日档帽 500→裁 400 是真丢的一条）：501 行进账 ⇒ flush 滚动裁 ⇒ lost>0
+    const { auditToolCall, flushAudit } = await import('../../extension/src/apiAudit');
+    for (let i = 0; i < 501; i++) auditToolCall(ctx() as never, { ref: 'sys.listTools', subject: 'agent', verdict: 'auto', ms: 0.1, args: {}, traceId: `e7${String(i).padStart(4, '0')}aa` });
+    await new Promise((r) => setTimeout(r, 10));   // fire-and-forget 的 vvReady 先落
+    await flushAudit(ctx() as never);
+    const r = await line({ id: 71, tool: 'sys.selfCheck', args: {} });
+    expect(r.ok, `selfCheck 没走通：${JSON.stringify(r).slice(0, 200)}`).toBe(true);
+    expect(r.result?.audit?.lost, '滚动裁了行而 lost 没数＝丢了连数都没有').toBeGreaterThan(0);
+    expect(r.result?.verdict, '丢着账还报 ready＝R184 复发（把丢了说成没事）').toBe('attention');
+    expect((r.result?.findings ?? []).join('\n'), 'findings 没念丢账').toContain('丢账');
+  });
 });
 
 describe('R267／#184：发进包里的那颗桥，对"读不懂的一行"必须说话（旧形＝catch{continue}・客户端干等到自己的超时）', () => {
