@@ -1,0 +1,99 @@
+{
+ "seq.file-lifecycle": {
+  "files": {
+   "<root>/.vv/snapshots/1/life2 (2).v": "module life (\n    // input  a,\n    // output y\n);\n\nendmodule\n",
+   "<root>/.vv/snapshots/index.jsonl": "{\"seq\":1,\"at\":<ms>,\"rel\":\"life2 (2).v\",\"oldBytes\":61,\"newBytes\":0,\"op\":\"delete\"}\n",
+   "<root>/adder.v": "module adder; endmodule\n",
+   "<root>/demo/bad.djs": "{\"cells\":[",
+   "<root>/demo/mini.djs": "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"out_o\",\"type\":\"Output\",\"bits\":1,\"net\":\"o\",\"order\":1,\"position\":{\"x\":200,\"y\":10}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"out_o\",\"port\":\"in\"},\"netname\":\"a\"}]}",
+   "<root>/demo/x.djs": "{\"cells\":[]}",
+   "<root>/life2.v": "module life (\n    // input  a,\n    // output y\n);\n\nendmodule\n",
+   "<root>/note.md": "# note\n",
+   "<root>/top.v": "module top; adder a1(); endmodule\n"
+  },
+  "dirs": [
+   "/",
+   "/d:",
+   "<root>",
+   "<root>/.vv",
+   "<root>/.vv/snapshots",
+   "<root>/.vv/snapshots/1",
+   "<root>/demo"
+  ]
+ },
+ "seq.bindings-migration": {
+  "files": {
+   "<root>/.verilogviz.json": "{\n  \"circuits\": [],\n  \"bindings\": {}\n}\n",
+   "<root>/.vv/snapshots/1/.verilogviz.json": "{\n  \"circuits\": [],\n  \"bindings\": {\n    \"counter\": \"parts/counter.djs\"\n  }\n}\n",
+   "<root>/.vv/snapshots/2/demo/counter.djs": "{\"cells\":[]}",
+   "<root>/.vv/snapshots/3/.verilogviz.json": "{\n  \"circuits\": [],\n  \"bindings\": {\n    \"counter\": \"demo/counter.djs\"\n  }\n}\n",
+   "<root>/.vv/snapshots/index.jsonl": "{\"seq\":1,\"at\":<ms>,\"rel\":\".verilogviz.json\",\"oldBytes\":77,\"newBytes\":76}\n{\"seq\":2,\"at\":<ms>,\"rel\":\"demo/counter.djs\",\"oldBytes\":12,\"newBytes\":0,\"op\":\"delete\"}\n{\"seq\":3,\"at\":<ms>,\"rel\":\".verilogviz.json\",\"oldBytes\":76,\"newBytes\":39}\n",
+   "<root>/adder.v": "module adder; endmodule\n",
+   "<root>/demo/bad.djs": "{\"cells\":[",
+   "<root>/demo/mini.djs": "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"out_o\",\"type\":\"Output\",\"bits\":1,\"net\":\"o\",\"order\":1,\"position\":{\"x\":200,\"y\":10}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"out_o\",\"port\":\"in\"},\"netname\":\"a\"}]}",
+   "<root>/demo/x.djs": "{\"cells\":[]}",
+   "<root>/note.md": "# note\n",
+   "<root>/top.v": "module top; adder a1(); endmodule\n"
+  },
+  "dirs": [
+   "/",
+   "/d:",
+   "<root>",
+   "<root>/.vv",
+   "<root>/.vv/snapshots",
+   "<root>/.vv/snapshots/1",
+   "<root>/.vv/snapshots/2",
+   "<root>/.vv/snapshots/2/demo",
+   "<root>/.vv/snapshots/3",
+   "<root>/demo",
+   "<root>/parts"
+  ]
+ },
+ "seq.folder-tree": {
+  "files": {
+   "<root>/.vv/snapshots/index.jsonl": "{\"seq\":1,\"at\":<ms>,\"rel\":\"tb/units/\",\"dir\":true,\"op\":\"delete\"}\n",
+   "<root>/adder.v": "module adder; endmodule\n",
+   "<root>/demo/bad.djs": "{\"cells\":[",
+   "<root>/demo/mini.djs": "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"out_o\",\"type\":\"Output\",\"bits\":1,\"net\":\"o\",\"order\":1,\"position\":{\"x\":200,\"y\":10}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"out_o\",\"port\":\"in\"},\"netname\":\"a\"}]}",
+   "<root>/demo/x.djs": "{\"cells\":[]}",
+   "<root>/note.md": "# note\n",
+   "<root>/tb 副本/adder2.v": "module tb_units_adder2 (\n    // input  a,\n    // output y\n);\n\nendmodule\n",
+   "<root>/tb/adder2.v": "module tb_units_adder2 (\n    // input  a,\n    // output y\n);\n\nendmodule\n",
+   "<root>/top.v": "module top; adder a1(); endmodule\n"
+  },
+  "dirs": [
+   "/",
+   "/d:",
+   "<root>",
+   "<root>/.vv",
+   "<root>/.vv/snapshots",
+   "<root>/.vv/snapshots/1",
+   "<root>/demo",
+   "<root>/tb",
+   "<root>/tb 副本",
+   "<root>/tb 副本/units"
+  ]
+ },
+ "seq.meta-rename": {
+  "files": {
+   "<root>/.verilogviz.json": "{\n  \"circuits\": [],\n  \"bindings\": {\n    \"top2.v::adder\": \"adder.v\"\n  }\n}\n",
+   "<root>/.vv/snapshots/1/.verilogviz.json": "{\n  \"circuits\": [],\n  \"bindings\": {\n    \"top.v::adder\": \"adder.v\"\n  }\n}\n",
+   "<root>/.vv/snapshots/index.jsonl": "{\"seq\":1,\"at\":<ms>,\"rel\":\".verilogviz.json\",\"oldBytes\":72,\"newBytes\":73}\n",
+   "<root>/adder.v": "module adder; endmodule\n",
+   "<root>/demo/bad.djs": "{\"cells\":[",
+   "<root>/demo/mini.djs": "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"out_o\",\"type\":\"Output\",\"bits\":1,\"net\":\"o\",\"order\":1,\"position\":{\"x\":200,\"y\":10}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"out_o\",\"port\":\"in\"},\"netname\":\"a\"}]}",
+   "<root>/demo/x.djs": "{\"cells\":[]}",
+   "<root>/note.md": "# note\n",
+   "<root>/top2.v": "module top; adder a1(); endmodule\n"
+  },
+  "dirs": [
+   "/",
+   "/d:",
+   "<root>",
+   "<root>/.vv",
+   "<root>/.vv/snapshots",
+   "<root>/.vv/snapshots/1",
+   "<root>/demo"
+  ]
+ }
+}

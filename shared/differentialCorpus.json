@@ -142,5 +142,53 @@
     { "id": "fs.createFolder.disaster", "tool": "fs.createFolder", "args": { "dir": "D:/", "name": "x" }, "expect": { "ok": false, "code": "BAD_ARGS" } },
     { "id": "fs.writeTextFile.outside-ask", "tool": "fs.writeTextFile", "args": { "uri": "D:/other/note.md", "content": "x" }, "expect": { "ok": false, "code": "NOT_APPROVED" } },
     { "id": "fs.duplicateFile.outside-ask", "tool": "fs.duplicateFile", "args": { "uri": "D:/other/note.md" }, "expect": { "ok": false, "code": "NOT_APPROVED" } }
+  ],
+  "_序列说明": "操作序列语料（2026-11-07 调度线扩面）：单调用看回包永远看不出的那族＝**状态**——一串操作后盘上该剩什么。每条序列在同一宿主里顺序跑（案间状态延续是本意），逐步钉回包锚（ok/code），终态比**整棵树**（路径＋内容逐字＋目录集）。基线＝shared/differentialBaseline.seq.json（VV_DIFF_UPDATE 重录）；桌面翼＝Rust 线跑同一序列出 differentialDesktop.seq.json（移交）。⚠ 序列里⛔ 放审批族（writeTextFile/appendTextFile/sys.exec/user.install/uninstall——桩里无人点头，串不起来）；⛔ 放 fs.import（他线跳目录闸在途）。mtime 关系＝桩内无时钟面，归真机/桌面两翼（登记，⛔ 当桩内已罩）。",
+  "sequences": [
+    {
+      "id": "seq.file-lifecycle",
+      "steps": [
+        { "tool": "fs.createFile", "args": { "name": "life.v" }, "expect": { "ok": true } },
+        { "tool": "fs.rename", "args": { "uri": "life.v", "newName": "life2.v" }, "expect": { "ok": true } },
+        { "tool": "fs.duplicateFile", "args": { "uri": "life2.v" }, "expect": { "ok": true } },
+        { "tool": "res.readProjectFile", "args": { "path": "life2 (2).v" }, "expect": { "ok": true } },
+        { "tool": "fs.delete", "args": { "uri": "life2 (2).v" }, "expect": { "ok": true } },
+        { "tool": "res.readProjectFile", "args": { "path": "life2 (2).v" }, "expect": { "ok": false, "code": "NOT_FOUND" } },
+        { "tool": "res.readProjectFile", "args": { "path": "life2.v" }, "expect": { "ok": true } }
+      ]
+    },
+    {
+      "id": "seq.bindings-migration",
+      "seed": [{ "rel": "parts/counter.djs", "text": "{\"cells\":[]}" }],
+      "steps": [
+        { "tool": "bindings.set", "args": { "celltype": "counter", "part": "parts/counter.djs" }, "expect": { "ok": true } },
+        { "tool": "bindings.get", "args": { "doc": "top.v" }, "expect": { "ok": true } },
+        { "tool": "fs.move", "args": { "src": "parts/counter.djs", "destDir": "demo" }, "expect": { "ok": true } },
+        { "tool": "bindings.get", "args": { "doc": "top.v" }, "expect": { "ok": true } },
+        { "tool": "fs.delete", "args": { "uri": "demo/counter.djs" }, "expect": { "ok": true } },
+        { "tool": "bindings.get", "args": { "doc": "top.v" }, "expect": { "ok": true } }
+      ]
+    },
+    {
+      "id": "seq.folder-tree",
+      "steps": [
+        { "tool": "fs.createFolder", "args": { "name": "tb/units" }, "expect": { "ok": true } },
+        { "tool": "fs.createFile", "args": { "name": "tb/units/adder2.v" }, "expect": { "ok": true } },
+        { "tool": "fs.move", "args": { "src": "tb/units/adder2.v", "destDir": "tb" }, "expect": { "ok": true } },
+        { "tool": "fs.duplicateFolder", "args": { "uri": "tb" }, "expect": { "ok": true } },
+        { "tool": "fs.delete", "args": { "uri": "tb/units" }, "expect": { "ok": true } },
+        { "tool": "res.listProject", "args": {}, "expect": { "ok": true } }
+      ]
+    },
+    {
+      "id": "seq.meta-rename",
+      "steps": [
+        { "tool": "host.setDocBindings", "args": { "docName": "top.v", "bindings": { "adder": "adder.v" } }, "expect": { "ok": true } },
+        { "tool": "res.readBindingTables", "args": {}, "expect": { "ok": true } },
+        { "tool": "fs.rename", "args": { "uri": "top.v", "newName": "top2.v" }, "expect": { "ok": true } },
+        { "tool": "res.readBindingTables", "args": {}, "expect": { "ok": true } },
+        { "tool": "bindings.explain", "args": { "doc": "top2.v", "instance": "a1" }, "expect": { "ok": true } }
+      ]
+    }
   ]
 }

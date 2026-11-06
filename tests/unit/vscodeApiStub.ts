@@ -589,7 +589,9 @@ export const workspace = {
       const blocker = blockedByFile(k);
       if (blocker !== null) return failed(fsError('FileNotADirectory', `ENOTDIR: not a directory, mkdir '${u.path}'（祖先「${blocker}」是文件）`));
       if (state.files.has(k)) return failed(fsError('FileExists', `EEXIST: file already exists, mkdir '${u.path}'`));
-      state.dirs.add(k); return settled(undefined);
+      // 真宿主的 createDirectory 递归造父（mkdir -p 语义）——旧形只登记末段：造完 tb/units 后 tb 在桩里"不在盘"，
+      // 任何先 stat 父目录的链（fs.move 的 destDir 在盘判那一族）在桩上必假 NOT_FOUND（2026-11-07 序列面实锤）。
+      state.dirs.add(k); markParents(k); return settled(undefined);
     },
     delete: (u: Uri, o?: { recursive?: boolean, useTrash?: boolean }): ThenableLike<void> => {
       const k = key(u);

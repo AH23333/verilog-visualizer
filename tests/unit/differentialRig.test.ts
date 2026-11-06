@@ -18,6 +18,7 @@ const DESKTOP_PATH = path.join(ROOT, 'shared', 'differentialDesktop.jsonl');
 const CORPUS = JSON.parse(fs.readFileSync(CORPUS_PATH, 'utf8')) as {
   _豁免: Record<string, string[]>;
   cases: Array<{ id: string; tool: string; args: unknown; seed?: Array<{ rel: string; text: string }>; expect: { ok: boolean; code?: string } }>;
+  sequences?: Array<{ id: string; seed?: Array<{ rel: string; text: string }>; steps: Array<{ tool: string; args: unknown; expect: { ok: boolean; code?: string } }> }>;
 };
 const CONTRACT = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension', 'api', 'vv-api.defaults.json'), 'utf8')) as {
   tools: Record<string, { surfaces?: string[] }>;
@@ -28,10 +29,10 @@ const GLOBAL_HOME = 'C:/Users/x/AppData/Roaming/VV/User/globalStorage/local.veri
 const EXT_DIR = 'D:/vv-studio/vscode/extensions/verilog-visualizer';
 const MINI_DJS = '{"cells":[{"id":"in_a","type":"Input","bits":1,"net":"a","order":0,"position":{"x":10,"y":10}},{"id":"out_o","type":"Output","bits":1,"net":"o","order":1,"position":{"x":200,"y":10}},{"id":"w1","type":"Wire","bits":1,"isLink":true,"source":{"id":"in_a","port":"out"},"target":{"id":"out_o","port":"in"},"netname":"a"}]}';
 
-/** 一案一回的全新宿主（resetModules＋注册三件套＋基础种子＋案内种子）⇒ 案间零串味。
- *  事件面：挂一颗探针 sink 进 dispatch 的广播名册——这一枪里推给活画布的 vvh 事件全落袋
+/** 一案（或一条序列）一副全新宿主：resetModules＋注册四件套＋基础种子＋案内种子⇒ 案间零串味。
+ *  事件面：挂一颗探针 sink 进 dispatch 的广播名册——推给活画布的 vvh 事件全落袋
  *  （bindingsChanged/configChanged 族；命令层的 pushToActiveCanvas 不在工具路射程，归 extensionHost 格）。 */
-async function runCase(c: CORPUS['cases'][number]): Promise<{ reply: Record<string, unknown>; writes: string[]; events: string[] }> {
+async function prepareHost(extraSeeds: Array<{ rel: string; text: string }> = []) {
   vi.resetModules();
   const vscode = await import('vscode') as unknown as Stub;
   vscode.resetMachine({ workspaceFolders: [{ uri: vscode.Uri.file('D:/p'), name: 'p', index: 0 }] });
@@ -54,10 +55,20 @@ async function runCase(c: CORPUS['cases'][number]): Promise<{ reply: Record<stri
   vscode.seedText('D:/p/demo/mini.djs', MINI_DJS);
   vscode.seedText('D:/p/demo/bad.djs', '{"cells":[');
   vscode.seedText('D:/p/note.md', '# note\n');
-  for (const s of c.seed ?? []) vscode.seedText(`D:/p/${s.rel}`, s.text);
-  const { handleMcpLine } = await import('../../extension/src/mcpBridge');
+  for (const s of extraSeeds) vscode.seedText(`D:/p/${s.rel}`, s.text);
   const ctx = { subscriptions: [] as unknown[], extensionUri: vscode.Uri.file(EXT_DIR), globalStorageUri: vscode.Uri.file(GLOBAL_HOME), extensionMode: 1 };
-  const reply = JSON.parse(await handleMcpLine(ctx as never, JSON.stringify({ id: c.id, tool: c.tool, args: c.args }))) as Record<string, unknown>;
+  return { vscode, ctx, dispatch, probe, events };
+}
+
+/** 打一行协议进 handleMcpLine（mcpBridge 与 prepareHost 同一模块代——resetModules 后首次 import 的那代）。 */
+async function fire(ctx: unknown, id: string, tool: string, args: unknown): Promise<Record<string, unknown>> {
+  const { handleMcpLine } = await import('../../extension/src/mcpBridge');
+  return JSON.parse(await handleMcpLine(ctx as never, JSON.stringify({ id, tool, args }))) as Record<string, unknown>;
+}
+
+async function runCase(c: CORPUS['cases'][number]): Promise<{ reply: Record<string, unknown>; writes: string[]; events: string[] }> {
+  const { vscode, ctx, dispatch, probe, events } = await prepareHost(c.seed ?? []);
+  const reply = await fire(ctx, c.id, c.tool, c.args);
   dispatch.unregisterWebviewSink(probe as never);
   return { reply, writes: vscode.state.writeCalls.map((w) => normWrite(w.path)).sort(), events: [...new Set(events)].sort() };
 }
@@ -65,7 +76,8 @@ async function runCase(c: CORPUS['cases'][number]): Promise<{ reply: Record<stri
 /** 写盘副作用归一：工程根→<root>、宿主 GLOBAL_HOME→<home>（两壳家目录不同族，路径逐字比＝必假差）。 */
 function normWrite(p: string): string {
   const low = p.toLowerCase();
-  if (low === '/d:/p' || low.startsWith('/d:/p/')) return `<root>${low.slice(6)}`;
+  if (low === '/d:/p') return '<root>';
+  if (low.startsWith('/d:/p/')) return `<root>/${low.slice(6)}`;
   if (low.includes('/globalstorage/')) return `<home>/${low.split('/globalstorage/')[1]}`;
   return low;
 }
@@ -164,6 +176,69 @@ async function runCorpus(): Promise<WingRow[]> {
 
 const fmt = (ds: Array<{ id: string; field: string }>) => ds.map((d) => `${d.id}:${d.field}`);
 
+/* ==================== 序列面（格八）：一串操作后的盘上总账 ==================== */
+
+interface SeqState { files: Record<string, string>; dirs: string[] }
+interface SeqReport {
+  id: string;
+  steps: Array<{ tool: string; expect: { ok: boolean; code?: string }; ok: boolean; code: string | null; message: string }>;
+  state: SeqState;
+}
+
+/** 终态快照：整棵树（路径归一＋内容归一＋目录集）。
+ *  内容归一只摘时钟面：13 位 epoch 毫秒与 `"at":N`——快照账（.vv/snapshots/index.jsonl）每跑必新，
+ *  不摘＝基线恒假漂移（mtime 关系本身归 真机/桌面两翼——桩内无时钟面，台账 §十三登记）。 */
+function snapshotOf(vscode: Stub): SeqState {
+  const files: Record<string, string> = {};
+  for (const [k, v] of [...vscode.state.files.entries()].sort()) {
+    files[normWrite(k)] = new TextDecoder().decode(v).replace(/\b1\d{12}\b/g, '<ms>').replace(/"at":\s*\d+/g, '"at":<ms>');
+  }
+  return { files, dirs: [...vscode.state.dirs].map((d) => normWrite(d)).sort() };
+}
+
+/** 一条序列在同一宿主里顺序跑（案间状态延续是本意）；逐步录回包锚，终态录整树。 */
+async function runSequence(seq: NonNullable<CORPUS['sequences']>[number]): Promise<SeqReport> {
+  const { vscode, ctx, dispatch, probe } = await prepareHost(seq.seed ?? []);
+  const steps: SeqReport['steps'] = [];
+  for (const [i, s] of seq.steps.entries()) {
+    const reply = await fire(ctx, `${seq.id}#${i}`, s.tool, s.args);
+    steps.push({ tool: s.tool, expect: s.expect, ok: reply.ok === true, code: reply.ok === true ? null : String(reply.code ?? ''), message: String(reply.message ?? '') });
+  }
+  dispatch.unregisterWebviewSink(probe as never);
+  return { id: seq.id, steps, state: snapshotOf(vscode) };
+}
+
+interface SeqStateDiff { missing: string[]; extra: string[]; content: string[]; dirsMissing: string[]; dirsExtra: string[] }
+/** 终态差分（纯函数）：两棵树的差——缺/多/内容差/目录差五族，逐条点名到路径。 */
+function compareSeqState(a: SeqState, b: SeqState): SeqStateDiff {
+  return {
+    missing: Object.keys(b.files).filter((p) => !(p in a.files)),
+    extra: Object.keys(a.files).filter((p) => !(p in b.files)),
+    content: Object.keys(a.files).filter((p) => p in b.files && a.files[p] !== b.files[p]),
+    dirsMissing: b.dirs.filter((p) => !a.dirs.includes(p)),
+    dirsExtra: a.dirs.filter((p) => !b.dirs.includes(p)),
+  };
+}
+const SEQ_BASELINE_PATH = path.join(ROOT, 'shared', 'differentialBaseline.seq.json');
+const DESKTOP_SEQ_PATH = path.join(ROOT, 'shared', 'differentialDesktop.seq.json');
+const seqCache = new Map<string, SeqReport>();
+async function runAllSeqs(): Promise<SeqReport[]> {
+  const out: SeqReport[] = [];
+  for (const seq of CORPUS.sequences ?? []) {
+    let r = seqCache.get(seq.id);
+    if (!r) { r = await runSequence(seq); seqCache.set(seq.id, r); }
+    out.push(r);
+  }
+  return out;
+}
+const fmtSeqDiff = (id: string, d: SeqStateDiff): string[] => [
+  ...d.missing.map((p) => `${id}:缺 ${p}`),
+  ...d.extra.map((p) => `${id}:多 ${p}`),
+  ...d.content.map((p) => `${id}:内容差 ${p}`),
+  ...d.dirsMissing.map((p) => `${id}:缺目录 ${p}`),
+  ...d.dirsExtra.map((p) => `${id}:多目录 ${p}`),
+];
+
 describe('差分台·格一 语料闸（语料自身要硬——案数/唯一 id/工具在册/mcp 面全覆盖）', () => {
   it('≥100 案、id 全唯一、expect 形状合法（ok:false 必带 code）', () => {
     expect(CORPUS.cases.length, '语料不足 100 案（调度线硬指标）').toBeGreaterThanOrEqual(100);
@@ -184,6 +259,23 @@ describe('差分台·格一 语料闸（语料自身要硬——案数/唯一 id
     const mcpTools = Object.entries(CONTRACT.tools).filter(([, t]) => (t.surfaces ?? []).includes('mcp')).map(([id]) => id);
     const missing = mcpTools.filter((t) => !covered.has(t));
     expect(missing, `mcp 面工具缺案（每颗至少一案——新工具入库先补语料）：${missing.join(' ')}`).toEqual([]);
+  });
+  it('序列语料：id 唯一、逐步工具在册、expect 形状合法、审批族⛔ 进场（桩里无人点头串不起来）', () => {
+    const seqs = CORPUS.sequences ?? [];
+    expect(seqs.length, '序列语料不足 4 条（序列面射程⛔ 萎缩成摆设）').toBeGreaterThanOrEqual(4);
+    const BANNED = new Set(['fs.writeTextFile', 'fs.appendTextFile', 'sys.exec', 'user.installTool', 'user.uninstallTool']);   // 审批族（台账 §十三-扩①纪律）
+    const ids = new Set<string>();
+    for (const q of seqs) {
+      expect(ids.has(q.id), `序列 id 撞车：${q.id}`).toBe(false);
+      ids.add(q.id);
+      expect(q.steps.length, `${q.id} 少于 3 步＝不成序列`).toBeGreaterThanOrEqual(3);
+      for (const [i, s] of q.steps.entries()) {
+        expect(s.tool in CONTRACT.tools, `${q.id}#${i} 点了名册外的工具：${s.tool}`).toBe(true);
+        expect(BANNED.has(s.tool), `${q.id}#${i} ${s.tool} 是审批族——序列面⛔ 放（桩里串不起来）`).toBe(false);
+        expect(typeof s.expect.ok, `${q.id}#${i} expect.ok`).toBe('boolean');
+        if (!s.expect.ok) expect(typeof s.expect.code, `${q.id}#${i} ok:false 必带 code`).toBe('string');
+      }
+    }
   });
 });
 
@@ -315,4 +407,71 @@ describe('差分台·格七 错误文案族主人健康（shared/hintTable.json�
       expect(v, `${k} 残留未填占位`).not.toMatch(/%[\w.]+%|\{[a-z]+\}/i);
     }
   });
+});
+
+describe('差分台·格八 序列面（一串操作后的盘上总账——单调用回包永远看不出的那族）', () => {
+  for (const seq of CORPUS.sequences ?? []) {
+    it(`序列 ${seq.id}（逐步回包锚）`, async () => {
+      const rep = await runSequence(seq);
+      seqCache.set(seq.id, rep);
+      for (const [i, s] of rep.steps.entries()) {
+        expect(s.ok, `${seq.id}#${i} ${s.tool} ok 锚（实收 code=${s.code ?? '—'} msg=${s.message.slice(0, 100)}）`).toBe(s.expect.ok);
+        if (s.expect.code !== undefined) expect(s.code, `${seq.id}#${i} ${s.tool} code 锚`).toBe(s.expect.code);
+      }
+    }, 30000);
+  }
+  it('终态基线对账：四条序列的整棵树 ⇔ shared/differentialBaseline.seq.json（VV_DIFF_UPDATE=1 重录）', async () => {
+    const reps = await runAllSeqs();
+    if (process.env.VV_DIFF_UPDATE === '1') {
+      const out: Record<string, SeqState> = {};
+      for (const r of reps) out[r.id] = r.state;
+      fs.writeFileSync(SEQ_BASELINE_PATH, JSON.stringify(out, null, 1) + '\n');
+      console.log(`[differentialRig] 序列基线重录 ${reps.length} 条 → shared/differentialBaseline.seq.json`);
+      return;
+    }
+    expect(fs.existsSync(SEQ_BASELINE_PATH), '序列基线不在册——VV_DIFF_UPDATE=1 跑一遍生成后提交').toBe(true);
+    const base = JSON.parse(fs.readFileSync(SEQ_BASELINE_PATH, 'utf8')) as Record<string, SeqState>;
+    const diffs: string[] = [];
+    for (const rep of reps) {
+      const b = base[rep.id];
+      if (!b) { diffs.push(`${rep.id}:基线缺这条序列（加序列要同批重录）`); continue; }
+      diffs.push(...fmtSeqDiff(rep.id, compareSeqState(rep.state, b)));
+    }
+    for (const id of Object.keys(base)) if (!reps.some((r) => r.id === id)) diffs.push(`${id}:基线里的幽灵序列（语料已删——重录）`);
+    expect(diffs, `序列终态漂移 ${diffs.length} 处（逐条点名到路径；有意变更＝重录并说明）`).toEqual([]);
+  }, 120000);
+  it('自证：compareSeqState 改哪报哪（缺/多/内容差/目录差逐族点名到路径）', () => {
+    const a: SeqState = { files: { '<root>/x.v': 'one', '<root>/y.v': 'two' }, dirs: ['<root>', '<root>/sub'] };
+    const b: SeqState = { files: { '<root>/x.v': 'ONE', '<root>/z.v': 'three' }, dirs: ['<root>'] };
+    const d = compareSeqState(a, b);
+    expect(d.content, 'x.v 内容差').toEqual(['<root>/x.v']);
+    expect(d.missing, 'z.v 缺（b 有 a 没有）').toEqual(['<root>/z.v']);
+    expect(d.extra, 'y.v 多（a 有 b 没有）').toEqual(['<root>/y.v']);
+    expect(d.dirsMissing, '目录差同口径：b 有 a 没有＝缺').toEqual([]);
+    expect(d.dirsExtra, 'sub 是 a 多出来的').toEqual(['<root>/sub']);
+    expect(fmtSeqDiff('q', d)).toContain('q:内容差 <root>/x.v');
+  });
+  it('自证（集成）：真跑 seq.file-lifecycle，终态摘一颗文件 ⇒ 差分必点名那条路径', async () => {
+    const rep = seqCache.get('seq.file-lifecycle') ?? await runSequence(CORPUS.sequences!.find((q) => q.id === 'seq.file-lifecycle')!);
+    const tampered: SeqState = { files: { ...rep.state.files }, dirs: [...rep.state.dirs] };
+    delete tampered.files['<root>/life2.v'];
+    const d = compareSeqState(tampered, rep.state);
+    expect(d.missing, '删了 life2.v 而差分不报＝序列面是摆设').toEqual(['<root>/life2.v']);
+    expect(fmtSeqDiff('seq.file-lifecycle', d)).toContain('seq.file-lifecycle:缺 <root>/life2.v');
+  }, 30000);
+  it('双壳序列差分：differentialDesktop.seq.json 在场即比；不在场＝判定不了列清单', async () => {
+    const reps = await runAllSeqs();
+    if (!fs.existsSync(DESKTOP_SEQ_PATH)) {
+      console.log(`[differentialRig] 桌面序列翼不在场——判定不了 ${reps.length} 条（${reps.map((r) => r.id).join(' ')}），移交账在册`);
+      return;
+    }
+    const desk = JSON.parse(fs.readFileSync(DESKTOP_SEQ_PATH, 'utf8')) as Record<string, SeqState>;
+    const diffs: string[] = [];
+    for (const rep of reps) {
+      const b = desk[rep.id];
+      if (!b) { diffs.push(`${rep.id}:桌面翼缺这条序列`); continue; }
+      diffs.push(...fmtSeqDiff(rep.id, compareSeqState(rep.state, b)));
+    }
+    expect(diffs, `两壳序列终态真差 ${diffs.length} 处（逐条点名到路径）`).toEqual([]);
+  }, 120000);
 });
