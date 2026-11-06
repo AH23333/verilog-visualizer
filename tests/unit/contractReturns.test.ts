@@ -128,6 +128,9 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     vscode.seedText('D:/p/top.v', 'module top; adder a1(); endmodule\n');
     vscode.seedText('D:/p/adder.v', 'module adder; endmodule\n');
     vscode.seedText('D:/p/demo/x.djs', '{"cells":[]}');
+    // P0-2（2026-11-06）：graph.cone/loops/paths 的打枪种子——空图喂不出 cone/paths（幻影端口＝BAD_ARGS），
+    // 一颗 Input→Output 直连的 mini.djs＝三颗各走成功支（无环⇒loops 空册；paths shortest 一边直达）。
+    vscode.seedText('D:/p/demo/mini.djs', '{"cells":[{"id":"in_a","type":"Input","bits":1,"net":"a","order":0,"position":{"x":10,"y":10}},{"id":"out_o","type":"Output","bits":1,"net":"o","order":1,"position":{"x":200,"y":10}},{"id":"w1","type":"Wire","bits":1,"isLink":true,"source":{"id":"in_a","port":"out"},"target":{"id":"out_o","port":"in"},"netname":"a"}]}');
     vscode.seedText('D:/p/.verilogviz.json', JSON.stringify({ circuits: ['demo/x.djs'], bindings: { 'top.v::a1': 'adder.v' } }));
     ext.activate(ctx(1) as any);
     await new Promise((r) => setTimeout(r, 0));
@@ -152,6 +155,10 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     ['res.parseFile', { path: 'top.v' }], ['res.readProjectFile', { path: 'top.v' }],
     // 第一梯队 15/15：只读幂等——直接真打一枪（空 cells 的 demo/x.djs＝成功支空图，键名⇔契约 returns 第一支）
     ['graph.read', { path: 'demo/x.djs' }],
+    // P0-2 三颗（2026-11-06 块A/C/B）：只读幂等——mini.djs（in_a.out→out_o.in 直连）各走成功支
+    ['graph.cone', { path: 'demo/mini.djs', from: { cell: 'in_a', port: 'out' } }],
+    ['graph.loops', { path: 'demo/mini.djs' }],
+    ['graph.paths', { path: 'demo/mini.djs', from: { cell: 'in_a', port: 'out' }, to: { cell: 'out_o', port: 'in' } }],
     // N2（2026-11-04）：只读幂等——直接真打一枪（回包五键⇔契约 returns；信号 'adder' 在 seed 的 top.v 里）
     ['res.searchProject', { query: 'adder' }],
     ['fs.copyPath', { uri: 'D:/p/top.v' }],

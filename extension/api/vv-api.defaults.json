@@ -780,6 +780,17 @@
       "returns": "ok:true, path:string, loops:{sccId:number,cells:string[],netNames:string[],size:number}[], total:number, basis:{path:string,bytes:number,parser:string}, caveats:string[], +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string",
       "idempotent": true,
       "since": "0.6.0"
+    },
+    "graph.paths": {
+      "perm": "read",
+      "sideEffects": "none",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "graph.paths",
+      "returns": "ok:true, path:string, from:{cell:string,port:string}, to:{cell:string,port:string}, mode:'shortest'|'all', paths:{hops:{cell:string,port:string,via:'wire'|'cell'|null}[],length:number}[], total:number, unreachable:boolean, truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string",
+      "idempotent": true,
+      "since": "0.6.0"
     }
   }
 }

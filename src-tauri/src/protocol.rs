@@ -3629,6 +3629,17 @@ pub(crate) fn graph_read_reply(path: &str, bytes: usize, text: &str, expand_v: O
 }
 
 // ── graph.cone（P0-2 块A）── shared/graphAnalysis.ts 的逐颗镜像（成对判据＝graph_analysis_fixture_parity）──
+/// readPortRef 镜像（cone/paths 共用）：{cell,port} 两颗端口级寻址。消息与 TS 正本逐字。
+fn read_port_ref(x: Option<&Value>, label: &str) -> Result<(String, String), GraphFail> {
+    let o = x.and_then(|v| v.as_object());
+    let cell = o.and_then(|m| m.get("cell")).and_then(|v| v.as_str()).unwrap_or("");
+    let port = o.and_then(|m| m.get("port")).and_then(|v| v.as_str()).unwrap_or("");
+    if cell.is_empty() || port.is_empty() {
+        return Err(GraphFail::BadArgs(format!("{label} 要 {{cell:string, port:string}} 两颗（端口级寻址——cell id 与端口名都在 graph.read 的 cells[].ports 里）")));
+    }
+    Ok((cell.to_string(), port.to_string()))
+}
+
 /// `graph.cone` 镜像：扇入/扇出锥（端口级 BFS）。图面由 graph_read_reply 供（verdict 支原样透传）。
 /// stopAt/depth/budget/io 的断边语义与 TS 正本同一份（改一边不改另一边＝对拍红）。
 pub(crate) fn graph_cone_reply(path: &str, bytes: usize, text: &str, args: &Value) -> Result<Value, GraphFail> {
@@ -3642,16 +3653,7 @@ pub(crate) fn graph_cone_reply(path: &str, bytes: usize, text: &str, args: &Valu
     let nets_v = reply.get("nets").and_then(|n| n.as_array()).cloned().unwrap_or_default();
 
     // from / direction / depth / stopAt 参数判（消息与 TS 逐字）
-    let read_ref = |x: Option<&Value>, label: &str| -> Result<(String, String), GraphFail> {
-        let o = x.and_then(|v| v.as_object());
-        let cell = o.and_then(|m| m.get("cell")).and_then(|v| v.as_str()).unwrap_or("");
-        let port = o.and_then(|m| m.get("port")).and_then(|v| v.as_str()).unwrap_or("");
-        if cell.is_empty() || port.is_empty() {
-            return Err(GraphFail::BadArgs(format!("{label} 要 {{cell:string, port:string}} 两颗（端口级寻址——cell id 与端口名都在 graph.read 的 cells[].ports 里）")));
-        }
-        Ok((cell.to_string(), port.to_string()))
-    };
-    let from = read_ref(args.get("from"), "from")?;
+    let from = read_port_ref(args.get("from"), "from")?;
     let direction = match args.get("direction") {
         None => "fanout".to_string(),
         Some(v) => {
@@ -3841,60 +3843,56 @@ pub(crate) fn graph_cone_reply(path: &str, bytes: usize, text: &str, args: &Valu
     }))
 }
 
-/// `graph.loops` 镜像（P0-2 块C）：组合环检测＝断边词表（时序穿越⛔ 进图）后的组合子图上跑
-/// Tarjan SCC（迭代版——预算 20000 节点，递归版栈必爆）；SCC 尺寸>1＝环。与 TS 正本 loopsReply 同一份。
-pub(crate) fn graph_loops_reply(path: &str, bytes: usize, text: &str, args: &Value) -> Result<Value, GraphFail> {
-    let cross = args.get("crossHierarchy").map(|v| js_truthy(v)).unwrap_or(false);
-    let expand_v = if cross { Some(json!("full")) } else { None };
-    let reply = graph_read_reply(path, bytes, text, expand_v.as_ref(), None)?;
-    let cells_v = match reply.get("cells").and_then(|c| c.as_array()) {
-        Some(a) => a.clone(),
-        None => return Ok(reply),   // verdict 支透传
-    };
-    let nets_v = reply.get("nets").and_then(|n| n.as_array()).cloned().unwrap_or_default();
+/// `graph.loops`/`graph.paths` 共用：组合子图建造（TS buildCombGraph 的逐颗镜像）＋Tarjan（loopsOnGraph 的镜像）。
+/// ⚠ 建序镜像 TS（SCC/路径发现序＝种子遍历序⇒两壳要同序才对拍）：
+///   ① nets 的 net 边 → ② cells 的组合穿越边（断边词表：Dff 穿越边⛔ 进图）→ ③ 端口补登记。
+struct CombG {
+    adj: Vec<(String, Vec<(String, &'static str)>)>,
+    idx: std::collections::HashMap<String, usize>,
+    net_of: std::collections::HashMap<String, String>,
+}
 
-    // 组合子图邻接（顺信号流）。⚠ 建序镜像 TS（SCC 发现序＝种子遍历序⇒两壳要同序才对拍）：
-    //   ① nets 的 net 边 → ② cells 的组合穿越边 → ③ cells 端口补登记（TS buildPortGraph/loopsOnGraph 同序）。
-    let mut adj: Vec<(String, Vec<String>)> = Vec::new();
-    let mut adj_idx: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
-    let mut net_of: std::collections::HashMap<String, String> = std::collections::HashMap::new();
-    let mut push_edge = |adj: &mut Vec<(String, Vec<String>)>, idx: &mut std::collections::HashMap<String, usize>, k: String, v: String| {
-        let i = match idx.get(&k) { Some(&i) => i, None => { let i = adj.len(); adj.push((k.clone(), Vec::new())); idx.insert(k, i); i } };
-        adj[i].1.push(v);
-    };
-    for n in &nets_v {
+fn build_comb_graph(cells_v: &[Value], nets_v: &[Value]) -> CombG {
+    let mut g = CombG { adj: Vec::new(), idx: std::collections::HashMap::new(), net_of: std::collections::HashMap::new() };
+    fn push_edge(g: &mut CombG, k: String, to: String, via: &'static str) {
+        let i = match g.idx.get(&k) { Some(&i) => i, None => { let i = g.adj.len(); g.adj.push((k.clone(), Vec::new())); g.idx.insert(k, i); i } };
+        g.adj[i].1.push((to, via));
+    }
+    for n in nets_v {
         let name = gstr(n.get("name"));
         let members: Vec<(String, String)> = n.get("members").and_then(|v| v.as_array()).cloned().unwrap_or_default()
             .iter().map(|m| (gstr(m.get("cell")), gstr(m.get("port")))).collect();
         let drivers: Vec<(String, String)> = n.get("drivers").and_then(|v| v.as_array()).cloned().unwrap_or_default()
             .iter().map(|m| (gstr(m.get("cell")), gstr(m.get("port")))).collect();
-        for m in members.iter().chain(drivers.iter()) { net_of.insert(format!("{}::{}", m.0, m.1), name.clone()); }
-        // 负载端口＝非 driver 成员（driver→driver 假边＝造假 SCC；与 TS 同一段同批改）
+        for m in members.iter().chain(drivers.iter()) { g.net_of.insert(format!("{}::{}", m.0, m.1), name.clone()); }
+        // 负载端口＝非 driver 成员（driver→driver 假边＝造假 SCC——dff_loop 黄金案抓到的；TS 同段同批改）
         let loads: Vec<&(String, String)> = members.iter().filter(|m| !drivers.contains(m)).collect();
         for d in &drivers { for m in &loads {
-            push_edge(&mut adj, &mut adj_idx, format!("{}::{}", d.0, d.1), format!("{}::{}", m.0, m.1));
+            push_edge(&mut g, format!("{}::{}", d.0, d.1), format!("{}::{}", m.0, m.1), "wire");
         } }
     }
-    for c in &cells_v {
+    for c in cells_v {
         let id = gstr(c.get("id"));
-        let seq = gstr(c.get("type")) == "Dff";   // 断边词表：时序穿越边⛔ 进图
-        if seq { continue; }
+        if gstr(c.get("type")) == "Dff" { continue; }   // 断边词表：时序穿越边⛔ 进图（SEQUENTIAL_TYPES）
         let ports = c.get("ports").and_then(|v| v.as_array()).cloned().unwrap_or_default();
         let ins: Vec<String> = ports.iter().filter(|p| gstr(p.get("dir")) == "in").map(|p| gstr(p.get("name"))).collect();
         let outs: Vec<String> = ports.iter().filter(|p| gstr(p.get("dir")) == "out").map(|p| gstr(p.get("name"))).collect();
-        for i in &ins { for o in &outs { push_edge(&mut adj, &mut adj_idx, format!("{id}::{i}"), format!("{id}::{o}")); } }
+        for i in &ins { for o in &outs { push_edge(&mut g, format!("{id}::{i}"), format!("{id}::{o}"), "cell"); } }
     }
-    for c in &cells_v {
+    for c in cells_v {
         let id = gstr(c.get("id"));
         let ports = c.get("ports").and_then(|v| v.as_array()).cloned().unwrap_or_default();
         for p in &ports {
             let k = format!("{id}::{}", gstr(p.get("name")));
-            if !adj_idx.contains_key(&k) { let i = adj.len(); adj.push((k.clone(), Vec::new())); adj_idx.insert(k, i); }
+            if !g.idx.contains_key(&k) { let i = g.adj.len(); g.adj.push((k.clone(), Vec::new())); g.idx.insert(k, i); }
         }
     }
+    g
+}
 
-    // 迭代 Tarjan（work 帧＝(节点下标, 下一邻居下标)）
-    let n_count = adj.len();
+/// loopsOnGraph 的 Tarjan 半（迭代——节点预算 20000，递归版栈必爆）：只交尺寸>1 的 SCC（发现序）。
+fn comb_sccs(g: &CombG) -> Vec<Vec<usize>> {
+    let n_count = g.adj.len();
     let mut index: Vec<i64> = vec![-1; n_count];
     let mut low: Vec<i64> = vec![0; n_count];
     let mut on_stack: Vec<bool> = vec![false; n_count];
@@ -3908,10 +3906,10 @@ pub(crate) fn graph_loops_reply(path: &str, bytes: usize, text: &str, args: &Val
         let mut work: Vec<(usize, usize)> = vec![(seed, 0)];
         while let Some(frame) = work.last_mut() {
             let v = frame.0;
-            if frame.1 < adj[v].1.len() {
-                let wk = adj[v].1[frame.1].clone();
+            if frame.1 < g.adj[v].1.len() {
+                let wk = g.adj[v].1[frame.1].0.clone();
                 frame.1 += 1;
-                let w = adj_idx[&wk];
+                let w = g.idx[&wk];
                 if index[w] < 0 {
                     index[w] = counter; low[w] = counter; counter += 1;
                     stack.push(w); on_stack[w] = true;
@@ -3936,18 +3934,41 @@ pub(crate) fn graph_loops_reply(path: &str, bytes: usize, text: &str, args: &Val
             }
         }
     }
+    sccs
+}
 
-    // 聚合（cells/netNames 去重排序；size＝端口数；sccId＝发现序 1 起）
+/// SCC → cells/netNames 聚合（去重保发现序后排序；TS loopsOnGraph 尾部同段）。
+fn scc_cells_nets(g: &CombG, scc: &[usize]) -> (Vec<String>, Vec<String>) {
+    let mut cells: Vec<String> = Vec::new();
+    let mut nets: Vec<String> = Vec::new();
+    for &n in scc {
+        let key = &g.adj[n].0;
+        let cell = key.splitn(2, "::").next().unwrap_or("");
+        if !cells.iter().any(|c| c == cell) { cells.push(cell.to_string()); }
+        if let Some(nn) = g.net_of.get(key) { if !nets.contains(nn) { nets.push(nn.clone()); } }
+    }
+    cells.sort(); nets.sort();
+    (cells, nets)
+}
+
+/// `graph.loops` 镜像（P0-2 块C）：组合环检测＝断边词表（时序穿越⛔ 进图）后的组合子图上跑
+/// Tarjan SCC（迭代版——预算 20000 节点，递归版栈必爆）；SCC 尺寸>1＝环。与 TS 正本 loopsReply 同一份。
+pub(crate) fn graph_loops_reply(path: &str, bytes: usize, text: &str, args: &Value) -> Result<Value, GraphFail> {
+    let cross = args.get("crossHierarchy").map(|v| js_truthy(v)).unwrap_or(false);
+    let expand_v = if cross { Some(json!("full")) } else { None };
+    let reply = graph_read_reply(path, bytes, text, expand_v.as_ref(), None)?;
+    let cells_v = match reply.get("cells").and_then(|c| c.as_array()) {
+        Some(a) => a.clone(),
+        None => return Ok(reply),   // verdict 支透传
+    };
+    let nets_v = reply.get("nets").and_then(|n| n.as_array()).cloned().unwrap_or_default();
+
+    let cg = build_comb_graph(&cells_v, &nets_v);
+    let sccs = comb_sccs(&cg);
+
+    // 聚合（sccId＝发现序 1 起；size＝端口数）
     let loops: Vec<Value> = sccs.iter().enumerate().map(|(i, scc)| {
-        let mut cells: Vec<String> = Vec::new();
-        let mut nets: Vec<String> = Vec::new();
-        for &n in scc {
-            let key = &adj[n].0;
-            let cell = key.splitn(2, "::").next().unwrap_or("");
-            if !cells.iter().any(|c| c == &cell) { cells.push(cell.to_string()); }
-            if let Some(nn) = net_of.get(key) { if !nets.contains(nn) { nets.push(nn.clone()); } }
-        }
-        cells.sort(); nets.sort();
+        let (cells, nets) = scc_cells_nets(&cg, scc);
         json!({"sccId": i + 1, "cells": cells, "netNames": nets, "size": scc.len()})
     }).collect();
 
@@ -3966,6 +3987,172 @@ pub(crate) fn graph_loops_reply(path: &str, bytes: usize, text: &str, args: &Val
     Ok(out)
 }
 fn sccs_len(loops: &[Value]) -> usize { loops.len() }
+
+/// `graph.paths` 镜像（P0-2 块B）：两点间路径。shortest＝BFS 父指针回溯；all＝限深迭代 DFS＋路径内去重。
+/// 图＝与 loops 同一颗组合子图（时序断边恒断——设计稿 §3.1 的 stopAt 语义继承＝缺省 sequential 的固化）；
+/// all 档先跑环检测⇒有环带 note 列环。TS 正本 pathsReply 同一份（改一边不改另一边＝对拍红）。
+pub(crate) fn graph_paths_reply(path: &str, bytes: usize, text: &str, args: &Value) -> Result<Value, GraphFail> {
+    let reply = graph_read_reply(path, bytes, text, None, None)?;   // 固定浅展开（不穿透——跨层次路径属 P1）
+    let cells_v = match reply.get("cells").and_then(|c| c.as_array()) {
+        Some(a) => a.clone(),
+        None => return Ok(reply),   // verdict 支透传
+    };
+    let nets_v = reply.get("nets").and_then(|n| n.as_array()).cloned().unwrap_or_default();
+
+    let from = read_port_ref(args.get("from"), "from")?;
+    let to = read_port_ref(args.get("to"), "to")?;
+    let mode = match args.get("mode") {
+        None => "shortest".to_string(),
+        Some(v) => {
+            let s = gstr(Some(v));
+            if s != "shortest" && s != "all" {
+                return Err(GraphFail::BadArgs(format!("graph.paths 的 mode 只认 shortest/all（现读 {}）", serde_json::to_string(v).unwrap_or_default())));
+            }
+            s
+        }
+    };
+    // readPathsCap 镜像：缺省＝帽；界外/非整数 ⇒ BadArgs（消息与 TS 逐字）
+    let read_cap = |key: &str, label: &str, cap: i64| -> Result<i64, GraphFail> {
+        match args.get(key) {
+            None => Ok(cap),
+            Some(v) => {
+                let ok = v.as_i64().map(|x| x >= 1 && x <= cap).unwrap_or(false) && v.as_f64().map(|f| f.fract() == 0.0).unwrap_or(false);
+                if !ok {
+                    return Err(GraphFail::BadArgs(format!("graph.paths 的 {label} 要是 1..{cap} 的整数（现读 {}）", serde_json::to_string(v).unwrap_or_default())));
+                }
+                Ok(v.as_i64().unwrap())
+            }
+        }
+    };
+    let max_paths = read_cap("maxPaths", "maxPaths", 32)?;
+    let max_depth = read_cap("maxDepth", "maxDepth", 64)?;
+
+    // from/to 都得真在图上（⛔ 幻影端点跑出 unreachable:true 冒充「真不连通」）
+    let mut known: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for c in &cells_v {
+        let id = gstr(c.get("id"));
+        for p in c.get("ports").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+            known.insert(format!("{id}::{}", gstr(p.get("name"))));
+        }
+    }
+    if !known.contains(&format!("{}::{}", from.0, from.1)) {
+        return Err(GraphFail::BadArgs(format!("from 端口不在图上：{}::{}（cell id/端口名以 graph.read 的 cells[].ports 为准）", from.0, from.1)));
+    }
+    if !known.contains(&format!("{}::{}", to.0, to.1)) {
+        return Err(GraphFail::BadArgs(format!("to 端口不在图上：{}::{}", to.0, to.1)));
+    }
+
+    let cg = build_comb_graph(&cells_v, &nets_v);
+    let k_from = format!("{}::{}", from.0, from.1);
+    let k_to = format!("{}::{}", to.0, to.1);
+    let hop_of = |k: &str, via: Option<&str>| -> Value {
+        let mut it = k.splitn(2, "::");
+        json!({"cell": it.next().unwrap_or(""), "port": it.next().unwrap_or(""), "via": via})
+    };
+
+    // 设计稿 §3.1：all 档先跑 §3.2 环检测——有环＝如实报 note 并列出环
+    let mut loop_note: Option<String> = None;
+    if mode == "all" {
+        let sccs = comb_sccs(&cg);
+        if !sccs.is_empty() {
+            let parts: Vec<String> = sccs.iter().enumerate().map(|(i, scc)| {
+                let (cells, _) = scc_cells_nets(&cg, scc);
+                format!("scc#{} cells=[{}]", i + 1, cells.join(","))
+            }).collect();
+            loop_note = Some(format!("组合环在场，路径枚举只在断环后有效（本回包为路径内去重的简单路径枚举，仍受 maxDepth/maxPaths 帽）；环：{}", parts.join(" ")));
+        }
+    }
+
+    const BUDGET: usize = 20000;   // GRAPH_ANALYSIS_BUDGET
+    let mut truncated = false;
+    let mut found: Vec<Vec<Value>> = Vec::new();
+
+    if k_from == k_to {
+        found.push(vec![hop_of(&k_from, None)]);
+    } else if mode == "shortest" {
+        // BFS＋父指针回溯（最短＝边数最少）
+        let mut parent: std::collections::HashMap<String, (String, &'static str)> = std::collections::HashMap::new();
+        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+        seen.insert(k_from.clone());
+        let mut queue: std::collections::VecDeque<String> = std::collections::VecDeque::new();
+        queue.push_back(k_from.clone());
+        while !queue.is_empty() && !seen.contains(&k_to) {
+            let at = queue.pop_front().unwrap();
+            if seen.len() > BUDGET { truncated = true; break; }
+            let empty: Vec<(String, &'static str)> = Vec::new();
+            let nbrs: &Vec<(String, &'static str)> = cg.idx.get(&at).map(|&i| &cg.adj[i].1).unwrap_or(&empty);
+            for e in nbrs {
+                if seen.contains(&e.0) { continue; }
+                seen.insert(e.0.clone());
+                parent.insert(e.0.clone(), (at.clone(), e.1));
+                queue.push_back(e.0.clone());
+            }
+        }
+        if seen.contains(&k_to) {
+            let mut keys: Vec<String> = vec![k_to.clone()];
+            let mut cur = k_to.clone();
+            while cur != k_from { cur = parent[&cur].0.clone(); keys.push(cur.clone()); }
+            keys.reverse();
+            let hops: Vec<Value> = keys.iter().enumerate().map(|(i, k)| {
+                hop_of(k, if i == 0 { None } else { Some(parent[k].1) })
+            }).collect();
+            found.push(hops);
+        }
+    } else {
+        // all：迭代 DFS＋路径内去重；深度帽/条数帽/预算帽任一撞 ⇒ truncated:true（⛔ 静默截断冒充全枚举）
+        let mut on_path: std::collections::HashSet<String> = std::collections::HashSet::new();
+        on_path.insert(k_from.clone());
+        let mut explored: usize = 0;
+        // 帧＝（节点, 入边 via, 邻居快照, 下一邻居下标）
+        let first_nbrs: Vec<(String, &'static str)> = cg.idx.get(&k_from).map(|&i| cg.adj[i].1.clone()).unwrap_or_default();
+        let mut stack: Vec<(String, Option<&'static str>, Vec<(String, &'static str)>, usize)> =
+            vec![(k_from.clone(), None, first_nbrs, 0)];
+        while !stack.is_empty() {
+            if found.len() >= max_paths as usize || explored > BUDGET { truncated = true; break; }
+            let top_at = stack[stack.len() - 1].0.clone();
+            if top_at == k_to {
+                let hops: Vec<Value> = stack.iter().map(|f| hop_of(&f.0, f.1)).collect();
+                found.push(hops);
+                let done = stack.pop().unwrap();
+                on_path.remove(&done.0);
+                continue;
+            }
+            let frame = stack.last_mut().unwrap();
+            if frame.3 >= frame.2.len() {
+                let done = stack.pop().unwrap();
+                on_path.remove(&done.0);
+                continue;
+            }
+            let e = frame.2[frame.3].clone();
+            frame.3 += 1;
+            if on_path.contains(&e.0) { continue; }
+            if stack.len() > max_depth as usize { truncated = true; continue; }   // 再进一层＝路径长 maxDepth+1 超帽
+            on_path.insert(e.0.clone());
+            explored += 1;
+            let nbrs: Vec<(String, &'static str)> = cg.idx.get(&e.0).map(|&i| cg.adj[i].1.clone()).unwrap_or_default();
+            stack.push((e.0.clone(), Some(e.1), nbrs, 0));
+        }
+    }
+
+    let total = found.len();
+    let paths_json: Vec<Value> = found.into_iter().map(|hops| {
+        let length = hops.len() - 1;
+        json!({"hops": hops, "length": length})
+    }).collect();
+
+    let mut out = json!({
+        "ok": true, "path": path,
+        "from": {"cell": from.0, "port": from.1}, "to": {"cell": to.0, "port": to.1}, "mode": mode,
+        "paths": paths_json, "total": total, "unreachable": total == 0, "truncated": truncated,
+        "basis": {"path": path, "bytes": bytes, "parser": "graph.read+port-paths"},
+        "caveats": [
+            "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+            "本颗固定浅展开（不穿透 Subcircuit）——跨层次路径属 P1",
+        ],
+    });
+    if let Some(n) = loop_note { out["note"] = json!(n); }
+    Ok(out)
+}
 
 /// `shared/compileClosure.normalizeRel` 镜像：`a/./b`、`a/../b`、反斜杠 → 干净的 '/' 相对名。
 fn normalize_rel(p: &str) -> String {
@@ -9197,6 +9384,7 @@ mod materialize_tests {
             let got = match tool {
                 "graph.cone" => graph_cone_reply(file, raw.len(), &text, &c["args"]),
                 "graph.loops" => graph_loops_reply(file, raw.len(), &text, &c["args"]),
+                "graph.paths" => graph_paths_reply(file, raw.len(), &text, &c["args"]),
                 other => panic!("夹具工具陌生：{other} · {name}"),
             };
             if let Some(err_name) = c["expect"].get("__error").and_then(|v| v.as_str()) {

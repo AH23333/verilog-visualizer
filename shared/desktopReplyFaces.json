@@ -1015,6 +1015,47 @@
         "total"
       ],
       "note": "P0-2 块C（2026-11-06，设计稿 §3.2）：组合环检测——断边词表＋迭代 Tarjan SCC；内核 graphAnalysis.ts::loopsReply × 镜像 graph_loops_reply；两翼同种子（half.djs 无环正件——loop_and/dff_loop 在 graphAnalysisFixtures 里钉）"
+    },
+    {
+      "id": "graph.paths",
+      "how": "bridge",
+      "args": {
+        "path": "half.djs",
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "to": {
+          "cell": "out_s",
+          "port": "in"
+        }
+      },
+      "seed": [
+        {
+          "rel": "half.djs",
+          "text": "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"xor1\",\"type\":\"Xor\",\"bits\":1,\"inputs\":2,\"position\":{\"x\":100,\"y\":30}},{\"id\":\"out_s\",\"type\":\"Output\",\"bits\":1,\"net\":\"s\",\"order\":1,\"position\":{\"x\":200,\"y\":30}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"xor1\",\"port\":\"in1\"}},{\"id\":\"w2\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"xor1\",\"port\":\"out\"},\"target\":{\"id\":\"out_s\",\"port\":\"in\"},\"netname\":\"s\"}]}"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "basis",
+        "caveats",
+        "from",
+        "mode",
+        "ok",
+        "path",
+        "paths",
+        "to",
+        "total",
+        "truncated",
+        "unreachable"
+      ],
+      "note": "P0-2 块B（2026-11-06，设计稿 §3.1）：两点间路径——shortest BFS／all 限深 DFS＋路径内去重（时序断边恒断）；内核 graphAnalysis.ts::pathsReply × 镜像 graph_paths_reply；两翼同种子（half.djs 单径 shortest——two_paths 双径/loop_and 环 note 在 graphAnalysisFixtures 里钉）"
     }
   ],
   "extras": [

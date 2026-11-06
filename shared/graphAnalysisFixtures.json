@@ -578,6 +578,305 @@
           "本尺查电气组合环（combinational）；部件互相引用的环是另一族（findPartCycle）"
         ]
       }
+    },
+    {
+      "name": "寄存器链·shortest：时序断边恒断⇒unreachable（d1.in 是死端）",
+      "tool": "graph.paths",
+      "file": "reg_chain.djs",
+      "args": {
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "to": {
+          "cell": "out_o",
+          "port": "in"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "path": "reg_chain.djs",
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "to": {
+          "cell": "out_o",
+          "port": "in"
+        },
+        "mode": "shortest",
+        "paths": [],
+        "total": 0,
+        "unreachable": true,
+        "truncated": false,
+        "basis": {
+          "path": "reg_chain.djs",
+          "bytes": 961,
+          "parser": "graph.read+port-paths"
+        },
+        "caveats": [
+          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "本颗固定浅展开（不穿透 Subcircuit）——跨层次路径属 P1"
+        ]
+      }
+    },
+    {
+      "name": "半加器·shortest in_a.out→out_s.in：单径 length=3（wire→cell→wire）",
+      "tool": "graph.paths",
+      "file": "half_adder.djs",
+      "args": {
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "to": {
+          "cell": "out_s",
+          "port": "in"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "path": "half_adder.djs",
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "to": {
+          "cell": "out_s",
+          "port": "in"
+        },
+        "mode": "shortest",
+        "paths": [
+          {
+            "hops": [
+              {
+                "cell": "in_a",
+                "port": "out",
+                "via": null
+              },
+              {
+                "cell": "xor1",
+                "port": "in1",
+                "via": "wire"
+              },
+              {
+                "cell": "xor1",
+                "port": "out",
+                "via": "cell"
+              },
+              {
+                "cell": "out_s",
+                "port": "in",
+                "via": "wire"
+              }
+            ],
+            "length": 3
+          }
+        ],
+        "total": 1,
+        "unreachable": false,
+        "truncated": false,
+        "basis": {
+          "path": "half_adder.djs",
+          "bytes": 1396,
+          "parser": "graph.read+port-paths"
+        },
+        "caveats": [
+          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "本颗固定浅展开（不穿透 Subcircuit）——跨层次路径属 P1"
+        ]
+      }
+    },
+    {
+      "name": "双径·all：经 g1/g2 各一条，total=2",
+      "tool": "graph.paths",
+      "file": "two_paths.djs",
+      "args": {
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "to": {
+          "cell": "out_o",
+          "port": "in"
+        },
+        "mode": "all"
+      },
+      "expect": {
+        "ok": true,
+        "path": "two_paths.djs",
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "to": {
+          "cell": "out_o",
+          "port": "in"
+        },
+        "mode": "all",
+        "paths": [
+          {
+            "hops": [
+              {
+                "cell": "in_a",
+                "port": "out",
+                "via": null
+              },
+              {
+                "cell": "g1",
+                "port": "in",
+                "via": "wire"
+              },
+              {
+                "cell": "g1",
+                "port": "out",
+                "via": "cell"
+              },
+              {
+                "cell": "out_o",
+                "port": "in",
+                "via": "wire"
+              }
+            ],
+            "length": 3
+          },
+          {
+            "hops": [
+              {
+                "cell": "in_a",
+                "port": "out",
+                "via": null
+              },
+              {
+                "cell": "g2",
+                "port": "in",
+                "via": "wire"
+              },
+              {
+                "cell": "g2",
+                "port": "out",
+                "via": "cell"
+              },
+              {
+                "cell": "out_o",
+                "port": "in",
+                "via": "wire"
+              }
+            ],
+            "length": 3
+          }
+        ],
+        "total": 2,
+        "unreachable": false,
+        "truncated": false,
+        "basis": {
+          "path": "two_paths.djs",
+          "bytes": 892,
+          "parser": "graph.read+port-paths"
+        },
+        "caveats": [
+          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "本颗固定浅展开（不穿透 Subcircuit）——跨层次路径属 P1"
+        ]
+      }
+    },
+    {
+      "name": "互馈与门环·all：note 在场＋路径内去重收敛（total=1）",
+      "tool": "graph.paths",
+      "file": "loop_and.djs",
+      "args": {
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "to": {
+          "cell": "out_o",
+          "port": "in"
+        },
+        "mode": "all"
+      },
+      "expect": {
+        "ok": true,
+        "path": "loop_and.djs",
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "to": {
+          "cell": "out_o",
+          "port": "in"
+        },
+        "mode": "all",
+        "paths": [
+          {
+            "hops": [
+              {
+                "cell": "in_a",
+                "port": "out",
+                "via": null
+              },
+              {
+                "cell": "g1",
+                "port": "in1",
+                "via": "wire"
+              },
+              {
+                "cell": "g1",
+                "port": "out",
+                "via": "cell"
+              },
+              {
+                "cell": "g2",
+                "port": "in1",
+                "via": "wire"
+              },
+              {
+                "cell": "g2",
+                "port": "out",
+                "via": "cell"
+              },
+              {
+                "cell": "out_o",
+                "port": "in",
+                "via": "wire"
+              }
+            ],
+            "length": 5
+          }
+        ],
+        "total": 1,
+        "unreachable": false,
+        "truncated": false,
+        "basis": {
+          "path": "loop_and.djs",
+          "bytes": 912,
+          "parser": "graph.read+port-paths"
+        },
+        "caveats": [
+          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "本颗固定浅展开（不穿透 Subcircuit）——跨层次路径属 P1"
+        ],
+        "note": "组合环在场，路径枚举只在断环后有效（本回包为路径内去重的简单路径枚举，仍受 maxDepth/maxPaths 帽）；环：scc#1 cells=[g1,g2]"
+      }
+    },
+    {
+      "name": "反向自证锚：to 幻影端口⇒BAD_ARGS",
+      "tool": "graph.paths",
+      "file": "reg_chain.djs",
+      "args": {
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "to": {
+          "cell": "ghost",
+          "port": "in"
+        }
+      },
+      "expect": {
+        "__error": "GraphBadArgs",
+        "__msg": "to 端口不在图上：ghost::in"
+      }
     }
   ]
 }

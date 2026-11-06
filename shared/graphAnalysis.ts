@@ -253,22 +253,41 @@ function neighborsOf(
 
 export interface LoopScc { sccId: number; cells: string[]; netNames: string[]; size: number }
 
-/** Tarjan SCC（迭代版——节点预算 20000，递归版栈必爆）。吃图对象⇒只交尺寸>1 的 SCC（环）。 */
-export function loopsOnGraph(g: GraphShape): LoopScc[] {
-  const pg = buildPortGraph(g);
-  // 组合子图邻接（顺信号流）：net 边＋组合穿越边（时序穿越边 = 断边词表，⛔ 进图）
-  const adj = new Map<string, string[]>();
-  const push = (m: Map<string, string[]>, k: string, v: string) => {
-    const arr = m.get(k); if (arr) arr.push(v); else m.set(k, [v]);
+/** 组合子图（loops/paths 共用一份建造——断边词表只有一处）：顺信号流邻接＋边类（via）。
+ *  建序＝net 边（nets 序）→ 穿越边（cells 序）→ 端口补登记（SCC/路径发现序两壳同序的靠山）。 */
+export interface CombGraph { adj: Map<string, Array<{ to: string; via: 'wire' | 'cell' }>>; netOf: Map<string, string> }
+export function buildCombGraph(g: GraphShape): CombGraph {
+  const adj = new Map<string, Array<{ to: string; via: 'wire' | 'cell' }>>();
+  const netOf = new Map<string, string>();
+  const push = (k: string, to: string, via: 'wire' | 'cell') => {
+    const arr = adj.get(k); if (arr) arr.push({ to, via }); else adj.set(k, [{ to, via }]);
   };
-  const nodes: string[] = [];
-  for (const [k, es] of pg.netOut) { for (const e of es) push(adj, k, keyOf(e.to.cell, e.to.port)); }
-  for (const [k, vs] of pg.through) { for (const v of vs) push(adj, k, keyOf(v.cell, v.port)); }
+  for (const n of g.nets) {
+    const drivers = n.drivers ?? [];
+    const members = n.members ?? [];
+    for (const m of [...drivers, ...members]) netOf.set(keyOf(m.cell, m.port), n.name);
+    // 负载端口＝非 driver 成员（driver→driver 假边＝造假 SCC——dff_loop 黄金案抓到的）
+    const loads = members.filter((m) => !drivers.some((d) => d.cell === m.cell && d.port === m.port));
+    for (const d of drivers) for (const m of loads) push(keyOf(d.cell, d.port), keyOf(m.cell, m.port), 'wire');
+  }
+  for (const c of g.cells) {
+    if (SEQUENTIAL_TYPES.has(c.type)) continue;   // 断边词表：时序穿越边⛔ 进图
+    const ports = c.ports ?? [];
+    const ins = ports.filter((p) => p.dir === 'in');
+    const outs = ports.filter((p) => p.dir === 'out');
+    for (const i of ins) for (const o of outs) push(keyOf(c.id, i.name), keyOf(c.id, o.name), 'cell');
+  }
   for (const c of g.cells) for (const p of c.ports ?? []) {
     const k = keyOf(c.id, p.name);
     if (!adj.has(k)) adj.set(k, []);
   }
-  for (const k of adj.keys()) nodes.push(k);
+  return { adj, netOf };
+}
+
+/** Tarjan SCC（迭代版——节点预算 20000，递归版栈必爆）。吃图对象⇒只交尺寸>1 的 SCC（环）。 */
+export function loopsOnGraph(g: GraphShape): LoopScc[] {
+  const { adj, netOf } = buildCombGraph(g);
+  const nodes = [...adj.keys()];
 
   const index = new Map<string, number>();
   const low = new Map<string, number>();
@@ -287,7 +306,7 @@ export function loopsOnGraph(g: GraphShape): LoopScc[] {
       const v = frame[0];
       const nbrs = adj.get(v) ?? [];
       if (frame[1] < nbrs.length) {
-        const w = nbrs[frame[1]++];
+        const w = nbrs[frame[1]++].to;
         if (!index.has(w)) {
           index.set(w, counter); low.set(w, counter); counter++;
           stack.push(w); onStack.add(w);
@@ -317,7 +336,7 @@ export function loopsOnGraph(g: GraphShape): LoopScc[] {
     for (const k of scc) {
       const [cell] = k.split('::');
       if (!cells.includes(cell)) cells.push(cell);
-      const nn = pg.netOf.get(k);
+      const nn = netOf.get(k);
       if (nn && !nets.includes(nn)) nets.push(nn);
     }
     return { sccId: i + 1, cells: cells.sort(), netNames: nets.sort(), size: scc.length };
@@ -347,6 +366,142 @@ export function loopsReply(path: string, bytes: number, text: string, args: { cr
   if (loops.length > 0) {
     out.note = '组合环在场——路径枚举（graph.paths 的 all 档）只在断环后有效；仿真震荡/multiple sources 的头号嫌犯就是这族';
   }
+  return out;
+}
+
+/* ════════════════════════ graph.paths（设计稿 §3.1：两点间路径） ════════════════════════
+ * {path, from:{cell,port}, to:{cell,port}, mode:'shortest'|'all', maxPaths?≤32, maxDepth?≤64}
+ * shortest＝BFS 父指针回溯（最短＝边数最少）；all＝限深迭代 DFS＋路径内去重（＝简单路径枚举，有环也有穷）。
+ * 图＝与 loops 同一颗组合子图（时序断边恒断——"到寄存器 D 有几级组合"的问法里寄存器是端点不是通道；
+ * 设计稿 §3.1 的 stopAt 语义继承＝缺省 sequential 断边的固化；要穿 Dff 的时序路径属 P1，⛔ 在本档发明参数）。
+ * hops 含起点（起点 via:null——它没有入边）；length＝边数＝hops.length-1。 */
+
+export interface PathsArgsIn {
+  from?: unknown; to?: unknown; mode?: unknown; maxPaths?: unknown; maxDepth?: unknown;
+}
+export interface PathHop { cell: string; port: string; via: 'wire' | 'cell' | null }
+
+function readPathsCap(v: unknown, label: string, cap: number): number {
+  if (v === undefined) return cap;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 1 || n > cap) {
+    throw new GraphBadArgs(`graph.paths 的 ${label} 要是 1..${cap} 的整数（现读 ${JSON.stringify(v)}）`);
+  }
+  return n;
+}
+
+export function pathsReply(path: string, bytes: number, text: string, args: PathsArgsIn): Record<string, unknown> {
+  const reply = graphReadReply(path, bytes, text, { expand: 'shallow' });
+  const g = asGraph(reply);
+  if (!g) return reply;   // verdict 支透传（与 cone/loops 同律）
+
+  const from = readPortRef(args.from, 'from');
+  const to = readPortRef(args.to, 'to');
+  const mode = args.mode === undefined ? 'shortest' : args.mode;
+  if (mode !== 'shortest' && mode !== 'all') {
+    throw new GraphBadArgs(`graph.paths 的 mode 只认 shortest/all（现读 ${JSON.stringify(args.mode)}）`);
+  }
+  const maxPaths = readPathsCap(args.maxPaths, 'maxPaths', PATHS_MAX_CAP);
+  const maxDepth = readPathsCap(args.maxDepth, 'maxDepth', PATHS_DEPTH_CAP);
+
+  // from/to 都得真在图上（⛔ 幻影端点跑出 unreachable:true 冒充「真不连通」）
+  const known = new Set<string>();
+  for (const c of g.cells) for (const p of c.ports ?? []) known.add(keyOf(c.id, p.name));
+  if (!known.has(keyOf(from.cell, from.port))) {
+    throw new GraphBadArgs(`from 端口不在图上：${from.cell}::${from.port}（cell id/端口名以 graph.read 的 cells[].ports 为准）`);
+  }
+  if (!known.has(keyOf(to.cell, to.port))) {
+    throw new GraphBadArgs(`to 端口不在图上：${to.cell}::${to.port}`);
+  }
+
+  const cg = buildCombGraph(g);
+  const kFrom = keyOf(from.cell, from.port);
+  const kTo = keyOf(to.cell, to.port);
+  const hopOf = (k: string, via: 'wire' | 'cell' | null): PathHop => {
+    const [cell, port] = k.split('::');
+    return { cell, port, via };
+  };
+
+  // 设计稿 §3.1：all 档先跑 §3.2 环检测——有环＝如实报 note 并列出环（⛔ 替用户决定"有环就不给路径"）
+  let loopNote: string | undefined;
+  if (mode === 'all') {
+    const loops = loopsOnGraph(g);
+    if (loops.length > 0) {
+      loopNote = '组合环在场，路径枚举只在断环后有效（本回包为路径内去重的简单路径枚举，仍受 maxDepth/maxPaths 帽）；环：'
+        + loops.map((l) => `scc#${l.sccId} cells=[${l.cells.join(',')}]`).join(' ');
+    }
+  }
+
+  let truncated = false;
+  const found: PathHop[][] = [];
+
+  if (kFrom === kTo) {
+    found.push([hopOf(kFrom, null)]);
+  } else if (mode === 'shortest') {
+    // BFS＋父指针回溯
+    const parent = new Map<string, { prev: string; via: 'wire' | 'cell' }>();
+    const seen = new Set<string>([kFrom]);
+    const queue: string[] = [kFrom];
+    while (queue.length > 0 && !seen.has(kTo)) {
+      const at = queue.shift()!;
+      if (seen.size > GRAPH_ANALYSIS_BUDGET) { truncated = true; break; }
+      for (const e of cg.adj.get(at) ?? []) {
+        if (seen.has(e.to)) continue;
+        seen.add(e.to);
+        parent.set(e.to, { prev: at, via: e.via });
+        queue.push(e.to);
+      }
+    }
+    if (seen.has(kTo)) {
+      const keys: string[] = [kTo];
+      let cur = kTo;
+      while (cur !== kFrom) { cur = parent.get(cur)!.prev; keys.push(cur); }
+      keys.reverse();
+      found.push(keys.map((k, i) => hopOf(k, i === 0 ? null : parent.get(k)!.via)));
+    }
+  } else {
+    // all：迭代 DFS＋路径内去重；深度帽/条数帽/预算帽任一撞 ⇒ truncated:true（⛔ 静默截断冒充全枚举）
+    const onPath = new Set<string>([kFrom]);
+    let explored = 0;
+    const stack: Array<{ at: string; via: 'wire' | 'cell' | null; nbrs: Array<{ to: string; via: 'wire' | 'cell' }>; idx: number }> =
+      [{ at: kFrom, via: null, nbrs: cg.adj.get(kFrom) ?? [], idx: 0 }];
+    while (stack.length > 0) {
+      if (found.length >= maxPaths || explored > GRAPH_ANALYSIS_BUDGET) { truncated = true; break; }
+      const top = stack[stack.length - 1];
+      if (top.at === kTo) {
+        found.push(stack.map((f) => hopOf(f.at, f.via)));
+        stack.pop();
+        onPath.delete(top.at);
+        continue;
+      }
+      if (top.idx >= top.nbrs.length) {
+        stack.pop();
+        onPath.delete(top.at);
+        continue;
+      }
+      const e = top.nbrs[top.idx++];
+      if (onPath.has(e.to)) continue;
+      if (stack.length > maxDepth) { truncated = true; continue; }   // 再进一层＝路径长 maxDepth+1 超帽
+      onPath.add(e.to);
+      explored++;
+      stack.push({ at: e.to, via: e.via, nbrs: cg.adj.get(e.to) ?? [], idx: 0 });
+    }
+  }
+
+  const caveats: string[] = [];
+  if (SEQUENTIAL_TYPES.size === 1) caveats.push('时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管');
+  caveats.push('本颗固定浅展开（不穿透 Subcircuit）——跨层次路径属 P1');
+
+  const out: Record<string, unknown> = {
+    ok: true, path, from, to, mode,
+    paths: found.map((hops) => ({ hops, length: hops.length - 1 })),
+    total: found.length,
+    unreachable: found.length === 0,
+    truncated,
+    basis: { path, bytes, parser: 'graph.read+port-paths' },
+    caveats,
+  };
+  if (loopNote) out.note = loopNote;
   return out;
 }
 

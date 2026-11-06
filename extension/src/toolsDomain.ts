@@ -32,7 +32,7 @@ import { closureOf, scanDefs, lastJobInfo, getLastTextUri } from './compilePanel
 import { apiOverrideSnapshot, loadApiContract } from './apiSurface';
 import { isExcludedDirName } from '../../shared/projectScan';   // res.searchProject 的目录排除尺（与走树/事件同一把）
 import { graphReadReply, verdictBranch as graphVerdictBranch, GraphTooLarge, GraphBadArgs } from '../../shared/graphModel';   // graph.read 内核（两壳同一颗主人；桌面镜像＝protocol::graph_read_reply）
-import { coneReply, loopsReply } from '../../shared/graphAnalysis';   // graph.cone／graph.loops 内核（P0-2 块A/块C；桌面镜像＝protocol::graph_cone_reply/graph_loops_reply）
+import { coneReply, loopsReply, pathsReply } from '../../shared/graphAnalysis';   // graph.cone／graph.loops／graph.paths 内核（P0-2；桌面镜像＝protocol::graph_cone_reply/graph_loops_reply/graph_paths_reply）
 import { gateProbe } from '../../shared/apiProbe';   // R200／#146：闸前预演的判据主人（桌面桥 `sys.describeTool` 吃同一张成对夹具）
 import { t, tSchema } from './i18n';   // i18n：运行时错误串直译；注册表元数据存中文、渲染层 t(动态)（I18N_DESIGN §二）
 import { grantsSnapshot } from './apiGrants';
@@ -573,6 +573,42 @@ export function registerDomainTools(): void {
         return loopsReply(rel, raw.byteLength, new TextDecoder().decode(raw), a);
       } catch (e) {
         if (e instanceof GraphBadArgs) throw new ToolError('BAD_ARGS', e.message, '', '词表见 sys.describeTool graph.loops 的卡');
+        throw e;
+      }
+    },
+  });
+
+  /* ============ 2026-11-06 P0-2 块B：graph.paths（设计稿 §3.1 两点间路径） ============ */
+  registerTool({
+    id: 'graph.paths', title: '两点间路径',
+    description: 'from→to 的端口级路径：shortest＝BFS 一条最短（length＝边数，hops 含起点、起点 via:null），all＝限深简单路径全枚举（maxDepth≤64／maxPaths≤32，撞帽 truncated:true——⛔ 静默截断冒充全枚举）。'
+      + '跑在与 graph.loops 同一颗组合子图上：时序断边恒断（Dff 是端点不是通道——「到寄存器 D 有几级组合」的问法正主；要穿 Dff 的时序路径属 P1）；固定浅展开不穿透 Subcircuit。'
+      + 'all 档先跑环检测：有环＝note 列环（路径枚举只在断环后有效）。幂等只读。'
+      + '内核＝shared/graphAnalysis.ts::pathsReply（与桌面 Rust 镜像 graph_paths_reply 同一份语义；黄金样例：two_paths 双径／loop_and 环 note／reg_chain unreachable 钉）。'
+      + '拒单：幻影端点/词表外 mode/帽外实参＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。',
+    schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: '根相对 .djs' },
+        from: { type: 'object', properties: { cell: { type: 'string' }, port: { type: 'string' } }, description: '起点端口（graph.read 的 cells[].ports 里的真名）' },
+        to: { type: 'object', properties: { cell: { type: 'string' }, port: { type: 'string' } }, description: '终点端口' },
+        mode: { type: 'string', enum: ['shortest', 'all'], description: '缺省 shortest＝BFS 一条最短；all＝限深简单路径全枚举（路径内去重）' },
+        maxPaths: { type: 'integer', description: 'all 档路径数帽 1..32（缺省 32，撞帽 truncated:true）' },
+        maxDepth: { type: 'integer', description: '路径长帽 1..64 边（缺省 64）' },
+      },
+      required: ['path', 'from', 'to'],
+    },
+    handler: async (ctx, a) => {
+      const rel = relOrBadArgs(String(a.path));
+      if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'graph.paths 只收 .djs（沙盒电路档）；.v 的解析走 res.parseFile，其他文本走 res.readProjectFile');
+      const root = projectRoot(ctx);
+      let raw: Uint8Array;
+      try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
+      catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
+      try {
+        return pathsReply(rel, raw.byteLength, new TextDecoder().decode(raw), a);
+      } catch (e) {
+        if (e instanceof GraphBadArgs) throw new ToolError('BAD_ARGS', e.message, '', 'mode/maxPaths/maxDepth 的词表见 sys.describeTool graph.paths 的卡');
         throw e;
       }
     },

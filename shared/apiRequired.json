@@ -270,6 +270,11 @@
     "compile.compileAndShow": [],
     "graph.loops": [
       "path"
+    ],
+    "graph.paths": [
+      "path",
+      "from",
+      "to"
     ]
   },
   "mcpArgTypes": {
@@ -432,6 +437,18 @@
     "graph.loops": {
       "path": "string",
       "crossHierarchy": "boolean"
+    },
+    "graph.paths": {
+      "path": "string",
+      "from": "object",
+      "from.cell": "string",
+      "from.port": "string",
+      "to": "object",
+      "to.cell": "string",
+      "to.port": "string",
+      "mode": "string",
+      "maxPaths": "integer",
+      "maxDepth": "integer"
     }
   }
 }

@@ -9,7 +9,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { coneReply, loopsReply, loopsOnGraph, GraphShape } from '../../shared/graphAnalysis';
+import { coneReply, loopsReply, loopsOnGraph, pathsReply, buildCombGraph, GraphShape } from '../../shared/graphAnalysis';
 import { GraphBadArgs, graphReadReply } from '../../shared/graphModel';
 
 const ROOT = join(__dirname, '..', '..');
@@ -24,17 +24,17 @@ const readGolden = (file: string) => {
 };
 
 describe('graph.cone 内核（P0-2 块A）——夹具对拍＋语义钉', () => {
-  it('① 八案夹具逐格对拍（与 cargo graph_analysis_fixture_parity 吃同一份）', () => {
-    expect(fx.cases.length, '夹具颗数（⛔ 空册＝尺聋）').toBeGreaterThanOrEqual(8);
+  it('① 16 案夹具逐格对拍（与 cargo graph_analysis_fixture_parity 吃同一份）', () => {
+    expect(fx.cases.length, '夹具颗数（⛔ 空册＝尺聋）').toBeGreaterThanOrEqual(16);
     for (const c of fx.cases) {
-      expect(['graph.cone', 'graph.loops'], `${c.name}：工具面只该有分析族在册颗`).toContain(c.tool);
+      expect(['graph.cone', 'graph.loops', 'graph.paths'], `${c.name}：工具面只该有分析族在册颗`).toContain(c.tool);
       const text = readGolden(c.file);
+      const run = c.tool === 'graph.loops' ? loopsReply : c.tool === 'graph.paths' ? pathsReply : coneReply;   // 按 tool 分流（⛔ 全走 cone）
       if (c.expect.__error) {
-        expect(() => coneReply(c.file, Buffer.byteLength(text, 'utf8'), text, c.args), `${c.name}：该抛 ${c.expect.__error}`)
+        expect(() => run(c.file, Buffer.byteLength(text, 'utf8'), text, c.args), `${c.name}：该抛 ${c.expect.__error}`)
           .toThrowError(GraphBadArgs);
         continue;
       }
-      const run = c.tool === 'graph.loops' ? loopsReply : coneReply;   // 按 tool 分流（loops 案无 from——⛔ 全走 cone）
       const got = run(c.file, Buffer.byteLength(text, 'utf8'), text, c.args);
       expect(got, `回包逐格对拍 · ${c.name}（语义漂了＝改一边没改另一边）`).toEqual(c.expect);
     }
@@ -105,5 +105,54 @@ describe('graph.cone 内核（P0-2 块A）——夹具对拍＋语义钉', () =>
     const mutated: GraphShape = { ...g, cells: g.cells.map((c) => c.id === 'd1' ? { ...c, type: 'And' } : c) };
     const dirty = loopsOnGraph(mutated);
     expect(dirty.length, '断边词表失效（Dff 被当组合门）⇒环必须报出——词表摘了＝本格红').toBe(1);
+  });
+
+  /* ── 块B（graph.paths）语义钉（夹具案在 ① 里逐格对拍；这里是语义＋反向自证） ── */
+  it('⑨ shortest 语义钉：半加器单径 hops 形状＋via 序列（null→wire→cell→wire）、length＝边数；时序断边恒断⇒reg_chain unreachable', () => {
+    const text = readGolden('half_adder.djs');
+    const r = pathsReply('half_adder.djs', Buffer.byteLength(text, 'utf8'), text, { from: { cell: 'in_a', port: 'out' }, to: { cell: 'out_s', port: 'in' } }) as any;
+    expect(r.unreachable).toBe(false);
+    expect(r.paths.length).toBe(1);
+    const hops = r.paths[0].hops;
+    expect(hops.map((h: any) => `${h.cell}.${h.port}`), '径＝in_a.out→xor1.in1→xor1.out→out_s.in').toEqual(['in_a.out', 'xor1.in1', 'xor1.out', 'out_s.in']);
+    expect(hops.map((h: any) => h.via), '起点 via:null（无入边），后续按入边类').toEqual([null, 'wire', 'cell', 'wire']);
+    expect(r.paths[0].length, 'length＝边数＝hops-1').toBe(3);
+    // 时序断边恒断（stopAt:sequential 语义固化——设计稿 §3.1「stopAt 语义继承」的缺省支）
+    const rc = readGolden('reg_chain.djs');
+    const seq = pathsReply('reg_chain.djs', Buffer.byteLength(rc, 'utf8'), rc, { from: { cell: 'in_a', port: 'out' }, to: { cell: 'out_o', port: 'in' } }) as any;
+    expect(seq.unreachable, 'Dff 断边⇒in_a 的信号到不了 out_o（d1.in 是死端）').toBe(true);
+    expect(seq.paths).toEqual([]);
+  });
+
+  it('⑩ all 档：双径各一（total=2）；环在场⇒note 列环＋路径内去重收敛（⛔ 绕环无穷枚举）', () => {
+    const two = readGolden('two_paths.djs');
+    const r = pathsReply('two_paths.djs', Buffer.byteLength(two, 'utf8'), two, { from: { cell: 'in_a', port: 'out' }, to: { cell: 'out_o', port: 'in' }, mode: 'all' }) as any;
+    expect(r.total).toBe(2);
+    const mids = r.paths.map((p: any) => p.hops[1].cell).sort();
+    expect(mids, '一条穿 g1、一条穿 g2').toEqual(['g1', 'g2']);
+    expect(r.note, '无环⇒⛔ note').toBeUndefined();
+    const lp = readGolden('loop_and.djs');
+    const withLoop = pathsReply('loop_and.djs', Buffer.byteLength(lp, 'utf8'), lp, { from: { cell: 'in_a', port: 'out' }, to: { cell: 'out_o', port: 'in' }, mode: 'all' }) as any;
+    expect(withLoop.note, '环在场⇒设计稿钉的 note 文案').toContain('组合环在场，路径枚举只在断环后有效');
+    expect(withLoop.note, 'note 列出环 cells').toContain('g1');
+    expect(withLoop.total, '路径内去重＝简单路径只有 1 条（绕环的都被挡）').toBe(1);
+    expect(withLoop.truncated).toBe(false);
+  });
+
+  it('⑪ 反向自证：断边失效⇒d1.in 穿越边当场在场（注入缺陷必真红）；BAD_ARGS 族（幻影 to／mode 词表外／帽外）', () => {
+    const rc = readGolden('reg_chain.djs');
+    // 注入缺陷＝图对象层把 Dff 的 type 改组合门（与⑧同族手法：⛔ 文本级替换，And 端口名是 in1/in2
+    //   会打到词表外端口＝测的是解析不是断边）⇒buildCombGraph 的邻接里 d1.in→d1.out 穿越边在场。
+    //   干净件 d1.in 无出边（时序断边）与 dirty 件有出边同框＝断边语义的活对照。
+    const g = graphReadReply('reg_chain.djs', Buffer.byteLength(rc, 'utf8'), rc, {}) as unknown as GraphShape;
+    const mutated: GraphShape = { ...g, cells: g.cells.map((c) => c.type === 'Dff' ? { ...c, type: 'And' } : c) };
+    expect(buildCombGraph(g).adj.get('d1::in')!.length, '干净件：d1.in 无出边（时序断边）').toBe(0);
+    expect(buildCombGraph(mutated).adj.get('d1::in')!.length, '断边失效⇒d1.in→d1.out 穿越边在场＝本格红').toBe(1);
+    const run = (args: Record<string, unknown>) => () => pathsReply('reg_chain.djs', Buffer.byteLength(rc, 'utf8'), rc, args);
+    expect(run({ from: { cell: 'in_a', port: 'out' }, to: { cell: 'ghost', port: 'in' } }), '幻影 to cell').toThrowError(GraphBadArgs);
+    expect(run({ from: { cell: 'in_a', port: 'out' }, to: { cell: 'out_o', port: 'ghost' } }), '幻影 to port').toThrowError(GraphBadArgs);
+    expect(run({ from: { cell: 'in_a', port: 'out' }, to: { cell: 'out_o', port: 'in' }, mode: 'random' }), 'mode 词表外').toThrowError(GraphBadArgs);
+    expect(run({ from: { cell: 'in_a', port: 'out' }, to: { cell: 'out_o', port: 'in' }, mode: 'all', maxPaths: 33 }), 'maxPaths 超帽').toThrowError(GraphBadArgs);
+    expect(run({ from: { cell: 'in_a', port: 'out' }, to: { cell: 'out_o', port: 'in' }, mode: 'all', maxDepth: 0 }), 'maxDepth 0（帽下界外）').toThrowError(GraphBadArgs);
   });
 });
