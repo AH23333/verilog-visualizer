@@ -23,6 +23,8 @@
  * 只收活闸 .cjs 引用的颗）。图标＝@vscode/codicons（⛔ lucide 混进 app 壳）。
  */
 import { requestIdeOpen } from './ideBus';
+// B55：输出日志链接化算子（⛔ 组件里再写正则）。只吃非命中段（命中归 B23 mark——重叠让路照实注）。
+import { linkifyOutput } from './outputLinks';
 import { snapshotConfigProblems, subscribeConfigProblems, type ConfigProblemRow } from './configProblems';   // R417·源②：配置档告警活账
 // B14：问题面板视图层真源（统一行形/过滤/分组/过滤态 store——⛔ 本组件里再养第二份判据）。
 import {
@@ -365,7 +367,21 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 是外来文本，切片成 React 元素＝注入面零）。 */
             <pre className={'vv-bp-log' + (outWrap ? '' : ' vv-bp-log-nowrap')} data-workbench-panel-log>
               {outSegments.map((seg, i) => seg.hit === null
-                ? <span key={i}>{seg.text}</span>
+                ? (
+                  // B55：非命中段再切链接片（命中段归 mark——重叠区查找让路，⛔ 一颗段两副脸）。
+                  //  点＝requestIdeOpen 同一条开格链（⛔ 第二套）；读不出＝开格链自己照实说（⛔ 预查）。
+                  <span key={i}>{linkifyOutput(seg.text).map((lk, j) => lk.link === null
+                    ? lk.text
+                    : (
+                      <button key={j} type="button" className="vv-bp-log-link" data-workbench-output-link
+                        title={lk.link.column !== undefined
+                          ? t('打开 {path} 第 {line} 行第 {column} 列', { path: lk.link.path, line: lk.link.line, column: lk.link.column })
+                          : t('打开 {path} 第 {line} 行', { path: lk.link.path, line: lk.link.line })}
+                        onClick={() => requestIdeOpen({ kind: 'src', path: lk.link!.path, line: lk.link!.line })}>
+                        {lk.text}
+                      </button>
+                    ))}</span>
+                )
                 : (
                   <mark key={i} className="vv-bp-log-hit"
                     {...(seg.hit === outCur ? { 'data-workbench-output-hit-active': '' } : {})}
