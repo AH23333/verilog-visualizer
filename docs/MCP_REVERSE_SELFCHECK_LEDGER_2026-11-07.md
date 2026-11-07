@@ -668,4 +668,20 @@ Rust 线 `809a397` 交付 `differentialDesktop.seq.json`（四条全）⇒ 格�
 - **接口约定一句**：pathFixtures 的 refuse 族要两壳同拒才算合同闭合——扩展壳 sanitizeRel 补段尾空格/点段判之前，
   那两颗红**不许摘**（摘＝把合同信号灭成假绿）。
 
+### ⑤ code review 自家面（调度线新重心③，静默失败与被吞异常专扫）
+
+**扫面**：AIPanel／approvalClient／agentHost／desktop／vscodeHost／sidecar／mcp-server／agentContext／extension 审批链
+（toolRegistry/dispatch/mcpBridge），逐 catch 核「吞了谁知道」。
+
+**真修一颗（`63fab8e`）**：approvalClient 审批回执两路全吞——`.catch(() => {})` 把 NOT_FOUND（照设计）与
+桥死/面闸/兜底（事故）一锅端；oc 应答 `void desktopInvoke(...)` 裸抛＝unhandled rejection 且屏上无声。
+后果形：人点了「允许」而回执没落，桥线程干等 540s 才自拒——屏上 9 分钟零真话（教科书级静默失败）。
+修＝判吞算子 `shouldSwallowApprovalReplyError` 上提纯函数（只 NOT_FOUND 吞，其余 console 留痕 traceId 同族）＋
+oc 应答补 catch 留痕。钉＝approvalCardCollapse ③两格（NOT_FOUND 吞／其余六形⛔ 吞）＋②接线钉四锚（防回潮）。
+
+**复查无恙在册**：AIPanel:199 abort `.catch(() => false)`＝诚实通道（'no-channel' 下落「没杀成不许装杀成」）；
+sidecar 四 catch（收尸 best-effort/坏档落默认/killTree/坏命令行照实 error）皆有档；mcp-server 三 catch
+（候选序/坏行必回话 R267/元数据拉不到退默认）皆有档；extension 族（uri 解码坏原样/写面重判 stat/
+dispatch NOT_FOUND 谎报收口 E20 族/mcpBridge 三处）皆有档——**空吞零颗，留痕全有下落**。
+
 
