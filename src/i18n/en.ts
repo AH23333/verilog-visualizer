@@ -1581,4 +1581,7 @@ export const EN: Record<string, string> = {
   '活动栏': 'Activity Bar',
   '状态栏': 'Status Bar',
   '标题栏': 'Title Bar',
+  // ===== 安全折展（审批卡——呈现不全＝审批失效） =====
+  '…另有 {n} 字未显示——点开看全': '… {n} more characters hidden — click to view all',
+  '（收起）': '(Collapse)',
 };

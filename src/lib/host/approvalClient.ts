@@ -43,6 +43,17 @@ let installed = false;
 let ocInstalled = false;
 let stack = 0;
 
+/** 卡面正文折展的口径（安全线在案：「呈现不全＝审批失效」——超过 APPROVAL_DETAIL_CAP 的正文
+ *  只露头＋**明示还有多少字没显示**，并给点开看全的钮；绝不能让卡面看着像「你已经看完了」。 */
+export const APPROVAL_DETAIL_CAP = 320;
+
+/** 折展判定的纯算子（node 单测直跑——⛔ 卡面 DOM 里再写第二份）。
+ *  返回 null＝不用折（短正文原样）；否则 head＝露头、hidden＝没显示的字数（⛔ 让用户以为看全了）。 */
+export function collapseDetail(detail: string, cap: number = APPROVAL_DETAIL_CAP): { head: string; hidden: number } | null {
+  if (detail.length <= cap) return null;
+  return { head: detail.slice(0, cap), hidden: detail.length - cap };
+}
+
 /** 浮卡钮的描述（value＝应答回传的原子；活闸按它认钮——⛔ 按钮面文案）。 */
 export interface ApprovalCardButton {
   value: string;
@@ -64,7 +75,33 @@ export function showApprovalCard(opts: { id: string; title: string; detail: stri
   title.textContent = opts.title;
   const detail = document.createElement('div');
   detail.style.cssText = "margin:0 0 12px;white-space:pre-wrap;word-break:break-all";
-  detail.textContent = opts.detail;
+  // 安全折展（在案纪律）：正文超帽＝露头＋「还有 N 字没显示」明示＋点开看全——
+  // 折起那刻**绝不呈现得像「你已经看完了」**；展开后给收起回路。
+  const collapsed = collapseDetail(opts.detail);
+  if (collapsed) {
+    const head = document.createElement('span');
+    head.textContent = collapsed.head + '…';
+    const tail = document.createElement('span');
+    tail.style.cssText = "display:none";
+    tail.textContent = opts.detail.slice(collapsed.head.length);
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.setAttribute('data-vv-approval-more', '1');
+    more.style.cssText = "display:block;margin:2px 0 0;padding:0;border:none;background:none;color:#7db4ff;cursor:pointer;font:inherit;text-decoration:underline";
+    const setOpen = (open: boolean): void => {
+      tail.style.display = open ? '' : 'none';
+      more.textContent = open ? t('（收起）') : t('…另有 {n} 字未显示——点开看全', { n: collapsed.hidden });
+      more.setAttribute('aria-expanded', String(open));
+    };
+    more.setAttribute('aria-expanded', 'false');
+    more.addEventListener('click', () => setOpen(tail.style.display === 'none'));
+    setOpen(false);
+    detail.appendChild(head);
+    detail.appendChild(tail);
+    detail.appendChild(more);
+  } else {
+    detail.textContent = opts.detail;
+  }
   const row = document.createElement('div');
   row.style.cssText = "display:flex;gap:10px;justify-content:flex-end";
   let settled = false;
