@@ -193,3 +193,17 @@ export function parseLineQuery(raw: string): LineQuery | null {
   }
   return null;
 }
+
+// ── B53：「@符号」手势（VS Code Ctrl+P 的 Go to Symbol in Editor 面）──────────────────
+
+/** '@名' → 当前文件符号过滤；'@' 光杆＝全列。 */
+export type SymbolQuery = { kind: 'symbol'; query: string };
+
+/** 解析「@」手势。null＝不是手势（交常轨——'@@' 乱写吃诚实零命中，⛔ 猜；
+ *  VS Code 的 '@:' 分组态不在射程——大纲是平面清单〔无嵌套容器〕，照实不分组）。
+ *  与 ':行号' 互斥（首字符分流，⛔ 一个输入两副面孔）。 */
+export function parseSymbolQuery(raw: string): SymbolQuery | null {
+  const q = raw.trim();
+  if (!q.startsWith('@') || q.startsWith('@@')) return null;
+  return { kind: 'symbol', query: q.slice(1).trim() };
+}

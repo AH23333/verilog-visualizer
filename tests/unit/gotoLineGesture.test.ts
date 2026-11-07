@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseLineQuery } from '../../src/app/quickOpen';
+import { parseLineQuery, parseSymbolQuery } from '../../src/app/quickOpen';
 
 const REPO = join(__dirname, '..', '..');
 const readFile = (rel: string) => readFileSync(join(REPO, rel), 'utf8');
@@ -38,7 +38,7 @@ describe('B39 ①：parseLineQuery', () => {
 describe('B39 ②：CommandPalette 接线钉', () => {
   const cp = readFile('src/app/CommandPalette.tsx');
   it('手势判定吃 parseLineQuery＋files 模专属', () => {
-    expect(cp).toContain("import { QUICKOPEN_DEBOUNCE_MS, QUICKOPEN_RENDER_CAP, rankQuickOpenItems, parseLineQuery } from './quickOpen';");
+    expect(cp).toContain("import { QUICKOPEN_DEBOUNCE_MS, QUICKOPEN_RENDER_CAP, rankQuickOpenItems, parseLineQuery, parseSymbolQuery } from './quickOpen';");
     expect(cp).toContain("const lineQuery = props.mode === 'files' ? parseLineQuery(settled) : null;");
   });
   it("':N' 合成跳行项＝revealInFocus 臂＋无格照实说（gotoLine 同族措辞）", () => {
@@ -65,5 +65,31 @@ describe('B39 ③：IdeShell 落锤钉＋en 键', () => {
     expect(en).toContain("'转到行': 'Go to Line',");
     expect(en).toContain("'转到第 {line} 行': 'Go to line {line}',");
     expect(en).toContain("'转到第 {line} 行第 {column} 列':");
+  });
+});
+
+describe('B53 ④：「@符号」手势', () => {
+  it('parseSymbolQuery：@名→过滤／@光杆→全列／非手势与 @@ 乱写＝null（⛔ 猜）', () => {
+    expect(parseSymbolQuery('@uart')).toEqual({ kind: 'symbol', query: 'uart' });
+    expect(parseSymbolQuery('@')).toEqual({ kind: 'symbol', query: '' });
+    expect(parseSymbolQuery('  @  ')).toEqual({ kind: 'symbol', query: '' });
+    expect(parseSymbolQuery('uart')).toBeNull();
+    expect(parseSymbolQuery('@@x')).toBeNull();
+    expect(parseSymbolQuery(':42')).toBeNull();   // 与 ''':行号''' 首字符互斥
+  });
+  it('CommandPalette 接线钉：files 模专属＋清单源＝当前格大纲 memo（⛔ 再写解析）＋落锤同一颗臂＋行号说破＋分组优先序', () => {
+    const cp = readFile('src/app/CommandPalette.tsx');
+    expect(cp).toContain("const symbolQuery = props.mode === 'files' ? parseSymbolQuery(settled) : null;");
+    expect(cp).toContain('outlineRowsMemo(doc.path, doc.version, doc.text)');
+    expect(cp).toContain('revealInFocus(s.line)');
+    expect(cp).toContain('title: `${s.name}:${s.line}`,');
+    expect(cp).toContain("group: t('当前文件符号'),");
+    expect(cp).toContain('groupPaletteItems(symbolItems ?? lineItems ?? ranked)');
+  });
+  it('无活动格＝空清单吃诚实空脸（⛔ 摆假项）＋en 键', () => {
+    const cp = readFile('src/app/CommandPalette.tsx');
+    expect(cp).toContain('if (!doc) return [];');
+    const en = readFile('src/i18n/en.ts');
+    expect(en).toContain("'当前文件符号': 'Symbols (Current File)',");
   });
 });

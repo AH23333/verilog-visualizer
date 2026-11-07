@@ -18,9 +18,11 @@
 import { Command } from 'cmdk';
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
-import { QUICKOPEN_DEBOUNCE_MS, QUICKOPEN_RENDER_CAP, rankQuickOpenItems, parseLineQuery } from './quickOpen';
+import { QUICKOPEN_DEBOUNCE_MS, QUICKOPEN_RENDER_CAP, rankQuickOpenItems, parseLineQuery, parseSymbolQuery } from './quickOpen';
 // B39：「:行号」手势的两条落锤链（跳行＝B1 台账臂；文件落行＝壳经 prop 下行——⛔ 面板自己开格）。
-import { revealInFocus } from './workbenchFocus';
+import { revealInFocus, currentFocusDocument } from './workbenchFocus';
+// B53：「@符号」手势的清单源（版本键 memo——⛔ 面板里再写正则）。
+import { outlineRowsMemo } from './outline';
 import { showNotice } from './notice';
 
 /** 一颗可执行项：run 必须接既有真通道（⛔ 假动作）；keybinding 只作展示（真拦截在 IdeShell 全局键表）。 */
@@ -97,7 +99,28 @@ export default function CommandPalette(props: {
             run: () => { props.onOpenFileLine!(it.title, lineQuery.line, lineQuery.column); },
           }))
         : null;
-  const groups = groupPaletteItems(lineItems ?? ranked);
+  // B53：「@符号」手势（VS Code Ctrl+P 的 Go to Symbol in Editor 面——files 模专属；
+  //  与 ':行号' 首字符互斥）。清单源＝当前格大纲（版本键 memo——⛔ 面板里再写解析）；
+  //  无活动格/非 Verilog＝空清单吃诚实空脸（⛔ 摆假项）。行号挂 title 尾巴＝落点说破（B39 同款）。
+  const symbolQuery = props.mode === 'files' ? parseSymbolQuery(settled) : null;
+  const symbolItems: PaletteItem[] | null = !symbolQuery ? null : (() => {
+    const doc = currentFocusDocument();
+    if (!doc) return [];
+    const rows = outlineRowsMemo(doc.path, doc.version, doc.text);
+    const all: PaletteItem[] = rows.map((s) => ({
+      id: `goto-symbol:${s.line}:${s.name}`,
+      group: t('当前文件符号'),
+      title: `${s.name}:${s.line}`,
+      run: () => {
+        // 落锤＝B1 台账臂同一颗（⛔ 第二套跳行）；臂不在＝照实说（B39 同款措辞键）。
+        if (!revealInFocus(s.line)) {
+          showNotice(t('没有可跳转的活动源码格。'), { severity: 'warn' });
+        }
+      },
+    }));
+    return rankQuickOpenItems(all, symbolQuery.query, QUICKOPEN_RENDER_CAP);
+  })();
+  const groups = groupPaletteItems(symbolItems ?? lineItems ?? ranked);
   return (
     <Command.Dialog
       open={props.open}
