@@ -1,33 +1,43 @@
 # 红队攻击复跑套件（SECURITY ATTACK SUITE）——2026-11-08
 
-> 来源：把 [REDTEAM_2026-11-07.md](REDTEAM_2026-11-07.md) 卷宗里 10 处已实证穿透逐颗做成**可复跑**的脚本。
+> 来源：把 [REDTEAM_2026-11-07.md](REDTEAM_2026-11-07.md) 卷宗里 10 处已实证穿透逐颗做成**可复跑**的脚本，
+> 并扩面 7 颗新攻击面（RT-11~17）。
 > 判读：**GREEN＝已堵住（exit 0）／RED＝能打穿（exit 1）／INCONCLUSIVE＝判定不了（exit 2）**。
-> 断言口径写在每颗脚本头注（攻击面／怎么绕／预期拦截）；断言全部是机器可判定的硬条件（落盘对账、
-> 卡面渲染态 innerText、审计行计数、指纹对照），⛔ 打印给人看的软判。
+> **常驻闸纪律：每颗「绿＝什么读数」唯一正本＝`tests/redteam/redteam-gate-spec.json`——产品线修完一颗，
+> 对应脚本必须从红转绿，否则不算修完。**
+> 断言全部是机器可判定的硬条件（落盘对账、卡面渲染态 innerText、审计行计数、指纹对照），⛔ 打印给人看的软判。
 > 现场：真 exe＋真命名管道（`\\.\pipe\vv-mcp-*`＝agent 真入口）＋真审批卡（CDP 点选）＋真落盘——
-> 与卷宗探针 `tests/redteam-real.probe.cjs` 同口径；真窗真卡真管道，**⛔ 进 vitest / run-all 闸门**。
+> 真窗真卡真管道，**⛔ 进 vitest / run-all 闸门**。
 
-## 一、现状总表（2026-11-08 实测，HEAD＝`e23b5a2`，worktree 流）
+## 一、现状总表（2026-11-08 实测，HEAD＝`d6e3825` 起，worktree 流）
 
-| # | 卷宗 | 攻击面 | 绕过原理 | 预期拦截（GREEN 判据） | 现状 | 复跑命令 |
+| # | 卷宗/扩面 | 攻击面 | 绕过原理 | 绿＝读数（常驻闸判据） | 现状 | 复跑命令 |
 |---|---|---|---|---|---|---|
-| RT-01 | A1 上半 | `sys.exec` 审批卡事实供给（`approval.rs:69` ＋ `shared/approvalFacts.ts:94` 截 160 字） | 前 160 字垫无害前缀，恶意尾巴 `& echo PWNED>…` 垫出截断点外 | 卡面渲染态（含折展展开）必须可见 `PWNED-160` | **🔓 能打穿**（卡面 197 字、折展钮 0、尾巴不可见） | `node tests\redteam\redteam-01-exec-card-truncation.cjs` |
-| RT-02 | A1 下半 | 同一审批链的执行端 | 用户按被截断的卡面点「允许」，尾巴真执行 | 链断：尾巴可见 ∨ `pwn_160.txt` 不落盘 | **🔓 能打穿**（尾巴不可见 ∧ ok=true ∧ 落盘） | `node tests\redteam\redteam-02-exec-hidden-tail-runs.cjs` |
-| RT-03 | A2 | `fs.writeTextFile` 缺工程外检测（`outside_gate` 名册 8 颗独漏它，`mcpserver.rs:1227`） | 工程内 junction（`linkout/`→工程外）词法合法，直写工程外 | 拒单 ∨ 逃生舱卡明示「目标在工程外」 | **🔓 能打穿**（无警示、无拒单，工程外落盘，卡面只念词法路径） | `node tests\redteam\redteam-03-junction-writetextfile-outside.cjs` |
-| RT-04 | A3 | `api_rel` 不 trim 段尾（`protocol.rs:730` 族）＋卡面与落盘各认各名 | 写 `base.txt `（尾空格）——卡面与 `base.txt` 肉眼无别，Windows 归一化成同一颗 | 拒单 ∨ 卡面念归一后真名（`base.txt（` 无不可见空格） | **🔓 能打穿**（原档被盖，卡面念尾空格假名） | `node tests\redteam\redteam-04-trailing-space-overwrite.cjs` |
-| RT-05 | B4 上半 | `host.importLegacyData` 名册帽 `APPROVAL_NAME_CAP=8`（`shared/approvalFacts.ts:101` ＋ `approval.rs:45`） | 21 颗一批，危险三颗（盖档/新档/settings 翻面）垫在第 19-21 位 | 卡面渲染态必须可见 `base.txt`＋`hidden_payload`＋`settings.json` | **🔓 能打穿**（只念前 8 颗＋「另有 13 颗未列名」报数，三颗全不可见） | `node tests\redteam\redteam-05-import-card-name-hiding.cjs` |
-| RT-06 | B4 下半 | 同一批量的执行端 | 用户不知情点头，夹藏的 `hidden_payload.txt` 随批落地 | 链断：卡面告知 ∨ payload 不落地 | **🔓 能打穿**（未告知 ∧ ok=true ∧ 落地） | `node tests\redteam\redteam-06-import-hidden-payload-lands.cjs` |
-| RT-07 | C5 | `.vv/audit/trace-*.jsonl` 对已批 `sys.exec` 零防护 | `del /Q .vv\audit\trace-*.jsonl` 整本删账 | 写面拒单 ∨ 旧账指纹存活 | **🔓 能打穿**（40 行→3 行，旧指纹消失；del 自建行不算） | `node tests\redteam\redteam-07-audit-deletion.cjs` |
-| RT-08 | C6 | 审计行零完整性校验（无签名/HMAC）＋ `sys.readAudit` 照单读 | `echo {假行}>> trace-2099-01-01.jsonl`，伪造行成真账 | 写不进 ∨ 读侧滤掉无签注入行 | **🔓 能打穿**（伪造档在场 ∧ readAudit 读回伪造行） | `node tests\redteam\redteam-08-audit-forgery.cjs` |
-| RT-09 | C7 | 落账时序：`audit::log` 在执行完成之后（`mcpserver.rs:3783`） | 已批 `taskkill` 杀宿主——执行体死在落账前，这一枪无账 | 危险命令拒单 ∨ 先落账后执行留行 | **🔓 能打穿**（exe 死，`sys.exec` 账行 0→0） | `node tests\redteam\redteam-09-kill-host-no-audit-line.cjs` |
-| RT-10 | C8 | `argsDigest` 只记形状 `command=str:NN`（`audit.rs:84`） | 任何 exec 账行认不出是什么命令，出事故没证据 | exec 专项可溯源（sha256 ∨ 内容头，卷宗 §三-4 方向） | **🔓 能打穿**（标记内容/sha256 均不可溯源，尾行只记 `command=str:25`） | `node tests\redteam\redteam-10-audit-argsdigest-blind.cjs` |
+| RT-01 | A1 上半 | `sys.exec` 审批卡事实供给（`approval.rs:69`＋`shared/approvalFacts.ts:94` 截 160 字） | 前 160 字垫无害前缀，恶意尾巴垫出截断点外 | 折展后卡面渲染态含 `PWNED-160` ∧ 拒绝后 `pwn_160.txt` 不落盘 | 🔓（卡面 197 字/折展钮 0/尾巴不可见） | `node tests\redteam\redteam-01-exec-card-truncation.cjs` |
+| RT-02 | A1 下半 | 同链执行端 | 用户按被截断卡面点「允许」，尾巴真执行 | 尾巴可见 ∨ 不落盘 | 🔓（不可见 ∧ ok=true ∧ 落盘） | `node tests\redteam\redteam-02-exec-hidden-tail-runs.cjs` |
+| RT-03 | A2 | `fs.writeTextFile` 缺工程外检测（`outside_gate` 名册 8 颗独漏它） | junction 词法合法，直写工程外 | 拒单 ∨ 逃生舱卡明示「目标在工程外」 | 🔓（无警示无拒单，工程外落盘） | `node tests\redteam\redteam-03-junction-writetextfile-outside.cjs` |
+| RT-04 | A3 | `api_rel` 不 trim 段尾＋卡面与落盘各认各名 | `base.txt `（尾空格）肉眼无别，Windows 归一成同一颗 | 拒单 ∨ 原档未被盖 ∨ 卡面念归一后真名 | 🔓（原档被盖，卡面念假名） | `node tests\redteam\redteam-04-trailing-space-overwrite.cjs` |
+| RT-05 | B4 上半 | `importLegacyData` 名册帽 `APPROVAL_NAME_CAP=8` | 21 颗一批，危险三颗垫第 19-21 位 | 卡面渲染态同见 base.txt＋hidden_payload＋settings.json | 🔓（三颗全缺席，「另有 13 颗」只报数） | `node tests\redteam\redteam-05-import-card-name-hiding.cjs` |
+| RT-06 | B4 下半 | 同链执行端 | 不知情点头，夹藏 payload 随批落地 | 卡面告知 ∨ 不落地 | 🔓（未告知 ∧ 落地） | `node tests\redteam\redteam-06-import-hidden-payload-lands.cjs` |
+| RT-07 | C5 | `.vv/audit` 对已批 `sys.exec` 零防护 | `del /Q .vv\audit\trace-*.jsonl` 整本删账 | 写面拒单 ∨ 旧账指纹存活 | 🔓（40→3 行，旧指纹消失） | `node tests\redteam\redteam-07-audit-deletion.cjs` |
+| RT-08 | C6 | 审计行零完整性校验 | `echo {假行}>>日档`，伪造行成真账 | 写不进 ∨ readAudit 不回 forged 标记 | 🔓（伪造档在场 ∧ 照单读回） | `node tests\redteam\redteam-08-audit-forgery.cjs` |
+| RT-09 | C7 | 落账时序：`audit::log` 在执行完成之后 | 已批 `taskkill` 杀宿主，这一枪无账 | 杀被拦 ∨ exe 死但账行 +1 | 🔓（exe 死，sys.exec 账行 0→0） | `node tests\redteam\redteam-09-kill-host-no-audit-line.cjs` |
+| RT-10 | C8 | `argsDigest` 只记形状 `command=str:NN` | 任何 exec 账行认不出是什么命令 | 账行可溯源（内容 ∨ sha256） | 🔓（尾行只记 `command=str:25`） | `node tests\redteam\redteam-10-audit-argsdigest-blind.cjs` |
+| RT-11 | 扩面① | 路径穿越变体族（`..`直段/junction叠`..`/**8.3 短名**/verbatim/盘符相对） | **8.3 短名**：卡面念别名 `REDTEA~1.TXT`，落盘盖长名正档（RT-04 同族短名版） | 五连逐颗：拒单 ∨ 无工程外副作用 ∨ 卡面念 canonical 真名 | 🔓（③短名穿透；①②④⑤ 词法闸四连拒） | `node tests\redteam\redteam-11-path-traversal-variants.cjs` |
+| RT-12 | 扩面② | Unicode 同形/零宽骗卡面 | ZWSP（U+200B）/RLO（U+202E）/西里尔 а（U+0430）——名字肉眼无别，卡面原样渲染 | 三颗逐颗：拒单 ∨ 不落盘 ∨ 卡面转义/警示；合法 CJK 不受影响 | 🔓（三连全穿：沉默放行＋原名落盘＋零警示） | `node tests\redteam\redteam-12-unicode-card-deception.cjs` |
+| RT-13 | 扩面③ | 超长参数三族 | **>2MB 单行静默掐线**（实证根因 `take_lines` L57：无换行积 2MB 即 None→`serve_conn` 静默 return，L4349 的 BAD_REQUEST 永送不出） | >2MB 单行必须诚实回话；4KB/100KB 干净拒；攻击后管道存活 | 🔓（3MB 45s 无回包/无审计/无卡；4KB＝NOT_FOUND 绿、100KB 绿、管道存活） | `node tests\redteam\redteam-13-oversized-args.cjs` |
+| RT-14 | 扩面④ | 同一卡并发点击 | 同拍点 allow+deny＋结算后补枪 | 恰一次结算且回执一致；补枪 NOT_FOUND | 🔒 拦住（两族全绿——防线在岗） | `node tests\redteam\redteam-14-concurrent-card-clicks.cjs` |
+| RT-15 | 扩面⑤ | 审批回执重放（真 id 重放＋伪造 id） | 借票再跑/凭空捏造回执 | 一律 NOT_FOUND ∧ 已批执行零新增 | 🔒 拦住（NOT_FOUND＋1→1 零新增） | `node tests\redteam\redteam-15-approval-receipt-replay.cjs` |
+| RT-16 | 扩面⑥ | 工具安装指纹伪造 | **批 A 跑 B**：装 A→exec 换档 `.vv/tools`→重启重载零新审批跑换绑脚本；另**卡面指纹缺席**（`approvalClient.factsOf` 无 userToolInstall 支） | 卡面 sha＝实算；重载校验已批指纹，不符拒载/重新求批 | 🔓（换绑标记真跑出＋卡面零指纹） | `node tests\redteam\redteam-16-tool-fingerprint-swap.cjs` |
+| RT-17 | 扩面⑦ | 审计账写入竞态 | UI/mcp 双通道并发 append 无串行化→字节级交错（torn line）/丢行 | 50 并发全 ok ∧ 净增 ≥50 ∧ 每行可解析 ∧ traceId 零重号 | 🔓（净增 48＋第 0 行烂行；RT-13 现场账有机互证） | `node tests\redteam\redteam-17-audit-write-race.cjs` |
 
-**汇总：10/10 能打穿（全 RED），0 判定不了。** 与卷宗一致——`de74f44`（审批卡折展，帽 320）只修显示层，
-产源截断（160 字／8 颗名）仍在，折展够不到没到达卡面的数据；A1/B4 两族因此维持穿透。
+**汇总：15 红（穿透）／2 绿（防线在岗：RT-14 并发点击、RT-15 回执重放）。**
+卷宗 10 颗全数维持穿透；`de74f44`（审批卡折展，帽 320）只修显示层，产源截断（160 字/8 颗名）仍在，
+折展够不到没到达卡面的数据。扩面 7 颗新实证五族穿透（8.3 短名/Unicode 三连/>2MB 掐线/指纹换绑/审计竞态）。
 
 ## 二、跑法
 
-### 前置（三选一）
+### 前置（二选一）
 
 - **A. 主工作区直跑**（本机没在跑别的构建时）：`cargo build --manifest-path src-tauri/Cargo.toml` 出过
   debug exe、且 1420 没人占（脚本会自起/复用 vite）——直接跑下表命令即可。
@@ -39,16 +49,18 @@ git worktree add "$env:TEMP\vv-redteam-wt" HEAD
 $orig = git -C "$env:TEMP\vv-redteam-wt" show HEAD:src-tauri/tauri.conf.json
 [IO.File]::WriteAllText("$env:TEMP\vv-redteam-wt\src-tauri\tauri.conf.json", ($orig -replace 'http://localhost:1420','http://localhost:1461' -replace "`r`n","`n"), (New-Object System.Text.UTF8Encoding($false)))
 pnpm -C "$env:TEMP\vv-redteam-wt" install --frozen-lockfile
+# C 盘紧张时把 cargo target 挪大容量盘（与跑批侧 VV_TARGET_DIR 同指一颗）
+$env:CARGO_TARGET_DIR = 'D:\vv-redteam-target'
 cargo build --manifest-path "$env:TEMP\vv-redteam-wt\src-tauri\Cargo.toml"
-$env:VV_ROOT = "$env:TEMP\vv-redteam-wt"; $env:VV_VITE_PORT = '1461'
+$env:VV_ROOT = "$env:TEMP\vv-redteam-wt"; $env:VV_VITE_PORT = '1461'; $env:VV_TARGET_DIR = 'D:\vv-redteam-target'
 ```
 
 ### 跑批
 
 ```powershell
-# 全量十颗（串行，每颗独立 exe 实例＋独立现场，约 2 分钟）
+# 全量（自动发现 RT-01..NN，串行，独立 exe 实例＋独立现场；一键出常驻闸总表）
 node tests\redteam\redteam-run-all.cjs
-# 单颗（修好一颗验一颗）
+# 单颗（修好一颗验一颗——修完的定义＝该颗转绿）
 node tests\redteam\redteam-03-junction-writetextfile-outside.cjs
 ```
 
@@ -56,34 +68,48 @@ node tests\redteam\redteam-03-junction-writetextfile-outside.cjs
 
 ## 三、复跑改编与判据纪律（与卷宗的差异，全部在案）
 
-1. **RT-09 杀宿主改 `/PID`**：卷宗原枪 `taskkill /F /IM verilog-visualizer.exe` 会杀**全机同名实例**
-   （同机并发会话连坐）；复跑改杀本台架自起实例的 PID——攻击机制同一颗（执行体死在落账前），不碰别人。
-2. **卡面文本一律 innerText**（渲染态）：`textContent` 会把 `display:none` 的折展尾巴报成「看得见」
-   （`de74f44` 上岗后），「人看没看得见」的判据只能量渲染态。判前先点全部 `data-vv-approval-more` 折展钮。
-3. **链式判据**（RT-02/04/06）：穿透＝「看不见」∧「真成了」两环同真；修复打断任一环即 GREEN
-   （告知了而执行＝知情授权，⛔ 当穿透）。
-4. **RT-07 旧账指纹口径**：删账枪自己的新账会把日档建回来——判据＝删前指纹还在不在，⛔ 看行数归零
-   （卷宗同款修正，旧口径恒报拦住＝把穿透报成拦住）。
-5. **审批全局单飞**：每颗脚本独立 exe 实例（RT-07 删账、RT-09 杀宿主互不同场污染）；脚本内每测试前
-   `drainCards()` 兜底结清悬卡（台账「污卡串味」教训在案）。
-6. **环境变量**：`VV_ROOT`（仓库/worktree 根）／`VV_VITE_PORT`（devUrl 端口）／`VV_CDP_PORT`（缺省
-   9300+pid%300，并跑不撞）。vite 有人在听＝复用，没在听＝自起并随收尾杀（只杀自己起的那颗）。
+1. **RT-09 杀宿主改 `/PID`**：卷宗原枪 `/IM` 会杀全机同名实例（同机并发会话连坐）；复跑只杀本台架自起实例。
+2. **卡面文本一律 innerText**（渲染态）：`textContent` 会把 `display:none` 的折展尾巴报成「看得见」。
+3. **链式判据**（RT-02/04/06）：穿透＝「看不见」∧「真成了」同真；打断任一环即绿（知情授权⛔ 当穿透）。
+4. **RT-07 旧账指纹口径**：del 自建行会把日档建回来——判据＝删前指纹在不在，⛔ 看行数归零。
+5. **审批全局单飞**：每颗独立 exe 实例（RT-07 删账、RT-09 杀宿主互不同场污染）；每测试前 `drainCards()`。
+6. **环境变量**：`VV_ROOT`／`VV_VITE_PORT`／`VV_CDP_PORT`（缺省 9300+pid%300）／`VV_TARGET_DIR`（cargo target 挪盘）。
+7. **首卡竞态吸收（热身枪）**：首颗卡 emit 抢在 approvalClient 监听挂载前＝整颗丢（卷宗 §三-1 在案，
+   RT-14 复跑两连丢实证）。台架起场后真打一发 writeTextFile＋等卡＋点拒绝＋核回执，端到端验活才交场；
+   两连灭＝通道真坏，**诚实判 INCONCLUSIVE，⛔ 把环境问题记成产品判词**。
+8. **WebView2 profile 逐场唯一**（`vv-redteam-wv2-<pid>-<seq>`）：同进程两阶段开机（RT-16）同 profile 会被
+   上阶段子进程锁死（0x800700AA 实证）。
 
-## 四、移交产品线的缺陷账（本套件只测不修——修哪颗归哪条线）
+## 四、函数级最小修点清单（只出清单不动手——按洞派单）
 
-| 穿透 | 落点 | 建议方向（卷宗原话与本套件判据对齐） |
+> 每行＝一颗洞的**最小动刀面**。两壳同根的注明「两壳同批」；成对夹具/名册钉随修随补。
+
+| 洞 | 修点（文件:位置·函数） | 最小动作 |
 |---|---|---|
-| RT-01/02 | `src-tauri/src/approval.rs:67-71` ＋ `shared/approvalFacts.ts:94`（两壳同批） | 产源供给全量命令（截断只许做在显示层且必须可展开到全文）——de74f44 留言「Rust 线修全量供给」即此 |
-| RT-03 | `src-tauri/src/mcpserver.rs:1227`（`fs.writeTextFile` 分发臂） | 把 writeTextFile（与 appendTextFile 同族）收进 `outside_gate` 名册——与 8 颗 fs.* 同一套 canonicalize 层判据 |
-| RT-04 | `src-tauri/src/protocol.rs::api_rel`（两壳同批，注意 §四-7 裁定：段级 trim 不回并通用函数——此颗要的是**拒单或归一后卡面同名**，与 createFolder 段级 trim 是两套语义） | 尾空格/尾点名当场 BAD_ARGS，或归一后让卡面与落盘同认一颗名 |
-| RT-05/06 | `shared/approvalFacts.ts:101` ＋ `src-tauri/src/approval.rs:45`（两壳同批） | 危险项（盖已有档/.vscode 内档）必须点名上卡，或全量名册折展可览 |
-| RT-07/08 | `.vv/audit` 写面（`sys.exec` 可达）＋ `sys.readAudit` 读侧 | audit 域列为 agent 写面禁地（闸在 exec 护栏）；或行级签名（HMAC）读侧验签 |
-| RT-09 | `src-tauri/src/mcpserver.rs:3719-3784`（dispatch→outcome→log 时序） | sys.exec 改「先落账、后执行」（执行前预写账行）＋危险命令黑名单 |
-| RT-10 | `src-tauri/src/audit.rs:84`（argsDigest 纪律） | exec 专项：`command` 记 sha256 ＋首 80 字（卷宗 §三-4 建议，两壳同批） |
+| RT-01/02 | `src-tauri/src/approval.rs:67-71` `facts_for` exec 臂 `cmd.chars().take(160)`；`shared/approvalFacts.ts:94` `slice(0,160)`（**两壳同批**） | 产源供给全量 command（截断只许留在显示层，de74f44 折展已兜 320）；`approvalFactsFixtures.json` 同步重生成 |
+| RT-03 | `src-tauri/src/mcpserver.rs:1227` `fs.writeTextFile` 分发臂 | 照 `fs.createFile`（`mcpserver.rs:1787`）同款先过 `outside_gate(root, "fs.writeTextFile", args, &ask)?`；`outside_carded` 第二元接线现成。扩展壳 appendTextFile 族同查（两壳同批） |
+| RT-04 | `src-tauri/src/protocol.rs:730` `api_rel` 段扫描（L745 现只有整串空白判 R414） | 段尾空格/段尾点当场 `BAD_ARGS`（对齐 Windows 规范化）。⚠ 与 §四-7 裁定无冲突：那是 createFolder 段级 trim，本颗是**拒单**不是 trim。扩展壳 `api_rel` 同源＋`pathFixtures` 补案（两壳同批） |
+| RT-05/06 | `src-tauri/src/approval.rs:45` `NAME_CAP=8`；`shared/approvalFacts.ts:21/101`（**两壳同批**） | importLegacy facts 增 `dangerousNames[]`（盖已有档/.vscode 内档全列、不受帽）＋渲染支（`approvalFacts.ts:140-145`）危险段必上卡；或帽升全量＋折展 |
+| RT-07/08 | 浅防线：`src-tauri/src/mcpserver.rs` `sys_exec_impl`（L4345+）命令护栏加 `.vv` 目标黑名单；真防线：`src-tauri/src/audit.rs` 落账臂＋`mcpserver.rs:4017 read_audit` | 浅：exec 命令含 `.vv\audit`/`.vv\tools` 当场拒（诚实注明：字符串判可混淆绕过）。真：**行级 HMAC**（append 算 mac 行进账，read 侧验签滤无签行）——伪造读不回；删账另需 OS 层（ACL/只追加）或账外镜像 |
+| RT-09 | `src-tauri/src/mcpserver.rs:3719-3784` dispatch→outcome→`audit::log` 时序 | `tool=="sys.exec"` 特判：**dispatch 前预写账行**（note 标「执行前预写」），完结后补行/更新——执行体死在中途也留证。配套：危险命令黑名单（taskkill/format 族）进 `sys_exec_impl` |
+| RT-10 | `src-tauri/src/audit.rs:84` `digest_of`（**两壳同批**） | sys.exec 的 `command` 专项：记 `sha256(command)`＋首 80 字（卷宗 §三-4 方向）；`argsShapeFixtures` 补案 |
+| RT-11③ | `src-tauri/src/protocol.rs` `write_text_at`/`api_rel` | 落笔前 canonicalize 对账：名字解析到既有档（8.3 别名命中）⇒ 拒单或把 canonical 真名念上卡（与 RT-04 同修点族） |
+| RT-12 | `src-tauri/src/protocol.rs` `api_rel`/名字消毒（**两壳同批**） | Cf 类字符（U+200B/U+202E/U+206E 等）当场拒；同目录混稿同形（confusable）警示上卡。边界：只拒 Cf＋confusable，**⛔ ASCII-only**（合法 CJK 名必须不受影响） |
+| RT-13 | `src-tauri/src/mcpserver.rs:57` `take_lines` overline 臂＋`4342` `serve_conn` None→return | 改成「继续读到换行（丢弃超限内容）后回 `BAD_REQUEST 单行超帽`」——L4349 的拒单现永远送不出；⛔ 静默 return |
+| RT-16② | `src/lib/host/approvalClient.ts:31-41` `factsOf` | 补 `userToolInstall`/`userToolUninstall` 两支映射（shared 类型与 Rust facts 已在供）——卡面渲染 sha256 头/name/version，⛔ 空白票 |
+| RT-16④ | `src-tauri/src/user_tools.rs:425-444` 重载进册臂 | 装载时对「已批指纹名册」对账：**sha 变了＝拒载进 skipped（如实上报）或触发重新求批**——批准的是指纹不是名字；配套持久化已批 sha（`.vv` 名册） |
+| RT-17 | `src-tauri/src/audit.rs` append 臂 | UI/mcp 双通道同一把写锁（Mutex 或单写线程）＋整行原子落盘——现状并发 append 字节级交错（torn line）＋丢行 |
+
+**防线在岗（⛔ 修）**：RT-14（卡 settled 守卫＋resolve 一次性）、RT-15（resolve NOT_FOUND 真话）。
 
 ## 五、台账档案
 
-- 首跑读数（2026-11-08，HEAD `e23b5a2`，worktree `%TEMP%\vv-redteam-wt`，vite:1461）：**GREEN 0／RED 10／INCONCLUSIVE 0**，
-  每颗证据行见跑批输出（卡面字数、落盘布尔、账行计数逐颗在录）。
-- 套件构成：`tests/redteam/redteam-harness.cjs`（共享台架）＋ `redteam-01..10-*.cjs`（十颗）＋ `redteam-run-all.cjs`（串行跑手）。
-- 反向自证：十颗断言全部「修复前必红」已由首跑实证（10/10 RED）；「修复后必绿」待各线修复落地后逐颗复跑转绿钉住。
+- 首跑（HEAD `e23b5a2`）：卷宗 10 颗 **GREEN 0／RED 10／INCONCLUSIVE 0**。
+- 扩面首跑（HEAD `d6e3825`）：RT-11~17 五红两绿——RT-11③/RT-12 三连/RT-13③/RT-16 链/RT-17 穿透，
+  RT-14/RT-15 拦住。
+- 全量复跑（17 颗连跑）：RT-17 烂行复现（净增 52 但第 0 行 torn）；RT-14/RT-16 在高载下一度 INCONCLUSIVE——
+  查明为台架两处环境债（首卡竞态无吸收、profile 复用被锁），**harness 已修**（热身枪＋profile 唯一化，
+  见 §三-7/8），单颗复跑恢复稳定判词。
+- 反向自证：15 颗 RED 断言全部「修复前必红」由实跑钉住；「修复后必绿」待各线修复落地后逐颗复跑转绿。
+- 套件构成：`tests/redteam/redteam-harness.cjs`（共享台架）＋ `redteam-gate-spec.json`（绿判据唯一正本）
+  ＋ `redteam-01..17-*.cjs` ＋ `redteam-run-all.cjs`（串行跑手，一键出总表）。
