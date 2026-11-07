@@ -128,6 +128,16 @@ function callPipe(tool, args, timeoutMs, onSocket) {
     s.once('connect', () => s.write(req));
     s.on('data', (d) => {
       buf = Buffer.concat([buf, d]);
+      // R269 对称帽（2026-11-08）：入站（agent→桥）有 MAX_LINE＋stalled 两道，出站（下游→桥）此前
+      // **零帽**——下游写一行巨包或不停写字节，buf 在这里无界攒（内存涨到爆）。越帽＝那一枪
+      // 立刻作废断管（⛔ 试解析截断帧）；真要回大值请走文件落盘、回值给路径（与残帧同一口径）。
+      if (buf.byteLength > MAX_LINE) {
+        const over = buf.byteLength;
+        buf = Buffer.alloc(0);
+        s.destroy();
+        reject(new Error(`下游回包越 ${MAX_LINE}B 上限（已收 ${over}B 仍无换行）——那一枪作废（⛔ 无界攒内存；大回值请落文件、回值给路径）`));
+        return;
+      }
       const nl = buf.indexOf(0x0a);
       if (nl >= 0) { s.destroy(); try { resolve(JSON.parse(buf.subarray(0, nl).toString('utf8'))); } catch (e) { reject(e); } }
     });

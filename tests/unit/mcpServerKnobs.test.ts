@@ -186,3 +186,56 @@ describe('D8② serverInfo.version 从 package.json 现读（⛔ 硬编码漂移
     expect(info.version).toBe(ROOT_PKG.version);
   }, 60000);
 });
+
+describe('下游→桥回包帽（R269 对称面：入站有 MAX_LINE＋stalled，出站此前零帽＝无界攒内存）', () => {
+  it('下游写超 MAX_LINE 巨包（无换行）＝那一枪立刻作废断管报上限，⛔ 无界攒到死', async () => {
+    const rig = await startRig('replycap');
+    rig.answer((sock, req) => {
+      if (req.tool === 'sys.listTools') {
+        sock.write(okLine(req, catalog([{ id: 'fat.tool', perm: 'read', sideEffects: 'none', surfaces: ['mcp'], schema: {} }])));
+        return;
+      }
+      sock.write('q'.repeat(1024 * 1024 + 32));  // 越帽巨包、无换行、吊着不写尾
+    });
+    rig.send({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'fat.tool', arguments: {} } });
+    await waitFor(() => rig.replies.some((r) => r.id === 1), '越帽回包的拒收回话', 30000);
+    const err = rig.replies[0].error!;
+    expect(err.code).toBe(-32603);
+    expect(err.message).toContain('上限');
+    expect(err.message).toContain('作废');
+  }, 60000);
+});
+
+describe('D4② 清单缓存复用（与自愈成对：连续成功⛔每枪重拉，被拒才作废重拉）', () => {
+  it('两枪连续成功＝sys.listTools 只拉一发（缓存复用；⛔ 退化成每枪重拉）', async () => {
+    const rig = await startRig('cache');
+    let listCount = 0;
+    rig.answer((sock, req) => {
+      if (req.tool === 'sys.listTools') {
+        listCount++;
+        sock.write(okLine(req, catalog([{ id: 'x.tool', perm: 'read', sideEffects: 'none', surfaces: ['mcp'], schema: {} }])));
+      } else {
+        sock.write(okLine(req, { ran: listCount }));
+      }
+    });
+    rig.send({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'x.tool', arguments: {} } });
+    await waitFor(() => rig.replies.some((r) => r.id === 1), '首枪回包');
+    rig.send({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'x.tool', arguments: {} } });
+    await waitFor(() => rig.replies.some((r) => r.id === 2), '次枪回包');
+    expect(listCount).toBe(1);   // 第二枪吃缓存——事件驱动作废（D4①那颗钉）之外，平时零重拉
+  }, 60000);
+});
+
+describe('D7 清单拉不到＝退回默认（无帽照跑），⛔ 元数据失败挡死正调用', () => {
+  it('下游整根缺席时 tools/call 照走到调用那步：-32603「连不上」＝管道层的败，⛔ 清单层的卡死', async () => {
+    const project = join(__dirname, `vv-d7-${Date.now()}`); // 无假下游＝连清单带管道全不在
+    const child = spawn(process.execPath, [SERVER, '--project', project], { stdio: ['pipe', 'pipe', 'pipe'] });
+    children.push(child);
+    const replies: Reply[] = [];
+    createInterface({ input: child.stdout }).on('line', (l) => { try { replies.push(JSON.parse(l)); } catch { /* 颗数断言自然红 */ } });
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'sys.ping', arguments: {} } }) + '\n');
+    await waitFor(() => replies.length >= 1, 'D7 回包', 30000);
+    expect(replies[0].error?.code).toBe(-32603);
+    expect(replies[0].error?.message).toContain('连不上');   // 走到真调用才败＝清单失败没挡路
+  }, 60000);
+});
