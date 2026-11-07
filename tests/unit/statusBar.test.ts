@@ -57,7 +57,7 @@ describe('UI 拉齐批 B2a：状态栏问题计数（点击开问题面板）', 
   it('壳接线：左簇在场＋点击开面板切问题 tab（同一颗主人）', () => {
     expect(shell, '状态栏左簇挂问题计数').toContain('<StatusProblems onOpen={openProblemsPanel} />');
     expect(shell, '开面板切问题 tab 一颗主人').toContain("const openProblemsPanel = () => { setPanelOpen(true); setPanelTab('problems'); };");
-    expect(shell, 'panelTab 受控态在壳').toContain("useState<'problems' | 'output'>('problems')");
+    expect(shell, 'panelTab 受控态在壳').toContain("useState<BottomPanelTab>('problems')");   // P5-7：第三 tab 后型上提
     expect(shell, 'BottomPanel 受控 props（B8b 起多行挂钮）').toContain('<BottomPanel tab={panelTab} onTabChange={setPanelTab}');
   });
   it('BottomPanel 受控化：内部不再养 tab state（⛔ 两颗真源）', () => {

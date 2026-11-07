@@ -1290,7 +1290,7 @@ describe('R382／#202：⑭ 底部面板区（问题/输出两 tab——可开�
   const readPanel = () => read('src/app/BottomPanel.tsx');
 
   it('⑭a 壳布局与开关四路（纵向 flex 列・活动栏钮・「查看」菜单・命令面板 view.panel・Ctrl+J）', () => {
-    expect(shellCode, "IdeShell import BottomPanel（./BottomPanel——面板本体出这颗新文件）").toContain("import BottomPanel from './BottomPanel'");
+    expect(shellCode, "IdeShell import BottomPanel（./BottomPanel——面板本体出这颗新文件）").toContain("import BottomPanel, { type BottomPanelTab } from './BottomPanel'");
     // B2a 改判：tab 受控上提（状态栏问题计数点击＝开面板切问题 tab——tab 态存壳本地＝外面够不着）。
     // B8b 随形态再改判：最大化/关闭两钮 props 下行（壳保持主人——三颗子句分钉，⛔ 钉整行多行 JSX）。
     expect(shellCode, '面板真渲染进壳（B2a 起 tab 受控）').toContain('<BottomPanel tab={panelTab} onTabChange={setPanelTab}');

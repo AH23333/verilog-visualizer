@@ -49,6 +49,6 @@ describe('B31 ③：接线钉（BottomPanel）', () => {
     expect(view).toContain("if (tab !== 'output') return;");
     expect(view).toContain("shouldFollowOnUpdate(followTailRef.current, outQuery.trim() !== '')");
     expect(view).toContain('el.scrollTop = el.scrollHeight;');
-    expect(view).toContain('[snap, tab, outQuery]');
+    expect(view).toContain('[snap, tab, outQuery, channelRaw]');   // B62：channelRaw 进 deps＝agent/系统两路活体跟尾
   });
 });
