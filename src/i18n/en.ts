@@ -1272,8 +1272,29 @@ export const EN: Record<string, string> = {
   '选择要打开的工程目录': 'Select a project folder to open',
   '没有最近打开的工程。': 'No recently opened projects.',
 
-  // ===== UI 拉齐批 B46：设置搜索 @modified =====
-  '搜索设置（@modified＝只看改动）': 'Search settings (@modified = modified only)',
+  // ===== UI 拉齐批 B64：设置页模糊搜＋高亮＋只看已修改（B46 搜索框升级——旧 placeholder 键随批退役） =====
+  '搜索设置（模糊匹配，@modified＝只看改动）': 'Search settings (fuzzy; @modified = modified only)',
+  '只看已修改（等同 @modified）': 'Show modified only (same as @modified)',
+  '已修改': 'Modified',
+  '没有已修改的设置。': 'No modified settings.',
+  // SETTINGS_DESC：每颗键一句话描述（动态键——SHARED_VOCAB 登记制）
+  '编译的顶层模块名（空＝自动推断）': 'Top module for compilation (empty = auto-detect)',
+  '传给 Yosys 的附加命令行参数': 'Extra command-line options passed to Yosys',
+  '编译时不平铺设计（保留模块层级）': 'Do not flatten the design (keep module hierarchy)',
+  '编译时关闭优化': 'Disable optimization during compile',
+  '源文件改动后自动重新编译': 'Recompile automatically when sources change',
+  '画布网格大小': 'Canvas grid size',
+  '在画布上显示网格': 'Show grid on the canvas',
+  '放置器件与连线时吸附到网格': 'Snap parts and wires to the grid',
+  '连线走线风格（metro／直角／直线）': 'Wire routing style (metro / orthogonal / straight)',
+  '新建信号的默认位宽': 'Default bit width for new signals',
+  '编译完成后自动开始仿真': 'Start simulation automatically after compile',
+  '仿真步进的时间间隔（毫秒）': 'Simulation step interval (ms)',
+  '编译期折叠常量表达式': 'Fold constant expressions at compile time',
+  '绑定策略（auto＝同名兜底；strict＝未录入不兜底）': 'Binding policy (auto = fall back by name; strict = no fallback for unlisted)',
+  '回答你的助手后端': 'Which assistant backend answers you',
+  '允许助手执行 shell 命令（穿透开关——默认关）': 'Allow the assistant to run shell commands (escape hatch — off by default)',
+  '界面语言（auto＝跟随宿主）': 'UI language (auto = follow host)',
 
   // ===== UI 拉齐批 B47：显示空白字符 =====
   '切换显示空白字符': 'Toggle Render Whitespace',

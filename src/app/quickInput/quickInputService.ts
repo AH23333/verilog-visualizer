@@ -74,28 +74,44 @@ export interface PickRememberResult<T> { item: T; remember: boolean }
 // ── 纯函数：VS Code 风模糊过滤（可单测，无 DOM） ──────────────────────────
 
 /**
- * 子序列模糊匹配打分：query 的每个字符按序在 text 里找；命中首字符 / 连续命中 / 词首命中加权。
- * 返回分数（越大越靠前），不命中返回 -1。大小写不敏感。
+ * 子序列模糊匹配扫描核：query 的每个字符按序在 text 里找；命中首字符 / 连续命中 / 词首命中加权。
+ * 不命中返回 null；命中交分数＋逐字符命中下标（B64 设置页高亮吃 indices——⛔ 第二份匹配实现）。
+ * 大小写不敏感。空 query 不归这里管（两个出口各自兜底——score 给 0、ranges 给空数组）。
  */
-export function fuzzyScore(text: string, query: string): number {
-  if (!query) return 0;
+function fuzzyScan(text: string, query: string): { score: number; indices: number[] } | null {
   const hay = text.toLowerCase();
   const needle = query.toLowerCase();
   let score = 0;
   let prev = -2;
   let h = 0;
+  const indices: number[] = [];
   for (let n = 0; n < needle.length; n++) {
     const c = needle[n];
     const at = hay.indexOf(c, h);
-    if (at < 0) return -1;
+    if (at < 0) return null;
     score += 1;
     if (at === prev + 1) score += 3;                 // 连续命中
     if (at === 0 || /[\s_\-.(/]/.test(hay[at - 1])) score += 2; // 词首
     if (text[at] === query[n]) score += 1;           // 大小写完全一致
+    indices.push(at);
     prev = at;
     h = at + 1;
   }
-  return score;
+  return { score, indices };
+}
+
+/** 打分面：不命中返回 -1（越大越靠前）。空 query＝0。 */
+export function fuzzyScore(text: string, query: string): number {
+  if (!query) return 0;
+  const r = fuzzyScan(text, query);
+  return r === null ? -1 : r.score;
+}
+
+/** B64：命中下标面（高亮料）——不命中 null；空 query＝空数组（全串不亮）。 */
+export function fuzzyRanges(text: string, query: string): number[] | null {
+  if (!query) return [];
+  const r = fuzzyScan(text, query);
+  return r === null ? null : r.indices;
 }
 
 /** 过滤 + 按分排序（同分保原序）。query 空＝原样全返。 */

@@ -12,8 +12,8 @@ import { loadWindowOpenModes } from '../app/windowOpenModeReader';
 import { writeWindowMode } from '../app/openWindowDecision';
 import { localeSeed } from '../lib/host/locale';
 import { applyLanguageSetting, t } from '../i18n';
-// B15：搜索过滤＋改动判定（纯逻辑住 settingsSearch.ts——⛔ 面板里再写第二份判据）。
-import { filterSpecRows, isModified } from './settingsSearch';
+// B15：改动判定＋B64：模糊搜/高亮/「只看已修改」（纯逻辑住 settingsSearch.ts——⛔ 面板里再写第二份判据）。
+import { searchSpecRows, isModified, highlightParts } from './settingsSearch';
 
 /**
  * R200／#120 前半＋R203／#155 后半：那张"看得见设置"的脸，从只读长出**就地改一颗**。
@@ -51,6 +51,29 @@ export const SOURCE: Record<string, string> = {
   'host-settings': 'VS Code 设置（含用户级）',
   defaults: '没那份文件，这轮全是默认值',
   unreadable: '那份档读不成',
+};
+
+// B64：每颗键的一句话描述——搜索语料＋行下副标题（名册只带类型/默认值不带话，话由界面层出；
+// F3 同款动态键登记制：值全进 SHARED_VOCAB＋en.ts，覆盖完备性由 settingsSearch.test.ts 名册钉把守）。
+// 语义出处照实：bindings 那颗＝host.ts「auto＝同名兜底／strict＝未录入⛔ 兜底」原话口径。
+export const SETTINGS_DESC: Record<string, string> = {
+  'compile.topModule': '编译的顶层模块名（空＝自动推断）',
+  'compile.yosysOptions': '传给 Yosys 的附加命令行参数',
+  'compile.noFlatten': '编译时不平铺设计（保留模块层级）',
+  'compile.noOpt': '编译时关闭优化',
+  'compile.autoRecompile': '源文件改动后自动重新编译',
+  'sandbox.gridSize': '画布网格大小',
+  'sandbox.showGrid': '在画布上显示网格',
+  'sandbox.snapToGrid': '放置器件与连线时吸附到网格',
+  'sandbox.wireStyle': '连线走线风格（metro／直角／直线）',
+  'sandbox.defaultBits': '新建信号的默认位宽',
+  'sandbox.autoStartSim': '编译完成后自动开始仿真',
+  'sandbox.simSpeedMs': '仿真步进的时间间隔（毫秒）',
+  'sandbox.foldConstants': '编译期折叠常量表达式',
+  'bindings.policy': '绑定策略（auto＝同名兜底；strict＝未录入不兜底）',
+  'agent.backend': '回答你的助手后端',
+  'agent.allowShell': '允许助手执行 shell 命令（穿透开关——默认关）',
+  language: '界面语言（auto＝跟随宿主）',
 };
 
 /** 一颗值怎么念：字符串空＝"没说"；布尔/数字照实。⛔ 在这里补默认值（默认由宿主交）。 */
@@ -170,6 +193,22 @@ function WindowOpenRows() {
   );
 }
 
+/** B64：命中段渲染——<mark> 高亮（连续段已由 highlightParts 并好；全不中＝裸文本 ⛔ 空 mark）。 */
+function Marked({ text, ranges }: { text: string; ranges: readonly number[] }) {
+  const parts = highlightParts(text, ranges);
+  return (
+    <>
+      {parts.map((p, i) =>
+        p.hit ? (
+          <mark key={i} style={{ background: 'var(--vscode-editor-findMatchHighlightBackground, rgba(234,146,0,.4))', color: 'inherit', padding: 0 }}>{p.text}</mark>
+        ) : (
+          <span key={i}>{p.text}</span>
+        ),
+      )}
+    </>
+  );
+}
+
 export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const [cfg, setCfg] = useState<ConfigProvenance | null>(null);
   const [st, setSt] = useState<ShellStatus | null>(null);
@@ -181,6 +220,8 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const [langApplied, setLangApplied] = useState(false);
   /** B15：搜索串（面板本地——modal 开合即卸，串丢了无伤；⛔ 记档＝过度持久化）。 */
   const [query, setQuery] = useState('');
+  /** B64：「只看已修改」开关（与 @modified 过滤词同效——两路都认，叠加 AND；同样⛔ 记档）。 */
+  const [onlyModified, setOnlyModified] = useState(false);
 
   useEffect(() => {
     // 两条出口各问一次；失败要说出来（⛔ catch 掉就顶一句"没设置"——那是把读不到说成没配）
@@ -206,8 +247,9 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   };
 
   const rows = cfg ? SPEC_ROWS.map((spec) => ({ spec, v: rowValue(cfg, spec) })) : [];
-  // B15：搜索过滤只作用「当前值」区（ignored 区＝问题清单、姿态区＝状态，两处都不滤——滤掉＝藏问题）。
-  const filteredRows = filterSpecRows(rows, query);
+  // B64：模糊搜只作用「当前值」区（ignored 区＝问题清单、姿态区＝状态，两处都不滤——滤掉＝藏问题）。
+  // 语料＝key＋当前语系描述（英文界面搜英文——描述档随 applyLanguageSetting 重渲染自动换语料）。
+  const hits = searchSpecRows(rows, query, { onlyModified, describe: (k) => t(SETTINGS_DESC[k] ?? '') });
   const ignored = cfg?.ignored ?? [];
   /** 写了⛔ 认的语系 ⇒ 把原文点出来（#158 欠的那句出口就在这格）；取舍照前端唯一读者那颗**纯**函数问。 */
   const langIgnored = cfg ? localeSeed(cfg.languageRaw ?? null).ignored : null;
@@ -227,21 +269,37 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         <span style={{ fontWeight: 600, fontSize: 13 }}>{t('设置与姿态')}</span>
         <button onClick={onClose} data-testid="settings-close" style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 14 }}>✕</button>
       </div>
-      {/* B15：搜索框（VS Code 设置页首件）——只滤「当前值」区；滤中时念 N/M（⛔ 静默收窄）。 */}
+      {/* B15/B64：搜索框（VS Code 设置页首件）——模糊搜 key＋描述；「只看已修改」开关与 @modified
+          过滤词同效两路都认；滤中时念 N/M（⛔ 静默收窄）。 */}
       {cfg && (
         <div style={{ padding: '6px 10px', borderBottom: '1px solid var(--vscode-panel-border, #333)', display: 'flex', gap: 8, alignItems: 'center' }}>
           <input
             type="text"
             data-testid="settings-search"
             value={query}
-            placeholder={t('搜索设置（@modified＝只看改动）')}
+            placeholder={t('搜索设置（模糊匹配，@modified＝只看改动）')}
             aria-label={t('搜索设置')}
             onChange={(e) => setQuery(e.target.value)}
             style={{ flex: 1, background: 'var(--vscode-input-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '2px 6px', fontSize: 12 }}
           />
-          {query.trim() !== '' && (
+          <button
+            type="button"
+            data-testid="settings-modified-toggle"
+            aria-pressed={onlyModified}
+            title={t('只看已修改（等同 @modified）')}
+            onClick={() => setOnlyModified((v) => !v)}
+            style={{
+              background: onlyModified ? 'var(--vscode-button-background, #0e639c)' : 'transparent',
+              color: onlyModified ? 'var(--vscode-button-foreground, #fff)' : 'inherit',
+              border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3,
+              padding: '2px 6px', fontSize: 11, cursor: 'pointer', whiteSpace: 'nowrap', opacity: onlyModified ? 1 : 0.8,
+            }}
+          >
+            {t('已修改')}
+          </button>
+          {(query.trim() !== '' || onlyModified) && (
             <span data-testid="settings-search-count" style={{ opacity: 0.7, fontSize: 11, whiteSpace: 'nowrap' }}>
-              {t('{n}/{m} 颗', { n: filteredRows.length, m: rows.length })}
+              {t('{n}/{m} 颗', { n: hits.length, m: rows.length })}
             </span>
           )}
         </div>
@@ -256,19 +314,26 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
             </div>
             <div style={sec}>
               <div style={{ fontWeight: 600 }}>{t('当前值')}</div>
-              {filteredRows.length === 0 && (
-                <div data-testid="settings-search-empty" style={{ opacity: 0.7, padding: '4px 0' }}>{t('没有匹配「{q}」的设置。', { q: query.trim() })}</div>
+              {hits.length === 0 && (
+                <div data-testid="settings-search-empty" style={{ opacity: 0.7, padding: '4px 0' }}>
+                  {query.trim() !== ''
+                    ? t('没有匹配「{q}」的设置。', { q: query.trim() })
+                    : t('没有已修改的设置。')}
+                </div>
               )}
-              {filteredRows.map(({ spec, v }) => {
+              {hits.map(({ row, keyRanges, descRanges }) => {
+                const { spec, v } = row;
                 const k = spec.key;
                 const rs = rowErr[k];
                 // B15：改动标记（当前值 ≠ 名册默认——名册 def 是默认值唯一真源）＝行左蓝杠＋恢复钮。
                 const modified = isModified(v, spec.def);
+                // B64：描述行（搜索语料的可见面——⛔ 搜得到看不见的词）；当前语系随描述档重渲染。
+                const desc = t(SETTINGS_DESC[k] ?? '');
                 return (
                   <div key={k} style={modified ? { boxShadow: 'inset 2px 0 0 var(--vscode-settings-modifiedItemIndicator, #0e639c)', paddingLeft: 6 } : undefined}
                     data-testid={modified ? `set-modified-${k}` : undefined}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
-                      <code>{k}</code>
+                      <code><Marked text={k} ranges={keyRanges} /></code>
                       <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                         <span>{val(v)}</span>
                         <Control spec={spec} v={v} busy={!!busy[k]} commit={(value) => commit(k, value)} />
@@ -288,6 +353,11 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                         )}
                       </span>
                     </div>
+                    {desc !== '' && (
+                      <div data-testid={`set-desc-${k}`} style={{ opacity: 0.7, paddingRight: 8 }}>
+                        <Marked text={desc} ranges={descRanges} />
+                      </div>
+                    )}
                     {rs ? <div data-testid={`set-err-${k}`} style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('被拒：{msg}', { msg: rs })}</div> : null}
                     {/* R245／#172：那颗语言键改成＝当屏就地换措辞（applyLanguageSetting 置档广播＋入口根重渲染，⛔ 重载/⛔ remount）；写了⛔ 认的语系仍念原文。 */}
                     {k === 'language' && langApplied ? <div data-testid="set-lang-applied" style={{ paddingLeft: 8, opacity: 0.85 }}>{t('已写入：这一屏起按新档说话')}</div> : null}
