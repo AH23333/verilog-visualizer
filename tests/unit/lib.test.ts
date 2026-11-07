@@ -286,4 +286,26 @@ describe('gateSystem R157④ getBindingAudit 的 bindingsOverride（「写全配
       setActivePartBindings(null); setActiveCtxDoc(''); setPartFileSource(null);
     }
   });
+  it('auditRows：同层同名多实例＝一条绑定账（呈现去重——⛔ 重复行装成两条绑定还撞 pick id）', async () => {
+    const { auditRows } = await import('../../src/lib/gateSystem');
+    // 最小失败例（修前现场）：main.djs 里两颗 adder 实例 ⇒ getBindingAudit 逐实例各推一行
+    // ⇒ 总览清单出现两行逐字相同、pick id "main.djs::adder" 撞重（React key 重复＋可能选错行）。
+    const dup = [
+      { ctx: 'main.djs', name: 'adder', file: 'adder.djs' },
+      { ctx: 'main.djs', name: 'adder', file: 'adder.djs' },
+      { ctx: 'main.djs', name: 'alu', file: 'alu.djs' },
+      { ctx: 'sub/ctrl.djs', name: 'adder', file: 'sub/adder.djs' },   // 不同层同名＝另一颗绑定账（留）
+    ];
+    expect(auditRows(dup)).toEqual([
+      { ctx: 'main.djs', name: 'adder', file: 'adder.djs' },
+      { ctx: 'main.djs', name: 'alu', file: 'alu.djs' },
+      { ctx: 'sub/ctrl.djs', name: 'adder', file: 'sub/adder.djs' },
+    ]);
+    expect(auditRows([])).toEqual([]);
+    // id 唯一性（pick 行身份——去重后 ⛔ 撞重）
+    const ids = auditRows(dup).map((h) => `${h.ctx}::${h.name}`);
+    expect(new Set(ids).size).toBe(ids.length);
+    // ⛔ 改原数组
+    expect(dup.length).toBe(4);
+  });
 });
