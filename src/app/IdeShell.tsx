@@ -31,7 +31,7 @@ import { showPick, showConfirm, type QuickPickItem } from './quickInput/quickInp
 import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoice, conflictPickOptions, notifyFsTick, onFsTick, requestSourceReload, onSourceReload, classifyDiskError, diskGoneMessage, type ConflictChoice, type DiskErrorKind } from './externalChange';
 // 块⑤：工作台焦点台账（AIPanel 上下文注入的「当前文件/选区」真源——SourcePanel 建格注册、
 // 活动格订阅记 id；台账本体住 workbenchFocus.ts，⛔ React state 第二颗）。
-import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus, quickOutlineInFocus, runActionInFocus, subscribeFocus } from './workbenchFocus';
+import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus, quickOutlineInFocus, runActionInFocus, subscribeFocus, currentFocusDocument } from './workbenchFocus';
 // UI 拉齐批 B1：状态栏读数件簇（Ln/Col——本壳只摆位）＋转到行流程（命令与状态栏共用一颗）。
 import { StatusCursor, StatusProblems, StatusLanguage, StatusTabSize, StatusEol, StatusBell } from './StatusBar';
 import { gotoLineInteractive } from './gotoLine';
@@ -82,7 +82,7 @@ import { subscribePreview, isPreview, markPreview, pinPreview, clearPreview, pla
 // B58：同名 tab 目录消歧的算子与基名台账（⛔ 壳里再写分组/后缀逻辑）。
 import { computeTabBases, setTabBases, tabBaseFor, subscribeTabBases, type TabPathEntry } from './tabLabels';
 // UI 拉齐批 B33：转到定义的取词/查表算子（⛔ 壳里手写正则）。B34：悬停卡片内容算子同颗。B35：补全清单算子同颗。
-import { wordAt, lookupDefinition, hoverMarkdownFor, completionItemsFor, findReferencesInText } from './gotoDefinition';
+import { wordAt, lookupDefinition, hoverMarkdownFor, completionItemsFor, findReferencesInText, isValidIdentifier } from './gotoDefinition';
 // UI 拉齐批 B42：签名帮助的 ANSI 头解析/例化上下文/提示形算子（⛔ 壳里手写回扫）。
 import { instContextBefore, portsOfModuleDecl, signatureShapeFor } from './signatureHelp';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
@@ -372,6 +372,57 @@ const loadMonaco = (): Promise<MonacoNs> => (monacoOnce ??= (async () => {
   };
   monaco.languages.registerReferenceProvider('verilog', referenceProvider);
   monaco.languages.registerReferenceProvider('systemverilog', referenceProvider);
+  // B61：重命名（F2——保守形：只改**当前文件**的词界全词命中〔B49 算子同颗——注释/字符串不吃〕，
+  //  Monaco 原生 F2 面＋原生 undo；跨文件**只报不改**——词界匹配认不出「同名的信号/例化是不是
+  //  同一颗」，宁可少改列账给人〔父会话口径〕，⛔ 猜着写盘）。新名＝Verilog 标识符形校验。
+  const renameProvider: import('monaco-editor/editor/editor.api.js').languages.RenameProvider = {
+    resolveRenameLocation: (model, position) => {
+      let lineText: string;
+      try { lineText = model.getLineContent(position.lineNumber); } catch { lineText = ''; }
+      const w = lineText === '' ? null : wordAt(lineText, position.column);
+      if (!w) {
+        // rejectReason 才说了算（Monaco 据此拦改名面）；range/text 是类型交集的形状填充——⛔ 消费。
+        return { range: new monaco.Range(position.lineNumber, position.column, position.lineNumber, position.column), text: '', rejectReason: t('这里没东西可改名。') };
+      }
+      return { range: new monaco.Range(position.lineNumber, w.start + 1, position.lineNumber, w.end + 2), text: w.word };
+    },
+    provideRenameEdits: async (model, position, newName) => {
+      if (!isValidIdentifier(newName)) {
+        return { edits: [], rejectReason: t('「{name}」不是合法的 Verilog 标识符。', { name: newName }) };
+      }
+      let lineText: string;
+      try { lineText = model.getLineContent(position.lineNumber); } catch { return { edits: [] }; }
+      const w = wordAt(lineText, position.column);
+      if (!w) return { edits: [] };
+      const spots = findReferencesInText(model.getValue(), w.word);
+      const edits: Array<import('monaco-editor/editor/editor.api.js').languages.IWorkspaceTextEdit> = spots.map((s) => ({
+        resource: model.uri,
+        textEdit: { range: new monaco.Range(s.line, s.column, s.line, s.column + w.word.length), text: newName },
+        versionId: undefined,
+      }));
+      // 跨文件感知（只报不改——同上纪律；⛔ 等它＝改名本体被扫盘拖住）：当前文件排除（正被改）；
+      // 读不出＝诚实缺席（buildSymbolIndex 同款）。
+      void (async () => {
+        const cur = currentFocusDocument()?.path ?? null;
+        const scan = await walkQuickOpenFiles((p) => bridgeChildrenOf(p), {});
+        let files = 0;
+        let hits = 0;
+        for (const rel of scan.files.filter(isVerilogPath)) {
+          if (rel === cur) continue;
+          try {
+            const n = findReferencesInText((await bridgeReadSource(rel)).content, w.word).length;
+            if (n > 0) { files += 1; hits += n; }
+          } catch { /* 诚实缺席 */ }
+        }
+        if (hits > 0) {
+          showNotice(t('已在当前文件改名（{n} 处）。另有 {f} 个文件 {m} 处同名出现**未动**——跨文件改名请人工核对（词界匹配，同名不一定是同一颗）。', { n: spots.length, f: files, m: hits }), { severity: 'info' });
+        }
+      })().catch(() => { /* 感知失败⛔ 拖累改名本体 */ });
+      return { edits };
+    },
+  };
+  monaco.languages.registerRenameProvider('verilog', renameProvider);
+  monaco.languages.registerRenameProvider('systemverilog', renameProvider);
   // B42：签名帮助（端口提示）——例化实参表里 '(' / ',' 触发：instContextBefore 判模块名与活动位
   //  （⛔ 壳里手写回扫）；端口清单＝索引命中文件的**盘上真文** ANSI 头解析（⛔ 拿旧快照装新）。
   const signatureProvider: import('monaco-editor/editor/editor.api.js').languages.SignatureHelpProvider = {

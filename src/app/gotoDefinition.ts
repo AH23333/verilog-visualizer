@@ -89,3 +89,13 @@ export function findReferencesInText(text: string, word: string): RefSpot[] {
   }
   return out;
 }
+
+/* ── B61：重命名（F2）的前置判据 ── */
+
+/** Verilog 标识符形（重命名新名的合法域——⛔ 数字头/空格/操作符混进替换串）。 */
+const IDENT_NAME_RE = /^[A-Za-z_][A-Za-z0-9_$]*$/;
+
+/** 新名合法性（⛔ provider 里再写正则）。 */
+export function isValidIdentifier(name: string): boolean {
+  return IDENT_NAME_RE.test(name);
+}

@@ -1103,6 +1103,11 @@ export const EN: Record<string, string> = {
   '终端起不来：': 'The terminal failed to start: ',
   '[进程已退出（退出码 {code}）]': '[Process exited (exit code {code})]',
 
+  // ===== UI 拉齐批 B61：重命名 =====
+  '这里没东西可改名。': 'There is nothing to rename here.',
+  '「{name}」不是合法的 Verilog 标识符。': '"{name}" is not a valid Verilog identifier.',
+  '已在当前文件改名（{n} 处）。另有 {f} 个文件 {m} 处同名出现**未动**——跨文件改名请人工核对（词界匹配，同名不一定是同一颗）。': 'Renamed in the current file ({n} spots). {m} more occurrence(s) of the same name in {f} other file(s) were left untouched — cross-file renaming needs manual review (word-boundary matching; the same name is not necessarily the same symbol).',
+
   // ===== UI 拉齐批 B7b：编辑器命令族（自动换行/缩略图/字体缩放） =====
   '切换自动换行': 'Toggle Word Wrap',
   '清空输出': 'Clear Output',

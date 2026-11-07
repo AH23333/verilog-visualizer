@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { wordAt, lookupDefinition, hoverMarkdownFor, completionItemsFor, findReferencesInText } from '../../src/app/gotoDefinition';
+import { wordAt, lookupDefinition, hoverMarkdownFor, completionItemsFor, findReferencesInText, isValidIdentifier } from '../../src/app/gotoDefinition';
 import { setLocaleForTest } from '../../src/i18n';
 import type { ProjectSymbol } from '../../src/app/projectSymbols';
 
@@ -101,7 +101,7 @@ describe('B34 ④：悬停卡片', () => {
     expect(shell).toContain("monaco.languages.registerHoverProvider('verilog', hoverProvider);");
     expect(shell).toContain("monaco.languages.registerHoverProvider('systemverilog', hoverProvider);");
     expect(shell).toContain('const md = hoverMarkdownFor(lookupDefinition(idx, w.word));');
-    expect(shell).toContain("import { wordAt, lookupDefinition, hoverMarkdownFor, completionItemsFor, findReferencesInText } from './gotoDefinition';");
+    expect(shell).toContain("import { wordAt, lookupDefinition, hoverMarkdownFor, completionItemsFor, findReferencesInText, isValidIdentifier } from './gotoDefinition';");
     const en = readFile('src/i18n/en.ts');
     expect(en).toContain("'另有 {n} 处同名声明（F12 全列）。':");
   });
@@ -158,8 +158,37 @@ describe('B49 ⑥：查找所有引用（findReferencesInText）', () => {
     expect(shell).toContain('findReferencesInText(b.text, w.word)');
     expect(shell).toContain('scan.files.filter(isVerilogPath)');
     expect(shell).toContain('new monaco.Range(s.line, s.column, s.line, s.column + w.word.length)');
-    expect(shell).toContain("import { wordAt, lookupDefinition, hoverMarkdownFor, completionItemsFor, findReferencesInText } from './gotoDefinition';");
+    expect(shell).toContain("import { wordAt, lookupDefinition, hoverMarkdownFor, completionItemsFor, findReferencesInText, isValidIdentifier } from './gotoDefinition';");
     const defs = readFile('src/app/commands/definitions.ts');
     expect(defs, 'Shift+F12 是 Monaco 内建 referenceSearch 的（⛔ 全局再登＝双触发）').not.toContain('Shift+F12');
+  });
+});
+
+describe('B61 ⑦：重命名（F2 保守形）', () => {
+  it('isValidIdentifier（合法域〔字母/_/数字尾〕／数字头·空格·操作符·空串＝不收）', () => {
+    expect(isValidIdentifier('uart_rx2')).toBe(true);
+    expect(isValidIdentifier('_priv')).toBe(true);
+    for (const bad of ['2fast', 'has space', 'a-b', '', 'with.dot']) {
+      expect(isValidIdentifier(bad), bad).toBe(false);
+    }
+  });
+  it('provider 接线钉：双语言＋resolveRenameLocation 词界 range／只改当前 model.uri〔⛔ 跨文件写盘〕＋非法名 rejectReason', () => {
+    const shell = readFile('src/app/IdeShell.tsx');
+    expect(shell).toContain("monaco.languages.registerRenameProvider('verilog', renameProvider);");
+    expect(shell).toContain("monaco.languages.registerRenameProvider('systemverilog', renameProvider);");
+    expect(shell).toContain('resolveRenameLocation: (model, position) => {');
+    expect(shell).toContain("rejectReason: t('这里没东西可改名。') }");
+    expect(shell).toContain('const spots = findReferencesInText(model.getValue(), w.word);');
+    expect(shell).toContain('resource: model.uri,');
+    expect(shell).toContain("rejectReason: t('「{name}」不是合法的 Verilog 标识符。', { name: newName })");
+  });
+  it('跨文件只报不改钉：排除当前文件＋notice 列账（⛔ 等它＝本体被拖住／⛔ 静默装全局改完）', () => {
+    const shell = readFile('src/app/IdeShell.tsx');
+    expect(shell).toContain('if (rel === cur) continue;');
+    expect(shell).toContain("showNotice(t('已在当前文件改名（{n} 处）。另有 {f} 个文件 {m} 处同名出现**未动**——跨文件改名请人工核对（词界匹配，同名不一定是同一颗）。', { n: spots.length, f: files, m: hits }), { severity: 'info' });");
+    const en = readFile('src/i18n/en.ts');
+    expect(en).toContain("'这里没东西可改名。':");
+    expect(en).toContain("'「{name}」不是合法的 Verilog 标识符。':");
+    expect(en).toContain("'已在当前文件改名（{n} 处）。另有 {f} 个文件 {m} 处同名出现**未动**——跨文件改名请人工核对（词界匹配，同名不一定是同一颗）。':");
   });
 });
