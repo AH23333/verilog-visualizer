@@ -753,17 +753,19 @@
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// C8（红队 2026-11-07 穿透⑧）：exec 账行带命令指纹——形状前缀保留（str:N）＋sha256 头 12＋首 80 字。
-    /// 判据三格：taskkill 那串的指纹认得出「taskkill」（sha＋head 双在）；200 字命令 head 裁到 80；
+    /// C8（红队 2026-11-07 穿透⑧）：exec 账行带命令摘要——形状前缀保留（str:N）＋sha256 头 12＋
+    /// 首行命令名；**全文⛔ 上账**（2026-11-08 裁断：记摘要不存全文——head:80 旧形等于半还原内容）。
+    /// 判据三格：taskkill 那串认得出「taskkill」（sha＋name 双在）⛔ 带参数；多行命令取首行首词；
     /// 两条不同命令 sha 不同。反向自证：退回 digest_of 纯形状＝「#sha256:」整段没了＝本格红。
     #[test]
     fn sys_exec_audit_lines_carry_the_command_fingerprint() {
-        // 纯件格（⛔ 真跑）：指纹生成器本身
-        let d = exec_command_digest(&json!({ "command": "taskkill /F /IM verilog-visualizer.exe" })).expect("exec 要出指纹");
+        // 纯件格（⛔ 真跑）：摘要生成器本身
+        let d = exec_command_digest(&json!({ "command": "taskkill /F /IM verilog-visualizer.exe" })).expect("exec 要出摘要");
         assert!(d.starts_with("command=str:38#sha256:"), "形状前缀＋指纹位: {d}");
-        assert!(d.contains(";head:taskkill /F /IM verilog-visualizer.exe"), "首 80 字认出命令头: {d}");
-        let long = exec_command_digest(&json!({ "command": "x".repeat(200) })).unwrap();
-        assert_eq!(long.split(";head:").nth(1).unwrap().chars().count(), 80, "head 帽 80 字");
+        assert!(d.contains(";name:taskkill"), "首行命令名认得出是哪一族: {d}");
+        assert!(!d.contains("/F /IM"), "摘要⛔ 带参数全文（记摘要不存全文＝2026-11-08 裁断）");
+        let long = exec_command_digest(&json!({ "command": format!("echo {}\ntaskkill /F /IM x", "x".repeat(200)) })).unwrap();
+        assert!(long.contains(";name:echo"), "多行命令取首行首词: {long}");
         let d2 = exec_command_digest(&json!({ "command": "echo other" })).unwrap();
         assert_ne!(d.split('#').nth(1).unwrap().split(';').next().unwrap(), d2.split('#').nth(1).unwrap().split(';').next().unwrap(), "不同命令不同指纹");
         // 整合格：真打一枪（FakeHost 兜分发），两行账（dispatch＋完成）都带同一颗指纹
@@ -779,7 +781,7 @@
         assert_eq!(exec_lines.len(), 2, "dispatch＋完成两行");
         for l in &exec_lines {
             let dg = l["argsDigest"].as_str().unwrap_or("");
-            assert!(dg.contains("#sha256:") && dg.contains(";head:echo c8-fingerprint"), "两行都要带指纹与命令头: {dg}");
+            assert!(dg.contains("#sha256:") && dg.contains(";name:echo"), "两行都要带指纹与命令名: {dg}");
         }
         let _ = std::fs::remove_dir_all(&root);
     }

@@ -4420,17 +4420,18 @@ fn serve_loop(_root: PathBuf, _app: AppHandle) {}
 // ────────────────────────────── 测试 ──────────────────────────────
 
 
-/// C8（红队 2026-11-07 穿透⑧）：sys.exec 的 argsDigest 补**命令指纹**——隐私纪律「⛔ 记原值」对文件正文
-/// 成立，对 sys.exec 的命令行恰恰是唯一证据（审批卡已向用户全文展示过这颗串＝账上记它不过线；
-/// 红队实证：shape-only 时 del 账／伪造／taskkill 三颗在账上全认不出谁是谁）。
-/// 形状＝`command=str:{字节长}#sha256:{前12hex};head:{首 80 字}`（str:N 保留原形状学前缀＝旧读法不破；
+/// C8（红队 2026-11-07 穿透⑧）：sys.exec 的 argsDigest 补**命令摘要**——2026-11-08 指挥拍板：
+/// **记摘要，不存全文**＝哈希（sha256 前 12，能核对是同一枪）＋首行命令名（taskkill/del/echo
+/// 认得出是哪一族）＋字节数；**全文⛔ 上账**（旧形 head:80 对 `echo SECRET>>…` 那族等于半还原内容——裁撤）。
+/// 隐私纪律「⛔ 记原值」管文件正文；命令行是审批卡已向用户全文展示过的那颗串＝摘要不过线。
+/// 形状＝`command=str:{字节长}#sha256:{前12hex};name:{首行首词}`（str:N 保留原形状学前缀＝旧读法不破；
 /// sha2 已是直依＝user.* 脚本指纹那家，⛔ 手写 sha。两壳同批：扩展壳那半归前端线，在案）。
 fn exec_command_digest(args: &Value) -> Option<String> {
     let cmd = args.get("command")?.as_str()?;
     use sha2::Digest as _;
     let full = format!("{:x}", sha2::Sha256::digest(cmd.as_bytes()));
-    let head: String = cmd.chars().take(80).collect();
-    Some(format!("command=str:{}#sha256:{};head:{head}", cmd.len(), &full[..12]))
+    let name = cmd.lines().next().unwrap_or("").split_whitespace().next().unwrap_or("");
+    Some(format!("command=str:{}#sha256:{};name:{name}", cmd.len(), &full[..12]))
 }
 
 /// R250／#176：T3 逃生舱执行体。三颗护栏＝超时帽 120s・cwd 钉工程根・输出头尾各 4096 字（中间点名省了多少，
