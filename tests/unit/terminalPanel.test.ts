@@ -58,10 +58,9 @@ describe('P5-7 ②：TerminalPanel 接线钉', () => {
     expect(tp).toContain("import '@xterm/xterm/css/xterm.css';");
     expect(tp).toContain('bridgeTermWrite(id, b64encodeUtf8(d))');
   });
-  it('复用优先（list→首个活会话 attach——面板重开⛔ 重造 shell）＋回放 read(since:0)＋seq 台账跟 r.to', () => {
+  it('复用优先（list→reconcile→首个活会话 attach——面板重开⛔ 重造 shell）＋回放 read(since:0)＋seq 台账跟 r.to', () => {
     expect(tp).toContain('const list = await bridgeTermList();');
-    expect(tp).toContain('const alive = list.sessions.filter((s) => !s.exited);');
-    expect(tp).toContain('if (alive.length > 0) id = alive[0].id;');
+    expect(tp).toContain('reconcileTabs([], list.sessions, cwdBase)');
     expect(tp).toContain('await bridgeTermOpen({ cols: term.cols, rows: term.rows })');
     expect(tp).toContain('await bridgeTermRead(id, 0);');
     expect(tp).toContain('seqRef.current = r.to;');
@@ -79,15 +78,27 @@ describe('P5-7 ②：TerminalPanel 接线钉', () => {
     expect(tp, '有货连追读到空＋空转帽').toContain('if (!hasData && !drainRef.dirty) break;');
     expect(tp).toContain('if (++guard >= 200) break;');
   });
-  it('尺寸腿（hidden 跳过⛔ 塞 0×0）＋kill→close＋清台账＋门脸（⛔ 代笔写设置）', () => {
+  it('尺寸腿（hidden 跳过⛔ 塞 0×0）＋门脸（⛔ 代笔写设置）', () => {
     expect(tp).toContain('new ResizeObserver(() => {');
     expect(tp).toContain('if (el.offsetWidth === 0) return;');
     expect(tp).toContain('void bridgeTermResize(id, term!.cols, term!.rows)');
-    expect(tp).toContain('void bridgeTermClose(id)');
     expect(tp).toContain("if (msg.includes('ALLOW_CLOSED')) setPhase('gated');");
     expect(tp).toContain("requestIdeOpen({ kind: 'src', path: '.vscode/settings.json' })");
-    expect(tp).toContain('data-workbench-terminal-kill');
-    expect(tp).toContain('data-workbench-terminal-reopen');
+  });
+  it('B70 多会话：tab 条＋切换整屏回放（⛔ 共用缓冲＝历史必串）＋新建＋关闭确认＋墓碑', () => {
+    expect(tp).toContain('data-workbench-term-tab={m.id}');
+    expect(tp).toContain('data-workbench-term-close={m.id}');
+    expect(tp).toContain('data-workbench-terminal-new');
+    expect(tp).toContain('term.reset();');
+    expect(tp).toContain('void attach(termRef.current, first.id);');
+    expect(tp).toContain('showConfirm({ title: t(\'关闭终端会话\'), message: confirmCloseText(m.title)');
+    expect(tp).toContain('void respawnGhost(m.id)');
+    expect(tp).toContain('onTitleChange');
+    // 持久＝元数据（⛔ 存 seq/输出〔宿主环缓冲的账〕）
+    expect(tp).toContain('vvh.wb.term.${root}');
+    expect(tp).toContain('savePersist(root, tabs, activeId);');
+    // 每会话 seq/解码器各存各的（切走不丢）
+    expect(tp).toContain('rtRef.current.set(id, { seq: seqRef.current, decoder: decoderRef.current });');
   });
   it('② 右键 copyPaste（VS Code 语义：有选中＝复制、无选中＝粘贴〔term.paste 走 onData 同一颗〕）＋验收闸探针', () => {
     expect(tp).toContain("el.addEventListener('contextmenu', onContextMenu);");
@@ -120,8 +131,11 @@ describe('P5-7 ③：整合钉', () => {
     const reg = readFile('src/app/commands/registry.ts');
     expect(reg).toContain('toggleTerminal(): void;');
     const en = readFile('src/i18n/en.ts');
-    for (const k of ["'终端': 'Terminal'", "'切换终端': 'Toggle Terminal'", "'回收终端':", "'重开终端':", "'打开 .vscode/settings.json':", "'[进程已退出（退出码 {code}）]':"]) {
+    for (const k of ["'终端': 'Terminal'", "'切换终端': 'Toggle Terminal'", "'打开 .vscode/settings.json':", "'[进程已退出（退出码 {code}）]':", "'新建终端':", "'关闭会话':", "'杀掉':"]) {
       expect(en.includes(k), `en.ts 缺键：${k}`).toBe(true);
     }
+    // B70 退役键防回潮（kill/reopen 两张脸被 tab 条收编——孤儿闸的正面半场）
+    expect(en.includes("'回收终端':"), '退役键回潮：回收终端').toBe(false);
+    expect(en.includes("'重开终端':"), '退役键回潮：重开终端').toBe(false);
   });
 });

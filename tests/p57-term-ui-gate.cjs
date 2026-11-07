@@ -172,7 +172,7 @@ const closeTerm = (id) => rpc('termControl', { op: 'close', id });
       await key('`', true);
     }
     await waitFor('终端面板 xterm 上场', async () => (await evalExpr(`!!document.querySelector('[data-workbench-terminal-host] .xterm')`)) || null, 30000, 1000);
-    await waitFor('面板会话 ready（kill 钮上场）', async () => (await evalExpr(`!!document.querySelector('[data-workbench-terminal-kill]')`)) || null, 30000, 1000);
+    await waitFor('面板会话 ready（tab 条上场＝B70 新脸）', async () => (await evalExpr(`!!document.querySelector('[data-workbench-term-tab]')`)) || null, 30000, 1000);
     // ③ 腿要可见（hidden＝fit 跳过⛔ 塞 0×0 的那颗守卫）：量不出宽＝按 Ctrl+` 开出来再量。
     const visBoot = await evalExpr(`(() => { const h = document.querySelector('[data-workbench-terminal-host]'); return h ? h.offsetWidth : 0; })()`);
     if (visBoot === 0) { await key('`', true); await sleep(1500); }
@@ -352,23 +352,27 @@ const closeTerm = (id) => rpc('termControl', { op: 'close', id });
     const m2 = await evalExpr(`(() => { const t = window.__vvTermProbe(); return { cols: t.cols, rows: t.rows }; })()`);
     hard('③ 视口还原 → term.cols 弹回（双向都跟）', m2.cols === m0.cols, JSON.stringify({ m0, m2 }));
 
-    console.log('\n—— ④ 多会话（v1 单会话脸的诚实射程）——');
-    // 先清场：开机双挂颗全关（⛔ 让面板挂「名册首颗活件」时撞到 StrictMode 孪生——上轮就是它把
-    //  回放对证带沟里的：面板挂了孪生没挂外部颗）。面板的会话被关后它自己呈 exited 脸＝重开钮在。
+    console.log('\n—— ④ 多会话（B70 tab 条：外部会话对账＋切换整屏回放）——');
+    // 先清场：开机双挂颗全关（⛔ 撞 StrictMode 孪生的老坑——宿主闸实证在案）。
+    // 外部会话（不经面板）写 MARK；它上 tab 条的路＝visible 翻面触发重对账（B70 设计⛔ 轮询）。
     for (const id of ids) await closeTerm(id);
     await sleep(800);
-    // 外部会话（不经面板）写 MARK；面板重开＝复用优先挂接它＋回放不丢
     const foreign = await openTermRpc(80, 24);
     hard('④ 外部会话开成', !!(foreign && foreign.ok), JSON.stringify(foreign).slice(0, 100));
     const FID = foreign.data.id;
     await writeTerm(FID, 'echo MARK_FOREIGN_3Z\r\n');
     await sleep(1200);
-    // 面板的会话已被闸清场（exited 脸＝重开钮在）→ 点重开（复用优先应挂上 FID 这颗活会话）
-    await waitFor('面板学成 exited 脸（重开钮上场）', async () => (await evalExpr(`!!document.querySelector('[data-workbench-terminal-reopen]')`)) || null, 15000, 700);
-    await evalExpr(`document.querySelector('[data-workbench-terminal-reopen]')?.click(); true`);
-    await waitFor('重开后回放外部 MARK', async () => (await evalExpr(`(() => { const t = window.__vvTermProbe();
+    // 翻底面板 tab（problems→terminal）＝visible 翻面 → 重对账 → FID 上 tab 条
+    await evalExpr(`document.querySelector('[data-workbench-panel-tab="problems"]')?.click(); true`);
+    await sleep(400);
+    await evalExpr(`document.querySelector('[data-workbench-panel-tab="terminal"]')?.click(); true`);
+    await waitFor('外部会话经重对账上 tab 条', async () => (await evalExpr(`!!document.querySelector('[data-workbench-term-tab="${FID}"]')`)) || null, 15000, 700);
+    hard('④ 外部开的会话经重对账上 tab 条（⛔ 轮询——visible 翻面触发）', true);
+    // 点 FID tab＝切 tab 整屏回放（reset＋read(since:0)——B70 切换语义）
+    await evalExpr(`document.querySelector('[data-workbench-term-tab="${FID}"]')?.click(); true`);
+    await waitFor('切到 FID 回放外部 MARK', async () => (await evalExpr(`(() => { const t = window.__vvTermProbe();
       return t && window.__vvTermDump().includes('MARK_FOREIGN_3Z') ? true : null; })()`)) || null, 20000, 800);
-    hard('④ 挂接回放不丢（复用优先挂上外部活会话＋回放 MARK 可见）', true);
+    hard('④ 切 tab 整屏回放不丢（挂接外部活会话＋回放 MARK 可见）', true);
     // 不串：面板挂在 FID 上；再 RPC 开第三颗写他者 MARK——面板的缓冲⛔ 进他者 MARK
     const third = await openTermRpc(80, 24);
     const TID = third.data.id;
@@ -376,7 +380,7 @@ const closeTerm = (id) => rpc('termControl', { op: 'close', id });
     await sleep(1500);
     const buf4 = await evalExpr(`window.__vvTermDump()`);
     hard('④ 两活会话不串（他者 MARK ⛔ 进面板缓冲）', !buf4.includes('MARK_FOREIGN_4Z'), '缓冲里见到了他者 MARK');
-    log('④ 照实注：v1 面板是单会话脸——tab 族多会话切换 UI 不在射程（宿主 TERM_SESSION_CAP 收着）；本条验挂接/回放不串不丢。');
+    log('④ 照实注：B70 tab 条——切换＝整屏回放（环缓冲帽内全量，更早历史只有宿主有〔lost 洞照实标〕）；本条验对账/切换不串不丢。');
     await closeTerm(TID);
 
     console.log('\n—— ⑤ 长输出滚动 ——');

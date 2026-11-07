@@ -1098,8 +1098,6 @@ export const EN: Record<string, string> = {
   // ===== P5-7：集成终端 =====
   '终端': 'Terminal',
   '切换终端': 'Toggle Terminal',
-  '回收终端': 'Kill Terminal',
-  '重开终端': 'Restart Terminal',
   '打开 .vscode/settings.json': 'Open .vscode/settings.json',
   '终端默认关——shell 是任意进程执行面，这门要人亲手开。在工程设置里把 verilogViz.terminal.enabled 设为 true 再重试。': 'The terminal is off by default — a shell is an arbitrary-process execution surface, so this door must be opened by hand. Set verilogViz.terminal.enabled to true in the project settings, then retry.',
   '终端起不来：': 'The terminal failed to start: ',
@@ -1145,6 +1143,19 @@ export const EN: Record<string, string> = {
   '保存覆盖磁盘': 'Save over disk',
   '刷新基准': 'Refresh baseline',
   '{name} 已放弃编辑器里的改动，恢复磁盘版。': '{name}: editor changes discarded; restored the disk version.',
+
+  // ===== UI 拉齐批 B70：终端多会话（tab 条＋新建＋关闭确认＋元数据持久） =====
+  '终端会话': 'Terminal sessions',
+  '{title}（已退出）': '{title} (exited)',
+  '上次的会话（点击重开新 shell）': 'Previous session (click to respawn a new shell)',
+  '摘掉这条墓碑': 'Dismiss this tombstone',
+  '关闭会话': 'Close session',
+  '新建终端': 'New terminal',
+  '没有会话了——点 ＋ 新建一颗。': 'No sessions — click + to start one.',
+  '这颗会话的进程已退出（输出留屏——× 收掉它或开新会话）。': 'This session\'s process has exited (output kept on screen — × to dismiss or start a new session).',
+  '关闭终端会话': 'Close terminal session',
+  '终端「{title}」的进程还在跑——关掉会杀掉它。': 'Terminal "{title}" still has a running process — closing will kill it.',
+  '杀掉': 'Kill',
 
   // ===== UI 拉齐批 B69：搜索/替换（include-exclude globs＋replaceInProject 接上界面） =====
   '收起替换': 'Collapse replace',

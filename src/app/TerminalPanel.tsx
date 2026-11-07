@@ -1,19 +1,25 @@
 /**
  * P5-7：集成终端面板（底面板第三 tab——VS Code Terminal 最小正形）。
+ * B70：多会话（父会话新一轮第二件）——tab 条＋新建＋关闭确认＋元数据持久。
  *
  * 会话语义（照宿主 term.rs，⛔ 自发明）：
  *   · 开＝**复用优先**：bridgeTermList 有活会话就 attach（面板重开⛔ 重造 shell——会话真源在
  *     宿主，UI 只是它的脸）；没有才 bridgeTermOpen；
- *   · 回放＝read(since:0)（环缓冲帽内全量——断了由 lost 区间照实说破）；
- *   · 数据＝**事件推送**：term-data 信号到才 read（seq 台账本组件——⛔ 轮询灌通道）；输入走
- *     xterm onData → base64 → write（⛔ 事件层再编码——onData 已按 UTF-8 交付）；
- *   · 生死＝term-exit 推送与 read 的 exited/exitCode 两面汇合；进程退出 ⛔ 自动收尸
- *     （VS Code 同款——留着给你看输出，重开是人工动作）；
- *   · 关面板 ⛔ 杀会话（keep-mounted——切 tab 只是 hidden〔BottomPanel 注〕，卸载只在整壳收）；
+ *   · tab 切换＝**整屏回放**（term.reset 后 read(since:0)——环缓冲帽内全量，缺口 lost 照实
+ *     说破；**⛔ 两会话共用一块缓冲〔历史必串〕**）；每会话的 seq/流式解码器各存各的（切走不丢）；
+ *   · 数据＝**事件推送**：term-data 信号到才 drain（合流排干——P5-7 打磨旧章）；输入走
+ *     xterm onData → base64 → write（⛔ 事件层再编码）；
+ *   · 关闭＝**活会话必确认**（「有前台进程」的精确判定在宿主——前端没这颗 RPC，宁可多确认
+ *     一次〔杀错正在跑的 build 不可逆〕）；已退出＝静默收；关面板 ⛔ 杀会话（keep-mounted）；
+ *   · 命名＝**OSC 标题优先**（ConPTY 推控制台标题——cmd/PowerShell/跑起来的程序自己会改题，
+ *     「随进程名自动起名」的真数据源）；cwd 基名兜底＋#2/#3 去重（⛔「终端 1/2」假名）；
+ *   · 持久＝**元数据**（顺序/标题/活动位按工程根进 localStorage）：窗口重载（宿主进程还在）
+ *     ＝真会话全在、标题照贴；**app 重启＝宿主清零 → 墓碑 tab**（名字留着，点击才重开——
+ *     ⛔ 自动复活已死的 shell〔父会话原话〕）；
  *   · 闸＝宿主 ALLOW_CLOSED（默认关——门要人亲手开）：诚实门脸＋打开 .vscode/settings.json
  *     的快捷路（写设置 ⛔ 我们代笔——指到档前，用户自己落笔）。
- * 边界自知（诚实）：v1 单会话（多终端〔tab 族/分栏〕不在射程——宿主 TERM_SESSION_CAP 收着，
- *   UI 不做第二颗会话的脸）；非 Windows 壳宿主 UNSUPPORTED 拒单原样上屏。
+ * 边界自知（诚实）：切换回放＝环缓冲帽内全量（更早的历史只有宿主有〔lost 洞照实标〕）；
+ *   进程名没有 RPC（pid 在册——命名走 OSC/cwd，照实注）。
  */
 import { useEffect, useRef, useState } from 'react';
 import { Terminal } from '@xterm/xterm';
@@ -21,27 +27,83 @@ import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 import { t } from '../i18n';
 import {
-  bridgeTermOpen, bridgeTermWrite, bridgeTermRead, bridgeTermResize, bridgeTermClose, bridgeTermList,
+  bridgeTermOpen, bridgeTermWrite, bridgeTermRead, bridgeTermResize, bridgeTermClose, bridgeTermList, bridgeStatus,
 } from '../lib/host/desktop';
 import {
   b64encodeUtf8, asTermDataPush, asTermExitPush, makeSliceDecoder, lostNoteText,
 } from './termSession';
+import {
+  reconcileTabs, restoreTabs, persistOf, activeAfterClose, confirmCloseText, dedupTitle, type TermTabMeta, type TermPersistShape,
+} from './termSessions';
 import { requestIdeOpen } from './ideBus';
+import { showConfirm } from './quickInput/quickInputService';
 
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（ExplorerOps why 同款主人——裁 160）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
 
-type TermPhase = 'boot' | 'ready' | 'exited' | 'gated' | 'dead';
+/** cwd 基名兜底（工程根末段——⛔ 编进程名〔pid 在册但前端没有读名的 RPC〕）。 */
+const baseOf = (p: string): string => p.split(/[\\/]/).filter((s) => s !== '').pop() ?? 'shell';
+
+/** 持久档读写（localStorage——坏档/写不进＝这轮不持（⛔ 炸面板）；键按工程根分档）。 */
+function loadPersist(root: string): TermPersistShape | null {
+  try {
+    const raw = localStorage.getItem(`vvh.wb.term.${root}`);
+    if (raw === null) return null;
+    const j = JSON.parse(raw) as Partial<TermPersistShape>;
+    if (!Array.isArray(j.order) || typeof j.titles !== 'object' || j.titles === null || !Array.isArray(j.ghosts)) return null;
+    return { order: j.order as number[], titles: j.titles as Record<string, string>, active: typeof j.active === 'number' ? j.active : null, ghosts: j.ghosts as string[] };
+  } catch { return null; }
+}
+function savePersist(root: string, tabs: readonly TermTabMeta[], active: number | null): void {
+  if (root === '') return;   // 没工程根＝没归属（⛔ 跨工程串档）
+  try { localStorage.setItem(`vvh.wb.term.${root}`, JSON.stringify(persistOf(tabs, active))); } catch { /* 写不进＝这轮不持 */ }
+}
+
+type TermPhase = 'boot' | 'ready' | 'gated' | 'dead';
 
 export default function TerminalPanel({ visible }: { visible: boolean }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
   const idRef = useRef<number | null>(null);
+  /** 每会话一份的流式账（切走不丢——seq/解码器各归各 id〔⛔ 共用＝历史必串〕）。 */
+  const rtRef = useRef(new Map<number, { seq: number; decoder: ReturnType<typeof makeSliceDecoder> }>());
   const seqRef = useRef(0);
   const decoderRef = useRef(makeSliceDecoder());
+  const [tabs, setTabs] = useState<TermTabMeta[]>([]);
+  const [activeId, setActiveId] = useState<number | null>(null);
   const [phase, setPhase] = useState<TermPhase>('boot');
   const [err, setErr] = useState<string | null>(null);
+  const [root, setRoot] = useState('');
+
+  // 工程根读数（持久分档＋命名兜底——一次读定，⛔ 每拍问）。
+  useEffect(() => {
+    void bridgeStatus().then((s) => setRoot(s.projectRoot ?? '')).catch(() => { /* 读不出＝不持久（照实哑） */ });
+  }, []);
+  const cwdBase = root === '' ? 'shell' : baseOf(root);
+  // 持久拍：tabs/活动位一变就落（⛔ 记 seq/输出——那是宿主环缓冲的账）。
+  useEffect(() => { savePersist(root, tabs, activeId); }, [root, tabs, activeId]);
+
+  /** 贴标题（OSC 来路只打活动 tab——⛔ 别 tab 的旧题被顶；⛔ 墓碑被顶）。 */
+  const setTabTitle = (id: number, title: string): void => {
+    if (title.trim() === '') return;
+    setTabs((ts) => ts.map((m) => (m.id === id && !m.ghost && m.title !== title ? { ...m, title } : m)));
+  };
+
+  /** attach 一颗会话：整屏回放（reset＋read(since:0)——切 tab＝切屏，⛔ 共用缓冲）。
+   *  解码器换新（这颗的新屏配新解码账——跨片状态⛔ 带过来）；seq 从回包的 to 续。 */
+  const attach = async (term: Terminal, id: number): Promise<void> => {
+    term.reset();
+    decoderRef.current = makeSliceDecoder();
+    seqRef.current = 0;
+    idRef.current = id;
+    const r = await bridgeTermRead(id, 0);
+    seqRef.current = r.to;
+    const note = r.lost ? lostNoteText(r.lost) : '';
+    if (note || r.data) term.write(note + decoderRef.current.push(r.data));
+    rtRef.current.set(id, { seq: seqRef.current, decoder: decoderRef.current });
+    setActiveId(id);
+  };
 
   // 开会话/复用＋接线（整颗 effect 一挂——boot 重走靠 bootTick 翻面）。
   const [bootTick, setBootTick] = useState(0);
@@ -86,11 +148,13 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       }).catch(() => { /* 权限拒＝照实哑 */ });
     };
     el.addEventListener('contextmenu', onContextMenu);
-    // 事件腿：只收本会话的 term-data/term-exit（过滤形状住 termSession——⛔ 这里再写判据）。
-    // ⑤ 打磨（真机验收读数驱动——tests/p57-term-ui-gate.log 在案）：洪水期 term-data 信号暴雨，
-    //  旧形**每信号各发一颗 read**（N 信号＝N 并发 RPC＝桥队列堵死〔10k 行洪水中 list RPC
-    //  22s 的真机读数〕）；改**合流排干**：在读时新信号只立脏旗，一颗落地后连追到 seq 齐——
-    //  信号不丢（脏旗兜着）而 RPC 收敛成串；读失败＝跳出等下颗信号（seq 没动⛔ 前进丢一片）。
+    // 标题腿：OSC 0/2（ConPTY 推控制台标题——cmd/PowerShell/程序自己改题）只贴活动 tab。
+    const titleSub = term.onTitleChange((title) => {
+      const id = idRef.current;
+      if (id !== null) setTabTitle(id, title);
+    });
+    // 事件腿：term-data 合流排干（P5-7 打磨旧章——在读时新信号只立脏旗，有货连追读到空）；
+    //  term-exit＝那颗 tab 标 exited（留着给人看输出——⛔ 自动收尸）。
     const drainRef = { reading: false, dirty: false };
     const drain = () => {
       const id = idRef.current;
@@ -109,11 +173,10 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
             const note = r.lost ? lostNoteText(r.lost) : '';
             hasData = note !== '' || r.data !== '';
             if (hasData) term.write(note + decoderRef.current.push(r.data));
-            if (r.exited) setPhase('exited');
+            if (r.exited) setTabs((ts) => ts.map((m) => (m.id === id ? { ...m, exited: true } : m)));
           } catch { break; /* 读失败＝跳出等下颗信号（seq 没动——⛔ 前进丢掉一片） */ }
-          // 有货就连追（读到空＝排干：洪水期 RPC 数 ≪ 信号数〔合流〕而吞吐回到 IO 速——
-          //  ⛔ 等下颗信号再领一颗〔上一版串行每信号一颗，10k 行 87s 的真机读数〕）；
-          //  空转帽 200 颗防长冲把这条腿顶死在洪水上（帽后下颗信号自然接力）。
+          // 有货就连追（读到空＝排干：洪水期 RPC 数 ≪ 信号数〔合流〕而吞吐回到 IO 速）；
+          // 空转帽 200 颗防长冲顶住（帽后下颗信号自然接力）。
           if (!hasData && !drainRef.dirty) break;
           if (++guard >= 200) break;
         }
@@ -129,7 +192,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       }
       const xp = asTermExitPush(e.data);
       if (xp !== null && xp.id === id) {
-        setPhase('exited');
+        setTabs((ts) => ts.map((m) => (m.id === id ? { ...m, exited: true } : m)));
         term.write(`\r\n${t('[进程已退出（退出码 {code}）]', { code: xp.exitCode })}\r\n`);
       }
     };
@@ -145,26 +208,36 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
     });
     ro.observe(el);
 
-    // 开/复用：list 有活会话就 attach（回放 since=0），没有才 open。
+    // 开/复用：持久档 → reconcile（窗口重载＝全量真会话照贴标题；app 重启＝墓碑）；
+    // 名册空且没墓碑＝开第一颗（VS Code 同款——面板开＝有终端）。
     (async () => {
       try {
         const list = await bridgeTermList();
-        const alive = list.sessions.filter((s) => !s.exited);
-        let id: number;
-        if (alive.length > 0) id = alive[0].id;
-        else {
+        if (disposed) return;
+        const saved = root === '' ? null : loadPersist(root);
+        let next = reconcileTabs([], list.sessions, cwdBase);
+        if (saved !== null) {
+          const restored = restoreTabs(saved, list.sessions, cwdBase);
+          if (restored !== null) next = restored;
+        }
+        setTabs(next);
+        const firstAlive = next.find((m) => !m.ghost && !m.exited) ?? next.find((m) => !m.ghost);
+        if (firstAlive !== undefined) {
+          fit.fit();
+          await attach(term, firstAlive.id);
+          if (!disposed) setPhase('ready');
+        } else if (next.length === 0) {
+          // 名册空且没墓碑＝开第一颗（⛔ 留空脸——终端面板没有终端是假面板）
           fit.fit();
           const o = await bridgeTermOpen({ cols: term.cols, rows: term.rows });
-          id = o.id;
+          if (disposed) return;
+          setTabs([{ id: o.id, title: cwdBase, exited: false, ghost: false }]);
+          await attach(term, o.id);
+          if (!disposed) setPhase('ready');
+        } else {
+          // 全墓碑＝等用户点（⛔ 自动复活已死的 shell）
+          setPhase('ready');
         }
-        if (disposed) return;
-        idRef.current = id;
-        const r = await bridgeTermRead(id, 0);   // 回放环缓冲（帽内全量——缺口 lost 说破）
-        if (disposed) return;
-        seqRef.current = r.to;
-        const note = r.lost ? lostNoteText(r.lost) : '';
-        if (note || r.data) term.write(note + decoderRef.current.push(r.data));
-        setPhase(r.exited ? 'exited' : 'ready');
       } catch (e) {
         if (disposed) return;
         const msg = why(e);
@@ -175,62 +248,162 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
     return () => {
       disposed = true;
       dataSub.dispose();
+      titleSub.dispose();
       window.removeEventListener('message', onMsg);
       el.removeEventListener('contextmenu', onContextMenu);
       ro.disconnect();
       // 会话 ⛔ 跟着杀（真源在宿主——重开面板回放接着用）；xterm DOM 留（keep-mounted 不卸载本件）。
     };
-  }, [bootTick]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- boot 一挂：root/bootTick 翻面才重走（cwdBase 由 root 派生随行）
+  }, [bootTick, root]);
 
   // visible 翻面＝补 fit（hidden 期量不出格——回来这颗补枪＋把真尺寸报给宿主）。
+  // B70：同拍**重对账**——面板藏起来期间宿主名册可能变了（外部开的会话/别处关的），回来现拉
+  //  一次 reconcile（⛔ 轮询——visible 翻面是唯一触发）；活跃位没挂＝贴第一颗活的。
   useEffect(() => {
     if (!visible) return;
     const el = hostRef.current;
     const term = termRef.current;
     const fit = fitRef.current;
-    if (!el || !term || !fit || el.offsetWidth === 0) return;
-    fit.fit();
-    const id = idRef.current;
-    if (id !== null && term.cols > 0 && term.rows > 0) {
-      void bridgeTermResize(id, term.cols, term.rows).catch(() => { /* 同上 */ });
+    if (el && term && fit && el.offsetWidth !== 0) {
+      fit.fit();
+      const id = idRef.current;
+      if (id !== null && term.cols > 0 && term.rows > 0) {
+        void bridgeTermResize(id, term.cols, term.rows).catch(() => { /* 同上 */ });
+      }
     }
+    void (async () => {
+      try {
+        const list = await bridgeTermList();
+        setTabs((ts) => {
+          const next = reconcileTabs(ts, list.sessions, cwdBase);
+          if ((idRef.current === null || !next.some((m) => m.id === idRef.current)) && termRef.current) {
+            const first = next.find((m) => !m.ghost && !m.exited) ?? next.find((m) => !m.ghost);
+            if (first !== undefined) void attach(termRef.current, first.id);
+          }
+          return next;
+        });
+      } catch { /* 名册读不出＝上批原样（下拍再对） */ }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- visible 翻面触发（cwdBase/attach 是渲染期稳定引用）
   }, [visible]);
 
-  /** 回收（kill）＝关会话＋清本地台账；重开＝boot 重走（⛔ 自动——VS Code 同款人工动作）。 */
-  const kill = (): void => {
-    const id = idRef.current;
-    idRef.current = null;
-    seqRef.current = 0;
-    if (id !== null) void bridgeTermClose(id).catch(() => { /* 不在册＝NOT_FOUND 真话——本地已清，算同义 */ });
-    termRef.current?.reset();
-    setPhase('dead');
-    setErr(null);
+  /** 切 tab（⛔ 乱序：先存当前账再整屏回放目标颗——历史不串不丢的最低成本）。 */
+  const switchTo = async (id: number): Promise<void> => {
+    const term = termRef.current;
+    const m = tabs.find((x) => x.id === id);
+    if (!term || !m || m.ghost || id === idRef.current) return;
+    // 当前账入册（seq 现值——下颗回来接着领）
+    const curId = idRef.current;
+    if (curId !== null) rtRef.current.set(curId, { seq: seqRef.current, decoder: decoderRef.current });
+    const rt = rtRef.current.get(id);
+    await attach(term, id);
+    if (rt) seqRef.current = Math.max(seqRef.current, rt.seq);   // 回放后到 to 已涵盖旧账（⛔ 倒退）
+    void bridgeTermResize(id, term.cols, term.rows).catch(() => { /* resize 拒＝宿主夹界在收 */ });
   };
+
+  /** 新建一颗（宿主帽它自己收〔TOO_MANY 原话上屏——⛔ 前端抄帽数〕；命名＝dedup 兜底〔OSC 一到换题〕）。 */
+  const newSession = async (): Promise<void> => {
+    const term = termRef.current;
+    if (!term) return;
+    try {
+      const fit = fitRef.current!;
+      fit.fit();
+      const o = await bridgeTermOpen({ cols: term.cols, rows: term.rows });
+      setTabs((ts) => [...ts, { id: o.id, title: dedupTitle(cwdBase, new Set(ts.map((m) => m.title))), exited: false, ghost: false }]);
+      await attach(term, o.id);
+      void bridgeTermResize(o.id, term.cols, term.rows).catch(() => { /* 同上 */ });
+    } catch (e) {
+      setErr(why(e));   // TOO_MANY 等拒单原话上屏（err 条照实——⛔ 静默）
+    }
+  };
+
+  /** 关一颗：活＝必确认（宿主没「有前台进程」RPC——宁可多确认一次）；已退出＝静默收。 */
+  const closeSession = async (id: number): Promise<void> => {
+    const m = tabs.find((x) => x.id === id);
+    if (!m) return;
+    if (m.ghost) {
+      // 墓碑＝只摘（没东西可杀——它的 shell 早就死了）
+      setTabs((ts) => ts.filter((x) => x.id !== id));
+      return;
+    }
+    if (!m.exited) {
+      const ok = await showConfirm({ title: t('关闭终端会话'), message: confirmCloseText(m.title), confirmLabel: t('杀掉'), cancelLabel: t('取消') });
+      if (!ok) return;
+    }
+    await bridgeTermClose(id).catch(() => { /* 不在册＝NOT_FOUND 真话——本地已清，算同义 */ });
+    rtRef.current.delete(id);
+    const next = tabs.filter((x) => x.id !== id);
+    setTabs(next);
+    if (idRef.current === id) {
+      idRef.current = null;
+      const nxt = activeAfterClose(tabs, id);
+      if (nxt !== null && termRef.current) await attach(termRef.current, nxt);
+      else setActiveId(null);
+    }
+  };
+
+  /** 墓碑点击＝重开新壳（名字沿用——OSC 一到就换它自己的题；⛔ 自动复活〔用户亲手点〕）。 */
+  const respawnGhost = async (ghostId: number): Promise<void> => {
+    const term = termRef.current;
+    if (!term) return;
+    const g = tabs.find((x) => x.id === ghostId);
+    if (!g?.ghost) return;
+    try {
+      const o = await bridgeTermOpen({ cols: term.cols, rows: term.rows });
+      setTabs((ts) => ts.map((m) => (m.id === ghostId ? { ...m, id: o.id, exited: false, ghost: false } : m)));
+      await attach(term, o.id);
+    } catch (e) { setErr(why(e)); }
+  };
+
+  /** 回收当前活动会话（kill）＝closeSession 的快捷路；重开＝boot 重走（⛔ 自动）。 */
   const reopen = (): void => {
-    decoderRef.current = makeSliceDecoder();   // 新会话新解码器（跨片状态⛔ 带过来）
-    seqRef.current = 0;
+    rtRef.current.clear();
     setErr(null);
     setPhase('boot');
     setBootTick((n) => n + 1);
   };
 
+  const activeTab = tabs.find((m) => m.id === activeId);
+
   return (
     <div className="vv-term" data-workbench-terminal>
       <div className="vv-term-bar">
-        {phase === 'ready' && (
-          <button type="button" className="vv-bp-filter-sev" data-workbench-terminal-kill
-            title={t('回收终端')} aria-label={t('回收终端')} onClick={kill}>
-            <span className="codicon codicon-trash" />
+        {/* B70：会话 tab 条（标题＝OSC 优先/cwd 兜底＋去重；已退出＝灰；墓碑＝斜体重开）。 */}
+        <div className="vv-term-tabs" role="tablist" aria-label={t('终端会话')}>
+          {tabs.map((m) => (
+            <div key={m.id} className={'vv-term-tab' + (m.id === activeId ? ' vv-term-tab-on' : '') + (m.exited ? ' vv-term-tab-dead' : '') + (m.ghost ? ' vv-term-tab-ghost' : '')}
+              role="tab" aria-selected={m.id === activeId}
+              data-workbench-term-tab={m.id}
+              onClick={() => { if (m.ghost) void respawnGhost(m.id); else void switchTo(m.id); }}
+              title={m.ghost ? t('上次的会话（点击重开新 shell）') : m.exited ? t('{title}（已退出）', { title: m.title }) : m.title}>
+              {m.exited && !m.ghost && <span className="codicon codicon-debug-stop" />}
+              <span className="vv-term-tab-title">{m.title}</span>
+              <button type="button" className="vv-term-tab-x" data-workbench-term-close={m.id}
+                title={m.ghost ? t('摘掉这条墓碑') : t('关闭会话')} aria-label={m.ghost ? t('摘掉这条墓碑') : t('关闭会话')}
+                onClick={(e) => { e.stopPropagation(); void closeSession(m.id); }}>
+                <span className="codicon codicon-close" />
+              </button>
+            </div>
+          ))}
+          <button type="button" className="vv-term-tab-new" data-workbench-terminal-new
+            title={t('新建终端')} aria-label={t('新建终端')}
+            onClick={() => void newSession()}>
+            <span className="codicon codicon-plus" />
           </button>
-        )}
-        {(phase === 'dead' || phase === 'exited') && (
-          <button type="button" className="vv-bp-filter-sev" data-workbench-terminal-reopen
-            title={t('重开终端')} aria-label={t('重开终端')} onClick={reopen}>
-            <span className="codicon codicon-refresh" />
-          </button>
-        )}
+        </div>
       </div>
       <div className="vv-term-host" ref={hostRef} data-workbench-terminal-host />
+      {tabs.length === 0 && phase === 'ready' && (
+        <div className="vv-term-gate" data-workbench-terminal-empty>
+          <p>{t('没有会话了——点 ＋ 新建一颗。')}</p>
+        </div>
+      )}
+      {activeTab?.exited && !activeTab.ghost && (
+        <div className="vv-term-exit-note" data-workbench-terminal-exited>
+          {t('这颗会话的进程已退出（输出留屏——× 收掉它或开新会话）。')}
+        </div>
+      )}
       {phase === 'gated' && (
         <div className="vv-term-gate" data-workbench-terminal-gate>
           <span className="codicon codicon-lock" />

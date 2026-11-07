@@ -972,6 +972,28 @@ tr[data-workbench-keybindings-overridden] td:first-child { box-shadow: inset 2px
 }
 .vv-term-gate .codicon { font-size: 22px; }
 .vv-term-gate-actions { display: flex; gap: 8px; }
+/* ── B70：终端多会话 tab 条 ── */
+.vv-term-tabs { display: flex; align-items: center; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; }
+.vv-term-tab {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 4px 1px 8px; cursor: pointer;
+  color: var(--ide-chrome-muted); border-bottom: 2px solid transparent; white-space: nowrap;
+}
+.vv-term-tab:hover { background: var(--ide-list-hover); }
+.vv-term-tab-on { color: var(--ide-chrome-fg); border-bottom-color: var(--ide-accent, #0e639c); }
+.vv-term-tab-dead { opacity: .6; }
+.vv-term-tab-ghost .vv-term-tab-title { font-style: italic; }
+.vv-term-tab-title { font-size: 12px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.vv-term-tab-x {
+  width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; border: none; color: inherit; cursor: pointer; padding: 0; border-radius: 3px;
+}
+.vv-term-tab-x:hover { background: var(--ide-list-active); }
+.vv-term-tab-new {
+  width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; border: none; color: var(--ide-chrome-muted); cursor: pointer; flex: none;
+}
+.vv-term-tab-new:hover { background: var(--ide-list-hover); color: var(--ide-chrome-fg); }
+.vv-term-exit-note { padding: 2px 8px; font-size: 11px; color: var(--ide-chrome-muted); }
 
 /* ── B40：问题行复制钮（hover 显——B30 复制钮同形；margin-left:auto 把钮推到行尾） ── */
 .vv-bp-row-copy { margin-left: auto; flex: none; display: inline-flex; align-items: center; padding: 1px 3px; background: transparent; border: none; border-radius: 3px; color: var(--ide-chrome-muted); cursor: pointer; opacity: 0; }
