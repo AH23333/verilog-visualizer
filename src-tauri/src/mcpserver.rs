@@ -1657,10 +1657,17 @@ fn copy_entry_rec(src: &Path, dst: &Path) -> Result<u64, String> {
     if src.is_dir() {
         let mut files: Vec<(String, u64)> = Vec::new();
         let mut dirs_seen = 0usize;
+        let mut dir_list: Vec<String> = Vec::new();
         let base = src.to_string_lossy().replace('\\', "/");
-        crate::protocol::walk_subtree(&base, src, 0, &mut files, &mut dirs_seen)?;
+        crate::protocol::walk_subtree(&base, src, 0, &mut files, &mut dirs_seen, &mut dir_list)?;
         let mut total = 0u64;
         let pre = format!("{base}/");
+        // 空目录保真拷（差分台格八·空目录 copy 族定案：目录的存在本身是被拷对象——扩展壳
+        // fs.duplicateFolder 连空目录一起拷；旧形只按 files 单建父链，空夹静默丢）。先序单＝父先于子。
+        for d in &dir_list {
+            let rest = d.strip_prefix(&pre).unwrap_or(d);
+            std::fs::create_dir_all(dst.join(rest)).map_err(|e| errf("HANDLER_ERROR", format!("建子目录失败：{e}")))?;
+        }
         for (rel, size) in &files {
             let rest = rel.strip_prefix(&pre).unwrap_or(rel);
             let target = dst.join(rest);
@@ -1993,7 +2000,7 @@ fn fs_delete_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
         if is_dir {
             let mut files: Vec<(String, u64)> = Vec::new();
             let mut dirs_seen = 0usize;
-            if let Err(e) = crate::protocol::walk_subtree(&scope.rel, &target, 0, &mut files, &mut dirs_seen) {
+            if let Err(e) = crate::protocol::walk_subtree(&scope.rel, &target, 0, &mut files, &mut dirs_seen, &mut Vec::new()) {
                 degraded = Some(format!("目录树读不全（{e}）"));
             } else if files.len() > crate::protocol::COPY_FILES_CAP {
                 degraded = Some(format!("目录含 {} 颗文件超帽 {}", files.len(), crate::protocol::COPY_FILES_CAP));

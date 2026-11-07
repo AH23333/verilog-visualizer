@@ -59,7 +59,8 @@
       "<root>/.vv/snapshots/1",
       "<root>/demo",
       "<root>/tb",
-      "<root>/tb 副本"
+      "<root>/tb 副本",
+      "<root>/tb 副本/units"
     ],
     "files": {
       "<root>/.vv/snapshots/index.jsonl": "{\"seq\":1,\"at\":<ms>,\"rel\":\"tb/units/\",\"dir\":true,\"op\":\"delete\"}\n",

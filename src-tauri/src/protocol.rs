@@ -6278,7 +6278,7 @@ fn cleanup_doc_table_for_delete(root: &Path, rel: &str) -> Result<(usize, usize,
 
 /// 一棵子树的清单（根相对名＋字节数）。帽与深度的判在调用方——这里只把树走直。
 /// ⚠ 只递归真目录（read_dir 的 file_type ⛔ 跟 symlink/junction——盘上的环⛔ 变成死递归）。
-pub(crate) fn walk_subtree(prefix: &str, path: &Path, depth: usize, files: &mut Vec<(String, u64)>, dirs: &mut usize) -> Result<(), String> {
+pub(crate) fn walk_subtree(prefix: &str, path: &Path, depth: usize, files: &mut Vec<(String, u64)>, dirs: &mut usize, dir_list: &mut Vec<String>) -> Result<(), String> {
     if depth > SCAN_DEPTH as usize {
         return Err(errf("BAD_REQUEST", format!(
             "{prefix} 下那棵树比盘点深度还深——先手动收浅再动（帽与盘点同一颗：SCAN_DEPTH={SCAN_DEPTH}）")));
@@ -6291,7 +6291,8 @@ pub(crate) fn walk_subtree(prefix: &str, path: &Path, depth: usize, files: &mut 
         let rel = if prefix.is_empty() { name } else { format!("{prefix}/{name}") };
         if ft.is_dir() {
             *dirs += 1;
-            walk_subtree(&rel, &e.path(), depth + 1, files, dirs)?;
+            dir_list.push(rel.clone());   // 先序收目录（父先于子）——copyPath 的空目录保真拷靠这张单
+            walk_subtree(&rel, &e.path(), depth + 1, files, dirs, dir_list)?;
         } else if ft.is_file() {
             let size = e.metadata().map(|m| m.len()).unwrap_or(0);
             files.push((rel, size));
@@ -6594,7 +6595,7 @@ fn rename_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
         // 扫失败（超深树等）按"要推"落：多推一次刷新是便宜的，漏推一次＝画布部件清单悄悄发陈。
         let mut inner: Vec<(String, u64)> = Vec::new();
         let mut inner_dirs = 0usize;
-        walk_subtree(&from, &src, 0, &mut inner, &mut inner_dirs)
+        walk_subtree(&from, &src, 0, &mut inner, &mut inner_dirs, &mut Vec::new())
             .map(|_| inner.iter().any(|(r, _)| ext_of(r) == "djs"))
             .unwrap_or(true)
     } else {
@@ -6674,7 +6675,7 @@ fn delete_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
     // 目录：先数（颗数/字节/有没有 .djs 与层表），帽住了整颗拒——⛔ 删到一半才发现进不了网。
     let mut files: Vec<(String, u64)> = Vec::new();
     let mut dirs = 0usize;
-    walk_subtree(&rel, &path, 0, &mut files, &mut dirs)?;
+    walk_subtree(&rel, &path, 0, &mut files, &mut dirs, &mut Vec::new())?;
     let total_bytes: u64 = files.iter().map(|(_, n)| *n).sum();
     if files.len() > DELETE_SNAPSHOT_FILES_CAP {
         return Err(errf("TOO_LARGE", format!(
@@ -6930,7 +6931,8 @@ fn copy_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, 
         }
         let mut files: Vec<(String, u64)> = Vec::new();
         let mut dirs_seen: usize = 0;
-        walk_subtree(&from, &src, 0, &mut files, &mut dirs_seen)?;
+        let mut dir_list: Vec<String> = Vec::new();
+        walk_subtree(&from, &src, 0, &mut files, &mut dirs_seen, &mut dir_list)?;
         if files.len() > COPY_FILES_CAP {
             return Err(errf("TOO_LARGE", format!(
                 "copyPath 没拷：{from} 里有 {} 颗文件超过整拷颗数帽 {COPY_FILES_CAP}——先拆大夹（帽与删面同族的裁量）", files.len())));
@@ -6949,6 +6951,12 @@ fn copy_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, 
             plan.push((rel.strip_prefix(&from_prefix).unwrap_or(rel).to_string(), bytes));
         }
         fs::create_dir_all(&dst).map_err(|e| errf("HANDLER_ERROR", format!("copyPath 建落点目录失败：{e}")))?;
+        // 空目录保真拷（差分台格八·空目录 copy 族定案：目录的存在本身是被拷对象——扩展壳 fs.copy
+        // 连空目录一起拷；旧形只按 files 单建父链，空夹静默丢）。先序单＝父先于子。
+        for d in &dir_list {
+            let rest = d.strip_prefix(&from_prefix).unwrap_or(d);
+            fs::create_dir_all(dst.join(rest)).map_err(|e| errf("HANDLER_ERROR", format!("copyPath 建子目录失败：{e}")))?;
+        }
         for (rest, bytes) in &plan {
             let target = dst.join(rest);
             if let Some(parent) = target.parent() {
