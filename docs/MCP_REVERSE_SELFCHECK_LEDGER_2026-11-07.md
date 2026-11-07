@@ -888,3 +888,47 @@ listTree 33ms／搜索全扫 71ms／闭包 10ms／heapΔ=12.9MB。
 - memSnapshot：`-like` 通配符语法里反斜杠多重转义＝0 命中假绿；改 `.Contains()` 后又撞上
   本环境 `Win32_Process.WorkingSet64` 恒 null（WMI 视野受限）⇒ WS 走 `Get-Process -Id` 补。
 
+## §三十一 桌面壳 MCP 桥懒起（2026-11-08 第四批 T3，裁决＋接口约定——Rust 线档，本侧⛔ 越域改）
+
+**病灶实锤（逐行读数）**：`mcpserver::ensure` 全仓**唯一生产调用点**＝protocol.rs:134 `run_agent`
+SpawnFx 闭包——管道随「壳里起过一次 agent」懒起。外部 agent（mcp-server.cjs 指桌面管名）在
+零壳内 agent 时直连 ⇒ `CreateFileW` 吃「不存在」（ERROR_FILE_NOT_FOUND）。扩展壳无此病
+（activate 即起桥，§二十九 T1 真机「首次连接直接通」实证）——**同一颗体验两壳两张脸**。
+
+**现状三面已齐（暖桥零新机制）**：双开让位在 serve_loop 头（probe_alive——扩展壳在服务同根管
+⇒桌面让位，账＝YIELDED 旗）；逐枪闸②现读生效契约（handle_line_inner 的 `gates::effective`——
+工程裁 mcp 面⇒下一枪 SURFACE_DENIED，⛔ 重启）；`ensure` 幂等（STARTED 全进程一次）。
+
+**裁决·最省修法＝setup 暖桥**（main.rs setup 根落定后，L673 `note_panic_root` 一带）：
+```
+if source != RootSource::NoProjectChosen
+   && gates::effective(&root).contract["surfacesGlobal"]["mcp"] != json!(false) {
+    mcpserver::ensure(root.clone(), app.handle().clone());
+}
+```
+三道闸逐颗对齐扩展壳 activate 口径（mcpBridge.ts `startMcpBridge`）：
+① `NoProjectChosen`（双击 exe 什么都没记住＝exe 目录不是工程）⇒ **不起**——对齐扩展壳
+  「无工作区文件夹⛔ 听」。该臂开目录选择框，选完走 `spawn_project`＝**新进程**（cwd＝新工程），
+  新进程的 setup 暖桥自然接住——这条链零补码。
+② 生效契约 `surfacesGlobal.mcp===false` ⇒ **不起**——对齐扩展壳「关闸＝零监听面（门压根不开）」。
+  读法走 `gates::effective` 同一颗折账主人（⛔ 手抄第二份 surfacesGlobal 折法）；工程事后开回
+  mcp 面＝下次开机才建管（与扩展壳「管子要到下次开机才再建」逐字同口径，文档账）。
+③ protocol.rs run_agent 臂的 ensure **保留**＝幂等双保险（零改动）。
+
+**⚠ 同批必带（⛔ 只上半颗）——换根粘住**：`swap_project_root`（main.rs:580）现读**零 mcpserver
+触碰**；ensure 幂等键＝进程（STARTED 布尔）＋serve_loop 捕获根 ⇒ 管道永远服务「ensure 那一刻
+的根」。今日懒起下同形（swap 前起过 agent 即粘旧根），但「swap 前从没起过 agent」这条今日
+**正确**——只上 setup 暖桥会把它回退成必粘。修法（省档，与暖桥同批上）：
+`swap_project_root` 成功臂补 `mcpserver::ensure(new_root, app)`＋ensure 幂等键改**按根**
+（STARTED: AtomicBool ⇒ OnceCell<Mutex<HashSet<PathBuf>>>，同根二连＝一轮、异根＝两轮；
+`ensure_with` 台架臂同改）。旧根管道活到进程尾＝与今日同形的面（⛔ 扩大）；要收掉＝彻底档
+（serve_loop 加按根停止旗，swap 停旧轮＋旧管关闭）＝中等手术，归 Rust 线排期另议。
+腐注释顺手收：mcpserver.rs `ensure` 头注「项目根在进程生命周期内不变」自 §6-B（根可变）起已腐。
+
+**判据（配钉清单，交 Rust 线）**：
+- cargo：ensure 幂等键＝根（同根二连＝一轮 serve_loop；异根＝两轮）；`NoProjectChosen`／契约
+  mcp 关 ⇒ LISTENING 旗不起（台架可判）；既有 `ensure_brings_the_bridge_up_for_real` 不回归。
+- 真机（桌面 exe harness 既有 CDP 路）：外部 agent 零壳内 agent 直连 ⇒ sys.ping 即通；
+  契约关 mcp 的工程 ⇒ 管不在（门不开）；双开（扩展壳先服务同根）⇒ 桌面让位账照落。
+- 反向自证：摘掉 setup 暖桥 ⇒「零壳内 agent 直连」格红。
+
