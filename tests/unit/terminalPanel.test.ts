@@ -70,10 +70,14 @@ describe('P5-7 ②：TerminalPanel 接线钉', () => {
     expect(tp).toContain("window.addEventListener('message', onMsg);");
     expect(tp).toContain('const dp = asTermDataPush(e.data);');
     expect(tp).toContain('if (dp !== null && dp.id === id) {');
-    expect(tp).toContain('void bridgeTermRead(id, seqRef.current)');
+    expect(tp).toContain('const r = await bridgeTermRead(id, seqRef.current);');
     expect(tp).toContain('const xp = asTermExitPush(e.data);');
     expect(tp).toContain("t('[进程已退出（退出码 {code}）]', { code: xp.exitCode })");
-    expect(tp, '读失败 seq 不动（⛔ 前进丢一片）').toContain("catch(() => { /* 读失败＝下颗信号再领（seq 没动——⛔ 前进丢掉一片） */ });");
+    expect(tp, '读失败跳出 seq 不动（⛔ 前进丢一片）').toContain("catch { break; /* 读失败＝跳出等下颗信号（seq 没动——⛔ 前进丢掉一片） */ }");
+    // ⑤ 打磨钉：合流排干（洪水期 ⛔ 每信号各发一颗 read〔N 信号＝N 并发 RPC＝桥堵死——真机读数在案〕）
+    expect(tp, '在读时新信号只立脏旗').toContain('if (drainRef.reading) { drainRef.dirty = true; return; }');
+    expect(tp, '有货连追读到空＋空转帽').toContain('if (!hasData && !drainRef.dirty) break;');
+    expect(tp).toContain('if (++guard >= 200) break;');
   });
   it('尺寸腿（hidden 跳过⛔ 塞 0×0）＋kill→close＋清台账＋门脸（⛔ 代笔写设置）', () => {
     expect(tp).toContain('new ResizeObserver(() => {');
@@ -84,6 +88,16 @@ describe('P5-7 ②：TerminalPanel 接线钉', () => {
     expect(tp).toContain("requestIdeOpen({ kind: 'src', path: '.vscode/settings.json' })");
     expect(tp).toContain('data-workbench-terminal-kill');
     expect(tp).toContain('data-workbench-terminal-reopen');
+  });
+  it('② 右键 copyPaste（VS Code 语义：有选中＝复制、无选中＝粘贴〔term.paste 走 onData 同一颗〕）＋验收闸探针', () => {
+    expect(tp).toContain("el.addEventListener('contextmenu', onContextMenu);");
+    expect(tp).toContain('el.removeEventListener(\'contextmenu\', onContextMenu);');
+    expect(tp).toContain('if (term.hasSelection()) {');
+    expect(tp).toContain('navigator.clipboard?.writeText(sel)');
+    expect(tp).toContain('navigator.clipboard?.readText()');
+    expect(tp).toContain('term.paste(text);');
+    // 真机验收闸的探针面（__vvTermProbe——闸约只读口，⛔ 产品功能消费）
+    expect(tp).toContain('.__vvTermProbe = () => termRef.current;');
   });
 });
 

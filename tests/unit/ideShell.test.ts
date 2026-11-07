@@ -1196,9 +1196,10 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
 
   it('⑫j R377 ideBus 第四档 kind:\'src\'＋IdeShell openSource 主人（侧栏与总线同一颗）', () => {
     const bus = read('src/app/ideBus.ts');
-    expect(bus, '第四档形状（R384 扩 line）').toContain("{ kind: 'src'; path: string; name?: string; line?: number }")
+    expect(bus, '第四档形状（R384 扩 line／B66 扩 column）').toContain("{ kind: 'src'; path: string; name?: string; line?: number; column?: number }")
     expect(bus, '档数注随行（三档→四档）').toContain('四档');
-    expect(shellCode, '订阅分流补 src 档（IdeShell 收端）——R384 起 line 透传').toContain("else if (d.kind === 'src') openSource(d.path, d.line);");
+    expect(shellCode, '订阅分流补 src 档（IdeShell 收端）——R384 起 line 透传／B66 起 column 走 jumpToHit').toContain("if (d.column !== undefined) jumpToHit(d.path, d.line ?? 1, d.column);");
+    expect(shellCode, '无 column＝裸 openSource（旧路原样）').toContain('else openSource(d.path, d.line);');
     expect(shellCode, 'openSource 主人在场（H 刀格 id 逻辑的收口）——R384 起带 line 参、B32 起带预览旗').toContain('const openSource = (path: string, line?: number, opts?: { preview?: boolean })');
     expect(shellCode, '去重按 params.path 认格（R370 逻辑原样——⛔ 只认面板 id）').toContain("(p.params as { path?: string } | undefined)?.path === path");
     // 侧栏激活委派同一颗（⛔ 两处各写格 id/去重＝迟早漂成两种开格）——onActivate 的 src 分支只余一行委派。
@@ -1264,7 +1265,7 @@ describe('R381／#202：命令面板＋文件快开（cmdk 双模）', () => {
  *   a 壳布局与开关四路：ide-editor-host 变纵向 flex 列（上半 .ide-editor-main＝dockview、下半
  *     .ide-bottom-panel＝BottomPanel 整颗）＋活动栏「面板」钮（codicon-layout-panel）＋「查看」菜单
  *     「切换问题面板」（TitleBar 真 toggle 带勾态）＋命令面板 view.panel＋全局键表 Ctrl+J・
- *   b 高度：默认 200・可拖 100–400（PANEL_MIN/PANEL_MAX＋clampPanel 单主人＋pointer capture＋
+ *   b 高度：默认 260（P5-7 打磨——200 下终端只 8 行的真机读数驱动）・可拖 100–400（PANEL_MIN/PANEL_MAX＋clampPanel 单主人＋pointer capture＋
  *     回调版落盘 'vvh.wb.panelHeight'＋CSS var --ide-panel-h 下发——侧栏 resizer 同款手法）・
  *   c 数据链（诚实版）：源①＝bridgeCompileLogSnapshot（宿主 .vv/logs 留档；R417 起另有源②＝
  *     配置档告警活账——判据见文末 R417 describe）＋刷新三触发
@@ -1316,12 +1317,12 @@ describe('R382／#202：⑭ 底部面板区（问题/输出两 tab——可开�
     expect(defsCode, '命令清单「切换问题面板」在册（view.panel・Mod+J）').toContain("id: 'view.panel'");
   });
 
-  it('⑭b 面板高度：默认 200・可拖 100–400・pointer capture・localStorage 记忆・CSS var 下发', () => {
-    expect(shellCode, '夹紧域常量（默认 200＝仿制清单口径・100–400 自有帽）').toContain('const PANEL_MIN = 100, PANEL_MAX = 400;');
+  it('⑭b 面板高度：默认 260（P5-7 打磨——200 下终端只 8 行）・可拖 100–400・pointer capture・localStorage 记忆・CSS var 下发', () => {
+    expect(shellCode, '夹紧域常量（100–400 自有帽）').toContain('const PANEL_MIN = 100, PANEL_MAX = 400;');
     expect(shellCode, '夹高单主人（clampSide 同款纪律——散出去＝两处各夹一遍迟早漂）')
       .toContain('const clampPanel = (h: number) => Math.min(PANEL_MAX, Math.max(PANEL_MIN, h));');
     expect(shellCode, '高度记忆键（UI 临时态——与侧栏宽度同档分档）').toContain("const PANEL_HEIGHT_KEY = 'vvh.wb.panelHeight';");
-    expect(shellCode, '默认高 200').toContain('const [panelHeight, setPanelHeight] = useState(200);');
+    expect(shellCode, '默认高 260（P5-7 打磨——200 下终端只 8 行的真机读数驱动）').toContain('const [panelHeight, setPanelHeight] = useState(260);');
     expect(shellCode, '读档夹紧回放').toContain('setPanelHeight(clampPanel(v));');
     expect(shellCode, '拖高抓手锚（pointer capture 跟手——侧栏 resizer 同款手法）').toContain('data-workbench-panel-resizer');
     expect(shellCode, 'pointer capture（拖出面板外也跟手）').toMatch(/data-workbench-panel-resizer[\s\S]{0,200}onPointerDown/);

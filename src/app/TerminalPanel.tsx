@@ -63,24 +63,68 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
     }
     const fit = fitRef.current!;
     let disposed = false;
+    // P5-7 真机验收闸的探针面（__vvTermProbe＝闸约只读口：xterm 实例经它暴露给 CDP——渲染/滚动/
+    // 缓冲的真读数都从这颗出；⛔ 产品功能消费〔双下划线族＝调试面不是 API〕）。
+    (window as unknown as { __vvTermProbe?: () => Terminal | null }).__vvTermProbe = () => termRef.current;
     const dataSub = term.onData((d) => {
       const id = idRef.current;
       if (id === null) return;   // 会话没起来＝输入落不进（门脸阶段照实哑）
       void bridgeTermWrite(id, b64encodeUtf8(d)).catch(() => { /* 写失败＝宿主拒；死面由 read/exit 两腿报 */ });
     });
+    // ② 右键＝VS Code copyPaste 语义：有选中＝复制、无选中＝粘贴（⛔ 弹 WebView2 默认菜单——
+    //  那颗菜单的「粘贴」不经 xterm，会绕过 onData 直接塞进 textarea）。剪贴板读写炸＝照实哑
+    //  （WebView2 权限策略拒——⛔ 发明 fallback 装能贴）。
+    const onContextMenu = (e: MouseEvent) => {
+      e.preventDefault();
+      if (term.hasSelection()) {
+        const sel = term.getSelection();
+        if (sel !== '') void navigator.clipboard?.writeText(sel).catch(() => { /* 权限拒＝照实哑 */ });
+        return;
+      }
+      void navigator.clipboard?.readText().then((text) => {
+        if (text !== '') term.paste(text);   // term.paste＝走 onData 同一颗（⛔ 绕过输入链直写）
+      }).catch(() => { /* 权限拒＝照实哑 */ });
+    };
+    el.addEventListener('contextmenu', onContextMenu);
     // 事件腿：只收本会话的 term-data/term-exit（过滤形状住 termSession——⛔ 这里再写判据）。
+    // ⑤ 打磨（真机验收读数驱动——tests/p57-term-ui-gate.log 在案）：洪水期 term-data 信号暴雨，
+    //  旧形**每信号各发一颗 read**（N 信号＝N 并发 RPC＝桥队列堵死〔10k 行洪水中 list RPC
+    //  22s 的真机读数〕）；改**合流排干**：在读时新信号只立脏旗，一颗落地后连追到 seq 齐——
+    //  信号不丢（脏旗兜着）而 RPC 收敛成串；读失败＝跳出等下颗信号（seq 没动⛔ 前进丢一片）。
+    const drainRef = { reading: false, dirty: false };
+    const drain = () => {
+      const id = idRef.current;
+      if (id === null || disposed) return;
+      if (drainRef.reading) { drainRef.dirty = true; return; }
+      drainRef.reading = true;
+      void (async () => {
+        let guard = 0;
+        for (;;) {
+          drainRef.dirty = false;
+          let hasData = false;
+          try {
+            const r = await bridgeTermRead(id, seqRef.current);
+            if (disposed) return;
+            seqRef.current = r.to;
+            const note = r.lost ? lostNoteText(r.lost) : '';
+            hasData = note !== '' || r.data !== '';
+            if (hasData) term.write(note + decoderRef.current.push(r.data));
+            if (r.exited) setPhase('exited');
+          } catch { break; /* 读失败＝跳出等下颗信号（seq 没动——⛔ 前进丢掉一片） */ }
+          // 有货就连追（读到空＝排干：洪水期 RPC 数 ≪ 信号数〔合流〕而吞吐回到 IO 速——
+          //  ⛔ 等下颗信号再领一颗〔上一版串行每信号一颗，10k 行 87s 的真机读数〕）；
+          //  空转帽 200 颗防长冲把这条腿顶死在洪水上（帽后下颗信号自然接力）。
+          if (!hasData && !drainRef.dirty) break;
+          if (++guard >= 200) break;
+        }
+      })().finally(() => { drainRef.reading = false; });
+    };
     const onMsg = (e: MessageEvent) => {
       const id = idRef.current;
       if (id === null) return;
       const dp = asTermDataPush(e.data);
       if (dp !== null && dp.id === id) {
-        void bridgeTermRead(id, seqRef.current).then((r) => {
-          if (disposed) return;
-          seqRef.current = r.to;
-          const note = r.lost ? lostNoteText(r.lost) : '';
-          if (note || r.data) term.write(note + decoderRef.current.push(r.data));
-          if (r.exited) setPhase('exited');
-        }).catch(() => { /* 读失败＝下颗信号再领（seq 没动——⛔ 前进丢掉一片） */ });
+        drain();
         return;
       }
       const xp = asTermExitPush(e.data);
@@ -132,6 +176,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       disposed = true;
       dataSub.dispose();
       window.removeEventListener('message', onMsg);
+      el.removeEventListener('contextmenu', onContextMenu);
       ro.disconnect();
       // 会话 ⛔ 跟着杀（真源在宿主——重开面板回放接着用）；xterm DOM 留（keep-mounted 不卸载本件）。
     };

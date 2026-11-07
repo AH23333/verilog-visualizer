@@ -1283,7 +1283,9 @@ export default function IdeShell() {
   // R382：底面板（问题/输出）显隐＋高度——开合四路同一颗 panelOpen（活动栏「面板」钮／「查看」
   // 菜单「切换问题面板」／命令面板 view.panel／Ctrl+J 全局键位）；高度可拖 100–400（见 resizer）。
   const [panelOpen, setPanelOpen] = useState(true);
-  const [panelHeight, setPanelHeight] = useState(200);
+  // P5-7 打磨：默认 200→260（真机验收①读数：200px 下终端只有 8 行〔15px 行高＋tab/term 两杠〕——
+  //  终端主力 panel 的默认可用行数太薄；260px≈12 行。夹紧域/记忆/可拖原样，⛔ 为用户改语义）。
+  const [panelHeight, setPanelHeight] = useState(260);
   // B2a：底面板 tab 受控上提（状态栏问题计数点击＝开面板切问题 tab；BottomPanel 只收 props）。
   const [panelTab, setPanelTab] = useState<BottomPanelTab>('problems');
   /** B2a：状态栏问题计数点击——开底面板＋切问题 tab（VS Code 点 X/Y 同款）。 */
