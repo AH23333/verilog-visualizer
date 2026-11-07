@@ -17,8 +17,7 @@
 
 import { utf8Bytes } from './utf8Len';   // 那颗 `bytes` 的单位主人（#170：⛔ 在本档另数一遍）
 
-/** 卡上最多列几颗旧档名（其余只报数，⛔ 把 200 颗名糊成一面墙）。 */
-export const APPROVAL_NAME_CAP = 8;
+/** （名册帽 2026-11-08 摘：RT-05/06——帽外垫危险名＝穿透实证；名册全量进票，显示层归折展那颗。） */
 
 /** 本档备了事实形的工具 id（名册判据吃它；与契约 `requiresApproval:true` 那颗轴对账）。
  *  ⚠ `fs.appendTextFile`（2026-11-04 N4）只活在**扩展壳**——桌面 MCP 注册表没这颗（与 fs.delete
@@ -49,7 +48,8 @@ export type ApprovalFacts =
   | { kind: 'userToolInstall'; name: string; version: string; scriptBytes: number; scriptLines: number; sha256Head12: string; declaredInputs: string[]; selfTestExpectKeys: string[]; fullScriptAvailable: true }
   /** #13 P3-d：卸一颗——点名哪颗/哪版/内容指纹（⛔ 看不见目标的允许票）。 */
   | { kind: 'userToolUninstall'; name: string; version: string; sha256Head12: string }
-  /** R250／#176·T3 逃生舱：审批卡只念命令的**头 160 字**——整段长命令⛔ 挤进一张要点头的票（名册 818 那族：句子为人而折）。 */
+  /** RT-01/02（红队套件 2026-11-08）：产源供**全量** command——截断只许留在显示层（折展那颗兜 320）；
+   *  旧形截 160 字＝无害前缀垫满前 160、恶意尾巴垫出视窗外（穿透实证，红队卷宗 A1）。 */
   | { kind: 'exec'; command: string };
 
 function str(v: unknown): string {
@@ -91,14 +91,16 @@ export function approvalFacts(tool: string, args: Record<string, unknown> | unde
     case 'fs.delete':
       return { kind: 'delete', target: str(a.uri) };
     case 'sys.exec':
-      return { kind: 'exec', command: str(a.command).slice(0, 160) };
+      return { kind: 'exec', command: str(a.command) };   // RT-01/02：全量（截断归显示层折展）
     case 'host.importLegacyData': {
       const items = Array.isArray(a.items) ? a.items : [];
       let bytes = 0;
       const names: string[] = [];
       for (const it of items) {
         bytes += utf8Bytes(str(it && (it as Record<string, unknown>).content));
-        if (names.length < APPROVAL_NAME_CAP) names.push(str(it && (it as Record<string, unknown>).name));
+        // RT-05/06（红队套件 2026-11-08）：名册全量进票——批的是货单不是数字（危险名垫帽外＝穿透实证）；
+        // 折展那颗兜显示层，产源⛔ 掐（掐了＝折展够不到没到达卡面的数据）。
+        names.push(str(it && (it as Record<string, unknown>).name));
       }
       return { kind: 'importLegacy', count: items.length, bytes, names };
     }

@@ -38,11 +38,12 @@ pub const APPROVAL_TIMEOUT: Duration = Duration::from_secs(APPROVAL_TIMEOUT_SECS
 static PENDING: LazyLock<Mutex<HashMap<String, Sender<String>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// 卡上「这次动的是什么」的**事实**（R224）＝`shared/approvalFacts.ts::approvalFacts` 的 Rust 镜像：
-/// 同吃 `shared/approvalFactsFixtures.json`，形状与颗数一颗不差。名字里那颗帽（`NAME_CAP`＝8）与
-/// 字节数（UTF-8＝`str::len`，与账本 `argsDigest` 同口径）都照镜像正本。
+/// 同吃 `shared/approvalFactsFixtures.json`，形状与颗数一颗不差。字节数（UTF-8＝`str::len`，与账本
+/// `argsDigest` 同口径）照镜像正本。2026-11-08（RT-01/02/05/06 红队套件）：**产源供全量**——
+/// 旧形名册帽 8 颗＋exec 截 160 字＝把夹藏/尾巴垫出视窗外（穿透实证）；截断只许留在显示层
+/// （de74f44 折展兜 320 字——看不见折展开就看得见，产源掐掉＝折展够不到）。
 /// ⚠ 这里⛔ 拼句子：句子归前端 `t()`，拼进 Rust 就是"切语言也不翻译"那颗病本身（#143）。
 pub fn facts_for(tool: &str, args: &Value) -> Value {
-    const NAME_CAP: usize = 8;
     let text = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
     match tool {
         "fs.writeTextFile" => json!({
@@ -57,18 +58,13 @@ pub fn facts_for(tool: &str, args: &Value) -> Value {
             let mut names: Vec<String> = Vec::new();
             for it in &items {
                 bytes += it.get("content").and_then(|v| v.as_str()).map(|c| c.len()).unwrap_or(0);
-                if names.len() < NAME_CAP {
-                    names.push(it.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string());
-                }
+                // RT-05/06：名册全量进票（批的是货单不是数字——危险名垫帽外＝看不见那颗病）
+                names.push(it.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string());
             }
             json!({ "kind": "importLegacy", "count": items.len(), "bytes": bytes, "names": names })
         }
-        // R250／#176：T3 逃生舱——审批卡念头 160 字（chars 计，⛔ 字节切：整段中文切在缝上＝坏字）。
-        "sys.exec" => {
-            let cmd = text("command");
-            let head: String = cmd.chars().take(160).collect();
-            json!({ "kind": "exec", "command": head })
-        }
+        // RT-01/02：全量 command（chars/字节之争随灭）；截断归显示层（折展那颗）。
+        "sys.exec" => json!({ "kind": "exec", "command": text("command") }),
         // #13 P3-e（USER_TOOLS §5）：user.* 两族——装一颗沙箱脚本（sha256 头＝脚本实算；字节＝str::len
         // 与 utf8Bytes 同口径）／卸一颗（在册版与指纹读 user_tools 名册；查无＝空串，拒单在名册闸先响）。
         "user.installTool" => {

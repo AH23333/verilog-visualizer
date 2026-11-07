@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { approvalFacts, renderApprovalFacts, APPROVAL_FACT_TOOLS, APPROVAL_NAME_CAP, type ApprovalFacts } from '../../shared/approvalFacts';
+import { approvalFacts, renderApprovalFacts, APPROVAL_FACT_TOOLS, type ApprovalFacts } from '../../shared/approvalFacts';
 import { loadApiContract } from '../../extension/src/apiSurface';
 import { setLocaleForTest, t as webT } from '../../src/i18n';
 
@@ -100,10 +100,11 @@ describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实
     expect(app, '追加那颗「不覆盖」要念出来（与覆写族分得开）').toContain('不覆盖');
     const ten = zh(approvalFacts('host.importLegacyData', { items: Array.from({ length: 10 }, (_, i) => ({ name: `p${i}.v`, content: 'x' })) }));
     expect(ten).toContain('p0.v');
-    expect(ten).toContain('p7.v');                                 // 列到帽那颗为止
-    expect(ten, `帽外那颗名字不该上屏（现读=${ten}）`).not.toContain('p8.v');
-    expect(ten).toContain('另有 2 颗未列名');
-    expect(ten.split('、').length, `列名颗数超帽 ${APPROVAL_NAME_CAP}`).toBe(APPROVAL_NAME_CAP);
+    // RT-05/06（2026-11-08）：名册帽摘了——十颗全列名（批的是货单不是数字；危险名垫帽外＝穿透实证）。
+    // 显示层归折展那颗（de74f44），产源⛔ 掐（掐了＝折展够不到没到达卡面的数据）。
+    expect(ten).toContain('p9.v');
+    expect(ten, '全列名后不许再念「另有 N 颗未列名」（只报数＝没看见）').not.toContain('另有');
+    expect(ten.split('、').length, '十颗全列名').toBe(10);
     expect(zh({ kind: 'none' })).toContain('没交代');
     // #13 P3-d：user.* 两形（install 卡带 sha/字节/入参/形状键＋全文入口那句；uninstall 卡点名哪颗哪版）
     const ins = zh(approvalFacts('user.installTool', { script: 'export function run(input){return{ok:true}}', manifest: { name: 'netcount', version: 'v1.0.0', inputSchema: { properties: { q: {} } }, selfTest: { expectShape: { ok: true } } } }, { scriptSha256: '61517eccd9cb911bd8cc737430fe7149f161e7ce23523a1a949567e1f0501184' }));
