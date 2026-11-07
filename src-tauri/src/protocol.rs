@@ -915,8 +915,38 @@ fn write_json(root: &Path, path: &Path, value: &Value) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
-    crate::snapshots::write_with_snapshot(root, path, serde_json::to_string_pretty(value).unwrap_or_default().as_bytes())
+    crate::snapshots::write_with_snapshot(root, path, meta_table_canonical_text(value).as_bytes())
         .map(|_| ()).map_err(|e| errf("HANDLER_ERROR", format!("绑定表落盘失败：{e}")))
+}
+
+/// `.verilogviz.json` 落盘文面＝契约主人逐字形（台账移交⑨ 落地：扩展壳 `writeMeta` 的桌面镜像——
+/// 「以 shared/ 契约为唯一主人，两壳都从契约读，⛔ 各自维护」）：
+/// 顶层键序＝HEAD_KEYS（$schema/schemaVersion/kind/meta）领头 → circuits（**缺席补 []**——显式取消表的
+/// 空也是一句真话）→ bindings（缺席补 {}）→ 其余键殿后；2 空格缩进＋**尾换行**。
+/// ⚠ 已知边界照实记：serde Map＝BTreeMap——「殿后保序」与嵌套键在桌面侧只能给**字母序**
+/// （扩展壳是插入序）；语料夹具的表都是单键绑定，这维差碰不到——碰到那天再评 preserve_order。
+fn meta_table_canonical_text(v: &Value) -> String {
+    let Some(map) = v.as_object() else { return serde_json::to_string_pretty(v).unwrap_or_default() + "\n" };
+    const HEAD_KEYS: [&str; 4] = ["$schema", "schemaVersion", "kind", "meta"];
+    let mut keys: Vec<&str> = Vec::new();
+    for h in HEAD_KEYS { if map.contains_key(h) { keys.push(h); } }
+    keys.push("circuits");
+    keys.push("bindings");
+    for k in map.keys() {
+        if !HEAD_KEYS.contains(&k.as_str()) && k != "circuits" && k != "bindings" { keys.push(k); }
+    }
+    let mut s = String::from("{\n");
+    for (i, k) in keys.iter().enumerate() {
+        let v = map.get(*k).cloned().unwrap_or_else(|| if *k == "circuits" { json!([]) } else { json!({}) });
+        let pretty = serde_json::to_string_pretty(&v).unwrap_or_default();
+        // 嵌套续行补一级缩进（对齐 JSON.stringify(_,_,2) 的深度缩进）
+        let indented = pretty.lines().enumerate().map(|(n, l)| if n == 0 { l.to_string() } else { format!("  {l}") }).collect::<Vec<_>>().join("\n");
+        let key_json = serde_json::to_string(k).unwrap_or_default();
+        s.push_str(&format!("  {key_json}: {indented}"));
+        s.push_str(if i + 1 < keys.len() { ",\n" } else { "\n" });
+    }
+    s.push_str("}\n");
+    s
 }
 
 /// 重名自动 `(n)` 递增（与扩展壳 `getUniqueName` 同语义）。
