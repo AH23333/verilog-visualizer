@@ -6631,7 +6631,8 @@ fn rename_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
 /// deletePath 桌面实装（R368）：文件/目录皆可（目录＝递归）。删前快照——文件那一版网里在
 /// （索引 newBytes=0，`restore` 按档名退得回来）；目录的树进**同一颗 seq**（一行 index 一颗档）。
 /// 帽咬住了就**整颗拒删**（颗数/字节/树深——拆成逐档删，每一颗都留版；⛔ 删了没档、⛔ 假装留了档；
-/// 空目录没有可留的 ⇒ snapshot:null＋snapshotWhy 说真话）。`.djs` 受「绑定不孤儿」纪律（清表那段）。
+/// 空目录＝空槽＋index 一行 dir 标记——目录的存在本身也是状态，2026-11-07 格八族 A 同修扩展壳拍板形）。
+/// `.djs` 受「绑定不孤儿」纪律（清表那段）。
 fn delete_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
     let rel = api_rel(arg_str(&args, "path", "deletePath")?)?;
     // 跳目录闸放在在场判断**前面**（write_text_at 同序）：名字在跳目录集里＝连「在不在盘上」都⛔ 泄漏；
@@ -6710,22 +6711,15 @@ fn delete_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
             }
         }
     }
-    // 两支各说一句为什么（空夹＝真删；有档＝先留档再删，留档写不成＝整单不动）。⛔ 在这里各 wrap 一次
-    // `errf`：Err 的码前缀由**出口那一次**统一加（双壳漂移闸咬"每颗 Err 都带机读码"）。
-    let tree = !files.is_empty();
-    let seq = match if tree {
-        crate::snapshots::delete_tree_with_snapshot(root, &path, &rels).map(|s| Some(s))
-    } else {
-        fs::remove_dir_all(&path).map(|_| None)
-    } {
+    // 留档写不成＝整单不动，出错文案收一颗（⛔ 各 wrap 一次 `errf`：码前缀由**出口那一次**统一加）。
+    // 空目录也进网（格八族 A 同修：扩展壳拍板「目录的存在本身也是状态」——空槽＋dir 行；
+    // 旧形 `!files.is_empty()` 闸把空树绕网直删＝这维静默丢，真机探针 rollback-real ④ 就是这么抓到的；
+    // MCP 臂 fs.delete 本来就整树进网）。
+    let seq = match crate::snapshots::delete_tree_with_snapshot(root, &path, &rels).map(|s| Some(s)) {
         Ok(s) => s,
         Err(e) => {
             // 删不成＝档还在盘上，那刚清过的每颗表都⛔ 留在"清了但档还在"的半途态（与文件那一腿同一条纪律）。
-            let mut why = if tree {
-                format!("deletePath 没删：留档写不成（{e}）——盘上原封不动")
-            } else {
-                format!("deletePath 没删：{rel}（{e}）")
-            };
+            let mut why = format!("deletePath 没删：留档写不成（{e}）——盘上原封不动");
             if let Some(note) = restore_meta_tables(root, &mut originals) { why.push_str(&format!("；{note}")); }
             return Err(errf("HANDLER_ERROR", why));
         }
@@ -6738,15 +6732,12 @@ fn delete_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
     if touched_djs || touched_table {
         push("bindingsChanged");
     }
-    let mut out = json!({
+    let out = json!({
         "path": rel, "removed": { "files": files.len(), "dirs": dirs },
         // R433：这三颗从此是**算出来的**（旧版写死 0/0＝"我没清表"被报成"清了，答案是零"；
         // 键集与文件那一腿对齐，`rolesRemoved` 一并交回——回包形状由 `shared/desktopReplyFaces.json` 那把尺咬）。
         "snapshot": seq, "rebound": rebound, "relinked": relinked, "rolesRemoved": roles_gone,
     });
-    if seq.is_none() {
-        out["snapshotWhy"] = json!("目录里没有可留档的文件（空目录/纯夹）——没有上一版可留");
-    }
     Ok(out)
 }
 
@@ -9917,12 +9908,18 @@ mod file_op_tests {
     }
 
     #[test]
-    fn delete_of_an_empty_dir_says_snapshot_null_with_the_reason() {
+    fn delete_of_an_empty_dir_leaves_slot_and_dir_marker_row() {
+        // 空目录＝空槽＋dir 行（2026-11-07 格八族 A：扩展壳拍板「目录的存在本身也是状态」同修；
+        // 旧形 snapshot:null＋snapshotWhy——绕网直删把「这夹存在过」这维静默丢了）。
         let root = tmp("dele");
         fs::create_dir_all(root.join("empty")).unwrap();
         let ok = delete_path_at(&root, &push_sink, json!({ "path": "empty" })).expect("空目录照删");
-        assert_eq!(ok["snapshot"], Value::Null);
-        assert!(ok["snapshotWhy"].as_str().unwrap().contains("没有可留档"), "没档要说为什么：{ok}");
+        let seq = ok["snapshot"].as_u64().expect("空目录也进网（seq 在场）");
+        assert!(root.join(".vv/snapshots").join(seq.to_string()).is_dir(), "空槽要在：{ok}");
+        let index = fs::read_to_string(root.join(".vv/snapshots/index.jsonl")).unwrap();
+        assert!(index.contains("\"rel\":\"empty/\"") && index.contains("\"dir\":true") && index.ends_with(",\"op\":\"delete\"}\n"),
+            "dir 标记行（尾斜杠/dir:true/op 收尾）：{index}");
+        assert!(ok.get("snapshotWhy").is_none(), "留了档就⛔ 附「没留档」的 why：{ok}");
         assert!(!root.join("empty").exists());
         let _ = fs::remove_dir_all(&root);
     }
