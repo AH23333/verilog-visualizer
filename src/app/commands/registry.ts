@@ -20,6 +20,8 @@ import type { CanvasCmd } from '../ideBus';
 import type { PaletteMode } from '../CommandPalette';
 import { t } from '../../i18n';
 import { showNotice } from '../noticeService';
+// B63：用户键位覆盖层台账（⛔ 环——userKeymap 只引 keybindings 纯件，不回头）。
+import { readUserKeymap } from '../userKeymap';
 import {
   type KeyBindingSpec, type KeyEventLike, type Platform,
   effectiveAccelerator, parseAccelerator, matchesKeyEvent,
@@ -224,12 +226,18 @@ export function listVisible(ctx: CommandContext): CommandDef[] {
   return allCommands().filter((d) => !d.hidden && isEnabled(d, ctx));
 }
 
-/** 全局键处理器数据源：keydown → 命令（只 global 作用域、when 通过；同键按 priority 降序裁决，无匹配＝null）。 */
+/** 全局键处理器数据源：keydown → 命令（只 global 作用域、when 通过；同键按 priority 降序裁决，无匹配＝null）。
+ *  B63：用户覆盖层现读（覆盖赢默认——⛔ 只看静态表追认；档读不出＝空表〔userKeymap 兜底〕）。 */
 export function resolveKeybinding(e: KeyEventLike, ctx: CommandContext, platform: Platform): CommandDef | null {
+  const overrides = readUserKeymap();
   const hits: CommandDef[] = [];
   for (const d of store.values()) {
-    if (d.scope === 'local' || !d.keybinding) continue;
-    if (!matchesKeyEvent(parseAccelerator(effectiveAccelerator(d.keybinding, platform), platform), e)) continue;
+    if (d.scope === 'local') continue;
+    const acc = overrides[d.id] ?? (d.keybinding ? effectiveAccelerator(d.keybinding, platform) : null);
+    if (acc === null) continue;
+    let parsed: ReturnType<typeof parseAccelerator>;
+    try { parsed = parseAccelerator(acc, platform); } catch { continue; }   // 覆盖串坏了＝那颗当没绑（档可手工清）
+    if (!matchesKeyEvent(parsed, e)) continue;
     if (!isEnabled(d, ctx)) continue;
     hits.push(d);
   }

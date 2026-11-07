@@ -9,7 +9,9 @@ import {
   type CommandContext, type MenuProjection,
   registerCommands, listVisible, menuProjections, runCommand,
 } from './registry';
-import { type Platform, currentPlatform, formatAccelerator } from './keybindings';
+import { type Platform, currentPlatform, formatAccelerator, type KeyBindingSpec } from './keybindings';
+// B63：用户键位覆盖层台账（⛔ 环——userKeymap 只引 keybindings 纯件）。
+import { readUserKeymap } from '../userKeymap';
 import { IDE_COMMANDS } from './definitions';
 
 let booted = false;
@@ -21,17 +23,24 @@ export function ensureCommandsRegistered(): void {
 }
 
 /** palette 数据源投影：可见命令 → PaletteItem（分组名/标题已翻译，键位按平台格式化；
- *  批次②：isChecked 也上 palette 脸——勾态⛔ 只住菜单，面板里 toggle 命令同款呈现〔VS Code 行为〕）。 */
+ *  批次②：isChecked 也上 palette 脸——勾态⛔ 只住菜单，面板里 toggle 命令同款呈现〔VS Code 行为〕）。
+ *  B63：键位显示＝生效串（用户覆盖赢默认——palette 写的与全局处理器拦的同一幅面孔⛔ 两幅）。 */
 export function toPaletteItems(ctx: CommandContext, platform: Platform = currentPlatform()): PaletteItem[] {
-  return listVisible(ctx).map((d) => ({
-    id: d.id,
-    group: d.category(),
-    title: d.title(),
-    ...(d.keybinding ? { keybinding: formatAccelerator(d.keybinding, platform) } : {}),
-    ...(d.isChecked ? { checked: d.isChecked(ctx) } : {}),
-    // 审查修：收敛 runCommand——run 抛异常统一 catch＋error notice（⛔ 直调 d.run 裸奔）。
-    run: () => runCommand(d.id, ctx),
-  }));
+  const overrides = readUserKeymap();
+  return listVisible(ctx).map((d) => {
+    const acc: KeyBindingSpec | null = overrides[d.id] !== undefined
+      ? { base: overrides[d.id] }   // 覆盖串（'Mod+X' 形——包成 spec 与默认同路格式化）
+      : (d.keybinding ?? null);
+    return {
+      id: d.id,
+      group: d.category(),
+      title: d.title(),
+      ...(acc !== null ? { keybinding: formatAccelerator(acc, platform) } : {}),
+      ...(d.isChecked ? { checked: d.isChecked(ctx) } : {}),
+      // 审查修：收敛 runCommand——run 抛异常统一 catch＋error notice（⛔ 直调 d.run 裸奔）。
+      run: () => runCommand(d.id, ctx),
+    };
+  });
 }
 
 /** TitleBar 菜单投影（'file'/'view'；勾态/分节线/when 过滤都在 registry 那颗纯函数里）。 */

@@ -1,18 +1,29 @@
 /**
- * UI 拉齐批 B9：「键盘快捷键」面板（dockview 一格——VS Code Keyboard Shortcuts 编辑器形的只读版）。
+ * UI 拉齐批 B9/B63：「键盘快捷键」面板（dockview 一格——VS Code Keyboard Shortcuts 编辑器形）。
  *
- * 壳薄脑厚：行投影/搜索过滤住 keybindingsPage.ts（纯逻辑可单测），本组件只管输入框与表渲染。
- * 数据链＝allCommands() 注册表现读（命令注册在 boot 期 ensureCommandsRegistered——本格打开时必已在册）；
- * 语言换档走入口根 LocaleLive 整树重渲染（t() 渲染期当次翻译，⛔ 本组件再订阅）。
- *
- * 只读诚实脸：VS Code 原页能双击改绑定，本页**只读**（自定义键位是另一块——键位真源要升成
- * 「静态表＋用户覆盖层」才有得改），页头明说，⛔ 摆假编辑动作。
+ * 壳薄脑厚：行投影/搜索过滤住 keybindingsPage.ts（纯逻辑可单测）；键位真源＝静态表＋
+ * **用户覆盖层**（userKeymap.ts 台账——runtime〔resolveKeybinding〕/palette/本页三处同一颗读，
+ * ⛔ 三幅面孔）。B63 编辑流：
+ *   · 改绑＝行尾铅笔 → 捕获态（「按下新键位，Esc 取消」——window keydown capture 相，
+ *     acceleratorFromEvent 事件→串〔Esc/纯修饰＝未定〕）→ conflictsWith 有效集查撞
+ *     （撞＝**拒绑报名字**〔⛔ 静默覆盖——父会话「绑同一键要提示」〕，留捕获态等下一颗键）
+ *     → setKeybindingOverride 落档；
+ *   · 恢复默认＝行尾 ⟲（覆盖行才画）＋页头「全部恢复默认」（有覆盖才画）；
+ *   · scope:'local' 行＝铅笔上锁（Monaco 内建绑定族——真主人在 Monaco，改了显示说谎）。
+ * 行刷新＝本地 tick 重投影（档在外壳改不了，⛔ 订阅——只有本页会写它）。
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useReducer, useState } from 'react';
 import type { IDockviewPanelProps } from 'dockview-react';
 import { t } from '../i18n';
-import { currentPlatform } from './commands/keybindings';
+import { currentPlatform, effectiveAccelerator } from './commands/keybindings';
 import { filterKeybindings, projectKeybindings } from './keybindingsPage';
+// B63：用户覆盖层台账与编辑流纯件（⛔ 组件里再写捕获/冲突判据）。
+import {
+  readUserKeymap, setKeybindingOverride, clearKeybindingOverride, clearAllKeybindingOverrides,
+  acceleratorFromEvent, conflictsWith, type KeymapEntry,
+} from './userKeymap';
+// B63：冲突提示报名字要拿标题（注册表 id→title——行投影同源）。
+import { allCommands } from './commands/registry';
 // B30：复制命令 ID（写板复用 ExplorerOps 同一颗〔B5a 先例〕——⛔ 第二份 clipboard 写法）。
 import { copyText } from './ExplorerOps';
 import { showNotice } from './notice';
@@ -22,9 +33,50 @@ const why = (e: unknown): string => String((e as Error)?.message || e).slice(0, 
 
 export default function KeybindingsView(_props: IDockviewPanelProps) {
   const [query, setQuery] = useState('');
-  // 行＝渲染期现算（命令表 boot 后只读，⛔ 缓存出第二颗真源；useMemo 只挡同渲染期重算）。
+  const [tick, bump] = useReducer((n: number) => n + 1, 0);
+  const [captureFor, setCaptureFor] = useState<string | null>(null);
+  const [captureErr, setCaptureErr] = useState<string | null>(null);
+  // 行＝渲染期现算（命令表 boot 后只读，⛔ 缓存出第二颗真源；覆盖档现读〔tick 只挡同渲染期重算〕）。
   const platform = useMemo(() => currentPlatform(), []);
-  const rows = useMemo(() => filterKeybindings(projectKeybindings(platform), query), [platform, query]);
+  const overrides = useMemo(() => readUserKeymap(), [tick]);
+  const rows = useMemo(() => filterKeybindings(projectKeybindings(platform, overrides), query), [platform, overrides, query]);
+  const titleOf = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const d of allCommands()) m.set(d.id, d.title());
+    return (id: string) => m.get(id) ?? id;
+  }, []);
+  // 有效集（冲突检测入料——覆盖赢默认的**生效**键位〔mac 覆盖也按本平台折〕；⛔ 拿默认表撞已摘的键）。
+  const effectiveEntries = useMemo<readonly KeymapEntry[]>(() => allCommands().map((d) => ({
+    id: d.id,
+    acc: overrides[d.id] ?? (d.keybinding ? effectiveAccelerator(d.keybinding, platform) : ''),
+  })).filter((e) => e.acc !== ''), [overrides, platform]);
+  const anyOverride = Object.keys(overrides).length > 0;
+
+  // 捕获态键盘流（capture 相——抢先全局处理器〔它正要被改的键也会被拦〕；Esc 取消、纯修饰等下一颗）。
+  useEffect(() => {
+    if (captureFor === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const acc = acceleratorFromEvent(e);
+      if (acc === null) {
+        if (e.key === 'Escape') { setCaptureFor(null); setCaptureErr(null); }
+        return;   // 纯修饰键＝还没敲完（⛔ 把 'Control' 当键名存）
+      }
+      const conflicts = conflictsWith(effectiveEntries, acc, platform, captureFor);
+      if (conflicts.length > 0) {
+        setCaptureErr(t('与「{names}」冲突——换个键，或 Esc 取消。', { names: conflicts.map(titleOf).join('、') }));
+        return;
+      }
+      setKeybindingOverride(captureFor, acc);
+      setCaptureFor(null);
+      setCaptureErr(null);
+      bump();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [captureFor, effectiveEntries, platform, titleOf]);
+
   return (
     <div className="ide-kb" data-workbench-keybindings>
       <div className="ide-kb-head">
@@ -37,7 +89,14 @@ export default function KeybindingsView(_props: IDockviewPanelProps) {
           aria-label={t('按名称或键位搜索快捷键')}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <p className="ide-kb-note">{t('只读视图——自定义键位暂不支持。')}</p>
+        {/* B63：覆盖层在位才画全清钮（⛔ 恒挂装饰——没覆盖时它没有事做）。 */}
+        {anyOverride && (
+          <button type="button" className="ide-kb-reset-all" data-workbench-keybindings-reset-all
+            title={t('全部恢复默认')}
+            onClick={() => { clearAllKeybindingOverrides(); setCaptureFor(null); bump(); }}>
+            {t('全部恢复默认')}
+          </button>
+        )}
       </div>
       <div className="ide-kb-body">
         <table className="ide-kb-table">
@@ -47,11 +106,12 @@ export default function KeybindingsView(_props: IDockviewPanelProps) {
               <th className="ide-kb-col-keys">{t('键位')}</th>
               <th className="ide-kb-col-when">{t('何时')}</th>
               <th className="ide-kb-col-cat">{t('类别')}</th>
+              <th className="ide-kb-col-act" aria-label={t('操作')} />
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} data-workbench-keybindings-row>
+              <tr key={r.id} data-workbench-keybindings-row {...(r.overridden ? { 'data-workbench-keybindings-overridden': 'true' } : {})}>
                 <td className="ide-kb-col-title" title={r.id}>
                   {r.title}
                   {/* B30：复制命令 ID（VS Code 快捷键页右键「Copy Command ID」的行内面——hover 显钮；
@@ -63,13 +123,46 @@ export default function KeybindingsView(_props: IDockviewPanelProps) {
                     <span className="codicon codicon-copy" />
                   </button>
                 </td>
-                <td className="ide-kb-col-keys">{r.keys && <kbd>{r.keys}</kbd>}</td>
+                <td className="ide-kb-col-keys">
+                  {captureFor === r.id ? (
+                    <span className="ide-kb-capture" data-workbench-keybindings-capture>
+                      {captureErr ?? t('按下新键位，Esc 取消')}
+                    </span>
+                  ) : (
+                    r.keys && <kbd>{r.keys}</kbd>
+                  )}
+                </td>
                 <td className="ide-kb-col-when">{r.when}</td>
                 <td className="ide-kb-col-cat">{r.category}</td>
+                <td className="ide-kb-col-act">
+                  {/* B63：改绑铅笔（local 族上锁——Monaco 内建绑定，真主人在 Monaco〔⛔ 改显示说谎〕）。 */}
+                  {r.rebindable ? (
+                    <button type="button" className="ide-kb-edit" data-workbench-keybindings-edit
+                      title={t('改绑键位')}
+                      aria-label={t('改绑键位：{title}', { title: r.title })}
+                      onClick={() => { setCaptureFor(captureFor === r.id ? null : r.id); setCaptureErr(null); }}>
+                      <span className="codicon codicon-edit" />
+                    </button>
+                  ) : (
+                    <span className="ide-kb-lock" data-workbench-keybindings-lock
+                      title={t('Monaco 内建绑定，不可改')}>
+                      <span className="codicon codicon-lock" />
+                    </span>
+                  )}
+                  {/* B63：恢复默认（覆盖行才画——⛔ 给默认行摆没效果的钮）。 */}
+                  {r.overridden && (
+                    <button type="button" className="ide-kb-edit" data-workbench-keybindings-reset
+                      title={t('恢复默认键位')}
+                      aria-label={t('恢复默认键位：{title}', { title: r.title })}
+                      onClick={() => { clearKeybindingOverride(r.id); if (captureFor === r.id) setCaptureFor(null); bump(); }}>
+                      <span className="codicon codicon-discard" />
+                    </button>
+                  )}
+                </td>
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td className="ide-kb-empty" colSpan={4}>{t('没有匹配的快捷键。')}</td></tr>
+              <tr><td className="ide-kb-empty" colSpan={5}>{t('没有匹配的快捷键。')}</td></tr>
             )}
           </tbody>
         </table>

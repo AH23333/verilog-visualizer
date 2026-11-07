@@ -1138,10 +1138,19 @@ export const EN: Record<string, string> = {
   // ===== UI 拉齐批 B8c：齿轮「管理」菜单 =====
   '管理': 'Manage',
 
-  // ===== UI 拉齐批 B9：键盘快捷键只读页 =====
+  // ===== UI 拉齐批 B9：键盘快捷键页 =====
   '键盘快捷键': 'Keyboard Shortcuts',
   '按名称或键位搜索快捷键': 'Search shortcuts by name or keybinding',
-  '只读视图——自定义键位暂不支持。': 'Read-only view — custom keybindings are not supported yet.',
+  // ===== UI 拉齐批 B63：快捷键页自定义 =====
+  '全部恢复默认': 'Reset All Keybindings',
+  '按下新键位，Esc 取消': 'Press the new keybinding, Esc to cancel',
+  '与「{names}」冲突——换个键，或 Esc 取消。': 'Conflicts with "{names}" — press another key, or Esc to cancel.',
+  '改绑键位': 'Edit Keybinding',
+  '改绑键位：{title}': 'Edit Keybinding: {title}',
+  '恢复默认键位': 'Reset Keybinding',
+  '恢复默认键位：{title}': 'Reset Keybinding: {title}',
+  'Monaco 内建绑定，不可改': 'Built in to the editor (Monaco) — cannot be changed',
+  '操作': 'Actions',
   '命令': 'Command',
   '键位': 'Keybinding',
   '何时': 'When',

@@ -92,14 +92,14 @@ describe('B9 ④：接线源码钉', () => {
   it('面板组件锚＋i18n 键＋样式锚', () => {
     const view = readFile('src/app/KeybindingsView.tsx');
     expect(view).toContain('data-workbench-keybindings-search');
-    expect(view).toContain('projectKeybindings(platform)');
+    expect(view).toContain('projectKeybindings(platform, overrides)');
     expect(view).toContain('filterKeybindings(');
     const en = readFile('src/i18n/en.ts');
-    for (const k of ['键盘快捷键', '按名称或键位搜索快捷键', '只读视图——自定义键位暂不支持。', '没有匹配的快捷键。']) {
+    for (const k of ['键盘快捷键', '按名称或键位搜索快捷键', '全部恢复默认', '按下新键位，Esc 取消', 'Monaco 内建绑定，不可改', '没有匹配的快捷键。']) {
       expect(en.includes(`'${k}':`), `en.ts 键在册：${k}`).toBe(true);
     }
     const css = readFile('src/app/ide.css');
-    for (const sel of ['.ide-kb-search', '.ide-kb-table', '.ide-kb-note']) {
+    for (const sel of ['.ide-kb-search', '.ide-kb-table', '.ide-kb-edit', '.ide-kb-capture', '.ide-kb-reset-all']) {
       expect(css.includes(sel), `样式锚在册：${sel}`).toBe(true);
     }
   });

@@ -1,0 +1,96 @@
+/**
+ * UI 拉齐批 B63：快捷键用户覆盖层（「键盘快捷键」页从只读升可改）——**用户键位台账**
+ * （纯逻辑＋localStorage 档，⛔ React/注册表依赖〔keybindings 纯件单向引〕，node 单测直跑）。
+ *
+ * 模型（照 VS Code keybindings.json 的最小面）：档＝`{ 命令id: 覆盖加速器串 }`——**缺席＝跟默认**；
+ * 覆盖串与声明串同语法（'Mod+Shift+X'——parseAccelerator 同一颗判 ⛔ 第二把尺）。
+ * 三处消费同一颗台账：
+ *   · 运行时＝registry.resolveKeybinding 现读覆盖（覆盖赢默认——⛔ 全局处理器看静态表追认）；
+ *   · 展示＝keybindingsPage/toPaletteItems 现读（页上写的就是真拦的——⛔ 两幅面孔）；
+ *   · 冲突检测＝本颗 conflictsWith（有效集〔默认∪覆盖〕同一签名挂两颗＝拒绑报名字——
+ *     父会话「两个命令绑同一键要提示」的落点；⛔ 静默覆盖/先到先得）。
+ * scope:'local' 的命令（Monaco 内建绑定族）⛔ 可改（它们的键真主人在 Monaco——改了显示说谎，
+ * 页面上锁照实注）。
+ */
+import { parseAccelerator } from './commands/keybindings';
+
+/** 档键（UI 临时态——zenMode/大纲档同族纪律：⛔ 进设置持久层）。 */
+export const USER_KEYMAP_KEY = 'vvh.wb.keymap';
+
+/** 覆盖表形（id → 加速器串）。 */
+export type UserKeymap = Record<string, string>;
+
+/** 读档（坏档/读不出＝空表——⛔ 抛出炸壳〔R383 同族兜底〕；非字符串值滤掉）。 */
+export function readUserKeymap(): UserKeymap {
+  try {
+    const v = JSON.parse(localStorage.getItem(USER_KEYMAP_KEY) ?? '{}') as unknown;
+    if (!v || typeof v !== 'object') return {};
+    const out: UserKeymap = {};
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+      if (typeof x === 'string') out[k] = x;
+    }
+    return out;
+  } catch { return {}; }
+}
+
+/** 写档（写不出＝算了——临时态存不上不是错）。 */
+function writeKeymap(map: UserKeymap): void {
+  try { localStorage.setItem(USER_KEYMAP_KEY, JSON.stringify(map)); } catch { /* 算了 */ }
+}
+
+/** 设/改一颗覆盖。 */
+export function setKeybindingOverride(id: string, acc: string): void {
+  const m = readUserKeymap();
+  m[id] = acc;
+  writeKeymap(m);
+}
+
+/** 恢复一颗默认（摘覆盖）；原本没覆盖＝false（照实回执）。 */
+export function clearKeybindingOverride(id: string): boolean {
+  const m = readUserKeymap();
+  if (!(id in m)) return false;
+  delete m[id];
+  writeKeymap(m);
+  return true;
+}
+
+/** 全部恢复默认（整层摘——默认表从未被碰）。 */
+export function clearAllKeybindingOverrides(): void {
+  writeKeymap({});
+}
+
+/** 捕获事件 → 覆盖加速器串（'Mod+Shift+X' 形；Ctrl 与 Meta 都归 Mod〔平台折在解析侧——
+ *  与声明串的 Mod 语义同一颗〕；纯修饰键/Esc＝null〔还没敲完/用户取消〕）。 */
+export function acceleratorFromEvent(e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }): string | null {
+  if (e.key === 'Escape') return null;
+  if (e.key === 'Control' || e.key === 'Alt' || e.key === 'Shift' || e.key === 'Meta') return null;
+  const mods: string[] = [];
+  if (e.ctrlKey || e.metaKey) mods.push('Mod');
+  if (e.altKey) mods.push('Alt');
+  if (e.shiftKey) mods.push('Shift');
+  const key = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+  return [...mods, key].join('+');
+}
+
+/** 归一签名（判等与冲突检测同一颗——⛔ 两份拼串；解析不出的串＝null〔调用方自家校验已报〕）。 */
+export function bindingSignature(acc: string, platform: 'win32' | 'darwin' | 'linux'): string | null {
+  try {
+    const b = parseAccelerator(acc, platform);
+    return `${b.ctrl}${b.meta}${b.alt}${b.shift}:${b.key}`;
+  } catch { return null; }
+}
+
+/** 有效键位行（冲突检测的入料：id＋它**生效中**的加速器〔覆盖赢默认〕）。 */
+export interface KeymapEntry { id: string; acc: string }
+
+/** 这颗键若绑给 selfId 会撞上谁（有效集同签名、排除 selfId 自己；全表扫——表量级百颗内）。 */
+export function conflictsWith(entries: readonly KeymapEntry[], acc: string, platform: 'win32' | 'darwin' | 'linux', selfId: string): string[] {
+  const sig = bindingSignature(acc, platform);
+  if (sig === null) return [];   // 非法串＝没有撞（错在自家校验报，⛔ 这里再喊一遍）
+  const out = new Set<string>();
+  for (const e of entries) {
+    if (e.id === selfId) continue;
+    if (bindingSignature(e.acc, platform) === sig) out.add(e.id);
+  }
+  return [...out];
+}

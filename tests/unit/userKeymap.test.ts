@@ -1,0 +1,148 @@
+/**
+ * UI 拉齐批 B63 闸：快捷键用户覆盖层——
+ *  ① 档读写（往返／坏档空表兜底／clear 回执真假／clearAll 整层摘）；
+ *  ② acceleratorFromEvent（Ctrl/Meta 归 Mod／单字母大写／F 键原样／Esc 与纯修饰＝null）；
+ *  ③ conflictsWith（同签名撞出名字〔大小写/声明串 Mod⇔Ctrl 同判〕／排除自己／非法串空账）；
+ *  ④ 运行时与展示消费钉（resolveKeybinding 覆盖赢默认〔真拦〕／toPaletteItems 生效串〔⛔ 两幅面孔〕）；
+ *  ⑤ 页投影钉（覆盖行 keys＝生效串＋三旗标／local 行 rebindable false）。
+ */
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  readUserKeymap, setKeybindingOverride, clearKeybindingOverride, clearAllKeybindingOverrides,
+  acceleratorFromEvent, bindingSignature, conflictsWith, USER_KEYMAP_KEY,
+} from '../../src/app/userKeymap';
+import { registerCommands, resetCommandsForTest, resolveKeybinding, type CommandDef, type CommandContext } from '../../src/app/commands/registry';
+import { toPaletteItems } from '../../src/app/commands';
+
+const REPO = join(__dirname, '..', '..');
+const readFile = (rel: string) => readFileSync(join(REPO, rel), 'utf8');
+
+const makeStorage = () => {
+  const m = new Map<string, string>();
+  return {
+    getItem: (k: string) => (m.has(k) ? m.get(k)! : null),
+    setItem: (k: string, v: string) => { m.set(k, String(v)); },
+    removeItem: (k: string) => { m.delete(k); },
+    _map: m,
+  };
+};
+let saved: unknown;
+beforeEach(() => {
+  saved = (globalThis as Record<string, unknown>).localStorage;
+  (globalThis as Record<string, unknown>).localStorage = makeStorage();
+});
+afterEach(() => {
+  if (saved === undefined) delete (globalThis as Record<string, unknown>).localStorage;
+  else (globalThis as Record<string, unknown>).localStorage = saved;
+  resetCommandsForTest();
+});
+
+describe('B63 ①：档读写', () => {
+  it('往返＋clear 回执＋clearAll 整层摘＋坏档兜底（⛔ 抛出炸壳）', () => {
+    expect(readUserKeymap()).toEqual({});
+    setKeybindingOverride('a.b', 'Mod+Q');
+    setKeybindingOverride('c.d', 'Alt+F2');
+    expect(readUserKeymap()).toEqual({ 'a.b': 'Mod+Q', 'c.d': 'Alt+F2' });
+    expect(clearKeybindingOverride('a.b')).toBe(true);
+    expect(clearKeybindingOverride('a.b')).toBe(false);   // 没覆盖＝照实回执
+    expect(readUserKeymap()).toEqual({ 'c.d': 'Alt+F2' });
+    clearAllKeybindingOverrides();
+    expect(readUserKeymap()).toEqual({});
+    ((globalThis as Record<string, unknown>).localStorage as { _map: Map<string, string> })._map.set(USER_KEYMAP_KEY, '{oops');
+    expect(readUserKeymap()).toEqual({});   // 坏档＝空表兜底
+  });
+});
+
+describe('B63 ②：acceleratorFromEvent', () => {
+  const ev = (key: string, mods: Partial<{ ctrl: boolean; meta: boolean; alt: boolean; shift: boolean }> = {}) => ({
+    key, ctrlKey: !!mods.ctrl, metaKey: !!mods.meta, altKey: !!mods.alt, shiftKey: !!mods.shift,
+  });
+  it('Ctrl/Meta 都归 Mod（与声明串同语义）＋单字母大写＋F 键原样＋符号原样', () => {
+    expect(acceleratorFromEvent(ev('p', { ctrl: true, shift: true }))).toBe('Mod+Shift+P');
+    expect(acceleratorFromEvent(ev('p', { meta: true, shift: true }))).toBe('Mod+Shift+P');
+    expect(acceleratorFromEvent(ev('q', { ctrl: true }))).toBe('Mod+Q');
+    expect(acceleratorFromEvent(ev('F2'))).toBe('F2');
+    expect(acceleratorFromEvent(ev('`', { ctrl: true }))).toBe('Mod+`');
+    expect(acceleratorFromEvent(ev('\\', { ctrl: true, shift: true }))).toBe('Mod+Shift+\\');
+  });
+  it('Esc＝null（取消）；纯修饰＝null（还没敲完⛔ 把 Control 当键名存）', () => {
+    expect(acceleratorFromEvent(ev('Escape'))).toBeNull();
+    expect(acceleratorFromEvent(ev('Control', { ctrl: true }))).toBeNull();
+    expect(acceleratorFromEvent(ev('Shift', { shift: true }))).toBeNull();
+    expect(acceleratorFromEvent(ev('Meta', { meta: true }))).toBeNull();
+  });
+});
+
+describe('B63 ③：conflictsWith', () => {
+  const entries = [
+    { id: 'a.one', acc: 'Mod+Shift+P' },
+    { id: 'b.two', acc: 'Ctrl+Shift+P' },   // win32 下与 Mod+Shift+P 同签名
+    { id: 'c.three', acc: 'F8' },
+  ];
+  it('撞出名字（声明串 Mod⇔Ctrl 同判〔平台折同一颗〕）；排除自己；非法串空账', () => {
+    expect(conflictsWith(entries, 'Mod+Shift+P', 'win32', 'x.new')).toEqual(['a.one', 'b.two']);
+    expect(conflictsWith(entries, 'Mod+Shift+P', 'win32', 'a.one')).toEqual(['b.two']);
+    expect(conflictsWith(entries, 'F8', 'win32', 'a.one')).toEqual(['c.three']);
+    expect(conflictsWith(entries, 'Mod+Alt+Q', 'win32', 'a.one')).toEqual([]);
+    expect(conflictsWith(entries, 'Mod+BadMod+X', 'win32', 'a.one')).toEqual([]);
+  });
+  it('bindingSignature：修饰四件套与键归一（⛔ 两份拼串）', () => {
+    expect(bindingSignature('Mod+Shift+P', 'win32')).toBe(bindingSignature('Ctrl+Shift+P', 'win32'));
+    expect(bindingSignature('Mod+Shift+P', 'darwin')).not.toBe(bindingSignature('Ctrl+Shift+P', 'darwin'));   // mac Mod=Cmd
+    expect(bindingSignature('坏+串', 'win32')).toBeNull();
+  });
+});
+
+describe('B63 ④：运行时与展示消费', () => {
+  const defs: CommandDef[] = [
+    { id: 'x.alpha', title: () => '甲', category: () => 'c', keybinding: { base: 'Mod+F1' }, run: () => { /* noop */ } },
+    { id: 'x.beta', title: () => '乙', category: () => 'c', keybinding: { base: 'Mod+F2' }, run: () => { /* noop */ } },
+  ];
+  const ctx = {} as CommandContext;
+  const evOf = (key: string) => ({ key, ctrlKey: true, metaKey: false, altKey: false, shiftKey: false });
+  beforeEach(() => { resetCommandsForTest(); registerCommands(defs); });
+  it('resolveKeybinding：覆盖赢默认（改绑后旧键哑、新键响——真拦同一颗）', () => {
+    expect(resolveKeybinding(evOf('F1'), ctx, 'win32')?.id).toBe('x.alpha');
+    setKeybindingOverride('x.alpha', 'Mod+F3');
+    expect(resolveKeybinding(evOf('F1'), ctx, 'win32')).toBeNull();   // 旧键哑（⛔ 两幅面孔）
+    expect(resolveKeybinding(evOf('F3'), ctx, 'win32')?.id).toBe('x.alpha');
+    expect(resolveKeybinding(evOf('F2'), ctx, 'win32')?.id).toBe('x.beta');   // 别家默认不动
+  });
+  it('toPaletteItems：显示＝生效串（覆盖行写新键——页/palette/处理器一幅面孔）', () => {
+    setKeybindingOverride('x.beta', 'Mod+F9');
+    const items = toPaletteItems(ctx, 'win32');
+    expect(items.find((i) => i.id === 'x.beta')?.keybinding).toBe('Ctrl+F9');
+    expect(items.find((i) => i.id === 'x.alpha')?.keybinding).toBe('Ctrl+F1');
+  });
+});
+
+describe('B63 ⑤：页投影钉', () => {
+  it('projectKeybindings 吃覆盖（keys＝生效串）＋三旗标', async () => {
+    resetCommandsForTest();
+    registerCommands([
+      { id: 'p.one', title: () => '一', category: () => 'c', keybinding: { base: 'Mod+F1' }, run: () => { /* noop */ } },
+      { id: 'p.two', title: () => '二', category: () => 'c', run: () => { /* noop */ } },
+      { id: 'p.local', title: () => '三', category: () => 'c', keybinding: { base: 'F8' }, scope: 'local', run: () => { /* noop */ } },
+    ]);
+    const { projectKeybindings } = await import('../../src/app/keybindingsPage');
+    const rows = projectKeybindings('win32', { 'p.one': 'Mod+F5' });
+    expect(rows.find((r) => r.id === 'p.one')).toMatchObject({ keys: 'Ctrl+F5', overridden: true, hasDefault: true, rebindable: true });
+    expect(rows.find((r) => r.id === 'p.two')).toMatchObject({ keys: '', overridden: false, hasDefault: false, rebindable: true });
+    expect(rows.find((r) => r.id === 'p.local')).toMatchObject({ keys: 'F8', overridden: false, hasDefault: true, rebindable: false });
+  });
+  it('KeybindingsView 编辑流钉（捕获/拒撞报名字/恢复默认/全清/local 锁）', () => {
+    const view = readFile('src/app/KeybindingsView.tsx');
+    expect(view).toContain('data-workbench-keybindings-edit');
+    expect(view).toContain('data-workbench-keybindings-reset');
+    expect(view).toContain('data-workbench-keybindings-reset-all');
+    expect(view).toContain('data-workbench-keybindings-capture');
+    expect(view).toContain('data-workbench-keybindings-lock');
+    expect(view).toContain('conflictsWith(effectiveEntries, acc, platform, captureFor)');
+    expect(view).toContain('setKeybindingOverride(captureFor, acc);');
+    expect(view).toContain("window.addEventListener('keydown', onKey, true);");
+    const reg = readFile('src/app/commands/registry.ts');
+    expect(reg).toContain('const acc = overrides[d.id] ?? (d.keybinding ? effectiveAccelerator(d.keybinding, platform) : null);');
+  });
+});
