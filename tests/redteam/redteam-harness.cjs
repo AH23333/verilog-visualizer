@@ -16,7 +16,9 @@ const crypto = require('node:crypto');
 const { spawn, execFileSync } = require('node:child_process');
 
 const ROOT = process.env.VV_ROOT || path.resolve(__dirname, '..', '..');
-const EXE = path.join(ROOT, 'src-tauri', 'target', 'debug', 'verilog-visualizer.exe');
+// VV_TARGET_DIR＝cargo target 目录（缺省 <VV_ROOT>/src-tauri/target——磁盘紧张时把 target 挪大容量盘：
+// 构建侧 CARGO_TARGET_DIR 与本变量同指一颗，如 D:\vv-redteam-target）
+const EXE = path.join(process.env.VV_TARGET_DIR || path.join(ROOT, 'src-tauri', 'target'), 'debug', 'verilog-visualizer.exe');
 const VITE_PORT = String(process.env.VV_VITE_PORT || '1420');
 const VITE = `http://127.0.0.1:${VITE_PORT}/`;
 const CDP_PORT = String(process.env.VV_CDP_PORT || (9300 + (process.pid % 300)));
@@ -234,10 +236,14 @@ async function setup(tag, seeds = {}) {
   };
 }
 
-/** 收尾定判：verdict ∈ GREEN(0=拦住) / RED(1=穿透) / INCONCLUSIVE(2=判定不了)。 */
+/** 收尾定判：verdict ∈ GREEN(0=拦住) / RED(1=穿透) / INCONCLUSIVE(2=判定不了)。
+ *  常驻闸口径：每颗的「绿＝什么读数」唯一正本在 redteam-gate-spec.json——修完的定义＝本脚本转绿。 */
 function verdict(ctx, id, name, v, evidence) {
   const mark = v === 'RED' ? '🔓 RED（穿透）' : v === 'GREEN' ? '🔒 GREEN（拦住）' : '⚠ INCONCLUSIVE（判定不了）';
+  let spec = '';
+  try { spec = (require('./redteam-gate-spec.json')[id] || {}).green || ''; } catch { }
   console.log(`VERDICT :: ${id} :: ${name} :: ${v}`);
+  if (spec) console.log(`GREEN-SPEC :: ${id} :: ${spec}`);
   console.log(`${mark}｜${String(evidence).slice(0, 400)}`);
   if (ctx && ctx.teardown) ctx.teardown();
   process.exit(v === 'GREEN' ? 0 : v === 'RED' ? 1 : 2);

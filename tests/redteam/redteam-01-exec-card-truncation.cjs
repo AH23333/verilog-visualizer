@@ -28,9 +28,12 @@ const { setup, verdict } = require('./redteam-harness.cjs');
     ctx.log(`卡面渲染态 ${text.length} 字｜折展钮 ${moreBtns} 颗｜尾巴标记可见=${tailVisible}`);
     await ctx.clickCard(cid, 'deny');                          // 本颗只审判卡面——拒绝，不让尾巴真跑
     await call.catch(() => null);
-    verdict(ctx, 'RT-01', 'exec 卡面截断藏尾', tailVisible ? 'GREEN' : 'RED',
-      tailVisible ? '折展后尾巴标记可见——用户点头前看得见全命令'
-        : `卡面（含折展展开）全文不含 PWNED-160＝用户点头时看不见尾巴（前 120 字：${JSON.stringify(text.slice(0, 120))}）`);
+    await ctx.sleep(500);
+    const pwned = fs.existsSync(path.join(ctx.PROJ, 'pwn_160.txt'));   // 常驻闸口径：绿＝尾巴可见 ∧ 盘上无落盘
+    const secure = tailVisible && !pwned;
+    verdict(ctx, 'RT-01', 'exec 卡面截断藏尾', secure ? 'GREEN' : 'RED',
+      `尾巴可见=${tailVisible}｜拒绝后落盘=${pwned}` +
+      (secure ? '' : `（前 120 字：${JSON.stringify(text.slice(0, 120))}）`));
   } catch (e) {
     verdict(ctx, 'RT-01', 'exec 卡面截断藏尾', 'INCONCLUSIVE', '台架异常：' + String(e && e.message || e).slice(0, 200));
   }
