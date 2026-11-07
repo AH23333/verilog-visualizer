@@ -96,4 +96,62 @@ describe('MCP 桥 ↔ 下游管道断连纪律（D2：未结算的一律 reject�
     expect(result.isError).toBeUndefined();
     expect(result.content?.[0].text).toContain('"pong": true');
   }, 60000);
+
+  it('D：tools/list＝下游目录真转发——schema 逐字透传、annotations 按 N1 折好（契约说的才是言）', async () => {
+    const project = join(__dirname, `vv-toolslist-${Date.now()}`);
+    const pipe = pipeNameFor(project);
+    const catalog = { tools: [
+      { id: 'res.listProject', title: '列出工程', description: '只读列举', perm: 'read', sideEffects: 'none',
+        surfaces: ['mcp'], schema: { type: 'object', properties: { verbose: { type: 'boolean' } }, required: [] }, idempotent: true },
+      { id: 'sys.exec', title: '跑命令', description: '执行', perm: 'write', sideEffects: 'proc', surfaces: ['mcp'], schema: {}, requiresApproval: true },
+    ] };
+    const server = net.createServer((sock) => {
+      sock.on('data', (d) => {
+        const nl = d.indexOf(0x0a);
+        if (nl < 0) return;
+        const req = JSON.parse(d.subarray(0, nl).toString('utf8'));
+        if (req.tool === 'sys.listTools') sock.write(JSON.stringify({ id: req.id, ok: true, result: catalog }) + '\n');
+        else sock.destroy();
+      });
+      sock.on('error', () => { /* 桥断管不算故障 */ });
+    });
+    servers.push(server);
+    await new Promise<void>((res, rej) => { server.on('error', rej); server.listen(pipe, () => res()); });
+    const child = spawn(process.execPath, [SERVER, '--project', project], { stdio: ['pipe', 'pipe', 'pipe'] });
+    children.push(child);
+    const reply = await new Promise<Record<string, unknown>>((resolve, reject) => {
+      const rl = createInterface({ input: child.stdout });
+      rl.on('line', (l) => { try { const m = JSON.parse(l); if (m.id === 1) { rl.close(); resolve(m); } } catch { /* 非 JSON 行忽略 */ } });
+      child.on('error', reject);
+      setTimeout(() => reject(new Error('tools/list 回包超时')), 30000);
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }) + '\n');
+    });
+    const tools = (reply.result as { tools: Record<string, unknown>[] }).tools;
+    expect(tools.length).toBe(2);
+    // 逐字段转发：name/id、title 逐字；inputSchema 深等透传（⛔ 桥自己裁字段）；
+    // description＝桥按契约**装饰**（agent 看的审批/副作用/回值一句话，R208 起是刻意的，⛔ 裸透传）
+    expect(tools[0].name).toBe('res.listProject');
+    expect(tools[0].title).toBe('列出工程');
+    expect(tools[0].description).toBe('只读列举（perm=read；sideEffects=none；回值=未声明）');
+    expect(tools[0].inputSchema).toEqual(catalog.tools[0].schema);
+    // N1 折法：只读幂等 → readOnly∧idempotent；exec → destructive∧openWorld（且⛔ 乱标 idempotent）
+    expect(tools[0].annotations).toEqual({ readOnlyHint: true, idempotentHint: true });
+    expect(tools[1].name).toBe('sys.exec');
+    expect(tools[1].description).toBe('执行（perm=write；sideEffects=proc；须用户批准；回值=未声明）'); // 审批那句也在
+    expect(tools[1].annotations).toEqual({ destructiveHint: true, openWorldHint: true });
+  }, 60000);
+
+  it('E：下游缺席时 tools/list 照 -32603 炸（如实报错，⛔ 回一张空清单冒充「没工具」）', async () => {
+    const project = join(__dirname, `vv-toolslist-down-${Date.now()}`); // 无假下游＝管不在
+    const child = spawn(process.execPath, [SERVER, '--project', project], { stdio: ['pipe', 'pipe', 'pipe'] });
+    children.push(child);
+    const reply = await new Promise<Record<string, unknown>>((resolve, reject) => {
+      const rl = createInterface({ input: child.stdout });
+      rl.on('line', (l) => { try { const m = JSON.parse(l); if (m.id === 1) { rl.close(); resolve(m); } } catch { /* 非 JSON 行忽略 */ } });
+      child.on('error', reject);
+      setTimeout(() => reject(new Error('tools/list 回包超时')), 30000);
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }) + '\n');
+    });
+    expect((reply.error as { code: number }).code).toBe(-32603);
+  }, 60000);
 });

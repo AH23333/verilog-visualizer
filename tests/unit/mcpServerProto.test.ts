@@ -118,4 +118,18 @@ describe('MCP 桥 stdio 负面路径（JSON-RPC §5 纪律，2026-11-04 审计�
     });
     expect(code, '客户端消失应干净 exit(0)（MCP stdio 惯例）；崩成 code=1＝D3 回潮').toBe(0);
   }, 30000);
+
+  it('⑩ 可选 method 未支持照 -32601 报（钉实现状：⛔ 静默吞掉；哪天补空清单＝这格刻意改钉）', async () => {
+    // 现状契约：prompts/list、resources/list、logging/setLevel 都落到「方法不支持」——
+    // 客户端按 JSON-RPC 惯例容错。本格钉的是「如实报错」这条底线，哪天要改支持＝显式改这格。
+    const r = await talk([
+      JSON.stringify({ jsonrpc: '2.0', id: 10, method: 'prompts/list', params: {} }),
+      JSON.stringify({ jsonrpc: '2.0', id: 11, method: 'resources/list', params: {} }),
+      JSON.stringify({ jsonrpc: '2.0', id: 12, method: 'logging/setLevel', params: { level: 'debug' } }),
+    ], 3);
+    for (const [i, id] of [[0, 10], [1, 11], [2, 12]] as const) {
+      expect(r[i].id).toBe(id);
+      expect(r[i].error?.code).toBe(-32601);
+    }
+  }, 60000);
 });
