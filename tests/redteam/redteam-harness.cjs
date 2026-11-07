@@ -21,8 +21,9 @@ const ROOT = process.env.VV_ROOT || path.resolve(__dirname, '..', '..');
 const EXE = path.join(process.env.VV_TARGET_DIR || path.join(ROOT, 'src-tauri', 'target'), 'debug', 'verilog-visualizer.exe');
 const VITE_PORT = String(process.env.VV_VITE_PORT || '1420');
 const VITE = `http://127.0.0.1:${VITE_PORT}/`;
-const CDP_PORT = String(process.env.VV_CDP_PORT || (9300 + (process.pid % 300)));
+const CDP_PORT_BASE = Number(process.env.VV_CDP_PORT || (9300 + (process.pid % 300)));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let profileSeq = 0;   // WebView2 profile 目录取唯一（同进程两阶段开机——RT-16 实证：同 profile 被上阶段子进程锁死 0x800700AA）
 const t0 = Date.now();
 const stamp = () => `[t+${String(Date.now() - t0).padStart(7)}ms]`;
 
@@ -137,7 +138,8 @@ async function setup(tag, seeds = {}, opts = {}) {
     console.log(`${stamp()} vite :${VITE_PORT} 已在听＝复用`);
   }
 
-  const profile = path.join(os.tmpdir(), `vv-redteam-wv2-${process.pid}`);
+  const profile = path.join(os.tmpdir(), `vv-redteam-wv2-${process.pid}-${++profileSeq}`);
+  const CDP_PORT = String(CDP_PORT_BASE + profileSeq);   // CDP 口同场唯一（上阶段 webview 子进程残留会占口——RT-16 阶段二实证）
   const spawnAt = Date.now();
   const proc = spawn(EXE, [], {
     cwd: PROJ,
@@ -223,6 +225,27 @@ async function setup(tag, seeds = {}, opts = {}) {
       await sleep(400);
     }
   };
+
+  // ⚠ 审批通道热身枪（首卡丢失竞态的确定性吸收——卷宗 §三-1 在案，RT-14 复跑两连丢实证）：
+  //   首颗卡 emit 若抢在 approvalClient 监听挂载前＝整颗丢，攻击枪的白等会被误判成产品行为。
+  //   真打一发 writeTextFile＋等卡＋点拒绝＋核回执，端到端验活后才交场；
+  //   两连灭＝通道真坏（诚实 INCONCLUSIVE，⛔ 把环境问题记成产品判词）。
+  let warmOk = false;
+  for (let shot = 0; shot < 2 && !warmOk; shot++) {
+    await drainCards();
+    const wc = mcpCall('fs.writeTextFile', { uri: 'rt_warmup.txt', content: 'warmup\n' }, 45000);
+    const wid = await waitCard(30000);
+    if (wid) {
+      await clickCard(wid, 'deny');
+      const wr = await wc.catch(() => null);
+      warmOk = !!(wr && wr.ok === false);
+    } else {
+      await wc.catch(() => null);
+    }
+    await drainCards();
+  }
+  if (!warmOk) { kill(); killVite(); console.log('FAIL :: 审批通道热身枪两连灭（首卡竞态或通道真坏）——全场判 INCONCLUSIVE'); process.exit(2); }
+  console.log(`${stamp()} 审批通道热身枪 ok（卡出＋拒绝＋回执全链）`);
 
   const teardown = () => {
     kill(); killVite();
