@@ -31,6 +31,10 @@ describe('B42 ①：portsOfModuleDecl（ANSI 头）', () => {
     expect(portsOfModuleDecl('module foo();\nendmodule\n', 'foo')).toEqual([]);
     expect(portsOfModuleDecl('module foo;\ninput a;\nendmodule\n', 'foo')).toBeNull();
   });
+  it('B57：非 ANSI 带裸名表**照样认**（方向在 body declare——头里裸标识符即名；旧注释误传「非 ANSI＝null」纠偏）', () => {
+    const decl = 'module uart_tx(clk, rst_n, data);\ninput clk;\ninput rst_n;\ninput [7:0] data;\nendmodule\n';
+    expect(portsOfModuleDecl(decl, 'uart_tx')).toEqual(['clk', 'rst_n', 'data']);
+  });
   it('无名段＝null 整颗（⛔ 半张表装全）；模块名不在＝null', () => {
     expect(portsOfModuleDecl('module bar(input, output y);\nendmodule\n', 'bar')).toBeNull();
     expect(portsOfModuleDecl('module bar(input a);\nendmodule\n', 'nope')).toBeNull();

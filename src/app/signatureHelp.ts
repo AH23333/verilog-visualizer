@@ -2,8 +2,10 @@
  * UI 拉齐批 B42：签名帮助（端口提示——VS Code signature help 的 Verilog 最小面）的**纯逻辑层**。
  *
  * 两颗算子：
- *   ① portsOfModuleDecl——ANSI 形 `module 名( …端口… )` 的端口名清单（声明全文＋模块名 → 名字符串数组）。
- *      自知边界（诚实，⛔ 假精确）：**非 ANSI**（端口在 body 里 declare——头里没有端口表）＝null 不显示；
+ *   ① portsOfModuleDecl——`module 名( …端口… )` 的端口名清单（声明全文＋模块名 → 名字符串数组）。
+ *      自知边界（诚实，⛔ 假精确）：**非 ANSI 带裸名表**（`module foo(clk, data);` 方向在 body
+ *      declare——头里裸标识符段）**照样认**（裸名非关键词即名——B57 实测定盘）；真无端口表
+ *      （`module foo;` 头后无括号）＝null 不显示；
  *      `#(parameter …)` 参数块在找端口括号前整段跳过（参数不是端口——⛔ 把 W=8 当端口提）；
  *      段存在但认不出的（空段/无名段）＝null 整颗不显示（⛔ 半张端口表装全）。
  *   ② instContextBefore——光标前文本里是否正处某模块例化的实参表：
