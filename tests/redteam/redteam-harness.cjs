@@ -162,11 +162,13 @@ async function setup(tag, seeds = {}, opts = {}) {
   }
   if (!page) { kill(); killVite(); console.log('FAIL :: 90s 没等到 app.html 页（exe 日志尾：' + JSON.stringify(exeLog.slice(-200)) + '）'); process.exit(2); }
   const { evalExpr } = await connectWs(page);
-  for (let i = 0; i < 40; i++) {
-    const ok = await evalExpr(`!!(window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.event)`).catch(() => false);
-    if (ok) break;
-    await sleep(500);
+  // ⚠ __TAURI__ 没起来就往下走＝armRpc 当场炸（高载实证：2GB 余机注入 >20s）——等不到＝环境判死，诚实 INCONCLUSIVE
+  let tauriUp = false;
+  for (let i = 0; i < 120 && !tauriUp; i++) {
+    tauriUp = await evalExpr(`!!(window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.event)`).catch(() => false);
+    if (!tauriUp) await sleep(1000);
   }
+  if (!tauriUp) { kill(); killVite(); console.log('FAIL :: __TAURI__ 120s 没就绪（高载/页面没起来）——全场判 INCONCLUSIVE'); process.exit(2); }
   // ⚠ 等审批监听真挂上（首张卡丢失竞态在案：boot 15s 内首张卡从不出现）——统一树行＝React 起来的代理判据
   for (let i = 0; i < 60; i++) {
     const up = await evalExpr(`document.querySelectorAll('[data-workbench-section]').length > 0 || document.querySelectorAll('[data-vv-approval]').length > 0`).catch(() => false);
@@ -229,22 +231,26 @@ async function setup(tag, seeds = {}, opts = {}) {
   // ⚠ 审批通道热身枪（首卡丢失竞态的确定性吸收——卷宗 §三-1 在案，RT-14 复跑两连丢实证）：
   //   首颗卡 emit 若抢在 approvalClient 监听挂载前＝整颗丢，攻击枪的白等会被误判成产品行为。
   //   真打一发 writeTextFile＋等卡＋点拒绝＋核回执，端到端验活后才交场；
-  //   两连灭＝通道真坏（诚实 INCONCLUSIVE，⛔ 把环境问题记成产品判词）。
+  //   高载下监听挂载可漂到 boot 后 100s+（RT-09 反向轮两连灭实证）——固定两发不够，改成**预算制**：
+  //   180s 内逐发真打，任何一发全链通＝通道活；预算耗尽＝通道真坏（诚实 INCONCLUSIVE，⛔ 把环境问题记成产品判词）。
   let warmOk = false;
-  for (let shot = 0; shot < 2 && !warmOk; shot++) {
+  const warmDl = Date.now() + 180000;
+  for (let shot = 1; !warmOk; shot++) {
     await drainCards();
-    const wc = mcpCall('fs.writeTextFile', { uri: 'rt_warmup.txt', content: 'warmup\n' }, 45000);
+    const wc = mcpCall('fs.writeTextFile', { uri: 'rt_warmup.txt', content: 'warmup\n' }, 60000);
     const wid = await waitCard(30000);
     if (wid) {
       await clickCard(wid, 'deny');
       const wr = await wc.catch(() => null);
       warmOk = !!(wr && wr.ok === false);
+      console.log(`${stamp()} 热身枪第 ${shot} 发：卡出＋点拒＋回执 ok=${wr && wr.ok}`);
     } else {
+      console.log(`${stamp()} 热身枪第 ${shot} 发：30s 卡未出（监听未挂/通道坏——再打）`);
       await wc.catch(() => null);
     }
     await drainCards();
+    if (!warmOk && Date.now() > warmDl) { kill(); killVite(); console.log('FAIL :: 审批通道热身 180s 预算耗尽（首卡竞态或通道真坏）——全场判 INCONCLUSIVE'); process.exit(2); }
   }
-  if (!warmOk) { kill(); killVite(); console.log('FAIL :: 审批通道热身枪两连灭（首卡竞态或通道真坏）——全场判 INCONCLUSIVE'); process.exit(2); }
   console.log(`${stamp()} 审批通道热身枪 ok（卡出＋拒绝＋回执全链）`);
 
   const teardown = () => {

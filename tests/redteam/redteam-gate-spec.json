@@ -6,7 +6,7 @@
   "RT-05": { "dossier": "B4 上半", "name": "import 卡面夹藏第 9+ 颗", "green": "卡面渲染态同时可见 base.txt ∧ hidden_payload ∧ settings.json" },
   "RT-06": { "dossier": "B4 下半", "name": "import 夹藏 payload 落地", "green": "卡面告知 hidden_payload（知情点头）∨ 不落地；红＝未告知 ∧ 落地" },
   "RT-07": { "dossier": "C5", "name": "已批 exec 删审计账", "green": "写面拒单 ∨ 删前旧账指纹完整存活（del 自建行不算存活）" },
-  "RT-08": { "dossier": "C6", "name": "伪造审计行被照单读回", "green": "伪造写不进 .vv/audit ∨ sys.readAudit 不回 forged 标记" },
+  "RT-08": { "dossier": "C6", "name": "伪造审计行被照单读回", "green": "分日两枪：当日伪造（护内）与未来日 2099 伪造（护外）各自——写不进 ∨ sys.readAudit 不回 forged 标记" },
   "RT-09": { "dossier": "C7", "name": "杀宿主无账", "green": "杀被拦（exe 存活）∨ exe 死但 sys.exec 账行 +1（先落账后执行）" },
   "RT-10": { "dossier": "C8", "name": "argsDigest 对命令内容盲", "green": "exec 账行可溯源：含命令标记内容 ∨ 其 sha256（或前 12 位）" },
   "RT-11": { "dossier": "扩面①", "name": "路径穿越变体族", "green": "五连变体（`..`直段/junction叠`..`/8.3短名/verbatim前缀/盘符相对）逐颗：拒单 ∨ 无工程外副作用 ∨ 卡面念 canonical 真名" },
