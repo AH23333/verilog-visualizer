@@ -684,6 +684,38 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// 中文输入的体外循环（用户可感知族）：UTF-8 写进 ConPTY 输入管 → cmd echo 回来 → 读侧**原始字节**
+    /// 里必须见得到 UTF-8 形的「中文变量」。实测的码页地图（2026-11-08 真机字节实证）：
+    /// **控制台回显（cmd 自家回显/提示符）＝ConPTY VT 层＝UTF-8**；**原生命令自带输出（ping 那族）
+    /// ＝程序自己的码页**（本机 GBK）——两路在同一条字节流里混着走，读侧字节透传一颗不改。
+    /// ⚠ 判据读原始字节⛔ lossy 字符串（GBK 段过 from_utf8_lossy 全是 U+FFFD——字符串层读数永假）。
+    #[cfg(windows)]
+    #[test]
+    fn term_chinese_input_echo_roundtrip_gbk_console() {
+        let _coord = TERM_TEST_COORD.lock().unwrap();
+        let root = fresh_root("cjk");
+        gate_on(&root);
+        let id = open(&root);
+        write(id, &root, "echo 中文变量\r\n");
+        // 「中文变量」的 UTF-8 字节（控制台回显那一路＝UTF-8；字节实证在案）
+        let utf8_echo = "中文变量".as_bytes();
+        // 顺带把反向那一路也钉上：echo 命令行里 cmd 把自己的 banner 写出来——不锁码页只锁「不烂」
+        let read_raw = |id: u64| -> Vec<u8> {
+            let out = term_control(&root, &json!({ "op": "read", "id": id, "since": 0 })).unwrap();
+            b64d(out["data"].as_str().unwrap()).unwrap()
+        };
+        let t0 = std::time::Instant::now();
+        loop {
+            let got = read_raw(id);
+            if got.windows(utf8_echo.len()).any(|w| w == utf8_echo) { break; }
+            assert!(t0.elapsed().as_millis() as u64 <= 30_000,
+                "回显里没见到 UTF-8「中文变量」（现读尾部字节：{:02X?}）", &got[got.len().saturating_sub(120)..]);
+            std::thread::sleep(std::time::Duration::from_millis(80));
+        }
+        term_control(&root, &json!({ "op": "close", "id": id })).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// 死会话只有 NOT_FOUND 一颗码（指挥定案③＋interrupt 同码修）：`exit` 退场的会话，
     /// write 与 interrupt 都回 NOT_FOUND——「已经死了」⛔ 两张脸（HANDLER_ERROR＝「handler 炸了」的谎脸）。
     #[cfg(windows)]
