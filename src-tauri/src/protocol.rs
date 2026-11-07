@@ -754,7 +754,33 @@ pub fn api_rel(raw: &str) -> Result<String, String> {
         return Err(errf("BAD_ARGS", format!(
             "路径实参的段「{seg}」尾巴带空格或点：Windows 会把它规范成另一颗名字（审批卡与落盘各认各的＝同名欺骗那族）；要写哪颗就写哪颗的真名")));
     }
+    // RT-12（红队套件 2026-11-08）：名字里的 **Cf 格式字符**（隐形墨：ZWSP U+200B／RLO U+202E 那族——
+    // 卡面照原样渲染＝用户看见的与盘上落的不是同一颗）与**拉丁×西里尔混稿**（а U+0430 替 a＝同形欺骗）
+    // 当场拒。边界钉死：⛔ ASCII-only——合法 CJK 名（「新文件夹」那族）是正当名，照常过。
+    // 希腊字母族未纳（同形面小、误伤面大——「μC」那类正当写法存在）；真撞见再扩，在案。
+    for seg in rel.split('/') {
+        if let Some(c) = seg.chars().find(|c| is_format_char(*c)) {
+            return Err(errf("BAD_ARGS", format!(
+                "路径实参的段「{seg}」带不可见/格式字符 U+{:04X}——名字里的隐形墨（卡面与盘上各认各的＝同名欺骗那族）＝拒；要那颗就写看得见的真名", c as u32)));
+        }
+        let has_latin = seg.bytes().any(|b| b.is_ascii_alphabetic());
+        let has_cyrillic = seg.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c));
+        if has_latin && has_cyrillic {
+            return Err(errf("BAD_ARGS", format!(
+                "路径实参的段「{seg}」拉丁与西里尔字母混写——同形欺骗那族（а 与 a 肉眼全等）；要么全西里尔要么全拉丁，⛔ 混")));
+        }
+    }
     Ok(rel)
+}
+
+/// Unicode **Cf（格式）类**判官——隐形墨那族（ZWSP／RLO／BOM／软连字符…）。Cf 区间表照 Unicode 名录抄
+/// （BMP 全量＋增补面那几段），⛔ 自己发明。
+fn is_format_char(c: char) -> bool {
+    matches!(c as u32,
+        0x00AD | 0x0600..=0x0605 | 0x061C | 0x06DD | 0x070F | 0x08E2 | 0x180E
+        | 0x200B..=0x200F | 0x202A..=0x202E | 0x2060..=0x2064 | 0x2066..=0x206F | 0xFEFF | 0xFFF9..=0xFFFB
+        | 0x110BD | 0x110CD | 0x13430..=0x13438 | 0x1B173..=0x1B17A | 0x1BCA0..=0x1BCA3 | 0x1D173..=0x1D17A
+        | 0xE0001 | 0xE0020..=0xE007F)
 }
 
 /// 一颗文档名 → 它那张绑定表的**根相对路径**（纯函数，`cargo test` ⛔ 起窗直接打）。
