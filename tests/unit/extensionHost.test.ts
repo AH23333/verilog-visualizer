@@ -5329,3 +5329,42 @@ describe('R160 API 深度战役二波证人（2026-10-19 接手代理：第五�
     expect(ok.files.length).toBeGreaterThan(0);
   });
 });
+
+describe('发布兼容体检（2026-11-08 T2：无工作区 / 非 UTF-8——崩或静默失效的那族）', () => {
+  it('无工作区打开：activate ⛔ 炸、三板块树⛔ 炸且层次树给提示节点、无编辑器 compileAndShow 照实说', async () => {
+    await boot({});   // 没开任何文件夹（stub 的 workspaceFolders=undefined＝真宿主同形）
+    // 三板块都问得动（⛔ 抛炸＝无工作区即崩）
+    const mods = vscode.state.treeProviders['verilogViz.modules'];
+    expect(await mods.getChildren()).toEqual([]);                       // 无根＝空榜，⛔ 炸
+    const hier = vscode.state.treeProviders['verilogViz.hierarchy'];
+    const hint = (await hier.getChildren())[0];
+    expect(hint.kind).toBe('hint');
+    expect(hint.label).toContain('Verilog 源码文件');                   // 提示节点照实引导，⛔ 白屏
+    const code = vscode.state.treeProviders['verilogViz.codeFiles'];
+    expect(await code.getChildren()).toEqual([]);
+    // 无活动编辑器：compileAndShow ⛔ 炸——照实给一句「先打开源码」（真下落在案，⛔ 静默吞）
+    const infosBefore = vscode.state.infoMessages.length;
+    await vscode.commands.executeCommand('verilogViz.compileAndShow');
+    expect(vscode.state.infoMessages.length).toBeGreaterThan(infosBefore);
+    expect(vscode.state.infoMessages.at(-1)).toContain('先打开一个 Verilog 源码文件');
+  });
+
+  it('非 UTF-8（GBK）.v：解析照出不炸（替换符降级⛔ 静默死），模块名（ASCII）照样认', async () => {
+    // GBK 编码的「中文注释」字节流（0xC4E3=你 0xBAC3=好）混在 ASCII 源码里
+    const gbk = (s: string) => {
+      const head = new TextEncoder().encode('// ');
+      const mid = new Uint8Array([0xc4, 0xe3, 0xba, 0xc3]);
+      const tail = new TextEncoder().encode('\nmodule gbk_top(input a, output y); assign y = ~a; endmodule\nmodule sub_mod; endmodule\n');
+      const b = new Uint8Array(head.length + mid.length + tail.length);
+      b.set(head); b.set(mid, head.length); b.set(tail, head.length + mid.length);
+      return b;
+    };
+    await boot({ folders: ['D:/p'] });
+    vscode.state.files.set('/d:/p/gbk.v', gbk(''));                    // stub 直存字节（与盘上同形）
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    const r = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'res.parseFile', { path: 'gbk.v' }) as any;
+    expect(r.kind).toBe('verilog');
+    expect(r.parsers.main.modules.map((m: any) => m.name ?? m)).toContain('gbk_top');   // ASCII 模块名照认＝降级不致死
+  });
+});
