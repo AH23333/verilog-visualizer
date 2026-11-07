@@ -79,6 +79,8 @@ import { reloadWindowGuarded } from './reloadWindow';
 import { buildSymbolIndex, ensureSymbolIndex, invalidateSymbolIndex } from './projectSymbols';
 // UI 拉齐批 B32：编辑器预览 tab（台账/换旧判定住 previewTabs.ts——⛔ 壳里养第二颗旗标）。
 import { subscribePreview, isPreview, markPreview, pinPreview, clearPreview, planPreviewSwap, currentPreviewId } from './previewTabs';
+// B58：同名 tab 目录消歧的算子与基名台账（⛔ 壳里再写分组/后缀逻辑）。
+import { computeTabBases, setTabBases, tabBaseFor, subscribeTabBases, type TabPathEntry } from './tabLabels';
 // UI 拉齐批 B33：转到定义的取词/查表算子（⛔ 壳里手写正则）。B34：悬停卡片内容算子同颗。B35：补全清单算子同颗。
 import { wordAt, lookupDefinition, hoverMarkdownFor, completionItemsFor, findReferencesInText } from './gotoDefinition';
 // UI 拉齐批 B42：签名帮助的 ANSI 头解析/例化上下文/提示形算子（⛔ 壳里手写回扫）。
@@ -534,12 +536,17 @@ function SourcePanel(props: IDockviewPanelProps) {
   // R370：路径变化（唯一通道＝改名 retarget；初次开格编辑器未建，正文到手才走创建 effect）——
   // 基名跟新 path、标题按版本号重算（脏前缀不洗白），后缀随名可能变了（.v↔.sv）语言跟着重指。
   useEffect(() => {
-    baseTitleRef.current = baseOf(path);   // B56：retarget 基名同步（全路径住 tooltip——B56 tab 脸）
+    baseTitleRef.current = tabBaseFor(props.api.id, baseOf(path));   // B58：retarget 基名＝消歧账现读（无账落裸基名）
     syncDirtyTitle();
     const model = editorRef.current?.getModel();
     // B2b：改名 retarget 也先问语言覆盖（按文件记的关联跟文件走，⛔ 只认后缀）。
     if (model) void loadMonaco().then((m) => m.editor.setModelLanguage(model, readLangOverride(path) ?? langOf(path)));
   }, [path, syncDirtyTitle]);
+  // B58：消歧基名订阅（台账换＝基名换＋标题重算——标题主人仍是这颗⛔ IdeShell 直写）。
+  useEffect(() => subscribeTabBases(() => {
+    baseTitleRef.current = tabBaseFor(props.api.id, baseOf(pathRef.current));
+    syncDirtyTitle();
+  }), [syncDirtyTitle, props.api]);
   // 存盘主人（Ctrl+S 与「编译并查看电路」共用一颗——⛔ 两处各写一遍落盘链）：
   //  干净＝no-op（VS Code 同款：没改不写——写同文＝白留一版快照）；
   //  脏＝bridgeWriteTextFile 覆盖写（overwrite:true＝保存到既有文件——「新建」才是 createFile 的枪）。
@@ -1284,6 +1291,26 @@ export default function IdeShell() {
     const ev = api.onDidLayoutChange(() => syncPreviewTabCls());
     return () => ev.dispose();
   }, [api, syncPreviewTabCls]);
+  // B58：tab 基名台账重算（面板集＝真源——布局拍〔加/关/移组〕驱动；改名拍在 onSourceRenamed 补枪
+  //  〔updateParameters ⛔ 布局事件〕）。算子/台账住 tabLabels.ts（SourcePanel 订阅现读——
+  //  ⛔ 这里直接 setTitle 成第二写手）。
+  const syncTabBases = useCallback(() => {
+    if (!api) return;
+    const entries: TabPathEntry[] = [];
+    for (const p of api.panels) {
+      const params = p.params as { path?: string; src?: string | null } | undefined;
+      if (p.id.startsWith('src:') && typeof params?.path === 'string') entries.push({ id: p.id, path: params.path });
+      else if (p.id === 'doc' && typeof params?.path === 'string') entries.push({ id: p.id, path: params.path });
+      else if (p.id === 'canvas' && typeof params?.src === 'string' && params.src) entries.push({ id: p.id, path: params.src });
+    }
+    setTabBases(computeTabBases(entries));
+  }, [api]);
+  useEffect(() => {
+    if (!api) return;
+    syncTabBases();
+    const ev = api.onDidLayoutChange(() => syncTabBases());
+    return () => ev.dispose();
+  }, [api, syncTabBases]);
   useEffect(() => { // 读档：记过的宽度/面板高回放（隐私模式读不进＝用默认值，⛔ 抛出炸工作台）。
     try {
       const v = Number(localStorage.getItem(SIDE_WIDTH_KEY));
@@ -1986,9 +2013,10 @@ export default function IdeShell() {
         if (next) panel.api.updateParameters({ path: next });
       } else if (panel.id === 'canvas' && params?.src) {
         const next = retarget(params.src);
-        if (next) { panel.api.updateParameters({ src: next }); panel.api.setTitle(next); }
+        if (next) { panel.api.updateParameters({ src: next }); panel.api.setTitle(baseOf(next)); }   // B56/B58：label＝基名（B56 漏收这口）
       }
     }
+    syncTabBases();   // B58：改名拍补枪（updateParameters ⛔ 布局事件——消歧账不等人）
   };
   // 回欢迎格（HomeLink 的 requestIdeOpen({kind:'welcome'})）：已有欢迎 tab＝focus，没有＝照 onReady 同款补开。
   const openWelcome = () => {

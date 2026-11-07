@@ -22,7 +22,7 @@ describe('B56 ①：label 基名钉', () => {
   });
   it('SourcePanel 基名缸两口＋split 同口径', () => {
     expect(shell).toContain('useRef<string>(baseOf(path))');
-    expect(shell).toContain('baseTitleRef.current = baseOf(path);');
+    expect(shell).toContain('baseTitleRef.current = tabBaseFor(props.api.id, baseOf(path));');   // B58：消歧账现读（无账落裸基名）
     const groups = readFile('src/app/editorGroups.ts');
     expect(groups).toContain("title: path.split('/').pop() ?? path");
   });
