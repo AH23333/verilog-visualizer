@@ -1166,7 +1166,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         id: "compile.compileAndShow",
         title: "编译并查看电路",
         description: "把一颗编译域源码（根相对 .v/.sv/.vh）编译并把电路推上画布（重推覆盖）。⚠ 桌面口径在册：path 必填——缺省＝活动编辑器那支在桌面壳没有对应物（BAD_ARGS 诚实拒）；后缀/在场不预检（编译错误归画布报，与扩展壳同脸）。",
-        returns: "via:'activeEditor'|'path'",
+        returns: "via:'path'",
         perm: "process",
         side_effects: "process",
         requires_approval: false,
@@ -4732,14 +4732,8 @@ mod tests {
      *     open 缝⛔ 进本面（效应缝记录归 FacesHost 族的行为格；扩展侧 pushToActiveCanvas 同样不在桩探针射程）；
      *  ④ 审批恒摇头（语料 12 颗审批案全锚 NOT_APPROVED）；工程外三选一恒 deny（FacesHost fail-closed 缺省同形）。
      *
-     * 豁免集（语料在场而本翼**不产**＝格六落「只有扩展壳有这案」的判定不了，移交指挥裁）：
-     *  compile.compileAndShow.missing＝桌面 path 必填（活动编辑器支在桌面无对应物，BAD_ARGS 诚实拒——
-     *    牌面在册的分岔，vs 扩展壳缺省 ok:true；③ 裁决＝对齐桌面必填，扩展侧改后本案归队）。
-     *  历史（2026-11-07 ②裁决落地）：fs.appendTextFile／res.searchProject（桌面未实现）与
-     *  compile.auditBindings／fs.copyPath／fs.revealInOS（mcp 面未在册）本在豁免集——
-     *  「工具不可用」两壳同一颗对外码后三颗归队（SURFACE_DENIED 两壳同码），
-     *  两颗进语料 `_真差在册`（读数钉＋名册外红，桌面补实现之日只许降）。 */
-    const DIFF_OMIT_CASES: [&str; 1] = ["compile.compileAndShow.missing"];
+     * 豁免集＝**空**（语料 110 案全产）：历史豁免三族都已归队——②裁决（SURFACE_DENIED 统一）收三颗
+     *  表面探针、未实现两颗进 `_真差在册`；③裁决（path 必填对齐桌面）收 compile.compileAndShow.missing。 */
     /// 与扩展翼 `MINI_DJS`（tests/unit/differentialRig.test.ts）逐字同——基座种子差一字节＝graph 族全假差。
     const DIFF_MINI_DJS: &str = "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"out_o\",\"type\":\"Output\",\"bits\":1,\"net\":\"o\",\"order\":1,\"position\":{\"x\":200,\"y\":10}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"out_o\",\"port\":\"in\"},\"netname\":\"a\"}]}";
 
@@ -4891,7 +4885,6 @@ mod tests {
         for c in corpus["cases"].as_array().expect("语料缺 cases") {
             let id = c["id"].as_str().unwrap().to_string();
             let tool = c["tool"].as_str().unwrap();
-            if DIFF_OMIT_CASES.contains(&id.as_str()) { continue; }
             let root = std::env::temp_dir().join(format!("vv-diff-{}-{}", std::process::id(), audit::trace_id()));
             std::fs::create_dir_all(root.join("demo")).unwrap();
             let mut writes: Vec<String> = Vec::new();

@@ -1002,13 +1002,14 @@ export function registerDomainTools(): void {
   /* ============ R161 批次六：写面全放开（用户拍板）——契约在册三颗 compile.* 补 registry 真身（一把主人薄壳） ============ */
   registerTool({
     id: 'compile.compileAndShow', title: '编译并查看电路',
-    description: 'L6：把一颗编译域源码（根相对 .v/.sv/.vh）编译并把电路推上画布面板；缺省 path＝活动编辑器。与命令面板/编辑器标题按钮同颗执行体（ensurePanel 懒建面板 + 闭包编译 + 推送）。幂等（重推覆盖），返回 {via}。',
-    schema: { type: 'object', properties: { path: { type: 'string', description: '根相对 .v/.sv/.vh；省略＝当前活动文本编辑器' } } },
+    description: 'L6：把一颗编译域源码（根相对 .v/.sv/.vh）编译并把电路推上画布面板；path 必填（2026-11-07 ③裁决对齐桌面：via:\'activeEditor\' 支下线——没有路径就编译不了，缺省放宽是把错误延后到更难看的地方）。与命令面板/编辑器标题按钮同颗执行体（ensurePanel 懒建面板 + 闭包编译 + 推送；那两个 UI 入口自己解析活动编辑器，不经本工具）。幂等（重推覆盖），返回 {via}。',
+    schema: { type: 'object', properties: { path: { type: 'string', description: '根相对 .v/.sv/.vh（必填——要编译画布当前文档走命令面板/编辑器标题按钮）' } }, required: ['path'] },
     handler: async (ctx, a) => {
       if (!compileRunner) throw new ToolError('HANDLER_ERROR', '[API_HANDLER_ERROR] compile.compileAndShow：执行体未注入（activate 未走完？）', '', '稍后重试；持续即报——activate 时序问题');
-      const uri = a.path === undefined ? undefined : vscode.Uri.joinPath(projectRoot(ctx), ...relOrBadArgs(String(a.path)).split('/'));
+      if (a.path === undefined) throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] compile.compileAndShow 缺 path：没有路径就编译不了（③裁决对齐桌面必填——via:\'activeEditor\' 支在工具面下线）', '', '显式给根相对的编译域源档，如 "top.v"；要编译画布当前文档走命令面板/编辑器标题按钮（那两个 UI 入口自己解析活动编辑器）');
+      const uri = vscode.Uri.joinPath(projectRoot(ctx), ...relOrBadArgs(String(a.path)).split('/'));
       await compileRunner(ctx, uri);
-      return { via: a.path === undefined ? 'activeEditor' : 'path' };
+      return { via: 'path' };
     },
   });
 

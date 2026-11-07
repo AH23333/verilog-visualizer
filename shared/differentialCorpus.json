@@ -156,7 +156,7 @@
 
     { "id": "compile.closure.normal", "tool": "compile.closure", "args": { "uri": "D:/p/top.v" }, "expect": { "ok": true } },
     { "id": "compile.hierarchy.normal", "tool": "compile.hierarchy", "args": { "entry": "top.v" }, "expect": { "ok": true } },
-    { "id": "compile.compileAndShow.missing", "tool": "compile.compileAndShow", "args": {}, "expect": { "ok": true } },
+    { "id": "compile.compileAndShow.missing", "tool": "compile.compileAndShow", "args": {}, "expect": { "ok": false, "code": "BAD_ARGS" } },
     { "id": "compile.compileAndShow.traverse", "tool": "compile.compileAndShow", "args": { "path": "../x.v" }, "expect": { "ok": false, "code": "BAD_ARGS" } },
     { "id": "compile.completeBindings.normal", "tool": "compile.completeBindings", "args": { "doc": "top.v" }, "expect": { "ok": true } },
     { "id": "project.doctor.normal", "tool": "project.doctor", "args": {}, "expect": { "ok": true } },

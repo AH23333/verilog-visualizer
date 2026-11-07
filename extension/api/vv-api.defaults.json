@@ -157,7 +157,7 @@
         "mcp"
       ],
       "ref": "verilogViz.compileAndShow",
-      "returns": "via:'activeEditor'|'path'",
+      "returns": "via:'path'",
       "idempotent": false,
       "since": "0.1.0"
     },
