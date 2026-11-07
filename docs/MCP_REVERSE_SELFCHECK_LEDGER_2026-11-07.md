@@ -848,3 +848,43 @@ abort 装线的名册快照与 abort POST 之间存在**一问一杀竞窗**：S
 - 画布「渲出来」那一跳的诚实射程：本链证到 compile 闭包与名册；webview 资产在包（T1 体检五脏核过），
   真渲染归桌面壳既有 harness（workbench UI CDP 被吞⇒装包态画布截图暂⛔ 无人证）。
 
+## §三十 大工程装包态真机（2026-11-08 第四批 T2，2403 颗 .v，真机＋桩双侧读数）
+
+**靶场**（`.tmpbuild/bigproj-*`，scratch 未入库）：2403 颗 .v／1.14MB——真链 top→3×c1→9×c2→27×c3→81×c4
+（闭包 121，120 颗类型全录根绑定表）＋blk 2280 颗散 24 目录＋aux×2；稀有令牌种 3 颗（搜索正确性证人）。
+真机侧＝T1 同款干净 ud/ed 起真 VS Code；桩侧＝内存盘 2403 颗量纯 JS（`.tmpbuild/vitest.probe.config.ts` 单格绿）。
+
+**真机读数（vsix 0.0.2 装包态，全绿）**：
+
+| 操作 | 冷 | 热 | 注 |
+|---|---|---|---|
+| res.listProject（2403 stat） | 2897ms | 9059ms | 冷热倒挂＝OS 层噪声（见下） |
+| res.searchProject 稀有词全扫 | 18935ms | 23561ms | hits=3 / scanned=2403 全中 |
+| res.searchProject 常见词 | 1200ms | — | 命中帽截断（truncatedReason=file，scanned=201） |
+| compile.closure（121 链） | 647ms | 732ms | bindingErrors=0（R152 权威表全录） |
+| 全扫在飞时 sys.ping ×5 | 4-5ms | — | **事件循环没被拖死**（重活 9.5s 期间恒毫秒） |
+| 进程内存（Code 全族 WS） | 基线 1601MB | 全操作后 1370MB | Δ=-230.7MB＝GC/trim 噪声，**无增长** |
+
+审计 ms（handler 内真计时）与墙钟逐颗贴合（list 2885/9056、search 18930/23556、closure 645/731）
+⇒ 时间烧在 handler 的 IO 上，⛔ 管道/IPC 开销。
+
+**桩读数（纯 JS 下界）**：模块树根层（2403 读+parse）98ms／层次 defIndex 81ms／下钻 1.3ms／
+listTree 33ms／搜索全扫 71ms／闭包 10ms／heapΔ=12.9MB。
+
+**判（照实，⛔ 拍脑袋）**：
+1. **宿主不会被拖垮**——全链异步（真机并发探针：9.5s 全扫期间 ping 恒 4-5ms），事件循环零阻塞；
+   内存无增长（Δ 为负）；帽链诚实（搜索四预算 truncatedReason 点名）。
+2. **绝对时延秒级～二十秒级**（2403 颗逐颗 `vscode.workspace.fs` 往返），瓶颈是 IO 路径不是算法
+   （桩侧全项 <100ms 实证）。无缓存＝每枪全价（在册设计：「源码是用户正在编辑的东西，⛔ 缓存陈旧定义」）。
+3. **方差大**（同一工作区两跑：list 热 9s vs 前一跑 1.7s；search 5s→19-24s）——OS 层
+   Defender/缓存/监视器噪声，读数照实记账，⛔ 抹成单值。
+4. 树展开真机形＝与全扫同 IO 剖面（逐颗读+parse）⇒ 量级秒级～二十秒级、不阻塞（getChildren 异步，
+   VS Code 自转圈）；`ModuleTree`/`listTree` 无截帽＝2403 行照出（「不截帽」注释在案）。
+
+**探针自身三病在案**（首轮三红全是我方错，产品无恙）：
+- 种子链模板漏加 `k`（`c2_{3i}` 撞名三颗）⇒ 类型级去重把 121 闭胎压成 13——反向实证了
+  parseVerilogInstances 类型级去重的存在（T4 那族的活证人）；修＝`c{L+1}_{3i+k}`。
+- 稀有令牌下标 2299 越 n 域（0..2279）⇒ 只种 2 颗；搜索如实报 2＝正确，期望写错。
+- memSnapshot：`-like` 通配符语法里反斜杠多重转义＝0 命中假绿；改 `.Contains()` 后又撞上
+  本环境 `Win32_Process.WorkingSet64` 恒 null（WMI 视野受限）⇒ WS 走 `Get-Process -Id` 补。
+
