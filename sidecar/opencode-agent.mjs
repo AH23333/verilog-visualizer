@@ -191,18 +191,22 @@ export function makeTranslator(opts = {}) {
       return out;
     }
 
-    if (type === 'permission.updated') {
+    if (type === 'permission.updated' || type === 'permission.asked') {
+      // 2026-11-07 真机 E2E 实锤：opencode 1.19.5 的问询事件真名＝**permission.asked**（直测抓到
+      // permission.asked＋edit 被真拦下）——旧译只听 permission.updated ⇒ 问询全漏 ⇒ 审批浮卡永死、
+      // 闸外放行。两型同收；字段两形并取（permission/type、patterns[]/pattern、filepath/filePath）。
       // facts 折 shared/approvalFacts 形状：edit/write→writeTextFile（字节数＝after 长度，缺＝0 如实）；
       // bash→exec（命令句——卡面照 sys.exec 同款念法）；其余第一批 kind:'none'＋title 原句（⛔ 编字节数）。
-      const ptype = String(p.type ?? 'tool');
+      const ptype = String(p.permission ?? p.type ?? 'tool');
       const meta = p.metadata && typeof p.metadata === 'object' ? p.metadata : {};
-      const target = rel(String(meta.filePath ?? meta.file ?? p.pattern ?? ''));
+      const patternOne = Array.isArray(p.patterns) && p.patterns.length ? String(p.patterns[0]) : '';
+      const target = rel(String(meta.filePath ?? meta.filepath ?? meta.file ?? p.pattern ?? patternOne ?? ''));
       let facts = { kind: 'none' };
       if (EDIT_TOOLS.has(ptype) && target) {
         const d = diffs.get(target);
         facts = { kind: 'writeTextFile', target, bytes: d ? String(d.after ?? '').length : 0, overwrite: true };
       } else if (ptype === 'bash') {
-        const command = String(meta.command ?? p.pattern ?? '').slice(0, 160);
+        const command = String(meta.command ?? p.pattern ?? patternOne ?? '').slice(0, 160);
         if (command) facts = { kind: 'exec', command };
       }
       out.push({
@@ -210,7 +214,7 @@ export function makeTranslator(opts = {}) {
         approvalId: String(p.id ?? ''),
         tool: ptype,
         title: String(p.title ?? ''),
-        pattern: typeof p.pattern === 'string' ? p.pattern : '',
+        pattern: typeof p.pattern === 'string' ? p.pattern : patternOne,
         facts,
       });
       return out;
@@ -325,6 +329,16 @@ export function buildOpencodeConfig({ cwd, nodeBin, mcpBridge }) {
       doom_loop: 'ask',
     },
   };
+  // 2026-11-07 真机 E2E 实锤：注入档经 OPENCODE_CONFIG_CONTENT 压过工程 opencode.json——
+  // 工程里用户亲手写的 permission 档**必须赢**（写 edit:'ask' 就是明牌要进审批闸——
+  // 内嵌 allow 盖掉＝审批浮卡对工程内编辑永远死，产品自家的三档卡变死代码）。
+  // 缺省自治照旧（没档/坏档＝内嵌默认），工程没宣权限段＝一个字不改。
+  try {
+    const proj = JSON.parse(fs.readFileSync(path.join(cwd, 'opencode.json'), 'utf8'));
+    if (proj && typeof proj === 'object' && proj.permission && typeof proj.permission === 'object') {
+      cfg.permission = { ...cfg.permission, ...proj.permission };
+    }
+  } catch { /* 没档/坏档＝内嵌默认 */ }
   if (mcpBridge) {
     cfg.mcpServers = {
       'verilog-visualizer': { command: nodeBin, args: [mcpBridge, '--project', cwd] },

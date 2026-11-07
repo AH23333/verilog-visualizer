@@ -6,6 +6,9 @@
  * 反向自证＝本档的写法：每型逐字段断言（不是快照）——摘掉任何一条翻译支，对应格当场红（尺不聋）。
  */
 import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
   makeTranslator, summarizeToolInput, parseListening, resolveOpencodeBin, buildOpencodeConfig, tagSession,
   parseModelId, resolveModel, pickRevertUserMessage, pickResumeSession,
@@ -128,6 +131,36 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     expect(outsideAsk).toEqual([{
       type: 'approval', approvalId: 'perm-3', tool: 'external_directory', title: 'Access files outside project', pattern: '/etc/**',
       facts: { kind: 'none' },
+    }]);
+  });
+
+  it('permission.asked（1.19.5 真名）也译 approval——2026-11-07 真机 E2E 实锤：旧译只听 .updated ⇒ 审批浮卡永死', () => {
+    const tr = makeTranslator();
+    // session.diff 先喂（facts.bytes 的真源——与 .updated 同一路）
+    tr.translate({
+      type: 'session.diff',
+      properties: { diff: [{ file: 'adder.v', before: '', after: 'module adder; endmodule' }] },
+    });
+    // 直测抓到的 1.19.5 真身形：type=permission.asked；properties={id, sessionID, permission, patterns[], metadata.filepath}
+    const got = tr.translate({
+      type: 'permission.asked',
+      properties: {
+        id: 'per_ask1', sessionID: 'ses_1', permission: 'edit',
+        patterns: ['adder.v'], metadata: { filepath: 'adder.v' },
+      },
+    });
+    expect(got).toEqual([{
+      type: 'approval', approvalId: 'per_ask1', tool: 'edit', title: '', pattern: 'adder.v',
+      facts: { kind: 'writeTextFile', target: 'adder.v', bytes: 'module adder; endmodule'.length, overwrite: true },
+    }]);
+    // bash 同形（patterns 折命令——metadata.command 优先照旧）
+    const bash = tr.translate({
+      type: 'permission.asked',
+      properties: { id: 'per_ask2', sessionID: 'ses_1', permission: 'bash', patterns: ['git status'], metadata: {} },
+    });
+    expect(bash).toEqual([{
+      type: 'approval', approvalId: 'per_ask2', tool: 'bash', title: '', pattern: 'git status',
+      facts: { kind: 'exec', command: 'git status' },
     }]);
   });
 
@@ -270,6 +303,23 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     });
     const bare = buildOpencodeConfig({ cwd: 'D:/proj', nodeBin: 'node', mcpBridge: '' });
     expect('mcpServers' in bare).toBe(false); // 桥缺席＝配置里不挂（⛔ 挂个死路径＝server 启动报错还找不到北）
+  });
+
+  it('buildOpencodeConfig：工程 opencode.json 亲宣的 permission 必须赢（2026-11-07 真机 E2E——注入档压过工程档＝审批闸永死）', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-oc-cfg-'));
+    // ① 工程没宣权限段 ⇒ 内嵌默认一字不改
+    fs.writeFileSync(path.join(dir, 'opencode.json'), JSON.stringify({ model: 'x/y' }));
+    const silent = buildOpencodeConfig({ cwd: dir, nodeBin: 'node', mcpBridge: '' });
+    expect(silent.permission).toEqual({ edit: 'allow', write: 'allow', bash: 'allow', external_directory: 'ask', doom_loop: 'ask' });
+    // ② 工程宣 edit:'ask' ⇒ 覆盖那颗、其余默认不动
+    fs.writeFileSync(path.join(dir, 'opencode.json'), JSON.stringify({ permission: { edit: 'ask' } }));
+    const asked = buildOpencodeConfig({ cwd: dir, nodeBin: 'node', mcpBridge: '' });
+    expect(asked.permission).toEqual({ edit: 'ask', write: 'allow', bash: 'allow', external_directory: 'ask', doom_loop: 'ask' });
+    // ③ 坏档 ⇒ 安静落默认（⛔ 拿工程配置当启动失败的理由）
+    fs.writeFileSync(path.join(dir, 'opencode.json'), '{broken');
+    const broken = buildOpencodeConfig({ cwd: dir, nodeBin: 'node', mcpBridge: '' });
+    expect(broken.permission.edit).toBe('allow');
+    fs.rmSync(dir, { recursive: true, force: true });
   });
 });
 
