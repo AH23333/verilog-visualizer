@@ -684,4 +684,29 @@ sidecar 四 catch（收尸 best-effort/坏档落默认/killTree/坏命令行照�
 （候选序/坏行必回话 R267/元数据拉不到退默认）皆有档；extension 族（uri 解码坏原样/写面重判 stat/
 dispatch NOT_FOUND 谎报收口 E20 族/mcpBridge 三处）皆有档——**空吞零颗，留痕全有下落**。
 
+## §二十四 「已停止后照样写盘」全入口收口（2026-11-08 凌晨第二批，调度线 T1）
+
+**扩面实锤与修**：T5 只收了 sidecar（opencode permission）那半；**桌面半颗同洞**——approval.rs PENDING
+挂着的桥侧审批（静态卡/工程外三选一/降级警示卡/批量导入卡）在 abort 后照活，尸卡点「允许/本会话允许/永久允许」
+照样唤醒桥线程写盘、永久授权照落账。修（`0d12a21`）＝同机制一人一半：
+`approval::deny_all_pending` 全表按 deny 结算（fail-closed：误伤别窗在途卡＝它吃拒可重发，漏伤＝停后照写）；
+`agent_oc_abort` 装线 `abort_with`——**write_running 真递到 sidecar 才收尸**（写败⛔ 收尸：别家的卡不许误杀）。
+钉＝approval 三格（二值＋三选一两族尸卡补答 NOT_FOUND／空表零开销／收尸后新请求照常）＋agent_oc 装线钉
+（写败不误杀／先写后收／abort 命令形）＋并行台架协调锁 TEST_COORD 升 crate 级（PENDING 全局表防互杀）。
+
+**真机 E2E（vv-t6-corpse-all.cjs，12/12 绿）**：sidecar 拉起 → 三桥三枪齐挂三族卡
+（静态 fs.writeTextFile 二值／host.importLegacyData 二值／fs.delete 工程外三选一 session-permanent）
+→ `__TAURI_INTERNALS__.invoke('agent_oc_abort')` 真递 → 三枪桥回全 NOT_APPROVED → 逐尸卡点批准词
+（允许×2＋永久允许）＝**零落盘＋grants 零新增** → 收尸后新枪照常出卡、点「允许」真放行真落盘（表没死）。
+探针教训一条：MCP 桥单连接串行——三枪要走三桥三连，否则第三枪排在审批后面假死（不是产品病）。
+
+**全入口对账**：oc 三钮（once/always/reject）＝sidecar 收尸（085e952，T5 已验）；MCP 静态卡/工程外三选一/
+批量导入卡/降级警示卡＝同一张 PENDING 表＝本修全罩（降级警示卡走 request_warn 同一颗
+request_verdict_blocking，机制同源⛔ 单列 E2E）；会话旗/永久授权＝尸卡 NOT_FOUND⇒根本走不到落账臂。
+
+**cargo 全量负载抖动（先在，非本修引入）**：全量两跑红名换着来（real_pipe_answers／hmac_sha256／
+desktop_replies_carry_keys／user_tools×2），摘掉本修复跑照红 4 颗＝先在负载抖动族
+（C8 自注「LOST 全进程共享＝邻居染红」同族）；本修定向族 approval 11/11＋agent_oc 6/6 稳绿。
+移交 Rust 线一句：hmac 纯函数在负载下红过一次，值得查它是不是真纯（要么共享态、要么台架环境污染）。
+
 
