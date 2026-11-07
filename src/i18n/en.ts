@@ -643,7 +643,7 @@ export const EN: Record<string, string> = {
   // R172：首页那两句"共几份/只读出几份"＋一颗展开按钮（颗数由宿主的 total/truncated 决定，⛔ 由卡片数算）
   '展开其余 {n} 份': 'Show the other {n}',
   '共 {total} 份，这里列出 {shown} 份': '{total} in total; {shown} listed here',
-  '工程里的文件比这更多——宿主这次只读出前 {n} 份（清单帽）。': 'The project holds more than this — the host returned only the first {n} entries (list cap).',
+  '工程里的文件比这更多——宿主这次只读出前 {n} 份（清单帽）；没在这批里的走 Ctrl+P 快开（它按目录逐层走全量真树）。': 'The project holds more than this — the host returned only the first {n} entries (list cap); anything outside this batch is reachable via Ctrl+P quick open (it walks the full tree, directory by directory).',
   '工程里的文件比这更多——宿主这次只读出前 {n} 份（清单帽）；没在这一批里的，左侧资源管理器树与 Ctrl+P 快开都能直达全量。': 'The project holds more than this — the host returned only the first {n} entries (list cap); anything outside this batch is reachable via the explorer tree or Ctrl+P quick open.',
   // R199／#116：设置的出处与"哪几颗没认"（桌面首页那一句）
   '工程里那份 {p} 读不成，这轮用的都是默认值（{e}）': 'The project’s {p} could not be parsed, so this session uses the built-in defaults ({e}).',

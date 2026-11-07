@@ -627,8 +627,8 @@ describe('R368／#202：⑧ explorer 层级树（侧栏平铺假树→真层级�
     // truncated 诚实注：锚在场＋只咬真 truncated（⛔ 恒显）＋复用 Home 的措辞键（⛔ 新造第二句）。
     expect(shellCode, '诚实注锚（data-workbench-truncated）').toContain('data-workbench-truncated');
     expect(shellCode, '诚实注只咬真 truncated（⛔ 恒显）').toMatch(/list\?\.truncated && \(/);
-    expect(shell, '复用 Home 同款措辞键（en.ts 已有——⛔ 新造第二句）')
-      .toContain("t('工程里的文件比这更多——宿主这次只读出前 {n} 份（清单帽）。'");
+    expect(shell, '4-①：提示之外给直达——快开走全量真树（树帽外它真没有 ⛔ 装完整）')
+      .toContain("t('工程里的文件比这更多——宿主这次只读出前 {n} 份（清单帽）；没在这批里的走 Ctrl+P 快开（它按目录逐层走全量真树）。'");
     // 节尾注样式：住量高的 .ide-sec-body 之外（flex none——注高⛔ 算进树体测量盒）。
     const note = ideCss8.match(/\.ide-sec-truncated\s*\{[^}]*\}/s)?.[0] ?? '';
     expect(note, '.ide-sec-truncated 样式块在场').not.toBe('');

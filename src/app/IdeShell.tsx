@@ -2704,10 +2704,13 @@ export default function IdeShell() {
                 )}
               </Tree>
             </div>
-            {/* R368：清单帽咬下去时节尾诚实注（Home 同款措辞键——⛔ 新造第二句）。住量高的 body
+            {/* R368：清单帽咬下去时节尾诚实注。4-①（侧栏 200 帽）：提示之外给**直达**——
+                树本身没分层加载（帽外文件它真没有），快开走的是全量真树（childrenOf 逐层懒加载，
+                判据 quickOpen.ts）；把「工程只有 200 颗」的错觉说破并把路指给能到的那颗。
+                分层加载（按需展开子树）＝数据链换代，更大一颗，在案未排。住量高的 body
                 外面（flex none 一行，不进 ResizeObserver 的测量盒——树高不被注撑）。 */}
             {list?.truncated && (
-              <p className="ide-sec-truncated" data-workbench-truncated>{t('工程里的文件比这更多——宿主这次只读出前 {n} 份（清单帽）。', { n: rels.length })}</p>
+              <p className="ide-sec-truncated" data-workbench-truncated>{t('工程里的文件比这更多——宿主这次只读出前 {n} 份（清单帽）；没在这批里的走 Ctrl+P 快开（它按目录逐层走全量真树）。', { n: rels.length })}</p>
             )}
           </>
         )}
