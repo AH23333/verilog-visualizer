@@ -70,9 +70,10 @@ describe('批次④ 源码钉：closeGuard 互斥三腿', () => {
     expect(cg).toContain('dialogVisible = true;');
     expect(cg).toContain('dialogVisible = false;');
   });
-  it('合成 Ctrl+S 轮询：用户正对冲突框做决定时⛔ 计超时', () => {
+  it('合成 Ctrl+S 轮询：用户正对冲突框做决定时⛔ 计超时（但楔死有天窗——④ 那批）', () => {
     expect(cg).toContain('while (Date.now() < deadline || getActiveRequest()) {');
-    expect(cg).toContain('if (getActiveRequest()) deadline = Math.max(deadline, Date.now() + 5000);');
+    expect(cg, '人等框照延期（批次④语义不动）').toContain('deadline = Math.max(deadline, Date.now() + 5000);');
+    expect(cg, '但永远等不行——楔死帽在案').toContain('if (Date.now() >= wedgeDeadline) {');
   });
 });
 

@@ -144,14 +144,25 @@ function openDialog(name: string): Promise<CloseChoice> {
 /** focus 该格→派合成 Ctrl+S（SourcePanel 的 window keydown 主人收货落盘）→轮询标题 ● 消失。
  *  批次④：保存链可能摆出外部改动三选一（save 语境）——用户还在框前做决定时⛔ 计超时
  *  （5s 到点误报「没能保存」，答完却真存了＝两张皮）；框结算后（保存成/中止）再按常理收口。
- *  B37 起 export：「全部保存」命令的批量算子复用这同一颗（⛔ 第二套保存链）。 */
+ *  ⚠ 但「人等框」也要有天窗：quickInput 楔死（层没挂上/崩了＝队首永不结算）时
+ *  getActiveRequest 恒真 ⇒ 旧循环永不退 ⇒ 保存与关闭**永远等**（静默卡死——探针纪要那颗病）。
+ *  帽＝QUICK_INPUT_WEDGE_CAP_MS：到顶判楔死，如实报错并交失败（中止关闭＝保数据的安全方向）。
+ *  正常人对着冲突框做决定到不了这颗帽。B37 起 export：「全部保存」命令的批量算子复用这同一颗。 */
+export const QUICK_INPUT_WEDGE_CAP_MS = 120_000;
 export async function savePanelViaCtrlS(panel: IDockviewPanel): Promise<boolean> {
   panel.focus();
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true }));
   let deadline = Date.now() + 5000;
+  const wedgeDeadline = deadline + QUICK_INPUT_WEDGE_CAP_MS;
   while (Date.now() < deadline || getActiveRequest()) {
     if (!isDirtyPanel(panel)) return true;
-    if (getActiveRequest()) deadline = Math.max(deadline, Date.now() + 5000);
+    if (getActiveRequest()) {
+      if (Date.now() >= wedgeDeadline) {
+        showNotice(t('一颗对话框两分钟没回应（疑似卡住）——保存与关闭已取消，那份工作还在编辑器里；先处理那颗框，不行就重开窗口。'), { severity: 'error' });
+        return false;
+      }
+      deadline = Math.max(deadline, Date.now() + 5000);
+    }
     await new Promise((r) => window.setTimeout(r, 80));
   }
   return !isDirtyPanel(panel);

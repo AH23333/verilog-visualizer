@@ -1440,6 +1440,7 @@ export const EN: Record<string, string> = {
   '保存并关闭': 'Save & Close',
   '不保存关闭': "Don't Save",
   '没能保存——已停止关闭（编辑器里那份还在）。': 'Save failed — the close was aborted (your editor copy is still there).',
+  '一颗对话框两分钟没回应（疑似卡住）——保存与关闭已取消，那份工作还在编辑器里；先处理那颗框，不行就重开窗口。': 'A dialog has not responded for two minutes (suspected stuck) — save and close cancelled; your work is still in the editor. Handle that dialog first, or restart the window.',
 
   // ===== R422：IdeShell 键位真绑 + 画布命令回执（字面量在 IdeShell.tsx，同批提交） =====
   '关闭当前编辑器': 'Close Current Editor',
