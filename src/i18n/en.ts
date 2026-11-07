@@ -1445,6 +1445,8 @@ export const EN: Record<string, string> = {
   '当前没有打开的画布格——命令没人接。': 'No canvas panel is open — nothing received this command.',
   // backlog §2 尾巴：桌面壳「审计部件绑定」命令（definitions.ts・SandboxCanvas/CanvasApp 接收臂，字面量同批提交）
   '审计部件绑定': 'Audit Part Bindings',
+  '部件绑定审计：{count} 个实例靠同名兜底——点行打开对应部件档': 'Part binding audit: {count} instances resolved by name fallback — pick a row to open the part file',
+  '实例名（celltype）→ 解析落点档；副题是它所在的层': 'Instance name (celltype) → resolved part file; the subtitle is the layer it lives in',
   '部件绑定审计：当前画布没有靠同名兜底、未录入配置的实例。': 'Binding audit: no subcircuit instance in this canvas resolves by same-name fallback without a recorded binding.',
   '部件绑定审计：{count} 个子部件实例靠同名兜底、未录入配置。': 'Binding audit: {count} subcircuit instance(s) resolve by same-name fallback without a recorded binding.',
   '编译画布没有部件绑定可审——请在电路文档画布里发起审计。': 'The compile canvas has no part bindings to audit — run the audit from a circuit-document canvas.',

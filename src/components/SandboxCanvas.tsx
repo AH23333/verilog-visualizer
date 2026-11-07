@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+﻿import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { serializeGraphCells } from '../lib/sandboxSerialize';
 import { ensureDigitalJS } from '../lib/globals';   // R403
 import { ctorParams, normalizeGroups } from '../lib/deviceParams';
@@ -35,9 +35,9 @@ import { DffPortsModal } from './DffPortsModal';
 import { FsmTableModal } from './FsmTableModal';
 import { MemPortsModal } from './MemPortsModal';
 import IOPanel, { type IOHost } from './IOPanel';
-import { showInput, showConfirm } from '../app/quickInput/quickInputService';
+import { showInput, showConfirm, showPick } from '../app/quickInput/quickInputService';
 import { showNotice, type NoticeOptions } from '../app/notice';   // 批次⑤收编：浮动提示唯一实现（⛔ 第二套 toast）
-import { onCanvasCmd } from '../app/ideBus';   // backlog §2 尾巴：「审计部件绑定」命令的接收缝（bindings.audit→ideBus 广播→本组件臂）
+import { onCanvasCmd, requestIdeOpen } from '../app/ideBus';   // backlog §2 尾巴：「审计部件绑定」命令的接收缝（bindings.audit→ideBus 广播→本组件臂）；① 总览清单的点跳回路（requestIdeOpen）
 import PartSearchDialog from './PartSearchDialog';
 import ExprGenDialog from './ExprGenDialog';
 import {
@@ -308,6 +308,20 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       const d = docRef.current;
       showToast(t('部件绑定审计：{count} 个子部件实例靠同名兜底、未录入配置。', { count: hits.length }),
         { severity: 'warn', sticky: true, action: d?.onFixBindings ? { label: t('写全配置'), run: () => { d.onFixBindings?.(hits); } } : undefined });
+      // ① 总览欠账：审计此前只报数——「列出哪些绑定、点得进对应电路」才叫总览。
+      // 行＝「实例名（celltype）→ 解析落点」，副题＝所在层 ctx；点行跳那颗部件档
+      // （.djs＝电路格、.gate＝源码格——与快开同一路由判据）。
+      void showPick({
+        title: t('部件绑定审计：{count} 个实例靠同名兜底——点行打开对应部件档', { count: hits.length }),
+        placeHolder: t('实例名（celltype）→ 解析落点档；副题是它所在的层'),
+        matchOn: 'labelDescription',
+        items: hits.map((h) => ({ id: `${h.ctx}::${h.name}`, label: `${h.name} → ${h.file}`, description: h.ctx, file: h.file })),
+      }).then((pick) => {
+        if (!pick) return;
+        const f = pick.file;
+        if (/\.djs$/i.test(f)) requestIdeOpen({ kind: 'doc', path: f, name: f });
+        else requestIdeOpen({ kind: 'src', path: f, name: f });
+      });
     });
     return off;
   }, [showToast]);

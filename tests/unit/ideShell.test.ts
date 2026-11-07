@@ -2254,6 +2254,17 @@ describe('backlog §2 尾巴：bindings.audit 桌面壳入口——名册＋广�
     expect(read('src/canvas/CanvasApp.tsx'), '编译画布诚实拒单臂在场（⛔ 无声 ack）').toContain("case 'auditBindings'");
     expect(read('tests/r402-open-doc-gate.cjs'), '活闸 [16] 腿在场').toContain("hard('[16]");
   });
+  it('① 总览清单：审计不止报数——showPick 列清单＋点行跳对应部件档（.djs＝doc 格／其余＝src 格）', () => {
+    const sc = read('src/components/SandboxCanvas.tsx');
+    expect(sc, 'showPick 清单臂在场').toContain('void showPick({');
+    expect(sc, '行数据＝实例名→落点档（副题＝所在层 ctx）').toContain('label: `${h.name} → ${h.file}`, description: h.ctx');
+    expect(sc, '点行跳档回路').toContain("requestIdeOpen({ kind: 'doc', path: f, name: f })");
+    expect(sc, '.gate/非 djs＝源码格（与快开同一路由判据）').toContain("requestIdeOpen({ kind: 'src', path: f, name: f })");
+    expect(sc, '路由判据在场').toContain('/\\.djs$/i.test(f)');
+    const en = read('src/i18n/en.ts');
+    expect(en).toContain("'部件绑定审计：{count} 个实例靠同名兜底——点行打开对应部件档'");
+    expect(en).toContain("'实例名（celltype）→ 解析落点档；副题是它所在的层'");
+  });
 });
 
 /* 批次 A-1／#202：主题 token 管线契约——单一真源三消费（CSS 变量层／--ide-* 别名层／Monaco 主题）。
