@@ -836,9 +836,22 @@ function SourcePanel(props: IDockviewPanelProps) {
     void loadMonaco().then((monaco) => {
       const host = hostRef.current;
       if (!live || !host) return;
+      // B78：model 按 path 命名 uri 台账复用——**干净关 tab 再开，Ctrl+Z 还回得去**（VS Code 语义：
+      //  model 不随 tab 销毁，undo 栈挂在 model 上〔undoRedoService per-model〕）。旧形
+      //  create(host, {value})＝editor owns model（Monaco standalone 源码 _ownsModel→dispose 链），
+      //  关格即销 model＝undo 随毁、重开新 model 必空——「保存后关 tab 重开想撤销」这条 VS Code
+      //  日常路整面没有。显式传 model ⇒ owns=false ⇒ 关格 cleanup 的 ed.dispose() ⛔ 连带销。
+      //  命中但内容≠盘版（关期间外部改盘／脏关弃 buffer）＝setValue 跟盘（undo 重置＝弃语义正解）；
+      //  换根整清在 applyRootSwap（旧根 model 全是死内容）。
+      const uri = monaco.Uri.file(path);
+      let textModel = monaco.editor.getModel(uri);
+      if (textModel) {
+        if (textModel.getValue() !== body) textModel.setValue(body);
+      } else {
+        textModel = monaco.editor.createModel(body, langOf(path), uri);
+      }
       ed = monaco.editor.create(host, {
-        value: body,
-        language: langOf(path),
+        model: textModel,
         theme: monacoThemeForDataset(document.documentElement.dataset.ideTheme),
         // R370 改判（旧钉「只读格」）：只读是 R367 的诚实中间态不是永久需求——写链（脏标记＋Ctrl+S
         // 落盘）接通后源码格＝真编辑器；改判 why 在 ideShell.test ⑤/⑩。
@@ -1916,6 +1929,10 @@ export default function IdeShell() {
       mruClear();   // B10：MRU 栈同清（旧根格全是死链——clearNav 同点纪律）
       setMruTick(-1);   // B10：换根时悬挂的循环会话也收（cancelCycle 已含在 mruClear）
       invalidateSymbolIndex();   // B25：换根＝索引整本失效（旧根模块全是死链）
+      // B78：model 台账同清——旧根 model（uri＝path 命名）在新根全是死内容，留着还会被同 rel 的
+      //  新格命中复用（拿旧根 buffer 当新根文件＝比 undo 丢失更坏的假脸）。格已随 suspendClosed
+      //  全关（owns=false ⛔ 连带销——这里点名清）。
+      void loadMonaco().then((m) => { for (const mm of m.editor.getModels()) mm.dispose(); });
       a.addPanel({ id: 'welcome', component: 'welcome', title: t('欢迎') });
     }
     setSrcOverride(null);

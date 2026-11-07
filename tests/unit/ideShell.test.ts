@@ -2391,3 +2391,31 @@ describe('UI 拉齐批 B8c：齿轮「管理」菜单', () => {
     expect(shell, 'onClose 收枪').toContain('onClose={() => setGearMenu(null)}');
   });
 });
+
+/** UI 拉齐批 B78：model 台账——干净关 tab 重开 Ctrl+Z 还回得去（VS Code 语义：model 不随 tab
+ *  销毁，undo 栈挂 model 上）。旧形 create(host,{value})＝owns model〔Monaco 源码 _ownsModel→
+ *  dispose 链〕，关格销 model＝undo 随毁。判据：uri 按 path 命名＋getModel 命中复用＋内容≠盘版
+ *  跟盘校正＋create 传 model（⛔ value/language）＋换根整清。 */
+describe('UI 拉齐批 B78：model 台账（关 tab ⛔ 销 undo——干净关重开 Ctrl+Z 回得去）', () => {
+  const shell = read('src/app/IdeShell.tsx');
+  it('建格：uri 按 path 命名＋getModel 命中复用／未命中 createModel 带 uri', () => {
+    expect(shell, 'uri 按 path 命名').toContain('const uri = monaco.Uri.file(path);');
+    expect(shell, '先查台账').toContain('monaco.editor.getModel(uri)');
+    expect(shell, '未命中＝createModel 带 uri（⛔ create(host,{value}) 内部建——owns model 关格即销）')
+      .toContain('monaco.editor.createModel(body, langOf(path), uri)');
+  });
+  it('命中但内容≠盘版＝setValue 跟盘（关期间外部改盘／脏关弃 buffer——undo 重置＝弃语义正解）', () => {
+    expect(shell).toContain('if (textModel.getValue() !== body) textModel.setValue(body);');
+  });
+  it('create 传 model（owns=false ⇒ 关格 ed.dispose() ⛔ 连带销）；⛔ 再传 value/language', () => {
+    const createBlock = shell.slice(shell.indexOf('monaco.editor.createModel(body'), shell.indexOf('monaco.editor.createModel(body') + 600);
+    expect(createBlock, 'create 收 model').toContain('monaco.editor.create(host, {\n        model: textModel,');
+    expect(createBlock, '⛔ 再传 value（撞 model 主权）').not.toContain('value: body');
+    expect(createBlock, '⛔ 再传 language（model 自带）').not.toContain('language: langOf(path)');
+  });
+  it('换根整清：applyRootSwap 点名 dispose 全部 model（旧根死内容 ⛔ 被同 rel 新格命中复用）', () => {
+    const swapBlock = shell.slice(shell.indexOf('invalidateSymbolIndex();'), shell.indexOf('invalidateSymbolIndex();') + 900);
+    expect(swapBlock, '换根清台账在场').toContain('for (const mm of m.editor.getModels()) mm.dispose();');
+    expect(swapBlock, '走 loadMonaco 既载（⛔ 第二份装载）').toContain('void loadMonaco().then((m) => {');
+  });
+});
