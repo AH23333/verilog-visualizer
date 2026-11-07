@@ -41,6 +41,8 @@ import { writeJournalEntry, clearJournalEntry, takeRestore, journalRootOf, setJo
 import { readViewState, writeViewState } from './viewStateMemory';
 // B81：树展开记忆的清档臂（「折叠全部」＝用户明确全收——纯逻辑住 treeOpenMemory.ts）。
 import { clearTreeOpenBooks } from './treeOpenMemory';
+// B82：工作台开合态记忆（侧栏/底面板/节——纯逻辑住 chromeMemory.ts，⛔ 壳里再写档判据）。
+import { readChromeMemory, writeChromeMemory } from './chromeMemory';
 // B77：设置族（editor.*/files.* 顶层键）——名册/读写/运行档/纯算子住 editorSettings.ts（⛔ 壳里再写判据）。
 import { editorSettingsCurrent, setEditorSettingsCurrent, subscribeEditorSettings, readEditorSettings, guessIndentation, trailingWhitespaceLines } from './editorSettings';
 // UI 拉齐批 B6a：大纲解析（B18 转到符号的 provider 数据源同一颗——⛔ 第二份正则）。
@@ -1503,7 +1505,8 @@ export default function IdeShell() {
   const quickDirty = useRef(true);
   const [sideErr, setSideErr] = useState<string | null>(null);
   // 侧栏显隐（活动栏「资源管理器」那颗点开/收起——VS Code 点同一颗图标折叠侧栏）。
-  const [sideOpen, setSideOpen] = useState(true);
+  // B82：开合态记忆（chromeMemory——读档铺初值；用户收掉的重开别再弹出来）。
+  const [sideOpen, setSideOpen] = useState(() => readChromeMemory().sideOpen ?? true);
   // 侧栏宽度可拖（夹紧 170–480）＋localStorage 记住（UI 临时态）；默认 300＝VS Code 持久化缺省（layout.ts:2879）。
   const [sideWidth, setSideWidth] = useState(300);
   // 批次 C1：侧栏视图档位（'explorer'＝工程文件／'search'＝全文搜索）——档位记 localStorage
@@ -1656,7 +1659,7 @@ export default function IdeShell() {
   }, [api]);
   // R382：底面板（问题/输出）显隐＋高度——开合四路同一颗 panelOpen（活动栏「面板」钮／「查看」
   // 菜单「切换问题面板」／命令面板 view.panel／Ctrl+J 全局键位）；高度可拖 100–400（见 resizer）。
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(() => readChromeMemory().panelOpen ?? true);   // B82：开合态记忆（sideOpen 同族）
   // P5-7 打磨：默认 200→260（真机验收①读数：200px 下终端只有 8 行〔15px 行高＋tab/term 两杠〕——
   //  终端主力 panel 的默认可用行数太薄；260px≈12 行。夹紧域/记忆/可拖原样，⛔ 为用户改语义）。
   const [panelHeight, setPanelHeight] = useState(260);
@@ -1909,8 +1912,14 @@ export default function IdeShell() {
   // 三节可折叠（VS Code 侧栏 section 形——节头点击折叠/展开）。R387 起三节：'u'＝资源管理器（全量
   // 文件树，**缺省展开**＝仿装扩展后的缺省视图）、'src'＝编译源码、'doc'＝沙盒文档。
   // B6a 起第四节 'ol'＝大纲（活动源码格的 Verilog 模块清单——缺省展开，收放进同一颗 secOpen）。
-  const [secOpen, setSecOpen] = useState({ u: true, src: true, doc: true, ol: true });
+  const [secOpen, setSecOpen] = useState(() => {
+    // B82：开合态记忆（sideOpen/panelOpen 同族——读档铺初值，缺键＝全真缺省）。
+    const s = readChromeMemory().secOpen;
+    return { u: s?.u ?? true, src: s?.src ?? true, doc: s?.doc ?? true, ol: s?.ol ?? true };
+  });
   const allOpen = secOpen.u && secOpen.src && secOpen.doc && secOpen.ol;
+  // B82：三族开合账同拍写档（一颗键一趟 IPC——⛔ 各 setter 处手写）。
+  useEffect(() => { writeChromeMemory({ sideOpen, panelOpen, secOpen }); }, [sideOpen, panelOpen, secOpen]);
   // 「全部折叠/展开」＝节开合＋树本体 remount（key=treeEpoch 换代＝整颗重挂回缺省开合；
   // 4-① 后三节统一树 openByDefault 恒 false＝全收）。旧台账族（openDirs/recordToggle/initialOpenState
   // 重放）随懒加载换代整族退役——统一树的开合态自持在 arborist store（重挂缓存不动、不重拉）。
