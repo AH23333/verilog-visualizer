@@ -3601,6 +3601,34 @@
         std::fs::remove_dir_all(&root).ok();
     }
 
+    /// C6（红队 2026-11-07 穿透⑥）读面整合钉：倒填日期档（2099＝红队伪档正脸）整档拒上桌
+    /// （lines 空＋integrity.futureDated）；今天档里被改一字的行＝bad ⛔ 上桌（链断后行连坐）。
+    /// 反向自证：read_audit 摘掉 verify_day＝伪造档照单念＝本格红。
+    #[test]
+    fn read_audit_flags_forged_and_future_dated_books() {
+        let root = std::env::temp_dir().join(format!("vv-mcp-c6-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        handle_line(&root, r#"{"id":1,"tool":"sys.listTools"}"#, &mut fake(true));   // 今天留一笔真签
+        // 倒填日期档：形状合法的伪行（红队那条 echo 的形状）
+        std::fs::create_dir_all(root.join(".vv").join("audit")).unwrap();
+        std::fs::write(root.join(".vv").join("audit").join("trace-2099-01-01.jsonl"),
+            "{\"ts\":\"2099-01-01T00:00:00Z\",\"traceId\":\"deadbeee\",\"tool\":\"sys.selfCheck\",\"ref\":\"sys.selfCheck\",\"subject\":\"agent\",\"channel\":\"mcp\",\"verdict\":\"auto\",\"ms\":0.1,\"argsDigest\":\"\",\"configHash\":\"0000000000000000\",\"note\":\"forged\"}\n").unwrap();
+        let f: Value = serde_json::from_str(&handle_line(&root, r#"{"id":2,"tool":"sys.readAudit","args":{"date":"2099-01-01"}}"#, &mut fake(true))).unwrap();
+        assert_eq!(f["ok"], json!(true));
+        assert_eq!(f["result"]["integrity"]["futureDated"], json!(true), "倒填日期要举旗: {f}");
+        assert!(f["result"]["lines"].as_array().unwrap().is_empty(), "伪档行⛔ 上桌: {f}");
+        assert!(!serde_json::to_string(&f["result"]).unwrap().contains("forged"), "伪件内容⛔ 进回包: {f}");
+        // 今天档改一字（verdict auto→denied）⇒ 链断＝bad ⛔ 上桌
+        let today_file = root.join(".vv").join("audit").join(format!("trace-{}.jsonl", audit::today()));
+        let raw = std::fs::read_to_string(&today_file).unwrap();
+        let tampered = raw.replacen("\"verdict\":\"auto\"", "\"verdict\":\"denied\"", 1);
+        std::fs::write(&today_file, tampered).unwrap();
+        let t: Value = serde_json::from_str(&handle_line(&root, r#"{"id":3,"tool":"sys.readAudit"}"#, &mut fake(true))).unwrap();
+        assert!(t["result"]["integrity"]["bad"].as_u64().unwrap() >= 1, "篡改行要现形: {t}");
+        assert!(t["result"]["lines"].as_array().unwrap().iter().all(|l| l["tool"] != json!("sys.listTools")), "被改的那行⛔ 上桌: {t}");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
     #[test]
     fn read_audit_honours_the_date_it_is_given() {
         // R198 抓的是**吞实参**那一族：旧版这颗连 `date` 都没读——agent 传 2020-01-02 却拿到**今天**的账，
@@ -3976,6 +4004,9 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
     fn real_pipe_answers_the_first_two_agent_shots() {
         // #152 结案证据：agent 进门的头两枪（sys.listTools 看册、sys.selfCheck 问闸）走**真命名管道**
         // ——FFI＋byte 分帧＋注册表分发＋账，整条线一次走通（假宿主档量不到这段）。
+        // 协调锁（2026-11-08 C8 批现读）：selfCheck 的 verdict 吃**进程级** LOST 维——与故意造丢账的
+        // `lost_lines_are_counted_not_swallowed` 同进程并行＝窗口期脏读染红（单跑绿全量红）。同族锁串行。
+        let _coord = audit::AUDIT_LOST_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let pipe = format!(r"\\.\\pipe\\vv-mcp-sc-{}", audit::trace_id());
         let root = std::env::temp_dir().join(format!("vv-sc-rp-{}", audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
@@ -4014,7 +4045,7 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         let s = ask(2, "sys.selfCheck");
         assert_eq!(s["ok"], json!(true), "第二枪 selfCheck 真管回包");
         assert_eq!(s["result"]["shell"], json!("desktop"));
-        assert_eq!(s["result"]["verdict"], json!("ready"), "第一枪已落账⇒开户在、无漂移无覆盖告警＝ready");
+        assert_eq!(s["result"]["verdict"], json!("ready"), "第一枪已落账⇒开户在、无漂移无覆盖告警＝ready；findings={}", s["result"]["findings"]);
         srv.join().unwrap();
         std::fs::remove_dir_all(&root).ok();
     }

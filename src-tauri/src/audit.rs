@@ -22,11 +22,13 @@ static LAST_ERROR: Mutex<Option<String>> = Mutex::new(None);
 
 /* ── C5（红队 2026-11-07 穿透⑤）：活档句柄护账 ─────────────────────────────────
  * 旧形＝逐枪 open-append-close＋std 缺省 share（读/写/删三位全让）⇒ 已批 sys.exec 一把
- * `del /Q .vv\audit\trace-*.jsonl` 整本账没了（del 那枪自己的新账把档又建回来＝看着像没事），
- * `echo 假行>>` 也照进。修：**当日档由本进程持有打开且 share 只放行读**（FILE_SHARE_READ——
- * 写/删两位缺席 ⇒ 别人 del＝Access Denied、echo >>＝开不了写）；账本体照写（走自己这颗句柄），
- * 读面（sys.readAudit 那一族）读＝放行。生产持柄表按 (root, day) 收、会话内⛔ 释放
- * （跨天轮换后旧日档同护——柄数＝天数×工程数，可忽略）。
+ * `del /Q .vv\audit\trace-*.jsonl` 整本账没了（del 那枪自己的新账把档又建回来＝看着像没事）。
+ * 修：**当日档由本进程持有打开且 share＝读/写让、删⛔ 让**（FILE_SHARE_READ|WRITE，⛔ DELETE）——
+ * 别人 del/rename＝Access Denied；账本体照写（走自己这颗句柄），读面（sys.readAudit）照通。
+ * ⚠ 为什么写位也让（2026-11-08 全量跑现读）：share 只放行读的话，**第二具壳/第二个窗口**在同一工程
+ *   上的账全会开不了档（os error 32）＝丢账维报丢——护账护出丢账是本末倒置。append 造假那半不归
+ *   share 管＝归 C6 的 MAC 链识别（伪造行进 legacy/bad 类，见下面那段；防删＝这颗闸的本职）。
+ * 生产持柄表按 (root, day) 收、会话内⛔ 释放（跨天轮换后旧日档同护——柄数＝天数×工程数，可忽略）。
  * cfg(test) 每枪同旗**瞬开瞬关**（⛔ 持柄——测试根的 remove_dir_all 清不动＝TEMP 积尸）；
  * 行为钉＝下面那颗 cfg(windows) 格直打 `open_guarded_append`，真机钉＝红队探针 ④ 删账腿。
  * posix 无 share 旗＝护账这半是 Windows 专能（在案：posix 回到逐枪开直写）。
@@ -36,8 +38,9 @@ static LAST_ERROR: Mutex<Option<String>> = Mutex::new(None);
 #[cfg(windows)]
 fn open_guarded_append(path: &Path) -> std::io::Result<fs::File> {
     use std::os::windows::fs::OpenOptionsExt;
-    // share_mode(1)＝FILE_SHARE_READ：写/删两位不给 ⇒ 这把柄活着时，del/rename/append-open 全被 OS 拒
-    OpenOptions::new().create(true).append(true).share_mode(1).open(path)
+    // share_mode(3)＝READ|WRITE 让、DELETE ⛔ 让：这把柄活着时 del/rename 被 OS 拒；
+    // 写位让＝第二个窗口/壳在同一工程上的账照进（防 append 造假归 C6 的 MAC 链，⛔ 这颗闸管）。
+    OpenOptions::new().create(true).append(true).share_mode(3).open(path)
 }
 
 /// posix 无 share 旗——照直开（护账那半在 Windows；语义差在案）。
@@ -46,10 +49,170 @@ fn open_guarded_append(path: &Path) -> std::io::Result<fs::File> {
     OpenOptions::new().create(true).append(true).open(path)
 }
 
-/// 生产持柄表（(root, day) → 活档）。⛔ cfg(test)——测试里持柄＝测试根清不掉。
+/// 生产持柄表（(root, day) → （活档， 链尾 mac））。⛔ cfg(test)——测试里持柄＝测试根清不掉。
 #[cfg(not(test))]
-static LIVE: Mutex<std::collections::BTreeMap<(std::path::PathBuf, String), fs::File>> =
+static LIVE: Mutex<std::collections::BTreeMap<(std::path::PathBuf, String), (fs::File, String)>> =
     Mutex::new(std::collections::BTreeMap::new());
+
+/* ── C6（红队 2026-11-07 穿透⑥）：账行 MAC 链——伪造/删改的事后可识别 ─────────────
+ * 威胁模型照实：agent 拿着已批 sys.exec 在同用户上下文里什么都能跑——同主体任意执行面前
+ * 纯软件账⛔ 可能「防」，只能「识别＋抬门槛」。设计边界说在前：
+ *   ① 钥匙在**工程外**（%APPDATA%/verilog-visualizer/audit-mac.key，首用自造 32 字节
+ *     BCrypt 随机）⇒ `del .vv\audit\*` 那族工程内动作够不着它；够得着它的（读钥匙重签
+ *     整本账）＝同主体天花板，在案⛔ 吹防得住。
+ *   ② 每行 `mac`＝HMAC-SHA256(key, prev_mac ‖ 本行去 mac 的规范化串) 前 16 hex——行内改字、
+ *     抽行、换序、往**签过名的档**里续伪造签名行 ⇒ readAudit 的 integrity 里现形
+ *     （verified/legacy/bad 三分；bad 行⛔ 进 lines＝账本⛔ 照单念伪件，盘上原档还在＝取证照留）。
+ *   ③ 倒填日期（档名日 > 今天）＝整档 bad（红队那颗 2099 伪档的正脸）。
+ *   ④ unsigned 行＝legacy 类照服务但标出——扩展壳还没签（两壳同批归前端线）与升级前旧账都在
+ *     这类；残余面照实：**过去日期＋全 unsigned** 的伪造档、以及经写位让续进**活档**的 unsigned
+ *     行（share 让写＝多窗口同工程的命）仍混得进 legacy——封死它要两壳同签＋续行强制签（移交在案）。
+ *     mac 是第 11 颗字段（字段名册两壳对账会先在扩展壳那侧红＝合同信号）。
+ * HMAC 造法＝RFC 2104 套 sha2（sha2 已是直依＝user.* 脚本指纹那家；⛔ 手写 hash 本体；
+ * RFC 4231 标准向量在测试里钉着）。
+ */
+
+/// RFC 2104 HMAC-SHA256（key 超 64 字节先折 sha256——RFC 原文那一支）。
+fn hmac_sha256_hex(key: &[u8], msg: &[u8]) -> String {
+    use sha2::Digest as _;
+    let mut k = [0u8; 64];
+    if key.len() > 64 {
+        let d = sha2::Sha256::digest(key);
+        k[..32].copy_from_slice(&d);
+    } else {
+        k[..key.len()].copy_from_slice(key);
+    }
+    let mut ipad = [0x36u8; 64];
+    let mut opad = [0x5cu8; 64];
+    for i in 0..64 {
+        ipad[i] ^= k[i];
+        opad[i] ^= k[i];
+    }
+    let mut inner = sha2::Sha256::new();
+    inner.update(ipad);
+    inner.update(msg);
+    let ih = inner.finalize();
+    let mut outer = sha2::Sha256::new();
+    outer.update(opad);
+    outer.update(ih);
+    format!("{:x}", outer.finalize())
+}
+
+/// 32 字节真随机（钥匙首造用）。Windows＝BCryptGenRandom（系统 RNG）；posix＝/dev/urandom。
+fn random_32() -> Option<Vec<u8>> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
+        let mut buf = vec![0u8; 32];
+        // hAlgorithm＝null＋SYSTEM_PREFERRED＝系统默认 RNG；NTSTATUS 0＝成功
+        let st = unsafe { BCryptGenRandom(std::ptr::null_mut(), buf.as_mut_ptr(), 32, BCRYPT_USE_SYSTEM_PREFERRED_RNG) };
+        if st == 0 { Some(buf) } else { None }
+    }
+    #[cfg(not(windows))]
+    {
+        fs::read("/dev/urandom").ok().filter(|b| b.len() >= 32).map(|b| b[..32].to_vec())
+    }
+}
+
+/// MAC 钥匙的唯一来路（**工程外**——⛔ 进工程目录＝agent 的工程内动作就够得着它）。
+/// `VV_AUDIT_MAC_KEY`＝部署/测试的覆盖口。解不出/造不出＝本进程走 unsigned（eprintln 一声，⛔ 静默降级）。
+static MAC_KEY: std::sync::OnceLock<Option<Vec<u8>>> = std::sync::OnceLock::new();
+fn mac_key() -> Option<&'static [u8]> {
+    MAC_KEY
+        .get_or_init(|| {
+            let path = std::env::var_os("VV_AUDIT_MAC_KEY").map(std::path::PathBuf::from).or_else(|| {
+                std::env::var_os("APPDATA").map(|a| std::path::PathBuf::from(a).join("verilog-visualizer").join("audit-mac.key"))
+            });
+            let Some(p) = path else { return None };
+            if let Ok(b) = fs::read(&p) {
+                if b.len() >= 32 {
+                    return Some(b[..32].to_vec());
+                }
+            }
+            let fresh = random_32()?;
+            if let Some(parent) = p.parent() {
+                fs::create_dir_all(parent).ok()?;
+            }
+            match fs::write(&p, &fresh) {
+                Ok(()) => Some(fresh),
+                Err(e) => {
+                    eprintln!("[vv-audit] MAC 钥匙落盘失败（{}: {e}）——本会话账行走 unsigned", p.display());
+                    None
+                }
+            }
+        })
+        .as_deref()
+}
+
+/// 一颗档的链尾 mac（末行带 mac＝它；末行 unsigned 或档不在＝空串＝链从这重起）。
+fn last_signed_mac_of(path: &Path) -> String {
+    let Ok(raw) = fs::read_to_string(path) else { return String::new() };
+    for l in raw.lines().rev() {
+        if l.trim().is_empty() {
+            continue;
+        }
+        return serde_json::from_str::<Value>(l).ok()
+            .and_then(|v| v.get("mac").and_then(|m| m.as_str()).map(|s| s.to_string()))
+            .unwrap_or_default();
+    }
+    String::new()
+}
+
+/// 给一颗账行签名（在 `log_digest` 里收）。canonical＝去 mac 前的 serde 紧凑串（字母序＝读侧重算同形）。
+fn sign_line(key: &[u8], prev: &str, line: &Value) -> String {
+    hmac_sha256_hex(key, format!("{prev}{}", line).as_bytes())[..16].to_string()
+}
+
+/// readAudit 的完整性判（C6 的读面）：三分 verified/legacy/bad＋整档倒填日期判 bad。
+/// 交回（能上桌的行, 完整性读数）；bad 行⛔ 进 lines（⛔ 照单念伪件）。钥匙缺席＝签名行按 legacy 服务
+/// 且 `keyPresent:false`（⛔ 冤枉——钥匙丢过的机器上旧账全判 bad 是把事故报成攻击）。
+pub fn verify_day(raw: &str, day: &str) -> (Vec<Value>, Value) {
+    let key = mac_key();
+    let future = day > today().as_str();
+    let mut prev = String::new();
+    let (mut verified, mut legacy, mut bad) = (0usize, 0usize, 0usize);
+    let mut first_bad: Option<usize> = None;
+    let mut served: Vec<Value> = Vec::new();
+    for (i, l) in raw.lines().filter(|l| !l.trim().is_empty()).enumerate() {
+        let Ok(mut v) = serde_json::from_str::<Value>(l) else {
+            bad += 1;
+            if first_bad.is_none() { first_bad = Some(i); }
+            continue;
+        };
+        if future {
+            bad += 1;
+            if first_bad.is_none() { first_bad = Some(i); }
+            continue;
+        }
+        let Some(mac) = v.get("mac").and_then(|m| m.as_str()).map(|s| s.to_string()) else {
+            legacy += 1;
+            served.push(v);
+            continue;
+        };
+        let Some(k) = key else {
+            legacy += 1;
+            served.push(v);
+            continue;
+        };
+        if let Some(o) = v.as_object_mut() {
+            o.remove("mac");
+        }
+        let expect = sign_line(k, &prev, &v);
+        if expect == mac {
+            verified += 1;
+            prev = mac;
+            served.push(v);
+        } else {
+            bad += 1;
+            if first_bad.is_none() { first_bad = Some(i); }
+        }
+    }
+    (served, json!({
+        "mode": "hmac-sha256-chain", "keyPresent": key.is_some(),
+        "verified": verified, "legacy": legacy, "bad": bad, "rejected": bad,
+        "firstBadLine": first_bad, "futureDated": future,
+    }))
+}
 
 /// 台账移交⑤起：selfCheck 的 verdict 也吃 `lost>0` 这一维 ⇒ 原本"差值自治"的计数器变成跨格共享状态。
 /// 同 user_tools::TEST_COORD／term::TERM_TEST_COORD 一族：全进程协调锁（进格先取，锁序恒定协调锁→业务锁），
@@ -207,7 +370,7 @@ pub fn log_ref(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u128,
 #[allow(clippy::too_many_arguments)]
 pub fn log_digest(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u128, trace: &str, digest: &str, note: Option<&str>, subject: &str, channel: &str) {
     let (ts, day) = now_iso();
-    let line = json!({
+    let mut line = json!({
         "ts": ts, "traceId": trace, "tool": tool, "ref": ref_name,
         "subject": subject, "channel": channel, "verdict": verdict,
         "ms": ms as f64 / 1000.0, "argsDigest": digest,
@@ -221,13 +384,14 @@ pub fn log_digest(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u1
     }
     let path = dir.join(format!("trace-{day}.jsonl"));
     // C5：开档走守旗那一路（`open_guarded_append` 头上那段）——生产持柄复用，测试瞬开瞬关。
+    // C6：能签就签（mac 字段）；**写成才推进链尾**——写失败而 prev 先走＝下一行链断成冤案。
     #[cfg(not(test))]
     {
         let mut live = LIVE.lock().unwrap_or_else(|p| p.into_inner());
         let key = (root.to_path_buf(), day.clone());
         if !live.contains_key(&key) {
             match open_guarded_append(&path) {
-                Ok(fresh) => { live.insert(key.clone(), fresh); }
+                Ok(fresh) => { live.insert(key.clone(), (fresh, last_signed_mac_of(&path))); }
                 Err(e) => {
                     note_lost(&format!("开不了 {}: {e}", path.display()));
                     eprintln!("[vv-audit] 写不进 {}: {e}", path.display());
@@ -235,12 +399,26 @@ pub fn log_digest(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u1
                 }
             }
         }
-        let f = live.get_mut(&key).expect("刚插过必在");
+        let (f, prev) = live.get_mut(&key).expect("刚插过必在");
+        let new_mac = mac_key().map(|k| {
+            let m = sign_line(k, prev, &line);
+            line["mac"] = json!(m.clone());
+            m
+        });
         if let Err(e) = writeln!(f, "{line}") {
             note_lost(&format!("写不进 {}: {e}", path.display()));
             eprintln!("[vv-audit] 这行写失败（{e}）: {line}");
+        } else if let Some(m) = new_mac {
+            *prev = m;
         }
         return;
+    }
+    #[cfg(test)]
+    {
+        if let Some(k) = mac_key() {
+            let m = sign_line(k, &last_signed_mac_of(&path), &line);
+            line["mac"] = json!(m);
+        }
     }
     #[cfg(test)]
     match open_guarded_append(&path) {
@@ -397,9 +575,10 @@ mod tests {
         assert!(arm.contains("note_lost"), "写行那支只 eprintln⛔ 记 lost");
     }
 
-    /// C5（红队 2026-11-07 穿透⑤）守旗行为钉：持有期间别人 append（echo >> 的形状）＝拒、
-    /// 删（del 的形状）＝拒、读（sys.readAudit 的形状）＝通；自己的柄照写；放柄后清理照通。
-    /// 反向自证：`share_mode` 那行摘掉（回 std 缺省三让）＝前三格全翻盘＝本格红。
+    /// C5（红队 2026-11-07 穿透⑤）守旗行为钉：持有期间删（del 的形状）＝拒、改名＝拒、
+    /// 读（sys.readAudit 的形状）＝通、**别人 append 也通**（写位让＝第二个窗口/壳在同一工程上的账照进——
+    /// append 造假归 C6 的 MAC 链识别，⛔ 这颗闸管）；自己的柄照写；放柄后清理照通。
+    /// 反向自证：`share_mode` 那行摘掉（回 std 缺省三让）＝删/改两格翻盘＝本格红。
     #[cfg(windows)]
     #[test]
     fn live_trace_file_is_share_guarded_while_held() {
@@ -409,13 +588,61 @@ mod tests {
         let p = dir.join("trace-2000-01-01.jsonl");
         fs::write(&p, "l1\n").unwrap();
         let mut held = open_guarded_append(&p).expect("守旗开档要开得起");
-        assert!(OpenOptions::new().append(true).open(&p).is_err(), "持有期间别人开写（echo >> 的形状）要拒");
         assert!(fs::remove_file(&p).is_err(), "持有期间删（del 的形状）要拒");
+        assert!(fs::rename(&p, dir.join("moved.jsonl")).is_err(), "持有期间改名（挪走账档的形状）要拒");
         assert_eq!(fs::read_to_string(&p).unwrap(), "l1\n", "读面（sys.readAudit 那族）不能被连坐");
+        // 写位让（2026-11-08 全量跑现读定案）：⛔ 让＝第二具壳/窗口在同工程的账全丢＝护账护出丢账
+        let mut other = OpenOptions::new().append(true).open(&p).expect("别家写（多实例同工程）要通——append 造假归 MAC 链管");
+        writeln!(other, "l-other").unwrap();
+        drop(other);
         writeln!(held, "l2").expect("自己的柄照写");
         drop(held);
-        assert_eq!(fs::read_to_string(&p).unwrap(), "l1\nl2\n", "落盘内容两行的序");
+        assert_eq!(fs::read_to_string(&p).unwrap(), "l1\nl-other\nl2\n", "两家字节都全、序照真");
         assert!(fs::remove_file(&p).is_ok(), "放柄后清理要通（⛔ 积尸）");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// C6：HMAC 造法对公开向量钉（RFC 4231 TC1/TC2——TC2 的真值经 node crypto＋.NET 双参照核对
+    /// ＝a0f14ba0…（⛔ 凭记忆背向量：背错过一次 5bdcc146，那对的是别颗文档的格）。
+    #[test]
+    fn hmac_sha256_matches_rfc4231_vectors() {
+        assert!(hmac_sha256_hex(&[0x0bu8; 20], b"Hi There").starts_with("b0344c61d8db3853"), "RFC 4231 TC1");
+        assert!(hmac_sha256_hex(b"Jefe", b"what do ya want for nothing").starts_with("a0f14ba018012b76"), "RFC 4231 TC2");
+    }
+
+    /// C6 整链格：真钥匙真写两行 ⇒ 全 verified 上桌；改早行一个字 ⇒ **链断**（那行与后行全 bad、
+    /// 全⛔ 上桌——抽改早行会断链正是这颗链的存在理由）；续一行伪造 mac ⇒ 单行 bad；
+    /// 倒填日期档（2099＝红队那颗正脸）⇒ 整档 bad。
+    /// 反向自证：verify_day 摘掉重算照单全收＝tamper 那两案全 legacy＝本格红。
+    #[test]
+    fn mac_chain_detects_tamper_forgery_and_future_dated_books() {
+        let root = std::env::temp_dir().join(format!("vv-mac-{}", trace_id()));
+        log(&root, "fs.readSource", "auto", 10, "cafe0002", &json!({}), None, "desktop", "ui");
+        log(&root, "fs.readSource", "auto", 11, "cafe0003", &json!({}), None, "desktop", "ui");
+        let day = today();
+        let path = root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"));
+        let raw = fs::read_to_string(&path).expect("账行没落盘");
+        assert!(raw.contains("\"mac\":"), "钥匙在场的机器上账行要签名（⛔ 静默降级）");
+        let (served, integ) = verify_day(&raw, &day);
+        assert_eq!(integ["verified"], json!(2), "两行真签全过：{integ}");
+        assert_eq!(served.len(), 2);
+        assert_eq!(integ["futureDated"], json!(false));
+        // 改早行一个字 ⇒ 链断：两行全 bad、全⛔ 上桌
+        let tampered = raw.replacen("\"verdict\":\"auto\"", "\"verdict\":\"denied\"", 1);
+        let (served2, integ2) = verify_day(&tampered, &day);
+        assert_eq!(integ2["bad"], json!(2), "改早行＝链断，后行也坐不住：{integ2}");
+        assert!(served2.is_empty(), "bad 行⛔ 上桌");
+        // 续一行伪造 mac（编不出真 mac）⇒ 单行 bad，前两行照过
+        let mut forged = raw.clone();
+        forged.push_str("{\"ts\":\"2026-11-08T00:00:00Z\",\"traceId\":\"deadbeee\",\"tool\":\"sys.selfCheck\",\"ref\":\"sys.selfCheck\",\"subject\":\"agent\",\"channel\":\"mcp\",\"verdict\":\"auto\",\"ms\":0.1,\"argsDigest\":\"\",\"configHash\":\"0000000000000000\",\"note\":\"forged\",\"mac\":\"0000000000000000\"}\n");
+        let (served3, integ3) = verify_day(&forged, &day);
+        assert_eq!(integ3["verified"], json!(2), "真签的照过：{integ3}");
+        assert_eq!(integ3["bad"], json!(1), "伪造签名行要现形：{integ3}");
+        assert!(served3.iter().all(|l| l.get("note").and_then(|n| n.as_str()) != Some("forged")), "伪件⛔ 上桌");
+        // 倒填日期档＝整档 bad（不管行长什么样）
+        let (_s4, integ4) = verify_day(&raw, "2099-01-01");
+        assert_eq!(integ4["futureDated"], json!(true));
+        assert_eq!(integ4["bad"], json!(2), "倒填日期＝整档拒：{integ4}");
         let _ = fs::remove_dir_all(&root);
     }
 }

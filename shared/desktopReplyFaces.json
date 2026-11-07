@@ -39,10 +39,11 @@
         "date",
         "exists",
         "file",
+        "integrity",
         "lines",
         "total"
       ],
-      "note": "读当日账；空工程＝exists:false 那一支也要有全部声明键"
+      "note": "读当日账；空工程＝exists:false 那一支也要有全部声明键；2026-11-08 C6 起带 integrity（verified/legacy/bad 三分＋倒填日期旗——bad 行⛔ 进 lines）"
     },
     {
       "id": "sys.describeTool",
@@ -1303,9 +1304,16 @@
           "name": "faceprobe",
           "title": "成对尺探针",
           "version": "v1.0.0",
-          "inputSchema": { "type": "object" },
+          "inputSchema": {
+            "type": "object"
+          },
           "returns": "{v:number}",
-          "selfTest": { "input": {}, "expectShape": { "v": 0 } }
+          "selfTest": {
+            "input": {},
+            "expectShape": {
+              "v": 0
+            }
+          }
         }
       },
       "extPair": true,
@@ -1326,7 +1334,9 @@
     {
       "id": "user.runTool",
       "how": "bridge",
-      "args": { "tool": "user.faceprobe" },
+      "args": {
+        "tool": "user.faceprobe"
+      },
       "seedUserTools": [
         {
           "name": "faceprobe",
@@ -1337,12 +1347,21 @@
             "name": "faceprobe",
             "title": "成对尺探针",
             "version": "v1.0.0",
-            "inputSchema": { "type": "object" },
+            "inputSchema": {
+              "type": "object"
+            },
             "returns": "{v:number}",
-            "selfTest": { "input": {}, "expectShape": { "v": 0 } }
+            "selfTest": {
+              "input": {},
+              "expectShape": {
+                "v": 0
+              }
+            }
           },
           "source": "project",
-          "versions": ["v1.0.0"]
+          "versions": [
+            "v1.0.0"
+          ]
         }
       ],
       "extPair": true,
@@ -1380,13 +1399,31 @@
     {
       "id": "user.rollbackTool",
       "how": "bridge",
-      "args": { "name": "user.faceprobe", "to": "v1.0.0" },
+      "args": {
+        "name": "user.faceprobe",
+        "to": "v1.0.0"
+      },
       "seed": [
-        { "rel": ".vv/tools/faceprobe/v1.0.0/tool.mjs", "text": "export function run(){ return { v: 1 }; }" },
-        { "rel": ".vv/tools/faceprobe/v1.0.0/tool.json", "text": "{\"name\":\"faceprobe\",\"title\":\"成对尺探针\",\"version\":\"v1.0.0\",\"inputSchema\":{\"type\":\"object\"},\"returns\":\"{v:number}\",\"selfTest\":{\"input\":{},\"expectShape\":{\"v\":0}}}" },
-        { "rel": ".vv/tools/faceprobe/v1.1.0/tool.mjs", "text": "export function run(){ return { v: 2 }; }" },
-        { "rel": ".vv/tools/faceprobe/v1.1.0/tool.json", "text": "{\"name\":\"faceprobe\",\"title\":\"成对尺探针\",\"version\":\"v1.1.0\",\"inputSchema\":{\"type\":\"object\"},\"returns\":\"{v:number}\",\"selfTest\":{\"input\":{},\"expectShape\":{\"v\":0}}}" },
-        { "rel": ".vv/tools/faceprobe/current", "text": "v1.1.0" }
+        {
+          "rel": ".vv/tools/faceprobe/v1.0.0/tool.mjs",
+          "text": "export function run(){ return { v: 1 }; }"
+        },
+        {
+          "rel": ".vv/tools/faceprobe/v1.0.0/tool.json",
+          "text": "{\"name\":\"faceprobe\",\"title\":\"成对尺探针\",\"version\":\"v1.0.0\",\"inputSchema\":{\"type\":\"object\"},\"returns\":\"{v:number}\",\"selfTest\":{\"input\":{},\"expectShape\":{\"v\":0}}}"
+        },
+        {
+          "rel": ".vv/tools/faceprobe/v1.1.0/tool.mjs",
+          "text": "export function run(){ return { v: 2 }; }"
+        },
+        {
+          "rel": ".vv/tools/faceprobe/v1.1.0/tool.json",
+          "text": "{\"name\":\"faceprobe\",\"title\":\"成对尺探针\",\"version\":\"v1.1.0\",\"inputSchema\":{\"type\":\"object\"},\"returns\":\"{v:number}\",\"selfTest\":{\"input\":{},\"expectShape\":{\"v\":0}}}"
+        },
+        {
+          "rel": ".vv/tools/faceprobe/current",
+          "text": "v1.1.0"
+        }
       ],
       "seedUserTools": [
         {
@@ -1398,12 +1435,22 @@
             "name": "faceprobe",
             "title": "成对尺探针",
             "version": "v1.1.0",
-            "inputSchema": { "type": "object" },
+            "inputSchema": {
+              "type": "object"
+            },
             "returns": "{v:number}",
-            "selfTest": { "input": {}, "expectShape": { "v": 0 } }
+            "selfTest": {
+              "input": {},
+              "expectShape": {
+                "v": 0
+              }
+            }
           },
           "source": "project",
-          "versions": ["v1.0.0", "v1.1.0"]
+          "versions": [
+            "v1.0.0",
+            "v1.1.0"
+          ]
         }
       ],
       "extPair": true,
@@ -1422,11 +1469,22 @@
     {
       "id": "user.uninstallTool",
       "how": "bridge",
-      "args": { "name": "user.faceprobe" },
+      "args": {
+        "name": "user.faceprobe"
+      },
       "seed": [
-        { "rel": ".vv/tools/faceprobe/v1.0.0/tool.mjs", "text": "export function run(){ return { v: 1 }; }" },
-        { "rel": ".vv/tools/faceprobe/v1.0.0/tool.json", "text": "{\"name\":\"faceprobe\",\"title\":\"成对尺探针\",\"version\":\"v1.0.0\",\"inputSchema\":{\"type\":\"object\"},\"returns\":\"{v:number}\",\"selfTest\":{\"input\":{},\"expectShape\":{\"v\":0}}}" },
-        { "rel": ".vv/tools/faceprobe/current", "text": "v1.0.0" }
+        {
+          "rel": ".vv/tools/faceprobe/v1.0.0/tool.mjs",
+          "text": "export function run(){ return { v: 1 }; }"
+        },
+        {
+          "rel": ".vv/tools/faceprobe/v1.0.0/tool.json",
+          "text": "{\"name\":\"faceprobe\",\"title\":\"成对尺探针\",\"version\":\"v1.0.0\",\"inputSchema\":{\"type\":\"object\"},\"returns\":\"{v:number}\",\"selfTest\":{\"input\":{},\"expectShape\":{\"v\":0}}}"
+        },
+        {
+          "rel": ".vv/tools/faceprobe/current",
+          "text": "v1.0.0"
+        }
       ],
       "seedUserTools": [
         {
@@ -1438,12 +1496,21 @@
             "name": "faceprobe",
             "title": "成对尺探针",
             "version": "v1.0.0",
-            "inputSchema": { "type": "object" },
+            "inputSchema": {
+              "type": "object"
+            },
             "returns": "{v:number}",
-            "selfTest": { "input": {}, "expectShape": { "v": 0 } }
+            "selfTest": {
+              "input": {},
+              "expectShape": {
+                "v": 0
+              }
+            }
           },
           "source": "project",
-          "versions": ["v1.0.0"]
+          "versions": [
+            "v1.0.0"
+          ]
         }
       ],
       "extPair": true,
@@ -1480,6 +1547,13 @@
         "contractMcpTools"
       ],
       "why": "两颗都是桌面专属的一维（哪具壳／漂移第二向），契约⛔ 声明＝本档点名；⛔ 拿这一行当「桌面可以多交」的通例"
+    },
+    {
+      "id": "sys.readAudit",
+      "keys": [
+        "integrity"
+      ],
+      "why": "C6（2026-11-08）审计完整性维——verified/legacy/bad 三分＋倒填日期旗；契约⛔ 声明＝本档点名（bad 行不进 lines＝账本不照单念伪件）"
     }
   ],
   "diverge": []

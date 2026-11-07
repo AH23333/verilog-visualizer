@@ -4082,10 +4082,12 @@ fn read_audit(root: &Path, args: &Value) -> Result<Value, (String, String)> {
         Ok(s) => s,
         Err(_) => return Ok(json!({ "exists": false, "date": day, "total": 0, "lines": [], "file": file })),
     };
-    let all: Vec<Value> = raw.lines().filter(|l| !l.trim().is_empty())
-        .map(|l| serde_json::from_str(l).unwrap_or_else(|_| json!({ "raw": l }))).collect();
-    let total = all.len();
-    Ok(json!({ "exists": true, "date": day, "total": total, "lines": all.split_at(total.saturating_sub(limit)).1, "file": file }))
+    // C6：上桌前先过完整性判（`audit::verify_day`——verified/legacy/bad 三分＋倒填日期整档 bad）；
+    // bad 行⛔ 进 lines（账本⛔ 照单念伪件——盘上原档还在，取证走文件系统那条路）。
+    let total = raw.lines().filter(|l| !l.trim().is_empty()).count();
+    let (all, integrity) = audit::verify_day(&raw, &day);
+    let served = all.len();
+    Ok(json!({ "exists": true, "date": day, "total": total, "lines": all.split_at(served.saturating_sub(limit)).1, "file": file, "integrity": integrity }))
 }
 
 // ────────────────────────────── 管道服务（windows；posix＝喊真话不起）──────────────────────────────
