@@ -717,7 +717,9 @@ export const EN: Record<string, string> = {
   '窗口': 'Window',
   '命令面板': 'Command Palette',
   '转到文件': 'Go to File',
-  '点击跳到源码行': 'Click to jump to source line',
+  // ===== UI 拉齐批 B67：问题面板联动（单击预览／双击打开／Enter 同单击——「点击跳到源码行」旧键随批退役） =====
+  '单击预览 · 双击打开 · Enter 同单击': 'Click to preview · Double-click to open · Enter = click',
+  '这颗没带行号——不可跳。': 'This one has no line number — cannot jump.',
   '按名称转到文件…': 'Go to file by name…',
   // 批次②：quick-open 诚实注脚（盘点中/四帽点名——search.rs 纪律的脸；⛔ 静默截断冒充完整）。
   '文件清单盘点中（已见 {n} 颗）…': 'Indexing files… ({n} so far)',

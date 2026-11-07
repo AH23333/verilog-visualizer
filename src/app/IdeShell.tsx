@@ -2127,8 +2127,9 @@ export default function IdeShell() {
       else if (d.kind === 'doc') openDoc(d.path, d.name);
       else if (d.kind === 'src') {
         // B66：带 column 的来件（peek 跳转）走 jumpToHit 主人（行跳＋列补枪同一颗）；⛔ 裸 openSource 丢列。
+        // B67：preview 旗透传（问题面板单击＝预览、双击＝正式——openSource 预览格决策同一颗）。
         if (d.column !== undefined) jumpToHit(d.path, d.line ?? 1, d.column);
-        else openSource(d.path, d.line);
+        else openSource(d.path, d.line, { preview: d.preview });
       }
       else openWelcome();
     });

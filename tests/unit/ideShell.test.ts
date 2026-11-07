@@ -1196,10 +1196,10 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
 
   it('⑫j R377 ideBus 第四档 kind:\'src\'＋IdeShell openSource 主人（侧栏与总线同一颗）', () => {
     const bus = read('src/app/ideBus.ts');
-    expect(bus, '第四档形状（R384 扩 line／B66 扩 column）').toContain("{ kind: 'src'; path: string; name?: string; line?: number; column?: number }")
+    expect(bus, '第四档形状（R384 扩 line／B66 扩 column／B67 扩 preview）').toContain("{ kind: 'src'; path: string; name?: string; line?: number; column?: number; preview?: boolean }")
     expect(bus, '档数注随行（三档→四档）').toContain('四档');
     expect(shellCode, '订阅分流补 src 档（IdeShell 收端）——R384 起 line 透传／B66 起 column 走 jumpToHit').toContain("if (d.column !== undefined) jumpToHit(d.path, d.line ?? 1, d.column);");
-    expect(shellCode, '无 column＝裸 openSource（旧路原样）').toContain('else openSource(d.path, d.line);');
+    expect(shellCode, '无 column＝openSource（B67 起透传 preview 旗）').toContain('else openSource(d.path, d.line, { preview: d.preview });');
     expect(shellCode, 'openSource 主人在场（H 刀格 id 逻辑的收口）——R384 起带 line 参、B32 起带预览旗').toContain('const openSource = (path: string, line?: number, opts?: { preview?: boolean })');
     expect(shellCode, '去重按 params.path 认格（R370 逻辑原样——⛔ 只认面板 id）').toContain("(p.params as { path?: string } | undefined)?.path === path");
     // 侧栏激活委派同一颗（⛔ 两处各写格 id/去重＝迟早漂成两种开格）——onActivate 的 src 分支只余一行委派。
@@ -1407,7 +1407,7 @@ describe('R384／#202：问题行点击跳源码行（VS Code Problems 交互）
     expect(shellL, 'openSource 带 line 参（B32 起带预览旗）').toContain('const openSource = (path: string, line?: number, opts?: { preview?: boolean })');
     expect(shellL, '已有格＝updateParameters({ path, line })').toContain('existing.api.updateParameters({ path, line })');
     expect(shellL, '新格 params 带 line').toContain('...(line === undefined ? {} : { line })');
-    expect(shellL, '总线分流透传 line').toContain('openSource(d.path, d.line)');
+    expect(shellL, '总线分流透传 line（B67 起带 preview 旗）').toContain('openSource(d.path, d.line, { preview: d.preview })');
   });
   it('⑯b SourcePanel reveal：params.line 变化→revealLineInCenter；编辑器未就绪＝挂起兑现', () => {
     expect(shellL, 'revealLineInCenter 在场').toContain('revealLineInCenter');

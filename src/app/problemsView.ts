@@ -76,6 +76,27 @@ export function countBySeverity(rows: readonly PanelRow[]): { errors: number; wa
   return { errors, warnings };
 }
 
+/* ── B67：两族源 → 行/计数的统一入口（问题面板联动父会话第四件——状态栏与面板**同一颗**，
+ *  ⛔ 两处各折一遍〔StatusBar.countSeverities 旧痛：两处各算一遍就等着打架〕） ── */
+
+/** config 源行的最小结构面（⛔ import configProblems——结构对齐靠钉，两家消费方本来就在手）。 */
+export interface ConfigRowLike { path: string; line: number | null; message: string; error: boolean }
+/** 编译留档窄化行的最小结构面（BottomPanel.narrowProblems 的产出形）。 */
+export interface CompileRowLike { fileName: string; line: number | null; message: string; severity: 'error' | 'warning' }
+
+/** 两族源 → 统一行（config 在前〔既有纪律〕；error 布尔 ⇄ severity 词的折法只此一份）。 */
+export function buildPanelRows(cfgRows: readonly ConfigRowLike[], compileRows: readonly CompileRowLike[]): PanelRow[] {
+  return [
+    ...cfgRows.map((c): PanelRow => ({ path: c.path, line: c.line, message: c.message, severity: c.error ? 'error' : 'warning', source: 'config' })),
+    ...compileRows.map((p): PanelRow => ({ path: p.fileName, line: p.line, message: p.message, severity: p.severity, source: 'log' })),
+  ];
+}
+
+/** 状态栏与面板同一颗计数（＝buildPanelRows 后 countBySeverity——折法改了只漂一处）。 */
+export function countProblemsFrom(cfgRows: readonly ConfigRowLike[], compileRows: readonly CompileRowLike[]): { errors: number; warnings: number } {
+  return countBySeverity(buildPanelRows(cfgRows, compileRows));
+}
+
 /* ── B41：分组模态（VS Code Problems 的 Group by Severity 面） ── */
 
 /** 分组模态（'file'＝按文件〔缺省〕／'severity'＝按严重度）。 */

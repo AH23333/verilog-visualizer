@@ -15,8 +15,9 @@ import { bridgeCompileLogSnapshot, type CompileLogSnapshot } from '../lib/host/d
 import { currentFocusCursor, currentFocusLanguage, currentFocusTabSize, currentFocusInsertSpaces, currentFocusEol, currentFocusSelectionLength, subscribeFocus } from './workbenchFocus';
 import { gotoLineInteractive } from './gotoLine';
 import { langLabel, pickLanguageInteractive, pickTabSizeInteractive, pickEolInteractive } from './editorPrefs';
-import { snapshotConfigProblems, subscribeConfigProblems, type ConfigProblemRow } from './configProblems';
-import { narrowProblems, type PanelProblem } from './BottomPanel';
+import { snapshotConfigProblems, subscribeConfigProblems } from './configProblems';
+import { narrowProblems } from './BottomPanel';
+import { countProblemsFrom } from './problemsView';   // B67：与面板同一颗折法与计数（⛔ 本地再养一份）
 import {
   subscribeNoticeHistory, getNoticeHistory, unseenNoticeCount,
   markNoticesSeen, clearAllNotices,
@@ -44,17 +45,11 @@ export function StatusCursor() {
   );
 }
 
-/** 错误/警告分账（纯函数——配置行按 error 布尔、留档行按 severity，两源同尺合计）。 */
-export function countSeverities(cfgRows: readonly ConfigProblemRow[], compileRows: readonly PanelProblem[]): { errors: number; warnings: number } {
-  let errors = 0, warnings = 0;
-  for (const r of cfgRows) { if (r.error) errors += 1; else warnings += 1; }
-  for (const p of compileRows) { if (p.severity === 'error') errors += 1; else warnings += 1; }
-  return { errors, warnings };
-}
-
 /** B2a：问题计数读数（VS Code 左簇）——两源同 BottomPanel 那颗徽章的真源（配置活账 store＋
  *  编译留档桥），⛔ 第三套读数。刷新拍：活账订阅＋挂载读档＋vv-compile-done 窗口事件。
- *  留档读不出＝整颗降级「—」（⛔ 拿半源合计冒充全量——少报比报错更骗人；title 说破哪条腿）。 */
+ *  留档读不出＝整颗降级「—」（⛔ 拿半源合计冒充全量——少报比报错更骗人；title 说破哪条腿）。
+ *  B67：折法与计数走 problemsView 的 countProblemsFrom（与面板**同一颗**——本地 countSeverities
+ *  退役〔两处各算一遍就等着打架，父会话第四件点名〕）。 */
 export function StatusProblems({ onOpen }: { onOpen: () => void }) {
   const [, bump] = useReducer((n: number) => n + 1, 0);
   const [snap, setSnap] = useState<CompileLogSnapshot | null>(null);
@@ -71,7 +66,7 @@ export function StatusProblems({ onOpen }: { onOpen: () => void }) {
     window.addEventListener('vv-compile-done', refresh);
     return () => { live = false; window.removeEventListener('vv-compile-done', refresh); };
   }, []);
-  const counts = countSeverities(snapshotConfigProblems(), narrowProblems(snap?.problems ?? []));
+  const counts = countProblemsFrom(snapshotConfigProblems(), narrowProblems(snap?.problems ?? []));
   return (
     <button type="button" className="ide-status-item" data-workbench-status-problems
       title={readErr ? t('编译留档读不出：{e}', { e: readErr }) : t('问题（点击打开问题面板）')}

@@ -1,12 +1,12 @@
 /**
  * UI 拉齐批 B2a 闸：状态栏问题计数读数（点击＝开底面板问题 tab）——
- *  ① countSeverities 纯函数（配置行 error 布尔＋留档行 severity，两源同尺合计）；
+ *  ① 同源计数（B67 起＝problemsView 的 countProblemsFrom——与面板同一颗折法〔本地 countSeverities 退役〕）；
  *  ② 接线源码钉（StatusProblems 锚进 IdeShell 左簇／两源真读／降级「—」／BottomPanel 受控 tab）。
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { countSeverities } from '../../src/app/StatusBar';
+import { countProblemsFrom } from '../../src/app/problemsView';
 
 const REPO = join(__dirname, '..', '..');
 const read = (p: string): string => {
@@ -17,7 +17,7 @@ const read = (p: string): string => {
 const stripComments = (src: string): string => src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 
 describe('UI 拉齐批 B2a：状态栏问题计数（点击开问题面板）', () => {
-  // ── ① countSeverities 纯函数 ──
+  // ── ① 同源计数（B67：countProblemsFrom——与面板同一颗折法） ──
   it('分账：配置行按 error 布尔、留档行按 severity，两源合计', () => {
     const cfg = [
       { path: 'a.json', line: 1, message: 'x', error: true },
@@ -28,10 +28,15 @@ describe('UI 拉齐批 B2a：状态栏问题计数（点击开问题面板）', 
       { fileName: 'top.v', line: null, message: 'm2', severity: 'warning' as const },
       { fileName: 'lib.v', line: 9, message: 'm3', severity: 'warning' as const },
     ];
-    expect(countSeverities(cfg, cp)).toEqual({ errors: 2, warnings: 3 });
+    expect(countProblemsFrom(cfg, cp)).toEqual({ errors: 2, warnings: 3 });
   });
   it('空两源＝双零（不是缺席——VS Code 栏上恒在）', () => {
-    expect(countSeverities([], [])).toEqual({ errors: 0, warnings: 0 });
+    expect(countProblemsFrom([], [])).toEqual({ errors: 0, warnings: 0 });
+  });
+  it('B67：StatusBar 走同源入口（本地 countSeverities 已退役——两处各算必打架）', () => {
+    const sb = read('src/app/StatusBar.tsx');
+    expect(sb).toContain('countProblemsFrom(snapshotConfigProblems(), narrowProblems(snap?.problems ?? []))');
+    expect(sb.includes('export function countSeverities'), '本地 countSeverities 回潮').toBe(false);
   });
 
   // ── ② 接线源码钉 ──

@@ -35,8 +35,8 @@ import { subscribeNoticeHistory } from './noticeService';
 import { snapshotConfigProblems, subscribeConfigProblems, type ConfigProblemRow } from './configProblems';   // R417·源②：配置档告警活账
 // B14：问题面板视图层真源（统一行形/过滤/分组/过滤态 store——⛔ 本组件里再养第二份判据）。
 import {
-  filterRows, groupRows, countBySeverity, snapshotProblemsView, subscribeProblemsView,
-  setProblemsQuery, toggleProblemsSeverity, toggleProblemsGroup, setProblemsGroupMode, rowClipboardText, type PanelRow,
+  filterRows, groupRows, countBySeverity, buildPanelRows, snapshotProblemsView, subscribeProblemsView,
+  setProblemsQuery, toggleProblemsSeverity, toggleProblemsGroup, setProblemsGroupMode, rowClipboardText,
 } from './problemsView';
 // B23：输出查找（命中扫描/切片/活动序号算子住 outputSearch.ts——⛔ tsx 里手写 indexOf 循环）。
 import { findHits, splitByHits, clampActiveHit, stepActiveHit } from './outputSearch';
@@ -138,11 +138,8 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
   const followTailRef = useRef(true);
 
   const problems = narrowProblems(snap?.problems ?? []);
-  // B14：两源统一行形（config 活账在前——既有纪律）；分组/过滤全吃这颗，⛔ 各画各的。
-  const allRows: PanelRow[] = [
-    ...cfgRows.map((c): PanelRow => ({ path: c.path, line: c.line, message: c.message, severity: c.error ? 'error' : 'warning', source: 'config' })),
-    ...problems.map((p): PanelRow => ({ path: p.fileName, line: p.line, message: p.message, severity: p.severity, source: 'log' })),
-  ];
+  // B67：两源统一行形走 problemsView 的 buildPanelRows（与状态栏计数同一颗折法——⛔ 这里再折一遍）。
+  const allRows = buildPanelRows(cfgRows, problems);
   const counts = countBySeverity(allRows);                       // 过滤前总数（severity 钮念的数）
   const filtered = filterRows(allRows, view.query, view.showErrors, view.showWarnings);
   const groups = groupRows(filtered, view.groupMode);            // B41：模态分流（⛔ 组件里再写 if）
@@ -379,9 +376,12 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                         {g.rows.map((r, i) => (
                           <li key={i} className="vv-bp-row" data-workbench-panel-row
                             {...(r.source === 'config' ? { 'data-workbench-panel-row-config': '' } : {})}
-                            role="button" title={t('点击跳到源码行')}
+                            role="button" tabIndex={0}
+                            title={r.line === null ? t('这颗没带行号——不可跳。') : t('单击预览 · 双击打开 · Enter 同单击')}
                             style={{ cursor: r.line === null ? 'default' : 'pointer' }}
-                            onClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line }); }}>
+                            onClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line, preview: true }); }}
+                            onDoubleClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line }); }}
+                            onKeyDown={(e) => { if (e.key === 'Enter' && r.line !== null) { e.preventDefault(); requestIdeOpen({ kind: 'src', path: r.path, line: r.line, preview: true }); } }}>
                             <span className={'codicon ' + (r.severity === 'error' ? 'codicon-error' : 'codicon-warning')} />
                             <span className="vv-bp-file">{r.line === null ? '' : `${r.line}`}</span>
                             <span className="vv-bp-msg">{r.message}</span>

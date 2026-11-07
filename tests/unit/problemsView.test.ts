@@ -84,24 +84,57 @@ describe('B14 ③：过滤态 store', () => {
 describe('B14 ④：接线源码钉', () => {
   it('BottomPanel 统一行形＋过滤件＋分组渲染', () => {
     const bp = readFile('src/app/BottomPanel.tsx');
-    expect(bp, '统一行形').toContain('const allRows: PanelRow[] = [');
+    expect(bp, '统一行形（B67 起走 problemsView 同一颗——⛔ 组件里再折一遍）').toContain('const allRows = buildPanelRows(cfgRows, problems);');
     expect(bp, '过滤框').toContain('data-workbench-problems-filter-input');
     expect(bp, 'severity 两钮').toContain("onClick={() => toggleProblemsSeverity('error')}");
     expect(bp, 'severity 两钮').toContain("onClick={() => toggleProblemsSeverity('warning')}");
     expect(bp, '组头折叠').toContain('onClick={() => toggleProblemsGroup(g.path)}');
     expect(bp, '组渲染').toContain('data-workbench-panel-group-head');
     expect(bp, '滤光诚实脸').toContain('data-workbench-panel-empty-filtered');
-    expect(bp, '行跳法保住').toContain("requestIdeOpen({ kind: 'src', path: r.path, line: r.line })");
   });
-  it('i18n 键＋样式锚', () => {
+  it('B67 联动：单击预览＋双击打开＋Enter 同单击（line null＝诚实不跳）', () => {
+    const bp = readFile('src/app/BottomPanel.tsx');
+    expect(bp, '单击＝预览').toContain("onClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line, preview: true }); }}");
+    expect(bp, '双击＝正式打开').toContain("onDoubleClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line }); }}");
+    expect(bp, 'Enter 同单击（role=button 的键盘面）').toContain("if (e.key === 'Enter' && r.line !== null)");
+    expect(bp, '无行号诚实脸').toContain("t('这颗没带行号——不可跳。')");
+    const bus = readFile('src/app/ideBus.ts');
+    expect(bus, 'src 档带 preview 旗').toContain("line?: number; column?: number; preview?: boolean }");
+    const sh = readFile('src/app/IdeShell.tsx');
+    expect(sh, '收端透传 preview').toContain('openSource(d.path, d.line, { preview: d.preview });');
+  });
+  it('i18n 键＋样式锚（B67 新键在册／「点击跳到源码行」随批退役）', () => {
     const en = readFile('src/i18n/en.ts');
-    for (const k of ['按文件或消息过滤', '错误：{n}（点击切换显隐）', '警告：{n}（点击切换显隐）', '没有匹配过滤条件的问题。']) {
+    for (const k of ['按文件或消息过滤', '错误：{n}（点击切换显隐）', '警告：{n}（点击切换显隐）', '没有匹配过滤条件的问题。', '单击预览 · 双击打开 · Enter 同单击', '这颗没带行号——不可跳。']) {
       expect(en.includes(`'${k}':`), `en.ts 键在册：${k}`).toBe(true);
     }
+    expect(en.includes("'点击跳到源码行':"), '退役键回潮').toBe(false);
     const css = readFile('src/app/ide.css');
     for (const sel of ['.vv-bp-filter-input', '.vv-bp-filter-sev-on', '.vv-bp-group-head']) {
       expect(css.includes(sel), `样式锚在册：${sel}`).toBe(true);
     }
+  });
+});
+
+describe('B67 ⑤：统一折法与计数（两源同尺——状态栏/面板同值的根）', () => {
+  it('buildPanelRows：config 在前＋error 布尔 ⇄ severity 词只此一份＋line 原样透传', async () => {
+    const { buildPanelRows } = await import('../../src/app/problemsView');
+    const rows = buildPanelRows(
+      [{ path: 'a.json', line: 4, message: 'cfg 坏', error: true }, { path: 'b.json', line: 9, message: 'cfg 警', error: false }],
+      [{ fileName: 'top.v', line: null, message: 'log 错', severity: 'error' }, { fileName: 'lib.v', line: 3, message: 'log 警', severity: 'warning' }],
+    );
+    expect(rows).toEqual([
+      { path: 'a.json', line: 4, message: 'cfg 坏', severity: 'error', source: 'config' },
+      { path: 'b.json', line: 9, message: 'cfg 警', severity: 'warning', source: 'config' },
+      { path: 'top.v', line: null, message: 'log 错', severity: 'error', source: 'log' },
+      { path: 'lib.v', line: 3, message: 'log 警', severity: 'warning', source: 'log' },
+    ]);
+  });
+  it('countProblemsFrom＝countBySeverity(buildPanelRows)（折法漂了只漂一处）', async () => {
+    const { buildPanelRows, countBySeverity, countProblemsFrom } = await import('../../src/app/problemsView');
+    const cfg = [{ path: 'a', line: 1, message: 'x', error: true }, { path: 'b', line: 2, message: 'y', error: false }];
+    const cp = [{ fileName: 't.v', line: 3, message: 'z', severity: 'warning' as const }];
+    expect(countProblemsFrom(cfg, cp)).toEqual(countBySeverity(buildPanelRows(cfg, cp)));
   });
 });
 
