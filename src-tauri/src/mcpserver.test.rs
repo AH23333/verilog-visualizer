@@ -4065,6 +4065,53 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         std::fs::remove_dir_all(&root).ok();
     }
 
+    /// RT-13（红队套件 2026-11-08）：>2MB 单行（无换行巨物）必须**诚实回话**——丢弃模回 BAD_REQUEST
+    /// （旧形 `None→return` 静默掐线＝客挂 45s 无回包/无审计，红队实证）＋管道照活（紧接一枪 ping 照回）。
+    /// 打的是生产那颗 `serve_conn` 本体（⛔ 仿写循环冒充——状态机就是修的那颗）。
+    /// 反向自证：退回 None→return＝巨物枪永远等不到回包（read 断流/超时）＝本格红。
+    #[cfg(windows)]
+    #[test]
+    fn overline_giant_gets_an_honest_rejection_and_the_pipe_survives() {
+        let pipe = format!(r"\\.\pipe\vv-mcp-ol-{}", audit::trace_id());
+        let root = std::env::temp_dir().join(format!("vv-ol-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let (r, p) = (root.clone(), pipe.clone());
+        let srv = std::thread::spawn(move || {
+            let conn = win_pipe::accept_instance(&p, 65536).expect("建测试管失败");
+            serve_conn(conn, Box::new(fake(true)), r);   // 生产本体
+        });
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        let client = win_pipe::Client::connect(&pipe).expect("活管连不上");
+        let read_reply = |client: &win_pipe::Client| -> Value {
+            let mut acc: Vec<u8> = Vec::new();
+            let mut buf = vec![0u8; 65536];
+            loop {
+                let n = client.read_message(&mut buf).expect("读回包");
+                assert!(n > 0, "管断了＝巨物枪还是被静默掐线");
+                acc.extend_from_slice(&buf[..n]);
+                if acc.contains(&b'\n') {
+                    break;
+                }
+            }
+            let line = String::from_utf8_lossy(&acc);
+            serde_json::from_str(line.trim()).expect("回包要是 JSON")
+        };
+        // 巨物枪：单行 >2MB（越 MAX_LINE×2 帽）
+        let giant = format!("{{\"id\":1,\"tool\":\"sys.ping\",\"args\":{{\"pad\":\"{}\"}}}}\n", "x".repeat(MAX_LINE * 2 + 1000));
+        client.write_message(giant.as_bytes()).unwrap();
+        let r1 = read_reply(&client);
+        assert_eq!(r1["ok"], json!(false), "巨物要拒单⛔ 静默: {r1}");
+        assert_eq!(r1["code"], json!("BAD_REQUEST"), "{r1}");
+        assert!(r1["message"].as_str().unwrap_or("").contains("超"), "拒单要说帽的事：{r1}");
+        // 管道照活：正常一枪照回（攻击后连接没死）
+        client.write_message(b"{\"id\":2,\"tool\":\"sys.ping\"}\n").unwrap();
+        let r2 = read_reply(&client);
+        assert_eq!(r2["ok"], json!(true), "巨物之后管道要活：{r2}");
+        drop(client);
+        srv.join().unwrap();
+        std::fs::remove_dir_all(&root).ok();
+    }
+
     #[cfg(windows)]
     #[test]
     fn ensure_brings_the_bridge_up_for_real() {

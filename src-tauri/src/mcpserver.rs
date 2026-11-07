@@ -4353,15 +4353,61 @@ fn serve_conn(conn: win_pipe::Pipe, mut host: Box<dyn BridgeHost + Send>, root: 
     // byte 流＋\n 分帧——缓冲/溢出掐线的形状与 mcpBridge.ts 的 data 回调逐句同形（那颗尺＝`take_lines`）。
     let mut buf = vec![0u8; 65536];
     let mut pending: Vec<u8> = Vec::new();
+    // RT-13（红队套件 2026-11-08）：没有换行的巨物＝**回拒单**而⛔ 静默掐线。旧形 `None → return`＝
+    // 客挂 45s 无回包/无审计（那颗 BAD_REQUEST 永送不出＝红队实证）。丢弃模语义：超限后只扫 \n
+    // （超限内容⛔ 进内存），见到 \n＝巨物终结＝回一颗诚实拒单＋出模——管道照活、后续枪照打。
+    let mut overline = false;
     loop {
         let n = match conn.read_message(&mut buf) {
             Ok(0) | Err(_) => return, // 客走/断流＝这实例退场（Drop 关把手；下一实例由 serve_loop 备好）
             Ok(n) => n,
         };
-        let lines = match take_lines(&mut pending, &buf[..n]) {
-            Some(l) => l,
-            None => return, // 没有换行的巨物＝流弹，掐线（扩展壳同判）
-        };
+        let mut chunk: &[u8] = &buf[..n];
+        let mut lines: Vec<String> = Vec::new();
+        // 丢弃模＋本拍越帽的出模共用这一颗判（出模＝见到 \n：回拒单、把 \n 后的尾巴还给分帧器）：
+        macro_rules! overline_out {
+            ($scan:expr) => {
+                match $scan.iter().position(|b| *b == b'\n') {
+                    Some(pos) => {
+                        let reply = json!({ "id": Value::Null, "ok": false, "code": "BAD_REQUEST", "message": format!("单行超 {MAX_LINE}B 帽（无换行巨物——超帽部分已丢弃，连接照活）") }).to_string();
+                        if conn.write_message(format!("{reply}\n").as_bytes()).is_err() {
+                            return;
+                        }
+                        overline = false;
+                        let rest = $scan[pos + 1..].to_vec();
+                        pending.clear();
+                        pending.extend_from_slice(&rest);
+                        true
+                    }
+                    None => false,
+                }
+            };
+        }
+        if overline {
+            if !overline_out!(chunk) {
+                continue; // 整拍丢（巨物还没完）
+            }
+            chunk = &[]; // 尾巴已进 pending，本拍喂空（take_lines 会把里面的完整行放出来）
+        }
+        match take_lines(&mut pending, chunk) {
+            Some(l) => lines = l,
+            None => {
+                // 本拍越帽：pending 里可能已有 \n（巨物恰好这拍收尾）——见到＝当场回拒，⛔ 再等一拍
+                if !overline_out!(pending) {
+                    overline = true;
+                    pending.clear();
+                    continue;
+                }
+                match take_lines(&mut pending, &[]) {
+                    Some(l) => lines = l,
+                    None => {
+                        overline = true;
+                        pending.clear();
+                        continue;
+                    }
+                }
+            }
+        }
         for raw in lines {
             let line = raw.trim();
             if line.is_empty() {
