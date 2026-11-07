@@ -71,6 +71,13 @@ export function sanitizeRel(name: string): string {
   // 与 Rust `api_rel` 同一条规则、同一张 `shared/pathFixtures.json` 表（两壳各跑一遍＝成对判）。
   if (!rel.trim()) throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] 路径实参整串是空白：${JSON.stringify(rel)}`, '',
     '要工程根本身没有这颗工具（点名一颗在册档名，如 top.v、tb/counter.v）；在册的名字问 res.listProject／res.listSandbox');
+  // A3（2026-11-08 红队穿透③）：段尾空格／段尾点 ⇒ 拒。Windows 规范化静默吃掉**每一段**的尾空格与尾点
+  // （`base.txt ` ≡ `base.txt`、`sub.` ≡ `sub`）：卡面念带尾名、盘上盖没尾那颗＝同名欺骗，
+  // 且这类名在 Win32 根本造不出来——放过去只剩欺骗面。⇔ 桌面 `api_rel` 同一条、同一张 `shared/pathFixtures.json`。
+  // 只拒**段尾**：段内空格是合法名（`a b.v`）；恰好一颗 `.` 豁免（`./a.v` 合法，它被规范化成空段）。
+  const tailed = rel.split('/').find((seg) => seg !== '.' && /[. ]$/.test(seg));
+  if (tailed !== undefined) throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] 路径实参有一段以空格或点结尾：${JSON.stringify(rel)}（那一「${tailed}」）`, '',
+    '去掉段尾的空格或点（Windows 会静默吃掉它们，卡面名字与落盘就不是同一颗了）；段内空格合法，如 a b.v');
   return rel;
 }
 

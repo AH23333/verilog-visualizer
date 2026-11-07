@@ -61,6 +61,11 @@ export function relOrBadArgs(raw: string, who: string): string {
   // 判据与 sanitizeRel／桌面 api_rel 同一张 `shared/pathFixtures.json` 表（rollbackFacts.test.ts 那格喂同一份）。
   if (!rel.trim()) throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${who} 收到整串空白：${JSON.stringify(rel)}`, '',
     '要工程根本身没有这颗工具（点名一颗在册档名，如 top.v、tb/counter.v）');
+  // A3（2026-11-08）：段尾空格／段尾点 ⇒ 拒（Windows 逐段规范化吃掉它们＝卡面与落盘各认各的名字）。
+  // 与 `sanitizeRel`／桌面 `api_rel` 同一张 `shared/pathFixtures.json`；只拒段尾，段内空格合法，单颗 `.` 豁免。
+  const tailed = rel.split('/').find((seg) => seg !== '.' && /[. ]$/.test(seg));
+  if (tailed !== undefined) throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${who} 收到一段以空格或点结尾：${JSON.stringify(rel)}（那一「${tailed}」）`, '',
+    '去掉段尾的空格或点（Windows 会静默吃掉它们）；段内空格合法，如 a b.v');
   return rel;
 }
 
