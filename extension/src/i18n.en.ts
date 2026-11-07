@@ -92,14 +92,14 @@ export const EN: Record<string, string> = {
   // ===== customEditors.ts =====
   '编辑电路': 'Edit circuit',
   '写全绑定失败：{err}': 'Write-all-bindings failed: {err}',
-  '复制路径': 'Copy path',
+  '复制路径': 'Copy Path',
   '绝对路径进剪贴板（幂等、无副作用）。': 'Absolute path to the clipboard (idempotent, no side effects).',
-  '新建文件': 'Create file',
+  '新建文件': 'New file',
   'kind=verilog：最小可编译模板；kind=sandbox：空画布 `{"cells":[]}` 并落「目录有部件就有表」。编辑器打开归调用方。': 'kind=verilog: minimal compilable template; kind=sandbox: empty canvas `{"cells":[]}` plus a folder binding table (folder with parts gets a table). Opening the editor is the caller\'s job.',
   '落盘目录（缺省=项目根）': 'Target folder on disk (default = project root)',
   '文件名（可含子路径；后缀自动补）': 'File name (may include a subpath; the extension is auto-appended)',
   '缺省 verilog': 'default verilog',
-  '新建文件夹': 'Create folder',
+  '新建文件夹': 'New folder',
   '段级消毒（`..` 逃逸死掉）+递归建目录（可含子路径）。': 'Segment-level sanitization (.. escapes die) + recursive folder creation (may include subpaths).',
   '可含子路径': 'May include subpaths',
   '待删除的文件/目录': 'The file/folder to delete',
@@ -391,12 +391,12 @@ export const EN: Record<string, string> = {
 
   // ===== 2026-11-04 逃生舱可见性臂（D1-改 R2：工程外操作必须让用户看见） =====
   '工程外：{path}': 'outside-project: {path}',
-  'API 工具「{id}」已在工程外执行：{path}': 'API tool "{id}" was executed outside the project: {path}',
+  'API 工具「{id}」已在工程外执行：{path}': 'API tool "{id}" ran outside the project: {path}',
   // ===== 2026-11-04 逃生舱动态审批（D1-改 R3：工程外破坏性操作逐枪要人点头） =====
   '目标在工程外（逃生舱）：{detail}': 'Target is OUTSIDE the project (escape hatch): {detail}',
 
   // ===== 2026-11-04 工程内松绑：fs.delete 快照降级弹窗句 =====
-  '快照不可用：{why}——删这颗没有回退网兜底': 'Snapshot unavailable: {why} — deleting this has no rollback net',
+  '快照不可用：{why}——删这颗没有回退网兜底': 'Snapshot unavailable: {why} — deleting this one has no rollback net',
   '删除文件/目录（进回收站）；指向被删内容的绑定/电路名单随清（G1 双路）。工程内免逐次弹窗——前提是删除前已打快照（.vv/snapshots 留版）；快照不可用（二进制/超 2MB/读不动/目录含非常规成员）降级为仍需确认。工程外走三档（ask 弹授权／auto 逐枪点头／full 免问），回包 snapshot=留版槽号。':
     'Delete a file/folder (goes to the recycle bin); bindings and circuit names pointing at it get cleaned up (G1). Inside the project there is no per-shot approval — provided a snapshot is taken first (.vv/snapshots). When the snapshot is unavailable (binary / over 2MB / unreadable / folder with non-regular members) it degrades back to per-shot confirmation. Outside the project the three tiers apply (ask = authorization prompt / auto = per-shot nod / full = no asking). The reply carries snapshot = the slot number.',
 
@@ -404,7 +404,7 @@ export const EN: Record<string, string> = {
   '本会话允许': 'Allow for this session',
   '永久允许': 'Always allow',
   'API 工具「{id}」要动工程外目标（调用方 {subject}）。{line}{desc}': 'API tool "{id}" is about to touch a target OUTSIDE the project (caller {subject}). {line}{desc}',
-  '目标在工程外（逃生舱，缺省每次询问）：{path}': 'Target is OUTSIDE the project (escape hatch, ask every time by default): {path}',
+  '目标在工程外（逃生舱，缺省每次询问）：{path}': 'Target is outside the project (escape hatch; ask every time by default): {path}',
 
   // ===== 2026-11-04 工程内松绑：fs.writeTextFile 新 description（后缀白名单摘除＋overwrite 闸摘除） =====
   '（2026-11-04 松绑后已无闸）覆写自动留版可回退；传不传都行': '(no gate since the 2026-11-04 loosening) overwriting takes a snapshot first and is recoverable; passing this flag is optional',
