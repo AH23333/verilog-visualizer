@@ -44,7 +44,8 @@ export interface Translator {
   resetRound(): void;
 }
 
-export function makeTranslator(opts?: { rootDir?: string }): Translator;
+/** makeTranslator 的旋钮：now/retryStallMs＝retry 封顶闸（块三 8951b20）的测试注口（⛔ 真等 5 分钟）。 */
+export function makeTranslator(opts?: { rootDir?: string; now?: () => number; retryStallMs?: number }): Translator;
 export const SUMMARY_CAP: number;
 export function summarizeToolInput(tool: string, input: unknown): string;
 export function tagSession(ev: SidecarAgentEvent, sessionId: string): SidecarAgentEvent & { sessionId: string };
@@ -59,7 +60,13 @@ export function pickResumeSession(
   cwd: string,
 ): { id: string; directory: string; time?: { updated?: number } } | null;
 export function parseListening(line: string): string | null;
-export function buildOpencodeConfig(opts: { cwd: string; nodeBin: string; mcpBridge: string }): Record<string, unknown>;
+/** spawn 配置形：permission 键值册（工程档合并盖内嵌）；model 仅工程档亲宣时在键；mcpServers 仅桥在场时挂。 */
+export interface OpencodeConfigShape {
+  permission: Record<string, string>;
+  model?: string;
+  mcpServers?: Record<string, unknown>;
+}
+export function buildOpencodeConfig(opts: { cwd: string; nodeBin: string; mcpBridge: string }): OpencodeConfigShape;
 export function resolveOpencodeBin(opts: { env?: NodeJS.ProcessEnv; repoRoot: string }): string;
 export const DEFAULT_MODEL: string;
 export function parseModelId(s: string): { providerID: string; modelID: string } | null;
@@ -68,6 +75,15 @@ export function resolveModel(opts?: { env?: NodeJS.ProcessEnv; argvModel?: strin
 export function parseProviderRoster(json: unknown): { models: OcModelOption[]; error: string | null };
 /** 模型族错误判定（块④）：session.error 的 name 属 Provider/Model 族 ⇒ 前端出「一键换回默认」出路钮。 */
 export function isModelErrorName(name: string): boolean;
+/** 模型族错误的整颗判（块二④ 665acae）：isModelErrorName ∨（1.19.5 真形 UnknownError＋模板前缀）。 */
+export function isModelErrorShape(name: string, message: string): boolean;
+/** abort 收尸（T5 085e952）：挂起 permission 全册 reject——「已停止」后尸卡点了＝查无此卡＝点不动盘子。 */
+export function rejectPendingPermissions(opts: {
+  post: (url: string, body?: unknown) => Promise<unknown>;
+  baseUrl: string;
+  sessionId: string;
+  pending: Set<string>;
+}): Promise<void>;
 /** 现场块总帽（块⑤ §11.2）。 */
 export const CONTEXT_BLOCK_CAP: number;
 /** 工作现场排版（块⑤）：context 对象 → { block, summary } | null（全段缺席 ⇒ null＝prompt 原文照发）。 */
