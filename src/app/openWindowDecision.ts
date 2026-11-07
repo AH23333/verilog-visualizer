@@ -105,9 +105,11 @@ export async function openProjectWindow(root?: string): Promise<OpenProjectOutco
   let decision = decideOpenWindow(modes.folder);
   let remember = false;
   if (decision === 'ask') {
+    // B75：本窗口排首（父会话新一轮第一件口径「在当前窗口打开 / 新窗口打开 / 取消」——
+    //  同窗换根已落地（swap_project_root），本窗口不再是回退脸的次选项）。
     const items: QuickPickItem[] = [
-      { id: 'newWindow', label: t('在新窗口打开'), description: t('开一扇新窗装这份工程') },
       { id: 'currentWindow', label: t('在本窗口打开'), description: t('换掉当前窗口的工程根') },
+      { id: 'newWindow', label: t('在新窗口打开'), description: t('开一扇新窗装这份工程') },
     ];
     const res = await showPickWithRemember({
       title: root ? t('打开工程') : t('打开工程文件夹'), items, rememberLabel: t('记住我的选择，不再询问'), anchor: 'open-window-mode',
