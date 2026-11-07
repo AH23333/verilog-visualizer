@@ -16,8 +16,11 @@ export default defineConfig(async ({ command }) => ({
     strictPort: true,
     // 排除 Cargo 构建产物目录：cargo 在 `pnpm app` 里持续写 src-tauri/target，
     // Windows 下链接器会锁 .exe，Vite 的 chokidar 去 watch 会 EBUSY 崩溃拖垮整个 tauri dev。
+    // 2026-11-07 第二颗同族实证：.tmpbuild 里闸门/探针落的 WebView2 档案（np-profile-* 的
+    // Network/Cookies 等锁档）让 vite  watcher 同样 EBUSY 整颗暴毙（真机闸两连炸的元凶）——
+    // .tmpbuild 是弃物目录，watch 它零收益，同例排除。
     watch: {
-      ignored: ["**/src-tauri/**"],
+      ignored: ["**/src-tauri/**", "**/.tmpbuild/**"],
     },
   },
   build: {
