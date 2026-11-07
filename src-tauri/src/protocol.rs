@@ -3042,8 +3042,9 @@ fn port_item_main(chars: &[char]) -> Option<(String, Option<(String, String)>)> 
     tail(p0, chars).map(|n| (n, None))
 }
 
-/// `parseModulePorts` 镜像：`/^\s*module\s+(\w+)\s*(?:#\s*\([^)]*\)\s*)?\(([\s\S]*?)\)\s*;/gm`
-/// （参数组**无嵌套**＝第一颗 `)`；端口段＝第一颗「`)` 后 `\s*;`」之前）。ANSI 方向切段
+/// `parseModulePorts` 镜像：`/^\s*module\s+(\w+)\s*(?:#\s*\([^)]*(?:\([^)]*\)[^)]*)*\)\s*)?(?:\(([\s\S]*?)\)\s*)?;/gm`
+/// （参数组一层内嵌＝depth 计到 2 即弃；端口括号组**可选**＝无端口模块在场零端口〔2026-11-07 对齐 TS〕；
+/// 端口段＝第一颗「`)` 后 `\s*;`」之前）。ANSI 方向切段
 /// （`\b(input|output|inout)\b` 大小写不敏感），段内逗号逐项收（项尾是名）。
 /// Map 语义＝同名后写赢；非 ANSI（头里没有方向词）⇒ 那颗模块 ports＝空（现行为如实钉）。
 pub(crate) fn parse_module_ports(src: &str) -> std::collections::HashMap<String, Vec<MainPort>> {
@@ -3079,6 +3080,13 @@ pub(crate) fn parse_module_ports(src: &str) -> std::collections::HashMap<String,
                         if closed { j = skip_js_spaces(&chars, m); ok = true; }
                     }
                     if !ok { return None; }
+                }
+                // 2026-11-07 对齐 TS（同根 P1 两壳同修）：端口括号组**可选**——无端口模块
+                // `module adder; endmodule`（合法 Verilog）旧形到这里硬要 `(`，整颗定义蒸发
+                // ⇒ validateModuleInterfaces 假阳性「模块未定义」拦死整类设计。现收零端口在场
+                // （parity 夹具现读 `"adder": []`——空端口段照样进 Map，⛔ 丢颗）。
+                if j < chars.len() && chars[j] == ';' {
+                    return Some((name, j, j, j + 1));
                 }
                 if j >= chars.len() || chars[j] != '(' { return None; }
                 let open = j + 1;
