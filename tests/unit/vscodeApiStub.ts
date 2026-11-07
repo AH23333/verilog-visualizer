@@ -444,6 +444,8 @@ export interface FakeMachine {
   openedContents: string[];
   /** #13 P3-d：showWarningMessage 的钮组台账（C1「只装卡带查看全文钮」的判据面） */
   warnItems: string[][];
+  /** b552774（审批帽 540s 格）：showWarningMessage 非模态用法的正文台账（⚠ 句面判据） */
+  warnMessages: string[];
   /** X1 钉子：workspace.fs.delete 的参数流水账（recursive/useTrash 必须对） */
   deleteCalls: Array<{ path: string; recursive?: boolean; useTrash?: boolean }>;
   /** 落盘流水（R169）：判"一次动作写了几次盘"用——`seedText` 自己也算一次，断言侧要先清或只数目标文件。 */
@@ -525,7 +527,9 @@ export function resetMachine(patch: Partial<FakeMachine> = {}) {
   Object.assign(state, patch);
   // 工作区文件夹**在盘上存在**＝假盘也该登记那颗目录（真宿主的废话，桩此前漏了：无种子的空工程
   // `stat(根)` 竟 ENOENT——2026-11-07 块一 fs.createFile 的「目标目录在场判」当场咬出这张脸）。
-  for (const f of state.workspaceFolders ?? []) {
+  // 显式类型局部：上一行 Object.assign 后 CFA 把 workspaceFolders 窄成 undefined ⇒ `?? []`＝never[]（f:never）。
+  const wf: NonNullable<FakeMachine['workspaceFolders']> = state.workspaceFolders ?? [];
+  for (const f of wf) {
     const k = key(f.uri);
     state.dirs.add(k);
     markParents(k);
