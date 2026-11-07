@@ -242,7 +242,7 @@ export function makeTranslator(opts = {}) {
       const msg = String((err.data && err.data.message) ?? err.message ?? 'session error');
       const ev2 = { type: 'error', message: `${name}: ${msg}` };
       // 块④：模型族错误打标——前端出「一键换回默认」出路钮（⛔ 只留一句错误让人自己爬出来）
-      if (isModelErrorName(name)) ev2.context = 'model';
+      if (isModelErrorShape(name, msg)) ev2.context = 'model';
       out.push(ev2);
       return out;
     }
@@ -491,6 +491,15 @@ export function parseProviderRoster(json) {
  */
 export function isModelErrorName(name) {
   return /^(Provider|Model)/.test(String(name ?? ''));
+}
+
+/** 模型族错误的**整颗判**（2026-11-07 块二④直测实锤）：opencode 1.19.5 的模型查无真形＝
+ *  `name:'UnknownError'`＋`data.message` 以它**自家模板**的固定前缀打头（`Model not found: …Did you mean:`）。
+ *  旧判 `^(Provider|Model)` 认 name——在 1.19.5 上永远认不到 ⇒ 错误原句上了屏而「换回默认」出路钮永死。
+ *  这不是 provider 自由文本：是 opencode 自己源码里那颗错误模板的拼句，认**前缀** ⛔ 认正文。 */
+export function isModelErrorShape(name, message) {
+  if (isModelErrorName(name)) return true;
+  return String(name ?? '') === 'UnknownError' && /^(Model|Provider) not found:/.test(String(message ?? ''));
 }
 
 /* ──────────────────────── 块⑤：工作现场排版（上下文注入） ────────────────────────

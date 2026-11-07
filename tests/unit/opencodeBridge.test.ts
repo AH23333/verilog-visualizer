@@ -12,7 +12,7 @@ import path from 'node:path';
 import {
   makeTranslator, summarizeToolInput, parseListening, resolveOpencodeBin, buildOpencodeConfig, tagSession,
   parseModelId, resolveModel, pickRevertUserMessage, pickResumeSession,
-  parseProviderRoster, isModelErrorName, formatContextBlock, CONTEXT_BLOCK_CAP, isProgressEvent,
+  parseProviderRoster, isModelErrorName, isModelErrorShape, formatContextBlock, CONTEXT_BLOCK_CAP, isProgressEvent,
 } from '../../sidecar/opencode-agent.mjs';
 
 const textPart = (text: string, delta?: string) => ({
@@ -458,6 +458,20 @@ describe('isModelErrorName（块④：模型族错误判定）', () => {
       type: 'session.error',
       properties: { error: { name: 'MessageAbortedError', data: { message: 'aborted' } } },
     })).toEqual([{ type: 'error', message: 'MessageAbortedError: aborted' }]);
+  });
+
+  it('isModelErrorShape：1.19.5 真形 UnknownError＋「Model not found:」前缀 ⇒ context:model（2026-11-07 块二④直测实锤）', () => {
+    // 直测抓到的线上真包：{name:'UnknownError', data:{message:'Model not found: opencode/no-such-model-zz. Did you mean: …'}}
+    expect(isModelErrorShape('UnknownError', 'Model not found: opencode/no-such-model-zz. Did you mean: gpt-5-nano?')).toBe(true);
+    expect(isModelErrorShape('UnknownError', 'Provider not found: zen')).toBe(true);
+    expect(isModelErrorShape('ModelNotFoundError', 'anything')).toBe(true);   // name 族照旧
+    expect(isModelErrorShape('UnknownError', 'connection refused')).toBe(false);   // 网络族⛔ 乱亮
+    expect(isModelErrorShape('UnknownError', 'no such model configured')).toBe(false);   // 非模板前缀的自由文本⛔ 认
+    const tr = makeTranslator();
+    expect(tr.translate({
+      type: 'session.error',
+      properties: { error: { name: 'UnknownError', data: { message: 'Model not found: opencode/zz. Did you mean: gpt-5-nano?' } } },
+    })).toEqual([{ type: 'error', message: 'UnknownError: Model not found: opencode/zz. Did you mean: gpt-5-nano?', context: 'model' }]);
   });
 });
 
