@@ -41,6 +41,7 @@ const EXEMPT: Record<string, string> = {
   'p84-find-real-gate': '真机活闸（4-④ 编辑器内查找替换·真机逐项：普通计数/跨折叠计数与折叠区替换全部/正则组回写/大小写/全词/大文件文末独苗落行/Esc 收部件回焦点——真 Ctrl+F/Ctrl+H/真折叠）：真 exe＋真 WebView2＋CDP 口＋幂等清建测试工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
   'p85-perf2-real-gate': '真机活闸（性能② 大文件与千文件工程·峰值卡顿读数：10000 行 big.v 查找 9400 计数/全折耗时/折后滚轮＋1000 文件工程懒加载树根首屏/目录连开 p50/p95/max——峰值与分布，⛔ 阈值断言）：真 exe＋真 WebView2＋CDP 口＋幂等清建测试工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
   'p86-search-perf-gate': '真机活闸（性能②补 千文件工程**搜索**·峰值卡顿读数：大命中面 FILE_CAP=200 咬帽的开枪→summary／200 组无虚拟化渲染／截断话术诚实亮／大清单分组折叠交互＋精确面对照——两段分账，⛔ 阈值断言）：真 exe＋真 WebView2＋CDP 口＋幂等清建测试工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
+  'p87-ime-real-gate': '真机活闸（中文输入与高分屏：编辑器/查找框/命令面板三处真 IME 组字→commit 上屏〔CDP imeSetComposition＋insertText——拼音零残留〕＋dpr=2/1.5 两档〔无水平溢出/关键 chrome 在窗内/codicon 矢量字体/minimap 不欠采样〕）：真 exe＋真 WebView2＋CDP 口＋幂等清建测试工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
 };
 
 describe('R292·跑批名册差集（-gate 形状的活闸要么在册、要么点名豁免）', () => {
@@ -134,6 +135,12 @@ describe('R292·跑批名册差集（-gate 形状的活闸要么在册、要么�
     expect(p86, '豁免理由说它量大命中面文件帽＝档里得真见 FILE_CAP 锚与 200 组判据').toContain('FILE_CAP=200');
     expect(p86, '豁免理由说它验截断话术＝档里得真见 truncated 锚').toContain('data-workbench-search-truncated');
     expect(p86, '豁免理由说它造千文件工程＝档里得真见 perf2-proj 种子').toContain('perf2-proj');
+    const p87 = read('p87-ime-real-gate');
+    expect(p87, '真机活闸那句"不进 run-all GATES"是它豁免的凭据').toContain('不进 run-all GATES');
+    expect(p87, '豁免理由说它走真 CDP 口＝档里得真见那口').toMatch(/--remote-debugging-port/);
+    expect(p87, '豁免理由说它走真 IME 管线＝档里得真见组字与 commit 两发').toContain('Input.imeSetComposition');
+    expect(p87, '豁免理由说它量高分屏＝档里得真见 dpr 覆盖').toContain('Emulation.setDeviceMetricsOverride');
+    expect(p87, '豁免理由说它造中文种子工程＝档里得真见 ime-proj 与中文注释').toContain('ime-proj');
   });
 
   it('④豁免名单里⛔ 有死条目（那颗档被删了／改名进了名册，豁免要一起摘）', () => {
