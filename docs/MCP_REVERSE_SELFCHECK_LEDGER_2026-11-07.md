@@ -372,3 +372,36 @@ writeCalls，副本写在副作用面凭空消失＝桩差⛔ 产品差，补记
 名册三判（新真差红／名册读数与现场分家红／差已消死条目红——只许降），自证 vv-toggle56（桌面翼改第三形⇒红点名
 名册漂移 fs.createFile.sandbox:events⇒复原绿）。
 另有 8 颗缺案＝桌面翼没跑（appendTextFile/searchProject×3/compileAndShow.missing/面闸探针×3）——Rust 线补案或答口径。
+
+## 十七、用户旅程走查（2026-11-07，调度线③）——头条是渲染面的雷，不是命令层的
+
+> 尺＝`pnpm test:journey`（双腿：CDP 渲染面探针＋journeySuite 车内驱动 19 颗命令真执行）。
+> 报告＝`.tmpbuild/journey/report.md`（报告制，⛔ 闸门——它不是测试）。
+
+### 头条发现：真宿主 workbench 渲染面在本机起不来（⛔ 产品源码缺陷——vv-studio 构建树本机状态）
+
+- 症状：raw exe 能开 `workbench.html`（readyState complete），但 **body 空、`.monaco-workbench` 120s 永不挂载、零 console 错**。
+  CDP 页清单只有 devtools 壳＋这颗空壳页。
+- 根因链（逐环实锤）：① `out/` 半编译——`workbench.desktop.main.css` **缺**（宿主日志 `ERR_FILE_NOT_FOUND`）、
+  `workbench.desktop.main.js` 只有 10KB（存根非真 bundle）→ ② `preLaunch` 增量编译判「没事」（exit 0 秒过）→
+  ③ 全量 `gulp compile` 被 **tsgo OOM** 连杀两回（16GB 机：首回 code 2、重试 SIGABRT 134）——`fatal error: out of memory`。
+- 影响面：`app:vscode`（code.bat 通道）在同一棵 out/ 上 ⇒ 本机 F5 起渲染面同样空窗；
+  `extensionTestsPath` 面（test:real／soak）**不受影响**（它不需要 workbench DOM——这也解释了为什么这颗雷能活到今日：
+  两条腿从来只走无 DOM 那条）。**传话 vv-studio 维护方**：构建树要么删 `out/` 全量重编（要更大内存的机器），要么接受现状。
+- NLS 顺带：`out/nls.messages.json` 缺（宿主日志有，非致命）。
+
+### 命令层：19/19 真执行全绿
+
+`initProject`（盘上 .vv 在场）／`compileAndShow` 244ms／`sim.togglePause`/`stepOnce`/`exportSvg`／`refreshTrees`／
+`revealProjectDir`／`duplicateFile`（盘上 `top (2).v` 在场）／`copyPath`／`revealInOS`／`togglePartRole`／`bindParts`／
+`auditBindings`／`completeBindings`／`materializeBindings`／`openBindingConfig` 611ms／`openDoc`／
+`duplicateFolder`（盘上 `demo 副本` 在场）／`auditFlush` 714ms——零报错零挂起，盘侧证据逐颗在册。
+
+### 判据教训（走查方法论自身的账）
+
+1. **车内驱动把交互枪误报成挂起**：`openExamples` 首跑吃 12s 超时红——它是 `showQuickPick` 示例卡（用户位等人），
+   ⛔ 当缺陷。交互族一律进 skipped 名册（输入框/modal/原生对话框/QuickPick），⛔ 硬等。
+2. **CDP attach 窗口期不稳**：`extensionTestsPath` 通道的 workbench.html 页出现时机漂移（30s 窗有时挂不上）——
+   渲染面修好后双腿版 probe 要加长等窗或复跑；journey-launch.mjs 双腿版留档即插即用。
+3. **渲染面的雷为什么能活到今日**：test:real/soak 不查 DOM（body 空也能全绿）——「窗口弹了」≠「窗口渲染了」，
+   以后真机类 harness 的报告要写清「DOM 挂载未验」。
