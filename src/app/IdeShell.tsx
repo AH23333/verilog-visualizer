@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps, type IDockviewPanel } from 'dockview-react';
 import 'dockview-react/dist/styles/dockview.css';
 import { useDragDropManager, useDrop } from 'react-dnd';
-import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeReadAnyText, bridgeWriteTextFile, bridgeCreateFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, bridgeCheckConfigText, bridgeChildrenOf, desktopInvoke, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
+import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeReadAnyText, bridgeWriteTextFile, bridgeCreateFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, bridgeCheckConfigText, bridgeChildrenOf, bridgeClipboardReadText, desktopInvoke, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { isReadonlyConfigDoc, isCheckableConfigDoc, notesToMarks } from '../lib/configMarks';   // R415→R416：四颗配置档的红线（判据在宿主，这里只管落点）
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import CanvasApp from '../canvas/CanvasApp';
@@ -833,6 +833,7 @@ function SourcePanel(props: IDockviewPanelProps) {
     let decoSub: { dispose(): void } | null = null;               // B68：脏差异内容订阅
     let fsOffDeco: (() => void) | null = null;                    // B68：脏差异外部变动拍退订
     let wheelOff: (() => void) | null = null;                     // B71：Ctrl+滚轮缩放监听的拆卸臂
+    let pasteKeyOff: (() => void) | null = null;                  // B79：粘贴接管 capture 键监听的拆卸臂
     void loadMonaco().then((monaco) => {
       const host = hostRef.current;
       if (!live || !host) return;
@@ -920,6 +921,34 @@ function SourcePanel(props: IDockviewPanelProps) {
       const edCreated = ed;   // const 捕获＝闭包里保住非空收窄（let 被捕获＝TS 交回 null 并集）
       ed.addCommand(monaco.KeyCode.F12, () => { void openPeekAtCursor('definition', props.api.id, edCreated, host, pathRef.current); });
       ed.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.F12, () => { void openPeekAtCursor('references', props.api.id, edCreated, host, pathRef.current); });
+      // B79：编辑器粘贴整面接管（真机取证在案——wv2 的 clipboard-read 是 **prompt 悬挂态**〔Tauri
+      //  侧没有 PermissionRequested 应答者＝readText 永不结算〕＋execCommand('paste')=false ⇒
+      //  Monaco 内建 Ctrl+V 静默什么都不粘〔复制 writeText 是 granted＝能出不能进的半面〕）。
+      //  接管形＝**host capture keydown**（⛔ addCommand 抢键：Monaco 内建 paste 的 keybinding 先
+      //  注册先服务，addCommand 同键压不住——T3 真机取证）。Ctrl/Cmd+V（Shift 同吃——本壳粘贴只有
+      //  纯文本一条链）拦下＝桥读系统剪贴板（t3 的 bridgeClipboardReadText——原生臂无权限病）＋
+      //  executeEdits 一次插入（一次 undo 单位；顺带绕开 IME commit 链的大文本逐字符慢）。
+      //  非桌面壳（浏览器/扩展宿主有自己的剪贴板链）⛔ 接管——Monaco 原链在那是通的。
+      if (isDesktopShell()) {
+        const onPasteKey = (e: KeyboardEvent): void => {
+          if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+          if (e.key !== 'v' && e.key !== 'V') return;
+          e.preventDefault();
+          e.stopPropagation();
+          void (async () => {
+            try {
+              const r = await bridgeClipboardReadText();
+              if (!r.text) return;   // 空剪贴板＝VS Code 同款 no-op（⛔ 报错脸——没东西可粘不是错）
+              const sel = edCreated.getSelection();
+              if (!sel) return;
+              edCreated.executeEdits('vvh-paste', [{ range: sel, text: r.text, forceMoveMarkers: true }]);
+              edCreated.pushUndoStop();
+            } catch (err) { showNotice(t('没能读出剪贴板：') + why(err), { severity: 'error' }); }
+          })();
+        };
+        host.addEventListener('keydown', onPasteKey, true);
+        pasteKeyOff = () => host.removeEventListener('keydown', onPasteKey, true);
+      }
       // B2b/B2c：建格铺记忆——语言覆盖（按文件）＋缩进缺省（全局），先铺后注册（臂现读 model＝读到真值）。
       const model0 = ed.getModel();
       const langOv = readLangOverride(path);
@@ -1149,7 +1178,7 @@ function SourcePanel(props: IDockviewPanelProps) {
         ed.setPosition({ lineNumber: g.line, column: g.column });
       }
     });
-    return () => { live = false; changeSub?.dispose(); markSub?.dispose(); cursorSub?.dispose(); if (markTimer) clearTimeout(markTimer); decoSub?.dispose(); fsOffDeco?.(); wheelOff?.(); if (decoTimer) clearTimeout(decoTimer); dirtyDecoRefreshRef.current = null; clearConfigProblems(path); unregisterSourceEditor(props.api.id); ed?.dispose(); editorRef.current = null; if (journalTimerRef.current) { clearTimeout(journalTimerRef.current); journalTimerRef.current = null; } if (autoSaveTimerRef.current) { clearTimeout(autoSaveTimerRef.current); autoSaveTimerRef.current = null; } const jr = journalRootOf(); if (jr && pathRef.current) clearJournalEntry(jr, pathRef.current); };   // R417：tab 关掉＝那颗的告警行随之下架（没在账上＝no-op）；B76：格关＝日记摘账（缓冲已随格没了——暴毙不走这条路，日记留得住）
+    return () => { live = false; changeSub?.dispose(); markSub?.dispose(); cursorSub?.dispose(); if (markTimer) clearTimeout(markTimer); decoSub?.dispose(); fsOffDeco?.(); wheelOff?.(); pasteKeyOff?.(); if (decoTimer) clearTimeout(decoTimer); dirtyDecoRefreshRef.current = null; clearConfigProblems(path); unregisterSourceEditor(props.api.id); ed?.dispose(); editorRef.current = null; if (journalTimerRef.current) { clearTimeout(journalTimerRef.current); journalTimerRef.current = null; } if (autoSaveTimerRef.current) { clearTimeout(autoSaveTimerRef.current); autoSaveTimerRef.current = null; } const jr = journalRootOf(); if (jr && pathRef.current) clearJournalEntry(jr, pathRef.current); };   // R417：tab 关掉＝那颗的告警行随之下架（没在账上＝no-op）；B76：格关＝日记摘账（缓冲已随格没了——暴毙不走这条路，日记留得住）
     // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [body]：path 刻意不进 deps（改名 retarget ⛔ 重挂编辑器，why 见上）
   }, [body, syncDirtyTitle]);
   // R384：问题行点击→跳源码行——params.line 一变就 reveal（编辑器没建好＝挂起，建格那刻兑现）。

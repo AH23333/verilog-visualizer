@@ -1009,6 +1009,7 @@ export const EN: Record<string, string> = {
   '操作没能做成：': 'Operation failed: ',
   '没能问到工程目录，复制不了绝对路径。': 'Could not read the project folder — the absolute path cannot be copied.',
   '没能写进剪贴板：': 'Could not write to the clipboard: ',
+  '没能读出剪贴板：': 'Could not read the clipboard: ',
   '永久删除 {name}？': 'Permanently delete {name}?',
   '删除前宿主会留一版快照档，但当前界面还没有恢复入口。': 'The host keeps a snapshot version before deleting, but this UI has no restore entry yet.',
   '文件夹会连里面的 {n} 颗文件一起删掉。删除前宿主会留一版快照档，但当前界面还没有恢复入口。': 'The folder is deleted together with the {n} file(s) inside. The host keeps a snapshot version before deleting, but this UI has no restore entry yet.',

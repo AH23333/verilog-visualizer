@@ -42,6 +42,7 @@ const EXEMPT: Record<string, string> = {
   'p85-perf2-real-gate': '真机活闸（性能② 大文件与千文件工程·峰值卡顿读数：10000 行 big.v 查找 9400 计数/全折耗时/折后滚轮＋1000 文件工程懒加载树根首屏/目录连开 p50/p95/max——峰值与分布，⛔ 阈值断言）：真 exe＋真 WebView2＋CDP 口＋幂等清建测试工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
   'p86-search-perf-gate': '真机活闸（性能②补 千文件工程**搜索**·峰值卡顿读数：大命中面 FILE_CAP=200 咬帽的开枪→summary／200 组无虚拟化渲染／截断话术诚实亮／大清单分组折叠交互＋精确面对照——两段分账，⛔ 阈值断言）：真 exe＋真 WebView2＋CDP 口＋幂等清建测试工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
   'p87-ime-real-gate': '真机活闸（中文输入与高分屏：编辑器/查找框/命令面板三处真 IME 组字→commit 上屏〔CDP imeSetComposition＋insertText——拼音零残留〕＋dpr=2/1.5 两档〔无水平溢出/关键 chrome 在窗内/codicon 矢量字体/minimap 不欠采样〕）：真 exe＋真 WebView2＋CDP 口＋幂等清建测试工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
+  'p88-typing-perf-gate': '真机活闸（打字延迟·万行 Verilog：文中连续击键/删除 ×N 每击计时＋3000 行大段**真粘贴链**〔clipboard.writeText＋Ctrl+V——B79 接管链〕＋跳行状态栏行号判据＋IME 组字拍延迟——p50/p95/max/首击，⛔ 阈值断言）：真 exe＋真 WebView2＋CDP 口＋幂等清建测试工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
 };
 
 describe('R292·跑批名册差集（-gate 形状的活闸要么在册、要么点名豁免）', () => {
@@ -141,6 +142,12 @@ describe('R292·跑批名册差集（-gate 形状的活闸要么在册、要么�
     expect(p87, '豁免理由说它走真 IME 管线＝档里得真见组字与 commit 两发').toContain('Input.imeSetComposition');
     expect(p87, '豁免理由说它量高分屏＝档里得真见 dpr 覆盖').toContain('Emulation.setDeviceMetricsOverride');
     expect(p87, '豁免理由说它造中文种子工程＝档里得真见 ime-proj 与中文注释').toContain('ime-proj');
+    const p88 = read('p88-typing-perf-gate');
+    expect(p88, '真机活闸那句"不进 run-all GATES"是它豁免的凭据').toContain('不进 run-all GATES');
+    expect(p88, '豁免理由说它走真 CDP 口＝档里得真见那口').toMatch(/--remote-debugging-port/);
+    expect(p88, '豁免理由说它走真粘贴链＝档里得真见 writeText＋Ctrl+V').toContain('navigator.clipboard.writeText');
+    expect(p88, '豁免理由说它量跳行＝档里得真见状态栏行号判据').toContain('data-workbench-status-cursor');
+    expect(p88, '豁免理由说它造万行工程＝档里得真见 typing-proj 种子').toContain('typing-proj');
   });
 
   it('④豁免名单里⛔ 有死条目（那颗档被删了／改名进了名册，豁免要一起摘）', () => {

@@ -2392,6 +2392,39 @@ describe('UI 拉齐批 B8c：齿轮「管理」菜单', () => {
   });
 });
 
+/** UI 拉齐批 B79：编辑器粘贴整面接管——真机取证〔diag⑤〕：wv2 的 clipboard-read 是 **prompt
+ *  悬挂态**（Tauri 侧没有 PermissionRequested 应答者＝Monaco readText 永不结算）＋
+ *  execCommand('paste')=false ⇒ Monaco 内建 Ctrl+V 静默什么都不粘（复制 writeText granted＝
+ *  能出不能进的半面病）。接管＝**host capture keydown**（⛔ addCommand 抢键：内建 paste 的
+ *  keybinding 先注册先服务压不住——T3 真机取证）→ bridgeClipboardReadText（t3 原生臂
+ *  无权限病）＋executeEdits 一次插入（一次 undo 单位＋绕开 IME commit 链的大文本逐字符慢）。
+ *  非桌面壳 ⛔ 接管（浏览器/扩展宿主的剪贴板链是通的）。 */
+describe('UI 拉齐批 B79：编辑器粘贴接管（wv2 readText 悬挂 ⇒ 桌面壳走桥读＋executeEdits）', () => {
+  const shell = read('src/app/IdeShell.tsx');
+  it('接管注册：isDesktopShell 闸＋**host capture keydown**（⛔ addCommand 抢键——内建 paste 的 keybinding 先注册先服务压不住，T3 真机取证）＋cleanup 摘', () => {
+    expect(shell, '桌面闸在场（非桌面 ⛔ 接管——原链在浏览器是通的）').toContain('if (isDesktopShell()) {');
+    expect(shell, 'capture 键监听挂编辑器 host').toContain("host.addEventListener('keydown', onPasteKey, true);");
+    expect(shell, '拆卸臂记账').toContain("pasteKeyOff = () => host.removeEventListener('keydown', onPasteKey, true);");
+    expect(shell, 'cleanup 摘监听').toContain('pasteKeyOff?.();');
+    const pasteBlock = shell.slice(shell.indexOf('const onPasteKey'), shell.indexOf('const onPasteKey') + 900);
+    expect(pasteBlock, 'Ctrl/Cmd 判据').toContain('if (!(e.ctrlKey || e.metaKey) || e.altKey) return;');
+    expect(pasteBlock, 'v/V 键判据（Shift 同吃——粘贴只有纯文本一条链）').toContain("if (e.key !== 'v' && e.key !== 'V') return;");
+    expect(pasteBlock, '拦下内建（preventDefault＋stopPropagation）').toContain('e.stopPropagation();');
+    expect(shell, '⛔ addCommand 抢键回潮（压不住内建 paste——真机取证）').not.toContain('monaco.KeyCode.KeyV');
+  });
+  it('粘贴臂：桥读（⛔ readText——prompt 悬挂）＋executeEdits 一次插入＋undo 一站', () => {
+    expect(shell, '桥 import 在案').toContain('bridgeClipboardReadText,');
+    expect(shell, '桥读剪贴板').toContain('const r = await bridgeClipboardReadText();');
+    expect(shell, '空剪贴板 no-op（⛔ 报错脸——没东西可粘不是错）').toContain('if (!r.text) return;');
+    expect(shell, '一次插入（选区替换＝VS Code 粘贴语义）').toContain("edCreated.executeEdits('vvh-paste', [{ range: sel, text: r.text, forceMoveMarkers: true }]);");
+    expect(shell, 'undo 一站（⛔ 逐字符碎站）').toContain('edCreated.pushUndoStop();');
+  });
+  it('拒单诚实脸＋en 键', () => {
+    expect(shell).toContain("showNotice(t('没能读出剪贴板：') + why(err), { severity: 'error' })");
+    expect(read('src/i18n/en.ts')).toContain("'没能读出剪贴板：'");
+  });
+});
+
 /** UI 拉齐批 B78：model 台账——干净关 tab 重开 Ctrl+Z 还回得去（VS Code 语义：model 不随 tab
  *  销毁，undo 栈挂 model 上）。旧形 create(host,{value})＝owns model〔Monaco 源码 _ownsModel→
  *  dispose 链〕，关格销 model＝undo 随毁。判据：uri 按 path 命名＋getModel 命中复用＋内容≠盘版
