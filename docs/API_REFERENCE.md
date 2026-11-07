@@ -29,9 +29,9 @@
 | `compile.completeBindings` | Bulk-write bindings (complete the table) | config-write | config-write | ui/mcp | — | `verilogViz.completeBindings` | 0.1.0 |
 | `compile.hierarchy` | Instance hierarchy (same owner as the tree) | read | none | mcp | — | `compile.hierarchy` | 0.4.0 |
 | `fs.appendTextFile` | Append Text | file-write | file-write | ui/mcp | **HITL** | `fs.appendTextFile` | 0.6.0 |
-| `fs.copyPath` | Copy path | read | none | ui | — | `verilogViz.copyPath` | 0.2.0 |
-| `fs.createFile` | Create file | file-write | file-write | ui/mcp | — | `verilogViz.newVerilogFile` | 0.2.0 |
-| `fs.createFolder` | Create folder | file-write | file-write | ui/mcp | — | `verilogViz.newSandboxFolder` | 0.2.0 |
+| `fs.copyPath` | Copy Path | read | none | ui | — | `verilogViz.copyPath` | 0.2.0 |
+| `fs.createFile` | New file | file-write | file-write | ui/mcp | — | `verilogViz.newVerilogFile` | 0.2.0 |
+| `fs.createFolder` | New folder | file-write | file-write | ui/mcp | — | `verilogViz.newSandboxFolder` | 0.2.0 |
 | `fs.delete` | Delete | file-write | file-write | ui/mcp | — | `verilogViz.deleteFile` | 0.2.0 |
 | `fs.duplicateFile` | Duplicate file | file-write | file-write | ui/mcp | — | `verilogViz.duplicateFile` | 0.2.0 |
 | `fs.duplicateFolder` | Copy folder | file-write | file-write | ui/mcp | — | `verilogViz.duplicateFolder` | 0.2.0 |
@@ -348,7 +348,7 @@ topModule:string, files:string[], bindingErrors:string[]
 
 ### `compile.compileAndShow` — Compile & view circuit
 
-L6: compile one compile-domain source (root-relative .v/.sv/.vh) and push the circuit to the canvas panel; omit path = active editor. Same execution body as the command-palette / editor-title button (lazy panel + closure compile + push). Idempotent (re-push overwrites); returns {via}.
+L6: compile one compile-domain source (root-relative .v/.sv/.vh) and push the circuit to the canvas panel; path required (2026-11-07 ruling ③, aligned with the desktop shell: the via:'activeEditor' branch is retired—no path, no compile; the lenient default deferred errors to an uglier place). Same execution body as the command-palette / editor-title button (lazy panel + closure compile + push; those two UI entries resolve the active editor themselves, not via this tool). Idempotent (re-push overwrites); returns {via}.
 
 ```json
 {
@@ -356,16 +356,19 @@ L6: compile one compile-domain source (root-relative .v/.sv/.vh) and push the ci
   "properties": {
     "path": {
       "type": "string",
-      "description": "root-relative .v/.sv/.vh; omit = current active text editor"
+      "description": "root-relative .v/.sv/.vh (required—to compile the canvas current document use the command palette / editor-title button)"
     }
-  }
+  },
+  "required": [
+    "path"
+  ]
 }
 ```
 
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-via:'activeEditor'|'path'
+via:'path'
 ```
 
 ### `compile.completeBindings` — Bulk-write bindings (complete the table)
@@ -456,7 +459,7 @@ Append a UTF-8 segment to the END of a Verilog source or note file (never overwr
 uri:string, bytes:number, appended:number, created:boolean, snapshot:number|null
 ```
 
-### `fs.copyPath` — Copy path
+### `fs.copyPath` — Copy Path
 
 Absolute path to the clipboard (idempotent, no side effects).
 
@@ -480,7 +483,7 @@ Absolute path to the clipboard (idempotent, no side effects).
 path:string
 ```
 
-### `fs.createFile` — Create file
+### `fs.createFile` — New file
 
 kind=verilog: minimal compilable template; kind=sandbox: empty canvas `{"cells":[]}` plus a folder binding table (folder with parts gets a table). Opening the editor is the caller's job.
 
@@ -517,7 +520,7 @@ kind=verilog: minimal compilable template; kind=sandbox: empty canvas `{"cells":
 uri:string
 ```
 
-### `fs.createFolder` — Create folder
+### `fs.createFolder` — New folder
 
 Segment-level sanitization (.. escapes die) + recursive folder creation (may include subpaths).
 
@@ -1127,7 +1130,7 @@ Read a .djs sandbox circuit as a structured graph: cells (with derived ports) / 
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-ok:true, path:string, bytes:number, cells:{id:string,type:string,celltype:string|null,bits:number,net:string|null,label:string|null,ports:{name:string,dir:'in'|'out',bits:number}[]}[], nets:{name:string,bits:number,members:{cell:string,port:string}[],drivers:{cell:string,port:string}[]}[], subcircuits:{instance:string,celltype:string,chain:string}[], unknownPorts:string[], truncated:boolean, total:number, basis:{path:string,bytes:number,parser:string}, +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
+ok:true, path:string, bytes:number, +cells:{id:string,type:string,celltype:string|null,bits:number,net:string|null,label:string|null,ports:{name:string,dir:'in'|'out',bits:number}[]}[], +nets:{name:string,bits:number,members:{cell:string,port:string}[],drivers:{cell:string,port:string}[]}[], subcircuits:{instance:string,celltype:string,chain:string}[], unknownPorts:string[], truncated:boolean, total:number, basis:{path:string,bytes:number,parser:string}, +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
 ```
 
 ### `graph.timingShape` — Timing shape approximation (NOT timing sign-off)
@@ -1183,11 +1186,14 @@ R163-C 18th method · approval receipt: a human verdict on the desktop approval 
     "approved": {
       "type": "boolean",
       "description": "true = allow this shot; false = refuse (both settle it)"
+    },
+    "choice": {
+      "type": "string",
+      "description": "Reply word for the three-choice card (session/permanent/deny — §2.3 outside-project tiers; mutually exclusive with approved)"
     }
   },
   "required": [
-    "approvalId",
-    "approved"
+    "approvalId"
   ]
 }
 ```
@@ -2053,7 +2059,7 @@ discoverTools: every registered tool's id/title/description/parameter schema/con
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,ref?:string,since?:string,returns?:string,timeoutMs?:number,maxConcurrent?:number}[], total:number, scope:string, userRegistry:{scope:string,tools:array} | apiVersion:string, surfacesGlobal:object, tools:array, total:number, scope:string
+apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,dynamicApproval?:boolean,ref?:string,since?:string,returns?:string,timeoutMs?:number,maxConcurrent?:number}[], total:number, scope:string, userRegistry:{scope:string,tools:array} | apiVersion:string, surfacesGlobal:object, tools:array, total:number, scope:string
 ```
 
 ### `sys.ping` — Liveness probe
@@ -2143,7 +2149,7 @@ Depth D2: one shot answering whether this API is usable right now, which gate is
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-apiVersion:string, schemaVersion:string|null, surfacesGlobal:Record<string,boolean>, contractTools:number, registeredTools:number, drift:{registeredOffContract:string[],pendingHandlers:string[]}, override:{present:boolean,rejects:string[],narrowed:boolean,closedSurfaces:string[],readError:string|null}, grants:{present:boolean,active:boolean,bound:Record<string,string[]>,notes:string[],readError:string|null}, audit:{ready:boolean,pending:number,date:string,exists:boolean,total:number,byVerdict:Record<string,number>,denials:{ts:string,ref:string,verdict:string,subject:string,channel:string,note:string|null,traceId:string}[],lost:number,lastError:string|null}, caller:{subject:string,surface:string,interactive:boolean}, verdict:'ready'|'attention', findings:string[], +probe:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}
+apiVersion:string, schemaVersion:string|null, surfacesGlobal:Record<string,boolean>, contractTools:number, registeredTools:number, drift:{registeredOffContract:string[],pendingHandlers:string[]}, override:{present:boolean,rejects:string[],narrowed:boolean,closedSurfaces:string[],readError:string|null}, grants:{present:boolean,active:boolean,bound:Record<string,string[]>,notes:string[],readError:string|null}, audit:{ready:boolean,pending:number,date:string,exists:boolean,total:number,byVerdict:Record<string,number>,denials:{ts:string,ref:string,verdict:string,subject:string,channel:string,note?:string|null,traceId:string}[],lost:number,lastError:string|null}, caller:{subject:string,surface:string,interactive:boolean}, verdict:'ready'|'attention', findings:string[], +probe:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}
 ```
 
 ### `user.installTool` — Install a self-built analysis tool
