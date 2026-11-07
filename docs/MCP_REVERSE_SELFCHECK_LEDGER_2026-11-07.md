@@ -709,4 +709,37 @@ desktop_replies_carry_keys／user_tools×2），摘掉本修复跑照红 4 颗�
 （C8 自注「LOST 全进程共享＝邻居染红」同族）；本修定向族 approval 11/11＋agent_oc 6/6 稳绿。
 移交 Rust 线一句：hmac 纯函数在负载下红过一次，值得查它是不是真纯（要么共享态、要么台架环境污染）。
 
+## §二十五 tsc/vitest 红逐档认领单（2026-11-08 第二批 T2）
+
+**我档已修（`ad10ad18`）**：桩 TreeItem 补 `tooltip`（userToolsView.ts:13 用在先）／userTools.test A3-b
+entry 补 `source/versions`（名册扩容夹具没跟上）／userToolsResidue 摘死 import——修后我档 tsc 零红、
+userTools 族 19/19（并发负载红＝抖动，单跑复验全绿）。**vitest 我档**：mcpBridge cancelled 那颗
+`a03221d`（他线同方子抓药，锚钉服务端实收）已修——认领复核单跑二连绿，**销账**。
+
+**他线清单（逐档逐条，照此修；本侧⛔ 越域）**：
+
+| 档 | 红 | 该改什么 |
+|---|---|---|
+| src/app/IdeShell.tsx | 9 颗（TS6133 死 import×5、TS2304 找不到 setOpenDirs/srcTree/docTree×3、treeOpen 未读） | UI 拉齐线 refactor 半途——要么把删掉的三颗声明补回，要么把消费点摘完；死 import 顺手摘。**在烧档，先收这个** |
+| tests/unit/commandRegistry.test.ts:37 | mock CommandContext 缺 `toggleTerminal`（B 批终端线把类型改成必填，mock 没跟） | mock 里补 `toggleTerminal: () => {}`（或类型面改回可选＝设计拍板） |
+| tests/unit/contextBlock.test.ts:6,16,17,22,23 | ①`@ts-expect-error` 已失效（sidecar 有 .d.mts 类型皮）②`a.block` 未窄化 null | 摘指令；`expect(a).not.toBeNull()` 后 `a!.block`（或 if 窄化） |
+| tests/unit/differentialRig.test.ts:71,109,203 | `CORPUS` 值当类型用 | 三处 `: typeof CORPUS` |
+| tests/unit/editorActions.test.ts:168 | readOptions mock 回 `renderWhitespace: boolean`，EditorOptions 已是 string 族（B47 改的源） | mock 改 `'selection'`（或 `'all'`），与 B47 的档↔Monaco 映射同口径 |
+| tests/unit/graphHierarchy.test.ts:109 | TS2362/2363/2769——it 标题单引号串里内嵌 `'/'` 把串提前掐断，`'…（' / ' 分隔…'` 被解析成字符串除法 | 标题内层引号换「/」或转义（一行的事） |
+| tests/unit/keybindingsPage.test.ts:42-44 | KeybindingRow 新增 `overridden/hasDefault/rebindable` 三键，夹具没跟 | 三行夹具各补三键（false/true/可重绑按义填） |
+| tests/unit/settingsSearch.test.ts:57,94,99,100,106 | `h.row.spec` 推成 `never`——夹具 `spec: {…} as never` 把泛型 T 锚死 | 摘 `as never`（或整列夹具显式标注 SpecRow 型），让 `spec.key` 有型可读 |
+| tests/unit/mcpServerPipe.test.ts:33,110,112／mcpServerCancel.test.ts:58／mcpServerKnobs.test.ts(未跟踪档):47 | `d` 被推出 `string \| NonSharedBuffer`——sock.on('data') 形参没标型又没 setEncoding | `sock.setEncoding('utf8')` 后按 string 处理，或形参标 `Buffer` 用 `d.indexOf(0x0a)`/`d.subarray`（Buffer 面） |
+| tests/unit/zz-hier-probe.test.ts | 套件自炸（untracked 遗留探针） | 删档或挪出 tests/unit（探针不归闸） |
+
+**vitest 余红（他线）**：
+- `selfClaims`×4＝Rust 线把 mcpserver 测试拆进 `mcpserver.test.rs` 后没回登记：`shared/selfClaims.json`
+  的 claims/exempts 里 file 还是 `mcpserver.rs`（① anchor `assert_eq!(tools.len(), 54,` 已漂到 test.rs:892；
+  ② owner desktopRegistryAssert 读到 -1＝锚文件搬家；④ exempts「R201 第 10 颗 sys.selfCheck」「TOO_LARGE 20001」
+  两颗锚同漂）。修法＝名册 file 改指 `mcpserver.test.rs`＋owner 锚同步，⛔ 改断言迁就。
+- `docPointers`④＝`failure_envelopes_pair_across_the_two_shells` 同漂（mcpserver.rs → mcpserver.test.rs）；
+  修法＝`shared/docPointers.json` 那颗指针改指新档。
+- `rollbackFacts`＋`vscodeShell R192`＝pathFixtures A3 尾空格族**合同信号**（ec2ee41 自注扩展壳那半归前端线）——
+  **不许摘**（摘＝把合同信号灭成假绿），等前端线 sanitizeRel 补段尾空格/点段判。
+- cargo 侧负载抖动（§二十四末）：Rust 线自查 hmac 纯函数那颗。
+
 
