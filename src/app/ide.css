@@ -803,6 +803,21 @@
 .ide-search-lineno { flex: none; color: var(--ide-chrome-muted); min-width: 2.5em; text-align: right; }
 .ide-search-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ide-search-text mark { background: var(--ide-list-active); color: var(--ide-chrome-fg); }
+/* ── B69：替换侧＋include/exclude＋可折叠组 ── */
+.ide-search-globs { display: flex; flex-direction: column; gap: 4px; }
+.ide-search-replace-preview {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  font-size: 11px; color: var(--ide-chrome-fg);
+  padding: 4px 6px; background: var(--ide-chrome); border: 1px solid var(--ide-border);
+}
+.ide-search-preview-gap { flex: 1; }
+.ide-search-file-fold {
+  width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; border: none; color: var(--ide-chrome-muted); cursor: pointer; padding: 0;
+}
+.ide-search-hit-row { display: flex; align-items: center; }
+.ide-search-hit-row .ide-search-hit { flex: 1; min-width: 0; }
+.ide-search-toggle:disabled { opacity: .45; cursor: default; }
 .ide-search-cut { color: var(--ide-chrome-muted); }
 
 /* ── B6a：大纲节（VS Code Outline 形——模块行 22px・图标＋名＋行号・当前模块高亮） ── */

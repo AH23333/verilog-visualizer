@@ -1,16 +1,29 @@
 import { useEffect, useRef } from 'react';
 import { t } from '../i18n';
-import { bridgeSearchInProject, type SearchOptions, type SearchReceipt } from '../lib/host/desktop';
-import { groupRows, splitHitText, truncationKey } from './searchLogic';
+import { bridgeReadAnyText, bridgeSearchInProject, bridgeReplaceInProject, bridgeWriteTextFile, type SearchOptions, type SearchReceipt } from '../lib/host/desktop';
+import { groupRows, splitHitText, truncationKey, parseGlobs, isReplaceReady, replacePreviewOf, type SearchHitDto } from './searchLogic';
+import { buildJsRe, replaceOne, pushReplaceUndo, hasReplaceUndo, undoLastReplace } from './searchReplace';
 
 /**
  * 批次 C1：侧栏「搜索」视图（VS Code 搜索面对表——输入框＋三开关＋按文件分组结果＋点行跳编辑区）。
  *
- * ⚠ 会话状态（输入/开关/回包/错误）主人住 IdeShell（SearchSession）——本视图随侧栏折叠与
+ * ⚠ 会话状态（输入/开关/回包/错误/替换区）主人住 IdeShell（SearchSession）——本视图随侧栏折叠与
  *   视图切换会**卸载重挂**，状态若存本地＝每次展开丢输入和结果（用户点名要的那条纪律）。
  * ⚠ 空查询⛔ 发枪（宿主 BAD_ARGS 拒，前端自己拦＝⛔ 拿整仓灌通道）；连开多枪按序号收口，
  *   迟到的旧回包⛔ 覆盖新结果（R415 runCheck 的 chkSeq 同款）。
  * ⚠ 开关翻动时**已有结果才重跑**（VS Code 同形）；没结果＝只记档，⛔ 替用户开一枪。
+ *
+ * B69：替换侧上岗（父会话新一轮第一件——「include/exclude glob 与 replaceInProject 接上界面」）：
+ *   · include/exclude 输入框（逗号分隔——宿主 search.rs::arg_globs 本就收〔桥原未递〕；
+ *     开合桥换签名可选键，⛔ 编形状；开枪/替换共用同一份 runStamp 快照）；
+ *   · 替换区（chevron 展开）＝替换框＋预览读数（「将替换 {n} 处，涉及 {m} 个文件」——
+ *     spots＝宿主全量命中数〔**截断时不止列出的这些**，照实挂警示行〕）＋逐处单换按钮
+ *     ＋全部替换＋撤销（一层快照台账住 searchReplace.ts）；
+ *   · **防错位闸**（isReplaceReady 同颗）：查询/三开关/include/exclude 任一动了而回包没换
+ *     ＝预览是旧账，替换禁用并照实说（⛔ 拿旧预览替新查询——「三开关真生效」的背面）；
+ *   · 单个替换＝前端现算（JS RegExp——引擎差异族照实注在 searchReplace.ts 头；先验证
+ *     〔位置文本整段命中〕再落笔，对不上照实跳过）；全部替换＝宿主一枪（替换前快照进撤销账）；
+ *   · 替换完/撤销完＝重搜一枪（结果照实刷新——剩几颗是几颗，⛔ 本地改账装新鲜）。
  */
 
 /** 搜索会话（IdeShell 持态；busy/error 都进这份账——折叠重挂后连"正在搜"都不丢）。 */
@@ -20,6 +33,19 @@ export interface SearchSession {
   receipt: SearchReceipt | null;
   error: string | null;
   busy: boolean;
+  /** B69：include/exclude globs 原文（逗号分隔——parseGlobs 同颗；⛔ 记档）。 */
+  include: string;
+  exclude: string;
+  /** B69：替换区展开（VS Code 搜索框左缘 chevron 同款）。 */
+  replaceOpen: boolean;
+  replaceText: string;
+  /** B69：折叠的文件组（⛔ 记档——重开面板全展开＝诚实缺省〔problemsView 同款纪律〕）。 */
+  collapsed: readonly string[];
+  replaceBusy: boolean;
+  /** B69：替换/撤销完那句读数（⛔ toast——面板里常驻到下枪）。 */
+  replaceNote: string | null;
+  /** B69：开枪那一刻的输入快照（替换防错位闸——动了任一而回包没换＝替换禁用）。 */
+  runStamp: { query: string; opts: SearchOptions; include: string; exclude: string } | null;
 }
 export const EMPTY_SEARCH_SESSION: SearchSession = {
   query: '',
@@ -27,6 +53,14 @@ export const EMPTY_SEARCH_SESSION: SearchSession = {
   receipt: null,
   error: null,
   busy: false,
+  include: '',
+  exclude: '',
+  replaceOpen: false,
+  replaceText: '',
+  collapsed: [],
+  replaceBusy: false,
+  replaceNote: null,
+  runStamp: null,
 };
 
 interface Props {
@@ -54,15 +88,16 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
 
   const run = (queryRaw: string, opts: SearchOptions) => {
     const query = queryRaw.trim();
-    if (!query) { onPatch({ receipt: null, error: null, busy: false }); return; }
+    if (!query) { onPatch({ receipt: null, error: null, busy: false, runStamp: null }); return; }
     const my = ++seq.current;
-    onPatch({ busy: true, error: null });
-    bridgeSearchInProject(query, opts)
+    const stamp = { query: session.query, opts, include: session.include, exclude: session.exclude };
+    onPatch({ busy: true, error: null, runStamp: stamp });
+    bridgeSearchInProject(query, { ...opts, include: parseGlobs(session.include), exclude: parseGlobs(session.exclude) })
       .then((r) => { if (seq.current === my) onPatch({ receipt: r, busy: false }); })
       .catch((e) => { if (seq.current === my) onPatch({ receipt: null, error: why(e), busy: false }); });
   };
 
-  const toggle = (key: keyof SearchOptions) => {
+  const toggle = (key: 'caseSensitive' | 'regex' | 'wholeWord') => {
     const opts = { ...session.opts, [key]: !session.opts[key] };
     onPatch({ opts });
     if (session.query.trim() && session.receipt) run(session.query, opts);
@@ -70,10 +105,79 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
 
   const rows = session.receipt ? groupRows(session.receipt) : [];
   const trunc = session.receipt ? truncationKey(session.receipt) : null;
+  const collapsed = new Set(session.collapsed);
+  const toggleFile = (file: string) => {
+    const next = new Set(collapsed);
+    if (next.has(file)) next.delete(file);
+    else next.add(file);
+    onPatch({ collapsed: [...next] });
+  };
+
+  // ── B69：替换侧 ──
+  const ready = isReplaceReady(session, session.runStamp);
+  const preview = session.receipt ? replacePreviewOf(session.receipt) : null;
+
+  /** 单个替换：前端现算（先验证〔位置文本整段命中〕再落笔——对不上照实跳过）。 */
+  const replaceOneHit = async (file: string, h: SearchHitDto) => {
+    const re = buildJsRe(session.query, session.opts);
+    if (!re) { onPatch({ replaceNote: t('正则表达式写错了——没法按它替换。') }); return; }
+    onPatch({ replaceBusy: true, replaceNote: null });
+    try {
+      const before = (await bridgeReadAnyText(file)).content;
+      const out = replaceOne(before, h.line, h.col, h.len, session.replaceText, re);
+      if (out === null) {
+        onPatch({ replaceBusy: false, replaceNote: t('{file}:{line} 那颗内容与命中对不上（扫描后动过）——跳过。', { file, line: h.line }) });
+        return;
+      }
+      await bridgeWriteTextFile(file, out, true);
+      pushReplaceUndo({ query: session.query, replacement: session.replaceText, at: Date.now(), entries: [{ path: file, before }] });
+      run(session.query, session.opts);   // 换完重搜（结果照实刷新——剩几颗是几颗，⛔ 本地改账装新鲜）
+      onPatch({ replaceBusy: false, replaceNote: t('已在 {file}:{line} 替换 1 处（可撤销）。', { file, line: h.line }) });
+    } catch (e) {
+      onPatch({ replaceBusy: false, replaceNote: t('替换没能落盘：') + why(e) });
+    }
+  };
+
+  /** 全部替换：快照进撤销账 → 宿主一枪 → 照实念回包 → 重搜。 */
+  const replaceAll = async () => {
+    const receipt = session.receipt;
+    if (!receipt) return;
+    onPatch({ replaceBusy: true, replaceNote: null });
+    const entries: { path: string; before: string }[] = [];
+    for (const f of receipt.results) {
+      try { entries.push({ path: f.file, before: (await bridgeReadAnyText(f.file)).content }); }
+      catch { /* 读不到＝诚实缺席（那文件多半也轮不到替换——快照网有它自己的账） */ }
+    }
+    try {
+      const r = await bridgeReplaceInProject(session.query, session.replaceText, {
+        ...session.opts, include: parseGlobs(session.include), exclude: parseGlobs(session.exclude),
+      });
+      pushReplaceUndo({ query: session.query, replacement: session.replaceText, at: Date.now(), entries });
+      onPatch({
+        replaceBusy: false,
+        replaceNote: t('已在 {m} 个文件替换 {n} 处（可撤销）。', { m: r.filesChanged, n: r.replacements }),
+      });
+      run(session.query, session.opts);
+    } catch (e) {
+      onPatch({ replaceBusy: false, replaceNote: t('替换没能落盘：') + why(e) });
+    }
+  };
+
+  const undoReplace = async () => {
+    await undoLastReplace();
+    run(session.query, session.opts);   // 盖回后重搜（账照实回到替换前）
+  };
 
   return (
     <div className="ide-search" data-workbench-search>
       <div className="ide-search-box">
+        {/* B69：替换区开合 chevron（VS Code 搜索框左缘同款——⛔ 恒占两行的空间浪费）。 */}
+        <button type="button" className="ide-search-toggle" data-workbench-search-replace-toggle
+          title={session.replaceOpen ? t('收起替换') : t('展开替换')} aria-label={session.replaceOpen ? t('收起替换') : t('展开替换')}
+          aria-expanded={session.replaceOpen}
+          onClick={() => onPatch({ replaceOpen: !session.replaceOpen })}>
+          <span className={'codicon ' + (session.replaceOpen ? 'codicon-chevron-down' : 'codicon-chevron-right')} />
+        </button>
         <input
           ref={inputRef}
           className="ide-search-input"
@@ -96,9 +200,52 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
             <span className="codicon codicon-whole-word" /></button>
         </div>
       </div>
+      {session.replaceOpen && (
+        <div className="ide-search-box" data-workbench-search-replace-box>
+          <input
+            className="ide-search-input"
+            data-workbench-search-replace-input
+            aria-label={t('替换为')}
+            placeholder={t('替换为')}
+            value={session.replaceText}
+            onChange={(e) => onPatch({ replaceText: e.target.value })}
+          />
+          <div className="ide-search-toggles">
+            <button type="button" className="ide-search-toggle" data-workbench-search-replace-all
+              title={t('全部替换')} aria-label={t('全部替换')}
+              disabled={!ready || session.replaceBusy || preview === null || preview.spots === 0}
+              onClick={() => void replaceAll()}>
+              <span className="codicon codicon-replace-all" /></button>
+          </div>
+        </div>
+      )}
+      {/* B69：include/exclude（逗号分隔 globs——宿主本就收〔桥原未递〕；Enter＝重跑）。 */}
+      <div className="ide-search-globs">
+        <input
+          className="ide-search-input"
+          data-workbench-search-include
+          aria-label={t('包含的文件（glob，逗号分隔）')}
+          placeholder={t('包含的文件（glob，逗号分隔）')}
+          value={session.include}
+          onChange={(e) => onPatch({ include: e.target.value })}
+          onKeyDown={(e) => { if (e.key === 'Enter' && session.query.trim() && session.receipt) run(session.query, session.opts); }}
+        />
+        <input
+          className="ide-search-input"
+          data-workbench-search-exclude
+          aria-label={t('排除的文件（glob，逗号分隔）')}
+          placeholder={t('排除的文件（glob，逗号分隔）')}
+          value={session.exclude}
+          onChange={(e) => onPatch({ exclude: e.target.value })}
+          onKeyDown={(e) => { if (e.key === 'Enter' && session.query.trim() && session.receipt) run(session.query, session.opts); }}
+        />
+      </div>
       {session.busy && <p className="ide-search-note">{t('搜索中…')}</p>}
       {session.error && (
         <p className="ide-op-error" data-workbench-search-error>{t('搜索没能跑起来：')}{session.error}</p>
+      )}
+      {session.replaceNote && (
+        <p className="ide-search-note" data-workbench-replace-note>{session.replaceNote}</p>
       )}
       {!session.busy && !session.error && session.receipt && (
         <>
@@ -119,27 +266,74 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
           {trunc === 'bytes' && (
             <p className="ide-sec-truncated" data-workbench-search-truncated>{t('工程太大——读取量到帽，只翻了 {n} 份文件（字节帽）。', { n: session.receipt.scannedFiles })}</p>
           )}
-          {rows.map((g) => (
-            <div key={g.file} className="ide-search-file" data-workbench-search-file={g.file}>
-              <div className="ide-search-file-head">
-                <span className="codicon codicon-file-code" />
-                <span className="ide-search-file-name">{g.file}</span>
-                <span className="ide-search-file-count">{t('{n} 处 · {m} 行', { n: g.hits.length, m: g.lineCount })}</span>
-              </div>
-              {g.hits.map((h, i) => (
-                <button key={`${h.line}:${h.col}:${i}`} type="button" className="ide-search-hit"
-                  data-workbench-search-hit={`${g.file}:${h.line}:${h.col}`}
-                  onClick={() => onOpenHit(g.file, h.line, h.col)}
-                  title={t('第 {n} 行，第 {c} 列', { n: h.line, c: h.col })}>
-                  <span className="ide-search-lineno">{h.line}</span>
-                  <span className="ide-search-text">
-                    {splitHitText(h).map((seg, j) => (seg.mark ? <mark key={j}>{seg.text}</mark> : <span key={j}>{seg.text}</span>))}
-                    {h.textTruncated && <span className="ide-search-cut">⋯</span>}
-                  </span>
-                </button>
-              ))}
+          {/* B69：替换预览（替换区开着＋有回包才画；闸错位＝禁用并照实说）。 */}
+          {session.replaceOpen && preview && preview.spots > 0 && (
+            <div className="ide-search-replace-preview" data-workbench-replace-preview>
+              {ready ? (
+                <>
+                  <span>{t('将替换 {n} 处，涉及 {m} 个文件', { n: preview.spots, m: preview.files })}</span>
+                  {preview.capped && (
+                    <span className="ide-sec-truncated" data-workbench-replace-capped>
+                      {t('（命中被截断——替换作用于全部 {n} 处，不止列出的这些）', { n: preview.spots })}
+                    </span>
+                  )}
+                  <span className="ide-search-preview-gap" />
+                  <button type="button" className="ide-search-toggle" data-workbench-replace-all2
+                    disabled={session.replaceBusy}
+                    onClick={() => void replaceAll()}>
+                    {session.replaceBusy ? t('替换中…') : t('全部替换')}
+                  </button>
+                  {hasReplaceUndo() && (
+                    <button type="button" className="ide-search-toggle" data-workbench-replace-undo
+                      disabled={session.replaceBusy}
+                      onClick={() => void undoReplace()}>
+                      {t('撤销')}
+                    </button>
+                  )}
+                </>
+              ) : (
+                <span data-workbench-replace-stale>{t('查询或开关已改——先重新搜索，再按它替换。')}</span>
+              )}
             </div>
-          ))}
+          )}
+          {rows.map((g) => {
+            const fileCollapsed = collapsed.has(g.file);
+            return (
+              <div key={g.file} className="ide-search-file" data-workbench-search-file={g.file}>
+                <div className="ide-search-file-head">
+                  <button type="button" className="ide-search-file-fold" data-workbench-search-fold
+                    aria-expanded={!fileCollapsed} aria-label={fileCollapsed ? t('展开 {file}', { file: g.file }) : t('折叠 {file}', { file: g.file })}
+                    onClick={() => toggleFile(g.file)}>
+                    <span className={'codicon ' + (fileCollapsed ? 'codicon-chevron-right' : 'codicon-chevron-down')} />
+                  </button>
+                  <span className="codicon codicon-file-code" />
+                  <span className="ide-search-file-name">{g.file}</span>
+                  <span className="ide-search-file-count">{t('{n} 处 · {m} 行', { n: g.hits.length, m: g.lineCount })}</span>
+                </div>
+                {!fileCollapsed && g.hits.map((h, i) => (
+                  <div key={`${h.line}:${h.col}:${i}`} className="ide-search-hit-row">
+                    <button type="button" className="ide-search-hit"
+                      data-workbench-search-hit={`${g.file}:${h.line}:${h.col}`}
+                      onClick={() => onOpenHit(g.file, h.line, h.col)}
+                      title={t('第 {n} 行，第 {c} 列', { n: h.line, c: h.col })}>
+                      <span className="ide-search-lineno">{h.line}</span>
+                      <span className="ide-search-text">
+                        {splitHitText(h).map((seg, j) => (seg.mark ? <mark key={j}>{seg.text}</mark> : <span key={j}>{seg.text}</span>))}
+                        {h.textTruncated && <span className="ide-search-cut">⋯</span>}
+                      </span>
+                    </button>
+                    {session.replaceOpen && ready && (
+                      <button type="button" className="ide-search-toggle" data-workbench-replace-one
+                        title={t('替换这一处')} aria-label={t('替换这一处')}
+                        disabled={session.replaceBusy}
+                        onClick={() => void replaceOneHit(g.file, h)}>
+                        <span className="codicon codicon-replace" /></button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            );
+          })}
         </>
       )}
     </div>

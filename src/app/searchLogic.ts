@@ -55,3 +55,32 @@ export function truncationKey(r: SearchReceiptDto): SearchTruncationKey | null {
   const k = r.truncatedReason;
   return k === 'match' || k === 'file' || k === 'scan' || k === 'bytes' ? k : null;
 }
+
+/* ── B69：替换侧的纯判据（⛔ tsx 里再算一遍）── */
+
+/** include/exclude 输入框原文 → glob 数组（逗号分隔、逐项去空白去空——VS Code 同款分隔面；
+ *  ⛔ 这里做合法性判——宿主 arg_globs 逐颗校验〔坏 glob 它拒，UI 把 why 原样上屏〕）。 */
+export function parseGlobs(text: string): string[] {
+  return text.split(',').map((s) => s.trim()).filter((s) => s !== '');
+}
+
+/** 替换预览读数（spots＝宿主全量命中数〔**不止列出 hits**——截断时照实说〕、files、capped）。 */
+export interface ReplacePreview { spots: number; files: number; capped: boolean }
+export function replacePreviewOf(r: SearchReceiptDto): ReplacePreview {
+  return { spots: r.matchCount, files: r.results.length, capped: r.truncated };
+}
+
+/** 替换防错位闸：当前输入与开枪快照逐键相等（查询/三开关/include/exclude 任一动了而回包
+ *  没换＝预览是旧账，替换禁用〔⛔ 拿旧预览替新查询——父会话「三开关真生效」的背面〕）。 */
+export function isReplaceReady(
+  current: { query: string; opts: { caseSensitive: boolean; regex: boolean; wholeWord: boolean }; include: string; exclude: string },
+  stamp: { query: string; opts: { caseSensitive: boolean; regex: boolean; wholeWord: boolean }; include: string; exclude: string } | null,
+): boolean {
+  if (stamp === null) return false;
+  return stamp.query === current.query
+    && stamp.opts.caseSensitive === current.opts.caseSensitive
+    && stamp.opts.regex === current.opts.regex
+    && stamp.opts.wholeWord === current.opts.wholeWord
+    && stamp.include === current.include
+    && stamp.exclude === current.exclude;
+}

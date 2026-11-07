@@ -1146,6 +1146,28 @@ export const EN: Record<string, string> = {
   '刷新基准': 'Refresh baseline',
   '{name} 已放弃编辑器里的改动，恢复磁盘版。': '{name}: editor changes discarded; restored the disk version.',
 
+  // ===== UI 拉齐批 B69：搜索/替换（include-exclude globs＋replaceInProject 接上界面） =====
+  '收起替换': 'Collapse replace',
+  '展开替换': 'Expand replace',
+  '替换为': 'Replace with',
+  '全部替换': 'Replace All',
+  '替换中…': 'Replacing…',
+  '包含的文件（glob，逗号分隔）': 'Files to include (glob, comma-separated)',
+  '排除的文件（glob，逗号分隔）': 'Files to exclude (glob, comma-separated)',
+  '将替换 {n} 处，涉及 {m} 个文件': 'Will replace {n} occurrence(s) across {m} file(s)',
+  '（命中被截断——替换作用于全部 {n} 处，不止列出的这些）': '(results are truncated — replace applies to all {n}, not only the listed ones)',
+  '查询或开关已改——先重新搜索，再按它替换。': 'Query or toggles changed — search again before replacing.',
+  '正则表达式写错了——没法按它替换。': 'The regular expression is invalid — cannot replace with it.',
+  '{file}:{line} 那颗内容与命中对不上（扫描后动过）——跳过。': '{file}:{line}: content no longer matches the hit (changed after scanning) — skipped.',
+  '替换没能落盘：': 'Replace failed to write: ',
+  '已在 {file}:{line} 替换 1 处（可撤销）。': 'Replaced 1 occurrence in {file}:{line} (undoable).',
+  '已在 {m} 个文件替换 {n} 处（可撤销）。': 'Replaced {n} occurrence(s) across {m} file(s) (undoable).',
+  '没有可撤销的替换。': 'Nothing to undo for replace.',
+  '已撤销：{f} 个文件盖回替换前的内容': 'Undone: restored pre-replace content in {f} file(s)',
+  '替换这一处': 'Replace this occurrence',
+  '折叠 {file}': 'Collapse {file}',
+  '展开 {file}': 'Expand {file}',
+
   // ===== UI 拉齐批 B62：输出多通道 =====
   '编译': 'Compile',
   'Agent': 'Agent',

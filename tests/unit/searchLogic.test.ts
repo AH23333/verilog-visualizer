@@ -7,7 +7,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
-  clampRange, splitHitText, groupRows, truncationKey,
+  clampRange, splitHitText, groupRows, truncationKey, parseGlobs, replacePreviewOf, isReplaceReady,
   type SearchHitDto, type SearchReceiptDto,
 } from '../../src/app/searchLogic';
 
@@ -80,5 +80,31 @@ describe('c1d 截断档位（truncationKey）', () => {
   });
   it('truncated 真但档位认不出来＝null（⛔ 编一档假脸）', () => {
     expect(truncationKey(receipt({ truncated: true, truncatedReason: 'who_knows' }))).toBeNull();
+  });
+});
+
+describe('B69 ⑤：parseGlobs／replacePreviewOf／isReplaceReady', () => {
+  it('parseGlobs：逗号分隔＋逐项去空白去空（⛔ 造空 glob 给宿主）', () => {
+    expect(parseGlobs('')).toEqual([]);
+    expect(parseGlobs('src/**, *.v , ,**/*.json')).toEqual(['src/**', '*.v', '**/*.json']);
+  });
+  it('replacePreviewOf：spots＝全量命中数（截断照实 capped）', () => {
+    expect(replacePreviewOf(receipt({ matchCount: 42, results: [{ file: 'a', hits: [] }], truncated: true })))
+      .toEqual({ spots: 42, files: 1, capped: true });
+    expect(replacePreviewOf(receipt({ matchCount: 0 }))).toEqual({ spots: 0, files: 0, capped: false });
+  });
+  it('isReplaceReady：快照 null＝闸关；逐键相等＝闸开；任一键漂＝闸关（⛔ 拿旧预览替新查询）', () => {
+    const cur = { query: 'foo', opts: { caseSensitive: false, regex: true, wholeWord: false }, include: 'src/**', exclude: '' };
+    expect(isReplaceReady(cur, null)).toBe(false);
+    expect(isReplaceReady(cur, { query: 'foo', opts: { caseSensitive: false, regex: true, wholeWord: false }, include: 'src/**', exclude: '' })).toBe(true);
+    for (const drift of [
+      { ...cur, query: 'bar' },
+      { ...cur, opts: { caseSensitive: true, regex: true, wholeWord: false } },
+      { ...cur, opts: { caseSensitive: false, regex: false, wholeWord: false } },
+      { ...cur, include: 'lib/**' },
+      { ...cur, exclude: 'x' },
+    ]) {
+      expect(isReplaceReady(cur, drift), JSON.stringify(drift)).toBe(false);
+    }
   });
 });

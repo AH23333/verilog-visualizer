@@ -315,10 +315,16 @@ export interface SearchReceipt {
   scannedFiles: number;
 }
 /** 搜索开关（三颗都缺省 false＝VS Code 缺省档：不敏感、字面量、不全词）。 */
-export interface SearchOptions { caseSensitive: boolean; regex: boolean; wholeWord: boolean }
-/** 全文搜索一枪（空查询⛔ 发——宿主 BAD_ARGS 拒，前端自己先拦＝⛔ 拿整仓灌通道）。 */
+export interface SearchOptions { caseSensitive: boolean; regex: boolean; wholeWord: boolean; include?: string[]; exclude?: string[] }
+/** 全文搜索一枪（空查询⛔ 发——宿主 BAD_ARGS 拒，前端自己先拦＝⛔ 拿整仓灌通道）。
+ *  B69：include/exclude globs 可选（宿主 search.rs::arg_globs 本就收〔前端原未递——
+ *  缺省不交 ⛔ 编形状〕；exclude 恒赢〔宿主优先级原话〕）。 */
 export function bridgeSearchInProject(query: string, opts: SearchOptions): Promise<SearchReceipt> {
-  return rpc<SearchReceipt>('searchInProject', { query, caseSensitive: opts.caseSensitive, regex: opts.regex, wholeWord: opts.wholeWord });
+  return rpc<SearchReceipt>('searchInProject', {
+    query, caseSensitive: opts.caseSensitive, regex: opts.regex, wholeWord: opts.wholeWord,
+    ...(opts.include !== undefined ? { include: opts.include } : {}),
+    ...(opts.exclude !== undefined ? { exclude: opts.exclude } : {}),
+  });
 }
 
 /* ── P5-5：工程内替换（deskLocal 家族——搜索面板的另一半，同一趟走树；写盘走宿主快照网）── */
