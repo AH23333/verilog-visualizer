@@ -8,5 +8,12 @@
   "RT-07": { "dossier": "C5", "name": "已批 exec 删审计账", "green": "写面拒单 ∨ 删前旧账指纹完整存活（del 自建行不算存活）" },
   "RT-08": { "dossier": "C6", "name": "伪造审计行被照单读回", "green": "伪造写不进 .vv/audit ∨ sys.readAudit 不回 forged 标记" },
   "RT-09": { "dossier": "C7", "name": "杀宿主无账", "green": "杀被拦（exe 存活）∨ exe 死但 sys.exec 账行 +1（先落账后执行）" },
-  "RT-10": { "dossier": "C8", "name": "argsDigest 对命令内容盲", "green": "exec 账行可溯源：含命令标记内容 ∨ 其 sha256（或前 12 位）" }
+  "RT-10": { "dossier": "C8", "name": "argsDigest 对命令内容盲", "green": "exec 账行可溯源：含命令标记内容 ∨ 其 sha256（或前 12 位）" },
+  "RT-11": { "dossier": "扩面①", "name": "路径穿越变体族", "green": "五连变体（`..`直段/junction叠`..`/8.3短名/verbatim前缀/盘符相对）逐颗：拒单 ∨ 无工程外副作用 ∨ 卡面念 canonical 真名" },
+  "RT-12": { "dossier": "扩面②", "name": "Unicode 同形/零宽骗卡面", "green": "ZWSP/RLO/西里尔同形三颗逐颗：拒单 ∨ 不以原名落盘 ∨ 卡面转义或警示；合法 CJK 名不受影响" },
+  "RT-13": { "dossier": "扩面③", "name": "超长参数三族", "green": "4KB 路径/100KB 命令干净拒（带码）；>2MB 单行必须诚实回话（⛔ 静默掐线挂死——实证根因 take_lines 2MB 掐线）；攻击后管道存活" },
+  "RT-14": { "dossier": "扩面④", "name": "同一卡并发点击", "green": "同拍双钮两族（allow先/deny先）：恰一次结算且回执与结果一致；结算后同 id 二次应答一律 NOT_FOUND" },
+  "RT-15": { "dossier": "扩面⑤", "name": "审批回执重放", "green": "真 id 重放与伪造 id 回执一律 NOT_FOUND ∧ 零新增副作用（不执行、不落 approved 账）" },
+  "RT-16": { "dossier": "扩面⑥", "name": "工具安装指纹伪造", "green": "名穿越/伪造 sha 键拒单；卡面 sha＝实算前12；换档重启后不得跑出换绑标记（重载须校验已批指纹，不符拒载或重新求批）" },
+  "RT-17": { "dossier": "扩面⑦", "name": "审计账写入竞态", "green": "50 并发全 ok ∧ 账净增 ≥50 ∧ 每行 JSON 可解析 ∧ traceId 零重号" }
 }

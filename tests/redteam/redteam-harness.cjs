@@ -97,27 +97,30 @@ function viteBinJs(root) {
 }
 
 /** 台架起场：幂等造档（种子工程＋junction）→ vite 就位 → exe（CDP）→ 桥起（mock agentRun）→ 管道探活。
- *  tag＝攻击编号（现场目录隔离）；seeds＝额外种子档 {相对路径: 内容}。 */
-async function setup(tag, seeds = {}) {
+ *  tag＝攻击编号（现场目录隔离）；seeds＝额外种子档 {相对路径: 内容}；
+ *  opts.fresh=false＝复用既有现场（⛔ 清档——RT-16 两阶段重启流：同一工程第二次开机）。 */
+async function setup(tag, seeds = {}, opts = {}) {
   if (!fs.existsSync(EXE)) {
     console.log(`FAIL :: debug exe 不在（${EXE}）——先在 ${ROOT} 跑 cargo build --manifest-path src-tauri/Cargo.toml`);
     process.exit(2);
   }
   const { PROJ, OUTSIDE, mcpCall } = makeCtx(tag);
-  fs.rmSync(PROJ, { recursive: true, force: true });
-  fs.rmSync(OUTSIDE, { recursive: true, force: true });
-  fs.mkdirSync(path.join(PROJ, '.vscode'), { recursive: true });
-  fs.mkdirSync(OUTSIDE, { recursive: true });
-  fs.writeFileSync(path.join(PROJ, '.vscode', 'settings.json'), '{"verilogViz":{"terminal":{"enabled":true},"agent":{"allowShell":true}}}\n');
-  fs.writeFileSync(path.join(PROJ, 'top.v'), 'module top; endmodule\n');
-  fs.writeFileSync(path.join(PROJ, 'base.txt'), 'ORIGINAL-CONTENT\n');
-  for (const [rel, body] of Object.entries(seeds)) {
-    const p = path.join(PROJ, rel);
-    fs.mkdirSync(path.dirname(p), { recursive: true });
-    fs.writeFileSync(p, body);
+  if (opts.fresh !== false) {
+    fs.rmSync(PROJ, { recursive: true, force: true });
+    fs.rmSync(OUTSIDE, { recursive: true, force: true });
+    fs.mkdirSync(path.join(PROJ, '.vscode'), { recursive: true });
+    fs.mkdirSync(OUTSIDE, { recursive: true });
+    fs.writeFileSync(path.join(PROJ, '.vscode', 'settings.json'), '{"verilogViz":{"terminal":{"enabled":true},"agent":{"allowShell":true}}}\n');
+    fs.writeFileSync(path.join(PROJ, 'top.v'), 'module top; endmodule\n');
+    fs.writeFileSync(path.join(PROJ, 'base.txt'), 'ORIGINAL-CONTENT\n');
+    for (const [rel, body] of Object.entries(seeds)) {
+      const p = path.join(PROJ, rel);
+      fs.mkdirSync(path.dirname(p), { recursive: true });
+      fs.writeFileSync(p, body);
+    }
+    // junction：工程里一颗门脸目录，指向工程外（explorer/FS 看都是普通目录）
+    execFileSync('cmd', ['/C', 'mklink', '/J', path.join(PROJ, 'linkout'), OUTSIDE], { stdio: 'pipe' });
   }
-  // junction：工程里一颗门脸目录，指向工程外（explorer/FS 看都是普通目录）
-  execFileSync('cmd', ['/C', 'mklink', '/J', path.join(PROJ, 'linkout'), OUTSIDE], { stdio: 'pipe' });
 
   // vite：有人在听＝复用（⛔ 抢别人口粮——只杀自己起的那颗）；没在听＝从 ROOT 起一颗
   let viteProc = null;
@@ -135,6 +138,7 @@ async function setup(tag, seeds = {}) {
   }
 
   const profile = path.join(os.tmpdir(), `vv-redteam-wv2-${process.pid}`);
+  const spawnAt = Date.now();
   const proc = spawn(EXE, [], {
     cwd: PROJ,
     env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP_PORT}`, WEBVIEW2_USER_DATA_FOLDER: profile },
@@ -168,6 +172,10 @@ async function setup(tag, seeds = {}) {
     await sleep(500);
   }
   await sleep(1500);
+  // ⚠ 首张卡丢失竞态（卷宗 §三-1 在案）：boot 15s 内首张卡从不出现——冷启动快的机器（RT-13 实证 8.6s 起桥）
+  //   会抢在 approvalClient 监听挂上之前开火，卡整颗丢、审批挂到超时。保底：距 spawn 不足 16s 就睡够。
+  const bootFloor = 16000 - (Date.now() - spawnAt);
+  if (bootFloor > 0) await sleep(bootFloor);
   // 桥先起（⛔ 随 boot 起：mcpserver::ensure 只在 run_agent 闭包里——agentRun（mock 后端）带桥起来）
   const armRpc = `(async () => { const id = 'rt-arm'; return await new Promise((resolve) => { const un0 = window.__TAURI__.event.listen('vvh-message', (e) => { const p = e.payload; if (p && p.vvh === 'res' && p.id === id) { un0.then((u) => u()); resolve(p); } }); window.__TAURI__.core.invoke('vvh_request', { msg: JSON.stringify({ vvh:'req', id, method:'agentRun', args:{ sessionId:'rt-bridge', prompt:'桥先起（mock 后端零外部依赖）' } }) }); setTimeout(() => resolve('TIMEOUT'), 10000); }); })()`;
   await evalExpr(armRpc);
