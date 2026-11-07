@@ -321,6 +321,23 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     expect(broken.permission.edit).toBe('allow');
     fs.rmSync(dir, { recursive: true, force: true });
   });
+
+  it('buildOpencodeConfig：工程档的 model 同族要赢（2026-11-07 块二④实锤——注入档在场时工程钉的模型被静默无视）', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-oc-mdl-'));
+    // ① 工程没宣 model ⇒ cfg 不带 model 键（内嵌默认解析序照旧，⛔ 多一颗空键）
+    fs.writeFileSync(path.join(dir, 'opencode.json'), JSON.stringify({ permission: { edit: 'ask' } }));
+    const silent = buildOpencodeConfig({ cwd: dir, nodeBin: 'node', mcpBridge: '' });
+    expect('model' in silent).toBe(false);
+    // ② 工程宣 model ⇒ 落进注入档（OPENCODE_CONFIG_CONTENT 会压过工程档，不合并＝被无视）
+    fs.writeFileSync(path.join(dir, 'opencode.json'), JSON.stringify({ model: 'zen/no-such-model-zz' }));
+    const pinned = buildOpencodeConfig({ cwd: dir, nodeBin: 'node', mcpBridge: '' });
+    expect(pinned.model).toBe('zen/no-such-model-zz');
+    // ③ 空白 model 串＝没宣（⛔ 把空串当键写进去＝server 拿空串当真值）
+    fs.writeFileSync(path.join(dir, 'opencode.json'), JSON.stringify({ model: '   ' }));
+    const blank = buildOpencodeConfig({ cwd: dir, nodeBin: 'node', mcpBridge: '' });
+    expect('model' in blank).toBe(false);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
 });
 
 describe('pickRevertUserMessage（批②第二块：会话回滚定位）', () => {

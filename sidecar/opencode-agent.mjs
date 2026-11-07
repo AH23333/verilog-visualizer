@@ -333,10 +333,18 @@ export function buildOpencodeConfig({ cwd, nodeBin, mcpBridge }) {
   // 工程里用户亲手写的 permission 档**必须赢**（写 edit:'ask' 就是明牌要进审批闸——
   // 内嵌 allow 盖掉＝审批浮卡对工程内编辑永远死，产品自家的三档卡变死代码）。
   // 缺省自治照旧（没档/坏档＝内嵌默认），工程没宣权限段＝一个字不改。
+  // 块二（同日实锤）：工程档的 `model` 同族——注入档在场时工程钉的模型被静默无视（④ 写
+  //  zen/no-such-model-zz 进工程档、旧模型照跑成功）。合并面照旧只收在册键（permission/model），
+  // 其余顶层键（provider/small_model/…）仍不被消费＝登记在这句话里，⛔ 整档倒进去。
   try {
     const proj = JSON.parse(fs.readFileSync(path.join(cwd, 'opencode.json'), 'utf8'));
-    if (proj && typeof proj === 'object' && proj.permission && typeof proj.permission === 'object') {
-      cfg.permission = { ...cfg.permission, ...proj.permission };
+    if (proj && typeof proj === 'object') {
+      if (proj.permission && typeof proj.permission === 'object') {
+        cfg.permission = { ...cfg.permission, ...proj.permission };
+      }
+      if (typeof proj.model === 'string' && proj.model.trim()) {
+        cfg.model = proj.model.trim();
+      }
     }
   } catch { /* 没档/坏档＝内嵌默认 */ }
   if (mcpBridge) {
