@@ -1,7 +1,7 @@
 // 审查 C2：whenQuickInputIdle 超时兜底（closeGuard.ts）。旧形只等订阅通知——队首永不结算时
 // Promise 永挂 ⇒ dialogQueue 卡死 ⇒ 脏格关闭守卫静默全灭。node 环境（quickInput 服务层纯逻辑无 DOM）。
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { whenQuickInputIdle, savePanelViaCtrlS, QUICK_INPUT_WEDGE_CAP_MS } from '../../src/app/closeGuard';
+import { whenQuickInputIdle, savePanelViaCtrlS, QUICK_INPUT_WEDGE_CAP_MS, nextTrapIndex } from '../../src/app/closeGuard';
 import { showInput, getActiveRequest, finishRequest } from '../../src/app/quickInput/quickInputService';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -43,6 +43,27 @@ describe('whenQuickInputIdle（审查 C2：超时兜底）', () => {
     expect(settled, '30s 到点要放行（false＝超时）').toBe(false);
     const req = getActiveRequest();   // 清场：结算掉卡着的请求，⛔ 污染别的测试档
     if (req) finishRequest(req, undefined);
+  });
+});
+
+describe('关闭守卫三选一：Tab 焦点陷阱＋关掉焦点归还（a11y）', () => {
+  it('nextTrapIndex：三个按钮前后循环；焦点在框外时前进落首项/后退落末项；空集不拦', () => {
+    expect(nextTrapIndex(0, 3, false)).toBe(1);
+    expect(nextTrapIndex(1, 3, false)).toBe(2);
+    expect(nextTrapIndex(2, 3, false)).toBe(0);        // 末项 Tab → 首项（⛔ 逃出遮罩）
+    expect(nextTrapIndex(0, 3, true)).toBe(2);         // 首项 Shift+Tab → 末项
+    expect(nextTrapIndex(2, 3, true)).toBe(1);
+    expect(nextTrapIndex(-1, 3, false)).toBe(0);       // 焦点不在 dialog 内＝从地址栏切回
+    expect(nextTrapIndex(-1, 3, true)).toBe(2);
+    expect(nextTrapIndex(0, 0, false)).toBe(-1);       // 无焦点件＝调用方不 preventDefault
+  });
+  it('源码钉：Tab 监听挂在 overlay＋关掉还焦点给触发者（打破＝键盘焦点逃进遮罩后/关完落 body）', () => {
+    const cg = readSrc('src/app/closeGuard.ts');
+    expect(cg).toContain("overlay.addEventListener('keydown', onTab);");
+    expect(cg).toContain("overlay.removeEventListener('keydown', onTab);");
+    expect(cg).toContain('nextTrapIndex(focusables.indexOf(document.activeElement as HTMLElement), focusables.length, e.shiftKey)');
+    expect(cg).toContain('const prevFocus = document.activeElement as HTMLElement | null;');
+    expect(cg).toContain('document.contains(prevFocus)');
   });
 });
 

@@ -67,6 +67,14 @@ export function whenQuickInputIdle(timeoutMs: number = QUICK_INPUT_IDLE_TIMEOUT_
   });
 }
 
+/** Tab 焦点环的下一格（纯函数，node 单测可跑）：activeIndex<0＝焦点不在本 dialog 内（用户从
+ *  地址栏/别处切回），前进落首项、后退落末项；count<=0＝无焦点件（交回 -1＝调用方不拦 Tab）。 */
+export function nextTrapIndex(activeIndex: number, count: number, backward: boolean): number {
+  if (count <= 0) return -1;
+  if (activeIndex < 0) return backward ? count - 1 : 0;
+  return backward ? (activeIndex - 1 + count) % count : (activeIndex + 1) % count;
+}
+
 /** 串行弹问（两脏格同被点 × ＝两 dialog 排队，⛔ 叠罗汉；批次④：排队腿先等 quickInput 空闲——
  *  外部改动冲突框开着时本 dialog⛔ 压上去）。 */
 function askDirtyClose(name: string): Promise<CloseChoice> {
@@ -111,10 +119,15 @@ function openDialog(name: string): Promise<CloseChoice> {
           : 'background:transparent;border:1px solid var(--ide-border,#2c313c);color:var(--ide-chrome-fg,#d8dee9);');
       return b;
     };
+    // 焦点归还主人（与 quickInput 同口径）：⛔ 记在 effect 里记——这里在弹框 append 前抓，
+    // 关掉后原件还在文档才还（触发钮可能已随关格消失＝跳过）。
+    const prevFocus = document.activeElement as HTMLElement | null;
     const finish = (choice: CloseChoice): void => {
       document.removeEventListener('keydown', onEsc, true);
+      overlay.removeEventListener('keydown', onTab);
       overlay.remove();
       dialogVisible = false;
+      if (prevFocus && document.contains(prevFocus) && typeof prevFocus.focus === 'function') prevFocus.focus();
       resolve(choice);
     };
     const onEsc = (e: KeyboardEvent): void => {
@@ -126,6 +139,14 @@ function openDialog(name: string): Promise<CloseChoice> {
     const saveBtn = mkBtn(t('保存并关闭'), true);
     const discardBtn = mkBtn(t('不保存关闭'), false);
     const cancelBtn = mkBtn(t('取消'), false);
+    // Tab 焦点陷阱（a11y：aria-modal 的承诺——⛔ 逃到遮罩后的应用里；与 QuickInputLayer::trapTab 同源语义）。
+    const focusables: HTMLElement[] = [saveBtn, discardBtn, cancelBtn];
+    const onTab = (e: KeyboardEvent): void => {
+      if (e.key !== 'Tab') return;
+      e.preventDefault();
+      const next = nextTrapIndex(focusables.indexOf(document.activeElement as HTMLElement), focusables.length, e.shiftKey);
+      if (next >= 0) focusables[next].focus();
+    };
     saveBtn.addEventListener('click', () => finish('save'));
     discardBtn.addEventListener('click', () => finish('discard'));
     cancelBtn.addEventListener('click', () => finish('cancel'));
@@ -133,6 +154,7 @@ function openDialog(name: string): Promise<CloseChoice> {
     box.append(msg, row);
     overlay.append(box);
     document.addEventListener('keydown', onEsc, true);
+    overlay.addEventListener('keydown', onTab);
     document.body.appendChild(overlay);
     dialogVisible = true;
     saveBtn.focus();
