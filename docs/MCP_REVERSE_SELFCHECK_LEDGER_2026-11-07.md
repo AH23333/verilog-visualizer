@@ -828,3 +828,23 @@ abort 装线的名册快照与 abort POST 之间存在**一问一杀竞窗**：S
 ⚠ 记录在案的相邻边界（⛔ 本批动）：busy 看门狗 120s 与人读卡 540s 的帽差——人读卡超 120s 会收
 「这轮没有进展」的判死句而卡仍活（预先存在的口径，归设计线裁决）。
 
+## §二十九 装包态真机（2026-11-08 第四批 T1，vv-vsix-e2e.cjs **12/12 全绿**）
+
+**方法**：vsix 手解装进干净 `extensions-dir`＋干净 `user-data-dir` 起真 VS Code 1.105.1（与开发宿主零共享）。
+**探路两枚废票在案**：`--remote-debugging-port` 被 VS Code 吞（两次实证，workbench UI CDP 路断）；
+`--inspect-extensions` 的 inspector 里 `require('vscode')` 拿不到（createRequire 也不通——loader 只认扩展上下文）。
+⇒ 证据链全走**进程外可核物**。
+
+**读数（逐项活）**：
+- **激活**：exthost.log 见 `AH233.verilog-visualizer-vscode` 激活、零异常行。
+- **MCP 桥**：管道**首次连接直接通**（`onStartupFinished` 激活即起，⛔ 要先起过一次 agent——
+  那句「管道懒起」是**桌面壳**的形，扩展壳没这病）；`sys.listTools` 现读 **76 颗**（fs.writeTextFile／
+  user.installTool／compile.compileAndShow 全在）。
+- **工具层全链真打**：res.listProject 照出 top.v、res.parseFile（kind=verilog）、
+  compile.closure files=1/bindingErrors=[]。
+- **审计链**：pipe 五枪 → `.vv/audit` 日档落 5 行（调用方→落账全链活）。
+- **探针自身两枚错在案**：compile.closure 实参名是 `uri`（⛔ path——BAD_ARGS 是探针自己写错）；
+  审计缓冲是 5s 定时落盘（读早了＝假零行，等 7s 再读）。
+- 画布「渲出来」那一跳的诚实射程：本链证到 compile 闭包与名册；webview 资产在包（T1 体检五脏核过），
+  真渲染归桌面壳既有 harness（workbench UI CDP 被吞⇒装包态画布截图暂⛔ 无人证）。
+
