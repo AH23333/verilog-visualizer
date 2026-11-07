@@ -21,7 +21,7 @@ import * as crypto from 'crypto';
 import { canSurface, loadApiContract, refreshApiContract } from './apiSurface';
 import { freshGrants } from './apiGrants';
 import { grantAllows } from '../../shared/apiGrants';   // R240：判定吃主人那颗纯函数，折结果由本执行器现读
-import { auditToolCall, type AuditVerdict } from './apiAudit';
+import { auditToolCall, execCommandDigest, type AuditVerdict } from './apiAudit';
 import { badTypePaths, type SchemaNode } from '../../shared/apiProbe';
 import { verdictFor } from '../../shared/apiVerdicts';
 import { approvalFacts, renderApprovalFacts, type ApprovalPre } from '../../shared/approvalFacts';   // R224／#162：审批那行的事实主人（两壳同吃）
@@ -165,6 +165,10 @@ export async function executeTool(
   const grants = await freshGrants(context);
   const def = getTool(id);
   const ct = contract.tools[id];
+  // C8（红队 2026-11-07 穿透⑧）扩展壳这半：sys.exec 的账行要认得出**是哪条命令**——专项指纹只盖在
+  // 「这一枪已获准开跑」的那三张脸（approved／auto／handler error），闸前拒单（开面/档案/实参形）照走
+  // 通用形状摘要（⇔ 桌面三颗落账点预落/成功/失败同一颗 digest，闸前拒单仍 digest_of）。
+  const execShotDigest = id === 'sys.exec' ? execCommandDigest(args) : null;
   const audit = (verdict: AuditVerdict, note?: string): void => {
     // `ref` 一颗算法贯穿到底：契约里那颗 `ref` 拿得到就用它，拿不到才退回 id。
     // ⚠ 修前两处不一致——放行路径传了 knownId（ref=契约那颗，如 `copyToSandbox`），
@@ -174,7 +178,8 @@ export async function executeTool(
     const ref = contract.tools[id]?.ref ?? id;
     // `tool` 只在"这颗确实登记了"时才写名：not-registered 那一行若也带上名字，账本就把一个⛔ 存在的
     // 工具说成调用过（审计臂②判的正是这一格）。
-    auditToolCall(context, { tool: getTool(id) ? id : undefined, ref, subject: caller.subject, channel: caller.surface, verdict, ms: Date.now() - t0, args, note, traceId });
+    auditToolCall(context, { tool: getTool(id) ? id : undefined, ref, subject: caller.subject, channel: caller.surface, verdict, ms: Date.now() - t0, args, note, traceId,
+      digest: execShotDigest && (verdict === 'approved' || verdict === 'auto' || verdict === 'error') ? execShotDigest : undefined });
   };
   // 错误契约 v2（R160 四-4）：fail 多收一颗 hint——"拒了去哪修"与闸码同批落地，⛔ 自由发挥。
   // R210／#137：verdict 从此⛔ 是调用点的第二颗实参——`shared/apiVerdicts::verdictFor` 一份主人

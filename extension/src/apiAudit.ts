@@ -103,10 +103,23 @@ export function digestOf(args: unknown): string {
   } catch { return 'unreadable'; }
 }
 
+/** C8（红队 2026-11-07 穿透⑧）扩展壳这半：`sys.exec` 的 argsDigest 走**命令指纹**——
+ *  形状＝`command=str:{UTF-8字节}#sha256:{前12hex};head:{首80码点}`，与桌面 `mcpserver.rs::exec_command_digest` 同一字形。
+ *  为什么这颗要开专项：「⛔ 记原值」管的是文件正文；命令行是审批卡已向用户全文展示过的那颗串＝唯一证据类。
+ *  shape-only 时 del／伪造／taskkill 三枪在账上认不出谁是谁（红队实证）。
+ *  `str:N` 保留原形状学前缀（旧读法不破）；head 按**码点**取（⇔ Rust `chars().take(80)`，emoji ⛔ 劈半颗）。
+ *  非字符串／缺 command＝null（调用方退回通用 digestOf，⛔ 造一颗空指纹冒充认得出）。 */
+export function execCommandDigest(args: unknown): string | null {
+  const cmd = args && typeof args === 'object' && !Array.isArray(args) ? (args as Record<string, unknown>).command : undefined;
+  if (typeof cmd !== 'string') return null;
+  const sha = crypto.createHash('sha256').update(cmd, 'utf8').digest('hex').slice(0, 12);
+  return `command=str:${utf8Bytes(cmd)}#sha256:${sha};head:${Array.from(cmd).slice(0, 80).join('')}`;
+}
+
 /** 记账入口（fire-and-forget：dispatch 不 await，写失败⛔ 影响调用结果——账丢了是账的损失）。
  *  `traceId` 由**调用方**（executeTool）发号并回给调用方：调用失败时人拿到的那串就是账上这行的 traceId。
  *  ⛔ 在这里现算——异步落账与抛错两路各取一个随机数＝调用方那串永远查不到自己的行。 */
-export function auditToolCall(context: vscode.ExtensionContext, p: { tool?: string; ref: string; subject: string; channel?: string; verdict: AuditVerdict; ms: number; args: unknown; note?: string; traceId?: string }): void {
+export function auditToolCall(context: vscode.ExtensionContext, p: { tool?: string; ref: string; subject: string; channel?: string; verdict: AuditVerdict; ms: number; args: unknown; note?: string; traceId?: string; digest?: string }): void {
   void (async () => {
     try {
       if (!await vvReady(context)) return;
@@ -116,7 +129,7 @@ export function auditToolCall(context: vscode.ExtensionContext, p: { tool?: stri
         // note 不截断（2026-11-07 双壳行为差扫查）：桌面 `audit.rs` 的 note 全量进账，本壳旧形截 200——
         // 「工程外：<长路径>」那族（MAX_PATH 260＋前缀）尾巴被截⇒按完整路径 grep 账查不到。note 是设计过的
         // 可读字段（受力路径/工程外标记/审批超时），⛔ 是 args 原值那族（那族由 digestOf 的形状帽管，两壳同账）。
-        ms: Math.round(p.ms * 100) / 100, argsDigest: digestOf(p.args), ...(p.note ? { note: String(p.note) } : {}),
+        ms: Math.round(p.ms * 100) / 100, argsDigest: p.digest ?? digestOf(p.args), ...(p.note ? { note: String(p.note) } : {}),
         configHash: configHash(),
       };
       pending.push(JSON.stringify(line));
