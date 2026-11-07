@@ -7098,6 +7098,9 @@ fn children_of_at(root: &Path, args: Value) -> Result<Value, String> {
         "path": rel,
         "dirs": dirs.into_iter().map(|(n, r)| json!({ "name": n, "rel": r })).collect::<Vec<Value>>(),
         "files": files.into_iter().map(|(n, r, s)| json!({ "name": n, "rel": r, "size": s })).collect::<Vec<Value>>(),
+        // 2026-11-08（桌面镜像小件）：total 随包——截断时前端才说得出「共 m 项」（旧形只交 truncated＝
+        // 前端只能写「只列出前 n 项」＝看不见全貌那颗数）。total＝截前的真颗数（⛔ 截后长度冒充）。
+        "total": total,
         "truncated": truncated,
     }))
 }
@@ -10435,6 +10438,7 @@ mod explorer_tests {
         }
         let out = children_of_at(&root, json!({ "path": "many" })).expect("超帽也要回包（帽只咬回包）");
         assert_eq!(out["truncated"], json!(true), "超帽＝truncated:true 那句真话");
+        assert_eq!(out["total"], json!(DIR_CHILDREN_CAP + 1), "total＝截前的真颗数（前端那句「共 m 项」的料）");
         let got = out["files"].as_array().unwrap().len();
         assert_eq!(got, DIR_CHILDREN_CAP, "回前 {DIR_CHILDREN_CAP} 颗，实回 {got}");
         // 恰好帽上（=5000）⛔ 算截断——"工程很大"这句假话的防线（capInfo 同一条边界判法）。
