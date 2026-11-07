@@ -4,9 +4,21 @@ api/**
 
 # Test / dev artifacts
 test-real-launch.mjs
+journey-launch.mjs
+soak-launch.mjs
+dist/journeySuite.cjs
+dist/soakSuite.cjs
+dist/test-real.cjs
 **/*.map
 **/*.tsbuildinfo
 .vscode-test/**
+
+# Build tooling (package 只需要 dist/ + webview/ + 元数据)
+esbuild.js
+tsconfig.json
+sync-webview.js
+sync-mcp.js
+scripts/**
 
 # Dependencies (also handled by `vsce package --no-dependencies`)
 node_modules/**

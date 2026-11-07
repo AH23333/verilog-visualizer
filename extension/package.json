@@ -10,12 +10,27 @@
     "type": "git",
     "url": "https://github.com/AH23333/verilog-visualizer"
   },
+  "homepage": "https://github.com/AH23333/verilog-visualizer",
+  "bugs": {
+    "url": "https://github.com/AH23333/verilog-visualizer/issues"
+  },
+  "keywords": [
+    "verilog",
+    "systemverilog",
+    "circuit",
+    "digital logic",
+    "eda",
+    "hdl",
+    "simulation",
+    "yosys"
+  ],
   "engines": {
     "vscode": "^1.100.0",
     "node": ">=18"
   },
   "categories": [
-    "Programming Languages"
+    "Programming Languages",
+    "Visualization"
   ],
   "main": "./dist/extension.cjs",
   "activationEvents": [
