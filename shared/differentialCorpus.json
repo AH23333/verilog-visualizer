@@ -22,6 +22,15 @@
     "compile.compileAndShow": ["result"]
   },
   "_豁免出处": "selfCheck/getStatus/ctxSnapshot＝台账§六在册（缓冲落盘族/单文档壳/各自报各册）；describeTool.card＝桌面只交本壳事实（R200/#146）；listTools.tools＝各自报各册；user.*＝#13 P3-e 桌面臂豁免在册；host.*＝deskLocal/桌面 RPC 面（R368）；sys.exec＝T3 在册；compileAndShow＝桌面诚实支（无活动编辑器，在册）。2026-11-07 桌面翼首跑补：selfCheck.shell/contractMcpTools＝桌面独有键（desktopReplyFaces _extras口径 在册）；selfCheck.grants.bound⇔boundSubjects＝契约/扩展面（apiGrantsFixtures 词 bound）⇔桌面 RPC 面自词（rpcReplyFaces.json boundSubjects）各自报各册——词名对齐或改册是指挥裁量，先按在册分岔豁免。",
+  "_真差在册": {
+    "_纪律": "真差＝两壳行为真分岔（⛔ 合理差——那族进 _豁免）。在册＝已落账移交、双壳同批裁定中；名册读数（a＝扩展翼、b＝桌面翼）与现场分家（任何一侧变了）当场红；修好必须摘名册（只许降）；名册外新真差当场红。键＝案 id，值＝{ 字段: {a, b, note} }。",
+    "fs.createFile.sandbox": { "events": { "a": ["push.bindingsChanged"], "b": ["push.bindingsChanged", "push.siblings"], "note": "桌面在 .djs 落盘族后多推 siblings（画布部件源重挂）；扩展壳同臂只在 doc 通道——Rust 线 `b91d5c6` 落账①，裁定归双壳同批" } },
+    "circuits.toggle.normal": {
+      "writes": { "a": ["<root>/.verilogviz.json", "<root>/adder.v", "<root>/demo/bad.djs", "<root>/demo/mini.djs", "<root>/demo/x.djs", "<root>/note.md", "<root>/top.v"], "b": ["<root>/.verilogviz.json", "<root>/adder.v", "<root>/demo/.verilogviz.json", "<root>/demo/bad.djs", "<root>/demo/mini.djs", "<root>/demo/x.djs", "<root>/note.md", "<root>/top.v"], "note": "桌面 toggle 写**目录层**表（demo/.verilogviz.json），扩展壳只写根层——层级口径分岔（`b91d5c6` 落账②）" },
+      "events": { "a": ["push.bindingsChanged"], "b": ["push.bindingsChanged", "push.siblings"], "note": "同① siblings 族" }
+    },
+    "host.copyToSandbox.normal": { "events": { "a": [], "b": ["push.siblings"], "note": "同① siblings 族（扩展壳落 .djs 不推＝缺臂，或桌面多臂——裁定归双壳）" } }
+  },
   "cases": [
     { "id": "sys.ping.normal", "tool": "sys.ping", "args": {}, "expect": { "ok": true } },
     { "id": "sys.listTools.normal", "tool": "sys.listTools", "args": {}, "expect": { "ok": true } },

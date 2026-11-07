@@ -610,8 +610,11 @@ export const workspace = {
     /** ⚠ copy＝**复制不删源**（真宿主语义）；上一版这里删了源——那是 rename 的形状混进来的 */
     copy: (from: Uri, to: Uri, _o?: { overwrite?: boolean }): ThenableLike<void> => {
       const f = key(from), t = key(to);
-      if (state.files.has(f)) state.files.set(t, state.files.get(f)!);
-      else for (const k of [...state.files.keys()]) if (k === f || k.startsWith(`${f}/`)) state.files.set(t + k.slice(f.length), state.files.get(k)!);
+      // writeCalls 照记（writeFile 同口径）——旧形只落 files 不记账：duplicateFile/Folder 的副本写在
+      // 副作用面上凭空消失（2026-11-07 差分台序列面实锤：桌面翼记副本写、扩展翼一颗没有＝桩差，⛔ 产品差）
+      const put = (dst: string, bytes: Uint8Array) => { state.files.set(dst, bytes); markParents(dst); state.writeCalls.push({ path: dst, bytes: bytes.byteLength }); };
+      if (state.files.has(f)) put(t, state.files.get(f)!);
+      else for (const k of [...state.files.keys()]) if (k === f || k.startsWith(`${f}/`)) put(t + k.slice(f.length), state.files.get(k)!);
       for (const d of [...state.dirs]) if (d === f || d.startsWith(`${f}/`)) { const nd = t + d.slice(f.length); state.dirs.add(nd); markParents(nd); }
       return settled(undefined);
     },

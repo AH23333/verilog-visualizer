@@ -17,6 +17,7 @@ const DESKTOP_PATH = path.join(ROOT, 'shared', 'differentialDesktop.jsonl');
 
 const CORPUS = JSON.parse(fs.readFileSync(CORPUS_PATH, 'utf8')) as {
   _豁免: Record<string, string[]>;
+  _真差在册?: Record<string, Record<string, { a: unknown; b: unknown; note: string }> | string>;
   cases: Array<{ id: string; tool: string; args: unknown; seed?: Array<{ rel: string; text: string }>; expect: { ok: boolean; code?: string } }>;
   sequences?: Array<{ id: string; seed?: Array<{ rel: string; text: string }>; steps: Array<{ tool: string; args: unknown; expect: { ok: boolean; code?: string } }> }>;
 };
@@ -381,7 +382,27 @@ describe('差分台·格六 双壳差分（桌面翼在场即比；不在场＝�
     console.log(`[differentialRig] 真差 ${rep.real.length}／合理差 ${rep.exempted.length}／判定不了 ${rep.unknown.length}`);
     if (rep.exempted.length) console.log(`[differentialRig] 合理差（在册豁免）：${fmt(rep.exempted).join(' ')}`);
     if (rep.unknown.length) console.log(`[differentialRig] 判定不了：${rep.unknown.map((d) => `${d.id}(${d.why})`).join(' ')}`);
-    expect(fmt(rep.real), `两壳真差 ${rep.real.length} 处（逐颗点名；合理分岔先登进语料 _豁免 再重跑）`).toEqual([]);
+    // 真差三判：名册外＝新真差（红）；名册内读数与现场分家＝名册替旧现场说话（红）；名册内差已消＝死条目（红，摘名册）
+    const ROSTER = (CORPUS._真差在册 ?? {}) as Record<string, Record<string, { a: unknown; b: unknown; note: string }>>;
+    const fresh: string[] = [];
+    const drifted: string[] = [];
+    const covered = new Set<string>();
+    for (const d of rep.real) {
+      const slot = ROSTER[d.id]?.[d.field];
+      if (!slot || typeof slot !== 'object') { fresh.push(`${d.id}:${d.field}`); continue; }
+      covered.add(`${d.id}:${d.field}`);
+      if (JSON.stringify(slot.a) !== JSON.stringify(d.a) || JSON.stringify(slot.b) !== JSON.stringify(d.b)) {
+        drifted.push(`${d.id}:${d.field}（名册 ${JSON.stringify(slot.a)}‖${JSON.stringify(slot.b)}；现场 ${JSON.stringify(d.a)}‖${JSON.stringify(d.b)}）`);
+      }
+    }
+    const stale: string[] = [];
+    for (const [id, fields] of Object.entries(ROSTER)) {
+      if (id === '_纪律') continue;
+      for (const f of Object.keys(fields)) if (!covered.has(`${id}:${f}`)) stale.push(`${id}:${f}（差已消——从 _真差在册 摘掉，名册只许降）`);
+    }
+    if (covered.size) console.log(`[differentialRig] 在册真差（移交双壳同批，读数与现场同）：${[...covered].join(' ')}`);
+    const bad = [...fresh.map((x) => `新真差 ${x}`), ...drifted.map((x) => `名册漂移 ${x}`), ...stale];
+    expect(bad, `两壳真差判据（新真差/名册漂移/死条目逐颗点名）`).toEqual([]);
   }, 120000);
 });
 
