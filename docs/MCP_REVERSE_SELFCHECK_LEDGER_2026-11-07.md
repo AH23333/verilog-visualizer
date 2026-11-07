@@ -793,3 +793,38 @@ protocol.rs 的类型级函数照旧（闭包消费面无害）。差别面现�
 语义分岔暂无成对尺——桌面镜像落地后建议补一颗两壳同夹具（hierarchy fixtures）。
 
 
+## §二十八 发布面体检＋兼容体检＋深测续扫（2026-11-08 第三批）
+
+### ① 发布面体检（`0b9a71d`，vsce 实包验证）
+
+- **元数据补欠**：keywords 八颗＋categories 加 Visualization＋homepage/bugs（旧形只有 repository）。
+- **README 假指引真修**：步骤 3 写的命令「打开画布」**查无此命令**——改真名「编译并查看电路」＋补 Ctrl+F5/右键入口。
+- **CHANGELOG.md 新建**（市场面 0.0.1/0.0.2 用户可读要点，指针归 docs/CHANGELOG.md 批次账——批次账是仓级主账，市场页只抄要点）。
+- **.vscodeignore 收口**：dev 套件三颗（dist/journeySuite/soakSuite/test-real.cjs 各 ~640KB **此前照打进包**）＋
+  launch 脚本＋构建工具（esbuild/tsconfig/sync×2）＋`scripts/**`（mock-agent＝桌面壳资产，扩展 src/dist 零引用实证）。
+- **排雷两颗实证**：`api/**` 挡了**安全**（契约经 esbuild JSON import 内联进 dist——重编验证 dynamicApproval 在场；
+  若误放行进包＝旧契约与代码漂移）；`mcp/mcp-server.cjs` 是 agent 参考实现**要随包发**（运行时零耦合，但用户
+  agent 配置指它）。
+- **activationEvents 留 `onStartupFinished`**＝最小必要（MCP 桥要常驻听外部 agent，与 UI 交互解耦；
+  extensionHost manifest 钉 143 行已把这颗钉死＝既有判据同口径）。
+- **体积诚实账**：vsce 实包 **49 档 8.52MB**。未压 29.7MB 几乎全在 webview/（yosys.wasm 16.4M＋
+  yosys.browser.js 6.2M＋monaco 2.7M＋digitaljs 2.4M＋app 1.8M＝运行时载荷）；dist/ 单档 713KB（无套件无 map）。
+
+### ② 兼容体检（判据 `5d1a1a4`，extensionHost 278/278）
+
+| 场景 | 结论 | 证据 |
+|---|---|---|
+| 旧版 VS Code | engines `^1.100.0` 诚实 | 现用 API 上限 tabGroups 1.67／drag-drop 1.66／webviewView 1.50／enumItemLabels 1.85／untrustedWorkspaces 1.57——全 ≤1.100（@types/vscode ^1.100 锁） |
+| 无工作区打开 | ⛔ 炸⛔ 静默死 | 新钉：activate⛔炸、modules/codeFiles 空榜、层次树提示节点、无编辑器 compileAndShow 照实说「先打开源码」 |
+| 只读工作区 | 写失败面上屏族在案 | R184/E20 既有钉：failWrites 故障注入＋E1（截断原文＋traceId＋审计缓冲 lost 进 selfCheck verdict） |
+| 超长路径 | 低风险在案 | workspace.fs（libuv）面；审计 note 不截断（63e73dc）＝全路径可查 |
+| 非 UTF-8（GBK） | 替换符降级⛔ 静默死 | 新钉：GBK 字节直存 → res.parseFile 照出不炸、ASCII 模块名照认 |
+
+### ③ 深测续扫（`c6ccc37`）——T5 收尸机制的竞窗补钉
+
+abort 装线的名册快照与 abort POST 之间存在**一问一杀竞窗**：SSE 在 abort 在途期间仍可能把新问询
+挂上名册（T5 同洞的小窗）。修＝abort 确认后**二扫**（轮次死透后 server 生不出新问询；空册零 POST 的价，
+竞窗收到毫秒级）。opencodeBridge 47/47＋真机 T5 复验 written=false 不回归。
+⚠ 记录在案的相邻边界（⛔ 本批动）：busy 看门狗 120s 与人读卡 540s 的帽差——人读卡超 120s 会收
+「这轮没有进展」的判死句而卡仍活（预先存在的口径，归设计线裁决）。
+
