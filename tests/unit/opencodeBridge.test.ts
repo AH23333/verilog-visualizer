@@ -563,6 +563,38 @@ describe('session.status 翻译（深度实测补：retry 照实念，⛔ 静默
       type: 'session.status', properties: { status: { type: 'retry' } },
     })).toEqual([{ type: 'text', text: '⚠ provider 重试中（第 0 次）：\n' }]);
   });
+
+  it('块三 retry 封顶闸（2026-11-07 zen 429「余额不足」实锤）：连续 retry 超帽且零进展 ⇒ 判死一颗（⛔ 鬼影永转圈）', () => {
+    let clock = 1000;
+    const tr = makeTranslator({ now: () => clock, retryStallMs: 300_000 });
+    const retry = (att: number) => tr.translate({ type: 'session.status', properties: { status: { type: 'retry', attempt: att, message: '余额不足' } } });
+    const beat = () => tr.translate({ type: 'server.heartbeat', properties: {} });
+    // retry 起点立表；帽内的心跳不判死（retry 非终态照旧）
+    expect(retry(1)[0].type).toBe('text');
+    clock += 299_000;
+    expect(beat()).toEqual([]);
+    // 超帽 ⇒ 判死一颗（人话：按死处理、不是还在跑）
+    clock += 2_000;
+    const dead = beat();
+    expect(dead.length).toBe(1);
+    expect(dead[0].type).toBe('error');
+    expect(dead[0].message).toContain('按死处理，不是还在跑');
+    // 判死只发一颗（⛔ 每心跳一颗＝刷屏）
+    expect(beat()).toEqual([]);
+    // 进展（真文本 delta）清段：retry 再来＝新段重新计
+    clock += 100_000;
+    tr.translate({ type: 'message.updated', properties: { info: { id: 'm1', role: 'assistant' } } });
+    tr.translate({ type: 'message.part.updated', properties: { part: { id: 'p1', messageID: 'm1', type: 'text', text: '缓过来了' }, delta: '缓' } });
+    clock += 100_000;
+    expect(retry(2)[0].type).toBe('text');   // 新 retry 段起点（⛔ 拿旧段超帽判）
+    clock += 100_000;
+    expect(beat()).toEqual([]);              // 新段帽内不判死
+    // busy（真状态，非噪声）也是进展：retry 段里 busy 一拍＝段清
+    expect(retry(3)[0].type).toBe('text');
+    tr.translate({ type: 'session.status', properties: { status: { type: 'busy' } } });
+    clock += 400_000;
+    expect(beat()).toEqual([]);              // busy 清过段 ⇒ 超帽也不判死
+  });
 });
 
 describe('formatContextBlock（块⑤：工作现场排版）', () => {

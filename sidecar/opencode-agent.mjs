@@ -64,6 +64,14 @@ export function makeTranslator(opts = {}) {
   const diffs = new Map();                  // file → {before, after}（session.diff 缓存）
   const roles = new Map();                  // messageID → role（**user 的 part 要吞**——否则用户的话被当 assistant 输出回放一遍）
   const rootDir = typeof opts.rootDir === 'string' ? opts.rootDir : '';
+  // 2026-11-07 块三（zen 429「余额不足」实锤）：retry 鬼影的封顶——server 进 status.retry 后**长跑静默**
+  // （无 error 无 idle 只有心跳），turn 永不收尾＝屏上永转圈。retry 非终态照旧不判死（⚠ 行照念），
+  // 但**连续 retry 超帽且期间零进展**（没有任何产出/工具/权限/diff/非 retry 状态事件）⇒ 判死一颗
+  // （诚实 error——「按死处理、不是还在跑」；server 真缓过来时用户重发）。时钟/帽注入＝测试口（生产缺省）。
+  const now = typeof opts.now === 'function' ? opts.now : () => Date.now();
+  const RETRY_STALL_MS = typeof opts.retryStallMs === 'number' && opts.retryStallMs > 0 ? opts.retryStallMs : 300_000;
+  let retrySince = 0;        // 首次连续 retry 的时刻（0＝不在 retry 段）
+  let retryStalled = false;  // 已判死过（⛔ 连发——进度一到旗自复）
   // 路径折工程根相对：真后端（opencode）给的 filePath 是**绝对路径**，而我们的事件面/写面射程
   // 全是根相对（mock 的形状）且**正斜杠**（协议惯例——Windows 的 fs 也认正斜杠，反斜杠进射程
   // 判据会错配）。折不了（已相对）/根外（'..' 前缀）原样交——射程闸自会拒/批。
@@ -92,6 +100,18 @@ export function makeTranslator(opts = {}) {
     const type = ev && ev.type;
     const p = ev && ev.properties;
     if (!type || !p || typeof p !== 'object') return out;
+
+    // 块三 retry 封顶闸（闸序＝每事件先问）：噪声事件不算进展；retry 之外的任何真事件都算进展。
+    const isRetryStatus = type === 'session.status' && p.status && typeof p.status === 'object' && p.status.type === 'retry';
+    const isNoise = type === 'server.heartbeat' || type === 'server.connected' || type === 'plugin.added'
+      || type === 'catalog.updated' || type === 'reference.updated' || type === 'integration.updated'
+      || type === 'session.updated' || type === 'session.created';
+    if (!isNoise && !isRetryStatus) { retrySince = 0; retryStalled = false; }
+    if (retrySince && !retryStalled && now() - retrySince > RETRY_STALL_MS) {
+      retryStalled = true;
+      out.push({ type: 'error', message: `provider 重试超过 ${Math.round(RETRY_STALL_MS / 60000)} 分钟没成——配额/余额类问题大概率要人去处理（这一轮按死处理，不是还在跑；缓过来后请重发）` });
+      return out;
+    }
 
     if (type === 'message.updated') {
       const info = p.info;
@@ -229,6 +249,7 @@ export function makeTranslator(opts = {}) {
       // error 会把 run 整轮判死，而 server 那边还在重试）。busy/idle 等常态噪声照吞。
       const st = p.status && typeof p.status === 'object' ? p.status : {};
       if (st.type === 'retry') {
+        if (!retrySince) retrySince = now();   // 连续 retry 段的起点（封顶闸的表）
         const att = Number(st.attempt) || 0;
         const msg = String(st.message ?? '').slice(0, 300);
         out.push({ type: 'text', text: `⚠ provider 重试中（第 ${att} 次）：${msg}\n` });
