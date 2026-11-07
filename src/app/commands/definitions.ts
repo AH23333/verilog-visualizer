@@ -228,6 +228,14 @@ export const IDE_COMMANDS: CommandDef[] = [
     menu: { group: 'file', order: 30 },
     run: (ctx) => ctx.saveAllEditors(),
   },
+  // ── B65：撤销上次跨文件改名（B65 确认清单的回滚口——台账一层快照住 renameCrossFile；
+  //    ⛔ 键位〔VS Code 也没有这颗的默认键〕；没账时 run 内部照实念，⛔ 无声失败）──
+  {
+    id: 'workbench.undoCrossFileRename',
+    title: () => t('撤销上次跨文件改名'),
+    category: () => t('工程'),
+    run: (ctx) => ctx.undoCrossFileRename(),
+  },
   // ── 电路（画布广播缝——没人接时 ctx.canvasCmd 内部 showNotice，⛔ 无声失败）──
   {
     id: 'canvas.compile',

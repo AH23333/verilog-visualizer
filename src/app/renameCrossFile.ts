@@ -1,0 +1,252 @@
+/**
+ * UI 拉齐批 B65：跨文件改名的**确认清单**（B61「只报不改」的下一步——父会话第一件：
+ * 「报完就结束等于把活推给用户」）。
+ *
+ * 分工（照老规矩）：
+ *   · 当前文件＝Monaco 原生 F2 面＋原生 undo（B61 旧章，本批⛔ 碰）；
+ *   · 其他文件＝**这张清单**：全量命中列账（文件/行/前后文各一行），逐个勾/全选/取消，
+ *     勾完一次性执行，执行完能撤销。
+ *   · **精度优先于覆盖率**（父会话口径）：拿不准的默认**不勾**——判据照实三档：
+ *       declaration＝`module 词` 声明行（定义位）→ 勾；
+ *       instantiation＝行首例化形（`词 #(…) 实例 (`——词是工程符号索引里的在册模块）→ 勾；
+ *       reference＝其余词界命中（表达式/端口连接里的同名——**同名不一定是同一颗**）→ 不勾。
+ *     词不在模块索引（信号级改名）＝跨文件全部 reference（跨文件文本匹配本就认不出——诚实全交人）。
+ *   · 执行＝逐文件**现读**→applySpots 逐点复核（位置原文≠旧词或词界漂了＝照实跳过，⛔ 错位硬替换）
+ *     →bridgeWriteTextFile 盖写；全漂的文件⛔ 写（原样写回也是一次外部改动噪声）。
+ *   · 撤销＝模块台账**一层**快照（每文件执行前现读的原文；只留最近一次——照实注）。
+ *     写回同样走 bridgeWriteTextFile；编辑器里开着的文件的躁动由 R423 外部改动链接手（既有链不碰）。
+ * 边界自知（诚实）：例化判据是**行内形**（跨行例化 `NAME\n #(...)\n inst (` 认不出＝落 reference
+ *   默认不勾——宁可少勾）；注释/字符串里的命中在 B49 扫描时就已等长置换（⛔ 进清单）。
+ * 本文件＝判据＋台账＋编排（桥直用，externalChange 同款先例）；脸住 RenameReview.tsx（⛔ 这里写 JSX）。
+ */
+import { t } from '../i18n';
+import { bridgeChildrenOf, bridgeReadSource, bridgeWriteTextFile } from '../lib/host/desktop';
+import { walkQuickOpenFiles } from './quickOpen';
+import { isVerilogPath } from '../../shared/verilogDomain';
+import { findReferencesInText } from './gotoDefinition';
+import { showNotice } from './notice';
+
+/** 命中判据三档（清单上的「为什么默认勾/不勾」说人话按这颗翻译）。 */
+export type HitWhy = 'declaration' | 'instantiation' | 'reference';
+
+/** 一条命中（清单的一行）：文件＋1 基行列＋上下文三行＋默认勾选与判据。 */
+export interface RenameHit {
+  path: string;
+  line: number;            // 1 基
+  column: number;          // 1 基
+  before: string;          // 上一行原文（无＝''）
+  text: string;            // 命中行原文
+  after: string;           // 下一行原文（无＝''）
+  confident: boolean;      // 默认勾选位——拿不准的默认不勾（父会话口径）
+  why: HitWhy;
+}
+
+/** Verilog 标识符字符域（gotoDefinition 的 IDENT 同尺——词界复核同一颗判据）。 */
+const IDENT_CHAR = /[A-Za-z0-9_$]/;
+
+const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** 命中行判级：
+ *   declaration＝`module|macromodule 词` 声明行（定义位——与 wordIsModule 无关，行自己就是证据）；
+ *   instantiation＝词在模块索引且行首例化形（`词 (#(...))? 实例名 (`）且命中点正是行首那颗词；
+ *   reference＝其余（拿不准）。 */
+export function classifyHitLine(lineText: string, word: string, col1: number, wordIsModule: boolean): HitWhy {
+  const decl = new RegExp(`^\\s*(?:module|macromodule)\\s+${escRe(word)}(?![A-Za-z0-9_$])`);
+  if (decl.test(lineText)) return 'declaration';
+  if (!wordIsModule) return 'reference';
+  const lead = /^\s*/.exec(lineText)?.[0].length ?? 0;
+  if (col1 !== lead + 1) return 'reference';   // 命中不在行首行首＝⛔ 行首例化（表达式里的同名）
+  const inst = new RegExp(`^\\s*${escRe(word)}(?![A-Za-z0-9_$])\\s*(?:#\\s*\\([\\s\\S]*?\\)\\s*)?[A-Za-z_][A-Za-z0-9_$]*\\s*\\(`);
+  return inst.test(lineText) ? 'instantiation' : 'reference';
+}
+
+/** 单文件正文 → 命中清单（B49 findReferencesInText 同颗——注释/字符串已等长置换，⛔ 进账）。 */
+export function collectHitsInText(path: string, text: string, word: string, wordIsModule: boolean): RenameHit[] {
+  const spots = findReferencesInText(text, word);
+  if (spots.length === 0) return [];
+  const lines = text.split('\n');
+  return spots.map((s) => {
+    const lineText = lines[s.line - 1] ?? '';
+    const why = classifyHitLine(lineText, word, s.column, wordIsModule);
+    return {
+      path, line: s.line, column: s.column,
+      before: s.line > 1 ? lines[s.line - 2] ?? '' : '',
+      text: lineText,
+      after: s.line < lines.length ? lines[s.line] ?? '' : '',
+      confident: why !== 'reference',
+      why,
+    };
+  });
+}
+
+/** 逐点复核替换（执行核——纯件）：
+ *   位置原文≠旧词或词界漂了＝照实跳过（扫后文件动过——⛔ 错位硬替换）；
+ *   **倒序应用**（同行多命中：前面的替换会推后面的列——从后往前改不动前面的坐标）。 */
+export interface ApplyOutcome { text: string; applied: number; skipped: Array<{ line: number; column: number }> }
+export function applySpots(
+  text: string, word: string, newName: string,
+  spots: ReadonlyArray<{ line: number; column: number }>,
+): ApplyOutcome {
+  const lines = text.split('\n');
+  const skipped: Array<{ line: number; column: number }> = [];
+  let applied = 0;
+  const ordered = [...spots].sort((a, b) => (b.line - a.line) || (b.column - a.column));
+  for (const s of ordered) {
+    const line = lines[s.line - 1];
+    if (line === undefined) { skipped.push({ line: s.line, column: s.column }); continue; }
+    const at = s.column - 1;
+    if (line.slice(at, at + word.length) !== word) { skipped.push({ line: s.line, column: s.column }); continue; }
+    const left = at === 0 ? '' : line[at - 1];
+    const right = line[at + word.length] ?? '';
+    if (IDENT_CHAR.test(left) || IDENT_CHAR.test(right)) { skipped.push({ line: s.line, column: s.column }); continue; }
+    lines[s.line - 1] = line.slice(0, at) + newName + line.slice(at + word.length);
+    applied += 1;
+  }
+  return { text: lines.join('\n'), applied, skipped };
+}
+
+/* ── 撤销台账（模块级一层快照——只留最近一次，照实注；⛔ React state 第二颗真源）── */
+export interface RenameUndoEntry { path: string; before: string }
+export interface RenameUndoBatch { word: string; newName: string; at: number; entries: RenameUndoEntry[] }
+let lastUndo: RenameUndoBatch | null = null;
+/** 有可撤销批次在场（命令 when/按钮显隐的判据）。 */
+export function hasRenameUndo(): boolean { return lastUndo !== null && lastUndo.entries.length > 0; }
+export function peekRenameUndo(): RenameUndoBatch | null { return lastUndo; }
+/** 执行链登记（空批次⛔ 入账——「已执行 0 处」不值得一颗撤销钮）。 */
+export function pushRenameUndo(batch: RenameUndoBatch): void {
+  lastUndo = batch.entries.length > 0 ? batch : null;
+}
+/** 撤销链取账（消费语义——成功盖回的文件出账，失败的留账等重试）。 */
+export function setRenameUndo(batch: RenameUndoBatch | null): void { lastUndo = batch; }
+
+/* ── 确认清单会话台账（开/合/勾选/执行态——模块级单例＋订阅，quickInputService 同款形）── */
+export type ReviewPhase = 'closed' | 'open' | 'executing' | 'done';
+export interface ReviewSession {
+  word: string;
+  newName: string;
+  /** 当前文件已被 Monaco 原生改名了几处（清单注脚那句的读数；清单本身不含当前文件）。 */
+  currentApplied: number;
+  hits: RenameHit[];
+  /** 读不到而没进清单的文件数（诚实缺席——⛔ 静默收窄射程）。 */
+  unreadable: number;
+}
+export interface ReviewState {
+  phase: ReviewPhase;
+  session: ReviewSession | null;
+  checked: ReadonlySet<number>;   // hits 下标
+  result: string | null;          // 执行完那句人话（applied/skipped/failed 读数）
+}
+let state: ReviewState = { phase: 'closed', session: null, checked: new Set(), result: null };
+const listeners = new Set<() => void>();
+export function subscribeRenameReview(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}
+export function getRenameReview(): ReviewState { return state; }
+function emit(): void { for (const fn of [...listeners]) fn(); }
+
+/** 开清单：默认勾选＝confident（拿不准的默认不勾——父会话口径）。 */
+export function openRenameReview(session: ReviewSession): void {
+  const checked = new Set<number>();
+  session.hits.forEach((h, i) => { if (h.confident) checked.add(i); });
+  state = { phase: 'open', session, checked, result: null };
+  emit();
+}
+export function setHitChecked(index: number, on: boolean): void {
+  if (state.phase !== 'open' && state.phase !== 'done') return;
+  const checked = new Set(state.checked);
+  if (on) checked.add(index); else checked.delete(index);
+  state = { ...state, checked };
+  emit();
+}
+export function setAllHitsChecked(on: boolean): void {
+  if (!state.session) return;
+  const checked = new Set<number>();
+  if (on) state.session.hits.forEach((_, i) => checked.add(i));
+  state = { ...state, checked };
+  emit();
+}
+export function closeRenameReview(): void {
+  state = { phase: 'closed', session: null, checked: new Set(), result: null };
+  emit();
+}
+
+/* ── 编排（桥直用——读/写都现问宿主，⛔ 拿扫描期旧快照写盘）── */
+
+/** 跨文件全量命中采集（B61 感知链同一条走法：walkQuickOpenFiles＋逐颗 readSource；
+ *  当前文件排除〔它的命中走 Monaco 原生〕；读不出＝诚实缺席计数）。 */
+export async function collectCrossFileHits(
+  word: string, currentPath: string | null, wordIsModule: boolean,
+): Promise<{ hits: RenameHit[]; files: number; unreadable: number }> {
+  const scan = await walkQuickOpenFiles((p) => bridgeChildrenOf(p), {});
+  const hits: RenameHit[] = [];
+  let files = 0;
+  let unreadable = 0;
+  for (const rel of scan.files.filter(isVerilogPath)) {
+    if (rel === currentPath) continue;
+    try {
+      const hs = collectHitsInText(rel, (await bridgeReadSource(rel)).content, word, wordIsModule);
+      if (hs.length > 0) { files += 1; hits.push(...hs); }
+    } catch { unreadable += 1; }
+  }
+  return { hits, files, unreadable };
+}
+
+/** 执行勾选集：逐文件现读→applySpots 复核→盖写→快照入撤销账。结果人话进会话态（phase 'done'）。 */
+export async function executeCheckedRename(): Promise<void> {
+  const s = state;
+  if (s.phase !== 'open' || s.session === null) return;
+  const session = s.session;
+  const picked = session.hits.filter((_, i) => s.checked.has(i));
+  if (picked.length === 0) { closeRenameReview(); return; }   // 全不勾＝没活——直接收（⛔ 空写盘）
+  state = { ...s, phase: 'executing' };
+  emit();
+  const byFile = new Map<string, RenameHit[]>();
+  for (const h of picked) {
+    const arr = byFile.get(h.path) ?? [];
+    arr.push(h);
+    byFile.set(h.path, arr);
+  }
+  const undoEntries: RenameUndoEntry[] = [];
+  let applied = 0;
+  let skippedN = 0;
+  const failed: string[] = [];
+  for (const [path, hs] of byFile) {
+    try {
+      const fresh = (await bridgeReadSource(path)).content;
+      const out = applySpots(fresh, session.word, session.newName, hs);
+      skippedN += out.skipped.length;
+      if (out.applied === 0) continue;   // 全漂了＝⛔ 写盘（原样写回也是一次外部改动噪声）
+      await bridgeWriteTextFile(path, out.text, true);
+      undoEntries.push({ path, before: fresh });
+      applied += out.applied;
+    } catch { failed.push(path); }
+  }
+  pushRenameUndo({ word: session.word, newName: session.newName, at: Date.now(), entries: undoEntries });
+  const parts = [t('已执行：{f} 个文件 {n} 处', { f: undoEntries.length, n: applied })];
+  if (skippedN > 0) parts.push(t('{n} 处因扫描后内容动过被跳过', { n: skippedN }));
+  if (failed.length > 0) parts.push(t('{f} 个文件写失败', { f: failed.length }));
+  state = { phase: 'done', session, checked: s.checked, result: parts.join('；') };
+  emit();
+}
+
+/** 撤销最近一次跨文件改名：台账原文逐文件盖回。成功出账、失败留账等重试（照实念）。 */
+export async function undoLastCrossFileRename(): Promise<void> {
+  const batch = lastUndo;
+  if (batch === null || batch.entries.length === 0) {
+    showNotice(t('没有可撤销的跨文件改名。'), { severity: 'info' });
+    return;
+  }
+  const failed: RenameUndoEntry[] = [];
+  let done = 0;
+  for (const e of batch.entries) {
+    try {
+      await bridgeWriteTextFile(e.path, e.before, true);
+      done += 1;
+    } catch { failed.push(e); }
+  }
+  lastUndo = failed.length > 0 ? { ...batch, entries: failed } : null;
+  const parts = [t('已撤销：{f} 个文件盖回改名前的内容', { f: done })];
+  if (failed.length > 0) parts.push(t('{f} 个文件盖回失败（留在撤销账里可重试）', { f: failed.length }));
+  showNotice(parts.join('；'), { severity: failed.length > 0 ? 'warn' : 'info' });
+}

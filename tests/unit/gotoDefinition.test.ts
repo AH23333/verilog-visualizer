@@ -182,13 +182,17 @@ describe('B61 ⑦：重命名（F2 保守形）', () => {
     expect(shell).toContain('resource: model.uri,');
     expect(shell).toContain("rejectReason: t('「{name}」不是合法的 Verilog 标识符。', { name: newName })");
   });
-  it('跨文件只报不改钉：排除当前文件＋notice 列账（⛔ 等它＝本体被拖住／⛔ 静默装全局改完）', () => {
+  it('跨文件链钉：B65 起「只报不改」升级确认清单（排除当前文件住采集颗；旧 notice 退役）', () => {
     const shell = readFile('src/app/IdeShell.tsx');
-    expect(shell).toContain('if (rel === cur) continue;');
-    expect(shell).toContain("showNotice(t('已在当前文件改名（{n} 处）。另有 {f} 个文件 {m} 处同名出现**未动**——跨文件改名请人工核对（词界匹配，同名不一定是同一颗）。', { n: spots.length, f: files, m: hits }), { severity: 'info' });");
+    expect(shell).toContain('collectCrossFileHits(w.word, cur, wordIsModule)');
+    expect(shell).toContain('openRenameReview({ word: w.word, newName');
+    const rcf = readFile('src/app/renameCrossFile.ts');
+    expect(rcf).toContain('if (rel === currentPath) continue;');
+    // B61「只报不改」notice 随批退役（父会话：报完就结束＝把活推给用户——清单就是下一步）
+    expect(shell.includes('另有 {f} 个文件 {m} 处同名出现')).toBe(false);
     const en = readFile('src/i18n/en.ts');
     expect(en).toContain("'这里没东西可改名。':");
     expect(en).toContain("'「{name}」不是合法的 Verilog 标识符。':");
-    expect(en).toContain("'已在当前文件改名（{n} 处）。另有 {f} 个文件 {m} 处同名出现**未动**——跨文件改名请人工核对（词界匹配，同名不一定是同一颗）。':");
+    expect(en.includes('另有 {f} 个文件 {m} 处同名出现')).toBe(false);
   });
 });

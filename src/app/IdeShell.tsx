@@ -83,6 +83,9 @@ import { subscribePreview, isPreview, markPreview, pinPreview, clearPreview, pla
 import { computeTabBases, setTabBases, tabBaseFor, subscribeTabBases, type TabPathEntry } from './tabLabels';
 // UI 拉齐批 B33：转到定义的取词/查表算子（⛔ 壳里手写正则）。B34：悬停卡片内容算子同颗。B35：补全清单算子同颗。
 import { wordAt, lookupDefinition, hoverMarkdownFor, completionItemsFor, findReferencesInText, isValidIdentifier } from './gotoDefinition';
+// UI 拉齐批 B65：跨文件改名确认清单（采集/执行/撤销编排与台账住 renameCrossFile.ts——⛔ 壳里再写判据）。
+import { collectCrossFileHits, openRenameReview, undoLastCrossFileRename } from './renameCrossFile';
+import RenameReview from './RenameReview';
 // UI 拉齐批 B42：签名帮助的 ANSI 头解析/例化上下文/提示形算子（⛔ 壳里手写回扫）。
 import { instContextBefore, portsOfModuleDecl, signatureShapeFor } from './signatureHelp';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
@@ -400,24 +403,19 @@ const loadMonaco = (): Promise<MonacoNs> => (monacoOnce ??= (async () => {
         textEdit: { range: new monaco.Range(s.line, s.column, s.line, s.column + w.word.length), text: newName },
         versionId: undefined,
       }));
-      // 跨文件感知（只报不改——同上纪律；⛔ 等它＝改名本体被扫盘拖住）：当前文件排除（正被改）；
-      // 读不出＝诚实缺席（buildSymbolIndex 同款）。
+      // B65：跨文件＝**确认清单**（B61「只报不改」的下一步——父会话「报完就结束等于把活推给用户」）。
+      //  采集异步⛔ 等（改名本体不被扫盘拖住）；当前文件排除（已被原生改名）；零命中⛔ 开窗。
+      //  模块判位＝工程符号索引（B25 台账同一颗——lookupDefinition 精确名查，⛔ 前端再扫一套）。
       void (async () => {
         const cur = currentFocusDocument()?.path ?? null;
-        const scan = await walkQuickOpenFiles((p) => bridgeChildrenOf(p), {});
-        let files = 0;
-        let hits = 0;
-        for (const rel of scan.files.filter(isVerilogPath)) {
-          if (rel === cur) continue;
-          try {
-            const n = findReferencesInText((await bridgeReadSource(rel)).content, w.word).length;
-            if (n > 0) { files += 1; hits += n; }
-          } catch { /* 诚实缺席 */ }
-        }
-        if (hits > 0) {
-          showNotice(t('已在当前文件改名（{n} 处）。另有 {f} 个文件 {m} 处同名出现**未动**——跨文件改名请人工核对（词界匹配，同名不一定是同一颗）。', { n: spots.length, f: files, m: hits }), { severity: 'info' });
-        }
-      })().catch(() => { /* 感知失败⛔ 拖累改名本体 */ });
+        const idx = await ensureSymbolIndex(async () => {
+          const scan0 = await walkQuickOpenFiles((p) => bridgeChildrenOf(p), {});
+          return buildSymbolIndex(scan0.files, async (rel) => (await bridgeReadSource(rel)).content);
+        });
+        const wordIsModule = lookupDefinition(idx, w.word).length > 0;
+        const { hits, unreadable } = await collectCrossFileHits(w.word, cur, wordIsModule);
+        if (hits.length > 0) openRenameReview({ word: w.word, newName, currentApplied: spots.length, hits, unreadable });
+      })().catch(() => { /* 采集失败⛔ 拖累改名本体 */ });
       return { edits };
     },
   };
@@ -1873,6 +1871,8 @@ export default function IdeShell() {
       if (!api) return;
       void saveAllDirty(api.panels.filter(isDirtyPanel));
     },
+    // B65：撤销上次跨文件改名（台账/盖回编排住 renameCrossFile 同一颗——⛔ 壳里再摸桥）。
+    undoCrossFileRename: () => { void undoLastCrossFileRename(); },
     // B38：Monaco 内建动作（foldAll/jumpToBracket 族）——台账臂执行；无活动源码格＝照实说
     //  （palette 来路常见：焦点在 palette 输入框，「没接住的命令」⛔ 无声失败同族纪律）。
     runEditorAction: (actionId) => {
@@ -2494,6 +2494,8 @@ export default function IdeShell() {
       {mruTick >= 0 && (
         <MruOverlay index={mruTick} items={cycleList().map((id) => ({ id, title: api?.getPanel(id)?.title ?? id }))} />
       )}
+      {/* B65：跨文件改名确认清单浮层（会话态/执行/撤销住 renameCrossFile 模块——纯皮）。 */}
+      <RenameReview />
     </div>
   );
 }

@@ -120,6 +120,8 @@ export interface CommandContext {
   reloadWindow(): void;
   /** B37：workbench.saveAll——全部保存（批量算子住 closeGuard.ts 同一颗保存臂）。 */
   saveAllEditors(): void;
+  /** B65：workbench.undoCrossFileRename——撤销上次跨文件改名（台账住 renameCrossFile.ts）。 */
+  undoCrossFileRename(): void;
   /** B45：project.openRecent——打开最近的工程…（快选＋openProjectWindow 决策同一颗）。 */
   openRecent(): void;
   /** B38：在活动源码格执行 Monaco 内建动作（editor.foldAll 族——臂住 workbenchFocus 台账）。 */

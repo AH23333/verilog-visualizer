@@ -1106,7 +1106,27 @@ export const EN: Record<string, string> = {
   // ===== UI 拉齐批 B61：重命名 =====
   '这里没东西可改名。': 'There is nothing to rename here.',
   '「{name}」不是合法的 Verilog 标识符。': '"{name}" is not a valid Verilog identifier.',
-  '已在当前文件改名（{n} 处）。另有 {f} 个文件 {m} 处同名出现**未动**——跨文件改名请人工核对（词界匹配，同名不一定是同一颗）。': 'Renamed in the current file ({n} spots). {m} more occurrence(s) of the same name in {f} other file(s) were left untouched — cross-file renaming needs manual review (word-boundary matching; the same name is not necessarily the same symbol).',
+
+  // ===== UI 拉齐批 B65：跨文件改名确认清单（B61 notice 键随批退役——清单就是那张 notice 的下一步） =====
+  '跨文件改名：{word} → {name}': 'Cross-file rename: {word} → {name}',
+  '{h} 处命中 · {f} 个文件（拿不准的默认没勾）': '{h} hits in {f} files (uncertain ones unchecked by default)',
+  '拿不准': 'Uncertain',
+  '词界匹配认不出这颗同名是不是同一颗——拿不准，默认没勾。': 'Word-boundary matching cannot tell whether this same-named spot is the same symbol — uncertain, unchecked by default.',
+  '模块声明': 'Module declaration',
+  '例化': 'Instantiation',
+  '同名出现': 'Same-name occurrence',
+  '全不选': 'Select none',
+  '执行中…': 'Applying…',
+  '执行（{n}）': 'Apply ({n})',
+  '撤销上次跨文件改名': 'Undo Last Cross-File Rename',
+  '当前文件已由编辑器改名（{n} 处——Ctrl+Z 可撤）；这张清单只管其他文件。撤销快照只留最近一次。': 'The current file was renamed by the editor ({n} spots — Ctrl+Z undoes it); this list covers only other files. Only the most recent undo snapshot is kept.',
+  '有 {n} 个文件读不到，没进清单。': '{n} file(s) could not be read and were left out of the list.',
+  '已执行：{f} 个文件 {n} 处': 'Applied: {n} spot(s) across {f} file(s)',
+  '{n} 处因扫描后内容动过被跳过': '{n} spot(s) skipped because the content changed after scanning',
+  '{f} 个文件写失败': '{f} file(s) failed to write',
+  '没有可撤销的跨文件改名。': 'Nothing to undo for cross-file rename.',
+  '已撤销：{f} 个文件盖回改名前的内容': 'Undone: restored pre-rename content in {f} file(s)',
+  '{f} 个文件盖回失败（留在撤销账里可重试）': '{f} file(s) failed to restore (kept in the undo ledger for retry)',
 
   // ===== UI 拉齐批 B62：输出多通道 =====
   '编译': 'Compile',
