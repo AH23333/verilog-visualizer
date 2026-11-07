@@ -5588,6 +5588,43 @@ fn arg_str_or<'a>(args: &'a Value, key: &str, method: &str, def: &'a str) -> Res
     }
 }
 
+/// `clipboardReadText`（缺陷二）：宿主席剪贴板读**文本**的一条桥。
+/// 纪律：只读 CF_UNICODETEXT 一颗源（⛔ 富文本/位图/文件清单过这桥——剪贴板是任意程序都能
+/// 放东西的入口，面越宽越喂解析器）；剪贴板没文本＝空串如实回（⛔ 拿「没文本」当错误）；
+/// OpenClipboard 败＝被别家占着（HANDLER_ERROR 照实——调用方可以稍后重试）。
+#[cfg(windows)]
+fn clipboard_read_text() -> Result<Value, String> {
+    use windows_sys::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard};
+    use windows_sys::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+    /// CF_UNICODETEXT＝13（Win95 起就没动过的稳定值——windows-sys 0.61 的 DataExchange 没带这颗常量，
+    /// ⛔ 为它再开一族 feature）。
+    const CF_UNICODETEXT: u32 = 13;
+    unsafe {
+        if OpenClipboard(std::ptr::null_mut()) == 0 {
+            return Err(errf("HANDLER_ERROR", "剪贴板此刻开不了（被别家占着）——稍后再试"));
+        }
+        let out = (|| {
+            let h = GetClipboardData(CF_UNICODETEXT);
+            if h.is_null() { return String::new(); }
+            let size = GlobalSize(h);
+            let p = GlobalLock(h) as *const u16;
+            if p.is_null() || size < 2 { return String::new(); }
+            let max = size / 2;
+            let mut len = 0usize;
+            while len < max && *p.add(len) != 0 { len += 1; }   // 空 termin 收口（⛔ 信 GlobalSize 就是串长）
+            let s = String::from_utf16_lossy(std::slice::from_raw_parts(p, len));
+            GlobalUnlock(h);
+            s
+        })();
+        CloseClipboard();
+        Ok(json!({ "text": out }))
+    }
+}
+#[cfg(not(windows))]
+fn clipboard_read_text() -> Result<Value, String> {
+    Err(errf("UNSUPPORTED", "剪贴板桥目前只长在 Windows 桌面壳"))
+}
+
 /// 可选布尔实参（缺席＝false；在场必须布尔——search.rs 同款判据）。审查 C3：旧形
 /// `and_then(as_bool).unwrap_or(false)` 把「交来 "yes"／1」静默折 false——writeTextFile/copyPath 的
 /// overwrite 被折后报的是「已在盘上」（错归因：调用方改类型去了，⛔ 改 overwrite 语义）；
@@ -7327,6 +7364,10 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &Sp
         // P5-7：集成终端（term.rs 一颗臂全收——open/write/read/resize/close/list 走 op 分派；默认关＝
         // verilogViz.terminal.enabled 闸；字节透传 base64，⛔ UTF-8 假设）。
         "termControl" => crate::term::term_control(root, &args),
+        // 缺陷二（2026-11-07）：剪贴板读文本一条 RPC——WebView2 的 clipboard-read 权限提示挂约 5 分钟
+        // 才拒＝右键粘贴端到端死路（复制写路径已验可用）。只交**文本**（⛔ 整个剪贴板对象抛给前端——
+        // 富格式/位图都不许过这桥）；CF_UNICODETEXT 一颗源，别的程序里复制的东西能粘进终端和编辑器。
+        "clipboardReadText" => clipboard_read_text(),
         // panic 兜底（任务二）的测试探针：cfg(test) ⇒ 生产二进制里⛔ 这颗。名字带下划线＝
         // tauriMirror 的 `"([a-zA-Z]+)" =>` 臂抽取天然对它失明（⛔ 污染两壳名册等式）；
         // 契约查无此 ref ⇒ gate_rpc 放过、check_required 无册 ⇒ 打到这颗臂当场 panic 正主。

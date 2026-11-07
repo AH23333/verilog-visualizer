@@ -14,11 +14,12 @@
 //   桌面下限表 `gates::hint_for`；⛔ 压成一层。夹具里的 `hintRequired` 钉的是"每码必有非空
 //   hint"这颗全称命题（桌面侧由 cargo 夹具臂断言）。
 
-/** 两壳拒单码的并集：扩展 `ToolError['code']` ∪ 桌面 `errf` 码表（`IO_ERROR` 仅桌面，`VALUE_REJECTED` 两壳同用，`HOST_PANIC` 仅桌面＝dispatch 入口 catch_unwind 折出的那格）。 */
+/** 两壳拒单码的并集：扩展 `ToolError['code']` ∪ 桌面 `errf` 码表（`IO_ERROR` 仅桌面，`VALUE_REJECTED` 两壳同用，`HOST_PANIC` 仅桌面＝dispatch 入口 catch_unwind 折出的那格；`TOO_MANY`/`UNSUPPORTED` 仅桌面＝P5-7 终端帽拒与平台诚实拒，2026-11-07 补登）。 */
 export type ApiErrorCode =
   | 'NOT_REGISTERED' | 'SURFACE_DENIED' | 'NOT_GRANTED' | 'NOT_APPROVED'
   | 'BAD_ARGS' | 'BAD_REQUEST' | 'NOT_FOUND' | 'VALUE_REJECTED' | 'TOO_LARGE'
-  | 'IO_ERROR' | 'HANDLER_ERROR' | 'ALLOW_CLOSED' | 'HOST_PANIC';
+  | 'IO_ERROR' | 'HANDLER_ERROR' | 'ALLOW_CLOSED' | 'HOST_PANIC'
+  | 'TOO_MANY' | 'UNSUPPORTED';
 
 /** 拒单码 → 审计 verdict（#137 那张表的全量形）。 */
 export const CODE_VERDICTS: Record<ApiErrorCode, string> = {
@@ -40,6 +41,11 @@ export const CODE_VERDICTS: Record<ApiErrorCode, string> = {
   // ——verdict 与 HANDLER_ERROR 同档 `error`，但**码**自成一格：账上分得开「handler 交了错」与「线程当场塌了」，
   // 现场细节在 `.vv/logs/panic-<本地日>.jsonl`（位置/payload/线程名），对账拿信封里的 trace。
   HOST_PANIC: 'error',
+  // 桌面 term.rs 两码（P5-7 起就真打得出，2026-11-07 补登——apiDocCodes ② 扫全 .rs 抓到的在册欠账）：
+  // TOO_MANY＝资源帽拒（会话 8 帽；与 TOO_LARGE 同族——帽是结构不是错，重试有意义）；
+  // UNSUPPORTED＝平台诚实拒（非 Windows 无 ConPTY/剪贴板桥；⛔ 读成「这颗工具不存在」——NOT_REGISTERED 那格）。
+  TOO_MANY: 'error',
+  UNSUPPORTED: 'error',
 };
 
 /** 折一颗码；未知码落 `error`（与两壳"兜底一律 error"同档——新码没进表＝先落 error 再补表，⛔ 瞎猜一格）。 */

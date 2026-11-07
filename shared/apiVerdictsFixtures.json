@@ -1,7 +1,7 @@
 {
   "_说明": "拒单码→审计 verdict 的**成对判据**（#137 另半颗）：TS 侧 `tests/unit/apiVerdicts.test.ts` 与 Rust 侧 `src-tauri/src/gates.rs::verdicts_match_shared_fixtures` 吃这同一张表。语义主人＝`shared/apiVerdicts.ts::CODE_VERDICTS`（桌面镜像＝`gates::verdict_for`）。",
   "_字段": "code＝拒单码（两壳并集，最后一案是未知码回落臂）；verdict＝这颗码必须折成的那格审计 verdict；hintRequired＝这颗码的拒单必须带非空 hint（桌面侧由 cargo 夹具臂断言 `gates::hint_for`；扩展侧照旧由 extensionHost 行为格钉，⛔ 在这里重复）。",
-  "_案数": "⛔ 写死在这份说明里（自指的数一定漂）——11 正案＋1 回落臂，下限由吃它的两颗测试现读数。",
+  "_案数": "⛔ 写死在这份说明里（自指的数一定漂）——15 正案＋1 回落臂，下限由吃它的两颗测试现读数。",
   "cases": [
     {
       "name": "查无此颗＝not-registered（⛔ 与 denied 混）",
@@ -72,6 +72,18 @@
     {
       "name": "宿主 handler panic＝error（桌面 catch_unwind 折的信封；现场见 .vv/logs/panic-*.jsonl）",
       "code": "HOST_PANIC",
+      "verdict": "error",
+      "hintRequired": true
+    },
+    {
+      "name": "资源帽拒（桌面 term 会话 8 帽——与 TOO_LARGE 同族：帽是结构不是错）＝error",
+      "code": "TOO_MANY",
+      "verdict": "error",
+      "hintRequired": true
+    },
+    {
+      "name": "平台诚实拒（桌面非 Windows 无 ConPTY/剪贴板桥）＝error（⛔ 折 not-registered——臂在，是这具壳没有）",
+      "code": "UNSUPPORTED",
       "verdict": "error",
       "hintRequired": true
     },

@@ -44,4 +44,7 @@ regex = "1"
 # 缺陷一批：＋Diagnostics_ToolHelp（CreateToolhelp32Snapshot——interrupt 要按父链找前台子进程树：
 #   六连实证 ConPTY 客户端收不到控制台事件〔\x03／win32 序列／WriteConsoleInput／GenerateConsoleCtrlEvent
 #   组 0 与组 pid 全灭〕，中断只能落到「杀前台子树」这唯一一条真咬到的路上）
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Console", "Win32_System_Pipes", "Win32_System_IO", "Win32_System_Diagnostics_ToolHelp"] }
+# 缺陷二批：＋DataExchange（OpenClipboard/GetClipboardData/CloseClipboard——windows-sys 里剪贴板
+#   不叫 Clipboard 叫 DataExchange；WebView2 clipboard-read 权限提示挂约 5 分钟才拒＝右键粘贴死路）
+#   ＋Memory（GlobalLock/GlobalSize——读 CF_UNICODETEXT 的锁/尺）
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Console", "Win32_System_Pipes", "Win32_System_IO", "Win32_System_Diagnostics_ToolHelp", "Win32_System_DataExchange", "Win32_System_Memory"] }
