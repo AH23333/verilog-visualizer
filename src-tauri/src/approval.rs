@@ -191,6 +191,28 @@ pub fn pending_count() -> usize {
     PENDING.lock().map(|m| m.len()).unwrap_or(0)
 }
 
+/// abort 收尸（2026-11-08 T5 桌面半颗，与 sidecar `rejectPendingPermissions` 同机制）：
+/// agent_oc_abort 时把 PENDING 全表按 "deny" 结算——「已停止」之后尸卡点了＝摘不到＝
+/// NOT_FOUND＝点不动盘子（旧形只杀 opencode 轮次，桥线程挂着的这颗照活，尸卡点「允许」
+/// 照样把它唤醒、写盘照走）。方向 fail-closed：误伤一颗别窗在途卡＝它吃一颗拒（可重发），
+/// 漏伤＝「已停止」之后盘照写（安全语义宁偏拒）。返回结算颗数（钉与日志用）。
+pub fn deny_all_pending() -> usize {
+    let senders: Vec<Sender<String>> = match PENDING.lock() {
+        Ok(mut m) => m.drain().map(|(_, tx)| tx).collect(),
+        Err(_) => return 0,
+    };
+    let n = senders.len();
+    for tx in senders {
+        let _ = tx.send("deny".to_string()); // 桥线程若已先死（超时收尸间隙）＝安静落过
+    }
+    n
+}
+
+/// 并行台架协调锁（`pub(crate)`＝agent_oc 的 abort 装线钉也拿它——PENDING 是全局表，
+/// `deny_all_pending` 全表结算，凡「在途颗活着」的测试都要先取它；user_tools::TEST_COORD 同款纪律）。
+#[cfg(test)]
+pub(crate) static TEST_COORD: Mutex<()> = Mutex::new(());
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -198,6 +220,7 @@ mod tests {
 
     #[test]
     fn resolve_unblocks_the_request_with_yes() {
+        let _g = TEST_COORD.lock().unwrap();
         // 人答"允许"：request_blocking 该拿到 true，事件体三键在场（SPA 卡吃它们）。
         // id 经 notify 闭包交回主线程——⛔ 扫共享 PENDING 表（cargo 并行测试会互抢对家的颗）。
         let seen = std::sync::Arc::new(Mutex::new(Vec::<Value>::new()));
@@ -222,6 +245,7 @@ mod tests {
 
     #[test]
     fn denial_and_timeout_are_both_refusals() {
+        let _g = TEST_COORD.lock().unwrap();
         let (idtx, idrx) = std::sync::mpsc::channel::<String>();
         let facts = facts_for("host.importLegacyData", &json!({ "items": [{ "name": "a.v" }, { "name": "b.v" }] }));
         let h = thread::spawn(move || request_blocking("host.importLegacyData", &facts, Duration::from_secs(5), &move |ev| {
@@ -270,6 +294,7 @@ mod tests {
     /// ⇒ 不结算（false）且判决不翻——迟到的票改不了已经落下的拒。
     #[test]
     fn late_resolve_after_timeout_changes_nothing() {
+        let _g = TEST_COORD.lock().unwrap();
         let (idtx, idrx) = std::sync::mpsc::channel::<String>();
         let facts = facts_for("fs.rename", &json!({ "uri": "a.v", "newName": "b.v" }));
         let h = thread::spawn(move || request_blocking("fs.rename", &facts, Duration::from_millis(60), &move |ev| {
@@ -285,6 +310,7 @@ mod tests {
     /// recv 当场 Disconnected＝**立即**拒（⛔ 等满超时）；事后补答也不冒头。
     #[test]
     fn cancelled_channel_settles_as_refusal_immediately() {
+        let _g = TEST_COORD.lock().unwrap();
         let (idtx, idrx) = std::sync::mpsc::channel::<String>();
         let facts = facts_for("fs.delete", &json!({ "uri": "x.v" }));
         let h = thread::spawn(move || request_blocking("fs.delete", &facts, Duration::from_secs(30), &move |ev| {
@@ -302,6 +328,7 @@ mod tests {
     /// 深度测试·面③格三（连发多枪不串行卡死）：两颗请求同时在途，逆序结算各回各家、互不吃错。
     #[test]
     fn concurrent_requests_settle_independently() {
+        let _g = TEST_COORD.lock().unwrap();
         let mk = |tool: &'static str| {
             let (tx, rx) = std::sync::mpsc::channel::<String>();
             let facts = facts_for(tool, &json!({}));
@@ -327,6 +354,7 @@ mod tests {
     /// 三颗词各归各的答案；词表外的串⛔ 结算（挂在屏上超时按拒）；同一颗 RPC 的二值旧形照走。
     #[test]
     fn outside_three_choice_carries_choices_and_settles_per_word() {
+        let _g = TEST_COORD.lock().unwrap();
         let (idtx, idrx) = std::sync::mpsc::channel::<String>();
         let seen = std::sync::Arc::new(Mutex::new(Vec::<Value>::new()));
         let s = seen.clone();
@@ -403,5 +431,43 @@ mod tests {
             assert_eq!(got, c["expect"]["facts"], "{name}：事实与镜像正本对不上");
             crate::user_tools::__reset_user_tools();
         }
+    }
+
+    /// T5 桌面半颗（2026-11-08）：abort 收尸——在途颗被 deny_all_pending 按 deny 结算、
+    /// 尸卡事后补答「允许」不冒头（NOT_FOUND）、表收干净；空表＝零开销；收尸后新请求照常结算。
+    #[test]
+    fn deny_all_pending_settles_corpses_and_late_clicks_are_not_found() {
+        let _g = TEST_COORD.lock().unwrap();
+        // 两族各挂一颗：二值卡（fs.writeTextFile）与三选一卡（工程外 ask 档）——同一机制罩全家。
+        let (idtx1, idrx1) = std::sync::mpsc::channel::<String>();
+        let f1 = facts_for("fs.writeTextFile", &json!({ "uri": "a.v", "content": "x" }));
+        let h1 = thread::spawn(move || request_blocking("fs.writeTextFile", &f1, Duration::from_secs(30), &move |ev| {
+            let _ = idtx1.send(ev["approvalId"].as_str().unwrap().to_string());
+        }));
+        let id1 = idrx1.recv_timeout(Duration::from_secs(5)).expect("二值卡没上屏");
+        let (idtx2, idrx2) = std::sync::mpsc::channel::<String>();
+        let h2 = thread::spawn(move || request_verdict_blocking("fs.move", &json!({ "kind": "none" }), Some("D:/scratch/y.v"), None,
+            Some(&["session", "permanent", "deny"]), Duration::from_secs(30), &move |ev| {
+                let _ = idtx2.send(ev["approvalId"].as_str().unwrap().to_string());
+            }));
+        let id2 = idrx2.recv_timeout(Duration::from_secs(5)).expect("三选一卡没上屏");
+
+        assert_eq!(deny_all_pending(), 2, "两颗在途都该被收尸结算");
+        assert!(!h1.join().unwrap(), "二值卡＝deny（abort 后⛔ 放行）");
+        assert_eq!(h2.join().unwrap(), "deny", "三选一卡＝deny（abort 后⛔ 放行）");
+        // 尸卡点「允许/本会话允许」＝摘不到＝NOT_FOUND（点不动盘子）
+        assert!(!resolve(&id1, true), "尸卡补答允许⛔ 结算");
+        assert!(!resolve_choice(&id2, "session"), "尸卡补答本会话允许⛔ 结算");
+        let g = PENDING.lock().unwrap();
+        assert!(g.get(&id1).is_none() && g.get(&id2).is_none(), "两颗尸都收干净");
+        drop(g);
+        // 空表＝零开销；收尸后新请求照常结算（⛔ 收尸把表收死）
+        assert_eq!(deny_all_pending(), 0, "空表零开销");
+        let (idtx3, idrx3) = std::sync::mpsc::channel::<String>();
+        let h3 = thread::spawn(move || request_blocking("fs.delete", &json!({ "kind": "delete", "target": "z.v" }),
+            Duration::from_secs(5), &move |ev| { let _ = idtx3.send(ev["approvalId"].as_str().unwrap().to_string()); }));
+        let id3 = idrx3.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(resolve(&id3, true), "收尸后新请求照常结算");
+        assert!(h3.join().unwrap(), "新请求人点头＝放行（表没被收死）");
     }
 }

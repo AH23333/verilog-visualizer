@@ -501,8 +501,22 @@ pub fn agent_oc_reply(_app: AppHandle, approval_id: String, response: String) ->
 /// tauri command：真停止（opencode 臂解开「停止＝停显示」的既有局限——POST abort 杀轮次）。
 #[tauri::command]
 pub fn agent_oc_abort(_app: AppHandle) -> Result<(), String> {
+    let n = abort_with(write_running)?;
+    if n > 0 {
+        eprintln!("[vv-agent-oc] abort 收尸 {n} 颗在途审批（按 deny 结算）");
+    }
+    Ok(())
+}
+
+/// abort 装线（T5 桌面半颗，2026-11-08）：abort 真递到 sidecar 才收尸——桥侧挂着的审批
+/// （approval.rs PENDING：静态卡/工程外三选一/降级警示卡）全表按 deny 结算，「已停止」之后
+/// 尸卡点了＝NOT_FOUND＝点不动盘子（与 sidecar rejectPendingPermissions 同机制，一人一半）。
+/// 写失败（sidecar 没在跑）⇒ ⛔ 收尸：别家的在途卡不是这轮的孩子，不许误杀。
+/// 写路注入＝装线钉的测试口（钉的是「先写后收／写败不收」的次序与闸，⛔ 起真 sidecar）。
+fn abort_with(write: impl FnOnce(&str) -> Result<(), String>) -> Result<usize, String> {
     let line = serde_json::json!({ "cmd": "abort" }).to_string() + "\n";
-    write_running(&line)
+    write(&line)?;
+    Ok(crate::approval::deny_all_pending())
 }
 
 /// tauri command（块④）：模型名册的**补握**——sidecar ready 时名册已推送（op:'agentModels'），
@@ -766,6 +780,44 @@ mod tests {
         let dirty = serde_json::json!({ "recentChanges": "前端编的" });
         let fixed = with_recent_changes(dirty, Some("真影子 diff"));
         assert_eq!(fixed["recentChanges"], serde_json::json!("真影子 diff"));
+    }
+
+    /// T5 桌面半颗装线钉（2026-11-08）：abort 装线的次序与闸——
+    /// 写路成功 ⇒ 收尸在途审批（尸卡补答⛔ 结算）；写路失败 ⇒ ⛔ 收尸（别家的卡不许误杀）。
+    /// 写路注入＝钉次序与闸（⛔ 起真 sidecar）；协调锁＝approval::TEST_COORD（PENDING 全局表）。
+    #[test]
+    fn abort_wiring_collects_corpses_only_after_a_successful_write() {
+        use crate::approval::{self, TEST_COORD};
+        let _g = TEST_COORD.lock().unwrap();
+        use std::sync::mpsc;
+        use std::time::Duration;
+        // 挂一颗在途审批（二值卡族——装线对全家族同一机制，approval.rs 自己的钉管逐族）
+        let (idtx, idrx) = mpsc::channel::<String>();
+        let facts = approval::facts_for("fs.writeTextFile", &serde_json::json!({ "uri": "a.v", "content": "x" }));
+        let h = std::thread::spawn(move || approval::request_blocking("fs.writeTextFile", &facts, Duration::from_secs(30), &move |ev| {
+            let _ = idtx.send(ev["approvalId"].as_str().unwrap().to_string());
+        }));
+        let id = idrx.recv_timeout(Duration::from_secs(5)).expect("卡没上屏");
+        // ① 写败（sidecar 没在跑族）⇒ 报错且⛔ 收尸：在途颗照活、人点「允许」照常放行
+        assert!(abort_with(|_| Err("sidecar 没在跑".to_string())).is_err(), "写路失败＝错误原样上交");
+        assert!(approval::resolve(&id, true), "写败不许误杀：在途卡照活可批");
+        assert!(h.join().unwrap(), "人点头＝放行（没被 abort 收尸）");
+        // ② 写成功 ⇒ 先写后收：收尸返回颗数，尸卡补答⛔ 结算（NOT_FOUND）
+        let (idtx2, idrx2) = mpsc::channel::<String>();
+        let facts2 = approval::facts_for("fs.delete", &serde_json::json!({ "uri": "b.v" }));
+        let h2 = std::thread::spawn(move || approval::request_blocking("fs.delete", &facts2, Duration::from_secs(30), &move |ev| {
+            let _ = idtx2.send(ev["approvalId"].as_str().unwrap().to_string());
+        }));
+        let id2 = idrx2.recv_timeout(Duration::from_secs(5)).expect("卡二没上屏");
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+        let s = seen.clone();
+        let n = abort_with(move |line| { *s.lock().unwrap() = line.to_string(); Ok(()) }).expect("写路通＝装线成功");
+        assert_eq!(n, 1, "一颗在途被收尸");
+        assert!(seen.lock().unwrap().contains("\"cmd\":\"abort\""), "写出去的是 abort 命令");
+        assert!(!h2.join().unwrap(), "在途卡＝deny（abort 后⛔ 放行）");
+        assert!(!approval::resolve(&id2, true), "尸卡补答允许⛔ 结算（NOT_FOUND）");
+        // ③ 空表写成功＝零开销
+        assert_eq!(abort_with(|_| Ok(())).unwrap(), 0, "空表零开销");
     }
 
     /// 审查线 P1-2：挂账按号认领——cpId 对得上才交出；对不上留槽（⛔ 冒领）；空槽恒 None。
