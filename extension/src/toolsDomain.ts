@@ -1325,6 +1325,9 @@ registerTool({
           perm: ct?.perm, sideEffects: ct?.sideEffects, surfaces: ct?.surfaces,
           requiresApproval: !!ct?.requiresApproval, ref: ct?.ref, since: ct?.since, returns: ct?.returns,   // R173②：回值形状给到 agent（⛔ 只长在文档里＝没人念的账）
           timeoutMs: ct?.timeoutMs, maxConcurrent: ct?.maxConcurrent,   // R208（#121）：折后旋钮交给 agent——桥那侧超时分档/并发帽吃这颗（⛔ 只做 describeTool 弱暴露）
+          // 2026-11-07 块一：approvalWhen 在场＝本枪可能动态等人（工程外三档/降级警示卡）——桥的 30s
+          // 默认窗盖不住人读卡的时间，标出来让 mcp-server.cjs 按审批窗等（桌面 tools_list_json 同标）。
+          ...(tool.approvalWhen ? { dynamicApproval: true } : {}),
         };
       });
       // R198（#113）：这颗工具名在两壳回答**两个问题**（扩展壳＝契约全册，桌面桥＝它那张注册表）。

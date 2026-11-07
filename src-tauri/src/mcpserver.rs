@@ -499,7 +499,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         id: "sys.listTools",
         title: "列桌面注册表",
         description: "现读本桌面壳 MCP 桥活着的工具清单（在册名单与颗数一律由这颗回包现报＝`total`＋`scope`＋`tools`，⛔ 在文案里抄第二遍）。每张卡的 `surfaces` 与 `requiresApproval` 同取**生效契约**（工程 `.vv/api.json` 折过的那份产品工具账），所以这个端点被关掉的那颗、以及被工程加严成「要人点头」的那颗，在这里都说得出；`apiVersion`／`surfacesGlobal` 同批交回。写面按契约的 `requiresApproval` 放行：true 的颗经在屏浮卡，false 的按档位直接写。",
-        returns: "apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,ref?:string,since?:string,returns?:string,timeoutMs?:number,maxConcurrent?:number}[], total:number, scope:string, userRegistry:{scope:string,tools:array}",   // #13 P3-e 收尾：userRegistry 段上桌 ⇒ 桌面回包＝契约**第一支**（旧宣第二支＝豁免期形状，user_tools.rs 上桌那天豁免期结束）
+        returns: "apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,dynamicApproval?:boolean,ref?:string,since?:string,returns?:string,timeoutMs?:number,maxConcurrent?:number}[], total:number, scope:string, userRegistry:{scope:string,tools:array}",   // #13 P3-e 收尾：userRegistry 段上桌 ⇒ 桌面回包＝契约**第一支**（旧宣第二支＝豁免期形状，user_tools.rs 上桌那天豁免期结束）
         perm: "read",
         side_effects: "none",
         requires_approval: false,
@@ -3514,6 +3514,13 @@ fn tools_list_json(contract: &Value) -> Value {
                     row[key] = v;
                 }
             }
+            // 2026-11-07 块一（真机 vv-perm-tiers 实锤）：工程外三档/降级警示卡＝**动态**审批——静态
+            // requiresApproval=false 的颗也可能这一枪先等人点头，而 mcp-server.cjs 的分档超时只吃静态那颗
+            // ⇒ 人读卡超 30s，桥先丢回包、卡还活着、点了照落盘＝R167d「agent 已走、卡还挂着」借尸还魂。
+            // 本族（outside_gate 名册非空＝八颗 fs.*）标出来，桥的分档按审批窗等（与静态卡同帽）。
+            if !outside_targets_of(t.id).is_empty() {
+                row["dynamicApproval"] = json!(true);
+            }
             row
         })
         .collect();
@@ -5382,6 +5389,30 @@ mod tests {
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
         assert_eq!(tools.len(), 54, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder；10/13 第 37 颗 fs.createFile；11/13 第 38 颗 fs.createFolder；12/13 第 39 颗 fs.import；13/13 第 40 颗 compile.compileAndShow；2026-11-06 P0-2 块A 第 41 颗 graph.cone（设计稿 §3.1 扇入/扇出锥——两壳同臂）；块C 第 42 颗 graph.loops（§3.2 组合环检测——两壳同臂）；块B 第 43 颗 graph.paths（§3.1 两点间路径——两壳同臂）；P0-3a 第 44 颗 host.getConfig（§2.2「已实现＝默认暴露」收口——RPC 臂既有，mcp 面薄壳）；P1-1a 第 45 颗 graph.drc（§3.2 文件域 DRC 连线层七规则——两壳同臂）；P1-2a 第 46 颗 graph.hierarchy（§3.3 .djs 侧层次树——两壳同臂）；P1-2b 第 47 颗 graph.impact（§3.6 变更影响面——两壳同臂）；P1-3 第 48 颗 graph.timingShape（§3.4 时序结构近似 ⛔ 签核——两壳同臂）；P2-2 第 49 颗 graph.cdc（§3.5 时钟域 CDC 候选——两壳同臂）；#13 P3-e 第 50-54 颗 user.installTool/runTool/listTools/rollbackTool/uninstallTool（USER_TOOLS §11 梯队收口——rquickjs 沙箱＋.vv/tools 落盘，两壳同臂＝shared/userToolsFixtures.json 成对夹具）");
+    }
+
+    /// 2026-11-07 块一（真机 vv-perm-tiers 实锤）：`dynamicApproval` 标的生产与消费两头钉。
+    /// 病形＝桥的分档超时只吃静态 requiresApproval，工程外三档/降级警示卡（**动态**卡）的人读卡超 30s，
+    /// 桥先丢回包、卡还活着、点了照落盘＝R167d 借尸还魂。钉：① listTools 给 outside_gate 名册那八颗
+    /// 标 true、其余颗**缺席**（⛔ 全行 false 噪音）；② mcp-server.cjs 的 approvalSet 真吃这颗标。
+    #[test]
+    fn list_tools_marks_the_dynamic_approval_family_and_the_bridge_reads_it() {
+        let root = std::env::temp_dir();
+        let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"sys.listTools"}"#, &mut fake(true))).unwrap();
+        let tools = out["result"]["tools"].as_array().unwrap();
+        let marked: Vec<&str> = tools.iter().filter(|t| t["dynamicApproval"] == json!(true)).map(|t| t["id"].as_str().unwrap()).collect();
+        let mut want: Vec<&str> = DESKTOP_TOOLS.iter().filter(|t| !outside_targets_of(t.id).is_empty()).map(|t| t.id).collect();
+        want.sort();
+        let mut got = marked.clone();
+        got.sort();
+        assert_eq!(got, want, "dynamicApproval 标族＝outside_gate 名册，一颗不差（标少＝桥超时剪人；标多＝真挂死快断被拖慢）");
+        assert!(marked.len() >= 8, "八颗 fs.* 是底线（名册缩了先改这句的读数）：{marked:?}");
+        assert!(tools.iter().all(|t| !(t["id"] == json!("sys.ping")) || t.get("dynamicApproval").is_none()),
+            "纯读颗⛔ 带动态标（行上零噪音＝R208 同款纪律）");
+        // 消费那半：桥的 approvalSet 过滤必须真含这颗标（串扫描＝approval.rs 那颗窗钉的同款手法）
+        let shim = include_str!("../../mcp/mcp-server.cjs");
+        assert!(shim.contains("t.requiresApproval || t.dynamicApproval"),
+            "桥的分档超时没吃 dynamicApproval＝动态卡的人读卡时间仍被 30s 剪掉（R167d 那族）");
     }
 
     /// 2026-11-04 §2.3 第一梯队 1/15（circuits.list）：根表 circuits 段**现读排序**＋表缺席＝空名单（读面⛔ 拒）。

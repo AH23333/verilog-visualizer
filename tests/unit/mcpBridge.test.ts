@@ -94,6 +94,10 @@ describe('MCP 桥·镜像件（正本一颗，extension/mcp 是构建产物）',
     // timeoutMs 提取臂摘成恒 undefined，整格照绿（契约旋钮静默失效）。记账维补上：
     expect(src, '记账维：契约 timeoutMs 真被提取进 knobMap（摘了＝旋钮源头断，消费臂空转）')
       .toContain("timeoutMs: typeof t.timeoutMs === 'number' && t.timeoutMs > 0 ? t.timeoutMs : undefined");
+    // 2026-11-07 块一：审批窗的记账源＝静态∥动态两颗标（dynamicApproval＝工程外三档/降级警示卡——
+    // 只吃静态那颗，动态卡的人读卡超 30s 桥先丢回包、点了照落盘＝R167d 借尸还魂；桌面 cargo 钉生产那半）。
+    expect(src, '审批窗记账源：dynamicApproval 也要进 approvalSet（摘了＝动态卡被 30s 剪）')
+      .toContain('t.requiresApproval || t.dynamicApproval');
     // ⚠ R227 改这一颗的判据形状（⛔ 放宽，按同一维加严）：旧串 `knob.timeoutMs || (approvalSet…)` 已被
     // `Math.max(knob.timeoutMs || 0, APPROVAL_WINDOW_MS)` 取代——要人点头的那颗，等人的时间⛔ 被契约的
     // `timeoutMs` 剪短（那一维由 cargo `approval_window_precedes_the_agent_wait` 双向钉 540s < 那颗窗口）。

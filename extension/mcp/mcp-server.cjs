@@ -160,7 +160,10 @@ async function fetchToolMeta() {
     const r = await callPipe('sys.listTools', {});
     if (!r.ok) throw new Error(`sys.listTools 被拒：${r.code} ${r.message}（traceId=${r.traceId}）`);
     const tools = r.result.tools || [];
-    approvalSet = new Set(tools.filter((t) => t.requiresApproval).map((t) => t.id));
+    // 分档超时的依据＝**静态＋动态**两颗标：requiresApproval（静态卡）∥ dynamicApproval（工程外三档/
+    // 降级警示卡——2026-11-07 块一实锤：只吃静态那颗，动态卡的人读卡超 30s 桥先丢回包、卡还活着、
+    // 点了照落盘＝R167d 借尸还魂）。两颗标都由 sys.listTools 现读（⛔ 在这里抄工具名单）。
+    approvalSet = new Set(tools.filter((t) => t.requiresApproval || t.dynamicApproval).map((t) => t.id));
     knobMap = new Map(tools.map((t) => [t.id, {
       timeoutMs: typeof t.timeoutMs === 'number' && t.timeoutMs > 0 ? t.timeoutMs : undefined,
       maxConcurrent: Number.isInteger(t.maxConcurrent) && t.maxConcurrent >= 1 ? t.maxConcurrent : undefined,
