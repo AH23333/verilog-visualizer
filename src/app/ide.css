@@ -912,7 +912,8 @@
 .vv-bp-log-nowrap { white-space: pre; }
 /* B55：日志内文件:行链接（VS Code output link 脸——链色＋下划；按钮复位⛔ 破坏 pre 排版）。 */
 .vv-bp-log-link {
-  padding: 0; background: none; border: none; cursor: pointer; font: inherit;
+  padding: 0; background: none; border: none; cursor: pointer;
+  font-family: inherit; font-size: inherit;   /* ⛔ font shorthand 混 inherit（R362：整条被丢弃＝字号静默回退） */
   color: var(--ide-link, #4daafc); text-decoration: underline; text-underline-offset: 2px;
 }
 .vv-bp-log-link:hover { color: var(--ide-link-hover, #7cc4ff); }
