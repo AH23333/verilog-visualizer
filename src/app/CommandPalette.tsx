@@ -18,11 +18,13 @@
 import { Command } from 'cmdk';
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
-import { QUICKOPEN_DEBOUNCE_MS, QUICKOPEN_RENDER_CAP, rankQuickOpenItems, parseLineQuery, parseSymbolQuery } from './quickOpen';
+import { QUICKOPEN_DEBOUNCE_MS, QUICKOPEN_RENDER_CAP, rankQuickOpenItems, parseLineQuery, parseSymbolQuery, parseWorkspaceSymbolQuery } from './quickOpen';
 // B39：「:行号」手势的两条落锤链（跳行＝B1 台账臂；文件落行＝壳经 prop 下行——⛔ 面板自己开格）。
 import { revealInFocus, currentFocusDocument } from './workbenchFocus';
 // B53：「@符号」手势的清单源（版本键 memo——⛔ 面板里再写正则）。
 import { outlineRowsMemo } from './outline';
+// B54：「#工程符号」手势的索引行形（构建/台账住 projectSymbols——⛔ 面板里扫盘）。
+import type { ProjectSymbol } from './projectSymbols';
 import { showNotice } from './notice';
 
 /** 一颗可执行项：run 必须接既有真通道（⛔ 假动作）；keybinding 只作展示（真拦截在 IdeShell 全局键表）。 */
@@ -62,6 +64,9 @@ export default function CommandPalette(props: {
   /** B39：「名:行」手势的落锤臂（IdeShell 下行——recordMru＋jumpToHit 同一条链；
    *  缺席＝手势关闭（退回常轨模糊，⛔ 摆能点的假项）。 */
   onOpenFileLine?: (rel: string, line: number, column?: number) => void;
+  /** B54：「#工程符号」手势的索引臂（IdeShell 下行——B25 ensureSymbolIndex 链同一颗；
+   *  缺席＝手势关闭〔退回常轨，B39 同款纪律〕）。 */
+  loadWorkspaceSymbols?: () => Promise<readonly ProjectSymbol[]>;
   onClose: () => void;
 }) {
   // 受控查询＋防抖落定值：敲键只动 query，rank 吃 settled（每 120ms 才真重排一次）。
@@ -120,7 +125,30 @@ export default function CommandPalette(props: {
     }));
     return rankQuickOpenItems(all, symbolQuery.query, QUICKOPEN_RENDER_CAP);
   })();
-  const groups = groupPaletteItems(symbolItems ?? lineItems ?? ranked);
+  // B54：「#工程符号」手势（VS Code Ctrl+P 的 Go to Symbol in Workspace 面＝Ctrl+T 同族）。
+  //  索引异步——手势激活才拉臂（⛔ 面板一挂就全量扫盘）；拉取中摆**状态行**（⛔ 空脸谎称
+  //  「没有匹配」〔B23 诚实纪律同族〕）；落锤＝onOpenFileLine 臂（recordMru＋jumpToHit 同一条链）。
+  const wsQuery = props.mode === 'files' ? parseWorkspaceSymbolQuery(settled) : null;
+  const wsActive = wsQuery !== null && !!props.loadWorkspaceSymbols && !!props.onOpenFileLine;
+  const [wsIdx, setWsIdx] = useState<readonly ProjectSymbol[] | null>(null);
+  useEffect(() => {
+    if (!wsActive) { setWsIdx(null); return; }
+    let live = true;
+    void props.loadWorkspaceSymbols!().then((idx) => { if (live) setWsIdx(idx); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- wsActive 是手势开关真源（query 字变⛔ 重拉索引）
+  }, [wsActive]);
+  const wsItems: PaletteItem[] | null = !wsQuery ? null
+    : !wsActive ? null   // 臂缺席＝手势关闭（退回常轨——B39 prop 缺席同款纪律）
+    : wsIdx === null
+      ? [{ id: 'goto-wsymbol:loading', group: t('工程符号'), title: t('正在盘点工程符号…'), run: () => { /* 状态行——⛔ 假动作 */ } }]
+      : rankQuickOpenItems(wsIdx.map((s): PaletteItem => ({
+          id: `goto-wsymbol:${s.path}:${s.line}:${s.name}`,
+          group: t('工程符号'),
+          title: `${s.name} — ${s.path}:${s.line}`,   // 名＋出处＝多份同名自己分得清（B34 同款说破）
+          run: () => { props.onOpenFileLine!(s.path, s.line); },
+        })), wsQuery.query, QUICKOPEN_RENDER_CAP);
+  const groups = groupPaletteItems(wsItems ?? symbolItems ?? lineItems ?? ranked);
   return (
     <Command.Dialog
       open={props.open}

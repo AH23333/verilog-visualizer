@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseLineQuery, parseSymbolQuery } from '../../src/app/quickOpen';
+import { parseLineQuery, parseSymbolQuery, parseWorkspaceSymbolQuery } from '../../src/app/quickOpen';
 
 const REPO = join(__dirname, '..', '..');
 const readFile = (rel: string) => readFileSync(join(REPO, rel), 'utf8');
@@ -38,7 +38,7 @@ describe('B39 ①：parseLineQuery', () => {
 describe('B39 ②：CommandPalette 接线钉', () => {
   const cp = readFile('src/app/CommandPalette.tsx');
   it('手势判定吃 parseLineQuery＋files 模专属', () => {
-    expect(cp).toContain("import { QUICKOPEN_DEBOUNCE_MS, QUICKOPEN_RENDER_CAP, rankQuickOpenItems, parseLineQuery, parseSymbolQuery } from './quickOpen';");
+    expect(cp).toContain("import { QUICKOPEN_DEBOUNCE_MS, QUICKOPEN_RENDER_CAP, rankQuickOpenItems, parseLineQuery, parseSymbolQuery, parseWorkspaceSymbolQuery } from './quickOpen';");
     expect(cp).toContain("const lineQuery = props.mode === 'files' ? parseLineQuery(settled) : null;");
   });
   it("':N' 合成跳行项＝revealInFocus 臂＋无格照实说（gotoLine 同族措辞）", () => {
@@ -84,12 +84,38 @@ describe('B53 ④：「@符号」手势', () => {
     expect(cp).toContain('revealInFocus(s.line)');
     expect(cp).toContain('title: `${s.name}:${s.line}`,');
     expect(cp).toContain("group: t('当前文件符号'),");
-    expect(cp).toContain('groupPaletteItems(symbolItems ?? lineItems ?? ranked)');
+    expect(cp).toContain('groupPaletteItems(wsItems ?? symbolItems ?? lineItems ?? ranked)');
   });
   it('无活动格＝空清单吃诚实空脸（⛔ 摆假项）＋en 键', () => {
     const cp = readFile('src/app/CommandPalette.tsx');
     expect(cp).toContain('if (!doc) return [];');
     const en = readFile('src/i18n/en.ts');
     expect(en).toContain("'当前文件符号': 'Symbols (Current File)',");
+  });
+});
+
+describe('B54 ⑤：「#工程符号」手势', () => {
+  it('parseWorkspaceSymbolQuery：#名→过滤／#光杆→全列／非手势与 ## 乱写＝null（⛔ 猜）', () => {
+    expect(parseWorkspaceSymbolQuery('#uart')).toEqual({ kind: 'wsymbol', query: 'uart' });
+    expect(parseWorkspaceSymbolQuery('#')).toEqual({ kind: 'wsymbol', query: '' });
+    expect(parseWorkspaceSymbolQuery('uart')).toBeNull();
+    expect(parseWorkspaceSymbolQuery('##x')).toBeNull();
+    expect(parseWorkspaceSymbolQuery('@uart')).toBeNull();   // 与 ''':/@''' 首字符互斥
+  });
+  it('CommandPalette 接线钉：臂缺席退回常轨／拉取中状态行（⛔ 空脸谎称无匹配）／出处说破／落锤走 onOpenFileLine 臂／优先序', () => {
+    const cp = readFile('src/app/CommandPalette.tsx');
+    expect(cp).toContain("const wsQuery = props.mode === 'files' ? parseWorkspaceSymbolQuery(settled) : null;");
+    expect(cp).toContain('loadWorkspaceSymbols?: () => Promise<readonly ProjectSymbol[]>;');
+    expect(cp).toContain("t('正在盘点工程符号…')");
+    expect(cp).toContain('title: `${s.name} — ${s.path}:${s.line}`,');
+    expect(cp).toContain('run: () => { props.onOpenFileLine!(s.path, s.line); },');
+    expect(cp).toContain('groupPaletteItems(wsItems ?? symbolItems ?? lineItems ?? ranked)');
+  });
+  it('IdeShell 索引臂＝B25 台账链同一颗（⛔ 第二套扫盘）＋en 键', () => {
+    const shell = readFile('src/app/IdeShell.tsx');
+    expect(shell).toContain('loadWorkspaceSymbols={() => ensureSymbolIndex(async () => {');
+    const en = readFile('src/i18n/en.ts');
+    expect(en).toContain("'工程符号': 'Workspace Symbols',");
+    expect(en).toContain("'正在盘点工程符号…':");
   });
 });

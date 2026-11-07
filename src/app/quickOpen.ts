@@ -207,3 +207,16 @@ export function parseSymbolQuery(raw: string): SymbolQuery | null {
   if (!q.startsWith('@') || q.startsWith('@@')) return null;
   return { kind: 'symbol', query: q.slice(1).trim() };
 }
+
+// ── B54：「#工程符号」手势（VS Code Ctrl+P 的 Go to Symbol in Workspace 面＝Ctrl+T 同族）──
+
+/** '#名' → 工程符号过滤；'#' 光杆＝全列（帽内）。 */
+export type WorkspaceSymbolQuery = { kind: 'wsymbol'; query: string };
+
+/** 解析「#」手势（'##' 乱写＝null——⛔ 猜；与 '@'/':' 首字符互斥）。
+ *  代价自知（诚实）：真以 '#' 开头的文件名在 files 模查不到——VS Code 同款取舍（'#' 让位手势）。 */
+export function parseWorkspaceSymbolQuery(raw: string): WorkspaceSymbolQuery | null {
+  const q = raw.trim();
+  if (!q.startsWith('#') || q.startsWith('##')) return null;
+  return { kind: 'wsymbol', query: q.slice(1).trim() };
+}

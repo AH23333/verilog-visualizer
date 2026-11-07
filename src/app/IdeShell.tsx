@@ -2380,7 +2380,12 @@ export default function IdeShell() {
           recordMru('file:' + rel);
           if (/\.djs$/i.test(rel)) { requestIdeOpen({ kind: 'doc', path: rel, name: rel }); return; }
           jumpToHit(rel, line, column ?? 1);
-        }} />
+        }}
+        // B54：「#工程符号」手势的索引臂——B25 台账链同一颗（⛔ 第二套扫盘）。
+        loadWorkspaceSymbols={() => ensureSymbolIndex(async () => {
+          const scan = await walkQuickOpenFiles((p) => bridgeChildrenOf(p), {});
+          return buildSymbolIndex(scan.files, async (rel) => (await bridgeReadSource(rel)).content);
+        })} />
       {/* B8c：齿轮「管理」菜单（ContextMenu 复用——坐标在齿轮上缘，夹紧/外点/Esc 关都在那颗）。 */}
       {gearMenu && <ContextMenu x={gearMenu.x} y={gearMenu.y} menuId="ide-gear-menu" items={gearItems} onClose={() => setGearMenu(null)} />}
       {/* R385：编辑器 tab 交互（中键关闭＋右键菜单四项——委托/菜单住 TabMenu）。关格全走

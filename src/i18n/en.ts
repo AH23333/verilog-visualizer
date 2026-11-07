@@ -1246,6 +1246,8 @@ export const EN: Record<string, string> = {
   // ===== UI 拉齐批 B39：快开「:行号」手势 =====
   '转到行': 'Go to Line',
   '当前文件符号': 'Symbols (Current File)',
+  '工程符号': 'Workspace Symbols',
+  '正在盘点工程符号…': 'Indexing workspace symbols…',
   '转到第 {line} 行': 'Go to line {line}',
   '转到第 {line} 行第 {column} 列': 'Go to line {line}, column {column}',
 
