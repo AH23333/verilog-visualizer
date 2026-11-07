@@ -839,8 +839,11 @@ export const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema 
       properties: {
         approvalId: { type: 'string', description: '浮卡事件里那颗 approvalId（＝账上 traceId 同串）' },
         approved: { type: 'boolean', description: 'true＝允许这一枪；false＝摇头（两者都算结算）' },
+        choice: { type: 'string', description: '三选一卡的回执词（session/permanent/deny——§2.3 工程外三档；与 approved 二选一）' },
       },
-      required: ['approvalId', 'approved'],
+      // 2026-11-07 块一 P1：approved 曾是必填＝三选一卡的 {approvalId,choice} 枪枪吃 BAD_ARGS、
+      // 前端 .catch 吞掉、审批线程挂 540s（真机 vv-perm-tiers 实锤）。approved/choice 是二选一，都⛔ 必填。
+      required: ['approvalId'],
     },
   },
   writeTextFile: {

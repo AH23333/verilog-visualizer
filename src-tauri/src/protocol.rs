@@ -9297,6 +9297,35 @@ mod write_tests {
         let _ = fs::remove_dir_all(&root);
     }
 
+    /// 2026-11-07 块一 P1（真机 vv-perm-tiers 三档全红实锤）：工程外三选一卡的回执
+    /// `{approvalId, choice}` 被必填闸**误杀**——名册（shared/apiRequired.json）把 `approved` 列成必填，
+    /// choice 枪枪吃 BAD_ARGS、前端 `.catch` 吞掉、审批线程挂到超时、agent 丢回包＝R167d 那族借尸还魂。
+    /// 名册从此只必填 `approvalId`（approved/choice 二选一，dispatch 里分路）。这颗钉：闸放行两形、
+    /// dispatch 的 choice 路真到 `resolve_choice`（查无在途＝NOT_FOUND 真话，⛔ BAD_ARGS）。
+    #[test]
+    fn agentapproval_choice_reply_is_not_eaten_by_the_required_gate() {
+        let plain = crate::gates::fold_api_overlay(None);
+        let nog = crate::gates::fold_api_grants(&crate::gates::tool_ids_of(&plain.contract), None);
+        assert!(
+            gate_rpc("agentApproval", &json!({ "approvalId": "x", "choice": "session" }), &plain.contract, &nog).is_ok(),
+            "三选一卡的回执形⛔ 再被必填/形状闸吃掉（名册病的原位）"
+        );
+        assert!(
+            gate_rpc("agentApproval", &json!({ "approvalId": "x", "approved": true }), &plain.contract, &nog).is_ok(),
+            "二值旧形照旧通"
+        );
+        let e = gate_rpc("agentApproval", &json!({ "choice": "session" }), &plain.contract, &nog)
+            .expect_err("连 approvalId 都没有的那颗还是要拒");
+        assert!(e.contains("approvalId"), "拒单要点名缺的是 id：{e}");
+        // dispatch 的 choice 路真到 resolve_choice：查无在途＝NOT_FOUND（⛔ BAD_ARGS＝又被名册吃掉）
+        let root = std::env::temp_dir().join(format!("vv-apc-{}-{}", std::process::id(), trace_id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let e = dispatch(&root, "agentApproval", json!({ "approvalId": "x", "choice": "permanent" }), &|_| {}, &dead_fx()).unwrap_err();
+        assert!(e.starts_with("[API_NOT_FOUND]"), "choice 路要真到 resolve_choice（查无在途＝NOT_FOUND）：{e}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
     /// 接线：三颗 reader 必须真长在写路径上（人面＋agent 面各吃一颗 `export_args`），且那颗旧形折叠
     /// 从此⛔ 出现在可执行码里。两域都要收口：**needle 用 `concat!` 拼**（本档⛔ 出现整串＝测试自己喂自己，
     /// 名册 902 那一族的另一副脸），并且**先抹注释**（我的注释写着旧形逐字，见 877）。

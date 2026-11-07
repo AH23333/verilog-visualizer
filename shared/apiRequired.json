@@ -66,8 +66,7 @@
       "content"
     ],
     "agentApproval": [
-      "approvalId",
-      "approved"
+      "approvalId"
     ],
     "status": [],
     "compileLogSnapshot": [],
@@ -159,7 +158,8 @@
     },
     "agentApproval": {
       "approvalId": "string",
-      "approved": "boolean"
+      "approved": "boolean",
+      "choice": "string"
     },
     "listSnapshots": {
       "path": "string"
