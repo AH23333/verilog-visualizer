@@ -2745,7 +2745,7 @@ export default function IdeShell() {
         {/* 活动栏（48px・真功能钮）：资源管理器 toggle／AI 面板 toggle／栏底主题切换——⛔ 假装饰图标。
             B11：zen 时⛔ 渲染（⛔ 改 sideOpen 那套 state——退出 Zen 用户布局态要原样回来）。 */}
         {!zen && (
-        <nav className="ide-activitybar" data-workbench-activitybar>
+        <nav className="ide-activitybar" data-workbench-activitybar aria-label={t('活动栏')}>
           <button className={'ide-ab-btn' + (sideOpen && sideView === 'explorer' ? ' ide-ab-active' : '')} data-workbench-toggle-sidebar
             title={t('资源管理器')} aria-label={t('资源管理器')} aria-expanded={sideOpen && sideView === 'explorer'}
             onClick={() => { if (sideView !== 'explorer') { setSideView('explorer'); setSideOpen(true); } else setSideOpen((v) => !v); }}><span className="codicon codicon-files" /></button>
@@ -2774,7 +2774,7 @@ export default function IdeShell() {
         </nav>
         )}
         {sideOpen && !zen && (   /* B11：zen 时侧栏同收（布局态 sideOpen ⛔ 动——退出原样回来） */
-          <aside className="ide-sidebar" data-workbench-sidebar>
+          <aside className="ide-sidebar" data-workbench-sidebar aria-label={t('侧栏')}>
             {/* 头部动作区（VS Code 视图头形）——刷新清单/折叠全部是 explorer 档的真功能；
                 搜索档头只换名（⛔ 把「刷新清单」挂到搜索头上＝假动作）。 */}
             <div className="ide-side-title">
@@ -2848,7 +2848,7 @@ export default function IdeShell() {
             空白都收；.djs→文档格、其余→源码格（onActivate 同分流——isDocRel 一颗主人）；
             目录颗在源侧已滤（拖文件夹进编辑区＝no-op）。视觉提示＝isOver 时虚线描边轻提示。 */}
         <div className={editorDragOver ? 'ide-editor-host ide-editor-dropover' : 'ide-editor-host'}
-          data-workbench-editor ref={editorDropRef}
+          data-workbench-editor ref={editorDropRef} role="main" aria-label={t('编辑器')}
           onDragOver={(e) => {
             // B72：外部 OS 文件悬停＝可拷入光标（页内 arborist 拖拽 types 不含 Files——⛔ 抢链）。
             if (!e.dataTransfer.types.includes('Files')) return;
@@ -2887,7 +2887,7 @@ export default function IdeShell() {
             )}
           </div>
           {panelOpen && !zen && (   /* B11：zen 时底面板同收（panelOpen 布局态⛔ 动） */
-            <section className="ide-bottom-panel" data-workbench-panel-area>
+            <section className="ide-bottom-panel" data-workbench-panel-area aria-label={t('面板')}>
               {/* B8b：最大化/关闭两钮进面板头（props 下行——壳保持主人）。 */}
               <BottomPanel tab={panelTab} onTabChange={setPanelTab}
                 maximized={panelMaximized} onMaximize={togglePanelMaximize}
@@ -2902,7 +2902,7 @@ export default function IdeShell() {
       </div>      {/* 状态栏左右分区（VS Code 形）——左＝工程目录那句；右＝真颗数读数（宿主清单桥，⛔ 编静态数字）。
           B11：zen 时状态栏同收（第四区 chrome）。 */}
       {!zen && (
-      <footer className="ide-statusbar" data-workbench-statusbar>
+      <footer className="ide-statusbar" data-workbench-statusbar aria-label={t('状态栏')}>
         <div className="ide-status-left">
           <span>{status?.projectRoot ? t('工程目录：{root}', { root: status.projectRoot }) : t('没能问到工程目录（宿主那头没答）。')}</span>
           {/* B2a：问题计数读数（点击＝开面板问题 tab，VS Code 左簇 X/Y）——件簇住 StatusBar.tsx。 */}

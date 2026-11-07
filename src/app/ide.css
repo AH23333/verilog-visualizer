@@ -242,6 +242,10 @@
 .ide-editor-host.ide-editor-dropover { outline: 1px dashed var(--ide-accent); outline-offset: -2px; }
 /* B72：外部 OS 文件悬在资源管理器节体上的轻提示（types 含 Files 才挂——页内拖拽 ⛔ 挂）。 */
 .ide-sec-body.ide-sec-osdrop { outline: 1px dashed var(--ide-accent); outline-offset: -2px; }
+/* B81：树行焦点环（arborist 可焦真身＝role=treeitem 外壳行〔tabindex=-1，row-container el.focus() 程序聚焦〕，
+   .ide-node 是它的孩子——描边得挂外壳，挂孩子＝键盘导航永不亮〔探针实锤〕。:focus 而 ⛔ :focus-visible——
+   程序聚焦在浏览器启发式下恒不中 visible。） */
+[data-workbench-section="u"] [role="treeitem"]:focus { outline: 1px solid var(--ide-accent); outline-offset: -1px; }
 /* R387：截断诚实注伪行（ UnifiedTree 的 note: 行——附件话份量 11px muted，⛔ 抢正主文件的观感）。 */
 .ide-node.ide-node-note { color: var(--ide-chrome-muted); font-size: 11px; cursor: default; }
 .ide-node.ide-node-note .codicon { font-size: 14px; color: var(--ide-chrome-muted); }

@@ -460,7 +460,8 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
             rowHeight={22} indent={8} openByDefault={false}
             onActivate={onActivate} onToggle={onToggle} onMove={onMove}
             disableSelect={noteGuard} disableDrag={noteGuard} disableDrop={dropGuard}
-            onContextMenu={blankContext}>
+            onContextMenu={blankContext}
+            aria-label={t('资源管理器')}>
             {renderRow}
           </Tree>
         </div>

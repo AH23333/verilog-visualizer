@@ -141,7 +141,7 @@ export default function IOPanel({ host, open, onClose, inputsTitle = 'Inputs', o
         <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--text-muted)' }}>
           {inputsTitle}
         </span>
-        <button onClick={onClose} className="icon-btn" data-io-close style={{ width: 18, height: 18, color: 'var(--text-muted)' }}>
+        <button onClick={onClose} className="icon-btn" data-io-close title={t('关闭')} aria-label={t('关闭')} style={{ width: 18, height: 18, color: 'var(--text-muted)' }}>
           <X size={12} />
         </button>
       </div>

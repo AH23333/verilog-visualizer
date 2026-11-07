@@ -187,7 +187,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
     desktopInvoke('vvh_window_control', { op: 'maximize' });
   };
   return (
-    <div className="ide-titlebar" data-titlebar-root onPointerDown={onBarPointerDown} onDoubleClick={onBarDoubleClick}>
+    <div className="ide-titlebar" data-titlebar-root role="banner" aria-label={t('标题栏')} onPointerDown={onBarPointerDown} onDoubleClick={onBarDoubleClick}>
       <div className="tb-left">
         {menu('file', t('文件(F)'), fileMenu)}
         {menu('view', t('查看(V)'), viewMenu)}

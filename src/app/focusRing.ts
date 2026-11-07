@@ -19,7 +19,10 @@ export interface RingPart { id: string; container: string; target: string }
 export const FOCUS_RING: readonly RingPart[] = [
   { id: 'activitybar', container: '[data-workbench-activitybar]', target: 'button' },
   { id: 'sidebar', container: '[data-workbench-sidebar]', target: 'input, button' },
-  { id: 'editor', container: '[data-workbench-editor]', target: '.monaco-editor textarea, .dv-tab' },
+  // B81：编辑区落点跟 Monaco 0.57 输入面换代——.native-edit-context（contenteditable）才是真身；
+  // 旧目标 .monaco-editor textarea 在 0.57 是 readonly+tabindex-1 的 IME 诱饵（nativeEditContext.js
+  // L74 在案），F6 落在诱饵上＝焦点到编辑区却打不了字（B79 探针实锤过的同一颗雷）。
+  { id: 'editor', container: '[data-workbench-editor]', target: '.native-edit-context, .dv-tab' },
   { id: 'panel', container: '[data-workbench-panel-area]', target: '.vv-bp-tab' },
   { id: 'statusbar', container: '[data-workbench-statusbar]', target: 'button' },
 ] as const;
@@ -36,7 +39,13 @@ export function focusNextPart(backward: boolean): void {
   const available = FOCUS_RING.filter((c) => document.querySelector(c.container));
   if (available.length === 0) return;
   const ae = document.activeElement;
-  const cur = available.findIndex((c) => ae && document.querySelector(c.container)?.contains(ae));
+  // B81：嵌套域取**最深**匹配（⛔ 环序首配）：底面板区嵌在编辑器宿主里（.ide-editor-host ⊃
+  //  [data-workbench-panel-area]）——焦点在面板 tab 时按环序首配永远判成「在编辑区」，
+  //  下一步永远回面板 tab＝原地打转（F6 环卡死的真机实锤）。最深匹配才认得出「我在面板」。
+  let cur = -1;
+  for (let i = 0; i < available.length; i++) {
+    if (ae && document.querySelector(available[i].container)?.contains(ae)) cur = i;
+  }
   const part = available[nextRingIndex(available.length, cur, backward)];
   if (!part) return;
   const container = document.querySelector<HTMLElement>(part.container);

@@ -1577,4 +1577,8 @@ export const EN: Record<string, string> = {
   '目标在工程外（逃生舱）：{path}': 'Target is outside the project (escape hatch): {path}',
   'API 工具「{id}」已在工程外执行：{path}': 'API tool "{id}" ran outside the project: {path}',
   '快照不可用：{why}——删这颗没有回退网兜底': 'Snapshot unavailable: {why} — deleting this one has no rollback net',
+  // ===== B81：无障碍区域名（屏幕阅读器 landmark 念名） =====
+  '活动栏': 'Activity Bar',
+  '状态栏': 'Status Bar',
+  '标题栏': 'Title Bar',
 };

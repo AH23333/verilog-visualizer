@@ -49,6 +49,22 @@ describe('B8a ③：壳接线源码钉', () => {
     expect(shell, '编辑区容器兜底可程序聚焦（⛔ 焦点掉进虚空）')
       .toContain('<div className="ide-editor-main" ref={editorHostRef} tabIndex={-1}>');
   });
+  it('编辑区落点＝Monaco 0.57 真输入面（native EditContext——⛔ 回魂只读 textarea 诱饵）', () => {
+    const ring = FOCUS_RING.find((p) => p.id === 'editor')!;
+    expect(ring.target).toBe('.native-edit-context, .dv-tab');
+    expect(ring.target.includes('monaco-editor textarea'), '⛔ F6 落回 IME 诱饵（0.57 只读 textarea——到编辑区却打不了字）').toBe(false);
+  });
+  it('当前段判定＝最深匹配（底面板区嵌在编辑器宿主里——首配恒判成编辑区＝原地打转，真机实锤）', () => {
+    const src = readFile('src/app/focusRing.ts');
+    // 最深匹配循环（⛔ findIndex 首配——.ide-editor-host ⊃ [data-workbench-panel-area] 的嵌套在案）
+    expect(src).toContain('for (let i = 0; i < available.length; i++) {');
+    expect(src.includes('available.findIndex'), '⛔ 回魂环序首配（面板 tab 永远判成在编辑区）').toBe(false);
+    // 嵌套真源钉：壳 JSX 里底面板区确在编辑器宿主里（哪天改平级了，这颗钉提醒复核最深匹配的必要性）
+    const shell = readFile('src/app/IdeShell.tsx');
+    const hostIdx = shell.indexOf('data-workbench-editor ref={editorDropRef}');
+    const panelIdx = shell.indexOf('data-workbench-panel-area');
+    expect(hostIdx > -1 && panelIdx > hostIdx, '面板区应仍嵌在编辑器宿主内').toBe(true);
+  });
 });
 
 import { readFileSync, existsSync } from 'node:fs';
