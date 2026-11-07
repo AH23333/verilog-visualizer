@@ -793,6 +793,10 @@ async function main() {
           // 先收尸（T5）：挂起的 permission 全拒——「已停止」之后尸卡点了＝查无此卡＝点不动盘子。
           await rejectPendingPermissions({ post, baseUrl, sessionId: ocSessionId, pending: pendingPermissions });
           await post(`${baseUrl}/session/${ocSessionId}/abort`);
+          // 二扫收竞窗（同日 T3 深测补）：abort POST 在途期间 SSE 还在往 pendingPermissions 上账
+          // （一问一杀之间赶到的问询是 T5 同洞的小窗）。abort 已确认 ⇒ 轮次死透，此后 server
+          // 生不出新问询；二扫只花「名册为空＝零 POST」的价，竞窗收到毫秒级。
+          await rejectPendingPermissions({ post, baseUrl, sessionId: ocSessionId, pending: pendingPermissions });
         } else if (cmd.cmd === 'revert') {
           // 批②第二块：会话回滚。定位＝GET 消息列表现数（⛔ 记序——重启/失败轮次记不齐）；
           // 落定发 rewound（Rust 侧补代码面后合并上屏）；失败带 context:'revert'（Rust 靠它清挂账）。
