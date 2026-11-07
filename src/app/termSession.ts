@@ -61,3 +61,20 @@ export function asTermExitPush(d: unknown): TermExitPush | null {
 export function lostNoteText(lost: { from: number; to: number }): string {
   return `\r\n[输出有缺口：seq ${lost.from}–${lost.to} 被环缓冲顶掉（背压）]\r\n`;
 }
+
+/** 中断键判（xterm attachCustomKeyEventHandler 的判定纯算子——⛔ 组件里再写第二份）。
+ *  只认**裸 Ctrl+C 的 keydown**（⛔ Shift/Alt/Meta 同台〔Ctrl+Shift+C＝VS Code 复制语义，让路〕、
+ *  ⛔ repeat〔按住连发 ≠ 连发中断——一次按键照实一次〕、⛔ keypress/keyup）。
+ *  有选中时的「复制优先」放行在消费方（那里才知道 selection）。 */
+export function isInterruptKey(e: { type: string; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean; key: string; repeat: boolean }): boolean {
+  return e.type === 'keydown' && !e.repeat && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'c';
+}
+
+/** interrupt 应答 → 提示行。措辞钉死（term.rs 档头 L19-L23）：本机 ConPTY 不投递控制台控制事件
+ *  〔**平台限制，⛔ 设计取舍**〕，interrupted 的真语义＝**前台进程树已终止**——⛔「已发送中断」族
+ *  措辞、⛔ SIGINT 暗示、⛔ 承诺清理窗（被杀者没有清理窗：ping 不打印统计、npm 不收尾）。
+ *  空枪（interrupted:false）照实念宿主 note——⛔ 装断到了什么。纯算子＝措辞单源。 */
+export function interruptNoteText(r: { interrupted: boolean; killed?: number[]; note?: string }): string {
+  if (r.interrupted) return '\r\n[已终止前台进程]\r\n';
+  return `\r\n[${r.note ?? '前台没有进程在跑'}]\r\n`;
+}

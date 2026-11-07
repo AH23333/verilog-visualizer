@@ -27,10 +27,10 @@ import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 import { t } from '../i18n';
 import {
-  bridgeTermOpen, bridgeTermWrite, bridgeTermRead, bridgeTermResize, bridgeTermClose, bridgeTermList, bridgeStatus,
+  bridgeTermOpen, bridgeTermWrite, bridgeTermRead, bridgeTermResize, bridgeTermClose, bridgeTermList, bridgeTermInterrupt, bridgeStatus,
 } from '../lib/host/desktop';
 import {
-  b64encodeUtf8, asTermDataPush, asTermExitPush, makeSliceDecoder, lostNoteText,
+  b64encodeUtf8, asTermDataPush, asTermExitPush, makeSliceDecoder, lostNoteText, isInterruptKey, interruptNoteText,
 } from './termSession';
 import {
   reconcileTabs, restoreTabs, persistOf, activeAfterClose, confirmCloseText, dedupTitle, type TermTabMeta, type TermPersistShape,
@@ -137,6 +137,25 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       term.open(el);
       fitRef.current = fit;
       termRef.current = term;
+      // ③ Ctrl+C＝interrupt（缺陷一：\x03 字节进 ConPTY 输入管不产生 CTRL_C_EVENT——钉死的死路
+      //  ⛔ 走；键照按，落点＝interrupt op〔杀前台子树，term.rs 档头 L19-L23〕）。
+      //  有选中＝放行 xterm 默认复制（⛔ 抢复制键——VS Code 同款）；无选中掐断默认
+      //  （return false＝\x03 落不进 onData），提示措辞只写「已终止前台进程」（⛔「已发送中断」族、
+      //  ⛔ 清理窗承诺——纯算子 interruptNoteText 单源）。
+      //  ⚠ 挂在**建端这一次**：handler 无 disposable，而本件 keep-mounted 端只造一回——
+      //  挂 effect 主干会随 bootTick 重跑叠挂（一按 N 发 interrupt）。闭包吃 t0（局部常量——
+      //  ⛔ 吃 let 的 term：TS 窄不进闭包，重跑期变量还会再赋值）。
+      const t0 = term;
+      term.attachCustomKeyEventHandler((e) => {
+        if (!isInterruptKey(e)) return true;
+        if (t0.hasSelection()) return true;
+        const id = idRef.current;
+        if (id === null) return true;
+        void bridgeTermInterrupt(id)
+          .then((r) => { t0.write(interruptNoteText(r)); })
+          .catch(() => { /* 拒单（NOT_FOUND/已退场）＝照实哑——生死面由 read/exit 两腿报 */ });
+        return false;
+      });
     }
     const fit = fitRef.current!;
     let disposed = false;

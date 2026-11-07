@@ -400,6 +400,16 @@ export function bridgeTermList(): Promise<{ sessions: TermSessionRow[] }> {
   return rpc<{ sessions: TermSessionRow[] }>('termControl', { op: 'list' });
 }
 
+/** `termControl` interrupt 回包（命名 interface——泛型实参⛔ 带分号，先例＝SourceBody 注）。
+ *  ⚠ `interrupted` 的真语义＝**前台进程树已终止**（本机 ConPTY 不投递控制台控制事件——平台限制
+ *  〔⛔ 设计取舍〕，term.rs 档头 L19-L23 钉死）；界面文案只许「已终止前台进程」族，⛔「已发送中断」。 */
+export interface TermInterruptReceipt { id: number; interrupted: boolean; killed?: number[]; note?: string }
+/** Ctrl+C 的落点（缺陷一：`\x03` 字节进 ConPTY 输入管不产生 CTRL_C_EVENT——钉死的死路 ⛔ 走；
+ *  中断＝interrupt op〔杀前台子树，shell 本体不碰〕）。 */
+export function bridgeTermInterrupt(id: number): Promise<TermInterruptReceipt> {
+  return rpc<TermInterruptReceipt>('termControl', { op: 'interrupt', id });
+}
+
 /** `clipboardReadText` 回包（命名 interface——泛型实参⛔ 带分号会被「前端调用表」那把尺截断，先例＝SourceBody 注）。 */
 export interface ClipboardTextReceipt { text: string }
 /** 读宿主席剪贴板文本（与 termControl 同线直调；宿主只认 CF_UNICODETEXT——逐字回，编码判据在宿主，

@@ -13,8 +13,8 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  b64encodeUtf8, b64decodeUtf8, makeSliceDecoder, b64ToBytes,
-  asTermDataPush, asTermExitPush, lostNoteText,
+  b64encodeUtf8, b64decodeUtf8, makeSliceDecoder,
+  asTermDataPush, asTermExitPush, lostNoteText, isInterruptKey, interruptNoteText,
 } from '../../src/app/termSession';
 
 const REPO = join(__dirname, '..', '..');
@@ -47,6 +47,33 @@ describe('P5-7 ①：termSession 纯逻辑', () => {
   });
   it('lost 背压提示行（照实说破⛔ 装没丢）', () => {
     expect(lostNoteText({ from: 10, to: 24 })).toBe('\r\n[输出有缺口：seq 10–24 被环缓冲顶掉（背压）]\r\n');
+  });
+  it('中断键判：只认裸 Ctrl+C keydown（⛔ Shift/Alt/Meta/repeat/keypress/keyup）', () => {
+    const base = { type: 'keydown', ctrlKey: true, shiftKey: false, altKey: false, metaKey: false, key: 'c', repeat: false };
+    expect(isInterruptKey(base)).toBe(true);
+    expect(isInterruptKey({ ...base, key: 'C' }), 'capslock 同认').toBe(true);
+    expect(isInterruptKey({ ...base, shiftKey: true }), 'Ctrl+Shift+C＝VS Code 复制语义，让路').toBe(false);
+    expect(isInterruptKey({ ...base, altKey: true })).toBe(false);
+    expect(isInterruptKey({ ...base, metaKey: true })).toBe(false);
+    expect(isInterruptKey({ ...base, ctrlKey: false })).toBe(false);
+    expect(isInterruptKey({ ...base, repeat: true }), '按住连发 ≠ 连发中断').toBe(false);
+    expect(isInterruptKey({ ...base, type: 'keypress' })).toBe(false);
+    expect(isInterruptKey({ ...base, type: 'keyup' })).toBe(false);
+    expect(isInterruptKey({ ...base, key: 'x' })).toBe(false);
+  });
+  it('interrupt 提示行＝「已终止前台进程」（⛔「已发送中断」族/SIGINT 暗示/清理窗承诺；空枪照实念宿主 note）', () => {
+    const hit = interruptNoteText({ interrupted: true, killed: [1234, 5678] });
+    expect(hit).toBe('\r\n[已终止前台进程]\r\n');
+    for (const bad of ['已发送中断', 'SIGINT', 'sigint', 'Ctrl+C 已', '清理窗', '收尾']) {
+      expect(hit, `⛔ 措辞「${bad}」——真语义是杀前台子树（平台限制 ⛔ 设计取舍）`).not.toContain(bad);
+    }
+    // 空枪＝宿主 note 原话上屏（⛔ 装断到了什么）
+    expect(interruptNoteText({ interrupted: false, note: '前台没有子进程在跑——没东西可断' }))
+      .toBe('\r\n[前台没有子进程在跑——没东西可断]\r\n');
+    // note 缺＝兜底句（⛔ 编"断到了"）
+    const miss = interruptNoteText({ interrupted: false });
+    expect(miss).toContain('前台没有进程在跑');
+    expect(miss).not.toContain('已终止');
   });
 });
 
@@ -109,6 +136,27 @@ describe('P5-7 ②：TerminalPanel 接线钉', () => {
     expect(tp).toContain('term.paste(text);');
     // 真机验收闸的探针面（__vvTermProbe——闸约只读口，⛔ 产品功能消费）
     expect(tp).toContain('.__vvTermProbe = () => termRef.current;');
+  });
+  it('③ Ctrl+C＝interrupt op（⛔ \x03 字节路——ConPTY 死路钉死）；有选中放行复制；提示走 interruptNoteText 单源', () => {
+    // 键处理器＋判定/措辞纯算子（⛔ 组件里第二份）
+    expect(tp).toContain('term.attachCustomKeyEventHandler(');
+    expect(tp).toContain('isInterruptKey(e)');
+    expect(tp).toContain('bridgeTermInterrupt(id)');
+    expect(tp).toContain('interruptNoteText(r)');
+    // 有选中＝放行复制（⛔ 抢复制键）；掐断默认＝\x03 落不进 onData（t0＝建端实例常量）
+    expect(tp).toContain('if (t0.hasSelection()) return true;');
+    expect(tp).toContain('return false;');
+    // ⚠ 挂建端那一次（handler 无 disposable——bootTick 重跑叠挂＝一按 N 发）
+    const createBlock = tp.slice(tp.indexOf('if (!term) {'), tp.indexOf('const fit = fitRef.current!;'));
+    expect(createBlock, '键处理器必须挂在建端块里（⛔ effect 主干叠挂）').toContain('attachCustomKeyEventHandler');
+    // 措辞红线（真语义＝杀前台子树；term.rs 档头 L19-L23）——尺只量**上屏串**（t() 字面），
+    //  ⛔ 量整档：注释里的「⛔ 已发送中断族」是禁令本身不是文案（钝钉先例在案）。
+    expect(tp).not.toMatch(/t\('[^']*已发送中断/);
+    expect(tp).not.toMatch(/t\('[^']*SIGINT/i);
+    // 桥同线（desktop.ts：termControl op interrupt）
+    const desk = readFile('src/lib/host/desktop.ts');
+    expect(desk).toContain('export function bridgeTermInterrupt(id: number): Promise<TermInterruptReceipt>');
+    expect(desk).toContain("rpc<TermInterruptReceipt>('termControl', { op: 'interrupt', id })");
   });
 });
 
