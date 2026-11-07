@@ -294,6 +294,9 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
         srcParents.push(parentDirOf(p));
         items.push({ label: name, go: () => bridgeRenamePath(p, to) });   // 移动保持原名——撞名＝宿主拒单进收集（⛔ 原名让位）
       } else {
+        // C4（KNOWN_ISSUES 三-2）：复制进自己/自己子树同挡——旧形只挡剪切，复制会造出
+        // a/copy-of-a 嵌套副本（VS Code 同款拒绝）；判据与剪切同一颗主人。
+        if (isDescendantTarget(p, dir)) { blocked.push(name); continue; }
         const to = conflictFreeCopyName(name, taken);
         taken.add(to);
         items.push({ label: name, go: () => bridgeCopyPath(p, to) });
@@ -301,7 +304,7 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
     }
     const failures = await runMany(items, [dir, ...srcParents]);
     if (failures.length > 0) flash(t('有 {n} 颗没能粘贴：', { n: failures.length }) + failures.slice(0, 3).join('；') + (failures.length > 3 ? '…' : ''));
-    else if (blocked.length > 0) flash(t('不能把文件夹移进它自己里面。'));   // 审查 N1：事前拦的实话（沙盒同款现键）
+    else if (blocked.length > 0) flash(c.mode === 'cut' ? t('不能把文件夹移进它自己里面。') : t('不能把文件夹复制进它自己里面。'));   // 事前拦的实话（两族各一句——动作说错＝错归因）
     if (c.mode === 'cut' && clip === c) clip = null;   // 剪切粘贴成后清剪贴板（VS Code 同款；copy 保留）。
   };
 

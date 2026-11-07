@@ -1464,6 +1464,7 @@ export const EN: Record<string, string> = {
   '此目录没能读出来：': 'Could not read this folder: ',
   '粘贴目标目录没能读出来：': 'Could not read the paste target folder: ',
   '不能把文件夹移进它自己里面。': 'A folder cannot be moved into itself.',
+  '不能把文件夹复制进它自己里面。': 'A folder cannot be copied into itself.',
   '有 {n} 颗没能移动：': '{n} item(s) could not be moved: ',
   '有 {n} 颗没能粘贴：': '{n} item(s) could not be pasted: ',
   '有 {n} 颗没能删除：': '{n} item(s) could not be deleted: ',

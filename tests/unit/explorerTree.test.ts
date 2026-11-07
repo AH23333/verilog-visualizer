@@ -159,4 +159,18 @@ describe('剪切粘贴的子树拦截接线（审查 N1）', () => {
     expect(seg, 'cut 支没落子树判据（拖拽链有、粘贴链漏的那格回来了）').toContain('isDescendantTarget(p, dir)');
     expect(seg, '被拦的要有一句人话（现成键：不能把文件夹移进它自己里面。）').toContain('不能把文件夹移进它自己里面。');
   });
+  it('pasteInto 的 copy 支同挡（C4：a/copy-of-a 嵌套副本——VS Code 同款拒绝；动作各说一句 ⛔ 错归因）', () => {
+    const src = readFileSync(join(REPO, 'src', 'app', 'ExplorerOps.tsx'), 'utf8');
+    const at = src.indexOf('const pasteInto');
+    expect(at, 'pasteInto 没了——本尺的锚要跟着搬').toBeGreaterThan(0);
+    const seg = src.slice(at, at + 2200).split('\n').filter((l) => !l.trimStart().startsWith('//')).join('\n');   // 先抹注释——注释掉判据 ≠ 接上线
+    // copy 支（conflictFreeCopyName 那一族）也必须先过子树判据——判相邻行序列
+    // （⛔ 窗口式捞：剪切支的同款判据就在楼上，捞宽了＝钝钉〔那课刚上过〕）。
+    expect(seg, 'copy 支没落子树判据（造 a/copy-of-a 那格——判据要紧贴拷名行）')
+      .toMatch(/if \(isDescendantTarget\(p, dir\)\) \{ blocked\.push\(name\); continue; \}\s*\n\s*const to = conflictFreeCopyName/);
+    // 两族各一句（动作说错＝错归因）：cut＝移进、copy＝复制进
+    expect(seg).toContain("c.mode === 'cut' ? t('不能把文件夹移进它自己里面。') : t('不能把文件夹复制进它自己里面。')");
+    const en = readFileSync(join(REPO, 'src', 'i18n', 'en.ts'), 'utf8');
+    expect(en).toContain("'不能把文件夹复制进它自己里面。'");
+  });
 });
