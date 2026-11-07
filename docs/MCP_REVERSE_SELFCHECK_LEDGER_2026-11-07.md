@@ -624,4 +624,48 @@ Rust 线 `809a397` 交付 `differentialDesktop.seq.json`（四条全）⇒ 格�
   ——固化绑定（弹窗/写全/materialize/手改）｜总览（生效表/完整性核查/层次树）｜呈现｜跨文件跳转｜
   冲突与失败提示｜外部改动行为（重编译/广播/随迁/同葬警告）｜agent 工具面｜边界自知，逐格带触发点与源文件。
 
+## §二十三 审批异常路径深测＋打包态验证（2026-11-08 凌晨，调度线新重心①②）
+
+### ① 审批与 agent 运行时异常路径五族（vv-approval-edge.cjs＋vv-t5-recheck.cjs，真宿主）
+
+| 族 | 读数 | 判 |
+|---|---|---|
+| 并发审批（两桥两卡） | 两卡各自结算、回包⛔ 串号 | 绿 ✓ |
+| 重复回执（同卡点两次） | 第二发 NOT_FOUND 静默、零双写 | 绿 ✓（照设计吞） |
+| 畸形回执（词表外 choice） | approval.rs resolve_choice 词表外一律⛔ 结算（fail-closed） | 绿 ✓（读码定案非 bug） |
+| 断线重连（桥死→卡活→批→新桥） | 旧桥死卡照样批落盘、新桥 ping 通 | 绿 ✓ |
+| **审批中途被杀（T5）** | **真 BUG 实锤**：⏹已停止徽章节在，尸卡点「仅此次」**照样写盘**（初跑冤案排掉：探针先证真停再点卡） | **真修 `085e952`** |
+
+**T5 根与修**：sidecar `abort` 支只 POST /abort＝杀轮次**不收尸**——opencode server 侧挂起的 permission
+照活，尸卡回执一到照走编辑。修＝挂起名册随 permission.asked 上账／用户回执销账，abort 前先
+`rejectPendingPermissions` 全册拒（best-effort，单笔拒不动⛔ 挡 abort 主路）——尸卡点了＝查无此卡＝点不动盘子。
+判据＝opencodeBridge 三格（全册 reject＋id 编码／单笔失败续收销账／空册零 POST），47/47 绿；
+**真机复验**：修后同探针 written=false（尸卡点不动盘子）。另：超时族（540s 人窗⊂600s 桥窗）已有 cargo 单测在册，⛔ 重测。
+
+### ② 打包态验证（release exe 3:10 新鲜构建，vv-pack-menu.cjs 真窗 CDP）
+
+- **菜单中文**：标题「文件(F)」「查看(V)」＋文件 6 颗／查看 9 颗条目**全中文、零英文泄漏**（专名白名单 AI/VS/Monaco/Verilog 不算泄漏）。
+- **命令齐不齐**：命令面板 **74 颗，release ⫦ debug 逐颗等式**（菜单两族亦零差）＝打包面零缺失。
+- **「开发宿主显示英文」真实影响面**：locale 唯一来源＝宿主注入 `<meta name="vv-locale">`（initLocale 定档，⛔ 回落 navigator——
+  账本第十一节那课）；扩展壳 html.ts 另注 `vv-host-locale`＝vscode.env.language。桌面打包形态没这颗 meta ⇒ **落 zh-CN 缺省**——
+  所以英文面只在「英文 VS Code 里跑扩展」时出现，那是**跟宿主走的设计**（I18N_DESIGN §一），对桌面打包面影响＝零（本探针实证全中文）。
+
+### ③ 顺带类型面收口（本批前置解锁）
+
+- `378b55a` 桩类型债两连（warnMessages 声明漏补＋CFA never 窄化）；`e6456c4` sidecar 类型皮同步三颗欠账
+  （isModelErrorShape/now+retryStallMs/rejectPendingPermissions＋buildOpencodeConfig 回型收窄——a17cbd1 起 tsc 红 4 颗，
+  vitest 不型检一直没咬＝「闸在跑但聋」又一例）。
+
+### ④ 移交裁决单（他线档，本侧⛔ 越域改，照实记）
+
+- **tsc 余红 24 颗**（10 档全他线域：extension/src/userToolsView.ts『tooltip 不在 UserToolItem』a032911 起；
+  commandRegistry/keybindingsPage/settingsSearch/editorActions/graphHierarchy/differentialRig/contextBlock/userTools/userToolsResidue
+  九颗测试档＝UI 拉齐线 B45-B47 族 mock 与源漂移）。`pnpm build`（tsc && vite build）被此挡；本侧验证走 vite build 直产（绿）。
+- **vitest 余红 8 颗**（全量 2225/2233）：rollbackFacts＋vscodeShell R192＝pathFixtures A3 尾空格族**合同信号**
+  （ec2ee41 自注「扩展壳那半归前端线，夹具在他们侧亮红」——等前端线收编，⛔ 本侧代擦）；selfClaims 4 颗＝3338691
+  i18n 名册收编后 claims 漂移；docPointers ④＝failure_envelopes 符号指针指不到 mcpserver.rs（Rust 线搬了没回登记）；
+  mcpBridge cancelled -32800＝既有抖动（§七末在册，⛔ 替修）；zz-hier-probe.test.ts＝他线留在工作区的探针档（untracked，套件自炸）。
+- **接口约定一句**：pathFixtures 的 refuse 族要两壳同拒才算合同闭合——扩展壳 sanitizeRel 补段尾空格/点段判之前，
+  那两颗红**不许摘**（摘＝把合同信号灭成假绿）。
+
 
