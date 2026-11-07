@@ -5,6 +5,7 @@ import { localeSeed } from '../lib/host/locale';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 // R367／#202：应用内打开事件总线（B 刀主人，本文件只消费）——卡片导航/新建文档改发事件，⛔ 整页跳转。
 import { requestIdeOpen, type IdeOpenDetail } from './ideBus';
+import { rootFirst } from './homeOrder';   // P2 定案：根层优先呈现（大工程里宿主字典序把根层文件埋到清单帽外）
 // 批次⑭／§6-B：开工程的"在哪扇窗"决策臂（最近项目/打开文件夹/重开当前根共用，⛔ 各写一套）。
 import { openProjectWindow, type OpenProjectOutcome } from './openWindowDecision';
 // W3／R411·MAP#8：示例目录的**唯一主人**＝shared/examples.ts（扩展壳那颗 QuickPick 读同一份）——
@@ -172,7 +173,7 @@ export default function Home() {
           </p>
         )}
         {total > shown && <p className="d" data-home-count>{t('共 {total} 份，这里列出 {shown} 份', { total, shown })}</p>}
-        {info?.truncated && <p className="d" data-home-truncated>{t('工程里的文件比这更多——宿主这次只读出前 {n} 份（清单帽）。', { n: items.length })}</p>}
+        {info?.truncated && <p className="d" data-home-truncated>{t('工程里的文件比这更多——宿主这次只读出前 {n} 份（清单帽）；没在这一批里的，左侧资源管理器树与 Ctrl+P 快开都能直达全量。', { n: items.length })}</p>}
       </>
     );
   };
@@ -324,8 +325,10 @@ export default function Home() {
                 <p className="d">{t('工程目录里还没有 Verilog 源码（.v/.sv/.vh）。放一份进来再回首页，就能选它出图；只想随手画电路就用下面的草稿。')}</p>
               ) : (
                 <>
-                  {/* R367：壳内点卡＝应用内打开事件（画布格装这份源码）；href 只喂中键/回退面。 */}
-                  <div className="grid">{(allSrc ? sources : sources.slice(0, CARDS_MAX)).map((s) => card(srcQ(s), s, t('读入这份源码并编译出电路'), { kind: 'canvas', src: s, name: s }))}</div>
+                  {/* R367：壳内点卡＝应用内打开事件（画布格装这份源码）；href 只喂中键/回退面。
+                      P2 定案：根层优先呈现（rootFirst——大工程里宿主字典序把根层文件埋到清单帽外；
+                      只动呈现序，颗数真话照旧吃宿主 total/truncated）。 */}
+                  <div className="grid">{(allSrc ? rootFirst(sources) : rootFirst(sources).slice(0, CARDS_MAX)).map((s) => card(srcQ(s), s, t('读入这份源码并编译出电路'), { kind: 'canvas', src: s, name: s }))}</div>
                 </>
               )}
               {sources.length > 0 && foot(sources, srcInfo, allSrc, setAllSrc)}
@@ -344,8 +347,9 @@ export default function Home() {
                 </p>
               ) : (
                 <>
-                  {/* R367：壳内点卡＝应用内打开事件（文档格装这份 .djs）；href 只喂中键/回退面。 */}
-                  <div className="grid">{(allDocs ? docs : docs.slice(0, CARDS_MAX)).map((d) => card(q(d), d, t('打开并编辑此电路文档'), { kind: 'doc', path: d, name: d }))}</div>
+                  {/* R367：壳内点卡＝应用内打开事件（文档格装这份 .djs）；href 只喂中键/回退面。
+                      P2 定案：根层优先呈现（与源码节同一颗 rootFirst）。 */}
+                  <div className="grid">{(allDocs ? rootFirst(docs) : rootFirst(docs).slice(0, CARDS_MAX)).map((d) => card(q(d), d, t('打开并编辑此电路文档'), { kind: 'doc', path: d, name: d }))}</div>
                   {foot(docs, docsInfo, allDocs, setAllDocs)}
                   <p className="d">
                     <button className="plain" onClick={createDoc} disabled={busy}>{t('新建电路文档')}</button>
