@@ -98,7 +98,8 @@
     {
       "file": "src-tauri/src/protocol.rs",
       "n": 6,
-      "at": "crate::snapshots::write_with_snapshot(&root, &path, bytes.as_slice()).map_err",
+      "at": "crate::snapshots::write_with_snapshot(root, &path, bytes.as_slice()).map_err",
+      "atNote": "b91d5c6 把 &root 改成 root（借用收窄）——锚随改。⚠ #6/#7 写形逐字相同（save_export_at／save_export_ui 两发同一句）——靠序号区分，正是名册键＝档+序号的那条纪律",
       "what": "saveExportFile（agent 面：工程根内自动让名）",
       "class": "用户文档",
       "net": "done"
@@ -455,6 +456,15 @@
       "why": "经注入进路（已挂网）"
     },
     {
+      "file": "extension/src/sandboxFiles.ts",
+      "n": 2,
+      "at": "new TextEncoder().encode(JSON.stringify(meta, null, 2)",
+      "what": "用户工具沙盒的 meta 表 writeMeta（#1 同款进路）",
+      "class": "工程元数据",
+      "net": "done",
+      "why": "经注入进路（已挂网）"
+    },
+    {
       "file": "extension/src/test-real/realSuite.ts",
       "n": 1,
       "at": "fs.writeFileSync(resultsPath, JSON.stringify({",
@@ -466,6 +476,34 @@
       "n": 2,
       "at": "fs.writeFileSync(resultsPath + '.done'",
       "what": "真机台架完成旗标",
+      "class": "台架留档"
+    },
+    {
+      "file": "extension/src/test-real/journeySuite.ts",
+      "n": 1,
+      "at": "fs.writeFileSync(resultsPath, JSON.stringify(payload, null, 1));",
+      "what": "旅程走查读数档（report 制⛔闸门）",
+      "class": "台架留档"
+    },
+    {
+      "file": "extension/src/test-real/journeySuite.ts",
+      "n": 2,
+      "at": "fs.writeFileSync(resultsPath + '.done', 'done');",
+      "what": "旅程走查完成旗标",
+      "class": "台架留档"
+    },
+    {
+      "file": "extension/src/test-real/soakSuite.ts",
+      "n": 1,
+      "at": "fs.writeFileSync(resultsPath, JSON.stringify(payload, null, 1));",
+      "what": "长跑读数档（含 heapsnapshot 对的路径位）",
+      "class": "台架留档"
+    },
+    {
+      "file": "extension/src/test-real/soakSuite.ts",
+      "n": 2,
+      "at": "fs.writeFileSync(resultsPath + '.done', 'done');",
+      "what": "长跑完成旗标",
       "class": "台架留档"
     },
     {
