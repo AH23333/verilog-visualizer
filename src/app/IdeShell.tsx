@@ -39,6 +39,8 @@ import { gotoLineInteractive } from './gotoLine';
 import { writeJournalEntry, clearJournalEntry, takeRestore, journalRootOf, setJournalRoot, markAlive, heartbeat, clearAlive, nonSelfAliveSnapshot, unchangedSince, readJournal, planRestore, clearJournal, stageRestore, HEARTBEAT_MS } from './crashRecovery';
 // B80：编辑器 viewState 持久记忆（光标/滚动/折叠——R423 那对 API 的持久版；纯逻辑住 viewStateMemory.ts）。
 import { readViewState, writeViewState } from './viewStateMemory';
+// B81：树展开记忆的清档臂（「折叠全部」＝用户明确全收——纯逻辑住 treeOpenMemory.ts）。
+import { clearTreeOpenBooks } from './treeOpenMemory';
 // B77：设置族（editor.*/files.* 顶层键）——名册/读写/运行档/纯算子住 editorSettings.ts（⛔ 壳里再写判据）。
 import { editorSettingsCurrent, setEditorSettingsCurrent, subscribeEditorSettings, readEditorSettings, guessIndentation, trailingWhitespaceLines } from './editorSettings';
 // UI 拉齐批 B6a：大纲解析（B18 转到符号的 provider 数据源同一颗——⛔ 第二份正则）。
@@ -2691,6 +2693,8 @@ export default function IdeShell() {
                     onClick={() => {
                       // 全收/全放＝节开合＋树 remount 回全收（4-① 后 openByDefault 恒 false——台账族退役）。
                       setSecOpen(allOpen ? { u: false, src: false, doc: false, ol: false } : { u: true, src: true, doc: true, ol: true });
+                      // B81：全收＝用户明确动作——展开记忆同步清（重开也全收，语义一致；remount 重读空档）。
+                      if (allOpen && status?.projectRoot) clearTreeOpenBooks(status.projectRoot);
                       setTreeEpoch((e) => e + 1);   // 树本体 remount 回全收（openByDefault 恒 false——台账族随 4-① 退役）
                     }}><span className="codicon codicon-collapse-all" /></button>
                 </>

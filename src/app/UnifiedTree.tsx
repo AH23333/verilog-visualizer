@@ -33,6 +33,8 @@ import { dragTargetPath, isDescendantTarget, relOfUnifiedDir, relOfUnifiedId, re
 // B12：自动 reveal 的纯算子（祖先链——懒树逐层展开序）。
 import { revealAncestorDirs } from './explorerReveal';
 import { showPick } from './quickInput/quickInputService';
+// B81：树展开状态持久记忆（目录 open 集——纯逻辑住 treeOpenMemory.ts，⛔ 本组件再写档判据）。
+import { readTreeOpenBook, writeTreeOpenBook } from './treeOpenMemory';
 import { clearDraggingLeaves, isDocRel, setDraggingLeaves } from './dragOpen';
 // B72：外部 OS 文件拖进本节＝拷进来（判据/流程住 externalDrop.ts——⛔ 本节与编辑区各抄一份）。
 import { copyOsFilesIntoProject, copyOutcomeLine, dropDirOfRowId } from './externalDrop';
@@ -182,11 +184,45 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
     return { treeData: build(''), rootCount: rootVisible };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 依赖＝缓存版本计数（cacheRef 刻意⛔ 进 deps——ref 恒等）；fileFilter 是渲染期稳定引用
   }, [cacheEpoch, reloadSignal]);
-  /** 展开链：arborist 真开合后回调（dist 实读：dispatch 在前）——开且未载 → 拉；合 → no-op。 */
+  /** 展开链：arborist 真开合后回调（dist 实读：dispatch 在前）——开且未载 → 拉；合 → no-op。
+   *  B81：同拍戳展开记忆防抖（读 openState 全账——reveal 链〔B12〕的自动展开也随账入座）。 */
+  const openSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const secId = sectionId ?? 'u';   // B81：档键节段（⛔ optional 直喂——L472 data 锚同族缺省）
+  const scheduleOpenSave = useCallback(() => {
+    if (openSaveTimer.current) clearTimeout(openSaveTimer.current);
+    openSaveTimer.current = setTimeout(() => {
+      openSaveTimer.current = null;
+      const api = treeApi.current;
+      if (!projectRoot || !api) return;
+      const map = (api.openState ?? {}) as Record<string, boolean>;
+      const out: Record<string, boolean> = {};
+      for (const [id, on] of Object.entries(map)) if (on && id.startsWith('dir:u:')) out[id] = true;
+      writeTreeOpenBook(projectRoot, secId, out);
+    }, 400);
+  }, [projectRoot, secId]);
+  useEffect(() => () => { if (openSaveTimer.current) clearTimeout(openSaveTimer.current); }, []);
   const onToggle = useCallback((id: string) => {
     if (!id.startsWith('dir:u:')) return;
     if (treeApi.current?.isOpen(id)) fetchDir(relOfUnifiedDir(id));
-  }, [fetchDir]);
+    scheduleOpenSave();
+  }, [fetchDir, scheduleOpenSave]);
+  /* ── B81：展开记忆回放（VS Code explorer 展开态对照——关掉重开树还开着上次那几层）─────────────
+   * 铺账：Tree 的 initialOpenState＝记忆档（mount/treeEpoch remount 时读——「折叠全部」清档后
+   *   remount＝全收，语义一致）；补拉：open 集里未载目录逐个 fetchDir（幂等在途去重；帽 300——
+   *   用户手开的几层，量天然小）。⛔ 拉完再 dispatch open——reducer 记账 ⛔ 校验行在场（B12 同款
+   *   底气），行载入了自动呈开。 */
+  const initialOpenState = useMemo(
+    () => (projectRoot ? readTreeOpenBook(projectRoot, secId) : {}),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- treeEpoch 刻意进：折叠全部 remount 重读档（档已被清＝全收）
+    [projectRoot, secId, treeEpoch],
+  );
+  useEffect(() => {
+    if (!open || !projectRoot) return;
+    const book = readTreeOpenBook(projectRoot, secId);
+    const ids = Object.keys(book).filter((k) => book[k] && k.startsWith('dir:u:')).slice(0, 300);
+    for (const id of ids) fetchDir(relOfUnifiedDir(id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 回放拍＝节开/根换/remount（fetchDir 幂等去重 ⛔ 重复拉）
+  }, [open, projectRoot, secId, treeEpoch]);
   /* ── B12：自动 reveal 活动文件（VS Code explorer.autoReveal 缺省开）────────────────────────
    * 拍 1（请求来）：祖先目录逐层 fetchDir（幂等在途去重）＋treeApi.open 记账——arborist 的 open
    *   状态与数据解耦（reducer 记账⛔ 校验行在场，R369「initialOpenState 铺底＋重放」同款底气）；
@@ -478,7 +514,7 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
               当落点＝onMove 拿 note: id 截目录路径的旧洞，R421 一并堵上）。 */}
           <Tree key={treeEpoch} ref={treeApi} data={treeData} width={box.size[0]} height={box.size[1]}
             dndManager={dndManager}
-            rowHeight={22} indent={8} openByDefault={false}
+            rowHeight={22} indent={8} openByDefault={false} initialOpenState={initialOpenState}
             onActivate={onActivate} onToggle={onToggle} onMove={onMove}
             disableSelect={noteGuard} disableDrag={noteGuard} disableDrop={dropGuard}
             onContextMenu={blankContext}
