@@ -50,7 +50,7 @@ import { navRecord, navBack, navForward, clearNav } from './navHistory';
 // UI 拉齐批 B7b：编辑器命令族（自动换行/缩略图/字体缩放）——流程住 editorActions.ts；
 // 建格铺全局视觉档（字体缩放差＋缩略图档）也从那读（⛔ 壳里再写第二份档真源）。
 // B13：族扩两颗（缩进参考线/黏着滚动）——同颗主人的档与 toggle。
-import { toggleWordWrap, toggleMinimap, toggleIndentGuides, toggleStickyScroll, toggleBreadcrumbs, toggleRenderWhitespace, fontZoom, BASE_FONT_SIZE, readFontZoom, readMinimapPref, readIndentGuidesPref, readStickyScrollPref, readBreadcrumbsPref, readRenderWhitespacePref } from './editorActions';
+import { toggleWordWrap, toggleMinimap, toggleIndentGuides, toggleStickyScroll, toggleBreadcrumbs, toggleRenderWhitespace, toggleColumnSelection, fontZoom, BASE_FONT_SIZE, readFontZoom, readMinimapPref, readIndentGuidesPref, readStickyScrollPref, readBreadcrumbsPref, readRenderWhitespacePref, readColumnSelectionPref } from './editorActions';
 // UI 拉齐批 B8a：F6 焦点环——环序与执行住 focusRing.ts（⛔ 壳里手写选择器第二遍）。
 import { focusNextPart } from './focusRing';
 // UI 拉齐批 B8c：齿轮「管理」菜单（VS Code 活动栏 Manage 形）——菜单皮复用 ContextMenu（四处先例）。
@@ -755,6 +755,7 @@ function SourcePanel(props: IDockviewPanelProps) {
     let decoTimer: ReturnType<typeof setTimeout> | null = null;   // B68：脏差异防抖计时
     let decoSub: { dispose(): void } | null = null;               // B68：脏差异内容订阅
     let fsOffDeco: (() => void) | null = null;                    // B68：脏差异外部变动拍退订
+    let wheelOff: (() => void) | null = null;                     // B71：Ctrl+滚轮缩放监听的拆卸臂
     void loadMonaco().then((monaco) => {
       const host = hostRef.current;
       if (!live || !host) return;
@@ -796,10 +797,29 @@ function SourcePanel(props: IDockviewPanelProps) {
         occurrencesHighlight: 'singleFile',
         selectionHighlight: true,
         stickyScroll: { enabled: readStickyScrollPref() ?? true },
+        // B71：多光标族显式钉（B13 同款纪律——⛔ 吃 Monaco 缺省漂移）：Alt+点击加光标＝缺省 'alt'
+        //  显式写死；Ctrl+D 选下一个相同词／双击选词／三击选行／Shift+Alt+拖出列选择＝Monaco 原生
+        //  绑定在册（multicursor.js/folding.js 实读锚在 editorBasics.test——原生件无配置面，
+        //  钉的是「上游默认没改、也没被我们关掉」）。
+        multiCursorModifier: 'alt',
+        // B71：列选择模式铺档（缺省 false＝VS Code 缺省〔键盘列选 Ctrl+Shift+Alt+方向键按这颗闸〕）。
+        columnSelection: readColumnSelectionPref() ?? false,
         // B47：显示空白字符铺档（缺省 false＝'selection'〔VS Code/Monaco 缺省〕；档真＝'all'）。
         renderWhitespace: (readRenderWhitespacePref() ?? false) ? 'all' : 'selection',
       });
       editorRef.current = ed;
+      // B71：Ctrl+滚轮＝编辑器字体缩放（VS Code editor.mouseWheelZoom 手感）。⛔ 用 Monaco 那颗原生
+      //  option：它是 per-instance 缩放、与本壳全局 fontZoom 档（BASE_FONT_SIZE＋差）＝两颗真源必打架；
+      //  这里在 host 捕获段拦 wheel 驱 fontZoom——一颗真源、全格同缩放、记档给未来格。
+      //  capture＋stopPropagation：抢在 Monaco 内层滚动监听之前吞掉（冒泡段再拦＝缩放与滚动一起发生）。
+      const onWheelZoom = (e: WheelEvent): void => {
+        if (!e.ctrlKey && !e.metaKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        fontZoom(e.deltaY < 0 ? 1 : -1);
+      };
+      host.addEventListener('wheel', onWheelZoom, { capture: true, passive: false });
+      wheelOff = () => host.removeEventListener('wheel', onWheelZoom, true);
       // B66：F12（定义）／Shift+F12（引用）键位走自建 Peek 浮层（Monaco standalone 没 VS Code Peek——
       //  父会话第四件；addCommand 覆盖本格默认绑定）。provider 照旧在册：Ctrl+Click/右键菜单/菜单命令
       //  那路不动（⛔ 全接管——另一条成熟链）；采集/会话/跳卡住 peekView 同一颗（⛔ 壳里再写判据）。
@@ -880,6 +900,8 @@ function SourcePanel(props: IDockviewPanelProps) {
             stickyScroll: ed.getOption(monaco.editor.EditorOption.stickyScroll).enabled,
             // B47：空白字符档现读（'all'＝开——'selection'/'none'/'boundary' 都折成关〔族内只收两档〕）。
             renderWhitespace: ed.getOption(monaco.editor.EditorOption.renderWhitespace) === 'all',
+            // B71：列选择模式档现读（布尔 option 直读）。
+            columnSelection: ed.getOption(monaco.editor.EditorOption.columnSelection),
           };
         },
         updateOptions: (o) => {
@@ -894,6 +916,8 @@ function SourcePanel(props: IDockviewPanelProps) {
             ...(o.stickyScroll !== undefined ? { stickyScroll: { enabled: o.stickyScroll } } : {}),
             // B47：布尔档 → Monaco 两档串（'all' / 'selection'——⛔ 把布尔直塞〔string 型 option〕）。
             ...(o.renderWhitespace !== undefined ? { renderWhitespace: o.renderWhitespace ? 'all' : 'selection' } : {}),
+            // B71：布尔 option 直塞。
+            ...(o.columnSelection !== undefined ? { columnSelection: o.columnSelection } : {}),
           });
           notifyFocus();
         },
@@ -992,7 +1016,7 @@ function SourcePanel(props: IDockviewPanelProps) {
         ed.setPosition({ lineNumber: g.line, column: g.column });
       }
     });
-    return () => { live = false; changeSub?.dispose(); markSub?.dispose(); cursorSub?.dispose(); if (markTimer) clearTimeout(markTimer); decoSub?.dispose(); fsOffDeco?.(); if (decoTimer) clearTimeout(decoTimer); dirtyDecoRefreshRef.current = null; clearConfigProblems(path); unregisterSourceEditor(props.api.id); ed?.dispose(); editorRef.current = null; };   // R417：tab 关掉＝那颗的告警行随之下架（没在账上＝no-op）
+    return () => { live = false; changeSub?.dispose(); markSub?.dispose(); cursorSub?.dispose(); if (markTimer) clearTimeout(markTimer); decoSub?.dispose(); fsOffDeco?.(); wheelOff?.(); if (decoTimer) clearTimeout(decoTimer); dirtyDecoRefreshRef.current = null; clearConfigProblems(path); unregisterSourceEditor(props.api.id); ed?.dispose(); editorRef.current = null; };   // R417：tab 关掉＝那颗的告警行随之下架（没在账上＝no-op）
     // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [body]：path 刻意不进 deps（改名 retarget ⛔ 重挂编辑器，why 见上）
   }, [body, syncDirtyTitle]);
   // R384：问题行点击→跳源码行——params.line 一变就 reveal（编辑器没建好＝挂起，建格那刻兑现）。
@@ -1993,6 +2017,8 @@ export default function IdeShell() {
     toggleStickyScroll: () => toggleStickyScroll(),
     // B47：显示空白字符（流程住 editorActions.ts 同族——⛔ 壳里再写档真源）。
     toggleRenderWhitespace: () => toggleRenderWhitespace(),
+    // B71：列选择模式（同族主人）。
+    toggleColumnSelection: () => toggleColumnSelection(),
     fontZoomIn: () => fontZoom(1),
     fontZoomOut: () => fontZoom(-1),
     // B8a：F6 焦点环〔F6／Shift+F6〕——环序与执行住 focusRing.ts。

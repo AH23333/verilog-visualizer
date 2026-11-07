@@ -29,6 +29,8 @@ const STICKY_SCROLL_KEY = 'vvh.wb.stickyScroll';
 const BREADCRUMBS_KEY = 'vvh.wb.breadcrumbs';
 // B47：显示空白字符档（renderWhitespace——'selection' 是 VS Code/Monaco 缺省〔false〕，'all'＝开〔true〕）。
 const WHITESPACE_KEY = 'vvh.wb.renderWhitespace';
+// B71：列选择模式档（columnSelection——VS Code「Toggle Column Selection Mode」的持久形；缺省关〔VS Code 同缺省〕）。
+const COLUMN_SELECTION_KEY = 'vvh.wb.columnSelection';
 
 /** '0'/'1' 档的读写共用（缺档/坏档＝null——调用方给缺省）。 */
 const readBoolPref = (key: string): boolean | null => {
@@ -141,6 +143,23 @@ export function toggleRenderWhitespace(): void {
   const next = !(currentFocusOptions()?.renderWhitespace ?? readRenderWhitespacePref() ?? false);
   updateAllEditorOptions({ renderWhitespace: next });
   writeRenderWhitespacePref(next);
+}
+
+/** B71：列选择模式档读（缺档＝null——建格 fallback false〔VS Code 缺省关〕）。 */
+export function readColumnSelectionPref(): boolean | null {
+  return readBoolPref(COLUMN_SELECTION_KEY);
+}
+
+/** B71：写列选择模式档。 */
+export function writeColumnSelectionPref(on: boolean): void {
+  writeBoolPref(COLUMN_SELECTION_KEY, on);
+}
+
+/** B71：列选择模式开关（全局视觉档——toggleMinimap 同形；缺省 false＝VS Code 同缺省）。 */
+export function toggleColumnSelection(): void {
+  const next = !(currentFocusOptions()?.columnSelection ?? readColumnSelectionPref() ?? false);
+  updateAllEditorOptions({ columnSelection: next });
+  writeColumnSelectionPref(next);
 }
 
 /** B28：面包屑显隐开关（React 面视觉档——⛔ updateAllEditorOptions〔那不是 Monaco 选项〕；

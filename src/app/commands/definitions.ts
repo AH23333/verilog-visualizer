@@ -377,6 +377,32 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('编辑器'),
     run: (ctx) => ctx.runEditorAction('editor.unfoldAll'),
   },
+  // ── B71：折叠/展开当前区（VS Code 原键 Ctrl+Shift+[/]——Monaco 内建绑定在册〔folding.js 实读：
+  //    fold=Ctrl+Shift+BracketLeft、unfold=Ctrl+Shift+BracketRight〕，scope local 只登记冲突账与
+  //    palette/快捷键页呈现，⛔ 全局双绑＝按一次折两次）──
+  {
+    id: 'editor.fold',
+    title: () => t('折叠'),
+    category: () => t('编辑器'),
+    keybinding: { base: 'Mod+Shift+[' },
+    scope: 'local',
+    run: (ctx) => ctx.runEditorAction('editor.fold'),
+  },
+  {
+    id: 'editor.unfold',
+    title: () => t('展开'),
+    category: () => t('编辑器'),
+    keybinding: { base: 'Mod+Shift+]' },
+    scope: 'local',
+    run: (ctx) => ctx.runEditorAction('editor.unfold'),
+  },
+  // ── B71：列选择模式（VS Code「Toggle Column Selection Mode」同款——⛔ 默认键〔VS Code 也没给〕）──
+  {
+    id: 'editor.toggleColumnSelection',
+    title: () => t('切换列选择模式'),
+    category: () => t('编辑器'),
+    run: (ctx) => ctx.toggleColumnSelection(),
+  },
   // ── B44：转到下一个/上一个问题（VS Code F8/Shift+F8 同款）——scope:'local'：Monaco 已内建绑定
   //    （gotoError.js 实读：F8＝nextInFiles、Shift+F8＝prevInFiles），全局拦＝双触发；登记为冲突账
   //    与 palette/快捷键页呈现。无标记文件＝Monaco 自说「无问题」（⛔ 壳侧再编反馈）──

@@ -49,7 +49,7 @@ describe('B13 ①：档读写与 toggle 算子', () => {
     const got: Array<Record<string, unknown>> = [];
     registerSourceEditor('src:t.v', {
       path: () => 't.v', selection: () => null,
-      readOptions: () => ({ wordWrap: 'off', minimap: true, fontSize: 14, indentGuides: true, stickyScroll: true, renderWhitespace: false }),
+      readOptions: () => ({ wordWrap: 'off', minimap: true, fontSize: 14, indentGuides: true, stickyScroll: true, renderWhitespace: false, columnSelection: false }),
       updateOptions: (o) => { got.push(o); },
     });
     setActiveSourcePanel('src:t.v');

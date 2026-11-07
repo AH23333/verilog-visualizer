@@ -128,6 +128,8 @@ export interface CommandContext {
   runEditorAction(actionId: string): void;
   /** B47：editor.toggleRenderWhitespace——切换显示空白字符（档住 editorActions.ts）。 */
   toggleRenderWhitespace(): void;
+  /** B71：editor.toggleColumnSelection——切换列选择模式（档住 editorActions.ts 同族）。 */
+  toggleColumnSelection(): void;
   canvasCmd(cmd: CanvasCmd): void;
   openPalette(mode: PaletteMode): void;
   openSettings(): void;

@@ -81,8 +81,9 @@ export interface SourceEditorEntry {
 
 /** B7b：渲染选项（Monaco EditorOption 的壳侧窄化形——只收本族消费的三颗；wordWrap 扁平化成 on/off
  *  （wordWrapColumn/bounded 本壳不设——flatten 的 why 见 SourcePanel 注册处注）。
- *  B13：再收两颗全局视觉档——indentGuides（缩进参考线）／stickyScroll（黏着滚动）。 */
-export interface EditorOptions { wordWrap: 'on' | 'off'; minimap: boolean; fontSize: number; indentGuides: boolean; stickyScroll: boolean; renderWhitespace: boolean }
+ *  B13：再收两颗全局视觉档——indentGuides（缩进参考线）／stickyScroll（黏着滚动）。
+ *  B71：再收一颗——columnSelection（列选择模式）。 */
+export interface EditorOptions { wordWrap: 'on' | 'off'; minimap: boolean; fontSize: number; indentGuides: boolean; stickyScroll: boolean; renderWhitespace: boolean; columnSelection: boolean }
 
 /** 台账：dockview 面板 id → 编辑器（⛔ path 当键——改名后 id 照旧 path 换，见头注）。 */
 const editors = new Map<string, SourceEditorEntry>();
