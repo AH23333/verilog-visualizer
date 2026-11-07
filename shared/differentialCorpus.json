@@ -68,19 +68,15 @@
     }
   },
   "_序列真差在册": {
-    "_纪律": "序列终态的两壳真分岔（粒度＝案 id＋差类＋路径；内容逐字不比——那由 cargo/TS 两侧专格管）。名册外新差当场红；差已消必须摘名册（只许降）。归口：快照政策族、绑定表内容族（移交⑨ roles 契约主人在途）、空目录 copy 族——Rust 线 `809a397` 落账，裁定归双壳同批。",
-    "seq.file-lifecycle:内容差 <root>/.vv/snapshots/index.jsonl": "快照政策族：index 行内容两壳分岔",
-    "seq.bindings-migration:内容差 <root>/.verilogviz.json": "绑定表内容族：G1 随迁后的表文两壳分岔（移交⑨ roles 契约主人在途）",
-    "seq.bindings-migration:内容差 <root>/.vv/snapshots/1/.verilogviz.json": "快照政策族 × 绑定表内容族（快照内嵌表文）",
+    "_纪律": "序列终态的两壳真分岔（粒度＝案 id＋差类＋路径；内容逐字不比——那由 cargo/TS 两侧专格管）。名册外新差当场红；差已消必须摘名册（只许降）。归口：快照政策族（已愈 4 颗摘册）、绑定表内容族（移交⑨ roles 契约主人在途）、空目录 copy 族——Rust 线 `809a397` 落账，裁定归双壳同批。",
+    "seq.bindings-migration:内容差 <root>/.verilogviz.json": "绑定表内容族：G1 随迁后的表文两壳分岔——扩展壳必写 \"circuits\":[] 键、桌面只写 bindings（移交⑨ roles 契约主人在途区，⛔ 抢着对齐）",
+    "seq.bindings-migration:内容差 <root>/.vv/snapshots/1/.verilogviz.json": "同上族（快照内嵌表文——同一颗 circuits 键差）",
     "seq.bindings-migration:内容差 <root>/.vv/snapshots/3/.verilogviz.json": "同上族",
-    "seq.bindings-migration:内容差 <root>/.vv/snapshots/index.jsonl": "快照政策族",
-    "seq.folder-tree:多 <root>/.vv/snapshots/index.jsonl": "快照政策族：扩展壳留 index、桌面这条序列没留",
-    "seq.folder-tree:多目录 <root>/.vv/snapshots": "快照政策族（目录骨架）",
-    "seq.folder-tree:多目录 <root>/.vv/snapshots/1": "快照政策族（seq 号政策分岔）",
-    "seq.folder-tree:多目录 <root>/tb 副本/units": "空目录 copy 族：扩展壳 fs.copy 目录连空目录一起拷、桌面跳过（tb/units 删前已空——copy 语义差）",
-    "seq.meta-rename:内容差 <root>/.verilogviz.json": "绑定表内容族（doc 键随迁的文面）",
-    "seq.meta-rename:内容差 <root>/.vv/snapshots/1/.verilogviz.json": "快照政策族 × 绑定表内容族",
-    "seq.meta-rename:内容差 <root>/.vv/snapshots/index.jsonl": "快照政策族"
+    "seq.bindings-migration:内容差 <root>/.vv/snapshots/index.jsonl": "快照政策族已愈（键序/op 对齐）后残余＝绑定表内容族的字节数随动差（±19B＝circuits 键长——⑨ 落地即愈）",
+    "seq.folder-tree:多目录 <root>/tb 副本/units": "空目录 copy 族：扩展壳 fs.copy 目录连空目录一起拷、桌面跳过（tb/units 删前已空——copy 语义差；修在途）",
+    "seq.meta-rename:内容差 <root>/.verilogviz.json": "绑定表内容族（doc 键随迁的文面——同一颗 circuits 键差，⑨ 在途）",
+    "seq.meta-rename:内容差 <root>/.vv/snapshots/1/.verilogviz.json": "绑定表内容族（快照内嵌表文）",
+    "seq.meta-rename:内容差 <root>/.vv/snapshots/index.jsonl": "快照政策族已愈后残余＝绑定表内容族字节数随动差（±19B＝circuits 键长——⑨ 落地即愈）"
   },
   "cases": [
     { "id": "sys.ping.normal", "tool": "sys.ping", "args": {}, "expect": { "ok": true } },

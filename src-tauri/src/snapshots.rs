@@ -64,7 +64,7 @@ pub(crate) fn write_with_snapshot(root: &Path, path: &Path, bytes: &[u8]) -> Res
     // ③ 快照写不成 ⇒ 整颗拒写。
     fs::write(&slot, &old)?;
     fs::write(path, bytes)?;
-    record_index(root, seq, &rel, old.len(), bytes.len());
+    record_index(root, seq, &rel, old.len(), bytes.len(), false);   // 覆盖行无 op（与删除行区分——扩展壳同规）
     prune(root);
     Ok(Some(seq))
 }
@@ -93,7 +93,7 @@ pub(crate) fn delete_with_snapshot(root: &Path, path: &Path) -> Result<Option<u6
     }
     // ③ 快照写不成 ⇒ 整颗拒删（盘上原封不动）。
     fs::write(&slot, &old)?;
-    record_index(root, seq, &rel, old.len(), 0);
+    record_index(root, seq, &rel, old.len(), 0, true);   // 删除行带 op:"delete"（扩展壳 2026-11-04 拍板形）
     prune(root);
     fs::remove_file(path)?;
     Ok(Some(seq))
@@ -105,6 +105,16 @@ pub(crate) fn delete_with_snapshot(root: &Path, path: &Path) -> Result<Option<u6
 /// `rels`＝树内每颗档的**根相对名**（调用方先数过、验过帽——帽的裁量归调用方，这里只管留与删）。
 pub(crate) fn delete_tree_with_snapshot(root: &Path, base: &Path, rels: &[PathBuf]) -> Result<u64, std::io::Error> {
     let seq = next_seq(root);
+    if rels.is_empty() && base.is_dir() {
+        // 空目录删（扩展壳拍板形同修：「目录的存在本身也是状态」）＝空槽＋一行 dir 标记——
+        // 旧形静默吞掉这维（rels 空＝整颗网口空跑），差分台格八 folder-tree 三颗就是这么漏的。
+        fs::create_dir_all(root_of_snapshots(root).join(seq.to_string()))?;
+        let rel = base.strip_prefix(root).unwrap_or(base).to_string_lossy().replace('\\', "/");
+        record_dir_delete_index(root, seq, &format!("{}/", rel.trim_end_matches('/')));
+        prune(root);
+        fs::remove_dir_all(base)?;
+        return Ok(seq);
+    }
     for rel in rels {
         let old = fs::read(root.join(rel))?;
         let slot = root_of_snapshots(root).join(seq.to_string()).join(rel);
@@ -112,7 +122,7 @@ pub(crate) fn delete_tree_with_snapshot(root: &Path, base: &Path, rels: &[PathBu
             fs::create_dir_all(parent)?;
         }
         fs::write(&slot, &old)?;
-        record_index(root, seq, rel, old.len(), 0);
+        record_index(root, seq, rel, old.len(), 0, true);
     }
     prune(root);
     fs::remove_dir_all(base)?;
@@ -121,13 +131,34 @@ pub(crate) fn delete_tree_with_snapshot(root: &Path, base: &Path, rels: &[PathBu
 
 /// 索引一行＝`.vv/snapshots/index.jsonl`（"哪一版・什么时候・哪颗档・换掉几字节"）。
 /// 失败只出声：那一枪已经写成了，⛔ 事后把成功改写成失败（那正是 R272 修掉的那类谎）。
-fn record_index(root: &Path, seq: u64, rel: &Path, old_bytes: usize, new_bytes: usize) {
+/// ⚠ 键序逐字对齐扩展壳写手（2026-11-04 用户拍板形：seq/at/rel/oldBytes/newBytes〔删除行尾挂
+/// op:"delete"；目录删除行无字节位、rel 尾斜杠、dir:true〕）——这份账**两壳共写同一颗档**，
+/// `serde_json::json!` 的 BTreeMap 按字母序排（at 打头）⇒ 两壳逐字永不齐（差分台格八名册那族）。
+/// ⇒ 行串手排键序，rel 的 JSON 转义借 serde_json 单颗字符串（⛔ 手写转义表）。
+fn record_index(root: &Path, seq: u64, rel: &Path, old_bytes: usize, new_bytes: usize, op_delete: bool) {
+    let rel_slash = rel.to_string_lossy().replace('\\', "/");
+    let rel_json = serde_json::to_string(&rel_slash).unwrap_or_else(|_| "\"<rel 转义失败>\"".to_string());
+    let at = now_ms();
+    let mut line = format!("{{\"seq\":{seq},\"at\":{at},\"rel\":{rel_json},\"oldBytes\":{old_bytes},\"newBytes\":{new_bytes}");
+    if op_delete { line.push_str(",\"op\":\"delete\""); }
+    line.push('}');
+    append_index_line(root, &line);
+}
+
+/// 目录删除行（扩展壳 2026-11-04 拍板：「目录的存在本身也是状态」——空目录删＝空槽＋这行；
+/// 无字节位，rel 尾斜杠，dir:true，op:"delete"）。
+fn record_dir_delete_index(root: &Path, seq: u64, rel_slash: &str) {
+    let rel_json = serde_json::to_string(&rel_slash).unwrap_or_else(|_| "\"<rel 转义失败>\"".to_string());
+    let at = now_ms();
+    append_index_line(root, &format!("{{\"seq\":{seq},\"at\":{at},\"rel\":{rel_json},\"dir\":true,\"op\":\"delete\"}}"));
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+fn append_index_line(root: &Path, line: &str) {
     let dir = root_of_snapshots(root);
-    let at = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
-    let line = serde_json::json!({
-        "seq": seq, "at": at, "rel": rel.to_string_lossy().replace('\\', "/"),
-        "oldBytes": old_bytes, "newBytes": new_bytes,
-    });
     let _ = fs::create_dir_all(&dir);
     if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(dir.join(INDEX_NAME)) {
         let _ = writeln!(f, "{line}");
@@ -327,5 +358,45 @@ mod tests {
         let index = fs::read_to_string(root.join(".vv/snapshots/index.jsonl")).unwrap();
         assert_eq!(index.lines().count(), 2, "一行 index 一颗档（消费端按 rel 逐颗可退）：{index}");
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn empty_dir_delete_leaves_slot_and_dir_marker_row() {
+        // 空目录删＝空槽＋一行 dir 标记（扩展壳 2026-11-04 拍板「目录的存在本身也是状态」的同修；
+        // 旧形 rels 空＝网口空跑——差分台格八 folder-tree 三颗分岔的真身）。
+        let root = tmp("delempty");
+        fs::create_dir_all(root.join("tb/units")).unwrap();
+        let seq = delete_tree_with_snapshot(&root, &root.join("tb/units"), &[]).unwrap();
+        assert!(!root.join("tb/units").exists(), "目录真摘了");
+        assert!(root.join(".vv/snapshots").join(seq.to_string()).is_dir(), "空槽要在（seq 目录在场）");
+        let index = fs::read_to_string(root.join(".vv/snapshots/index.jsonl")).unwrap();
+        let line = index.lines().next().unwrap_or("");
+        // 逐字键序（两壳共写同一颗档——serde BTreeMap 那族字母序永不齐 ⇒ 手排钉死）
+        assert!(line.starts_with(&format!("{{\"seq\":{seq},\"at\":")), "键序 seq 打头：{line}");
+        assert!(line.contains("\"rel\":\"tb/units/\""), "rel 尾斜杠：{line}");
+        assert!(line.contains("\"dir\":true"), "dir 标记：{line}");
+        assert!(line.ends_with(",\"op\":\"delete\"}"), "op 收尾：{line}");
+        assert!(!line.contains("oldBytes"), "目录行无字节位：{line}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn delete_rows_carry_op_and_owner_key_order() {
+        // 文件删除行＝op:"delete" 收尾、键序 seq/at/rel/oldBytes/newBytes（与扩展壳写手逐字同形——
+        // 差分台格八 file-lifecycle 那颗分岔的真身；写行照旧无 op）。
+        let root = tmp("delop");
+        fs::write(root.join("top.v"), "OLD").unwrap();
+        delete_with_snapshot(&root, &root.join("top.v")).unwrap();
+        let index = fs::read_to_string(root.join(".vv/snapshots/index.jsonl")).unwrap();
+        let line = index.lines().next().unwrap_or("");
+        assert!(line.starts_with("{\"seq\":"), "键序 seq 打头（⛔ BTreeMap 字母序）：{line}");
+        assert!(line.ends_with(",\"op\":\"delete\"}"), "删除行 op 收尾：{line}");
+        let root2 = tmp("writeop");
+        fs::write(root2.join("a.v"), "V1").unwrap();
+        write_with_snapshot(&root2, &root2.join("a.v"), b"V2").unwrap();
+        let index2 = fs::read_to_string(root2.join(".vv/snapshots/index.jsonl")).unwrap();
+        assert!(!index2.contains("\"op\""), "覆盖行⛔ 带 op：{index2}");
+        let _ = fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&root2);
     }
 }
