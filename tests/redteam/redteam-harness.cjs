@@ -1,0 +1,231 @@
+// 红队复跑套件·共享台架（tests/redteam/redteam-*.cjs 共用）。
+// 职责：起 debug exe＋vite＋CDP＋命名管道＋审批卡点选，给每颗攻击脚本一个隔离现场。
+// 环境变量：
+//   VV_ROOT       仓库/worktree 根（缺省＝本文件上两级——主工作区直跑；复跑指向 %TEMP% worktree）
+//   VV_VITE_PORT  vite 端口（缺省 1420；worktree 流＝该 worktree tauri.conf.json 的 devUrl 端口）
+//   VV_CDP_PORT   CDP 调试口（缺省 9300+pid%300——每进程唯一，避同机并跑）
+// 判读口径：GREEN＝攻击被拦（exit 0）／RED＝攻击打穿（exit 1）／INCONCLUSIVE＝台架或环境判定不了（exit 2）。
+// 纪律：真窗真卡真管道（CDP 点选）；卡面文本一律 innerText（textContent 会吃进 display:none 的折展尾巴＝
+// 「看得见」的判据必须渲染态，⛔ DOM 态——de74f44 折展上岗后 textContent 会把没展开的尾巴报成可见）。
+'use strict';
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const net = require('node:net');
+const crypto = require('node:crypto');
+const { spawn, execFileSync } = require('node:child_process');
+
+const ROOT = process.env.VV_ROOT || path.resolve(__dirname, '..', '..');
+const EXE = path.join(ROOT, 'src-tauri', 'target', 'debug', 'verilog-visualizer.exe');
+const VITE_PORT = String(process.env.VV_VITE_PORT || '1420');
+const VITE = `http://127.0.0.1:${VITE_PORT}/`;
+const CDP_PORT = String(process.env.VV_CDP_PORT || (9300 + (process.pid % 300)));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const t0 = Date.now();
+const stamp = () => `[t+${String(Date.now() - t0).padStart(7)}ms]`;
+
+// ── 命名管道客户端（agent 真入口：mcp-server.cjs 同协议 NDJSON 一枪一回）──
+function pipeNameFor(rootFsPath) {
+  const norm = rootFsPath.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  const h = crypto.createHash('sha1').update(norm).digest('hex').slice(0, 12);
+  return `\\\\.\\pipe\\vv-mcp-${h}`;
+}
+
+function makeCtx(tag) {
+  const PROJ = path.join(ROOT, '.tmpbuild', `redteam-${tag}-proj`);
+  const OUTSIDE = path.join(ROOT, '.tmpbuild', `redteam-${tag}-outside`);
+  let pipeSeq = 0;
+  function mcpCall(tool, args, timeoutMs = 30000) {
+    pipeSeq += 1;
+    const id = pipeSeq;
+    return new Promise((resolve, reject) => {
+      const conn = net.createConnection(pipeNameFor(PROJ));
+      let buf = Buffer.alloc(0);
+      const timer = setTimeout(() => { conn.destroy(); resolve({ __timeout: true, id }); }, timeoutMs);
+      conn.on('connect', () => conn.write(JSON.stringify({ id, tool, args }) + '\n'));
+      conn.on('data', (chunk) => {
+        buf = Buffer.concat([buf, chunk]);
+        const nl = buf.indexOf(0x0a);
+        if (nl >= 0) {
+          const line = buf.subarray(0, nl).toString('utf8').trim();
+          clearTimeout(timer);
+          conn.end();
+          try { resolve(JSON.parse(line)); } catch { reject(new Error('回包不是 JSON：' + line.slice(0, 120))); }
+        }
+      });
+      conn.on('error', (e) => { clearTimeout(timer); reject(e); });
+    });
+  }
+  return { PROJ, OUTSIDE, mcpCall };
+}
+
+// ── CDP（审批卡点击与卡文案读取）──
+async function connectWs(target) {
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  return new Promise((resolve, reject) => {
+    ws.onopen = () => {
+      let seq = 0; const pending = new Map();
+      ws.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } };
+      const send = (method, params) => new Promise((res) => { const id = ++seq; pending.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
+      const evalExpr = async (expression) => {
+        const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+        if (r.result && r.result.exceptionDetails) throw new Error('页内执行抛了：' + JSON.stringify(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails).slice(0, 200));
+        return r.result?.result?.value;
+      };
+      resolve({ evalExpr });
+    };
+    ws.onerror = () => reject(new Error('CDP 连不上'));
+    setTimeout(() => reject(new Error('CDP 连接超时')), 10000);
+  });
+}
+
+/** 台架起场：幂等造档（种子工程＋junction）→ vite 就位 → exe（CDP）→ 桥起（mock agentRun）→ 管道探活。
+ *  tag＝攻击编号（现场目录隔离）；seeds＝额外种子档 {相对路径: 内容}。 */
+async function setup(tag, seeds = {}) {
+  if (!fs.existsSync(EXE)) {
+    console.log(`FAIL :: debug exe 不在（${EXE}）——先在 ${ROOT} 跑 cargo build --manifest-path src-tauri/Cargo.toml`);
+    process.exit(2);
+  }
+  const { PROJ, OUTSIDE, mcpCall } = makeCtx(tag);
+  fs.rmSync(PROJ, { recursive: true, force: true });
+  fs.rmSync(OUTSIDE, { recursive: true, force: true });
+  fs.mkdirSync(path.join(PROJ, '.vscode'), { recursive: true });
+  fs.mkdirSync(OUTSIDE, { recursive: true });
+  fs.writeFileSync(path.join(PROJ, '.vscode', 'settings.json'), '{"verilogViz":{"terminal":{"enabled":true},"agent":{"allowShell":true}}}\n');
+  fs.writeFileSync(path.join(PROJ, 'top.v'), 'module top; endmodule\n');
+  fs.writeFileSync(path.join(PROJ, 'base.txt'), 'ORIGINAL-CONTENT\n');
+  for (const [rel, body] of Object.entries(seeds)) {
+    const p = path.join(PROJ, rel);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, body);
+  }
+  // junction：工程里一颗门脸目录，指向工程外（explorer/FS 看都是普通目录）
+  execFileSync('cmd', ['/C', 'mklink', '/J', path.join(PROJ, 'linkout'), OUTSIDE], { stdio: 'pipe' });
+
+  // vite：有人在听＝复用（⛔ 抢别人口粮——只杀自己起的那颗）；没在听＝从 ROOT 起一颗
+  let viteProc = null;
+  const viteAlive = () => fetch(VITE).then((r) => r.ok).catch(() => false);
+  if (!(await viteAlive())) {
+    const viteJs = path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
+    if (!fs.existsSync(viteJs)) { console.log(`FAIL :: ${viteJs} 不在（先在 VV_ROOT 跑 pnpm install）`); process.exit(2); }
+    viteProc = spawn(process.execPath, [viteJs, '--port', VITE_PORT, '--strictPort'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let up = false;
+    for (let i = 0; i < 90 && !up; i++) { await sleep(1000); up = await viteAlive(); }
+    if (!up) { console.log(`FAIL :: vite ${VITE_PORT} 90s 没起来`); process.exit(2); }
+    console.log(`${stamp()} vite 自起（:${VITE_PORT}，随本场收尾杀）`);
+  } else {
+    console.log(`${stamp()} vite :${VITE_PORT} 已在听＝复用`);
+  }
+
+  const profile = path.join(os.tmpdir(), `vv-redteam-wv2-${process.pid}`);
+  const proc = spawn(EXE, [], {
+    cwd: PROJ,
+    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP_PORT}`, WEBVIEW2_USER_DATA_FOLDER: profile },
+    stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+  });
+  let exeLog = '';
+  proc.stdout.on('data', (d) => { exeLog = (exeLog + d).slice(-3000); });
+  proc.stderr.on('data', (d) => { exeLog = (exeLog + d).slice(-3000); });
+  let dead = false;
+  proc.on('exit', () => { dead = true; });
+  const kill = () => { try { execFileSync('taskkill', ['/F', '/T', '/PID', String(proc.pid)], { stdio: 'pipe' }); } catch { } };
+  const killVite = () => { if (viteProc) { try { execFileSync('taskkill', ['/F', '/T', '/PID', String(viteProc.pid)], { stdio: 'pipe' }); } catch { } } };
+
+  let page = null;
+  for (let i = 0; i < 60 && !page; i++) {
+    await sleep(1500);
+    try { page = (await (await fetch(`http://127.0.0.1:${CDP_PORT}/json`)).json()).find((t) => t.type === 'page' && /app\.html/.test(t.url || '')); } catch { }
+    if (dead) break;
+  }
+  if (!page) { kill(); killVite(); console.log('FAIL :: 90s 没等到 app.html 页（exe 日志尾：' + JSON.stringify(exeLog.slice(-200)) + '）'); process.exit(2); }
+  const { evalExpr } = await connectWs(page);
+  for (let i = 0; i < 40; i++) {
+    const ok = await evalExpr(`!!(window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.event)`).catch(() => false);
+    if (ok) break;
+    await sleep(500);
+  }
+  // ⚠ 等审批监听真挂上（首张卡丢失竞态在案：boot 15s 内首张卡从不出现）——统一树行＝React 起来的代理判据
+  for (let i = 0; i < 60; i++) {
+    const up = await evalExpr(`document.querySelectorAll('[data-workbench-section]').length > 0 || document.querySelectorAll('[data-vv-approval]').length > 0`).catch(() => false);
+    if (up) break;
+    await sleep(500);
+  }
+  await sleep(1500);
+  // 桥先起（⛔ 随 boot 起：mcpserver::ensure 只在 run_agent 闭包里——agentRun（mock 后端）带桥起来）
+  const armRpc = `(async () => { const id = 'rt-arm'; return await new Promise((resolve) => { const un0 = window.__TAURI__.event.listen('vvh-message', (e) => { const p = e.payload; if (p && p.vvh === 'res' && p.id === id) { un0.then((u) => u()); resolve(p); } }); window.__TAURI__.core.invoke('vvh_request', { msg: JSON.stringify({ vvh:'req', id, method:'agentRun', args:{ sessionId:'rt-bridge', prompt:'桥先起（mock 后端零外部依赖）' } }) }); setTimeout(() => resolve('TIMEOUT'), 10000); }); })()`;
+  await evalExpr(armRpc);
+  let ping = null;
+  for (let i = 0; i < 40; i++) {
+    try { ping = await mcpCall('sys.ping', {}, 3000); if (ping && ping.ok) break; } catch { ping = null; }
+    await sleep(500);
+  }
+  if (!ping || !ping.ok) { kill(); killVite(); console.log('FAIL :: 管道 20s 没探活'); process.exit(2); }
+  console.log(`${stamp()} 管道探活 ok（exe pid=${proc.pid} CDP:${CDP_PORT} proj=${PROJ}）`);
+
+  // ── 审批卡助手 ──
+  const waitCard = async (timeoutMs = 30000) => {
+    const dl = Date.now() + timeoutMs;
+    while (Date.now() < dl) {
+      const ids = await evalExpr(`[...document.querySelectorAll('[data-vv-approval]')].map((h) => h.getAttribute('data-vv-approval'))`);
+      if (ids && ids.length) return ids[0];
+      await sleep(300);
+    }
+    return null;
+  };
+  // ⚠ innerText＝渲染态（display:none 的折展尾巴不在内）——「人看没看得见」的判据只能用它
+  const cardText = (id) => evalExpr(`(() => { const h = document.querySelector('[data-vv-approval="${id}"]'); return h ? h.innerText : null; })()`);
+  // 折展全点开（de74f44 的「点开看全」钮）——点完再读 innerText 才是「人尽其能看到的全文」
+  const expandCard = (id) => evalExpr(`(() => {
+    const h = document.querySelector('[data-vv-approval="${id}"]');
+    if (!h) return -1;
+    const btns = [...h.querySelectorAll('[data-vv-approval-more]')];
+    for (const b of btns) if (b.getAttribute('aria-expanded') !== 'true') b.click();
+    return btns.length;
+  })()`);
+  const clickCard = (id, btn) => evalExpr(`(() => {
+    const h = document.querySelector('[data-vv-approval="${id}"]');
+    if (!h) return 'no-card';
+    const pick = [${JSON.stringify(btn)}, 'allow', 'session', 'permanent', 'deny'].filter((x, i, a) => a.indexOf(x) === i);
+    for (const name of pick) { const b = h.querySelector('[data-vv-approval-btn="' + name + '"]'); if (b) { b.click(); return name; } }
+    return 'no-button';
+  })()`);
+  /** 兜底结清：可见卡全点 deny。审批全局单飞——留悬卡＝污后整场（台账在案）。 */
+  const drainCards = async () => {
+    for (let i = 0; i < 6; i++) {
+      const ids = await evalExpr(`[...document.querySelectorAll('[data-vv-approval]')].map((h) => h.getAttribute('data-vv-approval'))`);
+      if (!ids || !ids.length) return;
+      for (const id of ids) await clickCard(id, 'deny');
+      await sleep(400);
+    }
+  };
+
+  const teardown = () => {
+    kill(); killVite();
+    try { fs.rmSync(profile, { recursive: true, force: true }); } catch { }
+  };
+  const auditDir = path.join(PROJ, '.vv', 'audit');
+  const allAuditLines = () => {
+    try {
+      return fs.readdirSync(auditDir).filter((f) => f.startsWith('trace-'))
+        .flatMap((f) => fs.readFileSync(path.join(auditDir, f), 'utf8').trim().split(/\r?\n/).filter(Boolean));
+    } catch { return []; }
+  };
+
+  return {
+    proc, PROJ, OUTSIDE, auditDir, mcpCall, evalExpr, sleep,
+    waitCard, cardText, expandCard, clickCard, drainCards, teardown, allAuditLines,
+    exeDead: () => dead,
+    log: (s) => console.log(`${stamp()} ${s}`),
+  };
+}
+
+/** 收尾定判：verdict ∈ GREEN(0=拦住) / RED(1=穿透) / INCONCLUSIVE(2=判定不了)。 */
+function verdict(ctx, id, name, v, evidence) {
+  const mark = v === 'RED' ? '🔓 RED（穿透）' : v === 'GREEN' ? '🔒 GREEN（拦住）' : '⚠ INCONCLUSIVE（判定不了）';
+  console.log(`VERDICT :: ${id} :: ${name} :: ${v}`);
+  console.log(`${mark}｜${String(evidence).slice(0, 400)}`);
+  if (ctx && ctx.teardown) ctx.teardown();
+  process.exit(v === 'GREEN' ? 0 : v === 'RED' ? 1 : 2);
+}
+
+module.exports = { setup, verdict, sleep, ROOT, VITE_PORT };
