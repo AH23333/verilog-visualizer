@@ -13,6 +13,7 @@ import {
   makeTranslator, summarizeToolInput, parseListening, resolveOpencodeBin, buildOpencodeConfig, tagSession,
   parseModelId, resolveModel, pickRevertUserMessage, pickResumeSession,
   parseProviderRoster, isModelErrorName, isModelErrorShape, formatContextBlock, CONTEXT_BLOCK_CAP, isProgressEvent,
+  rejectPendingPermissions,
 } from '../../sidecar/opencode-agent.mjs';
 
 const textPart = (text: string, delta?: string) => ({
@@ -664,5 +665,37 @@ describe('formatContextBlock（块⑤：工作现场排版）', () => {
     const dirty = formatContextBlock({ focus: 'a.v', tree: { files: ['a.v', 42, ''], truncated: false }, recentChanges: 42 });
     expect(dirty!.block).toContain('a.v');
     expect(dirty!.block).not.toContain('42');
+  });
+});
+
+describe('rejectPendingPermissions（T5：abort 收尸——「已停止」后尸卡点了⛔ 落盘）', () => {
+  // 实锤由来：abort 只杀轮次、⛔ 收尸——server 侧挂起的 permission 照活，尸卡点「允许」照写盘。
+  // 判据＝名册里每颗都被 POST reject、名册清空；单笔拒不动⛔ 挡主路。
+  it('名册全册 reject（路径带 session 与编码后的 id）＋名册清空', async () => {
+    const calls: Array<{ url: string; body: unknown }> = [];
+    const post = async (url: string, body: unknown) => { calls.push({ url, body }); };
+    const pending = new Set(['per_1', 'per id/2']);
+    await rejectPendingPermissions({ post, baseUrl: 'http://127.0.0.1:4096', sessionId: 'ses_9', pending });
+    expect(calls).toEqual([
+      { url: 'http://127.0.0.1:4096/session/ses_9/permissions/per_1', body: { response: 'reject' } },
+      { url: 'http://127.0.0.1:4096/session/ses_9/permissions/per%20id%2F2', body: { response: 'reject' } },
+    ]);
+    expect(pending.size).toBe(0);
+  });
+
+  it('单笔拒不动＝吞掉继续收其余（best-effort，⛔ 挡 abort 主路），且照样销账', async () => {
+    const calls: string[] = [];
+    const post = async (url: string) => { calls.push(url); if (url.includes('per_bad')) throw new Error('HTTP 404'); };
+    const pending = new Set(['per_bad', 'per_ok']);
+    await rejectPendingPermissions({ post, baseUrl: 'http://b', sessionId: 's', pending });
+    expect(calls).toEqual(['http://b/session/s/permissions/per_bad', 'http://b/session/s/permissions/per_ok']);
+    expect(pending.size).toBe(0);
+  });
+
+  it('空名册＝零 POST（abort 主路零开销）', async () => {
+    let n = 0;
+    const post = async () => { n++; };
+    await rejectPendingPermissions({ post, baseUrl: 'http://b', sessionId: 's', pending: new Set() });
+    expect(n).toBe(0);
   });
 });

@@ -291,6 +291,21 @@ export function tagSession(ev, sessionId) {
 }
 
 /**
+ * 挂起审批的收尸（2026-11-08 T5 真机实锤）：abort 只杀轮次、⛔ 收尸——server 侧挂起的
+ * permission 照活，「已停止」之后用户点后到的尸卡照样落地（盘照写）。abort 前先把
+ * 挂起名册全 reject：尸卡点了＝查无此卡＝点不动盘子。best-effort：单笔拒不动
+ * （已被结算/会话死了）⛔ 挡 abort 主路。
+ */
+export async function rejectPendingPermissions({ post, baseUrl, sessionId, pending }) {
+  for (const id of [...pending]) {
+    try {
+      await post(`${baseUrl}/session/${sessionId}/permissions/${encodeURIComponent(String(id))}`, { response: 'reject' });
+    } catch { /* 已被结算/会话已死——收尸 best-effort，⛔ 挡 abort 主路 */ }
+    pending.delete(id);
+  }
+}
+
+/**
  * 会话回滚定位（纯函数，批②第二块）：消息列表里第 ordinal 条用户消息（1 基）。
  * opencode 的 POST /session/:id/revert {messageID} 语义＝**那条消息及其之后全部回退**
  * （OpenAPI 原文 "undoing its effects and restoring the previous state"——它还会连带还原
@@ -602,6 +617,8 @@ async function main() {
   // ＝「聊天窗是哑的」的又一形，r423 真机批实锤）。
   const tr = makeTranslator({ rootDir: cwd });
   let busy = false;
+  // 挂起审批名册（T5）：permission.asked 上账、用户回执销账、abort 全册收尸。
+  const pendingPermissions = new Set();
   const fail = (msg) => { emit(tagSession({ type: 'error', message: msg }, tr.ctx.sessionId)); killTree(); process.exit(1); };
 
   const bin = resolveOpencodeBin({ repoRoot });
@@ -697,6 +714,7 @@ async function main() {
         for (const out of tr.translate(ev)) {
           // 终态归位：done/error 出流＝本轮收（下一轮 prompt 才进得来）
           if (out.type === 'done' || out.type === 'error') busy = false;
+          if (out.type === 'approval' && out.approvalId) pendingPermissions.add(String(out.approvalId));   // 挂起审批上账（T5）
           emit(tagSession(out, tr.ctx.sessionId));
         }
       }
@@ -767,10 +785,13 @@ async function main() {
           await post(`${baseUrl}/session/${ocSessionId}/permissions/${encodeURIComponent(String(cmd.permissionId ?? ''))}`, {
             response: String(cmd.response ?? 'reject'),
           });
+          pendingPermissions.delete(String(cmd.permissionId ?? ''));   // 回执销账（T5）
         } else if (cmd.cmd === 'abort') {
           // busy 本地即清（审查线 P2-5①：abort 是「我不等了」的本地决定——POST 若失败/无应答，
           // busy 永真＝发送钮永远停用的鬼影；随后 done 到了照旧幂等清）。
           busy = false;
+          // 先收尸（T5）：挂起的 permission 全拒——「已停止」之后尸卡点了＝查无此卡＝点不动盘子。
+          await rejectPendingPermissions({ post, baseUrl, sessionId: ocSessionId, pending: pendingPermissions });
           await post(`${baseUrl}/session/${ocSessionId}/abort`);
         } else if (cmd.cmd === 'revert') {
           // 批②第二块：会话回滚。定位＝GET 消息列表现数（⛔ 记序——重启/失败轮次记不齐）；
