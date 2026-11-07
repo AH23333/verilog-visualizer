@@ -3735,6 +3735,14 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
                 "hint": "人没点头＝这次意图已尽，⛔ 循环重试同一颗；请人类明示后由人自己落笔，或改走有 VS Code 弹窗的那颗壳" }).to_string();
         }
     }
+    // C7（红队 2026-11-07 穿透⑦）：sys.exec **先落账后执行**——跑完才记的旧形下，执行体死在中途
+    // （已批 taskkill 掉宿主自己那一枪实证：账行 2→2 不涨）＝这一枪永远无账。闸序上这里已过
+    // T3 开关＋审批卡（sys.exec 不在 outside_targets 册＝后面没有第二道卡），verdict=approved 是真话。
+    // 预落行 ref=sys.exec.dispatch／ms=0（还没跑）；跑完那行照落（带真实 ms 的完成行），同 traceId 并读。
+    if tool == "sys.exec" {
+        audit::log_ref(root, &tool, "sys.exec.dispatch", "approved", 0, &trace, &args,
+            Some("先落账后执行（C7：执行体死在中途也有这一枪的证）"), "agent", "mcp");
+    }
     // §2.3 第二梯队：写面臂回包第二颗＝"工程外卡点过头"——审计 verdict 的 approved 来路加这一颗
     // （扩展壳 executeTool 同判据：三选一/警示卡批过的枪账上就是 approved，⛔ 记成 auto 说谎）。
     let mut outside_carded = false;

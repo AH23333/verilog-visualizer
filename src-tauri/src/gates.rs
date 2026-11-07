@@ -1481,7 +1481,7 @@ mod tests {
         for (file, src) in [("mcpserver.rs", bridge), ("protocol.rs", rpc)] {
             assert!(!src.contains(r#""mcp:"#) && !src.contains(r#""cli:"#), "{file} 里冒出旧形状身份（mcp:/cli:）——词表主人是 SUBJECTS 那三颗");
         }
-        let sites = bridge.matches("audit::log(").count();
+        let sites = bridge.matches("audit::log(").count() + bridge.matches("audit::log_ref(").count();   // log_ref＝带 ref 列的同族入口（C7 预落行那发），同一把尺
         let tagged = bridge.matches(r#""agent", "mcp")"#).count();
         assert!(sites > 0, "⛔ 从 mcpserver.rs 取到任何 audit::log 现场＝那颗尺⛔ 等于没跑");
         assert_eq!(sites, tagged, "桌面桥有 {sites} 发上账、只有 {tagged} 发写着词表里的身份（漏写＝账上多出一格没人认得）");

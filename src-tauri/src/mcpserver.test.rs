@@ -731,6 +731,28 @@
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// C7（红队 2026-11-07 穿透⑦）：sys.exec 先落账后执行——跑完才记的旧形下，执行体死在中途
+    /// （taskkill 宿主自己）＝那一枪永远无账。钉：dispatch 预落行（ref=sys.exec.dispatch／approved）
+    /// **先于**完成行、同 traceId；完成行哪怕是错误收场，dispatch 行也已在（＝死在中途的情形有证）。
+    /// 反向自证：摘掉 handle_line 里那颗预落＝exec_lines 只剩 1 行＝本格红。
+    #[test]
+    fn sys_exec_pre_logs_dispatch_line_before_the_completion_one() {
+        let root = std::env::temp_dir().join(format!("vv-c7-{}", crate::audit::trace_id()));
+        std::fs::create_dir_all(root.join(".vscode")).unwrap();
+        std::fs::write(root.join(".vscode").join("settings.json"), r#"{"verilogViz.agent.allowShell": true}"#).unwrap();
+        let mut h = fake(true);
+        let _out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"sys.exec","args":{"command":"echo c7"}}"#, &mut h)).unwrap();
+        let day = crate::audit::today();
+        let raw = std::fs::read_to_string(root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"))).expect("账档要在");
+        let exec_lines: Vec<Value> = raw.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok())
+            .filter(|l| l["tool"] == json!("sys.exec")).collect();
+        assert_eq!(exec_lines.len(), 2, "一枪 exec＝dispatch 预落＋完成两行: {}", raw.lines().filter(|l| l.contains("sys.exec")).collect::<Vec<_>>().join("\n"));
+        assert_eq!(exec_lines[0]["ref"], json!("sys.exec.dispatch"), "头一行是预落证（先落账后执行）");
+        assert_eq!(exec_lines[0]["verdict"], json!("approved"), "过了审批闸才预落（这句⛔ 撒谎）");
+        assert_eq!(exec_lines[0]["traceId"], exec_lines[1]["traceId"], "两行同 trace＝并读对得上同一枪");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// #178 第一件：回退点那句的**成对判据**——同一张 `shared/rollbackFixtures.json`，
     /// TS 侧 `tests/unit/rollbackFacts.test.ts` 与这里必须交回逐字相同的串（两壳各写一遍＝两份账两个样）。
     #[test]
