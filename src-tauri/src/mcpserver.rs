@@ -4876,7 +4876,134 @@ mod tests {
         }
     }
 
-    /// 跑全语料（豁免集跳过）→ 行向量。单独成函数＝重录与漂移锁同一条产线（⛔ 两处各拼一份）。
+    /// 扩展翼 `snapshotOf` 的内容归一镜像（tests/unit/differentialRig.test.ts）：先 `\b1\d{12}\b`→`<ms>`
+    /// （13 位 epoch——快照账的 `at` 与审计时戳同族，每跑必新，不摘＝恒假漂移），后 `"at":\s*\d+`→`"at":<ms>`
+    /// （只接漏网短数——epoch 先过，正主已走）。顺序⛔ 换（与 msgFamily 的 traceId 先于 hex 同一条课）。
+    fn diff_norm_content(text: &str) -> String {
+        let b: Vec<char> = text.chars().collect();
+        let mut v = String::with_capacity(b.len());
+        let mut i = 0;
+        while i < b.len() {
+            let run = b[i..].iter().take_while(|c| c.is_ascii_digit()).count();
+            if run == 13 && b[i] == '1' { v.push_str("<ms>"); i += 13; }
+            else if run > 0 { v.extend(&b[i..i + run]); i += run; }
+            else { v.push(b[i]); i += 1; }
+        }
+        let b: Vec<char> = v.chars().collect();
+        let mut out = String::with_capacity(b.len());
+        let mut i = 0;
+        while i < b.len() {
+            if i + 4 <= b.len() && b[i..].starts_with(&['"', 'a', 't', '"', ':']) {
+                let mut j = i + 4;
+                while j < b.len() && b[j].is_whitespace() { j += 1; }
+                let d0 = j;
+                while j < b.len() && b[j].is_ascii_digit() { j += 1; }
+                if j > d0 { out.push_str("\"at\":<ms>"); i = j; continue; }
+            }
+            out.push(b[i]);
+            i += 1;
+        }
+        out
+    }
+
+    /// 扩展翼 `snapshotOf` 的目录集镜像：全目录（含空），`.vv/audit` 子树按纪律①整支摘（⛔ 连 `.vv`——
+    /// 快照槽两壳都住那里）。回 `<root>` 前缀、全小写、排序。
+    /// ⚠ 末两颗常量 `/`／`/d:`＝扩展翼台架根 `D:/p` 的**父链残件**（桩 markParents 全链记录到文件系统根，
+    ///  normWrite 只折到 `<root>` 为止）——两壳同尺照抄，⛔ 当成桌面该产的路径。
+    fn diff_dirs(root: &Path) -> Vec<String> {
+        let mut out = vec!["<root>".to_string()];
+        let mut stack = vec![root.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+                let p = e.path();
+                if !p.is_dir() { continue; }
+                let rel = p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
+                if rel == ".vv/audit" || rel.starts_with(".vv/audit/") { continue; }   // 纪律①（审计时序分岔⛔ 进终态）
+                out.push(format!("<root>/{rel}").to_lowercase());
+                stack.push(p);
+            }
+        }
+        out.push("/".to_string());
+        out.push("/d:".to_string());
+        out.sort();
+        out
+    }
+
+    /// 序列面（台账 §十三-扩②／裁决④）：四条序列逐条在同一根上顺序开火（案间状态延续是本意），
+    /// 逐步锚对语料 expect（桌面翼的期望脸与它同——不符＝行为差当场红），终态整树快照出
+    /// `shared/differentialDesktop.seq.json`（{id:{files,dirs}}，归一纪律与案面同一份）。
+    fn run_desktop_seq_wing() -> Vec<(String, Value)> {
+        let corpus_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/differentialCorpus.json");
+        let corpus: Value = serde_json::from_str(&std::fs::read_to_string(&corpus_path).expect("语料读不到"))
+            .expect("differentialCorpus.json ⛔ 是合法 json");
+        let mut out = Vec::new();
+        for seq in corpus["sequences"].as_array().cloned().unwrap_or_default() {
+            let id = seq["id"].as_str().unwrap().to_string();
+            let root = std::env::temp_dir().join(format!("vv-dseq-{}-{}", std::process::id(), audit::trace_id()));
+            std::fs::create_dir_all(root.join("demo")).unwrap();
+            let seed = |rel: &str, text: &str| {
+                let p = root.join(rel);
+                if let Some(par) = p.parent() { std::fs::create_dir_all(par).unwrap(); }
+                std::fs::write(&p, text).unwrap();
+            };
+            // 基座种子（与扩展翼 prepareHost 逐字同六颗）
+            seed("top.v", "module top; adder a1(); endmodule\n");
+            seed("adder.v", "module adder; endmodule\n");
+            seed("demo/x.djs", "{\"cells\":[]}");
+            seed("demo/mini.djs", DIFF_MINI_DJS);
+            seed("demo/bad.djs", "{\"cells\":[");
+            seed("note.md", "# note\n");
+            for s in seq["seed"].as_array().cloned().unwrap_or_default() {
+                seed(s["rel"].as_str().unwrap(), s["text"].as_str().unwrap());
+            }
+            let mut host = DiffHost { root: root.clone(), events: Default::default() };
+            let root_slash = root.to_string_lossy().replace('\\', "/");
+            for (i, s) in seq["steps"].as_array().unwrap().iter().enumerate() {
+                let tool = s["tool"].as_str().unwrap();
+                let args = map_corpus_root(s.get("args").cloned().unwrap_or(json!({})), &root_slash);
+                let line = json!({ "id": format!("{id}#{i}"), "tool": tool, "args": args }).to_string();
+                let reply: Value = serde_json::from_str(&handle_line(&root, &line, &mut host)).unwrap();
+                let ok = reply["ok"].as_bool().unwrap_or(false);
+                assert_eq!(ok, s["expect"]["ok"].as_bool().unwrap(), "{id}#{i} {tool} ok 锚（桌面翼与语料期望脸分家）：{reply}");
+                if let Some(code) = s["expect"].get("code") {
+                    assert_eq!(reply["code"].as_str().unwrap_or(""), code.as_str().unwrap(), "{id}#{i} {tool} code 锚：{reply}");
+                }
+            }
+            // 终态快照（扩展翼 snapshotOf 同口径：<root> 归一全小写＋内容摘时钟面；审计子树按纪律①摘）
+            let mut files = serde_json::Map::new();
+            for (rel, content) in diff_tree(&root) {
+                if rel.starts_with(".vv/audit/") { continue; }
+                let text = diff_norm_content(&String::from_utf8_lossy(&content));
+                files.insert(format!("<root>/{rel}").to_lowercase(), json!(text));
+            }
+            out.push((id, json!({ "files": files, "dirs": diff_dirs(&root) })));
+            let _ = std::fs::remove_dir_all(&root);
+        }
+        out
+    }
+
+    /// 序列翼漂移锁：产出与 `shared/differentialDesktop.seq.json` 逐字节相等；`VV_DIFF_UPDATE=1` 重录。
+    /// 反向自证：改任一 fs 行为（如摘⑧的闸）⇒ 对应序列终态变＝本格红；双壳终态对账归 vitest 格八。
+    #[test]
+    fn differential_desktop_seq_wing_produces_and_locks() {
+        let states = run_desktop_seq_wing();
+        assert!(states.len() >= 4, "序列翼 ⛔ 空转：{}", states.len());
+        let mut obj = serde_json::Map::new();
+        for (id, st) in states { obj.insert(id, st); }
+        let n = obj.len();
+        let body = serde_json::to_string_pretty(&Value::Object(obj)).unwrap() + "\n";
+        let out_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/differentialDesktop.seq.json");
+        if std::env::var("VV_DIFF_UPDATE").as_deref() == Ok("1") {
+            std::fs::write(&out_path, &body).expect("序列翼写不出");
+            eprintln!("[diff] 序列翼重录 {n} 条 → shared/differentialDesktop.seq.json（提交里说清行为为什么变）");
+            return;
+        }
+        let want = std::fs::read_to_string(&out_path)
+            .expect("序列翼不在册——`VV_DIFF_UPDATE=1 cargo test differential_desktop_seq_wing` 重录后提交");
+        assert_eq!(body, want, "序列翼漂移（有意变更＝VV_DIFF_UPDATE=1 重录并在提交里说明；双壳终态对账归 vitest 格八）");
+    }
+
+    /// 跑全语料（豁免集已空＝全产）→ 行向量。单独成函数＝重录与漂移锁同一条产线（⛔ 两处各拼一份）。
     fn run_desktop_wing() -> Vec<Value> {
         let corpus_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/differentialCorpus.json");
         let corpus: Value = serde_json::from_str(&std::fs::read_to_string(&corpus_path).expect("语料读不到"))
