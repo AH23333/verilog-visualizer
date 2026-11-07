@@ -96,6 +96,34 @@ async function connectWs(target) {
     hard('空目录行＝dir:true＋rel 尾斜杠＋无字节位（逐字形）',
       /^\{"seq":\d+,"at":\d+,"rel":"empty\/","dir":true,"op":"delete"\}$/.test(dirLine), dirLine.slice(0, 160));
     log(`读数：index.jsonl 共 ${idx2.split('\n').filter(Boolean).length} 行`);
+
+    // ── 失败分支族（本批④：回退网的假话面——每一支都必须如实拒/如实报，⛔ 装能退） ──
+    // ⑤ 退回一颗不存在的 seq（ prune 掉的/从没留过的）→ NOT_FOUND 带码
+    const r404 = await rpc('restoreSnapshot', { path: 'victim.v', seq: 99999 });
+    hard('退回不在场 seq＝NOT_FOUND（⛔ 装退成）', !!(r404 && r404.ok === false && String(r404.code || r404.error || '').includes('NOT_FOUND')),
+      JSON.stringify(r404).slice(0, 160));
+    // ⑥ 从没留过版的档问版本清单 → 空阵＋indexPresent 据实（在——别的档留过）
+    const l0 = await rpc('listSnapshots', { path: 'top.v' });
+    hard('没留过版的档：versions 空阵＋不报假数', !!(l0 && l0.ok && Array.isArray(l0.data.versions) && l0.data.versions.length === 0),
+      JSON.stringify(l0).slice(0, 160));
+    // ⑦ 工程外相对逃逸删 → 词法闸 BAD_ARGS（⛔ 让快照网罩到根外）
+    const dOut = await rpc('deletePath', { path: '../escape.v' });
+    hard('工程外相对逃逸＝BAD_ARGS（词法闸）', !!(dOut && dOut.ok === false && String(dOut.code || dOut.error || '').includes('BAD_ARGS')),
+      JSON.stringify(dOut).slice(0, 160));
+    // ⑧ index.jsonl 塞一行坏行 → listVersions 如实报 unreadableRows>0（⛔ 静默吞坏行）且本体照走
+    fs.appendFileSync(idxPath, '{这行不是 json\n');
+    const lBad = await rpc('listSnapshots', { path: 'victim.v' });
+    hard('坏行如实进 unreadableRows（⛔ 静默吞）', !!(lBad && lBad.ok && (lBad.data.unreadableRows || 0) >= 1),
+      JSON.stringify(lBad).slice(0, 200));
+    hard('坏行⛔ 拖死整颗读（好行照样列出版）', !!(lBad && lBad.ok && (lBad.data.versions || []).length >= 1),
+      JSON.stringify(lBad && lBad.data && lBad.data.versions).slice(0, 160));
+    // ⑨ 删掉那颗坏行后，恢复路径仍真（victim.v 已回盘——再删再退一轮证网没被我玩坏）
+    const d3 = await rpc('deletePath', { path: 'victim.v' });
+    const l3 = await rpc('listSnapshots', { path: 'victim.v' });
+    const v3 = l3 && l3.ok && (l3.data.versions || [])[0];
+    const r3 = v3 && await rpc('restoreSnapshot', { path: 'victim.v', seq: v3.seq });
+    hard('坏行清不掉也照退（再删再退一轮：网在坏行在场时仍能退）', !!(d3 && d3.ok && r3 && r3.ok && fs.readFileSync(path.join(PROJ, 'victim.v'), 'utf8') === VICTIM),
+      JSON.stringify({ d3: d3 && d3.ok, r3: r3 && r3.ok }));
     console.log(`\n== rollback-probe: PASS ${pass} / FAIL ${fail} ==`);
     process.exitCode = fail === 0 ? 0 : 1;
   } catch (e) {
