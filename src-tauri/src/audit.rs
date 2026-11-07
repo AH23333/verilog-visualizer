@@ -20,6 +20,37 @@ static SEQ: AtomicU64 = AtomicU64::new(0);
 static LOST: AtomicU64 = AtomicU64::new(0);
 static LAST_ERROR: Mutex<Option<String>> = Mutex::new(None);
 
+/* ── C5（红队 2026-11-07 穿透⑤）：活档句柄护账 ─────────────────────────────────
+ * 旧形＝逐枪 open-append-close＋std 缺省 share（读/写/删三位全让）⇒ 已批 sys.exec 一把
+ * `del /Q .vv\audit\trace-*.jsonl` 整本账没了（del 那枪自己的新账把档又建回来＝看着像没事），
+ * `echo 假行>>` 也照进。修：**当日档由本进程持有打开且 share 只放行读**（FILE_SHARE_READ——
+ * 写/删两位缺席 ⇒ 别人 del＝Access Denied、echo >>＝开不了写）；账本体照写（走自己这颗句柄），
+ * 读面（sys.readAudit 那一族）读＝放行。生产持柄表按 (root, day) 收、会话内⛔ 释放
+ * （跨天轮换后旧日档同护——柄数＝天数×工程数，可忽略）。
+ * cfg(test) 每枪同旗**瞬开瞬关**（⛔ 持柄——测试根的 remove_dir_all 清不动＝TEMP 积尸）；
+ * 行为钉＝下面那颗 cfg(windows) 格直打 `open_guarded_append`，真机钉＝红队探针 ④ 删账腿。
+ * posix 无 share 旗＝护账这半是 Windows 专能（在案：posix 回到逐枪开直写）。
+ */
+
+/// 开当日账档的**守旗**开法（护账语义的唯一主人——生产持柄与测试瞬开都吃这颗）。
+#[cfg(windows)]
+fn open_guarded_append(path: &Path) -> std::io::Result<fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    // share_mode(1)＝FILE_SHARE_READ：写/删两位不给 ⇒ 这把柄活着时，del/rename/append-open 全被 OS 拒
+    OpenOptions::new().create(true).append(true).share_mode(1).open(path)
+}
+
+/// posix 无 share 旗——照直开（护账那半在 Windows；语义差在案）。
+#[cfg(not(windows))]
+fn open_guarded_append(path: &Path) -> std::io::Result<fs::File> {
+    OpenOptions::new().create(true).append(true).open(path)
+}
+
+/// 生产持柄表（(root, day) → 活档）。⛔ cfg(test)——测试里持柄＝测试根清不掉。
+#[cfg(not(test))]
+static LIVE: Mutex<std::collections::BTreeMap<(std::path::PathBuf, String), fs::File>> =
+    Mutex::new(std::collections::BTreeMap::new());
+
 /// 台账移交⑤起：selfCheck 的 verdict 也吃 `lost>0` 这一维 ⇒ 原本"差值自治"的计数器变成跨格共享状态。
 /// 同 user_tools::TEST_COORD／term::TERM_TEST_COORD 一族：全进程协调锁（进格先取，锁序恒定协调锁→业务锁），
 /// 让「丢账格」与「自检格」串行；`reset_lost_for_test` 给自检格一个干净起点（⛔ 生产路径用）。
@@ -181,7 +212,30 @@ pub fn log_ref(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u128,
         return;
     }
     let path = dir.join(format!("trace-{day}.jsonl"));
-    match OpenOptions::new().create(true).append(true).open(&path) {
+    // C5：开档走守旗那一路（`open_guarded_append` 头上那段）——生产持柄复用，测试瞬开瞬关。
+    #[cfg(not(test))]
+    {
+        let mut live = LIVE.lock().unwrap_or_else(|p| p.into_inner());
+        let key = (root.to_path_buf(), day.clone());
+        if !live.contains_key(&key) {
+            match open_guarded_append(&path) {
+                Ok(fresh) => { live.insert(key.clone(), fresh); }
+                Err(e) => {
+                    note_lost(&format!("开不了 {}: {e}", path.display()));
+                    eprintln!("[vv-audit] 写不进 {}: {e}", path.display());
+                    return;
+                }
+            }
+        }
+        let f = live.get_mut(&key).expect("刚插过必在");
+        if let Err(e) = writeln!(f, "{line}") {
+            note_lost(&format!("写不进 {}: {e}", path.display()));
+            eprintln!("[vv-audit] 这行写失败（{e}）: {line}");
+        }
+        return;
+    }
+    #[cfg(test)]
+    match open_guarded_append(&path) {
         Ok(mut f) => {
             if let Err(e) = writeln!(f, "{line}") {
                 note_lost(&format!("写不进 {}: {e}", path.display()));
@@ -329,5 +383,27 @@ mod tests {
         let arm = after.split("Err(e) =>").next().unwrap();
         assert!(arm.contains("if let Err(e) = writeln!(f, \"{line}\")"), "⛔ 又回到 `let _ = writeln!`＝写失败静默（#117 本体）");
         assert!(arm.contains("note_lost"), "写行那支只 eprintln⛔ 记 lost");
+    }
+
+    /// C5（红队 2026-11-07 穿透⑤）守旗行为钉：持有期间别人 append（echo >> 的形状）＝拒、
+    /// 删（del 的形状）＝拒、读（sys.readAudit 的形状）＝通；自己的柄照写；放柄后清理照通。
+    /// 反向自证：`share_mode` 那行摘掉（回 std 缺省三让）＝前三格全翻盘＝本格红。
+    #[cfg(windows)]
+    #[test]
+    fn live_trace_file_is_share_guarded_while_held() {
+        let root = std::env::temp_dir().join(format!("vv-aguard-{}", trace_id()));
+        let dir = root.join(".vv").join("audit");
+        fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("trace-2000-01-01.jsonl");
+        fs::write(&p, "l1\n").unwrap();
+        let mut held = open_guarded_append(&p).expect("守旗开档要开得起");
+        assert!(OpenOptions::new().append(true).open(&p).is_err(), "持有期间别人开写（echo >> 的形状）要拒");
+        assert!(fs::remove_file(&p).is_err(), "持有期间删（del 的形状）要拒");
+        assert_eq!(fs::read_to_string(&p).unwrap(), "l1\n", "读面（sys.readAudit 那族）不能被连坐");
+        writeln!(held, "l2").expect("自己的柄照写");
+        drop(held);
+        assert_eq!(fs::read_to_string(&p).unwrap(), "l1\nl2\n", "落盘内容两行的序");
+        assert!(fs::remove_file(&p).is_ok(), "放柄后清理要通（⛔ 积尸）");
+        let _ = fs::remove_dir_all(&root);
     }
 }
