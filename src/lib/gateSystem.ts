@@ -130,6 +130,22 @@ export function getBindingAudit(rootCells?: any[], bindingsOverride?: Record<str
   return out;
 }
 
+/** 审计**总览清单**的行（同一层同名多实例＝同一条绑定账——行按 `ctx::name` 去重，
+ *  ⛔ 两颗相同实例装成两条绑定还把 pick 行的 id 撞重）。
+ *  ⚠ 只服务**呈现**：R146 的实例级计数（提示条／toast 的「{count} 个子部件实例」）与
+ *  写全配置的入料都吃原 hits——那两本账⛔ 在这里并。 */
+export function auditRows(hits: Array<{ ctx: string; name: string; file: string }>): Array<{ ctx: string; name: string; file: string }> {
+  const seen = new Set<string>();
+  const out: Array<{ ctx: string; name: string; file: string }> = [];
+  for (const h of hits) {
+    const k = `${h.ctx}::${h.name}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(h);
+  }
+  return out;
+}
+
 // R146 严格模式（verilogViz.bindings.policy=strict，随 getConfig settings 注入）：
 // 未录入实例⛔ 吃同名兜底——与编译侧 closureOf 的 strict 分支同一语义，两面都拦才叫"必须配完"。
 let bindingPolicy: 'auto' | 'strict' = 'auto';

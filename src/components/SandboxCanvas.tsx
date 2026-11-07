@@ -18,7 +18,7 @@ import { sandboxStore, customGateStore, baseName, dirOfName, dirOf, type Sandbox
 import {
   saveGateFromCellsToFolder, ensureDefsFromCells, stripBoundInlineJson, migrateLegacy,
   resolveDefCells, savePartFile, renamePartDef, rebindLiveGraph, resolvePartRef,
-  setActivePartBindings, setActiveCtxDoc, findPartCycle, getPartFileSource, getBindingAudit,
+  setActivePartBindings, setActiveCtxDoc, findPartCycle, getPartFileSource, getBindingAudit, auditRows,
 } from '../lib/gateSystem';
 import SandboxFileBindingDialog from './SandboxFileBindingDialog';
 import { type RenameTarget, type CreateTarget } from './SandboxFileTree';
@@ -311,11 +311,13 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       // ① 总览欠账：审计此前只报数——「列出哪些绑定、点得进对应电路」才叫总览。
       // 行＝「实例名（celltype）→ 解析落点」，副题＝所在层 ctx；点行跳那颗部件档
       // （.djs＝电路格、.gate＝源码格——与快开同一路由判据）。
+      // 行账走 auditRows：同层同名多实例＝同一条绑定账（⛔ 重复行还把 pick id 撞重）；
+      // 实例级计数留在 toast——两本账不并。
       void showPick({
         title: t('部件绑定审计：{count} 个实例靠同名兜底——点行打开对应部件档', { count: hits.length }),
         placeHolder: t('实例名（celltype）→ 解析落点档；副题是它所在的层'),
         matchOn: 'labelDescription',
-        items: hits.map((h) => ({ id: `${h.ctx}::${h.name}`, label: `${h.name} → ${h.file}`, description: h.ctx, file: h.file })),
+        items: auditRows(hits).map((h) => ({ id: `${h.ctx}::${h.name}`, label: `${h.name} → ${h.file}`, description: h.ctx, file: h.file })),
       }).then((pick) => {
         if (!pick) return;
         const f = pick.file;
