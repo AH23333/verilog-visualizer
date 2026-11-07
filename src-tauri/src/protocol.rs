@@ -941,6 +941,21 @@ fn read_json(path: &Path) -> Option<Value> {
     serde_json::from_str::<Value>(&s).ok()
 }
 
+/// 绑定表**写前**的读（绑定完整性插单④·2026-11-08）：缺席＝`{}`（「表缺席＝建一张」的合法支照旧）；
+/// 在场而读不出/不是对象＝**当场拒**——旧形 `unwrap_or(json!({}))`＝把一张手编/在用的表静默抹成空
+/// 再盖写（静默重建＝数据损坏：用户的条目一颗不剩，账上连一声都没有）。读面照走 `meta_table_at`
+/// （读面⛔ 拒成 Err 的口径在那颗头上）——写面是另一回事：盖掉之前必须知道原来有什么。
+fn read_table_for_write(path: &Path, label: &str) -> Result<Value, String> {
+    if !path.exists() {
+        return Ok(json!({}));
+    }
+    let mut s = String::new();
+    fs::File::open(path).and_then(|mut f| f.read_to_string(&mut s))
+        .map_err(|e| errf("HANDLER_ERROR", format!("{label}：{} 读不出（{e}）——⛔ 静默重建（那是把一张在用的表悄悄抹成空）；先修好它，或删掉让它重建（删＝你明着不要了）", path.display())))?;
+    serde_json::from_str::<Value>(&s).ok().filter(|v| v.is_object())
+        .ok_or_else(|| errf("HANDLER_ERROR", format!("{label}：{} 不是一张合法的 JSON 对象表——⛔ 静默重建（那是把一张在用的表悄悄抹成空）；先修好它，或删掉让它重建", path.display())))
+}
+
 /// 把一张 JSON 表落盘（绑定表总管）。⚠ R272：旧形是 `let _ = fs::write(...)`＝**盘上写不成这件事从来没到调用方手上**
 /// （`setDocBindings` 照收 `Ok(表名)`、`completeBindings` 照发 `bindingsWritten`、账照记 `auto`——三张脸同时说谎，
 /// 而那颗 Err 是**打得得到的**：同档 `binding_table_slot_occupied_by_a_directory_really_fails_to_write` 量的就是这一支）。
@@ -2071,10 +2086,7 @@ fn put_bindings_in_dir(root: &Path, dir_rel: &str, entries: &[(String, String)])
         return Ok(());
     }
     let table = root.join(meta_path(dir_rel));
-    let mut obj = read_json(&table).unwrap_or(json!({}));
-    if !obj.is_object() {
-        obj = json!({});
-    }
+    let mut obj = read_table_for_write(&table, "绑定表批量落条目")?;
     {
         let bindings = match obj.get_mut("bindings").and_then(|b| b.as_object_mut()) {
             Some(b) => b,
@@ -2128,8 +2140,7 @@ pub(crate) fn bindings_set_at(root: &Path, push: &dyn Fn(&str), args: Value) -> 
         Some(p) => set_binding_in_dir(root, &dir, celltype, p)?,
         None => {
             let table = root.join(meta_path(&dir));
-            let mut obj = read_json(&table).unwrap_or(json!({}));
-            if !obj.is_object() { obj = json!({}); }
+            let mut obj = read_table_for_write(&table, "bindings.set 删键")?;
             if let Some(b) = obj.get_mut("bindings").and_then(|b| b.as_object_mut()) {
                 b.remove(celltype);
             } else {
@@ -2355,10 +2366,7 @@ fn write_doc_table_at(root: &Path, push: &dyn Fn(&str), doc_name: &str, incoming
     // API 面⛔ 再走 `sanitize_rel`（那颗会把坏名改成别的档）；上面 `doc_table_rel` 已用 `api_rel` 拒过同一颗名字。
     let doc_rel = api_rel(doc_name)?;
     let binding_path = root.join(&table_rel);
-    let mut obj = read_json(&binding_path).unwrap_or(json!({}));
-    if !obj.is_object() {
-        obj = json!({});
-    }
+    let mut obj = read_table_for_write(&binding_path, "setDocBindings")?;
     let existing = obj.get("bindings").and_then(|b| b.as_object()).cloned().unwrap_or_default();
     obj["bindings"] = Value::Object(doc_layer_write(&existing, &doc_rel, incoming));
     write_json(root, &binding_path, &obj)?;
@@ -9659,6 +9667,44 @@ mod write_tests {
         let code: String = production.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
         assert!(code.contains("check_arg_types(method, args)"), "形状闸没接进 gate_rpc＝写了个⛔ 有人调的判据");
         assert!(production.len() > 2000, "扫描域读空＝切法漂了");
+    }
+
+    /// 绑定完整性插单④（2026-11-08）：绑定表**损坏**（⛔ JSON／不是对象）时写面四支**当场拒**——
+    /// ⛔ 静默重建（旧形 `unwrap_or(json!({}))`＝把手编表抹成空再盖写＝数据损坏，账上连一声都没有）。
+    /// 四支同判：bindings.set 设值支（经 put_bindings_in_dir）／删键支、setDocBindings、批量支。
+    /// 对照：表缺席＝建一张（合法支）照旧；好表＝合并照旧。盘字节原样＝硬判据。
+    /// 反向自证：摘掉 `read_table_for_write`＝四支全把坏表盖成空＝本格红。
+    #[test]
+    fn corrupt_binding_table_is_refused_not_silently_rebuilt() {
+        let root = std::env::temp_dir().join(format!("vv-bindcorrupt-{}", crate::audit::trace_id()));
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        let table = root.join("sub").join(META_FILE);
+        let junk = "{ 这不是 JSON";   // 盘上的坏表（手编炸了的形状）
+        std::fs::write(&table, junk).unwrap();
+        let no_push = |_: &str| {};
+        // ① 设值支
+        let e1 = bindings_set_at(&root, &no_push, json!({ "dir": "sub", "celltype": "x", "part": "parts/x.djs" })).expect_err("坏表设值要拒");
+        assert!(e1.starts_with("[API_HANDLER_ERROR]") && e1.contains("⛔ 静默重建"), "{e1}");
+        // ② 删键支
+        let e2 = bindings_set_at(&root, &no_push, json!({ "dir": "sub", "celltype": "x", "part": Value::Null })).expect_err("坏表删键要拒");
+        assert!(e2.contains("⛔ 静默重建"), "{e2}");
+        // ③ setDocBindings 整表支
+        let e3 = set_doc_bindings_at(&root, &no_push, json!({ "docName": "sub/a.djs", "bindings": { "x": "parts/x.djs" } })).expect_err("坏表整表支要拒");
+        assert!(e3.contains("⛔ 静默重建"), "{e3}");
+        // ④ 批量支（complete/materialize 的内核）
+        let e4 = put_bindings_in_dir(&root, "sub", &[("k".to_string(), "v".to_string())]).expect_err("坏表批量支要拒");
+        assert!(e4.contains("⛔ 静默重建"), "{e4}");
+        assert_eq!(std::fs::read_to_string(&table).unwrap(), junk, "四支拒完，盘上坏表一颗字节没动");
+        // 对照①：表缺席＝建一张（合法支照旧）
+        let ok = bindings_set_at(&root, &no_push, json!({ "celltype": "x", "part": "parts/x.djs" })).expect("缺席建表照旧");
+        assert_eq!(ok["ok"], json!(true));
+        // 对照②：好表＝合并照旧（别的键一颗不碰）
+        std::fs::write(&table, "{\n  \"circuits\": [],\n  \"bindings\": {\n    \"keep\": \"parts/keep.djs\"\n  }\n}\n").unwrap();
+        put_bindings_in_dir(&root, "sub", &[("k2".to_string(), "v2".to_string())]).expect("好表合并照旧");
+        let after = read_json(&table).unwrap();
+        assert_eq!(after["bindings"]["keep"], json!("parts/keep.djs"), "手编条目要在");
+        assert_eq!(after["bindings"]["k2"], json!("v2"), "新条目要进");
+        std::fs::remove_dir_all(&root).ok();
     }
 
     /// R272 现读探针（先量缺陷在场，再改码）：桌面绑定表那颗落盘走 `write_json`，而它交回的是 `()`——
