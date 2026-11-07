@@ -517,7 +517,9 @@ pub(crate) fn term_control(root: &Path, args: &Value) -> Result<Value, String> {
                 return Err(errf("NOT_FOUND", format!("term#{id} 已关")));
             }
             if s.exit_code.lock().unwrap().is_some() {
-                return Err(errf("HANDLER_ERROR", format!("term#{id} 的进程已退场——没东西可断")));
+                // 与 write 同码（指挥定案③那族：「这会话已经死了」只能有一颗码——HANDLER_ERROR 是
+                // 「handler 炸了」的脸，事实是「没东西可断」＝NOT_FOUND）。
+                return Err(errf("NOT_FOUND", format!("term#{id} 的进程已退场——没东西可断")));
             }
             #[cfg(windows)]
             {
@@ -678,6 +680,32 @@ mod tests {
         // 阈值只挡「死透了」，不量快慢（快慢归 P3 规模探针那族读数）。
         let got = wait_for(id, &root, "vv", 30_000);
         assert!(got.contains("vv"), "回显里要有写进去的那颗：{got:?}");
+        term_control(&root, &json!({ "op": "close", "id": id })).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// 死会话只有 NOT_FOUND 一颗码（指挥定案③＋interrupt 同码修）：`exit` 退场的会话，
+    /// write 与 interrupt 都回 NOT_FOUND——「已经死了」⛔ 两张脸（HANDLER_ERROR＝「handler 炸了」的谎脸）。
+    #[cfg(windows)]
+    #[test]
+    fn term_dead_session_write_and_interrupt_say_not_found() {
+        let _coord = TERM_TEST_COORD.lock().unwrap();
+        let root = fresh_root("dead");
+        gate_on(&root);
+        let id = open(&root);
+        write(id, &root, "exit\r\n");
+        // 等退场落定（exit_code 由 waiter 写真——read 的 exited 旗标是它的脸）
+        let t0 = std::time::Instant::now();
+        loop {
+            let out = term_control(&root, &json!({ "op": "read", "id": id, "since": 0 })).unwrap();
+            if out["exited"].as_bool().unwrap_or(false) { break; }
+            assert!(t0.elapsed().as_millis() as u64 <= 30_000, "term#{id} 的 exit 没等到退场");
+            std::thread::sleep(std::time::Duration::from_millis(80));
+        }
+        let w = term_control(&root, &json!({ "op": "write", "id": id, "data": b64e(b"echo x\r\n") })).unwrap_err();
+        assert!(w.starts_with("[API_NOT_FOUND]"), "写已死会话＝NOT_FOUND：{w}");
+        let i = term_control(&root, &json!({ "op": "interrupt", "id": id })).unwrap_err();
+        assert!(i.starts_with("[API_NOT_FOUND]"), "断已死会话＝同一颗码：{i}");
         term_control(&root, &json!({ "op": "close", "id": id })).unwrap();
         let _ = std::fs::remove_dir_all(&root);
     }
