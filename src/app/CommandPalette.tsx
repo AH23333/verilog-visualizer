@@ -18,7 +18,7 @@
 import { Command } from 'cmdk';
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
-import { QUICKOPEN_DEBOUNCE_MS, QUICKOPEN_RENDER_CAP, rankQuickOpenItems, parseLineQuery, parseSymbolQuery, parseWorkspaceSymbolQuery } from './quickOpen';
+import { QUICKOPEN_DEBOUNCE_MS, QUICKOPEN_RENDER_CAP, rankQuickOpenItems, parseLineQuery, parseSymbolQuery, parseWorkspaceSymbolQuery, parseCommandQuery } from './quickOpen';
 // B39：「:行号」手势的两条落锤链（跳行＝B1 台账臂；文件落行＝壳经 prop 下行——⛔ 面板自己开格）。
 import { revealInFocus, currentFocusDocument } from './workbenchFocus';
 // B53：「@符号」手势的清单源（版本键 memo——⛔ 面板里再写正则）。
@@ -148,7 +148,31 @@ export default function CommandPalette(props: {
           title: `${s.name} — ${s.path}:${s.line}`,   // 名＋出处＝多份同名自己分得清（B34 同款说破）
           run: () => { props.onOpenFileLine!(s.path, s.line); },
         })), wsQuery.query, QUICKOPEN_RENDER_CAP);
-  const groups = groupPaletteItems(wsItems ?? symbolItems ?? lineItems ?? ranked);
+  // B78：「>命令」手势（files 模专属——与 commands 模同一数据源〔props.commands〕；
+  //  '>' 光杆＝全列命令 MRU 序〔「最近使用的命令排前面」的落点〕）。首字符与 '@'/'#'/':' 互斥。
+  const cmdQuery = props.mode === 'files' ? parseCommandQuery(settled) : null;
+  const cmdItems: PaletteItem[] | null = !cmdQuery ? null
+    : rankQuickOpenItems(props.commands, cmdQuery.query, QUICKOPEN_RENDER_CAP);
+  // B78：默认三类混排（父会话第四件——文件/命令/当前文件符号**分组**显示；组序＝文件→命令→符号，
+  //  各类自吃 rankQuickOpenItems〔模糊+MRU 同池〕）。符号＝当前文件大纲（版本键 memo——cheap 真源；
+  //  工程符号走 '#' 手势，不混在这里〔索引是异步活，默认路不开枪〕）。
+  const unified: PaletteItem[] = props.mode === 'commands' ? ranked : [
+    ...rankQuickOpenItems(props.files, settled, QUICKOPEN_RENDER_CAP),
+    ...rankQuickOpenItems(props.commands, settled, QUICKOPEN_RENDER_CAP),
+    ...(() => {
+      const doc = currentFocusDocument();
+      if (!doc) return [] as PaletteItem[];
+      const rows = outlineRowsMemo(doc.path, doc.version, doc.text);
+      const all: PaletteItem[] = rows.map((s) => ({
+        id: `goto-symbol:${s.line}:${s.name}`,
+        group: t('当前文件符号'),
+        title: `${s.name}:${s.line}`,
+        run: () => { if (!revealInFocus(s.line)) showNotice(t('没有可跳转的活动源码格。'), { severity: 'warn' }); },
+      }));
+      return rankQuickOpenItems(all, settled, QUICKOPEN_RENDER_CAP);
+    })(),
+  ];
+  const groups = groupPaletteItems(wsItems ?? symbolItems ?? lineItems ?? cmdItems ?? unified);
   return (
     <Command.Dialog
       open={props.open}
@@ -159,8 +183,8 @@ export default function CommandPalette(props: {
       shouldFilter={false}
       loop
     >
-      {/* 占位符随模换（VS Code 同款：> 开头＝命令、否则文件——这里由 mode 显式分） */}
-      <Command.Input value={query} onValueChange={setQuery} placeholder={props.mode === 'files' ? t('按名称转到文件…') : t('键入命令名…')} autoFocus />
+      {/* 占位符随模换（files 模＝混排＋手势引导〔VS Code 同款：> 命令、@ 符号、# 工程符号、: 行号〕） */}
+      <Command.Input value={query} onValueChange={setQuery} placeholder={props.mode === 'files' ? t('按名称转到文件…（> 命令 · @ 符号 · # 工程符号 · :行号）') : t('键入命令名…')} autoFocus />
       <Command.List>
         <Command.Empty>{t('没有匹配的项')}</Command.Empty>
         {groups.map((g) => (

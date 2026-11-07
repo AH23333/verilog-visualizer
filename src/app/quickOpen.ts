@@ -220,3 +220,15 @@ export function parseWorkspaceSymbolQuery(raw: string): WorkspaceSymbolQuery | n
   if (!q.startsWith('#') || q.startsWith('##')) return null;
   return { kind: 'wsymbol', query: q.slice(1).trim() };
 }
+
+// ── B78：「>命令」手势（VS Code Ctrl+P 的命令模前缀——与 commands 模同一数据源）─────────
+
+/** '>名' → 只搜命令；'>' 光杆＝全列命令（MRU 序——「最近使用的命令排前面」的落点）。 */
+export type CommandQuery = { kind: 'command'; query: string };
+
+/** 解析「>」手势（'>>' 乱写＝null——⛔ 猜；与 '@'/'#'/':' 首字符互斥）。 */
+export function parseCommandQuery(raw: string): CommandQuery | null {
+  const q = raw.trim();
+  if (!q.startsWith('>') || q.startsWith('>>')) return null;
+  return { kind: 'command', query: q.slice(1).trim() };
+}

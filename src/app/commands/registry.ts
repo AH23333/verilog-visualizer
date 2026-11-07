@@ -22,6 +22,8 @@ import { t } from '../../i18n';
 import { showNotice } from '../noticeService';
 // B63：用户键位覆盖层台账（⛔ 环——userKeymap 只引 keybindings 纯件，不回头）。
 import { readUserKeymap } from '../userKeymap';
+// B78：命令 MRU 记账（⛔ 环——paletteMru 只引 quickOpen 纯件〔userKeymap 同款先例〕）。
+import { bumpCmdMru } from '../paletteMru';
 import {
   type KeyBindingSpec, type KeyEventLike, type Platform,
   effectiveAccelerator, parseAccelerator, matchesKeyEvent,
@@ -260,6 +262,7 @@ export function resolveKeybinding(e: KeyEventLike, ctx: CommandContext, platform
 export function runCommand(id: string, ctx: CommandContext): boolean {
   const def = store.get(id);
   if (!def || !isEnabled(def, ctx)) return false;
+  bumpCmdMru(id);   // B78：命令 MRU（「用过」＝记账点——执行炸也算用过〔VS Code 同款〕）
   try {
     def.run(ctx);
     return true;
