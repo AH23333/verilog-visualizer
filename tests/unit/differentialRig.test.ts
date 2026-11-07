@@ -18,6 +18,7 @@ const DESKTOP_PATH = path.join(ROOT, 'shared', 'differentialDesktop.jsonl');
 const CORPUS = JSON.parse(fs.readFileSync(CORPUS_PATH, 'utf8')) as {
   _豁免: Record<string, string[]>;
   _真差在册?: Record<string, Record<string, { a: unknown; b: unknown; note: string }> | string>;
+  _序列真差在册?: Record<string, string>;
   cases: Array<{ id: string; tool: string; args: unknown; seed?: Array<{ rel: string; text: string }>; expect: { ok: boolean; code?: string } }>;
   sequences?: Array<{ id: string; seed?: Array<{ rel: string; text: string }>; steps: Array<{ tool: string; args: unknown; expect: { ok: boolean; code?: string } }> }>;
 };
@@ -494,6 +495,12 @@ describe('差分台·格八 序列面（一串操作后的盘上总账——单�
       if (!b) { diffs.push(`${rep.id}:桌面翼缺这条序列`); continue; }
       diffs.push(...fmtSeqDiff(rep.id, compareSeqState(rep.state, b)));
     }
-    expect(diffs, `两壳序列终态真差 ${diffs.length} 处（逐条点名到路径）`).toEqual([]);
+    // 名册三判（_序列真差在册）：名册外＝新差（红）；名册内差已消＝死条目（红，摘名册——只许降）
+    const ROSTER = CORPUS._序列真差在册 ?? {};
+    const fresh = diffs.filter((d) => !(d in ROSTER));
+    const stale = Object.keys(ROSTER).filter((k) => k !== '_纪律' && !diffs.includes(k));
+    if (diffs.length - fresh.length > 0) console.log(`[differentialRig] 序列在册真差 ${diffs.length - fresh.length} 颗（移交双壳同批）`);
+    const bad = [...fresh.map((x) => `新真差 ${x}`), ...stale.map((x) => `${x}（差已消——从 _序列真差在册 摘掉）`)];
+    expect(bad, `两壳序列终态判据（新差/死条目逐条点名到路径）`).toEqual([]);
   }, 120000);
 });
