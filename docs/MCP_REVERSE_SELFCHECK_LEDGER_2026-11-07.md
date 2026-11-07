@@ -932,3 +932,36 @@ if source != RootSource::NoProjectChosen
   契约关 mcp 的工程 ⇒ 管不在（门不开）；双开（扩展壳先服务同根）⇒ 桌面让位账照落。
 - 反向自证：摘掉 setup 暖桥 ⇒「零壳内 agent 直连」格红。
 
+## §三十二 深测续扫 T4：编译泵（重编译竞窗与保存风暴真修，2026-11-08 第四批）
+
+**病灶（compilePanel.ts 旧形）**：compileAndShow／recompileOnSave／flushPendingCompile 三颗入口各自
+`await closureOf → postMessage`，**零串行零合并**。判据先行（tests/unit/compilePump.test.ts 三格，
+对旧码全红＝反向自证）：
+
+| 格 | 复现形 | 旧码实锤 |
+|---|---|---|
+| ① 竞窗 | 两发重编译重叠，A 抓到 a.v 旧字节后被 80ms 慢尾拖住，B（改盘后）秒完 | **A 的旧单最后盖回**——面板停在陈旧电路（msgs[2]＝V2 ⫦ 期望 V3） |
+| ② 风暴 | 连发 20 发重编译触发（watcher/保存连发） | **20 份全价闭包重叠跑**（21 张推单；2403 工程每发 121 读 ≈0.65s＝纯浪费） |
+| ③ 换入口 | 旧入口重编译在飞 + 用户点新入口 compileAndShow | **旧入口盖回新入口**（msgs[2].entryName＝top.v ⫦ 期望 b.v） |
+
+**修（编译泵，`compilePanel.ts`）**：三入口统一走 `enqueueCompile`——
+- **串行**：同一时刻最多一发在飞，推单序＝请求入队序（FIFO），**最后一发恒是最新请求**；
+- **合并**：同入口**待发**旧单被新单顶替（在飞单不动——它抓的是改盘前真实现场，顶替只在
+  还没开跑的单上）；被顶单调用方按「已被更新的单接续」结算（done），⛔ 永挂；
+- **异入口不合并且保序**（compileAndShow 换入口不被旧入口重编译盖回）；
+- 换根清场同族：`resetCompilePanelForRootSwitch` 连泵队一起清（⛔ 旧根待发单在新根跑出
+  「入口读不到」的误导空单）；
+- 竞窗的小号同款顺手收：recompileOnSave 的 `lastJob.entry` 读一次进本地（旧形守卫读一遍、
+  目标再读一遍＝可被泵里并发 compileAndShow 换成两颗不同入口）。
+
+**复验**：compilePump 3/3 绿；extensionHost 278/278（含 compileAndShow 端到端与保存自动重编译
+既有格）；mcpBridge/contractReturns/contractSchemas 98/98；tsc 我档零红。
+**全量 18 红非我引入**（stash 我的改动复跑那 9 套件＝10 红照旧；余 8＝§二十五 在册他线族
+selfClaims×4/docPointers/rollbackFacts/vscodeShell/zz-hier-probe——pathFixtures 两颗合同信号
+照旧不许摘）。⚠ 他线正烧 src-tauri/src/{audit,mcpserver}.rs（writeSites/tauriMirror/selfClaims
+那几颗红是他们的在途态，⛔ 替修）。
+
+**顺带发现（在案，⛔ 本批动）**：buildClosure 每轮编译把**被绑档读两遍**（defMods 检查一遍、
+队列内容又一遍——2403 工程的 121 闭包＝121 次白读 IO）。优化面（defText 复用给队列）归
+后续专项，与桌面镜像同改（⛔ 单边改＝两壳 IO 计数分岔）。
+

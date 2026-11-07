@@ -78,13 +78,74 @@ function reportBindingErrors(job: CompileJob, quiet: boolean): void {
 /** 面板开着时的"最近一次编译"——保存自动重编译的锚；也是 ready 握手的挂起单 */
 let lastJob: { entry: vscode.Uri, closurePaths: Set<string>, refs: Set<string> } | undefined;
 
+/* ============ 编译泵（2026-11-08 深测续扫 T4：竞窗与风暴的真修） ============
+ * 旧形三颗入口（compileAndShow／recompileOnSave／flushPendingCompile）各自
+ * `await closureOf → postMessage`，零串行零合并——判据 tests/unit/compilePump.test.ts 三格：
+ *   ① 竞窗：两发重编译重叠，先发后至把**旧单**盖在新单上（面板停在陈旧电路）；
+ *   ② 风暴：watcher/保存连发 N 发 ⇒ N 份全价闭包重叠跑（2403 工程每发 121 读 ≈ 0.65s）；
+ *   ③ 换入口：迟到的旧入口重编译盖回用户刚点的新入口。
+ * 泵的语义：
+ *   · 串行＝同一时刻最多一发在飞；推单序＝请求入队序（FIFO），**最后一发恒是最新请求**。
+ *   · 合并＝同入口的**待发**旧单被新单顶替（在飞单不动——它抓的是改盘前的真实现场，
+ *     顶替只发生在还没开跑的单上）。被顶单的调用方按「已被更新的单接续」结算（done），⛔ 永挂。
+ *   · 异入口不合并且保持顺序（compileAndShow 换入口不会被旧入口的重编译盖回）。
+ * 不变式（⛔ 打破）：closureOf 全臂自兜（读不到/坏表/坏 djs 全进 bindingErrors，引擎不抛——
+ * 逐臂核过）；postMessage 对死面板＝resolve(false) ⛔ reject（VS Code API 口径）。
+ * 仍可能 reject 的只剩 ensurePanel（宿主造板失败）——走 req.fail 回给 await 的调用方
+ * （与今日 compileAndShow 的暴露面同形，⛔ 新增静默吞）。 */
+type CompileRequest = {
+  key: string;                      // entry.fsPath 小写（合并判据）
+  entry: vscode.Uri;
+  quiet: boolean;                   // reportBindingErrors 的安静档（flushPendingCompile=true）
+  done: () => void;
+  fail: (e: unknown) => void;
+};
+const pumpQueue: CompileRequest[] = [];
+let pumpRunning = false;
+
+function enqueueCompile(context: vscode.ExtensionContext, entry: vscode.Uri, quiet: boolean, ensurePanel: EnsurePanel): Promise<void> {
+  const key = entry.fsPath.toLowerCase();
+  for (let i = pumpQueue.length - 1; i >= 0; i--) {
+    if (pumpQueue[i].key === key) pumpQueue.splice(i, 1)[0].done();   // 顶替：同入口待发旧单按「被接续」结算
+  }
+  return new Promise((resolve, reject) => {
+    pumpQueue.push({ key, entry, quiet, done: resolve, fail: reject });
+    void runCompilePump(context, ensurePanel);   // 不变式：runCompilePump 全臂自兜，⛔ reject（顶注）
+  });
+}
+
+async function runCompilePump(context: vscode.ExtensionContext, ensurePanel: EnsurePanel): Promise<void> {
+  if (pumpRunning) return;
+  pumpRunning = true;
+  try {
+    while (pumpQueue.length) {
+      const req = pumpQueue.shift()!;
+      try {
+        const job = await closureOf(context, req.entry);
+        lastJob = { entry: req.entry, closurePaths: new Set(job.files.map((f) => f.name.toLowerCase())), refs: new Set(job.bindingRefs || []) };
+        const panel = await ensurePanel(context);
+        await panel.webview.postMessage({ vvh: 'push', op: 'compile', ...job });
+        reportBindingErrors(job, req.quiet);
+        req.done();
+      } catch (e) {
+        req.fail(e);   // 见顶注不变式：理论唯一产地＝ensurePanel 造板失败——回给 await 的调用方（同今日面）
+      }
+    }
+  } finally {
+    pumpRunning = false;
+  }
+}
+
 /** 换工程清场（2026-11-07，P1-① 同族第四颗）：lastJob/lastTextUri 都是**旧根的路径**——同窗口换工程不换
  *  进程，旧工程的「最近编译单」元数据会在新工程的查询臂上屏（信息泄漏虽轻＝路径＋颗数，但零成本可清）。
- *  保存重编译链自净（新档不在旧闭包⇒不重算），compileAndShow 缺省吃活动编辑器（新窗口的）——都不受影响。 */
+ *  保存重编译链自净（新档不在旧闭包⇒不重算），compileAndShow 缺省吃活动编辑器（新窗口的）——都不受影响。
+ *  泵同族清场（2026-11-08 T4）：待发单全是旧根入口——整队按「被换根接续」结算（done），⛔ 留在新根跑出
+ *  一张「入口读不到」的误导空单。 */
 export function resetCompilePanelForRootSwitch(): void {
   lastJob = undefined;
   lastTextUri = undefined;
   lastErrSig = '';
+  for (const req of pumpQueue.splice(0)) req.done();
 }
 
 /** R160（批1问题J）：webview/custom editor 激活时 activeTextEditor＝undefined（真宿主语义），
@@ -107,14 +168,12 @@ export async function recompileOnExternalChange(context: vscode.ExtensionContext
  * 画布就绪握手（编译 Panel 侧，与 doc ready 同族）：宿主在 html 赋值后立刻
  * postMessage 会被丢（webview 没装载完）——首编译因此"还没有电路"。webview 挂载完
  * 发 `{vvh:'push', op:'ready'}`，这里把挂起的编译单补推给它。
+ * T4 起走编译泵（`() => panel` 薄包装＝补推的目标板就是发 ready 的那颗，⛔ 换板）；quiet=true
+ * ＝compileAndShow 的同源重演，⛔ 二次弹。
  */
 export async function flushPendingCompile(context: vscode.ExtensionContext, panel: vscode.WebviewPanel): Promise<void> {
   if (!lastJob) return;
-  const job = await closureOf(context, lastJob.entry);
-  lastJob.closurePaths = new Set(job.files.map((f) => f.name.toLowerCase()));
-  lastJob.refs = new Set(job.bindingRefs || []);
-  await panel.webview.postMessage({ vvh: 'push', op: 'compile', ...job });
-  reportBindingErrors(job, true);          // ready 补推＝compileAndShow 的同源重演，⛔ 二次弹
+  await enqueueCompile(context, lastJob.entry, true, () => Promise.resolve(panel));
 }
 
 /** compileAndShow：入口可来自命令参数（编辑器标题按钮/资源管理器右键）或当前活动编辑器 */
@@ -130,11 +189,9 @@ export async function compileAndShow(context: vscode.ExtensionContext, argUri: v
     void vscode.window.showInformationMessage(t('先打开一个 Verilog 源码文件（.v/.sv/.vh），再编译查看电路。'));
     return;
   }
-  const job = await closureOf(context, uri);
-  lastJob = { entry: uri, closurePaths: new Set(job.files.map((f) => f.name.toLowerCase())), refs: new Set(job.bindingRefs || []) };
-  const panel = await ensurePanel(context);
-  await panel.webview.postMessage({ vvh: 'push', op: 'compile', ...job });
-  reportBindingErrors(job, false);
+  // T4 起走编译泵：与重编译同一条串行通道——换入口的 compileAndShow 不会被在飞的旧入口重编译盖回
+  // （判据③）。await＝本单（或被同入口更新单接续）落板才回，调用方的完成语义与旧形同。
+  await enqueueCompile(context, uri, false, ensurePanel);
 }
 
 /** **编译域**（.v/.sv/.vh）保存钩子：面板开着 + 设置允许 + 文件在（或就是）上一次闭包 → 重算重推。
@@ -145,15 +202,14 @@ export async function recompileOnSave(context: vscode.ExtensionContext, doc: vsc
   if (!isMetaFile && !isVerilogPath(doc.uri.fsPath)) return;
   if (!(vscode.workspace.getConfiguration('verilogViz').get<boolean>('compile.autoRecompile') ?? true)) return;
   if (!lastJob) return;
+  // 入口读一次进本地（T4）：lastJob 会被泵里并发的 compileAndShow 换新——旧形在 inClosure 判完
+  // 又把 lastJob.entry 读第二遍＝守卫与目标可以是两颗不同入口（竞窗的小号同款）。
+  const entry = lastJob.entry;
   const key = toRel(projectRoot(context), doc.uri).toLowerCase();
   // R160（问题H）：射程＝成功闭包 ∪ 绑定引用（含解析失败的）——只认闭包会在"编译拦下后修文件"时死锁
-  const inClosure = isMetaFile || doc.uri.fsPath.toLowerCase() === lastJob.entry.fsPath.toLowerCase()
+  const inClosure = isMetaFile || doc.uri.fsPath.toLowerCase() === entry.fsPath.toLowerCase()
     || lastJob.closurePaths.has(key) || lastJob.refs.has(key);
   if (!inClosure) return;
-  const job = await closureOf(context, lastJob.entry);
-  lastJob.closurePaths = new Set(job.files.map((f) => f.name.toLowerCase()));
-  lastJob.refs = new Set(job.bindingRefs || []);
-  const panel = await ensurePanel(context);
-  await panel.webview.postMessage({ vvh: 'push', op: 'compile', ...job });
-  reportBindingErrors(job, false);         // 自动重编译也报（相邻同签名去重守卫防刷屏）
+  // T4 起走编译泵：串行＋同入口待发合并（风暴 20 发 ⇒ 在飞 1＋待发并 1），最后一发恒是最新请求。
+  await enqueueCompile(context, entry, false, ensurePanel);
 }
