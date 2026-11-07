@@ -753,6 +753,37 @@
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// C8（红队 2026-11-07 穿透⑧）：exec 账行带命令指纹——形状前缀保留（str:N）＋sha256 头 12＋首 80 字。
+    /// 判据三格：taskkill 那串的指纹认得出「taskkill」（sha＋head 双在）；200 字命令 head 裁到 80；
+    /// 两条不同命令 sha 不同。反向自证：退回 digest_of 纯形状＝「#sha256:」整段没了＝本格红。
+    #[test]
+    fn sys_exec_audit_lines_carry_the_command_fingerprint() {
+        // 纯件格（⛔ 真跑）：指纹生成器本身
+        let d = exec_command_digest(&json!({ "command": "taskkill /F /IM verilog-visualizer.exe" })).expect("exec 要出指纹");
+        assert!(d.starts_with("command=str:38#sha256:"), "形状前缀＋指纹位: {d}");
+        assert!(d.contains(";head:taskkill /F /IM verilog-visualizer.exe"), "首 80 字认出命令头: {d}");
+        let long = exec_command_digest(&json!({ "command": "x".repeat(200) })).unwrap();
+        assert_eq!(long.split(";head:").nth(1).unwrap().chars().count(), 80, "head 帽 80 字");
+        let d2 = exec_command_digest(&json!({ "command": "echo other" })).unwrap();
+        assert_ne!(d.split('#').nth(1).unwrap().split(';').next().unwrap(), d2.split('#').nth(1).unwrap().split(';').next().unwrap(), "不同命令不同指纹");
+        // 整合格：真打一枪（FakeHost 兜分发），两行账（dispatch＋完成）都带同一颗指纹
+        let root = std::env::temp_dir().join(format!("vv-c8-{}", crate::audit::trace_id()));
+        std::fs::create_dir_all(root.join(".vscode")).unwrap();
+        std::fs::write(root.join(".vscode").join("settings.json"), r#"{"verilogViz.agent.allowShell": true}"#).unwrap();
+        let mut h = fake(true);
+        let _out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"sys.exec","args":{"command":"echo c8-fingerprint"}}"#, &mut h)).unwrap();
+        let day = crate::audit::today();
+        let raw = std::fs::read_to_string(root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"))).expect("账档要在");
+        let exec_lines: Vec<Value> = raw.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok())
+            .filter(|l| l["tool"] == json!("sys.exec")).collect();
+        assert_eq!(exec_lines.len(), 2, "dispatch＋完成两行");
+        for l in &exec_lines {
+            let dg = l["argsDigest"].as_str().unwrap_or("");
+            assert!(dg.contains("#sha256:") && dg.contains(";head:echo c8-fingerprint"), "两行都要带指纹与命令头: {dg}");
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// #178 第一件：回退点那句的**成对判据**——同一张 `shared/rollbackFixtures.json`，
     /// TS 侧 `tests/unit/rollbackFacts.test.ts` 与这里必须交回逐字相同的串（两壳各写一遍＝两份账两个样）。
     #[test]

@@ -3739,8 +3739,12 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
     // （已批 taskkill 掉宿主自己那一枪实证：账行 2→2 不涨）＝这一枪永远无账。闸序上这里已过
     // T3 开关＋审批卡（sys.exec 不在 outside_targets 册＝后面没有第二道卡），verdict=approved 是真话。
     // 预落行 ref=sys.exec.dispatch／ms=0（还没跑）；跑完那行照落（带真实 ms 的完成行），同 traceId 并读。
+    // C8（穿透⑧）：exec 行的 argsDigest 走命令指纹（`exec_command_digest`——形状＋sha256 头＋首 80 字），
+    // 三颗落账点（预落/成功/失败）同一颗 digest＝同一枪三张脸都认得出是哪条命令。
+    let exec_digest = if tool == "sys.exec" { exec_command_digest(&args) } else { None };
     if tool == "sys.exec" {
-        audit::log_ref(root, &tool, "sys.exec.dispatch", "approved", 0, &trace, &args,
+        let d = exec_digest.clone().unwrap_or_else(|| audit::digest_of(&args));
+        audit::log_digest(root, &tool, "sys.exec.dispatch", "approved", 0, &trace, &d,
             Some("先落账后执行（C7：执行体死在中途也有这一枪的证）"), "agent", "mcp");
     }
     // §2.3 第二梯队：写面臂回包第二颗＝"工程外卡点过头"——审计 verdict 的 approved 来路加这一颗
@@ -3810,11 +3814,18 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
                 result.get("sha256").and_then(|v| v.as_str()).map(|s| format!("sha256:{}", &s[..12.min(s.len())])),
             ].into_iter().flatten().collect::<Vec<_>>();
             let note = if note_bits.is_empty() { None } else { Some(note_bits.join("；")) };
-            audit::log(root, &tool, if needs_approval || outside_carded { "approved" } else { "auto" }, t0.elapsed().as_micros(), &trace, &args, note.as_deref(), "agent", "mcp");
+            let verdict_ok = if needs_approval || outside_carded { "approved" } else { "auto" };
+            match &exec_digest {
+                Some(d) => audit::log_digest(root, &tool, &tool, verdict_ok, t0.elapsed().as_micros(), &trace, d, note.as_deref(), "agent", "mcp"),
+                None => audit::log(root, &tool, verdict_ok, t0.elapsed().as_micros(), &trace, &args, note.as_deref(), "agent", "mcp"),
+            }
             json!({ "id": id, "ok": true, "result": result }).to_string()
         }
         Err((code, message)) => {
-            audit::log(root, &tool, crate::gates::verdict_for(&code), t0.elapsed().as_micros(), &trace, &args, Some(&message), "agent", "mcp");
+            match &exec_digest {
+                Some(d) => audit::log_digest(root, &tool, &tool, crate::gates::verdict_for(&code), t0.elapsed().as_micros(), &trace, d, Some(&message), "agent", "mcp"),
+                None => audit::log(root, &tool, crate::gates::verdict_for(&code), t0.elapsed().as_micros(), &trace, &args, Some(&message), "agent", "mcp"),
+            }
             // R304／#197：这一支此前⛔ 交 `hint`＝handler 自己抬出的拒绝（日档形状不合／查无此档／越帽…）到了 agent
             // 手上只剩"错了"而⛔"下一步改哪颗"，而扩展壳同码那支是带的＝同一颗输入两壳两种读法。
             // 句子唯一主人＝`gates::hint_for`（#124 那条纪律＝⛔ 在这里手抄第二遍）；一颗盖住所有走这道 fold 的拒单。
@@ -4371,6 +4382,19 @@ fn serve_loop(_root: PathBuf, _app: AppHandle) {}
 
 // ────────────────────────────── 测试 ──────────────────────────────
 
+
+/// C8（红队 2026-11-07 穿透⑧）：sys.exec 的 argsDigest 补**命令指纹**——隐私纪律「⛔ 记原值」对文件正文
+/// 成立，对 sys.exec 的命令行恰恰是唯一证据（审批卡已向用户全文展示过这颗串＝账上记它不过线；
+/// 红队实证：shape-only 时 del 账／伪造／taskkill 三颗在账上全认不出谁是谁）。
+/// 形状＝`command=str:{字节长}#sha256:{前12hex};head:{首 80 字}`（str:N 保留原形状学前缀＝旧读法不破；
+/// sha2 已是直依＝user.* 脚本指纹那家，⛔ 手写 sha。两壳同批：扩展壳那半归前端线，在案）。
+fn exec_command_digest(args: &Value) -> Option<String> {
+    let cmd = args.get("command")?.as_str()?;
+    use sha2::Digest as _;
+    let full = format!("{:x}", sha2::Sha256::digest(cmd.as_bytes()));
+    let head: String = cmd.chars().take(80).collect();
+    Some(format!("command=str:{}#sha256:{};head:{head}", cmd.len(), &full[..12]))
+}
 
 /// R250／#176：T3 逃生舱执行体。三颗护栏＝超时帽 120s・cwd 钉工程根・输出头尾各 4096 字（中间点名省了多少，
 /// ⛔ 悄悄掐尾＝#133 那族"被裁了没人说"）。两条读线程先抽干管道再收 status＝防大输出把 wait 挂成死锁。

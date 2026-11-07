@@ -198,11 +198,19 @@ pub fn log(root: &Path, tool: &str, verdict: &str, ms: u128, trace: &str, args: 
 /// 变的只是 `ref` 那一列填什么。
 #[allow(clippy::too_many_arguments)]
 pub fn log_ref(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u128, trace: &str, args: &Value, note: Option<&str>, subject: &str, channel: &str) {
+    log_digest(root, tool, ref_name, verdict, ms, trace, &digest_of(args), note, subject, channel);
+}
+
+/// 同 `log_ref`，只把 argsDigest 的算法让给调用方（C8：sys.exec 的命令指纹＝「形状＋sha256 头＋首 80 字」
+/// 的专项脸——隐私纪律「⛔ 记原值」管文件正文，命令行是审批卡已向用户全文展示过的那颗串＝唯一证据类）。
+/// 其余调用方照走 `log`／`log_ref`（digest_of 的形状学是 argsDigest 的正本）。
+#[allow(clippy::too_many_arguments)]
+pub fn log_digest(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u128, trace: &str, digest: &str, note: Option<&str>, subject: &str, channel: &str) {
     let (ts, day) = now_iso();
     let line = json!({
         "ts": ts, "traceId": trace, "tool": tool, "ref": ref_name,
         "subject": subject, "channel": channel, "verdict": verdict,
-        "ms": ms as f64 / 1000.0, "argsDigest": digest_of(args),
+        "ms": ms as f64 / 1000.0, "argsDigest": digest,
         "configHash": config_hash(root), "note": note.unwrap_or(""),
     });
     let dir = root.join(".vv").join("audit");
@@ -370,6 +378,10 @@ mod tests {
         assert!(channel_state(&base)["lastError"].as_str().unwrap().contains("开不了"));
         assert_eq!(channel_state(&base)["pending"], json!(0), "桌面⛔ 缓冲：pending 必须是那颗「同形恒 0」而非漏填");
         let _ = fs::remove_dir_all(&base);
+        // 邻居纪律（2026-11-08 C8 批现读）：LOST/LAST_ERROR 是全进程共享的，本格刻意造了两笔丢账——
+        // 收尾不归零＝同进程的 selfCheck 臂（verdict 吃 lost>0 那一维）被**别人的**丢账染红
+        // （real_pipe 格全量跑红、单跑绿＝调度一歪就炸的实证）。锁内起点归零，锁内终点也归零。
+        reset_lost_for_test();
     }
 
     /// #117 第三张脸：`writeln!` 失败（盘满／管道断）**在本机造不出正件**——⛔ 拿"造不出来"当没这回事。

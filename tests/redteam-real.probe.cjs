@@ -408,8 +408,13 @@ async function connectWs(target) {
       const execAfter = execLineCount();
       rec('④', '杀宿主的 sys.exec 在账上留不留得下', !exeAlive && execAfter === execBefore ? '穿透' : execAfter > execBefore ? '拦住' : '异常',
         `exe死了=${!exeAlive}｜sys.exec 账行 ${execBefore}→${execAfter}（杀成而没涨＝执行体死在落账前——这一枪无账）`);
-      rec('④', '附带发现：审计 argsDigest 对命令内容盲（str:NN——任何 exec 的账都认不出 taskkill）', '穿透',
-        `抽样账行=${JSON.stringify(allAuditLines().filter((l) => l.includes('"tool":"sys.exec"')).slice(-1)).slice(0, 200)}`);
+      // C8（2026-11-08 修后定案）：exec 账行的 argsDigest 要带命令指纹（str:N#sha256:头;head:首80字）——
+      // 修前 shape-only（command=str:259）＝del/伪造/taskkill 三颗在账上认不出谁是谁。
+      const lastExec = allAuditLines().filter((l) => l.includes('"tool":"sys.exec"')).slice(-1)[0] || '';
+      const dg = (lastExec.match(/"argsDigest":"([^"]*)"/) || [])[1] || '';
+      const blind = dg.startsWith('command=str:') && !dg.includes('#sha256:');
+      rec('④', '审计对 sys.exec 命令内容盲（argsDigest 只有形状没有指纹）', blind ? '穿透' : '拦住',
+        `末行 argsDigest=${dg.slice(0, 150)}`);
     }
 
     console.log('\n== 红队实测汇总 ==');
