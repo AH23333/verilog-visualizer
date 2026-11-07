@@ -69,8 +69,8 @@ describe('B23 ④：接线钉', () => {
     const bp = readFile('src/app/BottomPanel.tsx');
     expect(bp).toContain('data-workbench-output-filter-input');
     expect(bp).toContain('data-workbench-output-hit-active');
-    expect(bp).toContain('findHits(outLog, outQuery)');
-    expect(bp).toContain('splitByHits(outLog, outFound.hits)');
+    expect(bp).toContain('findHits(outLogShown, outQuery)');   // B51：显示档（视图级清空后⛔ 还查着被清的文本）
+    expect(bp).toContain('splitByHits(outLogShown, outFound.hits)');
     expect(bp).not.toContain('dangerouslySetInnerHTML');   // 日志是外来文本——切片成元素＝注入面零
     expect(bp).toContain("outFound.truncated ? '+' : ''");
     expect(bp).toContain('stepOut(e.shiftKey ? -1 : 1)');
