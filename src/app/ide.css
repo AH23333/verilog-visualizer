@@ -917,6 +917,13 @@
   color: var(--ide-link, #4daafc); text-decoration: underline; text-underline-offset: 2px;
 }
 .vv-bp-log-link:hover { color: var(--ide-link-hover, #7cc4ff); }
+/* B62：输出通道选择器（VS Code Output 右上 channel 下拉脸——控件复位⛔ 原生蓝框）。 */
+.vv-bp-channel {
+  height: 22px; padding: 0 4px; background: transparent; color: var(--ide-chrome-fg);
+  border: 1px solid var(--ide-chrome-border, rgba(255, 255, 255, 0.2)); border-radius: 3px; font-size: 11px;
+}
+.vv-bp-channel:focus-visible { outline: 1px solid var(--ide-link, #4daafc); }
+.vv-bp-channel option { background: var(--ide-panel-bg, #1e1e1e); color: var(--ide-chrome-fg); }
 
 /* ── P5-7：集成终端（底面板第三 tab——宿主即终端体；门脸＝锁图标＋说明＋动作行） ── */
 .vv-bp-terminal-body { padding: 0; overflow: hidden; }

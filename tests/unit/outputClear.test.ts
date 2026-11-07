@@ -26,8 +26,10 @@ describe('B51 ②：视图级口径钉', () => {
   const bp = readFile('src/app/BottomPanel.tsx');
   it('清空＝本地轻态（⛔ 为它动留档/开 store）＋显示档派生', () => {
     expect(bp).toContain('const [outCleared, setOutCleared] = useState(false);');
-    expect(bp).toContain("const outLogShown = outCleared ? '' : outLog;");
-    expect(bp).toContain('onClick={() => { setOutCleared(true); setOutActive(0); }}');
+    // B62：显示档分路（视图级清只管编译路——agent/系统两路的 Clear 语义各归各家）
+    expect(bp).toContain("const outLogShown = outChannel === 'compile' && outCleared ? '' : channelRaw;");
+    expect(bp).toContain('if (outChannel === \'agent\') clearAgentChannel();');
+    expect(bp).toContain('else { setOutCleared(true); }');
   });
   it('snap 换身份自动回真（下一次编译/手动刷新拿回真档——⛔ 清了永远瞎）', () => {
     expect(bp).toContain('useEffect(() => { setOutCleared(false); }, [snap]);');

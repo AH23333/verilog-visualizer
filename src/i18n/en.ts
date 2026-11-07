@@ -1108,6 +1108,15 @@ export const EN: Record<string, string> = {
   '「{name}」不是合法的 Verilog 标识符。': '"{name}" is not a valid Verilog identifier.',
   '已在当前文件改名（{n} 处）。另有 {f} 个文件 {m} 处同名出现**未动**——跨文件改名请人工核对（词界匹配，同名不一定是同一颗）。': 'Renamed in the current file ({n} spots). {m} more occurrence(s) of the same name in {f} other file(s) were left untouched — cross-file renaming needs manual review (word-boundary matching; the same name is not necessarily the same symbol).',
 
+  // ===== UI 拉齐批 B62：输出多通道 =====
+  '编译': 'Compile',
+  'Agent': 'Agent',
+  '系统通知': 'System Notifications',
+  '输出通道': 'Output Channel',
+  '还没有 agent 输出——AI 面板跑一轮就会记到这里。': 'No agent output yet — run the AI panel once and it will be recorded here.',
+  '还没有系统通知。': 'No system notifications yet.',
+  '系统通知的账本在通知中心——到铃铛那里清。': 'The system notification ledger belongs to the notification center — clear it at the bell.',
+
   // ===== UI 拉齐批 B7b：编辑器命令族（自动换行/缩略图/字体缩放） =====
   '切换自动换行': 'Toggle Word Wrap',
   '清空输出': 'Clear Output',

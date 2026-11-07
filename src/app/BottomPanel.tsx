@@ -27,6 +27,11 @@ import { requestIdeOpen } from './ideBus';
 import { linkifyOutput } from './outputLinks';
 // P5-7：终端 tab 本体（xterm 面板——会话/事件/门脸都住它，⛔ 本组件里再开桥）。
 import TerminalPanel from './TerminalPanel';
+// B62：输出多通道——agent/系统两路台账与「显示哪路」词表（编译路＝下方 snap 既有链⛔ 换源）。
+import {
+  type OutputChannel, agentChannelText, subscribeAgentChannel, clearAgentChannel, readSystemChannel,
+} from './outputChannels';
+import { subscribeNoticeHistory } from './noticeService';
 import { snapshotConfigProblems, subscribeConfigProblems, type ConfigProblemRow } from './configProblems';   // R417·源②：配置档告警活账
 // B14：问题面板视图层真源（统一行形/过滤/分组/过滤态 store——⛔ 本组件里再养第二份判据）。
 import {
@@ -143,19 +148,28 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
   const groups = groupRows(filtered, view.groupMode);            // B41：模态分流（⛔ 组件里再写 if）
   // B23：输出查找派生（渲染期现算——⛔ 第二颗 state 存 hits；咬帽＝计数说破）。
   const outLog = snap?.log ?? '';
+  // B62：输出多通道（VS Code Output 的 channel 选择器——三路全真：编译＝snap 快照／agent＝
+  //  事件流台账／系统＝通知历史账〔两路订阅跟上，⛔ 轮询〕）。词表住 outputChannels.ts。
+  const [outChannel, setOutChannel] = useState<OutputChannel>('compile');
+  const [agentText, setAgentText] = useState(() => agentChannelText());
+  const [sysText, setSysText] = useState(() => readSystemChannel());
+  useEffect(() => subscribeAgentChannel(() => setAgentText(agentChannelText())), []);
+  useEffect(() => subscribeNoticeHistory(() => setSysText(readSystemChannel())), []);
+  const channelRaw = outChannel === 'compile' ? outLog : outChannel === 'agent' ? agentText : sysText;
   // B51：清空输出＝**视图级**清空（VS Code「Clear Output」——留档文件不动；snap 换身份〔下一次
-  //  编译/手动刷新〕自动回真〔effect 在下〕，⛔ 装成「删了日志」）。
+  //  编译/手动刷新〕自动回真〔effect 在下〕，⛔ 装成「删了日志」）。B62：只管编译路（分路语义在下）。
   const [outCleared, setOutCleared] = useState(false);
   useEffect(() => { setOutCleared(false); }, [snap]);
-  const outLogShown = outCleared ? '' : outLog;
+  const outLogShown = outChannel === 'compile' && outCleared ? '' : channelRaw;
   const outFound = tab === 'output' ? findHits(outLogShown, outQuery) : { hits: [], truncated: false };
   const outCur = clampActiveHit(outActive, outFound.hits.length);
   const outSegments = tab === 'output' ? splitByHits(outLogShown, outFound.hits) : [];
   // B23：活动命中滚进视野（查找/步进/换日志三路由同一颗 effect 收口——⛔ 各写一遍 scrollIntoView）。
+  //  B62：channelRaw 进 deps＝agent/系统两路活体更新同带（编译路的更新走 snap〔同一文本〕）。
   useEffect(() => {
     if (outCur < 0) return;
     outBodyRef.current?.querySelector('[data-workbench-output-hit-active]')?.scrollIntoView({ block: 'center' });
-  }, [outCur, outQuery, snap]);
+  }, [outCur, outQuery, snap, channelRaw]);
   // B31：自动跟尾——新内容到达＋钉在尾＝回到底；查找模式（query 非空）让路给 B23 命中定位
   //  （两颗 effect 条件互斥，⛔ 抢滚）；用户上翻＝松钉（onScroll 重判），新内容不再拽走。
   useEffect(() => {
@@ -163,7 +177,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
     if (!shouldFollowOnUpdate(followTailRef.current, outQuery.trim() !== '')) return;
     const el = outBodyRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [snap, tab, outQuery]);
+  }, [snap, tab, outQuery, channelRaw]);
   const stepOut = (dir: 1 | -1): void => setOutActive((a) => {
     const next = stepActiveHit(clampActiveHit(a, outFound.hits.length), outFound.hits.length, dir);
     return next < 0 ? 0 : next;
@@ -280,13 +294,34 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 onClick={() => setOutWrap((w) => !w)}>
                 <span className="codicon codicon-word-wrap" />
               </button>
-              {/* B51：清空输出（VS Code Output「Clear Output」——视图级，留档不动；无内容＝禁用）。 */}
-              <button className="vv-bp-filter-sev" data-workbench-output-clear
-                title={t('清空输出')} aria-label={t('清空输出')}
-                disabled={outLogShown === ''}
-                onClick={() => { setOutCleared(true); setOutActive(0); }}>
-                <span className="codicon codicon-clear-all" />
-              </button>
+              {/* B62：通道选择器（VS Code Output 右上 channel 下拉——三路全真；切换＝查找活动位归零）。 */}
+              <select className="vv-bp-channel" data-workbench-output-channel
+                value={outChannel} aria-label={t('输出通道')}
+                onChange={(e) => { setOutChannel(e.target.value as OutputChannel); setOutActive(0); }}>
+                <option value="compile">{t('编译')}</option>
+                <option value="agent">{t('Agent')}</option>
+                <option value="system">{t('系统通知')}</option>
+              </select>
+              {/* B51：清空输出（VS Code Output「Clear Output」——分路语义〔B62〕：编译＝视图级清
+                  〔留档不动〕；agent＝清前端台账缓冲〔会话照跑重新记〕；系统＝⛔ 这里清〔账本主人是通知中心〕）。 */}
+              {outChannel === 'system' ? (
+                <button className="vv-bp-filter-sev" data-workbench-output-clear
+                  title={t('系统通知的账本在通知中心——到铃铛那里清。')} aria-label={t('系统通知的账本在通知中心——到铃铛那里清。')}
+                  disabled>
+                  <span className="codicon codicon-clear-all" />
+                </button>
+              ) : (
+                <button className="vv-bp-filter-sev" data-workbench-output-clear
+                  title={t('清空输出')} aria-label={t('清空输出')}
+                  disabled={outLogShown === ''}
+                  onClick={() => {
+                    if (outChannel === 'agent') clearAgentChannel();
+                    else { setOutCleared(true); }
+                    setOutActive(0);
+                  }}>
+                  <span className="codicon codicon-clear-all" />
+                </button>
+              )}
             </div>
           )}
           <button className="vv-bp-act" data-workbench-panel-refresh title={t('刷新')} aria-label={t('刷新')} onClick={refresh}>
@@ -373,11 +408,11 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
       ) : (
         <div className="vv-bp-body" data-workbench-panel-body role="tabpanel" id="vv-bp-body" aria-labelledby="vv-bp-tab-output" ref={outBodyRef}
           onScroll={(e) => { followTailRef.current = isAtTail(e.currentTarget); }}>
-          {err ? (
+          {err && outChannel === 'compile' ? (
             <p className="vv-bp-error" data-workbench-panel-error>{t('诊断留档读不出：')}{err}</p>
-          ) : snap?.log ? (
+          ) : (outChannel === 'compile' ? !!snap?.log : outLogShown !== '') ? (
             /* B23：查找切片渲染（hit 段挂 mark＋活动命中锚——滚动定位 effect 认锚；⛔ innerHTML——日志
-                是外来文本，切片成 React 元素＝注入面零）。 */
+                是外来文本，切片成 React 元素＝注入面零）。B62：pre 三路共用（outLogShown 已分路）。 */
             <pre className={'vv-bp-log' + (outWrap ? '' : ' vv-bp-log-nowrap')} data-workbench-panel-log>
               {outSegments.map((seg, i) => seg.hit === null
                 ? (
@@ -404,7 +439,12 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 ))}
             </pre>
           ) : (
-            <p className="vv-bp-empty" data-workbench-panel-empty>{t('还没有编译日志——编译一次就会留档到这里。')}</p>
+            // B62：空脸分路各说各的实话（⛔ 拿编译的「还没有日志」糊 agent/系统两路）。
+            <p className="vv-bp-empty" data-workbench-panel-empty>
+              {outChannel === 'compile' ? t('还没有编译日志——编译一次就会留档到这里。')
+                : outChannel === 'agent' ? t('还没有 agent 输出——AI 面板跑一轮就会记到这里。')
+                  : t('还没有系统通知。')}
+            </p>
           )}
         </div>
       )}
