@@ -388,6 +388,11 @@ pub fn install_project_tool(root: &Path, script: &str, manifest_raw: &Value, bui
         .map_err(|e| UserToolErr::new("USER_TOOL_FAULT", format!("tool.json 落盘失败：{e}")))?;
     crate::snapshots::write_with_snapshot(root, &dir.join("current"), manifest.version.as_bytes())
         .map_err(|e| UserToolErr::new("USER_TOOL_FAULT", format!("current 落盘失败：{e}")))?;
+    // RT-16④（红队套件 2026-11-08）：已批指纹随装落盘——`<ver>/tool.sha256`＝装时实算的脚本 sha256。
+    // 卡面念的就是它（facts 的 sha256Head12 同源），重载按它对账＝「批 A 跑 B」（装后换档）拒载。
+    // （源内序第五颗写点——writeSites 名册同批登。）
+    crate::snapshots::write_with_snapshot(root, &vdir.join("tool.sha256"), format!("{sha}\n").as_bytes())
+        .map_err(|e| UserToolErr::new("USER_TOOL_FAULT", format!("tool.sha256 落盘失败：{e}")))?;
     let versions = versions_on_disk(&dir);
     let entry = UserToolEntry {
         name: manifest.name.clone(), title: manifest.title.clone(), version: manifest.version.clone(),
@@ -430,10 +435,21 @@ pub fn load_project_tools(root: &Path, builtin_ids: &[String]) -> Value {
             }
             let script = std::fs::read_to_string(vdir.join("tool.mjs")).map_err(|e| UserToolErr::new("SCHEMA_INVALID", format!("tool.mjs 读不出：{e}")))?;
             scan_forbidden(&script)?;
+            // RT-16④：盘上内容与装时批准的指纹对账——批准的是**内容**不是名字。
+            // 缺席＝旧装/被摘 ⇒ 同拒（⛔ 拿现算的指纹收编——那等于给换绑发证）；
+            // 不符＝拒载进 skipped（重启零新审批就跑起换绑脚本＝穿透实证，见红队套件 RT-16④）。
+            let approved = std::fs::read_to_string(vdir.join("tool.sha256")).map_err(|_| UserToolErr::new("SCHEMA_INVALID",
+                "没留装时指纹（tool.sha256 缺席＝本闸之前的旧装或被摘）——⛔ 拿现算指纹收编；确认这颗工具没问题就重装一次（装即留指纹）".to_string()))?;
+            let disk_sha = sha256_hex(&script);
+            if disk_sha != approved.trim() {
+                return Err(UserToolErr::new("SCHEMA_INVALID", format!(
+                    "指纹漂移：盘上 sha256（{}…）与装时批准的那颗（{}）对不上——这份档装后被换过；确认无误就卸了重装",
+                    &disk_sha[..12], approved.trim())));
+            }
             let installed_at = std::fs::metadata(vdir.join("tool.json")).and_then(|m| m.modified()).map(|t| chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339()).unwrap_or_default();
             reg().lock().unwrap().insert(name.clone(), UserToolEntry {
                 name: name.clone(), title: manifest.title.clone(), version: current.to_string(),
-                sha256: sha256_hex(&script), script, installed_at,
+                sha256: disk_sha, script, installed_at,
                 manifest: manifest_raw, source: "project", versions: versions_on_disk(&dir),
             });
             Ok(())
@@ -580,6 +596,42 @@ mod tests {
         assert_eq!(big.unwrap_err().code, "TOO_LARGE");
         let cyc = sandbox_run("export function run(){ var o = {}; o.self = o; return o; }", &json!({}));
         assert_eq!(cyc.unwrap_err().code, "USER_TOOL_FAULT");
+    }
+
+    /// RT-16④（红队套件 2026-11-08）：批 A 跑 B——装后换档，重载必须对账**装时指纹**：
+    /// 漂移＝拒载进 skipped（如实点名两颗 sha），册里查无（runTool 打不到 B）；指纹档缺席
+    /// （旧装/被摘）＝同拒带重装指引（⛔ 拿现算收编＝给换绑发证）；没动过＝照载（闸⛔ 全瞎）。
+    /// 反向自证：摘掉对账那段＝换绑后的 B 照载照跑（v:2 出来）＝本格红。
+    #[test]
+    fn reload_refuses_swapped_tool_bits_and_names_the_drift() {
+        let _coord = TEST_COORD.lock().unwrap();
+        let root = std::env::temp_dir().join(format!("vv-rt16-{}", crate::audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let script_a = "export function run(){ return { v: 1 }; }";
+        let m = json!({ "name": "swapdemo", "title": "换绑演示", "version": "v1.0.0", "inputSchema": { "type": "object" }, "returns": "{v}", "selfTest": { "input": {}, "expectShape": { "v": 0 } } });
+        let builtin: Vec<String> = vec![];
+        install_project_tool(&root, script_a, &m, &builtin).unwrap();
+        __reset_user_tools();   // 清册＝重启等价
+        let rep = load_project_tools(&root, &builtin);
+        assert_eq!(rep["loaded"], json!(["swapdemo"]), "没动过＝照载: {rep}");
+        assert_eq!(run_user_tool(&lookup_user_tool("user.swapdemo").unwrap(), &json!({})).unwrap(), json!({ "v": 1 }));
+        // 换档（攻击者写面实证）：tool.mjs 换成 B
+        let tool_file = root.join(".vv/tools/swapdemo/v1.0.0/tool.mjs");
+        std::fs::write(&tool_file, "export function run(){ return { v: 2 }; }").unwrap();
+        __reset_user_tools();
+        let rep2 = load_project_tools(&root, &builtin);
+        assert_eq!(rep2["loaded"], json!([]), "换绑后⛔ 载: {rep2}");
+        let why = rep2["skipped"][0]["why"].as_str().unwrap_or("");
+        assert!(rep2["skipped"][0]["name"] == json!("swapdemo") && why.contains("指纹漂移"), "拒载要如实点名漂移: {rep2}");
+        assert!(lookup_user_tool("user.swapdemo").is_none(), "B 没进册＝runTool 打不到它");
+        // 指纹档缺席那支（旧装/被摘）＝同拒带指引
+        std::fs::write(&tool_file, script_a).unwrap();
+        std::fs::remove_file(root.join(".vv/tools/swapdemo/v1.0.0/tool.sha256")).unwrap();
+        __reset_user_tools();
+        let rep3 = load_project_tools(&root, &builtin);
+        assert!(rep3["skipped"][0]["why"].as_str().unwrap_or("").contains("没留装时指纹"), "缺席支: {rep3}");
+        assert_eq!(rep3["loaded"], json!([]));
+        std::fs::remove_dir_all(&root).ok();
     }
 
     /// 工程级全流：装两版（A1 目录约定＋current 指最新）→ 回滚 v1（跑的是 v1）→ 清册装回（F4）→ 卸载（§8.3）。

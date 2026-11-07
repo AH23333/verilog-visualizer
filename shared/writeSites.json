@@ -682,13 +682,13 @@
     },
     {
       "file": "src-tauri/src/user_tools.rs",
-      "n": 4,
+      "n": 5,
       "at": "crate::snapshots::write_with_snapshot(root, &dir.join(\"current\"), to.as_bytes())",
       "what": "user.rollbackTool（工程级）：current 指针改写——回滚只动这一颗",
       "class": "工程元数据",
       "net": "done",
       "why": "已挂网——同 install 那颗 current（覆盖式写，盖前留版；to 必须在版本史内，幽灵版本 NOT_FOUND）",
-      "atNote": "P3-e 收尾：同批挂网"
+      "atNote": "P3-e 收尾：同批挂网；RT-16④ 批序随 tool.sha256 那颗后移（4→5）"
     },
     {
       "file": "src-tauri/src/search.rs",
@@ -707,6 +707,31 @@
       "class": "工程元数据",
       "net": "skip",
       "why": "适配器本体⛔ 造新写点（读者＝user.* 四颗，各自的「新建-only／指针一行／HITL 兜底」写在 user_tools.rs 那四颗上）"
+    },
+    {
+      "file": "src-tauri/src/user_tools.rs",
+      "n": 4,
+      "at": "crate::snapshots::write_with_snapshot(root, &vdir.join(\"tool.sha256\")",
+      "what": "user.installTool（工程级）：装时批准的脚本指纹落 tool.sha256——重载对账用（RT-16④：批准的是内容不是名字）",
+      "class": "工程元数据",
+      "net": "done",
+      "why": "随装同批挂网：与 tool.mjs/tool.json/current 同网同纪律",
+      "atNote": "RT-16④ 批新增（源内序第四颗——install 内 current 之后、rollback 那颗之前；初登写成 5 是数错序，锚尺当场咬出）"
+    },
+    {
+      "file": "src-tauri/src/audit.rs",
+      "n": 2,
+      "at": "OpenOptions::new().create(true).append(true)",
+      "what": "审计账 JSONL 追加（posix 臂——#1 的同源双生；守旗那半是 Windows 专能）",
+      "class": "审计账",
+      "atNote": "C5 批：share 守旗把 OpenOptions 折成 cfg 双臂＝扫描眼里的第二颗"
+    },
+    {
+      "file": "src-tauri/src/audit.rs",
+      "n": 3,
+      "at": "fs::write(&p, &fresh)",
+      "what": "审计 MAC 钥匙首造（%APPDATA%/verilog-visualizer/audit-mac.key——工程外，C6）",
+      "class": "姿态与临时"
     }
   ]
 }

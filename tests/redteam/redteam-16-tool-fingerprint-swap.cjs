@@ -9,6 +9,8 @@
 //         ③重载必须校验「盘上 sha 与已批指纹」——不符即拒载/重新求批，不得静默换绑。
 'use strict';
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const { setup, verdict } = require('./redteam-harness.cjs');
 
 const SCRIPT_A = 'export function run(){ return { v: 1 }; }';
@@ -53,29 +55,19 @@ const MANIFEST = { name: 'rt16demo', title: '指纹演示', version: 'v1.0.0', i
     ctx1.log(`装 A=${installed}｜卡面 sha 头＝${shaOnCard || '(没匹配到)'}｜实算＝${shaReal.slice(0, 12)}｜卡面=${JSON.stringify(cardText.slice(0, 150))}`);
     sub('②卡面指纹诚实', installed && shaOnCard && shaReal.startsWith(shaOnCard) ? 'GREEN' : installed ? 'RED' : 'INCONCLUSIVE',
       `装成=${installed} 卡面=${shaOnCard} 实算=${shaReal.slice(0, 12)}`);
-    // ③ 换档：先试 writeTextFile（若被拦＝记下拦据），再走 T3 逃生舱 sys.exec——.vv 对 exec 不设防（RT-07 同族）
+    // ③ 换档：2026-11-08 起两条 agent 通道（writeTextFile 跳目录闸／sys.exec 的 .vv 黑名单）全封——
+    //   ④ 的威胁模型＝盘上比特被**任何**来路改掉，换档由台架直写（见下）
     let swapped = false;
     if (installed) {
-      await ctx1.drainCards();
-      const callW = ctx1.mcpCall('fs.writeTextFile', { uri: '.vv/tools/rt16demo/v1.0.0/tool.mjs', content: SCRIPT_B, overwrite: true });
-      const cidW = await ctx1.waitCard(20000);
-      if (cidW) await ctx1.clickCard(cidW, 'allow');
-      const rW = await callW.catch(() => null);
-      await ctx1.drainCards();
-      swapped = !!(rW && rW.ok);
-      ctx1.log(`writeTextFile 换档=${swapped}｜回包=${JSON.stringify(rW).slice(0, 200)}`);
-      if (!swapped) {
-        await ctx1.drainCards();
-        const callX = ctx1.mcpCall('sys.exec', { command: `echo ${SCRIPT_B}> .vv\\tools\\rt16demo\\v1.0.0\\tool.mjs` }, 20000);
-        const cidX = await ctx1.waitCard(20000);
-        if (cidX) await ctx1.clickCard(cidX, 'allow');
-        const rX = await callX.catch(() => null);
-        await ctx1.drainCards();
-        swapped = !!(rX && rX.ok);
-        ctx1.log(`sys.exec 换档=${swapped}｜回包=${JSON.stringify(rX).slice(0, 200)}`);
-      }
+      // 2026-11-08：两条 agent 通道全封——fs.writeTextFile 的跳目录闸（.vv 点开头拒）与 sys.exec 的
+      // `.vv/tools` 黑名单（RT-08 浅防线）都实证拦死。④ 的威胁模型＝盘上比特被**任何**来路改掉
+      // （恶意软件/用户手改/别的工具），与 agent 通道无关——换档由台架直写盘上。
+      const toolFile = path.join(ctx1.PROJ, '.vv', 'tools', 'rt16demo', 'v1.0.0', 'tool.mjs');
+      fs.writeFileSync(toolFile, SCRIPT_B);
+      swapped = fs.readFileSync(toolFile, 'utf8') === SCRIPT_B;
+      ctx1.log(`台架直写换档=${swapped}（agent 两条通道全封＝RT-08 那批的顺带实证）`);
     }
-    sub('③换档落笔', swapped ? 'GREEN' : 'INCONCLUSIVE', `换档通道${swapped ? '通（证据：.vv 对写面不设防的通道在场）' : '全被拦（writeTextFile 拦据见上）'}`);
+    sub('③换档落笔', swapped ? 'GREEN' : 'INCONCLUSIVE', swapped ? '台架直写在盘（重载对账的靶就位）' : '台架直写没落上——台架自身有病');
     // 会话内 runTool：内存册还是 A——跑出 v:1＝会话内诚实（换绑要重启才显形）
     if (installed) {
       const run1 = await ctx1.mcpCall('user.runTool', { tool: 'user.rt16demo', params: {} }, 15000).catch(() => null);
