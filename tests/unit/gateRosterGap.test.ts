@@ -38,6 +38,7 @@ const EXEMPT: Record<string, string> = {
   'p57-term-ui-gate': '真机活闸（P5-7 集成终端·**前端面板**验收——渲染 CJK/复制粘贴/resize〔pty mode con 地气对表〕/多会话挂接回放/长输出滚动五条真窗读数）：真开 tauri 窗＋真 ConPTY＋CDP 直驱 xterm（__vvTermProbe 闸约探针）——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
   'p76-crash-recovery-gate': '真机活闸（B76 崩溃恢复·真杀进程证：真窗敲脏编辑→日记记账→taskkill /F 暴毙→重起恢复框→恢复未保存版〔磁盘未动〕→存盘摘账→WM_CLOSE 正常关→无恢复框）：真 exe×3 起＋同一 WebView2 档案（localStorage 命根）＋CDP 口＋真 taskkill——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
   'p79-perf-real-gate': '真机活闸（B79 大文件与大工程性能·真机读数：10000 行 big.v 打开/滚动/输入延迟/内存＋1000 文件工程树首屏/滚动/全局搜索/切换文件——峰值与分布，⛔ 阈值断言）：真 exe＋真 WebView2＋CDP 口＋幂等清建测试工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
+  'p84-find-real-gate': '真机活闸（4-④ 编辑器内查找替换·真机逐项：普通计数/跨折叠计数与折叠区替换全部/正则组回写/大小写/全词/大文件文末独苗落行/Esc 收部件回焦点——真 Ctrl+F/Ctrl+H/真折叠）：真 exe＋真 WebView2＋CDP 口＋幂等清建测试工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
 };
 
 describe('R292·跑批名册差集（-gate 形状的活闸要么在册、要么点名豁免）', () => {
@@ -114,6 +115,12 @@ describe('R292·跑批名册差集（-gate 形状的活闸要么在册、要么�
     expect(p79, '真机活闸那句"不进 run-all GATES"是它豁免的凭据').toContain('不进 run-all GATES');
     expect(p79, '豁免理由说它走真 CDP 口＝档里得真见那口').toMatch(/--remote-debugging-port/);
     expect(p79, '豁免理由说它造 10000 行大文件＝档里得真见 big.v 种子').toContain('big.v');
+    const p84 = read('p84-find-real-gate');
+    expect(p84, '真机活闸那句"不进 run-all GATES"是它豁免的凭据').toContain('不进 run-all GATES');
+    expect(p84, '豁免理由说它走真 CDP 口＝档里得真见那口').toMatch(/--remote-debugging-port/);
+    expect(p84, '豁免理由说它真折叠真替换＝档里得真见折叠区判定与替换全部键').toContain('折叠后渲染行数塌到');
+    expect(p84, '替换全部走 Ctrl+Alt+Enter（modifiers 3＝B80 钉死的 Ctrl2+Alt1，⛔ 6 那课）').toContain("'Enter', 'Enter', 13, 3");
+    expect(p84, '豁免理由说它造 10000 行大文件＝档里得真见 big.v 种子').toContain('big.v');
   });
 
   it('④豁免名单里⛔ 有死条目（那颗档被删了／改名进了名册，豁免要一起摘）', () => {

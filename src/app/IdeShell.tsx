@@ -268,6 +268,11 @@ const loadMonaco = (): Promise<MonacoNs> => (monacoOnce ??= (async () => {
   //  正则·大小写·全词三开关／选区内替换／替换组 $1——Monaco 原生件，⛔ 自己造脸）。
   // @ts-expect-error -- Monaco contrib 深层件无类型声明（上游类型面只出到 editor.api——副作用装载，不用其导出）
   await import('monaco-editor/editor/contrib/find/browser/findController.js');
+  // P84：折叠部件（B80 同族病——folding 也是 contrib 件：editor.api.js 不带它 ⇒ Ctrl+Shift+[／
+  //  Ctrl+K Ctrl+0／gutter 箭头三路全哑〔真机三连实证〕。引入即注册：FoldingController＋
+  //  fold/unfold/foldAll 族＋缩进兜底区〔无 provider 语言的模块区〕。
+  // @ts-expect-error -- 同上（深层件无类型声明——副作用装载）
+  await import('monaco-editor/editor/contrib/folding/browser/folding.js');
   // 批次 A-1：双主题值表住 themeTokens.ts（与壳层 CSS 令牌同源——⛔ 此处再手写一套色值）。
   // B74：第三套 hcDark 同点注册（覆写层值表也在 themeTokens）。
   monaco.editor.defineTheme('vv-dark', monacoThemeData('dark'));

@@ -20,11 +20,25 @@ describe('B80 ①：装配钉（findController 进 Monaco 装载链）', () => {
     expect(sh).toMatch(/\n\s*await import\('monaco-editor\/editor\/contrib\/find\/browser\/findController\.js'\);/);
     expect(sh).toContain('B80');
   });
+  it('P84：loadMonaco 显式引入 folding（B80 同族病——editor.api.js 不带 folding ⇒ 三路全哑〔真机三连实证〕）', () => {
+    const sh = readFile('src/app/IdeShell.tsx');
+    // 行首裸 import 形（⛔ 注释影）；折叠面 2026-11-08 真机体检：Ctrl+Shift+[／Ctrl+K Ctrl+0／
+    // gutter 箭头在没这颗 import 时全灭（margin 零箭头、零折叠区）。
+    expect(sh).toMatch(/\n\s*await import\('monaco-editor\/editor\/contrib\/folding\/browser\/folding\.js'\);/);
+    expect(sh).toContain('P84');
+  });
   it('壳层键位表不吞 Ctrl+F/Ctrl+H（编辑器内查找的键不被全局命令抢走）', () => {
     const defs = readFile('src/app/commands/definitions.ts');
     for (const bad of ["'Mod+F'", "'Mod+H'", "'Ctrl+F'", "'Ctrl+H'"]) {
       expect(defs.includes(bad), `键位 ${bad} 被壳层注册＝编辑器内查找被抢`).toBe(false);
     }
+  });
+  it('P84：folding.js 原生面在册（引入即活的依据——FoldingController＋Fold 动作族自注册）', () => {
+    const folding = readFile('node_modules/monaco-editor/esm/vs/editor/contrib/folding/browser/folding.js');
+    expect(folding).toContain('class FoldingController extends Disposable');
+    expect(folding).toContain('class FoldAction extends FoldingAction');
+    expect(folding).toContain('class UnfoldAction extends FoldingAction');
+    expect(folding).toContain('registerInstantiatedEditorAction');
   });
 });
 
