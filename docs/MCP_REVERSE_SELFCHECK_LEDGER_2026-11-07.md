@@ -760,4 +760,36 @@ sidecar 主循环——逐 `void`／`.then` 无 `.catch` 尾核「这颗 reject 
   catch 臂自身若连 stdout 都写不动（Rust 已死）＝进程该死（killTree 语义同向），在案。
 - toolRegistry.ts:380 showInformationMessage 裸 void——宿主 API 实践上⛔ reject，在案。
 
+## §二十七 层次树两颗真病真修（2026-11-08 第二批 T4，前端线复核移交）
+
+**病① `ext u0/u1` 只出一行**：类型级 `parseVerilogInstances` 的 `!instances.includes(mod)` 按**类型**去重，
+把「实例清单」压成「类型清单」；层次树（与 compile.hierarchy 工具）拿它当实例行＝冒充。
+**病② `counter counter()` 撞名被误杀**：类型级的 m[2] 滤臂（实例名 ∈ 本文件已定义模块 ⇒ 跳过）是
+「滤声明形」的错位代理——撞名例化是**合法实例**，被株连杀掉（夹具里那条「sub sub 被挡」钉的就是这颗病本身，
+对依赖闭包消费面无害、对显示面是病）。
+
+**修（一件一提交）**：
+- `shared/verilogParseLite.ts` 新增 **`parseVerilogInstanceRows`**（实例级新函数，⛔ 复用类型级结果）：
+  每颗例化一行 `{name,type,line}`；滤臂＝**声明形状精确判**——原语表 ∪ function/task/endfunction/endtask
+  （⛔ 株连实例名；module 头由原语表收；lite 原语表是共享面，为它加词动全族判据故函数/task 词自立小表）。
+  类型级三颗照旧（消费面＝依赖闭包：撞名例化在「类型定义在同文件」时被滤＝闭包无害，分治⛔ 互相迁就）。
+- `extension/src/trees.ts`：`hierInstancesOf` 走实例级（label＝实例名、`mod`＝类型、`line`＝例化自己的行、
+  desc＝「类型 · 定义文件」）；环守卫照旧按**类型**链；跳转第二参改喂 `mod`（实例名喂进去找不到 module 头）。
+- `extension/src/toolsDomain.ts` compile.hierarchy：`instance`＝实例名（旧形塞类型＝实例栏冒充）、
+  `module`＝类型、`line`＝那颗例化自己的行（旧形按类型查首现行＝同类型第二颗张冠李戴）。
+
+**钉与反向自证**：parseLite 新 describe 五格（u0/u1 两行＋逐颗行号／counter counter() 照收／function/task
+声明⛔ 记例化＝类型级今天的活假阳性族／参数化·数组·多行·generate 族／字符串掩码与 defparam 不算）——
+断言写法自带对照证人（类型级同输入压一行）；extensionHost 389 格升级到实例级＋两复现形（dup.v/collide.v）、
+4984 一致性格改「树 label ⫾ 工具 instance」。反向自证实录：摘实现层三档（trees/toolsDomain/verilogParseLite）
+⇒ parseLite 5/6 红＋extensionHost 389 格红；复原 ⇒ parseLite 6/6＋extensionHost 276/276＋contractReturns/
+contractSchemas 全绿；tsc 我档零红。
+
+**移交裁决（Rust 线，⛔ 越域改）**：桌面 `compile.hierarchy` 镜像（mcpserver.rs:3304 `compile_hierarchy_json`
+＋ protocol.rs:2604 `parse_verilog_instances_with_lines`）**同两颗病在身**——instance 栏塞类型、line 按类型
+查首现行、m[2] 株连滤杀撞名例化。接口约定：镜像 `parseVerilogInstanceRows`（实例级 {name,type,line}，
+声明形状精确判），nodes 三栏语义对齐扩展壳（instance=实例名／module=类型／line=那颗例化自己的行）；
+protocol.rs 的类型级函数照旧（闭包消费面无害）。差别面现有罩：returns 形状两壳同（字段名未变），
+语义分岔暂无成对尺——桌面镜像落地后建议补一颗两壳同夹具（hierarchy fixtures）。
+
 
