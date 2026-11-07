@@ -918,6 +918,20 @@
 }
 .vv-bp-log-link:hover { color: var(--ide-link-hover, #7cc4ff); }
 
+/* ── P5-7：集成终端（底面板第三 tab——宿主即终端体；门脸＝锁图标＋说明＋动作行） ── */
+.vv-bp-terminal-body { padding: 0; overflow: hidden; }
+.vv-term { position: relative; display: flex; flex-direction: column; height: 100%; }
+.vv-term-bar { position: absolute; top: 2px; right: 8px; z-index: 2; display: flex; gap: 4px; }
+.vv-term-host { flex: 1; min-height: 0; padding: 4px 0 4px 8px; }
+.vv-term-host .xterm { height: 100%; }
+.vv-term-gate {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; padding: 0 32px; text-align: center; color: var(--ide-chrome-muted);
+  background: var(--ide-panel-bg, rgba(30, 30, 30, 0.92)); font-size: 12px; line-height: 1.6;
+}
+.vv-term-gate .codicon { font-size: 22px; }
+.vv-term-gate-actions { display: flex; gap: 8px; }
+
 /* ── B40：问题行复制钮（hover 显——B30 复制钮同形；margin-left:auto 把钮推到行尾） ── */
 .vv-bp-row-copy { margin-left: auto; flex: none; display: inline-flex; align-items: center; padding: 1px 3px; background: transparent; border: none; border-radius: 3px; color: var(--ide-chrome-muted); cursor: pointer; opacity: 0; }
 .vv-bp-row:hover .vv-bp-row-copy, .vv-bp-row-copy:focus-visible { opacity: 1; }

@@ -43,6 +43,8 @@ export interface CommandContext {
   toggleSide(): void;
   toggleAux(): void;
   togglePanel(): void;
+  /** P5-7：workbench.toggleTerminal〔Ctrl+`〕——开底面板切终端 tab／已是＝翻面。 */
+  toggleTerminal(): void;
   /** 批次 C1：view.search——收起/切到搜索档（活动栏同一颗的键盘路）。 */
   toggleSearchView(): void;
   /** 批次 C1：search.focus〔Ctrl+Shift+F〕——开搜索档并把光标拉回输入框。 */

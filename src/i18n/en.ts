@@ -1093,6 +1093,16 @@ export const EN: Record<string, string> = {
   '全部清除': 'Clear All',
   '没有通知。': 'No notifications.',
 
+  // ===== P5-7：集成终端 =====
+  '终端': 'Terminal',
+  '切换终端': 'Toggle Terminal',
+  '回收终端': 'Kill Terminal',
+  '重开终端': 'Restart Terminal',
+  '打开 .vscode/settings.json': 'Open .vscode/settings.json',
+  '终端默认关——shell 是任意进程执行面，这门要人亲手开。在工程设置里把 verilogViz.terminal.enabled 设为 true 再重试。': 'The terminal is off by default — a shell is an arbitrary-process execution surface, so this door must be opened by hand. Set verilogViz.terminal.enabled to true in the project settings, then retry.',
+  '终端起不来：': 'The terminal failed to start: ',
+  '[进程已退出（退出码 {code}）]': '[Process exited (exit code {code})]',
+
   // ===== UI 拉齐批 B7b：编辑器命令族（自动换行/缩略图/字体缩放） =====
   '切换自动换行': 'Toggle Word Wrap',
   '清空输出': 'Clear Output',

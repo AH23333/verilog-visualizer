@@ -25,6 +25,8 @@
 import { requestIdeOpen } from './ideBus';
 // B55：输出日志链接化算子（⛔ 组件里再写正则）。只吃非命中段（命中归 B23 mark——重叠让路照实注）。
 import { linkifyOutput } from './outputLinks';
+// P5-7：终端 tab 本体（xterm 面板——会话/事件/门脸都住它，⛔ 本组件里再开桥）。
+import TerminalPanel from './TerminalPanel';
 import { snapshotConfigProblems, subscribeConfigProblems, type ConfigProblemRow } from './configProblems';   // R417·源②：配置档告警活账
 // B14：问题面板视图层真源（统一行形/过滤/分组/过滤态 store——⛔ 本组件里再养第二份判据）。
 import {
@@ -65,11 +67,13 @@ export const narrowProblems = (raw: unknown[]): PanelProblem[] => {
   return out;
 };
 
+export type BottomPanelTab = 'problems' | 'output' | 'terminal';
+
 export default function BottomPanel({ tab, onTabChange, maximized = false, onMaximize, onClose }: {
   /** B2a：tab 受控上提 IdeShell（状态栏问题计数点击＝开面板切问题 tab——tab 态存壳本地＝
    *  外面叫它切它够不着；只提态不改 DOM，a11y 三件套原样）。 */
-  tab: 'problems' | 'output';
-  onTabChange: (tab: 'problems' | 'output') => void;
+  tab: BottomPanelTab;
+  onTabChange: (tab: BottomPanelTab) => void;
   /** B8b：最大化态（图标分流——父件给才画钮；⛔ 自养一颗）。 */
   maximized?: boolean;
   /** B8b：最大化/还原钮（父件给才画——VS Code 面板头 chevron）。 */
@@ -81,12 +85,14 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
   const [err, setErr] = useState<string | null>(null);
   // R417·源②：配置档告警活账——挂载初值＝snapshot（面板收着的那阵子账在模块层活着）。
   const [cfgRows, setCfgRows] = useState<ConfigProblemRow[]>(() => snapshotConfigProblems());
-  // 批次③ a11y：tab 间 ←→ 切换并移焦（VS Code 面板 tab 同款——两颗钮互为环绕对面）。
-  const tabRefs = useRef<Record<'problems' | 'output', HTMLButtonElement | null>>({ problems: null, output: null });
+  // 批次③ a11y：tab 间 ←→ 切换并移焦（VS Code 面板 tab 同款——三颗钮环序环绕）。
+  const TAB_ORDER = ['problems', 'output', 'terminal'] as const;   // P5-7：终端第三 tab
+  const tabRefs = useRef<Record<BottomPanelTab, HTMLButtonElement | null>>({ problems: null, output: null, terminal: null });
   const onTabKey = (e: RKeyboardEvent): void => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
-    const next = tab === 'problems' ? 'output' : 'problems';
+    const at = TAB_ORDER.indexOf(tab);
+    const next = TAB_ORDER[(at + (e.key === 'ArrowRight' ? 1 : TAB_ORDER.length - 1)) % TAB_ORDER.length];
     onTabChange(next);
     tabRefs.current[next]?.focus();
   };
@@ -179,6 +185,13 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
             role="tab" id="vv-bp-tab-output" aria-selected={tab === 'output'} aria-controls="vv-bp-body"
             data-workbench-panel-tab="output" onClick={() => onTabChange('output')} onKeyDown={onTabKey}>
             {t('输出')}
+          </button>
+          {/* P5-7：终端第三 tab（VS Code 面板横排末颗）。 */}
+          <button className={'vv-bp-tab' + (tab === 'terminal' ? ' vv-bp-tab-active' : '')}
+            ref={(el) => { tabRefs.current.terminal = el; }}
+            role="tab" id="vv-bp-tab-terminal" aria-selected={tab === 'terminal'} aria-controls="vv-bp-terminal-body"
+            data-workbench-panel-tab="terminal" onClick={() => onTabChange('terminal')} onKeyDown={onTabKey}>
+            {t('终端')}
           </button>
         </div>
         <div className="vv-bp-actions">
@@ -395,6 +408,13 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
           )}
         </div>
       )}
+      {/* P5-7：终端体＝**keep-mounted**（hidden 切隐——xterm DOM/卷轴/会话脸留住〔切走重放＝
+          白闪＋滚位丢〕；问题/输出两体照条件渲染旧章）。visible 下行＝回来那拍补 fit/resize。 */}
+      <div className="vv-bp-body vv-bp-terminal-body" role="tabpanel" id="vv-bp-terminal-body"
+        aria-labelledby="vv-bp-tab-terminal" hidden={tab !== 'terminal'}
+        data-workbench-terminal-body>
+        <TerminalPanel visible={tab === 'terminal'} />
+      </div>
     </div>
   );
 }

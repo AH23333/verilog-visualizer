@@ -99,6 +99,15 @@ export const IDE_COMMANDS: CommandDef[] = [
     menu: { group: 'view', order: 30 },
     run: (ctx) => ctx.togglePanel(),
   },
+  // ── P5-7：切换终端（VS Code Ctrl+` 同款——已是终端 tab＝翻面收面板；global〔Monaco 不绑 `〕）──
+  {
+    id: 'workbench.toggleTerminal',
+    title: () => t('切换终端'),
+    category: () => t('视图'),
+    keybinding: { base: 'Mod+`' },
+    menu: { group: 'view', order: 31 },
+    run: (ctx) => ctx.toggleTerminal(),
+  },
   {
     id: 'editor.close',
     title: () => t('关闭当前编辑器'),

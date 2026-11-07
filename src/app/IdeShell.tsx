@@ -108,7 +108,7 @@ import Home from './Home';
 // runtime 桥/事件翻译/审批状态行都住 AIPanel.tsx，本文件保持瘦）。
 import AIPanel from './AIPanel';
 // R382／#202：底面板本体（问题/输出两 tab——数据链/刷新三触发/分工 why 都在那颗文件头注）。
-import BottomPanel from './BottomPanel';
+import BottomPanel, { type BottomPanelTab } from './BottomPanel';
 // R385／#202：编辑器 tab 交互（中键关闭＋tab 右键菜单四项）——委托与菜单组装住 TabMenu.tsx，
 // 本壳只递 dockview api＋.ide-editor-main 容器 ref（ExplorerOps 同款「主人持触发」分工）。
 import TabMenu from './TabMenu';
@@ -1225,9 +1225,15 @@ export default function IdeShell() {
   const [panelOpen, setPanelOpen] = useState(true);
   const [panelHeight, setPanelHeight] = useState(200);
   // B2a：底面板 tab 受控上提（状态栏问题计数点击＝开面板切问题 tab；BottomPanel 只收 props）。
-  const [panelTab, setPanelTab] = useState<'problems' | 'output'>('problems');
+  const [panelTab, setPanelTab] = useState<BottomPanelTab>('problems');
   /** B2a：状态栏问题计数点击——开底面板＋切问题 tab（VS Code 点 X/Y 同款）。 */
   const openProblemsPanel = () => { setPanelOpen(true); setPanelTab('problems'); };
+  /** P5-7：Ctrl+` 开底面板＋切终端 tab（VS Code toggleTerminal 同款——已是终端 tab＝面板翻面〔VS Code 同款 toggle〕）。 */
+  const toggleTerminalPanel = () => {
+    if (panelOpen && panelTab === 'terminal') { setPanelOpen(false); return; }
+    setPanelOpen(true);
+    setPanelTab('terminal');
+  };
   // B8b：面板最大化（VS Code chevron 形——最大化＝吃满 PANEL_MAX，再按还原用户拖过的高；
   //  还原前的高度记 ref（⛔ state 第二颗——它不驱动渲染只驱动下次 set）。
   const panelPreMax = useRef(0);
@@ -1657,6 +1663,8 @@ export default function IdeShell() {
     toggleSide: () => setSideOpen((v) => !v),
     toggleAux,
     togglePanel: () => setPanelOpen((v) => !v),
+    // P5-7：workbench.toggleTerminal〔Ctrl+`〕——开面板切终端 tab／已是＝翻面。
+    toggleTerminal: toggleTerminalPanel,
     // 批次 C1：搜索视图两路（view.search 走 toggle＝收起/切档；search.focus 走 open＝开＋聚焦）。
     toggleSearchView,
     openSearchView,
