@@ -33,7 +33,8 @@ import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoic
 // 活动格订阅记 id；台账本体住 workbenchFocus.ts，⛔ React state 第二颗）。
 import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus, quickOutlineInFocus, runActionInFocus, subscribeFocus, currentFocusDocument } from './workbenchFocus';
 // UI 拉齐批 B1：状态栏读数件簇（Ln/Col——本壳只摆位）＋转到行流程（命令与状态栏共用一颗）。
-import { StatusCursor, StatusProblems, StatusLanguage, StatusTabSize, StatusEol, StatusBell } from './StatusBar';
+import { StatusCursor, StatusProblems, StatusLanguage, StatusTabSize, StatusEol, StatusEncoding, StatusBell } from './StatusBar';
+import { BOM_CHAR, detectEncodingOf } from './fileEncoding';   // B73：BOM 判据唯一主人（⛔ 壳里再写 '\uFEFF' 第二份）
 import { gotoLineInteractive } from './gotoLine';
 // UI 拉齐批 B6a：大纲解析（B18 转到符号的 provider 数据源同一颗——⛔ 第二份正则）。
 import { outlineRowsMemo, activeSymbolIndex } from './outline';
@@ -875,6 +876,23 @@ function SourcePanel(props: IDockviewPanelProps) {
           // Monaco 分型：model.setEOL 吃 EndOfLineSequence（LF=0/CRLF=1——⛔ DefaultEndOfLine，
           //   那颗是 createModel 的建模型，TS 当场拒）。
           m.setEOL(next === 'CRLF' ? monaco.editor.EndOfLineSequence.CRLF : monaco.editor.EndOfLineSequence.LF);
+          notifyFocus();
+        },
+        // B73：编码两臂（BOM＝正文首字符，**正文即真源**——⛔ 另养 per-panel 状态第二颗真源〔父会话
+        //  第二件「别造假读数」：探测面只有 BOM，档只有两档，why 见 fileEncoding 头注〕）。
+        //  切换＝一次真编辑（插/删首字符——标脏/可 Ctrl+Z 撤销/保存链与外部对账链自然接手，
+        //  「保存时生效」由此免费成立）；applyEdits 是标准编辑路径（进 undo 栈）。
+        encoding: () => {
+          const m = ed?.getModel();
+          if (!m) return null;
+          return detectEncodingOf(m.getLineContent(1));
+        },
+        setEncoding: (next) => {
+          const m = ed?.getModel();
+          if (!m) return;
+          const has = detectEncodingOf(m.getLineContent(1)) === 'utf-8-bom';
+          if (next === 'utf-8-bom' && !has) m.applyEdits([{ range: new monaco.Range(1, 1, 1, 1), text: BOM_CHAR }]);
+          else if (next === 'utf-8' && has) m.applyEdits([{ range: new monaco.Range(1, 1, 1, 2), text: '' }]);
           notifyFocus();
         },
         // B18：转到符号执行臂（palette 来路先回焦再 trigger——quickOutline 是 Monaco 内建命令）。
@@ -2674,8 +2692,9 @@ export default function IdeShell() {
         <div className="ide-status-right">
           {/* B1：Ln/Col 光标读数（点击＝转到行，VS Code 右簇首颗）——件簇住 StatusBar.tsx。 */}
           <StatusCursor />
-          {/* B2c：缩进宽度（VS Code「Spaces: 4」位）；B17：行尾序列（「LF/CRLF」位）；B2b：语言模式（右簇末颗）。 */}
+          {/* B2c：缩进宽度（VS Code「Spaces: 4」位）；B73：文件编码（「UTF-8」位）；B17：行尾序列（「LF/CRLF」位）；B2b：语言模式（右簇末颗）。 */}
           <StatusTabSize />
+          <StatusEncoding />
           <StatusEol />
           <StatusLanguage />
           {/* 批次⑪-a 真实性复核（改判 R368 的「念列出数」口径）：状态栏念宿主 total——帽前真颗数、

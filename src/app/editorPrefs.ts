@@ -12,14 +12,17 @@
  *     切换作用于当前编辑器，新格铺这颗缺省。读档失败/脏值＝null 照实缺席（⛔ 编默认）。
  */
 import { t } from '../i18n';
-import { showPick, type QuickPickItem } from './quickInput/quickInputService';
+import { showPick, showConfirm, type QuickPickItem } from './quickInput/quickInputService';
 import { showNotice } from './noticeService';
 import {
   currentFocus, currentFocusLanguage, setFocusLanguage,
   currentFocusTabSize, setFocusTabSize,
   currentFocusEol, setFocusEol,
   currentFocusInsertSpaces, setFocusInsertSpaces,
+  currentFocusEncoding, setFocusEncoding,
 } from './workbenchFocus';
+// B73：编码域（档型/念法/探测判据——⛔ 本文件再写一份）。
+import { encodingLabel, type FileEncoding } from './fileEncoding';
 
 // ── 语言模式 ────────────────────────────────────────────────────────────────
 
@@ -127,7 +130,8 @@ export async function pickTabSizeInteractive(): Promise<void> {
 
 /** 行尾快选（VS Code 状态栏 EOL 那颗——「Select End of Line Sequence」）。
  *  ⚠ ⛔ 记档：EOL 是**文档属性**不是用户偏好（VS Code 同款——切它＝全文档行尾统一＝一次真编辑，
- *    标脏由 model 版本号链自然接住）；候选恒两颗（选回原档＝no-op 但照走 setEOL 也无害——同档 set 是幂等写）。 */
+ *    标脏由 model 版本号链自然接住）；候选恒两颗（选回原档＝no-op 但照走 setEOL 也无害——同档 set 是幂等写）。
+ *  B73：写前提示（父会话第二件——「这会改写整个文件」说破再动；取消＝一颗不动）。 */
 export async function pickEolInteractive(): Promise<void> {
   if (!currentFocus()) {
     showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
@@ -143,7 +147,45 @@ export async function pickEolInteractive(): Promise<void> {
   const sel = await showPick({ title: t('选择行尾序列'), placeHolder: t('行尾序列'), items });
   if (!sel) return;
   if (sel.id === cur) return;
+  const ok = await showConfirm({
+    title: t('更改行尾序列'),
+    message: t('这会改写整个文件——所有行尾统一为 {eol}，保存时落盘。', { eol: sel.id }),
+    confirmLabel: t('切换'),
+  });
+  if (!ok) return;
   if (!setFocusEol(sel.id as 'LF' | 'CRLF')) {
+    showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
+  }
+}
+
+// ── B73：文件编码（BOM 探针两档——探测面说破见 fileEncoding 头注）──────────────
+
+/** 编码快选（VS Code 状态栏编码那颗的最小正形——两档：UTF-8 / UTF-8 with BOM）。
+ *  ⚠ ⛔ 记档：编码是**文档属性**（同 EOL——切换＝插/删 BOM 的一次真编辑，保存时生效）。
+ *  写前提示同 EOL 那颗（「这会改写整个文件」——父会话第二件点名）。 */
+export async function pickEncodingInteractive(): Promise<void> {
+  if (!currentFocus()) {
+    showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
+    return;
+  }
+  const cur = currentFocusEncoding();
+  const choices: FileEncoding[] = ['utf-8', 'utf-8-bom'];
+  const items: QuickPickItem[] = choices.map((id) => ({
+    id,
+    label: encodingLabel(id),
+    description: id === cur ? t('（当前）') : undefined,
+  }));
+  const sel = await showPick({ title: t('选择文件编码'), placeHolder: t('文件编码（保存时生效）'), items });
+  if (!sel) return;
+  if (sel.id === cur) return;
+  const ok = await showConfirm({
+    title: t('更改文件编码'),
+    message: t('这会改写整个文件——保存时按 {enc} 落盘。', { enc: encodingLabel(sel.id as FileEncoding) }),
+    confirmLabel: t('切换'),
+    danger: true,
+  });
+  if (!ok) return;
+  if (!setFocusEncoding(sel.id as FileEncoding)) {
     showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
   }
 }

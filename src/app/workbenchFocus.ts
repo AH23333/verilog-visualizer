@@ -18,6 +18,7 @@
  * 选区正文帽 2000 字（块⑤ §11.2）：⛔ 全文——全文进 prompt 是 token 洪水；
  * 咬了带 `truncated:true`，sidecar 排版时照实注（⛔ 静默截断冒充完整）。
  */
+import type { FileEncoding } from './fileEncoding';   // B73：编码两臂的档型（判据主人 fileEncoding）
 
 /** 选区正文帽（字符）。 */
 export const FOCUS_SELECTION_CAP = 2000;
@@ -64,6 +65,10 @@ export interface SourceEditorEntry {
   eol?: () => 'LF' | 'CRLF' | null;
   /** B17：切行尾序列（model setEOL＋notifyFocus——全文档行尾统一＝一次真编辑〔VS Code 同款标脏〕）。 */
   setEol?: (eol: 'LF' | 'CRLF') => void;
+  /** B73：现读文件编码（model 首行首字符判 BOM——正文即真源〔判据主人 fileEncoding〕；问不出＝null）。 */
+  encoding?: () => FileEncoding | null;
+  /** B73：切文件编码（插/删 BOM 首字符＝一次真编辑〔标脏/可撤销/保存链自然接手〕＋notifyFocus）。 */
+  setEncoding?: (enc: FileEncoding) => void;
   /** B18：触发 Monaco quickOutline（转到符号——ed.focus()＋trigger 内建命令；palette 来路焦点不在编辑器，先回焦）。 */
   quickOutline?: () => void;
   /** B38：在格内执行 Monaco 内建动作（ed.getAction(id).run()——foldAll/jumpToBracket 那族；
@@ -212,6 +217,20 @@ export function setFocusEol(eol: 'LF' | 'CRLF'): boolean {
   const ed = activeId ? editors.get(activeId) : undefined;
   if (!ed?.setEol) return false;
   ed.setEol(eol);
+  return true;
+}
+
+/** B73：现读活动源码格文件编码（臂缺席 ⇒ null 照实缺席——⛔ 编一档〔父会话第二件〕）。 */
+export function currentFocusEncoding(): FileEncoding | null {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  return ed?.encoding?.() ?? null;
+}
+
+/** B73：切活动源码格文件编码（有臂才动并回 true——⛔ 无声失败）。 */
+export function setFocusEncoding(enc: FileEncoding): boolean {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  if (!ed?.setEncoding) return false;
+  ed.setEncoding(enc);
   return true;
 }
 

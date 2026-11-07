@@ -12,9 +12,10 @@
 import { useEffect, useReducer, useState } from 'react';
 import { t } from '../i18n';
 import { bridgeCompileLogSnapshot, type CompileLogSnapshot } from '../lib/host/desktop';
-import { currentFocusCursor, currentFocusLanguage, currentFocusTabSize, currentFocusInsertSpaces, currentFocusEol, currentFocusSelectionLength, subscribeFocus } from './workbenchFocus';
+import { currentFocusCursor, currentFocusLanguage, currentFocusTabSize, currentFocusInsertSpaces, currentFocusEol, currentFocusEncoding, currentFocusSelectionLength, subscribeFocus } from './workbenchFocus';
 import { gotoLineInteractive } from './gotoLine';
-import { langLabel, pickLanguageInteractive, pickTabSizeInteractive, pickEolInteractive } from './editorPrefs';
+import { langLabel, pickLanguageInteractive, pickTabSizeInteractive, pickEolInteractive, pickEncodingInteractive } from './editorPrefs';
+import { encodingLabel } from './fileEncoding';   // B73：编码念法唯一主人（专名原样⛔ 过 i18n）
 import { snapshotConfigProblems, subscribeConfigProblems } from './configProblems';
 import { narrowProblems } from './BottomPanel';
 import { countProblemsFrom } from './problemsView';   // B67：与面板同一颗折法与计数（⛔ 本地再养一份）
@@ -123,6 +124,22 @@ export function StatusEol() {
       title={t('选择行尾序列')} aria-label={t('选择行尾序列')}
       onClick={() => { void pickEolInteractive(); }}>
       {eol}
+    </button>
+  );
+}
+
+/** B73：文件编码读数（VS Code「UTF-8」位——右簇 EOL 旁边那颗）——点击＝pickEncodingInteractive。
+ *  隐现同 StatusCursor；读数＝model 首行首字符 BOM 判据（⛔ 另养状态——正文即真源）。 */
+export function StatusEncoding() {
+  const [, bump] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => subscribeFocus(bump), []);
+  const enc = currentFocusEncoding();
+  if (!enc) return null;
+  return (
+    <button type="button" className="ide-status-item" data-workbench-status-encoding
+      title={t('选择文件编码')} aria-label={t('选择文件编码')}
+      onClick={() => { void pickEncodingInteractive(); }}>
+      {encodingLabel(enc)}
     </button>
   );
 }

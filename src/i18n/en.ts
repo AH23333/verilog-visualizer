@@ -1265,6 +1265,15 @@ export const EN: Record<string, string> = {
   '选择行尾序列': 'Select End of Line Sequence',
   '行尾序列': 'End of line sequence',
 
+  // ===== UI 拉齐批 B73：状态栏编码项＋EOL/编码写前提示 =====
+  '选择文件编码': 'Select File Encoding',
+  '文件编码（保存时生效）': 'File encoding (applies on save)',
+  '更改文件编码': 'Change File Encoding',
+  '更改行尾序列': 'Change End of Line Sequence',
+  '这会改写整个文件——保存时按 {enc} 落盘。': 'This rewrites the whole file — it will be saved as {enc}.',
+  '这会改写整个文件——所有行尾统一为 {eol}，保存时落盘。': 'This rewrites the whole file — all line endings become {eol} on save.',
+  '切换': 'Switch',
+
   // ===== UI 拉齐批 B18：转到符号 =====
   '转到符号…': 'Go to Symbol…',
   '没有可用的活动源码格。': 'No active source editor available.',
