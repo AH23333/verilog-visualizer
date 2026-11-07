@@ -1869,6 +1869,41 @@
         let _ = std::fs::remove_dir_all(&out_dir);
     }
 
+    /// A2 批（2026-11-08）父链补齐的钉子：目标自己**不在盘上**（写面常态）时沿父链找最深在盘层——
+    /// 「linkdir/deep/e.v」字面全在根里，真落点经 junction 在工程外 ⇒ ask deny＝NOT_APPROVED
+    /// （修前＝字面判工程内直放＝穿透；红队卷宗横切③登记的「写面父链」那扇门）。
+    /// 反向自证：把 arg_uri_scope 的父链 walk 摘掉（退回只判目标自己）＝deny 枪被直放＝本格红。
+    #[cfg(windows)]
+    #[test]
+    fn junction_parent_chain_caught_when_target_not_on_disk() {
+        let root = std::env::temp_dir().join(format!("vv-juncp-{}-{}", std::process::id(), audit::trace_id()));
+        let out_dir = std::env::temp_dir().join(format!("vv-juncp-out-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&out_dir).unwrap();
+        let link = root.join("linkdir");
+        let st = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(&link).arg(&out_dir).status().expect("mklink 起不了");
+        assert!(st.success(), "mklink /J 失败（这台机器连 junction 都不让建＝这格没法真打）");
+        let fire = |args: Value, id: u64, choice: Option<&str>| -> Value {
+            let mut host = FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new(), outside_choice: choice.map(|s| s.to_string()) };
+            serde_json::from_str(&handle_line(&root, &json!({ "id": id, "tool": "fs.createFile", "args": args }).to_string(), &mut host)).unwrap()
+        };
+        // 目标不在盘：dir=linkdir/deep（deep 还没生出来）——deny ⇒ NOT_APPROVED（修前直放穿透）
+        outside_session_clear_for(&root);
+        let deny = fire(json!({ "name": "e.v", "dir": "linkdir/deep" }), 1, Some("deny"));
+        assert_eq!(deny["code"], json!("NOT_APPROVED"), "父链经 junction＝要吃三档卡: {deny}");
+        assert!(!out_dir.join("deep").join("e.v").exists(), "摇头后工程外一颗不动");
+        // session 放行 ⇒ 落点在真目标里＋outsideProject 标着——卡接住＝用户说了算的姿态不变。
+        // （⚠ fs.createFile 对「目录不在盘」另有 NOT_FOUND 专拒＝它吃不了这格；放行腿换 fs.createFolder——
+        //   同一颗 arg_uri_scope 父链判据，目标同样不在盘。）
+        let mut host2 = FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new(), outside_choice: Some("session".to_string()) };
+        let ok: Value = serde_json::from_str(&handle_line(&root, &json!({ "id": 2, "tool": "fs.createFolder", "args": { "dir": "linkdir/deep2", "name": "sub" } }).to_string(), &mut host2)).unwrap();
+        assert_eq!(ok["ok"], json!(true), "{ok}");
+        assert!(out_dir.join("deep2").join("sub").is_dir(), "放行后落在真目标里（字面路径经链接落盘）");
+        assert!(ok["result"]["outsideProject"].is_string(), "工程外标记: {}", ok["result"]);
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&out_dir);
+    }
+
     /// 深度测试·面①（全工具面端到端＋边界三连·名册驱动机械扫射，⛔ 逐颗手写判据）：
     /// 每颗在册工具打三枪——① 正常（desktopReplyFaces 名册的 args/seed）⇒ ok:true；
     /// ② 类型打歪（mcpArgTypes 册第一颗 string 路径塞数字）⇒ BAD_ARGS 且信封 code/message/hint/traceId 齐；

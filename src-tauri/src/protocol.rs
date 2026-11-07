@@ -5867,7 +5867,49 @@ const DELETE_SNAPSHOT_FILES_CAP: usize = 200;
 const DELETE_SNAPSHOT_BYTES_CAP: u64 = 64 * 1024 * 1024;
 // 跳目录名册与"点开头"⛔ 再抄一份——上面 266 行的 SCAN_EXCLUDE_DIRS/is_excluded_dir_name 就是那颗主人（R186 登过册的同款"第二真源"陷阱）。
 
-/// 落一笔正文（五拒＝工程外/跳目录/帽/覆写承认/父目录；R386：射程那道拒撤了——头上那段注释写明
+/// A2（红队 2026-11-07 穿透②）的第二道闸：词法层（`api_rel` 拒 `..`/绝对形）垫不出 **junction/symlink**——
+/// 工程内一颗指向根外的链接，字面路径全在根里，落盘却写到工程外（这批工具的契约就是「工程内」，
+/// 穿透＝静默违约；红队实证：junction ＋ writeTextFile 点头后真落工程外）。
+/// 判法：自目标沿父链找**最深已在盘上的那层**（`symlink_metadata`＝⛔ 跟链接，断链也算在；
+/// 覆写一颗 symlink 档＝目标自己就是那层），canonicalize 成真路径，与根的真路径比前缀；逃出根＝如实拒。
+/// mcpserver 面 `arg_uri_scope` 的 P1-② 半步只罩「目标自己在盘上」的格（删/改名的对象）——
+/// 写面这路的洞在**父链**（目标还没生出来），本闸＝共享落笔层把那半步走完。
+/// ⚠ 查与写之间不防实时换链接的内核级对手（TOCTOU）——挡的是「预置 junction 骗过词法层」那一族。
+/// 反例不拒：根内链接指根内（前缀照过）；根自己就是经链接进来的工程也照过（根同样 canonicalize 后再比）。
+fn refuse_link_escape(root: &Path, path: &Path, label: &str, verb: &str) -> Result<(), String> {
+    let mut cursor: &Path = path;
+    let ancestor = loop {
+        if fs::symlink_metadata(cursor).is_ok() {
+            break cursor;
+        }
+        match cursor.parent() {
+            Some(p) => cursor = p,
+            None => return Ok(()), // 一路到盘符根都不在盘＝没有可比对的层（父目录那道闸另行把守）
+        }
+    };
+    let canon_root = match fs::canonicalize(root) {
+        Ok(c) => c,
+        Err(_) => return Ok(()), // 根自己解不出真路径＝⛔ 在这里发明新拒单（根的合法性归开工程那步）
+    };
+    let canon = fs::canonicalize(ancestor).map_err(|e| errf("BAD_REQUEST", format!(
+        "{label} 没{verb}：{} 这层链接（junction/symlink）的真落点解不出（{e}）——指向的目标不在盘上或不可读，⛔ 替它在工程外落档；先点名那颗链接处理掉",
+        ancestor.display())))?;
+    let norm = |p: &Path| {
+        let s = p.to_string_lossy().replace('\\', "/");
+        s.strip_prefix("//?/").unwrap_or(&s).trim_end_matches('/').to_string()
+    };
+    let (cn, rn) = (norm(&canon), norm(&canon_root));
+    let under = cn.len() > rn.len() && cn[..rn.len()].eq_ignore_ascii_case(&rn) && cn.as_bytes()[rn.len()] == b'/';
+    if !cn.eq_ignore_ascii_case(&rn) && !under {
+        return Err(errf("BAD_REQUEST", format!(
+            "{label} 没{verb}：{} 经链接（junction/symlink）落到工程外——真落点是 {cn}。词法路径看不出这一层，这批工具的契约就是工程内；要在那里写请用操作系统自己的工具明着做（⛔ 经过 agent）",
+            path.display())));
+    }
+    Ok(())
+}
+
+/// 落一笔正文（拒单面＝工程外（词法层）/链接逃逸（真路径层·A2）/跳目录/帽/父目录不在；覆写承认那道
+/// 2026-11-05 方向 A 摘了（留版兜底，下面那段）；R386：射程那道拒也撤了——头上那段注释写明
 /// 域界保护转移给 `readSource`/`listSources` 的域过滤）。rel 必须已过 api_rel。
 pub(crate) fn write_text_at(root: &Path, rel: &str, content: &str, overwrite: bool, label: &str) -> Result<Value, String> {
     let segs: Vec<&str> = rel.split('/').collect();
@@ -5892,6 +5934,7 @@ pub(crate) fn write_text_at(root: &Path, rel: &str, content: &str, overwrite: bo
             return Err(errf("NOT_FOUND", format!("{label} 没写：父目录不在（{}）", parent.display())));
         }
     }
+    refuse_link_escape(root, &path, label, "写")?;
     // R284／#179 尾格：seq 进回包——"这一枪留了第几版"由网本体说，⛔ 让调用方回头看目录猜。
     let snap = crate::snapshots::write_with_snapshot(&root, &path, content.as_bytes()).map_err(|e| errf("HANDLER_ERROR", format!("{label} 写盘失败：{e}"))) ?;
     Ok(json!({ "path": rel, "bytes": bytes.len(), "created": on_disk.is_none(), "replacedBytes": on_disk, "snapshot": snap }))
@@ -6008,6 +6051,7 @@ fn create_file_at(root: &Path, args: Value) -> Result<Value, String> {
                 "createFile 没建：父目录不在（{}）——建夹是 createFolder 的活，⛔ 隐式建夹", parent.display())));
         }
     }
+    refuse_link_escape(root, &path, "createFile", "建")?;
     // 写前快照＝writeTextFile 那颗网：新建本来不存在 ⇒ 网的第②支（没有上一版可留）⇒ 回包 snapshot=null。
     crate::snapshots::write_with_snapshot(root, &path, bytes)
         .map_err(|e| errf("HANDLER_ERROR", format!("createFile 写盘失败：{e}")))?;
@@ -6024,6 +6068,7 @@ fn create_folder_at(root: &Path, args: Value) -> Result<Value, String> {
     let rel = api_rel(raw)?;
     refuse_excluded_dirs(&rel, "createFolder", "建", true)?;
     let path = root.join(&rel);
+    refuse_link_escape(root, &path, "createFolder", "建")?;   // 在幂等早退前面——「linkout 已在」那句 ok 会把链接在逃这件事瞒住
     if path.is_dir() {
         // 幂等那格：ok 而盘上一颗字节不动；`created:false`＝"已在"那句真话（审计行照记，verdict auto）。
         return Ok(json!({ "path": rel, "created": false }));
@@ -6637,6 +6682,7 @@ fn rename_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
     refuse_excluded_dirs(&from, "renamePath", "改", is_dir)?;
     refuse_excluded_dirs(&to, "renamePath", "改", is_dir)?;
     let dst = root.join(&to);
+    refuse_link_escape(root, &dst, "renamePath", "改")?;   // 落点父链有链接＝这颗档被搬到工程外（搬走＝源头也没了，比写更贵）
     if dst.exists() {
         return Err(errf("BAD_REQUEST", format!(
             "renamePath 没改：{to} 已在盘上——⛔ 静默顶替（要顶就先明着删/改那颗）")));
@@ -6956,6 +7002,7 @@ fn copy_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, 
     let src = root.join(&from);
     let src_meta = fs::metadata(&src).map_err(|e| errf("NOT_FOUND", format!("copyPath 没拷：{from} 不在盘上（{e}）")))?;
     let dst = root.join(&to);
+    refuse_link_escape(root, &dst, "copyPath", "拷")?;
     if src_meta.is_dir() {
         // 目录支（R419）：整夹递归拷。to 已在（任何形）＝整单拒——⛔ merge、目录支无 overwrite
         // （VS Code 粘贴同名目录＝拒而不合并；文件支的 overwrite 只管单文件字节盖旧）。
@@ -9311,6 +9358,56 @@ mod write_tests {
         let big = "x".repeat((TEXT_WRITE_CAP + 1) as usize);
         assert!(write_text_at(&root, "big.v", &big, false, "writeTextFile").expect_err("超帽要拒").starts_with("[API_TOO_LARGE]"));
         fs::remove_dir_all(&root).ok();
+    }
+
+    /// A2（红队 2026-11-07 穿透②）回归钉：工程内 junction 指向工程外 ⇒ 共享落笔层五颗
+    /// （writeTextFile/createFile/createFolder/renamePath 落点/copyPath 落点）全拒 BAD_REQUEST，
+    /// 工程外一颗字节不动。修前＝writeTextFile 点头后静默落到工程外（红队真机实证）。
+    /// 反向自证：摘掉五处 `refuse_link_escape` 任一行＝那颗枪全落到 outside/ ＝本格红。
+    /// 对照双枪：根内普通路径照过（闸⛔ 全瞎）；根内链接指**根内**照过（反例不拒）。
+    #[cfg(windows)]
+    #[test]
+    fn link_escape_write_family_all_refused_and_nothing_lands_outside() {
+        let root = std::env::temp_dir().join(format!("vv-link-{}-{}", std::process::id(), trace_id()));
+        let outside = std::env::temp_dir().join(format!("vv-link-out-{}-{}", std::process::id(), trace_id()));
+        fs::create_dir_all(&root).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(root.join("a.v"), "module a; endmodule\n").unwrap();
+        // 起真 junction（mklink /J ⛔ 要管理员——junction 与 symlink 的权限不是一档；
+        // mcpserver 那族 P1-② 钉同一招）
+        let st = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(root.join("linkout")).arg(&outside).status().expect("mklink 起不了");
+        assert!(st.success(), "mklink /J 失败（这台机器连 junction 都不让建＝这格没法真打）");
+        let no_push = |_: &str| {};
+        // ① 写正文（A2 正主——deskLocal 与 MCP fs.writeTextFile 同吃这颗）
+        let e1 = write_text_at(&root, "linkout/wt.v", "module w; endmodule\n", false, "writeTextFile").expect_err("junction 透写要拒");
+        assert!(e1.starts_with("[API_BAD_REQUEST]") && e1.contains("工程外"), "链接逃逸＝BAD_REQUEST 且说人话: {e1}");
+        // ② 建空档
+        let e2 = create_file_at(&root, json!({ "path": "linkout/cf.v" })).expect_err("junction 透建要拒");
+        assert!(e2.starts_with("[API_BAD_REQUEST]"), "{e2}");
+        // ③ 建夹——父链经链接与「链接本体当落点」两格都要拒
+        let e3 = create_folder_at(&root, json!({ "path": "linkout/sub" })).expect_err("junction 下建夹要拒");
+        assert!(e3.starts_with("[API_BAD_REQUEST]"), "{e3}");
+        let e3b = create_folder_at(&root, json!({ "path": "linkout" })).expect_err("链接本体当落点也要拒（幂等早退⛔ 把它瞒成 ok）");
+        assert!(e3b.starts_with("[API_BAD_REQUEST]"), "{e3b}");
+        // ④ 改名落点（搬走＝源头也没了，比写更贵）
+        let e4 = rename_path_at(&root, &no_push, json!({ "from": "a.v", "to": "linkout/a.v" })).expect_err("改名落点经 junction 要拒");
+        assert!(e4.starts_with("[API_BAD_REQUEST]"), "{e4}");
+        // ⑤ 拷贝落点
+        let e5 = copy_path_at(&root, &no_push, json!({ "from": "a.v", "to": "linkout/a.v", "overwrite": false })).expect_err("拷贝落点经 junction 要拒");
+        assert!(e5.starts_with("[API_BAD_REQUEST]"), "{e5}");
+        // 工程外一颗字节不动＋源档还在原处
+        assert_eq!(fs::read_dir(&outside).unwrap().count(), 0, "五枪拒完工程外一颗不动");
+        assert!(root.join("a.v").is_file(), "改名/拷贝被拒后源档原样");
+        // 对照枪①：根内普通路径照过
+        write_text_at(&root, "plain.v", "module p; endmodule\n", false, "writeTextFile").expect("根内普通写要照过");
+        // 对照枪②：根内链接指根内＝照过（反例不拒——root 与落点都 canonicalize 后再比）
+        fs::create_dir_all(root.join("real_dir")).unwrap();
+        let st2 = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(root.join("linkin")).arg(root.join("real_dir")).status().unwrap();
+        assert!(st2.success());
+        write_text_at(&root, "linkin/inner.v", "module i; endmodule\n", false, "writeTextFile").expect("根内链接指根内＝照过");
+        assert!(root.join("real_dir").join("inner.v").is_file(), "真落点在根内那颗真目录里");
+        fs::remove_dir_all(&root).ok();   // junction 本体 remove_dir_all 只摘链接⛔ 跟进去
+        fs::remove_dir_all(&outside).ok();
     }
 
     /// R423（写帽批次欠账①）：doc:edit（画布自动保存）与手动保存**同帽**——帽不是第二套数字

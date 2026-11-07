@@ -1464,23 +1464,45 @@ fn arg_uri_scope(root: &Path, raw: &str) -> Scope {
         (true, cand.clone())
     };
     let mut scope = Scope { disaster: if outside { disaster_dir_of(&cand) } else { None }, abs: cand, outside, rel };
-    // P1-②（junction/symlink 绕过·审查线挖的）：字面分域只认字符串——根内 junction 指向根外时，
-    // 删除/重命名/落笔全按「工程内」直放（⛔ 过三档）。修法（按审查线的口径）：**已在盘上**的目标
-    // 做一次真实路径规范化再判——真路径逃出根 ⇒ 按工程外重折（档位/黑名单重问）；
-    // 目标不在盘上（写面常态）＝保持现判据（⛔ 顺手扩拒单面）。
+    // P1-②（junction/symlink 绕过·审查线挖的）＋A2 批父链补齐（2026-11-08）：字面分域只认字符串——
+    // 根内 junction 指向根外时，删除/重命名/落笔全按「工程内」直放（⛔ 过三档）。判法：自目标沿父链
+    // 找**最深已在盘上的那层**（symlink_metadata＝⛔ 跟链接，断链也算在），canonicalize 成真路径再拼回
+    // 尾巴重判——目标自己在盘＝那层就是它自己（P1-② 原形）；目标不在盘（写面常态，如
+    // 「linkout/deep/x.v」的 deep 还没生出来）＝父链接住。原形只罩已在盘上的目标＝写面从父链垫出去
+    // ＝同一颗洞的另一扇门（红队卷宗横切③登记的「outside 检测按工具面补齐」）。真路径逃出根 ⇒
+    // 按工程外重折（档位/黑名单重问）。
     // ⚠ `abs` 保留**字面路径**（臂的操作对象＝链接本体——canonical 化它会把 rename/delete 打到目标身上），
     //   只有 outside/disaster/rel 换真路径（rel 进弹卡/记账——说的是真下落）。
-    //   从放行变拒的一族＝根内链接指向根外的**已存在目标**（连 rename/delete 链接本体也吃卡——保守边在册，
+    //   从放行变拒的一族＝根内链接指向根外的目标（连 rename/delete 链接本体也吃卡——保守边在册，
     //   ⛔ 分「操作碰不碰内容」＝第二份判据的开始）。
-    if !scope.outside && std::path::Path::new(&scope.abs).exists() {
-        if let Ok(canon) = std::fs::canonicalize(&scope.abs) {
-            let canon_s = canon.to_string_lossy().replace('\\', "/");
-            let canon_s = canon_s.strip_prefix("//?/").unwrap_or(&canon_s).to_string();
-            let under_root = canon_s.len() > rootn.len() && canon_s[..rootn.len()].eq_ignore_ascii_case(&rootn) && canon_s.as_bytes()[rootn.len()] == b'/';
-            if !canon_s.eq_ignore_ascii_case(&rootn) && !under_root {
-                scope.outside = true;
-                scope.disaster = disaster_dir_of(&canon_s);
-                scope.rel = canon_s;
+    if !scope.outside {
+        let mut tail: Vec<String> = Vec::new();
+        let mut cursor = std::path::PathBuf::from(&scope.abs);
+        let ancestor = loop {
+            if std::fs::symlink_metadata(&cursor).is_ok() {
+                break Some(cursor);
+            }
+            let Some(name) = cursor.file_name().map(|n| n.to_string_lossy().to_string()) else { break None };
+            match cursor.parent() {
+                Some(p) => { tail.push(name); cursor = p.to_path_buf(); }
+                None => break None,
+            }
+        };
+        if let Some(anc) = ancestor {
+            if let Ok(canon) = std::fs::canonicalize(&anc) {
+                let canon_s = canon.to_string_lossy().replace('\\', "/");
+                let canon_s = canon_s.strip_prefix("//?/").unwrap_or(&canon_s).to_string();
+                let true_target = if tail.is_empty() {
+                    canon_s
+                } else {
+                    format!("{}/{}", canon_s.trim_end_matches('/'), tail.iter().rev().cloned().collect::<Vec<_>>().join("/"))
+                };
+                let under_root = true_target.len() > rootn.len() && true_target[..rootn.len()].eq_ignore_ascii_case(&rootn) && true_target.as_bytes()[rootn.len()] == b'/';
+                if !true_target.eq_ignore_ascii_case(&rootn) && !under_root {
+                    scope.outside = true;
+                    scope.disaster = disaster_dir_of(&true_target);
+                    scope.rel = true_target;
+                }
             }
         }
     }
