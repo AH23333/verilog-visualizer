@@ -14,6 +14,11 @@
 //!   （内容是用户 shell 的私密通道——审计记「多少」，⛔ 记「什么」）。
 //! - 事件面：新数据经 `vvh-message` 推 `{vvh:"push", op:"term-data", id, seq}`（只发**信号**，字节本体
 //!   走 read 的 seq 游标补拉——断线重连补不到就老实交 `lost`）。
+//! - ⛔ interrupt 语义差照实说（指挥定案①：接受杀子树，但**不许装成 Ctrl+C**）：本机 ConPTY 不投递控制台
+//!   控制事件（六连实证见 `interrupt_foreground_tree` 档注）——这是**平台限制，⛔ 设计取舍**。interrupt
+//!   ＝杀前台子树（被杀者**无清理窗**）；键还是 Ctrl+C，但界面文案必须说「已终止前台进程」、⛔「已发送
+//!   中断」（面板那句话归前端线改；本档管宿主侧——应答机读键 `interrupted` 的真语义＝「前台进程树已
+//!   终止」，审计与档注照此念）。将来有真信号路再改回。
 //! - ⛔ 平台诚实：非 Windows＝UNSUPPORTED 如实拒（这具壳是 Windows-first 桌面；⛔ 假装有终端）。
 
 use serde_json::{json, Value};
