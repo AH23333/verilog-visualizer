@@ -269,6 +269,15 @@ export function registerFilesystemTools(): void {
     },
     handler: async (ctx, a) => {
       const scope = a.dir ? argUriScoped(a.dir, projectRoot(ctx), 'fs.createFile', 'dir') : undefined;
+      // 2026-11-07 块一（真机 vv-perm-tiers 实锤）：目标目录不在（或不是目录）＝NOT_FOUND 指路建夹
+      // （与 fs.move 的目标目录臂同句同码同判）——旧形落笔撞 FileNotFound 折 HANDLER_ERROR＝R187 那族顶缸。
+      if (scope) {
+        let dirStat: { type?: number } | null = null;
+        try { dirStat = await vscode.workspace.fs.stat(scope.uri) as { type?: number }; } catch { dirStat = null; }   // ⛔ .catch()：Thenable 只保 .then（E20③ 现形）
+        if (!dirStat || dirStat.type !== 2) {
+          throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] fs.createFile 没建：目标目录 ${scope.rel} 不在盘上（建夹是 fs.createFolder 的活）`, '', '先 fs.createFolder 建那一层目录');
+        }
+      }
       const uri = a.kind === 'sandbox'
         ? await createSandboxFile(ctx, scope ? scope.uri : projectRoot(ctx), String(a.name ?? ''))
         : await createVerilogFile(ctx, scope ? scope.uri : projectRoot(ctx), String(a.name ?? ''));

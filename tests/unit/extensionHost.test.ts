@@ -3613,6 +3613,20 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect((src.match(/throw new Error\(/g) ?? []).length, 'examples.ts 里出现裸抛＝归责会倒挂').toBe(0);
   });
 
+  it('自检·2026-11-07 块一（真机 vv-perm-tiers 实锤）：fs.createFile 目标目录不在盘上＝NOT_FOUND 指路建夹（⛔ HANDLER_ERROR 顶缸）', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule\n' } });
+    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const e: any = await executeTool(ctx(PROD) as never, CALLER_UI, 'fs.createFile', { dir: 'D:/p/no/such', name: 'x' }).catch((x) => x);
+    expect(e, '目录缺席这一枪居然打成了').toBeInstanceOf(Error);
+    expect(e.code, '归因码（与 fs.move 目标目录臂同码；桌面 mcpserver 同臂同句）').toBe('NOT_FOUND');
+    expect(String(e.message)).toContain('fs.createFile 没建：目标目录');
+    expect(String(e.message)).toContain('不在盘上（建夹是 fs.createFolder 的活）');
+    expect(String(e.hint ?? ''), '拒单要自带下一步').toContain('fs.createFolder');
+    // 旁证：在场目录照旧建成（别把好目录也误拒了）
+    const ok: any = await executeTool(ctx(PROD) as never, CALLER_UI, 'fs.createFile', { dir: 'D:/p', name: 'stillfine' });
+    expect(String(ok.uri).replace(/\\/g, '/')).toBe('D:/p/stillfine.v');
+  });
+
   it('自检·R176：工程 `.vv/api.json` 里⛔ 认得的字段＝逐颗点名"已忽略"（⛔ 静默收下＝用户以为裁好面了）', async () => {
     await boot({ folders: ['D:/p'], seed: {
       // 三颗都是"写了但没人读"：`surface`（少个 s）、`ioSchema`（§9.1 那份过期示例教的）、顶层 `unknownTop`
@@ -3800,6 +3814,7 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
       'D:/other/parts/x.djs': '{"cells":[]}',
       'D:/other/imp/.keep': '',
       'D:/other/gates/.keep': '',
+      'D:/other/docs/.keep': '',   // 2026-11-07 块一：fs.createFile 目标目录要在盘上（桩的 writeFile 曾自动补父目录＝假世界）
     } });
     const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
     const c = ctx(PROD) as never;
@@ -3877,7 +3892,7 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
   });
 
   it('自检·D1-改 R2：工程外操作必须让用户看见——界面提示含完整路径与工具名＋审计账落「工程外」标记（⛔ 只写日志不提示）', async () => {
-    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule\n', 'D:/p/.vv/keep.txt': 'x' } });   // .vv 开户＝审计写档前提（与 R190 同款夹具）
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule\n', 'D:/p/.vv/keep.txt': 'x', 'D:/tmp/.keep': '' } });   // .vv 开户＝审计写档前提（与 R190 同款夹具）；D:/tmp 在盘上（块一：createFile 目标目录在场判）
     const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
     const { flushAudit } = await import('../../extension/src/apiAudit');
     const c = ctx(PROD) as never;

@@ -523,6 +523,13 @@ export function resetMachine(patch: Partial<FakeMachine> = {}) {
   state.saveDialogCalls = [];
   state.activeTab = undefined;
   Object.assign(state, patch);
+  // 工作区文件夹**在盘上存在**＝假盘也该登记那颗目录（真宿主的废话，桩此前漏了：无种子的空工程
+  // `stat(根)` 竟 ENOENT——2026-11-07 块一 fs.createFile 的「目标目录在场判」当场咬出这张脸）。
+  for (const f of state.workspaceFolders ?? []) {
+    const k = key(f.uri);
+    state.dirs.add(k);
+    markParents(k);
+  }
 }
 
 /** 内存盘的键：只折**盘符**大小写（win 上 `d:/p` 与 `D:/p` 是同一颗根），路径本体照真宿主**保留大小写**。

@@ -1801,6 +1801,13 @@ fn fs_create_file_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn
         crate::protocol::refuse_excluded_dirs(&rel_name, "fs.createFile", "建", true)?;
     }
     let dir_path = std::path::PathBuf::from(&dir_abs);
+    // 2026-11-07 块一（真机 vv-perm-tiers 实锤）：目标目录不在盘上＝NOT_FOUND 如实说＋指给 fs.createFolder
+    // （与 fs.move 的目标目录臂同句同码）——旧形裸落笔撞 os error 3 折 HANDLER_ERROR＝R187 那族
+    // 「调用方的路径笔误⛔ 让 HANDLER_ERROR 顶缸」。扩展壳 toolsFs 同臂同句（成对尺钉）。
+    if !dir_path.is_dir() {
+        return Err(errf("NOT_FOUND", format!("[API_NOT_FOUND] fs.createFile 没建：目标目录 {} 不在盘上（建夹是 fs.createFolder 的活）",
+            if dir_rel.is_empty() { dir_abs.clone() } else { dir_rel.clone() })));
+    }
     if !sandbox {
         if let Some((parent, _)) = name.rsplit_once('/') {
             std::fs::create_dir_all(dir_path.join(parent))
@@ -5766,6 +5773,17 @@ mod tests {
         let auto = fire(json!({ "name": "y", "dir": out_abs }), 11, Some("deny"));
         assert_eq!(auto["ok"], json!(true), "auto 非破坏＝直做（预置 deny 没机会说话）: {auto}");
         assert!(outside_dir.join("y.v").is_file());
+        // 档五（2026-11-07 块一，真机 vv-perm-tiers 实锤）：目标目录不在盘上＝NOT_FOUND 如实说＋指给
+        // fs.createFolder（与 fs.move 同句同码）——旧形裸落笔撞 os error 3 折 HANDLER_ERROR 顶缸。
+        let nodir = fire(json!({ "name": "z", "dir": "no/such/dir" }), 12, None);
+        assert_eq!(nodir["code"], json!("NOT_FOUND"), "目录不在盘上要如实说: {nodir}");
+        assert!(nodir["message"].as_str().unwrap().contains("目标目录 no/such/dir 不在盘上（建夹是 fs.createFolder 的活）"), "{nodir}");
+        assert!(!root.join("no").exists(), "拒了⛔ 顺手建半层");
+        let missing_abs = format!("{out_abs}/deeper");
+        let nodir_out = fire(json!({ "name": "w", "dir": missing_abs }), 13, Some("session"));
+        assert_eq!(nodir_out["code"], json!("NOT_FOUND"), "工程外缺目录同码: {nodir_out}");
+        assert!(nodir_out["message"].as_str().unwrap().contains("不在盘上（建夹是 fs.createFolder 的活）"), "{nodir_out}");
+        assert!(!outside_dir.join("deeper").exists());
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&outside_dir);
         outside_session_clear_for(&root);
