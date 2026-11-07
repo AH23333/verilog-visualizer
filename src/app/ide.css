@@ -823,9 +823,9 @@
 .ide-search-cut { color: var(--ide-chrome-muted); }
 
 /* ── B6a：大纲节（VS Code Outline 形——模块行 22px・图标＋名＋行号・当前模块高亮） ── */
-.ide-outline { list-style: none; margin: 0; padding: 2px 0; overflow: auto; }
+.ide-outline { list-style: none; margin: 0; padding: 2px 0; overflow: auto; flex: 1 1 0; min-height: 0; }   /* B79：收界链补齐（在案惨祸：200 模块的 big.v 一开，ol 内容高 4400px＝basis auto 撑穿节高，资源管理器节被挤到 clientHeight=0 塌掉）——与 .ide-sec-body 同一条 R390 纪律 */
 /* B36：排序开关条（VS Code Outline pane 动作槽形——缺省灰字、hover 浮面） */
-.ide-outline-wrap { display: flex; flex-direction: column; min-height: 0; }
+.ide-outline-wrap { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
 .ide-outline-bar { display: flex; justify-content: flex-end; padding: 2px 6px 0; }
 .ide-outline-sort {
   display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px;

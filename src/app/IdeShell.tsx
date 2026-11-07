@@ -95,7 +95,7 @@ import RenameReview from './RenameReview';
 import { openPeekAtCursor } from './peekView';
 import PeekOverlay from './PeekOverlay';
 // UI 拉齐批 B68：编辑器内「buffer ⇄ 磁盘版」对照（LCS 行差/装饰算子住 dirtyDiff.ts——⛔ 壳里再写第二份）。
-import { lineDiff, decorationsFromDiff } from './dirtyDiff';
+import { lineDiff, decorationsFromDiff, DIFF_LINE_CAP } from './dirtyDiff';
 // UI 拉齐批 B42：签名帮助的 ANSI 头解析/例化上下文/提示形算子（⛔ 壳里手写回扫）。
 import { instContextBefore, portsOfModuleDecl, signatureShapeFor } from './signatureHelp';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
@@ -1047,6 +1047,12 @@ function SourcePanel(props: IDockviewPanelProps) {
         const m2 = edCreated.getModel();
         if (!m2) return;
         if (m2.getVersionId() === savedVersionIdRef.current) {
+          dirtyDecoRef.current = edCreated.deltaDecorations(dirtyDecoRef.current, []);
+          return;
+        }
+        // B79：超帽文件⛔ 读盘——lineDiff 本来就拒（DIFF_LINE_CAP 档头在案），但 readDisk 是
+        // 全文 IPC（500KB/300ms 防抖连发），大文件下边敲边空转；帽判前置，装饰清空与超帽语义同。
+        if (m2.getLineCount() > DIFF_LINE_CAP) {
           dirtyDecoRef.current = edCreated.deltaDecorations(dirtyDecoRef.current, []);
           return;
         }

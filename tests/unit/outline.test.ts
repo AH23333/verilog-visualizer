@@ -218,3 +218,32 @@ describe('B50 ⑦：跟随光标开关（Follow Cursor）', () => {
     expect(css).toContain('.ide-outline-follow-on');
   });
 });
+
+describe('B79 ⑧：大文件性能修', () => {
+  it('行号增量计数＝旧法逐颗前缀切分逐点等价（10000 行 × 200 模块混合档）', () => {
+    // 造档：每模块 20 行 padding＋声明＋endmodule＋28 行 assign＝50 行，200 颗正好 10000 行；
+    // 行号断言逐颗精确（旧法 slice(0,idx).split('\n') 与新法增量扫描同账——换法⛔ 换读数）。
+    const lines: string[] = [];
+    const want: Array<{ name: string; line: number; kind: 'module' }> = [];
+    for (let k = 0; k < 200; k++) {
+      for (let p = 0; p < 20; p++) lines.push(`// pad ${k} ${p}`);
+      lines.push(`module perf_${k}();`);
+      want.push({ name: `perf_${k}`, line: lines.length, kind: 'module' });
+      lines.push('endmodule');
+      for (let p = 0; p < 28; p++) lines.push(`assign w_${k}_${p} = ${p};`);
+    }
+    expect(lines.length).toBe(10000);
+    expect(outlineVerilog(lines.join('\n'))).toEqual(want);
+  });
+  it('算法源码钉：增量数 \\n（⛔ 回魂 per-match slice+split 前缀重扫）', () => {
+    const src = readFile('src/app/outline.ts');
+    expect(src).toContain('for (; scanned < m.index; scanned++) if (stripped.charCodeAt(scanned) === 10) line++;');
+    expect(src.includes('slice(0, m.index)'), '⛔ 回魂 per-match 前缀切分（O(符号数×全文) 的病）').toBe(false);
+  });
+  it('布局源码钉：大纲节收界链两环（wrap/ol 各 flex 收界＋min-height:0）', () => {
+    // 在案惨祸：200 模块一开，ol 内容高撑穿节高，资源管理器节被挤到 clientHeight=0 塌掉。
+    const css = readFile('src/app/ide.css');
+    expect(css).toContain('.ide-outline { list-style: none; margin: 0; padding: 2px 0; overflow: auto; flex: 1 1 0; min-height: 0; }');
+    expect(css).toContain('.ide-outline-wrap { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }');
+  });
+});

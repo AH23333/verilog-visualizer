@@ -74,7 +74,9 @@ describe('B68 ②：装饰映射', () => {
 describe('B68 ③：接线源码钉', () => {
   it('挂载 effect 装饰链（算子走 dirtyDiff——⛔ 壳里第二份）＋干净整颗清空', () => {
     const sh = readFile('src/app/IdeShell.tsx');
-    expect(sh).toContain("import { lineDiff, decorationsFromDiff } from './dirtyDiff';");
+    expect(sh).toContain("import { lineDiff, decorationsFromDiff, DIFF_LINE_CAP } from './dirtyDiff';");
+    // B79：超帽文件⛔ 读盘（帽判前置——readDisk 全文 IPC 空转的病根钉）
+    expect(sh).toContain('if (m2.getLineCount() > DIFF_LINE_CAP) {');
     expect(sh).toContain('decorationsFromDiff(lineDiff(disk, m3.getValue()), m3.getLineCount())');
     expect(sh).toContain('linesDecorationsClassName: `vv-dd-gutter-${d.kind}`');
     expect(sh).toContain('dirtyDecoRef.current = edCreated.deltaDecorations(dirtyDecoRef.current, []);');

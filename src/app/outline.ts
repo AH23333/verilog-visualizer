@@ -38,8 +38,13 @@ export function outlineVerilog(text: string): OutlineRow[] {
   // task：跳过 automatic。名字段＝型段扫尾后的首颗标识符。
   const re = /\b(module)\s+([A-Za-z_][A-Za-z0-9_$]*)|\b(function)\s+((?:automatic\s+)?(?:(?:signed|unsigned|integer|int|real|realtime|time|reg|logic|bit|byte|shortint|longint|void|string|event)\s+)*(?:\[[^\]]*\]\s*)*)([A-Za-z_][A-Za-z0-9_$]*)|\b(task)\s+(?:automatic\s+)?([A-Za-z_][A-Za-z0-9_$]*)/g;
   let m: RegExpExecArray | null;
+  // B79：行号改**增量数 \n**（匹配天然按下标升序——扫过的前缀只数一遍）：
+  // 旧实现每颗符号都切前缀再 split 数行＝O(符号数×全文)——10000 行/200 模块文件每敲一键
+  // （版本变即 memo 失效重解析）烧 ~50MB 字符搬运，A3 输入窗 longtask 峰值 57ms 的真凶之一。
+  let line = 1;
+  let scanned = 0;
   while ((m = re.exec(stripped)) !== null) {
-    const line = stripped.slice(0, m.index).split('\n').length;
+    for (; scanned < m.index; scanned++) if (stripped.charCodeAt(scanned) === 10) line++;
     if (m[1] === 'module') rows.push({ name: m[2], line, kind: 'module' });
     else if (m[3] === 'function') rows.push({ name: m[5], line, kind: 'function' });
     else rows.push({ name: m[7], line, kind: 'task' });
