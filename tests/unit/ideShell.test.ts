@@ -1167,6 +1167,10 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     expect(panel, 'onEvent 没查死亡旗（迟发事件照收＝新僵尸卡的产线）').toContain('if (dead) return;');
     const flagSites = panel.split('dead = true;').length - 1;
     expect(flagSites, '立旗点少于三处（abort 支／then／catch——少一处＝那条路的迟发事件照进）').toBeGreaterThanOrEqual(3);
+    // ① 残影那半：空壳消息的 Empty 提示「运行中…」与 ⏹ 已停止同屏互斥——Empty 必须真在跑才画
+    // （挂 thread messages 的 running 真源，⛔ 无条件 <p>）。
+    expect(panel, 'Empty 提示没挂 running 真源＝abort 收尾后空壳「运行中…」残影').toContain('Empty: EmptyRunningHint');
+    expect(panel, 'EmptyRunningHint 读的是别处的状态＝同一颗病换个位').toContain("m.role === 'assistant' && m.status?.type === 'running'");
   });
 
   it('⑫h R377 后端下拉搬进壳面板（谁在答行旁——名册真值＋ChatPanel 同款通道＋切换后真读刷新）', () => {

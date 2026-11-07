@@ -186,6 +186,9 @@ const agentAdapter: ChatModelAdapter = {
     const parts: ChatPart[] = [];
     let settled = false;
     let dirty = false;
+    // 2026-11-07 块二：轮次死亡旗——settled/abort 之后**晚到的事件一律不收**（垂死进程/管道缓冲里的
+    // 迟发 tool_use 落进共享 parts＝没人再折它＝新僵尸卡「运行中…」永远挂屏上，① 复跑实锤）。
+    let dead = false;
     let wake: (() => void) | null = null;
     // 块⑥：真中断。泊在 wake 上时取消永远不会被下一拍看见（dist 实读：runtime 只在 yield 间查
     // aborted，cancelRun 不调 generator.return）——监听负责唤醒；真杀轮（opencode 臂）发后不理，
@@ -199,15 +202,17 @@ const agentAdapter: ChatModelAdapter = {
     const done = (await getAgentHost())
       .run(prompt, {
         onEvent: (e: AgentEvent) => {
+          if (dead) return;   // 轮次已死——迟发事件收进来就是新僵尸卡（⛔ 静默折成"还在跑"）
           applyAgentEvent(parts, e);
           dirty = true;
           wake?.();
         },
       }, context)
-      .then(() => { settled = true; wake?.(); })
+      .then(() => { dead = true; settled = true; wake?.(); })
       .catch((err: unknown) => {
         // 失败原句进流（ChatPanel 同款 ⚠ 前缀）——⛔ 静默吞（失败装没发生＝编谎的另一半）
         parts.push({ type: 'text', text: `⚠ ${err instanceof Error ? err.message : String(err)}` });
+        dead = true;
         settled = true;
         wake?.();
       });
@@ -226,6 +231,19 @@ const agentAdapter: ChatModelAdapter = {
           ])
           : 'no-channel';
         if (outcome !== 'killed') console.debug('[ai] agent_oc_abort 回执非真杀：', outcome);
+        // 2026-11-07 块二（真机 vv-interrupt 实锤）：在途工具卡就地折成真话——aborted 后⛔ 再 yield
+        // （runtime 丢弃），但 `parts` 的元素与已交付的 `[...parts]` 共享**对象引用**，cancelled 那拍
+        // 整树重渲染（StoppedBadge 同拍）照得见；⛔ 换新元素＝已交付的仍是旧对象＝僵尸「运行中…」
+        // 永远挂在屏上（而轮次其实已停——屏上撒谎那族）。句子与收口防御同一句（⛔ 第二份文案）。
+        for (const p of parts) {
+          if (p.type === 'tool-call' && p.result === undefined) {
+            // 内容类型是 readonly（交付后不该改）——这一支恰恰是**交付前那拍**的就地结算，破例走显式可变视图
+            const w = p as { result?: unknown; isPreliminary?: boolean };
+            w.result = { why: t('这一轮在结果回来前就结束了。') };
+            w.isPreliminary = false;
+          }
+        }
+        dead = true;   // 轮次已死——这拍之后迟发的事件一律不收（否则就是没人折的新僵尸卡）
         return;
       }
       yield { content: [...parts], status: { type: 'running' } };
@@ -611,6 +629,22 @@ function StoppedBadge() {
   );
 }
 
+/** 首帧空壳的运行中提示：**真有任何 assistant 在跑才画**（2026-11-07 块二①实锤：abort 收尾后屏上
+ *  残留一颗空壳消息，它的 Empty 提示「运行中…」与 ⏹ 已停止同屏互斥——屏上撒谎那族；与 StoppedBadge
+ *  同读 thread messages 真源，⛔ 卡自己编状态）。 */
+function EmptyRunningHint() {
+  return (
+    <AuiIf
+      condition={(s) => {
+        const msgs = (s.optional.thread as { messages?: ReadonlyArray<{ role?: string; status?: { type?: string } }> } | undefined)?.messages ?? [];
+        return msgs.some((m) => m.role === 'assistant' && m.status?.type === 'running');
+      }}
+    >
+      <p style={runningHintStyle}>{t('运行中…')}</p>
+    </AuiIf>
+  );
+}
+
 /** 助手消息：Text＝流式 markdown・工具卡＝tools.Fallback・首帧空壳＝运行中提示（真在跑才画）。
  *  MessagePrimitive.Error＝runtime 层错误的兜底脸（adapter 已把 host 失败折成 ⚠ 文本——这颗是
  *  渲染层自己的保险，⛔ 静默白格）。 */
@@ -621,7 +655,7 @@ function AssistantMessage() {
         components={{
           Text: MarkdownText,
           tools: { Fallback: AgentToolCard },
-          Empty: () => <p style={runningHintStyle}>{t('运行中…')}</p>,
+          Empty: EmptyRunningHint,
         }}
       />
       <div style={{ color: 'var(--ide-error)', fontSize: 12.5, margin: '4px 0' }}>
