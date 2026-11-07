@@ -39,16 +39,20 @@ export function makeSliceDecoder(): { push(b64: string): string; flush(): string
   };
 }
 
-/** term-data 推送（只发信号：seq＝read 的起点提示；字节本体 ⛔ 跟事件走）。 */
-export interface TermDataPush { op: 'term-data'; id: number; seq: number }
+/** term-data 推送（只发信号：seq＝read 的起点提示；字节本体 ⛔ 跟事件走）。
+ *  `suppressed`＝这颗之前**被宿主合并掉的推送次数**（50ms 窗至多一颗真发——数据本体零丢，
+ *  合并 ≠ 丢失；真丢行走 read 回包的 `lost` 洞那条链〔lostNoteText〕，措辞两条线 ⛔ 混）。 */
+export interface TermDataPush { op: 'term-data'; id: number; seq: number; suppressed: number }
 /** term-exit 推送。 */
 export interface TermExitPush { op: 'term-exit'; id: number; exitCode: number }
 
-/** 事件过滤（⛔ 别的 push 误收——vvh/op/id/seq 四件套不齐＝null）。 */
+/** 事件过滤（⛔ 别的 push 误收——vvh/op/id/seq 四件套不齐＝null；suppressed 缺/负/非数＝0〔老宿主不带的兼容〕）。 */
 export function asTermDataPush(d: unknown): TermDataPush | null {
-  const o = d as { vvh?: string; op?: string; id?: unknown; seq?: unknown } | null;
+  const o = d as { vvh?: string; op?: string; id?: unknown; seq?: unknown; suppressed?: unknown } | null;
   if (!o || o.vvh !== 'push' || o.op !== 'term-data') return null;
-  return typeof o.id === 'number' && typeof o.seq === 'number' ? { op: 'term-data', id: o.id, seq: o.seq } : null;
+  if (typeof o.id !== 'number' || typeof o.seq !== 'number') return null;
+  const sup = typeof o.suppressed === 'number' && Number.isFinite(o.suppressed) && o.suppressed > 0 ? Math.floor(o.suppressed) : 0;
+  return { op: 'term-data', id: o.id, seq: o.seq, suppressed: sup };
 }
 /** 事件过滤（exitCode 缺＝-1〔宿主恒带，缺了照实记 -1 ⛔ 编 0〕）。 */
 export function asTermExitPush(d: unknown): TermExitPush | null {

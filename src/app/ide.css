@@ -1000,6 +1000,8 @@ tr[data-workbench-keybindings-overridden] td:first-child { box-shadow: inset 2px
 }
 .vv-term-tab-new:hover { background: var(--ide-list-hover); color: var(--ide-chrome-fg); }
 .vv-term-exit-note { padding: 2px 8px; font-size: 11px; color: var(--ide-chrome-muted); }
+/* 合并推送台账条（照实说 ⛔ 静默——合并 ≠ 丢失；与「输出有缺口」的真丢失措辞两条线） */
+.vv-term-merged { flex: none; align-self: center; padding: 0 6px; font-size: 10px; line-height: 16px; border-radius: 8px; background: var(--ide-list-hover); color: var(--ide-chrome-muted); white-space: nowrap; }
 
 /* ── B40：问题行复制钮（hover 显——B30 复制钮同形；margin-left:auto 把钮推到行尾） ── */
 .vv-bp-row-copy { margin-left: auto; flex: none; display: inline-flex; align-items: center; padding: 1px 3px; background: transparent; border: none; border-radius: 3px; color: var(--ide-chrome-muted); cursor: pointer; opacity: 0; }

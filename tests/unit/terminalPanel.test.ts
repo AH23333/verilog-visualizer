@@ -36,10 +36,15 @@ describe('P5-7 ①：termSession 纯逻辑', () => {
     expect(a + b).toBe('行前中文行后');
     expect(a + b).not.toContain('�');
   });
-  it('事件过滤：四件套不齐/别族 push＝null（⛔ 误收 fsChanged/bindingsChanged）', () => {
-    expect(asTermDataPush({ vvh: 'push', op: 'term-data', id: 3, seq: 42 })).toEqual({ op: 'term-data', id: 3, seq: 42 });
+  it('事件过滤：四件套不齐/别族 push＝null（⛔ 误收 fsChanged/bindingsChanged）；suppressed 键归一', () => {
+    expect(asTermDataPush({ vvh: 'push', op: 'term-data', id: 3, seq: 42 })).toEqual({ op: 'term-data', id: 3, seq: 42, suppressed: 0 });
+    expect(asTermDataPush({ vvh: 'push', op: 'term-data', id: 3, seq: 42, suppressed: 7 }))
+      .toEqual({ op: 'term-data', id: 3, seq: 42, suppressed: 7 });   // 合并计数透传（合并 ≠ 丢失）
+    expect(asTermDataPush({ vvh: 'push', op: 'term-data', id: 3, seq: 42, suppressed: -2 }), '负值＝0（⛔ 倒账）').toEqual({ op: 'term-data', id: 3, seq: 42, suppressed: 0 });
+    expect(asTermDataPush({ vvh: 'push', op: 'term-data', id: 3, seq: 42, suppressed: '7' }), '非数＝0').toEqual({ op: 'term-data', id: 3, seq: 42, suppressed: 0 });
+    expect(asTermDataPush({ vvh: 'push', op: 'term-data', id: 3, seq: 42, suppressed: 2.9 }), '取整').toEqual({ op: 'term-data', id: 3, seq: 42, suppressed: 2 });
     expect(asTermDataPush({ vvh: 'push', op: 'fsChanged' })).toBeNull();
-    expect(asTermDataPush({ vvh: 'push', op: 'term-data', id: '3', seq: 42 })).toBeNull();
+    expect(asTermDataPush({ vvh: 'push', op: 'term-data', id: '3', seq: 42 }), 'guard 照旧只验 id/seq').toBeNull();
     expect(asTermDataPush(null)).toBeNull();
     expect(asTermExitPush({ vvh: 'push', op: 'term-exit', id: 3, exitCode: 1 })).toEqual({ op: 'term-exit', id: 3, exitCode: 1 });
     expect(asTermExitPush({ vvh: 'push', op: 'term-exit', id: 3 })).toEqual({ op: 'term-exit', id: 3, exitCode: -1 });   // 缺码＝-1 照实⛔ 编 0
@@ -157,6 +162,24 @@ describe('P5-7 ②：TerminalPanel 接线钉', () => {
     const desk = readFile('src/lib/host/desktop.ts');
     expect(desk).toContain('export function bridgeTermInterrupt(id: number): Promise<TermInterruptReceipt>');
     expect(desk).toContain("rpc<TermInterruptReceipt>('termControl', { op: 'interrupt', id })");
+  });
+  it('④ suppressed 合并推送照实说：台账累计＋条显（合并 ≠ 丢失——⛔ 静默 ⛔ 混「输出有缺口」那条真丢失线）', () => {
+    // 累计台账（每会话）＋切屏换脸（纯面归一钉在 ①）
+    expect(tp).toContain('dp.suppressed > 0');
+    expect(tp).toContain('mergedRef.current.set(id, n)');
+    expect(tp).toContain('setMergedCount(mergedRef.current.get(id) ?? 0)');
+    // 条显锚＋措辞（合并族 wording＋「数据没丢」）
+    expect(tp).toContain('data-workbench-terminal-merged');
+    expect(tp).toContain("t('合并推送 {n} 条（数据没丢）', { n: mergedCount })");
+    expect(tp).toContain('宿主把 {n} 条输出合并为一次推送');
+    // 措辞红线：合并条的文案 ⛔ 沾「丢失」（真丢行＝lostNoteText「输出有缺口」那条线，不在这块）
+    const chipBlock = tp.slice(tp.indexOf('data-workbench-terminal-merged'), tp.indexOf('data-workbench-terminal-merged') + 600);
+    expect(chipBlock, '合并 ⛔ 说成丢失（撒谎红线）').not.toContain('丢失');
+    // en 键＋CSS 条样式
+    const en = readFile('src/i18n/en.ts');
+    expect(en).toContain("'合并推送 {n} 条（数据没丢）'");
+    expect(en).toContain("'宿主把 {n} 条输出合并为一次推送");
+    expect(readFile('src/app/ide.css')).toContain('.vv-term-merged');
   });
 });
 

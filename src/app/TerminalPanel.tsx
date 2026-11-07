@@ -70,6 +70,10 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
   const idRef = useRef<number | null>(null);
   /** 每会话一份的流式账（切走不丢——seq/解码器各归各 id〔⛔ 共用＝历史必串〕）。 */
   const rtRef = useRef(new Map<number, { seq: number; decoder: ReturnType<typeof makeSliceDecoder> }>());
+  /** 每会话的合并推送台账（suppressed 累计——合并 ≠ 丢失〔数据本体零丢〕，但 ⛔ 静默不显示；
+   *  真丢行走 read 回包 lost 那条链〔lostNoteText〕，两条措辞线 ⛔ 混）。 */
+  const mergedRef = useRef(new Map<number, number>());
+  const [mergedCount, setMergedCount] = useState(0);
   const seqRef = useRef(0);
   const decoderRef = useRef(makeSliceDecoder());
   const [tabs, setTabs] = useState<TermTabMeta[]>([]);
@@ -104,6 +108,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
     const note = r.lost ? lostNoteText(r.lost) : '';
     if (note || r.data) term.write(note + decoderRef.current.push(r.data));
     rtRef.current.set(id, { seq: seqRef.current, decoder: decoderRef.current });
+    setMergedCount(mergedRef.current.get(id) ?? 0);   // 切屏＝合并台账随会话换脸
     setActiveId(id);
   };
 
@@ -221,6 +226,12 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       if (id === null) return;
       const dp = asTermDataPush(e.data);
       if (dp !== null && dp.id === id) {
+        if (dp.suppressed > 0) {
+          // 合并推送照实说（⛔ 静默）：累计台账＋条显——措辞「合并」族，⛔ 沾「丢失」〔没丢〕。
+          const n = (mergedRef.current.get(id) ?? 0) + dp.suppressed;
+          mergedRef.current.set(id, n);
+          setMergedCount(n);
+        }
         drain();
         return;
       }
@@ -426,6 +437,14 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
             <span className="codicon codicon-plus" />
           </button>
         </div>
+        {/* 合并推送台账（照实说 ⛔ 静默）：suppressed 累计——合并 ≠ 丢失〔数据本体零丢〕；
+            真丢行的措辞在 lostNoteText 那条线（「输出有缺口」），两条线 ⛔ 混。 */}
+        {mergedCount > 0 && (
+          <span className="vv-term-merged" data-workbench-terminal-merged
+            title={t('宿主把 {n} 条输出合并为一次推送（50ms 窗内合并——数据没丢；真丢行时会单独标「输出有缺口」）', { n: mergedCount })}>
+            {t('合并推送 {n} 条（数据没丢）', { n: mergedCount })}
+          </span>
+        )}
       </div>
       <div className="vv-term-host" ref={hostRef} data-workbench-terminal-host />
       {tabs.length === 0 && phase === 'ready' && (

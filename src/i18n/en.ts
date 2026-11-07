@@ -1163,6 +1163,8 @@ export const EN: Record<string, string> = {
   '新建终端': 'New terminal',
   '没有会话了——点 ＋ 新建一颗。': 'No sessions — click + to start one.',
   '这颗会话的进程已退出（输出留屏——× 收掉它或开新会话）。': 'This session\'s process has exited (output kept on screen — × to dismiss or start a new session).',
+  '合并推送 {n} 条（数据没丢）': '{n} output pushes merged (no data lost)',
+  '宿主把 {n} 条输出合并为一次推送（50ms 窗内合并——数据没丢；真丢行时会单独标「输出有缺口」）': 'The host merged {n} output pushes into single deliveries (merged within a 50ms window — no data lost; real line loss is flagged separately as a gap note)',
   '关闭终端会话': 'Close terminal session',
   '终端「{title}」的进程还在跑——关掉会杀掉它。': 'Terminal "{title}" still has a running process — closing will kill it.',
   '杀掉': 'Kill',
