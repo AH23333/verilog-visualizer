@@ -373,6 +373,14 @@ writeCalls，副本写在副作用面凭空消失＝桩差⛔ 产品差，补记
 名册漂移 fs.createFile.sandbox:events⇒复原绿）。
 另有 8 颗缺案＝桌面翼没跑（appendTextFile/searchProject×3/compileAndShow.missing/面闸探针×3）——Rust 线补案或答口径。
 
+### 补：序列翼也活了（`a97284f`）
+
+Rust 线 `809a397` 交付 `differentialDesktop.seq.json`（四条全）⇒ 格八首跑真比 **12 真分岔三族**：
+**快照政策×8**（index.jsonl 内容差/缺、seq 号骨架、快照内嵌表文）／**绑定表内容×3**（G1 随迁表文——移交⑨ roles 契约主人在途区）／
+**空目录 copy×1**（扩展壳 `fs.copy` 连空目录拷、桌面跳过——`tb 副本/units`）。
+`_序列真差在册`上岗（粒度＝案 id＋差类＋路径，内容逐字归两侧专格；名册外新差红/差已消死条目红——只许降）。
+两壳两翼（110 案回包＋4 序列终态）至此全活全绿 133/133。
+
 ## 十七、用户旅程走查（2026-11-07，调度线③）——头条是渲染面的雷，不是命令层的
 
 > 尺＝`pnpm test:journey`（双腿：CDP 渲染面探针＋journeySuite 车内驱动 19 颗命令真执行）。
