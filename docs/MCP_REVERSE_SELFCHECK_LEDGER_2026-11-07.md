@@ -522,3 +522,59 @@ Rust 线 `809a397` 交付 `differentialDesktop.seq.json`（四条全）⇒ 格�
 - 清：perm-tiers 的 WebView2 profiles（harness finally 自清）＋pick-hunks 补丁档＋zz-debug 探针＋msg-*.txt 随用随删。
 - 留：vv-perm-tiers.cjs（闸外脚本，.tmpbuild 不入库——三修的回归已进 cargo/vitest 闸，照「进闸别只留脚本」办）。
 
+---
+
+## §二十一 打断恢复＋批量疲劳＋规模（块二~四，2026-11-07 16:30–22:00）
+
+### ① 块二：中途打断与失败恢复 5/5（vv-interrupt-e2e）
+
+- **① 改到一半点停止**：已改的完整（endmodule 在、⛔ 半截行）、未改的逐字未动、⏹ 徽章在场、30s 内收尾 ✓。
+- **② 杀模型进程（taskkill opencode.exe 于真在跑时）**：⚠ 人话进流、不挂死、重试落盘 ✓。
+- **③ 杀 app 重开（同 profile）**：聊天线程续上（localStorage aiThreadStorage，7 颗历史工具卡在）、检查点名册
+  现读 2-3 颗（rewind 能力活）、新会话落盘 ✓。注：.tmpbuild 内工程被仓 gitignore 挡住 ⇒ 检查点**影子**
+  永不落（git add -A 必拒）＝回滚的代码档恢复在这类工程位不可用（产品已照实降级提示，留观）。
+- **④ 配错模型**：⚠ 人话＋「一键换回默认」出路钮＋换回后落盘 ✓。
+- **三颗真修**（各一件一提交）：
+  1. `6d2dbfe` abort 收尾三颗「运行中…」僵尸——在途卡 abort 支**就地**结算（共享引用，⛔ 换新元素）＋
+     迟发事件死亡旗（垂死进程/管道缓冲的迟发 tool_use 不再产新僵尸）＋空壳 Empty 提示挂 running 真源。
+  2. `e052c30` 工程 opencode.json 的 `model` 同 §19 permission 那族——注入档在场时被静默无视；合并面收 model。
+  3. `665acae` 模型错误出路钮认不到 1.19.5 真形——直测抓包 name:'UnknownError'＋data.message 模板前缀；
+     isModelErrorShape 认前缀（⛔ 拿 provider 自由文本猜）。
+- **方法论账**：①「假闲」两族——发话后指示器还没亮的窗口＋流式 token 间隙，waitDone 会 1.9s 收工判死；
+  闲判正主＝**停止钮在场否**（runtime canCancel 原生态，⛔ 文本代理）；②**debug exe 的 sidecar/mcp 桥
+  吃 resource_dir 拷贝而 cargo build 不刷新内容**——sidecar 修了两轮没生效才追到这层，harness 起服前
+  自同步三颗 resource（`target/debug/{sidecar,mcp,scripts}/`）＝dev-loop 陷阱在册。
+
+### ② 块三：多文件批量改造＋审批疲劳（vv-batch-e2e，8 文件改名 ×4 轮）
+
+- **疲劳读数**：edit:ask 下 8 文件统一改名——卡总数 **1-2 张**（首张点「本会话不再问」后 7 颗免问全改净；
+  另一轮模型走 bash 换名＝2 张 bash 卡）。出路设计的答案＝**有，且真管用**。
+- **会话续忆**：opencode 按目录存会话——重跑同工程免问记录还在（「会话长驻」那句是真话）。
+- **根因（vv-oc-permidle 直测抓原句）**：摘要早出而 turn 永不收＝zen 免费档 **429「余额不足」** isRetryable:true
+  ⇒ server 进 status.retry 长跑静默 ⇒ session.idle 永缺 ⇒ 屏上永转圈（活早干完了）。**修**（`8951b20`）：
+  sidecar retry 封顶闸——连续 retry 超 300s 零进展⇒判死一颗诚实 error（「按死处理，不是还在跑」）。
+- **未决在册**：exe 两次中途死（@94s code -1／@690s code 1，**无 WER 无 Rust panic**——怀疑
+  ProjectLaunch 的「零 webview⇒exit」链或渲染面先死拖宿主，未抓到铁证；harness 两次被外部力量 kill -1
+  （疑巡检侧看门狗误杀长命令），两轮之间无共性到能开刀的程度。
+
+### ③ 块四：2403 文件规模读数（vv-scale-e2e，预算全过）
+
+| 格 | 读数 | 评 |
+|---|---|---|
+| 首屏（spawn→body 有字） | 43-64s | vite 冷编译占大头；工程扫描叠加 |
+| 树：顶层渲染＋展开 src | 1.5s 展开；DOM 13 节点 | 树是真路径，不卡 |
+| 全局搜索（2403 文件真走盘） | 6.5-11s（命中 2） | 无索引形，可接受 |
+| compile.compileAndShow 回包 | 36-46ms | 工具本身只推画布（fire-and-forget） |
+| **画布真出 cells** | 小工程 **2.85s**；2403 文件 **>300s 零 cells** | **规模真雷：画布编译的工程扫描不随规模走** |
+| 欢迎页卡列表 | 150s 没出 top.v 卡（2403 卡列表渲染） | 欢迎页在大工程不可用（树是正路） |
+| RSS 全程 | 76-80MB | 内存健康（预算 ≤2GB 余量大） |
+
+- **④ 的翻案**：两次「编译卡死」先是 harness 错进路（树行双击＝开档不是编译；欢迎页卡 2403 颗出不来），
+  换 MCP 正主后真相是「推图秒回、**画布自己的编译**在规模下起不来」。小工程对照同链 2.85s ✓。
+
+### ④ 磁盘纪律（本轮）
+
+- 清：errshape/zen/permidle/cs-probe 探针现场与 profile 若干（harness finally 自清为主）＋批注档 msg-*.txt。
+- 留：harness 六件（vv-perm-tiers／vv-interrupt-e2e／vv-batch-e2e／vv-scale-e2e／vv-ai-e2e／vv-zen-health 族）
+  与台账引用截图（perm-tiers 卡面 5 颗、interrupt 5 颗、scale canvas-after）。
+
