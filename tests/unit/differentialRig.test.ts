@@ -107,7 +107,8 @@ interface WingRow { id: string; tool: string; ok: boolean; code: string | null; 
 
 function rowOf(c: CORPUS['cases'][number], reply: Record<string, unknown>, writes: string[], events: string[]): WingRow {
   const ok = reply.ok === true;
-  const payload = ok ? (reply.result ?? {}) : { code: reply.code, message: reply.message, hint: reply.hint, traceId: reply.traceId };
+  // detail（②裁决·工具不可用族的内部原因）：在场才进拍平面——undefined 键在 JS 也占名（⛔ 把缺席拍成在场）
+  const payload = ok ? (reply.result ?? {}) : { code: reply.code, message: reply.message, hint: reply.hint, traceId: reply.traceId, ...(reply.detail !== undefined ? { detail: reply.detail } : {}) };
   const keys: string[] = [];
   flatKeys(payload, '', 0, keys);
   return {

@@ -48,6 +48,7 @@
       "expectCode": "NOT_REGISTERED",
       "desktopKeys": [
         "code",
+        "detail",
         "hint",
         "id",
         "message",
@@ -153,6 +154,7 @@
       "expectCode": "SURFACE_DENIED",
       "desktopKeys": [
         "code",
+        "detail",
         "hint",
         "id",
         "message",

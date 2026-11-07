@@ -3599,12 +3599,25 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
     let dt = match DESKTOP_TOOLS.iter().find(|t| t.id == tool) {
         Some(t) => t,
         None => {
+            // ②（2026-11-07 指挥裁决）：「工具不可用」两壳同一颗对外码——注册表查无先**查契约**再喊。
+            // 契约在册而 mcp 面未暴露 ⇒ SURFACE_DENIED（与扩展壳同一颗码：表面探针族差分全链绿）；
+            // 契约也查无 / 契约占着面而本壳没实现 ⇒ NOT_REGISTERED。
+            // 内部原因只住 `detail`（surface-off／unknown／shell-unimplemented——⛔ 再长出第三颗对外码）。
+            let contract = crate::gates::effective(root).contract;
+            let contract_has = contract.get("tools").and_then(|t| t.get(&tool)).is_some();
+            if contract_has && !crate::gates::surface_open(&contract, &tool, "mcp") {
+                let msg = format!("[API_SURFACE_DENIED] {tool}：端点未对 mcp 开放（生效账＝<工程根>/.vv/api.json 折过的产品工具账）");
+                audit::log(root, &tool, crate::gates::verdict_for("SURFACE_DENIED"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+                return json!({ "id": id, "ok": false, "code": "SURFACE_DENIED", "message": msg, "traceId": trace,
+                    "hint": crate::gates::hint_for("SURFACE_DENIED"), "detail": "surface-off" }).to_string();
+            }
             // ⛔ 在这两句里写颗数／"只读"／写面下落（R200／#150：旧版逐字写着"只读 8 颗"与"写面五颗…真过浮卡"，
             // 而 8 颗里有 5 颗是写面、只有 2 颗真经浮卡——这两句会随 `mcp-server.cjs` 的报错送到 agent 的决策里）。
             let msg = format!("[API_NOT_REGISTERED] {tool}：桌面注册表没有这颗（在册名单＝sys.listTools 现读，scope=desktop-registry）");
             audit::log(root, &tool, crate::gates::verdict_for("NOT_REGISTERED"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
             return json!({ "id": id, "ok": false, "code": "NOT_REGISTERED", "message": msg, "traceId": trace,
-                "hint": "问 sys.listTools 拿在册名单与颗数（`total`）；写面按契约的 requiresApproval 放行——true 的颗经在屏浮卡，false 的按档位直接写" }).to_string();
+                "hint": "问 sys.listTools 拿在册名单与颗数（`total`）；写面按契约的 requiresApproval 放行——true 的颗经在屏浮卡，false 的按档位直接写",
+                "detail": if contract_has { "shell-unimplemented" } else { "unknown" } }).to_string();
         }
     };
     // 闸②端点（R200／#116 后半＋#126）：这份工程的 `.vv/api.json` 有权把 mcp 整台关掉、或把这颗裁掉。
@@ -3614,7 +3627,7 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         let msg = format!("[API_SURFACE_DENIED] {tool}：端点未对 mcp 开放（生效账＝<工程根>/.vv/api.json 折过的产品工具账）");
         audit::log(root, &tool, crate::gates::verdict_for("SURFACE_DENIED"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
         return json!({ "id": id, "ok": false, "code": "SURFACE_DENIED", "message": msg, "traceId": trace,
-            "hint": crate::gates::hint_for("SURFACE_DENIED") }).to_string();
+            "hint": crate::gates::hint_for("SURFACE_DENIED"), "detail": "surface-off" }).to_string();
     }
     // 闸③档案（R200 束2／#116 最后一半）：`.vv/api.grants.json` 给 agent 这颗调用方划白名单。
     // 硬序与扩展壳 `executeTool` 逐字对齐（登记→端点→**档案**→必填→审批）：束2 把扩展壳的实参校验
@@ -4720,12 +4733,12 @@ mod tests {
      *  ④ 审批恒摇头（语料 12 颗审批案全锚 NOT_APPROVED）；工程外三选一恒 deny（FacesHost fail-closed 缺省同形）。
      *
      * 豁免集（语料在场而本翼**不产**＝格六落「只有扩展壳有这案」的判定不了，移交指挥裁）：
-     *  fs.appendTextFile／res.searchProject＝桌面**未实现**（DESKTOP_MCP_EXEMPT 在册豁免族）；
-     *  compile.auditBindings／fs.copyPath／fs.revealInOS＝桌面 mcp 面未在册（deskLocal rpc/ui 面工具，
-     *    桌面回 NOT_REGISTERED vs 扩展壳 SURFACE_DENIED——豁免机制表达不了码级差，报指挥）；
      *  compile.compileAndShow.missing＝桌面 path 必填（活动编辑器支在桌面无对应物，BAD_ARGS 诚实拒——
-     *    牌面在册的分岔，vs 扩展壳缺省 ok:true，同上报）。 */
-    const DIFF_OMIT_TOOLS: [&str; 5] = ["fs.appendTextFile", "res.searchProject", "compile.auditBindings", "fs.copyPath", "fs.revealInOS"];
+     *    牌面在册的分岔，vs 扩展壳缺省 ok:true；③ 裁决＝对齐桌面必填，扩展侧改后本案归队）。
+     *  历史（2026-11-07 ②裁决落地）：fs.appendTextFile／res.searchProject（桌面未实现）与
+     *  compile.auditBindings／fs.copyPath／fs.revealInOS（mcp 面未在册）本在豁免集——
+     *  「工具不可用」两壳同一颗对外码后三颗归队（SURFACE_DENIED 两壳同码），
+     *  两颗进语料 `_真差在册`（读数钉＋名册外红，桌面补实现之日只许降）。 */
     const DIFF_OMIT_CASES: [&str; 1] = ["compile.compileAndShow.missing"];
     /// 与扩展翼 `MINI_DJS`（tests/unit/differentialRig.test.ts）逐字同——基座种子差一字节＝graph 族全假差。
     const DIFF_MINI_DJS: &str = "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"out_o\",\"type\":\"Output\",\"bits\":1,\"net\":\"o\",\"order\":1,\"position\":{\"x\":200,\"y\":10}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"out_o\",\"port\":\"in\"},\"netname\":\"a\"}]}";
@@ -4878,7 +4891,7 @@ mod tests {
         for c in corpus["cases"].as_array().expect("语料缺 cases") {
             let id = c["id"].as_str().unwrap().to_string();
             let tool = c["tool"].as_str().unwrap();
-            if DIFF_OMIT_TOOLS.contains(&tool) || DIFF_OMIT_CASES.contains(&id.as_str()) { continue; }
+            if DIFF_OMIT_CASES.contains(&id.as_str()) { continue; }
             let root = std::env::temp_dir().join(format!("vv-diff-{}-{}", std::process::id(), audit::trace_id()));
             std::fs::create_dir_all(root.join("demo")).unwrap();
             let mut writes: Vec<String> = Vec::new();
@@ -4935,7 +4948,11 @@ mod tests {
             let payload = if ok {
                 reply.get("result").cloned().unwrap_or(json!({}))
             } else {
-                json!({ "code": reply["code"], "message": reply["message"], "hint": reply["hint"], "traceId": reply["traceId"] })
+                // detail（②裁决：工具不可用族的内部原因）与四颗老键同进拍平面——**在场才带**
+                // （null 进 payload＝flatKeys 把缺席拍成在场键）。
+                let mut p = json!({ "code": reply["code"], "message": reply["message"], "hint": reply["hint"], "traceId": reply["traceId"] });
+                if !reply["detail"].is_null() { p["detail"] = reply["detail"].clone(); }
+                p
             };
             let mut keys = Vec::new();
             diff_flat_keys(&payload, "", 0, &mut keys);
@@ -7499,6 +7516,32 @@ mod tests {
         assert_eq!(cut["code"], json!("SURFACE_DENIED"), "把一颗裁到只剩 rpc＝桥那条线必拒");
         let other: Value = serde_json::from_str(&handle_line(&root, r#"{"id":4,"tool":"sys.listTools"}"#, &mut fake(true))).unwrap();
         assert_eq!(other["ok"], json!(true), "只裁一颗，别那颗照旧通");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// ②（2026-11-07 指挥裁决）：「工具不可用」两壳同一颗对外码——注册表查无先查契约再喊。
+    /// 三档逐颗钉：契约在册 mcp 未暴露 ⇒ SURFACE_DENIED（detail=surface-off，与扩展壳同码同 detail）；
+    /// 契约也查无 ⇒ NOT_REGISTERED（detail=unknown）；契约占着 mcp 面而本壳没实现 ⇒ NOT_REGISTERED
+    /// （detail=shell-unimplemented——豁免册 expectCode 有据钉的那一族）。反向自证：摘契约先查支＝
+    /// 第一档回落 NOT_REGISTERED＝本格红（差分台表面探针案两壳 code 不同码，格六同步红）。
+    #[test]
+    fn unregistered_tool_asks_the_contract_before_answering() {
+        let root = std::env::temp_dir().join(format!("vv-mcp-unavail-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        // ① 契约在册（ui-only）而 mcp 未暴露＋桌面未注册 ⇒ SURFACE_DENIED（旧形 NOT_REGISTERED＝两壳两码）
+        let off: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"fs.copyPath","args":{}}"#, &mut fake(true))).unwrap();
+        assert_eq!(off["ok"], json!(false));
+        assert_eq!(off["code"], json!("SURFACE_DENIED"), "契约在册 mcp 未暴露＝与扩展壳同一颗码: {off}");
+        assert_eq!(off["detail"], json!("surface-off"), "内部原因归 detail: {off}");
+        assert_eq!(off["hint"], json!(crate::gates::hint_for("SURFACE_DENIED")), "hint 走那颗主人: {off}");
+        // ② 契约也查无 ⇒ NOT_REGISTERED（detail=unknown）
+        let unk: Value = serde_json::from_str(&handle_line(&root, r#"{"id":2,"tool":"no.such.tool","args":{}}"#, &mut fake(true))).unwrap();
+        assert_eq!(unk["code"], json!("NOT_REGISTERED"), "{unk}");
+        assert_eq!(unk["detail"], json!("unknown"), "{unk}");
+        // ③ 契约占着 mcp 面而本壳没实现 ⇒ NOT_REGISTERED（detail=shell-unimplemented）
+        let nimp: Value = serde_json::from_str(&handle_line(&root, r#"{"id":3,"tool":"fs.appendTextFile","args":{}}"#, &mut fake(true))).unwrap();
+        assert_eq!(nimp["code"], json!("NOT_REGISTERED"), "{nimp}");
+        assert_eq!(nimp["detail"], json!("shell-unimplemented"), "契约占面而本壳没实现要说得出口: {nimp}");
         std::fs::remove_dir_all(&root).ok();
     }
 

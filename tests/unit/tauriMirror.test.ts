@@ -1051,15 +1051,20 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(dispatch).toContain('return table;');
     // Rust 半颗：同两臂（按**函数体**问，⛔ 拿全文的 `Ok(Value::Null)` 当反件——那头还有别的 no-op 臂。
     // 收口取 `\n}`＝顶格那颗：内部块都缩进 4 格，用 `\n {4}\}` 会在 `else { … }` 那格就截断——本批第一跑实测）
-    const rsSave = /fn save_export[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
+    // R320 族（2026-11-07 差分台桌面翼）：`save_export` 本体已化 `_at`（root＋push 回调），
+    // `fn save_export(app,…)` 是薄壳委托——本体锚指 `_at`，薄壳钉委托行（rsSetShell 同先例）。
+    const rsSave = /fn save_export_at[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
+    const rsSaveShell = /pub\(crate\) fn save_export\([\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
     const rsSet = /fn set_doc_bindings_at[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
     const rsTable = /fn write_doc_table_at[\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
     const rsSetShell = /pub\(crate\) fn set_doc_bindings\([\s\S]*?\n\}/.exec(proto)?.[0] ?? '';
-    expect(rsSave, 'Rust 另存为那颗函数体抽取失配（形状变了要同步改本闸）').not.toBe('');
+    expect(rsSave, 'Rust 另存为本体（_at）函数体抽取失配（形状变了要同步改本闸）').not.toBe('');
+    expect(rsSaveShell, 'Rust 另存为薄壳抽取失配').not.toBe('');
     expect(rsSet, 'Rust 写表那颗函数体抽取失配').not.toBe('');
     expect(rsSave).toContain('Ok(json!({ "savedAs": final_name, "cancelled": false, "snapshot": snap }))');
     expect(rsSave, 'snapshot 不是从写盘主人手里接的＝这颗键会随下一次改形悄悄变成编的（名册 854）')
-      .toContain('let snap = crate::snapshots::write_with_snapshot(&root, &path, bytes.as_slice())');
+      .toContain('let snap = crate::snapshots::write_with_snapshot(root, &path, bytes.as_slice())');
+    expect(rsSaveShell, 'mcp 线薄壳⛔ 再自己写盘＝本体出了第二颗主人').toContain('save_export_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)');
     // R169：表名的主人从 set_doc_bindings 搬进两路共用的 `write_doc_table`（画布对话框与
     // 「写全配置」都交回同一张表名）——这句按**新形状**问，⛔ 让旧字面串把这条腿判死。
     // R320／#193①：两颗都化 `_at` 本体（root＋push 回调），`write_doc_table(app, state, …)` 那颗

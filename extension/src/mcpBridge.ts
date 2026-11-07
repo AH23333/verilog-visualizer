@@ -94,7 +94,15 @@ export async function handleMcpLine(context: vscode.ExtensionContext, line: stri
     // 在扩展壳信封里整颗缺席＝同一颗拒单两壳两种读法。兜底句子的主人＝`shared/hintTable.json`
     // （`shared/hintTable.ts::hintForCode`——桌面 `gates.rs::hint_for` 同吃那份，⛔ 在这里手抄第二套）；
     // e.hint 那句更具体的照旧优先（两壳同一下限语义）。
-    if (e instanceof ToolError) return reply(req!.id, false, { code: e.code, message: e.message, traceId: e.traceId, hint: e.hint || hintForCode(e.code) });
+    if (e instanceof ToolError) {
+      // ②（2026-11-07 指挥裁决）：「工具不可用」两壳同一颗对外码＋内部原因归 detail——
+      // surface-off＝契约在册而 mcp 面未暴露；unknown＝契约也查无；shell-unimplemented＝契约占着面而本壳没实现
+      // （桌面 handle_line 的注册表查无支同一词表，⛔ 再长出第三颗对外码）。
+      const detail = e.code === 'SURFACE_DENIED' ? 'surface-off'
+        : e.code === 'NOT_REGISTERED' ? (loadApiContract().tools[req!.tool as string] ? 'shell-unimplemented' : 'unknown')
+        : undefined;
+      return reply(req!.id, false, { code: e.code, message: e.message, traceId: e.traceId, hint: e.hint || hintForCode(e.code), ...(detail ? { detail } : {}) });
+    }
     // 泛型那一支同理（R304／#197）：此前只给码＋句子＋hint，⛔ 号可查＝"回看当日账"这句对本壳是假话。
     const trace = newTraceId();
     const msg = '[API_HANDLER_ERROR] 执行器外层异常（异常原文未记录）';

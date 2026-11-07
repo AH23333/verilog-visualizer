@@ -29,7 +29,43 @@
       "writes": { "a": ["<root>/.verilogviz.json", "<root>/adder.v", "<root>/demo/bad.djs", "<root>/demo/mini.djs", "<root>/demo/x.djs", "<root>/note.md", "<root>/top.v"], "b": ["<root>/.verilogviz.json", "<root>/adder.v", "<root>/demo/.verilogviz.json", "<root>/demo/bad.djs", "<root>/demo/mini.djs", "<root>/demo/x.djs", "<root>/note.md", "<root>/top.v"], "note": "桌面 toggle 写**目录层**表（demo/.verilogviz.json），扩展壳只写根层——层级口径分岔（`b91d5c6` 落账②）" },
       "events": { "a": ["push.bindingsChanged"], "b": ["push.bindingsChanged", "push.siblings"], "note": "同① siblings 族" }
     },
-    "host.copyToSandbox.normal": { "events": { "a": [], "b": ["push.siblings"], "note": "同① siblings 族（扩展壳落 .djs 不推＝缺臂，或桌面多臂——裁定归双壳）" } }
+    "host.copyToSandbox.normal": { "events": { "a": [], "b": ["push.siblings"], "note": "同① siblings 族（扩展壳落 .djs 不推＝缺臂，或桌面多臂——裁定归双壳）" } },
+    "fs.appendTextFile.normal": {
+      "code": { "a": "NOT_APPROVED", "b": "NOT_REGISTERED", "note": "2026-11-07 指挥裁决②：契约占着 mcp 面而桌面未实现（DESKTOP_MCP_EXEMPT 在册族，detail=shell-unimplemented）——扩展壳执行到审批档（台架摇头），桌面没这颗实现。ok 两壳同 false ⛔ 成差（名册只钉真差的读数）；补上之日两读数必同变（只许降）" },
+      "keys.detail": { "a": false, "b": true, "note": "拒因不同 ⇒ 桌面带 detail=shell-unimplemented，扩展壳（审批拒）无需此键——detail 是②裁决的内部原因通道" }
+    },
+    "res.searchProject.normal": {
+      "ok": { "a": true, "b": false, "note": "同 appendTextFile 族（DESKTOP_MCP_EXEMPT 在册）" },
+      "code": { "a": null, "b": "NOT_REGISTERED", "note": "扩展壳照搜；桌面未实现＝工具不可用（detail=shell-unimplemented）" },
+      "keys.matchCount": { "a": true, "b": false, "note": "成功面形状只在能实现的一翼（桌面补实现之日整组摘名册）" },
+      "keys.results": { "a": true, "b": false, "note": "同 matchCount" },
+      "keys.scannedFiles": { "a": true, "b": false, "note": "同 matchCount" },
+      "keys.truncated": { "a": true, "b": false, "note": "同 matchCount" },
+      "keys.truncatedReason": { "a": true, "b": false, "note": "同 matchCount" },
+      "keys.code": { "a": false, "b": true, "note": "失败信封五键只在拒的那一翼（两壳信封同形同码 NOT_REGISTERED）" },
+      "keys.detail": { "a": false, "b": true, "note": "detail=shell-unimplemented（②裁决通道）" },
+      "keys.hint": { "a": false, "b": true, "note": "同 keys.code" },
+      "keys.message": { "a": false, "b": true, "note": "同 keys.code" },
+      "keys.traceId": { "a": false, "b": true, "note": "同 keys.code" }
+    },
+    "res.searchProject.regex": {
+      "ok": { "a": true, "b": false, "note": "同 normal 案" },
+      "code": { "a": null, "b": "NOT_REGISTERED", "note": "同 normal 案" },
+      "keys.matchCount": { "a": true, "b": false, "note": "同 normal 案" },
+      "keys.results": { "a": true, "b": false, "note": "同 normal 案" },
+      "keys.scannedFiles": { "a": true, "b": false, "note": "同 normal 案" },
+      "keys.truncated": { "a": true, "b": false, "note": "同 normal 案" },
+      "keys.truncatedReason": { "a": true, "b": false, "note": "同 normal 案" },
+      "keys.code": { "a": false, "b": true, "note": "同 normal 案" },
+      "keys.detail": { "a": false, "b": true, "note": "同 normal 案" },
+      "keys.hint": { "a": false, "b": true, "note": "同 normal 案" },
+      "keys.message": { "a": false, "b": true, "note": "同 normal 案" },
+      "keys.traceId": { "a": false, "b": true, "note": "同 normal 案" }
+    },
+    "res.searchProject.badregex": {
+      "code": { "a": "BAD_REQUEST", "b": "NOT_REGISTERED", "note": "扩展壳先验正则（BAD_REQUEST）；桌面未实现先报不可用——ok 同 false ⛔ 成差（名册只钉真差读数），闸序差随实现到位自然消" },
+      "keys.detail": { "a": false, "b": true, "note": "拒因不同 ⇒ 桌面带 detail=shell-unimplemented，扩展壳（实参拒）无需此键" }
+    }
   },
   "cases": [
     { "id": "sys.ping.normal", "tool": "sys.ping", "args": {}, "expect": { "ok": true } },
