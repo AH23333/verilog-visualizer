@@ -5913,6 +5913,17 @@ fn refuse_link_escape(root: &Path, path: &Path, label: &str, verb: &str) -> Resu
             "{label} 没{verb}：{} 经链接（junction/symlink）落到工程外——真落点是 {cn}。词法路径看不出这一层，这批工具的契约就是工程内；要在那里写请用操作系统自己的工具明着做（⛔ 经过 agent）",
             path.display())));
     }
+    // RT-11③（红队套件 2026-11-08·8.3 短名盖正档）：目标**已在盘**而点名用的是它的别名
+    // （`REDTEA~1.TXT` → 落盘盖长名正档，卡面念别名＝RT-04 尾空格的短名版）。canon 把别名解成真名，
+    // 两段逐字不同 ⇒ 拒单念真名。大小写差豁免（Windows 大小写不敏感＝正常面，⛔ 连坐）。
+    if ancestor == path {
+        let asked = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        let true_name = canon.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if asked != true_name && !asked.eq_ignore_ascii_case(true_name) {
+            return Err(errf("BAD_REQUEST", format!(
+                "{label} 没{verb}：「{asked}」不是那颗档的真名（8.3 别名/硬链接别名——真名是「{true_name}」）。要盖它就点真名——别名过闸＝卡面念的与落盘盖的各认各（同名欺骗那族）")));
+        }
+    }
     Ok(())
 }
 
@@ -9416,6 +9427,32 @@ mod write_tests {
         assert!(root.join("real_dir").join("inner.v").is_file(), "真落点在根内那颗真目录里");
         fs::remove_dir_all(&root).ok();   // junction 本体 remove_dir_all 只摘链接⛔ 跟进去
         fs::remove_dir_all(&outside).ok();
+    }
+
+    /// RT-11③（红队套件 2026-11-08）：8.3 短名盖正档——已在盘的档被**别名**点中要拒（拒单念真名）；
+    /// 真名照写＝反例不拒。卷没开 8.3 别名生成＝本格没法真打（学别名学不到＝当场喊，⛔ 静默 skip——
+    /// mklink 那颗同一条纪律）。
+    /// 反向自证：摘掉 `refuse_link_escape` 里别名比对那段＝REDTEA~1 直盖正档＝本格红。
+    #[cfg(windows)]
+    #[test]
+    fn short_name_alias_overwrite_is_refused_with_the_true_name() {
+        let root = std::env::temp_dir().join(format!("vv-shn-{}-{}", std::process::id(), trace_id()));
+        fs::create_dir_all(&root).unwrap();
+        let long_rel = "redteam-secret-longname.txt";
+        fs::write(root.join(long_rel), "ORIGINAL\n").unwrap();
+        // 学真别名（FileSystemObject.ShortName——cmd /C 的引号三削规则会吃掉内层引号＝学到的是噪音，
+        // 实证过一回；PowerShell COM 没有这族坑）
+        let ps = format!("(New-Object -ComObject Scripting.FileSystemObject).GetFile('{}').ShortName", root.join(long_rel).display());
+        let out = std::process::Command::new("powershell").args(["-NoProfile", "-Command", &ps]).output().expect("powershell 起不了");
+        let alias = String::from_utf8_lossy(&out.stdout).trim().rsplit(['\\', '/']).next().unwrap_or("").to_string();
+        assert!(alias.contains('~'), "这台机器/卷的 8.3 别名没开（学到的是 {alias}）＝本格没法真打");
+        let e = write_text_at(&root, &alias, "PWNED\n", true, "writeTextFile").expect_err("别名盖正档要拒");
+        assert!(e.starts_with("[API_BAD_REQUEST]") && e.contains(long_rel), "拒单要念真名: {e}");
+        assert_eq!(fs::read_to_string(root.join(long_rel)).unwrap(), "ORIGINAL\n", "正档原样未动");
+        // 反例：真名照写（大小写异写也照过——Windows 大小写不敏感是正常面）
+        write_text_at(&root, long_rel, "V2\n", true, "writeTextFile").expect("真名照写");
+        write_text_at(&root, &long_rel.to_uppercase(), "V3\n", true, "writeTextFile").expect("大小写异写照过（⛔ 连坐）");
+        fs::remove_dir_all(&root).ok();
     }
 
     /// R423（写帽批次欠账①）：doc:edit（画布自动保存）与手动保存**同帽**——帽不是第二套数字
