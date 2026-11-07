@@ -19,9 +19,9 @@
 use crate::audit;
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::sync::mpsc::{Receiver, Sender};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::{LazyLock, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// 生产帽（秒）。测试走 `request_blocking` 自带短帽。
 /// R227／#118：这颗数是**唯一正本**——两句面向人的话（`mcpserver` 的 `NOT_APPROVED`、`agent.rs`
@@ -111,6 +111,12 @@ pub fn request_blocking(tool: &str, facts: &Value, timeout: Duration, notify: &d
 /// verdict 域的完全形（§2.3 第二梯队）：`outside`＝工程外目标显示串（纯路径标点，句子归卡的 t()）；
 /// `choices`＝在场＝三选一卡（["session","permanent","deny"]——ask 档逃生舱授权）；
 /// 缺席＝二值卡（auto 档破坏性警示卡也走它：outside 在场＋choices 缺席）。回 verdict 串；超时/断流＝"deny"（fail-closed）。
+/// 首张卡重投拍（REDTEAM 横切观察①：boot 后 approvalClient 监听未挂时 emit 已发＝首张卡整颗丢，
+/// 真机两连实证——boot 15s 内首张卡从不出现、监听挂上后立现）。等答期间按拍重投**同一颗**
+/// approvalId：UI 侧按 approvalId 去重（`approvalClient.ts` 的 `[data-vv-approval=…]` 判），
+/// 重投⛔ 叠卡；答过/超时即停（⛔ 把重投当"催"——它只是把丢在监听挂上之前的那一发补回来）。
+const REEMIT_EVERY: Duration = Duration::from_secs(2);
+
 fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, warn: Option<&str>, choices: Option<&[&str]>, timeout: Duration, notify: &dyn Fn(&Value)) -> String {
     let id = audit::trace_id();
     let (tx, rx): (Sender<String>, Receiver<String>) = std::sync::mpsc::channel();
@@ -122,9 +128,22 @@ fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, wa
     if let Some(w) = warn { event["warn"] = json!(w); }
     if let Some(c) = choices { event["choices"] = json!(c); }
     notify(&event);
-    let decision = match rx.recv_timeout(timeout) {
-        Ok(v) => v,
-        Err(_) => "deny".to_string(), // Timeout/Disconnected＝没人结算这颗
+    let deadline = Instant::now() + timeout;
+    let mut reemit_at = Instant::now() + REEMIT_EVERY;
+    let decision = loop {
+        let now = Instant::now();
+        if now >= deadline {
+            break "deny".to_string(); // Timeout＝没人结算这颗
+        }
+        if now >= reemit_at {
+            notify(&event);
+            reemit_at = Instant::now() + REEMIT_EVERY;
+        }
+        match rx.recv_timeout((deadline - now).min(reemit_at - now)) {
+            Ok(v) => break v,
+            Err(RecvTimeoutError::Timeout) => continue,
+            Err(RecvTimeoutError::Disconnected) => break "deny".to_string(), // 断流＝没人结算这颗
+        }
     };
     // 人答过＝resolve 已摘；超时/断流＝这里收尸，防 PENDING 攒僵尸（迟到的回执会吃 NOT_FOUND，正确）。
     if let Ok(mut m) = PENDING.lock() {
@@ -255,6 +274,28 @@ mod tests {
         let quiet = request_blocking("fs.writeTextFile", &facts_for("fs.writeTextFile", &json!({})), Duration::from_millis(150), &|_| {});
         assert!(!quiet, "超时必须读成拒，⛔ 读成默认放行");
         assert!(t0.elapsed() >= Duration::from_millis(150));
+    }
+
+    /// REDTEAM 横切观察①（首张卡丢失竞态）：boot 后 approvalClient 监听未挂时 emit 已发＝首张卡整颗丢。
+    /// 修＝等答期间按拍重投**同一颗** approvalId（UI 侧按 approvalId 去重，⛔ 叠卡）。
+    /// 反向自证：摘掉重投臂 ⇒ 第二发等不到（本格红）。
+    #[test]
+    fn unanswered_card_is_reemitted_until_the_listener_mounts() {
+        let _g = TEST_COORD.lock().unwrap();
+        let (idtx, idrx) = std::sync::mpsc::channel::<String>();
+        let emits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let n = emits.clone();
+        let facts = facts_for("sys.exec", &json!({ "command": "echo hi" }));
+        let h = thread::spawn(move || request_blocking("sys.exec", &facts, Duration::from_secs(4), &move |ev| {
+            n.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let _ = idtx.send(ev["approvalId"].as_str().unwrap().to_string());
+        }));
+        let first = idrx.recv_timeout(Duration::from_secs(2)).expect("首投没上屏");
+        let again = idrx.recv_timeout(Duration::from_secs(3)).expect("重投臂不见了：监听挂上之前那一发丢着就永不回来");
+        assert_eq!(again, first, "重投必须同一颗 approvalId（换 id＝UI 叠两张卡且回执找不到原颗）");
+        assert!(emits.load(std::sync::atomic::Ordering::SeqCst) >= 2, "至少补投了一发");
+        assert!(resolve(&first, true), "在途颗该摘得中");
+        assert!(h.join().unwrap(), "人点头＝放行");
     }
 
     /// R227／#118：那条"人窗口必须⊂客户端窗"的不变式从此⛔ 只活在注释里。
