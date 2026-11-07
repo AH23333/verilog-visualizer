@@ -418,6 +418,11 @@ pub(crate) fn term_control(root: &Path, args: &Value) -> Result<Value, String> {
             if s.closed.load(Ordering::SeqCst) {
                 return Err(errf("NOT_FOUND", format!("term#{id} 已关（写完才发现＝关那一刻的真话）")));
             }
+            // 指挥定案③：进程已退场的会话再写＝如实拒（旧形＝写进死管被静默吞、回 ok accepted＝
+            // 撒谎——前端拿它当「打进去了」显示）。前端照这颗码念「这个终端已经退出了，请新建」。
+            if s.exit_code.lock().unwrap().is_some() {
+                return Err(errf("NOT_FOUND", format!("term#{id} 的进程已退出——这个终端已经死了；新建一颗再写")));
+            }
             #[cfg(windows)]
             {
                 let n = bytes.len();

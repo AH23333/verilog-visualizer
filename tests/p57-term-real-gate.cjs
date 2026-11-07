@@ -553,9 +553,12 @@ async function preflightCleanSlate(evalExpr, tag) {
     const dd = died.data || {};
     hard('[3]A cmd 被杀后 read 如实报 exited:true＋exitCode 在场', dd.exited === true && typeof dd.exitCode === 'number',
       `exited=${JSON.stringify(dd.exited)} exitCode=${JSON.stringify(dd.exitCode)}`);
-    // 写已死会话＝判决照实记录（实现没承诺过的语义⛔ 发明——回进报告）
+    // 写已死会话＝指挥定案③钉死：回 ok accepted＝撒谎（写进死管被静默吞）⇒ 必须明确错误码，
+    // 前端照它念「这个终端已经退出了，请新建」。（旧形现读 ok accepted=12——红在案。）
     const wDead = await writeTerm(evalExpr, vid, 'echo GHOST\r\n');
-    log(`[3]A 写已死会话的现读判决（报告数据，⛔ 钉语义）：${JSON.stringify(wDead).slice(0, 200)}`);
+    hard('[3]A 写已死会话如实拒 NOT_FOUND（指挥定案③——⛔ 回 ok 撒谎）',
+      !!(wDead && wDead.ok === false && String(wDead.code || wDead.error || '').includes('NOT_FOUND')),
+      JSON.stringify(wDead).slice(0, 200));
     const cV = await closeTerm(evalExpr, vid);
     hard('[3]A close 已死会话干净', !!(cV && cV.ok), JSON.stringify(cV).slice(0, 120));
     // close（ClosePseudoConsole）之后：**这颗会话的宿主集**必须归零。
