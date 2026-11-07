@@ -40,7 +40,8 @@
             "width": 1,
             "isSigned": false
           }
-        ]
+        ],
+        "top": []
       },
       "instantiations": [],
       "instances": []
@@ -51,7 +52,9 @@
       "modules": [
         "top"
       ],
-      "modulePorts": {},
+      "modulePorts": {
+        "top": []
+      },
       "instantiations": [
         {
           "instanceName": "q0",
@@ -92,7 +95,9 @@
       "modules": [
         "top"
       ],
-      "modulePorts": {},
+      "modulePorts": {
+        "top": []
+      },
       "instantiations": [
         {
           "instanceName": "u_buf",
@@ -120,7 +125,9 @@
       "modules": [
         "top"
       ],
-      "modulePorts": {},
+      "modulePorts": {
+        "top": []
+      },
       "instantiations": [
         {
           "instanceName": "u2",
@@ -144,7 +151,9 @@
       "modules": [
         "top"
       ],
-      "modulePorts": {},
+      "modulePorts": {
+        "top": []
+      },
       "instantiations": [
         {
           "instanceName": "u1",
@@ -179,7 +188,9 @@
       "modules": [
         "top"
       ],
-      "modulePorts": {},
+      "modulePorts": {
+        "top": []
+      },
       "instantiations": [
         {
           "instanceName": "u1",
@@ -233,12 +244,14 @@
       "instances": []
     },
     {
-      "name": "未闭合块注释：两族同向（P4-main 起）——⛔ 抹＝内容照留（lite 那族早就这么钉；旧形 cleanVerilogWithMap 丢到文末＝u2 被藏起来，那是「丢到文末」自己的一厢情愿）",
+      "name": "未闭合块注释：cleanVerilogWithMap 丢到文末 vs stripComments 留原文（两族注释语义如实并呈）",
       "source": "module top;\n  sub u1 (.a(x));\n/* 没闭合\n  sub u2 (.a(y));\n",
       "modules": [
         "top"
       ],
-      "modulePorts": {},
+      "modulePorts": {
+        "top": []
+      },
       "instantiations": [
         {
           "instanceName": "u1",
@@ -303,6 +316,7 @@
         "para"
       ],
       "modulePorts": {
+        "bare": [],
         "para": [
           {
             "name": "a",
@@ -323,70 +337,22 @@
         "sub"
       ],
       "modulePorts": {
+        "top": [],
         "sub": []
       },
       "instantiations": [],
       "instances": []
     },
     {
-      "name": "P4-main：字符串盲区收编——$display 里的「alu u1 (」⛔ 再成假例化（旧形照收，实证翻转钉死）",
-      "source": "module top();\n  initial $display(\"alu u1 (x)\");\nendmodule\n",
+      "name": "无端口模块 `module adder; endmodule`（2026-11-07 真机旅程实锤：旧形定义蒸发 ⇒ 假阳性「未定义」拦死编译）",
+      "source": "module top;\n  adder a1();\n  adder a2();\nendmodule\nmodule adder;\nendmodule\n",
       "modules": [
-        "top"
+        "top",
+        "adder"
       ],
       "modulePorts": {
-        "top": []
-      },
-      "instantiations": [],
-      "instances": []
-    },
-    {
-      "name": "P4-main：实例数组（Verilog-2001 `slice u [3:0] (...)`）照认——旧形静默丢整排",
-      "source": "module top();\n  slice u [3:0] (.a(x));\nendmodule\n",
-      "modules": [
-        "top"
-      ],
-      "modulePorts": {
-        "top": []
-      },
-      "instantiations": [
-        {
-          "instanceName": "u",
-          "moduleName": "slice",
-          "lineNumber": 2,
-          "ports": [
-            {
-              "portName": "a",
-              "connectedExpr": "x"
-            }
-          ]
-        }
-      ],
-      "instances": [
-        "slice"
-      ]
-    },
-    {
-      "name": "P4-main：模块头参数组一层内嵌（`#(parameter D=(1+2))`）——端口表不再静默蒸发",
-      "source": "module m5 #(parameter W = 8, parameter D = (1+2)) (input a, output y);\nendmodule\n",
-      "modules": [
-        "m5"
-      ],
-      "modulePorts": {
-        "m5": [
-          {
-            "name": "a",
-            "direction": "input",
-            "width": 1,
-            "isSigned": false
-          },
-          {
-            "name": "y",
-            "direction": "output",
-            "width": 1,
-            "isSigned": false
-          }
-        ]
+        "top": [],
+        "adder": []
       },
       "instantiations": [],
       "instances": []

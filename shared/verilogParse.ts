@@ -176,7 +176,10 @@ export function parseModulePorts(source: string): Map<string, ModuleDefInfo> {
   // module name (input [width] port1, output [width] port2, ...);
   // P4-main：模块头 # 组一层内嵌（与 parseVerilogInstances 同判据）——`#(parameter D=(1+2))` 那族旧形
   // 让整颗模块的端口表静默蒸发（实证：ports keys 直接缺这颗模块）。
-  const modulePattern = /^\s*module\s+(\w+)\s*(?:#\s*\([^)]*(?:\([^)]*\)[^)]*)*\)\s*)?\(([\s\S]*?)\)\s*;/gm;
+  // 2026-11-07 真机旅程实锤：无端口模块 `module adder; endmodule`（合法 Verilog）旧形要求
+  // 端口括号组 ⇒ 整颗定义蒸发 ⇒ validateModuleInterfaces 假阳性「模块 'adder' 未定义」拦死编译。
+  // 端口组改为可选（缺省＝零端口），与 parseVerilogModules 的 `\s*[#(;]` 判据同权。
+  const modulePattern = /^\s*module\s+(\w+)\s*(?:#\s*\([^)]*(?:\([^)]*\)[^)]*)*\)\s*)?(?:\(([\s\S]*?)\)\s*)?;/gm;
   let match;
 
   while ((match = modulePattern.exec(source)) !== null) {
