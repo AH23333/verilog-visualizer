@@ -135,9 +135,14 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
   const groups = groupRows(filtered, view.groupMode);            // B41：模态分流（⛔ 组件里再写 if）
   // B23：输出查找派生（渲染期现算——⛔ 第二颗 state 存 hits；咬帽＝计数说破）。
   const outLog = snap?.log ?? '';
-  const outFound = tab === 'output' ? findHits(outLog, outQuery) : { hits: [], truncated: false };
+  // B51：清空输出＝**视图级**清空（VS Code「Clear Output」——留档文件不动；snap 换身份〔下一次
+  //  编译/手动刷新〕自动回真〔effect 在下〕，⛔ 装成「删了日志」）。
+  const [outCleared, setOutCleared] = useState(false);
+  useEffect(() => { setOutCleared(false); }, [snap]);
+  const outLogShown = outCleared ? '' : outLog;
+  const outFound = tab === 'output' ? findHits(outLogShown, outQuery) : { hits: [], truncated: false };
   const outCur = clampActiveHit(outActive, outFound.hits.length);
-  const outSegments = tab === 'output' ? splitByHits(outLog, outFound.hits) : [];
+  const outSegments = tab === 'output' ? splitByHits(outLogShown, outFound.hits) : [];
   // B23：活动命中滚进视野（查找/步进/换日志三路由同一颗 effect 收口——⛔ 各写一遍 scrollIntoView）。
   useEffect(() => {
     if (outCur < 0) return;
@@ -259,6 +264,13 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 aria-pressed={outWrap}
                 onClick={() => setOutWrap((w) => !w)}>
                 <span className="codicon codicon-word-wrap" />
+              </button>
+              {/* B51：清空输出（VS Code Output「Clear Output」——视图级，留档不动；无内容＝禁用）。 */}
+              <button className="vv-bp-filter-sev" data-workbench-output-clear
+                title={t('清空输出')} aria-label={t('清空输出')}
+                disabled={outLogShown === ''}
+                onClick={() => { setOutCleared(true); setOutActive(0); }}>
+                <span className="codicon codicon-clear-all" />
               </button>
             </div>
           )}

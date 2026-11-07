@@ -1095,6 +1095,7 @@ export const EN: Record<string, string> = {
 
   // ===== UI 拉齐批 B7b：编辑器命令族（自动换行/缩略图/字体缩放） =====
   '切换自动换行': 'Toggle Word Wrap',
+  '清空输出': 'Clear Output',
   '切换缩略图（Minimap）': 'Toggle Minimap',
   '编辑器字体放大': 'Editor Font Zoom In',
   '编辑器字体缩小': 'Editor Font Zoom Out',
