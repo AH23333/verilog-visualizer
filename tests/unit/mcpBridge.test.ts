@@ -1367,17 +1367,29 @@ describe('N3（2026-11-04）：notifications/cancelled 最小取消——断等�
     const req = createRequire(path.join(ROOT, 'noop.js'));
     const { pipeNameFor } = req(BRIDGE) as { pipeNameFor: (p: string) => string };
     const project = path.resolve(os.tmpdir(), 'vv-n3-bridge-cancel-proj');
+    // 2026-11-08 同形病收口（方子就是 N3② 那颗）：旧形「写枪后固定睡 150ms 再取消」——机器吃紧时
+    // shot/cancel 两写在 stdin 黏成**同一 chunk**，桥的 stdin 循环 chunk 内逐行 await 串行 ⇒ 慢枪
+    // 整趟跑完才轮到取消，rows[0] 变成功回包（压力复现：与 spawn 重型套件并跑 3 红/4 跑，单跑常绿）。
+    // 抓药同②：锚全钉**服务端实收**——下游收到 echo.slow＝枪已在途登记的铁证，此刻再发 cancel
+    // （必然落在后面的 chunk 里）＝与客户端时序彻底解耦。就绪等同②：stderr「桥起在」才算数。
+    let sawShot: () => void = () => { /* */ };
+    const shotSeen = new Promise<void>((res) => { sawShot = res; });
     const server = net.createServer((sock) => {
       sock.on('error', () => { /* */ });
       sock.on('data', (d) => {
         let m: { id: number; tool: string };
         try { m = JSON.parse(String(d).split('\n')[0]); } catch { return; }
         if (m.tool === 'sys.listTools') { sock.write(JSON.stringify({ id: m.id, ok: true, result: { tools: [] } }) + '\n'); return; }
+        sawShot();   // 下游实收 echo.slow＝在途铁证
         setTimeout(() => { if (!sock.destroyed) sock.write(JSON.stringify({ id: m.id, ok: true, result: { late: true } }) + '\n'); }, 600);   // echo.slow：600ms 才回
       });
     });
     await new Promise<void>((res, rej) => { server.once('error', rej); server.listen(pipeNameFor(project), () => res()); });
     const child = spawn(process.execPath, [BRIDGE, '--project', project], { stdio: ['pipe', 'pipe', 'pipe'] });
+    let errBuf = '';
+    const bridgeUp = new Promise<void>((res) => {
+      child.stderr.on('data', (c: Buffer) => { errBuf += String(c); if (errBuf.includes('桥起在')) res(); });
+    });
     const rows: Array<{ id: number | null; error?: { code: number; message: string }; result?: unknown }> = [];
     let outBuf = '';
     const got = new Promise<void>((res) => {
@@ -1394,9 +1406,10 @@ describe('N3（2026-11-04）：notifications/cancelled 最小取消——断等�
       });
     });
     try {
-      const t0 = Date.now();
+      await bridgeUp;
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'echo.slow', arguments: {} } }) + '\n');
-      await new Promise((r) => setTimeout(r, 150));   // 枪已在途（假宿主 600ms 才回），此刻取消它
+      await shotSeen;   // 枪已在途（假宿主 600ms 才回），此刻取消它——锚在服务端实收，⛔ 固定睡眠
+      const t0 = Date.now();
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 1 } }) + '\n');
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 99 } }) + '\n');   // 不存在的 id＝应静默
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'ping' }) + '\n');
