@@ -2145,7 +2145,7 @@ fn fs_move_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&Va
 fn bindings_complete_tool(root: &Path, push: &dyn Fn(&str), args: &Value) -> Result<Value, String> {
     let doc_rel = crate::protocol::api_rel(args.get("doc").and_then(|v| v.as_str()).unwrap_or(""))?;
     let (hits, _unexpanded) = instance_hits_full(root, &doc_rel);
-    let written = crate::protocol::complete_from_hits_at(root, push, &doc_rel, &hits)?;
+    let written = crate::protocol::complete_from_hits_at(root, push, &doc_rel, &hits, (crate::gates::SUBJECT_AGENT, "mcp"))?;
     Ok(json!({ "written": written, "hits": hits.len() }))
 }
 
@@ -2167,7 +2167,7 @@ fn compile_complete_bindings_tool(root: &Path, push: &dyn Fn(&str), args: &Value
     } else {
         instance_hits_full(root, &doc_rel)
     };
-    let written = crate::protocol::complete_from_hits_at(root, push, &doc_rel, &pairs)?.len();
+    let written = crate::protocol::complete_from_hits_at(root, push, &doc_rel, &pairs, (crate::gates::SUBJECT_AGENT, "mcp"))?.len();
     Ok(json!({ "doc": doc_rel, "scanned": pairs.len(), "written": written,
         "truncated": unexpanded > 0, "unexpanded": unexpanded }))
 }
@@ -4352,7 +4352,8 @@ fn serve_conn(conn: win_pipe::Pipe, mut host: Box<dyn BridgeHost + Send>, root: 
             Ok(n) => n,
         };
         let mut chunk: &[u8] = &buf[..n];
-        let mut lines: Vec<String> = Vec::new();
+        // 两条进路都喂 `lines`——延迟初始化（编译器证得了每条路都先赋后读，⛔ 给个死初值）
+        let lines: Vec<String>;
         // 丢弃模＋本拍越帽的出模共用这一颗判（出模＝见到 \n：回拒单、把 \n 后的尾巴还给分帧器）：
         macro_rules! overline_out {
             ($scan:expr) => {

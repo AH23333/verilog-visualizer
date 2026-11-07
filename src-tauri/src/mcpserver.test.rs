@@ -126,9 +126,9 @@
             self.writes.push(t.to_string());
             match t {
                 "fs.writeTextFile" => write_text_tool(&self.root, a).map(|v| (v, false)),
-                "bindings.materialize" => crate::protocol::materialize_bindings_at(&self.root, &|_| {}, a.clone()).map(|v| (v, false)),
+                "bindings.materialize" => crate::protocol::materialize_bindings_at(&self.root, &|_| {}, a.clone(), ("agent", "mcp")).map(|v| (v, false)),
                 "circuits.toggle" => crate::protocol::circuits_toggle_at(&self.root, &|_| {}, a.clone()).map(|v| (v, false)),
-                "bindings.set" => crate::protocol::bindings_set_at(&self.root, &|_| {}, a.clone()).map(|v| (v, false)),
+                "bindings.set" => crate::protocol::bindings_set_at(&self.root, &|_| {}, a.clone(), ("agent", "mcp")).map(|v| (v, false)),
                 "bindings.complete" => bindings_complete_tool(&self.root, &|_| {}, a).map(|v| (v, false)),
                 "compile.completeBindings" => compile_complete_bindings_tool(&self.root, &|_| {}, a).map(|v| (v, false)),
                 "fs.rename" => {
@@ -213,14 +213,14 @@
             match t {
                 "fs.writeTextFile" => write_text_tool(root, a).map(|v| (v, false)),
                 "host.copyToSandbox" => crate::protocol::copy_to_sandbox_at(root, &push, a.clone()).map(|v| (v, false)),
-                "host.setDocBindings" => crate::protocol::set_doc_bindings_at(root, &push, a.clone()).map(|v| (v, false)),
-                "bindings.materialize" => crate::protocol::materialize_bindings_at(root, &push, a.clone()).map(|v| (v, false)),
+                "host.setDocBindings" => crate::protocol::set_doc_bindings_at(root, &push, a.clone(), ("agent", "mcp")).map(|v| (v, false)),
+                "bindings.materialize" => crate::protocol::materialize_bindings_at(root, &push, a.clone(), ("agent", "mcp")).map(|v| (v, false)),
                 "host.saveExportFile" => crate::protocol::save_export_at(root, &push, a.clone()).map(|v| (v, false)),
                 "host.importLegacyFile" => unreachable!("名册无此颗（防手滑——真身是 host.importLegacyData）"),
                 "host.importLegacyData" => crate::protocol::import_legacy_at(root, &push, a.clone()).map(|v| (v, false)),
                 "sys.exec" => run_shell(root, a).map(|v| (v, false)),
                 "circuits.toggle" => crate::protocol::circuits_toggle_at(root, &push, a.clone()).map(|v| (v, false)),
-                "bindings.set" => crate::protocol::bindings_set_at(root, &push, a.clone()).map(|v| (v, false)),
+                "bindings.set" => crate::protocol::bindings_set_at(root, &push, a.clone(), ("agent", "mcp")).map(|v| (v, false)),
                 "bindings.complete" => bindings_complete_tool(root, &push, a).map(|v| (v, false)),
                 "compile.completeBindings" => compile_complete_bindings_tool(root, &push, a).map(|v| (v, false)),
                 "fs.rename" => fs_rename_tool(root, a, &push, &|_, _, _| "deny".to_string()),

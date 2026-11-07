@@ -941,6 +941,42 @@ fn read_json(path: &Path) -> Option<Value> {
     serde_json::from_str::<Value>(&s).ok()
 }
 
+/// 绑定写面的**审计 diff**（2026-11-08 指挥裁：同工程改绑定表⛔ 弹卡，但**要记 diff**——从哪个落点
+/// 改到哪个落点、谁改的（subject/channel 列）、什么时候（ts），用户翻审计看得见「这次绑定被改了」；
+/// 绑定是权威 ⇒ 权威必须可追溯，⛔ 悄悄换靶）。形＝`键: 旧 → 新`／`键:（新增）→ 新`／`键: 旧 →（删）`；
+/// 值念**根相对**落点（表里的层相对值折回——读账的人不该自己会算层相对）。帽 6 条＋「…另 N 条」
+/// （账行⛔ 糊成墙）。零变化也如实说（「（内容无变化）」——写入而零变化与「diff 坏了」要分得开）。
+pub(crate) fn bindings_diff_string(dir_rel: &str, before: &serde_json::Map<String, Value>, after: &serde_json::Map<String, Value>) -> String {
+    let mut rows: Vec<String> = Vec::new();
+    let mut keys: Vec<&String> = before.keys().chain(after.keys()).collect();
+    keys.sort();
+    keys.dedup();
+    for k in keys {
+        let b = before.get(k).map(|v| resolve_layer_value(dir_rel, &str_of(v)));
+        let a = after.get(k).map(|v| resolve_layer_value(dir_rel, &str_of(v)));
+        if b == a {
+            continue;
+        }
+        rows.push(match (b, a) {
+            (None, Some(nv)) => format!("{k}:（新增）→ {nv}"),
+            (Some(ov), None) => format!("{k}: {ov} →（删）"),
+            (Some(ov), Some(nv)) => format!("{k}: {ov} → {nv}"),
+            (None, None) => unreachable!(),
+        });
+    }
+    let table_name = meta_path(dir_rel);
+    if rows.is_empty() {
+        return format!("{table_name}（内容无变化）");
+    }
+    let extra = rows.len().saturating_sub(6);
+    rows.truncate(6);
+    let mut s = format!("{table_name}：{}", rows.join("；"));
+    if extra > 0 {
+        s.push_str(&format!("；…另 {extra} 条"));
+    }
+    s
+}
+
 /// 绑定表**写前**的读（绑定完整性插单④·2026-11-08）：缺席＝`{}`（「表缺席＝建一张」的合法支照旧）；
 /// 在场而读不出/不是对象＝**当场拒**——旧形 `unwrap_or(json!({}))`＝把一张手编/在用的表静默抹成空
 /// 再盖写（静默重建＝数据损坏：用户的条目一颗不剩，账上连一声都没有）。读面照走 `meta_table_at`
@@ -2021,7 +2057,7 @@ pub(crate) fn import_legacy_at(root: &Path, push: &dyn Fn(&str), args: Value) ->
         let dir_rel = dir_rel_of(&mine);
         if it.get("role").and_then(|v| v.as_str()) == Some("part") {
             let bare = mine.rsplit('/').next().unwrap_or(&mine).trim_end_matches(".djs").to_string();
-            set_binding_in_dir(&root, &dir_rel, &bare, &mine)
+            let _ = set_binding_in_dir(&root, &dir_rel, &bare, &mine)   // import 一批装账＝⛔ 逐条刷 diff（它的调用行就是那颗账）
                 .map_err(|e| errf(crate::partial_write::code_of(&e), crate::partial_write::with_sentence(
                     crate::partial_write::body_of(&e).to_string(), requested, &written)))?;
         }
@@ -2035,7 +2071,7 @@ pub(crate) fn import_legacy_at(root: &Path, push: &dyn Fn(&str), args: Value) ->
                         continue;                     // ⛔ 落一条永远解不开的悬空绑定
                     }
                 };
-                set_binding_in_dir(&root, &dir_rel, &format!("{base}{KEY_SEP}{celltype}"), &target)
+                let _ = set_binding_in_dir(&root, &dir_rel, &format!("{base}{KEY_SEP}{celltype}"), &target)
                     .map_err(|e| errf(crate::partial_write::code_of(&e), crate::partial_write::with_sentence(
                         crate::partial_write::body_of(&e).to_string(), requested, &written)))?;
             }
@@ -2081,12 +2117,15 @@ fn layer_value(dir: &str, full_root_rel: &str) -> String {
 /// 表不在场＝建一张（用户裁决「目录里有部件就有表」）；其余条目一颗不碰。
 /// 为什么要有批量这颗：逐条读改写＝N 次落盘＝N 次 watcher 推送，一次「写全配置」能把部件清单刷 N 遍，
 /// 中途崩还留半张表（扩展壳 `putBindingsInDir` 同一颗裁量）。
-fn put_bindings_in_dir(root: &Path, dir_rel: &str, entries: &[(String, String)]) -> Result<(), String> {
+/// 回＝绑定 diff 账串（`bindings_diff_string`——2026-11-08 裁断：写绑定表要留可追溯的账）；
+/// 空入参＝None（没写就没账 diff——调用行的账照走）。
+fn put_bindings_in_dir(root: &Path, dir_rel: &str, entries: &[(String, String)]) -> Result<Option<String>, String> {
     if entries.is_empty() {
-        return Ok(());
+        return Ok(None);
     }
     let table = root.join(meta_path(dir_rel));
     let mut obj = read_table_for_write(&table, "绑定表批量落条目")?;
+    let before = obj.get("bindings").and_then(|b| b.as_object()).cloned().unwrap_or_default();
     {
         let bindings = match obj.get_mut("bindings").and_then(|b| b.as_object_mut()) {
             Some(b) => b,
@@ -2099,7 +2138,9 @@ fn put_bindings_in_dir(root: &Path, dir_rel: &str, entries: &[(String, String)])
             bindings.insert(k.clone(), Value::String(v.clone()));
         }
     }
-    write_json(root, &table, &obj)
+    let after = obj.get("bindings").and_then(|b| b.as_object()).cloned().unwrap_or_default();
+    write_json(root, &table, &obj)?;
+    Ok(Some(bindings_diff_string(dir_rel, &before, &after)))
 }
 
 /// `ensureDirMeta` 的桌面镜像（sandboxFiles.ts:193）：`dir_rel` 层表**缺席才建**
@@ -2113,9 +2154,20 @@ pub(crate) fn ensure_dir_meta(root: &Path, dir_rel: &str) -> Result<(), String> 
 }
 
 /// 往某张目录层表**合并一条**绑定：值交**根相对**名，内部按本层相对化（＝扩展壳 `setBindingInDir` 那颗）。
-fn set_binding_in_dir(root: &Path, dir_rel: &str, key: &str, part_root_rel: &str) -> Result<(), String> {
+/// 回＝diff 账串（裁断 2026-11-08）；调用方决定进账还是弃收（importLegacy 那种一批装账的⛔ 逐条刷 diff）。
+fn set_binding_in_dir(root: &Path, dir_rel: &str, key: &str, part_root_rel: &str) -> Result<Option<String>, String> {
     let value = layer_value(dir_rel, &normalize_part_name(part_root_rel));
     put_bindings_in_dir(root, dir_rel, &[(key.to_string(), value)])
+}
+
+/// 绑定写面的 diff 明细行（2026-11-08 指挥裁：同工程改表⛔ 弹卡但**要留可追溯的账**）：
+/// ref=`bindings.diff`、note＝diff 串（`bindings_diff_string`）、verdict=auto、零耗时占位——
+/// 与调用行并存（调用行管「这颗枪打过」，明细行管「底改了什么」；关联按 ts/tool 邻读）。
+/// `who`＝（subject, channel）——内核在通道盲的位置，两颗调用处各自交自己那条通道。
+pub(crate) fn log_bindings_diff(root: &Path, tool: &str, who: (&str, &str), diff: Option<String>) {
+    if let Some(d) = diff {
+        crate::audit::log_ref(root, tool, "bindings.diff", "auto", 0, &crate::audit::trace_id(), &json!({}), Some(&d), who.0, who.1);
+    }
 }
 
 /// `bindings.set`（2026-11-04 §2.3 第二梯队 2/13）的桌面实装。正本＝扩展壳 `setBindingInDir`
@@ -2123,8 +2175,8 @@ fn set_binding_in_dir(root: &Path, dir_rel: &str, key: &str, part_root_rel: &str
 /// 非空＝值按层目录相对化落盘（`normalize_part_name`→`layer_value` 同一对主人）；表缺席＝建一张
 /// （扩展壳 writeMeta 无条件落——删一颗不在场的键也建空表，镜像照收，⛔ 自作聪明省掉那次写）。
 /// 桌面收紧一处在册：dir 踩跳目录集当场拒（⛔ 往依赖目录里造配置档；扩展壳没拦＝它侧松弛）。
-/// R306 分流同形：本体 root＋push；生产跳＝`bindings_set` 薄壳。
-pub(crate) fn bindings_set_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
+/// R306 分流同形：本体 root＋push＋who（who＝（subject, channel）进 diff 明细行——裁断 2026-11-08）。
+pub(crate) fn bindings_set_at(root: &Path, push: &dyn Fn(&str), args: Value, who: (&str, &str)) -> Result<Value, String> {
     let dir = match args.get("dir").and_then(|v| v.as_str()).unwrap_or("") {
         "" => String::new(),
         raw => {
@@ -2136,26 +2188,33 @@ pub(crate) fn bindings_set_at(root: &Path, push: &dyn Fn(&str), args: Value) -> 
     let celltype = arg_str(&args, "celltype", "bindings.set")?;
     // part 三态：不在场／null／空串 → 删键（契约 `null/空＝删`）；非空串 → 设值（层相对化归 set_binding_in_dir）。
     let part = args.get("part").and_then(|v| v.as_str()).filter(|s| !s.is_empty());
-    match part {
+    // diff 账（2026-11-08 裁断）：同工程改表⛔ 弹卡，但审计账要看得见底改了什么——
+    // 明细行进审计账（`log_bindings_diff`），回包脸不动。
+    let diff: Option<String> = match part {
         Some(p) => set_binding_in_dir(root, &dir, celltype, p)?,
         None => {
             let table = root.join(meta_path(&dir));
             let mut obj = read_table_for_write(&table, "bindings.set 删键")?;
+            let before = obj.get("bindings").and_then(|b| b.as_object()).cloned().unwrap_or_default();
             if let Some(b) = obj.get_mut("bindings").and_then(|b| b.as_object_mut()) {
                 b.remove(celltype);
             } else {
                 obj["bindings"] = json!({});
             }
+            let after = obj.get("bindings").and_then(|b| b.as_object()).cloned().unwrap_or_default();
+            let d = bindings_diff_string(&dir, &before, &after);
             write_json(root, &table, &obj)?;
+            Some(d)
         }
-    }
+    };
+    log_bindings_diff(root, "bindings.set", who, diff);
     push("bindingsChanged");
     Ok(json!({ "ok": true, "dir": if dir.is_empty() { "/" } else { &dir }, "file": META_FILE }))
 }
 
 /// R318／#193 同形薄壳：生产侧（AppHandle）那跳——推送接 `push_desktop_op`，实体在 `_at`。
 pub(crate) fn bindings_set(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
-    bindings_set_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)
+    bindings_set_at(&project_root(state), &|op| push_desktop_op(app, state, op), args, (crate::gates::SUBJECT_AGENT, "mcp"))
 }
 
 /// 绑定关系（R137 目录级）：从文档所在目录向上走到工程根，逐层合并 bindings（近层覆盖）。
@@ -2318,7 +2377,8 @@ fn complete_plan(doc_rel: &str, hits: &[Value], recorded: &dyn Fn(&str, &str) ->
 /// **各宿主文档自身目录链**查表（与 doc 通道 complete_bindings 同一把尺，L2165 那段）；零张＝零写（R323／#201）。
 /// 交回串保持**根相对**形状（`{host}::{inst} → {file}`，扩展壳同串形——表里那颗是本层形状，⛔ 混用）。
 /// ⚠ `bindingsChanged` 推送**无条件**发（扩展壳 handler 同形：completeFromHits 零写那支也广播——零写的刷新无害）。
-pub(crate) fn complete_from_hits_at(root: &Path, push: &dyn Fn(&str), doc_rel: &str, hits: &[(String, String, String)]) -> Result<Vec<String>, String> {
+/// 写落表 ⇒ diff 明细行自己进账（`log_bindings_diff`，who＝调用方的通道；裁断 2026-11-08）。
+pub(crate) fn complete_from_hits_at(root: &Path, push: &dyn Fn(&str), doc_rel: &str, hits: &[(String, String, String)], who: (&str, &str)) -> Result<Vec<String>, String> {
     let dir = dir_rel_of(doc_rel);
     let hit_vals: Vec<Value> = hits.iter().map(|(c, n, f)| json!({ "ctx": c, "name": n, "file": f })).collect();
     let chains: std::collections::HashMap<String, Vec<String>> = hit_vals
@@ -2339,9 +2399,8 @@ pub(crate) fn complete_from_hits_at(root: &Path, push: &dyn Fn(&str), doc_rel: &
         let prefixed = format!("{ctx}{KEY_SEP}{inst}");
         keys.iter().any(|k| k == &prefixed) || keys.iter().any(|k| k == inst)
     });
-    if !plan.is_empty() {
-        put_bindings_in_dir(root, &dir, &plan)?;
-    }
+    let diff = if plan.is_empty() { None } else { put_bindings_in_dir(root, &dir, &plan)? };
+    log_bindings_diff(root, "bindings.complete", who, diff);   // 裁断 2026-11-08：complete/completeBindings 同这颗内核＝同一条明细账
     push("bindingsChanged");
     Ok(plan.iter().map(|(k, v)| {
         let (host, inst) = split_binding_key(k);
@@ -2359,9 +2418,9 @@ pub(crate) fn desktop_push(app: &AppHandle, state: &State<AppState>, op: &str) {
 /// 一颗主人：画布「部件绑定」对话框（`setDocBindings`）与提示条「写全配置」（`completeBindings`）都走这里。
 /// R320／#193：AppHandle 壳溶解——无名文档（`''`）**一颗字节不动也一颗推送都不发**（与扩展壳
 /// `setDocBindings` 无名文档交回 `''` 后照旧不广播同形：没写就说没写）。
-fn write_doc_table_at(root: &Path, push: &dyn Fn(&str), doc_name: &str, incoming: &serde_json::Map<String, Value>) -> Result<String, String> {
+fn write_doc_table_at(root: &Path, push: &dyn Fn(&str), doc_name: &str, incoming: &serde_json::Map<String, Value>) -> Result<(String, Option<String>), String> {
     let Some(table_rel) = doc_table_rel(doc_name)? else {
-        return Ok(String::new());         // 无名文档没资格写表（一颗字节不动，见 `doc_table_rel`）
+        return Ok((String::new(), None));         // 无名文档没资格写表（一颗字节不动，见 `doc_table_rel`）
     };
     // API 面⛔ 再走 `sanitize_rel`（那颗会把坏名改成别的档）；上面 `doc_table_rel` 已用 `api_rel` 拒过同一颗名字。
     let doc_rel = api_rel(doc_name)?;
@@ -2369,9 +2428,12 @@ fn write_doc_table_at(root: &Path, push: &dyn Fn(&str), doc_name: &str, incoming
     let mut obj = read_table_for_write(&binding_path, "setDocBindings")?;
     let existing = obj.get("bindings").and_then(|b| b.as_object()).cloned().unwrap_or_default();
     obj["bindings"] = Value::Object(doc_layer_write(&existing, &doc_rel, incoming));
+    let after = obj.get("bindings").and_then(|b| b.as_object()).cloned().unwrap_or_default();
     write_json(root, &binding_path, &obj)?;
     push("bindingsChanged");
-    Ok(table_rel)
+    // diff 账（裁断 2026-11-08）：回包是裸串（脸不动）＝diff 由调用处落明细行（`log_bindings_diff`）
+    let dir_rel = dir_rel_of(&table_rel);
+    Ok((table_rel, Some(bindings_diff_string(&dir_rel, &existing, &after))))
 }
 
 /// 写一份文档的绑定表，回**那张表的根相对路径**（`''`＝无名文档：一颗字节不动，见 `doc_table_rel`）。
@@ -2380,16 +2442,18 @@ fn write_doc_table_at(root: &Path, push: &dyn Fn(&str), doc_name: &str, incoming
 /// 写完广播 `bindingsChanged`（§4#20）：扩展壳同位置是 `broadcastBindingsChanged()`，
 /// 桌面壳此前⛔ emit ⇒ 活画布看不见自己刚写的表，要刷新才亮。
 /// R320／#193：AppHandle 壳溶解（成功支进 cargo 成对尺；mcp 线薄壳在下面那颗）。
-pub(crate) fn set_doc_bindings_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
+pub(crate) fn set_doc_bindings_at(root: &Path, push: &dyn Fn(&str), args: Value, who: (&str, &str)) -> Result<Value, String> {
     let doc_name = args.get("docName").and_then(|v| v.as_str()).unwrap_or("");
     let bindings = args.get("bindings").cloned().unwrap_or(json!({}));
     let incoming = bindings.as_object().cloned().unwrap_or_default();
-    Ok(json!(write_doc_table_at(root, push, doc_name, &incoming)?))
+    let (table_rel, diff) = write_doc_table_at(root, push, doc_name, &incoming)?;
+    log_bindings_diff(root, "host.setDocBindings", who, diff);
+    Ok(json!(table_rel))
 }
 
 /// mcp 线（`host.setDocBindings`）仍走 AppHandle 面＝这颗薄壳包住 `_at` 本体（零行为差）。
 pub(crate) fn set_doc_bindings(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
-    set_doc_bindings_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)
+    set_doc_bindings_at(&project_root(state), &|op| push_desktop_op(app, state, op), args, (crate::gates::SUBJECT_AGENT, "mcp"))
 }
 
 /// 桌面壳的「写全配置」（扩展壳 `customEditors` 那条 `op:'completeBindings'` 的对应件）。
@@ -2440,8 +2504,11 @@ fn complete_bindings(app: &AppHandle, state: &State<AppState>, msg: &Value) -> R
         // 同一次失败两壳两种下落）。⛔ 复用 `revert`（那是"盖回磁盘真值"那张脸，这里画布⛔ 该动）也⛔ 发
         // `bindingsWritten`（一句成功回执＝提示条自灭，R272 那颗谎的另一半）。`inspect_err` 而⛔
         // `return Err(e)`＝那颗串的 `[API_*]` 前缀仍由构造保证（尺⑮钉的就是这一形）。
-        put_bindings_in_dir(&project_root(state), &dir_rel_of(&doc_rel), &plan)
+        // diff 账（裁断 2026-11-08）：doc 通道＝desktop/ui——写成了＝明细行进账（同一颗工具名念
+        // `doc.completeBindings`＝与 MCP 那两颗按名字分得开）。
+        let diff = put_bindings_in_dir(&project_root(state), &dir_rel_of(&doc_rel), &plan)
             .inspect_err(|e| { let _ = app.emit("vvh-message", json!({ "vvh": "doc", "op": "bindingsWriteFailed", "docName": doc_rel, "reason": "writeFailed", "why": e })); })?;
+        log_bindings_diff(&project_root(state), "doc.completeBindings", (crate::gates::SUBJECT_DESKTOP, "ui"), diff);
     }
     let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "bindingsChanged" }));
     let _ = app.emit("vvh-message", json!({ "vvh": "doc", "op": "bindingsWritten", "docName": doc_rel, "written": plan.len() }));
@@ -5645,12 +5712,13 @@ fn js_show(v: &Value) -> String {
 /// 返回 `{ done: [...] }`（条目形 `名 → 部件基名`，与扩展壳同文）；有固化 ⇒ 广播 `bindingsChanged`。
 /// 判据逐字镜像扩展壳：已录入（裸键或 `docRel::名` 前缀键）⛔ 动；固化产**前缀键**
 /// （宿主段相对本层，R158／协议 §5 v0.4——裸键＝全局规则，⛔ 机器发明）；`.v` 支⛔ 把自己录成部件。
-pub(crate) fn materialize_bindings_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
+pub(crate) fn materialize_bindings_at(root: &Path, push: &dyn Fn(&str), args: Value, who: (&str, &str)) -> Result<Value, String> {
     let raw_doc = str_of(args.get("doc").unwrap_or(&Value::Null));
     let doc_rel = api_rel(&raw_doc)?;
     let dir = dir_rel_of(&doc_rel);
     let recorded = bindings_chain(root, &doc_rel);
     let mut done: Vec<String> = Vec::new();
+    let mut diffs: Vec<String> = Vec::new();   // 裁断 2026-11-08：每条固化各一颗 diff，收尾合一一颗明细行
     if ext_of(&doc_rel) == "djs" {
         let json_text = fs::read_to_string(root.join(&doc_rel))
             .map_err(|e| errf("NOT_FOUND", format!("文档读不到：{doc_rel}（{e}）")))?;
@@ -5664,7 +5732,7 @@ pub(crate) fn materialize_bindings_at(root: &Path, push: &dyn Fn(&str), args: Va
             } else if roster.contains(&format!("{n}.djs")) {
                 format!("{n}.djs")
             } else { continue };
-            set_binding_in_dir(root, &dir, &format!("{}{KEY_SEP}{n}", rel_from(&dir, &doc_rel)), &hit)?;
+            if let Some(d) = set_binding_in_dir(root, &dir, &format!("{}{KEY_SEP}{n}", rel_from(&dir, &doc_rel)), &hit)? { diffs.push(d); }
             done.push(format!("{n} → {}", hit.rsplit('/').next().unwrap_or(&hit)));
         }
     } else {
@@ -5675,18 +5743,21 @@ pub(crate) fn materialize_bindings_at(root: &Path, push: &dyn Fn(&str), args: Va
             if recorded.contains_key(n.as_str()) || recorded.contains_key(format!("{doc_rel}{KEY_SEP}{n}").as_str()) { continue; }
             let Some((_, def_rel)) = defs.iter().find(|(m, _)| m == n) else { continue };
             if def_rel == &doc_rel { continue; }                  // ⛔ 把自己录成部件
-            set_binding_in_dir(root, &dir, &format!("{}{KEY_SEP}{n}", rel_from(&dir, &doc_rel)), def_rel)?;
+            if let Some(d) = set_binding_in_dir(root, &dir, &format!("{}{KEY_SEP}{n}", rel_from(&dir, &doc_rel)), def_rel)? { diffs.push(d); }
             done.push(format!("{n} → {}", def_rel.rsplit('/').next().unwrap_or(def_rel)));
         }
     }
-    if !done.is_empty() { push("bindingsChanged"); }
+    if !done.is_empty() {
+        log_bindings_diff(root, "bindings.materialize", who, Some(diffs.join("；")));
+        push("bindingsChanged");
+    }
     Ok(json!({ "done": done }))
 }
 
 /// mcp 线（`bindings.materialize`）＝这颗薄壳包住 `_at` 本体（与 set_doc_bindings 同一模式，零行为差）：
 /// 根取 `project_root(state)`、固化后的 `bindingsChanged` 经 `push_desktop_op` 上屏。
 pub(crate) fn materialize_bindings(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
-    materialize_bindings_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)
+    materialize_bindings_at(&project_root(state), &|op| push_desktop_op(app, state, op), args, (crate::gates::SUBJECT_AGENT, "mcp"))
 }
 
 // ── R163-A 桌面壳的闸与账 ──────────────────────────────────────────────
@@ -7495,7 +7566,7 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &Sp
         "copyToSandbox" => copy_to_sandbox_at(root, push, args),
         "importLegacyData" => import_legacy_at(root, push, args),
         "getAllBindings" => get_all_bindings_at(root, args),
-        "setDocBindings" => set_doc_bindings_at(root, push, args),
+        "setDocBindings" => set_doc_bindings_at(root, push, args, (crate::gates::SUBJECT_DESKTOP, "ui")),
         // 跳回源码行（R215/#105）：桌面用系统默认程序真打开那份文件——行号那半桌面跳不动
         // （账上真话），拒单与回包形状见 jump_to_source_at。
         // R161/R162 桌面壳文件桥：home 列文档 + 点开自取（vscodeShell/漂移闸①锁两颗双壳同步在账）。
@@ -7546,7 +7617,7 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &Sp
         // create_file_at 头上那段）。实现体与 mcp 线同一颗 `materialize_bindings_at`（步① 抽出的 _at）；
         // 扩展壳的固化走命令直调 executeTool（verilogViz.materializeBindings）⛔ 经 webview RPC ⇒
         // 这颗臂是桌面资源管理器右键「固化绑定」的宿主腿；有固化 ⇒ bindingsChanged 经 push 上屏。
-        "materializeBindings" => materialize_bindings_at(root, push, args),
+        "materializeBindings" => materialize_bindings_at(root, push, args, (crate::gates::SUBJECT_DESKTOP, "ui")),
         // W3／R409 步①（#31）：Home「初始化 .vv 骨架」入口的宿主腿（deskLocal，R368 形——名册口径见
         // create_file_at 头上那段）。扩展壳走命令 verilogViz.initProject（vvProject.ts＝语义主人）
         // ⛔ 经 webview RPC ⇒ 这颗臂只伺服桌面首页那颗按钮；幂等回 {created, kept}。
@@ -9753,20 +9824,20 @@ mod write_tests {
         std::fs::write(&table, junk).unwrap();
         let no_push = |_: &str| {};
         // ① 设值支
-        let e1 = bindings_set_at(&root, &no_push, json!({ "dir": "sub", "celltype": "x", "part": "parts/x.djs" })).expect_err("坏表设值要拒");
+        let e1 = bindings_set_at(&root, &no_push, json!({ "dir": "sub", "celltype": "x", "part": "parts/x.djs" }), (crate::gates::SUBJECT_DESKTOP, "ui")).expect_err("坏表设值要拒");
         assert!(e1.starts_with("[API_HANDLER_ERROR]") && e1.contains("⛔ 静默重建"), "{e1}");
         // ② 删键支
-        let e2 = bindings_set_at(&root, &no_push, json!({ "dir": "sub", "celltype": "x", "part": Value::Null })).expect_err("坏表删键要拒");
+        let e2 = bindings_set_at(&root, &no_push, json!({ "dir": "sub", "celltype": "x", "part": Value::Null }), (crate::gates::SUBJECT_DESKTOP, "ui")).expect_err("坏表删键要拒");
         assert!(e2.contains("⛔ 静默重建"), "{e2}");
         // ③ setDocBindings 整表支
-        let e3 = set_doc_bindings_at(&root, &no_push, json!({ "docName": "sub/a.djs", "bindings": { "x": "parts/x.djs" } })).expect_err("坏表整表支要拒");
+        let e3 = set_doc_bindings_at(&root, &no_push, json!({ "docName": "sub/a.djs", "bindings": { "x": "parts/x.djs" } }), (crate::gates::SUBJECT_DESKTOP, "ui")).expect_err("坏表整表支要拒");
         assert!(e3.contains("⛔ 静默重建"), "{e3}");
         // ④ 批量支（complete/materialize 的内核）
         let e4 = put_bindings_in_dir(&root, "sub", &[("k".to_string(), "v".to_string())]).expect_err("坏表批量支要拒");
         assert!(e4.contains("⛔ 静默重建"), "{e4}");
         assert_eq!(std::fs::read_to_string(&table).unwrap(), junk, "四支拒完，盘上坏表一颗字节没动");
         // 对照①：表缺席＝建一张（合法支照旧）
-        let ok = bindings_set_at(&root, &no_push, json!({ "celltype": "x", "part": "parts/x.djs" })).expect("缺席建表照旧");
+        let ok = bindings_set_at(&root, &no_push, json!({ "celltype": "x", "part": "parts/x.djs" }), (crate::gates::SUBJECT_DESKTOP, "ui")).expect("缺席建表照旧");
         assert_eq!(ok["ok"], json!(true));
         // 对照②：好表＝合并照旧（别的键一颗不碰）
         std::fs::write(&table, "{\n  \"circuits\": [],\n  \"bindings\": {\n    \"keep\": \"parts/keep.djs\"\n  }\n}\n").unwrap();
@@ -9774,6 +9845,28 @@ mod write_tests {
         let after = read_json(&table).unwrap();
         assert_eq!(after["bindings"]["keep"], json!("parts/keep.djs"), "手编条目要在");
         assert_eq!(after["bindings"]["k2"], json!("v2"), "新条目要进");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// 裁断（2026-11-08）：同工程改绑定表⛔ 弹卡，但审计账必须留 **diff 明细行**（ref=bindings.diff、
+    /// note＝「表：键 旧 → 新」——从哪个落点改到哪个落点；谁改的＝subject/channel 列）。与调用行并存。
+    /// 反向自证：摘掉 `log_bindings_diff` 那颗＝账上查无明细行＝本格红。
+    #[test]
+    fn binding_writes_leave_a_diff_line_in_the_audit() {
+        let root = std::env::temp_dir().join(format!("vv-bdiff-{}", crate::audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let no_push = |_: &str| {};
+        bindings_set_at(&root, &no_push, json!({ "celltype": "half", "part": "gates/half.djs" }), ("desktop", "ui")).expect("首写");
+        bindings_set_at(&root, &no_push, json!({ "celltype": "half", "part": "gates/half2.djs" }), ("desktop", "ui")).expect("改写");
+        bindings_set_at(&root, &no_push, json!({ "celltype": "half", "part": Value::Null }), ("desktop", "ui")).expect("删键");
+        let day = crate::audit::today();
+        let raw = std::fs::read_to_string(root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"))).expect("账档要在");
+        let diffs: Vec<Value> = raw.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok())
+            .filter(|l| l["ref"] == json!("bindings.diff")).collect();
+        assert_eq!(diffs.len(), 3, "三枪三条明细行（新增/改/删各一）：{raw}");
+        assert!(diffs[1]["note"].as_str().unwrap_or("").contains("half: gates/half.djs → gates/half2.djs"), "改写要念旧→新：{}", diffs[1]["note"]);
+        assert!(diffs[2]["note"].as_str().unwrap_or("").contains("→（删）"), "删键要念得出是删：{}", diffs[2]["note"]);
+        assert_eq!(diffs[0]["subject"], json!("desktop"), "谁改的＝subject 列");
         std::fs::remove_dir_all(&root).ok();
     }
 
@@ -11111,7 +11204,7 @@ mod materialize_tests {
         fs::write(root.join(META_FILE), r#"{"bindings":{"Beta":"kept.djs"}}"#).unwrap();
         let pushes: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
         let sink = |op: &str| pushes.borrow_mut().push(op.to_string());
-        let out = materialize_bindings_at(&root, &sink, json!({ "doc": "a/canvas.djs" })).unwrap();
+        let out = materialize_bindings_at(&root, &sink, json!({ "doc": "a/canvas.djs" }), (crate::gates::SUBJECT_DESKTOP, "ui")).unwrap();
         assert_eq!(out["done"], json!(["Alpha → Alpha.djs"]), "同目录命中落表；Beta 已录入⛔ 动、Gamm 无件⛔ 落");
         let table: Value = serde_json::from_str(&fs::read_to_string(root.join("a").join(META_FILE)).unwrap()).unwrap();
         assert_eq!(table["bindings"]["canvas.djs::Alpha"], json!("Alpha.djs"), "前缀键（宿主段相对本层）＋值按本层相对");
@@ -11132,7 +11225,7 @@ mod materialize_tests {
         fs::write(root.join(META_FILE), r#"{"bindings":{"top.v::Sub1":"lib/sub1.v"}}"#).unwrap();
         let pushes: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
         let sink = |op: &str| pushes.borrow_mut().push(op.to_string());
-        let out = materialize_bindings_at(&root, &sink, json!({ "doc": "top.v" })).unwrap();
+        let out = materialize_bindings_at(&root, &sink, json!({ "doc": "top.v" }), (crate::gates::SUBJECT_DESKTOP, "ui")).unwrap();
         assert_eq!(out["done"], json!(["Sub2 → Sub2.v", "Inner → Inner.v"]),
             "Sub1 已录入⛔ 动；Inner 是闭包经 lib/sub1.v 收来的（BFS 序：Sub2 先、Inner 后）");
         let table: Value = serde_json::from_str(&fs::read_to_string(root.join(META_FILE)).unwrap()).unwrap();
@@ -11156,7 +11249,7 @@ mod materialize_tests {
         ]}"#).unwrap();
         fs::write(root.join("Deep.v"), "module Deep(); endmodule\n").unwrap();
         fs::write(root.join(META_FILE), r#"{"bindings":{"top.v::P1":"part.djs"}}"#).unwrap();
-        let out = materialize_bindings_at(&root, &|_| {}, json!({ "doc": "top.v" })).unwrap();
+        let out = materialize_bindings_at(&root, &|_| {}, json!({ "doc": "top.v" }), (crate::gates::SUBJECT_DESKTOP, "ui")).unwrap();
         assert_eq!(out["done"], json!(["Deep → Deep.v"]), "闭包经 .djs 部件收内层 Subcircuit（合成体等价抽取）");
         // 反件：部件里有不支持器件 ⇒ djsToVerilog 有错 ⇒ closureOf 整颗丢弃 ⇒ 内层零贡献
         let root2 = temp_root("vdjs2");
@@ -11170,7 +11263,7 @@ mod materialize_tests {
         fs::write(root2.join(META_FILE), r#"{"bindings":{"top.v::P1":"part.djs"}}"#).unwrap();
         let pushes2: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
         let sink2 = |op: &str| pushes2.borrow_mut().push(op.to_string());
-        let out2 = materialize_bindings_at(&root2, &sink2, json!({ "doc": "top.v" })).unwrap();
+        let out2 = materialize_bindings_at(&root2, &sink2, json!({ "doc": "top.v" }), (crate::gates::SUBJECT_DESKTOP, "ui")).unwrap();
         assert_eq!(out2["done"], json!([]), "部件转换有错 ⇒ 整颗合成体⛔ 计入（P1 已录入、Deep 零贡献）");
         assert!(pushes2.into_inner().is_empty(), "零固化 ⇒ �零广播（没写就说没写）");
         let _ = fs::remove_dir_all(&root);
@@ -11188,18 +11281,18 @@ mod materialize_tests {
         fs::write(root.join("top.v"), "module aaa();\n  second u1 ();\nendmodule\n").unwrap();
         let pushes: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
         let sink = |op: &str| pushes.borrow_mut().push(op.to_string());
-        let out = materialize_bindings_at(&root, &sink, json!({ "doc": "top.v" })).unwrap();
+        let out = materialize_bindings_at(&root, &sink, json!({ "doc": "top.v" }), (crate::gates::SUBJECT_DESKTOP, "ui")).unwrap();
         assert_eq!(out["done"], json!([]), "compile.topModule=second ⇒ 实例 second 是顶层，⛔ 固化");
         assert!(pushes.into_inner().is_empty());
         let root3 = temp_root("vcfg0");
         fs::write(root3.join("second.v"), "module second();\nendmodule\n").unwrap();
         fs::write(root3.join("top.v"), "module aaa();\n  second u1 ();\nendmodule\n").unwrap();
-        let out3 = materialize_bindings_at(&root3, &|_| {}, json!({ "doc": "top.v" })).unwrap();
+        let out3 = materialize_bindings_at(&root3, &|_| {}, json!({ "doc": "top.v" }), (crate::gates::SUBJECT_DESKTOP, "ui")).unwrap();
         assert_eq!(out3["done"], json!(["second → second.v"]), "无配置 ⇒ 顶层＝入口首 module（aaa）⇒ second 是实例，照固化");
         // ② ⛔ 把自己录成部件：同文件定义的模块被当实例收进来了，解析回本文档 ⇒ 跳
         let root2 = temp_root("vself");
         fs::write(root2.join("top.v"), "module top();\n  A u1 ();\nendmodule\nmodule A();\nendmodule\n").unwrap();
-        let out2 = materialize_bindings_at(&root2, &|_| {}, json!({ "doc": "top.v" })).unwrap();
+        let out2 = materialize_bindings_at(&root2, &|_| {}, json!({ "doc": "top.v" }), (crate::gates::SUBJECT_DESKTOP, "ui")).unwrap();
         assert_eq!(out2["done"], json!([]), "同文件定义的 A 解回自己 ⇒ ⛔ 把自己录成部件");
         let _ = fs::remove_dir_all(&root);
         let _ = fs::remove_dir_all(&root2);
@@ -11211,12 +11304,12 @@ mod materialize_tests {
     fn materialize_refuses_bad_doc_args() {
         let root = temp_root("vbad");
         for bad in ["", "../x.djs", "/abs.djs", "c:/x.djs"] {
-            let e = materialize_bindings_at(&root, &|_| {}, json!({ "doc": bad })).unwrap_err();
+            let e = materialize_bindings_at(&root, &|_| {}, json!({ "doc": bad }), (crate::gates::SUBJECT_DESKTOP, "ui")).unwrap_err();
             assert!(e.starts_with("[API_BAD_ARGS]"), "{bad} 要被拒（api_rel 那把尺）：{e}");
         }
-        let missing = materialize_bindings_at(&root, &|_| {}, json!({})).unwrap_err();
+        let missing = materialize_bindings_at(&root, &|_| {}, json!({}), (crate::gates::SUBJECT_DESKTOP, "ui")).unwrap_err();
         assert!(missing.starts_with("[API_BAD_ARGS]"), "缺 doc＝形状闸拦：{missing}");
-        let nf = materialize_bindings_at(&root, &|_| {}, json!({ "doc": "gone.djs" })).unwrap_err();
+        let nf = materialize_bindings_at(&root, &|_| {}, json!({ "doc": "gone.djs" }), (crate::gates::SUBJECT_DESKTOP, "ui")).unwrap_err();
         assert!(nf.starts_with("[API_NOT_FOUND]"), "读不到要说读不到：{nf}");
         let _ = fs::remove_dir_all(&root);
     }
