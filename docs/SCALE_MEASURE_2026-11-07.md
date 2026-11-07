@@ -32,3 +32,50 @@
 4. **桥的使用前提（顺手实锤）**：MCP 命名管道**只在 agentRun 之后 ensure**（`run_agent` 闭包）——
    boot 后直接连管＝ENOENT。探针与任何 agent 客户端都绕不开「先在壳里起一次 agent」，
    这是现行为，记档（⛔ 顺改）。
+
+---
+
+## 补：graph 肥胖靶（2026-11-07 夜，块二欠账收回——文件数线性之外的图/模块轴）
+
+靶（`tests/scale-graph-gen.cjs` 造，`.tmpbuild/scale-graph`）：**wide.djs**＝2000 平行链 12000 cells
+（6000 器件＋6000 连线）；**deep.djs**＝1000 颗 And 串链 3002 cells；**chain.v**＝1000 深模块链；
+**wide.v**＝2000 颗**异名** child 平铺（同模块多实例按模块型去重＝不撑宽度，在案）。
+
+### 读数（真机，MCP 管道直打，exe RSS 全程 35.8→42.0MB 无滞留迹象）
+
+| 臂 | 靶 | 耗时 | 读数 |
+|---|---|---|---|
+| graph.read | wide.djs | ~1.0–1.4s | 回包帽 64KB 如实截断：cells 188 颗带回＋`truncated:true`＋`total=10000`（6000 器件+4000 网）——帽语义诚实 |
+| graph.loops | wide.djs | ~0.9–1.2s | loops 0（平行链真无环） |
+| graph.drc | wide.djs | ~1.2–1.7s | issues 5812——**全是截断伪影**（见下方缺陷） |
+| graph.cone | wide.djs in_0 fanout | ~0.9–1.1s | 2 颗（单链 in→g→out 真值） |
+| graph.timingShape | wide/deep | ~0.8–1.1s / 0.2–0.3s | maxLevels 0（组合链无寄存器＝真值） |
+| graph.impact | wide.djs g_1000 | ~0.9–1.1s | **BAD_ARGS 如实拒**（截断图上不在场） |
+| graph.paths | deep.djs head→tail | ~0.2s | **BAD_ARGS 如实拒**（端点不在截断图上） |
+| graph.cone | deep.djs head fanout | ~0.2–0.3s | **只见 4/1002 颗且 `truncated:false` 照报**——静默截答（缺陷实证） |
+| compile.hierarchy | chain.v 1000 深链 | ~0.5–0.7s | total 500＋truncated:true（节点帽 500 诚实截断） |
+| compile.hierarchy | wide.v 2000 异名宽扇 | ~0.1s | total 500＋truncated:true（同帽） |
+
+### ⛔ 头条缺陷（本靶的真产出）：分析族臂吃「64KB 回包帽截断后的断头图」
+
+`graph_cone_reply`（与其族兄弟 loops/drc/impact/timingShape 同构）拿 `graph_read_reply` 的**回包**当图模型——
+而那颗回包有 64KB 截断（REPLY_CAP——为 MCP 线回包体积设的，本是对的事）。后果分层实锤：
+- **cone**：deep.djs（404KB）1000 门真链只见 4 颗，`truncated:false`、`boundary.reached:[]`——**静默截答，
+  答案错而不报**（对照：tiny.djs 3 门全链走通＝同形状小规模零病；规模触发点 100 门/39KB 通、
+  500 门/201KB 断）。
+- **drc**：wide.djs 报 5812 颗 dead-link「连线指向已删除的部件」——被裁掉的设备在截断图上不在场＝
+  全是指甲造假警（真图零缺陷）。
+- **paths/impact**：同帽反而**诚实**——端点不在截断图上 ⇒ BAD_ARGS 拒答（「幻影起点⛔ 跑出空锥」
+  那条注释纪律救了它们）。同一顶帽两种脸：拒答的比默吞的干净。
+
+**修法建议（待裁）**：分层——`graph_read_reply` 拆「图模型建造（无帽）」＋「回包 64KB 截断（只裁回信
+形状）」；分析族臂吃模型层、回包帽只管回包。工作量＝protocol.rs 图族八臂同构改一处真身（cone 是
+代表）；备选是给分析族整体挂 TOO_LARGE 拒答（更弱——大图分析直接不可用）。**按块二纪律未顺手改，
+先报。**
+
+### 探针基建顺带账
+
+- 慢窗上「页正被 HMR 重载」会吃掉 invoke（CDP returnByValue 把 Error 序列化成 `{}`＝假应答）——
+  探针 agentRun 带桥前先验页桥在场、非信封应答重打至多 3 轮；vite 重启换掉 CDP 目标＝整跑重打。
+  （p57 闸的 ensureArmed 同族——量测 harness 的共享纪律。）
+- 环境方差：vite 重启窗（并行线在改码）两跑探针桥起不来；同机安静窗读数如上。
