@@ -98,3 +98,19 @@ describe('B81 ④：按钮可读名全仓审计（读数＝违规颗数）', () 
     expect(offenders, `codicon-only 且无可读名的按钮（读数 ${offenders.length}）：\n${offenders.join('\n')}`).toEqual([]);
   });
 });
+
+describe('4-③ ⑤：树行键盘开右键菜单（Shift+F10／ContextMenu 键）＋菜单面键盘化', () => {
+  it('树行 onKeyDown 拦 Shift+F10/ContextMenu＝开同一张 opReq 菜单（坐标取行内中点）', () => {
+    const shell = read('src/app/IdeShell.tsx');
+    expect(shell, '键判在场（ContextMenu 键＋Shift+F10 两族）').toContain("e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')");
+    const kb = shell.slice(shell.indexOf('onKeyDown={(e: RKeyboardEvent'), shell.indexOf('onKeyDown={(e: RKeyboardEvent') + 700);
+    expect(kb, '拦下 ⛔ 冒泡（浏览器自带菜单/树导航 ⛔ 抢——限在本键块内量，⛔ 全仓捞的钝钉）').toContain('e.stopPropagation();');
+    expect(kb, 'preventDefault 同拍').toContain('e.preventDefault();');
+    expect(kb, '开的是同一张 opReq 菜单（nodeId＝焦点行）').toContain('setOpReq({ kind, nodeId: p.node.id, x: r.left + 24, y: r.top + Math.min(r.height / 2, 12) })');
+  });
+  it('菜单面（ContextMenu 共享件）：焦点进首项・↑↓/Home/End・关还原（钉在 menuKeys.test.ts，这里钉接线在案）', () => {
+    const cm = read('src/components/ContextMenu.tsx');
+    expect(cm).toContain("import { nextMenuIndex } from './menuKeys';");
+    expect(cm).toContain("document.addEventListener('keydown', onNav);");
+  });
+});

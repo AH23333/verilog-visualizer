@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from 'react';
+﻿import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { t } from '../i18n';
 import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps, type IDockviewPanel } from 'dockview-react';
 import 'dockview-react/dist/styles/dockview.css';
@@ -2690,6 +2690,15 @@ export default function IdeShell() {
                       // preventDefault 吃掉浏览器自带菜单。
                       e.preventDefault();
                       setOpReq({ kind, nodeId: p.node.id, x: e.clientX, y: e.clientY });
+                    }}
+                    onKeyDown={(e: RKeyboardEvent<HTMLDivElement>) => {
+                      // 4-③ 第二批：键盘开右键菜单（Shift+F10／ContextMenu 键——树行焦点环 B81 已通，
+                      // 但开的入口此前只有鼠标右键＝键盘够不到文件操作）。同一张菜单，坐标取行内中点。
+                      if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const r = e.currentTarget.getBoundingClientRect();
+                      setOpReq({ kind, nodeId: p.node.id, x: r.left + 24, y: r.top + Math.min(r.height / 2, 12) });
                     }}>
                     {/* 叶子行保持现样（codicon-file-code/file）；文件夹行＝chevron（右向・展开转下，
                         复用节头 .ide-chevron 形）＋ codicon-folder——点行开合走 onActivate 的 dir: 分流。 */}
