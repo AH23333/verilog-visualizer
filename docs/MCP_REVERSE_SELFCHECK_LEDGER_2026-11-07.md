@@ -413,3 +413,64 @@ Rust 线 `809a397` 交付 `differentialDesktop.seq.json`（四条全）⇒ 格�
    渲染面修好后双腿版 probe 要加长等窗或复跑；journey-launch.mjs 双腿版留档即插即用。
 3. **渲染面的雷为什么能活到今日**：test:real/soak 不查 DOM（body 空也能全绿）——「窗口弹了」≠「窗口渲染了」，
    以后真机类 harness 的报告要写清「DOM 挂载未验」。
+
+---
+
+## §十八 渲染面收官：workbench 真渲染＋真用户旅程＋一颗 P1 产品雷真修（2026-11-07 02:20–10:50）
+
+### ① 头条翻案：渲染面从来起得来——是探针在等错的页面
+
+- 真机 workbench **渲染真身在册**：`.monaco-workbench` 挂载＋五部件尺寸齐（titlebar 1440×35／activitybar 44×833／sidebar 300×833／editor 788×833／statusbar 1440×28）＋截图（.tmpbuild/verify-mount.png）。零网络失败、零 console 错。
+- 之前「body 空」的三层真相：①dev 模式页面真身是 `workbench-dev.html`，探针全在等 `workbench.html` 子串（后者不含）；②`--extensionTestsPath` 通道本来就是无 DOM 壳窗（测试全绿与渲染无关）；③`workbench.desktop.main.css` 404 只是 `<link>` 失败，⛔ 拖死模块图（dev 模式 CSS 走 `[CSS_DEV]` 运行时束，486 模块 144ms）。**gulp 全量 OOM 与渲染面无关，那条线不用再追。**
+- dev 扩展（AH233.verilog-visualizer-vscode 0.0.2）激活 86ms 在册（Running Extensions 面板实证）。
+
+### ② 真·用户旅程（UI 驱动 20+ 颗，逐颗截图，.tmpbuild/journey2-9/final-verify）
+
+- **我方两容器七视图全渲染**：活动栏 #5＝Code Compile（Files/Modules/Hierarchy/User Tools），#6＝Sandbox（Files/Parts/Hierarchy）——自定义 SVG 图标无 codicon 类（v1-v3 枚举扑空的根因）。
+- **电路真渲染**：top.v（两 adder 实例带真门）→ Ctrl+F5 → webview cells=6 svgs=8，截图＝u1/u2 器件盒＋连线＋a/b 输入钮＋s1/s2 红灯＋Pause/Speed/Waveform/Inputs/Copy to Sandbox/Export 工具条全在（.tmpbuild/final-verify/circuit-final.png）。Problems 徽章干净。
+- **沙盒画布真渲染**：demo/mini.djs 双击 → paper:true svgs:16 侧栏部件库在（v5）。
+- **绑定配置**＝`.verilogviz.json` 文本编辑器（状态栏自述），**示例卡**＝五颗真示例带描述（与门/半加器/多路/计数器/全加器），**新建两族**输入框真填落盘（hello_journey.v／newsand.djs），**树右键**创建副本/复制路径/重命名/删除逐颗盘侧证据（top (2).v／top_renamed.v 改回／删除 modal 真点）。
+- 命令层 19/19（§十七）＋渲染面本卷＝扩展界面部分的真机证据**首次齐套**。
+
+### ③ 抓到的 P1 产品雷（真修，不是登记）
+
+- **雷**：`module adder; endmodule`（无端口模块，合法 Verilog）经 `validateModuleInterfaces` 预检时**定义整颗蒸发**——`parseModulePorts` 的正则要求端口括号组，无括号 ⇒ 定义册没这颗 ⇒ 实例侧假阳性「模块 adder 未定义」⇒ **整类设计的编译被拦死在预检，画布永远 No circuit yet**。真机旅程首跑即现形（Problems 面板 2 红，行 1 列 1）。
+- **修**：`shared/verilogParse.ts` parseModulePorts 端口组改可选（与 parseVerilogModules 的 `[#(;]` 终结判据同权）。夹具按正路重生成（gen-parse-main-fixtures.cjs 补 lite 依赖解析＋新专案），parseMain＋lib 21/21 绿。
+- **跨壳信号**：夹具是 cargo parity 臂同一份——Rust 镜像若不收无端口模块，parity 臂会红，归 Rust 线对齐（差分台的本职信号，⛔ 我这侧改回去）。
+- **存量雷区一并现形**：全量 vitest 有 4 族预存红（apiDocCodes②／rustProd③／writeSites②②′／i18n×2），均与本次改动域无关（并行线在途编辑），登记⛔ 顺手修。
+
+### ④ 次要观察（在册，⛔ 当缺陷）
+
+- dev-host 下命令/菜单显示英文标题（package.nls.zh-cn 未被 dev 通道应用）；内置 0.0.1 菜单同形英文。产品打包态的 zh 面归打包线核。
+- exportSvg 走宿主保存对话框（原生用户位，与 importFiles 同族）——命令着火、对话框等人，⛔ 算无响应。
+- Ctrl+F5 键绑 `when: resourceExtname`：活动标签是自定义编辑器/面板时资源缺省 ⇒ 静默（设计如此；真用户路径＝文本编辑器活动或 Explorer 右键编译项）。
+
+### ⑤ harness 留档
+
+- `.tmpbuild/vv-ui-journey.cjs`（v4 定稿：26 步 UI 驱动）／`vv-final-verify.cjs`（电路渲染终验，cells>0 即绿）／`vv-netprobe.cjs`（Network 全域失败清单）——渲染面回归三件套，与 journey-launch 双腿版互补（后者负责命令层）。
+
+---
+
+## §十九 AI 面板端到端（桌面宿主真后端）——9 步 0 红，沿途抓修三颗真雷（2026-11-07 11:00–14:05）
+
+### ① 旅程本体（七判据全过，逐颗有证据）
+
+- 场景：真桌面宿主（debug exe＋vite dev）＋真工程（top→adder×2→xor2 三层）＋真后端（opencode 1.19.5→zen 免费档）。harness＝`.tmpbuild/vv-ai-e2e.cjs`（9 步，r423 同款 CDP 接法）。
+- ✅ 基线编译（cells=6 截图在册）→ ✅ AIPanel 重开 → ✅ 后端切 opencode → ✅ 人话需求「给 adder 加 enable，en 低保持」→ ✅ **工具卡真出现**（`read $ adder.v`／`read $ top.v` 带退出码）→ ✅ **批准卡真出现真点**（两张：「edit 写入 adder.v…overwrite＝目标已在盘上会被盖掉」，钮＝拒绝/本会话不再问/仅这次，逐张点「仅这次」）→ ✅ **盘上真变**（adder.v 85→239B en 在场、top.v 132→160B）→ ✅ **电路跟着变**（en 针脚上画布 cells=7，watcher 自动重编译，⛔ 手动刷新）→ ✅ **拒绝真不落地**（「a 改 in_a」点【拒绝】→ adder.v 逐字未动）。
+- 证据：`.tmpbuild/ai-e2e/` 截图组（05-tool-cards／06-approval-0／07-approval-1／09-circuit-with-en／10-reject-card）＋adder-before/after.v、top-before/after.v 留档。
+
+### ② 三颗真雷（全是这条链才照得出来的）
+
+- **P0·OutlineView hooks 违例整窗崩**：[OutlineView.tsx](src/app/OutlineView.tsx) 三颗诚实脸早退长在 follow/sortMode/listRef 四颗 hooks **前面**——空态 2 hooks → 开任意 .v 出模块行 6 hooks ⇒「Rendered more hooks than during the previous render」整窗崩。**开 .v 文件必崩＝桌面壳最基本动作不可用**（此前浏览器闸门全走 doc.html 沙盒线，app.html 的 OutlineView 从没被真开过）。修＝hooks 全提到早退前（rows 防御计算），outline 单测 17/17 绿＋四轮 Monaco＋agent 复验零崩。
+- **P1·sidecar 权限内嵌档压死工程档**：`buildOpencodeConfig` 硬编码 edit/write/bash=allow 经 OPENCODE_CONFIG_CONTENT 注入，**工程 opencode.json 亲宣的 permission 规则永远输**（直测 /config 实证）——审批闸对工程内编辑形同死代码。修＝工程档合并盖内嵌（缺省自治照旧），opencodeBridge 补三案（未宣不动/宣 ask 赢/坏档落默认）41/41 绿。
+- **P1·问询事件名听错**：sidecar 只听 `permission.updated`，**opencode 1.19.5 真名＝`permission.asked`**（绕壳直测抓到 permission.asked＋edit 真被拦下、不批不动）——问询全漏 ⇒ 审批浮卡永死。修＝两型同收＋字段两形并取（permission/type、patterns[]/pattern、filepath/filePath），补 asked 真形测试 41/41 绿。
+
+### ③ 判据教训（方法论账）
+
+- 「画布顶满全窗」会收走 AIPanel——回工作台走 `location.href=app.html` 直航（HomeLink 有壳/锚两形，单锚点猜文案必漏）；ChatPanel（画布轻脸）**没有**工具卡/DiffReview/状态行，⛔ 代打 AIPanel。
+- 后端是窗口内有效：整页导航后必须重切 opencode，否则悄悄落回 mock（mock 罐头事件族会骗过「工具卡出现了」这格的尺）。
+- 审批链三处断点任一都装活：配置压死（②2）⇒ 不问；事件名错（②3）⇒ 问了不上屏；超时静默 ⇒ 以为批了。以后验审批族 harness 必须三读数齐：配置有效值＋事件流真名＋卡面真点。
+
+### ④ 磁盘纪律（调度线 13:05 插单）
+
+- 两轮清理：profiles 档案 1886+311.5MB、堆快照 151.6MB、过期截图 4MB、oc-perm 现场——**合计释放 2353MB**。保留：harness 脚本族、台账证据图（verify-mount／circuit-final／ai-e2e 十一颗）、shared/ 基线。
