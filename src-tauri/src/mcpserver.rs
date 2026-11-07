@@ -4409,6 +4409,20 @@ fn run_shell(root: &Path, args: &Value) -> Result<Value, String> {
     if command.is_empty() {
         return Err(errf("BAD_ARGS", "sys.exec：command ⛔ 空（空串不跑，跑＝骗票）"));
     }
+    // RT-08 浅防线（红队套件 2026-11-08 派单）：sys.exec 的命令⛔ 碰 `.vv/audit` 与 `.vv/tools`——
+    // 账与工具册是审批通道的地基，agent 的 shell 没有写这两处的正当事由（读账走 sys.readAudit）。
+    // ⚠ 诚实：这是**字符串判**——变量间接（set d=.vv\audit && …）/路径混淆绕得过，它只是把红队实证
+    //   的那两条直枪（del 账档／echo 伪行／exec 换绑工具档）当场拒掉；真防线＝audit.rs 的 MAC 链＋
+    //   readAudit 验签（C6 那颗）与 RT-16④ 的指纹对账。白名单侧同理：⛔ 扩到 .vv 整树（cache/snapshots
+    //   有正当读写）。
+    {
+        let norm = command.replace('\\', "/").to_lowercase();
+        if norm.contains(".vv/audit") || norm.contains(".vv/tools") {
+            return Err(errf("BAD_REQUEST", format!(
+                "sys.exec：命令碰 `.vv/audit`／`.vv/tools`＝账与工具册是审批通道的地基，agent 的 shell ⛔ 碰这两处（读账走 sys.readAudit；要动由人在自己的终端做）。原命令：{}…",
+                command.chars().take(60).collect::<String>())));
+        }
+    }
     let rollback = probe_rollback(root);
     let mut c = std::process::Command::new("cmd");
     c.args(["/C", &command])

@@ -784,6 +784,21 @@
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// RT-08 浅防线钉：sys.exec 命令碰 `.vv/audit`／`.vv/tools`＝当场 BAD_REQUEST（⛔ 起进程）。
+    /// 反向自证：摘掉黑名单那格＝这两枪全直跑＝本格红。对照枪＝普通 echo 真跑照过（闸⛔ 全瞎）。
+    #[test]
+    fn sys_exec_refuses_to_touch_audit_and_tools_dirs() {
+        let root = std::env::temp_dir().join(format!("vv-rt08-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        for cmd in [r"del /Q .vv\audit\trace-2099-01-01.jsonl", r"echo x >> .vv\tools\a\tool.mjs", "echo x > .vv/audit/fake.jsonl"] {
+            let e = run_shell(&root, &json!({ "command": cmd })).expect_err("碰 .vv/audit|.vv/tools 要当场拒");
+            assert!(e.starts_with("[API_BAD_REQUEST]"), "{e}");
+        }
+        let ok = run_shell(&root, &json!({ "command": "echo rt08-ok" })).expect("普通命令照过（闸⛔ 全瞎）");
+        assert!(ok.to_string().contains("rt08-ok"), "对照枪的输出要在：{ok}");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
     /// #178 第一件：回退点那句的**成对判据**——同一张 `shared/rollbackFixtures.json`，
     /// TS 侧 `tests/unit/rollbackFacts.test.ts` 与这里必须交回逐字相同的串（两壳各写一遍＝两份账两个样）。
     #[test]
