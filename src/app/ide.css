@@ -551,7 +551,7 @@
 /* R364：源码格＝Monaco 编辑器本体（行号/高亮/minimap 由真件出）——宿主只给满格容器，
    滚动归 Monaco（overflow:hidden ⛔ 宿主再滚＝双滚轴）；编辑器底色走 Monaco 主题（vv-dark/vv-light）。
    R367：源码格长出工具条 → .vv-source 改吃列 flex 剩高（height:100% 退役——工具条＋满格＝溢出面板）。 */
-.vv-source-pane { height: 100%; min-height: 0; display: flex; flex-direction: column; background: var(--ide-editor); }
+.vv-source-pane { height: 100%; min-height: 0; display: flex; flex-direction: column; background: var(--ide-editor); position: relative; }
 .vv-source { flex: 1 1 auto; min-height: 0; overflow: hidden; background: var(--ide-editor); color: var(--ide-editor-fg); }
 /* R367／#202：源码格工具条——「编译并查看电路」把这份源码送上壳内画布格（ideBus 事件开格）。 */
 /* ── B6b：面包屑（VS Code breadcrumbs 形——12px・段间 chevron・目录段可点文件段静置） ── */

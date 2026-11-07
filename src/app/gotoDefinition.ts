@@ -90,6 +90,29 @@ export function findReferencesInText(text: string, word: string): RefSpot[] {
   return out;
 }
 
+/* ── B66：spot 的上下文三行面（peek 浮层与 B65 改名确认清单共用——⛔ 两处各切 lines）── */
+
+/** 一颗带上下文的命中：行列（1 基）＋前后行原文（越界＝''）。 */
+export interface RefHitLine { line: number; column: number; before: string; text: string; after: string }
+
+/** findReferencesInText 的命中逐个配上前后文（行切分只此一份）。 */
+export function refsWithContext(text: string, word: string): RefHitLine[] {
+  const spots = findReferencesInText(text, word);
+  if (spots.length === 0) return [];
+  const lines = text.split('\n');
+  return spots.map((s) => ({
+    line: s.line, column: s.column,
+    before: s.line > 1 ? lines[s.line - 2] ?? '' : '',
+    text: lines[s.line - 1] ?? '',
+    after: s.line < lines.length ? lines[s.line] ?? '' : '',
+  }));
+}
+
+/** 单行内首个词界命中的列（1 基；无＝null——peek 定义位的名字列定位用，⛔ 前端再写词界正则）。 */
+export function firstRefColumnInLine(lineText: string, word: string): number | null {
+  return findReferencesInText(lineText, word)[0]?.column ?? null;
+}
+
 /* ── B61：重命名（F2）的前置判据 ── */
 
 /** Verilog 标识符形（重命名新名的合法域——⛔ 数字头/空格/操作符混进替换串）。 */

@@ -86,6 +86,9 @@ import { wordAt, lookupDefinition, hoverMarkdownFor, completionItemsFor, findRef
 // UI 拉齐批 B65：跨文件改名确认清单（采集/执行/撤销编排与台账住 renameCrossFile.ts——⛔ 壳里再写判据）。
 import { collectCrossFileHits, openRenameReview, undoLastCrossFileRename } from './renameCrossFile';
 import RenameReview from './RenameReview';
+// UI 拉齐批 B66：Peek 浮层（会话/采集/跳卡住 peekView.ts——⛔ 壳里再写判据；脸住 PeekOverlay.tsx）。
+import { openPeekAtCursor } from './peekView';
+import PeekOverlay from './PeekOverlay';
 // UI 拉齐批 B42：签名帮助的 ANSI 头解析/例化上下文/提示形算子（⛔ 壳里手写回扫）。
 import { instContextBefore, portsOfModuleDecl, signatureShapeFor } from './signatureHelp';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
@@ -716,6 +719,12 @@ function SourcePanel(props: IDockviewPanelProps) {
         renderWhitespace: (readRenderWhitespacePref() ?? false) ? 'all' : 'selection',
       });
       editorRef.current = ed;
+      // B66：F12（定义）／Shift+F12（引用）键位走自建 Peek 浮层（Monaco standalone 没 VS Code Peek——
+      //  父会话第四件；addCommand 覆盖本格默认绑定）。provider 照旧在册：Ctrl+Click/右键菜单/菜单命令
+      //  那路不动（⛔ 全接管——另一条成熟链）；采集/会话/跳卡住 peekView 同一颗（⛔ 壳里再写判据）。
+      const edCreated = ed;   // const 捕获＝闭包里保住非空收窄（let 被捕获＝TS 交回 null 并集）
+      ed.addCommand(monaco.KeyCode.F12, () => { void openPeekAtCursor('definition', props.api.id, edCreated, host, pathRef.current); });
+      ed.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.F12, () => { void openPeekAtCursor('references', props.api.id, edCreated, host, pathRef.current); });
       // B2b/B2c：建格铺记忆——语言覆盖（按文件）＋缩进缺省（全局），先铺后注册（臂现读 model＝读到真值）。
       const model0 = ed.getModel();
       const langOv = readLangOverride(path);
@@ -1027,6 +1036,8 @@ function SourcePanel(props: IDockviewPanelProps) {
             ? <p className="d">{t('读取中…')}</p>
             : null}
       </div>
+      {/* B66：Peek 浮层（按 originId 认领——锚点是 pane 坐标系，挂错格＝错位到别的分栏）。 */}
+      <PeekOverlay panelId={props.api.id} />
     </div>
   );
 }
@@ -2112,7 +2123,11 @@ export default function IdeShell() {
     return onIdeOpen((d) => {
       if (d.kind === 'canvas') openCanvas(d.src, d.name);
       else if (d.kind === 'doc') openDoc(d.path, d.name);
-      else if (d.kind === 'src') openSource(d.path, d.line); // R377/R384：AI 工具卡与问题行点击来这（line＝目标行）
+      else if (d.kind === 'src') {
+        // B66：带 column 的来件（peek 跳转）走 jumpToHit 主人（行跳＋列补枪同一颗）；⛔ 裸 openSource 丢列。
+        if (d.column !== undefined) jumpToHit(d.path, d.line ?? 1, d.column);
+        else openSource(d.path, d.line);
+      }
       else openWelcome();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [api]：open* 是渲染期闭包，api 一变即重订

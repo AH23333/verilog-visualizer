@@ -1128,6 +1128,14 @@ export const EN: Record<string, string> = {
   '已撤销：{f} 个文件盖回改名前的内容': 'Undone: restored pre-rename content in {f} file(s)',
   '{f} 个文件盖回失败（留在撤销账里可重试）': '{f} file(s) failed to restore (kept in the undo ledger for retry)',
 
+  // ===== UI 拉齐批 B66：Peek 浮层（自建——Monaco standalone 没 VS Code Peek） =====
+  '没有「{word}」的定义。': 'No definition found for "{word}".',
+  '没有「{word}」的引用。': 'No references found for "{word}".',
+  '定义：{word}': 'Definition: {word}',
+  '引用：{word}': 'References: {word}',
+  '{n} 处': '{n} found',
+  '↑↓ 选择 · Enter 跳转 · Esc 关闭': '↑↓ select · Enter jump · Esc close',
+
   // ===== UI 拉齐批 B62：输出多通道 =====
   '编译': 'Compile',
   'Agent': 'Agent',

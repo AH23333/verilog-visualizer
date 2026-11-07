@@ -23,7 +23,7 @@ import { t } from '../i18n';
 import { bridgeChildrenOf, bridgeReadSource, bridgeWriteTextFile } from '../lib/host/desktop';
 import { walkQuickOpenFiles } from './quickOpen';
 import { isVerilogPath } from '../../shared/verilogDomain';
-import { findReferencesInText } from './gotoDefinition';
+import { refsWithContext } from './gotoDefinition';
 import { showNotice } from './notice';
 
 /** 命中判据三档（清单上的「为什么默认勾/不勾」说人话按这颗翻译）。 */
@@ -60,22 +60,12 @@ export function classifyHitLine(lineText: string, word: string, col1: number, wo
   return inst.test(lineText) ? 'instantiation' : 'reference';
 }
 
-/** 单文件正文 → 命中清单（B49 findReferencesInText 同颗——注释/字符串已等长置换，⛔ 进账）。 */
+/** 单文件正文 → 命中清单（上下文＝gotoDefinition 的 refsWithContext 同颗〔B66 起唯一行切分〕；
+ *  注释/字符串在 B49 扫描时就已等长置换，⛔ 进账）。 */
 export function collectHitsInText(path: string, text: string, word: string, wordIsModule: boolean): RenameHit[] {
-  const spots = findReferencesInText(text, word);
-  if (spots.length === 0) return [];
-  const lines = text.split('\n');
-  return spots.map((s) => {
-    const lineText = lines[s.line - 1] ?? '';
-    const why = classifyHitLine(lineText, word, s.column, wordIsModule);
-    return {
-      path, line: s.line, column: s.column,
-      before: s.line > 1 ? lines[s.line - 2] ?? '' : '',
-      text: lineText,
-      after: s.line < lines.length ? lines[s.line] ?? '' : '',
-      confident: why !== 'reference',
-      why,
-    };
+  return refsWithContext(text, word).map((r) => {
+    const why = classifyHitLine(r.text, word, r.column, wordIsModule);
+    return { ...r, path, confident: why !== 'reference', why };
   });
 }
 
