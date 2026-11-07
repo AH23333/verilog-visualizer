@@ -80,7 +80,7 @@ import { buildSymbolIndex, ensureSymbolIndex, invalidateSymbolIndex } from './pr
 // UI 拉齐批 B32：编辑器预览 tab（台账/换旧判定住 previewTabs.ts——⛔ 壳里养第二颗旗标）。
 import { subscribePreview, isPreview, markPreview, pinPreview, clearPreview, planPreviewSwap, currentPreviewId } from './previewTabs';
 // UI 拉齐批 B33：转到定义的取词/查表算子（⛔ 壳里手写正则）。B34：悬停卡片内容算子同颗。B35：补全清单算子同颗。
-import { wordAt, lookupDefinition, hoverMarkdownFor, completionItemsFor } from './gotoDefinition';
+import { wordAt, lookupDefinition, hoverMarkdownFor, completionItemsFor, findReferencesInText } from './gotoDefinition';
 // UI 拉齐批 B42：签名帮助的 ANSI 头解析/例化上下文/提示形算子（⛔ 壳里手写回扫）。
 import { instContextBefore, portsOfModuleDecl, signatureShapeFor } from './signatureHelp';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
@@ -340,6 +340,36 @@ const loadMonaco = (): Promise<MonacoNs> => (monacoOnce ??= (async () => {
   };
   monaco.languages.registerCompletionItemProvider('verilog', completionProvider);
   monaco.languages.registerCompletionItemProvider('systemverilog', completionProvider);
+  // B49：查找所有引用（Shift+F12——Monaco 内建 referenceSearch 链：provider 一挂，peek 面板/键位
+  //  都是 Monaco 自己的〔⛔ 注册表再登 Shift+F12＝双触发〕）。⛔ 复用 B25 声明索引——引用≠声明，
+  //  要的是**正文全词扫**：同一颗 walk/读文/域闸链（⛔ 第五套扫盘），算子 findReferencesInText。
+  //  触发时全扫（快照口径与 B33/B42 同族——脏格未存的改动照实不在内，⛔ 装活索引）。
+  const referenceProvider: import('monaco-editor/editor/editor.api.js').languages.ReferenceProvider = {
+    provideReferences: async (model, position) => {
+      let lineText: string;
+      try { lineText = model.getLineContent(position.lineNumber); } catch { return []; }
+      const w = wordAt(lineText, position.column);
+      if (!w) return [];
+      const scan = await walkQuickOpenFiles((p) => bridgeChildrenOf(p), {});
+      const bodies = await Promise.all(scan.files.filter(isVerilogPath).map(async (rel) => {
+        try { return { rel, text: (await bridgeReadSource(rel)).content }; }
+        catch { return { rel, text: null }; }   // 读不出＝诚实缺席（buildSymbolIndex 同款）
+      }));
+      const out: import('monaco-editor/editor/editor.api.js').languages.Location[] = [];
+      for (const b of bodies) {
+        if (b.text === null) continue;
+        for (const s of findReferencesInText(b.text, w.word)) {
+          out.push({
+            uri: monaco.Uri.from({ scheme: 'vv-src', path: `/${b.rel}` }),
+            range: new monaco.Range(s.line, s.column, s.line, s.column + w.word.length),
+          });
+        }
+      }
+      return out;
+    },
+  };
+  monaco.languages.registerReferenceProvider('verilog', referenceProvider);
+  monaco.languages.registerReferenceProvider('systemverilog', referenceProvider);
   // B42：签名帮助（端口提示）——例化实参表里 '(' / ',' 触发：instContextBefore 判模块名与活动位
   //  （⛔ 壳里手写回扫）；端口清单＝索引命中文件的**盘上真文** ANSI 头解析（⛔ 拿旧快照装新）。
   const signatureProvider: import('monaco-editor/editor/editor.api.js').languages.SignatureHelpProvider = {

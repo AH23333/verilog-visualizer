@@ -56,3 +56,36 @@ export interface ModuleCompletion { label: string; detail: string; insertText: s
 export function completionItemsFor(index: readonly ProjectSymbol[]): ModuleCompletion[] {
   return index.map((s) => ({ label: s.name, detail: `${s.path}:${s.line}`, insertText: s.name, sKind: s.kind }));
 }
+
+/* ── B49：查找所有引用（Shift+F12——Monaco 内建 referenceSearch 链）──
+ *  引用 ≠ 声明：B25 索引帮不上，要的是**正文全词扫**（声明行自己也算一颗——
+ *  VS Code Find All References 同款，声明也是引用位）。
+ *  手法：注释/字符串先**等长置换**（非 \n 字符换空格——outline/signatureHelp 同族，坐标不漂）
+ *  → 词界全词扫。边界用 lookbehind/lookahead 自定义（\b 认不了 $ 首的词〔IDENT 域含 $〕）。
+ *  边界自知（诚实）：文本级匹配——宏展开/条件编译后的引用面不在射程（⛔ 装编译器级精度）。 */
+const REF_STRIP = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\\n])*"/g;
+
+/** 一颗引用位（行/列全 1 基——直接够铸 Monaco Range）。 */
+export interface RefSpot { line: number; column: number }
+
+/** 单文件正文的全词引用扫描（word 空串＝空——⛔ 扫出全文）。 */
+export function findReferencesInText(text: string, word: string): RefSpot[] {
+  if (word === '') return [];
+  const esc = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`(?<![A-Za-z0-9_$])${esc}(?![A-Za-z0-9_$])`, 'g');
+  const stripped = text.replace(REF_STRIP, (c) => c.replace(/[^\n]/g, ' '));
+  const out: RefSpot[] = [];
+  let m: RegExpExecArray | null;
+  let lineStart = 0;
+  let line = 1;
+  while ((m = re.exec(stripped)) !== null) {
+    for (;;) {   // 行账懒推进（⛔ 每命中全串 slice 数 \n——长文件二次方）
+      const nl = stripped.indexOf('\n', lineStart);
+      if (nl === -1 || nl >= m.index) break;
+      lineStart = nl + 1;
+      line += 1;
+    }
+    out.push({ line, column: m.index - lineStart + 1 });
+  }
+  return out;
+}

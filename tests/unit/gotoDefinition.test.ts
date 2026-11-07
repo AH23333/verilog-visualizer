@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { wordAt, lookupDefinition, hoverMarkdownFor, completionItemsFor } from '../../src/app/gotoDefinition';
+import { wordAt, lookupDefinition, hoverMarkdownFor, completionItemsFor, findReferencesInText } from '../../src/app/gotoDefinition';
 import { setLocaleForTest } from '../../src/i18n';
 import type { ProjectSymbol } from '../../src/app/projectSymbols';
 
@@ -101,7 +101,7 @@ describe('B34 ④：悬停卡片', () => {
     expect(shell).toContain("monaco.languages.registerHoverProvider('verilog', hoverProvider);");
     expect(shell).toContain("monaco.languages.registerHoverProvider('systemverilog', hoverProvider);");
     expect(shell).toContain('const md = hoverMarkdownFor(lookupDefinition(idx, w.word));');
-    expect(shell).toContain("import { wordAt, lookupDefinition, hoverMarkdownFor, completionItemsFor } from './gotoDefinition';");
+    expect(shell).toContain("import { wordAt, lookupDefinition, hoverMarkdownFor, completionItemsFor, findReferencesInText } from './gotoDefinition';");
     const en = readFile('src/i18n/en.ts');
     expect(en).toContain("'另有 {n} 处同名声明（F12 全列）。':");
   });
@@ -127,5 +127,39 @@ describe('B35 ⑤：模块名补全', () => {
     expect(shell, 'B48：族→CompletionItemKind 映射（⛔ 全员 Module）').toContain("kind: c.sKind === 'module' ? monaco.languages.CompletionItemKind.Module");
     expect(shell).toContain('new monaco.Range(position.lineNumber, w.start + 1, position.lineNumber, w.end + 2)');
     expect(shell).toContain('new monaco.Range(position.lineNumber, position.column, position.lineNumber, position.column)');
+  });
+});
+
+describe('B49 ⑥：查找所有引用（findReferencesInText）', () => {
+  it('行/列全 1 基逐颗交（声明行自己也是引用位——VS Code 同款）', () => {
+    const text = 'module top;\n  uart_tx u0 (.clk(c));\n  // 尾注\nendmodule\n';
+    expect(findReferencesInText(text, 'uart_tx')).toEqual([{ line: 2, column: 3 }]);
+    expect(findReferencesInText(text, 'top')).toEqual([{ line: 1, column: 8 }]);
+  });
+  it('词界硬——⛔ 子串假命中（uart_tx ≠ uart_tx2/uart_tx_old/my_uart_tx）', () => {
+    const text = 'uart_tx u0; uart_tx2 u1; my_uart_tx u2; uart_tx u3;\n';
+    expect(findReferencesInText(text, 'uart_tx')).toEqual([{ line: 1, column: 1 }, { line: 1, column: 41 }]);
+  });
+  it('注释/字符串里的不算（等长置换——坐标不漂）＋跨行块注释', () => {
+    const text = '// uart_tx 假命中\n"uart_tx 串里" ;\n/* 块\n   uart_tx 还是块 */\nuart_tx u0;\n';
+    expect(findReferencesInText(text, 'uart_tx')).toEqual([{ line: 5, column: 1 }]);
+  });
+  it('空词＝空（⛔ 扫出全文）；零命中＝空数组', () => {
+    expect(findReferencesInText('uart_tx u0;\n', '')).toEqual([]);
+    expect(findReferencesInText('module top;\n', 'ghost')).toEqual([]);
+  });
+  it('$ 首的词边界也认（系统任务族——\\b 认不了 $，自定义边界）', () => {
+    expect(findReferencesInText('$display("x"); my$display;\n', '$display')).toEqual([{ line: 1, column: 1 }]);
+  });
+  it('provider 接线钉：双语言＋同一颗 walk/读文/域闸链＋vv-src uri＋range 列宽＝词长；键位归 Monaco 内建⛔ 注册表再登', () => {
+    const shell = readFile('src/app/IdeShell.tsx');
+    expect(shell).toContain("monaco.languages.registerReferenceProvider('verilog', referenceProvider);");
+    expect(shell).toContain("monaco.languages.registerReferenceProvider('systemverilog', referenceProvider);");
+    expect(shell).toContain('findReferencesInText(b.text, w.word)');
+    expect(shell).toContain('scan.files.filter(isVerilogPath)');
+    expect(shell).toContain('new monaco.Range(s.line, s.column, s.line, s.column + w.word.length)');
+    expect(shell).toContain("import { wordAt, lookupDefinition, hoverMarkdownFor, completionItemsFor, findReferencesInText } from './gotoDefinition';");
+    const defs = readFile('src/app/commands/definitions.ts');
+    expect(defs, 'Shift+F12 是 Monaco 内建 referenceSearch 的（⛔ 全局再登＝双触发）').not.toContain('Shift+F12');
   });
 });
