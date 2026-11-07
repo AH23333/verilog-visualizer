@@ -124,7 +124,8 @@ import BottomPanel, { type BottomPanelTab } from './BottomPanel';
 // 本壳只递 dockview api＋.ide-editor-main 容器 ref（ExplorerOps 同款「主人持触发」分工）。
 import TabMenu from './TabMenu';
 // 批次 A-1：主题 token 管线单一真源（themeTokens.ts 同喂 CSS 变量层与 Monaco 双主题）。
-import { monacoThemeData } from './themeTokens';
+// B74：三档（dark/light/hcDark＋system 跟随档）——Monaco 主题名解析/dataset→档 都走同一颗主人。
+import { monacoThemeData, monacoThemeForDataset, type ThemeId } from './themeTokens';
 
 /**
  * R362／#202：桌面壳 IDE 框架主人（推翻重做刀）——app.html 直启这一颗，双态路由死。
@@ -258,8 +259,10 @@ const loadMonaco = (): Promise<MonacoNs> => (monacoOnce ??= (async () => {
   const monaco = await import('monaco-editor/editor/editor.api.js');
   await import('monaco-editor/languages/definitions/systemverilog/register.js');
   // 批次 A-1：双主题值表住 themeTokens.ts（与壳层 CSS 令牌同源——⛔ 此处再手写一套色值）。
+  // B74：第三套 hcDark 同点注册（覆写层值表也在 themeTokens）。
   monaco.editor.defineTheme('vv-dark', monacoThemeData('dark'));
   monaco.editor.defineTheme('vv-light', monacoThemeData('light'));
+  monaco.editor.defineTheme('vv-hc-dark', monacoThemeData('hcDark'));
   // B18：转到符号（quickOutline＝Monaco 内建 Ctrl+Shift+O 的数据源）——documentSymbolProvider
   //  接 B6a 大纲解析（⛔ 第二份正则；memo 键＝model uri＋版本号〔Monaco 自管 model，uri 是唯一身份〕）。
   //  两语言同颗 provider（.v/.vh→'verilog'、.sv/.svh→'systemverilog'——register.js 双注册在案）。
@@ -765,7 +768,7 @@ function SourcePanel(props: IDockviewPanelProps) {
       ed = monaco.editor.create(host, {
         value: body,
         language: langOf(path),
-        theme: document.documentElement.dataset.ideTheme === 'light' ? 'vv-light' : 'vv-dark',
+        theme: monacoThemeForDataset(document.documentElement.dataset.ideTheme),
         // R370 改判（旧钉「只读格」）：只读是 R367 的诚实中间态不是永久需求——写链（脏标记＋Ctrl+S
         // 落盘）接通后源码格＝真编辑器；改判 why 在 ideShell.test ⑤/⑩。
         // R415 那半格例外＝`.vv` 族三名（api.json／api.grants.json＋#148 那颗声明档——R416 扩入）：
@@ -1132,7 +1135,7 @@ function SourcePanel(props: IDockviewPanelProps) {
   useEffect(() => {
     const obs = new MutationObserver(() => {
       if (!editorRef.current) return;
-      void loadMonaco().then((m) => m.editor.setTheme(document.documentElement.dataset.ideTheme === 'light' ? 'vv-light' : 'vv-dark'));
+      void loadMonaco().then((m) => m.editor.setTheme(monacoThemeForDataset(document.documentElement.dataset.ideTheme)));
     });
     obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ide-theme'] });
     return () => obs.disconnect();
@@ -1517,17 +1520,39 @@ export default function IdeShell() {
     }
   };
   // R362：主题档位（'dark'＝缺省正本；读档失败＝dark——⛔ 拿异常炸框架）。
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    try { return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
+  // B74：档型＝ThemeId＋'system'（跟随系统——解析成 ThemeId 由 osDark 做）；
+  //  hcDark 存档位名原样记档（'hcDark'——⛔ 记成 'dark'＝重启掉回深色）。
+  const [theme, setTheme] = useState<ThemeId | 'system'>(() => {
+    try {
+      const v = localStorage.getItem(THEME_KEY);
+      return v === 'light' || v === 'hcDark' || v === 'system' ? v : 'dark';
+    } catch { return 'dark'; }
   });
+  // B74：跟随系统档的真监听（prefers-color-scheme——⛔ 只读一次快照：系统深浅切换要跟走）。
+  //  恒挂一颗（⛔ 按档条件挂/摘＝档切回 system 时少一拍；matchMedia change 在『非 system 档』来了
+  //  只是无人读的 state 更新，代价一颗监听）。
+  const [osDark, setOsDark] = useState<boolean>(() =>
+    typeof matchMedia === 'undefined' ? true : matchMedia('(prefers-color-scheme: dark)').matches);
+  useEffect(() => {
+    if (typeof matchMedia === 'undefined') return;
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    const on = (e: MediaQueryListEvent) => setOsDark(e.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  /** 解析后的真实档（system→osDark 现读——CSS/Monaco/终端只认这颗）。 */
+  const resolved: ThemeId = theme === 'system' ? (osDark ? 'dark' : 'light') : theme;
   // R367／#202：主题类双挂——'dark'/'light' 两档都把 'vscode-dark'/'vscode-light' 挂上
   // documentElement 与 body 两处（dockview 面板／子件 useVscodeTheme 认 body 的类；app.html
   // 垫片先按 OS 挂的那份要在这里被纠正成档位真值）。effect [theme] 挂载也跑＝垫片的类马上被纠。
   // 同一 effect 顺带置 body[data-ide-shell]='1' 壳标记（HomeLink／样式认壳），卸载清标记。
+  // B74：按**解析档**挂（system 已折成 dark/light——dataset 是 token 管的档位真源〔themeTokens
+  //  的 hcDark 块认 'hcDark'〕；vscode-dark/light 类 hcDark 随 dark）。
   useEffect(() => {
-    const on = theme === 'light' ? 'vscode-light' : 'vscode-dark';
-    const off = theme === 'light' ? 'vscode-dark' : 'vscode-light';
-    if (theme === 'light') document.documentElement.dataset.ideTheme = 'light';
+    const on = resolved === 'light' ? 'vscode-light' : 'vscode-dark';
+    const off = resolved === 'light' ? 'vscode-dark' : 'vscode-light';
+    if (resolved === 'light') document.documentElement.dataset.ideTheme = 'light';
+    else if (resolved === 'hcDark') document.documentElement.dataset.ideTheme = 'hcDark';
     else delete document.documentElement.dataset.ideTheme;
     document.documentElement.classList.remove(off);
     document.documentElement.classList.add(on);
@@ -1535,7 +1560,7 @@ export default function IdeShell() {
     document.body.classList.add(on);
     document.body.dataset.ideShell = '1';
     return () => { delete document.body.dataset.ideShell; };
-  }, [theme]);
+  }, [resolved]);
   const rootRef = useRef<HTMLDivElement>(null);
   // R385：dockview 编辑区容器 ref（TabMenu 的中键/右键事件委托挂点——只盖编辑区 tab，底面板
   //   自绘 tab 不吃这套；容器与 api 都递给 TabMenu，监听在那头挂/摘）。
@@ -1710,11 +1735,32 @@ export default function IdeShell() {
     return next;
   });
   // 主题切换（「查看」菜单与活动栏栏底那颗共用）：切完即落盘——下次开窗不闪。
+  // B74：三档循环 dark→light→system（跟随系统是第三档〔父会话第三件〕；hcDark 走「颜色主题…」快选——
+  //  循环里再塞一颗＝按四下才回头的旋钮手感，VS Code 也不把 HC 塞进 Ctrl+K T 循环）。
+  const setThemePref = (v: ThemeId | 'system') => {
+    try { localStorage.setItem(THEME_KEY, v); } catch { /* 写不进＝本窗内仍生效 */ }
+    setTheme(v);
+  };
   const toggleTheme = () => setTheme((v) => {
-    const next = v === 'dark' ? 'light' : 'dark';
+    const next = v === 'dark' ? 'light' : v === 'light' ? 'system' : 'dark';
     try { localStorage.setItem(THEME_KEY, next); } catch { /* 写不进＝本窗内仍生效 */ }
     return next;
   });
+  // B74：「颜色主题…」快选（VS Code workbench.action.selectTheme 的最小面——四档全列、当前在档标
+  //  「（当前）」；选中即 setThemePref 落盘。Esc＝撤〔⛔ 说话〕）。
+  const pickColorTheme = () => {
+    void (async () => {
+      const items: QuickPickItem[] = [
+        { id: 'dark', label: t('深色') },
+        { id: 'light', label: t('浅色') },
+        { id: 'hcDark', label: t('深色高对比') },
+        { id: 'system', label: t('跟随系统') },
+      ].map((it) => ({ ...it, description: it.id === theme ? t('（当前）') : undefined }));
+      const sel = await showPick({ title: t('选择颜色主题'), placeHolder: t('颜色主题'), items });
+      if (!sel) return;
+      if (sel.id !== theme) setThemePref(sel.id as ThemeId | 'system');
+    })();
+  };
   // 桥读数的「卸载后⛔ setState」守卫（轮询与刷新钮共用一颗）。
   // ⚠ React 18 StrictMode（main.tsx 包着）开发态把 effect 走一遍模拟卸载再重挂——只挂 cleanup 的
   //   ref 守卫会被那次模拟卸载永久关死（alive.current=false 再没人拨回来，桥读数全部静默丢弃，
@@ -1935,6 +1981,8 @@ export default function IdeShell() {
     toggleSearchView,
     openSearchView,
     toggleTheme,
+    // B74：workbench.colorTheme——「颜色主题…」快选（四档全列；同 setThemePref 落盘）。
+    pickColorTheme,
     openBlankCanvas: () => requestIdeOpen({ kind: 'canvas', src: null }),
     closeActivePanel: () => { const ap = api?.activePanel; if (ap) void closePanelsGuarded([ap]); },   // R422：脏格走 closeGuard 确认链
     // R423：editor.reload——ack 总线形（没接住＝明确反馈，⛔ 无声失败）。

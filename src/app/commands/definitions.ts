@@ -142,6 +142,14 @@ export const IDE_COMMANDS: CommandDef[] = [
     menu: { group: 'view', order: 50, separatorBefore: true },
     run: (ctx) => ctx.toggleTheme(),
   },
+  // ── B74：颜色主题快选（VS Code workbench.action.selectTheme 同款——四档全列；⛔ 键位〔VS Code Ctrl+K Ctrl+T 是 chord〕）──
+  {
+    id: 'workbench.colorTheme',
+    title: () => t('颜色主题…'),
+    category: () => t('视图'),
+    menu: { group: 'view', order: 51 },
+    run: (ctx) => ctx.pickColorTheme(),
+  },
   // ── B11：禅模式（VS Code 原键 Ctrl+K Z 是 chord——解析器不支持，诚实不挂键位；
   //    palette／「查看」菜单两路进，退出还有 Esc Esc 手势〔算子住 zenMode.ts〕）──
   {

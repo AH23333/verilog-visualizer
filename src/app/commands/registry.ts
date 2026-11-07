@@ -52,6 +52,8 @@ export interface CommandContext {
   /** 批次 C1：search.focus〔Ctrl+Shift+F〕——开搜索档并把光标拉回输入框。 */
   openSearchView(): void;
   toggleTheme(): void;
+  /** B74：workbench.colorTheme——「颜色主题…」快选（四档：深/浅/高对比/跟随系统）。 */
+  pickColorTheme(): void;
   openBlankCanvas(): void;
   closeActivePanel(): void;
   /** R423：editor.reload——请求活动源码格重读盘上（ack 总线；没人接＝调用方给明确反馈）。 */

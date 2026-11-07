@@ -6,13 +6,18 @@
     <title>Verilog Visualizer</title>
     <!-- R362／#202：主题档位先行——IdeShell 是档位主人（localStorage 'vvh.ide.theme'＋dataset.ideTheme），
          这颗脚本只做一件事：React 装载前把同一颗档位提前挂上（⛔ 白闪一整屏再翻色）。
-         ⚠ 与下面那颗 Tauri 垫片互不相干（各自独立，⛔ 收成一颗共享脚本）。 -->
+         B74：三档——'system' 现场按 prefers-color-scheme 折（与 IdeShell osDark 同判据）；'hcDark' 原样挂
+         （token 层的 hcDark 块认这颗）。⚠ 与下面那颗 Tauri 垫片互不相干（各自独立，⛔ 收成一颗共享脚本）。 -->
     <script>
       (function () {
-        var light = false;
-        try { light = localStorage.getItem('vvh.ide.theme') === 'light'; } catch (e) { }
-        if (light) document.documentElement.dataset.ideTheme = 'light';
-        document.documentElement.style.background = light ? '#f8f8f8' : '#181818';
+        var pref = 'dark';
+        try { pref = localStorage.getItem('vvh.ide.theme') || 'dark'; } catch (e) { }
+        var resolved = pref === 'system'
+          ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+          : pref;
+        if (resolved === 'light') document.documentElement.dataset.ideTheme = 'light';
+        else if (resolved === 'hcDark') document.documentElement.dataset.ideTheme = 'hcDark';
+        document.documentElement.style.background = resolved === 'light' ? '#f8f8f8' : (resolved === 'hcDark' ? '#000000' : '#181818');
       })();
     </script>
     <style>body { margin: 0; }</style>

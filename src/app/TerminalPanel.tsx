@@ -37,6 +37,8 @@ import {
 } from './termSessions';
 import { requestIdeOpen } from './ideBus';
 import { showConfirm } from './quickInput/quickInputService';
+// B74：xterm 主题与壳同源（xterm 不吃 CSS 变量——建端喂值＋dataset 观察重喂；themeTokens 单一真源）。
+import { xtermThemeFor, themeIdForDataset } from './themeTokens';
 
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（ExplorerOps why 同款主人——裁 160）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
@@ -107,6 +109,17 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
 
   // 开会话/复用＋接线（整颗 effect 一挂——boot 重走靠 bootTick 翻面）。
   const [bootTick, setBootTick] = useState(0);
+  // B74：主题跟随（xterm 不吃 CSS 变量——dataset 变即重喂 options.theme；端还没建＝no-op
+  //  〔建端那一刻构造参已喂现档〕。Monaco 的 MutationObserver 同款先例）。
+  useEffect(() => {
+    const obs = new MutationObserver(() => {
+      const term = termRef.current;
+      if (!term) return;
+      term.options.theme = xtermThemeFor(themeIdForDataset(document.documentElement.dataset.ideTheme));
+    });
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ide-theme'] });
+    return () => obs.disconnect();
+  }, []);
   useEffect(() => {
     const el = hostRef.current;
     if (!el) return;
@@ -116,6 +129,8 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
         fontFamily: "var(--vv-mono, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace)",
         fontSize: 13,
         scrollback: 5000,
+        // B74：主题与壳同源（⛔ 吃 xterm 缺省黑——浅色档下终端一块黑〔一处亮一处暗〕）。
+        theme: xtermThemeFor(themeIdForDataset(document.documentElement.dataset.ideTheme)),
       });
       const fit = new FitAddon();
       term.loadAddon(fit);

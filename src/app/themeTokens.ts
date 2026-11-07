@@ -19,6 +19,42 @@
 
 export type ThemeMode = 'dark' | 'light';
 
+/** B74：档位（第三套主题＝'hcDark' 覆写层；'system'＝跟随系统——解析成 ThemeMode 由消费侧做）。 */
+export type ThemeId = ThemeMode | 'hcDark';
+
+/** B74：深色高对比覆写层（VS Code Dark High Contrast 手感——只列**与 dark 异值**的令牌，
+ *  其余回落 dark〔⛔ 整套抄一遍＝改 dark 忘 hcDark 的漂移面〕）。对比度实测钉在 themeB74.test：
+ *  正文族 ≥4.5、边框 ≥3（WCAG 相对亮度公式）。 */
+export const HC_DARK_OVERRIDES: Readonly<Partial<Record<TokenName, string>>> = {
+  '--vv-bg-chrome': '#000000',
+  '--vv-fg-chrome': '#ffffff',
+  '--vv-fg-chrome-muted': '#c0c0c0',
+  '--vv-fg-chrome-inactive': '#a0a0a0',
+  '--vv-bg-editor': '#000000',
+  '--vv-fg-editor': '#ffffff',
+  '--vv-fg-editor-muted': '#c0c0c0',
+  '--vv-link': '#6ab8ff',
+  '--vv-border': '#6f6f6f',
+  '--vv-border-strong': '#9f9f9f',
+  '--vv-bg-input': '#000000',
+  '--vv-bg-menu': '#000000',
+  '--vv-border-menu': '#9f9f9f',
+  '--vv-bg-tab-active': '#000000',
+  '--vv-bg-tab-inactive': '#000000',
+  '--vv-error': '#f48771',
+  '--vv-warning': '#ffd602',
+  '--vv-fg-linenum': '#a0a0a0',
+  '--vv-editor-selection': '#0a5ebd',
+  '--vv-scrollbar-slider': '#6f6f6f',
+  '--vv-bg-warning-banner': '#b8860b',
+};
+
+/** 令牌解析（hcDark＝覆写优先、回落 dark）。 */
+export function tokenValue(name: TokenName, mode: ThemeId): string {
+  if (mode === 'hcDark') return HC_DARK_OVERRIDES[name] ?? THEME_TOKENS[name].dark;
+  return THEME_TOKENS[name][mode];
+}
+
 /** 语义令牌值表：名 → 两档实值。新增消费点一律吃 --vv-* 名；--ide-* 只作别名层存活。 */
 export const THEME_TOKENS = {
   /* chrome 面（标题栏/活动栏/状态栏/tab 条） */
@@ -64,6 +100,17 @@ export const THEME_TOKENS = {
   '--vv-fg-ai-approval': { dark: '#f0a35e', light: '#f0a35e' },
   '--vv-diff-add-bg': { dark: 'rgba(46, 160, 67, 0.18)', light: 'rgba(46, 160, 67, 0.18)' },
   '--vv-diff-del-bg': { dark: 'rgba(248, 81, 73, 0.15)', light: 'rgba(248, 81, 73, 0.15)' },
+  /* B74：别域消费面收编（--vscode-* 别名层的真值出处——值＝VS Code Dark/Light Modern 对表） */
+  '--vv-bg-button-hover': { dark: '#1177bb', light: '#0258a8' },
+  '--vv-fg-success': { dark: '#73c991', light: '#1a7f37' },
+  '--vv-bg-warning-banner': { dark: '#b26a00', light: '#bf8803' },
+  '--vv-scrollbar-slider': { dark: '#4e4e4e', light: '#c4c4c4' },
+  '--vv-git-add': { dark: '#81b88b', light: '#1a7f37' },
+  '--vv-git-mod': { dark: '#e2c08d', light: '#9a6700' },
+  '--vv-git-del': { dark: '#c74e39', light: '#cf222e' },
+  /* B74：widget-shadow 的**颜色**面（--vscode-widget-shadow 消费面是色值〔"0 6px 18px var(...)"〕——
+   *  ⛔ 映射到 --vv-shadow 整条阴影串＝非法 CSS）。 */
+  '--vv-shadow-color': { dark: 'rgba(0, 0, 0, 0.5)', light: 'rgba(0, 0, 0, 0.16)' },
 } as const;
 
 export type TokenName = keyof typeof THEME_TOKENS;
@@ -99,17 +146,54 @@ export const LEGACY_ALIASES: Readonly<Record<string, TokenName>> = {
   '--ide-shadow': '--vv-shadow',
 };
 
-export function tokenValue(name: TokenName, mode: ThemeMode): string {
-  return THEME_TOKENS[name][mode];
-}
+/** B74：--vscode-* 别名层——canvas（index.css 全量 var(--vscode-*) 消费）、ide.css 的 git 装饰、
+ *  CanvasApp 内联兜底那批：桌面壳此前 --vscode-* **未定义**＝永远吃深色硬编码兜底（一处亮一处暗的
+ *  正主）。这里把消费面映射到 --vv-*（注入点＝installThemeTokens 的 IDE 壳；独立页 doc/index 没这颗
+ *  脚本＝照旧吃各自兜底〔⛔ 误喂〕）。 */
+export const VSCODE_ALIASES: Readonly<Record<string, TokenName>> = {
+  '--vscode-editor-background': '--vv-bg-editor',
+  '--vscode-editorWidget-background': '--vv-bg-menu',
+  '--vscode-sideBar-background': '--vv-bg-chrome',
+  '--vscode-foreground': '--vv-fg-chrome',
+  '--vscode-descriptionForeground': '--vv-fg-chrome-muted',
+  '--vscode-disabledForeground': '--vv-fg-chrome-inactive',
+  '--vscode-widget-border': '--vv-border',
+  '--vscode-panel-border': '--vv-border',
+  '--vscode-focusBorder': '--vv-accent',
+  '--vscode-button-background': '--vv-accent',
+  '--vscode-button-foreground': '--vv-fg-on-accent',
+  '--vscode-button-hoverBackground': '--vv-bg-button-hover',
+  '--vscode-button-secondaryBackground': '--vv-bg-list-inactive-sel',
+  '--vscode-list-hoverBackground': '--vv-bg-list-hover',
+  '--vscode-menu-background': '--vv-bg-menu',
+  '--vscode-menu-selectionBackground': '--vv-bg-menu-selected',
+  '--vscode-dropdown-background': '--vv-bg-input',
+  '--vscode-input-background': '--vv-bg-input',
+  '--vscode-input-border': '--vv-border',
+  '--vscode-statusBar-background': '--vv-bg-chrome',
+  '--vscode-scrollbarSlider-background': '--vv-scrollbar-slider',
+  '--vscode-widget-shadow': '--vv-shadow-color',
+  '--vscode-errorForeground': '--vv-error',
+  '--vscode-testing-iconPassed': '--vv-fg-success',
+  '--vscode-editorWarning-foreground': '--vv-warning',
+  '--vscode-editorWarning-background': '--vv-bg-warning-banner',
+  '--vscode-editorInfo-foreground': '--vv-link',
+  '--vscode-gitDecoration-addedResourceForeground': '--vv-git-add',
+  '--vscode-gitDecoration-modifiedResourceForeground': '--vv-git-mod',
+  '--vscode-gitDecoration-deletedResourceForeground': '--vv-git-del',
+};
 
-/** 产出整套令牌层的 CSS 文本（纯函数——测试可直咬，⛔ 依赖 DOM）。 */
+/** 产出整套令牌层的 CSS 文本（纯函数——测试可直咬，⛔ 依赖 DOM）。
+ *  B74：hcDark 块（覆写层——回落 :root 的 dark 全量）；--vscode-* 别名块（指向 --vv-*，两档随动）。 */
 export function buildThemeCss(): string {
   const names = Object.keys(THEME_TOKENS) as TokenName[];
-  const line = (mode: ThemeMode) => (n: TokenName) => `  ${n}: ${tokenValue(n, mode)};`;
-  const block = (mode: ThemeMode) => names.map(line(mode)).join('\n');
-  const aliases = Object.entries(LEGACY_ALIASES)
-    .map(([legacy, token]) => `  ${legacy}: var(${token});`)
+  const line = (mode: ThemeId) => (n: TokenName) => `  ${n}: ${tokenValue(n, mode)};`;
+  const block = (mode: ThemeId) => names.map(line(mode)).join('\n');
+  const legacy = Object.entries(LEGACY_ALIASES)
+    .map(([name, token]) => `  ${name}: var(${token});`)
+    .join('\n');
+  const vscode = Object.entries(VSCODE_ALIASES)
+    .map(([name, token]) => `  ${name}: var(${token});`)
     .join('\n');
   return [
     ':root {',
@@ -120,8 +204,13 @@ export function buildThemeCss(): string {
     '  color-scheme: light;',
     block('light'),
     '}',
+    "html[data-ide-theme='hcDark'] {",
+    '  color-scheme: dark;',
+    block('hcDark'),
+    '}',
     ':root {',
-    aliases,
+    legacy,
+    vscode,
     '}',
   ].join('\n');
 }
@@ -147,8 +236,9 @@ export type MonacoThemeData = {
   colors: Record<string, string>;
 };
 
-/** 语法高亮四色（原 IdeShell 内联值收编——Monaco 独占消费者，仍归一处）。 */
-const MONACO_SYNTAX_RULES: Readonly<Record<ThemeMode, { token: string; foreground: string }[]>> = {
+/** 语法高亮四色（原 IdeShell 内联值收编——Monaco 独占消费者，仍归一处）。
+ *  B74：hcDark 一套（VS Code Dark High Contrast 语法族手感——明度整体抬档）。 */
+const MONACO_SYNTAX_RULES: Readonly<Record<ThemeId, { token: string; foreground: string }[]>> = {
   dark: [
     { token: 'comment', foreground: '6A9955' },
     { token: 'keyword', foreground: '569CD6' },
@@ -161,6 +251,12 @@ const MONACO_SYNTAX_RULES: Readonly<Record<ThemeMode, { token: string; foregroun
     { token: 'number', foreground: '098658' },
     { token: 'string', foreground: 'A31515' },
   ],
+  hcDark: [
+    { token: 'comment', foreground: '7CA668' },
+    { token: 'keyword', foreground: '7CD0FF' },
+    { token: 'number', foreground: 'C8F0A8' },
+    { token: 'string', foreground: 'FFC08D' },
+  ],
 };
 
 /** Monaco 颜色键 → 壳层语义令牌（编辑器底色/前景与壳同源＝切主题不脱节）。 */
@@ -172,7 +268,7 @@ const MONACO_COLOR_TOKENS: Readonly<Record<string, TokenName>> = {
   'editor.selectionBackground': '--vv-editor-selection',
 };
 
-export function monacoThemeData(mode: ThemeMode): MonacoThemeData {
+export function monacoThemeData(mode: ThemeId): MonacoThemeData {
   const colors: Record<string, string> = {};
   for (const [key, token] of Object.entries(MONACO_COLOR_TOKENS)) colors[key] = tokenValue(token, mode);
   return {
@@ -181,4 +277,40 @@ export function monacoThemeData(mode: ThemeMode): MonacoThemeData {
     rules: MONACO_SYNTAX_RULES[mode].map((r) => ({ ...r })),
     colors,
   };
+}
+
+/** Monaco 主题注册名（三档——defineTheme/setTheme 同一套名，⛔ 两处各拼字面量）。 */
+export const MONACO_THEME_NAMES: Readonly<Record<ThemeId, string>> = {
+  dark: 'vv-dark',
+  light: 'vv-light',
+  hcDark: 'vv-hc-dark',
+};
+
+/** dataset.ideTheme 现值 → Monaco 主题名（缺省/认不得＝dark——档位主人的缺省正本）。 */
+export function monacoThemeForDataset(v: string | undefined): string {
+  if (v === 'light') return MONACO_THEME_NAMES.light;
+  if (v === 'hcDark') return MONACO_THEME_NAMES.hcDark;
+  return MONACO_THEME_NAMES.dark;
+}
+
+/* ── 终端侧消费（xterm theme 子集——⛔ 为类型 import xterm 本体） ─────────────────────── */
+
+/** xterm ITheme 的消费子集（终端四处同 token 的那半——底/文/光标/选区）。 */
+export type XtermThemeSubset = { background: string; foreground: string; cursor: string; selectionBackground: string };
+
+/** xterm 主题（与 Monaco/壳同源——TerminalPanel 建端与主题切换观察同喂这颗）。 */
+export function xtermThemeFor(mode: ThemeId): XtermThemeSubset {
+  return {
+    background: tokenValue('--vv-bg-editor', mode),
+    foreground: tokenValue('--vv-fg-editor', mode),
+    cursor: tokenValue('--vv-fg-editor', mode),
+    selectionBackground: tokenValue('--vv-editor-selection', mode),
+  };
+}
+
+/** dataset.ideTheme 现值 → 令牌档（缺省/认不得＝dark——monacoThemeForDataset 同判据）。 */
+export function themeIdForDataset(v: string | undefined): ThemeId {
+  if (v === 'light') return 'light';
+  if (v === 'hcDark') return 'hcDark';
+  return 'dark';
 }

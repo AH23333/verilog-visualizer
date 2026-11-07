@@ -748,6 +748,13 @@ export const EN: Record<string, string> = {
   '关闭窗口': 'Close window',
   '资源管理器': 'Explorer',
   '切换主题': 'Toggle theme',
+  '颜色主题…': 'Color Theme…',
+  '选择颜色主题': 'Select Color Theme',
+  '颜色主题': 'Color theme',
+  '深色': 'Dark',
+  '浅色': 'Light',
+  '深色高对比': 'Dark High Contrast',
+  '跟随系统': 'Follow System',
   '最小化': 'Minimize',
   '最大化/还原': 'Maximize / Restore',
   // 批次 A1／A2：命令注册表新键（settings.open 的类别、editor.save 的组别与标题——键位串走展示⛔ 进字典）。
