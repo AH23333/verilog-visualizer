@@ -15,9 +15,14 @@ import { showNotice } from './noticeService';
 import {
   currentFocusOptions, updateFocusOptions, updateAllEditorOptions, notifyFocus,
 } from './workbenchFocus';
+import { editorSettingsCurrent } from './editorSettings';   // B77：editor.fontSize 设置＝缩放基准（⛔ 两颗基准真源）
 
 /** 基准字号（SourcePanel 建格缺省——缩放的零点）。 */
 export const BASE_FONT_SIZE = 14;
+/** B77：缩放的有效基准（editor.fontSize 设置在场＝它〔设置是项目级显式〕，缺席＝壳基准 14）。 */
+export function zoomBaseFontSize(): number {
+  return editorSettingsCurrent().fontSize ?? BASE_FONT_SIZE;
+}
 const ZOOM_MIN = -8;
 const ZOOM_MAX = 12;
 const MINIMAP_KEY = 'vvh.wb.minimap';
@@ -169,9 +174,10 @@ export function toggleBreadcrumbs(): void {
   notifyFocus();
 }
 
-/** 字体缩放（delta＝±1——全局视觉档；0 颗在场也照记，新格建格铺这颗）。 */
+/** 字体缩放（delta＝±1——全局视觉档；0 颗在场也照记，新格建格铺这颗）。
+ *  B77：差值落在**有效基准**上（zoomBaseFontSize——设置在场时 ⛔ 用 14 硬基＝缩放把设置打飞）。 */
 export function fontZoom(delta: number): void {
   const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, readFontZoom() + delta));
   writeFontZoom(next);
-  updateAllEditorOptions({ fontSize: BASE_FONT_SIZE + next });
+  updateAllEditorOptions({ fontSize: zoomBaseFontSize() + next });
 }

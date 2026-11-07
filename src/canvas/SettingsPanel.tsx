@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  bridgeConfigProvenance, bridgeStatus, bridgeUpdateConfig, isDesktopShell,
+  bridgeConfigProvenance, bridgeStatus, bridgeUpdateConfig, bridgeReadAnyText, bridgeWriteTextFile, isDesktopShell,
   type ConfigProvenance, type ShellStatus,
 } from '../lib/host/desktop';
 import { VV_WRITEABLE, writableLanding, type VVWritableSpec } from '../../shared/hostConfig';
@@ -10,6 +10,9 @@ import { VV_WINDOW_OPEN_MODE } from '../../shared/hostConfig';
 import type { OpenKind, OpenWindowMode } from '../../shared/windowOpenMode';
 import { loadWindowOpenModes } from '../app/windowOpenModeReader';
 import { writeWindowMode } from '../app/openWindowDecision';
+// B77：编辑器/文件族（`editor.*`／`files.*` 顶层键——同名命名空间纪律同上；名册/读写/运行档住
+//  src/app/editorSettings.ts，本面板只摆行与写回〔行由名册派生，⛔ 手列〕）。
+import { EDITOR_SETTING_SPECS, setTopLevelJsonValue, readEditorSettings, setEditorSettingsCurrent, subscribeEditorSettings, type EditorSettingSpec, type EditorSettingsShape } from '../app/editorSettings';
 import { localeSeed } from '../lib/host/locale';
 import { applyLanguageSetting, t } from '../i18n';
 // B15：改动判定＋B64：模糊搜/高亮/「只看已修改」（纯逻辑住 settingsSearch.ts——⛔ 面板里再写第二份判据）。
@@ -190,6 +193,103 @@ function WindowOpenRows() {
       <div style={{ opacity: 0.8, marginTop: 4 }}>{t('在哪一扇窗打开：on＝新窗、off＝本窗、prompt＝每次问。桌面壳「本窗」＝同进程原子换根（失败保留旧根）。')}</div>
       {why ? <div data-testid="set-window-why" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('被拒：{msg}', { msg: why })}</div> : null}
     </div>
+  );
+}
+
+/** B77：编辑器/文件族设置行（名册派生——读运行档〔boot 已灌/外部改动跟拍〕，写回保形编辑后
+ *  setEditorSettingsCurrent 当场广播＝「改完立刻能看到行为变化」。⛔ 只存值不生效。 */
+function EditorSettingsRows() {
+  const [shape, setShape] = useState<EditorSettingsShape>({});
+  const [why, setWhy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => subscribeEditorSettings(setShape), []);
+  if (!isDesktopShell()) return null;
+  const commit = async (spec: EditorSettingSpec, value: string | number | boolean) => {
+    setBusy(spec.key); setWhy(null);
+    try {
+      let text = '{}\n';
+      try { text = (await bridgeReadAnyText('.vscode/settings.json')).content; } catch { /* 没那份档＝从空对象起 */ }
+      const next = setTopLevelJsonValue(text, spec.key, value);
+      await bridgeWriteTextFile('.vscode/settings.json', next, true);
+      setEditorSettingsCurrent(readEditorSettings(next));   // 当场生效（广播在 set 里——⛔ 等下拍）
+    } catch (e) { setWhy(String((e as Error)?.message || e).slice(0, 160)); }
+    setBusy(null);
+  };
+  const cur = (spec: EditorSettingSpec): unknown =>
+    (shape as unknown as Record<string, unknown>)[spec.key.split('.').pop()!] ?? spec.def;
+  // 行面文案（组件内 t()——⛔ 模块级快照：语言切换后要随渲染重译）。
+  const ESET_LABELS: Record<string, string> = {
+    'editor.fontSize': t('字号'),
+    'editor.lineHeight': t('行高'),
+    'editor.fontFamily': t('字体'),
+    'editor.tabSize': t('Tab 宽度'),
+    'editor.insertSpaces': t('用空格缩进'),
+    'editor.detectIndentation': t('自动检测缩进'),
+    'files.autoSave': t('自动保存'),
+    'files.trimTrailingWhitespace': t('保存时修剪行尾空白'),
+    'editor.renderWhitespace': t('显示空白字符'),
+    'editor.wordWrap': t('自动换行'),
+    'editor.minimap': t('小地图'),
+  };
+  return (
+    <div style={{ borderBottom: '1px solid var(--vscode-panel-border, rgba(128,128,128,.35))', padding: '8px 10px' }} data-testid="eset-section">
+      <div style={{ fontWeight: 600 }}>{t('编辑器')}</div>
+      {EDITOR_SETTING_SPECS.map((s) => (
+        <div key={s.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginTop: 4 }}>
+          <span>{ESET_LABELS[s.key] ?? s.key}<code style={{ opacity: 0.6, marginLeft: 6 }}>{s.key}</code></span>
+          {s.type === 'boolean' ? (
+            <input type="checkbox" data-testid={`eset-${s.key}`} checked={cur(s) === true} disabled={busy === s.key}
+              onChange={(e) => void commit(s, e.target.checked)} style={{ accentColor: 'var(--vscode-button-background, #0e639c)' }} />
+          ) : s.type === 'enum' ? (
+            <select data-testid={`eset-${s.key}`} value={String(cur(s))} disabled={busy === s.key}
+              style={{ fontSize: 'var(--vscode-font-size, 13px)', padding: '2px 4px', maxWidth: 160 }}
+              onChange={(e) => void commit(s, e.target.value)}>
+              {s.enumOf!.map((o) => <option key={o} value={o}>{o}</option>)}
+            </select>
+          ) : (
+            <EsetDraftField spec={s} value={cur(s)} busy={busy === s.key} commit={commit} />
+          )}
+        </div>
+      ))}
+      <div style={{ opacity: 0.8, marginTop: 4 }}>{t('改动即刻生效；写进工程的 .vscode/settings.json（顶层平名——VS Code 自家形状）。')}</div>
+      {why ? <div data-testid="eset-why" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('被拒：{msg}', { msg: why })}</div> : null}
+    </div>
+  );
+}
+
+/** 数字/文本草稿框（DraftField 同款纪律——失焦/回车才交，⛔ 逐键发枪；超界/空值＝回草稿）。 */
+function EsetDraftField({ spec, value, busy, commit }: {
+  spec: EditorSettingSpec; value: unknown; busy: boolean; commit: (s: EditorSettingSpec, v: string | number) => void;
+}) {
+  const shown = value === undefined || value === null ? '' : String(value);
+  const [draft, setDraft] = useState(shown);
+  const [focused, setFocused] = useState(false);
+  useEffect(() => { if (!focused) setDraft(shown); }, [shown, focused]);
+  const fire = () => {
+    setFocused(false);
+    if (spec.type === 'number') {
+      const n = Number(draft);
+      if (draft.trim() === '' || !Number.isFinite(n)
+        || (spec.min !== undefined && n < spec.min) || (spec.max !== undefined && n > spec.max)) { setDraft(shown); return; }
+      if (n !== value) void commit(spec, n);
+      return;
+    }
+    if (draft !== shown) void commit(spec, draft);
+  };
+  return (
+    <input
+      type={spec.type === 'number' ? 'number' : 'text'}
+      data-testid={`eset-${spec.key}`}
+      style={{ width: spec.type === 'number' ? 64 : 220, background: 'var(--vscode-input-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '1px 4px' }}
+      value={draft}
+      disabled={busy}
+      min={spec.type === 'number' ? spec.min : undefined}
+      max={spec.type === 'number' ? spec.max : undefined}
+      onFocus={() => setFocused(true)}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={fire}
+      onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+    />
   );
 }
 
@@ -375,6 +475,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
               ))}
             </div>
             <WindowOpenRows />
+            <EditorSettingsRows />
           </>
         )}
         {st?.agent && (

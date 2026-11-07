@@ -1281,6 +1281,20 @@ export const EN: Record<string, string> = {
   '这会改写整个文件——所有行尾统一为 {eol}，保存时落盘。': 'This rewrites the whole file — all line endings become {eol} on save.',
   '切换': 'Switch',
 
+  // ===== UI 拉齐批 B77：设置族扩容（editor.*/files.* 行面文案） =====
+  '字号': 'Font Size',
+  '行高': 'Line Height',
+  '字体': 'Font Family',
+  'Tab 宽度': 'Tab Size',
+  '用空格缩进': 'Insert Spaces',
+  '自动检测缩进': 'Detect Indentation',
+  '自动保存': 'Auto Save',
+  '保存时修剪行尾空白': 'Trim Trailing Whitespace on Save',
+  '显示空白字符': 'Render Whitespace',
+  '自动换行': 'Word Wrap',
+  '小地图': 'Minimap',
+  '改动即刻生效；写进工程的 .vscode/settings.json（顶层平名——VS Code 自家形状）。': 'Changes apply immediately and are written to .vscode/settings.json in this project (top-level flat keys, the VS Code shape).',
+
   // ===== UI 拉齐批 B76：崩溃恢复 =====
   '恢复未保存的编辑': 'Recover Unsaved Changes',
   '发现 {n} 个未保存的文件来自上次异常退出。要恢复它们吗？恢复后进的是未保存版本，磁盘文件没有被改动。': 'Found {n} unsaved file(s) from an abnormal exit. Recover them? Recovered files open with the unsaved content; the files on disk were not modified.',

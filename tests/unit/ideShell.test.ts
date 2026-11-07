@@ -824,7 +824,7 @@ describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘
     expect(spBody, '已存基线（上次落盘那一刻的 model 版本号——脏真源唯一）').toContain('savedVersionIdRef');
     expect(spBody, '基线＝建格那一刻 getVersionId（正文刚从盘上读进来＝干净）')
       .toContain('savedVersionIdRef.current = model ? model.getVersionId() : null;');
-    expect(spBody, '内容一动对基线重算（onDidChangeModelContent；B6a 起同枪给大纲发刷新拍——⛔ 第二处订阅；B76 起同枪驱日记防抖）').toContain('ed.onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); bumpCursor(); scheduleJournalSync(); })');   // B19：同枪顺带面包屑符号段
+    expect(spBody, '内容一动对基线重算（onDidChangeModelContent；B6a 起同枪给大纲发刷新拍——⛔ 第二处订阅；B76 起同枪驱日记防抖；B77 同枪驱自动保存防抖）').toContain('ed.onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); bumpCursor(); scheduleJournalSync(); scheduleAutoSave(); })');   // B19：同枪顺带面包屑符号段
     expect(spBody, '脏＝tab 标题加 ● 前缀（panel.api.setTitle——拿 props.api）').toContain("(dirty ? '● ' : '') + baseTitleRef.current");
     expect(spBody, '标题主人单颗（syncDirtyTitle——⛔ 两处各写 setTitle）').toContain('const syncDirtyTitle = useCallback(');
     expect(spBody.match(/props\.api\.setTitle\(/g)?.length, 'setTitle 调用恰 1 处（syncDirtyTitle 内）').toBe(1);
@@ -878,7 +878,7 @@ describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘
     expect(spBody, '旧形回潮反钉（脏不存直开画布＝静默编旧文——「编译为什么不是我刚改的」那族谎）')
       .not.toMatch(/onClick=\{\(\) => requestIdeOpen\(/);
     expect(spBody, '存盘主人单颗（Ctrl+S 与先存后编共用 saveDirtyNow）').toContain('const saveDirtyNow = useCallback(');
-    expect(spBody.match(/saveDirtyNow\(\)/g)?.length, 'saveDirtyNow 调用恰 3 处（Ctrl+S＋先存后编＋B68 差异视图保存覆盖磁盘——同一颗保存臂）').toBe(3);
+    expect(spBody.match(/saveDirtyNow\(\)/g)?.length, 'saveDirtyNow 调用恰 5 处（Ctrl+S＋先存后编＋B68 差异视图保存覆盖磁盘＋B77 自动保存两档〔afterDelay/onFocusChange〕——同一颗保存臂）').toBe(5);
   });
 
   it('⑩e 改名联动：ExplorerOps onSourceRenamed 回调→IdeShell retarget 源码格/画布格（⛔ 留死路径）', () => {
@@ -1148,6 +1148,25 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     ]) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
     }
+  });
+
+  it('⑫i 块二（2026-11-07 真机实锤）：abort 支的在途工具卡**就地**结算（⛔ 换新元素＝僵尸「运行中…」永挂屏上）', () => {
+    const panel = stripComments(readPanel());
+    // abort 支＝「回执非真杀」那句 debug 与紧随的 return 之间——在途卡必须在这支里就地折成真话
+    // （aborted 后的 yield 被 runtime 丢弃；parts 元素与已交付的 [...parts] 共享对象引用，
+    //   cancelled 那拍整树重渲染照得见——换新元素＝已交付的还是旧对象）。
+    const seg = panel.split("console.debug('[ai] agent_oc_abort 回执非真杀：', outcome);")[1]?.split('return;')[0] ?? '';
+    expect(seg, 'abort 支找不到了（adapter 结构变了要同步本闸）').toBeTruthy();
+    expect(seg, 'abort 支没结算在途卡＝僵尸「运行中…」（vv-interrupt ①② 实锤的那颗）').toContain('p.result === undefined');
+    expect(seg, '结算必须**就地**（显式可变视图——换新元素＝已交付的旧对象照挂）').toContain('const w = p as { result?: unknown; isPreliminary?: boolean };');
+    // 与收口防御同一句话（⛔ 第二份文案）：两处各一次，全档恰两颗
+    const n = panel.split("'这一轮在结果回来前就结束了。'").length - 1;
+    expect(n, '结算句该恰好两颗（abort 支＋收口防御）——第三处＝文案分家').toBe(2);
+    // 死亡旗（同日②实锤）：settled/abort 后迟发事件不收——垂死进程/管道缓冲的迟发 tool_use 落进共享
+    // parts＝没人再折＝新僵尸卡。钉：onEvent 进门先问旗、两条死路都立旗（abort 支＋run 的 then）。
+    expect(panel, 'onEvent 没查死亡旗（迟发事件照收＝新僵尸卡的产线）').toContain('if (dead) return;');
+    const flagSites = panel.split('dead = true;').length - 1;
+    expect(flagSites, '立旗点少于三处（abort 支／then／catch——少一处＝那条路的迟发事件照进）').toBeGreaterThanOrEqual(3);
   });
 
   it('⑫h R377 后端下拉搬进壳面板（谁在答行旁——名册真值＋ChatPanel 同款通道＋切换后真读刷新）', () => {

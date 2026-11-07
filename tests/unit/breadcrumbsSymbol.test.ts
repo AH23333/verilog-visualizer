@@ -46,7 +46,7 @@ describe('B19 ③：SourcePanel 下行与同化钉', () => {
     expect(shell, '当前符号本格光标').toContain('activeSymbolIndex(rows, pos.lineNumber)');
     expect(shell, '跳行本格直操').toContain('e.revealLineInCenter(line);');
     expect(shell, '光标拍').toContain('ed.onDidChangeCursorPosition(() => { notifyFocus(); bumpCursor(); })');
-    expect(shell, '内容拍').toContain('onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); bumpCursor(); scheduleJournalSync(); })');
+    expect(shell, '内容拍').toContain('onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); bumpCursor(); scheduleJournalSync(); scheduleAutoSave(); })');
   });
   it('OutlineView 同化（判据上提一颗⛔ 两份「最后一颗 ≤ line」）', () => {
     const ov = readFile('src/app/OutlineView.tsx');

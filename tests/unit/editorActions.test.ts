@@ -69,7 +69,7 @@ describe('B7b ②：toggleWordWrap（按编辑器）', () => {
     expect(getActiveNotices().some((n) => n.severity === 'warn')).toBe(true);
   });
   it('当前 on→off、off→on（相对当前翻——⛔ 写死一档）', () => {
-    const opts = { wordWrap: 'on' as 'on' | 'off', minimap: true, fontSize: 14, indentGuides: true, stickyScroll: true, renderWhitespace: false, columnSelection: false };
+    const opts = { wordWrap: 'on' as 'on' | 'off', minimap: true, fontSize: 14, indentGuides: true, stickyScroll: true, renderWhitespace: false, columnSelection: false, lineHeight: 19, fontFamily: 'Consolas' };
     const writes: Partial<typeof opts>[] = [];
     registerSourceEditor('src:w1', {
       path: () => 'a.v', selection: () => null,
@@ -90,7 +90,7 @@ describe('B7b ③：toggleMinimap（全局档）', () => {
     const states = { w1: { minimap: true }, w2: { minimap: true } };
     const mk = (id: string, key: 'w1' | 'w2') => registerSourceEditor(id, {
       path: () => id + '.v', selection: () => null,
-      readOptions: () => ({ wordWrap: 'off' as const, minimap: states[key].minimap, fontSize: 14, indentGuides: true, stickyScroll: true, renderWhitespace: false, columnSelection: false }),
+      readOptions: () => ({ wordWrap: 'off' as const, minimap: states[key].minimap, fontSize: 14, indentGuides: true, stickyScroll: true, renderWhitespace: false, columnSelection: false, lineHeight: 19, fontFamily: 'Consolas' }),
       updateOptions: (o) => { if (o.minimap !== undefined) states[key].minimap = o.minimap; },
     });
     mk('src:w1', 'w1'); mk('src:w2', 'w2');
@@ -116,7 +116,7 @@ describe('B7b ④/⑤：fontZoom 与 options 两臂', () => {
     const sizes = { w1: 14, w2: 14 };
     const mk = (id: string, key: 'w1' | 'w2') => registerSourceEditor(id, {
       path: () => id + '.v', selection: () => null,
-      readOptions: () => ({ wordWrap: 'off' as const, minimap: true, fontSize: sizes[key], indentGuides: true, stickyScroll: true, renderWhitespace: false, columnSelection: false }),
+      readOptions: () => ({ wordWrap: 'off' as const, minimap: true, fontSize: sizes[key], indentGuides: true, stickyScroll: true, renderWhitespace: false, columnSelection: false, lineHeight: 19, fontFamily: 'Consolas' }),
       updateOptions: (o) => { if (o.fontSize !== undefined) sizes[key] = o.fontSize; },
     });
     mk('src:w1', 'w1'); mk('src:w2', 'w2');
@@ -140,8 +140,8 @@ describe('B7b ④/⑤：fontZoom 与 options 两臂', () => {
 describe('B7b ⑥：壳接线源码钉', () => {
   it('建格铺档＋命令在册＋Alt+Z', () => {
     const shell = readFile('src/app/IdeShell.tsx');
-    expect(shell, '字号＝基准＋缩放差（⛔ 写死 14）').toContain('fontSize: BASE_FONT_SIZE + readFontZoom(),');
-    expect(shell, '缩略图档缺席＝开').toContain('minimap: { enabled: readMinimapPref() ?? true },');
+    expect(shell, '字号＝设置优先、缺席＝基准＋缩放差（⛔ 写死 14；B77 设置族对表）').toContain('fontSize: editorSettingsCurrent().fontSize ?? (BASE_FONT_SIZE + readFontZoom()),');
+    expect(shell, '缩略图档缺席＝开（B77 设置优先同族对表）').toContain('minimap: { enabled: editorSettingsCurrent().minimap ?? readMinimapPref() ?? true },');
     expect(shell, 'readOptions 臂现读 Monaco resolved options').toContain('ed.getOption(monaco.editor.EditorOption.wordWrap)');
     expect(shell, 'updateOptions 臂增量写回').toContain('ed.updateOptions({');
     const defs = readFile('src/app/commands/definitions.ts');
@@ -184,7 +184,7 @@ describe('B47 ⑦：toggleRenderWhitespace（显示空白字符——toggleMinim
     expect(actions).toContain("const WHITESPACE_KEY = 'vvh.wb.renderWhitespace';");
     expect(actions).toContain('?? false);');
     const shell = readFile('src/app/IdeShell.tsx');
-    expect(shell, '建格铺档（缺省 selection）').toContain("renderWhitespace: (readRenderWhitespacePref() ?? false) ? 'all' : 'selection',");
+    expect(shell, '建格铺档（缺省 selection；B77 设置优先同族对表）').toContain("renderWhitespace: ((editorSettingsCurrent().renderWhitespace ?? readRenderWhitespacePref() ?? false) ? 'all' : 'selection'),");
     expect(shell, '读臂折布尔').toContain("renderWhitespace: ed.getOption(monaco.editor.EditorOption.renderWhitespace) === 'all',");
     expect(shell, '写臂映射两档串').toContain("renderWhitespace: o.renderWhitespace ? 'all' : 'selection'");
     const defs = readFile('src/app/commands/definitions.ts');

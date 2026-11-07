@@ -47,7 +47,7 @@ describe('B71 ①：列选择模式档读写与 toggle 算子', () => {
     const states = { w1: { columnSelection: false }, w2: { columnSelection: false } };
     const mk = (id: string, key: 'w1' | 'w2') => registerSourceEditor(id, {
       path: () => id + '.v', selection: () => null,
-      readOptions: () => ({ wordWrap: 'off' as const, minimap: true, fontSize: 14, indentGuides: true, stickyScroll: true, renderWhitespace: false, columnSelection: states[key].columnSelection }),
+      readOptions: () => ({ wordWrap: 'off' as const, minimap: true, fontSize: 14, indentGuides: true, stickyScroll: true, renderWhitespace: false, columnSelection: states[key].columnSelection, lineHeight: 19, fontFamily: 'Consolas' }),
       updateOptions: (o) => { if (o.columnSelection !== undefined) states[key].columnSelection = o.columnSelection; },
     });
     mk('src:w1', 'w1'); mk('src:w2', 'w2');

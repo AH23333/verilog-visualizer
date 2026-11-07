@@ -31,13 +31,15 @@ import { showPick, showConfirm, type QuickPickItem } from './quickInput/quickInp
 import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoice, conflictPickOptions, notifyFsTick, onFsTick, requestSourceReload, onSourceReload, classifyDiskError, diskGoneMessage, type ConflictChoice, type DiskErrorKind } from './externalChange';
 // 块⑤：工作台焦点台账（AIPanel 上下文注入的「当前文件/选区」真源——SourcePanel 建格注册、
 // 活动格订阅记 id；台账本体住 workbenchFocus.ts，⛔ React state 第二颗）。
-import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus, quickOutlineInFocus, runActionInFocus, subscribeFocus, currentFocusDocument } from './workbenchFocus';
+import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus, quickOutlineInFocus, runActionInFocus, subscribeFocus, currentFocusDocument, updateAllEditorOptions, updateAllModelOptions, type EditorOptions } from './workbenchFocus';
 // UI 拉齐批 B1：状态栏读数件簇（Ln/Col——本壳只摆位）＋转到行流程（命令与状态栏共用一颗）。
 import { StatusCursor, StatusProblems, StatusLanguage, StatusTabSize, StatusEol, StatusEncoding, StatusBell } from './StatusBar';
 import { BOM_CHAR, detectEncodingOf } from './fileEncoding';   // B73：BOM 判据唯一主人（⛔ 壳里再写 '\uFEFF' 第二份）
 import { gotoLineInteractive } from './gotoLine';
 // B76：崩溃恢复——日记写/摘（脏格防抖）、恢复暂存（boot 摆上、装载即取）、alive 心跳（暴毙点名）。
 import { writeJournalEntry, clearJournalEntry, takeRestore, journalRootOf, setJournalRoot, markAlive, heartbeat, clearAlive, nonSelfAliveSnapshot, unchangedSince, readJournal, planRestore, clearJournal, stageRestore, HEARTBEAT_MS } from './crashRecovery';
+// B77：设置族（editor.*/files.* 顶层键）——名册/读写/运行档/纯算子住 editorSettings.ts（⛔ 壳里再写判据）。
+import { editorSettingsCurrent, setEditorSettingsCurrent, subscribeEditorSettings, readEditorSettings, guessIndentation, trailingWhitespaceLines } from './editorSettings';
 // UI 拉齐批 B6a：大纲解析（B18 转到符号的 provider 数据源同一颗——⛔ 第二份正则）。
 import { outlineRowsMemo, activeSymbolIndex } from './outline';
 // UI 拉齐批 B18：大纲行 → Monaco 符号的映射算子（⛔ 壳里手写 range 拼装）。
@@ -555,6 +557,8 @@ function SourcePanel(props: IDockviewPanelProps) {
     if (journalTimerRef.current) clearTimeout(journalTimerRef.current);
     journalTimerRef.current = setTimeout(journalSync, 800);
   }, [journalSync]);
+  // B77：files.autoSave 的计时账（ref 先立——臂在 saveDirtyNow 之后〔它要调那颗〕）。
+  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // tab 基名（初开＝path；改名 retarget 后跟 params.path——脏前缀按它重算）。
   const baseTitleRef = useRef<string>(baseOf(path));   // B56：tab label＝基名（全路径住 tooltip——VS Code tab 脸）
   /** tab 标题随脏态同步：脏＝`● ` 前缀（VS Code 同形），干净＝回基名。改名 retarget 后也走这颗
@@ -719,6 +723,18 @@ function SourcePanel(props: IDockviewPanelProps) {
     if (!ed || !model) return true;
     if (model.getVersionId() === savedVersionIdRef.current) return true;
     setSaveErr(null);
+    // B77：files.trimTrailingWhitespace——保存时修剪行尾空白（先修再取版本号/正文——修剪是**模型编辑**
+    //  〔可撤销、光标保、版本号真涨〕，⛔ 只改落盘串＝编辑器与磁盘两张脸）。
+    if (editorSettingsCurrent().trimTrailingWhitespace === true) {
+      const lines = trailingWhitespaceLines(model.getValue());
+      if (lines.length > 0) {
+        model.pushEditOperations([], lines.map((ln) => {
+          const body = model.getLineContent(ln).replace(/\r$/, '');
+          const trimmed = body.replace(/[ \t]+$/, '');
+          return { range: { startLineNumber: ln, startColumn: trimmed.length + 1, endLineNumber: ln, endColumn: body.length + 1 }, text: '' };
+        }), () => null);
+      }
+    }
     const content = ed.getValue();
     const versionAtSave = model.getVersionId();
     // R423：落盘前对账——盘上指纹≠基线＝外部改过，**先问再盖**（⛔ 静默覆盖）。
@@ -745,6 +761,8 @@ function SourcePanel(props: IDockviewPanelProps) {
       // B76：存成＝日记摘账（防抖计时一并收——「正常关闭不留残留」的存盘侧那半）。
       if (journalTimerRef.current) { clearTimeout(journalTimerRef.current); journalTimerRef.current = null; }
       { const jr = journalRootOf(); if (jr) clearJournalEntry(jr, path); }
+      // B77：存成＝自动保存计时收（⛔ 存完又起一拍自动存＝空转写同文）。
+      if (autoSaveTimerRef.current) { clearTimeout(autoSaveTimerRef.current); autoSaveTimerRef.current = null; }
       syncDirtyTitle();
       dirtyDecoRefreshRef.current?.();   // B68：存成＝干净了，装饰整颗清空（臂里自己判）
       if (receipt.snapshot === null) flashNote(t('已保存。'));
@@ -756,6 +774,22 @@ function SourcePanel(props: IDockviewPanelProps) {
       return false;
     }
   }, [path, flashNote, syncDirtyTitle, readDisk, doReloadFromDisk, reportDiskGone]);
+  // B77：files.autoSave＝afterDelay——内容动后 1s 静止即存（VS Code 同档节拍；脏不脏 saveDirtyNow
+  //  自己判〔干净＝no-op〕；写前冲突对账走既有链 ⛔ 自动保存绕过）。
+  const scheduleAutoSave = useCallback(() => {
+    if (editorSettingsCurrent().autoSave !== 'afterDelay') return;
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    autoSaveTimerRef.current = setTimeout(() => { void saveDirtyNow(); }, 1000);
+  }, [saveDirtyNow]);
+  // B77：files.autoSave＝onFocusChange——本格从活动退下那拍存（wasActive 账；脏不脏 saveDirtyNow 自己判）。
+  const wasActiveRef = useRef(false);
+  useEffect(() => subscribeFocus(() => {
+    const active = !!props.api.isActive;
+    if (wasActiveRef.current && !active && editorSettingsCurrent().autoSave === 'onFocusChange') {
+      void saveDirtyNow();
+    }
+    wasActiveRef.current = active;
+  }), [saveDirtyNow, props.api]);
   /** B68「保存覆盖磁盘」＝既有保存臂（⛔ 第二条写链）＋存成才换基准（存败基线不动——洗白＝编谎）。
    *  ⚠ 定义刻意在 saveDirtyNow 之后（const TDZ——引用提前＝渲染期 ReferenceError）。 */
   const saveOverDisk = useCallback((): void => {
@@ -816,11 +850,14 @@ function SourcePanel(props: IDockviewPanelProps) {
         // 不写明这颗＝整条红线腿在真机上安静地什么都没画（本仓那一族："接线全绿而屏幕上没有"）。
         renderValidationDecorations: 'on',
         automaticLayout: true,
-        fontFamily: "'Consolas', 'Cascadia Mono', 'JetBrains Mono', monospace",
         // B7b：建格铺全局视觉档——字号＝基准 14＋缩放差（⛔ 写死 14）；缩略图档缺席＝开（VS Code 缺省）。
-        fontSize: BASE_FONT_SIZE + readFontZoom(),
-        minimap: { enabled: readMinimapPref() ?? true },
-        lineHeight: 19,
+        // B77：设置族优先（editor.* 在场＝它，缺席＝档/壳缺省——设置是项目级显式）。
+        fontSize: editorSettingsCurrent().fontSize ?? (BASE_FONT_SIZE + readFontZoom()),
+        minimap: { enabled: editorSettingsCurrent().minimap ?? readMinimapPref() ?? true },
+        lineHeight: editorSettingsCurrent().lineHeight ?? 19,
+        fontFamily: editorSettingsCurrent().fontFamily?.trim() ? editorSettingsCurrent().fontFamily : "'Consolas', 'Cascadia Mono', 'JetBrains Mono', monospace",
+        // B77：自动换行设置档（⛔ 吃 Monaco 缺省——设置族/切换臂两套对表）。
+        wordWrap: editorSettingsCurrent().wordWrap ?? 'off',
         // B13：内核手感族**显式写死**（⛔ 吃 Monaco 缺省——版本升级改缺省＝手感悄悄漂移，钉在
         //   editorFeel.test）。全照 VS Code 缺省/手感：全行高亮（含行号槽＝'all'，Monaco 缺省
         //   只正文带）、彩色括号对＋括号对参考线、括号匹配、折叠（悬停出折钮）、选中词同文件
@@ -844,7 +881,8 @@ function SourcePanel(props: IDockviewPanelProps) {
         // B71：列选择模式铺档（缺省 false＝VS Code 缺省〔键盘列选 Ctrl+Shift+Alt+方向键按这颗闸〕）。
         columnSelection: readColumnSelectionPref() ?? false,
         // B47：显示空白字符铺档（缺省 false＝'selection'〔VS Code/Monaco 缺省〕；档真＝'all'）。
-        renderWhitespace: (readRenderWhitespacePref() ?? false) ? 'all' : 'selection',
+        // B77：editor.renderWhitespace 设置优先（同族对表）。
+        renderWhitespace: ((editorSettingsCurrent().renderWhitespace ?? readRenderWhitespacePref() ?? false) ? 'all' : 'selection'),
       });
       editorRef.current = ed;
       // B71：Ctrl+滚轮＝编辑器字体缩放（VS Code editor.mouseWheelZoom 手感）。⛔ 用 Monaco 那颗原生
@@ -869,11 +907,19 @@ function SourcePanel(props: IDockviewPanelProps) {
       const model0 = ed.getModel();
       const langOv = readLangOverride(path);
       if (model0 && langOv) monaco.editor.setModelLanguage(model0, langOv);
-      const tsPref = readTabSizePref();
+      // B77：tab/单位——设置族优先（editor.tabSize/insertSpaces 在场＝它），缺席＝记忆档。
+      const tsPref = editorSettingsCurrent().tabSize ?? readTabSizePref();
       if (model0 && tsPref !== null) model0.updateOptions({ tabSize: tsPref });
       // B21：单位缺省同点铺（tabSize 同族——档缺席＝Monaco 缺省〔空格〕原样，⛔ 写死第二份缺省）。
-      const isPref = readInsertSpacesPref();
+      const isPref = editorSettingsCurrent().insertSpaces ?? readInsertSpacesPref();
       if (model0 && isPref !== null) model0.updateOptions({ insertSpaces: isPref });
+      // B77：detectIndentation（缺省开〔VS Code 同〕——**没有**显式宽度（设置或记忆）才猜；
+      //  猜不出＝不动〔⛔ 拿猜的当真理乱动用户档〕）。
+      if (model0 && (editorSettingsCurrent().detectIndentation ?? true)
+        && editorSettingsCurrent().tabSize === undefined && tsPref === null) {
+        const guess = guessIndentation(model0.getValue());
+        if (guess) model0.updateOptions({ tabSize: guess.tabSize, insertSpaces: guess.insertSpaces });
+      }
       // 块⑤：工作台焦点台账注册（AIPanel 发话时现问「当前文件/选区」；关格注销在本 effect 的 cleanup）。
       // path 现读 pathRef（改名 retarget ⛔ 快照）；空选区（光标没框字）＝null——「打开着」与「框了一段」分得开。
       // B1：台账扩三臂——cursor/lineCount 现读（状态栏 Ln/Col＋Go to Line 范围提示），revealLine
@@ -958,6 +1004,9 @@ function SourcePanel(props: IDockviewPanelProps) {
             renderWhitespace: ed.getOption(monaco.editor.EditorOption.renderWhitespace) === 'all',
             // B71：列选择模式档现读（布尔 option 直读）。
             columnSelection: ed.getOption(monaco.editor.EditorOption.columnSelection),
+            // B77：行高/字体现读（标量 option 直读——设置族广播臂）。
+            lineHeight: ed.getOption(monaco.editor.EditorOption.lineHeight),
+            fontFamily: ed.getOption(monaco.editor.EditorOption.fontFamily),
           };
         },
         updateOptions: (o) => {
@@ -974,6 +1023,9 @@ function SourcePanel(props: IDockviewPanelProps) {
             ...(o.renderWhitespace !== undefined ? { renderWhitespace: o.renderWhitespace ? 'all' : 'selection' } : {}),
             // B71：布尔 option 直塞。
             ...(o.columnSelection !== undefined ? { columnSelection: o.columnSelection } : {}),
+            // B77：标量 option 直塞（行高/字体——设置族广播）。
+            ...(o.lineHeight !== undefined ? { lineHeight: o.lineHeight } : {}),
+            ...(o.fontFamily !== undefined ? { fontFamily: o.fontFamily } : {}),
           });
           notifyFocus();
         },
@@ -987,7 +1039,7 @@ function SourcePanel(props: IDockviewPanelProps) {
       savedVersionIdRef.current = model ? model.getVersionId() : null;
       // B76：恢复格＝基线不落（null ≠ 任何版本号＝恒脏——存盘那拍才落基线；restoreMark 消费即止）。
       if (restoreMarkRef.current) { savedVersionIdRef.current = null; restoreMarkRef.current = false; }
-      changeSub = ed.onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); bumpCursor(); scheduleJournalSync(); });   // B19：内容变＝模块清单变＝符号段同拍换；B76：同拍驱日记防抖
+      changeSub = ed.onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); bumpCursor(); scheduleJournalSync(); scheduleAutoSave(); });   // B19：内容变＝模块清单变＝符号段同拍换；B76：同拍驱日记防抖；B77：同拍驱自动保存防抖
       // B68：脏差异标记（gutter 色条＋行背景——当前 buffer ⇄ 磁盘版；LCS/装饰算子住 dirtyDiff 纯件）。
       //  刷新四拍：内容变（300ms 防抖）／保存成功／重载落盘（两臂尾调 ref）／外部变动拍（onFsTick——
       //  干净时整颗清空〔读盘在途存了＝赛回清空，不画旧账〕）。
@@ -1074,7 +1126,7 @@ function SourcePanel(props: IDockviewPanelProps) {
         ed.setPosition({ lineNumber: g.line, column: g.column });
       }
     });
-    return () => { live = false; changeSub?.dispose(); markSub?.dispose(); cursorSub?.dispose(); if (markTimer) clearTimeout(markTimer); decoSub?.dispose(); fsOffDeco?.(); wheelOff?.(); if (decoTimer) clearTimeout(decoTimer); dirtyDecoRefreshRef.current = null; clearConfigProblems(path); unregisterSourceEditor(props.api.id); ed?.dispose(); editorRef.current = null; if (journalTimerRef.current) { clearTimeout(journalTimerRef.current); journalTimerRef.current = null; } const jr = journalRootOf(); if (jr && pathRef.current) clearJournalEntry(jr, pathRef.current); };   // R417：tab 关掉＝那颗的告警行随之下架（没在账上＝no-op）；B76：格关＝日记摘账（缓冲已随格没了——暴毙不走这条路，日记留得住）
+    return () => { live = false; changeSub?.dispose(); markSub?.dispose(); cursorSub?.dispose(); if (markTimer) clearTimeout(markTimer); decoSub?.dispose(); fsOffDeco?.(); wheelOff?.(); if (decoTimer) clearTimeout(decoTimer); dirtyDecoRefreshRef.current = null; clearConfigProblems(path); unregisterSourceEditor(props.api.id); ed?.dispose(); editorRef.current = null; if (journalTimerRef.current) { clearTimeout(journalTimerRef.current); journalTimerRef.current = null; } if (autoSaveTimerRef.current) { clearTimeout(autoSaveTimerRef.current); autoSaveTimerRef.current = null; } const jr = journalRootOf(); if (jr && pathRef.current) clearJournalEntry(jr, pathRef.current); };   // R417：tab 关掉＝那颗的告警行随之下架（没在账上＝no-op）；B76：格关＝日记摘账（缓冲已随格没了——暴毙不走这条路，日记留得住）
     // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [body]：path 刻意不进 deps（改名 retarget ⛔ 重挂编辑器，why 见上）
   }, [body, syncDirtyTitle]);
   // R384：问题行点击→跳源码行——params.line 一变就 reveal（编辑器没建好＝挂起，建格那刻兑现）。
@@ -1627,6 +1679,34 @@ export default function IdeShell() {
     }, HEARTBEAT_MS + 1000);
     return () => clearTimeout(timer);
   }, [status?.projectRoot]);
+  // B77：设置族装载（boot 读档 → 外部改动跟拍重读〔fsTick 无负载，重读一颗小档；幂等闸挡自家回声〕）。
+  useEffect(() => {
+    const root = status?.projectRoot ?? '';
+    if (!root) return;
+    let live = true;
+    const load = () => {
+      bridgeReadAnyText('.vscode/settings.json')
+        .then((r) => { if (live) setEditorSettingsCurrent(readEditorSettings(r.content)); })
+        .catch(() => { if (live) setEditorSettingsCurrent({}); });   // 档不在/读不出＝空档照实缺省
+    };
+    load();
+    const off = onFsTick(load);
+    return () => { live = false; off(); };
+  }, [status?.projectRoot]);
+  // B77：生效广播（设置档变 → 在场的才广播〔undefined＝没写＝不动现有档/缺省〕——「改完立刻能看到
+  //  行为变化」的正主；视觉族全格广播、模型族全模型广播，建格铺档走 editorSettingsCurrent 现读）。
+  useEffect(() => subscribeEditorSettings((shape) => {
+    const o: Partial<EditorOptions> = {};
+    if (shape.fontSize !== undefined) o.fontSize = shape.fontSize;
+    if (shape.lineHeight !== undefined) o.lineHeight = shape.lineHeight;
+    if (shape.fontFamily !== undefined && shape.fontFamily.trim()) o.fontFamily = shape.fontFamily;
+    if (shape.minimap !== undefined) o.minimap = shape.minimap;
+    if (shape.wordWrap !== undefined) o.wordWrap = shape.wordWrap;
+    if (shape.renderWhitespace !== undefined) o.renderWhitespace = shape.renderWhitespace;
+    if (Object.keys(o).length > 0) updateAllEditorOptions(o);
+    if (shape.tabSize !== undefined) updateAllModelOptions({ tabSize: shape.tabSize });
+    if (shape.insertSpaces !== undefined) updateAllModelOptions({ insertSpaces: shape.insertSpaces });
+  }), []);
   // B76：alive 心跳＋正常关闭摘账（暴毙＝没机会摘＝下次 boot 被点名；心跳保多窗不互相误报）。
   useEffect(() => {
     markAlive(Date.now());

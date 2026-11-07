@@ -83,7 +83,7 @@ describe('B6a ④：壳接线源码钉', () => {
     expect(shell, '折叠全部四键（大纲同收放——VS Code collapse all 同款）')
       .toContain("setSecOpen(allOpen ? { u: false, src: false, doc: false, ol: false } : { u: true, src: true, doc: true, ol: true });");
     expect(shell, '本体条件渲染').toContain('{secOpen.ol && <OutlineView />}');
-    expect(shell, '内容变同枪刷新拍（⛔ 第二处内容订阅；B76 同枪驱日记防抖）').toContain('changeSub = ed.onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); bumpCursor(); scheduleJournalSync(); });   // B19：内容变＝模块清单变＝符号段同拍换');
+    expect(shell, '内容变同枪刷新拍（⛔ 第二处内容订阅；B76 同枪驱日记防抖；B77 同枪驱自动保存防抖）').toContain('changeSub = ed.onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); bumpCursor(); scheduleJournalSync(); scheduleAutoSave(); });   // B19：内容变＝模块清单变＝符号段同拍换');
     expect(shell, 'text 臂现读').toContain('text: () => ed?.getModel()?.getValue() ?? null,');
     expect(shell, 'version 臂现读').toContain('version: () => ed?.getModel()?.getVersionId() ?? null,');
     const ov = readFile('src/app/OutlineView.tsx');

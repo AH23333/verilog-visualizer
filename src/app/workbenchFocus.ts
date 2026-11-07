@@ -87,8 +87,9 @@ export interface SourceEditorEntry {
 /** B7b：渲染选项（Monaco EditorOption 的壳侧窄化形——只收本族消费的三颗；wordWrap 扁平化成 on/off
  *  （wordWrapColumn/bounded 本壳不设——flatten 的 why 见 SourcePanel 注册处注）。
  *  B13：再收两颗全局视觉档——indentGuides（缩进参考线）／stickyScroll（黏着滚动）。
- *  B71：再收一颗——columnSelection（列选择模式）。 */
-export interface EditorOptions { wordWrap: 'on' | 'off'; minimap: boolean; fontSize: number; indentGuides: boolean; stickyScroll: boolean; renderWhitespace: boolean; columnSelection: boolean }
+ *  B71：再收一颗——columnSelection（列选择模式）。
+ *  B77：再收两颗——lineHeight（行高）／fontFamily（字体）〔editorSettings 设置族〕。 */
+export interface EditorOptions { wordWrap: 'on' | 'off'; minimap: boolean; fontSize: number; indentGuides: boolean; stickyScroll: boolean; renderWhitespace: boolean; columnSelection: boolean; lineHeight: number; fontFamily: string }
 
 /** 台账：dockview 面板 id → 编辑器（⛔ path 当键——改名后 id 照旧 path 换，见头注）。 */
 const editors = new Map<string, SourceEditorEntry>();
@@ -283,6 +284,19 @@ export function updateAllEditorOptions(o: Partial<EditorOptions>): number {
   let n = 0;
   for (const ed of editors.values()) {
     if (ed.updateOptions) { ed.updateOptions(o); n += 1; }
+  }
+  return n;
+}
+
+/** B77：改**所有**注册源码格的**模型**选项（tabSize/insertSpaces——editorSettings 设置族广播；
+ *  回执＝真改了几颗〔臂缺席的那颗照实跳过〕）。 */
+export function updateAllModelOptions(o: { tabSize?: number; insertSpaces?: boolean }): number {
+  let n = 0;
+  for (const ed of editors.values()) {
+    let hit = false;
+    if (o.tabSize !== undefined && ed.setTabSize) { ed.setTabSize(o.tabSize); hit = true; }
+    if (o.insertSpaces !== undefined && ed.setInsertSpaces) { ed.setInsertSpaces(o.insertSpaces); hit = true; }
+    if (hit) n += 1;
   }
   return n;
 }
