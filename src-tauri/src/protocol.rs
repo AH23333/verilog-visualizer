@@ -1863,6 +1863,8 @@ fn export_display_name(root: &Path, target: &Path) -> String {
 }
 
 /// R320／#193：成功支本体（真写盘＋回落点名清单）——AppHandle 壳溶解，推送交 `push("siblings")`。
+/// 2026-11-07 差分台真差修：写出的 `.djs` 落点父目录 `ensure_dir_meta`（**「目录有部件就有表」**——
+/// 与 fs.import 同族先例一致；旧形只写档不落表，扩展壳 ensureDirsMeta 照落＝两壳两张盘）。
 pub(crate) fn copy_to_sandbox_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
     let mut written = Vec::new();
     // R291：写那一圈是一颗一颗走的——第 N 颗撞上盘满／只读／被占用时，前 N-1 颗**已经**在用户的
@@ -1884,6 +1886,16 @@ pub(crate) fn copy_to_sandbox_at(root: &Path, push: &dyn Fn(&str), args: Value) 
             .map_err(|e| errf("HANDLER_ERROR", crate::partial_write::with_sentence(
                 format!("写入沙盒失败: {e}"), requested, &written)))?;
         written.push(final_name.clone());
+    }
+    // 目录有部件就有表（缺席才建，⛔ 碰已有——与 fs.import 的 meta_dirs 同一颗判据、同一下落顺序）
+    let mut meta_dirs: Vec<String> = written.iter()
+        .filter(|n| n.to_lowercase().ends_with(".djs"))
+        .map(|n| dir_rel_of(n))
+        .collect();
+    meta_dirs.sort();
+    meta_dirs.dedup();
+    for d in meta_dirs {
+        ensure_dir_meta(root, &d)?;
     }
     push("siblings");       // 编译产出的新部件落盘 ⇒ 活画布的部件清单当场跟上了
     Ok(json!(written))
@@ -9411,6 +9423,33 @@ mod write_tests {
 #[cfg(test)]
 mod file_op_tests {
     use super::*;
+
+    /// 差分台真差修（2026-11-07）：`copy_to_sandbox_at` 写出的 `.djs` 落点父目录**缺席才建表**
+    /// （「目录有部件就有表」——扩展壳 ensureDirsMeta 同一颗判据；fs.import 同族先例）。
+    /// ⚠ 表路径一律走 `meta_path`（字面量唯一主人闸在数）；反向自证：摘掉那三行 meta_dirs 机械＝本格红。
+    #[test]
+    fn copy_to_sandbox_ensures_the_landing_dirs_table() {
+        let root = tmp("c2smeta");
+        // 已有表（手编内容珍贵）：子目录部件落进来时一颗不碰
+        fs::create_dir_all(root.join("tb")).unwrap();
+        fs::write(root.join(meta_path("tb")), r#"{"bindings":{"keep.djs::i":"x.djs"},"roles":{"keep.djs":"part"}}"#).unwrap();
+        let out = copy_to_sandbox_at(&root, &|_| {}, json!({ "files": [
+            { "name": "tb/copy1", "content": "{\"cells\":[]}" },
+            { "name": "deep/nested/copy2", "content": "{\"cells\":[]}" },
+            { "name": "deep/nested/copy3", "content": "{\"cells\":[]}" }
+        ] })).expect("拷沙盒照成");
+        let written = out.as_array().unwrap();
+        assert_eq!(written.len(), 3, "{out}");
+        // ① tb/ 已有表：原内容一字不动（缺席才建，⛔ 覆盖手编）
+        let keep: Value = serde_json::from_str(&fs::read_to_string(root.join(meta_path("tb"))).unwrap()).unwrap();
+        assert_eq!(keep["bindings"]["keep.djs::i"], json!("x.djs"), "已有表被顶: {keep}");
+        assert_eq!(keep["roles"]["keep.djs"], json!("part"), "roles 段被抹: {keep}");
+        // ② deep/nested/ 缺席：建新表＝最小形状 {circuits:[],bindings:{}}（同层两颗＝建一张）
+        let made: Value = serde_json::from_str(&fs::read_to_string(root.join(meta_path("deep/nested"))).unwrap())
+            .expect("deep/nested 落了 .djs 而父层没表＝「目录有部件就有表」破");
+        assert_eq!(made, json!({ "circuits": [], "bindings": {} }), "新表形状＝ensure_dir_meta 同一份: {made}");
+        let _ = fs::remove_dir_all(&root);
+    }
 
     fn tmp(tag: &str) -> PathBuf {
         let p = std::env::temp_dir().join(format!("vv-fop-{tag}-{}-{}", std::process::id(), crate::audit::trace_id()));
