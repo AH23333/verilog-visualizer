@@ -399,6 +399,14 @@ export function bridgeTermClose(id: number): Promise<{ closed: number }> {
 export function bridgeTermList(): Promise<{ sessions: TermSessionRow[] }> {
   return rpc<{ sessions: TermSessionRow[] }>('termControl', { op: 'list' });
 }
+
+/** `clipboardReadText` 回包（命名 interface——泛型实参⛔ 带分号会被「前端调用表」那把尺截断，先例＝SourceBody 注）。 */
+export interface ClipboardTextReceipt { text: string }
+/** 读宿主席剪贴板文本（与 termControl 同线直调；宿主只认 CF_UNICODETEXT——逐字回，编码判据在宿主，
+ *  剪贴板无文本文本＝空串，⛔ 前端自己编内容）。 */
+export function bridgeClipboardReadText(): Promise<ClipboardTextReceipt> {
+  return rpc<ClipboardTextReceipt>('clipboardReadText', {});
+}
 /**
  * R367／#202：`?src=` 的免 URL 覆盖。画布/文档要嵌进 dockview 工作台——嵌进子面板的窗
  * 改不了自己的 location.search ⇒ 编译目标由宿主塞进内存这颗覆盖值交，URL 正则只兜
