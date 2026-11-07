@@ -591,6 +591,16 @@
 }
 .vv-source-act:hover { background: var(--ide-list-hover); }
 .vv-source-act .codicon { font-size: 14px; flex: none; }
+/* ── B68：脏差异标记（gutter 色条＋行背景——VS Code dirty diff 色族）＋差异视图宿主/动作条 ── */
+.vv-dd-gutter-add { border-left: 2px solid var(--vscode-gitDecoration-addedResourceForeground, #81b88b); }
+.vv-dd-gutter-change { border-left: 2px solid var(--vscode-gitDecoration-modifiedResourceForeground, #e2c08d); }
+.vv-dd-gutter-delete { border-left: 2px solid var(--vscode-gitDecoration-deletedResourceForeground, #c74e39); }
+.vv-dd-line-add { background: rgba(129, 184, 139, .08); }
+.vv-dd-line-change { background: rgba(226, 192, 141, .08); }
+.vv-dd-line-del-anchor { border-bottom: 1px dashed rgba(199, 78, 57, .5); }
+.vv-diff-host { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.vv-diff-bar { display: flex; align-items: center; gap: 6px; padding: 2px 6px; border-bottom: 1px solid var(--ide-border, #333); }
+.vv-diff-bar-gap { flex: 1; }
 
 /* R367／#202：面板宿主容器（画布/文档格共用）——contain: layout 把面板内的布局/重排圈在盒内，
    且让 fixed 悬浮件（画布的 AI 浮钮等）的包含块锚回面板盒（⛔ 锚到窗口＝浮出壳外）；

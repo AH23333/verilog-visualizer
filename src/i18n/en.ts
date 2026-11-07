@@ -1138,6 +1138,14 @@ export const EN: Record<string, string> = {
   '{n} 处': '{n} found',
   '↑↓ 选择 · Enter 跳转 · Esc 关闭': '↑↓ select · Enter jump · Esc close',
 
+  // ===== UI 拉齐批 B68：编辑器内对比视图（buffer ⇄ 磁盘版——⛔ 依赖 git） =====
+  '查看与磁盘差异': 'View changes vs disk',
+  '返回编辑': 'Back to editor',
+  '放弃改动恢复磁盘版': 'Discard changes and restore disk version',
+  '保存覆盖磁盘': 'Save over disk',
+  '刷新基准': 'Refresh baseline',
+  '{name} 已放弃编辑器里的改动，恢复磁盘版。': '{name}: editor changes discarded; restored the disk version.',
+
   // ===== UI 拉齐批 B62：输出多通道 =====
   '编译': 'Compile',
   'Agent': 'Agent',

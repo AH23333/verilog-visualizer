@@ -89,6 +89,8 @@ import RenameReview from './RenameReview';
 // UI 拉齐批 B66：Peek 浮层（会话/采集/跳卡住 peekView.ts——⛔ 壳里再写判据；脸住 PeekOverlay.tsx）。
 import { openPeekAtCursor } from './peekView';
 import PeekOverlay from './PeekOverlay';
+// UI 拉齐批 B68：编辑器内「buffer ⇄ 磁盘版」对照（LCS 行差/装饰算子住 dirtyDiff.ts——⛔ 壳里再写第二份）。
+import { lineDiff, decorationsFromDiff } from './dirtyDiff';
 // UI 拉齐批 B42：签名帮助的 ANSI 头解析/例化上下文/提示形算子（⛔ 壳里手写回扫）。
 import { instContextBefore, portsOfModuleDecl, signatureShapeFor } from './signatureHelp';
 // 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
@@ -511,6 +513,18 @@ function SourcePanel(props: IDockviewPanelProps) {
   const askOpenRef = useRef(false);
   const recheckRef = useRef(false);
   const lastCheckAtRef = useRef(0);
+  // B68：脏差异标记的 Monaco 装饰 id 账＋刷新臂（臂在编辑器挂载 effect 里铸〔monaco 在手〕——
+  //  保存/重载两臂尾调它）；差异视图的基准文/编辑器/原 model 账（diffOpen 开合驱动）。
+  const dirtyDecoRef = useRef<string[]>([]);
+  const dirtyDecoRefreshRef = useRef<(() => void) | null>(null);
+  const [diffOpen, setDiffOpen] = useState(false);
+  const [diffBase, setDiffBaseState] = useState<string | null>(null);
+  const diffBaseRef = useRef<string | null>(null);
+  const diffHostRef = useRef<HTMLDivElement>(null);
+  const diffEdRef = useRef<import('monaco-editor/editor/editor.api.js').editor.IDiffEditor | null>(null);
+  const diffOrigRef = useRef<import('monaco-editor/editor/editor.api.js').editor.ITextModel | null>(null);
+  /** B68：基准档双写（state 驱渲染＋ref 喂挂载 effect 〔⛔ 闭包旧值〕）。 */
+  const setDiffBase = (v: string | null): void => { diffBaseRef.current = v; setDiffBaseState(v); };
   // R423：重载整写时压脏重算（setValue 会 bump 版本号——⛔ 中途闪一枪 ●）。
   const suppressDirtySyncRef = useRef(false);
   // tab 基名（初开＝path；改名 retarget 后跟 params.path——脏前缀按它重算）。
@@ -565,12 +579,70 @@ function SourcePanel(props: IDockviewPanelProps) {
       savedVersionIdRef.current = model.getVersionId();
       baselineFpRef.current = fingerprint(disk);
       syncDirtyTitle();
+      dirtyDecoRefreshRef.current?.();   // B68：重载落盘＝干净了，装饰整颗清空（臂里自己判）
       ed.restoreViewState(view);
       flashNote(noteText);
     } catch (e) {
       reportDiskGone(e);
     }
   }, [readDisk, syncDirtyTitle, flashNote, reportDiskGone]);
+  // ── B68：编辑器内对比视图（buffer ⇄ 磁盘版——⛔ 依赖 git；差异视图＝Monaco DiffEditor，
+  //  original＝磁盘版只读、modified＝**活 model**〔同一份 buffer，两边编辑同源——diff 里改＝主编辑器改〕）──
+  /** 基准现读盘（进 diff/两臂动作后共用——⛔ 两处各读一遍）。 */
+  const refreshDiffBase = useCallback(async (): Promise<string | null> => {
+    try { const disk = await readDisk(); setDiffBase(disk); return disk; }
+    catch (e) { reportDiskGone(e); return null; }
+  }, [readDisk, reportDiskGone]);
+  /** 开＝现读基准进 diff；关＝回编辑（主编辑器原样没动过——它只是 display:none 〔state/光标全保〕）。 */
+  const toggleDiff = useCallback((): void => {
+    if (diffOpen) {
+      setDiffOpen(false);
+      dirtyDecoRefreshRef.current?.();   // diff 里可能改过——回来重画 gutter
+      return;
+    }
+    void refreshDiffBase().then((d) => { if (d !== null) setDiffOpen(true); });
+  }, [diffOpen, refreshDiffBase]);
+  /** 「放弃我的改动恢复磁盘版」＝既有重载主人（⛔ 第二条写链）＋基准跟上。 */
+  const revertFromDisk = useCallback((): void => {
+    void doReloadFromDisk(t('{name} 已放弃编辑器里的改动，恢复磁盘版。', { name: baseOf(path) })).then(() => void refreshDiffBase());
+  }, [doReloadFromDisk, refreshDiffBase, path]);
+  // DiffEditor 生命周期（开合驱动——原 model 随基准建一次；基准后换＝另一颗 effect 就地刷值）。
+  useEffect(() => {
+    if (!diffOpen) return;
+    const base = diffBaseRef.current;
+    const host = diffHostRef.current;
+    const liveModel = editorRef.current?.getModel();
+    if (base === null || !host || !liveModel) return;
+    let dead = false;
+    void loadMonaco().then((monaco) => {
+      const host2 = diffHostRef.current;
+      if (dead || !host2) return;
+      const orig = monaco.editor.createModel(base, liveModel.getLanguageId());
+      const de = monaco.editor.createDiffEditor(host2, {
+        originalEditable: false,               // 磁盘侧只读（⛔ 改出「磁盘没长这样」的假基准）
+        automaticLayout: true,
+        renderSideBySide: true,
+        fontFamily: "'Consolas', 'Cascadia Mono', 'JetBrains Mono', monospace",
+        fontSize: BASE_FONT_SIZE + readFontZoom(),   // 与主编辑器同一颗缩放账（B7b 同尺）
+      });
+      de.setModel({ original: orig, modified: liveModel });
+      diffOrigRef.current = orig;
+      diffEdRef.current = de;
+    });
+    return () => {
+      dead = true;
+      diffEdRef.current?.dispose();
+      diffEdRef.current = null;
+      diffOrigRef.current?.dispose();   // 原 model＝本视图的料可弃；活 model ⛔ 跟着销毁（那是主编辑器的命根）
+      diffOrigRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [diffOpen]：基准首读 diffBaseRef（⛔ state 进 deps＝换基准整挂）
+  }, [diffOpen]);
+  // 基准换了而 diff 开着＝原样刷新 original（⛔ 重挂编辑器丢滚动/光标）。
+  useEffect(() => {
+    if (!diffOpen || diffBase === null) return;
+    diffOrigRef.current?.setValue(diffBase);
+  }, [diffOpen, diffBase]);
   useEffect(() => {
     if (!path) return;
     // R370 改名联动：编辑器活着＝IdeShell 的 rename retarget（updateParameters 换 params.path）——
@@ -635,6 +707,7 @@ function SourcePanel(props: IDockviewPanelProps) {
       savedVersionIdRef.current = versionAtSave;
       baselineFpRef.current = fingerprint(content);   // R423：基线＝刚写的内容（watcher 自家回声拍＝同指纹＝none，⛔ 自家写盘误报）
       syncDirtyTitle();
+      dirtyDecoRefreshRef.current?.();   // B68：存成＝干净了，装饰整颗清空（臂里自己判）
       if (receipt.snapshot === null) flashNote(t('已保存。'));
       else flashNote(t('已保存（留档第 {n} 版）。', { n: receipt.snapshot }));
       return true;
@@ -644,6 +717,11 @@ function SourcePanel(props: IDockviewPanelProps) {
       return false;
     }
   }, [path, flashNote, syncDirtyTitle, readDisk, doReloadFromDisk, reportDiskGone]);
+  /** B68「保存覆盖磁盘」＝既有保存臂（⛔ 第二条写链）＋存成才换基准（存败基线不动——洗白＝编谎）。
+   *  ⚠ 定义刻意在 saveDirtyNow 之后（const TDZ——引用提前＝渲染期 ReferenceError）。 */
+  const saveOverDisk = useCallback((): void => {
+    void saveDirtyNow().then((ok) => { if (ok) void refreshDiffBase(); });
+  }, [saveDirtyNow, refreshDiffBase]);
   // R370：Ctrl+S 存盘（window keydown，照 CanvasApp Ctrl+F 的挂法）。两层让路：
   //  ① 普通输入面（对话框 input/下拉）焦点时这枪不归编辑器——⛔ 双层 preventDefault 炸输入；
   //    Monaco 的输入面本身也是 <textarea>（IME inputarea）——认 .monaco-editor 放行（编辑器里的
@@ -674,6 +752,9 @@ function SourcePanel(props: IDockviewPanelProps) {
     let markSub: { dispose(): void } | null = null;      // R415：配置档那条红线的重算订阅
     let cursorSub: { dispose(): void } | null = null;    // B1：光标→状态栏 Ln/Col 刷新拍
     let markTimer: ReturnType<typeof setTimeout> | null = null;
+    let decoTimer: ReturnType<typeof setTimeout> | null = null;   // B68：脏差异防抖计时
+    let decoSub: { dispose(): void } | null = null;               // B68：脏差异内容订阅
+    let fsOffDeco: (() => void) | null = null;                    // B68：脏差异外部变动拍退订
     void loadMonaco().then((monaco) => {
       const host = hostRef.current;
       if (!live || !host) return;
@@ -825,6 +906,43 @@ function SourcePanel(props: IDockviewPanelProps) {
       const model = ed.getModel();
       savedVersionIdRef.current = model ? model.getVersionId() : null;
       changeSub = ed.onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); bumpCursor(); });   // B19：内容变＝模块清单变＝符号段同拍换
+      // B68：脏差异标记（gutter 色条＋行背景——当前 buffer ⇄ 磁盘版；LCS/装饰算子住 dirtyDiff 纯件）。
+      //  刷新四拍：内容变（300ms 防抖）／保存成功／重载落盘（两臂尾调 ref）／外部变动拍（onFsTick——
+      //  干净时整颗清空〔读盘在途存了＝赛回清空，不画旧账〕）。
+      const refreshDirtyDeco = (): void => {
+        const m2 = edCreated.getModel();
+        if (!m2) return;
+        if (m2.getVersionId() === savedVersionIdRef.current) {
+          dirtyDecoRef.current = edCreated.deltaDecorations(dirtyDecoRef.current, []);
+          return;
+        }
+        void readDisk().then((disk) => {
+          const m3 = edCreated.getModel();
+          if (!live || !m3) return;
+          if (m3.getVersionId() === savedVersionIdRef.current) {
+            dirtyDecoRef.current = edCreated.deltaDecorations(dirtyDecoRef.current, []);
+            return;
+          }
+          const decos = decorationsFromDiff(lineDiff(disk, m3.getValue()), m3.getLineCount()).map((d) => ({
+            range: new monaco.Range(d.line, 1, d.line, 1),
+            options: {
+              isWholeLine: true,
+              linesDecorationsClassName: `vv-dd-gutter-${d.kind}`,
+              className: d.kind === 'delete' ? 'vv-dd-line-del-anchor' : `vv-dd-line-${d.kind}`,
+            },
+          }));
+          dirtyDecoRef.current = edCreated.deltaDecorations(dirtyDecoRef.current, decos);
+        }).catch(() => { /* 读不出＝上批原样（外部改动链已照实报） */ });
+      };
+      dirtyDecoRefreshRef.current = refreshDirtyDeco;
+      decoSub = edCreated.onDidChangeModelContent(() => {
+        if (decoTimer) clearTimeout(decoTimer);
+        decoTimer = setTimeout(refreshDirtyDeco, 300);
+      });
+      fsOffDeco = onFsTick(() => {
+        const m4 = edCreated.getModel();
+        if (m4 && m4.getVersionId() !== savedVersionIdRef.current) dirtyDecoRefreshRef.current?.();
+      });
       syncDirtyTitle();
       // R415／W4 前半→R416 扩全：四颗配置档（`.vv` 三名＋任意目录的层表 `.verilogviz.json`）一开格
       // 就画线，之后每敲 600ms 折一次——⛔ 每键一枪，也⛔ 等用户按保存才发现"我改的这句不会生效"。
@@ -874,7 +992,7 @@ function SourcePanel(props: IDockviewPanelProps) {
         ed.setPosition({ lineNumber: g.line, column: g.column });
       }
     });
-    return () => { live = false; changeSub?.dispose(); markSub?.dispose(); cursorSub?.dispose(); if (markTimer) clearTimeout(markTimer); clearConfigProblems(path); unregisterSourceEditor(props.api.id); ed?.dispose(); editorRef.current = null; };   // R417：tab 关掉＝那颗的告警行随之下架（没在账上＝no-op）
+    return () => { live = false; changeSub?.dispose(); markSub?.dispose(); cursorSub?.dispose(); if (markTimer) clearTimeout(markTimer); decoSub?.dispose(); fsOffDeco?.(); if (decoTimer) clearTimeout(decoTimer); dirtyDecoRefreshRef.current = null; clearConfigProblems(path); unregisterSourceEditor(props.api.id); ed?.dispose(); editorRef.current = null; };   // R417：tab 关掉＝那颗的告警行随之下架（没在账上＝no-op）
     // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [body]：path 刻意不进 deps（改名 retarget ⛔ 重挂编辑器，why 见上）
   }, [body, syncDirtyTitle]);
   // R384：问题行点击→跳源码行——params.line 一变就 reveal（编辑器没建好＝挂起，建格那刻兑现）。
@@ -975,6 +1093,13 @@ function SourcePanel(props: IDockviewPanelProps) {
     obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ide-theme'] });
     return () => obs.disconnect();
   }, []);
+  // B68：渲染期脏读数（bumpCursor 拍重渲染——⛔ React state 第二颗真源〔版本号才是真账〕）。
+  const isDirtyNow = (() => {
+    const m = editorRef.current?.getModel();
+    return m ? m.getVersionId() !== savedVersionIdRef.current : false;
+  })();
+  // R415 只读域界读数（diff 动作条与只读横幅共用——⛔ 第三处调用点〔钉数着两颗〕）。
+  const roDoc = isReadonlyConfigDoc(path);
   return (
     <div className="vv-source-pane">
       {/* B6b：面包屑（VS Code 编辑器顶的路径段条）——本体住 Breadcrumbs.tsx；path 随改名
@@ -1016,9 +1141,41 @@ function SourcePanel(props: IDockviewPanelProps) {
         }}>
           <span className="codicon codicon-circuit-board" />{t('编译并查看电路')}
         </button>
+        {/* B68：差异钮（脏或 diff 开着才画——干净时 buffer≡磁盘，差异视图没东西可看〔⛔ 空脸装饰〕）。 */}
+        {(isDirtyNow || diffOpen) && (
+          <button className="vv-source-act" data-workbench-source-diff title={diffOpen ? t('返回编辑') : t('查看与磁盘差异')}
+            aria-label={diffOpen ? t('返回编辑') : t('查看与磁盘差异')} aria-pressed={diffOpen}
+            onClick={toggleDiff}>
+            <span className="codicon codicon-diff" />
+          </button>
+        )}
         {/* R370：存盘回执 transient（6s 自退——DocApp flashNote 同形）。 */}
         {note && <span data-workbench-source-note>{note}</span>}
       </div>
+      {/* B68：差异动作条（diff 开着才画）——两臂走既有重载/保存主人（⛔ 第二条写链）；
+          只读档 ⛔ 摆写动作（写侧闸挡着，摆了也是拒单〔R415 同族诚实脸〕）。 */}
+      {diffOpen && (
+        <div className="vv-diff-bar" data-workbench-diff-bar>
+          <button type="button" className="vv-source-act" data-workbench-diff-back onClick={toggleDiff}>
+            <span className="codicon codicon-arrow-left" />{t('返回编辑')}
+          </button>
+          <span className="vv-diff-bar-gap" />
+          {!roDoc && (
+            <>
+              <button type="button" className="vv-source-act" data-workbench-diff-revert onClick={revertFromDisk}>
+                <span className="codicon codicon-discard" />{t('放弃改动恢复磁盘版')}
+              </button>
+              <button type="button" className="vv-source-act" data-workbench-diff-save onClick={saveOverDisk}>
+                <span className="codicon codicon-save" />{t('保存覆盖磁盘')}
+              </button>
+            </>
+          )}
+          <button type="button" className="vv-source-act" data-workbench-diff-refresh title={t('刷新基准')} aria-label={t('刷新基准')}
+            onClick={() => void refreshDiffBase()}>
+            <span className="codicon codicon-refresh" />
+          </button>
+        </div>
+      )}
       {/* R370：保存失败错误脸（住到存成——基线与 tab 前缀同进退，⛔ 洗白）。 */}
       {saveErr && <p className="ide-op-error" data-workbench-source-save-error>{t('没能保存（编辑器里这份还没落盘）：')}{saveErr}</p>}
       {/* R415：读数腿炸了＝画不出红线，明说这一格（⛔ 把"我读不到"演成"你没有错"） */}
@@ -1028,14 +1185,17 @@ function SourcePanel(props: IDockviewPanelProps) {
       {/* R415：`.vv` 族三名在本壳只读（写侧那颗跳目录闸为的是同一棵树里的审计账与授权档——
           R416 声明档并入），先把这件事说明白再让人去按 Ctrl+S——指的那条路是树上已经有的那颗钮，
           ⛔ 编一条新机制。层表⛔ 在这（可编辑——"保存前校验"正主）。 */}
-      {isReadonlyConfigDoc(path) && <p className="d" data-workbench-source-config-readonly>{t('这颗档在桌面壳里只读：写那一侧的闸保护同一棵树里的审计账与授权档。红线照样画；要改就右键这颗→「在文件管理器里显示」。')}</p>}
-      <div className="vv-source" data-workbench-source ref={hostRef}>
+      {roDoc && <p className="d" data-workbench-source-config-readonly>{t('这颗档在桌面壳里只读：写那一侧的闸保护同一棵树里的审计账与授权档。红线照样画；要改就右键这颗→「在文件管理器里显示」。')}</p>}
+      <div className="vv-source" data-workbench-source ref={hostRef} style={diffOpen ? { display: 'none' } : undefined}>
         {err
           ? <p className="d" data-workbench-source-error>{openErrMsg(err)}</p>
           : body === null
             ? <p className="d">{t('读取中…')}</p>
             : null}
       </div>
+      {/* B68：差异宿主（diff 开着才挂——主编辑器 display:none 保住〔state/光标不丢〕；DiffEditor
+          生命周期的进出走上面 effect）。 */}
+      {diffOpen && <div className="vv-diff-host" data-workbench-diff-host ref={diffHostRef} />}
       {/* B66：Peek 浮层（按 originId 认领——锚点是 pane 坐标系，挂错格＝错位到别的分栏）。 */}
       <PeekOverlay panelId={props.api.id} />
     </div>
