@@ -1,4 +1,4 @@
-/**
+﻿/**
  * R421 测试面补齐：explorer 层级树合成器（src/app/explorerTree.ts）的纯逻辑单测。
  * 此前该文件只有 ideShell.test.ts ⑧ 的源码文本断言＋一颗 import 冒烟——建树防御
  * （`..` 整条跳过・文件/目录同名冲突先到者得・`__proto__` 段名安全）从未被行为级钉住，
@@ -7,12 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  buildExplorerTree, compareExplorerNodes,
-  relOfUnifiedLeaf, relOfUnifiedDir, relOfUnifiedId,
-  dragTargetPath, isDescendantTarget,
-  type ExplorerNode,
-} from '../../src/app/explorerTree';
+import { relOfUnifiedLeaf, relOfUnifiedDir, relOfUnifiedId, dragTargetPath, isDescendantTarget } from '../../src/app/explorerTree';
 
 const REPO = join(__dirname, '..', '..');
 
@@ -32,93 +27,6 @@ describe('统一树三族 id → 根相对路径（R387 契约）', () => {
     expect(relOfUnifiedId('dir:src:sub')).toBeNull();
     expect(relOfUnifiedId('')).toBeNull();
     expect(relOfUnifiedId('u')).toBeNull();   // 差一颗冒号就不是叶子族
-  });
-});
-
-describe('同层排序 comparator（VS Code explorer 缺省形）', () => {
-  const dir = (name: string): ExplorerNode => ({ id: `dir:src:${name}`, name, children: [] });
-  const leaf = (name: string): ExplorerNode => ({ id: `src:${name}`, name });
-
-  it('③文件夹优先——判据＝children 数组在场', () => {
-    expect(compareExplorerNodes(dir('z'), leaf('a'))).toBeLessThan(0);
-    expect(compareExplorerNodes(leaf('a'), dir('z'))).toBeGreaterThan(0);
-  });
-
-  it('④同组内大小写不敏感字母序；全等＝0', () => {
-    expect(compareExplorerNodes(leaf('Beta'), leaf('alpha'))).toBeGreaterThan(0);
-    expect(compareExplorerNodes(dir('Doc'), dir('api'))).toBeGreaterThan(0);
-    expect(compareExplorerNodes(leaf('Top.v'), leaf('top.v'))).toBe(0);
-  });
-});
-
-describe('平铺 relpath → 层级树（buildExplorerTree）', () => {
-  it('⑤基本形：目录合成＋叶子 id 逐字用原 relpath（前缀契约＝IdeShell 分流依据）', () => {
-    const tree = buildExplorerTree(['sub/top.v', 'lib/alu.v', 'top.v'], 'src');
-    expect(tree.map((n) => n.name)).toEqual(['lib', 'sub', 'top.v']);   // 文件夹优先
-    const sub = tree[1]!;
-    expect(sub.id).toBe('dir:src:sub');
-    expect(sub.children).toEqual([{ id: 'src:sub/top.v', name: 'top.v' }]);
-    expect(tree[2]!.id).toBe('src:top.v');
-  });
-
-  it('⑥doc 前缀独立成族——同 relpath 两节⛔ 撞 id', () => {
-    expect(buildExplorerTree(['circuit.djs'], 'doc')[0]!.id).toBe('doc:circuit.djs');
-  });
-
-  it('⑦深层嵌套逐层排序：每层出表前文件夹优先＋字母序', () => {
-    const tree = buildExplorerTree(['b/z.v', 'a/y.v', 'a/c/n.v', 'a/x.v'], 'src');
-    expect(tree.map((n) => n.name)).toEqual(['a', 'b']);
-    const a = tree[0]!;
-    expect(a.children!.map((n) => n.name)).toEqual(['c', 'x.v', 'y.v']);
-    expect(a.children![0]!.id).toBe('dir:src:a/c');
-  });
-
-  it('⑧反斜杠一并认下（Windows 宿主换形不碎）；id 仍逐字保原件', () => {
-    const tree = buildExplorerTree(['sub\\top.v'], 'src');
-    expect(tree[0]!.name).toBe('sub');
-    expect(tree[0]!.children![0]).toEqual({ id: 'src:sub\\top.v', name: 'top.v' });
-  });
-
-  it('⑨空段（a//b、头尾斜杠）滤掉＝语义无损', () => {
-    const tree = buildExplorerTree(['a//b.v', '/c.v'], 'src');
-    expect(tree.map((n) => n.name)).toEqual(['a', 'c.v']);
-    expect(tree[0]!.children![0].id).toBe('src:a//b.v');   // id 逐字保原件（契约）
-  });
-
-  it('⑩含 ./.. 段的条目整条跳过（半渲染比不渲染更误导——见源注）', () => {
-    const tree = buildExplorerTree(['../x.v', './y.v', 'a/../b.v', 'ok.v'], 'src');
-    expect(tree).toEqual([{ id: 'src:ok.v', name: 'ok.v' }]);
-  });
-
-  it('⑪脏清单防御：非字符串/空串整条跳过，⛔ 炸侧栏', () => {
-    const dirty = ['', null, undefined, 42, 'good.v'] as unknown as string[];
-    expect(buildExplorerTree(dirty, 'src')).toEqual([{ id: 'src:good.v', name: 'good.v' }]);
-  });
-
-  it('⑫重复 relpath 天然去重（段表同键同位）', () => {
-    const tree = buildExplorerTree(['a.v', 'a.v', 'd/b.v', 'd/b.v'], 'src');
-    expect(tree).toHaveLength(2);
-    expect(tree[0]!.name).toBe('d');   // 文件夹优先
-    expect(tree[0]!.children).toHaveLength(1);
-  });
-
-  it('⑬文件与文件夹同名冲突：先到者得，后来者整条跳过（两向都钉）', () => {
-    const leafFirst = buildExplorerTree(['x', 'x/y.v'], 'src');
-    expect(leafFirst).toEqual([{ id: 'src:x', name: 'x' }]);
-    const dirFirst = buildExplorerTree(['x/y.v', 'x'], 'src');
-    expect(dirFirst).toHaveLength(1);
-    expect(dirFirst[0]!.children).toHaveLength(1);   // 'x' 叶子撞文件夹名——跳过
-  });
-
-  it('⑭`__proto__`/`constructor` 段名不污染原型（Map 段表——文件名可以是任何字符串）', () => {
-    const tree = buildExplorerTree(['__proto__/a.v', 'constructor/b.v'], 'src');
-    expect(tree.map((n) => n.name)).toEqual(['__proto__', 'constructor']);
-    expect(({} as Record<string, unknown>)['a.v']).toBeUndefined();
-    expect(([] as unknown as Record<string, unknown>)['b.v']).toBeUndefined();
-  });
-
-  it('⑮空清单＝空树（⛔ 抛）', () => {
-    expect(buildExplorerTree([], 'src')).toEqual([]);
   });
 });
 

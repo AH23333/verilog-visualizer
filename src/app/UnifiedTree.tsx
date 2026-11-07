@@ -88,9 +88,17 @@ interface UnifiedTreeProps {
   dndManager?: ComponentProps<typeof Tree<UnifiedNode>>['dndManager'];
   /** B12：自动 reveal 请求（活动格切换时 IdeShell 递入——tick 区分同 rel 连击）。 */
   revealRequest?: { rel: string; tick: number } | null;
+  /** 4-①：文件过滤（只滤**文件**——目录恒显示〔往下钻的路⛔ 断〕；缺省＝全量〔资源管理器节〕）。
+   *  src 节＝编译域（.v/.sv/.vh）、doc 节＝.djs——两节与资源管理器节同吃这颗懒加载链，
+   *  200 颗平铺帽整族退役（旧 listSources/listDocs 帽外文件树里真没有的那口锅）。 */
+  fileFilter?: (rel: string) => boolean;
+  /** 节名（缺省＝资源管理器）。 */
+  sectionName?: string;
+  /** 节锚（data-workbench-section 值——缺省 'u'；过滤节给 'src'/'doc'）。 */
+  sectionId?: string;
 }
 
-export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSignal, projectRoot, dndManager, revealRequest, onOpenFile, onOpenDoc, onPreviewFile, onSourceRenamed }: UnifiedTreeProps) {
+export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSignal, projectRoot, dndManager, revealRequest, onOpenFile, onOpenDoc, onPreviewFile, onSourceRenamed, fileFilter, sectionName, sectionId }: UnifiedTreeProps) {
   /** 目录缓存（''＝根）——ref＋版本计数：缓存突变走 cacheRef.current（同步可读，粘贴让位命名要
    *  现场查同层实名）＋bumpCache() 递增计数触发派生重算（⛔ setState 存 Map：突变要在事件链里
    *  同步可见，异步 setState 的旧值会让让位命名撞车）。 */
@@ -157,20 +165,22 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
     for (const k of dropped) fetchDir(k, true);
   }, [fetchDir, clearAndRefetch]);
   /** 树数据派生（缓存 → UnifiedNode[]；未载目录＝children [] 占位——internal 行照画，展开那一刻
-   *  onToggle 去拉）。节头计数＝根层列出数（懒树没有全仓 total 可念——诚实注在截断目录的 note 行）。 */
+   *  onToggle 去拉）。节头计数＝根层列出数（懒树没有全仓 total 可念——诚实注在截断目录的 note 行）。
+   *  4-①：fileFilter 只滤文件（目录恒显示＝往下钻的路不断）；计数同滤（⛔ 念出看不见的颗数）。 */
   const { treeData, rootCount } = useMemo(() => {
     const build = (rel: string): UnifiedNode[] => {
       const c = cacheRef.current.get(rel);
       if (!c) return [];
       const out: UnifiedNode[] = [];
       for (const d of c.dirs) out.push({ id: `dir:u:${d.rel}`, name: d.name, children: build(d.rel) });
-      for (const f of c.files) out.push({ id: `u:${f.rel}`, name: f.name });
+      for (const f of c.files) { if (fileFilter && !fileFilter(f.rel)) continue; out.push({ id: `u:${f.rel}`, name: f.name }); }
       if (c.truncated) out.push({ id: `note:${rel}`, name: '', note: true, noteCount: c.dirs.length + c.files.length });
       return out;
     };
     const root = cacheRef.current.get('');
-    return { treeData: build(''), rootCount: root ? root.dirs.length + root.files.length : 0 };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 依赖＝缓存版本计数（cacheRef 刻意⛔ 进 deps——ref 恒等）
+    const rootVisible = root ? root.dirs.length + root.files.filter((f) => !fileFilter || fileFilter(f.rel)).length : 0;
+    return { treeData: build(''), rootCount: rootVisible };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 依赖＝缓存版本计数（cacheRef 刻意⛔ 进 deps——ref 恒等）；fileFilter 是渲染期稳定引用
   }, [cacheEpoch, reloadSignal]);
   /** 展开链：arborist 真开合后回调（dist 实读：dispatch 在前）——开且未载 → 拉；合 → no-op。 */
   const onToggle = useCallback((id: string) => {
@@ -397,6 +407,17 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
           e.stopPropagation();
           // 诚实注伪行没有文件操作（对「只列出前 n 项」那句话做重命名＝荒谬）——只吃浏览器菜单。
           if (!n.data.note) rowContext(e, n);
+        }}
+        onKeyDown={(e) => {
+          // 4-③ 第二批：键盘开右键菜单（Shift+F10／ContextMenu 键——同一张菜单，坐标取行内中点；
+          // 与 IdeShell 旧两节的判据同族）。注伪行照旧没操作。
+          if (n.data.note) return;
+          if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (!n.isSelected) treeApi.current?.select(n.id);
+          const r = e.currentTarget.getBoundingClientRect();
+          setOpReq({ kind: 'u', nodeId: n.data.id, x: r.left + 24, y: r.top + Math.min(r.height / 2, 12), selection: [...(treeApi.current?.selectedIds ?? [])] });
         }}>
         {n.data.note
           ? <span className="codicon codicon-info" />
@@ -413,14 +434,14 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
     );
   };
   return (
-    <section className="ide-side-section" data-workbench-section="u">
+    <section className="ide-side-section" data-workbench-section={sectionId ?? 'u'}>
       {/* 节头（R369 pane actions 形同款）：标题区＝折叠钮（主人 secOpen.u 在 IdeShell——「折叠全部」
           三节同收放），右侧动作钮＝新建×2（direct 枪）＋刷新（清缓存重取根——懒树的刷新钮）；
           头右键＝空白/节根菜单（新建×2/粘贴/刷新）。 */}
       <div className="ide-sec-head" onContextMenu={blankContext}>
         <button className="ide-sec-head-toggle" onClick={onToggleOpen}>
           <span className={'ide-chevron' + (open ? ' ide-chevron-open' : '')}><span className="codicon codicon-chevron-right" /></span>
-          <span className="ide-sec-name">{t('资源管理器')}</span>
+          <span className="ide-sec-name">{sectionName ?? t('资源管理器')}</span>
           {/* 计数＝根层列出数（懒树无全仓 total——真话说的是「根层此刻列出的」，截断由 note 行说破）。 */}
           <span className="ide-sec-count">{rootCount}</span>
         </button>
