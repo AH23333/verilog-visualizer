@@ -37,6 +37,8 @@ import { BOM_CHAR, detectEncodingOf } from './fileEncoding';   // B73：BOM 判�
 import { gotoLineInteractive } from './gotoLine';
 // B76：崩溃恢复——日记写/摘（脏格防抖）、恢复暂存（boot 摆上、装载即取）、alive 心跳（暴毙点名）。
 import { writeJournalEntry, clearJournalEntry, takeRestore, journalRootOf, setJournalRoot, markAlive, heartbeat, clearAlive, nonSelfAliveSnapshot, unchangedSince, readJournal, planRestore, clearJournal, stageRestore, HEARTBEAT_MS } from './crashRecovery';
+// B80：编辑器 viewState 持久记忆（光标/滚动/折叠——R423 那对 API 的持久版；纯逻辑住 viewStateMemory.ts）。
+import { readViewState, writeViewState } from './viewStateMemory';
 // B77：设置族（editor.*/files.* 顶层键）——名册/读写/运行档/纯算子住 editorSettings.ts（⛔ 壳里再写判据）。
 import { editorSettingsCurrent, setEditorSettingsCurrent, subscribeEditorSettings, readEditorSettings, guessIndentation, trailingWhitespaceLines } from './editorSettings';
 // UI 拉齐批 B6a：大纲解析（B18 转到符号的 provider 数据源同一颗——⛔ 第二份正则）。
@@ -834,6 +836,8 @@ function SourcePanel(props: IDockviewPanelProps) {
     let fsOffDeco: (() => void) | null = null;                    // B68：脏差异外部变动拍退订
     let wheelOff: (() => void) | null = null;                     // B71：Ctrl+滚轮缩放监听的拆卸臂
     let pasteKeyOff: (() => void) | null = null;                  // B79：粘贴接管 capture 键监听的拆卸臂
+    let vsTimer: ReturnType<typeof setTimeout> | null = null;     // B80：viewState 记账防抖
+    let scrollSub: { dispose(): void } | null = null;             // B80：滚动订阅（记账拍之一）
     void loadMonaco().then((monaco) => {
       const host = hostRef.current;
       if (!live || !host) return;
@@ -951,6 +955,26 @@ function SourcePanel(props: IDockviewPanelProps) {
       }
       // B2b/B2c：建格铺记忆——语言覆盖（按文件）＋缩进缺省（全局），先铺后注册（臂现读 model＝读到真值）。
       const model0 = ed.getModel();
+      // B80：viewState 持久回放（光标/滚动/折叠——VS Code 每文件记忆对照；挂起跳转〔R384〕优先
+      //  ——带着 line 开格＝用户明确跳，⛔ 拿旧记忆盖）。关格 cleanup 里最后一存＋挪动防抖记在案。
+      if (pendingLineRef.current === null) {
+        const vsRoot = journalRootOf();
+        const vs = vsRoot ? readViewState(vsRoot, path) : null;
+        if (vs) ed.restoreViewState(vs as Parameters<typeof ed.restoreViewState>[0]);
+      }
+      // B80：记账防抖（光标/滚动两路戳——500ms 合并〔⛔ 每挪必写：localStorage 是同步 IPC〕；
+      //  现读 editorRef（⛔ 快照 ed——关格 cleanup 先一步置 null 时这枪 no-op 最安全）。
+      const scheduleViewStateSave = (): void => {
+        if (vsTimer) clearTimeout(vsTimer);
+        vsTimer = setTimeout(() => {
+          vsTimer = null;
+          const root = journalRootOf();
+          const edNow = editorRef.current;
+          if (!root || !edNow) return;
+          const vs = edNow.saveViewState();
+          if (vs) writeViewState(root, pathRef.current, vs);
+        }, 500);
+      };
       const langOv = readLangOverride(path);
       if (model0 && langOv) monaco.editor.setModelLanguage(model0, langOv);
       // B77：tab/单位——设置族优先（editor.tabSize/insertSpaces 在场＝它），缺席＝记忆档。
@@ -1078,7 +1102,9 @@ function SourcePanel(props: IDockviewPanelProps) {
       });
       // B1：光标挪动＝状态栏 Ln/Col 的刷新拍（⛔ 轮询）。
       // B19：同一拍顺带驱动面包屑符号段跟随（bumpCursor＝格内本地 tick，⛔ 拿全局台账读别格的光标＝错位）。
-      cursorSub = ed.onDidChangeCursorPosition(() => { notifyFocus(); bumpCursor(); });
+      // B80：同一拍戳 viewState 记账防抖（光标/滚动两路——⛔ 每挪必写〔localStorage 同步 IPC〕）。
+      cursorSub = ed.onDidChangeCursorPosition(() => { notifyFocus(); bumpCursor(); scheduleViewStateSave(); });
+      scrollSub = ed.onDidScrollChange(() => { scheduleViewStateSave(); });
       // 已存基线＝建格那一刻的版本号（正文刚从盘上读进来＝干净）；内容一动对基线重算 tab 前缀。
       // B6a：同一枪顺带给大纲发刷新拍（⛔ 第二处 onDidChangeModelContent 订阅）。
       const model = ed.getModel();
@@ -1178,7 +1204,7 @@ function SourcePanel(props: IDockviewPanelProps) {
         ed.setPosition({ lineNumber: g.line, column: g.column });
       }
     });
-    return () => { live = false; changeSub?.dispose(); markSub?.dispose(); cursorSub?.dispose(); if (markTimer) clearTimeout(markTimer); decoSub?.dispose(); fsOffDeco?.(); wheelOff?.(); pasteKeyOff?.(); if (decoTimer) clearTimeout(decoTimer); dirtyDecoRefreshRef.current = null; clearConfigProblems(path); unregisterSourceEditor(props.api.id); ed?.dispose(); editorRef.current = null; if (journalTimerRef.current) { clearTimeout(journalTimerRef.current); journalTimerRef.current = null; } if (autoSaveTimerRef.current) { clearTimeout(autoSaveTimerRef.current); autoSaveTimerRef.current = null; } const jr = journalRootOf(); if (jr && pathRef.current) clearJournalEntry(jr, pathRef.current); };   // R417：tab 关掉＝那颗的告警行随之下架（没在账上＝no-op）；B76：格关＝日记摘账（缓冲已随格没了——暴毙不走这条路，日记留得住）
+    return () => { live = false; changeSub?.dispose(); markSub?.dispose(); cursorSub?.dispose(); scrollSub?.dispose(); if (vsTimer) { clearTimeout(vsTimer); vsTimer = null; } if (markTimer) clearTimeout(markTimer); decoSub?.dispose(); fsOffDeco?.(); wheelOff?.(); pasteKeyOff?.(); if (decoTimer) clearTimeout(decoTimer); dirtyDecoRefreshRef.current = null; clearConfigProblems(path); unregisterSourceEditor(props.api.id); if (ed) { const rootF = journalRootOf(); const vsF = rootF ? ed.saveViewState() : null; if (rootF && vsF) writeViewState(rootF, pathRef.current, vsF); } ed?.dispose(); editorRef.current = null; if (journalTimerRef.current) { clearTimeout(journalTimerRef.current); journalTimerRef.current = null; } if (autoSaveTimerRef.current) { clearTimeout(autoSaveTimerRef.current); autoSaveTimerRef.current = null; } const jr = journalRootOf(); if (jr && pathRef.current) clearJournalEntry(jr, pathRef.current); };   // R417：tab 关掉＝那颗的告警行随之下架（没在账上＝no-op）；B76：格关＝日记摘账（缓冲已随格没了——暴毙不走这条路，日记留得住）；B80：格关＝viewState 最后一存（dispose 前——关 tab 重开回原地）
     // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [body]：path 刻意不进 deps（改名 retarget ⛔ 重挂编辑器，why 见上）
   }, [body, syncDirtyTitle]);
   // R384：问题行点击→跳源码行——params.line 一变就 reveal（编辑器没建好＝挂起，建格那刻兑现）。
