@@ -320,6 +320,79 @@ export interface SearchOptions { caseSensitive: boolean; regex: boolean; wholeWo
 export function bridgeSearchInProject(query: string, opts: SearchOptions): Promise<SearchReceipt> {
   return rpc<SearchReceipt>('searchInProject', { query, caseSensitive: opts.caseSensitive, regex: opts.regex, wholeWord: opts.wholeWord });
 }
+
+/* ── P5-5：工程内替换（deskLocal 家族——搜索面板的另一半，同一趟走树；写盘走宿主快照网）── */
+
+/** `replaceInProject` 回包里一颗被改的文件（count＝该文件换了几处）。 */
+export interface ReplaceFileRow { file: string; count: number }
+/** `replaceInProject` 回包。`truncatedReason`＝"replace"|"scan"|"bytes"|null——
+ *  哪颗帽咬下去点名哪颗（searchInProject 同族纪律⛔ 静默截断）。 */
+export interface ReplaceReceipt {
+  filesChanged: number;
+  replacements: number;
+  files: ReplaceFileRow[];
+  filesTruncated: boolean;
+  truncated: boolean;
+  truncatedReason: string | null;
+  scannedFiles: number;
+}
+/** 替换开关（SearchOptions 三颗＋include/exclude 文件 globs〔可选——缺省不交，⛔ 编形状〕）。 */
+export interface ReplaceOptions extends SearchOptions { include?: string[]; exclude?: string[] }
+/** 全仓替换一枪（query 空⛔ 发〔宿主原话：空查询命中一切＝全仓插一遍替换串——⛔ 替用户写灾难〕；
+ *  replacement 要删命中就**显式**交空串〔缺省替你决定才是事故〕；regex 模式的 $ 展开宿主走
+ *  JS String.replace 同词表）。 */
+export function bridgeReplaceInProject(query: string, replacement: string, opts: ReplaceOptions): Promise<ReplaceReceipt> {
+  return rpc<ReplaceReceipt>('replaceInProject', {
+    query, replacement,
+    caseSensitive: opts.caseSensitive, regex: opts.regex, wholeWord: opts.wholeWord,
+    ...(opts.include !== undefined ? { include: opts.include } : {}),
+    ...(opts.exclude !== undefined ? { exclude: opts.exclude } : {}),
+  });
+}
+
+/* ── P5-7：集成终端控制面（deskLocal 一颗臂全收 op 分派——Windows ConPTY；默认关＝宿主
+ *  ALLOW_CLOSED〔verilogViz.terminal.enabled 显式开〕）──
+ * 输出**事件推送**⛔ 一问一答轮灌：新数据宿主推 `{vvh:'push',op:'term-data',id,seq}`
+ * （只发**信号**——字节本体 read {id,since:seq} 来领〔环缓冲背压，lost 照实说〕）；
+ * 进程退出推 `{vvh:'push',op:'term-exit',id,exitCode}`。订阅面在 app 侧（window
+ * message——fsChanged 同通道同过滤形，⛔ 桥里再开监听）。 */
+
+/** open 回包（id＝会话号〔递增〕；pid＝宿主 shell 进程号）。 */
+export interface TermOpenReceipt { id: number; pid: number; cols: number; rows: number }
+/** read 回包（data＝base64 环切片；from/to＝seq 区间；lost＝被环覆盖丢掉的区间〔背压照实说〕；
+ *  exited/exitCode＝生死面）。 */
+export interface TermReadReceipt { data: string; from: number; to: number; exited: boolean; exitCode?: number; lost?: { from: number; to: number } }
+/** list 的一颗会话。 */
+export interface TermSessionRow { id: number; pid: number; cols: number; rows: number; exited: boolean }
+
+/** 开会话（cols/rows 缺省不交＝宿主 80×24，夹界 [2,400]×[2,200]；帽 TERM_SESSION_CAP 在宿主）。 */
+export function bridgeTermOpen(opts?: { cols?: number; rows?: number }): Promise<TermOpenReceipt> {
+  return rpc<TermOpenReceipt>('termControl', {
+    op: 'open',
+    ...(opts?.cols !== undefined ? { cols: opts.cols } : {}),
+    ...(opts?.rows !== undefined ? { rows: opts.rows } : {}),
+  });
+}
+/** 写 stdin（dataBase64——⛔ 裸串〔控制字符/二进制同台；编码归调用方〕；单次帽 TERM_WRITE_CAP 在宿主）。 */
+export function bridgeTermWrite(id: number, dataBase64: string): Promise<{ accepted: number }> {
+  return rpc<{ accepted: number }>('termControl', { op: 'write', id, data: dataBase64 });
+}
+/** 领输出切片（since＝上次 read 的 to——term-data 信号驱动，⛔ 轮询灌通道）。 */
+export function bridgeTermRead(id: number, since: number): Promise<TermReadReceipt> {
+  return rpc<TermReadReceipt>('termControl', { op: 'read', id, since });
+}
+/** 改尺寸（ConPTY ResizePseudoConsole——UI 实测格数原样交，夹界在宿主）。 */
+export function bridgeTermResize(id: number, cols: number, rows: number): Promise<{ id: number; cols: number; rows: number }> {
+  return rpc<{ id: number; cols: number; rows: number }>('termControl', { op: 'resize', id, cols, rows });
+}
+/** 关会话（幂等⛔ 装没这回事——不在册＝宿主 NOT_FOUND 真话，吞/呈归调用方）。 */
+export function bridgeTermClose(id: number): Promise<{ closed: number }> {
+  return rpc<{ closed: number }>('termControl', { op: 'close', id });
+}
+/** 会话清单（画「先关旧的」脸的数据源——帽在宿主）。 */
+export function bridgeTermList(): Promise<{ sessions: TermSessionRow[] }> {
+  return rpc<{ sessions: TermSessionRow[] }>('termControl', { op: 'list' });
+}
 /**
  * R367／#202：`?src=` 的免 URL 覆盖。画布/文档要嵌进 dockview 工作台——嵌进子面板的窗
  * 改不了自己的 location.search ⇒ 编译目标由宿主塞进内存这颗覆盖值交，URL 正则只兜
