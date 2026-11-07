@@ -7,6 +7,8 @@ import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 const SERVER = join(__dirname, '..', '..', 'mcp', 'mcp-server.cjs');
 const PROJECT = __dirname; // 任意目录即可——负面路径在碰管道前结算
 
@@ -85,4 +87,35 @@ describe('MCP 桥 stdio 负面路径（JSON-RPC §5 纪律，2026-11-04 审计�
     expect(r[0].id).toBe(7);
     expect(r[0].error?.code).toBe(-32601);
   });
+
+  it('⑧ 一路没换行且缓冲越两倍帽 → 回 -32600 说缓冲已清；下一行重新起头照常吃（滞流回话接线）', async () => {
+    // ⚠ 两写必须分两拍：一拍全发＝stall 尾巴黏上 ping 行成一颗越帽巨行（走 overs 那支），钉不到 stalled 支。
+    const stall = 'z'.repeat(1024 * 1024 * 2 + 16); // 越两倍帽、无换行——触发 stalled
+    const child = spawn(process.execPath, [SERVER, '--project', PROJECT], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const replies: Reply[] = [];
+    createInterface({ input: child.stdout }).on('line', (l) => { try { replies.push(JSON.parse(l)); } catch { /* 颗数断言自然红 */ } });
+    try {
+      child.stdin.write(stall);
+      const t0 = Date.now();
+      while (replies.length < 1) { if (Date.now() - t0 > 30000) throw new Error('stalled 支零回包'); await sleep(25); }
+      expect(replies[0].error?.code).toBe(-32600);
+      expect(replies[0].error?.message).toContain('缓冲');
+      expect(replies[0].id).toBeNull();
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 8, method: 'ping' }) + '\n');
+      const t1 = Date.now();
+      while (replies.length < 2) { if (Date.now() - t1 > 30000) throw new Error('清空后 ping 行被连坐'); await sleep(25); }
+      expect(replies[1]).toMatchObject({ id: 8, result: {} });   // 清空后下一行重新起头，⛔ 连坐
+    } finally { child.kill(); }
+  }, 90000);
+
+  it('⑨ D3：客户端消失（stdout 断管）→ 桥干净 exit(0)，⛔ 未捕获 EPIPE 崩成 code=1', async () => {
+    const child = spawn(process.execPath, [SERVER, '--project', PROJECT], { stdio: ['pipe', 'pipe', 'pipe'] });
+    child.stdout.destroy();                              // 客户端那一头没了＝下一发回包必 EPIPE
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }) + '\n');
+    const code = await new Promise<number | null>((resolve) => {
+      const timer = setTimeout(() => { child.kill(); resolve(-1); }, 20000);
+      child.on('exit', (c) => { clearTimeout(timer); resolve(c); });
+    });
+    expect(code, '客户端消失应干净 exit(0)（MCP stdio 惯例）；崩成 code=1＝D3 回潮').toBe(0);
+  }, 30000);
 });
