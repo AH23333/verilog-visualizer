@@ -24,6 +24,10 @@ export default tseslint.config(
       // CodeEditor 里的行内 disable 注释依赖本规则可解析（插件未装时 ESLint 10 会报
       // "Definition for rule was not found" 的 error——R130 实测）。
       'react-hooks/exhaustive-deps': 'warn',
+      // 2026-11-07 真机 E2E 实锤（台账 §十九②）：OutlineView 三颗早退长在四颗 hooks 前 ⇒
+      // 开任意 .v 整窗崩（「Rendered more hooks…」）——rules-of-hooks 正是这族的判官，
+      // 此前只挂了插件没开规则 ⇒ 漏进生产。升 error＝这族再犯当场红（⛔ 降级 warn——warn 会被噪声淹）。
+      'react-hooks/rules-of-hooks': 'error',
       // —— 新增红线（error）——
       // no-undef 关闭：TS 项目由 tsc 管未定义检查（官方建议）——本仓 new JSX transform
       // 下 `React.MouseEvent` 等类型引用不 import React，55 个误报全源于此（R130 实测）。

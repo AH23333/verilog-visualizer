@@ -20,26 +20,36 @@ export default function OutlineView() {
   const [, bump] = useReducer((n: number) => n + 1, 0);
   useEffect(() => subscribeFocus(bump), []);
   const doc = currentFocusDocument();
+  // 2026-11-07 真机旅程实锤（React 栈点名 OutlineView：2 hooks → +useState）：三颗诚实脸早退
+  // 原来长在 follow/sortMode/listRef 四颗 hooks **前面**——空态（2 hooks）→ 开 .v 出模块（6 hooks）
+  // 当场「Rendered more hooks than during the previous render」整窗崩。规矩：hooks 全提到早退前，
+  // rows/activeIdx 防御计算（空态＝空数组），三颗脸挪到 hooks 之后。
+  const rows = doc && isVerilogPath(doc.path) ? outlineRowsMemo(doc.path, doc.version, doc.text) : [];
+  // 当前模块高亮：判据上提 outline.ts（B19 面包屑符号段同调一颗——⛔ 这里再写一遍「最后一颗 ≤ line」）。
+  // B36：判据恒吃**声明序**行（activeSymbolIndex 的口径就是文档序）；显示序按排序模态重排，
+  //  高亮行用**对象身份**比对（sortOutlineRows 浅拷贝保引用——⛔ 索引比对〔两序错位〕）。
+  const cur = currentFocusCursor();
+  const activeIdx = cur && rows.length > 0 ? activeSymbolIndex(rows, cur.line) : -1;
+  // B50：跟随开关（VS Code「Follow Cursor」）——关＝高亮与自动滚入全收（光标同步就是这颗功能本身）。
+  const [follow, setFollow] = useState<boolean>(() => readOutlineFollow());
+  const activeRow = follow && activeIdx >= 0 ? rows[activeIdx] : null;
+  // B36：排序开关（VS Code Outline「Sort By: Position/Name」的最小面——档读写住 outline.ts）。
+  const [sortMode, setSortMode] = useState<OutlineSort>(() => readOutlineSort());
+  // B50：跟随高亮换颗＝自动滚入视野（block:'nearest'——在屏内⛔ 硬拽滚动条）。
+  const listRef = useRef<HTMLOListElement | null>(null);
+  useEffect(() => {
+    if (!activeRow) return;
+    listRef.current?.querySelector('.ide-outline-row-active')?.scrollIntoView({ block: 'nearest' });
+  }, [activeRow]);
   if (!doc) {
     return <p className="ide-outline-empty" data-workbench-outline-empty>{t('打开一颗源码文件后，这里列出它的模块。')}</p>;
   }
   if (!isVerilogPath(doc.path)) {
     return <p className="ide-outline-empty" data-workbench-outline-empty>{t('大纲只服务 Verilog 源码（.v/.sv/.vh）——这颗文件不在域内。')}</p>;
   }
-  const rows = outlineRowsMemo(doc.path, doc.version, doc.text);
   if (rows.length === 0) {
     return <p className="ide-outline-empty" data-workbench-outline-empty>{t('这份文件里没有 module 声明。')}</p>;
   }
-  // 当前模块高亮：判据上提 outline.ts（B19 面包屑符号段同调一颗——⛔ 这里再写一遍「最后一颗 ≤ line」）。
-  // B36：判据恒吃**声明序**行（activeSymbolIndex 的口径就是文档序）；显示序按排序模态重排，
-  //  高亮行用**对象身份**比对（sortOutlineRows 浅拷贝保引用——⛔ 索引比对〔两序错位〕）。
-  const cur = currentFocusCursor();
-  const activeIdx = cur ? activeSymbolIndex(rows, cur.line) : -1;
-  // B50：跟随开关（VS Code「Follow Cursor」）——关＝高亮与自动滚入全收（光标同步就是这颗功能本身）。
-  const [follow, setFollow] = useState<boolean>(() => readOutlineFollow());
-  const activeRow = follow && activeIdx >= 0 ? rows[activeIdx] : null;
-  // B36：排序开关（VS Code Outline「Sort By: Position/Name」的最小面——档读写住 outline.ts）。
-  const [sortMode, setSortMode] = useState<OutlineSort>(() => readOutlineSort());
   const shown = sortOutlineRows(rows, sortMode);
   const toggleSort = (): void => {
     const next: OutlineSort = sortMode === 'name' ? 'position' : 'name';
@@ -50,12 +60,6 @@ export default function OutlineView() {
     setFollow(!follow);
     writeOutlineFollow(!follow);
   };
-  // B50：跟随高亮换颗＝自动滚入视野（block:'nearest'——在屏内⛔ 硬拽滚动条）。
-  const listRef = useRef<HTMLOListElement | null>(null);
-  useEffect(() => {
-    if (!activeRow) return;
-    listRef.current?.querySelector('.ide-outline-row-active')?.scrollIntoView({ block: 'nearest' });
-  }, [activeRow]);
   return (
     <div className="ide-outline-wrap" data-workbench-outline-wrap>
       <div className="ide-outline-bar">

@@ -20,7 +20,7 @@ export interface OutputLinkSeg {
 /** 链接模式：路径段（字母/数字/_/.///-——⛔ 空格/中文进路径＝截断到词界，诚实截）＋
  *  扩展名族（Verilog/文档/常见代码）＋:行[:列]（正整数——0/字母不收）。lookbehind 防
  *  把 'foo/bar.v:3' 吃成 'bar.v:3'（左缘不能再是路径字符）。 */
-const LINK_RE = /(?<![A-Za-z0-9_.\/-])([A-Za-z0-9_.\/-]+\.(?:v|sv|vh|djs|json|md|txt|toml|xml|yml|yaml|c|h|cpp|cc|rs|py|js|jsx|ts|tsx|css|html)):(\d+)(?::(\d+))?/g;
+const LINK_RE = /(?<![A-Za-z0-9_./-])([A-Za-z0-9_./-]+\.(?:v|sv|vh|djs|json|md|txt|toml|xml|yml|yaml|c|h|cpp|cc|rs|py|js|jsx|ts|tsx|css|html)):(\d+)(?::(\d+))?/g;
 
 /** 正整数判（gotoLine 同族——0/负数/带字母＝不收）。 */
 const pos = (s: string): number | null => {
