@@ -852,7 +852,7 @@ describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘
     expect(spBody, '旧形回潮反钉（脏不存直开画布＝静默编旧文——「编译为什么不是我刚改的」那族谎）')
       .not.toMatch(/onClick=\{\(\) => requestIdeOpen\(/);
     expect(spBody, '存盘主人单颗（Ctrl+S 与先存后编共用 saveDirtyNow）').toContain('const saveDirtyNow = useCallback(');
-    expect(spBody.match(/saveDirtyNow\(\)/g)?.length, 'saveDirtyNow 调用恰 5 处（Ctrl+S＋先存后编＋B68 差异视图保存覆盖磁盘＋B77 自动保存两档〔afterDelay/onFocusChange〕——同一颗保存臂）').toBe(5);
+    expect(spBody.match(/saveDirtyNow\(\)/g)?.length, 'saveDirtyNow 调用恰 6 处（Ctrl+S＋先存后编＋B68 差异视图保存覆盖磁盘＋B77 自动保存两档〔afterDelay/onFocusChange〕＋窗口失焦——同一颗保存臂）').toBe(6);
   });
 
   it('⑩e 改名联动：ExplorerOps onSourceRenamed 回调→IdeShell retarget 源码格/画布格（⛔ 留死路径）', () => {

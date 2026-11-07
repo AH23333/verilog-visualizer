@@ -131,12 +131,20 @@ describe('B77 ③：生效接线钉', () => {
     const seg = shell.slice(shell.indexOf('trailingWhitespaceLines(model.getValue())'));
     expect(seg.indexOf('pushEditOperations')).toBeLessThan(seg.indexOf('const content = ed.getValue();'));
   });
-  it('自动保存两档：afterDelay 防抖 1s＋onFocusChange 退下那拍＋存成收计时', () => {
+  it('自动保存两档：afterDelay 防抖 1s＋onFocusChange 退下那拍＋窗口失焦也存＋存成收计时', () => {
     expect(shell).toContain('syncDirtyTitle(); notifyFocus(); bumpCursor(); scheduleJournalSync(); scheduleAutoSave();');
     expect(shell).toContain("if (editorSettingsCurrent().autoSave !== 'afterDelay') return;");
     expect(shell).toContain('setTimeout(() => { void saveDirtyNow(); }, 1000)');
     expect(shell).toContain("editorSettingsCurrent().autoSave === 'onFocusChange'");
     expect(shell).toContain('wasActiveRef.current && !active');
+    // 窗口失焦那半（VS Code 的 focus change 含 workbench blur——出窗旧形漏存）
+    expect(shell, 'blur 监听挂窗').toContain("window.addEventListener('blur', onBlur);");
+    expect(shell, 'blur 监听卸载摘').toContain("window.removeEventListener('blur', onBlur);");
+    // 失焦只存活动格（多格并存 ⛔ 一键存两份）——钉在 blur 闭包体内量（⛔ 捞全档：
+    // Ctrl+S 那颗也有同款 isActive 行〔钝钉课再修〕）。
+    const blurBlock = shell.slice(shell.indexOf("window.addEventListener('blur', onBlur);") - 400, shell.indexOf("window.addEventListener('blur', onBlur);"));
+    expect(blurBlock).toContain("editorSettingsCurrent().autoSave !== 'onFocusChange'");
+    expect(blurBlock).toContain('if (!props.api.isActive) return;');
     expect(shell).toContain('if (autoSaveTimerRef.current) { clearTimeout(autoSaveTimerRef.current); autoSaveTimerRef.current = null; }');
   });
   it('装载跟拍＋生效广播（fsTick 重读＋订阅全格/全模型广播）', () => {

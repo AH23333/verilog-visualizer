@@ -781,6 +781,19 @@ function SourcePanel(props: IDockviewPanelProps) {
     }
     wasActiveRef.current = active;
   }), [saveDirtyNow, props.api]);
+  // B77 补：onFocusChange 的另一半——**窗口失焦**（alt-tab 出窗/点到别的应用）也存。
+  //  VS Code 的 focus change 含 workbench blur；wasActive 只盖「格间切换」那一半——出窗那拍
+  //  面板在 dockview 里并不退活动，旧形漏存（失焦回来崩溃＝靠日记兜〔B76〕，不如照语义存掉）。
+  //  活动格才接这枪（多格并存 ⛔ 一键存两份——与 Ctrl+S 的 isActive 判据同族）。
+  useEffect(() => {
+    const onBlur = () => {
+      if (editorSettingsCurrent().autoSave !== 'onFocusChange') return;
+      if (!props.api.isActive) return;
+      void saveDirtyNow();
+    };
+    window.addEventListener('blur', onBlur);
+    return () => window.removeEventListener('blur', onBlur);
+  }, [saveDirtyNow, props.api]);
   /** B68「保存覆盖磁盘」＝既有保存臂（⛔ 第二条写链）＋存成才换基准（存败基线不动——洗白＝编谎）。
    *  ⚠ 定义刻意在 saveDirtyNow 之后（const TDZ——引用提前＝渲染期 ReferenceError）。 */
   const saveOverDisk = useCallback((): void => {
