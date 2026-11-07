@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { nextMenuIndex } from './menuKeys';
 
 export interface ContextMenuItem {
   /** 菜单项文字；'---' 表示分隔线 */
@@ -68,6 +69,34 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
       document.removeEventListener('pointerdown', handleClick, true);
       document.removeEventListener('contextmenu', handleClick, true);
       document.removeEventListener('keydown', handleKey);
+    };
+  }, []);
+
+  // 4-③ 全键盘面：开＝焦点进第一颗可用项（内联 input 的菜单＝它自己 autoFocus 照旧 ⛔ 抢）；
+  // ↑/↓/Home/End 在可用项间走（VS Code 菜单同款）；关＝焦点还给打开前的元素
+  // （⛔ 丢回 body＝键盘流断档——树行/按钮没了焦点环还得重新 Tab 半程）。
+  useEffect(() => {
+    const root = menuRef.current;
+    if (!root) return;
+    const prev = document.activeElement as HTMLElement | null;
+    const ae = document.activeElement as HTMLElement | null;
+    if (!ae || !root.contains(ae)) {
+      (root.querySelector('input') ?? root.querySelector('button:not([disabled])'))?.focus();
+    }
+    const onNav = (e: KeyboardEvent): void => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
+      const cur = document.activeElement as HTMLElement | null;
+      if (cur && root.contains(cur) && cur.tagName === 'INPUT') return;   // 输入行里↑↓＝文本光标（⛔ 抢键）
+      const btns = [...root.querySelectorAll<HTMLElement>('button:not([disabled])')];
+      if (!btns.length) return;
+      e.preventDefault();
+      const next = nextMenuIndex(btns.length, btns.indexOf(cur as HTMLElement), e.key);
+      if (next >= 0) btns[next].focus();
+    };
+    document.addEventListener('keydown', onNav);
+    return () => {
+      document.removeEventListener('keydown', onNav);
+      if (prev && document.contains(prev)) prev.focus();   // 元素还在才把焦点还它（已卸载＝算了）
     };
   }, []);
 
