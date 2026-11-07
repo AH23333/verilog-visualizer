@@ -742,4 +742,22 @@ userTools 族 19/19（并发负载红＝抖动，单跑复验全绿）。**vites
   **不许摘**（摘＝把合同信号灭成假绿），等前端线 sanitizeRel 补段尾空格/点段判。
 - cargo 侧负载抖动（§二十四末）：Rust 线自查 hmac 纯函数那颗。
 
+## §二十六 自家面 code review 续扫（2026-11-08 第二批 T3：裸 void / 无兜底 promise 链专扫）
+
+**扫面**：src/app/AIPanel、src/lib/host 五档、src/app/agentContext、extension 审批/桥/userTools 五档、
+sidecar 主循环——逐 `void`／`.then` 无 `.catch` 尾核「这颗 reject 了谁知道」。
+
+**结论：真病零颗，不变式补档一颗。**
+
+- `mcpBridge.ts:195` 裸 `void handleMcpLine(...)`——**证过安全**：handleMcpLine 恒 resolve（try/catch 两支皆回信封；
+  catch 臂内 auditToolCall＝enqueue 全 try 兜、loadApiContract＝内存合并件，都抛不出）。不变式原本是隐性的，
+  已补注（注释：打破它＝客户端永挂无回包；行为钉＝mcpBridge E1 await 泛型兜底支，一 reject 钉当场红）。
+- AIPanel 四颗被 void 的 async（refresh/switchBackend/applyModel/revertModel）——**体内全 try/catch 自兜**
+  （失败一律 holdNote/ setFailed 上屏），裸 void 安全在案；`getAgentHost().then(...)`（:707）＝纯同步决策永不 reject。
+- dispatch.ts:116/120 `void w.postMessage`——失败形＝「窗死了没收尸」才 reject；sinks 有 unregister 钩，
+  丢失后果＝死窗丢一发刷新通知（无害）。在案不动（⛔ 为不能证的失败写代码）。
+- sidecar `rl.on('line')` 的 async IIFE——体内全 try/catch（坏命令行照实 error 上屏）；
+  catch 臂自身若连 stdout 都写不动（Rust 已死）＝进程该死（killTree 语义同向），在案。
+- toolRegistry.ts:380 showInformationMessage 裸 void——宿主 API 实践上⛔ reject，在案。
+
 

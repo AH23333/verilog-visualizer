@@ -192,6 +192,10 @@ export async function startMcpBridge(context: vscode.ExtensionContext): Promise<
         // i18n-exempt: 协议机器面（同上）
         if (utf8Bytes(line) > MAX_LINE) { sock.write(JSON.stringify({ id: null, ok: false, code: 'BAD_REQUEST', message: `单行超 ${MAX_LINE}B 帽` }) + '\n'); continue; }
         // 逐枪串行回包（⛔ 并发乱序——协议简单性的代价，读侧工具本就毫秒级）
+        // 裸 void 的安全不变式（T3 自审 2026-11-08 核过）：handleMcpLine **恒 resolve**
+        // （try/catch 两支都回信封；catch 臂内的 auditToolCall＝enqueue 全 try 兜、loadApiContract＝
+        // 内存合并件——都抛不出）。万一哪天打破这不变式＝客户端永挂（无回包），行为钉＝mcpBridge E1
+        // （await line(...) 的泛型兜底支——它一 reject 钉当场红）。
         void handleMcpLine(context, line).then((out) => { if (!sock.destroyed) sock.write(out + '\n'); });
       }
     });
