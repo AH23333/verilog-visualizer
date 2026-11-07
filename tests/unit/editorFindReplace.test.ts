@@ -1,0 +1,67 @@
+/**
+ * B80 闸：编辑器内查找/替换（Monaco findController 装配钉）。
+ *
+ * 实锤在案（B80 调研）：findController 全仓只被 editor.main.js 引入，本壳 Monaco 装载链走的是
+ * editor.api.js——Ctrl+F/Ctrl+H 建格即死（产物捆里 find-widget/StartFindAction 零痕迹扫证）。
+ * 修＝loadMonaco 显式 import findController.js（引入即注册 FindController＋默认键位族）。
+ *
+ * 语义分界（⛔ 混账）：编辑器内＝**当前文件**（Monaco 原生部件）；全局＝**工程**（SearchView→
+ * bridgeSearchInProject，B69 族——replaceInProject/预览/撤销都在那边）。
+ */
+import { describe, it, expect } from 'vitest';
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+describe('B80 ①：装配钉（findController 进 Monaco 装载链）', () => {
+  it('loadMonaco 显式引入 findController（⛔ 靠 editor.main 代装——本壳装的是 editor.api.js）', () => {
+    const sh = readFile('src/app/IdeShell.tsx');
+    // 行首裸 import 形（⛔ 注释影——「// await import(...)」也含字面量，反向自证实咬过）；
+    // specifier 走包 exports 形（monaco-editor/editor/contrib/*→esm/vs/*——⛔ 裸写 esm/vs 撞 exports 墙）
+    expect(sh).toMatch(/\n\s*await import\('monaco-editor\/editor\/contrib\/find\/browser\/findController\.js'\);/);
+    expect(sh).toContain('B80');
+  });
+  it('壳层键位表不吞 Ctrl+F/Ctrl+H（编辑器内查找的键不被全局命令抢走）', () => {
+    const defs = readFile('src/app/commands/definitions.ts');
+    for (const bad of ["'Mod+F'", "'Mod+H'", "'Ctrl+F'", "'Ctrl+H'"]) {
+      expect(defs.includes(bad), `键位 ${bad} 被壳层注册＝编辑器内查找被抢`).toBe(false);
+    }
+  });
+});
+
+describe('B80 ②：Monaco 原生读数钉（上游部件/键位在册——引入即活的依据）', () => {
+  const find = readFile('node_modules/monaco-editor/esm/vs/editor/contrib/find/browser/findController.js');
+  it('查找 Ctrl+F／替换 Ctrl+H（mac＝Ctrl+Alt+F）默认键位在册', () => {
+    expect(find).toContain('2048 /* KeyMod.CtrlCmd */ | 36 /* KeyCode.KeyF */');
+    expect(find).toContain('2048 /* KeyMod.CtrlCmd */ | 38 /* KeyCode.KeyH */');
+    expect(find).toContain('2048 /* KeyMod.CtrlCmd */ | 512 /* KeyMod.Alt */ | 36 /* KeyCode.KeyF */');
+  });
+  it('导航（F3/Shift+F3）＋替换全部（Ctrl+Alt+Enter）＋Esc 关部件在册', () => {
+    expect(find).toContain('61 /* KeyCode.F3 */');
+    expect(find).toContain('1024 /* KeyMod.Shift */ | 61 /* KeyCode.F3 */');
+    expect(find).toContain('2048 /* KeyMod.CtrlCmd */ | 512 /* KeyMod.Alt */ | 3 /* KeyCode.Enter */');
+    expect(find).toContain('9 /* KeyCode.Escape */');
+  });
+  it('FindController 以 Eager 注册为编辑器贡献（建格即在场）＋Find 动作族注册', () => {
+    expect(find).toContain('registerEditorContribution(CommonFindController.ID, FindController, 0 /* EditorContributionInstantiation.Eager */)');
+    expect(find).toContain('registerEditorAction(StartFindWithArgsAction)');
+    expect(find).toContain('registerEditorAction(StartFindWithSelectionAction)');
+  });
+});
+
+describe('B80 ③：语义分界钉（编辑器内＝当前文件·Monaco 原生；全局＝工程·SearchView）', () => {
+  it('全局搜索的域＝工程（SearchView 走 bridgeSearchInProject——⛔ 与编辑器内当前文件混账）', () => {
+    const sv = readFile('src/app/SearchView.tsx');
+    expect(sv).toContain('bridgeSearchInProject');
+  });
+  it('全局搜索键位＝Ctrl+Shift+F（与编辑器内 Ctrl+F/Ctrl+H 分层不撞）', () => {
+    const defs = readFile('src/app/commands/definitions.ts');
+    expect(defs).toContain("keybinding: { base: 'Mod+Shift+F' }");
+    expect(defs).toContain("id: 'search.focus'");
+  });
+});
+
+function readFile(p: string): string {
+  const f = join(__dirname, '..', '..', p);
+  expect(existsSync(f), `文件缺席：${p}`).toBe(true);
+  return readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+}
