@@ -474,3 +474,51 @@ Rust 线 `809a397` 交付 `differentialDesktop.seq.json`（四条全）⇒ 格�
 ### ④ 磁盘纪律（调度线 13:05 插单）
 
 - 两轮清理：profiles 档案 1886+311.5MB、堆快照 151.6MB、过期截图 4MB、oc-perm 现场——**合计释放 2353MB**。保留：harness 脚本族、台账证据图（verify-mount／circuit-final／ai-e2e 十一颗）、shared/ 基线。
+
+---
+
+## §二十 三档权限真机走查（块一）——v3 假红翻案＋三颗真修，20/20 绿（2026-11-07 15:00–16:20）
+
+### ① 翻案：v3 那句「回包面死」七分是 harness 自造
+
+- **工具选错**：v3 全矩阵用 fs.writeTextFile——它契约 `requiresApproval:true`（每枪静态卡＝设计，覆写留版族），
+  且**物理出不了根**（root_rel_of→api_rel 对 `..` 当场 BAD_ARGS）。「工程内不问」「工程外写」两格的
+  正主是 fs.createFile（静态 false、dir 是工程外靶）。三档闸的正主是 fs.delete 族。
+- **点卡点错**：`clickCardBtn` 全局找**第一颗**允许钮＝旧卡吃新卡的点击（inside 静态卡被后续步骤点掉、
+  文件晚落盘＝「执行了但没回包」的假相；真因是 harness 30s 自设超时 < 静态卡 540s 人窗）。
+- **真 P1 只有一颗**：三选一卡的 `{approvalId,choice}` 回执被名册误杀（下②-1）。sys.ping 30ms 回包、
+  二值卡（静态/警示）唤醒链 0.4-1.2s 全通——「回包面」从没死过，死的是 choice 那条名册缝。
+
+### ② 三颗真修（一件一提交）
+
+1. **P1·名册误杀**（`2b1d809`）：`shared/apiRequired.json` 的 `required.agentApproval=[approvalId,approved]`
+   ⇒ choice 回执枪枪 BAD_ARGS、前端 .catch 吞掉、审批挂 540s、桥 30s 丢回包——§2.3 第二梯队给 dispatch
+   加了 choice 分路，名册没跟上。修＝required 只留 approvalId、argTypes 补 choice；钉＝cargo gate_rpc 两形放行。
+2. **fs.createFile 缺目录顶缸**（`0f3f202`）：auto/full 工程外写撞 HANDLER_ERROR「os error 3」＝R187 那族。
+   修＝落笔前在场判，NOT_FOUND 同 fs.move「不在盘上（建夹是 fs.createFolder 的活）」（两壳同句同码）；
+   桩修一颗（工作区文件夹在盘上＝假盘登记目录）。
+3. **dynamicApproval 上桌**（`a136d6d`）：桥的分档超时只吃静态 requiresApproval——动态卡（工程外三档/
+   降级警示）人读卡超 30s 就丢回包而卡照活、点照落＝R167d 借尸还魂。修＝listTools 行给 outside_gate 八颗
+   标 `dynamicApproval:true`（扩展按 approvalWhen 在场），桥 approvalSet 静态∥动态都收（审批窗 600s）。
+
+### ③ 走查矩阵 20/20（vv-perm-tiers v4：三档×{新建/改写/穿越写/工程外写/破坏删}＋会话旗＋审计账）
+
+- **ask**：新建不问直建✓；改写静态卡每枪（设计）允许→落盘✓、拒绝→盘不动✓；穿越写允许后仍 BAD_ARGS✓；
+  工程外写三选一卡[拒绝/本会话允许/永久允许] permanent→落盘✓；破坏删三选一 拒→不删、重打 permanent→真删✓；
+  **会话旗**：session 点后下一枪免问直写✓。
+- **auto**：工程外写免问直写✓（重点格）；破坏删**仍逐枪**二值警示卡 拒→不删、重打允许→真删✓（重点格）。
+- **full**：工程外写/破坏删全免问直落✓、**静态改写卡不免**（full 只放开工程外三档，静态闸是另一道）✓。
+- **审计对账**：full删=auto（只记录不拦）⏐ auto删=approved（卡过的枪）⏐ auto写=auto ✓（89 行账现读）。
+- 证据：`.tmpbuild/perm-tiers/` 截图 5 颗（静态改写卡／三选一写卡／三选一删卡／二值警示删卡）＋steps.json。
+
+### ④ 闸口回归
+
+- cargo 全量 **333/333 绿**（新增三颗钉：名册闸两形／createFile 档五两案／dynamicApproval 标族+桥消费）；
+  vitest 五套件（tauriMirror/argTypesRoster/apiCrossLine/mcpBridge/extensionHost）绿——途中抓修：注册表
+  sys.listTools 的 returns 忘了同步入册（tauriMirror 当场红）、桩 fidelity 两颗旧用例靠补种子（③2 同因）。
+
+### ⑤ 磁盘纪律
+
+- 清：perm-tiers 的 WebView2 profiles（harness finally 自清）＋pick-hunks 补丁档＋zz-debug 探针＋msg-*.txt 随用随删。
+- 留：vv-perm-tiers.cjs（闸外脚本，.tmpbuild 不入库——三修的回归已进 cargo/vitest 闸，照「进闸别只留脚本」办）。
+
