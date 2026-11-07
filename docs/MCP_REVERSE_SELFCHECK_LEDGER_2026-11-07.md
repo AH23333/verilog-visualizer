@@ -340,3 +340,35 @@ claims 9→6、「首跑量到 9 颗」转**豁免**（历史首跑读数＝证�
 （`--expose-gc`＋v8.getHeapSnapshot 逐千枪一颗，看 Retained Size 前三名）——量级小（百万枪级才成气候）但方向是真的。
 附带佐证：未开户工程 `vvReady` 闸 ⇒ 审计零落账、缓冲与 flush timer 零增长（与本读数一致）。
 环境注：`process.getActiveResources()` 在这颗宿主构建上恒空（handles 走 `_getActiveHandles`——读数口径诚实记）。
+
+## 十五、同译收零＋heap snapshot 深查（2026-11-07，调度线三件之①②）——`3338691`
+
+### ① 同译 9 颗全收编（9→6→0）
+
+扩展侧 6 颗归桌面形（New file/New folder/Copy Path/outside the project〔常态句〕/ran/deleting this one——§十三-③ 裁定方向），
+`KNOWN_DIVERGENT` **名册到零**；`i18nDivergentRoster` 主人随名册到零一并退役（selfClaims② 要主人>0）＋claims 摘除＋
+「首跑量到 9 颗」转豁免留档（历史读数＝证据）。同译闸常绿：交集 38 键零分译，新增分译当场红的机制原样在岗。
+
+### ② heap snapshot 深查（§十四移交项，本线收回做）——结论先行
+
+**结论：无真泄漏。RSS 缓爬 ≈8 成是碎片＋V8 页面保留，快照差分只见 V8 字节码暖机对象，应用面零聚集。⛔ 改任何东西。**
+
+- **判据②（碎片⇔真滞留判别法）**：`--js-flags=--expose-gc` 进宿主，逐窗采 `heapUsed(gc 前)` 与 `heapUsedGc(全 gc 后)`——
+  **地板平而总量爬＝短命对象卡碎片；地板同速率爬＝真滞留**。实测 12000 枪：RSS 净 +22.1MB ⇔ gc 地板净 **+4.5MB**
+  （地板 ≈ 总量 2 成，且含 JIT 暖机）⇒ **碎片主导**。
+- **判据①（快照对差分）**：iter 2000 与 12000 各一颗 `.heapsnapshot`（gc 后取），按 (type,name) 聚合 selfSize 差值 Top 榜——
+  前两名＝V8 内建（InstructionStream +0.14MB／TrustedByteArray +0.08MB＝字节码暖机），**应用面对象零上榜**。
+  执行器帧（契约现读/审批折/审计闸）那批小对象**不在滞留**——③ 的缓存设想因此不成立：没有可省的滞留，
+  缓存契约反而引入陈旧风险（R242「每枪现读」是刻意的，⛔ 为纸片节约换正确性）。
+-  harness 沉淀：`test:soak` 现在自带 expose-gc＋快照对＋差分榜打印（VV_SOAK_SNAP_AT 控快照位）。
+
+## 十六、桌面翼首跑对账＋真差名册（2026-11-07，本轮顺手账）——`2db702a`
+
+Rust 线 `b91d5c6` 交付 `differentialDesktop.jsonl`（102 行）⇒ 格六首跑真比：**7 真差逐颗核**——
+①-③ duplicateFile/duplicateFolder/copyToSandbox writes 三颗＝**桩保真度债第二发**（stub `copy()` 只落 files 不记
+writeCalls，副本写在副作用面凭空消失＝桩差⛔ 产品差，补记即收）；剩 4 颗真分岔入 `_真差在册`（名册读数逐字抄两翼）：
+桌面 `.djs` 落盘族多推 `push.siblings`（createFile.sandbox／circuits.toggle／copyToSandbox——扩展壳同臂只在 doc 通道）、
+`circuits.toggle` 写**目录层**表 ⇔ 扩展壳根层。**裁定归双壳同批**。
+名册三判（新真差红／名册读数与现场分家红／差已消死条目红——只许降），自证 vv-toggle56（桌面翼改第三形⇒红点名
+名册漂移 fs.createFile.sandbox:events⇒复原绿）。
+另有 8 颗缺案＝桌面翼没跑（appendTextFile/searchProject×3/compileAndShow.missing/面闸探针×3）——Rust 线补案或答口径。

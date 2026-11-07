@@ -18,7 +18,7 @@ import { registerRpcTools } from '../dispatch';
 
 interface Sample {
   iter: number; ms: number;
-  rssMB: number; heapUsedMB: number; heapTotalMB: number; externalMB: number;
+  rssMB: number; heapUsedMB: number; heapUsedGcMB: number; heapTotalMB: number; externalMB: number;
   handles: number; resources: number; timers: number;
   p50ms: number; maxMs: number;
 }
@@ -72,14 +72,30 @@ export async function run(): Promise<void> {
   const t0 = Date.now();
   const samples: Sample[] = [];
   let lat: number[] = [];
+  // ② 判据两件套：全 gc 后的 heapUsed（**真滞留**）⇔ RSS/heapTotal（**含碎片**）——
+  //  地板平而总量爬＝短命对象卡碎片；地板同速率爬＝真滞留。快照对（VV_SOAK_SNAPSHOT=前缀）给滞留者指名。
+  const gcFn = (global as { gc?: () => void }).gc;
+  const v8 = await import('node:v8');
+  const snapPrefix = process.env.VV_SOAK_SNAPSHOT ?? '';
+  const SNAP_AT = Number(process.env.VV_SOAK_SNAP_AT ?? 2000);
+  const snap = (tag: string): string => {
+    if (!snapPrefix) return '';
+    gcFn?.();
+    const f = `${snapPrefix}-${tag}.heapsnapshot`;
+    v8.writeHeapSnapshot(f);
+    return f;
+  };
   const take = (iter: number): void => {
     lat.sort((a, b) => a - b);
     const m = process.memoryUsage();
+    gcFn?.();
+    const mg = process.memoryUsage();
     const h = sampleHandles();
     samples.push({
       iter, ms: Date.now() - t0,
       rssMB: +(m.rss / 1048576).toFixed(1),
       heapUsedMB: +(m.heapUsed / 1048576).toFixed(1),
+      heapUsedGcMB: +(mg.heapUsed / 1048576).toFixed(1),
       heapTotalMB: +(m.heapTotal / 1048576).toFixed(1),
       externalMB: +(m.external / 1048576).toFixed(1),
       ...h,
@@ -90,21 +106,26 @@ export async function run(): Promise<void> {
   };
   take(0);
   let failed = 0;
+  const snapFiles: string[] = [];
   for (let i = 1; i <= ITERS; i++) {
     const [tool, args] = mix[i % mix.length];
     const c0 = Date.now();
     try { await executeTool(ctx, CALLER_AGENT, tool, args); } catch { failed++; }
     lat.push(Date.now() - c0);
+    if (i === SNAP_AT) { const f = snap('a'); if (f) snapFiles.push(f); }
     if (i % WINDOW === 0) take(i);
   }
   const first = samples[0];
   const last = samples[samples.length - 1];
+  const b = snap('b'); if (b) snapFiles.push(b);
   const handleGrowth = last.handles - first.handles;
   const ok = handleGrowth <= HANDLE_GROW_CAP && failed === 0;
   const payload = {
     ok, iters: ITERS, window: WINDOW, failedCalls: failed,
     handleGrowth, handleCap: HANDLE_GROW_CAP,
     rssGrowthMB: +(last.rssMB - first.rssMB).toFixed(1),
+    gcFloorGrowthMB: +(last.heapUsedGcMB - first.heapUsedGcMB).toFixed(1),
+    gcAvailable: !!gcFn, snapshotFiles: snapFiles,
     samples,
   };
   fs.writeFileSync(resultsPath, JSON.stringify(payload, null, 1));

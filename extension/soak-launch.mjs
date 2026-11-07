@@ -50,6 +50,8 @@ const args = [
   '--user-data-dir', profile,
   '--disable-extension', 'local.verilog-visualizer-vscode',
   '--disable-workspace-trust', '--disable-gpu', '--no-sandbox',
+  // expose-gc＝判据②的尺：全 gc 后 heapUsed＝真滞留（短命对象卡碎片 ⇔ 真滞留，没这颗分不开）
+  '--js-flags=--expose-gc',
 ];
 console.log(`[soak] 拉真机：${exe}（${process.env.VV_SOAK_ITERS ?? 3000} 枪／窗 ${process.env.VV_SOAK_WINDOW ?? 250}）`);
 const cleanEnv = { ...process.env };
@@ -57,7 +59,11 @@ delete cleanEnv.ELECTRON_RUN_AS_NODE;
 delete cleanEnv.NODE_OPTIONS;
 const child = spawn(exe, args, {
   cwd: APP,
-  env: { ...cleanEnv, NODE_ENV: 'development', VSCODE_DEV: '1', VSCODE_CLI: '1', VV_REAL_RESULTS: resultsPath, VV_REAL_WORKSPACE: ws },
+  env: {
+    ...cleanEnv, NODE_ENV: 'development', VSCODE_DEV: '1', VSCODE_CLI: '1', VV_REAL_RESULTS: resultsPath, VV_REAL_WORKSPACE: ws,
+    // 快照对前缀（默认开：滞留者指名是判据①的料；⛔ 要关＝VV_SOAK_SNAPSHOT= 空串）
+    VV_SOAK_SNAPSHOT: process.env.VV_SOAK_SNAPSHOT ?? path.join(scratch, `vv-heap-${Date.now()}`),
+  },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let out = '';
@@ -90,10 +96,43 @@ if (!fs.existsSync(resultsPath)) {
 const r = JSON.parse(fs.readFileSync(resultsPath, 'utf8'));
 
 // 曲线摘要：逐窗读数（调度线：报曲线和拐点，⛔ 只报起止值）
-console.log('\niter   累计s   rssMB  heapUsed  handles  resources  timers  p50ms  maxms');
+console.log('\niter   累计s   rssMB  heapUsed  gc地板  handles  resources  timers  p50ms  maxms');
 for (const s of r.samples) {
-  console.log(`${String(s.iter).padStart(5)} ${String((s.ms / 1000).toFixed(0)).padStart(7)} ${String(s.rssMB).padStart(7)} ${String(s.heapUsedMB).padStart(9)} ${String(s.handles).padStart(8)} ${String(s.resources).padStart(10)} ${String(s.timers).padStart(7)} ${String(s.p50ms).padStart(6)} ${String(s.maxMs).padStart(7)}`);
+  console.log(`${String(s.iter).padStart(5)} ${String((s.ms / 1000).toFixed(0)).padStart(7)} ${String(s.rssMB).padStart(7)} ${String(s.heapUsedMB).padStart(9)} ${String(s.heapUsedGcMB ?? '—').padStart(7)} ${String(s.handles).padStart(8)} ${String(s.resources).padStart(10)} ${String(s.timers).padStart(7)} ${String(s.p50ms).padStart(6)} ${String(s.maxMs).padStart(7)}`);
 }
 console.log(`\n[soak] ${r.iters} 枪（失败 ${r.failedCalls}）／句柄 ${r.samples[0].handles}→${r.samples.at(-1).handles}（+${r.handleGrowth}，帽 ${r.handleCap}）／RSS 净 ${r.rssGrowthMB}MB`);
+if (r.gcAvailable) {
+  console.log(`[soak] 判据②：全 gc 地板净 ${r.gcFloorGrowthMB}MB ⇔ RSS 净 ${r.rssGrowthMB}MB——` +
+    `${r.gcFloorGrowthMB >= r.rssGrowthMB * 0.5 ? '地板跟爬＝**真滞留**主导' : '地板缓于总量＝**碎片**主导（短命对象卡在保留页）'}`);
+}
+// 判据①：快照对差分——按 (type,name) 聚合 selfSize，差值 Top 榜＝滞留者指名
+if (r.snapshotFiles?.length === 2) {
+  const load = (f) => {
+    const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+    const fields = j.snapshot.meta.node_fields;
+    const [ti, ni, si] = [fields.indexOf('type'), fields.indexOf('name'), fields.indexOf('self_size')];
+    const map = new Map();
+    for (let i = 0; i < j.nodes.length; i += fields.length) {
+      const key = `${j.strings[j.nodes[i + ti]]}::${j.strings[j.nodes[i + ni]]}`;
+      const cur = map.get(key) ?? { count: 0, size: 0 };
+      cur.count++; cur.size += j.nodes[i + si];
+      map.set(key, cur);
+    }
+    return map;
+  };
+  const [A, B] = r.snapshotFiles.map(load);
+  const deltas = [];
+  for (const [k, b] of B) {
+    const a = A.get(k) ?? { count: 0, size: 0 };
+    const dSize = b.size - a.size, dCount = b.count - a.count;
+    if (dSize > 64 * 1024 || dCount > 200) deltas.push({ k, dCount, dSize });
+  }
+  deltas.sort((x, y) => y.dSize - x.dSize);
+  console.log(`\n[soak] 判据① 快照对差分 Top（${path.basename(r.snapshotFiles[0])} → ${path.basename(r.snapshotFiles[1])}）：`);
+  for (const d of deltas.slice(0, 12)) {
+    console.log(`  +${(d.dSize / 1048576).toFixed(2).padStart(6)}MB +${String(d.dCount).padStart(7)} 颗  ${d.k.slice(0, 110)}`);
+  }
+  if (!deltas.length) console.log('  （差值全在阈下——滞留物种不显著）');
+}
 console.log(`[soak] ${r.ok ? '✅ 无泄漏签名' : '❌ 泄漏签名'} — 工作区保留：${ws}`);
 process.exit(r.ok ? 0 : 1);
