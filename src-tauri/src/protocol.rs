@@ -3481,11 +3481,15 @@ fn graph_flatten(cells: &[Value], expand: &str) -> Result<(Vec<Value>, Vec<Value
     Ok((devices, links, subs, unknown, ports_by_id))
 }
 
-/// `graphReadReply` 镜像：文本进、回包出（verdict 支也在内）；帽/词表外抛 GraphFail。
-pub(crate) fn graph_read_reply(path: &str, bytes: usize, text: &str, expand_v: Option<&Value>, include_v: Option<&Value>) -> Result<Value, GraphFail> {
+/// `graphReadReply` 镜像的**模型层**：文本进、模型出（verdict 支也在内）；帽/词表外抛 GraphFail。
+/// 图模型建造（**无回包帽**——分析族八臂吃这层）：解析 → 硬帽（CELL/LINK 超＝TOO_LARGE 如实拒）→
+/// 并查集组网 → 全量 cells/nets/subcircuits/unknownPorts。`truncated` 恒 false＝**模型本体完整**
+/// （裁定①：truncated 的语义＝「拿到的模型是否完整」——模型只有「完整」与「拒答」两态，⛔ 截模型）。
+/// 64KB 回包帽是**回信形状**的事，只长在 `graph_read_reply` 那一层（2026-11-08 肥胖靶抓到的病：
+/// 分析族曾吃截断后的回包——cone 千门链只见 4 颗照报 truncated:false／drc 5812 颗伪影 dead-link）。
+pub(crate) fn graph_model_json(path: &str, bytes: usize, text: &str, expand_v: Option<&Value>) -> Result<Value, GraphFail> {
     const CELL_CAP: usize = 20000;
     const LINK_CAP: usize = 40000;
-    const REPLY_CAP: usize = 65536;
     let expand = match expand_v {
         None => "shallow".to_string(),
         Some(v) => {
@@ -3494,17 +3498,6 @@ pub(crate) fn graph_read_reply(path: &str, bytes: usize, text: &str, expand_v: O
                 return Err(GraphFail::BadArgs(format!("graph.read 的 expand 词表外：{}（只认 none/shallow/full，缺省 shallow）", serde_json::to_string(v).unwrap_or_default())));
             }
             s
-        }
-    };
-    let include: Option<Vec<String>> = match include_v {
-        None => None,
-        Some(v) => {
-            let arr = v.as_array();
-            let ok = arr.map(|a| a.iter().all(|x| x.as_str().map(|s| ["cells", "nets", "ports"].contains(&s)).unwrap_or(false))).unwrap_or(false);
-            if !ok {
-                return Err(GraphFail::BadArgs("graph.read 的 include 只收 ('cells'|'nets'|'ports')[] 子集（⛔ 串/散件）".to_string()));
-            }
-            Some(arr.unwrap().iter().map(|x| gstr(Some(x))).collect())
         }
     };
 
@@ -3666,28 +3659,60 @@ pub(crate) fn graph_read_reply(path: &str, bytes: usize, text: &str, expand_v: O
     let total = json!(counts.0 + counts.1 + counts.2);
     let basis = json!({ "path": path, "bytes": bytes, "parser": "graphModel/1" });
     let mut out = json!({ "ok": true, "path": path, "bytes": bytes, "basis": basis });
-    let with_cells = include.as_ref().map(|s| s.iter().any(|x| x == "cells")).unwrap_or(true);
-    let with_ports = include.as_ref().map(|s| s.iter().any(|x| x == "ports")).unwrap_or(true);
-    if with_cells {
-        let cs: Vec<Value> = if with_ports { cells_out.clone() } else {
-            cells_out.iter().map(|c| { let mut o = c.clone(); o.as_object_mut().unwrap().remove("ports"); o }).collect()
-        };
-        out.as_object_mut().unwrap().insert("cells".into(), json!(cs));
-    }
-    let with_nets = include.as_ref().map(|s| s.iter().any(|x| x == "nets")).unwrap_or(true);
-    if with_nets { out.as_object_mut().unwrap().insert("nets".into(), json!(nets)); }
+    out.as_object_mut().unwrap().insert("cells".into(), json!(cells_out));
+    out.as_object_mut().unwrap().insert("nets".into(), json!(nets));
     out.as_object_mut().unwrap().insert("subcircuits".into(), json!(subs.iter().map(|(i, ct, ch)| json!({ "instance": i, "celltype": ct, "chain": ch })).collect::<Vec<Value>>()));
     out.as_object_mut().unwrap().insert("unknownPorts".into(), json!(unknown));
     out.as_object_mut().unwrap().insert("total".into(), total.clone());
     out.as_object_mut().unwrap().insert("truncated".into(), json!(false));
+    Ok(out)
+}
+
+/// `graph.read` 的回信形状：**完整模型**（`graph_model_json`）→ include 收键 → 回包帽 64KB
+/// （截最长顶层数组折半留头，`truncated:true`＋note 报截前颗数）。模型不完整的情形不存在于这一层
+/// ——硬帽在模型层就 TOO_LARGE 拒了；这里的截断只裁回信大小，模型本体完整。
+pub(crate) fn graph_read_reply(path: &str, bytes: usize, text: &str, expand_v: Option<&Value>, include_v: Option<&Value>) -> Result<Value, GraphFail> {
+    const REPLY_CAP: usize = 65536;
+    let include: Option<Vec<String>> = match include_v {
+        None => None,
+        Some(v) => {
+            let arr = v.as_array();
+            let ok = arr.map(|a| a.iter().all(|x| x.as_str().map(|s| ["cells", "nets", "ports"].contains(&s)).unwrap_or(false))).unwrap_or(false);
+            if !ok {
+                return Err(GraphFail::BadArgs("graph.read 的 include 只收 ('cells'|'nets'|'ports')[] 子集（⛔ 串/散件）".to_string()));
+            }
+            Some(arr.unwrap().iter().map(|x| gstr(Some(x))).collect())
+        }
+    };
+    let mut out = graph_model_json(path, bytes, text, expand_v)?;
+    if out.get("cells").and_then(|c| c.as_array()).is_none() {
+        return Ok(out);   // verdict 支透传（BAD_EXT/PARSE_ERROR 那族——没有 cells 可收）
+    }
+    let with_cells = include.as_ref().map(|s| s.iter().any(|x| x == "cells")).unwrap_or(true);
+    let with_ports = include.as_ref().map(|s| s.iter().any(|x| x == "ports")).unwrap_or(true);
+    if !with_cells {
+        out.as_object_mut().unwrap().remove("cells");
+    } else if !with_ports {
+        let cs: Vec<Value> = out.get("cells").and_then(|c| c.as_array()).cloned().unwrap_or_default()
+            .iter().map(|c| { let mut o = c.clone(); o.as_object_mut().unwrap().remove("ports"); o }).collect();
+        out.as_object_mut().unwrap().insert("cells".into(), json!(cs));
+    }
+    let with_nets = include.as_ref().map(|s| s.iter().any(|x| x == "nets")).unwrap_or(true);
+    if !with_nets { out.as_object_mut().unwrap().remove("nets"); }
+    let counts = (
+        out.get("cells").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0),
+        out.get("nets").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0),
+        out.get("subcircuits").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0),
+        out.get("unknownPorts").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0),
+    );
 
     // 回包帽 64KB：截最长顶层数组折半留头（len>1 才候选），旗标/note 先进包再量
     let jlen = |v: &Value| serde_json::to_string(v).map(|s| s.len()).unwrap_or(0);
     if jlen(&out) > REPLY_CAP {
         out.as_object_mut().unwrap().insert("truncated".into(), json!(true));
         out.as_object_mut().unwrap().insert("note".into(), json!(format!(
-            "按 64KB 帽截断（截前 cells={}/nets={}/subcircuits={}/unknownPorts={}——⛔ 把截断当全图；用 include/expand 收敛重打）",
-            counts.0, counts.1, counts.2, unknown.len())));
+            "按 64KB 帽截断（截前 cells={}/nets={}/subcircuits={}/unknownPorts={}——模型本体完整，裁的只是这颗回包；⛔ 把截断当全图，用 include/expand 收敛重打）",
+            counts.0, counts.1, counts.2, counts.3)));
         loop {
             let mut best: Option<String> = None;
             let mut best_len = 0usize;
@@ -3718,12 +3743,14 @@ fn read_port_ref(x: Option<&Value>, label: &str) -> Result<(String, String), Gra
     Ok((cell.to_string(), port.to_string()))
 }
 
-/// `graph.cone` 镜像：扇入/扇出锥（端口级 BFS）。图面由 graph_read_reply 供（verdict 支原样透传）。
+/// `graph.cone` 镜像：扇入/扇出锥（端口级 BFS）。图面由 **graph_model_json**（完整模型层）供——
+/// ⛔ 吃 graph_read_reply 的回包层（64KB 截断体——2026-11-08 层拆前那颗病：千门链只见 4 颗照报
+/// truncated:false；常驻判据＝`analysis_arms_eat_the_full_model_not_the_trimmed_reply`）。verdict 支原样透传。
 /// stopAt/depth/budget/io 的断边语义与 TS 正本同一份（改一边不改另一边＝对拍红）。
 pub(crate) fn graph_cone_reply(path: &str, bytes: usize, text: &str, args: &Value) -> Result<Value, GraphFail> {
     let cross = args.get("crossHierarchy").map(|v| js_truthy(v)).unwrap_or(false);
     let expand_v = if cross { Some(json!("full")) } else { None };
-    let reply = graph_read_reply(path, bytes, text, expand_v.as_ref(), None)?;
+    let reply = graph_model_json(path, bytes, text, expand_v.as_ref())?;
     let cells_v = match reply.get("cells").and_then(|c| c.as_array()) {
         Some(a) => a.clone(),
         None => return Ok(reply),   // verdict 支透传
@@ -4038,7 +4065,7 @@ fn scc_cells_nets(g: &CombG, scc: &[usize]) -> (Vec<String>, Vec<String>) {
 pub(crate) fn graph_loops_reply(path: &str, bytes: usize, text: &str, args: &Value) -> Result<Value, GraphFail> {
     let cross = args.get("crossHierarchy").map(|v| js_truthy(v)).unwrap_or(false);
     let expand_v = if cross { Some(json!("full")) } else { None };
-    let reply = graph_read_reply(path, bytes, text, expand_v.as_ref(), None)?;
+    let reply = graph_model_json(path, bytes, text, expand_v.as_ref())?;
     let cells_v = match reply.get("cells").and_then(|c| c.as_array()) {
         Some(a) => a.clone(),
         None => return Ok(reply),   // verdict 支透传
@@ -4074,7 +4101,7 @@ fn sccs_len(loops: &[Value]) -> usize { loops.len() }
 /// 图＝与 loops 同一颗组合子图（时序断边恒断——设计稿 §3.1 的 stopAt 语义继承＝缺省 sequential 的固化）；
 /// all 档先跑环检测⇒有环带 note 列环。TS 正本 pathsReply 同一份（改一边不改另一边＝对拍红）。
 pub(crate) fn graph_paths_reply(path: &str, bytes: usize, text: &str, args: &Value) -> Result<Value, GraphFail> {
-    let reply = graph_read_reply(path, bytes, text, None, None)?;   // 固定浅展开（不穿透——跨层次路径属 P1）
+    let reply = graph_model_json(path, bytes, text, None)?;   // 固定浅展开（不穿透——跨层次路径属 P1）
     let cells_v = match reply.get("cells").and_then(|c| c.as_array()) {
         Some(a) => a.clone(),
         None => return Ok(reply),   // verdict 支透传
@@ -4246,7 +4273,7 @@ fn drc_type_known(ty: &str) -> bool {
 /// devices/端口表吃 graph_read_reply 图支；links 直读原文（isLink 颗五字段——图支把 Wire 并进 nets，
 /// 悬空/死链/自环的料只在原始 source/target 里）。词表外 cell 的三条端口族规则豁免（caveats 写明）。
 pub(crate) fn graph_drc_reply(path: &str, bytes: usize, text: &str, args: &Value) -> Result<Value, GraphFail> {
-    let reply = graph_read_reply(path, bytes, text, None, None)?;
+    let reply = graph_model_json(path, bytes, text, None)?;
     let cells_v = match reply.get("cells").and_then(|c| c.as_array()) {
         Some(a) => a.clone(),
         None => return Ok(reply),   // verdict 支透传
@@ -4578,7 +4605,7 @@ pub(crate) fn graph_hierarchy_reply(path: &str, bytes: usize, text: &str, args: 
     let want_shadow = args.get("reportShadowNets").and_then(|v| v.as_bool()).unwrap_or(false);
 
     // shadow 判定/超帽守卫吃 full 展开图支（verdict 支原样透传）
-    let reply = graph_read_reply(path, bytes, text, Some(&json!("full")), None)?;
+    let reply = graph_model_json(path, bytes, text, Some(&json!("full")))?;
     if reply.get("cells").and_then(|c| c.as_array()).is_none() {
         return Ok(reply);
     }
@@ -4736,7 +4763,7 @@ pub(crate) fn graph_impact_reply(path: &str, bytes: usize, text: &str, args: &Va
         },
     };
 
-    let reply = graph_read_reply(path, bytes, text, Some(&json!(if cross { "full" } else { "shallow" })), None)?;
+    let reply = graph_model_json(path, bytes, text, Some(&json!(if cross { "full" } else { "shallow" })))?;
     let cells_v = match reply.get("cells").and_then(|c| c.as_array()) {
         Some(a) => a.clone(),
         None => return Ok(reply),   // verdict 支透传
@@ -4894,7 +4921,7 @@ pub(crate) fn graph_timing_shape_reply(path: &str, bytes: usize, text: &str, arg
     }
 
     // 固定浅展开（与 graph.paths 同款：Subcircuit 黑盒——内层明细逐层各打；caveats 写明）
-    let reply = graph_read_reply(path, bytes, text, None, None)?;
+    let reply = graph_model_json(path, bytes, text, None)?;
     let cells_v = match reply.get("cells").and_then(|c| c.as_array()) {
         Some(a) => a.clone(),
         None => return Ok(reply),   // verdict 支透传
@@ -5063,7 +5090,7 @@ pub(crate) fn graph_timing_shape_reply(path: &str, bytes: usize, text: &str, arg
 /// 对拍＝graphCdcFixtures.json。severity 一律 info（「请人看一眼」⛔ 报成 error）。
 pub(crate) fn graph_cdc_reply(path: &str, bytes: usize, text: &str, _args: &Value) -> Result<Value, GraphFail> {
     const BUDGET: i64 = 20000;   // GRAPH_ANALYSIS_BUDGET（族同尺）
-    let reply = graph_read_reply(path, bytes, text, None, None)?;
+    let reply = graph_model_json(path, bytes, text, None)?;
     let cells_v = match reply.get("cells").and_then(|c| c.as_array()) {
         Some(a) => a.clone(),
         None => return Ok(reply),   // verdict 支透传

@@ -4679,3 +4679,40 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         assert!(drift.is_empty(), "桌面失败面 ⇄ 名册分家（逐案念一遍，改信封要同批改名册）：\n{}", drift.join("\n"));
         std::fs::remove_dir_all(&root).ok();
     }
+
+    /// 2026-11-08 层拆的常驻判据（指挥裁定③＋64KB 触发点实录：100 门/39KB 通、500 门/201KB 旧形断）：
+    /// >64KB 的图上——graph.read 回包照帽截断（truncated:true＋total 报全＝回信形状的诚实）；
+    /// 分析族臂（cone 代表八件）吃**完整模型层**（千门链全走通，⛔ 截断图默答）。
+    /// 反向自证锚：臂改吃 `graph_read_reply`（回包层）⇒ 本格 cone 颗数当场掉到前缀红。
+    #[test]
+    fn analysis_arms_eat_the_full_model_not_the_trimmed_reply() {
+        let root = std::env::temp_dir().join(format!("vv-gcap-{}-{}", std::process::id(), crate::audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let n = 600i64;   // 600 门串链（夹具必须真过 64KB——旧形 cone 只吃得到截断前缀）
+        let mut cells = vec![json!({"id":"head","type":"Input","bits":1,"label":"head","net":"n0","order":0,"position":{"x":10,"y":10}})];
+        for i in 0..n {
+            cells.push(json!({"id":format!("g_{i}"),"type":"And","bits":1,"label":format!("g_{i}"),"inputs":2,"net":format!("n{}",i+1),"order":i+1,"position":{"x":60+(i)*40,"y":10}}));
+        }
+        cells.push(json!({"id":"tail","type":"Output","bits":1,"label":"tail","net":format!("n{}",n+1),"order":n+1,"position":{"x":3000,"y":10}}));
+        cells.push(json!({"id":"w_h","type":"Wire","bits":1,"isLink":true,"source":{"id":"head","port":"out"},"target":{"id":"g_0","port":"in1"},"netname":"n0"}));
+        for i in 0..n-1 {
+            cells.push(json!({"id":format!("w_{i}"),"type":"Wire","bits":1,"isLink":true,"source":{"id":format!("g_{i}"),"port":"out"},"target":{"id":format!("g_{}",i+1),"port":"in1"},"netname":format!("n{}",i+1)}));
+        }
+        cells.push(json!({"id":"w_t","type":"Wire","bits":1,"isLink":true,"source":{"id":format!("g_{}",n-1),"port":"out"},"target":{"id":"tail","port":"in"},"netname":format!("n{n}")}));
+        let text = serde_json::to_string(&json!({ "cells": cells })).unwrap();
+        assert!(text.len() > 65536, "夹具必须真过 64KB 回包帽（现 {}B——不够就加门）", text.len());
+        std::fs::write(root.join("chain.djs"), &text).unwrap();
+        let mut h = fake(true);
+        // ① 回信形状层：64KB 帽截断＋truncated:true＋total＝截前全颗数（602 器件＋601 网）
+        let rd: Value = serde_json::from_str(&handle_line(&root, &json!({"id":1,"tool":"graph.read","args":{"path":"chain.djs"}}).to_string(), &mut h)).unwrap();
+        assert_eq!(rd["ok"], json!(true));
+        assert_eq!(rd["result"]["truncated"], json!(true), "超 64KB 的回包必须照报截断（⛔ 冒充全图）");
+        assert_eq!(rd["result"]["total"], json!(n + 2 + n + 1), "total＝截前全颗数（器件 602＋网 601）");
+        // ② 模型层（分析族吃这层）：千门链全走通＝层拆的正主证据
+        let cone: Value = serde_json::from_str(&handle_line(&root, &json!({"id":2,"tool":"graph.cone","args":{"path":"chain.djs","from":{"cell":"head","port":"out"},"direction":"fanout"}}).to_string(), &mut h)).unwrap();
+        assert_eq!(cone["ok"], json!(true));
+        assert_eq!(cone["result"]["cone"]["cells"].as_array().unwrap().len(), (n + 2) as usize,
+            "cone 必须吃完整模型（旧形吃截断回包＝只见 4 颗照报 truncated:false——那颗病的钉）");
+        assert_eq!(cone["result"]["truncated"], json!(false), "模型完整⇒truncated 恒 false（裁定①）");
+        std::fs::remove_dir_all(&root).ok();
+    }

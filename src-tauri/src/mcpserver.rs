@@ -3166,7 +3166,7 @@ fn user_run_tool_json(root: &Path, args: &Value) -> Result<Value, (String, Strin
             Err(_) => return Ok(json!({ "ok": true, "tool": format!("user.{}", entry.name), "verdict": "NOT_FOUND", "hint": format!("读不到「{rel}」") })),
         };
         graph_sha256 = json!(user_tools::sha256_hex_bytes(&raw));
-        graph = crate::protocol::graph_read_reply(&rel, raw.len(), &String::from_utf8_lossy(&raw), None, None)
+        graph = crate::protocol::graph_model_json(&rel, raw.len(), &String::from_utf8_lossy(&raw), None)   // 喂沙盒脚本＝完整模型层（⛔ 回包帽截断体——2026-11-08 层拆同族）
             .map_err(|e| match e {
                 crate::protocol::GraphFail::TooLarge(m) => ("TOO_LARGE".to_string(), crate::protocol::errf("TOO_LARGE", m)),
                 crate::protocol::GraphFail::BadArgs(m) => ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m)),

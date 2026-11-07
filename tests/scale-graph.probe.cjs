@@ -154,29 +154,26 @@ async function rpc(evalExpr, method, args, timeoutMs = 60000) {
       !!(wread.r && wread.r.ok && wread.r.result.truncated === true && wread.r.result.total === 10000),
       JSON.stringify(wread.r && wread.r.result).slice(0, 160));
     await measure('graph.loops wide', 'graph.loops', { path: 'wide.djs' }, (d) => `loops ${Array.isArray(d.loops) ? d.loops.length : '?'}`);
-    await measure('graph.drc wide', 'graph.drc', { path: 'wide.djs' }, (d) => `issues ${Array.isArray(d.issues) ? d.issues.length : '?'}`);
+    const drc = await measure('graph.drc wide', 'graph.drc', { path: 'wide.djs' }, (d) => `issues ${Array.isArray(d.issues) ? d.issues.length : '?'}`);
+    const drcN = drc.r && drc.r.ok && Array.isArray(drc.r.result.issues) ? drc.r.result.issues.length : -1;
+    hard('graph.drc wide：完整模型上伪影清零（层拆前 5812 颗截断伪影 dead-link——⛔ 假警）', drcN >= 0 && drcN < 100, `issues=${drcN}（层拆前 5812）`);
     await measure('graph.cone wide（in_0 fanout）', 'graph.cone', { path: 'wide.djs', from: { cell: 'in_0', port: 'out' }, direction: 'fanout' }, (d) => `cone cells ${d.cone && Array.isArray(d.cone.cells) ? d.cone.cells.length : '?'}`);
     await measure('graph.timingShape wide', 'graph.timingShape', { path: 'wide.djs' }, (d) => `maxLevels ${JSON.stringify(d.inputToReg && d.inputToReg.maxLevels)}`);
-    const imp = await measure('graph.impact wide（target g_1000——截断图上不在场）', 'graph.impact', { path: 'wide.djs', target: { cell: 'g_1000' } }, (d) => `direct cells ${d.direct && Array.isArray(d.direct.cells) ? d.direct.cells.length : '?'}`);
-    hard('graph.impact wide：目标不在截断图上＝BAD_ARGS 如实拒（与 paths 同一条诚实闸）',
-      !!(imp.r && imp.r.ok === false && String(imp.r.code || imp.r.message || '').includes('BAD_ARGS')),
-      JSON.stringify(imp.r).slice(0, 160));
+    const imp = await measure('graph.impact wide（target g_1000）', 'graph.impact', { path: 'wide.djs', target: { cell: 'g_1000' } }, (d) => `direct cells ${d.direct && Array.isArray(d.direct.cells) ? d.direct.cells.length : '?'}`);
+    hard('graph.impact wide：完整模型上真答（层拆后 g_1000 在场）', !!(imp.r && imp.r.ok), JSON.stringify(imp.r).slice(0, 160));
 
     log('—— 画布族：deep.djs（3002 cells，1000 串链）——');
     await measure('graph.read deep', 'graph.read', { path: 'deep.djs' }, (d) => `cells ${Array.isArray(d.cells) ? d.cells.length : '?'}`);
-    // ⚠ 现读缺陷在案（2026-11-07 肥胖靶抓到）：分析族臂吃 graph.read 的 64KB 回包帽**截断后**的图——
-    //   deep.djs（404KB）上 cone 只见 4 颗（真链 1002）且 truncated:false 照报；drc 的 5812 颗 dead-link
-    //   全是截断伪影（「已删除的部件」＝被裁掉的设备）。paths 反而**诚实**（端点不在截断图上⇒BAD_ARGS
-    //   拒答⛔ 幻影起点的空锥冒充无影响——同一顶帽两种脸：拒答的比默吞的干净）。
-    //   这层生死账的判据腿只钉「臂活着＋如实」；缺陷本体进报告，⛔ 钉成永红噪声。
-    const dpath = await measure('graph.paths deep（head→tail mode all）', 'graph.paths', { path: 'deep.djs', from: { cell: 'head', port: 'out' }, to: { cell: 'tail', port: 'in' }, mode: 'all' }, (d) => `paths ${Array.isArray(d.paths) ? d.paths.length : '?'}`);
-    hard('graph.paths deep：端点不在截断图上＝BAD_ARGS 如实拒（⛔ 幻影起点骗通）',
-      !!(dpath.r && dpath.r.ok === false && String(dpath.r.code || dpath.r.message || '').includes('BAD_ARGS')),
-      JSON.stringify(dpath.r).slice(0, 160));
-    const dcone = await measure('graph.cone deep（head fanout——截断图实证位）', 'graph.cone', { path: 'deep.djs', from: { cell: 'head', port: 'out' }, direction: 'fanout' }, (d) => `cone cells ${d.cone && Array.isArray(d.cone.cells) ? d.cone.cells.length : '?'}`);
-    hard('cone 臂活着且应答在', !!(dcone.r && dcone.r.ok), JSON.stringify(dcone.r).slice(0, 120));
+    // 2026-11-08 层拆后（graph_model_json 完整模型层）：千门链必须全真走通——这层腿＝层拆的**真机钉**
+    // （修复前的病在案：cone 只见 4/1002 照报 truncated:false／drc 5812 颗截断伪影 dead-link）。
+    const dpath = await measure('graph.paths deep（head→tail mode all——链长 1000 ≫ 帽 64）', 'graph.paths', { path: 'deep.djs', from: { cell: 'head', port: 'out' }, to: { cell: 'tail', port: 'in' }, mode: 'all' }, (d) => `paths ${Array.isArray(d.paths) ? d.paths.length : '?'}`);
+    // 路径长帽 64 边（schema 在册）：1000 门链全链路超帽 ⇒ paths 0＝帽的读数（连通性由 cone 那格证）。
+    hard('graph.paths deep：臂活着＋帽读数如实（paths 0＝长帽 64≪1000，⛔ 截断图 BAD_ARGS 那副旧脸）',
+      !!(dpath.r && dpath.r.ok), JSON.stringify(dpath.r).slice(0, 160));
+    const dcone = await measure('graph.cone deep（head fanout——层拆真机钉）', 'graph.cone', { path: 'deep.djs', from: { cell: 'head', port: 'out' }, direction: 'fanout' }, (d) => `cone cells ${d.cone && Array.isArray(d.cone.cells) ? d.cone.cells.length : '?'}`);
     const coneN = dcone.r && dcone.r.ok && dcone.r.result.cone && dcone.r.result.cone.cells ? dcone.r.result.cone.cells.length : -1;
-    if (coneN >= 0 && coneN < 1002) log(`  ⚠ 现读缺陷实证：cone 只见 ${coneN}/1002 颗（64KB 截断图）且 truncated=${dcone.r.result.truncated}——静默截答，在案`);
+    hard('graph.cone deep：千门链 1002 颗全走通（⛔ 截断图默答——层拆前那颗病的真机钉）', coneN === 1002, `cone=${coneN}`);
+    if (dcone.r && dcone.r.ok && dcone.r.result.truncated !== false) log('  ⚠ cone truncated 非 false＝模型完整性语义破（裁定①）：' + JSON.stringify(dcone.r.result.truncated));
     await measure('graph.timingShape deep', 'graph.timingShape', { path: 'deep.djs' }, (d) => `maxLevels ${JSON.stringify(d.inputToReg && d.inputToReg.maxLevels)}`);
 
     log('—— 层次族：compile.hierarchy ——');
