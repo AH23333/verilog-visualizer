@@ -1281,6 +1281,12 @@ export const EN: Record<string, string> = {
   '这会改写整个文件——所有行尾统一为 {eol}，保存时落盘。': 'This rewrites the whole file — all line endings become {eol} on save.',
   '切换': 'Switch',
 
+  // ===== UI 拉齐批 B76：崩溃恢复 =====
+  '恢复未保存的编辑': 'Recover Unsaved Changes',
+  '发现 {n} 个未保存的文件来自上次异常退出。要恢复它们吗？恢复后进的是未保存版本，磁盘文件没有被改动。': 'Found {n} unsaved file(s) from an abnormal exit. Recover them? Recovered files open with the unsaved content; the files on disk were not modified.',
+  '恢复': 'Recover',
+  '不恢复': "Don't Recover",
+
   // ===== UI 拉齐批 B18：转到符号 =====
   '转到符号…': 'Go to Symbol…',
   '没有可用的活动源码格。': 'No active source editor available.',

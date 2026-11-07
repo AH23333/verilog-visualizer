@@ -36,6 +36,8 @@ import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, cli
 import { StatusCursor, StatusProblems, StatusLanguage, StatusTabSize, StatusEol, StatusEncoding, StatusBell } from './StatusBar';
 import { BOM_CHAR, detectEncodingOf } from './fileEncoding';   // B73：BOM 判据唯一主人（⛔ 壳里再写 '\uFEFF' 第二份）
 import { gotoLineInteractive } from './gotoLine';
+// B76：崩溃恢复——日记写/摘（脏格防抖）、恢复暂存（boot 摆上、装载即取）、alive 心跳（暴毙点名）。
+import { writeJournalEntry, clearJournalEntry, takeRestore, journalRootOf, setJournalRoot, markAlive, heartbeat, clearAlive, nonSelfAliveSnapshot, unchangedSince, readJournal, planRestore, clearJournal, stageRestore, HEARTBEAT_MS } from './crashRecovery';
 // UI 拉齐批 B6a：大纲解析（B18 转到符号的 provider 数据源同一颗——⛔ 第二份正则）。
 import { outlineRowsMemo, activeSymbolIndex } from './outline';
 // UI 拉齐批 B18：大纲行 → Monaco 符号的映射算子（⛔ 壳里手写 range 拼装）。
@@ -533,6 +535,26 @@ function SourcePanel(props: IDockviewPanelProps) {
   const setDiffBase = (v: string | null): void => { diffBaseRef.current = v; setDiffBaseState(v); };
   // R423：重载整写时压脏重算（setValue 会 bump 版本号——⛔ 中途闪一枪 ●）。
   const suppressDirtySyncRef = useRef(false);
+  // B76：崩溃恢复两笔账——restoreMark＝本格正文是恢复暂存版（装载那拍挂上，建格那拍消费：
+  //  基线不落〔null ≠ 任何版本号＝恒脏〕——「恢复后进未保存版本而不是磁盘版本」的正主）；
+  //  journalTimer＝脏日记防抖（内容变动 800ms 后记一笔，连打不每键一枪）。
+  const restoreMarkRef = useRef(false);
+  const journalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // B76：脏日记写一笔（防抖调用点：内容变动那拍；干净＝摘——「正常关闭不留残留」的格侧那半）。
+  //  没根/没格＝不记（没归属⛔ 硬记）；超帽由 writeJournalEntry 照实降级（console.warn 说破）。
+  const journalSync = useCallback(() => {
+    const root = journalRootOf();
+    const p = pathRef.current;
+    if (!root || !p) return;
+    const m = editorRef.current?.getModel();
+    if (!m) return;
+    if (m.getVersionId() === savedVersionIdRef.current) { clearJournalEntry(root, p); return; }
+    writeJournalEntry(root, p, m.getValue(), Date.now());
+  }, []);
+  const scheduleJournalSync = useCallback(() => {
+    if (journalTimerRef.current) clearTimeout(journalTimerRef.current);
+    journalTimerRef.current = setTimeout(journalSync, 800);
+  }, [journalSync]);
   // tab 基名（初开＝path；改名 retarget 后跟 params.path——脏前缀按它重算）。
   const baseTitleRef = useRef<string>(baseOf(path));   // B56：tab label＝基名（全路径住 tooltip——VS Code tab 脸）
   /** tab 标题随脏态同步：脏＝`● ` 前缀（VS Code 同形），干净＝回基名。改名 retarget 后也走这颗
@@ -659,7 +681,15 @@ function SourcePanel(props: IDockviewPanelProps) {
     setBody(null); setErr(null); setSaveErr(null);
     baselineFpRef.current = null;
     readDisk()
-      .then((content) => { if (live) { baselineFpRef.current = fingerprint(content); setBody(content); } })
+      .then((content) => {
+        if (!live) return;
+        baselineFpRef.current = fingerprint(content);
+        // B76：恢复暂存优先（磁盘版打底对账〔baselineFp 照常＝外部对账链不断〕、日记版盖面——
+        //  「恢复后进未保存版本而不是磁盘版本」；取走即摘＝只在这格消费一次）。
+        const rst = takeRestore(path);
+        if (rst !== null) restoreMarkRef.current = true;
+        setBody(rst ?? content);
+      })
       .catch((e) => { if (live) setErr(why(e)); });
     return () => { live = false; };
   }, [path, readDisk]);
@@ -712,6 +742,9 @@ function SourcePanel(props: IDockviewPanelProps) {
       const receipt = await bridgeWriteTextFile(path, content, true);
       savedVersionIdRef.current = versionAtSave;
       baselineFpRef.current = fingerprint(content);   // R423：基线＝刚写的内容（watcher 自家回声拍＝同指纹＝none，⛔ 自家写盘误报）
+      // B76：存成＝日记摘账（防抖计时一并收——「正常关闭不留残留」的存盘侧那半）。
+      if (journalTimerRef.current) { clearTimeout(journalTimerRef.current); journalTimerRef.current = null; }
+      { const jr = journalRootOf(); if (jr) clearJournalEntry(jr, path); }
       syncDirtyTitle();
       dirtyDecoRefreshRef.current?.();   // B68：存成＝干净了，装饰整颗清空（臂里自己判）
       if (receipt.snapshot === null) flashNote(t('已保存。'));
@@ -952,7 +985,9 @@ function SourcePanel(props: IDockviewPanelProps) {
       // B6a：同一枪顺带给大纲发刷新拍（⛔ 第二处 onDidChangeModelContent 订阅）。
       const model = ed.getModel();
       savedVersionIdRef.current = model ? model.getVersionId() : null;
-      changeSub = ed.onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); bumpCursor(); });   // B19：内容变＝模块清单变＝符号段同拍换
+      // B76：恢复格＝基线不落（null ≠ 任何版本号＝恒脏——存盘那拍才落基线；restoreMark 消费即止）。
+      if (restoreMarkRef.current) { savedVersionIdRef.current = null; restoreMarkRef.current = false; }
+      changeSub = ed.onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); bumpCursor(); scheduleJournalSync(); });   // B19：内容变＝模块清单变＝符号段同拍换；B76：同拍驱日记防抖
       // B68：脏差异标记（gutter 色条＋行背景——当前 buffer ⇄ 磁盘版；LCS/装饰算子住 dirtyDiff 纯件）。
       //  刷新四拍：内容变（300ms 防抖）／保存成功／重载落盘（两臂尾调 ref）／外部变动拍（onFsTick——
       //  干净时整颗清空〔读盘在途存了＝赛回清空，不画旧账〕）。
@@ -1039,7 +1074,7 @@ function SourcePanel(props: IDockviewPanelProps) {
         ed.setPosition({ lineNumber: g.line, column: g.column });
       }
     });
-    return () => { live = false; changeSub?.dispose(); markSub?.dispose(); cursorSub?.dispose(); if (markTimer) clearTimeout(markTimer); decoSub?.dispose(); fsOffDeco?.(); wheelOff?.(); if (decoTimer) clearTimeout(decoTimer); dirtyDecoRefreshRef.current = null; clearConfigProblems(path); unregisterSourceEditor(props.api.id); ed?.dispose(); editorRef.current = null; };   // R417：tab 关掉＝那颗的告警行随之下架（没在账上＝no-op）
+    return () => { live = false; changeSub?.dispose(); markSub?.dispose(); cursorSub?.dispose(); if (markTimer) clearTimeout(markTimer); decoSub?.dispose(); fsOffDeco?.(); wheelOff?.(); if (decoTimer) clearTimeout(decoTimer); dirtyDecoRefreshRef.current = null; clearConfigProblems(path); unregisterSourceEditor(props.api.id); ed?.dispose(); editorRef.current = null; if (journalTimerRef.current) { clearTimeout(journalTimerRef.current); journalTimerRef.current = null; } const jr = journalRootOf(); if (jr && pathRef.current) clearJournalEntry(jr, pathRef.current); };   // R417：tab 关掉＝那颗的告警行随之下架（没在账上＝no-op）；B76：格关＝日记摘账（缓冲已随格没了——暴毙不走这条路，日记留得住）
     // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [body]：path 刻意不进 deps（改名 retarget ⛔ 重挂编辑器，why 见上）
   }, [body, syncDirtyTitle]);
   // R384：问题行点击→跳源码行——params.line 一变就 reveal（编辑器没建好＝挂起，建格那刻兑现）。
@@ -1561,6 +1596,50 @@ export default function IdeShell() {
     document.body.dataset.ideShell = '1';
     return () => { delete document.body.dataset.ideShell; };
   }, [resolved]);
+  // B76：崩溃恢复 boot 链——首次拿到工程根那拍：日记根挂档 → alive 快照（非本窗）→
+  //  给一拍心跳窗（HEARTBEAT_MS+1s）让别窗自证，at 没涨的＝暴毙账 → 有未保存日记才摆确认
+  //  （恢复＝逐颗开格灌日记版〔SourcePanel 装载消费〕；不恢复＝整本清〔留着＝下次还提〕）。
+  //  ⚠ ⛔ 靠 STALE_MS 慢检：刚被杀的窗 at 还新鲜，15s 后才报太晚——快照+复点是秒级确证。
+  //  只 boot 走一次（crashBootRef——换根不重提：恢复是启动语义）。
+  const crashBootRef = useRef(false);
+  useEffect(() => {
+    const root = status?.projectRoot ?? '';
+    setJournalRoot(root);
+    if (!root || crashBootRef.current) return;
+    crashBootRef.current = true;
+    const snap = nonSelfAliveSnapshot();
+    if (Object.keys(snap).length === 0) return;                            // 上次没别窗挂着＝正常关
+    const timer = setTimeout(() => {
+      if (Object.keys(unchangedSince(snap)).length === 0) return;          // 别窗活着/正常关＝没话
+      const entries = planRestore(readJournal(root));
+      if (entries.length === 0) return;                                    // 暴毙但没未保存账＝没话
+      void (async () => {
+        const ok = await showConfirm({
+          title: t('恢复未保存的编辑'),
+          message: t('发现 {n} 个未保存的文件来自上次异常退出。要恢复它们吗？恢复后进的是未保存版本，磁盘文件没有被改动。', { n: entries.length }),
+          confirmLabel: t('恢复'),
+          cancelLabel: t('不恢复'),
+        });
+        if (!ok) { clearJournal(root); return; }
+        stageRestore(entries);
+        for (const e of entries) requestIdeOpen({ kind: 'src', path: e.path });
+      })();
+    }, HEARTBEAT_MS + 1000);
+    return () => clearTimeout(timer);
+  }, [status?.projectRoot]);
+  // B76：alive 心跳＋正常关闭摘账（暴毙＝没机会摘＝下次 boot 被点名；心跳保多窗不互相误报）。
+  useEffect(() => {
+    markAlive(Date.now());
+    const timer = setInterval(() => heartbeat(Date.now()), HEARTBEAT_MS);
+    const bye = () => clearAlive();
+    window.addEventListener('pagehide', bye);
+    window.addEventListener('beforeunload', bye);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('pagehide', bye);
+      window.removeEventListener('beforeunload', bye);
+    };
+  }, []);
   const rootRef = useRef<HTMLDivElement>(null);
   // R385：dockview 编辑区容器 ref（TabMenu 的中键/右键事件委托挂点——只盖编辑区 tab，底面板
   //   自绘 tab 不吃这套；容器与 api 都递给 TabMenu，监听在那头挂/摘）。

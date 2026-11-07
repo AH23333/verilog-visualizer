@@ -824,7 +824,7 @@ describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘
     expect(spBody, '已存基线（上次落盘那一刻的 model 版本号——脏真源唯一）').toContain('savedVersionIdRef');
     expect(spBody, '基线＝建格那一刻 getVersionId（正文刚从盘上读进来＝干净）')
       .toContain('savedVersionIdRef.current = model ? model.getVersionId() : null;');
-    expect(spBody, '内容一动对基线重算（onDidChangeModelContent；B6a 起同枪给大纲发刷新拍——⛔ 第二处订阅）').toContain('ed.onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); bumpCursor(); })');   // B19：同枪顺带面包屑符号段
+    expect(spBody, '内容一动对基线重算（onDidChangeModelContent；B6a 起同枪给大纲发刷新拍——⛔ 第二处订阅；B76 起同枪驱日记防抖）').toContain('ed.onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); bumpCursor(); scheduleJournalSync(); })');   // B19：同枪顺带面包屑符号段
     expect(spBody, '脏＝tab 标题加 ● 前缀（panel.api.setTitle——拿 props.api）').toContain("(dirty ? '● ' : '') + baseTitleRef.current");
     expect(spBody, '标题主人单颗（syncDirtyTitle——⛔ 两处各写 setTitle）').toContain('const syncDirtyTitle = useCallback(');
     expect(spBody.match(/props\.api\.setTitle\(/g)?.length, 'setTitle 调用恰 1 处（syncDirtyTitle 内）').toBe(1);
