@@ -1215,6 +1215,8 @@ export const EN: Record<string, string> = {
   '位置': 'Position',
   '排序：名称（点击切回按位置）': 'Sort: Name (click to switch back to Position)',
   '排序：位置（点击切到按名称）': 'Sort: Position (click to switch to Name)',
+  '跟随光标：开（点击关闭）': 'Follow Cursor: On (click to turn off)',
+  '跟随光标：关（点击开启）': 'Follow Cursor: Off (click to turn on)',
 
   // ===== UI 拉齐批 B37：全部保存 =====
   '全部保存': 'Save All',

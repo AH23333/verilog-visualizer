@@ -807,6 +807,9 @@
 }
 .ide-outline-sort:hover { background: var(--ide-list-hover); color: var(--ide-chrome-fg); }
 .ide-outline-sort .codicon { font-size: 12px; }
+/* B50：跟随光标开启态（VS Code toggle 激活脸——亮字⛔ 加底色块）。 */
+.ide-outline-follow-on { color: var(--ide-chrome-fg); }
+.ide-outline-bar { gap: 2px; }
 .ide-outline-row {
   display: flex; align-items: center; gap: 6px; width: 100%; height: 22px; padding: 0 12px;
   background: transparent; border: none; color: var(--ide-chrome-fg); cursor: pointer;

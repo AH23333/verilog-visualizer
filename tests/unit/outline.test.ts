@@ -6,7 +6,7 @@
  *  ④ 壳接线源码钉（第四节收进 secOpen／OutlineView 三态诚实脸／跳行复用 revealInFocus）。
  */
 import { describe, it, expect, beforeEach } from 'vitest';
-import { outlineVerilog, outlineRowsMemo, sortOutlineRows, readOutlineSort, writeOutlineSort, OUTLINE_SORT_KEY } from '../../src/app/outline';
+import { outlineVerilog, outlineRowsMemo, sortOutlineRows, readOutlineSort, writeOutlineSort, OUTLINE_SORT_KEY, readOutlineFollow, writeOutlineFollow, OUTLINE_FOLLOW_KEY } from '../../src/app/outline';
 import {
   registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, currentFocusDocument,
 } from '../../src/app/workbenchFocus';
@@ -174,5 +174,47 @@ describe('B48 ⑥：function/task 扩族', () => {
   it('注释里的 function/task 不算声明（B6a 同法覆盖）', () => {
     const src = '/* function fake1 */\n// task fake2\nfunction real_f();\nendfunction\n';
     expect(outlineVerilog(src)).toEqual([{ name: 'real_f', line: 3, kind: 'function' }]);
+  });
+});
+
+describe('B50 ⑦：跟随光标开关（Follow Cursor）', () => {
+  const makeStorage = () => {
+    const m = new Map<string, string>();
+    return {
+      getItem: (k: string) => (m.has(k) ? m.get(k)! : null),
+      setItem: (k: string, v: string) => { m.set(k, String(v)); },
+      removeItem: (k: string) => { m.delete(k); },
+      _map: m,
+    };
+  };
+  it('档读写：缺档/脏值＝true（VS Code 缺省跟随）；0 往返；档键在案', () => {
+    expect(readOutlineFollow()).toBe(true);   // node 无 localStorage＝catch 缺省
+    const saved = (globalThis as Record<string, unknown>).localStorage;
+    (globalThis as Record<string, unknown>).localStorage = makeStorage();
+    try {
+      expect(readOutlineFollow()).toBe(true);   // 缺档＝true
+      writeOutlineFollow(false);
+      expect(readOutlineFollow()).toBe(false);
+      writeOutlineFollow(true);
+      expect(readOutlineFollow()).toBe(true);
+      ((globalThis as Record<string, unknown>).localStorage as { _map: Map<string, string> })._map.set(OUTLINE_FOLLOW_KEY, 'junk');
+      expect(readOutlineFollow()).toBe(true);   // 脏值只认显式 0
+    } finally {
+      if (saved === undefined) delete (globalThis as Record<string, unknown>).localStorage;
+      else (globalThis as Record<string, unknown>).localStorage = saved;
+    }
+  });
+  it('OutlineView 接线钉：关＝高亮与自动滚入全收／scrollIntoView nearest（⛔ 硬拽）／开关锚＋aria＋i18n 键', () => {
+    const ov = readFile('src/app/OutlineView.tsx');
+    expect(ov, '关＝activeRow 收 null（光标同步就是这颗功能本身）').toContain('const activeRow = follow && activeIdx >= 0 ? rows[activeIdx] : null;');
+    expect(ov).toContain("listRef.current?.querySelector('.ide-outline-row-active')?.scrollIntoView({ block: 'nearest' });");
+    expect(ov).toContain('data-workbench-outline-follow');
+    expect(ov).toContain('writeOutlineFollow(!follow);');
+    expect(ov).toContain('ref={listRef}');
+    const en = readFile('src/i18n/en.ts');
+    expect(en).toContain("'跟随光标：开（点击关闭）':");
+    expect(en).toContain("'跟随光标：关（点击开启）':");
+    const css = readFile('src/app/ide.css');
+    expect(css).toContain('.ide-outline-follow-on');
   });
 });

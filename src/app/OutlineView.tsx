@@ -8,13 +8,13 @@
  * 三态诚实脸：没开源码格／文件不在 Verilog 域（json/md…）／域内但零模块——各说各的实话。
  * 当前模块高亮＝光标行落在哪颗模块的声明行之后（VS Code outline 的跟随高亮最小面）。
  */
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { isVerilogPath } from '../../shared/verilogDomain';
 import {
   currentFocusDocument, currentFocusCursor, revealInFocus, subscribeFocus,
 } from './workbenchFocus';
-import { outlineRowsMemo, activeSymbolIndex, sortOutlineRows, readOutlineSort, writeOutlineSort, type OutlineSort } from './outline';
+import { outlineRowsMemo, activeSymbolIndex, sortOutlineRows, readOutlineSort, writeOutlineSort, readOutlineFollow, writeOutlineFollow, type OutlineSort } from './outline';
 
 export default function OutlineView() {
   const [, bump] = useReducer((n: number) => n + 1, 0);
@@ -35,7 +35,9 @@ export default function OutlineView() {
   //  高亮行用**对象身份**比对（sortOutlineRows 浅拷贝保引用——⛔ 索引比对〔两序错位〕）。
   const cur = currentFocusCursor();
   const activeIdx = cur ? activeSymbolIndex(rows, cur.line) : -1;
-  const activeRow = activeIdx >= 0 ? rows[activeIdx] : null;
+  // B50：跟随开关（VS Code「Follow Cursor」）——关＝高亮与自动滚入全收（光标同步就是这颗功能本身）。
+  const [follow, setFollow] = useState<boolean>(() => readOutlineFollow());
+  const activeRow = follow && activeIdx >= 0 ? rows[activeIdx] : null;
   // B36：排序开关（VS Code Outline「Sort By: Position/Name」的最小面——档读写住 outline.ts）。
   const [sortMode, setSortMode] = useState<OutlineSort>(() => readOutlineSort());
   const shown = sortOutlineRows(rows, sortMode);
@@ -44,6 +46,16 @@ export default function OutlineView() {
     setSortMode(next);
     writeOutlineSort(next);
   };
+  const toggleFollow = (): void => {
+    setFollow(!follow);
+    writeOutlineFollow(!follow);
+  };
+  // B50：跟随高亮换颗＝自动滚入视野（block:'nearest'——在屏内⛔ 硬拽滚动条）。
+  const listRef = useRef<HTMLOListElement | null>(null);
+  useEffect(() => {
+    if (!activeRow) return;
+    listRef.current?.querySelector('.ide-outline-row-active')?.scrollIntoView({ block: 'nearest' });
+  }, [activeRow]);
   return (
     <div className="ide-outline-wrap" data-workbench-outline-wrap>
       <div className="ide-outline-bar">
@@ -55,8 +67,17 @@ export default function OutlineView() {
           <span className="codicon codicon-sort-precedence" />
           <span>{sortMode === 'name' ? t('名称') : t('位置')}</span>
         </button>
+        {/* B50：跟随光标开关（VS Code Outline「Follow Cursor」最小面——开＝高亮跟踪＋自动滚入）。 */}
+        <button type="button" className={'ide-outline-sort' + (follow ? ' ide-outline-follow-on' : '')}
+          data-workbench-outline-follow
+          title={follow ? t('跟随光标：开（点击关闭）') : t('跟随光标：关（点击开启）')}
+          aria-label={follow ? t('跟随光标：开（点击关闭）') : t('跟随光标：关（点击开启）')}
+          aria-pressed={follow}
+          onClick={toggleFollow}>
+          <span className={'codicon ' + (follow ? 'codicon-eye' : 'codicon-eye-closed')} />
+        </button>
       </div>
-      <ol className="ide-outline" data-workbench-outline>
+      <ol className="ide-outline" data-workbench-outline ref={listRef}>
         {shown.map((r) => (
           <li key={`${r.name}:${r.line}`}>
             <button type="button" className={'ide-outline-row' + (r === activeRow ? ' ide-outline-row-active' : '')}

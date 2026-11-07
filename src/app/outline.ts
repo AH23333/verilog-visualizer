@@ -94,3 +94,18 @@ export function readOutlineSort(): OutlineSort {
 export function writeOutlineSort(mode: OutlineSort): void {
   try { localStorage.setItem(OUTLINE_SORT_KEY, mode); } catch { /* 算了 */ }
 }
+
+/* ── B50：大纲跟随光标开关（VS Code Outline「Follow Cursor」最小面） ── */
+
+/** localStorage 档键（与排序开关同档纪律）。 */
+export const OUTLINE_FOLLOW_KEY = 'vvh.wb.outlineFollow';
+
+/** 读档（缺档/脏值＝true——VS Code 缺省就是跟随；只认显式 '0' 为关）。 */
+export function readOutlineFollow(): boolean {
+  try { return localStorage.getItem(OUTLINE_FOLLOW_KEY) !== '0'; } catch { return true; }
+}
+
+/** 写档（'1'/'0' 两档——写不出＝算了）。 */
+export function writeOutlineFollow(on: boolean): void {
+  try { localStorage.setItem(OUTLINE_FOLLOW_KEY, on ? '1' : '0'); } catch { /* 算了 */ }
+}
