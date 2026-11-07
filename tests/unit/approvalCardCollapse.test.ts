@@ -19,7 +19,8 @@ vi.mock('../../src/lib/host/desktop', () => ({
   bridgeAgentApprovalChoice: vi.fn(() => Promise.resolve({ resolved: true })),
 }));
 
-import { collapseDetail, APPROVAL_DETAIL_CAP, shouldSwallowApprovalReplyError } from '../../src/lib/host/approvalClient';
+import { collapseDetail, APPROVAL_DETAIL_CAP, shouldSwallowApprovalReplyError, factsOf } from '../../src/lib/host/approvalClient';
+import { renderApprovalFacts } from '../../shared/approvalFacts';
 
 describe('审批卡折展①：collapseDetail 纯算子', () => {
   it('短正文原样（null＝不用折）', () => {
@@ -87,5 +88,33 @@ describe('审批回执失败③：shouldSwallowApprovalReplyError（T3 自审—
     expect(shouldSwallowApprovalReplyError('字符串错误')).toBe(false);
     expect(shouldSwallowApprovalReplyError(null)).toBe(false);
     expect(shouldSwallowApprovalReplyError(undefined)).toBe(false);
+  });
+});
+
+describe('审批卡事实④（RT-16②）：factsOf 折 user.* 两族——卡面必须念出指纹', () => {
+  // 由来：shared/approvalFacts.ts 与 Rust approval.rs 两翼都在供 userToolInstall/Uninstall 事实，
+  // 但 factsOf 只认 writeTextFile/delete/importLegacy/exec——收卡时折成 none＝空白票，
+  // 用户批准的是「一个名字」而不是要跑的脚本指纹（RT-16 换绑攻击的第②半）。
+  const install = {
+    kind: 'userToolInstall', name: 'netcount', version: 'v1.0.0',
+    scriptBytes: 51, scriptLines: 1, sha256Head12: '61517eccd9cb',
+    declaredInputs: ['q'], selfTestExpectKeys: ['ok'], fullScriptAvailable: true,
+  };
+  it('install 档逐字折上卡（⛔ none 空白票）', () => {
+    expect(factsOf({ approvalId: 'a1', tool: 'user.installTool', facts: install })).toEqual(install);
+  });
+  it('uninstall 档同折', () => {
+    const un = { kind: 'userToolUninstall', name: 'user.netcount', version: 'v1.0.0', sha256Head12: '61517eccd9cb' };
+    expect(factsOf({ approvalId: 'a2', tool: 'user.uninstallTool', facts: un })).toEqual(un);
+  });
+  it('畸形事实（键缺/数组非数组）⛔ 崩、⛔ 假数据', () => {
+    expect(factsOf({ approvalId: 'a3', tool: 'user.installTool', facts: { kind: 'userToolInstall', declaredInputs: 'q' } }))
+      .toEqual({ kind: 'userToolInstall', name: '', version: '', scriptBytes: 0, scriptLines: 0, sha256Head12: '', declaredInputs: [], selfTestExpectKeys: [], fullScriptAvailable: true });
+  });
+  it('卡面句子真念指纹（renderApprovalFacts 接线）', () => {
+    const t = (s: string, v?: Record<string, string | number>): string => String(s).replace(/\{(\w+)\}/g, (_m, k: string) => String(v?.[k] ?? ''));
+    const line = renderApprovalFacts(factsOf({ approvalId: 'a4', tool: 'user.installTool', facts: install }), t);
+    expect(line).toContain('61517eccd9cb');
+    expect(line).toContain('netcount@v1.0.0');
   });
 });

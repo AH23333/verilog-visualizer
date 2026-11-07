@@ -28,12 +28,31 @@ import { bridgeAgentApproval, bridgeAgentApprovalChoice, desktopInvoke } from '.
 interface ApprovalEvent { approvalId: string, tool: string, facts?: unknown, outside?: string, choices?: string[], warn?: string }
 
 /** 宿主递来的事实＝系统边界外的东西：认形状，认不出来一律折成 `none`（卡照出，⛔ 一句假事实）。 */
-function factsOf(ev: ApprovalEvent): ApprovalFacts {
+export function factsOf(ev: ApprovalEvent): ApprovalFacts {
   const f = ev.facts as Partial<ApprovalFacts> | undefined;
   if (!f || typeof f !== 'object') return { kind: 'none' };
   if (f.kind === 'writeTextFile') return { kind: 'writeTextFile', target: String(f.target ?? ''), bytes: Number(f.bytes ?? 0), overwrite: f.overwrite === true };
   if (f.kind === 'delete') return { kind: 'delete', target: String(f.target ?? '') };
   if (f.kind === 'importLegacy') return { kind: 'importLegacy', count: Number(f.count ?? 0), bytes: Number(f.bytes ?? 0), names: Array.isArray(f.names) ? f.names.map(String) : [] };
+  // user.* 两族（RT-16②）：两翼都在供事实（shared/approvalFacts.ts 与 Rust approval.rs），
+  // 这颗守卫漏掉＝卡面落 none 空白票——人批的是「一个名字」而非要跑的脚本指纹（换绑攻击的第②半）。
+  if (f.kind === 'userToolInstall') return {
+    kind: 'userToolInstall',
+    name: String(f.name ?? ''),
+    version: String(f.version ?? ''),
+    scriptBytes: Number(f.scriptBytes ?? 0),
+    scriptLines: Number(f.scriptLines ?? 0),
+    sha256Head12: String(f.sha256Head12 ?? ''),
+    declaredInputs: Array.isArray(f.declaredInputs) ? f.declaredInputs.map(String) : [],
+    selfTestExpectKeys: Array.isArray(f.selfTestExpectKeys) ? f.selfTestExpectKeys.map(String) : [],
+    fullScriptAvailable: true,
+  };
+  if (f.kind === 'userToolUninstall') return {
+    kind: 'userToolUninstall',
+    name: String(f.name ?? ''),
+    version: String(f.version ?? ''),
+    sha256Head12: String(f.sha256Head12 ?? ''),
+  };
   // Agent 地基线：exec 型补进守卫（R250 加进 ApprovalFacts 时这颗函数没跟上——opencode 的
   // bash 问询折 exec 在此被落成 none，卡上只剩标题没有命令句，r422 [1] 当场咬出）。
   if (f.kind === 'exec') return { kind: 'exec', command: String(f.command ?? '') };
