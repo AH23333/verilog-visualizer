@@ -832,7 +832,7 @@ describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘
     expect(/\bconst \[dirty\b/.test(spBody), 'React state 拼 dirty 布尔回潮（model 版本号是唯一真源）').toBe(false);
     // 存干净回原名＝syncDirtyTitle 的 clean 分支（无前缀）；基名跟 params.path（改名 retarget 后
     // 前缀按新名重算——IdeShell 盲 setTitle＝脏前缀洗白，标题主人只有这格）。
-    expect(spBody, '基名跟 params.path').toContain('baseTitleRef.current = path;');
+    expect(spBody, '基名跟 params.path').toContain('baseTitleRef.current = baseOf(path);');
     // 改名 retarget ⛔ 重挂编辑器（未存改动与光标都在实例上）——创建 effect deps ⛔ path。
     expect(/onDidChangeModelContent[\s\S]*\}, \[body, syncDirtyTitle\]\);/.test(spBody), '编辑器创建 effect deps＝[body, syncDirtyTitle]（⛔ path——retarget 不重挂）').toBe(true);
   });
@@ -894,7 +894,7 @@ describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘
     expect(shellCode, '回调只挂源码节（doc 改名不进这条链）').toContain("onSourceRenamed={kind === 'src' ? onSourceRenamed : undefined}");
     // 树去重按 params.path 认格（面板 id 只读——改名 retarget 后 id 仍是旧 src:<from>，改名≠重开）。
     expect(shellCode, '树去重按 params.path 认格').toContain("(p.params as { path?: string } | undefined)?.path === path");
-    expect(spBody, 'retarget 后基名跟 params.path（标题由格内脏标记链重算）').toContain('baseTitleRef.current = path;');
+    expect(spBody, 'retarget 后基名跟 params.path（标题由格内脏标记链重算）').toContain('baseTitleRef.current = baseOf(path);');
   });
 
   it('⑩f R423 外部改动冲突检测接线＋en.ts 新键（留话「本刀⛔ 做冲突检测」退役——断言搬到真链上）', () => {

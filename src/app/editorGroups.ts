@@ -49,7 +49,8 @@ export function splitActiveEditor(dock: DockviewApi, dir: SplitDirection): Split
   if (!path) return 'no-path';
   const id = freshSourcePanelId(path, dock.panels.map((p) => p.id));
   dock.addPanel({
-    id, component: 'source', title: path, params: { path },
+    // B56：label＝基名（全路径住 tooltip——openSource 同颗口径；⛔ 分栏格比正开格多截一段）。
+    id, component: 'source', title: path.split('/').pop() ?? path, params: { path },
     position: { referencePanel: active.id, direction: dir === 'right' ? 'right' : 'below' },
   });
   return 'ok';

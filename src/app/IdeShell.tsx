@@ -460,7 +460,7 @@ function SourcePanel(props: IDockviewPanelProps) {
   // R423：重载整写时压脏重算（setValue 会 bump 版本号——⛔ 中途闪一枪 ●）。
   const suppressDirtySyncRef = useRef(false);
   // tab 基名（初开＝path；改名 retarget 后跟 params.path——脏前缀按它重算）。
-  const baseTitleRef = useRef<string>(path);
+  const baseTitleRef = useRef<string>(baseOf(path));   // B56：tab label＝基名（全路径住 tooltip——VS Code tab 脸）
   /** tab 标题随脏态同步：脏＝`● ` 前缀（VS Code 同形），干净＝回基名。改名 retarget 后也走这颗
    *  重算（IdeShell 盲 setTitle＝脏前缀洗白——标题主人只有这格，⛔ 两处各写一遍 setTitle）。 */
   const syncDirtyTitle = useCallback(() => {
@@ -534,7 +534,7 @@ function SourcePanel(props: IDockviewPanelProps) {
   // R370：路径变化（唯一通道＝改名 retarget；初次开格编辑器未建，正文到手才走创建 effect）——
   // 基名跟新 path、标题按版本号重算（脏前缀不洗白），后缀随名可能变了（.v↔.sv）语言跟着重指。
   useEffect(() => {
-    baseTitleRef.current = path;
+    baseTitleRef.current = baseOf(path);   // B56：retarget 基名同步（全路径住 tooltip——B56 tab 脸）
     syncDirtyTitle();
     const model = editorRef.current?.getModel();
     // B2b：改名 retarget 也先问语言覆盖（按文件记的关联跟文件走，⛔ 只认后缀）。
@@ -1266,9 +1266,18 @@ export default function IdeShell() {
   //  台账拍（subscribePreview）与布局拍（onDidLayoutChange——tab 重造后 class 重铺）两腿驱动。
   const syncPreviewTabCls = useCallback(() => {
     editorHostRef.current?.querySelectorAll('.dv-tab[data-tab-panel-id]').forEach((el) => {
-      if (el instanceof HTMLElement) el.classList.toggle('vv-tab-preview', isPreview(el.dataset.tabPanelId ?? ''));
+      if (!(el instanceof HTMLElement)) return;
+      const pid = el.dataset.tabPanelId ?? '';
+      el.classList.toggle('vv-tab-preview', isPreview(pid));
+      // B56：tab tooltip＝全路径（label 收基名后全路径住这里——VS Code tab hover 同款）。
+      //  src/doc＝params.path、canvas＝params.src；其余格（欢迎/AI/快捷键页）无路径不铺。
+      //  dockview 8.8 tab 只铺 aria-label⛔ 不铺 title 属性（dist 实读）——tooltip 这里自铺。
+      const params = api?.getPanel(pid)?.params as { path?: string; src?: string | null } | undefined;
+      const tip = typeof params?.path === 'string' && params.path ? params.path
+        : typeof params?.src === 'string' && params.src ? params.src : null;
+      if (tip !== null && el.title !== tip) el.title = tip;
     });
-  }, []);
+  }, [api]);
   useEffect(() => subscribePreview(syncPreviewTabCls), [syncPreviewTabCls]);
   useEffect(() => {
     if (!api) return;
@@ -1864,24 +1873,24 @@ export default function IdeShell() {
     const existing = api.getPanel('canvas');
     if (existing) {
       existing.api.updateParameters({ src });
-      existing.api.setTitle(name ?? t('电路画布'));
+      existing.api.setTitle(baseOf(name ?? t('电路画布')));   // B56：label＝基名
       existing.focus();
       return;
     }
     const anchor = editorAnchorPanel();
-    api.addPanel({ id: 'canvas', component: 'canvas', title: name ?? t('电路画布'), params: { src }, ...(anchor ? { position: { referencePanel: anchor } } : {}) });
+    api.addPanel({ id: 'canvas', component: 'canvas', title: baseOf(name ?? t('电路画布')), params: { src }, ...(anchor ? { position: { referencePanel: anchor } } : {}) });
   };
   const openDoc = (path: string, name?: string) => {
     if (!api) return;
     const existing = api.getPanel('doc');
     if (existing) {
       existing.api.updateParameters({ path });
-      existing.api.setTitle(name ?? path);
+      existing.api.setTitle(baseOf(name ?? path));   // B56：label＝基名
       existing.focus();
       return;
     }
     const anchor = editorAnchorPanel();
-    api.addPanel({ id: 'doc', component: 'doc', title: name ?? path, params: { path }, ...(anchor ? { position: { referencePanel: anchor } } : {}) });
+    api.addPanel({ id: 'doc', component: 'doc', title: baseOf(name ?? path), params: { path }, ...(anchor ? { position: { referencePanel: anchor } } : {}) });
   };
   // R377／#202：源码格打开主人（ideBus 第四档 kind:'src' 的收端）——侧栏激活与 AI 面板 file_edit
   // 工具卡的「在源码格打开」共用这一颗（⛔ 两处各写一遍格 id/去重＝迟早漂成两种开格）。
@@ -1909,7 +1918,7 @@ export default function IdeShell() {
     }
     // R407／I5：源码格同走 editorAnchorPanel 落位主人（⛔ 落进 AI 坞的组）。
     const anchor = editorAnchorPanel();
-    api.addPanel({ id: freshId, component: 'source', title: path, params: { path, ...(line === undefined ? {} : { line }) }, ...(anchor ? { position: { referencePanel: anchor } } : {}) });
+    api.addPanel({ id: freshId, component: 'source', title: baseOf(path), params: { path, ...(line === undefined ? {} : { line }) }, ...(anchor ? { position: { referencePanel: anchor } } : {}) });   // B56：label＝基名（全路径住 tooltip）
     if (opts?.preview) markPreview(freshId);
   };
 
