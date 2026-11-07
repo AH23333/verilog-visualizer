@@ -12,8 +12,10 @@
 //!   兜底整树（`process.rs` 一颗主人，⛔ 抄第二份）；换根/关窗＝`close_all`。
 //! - **审计三维**：开/写/关都记账，ref 位＝`term#<id>`（「哪次会话干的」追得到）；写入只记字节数
 //!   （内容是用户 shell 的私密通道——审计记「多少」，⛔ 记「什么」）。
-//! - 事件面：新数据经 `vvh-message` 推 `{vvh:"push", op:"term-data", id, seq}`（只发**信号**，字节本体
-//!   走 read 的 seq 游标补拉——断线重连补不到就老实交 `lost`）。
+//! - 事件面：新数据经 `vvh-message` 推 `{vvh:"push", op:"term-data", id, seq, suppressed}`（只发**信号**，字节本体
+//!   走 read 的 seq 游标补拉——断线重连补不到就老实交 `lost`）。**信号有界**（指挥定案②）：每会话 50ms 窗
+//!   至多一颗真发，窗内合并进 `suppressed` 如实上报（⛔ 静默丢——旧形 emit 无界＝洪水 8 万+ 颗/场把宿主
+//!   拖死，list RPC 20007ms 真机实证）；**数据本体零丢**（环形帽＋seq 洞那条链不变）。
 //! - ⛔ interrupt 语义差照实说（指挥定案①：接受杀子树，但**不许装成 Ctrl+C**）：本机 ConPTY 不投递控制台
 //!   控制事件（六连实证见 `interrupt_foreground_tree` 档注）——这是**平台限制，⛔ 设计取舍**。interrupt
 //!   ＝杀前台子树（被杀者**无清理窗**）；键还是 Ctrl+C，但界面文案必须说「已终止前台进程」、⛔「已发送
@@ -84,9 +86,29 @@ pub(crate) struct TermSession {
     exit_code: Mutex<Option<i32>>,
     closed: std::sync::atomic::AtomicBool,
     #[cfg(windows)]
+    emit: Mutex<TermEmit>,           // 事件推节流态（指挥定案②——每会话每窗至多一颗真发）
+    #[cfg(windows)]
     inner: Mutex<Option<WinTerm>>,   // 关的时候 take（取过＝已关＝幂等）
     #[cfg(windows)]
     _job: Option<crate::process::JobGuard>,
+}
+
+/// 事件推节流窗（指挥定案②：emit 无界队列＝输出洪流拖死宿主的真风险——真机实证 list RPC 20007ms、
+/// term-data ≥8 万颗/场）。每会话每窗至多一颗真发；窗内新数据只记 pending＋suppressed，补发线程收尾。
+#[cfg(windows)]
+const TERM_EMIT_MIN_INTERVAL: std::time::Duration = std::time::Duration::from_millis(50);
+
+/// 单会话事件推节流态（②）：last＝上一颗真发时刻（None＝还没发过＝第一颗必发）；
+/// pending＝窗内被压着的最新 seq；suppressed＝自上一颗真发以来合并掉的信号颗数（随下一颗
+/// 真发如实上交——前端能念「这段合并了 N 颗通知」）；flushing＝补发线程在跑（每会话每窗至多一颗）。
+#[cfg(windows)]
+struct TermEmit {
+    last: Option<std::time::Instant>,
+    pending: Option<u64>,
+    suppressed: u64,
+    flushing: bool,
+    emitted: u64,      // 真发累计（宿主侧权威尺——页重置擦不掉；list 随会话上报）
+    sup_total: u64,    // 合并累计（同上——节流真在干活的铁证位）
 }
 
 #[cfg(windows)]
@@ -229,6 +251,7 @@ fn spawn_conpty(root: &Path, cols: u16, rows: u16, id: u64) -> Result<TermSessio
             ring: Mutex::new(Ring::new(TERM_BUF_CAP)),
             exit_code: Mutex::new(None),
             closed: std::sync::atomic::AtomicBool::new(false),
+            emit: Mutex::new(TermEmit { last: None, pending: None, suppressed: 0, flushing: false, emitted: 0, sup_total: 0 }),
             inner: Mutex::new(Some(WinTerm { hpcon: hpc as isize, process_h: pi.hProcess as isize, stdin_w: in_w as isize, stdout_r: out_r as isize })),
             _job: job,
         };
@@ -254,7 +277,6 @@ fn spawn_reader(s: &std::sync::Arc<TermSession>) {
     use windows_sys::Win32::Storage::FileSystem::ReadFile;
     let s2 = s.clone();
     std::thread::spawn(move || {
-        let id = s2.id;
         let h = {
             let g = s2.inner.lock().unwrap();
             g.as_ref().map(|w| w.stdout_r).unwrap_or(0)
@@ -270,9 +292,49 @@ fn spawn_reader(s: &std::sync::Arc<TermSession>) {
                 ring.append(&chunk[..got as usize]);
             }
             let seq = s2.ring.lock().unwrap().next_seq();
-            if let Some(app) = APP_HANDLE.get() {
-                let _ = tauri::Emitter::emit(app, "vvh-message", json!({ "vvh": "push", "op": "term-data", "id": id, "seq": seq }));
-            }
+            push_term_data(&s2, seq);
+        }
+    });
+}
+
+/// 事件推（指挥定案②——有界＋显式标记，⛔ 静默丢）：每会话每 `TERM_EMIT_MIN_INTERVAL` 至多真发一颗；
+/// 窗内新数据合并成 pending，下一颗真发（当场或补发线程收尾——尾段一颗不缺）带 `suppressed`＝被合并
+/// 的信号颗数。**数据本体零丢**：字节走环形（满了丢最旧＋seq 洞，read 回包 lost 段照实），事件从来
+/// 只是「有数据」的信号，前端按 seq 游标补拉一颗字节不缺。旧形无界：每 ReadFile 一颗，洪水 ≥8 万颗/场
+/// 把宿主拖死（list RPC 20007ms＝指挥定案②的真机红）。
+#[cfg(windows)]
+fn push_term_data(s: &std::sync::Arc<TermSession>, seq: u64) {
+    let Some(app) = APP_HANDLE.get() else { return; };
+    let mut em = s.emit.lock().unwrap();
+    let due = em.last.map(|t| t.elapsed() >= TERM_EMIT_MIN_INTERVAL).unwrap_or(true);
+    if due {
+        let sup = std::mem::take(&mut em.suppressed);
+        em.last = Some(std::time::Instant::now());
+        em.pending = None;   // 压着的旧 seq 被这颗更新的盖掉（游标单调，旧信号无意义）
+        em.emitted += 1;
+        drop(em);
+        let _ = tauri::Emitter::emit(app, "vvh-message", json!({ "vvh": "push", "op": "term-data", "id": s.id, "seq": seq, "suppressed": sup }));
+        return;
+    }
+    em.pending = Some(seq);
+    em.suppressed += 1;
+    em.sup_total += 1;
+    if em.flushing { return; }   // 补发线程已在跑——它会带走最新 pending
+    em.flushing = true;
+    let wait = TERM_EMIT_MIN_INTERVAL.saturating_sub(em.last.map(|t| t.elapsed()).unwrap_or_default());
+    let s2 = std::sync::Arc::clone(s);
+    drop(em);
+    std::thread::spawn(move || {
+        std::thread::sleep(wait);
+        let mut em = s2.emit.lock().unwrap();
+        em.flushing = false;
+        let Some(p) = em.pending.take() else { return; };   // 已被当场那颗盖掉＝没欠账
+        let sup = std::mem::take(&mut em.suppressed);
+        em.last = Some(std::time::Instant::now());
+        em.emitted += 1;
+        drop(em);
+        if let Some(app) = APP_HANDLE.get() {
+            let _ = tauri::Emitter::emit(app, "vvh-message", json!({ "vvh": "push", "op": "term-data", "id": s2.id, "seq": p, "suppressed": sup }));
         }
     });
 }
@@ -420,11 +482,22 @@ pub(crate) fn term_control(root: &Path, args: &Value) -> Result<Value, String> {
         }
         "list" => {
             let g = sessions().lock().unwrap();
-            let rows: Vec<Value> = g.values().map(|s| json!({
-                "id": s.id, "pid": s.pid,
-                "cols": *s.cols.lock().unwrap(), "rows": *s.rows.lock().unwrap(),
-                "exited": s.exit_code.lock().unwrap().is_some(),
-            })).collect();
+            let rows: Vec<Value> = g.values().map(|s| {
+                let mut o = json!({
+                    "id": s.id, "pid": s.pid,
+                    "cols": *s.cols.lock().unwrap(), "rows": *s.rows.lock().unwrap(),
+                    "exited": s.exit_code.lock().unwrap().is_some(),
+                });
+                #[cfg(windows)]
+                {
+                    // 事件推遥测（指挥定案②的宿主侧权威尺——页重置擦不掉页内计数，
+                    // 真发/合并累计只能长在这）：前端「这段合并了 N 颗」的台账同源这颗。
+                    let em = s.emit.lock().unwrap();
+                    o["emitted"] = json!(em.emitted);
+                    o["supTotal"] = json!(em.sup_total);
+                }
+                o
+            }).collect();
             Ok(json!({ "sessions": rows }))
         }
         // 缺陷一（2026-11-07）：SIGINT 走通 pty——`\x03` 字节进 ConPTY 输入管不产生 CTRL_C_EVENT

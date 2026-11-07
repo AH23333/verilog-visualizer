@@ -165,12 +165,12 @@ let resetCount = 0;
 async function arm(evalExpr) {
   await evalExpr(`(() => {
     window.__vvPend = {};
-    window.__vvTermEv = { data: 0, exit: 0 };
+    window.__vvTermEv = { data: 0, exit: 0, suppressed: 0 };
     window.__vvArm = ${JSON.stringify(ARM_MARK)};
     window.__TAURI__.event.listen('vvh-message', (e) => {
       const p = e.payload;
       if (p && p.vvh === 'res' && window.__vvPend[p.id]) { window.__vvPend[p.id](p); delete window.__vvPend[p.id]; }
-      if (p && p.vvh === 'push' && p.op === 'term-data') window.__vvTermEv.data++;
+      if (p && p.vvh === 'push' && p.op === 'term-data') { window.__vvTermEv.data++; window.__vvTermEv.suppressed += (p.suppressed || 0); }
       if (p && p.vvh === 'push' && p.op === 'term-exit') window.__vvTermEv.exit++;
     });
     return true;
@@ -194,6 +194,11 @@ async function ensureArmed(evalExpr, tag) {
 async function termEvents(evalExpr) {
   await ensureArmed(evalExpr, 'termEvents');
   return evalExpr(`window.__vvTermEv.data`).catch(() => -1);
+}
+/** suppressed 累计（指挥定案②的显式标记——>0＝节流合并真在干活，⛔ 装饰字段）。 */
+async function termSupp(evalExpr) {
+  await ensureArmed(evalExpr, 'termSupp');
+  return evalExpr(`window.__vvTermEv.suppressed`).catch(() => -1);
 }
 
 // ── 真 exe 起停（cwd＝测试工程＝LaunchedWith，⛔ 弹选目录框）──
@@ -447,6 +452,11 @@ async function preflightCleanSlate(evalExpr, tag) {
     hard('[2] flood 会话开成', !!(flood && flood.ok), JSON.stringify(flood).slice(0, 120));
     const fid = flood.data.id;
     const evBefore = await termEvents(evalExpr);
+    const suppBefore = await termSupp(evalExpr);
+    // 宿主侧权威尺起点（页重置会擦页内计数——emitted/supTotal 长在宿主，list 现读）
+    const ls0 = await rpc(evalExpr, 'termControl', { op: 'list' });
+    const f0 = ((ls0 && ls0.ok && ls0.data.sessions) || []).find((s) => s.id === fid) || {};
+    const floodT0 = Date.now();
     await writeTerm(evalExpr, fid, 'for /L %i in (1,1,120000) do @echo FLOOD-%i-0123456789abcdef0123456789abcdef0123456789\r\n');
 
     // 前 1/3 跟读（消费者跟得上），中段停 5s（消费跟不上），后段补拉——环形帽＋lost 洞的正主
@@ -497,8 +507,20 @@ async function preflightCleanSlate(evalExpr, tag) {
     hard('[2] 洪水中 list RPC ⛔ 被拖死（<5s——真数照报）', midLat >= 0 && midLat < 5000, `midLat=${midLat}ms`);
     const rssAfter = rssOf(proc.pid);
     const evAfter = await termEvents(evalExpr);
+    const suppAfter = await termSupp(evalExpr);
     const growthMB = (rssAfter - rssBase) / 1048576;
-    log(`[2] 读数：exe RSS ${(rssBase / 1048576).toFixed(1)}→${(rssAfter / 1048576).toFixed(1)}MB（Δ${growthMB.toFixed(1)}MB）｜term-data 事件 ≥${Math.max(evAfter - evBefore, 0)} 颗（重置 ${resetCount} 次＝下界）｜lost.to=${lost && lost.to}｜回包 ${staleBytes}B`);
+    // 指挥定案②（emit 必须有界＋显式标记）：50ms 窗每会话至多一颗 ⇒ 帽 20/s＋余量 25。
+    // 判据走**宿主侧权威尺**（list 的 emitted/supTotal）——突变跑实证页内计数被页重置擦成 0.0/s
+    // 假绿（3 次重置）；页内数照进读数（端到端信息位），⛔ 当判据。
+    const floodS = Math.max((Date.now() - floodT0) / 1000, 1);
+    const evN = Math.max(evAfter - evBefore, 0), suppN = Math.max(suppAfter - suppBefore, 0);
+    const ls1 = await rpc(evalExpr, 'termControl', { op: 'list' });
+    const f1 = ((ls1 && ls1.ok && ls1.data.sessions) || []).find((s) => s.id === fid) || {};
+    const hostEmitted = (f1.emitted || 0) - (f0.emitted || 0), hostSupp = (f1.supTotal || 0) - (f0.supTotal || 0);
+    log(`[2] 读数：exe RSS ${(rssBase / 1048576).toFixed(1)}→${(rssAfter / 1048576).toFixed(1)}MB（Δ${growthMB.toFixed(1)}MB）｜宿主 emitted ${f0.emitted}→${f1.emitted}（${(hostEmitted / floodS).toFixed(1)}/s）｜supTotal ${f0.supTotal}→${f1.supTotal}｜页内事件 ≥${evN} 颗＋suppressed ≥${suppN}（重置 ${resetCount} 次＝下界）｜lost.to=${lost && lost.to}｜回包 ${staleBytes}B`);
+    hard('[2] 事件频率有帽（宿主权威尺 ≤25/s——指挥定案② emit 有界；旧形无界 ≥8 万颗/场拖死宿主）',
+      hostEmitted / floodS <= 25, `${(hostEmitted / floodS).toFixed(1)}/s（emitted ${f0.emitted}→${f1.emitted}，${floodS.toFixed(0)}s）`);
+    hard('[2] 合并标记真实发生（宿主 supTotal >0＝节流真在干活，⛔ 装饰字段）', hostSupp > 0, `supTotal ${f0.supTotal}→${f1.supTotal}`);
     hard('[2] exe RSS 增长有界（<400MB——环形 256KB＋信号形事件，真数照报）', growthMB < 400, `Δ=${growthMB.toFixed(1)}MB`);
     // 收 flood（可能还在打——关断中道＝TerminateProcess＋ClosePseudoConsole 的有序收尾）
     const c = await closeTerm(evalExpr, fid);
