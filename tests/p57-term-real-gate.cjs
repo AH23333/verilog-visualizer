@@ -10,6 +10,14 @@
 //  [2] 大输出背压：`for /L` 狂打 ~7.5MB——环形缓冲真封顶（read from 0 的回包 ≤256KB 且 lost
 //      段如实留洞）、慢消费者（中途 5s 不读）不炸；全程量 exe RSS／list RPC 延迟／CDP 回环，
 //      看「UI 消费跟不上拖死主线程」那条路在不在。
+//  [4] SIGINT 走通 pty（缺陷一）：ping -n 999 起后，interrupt 臂停掉它——数秒内 ping 声纹停
+//      （Reply 行数不增）＋shell 本体活着＋应答 interrupted:true＋killed 非空；对照组钉死
+//      「裸 \x03 字节路⛔ 中断路径」（原始缺陷形状）。
+//      ⚠ 机制全灭账（2026-11-07 六连实证）：\x03／win32 VT 序列／WriteConsoleInput 单颗与四键
+//      全序／GenerateConsoleCtrlEvent 组 0（误投自己组＝调用方自杀）与组 pid（cmd 组、子组）——
+//      ConPTY 客户端在本机收不到控制台控制事件（真控制台 SendKeys 基线正常）⇒ interrupt 只能
+//      落到「杀前台子树」（Toolhelp 找 cmd 全后代整树 TerminateProcess）；与真 SIGINT 的语义差
+//      （被杀者无清理窗）照实记档，⛔ 包装成真 Ctrl+C。
 //  [3] 崩溃与强杀三路径（判据＝零残留——cmd.exe 与 ConPTY 宿主（conhost/OpenConsole）属 exe 的子树一颗不剩）：
 //      A 杀掉某会话的 cmd（taskkill /F /PID 子进程）→ read 如实报 exited＋exitCode，close 后
 //        ConPTY 宿主也归零；写已死会话的判决照实记录（回报数据，⛔ 发明语义）；
@@ -108,11 +116,25 @@ async function connectWs(target) {
       let seq = 0; const pending = new Map();
       ws.onmessage = (ev) => {
         const m = JSON.parse(ev.data);
-        if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+        if (m.id && pending.has(m.id)) { pending.get(m.id).res(m); pending.delete(m.id); }
         if (m.method === 'Page.frameNavigated') navs.push({ t: Date.now(), url: String(m.params?.frame?.url || '').slice(0, 70) });
         if (m.method === 'Inspector.targetCrashed') navs.push({ t: Date.now(), url: '!!TARGET_CRASHED（渲染进程真死了）' });
       };
-      const send = (method, params) => new Promise((res) => { const id = ++seq; pending.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
+      const send = (method, params) => new Promise((res, rej) => {
+        const id = ++seq;
+        pending.set(id, { res, rej });
+        try { ws.send(JSON.stringify({ id, method, params })); } catch (e) { pending.delete(id); rej(e); }
+      });
+      // ⚠ 断线即炸（2026-11-07 实证：emit 风暴把宿主拖死后 CDP 静默断，挂起的 evalExpr 承诺
+      //   永远不结算＝整闸假死 8 分钟——断线必须让所有在途枪当场失败，闸要活着念出死因）
+      ws.onclose = () => {
+        for (const [, p] of pending) p.rej(new Error('CDP 断线（宿主进程死了？——页没了，闸照实停）'));
+        pending.clear();
+      };
+      ws.onerror = () => {
+        for (const [, p] of pending) p.rej(new Error('CDP 错误（宿主进程死了？）'));
+        pending.clear();
+      };
       const evalExpr = async (expression) => {
         const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
         if (r.result && r.result.exceptionDetails) throw new Error('页内执行抛了：' + JSON.stringify(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails).slice(0, 220));
@@ -372,6 +394,53 @@ async function preflightCleanSlate(evalExpr, tag) {
     }
     for (const s of sessions) await closeTerm(evalExpr, s.id);
 
+    // ── [4] SIGINT 走通 pty（缺陷一：合成 Ctrl+C／\x03 两路都断不了 ping -n 999——
+    //   判据＝interrupt 臂发出后数秒内 ping 真退场，exitCode 在场。⚠ 排在洪水腿之前：
+    //   洪水腿在真消费者面前能把宿主拖死（emit 队列无界实证）——证明按脆性升序走，
+    //   ⛔ 让一条会炸死宿主的腿挡在别的独立证明前面）─────────────────────
+    const pingS = await openTerm(evalExpr, 80, 24);
+    hard('[4] ping 会话开成', !!(pingS && pingS.ok), JSON.stringify(pingS).slice(0, 120));
+    const pid4 = pingS.data.id;
+    await writeTerm(evalExpr, pid4, 'ping -n 999 127.0.0.1\r\n');
+    await waitFor('ping 起跑回显', async () => {
+      const r = await readTerm(evalExpr, pid4, 0);
+      return r && r.ok && (/Pinging|Reply from|来自|回复自/i.test(r.text || '')) ? r : null;
+    }, 20000, 800);
+    // 历史证据（对照组）：裸 \x03 字节进 ConPTY 输入管**不产生** CTRL_C_EVENT——
+    // 这路不通是缺陷一的原始形状；interrupt 臂落地后这路**照旧**不通（⛔ 把 \x03 当中断路径教），钉死。
+    // 判据＝声纹涨（Reply 行数还在涨＝ping 活着）；⛔ 只看 exited（那是 cmd 的死活，跟 ping 无关）。
+    const replyN0 = (t) => (String(t).match(/Reply from|的回复/g) || []).length;
+    const beforeX03 = await readTerm(evalExpr, pid4, 0);
+    const nX0 = replyN0(beforeX03.text || '');
+    await writeTerm(evalExpr, pid4, '\x03');
+    await sleep(6000);
+    const afterX03 = await readTerm(evalExpr, pid4, 0);
+    const nX1 = replyN0(afterX03.text || '');
+    hard('[4] 对照：裸 \\x03 写入 6s 后 ping 声纹照涨（字节路⛔ 中断路径——原始缺陷的定格）',
+      nX1 > nX0, `Reply ${nX0}→${nX1}`);
+    // 正主：interrupt 臂（六连实证事件路全灭 ⇒ 杀前台子树兑现「停掉当前命令」——ping 死、
+    // cmd 活＝提示符照回；判据从「会话 exited」改成**声纹**：ping 的 Reply 行数不再涨＋
+    // 应答 interrupted:true＋killed 非空；⛔ 拿 cmd 的 exitCode 当判据——cmd 本来就该活着）
+    const tInt = Date.now();
+    const ir = await rpc(evalExpr, 'termControl', { op: 'interrupt', id: pid4 });
+    hard('[4] interrupt 臂应答（op 在册且发成、interrupted:true、killed 非空）',
+      !!(ir && ir.ok && ir.data && ir.data.interrupted === true && Array.isArray(ir.data.killed) && ir.data.killed.length > 0),
+      JSON.stringify(ir).slice(0, 200));
+    // 声纹：interrupt 前的 Reply 水位 vs 之后 4s——停涨＝ping 真被停（中英 locale 双词）
+    const replyN = (t) => (String(t).match(/Reply from|的回复/g) || []).length;
+    const beforeInt = await readTerm(evalExpr, pid4, 0);
+    const nBefore = replyN(beforeInt.text || '');
+    await sleep(4000);
+    const afterInt = await readTerm(evalExpr, pid4, 0);
+    const nAfter = replyN(afterInt.text || '');
+    const diedMs = Date.now() - tInt;
+    hard('[4] interrupt 后 ping 声纹 4s 内停涨（Reply 行数不增＝那颗命令真被停掉）',
+      nAfter <= nBefore, `Reply ${nBefore}→${nAfter}`);
+    hard('[4] shell 本体活着（exited:false——interrupt ⛔ 连 shell 一起杀）',
+      (afterInt.data || {}).exited !== true, `exited=${JSON.stringify((afterInt.data || {}).exited)}`);
+    log(`[4] 读数：interrupt → ping 声纹停（${diedMs}ms 窗）｜killed=${JSON.stringify(ir.data && ir.data.killed)}｜Reply ${nBefore}→${nAfter}`);
+    await closeTerm(evalExpr, pid4);
+
     // ── [2] 大输出背压 ────────────────────────────────────────────────
     const rssBase = rssOf(proc.pid);
     const flood = await openTerm(evalExpr, 80, 24);
@@ -381,10 +450,18 @@ async function preflightCleanSlate(evalExpr, tag) {
     await writeTerm(evalExpr, fid, 'for /L %i in (1,1,120000) do @echo FLOOD-%i-0123456789abcdef0123456789abcdef0123456789\r\n');
 
     // 前 1/3 跟读（消费者跟得上），中段停 5s（消费跟不上），后段补拉——环形帽＋lost 洞的正主
-    let cursor = 0, totalSeen = 0, midLat = -1, midCdpLat = -1, rssMid = 0, paused = false, floodDone = false, lastText = '';
+    let cursor = 0, totalSeen = 0, midLat = -1, midCdpLat = -1, rssMid = 0, paused = false, floodDone = false, lastText = '', jam = 0;
     const dlFlood = Date.now() + 150000;
     while (Date.now() < dlFlood && !floodDone) {
       const r = await readTerm(evalExpr, fid, cursor);
+      // 熔断（2026-11-07 实证：真消费者在场时 emit 无界队列能把宿主拖死——连 3 枪超时＝
+      // 事件环死锁，中止腿照实记；宿主死了后面 B/C 腿还要在鲜 exe 上走，⛔ 陪绑）
+      if (r && r.__timeout) {
+        jam++;
+        if (jam >= 3) { log('[2] ⚠ 事件环死锁（连 3 枪 RPC 超时——宿主拖死实证，emit 无界队列回报在案）——中止洪水腿'); break; }
+        continue;
+      }
+      jam = 0;
       if (r && r.ok) {
         const d = r.data || {};
         cursor = d.to;

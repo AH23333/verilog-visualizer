@@ -41,4 +41,7 @@ regex = "1"
 # sidecar＋opencode serve 整树随收，⛔ 孤儿占口）。0.61.2 已在 Cargo.lock（tauri 线传递），
 # 提为直接依赖＋按用到的三族开 features，零新下载负担。
 # P5-7 终端批：＋Console（ConPTY 三颗：CreatePseudoConsole/Resize/Close）＋Pipes（匿名管）＋System_IO（ReadFile/WriteFile 真身挂这颗 feature）——纯 feature 位，⛔ 新 crate 下载
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Console", "Win32_System_Pipes", "Win32_System_IO"] }
+# 缺陷一批：＋Diagnostics_ToolHelp（CreateToolhelp32Snapshot——interrupt 要按父链找前台子进程树：
+#   六连实证 ConPTY 客户端收不到控制台事件〔\x03／win32 序列／WriteConsoleInput／GenerateConsoleCtrlEvent
+#   组 0 与组 pid 全灭〕，中断只能落到「杀前台子树」这唯一一条真咬到的路上）
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Console", "Win32_System_Pipes", "Win32_System_IO", "Win32_System_Diagnostics_ToolHelp"] }

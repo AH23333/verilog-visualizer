@@ -422,7 +422,96 @@ pub(crate) fn term_control(root: &Path, args: &Value) -> Result<Value, String> {
             })).collect();
             Ok(json!({ "sessions": rows }))
         }
-        _ => Err(errf("BAD_ARGS", format!("termControl 不认的 op：{op}（词表＝open/write/read/resize/close/list）"))),
+        // 缺陷一（2026-11-07）：SIGINT 走通 pty——`\x03` 字节进 ConPTY 输入管不产生 CTRL_C_EVENT
+        // （真机两连实证：合成 Ctrl+C／RPC 写 \x03 各等 12s 都断不了 ping -n 999）。中断要走控制台
+        // 事件通道，⛔ 字节通道（\x03 路照旧不通＝钉死的对照，⛔ 教别人拿它当中断）。
+        "interrupt" => {
+            let id = args.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
+            let Some(s) = sessions().lock().unwrap().get(&id).cloned() else {
+                return Err(errf("NOT_FOUND", format!("term#{id} 不在册（已关/从没开过）")));
+            };
+            if s.closed.load(Ordering::SeqCst) {
+                return Err(errf("NOT_FOUND", format!("term#{id} 已关")));
+            }
+            if s.exit_code.lock().unwrap().is_some() {
+                return Err(errf("HANDLER_ERROR", format!("term#{id} 的进程已退场——没东西可断")));
+            }
+            #[cfg(windows)]
+            {
+                let killed = interrupt_foreground_tree(s.pid)?;
+                if killed.is_empty() {
+                    // 空闲＝提示符闲着（没有可断的）——照实念，⛔ 装断到了什么（审计照记这笔空枪）
+                    audit(id, "interrupt", "ok", json!({ "killed": 0 }));
+                    return Ok(json!({ "id": id, "interrupted": false, "note": "前台没有子进程在跑——没东西可断" }));
+                }
+                audit(id, "interrupt", "ok", json!({ "killed": killed.len() }));
+                return Ok(json!({ "id": id, "interrupted": true, "killed": killed }));
+            }
+            #[cfg(not(windows))]
+            return Err(errf("UNSUPPORTED", "终端只长在 Windows 桌面壳"));
+        }
+        _ => Err(errf("BAD_ARGS", format!("termControl 不认的 op：{op}（词表＝open/write/read/resize/close/list/interrupt）"))),
+    }
+}
+
+/// SIGINT 走通 pty（缺陷一）：**杀前台子树**——本机六连实证这是唯一真咬到 ConPTY 客户端的路。
+///
+/// 机制狩猎全灭账（2026-11-07，ctrlprobe 最小 PTY＋真闸＋PS 四连，真机钉）：
+///   ① `\x03` 字节进 pty 输入管＝不产生 CTRL_C_EVENT（缺陷原始形状；flags 0/4 两变体同灭）；
+///   ② win32-input-mode VT 序列（`ESC[?67;46;3;1;8;1s`）＝node 打点流照涨；
+///   ③ `WriteConsoleInputW` 注 KEY_EVENT（单颗 Ctrl+C／四键全序 LCtrl+C+up+LCtrl up，written=4）
+///     ＝真闸与最小 PTY 两路全灭——注入被收（API 成功）但事件不落客户端；
+///   ④ `GenerateConsoleCtrlEvent(C, 0)`＝**误投调用方自己组**（PS 探针 STATUS_CONTROL_C_EXIT 自杀实证）；
+///   ⑤ 同函数组 id＝cmd pid＝组里没子进程（cmd 可能 CREATE_NEW_PROCESS_GROUP 起子代）；
+///   ⑥ 同函数组 id＝子进程 pid＝node 照活。
+///   对照基线：真控制台＋SendKeys 真 Ctrl+C＝ping 秒死（机器没病，病在 ConPTY 事件投递）。
+/// 结论：PSEUDOCONSOLE 挂上的客户端在本机**收不到控制台控制事件**——事件路全灭。
+/// ⇒ interrupt 的用户语义「停掉当前在跑的那颗命令」只能由**杀前台子树**兑现
+///   （cmd 的整棵后代树 TerminateProcess；shell 本体不碰＝提示符照回）。
+///   ⚠ 与真 SIGINT 的语义差照实说：被杀进程没有清理窗（ping 不打印统计、npm 不收尾）——
+///   这是机器现状下的最优解，⛔ 包装成「真 Ctrl+C」。
+/// 空闲判定：cmd 无后代＝提示符闲着（没有可断的）——照实回 `interrupted:false`，⛔ 装断到了什么。
+#[cfg(windows)]
+fn interrupt_foreground_tree(cmd_pid: u32) -> Result<Vec<u32>, String> {
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
+    };
+    use windows_sys::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snap.is_null() { return Err(errf("HANDLER_ERROR", "进程快照开不了")); }
+        // 全后代收集（父链多代展开——cmd /c "node a.js & node b.js" 那族也要整树）
+        let mut entries: Vec<(u32, u32)> = Vec::new();   // (pid, ppid)
+        let mut e: PROCESSENTRY32W = std::mem::zeroed();
+        e.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+        if Process32FirstW(snap, &mut e) != 0 {
+            loop {
+                entries.push((e.th32ProcessID, e.th32ParentProcessID));
+                if Process32NextW(snap, &mut e) == 0 { break; }
+            }
+        }
+        windows_sys::Win32::Foundation::CloseHandle(snap);
+        // 后代闭包（BFS：cmd 的子代→子代的子代→…）
+        let mut tree: Vec<u32> = Vec::new();
+        let mut frontier = vec![cmd_pid];
+        while let Some(p) = frontier.pop() {
+            for &(pid, ppid) in &entries {
+                if ppid == p && !tree.contains(&pid) && pid != cmd_pid {
+                    tree.push(pid);
+                    frontier.push(pid);
+                }
+            }
+        }
+        if tree.is_empty() { return Ok(tree); }   // 空闲——调用方照实念「没东西可断」
+        // 深的先杀（子代列表反转＝叶子方向先倒——⛔ 从 cmd 直子先杀让孙代漏成孤儿）
+        for &pid in tree.iter().rev() {
+            let h = OpenProcess(PROCESS_TERMINATE, 0, pid);
+            if !h.is_null() {
+                TerminateProcess(h, 1);
+                windows_sys::Win32::Foundation::CloseHandle(h);
+            }
+        }
+        Ok(tree)
     }
 }
 
