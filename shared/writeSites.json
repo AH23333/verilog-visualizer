@@ -74,7 +74,8 @@
     {
       "file": "src-tauri/src/protocol.rs",
       "n": 3,
-      "at": "crate::snapshots::write_with_snapshot(root, path, serde_json",
+      "at": "crate::snapshots::write_with_snapshot(root, path, meta_table_canonical_text",
+      "atNote": "d4cc3f1（⑨ 落地）：write_json 收 meta_table_canonical_text 单漏斗——锚随改（R324/735 同族纪律）",
       "what": "绑定表总管 `write_json`（两颗调用者都写目录表/文件级绑定）",
       "class": "工程元数据",
       "net": "done"

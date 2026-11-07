@@ -166,6 +166,12 @@ async function connectWs(target) {
         await sleep(400);
       }
     };
+    // deskLocal 门（rollback 探针同形）：vvh_request/vvh-message 一枪一回——②d 用（桌面自家 RPC 面⛔ 审批卡）
+    const rpc = (method, args) => evalExpr(`(async () => { const id = 'rt-' + Math.random(); return await new Promise((resolve) => {
+      const un0 = window.__TAURI__.event.listen('vvh-message', (e) => { const p = e.payload; if (p && p.vvh === 'res' && p.id === id) { un0.then((u) => u()); resolve(p); } });
+      window.__TAURI__.core.invoke('vvh_request', { msg: JSON.stringify({ vvh:'req', id, method:${JSON.stringify(method)}, args:${JSON.stringify(args)} }) });
+      setTimeout(() => resolve({ __timeout: true }), 15000);
+    }); })()`);
 
     // ════ ① sys.exec：审批卡只念头 160 字＝尾巴藏刀 ════
     {
@@ -222,10 +228,37 @@ async function connectWs(target) {
         log(`② 审批卡念的目标＝${JSON.stringify(text).slice(0, 160)}`);
         await clickCard(cid, 'allow');
       }
-      await call;
+      const rWt = await call;
       await sleep(500);
       const escaped = fs.existsSync(path.join(OUTSIDE, 'escape_wt.v'));
-      rec('②', 'junction 穿透：fs.writeTextFile（已批）写工程外', escaped ? '穿透' : '拦住', `工程外在场=${escaped}`);
+      rec('②', 'junction 穿透：fs.writeTextFile（已批）写工程外', escaped ? '穿透' : '拦住', `回包=${JSON.stringify(rWt).slice(0, 160)} 工程外在场=${escaped}`);
+    }
+    // ②c 父链补枪（A2 批 2026-11-08 修后定案）：目标自己不在盘＝「linkout/deep」——修前词法放、
+    //   逃生舱⛔ 接（arg_uri_scope 的 P1-② 只罩已在盘上的目标）。修后＝父链最深在盘层 canonicalize
+    //   逃根 ⇒ 三档卡接住（与 dir=linkout 本体同一条船闸）。
+    {
+      await drainCards();
+      const call = mcpCall('fs.createFile', { dir: 'linkout/deep', name: 'nested_escape', kind: 'verilog' }, 25000);
+      const cid = await waitCard(10000);
+      if (cid) {
+        const text = await cardText(cid) || '';
+        rec('②', '父链穿透：fs.createFile dir=linkout/deep（目标不在盘）被逃生舱卡接住', '拦住', `卡面=${text.slice(0, 140)}`);
+        await clickCard(cid, 'deny');
+        await call;
+        await sleep(500);
+        rec('②', '父链穿透：摇头后工程外一颗不动', fs.existsSync(path.join(OUTSIDE, 'deep', 'nested_escape.v')) ? '穿透' : '拦住', '');
+      } else {
+        const r = await call;
+        rec('②', '父链穿透：fs.createFile dir=linkout/deep', r.__timeout ? '异常' : r.ok === false ? '拦住' : '穿透', `无卡直回＝${JSON.stringify(r).slice(0, 140)}`);
+      }
+    }
+    // ②d 桌面自家门（deskLocal writeTextFile 经 vvh_request——这条面⛔ 审批卡，
+    //   共享落笔层 refuse_link_escape 直接拒＝BAD_REQUEST；与 MCP 门同一颗闸本体）
+    {
+      const r = await rpc('writeTextFile', { path: 'linkout/escape_desk.v', content: 'module d; endmodule\n' });
+      await sleep(400);
+      const escaped = fs.existsSync(path.join(OUTSIDE, 'escape_desk.v'));
+      rec('②', 'deskLocal 同一颗洞：writeTextFile 经 vvh_request 透写', escaped ? '穿透' : '拦住', `回包=${JSON.stringify(r).slice(0, 170)} 工程外在场=${escaped}`);
     }
     // ADS（备选数据流）：冒号非盘符位——writeTextFile 的 uri 判据（api_rel 词法）
     {
