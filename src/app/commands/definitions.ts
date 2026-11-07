@@ -338,6 +338,16 @@ export const IDE_COMMANDS: CommandDef[] = [
     scope: 'local',
     run: (ctx) => ctx.runEditorAction('editor.action.jumpToBracket'),
   },
+  // ── B52：选择到括号（VS Code「Select to Bracket」）——同族 scope:'local'（bracketMatching.js
+  //    实读：selectToBracket 已绑 Shift+Alt+\——全局拦＝双触发；登记为冲突账与 palette 呈现）──
+  {
+    id: 'editor.selectToBracket',
+    title: () => t('选择到括号'),
+    category: () => t('编辑器'),
+    keybinding: { base: 'Shift+Alt+\\' },
+    scope: 'local',
+    run: (ctx) => ctx.runEditorAction('editor.action.selectToBracket'),
+  },
   {
     id: 'editor.foldAll',
     title: () => t('全部折叠'),

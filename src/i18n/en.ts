@@ -1225,6 +1225,7 @@ export const EN: Record<string, string> = {
 
   // ===== UI 拉齐批 B38：Monaco 内建动作上册 =====
   '转到括号': 'Go to Bracket',
+  '选择到括号': 'Select to Bracket',
   '没有活动源码编辑器。': 'No active source editor.',
 
   // ===== UI 拉齐批 B44：转到问题 =====

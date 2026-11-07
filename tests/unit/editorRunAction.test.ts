@@ -99,3 +99,18 @@ describe('B44 ④：转到下一个/上一个问题（F8/Shift+F8）', () => {
     expect(en).toContain("'转到上一个问题': 'Go to Previous Problem',");
   });
 });
+
+describe('B52 ⑤：选择到括号（Select to Bracket）', () => {
+  it('在册＝scope:local＋Shift+Alt+\\（Monaco 已内建绑定⛔全局拦）＋run 走内建 action', () => {
+    const d = getCommand('editor.selectToBracket');
+    expect(d).toBeTruthy();
+    expect(d!.scope).toBe('local');
+    expect(d!.keybinding).toEqual({ base: 'Shift+Alt+\\' });
+    const src = readFile('src/app/commands/definitions.ts');
+    expect(src).toContain("run: (ctx) => ctx.runEditorAction('editor.action.selectToBracket'),");
+  });
+  it('en 键在册', () => {
+    const en = readFile('src/i18n/en.ts');
+    expect(en).toContain("'选择到括号': 'Select to Bracket',");
+  });
+});
