@@ -21,7 +21,7 @@ import * as crypto from 'crypto';
 import { canSurface, loadApiContract, refreshApiContract } from './apiSurface';
 import { freshGrants } from './apiGrants';
 import { grantAllows } from '../../shared/apiGrants';   // R240：判定吃主人那颗纯函数，折结果由本执行器现读
-import { auditToolCall, execCommandDigest, type AuditVerdict } from './apiAudit';
+import { auditToolCall, auditToolCallNow, execCommandDigest, type AuditVerdict } from './apiAudit';
 import { badTypePaths, type SchemaNode } from '../../shared/apiProbe';
 import { verdictFor } from '../../shared/apiVerdicts';
 import { approvalFacts, renderApprovalFacts, type ApprovalPre } from '../../shared/approvalFacts';   // R224／#162：审批那行的事实主人（两壳同吃）
@@ -349,6 +349,16 @@ export async function executeTool(
       pendingApprovals--;
     }
     if (deny) return fail(deny.code, deny.msg, deny.note, deny.hint);
+  }
+  // C7（红队 2026-11-07 穿透⑦）扩展壳这半：sys.exec **先落账后执行**——本壳账走内存缓冲（30 行/5s），
+  // 执行体死在半途（如已批 taskkill 掉宿主自己）时缓冲随进程一起没＝这一枪永远无账。预落一行并当场 flush，
+  // ref=sys.exec.dispatch／ms=0（还没跑）；跑完那行照落，同 traceId 并读（⇔ 桌面 mcpserver.rs 预落/成功/失败三颗同形）。
+  if (id === 'sys.exec') {
+    await auditToolCallNow(context, {
+      tool: id, ref: 'sys.exec.dispatch', subject: caller.subject, channel: caller.surface,
+      verdict: approved ? 'approved' : 'auto', ms: 0, args,
+      note: '先落账后执行（C7：执行体死在中途也有这一枪的证）', traceId, digest: execShotDigest ?? undefined,
+    });
   }
   try {
     const out = await def.handler(context, args, caller);

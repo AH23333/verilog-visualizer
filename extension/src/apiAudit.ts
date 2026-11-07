@@ -120,23 +120,32 @@ export function execCommandDigest(args: unknown): string | null {
  *  `traceId` 由**调用方**（executeTool）发号并回给调用方：调用失败时人拿到的那串就是账上这行的 traceId。
  *  ⛔ 在这里现算——异步落账与抛错两路各取一个随机数＝调用方那串永远查不到自己的行。 */
 export function auditToolCall(context: vscode.ExtensionContext, p: { tool?: string; ref: string; subject: string; channel?: string; verdict: AuditVerdict; ms: number; args: unknown; note?: string; traceId?: string; digest?: string }): void {
-  void (async () => {
-    try {
-      if (!await vvReady(context)) return;
-      const line: AuditLine = {
-        ts: new Date().toISOString(), traceId: p.traceId || crypto.randomBytes(4).toString('hex'),
-        tool: p.tool ?? null, ref: p.ref, subject: p.subject, channel: p.channel ?? p.subject, verdict: p.verdict,
-        // note 不截断（2026-11-07 双壳行为差扫查）：桌面 `audit.rs` 的 note 全量进账，本壳旧形截 200——
-        // 「工程外：<长路径>」那族（MAX_PATH 260＋前缀）尾巴被截⇒按完整路径 grep 账查不到。note 是设计过的
-        // 可读字段（受力路径/工程外标记/审批超时），⛔ 是 args 原值那族（那族由 digestOf 的形状帽管，两壳同账）。
-        ms: Math.round(p.ms * 100) / 100, argsDigest: p.digest ?? digestOf(p.args), ...(p.note ? { note: String(p.note) } : {}),
-        configHash: configHash(),
-      };
-      pending.push(JSON.stringify(line));
-      if (pending.length >= 30) void flushAudit(context);
-      else if (!timer) timer = setTimeout(() => void flushAudit(context), 5000);
-    } catch { /* 审计自身炸＝静默，主业优先 */ }
-  })();
+  void enqueueAuditLine(context, p);
+}
+/** C7（红队 2026-11-07 穿透⑦）扩展壳这半：要「落账先于动作」的调用方（sys.exec 预落行）用这颗——
+ *  本壳账走内存缓冲（30 行/5s 才自然落盘），执行体死在半途（如已批 taskkill 掉宿主自己）时缓冲随进程一起没。
+ *  这里等这行真进日档再返回；失败仍按审计纪律静默（⛔ 因账问题挡主业）。 */
+export async function auditToolCallNow(context: vscode.ExtensionContext, p: { tool?: string; ref: string; subject: string; channel?: string; verdict: AuditVerdict; ms: number; args: unknown; note?: string; traceId?: string; digest?: string }): Promise<void> {
+  await enqueueAuditLine(context, p);
+  await flushAudit(context);
+}
+/** 记账那一格（fire-and-forget 与「先落账」两路共用一颗——行形只有这一处可错）。 */
+async function enqueueAuditLine(context: vscode.ExtensionContext, p: { tool?: string; ref: string; subject: string; channel?: string; verdict: AuditVerdict; ms: number; args: unknown; note?: string; traceId?: string; digest?: string }): Promise<void> {
+  try {
+    if (!await vvReady(context)) return;
+    const line: AuditLine = {
+      ts: new Date().toISOString(), traceId: p.traceId || crypto.randomBytes(4).toString('hex'),
+      tool: p.tool ?? null, ref: p.ref, subject: p.subject, channel: p.channel ?? p.subject, verdict: p.verdict,
+      // note 不截断（2026-11-07 双壳行为差扫查）：桌面 `audit.rs` 的 note 全量进账，本壳旧形截 200——
+      // 「工程外：<长路径>」那族（MAX_PATH 260＋前缀）尾巴被截⇒按完整路径 grep 账查不到。note 是设计过的
+      // 可读字段（受力路径/工程外标记/审批超时），⛔ 是 args 原值那族（那族由 digestOf 的形状帽管，两壳同账）。
+      ms: Math.round(p.ms * 100) / 100, argsDigest: p.digest ?? digestOf(p.args), ...(p.note ? { note: String(p.note) } : {}),
+      configHash: configHash(),
+    };
+    pending.push(JSON.stringify(line));
+    if (pending.length >= 30) void flushAudit(context);
+    else if (!timer) timer = setTimeout(() => void flushAudit(context), 5000);
+  } catch { /* 审计自身炸＝静默，主业优先 */ }
 }
 
 /** 通道现状（`sys.selfCheck` 用）。⚠ "读不到账"有四张脸，⛔ 让调用方猜是哪一张：
