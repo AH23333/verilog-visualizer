@@ -17,19 +17,20 @@ afterEach(() => unregisterSourceEditor('src:t.v'));
 describe('B18 ①：符号映射算子', () => {
   const lines = ['module top(clk, rst);', '  wire a;', 'endmodule', 'module sub();', 'endmodule'];
   const lineText = (ln: number) => lines[ln - 1] ?? null;
-  it('range＝声明整行（1..行尾）；selectionRange＝名子段（indexOf+1 起）', () => {
+  it('range＝声明整行（1..行尾）；selectionRange＝名子段（indexOf+1 起）；detail/sKind 随行（B48）', () => {
     const syms = symbolsFromOutline([
-      { name: 'top', line: 1 },
-      { name: 'sub', line: 4 },
+      { name: 'top', line: 1, kind: 'module' },
+      { name: 'sub', line: 4, kind: 'function' },
     ], lineText);
     expect(syms).toHaveLength(2);
     expect(syms[0].range).toEqual({ startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: lines[0].length + 1 });
     expect(syms[0].selectionRange).toEqual({ startLineNumber: 1, startColumn: 8, endLineNumber: 1, endColumn: 11 });   // 'top' 在列 8..10
     expect(syms[1].range.startLineNumber).toBe(4);
-    expect(syms[1].detail).toBe('module');
+    expect(syms[1].detail).toBe('function');   // B48：detail＝族词面（⛔ 全员 module）
+    expect(syms[1].sKind).toBe('function');
   });
   it('行文本缺席（脏态）＝selectionRange 落行头（⛔ 编列号）；行号超界 endColumn 夹 1', () => {
-    const syms = symbolsFromOutline([{ name: 'ghost', line: 99 }], lineText);
+    const syms = symbolsFromOutline([{ name: 'ghost', line: 99, kind: 'module' }], lineText);
     expect(syms[0].range).toEqual({ startLineNumber: 99, startColumn: 1, endLineNumber: 99, endColumn: 1 });
     expect(syms[0].selectionRange).toEqual({ startLineNumber: 99, startColumn: 1, endLineNumber: 99, endColumn: 2 });
   });
@@ -45,6 +46,7 @@ describe('B18 ②：provider 注册钉', () => {
     expect(shell).toContain("monaco.languages.registerDocumentSymbolProvider('systemverilog', symbolsProvider);");
     expect(shell, '解析同源（⛔ 第二份正则）').toContain('outlineRowsMemo(model.uri.toString(), model.getVersionId(), model.getValue())');
     expect(shell, 'kind 调用方传真枚举（⛔ 硬编序号）').toContain('monaco.languages.SymbolKind.Module');
+    expect(shell, 'B48：族→SymbolKind 映射').toContain("s.sKind === 'function' ? monaco.languages.SymbolKind.Function");
     expect(shell).toContain('symbolsFromOutline(rows,');
   });
 });

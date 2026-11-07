@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { activeSymbolIndex } from '../../src/app/outline';
 
 describe('B19 ①：当前符号判据', () => {
-  const rows = [{ name: 'top', line: 3 }, { name: 'sub', line: 10 }];
+  const rows = [{ name: 'top', line: 3, kind: 'module' as const }, { name: 'sub', line: 10, kind: 'module' as const }];
   it('光标在首颗声明之前＝-1（还没进任何模块）', () => {
     expect(activeSymbolIndex(rows, 1)).toBe(-1);
     expect(activeSymbolIndex(rows, 2)).toBe(-1);

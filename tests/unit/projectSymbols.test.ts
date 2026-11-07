@@ -22,9 +22,9 @@ describe('B25 ①：索引构建', () => {
     const read = async (rel: string) => (rel === 'src/a.v' ? V1 : V2);
     const idx = await buildSymbolIndex(['src/a.v', 'doc/readme.md', 'src/b.vh', 'conf.json'], read);
     expect(idx).toEqual([
-      { name: 'top', path: 'src/a.v', line: 1 },
-      { name: 'sub', path: 'src/a.v', line: 3 },
-      { name: 'real_one', path: 'src/b.vh', line: 2 },   // 注释里的假 module 不算
+      { name: 'top', path: 'src/a.v', line: 1, kind: 'module' },
+      { name: 'sub', path: 'src/a.v', line: 3, kind: 'module' },
+      { name: 'real_one', path: 'src/b.vh', line: 2, kind: 'module' },   // 注释里的假 module 不算
     ]);
   });
   it('读失败＝跳过该颗（⛔ 一颗炸全批——诚实缺席）', async () => {
@@ -44,7 +44,7 @@ describe('B25 ②：台账', () => {
   };
   it('memo 直回（第二拍⛔ 重建）＋in-flight 去重一枪', async () => {
     const log: string[] = [];
-    const rows: ProjectSymbol[] = [{ name: 'm', path: 'a.v', line: 1 }];
+    const rows: ProjectSymbol[] = [{ name: 'm', path: 'a.v', line: 1, kind: 'module' }];
     const [a, b] = await Promise.all([ensureSymbolIndex(fakeBuild(rows, log)), ensureSymbolIndex(fakeBuild(rows, log))]);
     expect(a).toBe(b);                    // 连击＝同一颗 Promise 的结果
     expect(log).toEqual(['build']);       // ⛔ 重复全量扫
@@ -53,7 +53,7 @@ describe('B25 ②：台账', () => {
   });
   it('失效＝重建（换根/改盘链路的数据源）', async () => {
     const log: string[] = [];
-    const rows: ProjectSymbol[] = [{ name: 'm', path: 'a.v', line: 1 }];
+    const rows: ProjectSymbol[] = [{ name: 'm', path: 'a.v', line: 1, kind: 'module' }];
     await ensureSymbolIndex(fakeBuild(rows, log));
     expect(peekSymbolIndexForTest()).toHaveLength(1);
     invalidateSymbolIndex();

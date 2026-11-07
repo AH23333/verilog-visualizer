@@ -40,9 +40,9 @@ describe('B33 ①：取词（wordAt）', () => {
 
 describe('B33 ②：查表（lookupDefinition）', () => {
   const idx: ProjectSymbol[] = [
-    { name: 'uart_tx', path: 'rtl/uart_tx.v', line: 1 },
-    { name: 'uart_tx2', path: 'rtl/uart_tx2.v', line: 1 },
-    { name: 'uart_tx', path: 'legacy/uart_tx.v', line: 3 },   // 同名第二份＝全交
+    { name: 'uart_tx', path: 'rtl/uart_tx.v', line: 1, kind: 'module' },
+    { name: 'uart_tx2', path: 'rtl/uart_tx2.v', line: 1, kind: 'module' },
+    { name: 'uart_tx', path: 'legacy/uart_tx.v', line: 3, kind: 'module' },   // 同名第二份＝全交
   ];
   it('精确名查——⛔ 子串把 uart_tx 查成 uart_tx2（假跳）', () => {
     const hits = lookupDefinition(idx, 'uart_tx');
@@ -76,8 +76,8 @@ describe('B33 ③：接线钉（loadMonaco in IdeShell）', () => {
 });
 
 describe('B34 ④：悬停卡片', () => {
-  const one: ProjectSymbol[] = [{ name: 'uart_tx', path: 'rtl/uart_tx.v', line: 3 }];
-  const two: ProjectSymbol[] = [...one, { name: 'uart_tx', path: 'legacy/uart_tx.v', line: 7 }];
+  const one: ProjectSymbol[] = [{ name: 'uart_tx', path: 'rtl/uart_tx.v', line: 3, kind: 'module' }];
+  const two: ProjectSymbol[] = [...one, { name: 'uart_tx', path: 'legacy/uart_tx.v', line: 7, kind: 'module' }];
   it('单命中＝签名段（代码块 module 名）＋文件:行', () => {
     const md = hoverMarkdownFor(one);
     expect(md).toContain('```verilog\nmodule uart_tx\n```');
@@ -110,12 +110,12 @@ describe('B34 ④：悬停卡片', () => {
 describe('B35 ⑤：模块名补全', () => {
   it('清单算子：索引全量交（label/insertText＝裸名，detail＝出处；过滤排序归 Monaco）', () => {
     const idx: ProjectSymbol[] = [
-      { name: 'uart_tx', path: 'rtl/uart_tx.v', line: 1 },
-      { name: 'uart_tx', path: 'legacy/uart_tx.v', line: 3 },   // 同名多份＝全列（detail 自分）
+      { name: 'uart_tx', path: 'rtl/uart_tx.v', line: 1, kind: 'module' },
+      { name: 'uart_tx', path: 'legacy/uart_tx.v', line: 3, kind: 'module' },   // 同名多份＝全列（detail 自分）
     ];
     expect(completionItemsFor(idx)).toEqual([
-      { label: 'uart_tx', detail: 'rtl/uart_tx.v:1', insertText: 'uart_tx' },
-      { label: 'uart_tx', detail: 'legacy/uart_tx.v:3', insertText: 'uart_tx' },
+      { label: 'uart_tx', detail: 'rtl/uart_tx.v:1', insertText: 'uart_tx', sKind: 'module' },
+      { label: 'uart_tx', detail: 'legacy/uart_tx.v:3', insertText: 'uart_tx', sKind: 'module' },
     ]);
     expect(completionItemsFor([])).toEqual([]);
   });
@@ -124,7 +124,7 @@ describe('B35 ⑤：模块名补全', () => {
     expect(shell).toContain("monaco.languages.registerCompletionItemProvider('verilog', completionProvider);");
     expect(shell).toContain("monaco.languages.registerCompletionItemProvider('systemverilog', completionProvider);");
     expect(shell).toContain('suggestions: completionItemsFor(idx).map((c) => ({');
-    expect(shell).toContain('kind: monaco.languages.CompletionItemKind.Module,');
+    expect(shell, 'B48：族→CompletionItemKind 映射（⛔ 全员 Module）').toContain("kind: c.sKind === 'module' ? monaco.languages.CompletionItemKind.Module");
     expect(shell).toContain('new monaco.Range(position.lineNumber, w.start + 1, position.lineNumber, w.end + 2)');
     expect(shell).toContain('new monaco.Range(position.lineNumber, position.column, position.lineNumber, position.column)');
   });

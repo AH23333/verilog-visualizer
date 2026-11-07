@@ -257,7 +257,11 @@ const loadMonaco = (): Promise<MonacoNs> => (monacoOnce ??= (async () => {
         try { return model.getLineContent(ln); } catch { return null; }   // 脏态（行号超界）＝落整行头
       });
       return symbols.map((s) => ({
-        name: s.name, detail: s.detail, kind: monaco.languages.SymbolKind.Module,
+        name: s.name, detail: s.detail,
+        // B48：族 → Monaco SymbolKind（task 无对应枚举——Method 是 VS Code verilog 族常见落法）。
+        kind: s.sKind === 'module' ? monaco.languages.SymbolKind.Module
+          : s.sKind === 'function' ? monaco.languages.SymbolKind.Function
+            : monaco.languages.SymbolKind.Method,
         range: s.range, selectionRange: s.selectionRange, tags: [],
       }));
     },
@@ -324,7 +328,11 @@ const loadMonaco = (): Promise<MonacoNs> => (monacoOnce ??= (async () => {
         : new monaco.Range(position.lineNumber, position.column, position.lineNumber, position.column);
       return {
         suggestions: completionItemsFor(idx).map((c) => ({
-          label: c.label, kind: monaco.languages.CompletionItemKind.Module,
+          label: c.label,
+          // B48：族 → CompletionItemKind（与 quickOutline 同一映射口径）。
+          kind: c.sKind === 'module' ? monaco.languages.CompletionItemKind.Module
+            : c.sKind === 'function' ? monaco.languages.CompletionItemKind.Function
+              : monaco.languages.CompletionItemKind.Method,
           insertText: c.insertText, detail: c.detail, range,
         })),
       };

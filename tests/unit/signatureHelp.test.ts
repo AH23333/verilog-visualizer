@@ -65,7 +65,7 @@ describe('B42 ②：instContextBefore', () => {
 });
 
 describe('B42 ③：signatureShapeFor', () => {
-  const hit = { name: 'uart_tx', path: 'rtl/uart_tx.v', line: 3 };
+  const hit = { name: 'uart_tx', path: 'rtl/uart_tx.v', line: 3, kind: 'module' as const };
   it('label 形＋activeParameter 夹界', () => {
     expect(signatureShapeFor(hit, ['clk', 'data'], 0)).toEqual({
       label: 'uart_tx(clk, data)', parameters: ['clk', 'data'], activeParameter: 0,

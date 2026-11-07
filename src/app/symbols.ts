@@ -17,8 +17,8 @@ import type { OutlineRow } from './outline';
 /** Monaco IRange 的鸭子形（⛔ import monaco 类型进纯层）。 */
 export interface Range4 { startLineNumber: number; startColumn: number; endLineNumber: number; endColumn: number }
 
-/** 一颗符号（Monaco DocumentSymbol 的最小消费形——kind 数值由调用方注入）。 */
-export interface SymbolRow { name: string; detail: string; range: Range4; selectionRange: Range4 }
+/** 一颗符号（Monaco DocumentSymbol 的最小消费形——kind 数值由调用方按 sKind 映射注入）。 */
+export interface SymbolRow { name: string; detail: string; sKind: OutlineRow['kind']; range: Range4; selectionRange: Range4 }
 
 /** 大纲行 → 符号（lineText＝按 1 基行号取行文本的访问器——取不到＝null〔脏态，落整行头〕）。 */
 export function symbolsFromOutline(rows: readonly OutlineRow[], lineText: (line: number) => string | null): SymbolRow[] {
@@ -34,7 +34,7 @@ export function symbolsFromOutline(rows: readonly OutlineRow[], lineText: (line:
         selectionRange = { startLineNumber: r.line, startColumn: at + 1, endLineNumber: r.line, endColumn: at + 1 + r.name.length };
       }
     }
-    out.push({ name: r.name, detail: 'module', range, selectionRange });
+    out.push({ name: r.name, detail: r.kind, sKind: r.kind, range, selectionRange });
   }
   return out;
 }

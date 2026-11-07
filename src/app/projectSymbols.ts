@@ -15,8 +15,8 @@
 import { outlineVerilog } from './outline';
 import { isVerilogPath } from '../../shared/verilogDomain';
 
-/** 一颗工程符号（模块名＋所在文件＋声明行 1 基）。 */
-export interface ProjectSymbol { name: string; path: string; line: number }
+/** 一颗工程符号（符号名＋所在文件＋声明行 1 基＋族〔B48〕）。 */
+export interface ProjectSymbol { name: string; path: string; line: number; kind: 'module' | 'function' | 'task' }
 
 /** 索引构建（files＝树清单全量——域过滤在这里收；readFile 注入〔生产＝桥、单测＝假〕）。 */
 export async function buildSymbolIndex(
@@ -34,7 +34,7 @@ export async function buildSymbolIndex(
   for (const b of bodies) {
     if (b.text === null) continue;
     for (const row of outlineVerilog(b.text)) {
-      out.push({ name: row.name, path: b.rel, line: row.line });
+      out.push({ name: row.name, path: b.rel, line: row.line, kind: row.kind });
     }
   }
   return out;

@@ -16,7 +16,7 @@ beforeEach(() => { unregisterSourceEditor('src:o1'); });
 describe('B6a ①：outlineVerilog 纯函数', () => {
   it('单模块＋行号（1 基）', () => {
     const rows = outlineVerilog('// header\nmodule top(input a);\nendmodule\n');
-    expect(rows).toEqual([{ name: 'top', line: 2 }]);
+    expect(rows).toEqual([{ name: 'top', line: 2, kind: 'module' }]);
   });
   it('多模块按声明序＋各自行号', () => {
     const src = [
@@ -25,20 +25,20 @@ describe('B6a ①：outlineVerilog 纯函数', () => {
       'module c(input clk);', 'endmodule',
     ].join('\n');
     expect(outlineVerilog(src)).toEqual([
-      { name: 'a', line: 1 }, { name: 'b', line: 5 }, { name: 'c', line: 9 },
+      { name: 'a', line: 1, kind: 'module' }, { name: 'b', line: 5, kind: 'module' }, { name: 'c', line: 9, kind: 'module' },
     ]);
   });
   it('endmodule 连写与 end module 空格形都排除（\b 词界＋预处理）', () => {
     const src = 'module m();\nendmodule\nend module\nmodule n();\nendmodule\n';
-    expect(outlineVerilog(src)).toEqual([{ name: 'm', line: 1 }, { name: 'n', line: 4 }]);
+    expect(outlineVerilog(src)).toEqual([{ name: 'm', line: 1, kind: 'module' }, { name: 'n', line: 4, kind: 'module' }]);
   });
   it('行注释与块注释里的 module 不算声明', () => {
     const src = '/* module fake1 */\n// module fake2\nmodule real_m();\nendmodule\n';
-    expect(outlineVerilog(src)).toEqual([{ name: 'real_m', line: 3 }]);
+    expect(outlineVerilog(src)).toEqual([{ name: 'real_m', line: 3, kind: 'module' }]);
   });
   it('多行块注释＝等长置换（非 \n 字符换空格——行号不漂）', () => {
     const src = '/*\nmodule fake\n*/\nmodule real2();\nendmodule\n';
-    expect(outlineVerilog(src)).toEqual([{ name: 'real2', line: 4 }]);
+    expect(outlineVerilog(src)).toEqual([{ name: 'real2', line: 4, kind: 'module' }]);
   });
   it('零模块＝空数组（面板诚实脸的判据）', () => {
     expect(outlineVerilog('assign a = 1;\n')).toEqual([]);
@@ -53,9 +53,9 @@ describe('B6a ②：outlineRowsMemo 版本键缓存', () => {
     const b = outlineRowsMemo('a.v', 7, text2);
     expect(b, '同版本即使文本变了也回缓存账（版本是唯一真源）').toBe(a);
     const c = outlineRowsMemo('a.v', 8, text2);
-    expect(c).toEqual([{ name: 'm1', line: 1 }, { name: 'm2', line: 3 }]);
+    expect(c).toEqual([{ name: 'm1', line: 1, kind: 'module' }, { name: 'm2', line: 3, kind: 'module' }]);
     const d = outlineRowsMemo('a.v', null, text1);
-    expect(d).toEqual([{ name: 'm1', line: 1 }]);   // null 版绕缓存直跑（诚实降级）
+    expect(d).toEqual([{ name: 'm1', line: 1, kind: 'module' }]);   // null 版绕缓存直跑（诚实降级）
   });
 });
 
@@ -105,10 +105,10 @@ function readFile(p: string): string {
 
 describe('B36 ⑤：大纲排序开关', () => {
   const rows = [
-    { name: 'uart_tx', line: 10 },
-    { name: 'alu', line: 40 },
-    { name: 'alu', line: 4 },    // 同名兜行号（确定性⛔引擎顺序侥幸）
-    { name: 'top', line: 70 },
+    { name: 'uart_tx', line: 10, kind: 'module' as const },
+    { name: 'alu', line: 40, kind: 'module' as const },
+    { name: 'alu', line: 4, kind: 'module' as const },    // 同名兜行号（确定性⛔引擎顺序侥幸）
+    { name: 'top', line: 70, kind: 'module' as const },
   ];
   it('position＝原样返回（同引用⛔无谓重排）；name＝localeCompare 稳定＋同名兜行号', () => {
     expect(sortOutlineRows(rows, 'position')).toBe(rows);
@@ -135,5 +135,44 @@ describe('B36 ⑤：大纲排序开关', () => {
     expect(en).toContain("'排序：名称（点击切回按位置）':");
     expect(en).toContain("'排序：位置（点击切到按名称）':");
     expect(OUTLINE_SORT_KEY).toBe('vvh.wb.outlineSort');
+  });
+});
+
+describe('B48 ⑥：function/task 扩族', () => {
+  it('function 各返回型（implicit/型词/打包维/automatic 多层）＋task（含 automatic）＋序保文', () => {
+    const src = [
+      'module top();',
+      'function [7:0] crc(input [7:0] d);',
+      'endfunction',
+      'function automatic integer hash(input integer x);',
+      'endfunction',
+      'task drive(input clk);',
+      'endtask',
+      'task automatic wait_n(input integer n);',
+      'endtask',
+      'function void touch();',
+      'endfunction',
+      'endmodule',
+    ].join('\n');
+    expect(outlineVerilog(src)).toEqual([
+      { name: 'top', line: 1, kind: 'module' },
+      { name: 'crc', line: 2, kind: 'function' },
+      { name: 'hash', line: 4, kind: 'function' },
+      { name: 'drive', line: 6, kind: 'task' },
+      { name: 'wait_n', line: 8, kind: 'task' },
+      { name: 'touch', line: 10, kind: 'function' },
+    ]);
+  });
+  it('end function/end task 空格形排除＋endfunction/endtask 连写天然排（词内无边界）', () => {
+    const src = 'function f();\nendfunction\nend function\ntask t();\nendtask\nend task\nmodule m();\nendmodule\n';
+    expect(outlineVerilog(src)).toEqual([
+      { name: 'f', line: 1, kind: 'function' },
+      { name: 't', line: 4, kind: 'task' },
+      { name: 'm', line: 7, kind: 'module' },
+    ]);
+  });
+  it('注释里的 function/task 不算声明（B6a 同法覆盖）', () => {
+    const src = '/* function fake1 */\n// task fake2\nfunction real_f();\nendfunction\n';
+    expect(outlineVerilog(src)).toEqual([{ name: 'real_f', line: 3, kind: 'function' }]);
   });
 });

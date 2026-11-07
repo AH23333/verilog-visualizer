@@ -13,23 +13,36 @@
  * version 缺席＝绕 memo 每次直跑（诚实降级，⛔ 拿旧版本冒充）。
  */
 
-/** 一颗大纲行（模块名＋声明行号 1 基）。 */
-export interface OutlineRow { name: string; line: number }
+/** 一颗大纲行（符号名＋声明行号 1 基＋族）。 */
+export interface OutlineRow {
+  name: string;
+  line: number;
+  /** B48：族（function/task 扩族——icon/Monaco SymbolKind/hover 词面都认这颗）。 */
+  kind: 'module' | 'function' | 'task';
+}
 
-/** Verilog 源码 → 模块清单（声明序）。
- *  实现注（踩坑在案）：① 注释/「end module」一律**等长置换**（非 \n 字符换空格）——整块换成单空格
- *  会把块注释里的 \n 吃掉，后面所有行号全漂；② 「end module」必须预处理掉而不是匹配后补刀——
- *  补刀形里 /module\s+(名)/ 的 \s+ 会跨行吞掉下一颗模块名的首字母（'end module\nmodule n' 里
- *  n 所在那颗 'module' 被上一颗匹配的捕获组吃掉＝漏报）。 */
+/** Verilog 源码 → 符号清单（声明序）。
+ *  实现注（踩坑在案）：① 注释/「end module|function|task」一律**等长置换**（非 \n 字符换空格）——整块换成单空格
+ *  会把块注释里的 \n 吃掉，后面所有行号全漂；② 「end X」必须预处理掉而不是匹配后补刀——
+ *  补刀形里 /X\s+(名)/ 的 \s+ 会跨行吞掉下一颗符号名的首字母（'end module\nmodule n' 里
+ *  n 所在那颗 'module' 被上一颗匹配的捕获组吃掉＝漏报）。
+ *  B48 扩族（function/task）：function 允许返回型修饰（automatic/类型/打包维——`function automatic [7:0] f`），
+ *  task 只允许 automatic 修饰（`task automatic t`）；module 无修饰直收名。词界天然排
+ *  endfunction/endtask/macromodule（词内无边界——B6a 同法）。 */
 export function outlineVerilog(text: string): OutlineRow[] {
   const stripped = text
     .replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (c) => c.replace(/[^\n]/g, ' '))
-    .replace(/\bend\s+module\b/g, (c) => c.replace(/[^\n]/g, ' '));
+    .replace(/\bend\s+(?:module|function|task)\b/g, (c) => c.replace(/[^\n]/g, ' '));
   const rows: OutlineRow[] = [];
-  const re = /\bmodule\s+([A-Za-z_][A-Za-z0-9_$]*)/g;
+  // module：直收名；function：跳过 automatic＋可选返回型（signed/型词/打包维，可多层〔'function automatic integer'〕）；
+  // task：跳过 automatic。名字段＝型段扫尾后的首颗标识符。
+  const re = /\b(module)\s+([A-Za-z_][A-Za-z0-9_$]*)|\b(function)\s+((?:automatic\s+)?(?:(?:signed|unsigned|integer|int|real|realtime|time|reg|logic|bit|byte|shortint|longint|void|string|event)\s+)*(?:\[[^\]]*\]\s*)*)([A-Za-z_][A-Za-z0-9_$]*)|\b(task)\s+(?:automatic\s+)?([A-Za-z_][A-Za-z0-9_$]*)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(stripped)) !== null) {
-    rows.push({ name: m[1], line: stripped.slice(0, m.index).split('\n').length });
+    const line = stripped.slice(0, m.index).split('\n').length;
+    if (m[1] === 'module') rows.push({ name: m[2], line, kind: 'module' });
+    else if (m[3] === 'function') rows.push({ name: m[5], line, kind: 'function' });
+    else rows.push({ name: m[7], line, kind: 'task' });
   }
   return rows;
 }

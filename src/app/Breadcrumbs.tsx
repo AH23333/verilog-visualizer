@@ -115,7 +115,11 @@ export default function Breadcrumbs({ path, symbols, activeSymbol, onPickSymbol 
           <button type="button" className="vv-crumbs-btn vv-crumbs-symbol" data-workbench-crumb-symbol
             title={t('选择符号')}
             onClick={() => { void openSymbols(); }}>
-            <span className="codicon codicon-symbol-module" aria-hidden="true" />
+            {/* B48：段图标按族（光标落在 function/task 里不再顶 module 脸——段内自查 ⛔ 改 props 面）。 */}
+            <span className={'codicon ' + ((() => {
+              const k = symbols.find((s) => s.name === activeSymbol)?.kind;
+              return k === 'function' ? 'codicon-symbol-function' : k === 'task' ? 'codicon-symbol-method' : 'codicon-symbol-module';
+            })())} aria-hidden="true" />
             {activeSymbol}
           </button>
         </span>
