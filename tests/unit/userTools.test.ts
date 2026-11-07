@@ -92,7 +92,7 @@ describe('user.* P3-a（会话级自建工具）——校验族＋沙箱＋selfT
     expect(fn(), '解冻后探针①必须成功（它吃不到＝探针本身是摆设）').toBe('object');
     function runUserToolSafe(script: string): string | null {
       try {
-        const out = runUserTool({ name: 'p', title: 'p', version: 'v1.0.0', script, sha256: '', installedAt: '', manifest: GOOD_MANIFEST as never }, { params: {} }, {});
+        const out = runUserTool({ name: 'p', title: 'p', version: 'v1.0.0', script, sha256: '', installedAt: '', manifest: GOOD_MANIFEST as never, source: 'session', versions: ['v1.0.0'] }, { params: {} }, {});
         return typeof out === 'string' ? out : null;
       } catch { return null; }
     }

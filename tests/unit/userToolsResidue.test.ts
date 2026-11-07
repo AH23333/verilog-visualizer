@@ -8,7 +8,7 @@
  */
 // @vitest-environment node
 import { describe, it, expect, beforeEach } from 'vitest';
-import { installProjectTool, lookupUserTool, __resetUserTools, UserToolFault, type UserToolsFs } from '../../extension/src/userTools';
+import { installProjectTool, lookupUserTool, __resetUserTools, type UserToolsFs } from '../../extension/src/userTools';
 
 const GOOD_SCRIPT = `export function run(input) { return { ok: true, nets: ((input.graph && input.graph.nets) || []).length, echo: (input.params && input.params.echo) || null }; }`;
 const GOOD_MANIFEST = {

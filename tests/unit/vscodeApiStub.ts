@@ -133,6 +133,8 @@ export class TreeItem {
   iconPath?: unknown;
   /** 右键菜单分流（contributes.menus view/item/context 的 when 子句读它） */
   contextValue?: string;
+  /** 悬浮人话（真宿主 string | MarkdownString；桩只记账⛔ 渲染——userToolsView 那行 tooltip 的落点） */
+  tooltip?: string;
   constructor(label: string, collapsibleState?: number) {
     this.label = label;
     this.collapsibleState = collapsibleState ?? TreeItemCollapsibleState.None;
