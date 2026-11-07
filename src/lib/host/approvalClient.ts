@@ -54,6 +54,13 @@ export function collapseDetail(detail: string, cap: number = APPROVAL_DETAIL_CAP
   return { head: detail.slice(0, cap), hidden: detail.length - cap };
 }
 
+/** 审批回执失败的「吞 or 留痕」判（纯算子上提，R421 同款测试面）：
+ *  true＝照设计吞（只 NOT_FOUND 那一族——那颗已被超时/先前回执结算，迟到的人为已结算的案再点一次⛔ 改变任何事）；
+ *  false＝⛔ 静默（桥死/面闸/兜底——人点了「允许」而桥侧干等 540s 才自拒，屏上不能一句真话都没有）。 */
+export function shouldSwallowApprovalReplyError(err: unknown): boolean {
+  return (err as { code?: string } | null)?.code === 'NOT_FOUND';
+}
+
 /** 浮卡钮的描述（value＝应答回传的原子；活闸按它认钮——⛔ 按钮面文案）。 */
 export interface ApprovalCardButton {
   value: string;
@@ -170,10 +177,17 @@ export function installApprovalDock(): void {
           { value: 'allow', label: t('允许'), primary: true },
         ],
       onReply: (value) => {
+        // 吞的只许 NOT_FOUND 那一族（已被超时/先前回执结算）；其余失败（桥死/面闸/兜底）⛔ 静默——
+        // console 留痕（traceId 同族），否则人点了「允许」而桥线程干等 540s 才自己拒，
+        // 这 9 分钟屏上一句真话都没有。
+        const swallow = (err: unknown): void => {
+          if (shouldSwallowApprovalReplyError(err)) return;
+          console.error('[审批回执] 落地失败（卡已收、桥侧等超时自拒）：', err);
+        };
         if (choices) {
-          bridgeAgentApprovalChoice(e.approvalId, value).catch(() => { /* NOT_FOUND＝那颗已被超时结算，真话归账本 */ });
+          bridgeAgentApprovalChoice(e.approvalId, value).catch(swallow);
         } else {
-          bridgeAgentApproval(e.approvalId, value === 'allow').catch(() => { /* NOT_FOUND＝那颗已被超时结算，真话归账本 */ });
+          bridgeAgentApproval(e.approvalId, value === 'allow').catch(swallow);
         }
       },
     });
@@ -211,7 +225,10 @@ export function installOcApprovalDock(): void {
         { value: 'once', label: t('仅这次'), primary: true },
       ],
       onReply: (value) => {
-        void desktopInvoke('agent_oc_reply', { approvalId: e.approvalId, response: value });
+        // void 裸抛＝unhandled rejection 且屏上无声——command 失败（sidecar 死/管道断）要留痕
+        // （已被 abort 收尸的尸卡点不动＝sidecar 那侧照实出 error 事件，这层只管 invoke 本身的死法）。
+        void desktopInvoke('agent_oc_reply', { approvalId: e.approvalId, response: value })
+          .catch((err: unknown) => { console.error('[oc 审批回执] agent_oc_reply 失败：', err); });
       },
     });
   });

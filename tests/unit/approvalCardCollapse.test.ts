@@ -19,7 +19,7 @@ vi.mock('../../src/lib/host/desktop', () => ({
   bridgeAgentApprovalChoice: vi.fn(() => Promise.resolve({ resolved: true })),
 }));
 
-import { collapseDetail, APPROVAL_DETAIL_CAP } from '../../src/lib/host/approvalClient';
+import { collapseDetail, APPROVAL_DETAIL_CAP, shouldSwallowApprovalReplyError } from '../../src/lib/host/approvalClient';
 
 describe('审批卡折展①：collapseDetail 纯算子', () => {
   it('短正文原样（null＝不用折）', () => {
@@ -63,5 +63,29 @@ describe('审批卡折展②：卡面接线源码钉', () => {
   it('同类口径钉：exec 截断的产源在案（shared 层 slice(0,160)——全量由 Rust 线修，卡面兜底明示）', () => {
     const facts = read('shared/approvalFacts.ts');
     expect(facts).toContain('.slice(0, 160)');
+  });
+  it('回执吞判接线钉（T3 自审）：两条应答路都过真判/留痕，⛔ 回潮全吞或裸 void', () => {
+    const src = read('src/lib/host/approvalClient.ts');
+    // MCP 卡两路都过判吞算子（⛔ `.catch(() => {})` 全吞回潮）
+    expect(src).toContain('bridgeAgentApprovalChoice(e.approvalId, value).catch(swallow)');
+    expect(src).toContain('bridgeAgentApproval(e.approvalId, value === \'allow\').catch(swallow)');
+    expect(src).toContain('if (shouldSwallowApprovalReplyError(err)) return;');
+    // oc 卡应答带 catch 留痕（⛔ `void desktopInvoke(...)` 裸抛回潮＝unhandled rejection 且屏上无声）
+    expect(src).toContain("[oc 审批回执] agent_oc_reply 失败");
+  });
+});
+
+describe('审批回执失败③：shouldSwallowApprovalReplyError（T3 自审——吞只许 NOT_FOUND 一族，其余⛔ 静默）', () => {
+  // 由来：旧形 `.catch(() => {})` 全吞——人点了「允许」而桥侧干等 540s 自拒，屏上 9 分钟零真话。
+  it('NOT_FOUND（已被超时/先前回执结算）⇒ 吞（照设计收卡）', () => {
+    expect(shouldSwallowApprovalReplyError(Object.assign(new Error('查无此卡'), { code: 'NOT_FOUND' }))).toBe(true);
+  });
+  it('其余码/无码/裸错/垃圾 ⇒ ⛔ 吞（console 留痕族）', () => {
+    expect(shouldSwallowApprovalReplyError(Object.assign(new Error('桥死'), { code: 'HANDLER_ERROR' }))).toBe(false);
+    expect(shouldSwallowApprovalReplyError(Object.assign(new Error('面闸'), { code: 'SURFACE_DENIED' }))).toBe(false);
+    expect(shouldSwallowApprovalReplyError(new Error('裸 Error 无 code'))).toBe(false);
+    expect(shouldSwallowApprovalReplyError('字符串错误')).toBe(false);
+    expect(shouldSwallowApprovalReplyError(null)).toBe(false);
+    expect(shouldSwallowApprovalReplyError(undefined)).toBe(false);
   });
 });
