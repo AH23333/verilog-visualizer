@@ -746,6 +746,14 @@ pub fn api_rel(raw: &str) -> Result<String, String> {
         return Err(errf("BAD_ARGS", format!(
             "路径实参整串是空白：{rel:?}；要工程根本身没有这颗工具（点名一颗在册档名，如 top.v、tb/counter.v）")));
     }
+    // A3（红队 2026-11-07 穿透③）：段尾空格/点会被 Windows 规范化**静默吃掉**（"base.txt "＝"base.txt"）——
+    // 卡面念带尾的名、盘上盖没尾那颗（各认各的名字＝同名欺骗）。这类名在 Win32 根本造不出来
+    // （规范化先行），放过去只有欺骗面没有合法面 ⇒ 词法层如实拒（⛔ 悄悄 trim——静默改写＝同族另一张脸）。
+    // 豁免恰好一颗 `.`（"./a.v" 的惯用法）：它被规范成**空**（跳过）而⛔ 撞上另一个名字＝没有欺骗面。
+    if let Some(seg) = rel.split('/').find(|s| *s != "." && (s.ends_with(' ') || s.ends_with('.'))) {
+        return Err(errf("BAD_ARGS", format!(
+            "路径实参的段「{seg}」尾巴带空格或点：Windows 会把它规范成另一颗名字（审批卡与落盘各认各的＝同名欺骗那族）；要写哪颗就写哪颗的真名")));
+    }
     Ok(rel)
 }
 
