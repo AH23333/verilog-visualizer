@@ -27,13 +27,15 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ComponentProps, type CSSProperties, type DragEvent as RDragEvent, type MouseEvent as RMouseEvent } from 'react';
 import { Tree, type NodeApi, type TreeApi } from 'react-arborist';
 import { t } from '../i18n';
-import { bridgeChildrenOf, bridgeCopyPath, bridgeDeletePath, bridgeRenamePath } from '../lib/host/desktop';
+import { bridgeChildrenOf, bridgeCopyPath, bridgeCreateFile, bridgeDeletePath, bridgeRenamePath } from '../lib/host/desktop';
 import ExplorerOps, { conflictFreeCopyName, type ExplorerOpRequest } from './ExplorerOps';
 import { dragTargetPath, isDescendantTarget, relOfUnifiedDir, relOfUnifiedId, relOfUnifiedLeaf, type UnifiedNode } from './explorerTree';
 // B12：自动 reveal 的纯算子（祖先链——懒树逐层展开序）。
 import { revealAncestorDirs } from './explorerReveal';
 import { showPick } from './quickInput/quickInputService';
 import { clearDraggingLeaves, isDocRel, setDraggingLeaves } from './dragOpen';
+// B72：外部 OS 文件拖进本节＝拷进来（判据/流程住 externalDrop.ts——⛔ 本节与编辑区各抄一份）。
+import { copyOsFilesIntoProject, copyOutcomeLine, dropDirOfRowId } from './externalDrop';
 // 取父目录只许转发主人（r90 单主闸：⛔ 本文件再手写形状）。
 import { parentDir as parentDirOf } from '../lib/vpath';
 
@@ -317,6 +319,35 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
   };
   // 节体容器尺寸（虚拟化树要显式高；折叠再展开时 relayoutKey 变化重挂 ResizeObserver）。
   const box = useElementSize<HTMLDivElement>(open);
+  /* ── B72：外部 OS 文件拖进本节＝拷进来（VS Code explorer 同款——落目录行进那颗、落文件行进其父、
+   *  落空白＝工程根）。判据＝types 含 Files（页内 arborist 拖拽恒不含——⛔ 抢链）；读文/判二进制/
+   *  createFile 流程住 externalDrop（与编辑区共用一颗）。stopPropagation＝窗级兜底（dragOpen 的
+   *  「其余面不接受拖放」告知）不抢这区。 */
+  const [osOver, setOsOver] = useState(false);
+  const onOsDragOver = (e: RDragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault(); e.stopPropagation();
+    e.dataTransfer.dropEffect = 'copy';
+    setOsOver(true);
+  };
+  const onOsDragLeave = (e: RDragEvent<HTMLDivElement>) => {
+    if (e.dataTransfer.types.includes('Files')) setOsOver(false);
+  };
+  const onOsDrop = (e: RDragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault(); e.stopPropagation();
+    setOsOver(false);
+    const row = (e.target as HTMLElement).closest?.('[data-workbench-u-node]');
+    const dir = dropDirOfRowId(row?.getAttribute('data-workbench-u-node') ?? null);
+    const files = Array.from(e.dataTransfer.files) as File[];
+    if (files.length === 0) return;
+    void (async () => {
+      const outcome = await copyOsFilesIntoProject(dir, files, (rel, content) => bridgeCreateFile(rel, content));
+      const line = copyOutcomeLine(outcome, dir === '' ? t('工程根') : dir);
+      if (line) flash(line);
+      if (outcome.copied.length > 0) invalidateDirs([dir]);
+    })();
+  };
   /** 行右键：未选中的行先认选（VS Code 同款——右键即选中），多选集快照进菜单信封；stopPropagation
    *  挡掉容器的空白右键（Tree onContextMenu）——行菜单与空白菜单两枪分家。 */
   const rowContext = (e: RMouseEvent<HTMLDivElement>, node: NodeApi<UnifiedNode>) => {
@@ -401,7 +432,8 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
           onClick={() => setRefreshTick((n) => n + 1)}><span className="codicon codicon-refresh" /></button>
       </div>
       {open && (
-        <div className="ide-sec-body" ref={box.ref}
+        <div className={osOver ? 'ide-sec-body ide-sec-osdrop' : 'ide-sec-body'} ref={box.ref}
+          onDragOver={onOsDragOver} onDragLeave={onOsDragLeave} onDrop={onOsDrop}
           onDragOverCapture={(e: RDragEvent<HTMLDivElement>) => {
             // 修饰键记账（onMove 读最后一发）＋非法目标禁止光标（拖目录进自己/自己子树、拖进截断注
             // 伪行——arborist canDrop/disableDrop 已⛔ 落，这颗是 hover 期的视觉诚实：⛔ 高亮着可落、

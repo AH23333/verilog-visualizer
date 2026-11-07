@@ -1435,7 +1435,10 @@ export const EN: Record<string, string> = {
   '目标目录已有同名项「{name}」——要覆盖、重命名还是取消？': 'An item named "{name}" already exists in the destination — overwrite, rename, or cancel?',
   '有 {n} 颗没能复制：': '{n} item(s) could not be copied: ',
   // 审查 C1：外部 OS 文件拖入窗级兜底（dragOpen.installExternalDropGuard）的告知文案
-  '暂不支持把系统文件直接拖进窗口——请先把文件拷进工程目录，再从侧栏资源管理器打开。': 'Dropping files from the OS into this window is not supported — copy the file into the project folder first, then open it from the sidebar explorer.',
+  '系统文件请拖到侧栏「资源管理器」（拷进来）或编辑区（拷进来并打开）——窗口其余位置不接受拖放。': 'Drop OS files onto the sidebar Explorer (copy in) or the editor area (copy in and open) — the rest of the window does not accept drops.',
+  '已拷进 {n} 个文件到 {dir}': 'Copied {n} file(s) into {dir}',
+  '跳过 {n} 个（二进制或名字不合法）：{names}': 'Skipped {n} (binary or invalid name): {names}',
+  '{n} 个没能拷入：{names}': '{n} could not be copied in: {names}',
   // 审查 C2：whenQuickInputIdle 超时兜底（closeGuard）——超时继续弹关闭确认时的如实告知
   '另一个对话框 30 秒没回应，已照常弹出关闭确认——若它还挂在屏幕上，请重开窗口。': 'Another dialog did not answer for 30 seconds — the close confirmation was shown anyway; if that dialog is still stuck on screen, reopen the window.',
 

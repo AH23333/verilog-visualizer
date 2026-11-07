@@ -4,7 +4,7 @@ import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps, ty
 import 'dockview-react/dist/styles/dockview.css';
 import { Tree, type NodeApi, type TreeApi } from 'react-arborist';
 import { useDragDropManager, useDrop } from 'react-dnd';
-import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeReadAnyText, bridgeWriteTextFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, bridgeCheckConfigText, bridgeChildrenOf, desktopInvoke, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
+import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeReadAnyText, bridgeWriteTextFile, bridgeCreateFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, bridgeCheckConfigText, bridgeChildrenOf, desktopInvoke, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { isReadonlyConfigDoc, isCheckableConfigDoc, notesToMarks } from '../lib/configMarks';   // R415→R416：四颗配置档的红线（判据在宿主，这里只管落点）
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import CanvasApp from '../canvas/CanvasApp';
@@ -101,6 +101,8 @@ import { publishConfigProblems, clearConfigProblems } from './configProblems';
 // R368：侧栏层级树合成器（平铺 relpath → 文件夹/叶子树；叶子 id 契约见 explorerTree.ts 注）。
 import { buildExplorerTree, type ExplorerNode } from './explorerTree';
 import { clearDraggingLeaves, getDraggingLeaves, isDocRel } from './dragOpen';
+// B72：外部 OS 文件拖进编辑器区＝拷进工程并打开（判据/流程住 externalDrop.ts——⛔ 与资源管理器区各抄一份）。
+import { copyOsFilesIntoProject, copyOutcomeLine } from './externalDrop';
 // R369：explorer 文件操作组装器（右键菜单/新建/重命名/删除/复制路径——四颗 RPC 的消费端住那边，
 // IdeShell 只递触发信封与刷新主人，保持瘦）。
 import ExplorerOps, { type ExplorerOpRequest } from './ExplorerOps';
@@ -2254,6 +2256,18 @@ export default function IdeShell() {
     collect: (m) => ({ isOver: m.isOver() && m.canDrop() }),
   }), []);
   editorDropTarget(editorDropRef);
+  /* B72：外部 OS 文件拖进编辑器区＝拷进工程根**并打开**（VS Code「拖文件进窗口即打开」的工程域版——
+   *  域界诚实注见 externalDrop 头注：工程外文件没有原地打开的桥，「打开」＝先拷进来再开格；
+   *  .djs→文档格、其余→源码格〔isDocRel 一颗主人〕；汇报那句与资源管理器区同拼）。 */
+  const dropOsFilesIntoEditor = async (files: File[]) => {
+    const outcome = await copyOsFilesIntoProject('', files, (rel, content) => bridgeCreateFile(rel, content));
+    for (const c of outcome.copied) {
+      if (isDocRel(c.path)) openDoc(c.path);
+      else openSource(c.path);
+    }
+    const line = copyOutcomeLine(outcome, t('工程根'));
+    if (line) showNotice(line, { severity: outcome.failed.length > 0 ? 'warn' : 'info' });
+  };
   // R370／#202：改名联动（收 H 刀已知局限）——explorer 重命名成功后（ExplorerOps onSourceRenamed
   // 回调）已开的格随迁，⛔ 留死路径：
   //  源码格 params.path 命中（文件夹改名＝前缀折行，remapDirs 同一套段界纪律）→ updateParameters
@@ -2597,7 +2611,19 @@ export default function IdeShell() {
             空白都收；.djs→文档格、其余→源码格（onActivate 同分流——isDocRel 一颗主人）；
             目录颗在源侧已滤（拖文件夹进编辑区＝no-op）。视觉提示＝isOver 时虚线描边轻提示。 */}
         <div className={editorDragOver ? 'ide-editor-host ide-editor-dropover' : 'ide-editor-host'}
-          data-workbench-editor ref={editorDropRef}>
+          data-workbench-editor ref={editorDropRef}
+          onDragOver={(e) => {
+            // B72：外部 OS 文件悬停＝可拷入光标（页内 arborist 拖拽 types 不含 Files——⛔ 抢链）。
+            if (!e.dataTransfer.types.includes('Files')) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+          }}
+          onDrop={(e) => {
+            if (!e.dataTransfer.types.includes('Files')) return;
+            e.preventDefault();
+            const files = Array.from(e.dataTransfer.files) as File[];
+            if (files.length > 0) void dropOsFilesIntoEditor(files);
+          }}>
           <div className="ide-editor-main" ref={editorHostRef} tabIndex={-1}>
             {/* B8a：tabIndex=-1＝F6 环兜底落点（无 Monaco/tab 可聚焦时容器本体接——⛔ 焦点掉进虚空；
                 -1＝只程序聚焦，不进 Tab 序）。 */}

@@ -22,7 +22,7 @@ describe('installExternalDropGuard（C1：外部 OS 文件拖入兜底）', () =
     host.dispatchEvent(drop);
     expect(drop.defaultPrevented).toBe(true);
     const ns = getActiveNotices();
-    expect(ns.some((n) => n.text.includes('拖进窗口')), 'drop 后要给一句告知').toBe(true);
+    expect(ns.some((n) => n.text.includes('不接受拖放')), 'drop 后要给一句告知（B72 改判：两区自理，兜底只盖其余面）').toBe(true);
     for (const n of ns) dismissNotice(n.id);
     off();
   });

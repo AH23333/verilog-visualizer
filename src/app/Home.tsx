@@ -245,6 +245,11 @@ export default function Home() {
               <button className="wrow wrow-primary" data-home-open-folder onClick={() => void openProjectWindow().then(reportOpen)}>
                 <span className="codicon codicon-folder-opened" />{t('打开工程文件夹…')}
               </button>
+              {/* B72：欢迎页四件套之「新建」（VS Code 欢迎页「新建文件」位——流程与右栏文档节同枪）。 */}
+              <button className="wrow" data-home-new-doc onClick={createDoc} disabled={busy}>
+                <span className="codicon codicon-new-file" />{t('新建电路文档')}
+              </button>
+              {err && <p className="d" data-home-new-doc-note>{t('失败：')}{err}</p>}
               {rootPath && (
                 <button className="wrow" data-home-reopen-root
                   onClick={() => void openProjectWindow(plainPath(rootPath)).then(reportOpen)}>
@@ -335,7 +340,7 @@ export default function Home() {
                     ? <span data-home-list-error>{t('工程文档清单没能读出来：')}{docsErr}</span>
                     : t('工程目录里还没有电路文档。')}
                   <button className="plain" onClick={createDoc} disabled={busy}>{t('新建电路文档')}</button>
-                  {err && <span className="d"> {t('失败：')}{err}</span>}
+                  {/* B72：失败回执单显——左栏「开始」的 data-home-new-doc-note 是主人（⛔ 两处各挂一份）。 */}
                 </p>
               ) : (
                 <>

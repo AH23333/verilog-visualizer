@@ -29,21 +29,27 @@ export function isDocRel(rel: string): boolean { return /\.djs$/i.test(rel); }
  *  但缺省导航是 WebView2 文档行为，拦一道是 VS Code/Electron 同款防线）。
  *  判据＝`dataTransfer.types` 含 `Files`（页内拖拽只有自定义 MIME，恒不含——editor host 的 useDrop
  *  链不受影响）；拦法＝dragover 期 preventDefault＋`dropEffect='none'`（not-allowed 光标＝诚实
- *  「不能落」，非法落点的 VS Code 同款脸），drop 再兜一道＋一句告知。返回拆卸闭包（测试用）。 */
+ *  「不能落」，非法落点的 VS Code 同款脸），drop 再兜一道＋一句告知。返回拆卸闭包（测试用）。
+ *  B72：两区自理让路——资源管理器节（data-workbench-section="u"）与编辑器区（.ide-editor-host）
+ *  自己接 OS 文件拖放（externalDrop.ts 拷入/打开链），本兜底只盖其余窗口面（⛔ 抢两区的枪）。 */
 export function installExternalDropGuard(host: Pick<Window, 'addEventListener' | 'removeEventListener'>): () => void {
   const isOsFileDrag = (e: Event): boolean => {
     const dt = (e as DragEvent).dataTransfer;
     return !!dt && Array.from(dt.types).includes('Files');
   };
+  const inHandledZone = (e: Event): boolean => {
+    const el = e.target as HTMLElement | null;
+    return !!el?.closest?.('[data-workbench-section="u"], .ide-editor-host');
+  };
   const onDragOver = (e: Event): void => {
-    if (!isOsFileDrag(e)) return;
+    if (!isOsFileDrag(e) || inHandledZone(e)) return;
     e.preventDefault();   // ⛔ WebView2 缺省导航（导航＝卸载整窗）
     (e as DragEvent).dataTransfer!.dropEffect = 'none';
   };
   const onDrop = (e: Event): void => {
-    if (!isOsFileDrag(e)) return;
+    if (!isOsFileDrag(e) || inHandledZone(e)) return;
     e.preventDefault();
-    showNotice(t('暂不支持把系统文件直接拖进窗口——请先把文件拷进工程目录，再从侧栏资源管理器打开。'), { severity: 'warn' });
+    showNotice(t('系统文件请拖到侧栏「资源管理器」（拷进来）或编辑区（拷进来并打开）——窗口其余位置不接受拖放。'), { severity: 'warn' });
   };
   host.addEventListener('dragover', onDragOver);
   host.addEventListener('drop', onDrop);
