@@ -79,6 +79,21 @@ async function connectWs(target) {
   });
 }
 
+/** vite 入口 js 定位：直链布局（node_modules/vite）或 pnpm 布局（.pnpm/vite@*\/…）都认。 */
+function viteBinJs(root) {
+  const direct = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js');
+  if (fs.existsSync(direct)) return direct;
+  try {
+    const pnpmDir = path.join(root, 'node_modules', '.pnpm');
+    for (const d of fs.readdirSync(pnpmDir)) {
+      if (!d.startsWith('vite@')) continue;
+      const p = path.join(pnpmDir, d, 'node_modules', 'vite', 'bin', 'vite.js');
+      if (fs.existsSync(p)) return p;
+    }
+  } catch { }
+  return null;
+}
+
 /** 台架起场：幂等造档（种子工程＋junction）→ vite 就位 → exe（CDP）→ 桥起（mock agentRun）→ 管道探活。
  *  tag＝攻击编号（现场目录隔离）；seeds＝额外种子档 {相对路径: 内容}。 */
 async function setup(tag, seeds = {}) {
@@ -106,8 +121,8 @@ async function setup(tag, seeds = {}) {
   let viteProc = null;
   const viteAlive = () => fetch(VITE).then((r) => r.ok).catch(() => false);
   if (!(await viteAlive())) {
-    const viteJs = path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
-    if (!fs.existsSync(viteJs)) { console.log(`FAIL :: ${viteJs} 不在（先在 VV_ROOT 跑 pnpm install）`); process.exit(2); }
+    const viteJs = viteBinJs(ROOT);
+    if (!viteJs) { console.log(`FAIL :: vite 入口不在 ${path.join(ROOT, 'node_modules')}（先在 VV_ROOT 跑 pnpm install）`); process.exit(2); }
     viteProc = spawn(process.execPath, [viteJs, '--port', VITE_PORT, '--strictPort'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     let up = false;
     for (let i = 0; i < 90 && !up; i++) { await sleep(1000); up = await viteAlive(); }
