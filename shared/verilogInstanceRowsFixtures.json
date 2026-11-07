@@ -1,0 +1,31 @@
+{
+  "_说明": "T4（2026-11-08）实例级例化解析的两壳成对判据——`shared/verilogParseLite.ts::parseVerilogInstanceRows`（正本）⇔ Rust `protocol.rs::parse_verilog_instance_rows`（镜像）。同一颗输入打两边，行数/实例名/类型/行号逐格相等。来源病：①类型级去重把 ext u0/u1 压成一行（实例清单冒充类型清单）；②撞名例化 counter counter() 被「实例名∈已定义模块」株连滤误杀（声明形状的错位代理）。",
+  "_口径": "rows＝按源序的例化清单；每行 {name,type,line}（line＝1 起、例化自己那行）。滤臂＝声明形状精确判（原语表∪function/task/endfunction/endtask），⛔ 株连实例名。",
+  "cases": [
+    {
+      "case": "同型两颗实例＝两行（类型级去重病的正件）",
+      "src": "module top;\n  ext u0 (.a(a));\n  ext u1 (.a(b));\nendmodule\n",
+      "expect": { "rows": [ { "name": "u0", "type": "ext", "line": 2 }, { "name": "u1", "type": "ext", "line": 3 } ] }
+    },
+    {
+      "case": "撞名例化 counter counter() 合法照收（株连滤误杀病的正件）",
+      "src": "module counter;\nendmodule\nmodule top;\n  counter counter (.clk(c));\nendmodule\n",
+      "expect": { "rows": [ { "name": "counter", "type": "counter", "line": 4 } ] }
+    },
+    {
+      "case": "声明形状精确滤：function/task 声明不吃，原语（and 族）不吃",
+      "src": "module top;\n  function integer f; input x; begin f = x; end endfunction\n  task t; begin end endtask\n  and g1 (y, a, b);\n  sub s1 (.p(q));\nendmodule\n",
+      "expect": { "rows": [ { "name": "s1", "type": "sub", "line": 5 } ] }
+    },
+    {
+      "case": "参数组＋实例数组段同吃（P4 那族照旧）",
+      "src": "module top;\n  pe #(.W(16)) u_alu [3:0] (.clk(c));\nendmodule\n",
+      "expect": { "rows": [ { "name": "u_alu", "type": "pe", "line": 2 } ] }
+    },
+    {
+      "case": "注释/字符串里的假例化不吃（掩码等长族）",
+      "src": "module top;\n  // fake f0 (.x(x));\n  initial $display(\"fake f1 (.x(x))\");\n  real one (.p(q));\nendmodule\n",
+      "expect": { "rows": [ { "name": "one", "type": "real", "line": 4 } ] }
+    }
+  ]
+}

@@ -3298,8 +3298,9 @@ fn cap_lists_256(mut obj: Value) -> Value {
 }
 
 /// `compile.hierarchy`（mcp 面）：entry（根相对 .v）为根、depth（帽 4）全展开成平表——
-/// 用的就是层次树下钻主人那一套（`trees.ts::hierInstancesOf` 的镜像：链上已有的跳过＝环守卫；
-/// 绑定权威先于同名索引——2026-10-20 分岔修的那条）＋`parseVerilogInstancesWithLines` 行号。
+/// 用的就是层次树下钻主人那一套（`trees.ts::hierInstancesOf` 的镜像：环守卫按类型链；
+/// 绑定权威先于同名索引——2026-10-20 分岔修的那条）；T4 起实例级（6b3d465 同尺）：
+/// instance＝实例名、module＝类型、line＝那颗例化自己的行（`parse_verilog_instance_rows`）。
 /// 预算 500 颗＋回包 64KB 帽（二分截＋truncated/total/note 如实）。幂等只读。
 fn compile_hierarchy_json(root: &Path, args: &Value) -> Result<Value, (String, String)> {
     let rel = crate::protocol::api_rel(args.get("entry").and_then(|v| v.as_str()).unwrap_or("")).map_err(|e| ("BAD_ARGS".to_string(), e))?;
@@ -3319,33 +3320,21 @@ fn compile_hierarchy_json(root: &Path, args: &Value) -> Result<Value, (String, S
         inner.max(1.0).min(4.0) as i64
     };
     let def_map = crate::protocol::scan_defs(root);
-    // 行号缓存：每颗宿主文件一张 模块名→首现行（读不到＝整图 null，如实）
-    let mut line_cache: std::collections::HashMap<String, Option<std::collections::HashMap<String, usize>>> = std::collections::HashMap::new();
-    let mut line_of = |file_rel: &str, module: &str| -> Option<usize> {
-        let m = line_cache.entry(file_rel.to_string()).or_insert_with(|| {
-            std::fs::read_to_string(root.join(file_rel)).ok().map(|t| {
-                let mut mm: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
-                for (name, line) in crate::protocol::parse_verilog_instances_with_lines(&t) {
-                    mm.entry(name).or_insert(line);        // 首现行（⛔ 覆写＝同判据 `if (!m.has) set`）
-                }
-                mm
-            })
-        });
-        m.as_ref()?.get(module).copied()
-    };
-    // `hierInstancesOf` 镜像：链上已有的跳过（环守卫）；绑定权威先于同名索引
-    // （`makeHierBindingResolver` 同判据：宿主自身目录链的表值 `${rel}::${mod}` ?? 裸键 → 定义文件）。
-    let hier_instances_of = |file_rel: &str, chain: &str| -> Option<Vec<(String, Option<String>)>> {
+    // T4 实例级（2026-11-08·扩展线 6b3d465 同尺）：实例名与行号都来自 `parse_verilog_instance_rows`——
+    // 旧形 lineCache 按**类型**查首现行（同类型第二颗实例的行号张冠李戴）＋instance 塞类型（冒充），
+    // 外加类型级去重把 `ext u0/u1` 压成一行（实例清单冒充类型清单）。环守卫照旧按**类型**链；
+    // 绑定权威先于同名索引（编译域的绑定键＝类型：`{file}::{type}` 前缀键 ?? 裸键）。
+    let hier_instances_of = |file_rel: &str, chain: &str| -> Option<Vec<(String, String, Option<String>, usize)>> {
         let seen: std::collections::HashSet<&str> = chain.split('/').filter(|s| !s.is_empty()).collect();
         let src = std::fs::read_to_string(root.join(file_rel)).ok()?;
         let ovs = crate::protocol::bindings_chain(root, file_rel);
-        let mut out: Vec<(String, Option<String>)> = Vec::new();
-        for module in crate::protocol::parse_verilog_instances(&src) {
-            if seen.contains(module.as_str()) { continue; }
-            let bound = ovs.get(&format!("{file_rel}::{module}")).or_else(|| ovs.get(&module)).map(|v| crate::protocol::str_of(v));
+        let mut out: Vec<(String, String, Option<String>, usize)> = Vec::new();
+        for row in crate::protocol::parse_verilog_instance_rows(&src) {
+            if seen.contains(row.ty.as_str()) { continue; }
+            let bound = ovs.get(&format!("{file_rel}::{}", row.ty)).or_else(|| ovs.get(&row.ty)).map(|v| crate::protocol::str_of(v));
             let def = bound.filter(|v| !v.is_empty())
-                .or_else(|| def_map.iter().find(|(m, _)| *m == module).map(|(_, f)| f.clone()));
-            out.push((module, def));
+                .or_else(|| def_map.iter().find(|(m, _)| *m == row.ty).map(|(_, f)| f.clone()));
+            out.push((row.name, row.ty, def, row.line));
         }
         Some(out)
     };
@@ -3356,13 +3345,13 @@ fn compile_hierarchy_json(root: &Path, args: &Value) -> Result<Value, (String, S
     while !queue.is_empty() && budget > 0 {
         let (cur_file, cur_chain, cur_depth) = queue.pop_front().unwrap();
         let Some(kids) = hier_instances_of(&cur_file, &cur_chain) else { continue };
-        for (module, def) in kids {
+        for (inst, module, def, line) in kids {
             if budget <= 0 { truncated = true; break; }         // `budget-- <= 0`：先判后减
             budget -= 1;
             let chain = if cur_chain.is_empty() { module.clone() } else { format!("{cur_chain}/{module}") };
             nodes.push(json!({
-                "chain": chain.clone(), "instance": module.clone(), "module": module,
-                "defFile": def.clone(), "line": line_of(&cur_file, &module), "depth": cur_depth + 1,
+                "chain": chain.clone(), "instance": inst, "module": module,
+                "defFile": def.clone(), "line": line, "depth": cur_depth + 1,
             }));
             if let Some(d) = def {
                 if cur_depth + 1 < cap_d {

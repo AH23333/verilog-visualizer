@@ -2464,29 +2464,46 @@
         let root = std::env::temp_dir().join(format!("vv-chr-{}-{}", std::process::id(), audit::trace_id()));
         std::fs::create_dir_all(root.join("lib")).unwrap();
         // 两层：top（line 1 例化 adder；line 3 中文注释后的行号钉 UTF-16 对齐那半颗）
-        std::fs::write(root.join("top.v"), "module top; adder a1(); endmodule\n// 注释里的 foo u() 是假的\nsub s1();\n").unwrap();
+        // T4 实例级（2026-11-08·6b3d465 同尺）：`ext u0(); ext u1();` 两颗同型实例＝两行（类型级去重＝
+        // 实例清单冒充类型清单那颗病）；instance＝实例名、module＝类型、line＝例化自己那行。
+        std::fs::write(root.join("top.v"), "module top; adder a1(); ext u0(); ext u1(); endmodule\n// 注释里的 foo u() 是假的\nsub s1();\n").unwrap();
         std::fs::write(root.join("adder.v"), "module adder; endmodule").unwrap();
+        std::fs::write(root.join("ext.v"), "module ext; endmodule").unwrap();
         std::fs::write(root.join("sub.v"), "module sub; endmodule").unwrap();
+        // 撞名例化支：文件自己定义 module counter，top2 里 `counter counter()` 是合法实例（类型级株连滤误杀的那颗）
+        std::fs::write(root.join("counter.v"), "module counter; endmodule").unwrap();
+        std::fs::write(root.join("top2.v"), "module top2;\n  counter counter();\nendmodule\n").unwrap();
         std::fs::write(root.join(".verilogviz.json"), r#"{"circuits":[],"bindings":{}}"#).unwrap();
         let fire = |args: &str| -> Value {
             serde_json::from_str(&handle_line(&root, &format!(r#"{{"id":1,"tool":"compile.hierarchy","args":{args}}}"#), &mut fake(true))).unwrap()
         };
         let h = fire(r#"{"entry":"top.v"}"#);
         assert_eq!(h["ok"], json!(true));
-        assert_eq!(h["result"]["total"], json!(2), "注释里的假例化⛔ 进树: {}", h["result"]);
+        assert_eq!(h["result"]["total"], json!(4), "同型两颗实例两颗行＋注释里的假例化⛔ 进树: {}", h["result"]);
         assert_eq!(h["result"]["depthCap"], json!(4));
         assert_eq!(h["result"]["truncated"], json!(false));
         let nodes = h["result"]["nodes"].as_array().unwrap();
-        assert_eq!(nodes[0]["instance"], json!("adder"));
+        assert_eq!(nodes[0]["instance"], json!("a1"), "instance＝实例名（旧形塞类型＝冒充）");
+        assert_eq!(nodes[0]["module"], json!("adder"), "module＝类型");
         assert_eq!(nodes[0]["defFile"], json!("adder.v"));
-        assert_eq!(nodes[0]["line"], json!(1), "首现行（同判据两形一把尺）");
+        assert_eq!(nodes[0]["line"], json!(1), "例化自己那行");
         assert_eq!(nodes[0]["depth"], json!(1));
-        assert_eq!(nodes[1]["instance"], json!("sub"));
-        assert_eq!(nodes[1]["line"], json!(3), "等长掩码：行号⛔ 被注释抹走");
+        assert_eq!(nodes[1]["instance"], json!("u0"));
+        assert_eq!(nodes[2]["instance"], json!("u1"), "同型第二颗实例不再被压掉");
+        assert_eq!(nodes[1]["module"], json!("ext"));
+        assert_eq!(nodes[1]["defFile"], json!("ext.v"));
+        assert_eq!(nodes[3]["instance"], json!("s1"));
+        assert_eq!(nodes[3]["line"], json!(3), "等长掩码：行号⛔ 被注释抹走");
+        // 撞名例化照收＋绑定/定义解析照走类型键
+        let hc = fire(r#"{"entry":"top2.v"}"#);
+        assert_eq!(hc["result"]["total"], json!(1), "撞名例化要进树: {}", hc["result"]);
+        assert_eq!(hc["result"]["nodes"][0]["instance"], json!("counter"));
+        assert_eq!(hc["result"]["nodes"][0]["module"], json!("counter"));
+        assert_eq!(hc["result"]["nodes"][0]["defFile"], json!("counter.v"));
         // 深度帽＝1 ⇒ 只第一层（queue 里还有而 budget 没咬 ⇒ truncated 也得真）
         let h1 = fire(r#"{"entry":"top.v","depth":1}"#);
         assert_eq!(h1["result"]["depthCap"], json!(1));
-        assert_eq!(h1["result"]["total"], json!(2));
+        assert_eq!(h1["result"]["total"], json!(4));
         // depth 0／负数 ⇒ `|| 4` 兜底后 clamp：0→4、-2→1
         assert_eq!(fire(r#"{"entry":"top.v","depth":0}"#)["result"]["depthCap"], json!(4));
         assert_eq!(fire(r#"{"entry":"top.v","depth":-2}"#)["result"]["depthCap"], json!(1));

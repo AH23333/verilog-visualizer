@@ -2685,6 +2685,73 @@ pub(crate) fn parse_verilog_instances_with_lines(src: &str) -> Vec<(String, usiz
     out
 }
 
+/// `parseVerilogInstanceRows` 镜像（T4 2026-11-08·扩展线 6b3d465 同尺，层次树两真病的桌面半）：
+/// **实例级**例化清单——每颗例化一行 {实例名, 类型, 行}。⛔ 复用类型级结果：
+/// ①类型级按**类型**去重＝`ext u0(...); ext u1(...)` 两颗实例压成一行（实例清单冒充类型清单）；
+/// ②类型级旧臂「实例名 ∈ 本文件已定义模块」是滤声明形的错位代理——撞名例化 `counter counter(...)`
+/// 是**合法实例**被连坐误杀（前端线复核实锤）。本臂滤器＝声明形状精确判
+/// （VERILOG_LITE_PRIMITIVES ∪ DECLARATIONS——module 头在原语表收），⛔ 株连实例名。
+/// 类型级三颗照旧——它们的消费面是依赖闭包（撞名例化在「类型定义在同文件」时被滤＝闭包无害），
+/// 与实例级显示面分治，⛔ 互相迁就。
+const VERILOG_LITE_DECLARATIONS: [&str; 4] = ["function", "endfunction", "task", "endtask"];
+
+/// 一颗例化（实例级）：name＝实例名（同作用域唯一）；ty＝被例化模块（绑定解析/定义跳转/环守卫吃这颗）。
+pub(crate) struct VerilogInstanceRow {
+    pub name: String,
+    pub ty: String,
+    pub line: usize,
+}
+
+/// 判据与类型级同一张两词直连括号形状（参数组一层内嵌＋实例数组 `[range]` 段同吃）；行号＝掩码等长
+/// 折原源 1 起。命中吃到 `(`（global exec 的消费语义与正本同）。
+pub(crate) fn parse_verilog_instance_rows(src: &str) -> Vec<VerilogInstanceRow> {
+    let masked = mask_verilog_trivia(src);
+    let b = masked.as_bytes();
+    let mut out: Vec<VerilogInstanceRow> = Vec::new();
+    let mut i = 0usize;
+    while i < b.len() {
+        let c0 = masked[i..].chars().next().unwrap();
+        if is_ident_start(c0) && (i == 0 || !is_word_dollar(masked[..i].chars().next_back().unwrap())) {
+            let start = i;
+            let id1_from = i;
+            let mut j = i + c0.len_utf8();
+            while j < b.len() { let c = masked[j..].chars().next().unwrap(); if is_word_dollar(c) { j += c.len_utf8(); } else { break; } }
+            let id1 = &masked[id1_from..j];
+            let ws = j;
+            while j < b.len() { let c = masked[j..].chars().next().unwrap(); if is_js_space(c) { j += c.len_utf8(); } else { break; } }
+            if j > ws {
+                let mut k = j;
+                let mut group_ok = true;
+                if k < b.len() && b[k] == b'#' {
+                    let (ok, after) = scan_param_group(&masked, k + 1);
+                    group_ok = ok;
+                    k = after;
+                }
+                if group_ok && k < b.len() && is_ident_start(masked[k..].chars().next().unwrap()) {
+                    let c2 = masked[k..].chars().next().unwrap();
+                    let id2_from = k;
+                    let mut m = k + c2.len_utf8();
+                    while m < b.len() { let c = masked[m..].chars().next().unwrap(); if is_word_dollar(c) { m += c.len_utf8(); } else { break; } }
+                    let id2 = &masked[id2_from..m];
+                    while m < b.len() { let c = masked[m..].chars().next().unwrap(); if is_js_space(c) { m += c.len_utf8(); } else { break; } }
+                    m = skip_array_range(&masked, m);
+                    if m < b.len() && b[m] == b'(' {
+                        // 声明形状精确判（唯一滤臂）：原语表 ∪ function/task 族——⛔ 株连实例名、⛔ 去重
+                        if !VERILOG_LITE_PRIMITIVES.contains(&id1) && !VERILOG_LITE_DECLARATIONS.contains(&id1) {
+                            let line = masked[..start].bytes().filter(|x| *x == b'\n').count() + 1;
+                            out.push(VerilogInstanceRow { name: id2.to_string(), ty: id1.to_string(), line });
+                        }
+                        i = m + 1;
+                        continue;
+                    }
+                }
+            }
+        }
+        i += c0.len_utf8();
+    }
+    out
+}
+
 /// `parseVerilogInstances` 镜像（`\b(ID)\s+(?:PARAM_GROUP)?(ID)\s*(?:\[[^\]]*\]\s*)?\(`）：
 /// 原语表挡**第一颗**（模块名）、本文件已定义模块挡**第二颗**（实例名）——`sub sub (…)` 被挡的是
 /// 实例名撞了本文件模块名。去重保序；命中吃到 `(` 为止（global exec 的消费语义）。
@@ -10729,6 +10796,27 @@ mod materialize_tests {
             let want_i: Vec<&str> = c["instances"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
             assert_eq!(parse_verilog_modules(src), want_m, "modules · {name}");
             assert_eq!(parse_verilog_instances(src), want_i, "instances · {name}");
+        }
+    }
+
+    /// T4（2026-11-08·扩展线 6b3d465 同尺）实例级镜像的成对判：`shared/verilogInstanceRowsFixtures.json`
+    /// 由本臂与 vitest（parseLite.test.ts 的 T4 格）**各吃一遍**——行数/实例名/类型/行号逐格相等。
+    /// 反向自证：退回类型级（按类型去重＋id2∈defined 株连滤）＝案①②当场红。
+    #[test]
+    fn instance_rows_fixture_parity() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/verilogInstanceRowsFixtures.json");
+        let raw = fs::read_to_string(&path).expect("读不到 shared/verilogInstanceRowsFixtures.json（改路径要同步改这里）");
+        let fx: Value = serde_json::from_str(&raw).expect("verilogInstanceRowsFixtures.json ⛔ 是合法 json");
+        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+        assert!(cases.len() >= 5, "夹具一颗都没有＝这臂空跑");
+        for c in cases {
+            let name = c["case"].as_str().unwrap_or("?");
+            let src = c["src"].as_str().unwrap();
+            let want: Vec<(String, String, usize)> = c["expect"]["rows"].as_array().unwrap().iter()
+                .map(|r| (r["name"].as_str().unwrap().to_string(), r["type"].as_str().unwrap().to_string(), r["line"].as_u64().unwrap() as usize))
+                .collect();
+            let got: Vec<(String, String, usize)> = parse_verilog_instance_rows(src).iter().map(|r| (r.name.clone(), r.ty.clone(), r.line)).collect();
+            assert_eq!(got, want, "instance rows · {name}");
         }
     }
 

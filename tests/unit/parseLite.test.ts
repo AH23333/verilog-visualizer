@@ -25,6 +25,17 @@ describe('verilogParseLite 成对判据（cargo 那臂吃同一份 shared/parseL
 });
 
 describe('T4 实例级 parseVerilogInstanceRows（2026-11-08 前端线复核移交：层次树两颗真病的钉）', () => {
+  // 两壳同一张表：本夹具由 cargo `instance_rows_fixture_parity`（protocol.rs 镜像）同吃——
+  // 改一边不改另一边＝两头各红一头（parseLiteFixtures/rolesLayer 同法）。
+  it('成对夹具逐案：shared/verilogInstanceRowsFixtures.json', () => {
+    const rfx = JSON.parse(readFileSync(join(__dirname, '..', '..', 'shared', 'verilogInstanceRowsFixtures.json'), 'utf8')) as {
+      cases: Array<{ case: string; src: string; expect: { rows: Array<{ name: string; type: string; line: number }> } }>;
+    };
+    expect(rfx.cases.length, '夹具一颗都没有＝本格空跑').toBeGreaterThanOrEqual(5);
+    for (const c of rfx.cases) {
+      expect(parseVerilogInstanceRows(c.src), `${c.case}`).toEqual(c.expect.rows);
+    }
+  });
   // 反向自证的写法：每颗断言在**类型级旧语义**下必红——①按类型去重 ⇒ u0/u1 剩一行；
   // ②m[2] 株连滤（实例名 ∈ 本文件已定义模块）⇒ counter counter() 被杀。钉咬的就是这两颗病。
   it('ext u0/u1＝两行（实例级⛔ 类型级去重冒充）＋行号逐颗自己的', () => {
