@@ -941,7 +941,8 @@ export function registerDomainTools(): void {
   registerTool({
     id: 'compile.hierarchy', title: '实例层次树（与树同一把主人）',
     description: 'L4（P3）：entry（根相对 .v）为根、depth（帽 4）全展开成平表——用的就是**层次树的下钻主人**'
-      + '（hierInstancesOf/buildHierDefIndex 抽自 HierarchyTree，环守卫同一把 chain 尺）；line＝parseVerilogInstancesWithLines 首现行（同判据两形，一把尺）。'
+      + '（hierInstancesOf/buildHierDefIndex 抽自 HierarchyTree，环守卫同一把 chain 尺）；T4 起实例级：instance＝实例名、'
+      + 'module＝类型、line＝那颗例化自己的行（parseVerilogInstanceRows，旧形类型级首现行已退役）。'
       + '树显示什么，agent 就问到什么。预算 500 颗＋回包 64KB 帽（truncated+total 如实）。幂等只读。',
     schema: { type: 'object', properties: { entry: { type: 'string', description: '根相对 .v 入口' }, depth: { type: 'number', description: '下钻深度（帽 4，缺省 4）' } }, required: ['entry'] },
     handler: async (ctx, a) => {
@@ -952,19 +953,6 @@ export function registerDomainTools(): void {
       try { await vscode.workspace.fs.stat(entryUri); } catch { return { entry: rel, verdict: 'NOT_FOUND', hint: `入口「${rel}」不存在——res.listProject 列真名` }; }
       const defMap = await buildHierDefIndex();
       const capD = Math.min(4, Math.max(1, Math.floor(Number(a.depth)) || 4));
-      const lineCache = new Map<string, Map<string, number>>();
-      const lineOf = async (uri: vscode.Uri, mod: string): Promise<number | null> => {
-        let m = lineCache.get(uri.path);
-        if (!m) {
-          m = new Map();
-          try {
-            const t = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
-            for (const e of parseVerilogInstancesWithLines(t)) if (!m!.has(e.name)) m.set(e.name, e.line);
-          } catch { /* 读不到＝整图 null，如实 */ }
-          lineCache.set(uri.path, m);
-        }
-        return m.get(mod) ?? null;
-      };
       const relOf = (u: vscode.Uri) => rootRel(root, u);
       const bindingUriOf = makeHierBindingResolver(ctx);   // 2026-10-20 分岔修：表权威先于同名索引（与 closureOf 同尺）
       const nodes: Array<Record<string, unknown>> = [];
@@ -976,8 +964,10 @@ export function registerDomainTools(): void {
         try { kids = await hierInstancesOf(cur.uri, cur.chain, defMap, bindingUriOf); } catch { continue; }
         for (const nd of kids) {
           if (budget-- <= 0) { truncated = true; break; }
-          nodes.push({ chain: nd.chain ?? nd.label, instance: nd.label, module: nd.label,
-            defFile: nd.uri ? relOf(nd.uri) : null, line: await lineOf(cur.uri, nd.label), depth: cur.depth + 1 });
+          // T4 实例级（2026-11-08）：instance＝实例名（旧形塞类型＝冒充）、module＝类型、line＝那颗例化自己的行
+          // （旧形 lineOf 按**类型**查首现行——同类型第二颗实例的行号被张冠李戴）。
+          nodes.push({ chain: nd.chain ?? nd.label, instance: nd.label, module: nd.mod ?? nd.label,
+            defFile: nd.uri ? relOf(nd.uri) : null, line: nd.line ?? null, depth: cur.depth + 1 });
           if (nd.uri && cur.depth + 1 < capD) queue.push({ uri: nd.uri, chain: String(nd.chain ?? nd.label), depth: cur.depth + 1 });
         }
       }

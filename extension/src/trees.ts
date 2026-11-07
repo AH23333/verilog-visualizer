@@ -11,7 +11,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { t } from './i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
-import { parseVerilogModules, parseVerilogInstances } from './verilogParseLite';
+import { parseVerilogModules, parseVerilogInstanceRows } from './verilogParseLite';
 import { ProjectStore } from './projectStore';
 import { findVerilogUris, isVerilogPath } from './verilogDomain';
 
@@ -26,6 +26,10 @@ type Node = {
   name?: string;
   /** 层次树的展开链（'/' 分隔的模块名）：链上出现过的实例⛔ 再展开＝环守卫（A⇄B 互相例化别死循环） */
   chain?: string;
+  /** T4 实例级：被例化的**模块类型**（label＝实例名；跳转/环守卫/绑定解析吃这颗） */
+  mod?: string;
+  /** T4 实例级：例化所在行（1-based——compile.hierarchy 的 line 字段直用，⛔ 类型级首现行冒充） */
+  line?: number;
   kind?: 'file' | 'module' | 'instance' | 'hint';
   /** 沙盒树文件叶子的角色角标（H1/Q4）：circuits 名单里的 .djs＝主电路（circuit-board 图标） */
   circuit?: boolean;
@@ -128,15 +132,21 @@ export async function hierInstancesOf(
 ): Promise<Node[]> {
   const seen = new Set(chain.split('/').filter(Boolean));
   const src = await readText(file);
-  const mods = parseVerilogInstances(src).filter((mod) => !seen.has(mod));
+  // T4（2026-11-08 前端线复核移交）实例级：每颗例化一行——`ext u0/u1` 是两颗实例不是一行
+  // 「ext」（类型级去重把实例清单冒充成类型清单）；撞名例化 `counter counter()` 合法照收
+  // （类型级 m[2] 滤臂株连实例名＝误杀）。环守卫照旧按**类型**链（A⇄B 互例化死循环与
+  // 实例摆几行无关——同一类型再展开就是环）。
+  const rows = parseVerilogInstanceRows(src).filter((r) => !seen.has(r.type));
   const out: Node[] = [];
-  for (const mod of mods) {
-    const uri = (bindingUriOf ? await bindingUriOf(file, mod) : null) ?? defMap.get(mod) ?? null;
+  for (const r of rows) {
+    const uri = (bindingUriOf ? await bindingUriOf(file, r.type) : null) ?? defMap.get(r.type) ?? null;
     out.push({
-      label: mod,
-      desc: uri ? path.basename(uri.fsPath) : t('未找到定义'),
+      label: r.name,
+      mod: r.type,
+      line: r.line,
+      desc: uri ? `${r.type} · ${path.basename(uri.fsPath)}` : t('未找到定义'),
       uri,
-      chain: chain ? `${chain}/${mod}` : mod,
+      chain: chain ? `${chain}/${r.type}` : r.type,
       kind: 'instance' as const,
       collapsible: uri ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None,
     });
@@ -164,7 +174,7 @@ export class HierarchyTree implements vscode.TreeDataProvider<Node> {
 
   getTreeItem(n: Node): vscode.TreeItem {
     const item = makeItem(n, n.uri ? {
-      command: 'verilogViz.openModuleAt', title: t('打开定义'), arguments: [n.uri, n.label],
+      command: 'verilogViz.openModuleAt', title: t('打开定义'), arguments: [n.uri, n.mod ?? n.label],
     } : undefined);
     // 右键菜单（view/item/context）的 when 靠它点亮：找到定义的实例才给菜单（提示节点/找不到定义的⛔ 冒充）
     item.contextValue = n.uri ? 'hierarchyItem' : undefined;

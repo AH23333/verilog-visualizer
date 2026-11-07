@@ -101,3 +101,42 @@ export function parseVerilogInstancesWithLines(source: string): Array<{ name: st
   return out;
 }
 
+/* ============ 实例级解析（T4 2026-11-08，层次树真病的修法） ============ */
+
+/** 声明形状精确判（实例级滤臂）：两词直连括号的误判面只有「声明关键字 名字 (」这一族——
+ *  module 头（VERILOG_LITE_PRIMITIVES 收）、function/task 声明（本表收，正本
+ *  VERILOG_INSTANCES_PRIMITIVES 同族词；lite 原语表是共享面，⛔ 为它加词动全族判据）。
+ *  ⚠ 类型级旧臂「实例名 ∈ 本文件已定义模块」（parseVerilogInstances 的 m[2] 滤）是这颗判据的
+ *  错位代理：撞名例化 `counter counter(...)` 是**合法实例**，被连坐误杀（前端线复核实锤）。
+ *  实例级判据只滤声明关键字，⛔ 株连实例名。 */
+const VERILOG_LITE_DECLARATIONS: readonly string[] = ['function', 'endfunction', 'task', 'endtask'];
+
+/** 一颗例化（实例级）：实例名＝行标签唯一键（同作用域实例名唯一）；type＝被例化模块（定义跳转/环守卫用）。 */
+export interface VerilogInstanceRow {
+  name: string;
+  type: string;
+  /** 1-based 行号（掩码等长＝与原源逐位对应；点行聚焦/诊断锚点用） */
+  line: number;
+}
+
+/**
+ * 实例级例化清单（⛔ 复用类型级结果——类型级 `!instances.includes(mod)` 按**类型**去重，
+ * `ext u0(...); ext u1(...)` 两颗实例被压成一行 ext＝「实例清单冒充类型清单」）。
+ * 判据：同 parseVerilogInstances 的两词直连括号形状；滤臂＝声明形状精确判（上注）。
+ * 类型级三颗（instances/WithLines）照旧——它们的消费面是**依赖闭包**（撞名例化在
+ * 「类型定义在同文件」时被滤＝闭包无害），与实例级显示面分治，⛔ 互相迁就。
+ */
+export function parseVerilogInstanceRows(source: string): VerilogInstanceRow[] {
+  const masked = maskVerilogTrivia(source);
+  const skip = new Set<string>([...VERILOG_LITE_PRIMITIVES, ...VERILOG_LITE_DECLARATIONS]);
+  const out: VerilogInstanceRow[] = [];
+  const re = new RegExp(String.raw`\b([A-Za-z_][\w$]*)\s+(?:${PARAM_GROUP})?([A-Za-z_][\w$]*)\s*(?:\[[^\]]*\]\s*)?\(`, 'g');
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(masked)) !== null) {
+    const type = m[1];
+    if (skip.has(type)) continue;
+    out.push({ name: m[2], type, line: source.slice(0, m.index).split('\n').length });
+  }
+  return out;
+}
+

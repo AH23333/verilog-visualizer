@@ -380,9 +380,9 @@ describe('侧边栏双容器七视图（片 5-B 编译/沙盒分家；R152 起�
     const doc = await vscode.workspace.openTextDocument(vscode.Uri.file('D:/p/top.sv'));
     vscode.state.activeEditor = { document: doc, viewColumn: 1, revealRange: () => { } };
     const root = await vscode.state.treeProviders['verilogViz.hierarchy'].getChildren();
-    expect(root.map((n: any) => n.label)).toEqual(['invh']);
+    expect(root.map((n: any) => n.label)).toEqual(['i']);   // T4 实例级：label＝实例名（类型级旧形＝'invh'）
     // ③ 定义在 `.vh` 里也找得到（修前＝定义索引只扫 *.v ⇒ 这一格报「未找到定义」）
-    expect(root[0].desc).toBe('defs.vh');
+    expect(root[0].desc).toBe('invh · defs.vh');
     expect(root[0].uri).toBeTruthy();
   });
 
@@ -393,6 +393,9 @@ describe('侧边栏双容器七视图（片 5-B 编译/沙盒分家；R152 起�
         'D:/p/top.v': 'module top;\n  a a1();\n  b b1();\nendmodule',
         'D:/p/a.v': 'module a;\n  b b2();\nendmodule',
         'D:/p/b.v': 'module b;\n  a a2();\nendmodule',
+        // T4 两颗真病的复现形（前端线复核移交）：ext 两颗实例（类型级压一行）＋撞名例化（类型级株连杀）
+        'D:/p/dup.v': 'module ext(input a, output y); assign y = a; endmodule\nmodule dup;\n  ext u0(.a(x));\n  ext u1(.a(y));\nendmodule',
+        'D:/p/collide.v': 'module counter(input clk); endmodule\nmodule collide;\n  counter counter(.clk(c));\nendmodule',
       },
     });
     const hierarchy = vscode.state.treeProviders['verilogViz.hierarchy'];
@@ -407,22 +410,40 @@ describe('侧边栏双容器七视图（片 5-B 编译/沙盒分家；R152 起�
     const topDoc = await vscode.workspace.openTextDocument(topUri);
     vscode.state.activeEditor = { document: topDoc, viewColumn: 1, revealRange: () => { } };
     const root = await hierarchy.getChildren();
-    expect(root.map((n: any) => n.label).sort()).toEqual(['a', 'b']);
-    // 定义文件是**扫**出来的，⛔ 靠文件名约定
-    expect(root.find((n: any) => n.label === 'a').desc).toBe('a.v');
+    // T4 实例级：label＝实例名（类型级旧形 label＝类型＝「实例清单冒充类型清单」那颗病）
+    expect(root.map((n: any) => n.label).sort()).toEqual(['a1', 'b1']);
+    // 定义文件是**扫**出来的（类型在 mod 上），⛔ 靠文件名约定；desc 带「类型 · 文件」
+    expect(root.find((n: any) => n.label === 'a1').desc).toBe('a · a.v');
 
-    // 展开 a → b（定义在 b.v）；再展开 b → a 已在链上，环守卫拦下
-    const aNode = root.find((n: any) => n.label === 'a');
+    // 展开 a1（类型 a）→ b2（类型 b，定义在 b.v）；再展开 b2 → a 已在链上，环守卫拦下
+    const aNode = root.find((n: any) => n.label === 'a1');
+    expect(aNode.mod).toBe('a');
     const level2 = await hierarchy.getChildren(aNode);
-    expect(level2.map((n: any) => n.label)).toEqual(['b']);
+    expect(level2.map((n: any) => n.label)).toEqual(['b2']);
+    expect(level2[0].mod).toBe('b');
     const level3 = await hierarchy.getChildren(level2[0]);
     expect(level3).toEqual([]);
 
-    // 点击实例 = openModuleAt：打开定义文件并滚到那一行
-    await vscode.commands.executeCommand('verilogViz.openModuleAt', level2[0].uri, 'b');
+    // 点击实例 = openModuleAt：打开定义文件并滚到那一行（第二参＝类型——实例名喂进去找不到 module 头）
+    await vscode.commands.executeCommand('verilogViz.openModuleAt', level2[0].uri, level2[0].mod);
     const editor = vscode.state.editors[vscode.state.editors.length - 1];
     expect(editor.document.getText()).toContain('module b;');
     expect((editor as any).revealed).toHaveLength(1);
+
+    // T4①：ext u0/u1＝两行（旧形类型级去重只剩一行 ext）；行与类型逐颗自己的
+    const dupDoc = await vscode.workspace.openTextDocument(vscode.Uri.file('D:/p/dup.v'));
+    vscode.state.activeEditor = { document: dupDoc, viewColumn: 1, revealRange: () => { } };
+    const dupRoot = await hierarchy.getChildren();
+    expect(dupRoot.map((n: any) => n.label)).toEqual(['u0', 'u1']);
+    expect(dupRoot.map((n: any) => n.mod)).toEqual(['ext', 'ext']);
+    expect(dupRoot.map((n: any) => n.line)).toEqual([3, 4]);
+    expect(dupRoot.map((n: any) => n.desc)).toEqual(['ext · dup.v', 'ext · dup.v']);
+
+    // T4②：撞名例化 counter counter()＝合法实例照收（旧形 m[2] 株连滤误杀＝树里查无此人）
+    const collideDoc = await vscode.workspace.openTextDocument(vscode.Uri.file('D:/p/collide.v'));
+    vscode.state.activeEditor = { document: collideDoc, viewColumn: 1, revealRange: () => { } };
+    const collideRoot = await hierarchy.getChildren();
+    expect(collideRoot.map((n: any) => `${n.label}:${n.mod}`)).toEqual(['counter:counter']);
   });
 
   it('刷新时机：.v/.djs/.verilogviz.json 三颗 watcher 在册，fire 增删改不炸（树刷新+绑定回灌接线）', async () => {
@@ -4992,7 +5013,11 @@ describe('R160 批次四 四-3：解析并呈与层次树（res.parseFile / comp
     hier.refresh?.();
     const treeKids = (await hier.getChildren()).map((n: any) => n.label);
     const r = await call('compile.hierarchy', { entry: 'h_top.v' });
-    expect(r.nodes.filter((n: any) => n.depth === 1).map((n: any) => n.module)).toEqual(treeKids);
+    // T4 实例级：树 label＝实例名 ⫾ 工具 instance 字段（「树显示什么，agent 就问到什么」同尺）；
+    // 工具的 module 字段＝类型（旧形 instance/module 两栏都塞类型＝实例栏冒充）。
+    expect(r.nodes.filter((n: any) => n.depth === 1).map((n: any) => n.instance)).toEqual(treeKids);
+    expect(r.nodes.filter((n: any) => n.depth === 1).map((n: any) => n.module)).toEqual(['h_mid']);
+    expect(r.nodes.filter((n: any) => n.depth === 1).map((n: any) => n.line)).toEqual([1]);   // 例化自己的行（旧形类型级首现行）
   });
 
   it('hierarchy NOT_FOUND 带 hint；越域 BAD_EXT 指向同域工具', async () => {
