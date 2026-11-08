@@ -10,6 +10,7 @@
 import * as vscode from 'vscode';
 import { ToolError } from './toolRegistry';
 import { writeWithSnapshotFs } from './snapshots';
+import { rt12BadSegmentOf } from './projectStore';   // RT-12：判官一颗主人（⛔ 第四颗抄本再漂）
 import { isExcludedDirName, SCAN_CAP } from '../../shared/projectScan';
 import { SOURCE_READ_CAP_BYTES } from '../../shared/verilogDomain';
 import { KEEP_SNAPSHOTS, SNAP_DIR_SEGMENTS, SNAPSHOT_INDEX_NAME } from '../../shared/rollbackFacts';
@@ -66,6 +67,13 @@ export function relOrBadArgs(raw: string, who: string): string {
   const tailed = rel.split('/').find((seg) => seg !== '.' && /[. ]$/.test(seg));
   if (tailed !== undefined) throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${who} 收到一段以空格或点结尾：${JSON.stringify(rel)}（那一「${tailed}」）`, '',
     '去掉段尾的空格或点（Windows 会静默吃掉它们）；段内空格合法，如 a b.v');
+  // RT-12（2026-11-08 同批补）：隐形墨（Cf）与拉丁×西里尔混写 ⇒ 拒——判官＝projectStore 的
+  //  rt12BadSegmentOf 一颗主人（本档曾是第四颗抄本＝补规时漏补的那颗；桌面 api_rel 同一张夹具表）。
+  const bad12 = rt12BadSegmentOf(rel);
+  if (bad12?.kind === 'format') throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${who} 收到的段「${bad12.seg}」带不可见/格式字符 U+${(bad12.codePoint ?? 0).toString(16).toUpperCase().padStart(4, '0')}——隐形墨（卡面与盘上各认各的）＝拒`, '',
+    '把文件名里的不可见字符去掉（复制粘贴常带进零宽空格）');
+  if (bad12?.kind === 'mixed') throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${who} 收到的段「${bad12.seg}」拉丁与西里尔字母混写——同形欺骗那族；要么全西里尔要么全拉丁，⛔ 混`, '',
+    '统一用拉丁字母或全西里尔拼写');
   return rel;
 }
 
