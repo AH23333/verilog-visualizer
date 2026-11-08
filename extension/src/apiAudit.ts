@@ -252,7 +252,14 @@ async function sealNow(context: vscode.ExtensionContext, root: vscode.Uri, key: 
       let v: Record<string, unknown>;
       try { v = JSON.parse(l) as Record<string, unknown>; } catch { v = { raw: l }; }
       const existing = typeof v.mac === 'string' ? v.mac : null;
-      if (existing) { prev = existing; }
+      // RT-08⑤ 迁移×滚动交叉（⇔ 桌面 81f39cb 同尺——两壳同病对口修）：滚动标记行是**链重起声明**，
+      //  读侧 verifyDayText 对它恒按 prev='' 验、验过把 prev 重置成 chainFrom——迁移补签若不跟着特判，
+      //  无签滚动行被按 prev=前行 mac 补签＝**补签完即被读侧冤判 bad**、后续行连锁。
+      //  ① 无签滚动行按 prev='' 补签；② 滚动行之后 prev＝chainFrom（无则落该行 mac——读侧同尺）。
+      if (v.ref === AUDIT_ROLL_REF) {
+        if (existing) prev = typeof v.chainFrom === 'string' ? v.chainFrom : existing;
+        else { const m = signLineMac(key, '', v); v.mac = m; prev = typeof v.chainFrom === 'string' ? v.chainFrom : m; }
+      } else if (existing) { prev = existing; }
       else { const m = signLineMac(key, prev, v); v.mac = m; prev = m; }
       out.push(canonicalAudit(v));
     }

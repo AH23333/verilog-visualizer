@@ -132,6 +132,35 @@ describe('RT-08⑤ ③：迁移封档（存量无签档补签＋标记＋seal �
     const raw2 = await readDisk(`.vv/audit/trace-${day}.jsonl`);
     expect(raw2.split('\n').filter((l) => l.includes('"audit.seal"')).length, '二次 flush 不重迁（seal 账行仍一颗）').toBe(1);
   });
+  it('迁移×滚动交叉：无签滚动行按 prev=\'\' 补签＋后续 legacy 行从 chainFrom 续（⇔ 桌面 81f39cb 同尺）', async () => {
+    const { auditToolCall, flushAudit, readAuditDayVerified } = await import('../../extension/src/apiAudit');
+    const { stripMacFromLine } = await import('../../extension/src/auditMac');
+    const day = await today();
+    const mk = (over: Record<string, unknown>): Record<string, unknown> => ({
+      ts: '2026-01-01T00:00:00.000Z', traceId: 'x', tool: 't', ref: 'r', subject: 'agent', channel: 'mcp',
+      verdict: 'auto', ms: 0, argsDigest: 'd', configHash: 'h', ...over,
+    });
+    const chainFrom = '0123456789abcdef';
+    const old = [
+      JSON.stringify(mk({ traceId: 'a', ref: 'res.ping' })),
+      JSON.stringify(mk({ traceId: '', tool: null, ref: 'audit.roll', subject: 'audit', channel: 'audit', note: '旧滚动行（MAC 前时代落）', chainFrom })),
+      JSON.stringify(mk({ traceId: 'b', ref: 'res.ping' })),
+      JSON.stringify(mk({ traceId: 'c', ref: 'res.ping' })),
+    ].join('\n') + '\n';
+    await stub.seedText(`${ROOT}/.vv/audit/trace-${day}.jsonl`, old);
+    await auditToolCall(ctx(), { tool: 'res.ping', ref: 'res.ping', subject: 'agent', channel: 'mcp', verdict: 'auto', ms: 1, args: {} });
+    await flushAudit(ctx());
+    const lines = (await readDisk(`.vv/audit/trace-${day}.jsonl`)).split('\n').filter(Boolean);
+    // 滚动行（第 2 颗）按 prev='' 补签——**独立算**（读侧对它恒按 prev='' 验＝同尺才不自相冤判）
+    const rollStrip = stripMacFromLine(lines[1])!;
+    expect(rollStrip.mac, '无签滚动行按 prev=\'\' 补签（链重起声明同裁）').toBe(hmac16(rollStrip.canonical));
+    // 滚动行之后首颗 legacy 行＝从 chainFrom 续（旧形按 roll.mac 补签＝补签完即被读侧冤判 bad 的病灶）
+    const afterRoll = stripMacFromLine(lines[2])!;
+    expect(afterRoll.mac, '滚动后首颗 legacy 行 prev＝chainFrom（读侧重置规则同尺）').toBe(hmac16(chainFrom + afterRoll.canonical));
+    // 读侧全档自洽（⛔ 迁移×滚动交叉冤案）
+    const v = await readAuditDayVerified(ctx(), day);
+    expect(v.integrity?.bad, '迁移后整档链自洽（⛔ 冤判/连锁）').toBe(0);
+  });
 });
 
 describe('RT-08⑤ ④：读面验签（strict 伪造拒＋改字拒＋倒填日期＋钥匙缺席）', () => {
