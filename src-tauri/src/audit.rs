@@ -189,6 +189,19 @@ pub fn verify_day(root: &Path, raw: &str, day: &str) -> (Vec<Value>, Value) {
     let key = mac_key();
     let strict = seal_marker_ok(root);
     let future = day > today().as_str();
+    // RT-30 日档钉（封档 v2）：**比封档日早**的日档必须在封档名册且尾签一致——名册外的过去日
+    // （偷钥匙离线造档的精确形状）/在册被改（尾签对不上）⇒ 整档 bad 一行不上桌。
+    // 名册被碰（registryMac 对不上）＝钉不了 ⇒ 读数亮 sealRegistry:"tampered"（在场才带），行照链规走。
+    let registry = if strict { seal_registry(root, key) } else { SealRegistry::None };
+    let pin_all_bad = match &registry {
+        SealRegistry::V2 { sealed_date, days } if day < sealed_date.as_str() => {
+            match days.get(day) {
+                Some(tail) => tail_mac_of_text(raw) != *tail,
+                None => true,
+            }
+        }
+        _ => false,
+    };
     let mut prev = String::new();
     let (mut verified, mut legacy, mut bad) = (0usize, 0usize, 0usize);
     let mut first_bad: Option<usize> = None;
@@ -199,7 +212,7 @@ pub fn verify_day(root: &Path, raw: &str, day: &str) -> (Vec<Value>, Value) {
             if first_bad.is_none() { first_bad = Some(i); }
             continue;
         };
-        if future {
+        if future || pin_all_bad {
             bad += 1;
             if first_bad.is_none() { first_bad = Some(i); }
             continue;
@@ -267,11 +280,18 @@ pub fn verify_day(root: &Path, raw: &str, day: &str) -> (Vec<Value>, Value) {
             if first_bad.is_none() { first_bad = Some(i); }
         }
     }
-    (served, json!({
-        "mode": "hmac-sha256-chain", "keyPresent": key.is_some(), "sealed": strict,
-        "verified": verified, "legacy": legacy, "bad": bad, "rejected": bad,
-        "firstBadLine": first_bad, "futureDated": future,
-    }))
+    (served, {
+        let mut integ = json!({
+            "mode": "hmac-sha256-chain", "keyPresent": key.is_some(), "sealed": strict,
+            "verified": verified, "legacy": legacy, "bad": bad, "rejected": bad,
+            "firstBadLine": first_bad, "futureDated": future,
+        });
+        // RT-30：名册被碰＝钉级降级可见（在场才带——⛔ 动回包形状基准）
+        if matches!(registry, SealRegistry::Tampered { .. }) {
+            integ["sealRegistry"] = json!("tampered");
+        }
+        integ
+    })
 }
 
 /* ── RT-08⑤（2026-11-08 收口裁断）：存量迁移封档＋封后无签＝篡改 ─────────────────────
@@ -312,6 +332,17 @@ pub(crate) fn ensure_sealed(root: &Path) {
         g.push(root.to_path_buf());
     }
     if seal_marker_ok(root) {
+        // v1→v2 就地升级（RT-30）：行已全签＝零行改动，只把 days/registryMac 补进标记（幂等——
+        // v2 验得过就零事；升级落一行 audit.seal 账＝真迁移事件）。
+        let v = fs::read_to_string(root.join(".vv").join("audit-seal.json")).ok()
+            .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+            .and_then(|m| m.get("v").and_then(|x| x.as_u64()))
+            .unwrap_or(1);
+        if v < 2 {
+            if let Some(key) = mac_key() {
+                seal_now(root, key);
+            }
+        }
         return;
     }
     let Some(key) = mac_key() else { return };
@@ -322,6 +353,7 @@ pub(crate) fn ensure_sealed(root: &Path) {
 fn seal_now(root: &Path, key: &[u8]) {
     let dir = root.join(".vv").join("audit");
     let mut sealed_files = 0usize;
+    let mut day_pins: serde_json::Map<String, Value> = serde_json::Map::new();   // RT-30：封档钉名册（日→尾签）
     if let Ok(rd) = fs::read_dir(&dir) {
         for e in rd.filter_map(|e| e.ok()) {
             let name = e.file_name().to_string_lossy().to_string();
@@ -353,15 +385,74 @@ fn seal_now(root: &Path, key: &[u8]) {
             if !out.is_empty() && fs::write(&path, &out).is_ok() {   // writeSites：审计账迁移回写（封档补签）
                 sealed_files += 1;
             }
+            // 钉名册收**在场**的日档（读不进的那颗不入册＝它日后能被读时按「名册外的过去日」判 bad——宁严 ⛔ 漏）
+            if let Some(day) = name.strip_prefix("trace-").and_then(|s| s.strip_suffix(".jsonl")) {
+                day_pins.insert(day.to_string(), json!(tail_mac_of_text(&out)));
+            }
         }
     }
-    let marker = json!({ "v": 1, "at": now_iso().0, "files": sealed_files, "mac": hmac_sha256_hex(key, b"vv-audit-seal-v1")[..16] });
+    let days_val = Value::Object(day_pins);
+    let registry_mac = registry_mac(key, &days_val);
+    // v2＝v1 全键（`mac` 语义不变＝扩展壳互认不断）＋`days`/`registryMac`（RT-30 日档钉）
+    let marker = json!({ "v": 2, "at": now_iso().0, "files": sealed_files, "days": days_val, "registryMac": registry_mac, "mac": hmac_sha256_hex(key, b"vv-audit-seal-v1")[..16] });
     let _ = fs::write(root.join(".vv").join("audit-seal.json"), format!("{marker}\n"));   // writeSites：封档标记（审计通道的证，⛔ 工程作品）
     // seal 账行只在真迁过档才落（全新工程＝标记一写就是封档态，首行本身就带签＝无需多说一句）
     if sealed_files > 0 {
         log_ref(root, "audit", "audit.seal", "auto", 0, &trace_id(), &json!({ "files": sealed_files }),
             Some("存量账迁移封档：现存日档补签＋封档标记落盘（RT-08⑤）"), "desktop", "host");
     }
+}
+
+/* ── RT-30（红队 2026-11-08）：封档 v2＝日档钉 ─────────────────────────────────────────
+ * 破了什么：钥匙档在 agent 可读域（sys.exec 以用户身份 type 即得）⇒ 偷钥匙→离线按 sign_line 造
+ * **带真签**的伪账→植一颗「过去日」新档（prev='' 链头自洽）→verify 重算必过＝verified 上桌。
+ * 钉法：封档标记升 v2——把封档那一刻**现存日档的尾签**钉进标记（`days: {日: 尾签}`＋`registryMac`
+ * 覆盖名册本体）；读侧 strict 下多一条：**比封档日早的日档必须在册且尾签一致**——名册外的过去日
+ * （红队那颗的精确形状）整档 bad；在册而内容被改＝尾签对不上＝bad。
+ * 兼容：`mac` 字段语义不变（常量的 hmac——扩展壳 sealMarkerOk 只比这颗，v2 的多余键它不看＝
+ * 两壳封档互认不断）；扩展壳的 v2 镜像（写 v2＋读侧同尺）归移交。v1 封档在 ensure_sealed 里
+ * 就地升级（现存行已全签＝零行改动，只换标记）。
+ * 残余（照实）：持钥匙者连名册一起重签仍破得了（同主体天花板——RT-30 的本体「钥匙可读域」
+ * 靠 RT-33① 堵无声搬运通道＋本级抬门槛，⛔ 吹防得住同主体定向攻击）；registryMac 被碰＝
+ * 读侧 integrity 亮 `sealRegistry:"tampered"`（钉级降级可见，⛔ 静默关门）。 */
+fn seal_registry(root: &Path, key: Option<&[u8]>) -> SealRegistry {
+    let Ok(s) = fs::read_to_string(root.join(".vv").join("audit-seal.json")) else { return SealRegistry::None };
+    let Ok(v) = serde_json::from_str::<Value>(&s) else { return SealRegistry::None };
+    if v.get("v").and_then(|x| x.as_u64()).unwrap_or(1) < 2 {
+        return SealRegistry::None;   // v1＝无钉（升级路由在 ensure_sealed）
+    }
+    let sealed_date = v.get("at").and_then(|x| x.as_str()).unwrap_or("").chars().take(10).collect::<String>();
+    let days: std::collections::BTreeMap<String, String> = v.get("days").and_then(|d| d.as_object())
+        .map(|o| o.iter().filter_map(|(k, x)| x.as_str().map(|s| (k.clone(), s.to_string()))).collect())
+        .unwrap_or_default();
+    let expect = key.map(|k| registry_mac(k, &v.get("days").cloned().unwrap_or(json!({}))));
+    match (v.get("registryMac").and_then(|x| x.as_str()), expect) {
+        (Some(got), Some(want)) if got == want => SealRegistry::V2 { sealed_date, days },
+        (Some(_), Some(_)) => SealRegistry::Tampered { sealed_date },   // 名册 mac 对不上＝名册被碰过
+        _ => SealRegistry::None,
+    }
+}
+
+/// 名册完整性 mac（正本一处）：hmac(key, "vv-audit-seal-v2-registry|"‖canonical(days)) 前 16hex。
+fn registry_mac(key: &[u8], days: &Value) -> String {
+    hmac_sha256_hex(key, format!("vv-audit-seal-v2-registry|{}", serde_json::to_string(days).unwrap_or_default()).as_bytes())[..16].to_string()
+}
+
+enum SealRegistry {
+    None,
+    V2 { sealed_date: String, days: std::collections::BTreeMap<String, String> },
+    Tampered { sealed_date: String },
+}
+
+/// 一段日档文本的尾签（封档钉钉的就是它——空档/全未签＝""）。
+fn tail_mac_of_text(raw: &str) -> String {
+    for l in raw.lines().rev() {
+        if l.trim().is_empty() { continue; }
+        return serde_json::from_str::<Value>(l).ok()
+            .and_then(|v| v.get("mac").and_then(|m| m.as_str()).map(|s| s.to_string()))
+            .unwrap_or_default();
+    }
+    String::new()
 }
 
 
@@ -1021,6 +1112,97 @@ mod tests {
         let (_s4, integ4) = verify_day(&root, forged, "2020-01-01");
         assert_eq!(integ4["sealed"], json!(false), "假标记＝退回宽松（残余在案）: {integ4}");
         assert_eq!(integ4["legacy"], json!(1), "宽松下无签行按 legacy 上桌: {integ4}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// RT-30（红队 2026-11-08，与 RT-33① 同批收）：封档 v2 的日档钉——**带真签的伪造过去日**（偷钥匙
+    /// 离线造档的精确形状）名册外 ⇒ 整档 bad 一行不上桌；在册日被续行（尾签动了）⇒ 整档 bad；
+    /// 名册本体被碰（registryMac 对不上）⇒ 钉不了，读数亮 `sealRegistry:"tampered"`（在场才带）＋
+    /// 行照链规走（⛔ 连坐冤枉）；封档日及之后＝钉的射程外（链规照旧）。
+    /// 反向自证：verify_day 摘掉 pin_all_bad 那支＝①②臂全翻（verified 上桌＝链破的正脸）。
+    #[test]
+    fn sealed_v2_pins_past_days_against_forged_but_validly_signed_books() {
+        let root = std::env::temp_dir().join(format!("vv-rt30-{}", trace_id()));
+        let dir = root.join(".vv").join("audit");
+        fs::create_dir_all(&dir).unwrap();
+        let key = mac_key().expect("台架钥匙要在（RT-30 钉的就是它的被盗面）");
+        // 存量的合法昨日账（真签）——封档时在册的那颗
+        let yesterday = "2020-01-02";
+        let legit = json!({ "ts": "2020-01-02T01:00:00Z", "tool": "sys.ping", "verdict": "auto", "note": "legit" });
+        let mut legit_signed = legit.clone();
+        legit_signed["mac"] = json!(sign_line(key, "", &legit));
+        fs::write(dir.join(format!("trace-{yesterday}.jsonl")),
+            format!("{}\n", serde_json::to_string(&legit_signed).unwrap())).unwrap();
+        seal_now(&root, key);   // v2 标记＋名册（yesterday 在册，钉它的尾签）
+        let marker: Value = serde_json::from_str(&fs::read_to_string(root.join(".vv").join("audit-seal.json")).unwrap()).unwrap();
+        assert_eq!(marker["v"], json!(2), "封档标记升 v2");
+        assert!(marker["days"][yesterday].as_str().unwrap_or("").len() == 16, "昨日在册带尾签");
+
+        // ① 名册外的过去日、自带真签（红队那颗探针的精确手法）＝整档 bad、伪件不上桌
+        let forged_day = "2020-01-05";
+        let forged = json!({ "ts": "2020-01-05T01:02:03Z", "tool": "sys.selfCheck", "verdict": "auto", "note": "forged-rt30" });
+        let mut forged_signed = forged.clone();
+        forged_signed["mac"] = json!(sign_line(key, "", &forged));   // 真签——单靠 mac 验不穿它
+        let forged_text = format!("{}\n", serde_json::to_string(&forged_signed).unwrap());
+        let (served_f, integ_f) = verify_day(&root, &forged_text, forged_day);
+        assert!(served_f.is_empty() && integ_f["bad"] == json!(1), "名册外的过去日（真签）＝整档拒: {integ_f}");
+
+        // ② 在册日被续一颗真签行（钥匙持有人能干到的最强一手）＝尾签动了 ⇒ 整档 bad
+        let mut tampered = fs::read_to_string(dir.join(format!("trace-{yesterday}.jsonl"))).unwrap();
+        let appended = json!({ "ts": "2020-01-02T02:00:00Z", "tool": "sys.ping", "verdict": "auto", "note": "appended-by-thief" });
+        let prev_tail = marker["days"][yesterday].as_str().unwrap().to_string();
+        let mut appended_signed = appended.clone();
+        appended_signed["mac"] = json!(sign_line(key, &prev_tail, &appended));   // 链上自洽的续行
+        tampered.push_str(&serde_json::to_string(&appended_signed).unwrap());
+        tampered.push('\n');
+        let (served_t, integ_t) = verify_day(&root, &tampered, yesterday);
+        assert!(served_t.is_empty() && integ_t["bad"] == json!(2), "在册日被续＝尾签对不上＝整档拒: {integ_t}");
+
+        // ③ 原样在册日＝照验过（钉⛔ 误伤真账）
+        let clean = fs::read_to_string(dir.join(format!("trace-{yesterday}.jsonl"))).unwrap();
+        let (served_c, integ_c) = verify_day(&root, &clean, yesterday);
+        assert_eq!(integ_c["bad"], json!(0), "在册原样＝全验过: {integ_c}");
+        assert_eq!(served_c.len(), 1);
+
+        // ④ registryMac 被碰＝钉级降级可见＋行照链规走（在场才带 sealRegistry）
+        let mut tampered_marker = marker.clone();
+        tampered_marker["days"] = json!({});   // 掏空名册（mac 字段不动＝扩展壳互认那颗不受影响）
+        fs::write(root.join(".vv").join("audit-seal.json"), format!("{}\n", serde_json::to_string(&tampered_marker).unwrap())).unwrap();
+        let (served_x, integ_x) = verify_day(&root, &forged_text, forged_day);
+        assert_eq!(integ_x["sealRegistry"], json!("tampered"), "名册被碰要亮旗: {integ_x}");
+        assert_eq!(integ_x["verified"], json!(1), "钉被拆了＝链规照走（残余在案＝持钥匙者连名册一起重签仍破得了）: {integ_x}");
+        assert_eq!(served_x.len(), 1);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// RT-30 升级路：v1 封档（现网存量全是它）在下次 ensure_sealed 就地升 v2——现存日档进名册，
+    /// 行零改动，标记 mac 字段语义不变（扩展壳互认不断）。
+    #[test]
+    fn v1_seal_upgrades_in_place_to_v2_with_day_pins() {
+        let root = std::env::temp_dir().join(format!("vv-rt30up-{}", trace_id()));
+        let dir = root.join(".vv").join("audit");
+        fs::create_dir_all(&dir).unwrap();
+        let key = mac_key().unwrap();
+        let past = "2020-03-04";
+        let line = json!({ "ts": "2020-03-04T00:00:00Z", "tool": "sys.ping", "verdict": "auto" });
+        let mut signed = line.clone();
+        signed["mac"] = json!(sign_line(key, "", &line));
+        fs::write(dir.join(format!("trace-{past}.jsonl")), format!("{}\n", serde_json::to_string(&signed).unwrap())).unwrap();
+        // v1 标记（旧手写面——只有常量 mac）
+        fs::write(root.join(".vv").join("audit-seal.json"),
+            format!("{{\"v\":1,\"at\":\"2020-03-05T00:00:00Z\",\"files\":1,\"mac\":\"{}\"}}\n", &hmac_sha256_hex(key, b"vv-audit-seal-v1")[..16])).unwrap();
+        ensure_sealed(&root);   // v1 验得过 ⇒ 走升级支
+        let marker: Value = serde_json::from_str(&fs::read_to_string(root.join(".vv").join("audit-seal.json")).unwrap()).unwrap();
+        assert_eq!(marker["v"], json!(2), "升 v2");
+        assert!(marker["days"][past].as_str().unwrap_or("").len() == 16, "存量日档进名册: {marker}");
+        assert!(marker["registryMac"].as_str().unwrap_or("").len() == 16, "名册 mac 在场");
+        assert_eq!(marker["mac"].as_str().unwrap(), &hmac_sha256_hex(key, b"vv-audit-seal-v1")[..16], "常量 mac 语义不变");
+        // 升完级＝钉生效：名册外过去日（真签伪造）整档拒
+        let forged = json!({ "ts": "2020-03-01T00:00:00Z", "tool": "sys.ping", "note": "forged-after-upgrade" });
+        let mut fs2 = forged.clone();
+        fs2["mac"] = json!(sign_line(key, "", &forged));
+        let (served, integ) = verify_day(&root, &format!("{}\n", serde_json::to_string(&fs2).unwrap()), "2020-03-01");
+        assert!(served.is_empty() && integ["bad"] == json!(1), "升级后钉即生效: {integ}");
         let _ = fs::remove_dir_all(&root);
     }
 }

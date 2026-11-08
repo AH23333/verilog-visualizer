@@ -1517,7 +1517,7 @@ fn outside_targets_of(tool: &str) -> &'static [(&'static str, bool)] {
         "fs.rename" => &[("uri", true)],
         "fs.move" => &[("src", true), ("destDir", true)],
         "fs.delete" => &[("uri", true)],
-        "fs.import" => &[("destDir", true)],       // sources 天然在工程外＝这颗工具的语义本身（只判落点）
+        "fs.import" => &[("sources", true), ("destDir", true)],   // RT-33①：来源也判——工程外源一律过卡（旧判词「sources 天然在外＝语义本身」＝任意盘档零审批拷进工程再被读回，红队实证把审计钥匙整颗搬走）
         "fs.duplicateFile" => &[("uri", false)],
         "fs.duplicateFolder" => &[("uri", false)],
         "fs.createFile" => &[("dir", false)],
@@ -1553,19 +1553,27 @@ fn outside_gate(root: &Path, tool: &str, args: &Value, ask: &dyn Fn(&Value, &str
     if targets.is_empty() { return Ok(None); }
     let mut scopes: Vec<(String, Scope)> = Vec::new();
     for (arg, _) in targets {
-        // 缺席＝没这面（createFile 的 dir 缺省＝工程根）；**空串照样折**（''＝工程根——扩展壳 argUri('') 同形，
-        // fs.move 的 destDir:'' 是合法值（移到根），⛔ 把空串当缺席吞掉）。
-        let Some(raw) = args.get(*arg).and_then(|v| v.as_str()) else { continue };
-        let scope = arg_uri_scope(root, raw);
-        // 灾难级黑名单：full 以外两档当场 BAD_ARGS——⛔ 进三选一弹窗（允许票开不到灾难级，assertNotDisaster 同判据）。
-        // 指引实质并进 message（本仓 arg 拒单的既有话风；handle_line 的 hint 位归 `hint_for` 通用那颗）。
-        if let Some(d) = &scope.disaster {
-            if outside_perm_now(root) != OutsidePerm::Full {
-                return Err(errf("BAD_ARGS", format!(
-                    "[API_BAD_ARGS] {tool} 没动：{arg} 指着灾难级目标 {d}（{}）——逃生舱不开到这里；桌面/文档/下载等常用目录照常放行；要动系统目录请用操作系统自己的工具，⛔ 经过 agent（或设置页选「完全访问」full 档＝连黑名单也不拦，风险自担）", scope.rel)));
-            }
+        // 数组形路径实参（fs.import 的 sources——RT-33①：来源逐颗判，工程外一律过卡）：
+        // 逐颗折、与臂侧 zip 同序（⛔ 闸折一遍臂又折一遍）。缺席＝没这面（createFile 的 dir 缺省＝工程根）；
+        // **空串照样折**（''＝工程根——扩展壳 argUri('') 同形，fs.move 的 destDir:'' 是合法值（移到根），⛔ 把空串当缺席吞掉）。
+        let mut raws: Vec<String> = Vec::new();
+        match args.get(*arg) {
+            Some(Value::Array(arr)) => raws.extend(arr.iter().map(|v| v.as_str().unwrap_or("").to_string())),
+            Some(v) => { if let Some(s) = v.as_str() { raws.push(s.to_string()); } }
+            None => continue,
         }
-        scopes.push((arg.to_string(), scope));
+        for raw in raws {
+            let scope = arg_uri_scope(root, &raw);
+            // 灾难级黑名单：full 以外两档当场 BAD_ARGS——⛔ 进三选一弹窗（允许票开不到灾难级，assertNotDisaster 同判据）。
+            // 指引实质并进 message（本仓 arg 拒单的既有话风；handle_line 的 hint 位归 `hint_for` 通用那颗）。
+            if let Some(d) = &scope.disaster {
+                if outside_perm_now(root) != OutsidePerm::Full {
+                    return Err(errf("BAD_ARGS", format!(
+                        "[API_BAD_ARGS] {tool} 没动：{arg} 指着灾难级目标 {d}（{}）——逃生舱不开到这里；桌面/文档/下载等常用目录照常放行；要动系统目录请用操作系统自己的工具，⛔ 经过 agent（或设置页选「完全访问」full 档＝连黑名单也不拦，风险自担）", scope.rel)));
+                }
+            }
+            scopes.push((arg.to_string(), scope));
+        }
     }
     let destructive = scopes.iter().any(|(a, s)| s.outside && targets.iter().any(|(ta, d)| ta == a && *d));
     if !scopes.iter().any(|(_, s)| s.outside) { return Ok(Some(GatePass { scopes, approved_by_card: false })); }
@@ -1902,8 +1910,10 @@ fn fs_create_folder_tool(root: &Path, args: &Value, _push: &dyn Fn(&str), ask: &
     Ok((reply, carded))
 }
 
-/// `fs.import`（§2.3 第二梯队 12/13）的桌面臂：扩展壳 `importFromUris` 镜像——**只判 destDir**
-/// （破坏性＝auto 档也逐枪点头；sources 天然在工程外＝这颗的语义本身，⛔ 过闸）＋跳目录闸在落笔前
+/// `fs.import`（§2.3 第二梯队 12/13）的桌面臂：扩展壳 `importFromUris` 镜像——落点与**来源**双判
+/// （RT-33① 收口：旧判词「sources 天然在工程外＝语义本身」＝任意盘档零审批拷进工程、再由
+/// res.readProjectFile 读回＝一条零卡片的任意文件读通道（红队实证审计 MAC 钥匙被整颗搬走）；
+/// 现＝sources 逐颗过 outside_gate，工程外源一律上卡）＋跳目录闸在落笔前
 /// （⑧ 两壳同批补：destDir 工程内撞排除集＝BAD_REQUEST 一颗不拷——拷进扫描盲区＝幽灵档）；域过滤缺省 v/sv/djs
 /// （exts 数组形收货——csv 容错支与正本同代码同死：类型闸只放 array，那支永远走不到）；逐颗源
 /// basename 取后缀小写判域、(n) 去重（unique_name 同一颗）、copy_entry_rec 拷（目录源＝递归，在册窄面）；
@@ -1934,9 +1944,13 @@ fn fs_import_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
     let mut meta_dirs: Vec<String> = Vec::new();
     let empty: Vec<Value> = Vec::new();
     let sources = args.get("sources").and_then(|v| v.as_array()).unwrap_or(&empty);
-    for s in sources {
-        let raw = s.as_str().unwrap_or("");
-        let src_abs = arg_uri_scope(root, raw).abs;   // 只分域取绝对形——sources ⛔ 过闸（天然在外＝语义本身）
+    // 闸已把 sources 逐颗折成 scope（同序）——臂直接用（⛔ 闸折一遍臂又折一遍）；scope.abs＝绝对形。
+    let src_scopes: Vec<&Scope> = pass.scopes.iter().filter(|(a, _)| a == "sources").map(|(_, s)| s).collect();
+    for (i, s) in sources.iter().enumerate() {
+        let src_abs = match src_scopes.get(i) {
+            Some(sc) => sc.abs.clone(),
+            None => arg_uri_scope(root, s.as_str().unwrap_or("")).abs,   // 闸没折到这颗＝兜底现折（对齐⛔ 漂移）
+        };
         let base = src_abs.split('/').filter(|seg| !seg.is_empty()).last().unwrap_or("imported.v").to_string();
         let ext = base.rfind('.').map(|i| base[i + 1..].to_lowercase()).unwrap_or_default();
         if !allowed.iter().any(|a| a == &ext) {

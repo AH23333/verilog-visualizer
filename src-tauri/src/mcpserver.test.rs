@@ -1415,6 +1415,10 @@
         std::fs::write(src_dir.join("b.txt"), "not verilog").unwrap();
         std::fs::write(src_dir.join("c.djs"), r#"{"cells":[]}"#).unwrap();
         std::fs::write(root.join("in").join("a.v"), "module old; endmodule").unwrap();   // 占位 ⇒ 顺延 (2)
+        // RT-33①：sources 从此过闸——本格量的不是卡（卡面归 fs_import_sources_from_outside_now_face_the_card），
+        // 档一~三用 full 档把卡关了（夹具源全在工程外是格的设计——域过滤/去重/幻影与档位无关）。
+        std::fs::create_dir_all(root.join(".vscode")).unwrap();
+        std::fs::write(root.join(".vscode").join("settings.json"), r#"{"verilogViz.mcp.allowOutsideProject":"full"}"#).unwrap();
         let src = |n: &str| src_dir.join(n).to_string_lossy().replace('\\', "/");
         let fire = |args: Value, id: u64, choice: Option<&str>| -> Value {
             let mut host = FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new(), outside_choice: choice.map(|s| s.to_string()) };
@@ -1443,6 +1447,8 @@
         assert_eq!(gsrc["code"], json!("HANDLER_ERROR"), "{gsrc}");
         // 档四：工程外三档（破坏性）——ask 摇头⛔ 拷；session＝written 绝对斜杠＋outsideProject＋工程外⛔ 落表；
         //   auto 破坏性仍逐枪（deny＝NOT_APPROVED／allow＝落）；full 直做
+        //   （RT-33①：sources 也在外＝卡面同一枪把源与落点一起点名——先回 ask 档量它）
+        std::fs::write(root.join(".vscode").join("settings.json"), r#"{}"#).unwrap();
         let out_dir = std::env::temp_dir().join(format!("vv-fimp-out-{}-{}", std::process::id(), audit::trace_id()));
         std::fs::create_dir_all(&out_dir).unwrap();
         let out_abs = out_dir.to_string_lossy().replace('\\', "/");
@@ -1466,6 +1472,8 @@
         assert!(out_dir.join("a.v").is_file());
         // 档五（台账移交⑧）：跳目录闸两壳同批补——destDir 撞排除集当场 BAD_REQUEST、一颗不拷
         // （with_tail＝落点本身就是目录）；中间段撞同拒；段名是**整段相等**判（「distok」照进＝闸没按 substring 误伤）。
+        // RT-33①：sources 在外的卡与这颗闸无关——full 档关掉卡，量的是跳目录本体。
+        std::fs::write(root.join(".vscode").join("settings.json"), r#"{"verilogViz.mcp.allowOutsideProject":"full"}"#).unwrap();
         let excl = fire(json!({ "destDir": "node_modules", "sources": [src("a.v")] }), 12, None);
         assert_eq!(excl["code"], json!("BAD_REQUEST"), "落进排除集目录竟放行＝幽灵档制造机: {excl}");
         assert!(!root.join("node_modules").exists(), "拒了就不许落一颗");
@@ -1475,7 +1483,9 @@
         std::fs::create_dir_all(root.join("distok")).unwrap();
         let okdir = fire(json!({ "destDir": "distok", "sources": [src("a.v")] }), 14, None);
         assert_eq!(okdir["ok"], json!(true), "整段相等判——「distok」该照进（闸⛔ 按 substring 误伤）: {okdir}");
-        // 档六：灾难级——非 full 档 BAD_ARGS（⛔ 进三选一）
+        // 档六：灾难级——非 full 档 BAD_ARGS（⛔ 进三选一）；RT-33①：sources 在外的卡同规矩——回 ask 档量
+        std::fs::write(root.join(".vscode").join("settings.json"), r#"{}"#).unwrap();
+        outside_session_clear_for(&root);
         let bad = fire(json!({ "destDir": "C:/Windows", "sources": [src("a.v")] }), 11, None);
         assert_eq!(bad["code"], json!("BAD_ARGS"), "灾难级目标当场拒: {bad}");
         let _ = std::fs::remove_dir_all(&root);
@@ -1869,6 +1879,58 @@
         assert!(!auto_free.approved_by_card, "auto 非破坏＝直做（审计＋提示照走）");
         let _ = std::fs::remove_dir_all(&root);
     }
+
+    /// RT-33①（红队 2026-11-08）：fs.import 的 `sources` 从此过闸——旧判词「sources 天然在外＝语义本身」
+    /// ＝任意盘档零审批拷进工程再被 res.readProjectFile 读回（审计 MAC 钥匙被整颗搬走的实证链）。
+    /// 钉：工程外源 ask 档必上卡（摇头＝NOT_APPROVED 一颗不拷）；工程内源免卡；空 sources 免卡（差分台
+    /// `fs.import.badtype-exts` 案的下落不变）；反向自证＝名册摘掉 sources 那行＝「必上卡」格红。
+    #[test]
+    fn fs_import_sources_from_outside_now_face_the_card() {
+        let root = std::env::temp_dir().join(format!("vv-rt33-{}-{}", std::process::id(), audit::trace_id()));
+        let outside = std::env::temp_dir().join(format!("vv-rt33-out-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(root.join("in")).unwrap();
+        std::fs::create_dir_all(root.join("parts")).unwrap();   // 落点目录要在（拷臂⛔ 替调用方建目录——正本同形）
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(root.join("in/already.v"), "module already; endmodule\n").unwrap();
+        let key_like = outside.join("audit-mac.key");
+        std::fs::write(&key_like, "0123456789abcdef0123456789abcdef").unwrap();
+        let key_abs = key_like.to_string_lossy().replace('\\', "/");
+
+        // ① 工程内源：免卡直拷（同工程内搬家不是外泄）
+        let no_card = fs_import_tool(&root, &json!({ "destDir": "parts", "sources": ["in/already.v"] }),
+            &|_| {}, &|_, _, _| panic!("工程内源⛔ 上卡")).unwrap();
+        assert!(no_card.0["written"].as_array().unwrap().iter().any(|w| w.as_str().unwrap_or("").ends_with("already.v")),
+            "工程内源没拷成: {}", no_card.0);
+        assert!(!no_card.1, "免卡枪⛔ 挂 approved 账");
+
+        // ② 工程外源（默认 ask 档）：摇头＝NOT_APPROVED＋一颗不拷；卡面 display 要点名那颗源
+        // （exts:["key"]＝让域滤放行它——红队那条链就是这么点的名；闸在域滤前面，卡照上）
+        let seen = std::cell::RefCell::new(String::new());
+        let denied = fs_import_tool(&root, &json!({ "destDir": "parts", "sources": [key_abs], "exts": ["key"] }),
+            &|_| {}, &|_f, display, k| {
+                assert!(matches!(k, AskKind::OutsideThree), "ask 档＝三选一卡");
+                *seen.borrow_mut() = display.to_string();
+                "deny".into()
+            }).unwrap_err();
+        assert!(denied.contains("NOT_APPROVED"), "摇头该拒: {denied}");
+        assert!(seen.borrow().contains("audit-mac.key"), "卡面没点名那颗源: {}", seen.borrow());
+        assert!(!root.join("parts").join("audit-mac.key").exists(), "拒了还落盘＝闸在拷后");
+
+        // ③ 点头（本会话允许）＝拷成＋卡账挂 approved
+        let oked = fs_import_tool(&root, &json!({ "destDir": "parts", "sources": [key_abs], "exts": ["key"] }),
+            &|_| {}, &|_, _, _| "session".into()).unwrap();
+        assert!(oked.1, "卡上点来的放行＝approved 账维");
+        assert!(root.join("parts").join("audit-mac.key").exists(), "点了头就要真拷成");
+        outside_session_clear_for(&root);
+
+        // ④ 空 sources＝免卡（差分台 badtype-exts 案的下落不变）
+        let empty_ok = fs_import_tool(&root, &json!({ "destDir": "parts", "sources": [], "exts": ["v"] }),
+            &|_| {}, &|_, _, _| panic!("空 sources ⛔ 上卡")).unwrap();
+        assert_eq!(empty_ok.0["written"], json!([]));
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&outside);
+    }
+
 
     /// P1-①（会话授权跨工程泄漏）的根绑注入口径：A 根点过「本会话允许」⇒ 同进程换到 B 根，
     /// B 的工程外写面**必须重新弹卡**（旧形进程级 AtomicBool＝允许票漏进第二颗工程）。
