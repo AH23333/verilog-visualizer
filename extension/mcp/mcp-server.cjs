@@ -93,14 +93,18 @@ module.exports = { pipeNameFor, takeInbound, MAX_LINE, annotationsFor, DESTRUCTI
 if (require.main !== module) return;   // 被 require＝只取算法，⛔ 起服务/吃 stdin
 const argv = process.argv.slice(2);
 let project = null;
+let pipeOverride = null;
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === '--project' && argv[i + 1]) project = path.resolve(argv[++i]);
+  // RT-27①：桌面壳 in-app agent 的实例管（每窗一根 `vv-mcp-<根>-p<pid>`）——显式指定优先于按根推导；
+  // 同工程双窗时根管先起先得，没这颗旗＝审批卡弹到别人窗（红队实证）。
+  if (argv[i] === '--pipe' && argv[i + 1]) pipeOverride = argv[++i];
 }
 if (!project) {
   process.stderr.write('用法：node mcp-server.cjs --project <工程文件夹>（该工程须正开在 Verilog Visualizer 基座里）\n');
   process.exit(2);
 }
-const PIPE = pipeNameFor(project);
+const PIPE = pipeOverride || pipeNameFor(project);
 
 /** 向扩展打一发 NDJSON 请求并等回包（一连接一枪：简单、无队头纠缠）。
  *  ⚠ timeout 按工具分档：requiresApproval 工具＝HITL 弹窗等人手点，30s 硬超时＜人的反应，
