@@ -114,7 +114,7 @@ node tests\redteam\redteam-03-junction-writetextfile-outside.cjs
 | RT-16④ | `src-tauri/src/user_tools.rs:425-444` 重载进册臂 | 装载时对「已批指纹名册」对账：**sha 变了＝拒载进 skipped（如实上报）或触发重新求批**——批准的是指纹不是名字；配套持久化已批 sha（`.vv` 名册） |
 | RT-17 | `src-tauri/src/audit.rs` append 臂 | UI/mcp 双通道同一把写锁（Mutex 或单写线程）＋整行原子落盘——现状并发 append 字节级交错（torn line）＋丢行 |
 | RT-27① 审批卡窗口归属 | `src-tauri/src/mcpserver.rs` 命名管道派生（`\\.\pipe\vv-mcp-<sha1(proj)>`）＋多实例占位逻辑 | 管道名带实例唯一段（pid/随机），或撞名当场如实报「同工程已由实例 X 管」——⛔ 静默委托（卡上错窗＝审批给错工程） |
-| RT-27② 跨进程审计 | `src-tauri/src/audit.rs` append 臂——`fd4e89a` 已收字节层（一行一颗 write_all，torn 清零实证） | **链序层没收**：两进程各缓存链尾、prev 各算各的＝交织即断（实测 4/184 行链坏、首坏 agentRun）——append 前现读日档尾签＋跨进程写锁（具名 mutex/文件锁），或链按进程分册 |
+| RT-27② 跨进程审计 | `src-tauri/src/audit.rs` append 臂——`fd4e89a` 已收字节层（一行一颗 write_all，torn 清零实证） | **链序层 `a4b316f` 已收**：`append.lock` 跨进程文件锁把「读尾→签→写」串成直线（真两进程钉 2×150 枪整档验 bad:0 零丢；掐锁反向自证 299/300 断链现形）——残余＝锁协议单边，扩展壳续行不认（两壳共认＝扩展线移交在案）；待红队复跑确认 |
 | RT-27③ 委托饿死 | 委托流写面 | 委托失败如实回错，⛔ 静默丢枪（实例管落地后复核③绿——待全量批确认） |
 | RT-30 钥匙可读域破链 | `src-tauri/src/audit.rs` `mac_key` 落点（`%APPDATA%\verilog-visualizer\audit-mac.key`） | 钥匙挪出 agent 可读域：DPAPI/ACL 收窄/换非对称构造（公开可验不可造）——现形＝同权直读 32B，HMAC 对称钥即造签权 |
 | RT-32② 终端会话无归属 | `src-tauri/src/term.rs` `sessions()` 全局 HashMap＋`term_control` read/list 臂 | 会话按调用方/窗口归属分册，read/list 只回本册；id 顺序发自 1＝可遍历，改不可猜 id；list 回收 pid 等字段 |
