@@ -1046,3 +1046,34 @@ OVERFLOW_REPLY（与桌面同形同文「单行超帽…无换行巨物…连接
 **在案相邻面（⛔ 本批动）**：桌面拒单句无审计行（传输层拒单两壳同⛔ 上账——协议还没成立到
 「一枪」；想上账＝双壳同批的事，⛔ 单边）。
 
+## §三十六 多根工作区与远程场景（2026-11-08 第六批 T1，调度线点单）
+
+**认根账（一致面，判据钉住）**：`projectRootDomain`＝只服务**第一颗**文件夹（在册取舍）。multiRoot.test.ts
+四格钉防漂：res.listProject／buildHierDefIndex／ModuleTree／compile.closure 全只认第一颗（第二颗在
+工具面不可见＝如实窄面）；compile.hierarchy 按根相对名收，根外路径（`../p2/…`／绝对形）在
+`relOrBadArgs` 就是机读 BAD_ARGS（⛔ 静默按第一颗解）。
+
+**误导面两枚真修（先红后绿）**：
+- `compileAndShow` 点开第二颗根的 .v＝旧形报 `[ENTRY_UNREADABLE] 可能刚被改名或删掉`——文件明明在，
+  把多根说成坏档。修＝≥2 颗文件夹且入口根外 ⇒ 如实句「只服务第一颗文件夹「X」——这颗在另一颗里
+  （单开窗口或调序）」，⛔ 推编译单（空单子＝装编译了）。
+- 层次树跟着第二颗根的编辑器＝实例定义**误解析到第一根同名档**（跳转跳错文件＝静默错，不是
+  confusing 是 wrong——bindingUriOf 对根外文档交 null ⇒ 回落第一根同名索引）。修＝提示节点如实说
+  （⛔ 带跳转目标＝不冒充找到定义）。
+- ⚠ 闸只挂**真·多根**（≥2 颗）：无文件夹（根退 globalStorage 旧家）与单文件夹根外 fsPath 照旧走
+  老形状（首版误伤「无文件夹面板照开」在册格＝extensionHost 面板释放格当场咬红）。
+
+**远程/虚拟工作区（声明钉）**：`extensionKind: ["workspace"]`——远程（SSH/WSL/容器）随**远程扩展宿主**
+确定性运行（缺省＝按 API 试探，行为飘）；`capabilities.virtualWorkspaces: false`＋nls 人话
+（`vv.virtualWorkspaces`）——github.dev/vscode.dev 无 Node 运行时（MCP 命名管道桥/本机 IO）如实禁用
+⛔ 装坏；SSH/WSL/容器照常（桥在远程机 socket，agent 须同机）。踩坑在案：nls 键名带连字符
+（`vv.virtual-workspaces`）被孤儿闸的字符集（`[A-Za-z0-9_.]`）漏匹配＝白注册一颗，改 camelCase。
+
+**顺手收编三颗 en 债（i18n 闸全绿 27/27）**：①自己的 T4 旧账——6b3d465 改了 compile.hierarchy
+描述（实例级三栏）没同步英文键（闸红至本批）；②他线 ef5d17e（RT-21②）凭据档描述句的英文键代收
+（闸红着没人能推＝机械名册活，attribution 在案）；③mcpBridge OVERFLOW_REPLY 补 i18n-exempt
+（协议机器面——a0af744 该带没带）。
+
+**台账在案**：沙盒画布（custom editor）对第二颗根的 .djs＝文档直读可用而绑定/兄弟解析按第一根折——
+多根下行为未检，登记窄面⛔ 装检过。
+

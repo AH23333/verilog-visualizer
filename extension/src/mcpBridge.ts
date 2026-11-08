@@ -151,7 +151,8 @@ export function bridgeSnapshot(): { listening: boolean; pipe: string | null; con
 const liveConns = new Set<net.Socket>();
 
 /** 无换行巨物的传输层拒单——**与桌面 RT-13 同形同文**（回诚实拒单＋连接照活，⛔ 静默掐线；
- *  shared/lineFraming 的设计契约本就是「掐线并说一句」，旧形只掐不说＝客户端永挂等回包）。 */
+ *  shared/lineFraming 的设计契约本就是「掐线并说一句」，旧形只掐不说＝客户端永挂等回包）。
+ *  i18n-exempt: 协议机器面——文案给 agent 读，B 方案裁协议层⛔ 进人用翻译表（账本§十四） */
 const OVERFLOW_REPLY = JSON.stringify({ id: null, ok: false, code: 'BAD_REQUEST', message: `单行超 ${MAX_LINE}B 帽（无换行巨物——超帽部分已丢弃，连接照活）` }) + '\n';
 
 /**

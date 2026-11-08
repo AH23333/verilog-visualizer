@@ -189,6 +189,16 @@ export async function compileAndShow(context: vscode.ExtensionContext, argUri: v
     void vscode.window.showInformationMessage(t('先打开一个 Verilog 源码文件（.v/.sv/.vh），再编译查看电路。'));
     return;
   }
+  // 多根诚实（2026-11-08 深测续扫）：只服务第一颗文件夹（projectRootDomain 在册取舍）。根外入口
+  // 放行进闭包＝readText 全灭、报「ENTRY_UNREADABLE 可能刚被改名或删掉」——文件明明在第二颗根里，
+  // 把多根说成坏档＝误导。如实说人话（⛔ 推编译单——空单子＝装编译了）。
+  // ⚠ 闸只挂在**真·多根**（≥2 颗文件夹）：无文件夹（根退回 globalStorage 旧家）与单文件夹的根外
+  //   fsPath 照旧走闭包（老形状——面板照开、闭包照实报，⛔ 借这颗闸改写两种在册行为）。
+  const folders = vscode.workspace.workspaceFolders;
+  if (folders && folders.length > 1 && path.isAbsolute(rootRel(folders[0].uri, uri))) {
+    void vscode.window.showInformationMessage(t('多根工作区：本扩展只服务第一颗文件夹「{root}」——这颗文件在另一颗文件夹里（在那一颗单开窗口，或调整文件夹顺序）。', { root: folders[0].uri.fsPath.replace(/\\/g, '/') }));
+    return;
+  }
   // T4 起走编译泵：与重编译同一条串行通道——换入口的 compileAndShow 不会被在飞的旧入口重编译盖回
   // （判据③）。await＝本单（或被同入口更新单接续）落板才回，调用方的完成语义与旧形同。
   await enqueueCompile(context, uri, false, ensurePanel);

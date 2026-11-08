@@ -28,6 +28,9 @@
     "vscode": "^1.100.0",
     "node": ">=18"
   },
+  "extensionKind": [
+    "workspace"
+  ],
   "categories": [
     "Programming Languages",
     "Visualization"
@@ -40,6 +43,10 @@
     "untrustedWorkspaces": {
       "supported": "restrictedUntrustedWorkspaces",
       "description": "%vv.untrusted%"
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "%vv.virtualWorkspaces%"
     }
   },
   "contributes": {

@@ -13,7 +13,7 @@ import * as path from 'path';
 import { t } from './i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { parseVerilogModules, parseVerilogInstanceRows } from './verilogParseLite';
 import { ProjectStore } from './projectStore';
-import { findVerilogUris, isVerilogPath } from './verilogDomain';
+import { findVerilogUris, isVerilogPath, rootRel } from './verilogDomain';
 
 type Node = {
   label: string;
@@ -191,6 +191,15 @@ export class HierarchyTree implements vscode.TreeDataProvider<Node> {
       if (editor && isVerilogPath(editor.document.fileName)) this._lastVerilogUri = editor.document.uri;
       if (!uri) {
         return [{ label: t('打开一个 Verilog 源码文件（.v/.sv/.vh）以查看层次结构'), desc: '', kind: 'hint' }];
+      }
+      // 多根诚实（2026-11-08 深测续扫）：编辑器/粘滞在第一颗文件夹之外 ⇒ ⛔ 拿第一根的索引与绑定
+      // 去解它——实例定义会**误解析到第一根的同名档**（点跳转跳错文件＝静默错）。提示节点如实说
+      // （⛔ 给跳转目标＝不冒充找到定义）。compile.hierarchy 工具侧不吃这颗：它按根相对名收，
+      // 根外路径在 relOrBadArgs 就是机读 BAD_ARGS（两面的诚实各归各形）。
+      // ⚠ 闸只挂在**真·多根**（≥2 颗文件夹）：单文件夹/无文件夹的根外文档照旧下钻（老形状在册）。
+      const folders = vscode.workspace.workspaceFolders;
+      if (folders && folders.length > 1 && path.isAbsolute(rootRel(folders[0].uri, uri))) {
+        return [{ label: t('多根工作区：层次树只服务第一颗文件夹「{root}」（当前文件在另一颗文件夹）', { root: folders[0].uri.fsPath.replace(/\\/g, '/') }), desc: '', kind: 'hint' }];
       }
       return this._instancesOf(uri, '');
     }

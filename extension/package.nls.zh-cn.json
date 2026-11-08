@@ -76,5 +76,6 @@
   "vv.config.verilogViz.mcp.allowOutsideProject": "工程外读写逃生舱（2026-11-04 用户拍板三档）。项目内：agent 不受 MCP 限制（默认允许，不加围栏）。项目外：ask（缺省）＝每次弹确认，弹窗里可点「本会话允许」（内存态）／「永久允许」（写入本设置＝auto 档）；auto＝工程外常规动作免问直做、照记审计（破坏性 rename/move/import 仍逐枪点头）；full＝完全无限制（盘符根/Windows/Program Files 等灾难目标也不拦），只记账。旧布尔值迁移：true＝full，false/未设置＝ask。无论哪档：每一枪工程外操作都弹一条含完整路径的界面提示＋审计账落「工程外」标记。",
   "vv.config.verilogViz.mcp.allowOutsideProject.label0": "每次询问（缺省）",
   "vv.config.verilogViz.mcp.allowOutsideProject.label1": "自动审批常规工程外动作",
-  "vv.config.verilogViz.mcp.allowOutsideProject.label2": "完全访问（不拦，只记账）"
+  "vv.config.verilogViz.mcp.allowOutsideProject.label2": "完全访问（不拦，只记账）",
+  "vv.virtualWorkspaces": "在虚拟工作区（github.dev / vscode.dev）中禁用：本扩展的 MCP 命名管道桥与本机文件 IO 需要真实 Node.js 运行时。这不是坏了——请在桌面版 VS Code 中使用；SSH / WSL / 容器远程开发时它会随远程扩展宿主照常运行。"
 }

@@ -48,6 +48,8 @@ export const EN: Record<string, string> = {
   '打开文件': 'Open file',
   '未找到定义': 'Definition not found',
   '打开一个 Verilog 源码文件（.v/.sv/.vh）以查看层次结构': 'Open a Verilog source file (.v/.sv/.vh) to see the hierarchy',
+  '多根工作区：层次树只服务第一颗文件夹「{root}」（当前文件在另一颗文件夹）': 'Multi-root workspace: the hierarchy tree only serves the first folder "{root}" (the current file is in another folder)',
+  '多根工作区：本扩展只服务第一颗文件夹「{root}」——这颗文件在另一颗文件夹里（在那一颗单开窗口，或调整文件夹顺序）。': 'Multi-root workspace: this extension only serves the first folder "{root}" — this file is in another folder (open that folder in its own window, or reorder the folders).',
   '项目目录还没就绪（先打开一个文件夹）': 'Project folder not ready yet (open a folder first)',
   '打开电路画布': 'Open circuit canvas',
   '沙盒目录尚未创建': 'Sandbox folder not created yet',
@@ -148,7 +150,7 @@ export const EN: Record<string, string> = {
   '.v 入口的编译依赖闭包（拓扑文件名单+顶层模块）。R152 绑定权威：未显式绑定的实例进 bindingErrors（配套 bindings.set 补录）。幂等只读；⛔ 文件内容（大）。': 'Compile dependency closure of a .v entry (topological file list + top module). R152 binding authority: un-bound instances land in bindingErrors (use bindings.set to record). Idempotent read-only; no file contents (large).',
   '入口 .v（根相对或 fsPath）': 'Entry .v (root-relative or fsPath)',
   '实例层次树（与树同一把主人）': 'Instance hierarchy (same owner as the tree)',
-  'L4（P3）：entry（根相对 .v）为根、depth（帽 4）全展开成平表——用的就是**层次树的下钻主人**（hierInstancesOf/buildHierDefIndex 抽自 HierarchyTree，环守卫同一把 chain 尺）；line＝parseVerilogInstancesWithLines 首现行（同判据两形，一把尺）。树显示什么，agent 就问到什么。预算 500 颗＋回包 64KB 帽（truncated+total 如实）。幂等只读。': 'L4 (P3): entry (root-relative .v) as root, fully expanded into a flat table with depth (cap 4) — using the hierarchy tree\'s own drill-down owner (hierInstancesOf/buildHierDefIndex extracted from HierarchyTree, cycle guard on the same chain ruler); line = first current line of parseVerilogInstancesWithLines (same criteria, two shapes, one ruler). What the tree shows, the agent can ask. Budget 500 nodes + 64KB reply cap (truncated+total reported honestly). Idempotent read-only.',
+  'L4（P3）：entry（根相对 .v）为根、depth（帽 4）全展开成平表——用的就是**层次树的下钻主人**（hierInstancesOf/buildHierDefIndex 抽自 HierarchyTree，环守卫同一把 chain 尺）；T4 起实例级：instance＝实例名、module＝类型、line＝那颗例化自己的行（parseVerilogInstanceRows，旧形类型级首现行已退役）。树显示什么，agent 就问到什么。预算 500 颗＋回包 64KB 帽（truncated+total 如实）。幂等只读。': 'L4 (P3): entry (root-relative .v) as root, fully expanded into a flat table with depth (cap 4) — using the hierarchy tree\'s own drill-down owner (hierInstancesOf/buildHierDefIndex extracted from HierarchyTree, cycle guard on the same chain ruler); instance-level since T4: instance = the instance name, module = the instantiated type, line = the line of that instantiation (parseVerilogInstanceRows; the old type-level first-current-line has been retired). What the tree shows, the agent can ask. Budget 500 nodes + 64KB reply cap (truncated+total reported honestly). Idempotent read-only.',
   '根相对 .v 入口': 'Root-relative .v entry',
   '下钻深度（帽 4，缺省 4）': 'Drill depth (cap 4, default 4)',
   '写输出面板': 'Write output panel',
@@ -421,8 +423,8 @@ export const EN: Record<string, string> = {
 
   // ===== N2（2026-11-04）：res.searchProject 注册表元数据 =====
   '工程内全文搜索': 'Search Project',
-  '按字面量或正则搜全工程文本（caseSensitive/regex/wholeWord 三开关缺省关；查询帽 512 字符；命中 1000／含命中档 200／扫描档 20000／读 128MiB 四预算，truncatedReason 点名哪颗咬了；列＝1 起字符列。点开头档／node_modules 等排除目录／二进制／超 2MB 档不进射程）。幂等只读。':
-    'Search all project text by literal or regex (caseSensitive/regex/wholeWord flags default off; query capped at 512 chars; four budgets — 1000 matches / 200 files with matches / 20000 scanned files / 128MiB read — with truncatedReason naming the one that bit; columns are 1-based character columns. Dot-files, excluded dirs like node_modules, binaries and files over 2MB stay out of reach). Read-only, idempotent.',
+  '按字面量或正则搜全工程文本（caseSensitive/regex/wholeWord 三开关缺省关；查询帽 512 字符；命中 1000／含命中档 200／扫描档 20000／读 128MiB 四预算，truncatedReason 点名哪颗咬了；列＝1 起字符列。点开头档／node_modules 等排除目录／二进制／超 2MB 档不进射程；**凭据档〔.env/.npmrc/opencode.json/*.key/*.pem 族〕跳过不搜**——名单＝shared/credentialFiles.json）。幂等只读。':
+    'Search all project text by literal or regex (caseSensitive/regex/wholeWord flags default off; query capped at 512 chars; four budgets — 1000 matches / 200 files with matches / 20000 scanned files / 128MiB read — with truncatedReason naming the one that bit; columns are 1-based character columns. Dot-files, excluded dirs like node_modules, binaries and files over 2MB stay out of reach; **credential files (.env/.npmrc/opencode.json/*.key/*.pem family) are skipped** — roster = shared/credentialFiles.json). Read-only, idempotent.',
   '查询串（字面量或 regex 开的正则；⛔ 空串）': 'Query string (literal, or regex when the regex flag is on; empty is refused)',
   '大小写敏感（缺省 false）': 'Case sensitive (default false)',
   '按正则解（缺省 false＝字面量）': 'Interpret as regular expression (default false = literal)',

@@ -76,5 +76,6 @@
   "vv.config.verilogViz.mcp.allowOutsideProject": "Escape hatch for OUTSIDE-project reads/writes (2026-11-04, user decision). Inside the project the agent is NOT limited by MCP (default allow, no fence). Outside: ask = confirm every time, with \"Allow for this session\" (in-memory) / \"Always allow\" (writes this setting = auto) in the prompt; auto = regular outside actions run without asking, still audited (destructive rename/move/import still ask per shot); full = completely unrestricted outside (even disaster-level targets like drive roots / Windows / Program Files are NOT blocked), audit only. Legacy boolean values migrate: true = full, false/unset = ask. Whatever the tier: every outside shot shows a UI notice with the full path and is marked in the audit log.",
   "vv.config.verilogViz.mcp.allowOutsideProject.label0": "Ask every time (default)",
   "vv.config.verilogViz.mcp.allowOutsideProject.label1": "Auto-approve regular outside actions",
-  "vv.config.verilogViz.mcp.allowOutsideProject.label2": "Full access (unrestricted, audit only)"
+  "vv.config.verilogViz.mcp.allowOutsideProject.label2": "Full access (unrestricted, audit only)",
+  "vv.virtualWorkspaces": "Disabled in virtual workspaces (github.dev / vscode.dev): the extension needs a real Node.js runtime for the MCP named-pipe bridge and native file IO. It is not broken — run it in desktop VS Code, including SSH / WSL / Dev-Container remotes, where it executes in the remote extension host."
 }
