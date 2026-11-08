@@ -467,6 +467,19 @@ export function activate(context: vscode.ExtensionContext) {
     }
   }).catch(() => { /* 读档案失败＝无闸；闸 1/2 照办 */ });
 
+  // Workspace Trust 可见性（2026-11-08 用户拍板）：受限模式挂状态栏常驻牌——用户随时看得见
+  // 「为什么写/执行被拦」，点击直达「管理工作区信任」；受信任＝不挂（⛔ 常态噪音）。
+  // 授予后即时摘牌（工具闸本就逐枪现读 isTrusted＝授予即放行）；通知首拦那颗在 toolRegistry。
+  if (!vscode.workspace.isTrusted) {
+    const trustBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 90);
+    trustBar.text = t('$(shield) 受限模式');
+    trustBar.tooltip = t('当前工作区未受信任：写操作与执行已禁用（只读面照常）。点击管理工作区信任。');
+    trustBar.command = 'workbench.trust.manage';
+    trustBar.show();
+    context.subscriptions.push(trustBar);
+    context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => trustBar.dispose()));
+  }
+
   // M7 归一清扫（一次性、幂等）：盘上 `x.djs.djs` 裁尾 + 各层绑定表值归一写回（前缀键随迁）。
   // 后台跑不拦 activate；零改动不打扰（有改动才广播+轻报）——第二遍起必然静默。
   // Workspace Trust（2026-11-08）：受限模式**整颗跳过**——它会给敌工程写表（激活期未经同意的写）。

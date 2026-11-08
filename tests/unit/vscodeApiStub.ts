@@ -32,6 +32,7 @@ export class ThemeIcon {
   constructor(readonly id: string, public color?: unknown) { }
 }
 export const ViewColumn = { One: 1, Two: 2, Active: -1, Beside: -2 } as const;
+export const StatusBarAlignment = { Left: 1, Right: 2 } as const;
 export const ExtensionMode = { Production: 1, Development: 2, Test: 3 } as const;
 /** 与 vscode.TreeItemCollapsibleState 同值（类型面也合并：trees.ts 把它当类型标注用） */
 export const TreeItemCollapsibleState = { None: 0, Collapsed: 1, Expanded: 2 } as const;
@@ -387,6 +388,7 @@ export interface FakeMachine {
   panels: Array<PanelWithLedger>;
   infoMessages: string[];
   errorMessages: string[];
+  statusBarItems: Array<{ text: string; tooltip?: string; command?: string; shown: boolean }>;
   clipboard: string;
   commands: Map<string, (...a: any[]) => any>;
   serializerViewTypes: string[];
@@ -471,7 +473,7 @@ export interface FakeMachine {
 
 export const state: FakeMachine = {
   files: new Map(), dirs: new Set(), treeViews: [], workspace: {}, workspaceFolders: undefined, appRoot: '', panels: [],
-  infoMessages: [], errorMessages: [], clipboard: '', commands: new Map(),
+  infoMessages: [], errorMessages: [], clipboard: '', commands: new Map(), statusBarItems: [],
   serializerViewTypes: [], saveDialogResult: undefined, openDialogResult: undefined,
   treeProviders: {}, webviewViews: {}, watchers: [], diagnostics: new Map(), outputText: '',
   editors: [], openWithCalls: [], activeEditor: undefined, workspaceFolderListeners: [], activeEditorListeners: [],
@@ -488,6 +490,7 @@ export function resetMachine(patch: Partial<FakeMachine> = {}) {
   state.panels = [];
   state.infoMessages = [];
   state.errorMessages = [];
+  state.statusBarItems = [];
   state.clipboard = '';
   state.commands = new Map();
   state.serializerViewTypes = [];
@@ -577,6 +580,8 @@ export const workspace = {
   },
   /** 真宿主公开面（1.57+）：agent 信任闸读它；测试经 state.workspace.trusted 配置。 */
   get isTrusted() { return state.workspace.trusted !== false; },
+  /** 授权事件（生产＝信任授予后摘状态牌；工具闸逐枪现读 isTrusted 本即放行）：桩最小实现＝登记不可触发（要演授予直接改 state.workspace.trusted）。 */
+  onDidGrantWorkspaceTrust: (_fn: () => any): Disposable => ({ dispose: () => { /* 桩不触发 */ } }),
   /** 每一颗都回 Thenable；失败走 rejection 通道（⛔ 回 `{ error }` 那种假形状） */
   fs: {
     readFile: (u: Uri): ThenableLike<Uint8Array> => {
@@ -895,6 +900,17 @@ export const window = {
       : Promise.resolve(answer);
   },
   showInputBox: (_o?: any): Promise<string | undefined> => Promise.resolve(state.inputBoxResult),
+  /** Workspace Trust 可见性（2026-11-08）：状态栏项最小实现——属性直存、show/hide 记 shown、台账进 state.statusBarItems。 */
+  createStatusBarItem: (_alignment?: number, _priority?: number) => {
+    const item = {
+      text: '', tooltip: '' as string | undefined, command: '' as string | undefined, shown: false,
+      show() { this.shown = true; },
+      hide() { this.shown = false; },
+      dispose() { this.shown = false; state.statusBarItems = state.statusBarItems.filter((i) => i !== item); },
+    };
+    state.statusBarItems.push(item);
+    return item;
+  },
 };
 
 export const languages = {

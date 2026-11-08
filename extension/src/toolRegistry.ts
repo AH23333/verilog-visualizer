@@ -73,6 +73,8 @@ export interface ToolDef {
 
 const registry = new Map<string, ToolDef>();
 let pendingApprovals = 0;
+/** 受限模式首拦通知的每会话旗（2026-11-08）：true＝已亮过一次——⛔ 每枪一条（骚扰＝通知变噪音）。 */
+let untrustedNoticeShown = false;
 
 export function pendingApprovalCount(): number { return pendingApprovals; }
 
@@ -210,10 +212,19 @@ export async function executeTool(
   // .vscode/settings.json（逃生舱三档）在本闸后才有牙——授权/档位只作用于非 read 工具＝全被本闸拦死。
   if (!vscode.workspace.isTrusted
     && (ct.perm === 'file-write' || ct.perm === 'config-write' || id === 'sys.exec' || id === 'host.agentRun' || id === 'user.runTool')) {
+    // 可见性（2026-11-08 用户拍板）：首次被拦那一刻告诉**人**（每会话一次，⛔ 每枪一条＝骚扰）——
+    // agent 那条回话（message/hint）给它看，这条通知给用户看；带直达钮（管理工作区信任）。
+    if (!untrustedNoticeShown) {
+      untrustedNoticeShown = true;
+      void vscode.window.showInformationMessage(
+        t('当前工作区未受信任：写操作与执行已禁用（受限模式）。在 VS Code 里信任此工作区后重试。'),
+        t('管理工作区信任'),
+      ).then((pick) => { if (pick) void vscode.commands.executeCommand('workbench.trust.manage'); });
+    }
     return fail('BAD_REQUEST',
-      `[API_BAD_REQUEST] ${id}：工作区不受信任（受限模式）——写面与执行面已按「只读＋不执行」拦下（perm=${ct.perm}）`,
+      `[API_BAD_REQUEST] ${id}：当前工作区未受信任，写操作与执行已禁用（受限模式，perm=${ct.perm}）`,
       '受限模式拦截',
-      '解锁＝命令面板「工作区：管理工作区信任」把本工程标为受信任；只读面（res.*/graph.*/compile.closure/sys.* 诊断）照常');
+      '在 VS Code 里信任此工作区后重试——命令面板「工作区：管理工作区信任」（Workspaces: Manage Workspace Trust）；只读面（res.*/graph.*/compile.closure/sys.* 诊断）照常可用');
   }
   // 先判调用资格再校验实参，确保两壳交回相同的首拒码。
   if (!canSurface(id, caller.surface)) {

@@ -2345,6 +2345,10 @@ describe('R137 目录级显式绑定（`.verilogviz.json` 在盘可见、仿 set
     // ④ user.runTool 显式拦（read 皮执行心——vm 沙箱跑工程里来的脚本；⛔ 拿 perm=read 当放行票）
     await deny('user.runTool', { tool: 'user.evil' });
     await deny('user.installTool', { script: 'export function run(){return 1}', manifest: {} });
+    // ④+ 首拦通知每会话一次（可见性①：五枪被拦只亮一次——⛔ 每枪一条＝通知变噪音）
+    const notices = vscode.state.infoMessages.filter((m) => m.includes('未受信任'));
+    expect(notices.length, '五枪被拦只亮一次通知（⛔ 骚扰）').toBe(1);
+    expect(notices[0], '通知要说清怎么解').toContain('信任此工作区后重试');
     // ⑤ 只读面照开：res.listProject 走通（⛔ 把受限模式做成「全功能死亡」；mcp 面工具用 agent 身份）
     const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
     const list = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'res.listProject', {}) as { files: Array<{ name: string }> };
@@ -2361,6 +2365,27 @@ describe('R137 目录级显式绑定（`.verilogviz.json` 在盘可见、仿 set
     (vscode.state.workspace as { trusted?: boolean }).trusted = true;
     const ok = await executeTool(ctx(PROD) as never, CALLER_UI, 'fs.writeTextFile', { uri: 'ok.v', content: 'module ok; endmodule' });
     expect((ok as { bytes?: number }).bytes, '回受信任写面照走').toBeGreaterThan(0);
+  });
+
+  it('受限模式状态栏常驻牌（可见性②）：activate 即挂「受限模式」牌且点击直达管理工作区信任；受信任常态不挂（⛔ 常态噪音）', async () => {
+    // boot 助手内 resetMachine 会抹信任位——本格自举（与 boot 同序列，信任设在 reset 后 activate 前）
+    process.env.VV_MCP = 'off';
+    const ext = await import('../../extension/src/extension');
+    (await import('../../extension/src/apiAudit')).__resetAuditForTest();
+    vscode.resetMachine({ workspaceFolders: [{ uri: vscode.Uri.file('D:/t'), name: 't', index: 0 }] });
+    (vscode.state.workspace as { trusted?: boolean }).trusted = false;
+    ext.activate(ctx(PROD) as never);
+    await new Promise((r) => setTimeout(r, 0));
+    const bar = vscode.state.statusBarItems.find((b) => b.text.includes('受限模式'));
+    expect(bar, '受限模式 activate 要挂状态牌').toBeTruthy();
+    expect(bar!.shown, '牌要亮出来').toBe(true);
+    expect(bar!.command, '点击直达').toBe('workbench.trust.manage');
+    expect(String(bar!.tooltip), 'tooltip 要说清为什么').toContain('未受信任');
+  });
+
+  it('受信任常态＝activate 不挂状态牌（⛔ 常态噪音）', async () => {
+    await boot({ folders: ['D:/t2'] });
+    expect(vscode.state.statusBarItems.filter((b) => b.text.includes('受限模式')).length, '受信任不许挂牌').toBe(0);
   });
 
   it('审计臂②拒绝也进账：未登记（not-registered）与审批拒（denied）两格 verdict+note 齐，批准那格记 approved（⛔ auto）', async () => {

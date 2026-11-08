@@ -724,6 +724,9 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     const x = await line({ id: 142, tool: 'sys.exec', args: { command: 'echo hi' } });
     expect(x.ok).toBe(false);
     expect(x.code).toBe('BAD_REQUEST');
+    // ③+ 首拦通知每会话一次（MCP 面同达——三枪被拦只亮一次）
+    const notices = vscode.state.infoMessages.filter((m) => m.includes('未受信任'));
+    expect(notices.length, '三枪被拦只亮一次通知（⛔ 骚扰）').toBe(1);
     // ④ 只读照答（桥没死、读面活着）
     const p = await line({ id: 143, tool: 'sys.ping', args: {} });
     expect(p.ok, '受限模式只读面要活').toBe(true);
