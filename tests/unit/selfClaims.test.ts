@@ -46,7 +46,7 @@ const OWNERS: Record<string, () => number> = {
   contributesKeys: () => Object.keys(pkg.contributes.configuration.properties).length,
   // 桌面 MCP 桥在册表：源里**逐颗成形的条目**（行首缩进＋`DesktopTool {` 收尾，⛔ 数注释里提到的名字）减掉那颗 struct 定义本身
   desktopRegistry: () => (mcpProd.match(/^[ ]+DesktopTool \{$/gm) ?? []).length,
-  desktopRegistryAssert: () => Number(/assert_eq!\(tools\.len\(\), (\d+)/.exec(mcpSrc)?.[1] ?? -1),
+  desktopRegistryAssert: () => Number(/assert_eq!\(tools\.len\(\), (\d+)/.exec(read('src-tauri/src/mcpserver.test.rs'))?.[1] ?? -1),
   gateOrderRows: () => gateOrder.order.length,
   // R239／#168：门面那句「全量回归闸门几格」的主人＝`run-all.cjs` 里 `GATES` 那颗名册的引号名颗数。
   gateRoster: () => {

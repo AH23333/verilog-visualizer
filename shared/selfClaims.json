@@ -39,7 +39,7 @@
       "why": "产品账那颗 assert（改一张工具账必响）——现读 62→78：那颗 assert 自己的账写着 N4＝63（fs.appendTextFile）／N2＝64（res.searchProject）／§2.3 第一梯队＝65（graph.read）／P0-2 块A＝66（graph.cone）／块C＝67（graph.loops）／块B＝68（graph.paths）／P1-1a＝69（graph.drc）／P1-2a＝70（graph.hierarchy）／P1-2b＝71（graph.impact）／P1-3＝72（graph.timingShape）／P2-2＝73（graph.cdc）／#13 P3-a＝75（user.installTool/user.runTool——扩展壳先落 mcp 面直发，桌面跟进归梯队）／#13 P3-b＝78（user.listTools/rollbackTool/uninstallTool——管理面三颗同风 mcp 面直发）。名册里这颗的数只许由 contractTotal 现算，⛔ 手抄第二份"
     },
     {
-      "file": "src-tauri/src/mcpserver.rs",
+      "file": "src-tauri/src/mcpserver.test.rs",
       "anchor": "assert_eq!(tools.len(), 54,",
       "number": 54,
       "owner": "desktopRegistry",
@@ -171,7 +171,7 @@
       "reason": "序号＋动词现读"
     },
     {
-      "file": "src-tauri/src/mcpserver.rs",
+      "file": "src-tauri/src/mcpserver.test.rs",
       "anchor": "R201 第 10 颗 sys.selfCheck",
       "reason": "同一行里那颗 assert 已在 claims；这颗是序号注脚"
     },
@@ -311,12 +311,12 @@
       "reason": "那句讲的是折位判据的条件（同长数组要 >1 颗同框才分得出顺序），⛔ 某个名册的读数"
     },
     {
-      "file": "src-tauri/src/mcpserver.rs",
+      "file": "src-tauri/src/mcpserver.test.rs",
       "anchor": "TOO_LARGE 帽格（20001",
       "reason": "cargo 台架注释：20001＝那颗夹具造出来的 cells 颗数（夹具自己写的字面量），实测那句指台架那一跑的文案，⛔ 产品账的现值陈述"
     },
     {
-      "file": "src-tauri/src/mcpserver.rs",
+      "file": "src-tauri/src/mcpserver.test.rs",
       "anchor": "TOO_LARGE 帽格：20001",
       "reason": "同上一条的另一半（用例正文里同一颗夹具字面量）"
     },
@@ -324,6 +324,16 @@
       "file": "src-tauri/src/protocol.rs",
       "anchor": "两把尺并存",
       "reason": "那句说的是 lite 镜像与主解析器两把判据并存的结构决定（「P5 案底」＝案件编号写法），⛔ 现值读数"
+    },
+    {
+      "file": "extension/src/trees.ts",
+      "anchor": "闸只挂在**真·多根**（≥2 颗文件夹）",
+      "reason": "「≥2 颗」＝多根闸的挂接条件（设计常量——单文件夹照旧下钻是老形状），⛔ 哪个名册的现值读数（8bd289c 在途补登，扩展线复查）"
+    },
+    {
+      "file": "tests/unit/auditMacChain.test.ts",
+      "anchor": "AuditLine.mac 第 11 颗字段在册",
+      "reason": "「第 11 颗」＝字段序位注脚（mac 在字段名册里的座次），⛔ 现值读数"
     }
   ]
 }
