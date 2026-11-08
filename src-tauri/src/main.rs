@@ -655,7 +655,12 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         // 任务三：窗口尺寸/位置/最大化态持久化（档落 app_config_dir/.window-state.json，
         // 关窗落盘・建窗还原——1280×800 那份配置从此只是**首次启动**的默认脸）。
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        // ⛔ 还原面剔 VISIBLE：用户上次关窗时存的 visible:true 会 show() 顶翻 tauri.conf.json
+        // 的 visible:false（测试窗纪律 2026-11-08 第二令——可见性只能由配置说了算，生产
+        // 配置 visible:true 照显不受影响）。
+        .plugin(tauri_plugin_window_state::Builder::default()
+            .with_state_flags(tauri_plugin_window_state::StateFlags::all() & !tauri_plugin_window_state::StateFlags::VISIBLE)
+            .build())
         .manage(AppState {
             project_dir: Mutex::new(started_at.clone()),
             project_generation: AtomicU64::new(0),
