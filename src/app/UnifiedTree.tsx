@@ -85,6 +85,10 @@ interface UnifiedTreeProps {
   onPreviewFile?: (rel: string) => void;
   /** 改名成功回调（ExplorerOps 透传——已开的源码格/画布格随迁 retarget，R370 同款）。 */
   onSourceRenamed?: (from: string, to: string) => void;
+  /** 树内文件操作真落了盘（增/删/改/拖/贴）那一枪——状态栏颗数这类**树外读数**的刷新腿
+   *  （r369 [s1] 实证：R387 懒树换代把这颗腿弄丢了＝删完档状态栏照念旧数）。角色切换
+   *  （onChanged undefined 那支＝⛔ 动盘）不点这颗。 */
+  onFsChanged?: () => void;
   /** R421／批次⑫-A③：共享 react-dnd manager（IdeShell 从根 DndProvider 现取递入）。arborist 的
    *  TreeProvider 内建 DndProvider——不给 dndManager 它就自造 HTML5Backend 第二实例＝崩壳
    *  （why 全注见 IdeShell 那颗）。 */
@@ -101,7 +105,7 @@ interface UnifiedTreeProps {
   sectionId?: string;
 }
 
-export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSignal, projectRoot, dndManager, revealRequest, onOpenFile, onOpenDoc, onPreviewFile, onSourceRenamed, fileFilter, sectionName, sectionId }: UnifiedTreeProps) {
+export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSignal, projectRoot, dndManager, revealRequest, onOpenFile, onOpenDoc, onPreviewFile, onSourceRenamed, onFsChanged, fileFilter, sectionName, sectionId }: UnifiedTreeProps) {
   /** 目录缓存（''＝根）——ref＋版本计数：缓存突变走 cacheRef.current（同步可读，粘贴让位命名要
    *  现场查同层实名）＋bumpCache() 递增计数触发派生重算（⛔ setState 存 Map：突变要在事件链里
    *  同步可见，异步 setState 的旧值会让让位命名撞车）。 */
@@ -364,6 +368,7 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
         flash((copy ? t('有 {n} 颗没能复制：', { n: failures.length }) : t('有 {n} 颗没能移动：', { n: failures.length }))
           + failures.slice(0, 3).join('；') + (failures.length > 3 ? '…' : ''));
       }
+      if (dirs.size > 0) onFsChanged?.();   // 有真落定才点（零成功＝零落盘＝⛔ 空刷状态栏）
       invalidateDirs([...dirs]);
     })();
   };
@@ -395,7 +400,7 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
       const outcome = await copyOsFilesIntoProject(dir, files, (rel, content) => bridgeCreateFile(rel, content));
       const line = copyOutcomeLine(outcome, dir === '' ? t('工程根') : dir);
       if (line) flash(line);
-      if (outcome.copied.length > 0) invalidateDirs([dir]);
+      if (outcome.copied.length > 0) { onFsChanged?.(); invalidateDirs([dir]); }
     })();
   };
   /** 行右键：未选中的行先认选（VS Code 同款——右键即选中），多选集快照进菜单信封；stopPropagation
@@ -531,7 +536,7 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
       {/* 本节的文件操作组装器（kind 'u'：右键/空白菜单、新建/重命名/删除/复制剪切粘贴/部件角色——
           组装/发枪/错误脸都住 ExplorerOps，本组件只递触发信封与失效链——R369「主人持触发」分工）。
           onChanged 递目录提示（undefined＝无需失效——role 切换不动盘面清单）。 */}
-      <ExplorerOps kind="u" req={opReq} onRequestDone={() => setOpReq(null)} onChanged={(dirs) => invalidateDirs(dirs ?? [])}
+      <ExplorerOps kind="u" req={opReq} onRequestDone={() => setOpReq(null)} onChanged={(dirs) => { if (dirs) onFsChanged?.(); invalidateDirs(dirs ?? []); }}
         projectRoot={projectRoot} rels={[]} truncated={false} onSourceRenamed={onSourceRenamed} />
     </section>
   );

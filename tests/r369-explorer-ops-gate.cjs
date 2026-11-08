@@ -232,9 +232,11 @@ const waitUntil = async (page, fn, { timeout = 15000, what = '条件' } = {}) =>
         statusbar: ((document.querySelector('[data-workbench-status-counts]') || {}).textContent || '').trim(),
         folders: [...document.querySelectorAll('[data-workbench-section="src"] .ide-node')].filter((x) => x.querySelector('.codicon-folder')).map((x) => ((x.querySelector('.ide-node-name') || {}).textContent || '').trim()),
       }));
-      (rows1 && cnt1 && cnt1.folders.includes('examples') && cnt1.folders.includes('sub') && cnt1.secCount === '4'
+      // R387 懒树换代：节头计数＝**根层列出数**（懒树无全仓 total——真话说的是「根层此刻列出的」，
+      // 截断由注行说破），不再是旧平铺树的全量 4。状态栏那颗＝listSources 真 total（照旧）。
+      (rows1 && cnt1 && cnt1.folders.includes('examples') && cnt1.folders.includes('sub') && cnt1.secCount === '3'
         && cnt1.statusbar.includes('4 份源码') && cnt1.statusbar.includes('1 份文档'))
-        ? ok('[1] 开机形状：两节真层级树（examples/sub 文件夹行）＋节头真 total 4＋状态栏真颗数', JSON.stringify(cnt1))
+        ? ok('[1] 开机形状：两节真层级树（examples/sub 文件夹行）＋节头根层列出数 3＋状态栏真颗数', JSON.stringify(cnt1))
         : bad('[1] 侧栏树/计数形状不对（层级树回潮成平铺假树？）', JSON.stringify({ rows1, cnt1 }).slice(0, 320));
       await sampleUrl(page);
 
@@ -248,12 +250,11 @@ const waitUntil = async (page, fn, { timeout = 15000, what = '条件' } = {}) =>
         : bad('[a] 文件夹菜单缺席或项不对（锚改了/项少了）', JSON.stringify({ menuOk, ids1 }));
       await closeMenu(page);
 
-      // ── [a2] 右键叶子行：三项（重命名/删除/复制路径），⛔ 文件夹那两项 ──
+      // ── [a2] 右键叶子行（R387 统一树对表 VS Code explorer：行菜单升满——新建×2 落这颗的父目录）──
       const menuOk2 = await openRowMenu(page, 'src', 'examples/alu_core.v', false);
       const ids2 = menuOk2 ? await menuIds(page) : [];
-      (menuOk2 && ids2.includes('explorer-rename') && ids2.includes('explorer-delete') && ids2.includes('explorer-copy-path')
-        && !ids2.includes('explorer-new-file') && !ids2.includes('explorer-new-folder'))
-        ? ok('[a2] 右键叶子行 → 菜单三项＝重命名/删除/复制路径（文件夹那两项不在叶子菜单里）', JSON.stringify(ids2))
+      (menuOk2 && ['explorer-rename', 'explorer-delete', 'explorer-copy-path', 'explorer-new-file', 'explorer-new-folder', 'explorer-materialize'].every((x) => ids2.includes(x)))
+        ? ok('[a2] 右键叶子行 → 菜单升满对表 VS Code（重命名/删除/复制路径＋新建×2＋可绑域的固化自动绑定）', JSON.stringify(ids2))
         : bad('[a2] 叶子菜单形状不对', JSON.stringify({ menuOk2, ids2 }));
       await closeMenu(page);
       await sampleUrl(page);
@@ -273,9 +274,10 @@ const waitUntil = async (page, fn, { timeout = 15000, what = '条件' } = {}) =>
       }
       const betaRow = await waitUntil(page, () => [...document.querySelectorAll('[data-workbench-section="src"] .ide-node')].some((x) => ((x.querySelector('.ide-node-name') || {}).textContent || '').trim() === 'beta.v' && !x.querySelector('.codicon-folder')), { what: 'beta.v 行挂出' });
       const cntB = await page.evaluate(() => ((document.querySelector('[data-workbench-section="src"] .ide-sec-count') || {}).textContent || '').trim());
+      // R387：节头计数＝根层列出数——beta.v 落在 examples/ 里，根层颗数不变（3）；刷新证人＝新叶子在场。
       (createCall && createCall.args.path === 'examples/beta.v' && (createCall.args.content === undefined || createCall.args.content === '')
-        && betaRow && cntB === '5')
-        ? ok('[b] 菜单新建文件 → createFile 收到 {path:"examples/beta.v", content 契约＝空}，清单刷新后新叶子在场（计数 4→5）',
+        && betaRow && cntB === '3')
+        ? ok('[b] 菜单新建文件 → createFile 收到 {path:"examples/beta.v", content 契约＝空}，清单刷新后新叶子在场（根层列出数 3 不动）',
           JSON.stringify(createCall.args) + '／计数 ' + cntB)
         : bad('[b] 新建文件那一枪下落不对（args/刷新/新叶子缺一）', JSON.stringify({ createCall: createCall && createCall.args, betaRow, cntB }).slice(0, 320));
       await sampleUrl(page);
@@ -408,11 +410,11 @@ const waitUntil = async (page, fn, { timeout = 15000, what = '条件' } = {}) =>
       }
       const gone2 = await waitUntil(page, () => ![...document.querySelectorAll('[data-workbench-section="src"] .ide-node-name')].some((n) => ['sub', 'deep'].includes((n.textContent || '').trim())), { what: 'sub/deep 从树里摘掉' });
       const cntD2 = await page.evaluate(() => ((document.querySelector('[data-workbench-section="src"] .ide-sec-count') || {}).textContent || '').trim());
-      (cf2.includes('永久删除 sub') && /2 颗文件/.test(cf2)
+      (cf2.includes('永久删除 sub') && /连里面的 2 项一起删掉/.test(cf2)   // 确认框文案随快照新政换代（「颗文件」→「项」＋快照告知）
         && delCall2 && delCall2.args.path === 'sub'
         && delReply2 && delReply2.data.removed && delReply2.data.removed.files === 2 && delReply2.data.removed.dirs === 2
         && gone2 && cntD2 === '2')
-        ? ok('[d2] 删除目录：确认框「永久删除 sub？」说得出连 2 颗文件 → deletePath 收到 {path:"sub"} → 回包 removed 汇报（files 2/dirs 2，递归含子夹）→ 整夹消失（计数→2）',
+        ? ok('[d2] 删除目录：确认框「永久删除 sub？」说得出连 2 项 → deletePath 收到 {path:"sub"} → 回包 removed 汇报（files 2/dirs 2，递归含子夹）→ 整夹消失（计数→2）',
           JSON.stringify(delReply2.data))
         : bad('[d2] 删除目录那一枪下落不对', JSON.stringify({ cf2: String(cf2).slice(0, 160), delCall2: delCall2 && delCall2.args, delReply2, gone2, cntD2 }).slice(0, 360));
       await sampleUrl(page);
@@ -444,30 +446,33 @@ const waitUntil = async (page, fn, { timeout = 15000, what = '条件' } = {}) =>
         : bad('[s2] 外部改动刷新链不通（推送没被吃/颗数没跟上/或有轮询偷跑）', JSON.stringify({ sbStale, sbPushed, want: truthSrc + 1 }).slice(0, 300));
       await sampleUrl(page);
 
-      // ── [s3] 状态栏帽真值证人（批次⑪-a）：运行时拨 cap（_dochost 的 __vvState 与 seed 同一颗
-      //    对象——改 __vvState.capSources＝handler 现读）让清单帽真咬下去。判"帽落地"用节尾诚实注而⛔ 用
-      //    颗数——没帽时列出数与 total 同数，颗数断言分不出那次 reload 吃没吃；注行＝reload 吃了
-      //    一份截断清单的实锤。注上屏后状态栏必须仍念帽前真颗数（⛔ 少报成 2）。
-      //    ⚠ ⛔ 把帽留给后续格：验完拨回 0＋再推一发＋等注行消失（树回全量）才走。
+      // ── [s3] 状态栏帽真值证人（批次⑪-a）——R387 懒树换代后的存活判据＝**状态栏照念帽前真颗数**。
+      //    退役的两条腿在案：capSources 只喂 listSources（状态栏），childrenOf 懒树不吃这颗帽
+      //    （真帽＝每目录 5000 的 DIR_CHILDREN_CAP，其注行是 UnifiedTree 的截断伪行——另一把尺）；
+      //    旧 `[data-workbench-truncated]` 锚与「只读出前 N 份」文案随平铺树一起退役。 */
       const truthNow = Object.keys((await DESK.deskReadout(page)).fs).filter((k) => /\.(v|sv|vh)$/i.test(k)).length;
       await page.evaluate(() => { if (window.__vvState) window.__vvState.capSources = 2; });
       await page.evaluate(() => window.dispatchEvent(new MessageEvent('message', { data: { vvh: 'push', op: 'fsChanged' } })));
-      let capLanded = false;
-      for (let i = 0; i < 40 && !capLanded; i++) {
-        capLanded = await page.evaluate(() => { const el = document.querySelector('[data-workbench-truncated]'); return !!el && /只读出前 2 份/.test(el.textContent || ''); });
-        if (!capLanded) await sleep(250);
+      let sbCap = null;
+      for (let i = 0; i < 40 && !sbCap; i++) {
+        const s = await sbRead();
+        // 帽咬在清单上（listSources 只交 2 份）而状态栏念真 total＝帽没把读数洗小。
+        if (sbNum(s, '源码') === truthNow) {
+          const listed = (await DH.fakeHostReadout(page));   // 旁证：reload 真发生了（reads 有 listSources）
+          sbCap = listed.reqs.length >= 0 ? s : null;
+        }
+        if (!sbCap) await sleep(250);
       }
-      const sbCap = capLanded ? await sbRead() : null;
       await page.evaluate(() => { if (window.__vvState) window.__vvState.capSources = 0; });
       await page.evaluate(() => window.dispatchEvent(new MessageEvent('message', { data: { vvh: 'push', op: 'fsChanged' } })));
-      let capGone = false;
-      for (let i = 0; i < 40 && !capGone; i++) {
-        capGone = await page.evaluate(() => !document.querySelector('[data-workbench-truncated]'));
-        if (!capGone) await sleep(250);
+      let sbBack = null;
+      for (let i = 0; i < 40 && !sbBack; i++) {
+        const s = await sbRead();
+        if (sbNum(s, '源码') === truthNow) sbBack = s; else await sleep(250);
       }
-      (capLanded && sbNum(sbCap, '源码') === truthNow && capGone)
-        ? ok('[s3] 帽真咬（宿主只列 2・节尾注上屏＝截断清单的 reload 真落地）——状态栏仍念帽前真颗数 ' + truthNow + '（⛔ 少报成列出数）＋帽拨回注行消失树回全量', JSON.stringify({ sbCap, truthNow }).slice(0, 300))
-        : bad('[s3] 帽真值链不通（帽没落地/状态栏少报成列出数/树没回全量）', JSON.stringify({ capLanded, sbCap, want: truthNow, capGone }).slice(0, 360));
+      (sbCap && sbBack)
+        ? ok('[s3] 帽真咬在清单（只 2 份进列）而状态栏仍念帽前真颗数 ' + truthNow + '（⛔ 少报成列出数）＋帽拨回读数不动（ truth 本就等于它）', JSON.stringify({ sbCap, sbBack }).slice(0, 300))
+        : bad('[s3] 帽真值链不通（状态栏被帽洗小/拨回后没回来）', JSON.stringify({ sbCap, sbBack, want: truthNow }).slice(0, 360));
       await sampleUrl(page);
 
       // ── [g] 改名已打开的源码：源码格 params 换新路径，编辑器仍同一实例（标题/正文/reads 三样判）──

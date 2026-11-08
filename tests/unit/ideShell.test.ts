@@ -725,7 +725,7 @@ describe('R369／#202：⑨ explorer 文件操作（树行右键菜单・新建/
     expect(uCode, '失效链主人（目录前缀摘除——段界对齐 sub ⛔ 咬 subx）').toContain('const invalidateDirs = useCallback((dirs: string[]) => {');
     expect(uCode, '已载层重取（可见目录保持可见——⛔ 只重取根＝开着的目录被清成空白）').toContain('for (const k of had) if (k !== \'\') fetchDir(k, true);');
     expect(uCode, '前缀摘除（段界对齐）').toContain("k.startsWith(pfx)");
-    expect(uCode, 'ExplorerOps onChanged＝失效链汇点（文件操作/拖拽同落一颗）').toContain('onChanged={(dirs) => invalidateDirs(dirs ?? [])}');
+    expect(uCode, 'ExplorerOps onChanged＝失效链汇点（文件操作/拖拽同落一颗）').toContain('onChanged={(dirs) => { if (dirs) onFsChanged?.(); invalidateDirs(dirs ?? []); }}');
     // remount 回全收但缓存不动（重挂不重拉——treeEpoch 换代不引爆 fetchDir 风暴）。
     expect(uCode, 'remount 计数进 Tree key（缓存活在 Tree 外——重挂不重拉）').toContain('key={treeEpoch}');
     // 台账族负钉（旧 IdeShell 台账三件套回潮即红）。
