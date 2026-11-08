@@ -3469,12 +3469,22 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     } });
     const { executeTool } = await import('../../extension/src/toolRegistry');
     const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    // RT-08⑤ 封签迁移隔离：首枪审计读触发存量补签＋audit.seal 账行落缓冲（迁移本体有 auditMacChain 专格）——
+    // 本格判的是「date 归一」不是迁移：先打一枪催迁移再清场（标记档已落⇒不再重迁，⛔ 拿迁移账行当证人）。
+    await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.readAudit', { date: day });
+    (await import('../../extension/src/apiAudit')).__resetAuditForTest();
     const hyphen = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.readAudit', { date: day }) as any;
     expect(hyphen.exists).toBe(true);
     expect(hyphen.lines.length).toBe(2);
     // 成对判据（⛔ 只判"归一后读得到"）：两种写法必须交回**同一份**读数
     const bare = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.readAudit', { date: day.replace(/-/g, '') }) as any;
-    expect(bare).toEqual(hyphen);
+    // 缓冲合并（2026-11-08）后：两次连读之间第一枪自己的审计行也进第二枪的结果（时间敏感＝
+    // 桌面同步落盘旧来同形）。成对判的是「日归一」⇒ 剥掉两枪间自产的 sys.readAudit 行再比。
+    const stripSelf = (r: any) => {
+      const lines = (r.lines as any[]).filter((l) => l.ref !== 'sys.readAudit');
+      return { ...r, total: lines.length, lines };
+    };
+    expect(stripSelf(bare)).toEqual(stripSelf(hyphen));
   });
 
   it('X18 两半接得上：collectLegacyItems 交出去的身份，宿主按**同一颗 key** 连到落盘名（⛔ 只判两半各自绿）', async () => {

@@ -1127,3 +1127,38 @@ apiAudit.ts 副本口＋本台账**——接线与判据（E22/E15 重校准/ext
 HEAD 打红）。E22 的两枚 setTimeout(0) 稳定钉已就位（审计行是 void 异步落——await vvReady 后才
 push，flush 前给一拍⛔ 拿竞态当判据）。
 
+
+## §三十九 RT-08⑤ 落地三连账（2026-11-08 续：一虫已被自收、一组隔离、一枚裁决移交）
+
+**① stripMacFromLine off-by-one（前端线已自收，本侧留证据链）**：E15/E22 复跑首红时探针实锤——
+`auditMac.stripMacFromLine` 中键族（`,"mac":"<16hex>",`）把**尾随逗号一起吃进删除段**，余文
+`"configHash":"h""ms":1` 缺逗号 ⇒ 重算 mac 恒不等 ⇒ **封档后全档判 bad**（验签面自我否定，
+RT-08⑤ 命门虫；独立 HMAC 探针两式对不上为证）。桌面 `audit.rs::verify_day` **无此面**（parse 后
+`o.remove("mac")` 从对象重算 canonical，serde 保数字形——不走文本抠除）。归属＝前端线在途档
+（auditMac.ts untracked、其自家 auditMacChain 当时 5/8 红）⇒ 按车道纪律只出证据不越域。
+他们 09:50 自收（文件连改三拍），探针复验 canonical 逐字节一致、mac 对得上，auditMacChain 8/8 绿。
+
+**② 封签迁移的判据隔离组（本侧债，已落）**：RT-08⑤ 后「首枪审计读/写」触发存量补签＋
+`audit.seal` 账行落缓冲——凡 seed 无签日档又数行数的格全被这行染红（与判的口径无关）。
+隔离法三格同式：**先催迁移（readAuditDayVerified 或一发空 readAudit）再 `__resetAuditForTest()`**
+——标记档已落⇒本轮 sealMarkerOk 短路不再重迁，缓冲清场，判的本体才上手术台。落点：
+mcpBridge E15（行数闸）／E22（缓冲合并）／extensionHost X17（date 归一成对格，stripSelf 仍留
+剥两枪间自产的 sys.readAudit 行）。E14/E16 天然免疫（recent 按 ref 聚合，seal 行 ref=audit.seal
+被滤出射程）；argsDigest／twoShell 两族不 seed 无签档⇒零迁移行（doFlush 自签新行，无存量可迁）。
+
+**③ 裁决移交（前端线，⛔ 越域改）——`ensureSealed` 缺未开户闸**：doFlush 的迁移先行**在
+vvReady 判之前**，未开户工程（无 .vv/）里一次 auditFlush／sys.readAudit 就落 `.vv/audit-seal.json`
+＝「未开户＝通道静默」（apiAudit 文件头铁律）破。证据＝extensionHost `审计臂①-a` 红
+（`k.includes('/.vv/')` 期望 false 实得 true；根不在 .vv/audit/ 而在 .vv/audit-seal.json 这颗
+标记本身）。修法一指：`ensureSealed` 在封前 `if (!await vvReady(context)) return;`（读面
+readAuditDayVerified 同路同愈）。桌面侧**无此概念**（audit.rs 文件头在案：桌面无「未开户」档，
+log_digest 每行自建目录）⇒ 扩展壳特有臂，⛔ 两壳分岔问题。补签/标记两壳对账钉不受影响。
+
+**待命清单（随 ③ 变绿即提交，一件）**：toolsDomain.ts 接线（readAuditDayVerified＋缓冲合并）
+＋E15/E22/X17 三格隔离校准——当前 mcpBridge 74/74 绿、auditMacChain 8/8 绿、extensionHost
+277/278（仅 ③ 红）。③ 一绿全绿。
+
+> **§三十九 补记（10:15）**：接线由 ff1d34b **代交**（前端线 RT-08⑤ 正式落地批，含 toolsDomain.ts
+> 合并接线＋auditMac.ts＋auditMacChain 8/8 绿）——待命清单就此消解。本侧随交＝判据校准组
+> （E15/E22/X17 三格迁移隔离）＋本台账。**③ 未开户静默仍开**：ff1d34b 未含 vvReady 闸
+> （extensionHost 审计臂①-a 续红 277/278），裁决原文如上，归前端线。

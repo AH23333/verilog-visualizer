@@ -622,16 +622,26 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(recent[1]?.traceId, '按号查账那颗针').toBe('e14aa002');
   });
   it('E15 readAudit 行数闸行为（①-e 常数钉的行为半·边界行为差真修）：缺省 50／帽 200／0 夹到 1／负数与小数⇒缺省 50（对齐桌面 as_u64 收编域）＋留尾不留头', async () => {
-    const { auditDay } = await import('../../extension/src/apiAudit');
+    const { auditDay, readAuditDayVerified, __resetAuditForTest } = await import('../../extension/src/apiAudit');
     const rows = Array.from({ length: 250 }, (_, i) => JSON.stringify({ ts: 'x', traceId: `e15${String(i).padStart(3, '0')}`, tool: null, ref: 'sys.ping', subject: 'a', channel: 'mcp', verdict: 'auto', ms: 1, argsDigest: '', configHash: 'h' }));
     vscode.seedText(`D:/p/.vv/audit/trace-${auditDay()}.jsonl`, rows.join('\n') + '\n');
+    // RT-08⑤ 封签迁移隔离：首枪审计读触发存量补签＋audit.seal 账行落缓冲（迁移本体有 auditMacChain 专格）——
+    // 本格判的是行数闸口径不是迁移：先催迁移发生再清场；标记档已落⇒本轮不再重迁（sealMarkerOk 短路）。
+    await readAuditDayVerified(ctx() as any, auditDay());
+    __resetAuditForTest();
     const d = await line({ id: 88, tool: 'sys.readAudit', args: {} });
     expect(d.result?.lines, '缺省没按 50 送').toHaveLength(50);
     expect(d.result?.total, 'total＝整档行数（⛔ 把尾 N 行读成全天）').toBe(250);
     expect((d.result?.lines as Array<Record<string, unknown>>)[0]?.traceId, '留尾：缺省 50 的头＝第 200 行').toBe('e15200');
+    await new Promise((r) => setTimeout(r, 0));   // 让 88 那枪自己的审计行落进缓冲（fire-and-forget 的 await vvReady 有一拍）
     const cap = await line({ id: 89, tool: 'sys.readAudit', args: { limit: 99999 } });
+    // 2026-11-08 缓冲合并（E22 族）：88 那枪自己的审计行还在缓冲 ⇒ 合并后 total 比档行多一、
+    // 尾部最新行＝上一枪（88）的缓冲行（ truthful「最新」）；档行尾部 e15249 退居次尾。
     expect(cap.result?.lines, 'limit 超帽没被夹到 200＝帽形同虚设').toHaveLength(200);
-    expect((cap.result?.lines as Array<Record<string, unknown>>).at(-1)?.traceId, '帽从头部裁＝尾部是最新那行').toBe('e15249');
+    expect(cap.result?.total, 'total＝档行 250＋88 的缓冲行（合并口径）').toBe(251);
+    const capLines = cap.result?.lines as Array<Record<string, unknown>>;
+    expect(capLines.at(-1)?.ref, '尾部最新＝上一枪自己的调用行（缓冲合并后 truthful 的「最新」）').toBe('sys.readAudit');
+    expect(capLines.at(-2)?.traceId, '档行尾部＝e15249（缓冲合并没把档行裁错）').toBe('e15249');
     const one = await line({ id: 90, tool: 'sys.readAudit', args: { limit: 0 } });
     expect(one.result?.lines, 'limit 0 夹到 1（⛔ 交 0 行假装没账）').toHaveLength(1);
     // 边界行为差真修（2026-11-07）：桌面 as_u64 对负数/小数交 None⇒缺省 50；旧形扩展壳夹成 1/2 行＝同一枪两壳两种行数
@@ -649,6 +659,33 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     const r = await line({ id: 93, tool: 'sys.describeTool', args: { tool: 'fs.delete' } });
     expect(r.ok, `describeTool 没走通：${JSON.stringify(r).slice(0, 200)}`).toBe(true);
     expect((r.result?.recent ?? []) as unknown[], '召回窗退回 50＝5 颗目标行全在窗外（尾 50 全是别家）＝一颗都召不回').toHaveLength(5);
+  });
+  it('E22 缓冲合并（2026-11-08 真修）：还在缓冲的行要进「最近」视图——旧形只读档＝刚打完一枪读账看不到自己那枪（「调用没留账」假信号）', async () => {
+    const { auditDay, flushAudit, readAuditDayVerified, __resetAuditForTest } = await import('../../extension/src/apiAudit');
+    // ① 档上先有两行（昨日形状的老行）；再打两枪工具（它们的审计行还在缓冲没落盘）
+    const old = (i: number) => JSON.stringify({ ts: 'x', traceId: `e22old${i}`, tool: null, ref: 'sys.ping', subject: 'a', channel: 'mcp', verdict: 'auto', ms: 1, argsDigest: '', configHash: 'h' });
+    vscode.seedText(`D:/p/.vv/audit/trace-${auditDay()}.jsonl`, [old(0), old(1)].join('\n') + '\n');
+    // RT-08⑤ 封签迁移隔离（同 E15）：先催迁移再清场——本格判的是缓冲合并口径，⛔ 拿迁移的账行当证人。
+    await readAuditDayVerified(ctx() as any, auditDay());
+    __resetAuditForTest();
+    await line({ id: 1, tool: 'sys.ping', args: {} });
+    await line({ id: 2, tool: 'sys.listTools', args: {} });
+    await new Promise((r) => setTimeout(r, 0));   // 审计行是 void 异步落（await vvReady 后才 push）——给一拍让它落进缓冲，⛔ 拿竞态当判据
+    const r = await line({ id: 3, tool: 'sys.readAudit', args: { limit: 10 } });
+    expect(r.ok, `readAudit 没走通：${JSON.stringify(r).slice(0, 160)}`).toBe(true);
+    const refs1 = (r.result?.lines as Array<Record<string, unknown>>).map((l) => l.ref);
+    expect(r.result?.total, 'total＝档 2 行＋缓冲里的 ping/listTools/readAudit 自己之外的前两枪（合并口径）').toBe(2 + 2);
+    expect(refs1.slice(-2), '缓冲行（ping/listTools）要在「最近」尾部（旧形这里只有档行 e22old1）').toEqual(['sys.ping', 'sys.listTools']);
+    // ② 催落盘后再读：内容不变（⛔ 双算），尾部行从「缓冲」变「档行」总数不动
+    await new Promise((r) => setTimeout(r, 0));   // 先让 r 自己那枪的审计行落进缓冲（否则 flush 把它漏到缓冲里＝读数随竞态漂）
+    await flushAudit(ctx() as never);
+    const r2 = await line({ id: 4, tool: 'sys.readAudit', args: { limit: 10 } });
+    expect(r2.result?.total, 'total＝档 5 行（2 老档＋flush 落的 ping/listTools/readAudit 三枪）＋缓冲 0——flush 后双算成 7 就是病').toBe(5);
+    expect((r2.result?.lines as Array<Record<string, unknown>>).map((l) => l.ref).slice(-3)).toEqual(['sys.ping', 'sys.listTools', 'sys.readAudit']);
+    // ③ 换日查询⛔ 混入缓冲行（缓冲的去处是今日档）
+    const y = await line({ id: 5, tool: 'sys.readAudit', args: { date: '2020-01-01' } });
+    expect(y.result?.total, '换日查询混进缓冲行＝把今天的账读到昨天').toBe(0);
+    expect(y.result?.exists).toBe(false);
   });
   it('E17 createFolder 段级 trim 行为（⫦桌面整串 trim＝台账移交第 7 件）：name「 a / b 」⇒扩展壳落 a/b（段空白裁掉）；桌面 sanitize_single_name 只整串 trim⇒落「a / b」——同一实参两壳两棵树（尾空格目录在 Windows 是脏物）', async () => {
     const r = await line({ id: 94, tool: 'fs.createFolder', args: { dir: 'D:/p', name: ' a / b ' } });
