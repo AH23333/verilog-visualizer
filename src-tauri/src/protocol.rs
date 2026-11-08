@@ -5599,13 +5599,6 @@ fn strip_verilog_ext_of(name: &str) -> String {
     if VERILOG_EXT.contains(&e.as_str()) { name[..name.len() - e.len() - 1].to_string() } else { name.to_string() }
 }
 
-/// `.v` 支的依赖闭包实例扫描：「闭包里出现过哪些实例名＋顶层名」——
-/// 2026-11-04 起＝`closure_job` 的薄壳（同一颗引擎⛔ 两份 BFS；物化⛔ 消费 bindingErrors/files，壳丢弃它们）。
-fn closure_instances(root: &Path, entry: &str) -> (Vec<String>, String) {
-    let job = closure_job(root, entry);
-    (job.inst_names, job.top_module)
-}
-
 /// `shared/compileClosure.buildClosure` 的全量桌面镜像（2026-11-04 §2.3 第一梯队，`compile.closure` 的实体）。
 /// 语义正本跟着那颗引擎走（R152 绑定即权威／R145 前缀键两形／合成体递归／环守卫 seen+synthSeen 小写集）；
 /// 桌面⛔ 消费的两维：bindingAnchors（诊断行号）与 bindingRefs（自动重编译射程）——契约 returns 没它们。
@@ -5822,6 +5815,10 @@ pub(crate) fn materialize_bindings_at(root: &Path, push: &dyn Fn(&str), args: Va
     let recorded = bindings_chain(root, &doc_rel);
     let mut done: Vec<String> = Vec::new();
     let mut diffs: Vec<String> = Vec::new();   // 裁断 2026-11-08：每条固化各一颗 diff，收尾合一一颗明细行
+    // 悬空绑定（红队指认 2026-11-08）：记录里有、盘上查无（或目标里没有那颗模块）⇒ 点名上交——
+    // 旧形回 `ok:true done:[]`＝假闭环（看着成功其实什么都没做，悬空绑一个字没提）。在场才带＝
+    // ⛔ 动回包形状（dangling 缺席＝零悬空，与「detail 在场才带」同规）。
+    let mut dangling: Vec<String> = Vec::new();
     if ext_of(&doc_rel) == "djs" {
         let json_text = fs::read_to_string(root.join(&doc_rel))
             .map_err(|e| errf("NOT_FOUND", format!("文档读不到：{doc_rel}（{e}）")))?;
@@ -5829,7 +5826,17 @@ pub(crate) fn materialize_bindings_at(root: &Path, push: &dyn Fn(&str), args: Va
             .map_err(|e| errf("HANDLER_ERROR", format!("文档不是合法电路 json：{doc_rel}（{e}）")))?;
         let roster = sandbox_roster(root);
         for n in djs_celltypes(&doc) {
-            if recorded.contains_key(n.as_str()) || recorded.contains_key(format!("{doc_rel}{KEY_SEP}{n}").as_str()) { continue; }
+            if recorded.contains_key(n.as_str()) || recorded.contains_key(format!("{doc_rel}{KEY_SEP}{n}").as_str()) {
+                // 已录入的：盘上查无 ⇒ 悬空点名
+                let target = recorded.get(n.as_str()).or_else(|| recorded.get(&format!("{doc_rel}{KEY_SEP}{n}")));
+                if let Some(t) = target {
+                    let t = str_of(t);
+                    if !root.join(&t).exists() {
+                        dangling.push(format!("{n}（记录 → {t}）：盘上查无这颗档"));
+                    }
+                }
+                continue;
+            }
             let hit = if !dir.is_empty() && roster.contains(&format!("{dir}/{n}.djs")) {
                 format!("{dir}/{n}.djs")
             } else if roster.contains(&format!("{n}.djs")) {
@@ -5839,7 +5846,13 @@ pub(crate) fn materialize_bindings_at(root: &Path, push: &dyn Fn(&str), args: Va
             done.push(format!("{n} → {}", hit.rsplit('/').next().unwrap_or(&hit)));
         }
     } else {
-        let (mut inst, top_module) = closure_instances(root, &doc_rel);
+        let job = closure_job(root, &doc_rel);   // 顺带收它的悬空判（UNRESOLVED_RECORD 族＝同一份引擎判据）
+        let mut inst = job.inst_names;
+        let top_module = job.top_module;
+        dangling = job.binding_errors.iter()
+            .filter(|e| e.starts_with("[BINDING_UNRESOLVED_RECORD]"))
+            .cloned()
+            .collect();
         inst.retain(|i| *i != top_module);                       // 顶层名⛔ 当实例固化
         let defs = scan_defs(root);
         for n in &inst {
@@ -5854,7 +5867,11 @@ pub(crate) fn materialize_bindings_at(root: &Path, push: &dyn Fn(&str), args: Va
         log_bindings_diff(root, "bindings.materialize", who, Some(diffs.join("；")));
         push("bindingsChanged");
     }
-    Ok(json!({ "done": done }))
+    let mut out = json!({ "done": done });
+    if !dangling.is_empty() {
+        out["dangling"] = json!(dangling);
+    }
+    Ok(out)
 }
 
 /// mcp 线（`bindings.materialize`）＝这颗薄壳包住 `_at` 本体（与 set_doc_bindings 同一模式，零行为差）：
@@ -11472,6 +11489,39 @@ mod materialize_tests {
         assert_eq!(table["bindings"].as_object().unwrap().len(), 1, "只落这一条");
         assert_eq!(pushes.into_inner(), ["bindingsChanged".to_string()], "有固化 ⇒ 广播一次");
         let _ = fs::remove_dir_all(&root);
+    }
+
+    /// 悬空绑定（红队 2026-11-08 指认）：记录里有、盘上查无 ⇒ `dangling` 点名上交（⛔ 回
+    /// `ok:true done:[]` 装没事＝假闭环）。两案：.djs 直查盘上在不在；.v 走闭包引擎的
+    /// UNRESOLVED_RECORD 判（同一份尺⛔ 两套）。零悬空 ⇒ 键缺席（在场才带，⛔ 动回包形状）。
+    #[test]
+    fn materialize_names_dangling_bindings_instead_of_faking_a_clean_sweep() {
+        // .djs 支：Ghost 录了但盘上没那颗档
+        let root = temp_root("dangling");
+        let doc = json!({ "cells": [
+            { "id": "s1", "type": "Subcircuit", "celltype": "Ghost" },
+            { "id": "g1", "type": "And" },
+        ]});
+        fs::write(root.join("canvas.djs"), serde_json::to_string(&doc).unwrap()).unwrap();
+        fs::write(root.join(META_FILE), r#"{"bindings":{"Ghost":"missing.djs"}}"#).unwrap();
+        let out = materialize_bindings_at(&root, &|_| {}, json!({ "doc": "canvas.djs" }), (crate::gates::SUBJECT_DESKTOP, "ui")).unwrap();
+        assert_eq!(out["done"], json!([]), "没什么好固化的");
+        let d = out["dangling"].as_array().expect("悬空点名要在");
+        assert!(d.iter().any(|x| x.as_str().unwrap_or("").contains("Ghost") && x.as_str().unwrap_or("").contains("missing.djs")),
+            "悬空那颗被点名: {d:?}");
+        // .v 支：绑定指到盘上没有的 .v＝闭包引擎的 UNRESOLVED_RECORD 照进 dangling
+        let root2 = temp_root("dangling-v");
+        fs::write(root2.join("top.v"), "module top();\n  Sub1 u1 ();\nendmodule\n").unwrap();
+        fs::write(root2.join(META_FILE), r#"{"bindings":{"top.v::Sub1":"gone.v"}}"#).unwrap();
+        let out2 = materialize_bindings_at(&root2, &|_| {}, json!({ "doc": "top.v" }), (crate::gates::SUBJECT_DESKTOP, "ui")).unwrap();
+        assert_eq!(out2["done"], json!([]));
+        let d2 = out2["dangling"].as_array().expect(".v 支同带");
+        assert!(d2.iter().any(|x| x.as_str().unwrap_or("").contains("BINDING_UNRESOLVED_RECORD") && x.as_str().unwrap_or("").contains("Sub1")),
+            "闭包引擎那句悬空要透出来: {d2:?}");
+        // 正件对照：全绑好 ⇒ dangling 键缺席（在场才带）
+        assert!(out2.get("done").is_some());
+        let _ = fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&root2);
     }
 
     /// `.v` 支：闭包沿已录入绑定下钻收嵌套实例、defs 解析、⛔ 顶已录入那条、BFS 序。
