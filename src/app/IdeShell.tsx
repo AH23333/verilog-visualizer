@@ -2809,8 +2809,9 @@ export default function IdeShell() {
           <div className="ide-editor-main" ref={editorHostRef} tabIndex={-1}>
             {/* B8a：tabIndex=-1＝F6 环兜底落点（无 Monaco/tab 可聚焦时容器本体接——⛔ 焦点掉进虚空；
                 -1＝只程序聚焦，不进 Tab 序）。 */}
-            <DockviewReact className="dockview-theme-vs" components={components} onReady={onReady}
-              pinnedTabs={{ enabled: true }} />
+            {/* pinnedTabs 探针（回归批 2026-11-08）：community 版 dockview 无 PinnedTabs module，
+                开 pinnedTabs.enabled＝console 报错＋tab 渲染坏（r164 [2a]/[7b]/[26] 全红实证）——摘掉探因。 */}
+            <DockviewReact className="dockview-theme-vs" components={components} onReady={onReady} />
             {/* B5b：空编辑区引导层（VS Code watermark 形——全关后不白茫茫；四颗按钮全真接 ctx 主人，
                 ⛔ 装饰文字）。显隐真源＝api.panels.length（onDidLayoutChange→auxTick 强制重渲染
                 带它走——⛔ 第二颗 state）。 */}
