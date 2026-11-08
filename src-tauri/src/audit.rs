@@ -49,10 +49,27 @@ fn open_guarded_append(path: &Path) -> std::io::Result<fs::File> {
     OpenOptions::new().create(true).append(true).open(path)
 }
 
-/// 生产持柄表（(root, day) → （活档， 链尾 mac））。⛔ cfg(test)——测试里持柄＝测试根清不掉。
+/// 生产持柄表（(root, day) → （活档， 链尾 mac, 我们已写到的档长））。⛔ cfg(test)——测试里持柄＝测试根清不掉。
 #[cfg(not(test))]
-static LIVE: Mutex<std::collections::BTreeMap<(std::path::PathBuf, String), (fs::File, String)>> =
+static LIVE: Mutex<std::collections::BTreeMap<(std::path::PathBuf, String), (fs::File, String, u64)>> =
     Mutex::new(std::collections::BTreeMap::new());
+
+/* ── 两进程/两壳共写同一颗日档的互踩面（KNOWN_ISSUES 二-7，2026-11-08 判）────────────────────
+ * 旧形：prev 只在开柄那一拍 seed——本会话期间别的进程（另一具桌面壳／扩展壳宿主）续了行，
+ * 我们拿缓存 prev 硬签 ⇒ 那一行起链断＝读侧**假 bad 风暴**（账没坏，读数撒谎说坏了）。
+ * 裁决＝档长对账：档长还停在我们写到的那一拍 ⇒ 链尾就是我们手里的（快路，零 IO）；长过了 ⇒
+ * 别人续过——尾行 mac 现读现认。残余在案：我们读尾与落笔之间的发丝窗仍可能撞出**一颗** bad 行
+ * （append-only 模型合并不了；跨进程锁协议要两壳共认＝今晚不起）——下一枪落账即自愈回链。 */
+
+/// 追加前的链尾裁决：档长 ≠ 我们已知的那一拍 ⇒ 尾行现读现认；相等 ⇒ 快路。交回（该用的 prev，新档长）。
+fn adopt_tail_if_grew(path: &Path, prev: &str, known_len: u64) -> (String, u64) {
+    let cur = fs::metadata(path).map(|m| m.len()).unwrap_or(known_len);
+    if cur != known_len {
+        (last_signed_mac_of(path), cur)
+    } else {
+        (prev.to_string(), known_len)
+    }
+}
 
 /* ── C6（红队 2026-11-07 穿透⑥）：账行 MAC 链——伪造/删改的事后可识别 ─────────────
  * 威胁模型照实：agent 拿着已批 sys.exec 在同用户上下文里什么都能跑——同主体任意执行面前
@@ -537,7 +554,10 @@ pub fn log_digest(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u1
         let key = (root.to_path_buf(), day.clone());
         if !live.contains_key(&key) {
             match open_guarded_append(&path) {
-                Ok(fresh) => { live.insert(key.clone(), (fresh, last_signed_mac_of(&path))); }
+                Ok(fresh) => {
+                    let len0 = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+                    live.insert(key.clone(), (fresh, last_signed_mac_of(&path), len0));
+                }
                 Err(e) => {
                     note_lost(&format!("开不了 {}: {e}", path.display()));
                     eprintln!("[vv-audit] 写不进 {}: {e}", path.display());
@@ -545,7 +565,11 @@ pub fn log_digest(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u1
                 }
             }
         }
-        let (f, prev) = live.get_mut(&key).expect("刚插过必在");
+        let (f, prev, known_len) = live.get_mut(&key).expect("刚插过必在");
+        // 二-7：档长过了我们写到的那一拍＝别人续过——链尾现读现认（⛔ 缓存 prev 硬签＝假 bad 风暴）。
+        let (adopted, new_len) = adopt_tail_if_grew(&path, prev, *known_len);
+        *prev = adopted;
+        *known_len = new_len;
         let new_mac = mac_key().map(|k| {
             let m = sign_line(k, prev, &line);
             line["mac"] = json!(m.clone());
@@ -554,8 +578,11 @@ pub fn log_digest(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u1
         if let Err(e) = writeln!(f, "{line}") {
             note_lost(&format!("写不进 {}: {e}", path.display()));
             eprintln!("[vv-audit] 这行写失败（{e}）: {line}");
-        } else if let Some(m) = new_mac {
-            *prev = m;
+        } else {
+            if let Some(m) = new_mac {
+                *prev = m;
+            }
+            *known_len += format!("{line}").len() as u64 + 1;   // writeln 的那颗 \n
         }
         return;
     }
@@ -809,6 +836,60 @@ mod tests {
         assert_eq!(st["lost"].as_u64().unwrap(), 1, "丢的那行要进计数（⛔ 无声）");
         assert!(st["lastError"].as_str().unwrap_or_default().contains("工程根不在盘上"), "丢因要说出哪条路: {st}");
         reset_lost_for_test();
+    }
+
+    /// 二-7（KNOWN_ISSUES，2026-11-08 判）：两进程共写同一颗日档——别进程续了行而我们拿着开柄那拍的
+    /// 旧 prev 硬签＝那一行起链断、读侧**假 bad**（账没坏、读数撒谎）。裁决件 adopt_tail_if_grew：
+    /// 档长过了我们写到的那拍＝尾行现读现认。钉＝全场景链整档验＋旧形反证（拿旧 prev 硬签＝bad 当场现）。
+    #[test]
+    fn a_second_writers_line_no_longer_breaks_our_chain() {
+        let root = std::env::temp_dir().join(format!("vv-2w-{}", trace_id()));
+        let dir = root.join(".vv").join("audit");
+        fs::create_dir_all(&dir).unwrap();
+        let Some(k) = mac_key() else { eprintln!("vv-2w：钥匙缺席跳过签名面"); return; };
+        let day = today();
+        let path = dir.join(format!("trace-{day}.jsonl"));
+        let mk = |tool: &str| json!({
+            "ts": "2026-11-08T01:02:03Z", "traceId": "twow0001", "tool": tool, "ref": tool,
+            "subject": "agent", "channel": "mcp", "verdict": "auto", "ms": 0.1,
+            "argsDigest": "", "configHash": "0000000000000000", "note": ""
+        });
+        // 我方第一行（prev=''）落盘；记下我们以为的档长。
+        let mut a = mk("sys.ping");
+        let mac_a = sign_line(k, "", &a);
+        a["mac"] = json!(mac_a.clone());
+        let s_a = format!("{a}\n");
+        fs::write(&path, &s_a).unwrap();
+        let (mut our_prev, mut our_len) = (mac_a.clone(), s_a.len() as u64);
+        // 别进程续一行（它从盘上读到的尾＝mac_a——它的 prev 是对的）。
+        let mut x = mk("sys.listTools");
+        let mac_x = sign_line(k, &mac_a, &x);
+        x["mac"] = json!(mac_x.clone());
+        fs::write(&path, format!("{s_a}{x}\n")).unwrap();   // 盘上现在是 A→X
+        // 我方再落一行：裁决件先对账——档长过了 ⇒ 采纳 X 的 mac 当 prev。
+        let (adopted, new_len) = adopt_tail_if_grew(&path, &our_prev, our_len);
+        our_prev = adopted;
+        our_len = new_len;
+        let mut b = mk("sys.readAudit");
+        let mac_b = sign_line(k, &our_prev, &b);
+        b["mac"] = json!(mac_b.clone());
+        fs::write(&path, format!("{s_a}{x}\n{b}\n")).unwrap();
+        // 生产写路同序：写成才推进（prev＝mac_b、known_len 把 B 的字节也记上——含 \n）。
+        our_prev = mac_b.clone();
+        our_len += format!("{b}").len() as u64 + 1;
+        let (_served, integ) = verify_day(&root, &fs::read_to_string(&path).unwrap(), &day);
+        assert_eq!(integ["bad"], json!(0), "采纳链尾后＝整档全真（A→X→B）: {integ}");
+        assert_eq!(integ["verified"], json!(3), "{integ}");
+        // 快路：档长没动＝续用我们手里的 prev（⛔ 每枪一次全档读）。
+        let (fast, same_len) = adopt_tail_if_grew(&path, &our_prev, our_len);
+        assert_eq!(fast, our_prev, "档长没动＝快路不重读");
+        assert_eq!(same_len, our_len);
+        // 反证：拿开柄那拍的旧 prev（mac_a）硬签 B——链断当场 bad＝这病真实存在过。
+        let mut b_stale = mk("sys.readAudit");
+        b_stale["mac"] = json!(sign_line(k, &mac_a, &b_stale));
+        let (_s2, integ2) = verify_day(&root, &format!("{s_a}{x}\n{b_stale}\n"), &day);
+        assert_eq!(integ2["bad"], json!(1), "旧 prev 硬签＝断链现形（旧形的假 bad 就长这样）: {integ2}");
+        let _ = fs::remove_dir_all(&root);
     }
 
     /// #117 第三张脸：`writeln!` 失败（盘满／管道断）**在本机造不出正件**——⛔ 拿"造不出来"当没这回事。
