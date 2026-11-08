@@ -1318,9 +1318,7 @@ export const EN: Record<string, string> = {
   '选择缩进单位（影响新输入，不转写存量）': 'Select indentation (affects new input; existing text is not converted)',
   '缩进单位': 'Indentation',
 
-  // ===== UI 拉齐批 B22：固定 tab =====
-  '固定': 'Pin',
-  '取消固定': 'Unpin',
+  // ===== UI 拉齐批 B22：固定 tab（已摘除——community dockview 无 PinnedTabs module，pin 本体死＝死钮不上架） =====
 
   // ===== UI 拉齐批 B23：输出面板查找 =====
   '在输出中查找': 'Find in output',
