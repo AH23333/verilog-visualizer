@@ -12,6 +12,8 @@
  *  ⑥ AuditLine 名册 mac 第 11 颗字段（两壳对账合同信号在案）。
  *  ⑦ 多窗口同工程竞合真演（两窗同开一档＝两个扩展宿主各写各的）：「读→写」间隙他窗落一批＝
  *    探针发现→以新拍重签重合并——两窗的行都保＋链从新尾续全 verified（⛔ 后写者整批盖没先写者）。
+ *  ⑧ §39③／§四十：未开户工程＝通道静默（⛔ 造 .vv/audit-seal.json）＋缓冲按根分账（两根各打各的枪，
+ *    flush 按根落本根档——⛔ 换根错档；读面合并只并本根缓冲）。
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as crypto from 'node:crypto';
@@ -250,7 +252,7 @@ describe('RT-08⑤ ⑥：名册与接线钉', () => {
     const aa = read('extension/src/apiAudit.ts');
     expect(aa, 'mac 字段名册').toContain('mac?: string;');
     expect(aa, '写链签名续链').toContain('signLineMac(macKey, prev, v);');
-    expect(aa, '迁移闸在 doFlush').toContain('await ensureSealed(context);');
+    expect(aa, '迁移闸在 doFlush（按根——§四十）').toContain('await ensureSealedFor(root);');
     expect(aa, '滚动行 prev=\'\' 签').toContain("signLineMac(macKey, '', roll)");
     const td = read('extension/src/toolsDomain.ts');
     expect(td, '读面整合臂').toContain('readAuditDayVerified(ctx, date)');
@@ -299,5 +301,40 @@ describe('RT-08⑤ ⑦：多窗口同工程竞合（整写前探针重合并—�
     const v = await readAuditDayVerified(ctx(), day);
     expect(v.integrity?.bad, '竞合后链两不断（⛔ 假 bad 风暴）').toBe(0);
     expect(v.integrity?.verified, '三行全 verified').toBe(3);
+  });
+});
+
+describe('§39③／§四十：未开户静默＋缓冲按根分账', () => {
+  it('§四十：两根各打各的枪——缓冲按根分、flush 按根落（⛔ A 的账错档进 B）＋读面合并只并本根', async () => {
+    const { auditToolCall, flushAudit, pendingAuditLines } = await import('../../extension/src/apiAudit');
+    const day = await today();
+    await auditToolCall(ctx(), { tool: 'res.ping', ref: 'res.ping', subject: 'agent', channel: 'mcp', verdict: 'auto', ms: 1, args: {}, traceId: 'rootA' });
+    const ROOT2 = 'D:/proj2';
+    stub.resetMachine({ workspaceFolders: [{ uri: stub.Uri.file(ROOT2), name: 'proj2', index: 0 }] });
+    await stub.workspace.fs.createDirectory(stub.Uri.file(`${ROOT2}/.vv`));
+    await auditToolCall(ctx(), { tool: 'res.ping', ref: 'res.ping', subject: 'agent', channel: 'mcp', verdict: 'auto', ms: 2, args: {}, traceId: 'rootB' });
+    // 读面合并射程：各根「最近」只见本根缓冲（⛔ 全根并账——别根未落行串进本根）
+    const keyA = (stub.Uri.file(ROOT) as { fsPath: string }).fsPath;
+    const keyB = (stub.Uri.file(ROOT2) as { fsPath: string }).fsPath;
+    expect(pendingAuditLines(keyA).map((l) => JSON.parse(l).traceId), 'A 根缓冲只见 A 行').toEqual(['rootA']);
+    expect(pendingAuditLines(keyB).map((l) => JSON.parse(l).traceId), 'B 根缓冲只见 B 行').toEqual(['rootB']);
+    await flushAudit();
+    const rawA = await readDisk(`.vv/audit/trace-${day}.jsonl`);
+    const rawB = new TextDecoder().decode(await stub.workspace.fs.readFile(stub.Uri.file(`${ROOT2}/.vv/audit/trace-${day}.jsonl`)));
+    expect(rawA).toContain('rootA');
+    expect(rawA, 'A 档 ⛔ 串 B 行（错档）').not.toContain('rootB');
+    expect(rawB).toContain('rootB');
+    expect(rawB, 'B 档 ⛔ 串 A 行（错档）').not.toContain('rootA');
+  });
+  it('§39③：未开户工程＝通道静默——⛔ 造 .vv/audit-seal.json（反超前铁律）', async () => {
+    const { auditToolCall, flushAudit, readAuditDayVerified } = await import('../../extension/src/apiAudit');
+    const ROOT3 = 'D:/proj3';
+    stub.resetMachine({ workspaceFolders: [{ uri: stub.Uri.file(ROOT3), name: 'proj3', index: 0 }] });
+    await auditToolCall(ctx(), { tool: 'res.ping', ref: 'res.ping', subject: 'agent', channel: 'mcp', verdict: 'auto', ms: 1, args: {} });
+    await flushAudit();
+    const day = await today();
+    const v = await readAuditDayVerified(ctx(), day);
+    expect(v.exists, '未开户读侧 exists:false').toBe(false);
+    await expect(stub.workspace.fs.readFile(stub.Uri.file(`${ROOT3}/.vv/audit-seal.json`)), '未开户 ⛔ 造封档标记（静默铁律破）').rejects.toThrow();
   });
 });

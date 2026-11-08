@@ -154,8 +154,9 @@ async function readAuditDay(ctx: vscode.ExtensionContext, rawDate: unknown, rawL
   // 只并**今日**：缓冲的去处就是今日档（apiAudit 写端同一颗 auditDay()）；换日查询⛔ 混入。
   // RT-08⑤ 口径：缓冲行**还没进链**（mac 在 doFlush 整写时才挂）——⛔ 验签面误伤（未落盘≠伪造）；
   // integrity 是**档**的读数（缓冲行不属档——verified/legacy/bad 与 merged.total 差的就是这批缓冲行）。
+  // §四十：只并**本根**的缓冲（⛔ 全根并账——别根的未落行串进本根「最近」＝读面合并射程缺口的正主）。
   const merged = date === auditDay()
-    ? [...f.served, ...pendingAuditLines().map((l) => { try { return JSON.parse(l); } catch { return { raw: l }; } })]
+    ? [...f.served, ...pendingAuditLines(projectRoot(ctx).fsPath).map((l) => { try { return JSON.parse(l); } catch { return { raw: l }; } })]
     : f.served;
   // R198·`file` 上回包＝两壳同名那颗交回**同一种形状**（桌面壳旧版是 `{lines,file}`、契约写 `{exists,date,total,lines}`，
   //  而外部 MCP client 吃的可是同一份 mcp-server.cjs＝"同名两义"的 API 版）。`total`＝整档行数：⛔ 把尾 N 行读成"这一天只有 N 笔"。
