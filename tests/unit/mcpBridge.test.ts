@@ -836,6 +836,40 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(dis.result?.gates?.verdict, '灾难目标预演 blocked').toBe('blocked');
     expect(String((dis.result?.gates?.blockers as string[] | undefined)?.[0] ?? '')).toContain('灾难级');
   });
+  it('E28 §四十五候选收编·扩展壳追平（⇔ 桌面 1c05b03 移交②③同码同句）：文件挡路点名第几段（⛔ HANDLER_ERROR 误归因「不是实参问题」）＋dir 整段是文件分脸＋bindings.set 空/空白 celltype BAD_ARGS', async () => {
+    vscode.seedText('D:/p/a', 'module blocker; endmodule\n');   // a＝一颗**文件**
+    // ②a name 中间段被文件挡（'a/b.v' 而 a 是文件）⇒ BAD_REQUEST 点名第 1 段
+    const c = await line({ id: 170, tool: 'fs.createFile', args: { dir: 'D:/p', name: 'a/b.v' } });
+    expect(c.ok, `撞段竟放行：${JSON.stringify(c).slice(0, 160)}`).toBe(false);
+    expect(c.code, '撞段的码').toBe('BAD_REQUEST');
+    expect(String(c.message), '要点名第几段').toContain('第 1 段「a」');
+    expect(String(c.message)).toContain('在盘上是文件不是目录');
+    // ②b dir 整段是文件 ⇒ BAD_REQUEST 分脸（⛔ 叠进「不在盘上」的 NOT_FOUND——照建夹指引跑还是撞墙）
+    const d = await line({ id: 171, tool: 'fs.createFile', args: { dir: 'D:/p/a', name: 'x.v' } });
+    expect(d.ok).toBe(false);
+    expect(d.code, 'dir 是文件的码').toBe('BAD_REQUEST');
+    expect(String(d.message), 'dir 是文件的分脸句（与桌面同句——含 ** 强调符）').toContain('在盘上是**文件**不是目录');
+    // ②c dir 真不在 ⇒ NOT_FOUND 照旧（分脸⛔ 误并）
+    const m = await line({ id: 172, tool: 'fs.createFile', args: { dir: 'D:/p/ghost', name: 'x.v' } });
+    expect(m.ok).toBe(false);
+    expect(m.code, 'dir 不在仍是 NOT_FOUND').toBe('NOT_FOUND');
+    // ②d 正件对照：name 带未建子目录照建（扩展壳 schema 在册的隐式建夹形，§四十五-2 待拍板的分岔——⛔ 误伤）
+    const ok2 = await line({ id: 173, tool: 'fs.createFile', args: { dir: 'D:/p', name: 'sub/new.v' } });
+    expect(ok2.ok, `正件被误伤：${JSON.stringify(ok2).slice(0, 160)}`).toBe(true);
+    // ③ 空/全空白 celltype ⇒ BAD_ARGS（两拒一颗表都不落）；正件与删键路⛔ 误伤
+    const e1 = await line({ id: 174, tool: 'bindings.set', args: { celltype: '', part: 'foo.djs' } });
+    expect(e1.ok).toBe(false);
+    expect(e1.code, '空键的码').toBe('BAD_ARGS');
+    const e2 = await line({ id: 175, tool: 'bindings.set', args: { celltype: '  ', part: 'foo.djs' } });
+    expect(e2.code, '全空白键的码').toBe('BAD_ARGS');
+    expect(vscode.state.files.has('/d:/p/.verilogviz.json'), '两拒一颗表都不落').toBe(false);
+    const setOk = await line({ id: 176, tool: 'bindings.set', args: { celltype: 'foo', part: 'foo.djs' } });
+    expect(setOk.ok, `正件设值被误伤：${JSON.stringify(setOk).slice(0, 160)}`).toBe(true);
+    const del = await line({ id: 177, tool: 'bindings.set', args: { celltype: 'foo', part: '' } });   // 契约三态：part 空＝删（探针复核过 falsy→null→删键链）
+    expect(del.ok, '空 part＝删键路照走').toBe(true);
+    const table = JSON.parse(new TextDecoder().decode(vscode.state.files.get('/d:/p/.verilogviz.json')!)) as { bindings: Record<string, string> };
+    expect(table.bindings.foo, '空 part 把键删了').toBeUndefined();
+  });
   it('E17 createFolder 段级 trim 行为（⫦桌面整串 trim＝台账移交第 7 件）：name「 a / b 」⇒扩展壳落 a/b（段空白裁掉）；桌面 sanitize_single_name 只整串 trim⇒落「a / b」——同一实参两壳两棵树（尾空格目录在 Windows 是脏物）', async () => {
     const r = await line({ id: 94, tool: 'fs.createFolder', args: { dir: 'D:/p', name: ' a / b ' } });
     expect(r.ok, `建目录没走通：${JSON.stringify(r).slice(0, 200)}`).toBe(true);

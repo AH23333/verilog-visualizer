@@ -284,7 +284,13 @@ export function registerDomainTools(): void {
       // 往扫描盲区造配置档（幽灵表）。读面六颗同批（本文件「bindings 族根闸」区注）。
       const dir = a.dir ? relOrBadArgs(String(a.dir)) : '';
       if (dir) refuseExcludedDirsRel(dir, 'bindings.set', '写');
-      await setBindingInDir(ctx, dir, String(a.celltype), a.part ? String(a.part) : null);
+      // ⇔ 桌面 1c05b03 小修③同码同句：空串/全空白 celltype＝BAD_ARGS（设值/删键两路同拒——收空键＝往表里
+      // 塞惰性垃圾键「""」，永不命中解析只污表；契约「null/空＝删」说的是 **part**，⛔ 张冠到 celltype）。
+      const celltype = String(a.celltype ?? '');
+      if (!celltype.trim()) {
+        throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] bindings.set 没动：celltype 空串/全空白——绑定键是那颗件的名字（要删一颗＝celltype 给名、part 缺席/空，⛔ 拿空键塞垃圾）', '', 'celltype 给实例/键名；要删一颗＝celltype 给名＋part 不给（或给空串）');
+      }
+      await setBindingInDir(ctx, dir, celltype, a.part ? String(a.part) : null);
       broadcastBindingsChanged();
       return { ok: true, dir: dir || '/', file: META_FILE };
     },

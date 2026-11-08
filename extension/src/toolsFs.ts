@@ -274,8 +274,27 @@ export function registerFilesystemTools(): void {
       if (scope) {
         let dirStat: { type?: number } | null = null;
         try { dirStat = await vscode.workspace.fs.stat(scope.uri) as { type?: number }; } catch { dirStat = null; }   // ⛔ .catch()：Thenable 只保 .then（E20③ 现形）
-        if (!dirStat || dirStat.type !== 2) {
+        // 2026-11-08（⇔ 桌面 1c05b03 小修②同码同句）：「不在盘上」与「在盘上是文件」分脸——同名不同病，
+        // 叠成一颗 NOT_FOUND＝用户照着建夹指引跑一圈还是撞墙。
+        if (!dirStat) {
           throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] fs.createFile 没建：目标目录 ${scope.rel} 不在盘上（建夹是 fs.createFolder 的活）`, '', '先 fs.createFolder 建那一层目录');
+        }
+        if (dirStat.type !== 2) {
+          throw new ToolError('BAD_REQUEST', `[API_BAD_REQUEST] fs.createFile 没建：目标目录 ${scope.rel} 在盘上是**文件**不是目录（路径撞了颗文件——换名或先挪走那颗）`, '', '换名，或先把撞上的那颗文件挪走/删掉');
+        }
+      }
+      // 2026-11-08（⇔ 桌面 1c05b03 小修②同码）：name 中间段被文件挡（'a/b.v' 而 a 是文件）＝BAD_REQUEST
+      // 点名第几段——旧形 createDirectory 撞 EEXIST 折 HANDLER_ERROR「不是你的实参问题」＝恰恰是实参问题
+      // （R187 族：调用方的路径笔误⛔ 让 HANDLER_ERROR 顶缸）。stat 不在场的段＝跳过（隐式建夹是 schema 在册的
+      // 本壳设计，⛔ 误伤；桌面拒隐式建夹的分岔在台账 §四十五-2 待拍板）。
+      const nameSegs = String(a.name ?? '').split('/').filter(Boolean);
+      let cur = scope ? scope.uri : projectRoot(ctx);
+      for (let i = 0; i < nameSegs.length - 1; i++) {
+        cur = vscode.Uri.joinPath(cur, nameSegs[i]);
+        let st: { type?: number } | null = null;
+        try { st = await vscode.workspace.fs.stat(cur) as { type?: number }; } catch { st = null; }   // ⛔ .catch()：同上
+        if (st && st.type !== 2) {
+          throw new ToolError('BAD_REQUEST', `[API_BAD_REQUEST] fs.createFile 没建：路径第 ${i + 1} 段「${nameSegs[i]}」在盘上是文件不是目录（撞段那颗＝${cur.fsPath.replace(/\\/g, '/')}）——换名或先挪走它`, '', '换名，或先把撞段的那颗文件挪走/删掉');
         }
       }
       const uri = a.kind === 'sandbox'
