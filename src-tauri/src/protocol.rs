@@ -2317,6 +2317,11 @@ pub(crate) fn bindings_set_at(root: &Path, push: &dyn Fn(&str), args: Value, who
         }
     };
     let celltype = arg_str(&args, "celltype", "bindings.set")?;
+    // 2026-11-08 小修③：空串/全空白 celltype＝BAD_ARGS——绑定键是那颗件的名字，收空键＝往表里塞惰性
+    // 垃圾（设值支塞个 "" 键、删键支假装删了颗没有的）。（契约 `null/空＝删` 那颗说的是 **part**，⛔ 张冠到 celltype。）
+    if celltype.trim().is_empty() {
+        return Err(errf("BAD_ARGS", "[API_BAD_ARGS] bindings.set 没动：celltype 空串/全空白——绑定键是那颗件的名字（要删一颗＝celltype 给名、part 缺席/空，⛔ 拿空键塞垃圾）"));
+    }
     // part 三态：不在场／null／空串 → 删键（契约 `null/空＝删`）；非空串 → 设值（层相对化归 set_binding_in_dir）。
     let part = args.get("part").and_then(|v| v.as_str()).filter(|s| !s.is_empty());
     // diff 账（2026-11-08 裁断）：同工程改表⛔ 弹卡，但审计账要看得见底改了什么——

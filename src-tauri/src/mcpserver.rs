@@ -1893,11 +1893,27 @@ fn fs_create_file_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn
     // （与 fs.move 的目标目录臂同句同码）——旧形裸落笔撞 os error 3 折 HANDLER_ERROR＝R187 那族
     // 「调用方的路径笔误⛔ 让 HANDLER_ERROR 顶缸」。扩展壳 toolsFs 同臂同句（成对尺钉）。
     if !dir_path.is_dir() {
+        // 2026-11-08 小修②：「不在盘上」与「在盘上是文件」两颗真话分开说（同名不同病——
+        // 旧形叠成一颗"不在盘上"＝用户照着建夹那句指引跑一圈还是撞墙）。
+        if dir_path.is_file() {
+            return Err(errf("BAD_REQUEST", format!("[API_BAD_REQUEST] fs.createFile 没建：目标目录 {} 在盘上是**文件**不是目录（路径撞了颗文件——换名或先挪走那颗）",
+                if dir_rel.is_empty() { dir_abs.clone() } else { dir_rel.clone() })));
+        }
         return Err(errf("NOT_FOUND", format!("[API_NOT_FOUND] fs.createFile 没建：目标目录 {} 不在盘上（建夹是 fs.createFolder 的活）",
             if dir_rel.is_empty() { dir_abs.clone() } else { dir_rel.clone() })));
     }
     if !sandbox {
         if let Some((parent, _)) = name.rsplit_once('/') {
+            // 2026-11-08 小修②：中间段被文件挡（'a/b.v' 而 a 是文件）＝点名第几段是哪颗，
+            // ⛔ 拿 create_dir_all 的 os error 折 HANDLER_ERROR 顶缸（R187 族：调用方的路径笔误⛔ 让 HANDLER_ERROR 顶）。
+            let mut cur = dir_path.clone();
+            for (i, seg) in parent.split('/').enumerate() {
+                cur.push(seg);
+                if cur.is_file() {
+                    return Err(errf("BAD_REQUEST", format!("[API_BAD_REQUEST] fs.createFile 没建：路径第 {} 段「{}」在盘上是文件不是目录（撞段那颗＝{}）——换名或先挪走它",
+                        i + 1, seg, cur.to_string_lossy())));
+                }
+            }
             std::fs::create_dir_all(dir_path.join(parent))
                 .map_err(|e| errf("HANDLER_ERROR", format!("[API_HANDLER_ERROR] fs.createFile 没建成：子目录 {parent} 建不起来（{e}）")))?;
         }

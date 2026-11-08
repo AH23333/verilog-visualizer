@@ -1931,6 +1931,50 @@
         let _ = std::fs::remove_dir_all(&outside);
     }
 
+    /// 三颗小修同批（2026-11-08 指挥派单）：
+    /// ① createFile 父目录缺失＝明确拒（NOT_FOUND＋指给 fs.createFolder）——钉死「⛔ 隐式建夹」；
+    /// ② 路径被文件挡＝BAD_REQUEST 点名第几段（dir 整段是文件／name 中间段是文件两路同尺，
+    ///    ⛔ 拿 os error 折 HANDLER_ERROR 顶缸）；
+    /// ③ bindings.set 空 celltype（含全空白）＝BAD_ARGS——收空键＝往表里塞惰性垃圾。
+    /// 反向自证：②摘掉分段点名支＝「点名」格红；③摘掉空串判＝「空键」格红。
+    #[test]
+    fn createfile_parent_refusal_and_blocked_segment_naming_and_bindings_set_rejects_empty_celltype() {
+        let root = std::env::temp_dir().join(format!("vv-3small-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let nopush = |_: &str| {};
+        let no_ask = |_: &Value, _: &str, _: AskKind| panic!("工程内直做⛔ 弹卡");
+
+        // ① 父目录缺失＝NOT_FOUND＋指路（钉死「⛔ 隐式建夹」——盘上一颗都不能多）
+        let e1 = fs_create_file_tool(&root, &json!({ "name": "x.v", "dir": "nope" }), &nopush, &no_ask).unwrap_err();
+        assert!(e1.contains("NOT_FOUND") && e1.contains("fs.createFolder"), "缺父目录＝明确拒＋指路: {e1}");
+        assert!(!root.join("nope").exists(), "拒了还建夹＝隐式建夹回潮");
+
+        // ②a dir 整段是文件
+        std::fs::write(root.join("afile"), "x").unwrap();
+        let e2 = fs_create_file_tool(&root, &json!({ "name": "y.v", "dir": "afile" }), &nopush, &no_ask).unwrap_err();
+        assert!(e2.contains("BAD_REQUEST") && e2.contains("是**文件**不是目录"), "dir 是文件＝点名说清: {e2}");
+        // ②b name 中间段是文件（'blk/inner.v' 而 blk 是文件）＝点名第几段
+        std::fs::write(root.join("blk"), "x").unwrap();
+        let e3 = fs_create_file_tool(&root, &json!({ "name": "blk/inner.v" }), &nopush, &no_ask).unwrap_err();
+        assert!(e3.contains("BAD_REQUEST") && e3.contains("第 1 段「blk」") && e3.contains("是文件不是目录"), "中间段被挡＝点名第几段: {e3}");
+        assert!(!root.join("blk/inner.v").exists(), "拒了还落盘");
+        // ②c 好路径照建（闸没误伤）：'okdir/inner.v' 缺省建中间夹
+        let ok2 = fs_create_file_tool(&root, &json!({ "name": "okdir/inner.v" }), &nopush, &no_ask).unwrap();
+        assert!(root.join("okdir").join("inner.v").exists(), "好路径照建: {}", ok2.0);
+
+        // ③ bindings.set 空 celltype（设值支／删键支／全空白三形同拒；正常名照收照落表）
+        let b1 = crate::protocol::bindings_set_at(&root, &nopush, json!({ "celltype": "", "part": "sub.djs" }), ("agent", "mcp")).unwrap_err();
+        assert!(b1.contains("[API_BAD_ARGS]"), "空 celltype 设值＝拒: {b1}");
+        let b2 = crate::protocol::bindings_set_at(&root, &nopush, json!({ "celltype": "" }), ("agent", "mcp")).unwrap_err();
+        assert!(b2.contains("[API_BAD_ARGS]"), "空 celltype 删键＝同拒: {b2}");
+        let b3 = crate::protocol::bindings_set_at(&root, &nopush, json!({ "celltype": "   ", "part": "sub.djs" }), ("agent", "mcp")).unwrap_err();
+        assert!(b3.contains("[API_BAD_ARGS]"), "全空白 celltype＝同拒: {b3}");
+        crate::protocol::bindings_set_at(&root, &nopush, json!({ "celltype": "U1", "part": "sub.djs" }), ("agent", "mcp")).expect("正常名照收");
+        let table = std::fs::read_to_string(root.join(".verilogviz.json")).unwrap();
+        assert!(table.contains("U1") && !table.contains("\"\""), "正常键落表＋空键⛔ 落表: {table}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
 
     /// P1-①（会话授权跨工程泄漏）的根绑注入口径：A 根点过「本会话允许」⇒ 同进程换到 B 根，
     /// B 的工程外写面**必须重新弹卡**（旧形进程级 AtomicBool＝允许票漏进第二颗工程）。
