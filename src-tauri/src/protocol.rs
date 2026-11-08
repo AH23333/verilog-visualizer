@@ -5581,25 +5581,54 @@ pub(crate) struct ClosureJob {
     pub binding_errors: Vec<String>,
     /// 每颗已读文件（含合成体）里 parseVerilogInstances 见过的实例名（去重保序）＝物化那半颗的口粮
     pub inst_names: Vec<String>,
+    /// 本轮闭包真实落盘读的次数（dfa0d54 桌面镜像的读数钉出口：defCache 后每颗实档每轮 1 次；
+    /// 消费面零成本——⛔ 上 mcp 回包，只供钉与将来诊断）。
+    pub reads: usize,
+}
+/// 定义档读数收口（dfa0d54 桌面镜像，2026-11-08）：每颗实档每轮闭包**只读一次**——defMods 检查与
+/// 队列取正文同吃这份缓存（旧形两读＝121 闭包 241 读）。顺带收编 TOCTOU 混编暗病：两读之间被改写
+/// ＝检查见旧、内容见新；现正文与检查同一份快照。None＝读失败（错误面与旧形同；同颗烂档多实例
+/// 引用只读一遍、每颗引用点各报各的错——错误计数语义不变）。
+fn read_def_cached<'a>(
+    cache: &'a mut HashMap<String, Option<(String, Vec<String>)>>,
+    root: &Path,
+    rel: &str,
+    reads: &mut usize,
+) -> Option<&'a (String, Vec<String>)> {
+    cache.entry(rel.to_lowercase()).or_insert_with(|| {
+        fs::read_to_string(root.join(rel)).ok().map(|t| {
+            *reads += 1;
+            let mods = parse_verilog_modules(&t);
+            (t, mods)
+        })
+    }).as_ref()
 }
 pub(crate) fn closure_job(root: &Path, entry: &str) -> ClosureJob {
-    struct Node { name: String, owner_rel: String, inst_override: Option<Vec<String>>, synthetic: bool }
+    struct Node { name: String, owner_rel: String, inst_override: Option<Vec<String>>, synthetic: bool, content: Option<String> }
     let entry = normalize_rel(entry);
     let mut binding_errors: Vec<String> = Vec::new();
     let mut files: Vec<(String, String)> = Vec::new();
     let mut seen: std::collections::HashSet<String> = [entry.to_lowercase()].into_iter().collect();
     let mut synth_seen: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut bind_cache: HashMap<String, serde_json::Map<String, Value>> = HashMap::new();
+    let mut def_cache: HashMap<String, Option<(String, Vec<String>)>> = HashMap::new();
+    let mut reads: usize = 0;
     let mut inst: Vec<String> = Vec::new();
     let mut entry_text = String::new();                 // JS `if (!entryText)`：第一颗**非空**正文才算（空入口的旧怪癖，照抄）
     let mut entry_read = false;                         // 入口那颗到底读成功没有——空文件＝读成功而正文为空
     let mut queue: std::collections::VecDeque<Node> = std::collections::VecDeque::new();
-    queue.push_back(Node { name: entry.clone(), owner_rel: entry.clone(), inst_override: None, synthetic: false });
+    queue.push_back(Node { name: entry.clone(), owner_rel: entry.clone(), inst_override: None, synthetic: false, content: None });
     while let Some(item) = queue.pop_front() {
         let (content, instances) = if item.synthetic {
             (String::new(), item.inst_override.unwrap_or_default())
         } else {
-            let Ok(text) = fs::read_to_string(root.join(&item.name)) else { continue };
+            // 正文随单走的（绑定检查那拍同一份快照）⛔ 再读；没带的（入口）走同一颗缓存——
+            // 环例化指回入口＝零重读。
+            let text = match item.content {
+                Some(c) => Some(c),
+                None => read_def_cached(&mut def_cache, root, &item.name, &mut reads).map(|(t, _)| t.clone()),
+            };
+            let Some(text) = text else { continue };
             if item.name == entry { entry_read = true; }
             let insts = parse_verilog_instances(&text);
             (text, insts)
@@ -5626,14 +5655,12 @@ pub(crate) fn closure_job(root: &Path, entry: &str) -> ClosureJob {
             let ov_ext = ext_of(&ov);
             if VERILOG_EXT.contains(&ov_ext.as_str()) {
                 let def_rel = normalize_rel(&ov);
-                let def_text = match fs::read_to_string(root.join(&def_rel)) {
-                    Ok(t) => t,
-                    Err(_) => {
-                        binding_errors.push(format!("[BINDING_UNRESOLVED_RECORD] 模块「{i}」按记录取「{ov}」，但文件不存在（recorded → {ov}）"));
-                        continue;
-                    }
+                // 双读收口（dfa0d54 镜像）：检查与出队正文同吃 def_cache；正文随单入队＝同一份快照。
+                let def = read_def_cached(&mut def_cache, root, &def_rel, &mut reads).map(|(t, m)| (t.clone(), m.clone()));
+                let Some((def_text, def_mods)) = def else {
+                    binding_errors.push(format!("[BINDING_UNRESOLVED_RECORD] 模块「{i}」按记录取「{ov}」，但文件不存在（recorded → {ov}）"));
+                    continue;
                 };
-                let def_mods = parse_verilog_modules(&def_text);
                 if !def_mods.iter().any(|m| *m == i) {
                     binding_errors.push(format!(
                         "[BINDING_UNRESOLVED_RECORD] 模块「{i}」按记录取「{ov}」，但该文件里没有它（recorded → {ov}；该文件内定义的是：{}{}）",
@@ -5644,7 +5671,7 @@ pub(crate) fn closure_job(root: &Path, entry: &str) -> ClosureJob {
                 let key = def_rel.to_lowercase();
                 if seen.contains(&key) { continue; }
                 seen.insert(key);
-                queue.push_back(Node { name: def_rel.clone(), owner_rel: def_rel, inst_override: None, synthetic: false });
+                queue.push_back(Node { name: def_rel.clone(), owner_rel: def_rel, inst_override: None, synthetic: false, content: Some(def_text) });
             } else if ov_ext == "djs" || ov_ext == "gate" {
                 let part_rel = normalize_rel(&ov);
                 // M2：`.djs/.gate` 部件 → 合成 Verilog 注入闭包；子部件按部件所在目录的表解析（环守卫 synth_seen）
@@ -5652,6 +5679,7 @@ pub(crate) fn closure_job(root: &Path, entry: &str) -> ClosureJob {
                 let key = gen_name.to_lowercase();
                 if synth_seen.contains(&key) { continue; }
                 synth_seen.insert(key);
+                reads += 1;   // .djs 部件档真读一次（读数钉只认落盘读；合成体无读）
                 let doc = match fs::read_to_string(root.join(&part_rel)).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
                     Some(d) => d,
                     None => {
@@ -5667,7 +5695,7 @@ pub(crate) fn closure_job(root: &Path, entry: &str) -> ClosureJob {
                     continue;
                 }
                 let Some(over) = djs_part_instances(&doc) else { continue };      // 门槛与 conv_errors 同格（双保险）
-                queue.push_back(Node { name: gen_name, owner_rel: part_rel, inst_override: Some(over), synthetic: true });
+                queue.push_back(Node { name: gen_name, owner_rel: part_rel, inst_override: Some(over), synthetic: true, content: None });
             } else {
                 binding_errors.push(format!("[SCHEMA_INVALID] 模块「{i}」绑定为「{ov}」：不支持的绑定目标（只认编译域 .v/.sv/.vh 定义或 .djs/.gate 部件）"));
             }
@@ -5685,7 +5713,7 @@ pub(crate) fn closure_job(root: &Path, entry: &str) -> ClosureJob {
         parse_verilog_modules(&entry_text).first().cloned()
             .unwrap_or_else(|| strip_verilog_ext_of(entry.rsplit('/').next().unwrap_or(&entry)))
     };
-    ClosureJob { files, top_module, binding_errors, inst_names: inst }
+    ClosureJob { files, top_module, binding_errors, inst_names: inst, reads }
 }
 
 /// 空串折「无」（引擎那句"该文件内定义的是：{defs}"的 `|| t('无')` 兜底）。
@@ -11003,6 +11031,23 @@ mod materialize_tests {
         let job = closure_job(&root, "top.v");
         assert!(job.inst_names.iter().any(|x| x == "alu"), "具名覆盖的例化进不了闭包口粮：{:?}", job.inst_names);
         assert!(job.inst_names.iter().any(|x| x == "slice"), "实例数组的例化进不了闭包口粮：{:?}", job.inst_names);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// dfa0d54 桌面镜像的读数钉：每颗实档每轮闭包**只读一次**——两颗类型绑同一颗 def 档（旧形检查×2
+    /// ＋出队＝同档 3 读）＋环例化指回入口（检查再读入口）两路全走缓存。旧形本格＝5 读；defCache 后＝2 读。
+    /// 反向自证：摘缓存（检查那拍直读盘）＝reads 翻倍当场红；环臂摘除（入口不进缓存）＝3 读红。
+    #[test]
+    fn closure_reads_each_real_file_once_per_round() {
+        let root = temp_root("closure-reads");
+        fs::write(root.join("top.v"), "module top();\n  alu u1 (.a(x));\n  alu2 u2 (.a(x));\nendmodule\n").unwrap();
+        fs::write(root.join("alu.v"), "module alu();\n  top u9 ();\nendmodule\nmodule alu2();\nendmodule\n").unwrap();
+        fs::write(root.join(meta_path("")), r#"{"bindings":{"alu":"alu.v","alu2":"alu.v","top":"top.v"}}"#).unwrap();
+        let job = closure_job(&root, "top.v");
+        assert!(job.binding_errors.is_empty(), "全绑齐⛔ 报错：{:?}", job.binding_errors);
+        assert_eq!(job.reads, 2, "top.v＋alu.v 各读一次（双类型同 def＋环指回入口都零重读；旧形 5 读）");
+        assert!(job.files.iter().any(|(n, _)| n == "top.v") && job.files.iter().any(|(n, _)| n == "alu.v"),
+            "闭包两颗都在: {:?}", job.files.iter().map(|(n, _)| n).collect::<Vec<_>>());
         let _ = fs::remove_dir_all(&root);
     }
 
