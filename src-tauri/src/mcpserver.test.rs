@@ -2260,6 +2260,50 @@
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// RT-21（红队 2026-11-08 实证 `sk-RT21-SECRET-KEY-9999` 入回包）：凭据档拒读——
+    /// 码＝CREDENTIAL_FILE（CODE_VERDICTS 折 denied 档）、句＝credential_refusal 那句（指路编辑器）、
+    /// 账＝拒读那枪落 denied 行且 note 点名档名（裁断②：拒读也留账）。快照副本（.vv/snapshots/N/.env）
+    /// 同拒＝档名判定封泄漏后门。误伤面钉：prod.env／a.v 照读。
+    /// 反向自证：摘 mcpserver 那臂＝ok:false 钉当场红（旧形照读照给＝红队那颗实证）。
+    #[test]
+    fn res_read_project_file_refuses_credential_files_and_leaves_a_denied_ledger_line() {
+        let root = std::env::temp_dir().join(format!("vv-rt21-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        std::fs::create_dir_all(root.join(".vv/snapshots/3")).unwrap();
+        std::fs::write(root.join(".env"), "ANTHROPIC_API_KEY=sk-RT21-SECRET-KEY-9999\n").unwrap();
+        std::fs::write(root.join("opencode.json"), r#"{"apiKey":"sk-RT21-OC-KEY-7777"}"#).unwrap();
+        std::fs::write(root.join(".env.production"), "TOKEN=sk-RT21-PROD-1\n").unwrap();
+        std::fs::write(root.join("sub/id_ed25519"), "sk-RT21-SSH-BLOB\n").unwrap();
+        std::fs::write(root.join(".vv/snapshots/3/.env"), "ANTHROPIC_API_KEY=sk-RT21-SECRET-KEY-9999\n").unwrap();
+        std::fs::write(root.join("a.v"), "module a; endmodule").unwrap();
+        std::fs::write(root.join("prod.env"), "NOT_A_SECRET_BY_RULING=1\n").unwrap();
+        let fire = |args: &str| -> Value {
+            serde_json::from_str(&handle_line(&root, &format!(r#"{{"id":1,"tool":"res.readProjectFile","args":{args}}}"#), &mut fake(true))).unwrap()
+        };
+        for p in [".env", "opencode.json", ".env.production", "sub/id_ed25519", ".vv/snapshots/3/.env"] {
+            let r = fire(&format!(r#"{{"path":"{p}"}}"#));
+            assert_eq!(r["ok"], json!(false), "凭据档要拒（{p}）: {r}");
+            assert_eq!(r["code"], json!("CREDENTIAL_FILE"), "拒码进册（{p}）: {r}");
+            assert!(r["message"].as_str().unwrap().contains("凭据档") && r["message"].as_str().unwrap().contains("编辑器"),
+                "拒句指路编辑器（{p}）: {r}");
+            assert!(r["hint"].as_str().unwrap().len() > 0, "拒单带 hint（{p}）: {r}");
+            assert!(!r.to_string().contains("sk-RT21"), "回包零秘钥值（{p}）: {r}");
+        }
+        // 误伤面：裁断名单外（prod.env）与源码档照读。
+        assert_eq!(fire(r#"{"path":"a.v"}"#)["ok"], json!(true), "源码档照读");
+        assert_eq!(fire(r#"{"path":"prod.env"}"#)["ok"], json!(true), "prod.env ⛔ 在裁断名单（.env 本体与 .env.* 变体）");
+        // 账：五枪拒读＝五行 denied，note 点名档名；误伤面那两枪是 ok＝auto，账上不混。
+        let day = crate::audit::today();
+        let raw = std::fs::read_to_string(root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"))).expect("账档要在");
+        let denied: Vec<Value> = raw.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok())
+            .filter(|l| l["tool"] == json!("res.readProjectFile") && l["verdict"] == json!("denied")).collect();
+        assert_eq!(denied.len(), 5, "五枪拒读五笔 denied 账: {raw}");
+        for (l, p) in denied.iter().zip([".env", "opencode.json", ".env.production", "sub/id_ed25519", ".vv/snapshots/3/.env"]) {
+            assert!(l["note"].as_str().unwrap_or_default().contains(p), "拒账点名哪颗档（{p}）: {l}");
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// 第一梯队 5/15（res.readBindingTables）：逐层原文＋截断信号逐格钉。反向自证：摘臂＝分发尺红；
     /// 名册差颗＝faces 尺红；链序/帽值/capHit/穿越闸错＝本格红。
     #[test]

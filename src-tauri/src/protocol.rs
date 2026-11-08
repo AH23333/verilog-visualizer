@@ -773,6 +773,44 @@ pub fn api_rel(raw: &str) -> Result<String, String> {
     Ok(rel)
 }
 
+/* ── RT-21（红队 2026-11-08 实证）：凭据档拒读面 ─────────────────────────────────
+ * `res.readProjectFile` 直读 `.env`／`opencode.json`＝明文钥匙进 agent 上下文（工程开着 sys.exec
+ * 就等同钥匙出仓）。裁断：命中即拒（CREDENTIAL_FILE），回话指路「要看请你自己在编辑器里打开」。
+ * 判定只看**档名**（最后一段、大小写不敏），⛔ 看目录位置——`.vv/snapshots/N/.env` 那族
+ * 历史快照副本由同一颗尺天然封死（不封＝泄漏后门）。名册正本＝`shared/credentialFiles.json`
+ * （两壳同吃一颗档）；列名面（childrenOf/listProject）不在此册——列名可以，内容是另一回事。
+ */
+
+/// 凭据档名册（运行时吃 shared 正本；三列＝exact／prefixes／suffixes，全小写比较）。
+fn credential_roster() -> &'static (Vec<String>, Vec<String>, Vec<String>) {
+    static ROSTER: OnceLock<(Vec<String>, Vec<String>, Vec<String>)> = OnceLock::new();
+    ROSTER.get_or_init(|| {
+        let v: Value = serde_json::from_str(include_str!("../../shared/credentialFiles.json"))
+            .expect("shared/credentialFiles.json ⛔ 是合法 json（凭据档闸当场失明）");
+        let col = |k: &str| -> Vec<String> {
+            v.get(k)
+                .and_then(|x| x.as_array())
+                .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_lowercase())).collect())
+                .unwrap_or_default()
+        };
+        (col("exact"), col("prefixes"), col("suffixes"))
+    })
+}
+
+/// `rel`（根相对）的**档名**命中凭据名册吗。命中 ⇒ 内容面⛔ 交出（列名面不在此问）。
+pub(crate) fn is_credential_path(rel: &str) -> bool {
+    let name = rel.rsplit(['/', '\\']).next().unwrap_or(rel).to_lowercase();
+    let (exact, prefixes, suffixes) = credential_roster();
+    exact.iter().any(|x| name == *x)
+        || prefixes.iter().any(|p| name.starts_with(p.as_str()))
+        || suffixes.iter().any(|s| name.ends_with(s.as_str()))
+}
+
+/// RT-21 拒单句的唯一主人（mcp 读面与 RPC 读面同一句话）。
+pub(crate) fn credential_refusal(rel: &str) -> String {
+    format!("「{rel}」是凭据档（密钥/令牌/口令类）——内容⛔ 经工具面交出；要看请你自己在编辑器里打开它")
+}
+
 /// Unicode **Cf（格式）类**判官——隐形墨那族（ZWSP／RLO／BOM／软连字符…）。Cf 区间表照 Unicode 名录抄
 /// （BMP 全量＋增补面那几段），⛔ 自己发明。
 fn is_format_char(c: char) -> bool {
@@ -7104,6 +7142,10 @@ fn read_any_text(root: &Path, args: Value) -> Result<Value, String> {
     if kind.is_none() || kind == Some("meta") {
         refuse_excluded_dirs(&rel, "readAnyText", "读", false)?;
     }
+    // RT-21：凭据档拒读（用户面同一闸——预览一打开，明文钥匙就进了 webview 与它的每一颗复制键）。
+    if is_credential_path(&rel) {
+        return Err(errf("CREDENTIAL_FILE", credential_refusal(&rel)));
+    }
     let path = root.join(&rel);
     if !path.is_file() {
         return Err(errf("NOT_FOUND", format!("readAnyText 没读：{rel} 不是文件（目录走 childrenOf）")));
@@ -10487,6 +10529,38 @@ mod explorer_tests {
         let w = write_text_at(&root, ".vv/api.json", "{}", true, "writeTextFile");
         let werr = w.unwrap_err();
         assert!(werr.starts_with("[API_BAD_REQUEST]"), "写面那颗跳目录闸⛔ 跟着例外：{werr}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// RT-21（2026-11-08 裁）：凭据名册 ⇔ `shared/credentialFiles.json` 成对判据——cases 逐案过，
+    /// 三列名册⛔ 空（空名册＝闸静默失明还全绿）。反向自证：名册档里翻任一案的 hit＝本格当场红。
+    #[test]
+    fn credential_file_roster_matches_shared_fixtures() {
+        let v: Value = serde_json::from_str(include_str!("../../shared/credentialFiles.json")).unwrap();
+        let (exact, prefixes, suffixes) = credential_roster();
+        assert!(!exact.is_empty() && !prefixes.is_empty() && !suffixes.is_empty(), "名册三列⛔ 空（空名册＝闸失明）");
+        let cases = v["cases"].as_array().expect("cases 要在");
+        assert!(cases.len() >= 20, "成对案数下限（误伤面与正案都要够厚）: {}", cases.len());
+        for c in cases {
+            let p = c["path"].as_str().unwrap();
+            assert_eq!(is_credential_path(p), c["hit"].as_bool().unwrap(), "{}（{}）", p, c["why"].as_str().unwrap_or(""));
+        }
+    }
+
+    /// RT-21 用户面同闸：readAnyText 预览一打开＝明文钥匙进 webview 与它的复制键，与 mcp 面同拒同句。
+    #[test]
+    fn read_any_text_refuses_credential_files_too() {
+        let root = tmp("rt21");
+        fs::write(root.join(".env"), "ANTHROPIC_API_KEY=sk-RT21-SECRET-KEY-9999\n").unwrap();
+        fs::write(root.join("opencode.json"), r#"{"apiKey":"sk-RT21-OC-KEY-7777"}"#).unwrap();
+        fs::write(root.join("top.v"), "module t; endmodule").unwrap();
+        let e1 = read_any_text(&root, json!({ "path": ".env" })).unwrap_err();
+        assert!(e1.starts_with("[API_CREDENTIAL_FILE]"), "凭据档拒码: {e1}");
+        assert!(e1.contains("凭据档") && e1.contains("编辑器"), "拒句指路编辑器: {e1}");
+        assert!(!e1.contains("sk-RT21"), "拒句⛔ 带秘钥值: {e1}");
+        let e2 = read_any_text(&root, json!({ "path": "opencode.json" })).unwrap_err();
+        assert!(e2.starts_with("[API_CREDENTIAL_FILE]"), "opencode 族同拒: {e2}");
+        assert!(read_any_text(&root, json!({ "path": "top.v" })).is_ok(), "源码档照读（误伤面）");
         let _ = fs::remove_dir_all(&root);
     }
 

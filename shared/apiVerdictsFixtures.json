@@ -98,6 +98,12 @@
       "code": "ALLOW_CLOSED",
       "verdict": "denied",
       "hintRequired": true
+    },
+    {
+      "name": "凭据档拒读（RT-21）＝政策性拒（闸锁着同档 denied，⛔ 是「人摇了头」）——码自成一格＝账上分得开「凭据档闸拒」与「HITL 拒」",
+      "code": "CREDENTIAL_FILE",
+      "verdict": "denied",
+      "hintRequired": true
     }
   ]
 }

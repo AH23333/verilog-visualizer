@@ -547,6 +547,9 @@ pub fn verdict_for(code: &str) -> &'static str {
         "NOT_GRANTED" => "not-granted",
         "NOT_APPROVED" => "denied",
         "ALLOW_CLOSED" => "denied",   // R252/#177：R252/#177：同「人话类」折法（人没点头 vs 闸锁着），区分靠机读码 ALLOW_CLOSED
+        // RT-21（2026-11-08）：凭据档拒读＝政策性拒（闸锁着同档，⛔ 是「人摇了头」）——码自成一格，
+        // 账上分得开「凭据档闸拒」与「HITL 拒」。
+        "CREDENTIAL_FILE" => "denied",
 
         _ => "error",
     }

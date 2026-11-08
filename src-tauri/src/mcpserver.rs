@@ -2213,6 +2213,11 @@ fn res_list_tree_json(root: &Path, exts: &[&str]) -> Value {
 fn res_read_project_file(root: &Path, args: &Value) -> Result<Value, (String, String)> {
     let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
     let rel = crate::protocol::api_rel(raw).map_err(|e| ("BAD_ARGS".to_string(), e))?;
+    // RT-21（红队 2026-11-08 实证）：凭据档拒读——旧形照读照给＝明文钥匙进 agent 上下文。
+    // 拒读那一枪走标准 Err 路落账（verdict=denied，note＝拒句＝点名哪颗档）＝裁断第②条天然满足。
+    if crate::protocol::is_credential_path(&rel) {
+        return Err(("CREDENTIAL_FILE".into(), crate::protocol::errf("CREDENTIAL_FILE", crate::protocol::credential_refusal(&rel))));
+    }
     let path = root.join(&rel);
     let meta = std::fs::metadata(&path).map_err(|_| {
         ("NOT_FOUND".to_string(), crate::protocol::errf("NOT_FOUND", format!("「{rel}」查无此档")))
