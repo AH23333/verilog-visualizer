@@ -1261,3 +1261,23 @@ circuits.toggle 桌面收紧两处（只认在盘 .djs）＝既有登记（§六
 > **新根**现折（projectRoot 现读）——窗＝换根动作与在途写枪的毫秒级重叠，两壳同形（桌面 GEN
 > 退役旧环也在途照跑）。下落＝连接断、调用方见断线重试（重试落新根＝显式口径）。在案不修的
 > 理由：换根是人的低频动作、agent 断线即知重试，修＝每枪捕根快照的架构改动⛔ 为这扇窗。
+
+## §四十五 双壳同批候选区（2026-11-08 边界/异常 hunt——两壳同形的缺口，⛔ 单边修）
+
+探针五连（zz 一次性件，验完即删）：P1 缺失入口 closure/hierarchy＝两壳逐字同形
+（ENTRY_UNREADABLE 与 NOT_FOUND 各归各的设计面）✓；P2 目录名带空格＝BAD_ARGS 段尾空格拒
+（E17 族闸照咬）、中文档名列出正常 ✓；P3 空工程无入口＝BAD_ARGS 缺 path 必填指路 ✓；
+P4 空实参族＝search/readFile/graph 三颗 BAD_ARGS 指路句齐 ✓。三颗真缺口全两壳同形：
+
+1. **路径被文件挡住**（如 createFile 'a/b.v' 而 a 是颗文件）：两壳都落 HANDLER_ERROR
+   且句面说「不是你的实参问题」——恰恰**是**实参问题（E20 谎报族在错误归因这一维的残余）。
+   诚实下落一指：BAD_REQUEST「路径上有文件挡着」。桌面侧 write_with_snapshot 的 IO 错也兜进
+   同一颗 HANDLER_ERROR——要分脸得两壳同批（扩展壳 createDirectory 的 EEXIST 支＋桌面写盘臂
+   的 NotFound/AlreadyExists 细分）。
+2. **createFile 父目录缺失的两壳分岔**（⛔ 同形，设计分岔待裁决）：扩展壳**隐式建父目录**
+   （schema 写明「父目录不存在时一并创建」＋幂等在建档前）⫦ 桌面 create_file_at
+   **拒**（NOT_FOUND「建夹是 createFolder 的活，⛔ 隐式建夹」）——同一实参两壳两种树。
+   哪边是正本要拍板：桌面保守（⛔ 隐式动作）在案在先，扩展壳的便利是后加的设计——
+   拍板后一侧对齐（若保扩展壳形：桌面补隐式建夹；若保桌面形：扩展壳摘隐式臂＋改 schema 句）。
+3. **bindings.set 空/纯空白 celltype**：两壳都照写 `{"": "..."}`＝惰性垃圾键（永不命中解析，
+   只污表）。BAD_ARGS 拒空键要两壳同批（桌面 arg_str 无判、扩展壳 setBindingInDir 无判）。
