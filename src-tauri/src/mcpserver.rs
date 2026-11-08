@@ -127,6 +127,24 @@ pub fn pipe_name_for(root_fs_path: &str) -> String {
     }
 }
 
+/// 实例管（RT-27① 收口）：`vv-mcp-<根哈希>-p<pid>`——**每颗桌面进程一根自己的管**。
+/// 为什么要有它：同工程开两窗＝两进程，而根管全机只有一根 ⇒ 后到实例探活命中就让位，
+/// 它的 in-app agent 被静默委托进先起那扇窗的桥——**审批卡弹在别人的窗**（人在 B 窗干活、
+/// 卡在 A 窗冒头、A 窗的人替 B 窗的 agent 点头＝审批的用户归属错乱，红队 RT-27 五连灭直捕）。
+/// 实例管让每扇窗的 agent 回自己的桥：卡上自己的窗、账进同一本（同根 ⇒ 同一本 .vv/audit，
+/// 跨进程共写＝4981a92 链尾采纳在案）。
+/// 分工：实例管**每窗必起**（⛔ 探活让位——它就是为本窗而生的）；根管照旧先起先得
+/// （外部 agent 按根连＝落在主窗，这是文档口径不是 bug）。
+/// 管名按「根＋pid」可推导（台架/红队知道 pid 就知道管名，⛔ 另起一套发现协议）。
+pub fn pipe_name_for_instance(root_fs_path: &str, pid: u32) -> String {
+    let base = pipe_name_for(root_fs_path);
+    if cfg!(windows) {
+        format!("{base}-p{pid}")
+    } else {
+        base.replace(".sock", &format!("-p{pid}.sock"))
+    }
+}
+
 // ────────────────────────────── 注册表（真相＝这张表）──────────────────────────────
 
 struct DesktopTool {
@@ -3448,18 +3466,22 @@ fn activation_face() -> Value {
     })
 }
 
-/// bridge 四键＝LISTENING／YIELDED∥SKIPPED／CONNS 三处账＋pipe_name_for（pipe 只在 listening 时报＝
-/// 扩展壳「门在哪只在门开着时说」同义；没在听时 skipped 如实交原因——闸拦（env/契约）或双开让位）。
+/// bridge 五键＝LISTENING（根管）／LISTENING_INST（实例管）／YIELDED∥SKIPPED／CONNS 四处账＋
+/// pipe_name_for（pipe 只在 listening 时报＝扩展壳「门在哪只在门开着时说」同义；没在听时 skipped 如实交
+/// 原因——闸拦（env/契约）或双开让位）。RT-27①：`pipeInstance`＝本进程实例管（每窗一根，⛔ 让位）——
+/// in-app agent 走它＝审批卡上自己的窗；外部 agent 按根连 `pipe`＝落在主窗（文档口径）。
 fn bridge_face(root: &Path) -> Value {
     let listening = bridge_listening();
+    let inst = LISTENING_INST.load(Ordering::Relaxed);
     json!({
         "listening": listening,
         "pipe": if listening { json!(pipe_name_for(&root.to_string_lossy())) } else { Value::Null },
+        "pipeInstance": if inst { json!(pipe_name_for_instance(&root.to_string_lossy(), std::process::id())) } else { Value::Null },
         "conns": CONNS.load(Ordering::Relaxed),
         "skipped": if !listening {
             SKIPPED.lock().unwrap().map(|s| json!(s)).unwrap_or_else(|| {
                 if YIELDED.load(Ordering::Relaxed) {
-                    json!("双开让位（管道已有活服务——扩展壳/另一实例在接待这个工程）")
+                    json!("双开让位（管道已有活服务——扩展壳/另一实例在接待这个工程；本窗 agent 走实例管不受影响）")
                 } else { Value::Null }
             })
         } else { Value::Null },
@@ -4122,6 +4144,8 @@ static CUR: Mutex<Option<PathBuf>> = Mutex::new(None);
 /// 醒来见代数换了就退场）。⛔ 拿 CUR 再锁比对（服务环持锁会跟 claim 互掐）。
 static GEN: AtomicU64 = AtomicU64::new(0);
 static LISTENING: AtomicBool = AtomicBool::new(false);
+/// 实例管接客账（RT-27①：pipeInstance 键的**落笔点**＝本进程的实例管接到第一客——与 LISTENING 对根管同义）。
+static LISTENING_INST: AtomicBool = AtomicBool::new(false);
 /// 双开让位账（sys.ping/getStatus 的 bridge.skipped）：serve_loop 探活命中＝管上是别人（扩展壳/另一实例），
 /// 本壳让位这件事此前只有一行 stderr——桥上读数从此有据（与扩展壳 bridgeState.skipped 同族）。
 static YIELDED: AtomicBool = AtomicBool::new(false);
@@ -4175,9 +4199,12 @@ fn claim_bridge(root: &Path) -> Option<u64> {
     // 管上还没有等待者（probe 连不上），不补戳＝那环永挂（旧管名继续接客＝换根后两环共存的坏形状）。
     #[cfg(windows)]
     if let Some(old_root) = old {
-        let old_pipe = pipe_name_for(&old_root.to_string_lossy());
+        let old_slash = old_root.to_string_lossy().to_string();
+        let old_pipe = pipe_name_for(&old_slash);
+        let old_inst = pipe_name_for_instance(&old_slash, std::process::id());
         for _ in 0..20 {
-            if win_pipe::probe_alive(&old_pipe) { break; }
+            // 双管同戳（RT-27①：实例环也阻塞在 ConnectNamedPipe，同一颗退役哨兵＝同一拍戳醒）
+            if win_pipe::probe_alive(&old_pipe) && win_pipe::probe_alive(&old_inst) { break; }
             std::thread::sleep(std::time::Duration::from_millis(50));
         }
     }
@@ -4364,12 +4391,46 @@ mod win_pipe {
 
 #[cfg(windows)]
 fn serve_loop(root: PathBuf, app: AppHandle, my_gen: u64) {
-    serve_loop_generic(root, move |r| Box::new(TauriHost { app: app.clone(), root: r }), my_gen);
+    let factory: std::sync::Arc<dyn Fn(PathBuf) -> Box<dyn BridgeHost + Send> + Send + Sync> =
+        std::sync::Arc::new(move |r| Box::new(TauriHost { app: app.clone(), root: r }));
+    serve_two_pipes(root, factory, my_gen);
+}
+
+/// RT-27①：一进程两根管——**实例管**（`vv-mcp-<根>-p<pid>`，本窗 agent 专用，⛔ 探活让位）
+/// 与**根管**（`vv-mcp-<根>`，外部 agent 按根连；已被别实例/扩展壳接待＝让位，照旧）。
+/// 两环共一颗代数哨兵（换根退役同拍）；实例管先起——它是本窗 agent 的命根，⛔ 被根管的让位拖住。
+#[cfg(windows)]
+fn serve_two_pipes(
+    root: PathBuf,
+    factory: std::sync::Arc<dyn Fn(PathBuf) -> Box<dyn BridgeHost + Send> + Send + Sync>,
+    my_gen: u64,
+) {
+    let root_slash = root.to_string_lossy().to_string();
+    let inst_pipe = pipe_name_for_instance(&root_slash, std::process::id());
+    {
+        let (r, f) = (root.clone(), factory.clone());
+        std::thread::spawn(move || serve_one_pipe(r, inst_pipe, f, my_gen, false));
+    }
+    serve_one_pipe(root, pipe_name_for(&root_slash), factory, my_gen, true);
 }
 
 #[cfg(windows)]
-fn serve_loop_generic(root: PathBuf, make_host: impl Fn(PathBuf) -> Box<dyn BridgeHost + Send> + Send + 'static, my_gen: u64) {
-    let pipe = pipe_name_for(&root.to_string_lossy());
+fn serve_loop_generic(root: PathBuf, make_host: impl Fn(PathBuf) -> Box<dyn BridgeHost + Send> + Send + Sync + 'static, my_gen: u64) {
+    let factory: std::sync::Arc<dyn Fn(PathBuf) -> Box<dyn BridgeHost + Send> + Send + Sync> =
+        std::sync::Arc::new(make_host);
+    serve_two_pipes(root, factory, my_gen);
+}
+
+/// 一根管的服务环（根管与实例管同一颗本体）：`yield_if_busy`＝根管的让位纪律（实例管恒 false）。
+/// 接客账：`yield_if_busy==true` 落 LISTENING（根管），false 落 LISTENING_INST（实例管）。
+#[cfg(windows)]
+fn serve_one_pipe(
+    root: PathBuf,
+    pipe: String,
+    make_host: std::sync::Arc<dyn Fn(PathBuf) -> Box<dyn BridgeHost + Send> + Send + Sync>,
+    my_gen: u64,
+    yield_if_busy: bool,
+) {
     // 代数判（换根退役的唯一哨兵）：阻塞点前后都查——戳醒/错误重试的每条路都先问它。
     let alive = || GEN.load(Ordering::SeqCst) == my_gen;
     // 建实例的统一入口（三处重试环共用）：退役即 None（⛔ 退役环还占着管名＝新根没起时旧管还在接客）。
@@ -4382,7 +4443,7 @@ fn serve_loop_generic(root: PathBuf, make_host: impl Fn(PathBuf) -> Box<dyn Brid
         }
         None
     };
-    if win_pipe::probe_alive(&pipe) {
+    if yield_if_busy && win_pipe::probe_alive(&pipe) {
         if alive() {
             YIELDED.store(true, Ordering::Relaxed);   // 让位上账（桥上读数 sys.ping/getStatus 的 skipped 吃这颗）
             eprintln!("[vv-mcp] 管道已有活服务（扩展壳在服务这个工程？），桌面桥让位: {pipe}");
@@ -4405,7 +4466,11 @@ fn serve_loop_generic(root: PathBuf, make_host: impl Fn(PathBuf) -> Box<dyn Brid
         if !alive() {
             return;   // 被戳醒的那一发（claim 的探活）＝退役信号，⛔ 当客接
         }
-        LISTENING.store(true, Ordering::Relaxed);
+        if yield_if_busy {
+            LISTENING.store(true, Ordering::Relaxed);
+        } else {
+            LISTENING_INST.store(true, Ordering::Relaxed);
+        }
         let Some(fresh) = fresh_instance(&pipe) else { return };
         // 先把新实例放进 next，换出已连接的旧实例——交接完成时管上已有等待者。
         let accepted = std::mem::replace(&mut next, fresh);

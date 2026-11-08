@@ -355,7 +355,7 @@ export function parseListening(line) {
 }
 
 /** spawn 用的 opencode 配置（注入 OPENCODE_CONFIG_CONTENT；形状纪律见计划 §1.5）。 */
-export function buildOpencodeConfig({ cwd, nodeBin, mcpBridge }) {
+export function buildOpencodeConfig({ cwd, nodeBin, mcpBridge, mcpPipe }) {
   const cfg = {
     permission: {
       edit: 'allow',
@@ -384,8 +384,9 @@ export function buildOpencodeConfig({ cwd, nodeBin, mcpBridge }) {
     }
   } catch { /* 没档/坏档＝内嵌默认 */ }
   if (mcpBridge) {
+    // RT-27①：桌面壳实例管（每窗一根）——显式 --mcp-pipe 优先；缺省按根推导（扩展壳/单窗照旧）。
     cfg.mcpServers = {
-      'verilog-visualizer': { command: nodeBin, args: [mcpBridge, '--project', cwd] },
+      'verilog-visualizer': { command: nodeBin, args: [mcpBridge, '--project', cwd, ...(mcpPipe ? ['--pipe', mcpPipe] : [])] },
     };
   }
   return cfg;
@@ -453,11 +454,12 @@ export function isProgressEvent(type) {
 }
 
 function parseArgs(argv) {
-  const out = { cwd: '', nodeBin: 'node', mcpBridge: '', model: '' };
+  const out = { cwd: '', nodeBin: 'node', mcpBridge: '', mcpPipe: '', model: '' };
   for (let i = 2; i < argv.length; i++) {
     if (argv[i] === '--cwd') out.cwd = argv[++i] ?? '';
     else if (argv[i] === '--node') out.nodeBin = argv[++i] ?? 'node';
     else if (argv[i] === '--mcp-bridge') out.mcpBridge = argv[++i] ?? '';
+    else if (argv[i] === '--mcp-pipe') out.mcpPipe = argv[++i] ?? '';
     else if (argv[i] === '--model') out.model = argv[++i] ?? '';
   }
   return out;
@@ -622,7 +624,7 @@ async function main() {
   const fail = (msg) => { emit(tagSession({ type: 'error', message: msg }, tr.ctx.sessionId)); killTree(); process.exit(1); };
 
   const bin = resolveOpencodeBin({ repoRoot });
-  const config = buildOpencodeConfig({ cwd, nodeBin: args.nodeBin, mcpBridge: args.mcpBridge });
+  const config = buildOpencodeConfig({ cwd, nodeBin: args.nodeBin, mcpBridge: args.mcpBridge, mcpPipe: args.mcpPipe });
 
   // 端口（审查线 P3-6）：`--port 0`＝OS 分口、listening 行里现读真口——findFreePort 的
   // 「探空再放」是 TOCTOU（探完到 spawn 之间口可被抢）；stdout 从此常读（pipe 了从不读＝

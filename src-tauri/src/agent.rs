@@ -490,11 +490,14 @@ fn claude_mcp_args(app: &AppHandle, cwd: &PathBuf) -> Vec<String> {
             return Vec::new();
         }
     };
+    // RT-27①：in-app agent 走**本进程实例管**（同工程双窗＝两进程，根管只一根先起先得——
+    // ⛔ 让 agent 按根推导管名＝审批卡弹到别人窗）。mcp-server.cjs 吃 `--pipe` 显式覆盖。
+    let inst_pipe = crate::mcpserver::pipe_name_for_instance(&cwd.to_string_lossy(), std::process::id());
     let cfg = json!({
         "mcpServers": {
             "verilog-visualizer": {
                 "command": node_bin(),
-                "args": [server.to_string_lossy(), "--project", cwd.to_string_lossy()]
+                "args": [server.to_string_lossy(), "--project", cwd.to_string_lossy(), "--pipe", inst_pipe]
             }
         }
     });

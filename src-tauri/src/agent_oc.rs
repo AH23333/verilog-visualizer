@@ -149,11 +149,14 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
     let mcp_bridge = crate::agent::mcp_server_path(app)
         .map(|p| p.to_string_lossy().to_string())
         .unwrap_or_default();
+    // RT-27①：sidecar 里的 mcp-server.cjs 也走本进程实例管（同工程双窗卡归本窗）
+    let mcp_pipe = crate::mcpserver::pipe_name_for_instance(&root.to_string_lossy(), std::process::id());
     let mut child = Command::new(&node)
         .arg(&script)
         .arg("--cwd").arg(root)
         .arg("--node").arg(&node)
         .arg("--mcp-bridge").arg(&mcp_bridge)
+        .arg("--mcp-pipe").arg(&mcp_pipe)
         .current_dir(root)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

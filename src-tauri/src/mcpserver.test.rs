@@ -4302,6 +4302,55 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         std::fs::remove_dir_all(&root).ok();
     }
 
+    /// RT-27①（红队 2026-11-08）：同工程双实例＝两进程——根管先起先得（外部 agent 按根连＝主窗，
+    /// 文档口径）；**实例管**（`vv-mcp-<根>-p<pid>`）每窗必起⛔ 让位＝本窗 agent 的卡上本窗。
+    /// 钉：实例管名可推导（根+pid）；根管被占时实例管照活照答（让位只让根管）。
+    /// 反向自证：serve_two_pipes 摘掉实例环＝「实例管照答」臂红。
+    #[cfg(windows)]
+    #[test]
+    fn instance_pipe_survives_the_root_pipe_being_taken() {
+        let _coord = crate::mcpserver::BRIDGE_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
+        let root = std::env::temp_dir().join(format!("vv-mcp-inst-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        // 先占根管（＝另一实例/扩展壳已在服务这颗根的形）
+        let root_pipe = pipe_name_for(&root.to_string_lossy());
+        let holder = win_pipe::create_instance(&root_pipe, 8192).expect("占管失败");
+        // 起桥：根管让位（YIELDED 上账），实例管必须照起
+        ensure_with(root.clone(), |_| Box::new(fake(true)));
+        let inst = pipe_name_for_instance(&root.to_string_lossy(), std::process::id());
+        assert!(inst.ends_with(&format!("-p{}", std::process::id())) && inst.starts_with(r"\\.\pipe\vv-mcp-"),
+            "实例管名＝根哈希+pid 可推导: {inst}");
+        let mut alive = false;
+        for _ in 0..50 {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            if win_pipe::probe_alive(&inst) { alive = true; break; }
+        }
+        assert!(alive, "根管被占时实例管没起（5s）＝本窗 agent 又被静默委托");
+        assert!(YIELDED.load(Ordering::Relaxed), "根管让位要上账");
+        // 实例管真答一枪（sys.ping 免卡免闸——活体读数）
+        let mut client = None;
+        for _ in 0..80 {
+            match win_pipe::Client::connect(&inst) { Ok(c) => { client = Some(c); break; } Err(_) => std::thread::sleep(std::time::Duration::from_millis(100)) }
+        }
+        let client = client.expect("实例管连不上");
+        client.write_message(b"{\"id\":7,\"tool\":\"sys.ping\"}\n").unwrap();
+        let mut acc: Vec<u8> = Vec::new();
+        let mut tmp = [0u8; 8192];
+        loop {
+            let n = client.read_message(&mut tmp).unwrap();
+            if n == 0 { break; }
+            acc.extend_from_slice(&tmp[..n]);
+            if acc.contains(&b'\n') { break; }
+        }
+        let out: Value = serde_json::from_slice(&acc).unwrap();
+        assert_eq!(out["ok"], json!(true), "实例管回包: {out}");
+        assert!(out["result"]["bridge"]["pipeInstance"].as_str().unwrap_or("").ends_with(&format!("-p{}", std::process::id())),
+            "读数面要报实例管门在哪: {out}");
+        drop(client);
+        drop(holder);
+        std::fs::remove_dir_all(&root).ok();
+    }
+
     /// 2026-11-08 裁断（MCP 桥懒起收口）闸格钉：三道闸内建两颗（env VV_MCP=off／契约 mcp 关）拦起桥＋
     /// 幂等键按根＋换根重判（换到关闸根＝旧服务停）。打 claim_bridge 认领面（⛔ 起真管——闸语义层）；
     /// 真管活体归 ensure_brings_the_bridge_up_for_real 那格。BRIDGE_TEST_COORD 串行＝⛔ 互退役。
