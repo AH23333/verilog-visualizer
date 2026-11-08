@@ -83,12 +83,12 @@ describe('buildClosure：两颗壳共用的那颗引擎（语义逐条可红）'
     const bd = fakeBindings({ '_': { gates: 'parts/gates.v' }, 'src/_': { half: 'parts/half.v' } });
     const job = await buildClosure('src/top.v', { readText: fs.readText, bindingsFor: bd.bindingsFor, entryBase: 'top', t: fakeT });
     expect(job.files.map((f) => f.name).sort()).toEqual(['parts/gates.v', 'parts/half.v', 'src/top.v']);
-    // 读数形状（本批现读，⛔ 靠猜）：入口读 1 次；**校验读按"哪颗文件例化了它"各来一次**，
-    // 再加队列取正文那一次 ⇒ `half`（只被入口例化）2 次、`gates`（被入口与 half.v 各例化一次）3 次。
-    // 去重发生在**入队**那一维（`seen` 集），⛔ 发生在读取次数上——记下来免得下一位把 3 当回归。
+    // 读数形状（双读收口 2026-11-08 后）：**每颗实档每轮闭包只读一次**——defMods 检查与队列取正文
+    // 同吃 defCache；同名多实例（half u_a/u_b）按类型去重本就只碰一颗。旧形是「校验读＋入队读」
+    // 两遍（half 2、gates 3），那颗账翻篇了：去重发生在读取这一维，⛔ 只是入队那一维。
     expect(fs.reads.filter((r) => r === 'src/top.v').length).toBe(1);
-    expect(fs.reads.filter((r) => r === 'parts/half.v').length).toBe(2);
-    expect(fs.reads.filter((r) => r === 'parts/gates.v').length).toBe(3);
+    expect(fs.reads.filter((r) => r === 'parts/half.v').length).toBe(1);
+    expect(fs.reads.filter((r) => r === 'parts/gates.v').length).toBe(1);   // 被入口与 half.v 各例化一次，也只读一遍
     expect(new Set(fs.reads).size).toBe(3);
     expect(job.topModule).toBe('top');
     expect(job.entryName).toBe('src/top.v');
@@ -169,9 +169,10 @@ describe('buildClosure：两颗壳共用的那颗引擎（语义逐条可红）'
     const bd = fakeBindings({ 'src/_': { a: 'src/a.v', b: 'src/b.v' } });
     const job = await buildClosure('src/a.v', { readText: fs.readText, bindingsFor: bd.bindingsFor, entryBase: 'a', t: fakeT });
     expect(job.files.map((f) => f.name).sort()).toEqual(['src/a.v', 'src/b.v']);
-    // 每颗两次（校验读＋入队读，见 [1] 那条注释），⛔ 第三次＝环守卫（visited 集）真的挡住了回头引用
-    expect(fs.reads.filter((r) => r === 'src/a.v').length).toBe(2);
-    expect(fs.reads.filter((r) => r === 'src/b.v').length).toBe(2);
+    // 双读收口后**含入口也只读一遍**：环例化指回入口时 defMods 检查吃 defCache 里那份
+    // （旧形每颗两次——校验读＋入队读），⛔ 第二次＝环守卫（visited 集）与读数收口真的都挡住了
+    expect(fs.reads.filter((r) => r === 'src/a.v').length).toBe(1);
+    expect(fs.reads.filter((r) => r === 'src/b.v').length).toBe(1);
     expect(job.bindingErrors).toBeUndefined();
   });
 
@@ -182,6 +183,49 @@ describe('buildClosure：两颗壳共用的那颗引擎（语义逐条可红）'
     expect(job.bindingErrors![0]).toContain('[BINDING_UNRESOLVED_RECORD]');
     expect(job.bindingErrors![0]).toContain('文件不存在');
     expect(job.bindingRefs).toContain('parts/gates.v');                            // 引用即记账，用户修好那颗文件才等得来自动重编译
+  });
+
+  it('[10] 双读收口·TOCTOU：检查与正文同一份快照（旧形两读之间被改写＝检查见旧、内容见新的混编）', async () => {
+    // half.v 第一读交 V1（含 module half），若再读交 V2——旧形：defMods 检查吃 V1、队列取正文吃 V2＝混编；
+    // 收口后只读一遍 ⇒ 闭包正文恒为 V1 那份快照。
+    let halfReads = 0;
+    const fs = fakeFs({ 'src/top.v': TOP, 'parts/half.v': HALF, 'parts/gates.v': GATES });
+    const origRead = fs.readText;
+    fs.readText = async (rel: string) => {
+      const text = await origRead(rel);
+      if (rel === 'parts/half.v') { halfReads++; if (halfReads > 1) return text.replace('module half', 'module half_V2'); }
+      return text;
+    };
+    const bd = fakeBindings({ '_': { gates: 'parts/gates.v' }, 'src/_': { half: 'parts/half.v' } });
+    const job = await buildClosure('src/top.v', { readText: fs.readText, bindingsFor: bd.bindingsFor, entryBase: 'top', t: fakeT });
+    expect(halfReads).toBe(1);                                                       // 每颗实档每轮只读一遍
+    const half = job.files.find((f) => f.name === 'parts/half.v');
+    expect(half!.content).toContain('module half');                                  // 快照＝第一读那份（⛔ 混进后读的形状）
+    expect(half!.content).not.toContain('half_V2');
+  });
+
+  it('[11] 双读收口·同档多实例绑定：defs.v 被两条不同实例名绑定 ⇒ 只读一遍，且 defMods 逐实例照判', async () => {
+    // 同一颗定义档被不同实例名指向：读数仍是一遍；而「含不含那颗 module」必须**逐实例**判——
+    // 缓存的是「正文+模块清单」，⛔ 缓存「这档算合法」这颗结论（否则 b 未定义被放行＝静默混编）。
+    const TWO = 'module a(input x, output y); assign y = x; endmodule\nmodule b(input x, output y); assign y = ~x; endmodule\n';
+    const ONLY_A = 'module a(input x, output y); assign y = x; endmodule\n';
+    const TOP2 = 'module top(input x, output y); wire s, t; a ua(.x(x), .y(s)); b ub(.x(x), .y(t)); assign y = s & t; endmodule\n';
+    const fs = fakeFs({ 'src/top.v': TOP2, 'parts/defs.v': TWO, 'parts/only_a.v': ONLY_A });
+    const bd = fakeBindings({ 'src/_': { a: 'parts/defs.v', b: 'parts/defs.v' } });
+    const job = await buildClosure('src/top.v', { readText: fs.readText, bindingsFor: bd.bindingsFor, entryBase: 'top', t: fakeT });
+    expect(job.bindingErrors).toBeUndefined();
+    expect(fs.reads.filter((r) => r === 'parts/defs.v').length).toBe(1);             // 两条绑定同档＝一遍
+    expect(job.files.map((f) => f.name).sort()).toEqual(['parts/defs.v', 'src/top.v']);
+
+    // 负面对照：第二颗实例名在那颗档里**没有** ⇒ 照报 BINDING_UNRESOLVED_RECORD（缓存⛔ 免判）
+    const fs2 = fakeFs({ 'src/top.v': TOP2, 'parts/only_a.v': ONLY_A });
+    const bd2 = fakeBindings({ 'src/_': { a: 'parts/only_a.v', b: 'parts/only_a.v' } });
+    const job2 = await buildClosure('src/top.v', { readText: fs2.readText, bindingsFor: bd2.bindingsFor, entryBase: 'top', t: fakeT });
+    expect(fs2.reads.filter((r) => r === 'parts/only_a.v').length).toBe(1);
+    expect(job2.bindingErrors!.length).toBe(1);
+    expect(job2.bindingErrors![0]).toContain('[BINDING_UNRESOLVED_RECORD]');
+    expect(job2.bindingErrors![0]).toContain('b');
+    expect(job2.files.map((f) => f.name).sort()).toEqual(['parts/only_a.v', 'src/top.v']);   // a 合法照入
   });
 
   it('[9] normalizeRel：' + '`a/./b`、`a/../b`、反斜杠都折成干净的 / 相对名（⛔ 靠 path/Uri）', () => {

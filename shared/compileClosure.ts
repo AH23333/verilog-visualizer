@@ -85,11 +85,30 @@ export async function buildClosure(entryRel: string, deps: ClosureDeps): Promise
   seen.add(entry.toLowerCase());
   let entryText = '';
   let entryRead = false;         // 入口那颗到底读成功没有——空文件＝读成功而正文为空，⛔ 报成"读不到"
+  // 定义档读数收口（2026-11-08，双读真修）：旧形 defMods 检查读一遍、队列取正文又读一遍——
+  // 121 颗闭包＝121 次白读 IO（大工程真机 closure 单价 0.65s 里一半是这颗）。现在**每颗实档
+  // 每轮闭包只读一次**：defMods 检查与队列取正文同吃这份缓存；预填正文的队列项⛔ 再进读路径。
+  // 顺带收编一颗旧形暗病：两读之间文件被改写 ⇒ 检查见旧、内容见新的**混编**（TOCTOU）——
+  // 现在正文与检查同一份快照。null＝读失败（错误面与旧形同，且同颗烂档多实例引用只读一遍、
+  // 每颗引用点各报各的错——错误计数语义不变）。
+  const defCache = new Map<string, { text: string; mods: string[] } | null>();
+  const readDefCached = async (defRel: string): Promise<{ text: string; mods: string[] } | null> => {
+    const key = defRel.toLowerCase();
+    if (!defCache.has(key)) {
+      let hit: { text: string; mods: string[] } | null = null;
+      try { const text = await readText(defRel); hit = { text, mods: parseVerilogModules(text) }; } catch { /* null＝读失败 */ }
+      defCache.set(key, hit);
+    }
+    return defCache.get(key)!;
+  };
   while (queue.length) {
     const item = queue.shift()!;
     let content = item.content;
     if (!content) {
-      try { content = await readText(item.name); if (item.name === entry) entryRead = true; } catch { continue; }
+      const def = await readDefCached(item.name);   // 与 defMods 检查同一份缓存（环例化指回入口＝零重读）
+      if (!def) continue;
+      if (item.name === entry) entryRead = true;
+      content = def.text;
     }
     files.set(item.name.toLowerCase(), { name: item.name, content });
     if (!entryText) entryText = content;
@@ -111,26 +130,21 @@ export async function buildClosure(entryRel: string, deps: ClosureDeps): Promise
       if (isVerilogPath(ov)) {
         const defRel = normalizeRel(ov);
         bindingRefs.add(defRel.toLowerCase());
-        let defText = '';
-        let defMods: string[] = [];
-        try {
-          defText = await readText(defRel);
-          defMods = parseVerilogModules(defText);
-        } catch {
+        const def = await readDefCached(defRel);   // 双读收口：这份缓存的正文直接随单入队（⛔ 队列重读）
+        if (!def) {
           bindingErrors.push(t('[BINDING_UNRESOLVED_RECORD] 模块「{inst}」按记录取「{ov}」，但文件不存在（recorded → {ov}）', { inst, ov }));
           anchors.push(anchorOf(inst));
           continue;
         }
-        if (!defMods.includes(inst)) {
-          bindingErrors.push(t('[BINDING_UNRESOLVED_RECORD] 模块「{inst}」按记录取「{ov}」，但该文件里没有它（recorded → {ov}；该文件内定义的是：{defs}{more}）', { inst, ov, defs: defMods.slice(0, 4).join('、') || t('无'), more: defMods.length > 4 ? '…' : '' }));
+        if (!def.mods.includes(inst)) {
+          bindingErrors.push(t('[BINDING_UNRESOLVED_RECORD] 模块「{inst}」按记录取「{ov}」，但该文件里没有它（recorded → {ov}；该文件内定义的是：{defs}{more}）', { inst, ov, defs: def.mods.slice(0, 4).join('、') || t('无'), more: def.mods.length > 4 ? '…' : '' }));
           anchors.push(anchorOf(inst));
           continue;
         }
         const key = defRel.toLowerCase();
         if (seen.has(key)) continue;
         seen.add(key);
-        queue.push({ name: defRel, content: '', ownerRel: defRel });
-        void defText;                                     // 正文下一轮由队列自己读（此处只判"含不含那颗 module"）
+        queue.push({ name: defRel, content: def.text, ownerRel: defRel });   // 正文随单走＝与检查同一份快照（⛔ 两读混编）
       } else if (/\.(djs|gate)$/i.test(ov)) {
         // M2：`.djs/.gate` 部件 → 转 Verilog module 注入闭包；子部件按部件所在目录递归。
         bindingRefs.add(normalizeRel(ov).toLowerCase());

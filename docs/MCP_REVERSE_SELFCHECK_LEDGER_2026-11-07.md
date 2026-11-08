@@ -965,3 +965,29 @@ selfClaims×4/docPointers/rollbackFacts/vscodeShell/zz-hier-probe——pathFixtu
 队列内容又一遍——2403 工程的 121 闭包＝121 次白读 IO）。优化面（defText 复用给队列）归
 后续专项，与桌面镜像同改（⛔ 单边改＝两壳 IO 计数分岔）。
 
+## §三十三 buildClosure 双读收口（2026-11-08 第五批 T1，调度线点单「自己收掉」）
+
+**修（shared/compileClosure.ts）**：`defCache`（按档名小写）——defMods 检查与队列取正文同吃一份缓存，
+**每颗实档每轮闭包只读一次**；队列项预填正文（⛔ 再进读路径）。同颗烂档多实例引用只读一遍、
+每颗引用点各报各的错（错误计数语义不变）；同档被两条不同实例名绑定只读一遍而 defMods **逐实例**照判
+（缓存的是「正文+模块清单」⛔ 缓存「这档算合法」的结论）。
+
+**顺带收编旧形暗病（TOCTOU）**：两读之间文件被改写 ⇒ 旧形检查见旧、内容见新的**混编**；
+现在正文与检查同一份快照。
+
+**前后读数（121 链实测，`defCache` 前后 stash 对照）**：readText 调用 **241 → 121 次**（恰半）；
+墙钟 6.8→6.3ms（内存 fs 几乎不动＝预料中，win 在真盘 IO——真机 2403 工程 closure 单价 647ms/121 颗
+≈2.7ms 每读，省 121 读≈**预期砍半**）。
+
+**判据**：compileClosure.test.ts [1][7] 读数钉随语义翻篇（旧钉钉的就是双读本身——half 2→1、gates 3→1、
+环 a/b 各 2→1，注释翻篇记账）；新增 [10] TOCTOU 快照钉（首读 V1 再读 V2 ⇒ 闭包恒为 V1 快照）
+＋[11] 同档多实例绑定钉（一读＋逐实例照判＋负面缺名照报）。**反向自证实录**：compilePump ① 竞窗格
+在本修后当场红——注入锚的是旧双读序（aReads===2 才是内容读）＝判据网把读序变化**咬住**了；
+按新读序（每档一遍：aReads===1 捕获、cReads===1 慢尾）重校准后三格对 fa9ff82^（无泵版）全红、
+对修复版全绿。extensionHost 278/278、compilePump 3/3、契约族 98/98（合计 321/321）、tsc 我档零红。
+
+**移交（Rust 线，⛔ 越域改）**：桌面镜像 `closure_job`（protocol.rs:5547）**同双读**——
+L5591 校验读（defMods）＋L5564 队列重读，Node 结构无 content 字段。同法修＝队列节点带
+content（或等价 def_cache）；判据＝mcpserver.test.rs `compile_closure_reports_the_five_error_families`
+族加读数钉（Rust 侧读盘经 fs::read_to_string，计数钩注 read_text 包装）。两壳引擎语义同步纪律同前。
+

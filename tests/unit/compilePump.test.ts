@@ -56,9 +56,9 @@ describe('编译泵（重编译竞窗与保存风暴）', () => {
     await cp.compileAndShow(c, topUri, ensurePanel);   // 首编译（V2 时代）＋lastJob 落
     expect(msgs.length).toBe(1);
 
-    // 竞窗复现（buildClosure 的读序是 BFS：入口 → 各例化 defMods 读 → 队列内容读；被绑档每轮读两遍）。
-    // 注入：A 发抓到 a.v 的**内容读**（aReads=2，V2）那一刻把盘上 a.v 翻成 V3（＝两次保存之间的改盘）；
-    // A 余下的 IO 只剩 c.v 的内容读（cReads=2）——拖 80ms＝A 慢尾。B 在翻盘后发，全量读 V3 秒完。
+    // 竞窗复现（双读收口后每颗实档每轮读一遍：A 的读序＝top → a → c 各一次）。
+    // 注入：A 读 a.v（aReads=1）那一刻交 V2 字节并把盘上 a.v 翻成 V3（＝两次保存之间的改盘）；
+    // A 余下的 IO 只剩 c.v（cReads=1）——拖 80ms＝A 慢尾。B 在翻盘后发，全量读 V3 秒完。
     // 旧形下 A 晚到 ⇒ A 的 V2 单盖在 B 的 V3 单上＝面板停在陈旧电路。
     const origRead = vscode.workspace.fs.readFile;
     let aReads = 0, cReads = 0;
@@ -66,7 +66,7 @@ describe('编译泵（重编译竞窗与保存风暴）', () => {
       const p = String(u?.path ?? '');
       if (p.endsWith('/a.v')) {
         aReads++;
-        if (aReads === 2) {
+        if (aReads === 1) {
           const bytes = new TextEncoder().encode('module a(input wire x, output wire y); assign y = x; // V2\nendmodule\n');
           vscode.seedText(`${ROOT}/a.v`, 'module a(input wire x, output wire y); assign y = ~x; // V3\nendmodule\n');   // 改盘事件
           return Promise.resolve(bytes);
@@ -75,7 +75,7 @@ describe('编译泵（重编译竞窗与保存风暴）', () => {
       }
       if (p.endsWith('/c.v')) {
         cReads++;
-        if (cReads === 2) {
+        if (cReads === 1) {
           const bytes = new TextEncoder().encode('module c(input wire x, output wire y); assign y = x;\nendmodule\n');
           return new Promise((res) => setTimeout(() => res(bytes), 80));
         }
