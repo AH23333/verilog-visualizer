@@ -1226,3 +1226,16 @@ excludedDirHit 主人），桌面那句「它侧松弛」删掉或改「两壳�
 前缀键是深目录绑定的正当写法）；part 值含 `..`＝**两壳同形**（桌面 layer_value 同不收——
 跨层 `../` 是绑定值的设计语义；值折出根外两壳同下落，要收＝双壳同批裁决，⛔ 单边）；
 circuits.toggle 桌面收紧两处（只认在盘 .djs）＝既有登记（§六 L1005 族）⛔ 翻案。
+
+## §四十三 Workspace Trust 全景（2026-11-08 第八批：设防→可见性→诊断面，四提交全收）
+
+| 层 | 下落 | 判据 |
+|---|---|---|
+| 设防（eb0e259） | executeTool 一颗闸（perm 税目 file-write/config-write 拦；sys.exec/host.agentRun 执行面拦；compile.compileAndShow 放行＝只读分析；user.runTool 显式拦）＋直调写函数 workspaceWriteTrusted 补闸＋M7 激活清扫受限跳过＋togglePartRole 命令改走工具层 | Trust 格八支＋E24 四支；摘闸两格俱红 |
+| 可见性（ff300d3） | 回话 canonical 句＋hint 指路；首拦通知每会话一次（带「管理工作区信任」直达钮，ui/rpc/mcp 同达）；状态栏常驻牌（activate 挂、点击直达、授予即摘）＋桩补 createStatusBarItem/onDidGrantWorkspaceTrust（初挂错 window 挪正 workspace） | 「五枪一次」「三枪一次」；摘通知/摘牌各红 |
+| 文档（8f28c92） | README「工作区信任（受限模式）」节——禁用/可用两栏表＋三层亮话＋解除方式＋预置配置档不生效明示 | 用户面文档（⛔ 只留台账） |
+| 诊断面（39eeb11） | describeTool gates 尾挂信任臂（⇔ 执行闸同规则；blockers 首插⇒blocked）——旧形照报 ready＝「预演说能打、真打被拦」分叉；selfCheck verdict 进信任维＋findings 点名——旧形把「写不了」说成没事（R184 同族谎） | ⑥b/⑥c；⚠ ⑥c 夹具资格实锤：dirState 缓存曾把 attention 顶包＝摘维反向自证假绿，重置后摘维必红 |
+
+**在册边界**：桌面壳无 Workspace Trust（独立 IDE）＝全族扩展壳特有臂，⛔ 对账问题、
+⛔ 进 shared 主人；对抗面在案——敌工程预置 .vv/api(.grants).json、.vscode/settings.json
+（逃生舱三档）、.vv/tools/ 脚本在受限下全拦死（只作用于非 read 工具）。
