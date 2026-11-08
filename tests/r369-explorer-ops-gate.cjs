@@ -493,7 +493,7 @@ const waitUntil = async (page, fn, { timeout = 15000, what = '条件' } = {}) =>
         renameCall2 = ro.calls.filter((c) => c.method === 'renamePath').pop() || null;
         if (!renameCall2) await sleep(250);
       }
-      const gTitle = await waitUntil(page, () => [...document.querySelectorAll('.dockview-theme-vs .dv-tab')].some((n) => (n.textContent || '').includes('examples/alu_entry.v')), { what: 'tab 标题换新路径' });
+      const gTitle = await waitUntil(page, () => [...document.querySelectorAll('.dockview-theme-vs .dv-tab')].some((n) => (n.textContent || '').includes('alu_entry.v')), { what: 'tab 标题换新路径（B56 起＝基名）' });
       const gAfter = {
         tabs: await page.evaluate(() => [...document.querySelectorAll('.dockview-theme-vs .dv-tab')].map((n) => (n.textContent || '').trim())),
         body: await page.evaluate(() => (((document.querySelector('[data-workbench-source] .view-lines') || {}).textContent || '').replace(/\s+/g, ' '))),

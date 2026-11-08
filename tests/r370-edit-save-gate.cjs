@@ -36,6 +36,8 @@ try { process.on('exit', () => UI.reapViteByPort(PORT)); } catch { }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const ENTRY = 'examples/alu_top.v';
+// B56（e46129a）起 tab 名＝基名（label 短名＋tooltip 全路径）——tab 族判据吃基名（同 r164 校准尺）。
+const TAB_ENTRY = 'alu_top.v';
 /** 真夹具（EOL 归一成 LF：Monaco model 的 EOL 探测以正文为准——夹具字符串与 model.getValue()
  *  两端同一形状，[b]/[d2]/[e] 的「键入后全文」等式才有意义）。编译闭包 7 颗照 r164 那张表——
  *  [e] 那一枪画布真编（Yosys WASM），夹具缺颗＝闭包读不满，顺序断言照样成立但读数瘸腿。 */
@@ -179,7 +181,7 @@ const installTabsHelper = (page) => page.evaluate(() => {
       await page.waitForSelector('[data-workbench-source] .monaco-editor', { timeout: 60000 });
       await waitUntil(page, () => document.querySelectorAll('[data-workbench-source] .view-line').length > 0, { what: 'Monaco 首屏行渲染' });
       await editAtHome(page, 'ZZ');
-      const dirtyTitle = await waitUntil(page, () => window.__tabs().some((t) => t.includes('● ') && t.includes('examples/alu_top.v')), { what: 'tab 标题长出 ● 前缀' });
+      const dirtyTitle = await waitUntil(page, () => window.__tabs().some((t) => t.includes('● ') && t.includes('alu_top.v')), { what: 'tab 标题长出 ● 前缀' });
       // ⚠ model 变了而 .view-lines 的 DOM 是 Monaco 排帧后补的（[b] 的 1442 字节=ZZ 确进了 model）
       // ——读数也要等渲染落地，⛔ 拿一帧前的屏当真值。
       const aBodyIn = await waitUntil(page, () => { const el = document.querySelector('[data-workbench-source] .view-lines'); return !!el && (el.textContent || '').includes('ZZ'); }, { timeout: 5000, what: 'view-lines 渲染出 ZZ' });
@@ -222,7 +224,7 @@ const installTabsHelper = (page) => page.evaluate(() => {
       await page.keyboard.press('Control+s');
       const errShown = await waitUntil(page, () => !!document.querySelector('[data-workbench-source-save-error]'), { what: '存盘错误脸挂出' });
       const errText = await page.evaluate(() => ((document.querySelector('[data-workbench-source-save-error]') || {}).textContent || '').trim());
-      const stillDirty = (await tabs(page)).some((t) => t.includes('● ') && t.includes(ENTRY));
+      const stillDirty = (await tabs(page)).some((t) => t.includes('● ') && t.includes(TAB_ENTRY));
       const noNote = await page.evaluate(() => !document.querySelector('[data-workbench-source-note]'));
       const denyReply = (await DESK.deskReadout(page)).replies.filter((r) => r.method === 'writeTextFile' && r.err).pop();
       (dirty2 && errShown && errText.includes('没能保存') && errText.includes('[API_BUSY]') && errText.includes('活闸假拒单')
@@ -279,7 +281,7 @@ const installTabsHelper = (page) => page.evaluate(() => {
       await sampleUrl(page);
 
       // ── [f] 未编辑直接 Ctrl+S → writeTextFile 调用数零增长（干净 no-op）──
-      (await clickTab(page, ENTRY)) || bad('[f] 前置', '源码 tab 点不回去');
+      (await clickTab(page, TAB_ENTRY)) || bad('[f] 前置', '源码 tab 点不回去');
       await page.waitForSelector('[data-workbench-source]', { timeout: 15000 });
       const fClean = await waitUntil(page, () => !window.__tabs().some((t) => t.includes('●')), { what: '源码 tab 回到激活态且无脏前缀' });
       const writesBefore = (await writeCalls(page)).length;
