@@ -114,6 +114,48 @@ describe('buildClosure：两颗壳共用的那颗引擎（语义逐条可红）'
     expect(job.bindingAnchors![at('parts/half.v')].file).toBe('parts/half.v');
   });
 
+  it('[2b] 批量通道 readTexts（性能批①）：实例前沿一枪取回＋逐颗折叠同旧形＋缺通道回逐颗', async () => {
+    const fs = fakeFs({ 'src/top.v': TOP, 'parts/half.v': HALF, 'parts/gates.v': GATES });
+    const bd = fakeBindings({ '_': { gates: 'parts/gates.v' }, 'src/_': { half: 'parts/half.v' } });
+    const batchCalls: string[][] = [];
+    const readTexts = async (rels: string[]) => {
+      batchCalls.push(rels);
+      const m = new Map<string, string | null>();
+      for (const r of rels) { try { m.set(r, await fs.readText(r)); } catch { m.set(r, null); } }
+      return m;
+    };
+    const job = await buildClosure('src/top.v', { readText: fs.readText, readTexts, bindingsFor: bd.bindingsFor, entryBase: 'top', t: fakeT });
+    expect(job.files.map((f) => f.name).sort()).toEqual(['parts/gates.v', 'parts/half.v', 'src/top.v']);
+    // top.v 的前沿（half×2 同名去重＋gates）＝**一枪**批量；half.v 的前沿（gates 已在缓存）＝零枪
+    expect(batchCalls).toEqual([['parts/half.v', 'parts/gates.v']]);
+    // 入口照走 readText（队列第一项——预取只管实例前沿，⛔ 把入口也批进去）
+    expect(fs.reads.filter((r) => r === 'src/top.v').length).toBe(1);
+    // 批量里读不到＝与串行同一句 BINDING_UNRESOLVED_RECORD（逐颗折叠⛔ 整批毙）
+    const fs2 = fakeFs({ 'src/top.v': TOP, 'parts/half.v': HALF });
+    const readTexts2 = async (rels: string[]) => {
+      const m = new Map<string, string | null>();
+      for (const r of rels) { m.set(r, r === 'parts/gates.v' ? null : await fs2.readText(r)); }
+      return m;
+    };
+    const job2 = await buildClosure('src/top.v', { readText: fs2.readText, readTexts: readTexts2, bindingsFor: bd.bindingsFor, entryBase: 'top', t: fakeT });
+    const unresolved = job2.bindingErrors!.filter((m) => m.includes('[BINDING_UNRESOLVED_RECORD]') && m.includes('gates'));
+    expect(unresolved.length).toBe(2);   // top.v 与 half.v 各引用一次＝各报各的（错误计数语义与串形同）
+    expect(job2.files.map((f) => f.name).sort()).toEqual(['parts/half.v', 'src/top.v']);   // 读不到的那颗⛔ 进闭包（同旧形）
+    // 缺通道＝回逐颗，产出与批量形逐字节同（⛔ 两条路两把尺）
+    const job3 = await buildClosure('src/top.v', { readText: fs.readText, bindingsFor: bd.bindingsFor, entryBase: 'top', t: fakeT });
+    expect(job3.files.map((f) => [f.name, f.content])).toEqual(job.files.map((f) => [f.name, f.content]));
+    expect(job3.topModule).toBe(job.topModule);
+    expect(job3.bindingErrors).toEqual(job.bindingErrors);
+    // 批量通道炸了＝回逐颗（假宿主/旧版宿主没这颗臂时编译⛔ 死——批量是优化不是单点）
+    const job4 = await buildClosure('src/top.v', {
+      readText: fs.readText,
+      readTexts: async () => { throw new Error('宿主没这颗臂'); },
+      bindingsFor: bd.bindingsFor, entryBase: 'top', t: fakeT,
+    });
+    expect(job4.files.map((f) => f.name).sort()).toEqual(['parts/gates.v', 'parts/half.v', 'src/top.v']);
+    expect(job4.bindingErrors).toBeUndefined();
+  });
+
   it('[3] 入口读不到 ⇒ 明确一颗 ENTRY_UNREADABLE，⛔ 交出空单（R165 新补的那半颗）', async () => {
     const fs = fakeFs({});                                                       // 盘上⛔ 那颗 .v
     const bd = fakeBindings({});

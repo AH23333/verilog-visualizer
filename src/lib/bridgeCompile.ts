@@ -13,16 +13,19 @@
 import { buildClosure, type ClosureDeps, type CompileJob } from '../../shared/compileClosure';
 import { baseName, stripVerilogExt } from '../../shared/verilogDomain';
 import { t } from '../i18n';
-import { bridgeReadSource } from './host/desktop';
+import { bridgeReadSource, bridgeReadSources } from './host/desktop';
 import { getHost, type HostConfig } from './host/host';
 
 /**
  * 以 `srcRel`（根相对源码名）为入口算出编译单。
  * 绑定的权威语义、`.djs` 部件转换、诊断锚点都在引擎里，这里只负责把宿主能力递进去。
+ * 性能批①（2026-11-08）：`readTexts`＝`readSources` 批量 RPC——实例前沿一枪取回（串行 readText 的
+ * N×9.8ms 回路开销塌成一层一枪）；宿主没这颗能力时引擎自动回逐颗旧形（⛔ 这半边⛔ 假设渠道在）。
  */
 export async function compileSourceViaBridge(srcRel: string, cfg?: HostConfig | null): Promise<CompileJob> {
   const deps: ClosureDeps = {
     readText: async (rel) => (await bridgeReadSource(rel)).content,
+    readTexts: (rels) => bridgeReadSources(rels),
     bindingsFor: async (doc) => (await getHost()).getAllBindings(doc),
     topModuleFromConfig: cfg?.compile?.topModule || undefined,
     entryBase: stripVerilogExt(baseName(srcRel)),

@@ -40,6 +40,11 @@ export interface CompileJob {
 export interface ClosureDeps {
   /** 读工程内相对名的正文；读不到＝抛（引擎折成 bindingErrors，⛔ 静默跳过一颗引用） */
   readText(rel: string): Promise<string>;
+  /** 批量读（2026-11-08 性能批①）：在场＝每颗文件的实例前沿一枪批量取回（桌面壳 RPC 回路真机显微
+   *  p50 9.8ms/枪 ⇒ 串行 readText N 枪＝N×10ms 纯回路开销；批后一层一枪）。
+   *  回包 Map<根相对名, 正文|null>（null/缺席＝读不到＝与 readText 抛同款下落，错误面语义⛔ 变）。
+   *  缺省＝逐颗 readText 旧形（扩展壳宿主内 fs 直读无 RPC 回路价，⛔ 为它改形状）。 */
+  readTexts?(rels: string[]): Promise<Map<string, string | null>>;
   /** 那颗文档所在目录链合并后的绑定表（近层覆盖；目录级语义见 `sandboxFiles.bindingsForFile`） */
   bindingsFor(ownerRel: string): Promise<Record<string, string>>;
   /** `verilogViz.compile.topModule`：用户显式指定的顶层（无则按入口第一颗 module／入口名兜底） */
@@ -101,6 +106,8 @@ export async function buildClosure(entryRel: string, deps: ClosureDeps): Promise
     }
     return defCache.get(key)!;
   };
+  // 部件正文缓存（与 defCache 同规——null＝读不到；批量预取与逐颗兜底同吃这颗）。
+  const partCache = new Map<string, string | null>();
   while (queue.length) {
     const item = queue.shift()!;
     let content = item.content;
@@ -113,6 +120,39 @@ export async function buildClosure(entryRel: string, deps: ClosureDeps): Promise
     files.set(item.name.toLowerCase(), { name: item.name, content });
     if (!entryText) entryText = content;
     const ovs = await bindingsForCached(item.ownerRel);
+    // 批量预取（性能批①，`readTexts` 在场才走）：这颗文件的实例前沿要读的 def/部件一枪取回——
+    // 桌面壳 RPC 回路 p50 9.8ms/枪 ⇒ 前沿 N 颗从 N 枪串行塌成 1 枪。语义逐颗同旧形：
+    // 读不到＝null 进缓存＝主环的同一句 bindingErrors 照出（⛔ 预取自己报错）。
+    const insts = parseVerilogInstances(content);
+    if (deps.readTexts && insts.length) {
+      const want: string[] = [];
+      for (const inst of insts) {
+        const ov = ovs[`${item.name}::${inst}`] ?? ovs[`${item.ownerRel}::${inst}`] ?? ovs[inst];
+        if (!ov) continue;
+        const rel = normalizeRel(ov);
+        if (isVerilogPath(ov)) {
+          if (!defCache.has(rel.toLowerCase())) want.push(rel);
+        } else if (/\.(djs|gate)$/i.test(ov)) {
+          if (!partCache.has(rel.toLowerCase())) want.push(rel);
+        }
+      }
+      const uniq = [...new Set(want)];
+      if (uniq.length) {
+        // 批量通道本身炸了/缺席（旧版宿主没这颗臂、假宿主没实现）＝回逐颗兜底——
+        // 批量是优化不是单点：缓存没填＝主环照走 readText，⛔ 让预取炸掉整个编译。
+        try {
+          const got = await deps.readTexts(uniq);
+          for (const rel of uniq) {
+            const text = got.get(rel) ?? null;
+            if (isVerilogPath(rel)) {
+              defCache.set(rel.toLowerCase(), text === null ? null : { text, mods: parseVerilogModules(text) });
+            } else {
+              partCache.set(rel.toLowerCase(), text);
+            }
+          }
+        } catch { /* 通道炸＝回逐颗（下面主环照走） */ }
+      }
+    }
     // 实例行锚点：每错误条目都要有对应锚（⛔ 平行数组断位）——文件级错误也给真实行，点击落例化处
     const instLine = new Map(parseVerilogInstancesWithLines(content).map((r) => [r.name, r.line]));
     const anchorOf = (name: string): { file: string; line: number | null } =>
@@ -152,9 +192,16 @@ export async function buildClosure(entryRel: string, deps: ClosureDeps): Promise
         const genName = partRel.replace(/\.(djs|gate)$/i, '') + `.${inst}.v`;
         if (synthSeen.has(genName.toLowerCase())) continue;
         synthSeen.add(genName.toLowerCase());
+        // 部件正文走 partCache（批量预取已填＝零回路；缺批量通道时逐颗兜底——读不到＝null＝同一句 UNRESOLVED_REF）
+        let ptext = partCache.get(partRel.toLowerCase());
+        if (ptext === undefined) {
+          try { ptext = await readText(partRel); } catch { ptext = null; }
+          partCache.set(partRel.toLowerCase(), ptext);
+        }
         let cells: unknown;
         try {
-          cells = (JSON.parse(await readText(partRel)) || {}).cells;
+          if (ptext === null) throw new Error('读不到');
+          cells = (JSON.parse(ptext) || {}).cells;
         } catch {
           bindingErrors.push(t('[UNRESOLVED_REF] 模块「{inst}」按记录取部件「{ov}」，但文件不存在或不是合法电路 json（recorded → {ov}）', { inst, ov }));
           anchors.push(anchorOf(inst));

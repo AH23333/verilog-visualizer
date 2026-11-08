@@ -46,6 +46,18 @@ export function bridgeListSources(): Promise<SourcesList> {
 export function bridgeReadSource(path: string): Promise<SourceBody> {
   return rpc<SourceBody>('readSource', { path });
 }
+/** `readSources` 的回包形状（批量读源——一枪 N 份；failed 逐颗折叠⛔ 整批毙）。命名 interface 同 SourceBody 纪律。 */
+export interface SourcesBatch { files: { name: string, content: string }[], failed: { name: string, error: string }[] }
+/** 批量读源（2026-11-08 性能批①·闭包引擎的 `readTexts` 接口）：一枪 N 颗摊掉逐颗回路
+ *  （真机显微串行 p50 9.8ms/枪 ⇒ 闭包 N 颗＝N×10ms 纯开销）。回包 Map<根相对名, 正文|null>——
+ *  failed/缺席＝null＝与 readText 抛同款下落（引擎折 bindingErrors 同规⛔ 双尺）。 */
+export async function bridgeReadSources(paths: string[]): Promise<Map<string, string | null>> {
+  const r = await rpc<SourcesBatch>('readSources', { paths });
+  const m = new Map<string, string | null>();
+  for (const f of r.files) m.set(f.name, f.content);
+  for (const f of r.failed) m.set(f.name, null);
+  return m;
+}
 /** `writeTextFile` 回包（命名 interface——泛型实参⛔ 带分号会被「前端调用表」那把尺的抽取截断，先例＝SourceBody 注）。
  *  `snapshot`＝这一盖留的第几版（新建＝null）；两壳同一颗实现体，桌面 Rust 与本壳 dispatch 都交这颗（R294／#193）。 */
 export interface WriteReceipt { path: string, bytes: number, created: boolean, replacedBytes: number | null, snapshot: number | null }
