@@ -4155,10 +4155,15 @@ fn claim_bridge(root: &Path) -> Option<u64> {
     YIELDED.store(false, Ordering::SeqCst);
     drop(cur);
     // 戳醒旧根的退役环：它阻塞在 ConnectNamedPipe，一连即醒，见代数换了就退场（probe_alive＝
-    // 客户端 CreateFile＋即断，没有等待实例＝连不上＝那环本来就没在听，下轮迭代顶头查代数照退）。
+    // 客户端 CreateFile＋即断）。重试窗 1s＝新环线程 spawn 到建出等待实例有一拍延迟——戳早了
+    // 管上还没有等待者（probe 连不上），不补戳＝那环永挂（旧管名继续接客＝换根后两环共存的坏形状）。
     #[cfg(windows)]
     if let Some(old_root) = old {
-        win_pipe::probe_alive(&pipe_name_for(&old_root.to_string_lossy()));
+        let old_pipe = pipe_name_for(&old_root.to_string_lossy());
+        for _ in 0..20 {
+            if win_pipe::probe_alive(&old_pipe) { break; }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
     }
     if gate.is_some() {
         return None;

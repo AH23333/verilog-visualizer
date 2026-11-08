@@ -4282,6 +4282,94 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         std::fs::remove_dir_all(&root_b).ok();
     }
 
+    /// 长跑面①（2026-11-08 队列④）：换根 churn＝旧桥环真退役、句柄不爬——ensure_with 十来回（A⇄B），
+    /// 退役环的管名不再有等待者、进程句柄回落基线。⛔ 这是暖桥裁断新接的命：旧形换根⛔ 重 ensure＝
+    /// 没有退役面可量。反向自证：claim_bridge 不戳旧环（摘 probe_alive 那发）＝B 管名照活＝本格红。
+    #[cfg(windows)]
+    #[test]
+    fn bridge_swap_churn_retires_old_loops_and_leaks_no_handles() {
+        let _coord = crate::mcpserver::BRIDGE_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
+        let tag = audit::trace_id();
+        let root_a = std::env::temp_dir().join(format!("vv-mcp-churn-a-{tag}"));
+        let root_b = std::env::temp_dir().join(format!("vv-mcp-churn-b-{tag}"));
+        std::fs::create_dir_all(&root_a).unwrap();
+        std::fs::create_dir_all(&root_b).unwrap();
+        let handles = || unsafe {
+            let mut n = 0u32;
+            windows_sys::Win32::System::Threading::GetProcessHandleCount(
+                windows_sys::Win32::System::Threading::GetCurrentProcess(), &mut n);
+            n
+        };
+        let pipe_a = pipe_name_for(&root_a.to_string_lossy());
+        let pipe_b = pipe_name_for(&root_b.to_string_lossy());
+        let wait_pipe = |pipe: &str, want: bool| -> bool {
+            for _ in 0..50 {
+                if win_pipe::probe_alive(pipe) == want { return true; }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            false
+        };
+        ensure_with(root_a.clone(), |_| Box::new(fake(true)));
+        assert!(wait_pipe(&pipe_a, true), "首环起不来");
+        let base = handles();
+        for _ in 0..10 {
+            ensure_with(root_b.clone(), |_| Box::new(fake(true)));
+            assert!(wait_pipe(&pipe_b, true), "B 环起不来");
+            ensure_with(root_a.clone(), |_| Box::new(fake(true)));
+            assert!(wait_pipe(&pipe_a, true), "A 环回起不来");
+        }
+        // 退役有一拍收敛（戳醒→认代数→收柄），1s 余量后量。
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        assert!(wait_pipe(&pipe_a, true), "末态＝A 服务");
+        assert!(!win_pipe::probe_alive(&pipe_b), "退役根 B 的管名还在听＝旧环没收");
+        let after = handles();
+        assert!(after <= base + 8, "10 来回换根后句柄爬了 {base} → {after}（退役环漏柄）");
+        // 清场：认领到关闸根＝摘牌＋A 环退役（桥测试尾声不留活环给同进程别格）。
+        std::fs::create_dir_all(root_b.join(".vv")).unwrap();
+        std::fs::write(root_b.join(".vv").join("api.json"), r#"{"surfacesGlobal":{"mcp":false}}"#).unwrap();
+        assert_eq!(claim_bridge(&root_b), None);
+        assert!(wait_pipe(&pipe_a, false), "摘牌后 A 环该退役");
+        std::fs::remove_dir_all(&root_a).ok();
+        std::fs::remove_dir_all(&root_b).ok();
+    }
+
+    /// 长跑面②（同批）：handle_line 两千枪磨（读族五颗轮替＝每枪全真落账）——零失败、句柄不爬、
+    /// 账行数对得上枪数（一枪一行直写面在长磨下不丢不错）。⛔ 起真桥（本格与桥无涉）。
+    #[test]
+    fn two_thousand_shots_no_lost_no_handle_creep() {
+        let _coord = audit::AUDIT_LOST_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
+        let root = std::env::temp_dir().join(format!("vv-mcp-soak-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("a.v"), "module a; endmodule").unwrap();
+        let handles = || unsafe {
+            let mut n = 0u32;
+            windows_sys::Win32::System::Threading::GetProcessHandleCount(
+                windows_sys::Win32::System::Threading::GetCurrentProcess(), &mut n);
+            n
+        };
+        let tools = ["sys.ping", "sys.getStatus", "sys.listTools", "sys.readAudit", "res.readProjectFile"];
+        let mut h = fake(true);
+        // 暖机（首枪把账档/名册/契约缓存都热了）再落基线
+        let warm: Value = serde_json::from_str(&handle_line(&root, r#"{"id":0,"tool":"sys.ping","args":{}}"#, &mut h)).unwrap();
+        assert_eq!(warm["ok"], json!(true));
+        let base = handles();
+        let shots = 2000usize;
+        for i in 0..shots {
+            let t = tools[i % tools.len()];
+            let args = if t == "res.readProjectFile" { r#"{"path":"a.v"}"# } else { "{}" };
+            let out: Value = serde_json::from_str(&handle_line(&root, &format!(r#"{{"id":{},"tool":"{}","args":{}}}"#, i + 1, t, args), &mut h)).unwrap();
+            assert_eq!(out["ok"], json!(true), "第 {} 枪（{t}）败了: {out}", i + 1);
+        }
+        let after = handles();
+        assert!(after <= base + 8, "两千枪后句柄爬了 {base} → {after}");
+        // 账：2001 枪（含暖机）逐枪落行＝长磨下零丢零坏（读档行数对得上）。
+        let day = crate::audit::today();
+        let raw = std::fs::read_to_string(root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"))).expect("账档要在");
+        let lines = raw.lines().filter(|l| !l.trim().is_empty()).count();
+        assert_eq!(lines, shots + 1, "一枪一行（含暖机那枪）: 枪 {} vs 账行 {}", shots + 1, lines);
+        std::fs::remove_dir_all(&root).ok();
+    }
+
     /// 名册里那列串数组 ⇒ `Vec<String>`（缺席／非数组＝空手；调用方自己判"空手算不算红"＝⛔ 让缺列被读成"这格免检"）。
     fn str_list(v: &Value) -> Vec<String> {
         v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default()

@@ -728,6 +728,35 @@ fn main() {
 mod project_tests {
     use super::*;
 
+    /// 长跑面③（2026-11-08 队列④）：watcher churn 二十轮——起-停重复句柄不爬（换根/连开关工程的
+    /// 慢爬面：notify 柄＋收账线程，停了必须真收——收账线程的退出条件＝sender 随 watcher 落）。
+    /// 反向自证：收账环忘了 break（通道断照转）＝20 轮后柄数翻倍爬＝本格红。
+    #[cfg(windows)]
+    #[test]
+    fn watcher_churn_twenty_rounds_no_handle_creep() {
+        let root = std::env::temp_dir().join(format!("vv-watch-churn-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let handles = || unsafe {
+            let mut n = 0u32;
+            windows_sys::Win32::System::Threading::GetProcessHandleCount(
+                windows_sys::Win32::System::Threading::GetCurrentProcess(), &mut n);
+            n
+        };
+        // 暖机一颗再落基线（notify 首起把驱动面热了）
+        let warm = spawn_project_watcher(root.clone(), || {}).expect("watcher 起不来");
+        drop(warm);
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let base = handles();
+        for _ in 0..20 {
+            let w = spawn_project_watcher(root.clone(), || {}).expect("watcher 起不来");
+            drop(w);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(800));   // 收账线程认 sender 落有一拍收敛
+        let after = handles();
+        assert!(after <= base + 8, "20 轮 watcher churn 后句柄爬了 {base} → {after}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn project_command_does_not_use_a_shell_or_inherit_arguments() {
         let executable = std::env::current_exe().unwrap();
