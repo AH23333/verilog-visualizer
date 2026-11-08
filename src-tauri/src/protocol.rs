@@ -5539,12 +5539,47 @@ pub(crate) fn sandbox_roster(root: &Path) -> Vec<String> {
 
 /// `compilePanel.scanDefs` 镜像：全工程编译域文件的 模块名→定义文件 索引。
 /// **先见者赢**（`if (!map.has(mod)) set`），清单序＝`scan_rels` 的 UTF-8 字节序——重名模块两壳解析到同一颗。
+/// 2026-11-08 规模量测后分段并行：5001 颗全读全解 9.78s（逐颗拆账 IO 7.4s／解析 2.2s——Windows 逐颗
+/// open 的 AV/元数据延迟是**可并行的等待**，⛔ 算法）。线程分段、段内保序、按段序拼回＝产出与旧形
+/// 逐字节同（顺序语义一字不动），只是墙钟下来。
 pub(crate) fn scan_defs(root: &Path) -> Vec<(String, String)> {
+    let rels = scan_rels(root, &VERILOG_EXT);
+    if rels.len() < 64 {
+        // 小工程⛔ 付线程税（spawn 比省的贵）——旧形直走。
+        let mut out: Vec<(String, String)> = Vec::new();
+        for rel in rels {
+            let Ok(text) = fs::read_to_string(root.join(&rel)) else { continue };
+            for m in parse_verilog_modules(&text) {
+                if !out.iter().any(|(k, _)| *k == m) { out.push((m, rel.clone())); }
+            }
+        }
+        return out;
+    }
+    let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(2, 16);
+    let chunk_len = rels.len().div_ceil(workers);
+    let mut parts: Vec<Vec<(String, String)>> = Vec::new();
+    std::thread::scope(|s| {
+        let mut handles = Vec::new();
+        for chunk in rels.chunks(chunk_len) {
+            handles.push(s.spawn(move || -> Vec<(String, Vec<String>)> {
+                chunk.iter().map(|rel| {
+                    let mods = fs::read_to_string(root.join(rel)).map(|t| parse_verilog_modules(&t)).unwrap_or_default();
+                    (rel.clone(), mods)
+                }).collect()
+            }));
+        }
+        for h in handles {
+            // 段序拼回＝入序（先见者赢的清单序不动）。join 失败＝工作线程炸——⛔ 静默当空段
+            // （少一段＝模块索引缺户＝解析到错的档，比报错坏）；抛上去走宿主 HOST_PANIC 那路。
+            for (rel, mods) in h.join().expect("scan_defs 工作线程炸（模块索引少一段＝错解析，⛔ 静默）") {
+                parts.push(mods.into_iter().map(|m| (m, rel.clone())).collect());
+            }
+        }
+    });
     let mut out: Vec<(String, String)> = Vec::new();
-    for rel in scan_rels(root, &VERILOG_EXT) {
-        let Ok(text) = fs::read_to_string(root.join(&rel)) else { continue };
-        for m in parse_verilog_modules(&text) {
-            if !out.iter().any(|(k, _)| *k == m) { out.push((m, rel.clone())); }
+    for part in parts {
+        for (m, rel) in part {
+            if !out.iter().any(|(k, _)| *k == m) { out.push((m, rel)); }
         }
     }
     out
@@ -11072,6 +11107,72 @@ mod materialize_tests {
         let job = closure_job(&root, "top.v");
         assert!(job.inst_names.iter().any(|x| x == "alu"), "具名覆盖的例化进不了闭包口粮：{:?}", job.inst_names);
         assert!(job.inst_names.iter().any(|x| x == "slice"), "实例数组的例化进不了闭包口粮：{:?}", job.inst_names);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// 规模量测（2026-11-08 队列①；⛔ 进跑批——`cargo test scale_compile_segments -- --ignored --nocapture`）：
+    /// 5000 颗工程的宿主侧分段——扫盘（scan_rels）／模块索引（scan_defs 全读全解）／闭包（closure_job）。
+    /// 判读：「瓶颈＝逐颗 fs IO 而非算法」拿真数验——读/解分两笔计。
+    #[test]
+    #[ignore]
+    fn scale_compile_segments() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../.tmpbuild/scale-proj");
+        if !root.join("top.v").exists() {
+            eprintln!("[scale] 先 node tests/scale-proj-gen.cjs 造档");
+            return;
+        }
+        let t = std::time::Instant::now();
+        let rels = scan_rels(&root, &VERILOG_EXT);
+        let t_scan = t.elapsed();
+        let t = std::time::Instant::now();
+        let defs = scan_defs(&root);
+        let t_defs = t.elapsed();
+        let t = std::time::Instant::now();
+        let job = closure_job(&root, "top.v");
+        let t_closure = t.elapsed();
+        let mut read_ms = 0u128;
+        let mut parse_ms = 0u128;
+        let mut bytes = 0usize;
+        for rel in &rels {
+            let t1 = std::time::Instant::now();
+            let text = fs::read_to_string(root.join(rel)).unwrap_or_default();
+            read_ms += t1.elapsed().as_micros();
+            let t2 = std::time::Instant::now();
+            let _ = parse_verilog_modules(&text);
+            parse_ms += t2.elapsed().as_micros();
+            bytes += text.len();
+        }
+        eprintln!("[scale] scan_rels {} 颗 → {:?}", rels.len(), t_scan);
+        eprintln!("[scale] scan_defs {} 模块 → {:?}（全读＋全解）", defs.len(), t_defs);
+        eprintln!("[scale] closure_job(top.v) 闭包 {} 颗／读 {} 次 → {:?}", job.files.len(), job.reads, t_closure);
+        eprintln!("[scale] 逐颗拆账：IO 合计 {}ms｜解析合计 {}ms｜字节 {}", read_ms / 1000, parse_ms / 1000, bytes);
+    }
+
+    /// scan_defs 分段并行（2026-11-08）的语义钉：70 颗（过 64 阈值走并行路）——产出序＝scan_rels 序、
+    /// 先见者赢（f040 重复定义 m005 ⇒ 仍指 f005.v，⛔ 并行后写赢）。反向自证：并行拼回不按段序
+    /// ＝序断言当场红；先见者赢翻成后写赢＝m005 指向 f040＝红。
+    #[test]
+    fn scan_defs_parallel_keeps_scan_order_and_first_seen_wins() {
+        let root = temp_root("scanpar");
+        for i in 0..70 {
+            let body = if i == 40 {
+                "module m005; endmodule\n".to_string()   // 与 f005.v 同名的重复定义
+            } else {
+                format!("module m{i:03}; endmodule\n")
+            };
+            fs::write(root.join(format!("f{i:03}.v")), body).unwrap();
+        }
+        let defs = scan_defs(&root);
+        // 70 颗档但 m040 从未被定义（f040 写的是 m005 重复定义）⇒ 唯一模块 69 颗；m005 一行（先见者赢）。
+        assert_eq!(defs.len(), 69, "69 颗唯一模块（m040 缺席＋重复定义不产第二行）: {}", defs.len());
+        for (i, (m, rel)) in defs.iter().enumerate() {
+            let expect_i = if i < 40 { i } else { i + 1 };   // m040 不在册＝序号跳过它
+            assert_eq!(m, &format!("m{expect_i:03}"), "第 {i} 颗模块名要按 scan_rels 序");
+            assert_eq!(rel, &format!("f{expect_i:03}.v"), "第 {i} 颗的定义档");
+        }
+        let m005: Vec<_> = defs.iter().filter(|(m, _)| m == "m005").collect();
+        assert_eq!(m005.len(), 1, "先见者赢＝同名只有一行");
+        assert_eq!(m005[0].1, "f005.v", "先见者赢＝指先见那颗（f040 的重复定义被丢）");
         let _ = fs::remove_dir_all(&root);
     }
 
