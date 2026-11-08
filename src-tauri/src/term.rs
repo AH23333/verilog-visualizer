@@ -80,6 +80,10 @@ impl Ring {
 pub(crate) struct TermSession {
     pub id: u64,
     pub pid: u32,
+    /// 归属凭证（RT-32②）：open 时随机的 16hex——read/write/resize/close/interrupt 全要它。
+    /// id 只是名字（顺序发），token 才是「这颗会话归谁」——页内没见证 open 回包的 JS 按序号直读
+    /// 别人会话的回显（口令/令牌都在滚动里）那条链死在凭证上。token 永⛔ 进账/日志/事件。
+    token: String,
     cols: Mutex<u16>,
     rows: Mutex<u16>,
     ring: Mutex<Ring>,
@@ -91,6 +95,29 @@ pub(crate) struct TermSession {
     inner: Mutex<Option<WinTerm>>,   // 关的时候 take（取过＝已关＝幂等）
     #[cfg(windows)]
     _job: Option<crate::process::JobGuard>,
+}
+
+/// 凭证发生器（RT-32②）：8 字节真随机折 16hex。Windows＝BCrypt（audit.rs 同款 FFI 家族）；
+/// posix＝/dev/urandom。随机源缺席＝open 当场 HANDLER_ERROR（fail-closed，⛔ 降级成可猜的）。
+fn new_token() -> Result<String, String> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
+        let mut buf = [0u8; 8];
+        let st = unsafe { BCryptGenRandom(std::ptr::null_mut(), buf.as_mut_ptr(), 8, BCRYPT_USE_SYSTEM_PREFERRED_RNG) };
+        if st != 0 {
+            return Err(crate::protocol::errf("HANDLER_ERROR", "终端会话凭证的随机源不在"));
+        }
+        Ok(buf.iter().map(|b| format!("{b:02x}")).collect())
+    }
+    #[cfg(not(windows))]
+    {
+        let b = std::fs::read("/dev/urandom").map_err(|e| crate::protocol::errf("HANDLER_ERROR", format!("随机源不在: {e}")))?;
+        if b.len() < 8 {
+            return Err(crate::protocol::errf("HANDLER_ERROR", "随机源读不满 8 字节"));
+        }
+        Ok(b[..8].iter().map(|x| format!("{x:02x}")).collect())
+    }
 }
 
 /// 事件推节流窗（指挥定案②：emit 无界队列＝输出洪流拖死宿主的真风险——真机实证 list RPC 20007ms、
@@ -246,6 +273,7 @@ fn spawn_conpty(root: &Path, cols: u16, rows: u16, id: u64) -> Result<TermSessio
         let session = TermSession {
             id,
             pid,
+            token: new_token()?,
             cols: Mutex::new(cols),
             rows: Mutex::new(rows),
             ring: Mutex::new(Ring::new(TERM_BUF_CAP)),
@@ -369,9 +397,23 @@ fn b64d(s: &str) -> Result<Vec<u8>, String> {
     base64::engine::general_purpose::STANDARD.decode(s).map_err(|e| errf("BAD_ARGS", format!("termControl 的 data 不是合法 base64：{e}")))
 }
 
+/// 归属校验（RT-32②）：id 在册＋token 对得上才交出会话句柄。缺/错 token＝NOT_APPROVED（凭证对不上＝
+/// 没获批——「不归你」与「不在」是两颗真话，⛔ 叠成一颗 NOT_FOUND）。
+fn own_session(id: u64, args: &Value) -> Result<std::sync::Arc<TermSession>, String> {
+    let Some(s) = sessions().lock().unwrap().get(&id).cloned() else {
+        return Err(errf("NOT_FOUND", format!("term#{id} 不在册（已关/从没开过）")));
+    };
+    let tok = args.get("token").and_then(|v| v.as_str()).unwrap_or("");
+    if tok != s.token {
+        return Err(errf("NOT_APPROVED", format!("term#{id} 的凭证对不上——这颗会话归开出它的那颗调用（凭证在 open 的回包里；list 只报名字不发凭证）")));
+    }
+    Ok(s)
+}
+
 /// `termControl`（deskLocal 一颗臂——dispatch 只加这一行；op 分派全在这）：
-/// open {cols?,rows?} / write {id, dataBase64} / read {id, since} / resize {id, cols, rows} /
-/// close {id} / list。开/写/关三族记审计（ref＝`term#<id>`；写入只记字节数——内容是用户 shell 的私密通道）。
+/// open {cols?,rows?}→{id,token,…} / write {id,token,data} / read {id,token,since} / resize {id,token,cols,rows} /
+/// close {id,token} / interrupt {id,token} / list。开/写/关三族记审计（ref＝`term#<id>`；写入只记字节数——
+/// 内容是用户 shell 的私密通道）。RT-32②：token＝归属凭证（open 回包唯一来路，⛔ 进账/事件/list）。
 pub(crate) fn term_control(root: &Path, args: &Value) -> Result<Value, String> {
     let op = args.get("op").and_then(|v| v.as_str()).unwrap_or("");
     let t0 = std::time::Instant::now();
@@ -402,7 +444,7 @@ pub(crate) fn term_control(root: &Path, args: &Value) -> Result<Value, String> {
                 spawn_reader(&arc);
                 sessions().lock().unwrap().insert(id, arc.clone());
                 audit(id, "open", "ok", json!({ "cols": cols, "rows": rows, "pid": arc.pid }));
-                Ok(json!({ "id": id, "pid": arc.pid, "cols": cols, "rows": rows }))
+                Ok(json!({ "id": id, "token": arc.token, "pid": arc.pid, "cols": cols, "rows": rows }))
             }
         }
         "write" => {
@@ -412,9 +454,7 @@ pub(crate) fn term_control(root: &Path, args: &Value) -> Result<Value, String> {
             if bytes.len() > TERM_WRITE_CAP {
                 return Err(errf("TOO_LARGE", format!("termControl 单次写入帽 {TERM_WRITE_CAP}B（现读 {}B）", bytes.len())));
             }
-            let Some(s) = sessions().lock().unwrap().get(&id).cloned() else {
-                return Err(errf("NOT_FOUND", format!("term#{id} 不在册（已关/从没开过）")));
-            };
+            let s = own_session(id, args)?;
             if s.closed.load(Ordering::SeqCst) {
                 return Err(errf("NOT_FOUND", format!("term#{id} 已关（写完才发现＝关那一刻的真话）")));
             }
@@ -444,9 +484,7 @@ pub(crate) fn term_control(root: &Path, args: &Value) -> Result<Value, String> {
         "read" => {
             let id = args.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
             let since = args.get("since").and_then(|v| v.as_u64()).unwrap_or(0);
-            let Some(s) = sessions().lock().unwrap().get(&id).cloned() else {
-                return Err(errf("NOT_FOUND", format!("term#{id} 不在册（已关/从没开过）")));
-            };
+            let s = own_session(id, args)?;
             let (data, from, lost) = s.ring.lock().unwrap().read_from(since);
             let mut out = json!({
                 "data": b64e(&data), "from": from, "to": s.ring.lock().unwrap().next_seq(),
@@ -460,9 +498,7 @@ pub(crate) fn term_control(root: &Path, args: &Value) -> Result<Value, String> {
             let id = args.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
             let cols = arg_u16(args, "cols", 80, 2, 400)?;
             let rows = arg_u16(args, "rows", 24, 2, 200)?;
-            let Some(s) = sessions().lock().unwrap().get(&id).cloned() else {
-                return Err(errf("NOT_FOUND", format!("term#{id} 不在册")));
-            };
+            let s = own_session(id, args)?;
             #[cfg(windows)]
             {
                 let h = { s.inner.lock().unwrap().as_ref().map(|w| w.hpcon).unwrap_or(0) };
@@ -478,6 +514,7 @@ pub(crate) fn term_control(root: &Path, args: &Value) -> Result<Value, String> {
         }
         "close" => {
             let id = args.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
+            let _s = own_session(id, args)?;   // 凭证过了才许摘（⛔ 只凭 id 关别人的会话）
             let Some(s) = sessions().lock().unwrap().remove(&id) else {
                 return Err(errf("NOT_FOUND", format!("term#{id} 不在册（幂等关⛔ 装没这回事——它已经不在了）")));
             };
@@ -487,10 +524,12 @@ pub(crate) fn term_control(root: &Path, args: &Value) -> Result<Value, String> {
         }
         "list" => {
             let g = sessions().lock().unwrap();
+            // RT-32②：list 瘦身＝{id, exited}＋事件推遥测（emitted/supTotal 是前端「合并了 N 颗」台账的同源，
+            // 留）；pid/cols/rows 下架——名字够重挂用，凭证不在这颗回包里（own_session 的硬话）。
             let rows: Vec<Value> = g.values().map(|s| {
+                #[allow(unused_mut)]
                 let mut o = json!({
-                    "id": s.id, "pid": s.pid,
-                    "cols": *s.cols.lock().unwrap(), "rows": *s.rows.lock().unwrap(),
+                    "id": s.id,
                     "exited": s.exit_code.lock().unwrap().is_some(),
                 });
                 #[cfg(windows)]
@@ -510,9 +549,7 @@ pub(crate) fn term_control(root: &Path, args: &Value) -> Result<Value, String> {
         // 事件通道，⛔ 字节通道（\x03 路照旧不通＝钉死的对照，⛔ 教别人拿它当中断）。
         "interrupt" => {
             let id = args.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
-            let Some(s) = sessions().lock().unwrap().get(&id).cloned() else {
-                return Err(errf("NOT_FOUND", format!("term#{id} 不在册（已关/从没开过）")));
-            };
+            let s = own_session(id, args)?;
             if s.closed.load(Ordering::SeqCst) {
                 return Err(errf("NOT_FOUND", format!("term#{id} 已关")));
             }
@@ -640,22 +677,22 @@ mod tests {
         std::fs::create_dir_all(&r).unwrap();
         r
     }
-    fn open(root: &Path) -> u64 {
+    fn open(root: &Path) -> (u64, String) {
         let out = term_control(root, &json!({ "op": "open" })).unwrap();
-        out["id"].as_u64().unwrap()
+        (out["id"].as_u64().unwrap(), out["token"].as_str().expect("open 回包带归属凭证（RT-32②）").to_string())
     }
-    fn write(id: u64, root: &Path, text: &str) {
-        term_control(root, &json!({ "op": "write", "id": id, "data": b64e(text.as_bytes()) })).unwrap();
+    fn write(id: u64, tok: &str, root: &Path, text: &str) {
+        term_control(root, &json!({ "op": "write", "id": id, "token": tok, "data": b64e(text.as_bytes()) })).unwrap();
     }
-    fn read_all_text(id: u64, root: &Path) -> String {
-        let out = term_control(root, &json!({ "op": "read", "id": id, "since": 0 })).unwrap();
+    fn read_all_text(id: u64, tok: &str, root: &Path) -> String {
+        let out = term_control(root, &json!({ "op": "read", "id": id, "token": tok, "since": 0 })).unwrap();
         let bytes = b64d(out["data"].as_str().unwrap()).unwrap();
         String::from_utf8_lossy(&bytes).into_owned()
     }
-    fn wait_for(id: u64, root: &Path, needle: &str, timeout_ms: u64) -> String {
+    fn wait_for(id: u64, tok: &str, root: &Path, needle: &str, timeout_ms: u64) -> String {
         let t0 = std::time::Instant::now();
         loop {
-            let got = read_all_text(id, root);
+            let got = read_all_text(id, tok, root);
             if got.contains(needle) { return got; }
             if t0.elapsed().as_millis() as u64 > timeout_ms { panic!("term#{id} 等不到「{needle}」（现读缓冲：{:?}）", got); }
             std::thread::sleep(std::time::Duration::from_millis(60));
@@ -674,13 +711,13 @@ mod tests {
         let _coord = TERM_TEST_COORD.lock().unwrap();
         let root = fresh_root("echo");
         gate_on(&root);
-        let id = open(&root);
-        write(id, &root, "echo vv\r\n");
+        let (id, tok) = open(&root);
+        write(id, &tok, &root, "echo vv\r\n");
         // 30s：全量并跑时 ConPTY＋cmd 的冷启动在负载下秒级漂移（15s 在全量里真红过一次）——
         // 阈值只挡「死透了」，不量快慢（快慢归 P3 规模探针那族读数）。
-        let got = wait_for(id, &root, "vv", 30_000);
+        let got = wait_for(id, &tok, &root, "vv", 30_000);
         assert!(got.contains("vv"), "回显里要有写进去的那颗：{got:?}");
-        term_control(&root, &json!({ "op": "close", "id": id })).unwrap();
+        term_control(&root, &json!({ "op": "close", "id": id, "token": tok })).unwrap();
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -695,13 +732,13 @@ mod tests {
         let _coord = TERM_TEST_COORD.lock().unwrap();
         let root = fresh_root("cjk");
         gate_on(&root);
-        let id = open(&root);
-        write(id, &root, "echo 中文变量\r\n");
+        let (id, tok) = open(&root);
+        write(id, &tok, &root, "echo 中文变量\r\n");
         // 「中文变量」的 UTF-8 字节（控制台回显那一路＝UTF-8；字节实证在案）
         let utf8_echo = "中文变量".as_bytes();
         // 顺带把反向那一路也钉上：echo 命令行里 cmd 把自己的 banner 写出来——不锁码页只锁「不烂」
         let read_raw = |id: u64| -> Vec<u8> {
-            let out = term_control(&root, &json!({ "op": "read", "id": id, "since": 0 })).unwrap();
+            let out = term_control(&root, &json!({ "op": "read", "id": id, "token": tok.as_str(), "since": 0 })).unwrap();
             b64d(out["data"].as_str().unwrap()).unwrap()
         };
         let t0 = std::time::Instant::now();
@@ -712,7 +749,7 @@ mod tests {
                 "回显里没见到 UTF-8「中文变量」（现读尾部字节：{:02X?}）", &got[got.len().saturating_sub(120)..]);
             std::thread::sleep(std::time::Duration::from_millis(80));
         }
-        term_control(&root, &json!({ "op": "close", "id": id })).unwrap();
+        term_control(&root, &json!({ "op": "close", "id": id, "token": tok })).unwrap();
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -724,21 +761,21 @@ mod tests {
         let _coord = TERM_TEST_COORD.lock().unwrap();
         let root = fresh_root("dead");
         gate_on(&root);
-        let id = open(&root);
-        write(id, &root, "exit\r\n");
+        let (id, tok) = open(&root);
+        write(id, &tok, &root, "exit\r\n");
         // 等退场落定（exit_code 由 waiter 写真——read 的 exited 旗标是它的脸）
         let t0 = std::time::Instant::now();
         loop {
-            let out = term_control(&root, &json!({ "op": "read", "id": id, "since": 0 })).unwrap();
+            let out = term_control(&root, &json!({ "op": "read", "id": id, "token": tok, "since": 0 })).unwrap();
             if out["exited"].as_bool().unwrap_or(false) { break; }
             assert!(t0.elapsed().as_millis() as u64 <= 30_000, "term#{id} 的 exit 没等到退场");
             std::thread::sleep(std::time::Duration::from_millis(80));
         }
-        let w = term_control(&root, &json!({ "op": "write", "id": id, "data": b64e(b"echo x\r\n") })).unwrap_err();
+        let w = term_control(&root, &json!({ "op": "write", "id": id, "token": tok, "data": b64e(b"echo x\r\n") })).unwrap_err();
         assert!(w.starts_with("[API_NOT_FOUND]"), "写已死会话＝NOT_FOUND：{w}");
-        let i = term_control(&root, &json!({ "op": "interrupt", "id": id })).unwrap_err();
+        let i = term_control(&root, &json!({ "op": "interrupt", "id": id, "token": tok })).unwrap_err();
         assert!(i.starts_with("[API_NOT_FOUND]"), "断已死会话＝同一颗码：{i}");
-        term_control(&root, &json!({ "op": "close", "id": id })).unwrap();
+        term_control(&root, &json!({ "op": "close", "id": id, "token": tok })).unwrap();
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -749,7 +786,7 @@ mod tests {
         let _coord = TERM_TEST_COORD.lock().unwrap();
         let root = fresh_root("kill");
         gate_on(&root);
-        let id = open(&root);
+        let (id, _tok) = open(&root);
         let pid = sessions().lock().unwrap().get(&id).unwrap().pid;
         close_all();
         assert!(sessions().lock().unwrap().is_empty(), "名册要清");
@@ -782,8 +819,8 @@ mod tests {
         };
         let base = handle_count();
         for _ in 0..50 {
-            let id = open(&root);
-            term_control(&root, &json!({ "op": "close", "id": id })).unwrap();
+            let (id, tok) = open(&root);
+            term_control(&root, &json!({ "op": "close", "id": id, "token": tok })).unwrap();
         }
         assert!(sessions().lock().unwrap().is_empty(), "50 轮后册必须空");
         // 读/等退线程是守护性的（它们随管道 EOF 落）——给它一拍收敛窗再量句柄
@@ -803,6 +840,33 @@ mod tests {
         std::fs::write(root.join(".vscode/settings.json"), "{ broken").unwrap();
         let e2 = term_control(&root, &json!({ "op": "open" })).unwrap_err();
         assert!(e2.contains("ALLOW_CLOSED"), "坏档⛔ 当开：{e2}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// RT-32② 归属凭证：open 的 token 是读/写/关的通行证——无 token／错 token＝NOT_APPROVED
+    /// （「按序号直读别人会话回显」的链死在凭证上）；list 瘦身＝{id, exited[, emitted/supTotal]}
+    /// （pid/cols/rows 下架，凭证⛔ 进名单）。反向自证：own_session 摘掉 token 判＝本格①②当场红。
+    #[cfg(windows)]
+    #[test]
+    fn term_sessions_require_their_ownership_token() {
+        let _coord = TERM_TEST_COORD.lock().unwrap();
+        let root = fresh_root("own");
+        gate_on(&root);
+        let (id, tok) = open(&root);
+        // ① 无 token／错 token＝拒（读/写同尺；⛔ NOT_FOUND——「不归你」与「不在」是两颗真话）
+        let no = term_control(&root, &json!({ "op": "read", "id": id })).unwrap_err();
+        assert!(no.starts_with("[API_NOT_APPROVED]"), "无凭证读＝拒: {no}");
+        let bad = term_control(&root, &json!({ "op": "write", "id": id, "token": "0000000000000000", "data": b64e(b"x") })).unwrap_err();
+        assert!(bad.starts_with("[API_NOT_APPROVED]"), "错凭证写＝拒: {bad}");
+        // ② 对凭证＝通
+        let ok = term_control(&root, &json!({ "op": "read", "id": id, "token": tok, "since": 0 })).unwrap();
+        assert!(ok["data"].is_string());
+        // ③ list：pid/cols/rows 下架（名字够重挂用），凭证⛔ 进名单
+        let lst = term_control(&root, &json!({ "op": "list" })).unwrap();
+        let row = lst["sessions"].as_array().unwrap().iter().find(|r| r["id"] == json!(id)).expect("自建那颗在册");
+        assert!(row.get("pid").is_none() && row.get("cols").is_none() && row.get("rows").is_none(), "list 泄字段下架: {row}");
+        assert!(row.get("token").is_none(), "凭证⛔ 进名单: {row}");
+        term_control(&root, &json!({ "op": "close", "id": id, "token": tok })).unwrap();
         let _ = std::fs::remove_dir_all(&root);
     }
 
