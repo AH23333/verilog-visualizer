@@ -104,6 +104,24 @@ The two modes interoperate: one click copies a compiled circuit (constructor-tim
 | 导出 Export | SVG（深度重绘无 foreignObject）/ 电路 JSON / 综合网表 / `.djs`（含部件闭包） |
 | 质量 Quality | 70+ Playwright 验收闸门 + 变异台架；三态判定（pass/fail/未验证）；每能力必配闸门 |
 
+## 工作区信任（受限模式）/ Workspace Trust (Restricted Mode)
+
+**只在 VS Code 扩展壳生效**（桌面壳是独立应用，无「工作区信任」概念）。扩展声明了在受限模式下运行
+（`restrictedUntrustedWorkspaces`），因此在工作区**未受信任**时按下表自我设防（「只读＋不执行」）：
+
+| 受限模式禁用（拦下并明说） | 照常可用（只读面） |
+|---------------------------|---------------------|
+| 一切写操作：`fs.*` 写族（新建/改名/移动/删除/复制/导入/整写/追加）、绑定表写入（`bindings.set/complete/materialize`、`circuits.toggle`）、装/卸/回滚自建工具（`user.installTool/uninstallTool/rollbackTool`） | 只读工具全族：`res.*`（读文件/列清单/工程内搜索）、`graph.*`（电路图分析）、`bindings.get/audit/explain`、`res.readBindingTables`、`compile.closure/hierarchy/auditBindings` |
+| 一切执行：`sys.exec`（命令逃生舱）、`user.runTool`（**沙箱跑脚本——工作区里预置的 `.vv/tools/` 在不受信任时同样拦**） | 编译查看（`compile.compileAndShow`——解析是只读分析，**不执行**工程代码）与全部诊断（`sys.ping/selfCheck/describeTool/readAudit/getStatus/ctxSnapshot`） |
+
+被拦时能看到什么（三层亮话，⛔ 静默拒绝）：
+- **回话**：`BAD_REQUEST`＋「当前工作区未受信任，写操作与执行已禁用（受限模式）」，hint 指路「在 VS Code 里信任此工作区后重试」（agent 经 MCP 拿到的信封同样带这句）；
+- **首次被拦通知**：每个会话亮一次（⛔ 每枪一条），带「管理工作区信任」直达按钮；
+- **状态栏常驻牌**：`$(shield) 受限模式`，tooltip 说明原因、点击直达管理页；授予信任后即时摘除，工具随即放行（无需重启）。
+
+解除方式：命令面板 → 「工作区：管理工作区信任」（Workspaces: Manage Workspace Trust）把本工程标为受信任。
+另：工程内预置的 `.vv/api.json`／`.vv/api.grants.json`／`.vscode/settings.json`（含工程外逃生舱三档）在受限模式下**不生效**——它们只作用于非只读工具，而那些工具已被一律拦下。
+
 ## 快速开始 / Quick Start
 
 **两颗壳各一条命令**（⚠ 现读 `package.json`，本节此前把 `pnpm app` 的内容写成了扩展壳那条——那是 R141 之前的形状）：
