@@ -3723,6 +3723,10 @@
         assert_eq!(y["result"]["date"], json!("2020-01-02"), "回包说的那天必须就是问的那天");
         assert_eq!(y["result"]["exists"], json!(false), "那天没开过户＝如实说没有，⛔ 端今天的账冒充");
         assert_eq!(y["result"]["lines"].as_array().unwrap().len(), 0);
+        // 差分台格六（2026-11-08）：无档臂也带 integrity 键（null）——契约声明带它、扩展壳无档交 null；
+        // 缺键＝同一颗工具两壳两种形状。
+        assert!(y["result"].get("integrity").is_some() && y["result"]["integrity"].is_null(),
+            "无档臂 integrity＝null（键在）：{}", y["result"]);
         // 8 位纯数字归一（与扩展壳那颗同形）
         let n: Value = serde_json::from_str(&handle_line(&root, r#"{"id":10,"tool":"sys.readAudit","args":{"date":"20200102"}}"#, &mut fake(true))).unwrap();
         assert_eq!(n["result"]["date"], json!("2020-01-02"), "8 位形状没归一＝两壳对同一发给两种答案");

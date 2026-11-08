@@ -4081,7 +4081,9 @@ fn read_audit(root: &Path, args: &Value) -> Result<Value, (String, String)> {
     audit::ensure_sealed(root);
     let raw = match std::fs::read_to_string(&path) {
         Ok(s) => s,
-        Err(_) => return Ok(json!({ "exists": false, "date": day, "total": 0, "lines": [], "file": file })),
+        // integrity:null＝档不在场（⛔ 缺键——契约声明带 integrity、扩展壳无档时交 null；缺键＝
+        // 同一颗工具两壳两种形状，差分台格六点名 keys.integrity）。
+        Err(_) => return Ok(json!({ "exists": false, "date": day, "total": 0, "lines": [], "file": file, "integrity": Value::Null })),
     };
     // C6：上桌前先过完整性判（`audit::verify_day`——verified/legacy/bad 三分＋倒填日期整档 bad）；
     // bad 行⛔ 进 lines（账本⛔ 照单念伪件——盘上原档还在，取证走文件系统那条路）。
