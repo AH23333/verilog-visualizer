@@ -1636,3 +1636,66 @@ describe('R269／#185：发进包里那颗桥的**入站**分帧＝攒字节到�
     expect(rows[1].id, '越帽之后下一枪照答＝一颗坏行⛔ 掀翻连接').toBe(8);
   }, 30000);
 });
+
+describe('MCP 桥·无换行巨物（RT-13 扩展壳同族收口：回拒单＋连接照活，⛔ 静默掐线）', () => {
+  it('① 巨物进丢弃模：见到 \\n 回诚实拒单＋下一枪照答（旧形掐线无回包＝客挂等回包）', async () => {
+    const { makeMcpConnHandler } = await import('../../extension/src/mcpBridge');
+    const { MAX_LINE } = await import('../../shared/lineFraming');
+    const writes: string[] = [];
+    const handler = makeMcpConnHandler(ctx() as any, (s) => writes.push(s));
+    handler(Buffer.alloc(MAX_LINE * 2 + 10, 0x78));          // 无换行巨物越两倍帽＝进丢弃模
+    expect(writes.length, '巨物还没完＝整拍丢（⛔ 回包⛔ 掐线——客户端还在写）').toBe(0);
+    handler(Buffer.from('\n'));                                 // 巨物终结
+    expect(writes.length, '见到 \\n＝当场回拒单（桌面 RT-13 同族）').toBe(1);
+    const rej = JSON.parse(writes[0]) as { ok: boolean; code: string; message: string };
+    expect([rej.ok, rej.code]).toEqual([false, 'BAD_REQUEST']);
+    expect(rej.message).toContain('无换行巨物');
+    expect(rej.message).toContain('连接照活');
+    // 连接照活：正常一枪照打照回
+    handler(Buffer.from(JSON.stringify({ id: 9, tool: 'sys.ping', args: {} }) + '\n'));
+    for (let i = 0; i < 100 && writes.length < 2; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(writes.length, '拒单后正常一枪要有回包（连接照活那句不是空话）').toBe(2);
+    const pong = JSON.parse(writes[1]) as { id: number; ok: boolean };
+    expect([pong.id, pong.ok]).toEqual([9, true]);
+  });
+
+  it('② 巨物终结与正常一枪同一拍：拒单在前、尾巴照派（⛔ 连尾巴一起丢）', async () => {
+    const { makeMcpConnHandler } = await import('../../extension/src/mcpBridge');
+    const { MAX_LINE } = await import('../../shared/lineFraming');
+    const writes: string[] = [];
+    const handler = makeMcpConnHandler(ctx() as any, (s) => writes.push(s));
+    handler(Buffer.alloc(MAX_LINE * 2 + 8, 0x79));             // 进丢弃模
+    handler(Buffer.concat([Buffer.from('\n'), Buffer.from(JSON.stringify({ id: 3, tool: 'sys.ping', args: {} }) + '\n')]));   // 终结＋尾巴同拍
+    for (let i = 0; i < 100 && writes.length < 2; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(writes.length, '同拍：拒单＋尾巴的回包都要有').toBe(2);
+    expect((JSON.parse(writes[0]) as { code: string }).code).toBe('BAD_REQUEST');
+    expect([(JSON.parse(writes[1]) as { id: number }).id, (JSON.parse(writes[1]) as { ok: boolean }).ok]).toEqual([3, true]);
+  });
+
+  it('③ 连着第二颗巨物：尾巴又越帽＝回丢弃模（⛔ 出模假活把第二颗当正常行喂）', async () => {
+    const { makeMcpConnHandler } = await import('../../extension/src/mcpBridge');
+    const { MAX_LINE } = await import('../../shared/lineFraming');
+    const writes: string[] = [];
+    const handler = makeMcpConnHandler(ctx() as any, (s) => writes.push(s));
+    handler(Buffer.alloc(MAX_LINE * 2 + 6, 0x7a));             // 第一颗进丢弃模
+    handler(Buffer.from('\n'));                                 // 第一颗终结 ⇒ 拒单＋出模
+    expect(writes.length).toBe(1);
+    handler(Buffer.alloc(MAX_LINE * 2 + 6, 0x7a));             // 第二颗（无 \\n）越帽＝回丢弃模
+    handler(Buffer.from('\n'));                                 // 第二颗终结 ⇒ 第二颗拒单
+    expect(writes.length, '两颗巨物各吃一颗拒单（⛔ 第二颗混进正常流）').toBe(2);
+    expect((JSON.parse(writes[1]) as { code: string }).code).toBe('BAD_REQUEST');
+  });
+
+  it('④ 有换行的单行超帽照旧逐行拒（既有臂回归钉：词面与「无换行巨物」分得开）', async () => {
+    const { makeMcpConnHandler } = await import('../../extension/src/mcpBridge');
+    const { MAX_LINE } = await import('../../shared/lineFraming');
+    const writes: string[] = [];
+    const handler = makeMcpConnHandler(ctx() as any, (s) => writes.push(s));
+    handler(Buffer.from('{"id":1,"tool":"sys.ping","args":{"pad":"' + 'x'.repeat(MAX_LINE + 8) + '"}}\n'));
+    expect(writes.length).toBe(1);
+    const rej = JSON.parse(writes[0]) as { ok: boolean; code: string; message: string };
+    expect([rej.ok, rej.code]).toEqual([false, 'BAD_REQUEST']);
+    expect(rej.message).toContain('单行超');
+    expect(rej.message).not.toContain('无换行巨物');   // 两种下落两句话（有换行＝单行帽；无换行＝丢弃模）
+  });
+});

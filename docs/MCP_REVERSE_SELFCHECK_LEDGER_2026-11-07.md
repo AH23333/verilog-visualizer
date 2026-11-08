@@ -1025,3 +1025,24 @@ loadUserToolsAtStartup＝换工程监听原班序列、startMcpBridge＋逐枪 c
 **顺带修**：发射器「地板跟爬＝真滞留主导」判词在 RSS/地板**双负**时误标（首跑撞上）→只在真有
 爬升时判；soakSuite.ts TS2322（filter 宽化）补 type predicate＝`pnpm -C extension typecheck` 解锁零红。
 
+## §三十五 深测续扫 T3：扩展壳无换行巨物收口（RT-13 同族，2026-11-08 第五批）
+
+**病灶（两壳分岔实锤）**：桌面 RT-13 已修「没有换行的巨物＝**回拒单**＋连接照活」（丢弃模）；
+扩展壳 `mcpBridge.ts` 同一输入＝`sock.destroy()` **掐线零回包**——客户端（mcp-server.cjs callPipe
+一发一等）干等到自己的超时才拿到「连接被重置」，那颗 BAD_REQUEST 永送不出。且
+shared/lineFraming 的设计契约本就明写「**掐线并说一句**」——旧形只掐不说＝违反自家契约。
+同一颗输入两壳两种下落（挂起/重置 ⇔ 机读拒单＋连接照活）。
+
+**修（mcpBridge.ts）**：连接级分帧/派发抽成 `makeMcpConnHandler`（socket 无关＝台架可喂 Buffer），
+实装桌面同族**丢弃模**：越帽进丢弃模只扫 `\n`（超限内容⛔ 再进内存）→见到＝巨物终结＝回
+OVERFLOW_REPLY（与桌面同形同文「单行超帽…无换行巨物…连接照活」）＋出模；`\n` 后尾巴还给分帧器；
+尾巴又越帽＝回丢弃模。生产接线零变化（createServer 一行 `sock.on('data', makeMcpConnHandler(...))`）。
+有换行的单行超帽臂照旧（词面两种下落分得开）。
+
+**判据（mcpBridge.test.ts 四格新钉，73/73 绿）**：①丢弃模拒单＋下一枪照答②终结与正常一枪同拍＝
+拒单在前尾巴照派③连第二颗巨物＝回丢弃模（⛔ 出模假活）④有换行超帽照旧逐行拒（词面分家）。
+**反向自证**：摘修复跑四格全红。mcpBridge＋extensionHost 两跑 350/350（首跑 cancelled 那颗抖一发＝
+§七末在册既有抖动，二连绿复证非本批）；extension typecheck 零红。
+**在案相邻面（⛔ 本批动）**：桌面拒单句无审计行（传输层拒单两壳同⛔ 上账——协议还没成立到
+「一枪」；想上账＝双壳同批的事，⛔ 单边）。
+

@@ -150,6 +150,50 @@ export function bridgeSnapshot(): { listening: boolean; pipe: string | null; con
 }
 const liveConns = new Set<net.Socket>();
 
+/** 无换行巨物的传输层拒单——**与桌面 RT-13 同形同文**（回诚实拒单＋连接照活，⛔ 静默掐线；
+ *  shared/lineFraming 的设计契约本就是「掐线并说一句」，旧形只掐不说＝客户端永挂等回包）。 */
+const OVERFLOW_REPLY = JSON.stringify({ id: null, ok: false, code: 'BAD_REQUEST', message: `单行超 ${MAX_LINE}B 帽（无换行巨物——超帽部分已丢弃，连接照活）` }) + '\n';
+
+/**
+ * 一条连接的分帧与派发（socket 无关——台架直接喂 Buffer＋记录 write；生产由 createServer 接线）。
+ * 丢弃模（RT-13 桌面同族）：越帽后进丢弃模，只扫 `\n`（超限内容⛔ 再进内存）——见到＝巨物终结＝
+ * 回 OVERFLOW_REPLY＋出模；`\n` 后的尾巴还给分帧器；尾巴又越帽＝回丢弃模。
+ * ⚠ 派发是异步的（handleMcpLine 恒 resolve——不变式见 startMcpBridge 顶注），同一连接上
+ * 回包顺序＝派发顺序（每枪 dispatch 的 .then 链按注册序结算）。
+ */
+export function makeMcpConnHandler(context: vscode.ExtensionContext, write: (s: string) => void): (chunk: Buffer) => void {
+  const state = { pending: Buffer.alloc(0), overflow: false };
+  const dispatch = (raw: string): void => {
+    const line = raw.trim();
+    if (!line) return;
+    // i18n-exempt: 协议机器面
+    if (utf8Bytes(line) > MAX_LINE) { write(JSON.stringify({ id: null, ok: false, code: 'BAD_REQUEST', message: `单行超 ${MAX_LINE}B 帽` }) + '\n'); return; }
+    // 裸 void 的安全不变式（T3 自审 2026-11-08 核过）：handleMcpLine **恒 resolve**（try/catch 两支都回信封；
+    // catch 臂内的 auditToolCall＝enqueue 全 try 兜、loadApiContract＝内存合并件——都抛不出）。
+    // 万一打破＝客户端永挂（无回包），行为钉＝mcpBridge E1（await line(...) 的泛型兜底支——它一 reject 钉当场红）。
+    void handleMcpLine(context, line).then((out) => write(out + '\n'));
+  };
+  return (chunk: Buffer) => {
+    if (state.overflow) {
+      // 丢弃模：整拍丢（巨物还没完）；见到 \n＝巨物终结＝回拒单＋出模，尾巴还给分帧器
+      const nl = chunk.indexOf(0x0a);
+      if (nl < 0) return;
+      state.overflow = false;
+      state.pending = Buffer.alloc(0);
+      write(OVERFLOW_REPLY);
+      const rest = chunk.subarray(nl + 1);
+      if (rest.length === 0) return;
+      const tail = frameLines(state, rest);
+      if (tail === null) { state.overflow = true; state.pending = Buffer.alloc(0); return; }   // 尾巴又越帽＝回丢弃模
+      for (const line of tail) dispatch(line);
+      return;
+    }
+    const lines = frameLines(state, chunk);
+    if (lines === null) { state.overflow = true; state.pending = Buffer.alloc(0); return; }   // 进丢弃模（⛔ 掐线＝客挂等回包）
+    for (const line of lines) dispatch(line);
+  };
+}
+
 /**
  * 起桥（activate 在契约落定后调）。返回 Disposable＝真起了；undefined＝没起
  * （开关关/没开文件夹/双开让位/listen 失败——都不算错，静默是常态）。
@@ -180,25 +224,9 @@ export async function startMcpBridge(context: vscode.ExtensionContext): Promise<
     conns.add(sock);
     sock.on('error', () => sock.destroy());
     sock.on('close', () => conns.delete(sock));
-    const state = { pending: Buffer.alloc(0) };
-    let overflow = false;
-    sock.on('data', (chunk: Buffer) => {
-      if (overflow) return;
-      const lines = frameLines(state, chunk);
-      if (lines === null) { overflow = true; sock.destroy(); return; }   // 没有换行的巨物＝流弹，掐线
-      for (const raw of lines) {
-        const line = raw.trim();
-        if (!line) continue;
-        // i18n-exempt: 协议机器面（同上）
-        if (utf8Bytes(line) > MAX_LINE) { sock.write(JSON.stringify({ id: null, ok: false, code: 'BAD_REQUEST', message: `单行超 ${MAX_LINE}B 帽` }) + '\n'); continue; }
-        // 逐枪串行回包（⛔ 并发乱序——协议简单性的代价，读侧工具本就毫秒级）
-        // 裸 void 的安全不变式（T3 自审 2026-11-08 核过）：handleMcpLine **恒 resolve**
-        // （try/catch 两支都回信封；catch 臂内的 auditToolCall＝enqueue 全 try 兜、loadApiContract＝
-        // 内存合并件——都抛不出）。万一哪天打破这不变式＝客户端永挂（无回包），行为钉＝mcpBridge E1
-        // （await line(...) 的泛型兜底支——它一 reject 钉当场红）。
-        void handleMcpLine(context, line).then((out) => { if (!sock.destroyed) sock.write(out + '\n'); });
-      }
-    });
+    // 分帧/丢弃模/派发一颗主人（makeMcpConnHandler，RT-13 收口：巨物回拒单⛔ 静默掐线）；
+    // 逐枪串行回包（⛔ 并发乱序——协议简单性的代价，读侧工具本就毫秒级）。
+    sock.on('data', makeMcpConnHandler(context, (s) => { if (!sock.destroyed) sock.write(s); }));
   });
   return await new Promise((res) => {
     server.once('error', () => { server.close(); skip('listen 失败（他窗抢先/环境不支持）'); res(undefined); });   // EADDRINUSE/权限问题＝不起了（另一颗抢先/环境不支持）
