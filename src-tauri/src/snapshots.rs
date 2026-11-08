@@ -53,7 +53,7 @@ pub(crate) fn write_with_snapshot(root: &Path, path: &Path, bytes: &[u8]) -> Res
     };
     // ② 本来不存在（新建）：没有上一版可留。
     if !path.exists() {
-        return fs::write(path, bytes).map(|_| None);
+        return atomic_write(path, bytes).map(|_| None);
     }
     let old = fs::read(path)?;
     let seq = next_seq(root);
@@ -63,10 +63,54 @@ pub(crate) fn write_with_snapshot(root: &Path, path: &Path, bytes: &[u8]) -> Res
     }
     // ③ 快照写不成 ⇒ 整颗拒写。
     fs::write(&slot, &old)?;
-    fs::write(path, bytes)?;
+    // 原子落盘（异常恢复面⑤）：写到一半断电/杀进程＝盘上要么旧文要么新文，⛔ 半截档带病。
+    if let Err(e) = atomic_write(path, bytes) {
+        let _ = fs::remove_file(tmp_name_of(path));   // 失败那枪的半截临时档顺手收（⛔ 留垃圾）
+        return Err(e);
+    }
     record_index(root, seq, &rel, old.len(), bytes.len(), false);   // 覆盖行无 op（与删除行区分——扩展壳同规）
     prune(root);
     Ok(Some(seq))
+}
+
+/// 原子落盘的临时名（同目录＝同卷＝rename 才真原子；pid 后缀＝进程间⛔ 撞名）。
+fn tmp_name_of(path: &Path) -> PathBuf {
+    path.with_extension(format!("vv-tmp-{}", std::process::id()))
+}
+
+/// 异常恢复面⑤（2026-11-08 崩溃批）：**原子写**——临时档写全＋rename 顶替。旧形 `fs::write` 直写：
+/// 杀进程/断电那一拍＝盘上落半截正文，重开后半截当正常档伺候（快照里那版要用户自己去找＝带病运行）。
+/// Windows 的 `fs::rename` ⛔ 盖已有档 ⇒ MoveFileExW REPLACE_EXISTING＋WRITE_THROUGH（写穿＝掉电那拍
+/// 缓存里的也算落——⛔ 只换名字不换数据落地的假原子）；posix 的 rename 本就盖＋同卷原子。
+/// 残余在案：死在 rename **之前**那一拍＝临时档留在盘上（目标原样无损）；名字带 pid＝复跑同位覆盖，
+/// ⛔ 扫别人 pid 的残骸（看不见就不捡，⛔ 赌"那不是别人正在写的"）。
+pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let tmp = tmp_name_of(path);
+    fs::write(&tmp, bytes)?;
+    if let Err(e) = replace_file(&tmp, path) {
+        let _ = fs::remove_file(&tmp);
+        return Err(e);
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn replace_file(from: &Path, to: &Path) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn MoveFileExW(from: *const u16, to: *const u16, flags: u32) -> i32;
+    }
+    const MOVEFILE_REPLACE_EXISTING: u32 = 0x1;
+    const MOVEFILE_WRITE_THROUGH: u32 = 0x8;
+    let w = |p: &Path| p.as_os_str().encode_wide().chain(std::iter::once(0)).collect::<Vec<u16>>();
+    let ok = unsafe { MoveFileExW(w(from).as_ptr(), w(to).as_ptr(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) };
+    if ok != 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+}
+
+#[cfg(not(windows))]
+fn replace_file(from: &Path, to: &Path) -> std::io::Result<()> {
+    fs::rename(from, to)
 }
 
 /// 删除面的网口（R368／审查 P0-4，桌面文件操作族的 deletePath 用）：把一颗**将被删除**的文件的
@@ -219,6 +263,28 @@ mod tests {
         let _ = fs::remove_dir_all(&p);
         fs::create_dir_all(&p).unwrap();
         p
+    }
+
+    /// 异常恢复面⑤（2026-11-08 崩溃批）：覆写走临时档＋rename——落盘后目录里⛔ 留 .vv-tmp 残骸、
+    /// 新文整颗在位、快照槽里还是旧文（回退网不因原子化改口）。反向自证：把 replace_file 摘成恒错
+    /// ＝新文⛔ 落＋临时档被收走＝这两行红。
+    #[test]
+    fn atomic_overwrite_leaves_no_temp_and_the_snapshot_keeps_the_old_bytes() {
+        let root = tmp("atomic");
+        fs::write(root.join("top.djs"), r#"{"cells":[1]}"#).unwrap();
+        let seq = write_with_snapshot(&root, &root.join("top.djs"), br#"{"cells":[2]}"#).unwrap();
+        assert!(seq.is_some());
+        assert_eq!(fs::read_to_string(root.join("top.djs")).unwrap(), r#"{"cells":[2]}"#, "新文整颗在位");
+        let leftovers: Vec<_> = fs::read_dir(&root).unwrap().flatten()
+            .filter(|e| e.file_name().to_string_lossy().contains("vv-tmp")).collect();
+        assert!(leftovers.is_empty(), "临时档残骸: {leftovers:?}");
+        let snap = root.join(".vv/snapshots").join(seq.unwrap().to_string()).join("top.djs");
+        assert_eq!(fs::read_to_string(&snap).unwrap(), r#"{"cells":[1]}"#, "槽里还是旧文");
+        // 新建臂同走原子写（②支）＋同目录临时名形状钉（同卷＝rename 才真原子）。
+        write_with_snapshot(&root, &root.join("fresh.v"), b"module f; endmodule").unwrap();
+        assert_eq!(fs::read_to_string(root.join("fresh.v")).unwrap(), "module f; endmodule");
+        assert_eq!(tmp_name_of(&Path::new("sub").join("a.v")), Path::new("sub").join(format!("a.vv-tmp-{}", std::process::id())));
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

@@ -3661,6 +3661,7 @@
     #[test]
     fn read_audit_sees_the_previous_shot() {
         let root = std::env::temp_dir().join(format!("vv-mcp-a-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();   // 根要在（异常恢复面④起：根缺席＝落账拒复活它，⛔ 替测试白造）
         // 时序钉：readAudit 那行账在**回包之后**落（ms 要含执行时长），所以它读到的是上一枪——
         // 先打 listTools，readAudit 的尾行就该是它（每枪必进账含读面；agent 自查形状＝这发）。
         handle_line(&root, r#"{"id":3,"tool":"sys.listTools"}"#, &mut fake(true));

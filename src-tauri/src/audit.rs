@@ -472,6 +472,15 @@ pub fn log_digest(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u1
         "configHash": config_hash(root), "note": note.unwrap_or(""),
     });
     let dir = root.join(".vv").join("audit");
+    // 异常恢复面④（2026-11-08 崩溃/外部删改批）：工程根本身**不存在**了（会话开着时被删/被改名）⇒
+    // ⛔ create_dir_all——那颗会把用户刚删掉的工程目录又凭空建回来（幽灵复活＝带病运行）。
+    // 这行账记 lost＋stderr 照丢（selfCheck 的丢账维能问到），目录不复活。
+    // （边界：根位上站了颗**文件**＝另一张脸，照旧走 create_dir_all 失败那句「账目录建不出来」。）
+    if !root.exists() {
+        note_lost(&format!("工程根不在盘上（{}）——这行账丢而不复活那颗目录", root.display()));
+        eprintln!("[vv-audit] 工程根不在盘上，这行账丢了（⛔ 复活被删目录）: {line}");
+        return;
+    }
     if fs::create_dir_all(&dir).is_err() {
         note_lost(&format!("账目录建不出来：{}", dir.display()));
         eprintln!("[vv-audit] 账目录建不出来，这行丢了: {line}");
@@ -566,6 +575,7 @@ mod tests {
     #[test]
     fn audit_line_has_the_same_field_names_as_the_extension_shell() {
         let root = std::env::temp_dir().join(format!("vv-audit-test-{}", trace_id()));
+        fs::create_dir_all(&root).unwrap();   // 根要在（异常恢复面④起：根缺席＝落账拒复活它，⛔ 替测试白造）
         let args = json!({ "path": "a.v", "content": "module a; endmodule" });
         log(&root, "writeTextFile", "approved", 1_500, "deadbeef", &args, Some("t"), "desktop", "ui");
         let day = now_iso().1;
@@ -659,6 +669,28 @@ mod tests {
         reset_lost_for_test();
     }
 
+    /// 异常恢复面④（2026-11-08 崩溃批）：会话开着时工程根被删/改名 ⇒ 落账⛔ 把那颗目录**复活**——
+    /// 这行记 lost 照丢。反向自证：摘 `!root.exists()` 那颗闸＝create_dir_all 把删掉的根又建回来
+    /// ＝「根没被复活」那行当场红。同锁同收尾纪律（计数器全进程共享）。
+    #[test]
+    fn a_deleted_root_is_not_resurrected_by_the_ledger() {
+        let _coord = AUDIT_LOST_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
+        let root = std::env::temp_dir().join(format!("vv-agone-{}", trace_id()));
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("a.v"), "module a; endmodule").unwrap();
+        // 先正常落一枪（根在＝照写），再删根——同一颗 root 路径两种下落。
+        log(&root, "sys.ping", "auto", 1, "gone0001", &json!({}), None, "agent", "mcp");
+        assert!(root.join(".vv").join("audit").exists(), "根在时账目录照建");
+        fs::remove_dir_all(&root).unwrap();
+        reset_lost_for_test();
+        log(&root, "sys.ping", "auto", 1, "gone0002", &json!({}), None, "agent", "mcp");
+        assert!(!root.exists(), "删掉的工程根被落账复活＝带病运行（旧形 create_dir_all 就敢干这事）");
+        let st = channel_state(&root);
+        assert_eq!(st["lost"].as_u64().unwrap(), 1, "丢的那行要进计数（⛔ 无声）");
+        assert!(st["lastError"].as_str().unwrap_or_default().contains("工程根不在盘上"), "丢因要说出哪条路: {st}");
+        reset_lost_for_test();
+    }
+
     /// #117 第三张脸：`writeln!` 失败（盘满／管道断）**在本机造不出正件**——⛔ 拿"造不出来"当没这回事。
     /// 退一步钉源码形状：那条分支必须还在记账（台架拿它当变异位，删掉就红）。
     /// ⚠ 截取的那一段只到**下一支臂的 `Err(e) =>` 为止**——整个 match 之后还有两处 `note_lost`，
@@ -714,6 +746,7 @@ mod tests {
     #[test]
     fn mac_chain_detects_tamper_forgery_and_future_dated_books() {
         let root = std::env::temp_dir().join(format!("vv-mac-{}", trace_id()));
+        fs::create_dir_all(&root).unwrap();   // 根要在（异常恢复面④起：根缺席＝落账拒复活它，⛔ 替测试白造）
         log(&root, "fs.readSource", "auto", 10, "cafe0002", &json!({}), None, "desktop", "ui");
         log(&root, "fs.readSource", "auto", 11, "cafe0003", &json!({}), None, "desktop", "ui");
         let day = today();
