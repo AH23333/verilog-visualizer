@@ -2356,6 +2356,22 @@ describe('R137 目录级显式绑定（`.verilogviz.json` 在盘可见、仿 set
     // ⑥ compile.compileAndShow 放行（process 皮分析心——解析⛔ 执行工程代码，「只读」的题中之义）
     const comp = await executeTool(ctx(PROD) as never, CALLER_UI, 'compile.compileAndShow', { path: 'top.v' }) as { via?: string };
     expect(comp.via, '编译查看＝只读分析，受限模式照开').toBe('path');
+    // ⑥b 预演与执行同一张脸（2026-11-08 hunt）：describeTool 的 gates ⛔ 在受限模式照报 ready＝「预演说能打、真打被拦」分叉
+    const gWrite = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.describeTool', { tool: 'fs.delete' }) as { gates?: { blockers?: string[]; verdict?: string } };
+    expect(String(gWrite.gates?.blockers?.[0]), '写面预演要报受限模式').toContain('未受信任');
+    expect(gWrite.gates?.verdict, '写面预演要 blocked').toBe('blocked');
+    const gRead = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.describeTool', { tool: 'res.listProject' }) as { gates?: { blockers?: string[]; verdict?: string } };
+    expect((gRead.gates?.blockers ?? []).join(), '只读面预演⛔ 挂信任 blocker').not.toContain('未受信任');
+    expect(gRead.gates?.verdict, '只读面预演 ready').toBe('ready');
+    // ⑥c selfCheck 的 D2 面：受限模式 verdict attention＋findings 点名（报 ready＝把「写不了」说成没事，R184 同族谎）
+    vscode.seedText('D:/a/.vv/project.json', '{"kind":"project"}');
+    // ⚠ 夹具资格：前面几枪的审计流已把 dirState 缓存成 false（开户判定只判一次的刻意保守）——不重置的话
+    //   !ch.ready 会把 attention 顶包，信任维真不真就量不出来（摘维反向自证曾在这里假绿过一次）。
+    (await import('../../extension/src/apiAudit')).__resetAuditForTest();
+    const sc = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'sys.selfCheck', {}) as { verdict?: string; findings?: string[]; audit?: { ready?: boolean } };
+    expect(sc.audit?.ready, '夹具：.vv 已种且 dirState 已重置⇒审计面要 ready（attention 只能来自信任维）').toBe(true);
+    expect(sc.verdict, '受限模式自检要 attention').toBe('attention');
+    expect((sc.findings ?? []).join('\n'), 'findings 要点名受限模式').toContain('受限模式');
     // ⑦ M7 激活清扫整颗跳过（它会写绑定表）：直调也一颗不动
     vscode.seedText('D:/a/legacy.djs.djs', '{"cells":[]}');
     const { normalizeBindingsDisk } = await import('../../extension/src/sandboxFiles');

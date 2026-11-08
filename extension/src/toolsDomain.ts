@@ -195,7 +195,7 @@ function probeTool(id: string, probeArgs: Record<string, unknown>, caller: ToolC
   // 这里只交**本壳的事实**（有没有实现体／必填表／schema properties——#135 判类型吃它）与闸③的结论
   //（判法主人＝`shared/apiGrants::grantAllows`，折结果＝本这一枪在 `executeTool` 头上现读的那份——R240／#116
   //  余下半：预演与执行同读一份档，⛔ 出现"预演说能打、真打被拦"两副脸，也⛔ 有"改了档要重启才认"那一档）；⛔ 在这里重算端点闸。
-  return gateProbe(c.surfacesGlobal, {
+  const result = gateProbe(c.surfacesGlobal, {
     id,
     caller,
     shell: {
@@ -207,6 +207,14 @@ function probeTool(id: string, probeArgs: Record<string, unknown>, caller: ToolC
     granted: grantAllows(grantsSnapshot(), caller.subject, id),
     args: probeArgs,
   });
+  // Workspace Trust（2026-11-08 深测续扫 hunt）：预演与执行同一张脸——受限模式下执行闸（toolRegistry
+  // 那颗）拦写面/执行面，预演却照报 ready＝「预演说能打、真打被拦」（R240 族最怕的分叉）。⇔ 执行闸
+  // 同一颗规则（perm 税目＋user.runTool 显式）；桌面无 Workspace Trust⇒本臂只挂扩展壳（在册，⛔ 进 shared 主人）。
+  if (!vscode.workspace.isTrusted
+    && (ct?.perm === 'file-write' || ct?.perm === 'config-write' || id === 'sys.exec' || id === 'host.agentRun' || id === 'user.runTool')) {
+    return { ...result, blockers: ['当前工作区未受信任（受限模式）：写操作与执行已禁用——信任此工作区后重试', ...result.blockers], verdict: 'blocked' as const };
+  }
+  return result;
 }
 
 /** 上账入口（activate 调一次；幂等）。 */
@@ -1532,6 +1540,9 @@ registerTool({
         ...(override.readError ? [`工程 .vv/api.json 读不出来（${override.readError}）＝这一枪按默认账走：工程写下的收窄⛔ 生效`] : []),
         ...(grants.readError ? [`授权档案 .vv/api.grants.json 读不出来（${grants.readError}）＝这一枪当作没有档案闸：工程写下的授权⛔ 生效`] : []),
         ...(!ch.ready ? ['审计通道未开户（工程⛔ `.vv/`）＝调用不留账，事后无从查证'] : []),
+        // Workspace Trust（2026-11-08 hunt）：D2 自检是 agent 的「哪道闸在拦」第一枪——受限模式下写面/
+        // 执行面被拦这件事必须在这里先说（⛔ 真打一枪撞 BAD_REQUEST 才知道）；桌面无此概念＝扩展壳特有维（在册）。
+        ...(!vscode.workspace.isTrusted ? ['工作区未受信任（受限模式）＝写面与执行面拦下（只读面照常；信任此工作区后重试，或先打 sys.describeTool 预演）'] : []),
         ...(ch.pending ? [`审计缓冲中 ${ch.pending} 行未落盘（催一下：verilogViz.auditFlush）`] : []),
         ...(ch.lost ? [`审计丢账 ${ch.lost} 行（最近一次：${ch.lastError ?? '日档滚动超帽，最旧的一些行已被裁掉'}）＝账上少了⛔ 等于没发生过`] : []),
       ];
@@ -1543,7 +1554,9 @@ registerTool({
         drift, override, grants, audit: { ready: ch.ready, pending: ch.pending, date: day.date, exists: day.exists, total: day.all.length, byVerdict, denials, lost: ch.lost, lastError: ch.lastError },
         caller: { subject: caller.subject, surface: caller.surface, interactive: caller.interactive },
         // verdict 只由**真故障**决定：缓冲/未收编都只是状态，把它们混进"坏了"会让这颗永远响、永远没人看。
-        verdict: (drift.registeredOffContract.length || override.rejects.length || grants.notes.length || !!override.readError || !!grants.readError || !ch.ready || ch.lost > 0) ? 'attention' : 'ready',
+        // 受限模式进 attention（2026-11-08 hunt）：写面/执行面整族被拦＝「这套 API 现在能不能用」的真答案，
+        // 报 ready＝把「写不了」说成没事（R184 同族谎）；它是环境态不是噪音（每会话稳定，⛔ 抖）。
+        verdict: (drift.registeredOffContract.length || override.rejects.length || grants.notes.length || !!override.readError || !!grants.readError || !ch.ready || ch.lost > 0 || !vscode.workspace.isTrusted) ? 'attention' : 'ready',
         findings,
         ...(probe ? { probe: probeTool(String(probe.tool ?? ''), probe.args ?? {}, targetCaller(probe, caller).probe) } : {}),
       };
