@@ -3,9 +3,14 @@
  * 渲染面 notice.ts 的堆叠/点击关归真机那格，与 QuickInputLayer 同一纪律）。
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   showNotice, dismissNotice, getActiveNotices, subscribeNotices,
+  recordNoticeHistory, getNoticeHistory, unseenNoticeCount, markNoticesSeen,
 } from '../../src/app/noticeService';
+
+const read = (p: string): string => readFileSync(join(__dirname, '..', '..', p), 'utf8');
 
 afterEach(() => {
   // 模块级单例——逐颗撤净再进下一颗用例（⛔ 跨用例残留计时器）。
@@ -184,5 +189,30 @@ describe('批次⑤ noticeService：action + sticky（SandboxCanvas toast 收编
     expect(getActiveNotices()).toHaveLength(1);
     expect(getActiveNotices()[0].action?.label).toBe('换新');
     expect(calls).toEqual([]);
+  });
+});
+
+/** B83：就地错误族同步历史面——ExplorerOps／UnifiedTree 的就地 flash（6s 会退）进铃铛历史，
+ *  ⛔ 弹 toast（就地行已呈＝双呈吵）；「错过 6s＝那句失败永远查不到」的漏看缺口在这收口。 */
+describe('B83：recordNoticeHistory（就地错误族的历史面公开臂）', () => {
+  it('入历史＋徽章亮，⛔ 弹 toast（可见队列空——就地行已呈，双呈吵）', () => {
+    markNoticesSeen();
+    recordNoticeHistory('有 2 颗没能移动：a.v（撞名）', 'error');
+    expect(getActiveNotices(), '可见队列不被污染').toHaveLength(0);
+    expect(unseenNoticeCount(), '徽章照常亮').toBe(1);
+    const hist = getNoticeHistory();
+    expect(hist[0]?.text).toBe('有 2 颗没能移动：a.v（撞名）');
+    expect(hist[0]?.severity).toBe('error');
+  });
+  it('接线：ExplorerOps 包 flash 一处＝全族入座（⛔ 每调用点加行）', () => {
+    const eo = read('src/app/ExplorerOps.tsx');
+    expect(eo, 'import 在案').toContain("import { recordNoticeHistory } from './noticeService';");
+    expect(eo, '包一处（先记历史再上就地行）').toContain("const flash = (s: string) => { recordNoticeHistory(s, 'error'); flashRaw(s); };");
+    expect(eo, '原始臂改名 flashRaw（⛔ 绕过直调旧臂）').toContain('flashNote: flashRaw');
+  });
+  it('接线：UnifiedTree 同款包一处＋import 在案', () => {
+    const ut = read('src/app/UnifiedTree.tsx');
+    expect(ut, 'import 在案').toContain("import { recordNoticeHistory } from './noticeService';");
+    expect(ut, 'flash 先记历史').toContain("recordNoticeHistory(s, 'error');");
   });
 });

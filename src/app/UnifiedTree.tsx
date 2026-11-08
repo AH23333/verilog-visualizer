@@ -35,6 +35,7 @@ import { revealAncestorDirs } from './explorerReveal';
 import { showPick } from './quickInput/quickInputService';
 // B81：树展开状态持久记忆（目录 open 集——纯逻辑住 treeOpenMemory.ts，⛔ 本组件再写档判据）。
 import { readTreeOpenBook, writeTreeOpenBook } from './treeOpenMemory';
+import { recordNoticeHistory } from './noticeService';   // B83：错误句同步历史面（包 flash 一处）
 import { clearDraggingLeaves, isDocRel, setDraggingLeaves } from './dragOpen';
 // B72：外部 OS 文件拖进本节＝拷进来（判据/流程住 externalDrop.ts——⛔ 本节与编辑区各抄一份）。
 import { copyOsFilesIntoProject, copyOutcomeLine, dropDirOfRowId } from './externalDrop';
@@ -108,10 +109,13 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
   const [cacheEpoch, bumpCache] = useReducer((n: number) => n + 1, 0);
   const treeApi = useRef<TreeApi<UnifiedNode> | null>(null);
   const [opReq, setOpReq] = useState<ExplorerOpRequest | null>(null);
-  /** 节尾 transient 错误脸（加载失败/拖拽失败——6s 自退，ExplorerOps flash 同形）。 */
+  /** 节尾 transient 错误脸（加载失败/拖拽失败——6s 自退，ExplorerOps flash 同形）。
+   *  B83：错误句同步进通知历史（就地行 6s 会退——铃铛里查得到「刚才哪颗没做成」；⛔ 弹 toast
+   *  双呈吵）。包一处＝全族入座。 */
   const [err, setErr] = useState<string | null>(null);
   const errTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flash = useCallback((s: string) => {
+    recordNoticeHistory(s, 'error');   // B83：历史面同步（⛔ toast——就地行已呈）
     if (errTimer.current) clearTimeout(errTimer.current);
     setErr(s);
     errTimer.current = setTimeout(() => setErr(null), 6000);

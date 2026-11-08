@@ -38,6 +38,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useTransientNote } from '../hooks/useTransientNote';
+import { recordNoticeHistory } from './noticeService';   // B83：错误句同步历史面（包 flash 一处）
 import { t } from '../i18n';
 import ContextMenu, { type ContextMenuItem } from '../components/ContextMenu';
 import { showInput, showConfirm, type ConfirmBoxOptions } from './quickInput/quickInputService';
@@ -166,7 +167,10 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
   const [menu, setMenu] = useState<{ x: number; y: number; nodeId: string | null; selection: string[] } | null>(null);
   // 节尾 transient 错误脸（R424 批次①：手搓 ×5 收编进 useTransientNote 唯一实现——
   // 6s 自退/重入重计时/卸载摘计时器都住在 hook，这里只留两张脸的分家语义）。
-  const { note: opErr, flashNote: flash } = useTransientNote();
+  // B83：错误句同步进通知历史（就地行 6s 会退——铃铛徽章/历史面里查得到「刚才哪颗没做成」，
+  //  ⛔ 弹 toast 双呈吵）。包一处＝全族入座（⛔ 每调用点加行）。
+  const { note: opErr, flashNote: flashRaw } = useTransientNote();
+  const flash = (s: string) => { recordNoticeHistory(s, 'error'); flashRaw(s); };
   // W3／R407 步④：节尾 transient 注行（中性——固化结果那句；与错误脸分家：红条记损失要留住，
   // 这条记落点看过就该让位——各挂各的 hook 实例，计时互不干扰）。
   const { note: opNote, flashNote } = useTransientNote();

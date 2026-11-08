@@ -112,13 +112,20 @@ function rebuildHistory(): void {
 function notifyHistory(): void {
   for (const l of historyListeners) l();
 }
-/** 只在**新颗**入账（同文案重入＝同一颗重计时，历史不堆第二行——N2 去重同族口径）。 */
-function recordHistory(text: string, severity: NoticeSeverity): void {
-  history.push({ id: seq, text, severity, at: Date.now() });
+/** 只在**新颗**入账（同文案重入＝同一颗重计时，历史不堆第二行——N2 去重同族口径）。
+ *  id 缺省＝自增序号（公开臂 recordNoticeHistory 的独立入账＝徽章 +1）；showNotice 传自己的
+ *  队列 id＝历史行与队列入账同步（seq 只涨一次——⛔ 徽章数翻倍）。 */
+function recordHistory(text: string, severity: NoticeSeverity, id?: number): void {
+  history.push({ id: id ?? ++seq, text, severity, at: Date.now() });
   if (history.length > HISTORY_CAP) history.splice(0, history.length - HISTORY_CAP);
   rebuildHistory();
   notifyHistory();
 }
+/** B83：历史面的**公开记账臂**（就地错误族——ExplorerOps 的 flash／UnifiedTree 的 flash——
+ *  同步入账）：⛔ 弹 toast（就地行已呈＝双呈吵），但徽章照常亮、历史可查——
+ *  「错过 6s 就地行＝那句失败永远查不到」的漏看缺口在这收口（VS Code 文件操作失败
+ *  ＝error notification＋徽章同款）。同一颗函数（⛔ 第二份实现）。 */
+export { recordHistory as recordNoticeHistory };
 /** 订阅历史面（铃铛徽章与面板的刷新拍）；交回退订闭包。 */
 export function subscribeNoticeHistory(l: () => void): () => void {
   historyListeners.add(l);
@@ -192,7 +199,7 @@ export function showNotice(text: string, options: NoticeOptions = {}): NoticeHan
     resolveClosed,
   };
   entries.push(entry);
-  recordHistory(text, severity);   // B7a：新颗入账（历史面——visible 队列之外的那本账）
+  recordHistory(text, severity, id);   // B7a：新颗入账（历史面——visible 队列之外的那本账；同步队列 id——seq 只涨一次）
   // 审查 P3：挤帽⛔ 不分 sticky——批次⑩接的「失败→重试」action 臂全靠 sticky 保住按钮，
   // 瞬时连发 5+ 条普通 toast 就把重试入口无声挤走。优先挤最旧的非 sticky（timer!==null）；
   // 全队都是 sticky 才挤最旧那颗（那是真没处放了——sticky 本就要求用户亲手关）。
