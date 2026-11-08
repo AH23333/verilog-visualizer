@@ -50,11 +50,14 @@ function step(n, ok, label, detail) {
   if (ok) { pass += 1; } else { fail += 1; }
 }
 
-/** 与 mcpBridge.ts／mcp-server.cjs／mcpserver.rs 逐字同算法（台架锁钉死的那颗形状，这里只为对名）。 */
+/** 与 mcpBridge.ts／mcp-server.cjs／mcpserver.rs 逐字同算法（台架锁钉死的那颗形状，这里只为对名）。
+ *  本机信任域①：桌面 exe 上桌的管名＝基名＋nonce——本闸与 exe 两边按同一颗 VV_MCP_NONCE 现算
+ * （nonce 段外部推不出；⛔ 省掉它＝连不上新桥还以为是旧病回潮）。 */
+const VV_MCP_NONCE = `n${process.pid}`;
 function pipeNameFor(rootFsPath) {
   const norm = rootFsPath.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
   const h = crypto.createHash('sha1').update(norm).digest('hex').slice(0, 12);
-  return `\\\\.\\pipe\\vv-mcp-${h}`;
+  return `\\\\.\\pipe\\vv-mcp-${h}-${VV_MCP_NONCE}`;
 }
 
 /** 列命名管目录，滤出 vv-mcp-*。 */
@@ -221,7 +224,7 @@ async function main() {
     const err = fs.openSync(path.join(TMPBASE, 'r338-exe.log'), 'a');
     const child = spawn(EXE, [], {
       cwd,
-      env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${opt.port}` },
+      env: { ...process.env, VV_MCP_NONCE, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${opt.port}` },
       stdio: ['ignore', 'ignore', err],
     });
     spawnedPids.push(child.pid);
@@ -291,7 +294,7 @@ async function main() {
     const ok1 = !!(boot && boot.ok === true && found
       && expectFromRoot && foundFull === expectFromRoot
       && (foundFull === candPlain || foundFull === candCanon));
-    step(1, ok1, 'agentRun 起桥：页内真发 agentRun → 真命名管冒出来，管名＝pipeNameFor(root)（与两壳同算法）',
+    step(1, ok1, 'agentRun 起桥：页内真发 agentRun → 真命名管冒出来，管名＝pipeNameFor(root)＋VV_MCP_NONCE（基名与两壳同算法，nonce 段外部推不出）',
       ok1 ? `管=${found}・root=${rootStr}・对上${foundFull === candCanon ? 'canonicalize(\\\\?\\) 那颗候选' : 'plain 那颗候选'}`
         : `boot=${JSON.stringify(boot)}・found=${found || '(没冒出来)'}・root=${rootStr}・expect=${expectFromRoot}・candPlain=${candPlain}・candCanon=${candCanon}`);
 

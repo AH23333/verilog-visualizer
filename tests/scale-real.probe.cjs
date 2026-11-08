@@ -21,9 +21,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const t0 = Date.now();
 const log = (s) => console.log(`[t+${String(Date.now() - t0).padStart(7)}ms] ${s}`);
 
+// 本机信任域①：桌面 exe 的管名＝基名＋nonce——本探针与 exe 两边按同一颗 VV_MCP_NONCE 现算
+// （nonce 段外部推不出；⛔ 省掉它＝连不上新桥还以为是旧病回潮）
+const VV_MCP_NONCE = `n${process.pid}`;
 function pipeNameFor(rootFsPath) {
   const norm = rootFsPath.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-  return `\\\\.\\pipe\\vv-mcp-${crypto.createHash('sha1').update(norm).digest('hex').slice(0, 12)}`;
+  return `\\\\.\\pipe\\vv-mcp-${crypto.createHash('sha1').update(norm).digest('hex').slice(0, 12)}-${VV_MCP_NONCE}`;
 }
 let pipeSeq = 0;
 function mcpCall(tool, args, timeoutMs = 60000) {
@@ -92,7 +95,7 @@ async function rpc(evalExpr, method, args, timeoutMs = 60000) {
   const profile = path.join(os.tmpdir(), `vv-scale-wv2-${process.pid}`);
   const proc = spawn(EXE, [], {
     cwd: PROJ,
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}`, WEBVIEW2_USER_DATA_FOLDER: profile },
+    env: { ...process.env, VV_MCP_NONCE, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}`, WEBVIEW2_USER_DATA_FOLDER: profile },
     stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
   });
   let exeLog = '';

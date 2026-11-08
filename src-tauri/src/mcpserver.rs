@@ -143,8 +143,11 @@ pub fn sha1_hex(data: &[u8]) -> String {
     format!("{:08x}{:08x}{:08x}{:08x}{:08x}", h0, h1, h2, h3, h4)
 }
 
-/// 工程根 → 管道名。规范化三步与 `mcpBridge.pipeNameFor`/`mcp-server.cjs` 逐字同：
+/// 工程根 → 管道名**基名**。规范化三步与 `mcpBridge.pipeNameFor`/`mcp-server.cjs` 逐字同：
 /// `\`→`/`、去尾 `/`（多颗）、lowercase；sha1 取前 12 hex。
+/// ⚠ 基名⛔ 直接上桌起服（本机信任域①：按根可推导＝本机任意进程算得出就进得来）——
+/// 真管名＝基名＋每进程 nonce（`pipe_name_live`／`pipe_name_for_instance`）。基名留着的唯一理由＝
+/// 三处镜像算法的对账钉（node 侧现算）。
 pub fn pipe_name_for(root_fs_path: &str) -> String {
     let norm = root_fs_path.replace('\\', "/");
     let norm = norm.trim_end_matches('/').to_lowercase();
@@ -159,7 +162,59 @@ pub fn pipe_name_for(root_fs_path: &str) -> String {
     }
 }
 
-/// 实例管（RT-27① 收口）：`vv-mcp-<根哈希>-p<pid>`——**每颗桌面进程一根自己的管**。
+/// 管名 nonce（本机信任域①，2026-11-08 指挥派单）：管名从「按根可推导」改「基名＋每进程随机
+/// nonce」——本机任意进程**算不出**门牌 ⇒ 连不上 ⇒ agent 工具面够不着（旧形：知道工程根路径＝
+/// 门牌到手）。合法来路只有一条：我们起的进程在 argv/配置里**带着走**（--pipe／--mcp-pipe，
+/// 每窗每轮现写现传）。外部手配 client 的发现口径＝应用界面读当前管名（状态面上屏＝前端线接线
+/// 在案）——⛔ 落发现档到工程目录（落档＝任何同用户进程读到＝nonce 白造）。
+/// 测试钩：`VV_MCP_NONCE` 在场＝用它（真机闸/红队台架起 exe 时自定一颗、两边算得齐——
+/// ⛔ 生产设它＝推导性回潮）。随机源缺席＝None＝桥不起（fail-closed，⛔ 降级成可猜 nonce）。
+fn pipe_nonce() -> Option<String> {
+    if let Ok(n) = std::env::var("VV_MCP_NONCE") {
+        let n: String = n.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(32).collect();
+        if !n.is_empty() {
+            return Some(n);
+        }
+    }
+    static RANDOM: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    RANDOM
+        .get_or_init(|| {
+            #[cfg(windows)]
+            {
+                use windows_sys::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
+                let mut buf = [0u8; 8];
+                let st = unsafe { BCryptGenRandom(std::ptr::null_mut(), buf.as_mut_ptr(), 8, BCRYPT_USE_SYSTEM_PREFERRED_RNG) };
+                if st == 0 {
+                    return Some(buf.iter().map(|b| format!("{b:02x}")).collect());
+                }
+                return None;
+            }
+            #[cfg(not(windows))]
+            {
+                use std::io::Read as _;
+                let mut buf = [0u8; 8];
+                if std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut buf)).is_ok() {
+                    return Some(buf.iter().map(|b| format!("{b:02x}")).collect());
+                }
+                None
+            }
+        })
+        .clone()
+}
+
+/// 活管名基座＝纯基名＋nonce（nonce 段只许从这里出——⛔ 各处自拼第二份）。None＝随机源缺席。
+fn live_base(root_fs_path: &str) -> Option<String> {
+    let base = pipe_name_for(root_fs_path);
+    let n = pipe_nonce()?;
+    Some(if cfg!(windows) { format!("{base}-{n}") } else { base.replace(".sock", &format!("-{n}.sock")) })
+}
+
+/// 活根管名（外部 agent 的门——先起先得的让位纪律照旧，但门牌外部推不出来）。
+pub fn pipe_name_live(root_fs_path: &str) -> Option<String> {
+    live_base(root_fs_path)
+}
+
+/// 实例管（RT-27① 收口）＋本机信任域① 加 nonce：`vv-mcp-<根哈希>-<nonce>-p<pid>`——**每颗桌面进程一根自己的管**。
 /// 为什么要有它：同工程开两窗＝两进程，而根管全机只有一根 ⇒ 后到实例探活命中就让位，
 /// 它的 in-app agent 被静默委托进先起那扇窗的桥——**审批卡弹在别人的窗**（人在 B 窗干活、
 /// 卡在 A 窗冒头、A 窗的人替 B 窗的 agent 点头＝审批的用户归属错乱，红队 RT-27 五连灭直捕）。
@@ -167,14 +222,14 @@ pub fn pipe_name_for(root_fs_path: &str) -> String {
 /// 跨进程共写＝4981a92 链尾采纳在案）。
 /// 分工：实例管**每窗必起**（⛔ 探活让位——它就是为本窗而生的）；根管照旧先起先得
 /// （外部 agent 按根连＝落在主窗，这是文档口径不是 bug）。
-/// 管名按「根＋pid」可推导（台架/红队知道 pid 就知道管名，⛔ 另起一套发现协议）。
-pub fn pipe_name_for_instance(root_fs_path: &str, pid: u32) -> String {
-    let base = pipe_name_for(root_fs_path);
-    if cfg!(windows) {
+/// 管名外部推不出来（nonce 段）；测试/台架的发现口径＝spawn 时给 exe 塞 `VV_MCP_NONCE` 后按同算法现算。
+pub fn pipe_name_for_instance(root_fs_path: &str, pid: u32) -> Option<String> {
+    let base = live_base(root_fs_path)?;
+    Some(if cfg!(windows) {
         format!("{base}-p{pid}")
     } else {
         base.replace(".sock", &format!("-p{pid}.sock"))
-    }
+    })
 }
 
 // ────────────────────────────── 注册表（真相＝这张表）──────────────────────────────
@@ -3531,8 +3586,8 @@ fn bridge_face(root: &Path) -> Value {
     let inst = LISTENING_INST.load(Ordering::Relaxed);
     json!({
         "listening": listening,
-        "pipe": if listening { json!(pipe_name_for(&root.to_string_lossy())) } else { Value::Null },
-        "pipeInstance": if inst { json!(pipe_name_for_instance(&root.to_string_lossy(), std::process::id())) } else { Value::Null },
+        "pipe": if listening { pipe_name_live(&root.to_string_lossy()).map(|p| json!(p)).unwrap_or(Value::Null) } else { Value::Null },
+        "pipeInstance": if inst { pipe_name_for_instance(&root.to_string_lossy(), std::process::id()).map(|p| json!(p)).unwrap_or(Value::Null) } else { Value::Null },
         "conns": CONNS.load(Ordering::Relaxed),
         "skipped": if !listening {
             SKIPPED.lock().unwrap().map(|s| json!(s)).unwrap_or_else(|| {
@@ -4256,12 +4311,13 @@ fn claim_bridge(root: &Path) -> Option<u64> {
     #[cfg(windows)]
     if let Some(old_root) = old {
         let old_slash = old_root.to_string_lossy().to_string();
-        let old_pipe = pipe_name_for(&old_slash);
-        let old_inst = pipe_name_for_instance(&old_slash, std::process::id());
-        for _ in 0..20 {
-            // 双管同戳（RT-27①：实例环也阻塞在 ConnectNamedPipe，同一颗退役哨兵＝同一拍戳醒）
-            if win_pipe::probe_alive(&old_pipe) && win_pipe::probe_alive(&old_inst) { break; }
-            std::thread::sleep(std::time::Duration::from_millis(50));
+        // nonce 缺席＝桥根本没起过（fail-closed 那支）＝没有要戳的环
+        if let (Some(old_pipe), Some(old_inst)) = (pipe_name_live(&old_slash), pipe_name_for_instance(&old_slash, std::process::id())) {
+            for _ in 0..20 {
+                // 双管同戳（RT-27①：实例环也阻塞在 ConnectNamedPipe，同一颗退役哨兵＝同一拍戳醒）
+                if win_pipe::probe_alive(&old_pipe) && win_pipe::probe_alive(&old_inst) { break; }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
         }
     }
     if gate.is_some() {
@@ -4452,9 +4508,14 @@ fn serve_loop(root: PathBuf, app: AppHandle, my_gen: u64) {
     serve_two_pipes(root, factory, my_gen);
 }
 
-/// RT-27①：一进程两根管——**实例管**（`vv-mcp-<根>-p<pid>`，本窗 agent 专用，⛔ 探活让位）
-/// 与**根管**（`vv-mcp-<根>`，外部 agent 按根连；已被别实例/扩展壳接待＝让位，照旧）。
+/// RT-27①：一进程两根管——**实例管**（`vv-mcp-<根>-<nonce>-p<pid>`，本窗 agent 专用，⛔ 探活让位）
+/// 与**根管**（`vv-mcp-<根>-<nonce>`，外部 agent 的门）。
 /// 两环共一颗代数哨兵（换根退役同拍）；实例管先起——它是本窗 agent 的命根，⛔ 被根管的让位拖住。
+/// nonce 缺席（随机源拿不到）＝桥不起＝fail-closed（⛔ 落回可推导管名裸奔）。
+/// 本机信任域①后的让位口径（照实）：根管的「先起先得」只能探**可推导名**——nonce 化后桌面-桌面
+/// 互探不到 ⇒ 双桌面实例同根＝各服各的 nonce 根管（外部 client 由用户从界面抄门牌＝显式挑窗，
+/// 闸与账同一份（同根同 .vv），⛔ 静默委托那族病）。让位只让**扩展壳**：它还服旧基名 `vv-mcp-<根>`
+/// （无 nonce＝桌面探得到），撞上＝本窗根管不起（扩展壳在接待这颗工程），实例管不受影响。
 #[cfg(windows)]
 fn serve_two_pipes(
     root: PathBuf,
@@ -4462,12 +4523,18 @@ fn serve_two_pipes(
     my_gen: u64,
 ) {
     let root_slash = root.to_string_lossy().to_string();
-    let inst_pipe = pipe_name_for_instance(&root_slash, std::process::id());
+    let (Some(inst_pipe), Some(root_pipe)) = (
+        pipe_name_for_instance(&root_slash, std::process::id()),
+        pipe_name_live(&root_slash),
+    ) else {
+        eprintln!("[vv-mcp] 管名 nonce 缺席（随机源拿不到）——桥不起（fail-closed，⛔ 可猜管名裸奔）");
+        return;
+    };
     {
         let (r, f) = (root.clone(), factory.clone());
-        std::thread::spawn(move || serve_one_pipe(r, inst_pipe, f, my_gen, false));
+        std::thread::spawn(move || serve_one_pipe(r, inst_pipe, f, my_gen, false, None));
     }
-    serve_one_pipe(root, pipe_name_for(&root_slash), factory, my_gen, true);
+    serve_one_pipe(root, root_pipe, factory, my_gen, true, Some(pipe_name_for(&root_slash)));
 }
 
 #[cfg(windows)]
@@ -4478,6 +4545,8 @@ fn serve_loop_generic(root: PathBuf, make_host: impl Fn(PathBuf) -> Box<dyn Brid
 }
 
 /// 一根管的服务环（根管与实例管同一颗本体）：`yield_if_busy`＝根管的让位纪律（实例管恒 false）。
+/// `legacy_alias`＝根管额外要探的**旧基名**（本机信任域①：扩展壳还服无 nonce 的旧名——撞上它
+/// 同样让位；桌面-桌面互探不到 nonce 名＝各服各的，口径见 serve_two_pipes 头注）。
 /// 接客账：`yield_if_busy==true` 落 LISTENING（根管），false 落 LISTENING_INST（实例管）。
 #[cfg(windows)]
 fn serve_one_pipe(
@@ -4486,6 +4555,7 @@ fn serve_one_pipe(
     make_host: std::sync::Arc<dyn Fn(PathBuf) -> Box<dyn BridgeHost + Send> + Send + Sync>,
     my_gen: u64,
     yield_if_busy: bool,
+    legacy_alias: Option<String>,
 ) {
     // 代数判（换根退役的唯一哨兵）：阻塞点前后都查——戳醒/错误重试的每条路都先问它。
     let alive = || GEN.load(Ordering::SeqCst) == my_gen;
@@ -4499,7 +4569,9 @@ fn serve_one_pipe(
         }
         None
     };
-    if yield_if_busy && win_pipe::probe_alive(&pipe) {
+    if yield_if_busy && (win_pipe::probe_alive(&pipe)
+        || legacy_alias.as_deref().map(|a| win_pipe::probe_alive(a)).unwrap_or(false))
+    {
         if alive() {
             YIELDED.store(true, Ordering::Relaxed);   // 让位上账（桥上读数 sys.ping/getStatus 的 skipped 吃这颗）
             eprintln!("[vv-mcp] 管道已有活服务（扩展壳在服务这个工程？），桌面桥让位: {pipe}");

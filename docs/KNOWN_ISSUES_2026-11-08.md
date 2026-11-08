@@ -80,7 +80,7 @@
 
 ---
 
-## 四、待实现（一头有一头没有的、本来就缺口的）——6 条
+## 四、待实现（一头有一头没有的、本来就缺口的）——7 条
 
 1. **AI 助手侧的能力缺口一批**（桌面端界面／MCP 工具面）：对标主流 AI 编码工具的差距盘点（2026-11-04 快照）登记了这些缺口——对话里 @引用文件/选区、计划模式与任务清单、斜杠命令、子代理与后台任务、图片/附件输入、token 与成本显示、工程规则文件（AGENTS.md）自动注入、防死循环护栏；状态＝盘点在案，其中审批三档、检查点回滚、会话恢复、错误提示、重试封顶等已于后续批次落地，**其余各项现状未逐项复核**；证据＝静态盘点（`AGENT_PRODUCT_GAP_2026-11-04.md` G5/G6/G11–G15/G18）。
 
@@ -93,6 +93,8 @@
 5. **审查卷宗欠账三颗**（桌面端界面）：层次视图可能把"外部模块清单"当"实例清单"用（T-3，**复核结论：不成立、可销**——现行层次面板 `SandboxCanvas.tsx` L3207-3226 直接取 `paper.model.getCells()` 按实例分型，不取外部模块清单）；跨模式绑定弹窗的双档形态（T-4）、导出图供贴文档用的浅色配色映射（T-5）两件**待裁决**；证据＝静态卷宗（`PROJECT_DEEP_REVIEW_2026-10-05.md`，经 `GAP_BACKLOG_2026-11-03.md` §8 转录）。
 
 6. **回滚确认卡的卡面句子接线**（桌面端界面——本机信任域③ 的显示半，2026-11-08 指挥派单）：宿主侧已落地——`agent_oc_rewind` 动代码面（code/both 档）前必须过人确认卡（`agent_oc.rs::rewind_gate`），卡面事实＝会动哪几颗档的全量差册（`agent_checkpoint.rs::rewind_touch_list`，现文↔检查点影子）＋回滚前自动保全承诺（保全落不成＝拒动＝那句永远真），人拒/超时＝一颗档没动，两结论落账（`agent.ocRewind` approved/denied）；**剩前端线三颗**：`src/lib/host/approvalClient.ts::factsOf` 加 `'rewind'` 卫兵臂（不认得就折 none＝事实行空白）、`shared/approvalFacts.ts::renderApprovalFacts` 加渲染臂（类型合同 `ApprovalFacts` 的 rewind 变体已在供）、`src/i18n/en.ts` 与扩展侧字典同批补键（字典闸扫 shared 的 t() 字面量＝渲染臂与字典⛔ 分批复）；未接线前闸本身已 fail-closed 在位（卡照出、不点不动），缺的是事实行上屏；证据＝cargo 钉 `rewind_gate_blocks_unapproved_and_books_both_verdicts`／`rewind_touch_list_names_exactly_the_delta`／源码钉 `rewind_command_gates_before_snapshotting`。
+
+7. **MCP 管名 nonce 化后的外部发现口径**（桌面端界面——本机信任域① 的配套，2026-11-08 指挥派单）：桌面壳管名已改「基名＋每进程 nonce」（`mcpserver.rs::pipe_nonce`／`pipe_name_live`——本机任意进程按根推导不到门牌，nonce 缺席＝桥不起 fail-closed）；**剩前端线**：状态面/设置页把当前根管与实例管名上屏（数据源已在供＝sys.ping/getStatus 的 `bridge.pipe`／`bridge.pipeInstance`，只在 listening 时报），外部手配 client 从界面抄门牌＋`--pipe` 显式传入；⛔ 落发现档进工程目录（任何同用户进程读到＝nonce 白造）。随迁在案：`mcp-server.cjs` 连不上的报错已点名新口径；`CLI_PLAN.md` 连接前提行已更新；六档真机探针/红队台架按 `VV_MCP_NONCE` 测试钩接线（生产⛔ 设）；让位口径照实——nonce 化后桌面-桌面互探不到（各服各的 nonce 根管，外部挑窗＝用户从界面抄哪扇窗的门牌），让位只让扩展壳（它还服旧基名，桌面探得到）。证据＝cargo 钉 `pipe_names_carry_a_per_process_nonce`（掐 nonce 段反向自证红）。
 
 ---
 

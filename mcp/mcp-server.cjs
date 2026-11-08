@@ -124,7 +124,7 @@ function callPipe(tool, args, timeoutMs, onSocket) {
     const req = JSON.stringify({ id: Date.now(), tool, args: args || {} }) + '\n';
     s.setTimeout(ms);
     s.once('error', (e) => reject(new Error(e.code === 'ENOENT' || e.code === 'ECONNREFUSED'
-      ? `连不上 ${PIPE}——该工程没在基座里开（或 mcp 开关关着）。把 ${project} 打开再试。` : String(e.message))));
+      ? `连不上 ${PIPE}——该工程没在基座里开（或 mcp 开关关着）。把 ${project} 打开再试。（连的是**桌面壳**的话：它的管名带每进程 nonce——按根推导不到，从应用界面抄当前管名再用 --pipe 显式传入）` : String(e.message))));
     // D8①：亚秒超时按毫秒报——`Math.round(300/1000)=0`，契约 timeoutMs=300 的挂死枪
     // 曾实打实回出「超时（0s）」（report2 B1 格实录），看着像"没等就拒"。
     const span = ms < 1000 ? `${ms}ms` : `${Math.round(ms / 1000)}s`;

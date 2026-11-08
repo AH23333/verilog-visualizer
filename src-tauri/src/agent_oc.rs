@@ -150,7 +150,8 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
         .map(|p| p.to_string_lossy().to_string())
         .unwrap_or_default();
     // RT-27①：sidecar 里的 mcp-server.cjs 也走本进程实例管（同工程双窗卡归本窗）
-    let mcp_pipe = crate::mcpserver::pipe_name_for_instance(&root.to_string_lossy(), std::process::id());
+    // 本机信任域①：管名带每进程 nonce——nonce 缺席＝桥没起＝sidecar 无桥档（与 mcp_bridge 缺席同档）
+    let mcp_pipe = crate::mcpserver::pipe_name_for_instance(&root.to_string_lossy(), std::process::id()).unwrap_or_default();
     let mut child = Command::new(&node)
         .arg(&script)
         .arg("--cwd").arg(root)

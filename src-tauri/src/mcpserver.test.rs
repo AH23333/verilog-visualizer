@@ -617,6 +617,32 @@
         }
     }
 
+    /// 本机信任域①（2026-11-08 指挥派单）：上桌的管名＝基名＋每进程 nonce——外部按根推导（旧形）
+    /// 算出的名字**本身就不对**（连不上＝agent 工具面够不着）。钉：活名≠纯基名、nonce 段在场、
+    /// 同进程恒同（serve 与 argv 两侧算得齐的根据）、实例管＝活基名＋-p<pid>、`VV_MCP_NONCE` 测试钩
+    /// honored（真机闸/红队台架两边算得齐的口子）。反向自证：live_base 摘掉 nonce 段＝「≠基名」臂当场红。
+    /// ⚠ env 窗与桥类钉同抢一颗全局态 ⇒ 与它们同坐 BRIDGE_TEST_COORD（⛔ 平行线程撞钩）。
+    #[test]
+    fn pipe_names_carry_a_per_process_nonce() {
+        let _coord = crate::mcpserver::BRIDGE_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
+        let root = "D:/some/proj";
+        let base = pipe_name_for(root);
+        let live = pipe_name_live(root).expect("随机源在");
+        assert!(live.starts_with(&base), "活名＝基名开头: {live}");
+        assert_ne!(live, base, "活名必须多 nonce 段（相等＝可推导回潮）");
+        let seg = &live[base.len()..];
+        assert!(seg.starts_with('-') && seg.len() >= 9, "nonce 段形（-＋至少 8 颗料）: {seg}");
+        assert_eq!(pipe_name_live(root).unwrap(), live, "同进程 nonce 恒同（OnceLock 记）");
+        let inst = pipe_name_for_instance(root, 4242).unwrap();
+        assert!(inst.starts_with(&live) && inst.ends_with("-p4242"), "实例管＝活基名＋pid: {inst}");
+        // 测试钩：env 点名＝用它；摘钩＝回每进程随机
+        std::env::set_var("VV_MCP_NONCE", "n-test-1");
+        let hooked = pipe_name_live(root).unwrap();
+        std::env::remove_var("VV_MCP_NONCE");
+        assert_eq!(hooked, format!("{base}-n-test-1"), "VV_MCP_NONCE 要 honored: {hooked}");
+        assert_ne!(pipe_name_live(root).unwrap(), hooked, "钩摘了＝回每进程随机");
+    }
+
     /// R254／#178：T3 桌面开关格（臂零的桌面镜像证人，补 R252 只在 TS 侧设证的缺）。
     /// 关着（没那份档／显式 false 两档）＝ALLOW_CLOSED 且 ⛔ 走到审批（FakeHost.seen 空）；
     /// 开了＝同一 root 不重启下一枪就走进审批（每枪现读＝行为自证）；被拒＝NOT_APPROVED、⛔ 起进程。
@@ -2854,7 +2880,7 @@
         assert!(b["listening"].is_boolean());
         assert!(b["conns"].as_u64().is_some());
         if b["listening"] == json!(true) {
-            assert_eq!(b["pipe"], json!(pipe_name_for(&root.to_string_lossy())), "门开着就要说门在哪");
+            assert_eq!(b["pipe"], json!(pipe_name_live(&root.to_string_lossy()).expect("nonce 在")), "门开着就要说门在哪");
             assert!(b["skipped"].is_null());
         } else {
             assert!(b["pipe"].is_null(), "门没开⛔ 报门址（扩展壳同义）");
@@ -4312,7 +4338,7 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         let root = std::env::temp_dir().join(format!("vv-mcp-e-{}", audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
         ensure_with(root.clone(), |_| Box::new(fake(true)));
-        let pipe = pipe_name_for(&root.to_string_lossy());
+        let pipe = pipe_name_live(&root.to_string_lossy()).expect("nonce 在");
         let mut alive = false;
         for _ in 0..50 {
             std::thread::sleep(std::time::Duration::from_millis(100));
@@ -4360,23 +4386,23 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
     }
 
     /// RT-27①（红队 2026-11-08）：同工程双实例＝两进程——根管先起先得（外部 agent 按根连＝主窗，
-    /// 文档口径）；**实例管**（`vv-mcp-<根>-p<pid>`）每窗必起⛔ 让位＝本窗 agent 的卡上本窗。
-    /// 钉：实例管名可推导（根+pid）；根管被占时实例管照活照答（让位只让根管）。
-    /// 反向自证：serve_two_pipes 摘掉实例环＝「实例管照答」臂红。
+    /// 文档口径）；**实例管**（`vv-mcp-<根>-<nonce>-p<pid>`）每窗必起⛔ 让位＝本窗 agent 的卡上本窗。
+    /// 钉：实例管名＝活基名＋pid（nonce 段外部推不出——本机信任域①）；根管被占时实例管照活照答
+    /// （让位只让根管）。反向自证：serve_two_pipes 摘掉实例环＝「实例管照答」臂红。
     #[cfg(windows)]
     #[test]
     fn instance_pipe_survives_the_root_pipe_being_taken() {
         let _coord = crate::mcpserver::BRIDGE_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let root = std::env::temp_dir().join(format!("vv-mcp-inst-{}", audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
-        // 先占根管（＝另一实例/扩展壳已在服务这颗根的形）
-        let root_pipe = pipe_name_for(&root.to_string_lossy());
+        // 先占根管（＝另一实例/扩展壳已在服务这颗根的形）——占的是**活根管名**（带 nonce 的真门牌）
+        let root_pipe = pipe_name_live(&root.to_string_lossy()).expect("nonce 在");
         let holder = win_pipe::create_instance(&root_pipe, 8192).expect("占管失败");
         // 起桥：根管让位（YIELDED 上账），实例管必须照起
         ensure_with(root.clone(), |_| Box::new(fake(true)));
-        let inst = pipe_name_for_instance(&root.to_string_lossy(), std::process::id());
+        let inst = pipe_name_for_instance(&root.to_string_lossy(), std::process::id()).expect("nonce 在");
         assert!(inst.ends_with(&format!("-p{}", std::process::id())) && inst.starts_with(r"\\.\pipe\vv-mcp-"),
-            "实例管名＝根哈希+pid 可推导: {inst}");
+            "实例管名＝活基名（根哈希+nonce）+pid: {inst}");
         let mut alive = false;
         for _ in 0..50 {
             std::thread::sleep(std::time::Duration::from_millis(100));
@@ -4419,7 +4445,7 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         let root = std::env::temp_dir().join(format!("vv-mcp-bigframe-{}", audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
         ensure_with(root.clone(), |_| Box::new(fake(true)));
-        let pipe = pipe_name_for(&root.to_string_lossy());
+        let pipe = pipe_name_live(&root.to_string_lossy()).expect("nonce 在");
         let mut client = None;
         for _ in 0..80 {
             match win_pipe::Client::connect(&pipe) { Ok(c) => { client = Some(c); break; } Err(_) => std::thread::sleep(std::time::Duration::from_millis(100)) }
@@ -4525,8 +4551,8 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
                 windows_sys::Win32::System::Threading::GetCurrentProcess(), &mut n);
             n
         };
-        let pipe_a = pipe_name_for(&root_a.to_string_lossy());
-        let pipe_b = pipe_name_for(&root_b.to_string_lossy());
+        let pipe_a = pipe_name_live(&root_a.to_string_lossy()).expect("nonce 在");
+        let pipe_b = pipe_name_live(&root_b.to_string_lossy()).expect("nonce 在");
         let wait_pipe = |pipe: &str, want: bool| -> bool {
             for _ in 0..50 {
                 if win_pipe::probe_alive(pipe) == want { return true; }
