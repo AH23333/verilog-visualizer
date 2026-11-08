@@ -52,6 +52,7 @@ import * as mainParse from '../../shared/verilogParse';
 import { closureOf, scanDefs, lastJobInfo, getLastTextUri } from './compilePanel';
 import { apiOverrideSnapshot, loadApiContract } from './apiSurface';
 import { isExcludedDirName } from '../../shared/projectScan';   // res.searchProject 的目录排除尺（与走树/事件同一把）
+import { refuseExcludedDirsRel } from './examples';   // bindings.set 的 dir 跳目录闸（与 fs 写族同一颗主人——E18/E19 族）
 import { graphReadReply, verdictBranch as graphVerdictBranch, GraphTooLarge, GraphBadArgs } from '../../shared/graphModel';   // graph.read 内核（两壳同一颗主人；桌面镜像＝protocol::graph_read_reply）
 import { coneReply, loopsReply, pathsReply } from '../../shared/graphAnalysis';   // graph.cone／graph.loops／graph.paths 内核（P0-2；桌面镜像＝protocol::graph_cone_reply/graph_loops_reply/graph_paths_reply）
 import { drcReply } from '../../shared/graphDrc';   // graph.drc 内核（P1-1a；桌面镜像＝protocol::graph_drc_reply）
@@ -239,7 +240,11 @@ export function registerDomainTools(): void {
       required: ['celltype'],
     },
     handler: async (ctx, a) => {
-      const dir = a.dir ? String(a.dir) : '';
+      // 2026-11-08 bindings 族根闸（⇔ 桌面 bindings_set_at：api_rel＋refuse_excluded_dirs——「这颗没有
+      // 工程外面，三档⛔ 消费」）。旧形 dir='../..' 直写根外 .verilogviz.json＝写面漏界；dir 踩排除集＝
+      // 往扫描盲区造配置档（幽灵表）。读面六颗同批（本文件「bindings 族根闸」区注）。
+      const dir = a.dir ? relOrBadArgs(String(a.dir)) : '';
+      if (dir) refuseExcludedDirsRel(dir, 'bindings.set', '写');
       await setBindingInDir(ctx, dir, String(a.celltype), a.part ? String(a.part) : null);
       broadcastBindingsChanged();
       return { ok: true, dir: dir || '/', file: META_FILE };
@@ -251,7 +256,8 @@ export function registerDomainTools(): void {
     schema: { type: 'object', properties: { doc: { type: 'string', description: '根相对文档路径' } }, required: ['doc'] },
     handler: async (ctx, a) => {
       // R196（#101）：预算耗尽旧版静默丢——truncated 上回包，"没扫完"要说得出数（unexpanded＝还剩几颗宿主没展开）
-      const r = await collectInstanceHitsFull(ctx, String(a.doc));
+      // 2026-11-08 bindings 族根闸：doc 焊死工程内（⇔ 桌面 api_rel）——旧形 doc='../..' 读根外文档与根外表＝读面漏界
+      const r = await collectInstanceHitsFull(ctx, relOrBadArgs(String(a.doc)));
       return { hits: r.hits, truncated: r.truncated, unexpanded: r.unexpanded };
     },
   });
@@ -260,7 +266,7 @@ export function registerDomainTools(): void {
     id: 'bindings.complete', title: '写全绑定', description: 'audit+一键写全：把自动命中且未录入的实例按「顶层同源=裸键/深层=前缀」策略落文档目录表；已录入⛔ 覆写。',
     schema: { type: 'object', properties: { doc: { type: 'string' } }, required: ['doc'] },
     handler: async (ctx, a) => {
-      const doc = String(a.doc);
+      const doc = relOrBadArgs(String(a.doc));   // 2026-11-08 bindings 族根闸：⇔ 桌面 api_rel（旧形读/写根外）
       const hits = await collectInstanceHits(ctx, doc);
       const written = await completeFromHits(ctx, doc, hits);
       broadcastBindingsChanged();
@@ -273,7 +279,7 @@ export function registerDomainTools(): void {
     schema: { type: 'object', properties: { doc: { type: 'string' } }, required: ['doc'] },
     handler: async (ctx, a) => {
       const root = projectRoot(ctx);
-      const docRel = String(a.doc);
+      const docRel = relOrBadArgs(String(a.doc));   // 2026-11-08 bindings 族根闸：⇔ 桌面 api_rel（旧形读/写根外）
       const uri = vscode.Uri.joinPath(root, ...docRel.split('/'));
       const done: string[] = [];
       if (/\.djs$/i.test(docRel)) {
@@ -314,7 +320,10 @@ export function registerDomainTools(): void {
     description: 'L3：给 doc（或 dir）＝从根到该目录链上每一层 `.verilogviz.json` 的**原文**（bindings.get 只给合并结果；这里看得见每层 circuits/bindings/协议外键）。单表帽 32KB／200 键：被截那一层如实交 `bindingsTotal`／`bindingsIncluded`／`bindingsBytes`／`capHit`（哪一顶帽真的绑住了它），顶层再给 `truncated` ＋ `droppedKeys`（整条链一共少报几颗）——⛔ 一个布尔冒充"我已经给你全份了"。幂等只读。',
     schema: { type: 'object', properties: { doc: { type: 'string', description: '根相对文档路径' }, dir: { type: 'string', description: '或只给目录（该目录到根的链）' } } },
     handler: async (ctx, a) => {
-      const doc = a.doc ? String(a.doc) : (a.dir !== undefined ? `${String(a.dir)}/_` : '_');
+      // 2026-11-08 bindings 族根闸（⇔ 桌面 res_read_binding_tables：api_rel——doc/dir 焊死工程内；
+      // dir 显式空串⇒'_'＝根表，⇔ 桌面同支取能过闸的拼法）。旧形 dir='../..' 逐层读根外 .verilogviz.json
+      // ＝读面漏界（链上每层原文照回）。
+      const doc = a.doc ? relOrBadArgs(String(a.doc)) : (a.dir !== undefined && String(a.dir) !== '' ? `${relOrBadArgs(String(a.dir))}/_` : '_');
       const chain = [...dirChain(doc)].reverse();                 // 根→文档目录（与合并序同向）
       const layers: Array<Record<string, unknown>> = [];
       let truncated = false;
@@ -341,7 +350,8 @@ export function registerDomainTools(): void {
       + '终点检查（文件在否/含不含该模块/djs 可不可解析/在不在 circuits 名单）；verdict＋hint（下一步打哪颗带什么实参）。幂等只读。',
     schema: { type: 'object', properties: { doc: { type: 'string', description: '根相对宿主文档' }, instance: { type: 'string', description: '实例名/celltype' } }, required: ['doc', 'instance'] },
     handler: async (ctx, a) => {
-      const doc = String(a.doc); const inst = String(a.instance);
+      const doc = relOrBadArgs(String(a.doc));   // 2026-11-08 bindings 族根闸：⇔ 桌面 api_rel（旧形链上读根外表）
+      const inst = String(a.instance);
       const docUri = vscode.Uri.joinPath(projectRoot(ctx), ...doc.split('/'));
       let text = '';
       try { text = new TextDecoder().decode(await vscode.workspace.fs.readFile(docUri)); }

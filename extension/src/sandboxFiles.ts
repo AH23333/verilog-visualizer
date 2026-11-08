@@ -8,7 +8,8 @@
 // role 的消费方：customEditors._siblings（init 带 role）→ DocApp → gateSystem 部件打分。
 import * as vscode from 'vscode';
 import { writeWithSnapshotFs } from './snapshots';   // R280/#179
-import { projectRoot } from './dispatch';
+import { projectRoot, appendHostLog } from './dispatch';
+import { sanitizeRel } from './projectStore';
 import { ToolError } from './toolRegistry';   // 5b92277 同尺：写面拒单（环上惰性——函数体内 new，模块体⛔ 取值〔projectStore 同环先例〕）
 import { t } from './i18n';   // S2-7：文件操作通知＝用户可见面
 import { uniqueName, uniqueFolderName, sanitizeNameInput } from './naming';
@@ -144,7 +145,15 @@ export { normalizePartName, resolveLayerValue, relFrom, dirChain } from '../../s
  * 远层先、近层覆盖；每一层的 value 按**那一层目录**相对解析。
  */
 export async function bindingsForFile(context: vscode.ExtensionContext, docRel: string): Promise<Record<string, string>> {
-  const chain = dirChain(docRel);
+  // R192 同支（⇔ 桌面 `bindings_chain`，2026-11-08 bindings 族根闸）：坏形状（穿越/绝对/整串空白）⛔ 改写——
+  // 当「没有这一层」退回从工程根折，并留一行真话（静默换成别的档才是事故；旧形 dirChain 把 '..' 段
+  // 逐层带去读**根外**的 .verilogviz.json＝读面漏界）。桌面侧＝stderr 行，本壳＝OutputChannel。
+  let safe = docRel;
+  try { sanitizeRel(docRel); } catch (e) {
+    safe = '';
+    appendHostLog(`[bindings] 折叠文档路径⛔ 合法（${String((e as Error)?.message ?? e).slice(0, 120)}）——按工程根折账（R192 同支：⛔ 改写）`);
+  }
+  const chain = dirChain(safe);
   let merged: Record<string, string> = {};
   for (const dir of [...chain].reverse()) {          // 根 → 文档目录（近层覆盖）
     const meta = await readMetaAt(context, dir);

@@ -767,6 +767,48 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(bridgeSnapshot().listening, '关闸根摘牌').toBe(false);
     expect(String(bridgeSnapshot().skipped)).toContain('契约 mcp 关');
   });
+  it('E26 bindings 族根闸（2026-11-08·⇔ 桌面 api_rel/refuse_excluded_dirs 同码同域）：doc/dir 焊死工程内——旧形读面四颗读根外表、写面三颗写根外表（全漏界）＋dir 踩排除集造幽灵表；bindings.get 按 R192 同支退回根折（画布折叠⛔ 硬拒）', async () => {
+    vscode.seedText('D:/p/.verilogviz.json', '{"circuits":[],"bindings":{"root-marker":"root.djs"}}\n');
+    vscode.seedText('D:/other/.verilogviz.json', '{"circuits":[],"bindings":{"outside-marker":"evil.djs"}}\n');
+    vscode.seedText('D:/p/sub/x.djs', '{"cells":[]}');
+    // ① 写面三颗：'..' ⇒ BAD_ARGS，且根外一颗字节不动
+    for (const [id, args] of [
+      ['bindings.set', { dir: '../other', celltype: 'foo', part: 'foo.djs' }],
+      ['bindings.complete', { doc: '../other/x.djs' }],
+      ['bindings.materialize', { doc: '../other/x.djs' }],
+    ] as const) {
+      const r = await line({ id: 150, tool: id, args });
+      expect(r.ok, `${id} 根外竟放行：${JSON.stringify(r).slice(0, 160)}`).toBe(false);
+      expect(r.code, `${id} 的码`).toBe('BAD_ARGS');
+    }
+    expect(String(new TextDecoder().decode(vscode.state.files.get('/d:/other/.verilogviz.json')!)), '写面三颗过后根外表被改写').not.toContain('foo');
+    // ② 读面三颗：'..' ⇒ BAD_ARGS（⇔ 桌面 api_rel）
+    for (const [id, args] of [
+      ['bindings.audit', { doc: '../other/x.djs' }],
+      ['bindings.explain', { doc: '../other/x.djs', instance: 'foo' }],
+      ['res.readBindingTables', { dir: '../other' }],
+    ] as const) {
+      const r = await line({ id: 151, tool: id, args });
+      expect(r.ok, `${id} 根外竟放行`).toBe(false);
+      expect(r.code, `${id} 的码`).toBe('BAD_ARGS');
+    }
+    // ③ bindings.get＝R192 同支退回根折（画布折叠⛔ 硬拒；根外表一个字⛔ 并进来——漏界面断）
+    const g = await line({ id: 152, tool: 'bindings.get', args: { doc: '../other/x.djs' } });
+    expect(g.ok, `bindings.get 该退回根折⛔ 硬拒：${JSON.stringify(g).slice(0, 160)}`).toBe(true);
+    const merged = g.result?.bindings as Record<string, string>;
+    expect(merged['root-marker'], '根表照折').toBe('root.djs');
+    expect(merged['outside-marker'], '根外表⛔ 并进来（读面漏界断证）').toBeUndefined();
+    // ④ bindings.set 的 dir 踩排除集 ⇒ BAD_REQUEST（⇔ 桌面 refuse_excluded_dirs——往扫描盲区造幽灵表）
+    const ex = await line({ id: 153, tool: 'bindings.set', args: { dir: 'node_modules', celltype: 'foo', part: 'foo.djs' } });
+    expect(ex.ok, 'dir 踩排除集竟放行').toBe(false);
+    expect(ex.code).toBe('BAD_REQUEST');
+    expect(vscode.state.files.has('/d:/p/node_modules/.verilogviz.json'), '拒了就不许落表').toBe(false);
+    // ⑤ 正件不受伤：dir 根内子目录照写
+    const ok = await line({ id: 154, tool: 'bindings.set', args: { dir: 'sub', celltype: 'foo', part: 'foo.djs' } });
+    expect(ok.ok, `根内照写被误伤：${JSON.stringify(ok).slice(0, 160)}`).toBe(true);
+    const written = JSON.parse(new TextDecoder().decode(vscode.state.files.get('/d:/p/sub/.verilogviz.json')!)) as { bindings: Record<string, string> };
+    expect(String(written.bindings.foo), '值按层相对化落盘').toContain('foo.djs');
+  });
   it('E17 createFolder 段级 trim 行为（⫦桌面整串 trim＝台账移交第 7 件）：name「 a / b 」⇒扩展壳落 a/b（段空白裁掉）；桌面 sanitize_single_name 只整串 trim⇒落「a / b」——同一实参两壳两棵树（尾空格目录在 Windows 是脏物）', async () => {
     const r = await line({ id: 94, tool: 'fs.createFolder', args: { dir: 'D:/p', name: ' a / b ' } });
     expect(r.ok, `建目录没走通：${JSON.stringify(r).slice(0, 200)}`).toBe(true);
