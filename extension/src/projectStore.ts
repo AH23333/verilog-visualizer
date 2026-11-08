@@ -51,6 +51,10 @@ import { ToolError } from './toolRegistry';   // 这条 import 与 `toolRegistry
  */
 const shouldSkipDir = (name: string) => name === 'node_modules' || name.startsWith('.');
 
+/** Unicode **Cf（格式）类**字符表（隐形墨那族——ZWSP／RLO／BOM／软连字符…）。
+ *  区间照 Unicode 名录抄（与桌面 `is_format_char` 同一份——⛔ 自己发明）。RT-12 的判官。 */
+const FORMAT_CHAR_RE = /[­؀-؅؜۝܏࣢ᢎ​-‏‪-‮⁠-⁤⁦-⁯﻿￹-￻\u{110BD}\u{110CD}\u{13430}-\u{13438}\u{1B173}-\u{1B17A}\u{1BCA0}-\u{1BCA3}\u{1D173}-\u{1D17A}\u{E0001}\u{E0020}-\u{E007F}]/u;
+
 /** 相对路径 → 分隔符归一；三种坏形状各说一句为什么（R187）。
  *  ⚠ 这颗是 **API 面的路径规则主人**：`res.*` 那族与任何走它的工具都吃这三条。旧版抛的是英文裸 Error，
  *  于是①执行器把它折成 `HANDLER_ERROR`（把调用方的实参错报成"工具内部炸了"）②三种原因被外层包装折成一句泛话，
@@ -78,6 +82,17 @@ export function sanitizeRel(name: string): string {
   const tailed = rel.split('/').find((seg) => seg !== '.' && /[. ]$/.test(seg));
   if (tailed !== undefined) throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] 路径实参有一段以空格或点结尾：${JSON.stringify(rel)}（那一「${tailed}」）`, '',
     '去掉段尾的空格或点（Windows 会静默吃掉它们，卡面名字与落盘就不是同一颗了）；段内空格合法，如 a b.v');
+  // RT-12（红队套件 2026-11-08）：名字里的 **Cf 格式字符**（隐形墨：ZWSP U+200B／RLO U+202E 那族——
+  // 卡面照原样渲染＝用户看见的与盘上落的不是同一颗）与**拉丁×西里尔混稿**（а U+0430 替 a＝同形欺骗）
+  // 当场拒。边界钉死：⛔ ASCII-only——合法 CJK 名（「新文件夹」那族）是正当名，照常过；
+  // 希腊字母族未纳（同形面小、误伤面大——桌面 api_rel 在案同注）。⇔ 桌面同一条、同一张夹具表。
+  for (const seg of rel.split('/')) {
+    const fc = seg.match(FORMAT_CHAR_RE);
+    if (fc) throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] 路径实参的段「${seg}」带不可见/格式字符 U+${(fc[0].codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}——名字里的隐形墨（卡面与盘上各认各的＝同名欺骗那族）＝拒；要那颗就写看得见的真名`, '',
+      '把文件名里的不可见字符去掉（从别处复制粘贴的名字常带进零宽空格）；在册的名字问 res.listProject／res.listSandbox');
+    if (/[a-zA-Z]/.test(seg) && /[Ѐ-ӿ]/.test(seg)) throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] 路径实参的段「${seg}」拉丁与西里尔字母混写——同形欺骗那族（а 与 a 肉眼全等）；要么全西里尔要么全拉丁，⛔ 混`, '',
+      '统一用拉丁字母或全西里尔拼写（肉眼分不清的那颗西里尔字母就是骗局的入口）；在册的名字问 res.listProject／res.listSandbox');
+  }
   return rel;
 }
 
