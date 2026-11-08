@@ -44,6 +44,7 @@ const EXEMPT: Record<string, string> = {
   'p87-ime-real-gate': '真机活闸（中文输入与高分屏：编辑器/查找框/命令面板三处真 IME 组字→commit 上屏〔CDP imeSetComposition＋insertText——拼音零残留〕＋dpr=2/1.5 两档〔无水平溢出/关键 chrome 在窗内/codicon 矢量字体/minimap 不欠采样〕）：真 exe＋真 WebView2＋CDP 口＋幂等清建测试工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
   'p88-typing-perf-gate': '真机活闸（打字延迟·万行 Verilog：文中连续击键/删除 ×N 每击计时＋3000 行大段**真粘贴链**〔clipboard.writeText＋Ctrl+V——B79 接管链〕＋跳行状态栏行号判据＋IME 组字拍延迟——p50/p95/max/首击，⛔ 阈值断言）：真 exe＋真 WebView2＋CDP 口＋幂等清建测试工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
   'p89-theme-zoom-gate': '真机活闸（主题与缩放组合：深色+150% 真 computed style 对比度〔状态栏/tab/侧栏行/编辑器正文 fg-bg ≥4.5〕＋布局健全〔⛔ 横向溢出/状态栏在视口内〕＋minimap 背储清晰度〔重栅化跟上否〕＋hcDark 抽查＋dark→light→dark 切换链；缩放走壳自己的 localStorage 写档＋reload 通道〔B20 挂载臂真跑〕）：真 exe＋真 WebView2＋CDP 口＋幂等清建测试工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
+  'p90-mid-dpi-gate': '真机活闸（多显示器与 DPI 迁移：会话**中途** CDP Emulation.setDeviceMetricsOverride 改 deviceScaleFactor〔与拖到另一块不同缩放的屏同一颗信号源〕——minimap 背储重栅化双向跟上〔1→2→1〕＋Monaco 文本 DOM 矢量在＋布局两拍健全〔⛔ 横向溢出/状态栏在视口内〕＋波形 canvas 背储自愈〔poll 重绘〕）：真 exe＋真 WebView2＋CDP 口＋幂等清建测试工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
 };
 
 describe('R292·跑批名册差集（-gate 形状的活闸要么在册、要么点名豁免）', () => {
@@ -156,6 +157,12 @@ describe('R292·跑批名册差集（-gate 形状的活闸要么在册、要么�
     expect(p89, '豁免理由说它量对比度＝档里得真见 WCAG 相对亮度公式').toContain('0.2126');
     expect(p89, '豁免理由说它量 minimap 背储清晰度＝档里得真见 minimap canvas 背储判据').toContain('.minimap canvas');
     expect(p89, '豁免理由说它造主题工程＝档里得真见 theme-proj 种子').toContain('theme-proj');
+    const p90 = read('p90-mid-dpi-gate');
+    expect(p90, '真机活闸那句"不进 run-all GATES"是它豁免的凭据').toContain('不进 run-all GATES');
+    expect(p90, '豁免理由说它走真 CDP 口＝档里得真见那口').toMatch(/--remote-debugging-port/);
+    expect(p90, '豁免理由说它会话中途改 dpr＝档里得真见 Emulation 覆盖').toContain('Emulation.setDeviceMetricsOverride');
+    expect(p90, '豁免理由说它量 minimap 重栅化＝档里得真见 minimap canvas 背储判据').toContain('.minimap canvas');
+    expect(p90, '豁免理由说它造 DPI 工程＝档里得真见 dpi-proj 种子').toContain('dpi-proj');
   });
 
   it('④豁免名单里⛔ 有死条目（那颗档被删了／改名进了名册，豁免要一起摘）', () => {
