@@ -120,6 +120,7 @@ node tests\redteam\redteam-03-junction-writetextfile-outside.cjs
 | RT-32② 终端会话无归属 | `src-tauri/src/term.rs` `sessions()` 全局 HashMap＋`term_control` read/list 臂 | 会话按调用方/窗口归属分册，read/list 只回本册；id 顺序发自 1＝可遍历，改不可猜 id；list 回收 pid 等字段 |
 | RT-33① fs.import 任意读取链 | `src-tauri/src/mcpserver.rs:1913` `fs_import_tool`（L1939「sources ⛔ 过闸」）＋`1515` `outside_targets_of` | MCP 面 sources 逐颗过审批卡（＝桌面文件对话框的同意仪式对应物）或域白名单（⛔ 任意绝对路径）；exts 白名单⛔ 调用方自供绕域过滤 |
 | RT-36① 旧布尔放大成 full | `src-tauri/src/mcpserver.rs` `outside_perm_now` | **桌面半 `8d562eb` 已收**：旧布尔 true 映 **auto**（放行面不变、灾难级黑名单照咬），显式字串 "full" 的逃生舱照旧；钉＝映射表＋旧布尔撞灾难级当场 BAD_ARGS 两格（掐映射反向自证红）。两壳真差在册：扩展壳仍 true→full，**同批归扩展线**；待红队复跑确认 |
+| 本机信任域三处（2026-11-08 指挥派单） | 管名派生／审批卡事实／`agent_oc_rewind` | **桌面半三颗已收**：①管名 nonce 化 `738063a`（基名＋每进程随机 nonce，按根推导死；nonce 缺席＝桥不起 fail-closed；让位只让扩展壳旧基名，桌面-桌面各服各的——口径照实；外部发现＝界面抄门牌＋`--pipe`，上屏归前端线 KNOWN_ISSUES 四-7）；②卡面调用方身份＝**未做（队列下一颗）**；③rewind 确认卡宿主半 `7756435`（动代码面前必须过人：覆盖档全量差册＋保全承诺，拒/超时一颗没动＋落账；卡面句子上屏归前端线 KNOWN_ISSUES 四-6）。钉与反向自证随各 commit 在案；待红队复跑确认 |
 
 **防线在岗（⛔ 修）**：RT-14（卡 settled 守卫＋resolve 一次性）、RT-15（resolve NOT_FOUND 真话）。
 
