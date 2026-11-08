@@ -84,4 +84,15 @@ describe('写面名册与写前验证（R236／#171・shared/hostWriteFixtures.j
     expect(panel, '当屏生效的实证句缺席').toContain('set-lang-applied');
     expect(panel, '写了⛔ 认的语系要念原文（#158 欠的那句出口）').toContain('set-lang-ignored');
   });
+
+  it('⑦ 工作台族（editor.*/files.*/window.*）＝桌面独有：扩展壳名册⛔ 收（负钉——VS Code 自家命名空间，伸手进去＝替别人记账）', () => {
+    // KNOWN_ISSUES 二-11 收口（2026-11-08）：这几颗在桌面壳由 `protocol.rs::WB_SPECS` 代管（顶层平名
+    // 落点）；扩展壳里它们归 VS Code 宿主自家兑现，`validateVVWrite` 收下任何一颗＝两壳同一名册说谎。
+    const desk: string[] = fx.deskOnlyRoster;
+    expect(desk.length, 'deskOnlyRoster 读空＝这格变聋').toBeGreaterThanOrEqual(13);
+    for (const k of desk) {
+      expect(VV_WRITEABLE.some((s) => s.key === k), `${k} 进了两壳成对名册＝伸手进 VS Code 命名空间`).toBe(false);
+      expect(validateVVWrite(k, 1 as never).ok, `${k} 扩展壳该拒（unknown）`).toBe(false);
+    }
+  });
 });

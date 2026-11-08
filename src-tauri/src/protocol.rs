@@ -1193,29 +1193,59 @@ const VV_WRITE_ONLY: &[(&str, VVKind)] = &[
     ("language", VVKind::Str { def: "auto", en: &["auto", "zh-CN", "en"], blank_unset: false }),
 ];
 
-/// 那颗键在档里的**落点**：折叠名册那批住「域→叶」，只写那颗住平名（`verilogViz.language`）。
+/* ── 工作台命名空间的 Leaf 通道（KNOWN_ISSUES 二-11 收口，2026-11-08）─────────────────────
+ * `editor.*`／`files.*`／`window.*`＝VS Code 自家命名空间的**顶层平名键**。桌面壳没有 VS Code，
+ * 这几颗由本壳代管；扩展壳里它们是 VS Code 宿主自家兑现的——所以这张表**桌面独有**（⛔ 进
+ * VV_SPECS/VV_WRITE_ONLY＝那两张与 TS 侧逐颗成对，扩展壳 `updateConfig` 收它们＝伸手进别人名册）。
+ * 判据镜像 `src/app/editorSettings.ts::EDITOR_SETTING_SPECS`（11 颗）＋`shared/hostConfig.ts::
+ * VV_WINDOW_OPEN_MODE`（2 颗）——面板行由那两颗名册派生，这里收的是同一份键/型/域/缺省；
+ * 两册漂移由 `shared/hostWriteFixtures.json` 的 `deskOnlyRoster` 段钉（夹具注里写着为什么）。 */
+struct WBSpec { key: &'static str, kind: VVKind }
+const WB_SPECS: &[WBSpec] = &[
+    WBSpec { key: "editor.fontSize", kind: VVKind::Num { def: 14.0, en: &[], min: Some(6.0), max: Some(100.0) } },
+    WBSpec { key: "editor.lineHeight", kind: VVKind::Num { def: 19.0, en: &[], min: Some(0.0), max: Some(150.0) } },
+    WBSpec { key: "editor.fontFamily", kind: VVKind::Str { def: "", en: &[], blank_unset: false } },   // 空串＝壳缺省字族（合法写值，⛔ 当「没说」）
+    WBSpec { key: "editor.tabSize", kind: VVKind::Num { def: 4.0, en: &[], min: Some(1.0), max: Some(16.0) } },
+    WBSpec { key: "editor.insertSpaces", kind: VVKind::Bool { def: true } },
+    WBSpec { key: "editor.detectIndentation", kind: VVKind::Bool { def: true } },
+    WBSpec { key: "files.autoSave", kind: VVKind::Str { def: "off", en: &["off", "onFocusChange", "afterDelay"], blank_unset: false } },
+    WBSpec { key: "files.trimTrailingWhitespace", kind: VVKind::Bool { def: false } },
+    WBSpec { key: "editor.renderWhitespace", kind: VVKind::Bool { def: false } },
+    WBSpec { key: "editor.wordWrap", kind: VVKind::Str { def: "off", en: &["off", "on"], blank_unset: false } },
+    WBSpec { key: "editor.minimap", kind: VVKind::Bool { def: true } },
+    WBSpec { key: "window.openFoldersInNewWindow", kind: VVKind::Str { def: "prompt", en: &["on", "off", "prompt"], blank_unset: false } },
+    WBSpec { key: "window.openFilesInNewWindow", kind: VVKind::Str { def: "prompt", en: &["on", "off", "prompt"], blank_unset: false } },
+];
+
+/// 那颗键在档里的**落点**：折叠名册那批住「域→叶」，只写那颗住平名（`verilogViz.language`），
+/// 工作台族（WB_SPECS）住**顶层平名**（`editor.fontSize`——VS Code 自家形状，⛔ 带 verilogViz 前缀）。
 /// 找跨度与写回自检都问这一颗——⛔ 两处各认一套形状（#154 那族"写成而读不回"的另一头）。
 enum WriteTarget {
     Folded(&'static VVSpec),
     Leaf(&'static str),
+    Workbench(&'static WBSpec),
 }
 
 /// 写面名册的一处出口（⛔ 手打颗数进文案：旧那句在两壳＋契约＋英文表各写了一遍名册的颗数，名册一变四处一起谎）。
 fn writable_count() -> usize {
-    VV_SPECS.len() + VV_WRITE_ONLY.len()
+    VV_SPECS.len() + VV_WRITE_ONLY.len() + WB_SPECS.len()
 }
 
 fn write_target(key: &str) -> Option<WriteTarget> {
     if let Some(s) = VV_SPECS.iter().find(|s| s.key == key) {
         return Some(WriteTarget::Folded(s));
     }
+    if let Some(w) = WB_SPECS.iter().find(|w| w.key == key) {
+        return Some(WriteTarget::Workbench(w));
+    }
     VV_WRITE_ONLY.iter().find(|(k, _)| *k == key).map(|(k, _)| WriteTarget::Leaf(k))
 }
 
-/// 这颗键的写前面板（名单／上下限／类型）——折叠那 16 颗与只写那颗走同一串 `why` 小码。
+/// 这颗键的写前面板（名单／上下限／类型）——折叠那 16 颗与只写那颗与工作台族走同一串 `why` 小码。
 fn write_kind(key: &str) -> Option<&'static VVKind> {
     match write_target(key)? {
         WriteTarget::Folded(s) => Some(&s.kind),
+        WriteTarget::Workbench(w) => Some(&w.kind),
         WriteTarget::Leaf(k) => VV_WRITE_ONLY.iter().find(|(n, _)| *n == k).map(|(_, kind)| kind),
     }
 }
@@ -1608,6 +1638,9 @@ fn setting_value_span(src: &str, key: &str) -> Option<(usize, usize)> {
         .map(|sp| jsonc_skip_ws(src, sp.0))
         .filter(|o| b.get(*o) == Some(&b'{'));
     match write_target(key) {
+        // 工作台族（editor.*/files.*/window.*）＝顶层平名一颗形状（VS Code 自家形状）：
+        // ⛔ 问 `verilogViz.` 前缀那几颗（影子形状对它们是污染——写了没人读），也⛔ 往容器里钻。
+        Some(WriteTarget::Workbench(_)) => jsonc_member_span(src, root, key),
         // 只写不折那颗（`language`）走**读者自己**的序：③ 容器内 → ② 顶层点分，⛔ 认顶层裸 `language`（那颗⛔ 我们的）。
         Some(WriteTarget::Leaf(k)) => {
             if let Some(vv_obj) = vv_obj {
@@ -1652,7 +1685,12 @@ fn splice_setting_text(src: &str, key: &str, norm: &Value) -> Result<String, Str
     }
     let mut out = String::with_capacity(src.len() + literal.len() + key.len() + 24);
     out.push_str(&src[..root + 1]);
-    out.push_str(&format!("\n  \"verilogViz.{key}\": {literal},"));
+    // 插入形的键名随落点：工作台族＝顶层平名（VS Code 形状），其余＝`verilogViz.` 前缀平名。
+    let flat_name = match write_target(key) {
+        Some(WriteTarget::Workbench(_)) => key.to_string(),
+        _ => format!("verilogViz.{key}"),
+    };
+    out.push_str(&format!("\n  \"{flat_name}\": {literal},"));
     out.push_str(&src[root + 1..]);
     Ok(out)
 }
@@ -1664,6 +1702,15 @@ fn verify_spliced(next: &str, key: &str, norm: &Value) -> Result<(), String> {
         .map_err(|e| errf("HANDLER_ERROR", format!("updateConfig：改完的那份档解析不动（{e}）——没写")))?;
     let s = match write_target(key).expect("validate_setting 已查过名册") {
         WriteTarget::Folded(s) => s,
+        // 工作台族：自检＝顶层平名读回（VS Code 就读这颗——⛔ 拿折叠表自检它，它不在折叠表里）。
+        WriteTarget::Workbench(_) => {
+            let got = parsed.as_object().and_then(|o| o.get(key));
+            return if got == Some(norm) {
+                Ok(())
+            } else {
+                Err(errf("HANDLER_ERROR", format!("updateConfig：写进去的那颗读不回（{key} 现读 {got:?}）——没写")))
+            };
+        }
         // 只写不折那颗（`language`）：自检问**读者自己**那颗函数——写成 ② 而读走 ③（或反过来）在这格当场红。
         // ⛔ 拿折叠表自检它：折叠⛔ 认这颗 ⇒ 什么形状都"读得回"＝那颗自检恒真（R236 之前正是这个形状）。
         WriteTarget::Leaf(_) => {
@@ -1745,8 +1792,13 @@ pub(crate) fn escalate_outside_perm_to_auto(root: &Path) -> Result<(), String> {
 /// （`sourceKind` 从 defaults 变 project-file，出处那句跟着真）。
 fn update_settings_file(root: &Path, key: &str, norm: &Value) -> Result<(), String> {
     let file = root.join(".vscode").join("settings.json");
+    // 缺档＝建最小档；键名随落点（工作台族＝顶层平名，⛔ 一律套 verilogViz. 前缀）。
+    let flat_name = match write_target(key) {
+        Some(WriteTarget::Workbench(_)) => key.to_string(),
+        _ => format!("verilogViz.{key}"),
+    };
     let next: String = match fs::read_to_string(&file) {
-        Err(_) => format!("{{\n  \"verilogViz.{key}\": {}\n}}\n", serde_json::to_string(norm).unwrap_or_default()),
+        Err(_) => format!("{{\n  \"{flat_name}\": {}\n}}\n", serde_json::to_string(norm).unwrap_or_default()),
         Ok(text) => {
             // 读不成（解析不动）＝拒写⛔ 覆盖：把坏档抹了＝用户的注释与别的设置一起没（#141 那族的配置版）。
             if serde_json::from_str::<Value>(&strip_jsonc(text.trim_start_matches('\u{feff}'))).is_err() {
@@ -8011,10 +8063,18 @@ mod envelope_tests {
         let fx: Value = serde_json::from_str(&raw).expect("hostWriteFixtures.json ⛔ 是合法 json");
         let roster = fx["roster"].as_array().expect("roster 要是数组");
         assert!(roster.len() >= 16, "写面名册只剩 {} 颗＝下面每颗循环都白跑，这把尺当场变聋", roster.len());
-        assert_eq!(writable_count(), roster.len(), "桌面写面名册与夹具的颗数差一颗＝那颗又隐身了（或多一颗没人管）");
+        // KNOWN_ISSUES 二-11（2026-11-08）：工作台族（editor.*/files.*/window.*）＝**桌面独有**名册
+        // （扩展壳里那几颗归 VS Code 宿主自家，⛔ 进成对名册）——颗数方程＝成对段＋deskOnly 段。
+        let desk = fx["deskOnlyRoster"].as_array().expect("deskOnlyRoster 要是数组");
+        assert_eq!(desk.len(), WB_SPECS.len(), "deskOnlyRoster 与 WB_SPECS 颗数分家（改一边不改另一边＝这格红）");
+        assert_eq!(writable_count(), roster.len() + desk.len(), "桌面写面名册与夹具的颗数差一颗＝那颗又隐身了（或多一颗没人管）");
         for k in roster {
             let key = k.as_str().expect("roster 每颗都得是字符串");
             assert!(write_kind(key).is_some(), "{key} 在夹具名册里而桌面⛔ 管得到");
+        }
+        for k in desk {
+            let key = k.as_str().expect("deskOnlyRoster 每颗都得是字符串");
+            assert!(matches!(write_target(key), Some(WriteTarget::Workbench(_))), "{key} 该走 Workbench 落点而没有");
         }
         let mut pinned_ok = 0usize;
         let mut pinned_err = 0usize;
@@ -8037,8 +8097,55 @@ mod envelope_tests {
                 pinned_err += 1;
             }
         }
+        // 工作台族逐案（桌面独有 ⇒ 只在这翼跑；TS 翼的钉＝「扩展壳名册⛔ 收」那颗负钉）
+        for c in fx["deskOnlyCases"].as_array().expect("deskOnlyCases 要是数组") {
+            let name = c["name"].as_str().unwrap_or("").to_string();
+            let got = validate_setting(c["key"].as_str().unwrap(), &c["value"]);
+            if c["ok"].as_bool().unwrap() {
+                let norm = got.unwrap_or_else(|e| panic!("{name}：该收而拒了 {e}"));
+                assert_eq!(serde_json::to_string(&norm).unwrap(), c["normText"].as_str().unwrap(), "{name}");
+                pinned_ok += 1;
+            } else {
+                let msg = got.unwrap_err();
+                let why = c["why"].as_str().unwrap();
+                assert!(msg.contains(&format!("（{why}）")), "{name} 的小码没带上：{msg}");
+                pinned_err += 1;
+            }
+        }
         assert!(pinned_ok >= 6, "收下那一维只钉了 {pinned_ok} 案＝半聋");
         assert!(pinned_err >= 6, "拒掉那一维只钉了 {pinned_err} 案＝半聋");
+    }
+
+    /// KNOWN_ISSUES 二-11 收口（2026-11-08）：工作台族 Leaf 通道的**落点纪律**——顶层平名（VS Code 自家
+    /// 形状）：保形改在册那颗／⛔ 造 `verilogViz.` 前缀影子／⛔ 碰别人的嵌套对象（VS Code ⛔ 读嵌套＝惰性
+    /// 影子，动了＝替别人记账）／缺档建最小档（平名）／写完回读自检（读不回＝整枪白干当场红）。
+    #[test]
+    fn workbench_leaf_keys_land_as_bare_top_level_and_stay_off_the_vv_shadow() {
+        let root = std::env::temp_dir().join(format!("vv-wb-leaf-{}-a", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join(".vscode")).unwrap();
+        fs::write(root.join(".vscode/settings.json"),
+            "{\n  // 用户注释别动\n  \"editor.fontSize\": 12,\n  \"editor\": { \"fontSize\": 99 },\n  \"verilogViz.sandbox.gridSize\": 24\n}\n").unwrap();
+        update_settings_file(&root, "editor.fontSize", &json!(20)).unwrap();
+        let text = fs::read_to_string(root.join(".vscode/settings.json")).unwrap();
+        assert!(text.contains("// 用户注释别动"), "注释被抹: {text}");
+        assert!(text.contains("\"editor\": { \"fontSize\": 99 }"), "别人的嵌套对象被碰: {text}");
+        assert!(text.contains("\"editor.fontSize\": 20"), "在册那颗没改到: {text}");
+        assert!(!text.contains("verilogViz.editor.fontSize"), "造了前缀影子: {text}");
+        assert!(text.contains("\"verilogViz.sandbox.gridSize\": 24"), "折叠族躺枪: {text}");
+        // 缺键＝插入顶层平名（⛔ 前缀）；缺档＝最小档平名
+        update_settings_file(&root, "files.autoSave", &json!("afterDelay")).unwrap();
+        let text2 = fs::read_to_string(root.join(".vscode/settings.json")).unwrap();
+        assert!(text2.contains("\"files.autoSave\": \"afterDelay\""), "{text2}");
+        assert!(!text2.contains("verilogViz.files"), "{text2}");
+        let root2 = std::env::temp_dir().join(format!("vv-wb-leaf-{}-b", std::process::id()));
+        let _ = fs::remove_dir_all(&root2);
+        update_settings_file(&root2, "editor.tabSize", &json!(2)).unwrap();
+        let text3 = fs::read_to_string(root2.join(".vscode/settings.json")).unwrap();
+        assert!(text3.contains("\"editor.tabSize\": 2"), "{text3}");
+        assert!(!text3.contains("verilogViz"), "{text3}");
+        let _ = fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&root2);
     }
 
     /// R236／#171・那颗"只写不折"的键**写在哪**必须由读者定：`raw_language` 一函数三处问（读它／找跨度／写回自检）。

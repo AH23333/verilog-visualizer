@@ -1,5 +1,82 @@
 {
-  "note": "R236／#171：`verilogViz.*` **写面**名册与写前验证的成对判据。TS 那半颗吃 `shared/hostConfig.ts` 的 `VV_WRITEABLE`＋`validateVVWrite`，Rust 那半颗吃 `src-tauri/src/protocol.rs` 的 `write_kind`/`write_target`/`validate_setting`/`writable_count`——改一边不改另一边 ⇒ vitest 与 `cargo test` 各红一头。⚠ `roster` 按名册顺序逐颗相等（面板那一行行由名册派生的那格由 `settingsPanelRoster.test.ts` 另问）。⚠ `language` 那颗的名单与 `extension/package.json` 的 `contributes.configuration.properties[\"verilogViz.language\"].enum` 同一颗——那颗档才是格式主人（等式由 vitest 按运行时真身比，⛔ 眼看）。⚠ `normText`＝**真要进那份档的字面串**（两壳各自序列化后逐字相等）：16.0 折成 16 就住在这一列，⛔ 靠 `norm` 那颗数比出来（两边都是同一个 f64）。",
+  "note": "R236／#171：`verilogViz.*` **写面**名册与写前验证的成对判据。TS 那半颗吃 `shared/hostConfig.ts` 的 `VV_WRITEABLE`＋`validateVVWrite`，Rust 那半颗吃 `src-tauri/src/protocol.rs` 的 `write_kind`/`write_target`/`validate_setting`/`writable_count`——改一边不改另一边 ⇒ vitest 与 `cargo test` 各红一头。⚠ `roster` 按名册顺序逐颗相等（面板那一行行由名册派生的那格由 `settingsPanelRoster.test.ts` 另问）。⚠ `language` 那颗的名单与 `extension/package.json` 的 `contributes.configuration.properties[\"verilogViz.language\"].enum` 同一颗——那颗档才是格式主人（等式由 vitest 按运行时真身比，⛔ 眼看）。⚠ `normText`＝**真要进那份档的字面串**（两壳各自序列化后逐字相等）：16.0 折成 16 就住在这一列，⛔ 靠 `norm` 那颗数比出来（两边都是同一个 f64）。⚠ `deskOnlyRoster`（2026-11-08，KNOWN_ISSUES 二-11 收口）＝**桌面独有**的工作台族键（editor.*/files.*/window.*——VS Code 自家命名空间，扩展壳里由 VS Code 宿主自家兑现，`validateVVWrite` 收它们＝伸手进别人名册）：TS 半颗钉「扩展壳名册⛔ 收」（负钉），Rust 半颗钉 WB_SPECS 逐颗管得到＋`deskOnlyCases` 逐案。镜像正本＝`src/app/editorSettings.ts::EDITOR_SETTING_SPECS`＋`shared/hostConfig.ts::VV_WINDOW_OPEN_MODE`。",
+  "deskOnlyRoster": [
+    "editor.fontSize",
+    "editor.lineHeight",
+    "editor.fontFamily",
+    "editor.tabSize",
+    "editor.insertSpaces",
+    "editor.detectIndentation",
+    "files.autoSave",
+    "files.trimTrailingWhitespace",
+    "editor.renderWhitespace",
+    "editor.wordWrap",
+    "editor.minimap",
+    "window.openFoldersInNewWindow",
+    "window.openFilesInNewWindow"
+  ],
+  "deskOnlyCases": [
+    {
+      "name": "工作台族：字号收整数（16.0 折 16 同规）",
+      "key": "editor.fontSize",
+      "value": 16,
+      "ok": true,
+      "norm": 16,
+      "normText": "16"
+    },
+    {
+      "name": "工作台族：字号超界＝range（与面板 min/max 同一把尺）",
+      "key": "editor.fontSize",
+      "value": 101,
+      "ok": false,
+      "why": "range"
+    },
+    {
+      "name": "工作台族：字号交字符串＝type",
+      "key": "editor.fontSize",
+      "value": "14",
+      "ok": false,
+      "why": "type"
+    },
+    {
+      "name": "工作台族：fontFamily 空串＝收（壳缺省字族的合法写法，⛔ 当「没说」摘掉）",
+      "key": "editor.fontFamily",
+      "value": "",
+      "ok": true,
+      "norm": "",
+      "normText": "\"\""
+    },
+    {
+      "name": "工作台族：files.autoSave 名单内收",
+      "key": "files.autoSave",
+      "value": "afterDelay",
+      "ok": true,
+      "norm": "afterDelay",
+      "normText": "\"afterDelay\""
+    },
+    {
+      "name": "工作台族：files.autoSave 名单外＝enum",
+      "key": "files.autoSave",
+      "value": "always",
+      "ok": false,
+      "why": "enum"
+    },
+    {
+      "name": "工作台族：window.openFoldersInNewWindow 收 prompt（三态名单同 VV_WINDOW_OPEN_MODE）",
+      "key": "window.openFoldersInNewWindow",
+      "value": "prompt",
+      "ok": true,
+      "norm": "prompt",
+      "normText": "\"prompt\""
+    },
+    {
+      "name": "工作台族：布尔键交数字＝type",
+      "key": "editor.minimap",
+      "value": 1,
+      "ok": false,
+      "why": "type"
+    }
+  ],
   "roster": [
     "compile.topModule",
     "compile.yosysOptions",
