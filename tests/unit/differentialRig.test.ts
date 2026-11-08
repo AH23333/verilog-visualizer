@@ -72,7 +72,12 @@ async function runCase(c: CORPUS['cases'][number]): Promise<{ reply: Record<stri
   const { vscode, ctx, dispatch, probe, events } = await prepareHost(c.seed ?? []);
   const reply = await fire(ctx, c.id, c.tool, c.args);
   dispatch.unregisterWebviewSink(probe as never);
-  return { reply, writes: vscode.state.writeCalls.map((w) => normWrite(w.path)).sort(), events: [...new Set(events)].sort() };
+  // 审计族写盘两壳同摘（⇔ 桌面翼纪律①：`.vv/audit/` ＋ `.vv/audit-seal.json` 同族——RT-08⑤ 读面
+  // 迁移封档让 read 族也带这笔写副作用；审计行的时序分岔⛔ 进本面，封档标记同族）。
+  // audit-mac.key（机钥匙首用自造）同族：机绝对路径＝每台机器各长各的，逐字比必假差。
+  const writes = vscode.state.writeCalls.map((w) => normWrite(w.path))
+    .filter((p) => !p.startsWith('<root>/.vv/audit') && !p.endsWith('/verilog-visualizer/audit-mac.key')).sort();
+  return { reply, writes, events: [...new Set(events)].sort() };
 }
 
 /** 写盘副作用归一：工程根→<root>、宿主 GLOBAL_HOME→<home>（两壳家目录不同族，路径逐字比＝必假差）。 */
