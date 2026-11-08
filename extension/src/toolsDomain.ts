@@ -38,6 +38,7 @@ export async function loadUserToolsAtStartup(root: string, log: (line: string) =
 }
 import { broadcastBindingsChanged, projectRoot, vscodeFs } from './dispatch';
 import { ProjectStore, sanitizeRel } from './projectStore';
+import { credentialSegmentOf, throwCredentialRefused, isCredentialPath } from './credentialGuard';   // RT-21②：凭据档判官（名单＝shared/credentialFiles.json 两壳同一张表）
 import { rootRel, isVerilogPath, SOURCE_READ_CAP_BYTES } from './verilogDomain';
 import {
   getAllBindings, setBindingInDir, collectInstanceHits, collectInstanceHitsFull, completeFromHits,
@@ -1232,6 +1233,11 @@ registerTool({
       // 错误契约 v2（R160 四-4）：这颗是"三码归位"的样板——穿越＝调用方写错（BAD_ARGS）、
       // 查无＝现场问题（NOT_FOUND）、过大＝目标问题（TOO_LARGE），⛔ 都挤进 HANDLER_ERROR 让 agent 猜。
       const rel = relOrBadArgs(String(a.path));   // 同款首刀并成一族一把尺（helper 见四-3 区头）
+      // RT-21②：凭据档拒读（红队实证 .env/opencode.json 明文钥匙进回包）——判据/拒单住
+      // credentialGuard（名单＝shared/credentialFiles.json 两壳同一张表）；**最前挡**（⛔ stat——
+      // 大小也是信息）。handler 抛出走执行器统一 catch＝audit('error') 自带（拒读留审计）。
+      const credSeg = credentialSegmentOf(rel);
+      if (credSeg) throwCredentialRefused(rel, credSeg);
       const root = projectRoot(ctx);
       const uri = vscode.Uri.joinPath(root, ...rel.split('/'));
       let st: { size: number; type?: number } | null = null;
@@ -1276,7 +1282,7 @@ registerTool({
   // （⛔ 把"没搜完"演成"没有更多"）。点开头档/排除目录/二进制/超 2MB 档不进射程（search.rs 同族纪律）。
   registerTool({
     id: 'res.searchProject', title: '工程内全文搜索',
-    description: '按字面量或正则搜全工程文本（caseSensitive/regex/wholeWord 三开关缺省关；查询帽 512 字符；命中 1000／含命中档 200／扫描档 20000／读 128MiB 四预算，truncatedReason 点名哪颗咬了；列＝1 起字符列。点开头档／node_modules 等排除目录／二进制／超 2MB 档不进射程）。幂等只读。',
+    description: '按字面量或正则搜全工程文本（caseSensitive/regex/wholeWord 三开关缺省关；查询帽 512 字符；命中 1000／含命中档 200／扫描档 20000／读 128MiB 四预算，truncatedReason 点名哪颗咬了；列＝1 起字符列。点开头档／node_modules 等排除目录／二进制／超 2MB 档不进射程；**凭据档〔.env/.npmrc/opencode.json/*.key/*.pem 族〕跳过不搜**——名单＝shared/credentialFiles.json）。幂等只读。',
     schema: {
       type: 'object',
       properties: {
@@ -1639,6 +1645,9 @@ export async function searchProjectAt(root: vscode.Uri, a: Record<string, unknow
   for (const rel of files) {
     if (totalHits >= SEARCH_MATCH_CAP) { reason = 'match'; break; }
     if (budget.bytes >= SEARCH_SCAN_BYTES_CAP) { reason = 'bytes'; break; }
+    // RT-21②：凭据档跳过（⛔ 读⛔ 计 scanned——内容绝不进回包；闸的常态＝description 写明，
+    //  ⛔ truncatedReason 族〔那是预算异常注——跳过凭据不是异常〕；回包形状对齐 search.rs ⛔ 动）。
+    if (isCredentialPath(rel)) continue;
     scanned++;
     const got = await scanSearchFile(root, rel, re, SEARCH_MATCH_CAP - totalHits, budget);
     if (got) {

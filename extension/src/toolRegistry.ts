@@ -123,7 +123,8 @@ export class ToolError extends Error {
     | 'NOT_FOUND' | 'VALUE_REJECTED' | 'TOO_LARGE' | 'HANDLER_ERROR' | 'BAD_REQUEST' | 'ALLOW_CLOSED'
     | 'HOST_PANIC'
     | 'SELFTEST_FAILED' | 'FORBIDDEN_TOKEN' | 'SCHEMA_INVALID' | 'USER_TOOL_FAULT' | 'TOOL_TIMEOUT' | 'ALREADY_EXISTS'
-    | 'UNSUPPORTED' | 'TOO_MANY', message: string,
+    | 'UNSUPPORTED' | 'TOO_MANY'
+    | 'CREDENTIAL_FILE', message: string,
     readonly traceId: string = '', readonly hint?: string) { super(message); }
 }
 

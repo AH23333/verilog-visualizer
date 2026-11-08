@@ -16,6 +16,7 @@
 import * as vscode from 'vscode';
 import { KEEP_SNAPSHOTS, SNAP_DIR_SEGMENTS, SNAPSHOT_INDEX_NAME } from '../../shared/rollbackFacts';
 import { SOURCE_READ_CAP_BYTES } from '../../shared/verilogDomain';
+import { isCredentialPath, credentialSegmentOf } from './credentialGuard';   // RT-21②：凭据档判官（名单＝shared/credentialFiles.json 两壳同一张表）
 
 const enc = new TextEncoder();
 
@@ -95,6 +96,10 @@ export async function collectDeleteSnapshot(target: vscode.Uri, rel: string[]): 
   const walk = async (uri: vscode.Uri, segs: string[]): Promise<string | null> => {
     let st: { size: number; type?: number } | null = null;
     try { st = await vscode.workspace.fs.stat(uri); } catch { return '读不动（stat 失败——档可能刚被外部挪走）'; }
+    // RT-21②：凭据档 ⛔ 留版（内容绝不进快照库〔.vv/snapshots＝工程内另一座明文库〕）——
+    //  降级回（「该情形仍须确认」在案链）；文件/目录同判（段基名命中即拦——⛔ 静默不留）。
+    const credSeg = credentialSegmentOf(segs.join('/'));
+    if (credSeg) return `「${segs.join('/')}」是凭据档（段「${credSeg}」命中凭据名单）——回退网对它豁免（明文不落第二处库）；删除前请你自己确认`;
     if ((st as { type?: number }).type === 2) {   // Directory
       let entries: [string, number][];
       try { entries = await vscode.workspace.fs.readDirectory(uri); } catch { return '目录列不出（读不动）'; }
@@ -160,6 +165,10 @@ export async function writeWithSnapshotFs(target: vscode.Uri, bytes: Uint8Array)
   if (!root) { await vscode.workspace.fs.writeFile(target, bytes); return null; }   // 无工作区＝透传
   const rel = relOf(root, target);
   if (!rel) { await vscode.workspace.fs.writeFile(target, bytes); return null; }    // ① 根外直写
+  // RT-21②：凭据档 ⛔ 留版——盖写照成但旧文明文**不落第二处库**（.vv/snapshots 是工程内另一座
+  //  明文库）；回退网对它豁免＝写入无回退，回包 snapshot:null（「没留版」的在案形状照实说）。
+  //  ⛔ 先读后挡——连读进内存都不做是最干净的形（名单＝shared/credentialFiles.json 两壳同一张表）。
+  if (isCredentialPath(rel.join('/'))) { await vscode.workspace.fs.writeFile(target, bytes); return null; }
   let old: Uint8Array | null = null;
   try { old = await vscode.workspace.fs.readFile(target); } catch { old = null; }
   if (old === null) { await vscode.workspace.fs.writeFile(target, bytes); return null; }   // ② 新建档

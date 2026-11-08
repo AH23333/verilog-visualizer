@@ -2,8 +2,8 @@
 // 故事（#137）：桌面 Rpc 支路曾把闸②③所有下落折成一支笔 `("denied", …)`——"工程关了这条端点"
 // 被记成"有人摇了头"（R200 束1 就地补的那半颗，gates::verdict_for＋六调用点）。补完两壳仍各揣
 // 一份真源、靠 cargo 读 TS 源文对账（单向、脆）；§8AC 登记的余项＝「共享 hint/verdict 主人与
-// 成对夹具仍归 #137」。本档＝那份主人：code→verdict 一张全表（两壳错误码的并集，11 码逐颗
-// 写死（R252 加 ALLOW_CLOSED＝12 码），⛔ 靠"恰好都落 error"的巧合）＋未知码回落 `error`。
+// 成对夹具仍归 #137」。本档＝那份主人：code→verdict 一张全表（两壳错误码的并集逐颗
+// 写死（R252 加 ALLOW_CLOSED；P5-7 补 TOO_MANY/UNSUPPORTED；RT-21 加 CREDENTIAL_FILE），⛔ 靠"恰好都落 error"的巧合）＋未知码回落 `error`。
 // · Rust 镜像＝`src-tauri/src/gates.rs::verdict_for`；两壳同吃 `shared/apiVerdictsFixtures.json`
 //   （vitest `tests/unit/apiVerdicts.test.ts` 与 cargo `verdicts_match_shared_fixtures` 各红一头）。
 // · 消费点＝`extension/src/toolRegistry.ts::fail`（verdict 从此是码的纯函数，⛔ 再当调用点的
@@ -19,7 +19,7 @@ export type ApiErrorCode =
   | 'NOT_REGISTERED' | 'SURFACE_DENIED' | 'NOT_GRANTED' | 'NOT_APPROVED'
   | 'BAD_ARGS' | 'BAD_REQUEST' | 'NOT_FOUND' | 'VALUE_REJECTED' | 'TOO_LARGE'
   | 'IO_ERROR' | 'HANDLER_ERROR' | 'ALLOW_CLOSED' | 'HOST_PANIC'
-  | 'TOO_MANY' | 'UNSUPPORTED';
+  | 'TOO_MANY' | 'UNSUPPORTED' | 'CREDENTIAL_FILE';
 
 /** 拒单码 → 审计 verdict（#137 那张表的全量形）。 */
 export const CODE_VERDICTS: Record<ApiErrorCode, string> = {
@@ -46,6 +46,9 @@ export const CODE_VERDICTS: Record<ApiErrorCode, string> = {
   // UNSUPPORTED＝平台诚实拒（非 Windows 无 ConPTY/剪贴板桥；⛔ 读成「这颗工具不存在」——NOT_REGISTERED 那格）。
   TOO_MANY: 'error',
   UNSUPPORTED: 'error',
+  // RT-21（2026-11-08）：凭据档拒读＝政策性拒（与 ALLOW_CLOSED 同「闸锁着」档，⛔ 是「人摇了头」）——
+  // 码自成一格：账上分得开「凭据档闸拒」与「HITL 拒」。名册正本＝shared/credentialFiles.json。
+  CREDENTIAL_FILE: 'denied',
 };
 
 /** 折一颗码；未知码落 `error`（与两壳"兜底一律 error"同档——新码没进表＝先落 error 再补表，⛔ 瞎猜一格）。 */
