@@ -113,8 +113,13 @@ function DraftField({ spec, v, busy, commit }: {
   const fire = () => {
     setFocused(false);
     if (spec.type === 'number') {
-      if (draft.trim() === '' || !Number.isFinite(Number(draft))) { setDraft(shown); return; }   // 半截/空数字＝本地噪声，⛔ 出门
-      if (Number(draft) !== v) commit(Number(draft));
+      const n = Number(draft);
+      // 超界同判（EsetDraftField L273 同族——同一面板两半别各判一套：旧形只查数字，超界值
+      //  照发 RPC 撞宿主 'range' 拒单＝每颗超界值一颗拒单噪声＋行红闪；名册 min/max 是本地
+      //  就有的尺，⛔ 出门）。半截/空数字＝本地噪声，⛔ 出门
+      if (draft.trim() === '' || !Number.isFinite(n)
+        || (spec.min !== undefined && n < spec.min) || (spec.max !== undefined && n > spec.max)) { setDraft(shown); return; }
+      if (n !== v) commit(n);
       return;
     }
     if (draft !== shown) commit(draft);   // blankMeansUnset：草稿空串＝"没说"照交（宿主摘键）
@@ -164,8 +169,9 @@ function Control({ spec, v, busy, commit }: {
  * ⚠ 只画桌面壳：这两颗住 VS Code 自家 `window.` 命名空间（⛔ 归 verilogViz 折叠表），桌面读写走
  * `readAnyText`/`writeTextFile` 直改 `.vscode/settings.json` 顶层（与询问框勾「记住」同一颗写主人）；
  * 扩展壳里那颗由 VS Code 宿主自家兑现＝⛔ 在这张面板摆第二张脸（同名两义那族）。
+ * p91：吃同一颗搜索判官（eset 区同批抓的「不吃搜索串」同族病——本区仅两行也照滤，⛔ 半残）。
  */
-function WindowOpenRows() {
+function WindowOpenRows({ query, onlyModified }: { query: string; onlyModified: boolean }) {
   const [modes, setModes] = useState<{ folder: OpenWindowMode; file: OpenWindowMode } | null>(null);
   const [why, setWhy] = useState<string | null>(null);
   const [busy, setBusy] = useState<OpenKind | null>(null);
@@ -177,19 +183,29 @@ function WindowOpenRows() {
     if (e) setWhy(e); else setModes((m) => (m ? { ...m, [kind]: value } : m));
     setBusy(null);
   };
+  // p91：与宿主配置区同一颗判官（key＋说明两语料；保名册原序 ⛔ 按分重排）。
+  const hits = searchSpecRows(
+    VV_WINDOW_OPEN_MODE.map((spec) => ({ spec, v: modes[spec.kind] })),
+    query,
+    { onlyModified, describe: () => t('在哪一扇窗打开：on＝新窗、off＝本窗、prompt＝每次问。') },
+  );
+  if (query.trim() !== '' && hits.length === 0) return null;   // 滤空＝整节让位（eset 区同款）
   return (
     <div style={{ borderBottom: '1px solid var(--vscode-panel-border, rgba(128,128,128,.35))', padding: '8px 10px' }} data-testid="set-window-open">
       <div style={{ fontWeight: 600 }}>{t('窗口')}</div>
-      {VV_WINDOW_OPEN_MODE.map((s) => (
+      {hits.map(({ row, keyRanges }) => {
+        const s = row.spec;
+        return (
         <div key={s.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginTop: 4 }}>
-          <code>{s.key}</code>
+          <code><Marked text={s.key} ranges={keyRanges} /></code>
           <select value={modes[s.kind]} disabled={busy === s.kind}
             style={{ fontSize: 'var(--vscode-font-size, 13px)', padding: '2px 4px', maxWidth: 160 }}
             onChange={(e) => void pick(s.kind, e.target.value as OpenWindowMode)}>
             {s.enumOf.map((o) => <option key={o} value={o}>{o}</option>)}
           </select>
         </div>
-      ))}
+        );
+      })}
       <div style={{ opacity: 0.8, marginTop: 4 }}>{t('在哪一扇窗打开：on＝新窗、off＝本窗、prompt＝每次问。桌面壳「本窗」＝同进程原子换根（失败保留旧根）。')}</div>
       {why ? <div data-testid="set-window-why" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('被拒：{msg}', { msg: why })}</div> : null}
     </div>
@@ -197,8 +213,10 @@ function WindowOpenRows() {
 }
 
 /** B77：编辑器/文件族设置行（名册派生——读运行档〔boot 已灌/外部改动跟拍〕，写回保形编辑后
- *  setEditorSettingsCurrent 当场广播＝「改完立刻能看到行为变化」。⛔ 只存值不生效。 */
-function EditorSettingsRows() {
+ *  setEditorSettingsCurrent 当场广播＝「改完立刻能看到行为变化」。⛔ 只存值不生效。
+ *  p91 真机抓的真 bug 修：本区旧形**不吃搜索串**（B64 模糊搜只接管宿主配置区——搜 'grid' 时
+ *  本区 13 行全留＝过滤半残）。query/onlyModified 由面板传入，同一颗 searchSpecRows 判官。 */
+function EditorSettingsRows({ query, onlyModified }: { query: string; onlyModified: boolean }) {
   const [shape, setShape] = useState<EditorSettingsShape>({});
   const [why, setWhy] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -231,12 +249,21 @@ function EditorSettingsRows() {
     'editor.wordWrap': t('自动换行'),
     'editor.minimap': t('小地图'),
   };
+  // p91：与宿主配置区同一颗判官（key＋行面文案两语料；保名册原序 ⛔ 按分重排）。
+  const hits = searchSpecRows(
+    EDITOR_SETTING_SPECS.map((spec) => ({ spec, v: cur(spec) })),
+    query,
+    { onlyModified, describe: (k) => `${ESET_LABELS[k] ?? ''} ${k}` },
+  );
+  if (query.trim() !== '' && hits.length === 0) return null;   // 滤空＝整节让位（VS Code 空组同款）
   return (
     <div style={{ borderBottom: '1px solid var(--vscode-panel-border, rgba(128,128,128,.35))', padding: '8px 10px' }} data-testid="eset-section">
       <div style={{ fontWeight: 600 }}>{t('编辑器')}</div>
-      {EDITOR_SETTING_SPECS.map((s) => (
+      {hits.map(({ row, keyRanges, descRanges }) => {
+        const s = row.spec;
+        return (
         <div key={s.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginTop: 4 }}>
-          <span>{ESET_LABELS[s.key] ?? s.key}<code style={{ opacity: 0.6, marginLeft: 6 }}>{s.key}</code></span>
+          <span><Marked text={ESET_LABELS[s.key] ?? s.key} ranges={descRanges} /><code style={{ opacity: 0.6, marginLeft: 6 }}><Marked text={s.key} ranges={keyRanges} /></code></span>
           {s.type === 'boolean' ? (
             <input type="checkbox" data-testid={`eset-${s.key}`} checked={cur(s) === true} disabled={busy === s.key}
               onChange={(e) => void commit(s, e.target.checked)} style={{ accentColor: 'var(--vscode-button-background, #0e639c)' }} />
@@ -250,7 +277,8 @@ function EditorSettingsRows() {
             <EsetDraftField spec={s} value={cur(s)} busy={busy === s.key} commit={commit} />
           )}
         </div>
-      ))}
+        );
+      })}
       <div style={{ opacity: 0.8, marginTop: 4 }}>{t('改动即刻生效；写进工程的 .vscode/settings.json（顶层平名——VS Code 自家形状）。')}</div>
       {why ? <div data-testid="eset-why" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('被拒：{msg}', { msg: why })}</div> : null}
     </div>
@@ -474,8 +502,8 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                 </div>
               ))}
             </div>
-            <WindowOpenRows />
-            <EditorSettingsRows />
+            <WindowOpenRows query={query} onlyModified={onlyModified} />
+            <EditorSettingsRows query={query} onlyModified={onlyModified} />
           </>
         )}
         {st?.agent && (

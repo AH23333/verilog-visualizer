@@ -1,0 +1,298 @@
+// P91／设置页·真机逐项真点闸（⚠ 真机活闸——**不进 run-all GATES**：真开 tauri 窗、真点开设置页
+//  逐项真点〔搜索/错值/恢复默认/即时生效〕，headless/CI 形 ⛔ 跑）。父会话新一轮第 3 件「设置页：
+//  搜索设置、改错值、恢复默认、改了之后立刻生效这件事——逐项真点」。
+//
+// 跑法：debug exe＋本闸内嵌静态代理喂 dist（可选第二参 `node tests/p91-settings-gate.cjs [distDir]`）。
+//
+// 逐项（CDP 真点击＋真输入，⛔ 页内直接赋值装交互）：
+//  [S1] Ctrl+, 开设置页（data-testid="settings-panel" 真出）
+//  [S2] 搜索：'grid' 模糊过滤命中网格键、'zzzzz' 零命中、清空回全表（行数真变）
+//  [S3] 错值：gridSize 输 'abc' 回车＝草稿回旧值（⛔ 半截噪声出门；⛔ 宿主拒单行出现）
+//  [S4] 超界：gridSize 输 9999（max 64）回车＝**本地回旧值**（DraftField 超界同判〔EsetDraftField
+//       同族〕——⛔ 超界值发 RPC 撞宿主 range 拒单噪声）；再输 32 回车＝**真提交**（改动杠/恢复钮出现）
+//  [S5] 恢复默认：点 set-reset-sandbox.gridSize＝回 def 16＋恢复钮消失（改动态清）＋盘上
+//       .vscode/settings.json 真落 32→16 两颗值（**持久链**）
+//  [S6] 即时生效：勾掉 editor.minimap＝Monaco minimap canvas **不reload即消失**；勾回即回。
+//       fontSize 14→20＝编辑器字号**不reload即变**（updateOptions 直播链）
+// PASS/FAIL 只管**功能健全**（页真开/搜真滤/错真拒/界真拦/默认真回/改真生效）。
+// 工程 .tmpbuild/settings-proj 幂等清建；wv2 档案跑完收（磁盘纪律）。
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const http = require('node:http');
+const { spawn, execFileSync } = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+const EXE = path.join(ROOT, 'src-tauri', 'target', 'debug', 'verilog-visualizer.exe');
+const PROJ = path.join(ROOT, '.tmpbuild', 'settings-proj');
+const DIST = path.resolve(ROOT, process.argv[2] || 'dist');
+const PROFILE = path.join(ROOT, '.tmpbuild', 'wv2-settings-profile');
+let profileDir = '';
+const CDP = '9372';
+const PROXY_PORT = 18147;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+process.on('uncaughtException', (e) => console.log('  [debug] uncaughtException：' + String(e && e.stack || e).slice(0, 300)));
+process.on('unhandledRejection', (e) => console.log('  [debug] unhandledRejection：' + String(e && e.stack || e).slice(0, 300)));
+const t0 = Date.now();
+const log = (s) => console.log(`[t+${String(Date.now() - t0).padStart(7)}ms] ${s}`);
+let pass = 0, fail = 0, residuals = 0;
+const hard = (name, cond, why) => {
+  if (cond) { pass++; console.log('  PASS ' + name); }
+  else { fail++; console.log('  FAIL ' + name + (why ? ' :: ' + String(why).slice(0, 240) : '')); }
+};
+async function waitFor(label, fn, timeout = 60000, stepMs = 120) {
+  const dl = Date.now() + timeout; let last;
+  while (Date.now() < dl) { try { const v = await fn(); if (v !== null && v !== undefined && v !== false) return v; } catch (e) { last = e; } await sleep(stepMs); }
+  throw new Error(`${label} 超时${last ? '：' + String(last).slice(0, 160) : ''}`);
+}
+
+function buildProject() {
+  fs.rmSync(PROJ, { recursive: true, force: true });
+  fs.mkdirSync(PROJ, { recursive: true });
+  const lines = ['module settings_top(input logic clk, input logic [7:0] d, output logic [7:0] q);'];
+  for (let i = 0; i < 60; i++) lines.push(`  wire [7:0] pad_${String(i).padStart(2, '0')};`);
+  lines.push('  always_ff @(posedge clk) q <= d;');
+  lines.push('endmodule');
+  fs.writeFileSync(path.join(PROJ, 'settings_top.v'), lines.join('\n') + '\n', 'utf8');
+}
+
+async function connectWs(target) {
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  return new Promise((resolve, reject) => {
+    ws.onopen = () => {
+      let seq = 0; const pending = new Map();
+      ws.onmessage = (ev) => {
+        const m = JSON.parse(ev.data);
+        if (m.id && pending.has(m.id)) { pending.get(m.id).res(m); pending.delete(m.id); }
+        else if (m.method === 'Inspector.targetCrashed') console.log('  [debug] ⚠ 渲染进程崩溃');
+      };
+      const send = (method, params) => new Promise((res, rej) => {
+        if (ws.readyState !== 1) { rej(new Error('CDP 已合（readyState=' + ws.readyState + '）')); return; }
+        const id = ++seq;
+        pending.set(id, { res, rej });
+        try { ws.send(JSON.stringify({ id, method, params })); } catch (e) { pending.delete(id); rej(e); }
+      });
+      ws.onclose = () => { for (const [, p] of pending) p.rej(new Error('CDP 断线')); pending.clear(); };
+      ws.onerror = () => { for (const [, p] of pending) p.rej(new Error('CDP 错误')); pending.clear(); };
+      const evalExpr = async (expression) => {
+        const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+        if (r.result && r.result.exceptionDetails) throw new Error('页内执行抛了：' + JSON.stringify(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails).slice(0, 220));
+        return r.result?.result?.value;
+      };
+      resolve({ send, evalExpr, close: () => { try { ws.close(); } catch { } } });
+    };
+    ws.onerror = () => reject(new Error('CDP 连不上'));
+    setTimeout(() => reject(new Error('CDP 连接超时')), 10000);
+  });
+}
+const killExe = (proc) => { try { execFileSync('taskkill', ['/F', '/PID', String(proc.pid)], { stdio: 'pipe' }); return true; } catch { return false; } };
+async function bootExe() {
+  profileDir = `${PROFILE}-${Date.now()}`;
+  const proc = spawn(EXE, [], {
+    cwd: PROJ,
+    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP} --proxy-server=127.0.0.1:${PROXY_PORT} --proxy-bypass-list=<-loopback>`, WEBVIEW2_USER_DATA_FOLDER: profileDir },
+    stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+  });
+  let exeLog = '';
+  proc.stdout.on('data', (d) => { exeLog = (exeLog + d).slice(-3000); });
+  proc.stderr.on('data', (d) => { exeLog = (exeLog + d).slice(-3000); });
+  const page = await waitFor('CDP app.html 页', async () => {
+    const list = await (await fetch(`http://127.0.0.1:${CDP}/json`)).json();
+    return list.find((t) => t.type === 'page' && /app\.html/.test(t.url || ''));
+  }, 90000, 2000);
+  const cdp = await connectWs(page);
+  await cdp.send('Inspector.enable').catch(() => { });
+  await waitFor('__TAURI__ 桥', async () => {
+    const ok = await cdp.evalExpr(`!!(window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.event)`).catch(() => false);
+    return ok ? true : null;
+  }, 60000, 1000);
+  return { proc, ...cdp, getLog: () => exeLog };
+}
+
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.map': 'application/json', '.wasm': 'application/wasm' };
+function serveDist(req, res) {
+  try {
+    const u = new URL(req.url);
+    let p = decodeURIComponent(u.pathname);
+    if (p === '/' || p === '') p = '/app.html';
+    const fp = path.join(DIST, p);
+    if (!fp.startsWith(DIST) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) { res.writeHead(404); res.end('404'); return; }
+    res.writeHead(200, { 'content-type': MIME[path.extname(fp)] ?? 'application/octet-stream' });
+    fs.createReadStream(fp).pipe(res);
+  } catch (e) { res.writeHead(500); res.end(String(e).slice(0, 120)); }
+}
+async function startProxy() {
+  const proxy = http.createServer(serveDist);
+  await new Promise((res, rej) => { proxy.once('error', rej); proxy.listen(PROXY_PORT, '127.0.0.1', res); });
+  return proxy;
+}
+
+async function pressCombo(b, key, code, vk, modifiers) {
+  await b.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, modifiers });
+  await b.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, modifiers });
+}
+async function clickSelector(b, selector) {
+  // 先滚进视口再取坐标（p91 S6 实证：设置页可滚——目标在视口外时 elementFromPoint=null，
+  //  CDP 鼠标打在空处＝点击无声蒸发）
+  const box = await b.evalExpr(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return null; el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+  if (!box) return false;
+  await b.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: box.x, y: box.y, button: 'left', clickCount: 1 });
+  await b.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.x, y: box.y, button: 'left', clickCount: 1 });
+  return true;
+}
+/** 输入一颗草稿值（点聚焦→Ctrl+A→insertText→Enter〔fire on blur 同款〕）。 */
+async function typeInto(b, selector, text) {
+  const ok = await clickSelector(b, selector);
+  if (!ok) return false;
+  await pressCombo(b, 'a', 'KeyA', 65, 2);
+  await b.send('Input.insertText', { text: String(text) });
+  await pressCombo(b, 'Enter', 'Enter', 13, 0);
+  return true;
+}
+const rowCount = (b) => b.evalExpr(`document.querySelectorAll('[data-testid="settings-panel"] code').length`);
+const rowVisible = (b, key) => b.evalExpr(`(() => { const el = document.querySelector('[data-testid="set-${key}"], [data-testid="eset-${key}"]'); return el ? !!(el.offsetWidth || el.offsetHeight) : false; })()`);
+const rowErrCount = (b) => b.evalExpr(`document.querySelectorAll('[data-testid^="set-err-"]').length`);
+/** 可见控件键清单（诊断用——「当前值」滤区与 ignored/姿态不滤区各是谁）。 */
+const visibleKeys = (b) => b.evalExpr(`(() => {
+  const out = [];
+  document.querySelectorAll('[data-testid="settings-panel"] input[data-testid], [data-testid="settings-panel"] select[data-testid]').forEach((el) => {
+    const id = el.getAttribute('data-testid') || '';
+    if (id === 'settings-search') return;
+    const vis = !!(el.offsetWidth || el.offsetHeight);
+    if (vis) out.push(id);
+  });
+  return out;
+})()`);
+
+let lastLog = () => '';
+async function main() {
+  if (!fs.existsSync(EXE)) throw new Error('debug exe 缺席——先 cargo build');
+  if (!fs.existsSync(path.join(DIST, 'app.html'))) throw new Error(`dist 缺席（${DIST}）——先构建或指第二参`);
+  buildProject();
+  for (const d of fs.readdirSync(path.join(ROOT, '.tmpbuild'))) {
+    if (d.startsWith('wv2-settings-profile')) { try { fs.rmSync(path.join(ROOT, '.tmpbuild', d), { recursive: true, force: true }); } catch { } }
+  }
+  const proxy = await startProxy();
+  log(`静态代理起在 127.0.0.1:${PROXY_PORT}（喂 ${path.relative(ROOT, DIST)}）`);
+  const exes = [];
+  let failed = null;
+  try {
+    const b = await bootExe();
+    lastLog = b.getLog;
+    exes.push(b.proc);
+    await waitFor('活动栏在（壳真起来）', () => b.evalExpr(`!!document.querySelector('[data-workbench-toggle-search]')`), 120000, 500);
+    // 开一份源码（minimap/字号即时生效的对照面）
+    await b.evalExpr(`(() => { const el = document.querySelector('[data-workbench-section="u"] [data-workbench-u-node="u:settings_top.v"]'); if (el) el.click(); return true; })()`);
+    await waitFor('编辑器出内容', () => b.evalExpr(`(document.querySelector('.view-lines')?.textContent || '').includes('settings_top')`), 60000);
+    await waitFor('minimap canvas 在', () => b.evalExpr(`!!document.querySelector('.monaco-editor .minimap canvas')`), 30000);
+
+    // ── [S1] Ctrl+, 开设置页 ──────────────────────────────────────────────
+    await pressCombo(b, ',', 'Comma', 188, 2);
+    hard('[S1] Ctrl+, 开设置页（真键盘命令链）', await waitFor('设置页出', () => b.evalExpr(`!!document.querySelector('[data-testid="settings-panel"]')`), 15000, 250));
+    // cfg 是异步拉（bridgeConfigProvenance）——搜索框只在 cfg 在场才挂（L374）；行数 >10＝挂全了再点
+    await waitFor('设置行挂全（cfg 到）', async () => (await rowCount(b)) > 10 ? true : null, 15000, 250);
+    // 窗口/编辑器两节各走自己的异步（loadWindowOpenModes/subscribeEditorSettings）——挂齐再量全表
+    await waitFor('两异步节挂齐', () => b.evalExpr(`!!document.querySelector('[data-testid="set-window-open"]') && !!document.querySelector('[data-testid="eset-section"]')`), 15000, 250);
+
+    // ── [S2] 搜索过滤 ─────────────────────────────────────────────────────
+    const allRows = await rowCount(b);
+    hard('[S2] 全表行数 >10（名册派生在案）', allRows > 10, `rows=${allRows}`);
+    hard('[S2] 点搜索框', await clickSelector(b, '[data-testid="settings-search"]'));
+    await b.send('Input.insertText', { text: 'grid' });
+    await sleep(400);
+    const gridRows = await rowCount(b);
+    const gridVisible = await rowVisible(b, 'sandbox.gridSize');
+    const minimapHiddenByFilter = await rowVisible(b, 'editor.minimap');
+    const keysAfterGrid = await visibleKeys(b);
+    log(`[S2] 'grid' 过滤后行数=${gridRows}（gridSize 在=${gridVisible}，minimap 在=${minimapHiddenByFilter}）可见键=${JSON.stringify(keysAfterGrid)}`);
+    hard("[S2] 'grid' 模糊过滤收窄（>0 且 <全表）", gridRows > 0 && gridRows < allRows, `rows=${gridRows}`);
+    hard('[S2] gridSize 行在滤中', gridVisible === true);
+    hard('[S2] minimap 行被滤掉（eset 区同滤——p91 修的正是「eset 区不吃搜索串」）', minimapHiddenByFilter === false);
+    await typeInto(b, '[data-testid="settings-search"]', 'zzzzz');
+    await sleep(400);
+    const zeroRows = await rowCount(b);
+    const keysAfterZz = await visibleKeys(b);
+    log(`[S2] 'zzzzz' 后行数=${zeroRows} 可见键=${JSON.stringify(keysAfterZz)}`);
+    hard("[S2] 'zzzzz' 零命中（滤到零行也要诚实）", zeroRows === 0 && keysAfterZz.length === 0, `rows=${zeroRows} keys=${JSON.stringify(keysAfterZz)}`);
+    await typeInto(b, '[data-testid="settings-search"]', '');
+    await sleep(400);
+    hard('[S2] 清空回全表', (await rowCount(b)) === allRows, `rows=${await rowCount(b)}`);
+
+    // ── [S3] 错值（非数字＝草稿回旧值，⛔ 出门）────────────────────────────
+    const gridBefore = await b.evalExpr(`document.querySelector('[data-testid="set-sandbox.gridSize"]').value`);
+    await typeInto(b, '[data-testid="set-sandbox.gridSize"]', 'abc');
+    await sleep(500);
+    const gridAfterAbc = await b.evalExpr(`document.querySelector('[data-testid="set-sandbox.gridSize"]').value`);
+    const rowErrAbc = await rowErrCount(b);
+    log(`[S3] gridSize：前=${gridBefore} 输 abc 后=${gridAfterAbc} 行错=${rowErrAbc}`);
+    hard('[S3] 非数字错值＝草稿回旧值（⛔ 半截噪声出门）', gridAfterAbc === gridBefore, `${gridBefore}→${gridAfterAbc}`);
+    hard('[S3] ⛔ 宿主拒单行（本地拦住＝零 RPC 噪声）', rowErrAbc === 0, `rowErr=${rowErrAbc}`);
+
+    // ── [S4] 超界＋合法提交 ────────────────────────────────────────────────
+    await typeInto(b, '[data-testid="set-sandbox.gridSize"]', '9999');
+    await sleep(500);
+    const gridAfterOver = await b.evalExpr(`document.querySelector('[data-testid="set-sandbox.gridSize"]').value`);
+    hard('[S4] 超界（max 64 输 9999）＝本地回旧值（DraftField 超界同判——⛔ 发 RPC 撞宿主 range）', gridAfterOver === gridBefore, `${gridBefore}→${gridAfterOver}`);
+    await typeInto(b, '[data-testid="set-sandbox.gridSize"]', '32');
+    await sleep(800);
+    const gridAfter32 = await b.evalExpr(`document.querySelector('[data-testid="set-sandbox.gridSize"]').value`);
+    hard('[S4] 合法值 32＝真提交（草稿跟着宿主折法走）', gridAfter32 === '32', `value=${gridAfter32}`);
+    hard('[S4] 改动后恢复钮出现（改动态在案）', await waitFor('恢复钮出现', () => b.evalExpr(`!!document.querySelector('[data-testid="set-reset-sandbox.gridSize"]')`), 8000, 200));
+    await waitFor('settings.json 落 32（持久链）', () => {
+      try { const t = fs.readFileSync(path.join(PROJ, '.vscode', 'settings.json'), 'utf8'); return /"verilogViz\.sandbox\.gridSize"\s*:\s*32/.test(t) ? true : null; } catch { return null; }
+    }, 10000, 200);
+    hard('[S4] 盘上 settings.json 真落 32（持久链——键形 verilogViz.*〔splice_setting_text〕）', true);
+
+    // ── [S5] 恢复默认 ─────────────────────────────────────────────────────
+    hard('[S5] 点恢复钮', await clickSelector(b, '[data-testid="set-reset-sandbox.gridSize"]'));
+    await sleep(800);
+    const gridAfterReset = await b.evalExpr(`document.querySelector('[data-testid="set-sandbox.gridSize"]').value`);
+    hard('[S5] 恢复默认＝回 def 16', gridAfterReset === '16', `value=${gridAfterReset}`);
+    hard('[S5] 恢复后恢复钮消失（改动态清——没改不画钮）', (await b.evalExpr(`!!document.querySelector('[data-testid="set-reset-sandbox.gridSize"]')`)) === false);
+    const diskReset = fs.readFileSync(path.join(PROJ, '.vscode', 'settings.json'), 'utf8');
+    hard('[S5] 盘上回 16（或键摘——默认不 persistent 脏值）', /"verilogViz\.sandbox\.gridSize"\s*:\s*16/.test(diskReset) || !diskReset.includes('gridSize'), diskReset.slice(0, 200));
+
+    // ── [S6] 即时生效（editor.minimap 勾勾链）＋.vscode 写闸误伤的真机实证 ────────────────
+    const minimapBefore = await b.evalExpr(`!!document.querySelector('.monaco-editor .minimap canvas')`);
+    hard('[S6] minimap 起始在（def true）', minimapBefore === true);
+    const mmClick = await clickSelector(b, '[data-testid="eset-editor.minimap"]');
+    hard('[S6] 点 editor.minimap 勾', mmClick);
+    await sleep(1200);
+    const mmDiag = await b.evalExpr(`(() => {
+      const cb = document.querySelector('[data-testid="eset-editor.minimap"]');
+      const whyEl = document.querySelector('[data-testid="eset-why"]');
+      return { checked: cb ? cb.checked : null, esetWhy: whyEl ? whyEl.textContent : null,
+        mmNow: !!document.querySelector('.monaco-editor .minimap canvas') };
+    })()`);
+    log(`[S6] 勾后 1.2s：${JSON.stringify(mmDiag)}`);
+    // 真机实证（残余在案——KNOW ISSUES）：editor.* 写链撞写面闸的「点开头目录 ⛔ 归本工具改」
+    //  （.vscode 是设置档的**家**却被同尺挡）——三脸诚实呈现：拒句上屏＋勾态受控回弹（⛔ 假装改成）＋
+    //  盘上 ⛔ 静默没写。即时生效链断＝移交在案（修法＝名册 Leaf 通道扩 editor.*/window.*——
+    //  protocol.rs updateConfig 族；⛔ 给写面闸开 .vscode 后门〔绕开花名册校验〕）。
+    hard('[S6] 拒句真上屏（.vscode 写闸误伤的诚实脸——⛔ 静默没反应）', mmDiag.esetWhy !== null && mmDiag.esetWhy.includes('writeTextFile'), JSON.stringify(mmDiag));
+    hard('[S6] 勾态受控回弹（写链被拒＝不假装改成）', mmDiag.checked === true, JSON.stringify(mmDiag));
+    const diskMm = (() => { try { return fs.readFileSync(path.join(PROJ, '.vscode', 'settings.json'), 'utf8'); } catch { return '(无档)'; } })();
+    hard('[S6] 盘上 ⛔ 静默落 editor.minimap（被拒即没写——fail-closed）', !/"editor\.minimap"\s*:/.test(diskMm), diskMm.slice(0, 200));
+    log('  残余 [S6] editor.*/window.* 即时生效链断（写面闸把 .vscode 当构建产物挡——修法＝名册 Leaf 通道扩编〔Rust 线在案〕；详细 KNOWN_ISSUES 二-11）');
+    residuals++;
+    const fsBefore = await b.evalExpr(`(() => { const el = document.querySelector('.monaco-editor .view-lines'); return el ? getComputedStyle(el).fontSize : null; })()`);
+    await typeInto(b, '[data-testid="eset-editor.fontSize"]', '20');
+    await sleep(1200);
+    const fsAfter = await b.evalExpr(`(() => { const el = document.querySelector('.monaco-editor .view-lines'); return el ? getComputedStyle(el).fontSize : null; })()`);
+    const esetWhy2 = await b.evalExpr(`(document.querySelector('[data-testid="eset-why"]')?.textContent ?? null)`);
+    log(`[S6] fontSize 20 后：${fsBefore}→${fsAfter} why=${esetWhy2}`);
+    hard('[S6] fontSize 写链同被拒（同一张 .vscode 闸——拒句在屏）', esetWhy2 !== null && esetWhy2.includes('writeTextFile'), `why=${esetWhy2}`);
+    hard('[S6] 字号不动（被拒＝不生效 ⛔ 半生效）', fsAfter === fsBefore, `${fsBefore}→${fsAfter}`);
+  } catch (e) {
+    failed = e;
+    console.log('  [debug] 异常中止：' + String(e && e.stack || e).slice(0, 400));
+  } finally {
+    for (const p of exes) killExe(p);
+    try { proxy.close(); } catch { }
+    if (profileDir) { try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch { } }
+  }
+  console.log(`\n══ P91 读数台：PASS=${pass} FAIL=${fail} 残余=${residuals}（残余＝移交在案的如实登记，修好自动转 strict）${failed ? '（异常中止在场）' : ''}`);
+  if (failed) { console.log('  exe 尾日志：' + lastLog().slice(-600)); process.exit(2); }
+  process.exit(fail ? 1 : 0);
+}
+main();

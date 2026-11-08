@@ -11,7 +11,6 @@
  *     同颗——⛔ 在这里再写第二份模糊实现）；只滤「当前值」区（ignored 区是「写了没认」的问题清单——
  *     滤掉＝把问题藏起来，姿态区是状态不是设置项，两处都不滤）。
  */
-import type { VVWritableSpec } from '../../shared/hostConfig';
 import { fuzzyScore, fuzzyRanges } from '../app/quickInput/quickInputService';
 
 /** 改动判定：undefined/null＝没写（宿主折面没交这颗）＝未改；否则与名册 def 的 String 归一比对。 */
@@ -38,7 +37,9 @@ export interface SettingHit<T> {
  *   · **⛔ 按分重排**——17 行的表单页保名册原序（重排会让恢复钮跟着跑〔点歪〕；模糊在这里管召回不管排名）；
  *   · describe＝当前语系的描述取词器（⛔ 在这里 t()——纯件不带档态；缺描述的键回落空串＝只吃 key 搜）。
  *  泛形 v 可选：只带 spec 的老调用方编译不破（@modified 下没 v＝isModified 的「没写＝未改」同尺）。 */
-export function searchSpecRows<T extends { spec: VVWritableSpec; v?: unknown }>(
+/** 模糊行过滤：实际只消费 key/def/v 三颗——约束收到最小形状（编辑器设置族 EditorSettingSpec
+ *  同吃〔p91 真机抓的「eset 区不滤」真 bug 的修法〕，⛔ 绑死宿主配置族 VVWritableSpec）。 */
+export function searchSpecRows<T extends { spec: { key: string; def: unknown }; v?: unknown }>(
   rows: readonly T[],
   query: string,
   opts: { onlyModified?: boolean; describe?: (key: string) => string } = {},

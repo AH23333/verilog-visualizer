@@ -1,4 +1,4 @@
-/**
+﻿/**
  * UI 拉齐批 B15/B46/B64 闸：设置页搜索＋改动标记——
  *  ① 改动判定（没写＝未改／同值＝未改／异值＝改——布尔/数字/字符串同尺）；
  *  ② 模糊行过滤（B64 起：key＋描述两语料子序列模糊〔quickInputService fuzzyScore 同颗——
@@ -49,8 +49,8 @@ describe('B64 ②：模糊行过滤（key＋描述两语料，保名册原序）
   });
   it('描述语料也中（describe 取词器注入——纯件不带 i18n 档态）；命中区间照实', () => {
     const fake = [
-      { spec: { key: 'a.showGrid', def: true } as never, v: undefined },
-      { spec: { key: 'b.speed', def: 10 } as never, v: undefined },
+      { spec: { key: 'a.showGrid', def: true }, v: undefined },
+      { spec: { key: 'b.speed', def: 10 }, v: undefined },
     ];
     const describe = (k: string) => ({ 'a.showGrid': '在画布上显示网格', 'b.speed': '仿真速度' } as Record<string, string>)[k] ?? '';
     const out = searchSpecRows(fake, '网格', { describe });
@@ -59,7 +59,7 @@ describe('B64 ②：模糊行过滤（key＋描述两语料，保名册原序）
     expect(out[0].descRanges).toEqual([6, 7]);     // 「网格」在「在画布上显示网格」的连续下标
   });
   it('key 与描述都中＝两字段都亮；缺描述的键＝只吃 key 搜（回落空串 ⛔ 炸）', () => {
-    const fake = [{ spec: { key: 'grid', def: 16 } as never, v: undefined }];
+    const fake = [{ spec: { key: 'grid', def: 16 }, v: undefined }];
     const both = searchSpecRows(fake, 'grid', { describe: () => 'grid size' });
     expect(both[0].keyRanges).toHaveLength(4);
     expect(both[0].descRanges).toHaveLength(4);
@@ -84,10 +84,10 @@ describe('B64 ③：高亮并段算子', () => {
 
 describe('B46/B64 ④：改动过滤两路（@modified 词＋onlyModified 开关）', () => {
   const rows = [
-    { spec: { key: 'a', def: 16 } as never, v: 32 },           // 改了
-    { spec: { key: 'b', def: 16 } as never, v: 16 },           // 写了＝默认（未改）
-    { spec: { key: 'c', def: false } as never, v: undefined }, // 没写（未改）
-    { spec: { key: 'modded', def: 'x' } as never, v: 'y' },    // 改了
+    { spec: { key: 'a', def: 16 }, v: 32 },           // 改了
+    { spec: { key: 'b', def: 16 }, v: 16 },           // 写了＝默认（未改）
+    { spec: { key: 'c', def: false }, v: undefined }, // 没写（未改）
+    { spec: { key: 'modded', def: 'x' }, v: 'y' },    // 改了
   ];
   it('@modified 精确词＝只列改动行（大小写不敏感）且无高亮', () => {
     const out = searchSpecRows(rows, MODIFIED_QUERY);
