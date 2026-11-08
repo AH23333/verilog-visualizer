@@ -1077,3 +1077,28 @@ OVERFLOW_REPLY（与桌面同形同文「单行超帽…无换行巨物…连接
 **台账在案**：沙盒画布（custom editor）对第二颗根的 .djs＝文档直读可用而绑定/兄弟解析按第一根折——
 多根下行为未检，登记窄面⛔ 装检过。
 
+## §三十七 编辑面深测（2026-11-08 第六批 T2，调度线点单四面）
+
+**编码往返＝本批唯一真病（fail-closed 闸，`toolsFs.ts`）**：非 UTF-8 在档（GBK/UTF-16）被
+`fs.writeTextFile` 整写／`fs.appendTextFile` 追加＝**静默毁档族**——agent 读档走 TextDecoder 降级
+（替换符），读-改-写回把原字节换成替换符形态；append 保旧字节＝造混编码文件。回退网（快照）兜
+「写错能回」挡不住「没人知道写坏了」。修＝`assertUtf8Target`（fatal 解码器判，⛔ 手抄第二套）：
+在档且非法 ⇒ BAD_REQUEST 指路「状态栏编码→以编码保存」，**盘字节原封**；UTF-8 BOM 合法照过、
+UTF-16（有/无 BOM）照拒＝对的。editSurfaces.test.ts 六格（GBK 整写/UTF-16 整写/GBK 追加＋
+UTF-8 中文/纯 ASCII/BOM+新建/UTF-8 追加三正件族⛔ 误杀）——**反向自证**：摘闸三负件格全红、
+正件照绿。extensionHost＋mcpBridge＋snapshotsFs＋vscodeShell 383/383、i18n 27/27、typecheck 零红。
+
+**移交（Rust 线，⛔ 越域改）**：桌面 `write_text_file_at`（protocol.rs:6206）同病——写面无编码闸
+（读面 `from_utf8_lossy` 同族降级）。接口约定：同判据（fatal 解码失败＝拒）＋同码 BAD_REQUEST＋
+同指路句；判据＝cargo 格（GBK 字节夹具拒＋盘字节原封＋UTF-8 正件过）。双壳同批纪律，⛔ 单边。
+
+**其余三面＝既有钉覆盖引证（⛔ 重测，防后人重复摸）**：
+- **拖拽**：F1/F3/G3（树内拖入目录：多选移动＋域外拦下＋绑定随迁＋广播）＋F4（OS 拖入：
+  DataTransferFile 读字节落盘、(n) 去重、域外跳过）＋C9/C10/C11/D7 拖拽控制器在册。
+- **重命名随迁**：G1 文件路（跨目录表层 `../` 引用随移动随迁）＋G1 目录路（目录改名前缀族群随迁；
+  随盘搬走的表⛔ 二次改写）＋G1 目录删（值/circuits 清）＋Explorer F2 走 workbench 原生（onDidRenameFiles
+  补账＝真机实锤过的那格）＋fs.move agent 路。OS 层改名（壳外 mv）＝delete+create 事件⇒悬空引用由
+  compile 的 BINDING_UNRESOLVED 与 bindings.audit 报（设计内可检测面，在册）。
+- **超大文件**：写 2MB TOO_LARGE（fs.writeTextFile/appendTextFile）＋读 2MB TOO_LARGE
+  （res.readProjectFile）＋res.parseFile 256KB 截标＋searchProject 超 2MB 跳读——帽链全有钉。
+

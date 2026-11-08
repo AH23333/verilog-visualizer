@@ -387,6 +387,27 @@ function assertSourceWriteTarget(root: vscode.Uri, rel: string, toolId: string):
       return { segs, target };
 }
 
+/** 非 UTF-8 在档闸（2026-11-08 深测续扫·编辑面）：目标在盘且不是合法 UTF-8 ⇒ 拒（fail-closed）。
+ *  死法推演：agent 读档走 `TextDecoder` 降级（替换符）→ 改 → 整写回＝原 GBK/UTF-16 字节静默换成
+ *  替换符形态（经典读-改-写回毁档）；append 保旧字节＝造出混编码文件。回退网（快照）兜的是
+ *  「写错了能回」，挡不住「没人知道写坏了」——所以拒在落笔前。
+ *  判据＝fatal 解码器（⛔ 手抄第二套 UTF-8 判定）。BOM：UTF-8 BOM 合法照过；UTF-16 BOM 与无 BOM
+ *  UTF-16（必含 NUL）⇒ 非法照拒＝对的。`old` 给了就用（append 已整读旧档），没给才现读。 */
+async function assertUtf8Target(target: vscode.Uri, toolId: string, old?: Uint8Array | null): Promise<void> {
+      let bytes = old;
+      if (bytes === undefined) {
+        try { bytes = await vscode.workspace.fs.readFile(target); } catch { return; }   // 不在＝新建，没这闸的事
+      }
+      if (bytes === null) return;
+      let ok = true;
+      try { new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { ok = false; }
+      if (!ok) {
+        throw new ToolError('BAD_REQUEST',
+          `[API_BAD_REQUEST] ${toolId} 没写：目标文件不是合法 UTF-8（疑似 GBK/UTF-16 旧编码）`, '',
+          '先在编辑器里把它转存成 UTF-8（状态栏「编码」→ 以编码保存），再让工具写——直接写会把原字节换成替换符形态＝静默毁档');
+      }
+}
+
 export async function writeSourceText(root: vscode.Uri, rel: string, content: string, _overwrite: boolean): Promise<{ bytes: number; created: boolean; replacedBytes: number | null; snapshot: number | null }> {
       const { segs, target } = assertSourceWriteTarget(root, rel, 'fs.writeTextFile');
       const bytes = new TextEncoder().encode(content);
@@ -406,6 +427,7 @@ export async function writeSourceText(root: vscode.Uri, rel: string, content: st
           `[API_NOT_FOUND] fs.writeTextFile 没写：父目录不在（${segs.slice(0, -1).join('/') || rel}）`, '',
           '先用 fs.createFolder 建那一层目录，或把文件写到已存在的目录里');
       }
+      await assertUtf8Target(target, 'fs.writeTextFile');   // 非 UTF-8 在档＝拒（GBK/UTF-16 整写回＝静默毁档）
       const snap = await writeWithSnapshotFs(target, bytes);   // R280／#179：旧版先留 .vv/snapshots（桌面 fs.writeTextFile 同位）
       return { bytes: bytes.byteLength, created: onDisk === null, replacedBytes: onDisk, snapshot: snap };
 }
@@ -445,6 +467,8 @@ async function appendSourceTextLocked(root: vscode.Uri, rel: string, content: st
             `[API_NOT_FOUND] fs.appendTextFile 没写：目标不在且父目录也不在（${segs.slice(0, -1).join('/') || rel}）`, '',
             '先用 fs.createFolder 建那一层目录，或把内容追加到已存在的文件里');
         }
+      } else {
+        await assertUtf8Target(target, 'fs.appendTextFile', old);   // 非 UTF-8 旧档＝拒（追加＝造混编码文件）
       }
       const merged = new Uint8Array(total);
       if (old) merged.set(old, 0);
