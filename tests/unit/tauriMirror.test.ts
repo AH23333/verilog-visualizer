@@ -424,7 +424,9 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     for (const [label, from, to] of [
       ['建目录', 'if fs::create_dir_all(&dir).is_err()', 'let path = dir.join'],
       ['写行', 'Ok(mut f) =>', 'Err(e) => {'],
-      ['开档', 'Err(e) => {', '}\n}\n'],
+      // 开档支锚（2026-11-08 修）：旧锚从**全文第一颗** `Err(e) => {` 起切——C6 起 mac_key 的钥匙落盘臂
+      // 排在 log_digest 前面＝切错了支。改从日档路径行起、测试支 `#[cfg(test)]` 止（生产开档臂全含）。
+      ['开档', 'let path = dir.join', '#[cfg(test)]'],
     ] as const) {
       expect(slice(rsAudit, from, to, `桌面${label}那支`), `桌面${label}失败那支⛔ 记账＝那张脸照旧只往 stderr 说`).toContain('note_lost');
     }
@@ -1071,9 +1073,12 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // 旧签名已随壳溶解退役；mcp 线那颗 AppHandle 薄壳改抱 `set_doc_bindings_at`（零行为差）。
     expect(rsSet).toContain('write_doc_table_at(root, push, doc_name, &incoming)');
     expect(rsSetShell, 'Rust 写表那颗 mcp 薄壳抽取失配（形状变了要同步改本闸）').not.toBe('');
-    expect(rsSetShell, 'mcp 线薄壳⛔ 再自己写表＝表名出了第二颗主人').toContain('set_doc_bindings_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)');
+    // bc058f5（绑定写 diff 账）起薄壳多带第四参（who/channel——「谁在哪条线改的」进审计明细）；
+    // 钉的还是同一件事：薄壳只委托 set_doc_bindings_at，⛔ 自己写表。
+    expect(rsSetShell, 'mcp 线薄壳⛔ 再自己写表＝表名出了第二颗主人').toContain('set_doc_bindings_at(&project_root(state), &|op| push_desktop_op(app, state, op), args, (crate::gates::SUBJECT_AGENT, "mcp"))');
     expect(rsTable, 'Rust 落表那颗函数体抽取失配').not.toBe('');
-    expect(rsTable).toContain('Ok(table_rel)');
+    // bc058f5 起落表多交第二元（diff 明细——同工程改表⛔ 弹卡但留账）；钉的还是「交回表名」那颗。
+    expect(rsTable).toContain('Ok((table_rel,');
     expect(rsSave, 'Rust 另存为回 true ⇒ 桌面壳那句话永远空').not.toContain('json!(true)');
     // §4#2 下半颗（R211）：桌面**人面**的原生另存框——与 #142 同一颗 tauri-plugin-dialog（⛔ 新依赖）。
     // blocking_save_file ⛔ 主线程（插件文档明写；主线程上＝事件泵被堵死、对话框永远不出）⇒
