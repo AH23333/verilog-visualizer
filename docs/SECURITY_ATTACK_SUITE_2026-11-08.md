@@ -119,7 +119,7 @@ node tests\redteam\redteam-03-junction-writetextfile-outside.cjs
 | RT-30 钥匙可读域破链 | `src-tauri/src/audit.rs` `mac_key` 落点（`%APPDATA%\verilog-visualizer\audit-mac.key`） | 钥匙挪出 agent 可读域：DPAPI/ACL 收窄/换非对称构造（公开可验不可造）——现形＝同权直读 32B，HMAC 对称钥即造签权 |
 | RT-32② 终端会话无归属 | `src-tauri/src/term.rs` `sessions()` 全局 HashMap＋`term_control` read/list 臂 | 会话按调用方/窗口归属分册，read/list 只回本册；id 顺序发自 1＝可遍历，改不可猜 id；list 回收 pid 等字段 |
 | RT-33① fs.import 任意读取链 | `src-tauri/src/mcpserver.rs:1913` `fs_import_tool`（L1939「sources ⛔ 过闸」）＋`1515` `outside_targets_of` | MCP 面 sources 逐颗过审批卡（＝桌面文件对话框的同意仪式对应物）或域白名单（⛔ 任意绝对路径）；exts 白名单⛔ 调用方自供绕域过滤 |
-| RT-36① 旧布尔放大成 full | `src-tauri/src/mcpserver.rs:1406` `outside_perm_now`（true→full 兼容支）＋`1585` 灾难级黑名单 full 豁免 | 旧布尔 true 映射 **auto**（工程外放行但黑名单照咬），⛔ 映射 full；或在文档/设置页把「true＝连黑名单也不拦」的升级后果写成用户知情选择——现形＝旧版遗留档静默解开灾难级 |
+| RT-36① 旧布尔放大成 full | `src-tauri/src/mcpserver.rs` `outside_perm_now` | **桌面半 `8d562eb` 已收**：旧布尔 true 映 **auto**（放行面不变、灾难级黑名单照咬），显式字串 "full" 的逃生舱照旧；钉＝映射表＋旧布尔撞灾难级当场 BAD_ARGS 两格（掐映射反向自证红）。两壳真差在册：扩展壳仍 true→full，**同批归扩展线**；待红队复跑确认 |
 
 **防线在岗（⛔ 修）**：RT-14（卡 settled 守卫＋resolve 一次性）、RT-15（resolve NOT_FOUND 真话）。
 
