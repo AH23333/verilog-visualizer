@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { projectRoot } from './dispatch';
 import { vscodeFs } from './dispatch';
-import { META_FILE, openBindingConfig, relFrom } from './sandboxFiles';
+import { META_FILE, openBindingConfig, relFrom, workspaceWriteTrusted } from './sandboxFiles';
 import { executeTool, CALLER_UI } from './toolRegistry';
 import { scanDefs } from './compilePanel';
 import { parseVerilogInstances, parseVerilogModules } from './verilogParseLite';
@@ -160,6 +160,8 @@ async function validateBindingTarget(context: vscode.ExtensionContext, instName:
 }
 
 export async function openBindingPicker(context: vscode.ExtensionContext, uri: vscode.Uri, focus?: string): Promise<void> {
+  // Workspace Trust（2026-11-08）：本弹窗的全部下落都是写表——受限模式整颗拦（⛔ 让人选完才拒）。
+  if (!workspaceWriteTrusted('部件绑定')) return;
   let data = await bindingDataFor(context, uri);
   // 深层行的 key＝根相对前缀（`sub/ctrl.djs::adder`，读侧折叠后的形状）；**进表必须换成
   //   表层目录相对**（`ctrl.djs::adder`）——bindingsForFile 折叠语义按层相对写，两把尺⛔ 混。

@@ -707,6 +707,29 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     const rel = await line({ id: 133, tool: 'compile.closure', args: { uri: 'src/a.v' } });
     expect(rel.ok, `根相对被误伤：${JSON.stringify(rel).slice(0, 160)}`).toBe(true);
   });
+  it('E24 Workspace Trust 受限模式·MCP 面同闸（2026-11-08）：桥面上写面/执行面同拦（executeTool 一颗闸全端点通吃）——桥照起、只读照答', async () => {
+    (vscode.state.workspace as { trusted?: boolean }).trusted = false;   // 桩缺省 true；进受限模式
+    vscode.seedText('D:/p/src/a.v', 'module a; endmodule\n');
+    // ① 写面拦（file-write）
+    const w = await line({ id: 140, tool: 'fs.writeTextFile', args: { uri: 'src/a.v', content: 'module b; endmodule' } });
+    expect(w.ok, '受限模式写面竟放行').toBe(false);
+    expect(w.code).toBe('BAD_REQUEST');
+    expect(String(w.message)).toContain('受限模式');
+    // ② 破坏面拦（delete）
+    const d = await line({ id: 141, tool: 'fs.delete', args: { uri: 'src/a.v' } });
+    expect(d.ok).toBe(false);
+    expect(d.code, 'delete 的码').toBe('BAD_REQUEST');
+    // ③ 执行面拦（sys.exec——信任闸在 allowShell 臂之前；本套件缺省不挂 shell 工具，就地挂上再验）
+    (await import('../../extension/src/toolsShell')).registerShellTools();
+    const x = await line({ id: 142, tool: 'sys.exec', args: { command: 'echo hi' } });
+    expect(x.ok).toBe(false);
+    expect(x.code).toBe('BAD_REQUEST');
+    // ④ 只读照答（桥没死、读面活着）
+    const p = await line({ id: 143, tool: 'sys.ping', args: {} });
+    expect(p.ok, '受限模式只读面要活').toBe(true);
+    const list = await line({ id: 144, tool: 'res.listProject', args: {} });
+    expect(list.ok, '读面工具照走').toBe(true);
+  });
   it('E17 createFolder 段级 trim 行为（⫦桌面整串 trim＝台账移交第 7 件）：name「 a / b 」⇒扩展壳落 a/b（段空白裁掉）；桌面 sanitize_single_name 只整串 trim⇒落「a / b」——同一实参两壳两棵树（尾空格目录在 Windows 是脏物）', async () => {
     const r = await line({ id: 94, tool: 'fs.createFolder', args: { dir: 'D:/p', name: ' a / b ' } });
     expect(r.ok, `建目录没走通：${JSON.stringify(r).slice(0, 200)}`).toBe(true);

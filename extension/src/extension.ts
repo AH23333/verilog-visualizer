@@ -21,8 +21,8 @@ import { DOC_VIEW_TYPE, VvDocProvider, refreshAllDocSiblings } from './customEdi
 import { compileAndShow, recompileOnSave, flushPendingCompile, recompileOnExternalChange, trackLastTextEditor, getLastTextUri, resetCompilePanelForRootSwitch, type EnsurePanel } from './compilePanel';
 import { newVerilogFile, newSandboxFile, newSandboxFolder, openExamples } from './examples';
 import {
-  openDoc, togglePartRole, getCircuitsSet, openBindingConfig,
-  normalizeBindingsDisk, META_FILE,
+  openDoc, getCircuitsSet, openBindingConfig,
+  normalizeBindingsDisk, workspaceWriteTrusted, META_FILE,
   scanDirChoices, importFilters, describeDeletion, ensureDirsMeta,
   migrateAfterExternalRename, migrateAfterExternalDelete, makeHierBindingResolver
 } from './sandboxFiles';
@@ -258,7 +258,9 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('verilogViz.togglePartRole', async (arg: any) => {
       const uri = menuUri(arg);
       if (!uri) return;
-      await togglePartRole(context, uri);
+      // 2026-11-08：直调改走工具层（circuits.toggle）——审计/受限模式闸统一过（旧直调两样都缺；
+      //  契约 requiresApproval=false⇒零弹窗，行为只差「留账＋受限模式被拦」）。
+      await executeTool(context, CALLER_UI, 'circuits.toggle', { uri: uri.fsPath }).catch(() => undefined);
       sandboxTree.refresh(); sandboxPartsTree.refresh();
     }),
     // 部件绑定（用户多次强调）：两模式文件右键的「部件绑定…」都走这颗——
@@ -331,6 +333,8 @@ export function activate(context: vscode.ExtensionContext) {
 
     // 协议步⑥：.vv/ 工程骨架初始化（幂等——已有文件一颗不覆，只补缺）
     vscode.commands.registerCommand('verilogViz.initProject', async (arg: any) => {
+      // Workspace Trust（2026-11-08）：建 .vv 骨架＝写面——受限模式拦（⛔ 建完报「已初始化」误导）。
+      if (!workspaceWriteTrusted('初始化 .vv/ 工程骨架')) return;
       const r = await initProject(context);
       void vscode.window.showInformationMessage(r.created.length
         ? t('已初始化 .vv/：{created}{kept}', { created: r.created.map((p) => p.split('/').pop()).join(' + '), kept: r.kept.length ? t('（{count} 个已存在，保持原样）', { count: r.kept.length }) : '' })
@@ -465,7 +469,8 @@ export function activate(context: vscode.ExtensionContext) {
 
   // M7 归一清扫（一次性、幂等）：盘上 `x.djs.djs` 裁尾 + 各层绑定表值归一写回（前缀键随迁）。
   // 后台跑不拦 activate；零改动不打扰（有改动才广播+轻报）——第二遍起必然静默。
-  void normalizeBindingsDisk(context).then((r) => {
+  // Workspace Trust（2026-11-08）：受限模式**整颗跳过**——它会给敌工程写表（激活期未经同意的写）。
+  if (vscode.workspace.isTrusted) void normalizeBindingsDisk(context).then((r) => {
     if (!r.files.length && !r.tables.length) return;
     broadcastBindingsChanged(); refreshAllTrees();
     void vscode.window.showInformationMessage(

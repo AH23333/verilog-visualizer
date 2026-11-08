@@ -201,6 +201,20 @@ export async function executeTool(
       `registry=${!!def} contract=${!!ct}`,
       '两颗账里没有这个名字——sys.listTools 拿真名清单；sys.describeTool {"tool":"…"} 可预演任意名字');
   }
+  // Workspace Trust（2026-11-08 深测续扫）：受限模式（工程不受信任）＝「只读＋不执行」——package.json
+  // 声明 restrictedUntrustedWorkspaces＝插件照活自己设防。契约 perm 税目现成：file-write／config-write 拦；
+  // process 族拆分——sys.exec／host.agentRun 拦（执行面），compile.compileAndShow 放行（解析＝只读分析，
+  // ⛔ 执行工程代码）；user.runTool 显式拦（read 皮执行心——vm 沙箱跑工程里来的脚本，敌工程可预置
+  // .vv/tools/）。本闸在闸②③④**之前**（受限状态下连「能不能打」都不必展开）；与桌面壳无关
+  // （独立 IDE 无 Workspace Trust——扩展壳特有臂，在册）。对抗面：敌工程预置的 .vv/api(.grants).json、
+  // .vscode/settings.json（逃生舱三档）在本闸后才有牙——授权/档位只作用于非 read 工具＝全被本闸拦死。
+  if (!vscode.workspace.isTrusted
+    && (ct.perm === 'file-write' || ct.perm === 'config-write' || id === 'sys.exec' || id === 'host.agentRun' || id === 'user.runTool')) {
+    return fail('BAD_REQUEST',
+      `[API_BAD_REQUEST] ${id}：工作区不受信任（受限模式）——写面与执行面已按「只读＋不执行」拦下（perm=${ct.perm}）`,
+      '受限模式拦截',
+      '解锁＝命令面板「工作区：管理工作区信任」把本工程标为受信任；只读面（res.*/graph.*/compile.closure/sys.* 诊断）照常');
+  }
   // 先判调用资格再校验实参，确保两壳交回相同的首拒码。
   if (!canSurface(id, caller.surface)) {
     return fail('SURFACE_DENIED', `[API_SURFACE_DENIED] ${id}：端点未对 ${caller.surface} 开放（契约工具账）`, undefined,

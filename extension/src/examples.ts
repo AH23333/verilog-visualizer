@@ -3,7 +3,7 @@
 import * as vscode from 'vscode';import { writeWithSnapshotFs } from './snapshots';
 
 import { projectRoot } from './dispatch';
-import { ensureDirMeta } from './sandboxFiles';
+import { ensureDirMeta, workspaceWriteTrusted } from './sandboxFiles';
 import { uniqueName, sanitizeNameInput } from './naming';
 import { rootRel } from './verilogDomain';
 import { executeTool, CALLER_UI, ToolError } from './toolRegistry';
@@ -104,6 +104,9 @@ export async function createFolder(context: vscode.ExtensionContext, dirUri: vsc
 /** 新建沙盒电路（.djs）：输入框拿名字（自动补后缀）→ **fs.createFile 工具**落盘 → 直接进画布。
  *  dirUri（R144 目录右键「在此新建」）＝落进该目录；不给＝项目根。 */
 export async function newSandboxFile(context: vscode.ExtensionContext, openDoc: (uri: vscode.Uri) => void, dirUri?: vscode.Uri): Promise<vscode.Uri | undefined> {
+  // Workspace Trust（2026-11-08）：工具层闸虽在（executeTool 的 .catch 会把拒句吞成静默）——
+  // 前置拦＝给用户实话，⛔ 弹完输入框再悄悄没下文。
+  if (!workspaceWriteTrusted('新建沙盒电路')) return undefined;
   const raw = await vscode.window.showInputBox({
     prompt: '新沙盒电路名（自动补 .djs 后缀）',
     value: '电路.djs',
@@ -119,6 +122,7 @@ export async function newSandboxFile(context: vscode.ExtensionContext, openDoc: 
 
 /** 新建沙盒文件夹：输入框拿名字（可含子路径）→ **fs.createFolder 工具**递归建目录。dirUri＝建在它下面。 */
 export async function newSandboxFolder(context: vscode.ExtensionContext, dirUri?: vscode.Uri): Promise<vscode.Uri | undefined> {
+  if (!workspaceWriteTrusted('新建文件夹')) return undefined;   // Workspace Trust：前置拦（同上）
   const raw = await vscode.window.showInputBox({
     prompt: '新文件夹名（可含子路径）',
     value: '新文件夹',
@@ -131,6 +135,7 @@ export async function newSandboxFolder(context: vscode.ExtensionContext, dirUri?
 
 /** 新建 .v：输入框拿名字（自动补后缀）→ **fs.createFile 工具**落模板 → 打开编辑器。dirUri＝落进该目录（R144 目录右键）。 */
 export async function newVerilogFile(context: vscode.ExtensionContext, dirUri?: vscode.Uri): Promise<vscode.Uri | undefined> {
+  if (!workspaceWriteTrusted('新建 Verilog 文件')) return undefined;   // Workspace Trust：前置拦（同上）
   const raw = await vscode.window.showInputBox({
     prompt: '新 Verilog 文件名（自动补 .v 后缀）',
     value: 'top.v',

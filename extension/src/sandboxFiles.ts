@@ -35,6 +35,15 @@ interface VvMeta {
 
 const HEAD_KEYS = ['$schema', 'schemaVersion', 'kind', 'meta'];
 
+/** Workspace Trust（2026-11-08 深测续扫）写面闸：受限模式（工程不受信任）＝拦＋如实提示。
+ *  工具面（executeTool 过闸的工具）由契约 perm 税目管（toolRegistry 那颗）；这颗管**没走工具层**的
+ *  直调写函数（UI 命令里的表/档落盘）。返回 false＝一句提示已出、调用方直接收手。 */
+export function workspaceWriteTrusted(feature: string): boolean {
+  if (vscode.workspace.isTrusted) return true;
+  void vscode.window.showInformationMessage(t('受限模式（工程不受信任）：「{feature}」已拦下——本扩展按「只读＋不执行」设防。要解锁：命令面板「工作区：管理工作区信任」。', { feature }));
+  return false;
+}
+
 /** 目录级 `.verilogviz.json` 的uri（dirRel=''＝项目根）。裁决（R137 用户）：
  *  **目录里 json 表示该目录部件的绑定关系**（仿 .vscode/settings.json），
  *  解析按目录链**由根向文档目录**逐级合并（近层覆盖远层）。 */
@@ -247,6 +256,8 @@ export async function openBindingConfig(context: vscode.ExtensionContext, docUri
   const uri = metaUri(context, dirRel);
   try { await then(vscode.workspace.fs.stat(uri)); }
   catch {
+    // Workspace Trust（2026-11-08）：受限模式⛔ 建表（写面拦——缺表这一支全是写）；已有表照开（读面放行）。
+    if (!workspaceWriteTrusted('打开绑定配置（缺表自动建）')) return;
     if (docUri) {
       try {
         const docRel = pathRel(root, docUri);

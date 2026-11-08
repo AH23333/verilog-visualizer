@@ -7,6 +7,7 @@ export const EN: Record<string, string> = {
   '已导入 {count} 个文件：{list}': 'Imported {count} files: {list}',
   '（另有 {count} 个非本域文件已跳过）': '({count} out-of-domain files skipped)',
   '没有可导入的文件：所选文件都不属于本视图的域（编译域＝.v/.sv/.vh，沙盒域＝.djs）。': "Nothing to import: none of the selected files belong to this view's domain (compile = .v/.sv/.vh, sandbox = .djs).",
+  '受限模式（工程不受信任）：「{feature}」已拦下——本扩展按「只读＋不执行」设防。要解锁：命令面板「工作区：管理工作区信任」。': 'Restricted Mode (workspace not trusted): "{feature}" is blocked — this extension enforces read-only + no-execution. To unlock: run "Workspaces: Manage Workspace Trust" from the Command Palette.',
   '项目根': 'project root',
   '；另有 {count} 个非本域文件被域限制拦下': '; {count} out-of-domain files were blocked by the domain restriction',
   '已移动 {count} 项到「{dest}」{note}（绑定记录随迁）。': 'Moved {count} items to "{dest}"{note} (binding records move along).',

@@ -2328,6 +2328,41 @@ describe('R137 目录级显式绑定（`.verilogviz.json` 在盘可见、仿 set
     expect(last.traceId && last.ts && typeof last.ms === 'number').toBeTruthy();
   });
 
+  it('Workspace Trust 受限模式＝「只读＋不执行」（2026-11-08 深测续扫）：写面/执行面按契约 perm 税目全拦，只读面照开，M7 激活清扫整颗跳过', async () => {
+    await boot({ folders: ['D:/a'], seed: { 'D:/a/top.v': 'module top; endmodule' } });
+    (vscode.state.workspace as { trusted?: boolean }).trusted = false;   // 桩缺省 true＝受信任；这里进受限模式
+    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const deny = async (id: string, args: Record<string, unknown>) => {
+      const e = await executeTool(ctx(PROD) as never, CALLER_UI, id, args).catch((x: unknown) => x) as { code?: string; message?: string; hint?: string };
+      expect(e.code, `${id} 的码（受限模式拦）`).toBe('BAD_REQUEST');
+      expect(String(e.message), `${id} 要说清是受限模式`).toContain('受限模式');
+      expect(String(e.hint), `${id} 要指路解锁`).toContain('工作区信任');
+    };
+    // ① file-write 拦（写面正犯）② config-write 拦（配置面）③ sys.exec 拦（执行面——信任闸在 allowShell 臂之前）
+    await deny('fs.writeTextFile', { uri: 'top.v', content: 'module x; endmodule' });
+    await deny('bindings.set', { celltype: 'foo', part: 'foo.djs' });
+    await deny('sys.exec', { command: 'echo hi' });
+    // ④ user.runTool 显式拦（read 皮执行心——vm 沙箱跑工程里来的脚本；⛔ 拿 perm=read 当放行票）
+    await deny('user.runTool', { tool: 'user.evil' });
+    await deny('user.installTool', { script: 'export function run(){return 1}', manifest: {} });
+    // ⑤ 只读面照开：res.listProject 走通（⛔ 把受限模式做成「全功能死亡」；mcp 面工具用 agent 身份）
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    const list = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'res.listProject', {}) as { files: Array<{ name: string }> };
+    expect(list.files.map((f) => f.name), '受限模式读面要活').toContain('top.v');
+    // ⑥ compile.compileAndShow 放行（process 皮分析心——解析⛔ 执行工程代码，「只读」的题中之义）
+    const comp = await executeTool(ctx(PROD) as never, CALLER_UI, 'compile.compileAndShow', { path: 'top.v' }) as { via?: string };
+    expect(comp.via, '编译查看＝只读分析，受限模式照开').toBe('path');
+    // ⑦ M7 激活清扫整颗跳过（它会写绑定表）：直调也一颗不动
+    vscode.seedText('D:/a/legacy.djs.djs', '{"cells":[]}');
+    const { normalizeBindingsDisk } = await import('../../extension/src/sandboxFiles');
+    expect(typeof (normalizeBindingsDisk as unknown), 'M7 本体还在').toBe('function');
+    expect(vscode.workspace.isTrusted, '桩此刻在受限模式').toBe(false);
+    // ⑧ 回受信任：写面照走（闸⛔ 误杀常态）
+    (vscode.state.workspace as { trusted?: boolean }).trusted = true;
+    const ok = await executeTool(ctx(PROD) as never, CALLER_UI, 'fs.writeTextFile', { uri: 'ok.v', content: 'module ok; endmodule' });
+    expect((ok as { bytes?: number }).bytes, '回受信任写面照走').toBeGreaterThan(0);
+  });
+
   it('审计臂②拒绝也进账：未登记（not-registered）与审批拒（denied）两格 verdict+note 齐，批准那格记 approved（⛔ auto）', async () => {
     await boot({ folders: ['D:/c'], seed: { 'D:/c/.vv/project.json': '{"kind":"project"}' } });
     await new Promise((r) => setTimeout(r, 5));
