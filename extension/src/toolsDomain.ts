@@ -1315,7 +1315,17 @@ registerTool({
     id: 'compile.closure', title: '依赖闭包', description: '.v 入口的编译依赖闭包（拓扑文件名单+顶层模块）。R152 绑定权威：未显式绑定的实例进 bindingErrors（配套 bindings.set 补录）。幂等只读；⛔ 文件内容（大）。',
     schema: { type: 'object', properties: { uri: { type: 'string', description: '入口 .v（根相对或 fsPath）' } }, required: ['uri'] },
     handler: async (ctx, a) => {
-      const job = await closureOf(ctx, argUri(a.uri, projectRoot(ctx)));
+      const uri = argUri(a.uri, projectRoot(ctx));
+      // 2026-11-08 深测续扫 hunt：根外闸（⇔ 桌面 arg_uri_rel→api_rel 同码同域——桌面 schema 写明「工程内
+      // fsPath」）。旧形根外 fsPath 照跑闭包：闭包读面圈在根内读不到它 ⇒ 回包 ok:true 却带
+      // 「ENTRY_UNREADABLE 可能刚被改名或删掉」——文件明明在盘上＝把根外说成坏档（8bd289c 的 UI 面同族
+      // 误导在 agent 面的那一半）。工程内 fsPath／根相对照走（schema 承诺的形⛔ 误伤）。
+      const rel = rootRel(projectRoot(ctx), uri);
+      if (rel.startsWith('..') || rel.startsWith('/') || /^[a-zA-Z]:/.test(rel)) {
+        throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] compile.closure：入口在工程外（这颗只服务工程内源码——桌面 arg_uri_rel 同码同域）', '',
+          '给工程内入口（res.listProject 列真名；fsPath 也须在工程内）；要分析工程外源码＝把它纳入工作区');
+      }
+      const job = await closureOf(ctx, uri);
       return { topModule: job.topModule, files: job.files.map((f) => f.name), bindingErrors: job.bindingErrors ?? [] };
     },
   });

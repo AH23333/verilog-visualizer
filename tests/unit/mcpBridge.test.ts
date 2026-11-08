@@ -687,6 +687,26 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(y.result?.total, '换日查询混进缓冲行＝把今天的账读到昨天').toBe(0);
     expect(y.result?.exists).toBe(false);
   });
+  it('E23 compile.closure 根外闸（2026-11-08 深测续扫 hunt 真修·⇔桌面 arg_uri_rel/api_rel 同码同域）：根外 fsPath＝BAD_ARGS——旧形照跑闭包而读面圈在根内读不到它 ⇒ ok:true 却带「ENTRY_UNREADABLE 可能刚被改名或删掉」＝把根外在盘档说成坏档（8bd289c UI 面同族误导在 agent 面的那一半；桌面 schema 写明「工程内 fsPath」＝同一枪两壳两种下落）', async () => {
+    vscode.seedText('D:/p/src/a.v', 'module a; endmodule\n');
+    vscode.seedText('C:/tmp/ext.v', 'module ext; endmodule\n');
+    // ① 根外绝对 fsPath（档真在盘上——旧形报「可能刚被改名或删掉」＝谎；摘闸反向自证抓的就是这张脸）
+    const out = await line({ id: 130, tool: 'compile.closure', args: { uri: 'C:/tmp/ext.v' } });
+    expect(out.ok, `根外入口竟放行：${JSON.stringify(out).slice(0, 160)}`).toBe(false);
+    expect(out.code, '根外的码').toBe('BAD_ARGS');
+    expect(String(out.message)).toContain('工程外');
+    // ② 「..」穿越形 ⇒ 同码（argUri 的 joinPath 字面拼出根外，rootRel 折回 .. 形）
+    const tr = await line({ id: 131, tool: 'compile.closure', args: { uri: '../outside.v' } });
+    expect(tr.ok, '穿越形竟放行').toBe(false);
+    expect(tr.code).toBe('BAD_ARGS');
+    // ③ 工程内绝对 fsPath 照走（schema 承诺的形——桌面同收；闸⛔ 误伤）
+    const inAbs = await line({ id: 132, tool: 'compile.closure', args: { uri: 'D:/p/src/a.v' } });
+    expect(inAbs.ok, `工程内 fsPath 被误伤：${JSON.stringify(inAbs).slice(0, 160)}`).toBe(true);
+    expect((inAbs.result?.files as string[]).join(','), '工程内闭包照常').toContain('src/a.v');
+    // ④ 根相对照旧（正件）
+    const rel = await line({ id: 133, tool: 'compile.closure', args: { uri: 'src/a.v' } });
+    expect(rel.ok, `根相对被误伤：${JSON.stringify(rel).slice(0, 160)}`).toBe(true);
+  });
   it('E17 createFolder 段级 trim 行为（⫦桌面整串 trim＝台账移交第 7 件）：name「 a / b 」⇒扩展壳落 a/b（段空白裁掉）；桌面 sanitize_single_name 只整串 trim⇒落「a / b」——同一实参两壳两棵树（尾空格目录在 Windows 是脏物）', async () => {
     const r = await line({ id: 94, tool: 'fs.createFolder', args: { dir: 'D:/p', name: ' a / b ' } });
     expect(r.ok, `建目录没走通：${JSON.stringify(r).slice(0, 200)}`).toBe(true);
