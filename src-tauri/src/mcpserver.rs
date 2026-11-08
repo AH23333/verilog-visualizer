@@ -510,7 +510,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         id: "sys.readAudit",
         title: "读调用审计",
         description: "读 .vv/audit/trace-<指名那一天>.jsonl 的尾部（缺省今天，帽 200 行）——agent 自查刚才那几枪的 verdict/traceId。回值形状逐字等于契约那颗（`file` 是本档根相对名，`total`＝整档行数：⛔ 把送来的尾 N 行读成\"这一天只有 N 笔\"）。",
-        returns: "exists:boolean, date:string, total:number, lines:object[], file:string",
+        returns: "exists:boolean, date:string, total:number, lines:object[], file:string, integrity:object",
         perm: "read",
         side_effects: "none",
         requires_approval: false,

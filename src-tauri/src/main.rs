@@ -751,9 +751,15 @@ mod project_tests {
             let w = spawn_project_watcher(root.clone(), || {}).expect("watcher 起不来");
             drop(w);
         }
-        std::thread::sleep(std::time::Duration::from_millis(800));   // 收账线程认 sender 落有一拍收敛
-        let after = handles();
-        assert!(after <= base + 8, "20 轮 watcher churn 后句柄爬了 {base} → {after}");
+        // 回收判定＝**收敛**而⛔ 固定一觉：ReadDirectoryChanges 的在飞完成包让柄晚收一拍（负载下
+        // 800ms 睡死＝抖动假红）——轮询到回基线（≤base+8）为止，5s 收不回来才算真漏。
+        let mut after = handles();
+        for _ in 0..25 {
+            if after <= base + 8 { break; }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            after = handles();
+        }
+        assert!(after <= base + 8, "20 轮 watcher churn 后句柄爬了 {base} → {after}（5s 收不回＝真漏）");
         let _ = std::fs::remove_dir_all(&root);
     }
 

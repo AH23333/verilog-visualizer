@@ -187,6 +187,40 @@ pub fn verify_day(root: &Path, raw: &str, day: &str) -> (Vec<Value>, Value) {
             if first_bad.is_none() { first_bad = Some(i); }
             continue;
         }
+        // audit.roll 行（扩展壳日档 500 帽的滚动标记——两壳共写同一颗 .vv 时桌面读得到）＝
+        // **链重起声明**：本身按 prev='' 验；验过＝链从 `chainFrom`（被切段末行 mac）续——
+        // ⛔ 按常规行 prev 续验＝断点连锁全 bad（把扩展壳滚过的档整本念成伪件）。无 chainFrom 的
+        // 旧滚动行＝prev 落该行 mac（旧行为，断点照实）。与扩展壳 verifyDayText 的 audit.roll 支逐字同判。
+        if v.get("ref").and_then(|r| r.as_str()) == Some("audit.roll") {
+            let Some(roll_mac) = v.get("mac").and_then(|m| m.as_str()).map(|s| s.to_string()) else {
+                if strict {
+                    bad += 1;
+                    if first_bad.is_none() { first_bad = Some(i); }
+                } else {
+                    legacy += 1;
+                    served.push(v);
+                }
+                continue;
+            };
+            let Some(k) = key else {
+                legacy += 1;
+                served.push(v);
+                continue;
+            };
+            if let Some(o) = v.as_object_mut() {
+                o.remove("mac");
+            }
+            let expect = sign_line(k, "", &v);
+            if expect == roll_mac {
+                verified += 1;
+                prev = v.get("chainFrom").and_then(|c| c.as_str()).map(|s| s.to_string()).unwrap_or_else(|| roll_mac.clone());
+                served.push(v);
+            } else {
+                bad += 1;
+                if first_bad.is_none() { first_bad = Some(i); }
+            }
+            continue;
+        }
         let Some(mac) = v.get("mac").and_then(|m| m.as_str()).map(|s| s.to_string()) else {
             // RT-08⑤：封档后无签行＝篡改（⛔ legacy 通道照单收——伪造账后门）；未封＝legacy 照旧
             if strict {
@@ -667,6 +701,48 @@ mod tests {
         // 收尾不归零＝同进程的 selfCheck 臂（verdict 吃 lost>0 那一维）被**别人的**丢账染红
         // （real_pipe 格全量跑红、单跑绿＝调度一歪就炸的实证）。锁内起点归零，锁内终点也归零。
         reset_lost_for_test();
+    }
+
+    /// 移交④读侧（2026-11-08）：audit.roll 行＝链重起声明——本身按 prev='' 验，链从 chainFrom 续。
+    /// 场景＝两壳共写同一颗 .vv：扩展壳日档 500 帽滚过的档，桌面 readAudit 照读⛔ 连锁判 bad。
+    /// 反向自证：摘掉 verify_day 的 audit.roll 特判＝滚动行按常规 prev 续验当场 bad＋后行连锁＝本格红。
+    #[test]
+    fn verify_day_follows_the_roll_markers_chain_from_reset() {
+        let root = std::env::temp_dir().join(format!("vv-roll-{}", trace_id()));
+        fs::create_dir_all(&root).unwrap();
+        let Some(k) = mac_key() else {
+            eprintln!("vv-roll：钥匙缺席的机器跳过签名面");
+            return;
+        };
+        let mk = |tool: &str| json!({
+            "ts": "2026-11-08T01:02:03Z", "traceId": "roll0001", "tool": tool, "ref": tool,
+            "subject": "agent", "channel": "mcp", "verdict": "auto", "ms": 0.1,
+            "argsDigest": "", "configHash": "0000000000000000", "note": ""
+        });
+        let mut signed = |prev: &str, mut line: Value| -> (String, String) {
+            let mac = sign_line(k, prev, &line);
+            line["mac"] = json!(mac);
+            (format!("{line}"), mac)
+        };
+        let day = today();
+        // l1（prev=''）→ l2（prev=mac1）→ 滚动标记（prev='' 签，chainFrom=mac2）→ l3（prev=mac2 续链）
+        let (s1, mac1) = signed("", mk("sys.ping"));
+        let (s2, mac2) = signed(&mac1, mk("sys.listTools"));
+        let roll = { let mut r = json!({ "chainFrom": mac2, "ref": "audit.roll", "ts": "2026-11-08T01:02:04Z" }); let m = sign_line(k, "", &r); r["mac"] = json!(m); format!("{r}") };
+        let (s3, _) = signed(&mac2, mk("sys.readAudit"));
+        let raw = format!("{s1}\n{s2}\n{roll}\n{s3}\n");
+        let (served, integ) = verify_day(&root, &raw, &day);
+        assert_eq!(integ["bad"], json!(0), "滚动行断链全消（chainFrom 续链）: {integ}");
+        assert_eq!(integ["verified"], json!(4), "滚动行本身也算真签（prev='' 验）: {integ}");
+        assert_eq!(served.len(), 4);
+        // 伪造滚动行（mac 编不对）＝单行 bad，链⛔ 被它重置（prev 原地不动＝l3 照过）
+        let badroll = { let mut r = json!({ "chainFrom": "0".repeat(16), "ref": "audit.roll", "ts": "2026-11-08T01:02:04Z" }); r["mac"] = json!("f".repeat(16)); format!("{r}") };
+        let raw2 = format!("{s1}\n{s2}\n{badroll}\n{s3}\n");
+        let (served2, integ2) = verify_day(&root, &raw2, &day);
+        assert_eq!(integ2["bad"], json!(1), "伪造滚动行要现形: {integ2}");
+        assert_eq!(integ2["verified"], json!(3), "伪滚动⛔ 续链（l3 照真链过）: {integ2}");
+        assert_eq!(served2.len(), 3);
+        let _ = fs::remove_dir_all(&root);
     }
 
     /// 异常恢复面④（2026-11-08 崩溃批）：会话开着时工程根被删/改名 ⇒ 落账⛔ 把那颗目录**复活**——

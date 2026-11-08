@@ -4319,12 +4319,17 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
             ensure_with(root_a.clone(), |_| Box::new(fake(true)));
             assert!(wait_pipe(&pipe_a, true), "A 环回起不来");
         }
-        // 退役有一拍收敛（戳醒→认代数→收柄），1s 余量后量。
+        // 退役有一拍收敛（戳醒→认代数→收柄）；句柄判定＝**收敛**而⛔ 固定一觉（负载下睡死＝假红）。
         std::thread::sleep(std::time::Duration::from_secs(1));
         assert!(wait_pipe(&pipe_a, true), "末态＝A 服务");
         assert!(!win_pipe::probe_alive(&pipe_b), "退役根 B 的管名还在听＝旧环没收");
-        let after = handles();
-        assert!(after <= base + 8, "10 来回换根后句柄爬了 {base} → {after}（退役环漏柄）");
+        let mut after = handles();
+        for _ in 0..25 {
+            if after <= base + 8 { break; }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            after = handles();
+        }
+        assert!(after <= base + 8, "10 来回换根后句柄爬了 {base} → {after}（5s 收不回＝退役环真漏）");
         // 清场：认领到关闸根＝摘牌＋A 环退役（桥测试尾声不留活环给同进程别格）。
         std::fs::create_dir_all(root_b.join(".vv")).unwrap();
         std::fs::write(root_b.join(".vv").join("api.json"), r#"{"surfacesGlobal":{"mcp":false}}"#).unwrap();
