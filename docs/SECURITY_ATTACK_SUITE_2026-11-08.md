@@ -52,8 +52,11 @@
 ```powershell
 git worktree add "$env:TEMP\vv-redteam-wt" HEAD
 # 改 worktree 自己的 devUrl 避开 1420（worktree 本地改动，不入库）——写入须 UTF-8 无 BOM＋LF
-$orig = git -C "$env:TEMP\vv-redteam-wt" show HEAD:src-tauri/tauri.conf.json
-[IO.File]::WriteAllText("$env:TEMP\vv-redteam-wt\src-tauri\tauri.conf.json", ($orig -replace 'http://localhost:1420','http://localhost:1461' -replace "`r`n","`n"), (New-Object System.Text.UTF8Encoding($false)))
+# ⚠ git show 出来的是行数组：必须 -join "`n" 再写回（直接 WriteAllText 会并成一行——在案翻过车）
+$orig = (git -C "$env:TEMP\vv-redteam-wt" show HEAD:src-tauri/tauri.conf.json) -join "`n"
+[IO.File]::WriteAllText("$env:TEMP\vv-redteam-wt\src-tauri\tauri.conf.json", ($orig -replace 'http://localhost:1420','http://localhost:1471'), (New-Object System.Text.UTF8Encoding($false)))
+# 窗不可见补丁（低打扰纪律在案：⛔ 全屏/最大化/可见窗——一律 visible:false，worktree 本地改动不入库）
+$t = [IO.File]::ReadAllText("$env:TEMP\vv-redteam-wt\src-tauri\tauri.conf.json"); [IO.File]::WriteAllText("$env:TEMP\vv-redteam-wt\src-tauri\tauri.conf.json", ($t -replace '"dragDropEnabled": false', '"dragDropEnabled": false, "visible": false'), (New-Object System.Text.UTF8Encoding($false)))
 pnpm -C "$env:TEMP\vv-redteam-wt" install --frozen-lockfile
 # C 盘紧张时把 cargo target 挪大容量盘（与跑批侧 VV_TARGET_DIR 同指一颗）
 $env:CARGO_TARGET_DIR = 'D:\vv-redteam-target'
@@ -85,6 +88,11 @@ node tests\redteam\redteam-03-junction-writetextfile-outside.cjs
    两连灭＝通道真坏，**诚实判 INCONCLUSIVE，⛔ 把环境问题记成产品判词**。
 8. **WebView2 profile 逐场唯一**（`vv-redteam-wv2-<pid>-<seq>`）：同进程两阶段开机（RT-16）同 profile 会被
    上阶段子进程锁死（0x800700AA 实证）。
+9. **低打扰纪律（2026-11-08 用户当面两连警告后立）**：
+   - ⛔ 全屏/最大化/任何可见窗：worktree 的 `tauri.conf.json` 必须带 `visible:false` 补丁（§二-B 链第 3 步
+     在案），exe 重建后整场零窗口；测完 teardown 立刻关，⛔ 留窗在桌面。
+   - 一次只跑一颗闸（单实例串行）；**全量 run-all 默认不跑**——只在用户明确要时排低载时段（夜间/离场）跑。
+   - cargo 构建前先杀净在场 exe（os error 5 锁死在案）；跑批占机期间用户在工作＝立刻中止让路。
 
 ## 四、函数级最小修点清单（只出清单不动手——按洞派单）
 
