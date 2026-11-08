@@ -92,7 +92,10 @@ export default function Breadcrumbs({ path, symbols, activeSymbol, onPickSymbol 
       {segs.map((s, i) => {
         const last = i === segs.length - 1;
         return (
-          <span className="vv-crumbs-seg" key={`${i}:${s}`}>
+          // hunt-面包屑 B6（深路径挤压修复）：末段/符号段的 seg 带专属类——CSS 拿它做「目录段先缩、
+          // 文件名与符号段不缩」的优先级（旧形全段同尺＝目录全保、文件名被压成省略号、符号段直接被
+          // overflow 裁掉＝深路径下最重要的两段反而不见）。
+          <span className={'vv-crumbs-seg' + (last ? ' vv-crumbs-seg-leaf' : '')} key={`${i}:${s}`}>
             {i > 0 && <span className="codicon codicon-chevron-right vv-crumbs-sep" aria-hidden="true" />}
             {last
               ? <span className="vv-crumbs-leaf" data-workbench-crumb-leaf>{s}</span>
@@ -110,7 +113,7 @@ export default function Breadcrumbs({ path, symbols, activeSymbol, onPickSymbol 
       {/* B19：符号段（文件叶段之后——VS Code 面包屑的 symbol 段）：当前模块名＋点击快选跳行。
           隐现＝有当前符号才画（⛔ 空段占位——非 Verilog/无模块的格照旧只有路径段）。 */}
       {activeSymbol && symbols && symbols.length > 0 && onPickSymbol && (
-        <span className="vv-crumbs-seg">
+        <span className="vv-crumbs-seg vv-crumbs-seg-symbol">
           <span className="codicon codicon-chevron-right vv-crumbs-sep" aria-hidden="true" />
           <button type="button" className="vv-crumbs-btn vv-crumbs-symbol" data-workbench-crumb-symbol
             title={t('选择符号')}

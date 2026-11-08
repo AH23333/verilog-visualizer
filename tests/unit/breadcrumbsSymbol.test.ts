@@ -24,6 +24,19 @@ describe('B19 ①：当前符号判据', () => {
   it('空清单＝-1（⛔ 编一颗）', () => {
     expect(activeSymbolIndex([], 5)).toBe(-1);
   });
+  it('hunt-面包屑 B14（KNOWN_ISSUES 三-13 记档的现状钉）：判据没有符号结束行概念——光标出了 function 仍归它', () => {
+    // 场景：module A(L1) 内 function f(L2)，endmodule 在 L8，文件尾 L10。
+    // 光标 L5＝已出 f（f 在 L3 endfunction）但还在 A 的直接 body——判据「最后一颗 ≤line」归 f
+    // （照理该归 A）；光标 L10＝endmodule 之后的文件尾空白区——归最后一颗。
+    // 这是**判据的既有粗糙**（OutlineRow 只记声明行、不记 endLine；OutlineView 跟随高亮同调同一颗），
+    // 钉住现状防静默漂移；修＝解析器配 end＋层级归属（移交在案，超「小修」尺度）。
+    const nested = [
+      { name: 'A', line: 1, kind: 'module' as const },
+      { name: 'f', line: 2, kind: 'function' as const },
+    ];
+    expect(activeSymbolIndex(nested, 5), '已出 f 仍归 f（现状——KNOWN_ISSUES 三-13）').toBe(1);
+    expect(activeSymbolIndex(nested, 10), '文件尾空白区归最后一颗（现状同尺）').toBe(1);
+  });
 });
 
 describe('B19 ②：Breadcrumbs 符号段钉', () => {
@@ -45,7 +58,7 @@ describe('B19 ③：SourcePanel 下行与同化钉', () => {
     expect(shell, '清单本格 model 版本键').toContain("outlineRowsMemo(`sym:${pathRef.current}`, m.getVersionId(), m.getValue())");
     expect(shell, '当前符号本格光标').toContain('activeSymbolIndex(rows, pos.lineNumber)');
     expect(shell, '跳行本格直操').toContain('e.revealLineInCenter(line);');
-    expect(shell, '光标拍').toContain('ed.onDidChangeCursorPosition(() => { notifyFocus(); bumpCursor(); })');
+    expect(shell, '光标拍（随源码现状对齐——scheduleViewStateSave 是他线加的保存调度，钉跟上）').toContain('ed.onDidChangeCursorPosition(() => { notifyFocus(); bumpCursor(); scheduleViewStateSave(); })');
     expect(shell, '内容拍').toContain('onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); bumpCursor(); scheduleJournalSync(); scheduleAutoSave(); })');
   });
   it('OutlineView 同化（判据上提一颗⛔ 两份「最后一颗 ≤ line」）', () => {

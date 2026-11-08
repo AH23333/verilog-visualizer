@@ -39,6 +39,25 @@ describe('B6b ②：接线源码钉', () => {
   });
 });
 
+describe('hunt-面包屑 B6（深路径挤压修复）：文件名/符号段不缩、挤压全落目录段', () => {
+  const bc = readFile('src/app/Breadcrumbs.tsx');
+  const css = readFile('src/app/ide.css');
+  it('①JSX 收缩锚：末段 seg 带 vv-crumbs-seg-leaf、符号 seg 带 vv-crumbs-seg-symbol', () => {
+    expect(bc, '末段 seg 收缩锚（CSS 直选免 :has）').toContain("'vv-crumbs-seg' + (last ? ' vv-crumbs-seg-leaf' : '')");
+    expect(bc, '符号 seg 收缩锚').toContain('vv-crumbs-seg vv-crumbs-seg-symbol');
+    expect(bc, '符号钮族类（max-width 240 覆盖锚）').toContain('vv-crumbs-btn vv-crumbs-symbol');
+  });
+  it('②CSS 优先级：文件名/符号段 flex:0 0 auto 不缩＝挤压全落目录段', () => {
+    expect(css, '不缩锚（leaf＋symbol）').toContain('.vv-crumbs-seg-leaf, .vv-crumbs-seg-symbol { flex: 0 0 auto; }');
+    expect(css, '目录段 seg 可缩（min-width:0 是 flex 收缩的前提）').toContain('.vv-crumbs-seg { display: inline-flex; align-items: center; min-width: 0; flex: 0 1 auto; }');
+  });
+  it('③CSS 单段占地帽＋省略：目录段 160/符号段 240/文件名 320（越深各段越懂事）', () => {
+    expect(css, '目录段按钮省略链（max-width 160＋ellipsis＋min-width:0——button 默认 min-content 不缩的病源就是它）').toContain('min-width: 0; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;');
+    expect(css, '符号段宽限 240（后定义覆盖 .vv-crumbs-btn 的 160）').toContain('.vv-crumbs-symbol { max-width: 240px; }');
+    expect(css, '文件名帽 320＋省略').toContain('.vv-crumbs-leaf { color: var(--ide-chrome-fg); padding: 1px 3px; overflow: hidden; text-overflow: ellipsis; max-width: 320px; white-space: nowrap; }');
+  });
+});
+
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 function readFile(p: string): string {
