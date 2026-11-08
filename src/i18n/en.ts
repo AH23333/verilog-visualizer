@@ -1334,6 +1334,11 @@ export const EN: Record<string, string> = {
   '取消编译（立即停止，没有半份产物）': 'Cancel compile (stops immediately, no partial artifacts)',
   '已取消编译——综合已立即停止（worker 已终止，没有半份产物）。': 'Compile cancelled — synthesis stopped immediately (worker terminated, no partial artifacts).',
 
+  // ===== hunt-命令面板 C3：渲染帽截断的诚实注 =====
+  '清单很长——{label}只显示前 {shown} 颗（共 {total}）': 'Long list — {label}showing first {shown} (of {total})',
+  '清单很长——只显示前 {shown} 颗（共 {total}）': 'Long list — showing first {shown} (of {total})',
+  '清单很长——各类只显示前 {cap} 颗（{detail}）': 'Long list — showing first {cap} per section ({detail})',
+
   // ===== UI 拉齐批 B23：输出面板查找 =====
   '在输出中查找': 'Find in output',
   '无结果': 'No results',

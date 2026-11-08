@@ -12,13 +12,17 @@
  * 批次②改判（过滤/排序从 cmdk 缺省收回自家）：cmdk 缺省 filter 是子串打分、且每拍对**全部挂载项**
  * 重扫——与自家 fuzzyScore/MRU 无涉，大清单还⛔ 全量塞 DOM。现在：`shouldFilter={false}`＋受控
  * Input＋防抖（QUICKOPEN_DEBOUNCE_MS）＋`rankQuickOpenItems`（模糊+MRU+渲染预算 300）——
- * 每敲一键只重排已缓存清单的分数（⛔ 全量重扫 DOM/⛔ 重走树），挂载恒 ≤ 预算帽。
+ * 每敲一键只重排已缓存清单的分数（⛔ 全量重扫 DOM/⛔ 重走树）。
+ * ⚠ 渲染预算的实话（hunt-命令面板 C2 修正）：单一路挂载 ≤300；**unified 混排路是文件/命令/符号
+ * 三类各 ≤300 后拼接（≤3×帽）**——旧注释「挂载恒 ≤ 预算帽」在混排路是假话。截断的诚实
+ * （C3）：渲染帽裁掉的部分在列表脚报「只显示前 N（共 M）」（truncationNote——走树帽报了、
+ * 渲染帽同尺报，⛔ 静默裁掉冒充没有更多）。
  * isChecked 上脸（勾态＝codicon-check，TitleBar 菜单同款手法——⛔ toggle 命令在面板里哑装不知道）。
  */
 import { Command } from 'cmdk';
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
-import { QUICKOPEN_DEBOUNCE_MS, QUICKOPEN_RENDER_CAP, rankQuickOpenItems, parseLineQuery, parseSymbolQuery, parseWorkspaceSymbolQuery, parseCommandQuery } from './quickOpen';
+import { QUICKOPEN_DEBOUNCE_MS, QUICKOPEN_RENDER_CAP, rankQuickOpenItemsDetailed, parseLineQuery, parseSymbolQuery, parseWorkspaceSymbolQuery, parseCommandQuery } from './quickOpen';
 // B39：「:行号」手势的两条落锤链（跳行＝B1 台账臂；文件落行＝壳经 prop 下行——⛔ 面板自己开格）。
 import { revealInFocus, currentFocusDocument } from './workbenchFocus';
 // B53：「@符号」手势的清单源（版本键 memo——⛔ 面板里再写正则）。
@@ -54,6 +58,23 @@ export function groupPaletteItems(items: PaletteItem[]): Array<{ name: string; i
   return groups;
 }
 
+/** 渲染帽截断的诚实注（hunt-命令面板 C3——自家「⛔ 把没盘完演成没有更多」纪律：走树帽报了、
+ *  渲染帽同尺报；R421 同款「从组件体提出成模块级纯函数」）。sections＝当前展示路各类的
+ *  {label, shown, total}；任一 total>shown 才组句（label 空串＝不带标签的单段路），否则 null。
+ *  多段组句里的「前 {cap}」用渲染帽常量本身（各段帽相同——截断段的 shown 恒等于帽）。 */
+export function truncationNote(sections: Array<{ label: string; shown: number; total: number }>): string | null {
+  const cut = sections.filter((s) => s.total > s.shown);
+  if (cut.length === 0) return null;
+  if (cut.length === 1) {
+    const s = cut[0]!;
+    return s.label
+      ? t('清单很长——{label}只显示前 {shown} 颗（共 {total}）', { label: s.label, shown: s.shown, total: s.total })
+      : t('清单很长——只显示前 {shown} 颗（共 {total}）', { shown: s.shown, total: s.total });
+  }
+  const detail = cut.map((s) => `${s.label}共 ${s.total}`).join('、');
+  return t('清单很长——各类只显示前 {cap} 颗（{detail}）', { cap: QUICKOPEN_RENDER_CAP, detail });
+}
+
 export default function CommandPalette(props: {
   open: boolean;
   mode: PaletteMode;
@@ -78,10 +99,15 @@ export default function CommandPalette(props: {
     return () => clearTimeout(h);
   }, [query, props.open]);
   const items = props.mode === 'files' ? props.files : props.commands;
-  const ranked = rankQuickOpenItems(items, settled, QUICKOPEN_RENDER_CAP);
+  const rankedD = rankQuickOpenItemsDetailed(items, settled, QUICKOPEN_RENDER_CAP);
+  const ranked = rankedD.items;
   // B39：「:行号」手势（VS Code Ctrl+P 的 Go to Line 面——files 模专属；判定算子住 quickOpen.ts）。
   //  ':42'＝当前文件跳行（合成单项）；'名:42'＝文件快开落行（模糊吃名段，落锤走 prop 臂带行号）。
   const lineQuery = props.mode === 'files' ? parseLineQuery(settled) : null;
+  // C3：fileLine 分支的截断真数（合成单颗路〔line〕没有清单可截——只有 fileLine 要报）
+  const lineRankD = lineQuery && lineQuery.kind === 'fileLine'
+    ? rankQuickOpenItemsDetailed(props.files, lineQuery.query, QUICKOPEN_RENDER_CAP)
+    : null;
   const lineItems: PaletteItem[] | null = !lineQuery ? null
     : lineQuery.kind === 'line'
       ? [{
@@ -97,8 +123,8 @@ export default function CommandPalette(props: {
             }
           },
         }]
-      : props.onOpenFileLine
-        ? rankQuickOpenItems(props.files, lineQuery.query, QUICKOPEN_RENDER_CAP).map((it) => ({
+      : props.onOpenFileLine && lineRankD
+        ? lineRankD.items.map((it) => ({
             ...it,
             title: `${it.title}:${lineQuery.line}`,   // 脸上说破落点（⛔ 静默落行用户没数）
             run: () => { props.onOpenFileLine!(it.title, lineQuery.line, lineQuery.column); },
@@ -108,9 +134,9 @@ export default function CommandPalette(props: {
   //  与 ':行号' 首字符互斥）。清单源＝当前格大纲（版本键 memo——⛔ 面板里再写解析）；
   //  无活动格/非 Verilog＝空清单吃诚实空脸（⛔ 摆假项）。行号挂 title 尾巴＝落点说破（B39 同款）。
   const symbolQuery = props.mode === 'files' ? parseSymbolQuery(settled) : null;
-  const symbolItems: PaletteItem[] | null = !symbolQuery ? null : (() => {
+  const symbolRankD = symbolQuery ? (() => {
     const doc = currentFocusDocument();
-    if (!doc) return [];
+    if (!doc) return { items: [] as PaletteItem[], total: 0 };
     const rows = outlineRowsMemo(doc.path, doc.version, doc.text);
     const all: PaletteItem[] = rows.map((s) => ({
       id: `goto-symbol:${s.line}:${s.name}`,
@@ -123,8 +149,9 @@ export default function CommandPalette(props: {
         }
       },
     }));
-    return rankQuickOpenItems(all, symbolQuery.query, QUICKOPEN_RENDER_CAP);
-  })();
+    return rankQuickOpenItemsDetailed(all, symbolQuery.query, QUICKOPEN_RENDER_CAP);
+  })() : null;
+  const symbolItems: PaletteItem[] | null = !symbolQuery ? null : symbolRankD!.items;
   // B54：「#工程符号」手势（VS Code Ctrl+P 的 Go to Symbol in Workspace 面＝Ctrl+T 同族）。
   //  索引异步——手势激活才拉臂（⛔ 面板一挂就全量扫盘）；拉取中摆**状态行**（⛔ 空脸谎称
   //  「没有匹配」〔B23 诚实纪律同族〕）；落锤＝onOpenFileLine 臂（recordMru＋jumpToHit 同一条链）。
@@ -138,41 +165,65 @@ export default function CommandPalette(props: {
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- wsActive 是手势开关真源（query 字变⛔ 重拉索引）
   }, [wsActive]);
-  const wsItems: PaletteItem[] | null = !wsQuery ? null
+  const wsRankD = !wsQuery ? null
     : !wsActive ? null   // 臂缺席＝手势关闭（退回常轨——B39 prop 缺席同款纪律）
     : wsIdx === null
-      ? [{ id: 'goto-wsymbol:loading', group: t('工程符号'), title: t('正在盘点工程符号…'), run: () => { /* 状态行——⛔ 假动作 */ } }]
-      : rankQuickOpenItems(wsIdx.map((s): PaletteItem => ({
+      ? null
+      : rankQuickOpenItemsDetailed(wsIdx.map((s): PaletteItem => ({
           id: `goto-wsymbol:${s.path}:${s.line}:${s.name}`,
           group: t('工程符号'),
           title: `${s.name} — ${s.path}:${s.line}`,   // 名＋出处＝多份同名自己分得清（B34 同款说破）
           run: () => { props.onOpenFileLine!(s.path, s.line); },
         })), wsQuery.query, QUICKOPEN_RENDER_CAP);
+  const wsItems: PaletteItem[] | null = !wsQuery ? null
+    : !wsActive ? null
+    : wsIdx === null
+      ? [{ id: 'goto-wsymbol:loading', group: t('工程符号'), title: t('正在盘点工程符号…'), run: () => { /* 状态行——⛔ 假动作 */ } }]
+      : wsRankD!.items;
   // B78：「>命令」手势（files 模专属——与 commands 模同一数据源〔props.commands〕；
   //  '>' 光杆＝全列命令 MRU 序〔「最近使用的命令排前面」的落点〕）。首字符与 '@'/'#'/':' 互斥。
   const cmdQuery = props.mode === 'files' ? parseCommandQuery(settled) : null;
-  const cmdItems: PaletteItem[] | null = !cmdQuery ? null
-    : rankQuickOpenItems(props.commands, cmdQuery.query, QUICKOPEN_RENDER_CAP);
+  const cmdRankD = !cmdQuery ? null : rankQuickOpenItemsDetailed(props.commands, cmdQuery.query, QUICKOPEN_RENDER_CAP);
+  const cmdItems: PaletteItem[] | null = !cmdQuery ? null : cmdRankD!.items;
   // B78：默认三类混排（父会话第四件——文件/命令/当前文件符号**分组**显示；组序＝文件→命令→符号，
   //  各类自吃 rankQuickOpenItems〔模糊+MRU 同池〕）。符号＝当前文件大纲（版本键 memo——cheap 真源；
   //  工程符号走 '#' 手势，不混在这里〔索引是异步活，默认路不开枪〕）。
+  const unifiedFileD = props.mode === 'commands' ? null : rankQuickOpenItemsDetailed(props.files, settled, QUICKOPEN_RENDER_CAP);
+  const unifiedCmdD = props.mode === 'commands' ? null : rankQuickOpenItemsDetailed(props.commands, settled, QUICKOPEN_RENDER_CAP);
+  const unifiedSymbolD = props.mode === 'commands' ? null : (() => {
+    const doc = currentFocusDocument();
+    if (!doc) return { items: [] as PaletteItem[], total: 0 };
+    const rows = outlineRowsMemo(doc.path, doc.version, doc.text);
+    const all: PaletteItem[] = rows.map((s) => ({
+      id: `goto-symbol:${s.line}:${s.name}`,
+      group: t('当前文件符号'),
+      title: `${s.name}:${s.line}`,
+      run: () => { if (!revealInFocus(s.line)) showNotice(t('没有可跳转的活动源码格。'), { severity: 'warn' }); },
+    }));
+    return rankQuickOpenItemsDetailed(all, settled, QUICKOPEN_RENDER_CAP);
+  })();
   const unified: PaletteItem[] = props.mode === 'commands' ? ranked : [
-    ...rankQuickOpenItems(props.files, settled, QUICKOPEN_RENDER_CAP),
-    ...rankQuickOpenItems(props.commands, settled, QUICKOPEN_RENDER_CAP),
-    ...(() => {
-      const doc = currentFocusDocument();
-      if (!doc) return [] as PaletteItem[];
-      const rows = outlineRowsMemo(doc.path, doc.version, doc.text);
-      const all: PaletteItem[] = rows.map((s) => ({
-        id: `goto-symbol:${s.line}:${s.name}`,
-        group: t('当前文件符号'),
-        title: `${s.name}:${s.line}`,
-        run: () => { if (!revealInFocus(s.line)) showNotice(t('没有可跳转的活动源码格。'), { severity: 'warn' }); },
-      }));
-      return rankQuickOpenItems(all, settled, QUICKOPEN_RENDER_CAP);
-    })(),
+    ...unifiedFileD!.items,
+    ...unifiedCmdD!.items,
+    ...unifiedSymbolD!.items,
   ];
   const groups = groupPaletteItems(wsItems ?? symbolItems ?? lineItems ?? cmdItems ?? unified);
+  // C3：当前展示路的截断真数 → 诚实注（与 groups 同一颗 ?? 链选路——⛔ 两张嘴）。
+  const truncNote = wsItems
+    ? truncationNote(wsIdx === null ? [] : [{ label: t('工程符号'), shown: wsItems.length, total: wsRankD!.total }])
+    : symbolItems
+      ? truncationNote([{ label: t('当前文件符号'), shown: symbolItems.length, total: symbolRankD!.total }])
+      : lineItems
+        ? truncationNote(lineQuery && lineQuery.kind === 'fileLine' && lineRankD ? [{ label: t('文件'), shown: lineItems.length, total: lineRankD.total }] : [])
+        : cmdItems
+          ? truncationNote([{ label: t('命令'), shown: cmdItems.length, total: cmdRankD!.total }])
+          : props.mode === 'commands'
+            ? truncationNote([{ label: '', shown: ranked.length, total: rankedD.total }])
+            : truncationNote([
+                { label: t('文件'), shown: unifiedFileD!.items.length, total: unifiedFileD!.total },
+                { label: t('命令'), shown: unifiedCmdD!.items.length, total: unifiedCmdD!.total },
+                { label: t('当前文件符号'), shown: unifiedSymbolD!.items.length, total: unifiedSymbolD!.total },
+              ]);
   return (
     <Command.Dialog
       open={props.open}
@@ -206,6 +257,8 @@ export default function CommandPalette(props: {
           </Command.Group>
         ))}
       </Command.List>
+      {/* C3：渲染帽截断注（自家「⛔ 静默截断冒充完整」纪律——与走树帽 notice 同尺两行各报各的） */}
+      {truncNote && <div className="vv-palette-notice" data-workbench-palette-truncated>{truncNote}</div>}
       {props.notice && <div className="vv-palette-notice" data-workbench-quickopen-notice>{props.notice}</div>}
     </Command.Dialog>
   );

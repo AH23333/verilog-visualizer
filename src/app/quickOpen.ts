@@ -130,8 +130,12 @@ export function touchMruList(list: readonly string[], id: string, cap: number = 
   return [id, ...list.filter((x) => x !== id)].slice(0, cap);
 }
 
-/** MRU 加分（名次 0 → +3，逐名次减到 1；名次 3 外＝0）——温和抬手：帽 3 小于一次「连续命中」的
- *  加权（+3），⛔ 让「最近开过」掀翻真匹配；同分时它说了算（MRU 的正用武之地）。 */
+/** MRU 加分（名次 0 → +3，逐名次减到 1；名次 3 外＝0）——温和抬手：**帽 3 恰好等于**一次「连续
+ *  命中」的加权（+3，quickInputService.fuzzyScan L93）——设计语义照实说：**匹配质量相当（分差 <4）
+ *  时最近用过的赢**（同分时它说了算，这是 MRU 的正用武之地）；分差 ≥4（一次连续+基础分）才掀不翻。
+ *  ⚠ 旧注释「帽 3 小于一次连续命中加权」是假话（3＝3，不是小于）——中文场域没有词首分隔符
+ *  （词首加权只认 `[\s_\-.(/]`），中文命令互比时分差天然更小，MRU 掀翻面比英文大：量纲取舍在案
+ *  （KNOWN_ISSUES 三-小瑕疵），帽降到 2 与否留裁决。 */
 export function mruWeight(id: string, list: readonly string[]): number {
   const rank = list.indexOf(id);
   return rank < 0 ? 0 : Math.max(0, 3 - rank);
@@ -142,20 +146,33 @@ export function mruWeight(id: string, list: readonly string[]): number {
 /** rank 吃的最小形状（PaletteItem 结构兼容；weight 由调用方按 MRU 预烘）。 */
 export interface Rankable { group: string; title: string; weight?: number }
 
+/** rank 的完整回包（hunt-命令面板 C3）：total＝截断前的真颗数——渲染帽裁掉多少才有得说
+ *  （「⛔ 把没盘完演成没有更多」同尺：走树帽报了、渲染帽同尺报）。 */
+export interface RankedResult<T> { items: T[]; total: number }
+
 /**
- * 查询 → 有序前 N：空查询＝MRU 序（weight 降序、同值保原序）；非空＝fuzzyScore(`${group} ${title}`)
- * ＋weight 降序、同分保原序（稳定裁量——⛔ 每拍顺序抖）。N＝QUICKOPEN_RENDER_CAP（DOM 预算）。
+ * 查询 → 有序前 N＋截断前真数：空查询＝MRU 序（weight 降序、同值保原序）；非空＝fuzzyScore
+ * (`${group} ${title}`)＋weight 降序、同分保原序（稳定裁量——⛔ 每拍顺序抖）。N＝QUICKOPEN_RENDER_CAP
+ * （DOM 预算）；total＝未裁时的颗数（空查询＝全量、非空＝命中颗数）。
  */
-export function rankQuickOpenItems<T extends Rankable>(items: readonly T[], query: string, limit: number = QUICKOPEN_RENDER_CAP): T[] {
+export function rankQuickOpenItemsDetailed<T extends Rankable>(items: readonly T[], query: string, limit: number = QUICKOPEN_RENDER_CAP): RankedResult<T> {
   const q = query.trim();
-  if (!q) return [...items].sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0)).slice(0, limit);
+  if (!q) {
+    const all = [...items].sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0));
+    return { items: all.slice(0, limit), total: all.length };
+  }
   const scored: Array<{ it: T; i: number; s: number }> = [];
   for (let i = 0; i < items.length; i++) {
     const s = fuzzyScore(`${items[i].group} ${items[i].title}`, q);
     if (s >= 0) scored.push({ it: items[i], i, s: s + (items[i].weight ?? 0) });
   }
   scored.sort((a, b) => (b.s - a.s) || (a.i - b.i));
-  return scored.slice(0, limit).map((x) => x.it);
+  return { items: scored.slice(0, limit).map((x) => x.it), total: scored.length };
+}
+
+/** 旧签名兼容面（只取 items——total 没人要的调用点照旧）。 */
+export function rankQuickOpenItems<T extends Rankable>(items: readonly T[], query: string, limit: number = QUICKOPEN_RENDER_CAP): T[] {
+  return rankQuickOpenItemsDetailed(items, query, limit).items;
 }
 
 // ── B39：「:行号」手势（VS Code Ctrl+P 的 Go to Line 面）──────────────────────────────

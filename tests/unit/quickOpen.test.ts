@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
-  walkQuickOpenFiles, parseMru, touchMruList, mruWeight, rankQuickOpenItems,
+  walkQuickOpenFiles, parseMru, touchMruList, mruWeight, rankQuickOpenItems, rankQuickOpenItemsDetailed,
   QUICKOPEN_MRU_CAP, QUICKOPEN_RENDER_CAP,
   type QuickOpenChildren,
 } from '../../src/app/quickOpen';
@@ -178,5 +178,47 @@ describe('rankQuickOpenItems：模糊＋MRU＋渲染预算', () => {
     const many = Array.from({ length: QUICKOPEN_RENDER_CAP + 50 }, (_, i) => ({ group: '文件', title: `f${i}` }));
     expect(rankQuickOpenItems(many, '')).toHaveLength(QUICKOPEN_RENDER_CAP);
     expect(rankQuickOpenItems(many, 'f')).toHaveLength(QUICKOPEN_RENDER_CAP);
+  });
+});
+
+describe('rankQuickOpenItemsDetailed（hunt-命令面板 C3：total＝截断前真数——渲染帽裁掉多少才有得说）', () => {
+  const pool = Array.from({ length: QUICKOPEN_RENDER_CAP + 50 }, (_, i) => ({ group: '文件', title: `f${i}` }));
+
+  it('⑰空查询：total＝全量（未裁的 MRU 序全清单），items＝前 N', () => {
+    const r = rankQuickOpenItemsDetailed(pool, '');
+    expect(r.items).toHaveLength(QUICKOPEN_RENDER_CAP);
+    expect(r.total).toBe(pool.length);
+    expect(rankQuickOpenItemsDetailed(pool, '   ').total).toBe(pool.length);   // 全空格同空查询
+  });
+  it('⑱非空查询：total＝命中颗数（⛔ 截后数——截断注拿它组「共 M」）', () => {
+    const r = rankQuickOpenItemsDetailed(pool, 'f1');
+    expect(r.total).toBeGreaterThan(0);
+    expect(r.items.length).toBeLessThanOrEqual(QUICKOPEN_RENDER_CAP);
+    // total 与「未截的完整有序清单」同长——切到 total 长度即全量
+    expect(rankQuickOpenItemsDetailed(pool, 'f1', r.total).items).toHaveLength(r.total);
+  });
+  it('⑲兼容面：rankQuickOpenItems ≡ Detailed.items（旧调用点逐字同款）', () => {
+    const q = 'f2';
+    expect(rankQuickOpenItems(pool, q)).toEqual(rankQuickOpenItemsDetailed(pool, q).items);
+    expect(rankQuickOpenItems(pool, '')).toEqual(rankQuickOpenItemsDetailed(pool, '').items);
+  });
+  it('⑳MRU 量纲实证（hunt C1 注释修正的凭据）：帽 3 ＝ 一次连续命中的加权——分差 <4 时最近用过的**真**赢', () => {
+    // 真数验算（打分核＝fuzzyScan：基础+1/连续+3/词首+2/大小写完全一致+1——全小写 query 每字符自带 +1）：
+    // A '文件 zab' ← query 'ab'：a(at 4 非词首) 1+1=2、b(at 5 连续) 1+3+1=5 → fuzzy=7
+    // B '文件 aXXb' ← query 'ab'：a(at 3 空格后词首) 1+2+1=4、b(at 6 非连续) 1+1=2 → fuzzy=6，MRU rank0 加 3＝9
+    // 7 < 9：「质量相当（差 <4）」时 MRU 掀翻——旧注释「帽 3 小于连续命中加权（+3）⛔ 掀翻」是假话
+    // （3＝3 相等）。本钉钉的是**现状行为**（设计取舍在案〔KNOWN_ISSUES 三-小瑕疵〕，帽降 2 留裁决）。
+    const A = { group: '文件', title: 'zab' };
+    const B = { group: '文件', title: 'aXXb', weight: 3 };
+    const ranked = rankQuickOpenItemsDetailed([A, B], 'ab');
+    expect(ranked.items.map((x) => x.title)).toEqual(['aXXb', 'zab']);
+    // 对照组：B 摘掉 MRU＝fuzzy 6 < A 的 7——掀翻的推力**就是**那 +3（⛔ 冤枉 fuzzy 排序本身）
+    const noMru = rankQuickOpenItemsDetailed([A, { group: '文件', title: 'aXXb' }], 'ab');
+    expect(noMru.items.map((x) => x.title)).toEqual(['zab', 'aXXb']);
+    // 边界：分差 ≥4 才掀不翻——'文件 abc' query 'abc'＝词首 4＋连续 5＋连续 5＝14；
+    // 'aXXbXXc' fuzzy 4+2+2=8＋MRU 3＝11 < 14——真强匹配 MRU 压不动
+    const strong = { group: '文件', title: 'abc' };
+    const weakMru = { group: '文件', title: 'aXXbXXc', weight: 3 };
+    expect(rankQuickOpenItemsDetailed([strong, weakMru], 'abc').items[0]!.title).toBe('abc');
   });
 });

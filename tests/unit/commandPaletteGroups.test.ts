@@ -11,7 +11,7 @@ vi.mock('cmdk', () => ({
   Command: { Dialog: () => null, Input: () => null, List: () => null, Empty: () => null, Group: () => null, Item: () => null },
 }));
 
-import { groupPaletteItems, type PaletteItem } from '../../src/app/CommandPalette';
+import { groupPaletteItems, truncationNote, type PaletteItem } from '../../src/app/CommandPalette';
 
 const item = (id: string, group: string): PaletteItem => ({ id, group, title: `T-${id}`, run: () => {} });
 
@@ -54,5 +54,34 @@ describe('groupPaletteItems：cmdk Group 的聚合前置（VS Code 分组观感�
   it('⑥组名逐字用 item.group（⛔ 翻译/归一——heading 就是命令表里写的那串）', () => {
     const groups = groupPaletteItems([item('a', ' 空白组 '), item('b', 'x.y')]);
     expect(groups.map((g) => g.name)).toEqual([' 空白组 ', 'x.y']);
+  });
+});
+
+describe('truncationNote（hunt-命令面板 C3：渲染帽截断的诚实注——⛔ 静默裁掉冒充没有更多）', () => {
+  const sec = (label: string, shown: number, total: number) => ({ label, shown, total });
+
+  it('⑦全段未截（total≤shown）＝null（没截⛔ 挂注吓人）', () => {
+    expect(truncationNote([sec('文件', 12, 12), sec('命令', 80, 80)])).toBeNull();
+    expect(truncationNote([])).toBeNull();
+    expect(truncationNote([sec('文件', 3, 2)])).toBeNull();   // shown>total（理论不现）也不报
+  });
+  it('⑧单段截＝带 label 组句（shown 与 total 都上句）', () => {
+    const note = truncationNote([sec('文件', 300, 1200)]);
+    expect(note).toContain('文件');
+    expect(note).toContain('300');
+    expect(note).toContain('1200');
+  });
+  it('⑨单段空 label＝不带标签组句（commands 模那颗）', () => {
+    const note = truncationNote([sec('', 300, 500)]);
+    expect(note).toContain('300');
+    expect(note).toContain('500');
+    expect(note).not.toContain('undefined');
+  });
+  it('⑩多段截＝「各类前 cap＋明细拼接」一句（只报截了的段；未截段不进明细）', () => {
+    const note = truncationNote([sec('文件', 300, 1200), sec('命令', 80, 80), sec('当前文件符号', 300, 400)]);
+    expect(note).toContain('文件');
+    expect(note).toContain('1200');
+    expect(note).toContain('400');
+    expect(note).not.toContain('80');   // 未截的命令段不进句
   });
 });
