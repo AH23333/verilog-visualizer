@@ -1430,9 +1430,11 @@ function WelcomePanel() {
 function CanvasPanel(props: IDockviewPanelProps) {
   const src = (props.params as { src?: string | null } | undefined)?.src ?? null;
   setSrcOverride(src);
+  // paneActive＝Ctrl+F 部件搜索的分流信号（isCanvasFindKey——⛔ 全窗口拦：本格不在活动时焦点在
+  //  树/别格按 Ctrl+F 也弹部件搜索＝抢别格的枪；⇔ SourcePanel 的 isActive 同款房规）。
   return (
     <div className="ide-panel-host" data-workbench-panel-canvas>
-      <CanvasApp key={src ?? ''} />
+      <CanvasApp key={src ?? ''} paneActive={!!props.api.isActive} />
     </div>
   );
 }

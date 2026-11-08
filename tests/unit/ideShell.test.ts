@@ -302,8 +302,10 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     // R387 改判：两节→**三节**（'u'＝资源管理器全量懒树、缺省展开＝仿装扩展后缺省视图）——
     // secOpen 四键（B6a 起加 'ol' 大纲节），其余判据（节头 toggle/chevron 形）不随形变。
     // 4-① 改判：三节同吃 UnifiedTree 懒加载实例（旧 renderSection＋buildExplorerTree 平铺帽族退役）——
-    // 节开合 state（四节各自：R387 三节 u/src/doc，B6a 起 +ol）与折叠全部钮的判据不随形变。
-    expect(shell, '节开合 state（四节各自——R387 三节 u/src/doc，B6a 起 +ol）').toContain('const [secOpen, setSecOpen] = useState({ u: true, src: true, doc: true, ol: true });');
+    // 节开合 state（四节各自：R387 三节 u/src/doc，B6a 起 +ol；B82〔56f748a〕起初值改记忆回放——
+    //  钉随改判：函数形初值＋readChromeMemory 在引）与折叠全部钮的判据不随形变。
+    expect(shell, '节开合 state（四节各自——R387 三节 u/src/doc，B6a 起 +ol）').toContain('const [secOpen, setSecOpen] = useState(() => {');
+    expect(shell, '节开合初值＝记忆回放（B82——⛔ 回潮成硬编码全真）').toContain('readChromeMemory().secOpen');
     expect(shell, '三节同吃 UnifiedTree（懒加载同一颗——①全量②编译域过滤③.djs 过滤）').toContain('<UnifiedTree');
     expect(shell, '②编译源码过滤实例（isVerilogPath——域界主人 ⛔ 第二把尺）').toContain('fileFilter={isVerilogPath} sectionName={t(\'编译源码\')} sectionId="src"');
     expect(shell, '③沙盒文档过滤实例').toContain('fileFilter={(rel) => /\\.djs$/i.test(rel)} sectionName={t(\'沙盒文档\')} sectionId="doc"');

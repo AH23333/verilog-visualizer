@@ -33,6 +33,21 @@ export const partSearchRegistry = {
   get() { return current as PartSearchSource | null; },
 };
 
+/** Ctrl+F 分流的按键判定（用户裁决在档：画布聚焦＝部件搜索；编辑器聚焦＝Monaco 自己吃〔它 stop
+ *  propagation 拦在编辑器层〕；其余焦点〔树/面板/状态栏〕＝谁都不吃）。
+ *  `paneActive`＝桌面工作台的活动格信号（dockview `api.isActive`）：false＝本格不在活动——⛔ 全窗口拦
+ *  （旧形 window 级监听无域：焦点在资源管理器/别格按 Ctrl+F 也弹部件搜索＝抢别格的枪）；
+ *  undefined＝扩展壳 webview 单文档（窗内只有画布＝旧行为照旧）。判定件纯逻辑——⛔ 在组件里再写 if。 */
+export function isCanvasFindKey(
+  e: { key: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; targetTag: string | null },
+  paneActive: boolean | undefined,
+): boolean {
+  if (paneActive === false) return false;
+  if (e.targetTag && (e.targetTag === 'INPUT' || e.targetTag === 'TEXTAREA' || e.targetTag === 'SELECT')) return false;
+  if (e.shiftKey) return false;   // Ctrl+Shift+F＝全局搜索的枪（全局 keydown 不 stopPropagation＝双触发弹两层）
+  return (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f';
+}
+
 /** 把 paper 非走线 cell 转成 PartHit，并只保留命中查询的（空查询返回全部，截前 100） */
 export function collectPartHits(cells: any[], query: string): PartHit[] {
   const t = query.trim().toLowerCase();

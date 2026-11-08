@@ -37,11 +37,11 @@ import { collectToFiles, stripBoundInlineJson, setBindingPolicy } from '../lib/g
 import { collectLegacyItems, markLegacyMigrated, dismissLegacyMigration } from './legacyMigration';
 import { useVscodeTheme } from '../hooks/useVscodeTheme';
 import PartSearchDialog from '../components/PartSearchDialog';
-import { partSearchRegistry } from '../lib/partSearch';
+import { partSearchRegistry, isCanvasFindKey } from '../lib/partSearch';
 
 const DEFAULT_SPEED_MS = 10;
 
-export default function CanvasApp() {
+export default function CanvasApp({ paneActive }: { paneActive?: boolean } = {}) {
   const theme = useVscodeTheme();
   const canvasRef = useRef<CanvasHandle>(null);
   const canvasContainerRef = useRef<HTMLDivElement>(null);
@@ -77,17 +77,19 @@ export default function CanvasApp() {
   }, [previewSub]);
 
   // ---- Ctrl+F 部件搜索：挂载点随旧 React 壳退役过一次（源仍由 Canvas 注册在 partSearchRegistry，
-  // 只是没人再开过这颗弹窗——r135-part-search-gate 的 [c1] 就是钉这一格的）。----
+  // 只是没人再开过这颗弹窗——r135-part-search-gate 的 [c1] 就是钉这一格的）。
+  //  分流判定＝isCanvasFindKey（partSearch.ts 主人——用户裁决在档：画布聚焦＝部件搜索；编辑器聚焦＝
+  //  Monaco 自己吃〔stop propagation〕；paneActive=false＝本格不在活动 ⛔ 全窗口拦抢别格的枪）。----
   const [partSearchOpen, setPartSearchOpen] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); setPartSearchOpen(true); }
+      if (!isCanvasFindKey({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, targetTag: t?.tagName ?? null }, paneActive)) return;
+      e.preventDefault(); setPartSearchOpen(true);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [paneActive]);
 
   const viewJson = useMemo(() => buildViewJson(circuitJson, viewPath), [circuitJson, viewPath]);  // 新编译（circuitJson 换代）→ 回到顶层模块
   useEffect(() => { setViewPath([]); }, [circuitJson]);
