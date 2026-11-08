@@ -1393,8 +1393,9 @@ fn parse_uri_arg(raw: &str) -> String {
  * §2.3 第二梯队·权限对齐批：工程外三档（ask/auto/full）的桌面**统一消费**。
  * 正本＝扩展壳 `toolRegistry.ts:339-425`（disasterDirOf／outsidePermNow／argUriScopeOf／assertNotDisaster／
  * argUriScoped）＋ executeTool 的 outsideProject 统一臂（审计 note「工程外：{path}」＋全窗 info 提示）。
- * 这颗文件是镜像而⛔ 第二份决定：档位读法（旧布尔 true→full／脏值→ask）、黑名单清单、
- * 三选一拒单文案全部逐字跟那边；消费点＝写面臂各自的第一行（与扩展壳 approvalWhen 钩同位）。
+ * 这颗文件是镜像而⛔ 第二份决定：黑名单清单、三选一拒单文案全部逐字跟那边；档位读法有一处
+ * **故意真差**（RT-36①：旧布尔 true 这边映 auto、⛔ 映 full——旧档静默解开灾难级黑名单的洞，
+ * 扩展线同批焊它那侧）；消费点＝写面臂各自的第一行（与扩展壳 approvalWhen 钩同位）。
  * ───────────────────────────────────────────────────────────────────────────── */
 
 /// 工程外权限档（词表＝扩展壳 `OutsidePerm` 同串小写化）。
@@ -1434,13 +1435,20 @@ fn outside_session_for(root: &Path) -> bool {
 
 /// 判定唯一入口（扩展壳 `outsidePermNow` 镜像）：设置 OR 会话旗，⛔ 各处自拼第二份。
 /// 每枪现读 `raw_vv_setting`（R242/#174 口径：改完设置下一枪就变脸）。
-/// 旧布尔兼容：`true`→full；`false`/未设置/脏值→ask（⛔ 把旧值读成"禁止"）。
+/// 旧布尔兼容（RT-36① 改判，红队第六批穿透）：`true`→**auto**——旧版那颗布尔的语义是
+/// 「工程外放行」，映成 full 会把灾难级黑名单一并静默解开（实证：旧档打用户主目录根本身
+/// ok:true 真建成，OS 权限不再兜底）；映 auto＝放行面不变（非破坏直放、破坏性逐枪警示卡），
+/// 逃生舱收回（黑名单照咬）。`false`/未设置/脏值→ask（⛔ 把旧值读成"禁止"）。
+/// ⚠ 两壳真差在册：扩展壳 `outsidePermNow` 仍 true→full 逐字旧映射——同批归扩展线，⛔ 为对称而对称。
 fn outside_perm_now(root: &Path) -> OutsidePerm {
     let raw = crate::protocol::raw_vv_setting(root, "mcp.allowOutsideProject");
-    if matches!(&raw, Some(Value::Bool(true))) || raw.as_ref().and_then(|v| v.as_str()) == Some("full") {
+    if raw.as_ref().and_then(|v| v.as_str()) == Some("full") {
         return OutsidePerm::Full;
     }
-    if raw.as_ref().and_then(|v| v.as_str()) == Some("auto") || outside_session_for(root) {
+    if matches!(&raw, Some(Value::Bool(true)))
+        || raw.as_ref().and_then(|v| v.as_str()) == Some("auto")
+        || outside_session_for(root)
+    {
         return OutsidePerm::Auto;
     }
     OutsidePerm::Ask

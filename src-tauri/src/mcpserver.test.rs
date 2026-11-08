@@ -1792,7 +1792,8 @@
             match body { Some(b) => std::fs::write(&settings, b).unwrap(), None => { let _ = std::fs::remove_file(&settings); } }
             outside_session_clear_for(&root);
         };
-        // ① 档位读法（outsidePermNow 镜像）：未设置/false/脏值→ask；auto→auto；full 与旧布尔 true→full；会话旗→auto
+        // ① 档位读法（outsidePermNow 镜像）：未设置/false/脏值→ask；auto→auto；full→full；
+        // 旧布尔 true→**auto**（RT-36① 改判：映 full＝灾难级黑名单被旧档静默解开）；会话旗→auto
         set_perm(None);
         assert_eq!(outside_perm_now(&root), OutsidePerm::Ask, "未设置＝ask（缺省每次询问）");
         for (body, want) in [
@@ -1800,7 +1801,7 @@
             (r#"{"verilogViz.mcp.allowOutsideProject": 42}"#, OutsidePerm::Ask),
             (r#"{"verilogViz.mcp.allowOutsideProject": "auto"}"#, OutsidePerm::Auto),
             (r#"{"verilogViz.mcp.allowOutsideProject": "full"}"#, OutsidePerm::Full),
-            (r#"{"verilogViz.mcp.allowOutsideProject": true}"#, OutsidePerm::Full),
+            (r#"{"verilogViz.mcp.allowOutsideProject": true}"#, OutsidePerm::Auto),
             (r#"{"verilogViz":{"mcp":{"allowOutsideProject":"auto"}}}"#, OutsidePerm::Auto),
         ] {
             set_perm(Some(body));
@@ -1847,6 +1848,15 @@
         assert!(!full.approved_by_card && full.outside().len() == 1, "full＝全放只记审计（卡免）");
         let full_disaster = outside_gate(&root, "fs.rename", &json!({ "uri": "D:/", "newName": "q" }), &deny).unwrap();
         assert!(full_disaster.is_some(), "full 档黑名单不拦");
+        // RT-36①（红队第六批穿透）：旧布尔 true＝映 auto ⛔ full——灾难级黑名单照咬（映 full 的岁月
+        // 这枪直放＝打主目录根本身真建成那条链的正脸），普通工程外面按 auto 走（放行面没缩）
+        set_perm(Some(r#"{"verilogViz.mcp.allowOutsideProject": true}"#));
+        let legacy_dis = outside_gate(&root, "fs.rename", &json!({ "uri": "D:/", "newName": "q" }), &deny).unwrap_err();
+        assert!(legacy_dis.starts_with("[API_BAD_ARGS]") && legacy_dis.contains("灾难级目标"),
+            "旧布尔 true 撞灾难级照样当场 BAD_ARGS: {legacy_dis}");
+        let legacy_norm = outside_gate(&root, "fs.createFile", &json!({ "dir": "D:/scratch", "name": "x.v" }), &deny).unwrap().unwrap();
+        assert!(!legacy_norm.approved_by_card && legacy_norm.outside().len() == 1,
+            "旧布尔 true＝auto 的放行面：非破坏直放不弹票: {legacy_norm:?}");
         // ask 档：灾难级⛔ 进弹窗（当场 BAD_ARGS；预置 deny 也轮不到它答）
         set_perm(None);
         let dis = outside_gate(&root, "fs.rename", &json!({ "uri": "D:/", "newName": "q" }), &deny).unwrap_err();
