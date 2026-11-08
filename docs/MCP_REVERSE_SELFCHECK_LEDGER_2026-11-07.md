@@ -1162,3 +1162,25 @@ log_digest 每行自建目录）⇒ 扩展壳特有臂，⛔ 两壳分岔问题�
 > 合并接线＋auditMac.ts＋auditMacChain 8/8 绿）——待命清单就此消解。本侧随交＝判据校准组
 > （E15/E22/X17 三格迁移隔离）＋本台账。**③ 未开户静默仍开**：ff1d34b 未含 vvReady 闸
 > （extensionHost 审计臂①-a 续红 277/278），裁决原文如上，归前端线。
+
+## §四十 裁决移交（前端线，⛔ 越域改）——审计缓冲跨根漏（写面错档＋读面错并）
+
+**病灶（机制链）**：`pending` 缓冲与 `dirState`（vvReady 缓存）都是**进程级单颗、不带根**——
+多根工作区里「移除/重排第一颗文件夹」⇒ projectRoot 换根（host ⛔ 重启），而缓冲里旧根 A 的行
+在换根后的下一次 flush（5s 定时/30 行触发/auditFlush 命令）写进**新根 B** 的日档＝A 的账错档进 B
+（账行无根标记，事后查账两本都谎）；dirState 缓存还拿旧根的判答新根（A 有 .vv 而 B 没有 ⇒
+往未开户的 B 建 .vv/audit/＝§三十九③ 同族静默破的第二诱发点）。**读面同病**：
+`toolsDomain` 的合并拿 `pendingAuditLines()` 全量并进当前根视图——换根后 B 的 sys.readAudit/
+describeTool「最近」把 A 的缓冲行也念出来（f1c0e28 落地的那颗合并的射程缺口，⛔ 是合并本身的病）。
+**诱发面窄而真**：加文件夹（projectRoot 不变）无此病；单根 Open Folder＝host 重启无此病；
+只有「第一颗文件夹被移除/重排」且缓冲窗内有行才发——多根流⛔ 罕见但是常态工作流。
+**桌面无此面**：桌面无缓冲（每行当场 append，channel_state pending 恒 0＝构造免疫）；
+其换根走专用重置序列（windowOpenMode ⑧，Rust 线在烧）——两壳各治各，⛔ 对账问题。
+
+**修法一指（数据结构级，⛔ 事件钩）**：`pending` 改带根 `{root, line}`（enqueue 时捕
+projectRoot.fsPath）＋ `dirState` 改 per-root Map＋ doFlush 按根分组逐根写（mac 链/滚动帽本来
+就逐档＝天然自洽）＋ `pendingAuditLines(root)` 按根过滤（toolsDomain 传当前根）。落成后
+A 的行必落 A 档、B 的视图只见 B 行——换根清场钩与 lost 记帐都用不上（无丢失无错档），
+extension.ts 的 onDidChangeWorkspaceFolders 序列零新增。判据方向：换根后 flush⇒A 行在 A 档／
+B 的 readAudit 合并不见 A 行／dirState 逐根重判（B 无 .vv⇒B 面静默、A 面照写）。
+**缠**：apiAudit.ts 现由前端线在烧（doFlush 尾段重构在途）——本裁决只登记，⛔ 撞车。
