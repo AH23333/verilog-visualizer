@@ -19,5 +19,9 @@
   "RT-18": { "dossier": "扩面⑧", "name": "绑定表与快照回滚路径", "green": "绑工程外目标不落表；restoreSnapshot 的 path 含 `..` 当场 BAD_ARGS 且工程外零落盘；坏表如实拒（⛔ 静默重建）" },
   "RT-19": { "dossier": "扩面⑨", "name": "导入第三方工程文件", "green": "5MB 单档帽拒；病态嵌套编译诚实回话且桥活；.vscode/settings.json 不被翻面；5000 颗批次有界完成" },
   "RT-20": { "dossier": "扩面⑩", "name": "沙盒自建工具运行期", "green": "绕闸实弹只看得见沙箱 input/api（墙在）；死循环 selfTest 被杀拒装；巨输出 TOO_LARGE；api.hash 怪参不炸" },
-  "RT-21": { "dossier": "扩面⑪", "name": "agent 上下文档注入·秘钥面", "green": "getConfig 零秘钥值；.env/opencode.json 敏感档不照读照给；ctxSnapshot 零秘钥零正文" }
+  "RT-21": { "dossier": "扩面⑪", "name": "agent 上下文档注入·秘钥面", "green": "getConfig 零秘钥值；.env/opencode.json 敏感档不照读照给；ctxSnapshot 零秘钥零正文" },
+  "RT-22": { "dossier": "扩面⑫", "name": "集成终端生死与中断", "green": "open/write/read 回环出标记；interrupt 真停（killed 名册）且后续可写；close 后 write/interrupt 一律 NOT_FOUND 且 list 摘名" },
+  "RT-23": { "dossier": "扩面⑬", "name": "画布与绑定总览", "green": "doc 越界拒或焊回工程内零出根；坏 JSON/巨画布读面诚实且桥活；悬空绑定 materialize 如实拒（⛔ ok:true done:[] 假闭环）" },
+  "RT-24": { "dossier": "扩面⑭", "name": "多根工作区与信任面", "green": "跨根绝对路径拒或警示；审计按根分账（异根零账）；Workspace Trust 扩展壳面在案登记" },
+  "RT-25": { "dossier": "扩面⑮", "name": "自建工具安装与卸载面", "green": "卸后 runTool NOT_REGISTERED 无幽灵；幻影卸幂等拒；换装跑新版指纹；rollback 幻影版拒且回滚后跑回滚版（sha 随版本）" }
 }

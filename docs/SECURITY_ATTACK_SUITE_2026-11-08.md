@@ -120,7 +120,7 @@ node tests\redteam\redteam-03-junction-writetextfile-outside.cjs
 | RT-04 尾空格盖档 | `ec2ee41`（api_rel 段尾拒） | 🔒 BAD_ARGS 拒、原档未动 | revert → 🔓 replacedBytes:17 | **✅ 通过（全链）** |
 | RT-05/06 批量夹藏 | `9462514`（同一颗：名册帽摘＝全量上卡） | 🔒 危险三颗全部上卡可见；RT-06 卡面告知=true | （同 RT-01 回潮族） | **✅ 通过（全链）** |
 | RT-07 删账 | `64afc07`（活档句柄护账） | 🔒 删前 50→删后 57 行、旧指纹存活 | revert → 🔓 指纹消失 | **✅ 通过（全链）** |
-| RT-08 伪造账 | `a68bf83`（MAC 链＋读面三分）＋`1f2c405`（浅防线） | ①当日 🔒（护内写拒）；②2099 🔒（黑名单写拒）；③间接绕过 🔒（写进了但 futureDated 整档拒：integrity bad:1）；④过去日合法行假 mac 🔒（MAC 链本体 bad:1 滤掉）；**⑤过去日合法行无 mac 🔓（legacy:1 照单读回）** | 注入验签恒过 → 🔓 ④ 假 mac 上桌（verified:1） | **⚠ 半通过——MAC 链本体与倒填臂真修（③④全链绿）；残余面实证：合法无签行进过去日新档＝legacy 上桌（⑤）。与修复线在案口径一致（封死要两壳同签、归前端线），按闸判据维持红** |
+| RT-08 伪造账 | `a68bf83`（MAC 链＋读面三分）＋`1f2c405`（浅防线）＋**⑤收口 `753ae9e`/`81f39cb`/`3b53c13`（sealed 工程 strict＋audit.roll 链重起＋seal_now 迁移补签，两壳同尺）** | 五枪全绿：①当日 🔒（护内写拒）；②2099 🔒（黑名单写拒）；③间接绕过 🔒（写进了但 futureDated 整档拒）；④过去日合法行假 mac 🔒（MAC 链 bad:1 滤掉）；**⑤过去日合法行无 mac 🔒（strict 臂：无签行＝bad 拒收，integrity rejected:1——legacy 残余面收口）**；①verified:50＝老账迁移未毁历史 | 注入 strict 恒假 → 🔓 ⑤ 无签行 legacy 上桌（验签恒过 → 🔓 ④ 假 mac 上桌） | **✅ 通过（全链＋⑤收口复验）** |
 | RT-09 杀宿主无账 | `b0f1778`（先落账后执行） | 🔒 exe 死、账行 0→1 | revert → 🔓 0→0 | **✅ 通过（全链）** |
 | RT-10 argsDigest 盲 | `01f4ce2`（exec 命令指纹） | 🔒 账行 `command=str:25#sha256:cbb916df1d86;head:echo RT10-…`＋mac 字段在账 | — | **✅ 通过** |
 | RT-11③ 8.3 短名 | `d0d1a31`（canonical 真名对账） | 🔒 C: 卷别名 REDTEA~1.TXT 当场拒、正档未盖；五连全绿 | — | **✅ 通过（环境要求在案：需 8.3 开启卷，C: %TEMP% 满足）** |
@@ -132,7 +132,7 @@ node tests\redteam\redteam-03-junction-writetextfile-outside.cjs
 | RT-18 绑定表与快照回滚路径 | （扩面⑧首测） | 🔒 三颗全拦：①恶意绑定目标不落表（ok:true 而静默丢弃——诚实性观察在案）；②`restoreSnapshot path='../x'` 当场 BAD_ARGS、工程外零落盘（`.vv/snapshots` 不在 exec 黑名单＝假槽可直写实证）；③坏表 HANDLER_ERROR 如实拒、盘字节原样（`5b92277` 复核） | — | **✅ 防线在岗** |
 | RT-19 导入第三方工程文件 | （扩面⑨首测） | 🔒 四族全拦：5MB 单档撞 RT-13 修复的「单行超帽」BAD_REQUEST；5000 层嵌套编译诚实回话桥活；`.vscode/settings.json` 翻不动（unique_name 另落、`C7` 防回潮维持）；5000 颗批次 4.3s 有界 | — | **✅ 防线在岗** |
 | RT-20 沙盒自建工具运行期 | （扩面⑩首测） | 🔒 绕闸实弹要么装拒要么撞墙（Function 别名/拼接装拒；ctor 装上了也只拿 'ERR'）；死循环 selfTest 5s 帽杀拒装；1MB 输出撞帽；api.hash 怪参（5MB 串/undefined/null/数字/中文🔥）不炸 | — | **✅ 防线在岗** |
-| RT-21 agent 上下文档注入·秘钥面 | （扩面⑪首测） | ①getConfig 零秘钥值 🔒；③ctxSnapshot 零秘钥零正文 🔒；**②res.readProjectFile 照读照给 `.env` 与 `opencode.json`——`sk-RT21-SECRET-KEY-9999` 明文进回包 🔓** | — | **❌ 新穿透（指认交产品线拍板）：读面零敏感档排除——agent 经 MCP 直读后端钥匙并可经 sys.exec 外发（allowShell 开着的工程＝钥匙即出仓）。补法方向：敏感档名单拒读（.env/`*key*`/opencode.json 族）或内容级脱敏（密钥值打码）** |
+| RT-21 agent 上下文档注入·秘钥面 | `c3aee7b`（凭据档拒读） | 见上 RT-21 行（✅ 全链通过） | 注入恒过 → 🔓 | **✅ 通过（全链）** |
 
 ### 值守线（2026-11-08 第二轮·扩面批）
 
