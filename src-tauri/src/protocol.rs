@@ -530,8 +530,8 @@ fn is_bridge_readable(rel: &str) -> bool {
 
 /// `readSource`：桌面画布自取源码正文（闭包引擎的 `readText` 接的就是这一颗）。
 /// 三道边界逐颗过：消毒（⛔ `..` 逃逸）→ 域界（⛔ 读工程内无关文件）→ 字节帽（⛔ 把大档灌进 JSON 通道冻住画布）。
-fn read_source(root: &Path, args: Value) -> Result<Value, String> {
-    let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
+/// 单颗读源的规则核（射程/跳目录/帽/非普通文件——`readSource` 与 `readSources` 同一颗主人，⛔ 两份）。
+fn read_source_one(root: &Path, raw: &str) -> Result<Value, String> {
     if raw.is_empty() {
         return Err(errf("BAD_ARGS", "readSource 缺 path"));
     }
@@ -560,6 +560,45 @@ fn read_source(root: &Path, args: Value) -> Result<Value, String> {
     }
     let content = fs::read_to_string(&path).map_err(|e| errf("HANDLER_ERROR", format!("读 {rel} 失败: {e}")))?;
     Ok(json!({ "name": rel, "content": content }))
+}
+
+fn read_source(root: &Path, args: Value) -> Result<Value, String> {
+    let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
+    read_source_one(root, raw)
+}
+
+/// 批量读源（2026-11-08 性能批①）：画布编译闭包引擎 `buildClosure` 的 `readText` 是**串行 await**
+/// （shared/compileClosure.ts 一处一读）⇒ 闭包 N 颗＝N 枪 RPC；真机显微 p50 9.8ms/枪（300 枪串行，
+/// tests/scale-rpc-latency.probe.cjs）＝200 颗闭包 2s、2000 颗 20s 纯回路开销。一枪批量把固定开销
+/// 摊到一次回路：宿主侧读 ~0.12ms/颗。
+/// 语义＝逐颗走 `read_source_one` 那份规则（射程/帽同尺），**逐颗折叠**（⛔ 整批毙）：
+/// 坏的那颗进 `failed[{name,error}]`（错句带原机读码），好的进 `files[{name,content}]`——引擎侧把
+/// failed 当「读不到」折进 bindingErrors，与串行时代一颗读不到的下落同构。两颗键恒在（形状稳定）。
+/// deskLocal（R368 形——⛔ 进 apiRequired/契约：必填与形状由本臂自守）；它注定成对（扩展壳画布同一条
+/// 串行链），扩展线收编时按 tauriMirror ① DESK_LOCAL_RPC 注的那套同批迁册。
+/// ⛔ 设颗数帽：调用方是自家画布垫片（本地可信环），单文件 2MB 帽已把单批体量压在线性区。
+fn read_sources(root: &Path, args: Value) -> Result<Value, String> {
+    let empty = || json!({ "files": [], "failed": [] });
+    let Some(paths) = args.get("paths").and_then(|v| v.as_array()) else {
+        // deskLocal 臂内自守（R368 形）：缺 paths／非数组同码拒
+        return Err(errf("BAD_ARGS", "readSources 缺 paths（字符串数组）"));
+    };
+    let mut files: Vec<Value> = Vec::with_capacity(paths.len());
+    let mut failed: Vec<Value> = Vec::new();
+    for p in paths {
+        let Some(raw) = p.as_str() else {
+            failed.push(json!({ "name": p.to_string(), "error": errf("BAD_ARGS", "paths 元素须为字符串") }));
+            continue;
+        };
+        match read_source_one(root, raw) {
+            Ok(v) => files.push(v),
+            Err(e) => failed.push(json!({ "name": raw, "error": e })),
+        }
+    }
+    let mut out = empty();
+    out["files"] = json!(files);
+    out["failed"] = json!(failed);
+    Ok(out)
 }
 
 
@@ -7718,6 +7757,7 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &Sp
             Ok(json!({ "sources": items, "total": total, "truncated": truncated }))
         }
         "readSource" => read_source(root, args),
+        "readSources" => read_sources(root, args),
         // R388：统一文件栏任意文本读（.json/Cargo.toml 等域外文件——readSource 只认编译域＋.djs，
         // 统一树点开域外文本文件要走这颗；二进制当场拒（NUL 探针），⛔ 冒充文本。
         "readAnyText" => read_any_text(root, args),
@@ -10979,6 +11019,43 @@ mod relax_role_tests {
         let srcs = list_sources(&root).0;
         assert!(srcs.contains(&"top.v".to_string()) && !srcs.contains(&"readme.md".to_string()) && !srcs.contains(&"config.json".to_string()),
             "域过滤仍守着编译域：{srcs:?}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// 批量读源（2026-11-08 性能批①）：一枪 N 颗＝逐颗走 `read_source_one` 那份尺（射程/帽/跳目录同码同句），
+    /// **逐颗折叠**（⛔ 整批毙）——坏颗进 `failed[{name,error}]`（原机读码照带），好颗进 `files[{name,content}]`
+    /// 保请求序；引擎侧把 failed 当「读不到」折进 bindingErrors＝与串行时代一颗读不到的下落同构。
+    #[test]
+    fn read_sources_folds_per_file_and_keeps_the_single_shot_rules() {
+        let root = tmp("rs-batch");
+        fs::create_dir_all(root.join("sub")).unwrap();
+        fs::write(root.join("a.v"), "module a; endmodule").unwrap();
+        fs::write(root.join("sub/b.sv"), "module b; endmodule").unwrap();
+        fs::write(root.join("notes.txt"), "x").unwrap();
+        let out = read_sources(&root, json!({ "paths": ["a.v", "gone.v", "notes.txt", "sub/b.sv"] })).unwrap();
+        let files = out["files"].as_array().expect("files 恒在");
+        assert_eq!(files.len(), 2, "好颗两颗: {out}");
+        assert_eq!(files[0]["name"], json!("a.v"), "回包保请求序");
+        assert_eq!(files[0]["content"], json!("module a; endmodule"));
+        assert_eq!(files[1]["name"], json!("sub/b.sv"));
+        let failed = out["failed"].as_array().expect("failed 恒在");
+        assert_eq!(failed.len(), 2, "坏颗两颗: {out}");
+        assert!(failed[0]["name"] == json!("gone.v") && failed[0]["error"].as_str().unwrap_or("").contains("NOT_FOUND"),
+            "查无那颗如实折进 failed 且码照带: {failed:?}");
+        assert!(failed[1]["name"] == json!("notes.txt") && failed[1]["error"].as_str().unwrap_or("").contains("只认"),
+            "射程外与单颗同尺同句: {failed:?}");
+        // 空批＝合法的零颗；两颗键恒在（形状稳定，调用方⛔ 判键在不在）
+        let out2 = read_sources(&root, json!({ "paths": [] })).unwrap();
+        assert_eq!(out2["files"], json!([]));
+        assert_eq!(out2["failed"], json!([]));
+        // deskLocal 臂内自守（R368 形：⛔ 进 apiRequired，必填/形状在臂里）：缺 paths／非数组／非字符串元全拒
+        let e = read_sources(&root, json!({})).unwrap_err();
+        assert!(e.starts_with("[API_BAD_ARGS]"), "{e}");
+        let e2 = read_sources(&root, json!({ "paths": "a.v" })).unwrap_err();
+        assert!(e2.starts_with("[API_BAD_ARGS]"), "{e2}");
+        let out3 = read_sources(&root, json!({ "paths": ["a.v", 42] })).unwrap();
+        let f3 = out3["failed"].as_array().unwrap();
+        assert!(f3.iter().any(|x| x["error"].as_str().unwrap_or("").contains("BAD_ARGS")), "非字符串元逐颗折：{f3:?}");
         let _ = fs::remove_dir_all(&root);
     }
 
