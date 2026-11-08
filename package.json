@@ -23,7 +23,8 @@
     "test:real": "pnpm -C extension build && node extension/test-real-launch.mjs",
     "test:soak": "pnpm -C extension build && node extension/soak-launch.mjs",
     "test:journey": "pnpm -C extension build && node extension/journey-launch.mjs",
-    "gates:count": "node tests/gates-count.cjs"
+    "gates:count": "node tests/gates-count.cjs",
+    "version:bump": "node scripts/bump-version.mjs"
   },
   "dependencies": {
     "@assistant-ui/react": "^0.15.32",
