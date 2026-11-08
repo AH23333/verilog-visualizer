@@ -4183,7 +4183,8 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
     fn ensure_brings_the_bridge_up_for_real() {
         // 整桥活体（ensure→serve_loop→真管 Client→回包→账落盘）——product 路径一次走通：
         // agentRun 臂接的就是这颗 ensure，这臂绿＝claude 连上的形状与测试连上的形状是同一份代码。
-        // STARTED 全进程幂等：这颗⛔ 与别的 ensure 测试并存（现读只此一臂），temp root 自造管名⛔ 撞真工程。
+        // 幂等键按根后本格与闸格钉可并存（各认领各的根），BRIDGE_TEST_COORD 串行＝⛔ 互退役。
+        let _coord = crate::mcpserver::BRIDGE_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let root = std::env::temp_dir().join(format!("vv-mcp-e-{}", audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
         ensure_with(root.clone(), |_| Box::new(fake(true)));
@@ -4232,6 +4233,53 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         assert!(ledger.contains(r#""tool":"sys.readAudit""#), "账里没这枪");
         assert!(ledger.contains(r#""subject":"agent""#) && ledger.contains(r#""channel":"mcp""#), "身份两颗分家（R154 定案）");
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// 2026-11-08 裁断（MCP 桥懒起收口）闸格钉：三道闸内建两颗（env VV_MCP=off／契约 mcp 关）拦起桥＋
+    /// 幂等键按根＋换根重判（换到关闸根＝旧服务停）。打 claim_bridge 认领面（⛔ 起真管——闸语义层）；
+    /// 真管活体归 ensure_brings_the_bridge_up_for_real 那格。BRIDGE_TEST_COORD 串行＝⛔ 互退役。
+    /// 反向自证：bridge_gate 恒 None（摘闸）＝「契约关⇒拦」格红；STARTED 全进程一发回潮＝「换根重判」格红。
+    #[test]
+    fn bridge_claim_is_gated_idempotent_by_root_and_rejudged_on_root_swap() {
+        let _coord = crate::mcpserver::BRIDGE_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
+        // env 闸是进程全局变量——RAII 兜住：断言炸了也复原（⛔ 留给同进程别的格）。
+        struct EnvGuard;
+        impl Drop for EnvGuard {
+            fn drop(&mut self) { std::env::remove_var("VV_MCP"); }
+        }
+        let _env_guard = EnvGuard;
+        let tag = audit::trace_id();
+        let root_a = std::env::temp_dir().join(format!("vv-mcp-gate-a-{tag}"));
+        let root_b = std::env::temp_dir().join(format!("vv-mcp-gate-b-{tag}"));
+        std::fs::create_dir_all(root_a.join(".vv")).unwrap();
+        std::fs::create_dir_all(root_b.join(".vv")).unwrap();
+        // ① 契约关 ⇒ 拦（skipped 如实交原因；CUR 落 None＝没起）
+        std::fs::write(root_a.join(".vv").join("api.json"), r#"{"surfacesGlobal":{"mcp":false}}"#).unwrap();
+        assert_eq!(claim_bridge(&root_a), None, "契约 mcp 关 ⇒ ⛔ 起桥");
+        assert_eq!(*SKIPPED.lock().unwrap(), Some("契约 mcp 关"));
+        assert_eq!(CUR.lock().unwrap().as_deref(), None);
+        // ② 契约开 ⇒ 认领；同根重调＝幂等空转
+        std::fs::remove_file(root_a.join(".vv").join("api.json")).unwrap();
+        let g1 = claim_bridge(&root_a).expect("契约开要起桥");
+        assert_eq!(*SKIPPED.lock().unwrap(), None, "起了就没有拦因");
+        assert_eq!(claim_bridge(&root_a), None, "同根重调＝幂等（⛔ 再起一环）");
+        // ③ 换根 ⇒ 重判给新代数（旧环被戳退役——退役机械由 serve_loop 的 alive() 守，本格钉认领面）
+        let g2 = claim_bridge(&root_b).expect("换根要重 ensure");
+        assert!(g2 > g1, "代数单调（旧环靠它认出退役）");
+        assert_eq!(CUR.lock().unwrap().as_deref(), Some(root_b.as_path()), "服务根跟到新根");
+        // ④ 换到关闸根 ⇒ 旧服务也停（CUR 落 None——⛔ 账与闸对两个工程各说各话）
+        std::fs::write(root_b.join(".vv").join("api.json"), r#"{"surfacesGlobal":{"mcp":false}}"#).unwrap();
+        assert_eq!(claim_bridge(&root_b), None, "关闸根 ⇒ 拦");
+        assert_eq!(CUR.lock().unwrap().as_deref(), None, "闸拦＝旧服务根也摘牌");
+        assert_eq!(*SKIPPED.lock().unwrap(), Some("契约 mcp 关"));
+        // ⑤ env 闸（逐字对齐扩展壳 startMcpBridge 第一支）
+        std::fs::remove_file(root_b.join(".vv").join("api.json")).unwrap();
+        std::env::set_var("VV_MCP", "off");
+        assert_eq!(claim_bridge(&root_b), None, "VV_MCP=off ⇒ ⛔ 起桥（台架）");
+        assert_eq!(*SKIPPED.lock().unwrap(), Some("env VV_MCP=off（台架）"));
+        std::env::remove_var("VV_MCP");
+        std::fs::remove_dir_all(&root_a).ok();
+        std::fs::remove_dir_all(&root_b).ok();
     }
 
     /// 名册里那列串数组 ⇒ `Vec<String>`（缺席／非数组＝空手；调用方自己判"空手算不算红"＝⛔ 让缺列被读成"这格免检"）。

@@ -180,7 +180,7 @@ async function setup(tag, seeds = {}, opts = {}) {
   //   会抢在 approvalClient 监听挂上之前开火，卡整颗丢、审批挂到超时。保底：距 spawn 不足 16s 就睡够。
   const bootFloor = 16000 - (Date.now() - spawnAt);
   if (bootFloor > 0) await sleep(bootFloor);
-  // 桥先起（⛔ 随 boot 起：mcpserver::ensure 只在 run_agent 闭包里——agentRun（mock 后端）带桥起来）
+  // 桥先起（2026-11-08 起＝setup 暖桥随 boot 在；这发 mock agentRun 留作双保险——幂等键按根，重调空转）
   const armRpc = `(async () => { const id = 'rt-arm'; return await new Promise((resolve) => { const un0 = window.__TAURI__.event.listen('vvh-message', (e) => { const p = e.payload; if (p && p.vvh === 'res' && p.id === id) { un0.then((u) => u()); resolve(p); } }); window.__TAURI__.core.invoke('vvh_request', { msg: JSON.stringify({ vvh:'req', id, method:'agentRun', args:{ sessionId:'rt-bridge', prompt:'桥先起（mock 后端零外部依赖）' } }) }); setTimeout(() => resolve('TIMEOUT'), 10000); }); })()`;
   await evalExpr(armRpc);
   let ping = null;

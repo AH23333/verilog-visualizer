@@ -603,6 +603,9 @@ fn swap_project_root(window: tauri::WebviewWindow, app: tauri::AppHandle, new_ro
             let _ = window.set_title(&format!("{} — Verilog Visualizer", done.new_root.display()));
             // panic 留痕落点根跟工程走（设计 §3 未列此项：.vv/logs 旧档不动，新 panic 记新根）。
             protocol::note_panic_root(&done.new_root);
+            // 换根＝桥换服务根（2026-11-08 裁断同批）：ensure 幂等键按根——旧根服务环戳醒退役，
+            // 新根按三道闸重判（契约关的新工程＝桥不起，CUR 落 None）。
+            mcpserver::ensure(done.new_root.clone(), app.clone());
             // #13 P3-e：换根＝user.* 名册换根——旧根的册清掉，按新根装回（坏行逐颗 eprintln）。
             user_tools::clear_registry();
             // P5-7：换根＝终端会话整册收（旧根的 shell 不跟到新根——杀进程在先、ClosePseudoConsole 在后）。
@@ -684,6 +687,13 @@ fn main() {
             }) {
                 Ok(watcher) => *app.state::<AppState>().project_watcher.lock().unwrap() = Some(watcher),
                 Err(e) => eprintln!("[vv-host] 工程 watcher 起不来（自动刷新缺席，其余功能不受影响）: {e}"),
+            }
+            // 2026-11-08 裁断（MCP 桥懒起收口）：setup 暖桥——旧形 ensure 唯一调用点在 run_agent 闭包，
+            // 外部 agent 在第一次桌面 agent 跑之前直连＝吃「管道不存在」。三道闸逐字对齐扩展壳
+            // startMcpBridge：env VV_MCP=off／契约 mcp 关（两颗内建在 mcpserver::ensure）＋未选工程
+            // （NoProjectChosen⇒不调，扩展壳「无工作区文件夹」同义）。换根由 swap_project_root 重 ensure。
+            if source != RootSource::NoProjectChosen {
+                mcpserver::ensure(root.clone(), app.handle().clone());
             }
             // R359／#202：原生菜单（Menu/SubmenuBuilder）整段退役——decorations off 后窗口没有
             // 系统框给原生菜单住，菜单栏改自绘（标题栏「文件/查看」下拉，真功能）；「在新窗口打开

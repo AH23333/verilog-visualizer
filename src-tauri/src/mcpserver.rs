@@ -33,7 +33,8 @@ use serde_json::{json, Value};
 use std::path::Path;
 use std::path::PathBuf;
 use tauri::{AppHandle, Emitter, Manager, State};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 /// 单行请求的硬帽（与 mcpBridge 同数：agent 塞 50MB 的 args 不是想伺候的调用方）。
 /// 单位＝**字节**（`String::len()` 本来就是 UTF-8 字节）；扩展壳旧形数的是 UTF-16 位＝同一句
@@ -3433,16 +3434,20 @@ fn activation_face() -> Value {
     })
 }
 
-/// bridge 四键＝LISTENING／YIELDED／CONNS 三颗原子账＋pipe_name_for（pipe 只在 listening 时报＝
-/// 扩展壳「门在哪只在门开着时说」同义；让位时 skipped 如实交原因）。
+/// bridge 四键＝LISTENING／YIELDED∥SKIPPED／CONNS 三处账＋pipe_name_for（pipe 只在 listening 时报＝
+/// 扩展壳「门在哪只在门开着时说」同义；没在听时 skipped 如实交原因——闸拦（env/契约）或双开让位）。
 fn bridge_face(root: &Path) -> Value {
     let listening = bridge_listening();
     json!({
         "listening": listening,
         "pipe": if listening { json!(pipe_name_for(&root.to_string_lossy())) } else { Value::Null },
         "conns": CONNS.load(Ordering::Relaxed),
-        "skipped": if !listening && YIELDED.load(Ordering::Relaxed) {
-            json!("双开让位（管道已有活服务——扩展壳/另一实例在接待这个工程）")
+        "skipped": if !listening {
+            SKIPPED.lock().unwrap().map(|s| json!(s)).unwrap_or_else(|| {
+                if YIELDED.load(Ordering::Relaxed) {
+                    json!("双开让位（管道已有活服务——扩展壳/另一实例在接待这个工程）")
+                } else { Value::Null }
+            })
         } else { Value::Null },
     })
 }
@@ -4093,11 +4098,19 @@ fn read_audit(root: &Path, args: &Value) -> Result<Value, (String, String)> {
 //  依赖树里，但它的 typed-param 签名（PIPE_ACCESS_FLAGS 等）是编译期猜谜。手写 FFI 的每一颗
 //  签名对着 MSDN 可控——与手写 SHA-1/civil_from_days 同族先例（离线⛔ 赌新依赖）。
 
-static STARTED: AtomicBool = AtomicBool::new(false);
+/// 幂等键按根（2026-11-08 裁断「换根后重新 ensure」）：CUR＝桥此刻服务的那颗根（None＝没起/被闸拦）。
+/// 旧形 STARTED 全进程一发＝①桥只在 run_agent 闭包里 ensure（外部 agent 直连吃「管道不存在」）；
+/// ②换根后桥还服务旧根。现在 ensure 归 setup 暖桥＋swap 换根＋run_agent 兜底三处同调。
+static CUR: Mutex<Option<PathBuf>> = Mutex::new(None);
+/// 代数：每次换服务根＋1——旧根服务环靠它认出自己退役（它阻塞在 ConnectNamedPipe，claim 时戳醒，
+/// 醒来见代数换了就退场）。⛔ 拿 CUR 再锁比对（服务环持锁会跟 claim 互掐）。
+static GEN: AtomicU64 = AtomicU64::new(0);
 static LISTENING: AtomicBool = AtomicBool::new(false);
 /// 双开让位账（sys.ping/getStatus 的 bridge.skipped）：serve_loop 探活命中＝管上是别人（扩展壳/另一实例），
 /// 本壳让位这件事此前只有一行 stderr——桥上读数从此有据（与扩展壳 bridgeState.skipped 同族）。
 static YIELDED: AtomicBool = AtomicBool::new(false);
+/// 闸拦原因（bridge.skipped 的另一产地——逐字对齐扩展壳 startMcpBridge 的 skip 句）。
+static SKIPPED: Mutex<Option<&'static str>> = Mutex::new(None);
 /// 挂着几条 agent 线（serve_conn 进出各一笔；sys.ping/getStatus 的 bridge.conns 读这颗）。
 static CONNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 /// 桥的起表时刻（activation.uptimeMs 的正本）：生产＝ensure 起桥那一拍；台架直打 handle_line＝首次读数起算
@@ -4109,18 +4122,60 @@ pub fn bridge_listening() -> bool {
     LISTENING.load(Ordering::Relaxed)
 }
 
-/// 起桥（agentRun 臂调；幂等——项目根在进程生命周期内不变＝main.rs 启动时定的）。
-/// 双开让位：扩展壳已在同一根管上服务＝探活命中就不起（一个工程一根管子，agent 连谁都是同一份闸与账）。
-pub fn ensure(root: PathBuf, app: AppHandle) {
-    if STARTED.swap(true, Ordering::SeqCst) {
-        return;
+/// 三道闸里内建的两颗（逐字对齐扩展壳 `startMcpBridge` 的 skip 三支之前二；第三颗「未选工程」
+/// 归 setup 调方——`RootSource::NoProjectChosen` ⇒ 根本不调 ensure，扩展壳「无工作区文件夹」同义）。
+/// ⛔ 探活让位⛔ 在这颗里——那是起环时判的（他窗可能后到/先退），归 serve_loop。
+fn bridge_gate(root: &Path) -> Option<&'static str> {
+    if std::env::var_os("VV_MCP").map(|v| v == "off").unwrap_or(false) {
+        return Some("env VV_MCP=off（台架）");
+    }
+    if crate::gates::effective(root)
+        .contract.get("surfacesGlobal").and_then(|g| g.get("mcp")).and_then(|v| v.as_bool()) == Some(false)
+    {
+        return Some("契约 mcp 关");
+    }
+    None
+}
+
+/// 桥服务根的认领面（ensure 与测试口 ensure_with 共用）：内建两闸＋幂等键按根＋换根戳旧环退役。
+/// 交回 Some（新代数）＝调用方该起新环；None＝同根已在服务（幂等）或被闸拦。
+/// ⚠ 闸拦且旧根在服务 ⇒ 旧环也退役（换到一颗关闸工程后还服务旧根＝账与闸对两个工程各说各话）。
+fn claim_bridge(root: &Path) -> Option<u64> {
+    let gate = bridge_gate(root);
+    let mut cur = CUR.lock().unwrap();
+    if gate.is_none() && cur.as_deref() == Some(root) {
+        return None;   // 幂等：同根在服务（读数面那颗不动）
+    }
+    let gen = GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    let old = cur.take();
+    *cur = if gate.is_none() { Some(root.to_path_buf()) } else { None };
+    *SKIPPED.lock().unwrap() = gate;
+    // 读数面跟着换根走：新根第一客接上才再亮（⛔ 替还没接客的门报"在听"）；让位账由新根的环重判。
+    LISTENING.store(false, Ordering::SeqCst);
+    YIELDED.store(false, Ordering::SeqCst);
+    drop(cur);
+    // 戳醒旧根的退役环：它阻塞在 ConnectNamedPipe，一连即醒，见代数换了就退场（probe_alive＝
+    // 客户端 CreateFile＋即断，没有等待实例＝连不上＝那环本来就没在听，下轮迭代顶头查代数照退）。
+    #[cfg(windows)]
+    if let Some(old_root) = old {
+        win_pipe::probe_alive(&pipe_name_for(&old_root.to_string_lossy()));
+    }
+    if gate.is_some() {
+        return None;
     }
     BRIDGE_T0.get_or_init(std::time::Instant::now);
+    Some(gen)
+}
+
+/// 起桥（setup 暖桥／swap 换根／run_agent 兜底三处同调；幂等键按根——同根重调＝空转）。
+/// 双开让位：扩展壳已在同一根管上服务＝探活命中就不起（一个工程一根管子，agent 连谁都是同一份闸与账）。
+pub fn ensure(root: PathBuf, app: AppHandle) {
+    let Some(gen) = claim_bridge(&root) else { return };
     if !cfg!(windows) {
         eprintln!("[vv-mcp] 桌面桥的命名管道服务⛔ 跨平台实现（posix 构建＝桥缺席，§6 点验单在册）");
         return;
     }
-    std::thread::spawn(move || serve_loop(root, app));
+    std::thread::spawn(move || serve_loop(root, app, gen));
 }
 
 /// 泛化入口（测试口）：宿主由 factory 现造——生产走 TauriHost（ensure），
@@ -4129,12 +4184,14 @@ pub fn ensure(root: PathBuf, app: AppHandle) {
 /// dead_code 警告；非 windows 空臂随之整对摘（tests 里没有人不带 `#[cfg(windows)]` 调它）。
 #[cfg(all(test, windows))]
 pub(crate) fn ensure_with(root: PathBuf, factory: fn(PathBuf) -> Box<dyn BridgeHost + Send>) {
-    if STARTED.swap(true, Ordering::SeqCst) {
-        return;
-    }
-    BRIDGE_T0.get_or_init(std::time::Instant::now);
-    std::thread::spawn(move || serve_loop_generic(root, factory));
+    let Some(gen) = claim_bridge(&root) else { return };
+    std::thread::spawn(move || serve_loop_generic(root, factory, gen));
 }
+
+/// 桥测试的进程内协调锁：CUR/GEN/SKIPPED 是进程全局（换根退役是**故意**的跨环动作）——
+/// 真管台架与闸格钉必须串行，⛔ 并跑（一颗测试换根会把另一颗的活桥退役）。
+#[cfg(test)]
+pub(crate) static BRIDGE_TEST_COORD: Mutex<()> = Mutex::new(());
 
 #[cfg(windows)]
 mod win_pipe {
@@ -4285,50 +4342,50 @@ mod win_pipe {
 }
 
 #[cfg(windows)]
-fn serve_loop(root: PathBuf, app: AppHandle) {
-    serve_loop_generic(root, move |r| Box::new(TauriHost { app: app.clone(), root: r }));
+fn serve_loop(root: PathBuf, app: AppHandle, my_gen: u64) {
+    serve_loop_generic(root, move |r| Box::new(TauriHost { app: app.clone(), root: r }), my_gen);
 }
 
 #[cfg(windows)]
-fn serve_loop_generic(root: PathBuf, make_host: impl Fn(PathBuf) -> Box<dyn BridgeHost + Send> + Send + 'static) {
+fn serve_loop_generic(root: PathBuf, make_host: impl Fn(PathBuf) -> Box<dyn BridgeHost + Send> + Send + 'static, my_gen: u64) {
     let pipe = pipe_name_for(&root.to_string_lossy());
+    // 代数判（换根退役的唯一哨兵）：阻塞点前后都查——戳醒/错误重试的每条路都先问它。
+    let alive = || GEN.load(Ordering::SeqCst) == my_gen;
+    // 建实例的统一入口（三处重试环共用）：退役即 None（⛔ 退役环还占着管名＝新根没起时旧管还在接客）。
+    let fresh_instance = |pipe: &str| -> Option<win_pipe::Pipe> {
+        while alive() {
+            match win_pipe::create_instance(pipe, (MAX_LINE + 64) as u32) {
+                Ok(p) => return Some(p),
+                Err(_) => std::thread::sleep(std::time::Duration::from_millis(500)),
+            }
+        }
+        None
+    };
     if win_pipe::probe_alive(&pipe) {
-        YIELDED.store(true, Ordering::Relaxed);   // 让位上账（桥上读数 sys.ping/getStatus 的 skipped 吃这颗）
-        eprintln!("[vv-mcp] 管道已有活服务（扩展壳在服务这个工程？），桌面桥让位: {pipe}");
+        if alive() {
+            YIELDED.store(true, Ordering::Relaxed);   // 让位上账（桥上读数 sys.ping/getStatus 的 skipped 吃这颗）
+            eprintln!("[vv-mcp] 管道已有活服务（扩展壳在服务这个工程？），桌面桥让位: {pipe}");
+        }
         return;
     }
     // 双缓冲：交接当前连接**之前**先备好下一实例——管上任何时刻都有等待者。
     // mcp-server.cjs 是一连接一枪（callPipe 每发新建），背靠背两枪之间若撞上"旧实例已交、新实例未建"
     // 的空窗，客户端吃到的是 231（全忙）——它没有重试逻辑，⛔ 拿交接窗口赌运气。
-    let mut next = loop {
-        match win_pipe::create_instance(&pipe, (MAX_LINE + 64) as u32) {
-            Ok(p) => break p,
-            Err(e) => {
-                eprintln!("[vv-mcp] 建管失败（1s 后重试）: {e}");
-                std::thread::sleep(std::time::Duration::from_secs(1));
-            }
-        }
-    };
+    let Some(mut next) = fresh_instance(&pipe) else { return };
     loop {
+        if !alive() {
+            return;   // 换根退役：柄随 drop 收，管名不再有等待者
+        }
         if next.wait_connect().is_err() {
-            next = loop {
-                match win_pipe::create_instance(&pipe, (MAX_LINE + 64) as u32) {
-                    Ok(p) => break p,
-                    Err(_) => std::thread::sleep(std::time::Duration::from_millis(500)),
-                }
-            };
+            let Some(p) = fresh_instance(&pipe) else { return };
+            next = p;
             continue;
         }
+        if !alive() {
+            return;   // 被戳醒的那一发（claim 的探活）＝退役信号，⛔ 当客接
+        }
         LISTENING.store(true, Ordering::Relaxed);
-        let fresh = loop {
-            match win_pipe::create_instance(&pipe, (MAX_LINE + 64) as u32) {
-                Ok(p) => break p,
-                Err(e) => {
-                    eprintln!("[vv-mcp] 预建下一实例失败（500ms 重试）: {e}");
-                    std::thread::sleep(std::time::Duration::from_millis(500));
-                }
-            }
-        };
+        let Some(fresh) = fresh_instance(&pipe) else { return };
         // 先把新实例放进 next，换出已连接的旧实例——交接完成时管上已有等待者。
         let accepted = std::mem::replace(&mut next, fresh);
         let host = make_host(root.clone());
@@ -4423,7 +4480,7 @@ fn serve_conn(conn: win_pipe::Pipe, mut host: Box<dyn BridgeHost + Send>, root: 
 }
 
 #[cfg(not(windows))]
-fn serve_loop(_root: PathBuf, _app: AppHandle) {}
+fn serve_loop(_root: PathBuf, _app: AppHandle, _my_gen: u64) {}
 
 // ────────────────────────────── 测试 ──────────────────────────────
 
