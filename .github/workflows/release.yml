@@ -1,0 +1,135 @@
+# 发布线（R-发布批）：tag 触发打包＋GitHub Release 上架。
+#
+# 口径（与 ci.yml 的"轻量门禁"分工不同，⛔ 合并）：
+#   - ci.yml＝每 push/PR 的前端三件套（Linux 快闸，故意不背 cargo）；
+#   - 本文件＝出货那一下：完整发版命令（pnpm app:build／pnpm ext:package 自带测试腿，R232/#165）
+#     在**真出货平台**（Windows）跑，产物直接上架 Release。
+#
+# tag 约定（一仓两产品，命名空间分开）：
+#   v0.2.0      ＝桌面壳安装包（MSI＋NSIS）——tag 上的版本号必须与 src-tauri/tauri.conf.json 一致
+#                 （bump 走 pnpm version:bump，versionSync.test.ts 是那把尺），不一致当场红，
+#                 ⛔ 发一颗对不上号的包。
+#   ext-v0.0.3  ＝扩展壳 .vsix（与 extension/package.json 版本一致同理）。
+#   workflow_dispatch＝两线都构建、只上传 Artifacts 不上架（试包/验包用）。
+#
+# ⚠ 诚实记账：本工作流在仓内按官方 action 形状写成，**首次真跑前算 UNVERIFIED**——
+#   本地等价链（pnpm app:build 整条）R375 已跑通；CI 侧的冷缓存编译耗时、
+#   WebView2 引导器下载、Release 上传三处只有真跑过一次才能摘牌。
+name: Release
+
+on:
+  push:
+    tags: ['v*', 'ext-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write   # 上架 Release 要这颗；构建本身只读
+
+jobs:
+  desktop-installer:
+    # 桌面壳只发 Windows（Tauri 壳的依赖与闸门全 Windows 朝向，见 ci.yml 头注同族理由）
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Tag ⇔ tauri.conf.json 版本对账（v0.2.0 的 tag 配 0.1.0 的包＝当场红）
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $tag = "${github.ref_name}".TrimStart('v')
+          $conf = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ($tag -ne $conf) { Write-Error "tag ${github.ref_name} 与 tauri.conf.json 版本 $conf 对不上——先 pnpm version:bump 再打 tag"; exit 1 }
+
+      # 发版命令自带测试腿（pnpm test＋cargo test 红＝⛔ 出货，R232/#165），CI 原样吃那一条
+      - name: Build installer (pnpm app:build)
+        run: pnpm app:build
+
+      - name: Upload installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-installer
+          path: |
+            src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+
+      - name: Upload to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+          generate_release_notes: true
+
+  extension-vsix:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/ext-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Tag ⇔ extension/package.json 版本对账
+        if: startsWith(github.ref, 'refs/tags/ext-v')
+        run: |
+          tag="${GITHUB_REF_NAME#ext-v}"
+          pkg="$(node -p "require('./extension/package.json').version")"
+          if [ "$tag" != "$pkg" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} 与 extension/package.json 版本 $pkg 对不上——先 pnpm version:bump --ext 再打 tag"
+            exit 1
+          fi
+
+      # 发版命令自带 typecheck＋测试腿（R232/#165），vsix 内容门槛＝extension/.vscodeignore（releasePath 闸⑤在钉）
+      - name: Package extension (pnpm ext:package)
+        run: pnpm ext:package
+
+      - name: Upload vsix artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: extension-vsix
+          path: extension/*.vsix
+          if-no-files-found: error
+
+      - name: Upload to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/ext-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: extension/*.vsix
+          generate_release_notes: true

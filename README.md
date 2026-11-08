@@ -141,7 +141,7 @@ app:vscode   = pnpm build && pnpm -C extension build && <基座>\scripts\code.ba
 ```
 
 - 桌面壳要多装一次性的东西：Rust 工具链（本机用 rsproxy 镜像，配置在 `src-tauri/.cargo/config.toml`，已 gitignore）。
-  首次 `cargo build` 编译依赖是十几分钟量级；`pnpm app:build` 出安装包（这条现在自带 `pnpm test` ＋ `cargo test` 两腿，红就⛔ 出货；⚠ 整条本轮⛔ 跑过＝UNVERIFIED）。
+  首次 `cargo build` 编译依赖是十几分钟量级；`pnpm app:build` 出安装包（这条现在自带 `pnpm test` ＋ `cargo test` 两腿，红就⛔ 出货；R375 起整条真跑通＝MSI/NSIS 双包产出）。
 - 扩展壳要那份基座代码：基座位置由一颗环境变量 `VV_STUDIO_HOME` 说（指到装着 `vscode\scripts\code.bat` 的那颗目录，profile 落在同级的 `profile\`）；**没设就用默认的 `D:\vv-studio`**，⛔ 要谁去改仓库里的文件（R260／#92）。⚠ 基座自己那份克隆仍⛔ 落在带空格的路径里（上游 `preinstall` 的坑，与这颗变量无关）。
   拉它只要一次：`git clone --depth 1 --filter=blob:none https://github.com/microsoft/vscode.git D:\vv-studio\vscode`（想放别处就 clone 到别处，再设那颗变量）
 - **基座那"一次性的一大堆"不用你敲**：官方 `code.bat` 自己会跑 `build/lib/preLaunch.ts`

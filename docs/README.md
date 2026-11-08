@@ -11,6 +11,7 @@
 |  教程 Tutorial | [GETTING_STARTED.md](./GETTING_STARTED.md) 入门指南 | 新用户（双语） |
 | 🔧 指南 How-to | [USER_GUIDE.md](../docs/USER_GUIDE.md) 用户指南 | 使用者（双语） |
 | 🔧 指南 How-to | [DEVELOPMENT.md](./DEVELOPMENT.md) 开发与测试 | 贡献者（双语） |
+| 🚀 指南 How-to | [RELEASE.md](./RELEASE.md) 发布与安装包（发版流程／装·用·升／体积基线／缺口交接清单） | 发布者 |
 | 📖 参考 Reference | [ARCHITECTURE.md](./ARCHITECTURE.md) 架构总览 | 开发者（双语） |
 | 📖 参考 Reference | [API_REFERENCE.md](./API_REFERENCE.md) 统一调用层工具表（**生成物**：`pnpm api:doc`，手改无效） | 集成方 / agent |
 | 🏗 协议 Reference | [CONFIG_PROTOCOL.md](./CONFIG_PROTOCOL.md) 配置与 API 层协议（§9 三闸/审计，§9.7 agent 深度四档 D0–D3） | 架构 |
