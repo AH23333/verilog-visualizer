@@ -36,7 +36,7 @@ import * as path from 'path';
 import { executeTool, getTool, newTraceId, ToolError, type ToolCaller } from './toolRegistry';
 import { auditToolCall, type AuditVerdict } from './apiAudit';
 import { verdictFor } from '../../shared/apiVerdicts';   // R304／#197：桥自己那两支拒单也走那颗 verdict 主人（⛔ 第二份表）
-import { loadApiContract } from './apiSurface';
+import { loadApiContract, refreshApiContract } from './apiSurface';
 import { projectRoot } from './dispatch';
 import { utf8Bytes } from '../../shared/utf8Len';   // R238／#170：那句"单行超 NB 帽"按标签的单位量
 import { MAX_LINE, frameLines } from '../../shared/lineFraming';   // R270／#186：主人搬进 shared（跑 agent 那条也要吃同一颗，见那颗档的文件头）
@@ -238,11 +238,35 @@ export async function startMcpBridge(context: vscode.ExtensionContext): Promise<
           for (const s of conns) s.destroy();
           server.close();
           bridgeState.listening = false; bridgeState.pipe = null;
+          if (activeBridge?.disp === disp) activeBridge = null;   // 换根台/ deactivate 两路都清台账
           if (process.platform !== 'win32') { try { require('fs').unlinkSync(pipe); } catch { /* 已没了＝正常 */ } }
         },
       };
+      activeBridge = { rootKey: projectRoot(context).fsPath, disp };
       context.subscriptions.push(disp);
       res(disp);
     });
   });
+}
+
+/** 在听桥的台账（换根重 ensure 用）：rootKey＝服务的那颗根（⛔ 从 bridgeState 推——pipe 字符串
+ *  反推不出根，换根前一刻 bridgeState 可能已被 skip 改写）。 */
+let activeBridge: { rootKey: string; disp: vscode.Disposable } | null = null;
+
+/** 换根重 ensure（⇔ 桌面 `claim_bridge` 同口径——旧根桥退役＋新根三闸重判；extension.ts 的
+ *  onDidChangeWorkspaceFolders 序列调）。旧形：activate 一起定终身——多根里**移除/重排第一颗
+ * 文件夹**（projectRoot 换根而 host ⛔ 重启）后，旧根的管照听照答（handler 的 projectRoot 却现读
+ * 新根＝老管替新根回话，「换根粘住」族），新根的管＝「管道不存在」。
+ * 根没变 ⇒ 空转（幂等——加第二颗文件夹不触它）；旧桥在 ⇒ 先放柄（旧管关——旧管上的 agent 断线
+ * 是对的，根已换）；契约按新根重折（loadApiContract 的缓存口径只配 activate 那一拍用）；
+ * 三闸（env／契约 mcp 关／占管探活）在新根上重判——换到关闸工程＝门不开（⇔ 桌面摘牌）。 */
+export async function restartMcpBridgeForRootSwitch(context: vscode.ExtensionContext): Promise<void> {
+  const rootKey = projectRoot(context).fsPath;
+  if (activeBridge?.rootKey === rootKey) return;
+  const old = activeBridge;
+  activeBridge = null;
+  old?.disp.dispose();
+  await refreshApiContract(context);
+  const disp = await startMcpBridge(context);
+  if (disp) activeBridge = { rootKey, disp };
 }

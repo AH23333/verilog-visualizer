@@ -730,6 +730,43 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     const list = await line({ id: 144, tool: 'res.listProject', args: {} });
     expect(list.ok, '读面工具照走').toBe(true);
   });
+  it('E25 换根重 ensure（2026-11-08 换根口径对账·⇔ 桌面 claim_bridge 同口径）：旧根管退役＋新根三闸重判——旧形桥粘旧根（移除/重排第一颗文件夹后老管替新根回话、新管「管道不存在」＝换根粘住族）', async () => {
+    const { startMcpBridge, restartMcpBridgeForRootSwitch, bridgeSnapshot, pipeNameFor } = await import('../../extension/src/mcpBridge');
+    const disp = await startMcpBridge(ctx() as any);
+    expect(disp, '旧根起桥').toBeTruthy();
+    const oldPipe = pipeNameFor('D:/p');
+    expect(bridgeSnapshot().pipe).toBe(oldPipe);
+    // ① 移除第一颗文件夹（D:/p → D:/q）：桥换到新根的管，旧管退役
+    vscode.resetMachine({ workspaceFolders: [{ uri: vscode.Uri.file('D:/q'), name: 'q', index: 0 }] });
+    await restartMcpBridgeForRootSwitch(ctx() as any);
+    const snap = bridgeSnapshot();
+    expect(snap.pipe, '桥换到新根的管').toBe(pipeNameFor('D:/q'));
+    expect(snap.listening).toBe(true);
+    // 旧管＝连不上（退役＝老管替新根回话那条路断）；新管＝握手应答
+    await expect(new Promise<void>((res, rej) => {
+      const s = net.connect(oldPipe);
+      s.once('connect', () => { s.destroy(); rej(new Error('旧管还活着＝换根粘住')); });
+      s.once('error', () => res());
+    })).resolves.toBeUndefined();
+    const pong = await new Promise<{ ok?: boolean }>((res, rej) => {
+      const s = net.connect(String(snap.pipe));
+      s.once('connect', () => { s.write(JSON.stringify({ id: 1, tool: 'sys.ping', args: {} }) + '\n'); });
+      s.once('data', (d) => { s.destroy(); res(JSON.parse(String(d).split('\n')[0])); });
+      s.once('error', rej);
+      setTimeout(() => { s.destroy(); rej(new Error('新管不应答')); }, 3000);
+    });
+    expect(pong.ok, '新管 ping 照答').toBe(true);
+    // ② 幂等：根没变再调＝空转（桥照听、skip 台不被自家探活 clobber）
+    await restartMcpBridgeForRootSwitch(ctx() as any);
+    expect(bridgeSnapshot().listening).toBe(true);
+    expect(bridgeSnapshot().skipped, '幂等空转不许把自家管探成「双开让位」').toBeNull();
+    // ③ 关闸根摘牌：换到契约 mcp 关的工程 ⇒ 门不开（⇔ 桌面 claim 闸重判）
+    vscode.resetMachine({ workspaceFolders: [{ uri: vscode.Uri.file('D:/r'), name: 'r', index: 0 }] });
+    vscode.seedText('D:/r/.vv/api.json', JSON.stringify({ kind: 'vv-api-overlay', surfacesGlobal: { mcp: false } }));
+    await restartMcpBridgeForRootSwitch(ctx() as any);
+    expect(bridgeSnapshot().listening, '关闸根摘牌').toBe(false);
+    expect(String(bridgeSnapshot().skipped)).toContain('契约 mcp 关');
+  });
   it('E17 createFolder 段级 trim 行为（⫦桌面整串 trim＝台账移交第 7 件）：name「 a / b 」⇒扩展壳落 a/b（段空白裁掉）；桌面 sanitize_single_name 只整串 trim⇒落「a / b」——同一实参两壳两棵树（尾空格目录在 Windows 是脏物）', async () => {
     const r = await line({ id: 94, tool: 'fs.createFolder', args: { dir: 'D:/p', name: ' a / b ' } });
     expect(r.ok, `建目录没走通：${JSON.stringify(r).slice(0, 200)}`).toBe(true);

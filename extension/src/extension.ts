@@ -42,7 +42,7 @@ import { registerRpcTools, appendHostLog } from './dispatch';   // appendHostLog
 // R344（用户硬尺②）：`./agentRuntime` 的 import（那颗「挑后端」命令与"设置→运行期"那一步）随扩展侧
 // agent 运行时整颗摘除——扩展⛔ 自带 AI 交流框；名单主人 `shared/agentBackends.json` 与折叠主人
 // `shared/hostConfig.ts` 照旧（桌面壳消费）。
-import { startMcpBridge } from './mcpBridge';
+import { startMcpBridge, restartMcpBridgeForRootSwitch } from './mcpBridge';
 import { markActivationStart, markActivated } from './activationTrail';
 import { hostState } from './hostState';
 import { ProjectStore } from './projectStore';
@@ -483,6 +483,9 @@ export function activate(context: vscode.ExtensionContext) {
       // ⛔ 让新工程的 agent 调到旧工程的工具（P1-① 同族；会话级留册＝生命周期是窗口不是工程）。
       resetProjectTools();
       resetCompilePanelForRootSwitch();   // 同族第四颗：旧根的「最近编译单」元数据⛔ 漏到新工程的查询臂
+      // 同族第五颗（2026-11-08 换根口径对账）：MCP 桥换根重 ensure——旧根管退役＋新根三闸重判
+      // （⇔ 桌面 claim_bridge；旧形 activate 一起定终身＝移除/重排第一颗文件夹后老管替新根回话）。
+      void restartMcpBridgeForRootSwitch(context);
       void loadUserToolsAtStartup(projectRoot(context).fsPath, appendHostLog)
         .catch((e) => appendHostLog(`[user.*] 换工程重装整批失败：${String((e as Error)?.message ?? e)}\n`));
     }),

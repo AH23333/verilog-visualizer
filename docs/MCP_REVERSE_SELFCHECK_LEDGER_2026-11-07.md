@@ -1184,3 +1184,26 @@ A 的行必落 A 档、B 的视图只见 B 行——换根清场钩与 lost 记�
 extension.ts 的 onDidChangeWorkspaceFolders 序列零新增。判据方向：换根后 flush⇒A 行在 A 档／
 B 的 readAudit 合并不见 A 行／dirState 逐根重判（B 无 .vv⇒B 面静默、A 面照写）。
 **缠**：apiAudit.ts 现由前端线在烧（doFlush 尾段重构在途）——本裁决只登记，⛔ 撞车。
+
+## §四十一 换根口径对账（2026-11-08 调度线批次：审计账/绑定表/缓存串味普查＋桥粘住真修）
+
+**普查结论（全维度在案，防后人重摸）**：
+| 维度 | 换根下落 | 状态 |
+|---|---|---|
+| 审计缓冲/开户判定 | b1b2320 按根分账（pendingByRoot/dirStateByRoot＋ensureSealed 补 vvReady 静默闸）＝§四十/§39③ 两裁决**已收** | ✅ 绿（auditMacChain 9/9、extensionHost ①-a 复绿） |
+| 绑定表/circuits | readMetaAt/getCircuitsSet 逐调现读（零缓存）＋写面经 projectRoot 现折 | ✅ 构造免疫 |
+| 模块 defIndex | buildHierDefIndex 每调重建（HierarchyTree 缓存随 refresh 作废） | ✅ |
+| 契约/grants | executeTool 每枪现读（R240/R242 在案） | ✅ |
+| 编译态 | resetCompilePanelForRootSwitch（lastJob/lastTextUri/泵队全清） | ✅ 在册（§三十二同族第四颗） |
+| 工程级 user.* | resetProjectTools＋按新根重装 | ✅ 在册（P1-① 同族） |
+| **MCP 桥** | **旧形 activate 一起定终身＝换根粘住**（移除/重排第一颗文件夹后旧管照听照答而 handler 现读新根＝老管替新根回话；新管「管道不存在」） | 🔴→✅ 本批真修 |
+
+**真修（本批，与桌面 `claim_bridge` 同一颗口径）**：`restartMcpBridgeForRootSwitch`——
+旧桥先放柄（旧管关＝退役）、契约按新根重折（loadApiContract 缓存只配 activate 那拍）、
+三闸（env/契约 mcp 关/占管探活）新根重判（换到关闸工程＝门不开＝⇔ 桌面摘牌）、幂等键按根
+（加第二颗文件夹＝空转）。挂进 onDidChangeWorkspaceFolders 序列（同族第五颗）。
+**口径对账表**：桌面 swap_project_root→ensure（幂等键按根＋GEN 退役旧环）⇔ 扩展壳换根事件
+→restart（放柄＋重判）；桌面审计无缓冲＝构造免疫 ⇔ 扩展壳缓冲按根分账（b1b2320）——
+两壳各按其构造落到**同一句话**：「账与桥只服务此刻那颗根」。
+**判据 E25 三支**：换根换管＋旧管连不上＋新管握手答 ping／幂等空转 skip 台不被自家探活
+clobber／关闸根摘牌。反向自证：restart 置空转 ⇒ E25① 当场红（桥粘旧管），复原 356/356 绿。
