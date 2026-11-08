@@ -9,6 +9,7 @@
 import * as vscode from 'vscode';
 import { writeWithSnapshotFs } from './snapshots';   // R280/#179
 import { projectRoot } from './dispatch';
+import { ToolError } from './toolRegistry';   // 5b92277 同尺：写面拒单（环上惰性——函数体内 new，模块体⛔ 取值〔projectStore 同环先例〕）
 import { t } from './i18n';   // S2-7：文件操作通知＝用户可见面
 import { uniqueName, uniqueFolderName, sanitizeNameInput } from './naming';
 import { findSandboxUris, isSandboxPath, rootRel } from './verilogDomain';
@@ -57,11 +58,48 @@ export async function readMetaAt(context: vscode.ExtensionContext, dirRel: strin
   } catch { return null; }
 }
 
+/** 写面读表（桌面 `read_table_for_write` 镜像［5b92277 同尺——绑定完整性④］）：
+ *  **缺席＝建一张**（合法支照旧）；**在场而读不动／JSON 坏／不是对象＝如实拒**（点名表路径
+ *  ＋修法〔修好或删掉重建〕）——旧形 `readMetaAt || 空表`＝把手编/在用的表**静默抹成空再盖写**
+ *  （数据损坏，账上连一声都没有）。读面（readMetaAt/bindingsForFile）口径不动——
+ *  读面⛔ 拒成 Err 是另一颗的账。 */
+async function readMetaForWrite(context: vscode.ExtensionContext, dirRel: string): Promise<VvMeta> {
+  const uri = metaUri(context, dirRel);
+  let raw: Uint8Array;
+  try { raw = await then(vscode.workspace.fs.readFile(uri)); }
+  catch (e) {
+    const code = String((e as { code?: string })?.code ?? '');
+    const msg = String((e as Error)?.message || e);
+    if (code === 'FileNotFound' || /ENOENT|no such file/i.test(msg)) return { circuits: [], bindings: {} };   // 缺席＝建一张
+    throw new ToolError('HANDLER_ERROR', `[API_HANDLER_ERROR] 绑定表「${metaPathOf(dirRel)}」在场而读不动（${msg.slice(0, 120)}）——⛔ 静默重建（会把在用的表抹成空再盖写）`, '',
+      '先修读不动的根因（权限/被占用）；要重建＝你自己删掉这颗表（数据损坏 ⛔ 工具代劳静默抹）');
+  }
+  let meta: unknown;
+  try { meta = JSON.parse(new TextDecoder().decode(raw)); }
+  catch {
+    throw new ToolError('HANDLER_ERROR', `[API_HANDLER_ERROR] 绑定表「${metaPathOf(dirRel)}」读不懂（JSON 损坏）——⛔ 静默重建（会把在用的表抹成空再盖写）`, '',
+      '修好这颗 JSON，或删掉它让下次写重建（⛔ 工具代劳静默抹——在用的绑定会无声消失）');
+  }
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) {
+    throw new ToolError('HANDLER_ERROR', `[API_HANDLER_ERROR] 绑定表「${metaPathOf(dirRel)}」不是对象（形状坏）——⛔ 静默重建`, '',
+      '修成对象形（{"circuits":[],"bindings":{}}），或删掉它重建');
+  }
+  const m = meta as { circuits?: unknown; bindings?: unknown } & Record<string, unknown>;
+  const extra: Record<string, unknown> = {};
+  for (const k of Object.keys(m)) if (k !== 'circuits' && k !== 'bindings') extra[k] = m[k];
+  return {
+    circuits: Array.isArray(m.circuits) ? m.circuits.map(String) : [],
+    bindings: m.bindings && typeof m.bindings === 'object' ? (m.bindings as Record<string, string>) : {},
+    _extra: Object.keys(extra).length ? extra : undefined,
+  };
+}
+
 /** R160 批次四转导出（res.readBindingTables / bindings.explain 的只读原语——⛔ 第二把尺） */
 export function metaPathOf(dirRel: string): string { return dirRel ? `${dirRel}/${META_FILE}` : META_FILE; }
 
 async function readMeta(context: vscode.ExtensionContext): Promise<VvMeta> {
-  return (await readMetaAt(context, '')) || { circuits: [], bindings: {} };
+  // 5b92277 同尺（根表写面臂——togglePartRole／migrate 根表支的读改写全走这颗；缺席建一张／坏表如实拒）。
+  return readMetaForWrite(context, '');
 }
 
 async function writeMeta(context: vscode.ExtensionContext, meta: VvMeta, dirRel = ''): Promise<void> {
@@ -160,7 +198,7 @@ export async function setBinding(context: vscode.ExtensionContext, celltype: str
 /** 直写某目录层表的绑定（固化/materialize 用；dirRel=''＝根表）。见 setBinding 头注的语义。 */
 export async function setBindingInDir(context: vscode.ExtensionContext, dirRel: string, celltype: string, partName: string | null): Promise<void> {
   const dir = dirRel.split('/').filter(Boolean).join('/');
-  const meta = (await readMetaAt(context, dir)) || { circuits: [], bindings: {} };
+  const meta = await readMetaForWrite(context, dir);   // 5b92277 同尺：缺席建一张／坏表如实拒（⛔ 静默抹空盖写）
   if (partName) {
     const full = normalizePartName(partName);
     meta.bindings[celltype] = layerValue(dir, full);          // 同层剥前缀、跨层写 `../`（一颗主人＝shared `layerValue`）
@@ -179,7 +217,7 @@ export async function setDocBindings(context: vscode.ExtensionContext, docName: 
   const docRel = docName ? (pathRel(root, vscode.Uri.joinPath(root, docName)) || docName) : '';
   if (!docRel) return '';                            // ⛔ 无名文档＝没资格写表（旧形状里这颗静默建根表是事故）
   const dir = docRel.includes('/') ? docRel.slice(0, docRel.lastIndexOf('/')) : '';
-  const meta = (await readMetaAt(context, dir)) || { circuits: [], bindings: {} };
+  const meta = await readMetaForWrite(context, dir);   // 5b92277 同尺：缺席建一张／坏表如实拒（⛔ 静默抹空盖写）
   // 判据住 `shared/bindingsLayer.docLayerWrite`（R167b）：桌面壳那份 Rust 写的是**同一颗函数**的镜像，
   // 两边由 `shared/bindingsFixtures.json` 成对判（⛔ 在这里再抄一份规则＝第四把尺）。
   meta.bindings = docLayerWrite(meta.bindings || {}, docRel, bindings || {});
@@ -483,7 +521,7 @@ export type { BindingHit } from '../../shared/bindingsLayer';
  *  一次「写全配置」能把部件清单刷 N 遍；中途崩还留半张表。 */
 async function putBindingsInDir(context: vscode.ExtensionContext, dirRel: string, entries: Array<{ key: string; value: string }>): Promise<void> {
   const dir = dirRel.split('/').filter(Boolean).join('/');
-  const meta = (await readMetaAt(context, dir)) || { circuits: [], bindings: {} };
+  const meta = await readMetaForWrite(context, dir);   // 5b92277 同尺：缺席建一张／坏表如实拒（⛔ 静默抹空盖写）
   for (const e of entries) meta.bindings[e.key] = e.value;
   await writeMeta(context, meta, dir);
 }
