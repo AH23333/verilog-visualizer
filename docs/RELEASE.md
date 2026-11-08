@@ -29,7 +29,9 @@ Agent/MCP 三颗脚本（mock-agent.mjs／mcp-server.cjs／opencode-agent.mjs）
 ② docs/CHANGELOG.md                  # 把「未发布 Unreleased」段归并到新版本段（该档以 R 批次为主键，
                                      #   归并时保留批次号；扩展壳的要点同步进 extension/CHANGELOG.md）
 ③ pnpm app:build                     # 本地全链（测试腿＋tauri build），产出 MSI/NSIS
-④ 真机验收：装 MSI 或 NSIS → 首启 → 打开工程 → 编译一张图 → 关窗重装一遍（覆盖安装语义）
+④ 真机验收：装 MSI 或 NSIS → 首启 → 打开工程 → 编译一张图 → 关窗重装一遍（覆盖安装语义）。
+   脚本化 harness 在 `scripts/release-lifecycle/`（install-verify.ps1／witness.cjs／uninstall-audit.ps1，
+   读数口径见 §7 最近一次实测记录）；
 ⑤ git tag v0.2.0 && git push --tags  # tag 版本号与 tauri.conf.json 对不上＝release.yml 当场红
 ⑥ CI（.github/workflows/release.yml）构建并上架 GitHub Release（MSI＋NSIS）
 ```
@@ -60,8 +62,11 @@ Agent/MCP 三颗脚本（mock-agent.mjs／mcp-server.cjs／opencode-agent.mjs）
 
 ## 4. 用户侧：装、用、升
 
-**装**：从 GitHub Release 下载 `Verilog Visualizer_<ver>_x64-setup.exe`（NSIS，推荐）或 `.msi`。
-首次安装若系统无 WebView2 会静默联网拉一次。⚠ **安装包当前未做代码签名**，Windows SmartScreen
+**装**：从 GitHub Release 下载 `Verilog Visualizer_<ver>_x64-setup.exe`（NSIS，**推荐**——当前用户安装、免 UAC）或 `.msi`。
+⚠ **MSI 需要管理员权限**：Tauri v2 的 WiX 模板钉死 `InstallScope="perMachine"`（生成物 main.wxs 实证；
+`wix.installMode` 配置项在 2.12 系不存在，探测过＝schema 拒收），无管理员时静默装报 1925 直接拒。
+普通用户引导到 NSIS；MSI 留给有管理员的企业部署。首次安装若系统缺 WebView2 会静默联网拉一次
+（安装包已内嵌引导器）。⚠ **安装包当前未做代码签名**，Windows SmartScreen
 会亮「未知发布者」警告——属预期（见 §5 缺口 R-2），点「仍要运行」即可。
 
 **用**：桌面壳本体零外部依赖。⚠ **Agent 面板的后端（mock/aider/claude/opencode）依赖机器上的
@@ -79,7 +84,7 @@ Node.js/对应 CLI**——mock 也要 `node`（`VV_NODE` 环境变量可指定�
 |---|---|---|---|
 | R-1 | **无自动更新** | 用户只能手工下载覆盖安装；发新版触达率低 | `src-tauri/Cargo.toml` 加 `tauri-plugin-updater`；`main.rs`/`lib.rs` 注册插件；`capabilities/` 加 `updater:default`；`tauri.conf.json` 配 `plugins.updater.endpoints`（GitHub Release 的 latest.json）＋`pubkey`；release.yml 加 `TAURI_SIGNING_PRIVATE_KEY`/`_PASSWORD` secrets 并上传 latest.json；前端加「检查更新」入口。Tauri v2 官方文档 §Updater 全链可走通。 |
 | R-2 | **安装包无代码签名** | SmartScreen「未知发布者」警告，企业策略严格的机器装不上 | 需购 OV/EV 证书；打包侧在 `bundle.windows` 配 `signCommand`（signtool 调用）；CI 走 secrets。⛔ 自签证书（与用户自制的假安全无差）。 |
-| R-3 | **Agent 后端依赖系统 Node.js** | 无 Node 的机器上 Agent 面板全不可用（UI 如实显示，非静默坏） | 若要把「开箱可用」做满：把 Node 运行时随包（`bundle.resources` 加便携 node，+~30 MiB，spawn 指向包内路径）；或 mock-agent.mjs 编译成单 exe（Node SEA）。属产品取舍，需拍板。 |
+| R-3 | **Agent 后端依赖系统 Node.js** | 无 Node 的机器上 Agent 面板全不可用（UI 如实显示，非静默坏） | **已裁决（2026-11-08 发布线）：不随包。** 读数：node.exe x64 单文件 ~80 MiB，NSIS 压缩后安装包 +25~30 MiB（现包 8.77 MiB＝×3.5~4 倍）；换来的只是 **mock 演示后端**开箱可用——真后端（claude/aider/opencode）各有自己的 CLI 依赖（node/python/独立二进制），随包 node 救不了它们。代价侧还有随包运行时的安全补丁责任。维持现状：面板可用性行如实亮「哪颗跑得动」，前置依赖写在本档 §4。若要推翻裁决，重新打开的理由只有一个：mock 被升级成「离线演示模式」产品卖点。 |
 | R-4 | **docs/CHANGELOG.md 全挂 Unreleased** | 首发版前无版本段可读 | 首次发版执行 §2 第②步时归并即可，非缺陷。 |
 
 ## 6. CI 分工（ci.yml ⇔ release.yml）
@@ -89,3 +94,31 @@ Node.js/对应 CLI**——mock 也要 `node`（`VV_NODE` 环境变量可指定�
   `workflow_dispatch` 两线都构建只传 Artifacts（试包用）。两个 job 都有**tag⇔版本号对账**闸，
   对不上当场红。⚠ 本工作流写成后尚未在 GitHub 真跑过（本地等价链 R375 已通）——
   首次 tag 发布后把该句摘牌并回填实测读数。
+
+## 7. 真机验收记录（装·用·升·卸全链实测）
+
+**2026-11-08（发布线批）**：双安装包 × 完整生命周期，harness＝`scripts/release-lifecycle/` 三颗
+（install-verify.ps1 静态面／witness.cjs CDP 页内证人／uninstall-audit.ps1 残留审计）。
+旧版演员＝既有 0.1.0 包（改图标/配置前的那次构建），新版＝0.1.1 测试包（bump 脚本现升现降，跑完已回 0.1.0）。
+
+**真装（NSIS 0.1.0，静默 /S）**：退出码 0；安装目录 `%LOCALAPPDATA%\Verilog Visualizer`（免 UAC）；
+注册表 HKCU 卸载项 DisplayVersion=0.1.0、Publisher=verilogviz（旧包默认值）；桌面+开始菜单快捷方式在场。
+⚠ 抓到一颗真缺陷：**旧包装不进 sidecar/opencode-agent.mjs**（旧包构建早于该资源入册）——新版 0.1.1 三颗资源全齐。
+
+**真用（装出来的 exe，CDP 页内证人）**：0.1.0 与 0.1.1 两版均 PASS——status IPC 往返 projectRoot 念对
+（cwd 约定生效）、listSources 读到种子工程 counter.v、**Yosys WASM 在包装态真初始化**（21MB 资产解析正常）、
+**agentRun(mock) 接受且事件流回**（安装目录的 scripts/mock-agent.mjs 解析＋node spawn 全链真跑）、
+getVersion 读数正确。已知 harness 现象：装/升后**首发**起 evaluate 偶发「Execution context was destroyed」
+（首跑初始化竞态，重跑即绿）——非产品缺陷。
+
+**真升（0.1.0 → 0.1.1 覆盖装，NSIS/MSI 各一遍）**：注册表版本 0.1.0→0.1.1、Publisher verilogviz→AH23333
+（元数据修复落地实证）、exe 文件版本同步；**用户数据全留**——localStorage 主题 hcDark 跨升级保留、
+`%APPDATA%\com.verilogviz.app` 的 .window-state.json/last-project.json/recent-projects.json 不动。
+
+**真卸（0.1.1，NSIS /S 与 msiexec /x 各一遍）**：安装目录、开始菜单、桌面快捷方式、卸载注册表项四项全清。
+残留（设计内保留，与 VS Code 同款口径）：`%APPDATA%\com.verilogviz.app` 三颗 JSON（窗口状态/最近工程）；
+`%LOCALAPPDATA%\com.verilogviz.app\EBWebView`（WebView2 用户数据，本机实测 124.64 MiB＝含 dev 期积累）；
+注册表 `HKCU\Software\<publisher>\Verilog Visualizer` 一颗安装路径指针（NSIS/MSI 惯例不卸）。
+
+**MSI 额外读数**：无管理员静默装＝**1925 硬拒**（WiX 模板 InstallScope=perMachine，2.12 系无 per-user 配置，
+schema 拒收实证）；提权后装/升/卸全绿。结论已写进 §4：普通用户引导 NSIS。
