@@ -991,3 +991,37 @@ L5591 校验读（defMods）＋L5564 队列重读，Node 结构无 content 字�
 content（或等价 def_cache）；判据＝mcpserver.test.rs `compile_closure_reports_the_five_error_families`
 族加读数钉（Rust 侧读盘经 fs::read_to_string，计数钩注 read_text 包装）。两壳引擎语义同步纪律同前。
 
+## §三十四 扩展宿主生命周期长跑（2026-11-08 第五批 T2，调度线点单「挂 8 小时」）
+
+**射程诚实账**：既有 soakSuite（2026-11-07 基建）只打**工具层**（executeTool 混合枪）；调度线点的
+「watcher／定时器／MCP 桥／agent 会话／反复开关工程」需要**生命周期层**——新装 `soakLifecycle`
+（extension/src/test-real/，VV_SOAK_SUITE 选择，默认旧闸不动）。⛔ 走 activate 的理由：activate 拉
+webview 造板（headless 测试宿主的非泄漏面噪音）；watcher 的「事件→handler」接线是 VS Code 的事，
+泄漏面在我们的 handler 链——套件逐枪直调生产原班函数（recompileOnExternalChange＝watcher handler、
+ModuleTree.getChildren＝树刷新重读、resetProjectTools＋resetCompilePanelForRootSwitch＋
+loadUserToolsAtStartup＝换工程监听原班序列、startMcpBridge＋逐枪 client 连/断＝agent 会话在扩展壳的
+真身——R344 起扩展壳无 agent 运行时）。
+
+**首跑白跑实证（审计面）**：种子没 `.vv/` ⇒ `enqueueAuditLine` 门口 `vvReady` 全丢（不缓冲不落盘）＝
+审计写面零覆盖。种子补 `.vv/project.json` 开户后真跑：**滚动帽反复触发**——日档 bounded 418 行，
+滚动标记上账「累计 lost=6059」（入队 ≈3000 executeTool＋3000 桥枪＋428 tick≈6400，账平）。
+
+**读数（3000 枪×2 跑，窗 150，真扩展宿主 dev-host＋expose-gc＋快照对）**：
+
+| 轴 | 读数 | 判 |
+|---|---|---|
+| 失败枪 | 0/3000 ×2 | 绿 |
+| handles | 4→4（+0）／6→4 | 绿（帽 50） |
+| resources／timers | +0／0 | 绿（审计定时器＝一次性再装，窗间自灭） |
+| RSS／gc 地板 | -20.5MB／-0.2MB | **零爬升**（首跑碎片主导形 +5.6/-0.2 同判） |
+| 桥 conns 尾 | 0（3000 连/断全收尸） | 绿 |
+| userTools（20 轮换工程清场重装） | 0→0（⛔ 叠） | 绿 |
+| 快照对差分（1800↔3000 枪） | 差值全在阈下 | 滞留物种不显著 |
+
+**判**：生命周期四面**无泄漏签名**（句柄平、gc 地板平、连接收尸全回、清场不叠）。8h 压缩诚实账：
+墙钟 ~31s/跑；压缩语义＝每枪等价一拍用户操作（3000 枪 ≈ 8h 中频使用 1 枪/10s 的操作量），
+字面 8h 挂机归机器后台另议（本闸拦的是「慢爬」——单调爬在 20 窗内必然现形）。
+
+**顺带修**：发射器「地板跟爬＝真滞留主导」判词在 RSS/地板**双负**时误标（首跑撞上）→只在真有
+爬升时判；soakSuite.ts TS2322（filter 宽化）补 type predicate＝`pnpm -C extension typecheck` 解锁零红。
+

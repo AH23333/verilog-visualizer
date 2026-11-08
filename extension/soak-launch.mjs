@@ -18,10 +18,13 @@ const TIMEOUT_MS = 600_000;
 
 const sh = (cmd, opts = {}) => require('node:child_process').execSync(cmd, { stdio: 'inherit', ...opts });
 
+// 套件选择（2026-11-08）：默认 soakSuite（工具层混合枪）；VV_SOAK_SUITE=soakLifecycle ⇒
+// 生命周期四面长跑（watcher 链/审计定时器/MCP 桥连接 churn/换工程清场——调度线 T2）。
+const suite = process.env.VV_SOAK_SUITE ?? 'soakSuite';
 esbuild.buildSync({
-  entryPoints: [path.join(here, 'src', 'test-real', 'soakSuite.ts')],
+  entryPoints: [path.join(here, 'src', 'test-real', `${suite}.ts`)],
   bundle: true, platform: 'node', format: 'cjs',
-  outfile: path.join(here, 'dist', 'soakSuite.cjs'),
+  outfile: path.join(here, 'dist', `${suite}.cjs`),
   external: ['vscode'],
   logLevel: 'silent',
 });
@@ -34,7 +37,8 @@ for (const [rel, text] of Object.entries({
   'top.v': 'module top; adder a1(); endmodule\n',
   'adder.v': 'module adder; endmodule\n',
   'main.djs': '{"cells":[]}',
-  '.verilogviz.json': JSON.stringify({ circuits: ['main.djs'], bindings: {} }),
+  '.verilogviz.json': JSON.stringify({ circuits: ['main.djs'], bindings: { adder: 'adder.v' } }),   // 绑定录全＝lifecycle 编译面干净闭包（soakSuite 不编译，零影响）
+  '.vv/project.json': '{"kind":"project"}',   // 审计开户（2026-11-08 lifecycle 首跑实证：没它 enqueue 门口全丢＝审计写面白跑）
 })) {
   const p = path.join(ws, rel);
   fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -46,7 +50,7 @@ const profile = path.join(scratch, `vv-soak-profile-${Date.now()}`);
 const args = [
   '.', ws,
   '--extensionDevelopmentPath', path.join(repo, 'extension'),
-  '--extensionTestsPath', path.join(repo, 'extension', 'dist', 'soakSuite.cjs'),
+  '--extensionTestsPath', path.join(repo, 'extension', 'dist', `${suite}.cjs`),
   '--user-data-dir', profile,
   '--disable-extension', 'local.verilog-visualizer-vscode',
   '--disable-workspace-trust', '--disable-gpu', '--no-sandbox',
@@ -95,15 +99,20 @@ if (!fs.existsSync(resultsPath)) {
 }
 const r = JSON.parse(fs.readFileSync(resultsPath, 'utf8'));
 
-// 曲线摘要：逐窗读数（调度线：报曲线和拐点，⛔ 只报起止值）
-console.log('\niter   累计s   rssMB  heapUsed  gc地板  handles  resources  timers  p50ms  maxms');
+// 曲线摘要：逐窗读数（调度线：报曲线和拐点，⛔ 只报起止值）。lifecycle 套件多两列（桥 conns/userTools），缺位␣—
+console.log('\niter   累计s   rssMB  heapUsed  gc地板  handles  resources  timers  p50ms  maxms   conns  uTools');
 for (const s of r.samples) {
-  console.log(`${String(s.iter).padStart(5)} ${String((s.ms / 1000).toFixed(0)).padStart(7)} ${String(s.rssMB).padStart(7)} ${String(s.heapUsedMB).padStart(9)} ${String(s.heapUsedGcMB ?? '—').padStart(7)} ${String(s.handles).padStart(8)} ${String(s.resources).padStart(10)} ${String(s.timers).padStart(7)} ${String(s.p50ms).padStart(6)} ${String(s.maxMs).padStart(7)}`);
+  console.log(`${String(s.iter).padStart(5)} ${String((s.ms / 1000).toFixed(0)).padStart(7)} ${String(s.rssMB).padStart(7)} ${String(s.heapUsedMB).padStart(9)} ${String(s.heapUsedGcMB ?? '—').padStart(7)} ${String(s.handles).padStart(8)} ${String(s.resources).padStart(10)} ${String(s.timers).padStart(7)} ${String(s.p50ms ?? '—').padStart(6)} ${String(s.maxMs ?? '—').padStart(7)} ${String(s.bridgeConns ?? '—').padStart(6)} ${String(s.userTools ?? '—').padStart(6)}`);
 }
-console.log(`\n[soak] ${r.iters} 枪（失败 ${r.failedCalls}）／句柄 ${r.samples[0].handles}→${r.samples.at(-1).handles}（+${r.handleGrowth}，帽 ${r.handleCap}）／RSS 净 ${r.rssGrowthMB}MB`);
+console.log(`\n[soak] ${r.iters} 枪（失败 ${r.failedCalls}）／句柄 ${r.samples[0].handles}→${r.samples.at(-1).handles}（+${r.handleGrowth}，帽 ${r.handleCap}）／RSS 净 ${r.rssGrowthMB}MB` +
+  (r.resourceGrowth !== undefined ? `／resources 净 ${r.resourceGrowth}` : '') +
+  (r.connsLeaked !== undefined ? `／桥 conns 尾=${r.samples.at(-1).bridgeConns}（泄=${r.connsLeaked}）／userTools 尾=${r.samples.at(-1).userTools}（叠=${r.toolsGrew}）` : ''));
 if (r.gcAvailable) {
-  console.log(`[soak] 判据②：全 gc 地板净 ${r.gcFloorGrowthMB}MB ⇔ RSS 净 ${r.rssGrowthMB}MB——` +
-    `${r.gcFloorGrowthMB >= r.rssGrowthMB * 0.5 ? '地板跟爬＝**真滞留**主导' : '地板缓于总量＝**碎片**主导（短命对象卡在保留页）'}`);
+  // ⚠ 双负（净下降）时「地板跟爬」那句是误标——只在真有爬升时比较（2026-11-08 lifecycle 首跑撞上）
+  console.log(r.rssGrowthMB > 0
+    ? `[soak] 判据②：全 gc 地板净 ${r.gcFloorGrowthMB}MB ⇔ RSS 净 ${r.rssGrowthMB}MB——` +
+      `${r.gcFloorGrowthMB >= r.rssGrowthMB * 0.5 ? '地板跟爬＝**真滞留**主导' : '地板缓于总量＝**碎片**主导（短命对象卡在保留页）'}`
+    : `[soak] 判据②：RSS 净 ${r.rssGrowthMB}MB／地板净 ${r.gcFloorGrowthMB}MB——双负＝零爬升（⛔ 套「跟爬/碎片」判词）`);
 }
 // 判据①：快照对差分——按 (type,name) 聚合 selfSize，差值 Top 榜＝滞留者指名
 if (r.snapshotFiles?.length === 2) {

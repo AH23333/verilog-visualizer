@@ -67,7 +67,7 @@ export async function run(): Promise<void> {
     ['sys.selfCheck', {}],
     ['res.readBindingTables', {}],
     ['graph.read', { path: 'main.djs' }],
-  ].filter(([t]) => !process.env.VV_SOAK_SOLO || t === process.env.VV_SOAK_SOLO);
+  ].filter((e): e is [string, Record<string, unknown>] => !process.env.VV_SOAK_SOLO || e[0] === process.env.VV_SOAK_SOLO);
 
   const t0 = Date.now();
   const samples: Sample[] = [];
