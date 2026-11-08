@@ -43,8 +43,10 @@ describe('RT-21② ②：夹具成对判（同一张表真跑判官）', () => {
 
 describe('RT-21② ③：拒读钉（码/句/不带内容）', () => {
   it('CREDENTIAL_FILE 抛（两壳同码——Rust 侧同款）＋hint 骨头一字不差＋message 点名段 ⛔ 带内容字节', () => {
-    let err: { code?: string; message?: string; hint?: string } | null = null;
-    try { throwCredentialRefused('.env', '.env'); } catch (e) { err = e as typeof err; }
+    // 拒抛捕获（TS 5.8 CFA 会把 try/catch 赋值的变量窄成 never——IIFE 返回式绕开，语义同一颗）
+    const err = ((): { code?: string; message?: string; hint?: string } | null => {
+      try { throwCredentialRefused('.env', '.env'); return null; } catch (e) { return e as { code?: string; message?: string; hint?: string }; }
+    })();
     expect(err?.code).toBe('CREDENTIAL_FILE');
     expect(err?.message).toContain('[API_CREDENTIAL_FILE]');
     expect(err?.message).toContain('凭据档');

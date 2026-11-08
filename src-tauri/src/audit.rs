@@ -317,12 +317,18 @@ fn seal_now(root: &Path, key: &[u8]) {
             let mut out = String::new();
             for l in raw.lines().filter(|l| !l.trim().is_empty()) {
                 let mut v = serde_json::from_str::<Value>(l).unwrap_or_else(|_| json!({ "raw": l }));
+                // 滚动标记行（audit.roll）的两颗迁移特判（与读侧 verify_day 同尺，2026-11-08 移交④同批）：
+                // ① 滚动行本身按 prev='' 补签（链重起声明——按 running prev 签＝验签必炸）；
+                // ② 滚动行之后 prev＝chainFrom（被切段末行 mac）——照续 roll 自己的 mac＝
+                //    紧跟其后的无签行被补签成 prev=roll.mac，读侧按 chainFrom 续验⇒冤判 bad。
+                let is_roll = v.get("ref").and_then(|r| r.as_str()) == Some("audit.roll");
+                let chain_from = v.get("chainFrom").and_then(|c| c.as_str()).map(|s| s.to_string());
                 if let Some(existing) = v.get("mac").and_then(|m| m.as_str()).map(|s| s.to_string()) {
-                    prev = existing;
+                    prev = if is_roll { chain_from.unwrap_or(existing) } else { existing };
                 } else {
-                    let m = sign_line(key, &prev, &v);
+                    let m = sign_line(key, if is_roll { "" } else { &prev }, &v);
                     v["mac"] = json!(m.clone());
-                    prev = m;
+                    prev = if is_roll { chain_from.unwrap_or(m) } else { m };
                 }
                 out.push_str(&serde_json::to_string(&v).unwrap_or_default());
                 out.push('\n');
@@ -742,6 +748,44 @@ mod tests {
         assert_eq!(integ2["bad"], json!(1), "伪造滚动行要现形: {integ2}");
         assert_eq!(integ2["verified"], json!(3), "伪滚动⛔ 续链（l3 照真链过）: {integ2}");
         assert_eq!(served2.len(), 3);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// 迁移×滚动交叉格：滚动标记后紧跟无签 legacy 行 ⇒ seal_now 给那颗补签的 prev 必须是
+    /// chainFrom（⛔ roll 行自己的 mac）——否则读侧按 chainFrom 续验＝冤判 bad。
+    /// 反向自证：摘 seal_now 的 ② 特判（prev 恒续该行 mac）＝迁移后读侧 bad=1＝本格红。
+    #[test]
+    fn seal_migration_signs_post_roll_legacy_lines_from_chain_from() {
+        let root = std::env::temp_dir().join(format!("vv-rollmig-{}", trace_id()));
+        let dir = root.join(".vv").join("audit");
+        fs::create_dir_all(&dir).unwrap();
+        let Some(k) = mac_key() else {
+            eprintln!("vv-rollmig：钥匙缺席的机器跳过签名面");
+            return;
+        };
+        let mk = |tool: &str| json!({
+            "ts": "2026-11-08T01:02:03Z", "traceId": "rollmg01", "tool": tool, "ref": tool,
+            "subject": "agent", "channel": "mcp", "verdict": "auto", "ms": 0.1,
+            "argsDigest": "", "configHash": "0000000000000000", "note": ""
+        });
+        let mut l1 = mk("sys.ping");
+        let mac1 = sign_line(k, "", &l1);
+        l1["mac"] = json!(mac1);
+        let mut roll = json!({ "chainFrom": mac1, "ref": "audit.roll", "ts": "2026-11-08T01:02:04Z" });
+        let rm = sign_line(k, "", &roll);
+        roll["mac"] = json!(rm);
+        let legacy = mk("sys.listTools");   // 无签（旧版两壳混写留下的 legacy 行）
+        let day = today();
+        let file = dir.join(format!("trace-{day}.jsonl"));
+        fs::write(&file, format!("{l1}\n{roll}\n{legacy}\n")).unwrap();
+        seal_now(&root, k);
+        let raw = fs::read_to_string(&file).unwrap();
+        let (served, integ) = verify_day(&root, &raw, &day);
+        // 迁移真迁过档 ⇒ 尾部多落一颗 audit.seal 账行（设计内——「真迁过才落」），共四行全真签。
+        assert_eq!(integ["bad"], json!(0), "迁移后读侧零冤判（补签 prev＝chainFrom）: {integ}");
+        assert_eq!(integ["verified"], json!(4), "三行＋seal 账行全真签: {integ}");
+        assert_eq!(served.len(), 4);
+        assert_eq!(served[3]["ref"], json!("audit.seal"), "尾行＝seal 账行（真迁过的证）");
         let _ = fs::remove_dir_all(&root);
     }
 

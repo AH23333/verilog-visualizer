@@ -10,6 +10,8 @@
  *  ⑤ 滚动链真跑（501 行触发日档帽：滚动标记行带 mac＝prev='' 自洽〔验签从 '' 起算〕＋滚动点
  *    断链一颗照实 bad〔⛔ 整档重签＝篡改〕）。
  *  ⑥ AuditLine 名册 mac 第 11 颗字段（两壳对账合同信号在案）。
+ *  ⑦ 多窗口同工程竞合真演（两窗同开一档＝两个扩展宿主各写各的）：「读→写」间隙他窗落一批＝
+ *    探针发现→以新拍重签重合并——两窗的行都保＋链从新尾续全 verified（⛔ 后写者整批盖没先写者）。
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as crypto from 'node:crypto';
@@ -224,5 +226,49 @@ describe('RT-08⑤ ⑥：名册与接线钉', () => {
     const td = read('extension/src/toolsDomain.ts');
     expect(td, '读面整合臂').toContain('readAuditDayVerified(ctx, date)');
     expect(td, 'integrity 进回包').toContain('integrity: f.integrity');
+  });
+});
+
+describe('RT-08⑤ ⑦：多窗口同工程竞合（整写前探针重合并——2026-11-08 多窗口面）', () => {
+  it('他窗在「读→写」间隙落一批：两窗的行都保＋链从新尾续全 verified（⛔ 整批盖没）', async () => {
+    const { auditToolCall, flushAudit, readAuditDayVerified } = await import('../../extension/src/apiAudit');
+    const { signLineMac, canonicalAudit } = await import('../../extension/src/auditMac');
+    const day = await today();
+    // 窗 A 先落 A1（此时档＝[A1]）
+    await auditToolCall(ctx(), { tool: 'res.ping', ref: 'res.ping', subject: 'agent', channel: 'mcp', verdict: 'auto', ms: 1, args: {} });
+    await flushAudit(ctx());
+    // 竞合真演：本产品第一轮**基准读**之后、**探针读**之前，把「他窗」一行写进日档（读→写间隙的竞合）。
+    //  注入点＝日档第 1 次读（基准拍）；探针拍（第 2 次）读到注入后的新文＝发现竞合→以新拍重签重合并。
+    const fsAny = (vscode as unknown as { workspace: { fs: { readFile: (u: unknown) => Promise<Uint8Array>; writeFile: (u: unknown, c: Uint8Array) => Promise<unknown> } } }).workspace.fs;
+    const origRead = fsAny.readFile;
+    let dayReads = 0;
+    fsAny.readFile = async (u: unknown): Promise<Uint8Array> => {
+      const out = await origRead(u);
+      if (String(u).includes(`trace-${day}`)) {
+        dayReads += 1;
+        if (dayReads === 1) {
+          const a1 = JSON.parse(new TextDecoder().decode(out).split('\n').filter(Boolean)[0]) as { mac: string };
+          const foreign = { ts: '2026-01-02T00:00:00.000Z', traceId: 'win2', tool: 'res.ping', ref: 'res.ping', subject: 'agent', channel: 'mcp', verdict: 'auto', ms: 2, argsDigest: 'd', configHash: 'h' };
+          const merged = new TextDecoder().decode(out) + canonicalAudit({ ...foreign, mac: signLineMac(KEY, a1.mac, foreign) }) + '\n';
+          await fsAny.writeFile(u, new TextEncoder().encode(merged));
+        }
+      }
+      return out;
+    };
+    try {
+      await auditToolCall(ctx(), { tool: 'res.ping', ref: 'res.ping', subject: 'agent', channel: 'mcp', verdict: 'auto', ms: 3, args: {} });
+      await flushAudit(ctx());
+      expect(dayReads, '竞合被真演到（基准→探针→重读＝三拍日档读）').toBeGreaterThanOrEqual(3);
+    } finally {
+      fsAny.readFile = origRead;
+    }
+    const raw = await readDisk(`.vv/audit/trace-${day}.jsonl`);
+    const lines = raw.split('\n').filter(Boolean);
+    expect(lines.length, '两窗的行都保（⛔ 后写者整批盖没先写者）').toBe(3);
+    expect(lines.some((l) => l.includes('win2')), '他窗那行在档').toBe(true);
+    // 链自洽：探针发现竞合→以新拍重签（我们那行改从他窗尾巴续）——整档 verified ⛔ 假 bad
+    const v = await readAuditDayVerified(ctx(), day);
+    expect(v.integrity?.bad, '竞合后链两不断（⛔ 假 bad 风暴）').toBe(0);
+    expect(v.integrity?.verified, '三行全 verified').toBe(3);
   });
 });

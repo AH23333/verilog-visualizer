@@ -46,8 +46,11 @@ describe('5b92277 同尺 ①：readMetaForWrite 三案真跑（写面公开臂�
     const bad = '{oops 这不是 json';
     await stub.seedText(`${ROOT}/.verilogviz.json`, bad);
     const { setBindingInDir } = await import('../../extension/src/sandboxFiles');
-    let err: { code?: string; message?: string; hint?: string } | null = null;
-    try { await setBindingInDir(ctx(), '', 'counter', 'lib/counter.djs'); } catch (e) { err = e as typeof err; }
+    // 拒约捕获（TS 5.8 CFA 会把 try/catch 赋值的变量窄成 never——.then 两路绕开，语义同一颗）
+    const err = await setBindingInDir(ctx(), '', 'counter', 'lib/counter.djs').then(
+      () => null as null,
+      (e: unknown) => e as { code?: string; message?: string; hint?: string },
+    );
     expect(err?.code, '坏表拒码').toBe('HANDLER_ERROR');
     expect(err?.message, '点名表与「⛔ 静默重建」').toContain('.verilogviz.json');
     expect(err?.message).toContain('⛔ 静默重建');

@@ -323,56 +323,71 @@ async function doFlush(context: vscode.ExtensionContext): Promise<number> {
   if (!await vvReady(context)) { pending.unshift(...batch); return 0; }
   const macKey = await auditMacKey();
   const file = vscode.Uri.joinPath(projectRoot(context), '.vv', 'audit', `trace-${auditDay()}.jsonl`);
-  let cap: string[] = [];
-  try { cap = new TextDecoder().decode(await then(vscode.workspace.fs.readFile(file))).split('\n').filter(Boolean); } catch { /* 新日新文件 */ }
-  // RT-08⑤：签名续链——链头＝档末行 mac（末行 unsigned/新档＝空串重起，⇔ 桌面 last_signed_mac_of 同判）；
-  // batch 逐行挂 mac＝**canonical 字母序紧凑落盘**（⇔ serde Value Display 同形——读侧重算逐字节对得上；
-  // JSON 数字的整型/浮点标签在 parse 后丢的重算错位病由此断根）。钥匙缺＝unsigned 原样落（在案）。
-  let prev = lastSignedMacOfText(cap.join('\n'));
-  const signedBatch = batch.map((rawLine) => {
-    if (!macKey) return rawLine;
-    const v = JSON.parse(rawLine) as Record<string, unknown>;
-    const m = signLineMac(macKey, prev, v);
-    v.mac = m;
-    prev = m;
-    return canonicalAudit(v);
-  });
-  cap.push(...signedBatch);
-  if (cap.length > 500) {
-    const keep = 400;
-    const dropped = cap.length - keep;
-    // chainFrom＝**被切段的末行 mac**（滚动切断点的链指针——读侧 `audit.roll` 特判把 prev 重置
-    //  成它＝保留段链续〔⛔ 连锁 bad；⛔ 整档重签＝篡改〕；macKey 缺＝不带〔unsigned 面〕）。
-    const chainFrom = macKey ? lastSignedMacOfText(cap.slice(0, dropped).join('\n')) : '';
-    cap = cap.slice(cap.length - keep);              // ⚠ 留"最后 keep 行"＝从**头部**切，⛔ 写成 slice(dropped)（那会只留 dropped 行，而标记里那句"丢弃最旧 N 行"当场变成第二颗谎——本批证人抓到的就是这一格）
-    lost += dropped;
-    const roll: AuditLine & { chainFrom?: string } = {
-      ts: new Date().toISOString(), traceId: '', tool: null, ref: AUDIT_ROLL_REF, subject: 'audit', channel: 'audit',
-      verdict: 'auto', ms: 0, argsDigest: '', configHash: configHash(),
-      note: `日档帽 500：本次丢弃最旧 ${dropped} 行（累计 lost=${lost}）。本行＝滚动标记，⛔ 一次调用`,
-      ...(chainFrom ? { chainFrom } : {}),
-    };
-    // RT-08⑤：滚动标记行按 **prev=''** 签＝链重起声明（验签从 '' 起算自洽；链从 chainFrom 续——
-    //  ⛔ 读侧特判逐字同规则）。死代码切除：`prev = rm`（滚动后本批的 prev 无消费——下批链头从档读）。
-    if (macKey) { const rm = signLineMac(macKey, '', roll); cap.unshift(canonicalAudit({ ...roll, mac: rm })); }
-    else cap.unshift(JSON.stringify(roll));
-  }
-  try {
-    await then(vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(projectRoot(context), '.vv', 'audit'))).catch(() => undefined);
-    await then(vscode.workspace.fs.writeFile(file, new TextEncoder().encode(cap.join('\n') + '\n')));
-    return batch.length;
-  } catch (e) {
-    // 那批⛔ 丢：回到缓冲等下一次催（盘满/只读/被外部程序占用都是暂时的）。
-    // ⚠ 这里⛔ 记 `lost`——行还在缓冲里就没丢，记了＝自检从此喊一颗假警报（只有下面那颗缓冲上限
-    //   真裁掉行、以及②的日档滚动才算丢）。留下 `lastError` 让"这一跑写不进去"看得见，且缓冲有顶：
-    //   超上限就从最旧一头裁掉并计入 lost（⛔ 无限堆＝把丢账换成炸扩展宿主）。
-    lastError = String(e instanceof Error ? e.message : e).slice(0, 200);
-    pending.unshift(...batch);
-    if (pending.length > 2000) {
-      const dropped = pending.length - 2000;
-      pending = pending.slice(dropped);
-      lost += dropped;
+  const readDay = async (): Promise<string[]> => {
+    try { return new TextDecoder().decode(await then(vscode.workspace.fs.readFile(file))).split('\n').filter(Boolean); } catch { return []; }
+  };
+  // 多窗口同工程竞合（两窗同开一档＝两个扩展宿主各写各的；2026-11-08 多窗口面探得）：本壳整写模型
+  // ＝读全文→挂批→整写回，两窗同拍时**后写者把先写者那批整批盖没**（链还验得过＝丢得无声）。
+  // 整写前再读一拍当探针：变了＝以新拍为准重签重合并（两窗的行都保、链从新尾续＝两不断）；
+  // 第二轮照写（重读与写之间的发丝缝仍撞＝他窗下一拍同款探针会把我们这批合并回去＝自愈；
+  // 桌面端是 append 模型从不覆写，天然不在此病）。
+  for (let attempt = 0; ; attempt++) {
+    const base = await readDay();
+    // RT-08⑤：签名续链——链头＝档末行 mac（末行 unsigned/新档＝空串重起，⇔ 桌面 last_signed_mac_of 同判）；
+    // batch 逐行挂 mac＝**canonical 字母序紧凑落盘**（⇔ serde Value Display 同形——读侧重算逐字节对得上；
+    // JSON 数字的整型/浮点标签在 parse 后丢的重算错位病由此断根）。钥匙缺＝unsigned 原样落（在案）。
+    let prev = lastSignedMacOfText(base.join('\n'));
+    const signedBatch = batch.map((rawLine) => {
+      if (!macKey) return rawLine;
+      const v = JSON.parse(rawLine) as Record<string, unknown>;
+      const m = signLineMac(macKey, prev, v);
+      v.mac = m;
+      prev = m;
+      return canonicalAudit(v);
+    });
+    let cap = [...base, ...signedBatch];
+    let dropped = 0;
+    if (cap.length > 500) {
+      const keep = 400;
+      dropped = cap.length - keep;
+      // chainFrom＝**被切段的末行 mac**（滚动切断点的链指针——读侧 `audit.roll` 特判把 prev 重置
+      //  成它＝保留段链续〔⛔ 连锁 bad；⛔ 整档重签＝篡改〕；macKey 缺＝不带〔unsigned 面〕）。
+      const chainFrom = macKey ? lastSignedMacOfText(cap.slice(0, dropped).join('\n')) : '';
+      cap = cap.slice(cap.length - keep);              // ⚠ 留"最后 keep 行"＝从**头部**切，⛔ 写成 slice(dropped)（那会只留 dropped 行，而标记里那句"丢弃最旧 N 行"当场变成第二颗谎——本批证人抓到的就是这一格）
+      const roll: AuditLine & { chainFrom?: string } = {
+        ts: new Date().toISOString(), traceId: '', tool: null, ref: AUDIT_ROLL_REF, subject: 'audit', channel: 'audit',
+        verdict: 'auto', ms: 0, argsDigest: '', configHash: configHash(),
+        note: `日档帽 500：本次丢弃最旧 ${dropped} 行（累计 lost=${lost + dropped}）。本行＝滚动标记，⛔ 一次调用`,
+        ...(chainFrom ? { chainFrom } : {}),
+      };
+      // RT-08⑤：滚动标记行按 **prev=''** 签＝链重起声明（验签从 '' 起算自洽；链从 chainFrom 续——
+      //  ⛔ 读侧特判逐字同规则）。`lost` 只在真写出的那一轮才记（竞合重来的中间轮 ⛔ 提前入账）。
+      if (macKey) cap.unshift(canonicalAudit({ ...roll, mac: signLineMac(macKey, '', roll) }));
+      else cap.unshift(JSON.stringify(roll));
     }
-    throw e;
+    // 竞合探针（只在第一轮）：整写前再读——与挂批基准不同＝他窗刚落过一批，以新拍重来一次。
+    if (attempt === 0) {
+      const fresh = await readDay();
+      if (fresh.join('\n') !== base.join('\n')) continue;
+    }
+    try {
+      await then(vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(projectRoot(context), '.vv', 'audit'))).catch(() => undefined);
+      await then(vscode.workspace.fs.writeFile(file, new TextEncoder().encode(cap.join('\n') + '\n')));
+      lost += dropped;
+      return batch.length;
+    } catch (e) {
+      // 那批⛔ 丢：回到缓冲等下一次催（盘满/只读/被外部程序占用都是暂时的）。
+      // ⚠ 这里⛔ 记 `lost`——行还在缓冲里就没丢，记了＝自检从此喊一颗假警报（只有下面那颗缓冲上限
+      //   真裁掉行、以及②的日档滚动才算丢）。留下 `lastError` 让"这一跑写不进去"看得见，且缓冲有顶：
+      //   超上限就从最旧一头裁掉并计入 lost（⛔ 无限堆＝把丢账换成炸扩展宿主）。
+      lastError = String(e instanceof Error ? e.message : e).slice(0, 200);
+      pending.unshift(...batch);
+      if (pending.length > 2000) {
+        const droppedPending = pending.length - 2000;
+        pending = pending.slice(droppedPending);
+        lost += droppedPending;
+      }
+      throw e;
+    }
   }
 }
