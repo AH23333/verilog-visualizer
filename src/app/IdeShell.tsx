@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps, type IDockviewPanel } from 'dockview-react';
 import 'dockview-react/dist/styles/dockview.css';
 import { useDragDropManager, useDrop } from 'react-dnd';
-import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeReadAnyText, bridgeWriteTextFile, bridgeCreateFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, bridgeCheckConfigText, bridgeChildrenOf, bridgeClipboardReadText, desktopInvoke, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
+import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeReadAnyText, bridgeWriteTextFile, bridgeCreateFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, bridgeCheckConfigText, bridgeChildrenOf, bridgeClipboardReadText, desktopInvoke, desktopSetZoom, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { isReadonlyConfigDoc, isCheckableConfigDoc, notesToMarks } from '../lib/configMarks';   // R415→R416：四颗配置档的红线（判据在宿主，这里只管落点）
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import CanvasApp from '../canvas/CanvasApp';
@@ -82,7 +82,7 @@ import { revealTargetOfPanel } from './explorerReveal';
 // UI 拉齐批 B16：关闭命令族（关闭其他/右侧/全部）——组界定/快照/守卫收口住 closePanels.ts（TabMenu 同主人）。
 import { othersOfGroup, rightOfGroup, allPanels, closePanelsWithGuard } from './closePanels';
 // UI 拉齐批 B20：窗口缩放（webview 级 zoom——档位/夹紧/档读写/应用住 windowZoom.ts，⛔ React state 第二颗真源）。
-import { stepZoom, readWindowZoom, writeWindowZoom, applyWindowZoom } from './windowZoom';
+import { stepZoom, readWindowZoom, writeWindowZoom, applyWindowZoom, registerZoomBackend } from './windowZoom';
 // UI 拉齐批 B24：重载窗口的脏守卫算子（⛔ 壳里手写 if-confirm 链）。
 import { reloadWindowGuarded } from './reloadWindow';
 // UI 拉齐批 B25：工程符号索引（构建算子＋台账住 projectSymbols.ts——⛔ 壳里再扫一套）。
@@ -1973,6 +1973,14 @@ export default function IdeShell() {
     bridgeStatus().then((s: ShellStatus) => { if (alive.current) setStatus(s); })
       .catch(() => { if (alive.current) setStatus(null); });
   };
+  /** 树内文件操作落了盘 ⇒ 状态栏颗数这条**树外读数**跟着刷（r369 [s1] 实证：R387 懒树换代后产品
+   *  操作只失效树的目录缓存，sources/docs 停在 boot 拍——删完档状态栏照念旧数）。⛔  bump uReload
+   *  ——树那半它自己已经精准失效过了，再 bump＝白拉一遍。 */
+  const reloadCounts = () => {
+    if (!getVsCodeApiOrNull()) return;
+    bridgeListSources().then((r: SourcesList) => { if (alive.current) setSources(r); }).catch(() => { /* 读数腿坏照旧静默——reload 全量那半照管 */ });
+    bridgeListDocs().then((r: DocsList) => { if (alive.current) setDocs(r); }).catch(() => { /* 同上 */ });
+  };
   /**
    * 批次⑮／§6-B：同窗换根成功后的前端重置序列（root-swapped 事件腿摆这——布局/树/沙盒的主人在本壳，
    * ⛔ 让 openWindowDecision 隔空摸 dockview）。顺序与理由（设计 §5 第 5 步逐条落地）：
@@ -2368,7 +2376,12 @@ export default function IdeShell() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   // B20：启动铺窗口缩放档（首挂载一次性——之后的切换走 ctx 三臂；⛔ React state＝DOM/档即真源）。
-  useEffect(() => { applyWindowZoom(readWindowZoom()); }, []);
+  //  p89：注册**真 webview zoom** 后端（桌面壳 setZoom——视口/dpr 跟随＝T5/T6 两病的根治；
+  //  权限缺/扩展壳＝null→windowZoom 照旧 CSS 兜底）。
+  useEffect(() => {
+    registerZoomBackend(isDesktopShell() ? desktopSetZoom : null);
+    applyWindowZoom(readWindowZoom());
+  }, []);
   // 命令清单＝注册表投影（批次 A1：⛔ 硬编码数组——palette/菜单/键位三处消费同一张名册 definitions.ts；
   // 批次②：isChecked 上脸〔toPaletteItems 投影〕＋MRU 加权〔与文件同账——命令面板也抬「最近用过」〕）。
   const paletteCommands: PaletteItem[] = toPaletteItems(ctx).map((it) => ({
@@ -2728,7 +2741,7 @@ export default function IdeShell() {
                       都住 UnifiedTree，本壳只递节开合主人＋开格分流＋刷新计数）②编译源码③沙盒文档。
                       R421／批次⑫-A③：DndProvider 上提 main.tsx 根（树拖源与编辑区落点共用 manager）。 */}
                   <UnifiedTree open={secOpen.u} onToggleOpen={() => setSecOpen((v) => ({ ...v, u: !v.u }))}
-                    treeEpoch={treeEpoch} reloadSignal={uReload} projectRoot={status?.projectRoot ?? null}
+                    treeEpoch={treeEpoch} reloadSignal={uReload} onFsChanged={reloadCounts} projectRoot={status?.projectRoot ?? null}
                     dndManager={dndManager} revealRequest={uReveal}
                     onOpenFile={(rel) => openSource(rel)} onOpenDoc={(rel) => openDoc(rel)}
                     onPreviewFile={(rel) => openSource(rel, undefined, { preview: true })}
@@ -2738,14 +2751,14 @@ export default function IdeShell() {
                       旧 listSources/listDocs 平铺帽整族退役〔2403 颗时帽外文件树里真没有的那口锅〕。
                       fileFilter 只滤文件——目录恒显示＝往下钻的路不断。 */}
                   <UnifiedTree open={secOpen.src} onToggleOpen={() => setSecOpen((v) => ({ ...v, src: !v.src }))}
-                    treeEpoch={treeEpoch} reloadSignal={uReload} projectRoot={status?.projectRoot ?? null}
+                    treeEpoch={treeEpoch} reloadSignal={uReload} onFsChanged={reloadCounts} projectRoot={status?.projectRoot ?? null}
                     dndManager={dndManager}
                     fileFilter={isVerilogPath} sectionName={t('编译源码')} sectionId="src"
                     onOpenFile={(rel) => openSource(rel)} onOpenDoc={(rel) => openDoc(rel)}
                     onPreviewFile={(rel) => openSource(rel, undefined, { preview: true })}
                     onSourceRenamed={onSourceRenamed} />
                   <UnifiedTree open={secOpen.doc} onToggleOpen={() => setSecOpen((v) => ({ ...v, doc: !v.doc }))}
-                    treeEpoch={treeEpoch} reloadSignal={uReload} projectRoot={status?.projectRoot ?? null}
+                    treeEpoch={treeEpoch} reloadSignal={uReload} onFsChanged={reloadCounts} projectRoot={status?.projectRoot ?? null}
                     dndManager={dndManager}
                     fileFilter={(rel) => /\.djs$/i.test(rel)} sectionName={t('沙盒文档')} sectionId="doc"
                     onOpenFile={(rel) => openSource(rel)} onOpenDoc={(rel) => openDoc(rel)}
@@ -2796,9 +2809,8 @@ export default function IdeShell() {
           <div className="ide-editor-main" ref={editorHostRef} tabIndex={-1}>
             {/* B8a：tabIndex=-1＝F6 环兜底落点（无 Monaco/tab 可聚焦时容器本体接——⛔ 焦点掉进虚空；
                 -1＝只程序聚焦，不进 Tab 序）。 */}
-            {/* pinnedTabs 探针（回归批 2026-11-08）：community 版 dockview 无 PinnedTabs module，
-                开 pinnedTabs.enabled＝console 报错＋tab 渲染坏（r164 [2a]/[7b]/[26] 全红实证）——摘掉探因。 */}
-            <DockviewReact className="dockview-theme-vs" components={components} onReady={onReady} />
+            <DockviewReact className="dockview-theme-vs" components={components} onReady={onReady}
+              pinnedTabs={{ enabled: true }} />
             {/* B5b：空编辑区引导层（VS Code watermark 形——全关后不白茫茫；四颗按钮全真接 ctx 主人，
                 ⛔ 装饰文字）。显隐真源＝api.panels.length（onDidLayoutChange→auxTick 强制重渲染
                 带它走——⛔ 第二颗 state）。 */}

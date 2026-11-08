@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  clampZoom, stepZoom, readWindowZoom, writeWindowZoom, applyWindowZoom,
+  clampZoom, stepZoom, readWindowZoom, writeWindowZoom, applyWindowZoom, registerZoomBackend,
   ZOOM_MIN, ZOOM_MAX, ZOOM_STEP,
 } from '../../src/app/windowZoom';
 
@@ -22,7 +22,7 @@ const store = new Map<string, string>();
   get length() { return store.size; },
 };
 
-beforeEach(() => store.clear());
+beforeEach(() => { store.clear(); registerZoomBackend(null); delete (globalThis as { document?: unknown }).document; });
 
 describe('B20 ①：档位算子', () => {
   it('夹紧上下帽＋步进格对齐（浮点毛边收位）', () => {
@@ -68,13 +68,51 @@ describe('B20 ③：接线源码钉', () => {
     const shell = readFile('src/app/IdeShell.tsx');
     expect(shell, '步进臂').toContain('const z = stepZoom(readWindowZoom(), 1); writeWindowZoom(z); applyWindowZoom(z);');
     expect(shell, '重置臂').toContain('writeWindowZoom(1); applyWindowZoom(1);');
-    expect(shell, '启动铺档').toContain('useEffect(() => { applyWindowZoom(readWindowZoom()); }, []);');
+    expect(shell, '启动铺档＋注册真 zoom 后端').toContain('registerZoomBackend(isDesktopShell() ? desktopSetZoom : null);');
+    expect(shell, '启动铺档').toContain('applyWindowZoom(readWindowZoom());');
+    const host = readFile('src/lib/host/desktop.ts');
+    expect(host, '真 zoom 桥臂在册（Tauri webviewWindow.setZoom）').toContain('getCurrentWebviewWindow');
+    expect(host, '权限未开＝回 false 兜底（开闸归 Rust 线在案）').toContain('allow-set-webview-zoom');
   });
   it('i18n 复用键在册（⛔ 二次添加）', () => {
     const en = readFile('src/i18n/en.ts');
     for (const k of ["'放大':", "'缩小':", "'重置缩放':"]) {
       expect(en.includes(k), `en.ts 键在册：${k}`).toBe(true);
     }
+  });
+});
+
+describe('B20 ④：真 zoom 后端优先（p89 T5/T6 根治——CSS zoom 只兜底）', () => {
+  const fakeDoc = (): Record<string, string> => {
+    const style: Record<string, string> = {};
+    (globalThis as { document?: unknown }).document = { documentElement: { style } };
+    return style;
+  };
+  const flush = async (): Promise<void> => { await new Promise((r) => setTimeout(r, 0)); };
+
+  it('后端接管（回 true）＝CSS 层清干净（⛔ 双缩放）；z=1 复位同形', async () => {
+    const style = fakeDoc();
+    const calls: number[] = [];
+    registerZoomBackend(async (z) => { calls.push(z); return true; });
+    applyWindowZoom(1.5);
+    await flush();
+    expect(calls, '后端收到档位').toEqual([1.5]);
+    expect(style.zoom, '真 zoom 接管＝CSS 清空（⛔ 双缩放）').toBe('');
+    applyWindowZoom(1);
+    await flush();
+    expect(style.zoom, '复位＝CSS 清空').toBe('');
+  });
+  it('后端回 false（权限缺/桥不在）＝CSS 兜底照旧（两病残余在案——开闸归 Rust 线）', async () => {
+    const style = fakeDoc();
+    registerZoomBackend(async () => false);
+    applyWindowZoom(1.5);
+    await flush();
+    expect(style.zoom, 'CSS 兜底＝1.5').toBe('1.5');
+  });
+  it('无后端（扩展壳/未注册）＝CSS 兜底照旧', () => {
+    const style = fakeDoc();
+    applyWindowZoom(1.4);
+    expect(style.zoom).toBe('1.4');
   });
 });
 

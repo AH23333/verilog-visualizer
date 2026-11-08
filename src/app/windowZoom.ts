@@ -42,8 +42,23 @@ export function stepZoom(cur: number, dir: 1 | -1): number {
   return clampZoom(cur + dir * ZOOM_STEP);
 }
 
-/** 应用（渲染层缩放——Chromium zoom 属性；⛔ fontSize 全局改＝主题 token 体系被掀）。 */
+/** 应用后端（缺省 null＝CSS zoom 兜底）。桌面壳在 IdeShell boot 注册**真 webview zoom**
+ *  （desktopSetZoom——Tauri setZoom：视口 CSS 尺寸随缩放变＋devicePixelRatio 变＝p89 T5/T6 两病
+ *  〔状态栏被推出视口／minimap 位图放大模糊〕的根治）；注册件回 true＝真 zoom 接管（CSS 层清干净
+ *  〔⛔ 双缩放〕），回 false（权限缺/桥不在）＝照旧 CSS 兜底。 */
+let zoomBackend: ((z: number) => Promise<boolean>) | null = null;
+export function registerZoomBackend(fn: ((z: number) => Promise<boolean>) | null): void { zoomBackend = fn; }
+
+/** 应用（渲染层缩放——真 webview zoom 优先、CSS zoom 属性兜底；⛔ fontSize 全局改＝主题 token 体系被掀）。 */
 export function applyWindowZoom(z: number): void {
+  if (zoomBackend) {
+    void zoomBackend(z).then((ok) => {
+      if (typeof document === 'undefined') return;
+      // 真 zoom 接管＝CSS 层清干净；权限缺/桥不在（ok=false）＝CSS 兜底照旧
+      document.documentElement.style.zoom = ok || z === 1 ? '' : String(z);
+    });
+    return;
+  }
   if (typeof document === 'undefined') return;   // node 单测直跑（⛔ 炸环境）
   document.documentElement.style.zoom = z === 1 ? '' : String(z);
 }

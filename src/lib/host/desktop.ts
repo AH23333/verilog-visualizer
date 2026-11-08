@@ -463,6 +463,20 @@ export function desktopInvoke<T = void>(name: string, args?: Record<string, unkn
   return tauri?.core?.invoke?.(name, args ?? {}) ?? Promise.resolve(undefined);
 }
 
+/** B20 窗口缩放的真 zoom 后端（windowZoom.registerZoomBackend 的桌面注册件）：Tauri
+ *  `webviewWindow.setZoom`——**视口 CSS 尺寸随缩放变**（100vh 布局跟随＝状态栏不被推出视口）＋
+ *  `devicePixelRatio` 变（Monaco/minimap 重栅化不糊）——p89 真机取证（T5/T6）钉出的 CSS `zoom`
+ *  属性两病的根治。回 false＝桥不在/webviewWindow 面缺/**权限未开**（`core:webview:allow-set-webview-zoom`
+ *  ＝开闸归 Rust 线〔capabilities/default.json〕——未开前 windowZoom 照旧 CSS 兜底，两病残余在案）。 */
+export async function desktopSetZoom(factor: number): Promise<boolean> {
+  try {
+    const ww = (window as any).__TAURI__?.webviewWindow?.getCurrentWebviewWindow?.();
+    if (!ww || typeof ww.setZoom !== 'function') return false;
+    await ww.setZoom(factor);
+    return true;
+  } catch { return false; }
+}
+
 // R163-C：桌面壳审批浮卡——**模块加载即装**（import 这颗桥的窗＝要用宿主 RPC 的窗，审批该看得见）。
 // ⛔ 让调用方各自记得 install：漏一处＝那条线上 agent 的写面永远等不到人（fail-closed 超时拒，安全但没人知道为什么）。
 installApprovalDock();

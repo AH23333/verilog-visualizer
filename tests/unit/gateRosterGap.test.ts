@@ -43,6 +43,7 @@ const EXEMPT: Record<string, string> = {
   'p86-search-perf-gate': '真机活闸（性能②补 千文件工程**搜索**·峰值卡顿读数：大命中面 FILE_CAP=200 咬帽的开枪→summary／200 组无虚拟化渲染／截断话术诚实亮／大清单分组折叠交互＋精确面对照——两段分账，⛔ 阈值断言）：真 exe＋真 WebView2＋CDP 口＋幂等清建测试工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
   'p87-ime-real-gate': '真机活闸（中文输入与高分屏：编辑器/查找框/命令面板三处真 IME 组字→commit 上屏〔CDP imeSetComposition＋insertText——拼音零残留〕＋dpr=2/1.5 两档〔无水平溢出/关键 chrome 在窗内/codicon 矢量字体/minimap 不欠采样〕）：真 exe＋真 WebView2＋CDP 口＋幂等清建测试工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
   'p88-typing-perf-gate': '真机活闸（打字延迟·万行 Verilog：文中连续击键/删除 ×N 每击计时＋3000 行大段**真粘贴链**〔clipboard.writeText＋Ctrl+V——B79 接管链〕＋跳行状态栏行号判据＋IME 组字拍延迟——p50/p95/max/首击，⛔ 阈值断言）：真 exe＋真 WebView2＋CDP 口＋幂等清建测试工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
+  'p89-theme-zoom-gate': '真机活闸（主题与缩放组合：深色+150% 真 computed style 对比度〔状态栏/tab/侧栏行/编辑器正文 fg-bg ≥4.5〕＋布局健全〔⛔ 横向溢出/状态栏在视口内〕＋minimap 背储清晰度〔重栅化跟上否〕＋hcDark 抽查＋dark→light→dark 切换链；缩放走壳自己的 localStorage 写档＋reload 通道〔B20 挂载臂真跑〕）：真 exe＋真 WebView2＋CDP 口＋幂等清建测试工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
 };
 
 describe('R292·跑批名册差集（-gate 形状的活闸要么在册、要么点名豁免）', () => {
@@ -148,6 +149,13 @@ describe('R292·跑批名册差集（-gate 形状的活闸要么在册、要么�
     expect(p88, '豁免理由说它走真粘贴链＝档里得真见 writeText＋Ctrl+V').toContain('navigator.clipboard.writeText');
     expect(p88, '豁免理由说它量跳行＝档里得真见状态栏行号判据').toContain('data-workbench-status-cursor');
     expect(p88, '豁免理由说它造万行工程＝档里得真见 typing-proj 种子').toContain('typing-proj');
+    const p89 = read('p89-theme-zoom-gate');
+    expect(p89, '真机活闸那句"不进 run-all GATES"是它豁免的凭据').toContain('不进 run-all GATES');
+    expect(p89, '豁免理由说它走真 CDP 口＝档里得真见那口').toMatch(/--remote-debugging-port/);
+    expect(p89, '豁免理由说它走壳自己的缩放通道＝档里得真见 B20 档键与 reload 回放').toContain("localStorage.setItem('vvh.wb.windowZoom'");
+    expect(p89, '豁免理由说它量对比度＝档里得真见 WCAG 相对亮度公式').toContain('0.2126');
+    expect(p89, '豁免理由说它量 minimap 背储清晰度＝档里得真见 minimap canvas 背储判据').toContain('.minimap canvas');
+    expect(p89, '豁免理由说它造主题工程＝档里得真见 theme-proj 种子').toContain('theme-proj');
   });
 
   it('④豁免名单里⛔ 有死条目（那颗档被删了／改名进了名册，豁免要一起摘）', () => {
