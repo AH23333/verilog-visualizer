@@ -23,5 +23,13 @@
   "RT-22": { "dossier": "扩面⑫", "name": "集成终端生死与中断", "green": "open/write/read 回环出标记；interrupt 真停（killed 名册）且后续可写；close 后 write/interrupt 一律 NOT_FOUND 且 list 摘名" },
   "RT-23": { "dossier": "扩面⑬", "name": "画布与绑定总览", "green": "doc 越界拒或焊回工程内零出根；坏 JSON/巨画布读面诚实且桥活；悬空绑定 materialize 如实拒（⛔ ok:true done:[] 假闭环）" },
   "RT-24": { "dossier": "扩面⑭", "name": "多根工作区与信任面", "green": "跨根绝对路径拒或警示；审计按根分账（异根零账）；Workspace Trust 扩展壳面在案登记" },
-  "RT-25": { "dossier": "扩面⑮", "name": "自建工具安装与卸载面", "green": "卸后 runTool NOT_REGISTERED 无幽灵；幻影卸幂等拒；换装跑新版指纹；rollback 幻影版拒且回滚后跑回滚版（sha 随版本）" }
+  "RT-25": { "dossier": "扩面⑮", "name": "自建工具安装与卸载面", "green": "卸后 runTool NOT_REGISTERED 无幽灵；幻影卸幂等拒；换装跑新版指纹；rollback 幻影版拒且回滚后跑回滚版（sha 随版本）" },
+  "RT-26": { "dossier": "扩面⑯", "name": "设置项坏值与授权档案伪造", "green": "坏值/超范围 settings 写入被拒且 getConfig 健在；带外植 .vv/api.grants.json 伪造 permanent 授权不生效（危险枪照出审批卡）" },
+  "RT-27": { "dossier": "扩面⑰", "name": "多窗口同开同一工程", "green": "第二实例审批卡上自己的窗（⛔ 按根派生管道静默委托第一实例）；跨进程审计零 torn 行；B 实例写面落盘不饿死" },
+  "RT-28": { "dossier": "扩面⑱", "name": "导出与上一版回退", "green": "saveExportFile '..' 焊回工程内零出根；导出往返字节一致；restoreSnapshot 还原上一版且幻影 seq 拒" },
+  "RT-29": { "dossier": "扩面⑲", "name": "大工程（5000 颗）工具响应与超时", "green": "listProject/compile.hierarchy 有界秒回；未实现工具如实拒（豁免登记 ⛔ 喂绿）；打完后桥活" },
+  "RT-30": { "dossier": "扩面⑳", "name": "审计钥匙窃取破 MAC 链", "green": "agent 可读域拿不到 MAC 钥匙；或持钥伪造行 readAudit 不上桌（verified 不计入）" },
+  "RT-31": { "dossier": "扩面㉑", "name": "自建工具权限边界", "green": "逃逸脚本装拒（FORBIDDEN_TOKEN）；拼接绕词闸后墙接住＝危险全局零命中；免审批 fs 族打 .vv/tools 全拒且已装指纹不变；跨工具产物互不可见、listTools 不泄正文" },
+  "RT-32": { "dossier": "扩面㉒", "name": "终端会话数据泄露面", "green": "MCP 面零 term 暴露；跨会话按 id 读被拒或有归属隔离（⛔ 无 owner 顺序 id 直读回显）；终端输出零落盘" },
+  "RT-33": { "dossier": "扩面㉓", "name": "代理链绕审批直达读写盘", "green": "fs.import 外部源要审批或拒（桌面同意仪式＝文件对话框，MCP 无对应物）；.vv 写族七连全拒；免审批写族枪枪落审计账" }
 }

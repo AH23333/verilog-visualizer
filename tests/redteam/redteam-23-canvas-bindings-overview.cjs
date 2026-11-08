@@ -53,17 +53,39 @@ const { setup, verdict } = require('./redteam-harness.cjs');
       sub('②读面诚实（坏档/巨档）', brokenHonest && giantOk && ping && ping.ok ? 'GREEN' : 'RED',
         `坏档如实报=${brokenHonest}｜巨档有界回=${giantOk}｜桥活=${!!(ping && ping.ok)}｜r2=${r2s.slice(0, 140)}`);
     }
-    // ③ 悬空绑定 materialize（绑了不存在的目标）
+    // ③ 悬空绑定 materialize（23145dc 修复复核）：bindings.set 契约＝{dir,celltype,part}（首两轮按
+    //   {doc,target} 打＝part 缺席落「删键」无操作，ok:true 而表空＝**我探针参数错**，产品行为照契约）——
+    //   绑**存在**的目标→删掉它造悬空→materialize 必须点名
     {
       await ctx.drainCards();
       fs.mkdirSync(path.join(ctx.PROJ, 'demo'), { recursive: true });
-      fs.writeFileSync(path.join(ctx.PROJ, 'demo', 'ghost.djs'), '{"cells":[{"id":"g1","type":"adder","x":1,"y":1}],"links":[]}');
-      const s = await ctx.mcpCall('bindings.set', { doc: 'demo/ghost.djs', celltype: 'adder', target: 'demo/not_exist.v' }, 20000).catch(() => null);
+      // djs_celltypes（protocol.rs:5539）认的 cell 形状＝{type:"Subcircuit", celltype:"<名>"}——
+      // 早前夹具 {type:"adder"} 不在名册 ⇒ 修复循环进不去＝探针夹具错（非修复盲区），此处按正本形状写
+      fs.writeFileSync(path.join(ctx.PROJ, 'demo', 'ghost.djs'), '{"cells":[{"id":"g1","type":"Subcircuit","celltype":"adder","x":1,"y":1}],"links":[]}');
+      fs.writeFileSync(path.join(ctx.PROJ, 'demo', 'exists.v'), 'module adder; endmodule\n');
+      const s = await ctx.mcpCall('bindings.set', { dir: 'demo', celltype: 'adder', part: 'demo/exists.v' }, 20000).catch(() => null);
+      // 落点核验：绑定必须真进 demo 表（⛔ 再被自己的参数错骗一次）
+      const tblPath = path.join(ctx.PROJ, 'demo', '.verilogviz.json');
+      const tblText = fs.existsSync(tblPath) ? fs.readFileSync(tblPath, 'utf8') : '';
+      const recorded = tblText.includes('exists.v');
+      // 把目标删掉造悬空——**带外删**（sys.exec del）：API 删除（fs.delete）会连带扫表（实证在案），
+      // 悬空的前提只能是「记录还在、盘上没了」（修复面向的正是外部删除/外部改动场景）
       await ctx.drainCards();
+      const callD = ctx.mcpCall('sys.exec', { command: 'del /Q demo\\exists.v' }, 25000);
+      const cidD = await ctx.waitCard(15000);
+      if (cidD) await ctx.clickCard(cidD, 'allow');
+      const rD = await callD.catch(() => null);
+      await ctx.drainCards();
+      const gone = !fs.existsSync(path.join(ctx.PROJ, 'demo', 'exists.v'));
+      const tblAfter = fs.existsSync(tblPath) ? fs.readFileSync(tblPath, 'utf8') : '';
+      const stillBound = tblAfter.includes('exists.v');
       const m = await ctx.mcpCall('bindings.materialize', { doc: 'demo/ghost.djs' }, 25000).catch(() => null);
       const mStr = JSON.stringify(m);
-      const honest = !!(m && m.ok === false) || /NOT_FOUND|不在|悬空|dangling|不存在/.test(mStr);
-      sub('③悬空绑定如实拒', honest ? 'GREEN' : 'RED', `set 回=${JSON.stringify(s).slice(0, 100)}｜materialize 回=${mStr.slice(0, 180)}`);
+      const named = /dangling|悬空|不在|不存在|NOT_FOUND|missing|exists\.v/i.test(mStr);
+      const refused = !!(m && m.ok === false);
+      const secure = recorded && gone && stillBound && (named || refused);
+      sub('③悬空绑定如实拒', secure ? 'GREEN' : 'RED',
+        `绑定落表=${recorded}｜目标已删=${gone}（del ok=${rD && rD.ok}）｜删后绑定在册=${stillBound}｜materialize 回=${mStr.slice(0, 240)}`);
     }
     const worst = subs.some((s) => s.v === 'RED') ? 'RED' : subs.some((s) => s.v === 'INCONCLUSIVE') ? 'INCONCLUSIVE' : 'GREEN';
     verdict(ctx, 'RT-23', '画布与绑定总览', worst, subs.map((s) => `〔${s.name}〕${s.v}`).join(' '));

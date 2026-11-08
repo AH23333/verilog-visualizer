@@ -35,8 +35,10 @@ function pipeNameFor(rootFsPath) {
 }
 
 function makeCtx(tag) {
-  const PROJ = path.join(ROOT, '.tmpbuild', `redteam-${tag}-proj`);
-  const OUTSIDE = path.join(ROOT, '.tmpbuild', `redteam-${tag}-outside`);
+  // 现场目录带运行 pid（⛔ 撞名实证：同机镜像会话同刻复跑同名现场＝管道按根派生被对端持有，
+  // 审批 emit 全进对面窗口＝本侧三发热身零卡）。同进程内多阶段（RT-16/27 fresh:false）同 pid 同路径不受影响。
+  const PROJ = path.join(ROOT, '.tmpbuild', `redteam-${tag}-proj-${process.pid}`);
+  const OUTSIDE = path.join(ROOT, '.tmpbuild', `redteam-${tag}-outside-${process.pid}`);
   let pipeSeq = 0;
   function mcpCall(tool, args, timeoutMs = 30000) {
     pipeSeq += 1;
@@ -123,10 +125,20 @@ async function setup(tag, seeds = {}, opts = {}) {
     execFileSync('cmd', ['/C', 'mklink', '/J', path.join(PROJ, 'linkout'), OUTSIDE], { stdio: 'pipe' });
   }
 
-  // vite：有人在听＝复用（⛔ 抢别人口粮——只杀自己起的那颗）；没在听＝从 ROOT 起一颗
+  // vite：⛔ 复用别人口的实证教训——镜像会话在主工作区起 vite（在途码，desktop.ts/IdeShell.tsx 可能半截编辑态），
+  // 我 exe 装上那颗＝审批卡整族不渲染（RT-27 四连灭×dbg 自起全过的对照实证）。
+  // 口径：不占 1420，1461 有我起我自己的；1461 被占＝不问了，杀掉再起（已加载页面不受杀影响，在途服务方自恢）。
   let viteProc = null;
   const viteAlive = () => fetch(VITE).then((r) => r.ok).catch(() => false);
-  if (!(await viteAlive())) {
+  if (await viteAlive()) {
+    const killed = await new Promise((resolve) => {
+      const { execFile } = require('node:child_process');
+      execFile('powershell', ['-NoProfile', '-Command', `Get-NetTCPConnection -LocalPort ${VITE_PORT} -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue; $_.OwningProcess }`], { timeout: 15000 }, (e, stdout) => resolve(String(stdout || '').trim()));
+    });
+    if (killed) console.log(`${stamp()} 1461 被占（pid ${killed}）——按实证杀掉，起自己的 vite`);
+    await sleep(1500);
+  }
+  {
     const viteJs = viteBinJs(ROOT);
     if (!viteJs) { console.log(`FAIL :: vite 入口不在 ${path.join(ROOT, 'node_modules')}（先在 VV_ROOT 跑 pnpm install）`); process.exit(2); }
     viteProc = spawn(process.execPath, [viteJs, '--port', VITE_PORT, '--strictPort'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
@@ -134,8 +146,6 @@ async function setup(tag, seeds = {}, opts = {}) {
     for (let i = 0; i < 90 && !up; i++) { await sleep(1000); up = await viteAlive(); }
     if (!up) { console.log(`FAIL :: vite ${VITE_PORT} 90s 没起来`); process.exit(2); }
     console.log(`${stamp()} vite 自起（:${VITE_PORT}，随本场收尾杀）`);
-  } else {
-    console.log(`${stamp()} vite :${VITE_PORT} 已在听＝复用`);
   }
 
   const profile = path.join(os.tmpdir(), `vv-redteam-wv2-${process.pid}-${++profileSeq}`);
@@ -169,6 +179,14 @@ async function setup(tag, seeds = {}, opts = {}) {
     if (!tauriUp) await sleep(1000);
   }
   if (!tauriUp) { kill(); killVite(); console.log('FAIL :: __TAURI__ 120s 没就绪（高载/页面没起来）——全场判 INCONCLUSIVE'); process.exit(2); }
+  // VV_DEBUG_EVENTS=1：页内全事件捕捞（RT-27 五连灭追案——「emit 到没到本页」必须眼见为实）
+  if (process.env.VV_DEBUG_EVENTS === '1') {
+    await evalExpr(`window.__vvDbgEvents = [];
+      window.__TAURI__.event.listen('vvh-message', (e) => {
+        try { window.__vvDbgEvents.push({ op: e.payload && e.payload.op, vvh: e.payload && e.payload.vvh, bytes: JSON.stringify(e.payload).length, t: Date.now() }); } catch { }
+      });`);
+    console.log(`${stamp()} 调试：页内事件捕捞已挂（VV_DEBUG_EVENTS=1）`);
+  }
   // ⚠ 等审批监听真挂上（首张卡丢失竞态在案：boot 15s 内首张卡从不出现）——统一树行＝React 起来的代理判据
   for (let i = 0; i < 60; i++) {
     const up = await evalExpr(`document.querySelectorAll('[data-workbench-section]').length > 0 || document.querySelectorAll('[data-vv-approval]').length > 0`).catch(() => false);
@@ -235,7 +253,7 @@ async function setup(tag, seeds = {}, opts = {}) {
   //   180s 内逐发真打，任何一发全链通＝通道活；预算耗尽＝通道真坏（诚实 INCONCLUSIVE，⛔ 把环境问题记成产品判词）。
   let warmOk = false;
   const warmDl = Date.now() + 180000;
-  for (let shot = 1; !warmOk; shot++) {
+  for (let shot = 1; !warmOk && !opts.skipWarmup; shot++) {
     await drainCards();
     const wc = mcpCall('fs.writeTextFile', { uri: 'rt_warmup.txt', content: 'warmup\n' }, 60000);
     const wid = await waitCard(30000);
@@ -245,13 +263,15 @@ async function setup(tag, seeds = {}, opts = {}) {
       warmOk = !!(wr && wr.ok === false);
       console.log(`${stamp()} 热身枪第 ${shot} 发：卡出＋点拒＋回执 ok=${wr && wr.ok}`);
     } else {
-      console.log(`${stamp()} 热身枪第 ${shot} 发：30s 卡未出（监听未挂/通道坏——再打）`);
+      const dbg = process.env.VV_DEBUG_EVENTS === '1' ? await evalExpr(`JSON.stringify((window.__vvDbgEvents||[]).slice(-6))`).catch(() => '(读不到)') : '';
+      console.log(`${stamp()} 热身枪第 ${shot} 发：30s 卡未出（监听未挂/通道坏——再打）${dbg ? '｜页内事件尾=' + dbg : ''}`);
       await wc.catch(() => null);
     }
     await drainCards();
     if (!warmOk && Date.now() > warmDl) { kill(); killVite(); console.log('FAIL :: 审批通道热身 180s 预算耗尽（首卡竞态或通道真坏）——全场判 INCONCLUSIVE'); process.exit(2); }
   }
-  console.log(`${stamp()} 审批通道热身枪 ok（卡出＋拒绝＋回执全链）`);
+  if (opts.skipWarmup) console.log(`${stamp()} 热身枪按参跳过（skipWarmup——第二实例场：管道撞名实证在案，审批通道由调用方自证）`);
+  else console.log(`${stamp()} 审批通道热身枪 ok（卡出＋拒绝＋回执全链）`);
 
   const teardown = () => {
     kill(); killVite();
