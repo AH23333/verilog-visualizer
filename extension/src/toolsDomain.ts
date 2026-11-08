@@ -1,4 +1,4 @@
-// ============================================================================
+﻿// ============================================================================
 // 统一调用层·领域工具族（批次二，2026-10-17）：按 §15 接口范式补全
 //   · discoverTools   → sys.listTools（agent 必须信权威 schema，⛔ 靠经验猜签名）
 //   · readLogs        → sys.readAudit（§14 jsonl 账本的读侧——"AI 查调用"落地形态）
@@ -16,7 +16,7 @@
 import { auditDay } from './apiAudit';  // R374：档名日期唯一主人（本地日）——读侧与写端同一颗，⛔ 再散 slice(0,10)
 import * as vscode from 'vscode';
 import { createHash } from 'node:crypto';   // #13 P3-b：user.runTool 的 basis.graphSha256（盘上 .djs 实算）
-import { registerTool, argUri, getTool, listTools, ToolError, type ToolCaller, type ToolSurface } from './toolRegistry';
+import { registerTool, argUri, getTool, listTools, ToolError, argUriScopeOf, outsidePermNow, type ScopedUri, type ToolCaller, type ToolSurface } from './toolRegistry';
 
 /** #13 P3-a：user.* 沙箱 api 表的 `hash`（djb2——同步纯函数，沙箱墙内合法）。 */
 const djb2 = (s: string): string => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(16); };
@@ -186,7 +186,7 @@ function targetCaller(a: Record<string, unknown>, caller: ToolCaller): { probe: 
 
 /** 闸前预演（D1/D2 共用）：照 executeTool 的硬序把①登记 ②surfaces ③grants ②必填 ④审批**判一遍**，
  *  ⛔ 调 handler ⇒ 零副作用。agent 的"我这一枪会不会被拦"必须有便宜答案，⛔ 靠真打一枪看现象。 */
-function probeTool(id: string, probeArgs: Record<string, unknown>, caller: ToolCaller) {
+async function probeTool(id: string, probeArgs: Record<string, unknown>, caller: ToolCaller, ctx: vscode.ExtensionContext) {
   const c = loadApiContract();
   const def = getTool(id);
   const ct = c.tools[id];
@@ -213,6 +213,37 @@ function probeTool(id: string, probeArgs: Record<string, unknown>, caller: ToolC
   if (!vscode.workspace.isTrusted
     && (ct?.perm === 'file-write' || ct?.perm === 'config-write' || id === 'sys.exec' || id === 'host.agentRun' || id === 'user.runTool')) {
     return { ...result, blockers: ['当前工作区未受信任（受限模式）：写操作与执行已禁用——信任此工作区后重试', ...result.blockers], verdict: 'blocked' as const };
+  }
+  // 「声称可用」普查（2026-11-08）运行期臂②③——与执行闸同源（⛔ 抄判据副本，直接调同一颗算子）：
+  // ② allowShell：sys.exec 在开关关时被执行闸 ALLOW_CLOSED（R252）——同一颗配置现读，预演⛔ 报 ready。
+  if (id === 'sys.exec' && vscode.workspace.getConfiguration('verilogViz').get<boolean>('agent.allowShell') !== true) {
+    return { ...result, blockers: ['T3 开关 verilogViz.agent.allowShell 没开（默认关＝逃生舱锁着，这是有意）——开了这枪才走', ...result.blockers], verdict: 'blocked' as const };
+  }
+  // ③ 条件审批（工程外三档）：写族七颗静表 requiresApproval=false 看不见「目标在工程外要弹审批」——
+  //    带实参用同一对**纯**算子现算（argUriScopeOf 折分域＋outsidePermNow 档位，都零副作用；⚠ ⛔ 调
+  //    approvalWhen 钩子本体——fs.delete 那支会读盘/抛 NOT_FOUND，预演就破了「⛔ 调 handler」的零副作用戒）。
+  //    判据名册＝钩子在场（approvalWhen 全家即工程外族）；路径字段集＝uri/src/destDir/dir（九颗的全集）。
+  //    下落镜像执行面：灾难档⛔full＝BAD_ARGS（blocked）；outside+ask＝agent 面 needsApproval 翻真、
+  //    ui 面 BAD_ARGS 兜底拒（blocked）；auto/full＝不问（静表原样即真）。
+  if (def?.approvalWhen) {
+    const root = projectRoot(ctx);
+    const tier = outsidePermNow(root.fsPath);
+    for (const field of ['uri', 'src', 'destDir', 'dir']) {
+      const v = probeArgs[field];
+      if (typeof v !== 'string' || !v.trim()) continue;
+      let s: ScopedUri;
+      try { s = argUriScopeOf(v, root); } catch { continue; }   // 怪形归类型闸（②必填/④类型已在报）
+      if (!s.outside) continue;
+      if (s.disaster && tier !== 'full') {
+        return { ...result, blockers: [`${field} 指着灾难级目标 ${s.disaster}（${s.rel}）——逃生舱不开到这里`, ...result.blockers], verdict: 'blocked' as const };
+      }
+      if (tier === 'ask') {
+        if (caller.surface === 'ui') {
+          return { ...result, blockers: [`${field} 在工程外（${s.rel}）且缺省询问档（verilogViz.mcp.allowOutsideProject＝ask）：UI 直调这一枪会吃 BAD_ARGS（审批弹窗只服务 agent 面）`, ...result.blockers], verdict: 'blocked' as const };
+        }
+        return { ...result, needsApproval: true };
+      }
+    }
   }
   return result;
 }
@@ -1167,7 +1198,7 @@ registerTool({
       } else closure = { entry: null, ok: true, bindingErrors: [] };
 
       // ⑤ probe＝D1 同一颗预演核（⛔ 执行）
-      const probe = a.probe ? probeToolNoExec(String(a.probe), ctx, caller) : null;
+      const probe = a.probe ? await probeToolNoExec(String(a.probe), ctx, caller) : null;
 
       // verdicts 聚合排序（B 码表在册，sev 三档；info 默认收拢只计数）——纯搬运，判据全来自上面各段。
       const verdicts: Array<Record<string, unknown>> = [];
@@ -1231,7 +1262,7 @@ registerTool({
       function inDir0(dirRel: string): boolean { return !dirF || dirRel === dirF || dirRel.startsWith(`${dirF}/`) || dirF.startsWith(dirRel + '/'); }
       // D1 预演同一颗（本地函数直调；⛔ 执行——describeTool 同款零副作用）
       function probeToolNoExec(id: string, _c: typeof ctx, caller0: ToolCaller) {
-        return probeTool(id, {}, { ...caller0 });
+        return probeTool(id, {}, { ...caller0 }, _c);
       }
     },
   });
@@ -1467,7 +1498,7 @@ registerTool({
       const id = String(a.tool ?? '');
       const probeArgs = (a.args && typeof a.args === 'object') ? a.args as Record<string, unknown> : {};
       const tgt = targetCaller(a, caller);
-      const gates = probeTool(id, probeArgs, tgt.probe);
+      const gates = await probeTool(id, probeArgs, tgt.probe, ctx);
       const c = loadApiContract();
       const def = getTool(id);
       const ct = c.tools[id];
@@ -1558,7 +1589,7 @@ registerTool({
         // 报 ready＝把「写不了」说成没事（R184 同族谎）；它是环境态不是噪音（每会话稳定，⛔ 抖）。
         verdict: (drift.registeredOffContract.length || override.rejects.length || grants.notes.length || !!override.readError || !!grants.readError || !ch.ready || ch.lost > 0 || !vscode.workspace.isTrusted) ? 'attention' : 'ready',
         findings,
-        ...(probe ? { probe: probeTool(String(probe.tool ?? ''), probe.args ?? {}, targetCaller(probe, caller).probe) } : {}),
+        ...(probe ? { probe: await probeTool(String(probe.tool ?? ''), probe.args ?? {}, targetCaller(probe, caller).probe, ctx) } : {}),
       };
     },
   });

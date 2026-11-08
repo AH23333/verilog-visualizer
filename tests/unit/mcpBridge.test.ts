@@ -812,6 +812,30 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     const written = JSON.parse(new TextDecoder().decode(vscode.state.files.get('/d:/p/sub/.verilogviz.json')!)) as { bindings: Record<string, string> };
     expect(String(written.bindings.foo), '值按层相对化落盘').toContain('foo.djs');
   });
+  it('E27 预演与执行同源（2026-11-08「声称可用」普查）：describeTool 的运行期臂与执行闸同一颗算子——allowShell 关＝sys.exec 预演 blocked（旧形照报 ready）；工程外+ask 档＝needsApproval 翻真；灾难档＝blocked；工程内＝静表原样⛔ 误翻', async () => {
+    // ② allowShell 关（缺省）⇒ sys.exec 预演 blocked（本套件缺省不挂 shell 工具，就地挂上）
+    (await import('../../extension/src/toolsShell')).registerShellTools();
+    const execOff = await line({ id: 160, tool: 'sys.describeTool', args: { tool: 'sys.exec' } });
+    expect(execOff.result?.gates?.verdict, 'knob 关时预演⛔ 报 ready').toBe('blocked');
+    expect(String((execOff.result?.gates?.blockers as string[] | undefined)?.[0] ?? ''), 'blocker 点名开关').toContain('allowShell');
+    // ②′ 开 knob ⇒ ready（同臂放行）
+    vscode.state.configValues['verilogViz.agent.allowShell'] = true;
+    const execOn = await line({ id: 161, tool: 'sys.describeTool', args: { tool: 'sys.exec' } });
+    expect(execOn.result?.gates?.verdict, 'knob 开＝预演 ready').toBe('ready');
+    delete vscode.state.configValues['verilogViz.agent.allowShell'];
+    // ③ 工程外+缺省 ask ⇒ needsApproval 翻真（静表 requiresApproval=false 看不见的那颗）
+    const out = await line({ id: 162, tool: 'sys.describeTool', args: { tool: 'fs.delete', args: { uri: 'C:/tmp/x.v' } } });
+    expect(out.result?.gates?.needsApproval, '工程外+ask＝要人点头').toBe(true);
+    expect(out.result?.gates?.verdict, '能打打但要审批（⛔ blocked）').toBe('ready');
+    // ③′ 工程内 ⇒ 静表原样（needsApproval false——静表那颗没漂）
+    const inP = await line({ id: 163, tool: 'sys.describeTool', args: { tool: 'fs.delete', args: { uri: 'src/a.v' } } });
+    expect(inP.result?.gates?.needsApproval, '工程内⛔ 误翻').toBe(false);
+    expect(inP.result?.gates?.verdict).toBe('ready');
+    // ③″ 灾难档（盘根）⇒ blocked（⇔ 执行面 assertNotDisaster）
+    const dis = await line({ id: 164, tool: 'sys.describeTool', args: { tool: 'fs.delete', args: { uri: 'C:/' } } });
+    expect(dis.result?.gates?.verdict, '灾难目标预演 blocked').toBe('blocked');
+    expect(String((dis.result?.gates?.blockers as string[] | undefined)?.[0] ?? '')).toContain('灾难级');
+  });
   it('E17 createFolder 段级 trim 行为（⫦桌面整串 trim＝台账移交第 7 件）：name「 a / b 」⇒扩展壳落 a/b（段空白裁掉）；桌面 sanitize_single_name 只整串 trim⇒落「a / b」——同一实参两壳两棵树（尾空格目录在 Windows 是脏物）', async () => {
     const r = await line({ id: 94, tool: 'fs.createFolder', args: { dir: 'D:/p', name: ' a / b ' } });
     expect(r.ok, `建目录没走通：${JSON.stringify(r).slice(0, 200)}`).toBe(true);

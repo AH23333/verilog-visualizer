@@ -1239,3 +1239,20 @@ circuits.toggle 桌面收紧两处（只认在盘 .djs）＝既有登记（§六
 **在册边界**：桌面壳无 Workspace Trust（独立 IDE）＝全族扩展壳特有臂，⛔ 对账问题、
 ⛔ 进 shared 主人；对抗面在案——敌工程预置 .vv/api(.grants).json、.vscode/settings.json
 （逃生舱三档）、.vv/tools/ 脚本在受限下全拦死（只作用于非 read 工具）。
+
+## §四十四 「声称可用」普查（2026-11-08 第九批：预演说能打、真打被拦族全点核）
+
+| 声称点 | 判据同源？ | 下落 |
+|---|---|---|
+| sys.describeTool（D1 预演） | **三处分叉**：① Workspace Trust 闸（39eeb11 已收）② sys.exec 的 allowShell 运行期闸（预演照报 ready）③ 写族工程外条件审批（静表 requiresApproval=false 看不见 ask 档弹窗） | 🔴→✅ 本批收口（probeTool 两臂：同一颗配置现读＋同一对纯算子 argUriScopeOf/outsidePermNow——⚠ approvalWhen 钩子**带副作用**（delete 支读盘抛 NOT_FOUND）⛔ 直调，预演零副作用戒） |
+| sys.selfCheck（D2 自检） | trust 维已收（39eeb11）；余维（drift/rejects/notes/readError/审计/lost）与执行闸同读一份档（R240/E8-E11 钉） | ✅ |
+| project.doctor | 体检各段用真判据（audit 内核/explain 终点/parseFile 同式）；probe 段＝同一颗 probeTool（本批后含运行期臂） | ✅（nextTool 是处方面非可用性声明——受限模式下修复工具被拦时由执行闸回话兜底，⛔ 过度工程不加标注） |
+| sys.listTools（D0 能力清单） | **能力册≠可用态**——分层设计在案（D0 浅档→D1 深档预演→D2 自检）；可用态唯一权威＝describeTool/selfCheck | ✅ 在册（⛔ 加 trust 键＝两壳键集钉破） |
+| 状态栏 | 受限牌只在受限时挂（ff300d3）＝如实 | ✅ |
+| viewsWelcome 欢迎语 | 静态介绍语非可用性声明；受限下命令被拦有 workspaceWriteTrusted 提示＋状态牌兜底 | ✅ 在册无差 |
+| 设置页 | VS Code 原生渲染配置项（无「已启用」字样面）；verilogViz.* 全是行为旋钮 | ✅ 在册无差 |
+| sys.getStatus/ping/ctxSnapshot/桥 snapshot | 如实转述运行期状态（listening/skipped/pending/lost 全真） | ✅ 在册无差 |
+
+**三病对号**：①判据抄副本＝describeTool 三处（本批收）；②只看配置不看运行期＝同①（运行期臂补齐）；
+③异常默认报没事＝目录扫描过一轮零新阳（selfCheck/doctor 的 catch 全落 findings/verdicts 在案）。
+判据 E27 四支＋摘②摘③反向自证各红（负载期钩超时抖≠断言红——宽限 30s 复验全绿 360/360）。
