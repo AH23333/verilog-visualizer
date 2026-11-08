@@ -4234,8 +4234,11 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         client.write_message(giant.as_bytes()).unwrap();
         let r1 = read_reply(&client);
         assert_eq!(r1["ok"], json!(false), "巨物要拒单⛔ 静默: {r1}");
-        assert_eq!(r1["code"], json!("BAD_REQUEST"), "{r1}");
-        assert!(r1["message"].as_str().unwrap_or("").contains("超"), "拒单要说帽的事：{r1}");
+        // 指挥定案（KNOWN_ISSUES 二-12 收口）：结构化拒＝TOO_LARGE＋实量字节＋指路＋身份捞回（id 从帧头扫回）
+        assert_eq!(r1["code"], json!("TOO_LARGE"), "{r1}");
+        assert_eq!(r1["id"], json!(1), "id 捞回＝客那边的等待对得上号: {r1}");
+        let m1 = r1["message"].as_str().unwrap_or("");
+        assert!(m1.contains("实发") && m1.contains("超帽") && m1.contains("分批"), "拒单要报数＋指路：{r1}");
         // 管道照活：正常一枪照回（攻击后连接没死）
         client.write_message(b"{\"id\":2,\"tool\":\"sys.ping\"}\n").unwrap();
         let r2 = read_reply(&client);
@@ -4348,6 +4351,58 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
             "读数面要报实例管门在哪: {out}");
         drop(client);
         drop(holder);
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// 超帽帧＝预量拒＋身份捞回＋上账（指挥定案「工具侧预量」收口 KNOWN_ISSUES 二-12 的掐线病）：
+    /// 巨型导出（base64 内联 >1MB）走 mcp——帧到不了工具，帧门卫拒单带实发字节/帽/超了多少/指路
+    /// （分批或直接写盘），id 从帧头捞回（客那边不再干等 45s 超时），同一连接照活（后一枪照打），
+    /// 账上落 denied 一笔（这族拒收此前零账）。反向自证：拒单换回旧 BAD_REQUEST 那句＝①②③全红。
+    #[cfg(windows)]
+    #[test]
+    fn oversized_frame_gets_a_measured_correlated_refusal_and_a_ledger_line() {
+        let _coord = crate::mcpserver::BRIDGE_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
+        let root = std::env::temp_dir().join(format!("vv-mcp-bigframe-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        ensure_with(root.clone(), |_| Box::new(fake(true)));
+        let pipe = pipe_name_for(&root.to_string_lossy());
+        let mut client = None;
+        for _ in 0..80 {
+            match win_pipe::Client::connect(&pipe) { Ok(c) => { client = Some(c); break; } Err(_) => std::thread::sleep(std::time::Duration::from_millis(100)) }
+        }
+        let client = client.expect("桥没起");
+        // 巨型导出帧：id 在帧头（工整形参），base64 巨物跟在后
+        let giant = format!("{{\"id\":77,\"tool\":\"host.saveExportFile\",\"args\":{{\"base64\":\"{}\"}}}}\n", "A".repeat(MAX_LINE + 500_000));
+        client.write_message(giant.as_bytes()).unwrap();
+        let mut acc: Vec<u8> = Vec::new();
+        let mut tmp = [0u8; 8192];
+        loop {
+            let n = client.read_message(&mut tmp).unwrap();
+            if n == 0 { break; }
+            acc.extend_from_slice(&tmp[..n]);
+            if acc.contains(&b'\n') { break; }
+        }
+        let out: Value = serde_json::from_slice(&acc).unwrap();
+        assert_eq!(out["id"], json!(77), "身份捞回＝客那边的等待对得上号: {out}");
+        assert_eq!(out["code"], json!("TOO_LARGE"), "码要真: {out}");
+        let msg = out["message"].as_str().unwrap_or("");
+        assert!(msg.contains("实发") && msg.contains("分批") && msg.contains("写盘"), "报数＋指路: {msg}");
+        // 连接照活：同一连接后一枪照打
+        client.write_message(b"{\"id\":78,\"tool\":\"sys.ping\"}\n").unwrap();
+        let mut acc2: Vec<u8> = Vec::new();
+        loop {
+            let n = client.read_message(&mut tmp).unwrap();
+            if n == 0 { break; }
+            acc2.extend_from_slice(&tmp[..n]);
+            if acc2.contains(&b'\n') { break; }
+        }
+        let out2: Value = serde_json::from_slice(&acc2).unwrap();
+        assert_eq!(out2["ok"], json!(true), "拒单后连接照活: {out2}");
+        // 上账：denied 一笔（ref＝(超帽帧)，摘要只记尺寸）
+        let day = audit::today();
+        let ledger = std::fs::read_to_string(root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"))).unwrap_or_default();
+        assert!(ledger.contains("(超帽帧)") && ledger.contains("frameBytes"), "拒收要上账: {ledger}");
+        drop(client);
         std::fs::remove_dir_all(&root).ok();
     }
 

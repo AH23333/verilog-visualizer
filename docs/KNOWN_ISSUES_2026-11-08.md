@@ -46,7 +46,7 @@
 
 11. **设置页"编辑器"和"窗口"两区的设置项改不动（全被拒）**（桌面端界面）：设置页"编辑器"区（字号/小地图/Tab 宽/自动保存等 `editor.*`、`files.*`）与"窗口"区（开窗模式 `window.*`）——点任何一项都会看到控件回弹＋行内"被拒：writeTextFile…被跳过的目录「.vscode/」"，改动不生效。根因＝这两区的写回走**通用 writeTextFile 通道**写 `.vscode/settings.json`，而写面闸把**点开头目录**一律当"构建产物/依赖目录"挡（`.vscode` 恰是设置档的家——闸的射程与设置档的位置撞车）；fail-closed 是好的（没静默写坏），但功能整面断。状态＝**宿主通道已落（commit `9b42b71`）**：`editor.*`/`files.*`/`window.*` 13 颗进桌面写面名册（`WB_SPECS` 桌面独有段，型/域/缺省与面板名册逐颗同），走 updateConfig 的 Leaf 校验通道保形写 `.vscode/settings.json` 顶层平名（⛔ 给写面闸开 .vscode 后门——守住了）；**剩余＝前端接线**（EditorSettingsRows.commit 与 writeWindowMode 改调 updateConfig）＋p91 S6 复跑翻成功臂，归前端线；证据＝真机闸 `tests/p91-settings-gate.cjs` S6（拒句上屏／勾态受控回弹／盘上没写三连实证）＋静态读码（`extension/src/toolsFs.ts:374` 与 `src-tauri/src/protocol.rs` 写面闸镜像）＋修后钉 `workbench_leaf_keys_land_as_bare_top_level_and_stay_off_the_vv_shadow`＋两壳名册负钉（writeRoster ⑦）。
 
-12. **AI 经 MCP 导出超大图（≳768KB 的 SVG/网表 base64）会被直接掐线，拿不到结构化报错**（MCP 工具面）：命名管道的请求帧有 1MB 上限（防"没有换行的巨物"卡死协议），超大导出请求的 base64 一整行就撞帽——连接被掐、工具拿不到 TOO_LARGE 拒句、审计也没有这一笔（请求根本没进分发）；人面那条「导出」按钮不受影响（走应用内 RPC，⛔ 这顶帽）。状态＝在案未修（修法要动帧协议或在工具侧先量长度，裁决归指挥）；证据＝静态读码（`mcpserver.rs` MAX_LINE/take_lines 帽＋「调用方掐线」注释）＋`SCALE_MEASURE_2026-11-07.md` 补②。
+12. ~~**AI 经 MCP 导出超大图（≳768KB 的 SVG/网表 base64）会被直接掐线，拿不到结构化报错**~~（MCP 工具面）：**已修（本批，裁决＝指挥所拍「工具侧预量＋结构化拒＋上账，⛔ 动帧协议」）**——帧门卫（pipe 读环，整帧>帽＝工具永远看不见的真相落点）预量实发字节，拒单带「实发/帽/超了多少＋分批或直接写盘的指路」，id 从帧头捞回（客那边不再干等 45s 超时），连接照活＋账上落 denied 一笔；钉＝`oversized_frame_gets_a_measured_correlated_refusal_and_a_ledger_line`（身份捞回／报数指路／同连接后一枪照打／账上有笔＋反向自证）。
 
 ---
 

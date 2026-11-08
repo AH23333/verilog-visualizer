@@ -61,6 +61,38 @@ pub(crate) fn take_lines(pending: &mut Vec<u8>, chunk: &[u8]) -> Option<Vec<Stri
     Some(lines)
 }
 
+/// 帧头捞调用方 id（超帽帧拒单的身份来源）：工整形参的 id 住在帧头几百字节内——手扫 `"id":` 后的
+/// 数字/串两形（handle_line 的 id 取法同族；扫不到＝Null 照旧，⛔ 猜）。
+fn salvage_frame_id(head: &[u8]) -> Value {
+    let s = String::from_utf8_lossy(head);
+    let Some(i) = s.find("\"id\":") else { return Value::Null };
+    let rest = s[i + 5..].trim_start();
+    if let Some(q) = rest.strip_prefix('"') {
+        if let Some(end) = q.find('"') {
+            return json!(&q[..end]);
+        }
+        return Value::Null;
+    }
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).take(20).collect();
+    if digits.is_empty() { Value::Null } else { digits.parse::<u64>().map(|n| json!(n)).unwrap_or(Value::Null) }
+}
+
+/// 超帽帧拒单的唯一构造处（RT-13「回拒单⛔ 掐线」＋指挥定案「工具侧预量＋结构化拒＋上账」2026-11-08）：
+/// 帧超帽＝工具永远看不见它（整帧都没进得来），所以预量落在**帧门卫**这层——
+/// ① 报数：实量字节（丢弃模里逐拍累计——内容⛔ 进内存，数照记）；② 身份捞回（帧头扫 id＝客那边
+///   等着的那个号能对上——不再干等 45s）；③ 指路：分批（多枪小帧）或直接写盘（大产物先
+///   fs.writeTextFile 分批落进工程、再按名引）；④ 上账：denied 一笔（这族拒收此前连账都没有）。
+#[cfg(windows)]
+fn oversized_frame_refusal(root: &Path, head: &[u8], measured: usize) -> Value {
+    let id = salvage_frame_id(head);
+    let over = measured.saturating_sub(MAX_LINE);
+    let msg = format!("请求帧超帽：实发 {measured}B（帽 {MAX_LINE}B，超 {over}B）。装不下的产物请分批发（多枪小帧，各 ≤1MB）或直接写盘（先 fs.writeTextFile 分批落进工程、再按名引）。连接照活。");
+    audit::log(root, "(超帽帧)", crate::gates::verdict_for("TOO_LARGE"), 0, &audit::trace_id(),
+        &json!({ "frameBytes": measured, "capBytes": MAX_LINE, "idRecovered": !id.is_null() }),
+        Some("帧级拒收：单帧超帽（内容未进内存/未分发，账只记颗数与尺寸）"), "agent", "mcp");
+    json!({ "id": id, "ok": false, "code": "TOO_LARGE", "message": msg })
+}
+
 // ────────────────────────────── SHA-1（手写）──────────────────────────────
 // 离线构建⛔ 赌新 crate；先例＝audit.rs 手写 civil_from_days。
 // 测试向量：FIPS 180-1 标准两颗＋node crypto 现算的规范化路径三案。
@@ -4496,6 +4528,8 @@ fn serve_conn(conn: win_pipe::Pipe, mut host: Box<dyn BridgeHost + Send>, root: 
     // 客挂 45s 无回包/无审计（那颗 BAD_REQUEST 永送不出＝红队实证）。丢弃模语义：超限后只扫 \n
     // （超限内容⛔ 进内存），见到 \n＝巨物终结＝回一颗诚实拒单＋出模——管道照活、后续枪照打。
     let mut overline = false;
+    let mut over_head: Vec<u8> = Vec::new();   // 帧头 ≤2KB（身份捞回：工整形参 {"id":N,…} 的 id 住在这）
+    let mut over_bytes: usize = 0;             // 预量累计（丢弃模里只记数，超帽内容照旧⛔ 进内存）
     loop {
         let n = match conn.read_message(&mut buf) {
             Ok(0) | Err(_) => return, // 客走/断流＝这实例退场（Drop 关把手；下一实例由 serve_loop 备好）
@@ -4504,16 +4538,19 @@ fn serve_conn(conn: win_pipe::Pipe, mut host: Box<dyn BridgeHost + Send>, root: 
         let mut chunk: &[u8] = &buf[..n];
         // 两条进路都喂 `lines`——延迟初始化（编译器证得了每条路都先赋后读，⛔ 给个死初值）
         let lines: Vec<String>;
-        // 丢弃模＋本拍越帽的出模共用这一颗判（出模＝见到 \n：回拒单、把 \n 后的尾巴还给分帧器）：
+        // 丢弃模＋本拍越帽的出模共用这一颗判（出模＝见到 \n：回拒单、把 \n 后的尾巴还给分帧器）。
+        // 三参＝扫哪块／这拍之前已量了多少／帧头（身份捞回）。拒单本体＝oversized_frame_refusal 一颗主人。
         macro_rules! overline_out {
-            ($scan:expr) => {
+            ($scan:expr, $base:expr, $head:expr) => {
                 match $scan.iter().position(|b| *b == b'\n') {
                     Some(pos) => {
-                        let reply = json!({ "id": Value::Null, "ok": false, "code": "BAD_REQUEST", "message": format!("单行超 {MAX_LINE}B 帽（无换行巨物——超帽部分已丢弃，连接照活）") }).to_string();
+                        let reply = oversized_frame_refusal(&root, &$head, $base + pos + 1).to_string();
                         if conn.write_message(format!("{reply}\n").as_bytes()).is_err() {
                             return;
                         }
                         overline = false;
+                        over_bytes = 0;
+                        over_head.clear();
                         let rest = $scan[pos + 1..].to_vec();
                         pending.clear();
                         pending.extend_from_slice(&rest);
@@ -4524,16 +4561,22 @@ fn serve_conn(conn: win_pipe::Pipe, mut host: Box<dyn BridgeHost + Send>, root: 
             };
         }
         if overline {
-            if !overline_out!(chunk) {
-                continue; // 整拍丢（巨物还没完）
+            if !overline_out!(chunk, over_bytes, over_head) {
+                over_bytes += chunk.len();   // 整拍丢（巨物还没完）——数照记
+                continue;
             }
             chunk = &[]; // 尾巴已进 pending，本拍喂空（take_lines 会把里面的完整行放出来）
         }
         match take_lines(&mut pending, chunk) {
             Some(l) => lines = l,
             None => {
-                // 本拍越帽：pending 里可能已有 \n（巨物恰好这拍收尾）——见到＝当场回拒，⛔ 再等一拍
-                if !overline_out!(pending) {
+                // 本拍越帽：pending 里可能已有 \n（巨物恰好这拍收尾）——见到＝当场回拒，⛔ 再等一拍。
+                // 帧头先捞（⛔ clear 后再想捞＝身份没了——id 的账与回包都指着它）。
+                if over_head.is_empty() {
+                    over_head = pending[..pending.len().min(2048)].to_vec();
+                }
+                over_bytes = pending.len();
+                if !overline_out!(pending, 0, over_head) {
                     overline = true;
                     pending.clear();
                     continue;
@@ -4554,7 +4597,7 @@ fn serve_conn(conn: win_pipe::Pipe, mut host: Box<dyn BridgeHost + Send>, root: 
                 continue;
             }
             let reply = if line.len() > MAX_LINE {
-                json!({ "id": Value::Null, "ok": false, "code": "BAD_REQUEST", "message": format!("单行超 {MAX_LINE}B 帽") }).to_string()
+                oversized_frame_refusal(&root, line.as_bytes(), line.len()).to_string()
             } else {
                 handle_line(&root, line, host.as_mut())
             };
