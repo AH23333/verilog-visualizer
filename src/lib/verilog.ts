@@ -1,5 +1,9 @@
 import { yosys2digitaljs, io_ui } from 'yosys2digitaljs/core';
 import { ensureYosys } from './globals';
+import {
+  compileWorkerAvailable, startWorkerCompile,
+  CompileCancelled, WorkerCompileFailure,
+} from './verilogWorkerClient';
 import { normalizeIoLabels, renameAutoCells, assignAutoNetNames } from './verilogCircuit';
 import { parseVerilogModules, parseVerilogInstances, validateModuleInterfaces, stripBom, parseInstantiations, type ValidationError } from './verilogParse';
 import { findNetConflicts, stripExtraDrivers, normalizeStdDffCells, conflictText, PORT_DRIVER_PREFIX, type NetConflict } from './verilogConflicts';
@@ -165,20 +169,38 @@ export function parseYosysOptions(raw: string | undefined): { argv: string[]; re
 export async function compileVerilog(
   files: { name: string; content: string }[],
   topModule?: string,
-  synthesis?: SynthesisOptions
+  synthesis?: SynthesisOptions,
+  opts?: { onLogLine?: (line: string) => void }
 ): Promise<CompileResult> {
   if (files.length === 0) {
     throw new YosysCompileError('No Verilog files to compile.', '');
   }
+  // worker 化（父会话裁决「接着做」）：有 Worker＝worker 路（yosys 在主线程外跑——主线程始终
+  // 可交互＋**真取消**〔terminate＝没有半份产物〕，日志逐行流出〔进度面的真身〕）；没有
+  // （node 单测/老 webview）＝主线程路兜底（行为与旧形逐字同款——钉族照旧吃它）。
+  if (compileWorkerAvailable()) return compileVerilogViaWorker(files, topModule, synthesis, opts?.onLogLine);
+  return compileVerilogOnMainThread(files, topModule, synthesis);
+}
 
-  let mod = await initYosys();
-  // 同等一次初始化的另一轮编译可能已使该实例异常退出。
-  while (mod !== yosysModule) mod = await initYosys();
-  const FS = mod.FS;
-  const logLines = yosysLogs.get(mod)!;
-  logLines.length = 0;
+/** 编译输入（主线程/worker 两路同一份——预检与脚本拼装只有这一个家，⛔ 两路各拼一份走形）。 */
+interface CompileInputs {
+  workerFiles: { path: string; content: string }[];
+  filePaths: string[];
+  srcFileMap: Record<string, string>;
+  argv: string[];
+  script: string;
+  scriptFile: string;
+  jsonFile: string;
+  netlistFile: string;
+  synOptsRejected: string[];
+}
 
-  // Write all files to the virtual filesystem
+function buildCompileInputs(
+  files: { name: string; content: string }[],
+  topModule: string | undefined,
+  synthesis: SynthesisOptions | undefined,
+): CompileInputs {
+  const workerFiles: { path: string; content: string }[] = [];
   const filePaths: string[] = [];
   const srcFileMap: Record<string, string> = {};
   for (let i = 0; i < files.length; i++) {
@@ -187,7 +209,7 @@ export async function compileVerilog(
     // （「Exception catching is disabled, this exception cannot be caught」），
     // 整个编译连一条人话错误都拿不到。Windows 记事本/VSCode 存出来的 .v 常带 BOM，
     // 所以在进综合器之前就剥掉；CRLF 一并归一成 LF。
-    FS.writeFile(fp, stripBom(files[i].content));
+    workerFiles.push({ path: fp, content: stripBom(files[i].content) });
     filePaths.push(fp);
     srcFileMap[fp] = files[i].name;
   }
@@ -265,20 +287,44 @@ export async function compileVerilog(
         'write_json ' + jsonFile,
         'write_verilog ' + netlistFile,
       ].join('\n');
+  return { workerFiles, filePaths, srcFileMap, argv: synOpts.argv, script, scriptFile, jsonFile, netlistFile, synOptsRejected: synOpts.rejected };
+}
 
-  FS.writeFile(scriptFile, script);
+/** 日志塑形（主线程/worker 两路同一份判词——⛔ 两路各判一套走形）：先点缺模块名，再挑 ERROR 行。 */
+function throwFromLog(fullLog: string, fallback: string): never {
+  const missing = parseMissingModules(fullLog);
+  if (missing.length > 0) throw new MissingModulesError(missing, fullLog);
+  const errorLine = fullLog.split('\n').filter((line) => /\bERROR:/.test(line)).at(-1);
+  throw new YosysCompileError(errorLine || fallback, fullLog);
+}
+
+/** 主线程路（worker 不可用的环境＝兜底在案——node 单测/老 webview；与 worker 路共享输入与塑形）。 */
+async function compileVerilogOnMainThread(
+  files: { name: string; content: string }[],
+  topModule?: string,
+  synthesis?: SynthesisOptions
+): Promise<CompileResult> {
+  const inputs = buildCompileInputs(files, topModule, synthesis);
+  const { workerFiles, filePaths, srcFileMap, scriptFile, jsonFile, netlistFile } = inputs;
+
+  let mod = await initYosys();
+  // 同等一次初始化的另一轮编译可能已使该实例异常退出。
+  while (mod !== yosysModule) mod = await initYosys();
+  const FS = mod.FS;
+  const logLines = yosysLogs.get(mod)!;
+  logLines.length = 0;
+
+  // Write all files to the virtual filesystem
+  for (const f of workerFiles) FS.writeFile(f.path, f.content);
+  FS.writeFile(scriptFile, inputs.script);
 
   // Run Yosys
   try {
-    mod.callMain([...synOpts.argv, scriptFile]);
+    mod.callMain([...inputs.argv, scriptFile]);
   } catch (err: any) {
     yosysModule = null;
     initPromise = null;
-    const fullLog = logLines.join('\n');
-    const missing = parseMissingModules(fullLog);
-    if (missing.length > 0) throw new MissingModulesError(missing, fullLog);
-    const errorLine = logLines.filter((line) => /\bERROR:/.test(line)).at(-1);
-    throw new YosysCompileError(errorLine || 'Yosys compilation failed: ' + (err?.message || String(err)), fullLog);
+    throwFromLog(logLines.join('\n'), 'Yosys compilation failed: ' + (err?.message || String(err)));
   }
 
   const fullLog = logLines.join('\n');
@@ -288,12 +334,8 @@ export async function compileVerilog(
   try {
     jsonStr = FS.readFile(jsonFile, { encoding: 'utf8' }) as string;
   } catch {
-    // No output JSON — parse the log for missing modules
-    const missing = parseMissingModules(fullLog);
-    if (missing.length > 0) {
-      throw new MissingModulesError(missing, fullLog);
-    }
-    throw new YosysCompileError('Yosys compilation failed. No output produced.', fullLog);
+    // No output JSON — parse the log for missing modules（判词＝throwFromLog 同一颗）
+    throwFromLog(fullLog, 'Yosys compilation failed. No output produced.');
   }
 
   // Synthesized netlist is a bonus artifact — never fail the compile over it
@@ -310,6 +352,12 @@ export async function compileVerilog(
     FS.unlink(netlistFile);
   } catch {}
 
+  return shapeCompileOutputs({ jsonStr, netlistVerilog, fullLog, srcFileMap, synOptsRejected: inputs.synOptsRejected });
+}
+
+/** 产物塑形（主线程/worker 两路同一份——JSON 之后的全部判词与转换只有这一个家，⛔ 两路各塑一套走形）。 */
+function shapeCompileOutputs(args: { jsonStr: string; netlistVerilog: string | null; fullLog: string; srcFileMap: Record<string, string>; synOptsRejected: string[] }): CompileResult {
+  const { jsonStr, netlistVerilog, fullLog, srcFileMap, synOptsRejected } = args;
   try {
     const yosysOutput = JSON.parse(jsonStr);
     if (!yosysOutput.modules || Object.keys(yosysOutput.modules).length === 0) {
@@ -363,13 +411,38 @@ export async function compileVerilog(
     assignAutoNetNames(digitaljsCircuit);
     normalizeIoLabels(digitaljsCircuit);
     renameAutoCells(digitaljsCircuit);
-    return { circuitJson: digitaljsCircuit, yosysLog: fullLog, netlistVerilog, yosysJson: yosysOutput, srcFileMap, netConflicts: conflictsReported, yosysOptionsIgnored: synOpts.rejected };
+    return { circuitJson: digitaljsCircuit, yosysLog: fullLog, netlistVerilog, yosysJson: yosysOutput, srcFileMap, netConflicts: conflictsReported, yosysOptionsIgnored: synOptsRejected };
   } catch (error) {
     if (error instanceof MissingModulesError || error instanceof YosysCompileError) throw error;
     throw new YosysCompileError(
       `Circuit conversion failed: ${String((error as Error)?.message || error)}`,
       fullLog, { cause: error });
   }
+}
+
+/** worker 路（默认——yosys 在主线程外跑：主线程始终可交互＋**真取消**〔terminate＝没有半份产物〕；
+ *  日志逐行流出〔onLogLine——进度面的真身〕；输入与塑形与主线程路共享同一颗主人）。 */
+async function compileVerilogViaWorker(
+  files: { name: string; content: string }[],
+  topModule?: string,
+  synthesis?: SynthesisOptions,
+  onLogLine?: (line: string) => void,
+): Promise<CompileResult> {
+  const inputs = buildCompileInputs(files, topModule, synthesis);
+  const handle = startWorkerCompile({
+    argv: inputs.argv, script: inputs.script, scriptFile: inputs.scriptFile,
+    jsonFile: inputs.jsonFile, netlistFile: inputs.netlistFile, files: inputs.workerFiles,
+  }, onLogLine);
+  let out: Awaited<typeof handle.done>;
+  try {
+    out = await handle.done;
+  } catch (e) {
+    if (e instanceof CompileCancelled) throw e;            // 取消＝原样上传（调用方按型分脸 ⛔ 当失败报）
+    if (e instanceof WorkerCompileFailure) throwFromLog(e.log, e.message);   // 判词同一颗
+    throw e;
+  }
+  if (out.jsonStr === null) throwFromLog(out.log, 'Yosys compilation failed. No output produced.');
+  return shapeCompileOutputs({ jsonStr: out.jsonStr, netlistVerilog: out.netlistVerilog, fullLog: out.log, srcFileMap: inputs.srcFileMap, synOptsRejected: inputs.synOptsRejected });
 }
 
 

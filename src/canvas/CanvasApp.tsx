@@ -660,12 +660,12 @@ export default function CanvasApp({ paneActive }: { paneActive?: boolean } = {})
           {' · '}
           <span role="status">{compiling ? t('正在编译…') : t('错误 {errors} · 警告 {warnings}', { errors: errorCount, warnings: problems.length - errorCount })}</span>
           {compiling && (
-            // 长任务面②：放弃等待钮（等待面的诚实放弃——yosys 主线程同步，引擎无取消通道；
-            //  seqRef 拨代后旧结果世代闸丢弃 ⛔ 上屏；⛔ 装「已停止」）。
-            <button type="button" data-workbench-compile-abandon title={t('放弃这轮编译（综合若在跑，跑完结果不落盘）')}
-              aria-label={t('放弃编译')} onClick={(e) => { e.preventDefault(); e.stopPropagation(); cancelCompile(); }}
+            // 编译 worker 化：真取消钮（terminate 在飞的 worker——点了就真停，没有半份产物；
+            //  ⛔ 装「已停止」的放弃等待——那是没有取消通道时代的词）。
+            <button type="button" data-workbench-compile-abandon title={t('取消编译（立即停止，没有半份产物）')}
+              aria-label={t('取消编译')} onClick={(e) => { e.preventDefault(); e.stopPropagation(); cancelCompile(); }}
               style={{ marginLeft: 8, cursor: 'pointer', background: 'none', border: '1px solid var(--border)', borderRadius: 4, color: 'var(--text)', fontSize: 'var(--fs-sm)', padding: '0 6px' }}>
-              {t('放弃')}
+              {t('取消')}
             </button>
           )}
           {restored && (

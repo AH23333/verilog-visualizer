@@ -1328,6 +1328,12 @@ export const EN: Record<string, string> = {
   '放弃这次搜索（宿主那枪跑完后结果丢弃，不上屏）': 'Abandon this search (the host-side request runs to completion; its result is discarded, never shown)',
   '已放弃这轮编译——综合若在跑，跑完结果不落盘不上屏。': 'Compile abandoned — if synthesis is still running, its result will not be written or shown.',
 
+  // ===== 编译 worker 化：真取消（terminate＝点了就真停，没有半份产物） =====
+  // '取消' L26 已有（⛔ 重键）
+  '取消编译': 'Cancel compile',
+  '取消编译（立即停止，没有半份产物）': 'Cancel compile (stops immediately, no partial artifacts)',
+  '已取消编译——综合已立即停止（worker 已终止，没有半份产物）。': 'Compile cancelled — synthesis stopped immediately (worker terminated, no partial artifacts).',
+
   // ===== UI 拉齐批 B23：输出面板查找 =====
   '在输出中查找': 'Find in output',
   '无结果': 'No results',

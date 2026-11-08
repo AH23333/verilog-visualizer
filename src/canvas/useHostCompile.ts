@@ -12,6 +12,7 @@ import {
   compileVerilog, MissingModulesError, YosysCompileError, validateModuleInterfaces,
 } from '../lib/verilog';
 import { ensureDigitalJS } from '../lib/globals';
+import { cancelCurrentCompile, compileWorkerAvailable } from '../lib/verilogWorkerClient';
 import { hostFire, getHost, type ProblemItem } from '../lib/host/host';
 import { bridgeCompileLogSnapshot } from '../lib/host/desktop';
 import { t } from '../i18n';   // S2-7：诊断 message 进面板＝可见面
@@ -140,7 +141,11 @@ export function useHostCompile() {
       if (mySeq !== seqRef.current) return;
       const synthesis = hostCfg?.compile;
 
-      const result = await compileVerilog(fileList, topModule, synthesis);
+      const result = await compileVerilog(fileList, topModule, synthesis, {
+        // worker 化：日志**逐行流出**（yosys 阶段行＝进度面的真身——主线程路兜底时不流，
+        //  结尾整倒照旧〔见下〕，两路不重复上屏）。
+        onLogLine: (line) => setYosysLog((prev) => prev + line + '\n'),
+      });
       if (mySeq !== seqRef.current) return;
       // R367／#202：digitaljs 全局的缝——编译已成功、JSON 还没交给画布。为什么钉这里
       // ⛔ Canvas 的 effect：circuitJson 的唯一生产者就是本 hook（Canvas 是它独一份的
@@ -152,7 +157,8 @@ export function useHostCompile() {
       setCircuitJson(result.circuitJson);
       setSrcFileMap(result.srcFileMap ?? {});
       setNetlistVerilog(result.netlistVerilog);
-      setYosysLog((prev) => prev + '\n' + result.yosysLog);
+      // worker 路＝日志已逐行流完（⛔ 结尾再整倒一遍＝双份）；主线程兜底路＝结尾整倒照旧。
+      if (!compileWorkerAvailable()) setYosysLog((prev) => prev + '\n' + result.yosysLog);
       // ⑧-1：`compile.yosysOptions` 白名单外的 token＝被丢弃的输入，⛔ 静默——进诊断日志上屏
       if (result.yosysOptionsIgnored.length) {
         setYosysLog((prev) => prev + '\n' + t('[yosysOptions] 只接受 -D 名[=值] 定义，已忽略：{list}', { list: result.yosysOptionsIgnored.join('  ') }) + '\n');
@@ -212,13 +218,17 @@ export function useHostCompile() {
     wasCompiling.current = compiling;
   }, [compiling, problems]);
 
-  // 放弃等待（长任务面②）：seqRef 拨代＋compiling 复位——**等待面**的放弃（yosys 主线程同步跑
-  //  到完，协议与引擎都没有取消通道）；旧代结果回来即被世代闸丢弃（compile 里每拍
-  //  `mySeq !== seqRef.current` 那几颗），⛔ 把「放弃等待」说成「已停止编译」。
+  // 真取消（编译 worker 化）：cancelCurrentCompile＝**terminate 在飞的 worker**——点了就真停，
+  //  主线程始终可交互，没有半份产物（FS 全在 worker 内存，⛔ 盘上/状态半残）。没有 worker 的
+  //  环境（主线程兜底路）＝退回**放弃等待**（seqRef 拨代＝旧结果世代闸丢弃 ⛔ 上屏）——
+  //  killed 有没有真杀到，让那句日志说实话。
   const cancelCompile = useCallback(() => {
     seqRef.current += 1;
+    const killed = cancelCurrentCompile();
     setCompiling(false);
-    setYosysLog((prev) => prev + '\n' + t('已放弃这轮编译——综合若在跑，跑完结果不落盘不上屏。') + '\n');
+    setYosysLog((prev) => prev + '\n' + (killed
+      ? t('已取消编译——综合已立即停止（worker 已终止，没有半份产物）。')
+      : t('已放弃这轮编译——综合若在跑，跑完结果不落盘不上屏。')) + '\n');
   }, []);
 
   return { compiling, circuitJson, srcFileMap, netlistVerilog, problems, yosysLog, restored, compile, cancelCompile };
