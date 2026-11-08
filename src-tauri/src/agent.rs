@@ -1033,8 +1033,11 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         crate::audit::log_ref(&root, "agentRun", "agent.posture", "auto", 0, "cafe1234",
             &json!({}), Some(&note(AgentBackend::Aider, None)), "desktop", "ui");
+        // 只数账档（trace-*.jsonl）——append.lock（RT-27② 跨进程追加锁）是目录常驻件，非账档。
         let days = std::fs::read_dir(root.join(".vv").join("audit"))
-            .map(|rd| rd.filter_map(|e| e.ok()).map(|e| e.path()).collect::<Vec<_>>()).unwrap_or_default();
+            .map(|rd| rd.filter_map(|e| e.ok()).map(|e| e.path())
+                .filter(|p| p.file_name().map(|n| { let n = n.to_string_lossy().to_string(); n.starts_with("trace-") && n.ends_with(".jsonl") }).unwrap_or(false))
+                .collect::<Vec<_>>()).unwrap_or_default();
         assert_eq!(days.len(), 1, "账目录里应只有当日那张档，实读 {} 颗", days.len());
         let row: Value = serde_json::from_str(std::fs::read_to_string(&days[0]).unwrap().trim())
             .expect("那行要读得回（姿态行自己写坏＝屏幕上永远查不到它）");

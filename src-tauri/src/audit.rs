@@ -58,8 +58,9 @@ static LIVE: Mutex<std::collections::BTreeMap<(std::path::PathBuf, String), (fs:
  * 旧形：prev 只在开柄那一拍 seed——本会话期间别的进程（另一具桌面壳／扩展壳宿主）续了行，
  * 我们拿缓存 prev 硬签 ⇒ 那一行起链断＝读侧**假 bad 风暴**（账没坏，读数撒谎说坏了）。
  * 裁决＝档长对账：档长还停在我们写到的那一拍 ⇒ 链尾就是我们手里的（快路，零 IO）；长过了 ⇒
- * 别人续过——尾行 mac 现读现认。残余在案：我们读尾与落笔之间的发丝窗仍可能撞出**一颗** bad 行
- * （append-only 模型合并不了；跨进程锁协议要两壳共认＝今晚不起）——下一枪落账即自愈回链。 */
+ * 别人续过——尾行 mac 现读现认。链序层残余（读尾与落笔之间的发丝窗：两进程同读一尾、同签
+ * 一 prev、各落一行＝链当场分叉——红队第五轮复验实测 184 行 4 链坏、首坏 agentRun）由
+ * RT-27② 第二刀焊死：临界区整段收进跨进程追加锁（audit_append_lock），同档续行串成一条直线。 */
 
 /// 追加前的链尾裁决：档长 ≠ 我们已知的那一拍 ⇒ 尾行现读现认；相等 ⇒ 快路。交回（该用的 prev，新档长）。
 fn adopt_tail_if_grew(path: &Path, prev: &str, known_len: u64) -> (String, u64) {
@@ -69,6 +70,18 @@ fn adopt_tail_if_grew(path: &Path, prev: &str, known_len: u64) -> (String, u64) 
     } else {
         (prev.to_string(), known_len)
     }
+}
+
+/// 跨进程追加锁（RT-27② 链序层第二刀）：同一日档「读尾签→签→写」临界区锁在这颗**独立锁档**上——
+/// std File::lock＝OS 字节锁（Windows＝LockFileEx 独占段；持者崩死 OS 收尸放锁，⛔ 永逸悬锁）。
+/// ⛔ 锁日档本体：本体那套 share 旗语是护账（删⛔ 让／读写让），字节锁会跟写位让打架；
+/// 另起 `append.lock`（名字⛔ 带 trace- 前缀／.jsonl 尾——seal/verify 的目录枚举只认 trace-*.jsonl）。
+/// 残余照实：锁协议单边——扩展壳宿主续行不认这颗锁（两壳共认＝扩展线移交在案）；本锁焊死的是
+/// **桌面多实例同档**那一族（RT-27② 的实证场景正脸）。丢锁＝丢这行账（note_lost），⛔ 无锁裸写。
+fn audit_append_lock(dir: &Path) -> std::io::Result<fs::File> {
+    let f = OpenOptions::new().read(true).write(true).create(true).open(dir.join("append.lock"))?;
+    f.lock()?;
+    Ok(f)
 }
 
 /* ── C6（红队 2026-11-07 穿透⑥）：账行 MAC 链——伪造/删改的事后可识别 ─────────────
@@ -637,6 +650,17 @@ pub fn log_digest(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u1
     let path = dir.join(format!("trace-{day}.jsonl"));
     // RT-08⑤：首枪落账前先迁移封档（⛔ 在 LIVE 开柄/seed 之前——补签改写后链尾才读得准）
     ensure_sealed(root);
+    // RT-27② 链序层（红队第五轮复验残缺口）：「读尾→签→写」整段进跨进程追加锁——
+    // adopt 到尾签与落笔之间的发丝窗就此焊死，两进程同档续行串成一条直线。
+    // 锁随柄落（File drop＝OS 放锁）；生产支/测试支同罩。
+    let _append_lock = match audit_append_lock(&dir) {
+        Ok(f) => f,
+        Err(e) => {
+            note_lost(&format!("追加锁拿不到（{}: {e}）", dir.display()));
+            eprintln!("[vv-audit] 追加锁拿不到，这行丢了: {line}");
+            return;
+        }
+    };
     // C5：开档走守旗那一路（`open_guarded_append` 头上那段）——生产持柄复用，测试瞬开瞬关。
     // C6：能签就签（mac 字段）；**写成才推进链尾**——写失败而 prev 先走＝下一行链断成冤案。
     #[cfg(not(test))]
@@ -1017,6 +1041,10 @@ mod tests {
         let digest = src.split("fn log_digest").nth(1).expect("log_digest 没了");
         assert!(!digest.contains("writeln!(f"), "账行落笔回到分段写＝撕行回潮（RT-27②）");
         assert!(digest.matches("f.write_all(buf.as_bytes())").count() >= 2, "生产支与测试支都要单颗 write_all");
+        // 链序层形状钉：临界区进跨进程追加锁（只扫 log_digest 头＝首个 cfg(test) 之前的正段，
+        // ⛔ 被本文件测试区里的同名字符串喂绿）。
+        let head = digest.split("#[cfg(test)]").next().unwrap();
+        assert!(head.contains("audit_append_lock(&dir)"), "跨进程追加锁被摘＝prev 撞车断链回潮（RT-27② 第二刀）");
         // ② 压力烟证（双柄对齐齐写——append 单颗 WriteFile 整块落 EOF 的实证）
         let root = std::env::temp_dir().join(format!("vv-torn-{}", trace_id()));
         let dir = root.join(".vv").join("audit");
@@ -1048,6 +1076,49 @@ mod tests {
             counts[if v["who"] == json!("A") { 0 } else { 1 }] += 1;
         }
         assert_eq!(counts, [3000, 3000], "两家各 3000 颗，一颗不撕一颗不丢");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// RT-27② 链序层钉（红队第五轮复验的残缺口：两进程各缓存链尾、读尾与落笔间有发丝窗——
+    /// 实测 184 行 4 链坏、首坏 agentRun）：**真两进程**同档高频续行 ⇒ 整档验零 bad、枪数零丢。
+    /// 工人＝本测试二进制被 spawn（VV_AUDIT_WORKER_ROOT 在＝我是工人，打完即退，⛔ 进测试发现循环）。
+    /// 反向自证：掐 audit_append_lock 里的 `f.lock()?`（锁档开着但不定锁＝摆设）⇒ 两工人
+    /// prev 撞车＝整档验 bad>0 当场现形（184 行 4 坏那族病的显微镜版）。
+    #[test]
+    fn cross_process_appends_keep_one_linear_chain() {
+        // 工人支：env 点名＝本进程是被 spawn 的工人——只打账，⛔ 走父档的 spawn 路
+        if let Ok(wroot) = std::env::var("VV_AUDIT_WORKER_ROOT") {
+            let n: u32 = std::env::var("VV_AUDIT_WORKER_N").ok().and_then(|s| s.parse().ok()).unwrap_or(150);
+            let tag = std::env::var("VV_AUDIT_WORKER_TAG").unwrap_or_else(|_| "w".to_string());
+            let wroot = std::path::PathBuf::from(wroot);
+            for i in 0..n {
+                log(&wroot, "sys.ping", "auto", 1, &format!("{tag}{i:04}"), &json!({}), None, "desktop", "mcp");
+            }
+            return;
+        }
+        let root = std::env::temp_dir().join(format!("vv-xproc-{}", trace_id()));
+        fs::create_dir_all(&root).unwrap();
+        let Some(_k) = mac_key() else { eprintln!("vv-xproc：钥匙缺席的机器跳过签名面"); return; };
+        let exe = std::env::current_exe().unwrap();
+        let spawn = |tag: &str| {
+            std::process::Command::new(&exe)
+                .args(["--exact", "audit::tests::cross_process_appends_keep_one_linear_chain", "--nocapture", "--test-threads=1"])
+                .env("VV_AUDIT_WORKER_ROOT", &root)
+                .env("VV_AUDIT_WORKER_N", "150")
+                .env("VV_AUDIT_WORKER_TAG", tag)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn().unwrap()
+        };
+        let mut a = spawn("a");
+        let mut b = spawn("b");
+        assert!(a.wait().unwrap().success() && b.wait().unwrap().success(), "两工人自身要零报错");
+        let day = today();
+        let raw = fs::read_to_string(root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"))).unwrap();
+        let (lines, integ) = verify_day(&root, &raw, &day);
+        assert_eq!(integ["bad"], json!(0), "两进程同档续行链必成一条直线（锁前＝prev 撞车断链现形）: {integ}");
+        let pings = lines.iter().filter(|l| l["tool"] == json!("sys.ping")).count();
+        assert_eq!(pings, 300, "一枪一行零丢（bad 行⛔ 进 lines——断链在这也会矮一截）: {integ}");
         let _ = fs::remove_dir_all(&root);
     }
 

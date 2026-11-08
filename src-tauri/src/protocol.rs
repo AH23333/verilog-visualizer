@@ -9766,8 +9766,11 @@ mod write_tests {
             }
 
             // 同号审计：回包那颗 trace 必须在账上对应恰一行，且身份＝桌面用户面（desktop/ui）。
+            // 只数账档（trace-*.jsonl）——append.lock（RT-27② 跨进程追加锁）是目录常驻件，非账档。
             let day_file = fs::read_dir(root.join(".vv").join("audit"))
-                .map(|rd| rd.filter_map(|e| e.ok()).map(|e| e.path()).collect::<Vec<_>>())
+                .map(|rd| rd.filter_map(|e| e.ok()).map(|e| e.path())
+                    .filter(|p| p.file_name().map(|n| { let n = n.to_string_lossy().to_string(); n.starts_with("trace-") && n.ends_with(".jsonl") }).unwrap_or(false))
+                    .collect::<Vec<_>>())
                 .unwrap_or_default();
             if day_file.len() != 1 {
                 fails.push(format!("{label}：账目录里应有且只有一张当日档，实读 {} 颗＝这一格的账没法逐行对", day_file.len()));
