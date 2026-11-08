@@ -68,6 +68,9 @@ try { process.on('exit', () => UI.reapViteByPort(PORT)); } catch { }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const ENTRY = 'examples/alu_top.v';
+// B56（e46129a）起 tab 名＝基名（VS Code tab 脸：label 短名＋hover tooltip 全路径）——tab 族判据吃
+// 基名，chip（source-name）照旧全路径。⛔ 拿全路径问 tab＝问的是旧设计（本闸 2a/7b/26 三连红就是这么来的）。
+const TAB_ENTRY = 'alu_top.v';
 /** 真夹具：alu_top → alu_core → {adder → full_adder, multiplier → adder}，alu_top → fsm_controller → counter（5 层、跨文件、同名多实例）。
  *  `counter` 取**行为级**那颗（test_counter_behavioral.v）：结构级那颗（test_counter.v）自己又例化 `dff`，
  *  而本仓⛔ 一颗定义 `module dff` 的 .v ⇒ 拿它当叶子会让这颗档多出一格"缺绑定"，那是夹具的债而⛔ 产品的。
@@ -269,7 +272,7 @@ async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
         throw e;
       }
       const sh1 = await shellReadout(page);
-      (sh1.path.endsWith('app.html') && !/index\.html/.test(sh1.path) && sh1.canvasPanels === 1 && sh1.activeTab.includes(ENTRY))
+      (sh1.path.endsWith('app.html') && !/index\.html/.test(sh1.path) && sh1.canvasPanels === 1 && sh1.activeTab === TAB_ENTRY)
         ? ok('[2a] 点卡不跳页：URL 仍是 app.html，画布格在场，dockview 画布 tab 选中且名字带上那份源', JSON.stringify({ path: sh1.path, activeTab: sh1.activeTab, tabs: sh1.tabs }))
         : bad('[2a] 反跳页钉失守（跳了页／面板缺席／tab 未选中）', JSON.stringify(sh1).slice(0, 320));
 
@@ -359,7 +362,7 @@ async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
       const back = await waitRetargetCompiled(page, ENTRY);
       const sh7b = await shellReadout(page);
       const cBack = await UI.canvasReadout(page);
-      (back.chip === ENTRY && back.joint >= 1 && sh7b.canvasPanels === 1 && sh7b.activeTab.includes(ENTRY) && cBack.cells === c2.cells)
+      (back.chip === ENTRY && back.joint >= 1 && sh7b.canvasPanels === 1 && sh7b.activeTab === TAB_ENTRY && cBack.cells === c2.cells)
         ? ok('[7b] 点回源码卡＝同一画布面板换源重挂（单实例 retarget，新电路颗数与首编一致）', `器件 ${cBack.cells} 颗／面板 ${sh7b.canvasPanels} 颗／tab ${sh7b.activeTab}`)
         : bad('[7b] 换源重挂没走 retarget（面板重开/新电路没出/tab 没换）', JSON.stringify({ back, sh7b, cells: cBack.cells, want: c2.cells }).slice(0, 340));
 
@@ -490,10 +493,10 @@ async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
       }, null, { timeout: 30000 });
       const shD = await shellReadout(page);
       const roD = await DH.fakeHostReadout(page);
-      const docHalf = shD.docPanels === 1 && shD.tabs.some((t) => t.includes('parts/demo.djs'))
+      const docHalf = shD.docPanels === 1 && shD.tabs.some((t) => t === 'demo.djs')   // B56：tab 名＝基名
         && roD.reqs.includes('openDoc') && roD.reqs.includes('listDocs');
       // 回画布格：面板盒复现＋chip 仍是 ENTRY＝文档格没把画布格拆掉（两格并存、各自状态保留）
-      (await clickTab(page, ENTRY)) || (() => { bad('[26] 画布 tab 点不回去', ENTRY); throw new Error('[26] 前置失败'); })();
+      (await clickTab(page, TAB_ENTRY)) || (() => { bad('[26] 画布 tab 点不回去', ENTRY); throw new Error('[26] 前置失败'); })();
       await page.waitForFunction(() => !!document.querySelector('[data-workbench-panel-canvas]'), null, { timeout: 15000 });
       const shD2 = await shellReadout(page);
       const chipD2 = await page.evaluate(() => ((document.querySelector('[data-testid="source-name"]') || {}).textContent || '').trim());
@@ -512,7 +515,7 @@ async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
       const shM = await shellReadout(page);
       const cM = await UI.canvasReadout(page);
       const logM = await page.evaluate(() => (document.querySelector('[data-compile-log] pre') || {}).textContent || '');
-      (mult.chip === 'examples/multiplier.v' && mult.joint >= 1 && shM.canvasPanels === 1 && shM.activeTab.includes('examples/multiplier.v')
+      (mult.chip === 'examples/multiplier.v' && mult.joint >= 1 && shM.canvasPanels === 1 && shM.activeTab === 'multiplier.v'   // B56：tab＝基名
         && cM.cells >= 1 && /Compiling 'multiplier'/.test(logM))
         ? ok('[25] 源码格「编译并查看电路」⇒ 同一面板换源重挂：新电路出图，tab/chip/编译日志三处都换了主人', `器件 ${cM.cells} 颗／tab ${shM.activeTab}`)
         : bad('[25] 换源重挂没发生（面板数/新电路/tab/chip/日志缺一）', JSON.stringify({ mult, shM, cells: cM.cells, logHead: logM.slice(0, 100) }).slice(0, 380));
