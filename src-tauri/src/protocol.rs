@@ -6192,6 +6192,17 @@ pub(crate) fn write_text_at(root: &Path, rel: &str, content: &str, overwrite: bo
         }
     }
     refuse_link_escape(root, &path, label, "写")?;
+    // 编码往返闸（5ad6929 桌面镜像，2026-11-08）：在档且不是合法 UTF-8 ⇒ 拒在落笔前——读降级
+    // （lossy 替换符）→改→整写回＝原字节静默换形态（经典读-改-写回毁档）；快照兜「能回」，挡不住
+    // 「没人知道坏了」。GBK 那族正中；UTF-16 必含 NUL＝必非法；UTF-8 BOM 合法照过（不误伤）。
+    // 判据＝std 的严格解码（⛔ 手抄第二套 UTF-8 判定）。
+    if on_disk.is_some() {
+        let old = fs::read(&path).map_err(|e| errf("HANDLER_ERROR", format!("{label} 写前读旧档失败：{e}")))?;
+        if std::str::from_utf8(&old).is_err() {
+            return Err(errf("BAD_REQUEST", format!(
+                "{label} 没写：目标文件不是合法 UTF-8（疑似 GBK/UTF-16 旧编码）——先在编辑器里把它转存成 UTF-8（状态栏「编码」→ 以编码保存），再让工具写；直接写会把原字节换成替换符形态＝静默毁档")));
+        }
+    }
     // R284／#179 尾格：seq 进回包——"这一枪留了第几版"由网本体说，⛔ 让调用方回头看目录猜。
     let snap = crate::snapshots::write_with_snapshot(&root, &path, content.as_bytes()).map_err(|e| errf("HANDLER_ERROR", format!("{label} 写盘失败：{e}"))) ?;
     Ok(json!({ "path": rel, "bytes": bytes.len(), "created": on_disk.is_none(), "replacedBytes": on_disk, "snapshot": snap }))
@@ -9621,6 +9632,34 @@ mod write_tests {
         assert_eq!(write_text_at(&root, "mid.v", &mid, false, "writeTextFile").expect("300KB 在读写帽（2MB）以内要写得进")["bytes"], json!(mid.len()));
         let big = "x".repeat((TEXT_WRITE_CAP + 1) as usize);
         assert!(write_text_at(&root, "big.v", &big, false, "writeTextFile").expect_err("超帽要拒").starts_with("[API_TOO_LARGE]"));
+        fs::remove_dir_all(&root).ok();
+    }
+
+    /// 编码往返闸（5ad6929 桌面镜像）：在档非 UTF-8（GBK 两字节／UTF-16LE 带 BOM）整写＝拒，
+    /// 盘上原字节原封（拒在落笔前＝快照层都没走到）；UTF-8 中文／纯 ASCII／UTF-8 BOM／新建四正件照过
+    /// （⛔ 误杀）。反向自证：摘 `from_utf8` 那颗闸＝GBK/UTF-16 两负件当场被覆写（盘上字节换形态）＝红。
+    #[test]
+    fn write_text_refuses_non_utf8_targets_instead_of_silently_replacing_their_bytes() {
+        let root = std::env::temp_dir().join(format!("vv-enc-{}-{}", std::process::id(), trace_id()));
+        fs::create_dir_all(&root).unwrap();
+        // GBK「中断」＝D6D0 CFB6（D0 不是合法 continuation＝严格解码必炸）
+        fs::write(root.join("gbk.txt"), [0xD6u8, 0xD0, 0xCF, 0xB6]).unwrap();
+        let e = write_text_at(&root, "gbk.txt", "new\n", true, "fs.writeTextFile").expect_err("GBK 在档要拒");
+        assert!(e.starts_with("[API_BAD_REQUEST]"), "码＝BAD_REQUEST（同码裁断）: {e}");
+        assert!(e.contains("不是合法 UTF-8") && e.contains("以编码保存"), "拒句指路转存: {e}");
+        assert_eq!(fs::read(root.join("gbk.txt")).unwrap(), vec![0xD6, 0xD0, 0xCF, 0xB6], "拒后盘上原字节原封");
+        assert!(!root.join(".vv/snapshots").exists(), "拒在落笔前＝快照层都没走到");
+        // UTF-16LE（BOM＋「中」）同拒
+        fs::write(root.join("u16.txt"), [0xFF, 0xFE, 0x2D, 0x4E]).unwrap();
+        assert!(write_text_at(&root, "u16.txt", "x", true, "fs.writeTextFile").expect_err("UTF-16 在档要拒").starts_with("[API_BAD_REQUEST]"));
+        // 四正件照过：UTF-8 中文／纯 ASCII／UTF-8 BOM 头／新建
+        fs::write(root.join("u8.txt"), "模块 = 1;\n".as_bytes()).unwrap();
+        write_text_at(&root, "u8.txt", "模块 = 2;\n", true, "fs.writeTextFile").expect("UTF-8 中文照过");
+        fs::write(root.join("ascii.txt"), b"plain\n").unwrap();
+        write_text_at(&root, "ascii.txt", "next\n", true, "fs.writeTextFile").expect("ASCII 照过");
+        fs::write(root.join("bom.txt"), b"\xEF\xBB\xBFmodule b; endmodule\n").unwrap();
+        write_text_at(&root, "bom.txt", "\u{feff}module b2; endmodule\n", true, "fs.writeTextFile").expect("UTF-8 BOM 合法照过");
+        write_text_at(&root, "fresh.txt", "new\n", true, "fs.writeTextFile").expect("新建没这闸的事");
         fs::remove_dir_all(&root).ok();
     }
 
