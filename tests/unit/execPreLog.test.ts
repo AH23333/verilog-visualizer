@@ -18,7 +18,9 @@ describe('C7・sys.exec 预落账（⇔ 桌面 sys.exec.dispatch）', () => {
   });
 
   it('行形只有一处可错：fire-and-forget 与预落共用同一颗构造', () => {
-    expect(audit).toContain('void enqueueAuditLine(context, p)');
+    // auditToolCall 交回 enqueue 的 promise（调用方照旧不理＝fire-and-forget 语义不变；
+    // 「先落账」族/测试可 await——⛔ 退回 `void`＝「进 pending 没有」又变回竞态谜）。
+    expect(audit).toContain('return enqueueAuditLine(context, p)');
     expect(audit).toContain('await enqueueAuditLine(context, p)');
   });
 

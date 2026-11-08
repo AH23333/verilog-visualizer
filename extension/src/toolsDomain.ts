@@ -66,7 +66,7 @@ import { gateProbe } from '../../shared/apiProbe';   // R200／#146：闸前预�
 import { t, tSchema } from './i18n';   // i18n：运行时错误串直译；注册表元数据存中文、渲染层 t(动态)（I18N_DESIGN §二）
 import { grantsSnapshot } from './apiGrants';
 import { grantAllows } from '../../shared/apiGrants';   // R240：闸③的判法只认主人那颗纯函数（桌面同位置＝`gates::grant_allows`）
-import { auditChannelState, AUDIT_ROLL_REF } from './apiAudit';
+import { auditChannelState, AUDIT_ROLL_REF, pendingAuditLines, readAuditDayVerified } from './apiAudit';
 import { activationSnapshot } from './activationTrail';
 import { bridgeSnapshot } from './mcpBridge';
 import { openDocsSnapshot } from './customEditors';
@@ -143,10 +143,23 @@ async function readAuditDay(ctx: vscode.ExtensionContext, rawDate: unknown, rawL
   //  1 行、2.5 切成 2 行＝同一枪两壳两种行数（非数字串两壳都在闸②类型尺拒，到不了这里）。
   const nLimit = Number(rawLimit ?? AUDIT_LIMIT_DEFAULT);
   const limit = Number.isInteger(nLimit) && nLimit >= 0 ? Math.min(Math.max(nLimit, 1), AUDIT_CAP) : AUDIT_LIMIT_DEFAULT;
-  const f = await readAuditFile(ctx, date);
+  // RT-08⑤：上桌前先过完整性判（apiAudit.readAuditDayVerified——**先迁移封档再读**＋
+  //  verified/legacy/bad 三分＋倒填日期整档 bad；bad 行⛔ 进 lines〔账本⛔ 照单念伪件〕，
+  //  integrity 整颗进回包——⇔ 桌面 mcpserver::read_audit 同形同键；selfCheck 统计面照桌面
+  //  同形不验〔在案〕）。
+  const f = await readAuditDayVerified(ctx, date);
+  // 2026-11-08 深测续扫：合并**还在缓冲**的行（落盘有 30 行/5s 窗——旧形只读档＝agent 刚打完一枪
+  // 读账看不到自己那枪＝「调用没留账」的假信号；describeTool 的 recent 同病）。**只读合并**（⛔ 催落盘
+  // ——read 工具带写副作用，幂等只读的契约会破）；缓冲行比档行新 ⇒ 追加尾部，total/lines 同口径。
+  // 只并**今日**：缓冲的去处就是今日档（apiAudit 写端同一颗 auditDay()）；换日查询⛔ 混入。
+  // RT-08⑤ 口径：缓冲行**还没进链**（mac 在 doFlush 整写时才挂）——⛔ 验签面误伤（未落盘≠伪造）；
+  // integrity 是**档**的读数（缓冲行不属档——verified/legacy/bad 与 merged.total 差的就是这批缓冲行）。
+  const merged = date === auditDay()
+    ? [...f.served, ...pendingAuditLines().map((l) => { try { return JSON.parse(l); } catch { return { raw: l }; } })]
+    : f.served;
   // R198·`file` 上回包＝两壳同名那颗交回**同一种形状**（桌面壳旧版是 `{lines,file}`、契约写 `{exists,date,total,lines}`，
   //  而外部 MCP client 吃的可是同一份 mcp-server.cjs＝"同名两义"的 API 版）。`total`＝整档行数：⛔ 把尾 N 行读成"这一天只有 N 笔"。
-  return { exists: f.exists, date, total: f.all.length, lines: f.all.slice(-limit), file: `.vv/audit/trace-${date}.jsonl` };
+  return { exists: f.exists, date, total: f.rawTotal + (merged.length - f.served.length), lines: merged.slice(-limit), file: `.vv/audit/trace-${date}.jsonl`, integrity: f.integrity };
 }
 
 /** 端点词表——**工具能挂的那几条线**（与 `toolRegistry.ToolSurface` 同一份四值）。

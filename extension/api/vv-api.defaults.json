@@ -562,7 +562,7 @@
         "cli"
       ],
       "ref": "sys.readAudit",
-      "returns": "exists:boolean, date:string, total:number, lines:object[], file:string",
+      "returns": "exists:boolean, date:string, total:number, lines:object[], file:string, integrity:object",
       "idempotent": true,
       "since": "0.2.0"
     },

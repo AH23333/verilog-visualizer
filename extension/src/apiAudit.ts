@@ -13,8 +13,8 @@ import * as crypto from 'crypto';
 import { projectRoot } from './dispatch';
 import { loadApiContract } from './apiSurface';
 import {
-  auditMacKeyPath, canonicalAudit, hmacSha256Hex, lastSignedMacOfText, sealMarkerMac,
-  signLineMac, stripMacFromLine, verifyDayText, SEAL_MARKER_REL,
+  auditMacKeyPath, canonicalAudit, lastSignedMacOfText, sealMarkerMac,
+  signLineMac, verifyDayText, SEAL_MARKER_REL,
   type VerifyIntegrity,
 } from './auditMac';   // RT-08⑤／移交④：两壳同签同验（签法主人＝桌面 audit.rs 逐字对齐件）
 import { utf8Bytes } from '../../shared/utf8Len';   // R238／#170：那颗 `B` 的单位主人（R221 就地补上第三份抄本收口）
@@ -136,9 +136,11 @@ export function execCommandDigest(args: unknown): string | null {
 
 /** 记账入口（fire-and-forget：dispatch 不 await，写失败⛔ 影响调用结果——账丢了是账的损失）。
  *  `traceId` 由**调用方**（executeTool）发号并回给调用方：调用失败时人拿到的那串就是账上这行的 traceId。
- *  ⛔ 在这里现算——异步落账与抛错两路各取一个随机数＝调用方那串永远查不到自己的行。 */
-export function auditToolCall(context: vscode.ExtensionContext, p: { tool?: string; ref: string; subject: string; channel?: string; verdict: AuditVerdict; ms: number; args: unknown; note?: string; traceId?: string; digest?: string }): void {
-  void enqueueAuditLine(context, p);
+ *  ⛔ 在这里现算——异步落账与抛错两路各取一个随机数＝调用方那串永远查不到自己的行。
+ *  交回 enqueue 的 promise（调用方照旧不理＝fire-and-forget 不变；测试/「先落账」族可 await——
+ *  ⛔ 把「进 pending 没有」变成竞态谜〔auditMacChain 钉抓的就是它〕）。 */
+export function auditToolCall(context: vscode.ExtensionContext, p: { tool?: string; ref: string; subject: string; channel?: string; verdict: AuditVerdict; ms: number; args: unknown; note?: string; traceId?: string; digest?: string }): Promise<void> {
+  return enqueueAuditLine(context, p);
 }
 /** C7（红队 2026-11-07 穿透⑦）扩展壳这半：要「落账先于动作」的调用方（sys.exec 预落行）用这颗——
  *  本壳账走内存缓冲（30 行/5s 才自然落盘），执行体死在半途（如已批 taskkill 掉宿主自己）时缓冲随进程一起没。
@@ -147,8 +149,10 @@ export async function auditToolCallNow(context: vscode.ExtensionContext, p: { to
   await enqueueAuditLine(context, p);
   await flushAudit(context);
 }
-/** 记账那一格（fire-and-forget 与「先落账」两路共用一颗——行形只有这一处可错）。 */
-async function enqueueAuditLine(context: vscode.ExtensionContext, p: { tool?: string; ref: string; subject: string; channel?: string; verdict: AuditVerdict; ms: number; args: unknown; note?: string; traceId?: string; digest?: string }): Promise<void> {
+/** 记账那一格（fire-and-forget 与「先落账」两路共用一颗——行形只有这一处可错）。
+ *  `front`＝队首插入（seal 账行专用：迁移事件先于缓冲里一切未落行——⇔ 桌面 log_digest 在
+ *  写行**之前** ensure_sealed＝seal 行恒落在触发行前头〔两壳同序〕；普通调用 ⛔ 用）。 */
+async function enqueueAuditLine(context: vscode.ExtensionContext, p: { tool?: string; ref: string; subject: string; channel?: string; verdict: AuditVerdict; ms: number; args: unknown; note?: string; traceId?: string; digest?: string }, front = false): Promise<void> {
   try {
     if (!await vvReady(context)) return;
     const line: AuditLine = {
@@ -160,7 +164,7 @@ async function enqueueAuditLine(context: vscode.ExtensionContext, p: { tool?: st
       ms: Math.round(p.ms * 100) / 100, argsDigest: p.digest ?? digestOf(p.args), ...(p.note ? { note: String(p.note) } : {}),
       configHash: configHash(),
     };
-    pending.push(JSON.stringify(line));
+    if (front) pending.unshift(JSON.stringify(line)); else pending.push(JSON.stringify(line));
     if (pending.length >= 30) void flushAudit(context);
     else if (!timer) timer = setTimeout(() => void flushAudit(context), 5000);
   } catch { /* 审计自身炸＝静默，主业优先 */ }
@@ -221,7 +225,7 @@ async function auditMacKey(): Promise<Buffer | null> {
 async function sealMarkerOk(root: vscode.Uri, key: Buffer | null): Promise<boolean> {
   if (!key) return false;
   try {
-    const raw = await then(vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, '.vv', 'audit-seal.json')));
+    const raw = await then(vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, SEAL_MARKER_REL)));
     const v = JSON.parse(new TextDecoder().decode(raw)) as { mac?: unknown };
     return typeof v.mac === 'string' && v.mac === sealMarkerMac(key);
   } catch { return false; }
@@ -258,13 +262,16 @@ async function sealNow(context: vscode.ExtensionContext, root: vscode.Uri, key: 
   }
   const marker = { v: 1, at: new Date().toISOString(), files: sealedFiles, mac: sealMarkerMac(key) };
   try {
-    await then(vscode.workspace.fs.writeFile(vscode.Uri.joinPath(root, '.vv', 'audit-seal.json'), new TextEncoder().encode(canonicalAudit(marker) + '\n')));
+    await then(vscode.workspace.fs.writeFile(vscode.Uri.joinPath(root, SEAL_MARKER_REL), new TextEncoder().encode(canonicalAudit(marker) + '\n')));
   } catch { /* ⛔ 挡主业 */ }
   if (sealedFiles > 0) {
-    auditToolCall(context, {
+    // ⇔ 桌面 log_ref 递归当场落：seal 行**队首**入＋**await**（⛔ fire-and-forget——enqueue 的
+    //  `await vvReady` 是 microtask，不等它＝doFlush 取 batch 时 seal 行还没进 pending＝慢一批
+    //  落到触发行后头〔③ 钉抓的两壳落序分岔〕）。
+    await enqueueAuditLine(context, {
       tool: 'audit', ref: 'audit.seal', subject: 'desktop', channel: 'host', verdict: 'auto', ms: 0,
       args: { files: sealedFiles }, note: '存量账迁移封档：现存日档补签＋封档标记落盘（RT-08⑤）',
-    });
+    }, /* front */ true);
   }
 }
 
@@ -308,11 +315,12 @@ export async function flushAudit(context: vscode.ExtensionContext): Promise<numb
 }
 async function doFlush(context: vscode.ExtensionContext): Promise<number> {
   if (timer) { clearTimeout(timer); timer = undefined; }
+  // RT-08⑤：迁移先行（**取 batch 之前**——seal 账行进 pending 与首枪同批落〔③ 钉抓的顺序病：
+  //  ensure 在取 batch 后＝seal 账行永远慢一批〕；幂等——标记验得过＝零事）。
+  await ensureSealed(context);
   const batch = pending; pending = [];
   if (!batch.length) return 0;
   if (!await vvReady(context)) { pending.unshift(...batch); return 0; }
-  // RT-08⑤：首枪落账前迁移封档（幂等——标记验得过＝零事；没钥匙＝unsigned 降级照旧）。
-  await ensureSealed(context);
   const macKey = await auditMacKey();
   const file = vscode.Uri.joinPath(projectRoot(context), '.vv', 'audit', `trace-${auditDay()}.jsonl`);
   let cap: string[] = [];
@@ -333,16 +341,20 @@ async function doFlush(context: vscode.ExtensionContext): Promise<number> {
   if (cap.length > 500) {
     const keep = 400;
     const dropped = cap.length - keep;
+    // chainFrom＝**被切段的末行 mac**（滚动切断点的链指针——读侧 `audit.roll` 特判把 prev 重置
+    //  成它＝保留段链续〔⛔ 连锁 bad；⛔ 整档重签＝篡改〕；macKey 缺＝不带〔unsigned 面〕）。
+    const chainFrom = macKey ? lastSignedMacOfText(cap.slice(0, dropped).join('\n')) : '';
     cap = cap.slice(cap.length - keep);              // ⚠ 留"最后 keep 行"＝从**头部**切，⛔ 写成 slice(dropped)（那会只留 dropped 行，而标记里那句"丢弃最旧 N 行"当场变成第二颗谎——本批证人抓到的就是这一格）
     lost += dropped;
-    const roll: AuditLine = {
+    const roll: AuditLine & { chainFrom?: string } = {
       ts: new Date().toISOString(), traceId: '', tool: null, ref: AUDIT_ROLL_REF, subject: 'audit', channel: 'audit',
       verdict: 'auto', ms: 0, argsDigest: '', configHash: configHash(),
       note: `日档帽 500：本次丢弃最旧 ${dropped} 行（累计 lost=${lost}）。本行＝滚动标记，⛔ 一次调用`,
+      ...(chainFrom ? { chainFrom } : {}),
     };
-    // RT-08⑤：滚动标记行按 **prev=''** 签＝链重起点（验签从 '' 起算自洽，⛔ 读侧特判）；滚动点后的
-    //  第一颗保留历史行带的是旧链 mac——**断点一颗 bad 照实呈现**（⛔ 整档重签＝篡改证据）。
-    if (macKey) { const rm = signLineMac(macKey, '', roll); prev = rm; cap.unshift(canonicalAudit({ ...roll, mac: rm })); }
+    // RT-08⑤：滚动标记行按 **prev=''** 签＝链重起声明（验签从 '' 起算自洽；链从 chainFrom 续——
+    //  ⛔ 读侧特判逐字同规则）。死代码切除：`prev = rm`（滚动后本批的 prev 无消费——下批链头从档读）。
+    if (macKey) { const rm = signLineMac(macKey, '', roll); cap.unshift(canonicalAudit({ ...roll, mac: rm })); }
     else cap.unshift(JSON.stringify(roll));
   }
   try {
