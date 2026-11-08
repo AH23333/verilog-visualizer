@@ -103,17 +103,20 @@ export function digestOf(args: unknown): string {
   } catch { return 'unreadable'; }
 }
 
-/** C8（红队 2026-11-07 穿透⑧）扩展壳这半：`sys.exec` 的 argsDigest 走**命令指纹**——
- *  形状＝`command=str:{UTF-8字节}#sha256:{前12hex};head:{首80码点}`，与桌面 `mcpserver.rs::exec_command_digest` 同一字形。
- *  为什么这颗要开专项：「⛔ 记原值」管的是文件正文；命令行是审批卡已向用户全文展示过的那颗串＝唯一证据类。
- *  shape-only 时 del／伪造／taskkill 三枪在账上认不出谁是谁（红队实证）。
- *  `str:N` 保留原形状学前缀（旧读法不破）；head 按**码点**取（⇔ Rust `chars().take(80)`，emoji ⛔ 劈半颗）。
+/** C8（红队 2026-11-07 穿透⑧）扩展壳这半＋**4da0042 裁断收口同形**：`sys.exec` 的 argsDigest
+ *  走**命令指纹**——形状＝`command=str:{UTF-8字节}#sha256:{前12hex};name:{首行首词}`，
+ *  与桌面 `mcpserver.rs::exec_command_digest` 裁断收口**同一字形**（撤 head:首80字——
+ *  对 `echo SECRET>>…` 那族等于半还原内容〔**全文⛔ 上账**＝裁断本意〕）。
+ *  name＝**首行首词**（Rust `lines().next().split_whitespace().next()` 同判：CRLF 剥 \r、
+ *  前导空白折叠、多行只取首行——**参数〔可能含密〕不上账**；可溯源走 sha256〔认得出是哪条〕）。
  *  非字符串／缺 command＝null（调用方退回通用 digestOf，⛔ 造一颗空指纹冒充认得出）。 */
 export function execCommandDigest(args: unknown): string | null {
   const cmd = args && typeof args === 'object' && !Array.isArray(args) ? (args as Record<string, unknown>).command : undefined;
   if (typeof cmd !== 'string') return null;
   const sha = crypto.createHash('sha256').update(cmd, 'utf8').digest('hex').slice(0, 12);
-  return `command=str:${utf8Bytes(cmd)}#sha256:${sha};head:${Array.from(cmd).slice(0, 80).join('')}`;
+  const firstLine = (cmd.split('\n', 1)[0] ?? '').replace(/\r$/, '');
+  const name = firstLine.trim().split(/\s+/, 2)[0] ?? '';
+  return `command=str:${utf8Bytes(cmd)}#sha256:${sha};name:${name}`;
 }
 
 /** 记账入口（fire-and-forget：dispatch 不 await，写失败⛔ 影响调用结果——账丢了是账的损失）。
