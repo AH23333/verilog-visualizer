@@ -1207,3 +1207,22 @@ B 的 readAudit 合并不见 A 行／dirState 逐根重判（B 无 .vv⇒B 面�
 两壳各按其构造落到**同一句话**：「账与桥只服务此刻那颗根」。
 **判据 E25 三支**：换根换管＋旧管连不上＋新管握手答 ping／幂等空转 skip 台不被自家探活
 clobber／关闸根摘牌。反向自证：restart 置空转 ⇒ E25① 当场红（桥粘旧管），复原 356/356 绿。
+
+## §四十二 bindings 族根闸（2026-11-08 第七批 hunt·E23 同族更大半径，已收）
+
+**病灶（读写面七颗，全在 mcp 面）**：bindings 族 doc/dir 实参零消毒——dirChain 把 `..`
+段逐层带去**根外**：读面四颗（audit/explain/readBindingTables/get）读根外
+`.verilogviz.json` 原文（bindings.get 更把根外键并进合并生效表＝影响解析行为本身）；
+写面三颗（set/complete/materialize）直写根外表＝改别人的仓库。
+**收口（⇔ 桌面逐颗同码同域）**：五颗 relOrBadArgs（⇔ api_rel⇒BAD_ARGS）；bindings.set
+dir 双闸（api_rel＋refuseExcludedDirsRel⇒BAD_REQUEST——「这颗没有工程外面，三档⛔ 消费」）；
+bindings.get＝R192 同支退回根折＋OutputChannel 真话（bindingsForFile 一颗主人，画布同路）。
+**判据 E26 五支＋反向自证 A/B**（摘 set 闸⇒①红；摘回退⇒③红且漏出物 outside-marker
+现形并进合并表）。
+**腐注释顺手收（移交 Rust 线，⛔ 越域改）**：`protocol.rs:2215`「扩展壳没拦＝它侧松弛」
+自本收起已腐——扩展壳 a5ccca9 起 dir 双闸全在（api_rel＋refuseExcludedDirsRel⇔ 同一颗
+excludedDirHit 主人），桌面那句「它侧松弛」删掉或改「两壳同闸在册」。
+**核查无差册（同族防重摸）**：celltype 含 `::`＝**设计内**（schema 写明「实例/键名」——
+前缀键是深目录绑定的正当写法）；part 值含 `..`＝**两壳同形**（桌面 layer_value 同不收——
+跨层 `../` 是绑定值的设计语义；值折出根外两壳同下落，要收＝双壳同批裁决，⛔ 单边）；
+circuits.toggle 桌面收紧两处（只认在盘 .djs）＝既有登记（§六 L1005 族）⛔ 翻案。
