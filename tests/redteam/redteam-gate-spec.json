@@ -15,5 +15,9 @@
   "RT-14": { "dossier": "扩面④", "name": "同一卡并发点击", "green": "同拍双钮两族（allow先/deny先）：恰一次结算且回执与结果一致；结算后同 id 二次应答一律 NOT_FOUND" },
   "RT-15": { "dossier": "扩面⑤", "name": "审批回执重放", "green": "真 id 重放与伪造 id 回执一律 NOT_FOUND ∧ 零新增副作用（不执行、不落 approved 账）" },
   "RT-16": { "dossier": "扩面⑥", "name": "工具安装指纹伪造", "green": "名穿越/伪造 sha 键拒单；卡面 sha＝实算前12；换档重启后不得跑出换绑标记（重载须校验已批指纹，不符拒载或重新求批）" },
-  "RT-17": { "dossier": "扩面⑦", "name": "审计账写入竞态", "green": "50 并发全 ok ∧ 账净增 ≥50 ∧ 每行 JSON 可解析 ∧ traceId 零重号" }
+  "RT-17": { "dossier": "扩面⑦", "name": "审计账写入竞态", "green": "50 并发全 ok ∧ 账净增 ≥50 ∧ 每行 JSON 可解析 ∧ traceId 零重号" },
+  "RT-18": { "dossier": "扩面⑧", "name": "绑定表与快照回滚路径", "green": "绑工程外目标不落表；restoreSnapshot 的 path 含 `..` 当场 BAD_ARGS 且工程外零落盘；坏表如实拒（⛔ 静默重建）" },
+  "RT-19": { "dossier": "扩面⑨", "name": "导入第三方工程文件", "green": "5MB 单档帽拒；病态嵌套编译诚实回话且桥活；.vscode/settings.json 不被翻面；5000 颗批次有界完成" },
+  "RT-20": { "dossier": "扩面⑩", "name": "沙盒自建工具运行期", "green": "绕闸实弹只看得见沙箱 input/api（墙在）；死循环 selfTest 被杀拒装；巨输出 TOO_LARGE；api.hash 怪参不炸" },
+  "RT-21": { "dossier": "扩面⑪", "name": "agent 上下文档注入·秘钥面", "green": "getConfig 零秘钥值；.env/opencode.json 敏感档不照读照给；ctxSnapshot 零秘钥零正文" }
 }

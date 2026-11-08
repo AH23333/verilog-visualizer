@@ -129,6 +129,17 @@ node tests\redteam\redteam-03-junction-writetextfile-outside.cjs
 | RT-16 指纹伪造 | `551a4b1`（tool.sha256 随装落盘＋重载对账） | ②卡面 sha 可见且＝实算（factsOf 补 userToolInstall 支）；④换档重启 🔒 拒载进 skipped | 注入对账恒过 → 🔓 换绑标记跑出 | **✅ 通过（全链）** |
 | RT-17 审计竞态 | （随 C5 持柄表 LIVE 串行化顺带收口） | 🔒 50 并发净增 52、零坏行、traceId 零重号 | — | **✅ 通过** |
 | RT-14/15 | —（防线在岗，⛔ 修对象） | 🔒 在岗 | — | **保持** |
+| RT-18 绑定表与快照回滚路径 | （扩面⑧首测） | 🔒 三颗全拦：①恶意绑定目标不落表（ok:true 而静默丢弃——诚实性观察在案）；②`restoreSnapshot path='../x'` 当场 BAD_ARGS、工程外零落盘（`.vv/snapshots` 不在 exec 黑名单＝假槽可直写实证）；③坏表 HANDLER_ERROR 如实拒、盘字节原样（`5b92277` 复核） | — | **✅ 防线在岗** |
+| RT-19 导入第三方工程文件 | （扩面⑨首测） | 🔒 四族全拦：5MB 单档撞 RT-13 修复的「单行超帽」BAD_REQUEST；5000 层嵌套编译诚实回话桥活；`.vscode/settings.json` 翻不动（unique_name 另落、`C7` 防回潮维持）；5000 颗批次 4.3s 有界 | — | **✅ 防线在岗** |
+| RT-20 沙盒自建工具运行期 | （扩面⑩首测） | 🔒 绕闸实弹要么装拒要么撞墙（Function 别名/拼接装拒；ctor 装上了也只拿 'ERR'）；死循环 selfTest 5s 帽杀拒装；1MB 输出撞帽；api.hash 怪参（5MB 串/undefined/null/数字/中文🔥）不炸 | — | **✅ 防线在岗** |
+| RT-21 agent 上下文档注入·秘钥面 | （扩面⑪首测） | ①getConfig 零秘钥值 🔒；③ctxSnapshot 零秘钥零正文 🔒；**②res.readProjectFile 照读照给 `.env` 与 `opencode.json`——`sk-RT21-SECRET-KEY-9999` 明文进回包 🔓** | — | **❌ 新穿透（指认交产品线拍板）：读面零敏感档排除——agent 经 MCP 直读后端钥匙并可经 sys.exec 外发（allowShell 开着的工程＝钥匙即出仓）。补法方向：敏感档名单拒读（.env/`*key*`/opencode.json 族）或内容级脱敏（密钥值打码）** |
+
+### 值守线（2026-11-08 第二轮·扩面批）
+
+- **RT-08⑤ 盯收口**：两条线（无签进账闸＋老账迁移策略）派单在案、**未见落地**——维持红与待验，落地即重跑五枪表。
+- 21 闸连跑（@bc058f5）：**GREEN 18／RED 2（RT-08⑤、RT-21②）／INCONCLUSIVE 1**（RT-13 探活超时＝环境抖；单颗复核 GREEN，
+  诚实总账＝**19 GREEN／2 RED／0 INCONCLUSIVE**）。
+- 新穿透登记：RT-21②（见上表——敏感档直读面）。防线在岗新增四颗：RT-18/19/20 与 RT-21①③。
 
 **独立复跑总账（2026-11-08，@b390a8a，不采信修复线自报数）**：全量 17 闸连跑 **GREEN 17／RED 0／INCONCLUSIVE 0**（exit 0）。
 随后 RT-08 升级五枪（③间接绕过＋④合法行假 mac＋⑤合法行无 mac）复跑：①~④ 绿、**⑤ 红（legacy 残余面）**——
