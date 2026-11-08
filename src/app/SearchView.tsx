@@ -97,6 +97,11 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
       .catch((e) => { if (seq.current === my) onPatch({ receipt: null, error: why(e), busy: false }); });
   };
 
+  // 长任务面②：放弃等待（⏹——seq 拨代＋busy 复位；旧 receipt 照留〔前一轮结果不清〕）。
+  //  **等待面**的诚实放弃：宿主那枪照跑到底（searchInProject 协议无取消通道），回来后结果
+  //  被世代闸丢弃 ⛔ 上屏；⛔ 把「放弃等待」说成「已停止搜索」。
+  const abandon = () => { seq.current++; onPatch({ busy: false, error: null }); };
+
   const toggle = (key: 'caseSensitive' | 'regex' | 'wholeWord') => {
     const opts = { ...session.opts, [key]: !session.opts[key] };
     onPatch({ opts });
@@ -240,7 +245,14 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
           onKeyDown={(e) => { if (e.key === 'Enter' && session.query.trim() && session.receipt) run(session.query, session.opts); }}
         />
       </div>
-      {session.busy && <p className="ide-search-note">{t('搜索中…')}</p>}
+      {session.busy && (
+        <p className="ide-search-note">
+          {t('搜索中…')}
+          <button type="button" data-workbench-search-abandon className="ide-search-toggle" style={{ marginLeft: 8 }}
+            title={t('放弃这次搜索（宿主那枪跑完后结果丢弃，不上屏）')} aria-label={t('放弃搜索')}
+            onClick={abandon}>{t('放弃')}</button>
+        </p>
+      )}
       {session.error && (
         <p className="ide-op-error" data-workbench-search-error>{t('搜索没能跑起来：')}{session.error}</p>
       )}

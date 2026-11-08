@@ -212,5 +212,14 @@ export function useHostCompile() {
     wasCompiling.current = compiling;
   }, [compiling, problems]);
 
-  return { compiling, circuitJson, srcFileMap, netlistVerilog, problems, yosysLog, restored, compile };
+  // 放弃等待（长任务面②）：seqRef 拨代＋compiling 复位——**等待面**的放弃（yosys 主线程同步跑
+  //  到完，协议与引擎都没有取消通道）；旧代结果回来即被世代闸丢弃（compile 里每拍
+  //  `mySeq !== seqRef.current` 那几颗），⛔ 把「放弃等待」说成「已停止编译」。
+  const cancelCompile = useCallback(() => {
+    seqRef.current += 1;
+    setCompiling(false);
+    setYosysLog((prev) => prev + '\n' + t('已放弃这轮编译——综合若在跑，跑完结果不落盘不上屏。') + '\n');
+  }, []);
+
+  return { compiling, circuitJson, srcFileMap, netlistVerilog, problems, yosysLog, restored, compile, cancelCompile };
 }

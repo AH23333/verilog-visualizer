@@ -1320,6 +1320,14 @@ export const EN: Record<string, string> = {
 
   // ===== UI 拉齐批 B22：固定 tab（已摘除——community dockview 无 PinnedTabs module，pin 本体死＝死钮不上架） =====
 
+  // ===== 长任务面②：放弃等待（诚实放弃——等待面的事，引擎/协议无取消通道） =====
+  '放弃': 'Abandon',
+  '放弃编译': 'Abandon compile',
+  '放弃搜索': 'Abandon search',
+  '放弃这轮编译（综合若在跑，跑完结果不落盘）': 'Abandon this compile (if synthesis is still running, its result will not be written or shown)',
+  '放弃这次搜索（宿主那枪跑完后结果丢弃，不上屏）': 'Abandon this search (the host-side request runs to completion; its result is discarded, never shown)',
+  '已放弃这轮编译——综合若在跑，跑完结果不落盘不上屏。': 'Compile abandoned — if synthesis is still running, its result will not be written or shown.',
+
   // ===== UI 拉齐批 B23：输出面板查找 =====
   '在输出中查找': 'Find in output',
   '无结果': 'No results',

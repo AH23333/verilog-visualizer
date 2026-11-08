@@ -22,7 +22,7 @@
 
 ---
 
-## 二、难受（能用但别扭的）——9 条
+## 二、难受（能用但别扭的）——10 条
 
 1. **大工程下欢迎页列表加载过慢**（桌面端界面）：工程规模到 2400 颗文件量级时，欢迎页的最近列表加载明显卡顿；状态＝已记录在案、未修复；证据＝真机实测（台账 §二十一，同批还测得首屏 43–64 秒、树渲染约 1.5 秒、搜索 6.5–11 秒）。
 
@@ -41,6 +41,8 @@
 8. **两个窗口同开一档并发改绑定时，后写窗口会盖掉先写窗口的绑定变更**（MCP 工具面）：绑定表（`.verilogviz.json` 一族）写面是"读-改-整写"模型，两窗并发各写各的，后写窗把先写窗刚落的表整体盖回＝两边各丢对方的变更（无冲突提示）；状态＝记录在案、未修（跨进程写锁/合并涉宿主通道，待裁决；桌面侧写面模型未复核）；证据＝静态读码（扩展壳 `sandboxFiles.ts` 读改整形）。
 
 9. **窗口放大到 150% 时状态栏被推出视口、缩略图（minimap）发虚**（桌面端界面）：窗口缩放（Ctrl+=）走的是 CSS `zoom` 属性——视口 CSS 尺寸不随缩放变 ⇒ 100vh 布局在 1.5 倍下渲染成 1.5 倍物理高，状态栏（布局底部）被推出视口；`devicePixelRatio` 也不随变 ⇒ Monaco 不重栅化，minimap 位图放大发虚（背储/显示=0.667）。状态＝**前端臂已修**（`windowZoom` 改"真 webview zoom 优先、CSS 兜底"：注册 `desktopSetZoom`＝Tauri `webviewWindow.setZoom`，视口/dpr 随缩放变＝两病同愈；权限缺时照旧 CSS 兜底）；**残余＝`setZoom` 调用被 Tauri 权限层挡**（"webview.set_webview_zoom not allowed"）——开闸一行 `core:webview:allow-set-webview-zoom`（`src-tauri/capabilities/default.json`）归 Rust 线，开闸后 p89 的 T5/T6 自动转 strict 验证；证据＝真机闸 `tests/p89-theme-zoom-gate.cjs` 读数（T5 statusInViewport:false、T6 ratio:0.667，PASS=20/残余=2）。另：**自定义配色无通道**（VS Code `workbench.colorCustomizations` 在本壳没有落点——主题只有 深/浅/高对比/跟随系统 四档），记录在案。
+
+10. **编译、全工程搜索、全仓替换这三件长任务都没有"真取消"**（桌面端界面）：三条链都跑到完才停——编译的 yosys 在主线程**同步**执行（大工程时整窗冻住，点了也没法响应）；搜索/替换走宿主 RPC（`searchInProject`/`replaceInProject`），协议里没有取消方法（MCP 侧另有取消通道，管不到这条）；进度也只有"在跑/跑完"两态，没有"已扫 N 份/到哪一步"的读数。状态＝**部分修复**：搜索与编译已加"放弃等待"钮（⏹——点击后不再等，旧结果回来即被世代闸丢弃不上屏，界面立刻可继续操作；这是等待面的诚实放弃，不假装"已停止"）；**全仓替换刻意不加**（写盘半途显示"已取消"比不能停更坏——撤销栈是既有的后悔药）；**真取消的修法**：编译要 yosys 进 Web Worker（引擎层）、搜索/替换要协议加取消方法（宿主层）——移交在案；证据＝静态读码（`useHostCompile.ts`/`SearchView.tsx`/`lib/verilog.ts` L273 `callMain` 同步）＋钉 `tests/unit/longTaskAbandon.test.ts`。
 
 ---
 
