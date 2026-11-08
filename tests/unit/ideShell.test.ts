@@ -333,6 +333,12 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     // 同源——帽咬下去⛔ 少报）；null＝盘点中那张脸（⛔ 报 0 充盘过了）。活证＝r369 [s3] 帽真值证人。
     expect(shell).toContain("t('{n} 份源码 · {m} 份文档', { n: sources.total, m: docs.total })");
     expect(shell, '盘点中 pending 脸（两桥未答⛔ 报 0）').toContain("t('正在盘点工程清单…')");
+    // r369 [s1] 同源镜像复核（Rust 线修了他们侧——我侧在案且接线完整）：树内文件操作落盘⇒状态栏
+    //  颗数这条树外读数跟着刷——reloadCounts 臂＋onFsChanged 三节同接（⛔ bump uReload 白拉——
+    //  树那半已精准失效）。⛔ 回潮成「照念 boot 拍」。
+    expect(shell, 'reloadCounts 臂在案（r369 [s1] 同源镜像——树外读数跟刷）').toContain('const reloadCounts = () => {');
+    expect(shell.match(/onFsChanged=\{reloadCounts\}/g)?.length, 'onFsChanged 消费＝三节同接（u/src/doc）').toBe(3);
+    expect(ut5, '真落定才点（零成功＝⛔ 空刷状态栏）').toContain('if (dirs.size > 0) onFsChanged?.();');
   });
 
   it('⑥ R362 新判：无双态路由・双主题档位・codicons・垫片原样・scrollable 退役', () => {
