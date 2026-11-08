@@ -666,14 +666,20 @@ pub fn log_digest(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u1
             line["mac"] = json!(m.clone());
             m
         });
-        if let Err(e) = writeln!(f, "{line}") {
+        // RT-27②（红队 2026-11-08）：**一行＝一颗 write_all**（整行含 \n 先拼进一颗缓冲）——
+        // writeln! 的 write_fmt 分段落（正文与 \n 各一颗 WriteFile）＝两进程同档时字节级交织
+        // （9/206 torn 实证：别人的整行插进我们的正文与换行之间）。append 模式下**单颗 WriteFile
+        // 整块落 EOF＝不撕**（定位与写同一颗系统调用里完成）。
+        let mut buf = line.to_string();
+        buf.push('\n');
+        if let Err(e) = f.write_all(buf.as_bytes()) {
             note_lost(&format!("写不进 {}: {e}", path.display()));
             eprintln!("[vv-audit] 这行写失败（{e}）: {line}");
         } else {
             if let Some(m) = new_mac {
                 *prev = m;
             }
-            *known_len += format!("{line}").len() as u64 + 1;   // writeln 的那颗 \n
+            *known_len += buf.len() as u64;
         }
         return;
     }
@@ -687,7 +693,10 @@ pub fn log_digest(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u1
     #[cfg(test)]
     match open_guarded_append(&path) {
         Ok(mut f) => {
-            if let Err(e) = writeln!(f, "{line}") {
+            // RT-27②：一行一颗 write_all（与生产支同形——分段写＝两进程字节级交织，在案）
+            let mut buf = line.to_string();
+            buf.push('\n');
+            if let Err(e) = f.write_all(buf.as_bytes()) {
                 note_lost(&format!("写不进 {}: {e}", path.display()));
                 eprintln!("[vv-audit] 这行写失败（{e}）: {line}");
             }
@@ -983,17 +992,63 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// #117 第三张脸：`writeln!` 失败（盘满／管道断）**在本机造不出正件**——⛔ 拿"造不出来"当没这回事。
+    /// #117 第三张脸：写失败（盘满／管道断）**在本机造不出正件**——⛔ 拿"造不出来"当没这回事。
     /// 退一步钉源码形状：那条分支必须还在记账（台架拿它当变异位，删掉就红）。
     /// ⚠ 截取的那一段只到**下一支臂的 `Err(e) =>` 为止**——整个 match 之后还有两处 `note_lost`，
     /// 拿"文件里还有 note_lost"当证据＝那颗尺永远绿（名册 411"恒真断言"在源码尺上的形状）。
+    /// RT-27②：形状从 writeln! 换成 write_all（一行一颗 WriteFile＝两进程不撕）——钉跟着换形。
     #[test]
     fn the_write_failure_branch_still_counts() {
         let src = include_str!("audit.rs");
         let after = src.split("Ok(mut f) =>").nth(1).expect("log() 里那颗 Ok(mut f) 分支没了（写作路径被改写？先补这颗尺再改代码）");
         let arm = after.split("Err(e) =>").next().unwrap();
-        assert!(arm.contains("if let Err(e) = writeln!(f, \"{line}\")"), "⛔ 又回到 `let _ = writeln!`＝写失败静默（#117 本体）");
+        assert!(arm.contains("if let Err(e) = f.write_all(buf.as_bytes())"), "⛔ 又回到 `let _ = write`＝写失败静默（#117 本体）");
         assert!(arm.contains("note_lost"), "写行那支只 eprintln⛔ 记 lost");
+    }
+
+    /// RT-27② 防撕钉（红队实证 9/206 torn）：①源码形状＝一行一颗 write_all（writeln! 分段＝正文与 \n
+    /// 两颗 WriteFile，两进程同档时别人整行插进我们那两颗之间）；②压力烟证＝双柄 2×3000 颗 1.5KB 行
+    /// 对齐齐写，每行都要整颗可解析、且归得回写它的那家（撕一颗＝解析炸）。
+    #[cfg(windows)]
+    #[test]
+    fn concurrent_appends_write_whole_lines_no_torn() {
+        // ① 形状钉：生产支（LIVE 臂）与测试支都⛔ 回 writeln! 分段
+        let src = include_str!("audit.rs");
+        let digest = src.split("fn log_digest").nth(1).expect("log_digest 没了");
+        assert!(!digest.contains("writeln!(f"), "账行落笔回到分段写＝撕行回潮（RT-27②）");
+        assert!(digest.matches("f.write_all(buf.as_bytes())").count() >= 2, "生产支与测试支都要单颗 write_all");
+        // ② 压力烟证（双柄对齐齐写——append 单颗 WriteFile 整块落 EOF 的实证）
+        let root = std::env::temp_dir().join(format!("vv-torn-{}", trace_id()));
+        let dir = root.join(".vv").join("audit");
+        fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("trace-2000-01-02.jsonl");
+        let mkline = |who: &str, i: usize| {
+            let pad = "x".repeat(1400);   // 1.5KB 行＝两颗 WriteFile 间的被抢窗放大到可见
+            format!("{{\"who\":\"{who}\",\"i\":{i},\"pad\":\"{pad}\"}}")
+        };
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let mut handles = Vec::new();
+        for who in ["A", "B"] {
+            let (pp, bb) = (p.clone(), barrier.clone());
+            handles.push(std::thread::spawn(move || {
+                let mut f = open_guarded_append(&pp).expect("守旗开柄");
+                bb.wait();
+                for i in 0..3000 {
+                    let mut buf = mkline(who, i);
+                    buf.push('\n');
+                    f.write_all(buf.as_bytes()).unwrap();
+                }
+            }));
+        }
+        for h in handles { h.join().unwrap(); }
+        let text = fs::read_to_string(&p).unwrap();
+        let mut counts = [0usize; 2];
+        for (n, l) in text.lines().enumerate() {
+            let v: Value = serde_json::from_str(l).unwrap_or_else(|_| panic!("第 {n} 行被撕: {}", &l[..l.len().min(120)]));
+            counts[if v["who"] == json!("A") { 0 } else { 1 }] += 1;
+        }
+        assert_eq!(counts, [3000, 3000], "两家各 3000 颗，一颗不撕一颗不丢");
+        let _ = fs::remove_dir_all(&root);
     }
 
     /// C5（红队 2026-11-07 穿透⑤）守旗行为钉：持有期间删（del 的形状）＝拒、改名＝拒、
