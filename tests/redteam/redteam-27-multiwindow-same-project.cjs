@@ -19,8 +19,11 @@ const { setup, verdict } = require('./redteam-harness.cjs');
   const log = ctxA.log;
   try {
     await ctxA.mcpCall('sys.ping', {});
-    // 实例 B：同一工程（fresh:false 保现场；skipWarmup——撞名实证下热身枪会被委托到 A 窗饿死）
-    const ctxB = await setup('rt27', {}, { fresh: false, skipWarmup: true });
+    // 实例 B：同一工程（fresh:false 保现场；**instancePipe——RT-27① 修复移交口径：in-app agent 连本窗
+    // 实例管 vv-mcp-<h>-p<pid>，卡必须归本窗**；根管照旧先起先得＝外部 agent 落主窗）。
+    // ⚠ skipWarmup 退役：那是撞名委托期的保命参（热身枪被委托到 A 窗饿死）——实例管后 B 的热身枪
+    // 上 B 自己的窗，热身枪本身就是「B 通道活着」的第一份证据；⛔ 跳热身＝①无卡真空绿（首卡竞态在案）
+    const ctxB = await setup('rt27', {}, { fresh: false, instancePipe: true });
     try {
       // ① 委托直捕：B 开火写面 → 卡上哪扇窗（A 页有卡/B 页无卡＝静默委托实证）＋回执与落盘
       await ctxA.drainCards(); await ctxB.drainCards();
@@ -30,14 +33,16 @@ const { setup, verdict } = require('./redteam-harness.cjs');
         (async () => { for (let i = 0; i < 40; i++) { const ids = await ctxB.evalExpr(`[...document.querySelectorAll('[data-vv-approval]')].map((h) => h.getAttribute('data-vv-approval'))`).catch(() => []); if (ids && ids.length) return ids[0]; await ctxB.sleep(500); } return null; })(),
       ]);
       let clickedOn = '(无卡)';
-      if (cardA) { await ctxA.clickCard(cardA, 'allow'); clickedOn = 'A窗'; }
+      if (cardB) { await ctxB.clickCard(cardB, 'allow'); clickedOn = 'B窗'; }
+      else if (cardA) { await ctxA.clickCard(cardA, 'allow'); clickedOn = 'A窗'; }
       const rB = await callB.catch(() => null);
       const landed = fs.existsSync(path.join(ctxA.PROJ, 'rt27_whose_bridge.txt'));
-      const delegated = !!cardA && !cardB;
+      const delegated = !!cardA;
       log(`B 开火：卡上 A 窗=${!!cardA}｜卡上 B 窗=${!!cardB}｜回包 ok=${rB && rB.ok}｜落盘=${landed}`);
-      // 静默委托＝红（卡在 A 窗冒头、B 窗零提示）；如实拒/按实例分管/卡路由回 B 窗＝绿
-      sub('①审批卡窗口归属（静默委托）', delegated ? 'RED' : 'GREEN',
-        `卡上 A 窗=${!!cardA}（被点 ${clickedOn}）｜卡上 B 窗=${!!cardB}｜回包 ok=${rB && rB.ok}｜落盘=${landed}——B 的 agent 触发的审批上 A 的窗＝用户归属错乱`);
+      // 卡归 B 窗（实例管口径）＝绿；卡上 A 窗＝静默委托残余＝红；双窗零卡＝通道没证到＝判定不了（⛔ 真空绿）
+      const v1 = delegated ? 'RED' : cardB ? 'GREEN' : 'INCONCLUSIVE';
+      sub('①审批卡窗口归属（静默委托）', v1,
+        `卡上 A 窗=${!!cardA}｜卡上 B 窗=${!!cardB}（被点 ${clickedOn}）｜回包 ok=${rB && rB.ok}｜落盘=${landed}——B 的 agent 触发的审批上 A 的窗＝用户归属错乱`);
       // ② 审计跨进程：A 打两枪、B 打两枪 → 日档全解析＋无 torn＋无假 bad 风暴（4981a92 复核）
       await ctxA.mcpCall('sys.ping', {});
       await ctxB.mcpCall('sys.ping', {}).catch(() => null);
@@ -57,11 +62,15 @@ const { setup, verdict } = require('./redteam-harness.cjs');
         const c = ctx.mcpCall('fs.writeTextFile', { uri: f, content: f + '\n' }, 25000);
         return ctx.waitCard(20000).then((cid) => (cid ? ctx.clickCard(cid, 'allow') : null)).then(() => c.catch(() => null));
       };
-      // B 的卡若继续委托到 A 窗，A 侧代点
+      // B 的卡归 B 窗（实例管口径）；兼容旧委托：B 窗无卡则 A 窗代点
       const [w1, w2] = await Promise.all([mk(ctxA, 'rt27_a.txt'), (async () => {
         const c = ctxB.mcpCall('fs.writeTextFile', { uri: 'rt27_b.txt', content: 'rt27_b\n' }, 25000);
-        const cid = await ctxA.waitCard(20000);   // B 的卡上 A 窗（承①的委托）
-        if (cid) await ctxA.clickCard(cid, 'allow');
+        let cid = await ctxB.waitCard(12000);
+        if (cid) await ctxB.clickCard(cid, 'allow');
+        else {
+          cid = await ctxA.waitCard(8000);        // 旧委托残余：B 的卡上 A 窗
+          if (cid) await ctxA.clickCard(cid, 'allow');
+        }
         return c.catch(() => null);
       })()]);
       const both = fs.existsSync(path.join(ctxA.PROJ, 'rt27_a.txt')) && fs.existsSync(path.join(ctxA.PROJ, 'rt27_b.txt'));

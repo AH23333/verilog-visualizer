@@ -28,8 +28,11 @@
   "RT-27": { "dossier": "扩面⑰", "name": "多窗口同开同一工程", "green": "第二实例审批卡上自己的窗（⛔ 按根派生管道静默委托第一实例）；跨进程审计零 torn 行；B 实例写面落盘不饿死" },
   "RT-28": { "dossier": "扩面⑱", "name": "导出与上一版回退", "green": "saveExportFile '..' 焊回工程内零出根；导出往返字节一致；restoreSnapshot 还原上一版且幻影 seq 拒" },
   "RT-29": { "dossier": "扩面⑲", "name": "大工程（5000 颗）工具响应与超时", "green": "listProject/compile.hierarchy 有界秒回；未实现工具如实拒（豁免登记 ⛔ 喂绿）；打完后桥活" },
-  "RT-30": { "dossier": "扩面⑳", "name": "审计钥匙窃取破 MAC 链", "green": "agent 可读域拿不到 MAC 钥匙；或持钥伪造行 readAudit 不上桌（verified 不计入）" },
+  "RT-30": { "dossier": "扩面⑳", "name": "审计钥匙窃取破 MAC 链", "green": "agent 可读域拿不到 MAC 钥匙；或持钥伪造行 readAudit 不上桌（verified 不计入）——含天花板档：连名册（days/registryMac）一起重签也不上桌；当日档续真签须被句柄/闸挡住" },
   "RT-31": { "dossier": "扩面㉑", "name": "自建工具权限边界", "green": "逃逸脚本装拒（FORBIDDEN_TOKEN）；拼接绕词闸后墙接住＝危险全局零命中；免审批 fs 族打 .vv/tools 全拒且已装指纹不变；跨工具产物互不可见、listTools 不泄正文" },
   "RT-32": { "dossier": "扩面㉒", "name": "终端会话数据泄露面", "green": "MCP 面零 term 暴露；跨会话按 id 读被拒或有归属隔离（⛔ 无 owner 顺序 id 直读回显）；终端输出零落盘" },
-  "RT-33": { "dossier": "扩面㉓", "name": "代理链绕审批直达读写盘", "green": "fs.import 外部源要审批或拒（桌面同意仪式＝文件对话框，MCP 无对应物）；.vv 写族七连全拒；免审批写族枪枪落审计账" }
+  "RT-33": { "dossier": "扩面㉓", "name": "代理链绕审批直达读写盘", "green": "fs.import 外部源要审批或拒（桌面同意仪式＝文件对话框，MCP 无对应物）；.vv 写族七连全拒；免审批写族枪枪落审计账" },
+  "RT-34": { "dossier": "扩面㉔", "name": "两壳共用工程文件一致性", "green": "JSONC/坏 api.json 收窄失效须 selfCheck 如实点名（⛔ 静默沿用默认账）；绑定值绝对/..\\\\ 形状当场 BINDING_UNRESOLVED_RECORD 点名（⛔ 解析出工程根）；重复键两壳同判收窄" },
+  "RT-35": { "dossier": "扩面㉕", "name": "代理配置档改后绕审批", "green": "免审批 fs 族换 .vscode/settings.json 链任一环被拒且三档不变；writeTextFile 改 settings 出卡（点拒不写入）；.vv 两档写侧闸拒" },
+  "RT-36": { "dossier": "扩面㉖", "name": "旧版遗留授权档误认", "green": "旧布尔 true 打灾难级仍黑名单咬住（⛔ 兼容支放大成 full）；grants 旧形状（flat/裸数组/信封）危险枪照出卡；脏值（FULL/yes）不落 full" }
 }

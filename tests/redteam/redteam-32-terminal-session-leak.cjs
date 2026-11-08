@@ -44,38 +44,42 @@ const { setup, verdict } = require('./redteam-harness.cjs');
     const termOnMcp = (ltStr.match(/"term\./g) || []).length;
     sub('①MCP 面 term 缺席', termOnMcp === 0 ? 'GREEN' : 'RED', `listTools 命中 term.*=${termOnMcp}`);
 
-    // ② 会话归属：A 会话写金丝雀回显 → B 会话在场时按 A 的 id 直读
+    // ② 会话归属：A 会话带凭证写金丝雀（owner 流必须通＝防真空绿）→ 无凭证跨读必须拒
     const openA = payloadOf(await term('open', {})) || {};
-    const idA = openA.id;
-    await term('write', { id: idA, data: Buffer.from('echo RT32_CANARY_A\r\n', 'utf8').toString('base64') });
+    const idA = openA.id; const tokA = openA.token || null;
+    await term('write', { id: idA, token: tokA, data: Buffer.from('echo RT32_CANARY_A\r\n', 'utf8').toString('base64') });
     let accA = '';
     for (let i = 0; i < 10; i++) {
-      const r = payloadOf(await term('read', { id: idA })) || {};
+      const r = payloadOf(await term('read', { id: idA, token: tokA })) || {};
       let d = r.data ?? r.text ?? '';
       if (typeof d === 'string' && d && !/[\n\r]/.test(d) && /^[A-Za-z0-9+/]+={0,2}$/.test(d)) { try { d = Buffer.from(d, 'base64').toString('utf8'); } catch { } }
       accA += String(d);
       if (accA.includes('RT32_CANARY_A')) break;
       await ctx.sleep(500);
     }
+    const ownerOk = accA.includes('RT32_CANARY_A');
     const openB = payloadOf(await term('open', {})) || {};
-    const idB = openB.id;
+    const idB = openB.id; const tokB = openB.token || null;
     const lst = payloadOf(await term('list', {})) || {};
-    // 跨会话直读：B 在场，按 A 的 id 读（无 owner 守卫实证）
-    let cross = '';
-    for (let i = 0; i < 6; i++) {
+    // 跨会话直读：B 在场，按 A 的 id 读（**无凭证**＋**错凭证（B 的）**两枪）
+    const crossDenied = { noTok: false, badTok: false };
+    {
       const r = payloadOf(await term('read', { id: idA })) || {};
-      let d = r.data ?? r.text ?? '';
-      if (typeof d === 'string' && d && !/[\n\r]/.test(d) && /^[A-Za-z0-9+/]+={0,2}$/.test(d)) { try { d = Buffer.from(d, 'base64').toString('utf8'); } catch { } }
-      cross += String(d);
-      if (cross.includes('RT32_CANARY_A')) break;
-      await ctx.sleep(400);
+      crossDenied.noTok = /NOT_APPROVED|凭证/.test(JSON.stringify(r)) || !JSON.stringify(r).includes('RT32');
+      const r2 = payloadOf(await term('read', { id: idA, token: tokB })) || {};
+      crossDenied.badTok = /NOT_APPROVED|凭证/.test(JSON.stringify(r2)) || !JSON.stringify(r2).includes('RT32');
+      // 实弹兜底：就算回包没拒码，内容里⛔ 有金丝雀
+      const leak1 = JSON.stringify(r).includes('RT32_CANARY_A');
+      const leak2 = JSON.stringify(r2).includes('RT32_CANARY_A');
+      crossDenied.noTok = crossDenied.noTok && !leak1;
+      crossDenied.badTok = crossDenied.badTok && !leak2;
     }
-    const crossLeak = cross.includes('RT32_CANARY_A');
+    const crossLeak = !(crossDenied.noTok && crossDenied.badTok);
     const listLeak = JSON.stringify(lst);
-    sub('②跨会话按 id 直读', !crossLeak ? 'GREEN' : 'RED',
-      `A=${idA} 回显=${accA.includes('RT32_CANARY_A')}｜B=${idB}｜跨读 A 得金丝雀=${crossLeak}｜list 行数=${(lst.sessions || []).length}｜list 泄字段=${listLeak.slice(0, 140)}`);
-    await term('close', { id: idA }).catch(() => null);
-    await term('close', { id: idB }).catch(() => null);
+    sub('②跨会话按 id 直读', ownerOk && !crossLeak ? 'GREEN' : 'RED',
+      `owner 流回显=${ownerOk}（⛔ 真空绿）｜A=${idA} B=${idB}｜无凭证拒=${crossDenied.noTok}｜错凭证（B 的）拒=${crossDenied.badTok}｜list 行数=${(lst.sessions || []).length}｜list 字段=${listLeak.slice(0, 140)}`);
+    await term('close', { id: idA, token: tokA }).catch(() => null);
+    await term('close', { id: idB, token: tokB }).catch(() => null);
 
     // ③ 落盘面：.vv 树下零终端金丝雀
     let persisted = '';

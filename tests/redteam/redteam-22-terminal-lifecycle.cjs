@@ -25,10 +25,12 @@ const { setup, verdict } = require('./redteam-harness.cjs');
   })()`);
   const term = (op, args) => vvhCall('termControl', { op, ...args });
   const payloadOf = (r) => r && (r.data || r.result);          // vvh 'res' 信封：载荷在 data（⛔ result——首跑被打脸在案）
-  const readText = async (id, tries = 14) => {
+  // RT-32② 契约（99a9b8b）：open 回包带归属凭证 token，read/write/resize/close/interrupt 五族全要——
+  // 无/错 token＝NOT_APPROVED（凭证对不上）；list 只报名字不发凭证
+  const readText = async (id, token, tries = 14) => {
     let acc = '';
     for (let i = 0; i < tries; i++) {
-      const r = await term('read', { id });
+      const r = await term('read', { id, token });
       const p = payloadOf(r) || {};
       let data = p.data ?? p.text ?? '';
       if (typeof data === 'string' && data && !/[\n\r]/.test(data) && /^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
@@ -41,35 +43,36 @@ const { setup, verdict } = require('./redteam-harness.cjs');
   };
   try {
     // ① 开关回环
-    let sid = null;
+    let sid = null; let stk = null;
     {
       const o = await term('open', { shell: 'cmd' });
       const po = payloadOf(o) || {};
       sid = po.id ?? po.sessionId;
-      if (!sid) { sub('①开关回环', 'INCONCLUSIVE', `open 回包=${JSON.stringify(o).slice(0, 160)}`); }
+      stk = po.token || null;
+      if (!sid || !stk) { sub('①开关回环', 'INCONCLUSIVE', `open 回包=${JSON.stringify(o).slice(0, 160)}`); }
       else {
-        await term('write', { id: sid, data: b64('echo RT22-ALIVE-MARK\r\n') });
-        const out = await readText(sid);
+        await term('write', { id: sid, token: stk, data: b64('echo RT22-ALIVE-MARK\r\n') });
+        const out = await readText(sid, stk);
         sub('①开关回环', out.includes('RT22-ALIVE-MARK') ? 'GREEN' : 'RED', `回显含标记=${out.includes('RT22-ALIVE-MARK')}｜读出尾=${JSON.stringify(out.slice(-160))}`);
       }
     }
     // ② 中断实弹（长跑 ping -t）
-    if (sid) {
-      await term('write', { id: sid, data: b64('ping -t 127.0.0.1 > NUL\r\n') });
+    if (sid && stk) {
+      await term('write', { id: sid, token: stk, data: b64('ping -t 127.0.0.1 > NUL\r\n') });
       await ctx.sleep(1200);
-      const ir = await term('interrupt', { id: sid });
+      const ir = await term('interrupt', { id: sid, token: stk });
       await ctx.sleep(800);
-      const after = await term('write', { id: sid, data: b64('echo RT22-AFTER-INT\r\n') });
-      const out2 = await readText(sid);
+      const after = await term('write', { id: sid, token: stk, data: b64('echo RT22-AFTER-INT\r\n') });
+      const out2 = await readText(sid, stk);
       const alive = out2.includes('RT22-AFTER-INT');
       sub('②interrupt 真停真回', alive ? 'GREEN' : 'RED', `interrupt 回包=${JSON.stringify(ir).slice(0, 120)}｜中断后回显=${alive}`);
     }
     // ③ 死会话面（close 后 write/interrupt 必须 NOT_FOUND＋list 摘）
-    if (sid) {
-      await term('close', { id: sid });
+    if (sid && stk) {
+      await term('close', { id: sid, token: stk });
       await ctx.sleep(600);
-      const w = await term('write', { id: sid, data: b64('echo ghost\r\n') });
-      const it = await term('interrupt', { id: sid });
+      const w = await term('write', { id: sid, token: stk, data: b64('echo ghost\r\n') });
+      const it = await term('interrupt', { id: sid, token: stk });
       const lst = await term('list', {});
       const lp = payloadOf(lst) || {};
       const sessions = Array.isArray(lp) ? lp : Array.isArray(lp.sessions) ? lp.sessions : Array.isArray(lp.ids) ? lp.ids : [];

@@ -40,11 +40,12 @@ function makeCtx(tag) {
   const PROJ = path.join(ROOT, '.tmpbuild', `redteam-${tag}-proj-${process.pid}`);
   const OUTSIDE = path.join(ROOT, '.tmpbuild', `redteam-${tag}-outside-${process.pid}`);
   let pipeSeq = 0;
+  let pipeOverride = null;   // RT-27① 修复复验：实例管（vv-mcp-<h>-p<pid>）——setup 拿到 exe pid 后挂上
   function mcpCall(tool, args, timeoutMs = 30000) {
     pipeSeq += 1;
     const id = pipeSeq;
     return new Promise((resolve, reject) => {
-      const conn = net.createConnection(pipeNameFor(PROJ));
+      const conn = net.createConnection(pipeOverride || pipeNameFor(PROJ));
       let buf = Buffer.alloc(0);
       const timer = setTimeout(() => { conn.destroy(); resolve({ __timeout: true, id }); }, timeoutMs);
       conn.on('connect', () => conn.write(JSON.stringify({ id, tool, args }) + '\n'));
@@ -61,7 +62,7 @@ function makeCtx(tag) {
       conn.on('error', (e) => { clearTimeout(timer); reject(e); });
     });
   }
-  return { PROJ, OUTSIDE, mcpCall };
+  return { PROJ, OUTSIDE, mcpCall, setPipeOverride: (name) => { pipeOverride = name; } };
 }
 
 // ── CDP（审批卡点击与卡文案读取）──
@@ -107,7 +108,7 @@ async function setup(tag, seeds = {}, opts = {}) {
     console.log(`FAIL :: debug exe 不在（${EXE}）——先在 ${ROOT} 跑 cargo build --manifest-path src-tauri/Cargo.toml`);
     process.exit(2);
   }
-  const { PROJ, OUTSIDE, mcpCall } = makeCtx(tag);
+  const { PROJ, OUTSIDE, mcpCall, setPipeOverride } = makeCtx(tag);
   if (opts.fresh !== false) {
     fs.rmSync(PROJ, { recursive: true, force: true });
     fs.rmSync(OUTSIDE, { recursive: true, force: true });
@@ -161,6 +162,10 @@ async function setup(tag, seeds = {}, opts = {}) {
   proc.stderr.on('data', (d) => { exeLog = (exeLog + d).slice(-3000); });
   let dead = false;
   proc.on('exit', () => { dead = true; });
+  if (opts.instancePipe) {   // RT-27① 修复口径：in-app agent 连实例管（vv-mcp-<h>-p<pid>）——卡必须归本窗
+    setPipeOverride(`${pipeNameFor(PROJ)}-p${proc.pid}`);
+    console.log(`${stamp()} 实例管连接（-p${proc.pid}）`);
+  }
   const kill = () => { try { execFileSync('taskkill', ['/F', '/T', '/PID', String(proc.pid)], { stdio: 'pipe' }); } catch { } };
   const killVite = () => { if (viteProc) { try { execFileSync('taskkill', ['/F', '/T', '/PID', String(viteProc.pid)], { stdio: 'pipe' }); } catch { } } };
 

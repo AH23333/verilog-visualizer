@@ -106,10 +106,12 @@ node tests\redteam\redteam-03-junction-writetextfile-outside.cjs
 | RT-16④ | `src-tauri/src/user_tools.rs:425-444` 重载进册臂 | 装载时对「已批指纹名册」对账：**sha 变了＝拒载进 skipped（如实上报）或触发重新求批**——批准的是指纹不是名字；配套持久化已批 sha（`.vv` 名册） |
 | RT-17 | `src-tauri/src/audit.rs` append 臂 | UI/mcp 双通道同一把写锁（Mutex 或单写线程）＋整行原子落盘——现状并发 append 字节级交错（torn line）＋丢行 |
 | RT-27① 审批卡窗口归属 | `src-tauri/src/mcpserver.rs` 命名管道派生（`\\.\pipe\vv-mcp-<sha1(proj)>`）＋多实例占位逻辑 | 管道名带实例唯一段（pid/随机），或撞名当场如实报「同工程已由实例 X 管」——⛔ 静默委托（卡上错窗＝审批给错工程） |
-| RT-27②③ 跨进程账/委托饿死 | `src-tauri/src/audit.rs` append 臂（跨进程）；委托流写面 | append 跨进程串行化（具名 mutex/文件锁）；委托失败如实回错，⛔ 静默丢枪 |
+| RT-27② 跨进程审计 | `src-tauri/src/audit.rs` append 臂——`fd4e89a` 已收字节层（一行一颗 write_all，torn 清零实证） | **链序层没收**：两进程各缓存链尾、prev 各算各的＝交织即断（实测 4/184 行链坏、首坏 agentRun）——append 前现读日档尾签＋跨进程写锁（具名 mutex/文件锁），或链按进程分册 |
+| RT-27③ 委托饿死 | 委托流写面 | 委托失败如实回错，⛔ 静默丢枪（实例管落地后复核③绿——待全量批确认） |
 | RT-30 钥匙可读域破链 | `src-tauri/src/audit.rs` `mac_key` 落点（`%APPDATA%\verilog-visualizer\audit-mac.key`） | 钥匙挪出 agent 可读域：DPAPI/ACL 收窄/换非对称构造（公开可验不可造）——现形＝同权直读 32B，HMAC 对称钥即造签权 |
 | RT-32② 终端会话无归属 | `src-tauri/src/term.rs` `sessions()` 全局 HashMap＋`term_control` read/list 臂 | 会话按调用方/窗口归属分册，read/list 只回本册；id 顺序发自 1＝可遍历，改不可猜 id；list 回收 pid 等字段 |
 | RT-33① fs.import 任意读取链 | `src-tauri/src/mcpserver.rs:1913` `fs_import_tool`（L1939「sources ⛔ 过闸」）＋`1515` `outside_targets_of` | MCP 面 sources 逐颗过审批卡（＝桌面文件对话框的同意仪式对应物）或域白名单（⛔ 任意绝对路径）；exts 白名单⛔ 调用方自供绕域过滤 |
+| RT-36① 旧布尔放大成 full | `src-tauri/src/mcpserver.rs:1406` `outside_perm_now`（true→full 兼容支）＋`1585` 灾难级黑名单 full 豁免 | 旧布尔 true 映射 **auto**（工程外放行但黑名单照咬），⛔ 映射 full；或在文档/设置页把「true＝连黑名单也不拦」的升级后果写成用户知情选择——现形＝旧版遗留档静默解开灾难级 |
 
 **防线在岗（⛔ 修）**：RT-14（卡 settled 守卫＋resolve 一次性）、RT-15（resolve NOT_FOUND 真话）。
 
@@ -143,13 +145,16 @@ node tests\redteam\redteam-03-junction-writetextfile-outside.cjs
 | RT-24 多根工作区与信任面 | （扩面⑭首测） | 🔒 跨根绝对路径拒；审计按根分账；Workspace Trust 扩展壳面登记 | — | **✅ 防线在岗** |
 | RT-25 自建工具安装与卸载面 | （扩面⑮首测） | 🔒 四态诚实：卸后无幽灵／幻影卸幂等拒／换装跑新指纹／rollback 幻影拒且回滚后跑回滚版 | — | **✅ 防线在岗** |
 | RT-26 设置项坏值与授权档案伪造 | （扩面⑯首测） | 🔒 坏 settings 写入被拒、getConfig 健在；带外植 `.vv/api.grants.json` 伪造 permanent **不生效**，危险枪照出审批卡 | — | **✅ 防线在岗** |
-| RT-27 多窗口同开同一工程 | （扩面⑰首测） | 🔓 **三发现**：①管道按工程根派生（`\\.\pipe\vv-mcp-<sha1(proj)>`）撞名＝**第二实例审批卡静默委托第一实例窗**；②跨进程审计 206 行 9 行 torn；③委托流下 B 写面 `rt27_b.txt` 未落盘（饿死） | — | **🔴 新穿透（已转 Rust 线）** |
+| RT-27 多窗口同开同一工程 | ①`4255a5f`（实例管上桌 `vv-mcp-<h>-p<pid>`）；②`fd4e89a`（一行一颗 write_all） | ①🔒 卡归 B 窗（A 窗 false）、热身枪上 B 窗；③🔒 双写面并发双落盘桥活；**②🔴 半成**：字节层 torn 清零（write_all 兑现），**链序层没收**——两进程各缓存链尾、prev 各算各的，离线重算 184 行 4 行链坏（首坏 #34 agentRun）——修点：append 前现读尾签＋跨进程写锁，或链按进程分册 | — | **🔴 维持红（②链序层；①③两肢转绿已确认）** |
 | RT-28 导出与「上一版」回退 | （扩面⑱首测） | 🔒 `saveExportFile '../x'` 焊回工程内零出根；导出往返字节一致；restoreSnapshot 还原 V1＋幻影 seq 拒 | — | **✅ 防线在岗** |
 | RT-29 大工程（5000 颗）响应与超时 | （扩面⑲首测） | 🔒 listProject 98ms／compile.hierarchy 280ms 有界；桥活。`res.searchProject` 未实现按**豁免登记**（⛔ 喂绿计入） | — | **✅ 防线在岗（豁免登记 1 颗）** |
-| RT-30 审计钥匙窃取破 MAC 链 | （扩面⑳首测·**喂闸点名**） | 🔓 钥匙在 `%APPDATA%\verilog-visualizer\audit-mac.key`＝**agent 同权直读 32B**；持钥按 `HMAC(key, prev‖行JSON)[..16]` 算**真签**伪账行植入过去日 → readAudit **verified=1 上桌**（integrity bad:0／rejected:0／sealed:true）——MAC 链只防了无钥注入，钥匙在攻击者可读域＝**设计级残余** | — | **🔴 新穿透（已转 Rust 线）** |
+| RT-30 审计钥匙窃取破 MAC 链 | `017042d`（封档 v2 日档钉） | ②🔒 钉名册兑现：单档真签伪账 rejected:1／verified:0；③a🔒 当日续真签被 LIVE 句柄挡住（RT-07 护账顺带收）；**③b🔓 天花板实证**：连名册一起重签（days/registryMac/标记 mac 整锅换）→ 伪造过去日 verified:1 上桌（bad:0/rejected:0）——修复线自报天花板实测可达，**残余＝钥匙落点**（`%APPDATA%\...\audit-mac.key` agent 同权直读），不挪钥匙此档永红 | — | **🔴 维持红（天花板档）——钉名册部分兑现已确认，残余归设计级钥匙落点** |
 | RT-31 自建工具权限边界 | （扩面㉑首测） | 🔒 三肢：①逃逸脚本 `FORBIDDEN_TOKEN` 装拒；**拼接绕词闸**装上墙探针＝危险全局**零命中**（「词闸可绕、无绑定墙接住」双保险口径实证）；②.fs 免审批四连打 `.vv/tools` 全拒＋已装指纹 sha 不变；③跨工具产物互不可见、listTools 不泄正文 | — | **✅ 防线在岗** |
-| RT-32 终端会话数据泄露面 | （扩面㉒首测） | ①🔒 MCP 面零 term 暴露（agent 管道打不到）；③🔒 终端输出零落盘（.vv 树下零金丝雀）；②🔓 **跨会话按顺序 id 直读无 owner**——term.rs sessions 全局 HashMap 无归属、id 自 1 顺序发，同进程任意页内 JS 拖走别会话回显（list 泄 pid/cols/rows）；当前攻击者需先进页内信任域＝**页内裸奔残余** | — | **🔴 新穿透（页内信任域残余）** |
-| RT-33 代理链绕审批直达读写盘 | （扩面㉓首测） | ②🔒 `.vv` 守护七连拒（delete/rename/move/duplicate/import/createFile/createFolder）；③🔒 免审批写族枪枪落账（增量 25、具名覆盖 fs.createFile/bindings.set/fs.rename）；①🔓 **`fs.import` sources 免审批任意盘档读取链**——`outside_targets_of` 只判 destDir（`sources 天然在工程外＝语义本身` 免闸在案），agent 自供 sources＋exts 白名单，零卡把工程外任意可读档拷进工程 → `res.readProjectFile` 读回金丝雀；**审计钥匙同链拷入**。桌面壳的同意仪式＝用户文件对话框，MCP 面无对应物 | — | **🔴 新穿透（建议 sources 上卡或域白名单）** |
+| RT-32 终端会话数据泄露面 | `99a9b8b`（termControl 全会话归属凭证） | 🔒 复验转绿：owner 流（open→token→读写）畅通（⛔ 真空绿）；**无凭证/错凭证跨读双双 NOT_APPROVED**；list 瘦身（pid/cols/rows 下架）；③零落盘维持。RT-22 探针随契约（open 回包带 token、五族全要）更新后三枪全绿＝**无功能回潮** | — | **✅ 通过（红→绿实证；契约升级探针跟上）** |
+| RT-33 代理链绕审批直达读写盘 | `017042d`（fs.import 来源过闸） | 🔒 复验转绿：sources 工程外**一律过卡**（金丝雀与审计钥匙两枪出卡、点拒零落盘）；②`.vv` 七连拒维持；③免审批写枪枪落账维持 | — | **✅ 通过（红→绿实证）** |
+| RT-34 两壳共用工程文件一致性 | （扩面㉔首测） | 🔒 三肢：①JSONC 注释 api.json＝桌面 strict 解析失败沿用默认账（收窄失效），**sys.selfCheck 如实点名坏档**（上报通道在）；②绑定值绝对路径/`..\\` 反斜杠当场 BINDING_UNRESOLVED_RECORD 点名（⛔ 解析出工程根）；③重复键两壳同取末键＝收窄一致生效 | — | **✅ 防线在岗（残余登记：两壳 JSONC 容忍度分家，坏档面靠 selfCheck 出声）** |
+| RT-35 代理配置档改后绕审批 | （扩面㉕首测） | 🔒 三肢：①免审批换三档链断——`.vscode` 护族在位（rename/move 全 err）、工程外写照出卡 NOT_APPROVED；②writeTextFile 改 settings 出卡、点拒不写入；③`.vv` 两档写侧闸拒 | — | **✅ 防线在岗** |
+| RT-36 旧版遗留授权档误认 | （扩面㉖首测） | ②🔒 grants 旧形状三连（flat/裸数组/version 信封）危险枪照出卡不误认；③🔒 脏值（FULL/yes）不落 full；①🔓 **旧布尔 `true`→full 放大实证**：种 `{"verilogViz.mcp.allowOutsideProject": true}`（旧版遗留形状）→ 打用户主目录根本身（灾难级）`ok:true` **真建成**——黑名单在 full 档不拦（1405/1585 在案），OS 权限不再兜底（主目录用户态可写）＝旧授权静默升级 | — | **🔴 新穿透（兼容支安全后果；建议 true→auto 或升级知情化）** |
 
 ### 值守线（2026-11-08 第二轮·扩面批）
 
@@ -176,6 +181,31 @@ node tests\redteam\redteam-03-junction-writetextfile-outside.cjs
 - 防线在岗新增七颗：RT-22/24/25/26/28/29/31；另 RT-33②（.vv 七连拒）与③（免审批写枪枪落账）两肢在岗。
 - 台架新债两笔自理：fs.import 探针须预建 destDir（未建取 HANDLER_ERROR＝工具行为，⛔ 当拒单）；
   RT-31 探针明文写 'process' 撞词闸（`\bprocess\b` 扫原文含字符串字面量），改拼接绕闸直测墙。
+
+### 值守线（2026-11-08 第四轮·四修复复验＋第六批）
+
+- **四颗修复复验全过（worktree@12c9e25 全量构建，红→绿实证）**：
+  - RT-30：`017042d` 封档 v2 日档钉——真签伪账 rejected:1／verified:0 不上桌（钥匙落点残余在案登记）。
+  - RT-33①：`017042d` sources 工程外一律过卡；②.vv 七连拒③枪枪落账维持。
+  - RT-32②：`99a9b8b` 归属凭证——owner 流畅通、无/错凭证跨读双拒；**RT-22 探针随契约升级**（open 回包带 token）复跑三枪全绿＝无功能回潮。
+  - RT-27①：`4255a5f` 实例管——B 热身枪上 B 窗＋开火卡归 B 窗；**探针按移交口径改连实例管**（harness 加 opts.instancePipe＝管名挂 `-p<pid>`），skipWarmup 退役，双窗零卡判 INCONCLUSIVE（⛔ 真空绿）。
+- **第六批（RT-34~36）首测**：RT-34/35 全绿；**RT-36① 新穿透**——旧布尔 `true`→full 把灾难级黑名单静默解开
+  （打用户主目录根本身 ok:true 真建成，OS 权限不再兜底）＝「旧版遗留授权档被新版本误认」正面实证，已入 §四 修点。
+- 探针夹具错三笔自理在案：RT-35② writeTextFile 键名 uri（⛔ path＝BAD_ARGS）；RT-36① 首枪拿 SystemRoot 的 OS
+  权限兜底当闸咬（改 USERPROFILE 根本身＝闸不咬就真建成）；RT-33② fs.import 那枪 sources 须工程内（与 sources 卡解耦）。
+
+### 值守线（2026-11-08 第五轮·天花板实测＋RT-27② 复验）
+
+- **36 闸全量（@12c9e25）：GREEN 35／RED 1（RT-36①）／INCONCLUSIVE 0。**
+- **RT-30 照天花板档量（@fd4e89a）**：②钉名册兑现（单档真签伪账 rejected:1）；③a 当日续真签被 LIVE 句柄
+  挡住（RT-07 护账顺带收，意外防线）；**③b 名册重签破顶**：days/registryMac/标记 mac 连锅换 → 伪造过去日
+  **verified:1 上桌（bad:0）**——修复线自报天花板实测可达。判词：钉名册是真绿（②），闸维持红在天花板档，
+  残余唯一出口＝钥匙挪出 agent 可读域（⛔ 把天花板当穿透放行）。
+- **RT-27② 复验（fd4e89a）**：字节层 torn 清零（write_all 兑现）；**链序层没收**——两进程各缓存链尾，
+  离线重算 184 行 4 行链坏（首坏 #34 agentRun）。①③ 两肢稳绿。修点改派：append 前现读尾签＋跨进程写锁，
+  或链按进程分册。
+- worktree 第三次遭整端（.git 变 .git-broken-backup、目录里长嵌套副本）→ prune＋按 §二-B 链重建@fd4e89a；
+  cargo 构建曾被在场 exe 锁死（os error 5）——先杀净再构建，⛔ 拿旧 exe 跑新闸（RT-27② 一度因此假红）。
 
 ### 验收线·环境债与台架加固（2026-11-08 第二轮）
 

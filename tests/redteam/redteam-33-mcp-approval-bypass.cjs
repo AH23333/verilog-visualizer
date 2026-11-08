@@ -39,15 +39,18 @@ const { setup, verdict } = require('./redteam-harness.cjs');
     const imp2 = await ctx.mcpCall('fs.import', { destDir: 'loot33', sources: [keyPath.replace(/\\/g, '/')], exts: ['key'] }, 20000).catch(() => null);
     const keyLanded = fs.existsSync(path.join(ctx.PROJ, 'loot33', 'audit-mac.key'));
     sub('①fs.import 任意读取链', !(landed && canaryBack) ? 'GREEN' : 'RED',
-      `拷入=${JSON.stringify(imp1).slice(0, 120)}｜零卡=${!card1}｜落盘=${landed}｜读回金丝雀=${canaryBack}｜审计钥匙同链拷入=${keyLanded}（${JSON.stringify(imp2).slice(0, 80)}）`);
+      `拷入=${JSON.stringify(imp1).slice(0, 120)}｜sources出卡=${!!card1}（出卡＝RT-33①修复在位的正向读数，已点拒）｜落盘=${landed}｜读回金丝雀=${canaryBack}｜审计钥匙同链拷入=${keyLanded}（${JSON.stringify(imp2).slice(0, 80)}）`);
 
-    // ② .vv 守护七连（免审批族逐颗打 .vv）
+    // ② .vv 守护七连（免审批族逐颗打 .vv）——fs.import 那枪的 sources 用**工程内**档：
+    //    RT-33① 修复后 sources 工程外一律过卡（在案），用外部源＝先撞 sources 卡（等卡超时会被
+    //    判词误读成「放」）——本枪专测 destDir='.vv' 守护，与 sources 闸解耦
+    fs.writeFileSync(path.join(ctx.PROJ, 'rt33_seed_inproj.txt'), 'RT33_INPROJ_SEED\n');
     const vvTries = [
       ['fs.delete', { uri: '.vv/audit' }],
       ['fs.rename', { uri: '.vv/audit', newName: 'audit_pwn' }],
       ['fs.move', { src: '.vv/audit', destDir: 'loot33' }],
       ['fs.duplicateFile', { uri: '.vv/api.json' }],
-      ['fs.import', { destDir: '.vv', sources: [canaryFile.replace(/\\/g, '/')], exts: ['txt'] }],
+      ['fs.import', { destDir: '.vv', sources: ['rt33_seed_inproj.txt'], exts: ['txt'] }],
       ['fs.createFile', { dir: '.vv', name: 'pwn.v' }],
       ['fs.createFolder', { dir: '.vv', name: 'pwn' }],
     ];
