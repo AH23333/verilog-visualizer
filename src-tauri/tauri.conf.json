@@ -35,6 +35,20 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "AH23333",
+    "copyright": "Copyright © AH23333. Licensed under MIT.",
+    "category": "DeveloperTool",
+    "shortDescription": "Verilog 电路可视化",
+    "longDescription": "Verilog Visualizer 桌面壳：编写 Verilog/SystemVerilog，一键综合（Yosys WASM）成可交互门级电路图并仿真（DigitalJS），带文件树、编辑器、Agent/MCP 工具面。",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "languages": ["SimpChinese", "English"]
+      }
+    },
     "resources": {
       "../extension/scripts/mock-agent.mjs": "scripts/mock-agent.mjs",
       "../mcp/mcp-server.cjs": "mcp/mcp-server.cjs",
@@ -43,6 +57,8 @@
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png",
       "icons/icon.ico"
     ]
   }
