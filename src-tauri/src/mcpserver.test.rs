@@ -381,6 +381,7 @@
                 if !p.is_dir() { continue; }
                 let rel = p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
                 if rel == ".vv/audit" || rel.starts_with(".vv/audit/") { continue; }   // 纪律①（审计时序分岔⛔ 进终态）
+                if rel == ".vv/audit-seal.json" { continue; }   // 同上＋机钥匙定内容（RT-08⑤ 封档标记——跨机跨会话不可比对）
                 out.push(format!("<root>/{rel}").to_lowercase());
                 stack.push(p);
             }
@@ -435,6 +436,7 @@
             let mut files = serde_json::Map::new();
             for (rel, content) in diff_tree(&root) {
                 if rel.starts_with(".vv/audit/") { continue; }
+                if rel == ".vv/audit-seal.json" { continue; }   // 纪律①同族（封档标记＝机钥匙定内容）
                 let text = diff_norm_content(&String::from_utf8_lossy(&content));
                 files.insert(format!("<root>/{rel}").to_lowercase(), json!(text));
             }
@@ -513,6 +515,7 @@
             }
             added.retain(|(rel, content)| {
                 if rel.starts_with(".vv/audit/") { return false; }   // 纪律①：审计时序分岔不在本面
+                if rel == ".vv/audit-seal.json" { return false; }   // 同族（封档标记＝机钥匙定内容）
                 if !rel.starts_with(".vv/") {
                     if let Some(pos) = removed.iter().position(|(rr, rc)| !rr.starts_with(".vv/") && rc == content) {
                         removed.remove(pos);

@@ -4067,6 +4067,8 @@ fn read_audit(root: &Path, args: &Value) -> Result<Value, (String, String)> {
     };
     let file = format!(".vv/audit/trace-{day}.jsonl");
     let path = root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"));
+    // RT-08⑤：读面也是「首次打开」——先迁移封档再读（⛔ 读旧文再验＝拿迁移前的字节当判据）。
+    audit::ensure_sealed(root);
     let raw = match std::fs::read_to_string(&path) {
         Ok(s) => s,
         Err(_) => return Ok(json!({ "exists": false, "date": day, "total": 0, "lines": [], "file": file })),
@@ -4074,7 +4076,7 @@ fn read_audit(root: &Path, args: &Value) -> Result<Value, (String, String)> {
     // C6：上桌前先过完整性判（`audit::verify_day`——verified/legacy/bad 三分＋倒填日期整档 bad）；
     // bad 行⛔ 进 lines（账本⛔ 照单念伪件——盘上原档还在，取证走文件系统那条路）。
     let total = raw.lines().filter(|l| !l.trim().is_empty()).count();
-    let (all, integrity) = audit::verify_day(&raw, &day);
+    let (all, integrity) = audit::verify_day(root, &raw, &day);
     let served = all.len();
     Ok(json!({ "exists": true, "date": day, "total": total, "lines": all.split_at(served.saturating_sub(limit)).1, "file": file, "integrity": integrity }))
 }

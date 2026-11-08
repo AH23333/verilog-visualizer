@@ -732,6 +732,22 @@
       "at": "fs::write(&p, &fresh)",
       "what": "审计 MAC 钥匙首造（%APPDATA%/verilog-visualizer/audit-mac.key——工程外，C6）",
       "class": "姿态与临时"
+    },
+    {
+      "file": "src-tauri/src/audit.rs",
+      "n": 4,
+      "at": "fs::write(&path, &out)",
+      "what": "审计账迁移回写（RT-08⑤ 封档补签——现存日档按当前内容补签落盘）",
+      "class": "审计账",
+      "atNote": "RT-08⑤ 批新增"
+    },
+    {
+      "file": "src-tauri/src/audit.rs",
+      "n": 5,
+      "at": "fs::write(root.join(\".vv\").join(\"audit-seal.json\")",
+      "what": "封档标记落盘（.vv/audit-seal.json＝机钥匙签名的迁移证——⛔ 进 trace 档目录：读数钉在数目录颗数）",
+      "class": "审计账",
+      "atNote": "RT-08⑤ 批新增"
     }
   ]
 }

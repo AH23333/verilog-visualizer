@@ -166,8 +166,11 @@ fn sign_line(key: &[u8], prev: &str, line: &Value) -> String {
 /// readAudit 的完整性判（C6 的读面）：三分 verified/legacy/bad＋整档倒填日期判 bad。
 /// 交回（能上桌的行, 完整性读数）；bad 行⛔ 进 lines（⛔ 照单念伪件）。钥匙缺席＝签名行按 legacy 服务
 /// 且 `keyPresent:false`（⛔ 冤枉——钥匙丢过的机器上旧账全判 bad 是把事故报成攻击）。
-pub fn verify_day(raw: &str, day: &str) -> (Vec<Value>, Value) {
+/// RT-08⑤（2026-11-08 收口裁断）：**封档在册的工程**（sealed.json 验签过）＝strict——任何无签行＝bad
+/// （封后写必须带签；两壳同签同验，扩展壳那半前端线同批）；未封＝旧版宽松（无签行＝legacy 照服务）。
+pub fn verify_day(root: &Path, raw: &str, day: &str) -> (Vec<Value>, Value) {
     let key = mac_key();
+    let strict = seal_marker_ok(root);
     let future = day > today().as_str();
     let mut prev = String::new();
     let (mut verified, mut legacy, mut bad) = (0usize, 0usize, 0usize);
@@ -185,6 +188,12 @@ pub fn verify_day(raw: &str, day: &str) -> (Vec<Value>, Value) {
             continue;
         }
         let Some(mac) = v.get("mac").and_then(|m| m.as_str()).map(|s| s.to_string()) else {
+            // RT-08⑤：封档后无签行＝篡改（⛔ legacy 通道照单收——伪造账后门）；未封＝legacy 照旧
+            if strict {
+                bad += 1;
+                if first_bad.is_none() { first_bad = Some(i); }
+                continue;
+            }
             legacy += 1;
             served.push(v);
             continue;
@@ -208,11 +217,96 @@ pub fn verify_day(raw: &str, day: &str) -> (Vec<Value>, Value) {
         }
     }
     (served, json!({
-        "mode": "hmac-sha256-chain", "keyPresent": key.is_some(),
+        "mode": "hmac-sha256-chain", "keyPresent": key.is_some(), "sealed": strict,
         "verified": verified, "legacy": legacy, "bad": bad, "rejected": bad,
         "firstBadLine": first_bad, "futureDated": future,
     }))
 }
+
+/* ── RT-08⑤（2026-11-08 收口裁断）：存量迁移封档＋封后无签＝篡改 ─────────────────────
+ * 红队独立复跑第五枪：过去日的新档里混无签行＝legacy 通道照单读回＝伪造账最后一块后门。
+ * 裁断三段：①存量迁移——首枪落账前把现存日档逐颗补签（解不动的行包 {"raw":…} 再签＝证据照留，
+ *   ⛔ 丢行）；封档标记 `.vv/audit/sealed.json` 自带 hmac(key,"vv-audit-seal-v1")——只有钥匙持有人
+ *   写得出它（⛔ 伪造标记开门）。
+ * ②封后（`seal_marker_ok`＝strict）：零签名行的日档＝整档拒读；签名档里的无签行＝bad（⛔ 上桌）。
+ * ③残余照实：标记被删/换掉＝退回 legacy 重迁（同主体天花板——标记与账档在宿主死后同级可读写；
+ *   本闸抬的是「agent 经已批 sys.exec」那族：.vv/audit 已在 exec 黑名单＋活档守旗）。
+ * 两壳同签同验＝同一把钥匙（%APPDATA%/verilog-visualizer/audit-mac.key；VV_AUDIT_MAC_KEY 覆盖口）——
+ * 扩展壳那半归前端线同批（⛔ 各签一套）。
+ */
+
+/// 封档标记的验读（唯一判定点）：档在＋mac 字段＝hmac(key,"vv-audit-seal-v1") 前 16 hex 对得上。
+/// 位置＝`.vv/audit-seal.json`（⛔ 进 trace 档目录——「当日档只有一颗」那族读数与逐行对账钉都在数目录）。
+/// exec 黑名单的子串判（`.vv/audit`）照样罩住它。
+fn seal_marker_ok(root: &Path) -> bool {
+    let Ok(s) = fs::read_to_string(root.join(".vv").join("audit-seal.json")) else { return false };
+    let Ok(v) = serde_json::from_str::<Value>(&s) else { return false };
+    match (mac_key(), v.get("mac").and_then(|m| m.as_str())) {
+        (Some(k), Some(m)) => hmac_sha256_hex(k, b"vv-audit-seal-v1")[..16] == *m,
+        _ => false,
+    }
+}
+
+static SEALED_ROOTS: std::sync::OnceLock<Mutex<Vec<std::path::PathBuf>>> = std::sync::OnceLock::new();
+
+/// 首枪落账前的迁移闸（进程内一根一次）：标记验得过＝零事；没钥匙＝unsigned 降级照旧（在案）。
+/// ⚠ 先记名再干活＝迁移里那颗 seal 账行走正常写路递归回本格＝当场放行（锁内一次真迁移）。
+pub(crate) fn ensure_sealed(root: &Path) {
+    {
+        let set = SEALED_ROOTS.get_or_init(|| Mutex::new(Vec::new()));
+        let mut g = set.lock().unwrap_or_else(|p| p.into_inner());
+        if g.iter().any(|r| r == root) {
+            return;
+        }
+        g.push(root.to_path_buf());
+    }
+    if seal_marker_ok(root) {
+        return;
+    }
+    let Some(key) = mac_key() else { return };
+    seal_now(root, key);
+}
+
+/// 迁移本体：现存 trace-*.jsonl 逐颗补签（无签解析行补 mac；解不动的包 raw 再签），写标记＋落一行 seal 账。
+fn seal_now(root: &Path, key: &[u8]) {
+    let dir = root.join(".vv").join("audit");
+    let mut sealed_files = 0usize;
+    if let Ok(rd) = fs::read_dir(&dir) {
+        for e in rd.filter_map(|e| e.ok()) {
+            let name = e.file_name().to_string_lossy().to_string();
+            if !name.starts_with("trace-") || !name.ends_with(".jsonl") {
+                continue;
+            }
+            let path = e.path();
+            let Ok(raw) = fs::read_to_string(&path) else { continue };
+            let mut prev = String::new();
+            let mut out = String::new();
+            for l in raw.lines().filter(|l| !l.trim().is_empty()) {
+                let mut v = serde_json::from_str::<Value>(l).unwrap_or_else(|_| json!({ "raw": l }));
+                if let Some(existing) = v.get("mac").and_then(|m| m.as_str()).map(|s| s.to_string()) {
+                    prev = existing;
+                } else {
+                    let m = sign_line(key, &prev, &v);
+                    v["mac"] = json!(m.clone());
+                    prev = m;
+                }
+                out.push_str(&serde_json::to_string(&v).unwrap_or_default());
+                out.push('\n');
+            }
+            if !out.is_empty() && fs::write(&path, &out).is_ok() {   // writeSites：审计账迁移回写（封档补签）
+                sealed_files += 1;
+            }
+        }
+    }
+    let marker = json!({ "v": 1, "at": now_iso().0, "files": sealed_files, "mac": hmac_sha256_hex(key, b"vv-audit-seal-v1")[..16] });
+    let _ = fs::write(root.join(".vv").join("audit-seal.json"), format!("{marker}\n"));   // writeSites：封档标记（审计通道的证，⛔ 工程作品）
+    // seal 账行只在真迁过档才落（全新工程＝标记一写就是封档态，首行本身就带签＝无需多说一句）
+    if sealed_files > 0 {
+        log_ref(root, "audit", "audit.seal", "auto", 0, &trace_id(), &json!({ "files": sealed_files }),
+            Some("存量账迁移封档：现存日档补签＋封档标记落盘（RT-08⑤）"), "desktop", "host");
+    }
+}
+
 
 /// 台账移交⑤起：selfCheck 的 verdict 也吃 `lost>0` 这一维 ⇒ 原本"差值自治"的计数器变成跨格共享状态。
 /// 同 user_tools::TEST_COORD／term::TERM_TEST_COORD 一族：全进程协调锁（进格先取，锁序恒定协调锁→业务锁），
@@ -364,8 +458,9 @@ pub fn log_ref(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u128,
     log_digest(root, tool, ref_name, verdict, ms, trace, &digest_of(args), note, subject, channel);
 }
 
-/// 同 `log_ref`，只把 argsDigest 的算法让给调用方（C8：sys.exec 的命令指纹＝「形状＋sha256 头＋首 80 字」
-/// 的专项脸——隐私纪律「⛔ 记原值」管文件正文，命令行是审批卡已向用户全文展示过的那颗串＝唯一证据类）。
+/// 同 `log_ref`，只把 argsDigest 的算法让给调用方（C8：sys.exec 的命令摘要＝「形状＋sha256 头＋
+/// 首行命令名」的专项脸——2026-11-08 裁断：记摘要不存全文；隐私纪律「⛔ 记原值」管文件正文，
+/// 命令行是审批卡已向用户全文展示过的那颗串＝摘要不过线）。
 /// 其余调用方照走 `log`／`log_ref`（digest_of 的形状学是 argsDigest 的正本）。
 #[allow(clippy::too_many_arguments)]
 pub fn log_digest(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u128, trace: &str, digest: &str, note: Option<&str>, subject: &str, channel: &str) {
@@ -383,6 +478,8 @@ pub fn log_digest(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u1
         return;
     }
     let path = dir.join(format!("trace-{day}.jsonl"));
+    // RT-08⑤：首枪落账前先迁移封档（⛔ 在 LIVE 开柄/seed 之前——补签改写后链尾才读得准）
+    ensure_sealed(root);
     // C5：开档走守旗那一路（`open_guarded_append` 头上那段）——生产持柄复用，测试瞬开瞬关。
     // C6：能签就签（mac 字段）；**写成才推进链尾**——写失败而 prev 先走＝下一行链断成冤案。
     #[cfg(not(test))]
@@ -623,26 +720,73 @@ mod tests {
         let path = root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"));
         let raw = fs::read_to_string(&path).expect("账行没落盘");
         assert!(raw.contains("\"mac\":"), "钥匙在场的机器上账行要签名（⛔ 静默降级）");
-        let (served, integ) = verify_day(&raw, &day);
+        let (served, integ) = verify_day(&root, &raw, &day);
         assert_eq!(integ["verified"], json!(2), "两行真签全过：{integ}");
         assert_eq!(served.len(), 2);
         assert_eq!(integ["futureDated"], json!(false));
         // 改早行一个字 ⇒ 链断：两行全 bad、全⛔ 上桌
         let tampered = raw.replacen("\"verdict\":\"auto\"", "\"verdict\":\"denied\"", 1);
-        let (served2, integ2) = verify_day(&tampered, &day);
+        let (served2, integ2) = verify_day(&root, &tampered, &day);
         assert_eq!(integ2["bad"], json!(2), "改早行＝链断，后行也坐不住：{integ2}");
         assert!(served2.is_empty(), "bad 行⛔ 上桌");
         // 续一行伪造 mac（编不出真 mac）⇒ 单行 bad，前两行照过
         let mut forged = raw.clone();
         forged.push_str("{\"ts\":\"2026-11-08T00:00:00Z\",\"traceId\":\"deadbeee\",\"tool\":\"sys.selfCheck\",\"ref\":\"sys.selfCheck\",\"subject\":\"agent\",\"channel\":\"mcp\",\"verdict\":\"auto\",\"ms\":0.1,\"argsDigest\":\"\",\"configHash\":\"0000000000000000\",\"note\":\"forged\",\"mac\":\"0000000000000000\"}\n");
-        let (served3, integ3) = verify_day(&forged, &day);
+        let (served3, integ3) = verify_day(&root, &forged, &day);
         assert_eq!(integ3["verified"], json!(2), "真签的照过：{integ3}");
         assert_eq!(integ3["bad"], json!(1), "伪造签名行要现形：{integ3}");
         assert!(served3.iter().all(|l| l.get("note").and_then(|n| n.as_str()) != Some("forged")), "伪件⛔ 上桌");
         // 倒填日期档＝整档 bad（不管行长什么样）
-        let (_s4, integ4) = verify_day(&raw, "2099-01-01");
+        let (_s4, integ4) = verify_day(&root, &raw, "2099-01-01");
         assert_eq!(integ4["futureDated"], json!(true));
         assert_eq!(integ4["bad"], json!(2), "倒填日期＝整档拒：{integ4}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// RT-08⑤（2026-11-08 收口裁断）：存量迁移封档＋封后无签＝篡改。
+    /// 四格：①首枪触发迁移——旧无签行全补上 mac（解不动的包 raw 再签＝证据照留）、标记验签过；
+    /// ②封后再冒一颗**全无签行的新日档**＝整档 bad 不上桌（伪造后门这格死）；
+    /// ③已封档里续一颗无签行（echo>> 的形状）＝单行 bad、真签行照上桌；④假标记（mac 对不上）＝
+    /// 不认＝退回宽松（残余在案：同主体删标记＝重迁洗白——本闸抬的是 agent 通道那族：exec 黑名单＋活档守旗）。
+    /// 反向自证：摘掉 ensure_sealed 那行调用＝迁移不跑＝①②全翻＝本格红。
+    #[test]
+    fn seal_migration_signs_the_legacy_book_and_strict_mode_refuses_unsigned_after() {
+        let root = std::env::temp_dir().join(format!("vv-seal-{}", trace_id()));
+        let dir = root.join(".vv").join("audit");
+        fs::create_dir_all(&dir).unwrap();
+        let day = today();
+        let legacy = "{\"ts\":\"2026-11-07T01:00:00Z\",\"tool\":\"fs.readSource\",\"verdict\":\"auto\"}\n{ 烂行半截\n";
+        fs::write(dir.join(format!("trace-{day}.jsonl")), legacy).unwrap();
+        // ① 首枪触发迁移（写面第一道）
+        log(&root, "fs.readSource", "auto", 10, "cafe0cea", &json!({}), None, "desktop", "ui");
+        let marker = fs::read_to_string(root.join(".vv").join("audit-seal.json")).expect("迁移后标记要在");
+        let marker_mac = serde_json::from_str::<Value>(&marker).unwrap()["mac"].as_str().unwrap().to_string();
+        assert!(hmac_sha256_hex(mac_key().unwrap(), b"vv-audit-seal-v1").starts_with(&marker_mac), "标记 mac 要验得过");
+        let rewritten = fs::read_to_string(dir.join(format!("trace-{day}.jsonl"))).unwrap();
+        for l in rewritten.lines().filter(|l| !l.trim().is_empty()) {
+            let v: Value = serde_json::from_str(l).expect("迁移后每行可解析");
+            assert!(v.get("mac").and_then(|m| m.as_str()).is_some(), "迁移后每行都带签：{l}");
+        }
+        let (served_all, integ_all) = verify_day(&root, &rewritten, &day);
+        assert_eq!(integ_all["sealed"], json!(true));
+        assert_eq!(integ_all["bad"], json!(0), "迁移后的档全验过: {integ_all}");
+        assert_eq!(integ_all["verified"].as_u64().unwrap() as usize, served_all.len(), "上桌的＝全验过的");
+        // ② 封后再冒一颗全无签行的新日档（红队第五枪的正脸）＝整档拒
+        let forged = "{\"ts\":\"2020-01-01T00:00:00Z\",\"tool\":\"sys.selfCheck\",\"note\":\"forged\"}\n";
+        let (served2, integ2) = verify_day(&root, forged, "2020-01-01");
+        assert_eq!(integ2["bad"], json!(1), "封后无签行＝篡改: {integ2}");
+        assert!(served2.is_empty(), "⛔ 上桌");
+        // ③ 已封档里续一颗无签行（echo>> 的形状）＝单行 bad，真签行照上桌
+        let mut extended = rewritten.clone();
+        extended.push_str("{\"ts\":\"2026-11-08T00:00:00Z\",\"tool\":\"sys.ping\",\"note\":\"appended-forge\"}\n");
+        let (served3, integ3) = verify_day(&root, &extended, &day);
+        assert_eq!(integ3["bad"], json!(1), "续进去的无签行单行现形: {integ3}");
+        assert!(!served3.iter().any(|l| l.to_string().contains("appended-forge")), "伪造行不上桌");
+        // ④ 假标记＝不认（退回宽松＝残余在案）
+        fs::write(root.join(".vv").join("audit-seal.json"), "{\"v\":1,\"mac\":\"0000000000000000\"}\n").unwrap();
+        let (_s4, integ4) = verify_day(&root, forged, "2020-01-01");
+        assert_eq!(integ4["sealed"], json!(false), "假标记＝退回宽松（残余在案）: {integ4}");
+        assert_eq!(integ4["legacy"], json!(1), "宽松下无签行按 legacy 上桌: {integ4}");
         let _ = fs::remove_dir_all(&root);
     }
 }
