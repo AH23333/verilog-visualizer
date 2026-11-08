@@ -15,21 +15,25 @@ import type { DockviewApi, IDockviewPanel } from 'dockview-react';
 import { closePanelsGuarded } from './closeGuard';
 
 /** 组内「其他」集（锚格除外——返回新数组快照）。
- *  B22：⛔ pinned 格（VS Code Close Others 同款——固定格是「给我留着」的显式声明，关闭族全体让路；
- *  显式单关〔中键/×/Ctrl+W〕不走这颗，照关不误）。 */
+ *  ⚠ pinned 过滤已摘除（hunt-标签页 T3）：本壳 pinnedTabs 配置与 setPinned 路径已全摘
+ *  （87ece88 实证 community dockview 8.8 的 setPinned 走 module-gated 入口＝**no-op**＝死钮——
+ *  死钮 ⛔ 上架〔父会话裁决〕；全仓 grep 零 setPinned 调用＝**isPinned 恒 false**），取反过滤
+ *  是恒真的**死逻辑**＋「VS Code 同款固定格让路」的注释在承诺一个不存在的保护——死逻辑比没有
+ *  更坏（上轮死钮同尺）。日后若真开固定功能，这三处（others/right/all）要补回 pinned 挡枪
+ *  （测试档 closePanels.test.ts T3 钉是防回闸——补回时**连同那颗钉一起**改）。 */
 export function othersOfGroup(active: IDockviewPanel): IDockviewPanel[] {
-  return active.group.panels.filter((p) => p !== active && !p.isPinned);
+  return active.group.panels.filter((p) => p !== active);
 }
 
-/** 组内「右侧」集（tab 序 slice；锚不在组里＝空——防御脏引用）。B22：⛔ pinned（同 others 口径）。 */
+/** 组内「右侧」集（tab 序 slice；锚不在组里＝空——防御脏引用）。pinned 死过滤同摘（见上）。 */
 export function rightOfGroup(active: IDockviewPanel): IDockviewPanel[] {
   const idx = active.group.panels.indexOf(active);
-  return idx < 0 ? [] : active.group.panels.slice(idx + 1).filter((p) => !p.isPinned);
+  return idx < 0 ? [] : active.group.panels.slice(idx + 1);
 }
 
-/** 全窗集（api.panels 展开快照——跨 group 含浮动组）。B22：⛔ pinned（VS Code Close All 跳过固定格）。 */
+/** 全窗集（api.panels 展开快照——跨 group 含浮动组）。pinned 死过滤同摘（见上）。 */
 export function allPanels(api: DockviewApi): IDockviewPanel[] {
-  return [...api.panels].filter((p) => !p.isPinned);
+  return [...api.panels];
 }
 
 /** 统一执行器：closeGuard 链收口（脏格弹问）＋按 id 重查再关（⛔ 持引用直关——dialog 等待期变形）。 */

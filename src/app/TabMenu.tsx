@@ -150,7 +150,8 @@ export default function TabMenu({ api, containerRef, projectRoot }: {
       // 隐藏＝每次右键菜单项跳位（肌肉记忆炸）；灰着＝看得见够不着，语义诚实。
       { id: 'tab-close-right', label: t('关闭右侧'), disabled: right.length === 0, action: () => closePanelsWithGuard(api, right) },
       // 全部关闭：全窗**所有** panel（api.panels 跨 group 含浮动组）——⛔ 误用 group.panels（那
-      // 是内建 'closeAll' 的语义，只关本组）。B22：pinned 格由算子滤掉（VS Code 同款）。
+      // 是内建 'closeAll' 的语义，只关本组）。pinned 死过滤已随算子同摘（closePanels.ts T3 注——
+      // isPinned 恒 false，过滤是恒真死逻辑；日后开固定功能补回挡枪）。
       { id: 'tab-close-all', label: t('全部关闭'), action: () => closePanelsWithGuard(api, allPanels(api)) },
       // B22 固定/取消固定已摘除（87ece88 实证：community dockview 8.8 无 PinnedTabs module——
       //  panel.api.setPinned 走 module-gated 入口＝**no-op**＝死钮；pinnedTabs.enabled 同摘＝console

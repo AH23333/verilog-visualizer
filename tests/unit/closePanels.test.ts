@@ -40,6 +40,23 @@ describe('B16 ①：组界定算子', () => {
     expect(rightOfGroup(asPanel(stray))).toEqual([]);
     expect(a.api.closed + b.api.closed + c.api.closed).toBe(0);      // 算子⛔ 关格（纯）
   });
+  it('hunt-标签页 T3：isPinned 死过滤已摘除——带 isPinned:true 的格照进目标集（本壳无固定功能）', () => {
+    // isPinned 恒 false 的实锤：全仓零 setPinned（87ece88 死钮摘除批）——过滤恒真＝死逻辑，
+    // 「VS Code 同款固定格让路」的注释承诺的是不存在的保护（死逻辑比没有更坏〔父会上轮裁决同尺〕）。
+    // 摘除后的真语义：关闭族对全体格生效（本壳没有「钉住」这第二类格）；日后开固定功能要补回。
+    const g1 = { panels: [] as FakePanel[] };
+    const a = mkPanel('a', g1); const b = mkPanel('b', g1); const c = mkPanel('c', g1);
+    const pinA = Object.assign(asPanel(a), { isPinned: true });
+    const pinC = Object.assign(asPanel(c), { isPinned: true });
+    expect(othersOfGroup(asPanel(b)).map((p) => p.id), 'others：isPinned 格照进（过滤已摘）').toEqual(['a', 'c']);
+    expect(rightOfGroup(asPanel(b)).map((p) => p.id), 'right：isPinned 格照进').toEqual(['c']);
+    const api = { panels: [pinA, asPanel(b), pinC] } as unknown as DockviewApi;
+    expect(allPanels(api).map((p) => p.id), 'all：isPinned 格照进').toEqual(['a', 'b', 'c']);
+    // 防回源码钉：过滤的死逻辑⛔ 卷回来（与其口头约定「别再加」，不如钉在这儿等着红）
+    const src = readFile('src/app/closePanels.ts');
+    expect(src, '死过滤 ⛔ 卷回来（日后开固定功能时**连同本钉一起**改——那才是真补回）').not.toContain('!p.isPinned');
+    expect(src, '摘除注记在案').toContain('pinned 过滤已摘除');
+  });
 });
 
 describe('B16 ②/③：全窗集与执行器', () => {
