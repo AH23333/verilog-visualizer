@@ -80,3 +80,38 @@ TOO_LARGE 拒答／常驻钉 `analysis_arms_eat_the_full_model_not_the_trimmed_r
   探针 agentRun 带桥前先验页桥在场、非信封应答重打至多 3 轮；vite 重启换掉 CDP 目标＝整跑重打。
   （p57 闸的 ensureArmed 同族——量测 harness 的共享纪律。）
 - 环境方差：vite 重启窗（并行线在改码）两跑探针桥起不来；同机安静窗读数如上。
+
+---
+
+## 补②：5000 工程「打开→上手」逐段账与批量杆（2026-11-08，性能批①）
+
+量测：`cargo test scale_compile_segments -- --ignored`（宿主侧常驻量测器，免 webview＝环境噪音免疫）
+＋ `tests/scale-rpc-latency.probe.cjs`（真 exe＋CDP，垫片同款机制量真回路）。
+
+### 宿主侧分段（5001 颗源档，.tmpbuild/scale-proj）
+
+| 段 | 读数 | 注 |
+|---|---|---|
+| scan_rels（列名） | 14ms | 5001 颗 |
+| scan_defs（全读＋全解，分段并行） | 275ms | 4961 模块；从 9.78s 直读的 26×（270bff6，产出逐字节同） |
+| closure_job(top.v) | 1.3ms | 本夹具零绑定⇒闭包 1 颗（R152 绑定即权威）；真大闭包价＝读文件数×0.12ms |
+| 逐颗拆账（全 5001 颗） | IO 581ms｜解析 272ms｜1.87MB | 单颗均 0.12ms IO／0.05ms 解析 |
+
+### RPC 回路显微（真机，壳可用后页内直打）
+
+- **串行 300 枪 readSource：p50 9.8ms｜均 10.2ms｜p95 15.7ms｜max 22.6ms**——小文件上这几乎全是
+  回路固定开销（invoke→Rust→emit→window message），⛔ 是读盘。
+- 并发 50 一批摊到 1.7–2.0ms/枪（5×）——客户端并发化是零协议改动备选，但天花板仍在线性串行区。
+- 裁决落地＝`readSources` 批量臂（4c3fed2，deskLocal）：一枪 N 颗，宿主侧 0.12ms/颗——
+  2000 颗闭包从 ~20s → <0.5s。前端接线（bridgeCompile 的 readText）归前端/扩展线（移交在案）。
+
+### 真机体感判读（「卡不卡」逐段定性）
+
+- **必须等**：exe spawn→webview 装载→首屏树（childrenOf 25 枪 ≈0.2–0.4s，线性无拐点）——本体冷 ≈2s；
+  环境方差（vite 重载/并行线烧机）会把首屏拖上 7–10s，那不是产品拐点（测量纪律在案）。
+- **已后台化**：MCP 桥暖起（setup，20adca1）⛔ 挡 UI；scan_defs 懒在首次需要处（⛔ 在首屏路）。
+- **编译第一枪**：WASM 装载（冷一次）＋闭包取源（readSources 后一枪 <0.5s）＋yosys 解析/展开
+  （**主线程同步**＝大工程冻窗点，KNOWN_ISSUES 在案，真解＝worker 化〔移交前端线〕）＋建图/渲染（前端线）。
+- **可给进度而非必须**：闭包取源批量后总价 <0.5s＝进度条失去意义；yosys 段无进度可言（引擎同步），
+  能给的只有「编译中」态与 ⏹ 放弃（ab83428 已落）。
+- **欢迎页工程清单慢**：KNOWN_ISSUES 二-1，归前端线在案。
