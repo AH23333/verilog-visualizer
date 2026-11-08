@@ -12,6 +12,11 @@ import * as vscode from 'vscode';
 import * as crypto from 'crypto';
 import { projectRoot } from './dispatch';
 import { loadApiContract } from './apiSurface';
+import {
+  auditMacKeyPath, canonicalAudit, hmacSha256Hex, lastSignedMacOfText, sealMarkerMac,
+  signLineMac, stripMacFromLine, verifyDayText, SEAL_MARKER_REL,
+  type VerifyIntegrity,
+} from './auditMac';   // RT-08⑤／移交④：两壳同签同验（签法主人＝桌面 audit.rs 逐字对齐件）
 import { utf8Bytes } from '../../shared/utf8Len';   // R238／#170：那颗 `B` 的单位主人（R221 就地补上第三份抄本收口）
 
 /** verdict 的名册（一颗主人）：类型由它导出，文档/自检想列 verdict 都读这一份——⛔ 抄第二遍。 */
@@ -32,10 +37,19 @@ export interface AuditLine {
    *  同一个字段两处各说各话，agent 拿审计账反推"谁能调用"必然推错。 */
   channel: string;
   verdict: AuditVerdict; ms: number; argsDigest: string; note?: string; configHash: string;
+  /** RT-08⑤：MAC 链第 11 颗字段（HMAC-SHA256(key, prev_mac‖canonical) 前 16 hex——doFlush 整写时挂；
+   *  钥匙缺＝缺席（unsigned 降级在案）；字段名册两壳对账〔tauriMirror ①-f——mac 进册先在扩展壳红
+   *  ＝合同信号，桌面 audit.rs L70 注在案〕）。 */
+  mac?: string;
 }
 let pending: string[] = [];
 let timer: ReturnType<typeof setTimeout> | undefined;
 let dirState: Promise<boolean> | undefined;
+
+/** 缓冲行的只读副本（2026-11-08 深测续扫）：`sys.readAudit`/`describeTool` 的「最近」视图合并用——
+ *  行还没落盘（30 行/5s 才自然落）⛔ 等于没发生：agent 刚打完一枪读账看不到自己那枪＝「调用没留账」
+ *  的假信号。⛔ 写口（写面合并＝read 工具带副作用，幂等只读的契约会破）。 */
+export function pendingAuditLines(): readonly string[] { return pending; }
 
 function then<T>(t: { then(onOk: (v: T) => void, onErr?: (e: unknown) => void): void }): Promise<T> {
   return new Promise<T>((res, rej) => t.then(res, (e) => rej(e)));
@@ -48,6 +62,7 @@ function vvReady(context: vscode.ExtensionContext): Promise<boolean> {
 export function __resetAuditForTest(): void {
   dirState = undefined; pending = []; if (timer) clearTimeout(timer); timer = undefined;
   lost = 0; lastError = null; writing = Promise.resolve(0);
+  macKeyCache = undefined; macKeyWarned = false; sealedRoots.clear();   // RT-08⑤：MAC 链三账同清（钥匙/封档台账）
 }
 
 function configHash(): string {
@@ -172,6 +187,120 @@ let writing: Promise<number> = Promise.resolve(0);
 let lost = 0;
 let lastError: string | null = null;
 export const AUDIT_ROLL_REF = 'audit.roll';
+
+/* ── RT-08⑤／移交④：MAC 链写侧（两壳同签同验——签法本体在 auditMac.ts，这里只接线）────────
+ * 钥匙臂（workspace.fs 面〔台架内存盘可 seed 工程外路径〕；每进程一次缓存〔桌面 OnceLock 同形〕）、
+ * 迁移封档（首枪落账前——SEALED_ROOTS 同款幂等〔先记名＝迁移里 seal 账行递归回本格当场放行〕）、
+ * 签名续链（doFlush 整写时逐行：链头＝档末行 mac，batch 逐行挂 mac＝canonical 字母序紧凑落盘）。 */
+
+/** 钥匙缓存（null＝本进程 unsigned〔warn 一声已报〕；undefined＝还没读过）。 */
+let macKeyCache: Buffer | null | undefined;
+let macKeyWarned = false;
+async function auditMacKey(): Promise<Buffer | null> {
+  if (macKeyCache !== undefined) return macKeyCache;
+  const p = auditMacKeyPath();
+  if (!p) { macKeyCache = null; return null; }
+  try {
+    const raw = await then(vscode.workspace.fs.readFile(vscode.Uri.file(p)));
+    if (raw.byteLength >= 32) { macKeyCache = Buffer.from(raw.subarray(0, 32)); return macKeyCache; }
+  } catch { /* 不在/读不出——自造（<32 字节＝坏钥匙同下落） */ }
+  const fresh = crypto.randomBytes(32);
+  try {
+    await then(vscode.workspace.fs.createDirectory(vscode.Uri.file(p.split('/').slice(0, -1).join('/'))));
+    await then(vscode.workspace.fs.writeFile(vscode.Uri.file(p), fresh));
+    macKeyCache = fresh;
+  } catch (e) {
+    if (!macKeyWarned) { macKeyWarned = true; console.warn(`[vv-audit] MAC 钥匙落盘失败（${p}：${String(e)}）——本会话账行走 unsigned`); }
+    macKeyCache = null;
+  }
+  return macKeyCache;
+}
+
+/** 封档标记验读（⇔ 桌面 `seal_marker_ok`）：档在＋mac 字段＝sealMarkerMac(key) 对得上。
+ *  ⛔ 伪造标记开门——mac 只有钥匙持有人写得出；钥匙缺/标记坏/对不上＝false。 */
+async function sealMarkerOk(root: vscode.Uri, key: Buffer | null): Promise<boolean> {
+  if (!key) return false;
+  try {
+    const raw = await then(vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, '.vv', 'audit-seal.json')));
+    const v = JSON.parse(new TextDecoder().decode(raw)) as { mac?: unknown };
+    return typeof v.mac === 'string' && v.mac === sealMarkerMac(key);
+  } catch { return false; }
+}
+
+/** 迁移本体（⇔ 桌面 `seal_now`）：现存 trace-*.jsonl 逐颗补签（**已有 mac 的行 prev 照续不重签**；
+ * 无签解析行补 mac；解不动的包 {"raw":…} 再签＝证据照留）→ canonical 紧凑写回；封档标记落盘；
+ * seal 账行只在真迁过档才落（全新工程＝标记一写就是封档态，首行本身就带签＝无需多说一句）。 */
+async function sealNow(context: vscode.ExtensionContext, root: vscode.Uri, key: Buffer): Promise<void> {
+  const dir = vscode.Uri.joinPath(root, '.vv', 'audit');
+  let sealedFiles = 0;
+  let names: string[] = [];
+  try {
+    const rd = await then(vscode.workspace.fs.readDirectory(dir));
+    names = rd.filter(([n, ty]) => ty === 1 && n.startsWith('trace-') && n.endsWith('.jsonl')).map(([n]) => n);
+  } catch { names = []; }
+  for (const name of names) {
+    const file = vscode.Uri.joinPath(dir, name);
+    let raw: string;
+    try { raw = new TextDecoder().decode(await then(vscode.workspace.fs.readFile(file))); } catch { continue; }
+    let prev = '';
+    const out: string[] = [];
+    for (const l of raw.split('\n').filter((x) => x.trim() !== '')) {
+      let v: Record<string, unknown>;
+      try { v = JSON.parse(l) as Record<string, unknown>; } catch { v = { raw: l }; }
+      const existing = typeof v.mac === 'string' ? v.mac : null;
+      if (existing) { prev = existing; }
+      else { const m = signLineMac(key, prev, v); v.mac = m; prev = m; }
+      out.push(canonicalAudit(v));
+    }
+    if (out.length) {
+      try { await then(vscode.workspace.fs.writeFile(file, new TextEncoder().encode(out.join('\n') + '\n'))); sealedFiles += 1; } catch { /* 迁移写失败＝跳过（⛔ 挡主业） */ }
+    }
+  }
+  const marker = { v: 1, at: new Date().toISOString(), files: sealedFiles, mac: sealMarkerMac(key) };
+  try {
+    await then(vscode.workspace.fs.writeFile(vscode.Uri.joinPath(root, '.vv', 'audit-seal.json'), new TextEncoder().encode(canonicalAudit(marker) + '\n')));
+  } catch { /* ⛔ 挡主业 */ }
+  if (sealedFiles > 0) {
+    auditToolCall(context, {
+      tool: 'audit', ref: 'audit.seal', subject: 'desktop', channel: 'host', verdict: 'auto', ms: 0,
+      args: { files: sealedFiles }, note: '存量账迁移封档：现存日档补签＋封档标记落盘（RT-08⑤）',
+    });
+  }
+}
+
+/** 首枪落账前的迁移闸（⇔ 桌面 `ensure_sealed`——进程内一根一次）：标记验得过＝零事；
+ * 没钥匙＝unsigned 降级照旧（在案）。⚠ 先记名再干活＝seal 账行走正常写路递归回本格＝当场放行。 */
+const sealedRoots = new Set<string>();
+async function ensureSealed(context: vscode.ExtensionContext): Promise<void> {
+  const root = projectRoot(context);
+  const rootKey = root.fsPath;
+  if (sealedRoots.has(rootKey)) return;
+  sealedRoots.add(rootKey);
+  const key = await auditMacKey();
+  if (!key) return;
+  if (await sealMarkerOk(root, key)) return;
+  await sealNow(context, root, key);
+}
+
+/** 读日档并验签（⇔ 桌面 `mcpserver::read_audit` 同形）：**先迁移封档再读**（⛔ 读旧文再验＝拿
+ *  迁移前的字节当判据——桌面 L4080 同裁）→ `verifyDayText` 三分上桌。
+ *  交回 { exists, rawTotal, served, integrity }——**rawTotal＝档行数**（含 bad——⛔ 把尾 N 行读成
+ * 「这一天只有 N 笔」）；served＝上桌行（bad 行⛔ 进〔账本⛔ 照单念伪件——盘上原档还在＝取证照留〕）。
+ *  本臂归 apiAudit（读面与写面同主人——⇔ audit.rs 的 verify_day/ensure_sealed 同档同构）。 */
+export async function readAuditDayVerified(context: vscode.ExtensionContext, date: string): Promise<{
+  exists: boolean; rawTotal: number; served: unknown[];
+  integrity: VerifyIntegrity | null;
+}> {
+  await ensureSealed(context);
+  const file = vscode.Uri.joinPath(projectRoot(context), '.vv', 'audit', `trace-${date}.jsonl`);
+  let raw: string;
+  try { raw = new TextDecoder().decode(await then(vscode.workspace.fs.readFile(file))); }
+  catch { return { exists: false, rawTotal: 0, served: [], integrity: null }; }
+  const key = await auditMacKey();
+  const strict = await sealMarkerOk(projectRoot(context), key);
+  const v = verifyDayText(raw, date, { key, strict, today: auditDay() });
+  return { exists: true, rawTotal: raw.split('\n').filter((l) => l.trim() !== '').length, served: v.lines, integrity: v.integrity };
+}
 export async function flushAudit(context: vscode.ExtensionContext): Promise<number> {
   const next = writing.then(() => doFlush(context), () => doFlush(context));
   writing = next.catch(() => 0);                        // 链上⛔ 留 rejected promise（否则下一次催落盘挂在一个没人接的 rejection 上）
@@ -182,10 +311,25 @@ async function doFlush(context: vscode.ExtensionContext): Promise<number> {
   const batch = pending; pending = [];
   if (!batch.length) return 0;
   if (!await vvReady(context)) { pending.unshift(...batch); return 0; }
+  // RT-08⑤：首枪落账前迁移封档（幂等——标记验得过＝零事；没钥匙＝unsigned 降级照旧）。
+  await ensureSealed(context);
+  const macKey = await auditMacKey();
   const file = vscode.Uri.joinPath(projectRoot(context), '.vv', 'audit', `trace-${auditDay()}.jsonl`);
   let cap: string[] = [];
   try { cap = new TextDecoder().decode(await then(vscode.workspace.fs.readFile(file))).split('\n').filter(Boolean); } catch { /* 新日新文件 */ }
-  cap.push(...batch);
+  // RT-08⑤：签名续链——链头＝档末行 mac（末行 unsigned/新档＝空串重起，⇔ 桌面 last_signed_mac_of 同判）；
+  // batch 逐行挂 mac＝**canonical 字母序紧凑落盘**（⇔ serde Value Display 同形——读侧重算逐字节对得上；
+  // JSON 数字的整型/浮点标签在 parse 后丢的重算错位病由此断根）。钥匙缺＝unsigned 原样落（在案）。
+  let prev = lastSignedMacOfText(cap.join('\n'));
+  const signedBatch = batch.map((rawLine) => {
+    if (!macKey) return rawLine;
+    const v = JSON.parse(rawLine) as Record<string, unknown>;
+    const m = signLineMac(macKey, prev, v);
+    v.mac = m;
+    prev = m;
+    return canonicalAudit(v);
+  });
+  cap.push(...signedBatch);
   if (cap.length > 500) {
     const keep = 400;
     const dropped = cap.length - keep;
@@ -196,7 +340,10 @@ async function doFlush(context: vscode.ExtensionContext): Promise<number> {
       verdict: 'auto', ms: 0, argsDigest: '', configHash: configHash(),
       note: `日档帽 500：本次丢弃最旧 ${dropped} 行（累计 lost=${lost}）。本行＝滚动标记，⛔ 一次调用`,
     };
-    cap.unshift(JSON.stringify(roll));
+    // RT-08⑤：滚动标记行按 **prev=''** 签＝链重起点（验签从 '' 起算自洽，⛔ 读侧特判）；滚动点后的
+    //  第一颗保留历史行带的是旧链 mac——**断点一颗 bad 照实呈现**（⛔ 整档重签＝篡改证据）。
+    if (macKey) { const rm = signLineMac(macKey, '', roll); prev = rm; cap.unshift(canonicalAudit({ ...roll, mac: rm })); }
+    else cap.unshift(JSON.stringify(roll));
   }
   try {
     await then(vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(projectRoot(context), '.vv', 'audit'))).catch(() => undefined);

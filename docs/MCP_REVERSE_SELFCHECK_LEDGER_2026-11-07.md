@@ -1102,3 +1102,28 @@ UTF-8 中文/纯 ASCII/BOM+新建/UTF-8 追加三正件族⛔ 误杀）——**�
 - **超大文件**：写 2MB TOO_LARGE（fs.writeTextFile/appendTextFile）＋读 2MB TOO_LARGE
   （res.readProjectFile）＋res.parseFile 256KB 截标＋searchProject 超 2MB 跳读——帽链全有钉。
 
+## §三十八 sys.readAudit 缓冲合并（2026-11-08 第六批 T3·hunt，与前端线在途交接缠）
+
+**病灶**：`readAuditDay` 只读日**档**——审计缓冲（30 行/5s 窗）里的行对「最近」视图不可见：
+agent 刚打完一枪读账看不到自己那枪＝「调用没留账」的假信号（describeTool 的 recent 同病）。
+
+**修（已实装并验证）**：`apiAudit.pendingAuditLines` 只读副本（⛔ 写口——read 工具带写副作用＝
+破幂等只读契约）＋ `readAuditDay` 合并今日缓冲行（缓冲行比档行新⇒追加尾部，total/lines 同口径；
+换日查询⛔ 混入——缓冲的去处是今日档，apiAudit 写端同一颗 `auditDay()`）。判据 E22（四支：缓冲行
+进「最近」尾部／flush 后⛔ 双算／换日⛔ 混入／档未开 exists:false 而缓冲有行形状自洽）——
+**反向自证**：摘合并 E22 当场红（total 2⫦4）。
+
+**时间敏感性的成对判据重校准（两枚）**：合并后「连读两次」之间第一枪自己的审计行也进第二枪的
+结果（桌面同步落盘旧来同形）——E15 帽格尾部最新行＝上一枪的缓冲行（total 250→251、尾部
+e15249 退居次尾）；extensionHost 日归一成对格剥「两枪间自产的 sys.readAudit 行」再比
+（stripSelf——判的是日归一，⛔ 把时间敏感判成归一破）。
+
+**缠（照实记，⛔ 替修⛔ 回滚）**：本修在 toolsDomain.ts 落地后，**前端线 RT-08⑤ 封签验证在途烧**
+把 `readAuditDay` 整颗接走（`readAuditDayVerified`＝先迁移封档再读＋integrity 段——**已把本合并
+嵌进他们的版本**：merged = [...f.served, ...pending]）。在途态 readAuditDayVerified 未导出＝
+sys.readAudit/describeTool 暂时 HANDLER_ERROR（他们烧完自复）。本批因此**只提交
+apiAudit.ts 副本口＋本台账**——接线与判据（E22/E15 重校准/extensionHost stripSelf）**在工作区
+待命**，随他们的落地一起生效（⛔ 把工作区回滚成 HEAD＝毁他们在途烧，⛔ 提交含半成品＝把
+HEAD 打红）。E22 的两枚 setTimeout(0) 稳定钉已就位（审计行是 void 异步落——await vvReady 后才
+push，flush 前给一拍⛔ 拿竞态当判据）。
+
