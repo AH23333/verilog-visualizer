@@ -148,6 +148,17 @@ pub fn capture_tree(root: &Path) -> Result<String, String> {
     Ok(tree)
 }
 
+/// 回滚确认卡的覆盖清单（本机信任域③，2026-11-08）：`git diff --name-only <现文树> <检查点影子>`——
+/// 从现文盖回检查点会动的**全量**档名（改/加/删同册，⛔ 目录折叠）。两棵树都在对象库里（影子链那套），
+/// 纯 tree 比对⛔ 碰索引/工作树；产源供全量（截断归显示层折展——RT-01/02 同一条纪律）。
+/// 现文树＝capture_tree 现捕（与批准后那颗保全同一捕法）；git 起不来/捕不出＝Err（调用方如实拒动，
+/// ⛔ 拿一张说不清盖什么的卡去问人）。
+pub fn rewind_touch_list(root: &Path, cp_sha: &str) -> Result<Vec<String>, String> {
+    let cur = capture_tree(root)?;
+    let out = git(root, &["diff", "--name-only", &cur, cp_sha], false)?;
+    Ok(out.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect())
+}
+
 /// `git add -A` 失败里有一种⛔ 是"打字错"，而是一种是**结构性拿不到**：这颗工程所在的目录被上层 git
 /// 仓库的 ignore 规则整颗挡住（R434 现读：本仓官方跑批把 TEMP 指到 `.tmpbuild`——正是这种现场，
 /// 而 git 交回的只有 advice 三行）。那句话对读者是坏的：他分不清"影子链没记上"与"回退全没了"。
@@ -386,6 +397,36 @@ mod tests {
     }
 
     // ── 真 git 格（git 缺席＝跳过，⛔ 装绿） ─────────────────────────────────
+
+    /// 覆盖清单（本机信任域③）：现文↔影子的差册＝改/加/删全量档名一颗不多一颗不少（git 字典序）；
+    /// 零差＝空册（卡上「0 颗会变」是真话，⛔ 编「无改动」）；.vv 内部档永不进册（影子面口径）。
+    /// 反向自证：diff 两参颠倒（旧→新）册子照样长这样——真反证在「摘 capture_tree 现捕、拿
+    /// 名册里旧影子顶替现文」：现场改动进不了册＝本格红。
+    #[test]
+    fn rewind_touch_list_names_exactly_the_delta() {
+        if !have_git() { eprintln!("git 不在 PATH，跳过真 git 格"); return; }
+        let root = tmp("touchlist");
+        git_ok(&root, &["init", "-q"]);
+        git_ok(&root, &["config", "user.email", "vv@test"]);
+        git_ok(&root, &["config", "user.name", "vv"]);
+        fs::write(root.join("a.v"), "A1").unwrap();
+        fs::write(root.join("gone.v"), "G1").unwrap();
+        git_ok(&root, &["add", "."]);
+        git_ok(&root, &["commit", "-q", "-m", "init"]);
+        let sha = shadow_commit(&root, "cp1").expect("影子 commit");
+        // 影子之后：改 a.v、删 gone.v、新 b.v、.vv 内部档不进册
+        fs::write(root.join("a.v"), "A2").unwrap();
+        fs::remove_file(root.join("gone.v")).unwrap();
+        fs::write(root.join("b.v"), "B1").unwrap();
+        fs::write(root.join(".vv/internal.txt"), "x").unwrap();   // .vv 已在（影子 commit 建过）；内部档永不进册
+        let got = rewind_touch_list(&root, &sha).expect("差册要算得出");
+        assert_eq!(got, vec!["a.v".to_string(), "b.v".to_string(), "gone.v".to_string()], "改/加/删全量同册: {got:?}");
+        // 零差＝空册（现文树＝刚落的那颗影子）
+        let sha2 = shadow_commit(&root, "cp2").expect("第二颗影子");
+        let none = rewind_touch_list(&root, &sha2).expect("零差册要算得出");
+        assert!(none.is_empty(), "现文＝影子 ⇒ 空册: {none:?}");
+        let _ = fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn shadow_commit_and_restore_roundtrip() {

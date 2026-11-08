@@ -596,6 +596,35 @@ pub fn agent_oc_checkpoints(root: Option<String>) -> Vec<CheckpointView> {
         .collect()
 }
 
+/// 回滚确认卡闸（本机信任域③，2026-11-08 指挥派单）：`agent_oc_rewind` 挂在 invoke 面上——页内
+/// 任意 JS 能直调它全量盖工作树 ⇒ 动代码面之前必须过人这关。卡面事实＝现文↔检查点影子的全量
+/// 差册（会动哪几颗档）＋回滚前自动保全承诺（保全落不成＝本枪拒动＝卡上那句永远真）。
+/// 清单算不出＝如实拒动（⛔ 拿说不清盖什么的卡问人）；人拒/超时＝一颗档没动。两结论都落账。
+/// `ask`＝生产（approval::request 的 emit 闭包）／测试（预置答案）的可测缝。
+/// ⚠ facts.kind="rewind" 的**卡面句子上屏归前端线**（approvalClient.factsOf 卫兵臂＋renderApprovalFacts
+/// 渲染臂＋两壳字典——移交在案；未接线前卡面落 `none` 空白支但闸本身已 fail-closed 在位）。
+fn rewind_gate(root: &Path, id: u64, mode: &str, prompt: &str, cp_sha: &str, ask: &dyn Fn(&serde_json::Value) -> bool) -> Result<(), String> {
+    let files = crate::agent_checkpoint::rewind_touch_list(root, cp_sha)
+        .map_err(|e| format!("回滚确认卡的覆盖清单算不出来，本枪没动：{e}"))?;
+    let n = files.len();
+    let facts = serde_json::json!({
+        "kind": "rewind", "mode": mode, "checkpointId": id, "prompt": prompt,
+        "files": files, "fileCount": n,
+        "preRewindSnapshot": true,   // 回滚前现文必落自动保全（下方 shadow_commit 拒动支＝这句的兑现保证）
+    });
+    let t0 = std::time::Instant::now();
+    let approved = ask(&facts);
+    crate::audit::log(root, "agent.ocRewind", if approved { "approved" } else { "denied" },
+        t0.elapsed().as_millis(), &crate::audit::trace_id(),
+        &serde_json::json!({ "mode": mode, "checkpointId": id, "fileCount": n }),
+        Some(if approved { "回滚确认卡：人点头" } else { "回滚确认卡：人拒/超时——一颗档没动" }),
+        "desktop", "ui");
+    if !approved {
+        return Err(format!("回滚没获点头（第 {id} 号检查点／{mode} 档）——一颗档没动（人拒了或 9 分钟没答）"));
+    }
+    Ok(())
+}
+
 /// tauri command：三档回滚。`mode` ∈ session（仅会话）／code（仅代码）／both（两者）。
 ///  · 仅代码＝同步恢复（工作树盖回检查点影子），结果随 rewound 事件上屏＋返回值报数；
 ///  · 仅会话／两者＝先挂账（PENDING_RESTORE）再发 revert——恢复必须排在 revert **之后**
@@ -652,6 +681,13 @@ pub fn agent_oc_rewind(app: AppHandle, root: Option<String>, id: u64, mode: Stri
             "第 {id} 号检查点没有代码影子（{}）——代码回滚不可用；会话档不受影响",
             cp.why.clone().unwrap_or_else(|| "原因没记下".to_string())
         ));
+    }
+    // 回滚确认卡（本机信任域③）：动代码面之前先过人——页内 JS 直调这颗命令就能全量盖工作树的
+    // 洞在此焊死。仅会话档不碰工作树＝免卡。⚠ 先批后动：这行与下面 shadow_commit 的先后是安全
+    // 语义（源码钉在案）；清单算不出/人没点头＝一颗档没动。
+    if needs_code {
+        rewind_gate(&root, id, &mode, &cp.prompt, cp.sha.as_deref().unwrap_or_default(),
+            &|f| crate::approval::request(&app, "agent.ocRewind", f))?;
     }
     // 「回滚本身可再回滚」：动代码面之前，先把**现文**保全成一颗影子 commit 并记进名册
     // （user_ordinal=0＝纯代码保全哨兵——不代表任何消息前态，会话档对它恒停用）。
@@ -718,6 +754,68 @@ pub fn agent_oc_rewind(app: AppHandle, root: Option<String>, id: u64, mode: Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 源码钉（本机信任域③）：命令体里 rewind_gate 必须先于 shadow_commit——先批后动。
+    /// 闸被整颗摘掉／挪到保全之后（人还没点头影子先落）＝本钉当场红。
+    #[test]
+    fn rewind_command_gates_before_snapshotting() {
+        let src = include_str!("agent_oc.rs");
+        let body = src.split("pub fn agent_oc_rewind").nth(1).expect("rewind 命令没了");
+        let body = body.split("mod tests").next().unwrap();
+        let gate = body.find("rewind_gate(&root").expect("回滚确认卡闸被摘——页内 JS 又能无声盖工作树");
+        let snap = body.find("crate::agent_checkpoint::shadow_commit(").expect("回滚前保全调用没了");
+        assert!(gate < snap, "先批后动：卡闸必须压在保全之前（挪后＝人未点头先动影）");
+    }
+
+    /// 卡闸行为格（真 git 夹具）：deny 桩＝Err 如实「没动」＋账上 denied；allow 桩＝放行＋账上
+    /// approved；卡面事实全量形（kind/mode/checkpointId/files/fileCount/preRewindSnapshot 一颗不少）。
+    /// 反向自证：闸里摘掉 `if !approved` 拒单支＝deny 桩照过＝本格红。
+    #[test]
+    fn rewind_gate_blocks_unapproved_and_books_both_verdicts() {
+        let have_git = std::process::Command::new("git").arg("--version").output().map(|o| o.status.success()).unwrap_or(false);
+        if !have_git { eprintln!("git 不在 PATH，跳过真 git 格"); return; }
+        let root = std::env::temp_dir().join(format!("vv-rewgate-{}-{}", std::process::id(), crate::audit::trace_id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let git = |args: &[&str]| {
+            let o = std::process::Command::new("git").current_dir(&root).args(args).output().unwrap();
+            assert!(o.status.success(), "git {:?} 失败", args);
+        };
+        git(&["init", "-q"]); git(&["config", "user.email", "vv@test"]); git(&["config", "user.name", "vv"]);
+        std::fs::write(root.join("a.v"), "A1").unwrap();
+        git(&["add", "."]); git(&["commit", "-q", "-m", "init"]);
+        let sha = crate::agent_checkpoint::shadow_commit(&root, "cp1").expect("影子 commit");
+        std::fs::write(root.join("a.v"), "A2").unwrap();   // 影子后改一颗＝差册 [a.v]
+
+        // deny：闸拒＝Err 说人话；事实照录供验
+        let seen = std::cell::RefCell::new(serde_json::Value::Null);
+        let err = rewind_gate(&root, 7, "code", "改回初版", &sha, &|f| { *seen.borrow_mut() = f.clone(); false }).unwrap_err();
+        assert!(err.contains("没获点头") && err.contains("没动"), "拒单说人话: {err}");
+        let f = seen.borrow();
+        assert_eq!(f["kind"], serde_json::json!("rewind"));
+        assert_eq!(f["checkpointId"], serde_json::json!(7));
+        assert_eq!(f["mode"], serde_json::json!("code"));
+        assert_eq!(f["prompt"], serde_json::json!("改回初版"));
+        assert_eq!(f["files"], serde_json::json!(["a.v"]), "覆盖清单＝真差册: {}", f["files"]);
+        assert_eq!(f["fileCount"], serde_json::json!(1));
+        assert_eq!(f["preRewindSnapshot"], serde_json::json!(true));
+        drop(f);
+        // allow：放行
+        rewind_gate(&root, 7, "code", "改回初版", &sha, &|_| true).expect("点头放行");
+        // 账：denied→approved 两行都在当日档（账档只认 trace-*.jsonl——append.lock 是常驻锁档）
+        let dir = root.join(".vv").join("audit");
+        let day_file = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).map(|e| e.path())
+            .filter(|p| { let n = p.file_name().unwrap().to_string_lossy().to_string(); n.starts_with("trace-") && n.ends_with(".jsonl") })
+            .collect::<Vec<_>>();
+        assert_eq!(day_file.len(), 1, "当日账档一颗: {day_file:?}");
+        let text = std::fs::read_to_string(&day_file[0]).unwrap();
+        let verdicts: Vec<String> = text.lines().filter(|l| !l.trim().is_empty())
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .filter(|v| v["tool"] == serde_json::json!("agent.ocRewind"))
+            .map(|v| v["verdict"].as_str().unwrap_or("").to_string()).collect();
+        assert_eq!(verdicts, vec!["denied".to_string(), "approved".to_string()], "两结论都落账: {verdicts:?}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     /// sidecar 脚本解析两支路：resource 在场用它，缺席退仓内 manifest_dir 相对位。
     #[test]

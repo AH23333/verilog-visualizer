@@ -50,7 +50,14 @@ export type ApprovalFacts =
   | { kind: 'userToolUninstall'; name: string; version: string; sha256Head12: string }
   /** RT-01/02（红队套件 2026-11-08）：产源供**全量** command——截断只许留在显示层（折展那颗兜 320）；
    *  旧形截 160 字＝无害前缀垫满前 160、恶意尾巴垫出视窗外（穿透实证，红队卷宗 A1）。 */
-  | { kind: 'exec'; command: string };
+  | { kind: 'exec'; command: string }
+  /** 本机信任域③（2026-11-08）：桌面 `agent_oc_rewind` 的回滚确认卡事实形——Rust 侧
+   *  `agent_oc.rs::rewind_gate` 现已在供（files＝现文↔检查点影子的全量差册；preRewindSnapshot＝
+   *  回滚前自动保全承诺，保全落不成＝宿主拒动＝这句永远真）。
+   *  ⚠ 这是**桌面自有命令**的事实形（非 MCP 工具）——⛔ 进 APPROVAL_FACT_TOOLS 名册与成对夹具；
+   *  卡面句子（renderApprovalFacts 的 'rewind' 臂＋approvalClient.factsOf 卫兵臂＋两壳字典键）
+   *  归**前端线**同批——字典闸扫 shared 的 t() 字面量，渲染臂单边落＝双字典闸当场红，故本侧先落类型合同。 */
+  | { kind: 'rewind'; mode: string; checkpointId: number; prompt: string; files: string[]; fileCount: number; preRewindSnapshot: boolean };
 
 function str(v: unknown): string {
   return typeof v === 'string' ? v : '';
