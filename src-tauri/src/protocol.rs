@@ -2212,7 +2212,9 @@ pub(crate) fn log_bindings_diff(root: &Path, tool: &str, who: (&str, &str), diff
 /// （sandboxFiles.ts:160）：直写某目录层 `.verilogviz.json` 的一条绑定——**part 空值＝删该键**（拆表语义），
 /// 非空＝值按层目录相对化落盘（`normalize_part_name`→`layer_value` 同一对主人）；表缺席＝建一张
 /// （扩展壳 writeMeta 无条件落——删一颗不在场的键也建空表，镜像照收，⛔ 自作聪明省掉那次写）。
-/// 桌面收紧一处在册：dir 踩跳目录集当场拒（⛔ 往依赖目录里造配置档；扩展壳没拦＝它侧松弛）。
+/// 桌面包揽一处：dir 踩跳目录集当场拒（⛔ 往依赖目录里造配置档）。2026-11-08 起两壳同闸——
+/// 扩展线同批收口 bindings 族（五颗 BAD_ARGS＋set dir 双闸＋get 按 R192 退根折），旧注那句
+/// 「扩展壳没拦＝它侧松弛」随之退役（⛔ 留一句过时话骗后来人）。
 /// R306 分流同形：本体 root＋push＋who（who＝（subject, channel）进 diff 明细行——裁断 2026-11-08）。
 pub(crate) fn bindings_set_at(root: &Path, push: &dyn Fn(&str), args: Value, who: (&str, &str)) -> Result<Value, String> {
     let dir = match args.get("dir").and_then(|v| v.as_str()).unwrap_or("") {
