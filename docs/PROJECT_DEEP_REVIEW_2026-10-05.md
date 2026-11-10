@@ -2269,3 +2269,36 @@ H1a｜H1b｜H1c（待产品裁决）｜H2｜H3｜M1｜M2｜M3｜N1｜N2（悬案
 施工顺序建议修订：第一刀＝H3+H2（纯判据层，零并发风险）；第二刀＝N1（watcher 拍内分诊一小块+行为格）；第三刀＝H1a+H1b（锁罩临界区，最重）；C1 与 M1 可并一小批（都只动 fixtures+写面告警）；H1c/N2 各需一次裁决问句，不擅自动工。
 
 *取证口径：本卷行号出自 2026-11-10 深夜亲手 read/git grep 段（extension.ts:409、main.rs:358-368/447/449-480、autoRecompile.ts:9、SandboxCanvas.tsx:106/167、protocol.rs L6298-6310/L5936/L668-681、src/doc undo 与 fsChanged 双零命中）。全程只读，码未动。*
+
+# 卷七十四 · agent 面深剖·修复交接卷（2026-11-10 深夜·换战场，行号全部本轮亲手 read/git grep）
+
+> 对象＝agent 地基线六族：`agent.rs`(1110)/`agent_oc.rs`(941)/`gates.rs`(1557)/`approval.rs`/`audit.rs`(1335)/`user_tools.rs`(707)/`agent_checkpoint.rs`/`process.rs`/`term.rs`(888)。mcpserver.rs 在途床⛔ 动，只读注释面。总评：**这面基建成熟度高于绑定面**——问题集中在"同仓两种口径"与"锁协议单边"，健康面反而是大头（别过修清单最长的一卷）。
+
+## AG-H1 · 快照索引裸 append——同仓自带锁范本而未用的自撞伤口
+- 证据对照：`audit.rs` L81-85 `audit_append_lock`＝OS 字节锁（Windows LockFileEx 独占段、持者死 OS 收尸⛔ 永逸悬锁），临界区罩「读尾签→签→写」，注释还把**为什么不锁日档本体**（share 旗语护账 vs 字节锁打架）与**锁档命名坑**（⛔ trace- 前缀⛔ .jsonl 尾——seal/verify 目录枚举只认 trace-*.jsonl）写成纪律；而 `snapshots.rs` L204-212 `append_index_line` 裸 `writeln`，失败降级 eprintln——**同一台机器，append-only 账两副口径**。加上 next_seq（L30-42）无独占创建（卷七十二 H1b），快照族桌面多实例/双壳同工程并发＝索引交错行+同 seq 槽互顶。
+- 修面：把 audit 的同款搬进 `.vv/snapshots`（独立 append.lock，命名避开索引/快照枚举词表）；next_seq 改 mkdir 撞车即 roll 循环（本仓 .git-broken-backup 验尸批与 audit 封档同款原子 mkdir 手法）；锁序先文档化（现有恒定序 TEST_COORD→reg，勿插队）。
+- 证人：并发双 `write_with_snapshot` 交回两个不同 Some(seq)＋索引两行齐全；与卷七十二 H1b 证人同格出。
+
+## AG-H2 · 审计账锁协议"单边"——在册残余应升级为工程项
+- 证据：`audit.rs` L79-80 自白："锁协议单边——扩展壳宿主续行不认这颗锁（两壳共认＝扩展线移交在案）"；L97-99 再白："经写位让续进活档的 unsigned 行仍混得进 legacy"。即**桌面多实例已焊死，两壳同工程那条线仍靠 OS share 旗语让位兜底**。残余后果自供＝丢锁丢那行账（note_lost）。
+- 为何这是工程项而非注释项：Node 侧无 flock 原生——两壳共认锁＝必须定一个**跨引擎 advisory 锁档协议**（exists+内容心跳+过期抢占的三角，或扩展壳经侧车代理写账）。范围不小，但威胁模型注释（L88-92）写得明白：同主体执行面前账只能"识别+抬门槛"——所以此项**优先级排 AG-H1 之后**，且动手前须先做方案册（两壳+锁协议+失效路径三张图）。
+
+## AG-M1 · 悬案：opencode 长驻 sidecar 的审批阻塞窗会不会串台
+- 证据形状：`mcpserver.rs:3741` `handle_line` 同步逐行，写面审批在行内 `request_blocking`（帽正本 `approval.rs` L31＝540s，与 agent 等待窗的大小关系有 `approval_window_precedes_the_agent_wait` 钉在册）；"每轮一进程"族（aider/claude）天然无此虞——但 `main.rs:6` 明写 opencode 后端是 **sidecar 长驻管理面**（专从 agent.rs 分出去）。长驻 ⇒ 若两会话（如 resume 双窗）共用同一条 handle_line 循环，一颗悬着的审批卡会把另一会话的写族工具**一并顶到 540s**。
+- 本轮读不出定论（连接模型在 mcpserver 在途床+agent_oc run 侧），登记为**待核悬案**：下一位先读 `agent_oc.rs` run/write_running 与会话注册表实况；若确认串台——修面＝per-connection 队列或审批行旁路（后者动协议慎）；若每连接独立循环＝写进注释结案，⛔ 留问号过夜。
+
+## AG-✅ 别过修清单 agent 面版（本轮逐项核实，这面比绑定面更需要克制）
+1. `sandbox_run`（user_tools L264-283）帽全挂：内存 64M/栈 1M/**中断器＝指令计数∨5s wall**（加载+调用同 ctx 同组帽——扩展壳"vm 只管求值一次"的坑在这台引擎构造性不存在，注释在册）＋输出 64KB＋host 对象不进沙箱。⛔ 加帽⛔ 换帽形。
+2. forbidden 扫描**三路全盖**：session 安装（L349）、工程安装（L375）、**盘上装载**（L437——篡改过的 tool.mjs 重载即拒）；版本撞先对盘实算 sha（L355）；selfTest 不过＝零残留（L359 在落盘前）。
+3. consent 余半**已闭环**：`agent.rs:541` 消费在场，四臂测试逐后端钉死（L997-1001：无档 aider 拒/面板选过直放/claude 默认有闸/mock 有闸）——此项⛔ 再列欠账。
+4. 帽的正本纪律：APPROVAL_TIMEOUT 单点（"改帽的人只会改一处"）＋窗大小关系有专属测试名在册。
+5. Job Object＝`process.rs` 一颗主人两家吃（agent_oc+term），Send/Sync 语义注释自证（读为零、写为 Drop 一次）；⛔ 抄第二份（头注点名＝漂移起手式）。
+6. checkpoint 影子 commit：全程 plumbing、HEAD/index 一毫米不碰、`.vv` 双道排除（pathspec+恢复过滤——单靠一边＝名册被 checkout 盖掉，注释在白）、非 git 工程诚实降级——设计完整度高，⛔ "顺手加固"。
+7. `doc_role_of` 类传参缓存纪律（本卷虽关绑定面，agent 面同族）：status 每读必进账＋⛔ spawn 探路（L365 打包壳弹控制台前科在册）——查值类 fn 别引副作用。
+
+## 销账总表（四卷合并）
+绑定面：H1a｜H1b｜H1c｜H2｜H3｜M1｜M2｜M3｜N1｜N2（悬案）｜C1。
+agent 面：AG-H1｜AG-H2（先方案册）｜AG-M1（先核实连接模型再裁）。
+施工顺序修订：~~H3+H2 第一刀~~ 维持；**AG-H1 可与 H1a+H1b 并成"快照/锁一族"同刀**（同一证人格、同一把范本，省一次全量批）；AG-M1 属查证半日工作量，适合作"下一个代理的上一个任务"；AG-H2 排最后（跨引擎锁协议要产品点头的份量大）。
+
+*取证口径：本卷行号出自 2026-11-10 深夜亲手 read/git grep 段（audit.rs L75-100/L81-85/L88-99、snapshots.rs L204-212/L30-42、user_tools.rs L264-283/L347-367/L437/L525-531、agent.rs L350-354/L541/L997-1001/L363-368、approval.rs L26-32、gates.rs L341-356、process.rs L1-14、agent_checkpoint.rs L3-14、mcpserver.rs 注释面 L65/1289/1385/3741）。只读取证，在途床零接触。*
