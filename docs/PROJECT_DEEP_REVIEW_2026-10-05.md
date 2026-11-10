@@ -2155,3 +2155,40 @@ fs.delete 留 HITL，其余无审批＝用户原话"全部放开"如实）；nls
 - 结构：前置三条（基座活＋工程开＋契约 mcp 开）/ 客户端配置（`node mcp-server.cjs --project`）/ 一键冒烟 /
   调用语义五条（ping 第一枪·⛔ 隐式上下文·hint 会说话·回包有帽·HITL ⛔ 轰炸）/ 审计排障 / 边界（单工程单管道·ACL 同用户）。
 - 名册⛔ 抄表（第二真源纪律）：指针 `sys.listTools` 现读＋API_REFERENCE。
+
+# 卷七十一 · 绑定系统深剖专题（2026-11-10 夜·只读取证，行号全部本轮亲手读段）
+
+> 对象＝`.verilogviz.json` 绑定表全域：判据层 `shared/bindingsLayer.ts`（178 行）、域谓词 `shared/verilogDomain.ts`、桌面 `protocol.rs` 绑定域（L2230-2400 写链/L5907-6010 素材化区）、mcp 线 `mcpserver.rs` L2318-2660、扩展壳 dispatch/sandboxFiles/customEditors 面、三把专用尺（bindingTableCaps 22・bindingTableWrite 21・bindingsLayer 9 命中）+ compileClosure 61 处消费。全程 ⛔ 改码。
+
+## 一、七层问题面（按风险×确定性排）
+
+### H1 · 层表写链零并发控制（RMWA 抢写窗）
+每次写表＝`read_table_for_write` → 内存改 → `write_json`（protocol.rs L2256-2271/L2333-2342），**无文件锁、无 compare-and-swap**。桌面 app/canvas/doc 三窗共进程、mcp/agent 线同吃 `put_bindings_in_dir`——两路并写同一层表时后写整段顶掉前写（读的是各自快照）。写侧补偿意识在场（copy_to_sandbox "删不成逐颗折回"L7215），但那是**单调用内**的回滚，跨调用抢写窗不在任何证人射程。判定：⚠️ **在册证据级缺口**——"锁无"字样在 review 卷六十八前后已被多次注意到，但无任何测试臂模拟两窗同写一张表。
+### H2 · `hits` 外参逐键无形状闸（键面注入维）
+agent 线 `compile_complete_bindings` 预喂 hits 三键直吃 `str_of`（mcpserver L2318-2325），`str_of` 对数字/对象给"字面文本去引号"（protocol.rs L890-895）——doc 走了 `api_rel` 消毒，**hits[].ctx/name 没有**。后果非文件读写逃逸（读侧 `resolveLayerValue` 的 pop 到根即收，落盘出不了工程根），而是可往表里种**怪名幽灵键**——编译闭包与资源管理器的表脸被污染，与 #201 docName 分岔同族但那是信封层、这逐键层。#201 closed 的是 docName/hits **类型**闸（customEditors 消毒支），逐键字符串形状闸⛔ 在册。待核一项：该工具在 gates 审批词表的档位（点头前是否有面拦）。
+### M1 · canonical 文面键序两壳漂移维（自白在册、⛔ 未钉）
+`meta_table_canonical_text`（L1090-1099）：桌面 serde BTreeMap＝字母序殿后，扩展壳＝插入序——注释自认"这维差碰不到——碰到那天再评"（L1088-1089）。本轮现读 `shared/bindingsFixtures.json`：write 段全部只有 bindings/circuits 段级内容，**没有任何一颗多顶层额外键的表夹具**碰这条——"再评"的触发条件其实已被夹具族自己满足了一半（只差带 custom 键的夹具）。用户手编表加键（$schema 之外）→ 两壳重排文面 → 快照/回退噪声。
+### M2 · `bindings_chain` 坏形状静默退根折（fail-noisy 非 fail-loud）
+doc 形状不合时桌面**退回工程根折叠 + 一行 stderr**（L2363-2371）——理由在册（交回 Map 给画布，改 Err 波及大），但用户视角＝"绑定莫名其妙少了几条"且屏幕零呈现；stderr 那行在打包态没人看。与 H1 同属"绑定解不到"归因难的两条根。
+### M3 · 空值语义双形（通道决定语义）
+同一个空串值：画布写入通道＝**忽略**（docLayerWrite L135-136，防止把"暂时解不出"写成"用户不要了"）；手编 JSON/读侧＝**点名取消远层那条**（layerFold L174）。两套都是对的设计，但语义主语是"通道"，用户与 agent 面对的是同一张表——认知门槛在册无文档脸（bindingsLayer 头注讲给了开发者，⛔ 给过表的使用者）。
+### L1 · 模型复杂度本价（裸键全局/双制式相对/三态 part）
+`宿主::实例` 前缀键与裸键共存（裸键＝整棵子树、两域同名可无声顶掉——bindingsLayer L105 自白）、表值按层相对⇄回包根相对（L14-15"混一次就得一张看起来对解不开的表"）、part 三态（缺/null/空串＝删）。R158/R167b 后规则已单主人化，**这是设计代价不是新缺陷**——但它是 H1/H2/M 系列全部能造成困惑的放大器。
+### L2 · 预算截断真支无壳侧证人（在册自供）
+`desktopReplyFaces.json:759` 自供：completeBindings 的 truncated 真截断支"两壳都不在单测"（300 颗假宿主预算耗尽）——审计格钉住语义、映射行代码钉，但端到端无 witness。已知界，非新伤。
+
+## 二、防线在册强度（本轮核过，给后来者省重扫）
+- 两壳同尺＝`shared/bindingsFixtures.json` 成对判据（vitest+cargo 各吃，改一边当场红，L2 头注）——R167b 的"两份规则"病已根治且不回退有结构保障。
+- 落盘原子性：`write_json`→`write_with_snapshot`（L1080），"写不成快照就⛔ 动用户那份"有证人（snapshots.rs L323-325）。
+- 改名/删除随迁＝"绑定不孤儿"族（relink 前缀键/roles 跟键/表合并+回滚补偿），protocol.rs L2171-2196 一带 + mcpserver L11650 起三格行为钉在场。
+- `.gate` 只读不写双壳同谓词（isDomainBridgePath/is_bridge_readable，tauriMirror L1012 对账）。
+- 失败回执三脸（#187/#188/#190 已 closed 有证：写下落、doc 通道红条、画布红条+真机活闸 r154-dochost-persist-gate [8]-[13]）。
+
+## 三、给整改批的最短刀路（仅建议，未动码）
+1. H1 起点便宜：`write_json` 族加一层**同层表写序列化**（进程内 mutex by 表路径即可挡住三窗共进程；跨进程面用存在性 CAS 或 .lock）。证人形态＝两臂并发 bindings.set 同键异值，末读盘必须落其一整行不混排。
+2. H2 最便宜补法＝hits 每键过一次 `doc` 同款 `api_rel`/长度闸（agent 通道是外部边界，bindingsLayer L108 早承认这一点，消毒却只做在 doc 与 file 两段）。
+3. M1：往 fixtures 加一颗"带 custom 顶层键"的 write 夹具即触到现维；文面对拍要两壳各产一次 diff 脸即可。
+4. M2：坏 doc 形状退根折时，除 stderr 外进 audit 一行（现成 log_ref）——把"少了几条绑定"变成可查账。
+5. 全部改动零契约变更面（词表/键形不动），可按刀1/刀2 同款小步+主尺纪律走。
+
+*取证口径：本卷每处行号出自 2026-11-10 深夜亲手 read/git grep 段，未引任何前卷数字；并行床文件（protocol.rs/mcpserver.rs 在途 diff）只读未动。*
