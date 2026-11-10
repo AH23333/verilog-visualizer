@@ -62,7 +62,8 @@ import { publishConfigProblems, clearConfigProblems, snapshotConfigProblems, sub
 import { panelRelPath } from '../../src/app/TabMenu';   // B5a：复制路径族的路径分流纯函数（真跑）
 import { formatWindowTitle } from '../../src/app/TitleBar';   // B5c：窗口标题拼形纯函数（真跑）
 import { buildThemeCss, monacoThemeData, THEME_TOKENS, LEGACY_ALIASES } from '../../src/app/themeTokens';   // 批次 A-1：token registry 契约真跑（纯函数——⛔ 依赖 DOM）
-import { rustProdDomain } from '../../shared/rustProd';   // R434／#206：生产域那颗主人（mcpserver／main 那种交错档⛔ 再读没正文）
+import { rustProdDomain } from '../../shared/rustProd';
+import { isDomainBridgePath } from '../../shared/verilogDomain';   // 解耦批：读分流域界主人谓词（真跑 + 壳侧⛔私有正则反钉）   // R434／#206：生产域那颗主人（mcpserver／main 那种交错档⛔ 再读没正文）
 
 const REPO = join(__dirname, '..', '..');
 const read = (p: string): string => {
@@ -338,7 +339,9 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     //  树那半已精准失效）。⛔ 回潮成「照念 boot 拍」。
     expect(shell, 'reloadCounts 臂在案（r369 [s1] 同源镜像——树外读数跟刷）').toContain('const reloadCounts = () => {');
     expect(shell.match(/onFsChanged=\{reloadCounts\}/g)?.length, 'onFsChanged 消费＝三节同接（u/src/doc）').toBe(3);
-    expect(ut5, '真落定才点（零成功＝⛔ 空刷状态栏）').toContain('if (dirs.size > 0) onFsChanged?.();');
+    // R436：M12 把「真落定」的判据从 `dirs.size > 0`（dirs 初始化含 target＝恒真）换成 landed 标志——
+    // 那颗标志的语义正本住 explorerTree「M12」格；这里只钉状态栏这条链仍被条件看守（⛔ 回潮成恒刷）。
+    expect(ut5, '真落定才点（零成功＝⛔ 空刷状态栏）').toMatch(/if \(landed\) \{\s*\n\s*onFsChanged\?\.\(\);/);
   });
 
   it('⑥ R362 新判：无双态路由・双主题档位・codicons・垫片原样・scrollable 退役', () => {
@@ -1462,10 +1465,12 @@ describe('R385／#202：⑰ 编辑器 tab 交互（中键关闭＋tab 右键菜�
     // 同以 group.panels 为界（buildBuiltInTabItem）——本刀语义与之同型。
     // B16：组界定/快照算子上提 closePanels.ts（TabMenu 与命令注册表同主人）——钉指向新主人
     const closePanelsL = read('src/app/closePanels.ts');
-    expect(closePanelsL, '关闭其他＝group 维度 filter（⛔ api.panels.filter 混杀别的 group）').toContain('active.group.panels.filter((p) => p !== active && !p.isPinned)');   // B22：滤 pinned
-    expect(closePanelsL, '全部关闭＝api.panels 快照滤 pinned').toContain('[...api.panels].filter((p) => !p.isPinned)');
+    expect(closePanelsL, '关闭其他＝group 维度 filter（⛔ api.panels.filter 混杀别的 group）').toContain('active.group.panels.filter((p) => p !== active)');
+    // hunt-标签页 T3：pinned 死过滤已摘（community dockview 8.8 的 setPinned＝module-gated no-op＝isPinned 恒 false）
+    // ——防回闸正本住 tests/unit/closePanels.test.ts T3；这里只钉「⛔ 卷回来」。
+    expect(closePanelsL, 'pinned 死过滤 ⛔ 回潮（恒真过滤＝死逻辑＋注释在承诺一个不存在的保护）').not.toContain('!p.isPinned');
     expect(tabMenuL, 'TabMenu 同主人（⛔ 第二份组界定）').toContain('closePanelsWithGuard(api, othersOfGroup(panel))');
-    expect(closePanelsL, '关闭右侧＝group 维度切片（B22：滤 pinned）').toContain('active.group.panels.slice(idx + 1).filter((p) => !p.isPinned)');
+    expect(closePanelsL, '关闭右侧＝group 维度切片（tab 序；pinned 死过滤同摘——见上）').toContain('active.group.panels.slice(idx + 1)');
     expect(closePanelsL, '全部关闭＝全窗所有 panel（api.panels 跨 group 含浮动组——内建 closeAll 只关本组，语义不符故自建）').toContain('[...api.panels]');
     expect(tabMenuL, '右侧无 tab＝项禁用不隐藏（VS Code/dockview 内建 closeRight 同款——菜单形状稳定）').toContain("disabled: right.length === 0");
     expect(tabMenuL, '快照纪律（right 来自算子快照——⛔ 活 getter 边遍历边关＝数组变形）').toContain('const right = rightOfGroup(panel);');
@@ -2458,5 +2463,22 @@ describe('UI 拉齐批 B78：model 台账（关 tab ⛔ 销 undo——干净关�
     const swapBlock = shell.slice(shell.indexOf('invalidateSymbolIndex();'), shell.indexOf('invalidateSymbolIndex();') + 900);
     expect(swapBlock, '换根清台账在场').toContain('for (const mm of m.editor.getModels()) mm.dispose();');
     expect(swapBlock, '走 loadMonaco 既载（⛔ 第二份装载）').toContain('void loadMonaco().then((m) => {');
+  });
+
+  // 解耦批：readDisk 域分流归位主人——真值表（主人谓词）+ 壳侧私有正则清零反钉
+  it('domain-bridge 域界：主人谓词真值表 + 壳里 ⛔ 不带私有正则（四份散抄收编）', () => {
+    expect(isDomainBridgePath('top.v'), '.v 编译域').toBe(true);
+    expect(isDomainBridgePath('ctrl.sv'), '.sv 编译域').toBe(true);
+    expect(isDomainBridgePath('defs.vh'), '.vh 编译域').toBe(true);
+    expect(isDomainBridgePath('circuit.djs'), '.djs 沙盒域').toBe(true);
+    expect(isDomainBridgePath('part.gate'), '.gate 旧版部件（只读域，读腿仍走私域真源）').toBe(true);
+    expect(isDomainBridgePath('D:\\proj\\win\\adder.v'), 'Windows 反斜杠口径同判（norm 正斜杠归一）').toBe(true);
+    expect(isDomainBridgePath('Cargo.toml'), '域外文本不抢道').toBe(false);
+    expect(isDomainBridgePath('notes.md'), '域外 md 走 readAnyText').toBe(false);
+    expect(isDomainBridgePath('a.b.js'), '复合尾段不误判域').toBe(false);
+    // 反钉：壳源码里那颗私有 `/\.(djs|gate)$/i` 必须清零（出现即收编失效/复发）
+    expect(/djs\|gate/.test(shell), '壳内 ⛔ 私有分流正则（收编进 isDomainBridgePath）').toBe(false);
+    // 正钉：分流腿现状=问主人一句
+    expect(shell.includes('const domainFile = isDomainBridgePath(path)'), 'readDisk 走主人').toBe(true);
   });
 });

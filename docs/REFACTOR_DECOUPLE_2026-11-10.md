@@ -1,0 +1,30 @@
+# 解耦与架构梳理专项批（2026-11-10 起，滚动追加）
+
+> 缘起：用户令「开刀，删除非必要文件/日志/垃圾文件，本批专注解耦和架构梳理重构」。
+> 纪律：只动现读确认 clean 的床（并行方在途 68 件零沾染）；每刀带正反钉；动账前先读卷号防撞。
+
+## 刀 0 · 仓库卫生（判卷全实测）
+
+| 动作 | 依据 |
+|---|---|
+| 删 `vitest_run.log` / `warm-vite.log` | 0KB 遗壳，实测当日零写入 |
+| 删 `.npm-local-cache`（152.8MB） | 与 `.npm-cache` 顶层同名、抽样 6/6 哈希全等＝确定性重复镜像；`.npmrc` 不存在、tracked 文件零引用（仅 .gitignore 两条忽略声明）——留 `.npm-cache` 一份 |
+| `.git-broken-backup` 34 件解除跟踪 | 前刀 5e4a225（灾备遗物移出 `_vv-archive` 归档 + message 证物抢救进 vrp-analysis §五） |
+| **不动**：`.tmpbuild`（50MB，今晨 03:50 并行线还在写）/ `.vv`（工具台账区）/ `test_files`（回归样本资产，tracked 25）/ `.npm-cache`（保留的一份） | 现场占用与资产证据在案 |
+
+## 刀 1 · readDisk 域分流收编进主人（shared/verilogDomain → 壳）
+
+- **病**：`src/app/IdeShell.tsx` readDisk（初读/保存对账/watch 三腿共用的分流判据）里住着私有正则 `/\.(djs|gate)$/i`——域界主人 `shared/verilogDomain.ts` 头注自白"历史上分三处各写一遍，加一颗扩展名要改三遍"病的**第四份散抄**（且 `.gate` 语义只在主人家有案：R37 起只读部件档，⛔ 判废但谓词仍认）。
+- **刀**：主人加 `isDomainBridgePath()`（编译域 ∪ 沙盒域 ∪ 旧版 `.gate`＝isBindablePath ∪ LEGACY 一条并集；与 isBindingTargetValue 同集不同义，注释写明两颗各答什么）；壳侧分流行改问主人一句；import 保持并集（isVerilogPath 在 371/2756 另有两处消费——差点摘错，实测拦下）。
+- **钉**（tests/unit/ideShell.test.ts 追加 116 号）：主人谓词九径真值表（含 Windows 反斜杠口径——首稿此钉写成 `expect(f(x)).toBe(f(x))` 恒言自证，当场识破改真期望）+ 壳源码 `djs|gate` 私有正则清零反钉 + `domainFile = isDomainBridgePath(path)` 现状正钉。
+- **闸**：ideShell 116/116 → 域相关三镜像尺（vscodeShell/tauriMirror/projectScan）83/83 → **tsc --noEmit=0** → **全量 vitest 204 文件 2190/2190 exit 0**。
+
+## 在途观察与下一刀清单（只登记不擅动）
+
+1. **protocol.rs（11840 行）/ mcpserver.rs（5013 行）＝两大巨石，但并行线床上有在途 diff（41+/78+）**——拆分刀等其落账；届时按 vvh 方法域（非 vrp 文档的 compile/render/files 粗切）出拆法。Rust 侧 `readSource` 域分流与本轮 TS 主人同一域界，**两壳不对称在册**（Rust 未动）——protocol.rs 落刀时一并收编。
+2. IdeShell.tsx 2916 行：断层扫描判定其 B 系列已把判据抽干净（36+ 纯模块引用全在案），剩余体是 dockview/Monaco 接线主体——**不属腐化，不强拆**；后续只随功能演进顺手再抽（发现私有判据即收编，如本刀）。
+3. dispatch.ts（925 行，扩展壳）与 protocol.rs 同构镜像对——拆 Rust 巨石时同尺对表（tauriMirror 尺是现成闸）。
+4. 域界主人现有消费：isVerilogPath/isSandboxPath/isBindablePath/isBindingTargetValue/isDomainBridgePath（新）——若后续出现"读域 vs 写域 vs 绑定域"三义混淆苗头，考虑给谓词改名分家（现注释已划界）。
+
+---
+*追加制：每刀一节，判卷数据只出自当回合亲手执行。*

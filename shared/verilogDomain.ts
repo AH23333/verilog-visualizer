@@ -58,6 +58,17 @@ export function isSandboxPath(fsPath: string): boolean {
  */
 export function isBindablePath(fsPath: string): boolean { return isVerilogPath(fsPath) || isSandboxPath(fsPath); }
 
+/**
+ * 宿主桥"单文件读腿"的分流域（bridgeReadSource 侧）＝编译域 ∪ 沙盒域 ∪ 旧版 `.gate`。
+ * 解耦批：这里曾住过 IdeShell.readDisk 的一句私有 `/\.(djs|gate)$/i` 正则——域界的第四份
+ * 散抄（本文件头注自白的"分三处各写一遍"病同款）；收编归位后壳只问主人。
+ * 与 isBindingTargetValue 同集不同义：那颗答"能不能承载绑定"，这颗答"读走私域真源还是
+ * 任意文本通道"——写侧配套＝isBindablePath（`.gate` 只读不写，R37 案在册）。
+ */
+export function isDomainBridgePath(fsPath: string): boolean {
+  return isBindablePath(fsPath) || extOf(norm(fsPath)) === LEGACY_PART_EXT;
+}
+
 /** 合法的**绑定目标值**：可绑定文件 ∪ 旧版 `.gate` 部件档 */
 export function isBindingTargetValue(value: string): boolean {
   return isBindablePath(value) || extOf(norm(value)) === LEGACY_PART_EXT;

@@ -9,7 +9,7 @@ import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import CanvasApp from '../canvas/CanvasApp';
 import CommandPalette, { type PaletteItem, type PaletteMode } from './CommandPalette';
 import { requestCanvasCmd, type CanvasCmd } from './ideBus';   // R401／I4   // R381：命令面板＋文件快开（cmdk）
-import { isVerilogPath } from '../../shared/verilogDomain';   // R388：读分流域界主人（shared 唯一一份）
+import { isVerilogPath, isDomainBridgePath } from '../../shared/verilogDomain';   // R388：读分流域界主人（shared 唯一一份）；解耦批：壳侧私有正则收编进主人
 // 批次②：quick-open 文件域大脑（走树预算帽/MRU/rank 纯逻辑住 quickOpen.ts，本壳只接线）。
 import {
   walkQuickOpenFiles, parseMru, touchMruList, mruWeight,
@@ -574,7 +574,7 @@ function SourcePanel(props: IDockviewPanelProps) {
   // 统一文件栏的**域外文本**（.json/Cargo.toml/md…）走 readAnyText（R388 任意文本读——写侧
   // writeTextFile R386 已放宽任意扩展名＝读写成对）。二进制/超帽＝宿主拒单原样上屏（诚实脸）。
   const readDisk = useCallback(async (): Promise<string> => {
-    const domainFile = isVerilogPath(path) || /\.(djs|gate)$/i.test(path);
+    const domainFile = isDomainBridgePath(path);   // 域界问主人（⛔ 壳里再留私有正则——四份散抄收编）
     const r = domainFile ? await bridgeReadSource(path) : await bridgeReadAnyText(path);
     return r.content;
   }, [path]);
