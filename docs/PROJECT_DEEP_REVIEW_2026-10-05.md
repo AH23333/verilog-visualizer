@@ -2239,3 +2239,33 @@ doc 形状不合时桌面**退回工程根折叠 + 一行 stderr**（L2363-2371�
 H3+H2 同刀（一把形状函数两壳同闸，波及面小、fixtures 即证人）→ H1a+H1b 同刀（一把表粒度锁罩 RMWA+seq 临界区）→ H1c 先要产品裁决再动工 → M 系列各自小刀。每刀依本仓刀1/刀2 纪律：主尺全绿 + 正反钉 + tauriMirror 对账 + 落账不借刀改题。
 
 *取证口径：卷七十二行号出自 2026-11-10 深夜亲手 read/git grep；本卷与卷七十一同批为"绑定系统专题"，整改完成后两卷按条销账时须引实测读数回写，不得仅打勾。*
+
+# 卷七十三 · 绑定系统第三掘：监听腿不对称与大小写半盲（2026-11-10 深夜·续卷七十二，仍为修复交接面）
+
+> 本卷全部行号本轮亲手读段所得。新编号 N 系列（监听/体感面）＋C 系列（字符口径面），与卷七十一/七十二的 H/M 并列入销账清单。
+
+## N1 · 手编绑定表的"即时生效"桌面侧只剩半条腿（两壳语义不齐）
+- 证据链：扩展壳有专腿——`extension.ts:409` 把 `**/.verilogviz.json` 显式加进 watch glob（R144 语义"手编绑定表⇔画布即时生效"，`compilePanel.ts:208` 在册）；桌面侧 watch＝notify 递归全工程（`main.rs:447`）+ 降噪名册（L366：仅 .vv/.git/node_modules/dist/target）——表改动**会**触发 fsChanged 通用窗，但该拍**不带路径**（`autoRecompile.ts:9` 注释自白"fsChanged 推送不带路径"），消费端无从知道"是表变了"。
+- 落点分岔：沙盒画布有 fsChanged→指纹闸→自动重编译（CanvasApp L163/autoRecompile，编译读盘无缓存＝**编译面其实吃得到手编表**）；**doc 窗口的折叠视图（initialBindings）只在 init/bindingsChanged/写全回执三处刷**（SandboxCanvas L106/L167，`src/doc` 内 fsChanged 零订阅——本轮 git grep 实测）。⇒ 桌面用户手编 `.verilogviz.json` 保存：编译会跟上，**文档画布屏上绑定脸不跟上**，直到下一次宿主写或重开档——同动作两壳两种体感，正是"同一动作三种答案"病历本（verilogDomain L57 病系）的新个体。
+- 修面（小刀）：watcher 线程（main.rs L449-480 环）对 event.paths 补一次"表名识别"：命中 `.verilogviz.json` ⇒ 单独 push `bindingsChanged`（宿主现成语义，doc 窗订阅链现成）；通用 fsChanged 窗行为不动。⚠ 别改成"通用拍带全路径"——那是协议扩面，牵连所有订阅者。
+- 证人：桌面行为格＝写表臂之外（模拟外部进程落文件）改表 ⇒ 收到一发 bindingsChanged；扩展壳侧已有等价腿，tauriMirror 静态钉对表"专腿存在性"。
+
+## N2 · doc 窗绑定写盘的撤销面——现读未证，登记悬案（⛔ 当作已修）
+- 实况：`src/doc` 内 "undo" 零命中（本轮实测）；绑定写表是即时落盘（docLayerWrite→RPC），而画布格件历史的宿主＝SandboxCanvas 内部机制——**一次绑定的"撤销"会不会连带回表，本轮未能从盘上读出定论**。
+- 给下一位：先查 SandboxCanvas 历史栈登记面（edit history 的边界是否含 bindings.set 通道回执），再裁决"撤销仅回画布不回表"是否是产品意愿。**若确认不回＝至少在 UI 回执句里说清"表已落盘，撤销只回画面"**（现回执无此话，本轮读 DocApp handleBind 分支未见相关文案）。此项查清前销账清单标注"悬案"，不得静默关闭。
+
+## C1 · 大小写口径"半盲"：文件闸不区分、表键区分（Windows 同文件双键窗）
+- 证据链：桌面 canonical 校验用 $eq_ignore_ascii_case$（protocol.rs L6298-6310，路径域界不区分大小写——Windows 口径正确）；但表内一切比较——`roster.contains(&format!("{dir}/{n}.djs"))` L5936-5939、`docLayerWrite` 的 `host !== docRel` 逐字节、`splitBindingKey` 裸串——**全区分**。
+- 后果形（Windows 同一文件）：`parts/A.djs` 与 `parts/a.djs` 两个键都过得了文件闸（指同一真档）、在表里却是两条独立条目：链折叠时后者顶前者、L4 轨迹各说各话。非漏洞级＝**歧义窗**，触发靠手编表或大小写漂移的跨平台同步盘（git 不跟踪大小写改名、网盘同步造双形是现实来源）。
+- 修面（保守档，⛔ 动协议）：写面加"同层表内大小写撞键告警"（写入前扫旧键 `eq_ignore_ascii_case` 命中不同原文 ⇒ diff 账+audit warn 一行；两壳同一把尺放 bindingsLayer 导出纯函数）；**不**做键值自动折叠大小写——Linux 上那会毁真双档。读侧行为不动。
+- 证人：bindingsFixtures 加一颗"同层 A.djs/a.djs 双键写入 ⇒ 第二颗带告警、表不坏"案，两壳对吃。
+
+## 补记：本卷核实过的"无恙"两项（加进卷七十二别过修清单续编号）
+6. 桌面 watch 对表文件的覆盖本身在场（递归全工程+降噪不含表＝事件到得了壳侧线程 L456）——缺的只是拍内分诊（N1 的修法即补这颗），⛔ 另起第二套 watcher。
+7. `doc_role_of` 的传参缓存（L668-681，cache 由调用方按次给 HashMap）＝无跨调用陈旧风险——打分管每调用自新；降级策略（坏表→"全是部件"）注释自白且与写侧拒单分工明确（L675-677"降级比拒单便宜：本颗只喂打分管"）。此项与卷七十二第 2 条（写侧同尺拒）是一对，各自健康。
+
+## 销账总表（三卷合并，供修复代理逐项认领）
+H1a｜H1b｜H1c（待产品裁决）｜H2｜H3｜M1｜M2｜M3｜N1｜N2（悬案先查后裁）｜C1。
+施工顺序建议修订：第一刀＝H3+H2（纯判据层，零并发风险）；第二刀＝N1（watcher 拍内分诊一小块+行为格）；第三刀＝H1a+H1b（锁罩临界区，最重）；C1 与 M1 可并一小批（都只动 fixtures+写面告警）；H1c/N2 各需一次裁决问句，不擅自动工。
+
+*取证口径：本卷行号出自 2026-11-10 深夜亲手 read/git grep 段（extension.ts:409、main.rs:358-368/447/449-480、autoRecompile.ts:9、SandboxCanvas.tsx:106/167、protocol.rs L6298-6310/L5936/L668-681、src/doc undo 与 fsChanged 双零命中）。全程只读，码未动。*
