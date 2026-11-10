@@ -14,10 +14,12 @@ import { installThemeTokens } from './themeTokens';
 import { installExternalDropGuard } from './dragOpen';
 import '../index.css';
 import './ide.css';
-import '../lib/host/desktop';   // R401／I3：宿主窗(app.html)挂回 vvh_request 应答环——R367 删了入口后 status 无人接（I3 根因）；审批浮卡/姿态角标随模块尾自装
+import '../lib/host/desktop';
+import { installHostDocks } from './hostDockBoot';   // R401／I3：宿主窗(app.html)挂回 vvh_request 应答环——R367 删了入口后 status 无人接（I3 根因）；审批浮卡/姿态角标随模块尾自装
 // 批次 A-1：主题令牌层装载——渲染前同步注入 <style id="vv-theme-tokens">（--vv-* 值表＋--ide-* 别名）；
 // app.html 先行脚本已按档位把 html 底色挂上，这里补全整套令牌（⛔ 白闪不变）。
 installThemeTokens();
+installHostDocks();   // 解耦刀2：dock/ingress 装配从桥层尾自启改 boot 显式接线（环收口）
 // 审查 C1：外部 OS 文件拖入的窗级兜底（dragDropEnabled:false ⇒ WebView2 缺省＝导航卸载整窗）——
 // 拦 dragover/drop＋一句告知；页内拖拽（types 无 Files）原样放行。实现与判据见 dragOpen.ts。
 installExternalDropGuard(window);

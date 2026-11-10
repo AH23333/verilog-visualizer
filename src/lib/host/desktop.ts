@@ -3,10 +3,7 @@
  * Home/DocApp ⛔ 自行拼字符串调这颗方法（调用面漂移＝桌面壳静默 404）。
  */
 import { rpc } from './vscodeHost';
-import { installApprovalDock, installOcApprovalDock } from './approvalClient';
-import { installStatusDock } from './statusDock';
-import { installNoticeIngress } from '../../app/notice';   // §2.3 第二梯队：工程外写成功的 toast 通道
-import { installIdeOpenIngress } from '../../app/ideOpenDock';   // §2.3 第二梯队 13/13：compileAndShow 的 ideOpen 推送→ideBus
+// 解耦刀2：五颗 dock/ingress 装配归位 src/app/hostDockBoot.ts（桥层反向 import 消费层＝depgraph 实测 2 环病根；「模块加载即装」纪律由 boot 聚合器承接，防漏装面改由三窗接线钉＋反钉看住）。
 
 /** R172：两颗列表都带"一共几颗/帽有没有咬下去"。⚠ 页面那句"共 {n} 份""只读出前 {m} 份"只许读这两颗键，
  *  ⛔ 由卡片数自己算（卡片数＝首页画得下几颗，与工程里有几颗是两件事）。 */
@@ -489,16 +486,4 @@ export async function desktopSetZoom(factor: number): Promise<boolean> {
   } catch { return false; }
 }
 
-// R163-C：桌面壳审批浮卡——**模块加载即装**（import 这颗桥的窗＝要用宿主 RPC 的窗，审批该看得见）。
-// ⛔ 让调用方各自记得 install：漏一处＝那条线上 agent 的写面永远等不到人（fail-closed 超时拒，安全但没人知道为什么）。
-installApprovalDock();
-// Agent 地基线（批①）：opencode 的 permission 问询同装——**同一张浮卡**（⛔ 第三套审批 UI），
-// 应答走 agent_oc_reply command（tauri command 面，与 RPC 名册分家＝desktopInvoke 立项规矩）。
-installOcApprovalDock();
-// R195：姿态角标同装（左下角一行小字——"我在哪颗壳、闸账在不在场"上屏，§4#15 收口）。
-installStatusDock();
-// §2.3 第二梯队（权限对齐批）：工程外写成功的非阻塞提示同装——与审批浮卡同一条「模块加载即装」纪律
-//（漏一处＝那条窗上工程外落笔只有账没有声，用户拍板⛔ 只写日志不提示）。
-installNoticeIngress();
-// §2.3 第二梯队 13/13：compile.compileAndShow 的 ideOpen 推送同装（桥臂 emit → 这里 → ideBus 换格）。
-installIdeOpenIngress();
+// 解耦刀2：此处原为五颗 dock/ingress「模块加载即装」（R163-C/R195/§2.3 纪律注随迁 src/app/hostDockBoot.ts）。

@@ -2481,4 +2481,21 @@ describe('UI 拉齐批 B78：model 台账（关 tab ⛔ 销 undo——干净关�
     // 正钉：分流腿现状=问主人一句
     expect(shell.includes('const domainFile = isDomainBridgePath(path)'), 'readDisk 走主人').toBe(true);
   });
+
+  // 解耦刀2：桥层⛔ 反向依赖消费层——四接线钉＋一反钉（depgraph 实测 2 环的病根手术收口）
+  it('boot 聚合器 hostDockBoot：桥层零反边・五颗全装・三窗全接线', () => {
+    const boot = read('src/app/hostDockBoot.ts');
+    const desk = stripComments(read('src/lib/host/desktop.ts'));
+    // 反钉：desktop 可执行码⛔ 再 import/即装任何消费层（环病根防回潮）
+    expect(desk.includes('installApprovalDock(') || desk.includes('installStatusDock(') || desk.includes('installNoticeIngress(') || desk.includes('installIdeOpenIngress(') || desk.includes(`from './approvalClient'`) || desk.includes(`from './statusDock'`) || desk.includes(`from '../../app/notice'`) || desk.includes(`from '../../app/ideOpenDock'`), 'desktop 反边 import/即装防回潮').toBe(false);
+    // 五颗全装（纪律随迁⛔ 丢颗）
+    for (const k of ['installApprovalDock();', 'installOcApprovalDock();', 'installStatusDock();', 'installNoticeIngress();', 'installIdeOpenIngress();']) {
+      expect(stripComments(boot), `hostDockBoot 装 ${k}`).toContain(k);
+    }
+    // 三窗 main 显式接线（import＋调用各一次，缺一窗＝那窗审批浮卡死）
+    for (const m of ['src/app/main.tsx', 'src/canvas/main.tsx', 'src/doc/main.tsx']) {
+      const src = stripComments(read(m));
+      expect(src.includes('hostDockBoot') && src.includes('installHostDocks()'), `${m} 接 boot 聚合器`).toBe(true);
+    }
+  });
 });

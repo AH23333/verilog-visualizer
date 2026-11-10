@@ -26,5 +26,12 @@
 3. dispatch.ts（925 行，扩展壳）与 protocol.rs 同构镜像对——拆 Rust 巨石时同尺对表（tauriMirror 尺是现成闸）。
 4. 域界主人现有消费：isVerilogPath/isSandboxPath/isBindablePath/isBindingTargetValue/isDomainBridgePath（新）——若后续出现"读域 vs 写域 vs 绑定域"三义混淆苗头，考虑给谓词改名分家（现注释已划界）。
 
+## 刀2·desktop.ts 反向边收口——「桥反向装配面」环（2026-11-10 夜）
+
+- **病根（depgraph 136 模块实测）**：全仓真环仅 2 条——desktop↔approvalClient（经 ocBridge）、desktop↔statusDock。成因＝"模块加载即自启"防漏装纪律把 5 颗 dock/ingress 的 import 塞进桥层文件模块尾，桥↔装配面互指。**纪律要留，位置要迁**。
+- **刀**：新建 src/app/hostDockBoot.ts（boot 聚合器）承接 5 颗 import+install（纪律注五条随迁 + 三条新纪律：「装配面⛔ 反向 import」即 depgraph 真环 2 颗的病名点名、「改 boot 三处接线钉⛔ 单独改」、「boot 只装装配不碰编辑器」）；desktop.ts 摘尽 4 条反 import+模块尾自启（-2 行净，残留检测零✓）；app/canvas/doc 三窗 main 显式接 installHostDocks()（canvas/doc 原靠组件链间接加载 desktop——boot 不接＝桥不加载＝ideShell 反钉当场红，fail-loud）。
+- **主尺**：ideShell.test 新 #117（boot 正钉 + desk 反钉串 + 三 main 接线钉）——117/117，新反钉发射前真环串在场即红过（假绿排查：新钉 1.1s 内全测＝尺聋，本钉发射中✓）。
+- **判卷**：depgraph 环 **2→0** 复测✓；tsc 0 错✓；selfClaims 4/4✓（新档两条现值陈述按 #167 纪律登记：claims 误登一处自纠、R37 案在册＝exempts 历史叙事形制）；全量批跑遇 5 红族——**定性=负载临界 flake 非本刀回归**（同一代码 Duration 24.9s↔42.7s 波动、红点跨轮漂移、每颗定向/单跑全绿；extensionHost 256KB 解析 3.7s 贴超时线为最大颗；同族 perfBaseline/snapshotSeams 先例在册）；唯一真红 selfClaims（我的新陈述）已修已入账。
+
 ---
 *追加制：每刀一节，判卷数据只出自当回合亲手执行。*
