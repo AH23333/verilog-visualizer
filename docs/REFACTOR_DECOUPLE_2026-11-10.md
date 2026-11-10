@@ -37,7 +37,7 @@
 
 1. **Rust 侧 readSource 域界收编——撤销本批欠账，判定"已由并行线落地"**：现读 protocol.rs（在途床 ⛔ 动刀）看到 `is_bridge_readable()` 已是单点主人谓词（注释自证"＝TS 侧 isBindingTargetValue"、真值钉 L8000-8003 含 `.gate` 旧形），且 tauriMirror.test.ts:1012 在册两壳同尺对账钉——对称刀已成，本条从挂账划掉。
 2. **制图仪升格**：depgraph/mainmap/edges 三颗从 tmp/ 迁入 scripts/（depgraph 自包含已核，新址复跑环=0 ✓）；tmp/ 十二件按名点面删除，目录归零。路径现读修正：升格目标曾按二手印象写作 "tools/"——盘上现读该目录不存在，仓库脚本惯例正主是 scripts/（verify-by-measurement 又抓一次）。
-3. **仍挂账**：main.rs 六域拆分（测试文本消费 6 处需同迁，刀程最长，单独立项）；`待 protocol.rs 在途 diff 落定后可议` 之延伸项已由第 1 条销账。
+3. **仍挂账**：main.rs 六域拆分（自检现测：在册文件引用 main.rs 的有 13 颗，⛔ 全是文本消费钉——开工前须逐颗甄别 generate_handler/模块名册类真消费面再定迁移清单，刀程最长，单独立项）；`待 protocol.rs 在途 diff 落定后可议` 之延伸项已由第 1 条销账。
 
 ---
 *追加制：每刀一节，判卷数据只出自当回合亲手执行。*
