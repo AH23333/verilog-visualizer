@@ -2302,3 +2302,34 @@ agent 面：AG-H1｜AG-H2（先方案册）｜AG-M1（先核实连接模型再�
 施工顺序修订：~~H3+H2 第一刀~~ 维持；**AG-H1 可与 H1a+H1b 并成"快照/锁一族"同刀**（同一证人格、同一把范本，省一次全量批）；AG-M1 属查证半日工作量，适合作"下一个代理的上一个任务"；AG-H2 排最后（跨引擎锁协议要产品点头的份量大）。
 
 *取证口径：本卷行号出自 2026-11-10 深夜亲手 read/git grep 段（audit.rs L75-100/L81-85/L88-99、snapshots.rs L204-212/L30-42、user_tools.rs L264-283/L347-367/L437/L525-531、agent.rs L350-354/L541/L997-1001/L363-368、approval.rs L26-32、gates.rs L341-356、process.rs L1-14、agent_checkpoint.rs L3-14、mcpserver.rs 注释面 L65/1289/1385/3741）。只读取证，在途床零接触。*
+
+# 卷七十五 · 第四掘：编译引擎面＋黑窗纪律现行犯（2026-11-10 深夜·续卷七十四）
+
+> 对象＝编译管线四段：`autoRecompile.ts`(97)/`useHostCompile.ts`/`verilogWorkerClient.ts`/`verilogCompile.worker.ts`（引擎＝digitaljs 在 webview worker，非外部进程），宿主侧 `append_output_at`/`publish_problems_at`（桌面落盘、扩展壳 OutputChannel）。行号本轮亲读。
+
+## CO-H1 · 编译 worker 零看门狗——挂死的 worker 顶停整条自动重编译队列
+- 证据链：`verilogWorkerClient.ts` timeout 词零命中（本轮两式互证：全文匹配 ×0＋git grep 无）；取消臂 `cancelCurrentCompile`（L140-147）诚实（killWorker＋reject CompileCancelled＋"真取消 vs 放弃等待"交调用方说实话）——但**没人按取消键它永远不会自己死**。digitaljs 编译在 worker 里同步跑一个失控 .v（组合环大网/引擎 bug 挂核）＝post 永不回执 ⇒ inFlight 永挂 ⇒ CanvasApp compiling 恒真 ⇒ `autoRecompile` 闸2（L64）把之后每一拍都攒进 waitingCompile——**而 waitingCompile 的另一半靠 onCompileEnd 唤活，编译永不落沿＝队列永停**。用户体感＝"改了存了再也没重编译"，且开关看着全绿（autoRecompile 三闸自身健康——锅在上游那颗挂死的单例）。
+- 修面：workerClient 起跑侧加**硬 deadline**（配置化，默认取 P99 编译时长的宽容倍数；到点＝走既有 cancel 同款"真杀+reject"路径⛔ 发明第二套取消语义，回执标 TIMEOUT≠Cancelled 让上屏说实话）。顺带这一颗也是 `compilePump/compileWorker` 两尺的新格。
+- 证人：行为格＝喂一颗"永不回执"的假 worker ⇒ deadline 到 ⇒ inFlight 清空＋compileEnd 广播 ⇒ autoRecompile 下一拍能起跑（两族串成一条腿，防"各自单测全绿接缝没人看"老病）。
+
+## AG-H3 · agent 后端 spawn 缺 CREATE_NO_WINDOW——"同一句老规矩"只守了一半（现行犯）
+- 证据对照：`mcpserver.rs` L4815/L4904 两处 spawn 都有 `creation_flags(0x0800_0000)`，后者注释还写着"**同一句老规矩：不弹黑窗**"；`term.rs`=ConPTY 自带伪终端语义不算；而 `agent.rs:704`（aider/claude/opencode CLI 全走后门）**与 `agent_oc.rs` spawn_sidecar（node cjs）creation_flags 零命中**（本轮 git grep 定案）。aider/claude/opencode/node 全是 console 型 exe——打包 GUI 壳（Windows 子系统 GUI）spawn 控制台程序默认**新建控制台窗口**＝黑窗闪驻，正是用户既往缺陷反馈的同族＋项目长期约定（"所有子进程 spawn 显式防黑窗"）的两处漏网。
+- 修面：两处各补 cfg(windows) creation_flags 一行（照案抄 mcpserver 现形），⛔ 动其余旗语。
+- 证人：**别再靠人肉记**——加一把全仓静态尺（cargo test 或 vitest 文本尺：`Command::new` 出现处必须同段命中 creation_flags/CREATE_NO_WINDOW 或白名单注释指路 ConPTY/job 语义），白名单册进 shared/*.json 按名册纪律走——同款侦察在本仓锁族问题上刚用过（audit 与 snapshots 两副口径＝同一病灶"规矩写在注释里，违规藏在函数里"），尺比注释长寿。
+
+## AG-M1 半翻案＋H1a 证据升级（诚实更正卷七十四的悬案）
+- 本轮读到 `mcpserver.rs` L4584/L4656：每连接独立 `std::thread::spawn(serve_one_pipe/serve_conn)` ⇒ 一连接一颗线程——**"一张审批卡顶停别台会话"的串台猜想不成立**（阻塞只顶自己那条线），卷七十四 AG-M1 从悬案改判"基本脱嫌"。
+- 但翻出反面更硬的料：多连接多线程**共享同一 handle_line→写面族**＝卷七十二 H1a 的层表 RMWA **同进程多实例已构造性在场**（不是"两个窗口开两个 webview"才触发，mcp 两客户端连入即可）——**H1a 优先级上调**，修法照旧（表粒度锁），证人可加一臂"双连接同枪"。
+
+## 别过修·编译面版（本轮核实健康）
+8. `autoRecompile.ts` 三闸+指纹闸本体：每拍现读配置、in-flight 并单比特、"不叠加但也不丢"、"⛔ 自食防转圈"、依赖全注入可单测——教科书级，唯一上游坑在 CO-H1 那颗挂死单例，⛔ 改闸。
+9. 扩展壳 `appendOutput`＝OutputChannel.appendLine（内存面板），桌面＝.vv/logs 落盘（读回臂 `bridgeCompileLogSnapshot`）——**同键两落是平台正解非分岔**（R318 回包 null 对齐契约在册，L2409 注释把旧偏离都收了）；⛔ "统一"成两壳都落盘或都内存。
+10. `cancelCurrentCompile` 的"真杀＋说实话"注释与 `__resetCompileWorkerForTest` 用例隔离——健康。
+11. 256KB 留档帽（protocol L2405 区，与正文写帽同档）带 UTF-8 边界钳＋裁断标记行——形状好。
+12. agent 后端 session 续轮提示、空 env 按"没设"处理（L449/L966 注释自觉）——健康。
+
+## 销账总表（至五卷）
+绑定 H1a(优先级↑见 AG-M1 翻案)｜H1b｜H1c｜H2｜H3｜M1｜M2｜M3｜N1｜N2｜C1；agent AG-H1｜AG-H2｜~~AG-M1~~(改判脱嫌，结案登记)｜**AG-H3(新增，一行刀×2+静态尺)**；编译 **CO-H1(新增，deadline 臂+串缝证人)**。
+施工顺序修订：AG-H3 与"spawn 旗语全仓尺"可作**最廉价的开胃刀**（两处一行+一把文本尺）；CO-H1 与 compileWorker 尺同批；H1a+H1b+AG-H1 锁一族照卷七十四合刀；其余照旧。
+
+*取证口径：本卷行号出自 2026-11-10 深夜亲手 read/git grep（autoRecompile.ts 全文、verilogWorkerClient L137-153、mcpserver L4584/4656/4815/4904、agent.rs L449/704/966、dispatch.ts L407、protocol append/publish 段本轮已读于 L2398-2459）。只读取证。*
