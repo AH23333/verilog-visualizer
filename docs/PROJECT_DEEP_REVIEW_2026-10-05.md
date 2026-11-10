@@ -2192,3 +2192,50 @@ doc 形状不合时桌面**退回工程根折叠 + 一行 stderr**（L2363-2371�
 5. 全部改动零契约变更面（词表/键形不动），可按刀1/刀2 同款小步+主尺纪律走。
 
 *取证口径：本卷每处行号出自 2026-11-10 深夜亲手 read/git grep 段，未引任何前卷数字；并行床文件（protocol.rs/mcpserver.rs 在途 diff）只读未动。*
+
+# 卷七十二 · 绑定系统·修复交接卷（2026-11-10 深夜·续卷七十一，供下一个代理按图施工）
+
+> 本卷每条＝【落点 文件:行】【触发路径】【修面建议】【证人设计】【别过修警示】。行号全部本轮（卷七十一/七十二）亲手 read/git grep 段；**卷七十一的 H 编号在本卷按 a/b/c 细化，新增 H3**。
+
+## H1a · 同进程表级 RMWA（卷七十一 H1 的第一层）
+- 落点：`protocol.rs` write_json L1076 被七条写臂共用（bindings_set_at L2310／put_bindings_in_dir L2251／set_doc_role_at L7543／circuits_toggle_at L7581／ensure_dir_meta L2277／copy 落表 L2131 区／relink 随迁 L10181 区）——读表→改→写回全程无锁；三窗（app/canvas/doc）共进程并发。
+- 修面（最便宜档）：进程内 `Mutex<PathBuf 规范化表路径>` 或全局表写锁——put_bindings_in_dir 注释（L2247-2248）已有"一次读改写"意识，只差排队。
+- 证人：行为格＝两线程并发 `bindings_set_at` 同表异键 → 盘上两条都在（⛔ 其一失踪）；cargo 格 + 桌面侧 `_deskhost` 双枪臂。
+
+## H1b · `next_seq` 竞态 → 快照槽互相顶掉（本卷新证，比 H1a 更隐蔽）
+- 落点：`snapshots.rs` L30-42 next_seq＝read_dir 取 max+1，无独占创建（L59-65 直接使用）。并发两枪量到同一 max ⇒ **同一 seq** ⇒ 槽 A 的旧文被槽 B 覆盖＝**某次修改的上一版静默蒸失，且索引行指向别的正文**——退那版会退错内容。
+- 修面：槽目录创建改 `create_dir(slot).is_err() ⇒ 重试 seq+1`（mkdir 原子性兜底，同仓 .git-broken-backup 验尸批同款手法）；或表写/快射进 H1a 同一把锁（推荐——一次锁住 RMWA+seq 一个临界区）。
+- 证人：并发双 `write_with_snapshot` 同档 ⇒ 交回两个不同 Some(seq)＋两槽正文各自可读；现网⛔ 格覆盖此形（snapshots.rs L280-342 全部单线程格）。
+
+## H1c · 跨进程维（两壳同开一工程）
+- 实况：扩展壳（Node/vscode host）与桌面（Rust）各自有全套写表臂与快照族，同开一个工程目录时**进程内锁不够**（`.vv/snapshots/index` 双进程 append＋双 next_seq）。
+- 裁决点：若产品形态允许双壳同工程并发 → 需 advisory lock（`.vv/host.lock` + 存在性/心跳）；若产品裁决"同工程单壳"→ **写进文档脸并给启动检测**，把 H1c 降级为已知界。⚠ 修 H1a/b 时勿顺手实施跨进程锁复杂度——先问产品形态。
+
+## H2 · `hits[]` 逐键无形状闸（卷七十一 H2 落定）
+- 落点：`mcpserver.rs` L2318-2330——预喂 hits 的 ctx/name/file 直吃 `str_of`（`protocol.rs` L890：对象/数字→字面文本），**只有 doc 过了 `api_rel`**；扩展壳 `customEditors.ts` L175-178 的 R323 形状闸只管信封层（docName/hits 类型），逐键同样裸。
+- 后果界定（本轮核实）：读侧 `resolveLayerValue` pop 到根即收 ⇒ **不构成文件逃逸**；构成＝表内种幽灵前缀键/怪值，污染编译闭包与绑定视图，且经 agent 审批后即可写入。
+- 修面：hits 每键过一把与 doc 同款的形状函数（`ctx/文件＝api_rel 兼容形＋长度帽；name＝H3 字符集闸）；两壳同一把尺放 `shared/bindingsLayer.ts` 新导出，fixtures 加对拍案。
+- 关联：`completePlan` L108 注释早自认"hits 是 agent 可直接喂的外参"——修这个缺口是实现既有声明，⛔ 新政策。
+
+## H3 · `::` 分隔符无键面闸（本卷新增，与 H2 一把尺修）
+- 落点：裸/前缀键全靠 `splitBindingKey` 的 `lastIndexOf('::')`（bindingsLayer L78；Rust 镜像 L898-901）。celltype（实例名）**没有字符集闸**（bindings_set_at L2322 只拦空）；`extension/src/dispatch.ts:530` 拼 `${base}::${celltype}` 直入库——若实例名自带 `::`（画布 celltype 为用户可编辑串），往返解构即错位（`a.djs::x::y` 的"实例名"会吃掉宿主段一个 `::`），L4 解析轨迹与链折叠静默给错。
+- 现状核实：`bindingsLayer.test.ts` 接缝钉只测三颗干净键（`inst`／`top.djs::inst`／`a/b/h.djs::inst`）的 roundtrip——**畸形键面不在射程**。
+- 修面：写侧一处闸（celltype/inst 含 `::`＝BAD_ARGS 点名；两壳同形），⛔ 换分隔符⛔ 转义——协议 §5 的 `::` 是正本形状（L20-21 注释），改字形波及全部在用表。
+- 证人：fixtures 加"实例名含 :: ＝拒"案（写侧），扩展壳 `bindings.set` 同臂同步。
+
+## M1/M2/M3 · 卷七十一原样成立，修法各一条
+- M1：`shared/bindingsFixtures.json` 的 write 段加一颗**带顶层 custom 键**的夹具（现测夹具族全为段级）→ 两壳 canonical 文面对拍立即触到键序维（桌面字母序 vs 插入序，protocol.rs L1088 自白）；届时再裁 preserve_order 与否——先让测试碰得到。
+- M2：`bindings_chain` L2363-2371 的 eprintln 升级为 `audit::log_ref` 一行（现成 API，verdict 用 warn）——屏幕面维持原裁决不加（避免打扰），账上可见即可。
+- M3：使用者文档补一段"空值双语义"（写通道忽略/手编点名取消），`bindingsLayer` 注释已有全部要素，纯搬运。
+
+## ✅ 别过修清单（本轮核实这些是健康的，整改代理⛔ 顺手"优化"）
+1. `atomic_write`（snapshots L87-106，Windows FFI replace_file）——终落已原子，别再造第二条原子写路。
+2. `read_table_for_write`（protocol L1061-1069）坏表如实拒＋"删＝你明着不要了"文案——与扩展壳 `readMetaForWrite`（sandboxFiles L219）5b92277 同尺对称，三臂证人已在（bindingTableWrite.test ①-④）。
+3. `restore` ⛔ 比对"当前文比目标新"就回退（rollback L98-102）——**设计使然**：那一枪自己也走网（L77 头注），当前版不丢；加 CAS 反而破坏"退错的也能再退回来"。
+4. 写失败三脸（#187/204/206 closed）与改名随迁（"绑定不孤儿"行为格 mcpserver L11650-11730）——证人齐，别动。
+5. 快照透明支（新建=None/根外=直写，snapshots L46-56）——语义在册有钉（snapshotSeams 尺），勿"顺手"给新建档留快照。
+
+## 施工顺序建议（最小风险起步）
+H3+H2 同刀（一把形状函数两壳同闸，波及面小、fixtures 即证人）→ H1a+H1b 同刀（一把表粒度锁罩 RMWA+seq 临界区）→ H1c 先要产品裁决再动工 → M 系列各自小刀。每刀依本仓刀1/刀2 纪律：主尺全绿 + 正反钉 + tauriMirror 对账 + 落账不借刀改题。
+
+*取证口径：卷七十二行号出自 2026-11-10 深夜亲手 read/git grep；本卷与卷七十一同批为"绑定系统专题"，整改完成后两卷按条销账时须引实测读数回写，不得仅打勾。*
