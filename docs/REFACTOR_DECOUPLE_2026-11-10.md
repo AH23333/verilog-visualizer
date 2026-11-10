@@ -33,5 +33,11 @@
 - **主尺**：ideShell.test 新 #117（boot 正钉 + desk 反钉串 + 三 main 接线钉）——117/117，新反钉发射前真环串在场即红过（假绿排查：新钉 1.1s 内全测＝尺聋，本钉发射中✓）。
 - **判卷**：depgraph 环 **2→0** 复测✓；tsc 0 错✓；selfClaims 4/4✓（新档两条现值陈述按 #167 纪律登记：claims 误登一处自纠、R37 案在册＝exempts 历史叙事形制）；全量批跑遇 5 红族——**定性=负载临界 flake 非本刀回归**（同一代码 Duration 24.9s↔42.7s 波动、红点跨轮漂移、每颗定向/单跑全绿；extensionHost 256KB 解析 3.7s 贴超时线为最大颗；同族 perfBaseline/snapshotSeams 先例在册）；唯一真红 selfClaims（我的新陈述）已修已入账。
 
+## 挂账收口（2026-11-10 深夜）
+
+1. **Rust 侧 readSource 域界收编——撤销本批欠账，判定"已由并行线落地"**：现读 protocol.rs（在途床 ⛔ 动刀）看到 `is_bridge_readable()` 已是单点主人谓词（注释自证"＝TS 侧 isBindingTargetValue"、真值钉 L8000-8003 含 `.gate` 旧形），且 tauriMirror.test.ts:1012 在册两壳同尺对账钉——对称刀已成，本条从挂账划掉。
+2. **制图仪升格**：depgraph/mainmap/edges 三颗从 tmp/ 迁入 scripts/（depgraph 自包含已核，新址复跑环=0 ✓）；tmp/ 十二件按名点面删除，目录归零。路径现读修正：升格目标曾按二手印象写作 "tools/"——盘上现读该目录不存在，仓库脚本惯例正主是 scripts/（verify-by-measurement 又抓一次）。
+3. **仍挂账**：main.rs 六域拆分（测试文本消费 6 处需同迁，刀程最长，单独立项）；`待 protocol.rs 在途 diff 落定后可议` 之延伸项已由第 1 条销账。
+
 ---
 *追加制：每刀一节，判卷数据只出自当回合亲手执行。*
