@@ -2562,3 +2562,28 @@ agent 面：AG-H1｜AG-H2（先方案册）｜AG-M1（先核实连接模型再�
 下一刀建议：M1+C1+M2 合并"夹具与告警小批"；M3 纯文档；裁决题向用户要答案后开工。
 
 *取证口径：本卷所有读数出自 2026-11-11 晨亲手跑批（vitest 208/cargo 394/tsc 0/各定向尺），首跑红与翻案处均留原始形状未粉饰。*
+
+# 卷八十三 · R439 施工账：绑定/配置余账三刀（M2·C1·M1）+ 词表越界自纠两起（2026-11-11 上午）
+
+> 本卷＝R439 批收口账（改动面：shared/bindingsLayer.ts、protocol.rs、sandboxFiles.ts、bindingsFixtures.json、bindingsLayer.test.ts×2 族、CHANGELOG、主账本 #215-217）。终判：vitest 208/208・cargo **395/395**・主 tsc 0・extension tsc 0。
+
+## 一、三刀本体
+1. **M2（#215）**：`bindings_chain` 坏形状退根折除 stderr 外补 `log_ref` 一行——警示级别**不扩词表**（见下 §二-1），走 `verdict:"auto" + args.alert:true`，读账按 args.alert 筛。证人＝`bindings_chain_bad_shape_lands_audit_line_but_still_folds_from_root`（空视图＋当日账含 chain.fold-defaulted-root 双断言）。
+2. **C1（#216）**：撞键告警**两壳同尺**——`findCaseClashes` 主人新导出（before×after 新增键同位异体对；旧表自含双形→旧键位空串；同字重写＝顶值不算撞；**值面差异不算撞**——判据只答键面）；桌面 `put_bindings_in_dir` 真落盘后点名、扩展壳 `setBindingInDir`/`setDocBindings` 写后 `auditCaseClashes`（apiAudit 惰性 import 照该文件环上纪律）。夹具 caseClash 族 6 案两壳成对判。裁决维持卷八十保守档：⛔ 拒写 ⛔ 自动折叠（Linux 真双档合法）。
+3. **M1（#217）**：文面键序**定形结案**——码点字母序为正（对齐桌面 serde BTreeMap 既成事实，⛔ preserve_order 动整个 crate）。`tableTextKeyOrder` shared 主人 + Rust `table_text_key_order` 镜像，且 `meta_table_canonical_text` 的 inline 组装**收编进镜像**（同仓两规则病灶当场并一颗）；扩展壳 `writeMeta` 从插入序改吃主人；HEAD_KEYS 孤儿常量同批摘除。tableOrder 夹具 5 案（缺席补全／Zeta<zeta 码点序／重复键幂等）。
+
+## 二、施工期自纠两起（照录不粉饰）
+1. **审计词表越界现行**：新格第一发 verdict 写了 "warn" → 全仓核查：`AUDIT_VERDICTS` 正表 7 值⛔ warn；protocol.rs 里 6 处 warn 命中 **4 处是 DRC severity 字段**（JSON 值，另一族）——桌面审计从未有 warn 先例。修正＝auto + args.alert=true；**副产物登记**：DRC severity 词表与审计 verdict 词表同名不同族、无对账闸——留观察项（不擅自扩题）。
+2. **插块脚本三连坑**：① `m2grid` 用 indexOf(anchor) 找 CF 测试——anchor 在 R438/CHANGELOG 式**自引用注释**里再出现即中雷，15 行测格插进文件头块注释（未注册、内容未丢，cargo 总数未变暴露）；② 摘除重插脚本按「split 裸 LF 比 4空格+}」——CRLF 床每行尾带 \r 永不命中，守卫 exit(1) 让磁盘免遭半写（幂等设计兑现）；③ trimEnd 修正后重插成功，以 `--list` + 总格 394→395 + 直跑 ok **三重验收口**结案。教训入 CHANGELOG：**插块必行级锚＋eol 感知＋注册数断言**。
+
+## 三、判卷读数（终判，全部本会话亲手跑批）
+- cargo 全量：**395 passed / 0 failed / 1 ignored**（63.6s；R438 在册 sys_get_status flake 本批未复现，未借机改题）
+- vitest 全量：**208/208**（bindingsLayer 13/13 含两新族、writeSites 11/11 无惊扰、ideShell/extensionHost 等邻尺全绿）
+- 主 `tsc --noEmit` 0・`extension` tsc 0（HEAD_KEYS 摘除无孤儿引用坐实）
+- 名册：writeSites 无新写点（log_ref/auditToolCall 不落盘本体）；selfClaims 无新数字陈述（本卷读数以本卷为正本）；主账本 #215/216/217 closed。
+
+## 四、余账快照（七卷后）
+已结累：绑定 H 系全清（H1a/b、H2、H3）＋M1/M2/C1/N1/N2/CF-H1＋AG-H1/H3＋CO-H1。
+仅剩：**H1c・AG-H2（两道产品裁决题，问句在卷七十二/七十四）**、**M3（纯文档段：空值双语义——下批顺手）**、sys_get_status 同 pid temp 根小 flake（R438 在册）、N2 画布历史栈若另有语义再回补卷注。
+
+*取证口径：本卷读数全部 2026-11-11 上午亲手跑批；warn 越界未逃逸＝邻尺当场咬出的实录，留作自纠样本。*
