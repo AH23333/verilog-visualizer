@@ -2333,3 +2333,190 @@ agent 面：AG-H1｜AG-H2（先方案册）｜AG-M1（先核实连接模型再�
 施工顺序修订：AG-H3 与"spawn 旗语全仓尺"可作**最廉价的开胃刀**（两处一行+一把文本尺）；CO-H1 与 compileWorker 尺同批；H1a+H1b+AG-H1 锁一族照卷七十四合刀；其余照旧。
 
 *取证口径：本卷行号出自 2026-11-10 深夜亲手 read/git grep（autoRecompile.ts 全文、verilogWorkerClient L137-153、mcpserver L4584/4656/4815/4904、agent.rs L449/704/966、dispatch.ts L407、protocol append/publish 段本轮已读于 L2398-2459）。只读取证。*
+
+# 卷七十六 · AG-H3 施工收口：spawn 旗语三刀＋全仓静态尺（2026-11-10 晚·按卷七十五施工顺序第一刀销账）
+
+> 卷七十五把 AG-H3 标作「最廉价的开胃刀」（两处一行刀×2＋一把文本尺）。本卷＝按图施工的收口账：**尺先行→首跑点名→三刀一豁免→复跑绿→三件套读数**。行号与读数全部本会话亲跑。
+
+## 一、尺先行——首跑推翻「两处」，实为四处
+先立尺再动刀（writeSites 同款纪律：手抄清单会被尺推翻）。`tests/unit/spawnFlags.test.ts`（五格：①射程在场＋尺不聋（三副合成旧形状全被咬、带旗语不误咬）②生产域普查＝0 ③六位点正件逐颗在场 ④名册形状纪律 ⑤白名单机制自证＋幽灵当场红）＋名册正本 `shared/spawnFlags.json`。**首跑（修前）即红**，点名生产域四处 `Command::new` 无旗语位点——比卷七十五定案的「两处漏网」多出两颗：
+- **三处现行犯（本批三刀修齐）**：`agent.rs:704`（CLI agent——aider/claude/opencode）、`agent_oc.rs:155`（node sidecar）、**`agent_checkpoint.rs:75`（git 壳——账本少计的一颗：打包 GUI 壳里每颗影子 commit 都闪一次黑窗；本仓此前 grep 清单被 `-First 20` 截断也漏了它，尺首跑点名＝「尺比人肉 grep 全」的第一证）**。
+- **一处真豁免（白名单在册）**：`protocol.rs:120` `Command::new("explorer")`（人面「在文件管理器中显示」，R212·§4#2）——explorer 是 Windows GUI 子系统程序，spawn 本就不建控制台，CREATE_NO_WINDOW 防的控制台闪驻对它无的放矢。入名册一条，reason 在案；零幽灵闸（条目对不上真位点＝当场红）防名册腐烂。
+- 生产域其余位点全数有旗语：`main.rs:79`（`0x08000000` 老先例）＋`mcpserver.rs:4807/4896`（卷七十五的对照组本体）＝**七颗生产位点全部对账**（4 修/豁＋3 先例）。测试区位点（audit.rs 工人、main.rs icacls、agent_oc/agent_checkpoint 测试 git、mcpserver.test.rs 整档）由 `rustProdDomain` 剥除或档名 `.test.` 排除，⛔ 白名单。
+
+## 二、三刀＋一豁免（照 mcpserver 现形，⛔ 动其余旗语）
+三刀同款：`#[cfg(windows)] { use std::os::windows::process::CommandExt; <cmd>.creation_flags(0x0800_0000); }`（agent.rs `command`／agent_oc.rs `sidecar`（原单表达式链拆两截，链上名字不动）／agent_checkpoint.rs `cmd`）。编译零新 warning（全量 cargo 那 5 条 warning 逐条核过＝存量，无一条来自本批三刀）。
+
+## 三、尺的两处工艺修正（首跑亲证，写进尺注）
+1. **抹注释改保行号版**：byteUnits 那款「块注释折一颗空格」把 `agent.rs` 位点报成 694（真身 704）——红名单行号须对回原档。改「块注释换同形空白、行注释去到行尾」，行号逐颗对上。
+2. **同段判定**＝位点行起至本档下一颗位点／首个消费点（`.spawn(`/`.output(`/`.status(`/`.wait(`/`.wait_with_output(`）／+40 行帽，先到为准；帽与消费点防「隔 10 行才消费」的链（agent.rs:704→715）与「建起即用」的单行链两头。
+
+## 四、读数（本会话亲跑，⛔ 转抄）
+| 腿 | 读数 |
+|---|---|
+| 尺首跑（修前） | **2 failed／3 passed**——②红点名四处位点、③红（正件未在场）；＝「新尺首跑非全绿」自证 |
+| 尺复跑（修后） | **5/5 rc0**（359ms） |
+| `cargo test --offline` | **389 passed・0 failed・1 ignored・rc0**（41.93s；⚠ link.exe 缺位须先 `vcvars64.bat`（VS 2022 Community）——裸 cargo 报 `linker not found`，下一位接手者注意） |
+| `pnpm build` | **rc0**・`✓ built in 28.51s` |
+| 全量 vitest | **208 档／2464 格 rc0**（19.11s）。分母核账：R437 基线 207 档/2457 格＋解耦刀1 在 `ideShell.test.ts` +2 格＝207/2459＋本批 +1 档/+5 格＝**208/2464，逐位对上** |
+
+## 五、销账与余账
+- **AG-H3 结案**（卷七十五销账总表该行划线）：三刀＋一豁免＋尺＋名册，读数见上表；黑窗那族从「注释里的规矩」升格为「当场红的尺」。
+- 余账照卷七十五施工顺序：**CO-H1**（worker deadline 臂＋串缝证人）下一刀；H1a+H1b+AG-H1 锁族合刀；H2+H3／N1／C1+M1／H1c（待产品裁决）各按原序。
+- 边界：⛔ commit（用户未令）；工作树四批未提交改动（R435／R436／R437／审查代理）原样未动；本批新物＝三刀（agent.rs／agent_oc.rs／agent_checkpoint.rs）＋`shared/spawnFlags.json`＋`tests/unit/spawnFlags.test.ts`＋本卷。
+
+*取证口径：本卷全部行号与读数出自 2026-11-10 晚本会话亲手跑（尺两跑日志在 D:/vv-tmp/ag-h3-first.log・ag-h3-second.log；cargo=ag-h3-cargo.log；build=ag-h3-build.log；全量=ag-h3-vitest-full.log）。protocol.rs:120 上下文亲读 L85-129；七颗生产位点清单以尺首跑＋git grep 双向对账。*
+
+# 卷七十七 · CO-H1 施工收口：编译 worker 看门狗 deadline 臂＋串缝证人（2026-11-10 深夜·按卷七十五施工顺序第二刀销账）
+
+> 卷七十五定案「CO-H1 与 compileWorker 尺同批」。本卷＝收口账：**尺先行→首跑点名 13 格红→配置键全钉点普查→deadline 臂→变异自证→差分/自指名册同步→三件套读数**。行号与读数全部本会话亲跑。
+
+## 一、尺先行——首跑（修前）13 格红点名五处
+`tests/unit/compileWorker.test.ts` 加 ⑤（看门狗五格：真杀＋TIMEOUT≠Cancelled／TIMEOUT 后新枪重开／旧拍残钟⛔ 咬新拍／`synthesis.timeoutMs` 配置贯通／默认值同值钉）＋⑥（两族串腿：挂死 worker→TIMEOUT→inFlight 落空→onCompileEnd→autoRecompile 攒的那拍补跑——各自单测全绿的接缝病，证人粒度到 `isCompiling`⇔compilingRef 镜像）；名册纪律同批改齐：`hostConfigFixtures.json`（case1 补 `compile.timeoutMs:120000`＋新增 45000 收/1000 range 拒两案）、`hostWriteFixtures.json`（roster＋写面两案）、`rpcReplyFaces.json`（deskNested.compile＋`timeoutMs`）、`hostConfig.test.ts` 颗数钉 16→17。首跑（修前，D:/vv-tmp/coh1-first.log）：**13 failed／121 passed**——compileWorker ⑤⑥、hostConfig ①（夹具新键 vs 表无键）、twoShellRpcReplyFaces、writeRoster 全数点名缺失实现，正中钉点普查清单。
+
+## 二、实现（键名 `compile.timeoutMs`：number・def 120000・min 5000・max 3600000）
+- **折叠主人**：`shared/hostConfig.ts` VV_SPECS 加 spec＋VVFolded.compile 加 `timeoutMs: number`＋头注颗数 18→19/16→17 五处；Rust 镜像 `protocol.rs` VV_SPECS 同颗（`VVKind::Num`）——两侧 fold 均**按表驱动**（TS `foldVVSettings`／Rust `fold_vv_settings` 都迭代 VV_SPECS），加键即全链贯通（折叠值、默认、ignored 点名、写前验证、writable_count 派生全数自动）。
+- **看门狗本体**（`verilogWorkerClient.ts`）：`CompileTimeout extends Error`（TIMEOUT≠Cancelled——超时是钟咬的不是人按的；带 `hint` 供 useHostCompile catch 拼上屏）＋`DEFAULT_COMPILE_DEADLINE_MS = 120000`（导出，与 VV_SPECS def 同值，⑤ 组钉相等；默认取 P99 编译时长宽容倍数——只咬真挂死，⛔ 抢正常慢编译）＋`armDeadline/clearDeadline`（起钟前清旧钟＋id 闸双保险：残钟/旧拍 ⛔ 咬新拍）；到点走**既有 cancel 同款「真杀＋reject」路**（clear inFlight＋killWorker＝terminate＋拒）——⛔ 发明第二套取消语义。五处接线全清钟：done 回执／句柄 cancel／cancelCurrentCompile／armDeadline 前清／`__resetCompileWorkerForTest`。
+- **贯通臂**：`verilog.ts` `SynthesisOptions.timeoutMs?`（`startWorkerCompile` 第三参）＋`compileVerilogViaWorker` 显式 rethrow 臂（`e instanceof CompileTimeout` 原样上传）；host 侧 `HostConfig.compile.timeoutMs`（host.ts/desktop.ts/browserHost.ts 字面量 120000）——useHostCompile 零改动（`synthesis=hostCfg?.compile` 整段已带）。主线程回落路径**不加** deadline（同步 yosys 杀不掉，超出本刀修面，卷七十五口径未扩）。
+- **登记面九处**：contributes（`extension/package.json`＋nls 两份）、契约 returns 串三处（`mcpserver.rs:970`＋`vv-api.defaults.json`×2——`docs/API_REFERENCE.md` 经 api:doc 尺当场再生）、面板描述三处（SettingsPanel SETTINGS_DESC＋SHARED_VOCAB＋en.ts，settingsSearch 完备钉自动覆盖）、`docs/CONFIG_PROTOCOL.md` §compile 行补 timeoutMs。
+- **测试形状自纠一例**：⑤第三格初写指望 `spawned[1]`（新 worker），但 h1 正常回执后 worker **复用**（既有语义：cancel/失败才重开）——改引 `spawned[0]`（复用那颗），证人力度不变（残钟若咬＝terminate 计数涨）。
+
+## 三、变异自证＋两把名册尺的连带同步
+1. **变异自证**：临时禁 `armDeadline` 调用 ⇒ ⑤三格＋⑥串腿证人**当场红**（4 failed）——尺真咬主实现；复原后 17/17 绿。
+2. **差分锁重录（两翼各恰一行）**：cargo `differential_desktop_wing` 红点名 ⇒ `VV_DIFF_UPDATE=1` 重录 `shared/differentialDesktop.jsonl`（`host.getConfig.normal` keys＋`compile.timeoutMs`，110 行不变）；vitest 差分台格三同理重录 `shared/differentialBaseline.ext.jsonl`（同案同形；seq 基线零漂移）。两翼重录差分**逐字节核对**＝恰那一行那一键，无行为外溢。
+3. **selfClaims 名册同步（六处）**：claims 五颗升（折叠名册 16→17×2、`18 颗里经 getConfig 上屏的 16 颗`一句两颗＝contributesKeys 18→19＋foldRoster 16→17、hostConfig.test.ts 案名 16→17）；writeRoster 档头「现读到本批之前…`VV_SPECS` 16 颗」＝R236 **历史读数**（改数毁证据）——claims 摘出、exempts 登记（现值 17 由 hostConfig 那几颗 claim 钉）。
+
+## 四、读数（本会话亲跑，⛔ 转抄）
+| 腿 | 读数 |
+|---|---|
+| 聚焦尺（七档）首跑→复跑 | 首跑 13 红（点名五处）→ 实现＋自纠后 **415 格全绿** |
+| 变异态→复原态 | 禁 armDeadline＝**4 failed**（⑤×3＋⑥）→ 复原 **17/17 rc0** |
+| `cargo test --offline` | **389 passed・0 failed・1 ignored・rc0**（38.56s；与 AG-H3 基线同分母） |
+| `pnpm build` | **rc0**・`✓ built in 41.54s` |
+| 全量 vitest | **208 档／2472 格 rc0**（23.59s）。分母核账：AG-H3 基线 208/2464＋⑤×5＋⑥×1＋hostConfigFixtures 新两案各成一格（`it(c.name)` 逐案成格）＝+8 ⇒ **208/2472，逐位对上** |
+
+## 五、环境两坑（下一位接手者注意，均本会话亲历亲修）
+1. **PowerShell 5.1 改 BOM-less UTF-8 档必乱码**：`Get-Content -Raw` 按系统码页（GBK）解码 UTF-8 ⇒ 写回即 mojibake（本批 `vv-api.defaults.json` 中招：22 行 CJK 描述全花）。修法＝`git checkout` 复原＋字节级替换（`ReadAllBytes`→`UTF8.GetString`→纯 ASCII 子串 `.Replace`→`WriteAllBytes`）。**教训：CJK 档一律走 edit 工具或字节通道，⛔ Get-Content/Set-Content。**
+2. **cargo 离线缓存曾被清空**：`~/.cargo/registry` 缺位 ⇒ `--offline` 解析失败（`base64` no match）。修法＝`cargo fetch`（项目 `.cargo/config.toml` 走 rsproxy sparse 镜像）×3 续传回填后再离线全量。首跑 fetch 超时属正常（tauri 依赖树大），幂等续传即可。
+
+## 六、销账与余账
+- **CO-H1 结案**（卷七十五销账总表该行划线）：deadline 臂＋串缝证人＋配置键全钉点，读数见上表；「挂死 worker 顶停自动重编译队列」从病理（卷七十五 CO-H1 节）升格为「到点真杀＋队列自愈」的受控行为。
+- 余账照卷七十五施工顺序：**H1a+H1b+AG-H1 锁族合刀**（下一刀）；H2+H3／N1／C1+M1／H1c（待产品裁决）各按原序；AG-H2 排最后。
+- 边界：⛔ commit（用户未令）；工作树四批未提交改动（R435／R436／R437／审查代理）原样未动；本批新物＝`verilogWorkerClient.ts`（CompileTimeout/deadline 五臂）＋`verilog.ts`＋`shared/hostConfig.ts`＋`protocol.rs`/`mcpserver.rs` 镜像＋contributes/nls×2＋面板描述三处＋`vv-api.defaults.json`/`API_REFERENCE.md` returns 串＋两把差分基线重录＋selfClaims 六处＋尺夹具四档（compileWorker/hostConfigFixtures/hostWriteFixtures/rpcReplyFaces）＋`CONFIG_PROTOCOL.md`＋本卷。
+
+*取证口径：本卷全部行号与读数出自 2026-11-10 深夜本会话亲手跑（首跑=coh1-first.log；聚焦复跑/变异/复原=现场终端；cargo=coh1-cargo.log・coh1-cargo2.log；build=coh1-build.log；全量=coh1-vitest2.log；差分重录差分=git diff 亲核）。spawnWorker 复用语义亲读 verilogWorkerClient.ts；fold 双侧表驱动亲读 foldVVSettings/fold_vv_settings。*
+
+# 卷七十八 · H1a+H1b+AG-H1 锁族合刀收口：并发写盘三把锁＋mkdir 占槽＋整行续写（2026-11-10 深夜·按卷七十五施工顺序第三刀销账）
+
+> 卷七十四合刀定案、卷七十五施工顺序第三刀。本卷＝收口账：**尺先行（双证人首跑红）→ 三把锁修面 → 变异自证（A/B 两摘各红）→ 全量 cargo 2 红诊断（差分两翼 append.lock 入面）→ 纪律①同族滤＋基线复原＋writeSites 名册同步 → 三件套读数**。行号与读数全部本会话亲跑。
+
+## 一、尺先行——双证人首跑红点名三张脸
+证人两颗（并发 8 线程 Barrier 同盖，修前先立先跑）：
+- `snapshots.rs` `concurrent_writes_get_distinct_seqs_and_whole_index_lines`：N 个互异 `Some(seq)`＋链形快照（最小 seq 槽＝原始正文）＋index 恰 N 行整行可解析＋目标档正文完整。
+- `protocol.rs` `concurrent_bindings_set_on_the_same_table_keeps_every_entry`：4 线程设 k0-k3＋4 线程删 d0-d3（种子键＋预置静键全保）——**半设半删**才咬得到臂头闸（设支另有 put_bindings_in_dir 内闸，只设不删＝假绿）。
+
+红面历史（修前点名）：首跑红＝**os error 2**（同进程两线程同 pid 共用临时名互顶 rename）；临时名修面后复跑红换脸＝**os error 5**（Windows 读柄无 FILE_SHARE_DELETE vs 并发 MoveFileExW 顶替——**段与段之间**的脸，单点原子救不了）＋**丢键**（「第 1 条失踪＝后写盖前写」＝H1a 正脸）。
+
+## 二、修面（三把锁＋两颗地板，锁序恒定）
+1. **H1a 表级锁（protocol.rs）**：`TABLE_WRITE_LOCK: Mutex<()>`＋thread_local 重入机械（`TABLE_LOCK_DEPTH: Cell<u32>`／`TABLE_LOCK_HELD: RefCell<Option<MutexGuard>>`＝嵌套臂同线程最外层持锁内层空转；`TableWriteGuard` 带 `PhantomData<*const ()>` 钉 !Send/!Sync）。守卫 **14 处**＝`write_json` 叶子兜底＋13 臂头（put_bindings_in_dir／ensure_dir_meta／bindings_set_at／write_doc_table_at／migrate_doc_table_for_rename／restore_meta_tables／cleanup_doc_table_for_delete／migrate_file_ref／migrate_prefix／roles_follow_rename／roles_forget／set_doc_role_at／circuits_toggle_at）。
+2. **H1b 槽占位＋段临界区（snapshots.rs）**：`claim_seq_slot`（`create_dir` 原子占位，`AlreadyExists` ⇒ 让号 seq+1；`SEQ_ROLL_CAP=1000` 后 `io::Error::other` 拒动——这一枪拒写/拒删，③ 语义一颗不松；mkdir 原子性对不认锁的写手（扩展壳 nextSeq）也是地板：它抢到号我们让）。三网口（write/delete/delete_tree）首行 `SNAP_WRITE_LOCK.lock()` 整段临界区——「读旧文→占槽→落槽→rename 顶替→记 index→剪枝」整段排队（os error 5 那族靠这颗）；delete_tree 的空槽目录归 claim 管（删原 create_dir_all 行）。
+3. **AG-H1 索引续写锁（snapshots.rs `append_index_line`）**：照 audit.rs 范本——`OpenOptions read+write+create` 开 `.vv/snapshots/append.lock`＋`f.lock()`（std 内建 OS 字节锁，柄在锁在、drop 放锁、持者崩死 OS 收尸 ⛔ 永逸悬锁）；**单颗 `write_all` 整行含 `\n`**（append 定位与写同一颗系统调用＝EOF ⛔ 撕）；锁拿不到＝**这行不落**（缺行＝那一版 listSnapshots 不显示，槽与正文都在；撕行＝账本形状坏——取舍定案）；⛔ 锁 index.jsonl 本体（会把不认锁的扩展壳写手拒门外，撕行照旧还添假失败）。
+4. **临时名带序号**：`TMP_SEQ: AtomicU64` ⇒ `vv-tmp-{pid}-{n}`（旧形只带 pid＝同进程两线程互顶那半张脸）；`atomic_write` 独占临时档生死（`fs::write` 半截败也当场收残骸）。
+5. **锁序恒定（⛔ 环）**：TABLE → SNAP → append.lock → OS；audit 侧 append.lock→LIVE 在 TABLE 之后；snapshots ⛔ 反向回调 protocol 写臂。扩展壳不认锁＝**单边锁协议**（audit RT-27② 同款），两壳共认锁协议归 H1c/AG-H2 裁决在案，本刀 ⛔ 越界。
+
+## 三、变异自证（摘闸各红，复原全绿）
+- **变异 A**（摘 `bindings_set_at` 臂头闸）⇒ 证人红「第 0 条失踪＝后写盖前写」（H1a 尺真咬臂头）。
+- **变异 B**（摘 `write_with_snapshot` 的 SNAP 闸）⇒ 证人红 os error 5 拒绝访问（H1b 段临界区真咬）。
+- 复原后定向 4/4 绿（approval/snapshots/protocol/audit 四 concurrent 格）。
+
+## 四、全量 cargo 2 红的处置——差分两翼「append.lock 入面」（本卷新证）
+全量 cargo 首跑 **389 passed/2 failed/1 ignored**＝`differential_desktop_seq_wing`（mcpserver.test.rs:467）＋`differential_desktop_wing`（:574）。取证三步：备份基线→`VV_DIFF_UPDATE=1` 重录→`git diff --no-index` 对拍＝**恰 append.lock 一族**（桌面翼 `fs.delete.normal` 行 +`<root>/.vv/snapshots/append.lock` 一键，其余 109 行零漂移；序列翼 4 条各 +files 一键，其余零漂移）。定案：扩展壳无此档（append.lock 对其 nextSeq/prune 枚举不可见已核）⇒ 进面＝vitest 格六/格八双壳永久假差 ⇒ **两翼记录器各滤一行**（纪律①同族：AG-H1 桌面单边锁档，两壳共认＝H1c/AG-H2）＋snapshots.rs 覆盖格补**存在性 pin**（面摘尺补）。基线从备份**复原零重录**——滤后产出与在册逐字节相等＝行为零外溢的又一证。
+
+## 五、writeSites 名册同步（snapshots.rs 生产写盘点 7→8）
+#3 锚随 atomic_write 新形（`if let Err(e) = fs::write(&tmp, bytes) {`）；**#6＝append.lock 锁档**（`net:skip`——网自己的握手柄（空档、⛔ 是作品）：罩它＝把回退网的机件抄进作品；audit.rs#3 同款先例）；**#7＝索引一行**（AG-H1 起整行含换行单颗 write_all）；**#8＝prune 索引随剪**（原 #7 改号，锚不变）。writeSites 尺 11 格全绿。
+
+## 六、读数（本会话亲跑，⛔ 转抄）
+| 腿 | 读数 |
+|---|---|
+| 证人定向（修后） | 4/4 绿（concurrent 四格） |
+| 变异 A/B → 复原 | 各红（丢键／os error 5）→ 4/4 绿 |
+| 全量 `cargo test --offline` | **391 passed・0 failed・1 ignored・rc0**（101.75s；分母＝CO-H1 基线 389＋双证人 2＝逐位对上） |
+| `pnpm build` | **rc0**・`✓ built in 56.11s` |
+| 全量 vitest | **208 档／2472 格 rc0**（24.49s；与 CO-H1 基线逐位同——本刀证人全在 cargo 侧，vitest 零新格） |
+
+## 七、销账与余账
+- **H1a/H1b/AG-H1 三项结案**（卷七十二定义、卷七十四 AG-H1 合刀定案、卷七十五施工顺序第三刀）：层表 RMWA 丢键／快照槽互顶／索引撕行三族从「病理」升格为「当场红的尺＋受控并发」；锁失败语义定案（锁拿不到＝这行不落/这一枪拒动，⛔ 无锁裸写、⛔ 事后改判）。
+- 余账照卷七十五施工顺序：H2+H3／N1／C1+M1 各按原序；**H1c（待产品裁决：双壳同工程并发形态）／N2（悬案先查后裁）／AG-H2（跨引擎锁协议，先方案册，排最后）**。
+- 边界：⛔ commit（用户未令）；工作树多批未提交改动（R435／R436／R437／审查代理／CO-H1 等）原样未动；本批新物＝`protocol.rs`（TABLE_WRITE_LOCK＋重入机械＋14 守卫＋证人）＋`snapshots.rs`（claim_seq_slot／SNAP_WRITE_LOCK／append_index_line＋append.lock／TMP_SEQ／双证人＋存在性 pin）＋`mcpserver.test.rs`（两翼滤行）＋`shared/writeSites.json`（四处）＋本卷。
+
+*取证口径：本卷全部行号与读数出自 2026-11-10 深夜本会话亲手跑（定向/变异=lockfam-first.log・lockfam-mutA.log・lockfam-mutB.log；全量 cargo=lockfam-cargo-full.log・lockfam-cargo-full2.log；重录对拍=lockfam-diffrec.log＋git diff --no-index 亲核；翼滤后=lockfam-wings.log；vitest=lockfam-vitest-full.log・lockfam-vitest-full2.log）。锁序与 audit 范本亲读 audit.rs L78-84／snapshots.rs L255-294；扩展壳枚举兼容亲读 extension/src/snapshots.ts。*
+
+# 卷七十九 · H2+H3 同刀落地：hits 逐颗形状闸（shapeHit）＋celltype 键面闸（多颗 `::`）（2026-11-11 凌晨·按卷七十五施工顺序第四刀销账）
+
+> 卷七十二定义、卷七十五施工顺序第四刀。本卷＝收口账：**尺先行（三证人先写先跑红）→ 八面修面 → 变异自证（A/B 两摘各红）→ 名册同步（selfClaims 两豁免＋tauriMirror 一豁免）→ 三件套读数**。行号与读数全部本会话亲跑。
+
+## 一、尺先行——三证人首跑红点名三张旧脸
+证人三颗（修前先立先跑，红面已录）：
+- **cargo**（`mcpserver.test.rs` `compile_complete_bindings_rejects_badly_shaped_hits_and_multi_sep_celltype`，FacesHost/handle_line harness）：数字 ctx 红面＝`{"ok":true,...,"written":1}` **幽灵键 `42::adder` 真落表**（str_of 消毒＝H2 正脸）；另断 name 含::／绝对 file→BAD_ARGS＋表字节不动、合法 hit 照写、celltype `a::b::c`→BAD_ARGS／`top.v::adder`（1 颗::）照收（H3）。
+- **vitest mcpBridge E29**（id 180-185，line harness）：三坏 hit→BAD_ARGS＋表不动、合法 hit 照写 `top.v::adder`、`a::b::c` 拒／`host.djs::inst` 收。红面：数字 ctx 旧形折 **HANDLER_ERROR**（TypeError 包装）。
+- **vitest extensionHost H2 档**（openDoc harness）：三坏 hit 断 editRefused reasons `['badHits','badHits','badHits']`＋⛔ bindingsWritten/⛔ bindingsWriteFailed＋表空＋账 3 行 error(channel=doc)＋正件 ctx:'' 照写 `画布甲.djs::u1`。红面：`[] vs ['badHits'×3]`（旧形数字 ctx 折 TypeError→bindingsWriteFailed 错归因到「写失败」）。
+
+## 二、修面（八面，两壳成对）
+1. **判据层（`shared/bindingsLayer.ts`）**：`HIT_STRING_CAP=512`（与 search.query 同数同单位＝UTF-16 码元）、`HitShapeRejection`（field/face/why）、`shapeHit`（①plain object ②string/缺席/null→'' ③≤512 码元 ④name trim 非空＋⛔`::`）、`hitsShapeError(hits, relOk)`（形状＋非空 ctx/file 过 relOk，中性路径句「不是工程内相对名（绝对/穿越/盘符那族）」）。
+2. **夹具（`shared/bindingsFixtures.json` hitShape 族 14 案）**：6 收（全键/ctx 空/file 空/ctx·file 缺席/name 'a'×512 边界/ctx '电'×257 钉 UTF-16 单位）＋8 拒（hit=42/hit=数组/ctx=42/name=对象/file=true/name="x::y"/name 全空白/ctx 'a'×513）；拒案断 field+face。**长串一律 `$repeat` 生成形**（手写必误数——账本明训），两壳测试臂各写 `expandRepeat`/`expand_repeat` 一颗。
+3. **桌面纯函数与闸（`src-tauri/src/protocol.rs`）**：`shape_hit`/`hits_shape_error`（判据区 KEY_SEP 旁；帽按 `encode_utf16().count()` 计）＋doc 通道 `complete_bindings_hits_error`（`complete_bindings_shape_error` 后链 `.or_else`——信封过了还得逐颗过；reason 复用 badHits ⛔ 新造 token）＋`bindings_set_at` H3 闸（celltype ≥2 颗::→BAD_ARGS 同句）＋`import_legacy_at` malformed skip（随 dangling 先例跳过＋eprintln note，⛔ BAD_ARGS 整批拒）＋fixtures 臂吃 hitShape 族＋R323 纯函数测试扩逐颗四形。
+4. **桌面 mcp 工具（`mcpserver.rs` `compile_complete_bindings_tool`）**：hits_shape_error 先行→BAD_ARGS（`compile.completeBindings 没动：{why}；已拒这一枪没动盘`）→过了才折 shaped prefetched。
+5. **扩展 mcp 工具（`toolsDomain.ts`）**：compile.completeBindings handler 重work（hitsShapeError＋relOk=try sanitizeRel；ToolError BAD_ARGS 同句）＋bindings.set H3 闸（空串闸后，`[API_BAD_ARGS] bindings.set 没动：celltype 含多于一颗 \`::\`——键面只认 裸名 或 host::inst 两种（读侧只剥最后一颗，宿主段解析永错）`＋hint）。
+6. **doc 线（`customEditors.ts`）**：信封闸后加 per-hit 闸（hitsShapeError→editRefused badHits＋BAD_REQUEST 上账；复用 verdictFor/auditToolCall 模式）。
+7. **import 线（`dispatch.ts`）**：importLegacyData celltype ≥2 颗:: skip＋malformed note（与桌面 import_legacy_at 同形）。
+8. **消费（`tests/unit/bindingsLayer.test.ts`）**：hitShape 族两壳成对臂（expandRepeat＋field/face 断言）＋`HIT_STRING_CAP=512` 常量钉（'a'×512 边界收／513 拒／'电'×257 照收＝码元计）＋hitsShapeError 三臂（空串⛔喂 relOk／第 N 颗点名）。
+
+## 三、变异自证（摘闸各红，复原全绿）
+- **变异 A**（摘 TS `shapeHit` name-sep 检查）⇒ bindingsLayer.test.ts hitShape 臂红（1 failed）——尺真咬 TS 判据。
+- **变异 B**（摘桌面 mcp 闸）⇒ cargo 证人红＝数字 ctx `ok:true written:1` **幽灵键落表**（H2 红脸复现）——尺真咬桌面臂。
+- 复原后各绿（11/11＋1/1）。
+
+## 四、名册同步（selfClaims 两豁免＋tauriMirror 一豁免）
+- `selfClaims.json` exempts +2：toolsDomain.ts／protocol.rs 的「celltype 允 0/1 颗」（H3 闸挂接条件＝设计常量；「在册合法用法」＝用法分类，⛔ 颗数陈述）。
+- `tauriMirror.test.ts` 禁项式豁免 `HitShapeRejection\b`：`unknown_method(` 同族先例——`shape_hit` 的 Err 是**内型 Result**（拒单脸 struct，非协议失败串），由调用方转 errf(BAD_ARGS)／editRefused(badHits)，前缀保证在那一头仍在。
+- E29 证人一行修正：`keys()` 的 `?? '{}'` 兜底喂字符串给 TextDecoder.decode（要 BufferSource）→缺席折空表改写。
+- writeSites/selfClaims claims/差分基线/工具 description 均不牵动（纯闸无新写盘点；description 不改保 contractReturns 钉）——名册批 7 档 222 格复跑全绿核验。
+
+## 五、读数（本会话亲跑，⛔ 转抄）
+| 腿 | 读数 |
+|---|---|
+| 三证人定向（修后） | cargo 1/1 绿＋fixtures 臂 1/1 绿＋R323 1/1 绿；vitest bindingsLayer 11/11＋mcpBridge 81/81＋extensionHost H2 档绿 |
+| 变异 A/B → 复原 | A＝bindingsLayer 1 failed；B＝cargo 证人 failed（幽灵键 ok:true written:1）→ 各复原绿 |
+| 全量 `cargo test --offline` | **392 passed・0 failed・1 ignored・rc0**（298.68s；分母＝锁族基线 391＋新证人 1＝逐位对上） |
+| `pnpm build` | **rc0**・`✓ built in 1m 11s` |
+| 全量 vitest | **208 档／2477 格 rc0**（50.23s；分母核账：锁族基线 2472＋bindingsLayer hitShape 三格＋mcpBridge E29 一格＋extensionHost H2 一格＝**+5 ⇒ 2477，逐位对上**）。⚠ 首跑 2476/2477＝parseFile 帽档并行下 5s 超时——**负载抖动非本批产物**（left4dead2 占 77% CPU 期间连超四次；游戏退出后单跑 3.2s 绿、extensionHost 整档单跑 282/282 绿、全量复跑 208/2477 干净收口） |
+
+## 六、销账与余账
+- **H2/H3 结案**（卷七十二定义、卷七十五施工顺序第四刀）：数字 ctx 消毒成幽灵键／name 含:: 三段键／绝对 file 照收／celltype 键面多颗:: 四族从「病理」升格为「当场红的尺＋BAD_ARGS 整枪拒（⛔ 静默跳过、⛔ 折怪名落表）」；import 线 malformed 单条跳过＋note（⛔ 整批拒＝把已落盘的档说成失败）。
+- 余账照卷七十五施工顺序：**N1／C1+M1** 各按原序；H1c（待产品裁决）／N2（悬案先查后裁）／AG-H2（先方案册，排最后）。
+- 新登记余账：**host.setDocBindings/docLayerWrite 裸键 `::` face**（写侧判据层对裸键含:: 不设防——纯内核，需独立小批；本刀 ⛔ 越界）。
+- 边界：⛔ commit（用户未令）；工作树多批未提交改动（R435／R436／R437／审查代理／CO-H1／锁族等）原样未动；本批新物＝`shared/bindingsLayer.ts`（HIT_STRING_CAP/HitShapeRejection/shapeHit/hitsShapeError）＋`shared/bindingsFixtures.json`（hitShape 族）＋`protocol.rs`（shape_hit/hits_shape_error/complete_bindings_hits_error/doc 通道链/bindings_set_at H3/import skip/fixtures 臂/R323 扩）＋`mcpserver.rs`（compile_complete_bindings_tool 重work）＋`mcpserver.test.rs`（证人）＋`toolsDomain.ts`/`customEditors.ts`/`dispatch.ts` 三 handler＋`bindingsLayer.test.ts`/`mcpBridge.test.ts`/`extensionHost.test.ts` 三档＋`selfClaims.json` 两豁免＋`tauriMirror.test.ts` 一豁免＋本卷。
+
+*取证口径：本卷全部行号与读数出自 2026-11-11 凌晨本会话亲手跑（证人定向=h2h3-green1.log・h2h3-green2.log；变异 B=h2h3-mutB.log；全量 cargo=h2h3-cargo-full.log；build=h2h3-build.log；vitest 全量=h2h3-vitest-full.log（首跑含 parseFile 负载抖）・h2h3-vitest-full2.log（干净）・h2h3-ext-retry.log（extensionHost 单跑 282/282）；名册批=现场终端）。E29 keys() 修正与 expandRepeat 形为修面中亲写；「先跑 cargo+build、vitest 晚点」为用户当面裁决（left4dead2 占 CPU 期间），游戏退出后 vitest 全量补齐。*
+
+# 卷八十 · 第五掘：配置持久化面——新锁域圈外的四臂裸写（2026-11-11 凌晨·续卷七十九，接刀方在途·本卷以句锚⛔ 行号）
+
+> ⚠ 床况声明：本轮现读 `git status` 见 `agent.rs`/`protocol.rs` 工作区改动（M）＝接刀方在途——本卷对该两档**只以独一特征句定位锚**（如「updateConfig：写盘失败」「留档写入失败」），落卷时行号 L1929/L2568/L2593 为当时读数，接刀方合入后自漂移。卷七十八/七十九两笔收口（锁族三锁+.hits 形状闸）本轮已通读，手法与纪律（尺先行首跑红/os error 两脸/变异自证/名册同步）**无异议**，本卷只做补掘与接缝，⛔ 改其结论。
+
+## CF-H1 · 配置/留档族四臂裸 `fs::write`——三把锁没圈到的同族最后一块（本轮定案）
+- 名册现测（本轮逐 fn 体数 `fs::write:` 与 `atomic_write|write_json|Guard`）：`update_settings_file`（锚句「updateConfig：写盘失败」，另同族「永久允许：写盘失败」一臂在 gates 邻域）· `append_output_at`（锚「留档写入失败」）· `publish_problems_at`（锚「诊断快照落盘失败」）＝**四臂全裸**（atomic/锁全 0）。对照组 `update_config_at` 走 `write_json` 那 14 处守卫名册（卷七十八）⛔ 覆盖这几颗——它们不进 `write_json`，走各自的 raw write。
+- 三道伤（按卷七十四同款分级）：① **撕裂**＝断电/杀进程半截 settings.json ⇒ 该档从此"坏档拒写"（L 注释自白「⛔ 覆盖坏档」的纪律**自己造出坏档**＝半截文件把后续 updateConfig 全拒，用户只剩手修——坏档纪律与裸写并存＝自挖坑闭环）；② **RMWA 互顶**＝updateConfig 保形 splice 整档改写，两窗并改**不同键**也互丢（后写者拿的旧文不含对方那颗）——与卷七十八 H1a 正脸同款，键不同⛔ 免疫；③ compile.log 的读全+帽裁+写全三步，两窗并发保存＝整段互顶（比快照索引那族更粗）。
+- 修面（给接刀方的最小形）：四臂终点写换 `snapshots::atomic_write`（主人现成，卷七十八已给它加了独占临时名+残骸收）；**⛔ 进 snapshots 网**（.vscode/settings.json 是用户手编档，20 版复制进 .vv 属越界——atomicity 是终点那颗的替换，非全链重构：**坏档拒写在前、verify_spliced 回读自检在后，两道原有纪律一颗都⛔ 顺手拿掉**）；锁归属裁决＝settings 臂建议进 `TABLE_WRITE_LOCK` 域（它已是 14 颗的表锁家，settings.json 只是另一张跨家档）或自成一颗 SETTINGS 小锁——归接刀方定夺，本卷只点名"别留锁域洞"。compile.log/problems.json 在 `.vv` 族内，atomic_write 化即可，快照依旧免。
+- 扩展壳对照：写走 `vscode.WorkspaceConfiguration.update`（VS Code 内部序列化＋原子）＝**桌面单侧病**，两壳同尺在此反而是"桌面学 VS Code"⛔ 反向。
+- 证人建议：行为格＝双线程 updateConfig 互异两颗键 ⇒ 盘上两键都在（照卷七十八"半设半删才咬得到"的反假绿手笔同款——只设同键会被"后写整档"混过去）＋撕裂臂用 atomic 已有形（临时档残骸清零复跑）。
+
+## CF-✅ 配置面健康登记（本族读下来，好的一面要留名）
+1. `shared/hostConfig.ts`＝折叠主人单点＋取舍⛔ 两壳各写＋fixtures 成对判＋越界回落记账带小码——全仓配置域的模范生；language 键"读面上屏/写面另名册 VV_WRITEABLE"的两次自我更正（R200/#158→R236/#171）都照实注在文件头⛔ 静默替换——这族⛔ 动。
+2. `splice_setting_text` 保形四段找＋顶层非对象"⛔ 按猜的形状覆盖"当场拒＋`verify_spliced` 落盘前**回读自检**（扫描器找错跨度当场红）——CF-H1 动的是它终点那颗 write，这套中段纪律一颗都别碰。
+3. `reloadWindowGuarded`（src/app/reloadWindow.ts）＝脏守卫算子纯逻辑＋"有脏必拦无脏直载"口径照 VS Code 同款＋注入形可 node 直测——热重载兜底在册健康（卷七十四前科里"吞未保存编辑"那族病，这仓已治在这颗上）。
+
+## 销账总表（六卷合并·截至本卷末）
+**已由接刀方收口**：H1a/H1b/AG-H1（卷七十八·三锁+占槽+整行续）；H2/H3（卷七十九·shapeHit+键面闸，14 案夹具）。
+**仍在账**：CF-H1(本卷新，接刀方锁域的收尾件)｜N1(watcher 表名分诊)｜CO-H1(worker deadline)｜M1-M3｜C1｜N2(悬案)｜AG-H3(全仓名册底数 14 颗 Command::new：agent5/oc3/ckpt3/proto4/main3/mcp2/audit1+test5——接刀方 agent.rs M 改动疑似已在处理此颗，结案时以盘上现读为准⛔ 按本卷底数抄)｜AG-H2/H1c(需产品裁决)｜AG-M1(结案登记：连接独线程，串台不成立)。
+
+*取证口径：本卷对 protocol.rs/agent.rs 的判读以"四臂 fs::write 计数＝1/2/1+邻臂 1、atomic|lock 全 0"的本轮逐 fn 体实测为据；接刀方若已合入改动，请以同款 fn 体重测后按盘上现读改判——两卷口径冲突时一律以新实测为准，旧卷（七十四/七十五）中"两处 spawn"等点位同此规则复核。*
