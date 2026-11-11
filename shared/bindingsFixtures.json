@@ -2,10 +2,26 @@
   "_why": "R167b 的成对判据正本：TS（`shared/bindingsLayer.ts`）与 Rust（`src-tauri/src/protocol.rs` 的镜像）吃**同一份**输入，必须吐出同一张表。⛔ 拿这份文件当「文档」——它由 vitest 与 cargo test 各读一遍，改一边不改另一边当场红。",
   "_convention": "docRel/dir/expected 的 value 与 `宿主::实例` 前缀键里的宿主段：写进表的是**相对那一层目录**，读回给调用方才折成根相对。",
   "normalize": [
-    { "in": "adder.v", "out": "adder.v", "note": "已有别的扩展 ⇒ 原样保留（强套 .djs 尾＝resolvePartRef 永久解不到）" },
-    { "in": "fsm.djs.djs", "out": "fsm.djs", "note": "剥重复 .djs 只留一条（test_files 里实证的写入侧残留）" },
-    { "in": "plain", "out": "plain.djs", "note": "无扩展 ⇒ 补沙盒主形" },
-    { "in": "", "out": "", "note": "空串原样交回（调用方据此判这颗没值）" }
+    {
+      "in": "adder.v",
+      "out": "adder.v",
+      "note": "已有别的扩展 ⇒ 原样保留（强套 .djs 尾＝resolvePartRef 永久解不到）"
+    },
+    {
+      "in": "fsm.djs.djs",
+      "out": "fsm.djs",
+      "note": "剥重复 .djs 只留一条（test_files 里实证的写入侧残留）"
+    },
+    {
+      "in": "plain",
+      "out": "plain.djs",
+      "note": "无扩展 ⇒ 补沙盒主形"
+    },
+    {
+      "in": "",
+      "out": "",
+      "note": "空串原样交回（调用方据此判这颗没值）"
+    }
   ],
   "write": [
     {
@@ -32,23 +48,46 @@
     {
       "name": "工程根文档：值按根相对写（根层不需要 ../）",
       "docRel": "top.djs",
-      "existing": { "other.djs::x": "p.djs" },
-      "incoming": { "inst": "parts/q.djs" },
-      "expected": { "other.djs::x": "p.djs", "top.djs::inst": "parts/q.djs" }
+      "existing": {
+        "other.djs::x": "p.djs"
+      },
+      "incoming": {
+        "inst": "parts/q.djs"
+      },
+      "expected": {
+        "other.djs::x": "p.djs",
+        "top.djs::inst": "parts/q.djs"
+      }
     },
     {
       "name": "写入的部件名先归一（三形一起递）",
       "docRel": "top.djs",
       "existing": {},
-      "incoming": { "g": "adder.v", "h": "fsm.djs.djs", "i": "plain" },
-      "expected": { "top.djs::g": "adder.v", "top.djs::h": "fsm.djs", "top.djs::i": "plain.djs" }
+      "incoming": {
+        "g": "adder.v",
+        "h": "fsm.djs.djs",
+        "i": "plain"
+      },
+      "expected": {
+        "top.djs::g": "adder.v",
+        "top.djs::h": "fsm.djs",
+        "top.djs::i": "plain.djs"
+      }
     },
     {
       "name": "空值＝忽略这一条（⛔ 当「点名要删」，删走 setBindingInDir(null)）",
       "docRel": "alu_top/fsm_controller.djs",
-      "existing": { "fsm_controller.djs::a": "keep.djs" },
-      "incoming": { "a": "", "b": "x.djs" },
-      "expected": { "fsm_controller.djs::a": "keep.djs", "fsm_controller.djs::b": "../x.djs" },
+      "existing": {
+        "fsm_controller.djs::a": "keep.djs"
+      },
+      "incoming": {
+        "a": "",
+        "b": "x.djs"
+      },
+      "expected": {
+        "fsm_controller.djs::a": "keep.djs",
+        "fsm_controller.djs::b": "../x.djs"
+      },
       "note": "入站值＝根相对（`x.djs` 住在根），本层表在 alu_top ⇒ 落成 `../x.djs`；空值那条既⛔ 新增也⛔ 顶掉 keep.djs"
     }
   ],
@@ -57,31 +96,51 @@
       "name": "跨层值与前缀键的宿主段都按那一层目录折回根相对",
       "dir": "alu_top",
       "seed": {},
-      "layer": { "b": "../shared/x.djs", "h.djs::i": "g.djs" },
-      "expected": { "b": "shared/x.djs", "alu_top/h.djs::i": "alu_top/g.djs" },
+      "layer": {
+        "b": "../shared/x.djs",
+        "h.djs::i": "g.djs"
+      },
+      "expected": {
+        "b": "shared/x.djs",
+        "alu_top/h.djs::i": "alu_top/g.djs"
+      },
       "note": "折叠视图的键与值**都**是根相对：宿主段 `h.djs` 住在 alu_top 那层 ⇒ 折成 `alu_top/h.djs::i`（R145；webview 按 raw.host＝根相对名匹配前缀）"
     },
     {
       "name": "别层宿主段带 ../ 时也跟着折（折叠视图的键必须成根相对，webview 按它匹配前缀）",
       "dir": "sub",
       "seed": {},
-      "layer": { "../other/h.djs::i": "p.djs" },
-      "expected": { "other/h.djs::i": "sub/p.djs" },
+      "layer": {
+        "../other/h.djs::i": "p.djs"
+      },
+      "expected": {
+        "other/h.djs::i": "sub/p.djs"
+      },
       "note": "宿主段带 `../` 时也跟着折；值同样按**那一层**折（p.djs 住在 sub 里 ⇒ sub/p.djs）"
     },
     {
       "name": "本层写空值＝取消远层那一条（覆盖语义的另一半）",
       "dir": "",
-      "seed": { "z": "root/z.djs" },
-      "layer": { "z": "" },
+      "seed": {
+        "z": "root/z.djs"
+      },
+      "layer": {
+        "z": ""
+      },
       "expected": {}
     },
     {
       "name": "近层覆盖远层（同键后写的那层赢）",
       "dir": "alu_top",
-      "seed": { "counter": "root/counter.djs" },
-      "layer": { "counter": "local.djs" },
-      "expected": { "counter": "alu_top/local.djs" }
+      "seed": {
+        "counter": "root/counter.djs"
+      },
+      "layer": {
+        "counter": "local.djs"
+      },
+      "expected": {
+        "counter": "alu_top/local.djs"
+      }
     }
   ],
   "complete": [
@@ -89,70 +148,445 @@
       "name": "同层与跨层各一条：键的宿主段与值都相对本层（dir=sub）",
       "docRel": "sub/top.djs",
       "hits": [
-        { "ctx": "sub/top.djs", "name": "u1", "file": "parts/adder.djs" },
-        { "ctx": "sub/child.djs", "name": "c1", "file": "sub/x.djs" }
+        {
+          "ctx": "sub/top.djs",
+          "name": "u1",
+          "file": "parts/adder.djs"
+        },
+        {
+          "ctx": "sub/child.djs",
+          "name": "c1",
+          "file": "sub/x.djs"
+        }
       ],
       "recorded": [],
       "expected": [
-        { "key": "top.djs::u1", "value": "../parts/adder.djs" },
-        { "key": "child.djs::c1", "value": "x.djs" }
+        {
+          "key": "top.djs::u1",
+          "value": "../parts/adder.djs"
+        },
+        {
+          "key": "child.djs::c1",
+          "value": "x.djs"
+        }
       ],
       "note": "部件住在工程根以外的层 ⇒ 值必须带 `../`；写侧不折（R167b §4#19 的写侧那半颗同族）"
     },
     {
       "name": "已录入（前缀键命中）⇒ ⛔ 覆写用户手写的那条",
       "docRel": "top.djs",
-      "hits": [{ "ctx": "top.djs", "name": "adder", "file": "root_adder.djs" }],
-      "recorded": [{ "ctx": "top.djs", "keys": ["top.djs::adder"] }],
+      "hits": [
+        {
+          "ctx": "top.djs",
+          "name": "adder",
+          "file": "root_adder.djs"
+        }
+      ],
+      "recorded": [
+        {
+          "ctx": "top.djs",
+          "keys": [
+            "top.djs::adder"
+          ]
+        }
+      ],
       "expected": []
     },
     {
       "name": "已录入（裸键命中）同样跳过；ctx=''＝本文档（画布顶层实例不带宿主段）",
       "docRel": "top.djs",
-      "hits": [{ "ctx": "", "name": "mux", "file": "lib/mux.djs" }],
-      "recorded": [{ "ctx": "top.djs", "keys": ["mux"] }],
+      "hits": [
+        {
+          "ctx": "",
+          "name": "mux",
+          "file": "lib/mux.djs"
+        }
+      ],
+      "recorded": [
+        {
+          "ctx": "top.djs",
+          "keys": [
+            "mux"
+          ]
+        }
+      ],
       "expected": []
     },
     {
       "name": "命中⛔ 带部件文件 ⇒ 整条跳过（空值进表＝读侧把远层那条删掉）",
       "docRel": "sub/top.djs",
       "hits": [
-        { "ctx": "sub/top.djs", "name": "u1", "file": "" },
-        { "ctx": "sub/top.djs", "name": "u2", "file": "sub/ok.djs" }
+        {
+          "ctx": "sub/top.djs",
+          "name": "u1",
+          "file": ""
+        },
+        {
+          "ctx": "sub/top.djs",
+          "name": "u2",
+          "file": "sub/ok.djs"
+        }
       ],
       "recorded": [],
-      "expected": [{ "key": "top.djs::u2", "value": "ok.djs" }],
+      "expected": [
+        {
+          "key": "top.djs::u2",
+          "value": "ok.djs"
+        }
+      ],
       "note": "hits 是 agent 能直接喂的实参（compile.completeBindings）＝外部边界，⛔ 让一颗空串变成删除指令"
     },
     {
       "name": "同名多命中：同宿主只记第一条，不同宿主各记一条；部件名先归一",
       "docRel": "top.djs",
       "hits": [
-        { "ctx": "top.djs", "name": "u1", "file": "a.djs" },
-        { "ctx": "top.djs", "name": "u1", "file": "b.djs" },
-        { "ctx": "sub/child.djs", "name": "u1", "file": "c.djs.djs" }
+        {
+          "ctx": "top.djs",
+          "name": "u1",
+          "file": "a.djs"
+        },
+        {
+          "ctx": "top.djs",
+          "name": "u1",
+          "file": "b.djs"
+        },
+        {
+          "ctx": "sub/child.djs",
+          "name": "u1",
+          "file": "c.djs.djs"
+        }
       ],
       "recorded": [],
       "expected": [
-        { "key": "top.djs::u1", "value": "a.djs" },
-        { "key": "sub/child.djs::u1", "value": "c.djs" }
+        {
+          "key": "top.djs::u1",
+          "value": "a.djs"
+        },
+        {
+          "key": "sub/child.djs::u1",
+          "value": "c.djs"
+        }
       ]
     }
   ],
   "hitShape": [
-    { "name": "全键照收", "hit": { "ctx": "top.v", "name": "adder", "file": "adder.v" }, "ok": true, "expected": { "ctx": "top.v", "name": "adder", "file": "adder.v" } },
-    { "name": "ctx 空＝本文档（画布顶层实例不带宿主段）", "hit": { "ctx": "", "name": "u1", "file": "x.djs" }, "ok": true, "expected": { "ctx": "", "name": "u1", "file": "x.djs" } },
-    { "name": "file 空＝内核跳过那条（空值进表＝读侧删远层，completePlan 既有语义，形状闸照放）", "hit": { "ctx": "top.v", "name": "u1", "file": "" }, "ok": true, "expected": { "ctx": "top.v", "name": "u1", "file": "" } },
-    { "name": "ctx·file 缺席＝折成空串（auditBindings 产出总带三键，缺席是外部喂的形）", "hit": { "name": "u1" }, "ok": true, "expected": { "ctx": "", "name": "u1", "file": "" } },
-    { "name": "name 恰 512 码元＝边界收（帽咬在 >512）", "hit": { "ctx": "top.v", "name": { "$repeat": ["a", 512] }, "file": "x.djs" }, "ok": true },
-    { "name": "ctx '电'×257＝按 UTF-16 码元计（257≤512 收；按字节计 771 会误拒——CJK 名正当）", "hit": { "ctx": { "$repeat": ["电", 257] }, "name": "u1", "file": "x.djs" }, "ok": true },
-    { "name": "hit 是数字＝整颗拒", "hit": 42, "ok": false, "field": "hit", "face": "type" },
-    { "name": "hit 是数组＝整颗拒", "hit": ["x"], "ok": false, "field": "hit", "face": "type" },
-    { "name": "ctx 是数字＝消毒成 \"42\" 幽灵键族（H2 红脸本体）", "hit": { "ctx": 42, "name": "u1", "file": "x.djs" }, "ok": false, "field": "ctx", "face": "type" },
-    { "name": "name 是对象", "hit": { "ctx": "top.v", "name": {}, "file": "x.djs" }, "ok": false, "field": "name", "face": "type" },
-    { "name": "file 是布尔", "hit": { "ctx": "top.v", "name": "u1", "file": true }, "ok": false, "field": "file", "face": "type" },
-    { "name": "name 含 ::（H3：前缀键由表内部拼，读侧只剥最后一颗）", "hit": { "ctx": "top.v", "name": "x::y", "file": "x.djs" }, "ok": false, "field": "name", "face": "sep" },
-    { "name": "name 全空白＝空键那族", "hit": { "ctx": "top.v", "name": "   ", "file": "x.djs" }, "ok": false, "field": "name", "face": "blank" },
-    { "name": "ctx 513 码元＝超帽拒", "hit": { "ctx": { "$repeat": ["a", 513] }, "name": "u1", "file": "x.djs" }, "ok": false, "field": "ctx", "face": "cap" }
+    {
+      "name": "全键照收",
+      "hit": {
+        "ctx": "top.v",
+        "name": "adder",
+        "file": "adder.v"
+      },
+      "ok": true,
+      "expected": {
+        "ctx": "top.v",
+        "name": "adder",
+        "file": "adder.v"
+      }
+    },
+    {
+      "name": "ctx 空＝本文档（画布顶层实例不带宿主段）",
+      "hit": {
+        "ctx": "",
+        "name": "u1",
+        "file": "x.djs"
+      },
+      "ok": true,
+      "expected": {
+        "ctx": "",
+        "name": "u1",
+        "file": "x.djs"
+      }
+    },
+    {
+      "name": "file 空＝内核跳过那条（空值进表＝读侧删远层，completePlan 既有语义，形状闸照放）",
+      "hit": {
+        "ctx": "top.v",
+        "name": "u1",
+        "file": ""
+      },
+      "ok": true,
+      "expected": {
+        "ctx": "top.v",
+        "name": "u1",
+        "file": ""
+      }
+    },
+    {
+      "name": "ctx·file 缺席＝折成空串（auditBindings 产出总带三键，缺席是外部喂的形）",
+      "hit": {
+        "name": "u1"
+      },
+      "ok": true,
+      "expected": {
+        "ctx": "",
+        "name": "u1",
+        "file": ""
+      }
+    },
+    {
+      "name": "name 恰 512 码元＝边界收（帽咬在 >512）",
+      "hit": {
+        "ctx": "top.v",
+        "name": {
+          "$repeat": [
+            "a",
+            512
+          ]
+        },
+        "file": "x.djs"
+      },
+      "ok": true
+    },
+    {
+      "name": "ctx '电'×257＝按 UTF-16 码元计（257≤512 收；按字节计 771 会误拒——CJK 名正当）",
+      "hit": {
+        "ctx": {
+          "$repeat": [
+            "电",
+            257
+          ]
+        },
+        "name": "u1",
+        "file": "x.djs"
+      },
+      "ok": true
+    },
+    {
+      "name": "hit 是数字＝整颗拒",
+      "hit": 42,
+      "ok": false,
+      "field": "hit",
+      "face": "type"
+    },
+    {
+      "name": "hit 是数组＝整颗拒",
+      "hit": [
+        "x"
+      ],
+      "ok": false,
+      "field": "hit",
+      "face": "type"
+    },
+    {
+      "name": "ctx 是数字＝消毒成 \"42\" 幽灵键族（H2 红脸本体）",
+      "hit": {
+        "ctx": 42,
+        "name": "u1",
+        "file": "x.djs"
+      },
+      "ok": false,
+      "field": "ctx",
+      "face": "type"
+    },
+    {
+      "name": "name 是对象",
+      "hit": {
+        "ctx": "top.v",
+        "name": {},
+        "file": "x.djs"
+      },
+      "ok": false,
+      "field": "name",
+      "face": "type"
+    },
+    {
+      "name": "file 是布尔",
+      "hit": {
+        "ctx": "top.v",
+        "name": "u1",
+        "file": true
+      },
+      "ok": false,
+      "field": "file",
+      "face": "type"
+    },
+    {
+      "name": "name 含 ::（H3：前缀键由表内部拼，读侧只剥最后一颗）",
+      "hit": {
+        "ctx": "top.v",
+        "name": "x::y",
+        "file": "x.djs"
+      },
+      "ok": false,
+      "field": "name",
+      "face": "sep"
+    },
+    {
+      "name": "name 全空白＝空键那族",
+      "hit": {
+        "ctx": "top.v",
+        "name": "   ",
+        "file": "x.djs"
+      },
+      "ok": false,
+      "field": "name",
+      "face": "blank"
+    },
+    {
+      "name": "ctx 513 码元＝超帽拒",
+      "hit": {
+        "ctx": {
+          "$repeat": [
+            "a",
+            513
+          ]
+        },
+        "name": "u1",
+        "file": "x.djs"
+      },
+      "ok": false,
+      "field": "ctx",
+      "face": "cap"
+    }
+  ],
+  "caseClash": [
+    {
+      "name": "Windows 双形相撞：旧 top.v::a 在场、新写顶位异体的 Top.v::a",
+      "before": {
+        "top.v::a": "x.djs"
+      },
+      "after": {
+        "top.v::a": "x.djs",
+        "Top.v::a": "x.djs"
+      },
+      "expect": [
+        [
+          "top.v::a",
+          "Top.v::a"
+        ]
+      ]
+    },
+    {
+      "name": "同字重写＝顶值不告（只更值没添新位）",
+      "before": {
+        "top.djs::g": "a.djs"
+      },
+      "after": {
+        "top.djs::g": "b.djs"
+      },
+      "expect": []
+    },
+    {
+      "name": "无撞的正常落表",
+      "before": {
+        "top.v::a": "x"
+      },
+      "after": {
+        "top.v::a": "x",
+        "sub/b.djs::b": "y"
+      },
+      "expect": []
+    },
+    {
+      "name": "旧表自含双形（历史种下）：不撞新键时⛔ 惊动（本判据只答\"这颗新键撞谁\"）",
+      "before": {
+        "p.djs::i": "a",
+        "P.djs::i": "b"
+      },
+      "after": {
+        "p.djs::i": "a",
+        "P.djs::i": "b",
+        "Q.v::k": "x"
+      },
+      "expect": []
+    },
+    {
+      "name": "新键撞进旧表双形：说不准撞了谁＝旧键位记空串",
+      "before": {
+        "p.djs::i": "a",
+        "P.djs::i": "b"
+      },
+      "after": {
+        "p.djs::i": "a",
+        "P.djs::i": "b",
+        "P.DJS::i": "c"
+      },
+      "expect": [
+        [
+          "",
+          "P.DJS::i"
+        ]
+      ]
+    },
+    {
+      "name": "值侧大小写差⛔ 算撞：两颗不同键的部件值同解一真档是正常引用（判据只答键面）",
+      "before": {
+        "x": "parts/A.djs"
+      },
+      "after": {
+        "x": "parts/A.djs",
+        "y": "PARTS/A.djs"
+      },
+      "expect": []
+    }
+  ],
+  "tableOrder": [
+    {
+      "name": "惯常全形：meta 在顶、circuits/bindings 居中、私货殿后（Z 排在 a 前＝码点序，⛔ locale 序）",
+      "keys": [
+        "schemaVersion",
+        "bindings",
+        "circuits",
+        "meta",
+        "zeta",
+        "Zeta"
+      ],
+      "expect": [
+        "schemaVersion",
+        "meta",
+        "circuits",
+        "bindings",
+        "Zeta",
+        "zeta"
+      ]
+    },
+    {
+      "name": "裸表：circuits/bindings 缺席照补（空＝一句真话，旧桌面侧同款）",
+      "keys": [],
+      "expect": [
+        "circuits",
+        "bindings"
+      ]
+    },
+    {
+      "name": "只手写了 bindings：circuits 仍补、绑在规矩位",
+      "keys": [
+        "bindings"
+      ],
+      "expect": [
+        "circuits",
+        "bindings"
+      ]
+    },
+    {
+      "name": "乱序私货全排定",
+      "keys": [
+        "tail",
+        "Head",
+        "kind",
+        "$schema"
+      ],
+      "expect": [
+        "$schema",
+        "kind",
+        "circuits",
+        "bindings",
+        "Head",
+        "tail"
+      ]
+    },
+    {
+      "name": "重复输入键＝幂等不重出",
+      "keys": [
+        "bindings",
+        "bindings",
+        "circuits"
+      ],
+      "expect": [
+        "circuits",
+        "bindings"
+      ]
+    }
   ]
 }

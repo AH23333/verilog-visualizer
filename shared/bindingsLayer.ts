@@ -239,3 +239,44 @@ export function layerFold(merged: BindingMap, dir: string, layer: BindingMap): B
   }
   return out;
 }
+
+/**
+ * C1（卷八十）：大小写歧义告警的唯一判据（两壳各吃这颗的镜像，成对判＝夹具 caseClash 族）。
+ * 答"after 里**新增**的键中，有哪颗与旧表某颗同位异体（lowercase 后相等、字面不等）"，
+ * 回 `[[旧键, 新键], ...]`。Windows/macOS 文件系统不吃大小写：`parts/A.djs` 与 `parts/a.djs`
+ * 两键解到同一真档，链折叠却把它们当两颗独立条目（近层互顶、L4 轨迹各说各话）。
+ * 这颗⛔ 裁决——裁决住调用方：**warn 上账、⛔ 拒写、⛔ 自动折叠**（Linux 上那两颗是真实双档，
+ * 收编会毁真数据）。before 自身已含同位双形（历史种下）时，撞进那颗的新键也点名（旧键位记空串＝"旧表里那颗说不准是谁"）。
+ */
+export function findCaseClashes(before: BindingMap, after: BindingMap): Array<[string, string]> {
+  const low = new Map<string, string | ''>();              // 小写形 ⇒ 原字面；''＝旧表内已双形
+  for (const k of Object.keys(before || {})) {
+    const l = k.toLowerCase();
+    if (!low.has(l)) low.set(l, k);
+    else if (low.get(l) !== k) low.set(l, '');
+  }
+  const out: Array<[string, string]> = [];
+  for (const k of Object.keys(after || {})) {
+    if (before && Object.prototype.hasOwnProperty.call(before, k)) continue;   // 同字重写＝顶值，不算新增歧义
+    const hit = low.get(k.toLowerCase());
+    if (hit === undefined) continue;
+    out.push([hit, k]);
+  }
+  return out;
+}
+
+/**
+ * M1（卷八十）：`.verilogviz.json` 落盘文面的**顶层键序**唯一主人——两壳此前各写一份
+ * （扩展壳＝插入序殿后、桌面＝serde BTreeMap 字母序殿后），custom 顶层键（$schema 之外用户/工具自加的）
+ * 在两壳各排各的＝同表两脸，旧注释那句"碰到那天再评"由 caseClash 夹具族同批兑现：**字母序定形**。
+ * 规则（`tableOrder` 族夹具逐案成对判，Rust 镜像＝`protocol.rs::table_text_key_order`）：
+ *  HEAD 四键按惯序在前（在场才列）→ `circuits`（**缺席也补**——显式取消表的空是一句真话）
+ *  → `bindings`（同）→ 其余键**字母序**殿后（localeCompare⛔ 用——正字法随 locale 漂，取码点序）。
+ */
+export function tableTextKeyOrder(keys: string[]): string[] {
+  const set = new Set(keys);
+  const head = ['$schema', 'schemaVersion', 'kind', 'meta'].filter((h) => set.has(h));
+  const fixed = new Set([...head, 'circuits', 'bindings']);
+  const rest = [...set].filter((k) => !fixed.has(k)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return [...head, 'circuits', 'bindings', ...rest];
+}

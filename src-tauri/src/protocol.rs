@@ -1225,23 +1225,29 @@ impl Drop for TableWriteGuard {
 
 /// `.verilogviz.json` 落盘文面＝契约主人逐字形（台账移交⑨ 落地：扩展壳 `writeMeta` 的桌面镜像——
 /// 「以 shared/ 契约为唯一主人，两壳都从契约读，⛔ 各自维护」）：
-/// 顶层键序＝HEAD_KEYS（$schema/schemaVersion/kind/meta）领头 → circuits（**缺席补 []**——显式取消表的
-/// 空也是一句真话）→ bindings（缺席补 {}）→ 其余键殿后；2 空格缩进＋**尾换行**。
-/// ⚠ 已知边界照实记：serde Map＝BTreeMap——「殿后保序」与嵌套键在桌面侧只能给**字母序**
-/// （扩展壳是插入序）；语料夹具的表都是单键绑定，这维差碰不到——碰到那天再评 preserve_order。
+/// 顶层键序＝`table_text_key_order`（M1／卷八十定形：HEAD 领头 → circuits（**缺席补 []**——显式
+/// 取消表的空也是一句真话）→ bindings（缺席补 {}）→ 其余键**码点字母序**；判据主人＝shared
+/// `tableTextKeyOrder`，两壳吃 `bindingsFixtures.json` tableOrder 族成对判——旧注"碰到那天再评
+/// preserve_order"那天由夹具落钉结案：字母序为正，扩展壳从插入序改对齐，⛔ 动 serde）。2 空格缩进＋尾换行。
+/// M1（卷八十）：`shared/bindingsLayer.ts::tableTextKeyOrder` 的桌面镜像——顶层键序唯一主人＝那颗，
+/// 此函数是它的判据脸（canonical 文面组装与夹具对拍臂都吃这颗，⛔ 两份规则）。字母序＝码点序
+/// （Rust String Ord 天然；TS 侧比较器同形），"碰到那天再评"由 tableOrder 族夹具结案。
+pub(crate) fn table_text_key_order(keys: &[String]) -> Vec<String> {
+    let set: std::collections::HashSet<&str> = keys.iter().map(|k| k.as_str()).collect();
+    let head: Vec<String> = ["$schema", "schemaVersion", "kind", "meta"].iter().filter(|h| set.contains(**h)).map(|h| h.to_string()).collect();
+    let mut rest: Vec<String> = keys.iter().filter(|k| !matches!(k.as_str(), "$schema" | "schemaVersion" | "kind" | "meta" | "circuits" | "bindings")).cloned().collect();
+    rest.sort();
+    rest.dedup();
+    [head, vec!["circuits".to_string(), "bindings".to_string()], rest].concat()
+}
+
 fn meta_table_canonical_text(v: &Value) -> String {
     let Some(map) = v.as_object() else { return serde_json::to_string_pretty(v).unwrap_or_default() + "\n" };
-    const HEAD_KEYS: [&str; 4] = ["$schema", "schemaVersion", "kind", "meta"];
-    let mut keys: Vec<&str> = Vec::new();
-    for h in HEAD_KEYS { if map.contains_key(h) { keys.push(h); } }
-    keys.push("circuits");
-    keys.push("bindings");
-    for k in map.keys() {
-        if !HEAD_KEYS.contains(&k.as_str()) && k != "circuits" && k != "bindings" { keys.push(k); }
-    }
+    // M1：键序判据交还镜像主人（旧 inline 那份 HEAD+push 的组装与此函数同规则——两份必漂，收一）。
+    let keys: Vec<String> = table_text_key_order(&map.keys().cloned().collect::<Vec<_>>());
     let mut s = String::from("{\n");
     for (i, k) in keys.iter().enumerate() {
-        let v = map.get(*k).cloned().unwrap_or_else(|| if *k == "circuits" { json!([]) } else { json!({}) });
+        let v = map.get(k).cloned().unwrap_or_else(|| if k == "circuits" { json!([]) } else { json!({}) });
         let pretty = serde_json::to_string_pretty(&v).unwrap_or_default();
         // 嵌套续行补一级缩进（对齐 JSON.stringify(_,_,2) 的深度缩进）
         let indented = pretty.lines().enumerate().map(|(n, l)| if n == 0 { l.to_string() } else { format!("  {l}") }).collect::<Vec<_>>().join("\n");
@@ -2400,6 +2406,28 @@ fn layer_value(dir: &str, full_root_rel: &str) -> String {
     }
 }
 
+/// C1（卷八十）：`shared/bindingsLayer.ts::findCaseClashes` 的桌面镜像——after **新增**键里与 before
+/// 某颗同位异体（lowercase 相等、字面不等）的 `[旧键, 新键]` 对（旧表自含双形时旧键位记空串）。
+/// ⛔ 裁决：调用方只落 warn 账（拒写会毁 Linux 真实双档；折叠＝静默改用户键面）——两壳同一把尺，
+/// 成对判＝`bindingsFixtures.json` caseClash 族（`bindings_fixtures_are_the_same_table_on_both_shells`）。
+fn find_case_clashes(before: &serde_json::Map<String, Value>, after: &serde_json::Map<String, Value>) -> Vec<(String, String)> {
+    let mut low: std::collections::HashMap<String, String> = std::collections::HashMap::new();   // 小写形⇒原字面；空串＝旧表已双形
+    for k in before.keys() {
+        let l = k.to_lowercase();
+        match low.get(&l) {
+            Some(held) if held == k || held.is_empty() => {}                    // 已记同一原字面或已标双形
+            Some(_) => { low.insert(l, String::new()); }
+            None => { low.insert(l, k.clone()); }
+        }
+    }
+    let mut out = Vec::new();
+    for k in after.keys() {
+        if before.contains_key(k.as_str()) { continue; }                        // 同字重写＝顶值，不算新增歧义
+        if let Some(hit) = low.get(&k.to_lowercase()) { out.push((hit.clone(), k.clone())); }
+    }
+    out
+}
+
 /// 批量落条目进某张目录层表（**一次**读改写；入参键/值已是本层形状＝`complete_plan` 的产出）。
 /// 表不在场＝建一张（用户裁决「目录里有部件就有表」）；其余条目一颗不碰。
 /// 为什么要有批量这颗：逐条读改写＝N 次落盘＝N 次 watcher 推送，一次「写全配置」能把部件清单刷 N 遍，
@@ -2428,6 +2456,13 @@ fn put_bindings_in_dir(root: &Path, dir_rel: &str, entries: &[(String, String)])
     }
     let after = obj.get("bindings").and_then(|b| b.as_object()).cloned().unwrap_or_default();
     write_json(root, &table, &obj)?;
+    // C1（卷八十）：真落盘之后才点名——撞键不拦（Linux 真双档合法），但账上必须看得见"这颗表里
+    // 出现同位异体键了"：Windows 上它们解同一档、链折叠互顶，readAudit 是唯一的归因路。
+    let clashes = find_case_clashes(&before, &after);
+    if !clashes.is_empty() {
+        let note = clashes.iter().map(|(o, n)| if o.is_empty() { format!("旧表双形⇐新「{n}」") } else { format!("「{o}」⇔「{n}」") }).collect::<Vec<_>>().join("、");
+        crate::audit::log_ref(root, "bindings.put", "bindings.caseclash", "auto", 0, &crate::audit::trace_id(), &json!({ "dir": dir_rel, "count": clashes.len(), "alert": true }), Some(&note), crate::gates::SUBJECT_DESKTOP, "host");
+    }
     Ok(Some(bindings_diff_string(dir_rel, &before, &after)))
 }
 
@@ -2533,6 +2568,9 @@ pub(crate) fn bindings_chain(root: &Path, doc: &str) -> serde_json::Map<String, 
             Ok(rel) => root.join(rel).parent().map(|p| p.to_path_buf()).unwrap_or_else(|| root.to_path_buf()),
             Err(e) => {
                 eprintln!("[vv-host] bindings_chain ⛔ 改写路径，按工程根折叠：{e}");
+                // M2／卷八十：屏幕面维持原裁决（⛔ 打扰），但账本要留这一行——"绑定莫名少几条"
+                // 从此在 readAudit 查得到（旧形只有这行 stderr，打包态没人看得见＝归因难第二根）。
+                crate::audit::log_ref(root, "bindings.chain", "chain.fold-defaulted-root", "auto", 0, &crate::audit::trace_id(), &json!({ "doc": doc, "alert": true }), Some(&e), crate::gates::SUBJECT_DESKTOP, "host");
                 root.to_path_buf()
             }
         }
@@ -8846,6 +8884,28 @@ mod envelope_tests {
                 }
             }
         }
+
+        // C1（账本卷八十）：撞键告警判据的成对臂——caseClash 族（两壳 find_case_clashes/findCaseClashes
+        // 各吃同一份；撞案点名 [旧键,新键]，旧表自含双形撞进＝旧键位空串，无撞案＝空集）。
+        let cc = fx.get("caseClash").and_then(|v| v.as_array()).expect("夹具缺 caseClash 族");
+        assert!(cc.len() >= 4, "caseClash 族只有 {} 颗（尺静默空跑）", cc.len());
+        for c in cc {
+            let empty = serde_json::Map::new();
+            let b = c["before"].as_object().unwrap_or(&empty);
+            let a = c["after"].as_object().unwrap_or(&empty);
+            let got: Vec<Value> = find_case_clashes(b, a).into_iter().map(|(o, n)| json!([o, n])).collect();
+            assert_eq!(got, *c["expect"].as_array().cloned().unwrap_or_default(), "caseClash 案 {:?}", c["name"]);
+        }
+
+        // M1（账本卷八十）：顶层键序主人的对拍臂——tableOrder 族喂 `table_text_key_order`
+        // （vitest 半颗吃同一族过 `tableTextKeyOrder`）。
+        let to = fx.get("tableOrder").and_then(|v| v.as_array()).expect("夹具缺 tableOrder 族");
+        assert!(to.len() >= 4, "tableOrder 族只有 {} 颗（尺静默空跑）", to.len());
+        for c in to {
+            let keys: Vec<String> = c["keys"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
+            let got: Vec<Value> = table_text_key_order(&keys).into_iter().map(Value::String).collect();
+            assert_eq!(got, *c["expect"].as_array().cloned().unwrap_or_default(), "tableOrder 案 {:?}", c["name"]);
+        }
     }
 
     /// hitShape 夹具的 `$repeat` 生成形展开（{ctx,name,file} 三键里 `{"$repeat":[字,数]}` ⇒ 字×数）。
@@ -10518,6 +10578,21 @@ mod write_tests {
         let parsed: serde_json::Value = serde_json::from_str(&strip_jsonc(text.trim_start_matches("\u{feff}"))).expect("并发完的档必须可解析");
         assert!(parsed.is_object(), "顶层得是对象");
         std::fs::remove_dir_all(&root).ok();
+    }
+    /// M2（卷八十）：坏形状 doc 退根折这一枪要在账上留痕——旧形只有 stderr 一行，
+    /// 打包态没人看得见＝"绑定莫名少几条"归因难的正根；现升 log_ref 一行（⛔ 上屏打扰维持原裁决）。
+    #[test]
+    fn bindings_chain_bad_shape_lands_audit_line_but_still_folds_from_root() {
+        let root = std::env::temp_dir().join(format!("vv-m2-{}", crate::audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let merged = bindings_chain(&root, "../escape/ghost.djs");
+        assert!(merged.is_empty(), "退根折且无表＝空视图，⛔  panic 也⛔ 猜路径");
+        let dir = root.join(".vv").join("audit");
+        let hit = std::fs::read_dir(&dir)
+            .map(|rd| rd.flatten().any(|e| std::fs::read_to_string(e.path()).unwrap_or_default().contains("chain.fold-defaulted-root")))
+            .unwrap_or(false);
+        std::fs::remove_dir_all(&root).ok();
+        assert!(hit, "坏形状折叠必须在当日账里留一行（M2）");
     }
 
     /// （答"应该有"＝名册 940／466 那一族；跑出来的这颗数才算读数。）

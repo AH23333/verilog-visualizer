@@ -386,6 +386,27 @@
    "closedIn": "R438（卷八十一施工批）",
    "title": "撤销/重做不落盘＝R37b\"每变更即落盘\"的缺半截（N2/卷七十三悬案——现读改判非协议疑难）",
    "owner": "现读定性：undo/redo 只 rebuildFromJson 不 commit ⇒画面回旧、盘与绑定表不回＝半撤销错觉正根。落：SandboxCanvas undo/redo 各补 commit()（自带快照比对⛔ 重复写；绑定表经 docLayerWrite 只覆本档条目随撤销自洽）。证人＝editorHistory 10/10（改动前科尺在场）。"
+  },
+  {
+   "id": "#215",
+   "state": "closed",
+   "closedIn": "R439（M1/C1/M2 余账批）",
+   "title": "bindings_chain 坏形状静默退根折：屏幕零呈现、账本无痕迹（M2/卷七十）",
+   "owner": "落：Err 支除 stderr 外补 log_ref（ref=chain.fold-defaulted-root，args.alert=true，verdict=auto——审计词表⛔ warn，警示级别由 args 表达）。证人＝cargo bindings_chain_bad_shape_lands_audit_line（空视图+账行在场双断言，首跑经头部误插事故后重插注册成功＝--list 双验）。"
+  },
+  {
+   "id": "#216",
+   "state": "closed",
+   "closedIn": "R439",
+   "title": "层表大小写歧义键窗：文件闸不区分、表键区分，Windows 同档双键互顶（C1/卷七十三）",
+   "owner": "落：判据主人 shared findCaseClashes + 桌面 put_bindings_in_dir 写后 warn + 扩展壳 setBindingInDir/setDocBindings 同臂（apiAudit 惰性 import 照模块环纪律）；⛔ 拒写 ⛔ 折叠（Linux 真双档合法）。成对判＝caseClash 夹具 6 案两壳各吃（含旧表自含双形⇐空串位、值面不算撞的边界）。"
+  },
+  {
+   "id": "#217",
+   "state": "closed",
+   "closedIn": "R439",
+   "title": "表落盘文面顶层键序两壳两脸：扩展壳插入序 vs 桌面字母序，\"碰到那天再评\"悬着（M1/卷七十）",
+   "owner": "定形结案＝码点字母序为正（对齐桌面既成事实，⛔ preserve_order 动 serde）：shared/tableTextKeyOrder 唯一主人 + Rust 镜像 table_text_key_order（canonical_text 的 inline 组装收编防双规则）+ writeMeta 改吃主人；tableOrder 夹具 5 案对拍，HEAD_KEYS 孤儿常量同批摘除。"
   }
  ]
 }

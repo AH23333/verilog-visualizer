@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   completePlan, docLayerWrite, layerFold, normalizePartName, splitBindingKey, joinBindingKey, dirChain, resolveLayerValue, relFrom,
-  shapeHit, hitsShapeError, HIT_STRING_CAP,
+  shapeHit, hitsShapeError, HIT_STRING_CAP, findCaseClashes, tableTextKeyOrder,
 } from '../../shared/bindingsLayer';
 
 type Map_ = Record<string, string>;
@@ -139,5 +139,21 @@ describe('H2（卷七十九）：hits 单颗形状闸 shapeHit/hitsShapeError（
     expect(hitsShapeError([{ ctx: 'a.v', name: 'u1', file: '' }], () => false), 'file 空＝⛔ 喂 relOk').toContain('不是工程内相对名');
     expect(hitsShapeError([null, { ctx: '', name: 'u1', file: '' }], () => true), '第 1 颗坏＝点名第 1 颗（⛔ 顺序漂移）').toContain('第 1 颗');
     expect(hitsShapeError([{ ctx: '', name: 'u1', file: '' }, { ctx: 42, name: 'u', file: '' }], () => true)).toContain('第 2 颗');
+  });
+});
+
+describe('C1（卷八十）：大小写撞键判据 findCaseClashes（Rust 镜像＝protocol.rs find_case_clashes，吃同一张 caseClash 夹具）', () => {
+  const cases = (fx as unknown as { caseClash: Array<{ name: string; before: Map_; after: Map_; expect: Array<[string, string]> }> }).caseClash;
+  it('夹具逐案吐同一对表（颗数⩾4＝防尺空跑）', () => {
+    expect(cases.length).toBeGreaterThanOrEqual(4);
+    for (const c of cases) expect(findCaseClashes(c.before, c.after), c.name).toEqual(c.expect);
+  });
+});
+
+describe('M1（卷八十）：顶层键序主人 tableTextKeyOrder（Rust 镜像＝protocol.rs table_text_key_order，吃同一张 tableOrder 夹具）', () => {
+  const cases = (fx as unknown as { tableOrder: Array<{ name: string; keys: string[]; expect: string[] }> }).tableOrder;
+  it('夹具逐案吐同一列序（颗数⩾4＝防尺空跑）', () => {
+    expect(cases.length).toBeGreaterThanOrEqual(4);
+    for (const c of cases) expect(tableTextKeyOrder(c.keys), c.name).toEqual(c.expect);
   });
 });

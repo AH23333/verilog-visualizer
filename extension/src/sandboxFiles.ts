@@ -34,7 +34,6 @@ interface VvMeta {
   _extra?: Record<string, unknown>;
 }
 
-const HEAD_KEYS = ['$schema', 'schemaVersion', 'kind', 'meta'];
 
 /** Workspace Trust（2026-11-08 深测续扫）写面闸：受限模式（工程不受信任）＝拦＋如实提示。
  *  工具面（executeTool 过闸的工具）由契约 perm 税目管（toolRegistry 那颗）；这颗管**没走工具层**的
@@ -115,13 +114,16 @@ async function readMeta(context: vscode.ExtensionContext): Promise<VvMeta> {
 async function writeMeta(context: vscode.ExtensionContext, meta: VvMeta, dirRel = ''): Promise<void> {
   const uri = metaUri(context, dirRel);
   const ex = meta._extra || {};
+  // M1／卷八十：顶层键序定形＝shared `tableTextKeyOrder` 唯一主人（桌面 canonical_text 同尺镜像——
+  // 旧形"私货殿后保序"是扩展壳插入序，而 serde BTreeMap 天然字母序＝同一张表两壳两脸；
+  // "碰到那天再评"由 tableOrder 夹具族落钉结案：字母序（码点）为正）。circuits/bindings 强制在场。
+  const src: Record<string, unknown> = { ...ex };
+  src.circuits = meta.circuits || [];                        // 空也是一句真话（显式取消表的语义在段上）
+  src.bindings = meta.bindings || {};
   const out: Record<string, unknown> = {};
-  for (const k of HEAD_KEYS) if (ex[k] !== undefined) out[k] = ex[k];          // 协议头按惯例顺序置前
-  out.circuits = meta.circuits || [];
-  out.bindings = meta.bindings || {};
-  for (const k of Object.keys(ex)) if (!HEAD_KEYS.includes(k)) out[k] = ex[k]; // 其余私货殿后保序
+  for (const k of tableTextKeyOrder(Object.keys(src))) out[k] = src[k];
   await then(vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(uri, '..')));
-  await writeWithSnapshotFs(uri, new TextEncoder().encode(JSON.stringify(out, null, 2) + '\n'));   // R280／#179 部件目录表/文件级绑定
+  await writeWithSnapshotFs(uri, new TextEncoder().encode(JSON.stringify(out, null, 2) + '\n'));   // R280／#179 —— 网挂进路
 }
 
 /**
@@ -131,7 +133,7 @@ async function writeMeta(context: vscode.ExtensionContext, meta: VvMeta, dirRel 
  *  - **已有别的扩展（.v/.gate/.json）⇒ 原样保留**⛔ 再套 `.djs` 尾巴
  *    （`.v` 闭包部件被归成 `adder.v.djs`＝resolvePartRef 永久解不到＝"绑了没反应"）。
  */
-import { completePlan, docLayerWrite, layerFold, layerValue, normalizePartName, relFrom, resolveLayerValue, dirChain, splitBindingKey } from '../../shared/bindingsLayer';
+import { completePlan, docLayerWrite, findCaseClashes, layerFold, tableTextKeyOrder, layerValue, normalizePartName, relFrom, resolveLayerValue, dirChain, splitBindingKey } from '../../shared/bindingsLayer';
 import type { BindingHit } from '../../shared/bindingsLayer';
 import { rolesRekey, rolesRemove, rolesMoveAcross } from '../../shared/rolesLayer';   // ⑨：roles 段判据唯一主人（桌面 protocol.rs 同族镜像）
 
@@ -217,6 +219,7 @@ export async function setBinding(context: vscode.ExtensionContext, celltype: str
 export async function setBindingInDir(context: vscode.ExtensionContext, dirRel: string, celltype: string, partName: string | null): Promise<void> {
   const dir = dirRel.split('/').filter(Boolean).join('/');
   const meta = await readMetaForWrite(context, dir);   // 5b92277 同尺：缺席建一张／坏表如实拒（⛔ 静默抹空盖写）
+  const before = { ...(meta.bindings || {}) };         // C1（卷八十）：撞键对照的写入前快照
   if (partName) {
     const full = normalizePartName(partName);
     meta.bindings[celltype] = layerValue(dir, full);          // 同层剥前缀、跨层写 `../`（一颗主人＝shared `layerValue`）
@@ -224,6 +227,20 @@ export async function setBindingInDir(context: vscode.ExtensionContext, dirRel: 
     delete meta.bindings[celltype];
   }
   await writeMeta(context, meta, dir);
+  void auditCaseClashes(context, dir, before, meta.bindings || {});
+}
+
+/** C1（卷八十）：同层大小写撞键上报——`shared/bindingsLayer.findCaseClashes` 主人，桌面
+ *  `put_bindings_in_dir` 同形镜像：告警⛔ 拒（Linux 上双大小写键是真实双档）、⛔ 折叠；
+ *  verdict 走 `auto`＋args.alert＝true（审计词表⛔ 扩，读账按 args.alert 筛警示行）。 */
+async function auditCaseClashes(context: vscode.ExtensionContext, dir: string, before: Record<string, string>, after: Record<string, string>): Promise<void> {
+  const clashes = findCaseClashes(before, after);
+  if (!clashes.length) return;
+  const note = clashes.map(([o, n]) => (o ? `「${o}」⇔「${n}」` : `旧表双形⇐新「${n}」`)).join('、');
+  try {
+    const { auditToolCall } = await import('./apiAudit');   // 环上惰性（同 ToolError 那颗的口径：模块体⛔ 顶取值）
+    await auditToolCall(context, { tool: 'bindings.put', ref: 'bindings.caseclash', subject: 'ui', verdict: 'auto', ms: 0, args: { dir, count: clashes.length, alert: true }, note });
+  } catch { /* 账臂打歪⛔ 顶住写身——表已落真，警示是附加题 */ }
 }
 
 /** 画布 RPC（兼容旧形状）：**只覆写本文档的条目**（R158/协议 §5 v0.4——⛔ 整表替换）。
@@ -238,8 +255,10 @@ export async function setDocBindings(context: vscode.ExtensionContext, docName: 
   const meta = await readMetaForWrite(context, dir);   // 5b92277 同尺：缺席建一张／坏表如实拒（⛔ 静默抹空盖写）
   // 判据住 `shared/bindingsLayer.docLayerWrite`（R167b）：桌面壳那份 Rust 写的是**同一颗函数**的镜像，
   // 两边由 `shared/bindingsFixtures.json` 成对判（⛔ 在这里再抄一份规则＝第四把尺）。
+  const before = { ...(meta.bindings || {}) };         // C1（卷八十）：撞键对照的写入前快照
   meta.bindings = docLayerWrite(meta.bindings || {}, docRel, bindings || {});
   await writeMeta(context, meta, dir);
+  void auditCaseClashes(context, dir, before, meta.bindings);
   return metaPathOf(dir);
 }
 

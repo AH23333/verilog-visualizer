@@ -40,6 +40,13 @@
 - 性能再进一步：编译大工程时取文件从"逐颗来回"改为"成批一次"，回路开销显著下降。
 - 安装包真机全链路验证：装、用、升级、卸载都真跑过，无管理员权限装 MSI 会明确拒绝并说明。
 
+## [未发布 Unreleased] — R439（绑定/配置余账批）：M2 折叠警示进账本・C1 撞键告警两壳同尺・M1 表文面键序定形结案（2026-11-11 上午）
+
+- **M2（#215）**：`bindings_chain` 收坏形状 doc 退根折那一枪，除 stderr 外**当日审计账补一行**（ref=chain.fold-defaulted-root、args.alert=true 筛警示行、⛔ 上屏打扰维持原裁决）——"绑定莫名少几条"从只有 console 可见升为 readAudit 查得到。证人：cargo 格 bindings_chain_bad_shape_lands_audit_line（空视图＋账行在场双断言）。
+- **C1（#216）**：同层**大小写撞键告警**两壳同尺——判据主人 `shared/bindingsLayer.findCaseClashes`（新导出），桌面 `put_bindings_in_dir` 与扩展壳 `setBindingInDir`/`setDocBindings` 写后点名：撞＝账一行（refs=bindings.caseclash），**⛔ 拒写 ⛔ 自动折叠**（Linux 上双形键是真实双档）。成对判：caseClash 夹具族 6 案（含旧表自含双形、值面⛔ 算撞的边界案）。
+- **M1（#217）**：表落盘文面**顶层键序定形＝码点字母序**——旧案"碰到那天再评 preserve_order"结案：判据主人 `tableTextKeyOrder`（shared 新导出）＋桌面镜像 `table_text_key_order`（`meta_table_canonical_text` 的 inline 组装收编进它，防两份规则）＋扩展壳 `writeMeta` 从"私货殿后保序"改吃主人（插入序→字母序，对齐桌面既成事实）。tableOrder 夹具族 5 案对拍。
+- ⚠ 施工期两起自纠照录：① 新格 verdict 一度写 "warn"——**审计词表实为 7 值⛔ warn**（protocol.rs 里那 6 处命中 4 处是 DRC severity 同名不同族），当场改 auto+args.alert 表达，⛔ 扩词表；② 插格脚本 indexOf 命中文件头注释里的同名提及，把 15 行测格插进头部块注释（幸未注册未损内容）——摘除重插时又踩 CRLF 闭合比较坑（split('\n') 后 '}' 行带 \r）；两坑合一课：**插块脚本必须行级锚+eol 感知+插后 --list 断言注册数 +1**（本轮以 cargo --list 与 395 总数双验收口）。
+
 ## [未发布 Unreleased] — R438（绑定/配置面销账批）：N1 手编表专推腿・CF-H1 配置族原子化进锁域・N2 撤销落盘补半截——三把刀同批・名册两处随迁改口（2026-11-11 凌晨）
 
 - **N1（卷七十三欠，卷八十列册）**：桌面 watcher 环加"表拍分诊"——`watch_event_flags` 双比特 + `on_table` 腿：手编 `.verilogviz.json` 保存后 doc 窗折叠视图现收 `bindingsChanged` 专推（扩展壳专腿语义对齐，两壳同形）。证人：cargo 六格分诊矩阵（混合/大小写/噪声目录/读拍）+ ideShell ⑪a 三钉同批改口（117/117）。
