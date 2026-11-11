@@ -7007,6 +7007,77 @@ fn cleanup_doc_table_for_delete(root: &Path, rel: &str) -> Result<(usize, usize,
     Ok((removed, killed, role_removed))
 }
 
+/// #208（账本卷八十四）：跨层引用反扫——同层清表那颗只管「被删档自己那层」；别的层把值写成
+/// `../parts/a.djs` 这类**按层相对**、或前缀键宿主段指过来时，删完留着死引用（「绑定不孤儿」在这维穿帮，
+/// 文件/目录两腿同病）。这颗把工程层表全集扫一遍：值与宿主段都过 `resolve_layer_value`（与 layer_fold
+/// 同一颗主人，⛔ 另写 resolve）命中＝被删档（或目录腿的子树）⇒ 写空＝读侧点名取消（M3② 空洞语义），
+/// 颗数并进回包 relinked。⛔ 被删子树内的层（表随档同没）；⛔ 已在 originals 的同层表（cleanup 管过、
+/// 防二重状态回滚）；动过的表照入 originals Vec＝与既有回滚链同一句纪律（restore_meta_tables 现成）。
+/// 帽：扫过的目录数超 4096＝Err（调用方折回＋拒删——静默跳过＝"扫过了"的谎話，与本仓"算出来的"同族纪律）。
+fn sweep_foreign_tables_for_delete(
+    root: &Path,
+    targets: &[(&str, bool)],
+    originals: &mut Vec<(PathBuf, Value, serde_json::Map<String, Value>)>,
+) -> Result<usize, String> {
+    let _table = table_write_guard();   // H1a 同域：他表 RMWA 也排队（回滚与写同闸，锁序不破既有恒定）
+    let hit = |layer: &str, seg: &str| -> bool {
+        if seg.is_empty() { return false; }
+        let rv = resolve_layer_value(layer, seg);
+        if rv.is_empty() { return false; }
+        targets.iter().any(|(rel, isd)| rv == *rel || (*isd && rv.starts_with(&format!("{rel}/"))))
+    };
+    let seen: std::collections::HashSet<PathBuf> = originals.iter().map(|t| t.0.clone()).collect();
+    let mut queue: Vec<String> = vec![String::new()];
+    let mut qi = 0usize;
+    let mut killed = 0usize;
+    let mut swept = 0usize;
+    while qi < queue.len() {
+        let dir = queue[qi].clone();
+        qi += 1;
+        swept += 1;
+        if swept > 4096 {
+            return Err(errf("TOO_LARGE", "工程层目录超过 4096 颗——跨层引用反扫罢工，先收浅结构再删（⛔ 静默跳过＝谎话）".to_string()));
+        }
+        let tp = root.join(meta_path(&dir));
+        if !seen.contains(&tp) {
+            if let Some((path, obj, bindings)) = load_meta_table(root, &dir)? {
+                let mut next = serde_json::Map::new();
+                let mut ch = 0usize;
+                for (k, v) in bindings.iter() {
+                    let val = str_of(v);
+                    let (host, _) = split_binding_key(k);
+                    let struck = hit(&dir, &val) || (!host.is_empty() && hit(&dir, host));
+                    if struck {
+                        ch += 1;
+                        next.insert(k.clone(), Value::String(String::new()));
+                    } else {
+                        next.insert(k.clone(), v.clone());
+                    }
+                }
+                if ch > 0 {
+                    originals.push((path.clone(), obj.clone(), bindings.clone()));
+                    let mut obj_out = obj;
+                    obj_out["bindings"] = Value::Object(next);
+                    write_json(root, &path, &obj_out)?;
+                    killed += ch;
+                }
+            }
+        }
+        let base = if dir.is_empty() { root.to_path_buf() } else { root.join(&dir) };
+        let rd = match fs::read_dir(&base) { Ok(r) => r, Err(_) => continue };
+        for e in rd.flatten() {
+            if !e.file_type().map(|ft| ft.is_dir()).unwrap_or(false) { continue; }
+            let name = e.file_name().to_string_lossy().replace('\\', "/");
+            let sub = if dir.is_empty() { name } else { format!("{dir}/{name}") };
+            if sub.split("/").any(|s| is_excluded_dir_name(s)) { continue; }
+            // 被删子树整支跳过（里面的层表随目录同没，⛔ 往将不存在的档写字）
+            if targets.iter().any(|(rel, isd)| *isd && (sub == *rel || sub.starts_with(&format!("{rel}/")))) { continue; }
+            queue.push(sub);
+        }
+    }
+    Ok(killed)
+}
+
 /// 一棵子树的清单（根相对名＋字节数）。帽与深度的判在调用方——这里只把树走直。
 /// ⚠ 只递归真目录（read_dir 的 file_type ⛔ 跟 symlink/junction——盘上的环⛔ 变成死递归）。
 pub(crate) fn walk_subtree(prefix: &str, path: &Path, depth: usize, files: &mut Vec<(String, u64)>, dirs: &mut usize, dir_list: &mut Vec<String>) -> Result<(), String> {
@@ -7389,6 +7460,15 @@ fn delete_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
             if let Some(orig) = load_meta_table(root, &dir_rel_of(&rel))? { originals.push(orig); }
         }
         let (removed, killed, role_gone) = if is_doc { cleanup_doc_table_for_delete(root, &rel)? } else { (0, 0, 0) };
+        // #208：腿不分 doc 都扫（.v 值面跨层引用同病）；targets 单颗文件形。
+        let cross = match sweep_foreign_tables_for_delete(root, [(rel.as_str(), false)].as_slice(), &mut originals) {
+            Ok(n) => n,
+            Err(e) => {
+                let mut why = format!("deletePath 没删：跨层引用反扫那一腿炸了（{e}）——盘上原封不动");
+                if let Some(note) = restore_meta_tables(root, &mut originals) { why.push_str(&format!("；{note}")); }
+                return Err(errf("HANDLER_ERROR", why));
+            }
+        };
         let seq = match crate::snapshots::delete_with_snapshot(root, &path) {
             Ok(seq) => seq,
             Err(e) => {
@@ -7400,13 +7480,13 @@ fn delete_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
         if is_doc || rel.ends_with(META_FILE) {
             // 本档是 .djs（部件集合变了）或删的就是那张层表本身——绑定视图都要刷。
             push("siblings");
-            if removed + killed > 0 || rel.ends_with(META_FILE) {
+            if removed + killed + cross > 0 || rel.ends_with(META_FILE) {
                 push("bindingsChanged");
             }
         }
         return Ok(json!({
             "path": rel, "removed": { "files": 1, "dirs": 0 },
-            "snapshot": seq, "rebound": removed, "relinked": killed, "rolesRemoved": role_gone,
+            "snapshot": seq, "rebound": removed, "relinked": killed + cross, "rolesRemoved": role_gone,
         }));
     }
     // 目录：先数（颗数/字节/有没有 .djs 与层表），帽住了整颗拒——⛔ 删到一半才发现进不了网。
@@ -7447,6 +7527,16 @@ fn delete_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
             }
         }
     }
+    // #208：目录腿跨层反扫（子树形 targets——指向被删目录内任何一颗的值/宿主都写空）。
+    let cross = match sweep_foreign_tables_for_delete(root, [(rel.as_str(), true)].as_slice(), &mut originals) {
+        Ok(n) => n,
+        Err(e) => {
+            let mut why = format!("deletePath 没删：跨层引用反扫那一腿炸了（{e}）——盘上原封不动");
+            if let Some(note) = restore_meta_tables(root, &mut originals) { why.push_str(&format!("；{note}")); }
+            return Err(errf("HANDLER_ERROR", why));
+        }
+    };
+    relinked += cross;
     // 留档写不成＝整单不动，出错文案收一颗（⛔ 各 wrap 一次 `errf`：码前缀由**出口那一次**统一加）。
     // 空目录也进网（格八族 A 同修：扩展壳拍板「目录的存在本身也是状态」——空槽＋dir 行；
     // 旧形 `!files.is_empty()` 闸把空树绕网直删＝这维静默丢，真机探针 rollback-real ④ 就是这么抓到的；
@@ -7465,7 +7555,7 @@ fn delete_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
     if touched_djs {
         push("siblings");
     }
-    if touched_djs || touched_table {
+    if touched_djs || touched_table || cross > 0 {
         push("bindingsChanged");
     }
     let out = json!({
@@ -8791,15 +8881,18 @@ mod envelope_tests {
 
     /// 表名只许有一颗主人：`META_FILE` 之外再出现一份字面量＝桌面壳改名后在同一份工程里读出一张空表
     /// （正本＝扩展壳 `sandboxFiles.META_FILE`，两壳逐字相等由漂移闸⑬钉）。
+    /// ⚠ #208 批随迁：判定面＝**生产域**（旧形整档扫，把 test 域造场景的 `root.join(".verilogviz.json")`
+    /// 也数进"第二真源"——test 构造不是散落的调用点；生产域切法复用本档 `rustProd` 同款 split 现形）。
     #[test]
     fn meta_file_name_has_exactly_one_owner_in_the_rust_shell() {
         let needle = format!("\"{META_FILE}\"");
-        let hits = include_str!("protocol.rs")
+        let prod = include_str!("protocol.rs").split("\n#[cfg(test)]").next().unwrap_or("").to_string();
+        let hits = prod
             .lines()
             .filter(|l| !l.trim_start().starts_with("//"))
             .filter(|l| l.contains(&needle))
             .collect::<Vec<_>>();
-        assert_eq!(hits.len(), 1, "绑定表字面量出现 {} 次（第二真源）：{:?}", hits.len(), hits);
+        assert_eq!(hits.len(), 1, "绑定表字面量生产域出现 {} 次（第二真源）：{:?}", hits.len(), hits);
         assert!(hits[0].contains("const META_FILE"), "唯一那颗必须是常量定义，而⛔ 散在调用点");
     }
 
@@ -9315,6 +9408,63 @@ mod write_tests {
         assert_eq!(out["rolesRemoved"], json!(1), "角色条目跟着摘（a.djs 在册是部件）：{out}");
         assert_eq!(out["removed"]["files"], json!(3), "夹里三颗文件（两颗 .djs＋那张表）：{out}");
         assert!(!root.join("parts").exists(), "档真删了");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn delete_file_kills_foreign_layer_value_reference_to_it() {
+        // #208：根表层表值写根相对 `parts/a.djs` 指部件——删那颗档，别的层的引用必须写空（读侧取消）。
+        let root = std::env::temp_dir().join(format!("vv-fgn-{}-{}", std::process::id(), crate::audit::trace_id()));
+        std::fs::create_dir_all(root.join("parts")).unwrap();
+        std::fs::write(root.join("parts/a.djs"), "{\"cells\":[]}").unwrap();
+        std::fs::write(root.join(".verilogviz.json"), r#"{"bindings":{"inst":"parts/a.djs"}}"#).unwrap();
+        let push = |_op: &str| {};
+        let out = delete_path_at(&root, &push, json!({ "path": "parts/a.djs" })).unwrap();
+        assert_eq!(out["relinked"], json!(1), "跨层那颗引用要被算进去：{out}");
+        let table: Value = serde_json::from_str(&fs::read_to_string(root.join(".verilogviz.json")).unwrap()).unwrap();
+        assert_eq!(table["bindings"]["inst"], json!(""), "值写成空＝读侧点名取消：{table}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn delete_file_kills_foreign_host_key_reference_to_it() {
+        // #208 宿主面：flow/ 层表前缀键 `../parts/a.djs::u1`（宿主指被删档）——同颗写空。
+        let root = std::env::temp_dir().join(format!("vv-fgh-{}-{}", std::process::id(), crate::audit::trace_id()));
+        std::fs::create_dir_all(root.join("parts")).unwrap();
+        std::fs::create_dir_all(root.join("flow")).unwrap();
+        std::fs::write(root.join("parts/a.djs"), "{}").unwrap();
+        std::fs::write(root.join("flow/doc.djs"), "{}").unwrap();
+        std::fs::write(root.join("flow/.verilogviz.json"), r#"{"bindings":{"../parts/a.djs::u1":"x.djs"}}"#).unwrap();
+        let push = |_op: &str| {};
+        let out = delete_path_at(&root, &push, json!({ "path": "parts/a.djs" })).unwrap();
+        assert_eq!(out["relinked"], json!(1), "宿主段跨层命中：{out}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn delete_folder_kills_foreign_refs_into_the_whole_subtree() {
+        // #208 目录腿：根表值指向夹里的夹档（../未及——子树命中判定靠 rel_prefix）。
+        let root = std::env::temp_dir().join(format!("vv-fgd-{}-{}", std::process::id(), crate::audit::trace_id()));
+        std::fs::create_dir_all(root.join("parts/deep")).unwrap();
+        std::fs::write(root.join("parts/deep/c.djs"), "{}").unwrap();
+        std::fs::write(root.join("parts/top.djs"), "{}").unwrap();
+        std::fs::write(root.join(".verilogviz.json"), r#"{"bindings":{"g":"parts/deep/c.djs","h":"parts/top.djs"}}"#).unwrap();
+        let push = |_op: &str| {};
+        let out = delete_path_at(&root, &push, json!({ "path": "parts" })).unwrap();
+        assert_eq!(out["relinked"], json!(2), "两颗跨层值都算子树命中：{out}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn delete_plain_v_also_kills_foreign_value_refs() {
+        // #208 文件腿非 doc：编译档 .v 在别的层值里被引——旧形 is_doc ⛔ 管它，跨层扫覆盖这颗。
+        let root = std::env::temp_dir().join(format!("vv-fgv-{}-{}", std::process::id(), crate::audit::trace_id()));
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        std::fs::write(root.join("sub/model.v"), "module m; endmodule").unwrap();
+        std::fs::write(root.join(".verilogviz.json"), r#"{"bindings":{"m":"sub/model.v"}}"#).unwrap();
+        let push = |_op: &str| {};
+        let out = delete_path_at(&root, &push, json!({ "path": "sub/model.v" })).unwrap();
+        assert_eq!(out["relinked"], json!(1), "非 doc 目标的跨层值也清：{out}");
         let _ = fs::remove_dir_all(&root);
     }
 

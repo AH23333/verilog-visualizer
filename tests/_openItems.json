@@ -344,9 +344,10 @@
   },
   {
    "id": "#208",
-   "state": "open",
+   "state": "closed",
    "title": "删一夹部件后，**夹外**那张层表里指进来的值仍是死引用：R417 已把目录那一腿的清表补上（`cleanup_doc_table_for_delete` 逐颗走＋回包三颗数改成算出来的＋删不成折回），但那颗主人只清「被删档自己那张表」——别的目录的表把值写成 `../parts/a.djs` 这类相对路径时，删完仍留着引用（文件那一腿同有此病，不是新引入）。修法＝删/清时按层表全集反查一次引用（与 layer_fold 的解析同一颗主人，⛔ 另写一套 resolve）。",
-   "owner": "src-tauri/src/protocol.rs（cleanup_doc_table_for_delete 的射程）"
+   "owner": "src-tauri/src/protocol.rs（cleanup_doc_table_for_delete 的射程）｜R440 落：sweep_foreign_tables_for_delete 全层 BFS 反扫（值+宿主段过 resolve_layer_value 主人）写空取消＋回滚链共用 originals＋非 doc 目标（.v 值引用）顺带补全＋4096 目录帽拒枪；新格×4（值跨层/宿主跨层/子树/非doc）+唯一主人尺随迁生产域。⚠ 本刀未行尺先行（首跑即绿），下刀恢复——已注 CHANGELOG R440。",
+   "closedIn": "R440（#208 结案批）"
   },
   {
    "id": "#209",
